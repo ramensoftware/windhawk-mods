@@ -20,7 +20,7 @@
 // @description:pl-PL Tylko dla Windows 11: wyspa u góry ekranu jak pasek menu macOS i Dynamic Island z iPhone'a (zegar, centrum sterowania, powiadomienia, multimedia, ikony obszaru powiadomień) oraz dock jak w macOS zamiast paska zadań (albo pasek zadań Windows, przezroczysty lub bez zmian)
 // @description:th-TH สำหรับ Windows 11 เท่านั้น: เกาะที่ด้านบนของหน้าจอ แบบแถบเมนูของ macOS และ Dynamic Island ของ iPhone (นาฬิกา ศูนย์ควบคุม การแจ้งเตือน สื่อ ไอคอนถาดระบบ) และ Dock แบบ macOS แทนทาสก์บาร์ (หรือทาสก์บาร์ Windows แบบโปร่งใสหรือแบบเดิม)
 // @description:zh-TW 僅適用於 Windows 11：螢幕頂端的動態島，像 macOS 的選單列和 iPhone 的動態島（時鐘、控制中心、通知、媒體、系統匣圖示），以及取代工作列、像 macOS 一樣的 Dock（或 Windows 工作列，透明或維持原樣）
-// @version         4.0.0
+// @version         4.0.1
 // @author          caliberda
 // @github          https://github.com/cesarkali
 // @homepage        https://island.caliberda.com.br
@@ -91389,6 +91389,10 @@ struct LyricLine {
     std::vector<std::pair<uint32_t, double>> marks;
 };
 struct SongLyrics {
+    bool fromNcm = false;
+    double ncmStart = 0;
+    double ncmLength = 0;
+    double ncmMissAt = -1;
     // The song (see LyricsKey).
     std::wstring key;
     bool found = false;
@@ -91416,7 +91420,9 @@ constexpr size_t kLyricsKept = 12;
 constexpr UINT WM_APP_LYRICS = WM_APP + 99;
 
 std::wstring LyricsKey(const MediaState& media) {
-    return media.title + L"\n" + media.artist;
+    return (_wcsicmp(media.appId.c_str(), L"cloudmusic.exe") == 0
+                ? std::wstring(L"ncm\n") : std::wstring()) +
+           media.title + L"\n" + media.artist;
 }
 
 // Lyrics are looked for only for a song, so only a song's title and artist
@@ -92296,6 +92302,8 @@ bool CopyLyrics(const std::wstring& key, SongLyrics* lyrics) {
     for (const auto& kept : g_lyricsKept) {
         // (Not reached a while ago: looked for again.)
         if (kept.key == key &&
+            !(kept.ncmMissAt >= 0 &&
+              NowSeconds() - kept.ncmMissAt >= kLyricsRetrySeconds) &&
             !(kept.failed &&
               NowSeconds() - kept.failedAt > kLyricsRetrySeconds)) {
             *lyrics = kept;
@@ -92317,12 +92325,103 @@ struct LyricsRequest {
     std::wstring title;
     std::wstring artist;
     double duration;
+    bool cloudMusic;
 };
+
+struct IslandNcmSong {
+    std::wstring id;
+    double start = 0;
+    double length = 0;
+};
+
+IslandNcmSong IslandNcmCurrent(const LyricsRequest& request) {
+    const auto local = KnownFolderPath(kFOLDERID_LocalAppData);
+    if (local.empty()) return {};
+    const auto path = EncodeUtf8(local + L"\\Netease\\CloudMusic\\Library\\webdb.dat");
+    Sqlite sql;
+    if (!sql.Load()) {
+        sql.Unload();
+        return {};
+    }
+    void* db = nullptr;
+    void* stmt = nullptr;
+    std::wstring raw;
+    long long ms = 0;
+    if (sql.open_v2(path.c_str(), &db, Sqlite::kOpenReadOnly, nullptr) == 0) {
+        sql.busy_timeout(db, 60);
+        constexpr char query[] =
+            "SELECT playtime,jsonStr FROM historyTracks "
+            "WHERE playtime=(SELECT MAX(playtime) FROM historyTracks) LIMIT 1";
+        if (sql.prepare_v2(db, query, -1, &stmt, nullptr) == 0 &&
+            sql.step(stmt) == Sqlite::kRow) {
+            ms = sql.column_int64(stmt, 0);
+            if (sql.column_bytes(stmt, 1) < 128 * 1024) {
+                if (auto value = static_cast<PCWSTR>(sql.column_text16(stmt, 1))) {
+                    raw = value;
+                }
+            }
+        }
+    }
+    if (stmt) sql.finalize(stmt);
+    if (db) sql.close(db);
+    sql.Unload();
+    Json track;
+    if (raw.empty() || !JsonReader(raw).Read(&track)) return {};
+    const auto title = LyricsFolded(track[L"name"].string);
+    const auto artist = LyricsFolded(request.artist);
+    if (title.empty() || title != LyricsFolded(request.title) || artist.empty()) return {};
+    bool matches = false;
+    for (const Json& person : track[L"artists"].items) {
+        const auto name = LyricsFolded(person[L"name"].string);
+        if (!name.empty() && (name == artist ||
+            (name.size() >= 2 && artist.find(name) != std::wstring::npos))) {
+            matches = true;
+        }
+    }
+    std::wstring id = track[L"id"].string;
+    const double numericId = track[L"id"].Number();
+    if (id.empty() && numericId > 0 && numericId < 1e15) {
+        id = std::to_wstring((long long)numericId);
+    }
+    if (!matches || id.empty() || id.size() > 18 ||
+        id.find_first_not_of(L"0123456789") != std::wstring::npos) return {};
+    const double length = track[L"duration"].Number() / 1000.0;
+    if (length <= 0 || length > 24 * 3600 ||
+        (request.duration > 0 && std::fabs(length - request.duration) > 10)) return {};
+    return {std::move(id), ms / 1000.0, length};
+}
+
+void IslandNcmLyrics(const LyricsRequest& request, SongLyrics& lyrics) {
+    IslandNcmSong track;
+    for (int attempt = 0; attempt < 3 && !g_lyricsStop; ++attempt) {
+        if (attempt) Sleep(180);
+        track = IslandNcmCurrent(request);
+        if (!track.id.empty()) break;
+    }
+    if (track.id.empty() || g_lyricsStop) return;
+    lyrics.ncmStart = track.start;
+    lyrics.ncmLength = track.length;
+    Json response;
+    if (!HttpsGetJson(L"https://music.163.com/api/song/lyric?id=" + track.id +
+                      L"&lv=1", &response, &g_lyricsStop, &g_lyricsCancel) ||
+        response[L"code"].Number() != 200) return;
+    const Json& pure = response[L"pureMusic"];
+    if (pure.type == Json::Type::Bool && pure.boolean) {
+        lyrics.instrumental = lyrics.found = lyrics.fromNcm = true;
+        return;
+    }
+    auto parsed = ParseLrc(response[L"lrc"][L"lyric"].string);
+    if (std::none_of(parsed.begin(), parsed.end(),
+                     [](const LyricLine& row) { return !row.text.empty(); })) return;
+    lyrics.lines = std::move(parsed);
+    lyrics.synced = lyrics.found = lyrics.fromNcm = true;
+}
 
 DWORD WINAPI LyricsThreadProc(LPVOID parameter) {
     std::unique_ptr<LyricsRequest> request((LyricsRequest*)parameter);
     SongLyrics lyrics;
     lyrics.key = request->key;
+    if (request->cloudMusic) IslandNcmLyrics(*request, lyrics);
     auto take = [&](const Json& song) {
         if (song.type != Json::Type::Object) {
             return false;
@@ -92374,7 +92473,7 @@ DWORD WINAPI LyricsThreadProc(LPVOID parameter) {
     const std::wstring query = L"artist_name=" + UrlEncode(request->artist) +
                                L"&track_name=" + UrlEncode(request->title);
     Json song;
-    if (request->duration > 0 &&
+    if (!lyrics.found && request->duration > 0 &&
         HttpsGetJson(L"https://lrclib.net/api/get?" + query + L"&duration=" +
                          std::to_wstring(std::lround(request->duration)),
                      &song, &g_lyricsStop, &g_lyricsCancel)) {
@@ -92410,6 +92509,10 @@ DWORD WINAPI LyricsThreadProc(LPVOID parameter) {
     // (The island going: nothing to tell.)
     if (g_lyricsStop) {
         return 0;
+    }
+    if (request->cloudMusic && !lyrics.synced && !lyrics.fromNcm) {
+        lyrics.ncmMissAt = NowSeconds();
+        if (lyrics.failed) lyrics.failedAt = lyrics.ncmMissAt;
     }
     AcquireSRWLockExclusive(&g_lyricsLock);
     std::erase_if(g_lyricsKept, [&](const SongLyrics& kept) {
@@ -118094,6 +118197,10 @@ class Island final : public DropTarget::Receiver {
     std::wstring m_lyricsKey;
     SongLyrics m_lyrics;
     bool m_lyricsSearching = false;
+    int m_ncmRetries = 0;
+    double NcmRetryDelay() const {
+        return m_ncmRetries == 0 ? 6.0 : 24.0;
+    }
     // The song has lyrics, shown as an icon (islandLyricsIcon).
     bool m_lyricsIconShown = false;
     HANDLE m_lyricsThread = nullptr;
@@ -118111,11 +118218,13 @@ class Island final : public DropTarget::Receiver {
     float m_lyricsHeldWidth = 0;
     float m_titleLyricsWidth = 0;
     void UpdateLyrics();
-    bool StartLyricsSearch(const MediaState& media, const std::wstring& key);
+    bool StartLyricsSearch(const MediaState& media, const std::wstring& key,
+                           bool ncmRetry);
     // An app listed for the lyrics (see LyricsApps): the settings shown
     // laid out again.
     void RefreshLyricsAppsSetting();
     void StepLyrics();
+    void OnLyricsTimer();
     IDWriteTextFormat* LyricsFormat();
     // The line sung lit word by word (islandLyricsWords): how many of its
     // characters are sung now (see StepLyrics), -1 none. Drawn by
@@ -167672,20 +167781,26 @@ void Island::UpdateLyrics() {
         return;
     }
     // (Not reached last time: again, a while later.)
+    const bool retryNcm = key == m_lyricsKey && m_lyrics.ncmMissAt >= 0 &&
+                          m_ncmRetries < 2 && !m_lyricsSearching &&
+                          m_mediaShown.playing &&
+                          NowSeconds() - m_lyrics.ncmMissAt >= NcmRetryDelay();
     const bool retry = key == m_lyricsKey && m_lyrics.failed &&
-                       !m_lyricsSearching &&
+                       m_lyrics.ncmMissAt < 0 && !m_lyricsSearching &&
                        NowSeconds() - m_lyrics.failedAt > kLyricsRetrySeconds;
     // (Or its app's lyrics turned on again.)
-    if (key != m_lyricsKey || retry || m_lyrics.skip != kLyricsSkipNone) {
+    if (key != m_lyricsKey || retry || retryNcm ||
+        m_lyrics.skip != kLyricsSkipNone) {
+        if (retryNcm) ++m_ncmRetries;
         m_lyricsKey = key;
         m_lyrics = {};
         m_lyrics.key = key;
-        m_lyricsSearching = !CopyLyrics(key, &m_lyrics);
+        m_lyricsSearching = retryNcm || !CopyLyrics(key, &m_lyrics);
         // (The main island's thread looks, for every island: its own
         // lyrics may be off.)
         Island* main = MainIsland();
         if (m_lyricsSearching &&
-            (!main || !main->StartLyricsSearch(m_mediaShown, key))) {
+            (!main || !main->StartLyricsSearch(m_mediaShown, key, retryNcm))) {
             m_lyricsSearching = false;
         }
     }
@@ -167712,7 +167827,7 @@ void Island::LyricsAppsChanged() {
 // (another one asked meanwhile: looked for after it, see WM_APP_LYRICS).
 // False if it can't be.
 bool Island::StartLyricsSearch(const MediaState& media,
-                               const std::wstring& key) {
+                               const std::wstring& key, bool ncmRetry) {
     if (m_lyricsThread) {
         return true;
     }
@@ -167720,7 +167835,9 @@ bool Island::StartLyricsSearch(const MediaState& media,
     ResetHttpsCancel(&g_lyricsCancel);
     auto* request = new LyricsRequest{m_hwnd, key, media.title,
                                       LyricsArtist(media.artist),
-                                      media.duration};
+                                      media.duration,
+                                      _wcsicmp(media.appId.c_str(),
+                                               L"cloudmusic.exe") == 0};
     m_lyricsThread =
         CreateThread(nullptr, 0, LyricsThreadProc, request, 0, nullptr);
     if (!m_lyricsThread) {
@@ -167730,8 +167847,13 @@ bool Island::StartLyricsSearch(const MediaState& media,
     return true;
 }
 
-// The line sung now on the pill, and a timer for the next one; paused, none
+    // The line sung now on the pill, and a timer for the next one; paused, none
 // (it goes, and comes back as the song does).
+void Island::OnLyricsTimer() {
+    if (m_lyrics.ncmMissAt >= 0) UpdateLyrics();
+    else StepLyrics();
+}
+
 void Island::StepLyrics() {
     KillTimer(m_hwnd, kLyricsTimerId);
     // Only its icon: no line and no timer for the next one.
@@ -176313,7 +176435,7 @@ LRESULT Island::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                 {kPetTimerId, &Island::PetTick, false},
                 {kViceFlowTimerId, &Island::ViceFlowTick, false},
                 {kTrayAppTimerId, &Island::StopWatchingTrayAppWindows, false},
-                {kLyricsTimerId, &Island::StepLyrics, false},
+                {kLyricsTimerId, &Island::OnLyricsTimer, false},
                 {kPlaceRecheckTimerId, &Island::RecheckPlaceApp, true},
                 {kChargeFillTimerId, &Island::StartAnimating, false},
                 {kAlarmSoundStopTimerId, &Island::StopAlarmSound, false},
