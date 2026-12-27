@@ -3035,11 +3035,160 @@ void LaunchUploadDialogAsync(std::vector<std::wstring> paths, Settings settings)
 
 struct MenuContextData {
     bool isBackground = false;
+    HWND ownerHwnd = nullptr;
     std::vector<std::wstring> allPaths;
     UINT cmdOffsetSend = (UINT)-1;
     UINT reservedCmdId = 0;
     HMENU hMainMenu = nullptr;
 };
+
+static bool ContainsPathCaseInsensitive(const std::vector<std::wstring>& list, const std::wstring& target) {
+    for (const auto& p : list) {
+        if (_wcsicmp(p.c_str(), target.c_str()) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool ExtractSelectionFromShellBrowser(IShellBrowser* psb, std::vector<std::wstring>& outFiles) {
+    if (!psb) return false;
+    IShellView* psv = nullptr;
+    if (FAILED(psb->QueryActiveShellView(&psv)) || !psv) return false;
+
+    bool gotAny = false;
+    IDataObject* pdo = nullptr;
+    if (SUCCEEDED(psv->GetItemObject(SVGIO_SELECTION, IID_PPV_ARGS(&pdo))) && pdo) {
+        FORMATETC fmt = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+        STGMEDIUM stg = {};
+        if (SUCCEEDED(pdo->GetData(&fmt, &stg)) && stg.hGlobal) {
+            HDROP hDrop = (HDROP)stg.hGlobal;
+            UINT nFiles = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
+            for (UINT i = 0; i < nFiles; ++i) {
+                UINT len = DragQueryFileW(hDrop, i, nullptr, 0);
+                if (len > 0) {
+                    std::wstring path(len + 1, L'\0');
+                    DragQueryFileW(hDrop, i, path.data(), len + 1);
+                    path.resize(len);
+                    if (!path.empty()) {
+                        outFiles.push_back(std::move(path));
+                        gotAny = true;
+                    }
+                }
+            }
+            ReleaseStgMedium(&stg);
+        }
+        pdo->Release();
+    }
+    psv->Release();
+    return gotAny;
+}
+
+// On Windows 11 Explorer, SHCreateDefaultContextMenu may pass only 1 item in apidl
+// for multi-file selections. Expand safely ONLY when the clicked item is actually
+// part of the active view's selection (so Navigation pane / breadcrumb right-clicks
+// never upload unrelated selected files).
+static void ExpandMultiSelectionIfSafe(IUnknown* pContextMenuObj, HWND hwnd, std::vector<std::wstring>& paths) {
+    if (paths.size() != 1) return;
+    const std::wstring clickedItem = paths[0];
+    std::vector<std::wstring> sbFiles;
+
+    // 1. Prefer IObjectWithSite on the IContextMenu itself (same-thread, exact active tab on Win11)
+    if (pContextMenuObj) {
+        IObjectWithSite* pows = nullptr;
+        if (SUCCEEDED(pContextMenuObj->QueryInterface(IID_PPV_ARGS(&pows))) && pows) {
+            IServiceProvider* psp = nullptr;
+            if (SUCCEEDED(pows->GetSite(IID_PPV_ARGS(&psp))) && psp) {
+                IShellBrowser* psb = nullptr;
+                if (SUCCEEDED(psp->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&psb))) && psb) {
+                    ExtractSelectionFromShellBrowser(psb, sbFiles);
+                    psb->Release();
+                }
+                psp->Release();
+            }
+            pows->Release();
+        }
+    }
+
+    // 2. Fallback: query IShellWindows only if site lookup didn't return a multi-selection
+    if (sbFiles.size() <= 1 && hwnd) {
+        sbFiles.clear();
+        HWND rootHwnd = GetAncestor(hwnd, GA_ROOT);
+        if (!rootHwnd) rootHwnd = hwnd;
+
+        IShellWindows* psw = nullptr;
+        if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER | CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&psw))) && psw) {
+            long count = 0;
+            psw->get_Count(&count);
+            for (long i = 0; i < count; ++i) {
+                VARIANT v;
+                VariantInit(&v);
+                v.vt = VT_I4;
+                v.lVal = i;
+                IDispatch* pDisp = nullptr;
+                if (SUCCEEDED(psw->Item(v, &pDisp)) && pDisp) {
+                    IWebBrowserApp* pwba = nullptr;
+                    if (SUCCEEDED(pDisp->QueryInterface(IID_PPV_ARGS(&pwba))) && pwba) {
+                        SHANDLE_PTR wbHwnd = 0;
+                        if (SUCCEEDED(pwba->get_HWND(&wbHwnd)) && (HWND)wbHwnd == rootHwnd) {
+                            IServiceProvider* psp = nullptr;
+                            if (SUCCEEDED(pwba->QueryInterface(IID_PPV_ARGS(&psp))) && psp) {
+                                IShellBrowser* psb = nullptr;
+                                if (SUCCEEDED(psp->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&psb))) && psb) {
+                                    std::vector<std::wstring> candidate;
+                                    if (ExtractSelectionFromShellBrowser(psb, candidate) &&
+                                        candidate.size() > 1 &&
+                                        ContainsPathCaseInsensitive(candidate, clickedItem)) {
+                                        sbFiles = std::move(candidate);
+                                    }
+                                    psb->Release();
+                                }
+                                psp->Release();
+                            }
+                        }
+                        pwba->Release();
+                    }
+                    pDisp->Release();
+                }
+                VariantClear(&v);
+                if (sbFiles.size() > 1) break;
+            }
+
+            if (sbFiles.size() <= 1) {
+                wchar_t cls[64] = {};
+                GetClassNameW(rootHwnd, cls, ARRAYSIZE(cls));
+                if (_wcsicmp(cls, L"Progman") == 0 || _wcsicmp(cls, L"WorkerW") == 0) {
+                    VARIANT vEmpty = {};
+                    long lHwnd = 0;
+                    IDispatch* pDisp = nullptr;
+                    if (SUCCEEDED(psw->FindWindowSW(&vEmpty, &vEmpty, SWC_DESKTOP, &lHwnd, SWFO_NEEDDISPATCH, &pDisp)) && pDisp) {
+                        IServiceProvider* psp = nullptr;
+                        if (SUCCEEDED(pDisp->QueryInterface(IID_PPV_ARGS(&psp))) && psp) {
+                            IShellBrowser* psb = nullptr;
+                            if (SUCCEEDED(psp->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&psb))) && psb) {
+                                std::vector<std::wstring> candidate;
+                                if (ExtractSelectionFromShellBrowser(psb, candidate) &&
+                                    candidate.size() > 1 &&
+                                    ContainsPathCaseInsensitive(candidate, clickedItem)) {
+                                    sbFiles = std::move(candidate);
+                                }
+                                psb->Release();
+                            }
+                            psp->Release();
+                        }
+                        pDisp->Release();
+                    }
+                }
+            }
+            psw->Release();
+        }
+    }
+
+    // Only accept the expanded selection if the right-clicked item is genuinely inside it
+    if (sbFiles.size() > 1 && ContainsPathCaseInsensitive(sbFiles, clickedItem)) {
+        paths = std::move(sbFiles);
+    }
+}
 
 std::mutex g_menuMapMutex;
 std::unordered_map<IContextMenu*, MenuContextData> g_menuDataMap;
@@ -3173,7 +3322,7 @@ UINT FindAlphabeticalInsertPos(HMENU hSubMenu, const std::wstring& itemText) {
     return (UINT)(count > 0 ? count : 0);
 }
 
-void TryInjectIntoSendToSubMenuData(const MenuContextData& dataCopy, HMENU hSubMenu) {
+void TryInjectIntoSendToSubMenuData(MenuContextData& dataCopy, HMENU hSubMenu, IUnknown* pContextMenuObj = nullptr) {
     if (!hSubMenu || !IsMenu(hSubMenu)) return;
     if (dataCopy.isBackground || dataCopy.allPaths.empty() ||
         dataCopy.cmdOffsetSend == (UINT)-1 || dataCopy.reservedCmdId == 0) {
@@ -3191,6 +3340,9 @@ void TryInjectIntoSendToSubMenuData(const MenuContextData& dataCopy, HMENU hSubM
             return;
         }
     }
+
+    // Lazily expand multi-selection only when the user actually opens "Send to"
+    ExpandMultiSelectionIfSafe(pContextMenuObj, dataCopy.ownerHwnd, dataCopy.allPaths);
 
     Settings settings = GetSettingsCopy();
     HBITMAP hbmp = GetMenuIconBitmap(settings);
@@ -3233,11 +3385,11 @@ void TryInjectIntoSendToSubMenu(IUnknown* pThis, HMENU hSubMenu) {
             found = true;
         }
     }
-    pcmKey->Release();
 
     if (found) {
-        TryInjectIntoSendToSubMenuData(dataCopy, hSubMenu);
+        TryInjectIntoSendToSubMenuData(dataCopy, hSubMenu, pcmKey);
     }
+    pcmKey->Release();
 }
 
 // Thread-local active context menu tracking during TrackPopupMenu / TrackPopupMenuEx
@@ -3389,6 +3541,8 @@ HRESULT Common_InvokeCommand(
         }
 
         if (matched && !dataCopy.allPaths.empty()) {
+            HWND hwnd = pici->hwnd ? pici->hwnd : dataCopy.ownerHwnd;
+            ExpandMultiSelectionIfSafe(This, hwnd, dataCopy.allPaths);
             LaunchUploadDialogAsync(std::move(dataCopy.allPaths), GetSettingsCopy());
             return S_OK;
         }
@@ -3571,7 +3725,7 @@ void EnsureVtableHooked(IUnknown* pUnk) {
 
 void RegisterMenuContext(
     IUnknown* pUnk,
-    HWND /*hwnd*/,
+    HWND hwnd,
     IShellFolder* psf,
     PCIDLIST_ABSOLUTE pidlFolder,
     UINT cidl,
@@ -3584,6 +3738,7 @@ void RegisterMenuContext(
     if (FAILED(pUnk->QueryInterface(IID_PPV_ARGS(&pcm))) || !pcm) return;
 
     MenuContextData data;
+    data.ownerHwnd = hwnd;
     ExtractPathsFromShell(psf, pidlFolder, cidl, apidl, data);
 
     {
