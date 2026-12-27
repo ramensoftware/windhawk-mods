@@ -32,7 +32,7 @@ A smooth, WinUI-inspired page transition system for the File Explorer content ar
 - Context-aware page transitions (back, forward, entrance)
 - Optional fade: GPU-accelerated DirectComposition overlay, compatible with Mica and Acrylic
 - Optional staggered item reveal with the WinUI AddDelete curves
-- Expanding and collapsing groups uses the Windows theme duration and easing instead of Explorer's linear motion
+- Expanding and collapsing groups uses the Windows theme duration and easing instead of Explorer's linear motion (x64 only)
 - Refreshing, sorting or grouping the folder and changing the icon size or the view mode use the Windows theme's content transition
 - Per-window first open delay (optional)
 - Navigation delay to hide the "Working on it..." message
@@ -78,7 +78,7 @@ Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador d
 - Transicoes de pagina contextuais (voltar, avancar, entrada)
 - Fade opcional: overlay DirectComposition acelerado por GPU, compativel com Mica e Acrilico
 - Revelacao escalonada opcional dos itens com as curvas AddDelete do WinUI
-- Abrir e fechar grupos usa a duracao e a curva do tema do Windows no lugar do movimento linear do Explorer
+- Abrir e fechar grupos usa a duracao e a curva do tema do Windows no lugar do movimento linear do Explorer (somente x64)
 - Atualizar, classificar ou agrupar a pasta e trocar o tamanho dos icones ou o modo de exibicao usam a transicao de conteudo do tema do Windows
 - Delay opcional na primeira abertura
 - Delay de navegacao para esconder o "Trabalhando nisso..."
@@ -125,7 +125,7 @@ Una animacion suave de transicion de pagina inspirada en WinUI para el Explorado
 - Transiciones de pagina contextuales (atras, adelante, entrada)
 - Fundido opcional: overlay DirectComposition acelerado por GPU, compatible con Mica y Acrilico
 - Aparicion escalonada opcional de elementos con las curvas AddDelete de WinUI
-- Expandir y contraer grupos usa la duracion y la curva del tema de Windows en lugar del movimiento lineal del Explorador
+- Expandir y contraer grupos usa la duracion y la curva del tema de Windows en lugar del movimiento lineal del Explorador (solo x64)
 - Actualizar, ordenar o agrupar la carpeta y cambiar el tamano de los iconos o el modo de vista usan la transicion de contenido del tema de Windows
 - Retraso opcional en la primera apertura
 - Retraso de navegacion para ocultar el texto de carga
@@ -5418,7 +5418,8 @@ static bool EnsureHooks() {
 }
 // Abrir e fechar grupos: o Explorer anima com CAnimationManager, em linha reta.
 // So o tempo e a curva mudam; ele continua dono dos quadros e do desenho.
-#ifdef _WIN64
+// So em x64: no ARM64 os registradores e o AnimatingRect nao foram verificados.
+#ifdef __x86_64__
 namespace GroupMotion {
 struct AnimatingRect;
 using AddLinearFn = UINT(AnimatingRect*, int, UINT, UINT, double, double, int, int);
@@ -5547,12 +5548,14 @@ static void ResolveExplorerFrame() {
         {{L"public: virtual long __cdecl UIItem::GetItem(struct IItem * *)"}, &Removal::getItem, nullptr, true},
         {{L"public: long __cdecl UIItemsView::EnumUIItems(long (__cdecl*)(class UIItem *,void *),void *)"}, &Removal::enumItems, nullptr, true},
         {{L"class UIItemsView * __cdecl GetUIItemsView(class DirectUI::Element *)"}, &Removal::getView, nullptr, true},
+#ifdef __x86_64__
         {{L"unsigned int __cdecl _AddSpeedBoundedLinearAnimation(struct AnimatingRect *,enum VALUETYPE,unsigned int,unsigned int,double,double,int,int)"},
             &GroupMotion::originalAddLinear, GroupMotion::GroupMotionAddLinearEntry, true},
         {{L"int __cdecl _BezierInterpolation(int,int,int,unsigned long,unsigned long)"},
             &GroupMotion::originalInterpolate, GroupMotion::GroupMotionInterpolateEntry, true},
         {{L"private: long __cdecl CAnimationManager::_PaintCurrentViewHBITMAP(int *)"},
             &GroupMotion::originalPaintView, GroupMotion::PaintViewHook, true},
+#endif
         {{L"public: void __cdecl UIItemsView::BroadcastViewSettingsChanged(unsigned long)"},
             &Content::originalViewSettings, Content::ViewSettingsHook, true},
         {{L"private: long __cdecl UIItemsView::_ResetRoot(struct IItem *,struct IItemCollection *)"},
@@ -5564,7 +5567,7 @@ static void ResolveExplorerFrame() {
         Wh_Log(L"[STAGGER] tipo UIItem indisponivel; usando apenas classes visuais");
     if (!g_origBrowseObject)
         Wh_Log(L"[INIT] BrowseObject indisponivel; usando entrance e APPCOMMAND");
-#ifdef _WIN64
+#ifdef __x86_64__
     if (!GroupMotion::originalAddLinear || !GroupMotion::originalInterpolate)
         Wh_Log(L"[GROUP] simbolos indisponiveis: linear=%d interpolacao=%d; grupos ficam nativos",
             GroupMotion::originalAddLinear != nullptr, GroupMotion::originalInterpolate != nullptr);
