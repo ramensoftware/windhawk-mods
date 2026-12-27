@@ -29,16 +29,29 @@ row count is saved and used on the next sign-in.
 
 ![Two rows with all 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11-with-mod.png)
 
-The standalone Multirow taskbar mod wraps app buttons at a height you
-set separately. Here one drag resizes the bar, wraps the apps and tray
-together and fits the Windows Search editor above the new edge. This
-build extends Shaerif's draggable layout with a full-height Search box,
-full-width running indicators and a shared grid for apps' notification
-icons and Windows' network, volume and battery controls.
+**Before your first drag**, the default settings already show all
+notification icons, add full-width running indicators and animate pinned
+apps as they open. If Windows is set to show a Search box, the mod also
+gives it a rectangular shape. You can turn these features off separately.
 
-Use only one taskbar layout mod at a time. Disable the earlier Andkon mod,
-Taskbar Resize and Rows Without Symbols, Windows 11 Taskbar Styler and other
-Explorer XAML diagnostics consumers before enabling this mod.
+**Use one taskbar layout mod at a time.** Disable the earlier Andkon mod
+and Taskbar Resize and Rows Without Symbols before enabling this one.
+Explorer supports only one XAML Diagnostics client at a time. Running
+Windows 11 Taskbar Styler, UWPSpy, TranslucentTB or another client at the
+same time can stop this layout or the other tool from working.
+
+## How this differs from other taskbar mods
+
+**Taskbar height and icon size** sets the bar's height. **Multirow
+taskbar for Windows 11** wraps app buttons within that space. **Taskbar
+tray icon spacing and grid** sets the tray rows separately. Here one
+drag changes all three together and moves the native Search editor with
+the taskbar edge, even while you type.
+
+Shaerif's **Taskbar Resize and Rows Without Symbols** already resizes
+and wraps apps and tray icons together. This version adds a full-height
+Search box, full-width running indicators and a shared grid for app icons
+in the tray and Windows' network, volume and battery controls.
 
 ## Set up
 
@@ -54,9 +67,12 @@ Explorer XAML diagnostics consumers before enabling this mod.
   taskbar edge while typing to change rows. When Windows uses its icon
   template, apps in overflow can wait until Search closes to fill the
   extra rows. Dismiss Search before changing its settings or the mod.
-- **Show all notification icons** preserves existing per-app choices.
-  When you turn it off or disable the mod, Windows may save icons with
-  no previous choice as hidden. That was their default behavior.
+- **Show all notification icons** covers the same purpose as **Always
+  show all taskbar tray icons**. You don't need both. Existing per-app
+  choices are preserved. To make a tray icon stay in overflow, turn this
+  option off before dragging it there, or use Windows Settings. When you
+  turn it off or disable the mod, Windows may record icons with no
+  previous choice as hidden. That was their default behavior.
 - On two or more rows, **Include system icons** places Windows' network,
   volume and battery controls side by side in the same grid as app icons.
   They keep their own hover areas, tooltips and right-click menus. Windows
@@ -72,19 +88,21 @@ Explorer XAML diagnostics consumers before enabling this mod.
 For x64 Windows 11 with a bottom taskbar. Tested on build 26300.10251.
 Additional displays are experimental. Windows updates can change the
 controls this mod uses. Unrecognized layouts keep Windows behavior.
-The layout needs XAML Diagnostics in Explorer. The mod also loads in
-SearchHost.exe to fit the native Search editor. Turning off panel fitting
-stops the repositioning but does not unload the mod from SearchHost.
+The mod also loads in SearchHost.exe to fit the native Search editor.
+Turning off panel fitting stops the repositioning but does not unload
+the mod from SearchHost. The solid background uses a fixed light or dark
+gray during resizing and may differ from your accent color.
 
 When refreshing tray visibility, the mod briefly writes an empty value
 with a unique name under each affected registry key in
 `HKCU\Control Panel\NotifyIconSettings` and immediately deletes it.
 An interrupted or failed cleanup can leave the empty value behind.
 
-If the mod cannot safely finish unloading, restart Explorer or sign out
-before enabling it again. Disable this mod to restore the native layout.
-If the shell is unstable,
-start Windhawk in safe mode, disable this mod and restart Windows.
+Disable the mod to restore the native layout. If cleanup cannot be
+confirmed, the inactive module stays loaded until the affected process
+exits. If enabling it again has no effect, sign out and back in to restart
+both Explorer and SearchHost. If the shell is unstable, start Windhawk in
+safe mode, disable this mod and restart Windows.
 
 ## Credits
 
