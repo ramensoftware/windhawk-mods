@@ -33,7 +33,7 @@ A smooth, WinUI-inspired page transition system for the File Explorer content ar
 - Optional fade: GPU-accelerated DirectComposition overlay, compatible with Mica and Acrylic
 - Optional staggered item reveal with the WinUI AddDelete curves
 - Expanding and collapsing groups uses the Windows theme duration and easing instead of Explorer's linear motion
-- Changing the icon size or the view mode uses the Windows theme's content transition
+- Refreshing, sorting or grouping the folder and changing the icon size or the view mode use the Windows theme's content transition
 - Per-window first open delay (optional)
 - Navigation delay to hide the "Working on it..." message
 - Zero flicker / no black flashes
@@ -79,7 +79,7 @@ Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador d
 - Fade opcional: overlay DirectComposition acelerado por GPU, compativel com Mica e Acrilico
 - Revelacao escalonada opcional dos itens com as curvas AddDelete do WinUI
 - Abrir e fechar grupos usa a duracao e a curva do tema do Windows no lugar do movimento linear do Explorer
-- Trocar o tamanho dos icones ou o modo de exibicao usa a transicao de conteudo do tema do Windows
+- Atualizar, classificar ou agrupar a pasta e trocar o tamanho dos icones ou o modo de exibicao usam a transicao de conteudo do tema do Windows
 - Delay opcional na primeira abertura
 - Delay de navegacao para esconder o "Trabalhando nisso..."
 - Sem flicker / sem flashes pretos
@@ -126,7 +126,7 @@ Una animacion suave de transicion de pagina inspirada en WinUI para el Explorado
 - Fundido opcional: overlay DirectComposition acelerado por GPU, compatible con Mica y Acrilico
 - Aparicion escalonada opcional de elementos con las curvas AddDelete de WinUI
 - Expandir y contraer grupos usa la duracion y la curva del tema de Windows en lugar del movimiento lineal del Explorador
-- Cambiar el tamano de los iconos o el modo de vista usa la transicion de contenido del tema de Windows
+- Actualizar, ordenar o agrupar la carpeta y cambiar el tamano de los iconos o el modo de vista usan la transicion de contenido del tema de Windows
 - Retraso opcional en la primera apertura
 - Retraso de navegacion para ocultar el texto de carga
 - Sin parpadeo / sin destellos negros
@@ -190,9 +190,9 @@ resuelto en builds recientes del canal Insider/Beta.
   $name: Motion animations
   $name:pt: Animacoes de movimento
   $name:es: Animaciones de movimiento
-  $description: "Moves the DirectUI folder content and its items through DirectUI's native composition, using symbols from dui70.dll, duser.dll and explorerframe.dll. If symbol errors appear after a Windows update, turn this off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when it is enabled. Home, Gallery and other WinUI pages are not affected. Also gives expanding and collapsing groups the Windows theme duration and easing, and animates icon size and view mode changes with the theme's content transition. Required by the staggered item reveal."
-  $description:pt: "Move o conteudo das pastas DirectUI e seus itens pela composicao nativa da DirectUI, usando simbolos do dui70.dll, duser.dll e explorerframe.dll. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado. Inicio, Galeria e outras paginas WinUI nao sao afetadas. Tambem da a abertura e ao fechamento de grupos a duracao e a curva do tema do Windows, e anima a troca de tamanho dos icones e de modo de exibicao com a transicao de conteudo do tema. Necessario para a revelacao escalonada dos itens."
-  $description:es: "Mueve el contenido de las carpetas DirectUI y sus elementos mediante la composicion nativa de DirectUI, usando simbolos de dui70.dll, duser.dll y explorerframe.dll. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado. Inicio, Galeria y otras paginas WinUI no se ven afectadas. Tambien da a la expansion y contraccion de grupos la duracion y la curva del tema de Windows, y anima el cambio de tamano de los iconos y de modo de vista con la transicion de contenido del tema. Necesario para la aparicion escalonada de elementos."
+  $description: "Moves the DirectUI folder content and its items through DirectUI's native composition, using symbols from dui70.dll, duser.dll and explorerframe.dll. If symbol errors appear after a Windows update, turn this off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when it is enabled. Home, Gallery and other WinUI pages are not affected. Also gives expanding and collapsing groups the Windows theme duration and easing, and animates refresh, sort, group by, icon size and view mode changes with the theme's content transition. Required by the staggered item reveal."
+  $description:pt: "Move o conteudo das pastas DirectUI e seus itens pela composicao nativa da DirectUI, usando simbolos do dui70.dll, duser.dll e explorerframe.dll. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado. Inicio, Galeria e outras paginas WinUI nao sao afetadas. Tambem da a abertura e ao fechamento de grupos a duracao e a curva do tema do Windows, e anima o Atualizar, o classificar, o agrupar e a troca de tamanho dos icones e de modo de exibicao com a transicao de conteudo do tema. Necessario para a revelacao escalonada dos itens."
+  $description:es: "Mueve el contenido de las carpetas DirectUI y sus elementos mediante la composicion nativa de DirectUI, usando simbolos de dui70.dll, duser.dll y explorerframe.dll. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado. Inicio, Galeria y otras paginas WinUI no se ven afectadas. Tambien da a la expansion y contraccion de grupos la duracion y la curva del tema de Windows, y anima el actualizar, el ordenar, el agrupar y el cambio de tamano de los iconos y de modo de vista con la transicion de contenido del tema. Necesario para la aparicion escalonada de elementos."
 
 - stagger: false
   $name: Staggered item reveal
@@ -1876,7 +1876,7 @@ struct Group {
     bool frameDriven = false;
     bool useComposition = false, compositionFailureLogged = false;
     bool pageMotion = false;
-    bool content = false; // pagina de uma troca de tamanho ou modo (namespace Content)
+    bool content = false; // pagina de uma troca de tamanho, modo ou Atualizar (namespace Content)
     int fadeMs = 1, coverMs = 1; // entrada do novo e saida do antigo; holdMs atrasa a entrada
     uint64_t cover = 0; // copia do conteudo antigo, ate a entrada comecar
     bool moves = false; // itens deslocados por um arquivo novo ou excluido (namespace Shift)
@@ -5464,6 +5464,9 @@ namespace Content {
 using ViewSettingsFn = void(STAGGER_MEMBER*)(void*, DWORD);
 static ViewSettingsFn originalViewSettings;
 static void STAGGER_MEMBER ViewSettingsHook(void* itemsView, DWORD flags);
+using ResetRootFn = HRESULT(STAGGER_MEMBER*)(void*, void*, void*);
+static ResetRootFn originalResetRoot;
+static HRESULT STAGGER_MEMBER ResetRootHook(void* itemsView, void* root, void* collection);
 #endif
 }
 // Todos os simbolos do explorerframe numa chamada, fora da UI: navegacao,
@@ -5491,6 +5494,8 @@ static void ResolveExplorerFrame() {
             &GroupMotion::originalInterpolate, GroupMotion::GroupMotionInterpolateEntry, true},
         {{L"public: void __cdecl UIItemsView::BroadcastViewSettingsChanged(unsigned long)"},
             &Content::originalViewSettings, Content::ViewSettingsHook, true},
+        {{L"private: long __cdecl UIItemsView::_ResetRoot(struct IItem *,struct IItemCollection *)"},
+            &Content::originalResetRoot, Content::ResetRootHook, true},
 #endif
     };
     WindhawkUtils::HookSymbols(itemModule, explorerframeDllHooks, ARRAYSIZE(explorerframeDllHooks));
@@ -5773,7 +5778,7 @@ static ULONGLONG Arm(HWND view, ULONGLONG reveal, int totalMs, bool frameDriven 
     if (pageOffset) end = std::max(group.waitUntil + group.growMs + 96 + CURTAIN_READY_MS, minEnd);
     return StartGroup(group, now, end, frameDriven ? 50u : 8u) ? end : 0;
 }
-// Troca de tamanho dos icones ou de modo de exibicao, com a ContentThemeTransition
+// Troca de tamanho dos icones, de modo de exibicao, Atualizar, ordenar ou agrupar, com a ContentThemeTransition
 // do WinUI: a lista inteira sai e entra como uma pagina so.
 namespace Content {
 // O layout da troca reposiciona a barra: isso nao e uma rolagem do usuario.
@@ -5836,28 +5841,45 @@ static void Arm(HWND view, uint64_t cover) {
     int moveMs = std::max(group->growMs, group->holdMs + group->fadeMs);
     StartGroup(*group, now, group->waitUntil + moveMs + 160 + CURTAIN_READY_MS, 8u);
 }
-static void STAGGER_MEMBER ViewSettingsHook(void* itemsView, DWORD flags) {
-    HWND view = nullptr;
-    if ((flags & kModeOrSize) && !(flags & ~kModeOrSize) && !inPaint && !applying &&
-        live.load(std::memory_order_acquire) && !stopping.load(std::memory_order_acquire) &&
-        !g_unloading.load(std::memory_order_acquire)) view = ViewOf(itemsView);
-    if (!view) { originalViewSettings(itemsView, flags); return; }
+static HWND EligibleView(void* itemsView) {
+    if (inPaint || applying || !live.load(std::memory_order_acquire) ||
+        stopping.load(std::memory_order_acquire) || g_unloading.load(std::memory_order_acquire)) return nullptr;
+    return ViewOf(itemsView);
+}
+// change refaz o layout da lista; so a primeira troca de uma sequencia anima.
+// sameItems: Atualizar repetido traz a mesma lista, entao a transicao em andamento segue.
+template <typename Change>
+static void Replace(HWND view, bool allowed, bool sameItems, PCWSTR reason, Change&& change) {
     ULONGLONG now = GetTickCount64();
     bool burst = lastView == view && now - lastAt < kBurstMs;
-    bool animate = !burst && !WheelZoom() && CanAnimate(view);
+    bool animate = allowed && !burst && CanAnimate(view);
     lastView = view;
     ULONGLONG readyAt = 0;
     uint64_t cover = 0;
     // Menu ainda aberto sobre a view: sem copia do antigo, so a entrada.
     if (animate) RaiseCurtain(view, readyAt, cover, nullptr, true);
-    if (animate || burst) CancelView(view);
-    if (burst) DropCurtain(view);
+    if (animate || (burst && !sameItems)) CancelView(view);
+    if (burst && !sameItems) DropCurtain(view);
     applying = true;
-    originalViewSettings(itemsView, flags);
+    change();
     applying = false;
     lastAt = GetTickCount64();
     if (animate) Arm(view, cover);
-    Wh_Log(L"[CONTENT] flags=%X animado=%d copia=%d layout=%llu ms", flags, animate, cover != 0, lastAt - now);
+    Wh_Log(L"[CONTENT] %s animado=%d copia=%d layout=%llu ms", reason, animate, cover != 0, lastAt - now);
+}
+static void STAGGER_MEMBER ViewSettingsHook(void* itemsView, DWORD flags) {
+    HWND view = (flags & kModeOrSize) && !(flags & ~kModeOrSize) ? EligibleView(itemsView) : nullptr;
+    if (!view) { originalViewSettings(itemsView, flags); return; }
+    Replace(view, !WheelZoom(), false, L"exibicao", [&] { originalViewSettings(itemsView, flags); });
+}
+// Atualizar (F5, menu ou barra de enderecos), ordenar e agrupar trocam a colecao da view
+// ja aberta; ao navegar, a view nova ainda esta oculta ou com a propria entrada em andamento.
+static HRESULT STAGGER_MEMBER ResetRootHook(void* itemsView, void* root, void* collection) {
+    HWND view = EligibleView(itemsView);
+    if (!view || !IsWindowVisible(view)) return originalResetRoot(itemsView, root, collection);
+    HRESULT hr = S_OK;
+    Replace(view, true, true, L"atualizar", [&] { hr = originalResetRoot(itemsView, root, collection); });
+    return hr;
 }
 #endif
 } // namespace Content
