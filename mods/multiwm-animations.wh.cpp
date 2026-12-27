@@ -27,7 +27,7 @@
 // @exclude         SecurityHealthSystray.exe
 // @exclude         msedgewebview2.exe
 // @exclude         dwm.exe
-// @compilerOptions -ldwmapi -luser32 -limm32
+// @compilerOptions -lcomctl32 -ldwmapi -luser32 -limm32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -2740,13 +2740,18 @@ static bool HooksActive() {
 }
 
 // ---------------------------------------------------------------------------
-// Thread hooks: where windows are seen to come and go
+// Where windows are seen to come and go
 //
 // Whichever call shows, hides, minimizes, restores or destroys a window, from
 // whichever thread or process, Windows tells the window's own thread before it
-// does. Two hooks on that thread see it: a CBT hook for minimize, restore and
-// destroy, and a message hook for show and hide. (Seen too late: a minimize
-// made by another process with a call that waits, such as ShowWindow.)
+// does. A CBT hook on that thread sees minimize, restore and destroy, and a
+// subclass on the window sees show and hide. (Seen too late: a minimize made by
+// another process with a call that waits, such as ShowWindow.)
+//
+// The subclass goes on as the window is first shown, in front of the procedure an
+// app may install after creating it (Firefox). Until then, a message hook on the
+// thread waits for that show. It doesn't stay: with one, every message a thread
+// sends to its own windows goes through the kernel, some hundred times slower.
 //
 // The app is inside its own call here, or another process waits in one, so
 // nothing may run that the app has not allowed for (WaitAnsweringSent).
@@ -2848,24 +2853,6 @@ struct ThreadHookScope {
   ~ThreadHookScope() { g_inThreadHook.fetch_sub(1); }
 };
 
-static LRESULT CALLBACK CbtHook(int code, WPARAM wParam, LPARAM lParam) {
-  ThreadHookScope scope;
-  if (code == HCBT_ACTIVATE && (HWND)wParam == t_passedFocus && !IsWindowVisible(t_passedFocus)) return 1;
-  if ((code == HCBT_MINMAX || code == HCBT_DESTROYWND) && HooksActive()) {
-    const HWND h = (HWND)wParam;
-    const int cmd = LOWORD(lParam);
-    if (code == HCBT_DESTROYWND) {
-      OnDestroying(h);
-    } else if (!IsMinimizeCmd(cmd)) {
-      if (t_postponed == h) t_postponedDropped = true;
-      if (IsIconic(h)) AnimateOpen(h);
-    } else if (PostponeMinimize(h, cmd) || (IsOnScreen(h) && OnMinimizing(h, cmd))) {
-      return 1;
-    }
-  }
-  return CallNextHookEx(nullptr, code, wParam, lParam);
-}
-
 static void OnShowOrHide(HWND h, bool show) {
   if (t_withOwner == h || (GetWindowLongW(h, GWL_STYLE) & WS_CHILD)) return;
   if (!show) {
@@ -2875,60 +2862,153 @@ static void OnShowOrHide(HWND h, bool show) {
   }
 }
 
-static LRESULT CALLBACK SentMessageHook(int code, WPARAM wParam, LPARAM lParam) {
-  const CWPSTRUCT* m = (const CWPSTRUCT*)lParam;
-  // Every message sent to the thread passes here, so the others leave at once.
-  if (code != HC_ACTION || (m->message != WM_WINDOWPOSCHANGING && m->message != WM_WINDOWPOSCHANGED &&
-                            m->message != WM_SHOWWINDOW && m->message != WM_QUERYOPEN)) {
-    return CallNextHookEx(nullptr, code, wParam, lParam);
-  }
-  ThreadHookScope scope;
-  const HWND h = m->hwnd;
-  if (m->message == WM_WINDOWPOSCHANGED) {
+static bool TellsOfShowOrHide(UINT message) {
+  return message == WM_WINDOWPOSCHANGING || message == WM_WINDOWPOSCHANGED || message == WM_SHOWWINDOW ||
+         message == WM_QUERYOPEN;
+}
+
+static bool IsShow(UINT message, WPARAM wParam, LPARAM lParam) {
+  return message == WM_SHOWWINDOW ? wParam != 0
+                                  : message == WM_WINDOWPOSCHANGING &&
+                                        (((const WINDOWPOS*)lParam)->flags & SWP_SHOWWINDOW);
+}
+
+// One of the messages above, before the app gets it.
+static void OnWindowMessage(HWND h, UINT message, WPARAM wParam, LPARAM lParam) {
+  if (message == WM_WINDOWPOSCHANGED) {
     FinishLeaving(h);
     if (t_withOwner == h) t_withOwner = nullptr;
     if (t_passedFocus == h) t_passedFocus = nullptr;
   } else if (HooksActive()) {
-    if (m->message == WM_SHOWWINDOW) {
-      if (m->lParam) {
+    if (message == WM_SHOWWINDOW) {
+      if (lParam) {
         t_withOwner = h;
       } else {
-        OnShowOrHide(h, m->wParam != 0);
+        OnShowOrHide(h, wParam != 0);
       }
-    } else if (m->message == WM_WINDOWPOSCHANGING) {
-      const UINT flags = ((const WINDOWPOS*)m->lParam)->flags;
+    } else if (message == WM_WINDOWPOSCHANGING) {
+      const UINT flags = ((const WINDOWPOS*)lParam)->flags;
       if (flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) OnShowOrHide(h, (flags & SWP_SHOWWINDOW) != 0);
     } else if (IsIconic(h)) {
       AnimateOpen(h);  // restored by another process, which the CBT hook does not see
     }
   }
-  return CallNextHookEx(nullptr, code, wParam, lParam);
 }
+
+// The windows with the subclass. One that an app's own procedure is in front of
+// may miss messages, so the message hook keeps serving it.
+struct WatchedWindow {
+  HWND h;
+  bool byHook;
+};
+static SRWLOCK g_watchedLock = SRWLOCK_INIT;
+static std::vector<WatchedWindow> g_watched;
+
+enum class Watch { None, BySubclass, ByHook };
+
+static Watch WatchOf(HWND h) {
+  Watch watch = Watch::None;
+  AcquireSRWLockShared(&g_watchedLock);
+  for (const WatchedWindow& w : g_watched) {
+    if (w.h == h) watch = w.byHook ? Watch::ByHook : Watch::BySubclass;
+  }
+  ReleaseSRWLockShared(&g_watchedLock);
+  return watch;
+}
+
+static void SetWatch(HWND h, Watch watch) {
+  AcquireSRWLockExclusive(&g_watchedLock);
+  std::erase_if(g_watched, [&](const WatchedWindow& w) { return w.h == h; });
+  if (watch != Watch::None) g_watched.push_back({h, watch == Watch::ByHook});
+  ReleaseSRWLockExclusive(&g_watchedLock);
+}
+
+static LRESULT CALLBACK WatchProc(HWND h, UINT message, WPARAM wParam, LPARAM lParam, DWORD_PTR) {
+  if (TellsOfShowOrHide(message)) {
+    ThreadHookScope scope;
+    if (WatchOf(h) == Watch::BySubclass) OnWindowMessage(h, message, wParam, lParam);
+  } else if (message == WM_NCDESTROY) {
+    SetWatch(h, Watch::None);
+  }
+  return DefSubclassProc(h, message, wParam, lParam);
+}
+
+// All subclasses on a window share one procedure of comctl32's.
+static bool IsSubclassInFront(HWND h) {
+  HMODULE module = nullptr;
+  wchar_t path[MAX_PATH];
+  if (!GetModuleHandleExW(
+          GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+          (LPCWSTR)GetWindowLongPtrW(h, GWLP_WNDPROC), &module)) {
+    return false;
+  }
+  const DWORD length = GetModuleFileNameW(module, path, MAX_PATH);
+  const wchar_t* name = length && length < MAX_PATH ? wcsrchr(path, L'\\') : nullptr;
+  return name && _wcsicmp(name + 1, L"comctl32.dll") == 0;
+}
+
+// Puts the subclass on `h`, or notes that an app's procedure has gone in front.
+static void WatchWindow(HWND h) {
+  const Watch before = WatchOf(h);
+  if (before == Watch::ByHook || g_unloading.load()) return;
+  if (before == Watch::None) {
+    SetWatch(h, Watch::BySubclass);
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(h, WatchProc, 0)) {
+      SetWatch(h, Watch::None);
+      return;
+    }
+  }
+  if (!IsSubclassInFront(h)) SetWatch(h, Watch::ByHook);
+}
+
+static void UnwatchWindows() {
+  std::vector<WatchedWindow> watched;
+  AcquireSRWLockExclusive(&g_watchedLock);
+  watched.swap(g_watched);
+  ReleaseSRWLockExclusive(&g_watchedLock);
+  for (const WatchedWindow& w : watched) {
+    DWORD pid = 0;
+    if (GetWindowThreadProcessId(w.h, &pid) && pid == g_pid) {
+      WindhawkUtils::RemoveWindowSubclassFromAnyThread(w.h, WatchProc);
+    }
+  }
+}
+
+static LRESULT CALLBACK CbtHook(int code, WPARAM wParam, LPARAM lParam);
+static LRESULT CALLBACK SentMessageHook(int code, WPARAM wParam, LPARAM lParam);
 
 struct HookedThread {
   DWORD id;
   HANDLE thread;  // kept open, so the id isn't used again
-  HHOOK cbt, sent;
+  HHOOK cbt;
+  HHOOK sent;  // null while no window needs it
 };
 static SRWLOCK g_hookedLock = SRWLOCK_INIT;
 static std::vector<HookedThread> g_hooked;
 
-static void HookThread(DWORD id) {
+// Hooks the thread, with the message hook or without.
+static void HookThread(DWORD id, bool messages) {
   AcquireSRWLockExclusive(&g_hookedLock);
-  bool found = false;
   // Windows removes the hooks of a thread that ends.
-  std::erase_if(g_hooked, [&](const HookedThread& t) {
-    if (WaitForSingleObject(t.thread, 0) == WAIT_OBJECT_0) {
-      CloseHandle(t.thread);
-      return true;
-    }
-    found = found || t.id == id;
-    return false;
+  std::erase_if(g_hooked, [](const HookedThread& t) {
+    if (WaitForSingleObject(t.thread, 0) != WAIT_OBJECT_0) return false;
+    CloseHandle(t.thread);
+    return true;
   });
-  if (!found && !g_unloading.load()) {
-    if (HANDLE thread = OpenThread(SYNCHRONIZE, FALSE, id)) {
-      g_hooked.push_back({id, thread, SetWindowsHookExW(WH_CBT, CbtHook, nullptr, id),
-                          SetWindowsHookExW(WH_CALLWNDPROC, SentMessageHook, nullptr, id)});
+  if (!g_unloading.load()) {
+    auto it = std::find_if(g_hooked.begin(), g_hooked.end(), [&](const HookedThread& t) { return t.id == id; });
+    if (it == g_hooked.end()) {
+      if (HANDLE thread = OpenThread(SYNCHRONIZE, FALSE, id)) {
+        it = g_hooked.insert(it, {id, thread, SetWindowsHookExW(WH_CBT, CbtHook, nullptr, id), nullptr});
+      }
+    }
+    if (it != g_hooked.end() && messages != (it->sent != nullptr)) {
+      if (messages) {
+        it->sent = SetWindowsHookExW(WH_CALLWNDPROC, SentMessageHook, nullptr, id);
+      } else {
+        UnhookWindowsHookEx(it->sent);
+        it->sent = nullptr;
+      }
     }
   }
   ReleaseSRWLockExclusive(&g_hookedLock);
@@ -2943,6 +3023,74 @@ static void UnhookThreads() {
   }
   g_hooked.clear();
   ReleaseSRWLockExclusive(&g_hookedLock);
+}
+
+// Whether the thread needs the message hook: one of its windows, other than
+// `leaving`, is an app's window still to be shown, or one the hook serves for good.
+struct MessageHookNeed {
+  HWND leaving;
+  bool needed;
+};
+
+static BOOL CALLBACK FindMessageHookNeed(HWND h, LPARAM param) {
+  MessageHookNeed& need = *(MessageHookNeed*)param;
+  if (h == need.leaving) return TRUE;
+  const Watch watch = WatchOf(h);
+  need.needed = watch == Watch::ByHook || (watch == Watch::None && HasAppFrame(GetWindowLongW(h, GWL_STYLE)));
+  return !need.needed;
+}
+
+static void HookThreadAsNeeded(DWORD id, HWND leaving = nullptr) {
+  MessageHookNeed need{leaving, false};
+  EnumThreadWindows(id, FindMessageHookNeed, (LPARAM)&need);
+  HookThread(id, need.needed);
+}
+
+static LRESULT CALLBACK SentMessageHook(int code, WPARAM wParam, LPARAM lParam) {
+  const CWPSTRUCT* m = (const CWPSTRUCT*)lParam;
+  // Every message sent to the thread passes here, so the others leave at once.
+  if (code != HC_ACTION || !TellsOfShowOrHide(m->message)) return CallNextHookEx(nullptr, code, wParam, lParam);
+  ThreadHookScope scope;
+  if (WatchOf(m->hwnd) == Watch::None && IsShow(m->message, m->wParam, m->lParam) && HooksActive() &&
+      HasAppFrame(GetWindowLongW(m->hwnd, GWL_STYLE)) && !(GetWindowLongW(m->hwnd, GWL_STYLE) & WS_CHILD)) {
+    WatchWindow(m->hwnd);  // it gets this message too
+    HookThreadAsNeeded(GetCurrentThreadId());
+  }
+  if (WatchOf(m->hwnd) != Watch::BySubclass) OnWindowMessage(m->hwnd, m->message, m->wParam, m->lParam);
+  return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+// `h` is getting the focus. That finds windows whose first show was not seen as an
+// app's window (they got their frame later, or have none), and those an app has
+// since put its procedure on: Firefox does so after showing its startup placeholder.
+static void OnFocusing(HWND h) {
+  h = GetAncestor(h, GA_ROOT);
+  if (!h || GetWindowThreadProcessId(h, nullptr) != GetCurrentThreadId() || WatchOf(h) == Watch::ByHook) return;
+  if (WatchOf(h) == Watch::BySubclass && IsSubclassInFront(h)) return;
+  WatchWindow(h);
+  HookThreadAsNeeded(GetCurrentThreadId());
+}
+
+static LRESULT CALLBACK CbtHook(int code, WPARAM wParam, LPARAM lParam) {
+  ThreadHookScope scope;
+  const HWND h = (HWND)wParam;
+  if (code == HCBT_ACTIVATE && h == t_passedFocus && !IsWindowVisible(h)) return 1;
+  if ((code == HCBT_ACTIVATE || code == HCBT_SETFOCUS) && h && HooksActive()) OnFocusing(h);
+  if ((code == HCBT_MINMAX || code == HCBT_DESTROYWND) && HooksActive()) {
+    const int cmd = LOWORD(lParam);
+    if (code == HCBT_DESTROYWND) {
+      OnDestroying(h);
+      if (WatchOf(h) != Watch::BySubclass && HasAppFrame(GetWindowLongW(h, GWL_STYLE)) && !IsLeaving(h)) {
+        HookThreadAsNeeded(GetCurrentThreadId(), h);
+      }
+    } else if (!IsMinimizeCmd(cmd)) {
+      if (t_postponed == h) t_postponedDropped = true;
+      if (IsIconic(h)) AnimateOpen(h);
+    } else if (PostponeMinimize(h, cmd) || (IsOnScreen(h) && OnMinimizing(h, cmd))) {
+      return 1;
+    }
+  }
+  return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
 // ---------------------------------------------------------------------------
@@ -3059,13 +3207,18 @@ BOOL WINAPI MoveWindow_Hook(HWND h, int x, int y, int cx, int cy, BOOL repaint) 
   return MoveWindow_Original(h, x, y, cx, cy, repaint);
 }
 
-// A thread is hooked before it creates its first top-level window, which can be
-// shown while it is created (WS_VISIBLE).
+// A thread is hooked before it creates its first top-level window, and gets the
+// message hook before each app's window, which can be shown while it is created
+// (WS_VISIBLE).
 static void BeforeCreate(DWORD style, HWND parent) {
   static thread_local bool hooked = false;
-  if (hooked || (style & WS_CHILD) || parent == HWND_MESSAGE || !HooksActive()) return;
+  if ((style & WS_CHILD) || parent == HWND_MESSAGE || !HooksActive()) return;
+  if (HasAppFrame((LONG)style)) {
+    HookThread(GetCurrentThreadId(), true);
+  } else if (!hooked) {
+    HookThread(GetCurrentThreadId(), false);
+  }
   hooked = true;
-  HookThread(GetCurrentThreadId());
 }
 
 // The animation thread is started (and warmed up) as soon as the process
@@ -3307,8 +3460,11 @@ static BOOL CALLBACK HookAppWindowThread(HWND w, LPARAM) {
   DWORD pid = 0;
   const DWORD thread = GetWindowThreadProcessId(w, &pid);
   if (pid != g_pid || !HasAppFrame(GetWindowLongW(w, GWL_STYLE))) return TRUE;
-  HookThread(thread);
-  if (IsWindowVisible(w)) EnsureAnimThread();
+  if (IsWindowVisible(w)) {
+    if (!IsHungAppWindow(w)) WatchWindow(w);
+    EnsureAnimThread();
+  }
+  HookThreadAsNeeded(thread);
   return TRUE;
 }
 
@@ -3340,6 +3496,7 @@ void Wh_ModUninit() {
     // release any hook that is still waiting.
     if (a.state.load() != kFree) LetGo(&a);
   }
+  UnwatchWindows();
   // An app's thread can still be in a thread hook, which Windhawk doesn't know of.
   while (g_inThreadHook.load() > 0) Sleep(1);
   for (Slot& a : g_slots) {
@@ -3374,7 +3531,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/multiwm-animations.cpp",
-//       "hash": "c8de5a1b4aaa49512aabbc5aa85036daf51ff09670b480518cc6c14f31163607",
+//       "hash": "fe55734e4ffd159c151ed4a236a34c4aa81bdc4718550740ce508146765ec17f",
 //       "bom": false
 //     },
 //     {
