@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              andkon-multirow-taskbar
-// @name            Andkon Multirow Taskbar
+// @name            Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)
 // @description     Drag the Windows 11 taskbar edge to resize rows of application buttons and notification icons.
 // @version         2.1.1
 // @author          andkon
@@ -15,7 +15,7 @@
 
 // ==WindhawkModReadme==
 /*
-# Andkon Multirow Taskbar
+# Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)
 
 Drag the top of the taskbar up or down in whole rows. Windows keeps its own
 pinned apps, labels, app menus, Search and notification area. The chosen
@@ -34,7 +34,7 @@ notification icons, add full-width running indicators and animate pinned
 apps as they open. If Windows is set to show a Search box, the mod also
 gives it a rectangular shape. You can turn these features off separately.
 
-**Use one taskbar layout mod at a time.** Disable the earlier Andkon mod
+**Use one taskbar layout mod at a time.** Disable the retired 0.1.0 mod
 and Taskbar Resize and Rows Without Symbols before enabling this one.
 Explorer supports only one XAML Diagnostics client at a time. Running
 Windows 11 Taskbar Styler, UWPSpy, TranslucentTB or another client at the
