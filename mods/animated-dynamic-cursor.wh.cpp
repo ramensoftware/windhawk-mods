@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              animated-dynamic-cursor
 // @name            Animated Dynamic Cursor
-// @description     Replaces the static mouse cursor with a lively, physically simulated animated cursor that swings, wobbles, squashes, bounces, and plays around its locked hotspot, with expressive flourishes
+// @description     Replaces the static mouse cursor with a lively, physically simulated animated cursor that swings, wobbles, squashes, and bounces around its locked hotspot while moving, and plays idle antics when left alone (toggleable)
 // @version         2.1.0
 // @author          Deepma1ya
 // @github          https://github.com/Deepma1ya
@@ -18,11 +18,17 @@
 ![Animated Dynamic Cursor in Notepad](https://raw.githubusercontent.com/Deepma1ya/animated-dynamic-cursor/main/assets/demo.gif)
 
 Turns the Windows mouse pointer into a responsive physics toy while keeping it
-100% accurate for clicking, dragging and precision work.
+100% accurate for clicking, dragging and precision work whenever you're moving
+the mouse.
 
-* The **tip (hotspot) of the cursor is always locked 1:1 to the real cursor
-  position**. Only the body of the cursor swings, wobbles and deforms around
-  that tip.
+* While using the mouse, the **tip (hotspot) of the cursor is locked 1:1 to the
+  real cursor position** (outside screen-edge rebound). Only the body of the
+  cursor swings, wobbles and deforms around that tip.
+* With **Idle antics** enabled (on by default), leaving the mouse alone past the
+  AFK delay lets the drawn cursor leave the real pointer to play for up to two
+  minutes. Moving the mouse flies it right back; clicking without moving first
+  lands at the real pointer position. Turn **Idle antics** off if you want the
+  cursor to stay parked on the real pointer at all times.
 * The cursor is **mirrored live**: whatever cursor Windows is currently showing
   (arrow, hand, busy ring, I-beam, resize, custom themes) is captured, cached
   and animated.
@@ -1611,15 +1617,15 @@ static inline uint32_t SampleBilinear(const uint32_t* p, int w, int h, float u, 
     return (rb & 0x00FF00FFu) | ((ag & 0x00FF00FFu) << 8);
 }
 
-// Unchecked interior SWAR bilinear sample (guaranteed u in [0, w-1), v in [0, h-1)).
-static inline uint32_t SampleBilinearFast(const uint32_t* p, int w, float u, float v) {
-    const int x0 = (int)u;
-    const int y0 = (int)v;
+// Interior SWAR bilinear sample (caller ensures w >= 2, h >= 2; clamped against float step drift).
+static inline uint32_t SampleBilinearFast(const uint32_t* p, int w, int h, float u, float v) {
+    const int x0 = ClampI((int)u, 0, w - 2);
+    const int y0 = ClampI((int)v, 0, h - 2);
     const uint32_t* r0 = p + (size_t)y0 * (size_t)w + (size_t)x0;
     const uint32_t* r1 = r0 + (size_t)w;
     const uint32_t c00 = r0[0];
-    const float fx = u - (float)x0;
-    const float fy = v - (float)y0;
+    const float fx = ClampF(u - (float)x0, 0.0f, 1.0f);
+    const float fy = ClampF(v - (float)y0, 0.0f, 1.0f);
     if (fx < 0.002f && fy < 0.002f) return c00;
     const uint32_t c10 = r0[1];
     const uint32_t c01 = r1[0];
@@ -3325,8 +3331,10 @@ size_t Engine::RasterizeToRegion(uint32_t* dst, int dstW, int originX, int origi
                 if ((sample >> 24) > 16u) ++visiblePx;
             }
             if (ix1 >= ix0) {
+                u = uRow0 + Ai.a * (float)(ix0 - x0);
+                v = vRow0 + Ai.c * (float)(ix0 - x0);
                 for (int x = ix0; x <= ix1; ++x, u += Ai.a, v += Ai.c) {
-                    const uint32_t sample = SampleBilinearFast(px, img.w, u, v);
+                    const uint32_t sample = SampleBilinearFast(px, img.w, img.h, u, v);
                     if (!sample) continue;
                     row[x] = sample;
                     if (x < rMin) rMin = x;
