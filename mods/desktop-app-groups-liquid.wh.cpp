@@ -9036,6 +9036,8 @@ void CloseDialogsOwnedBy(HWND popup) {
         (LPARAM)popup);
 }
 
+bool SetBlurTint(HWND window);  // Defined below, with the accent-policy code.
+
 LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wParam,
                                  LPARAM lParam) {
     BusyScope busy;  // Covers right-click menus, renaming and dragging out.
