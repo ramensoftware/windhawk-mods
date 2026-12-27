@@ -18,7 +18,7 @@ Hover over the top edge of your screen to open JunkiNotch. Move to the dots at t
 
 [Watch the Liquid Glass tour](https://raw.githubusercontent.com/JunkiCraft/JunkiNotch/main/docs/media/JunkiNotch.mp4) · [Screenshots](https://github.com/JunkiCraft/JunkiNotch/tree/main/docs/media) · [Tiếng Việt](https://github.com/JunkiCraft/JunkiNotch/blob/main/docs/README.vi.md)
 
-![Liquid Glass with sample lyrics](https://raw.githubusercontent.com/JunkiCraft/JunkiNotch/main/docs/media/cover.jpg)
+![Liquid Glass with sample lyrics](https://raw.githubusercontent.com/JunkiCraft/JunkiNotch/7583d049b825824441ad51ef6deee9aef3747e74/docs/media/cover.jpg)
 
 This catalog build runs in a dedicated Windhawk process. Disable local copies first. Back up your data before switching. The catalog build uses separate storage for each Windows user.
 
