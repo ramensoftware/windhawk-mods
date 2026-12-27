@@ -1051,7 +1051,8 @@ static void LogScreenCopy(ScreenCopy copy, HRESULT hr) {
 // Monitor SDR: Gdi, o BitBlt e exato. Cor avancada: a duplicacao da saida entrega a
 // composicao no formato dela, copiada na GPU. A janela que atravessa monitores leva so
 // a parte do monitor que contem a maior parte dela (shown, em coordenadas do frame).
-static constexpr UINT kScreenDuplicationWaitMs = 50;
+// A duplicacao espera o proximo quadro do DWM: a 60 Hz ou com a GPU ocupada, 50 ms era pouco.
+static constexpr UINT kScreenDuplicationWaitMs = 100;
 static ScreenCopy CopyScreenToSurface(IDCompositionDesktopDevice* dev, const CapturedFrame& frame,
                                       IDCompositionSurface** out, RECT& shown) {
     using Microsoft::WRL::ComPtr;
@@ -1084,7 +1085,17 @@ static ScreenCopy CopyScreenToSurface(IDCompositionDesktopDevice* dev, const Cap
     HRESULT hr = output->DuplicateOutput1(g_d3dDevice, 0, ARRAYSIZE(formats), formats, &duplication);
     DXGI_OUTDUPL_FRAME_INFO info{};
     ComPtr<IDXGIResource> resource;
-    if (SUCCEEDED(hr)) hr = duplication->AcquireNextFrame(kScreenDuplicationWaitMs, &info, &resource);
+    // Quadro sem LastPresentTime nao traz imagem: numa duplicacao nova a textura dele e
+    // preta. Descarta e espera um com imagem, dentro do mesmo limite.
+    const ULONGLONG deadline = GetTickCount64() + kScreenDuplicationWaitMs;
+    while (SUCCEEDED(hr)) {
+        const ULONGLONG now = GetTickCount64();
+        hr = now < deadline ? duplication->AcquireNextFrame(UINT(deadline - now), &info, &resource)
+                            : DXGI_ERROR_WAIT_TIMEOUT;
+        if (FAILED(hr) || info.LastPresentTime.QuadPart) break;
+        resource.Reset();
+        duplication->ReleaseFrame();
+    }
     if (FAILED(hr)) return unavailable(hr);
     bool copied = false;
     ComPtr<ID3D11Texture2D> desktop;
