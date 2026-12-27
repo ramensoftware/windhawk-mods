@@ -52,10 +52,12 @@ Styler](https://windhawk.net/mods/windows-11-start-menu-styler) mod.
 #include <winrt/Windows.UI.Xaml.h>
 
 #include <array>
+#include <cstdio>
 #include <map>
-#include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -288,11 +290,7 @@ std::wstring ToJsString(std::wstring_view text) {
 }
 
 std::wstring GetLabel() {
-    std::wstring label;
-    if (PCWSTR setting = Wh_GetStringSetting(L"label")) {
-        label = setting;
-        Wh_FreeStringSetting(setting);
-    }
+    std::wstring label = WindhawkUtils::StringSetting::make(L"label").get();
     if (label.empty()) {
         label = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH
                     ? L"Otw\u00F3rz lokalizacj\u0119 pliku"
@@ -338,7 +336,10 @@ std::vector<TrackedWebView> g_trackedWebViews;  // Guarded by g_mutex.
 
 HANDLE g_stopEvent;
 HANDLE g_settingsEvent;
-std::thread g_worker;
+
+// Not destroyed at process exit: Wh_ModUninit doesn't run then, and destroying
+// a joinable thread terminates the process.
+[[clang::no_destroy]] std::optional<std::thread> g_worker;
 
 winrt::com_ptr<IWebView2Abi> GetWebView(const wux::DependencyObject& element) {
     winrt::com_ptr<IWebView2Abi> webView;
@@ -467,18 +468,24 @@ void RemoveOnUiThread() {
     }
 
     for (const auto& item : items) {
-        if (auto element = item.element.get()) {
-            auto webView = GetWebView(element);
-            webView->remove_NavigationCompleted(item.navigationCompletedToken);
-            RunScript(webView.get(), kRemoveScript);
+        try {
+            if (auto element = item.element.get()) {
+                auto webView = GetWebView(element);
+                webView->remove_NavigationCompleted(
+                    item.navigationCompletedToken);
+                RunScript(webView.get(), kRemoveScript);
+            }
+        } catch (...) {
+            Wh_Log(L"Remove: %08X", winrt::to_hresult());
         }
     }
 }
 
-// Runs the function on every view and waits until all of them are done.
-// Returns false if a view didn't respond in time.
+// Runs the function on every view and waits until all of them are done. There is
+// no timeout: a callback that is still queued points to this module, so the mod
+// can't be unloaded before it runs.
 template <typename F>
-bool RunOnAllViews(F function, DWORD timeout) {
+void RunOnAllViews(F function) {
     std::vector<CoreDispatcher> dispatchers;
     try {
         for (const auto& view : CoreApplication::Views()) {
@@ -488,39 +495,26 @@ bool RunOnAllViews(F function, DWORD timeout) {
         }
     } catch (...) {
         // The app hasn't created its views yet.
-        return true;
+        return;
     }
 
-    bool completed = true;
     for (const auto& dispatcher : dispatchers) {
         try {
-            auto done = std::make_shared<winrt::handle>(
-                CreateEventW(nullptr, TRUE, FALSE, nullptr));
-            dispatcher.RunAsync(CoreDispatcherPriority::Normal,
-                                [function, done] {
-                                    try {
-                                        function();
-                                    } catch (...) {
-                                        Wh_Log(L"UI thread: %08X",
-                                               winrt::to_hresult());
-                                    }
-                                    SetEvent(done->get());
-                                });
-            if (WaitForSingleObject(done->get(), timeout) != WAIT_OBJECT_0) {
-                completed = false;
-            }
+            dispatcher
+                .RunAsync(CoreDispatcherPriority::Normal,
+                          [function] {
+                              try {
+                                  function();
+                              } catch (...) {
+                                  Wh_Log(L"UI thread: %08X",
+                                         winrt::to_hresult());
+                              }
+                          })
+                .get();
         } catch (...) {
             Wh_Log(L"Dispatcher: %08X", winrt::to_hresult());
         }
     }
-    return completed;
-}
-
-void KeepModuleLoaded() {
-    HMODULE module;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<PCWSTR>(&KeepModuleLoaded), &module);
 }
 
 void WorkerThread() {
@@ -536,27 +530,43 @@ void WorkerThread() {
     }
 
     HANDLE packagesEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!packagesEvent) {
+        Wh_Log(L"Can't create an event: %u", GetLastError());
+        RegCloseKey(packagesKey);
+        winrt::uninit_apartment();
+        return;
+    }
+
     auto watchPackages = [&] {
-        RegNotifyChangeKeyValue(packagesKey, TRUE,
-                                REG_NOTIFY_CHANGE_NAME |
-                                    REG_NOTIFY_CHANGE_LAST_SET |
-                                    REG_NOTIFY_THREAD_AGNOSTIC,
-                                packagesEvent, TRUE);
+        LSTATUS error = RegNotifyChangeKeyValue(
+            packagesKey, TRUE,
+            REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET |
+                REG_NOTIFY_THREAD_AGNOSTIC,
+            packagesEvent, TRUE);
+        if (error != ERROR_SUCCESS) {
+            Wh_Log(L"Can't watch the package list: %d", error);
+        }
     };
 
     // Returns whether the script changed. Watching starts before reading so
-    // that no change is missed.
+    // that no change is missed. Doesn't throw, so that the removal below always
+    // runs.
     auto updateScript = [&] {
-        watchPackages();
-        auto folders = GetPackageFolders(packagesKey);
-        auto script = BuildApplyScript(folders);
-        std::lock_guard lock(g_mutex);
-        if (script == g_applyScript) {
+        try {
+            watchPackages();
+            auto folders = GetPackageFolders(packagesKey);
+            auto script = BuildApplyScript(folders);
+            std::lock_guard lock(g_mutex);
+            if (script == g_applyScript) {
+                return false;
+            }
+            Wh_Log(L"%d packages", (int)folders.size());
+            g_applyScript = std::move(script);
+            return true;
+        } catch (...) {
+            Wh_Log(L"Update: %08X", winrt::to_hresult());
             return false;
         }
-        Wh_Log(L"%d packages", (int)folders.size());
-        g_applyScript = std::move(script);
-        return true;
     };
 
     updateScript();
@@ -564,9 +574,7 @@ void WorkerThread() {
     bool stopped = false;
 
     while (!stopped) {
-        if (!RunOnAllViews([refresh] { ApplyOnUiThread(refresh); }, 5000)) {
-            Wh_Log(L"The search window is busy");
-        }
+        RunOnAllViews([refresh] { ApplyOnUiThread(refresh); });
         refresh = false;
 
         // The page can be created late or recreated, so look for it regularly.
@@ -583,13 +591,14 @@ void WorkerThread() {
             case WAIT_OBJECT_0 + 2:
                 refresh = !stopped && updateScript();
                 break;
+            case WAIT_FAILED:
+                Wh_Log(L"Wait: %u", GetLastError());
+                stopped = true;
+                break;
         }
     }
 
-    if (!RunOnAllViews([] { RemoveOnUiThread(); }, 5000)) {
-        // Pending callbacks still point to this module.
-        KeepModuleLoaded();
-    }
+    RunOnAllViews([] { RemoveOnUiThread(); });
 
     RegCloseKey(packagesKey);
     CloseHandle(packagesEvent);
@@ -603,12 +612,11 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    g_worker = std::thread([] {
+    g_worker.emplace([] {
         try {
             WorkerThread();
         } catch (...) {
             Wh_Log(L"Worker: %08X", winrt::to_hresult());
-            KeepModuleLoaded();
         }
     });
 }
@@ -619,8 +627,9 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModUninit() {
     SetEvent(g_stopEvent);
-    if (g_worker.joinable()) {
-        g_worker.join();
+    if (g_worker) {
+        g_worker->join();
+        g_worker.reset();
     }
     CloseHandle(g_stopEvent);
     CloseHandle(g_settingsEvent);
