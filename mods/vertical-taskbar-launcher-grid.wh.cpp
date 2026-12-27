@@ -15,10 +15,10 @@
 # Vertical Taskbar Multi-Column App Grid
 
 Thanks to AI I finally put together my dream taskbar configuration. It has
-multiple columns for app buttons at the top, one window stack and a compressed
-tray area. Code is a vibecoded mess of course, but at least everything looks
-perfect to me from the outside, drag and drop is fully working and it is
-customizable by a set of options.
+multiple columns for app buttons at the top and one window stack below. Code is
+a vibecoded mess of course, but at least everything looks perfect to me from the
+outside, drag and drop is fully working and it is customizable by a set of
+options.
 
 ![Vertical Taskbar Multi-Column App Grid](https://raw.githubusercontent.com/Makstuff/windhawk_vertical_taskbar/main/screenshot.png)
 
@@ -118,8 +118,6 @@ customizable by a set of options.
 #include <cstdint>
 #include <functional>
 #include <limits>
-#include <list>
-#include <optional>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
@@ -174,8 +172,8 @@ class ScopedFlag {
     bool* m_flag;
 };
 
-// State stored strictly with weak_ref and [[clang::no_destroy]] so no strong
-// WinRT UI references are ever released from global destructors at exit.
+// State stored strictly with winrt::weak_ref so no strong WinRT UI references
+// are ever released from global destructors at exit.
 
 struct SavedColumnGridState {
     winrt::weak_ref<Controls::Grid> grid;
@@ -451,22 +449,6 @@ FrameworkElement FindChildByClassName(FrameworkElement const& element,
         });
 }
 
-FrameworkElement FindParentByName(FrameworkElement const& element,
-                                  PCWSTR name) {
-    auto parent = element;
-    while (true) {
-        parent = Media::VisualTreeHelper::GetParent(parent)
-                     .try_as<FrameworkElement>();
-        if (!parent) {
-            return nullptr;
-        }
-
-        if (parent.Name() == name) {
-            return parent;
-        }
-    }
-}
-
 FrameworkElement FindParentByClassName(FrameworkElement const& element,
                                        PCWSTR className) {
     auto parent = element;
@@ -481,11 +463,6 @@ FrameworkElement FindParentByClassName(FrameworkElement const& element,
             return parent;
         }
     }
-}
-
-bool IsChildOfElementByClassName(FrameworkElement const& element,
-                                 PCWSTR className) {
-    return !!FindParentByClassName(element, className);
 }
 
 template <typename T>
@@ -529,24 +506,6 @@ FrameworkElement FindDescendantByName(DependencyObject const& element,
     }
 
     return nullptr;
-}
-
-bool IsCurrentVisualState(FrameworkElement const& element,
-                          PCWSTR groupName,
-                          PCWSTR stateName) {
-    if (!element) {
-        return false;
-    }
-
-    for (const auto& group :
-         VisualStateManager::GetVisualStateGroups(element)) {
-        if (group.Name() == groupName) {
-            auto currentState = group.CurrentState();
-            return currentState && currentState.Name() == stateName;
-        }
-    }
-
-    return false;
 }
 
 bool GetBoundsInXamlRoot(UIElement const& uiElement,
