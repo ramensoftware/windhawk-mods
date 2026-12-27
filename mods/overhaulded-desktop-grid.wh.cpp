@@ -2,7 +2,7 @@
 // @id              overhaulded-desktop-grid
 // @name            Overhaulded Desktop Grid
 // @description     Shows a proximity-based drop grid while dragging desktop icons, with icon settling and tilt animations.
-// @version         1.0.1
+// @version         1.0.11
 // @author          IMiloDev
 // @github          https://github.com/IMiloDev
 // @homepage        https://github.com/IMiloDev/Overhaulded-Desktop-Grid
@@ -87,6 +87,9 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid?tab=MIT-1
   - EnableDesktopBlur: false
     $name: Enable Desktop Blur
     $description: Apply subtle Gaussian blur to the desktop background while keeping desktop icons above it
+  - DarkenOnGrab: false
+    $name: Darken On Grab
+    $description: Briefly darken the desktop before the blur appears when you grab an icon.
   - DesktopBlurAmount: 5
     $name: Desktop Blur Amount
     $description: Adjust the subtle Gaussian blur strength applied behind desktop icons.
@@ -272,6 +275,7 @@ std::atomic<bool> g_desktopGridEnabled{true};
 std::atomic<int> g_gridOpacity{100};
 std::atomic<bool> g_desktopBlurEnabled{false};
 std::atomic<int> g_desktopBlurAmount{5};
+std::atomic<bool> g_darkenOnGrab{false};
 std::atomic<bool> g_folderHighlightEnabled{true};
 std::atomic<bool> g_occupiedCellHighlightEnabled{true};
 std::atomic<bool> g_iconTiltEnabled{true};
@@ -395,6 +399,13 @@ DesktopWallpaperTarget FindDesktopWallpaperTarget(HWND desktopView) {
             target.parent = desktopParent;
             HWND worker = FindWindowExW(desktopParent, desktopView,
                 L"WorkerW", nullptr);
+            if (!FindWindowExW(desktopParent, nullptr, L"WorkerW", nullptr)) {
+                // Mensaje no documentado: pide la capa de fondo separada.
+                DWORD_PTR result = 0;
+                SendMessageTimeoutW(desktopParent, 0x052C, 0xD, 0x1,
+                    SMTO_ABORTIFHUNG | SMTO_NORMAL, 1000, &result);
+                worker = FindWindowExW(desktopParent, nullptr, L"WorkerW", nullptr);
+            }
             target.wallpaperWorker = worker && IsWindow(worker) ? worker : nullptr;
             return target;
         }
@@ -424,6 +435,11 @@ DesktopWallpaperTarget FindDesktopWallpaperTarget(HWND desktopView) {
 class GridFrostedHost {
 public:
     HWND Window() const { return host_; }
+
+    // True while more frames are needed to finish the fade-in.
+    bool IsFadingIn() const {
+        return shown_ && GetTickCount64() - fadeStartTick_ < 250;
+    }
 
     bool PrepareWallpaperForCursor(POINT cursor, float blurAmount,
                                    HMONITOR& monitor, RECT& rect,
@@ -473,12 +489,23 @@ public:
         HMONITOR monitor = nullptr;
         RECT rect = {};
         int width = 0, height = 0, radius = 0;
-        return PrepareWallpaperForCursor(cursor, blurAmount,
-            monitor, rect, width, height, radius);
+        if (!PrepareWallpaperForCursor(cursor, blurAmount,
+                monitor, rect, width, height, radius)) return false;
+
+        // Deja listos tambien la capa de fondo, la ventana (oculta) y la GPU.
+        HWND desktopView = g_defView.load();
+        if (!desktopView || !IsWindow(desktopView)) return false;
+        const DesktopWallpaperTarget target =
+            FindDesktopWallpaperTarget(desktopView);
+        if (!target.parent || !IsWindow(target.parent) ||
+            !EnsureWindow(target.parent, desktopView)) return false;
+        return EnsureCompositionResources(width, height);
     }
 
     bool Update(POINT cursor, float blurAmount, float opacityMultiplier = 1.0f) {
         if (blurAmount < 0.5f) { Hide(); return true; }
+        // Fallback renderer: there is no GPU device to draw the blur with.
+        if (!g_d3dDevice || !g_compositionDevice) { Hide(); return false; }
         HMONITOR monitor = nullptr;
         RECT rect = {};
         int width = 0, height = 0, radius = 0;
@@ -488,11 +515,20 @@ public:
         }
 
         HWND desktopView = g_defView.load();
-        if (!desktopView || !IsWindow(desktopView)) { Hide(); return false; }
+        if (!desktopView || !IsWindow(desktopView)) {
+            Hide(); return false;
+        }
         const DesktopWallpaperTarget target =
             FindDesktopWallpaperTarget(desktopView);
-        if (!target.parent || !IsWindow(target.parent)) { Hide(); return false; }
-        if (!EnsureWindow(target.parent, desktopView)) return false;
+        if (!target.parent || !IsWindow(target.parent)) {
+            Hide(); return false;
+        }
+        if (!EnsureWindow(target.parent, desktopView)) {
+            return false;
+        }
+
+        // Invisible hasta que haya un fotograma dibujado.
+        if (!shown_) SetLayeredWindowAttributes(host_, 0, 0, LWA_ALPHA);
 
         const POINT childPosition = {rect.left, rect.top};
         const bool targetChanged = hostParent_ != target.parent ||
@@ -529,10 +565,17 @@ public:
             static_cast<float>(now - fadeStartTick_) / kGridFrostedFadeInDurationMs,
             0.0f, 1.0f);
         fadeProgress = SmoothStep(fadeProgress);
-        fadeProgress *= std::clamp(opacityMultiplier, 0.0f, 1.0f);
-        if (!PresentCompositionFrame(width, height, fadeProgress)) {
+        // Sin oscurecer: imagen opaca y se desvanece la ventana entera.
+        // Con DarkenOnGrab, la entrada aparece desde el negro de la ventana.
+        float windowOpacity = std::clamp(opacityMultiplier, 0.0f, 1.0f);
+        const bool darken = g_darkenOnGrab.load() && windowOpacity >= 1.0f;
+        if (!PresentCompositionFrame(width, height,
+                darken ? fadeProgress : 1.0f)) {
             Hide(); return false;
         }
+        if (!darken) windowOpacity *= fadeProgress;
+        SetLayeredWindowAttributes(host_, 0,
+            static_cast<BYTE>(std::lround(windowOpacity * 255.0f)), LWA_ALPHA);
         monitor_ = monitor;
         lastRect_ = rect;
         lastRadius_ = radius;
@@ -574,6 +617,13 @@ public:
         hostParent_ = hostDesktopView_ = hostWallpaperWorker_ = nullptr;
         hostX_ = hostY_ = hostWidth_ = hostHeight_ = 0;
         fadeStartTick_ = 0;
+    }
+
+    // Sin SendMessage: puede llamarse con g_dragStateLock tomado.
+    void ReleaseDeviceResources() {
+        if (host_) ShowWindowAsync(host_, SW_HIDE);
+        ReleaseCompositionResources();
+        shown_ = false;
     }
 
     void Shutdown() {
@@ -659,7 +709,9 @@ private:
     }
 
     bool EnsureCompositionResources(int width, int height) {
-        if (!host_ || !g_d3dDevice || !g_d2dContext || !g_compositionDevice) return false;
+        if (!host_ || !g_d3dDevice || !g_d2dContext || !g_compositionDevice) {
+            return false;
+        }
 
         if (compositionSwapChain_ &&
             (compositionWidth_ != width || compositionHeight_ != height)) {
@@ -1130,6 +1182,7 @@ void UnregisterOverlayWindowClass() {
 }
 
 void ReleaseGpuResources() {
+    g_gridFrosted.ReleaseDeviceResources();
     if (g_d2dContext) g_d2dContext->SetTarget(nullptr);
     if (g_gpuTargetBitmap) {
         g_gpuTargetBitmap->Release();
@@ -1438,7 +1491,7 @@ POINT g_releaseCursor = {};
 std::atomic<bool> g_dropFinished{false};
 std::atomic<bool> g_blurDropFadeActive{false};
 std::atomic<ULONGLONG> g_blurDropFadeStart{0};
-constexpr ULONGLONG kBlurDropFadeDurationMs = 220;
+constexpr ULONGLONG kBlurDropFadeDurationMs = 300;
 std::vector<uint32_t> g_dropImagePixels;
 int g_dropImageWidth = 0;
 int g_dropImageHeight = 0;
@@ -1480,6 +1533,7 @@ void LoadSettings() {
     g_desktopGridEnabled.store(Wh_GetIntSetting(L"DesktopGrid.EnableDesktopGrid") != 0);
     g_gridOpacity.store(std::clamp(Wh_GetIntSetting(L"DesktopGrid.GridOpacity"), 0, 100));
     g_desktopBlurEnabled.store(Wh_GetIntSetting(L"DesktopGrid.EnableDesktopBlur") != 0);
+    g_darkenOnGrab.store(Wh_GetIntSetting(L"DesktopGrid.DarkenOnGrab") != 0);
     g_desktopBlurAmount.store(std::clamp(Wh_GetIntSetting(L"DesktopGrid.DesktopBlurAmount"), 0, 20));
     g_folderHighlightEnabled.store(Wh_GetIntSetting(L"DesktopGrid.FolderHighlight") != 0);
     g_occupiedCellHighlightEnabled.store(Wh_GetIntSetting(L"DesktopGrid.OccupiedCellHighlight") != 0);
@@ -2509,6 +2563,8 @@ void RenderGrid() {
         if (blurOpacity > 0.001f) {
             g_gridFrosted.Update(cursor,
                 static_cast<float>(g_desktopBlurAmount.load()), blurOpacity);
+            // Keep rendering even if the scene is static, until the fade ends.
+            timedAnimationActive |= g_gridFrosted.IsFadingIn();
         } else {
             g_gridFrosted.Hide();
         }
@@ -3328,10 +3384,17 @@ LRESULT HandleGridFrostedHostCommand(HWND hwnd, LPARAM lParam) {
     switch (command->type) {
     case GridFrostedHostCommandType::Create:
         command->host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
-            WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY,
+            WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY | WS_EX_LAYERED,
             kGridFrostedHostClass, L"Overhaulded Desktop Wallpaper Blur", WS_CHILD,
             0, 0, 1, 1, command->parent, nullptr, command->module, nullptr);
-        command->success = command->host != nullptr;
+        // Raised desktop (Windows 11 24H2+): Progman has no redirection surface,
+        // so the child needs to be layered and fully opaque.
+        command->success = command->host &&
+            SetLayeredWindowAttributes(command->host, 0, 255, LWA_ALPHA);
+        if (!command->success && command->host) {
+            DestroyWindow(command->host);
+            command->host = nullptr;
+        }
         break;
     case GridFrostedHostCommandType::Destroy:
         command->success = command->host && IsWindow(command->host) &&
@@ -3807,6 +3870,8 @@ DWORD WINAPI RenderThread(LPVOID) {
     ULONGLONG lastDiscovery = 0;
     bool discoverDesktop = true;
     ULONGLONG nextRendererAttempt = 0;
+    ULONGLONG nextEagerInitAttempt = 0;
+    constexpr ULONGLONG kEagerInitRetryMs = 60000;
     ULONGLONG nextPrewarmAttempt = 0;
     bool blurPrewarmed = false;
     ULONGLONG rendererIdleSince = 0;
@@ -3832,9 +3897,13 @@ DWORD WINAPI RenderThread(LPVOID) {
         const bool rendererBusy = g_dragActive.load() ||
             g_iconSettleActive.load() || g_cancelAnimationActive.load() ||
             g_blurDropFadeActive.load();
+        // Only the GPU renderer is kept warm. A fallback renderer goes through
+        // the idle release, so the GPU path gets retried.
+        const bool keepWarm = g_gpuRenderer && g_desktopBlurEnabled.load() &&
+            g_desktopGridEnabled.load();
         if (rendererBusy) {
             rendererIdleSince = 0;
-        } else if (g_rendererReady) {
+        } else if (g_rendererReady && !keepWarm) {
             if (!rendererIdleSince) rendererIdleSince = now;
             if (now - rendererIdleSince >= kRendererIdleReleaseMs) {
                 g_gridFrosted.ReleaseForIdle();
@@ -3857,6 +3926,18 @@ DWORD WINAPI RenderThread(LPVOID) {
         }
 
         if (!rendererBusy && g_desktopBlurEnabled.load() &&
+            g_desktopGridEnabled.load() && !g_rendererReady &&
+            now >= nextEagerInitAttempt) {
+            g_rendererReady = InitializeRenderer();
+            // Longer wait after a fallback, to avoid recreating D3D every few
+            // seconds (for example, when the screen exceeds the GPU limit).
+            if (!g_rendererReady || !g_gpuRenderer)
+                nextEagerInitAttempt = now + kEagerInitRetryMs;
+            blurPrewarmed = false;
+        }
+
+        if (!rendererBusy && g_rendererReady && g_gpuRenderer &&
+            g_desktopBlurEnabled.load() &&
             g_desktopGridEnabled.load() && !blurPrewarmed &&
             now >= nextPrewarmAttempt && g_desktopBlurAmount.load() >= 1) {
             POINT prewarmCursor = {};

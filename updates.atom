@@ -2,12 +2,77 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-27T18:01:49.000Z</updated>
+    <updated>2026-12-27T19:04:09.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Darter Fast Copy 1.0.3]]></title>
+        <id>https://windhawk.net/mods/darter-fast-copy#e3d1dacf1d49e4e88656259bbc2f0d44e532d03b</id>
+        <link href="https://windhawk.net/mods/darter-fast-copy"/>
+        <updated>2026-12-27T19:04:09.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Copies and moves of many small files in several folders are faster on SSDs.</li>
+<li>Moves to another drive finish sooner: the disk is waited for once for many files instead of after each one.</li>
+<li>A source file that turns out to be in use at the end of a move is now given to Windows, which asks what to do.</li>
+<li>New benchmarks in the readme, also against robocopy.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Cukkoo</name>
+            <uri>https://github.com/Cukkoo12</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Overhaulded Desktop Grid 1.0.11]]></title>
+        <id>https://windhawk.net/mods/overhaulded-desktop-grid#2da5ffd6635f1990073c3fe4500115af8f61c93a</id>
+        <link href="https://windhawk.net/mods/overhaulded-desktop-grid"/>
+        <updated>2026-12-27T19:04:04.000Z</updated>
+        <content type="html"><![CDATA[<h3>Fixed</h3>
+<ul>
+<li>Desktop blur not showing on Windows 11 when the separate wallpaper layer
+(WorkerW) was missing. The mod now requests it and uses a layered host window.</li>
+<li>Blur fade-in could stop partway if the dragged icon stayed still.</li>
+<li>Blur kept graphics resources from the old device after a renderer restart.</li>
+</ul>
+<h3>Added</h3>
+<ul>
+<li>Darken On Grab option: briefly darkens the desktop before the blur
+appears. Off by default.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Picking up an icon no longer darkens the screen by default.</li>
+<li>Smoother fade-out on drop (300 ms, previously 220 ms), without darkening.</li>
+<li>The blur is now prepared before the first drag, avoiding the initial stutter.</li>
+<li>Blur resources stay loaded while the blur and grid are enabled
+(slightly higher memory use).</li>
+</ul>
+]]></content>
+        <author>
+            <name>IMiloDev</name>
+            <uri>https://github.com/IMiloDev</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[TimeTrack 1.1]]></title>
+        <id>https://windhawk.net/mods/timetrack#f739a4568b1e900705f17b4c7085c9888e281067</id>
+        <link href="https://windhawk.net/mods/timetrack"/>
+        <updated>2026-12-27T19:03:59.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added reversible automatic Windows 11 taskbar pinning (<code>Pin icon to taskbar</code>) that records its owned <code>IsPromoted</code> write per user SID and removes it when disabled or unloaded without overwriting user placement choices</li>
+<li>Isolated TimeTrack's process AppUserModelID and tray icon ID (<code>0x5454</code> + dedicated tray GUID) so pinning or dragging stays independent from Windhawk's own tray icon, and pre-cleaned stale GUID entries before adding</li>
+<li>Set the Clean White logo as the default taskbar icon with a <strong>Taskbar icon style</strong> setting (<code>Clean White</code>, <code>Jade Horizon</code>, or <code>Monochrome Silver</code>) while keeping Jade Horizon in the dashboard header</li>
+<li>Added a <strong>More Mods by Dev-StudioCode</strong> links section to the mod README</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Tab Router 1.1.6]]></title>
         <id>https://windhawk.net/mods/explorer-tab-router#741a0fbd508864bb7b369fd7e4a6f07c1737c9b0</id>
@@ -1016,167 +1081,6 @@ add a background.</li>
         <author>
             <name>Abriham</name>
             <uri>https://github.com/abrihamdemisse</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Shine On Me - Window Glow 1.0]]></title>
-        <id>https://windhawk.net/mods/shine-on-me-window-glow#033eeb0eace3511363960404feb72b00cf142593</id>
-        <link href="https://windhawk.net/mods/shine-on-me-window-glow"/>
-        <updated>2026-12-26T20:00:29.000Z</updated>
-        <content type="html"><![CDATA[<h1>Shine On Me - Window Glow</h1>
-<p><img src="https://i.imgur.com/LbbOPhB.gif" alt="Shine On Me - Window Glow Demo"></p>
-<p><img src="https://i.imgur.com/MICJtcO.png" alt="Shine On Me - Window Glow Screenshot 1"></p>
-<p><img src="https://i.imgur.com/GtCiD16.png" alt="Shine On Me - Window Glow Screenshot 2"></p>
-<p>A customizable active-window glow with rounded-corner-aware two-color edges and broad, diffuse smoke-like color transitions,
-manual HEX input, and optional animation.</p>
-<h2>Colors</h2>
-<p>Choose <strong>Main color</strong> for the left and bottom edges, then choose <strong>Second
-color</strong> directly below it for the top and right edges. Both menus contain the
-same ready-made palette. To use a single color around the whole frame, simply
-select the same color in both menus. For custom shades, choose <strong>Custom HEX
-color</strong> in either menu; the corresponding manual HEX field is placed at the
-end of the settings.</p>
-<h2>Effects</h2>
-<p>Choose Soft, Balanced, or Neon Edge. Adjust intensity, glow size, softness,
-opacity, and corner radius. Animation options include breathing pulse, two-color flow, color cycle,
-rainbow perimeter, rainbow wave, heartbeat, shimmer, comet sweep, neon flicker,
-slow ripple, and Random mix (automatically selects a different animation every minute). Dual-color corner junctions use broad feathered blending for a diffuse, smoke-like transition across all glow styles.</p>
-<p>The glow is drawn in a separate click-through overlay and does not activate
-or intercept clicks intended for the active window. During window movement,
-location events reposition the cached overlay directly instead of rebuilding
-the glow bitmap on every movement event.</p>
-<h2>Notes</h2>
-<ul>
-<li>Minimized windows are skipped. Maximized windows can be enabled or disabled in settings; when enabled, the glow is restricted to the bottom edge to avoid title-bar and top-corner artifacts.</li>
-<li>Some elevated, protected, exclusive-fullscreen, or unusual windows may not
-be trackable in every configuration.</li>
-<li>Color picker and slider presentation requires Windhawk 2.0; compatibility
-markers keep the settings block valid on Windhawk 1.x, where these appear
-as ordinary editable fields.</li>
-</ul>
-<hr>
-<h1>Shine On Me - Window Glow (Türkçe)</h1>
-<p>Etkin pencerenin çevresine; yuvarlatılmış köşeleri takip eden, iki renkli kenarlara,
-geniş ve dağınık sis benzeri renk geçişlerine, manuel HEX renk girişine ve isteğe
-bağlı animasyonlara sahip, özelleştirilebilir bir ışık efekti ekler.</p>
-<h2>Renkler</h2>
-<p>Sol ve alt kenarlar için <strong>Ana renk</strong> seçeneğini, üst ve sağ kenarlar için hemen
-altındaki <strong>İkinci renk</strong> seçeneğini kullanın. Her iki menüde de aynı hazır renk
-paleti bulunur. Çerçevenin tamamında tek renk kullanmak için iki menüde de aynı
-rengi seçin. Özel renk kullanmak için ilgili menüden <strong>Özel HEX rengi</strong> seçin;
-manuel HEX giriş alanları ayarların en altında bulunur.</p>
-<h2>Efektler</h2>
-<p>Soft, Balanced veya Neon Edge stillerinden birini seçin. Yoğunluk, ışık boyutu,
-yumuşaklık, opaklık ve köşe yarıçapını ayarlayın. Animasyon seçenekleri arasında
-nefes alma efekti, iki renkli akış, renk döngüsü, gökkuşağı çevresi, gökkuşağı
-dalgası, kalp atışı, parıltı, kayan ışık, neon titremesi, yavaş dalgalanma ve
-Random mix bulunur. Random mix, her dakika otomatik olarak farklı bir animasyon
-seçer. Çift renkli köşe birleşimlerinde, tüm glow stillerinde geniş ve yumuşak
-renk karışımı kullanılır.</p>
-<p>Işık efekti ayrı ve tıklamaları geçiren bir katmanda çizilir; etkin pencereyi
-etkinleştirmez ve pencereye gönderilen tıklamaları engellemez. Pencere taşınırken
-her hareket olayında ışık bitmap'ini yeniden oluşturmak yerine, önbelleğe alınmış
-katmanın konumu doğrudan güncellenir.</p>
-<h2>Notlar</h2>
-<ul>
-<li>Simge durumuna küçültülmüş pencereler atlanır. Büyütülmüş pencerelerde efektin
-gösterilmesi ayarlardan açılıp kapatılabilir. Açık olduğunda başlık çubuğu ve
-üst köşe sorunlarını önlemek için efekt yalnızca alt kenarda gösterilir.</li>
-<li>Yönetici yetkisi gerektiren, korumalı, özel tam ekran veya alışılmadık bazı
-pencereler her yapılandırmada izlenemeyebilir.</li>
-<li>Renk seçici ve kaydırıcı görünümü Windhawk 2.0 gerektirir. Windhawk 1.x
-sürümlerinde uyumluluk işaretleri sayesinde ayarlar normal düzenlenebilir
-alanlar olarak görüntülenir.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DahaSakinOlamazdim</name>
-            <uri>https://github.com/DahaSakinOlamazdim</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windhawk UI Translator 0.2]]></title>
-        <id>https://windhawk.net/mods/windhawk-ui-translator#82ce073ae52d369aa367761cb9b899a70d00bf13</id>
-        <link href="https://windhawk.net/mods/windhawk-ui-translator"/>
-        <updated>2026-12-26T19:03:37.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Switch to Windhawk 2.0's UI extension channel (<code>WhUiExtensionRegister</code> / <code>PostMessage</code> / <code>Unregister</code>, requires Windhawk 2.0.0-beta.1+), so translation works immediately when the mod is enabled or reloaded while Windhawk's UI is already running and across page reloads.</li>
-<li>Follow Windhawk's <code>&lt;html lang&gt;</code> live instead of reading the registry, so UI language changes take effect immediately (including in portable builds), and add Hebrew (<code>he</code>) to the target language options.</li>
-<li>Defer thread startup, settings/credential reads, and cache loading until the UI page connects, avoiding unneeded work in Windhawk's windowless elevated helper process, and replace the Win32 message-only dispatch window with a lightweight condition-variable consumer.</li>
-<li>Add the <code>llmFallbackToEdge</code> setting (enforced in both the page engine and native HTTP allowlist) so users who select <code>provider: llm</code> can prevent any text from being sent to <code>edge.microsoft.com</code>.</li>
-<li>Isolate HTTP and cache requests across page reloads, raise the inbound message queue cap to handle large-page bursts, fix boot error reporting, and reset the automatic Edge fallback when LLM settings change.</li>
-<li>Unregister the UI extension first on unload so the page restores original text immediately, and harden WinHTTP deadlines, credential endpoint checks, and cache file handling.</li>
-<li>Clarify Privacy details (<code>edge.microsoft.com</code> host, default behavior, undocumented endpoint notice), interactive <code>cmdkey</code> setup, and <code>batchSize</code> / <code>batchChars</code> / <code>clearCache</code> setting descriptions.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Zhanyuanium</name>
-            <uri>https://github.com/Zhanyuanium</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Image Watermark 1.0]]></title>
-        <id>https://windhawk.net/mods/explorer-image-watermark#33698c260f946aae615545fa27be14777d10cd7c</id>
-        <link href="https://windhawk.net/mods/explorer-image-watermark"/>
-        <updated>2026-12-26T19:03:32.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer Watermark / Marca de agua para el Explorador</h1>
-<p>Shows a PNG or GIF image <strong>behind your files</strong> in File Explorer, keeping the
-image's transparency.</p>
-<p><img src="https://i.imgur.com/GXLD83A.png" alt="Watermark behind the files"></p>
-<h2>Features</h2>
-<ul>
-<li>A general image for every folder, plus rules for specific folders, with or
-without subfolders</li>
-<li>Random image from a folder of PNG and GIF files, picked again when you go to
-another folder or open a new window or tab</li>
-<li>Animated GIFs, paused while the window isn't active</li>
-<li>Opacity, maximum size, position and margins (negative margins push the image
-past the edge)</li>
-<li>Mirror mode</li>
-<li>Shrinks the image when it doesn't fit in the window</li>
-</ul>
-<h2>How to use</h2>
-<ol>
-<li>In <strong>Settings</strong>, choose the general image or a random image folder.</li>
-<li>To use something else in one folder, add a folder rule. The most specific
-rule wins. A rule with no image and no random folder shows nothing there.</li>
-</ol>
-<p>With Windhawk 2.0 the path settings have a Browse button. With older versions,
-use &quot;Copy as path&quot; in Explorer and paste.</p>
-<h2>Limitations</h2>
-<ul>
-<li>The image can't cover the status bar, and it isn't shown in the file dialogs
-of other programs.</li>
-<li>Random images are taken from the chosen folder only, not its subfolders.</li>
-<li>Large GIFs use more memory and may be cut short.</li>
-<li>Other customization tools may affect how the image looks.</li>
-</ul>
-<h2>Tested</h2>
-<ul>
-<li>On a regular PC without glass effects, with this as the only mod.</li>
-<li>With the Translucent Windows mod for Windhawk.</li>
-<li>With <a href="https://github.com/Maplespe/DWMBlurGlass">DWMBlurGlass</a>.</li>
-<li>With <a href="https://github.com/Maplespe/ExplorerBlurMica">ExplorerBlurMica</a>.</li>
-</ul>
-<h2>En español</h2>
-<p>Muestra una imagen PNG o GIF detrás de los archivos. Permite una imagen
-general, reglas por carpeta, imágenes al azar, GIF animados, opacidad, tamaño,
-posición, márgenes, modo espejo y ajuste automático al tamaño de la ventana.</p>
-<p>Probado y funcionando en un PC sin efectos Glass con solo este mod, y también
-con Translucent Windows, DWMBlurGlass y ExplorerBlurMica.</p>
-<h2>Support</h2>
-<p>Donations are welcome / Se aceptan donaciones:</p>
-<ul>
-<li><a href="https://ko-fi.com/k3vin79047">Ko-fi</a></li>
-<li><a href="https://www.patreon.com/cw/K3VIN090">Patreon</a></li>
-</ul>
-<h2>Credits</h2>
-<p>The drawing technique is based on
-<a href="https://github.com/Maplespe/explorerTool">explorerTool</a> (MIT) by Maplespe.</p>
-]]></content>
-        <author>
-            <name>K3vin090</name>
-            <uri>https://github.com/K3vin090</uri>
         </author>
     </entry>
 </feed>

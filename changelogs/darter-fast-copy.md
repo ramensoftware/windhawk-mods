@@ -1,3 +1,10 @@
+## 1.0.3 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e3d1dacf1d49e4e88656259bbc2f0d44e532d03b/mods/darter-fast-copy.wh.cpp))
+
+* Copies and moves of many small files in several folders are faster on SSDs.
+* Moves to another drive finish sooner: the disk is waited for once for many files instead of after each one.
+* A source file that turns out to be in use at the end of a move is now given to Windows, which asks what to do.
+* New benchmarks in the readme, also against robocopy.
+
 ## 1.0.2 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5c54b95664b884fee4efde8f009d3e19d8fe4bf2/mods/darter-fast-copy.wh.cpp))
 
 * Moves to another drive are now fast too. The source is removed only after everything has been copied. A new setting turns this off.
