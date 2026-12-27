@@ -76,10 +76,8 @@ once.
   Windows' accessibility settings.
 - Apps that Titlebar For Everyone runs in don't animate: it changes a window this
   mod needs. After turning it off there, restart those apps.
-- Moves aren't animated when a normal app moves the window of an app that runs
-  as administrator.
-- Nor are they when an app moves another app's window without waiting for it
-  (`SWP_ASYNCWINDOWPOS`).
+- Moves aren't animated when an app moves another app's window without waiting
+  for it (`SWP_ASYNCWINDOWPOS`).
 */
 // ==/WindhawkModReadme==
 
@@ -2234,7 +2232,8 @@ static void YieldToShows() {
 // then (File Explorer's can take 150 ms).
 static bool ShowSettled(Slot* a, long long now) {
   if (!IsWindowVisible(a->target) || IsIconic(a->target)) return false;
-  if (!a->cloakedByUs.load() && a->appCloak.load() != 1 && !a->transparent.load()) return false;
+  // An app that has asked for its uncloak by now is still cloaked: it was only noted.
+  if (!a->cloakedByUs.load() && a->appCloak.load() == -1 && !a->transparent.load()) return false;
   if (!a->visibleSince) a->visibleSince = now;
   return QpcToMs(now - a->visibleSince) >= 16.0;
 }
@@ -3248,10 +3247,11 @@ static bool RequestCover(HWND animator, UINT request, HWND h, UINT flags) {
 
 // A move or resize of another process's window, about to be made from this
 // one (MultiWM places tiles this way): has the copy of the mod in that process
-// cover the window first (CoverForMove). Where that copy is missing, stuck or
-// elevated, the window just moves. So it does for a caller that asked not to wait
-// for the other process (SWP_ASYNCWINDOWPOS). A dragged window follows the pointer
-// as it is.
+// cover the window first (CoverForMove). Where that copy is missing or stuck, the
+// window just moves. So it does for a caller that asked not to wait for the other
+// process (SWP_ASYNCWINDOWPOS). A dragged window follows the pointer as it is.
+// Windows refuses the request where it refuses the move too: from a normal app to
+// an elevated one, unless the caller has UIAccess.
 static void AnnounceMove(HWND h, int x, int y, int cx, int cy, UINT flags) {
   if (flags & SWP_ASYNCWINDOWPOS) return;
   if ((flags & (SWP_NOMOVE | SWP_NOSIZE)) == (SWP_NOMOVE | SWP_NOSIZE)) return;
@@ -3616,12 +3616,12 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/engine.h",
-//       "hash": "5179e01de48192197f8ff16bc95897f16b200351d2fa6703dd4f157e73a6b002",
+//       "hash": "5f47a0d49de1c9658ee7f2d4f02ab5c63c879eb52038457cb0b73b7af5147a2f",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/animations/multiwm-animations.cpp",
-//       "hash": "f51ae41dfb7438c19a4815311a07db80dbd5285c4efa1f6c0f8dddad1504b1c5",
+//       "hash": "f4dd352331977914421ea8a0d8b8b079b73bb8f528948808c5ac128f7795ae7c",
 //       "bom": false
 //     },
 //     {
@@ -3631,7 +3631,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/store_apps.h",
-//       "hash": "7606dd55ae8f13afcda5d3d19b50d532ba5a423c73ea79e72923112edc0e3db2",
+//       "hash": "15c6782ca2552b3c13adfffed3e53f2f1561af58ffdfd0fecb2365166e89dc80",
 //       "bom": false
 //     },
 //     {
@@ -3768,14 +3768,14 @@ void Wh_ModUninit() {
 //       "type": "transform",
 //       "id": 18,
 //       "kind": "pragma-once",
-//       "directive": "#pragma once\n",
+//       "directive": "#pragma once\r\n",
 //       "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 //     },
 //     {
 //       "type": "reference",
 //       "id": 19,
 //       "path": "src/animations/common.h",
-//       "directive": "#include \"common.h\"\n",
+//       "directive": "#include \"common.h\"\r\n",
 //       "bodyId": 2
 //     },
 //     {
