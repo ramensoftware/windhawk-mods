@@ -26,6 +26,8 @@ A lightweight, low-cortisol window manager for Windows 11 with true per-virtual-
 
 ![GIF](https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/MultiWM/MultiWM.gif)
 
+*Shown with the MultiWM Companion and MultiWM Animations add-ons. Alt+E is a [Virtual Desktop Helper](https://windhawk.net/mods/virtual-desktop-helper) hotkey, and Alt+Shift+Arrow needs **Arrow Key Shortcuts** turned on.*
+
 MultiWM is a continuation of the original [Tiling Helper](https://windhawk.net/mods/tiling-helper) by [u2x1](https://github.com/u2x1).
 
 ## Notes
@@ -27814,7 +27816,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/multiwm.cpp",
-//       "hash": "3b8e67b9df9ada0be70660950671d00c4462c8f70fcb1fc2e68b0a91641953a5",
+//       "hash": "71de40947d03a11380823d48feab46384dc6d7ef6be254683df6083f0a785ccb",
 //       "bom": false
 //     },
 //     {
