@@ -1,3 +1,11 @@
+## 1.1.6 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/741a0fbd508864bb7b369fd7e4a6f07c1737c9b0/mods/explorer-tab-router.wh.cpp))
+
+* Preserve explicit new-window requests from external apps on supported Windows builds.
+* Reduce temporary window flashes and keep pending windows out of target selection during rapid folder opens.
+* Improve recovery for preloaded windows and retry folder lookup when selection information is temporarily unavailable.
+* Support quoted paths, Shell aliases, environment variables and paths containing .. in folder filters.
+* Add optional routing controls for window selection, tab reuse, path filters, keyboard modifiers, focus and per-window tab limits. Existing defaults are unchanged.
+
 ## 1.1.5 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3f125f6f41fa9ca6cd6d1fdd42c894c7826e6852/mods/explorer-tab-router.wh.cpp))
 
 * Fix first-open focus flicker when routing Recycle Bin or an ordinary folder into an existing Explorer window.

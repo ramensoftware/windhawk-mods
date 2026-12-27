@@ -237,6 +237,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/044ff09433e7381bf2b4d2cff9a4df223ee1b622/mods/always-on-top-for-windows.wh.cpp"
       }
     },
+    "android-charging-ripple": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798394866923,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798394866923,
+        "users": 0
+      },
+      "metadata": {
+        "author": "calyx",
+        "compilerOptions": "-lgdi32 -luser32 -ldwmapi -lwinmm -lshell32 -lgdiplus -ladvapi32",
+        "description": "An Android style charging ripple and battery flyout for power events",
+        "github": "https://github.com/Calyx-X",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Android-style Charging Ripple Animation",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9359",
+      "source": {
+        "sha256": "10b397527611b90523d6eb951cfa8154fdc90770619a031450953b8b15fd21e4",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1d30cab5f24d9bc800472e1ba3bb5a0916bb9177/mods/android-charging-ripple.wh.cpp"
+      }
+    },
     "anima-windhawk-engine": {
       "details": {
         "defaultSorting": 27,
@@ -1147,6 +1176,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4b23515094a8a13273ebccf7a9399aec126cbb9c/mods/desktop-weather-overlay.wh.cpp"
       }
     },
+    "disable-alt-space-menu": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798394866923,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798394866923,
+        "users": 0
+      },
+      "metadata": {
+        "author": "PanzerTankist",
+        "description": "Blocks the Windows Alt+Space system window menu (Restore/Move/Size) without interfering with launchers like Flow Launcher",
+        "github": "https://github.com/PanzerTankist",
+        "include": [
+          "*"
+        ],
+        "license": "MIT",
+        "name": "Disable Alt+Space Window Menu",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9348",
+      "source": {
+        "sha256": "f00f4e5ddc68be8765085ab261640a1d7a76b9178aa7d59c3d485efad6be85d6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b2e7bd11f94bde97d1177cf76fa36554cab0d3f7/mods/disable-alt-space-menu.wh.cpp"
+      }
+    },
     "double-tap-drag": {
       "details": {
         "defaultSorting": 0,
@@ -1173,6 +1230,44 @@
       "source": {
         "sha256": "cdf16be7b17e4d8bf6cd78d6def1502b9f4ad052563f3ccfafe1fc45ba1a8f93",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f89a7697ef80ccc4e5c17ad8a20368655b466469/mods/double-tap-drag.wh.cpp"
+      }
+    },
+    "drag-afterimage-trail": {
+      "details": {
+        "defaultSorting": 27,
+        "published": 1798394866923,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798394866923,
+        "users": 3
+      },
+      "metadata": {
+        "author": "NovaTweaking",
+        "compilerOptions": "-lgdi32 -luser32 -lshcore -lwinmm",
+        "description": "Leaves a fading afterimage trail behind icons and other drag images, matching the pointer afterimage trail",
+        "exclude": [
+          "dwm.exe",
+          "TextInputHost.exe",
+          "ShellExperienceHost.exe",
+          "StartMenuExperienceHost.exe",
+          "SearchHost.exe",
+          "Windhawk.exe"
+        ],
+        "github": "https://github.com/Nova31k",
+        "homepage": "https://linktr.ee/NovaTweaking",
+        "include": [
+          "*"
+        ],
+        "license": "MIT",
+        "name": "Drag Afterimage Trail",
+        "version": "0.3.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9103",
+      "source": {
+        "sha256": "5e715731bc339ab1df938bb1e8c9dddcbc0ee8bac8b602103bec6b9cc6221d6f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7cc1bdb8bce8a7c5f91673ebe1e403f59198aac9/mods/drag-afterimage-trail.wh.cpp"
       }
     },
     "drag-window-across-desktops": {
@@ -2576,13 +2671,13 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798301140698,
+        "updated": 1798394866923,
         "users": 1
       },
       "metadata": {
         "author": "Axsayber",
         "compilerOptions": "-lole32 -luuid -lshlwapi",
-        "description": "Set volume for several microphones at once, plus a global volume for the rest.",
+        "description": "Set a volume for each microphone individually plus a global level for the rest — applied on startup, device changes and setting edits",
         "github": "https://github.com/Axsayber",
         "include": [
           "windhawk.exe"
@@ -2592,8 +2687,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8897",
       "source": {
-        "sha256": "fc9f6472281986fbac1dfa8f9322f10e38c01d48846f5caa596ea1aafd1506b4",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e70e26cacf68b327cfdacda84914f6e0d06bc069/mods/mic-volume-setter.wh.cpp"
+        "sha256": "ca59c0476baed7781682c73a0876170dc5c333f556df3bc74d24e60b39533d00",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0497ea1dac196c40f09efb9970a85f375da31193/mods/mic-volume-setter.wh.cpp"
       }
     },
     "minimize-everywhere": {
@@ -2716,6 +2811,58 @@
       "source": {
         "sha256": "92bc5d277f174b224f3a532a754e07fe64997a8a1551fc4c62a5e01ebf206276",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/236e0fefff45fa05fcec69a8463ec97d9dd61b9a/mods/mosaik.wh.cpp"
+      }
+    },
+    "multiwm-animations": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798394866923,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798394866923,
+        "users": 0
+      },
+      "metadata": {
+        "author": "meteoni",
+        "compilerOptions": "-lcomctl32 -ldwmapi -luser32 -limm32",
+        "description": "Hyprland-style animations for opening, closing, minimizing and moving windows. MultiWM not required.",
+        "exclude": [
+          "ShellExperienceHost.exe",
+          "StartMenuExperienceHost.exe",
+          "SearchHost.exe",
+          "SearchApp.exe",
+          "LockApp.exe",
+          "TextInputHost.exe",
+          "Widgets.exe",
+          "WidgetBoard.exe",
+          "SystemSettings.exe",
+          "PhoneExperienceHost.exe",
+          "GameBarPresenceWriter.exe",
+          "RuntimeBroker.exe",
+          "dllhost.exe",
+          "sihost.exe",
+          "taskhostw.exe",
+          "ctfmon.exe",
+          "CredentialUIBroker.exe",
+          "backgroundTaskHost.exe",
+          "SecurityHealthSystray.exe",
+          "msedgewebview2.exe",
+          "dwm.exe"
+        ],
+        "github": "https://github.com/Meteoni",
+        "include": [
+          "*"
+        ],
+        "license": "MIT",
+        "name": "MultiWM Animations",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9342",
+      "source": {
+        "sha256": "8f65aec92b76816763d2d5df1c51e2c3c0019c04fa6f593b5e50d5703141becc",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/232337cbbfe5503307a9ca8928a83452fdfcaaad/mods/multiwm-animations.wh.cpp"
       }
     },
     "native-context-uninstaller": {
@@ -3301,6 +3448,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62691e0d1f8865afd807afd161780930ec339680/mods/remember-apps-in-tray.wh.cpp"
       }
     },
+    "rocketdock-modern": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798394866923,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798394866923,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86"
+        ],
+        "author": "Frankh93",
+        "compilerOptions": "-lcomctl32 -lgdi32 -ldwmapi -luxtheme -lgdiplus -ladvapi32 -lshell32",
+        "description": "Keeps RocketDock visible on Show Desktop, gives its settings windows a Windows 11 look, and backs up its settings",
+        "github": "https://github.com/frankh93",
+        "include": [
+          "RocketDock.exe"
+        ],
+        "name": "RocketDock Modern",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9307",
+      "source": {
+        "sha256": "d22496122922c1d0de33ca8850e25a25c222ef6731884dbc8653188a8c94289a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/885763e8f2935433030d7da2c85da7899b1fbc75/mods/rocketdock-modern.wh.cpp"
+      }
+    },
     "ryjs-launchpad": {
       "details": {
         "defaultSorting": 0,
@@ -3464,24 +3642,24 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798027642503,
+        "updated": 1798394866923,
         "users": 1
       },
       "metadata": {
         "author": "Axsayber",
         "compilerOptions": "-liphlpapi -lwininet -lversion -lole32 -luuid",
-        "description": "Switches the SteelSeries Sonar game-channel preset automatically for running games (auto-match or Games list triggers)",
+        "description": "Automatic SteelSeries Sonar preset switching per game — spatial audio, volume boost, mic processing and Discord echo fix included",
         "github": "https://github.com/Axsayber",
         "include": [
           "windhawk.exe"
         ],
         "name": "Sonar Manager",
-        "version": "1.1"
+        "version": "1.2"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8896",
       "source": {
-        "sha256": "6094776c89dc8618670c8d58cc56d58603804c5f4bbbcfa02886978b3bd0979b",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/961cd7bf8bb7b455b2c219249732afd69a338696/mods/sonar-manager.wh.cpp"
+        "sha256": "7c93c1a7780c006980877f1f9c6eb1d0b9b434c61027845eaaf1a923c3a33083",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ff05bf1df939ba76a2c982a82217eb43edc50c03/mods/sonar-manager.wh.cpp"
       }
     },
     "spotlight-run": {
@@ -4536,6 +4714,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6c26ce332b2eb14e42ee941a895f082e3207cf2/mods/ultimate-minimize-animation.wh.cpp"
       }
     },
+    "vertical-taskbar-launcher-grid": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798394866923,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798394866923,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Makstuff",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Multi-column grid for Start and pinned app launchers at the top of the vertical taskbar, with a 1-column stack of open windows below",
+        "github": "https://github.com/Makstuff",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Vertical Taskbar Multi-Column App Grid",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9356",
+      "source": {
+        "sha256": "af75c348f8ee66491023c63456c2b88dbe9372ad6c3204101e6abcc0d2191c18",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a6d09009d85e70570729a658c8e775887e7695e1/mods/vertical-taskbar-launcher-grid.wh.cpp"
+      }
+    },
     "vision-glass-taskbar-player": {
       "details": {
         "defaultSorting": 18,
@@ -4703,7 +4912,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798258795153,
+        "updated": 1798394866923,
         "users": 1
       },
       "metadata": {
@@ -4713,19 +4922,19 @@
         "author": "NovaTweaking",
         "compilerOptions": "-lgdi32 -luser32 -lshcore -lwinmm -ldwmapi -ld3d11 -ldxgi -lole32 -lruntimeobject -lwindowsapp",
         "description": "Leaves a fading afterimage trail behind windows while they are dragged, matching the pointer and drag afterimage trails",
-        "github": "https://github.com/yassenrf",
+        "github": "https://github.com/Nova31k",
         "homepage": "https://linktr.ee/NovaTweaking",
         "include": [
           "explorer.exe"
         ],
         "license": "MIT",
         "name": "Window Afterimage Trail",
-        "version": "0.1.0"
+        "version": "0.1.1"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9273",
       "source": {
-        "sha256": "1a17d7e34cc888d13586944848aaacbf443d6e60382cdc8f933e908bef6fa89d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c1c804eba70190e116b1033faf548eb0c25d9189/mods/window-afterimage-trail.wh.cpp"
+        "sha256": "912e1521bb53daf012ebd2798afb9b852fde0de467de2f6149a439e507cedc68",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3fe70c4218324521059a5743e0f1ccadbc3adef7/mods/window-afterimage-trail.wh.cpp"
       }
     },
     "window-echo": {

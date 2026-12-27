@@ -7656,7 +7656,7 @@
         "ratingUsers": 12,
         "reviews": 0,
         "trendingSorting": 13.7,
-        "updated": 1798196630000,
+        "updated": 1798394499000,
         "users": 137
       },
       "metadata": {
@@ -7672,7 +7672,7 @@
         ],
         "license": "GPL-3.0-only",
         "name": "Browser-Like Explorer Tabs",
-        "version": "1.0"
+        "version": "1.1"
       }
     },
     "explorer-column-view": {
@@ -9092,7 +9092,7 @@
         "ratingUsers": 14,
         "reviews": 0,
         "trendingSorting": -0.6864518805956341,
-        "updated": 1796500905000,
+        "updated": 1798394509000,
         "users": 169
       },
       "metadata": {
@@ -9109,7 +9109,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Tab Router",
-        "version": "1.1.5"
+        "version": "1.1.6"
       }
     },
     "explorer-tab-utility-window-hider": {
@@ -10735,7 +10735,7 @@
         "ratingUsers": 21,
         "reviews": 0,
         "trendingSorting": 3.282933555302736,
-        "updated": 1798121016000,
+        "updated": 1798394504000,
         "users": 229
       },
       "metadata": {
@@ -10751,7 +10751,7 @@
           "ShellHost.exe"
         ],
         "name": "Floating Taskbar",
-        "version": "2.2.2"
+        "version": "2.3.0"
       }
     },
     "fluent-radial-menu": {

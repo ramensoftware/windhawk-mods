@@ -1,3 +1,10 @@
+## 2.3.0 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8b3d4baf1982f2d46d2a29ff134ef7ba4f61b06f/mods/floating-taskbar.wh.cpp))
+
+* Fix the left half of taskbar right-click context menus being unresponsive/unclickable by letting XAML position `Xaml_WindowedPopupClass` menus natively instead of shifting them at the Win32 level.
+* Fix system tray icon drag-and-drop between the overflow flyout and the visible system tray showing a prohibited icon by aligning `DragDropManager` screen coordinate calculations with the XAML island root visual.
+* Add a new "Frosted blur" background style with real-time backdrop blur and customizable tint color and opacity.
+* Change the default background opacity from `75` to `55`.
+
 ## 2.2.2 ([Dec 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/91c4955075753f2e2020f8d9928b10ffb0f38ed6/mods/floating-taskbar.wh.cpp))
 
 * Fix app Jump List menus opening off-center instead of above the clicked taskbar icon.

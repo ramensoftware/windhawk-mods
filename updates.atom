@@ -2,12 +2,65 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-27T10:02:05.000Z</updated>
+    <updated>2026-12-27T18:01:49.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Tab Router 1.1.6]]></title>
+        <id>https://windhawk.net/mods/explorer-tab-router#741a0fbd508864bb7b369fd7e4a6f07c1737c9b0</id>
+        <link href="https://windhawk.net/mods/explorer-tab-router"/>
+        <updated>2026-12-27T18:01:49.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Preserve explicit new-window requests from external apps on supported Windows builds.</li>
+<li>Reduce temporary window flashes and keep pending windows out of target selection during rapid folder opens.</li>
+<li>Improve recovery for preloaded windows and retry folder lookup when selection information is temporarily unavailable.</li>
+<li>Support quoted paths, Shell aliases, environment variables and paths containing .. in folder filters.</li>
+<li>Add optional routing controls for window selection, tab reuse, path filters, keyboard modifiers, focus and per-window tab limits. Existing defaults are unchanged.</li>
+</ul>
+]]></content>
+        <author>
+            <name>afate123</name>
+            <uri>https://github.com/afate123</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Floating Taskbar 2.3.0]]></title>
+        <id>https://windhawk.net/mods/floating-taskbar#8b3d4baf1982f2d46d2a29ff134ef7ba4f61b06f</id>
+        <link href="https://windhawk.net/mods/floating-taskbar"/>
+        <updated>2026-12-27T18:01:44.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix the left half of taskbar right-click context menus being unresponsive/unclickable by letting XAML position <code>Xaml_WindowedPopupClass</code> menus natively instead of shifting them at the Win32 level.</li>
+<li>Fix system tray icon drag-and-drop between the overflow flyout and the visible system tray showing a prohibited icon by aligning <code>DragDropManager</code> screen coordinate calculations with the XAML island root visual.</li>
+<li>Add a new &quot;Frosted blur&quot; background style with real-time backdrop blur and customizable tint color and opacity.</li>
+<li>Change the default background opacity from <code>75</code> to <code>55</code>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>chaochenzhudian</name>
+            <uri>https://github.com/chaochenzhudian</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Browser-Like Explorer Tabs 1.1]]></title>
+        <id>https://windhawk.net/mods/explorer-browser-tabs#4742b3fb7302152c33633bdbf57dbb6aa8c1e54e</id>
+        <link href="https://windhawk.net/mods/explorer-browser-tabs"/>
+        <updated>2026-12-27T18:01:39.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed a dragged tab that stayed highlighted after another tab was opened.</li>
+<li>A tab that isn't open yet follows the mouse right away. Its folder opens as soon as the mouse slows down.</li>
+<li>Fixed wrong pictures while a tab moves to another window: smeared text, a gap where the new tab belongs, two tabs that look open, and a pulled-out window without its icons for a moment.</li>
+<li>Fixed two rare cases where part of the mod could still be running after it was turned off or updated.</li>
+<li>The readme links Browser-Like Terminal Tabs, and Filet-Explorer by the same maker.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Niccc2007</name>
+            <uri>https://github.com/uukjtisa</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Fast Wallpaper Switcher 1.4.0]]></title>
         <id>https://windhawk.net/mods/fast-wallpaper-switcher#49f7934a0dd6cbca0d91ead980dd057d40e0b01f</id>
@@ -1124,120 +1177,6 @@ con Translucent Windows, DWMBlurGlass y ExplorerBlurMica.</p>
         <author>
             <name>K3vin090</name>
             <uri>https://github.com/K3vin090</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Window Tabs 1.1.2]]></title>
-        <id>https://windhawk.net/mods/window-tabs#3aa9b29afbc04b5d0726ae6e03e27f585952cd22</id>
-        <link href="https://windhawk.net/mods/window-tabs"/>
-        <updated>2026-12-26T19:03:26.000Z</updated>
-        <content type="html"><![CDATA[<h2>Features</h2>
-<ul>
-<li><strong>Window groups</strong> — Keep up to 16 windows in each of 16 groups. Move, resize, snap or minimize them together. Use top tabs, a sidebar or an icon rail.</li>
-<li><strong>Split view</strong> — Keep several independent splits in one group. Arrange two to four panes in a row, column or grid. Resize panes independently, swap them or move a whole split.</li>
-<li><strong>Tab controls</strong> — Pin, rename, duplicate, reopen and search tabs. Preview windows, switch with the mouse wheel, drag files across tabs and mute audio from the strip.</li>
-<li><strong>File Explorer</strong> — Browse native folder tabs from a hover popup. Automatically add new Explorer windows to a group while keeping manually detached tabs separate.</li>
-<li><strong>Workspaces</strong> — Save four named layouts, create desktop shortcuts and restore available windows while missing apps start. Optionally reconnect open windows at startup.</li>
-<li><strong>Customization</strong> — Choose tab dimensions, themes, wallpaper tint, colors and shortcuts. Set rules for grouping new windows by application, title or window class.</li>
-</ul>
-<h3>Planned improvements</h3>
-<p>Workspace import and export, startup profiles and tab multi-selection.</p>
-<h2>How to use</h2>
-<h3>Group and organize windows</h3>
-<ol>
-<li>Drag a window by its title bar over another window. Release when the join hint appears. Alternatively, press <strong>Ctrl+Shift+F6</strong> in each window.</li>
-<li>Right-click a tab or the strip for <strong>Layout</strong>, <strong>Quick settings</strong> and <strong>Workspaces</strong>. Use <strong>+</strong> to open an app or folder and the adjacent arrow to reopen a closed tab.</li>
-<li>Drag past 75% of another tab to reorder. Drag outside the strip, middle-click a tab or choose <strong>Detach tab</strong> to restore its pre-group size. Hover over Explorer and click a folder to switch native tabs. Drag a native Explorer tab out to keep it separate.</li>
-<li>To recover a misplaced group, choose <strong>Layout → Bring group on screen</strong>. The group <strong>×</strong> ungroups windows by default. Closing all windows requires confirmation.</li>
-</ol>
-<h3>Work with split views</h3>
-<ul>
-<li>Hold one tab over the center of another for 350 ms. Release on the check mark. Repeat with another pair for a separate split, or add tabs to the first split up to four panes.</li>
-<li>Choose <strong>Split layout</strong> to change the arrangement. Drag a divider to resize or double-click it to reset proportions. Set the default layout under <strong>Layout and spacing</strong>.</li>
-<li>Drag between pane tabs and release on <strong>Swap panes</strong> or <strong>Move pane</strong>. Drag past the sorting threshold to move an unpinned split together. Drop on empty strip space to remove one pane, or choose <strong>End split view</strong> to separate the split.</li>
-<li>Adjust the hold time and sorting threshold in <strong>Quick settings</strong> or <strong>Dragging and previews</strong>.</li>
-</ul>
-<h3>Save and restore a workspace</h3>
-<ol>
-<li>Choose <strong>Workspaces</strong>, select an empty slot and choose <strong>Save all groups</strong>. Type a name and press Enter. Use <strong>Replace with current groups</strong> to update a saved layout.</li>
-<li>Choose <strong>Restore</strong> or <strong>Create desktop shortcut</strong>. Shortcuts use Windows PowerShell to signal the running mod and follow the same slot after replacement. Press <strong>Ctrl+Shift+F11</strong> to open Workspaces without a group.</li>
-<li>If an app is missing, check <strong>Open missing app</strong> for its status. Select it to retry, open it manually or choose <strong>Stop waiting</strong> to keep the groups already restored.</li>
-</ol>
-<p>Desktop shortcuts are created only on request and remain on the Desktop after the mod is disabled or removed. Delete them manually when no longer needed. Their custom icons may be lost on uninstall.</p>
-<p>Workspace snapshots must be owned by your Windows account and have a protected access list limited to your account and SYSTEM. Older snapshots that do not meet this requirement cannot be restored. Open the desired windows and use <strong>Replace with current groups</strong> to save them again. If Last session is blocked, resume session saving explicitly.</p>
-<p>Named workspaces store Explorer folder paths and the selected tab locally. Existing extra folder tabs stay open. Apps manage their own documents and browser sessions. Startup session recovery reconnects windows that are already open.</p>
-<h3>Default shortcuts</h3>
-<p>Hold <strong>Ctrl+Shift</strong> and press <strong>F6</strong> to join, <strong>F7</strong> to cycle, <strong>F8</strong> to ungroup or cancel a mark, <strong>F9</strong> to merge, <strong>F10</strong> to search or <strong>F11</strong> for workspaces. Set a shortcut to 0 to disable it.</p>
-<h3>Compatibility</h3>
-<p>Windhawk 2.0's UIAccess host supports elevated Task Manager. Other elevated windows are excluded. The active strip can overlap always-on-top windows. Experimental shadow reduction is off by default. Closing windows outside the mod or shutting down can save reduced sizes when it is enabled.</p>
-<h2>Screenshots</h2>
-<p><img src="https://i.imgur.com/ZGE2E18.png" alt="Window Tabs screenshot 1"></p>
-<p><img src="https://i.imgur.com/uVis17j.png" alt="Window Tabs screenshot 2"></p>
-<p><img src="https://i.imgur.com/1YzhmEV.png" alt="Window Tabs screenshot 3"></p>
-]]></content>
-        <author>
-            <name>nami</name>
-            <uri>https://github.com/nakunakumanami-design</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Indicators 0.9]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-indicators#0b6eeeb478e2e75ae5c2322d4e9a9a212f78c1b5</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-indicators"/>
-        <updated>2026-12-26T19:03:21.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>New</strong></p>
-<ul>
-<li><strong>Task View button text</strong> shows the desktop name, number and total on the Task
-View button. Combine your own text with patterns such as <code>%name%</code>, <code>%number%</code>
-and <code>%total%</code>. Color, font, size, weight and position can be customized.
-Contributed by <a href="https://github.com/Asteski">Asteski</a>.</li>
-<li><strong>Button size</strong> sets a fixed Task View button size. By default, the button
-fits its text.</li>
-<li><strong>Hide Task View icon</strong> leaves only the text on the button.</li>
-<li><strong>Vertical offset</strong> moves the taskbar markers up or down.</li>
-<li><strong>Font family</strong> for taskbar markers, in all modes. Leave it empty to keep the
-taskbar font, or use an icon font such as Segoe Fluent Icons to use its glyphs
-as marker symbols.</li>
-<li><strong>Separate inactive marker symbol</strong> lets inactive desktops use a different
-symbol from the active one. Leave it empty to use Marker symbol for all
-markers.</li>
-<li><strong>Custom indicator size</strong> sets an exact marker font size, from 6 to 28.</li>
-<li><strong>&quot;accent&quot;</strong> can be entered in the marker and badge color fields to use the
-Windows accent color. It follows light and dark mode and accent changes.
-Inactive markers set to &quot;accent&quot; still use the inactive marker opacity.</li>
-</ul>
-<p><strong>Changed</strong></p>
-<ul>
-<li>Number and name markers now fit the current desktop's label instead of
-reserving space for the longest one, so nearby items can move when you switch
-desktops.</li>
-</ul>
-<p><strong>Fixed</strong></p>
-<ul>
-<li>Marker text is centered when the taskbar is thinner than the text.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Darter Fast Copy 1.0.2]]></title>
-        <id>https://windhawk.net/mods/darter-fast-copy#5c54b95664b884fee4efde8f009d3e19d8fe4bf2</id>
-        <link href="https://windhawk.net/mods/darter-fast-copy"/>
-        <updated>2026-12-26T18:01:26.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Moves to another drive are now fast too. The source is removed only after everything has been copied. A new setting turns this off.</li>
-<li>Copying onto existing folders is now fast too: the mod copies the new files, and Windows asks about the ones with the same name.</li>
-<li>Ctrl+Z also undoes moves. Redo cannot repeat the move of a folder that was undone.</li>
-<li>The settings are now also available in Turkish.</li>
-<li>Added benchmarks to the readme.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Cukkoo</name>
-            <uri>https://github.com/Cukkoo12</uri>
         </author>
     </entry>
 </feed>
