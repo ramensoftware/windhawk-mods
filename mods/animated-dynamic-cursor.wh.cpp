@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              animated-dynamic-cursor
 // @name            Animated Dynamic Cursor
-// @description     Replaces the static mouse cursor with a lively, physically simulated animated cursor that swings, wobbles, squashes, bounces, and plays around its locked hotspot, with expressive V2.0.0 flourishes
-// @version         2.0.0
+// @description     Replaces the static mouse cursor with a lively, physically simulated animated cursor that swings, wobbles, squashes, bounces, and plays around its locked hotspot, with expressive flourishes
+// @version         2.1.0
 // @author          Deepma1ya
 // @github          https://github.com/Deepma1ya
 // @license         MIT
@@ -55,7 +55,7 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
 * **Shake to find** (off by default) - wiggle the mouse quickly back and forth and the cursor
   springs up to a big size so you can spot it, then eases back down. The hotspot
   never moves, and the gesture is ignored while any mouse button is held.
-* **V2.0.0 everyday micro-life & flourishes (on by default, each toggleable)** -
+* **Everyday micro-life & flourishes (on by default, each toggleable)** -
   * **Subtle idle micro-life** - one cozy breathing settle and tiny curious
     micro-tilt between `0.85s` and `3.85s` of stillness (stops before the AFK
     delay so low-power idle returns to 0% CPU).
@@ -804,12 +804,8 @@ static void LoadSettings(Settings& s) {
     s.sparklePop = Wh_GetIntSetting(L"sparklePop") != 0;
     s.sparkleElsewhere = Wh_GetIntSetting(L"sparkleElsewhere") != 0;
     PCWSTR mode = Wh_GetStringSetting(L"pointerHiding");
-    if (mode) {
-        s.pointerHiding = !wcscmp(mode, L"swap") ? 2 : (!wcscmp(mode, L"magnification") ? 1 : 0);
-        Wh_FreeStringSetting(mode);
-    } else {
-        s.pointerHiding = 0;
-    }
+    s.pointerHiding = !wcscmp(mode, L"swap") ? 2 : (!wcscmp(mode, L"magnification") ? 1 : 0);
+    Wh_FreeStringSetting(mode);
     s.idleAntics = Wh_GetIntSetting(L"idleAntics") != 0;
     s.anticsDist = (float)ReadInt(L"anticsDistance", 30, 160);
     s.afkDelayMs = (ULONGLONG)ReadInt(L"afkDelay", 1, 600) * 1000;
@@ -1288,16 +1284,39 @@ static bool BuildCursorImageAt(HCURSOR cur, CursorImage& img, bool quick) {
     if (quick) return true;
 
     bool animated = false;
+    std::vector<uint32_t> f1, f2;
+    bool haveF1 = false, haveF2 = false;
     if (!usedDirect && surfOk && !img.blank) {
-        std::vector<uint32_t> f1, f2;
-        if (RenderCursorFrame(surf, cur, 1, cw, ch, kImageMargin, f1) && f1 != img.frames[0]) {
-            animated = true;
-        } else if (RenderCursorFrame(surf, cur, 2, cw, ch, kImageMargin, f2) && f2 != img.frames[0]) {
-            animated = true;
+        if (RenderCursorFrame(surf, cur, 1, cw, ch, kImageMargin, f1)) {
+            if (f1 != img.frames[0]) {
+                animated = true;
+                haveF1 = true;
+            } else if (RenderCursorFrame(surf, cur, 2, cw, ch, kImageMargin, f2) && f2 != img.frames[0]) {
+                animated = true;
+                haveF1 = true;
+                haveF2 = true;
+            }
         }
     }
     if (animated) {
-        for (int step = 1; step < kMaxAniFrames; ++step) {
+        int startStep = 1;
+        bool stopCapture = false;
+        if (haveF1) {
+            if (CountVisible(f1) < 2) {
+                stopCapture = true;
+            } else {
+                img.frames.push_back(std::move(f1));
+                startStep = 2;
+                if (haveF2) {
+                    if (CountVisible(f2) < 2) stopCapture = true;
+                    else {
+                        img.frames.push_back(std::move(f2));
+                        startStep = 3;
+                    }
+                }
+            }
+        }
+        for (int step = startStep; !stopCapture && step < kMaxAniFrames; ++step) {
             if (GetTickCount64() - startMs > kMaxAniCaptureMs) break;
             std::vector<uint32_t> f;
             if (!RenderCursorFrame(surf, cur, step, cw, ch, kImageMargin, f)) break;
@@ -1578,13 +1597,40 @@ static inline uint32_t SampleBilinear(const uint32_t* p, int w, int h, float u, 
         c11 = Fetch(p, w, h, x0 + 1, y0 + 1);
     }
     if ((c00 | c10 | c01 | c11) == 0u) return 0u;
-    const uint32_t w11 = (uint32_t)(fx * fy * 256.0f + 0.5f);
-    const uint32_t w10 = (uint32_t)(fx * (1.0f - fy) * 256.0f + 0.5f);
-    const uint32_t w01 = (uint32_t)((1.0f - fx) * fy * 256.0f + 0.5f);
-    uint32_t sum = w11 + w10 + w01;
-    if (sum > 256u) sum = 256u;
-    const uint32_t w00 = 256u - sum;
+    const uint32_t ifx = (uint32_t)(fx * 256.0f + 0.5f);
+    const uint32_t ify = (uint32_t)(fy * 256.0f + 0.5f);
+    const uint32_t w11 = (ifx * ify + 128u) >> 8;
+    const uint32_t w10 = ifx - w11;
+    const uint32_t w01 = ify - w11;
+    const uint32_t w00 = 256u - ifx - ify + w11;
     // Max lane value: 255 * 256 + 128 = 65408 < 65535 (zero overflow into adjacent 16-bit lane).
+    const uint32_t rb = ((c00 & 0x00FF00FFu) * w00 + (c10 & 0x00FF00FFu) * w10 +
+                         (c01 & 0x00FF00FFu) * w01 + (c11 & 0x00FF00FFu) * w11 + 0x00800080u) >> 8;
+    const uint32_t ag = (((c00 >> 8) & 0x00FF00FFu) * w00 + ((c10 >> 8) & 0x00FF00FFu) * w10 +
+                         ((c01 >> 8) & 0x00FF00FFu) * w01 + ((c11 >> 8) & 0x00FF00FFu) * w11 + 0x00800080u) >> 8;
+    return (rb & 0x00FF00FFu) | ((ag & 0x00FF00FFu) << 8);
+}
+
+// Unchecked interior SWAR bilinear sample (guaranteed u in [0, w-1), v in [0, h-1)).
+static inline uint32_t SampleBilinearFast(const uint32_t* p, int w, float u, float v) {
+    const int x0 = (int)u;
+    const int y0 = (int)v;
+    const uint32_t* r0 = p + (size_t)y0 * (size_t)w + (size_t)x0;
+    const uint32_t* r1 = r0 + (size_t)w;
+    const uint32_t c00 = r0[0];
+    const float fx = u - (float)x0;
+    const float fy = v - (float)y0;
+    if (fx < 0.002f && fy < 0.002f) return c00;
+    const uint32_t c10 = r0[1];
+    const uint32_t c01 = r1[0];
+    const uint32_t c11 = r1[1];
+    if ((c00 | c10 | c01 | c11) == 0u) return 0u;
+    const uint32_t ifx = (uint32_t)(fx * 256.0f + 0.5f);
+    const uint32_t ify = (uint32_t)(fy * 256.0f + 0.5f);
+    const uint32_t w11 = (ifx * ify + 128u) >> 8;
+    const uint32_t w10 = ifx - w11;
+    const uint32_t w01 = ify - w11;
+    const uint32_t w00 = 256u - ifx - ify + w11;
     const uint32_t rb = ((c00 & 0x00FF00FFu) * w00 + (c10 & 0x00FF00FFu) * w10 +
                          (c01 & 0x00FF00FFu) * w01 + (c11 & 0x00FF00FFu) * w11 + 0x00800080u) >> 8;
     const uint32_t ag = (((c00 >> 8) & 0x00FF00FFu) * w00 + ((c10 >> 8) & 0x00FF00FFu) * w10 +
@@ -1818,7 +1864,8 @@ private:
     bool InGrace(ULONGLONG now, ULONGLONG graceMs);
     void ClearGrace();
 
-    void ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool special, float live, float clickGain);
+    void ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool special, float live, float clickGain,
+                          ULONGLONG nowMs, Vec2 pos);
     void Frame(float dt, ULONGLONG nowMs);
     void Deactivate();
     void SoftDeactivate();
@@ -1827,6 +1874,10 @@ private:
     bool SetNativeHidden(bool hide);
     bool EnsureCanvas(int size);
     void DestroyCanvas();
+    size_t RasterizeToRegion(uint32_t* dst, int dstW, int originX, int originY,
+                             const CursorImage& img, const std::vector<uint32_t>& src,
+                             const Mat2& Ain, Vec2 offset, int& regX0, int& regY0, int& regX1, int& regY1,
+                             int& outX0, int& outY0, int& outX1, int& outY1, bool computeOnly);
     size_t RasterizeToBuffer(uint32_t* dst, int prevDirty[4], const CursorImage& img,
                              const std::vector<uint32_t>& src, const Mat2& Ain, Vec2 offset,
                              int& outX0, int& outY0, int& outX1, int& outY1);
@@ -1967,6 +2018,9 @@ private:
     std::vector<RECT> m_monitorsTmp;
     RECT m_lastMonRect = {0, 0, 0, 0};
     bool m_lastMonRectValid = false;
+    RECT m_cachedClip = {0, 0, 0, 0};
+    bool m_cachedHaveClip = false;
+    ULONGLONG m_tClip = 0;
     ULONGLONG m_tMon = 0, m_tSys = 0, m_tEnv = 0, m_tTop = 0, m_tOcc = 0, m_tDpi = 0, m_tMonDpi = 0;
     UINT m_lastDpi = 96;
     float m_dpiScale = 1.0f;
@@ -2666,21 +2720,24 @@ void Engine::Periodic(ULONGLONG nowMs) {
         m_tDpi = nowMs;
     }
     UpdateBlank(nowMs);
-    // Hand back blur / cross-fade / shadow scratch buffers only after genuinely idle (never mid-antics!).
-    if (!m_wasBlurred && !m_fadeImg && m_apPhase == AP_HOME && nowMs - m_lastBlurMs > 8000 &&
-        nowMs - m_lastFadeMs > 8000 &&
-        (m_tempBuf.capacity() || m_accumBuf.capacity() || m_linSrcBuf.capacity() || m_fadeBuf.capacity())) {
+    // Hand back blur / cross-fade / shadow scratch buffers independently once disabled or idle.
+    if (((!m_S.motionBlur && !m_wasBlurred) || (m_apPhase == AP_HOME && nowMs - m_lastBlurMs > 8000)) &&
+        (m_tempBuf.capacity() || m_accumBuf.capacity() || m_linSrcBuf.capacity() ||
+         m_linRowMin.capacity() || m_linRowMax.capacity())) {
         std::vector<uint32_t>().swap(m_tempBuf);
         std::vector<AccumPx>().swap(m_accumBuf);
         std::vector<AccumPx>().swap(m_linSrcBuf);
         std::vector<int>().swap(m_linRowMin);
         std::vector<int>().swap(m_linRowMax);
-        std::vector<uint32_t>().swap(m_fadeBuf);
         m_tempDirty[0] = m_tempDirty[1] = 0;
         m_tempDirty[2] = m_tempDirty[3] = -1;
+        m_tempCanvasSize = 0;
+    }
+    if (((!m_S.shapeFade && !m_fadeImg) || (m_apPhase == AP_HOME && nowMs - m_lastFadeMs > 8000)) &&
+        m_fadeBuf.capacity()) {
+        std::vector<uint32_t>().swap(m_fadeBuf);
         m_fadeDirty[0] = m_fadeDirty[1] = 0;
         m_fadeDirty[2] = m_fadeDirty[3] = -1;
-        m_tempCanvasSize = 0;
         m_fadeCanvasSize = 0;
     }
     if ((!m_S.floatingShadow || (m_apPhase == AP_HOME && nowMs - m_lastShadowMs > 8000)) &&
@@ -3088,23 +3145,17 @@ bool Engine::EnsureCanvas(int size) {
     return true;
 }
 
-size_t Engine::RasterizeToBuffer(uint32_t* dst, int prevDirty[4], const CursorImage& img,
-                                 const std::vector<uint32_t>& src, const Mat2& Ain, Vec2 offset,
-                                 int& outX0, int& outY0, int& outX1, int& outY1) {
-    if (!dst || m_canvasSize <= 0) {
-        outX0 = outY0 = 0;
-        outX1 = outY1 = -1;
+size_t Engine::RasterizeToRegion(uint32_t* dst, int dstW, int originX, int originY,
+                                 const CursorImage& img, const std::vector<uint32_t>& src,
+                                 const Mat2& Ain, Vec2 offset, int& regX0, int& regY0, int& regX1, int& regY1,
+                                 int& outX0, int& outY0, int& outX1, int& outY1, bool computeOnly) {
+    if (m_canvasSize <= 0 || img.w <= 0 || img.h <= 0 || src.size() < (size_t)img.w * (size_t)img.h) {
+        regX0 = regY0 = 0; regX1 = regY1 = -1;
+        outX0 = outY0 = 0; outX1 = outY1 = -1;
         return 0;
     }
     const int size = m_canvasSize;
     const int half = size / 2;
-    ClearRect32(dst, size, prevDirty);
-
-    if (img.w <= 0 || img.h <= 0 || src.size() < (size_t)img.w * (size_t)img.h) {
-        outX0 = outY0 = 0;
-        outX1 = outY1 = -1;
-        return 0;
-    }
 
     Mat2 A = Ain;
     if (!IsFiniteMat2(A)) A = {1.0f, 0.0f, 0.0f, 1.0f};
@@ -3122,44 +3173,58 @@ size_t Engine::RasterizeToBuffer(uint32_t* dst, int prevDirty[4], const CursorIm
     const uint32_t* px = src.data();
 
     // Fast path: exact identity transform (row-memcpy directly, zero bilinear math).
-    if (!tailOn && fabsf(A.a - 1.0f) < 1e-4f && fabsf(A.d - 1.0f) < 1e-4f &&
-        fabsf(A.b) < 1e-4f && fabsf(A.c) < 1e-4f &&
-        fabsf(offset.x) < 1e-3f && fabsf(offset.y) < 1e-3f &&
-        fabsf(img.hx - floorf(img.hx + 0.5f)) < 1e-3f &&
-        fabsf(img.hy - floorf(img.hy + 0.5f)) < 1e-3f) {
+    const bool isIdent = !tailOn && fabsf(A.a - 1.0f) < 1e-4f && fabsf(A.d - 1.0f) < 1e-4f &&
+                         fabsf(A.b) < 1e-4f && fabsf(A.c) < 1e-4f &&
+                         fabsf(offset.x) < 1e-3f && fabsf(offset.y) < 1e-3f &&
+                         fabsf(img.hx - floorf(img.hx + 0.5f)) < 1e-3f &&
+                         fabsf(img.hy - floorf(img.hy + 0.5f)) < 1e-3f;
+    if (isIdent) {
         const int dstBaseX = half - (int)floorf(img.hx + 0.5f);
         const int dstBaseY = half - (int)floorf(img.hy + 0.5f);
         const int sx0 = MaxI(0, -dstBaseX);
         const int sy0 = MaxI(0, -dstBaseY);
         const int sx1 = MinI(img.w - 1, size - 1 - dstBaseX);
         const int sy1 = MinI(img.h - 1, size - 1 - dstBaseY);
+        if (computeOnly) {
+            if (sx1 >= sx0 && sy1 >= sy0) {
+                regX0 = dstBaseX + sx0; regY0 = dstBaseY + sy0;
+                regX1 = dstBaseX + sx1; regY1 = dstBaseY + sy1;
+            } else {
+                regX0 = regY0 = 0; regX1 = regY1 = -1;
+            }
+            return 0;
+        }
         int tMinX = size, tMinY = size, tMaxX = -1, tMaxY = -1;
         size_t visiblePx = 0;
-        if (sx1 >= sx0 && sy1 >= sy0) {
+        if (dst && sx1 >= sx0 && sy1 >= sy0) {
             const size_t copyBytes = (size_t)(sx1 - sx0 + 1) * 4u;
+            const int nCopy = sx1 - sx0;
             for (int sy = sy0; sy <= sy1; ++sy) {
                 const uint32_t* sRow = px + (size_t)sy * (size_t)img.w + (size_t)sx0;
-                uint32_t* dRow = dst + (size_t)(dstBaseY + sy) * (size_t)size + (size_t)(dstBaseX + sx0);
+                const int dy = dstBaseY + sy;
+                uint32_t* dRow = dst + (size_t)(dy - originY) * (size_t)dstW + (size_t)(dstBaseX + sx0 - originX);
                 memcpy(dRow, sRow, copyBytes);
-                for (int i = 0; i <= sx1 - sx0; ++i) {
+                int rMin = size, rMax = -1;
+                for (int i = 0; i <= nCopy; ++i) {
                     const uint32_t sample = sRow[i];
                     if (!sample) continue;
                     const int dx = dstBaseX + sx0 + i;
-                    const int dy = dstBaseY + sy;
-                    if (dx < tMinX) tMinX = dx;
-                    if (dx > tMaxX) tMaxX = dx;
-                    if (dy < tMinY) tMinY = dy;
-                    if (dy > tMaxY) tMaxY = dy;
+                    if (dx < rMin) rMin = dx;
+                    rMax = dx;
                     if ((sample >> 24) > 16u) ++visiblePx;
+                }
+                if (rMax >= rMin) {
+                    if (rMin < tMinX) tMinX = rMin;
+                    if (rMax > tMaxX) tMaxX = rMax;
+                    if (dy < tMinY) tMinY = dy;
+                    tMaxY = dy;
                 }
             }
         }
         if (tMaxX >= tMinX && tMaxY >= tMinY) {
             outX0 = tMinX; outY0 = tMinY; outX1 = tMaxX; outY1 = tMaxY;
-            prevDirty[0] = tMinX; prevDirty[1] = tMinY; prevDirty[2] = tMaxX; prevDirty[3] = tMaxY;
         } else {
             outX0 = outY0 = 0; outX1 = outY1 = -1;
-            prevDirty[0] = prevDirty[1] = 0; prevDirty[2] = prevDirty[3] = -1;
         }
         return visiblePx;
     }
@@ -3188,6 +3253,14 @@ size_t Engine::RasterizeToBuffer(uint32_t* dst, int prevDirty[4], const CursorIm
     const int x1 = ClampI((int)ceilf(cx + 1.0f + maxX + tailPad) + 1, 0, size - 1);
     const int y0 = ClampI((int)floorf(cy + minY - tailPad) - 1, 0, size - 1);
     const int y1 = ClampI((int)ceilf(cy + 1.0f + maxY + tailPad) + 1, 0, size - 1);
+    if (computeOnly) {
+        regX0 = x0; regY0 = y0; regX1 = x1; regY1 = y1;
+        return 0;
+    }
+    if (!dst || x1 < x0 || y1 < y0) {
+        outX0 = outY0 = 0; outX1 = outY1 = -1;
+        return 0;
+    }
 
     int tMinX = size, tMinY = size, tMaxX = -1, tMaxY = -1;
     size_t visiblePx = 0;
@@ -3198,79 +3271,176 @@ size_t Engine::RasterizeToBuffer(uint32_t* dst, int prevDirty[4], const CursorIm
         const float dxStart = (float)(x0 - half) - offset.x;
         const float baseUx = Hx - 0.5f + Ai.a * dxStart;
         const float baseVx = Hy - 0.5f + Ai.c * dxStart;
+        const bool canFast = (img.w >= 2 && img.h >= 2);
+        const float uSafeHi = fw - 1.001f;
+        const float vSafeHi = fh - 1.001f;
+        auto clipAxis = [](float base, float step, float lo, float hi, float& f0, float& f1) -> bool {
+            if (fabsf(step) > 1e-6f) {
+                const float inv = 1.0f / step;
+                float a = (lo - base) * inv;
+                float b = (hi - base) * inv;
+                if (a > b) { const float tmp = a; a = b; b = tmp; }
+                if (a > f0) f0 = a;
+                if (b < f1) f1 = b;
+                return f0 <= f1;
+            }
+            return base > lo && base < hi;
+        };
+
         for (int y = y0; y <= y1; ++y) {
             const float dy = (float)(y - half) - offset.y;
-            float u = baseUx + Ai.b * dy;
-            float v = baseVx + Ai.d * dy;
-            uint32_t* row = dst + (size_t)y * (size_t)size;
-            for (int x = x0; x <= x1; ++x, u += Ai.a, v += Ai.c) {
+            const float uRow0 = baseUx + Ai.b * dy;
+            const float vRow0 = baseVx + Ai.d * dy;
+            float xf0 = 0.0f, xf1 = (float)(x1 - x0);
+            if (!clipAxis(uRow0, Ai.a, -0.9999f, fw - 0.0001f, xf0, xf1)) continue;
+            if (!clipAxis(vRow0, Ai.c, -0.9999f, fh - 0.0001f, xf0, xf1)) continue;
+            if (xf0 > xf1) continue;
+            const int rx0 = MaxI(x0, x0 + (int)floorf(xf0));
+            const int rx1 = MinI(x1, x0 + (int)ceilf(xf1));
+            if (rx1 < rx0) continue;
+
+            int ix0 = rx1 + 1, ix1 = rx0 - 1;
+            if (canFast) {
+                float ixf0 = (float)(rx0 - x0), ixf1 = (float)(rx1 - x0);
+                if (clipAxis(uRow0, Ai.a, 0.0f, uSafeHi, ixf0, ixf1) &&
+                    clipAxis(vRow0, Ai.c, 0.0f, vSafeHi, ixf0, ixf1) &&
+                    ixf0 <= ixf1) {
+                    ix0 = MaxI(rx0, x0 + (int)ceilf(ixf0));
+                    ix1 = MinI(rx1, x0 + (int)floorf(ixf1));
+                }
+            }
+
+            uint32_t* row = dst + (size_t)(y - originY) * (size_t)dstW - (size_t)originX;
+            int rMin = size, rMax = -1;
+            const int leftEnd = (ix1 >= ix0) ? (ix0 - 1) : rx1;
+            float u = uRow0 + Ai.a * (float)(rx0 - x0);
+            float v = vRow0 + Ai.c * (float)(rx0 - x0);
+            for (int x = rx0; x <= leftEnd; ++x, u += Ai.a, v += Ai.c) {
                 if (u <= -1.0f || v <= -1.0f || u >= fw || v >= fh) continue;
                 const uint32_t sample = SampleBilinear(px, img.w, img.h, u, v);
                 if (!sample) continue;
                 row[x] = sample;
-                if (x < tMinX) tMinX = x;
-                if (x > tMaxX) tMaxX = x;
-                if (y < tMinY) tMinY = y;
-                if (y > tMaxY) tMaxY = y;
+                if (x < rMin) rMin = x;
+                rMax = x;
                 if ((sample >> 24) > 16u) ++visiblePx;
+            }
+            if (ix1 >= ix0) {
+                for (int x = ix0; x <= ix1; ++x, u += Ai.a, v += Ai.c) {
+                    const uint32_t sample = SampleBilinearFast(px, img.w, u, v);
+                    if (!sample) continue;
+                    row[x] = sample;
+                    if (x < rMin) rMin = x;
+                    rMax = x;
+                    if ((sample >> 24) > 16u) ++visiblePx;
+                }
+                for (int x = ix1 + 1; x <= rx1; ++x, u += Ai.a, v += Ai.c) {
+                    if (u <= -1.0f || v <= -1.0f || u >= fw || v >= fh) continue;
+                    const uint32_t sample = SampleBilinear(px, img.w, img.h, u, v);
+                    if (!sample) continue;
+                    row[x] = sample;
+                    if (x < rMin) rMin = x;
+                    rMax = x;
+                    if ((sample >> 24) > 16u) ++visiblePx;
+                }
+            }
+            if (rMax >= rMin) {
+                if (rMin < tMinX) tMinX = rMin;
+                if (rMax > tMaxX) tMaxX = rMax;
+                if (y < tMinY) tMinY = y;
+                tMaxY = y;
             }
         }
     } else {
+        // 128-entry LUT for (cos(1.7 * gg), sin(1.7 * gg)) over gg in [0, 1.4].
+        struct CS { float c, s; };
+        static const auto kTailLut = []() {
+            std::array<CS, 129> t = {};
+            for (int i = 0; i <= 128; ++i) {
+                const float ang = 1.7f * (1.4f * (float)i * (1.0f / 128.0f));
+                t[i] = {cosf(ang), sinf(ang)};
+            }
+            return t;
+        }();
+        constexpr float kGgToIdx = 128.0f / 1.4f;
         const float tailStart = 0.25f * m_tailLen;
         const float invTailSpan = 1.0f / (0.75f * m_tailLen);
         const float tdx = m_tailDir.x;
         const float tdy = m_tailDir.y;
         const float amp = m_tailAmp;
-        const float phase = m_tailPhase;
+        const float sinP = sinf(m_tailPhase);
+        const float cosP = cosf(m_tailPhase);
+        const float hxOff = Hx - 0.5f;
+        const float hyOff = Hy - 0.5f;
+        const float dAlongX = Ai.a * tdx + Ai.c * tdy;
+        const float dgX = dAlongX * invTailSpan;
         const float dxStart = (float)(x0 - half) - offset.x;
         for (int y = y0; y <= y1; ++y) {
             const float dy = (float)(y - half) - offset.y;
             float sx0 = Ai.a * dxStart + Ai.b * dy;
             float sy0 = Ai.c * dxStart + Ai.d * dy;
-            uint32_t* row = dst + (size_t)y * (size_t)size;
-            for (int x = x0; x <= x1; ++x, sx0 += Ai.a, sy0 += Ai.c) {
+            float g = ((sx0 * tdx + sy0 * tdy) - tailStart) * invTailSpan;
+            uint32_t* row = dst + (size_t)(y - originY) * (size_t)dstW - (size_t)originX;
+            int rMin = size, rMax = -1;
+            for (int x = x0; x <= x1; ++x, sx0 += Ai.a, sy0 += Ai.c, g += dgX) {
                 float sx = sx0;
                 float sy = sy0;
-                const float along = sx * tdx + sy * tdy;
-                const float g = (along - tailStart) * invTailSpan;
                 if (g > 0.0f) {
                     const float gg = fminf(g, 1.4f);
-                    const float perp = -sx * tdy + sy * tdx;
-                    const float p2 = perp - amp * gg * gg * sinf(phase - 1.7f * gg);
-                    sx = along * tdx - p2 * tdy;
-                    sy = along * tdy + p2 * tdx;
+                    const float fIdx = gg * kGgToIdx;
+                    const int iIdx = MinI((int)fIdx, 127);
+                    const float frac = fIdx - (float)iIdx;
+                    const CS& a0 = kTailLut[iIdx];
+                    const CS& a1 = kTailLut[iIdx + 1];
+                    const float cG = a0.c + (a1.c - a0.c) * frac;
+                    const float sG = a0.s + (a1.s - a0.s) * frac;
+                    const float bend = amp * gg * gg * (sinP * cG - cosP * sG);
+                    sx += bend * tdy;
+                    sy -= bend * tdx;
                 }
-                const float u = Hx + sx - 0.5f;
-                const float v = Hy + sy - 0.5f;
+                const float u = hxOff + sx;
+                const float v = hyOff + sy;
                 if (u <= -1.0f || v <= -1.0f || u >= fw || v >= fh) continue;
                 const uint32_t sample = SampleBilinear(px, img.w, img.h, u, v);
                 if (!sample) continue;
                 row[x] = sample;
-                if (x < tMinX) tMinX = x;
-                if (x > tMaxX) tMaxX = x;
-                if (y < tMinY) tMinY = y;
-                if (y > tMaxY) tMaxY = y;
+                if (x < rMin) rMin = x;
+                rMax = x;
                 if ((sample >> 24) > 16u) ++visiblePx;
+            }
+            if (rMax >= rMin) {
+                if (rMin < tMinX) tMinX = rMin;
+                if (rMax > tMaxX) tMaxX = rMax;
+                if (y < tMinY) tMinY = y;
+                tMaxY = y;
             }
         }
     }
 
     if (tMaxX >= tMinX && tMaxY >= tMinY) {
-        outX0 = tMinX;
-        outY0 = tMinY;
-        outX1 = tMaxX;
-        outY1 = tMaxY;
-        prevDirty[0] = tMinX;
-        prevDirty[1] = tMinY;
-        prevDirty[2] = tMaxX;
-        prevDirty[3] = tMaxY;
+        outX0 = tMinX; outY0 = tMinY; outX1 = tMaxX; outY1 = tMaxY;
     } else {
-        outX0 = outY0 = 0;
-        outX1 = outY1 = -1;
-        prevDirty[0] = prevDirty[1] = 0;
-        prevDirty[2] = prevDirty[3] = -1;
+        outX0 = outY0 = 0; outX1 = outY1 = -1;
     }
     return visiblePx;
+}
+
+size_t Engine::RasterizeToBuffer(uint32_t* dst, int prevDirty[4], const CursorImage& img,
+                                 const std::vector<uint32_t>& src, const Mat2& Ain, Vec2 offset,
+                                 int& outX0, int& outY0, int& outX1, int& outY1) {
+    if (!dst || m_canvasSize <= 0) {
+        outX0 = outY0 = 0; outX1 = outY1 = -1;
+        return 0;
+    }
+    ClearRect32(dst, m_canvasSize, prevDirty);
+    int rx0, ry0, rx1, ry1;
+    const size_t vis = RasterizeToRegion(dst, m_canvasSize, 0, 0, img, src, Ain, offset,
+                                         rx0, ry0, rx1, ry1, outX0, outY0, outX1, outY1, false);
+    if (outX1 >= outX0 && outY1 >= outY0) {
+        prevDirty[0] = outX0; prevDirty[1] = outY0; prevDirty[2] = outX1; prevDirty[3] = outY1;
+    } else {
+        prevDirty[0] = prevDirty[1] = 0; prevDirty[2] = prevDirty[3] = -1;
+    }
+    return vis;
 }
 
 size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& src, const Mat2& Ain, Vec2 offset,
@@ -3282,27 +3452,30 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
     int bx0 = 0, by0 = 0, bx1 = -1, by1 = -1;
     if (!blurActive) {
         const size_t vis = RasterizeToBuffer(m_bits, m_dirtyBox, img, src, Ain, offset, bx0, by0, bx1, by1);
-        m_box[0] = bx0;
-        m_box[1] = by0;
-        m_box[2] = bx1;
-        m_box[3] = by1;
+        m_box[0] = bx0; m_box[1] = by0; m_box[2] = bx1; m_box[3] = by1;
         return vis;
     }
 
     const int size = m_canvasSize;
-    const size_t totalPx = (size_t)size * (size_t)size;
-    if (m_tempCanvasSize != size || m_tempBuf.size() != totalPx) {
-        m_tempBuf.assign(totalPx, 0u);
-        m_tempDirty[0] = m_tempDirty[1] = 0;
-        m_tempDirty[2] = m_tempDirty[3] = -1;
-        m_tempCanvasSize = size;
+    int tx0 = 0, ty0 = 0, tx1 = -1, ty1 = -1;
+    RasterizeToRegion(nullptr, 0, 0, 0, img, src, Ain, offset, tx0, ty0, tx1, ty1, bx0, by0, bx1, by1, true);
+    if (tx1 < tx0 || ty1 < ty0) {
+        ClearRect32(m_bits, size, m_dirtyBox);
+        m_box[0] = m_box[1] = 0; m_box[2] = m_box[3] = -1;
+        return 0;
     }
+    const int tempW = tx1 - tx0 + 1;
+    const int tempH = ty1 - ty0 + 1;
+    const size_t tempPx = (size_t)tempW * (size_t)tempH;
+    if (m_tempBuf.size() < tempPx) m_tempBuf.resize(tempPx + 1024);
+    memset(m_tempBuf.data(), 0, tempPx * 4u);
+    m_tempCanvasSize = size;
 
-    const size_t baseVisible = RasterizeToBuffer(m_tempBuf.data(), m_tempDirty, img, src, Ain, offset, bx0, by0, bx1, by1);
+    const size_t baseVisible = RasterizeToRegion(m_tempBuf.data(), tempW, tx0, ty0, img, src, Ain, offset,
+                                                 tx0, ty0, tx1, ty1, bx0, by0, bx1, by1, false);
     if (baseVisible < 2 || bx1 < bx0 || by1 < by0) {
         ClearRect32(m_bits, size, m_dirtyBox);
-        m_box[0] = m_box[1] = 0;
-        m_box[2] = m_box[3] = -1;
+        m_box[0] = m_box[1] = 0; m_box[2] = m_box[3] = -1;
         return baseVisible;
     }
 
@@ -3321,7 +3494,7 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
         const size_t copyBytes = (size_t)(bx1 - bx0 + 1) * 4u;
         for (int y = by0; y <= by1; ++y) {
             memcpy(m_bits + (size_t)y * (size_t)size + (size_t)bx0,
-                   m_tempBuf.data() + (size_t)y * (size_t)size + (size_t)bx0, copyBytes);
+                   m_tempBuf.data() + (size_t)(y - ty0) * (size_t)tempW + (size_t)(bx0 - tx0), copyBytes);
         }
         m_box[0] = m_dirtyBox[0] = bx0;
         m_box[1] = m_dirtyBox[1] = by0;
@@ -3329,7 +3502,7 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
         m_box[3] = m_dirtyBox[3] = by1;
     };
 
-    if (maxDisp < 0.75f) {
+    if (!(maxDisp >= 0.75f)) {
         copyTempTight();
         return baseVisible;
     }
@@ -3346,11 +3519,13 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
     const int lh = bh + 2;
     const size_t linTotal = (size_t)lw * (size_t)lh;
     if (m_linSrcBuf.size() < linTotal) m_linSrcBuf.resize(linTotal + 256);
-    std::fill_n(m_linSrcBuf.data(), linTotal, AccumPx{});
     if ((int)m_linRowMin.size() < lh) {
         m_linRowMin.resize((size_t)lh + 32);
         m_linRowMax.resize((size_t)lh + 32);
     }
+    // Zero only the 1px border (interior overwritten in single pass below).
+    std::fill_n(m_linSrcBuf.data(), (size_t)lw, AccumPx{});
+    std::fill_n(m_linSrcBuf.data() + (size_t)(lh - 1) * (size_t)lw, (size_t)lw, AccumPx{});
     m_linRowMin[0] = lw; m_linRowMax[0] = -1;
     m_linRowMin[lh - 1] = lw; m_linRowMax[lh - 1] = -1;
 
@@ -3360,35 +3535,44 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
     int linFirstY = lh, linLastY = -1;
     int linAllMinX = lw, linAllMaxX = -1;
     for (int y = by0; y <= by1; ++y) {
-        const uint32_t* srcRow = temp + (size_t)y * (size_t)size;
+        const uint32_t* srcRow = temp + (size_t)(y - ty0) * (size_t)tempW - (size_t)tx0;
         const int lvRow = y - by0 + 1;
         AccumPx* dstRow = m_linSrcBuf.data() + (size_t)lvRow * (size_t)lw;
+        dstRow[0] = AccumPx{};
+        dstRow[lw - 1] = AccumPx{};
         int rMin = lw, rMax = -1;
         for (int x = bx0; x <= bx1; ++x) {
             const uint32_t px = srcRow[x];
             const uint32_t a = px >> 24;
-            if (a == 0u) continue;
             const int lx = x - bx0 + 1;
-            const float af = (float)a * (1.0f / 255.0f);
-            const float invA = k255OverA[a];
-            const uint32_t rb = MinU32(px & 255u, a);
-            const uint32_t rg = MinU32((px >> 8) & 255u, a);
-            const uint32_t rr = MinU32((px >> 16) & 255u, a);
-            dstRow[lx] = {
-                srgbLut[ClampI((int)((float)rb * invA + 0.5f), 0, 255)] * af,
-                srgbLut[ClampI((int)((float)rg * invA + 0.5f), 0, 255)] * af,
-                srgbLut[ClampI((int)((float)rr * invA + 0.5f), 0, 255)] * af,
-                af,
-            };
+            if (a == 0u) {
+                dstRow[lx] = AccumPx{};
+                continue;
+            }
+            if (a == 255u) {
+                dstRow[lx] = {srgbLut[px & 255u], srgbLut[(px >> 8) & 255u], srgbLut[(px >> 16) & 255u], 1.0f};
+            } else {
+                const float af = (float)a * (1.0f / 255.0f);
+                const float invA = k255OverA[a];
+                const uint32_t rb = MinU32(px & 255u, a);
+                const uint32_t rg = MinU32((px >> 8) & 255u, a);
+                const uint32_t rr = MinU32((px >> 16) & 255u, a);
+                dstRow[lx] = {
+                    srgbLut[ClampI((int)((float)rb * invA + 0.5f), 0, 255)] * af,
+                    srgbLut[ClampI((int)((float)rg * invA + 0.5f), 0, 255)] * af,
+                    srgbLut[ClampI((int)((float)rr * invA + 0.5f), 0, 255)] * af,
+                    af,
+                };
+            }
             if (lx < rMin) rMin = lx;
-            if (lx > rMax) rMax = lx;
+            rMax = lx;
         }
         m_linRowMin[lvRow] = rMin;
         m_linRowMax[lvRow] = rMax;
         if (rMax >= rMin) {
             spanArea += (rMax - rMin + 1);
             if (lvRow < linFirstY) linFirstY = lvRow;
-            if (lvRow > linLastY) linLastY = lvRow;
+            linLastY = lvRow;
             if (rMin < linAllMinX) linAllMinX = rMin;
             if (rMax > linAllMaxX) linAllMaxX = rMax;
         }
@@ -3406,9 +3590,11 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
 
     struct BlurTap {
         float c, s;
+        float invC, invS;
         float bxT, byT;
         int tx0, ty0, tx1, ty1;
-        float wk;
+        int iBaseU, iBaseV;
+        float wk, w00, w10, w01, w11;
     };
     BlurTap taps[kMaxBlurTaps];
     int keptTaps = 0;
@@ -3468,15 +3654,31 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
         }
 
         BlurTap& tap = taps[keptTaps++];
-        tap.c = c;
-        tap.s = s;
-        tap.bxT = bxT;
-        tap.byT = byT;
+        tap.c = c; tap.s = s;
+        tap.invC = (fabsf(c) > 1e-5f) ? (1.0f / c) : 0.0f;
+        tap.invS = (fabsf(s) > 1e-5f) ? (1.0f / s) : 0.0f;
+        tap.bxT = bxT; tap.byT = byT;
         tap.tx0 = ClampI((int)floorf(fMinX) - 1, 0, size - 1);
         tap.tx1 = ClampI((int)ceilf(fMaxX) + 1, 0, size - 1);
         tap.ty0 = ClampI((int)floorf(fMinY) - 1, 0, size - 1);
         tap.ty1 = ClampI((int)ceilf(fMaxY) + 1, 0, size - 1);
         tap.wk = wk;
+        if (pureTrans) {
+            const float baseLu = (1.0f - (float)bx0) + bxT;
+            const float baseLv = (1.0f - (float)by0) + byT;
+            const int iBaseU = (int)floorf(baseLu);
+            const int iBaseV = (int)floorf(baseLv);
+            const float fx = baseLu - (float)iBaseU;
+            const float fy = baseLv - (float)iBaseV;
+            const float fwk = fx * wk;
+            const float owk = wk - fwk;
+            tap.iBaseU = iBaseU;
+            tap.iBaseV = iBaseV;
+            tap.w11 = fwk * fy;
+            tap.w10 = fwk - tap.w11;
+            tap.w01 = owk * fy;
+            tap.w00 = owk - tap.w01;
+        }
         sumW += wk;
 
         ux0 = MinI(ux0, tap.tx0);
@@ -3496,146 +3698,13 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
     m_box[2] = m_dirtyBox[2] = ux1;
     m_box[3] = m_dirtyBox[3] = uy1;
 
-    // Tight packed accumulation buffer (stride = aw, ~50x smaller RAM and L2-cache hot).
-    const int aw = ux1 - ux0 + 1;
-    const int ah = uy1 - uy0 + 1;
-    const size_t accTotal = (size_t)aw * (size_t)ah;
-    if (m_accumBuf.size() < accTotal) m_accumBuf.resize(accTotal + 4096);
-    std::fill_n(m_accumBuf.data(), accTotal, AccumPx{});
-
-    const AccumPx* linSrc = m_linSrcBuf.data();
-    const float linOriginX = cx - (float)bx0 + 1.0f;
-    const float linOriginY = cy - (float)by0 + 1.0f;
-    const int maxIu = lw - 2;
-    const int maxIv = lh - 2;
-
-    if (pureTrans) {
-        // Pure-translation fast path: fractional offsets (fx, fy) and weights (w00..w11) are CONSTANT
-        // across every pixel in the tap! Per-row span intersection skips empty corners completely.
-        for (int k = 0; k < keptTaps; ++k) {
-            const BlurTap& tap = taps[k];
-            const float wk = tap.wk;
-            const float baseLu = linOriginX - cx + tap.bxT;
-            const float baseLv = linOriginY - cy + tap.byT;
-            const int iBaseU = (int)floorf(baseLu);
-            const int iBaseV = (int)floorf(baseLv);
-            const float fx = baseLu - (float)iBaseU;
-            const float fy = baseLv - (float)iBaseV;
-            const float w11 = fx * fy * wk;
-            const float w10 = fx * (1.0f - fy) * wk;
-            const float w01 = (1.0f - fx) * fy * wk;
-            const float w00 = (1.0f - fx) * (1.0f - fy) * wk;
-
-            for (int y = tap.ty0; y <= tap.ty1; ++y) {
-                const int iv = iBaseV + y;
-                if (iv < 0 || iv > maxIv) continue;
-                const int sMin = MinI(m_linRowMin[iv], m_linRowMin[iv + 1]);
-                const int sMax = MaxI(m_linRowMax[iv], m_linRowMax[iv + 1]);
-                if (sMax < sMin) continue;
-                const int rx0 = MaxI(tap.tx0, sMin - 1 - iBaseU);
-                const int rx1 = MinI(tap.tx1, sMax - iBaseU);
-                if (rx1 < rx0) continue;
-
-                const AccumPx* r0 = linSrc + (size_t)iv * (size_t)lw;
-                const AccumPx* r1 = r0 + (size_t)lw;
-                AccumPx* accRow = m_accumBuf.data() + (size_t)(y - uy0) * (size_t)aw - (size_t)ux0;
-                for (int x = rx0; x <= rx1; ++x) {
-                    const int iu = iBaseU + x;
-                    if (iu < 0 || iu > maxIu) continue;
-                    const AccumPx& p00 = r0[iu];
-                    const AccumPx& p10 = r0[iu + 1];
-                    const AccumPx& p01 = r1[iu];
-                    const AccumPx& p11 = r1[iu + 1];
-                    const float aSum = p00.a * w00 + p10.a * w10 + p01.a * w01 + p11.a * w11;
-                    if (aSum == 0.0f) continue;
-                    AccumPx& acc = accRow[x];
-                    acc.b += p00.b * w00 + p10.b * w10 + p01.b * w01 + p11.b * w11;
-                    acc.g += p00.g * w00 + p10.g * w10 + p01.g * w01 + p11.g * w11;
-                    acc.r += p00.r * w00 + p10.r * w10 + p01.r * w01 + p11.r * w11;
-                    acc.a += aSum;
-                }
-            }
-        }
-    } else {
-        // Rotated path: clip each scanline against the tight non-empty box in linSrc coordinates.
-        const float uLo = (float)(linAllMinX - 1);
-        const float uHi = (float)(linAllMaxX + 1);
-        const float vLo = (float)(linFirstY - 1);
-        const float vHi = (float)(linLastY + 1);
-        for (int k = 0; k < keptTaps; ++k) {
-            const BlurTap& tap = taps[k];
-            const float wk = tap.wk;
-            const float tc = tap.c;
-            const float ts = tap.s;
-            const float dx0Ref = -cx + tap.bxT;
-
-            for (int y = tap.ty0; y <= tap.ty1; ++y) {
-                const float dy = (float)y - cy + tap.byT;
-                const float lu0 = linOriginX + tc * dx0Ref - ts * dy;
-                const float lv0 = linOriginY + ts * dx0Ref + tc * dy;
-                float xf0 = (float)tap.tx0;
-                float xf1 = (float)tap.tx1;
-                if (fabsf(tc) > 1e-5f) {
-                    const float invC = 1.0f / tc;
-                    float a = (uLo - lu0) * invC;
-                    float b = (uHi - lu0) * invC;
-                    if (a > b) { const float tmp = a; a = b; b = tmp; }
-                    if (a > xf0) xf0 = a;
-                    if (b < xf1) xf1 = b;
-                } else if (lu0 < uLo || lu0 > uHi) {
-                    continue;
-                }
-                if (fabsf(ts) > 1e-5f) {
-                    const float invS = 1.0f / ts;
-                    float a = (vLo - lv0) * invS;
-                    float b = (vHi - lv0) * invS;
-                    if (a > b) { const float tmp = a; a = b; b = tmp; }
-                    if (a > xf0) xf0 = a;
-                    if (b < xf1) xf1 = b;
-                } else if (lv0 < vLo || lv0 > vHi) {
-                    continue;
-                }
-                const int rx0 = MaxI(tap.tx0, (int)floorf(xf0));
-                const int rx1 = MinI(tap.tx1, (int)ceilf(xf1));
-                if (rx1 < rx0) continue;
-
-                float lu = lu0 + tc * (float)rx0;
-                float lv = lv0 + ts * (float)rx0;
-                AccumPx* accRow = m_accumBuf.data() + (size_t)(y - uy0) * (size_t)aw - (size_t)ux0;
-                for (int x = rx0; x <= rx1; ++x, lu += tc, lv += ts) {
-                    if (lu < 0.0f || lv < 0.0f) continue;
-                    const int iu = (int)lu;
-                    const int iv = (int)lv;
-                    if (iu > maxIu || iv > maxIv) continue;
-                    const AccumPx* r0 = linSrc + (size_t)iv * (size_t)lw + (size_t)iu;
-                    const AccumPx* r1 = r0 + (size_t)lw;
-                    const float a00 = r0[0].a, a10 = r0[1].a, a01 = r1[0].a, a11 = r1[1].a;
-                    if (a00 + a10 + a01 + a11 == 0.0f) continue;
-
-                    const float fx = lu - (float)iu;
-                    const float fy = lv - (float)iv;
-                    const float w11 = fx * fy * wk;
-                    const float w10 = fx * (1.0f - fy) * wk;
-                    const float w01 = (1.0f - fx) * fy * wk;
-                    const float w00 = (1.0f - fx) * (1.0f - fy) * wk;
-
-                    AccumPx& acc = accRow[x];
-                    acc.b += r0[0].b * w00 + r0[1].b * w10 + r1[0].b * w01 + r1[1].b * w11;
-                    acc.g += r0[0].g * w00 + r0[1].g * w10 + r1[0].g * w01 + r1[1].g * w11;
-                    acc.r += r0[0].r * w00 + r0[1].r * w10 + r1[0].r * w01 + r1[1].r * w11;
-                    acc.a += a00 * w00 + a10 * w10 + a01 * w01 + a11 * w11;
-                }
-            }
-        }
-    }
-
     // Filmic exponential shutter shoulder via cached 256-entry LUT (zero per-pixel expf).
     const float amtNorm = ClampF((m_S.motionBlurAmount - 0.5f) / 2.5f, 0.0f, 1.0f);
     const float targetHeadAlpha = LerpF(0.40f, 0.28f, amtNorm);
     const float headAlpha = LerpF(1.0f, targetHeadAlpha, Smooth01((maxDisp - 0.75f) / 14.0f));
     const float amtBoost = ClampF(m_S.motionBlurAmount, 0.5f, 2.5f);
     const float shutterE = LerpF(0.45f, 1.85f + 0.55f * (amtBoost - 1.0f), Smooth01((maxDisp - 1.5f) / 26.0f));
-    if (fabsf(shutterE - m_cachedShutterE) > 1e-3f) {
+    if (fabsf(shutterE - m_cachedShutterE) > 0.02f) {
         const float expNorm = 1.0f / (1.0f - expf(-shutterE));
         for (int i = 0; i < 256; ++i) {
             const float ra = (float)i / 255.0f;
@@ -3645,59 +3714,205 @@ size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& sr
     }
     const float invSumW = 1.0f / sumW;
 
+    // Adaptive strip-tiled accumulation: single pass when small (<=65536 px), 64-row L2-hot strips when huge.
+    const int aw = ux1 - ux0 + 1;
+    const int ah = uy1 - uy0 + 1;
+    const int kStrip = (aw * ah <= 65536) ? ah : 64;
+    const size_t stripMaxPx = (size_t)aw * (size_t)MinI(kStrip, ah);
+    if (m_accumBuf.size() < stripMaxPx) m_accumBuf.resize(stripMaxPx + 512);
+
+    const AccumPx* linSrc = m_linSrcBuf.data();
+    const float linOriginX = cx - (float)bx0 + 1.0f;
+    const float linOriginY = cy - (float)by0 + 1.0f;
+    const int maxIu = lw - 2;
+    const int maxIv = lh - 2;
+    const float uLo = (float)(linAllMinX - 1);
+    const float uHi = (float)(linAllMaxX + 1);
+    const float vLo = (float)(linFirstY - 1);
+    const float vHi = (float)(linLastY + 1);
+
     size_t visiblePx = 0;
-    for (int y = uy0; y <= uy1; ++y) {
-        const AccumPx* accRow = m_accumBuf.data() + (size_t)(y - uy0) * (size_t)aw;
-        uint32_t* outRow = m_bits + (size_t)y * (size_t)size;
-        const bool inHeadY = (y >= by0 && y <= by1);
-        const AccumPx* headLinRow = inHeadY ? (linSrc + (size_t)(y - by0 + 1) * (size_t)lw + 1) : nullptr;
+    for (int yTile = uy0; yTile <= uy1; yTile += kStrip) {
+        const int yEnd = MinI(yTile + kStrip - 1, uy1);
+        const int stripH = yEnd - yTile + 1;
+        std::fill_n(m_accumBuf.data(), (size_t)aw * (size_t)stripH, AccumPx{});
 
-        for (int x = ux0; x <= ux1; ++x) {
-            const AccumPx& acc = accRow[x - ux0];
-            const bool inHead = inHeadY && (x >= bx0 && x <= bx1);
-            const float headA = inHead ? headLinRow[x - bx0].a : 0.0f;
-            if (headA == 0.0f && acc.a == 0.0f) continue;
+        if (pureTrans) {
+            for (int k = 0; k < keptTaps; ++k) {
+                const BlurTap& tap = taps[k];
+                const int sy0 = MaxI(tap.ty0, yTile);
+                const int sy1 = MinI(tap.ty1, yEnd);
+                if (sy1 < sy0) continue;
+                const int iBaseU = tap.iBaseU;
+                const int iBaseV = tap.iBaseV;
+                const float w00 = tap.w00, w10 = tap.w10, w01 = tap.w01, w11 = tap.w11;
 
-            const float rawA = ClampF(acc.a * invSumW, 0.0f, 1.0f);
-            float tb = 0.0f, tg = 0.0f, tr = 0.0f, ta = 0.0f;
-            if (rawA > 1e-5f) {
+                for (int y = sy0; y <= sy1; ++y) {
+                    const int iv = iBaseV + y;
+                    if (iv < 0 || iv > maxIv) continue;
+                    const int sMin = MinI(m_linRowMin[iv], m_linRowMin[iv + 1]);
+                    const int sMax = MaxI(m_linRowMax[iv], m_linRowMax[iv + 1]);
+                    if (sMax < sMin) continue;
+                    const int rx0 = MaxI(MaxI(tap.tx0, sMin - 1 - iBaseU), -iBaseU);
+                    const int rx1 = MinI(MinI(tap.tx1, sMax - iBaseU), maxIu - iBaseU);
+                    if (rx1 < rx0) continue;
+
+                    const AccumPx* r0 = linSrc + (size_t)iv * (size_t)lw;
+                    const AccumPx* r1 = r0 + (size_t)lw;
+                    AccumPx* accRow = m_accumBuf.data() + (size_t)(y - yTile) * (size_t)aw - (size_t)ux0;
+                    for (int x = rx0; x <= rx1; ++x) {
+                        const int iu = iBaseU + x;
+                        const AccumPx& p00 = r0[iu];
+                        const AccumPx& p10 = r0[iu + 1];
+                        const AccumPx& p01 = r1[iu];
+                        const AccumPx& p11 = r1[iu + 1];
+                        if (p00.a + p10.a + p01.a + p11.a == 0.0f) continue;
+                        AccumPx& acc = accRow[x];
+                        acc.b += p00.b * w00 + p10.b * w10 + p01.b * w01 + p11.b * w11;
+                        acc.g += p00.g * w00 + p10.g * w10 + p01.g * w01 + p11.g * w11;
+                        acc.r += p00.r * w00 + p10.r * w10 + p01.r * w01 + p11.r * w11;
+                        acc.a += p00.a * w00 + p10.a * w10 + p01.a * w01 + p11.a * w11;
+                    }
+                }
+            }
+        } else {
+            for (int k = 0; k < keptTaps; ++k) {
+                const BlurTap& tap = taps[k];
+                const int sy0 = MaxI(tap.ty0, yTile);
+                const int sy1 = MinI(tap.ty1, yEnd);
+                if (sy1 < sy0) continue;
+                const float wk = tap.wk;
+                const float tc = tap.c;
+                const float ts = tap.s;
+                const float invC = tap.invC;
+                const float invS = tap.invS;
+                const float dx0Ref = -cx + tap.bxT;
+                const float dyStart = (float)sy0 - cy + tap.byT;
+                float lu0 = linOriginX + tc * dx0Ref - ts * dyStart;
+                float lv0 = linOriginY + ts * dx0Ref + tc * dyStart;
+
+                for (int y = sy0; y <= sy1; ++y, lu0 -= ts, lv0 += tc) {
+                    float xf0 = (float)tap.tx0;
+                    float xf1 = (float)tap.tx1;
+                    if (invC != 0.0f) {
+                        float a = (uLo - lu0) * invC;
+                        float b = (uHi - lu0) * invC;
+                        if (a > b) { const float tmp = a; a = b; b = tmp; }
+                        if (a > xf0) xf0 = a;
+                        if (b < xf1) xf1 = b;
+                    } else if (lu0 < uLo || lu0 > uHi) {
+                        continue;
+                    }
+                    if (invS != 0.0f) {
+                        float a = (vLo - lv0) * invS;
+                        float b = (vHi - lv0) * invS;
+                        if (a > b) { const float tmp = a; a = b; b = tmp; }
+                        if (a > xf0) xf0 = a;
+                        if (b < xf1) xf1 = b;
+                    } else if (lv0 < vLo || lv0 > vHi) {
+                        continue;
+                    }
+                    if (xf0 > xf1) continue;
+                    const int rx0 = MaxI(tap.tx0, (int)floorf(xf0));
+                    const int rx1 = MinI(tap.tx1, (int)ceilf(xf1));
+                    if (rx1 < rx0) continue;
+
+                    float lu = lu0 + tc * (float)rx0;
+                    float lv = lv0 + ts * (float)rx0;
+                    AccumPx* accRow = m_accumBuf.data() + (size_t)(y - yTile) * (size_t)aw - (size_t)ux0;
+                    for (int x = rx0; x <= rx1; ++x, lu += tc, lv += ts) {
+                        if (lu < 0.0f || lv < 0.0f) continue;
+                        const int iu = (int)lu;
+                        const int iv = (int)lv;
+                        if (iu > maxIu || iv > maxIv) continue;
+                        const AccumPx* r0 = linSrc + (size_t)iv * (size_t)lw + (size_t)iu;
+                        const AccumPx* r1 = r0 + (size_t)lw;
+                        const float a00 = r0[0].a, a10 = r0[1].a, a01 = r1[0].a, a11 = r1[1].a;
+                        if (a00 + a10 + a01 + a11 == 0.0f) continue;
+
+                        const float fx = lu - (float)iu;
+                        const float fy = lv - (float)iv;
+                        const float fwk = fx * wk;
+                        const float owk = wk - fwk;
+                        const float w11 = fwk * fy;
+                        const float w10 = fwk - w11;
+                        const float w01 = owk * fy;
+                        const float w00 = owk - w01;
+
+                        AccumPx& acc = accRow[x];
+                        acc.b += r0[0].b * w00 + r0[1].b * w10 + r1[0].b * w01 + r1[1].b * w11;
+                        acc.g += r0[0].g * w00 + r0[1].g * w10 + r1[0].g * w01 + r1[1].g * w11;
+                        acc.r += r0[0].r * w00 + r0[1].r * w10 + r1[0].r * w01 + r1[1].r * w11;
+                        acc.a += a00 * w00 + a10 * w10 + a01 * w01 + a11 * w11;
+                    }
+                }
+            }
+        }
+
+        // Resolve hot strip straight into m_bits (tail-only vs head+tail split kills inner branches).
+        auto resolveTailOnly = [&](int rx0, int rx1, const AccumPx* accRow, uint32_t* outRow) {
+            for (int x = rx0; x <= rx1; ++x) {
+                const AccumPx& acc = accRow[x - ux0];
+                if (acc.a == 0.0f) continue;
+                const float rawA = ClampF(acc.a * invSumW, 0.0f, 1.0f);
+                if (rawA <= 1e-5f) continue;
                 const float fIdx = rawA * 255.0f;
                 const int iIdx = MinI((int)fIdx, 254);
                 const float frac = fIdx - (float)iIdx;
-                ta = m_shutterLut[iIdx] + (m_shutterLut[iIdx + 1] - m_shutterLut[iIdx]) * frac;
-                const float scale = ta / rawA;
-                tb = acc.b * invSumW * scale;
-                tg = acc.g * invSumW * scale;
-                tr = acc.r * invSumW * scale;
+                const float ta = m_shutterLut[iIdx] + (m_shutterLut[iIdx + 1] - m_shutterLut[iIdx]) * frac;
+                const float outAf = ClampF(ta, 0.0f, 1.0f);
+                const uint32_t outA = (uint32_t)ClampI((int)(outAf * 255.0f + 0.5f), 0, 255);
+                if (outA == 0u) continue;
+                const float scale = (ta / rawA) * invSumW / MaxF(outAf, 1e-5f);
+                const float outAlphaScale = outAf * 255.0f;
+                const uint32_t outR = (uint32_t)ClampI((int)(LinToSrgbFast(ClampF(acc.r * scale, 0.0f, 1.0f)) * outAlphaScale + 0.5f), 0, (int)outA);
+                const uint32_t outG = (uint32_t)ClampI((int)(LinToSrgbFast(ClampF(acc.g * scale, 0.0f, 1.0f)) * outAlphaScale + 0.5f), 0, (int)outA);
+                const uint32_t outB = (uint32_t)ClampI((int)(LinToSrgbFast(ClampF(acc.b * scale, 0.0f, 1.0f)) * outAlphaScale + 0.5f), 0, (int)outA);
+                outRow[x] = (outA << 24) | (outR << 16) | (outG << 8) | outB;
+                if (outA > 16u) ++visiblePx;
             }
+        };
 
-            float outAf, outLr, outLg, outLb;
-            if (headA == 0.0f) {
-                outAf = ClampF(ta, 0.0f, 1.0f);
-                const float invOutA = 1.0f / MaxF(outAf, 1e-5f);
-                outLr = ClampF(tr * invOutA, 0.0f, 1.0f);
-                outLg = ClampF(tg * invOutA, 0.0f, 1.0f);
-                outLb = ClampF(tb * invOutA, 0.0f, 1.0f);
-            } else {
+        for (int y = yTile; y <= yEnd; ++y) {
+            const AccumPx* accRow = m_accumBuf.data() + (size_t)(y - yTile) * (size_t)aw;
+            uint32_t* outRow = m_bits + (size_t)y * (size_t)size;
+            if (y < by0 || y > by1) {
+                resolveTailOnly(ux0, ux1, accRow, outRow);
+                continue;
+            }
+            const AccumPx* headLinRow = linSrc + (size_t)(y - by0 + 1) * (size_t)lw + 1;
+            if (bx0 > ux0) resolveTailOnly(ux0, bx0 - 1, accRow, outRow);
+            for (int x = bx0; x <= bx1; ++x) {
+                const AccumPx& acc = accRow[x - ux0];
                 const AccumPx& headLin = headLinRow[x - bx0];
-                const float ha = headA * headAlpha;
+                if (headLin.a == 0.0f && acc.a == 0.0f) continue;
+
+                const float rawA = ClampF(acc.a * invSumW, 0.0f, 1.0f);
+                float tb = 0.0f, tg = 0.0f, tr = 0.0f, ta = 0.0f;
+                if (rawA > 1e-5f) {
+                    const float fIdx = rawA * 255.0f;
+                    const int iIdx = MinI((int)fIdx, 254);
+                    const float frac = fIdx - (float)iIdx;
+                    ta = m_shutterLut[iIdx] + (m_shutterLut[iIdx + 1] - m_shutterLut[iIdx]) * frac;
+                    const float scale = (ta / rawA) * invSumW;
+                    tb = acc.b * scale;
+                    tg = acc.g * scale;
+                    tr = acc.r * scale;
+                }
+                const float ha = headLin.a * headAlpha;
                 const float invHa = 1.0f - ha;
-                outAf = ClampF(ha + ta * invHa, 0.0f, 1.0f);
+                const float outAf = ClampF(ha + ta * invHa, 0.0f, 1.0f);
+                const uint32_t outA = (uint32_t)ClampI((int)(outAf * 255.0f + 0.5f), 0, 255);
+                if (outA == 0u) continue;
                 const float invOutA = 1.0f / MaxF(outAf, 1e-5f);
-                outLr = ClampF((headLin.r * headAlpha + tr * invHa) * invOutA, 0.0f, 1.0f);
-                outLg = ClampF((headLin.g * headAlpha + tg * invHa) * invOutA, 0.0f, 1.0f);
-                outLb = ClampF((headLin.b * headAlpha + tb * invHa) * invOutA, 0.0f, 1.0f);
+                const float outAlphaScale = outAf * 255.0f;
+                const uint32_t outR = (uint32_t)ClampI((int)(LinToSrgbFast(ClampF((headLin.r * headAlpha + tr * invHa) * invOutA, 0.0f, 1.0f)) * outAlphaScale + 0.5f), 0, (int)outA);
+                const uint32_t outG = (uint32_t)ClampI((int)(LinToSrgbFast(ClampF((headLin.g * headAlpha + tg * invHa) * invOutA, 0.0f, 1.0f)) * outAlphaScale + 0.5f), 0, (int)outA);
+                const uint32_t outB = (uint32_t)ClampI((int)(LinToSrgbFast(ClampF((headLin.b * headAlpha + tb * invHa) * invOutA, 0.0f, 1.0f)) * outAlphaScale + 0.5f), 0, (int)outA);
+                outRow[x] = (outA << 24) | (outR << 16) | (outG << 8) | outB;
+                if (outA > 16u) ++visiblePx;
             }
-
-            const uint32_t outA = (uint32_t)ClampI((int)(outAf * 255.0f + 0.5f), 0, 255);
-            if (outA == 0u) continue;
-            const float outAlphaScale = outAf * 255.0f;
-            const uint32_t outR = (uint32_t)ClampI((int)(LinToSrgbFast(outLr) * outAlphaScale + 0.5f), 0, (int)outA);
-            const uint32_t outG = (uint32_t)ClampI((int)(LinToSrgbFast(outLg) * outAlphaScale + 0.5f), 0, (int)outA);
-            const uint32_t outB = (uint32_t)ClampI((int)(LinToSrgbFast(outLb) * outAlphaScale + 0.5f), 0, (int)outA);
-
-            outRow[x] = (outA << 24) | (outR << 16) | (outG << 8) | outB;
-            if (outA > 16u) ++visiblePx;
+            if (bx1 < ux1) resolveTailOnly(bx1 + 1, ux1, accRow, outRow);
         }
     }
 
@@ -3770,19 +3985,25 @@ void Engine::BlendFade(const CursorImage& old, const std::vector<uint32_t>& src,
     if (t >= 0.999f || m_canvasSize <= 0 || old.w <= 0 || old.h <= 0 ||
         src.size() < (size_t)old.w * (size_t)old.h) return;
     const int size = m_canvasSize;
-    const size_t total = (size_t)size * (size_t)size;
-    if (m_fadeCanvasSize != size || m_fadeBuf.size() != total) {
-        m_fadeBuf.assign(total, 0u);
-        m_fadeDirty[0] = m_fadeDirty[1] = 0;
-        m_fadeDirty[2] = m_fadeDirty[3] = -1;
-        m_fadeCanvasSize = size;
-    }
     const float maxOff = ClampF(48.0f * m_dpiScale, 48.0f, 160.0f);
     offset.x = ClampF(offset.x, -maxOff, maxOff);
     offset.y = ClampF(offset.y, -maxOff, maxOff);
 
+    int fx0 = 0, fy0 = 0, fx1 = -1, fy1 = -1;
     int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
-    RasterizeToBuffer(m_fadeBuf.data(), m_fadeDirty, old, src, A, offset, x0, y0, x1, y1);
+    RasterizeToRegion(nullptr, 0, 0, 0, old, src, A, offset, fx0, fy0, fx1, fy1, x0, y0, x1, y1, true);
+    int fadeW = 0;
+    if (fx1 >= fx0 && fy1 >= fy0) {
+        fadeW = fx1 - fx0 + 1;
+        const int fadeH = fy1 - fy0 + 1;
+        const size_t fadePx = (size_t)fadeW * (size_t)fadeH;
+        if (m_fadeBuf.size() < fadePx) m_fadeBuf.resize(fadePx + 1024);
+        memset(m_fadeBuf.data(), 0, fadePx * 4u);
+        m_fadeCanvasSize = size;
+        RasterizeToRegion(m_fadeBuf.data(), fadeW, fx0, fy0, old, src, A, offset,
+                          fx0, fy0, fx1, fy1, x0, y0, x1, y1, false);
+    }
+
     if (m_box[2] >= m_box[0] && m_box[3] >= m_box[1]) {
         if (x1 < x0 || y1 < y0) {
             x0 = m_box[0]; y0 = m_box[1]; x1 = m_box[2]; y1 = m_box[3];
@@ -3804,28 +4025,28 @@ void Engine::BlendFade(const CursorImage& old, const std::vector<uint32_t>& src,
     const uint32_t tn = (uint32_t)ClampI((int)(t * 256.0f + 0.5f), 0, 256);
     const uint32_t to = 256u - tn;
 
+    // Exact premultiplied linear crossfade (eliminates mid-fade 25% opacity dip & FastDiv255).
     for (int y = y0; y <= y1; ++y) {
         uint32_t* row = m_bits + (size_t)y * (size_t)size;
-        const uint32_t* orow = m_fadeBuf.data() + (size_t)y * (size_t)size;
+        const bool inFadeY = (fadeW > 0 && y >= fy0 && y <= fy1);
+        const uint32_t* orow = inFadeY ? (m_fadeBuf.data() + (size_t)(y - fy0) * (size_t)fadeW - (size_t)fx0) : nullptr;
         for (int x = x0; x <= x1; ++x) {
             const uint32_t n = row[x];
-            const uint32_t o = orow[x];
+            const uint32_t o = (inFadeY && x >= fx0 && x <= fx1) ? orow[x] : 0u;
             if ((n | o) == 0u) continue;
-
-            const uint32_t nRB = ((n & 0x00FF00FFu) * tn) >> 8;
-            const uint32_t nAG = (((n >> 8) & 0x00FF00FFu) * tn) >> 8;
-            const uint32_t na = nAG >> 16;
-
-            // SWAR + FastDiv255: old picture steps aside wherever new picture covers it.
-            const uint32_t wo = FastDiv255(to * (255u - na));
-            const uint32_t oRB = ((o & 0x00FF00FFu) * wo) >> 8;
-            const uint32_t oAG = (((o >> 8) & 0x00FF00FFu) * wo) >> 8;
-
-            const uint32_t nb = MinU32((nRB & 0xFFu) + (oRB & 0xFFu), 255u);
-            const uint32_t nr = MinU32((nRB >> 16) + (oRB >> 16), 255u);
-            const uint32_t ng = MinU32((nAG & 0xFFu) + (oAG & 0xFFu), 255u);
-            const uint32_t fa = MinU32(na + (oAG >> 16), 255u);
-            row[x] = (fa << 24) | (nr << 16) | (ng << 8) | nb;
+            if (o == 0u) {
+                const uint32_t rb = (((n & 0x00FF00FFu) * tn) + 0x00800080u) >> 8;
+                const uint32_t ag = ((((n >> 8) & 0x00FF00FFu) * tn) + 0x00800080u) >> 8;
+                row[x] = (rb & 0x00FF00FFu) | ((ag & 0x00FF00FFu) << 8);
+            } else if (n == 0u) {
+                const uint32_t rb = (((o & 0x00FF00FFu) * to) + 0x00800080u) >> 8;
+                const uint32_t ag = ((((o >> 8) & 0x00FF00FFu) * to) + 0x00800080u) >> 8;
+                row[x] = (rb & 0x00FF00FFu) | ((ag & 0x00FF00FFu) << 8);
+            } else {
+                const uint32_t rb = (((n & 0x00FF00FFu) * tn + (o & 0x00FF00FFu) * to) + 0x00800080u) >> 8;
+                const uint32_t ag = ((((n >> 8) & 0x00FF00FFu) * tn + ((o >> 8) & 0x00FF00FFu) * to) + 0x00800080u) >> 8;
+                row[x] = (rb & 0x00FF00FFu) | ((ag & 0x00FF00FFu) << 8);
+            }
         }
     }
 }
@@ -3865,6 +4086,8 @@ void Engine::ApplyFloatingShadow() {
 
     int minCx = lw, maxCx = -1, minCy = lh, maxCy = -1;
     const int dsArea = ds * ds;
+    const float kAvgW = 0.75f / ((float)dsArea * 255.0f);
+    const float kMaxW = 0.25f / 255.0f;
     for (int cy = pad; cy < lh - pad; ++cy) {
         const int sy0 = MaxI((gy0 + cy) * ds, by0);
         const int sy1 = MinI((gy0 + cy + 1) * ds - 1, by1);
@@ -3883,9 +4106,7 @@ void Engine::ApplyFloatingShadow() {
                 }
             }
             if (maxA > 0) {
-                const float avgA = (float)sumA / (float)dsArea;
-                const float cellA = (avgA * 0.75f + (float)maxA * 0.25f) * (1.0f / 255.0f);
-                m_shSrc[(size_t)cy * (size_t)lw + (size_t)cx] = cellA;
+                m_shSrc[(size_t)cy * (size_t)lw + (size_t)cx] = (float)sumA * kAvgW + (float)maxA * kMaxW;
                 if (cx < minCx) minCx = cx;
                 if (cx > maxCx) maxCx = cx;
                 if (cy < minCy) minCy = cy;
@@ -3937,10 +4158,20 @@ void Engine::ApplyFloatingShadow() {
         }
     }
 
+    // Zero 1-cell border around [hx0..hx1, vy0..vy1] so cell-stepped upsample needs zero bounds checks.
+    // Guaranteed safe: pad = kRad + 1 => hx0 >= 1, hx1 <= lw - 2, vy0 >= 1, vy1 <= lh - 2.
+    memset(m_shDst.data() + (size_t)(vy0 - 1) * (size_t)lw + (size_t)(hx0 - 1), 0, (size_t)(hx1 - hx0 + 3) * sizeof(float));
+    memset(m_shDst.data() + (size_t)(vy1 + 1) * (size_t)lw + (size_t)(hx0 - 1), 0, (size_t)(hx1 - hx0 + 3) * sizeof(float));
+    for (int y = vy0; y <= vy1; ++y) {
+        float* dRow = m_shDst.data() + (size_t)y * (size_t)lw;
+        dRow[hx0 - 1] = 0.0f;
+        dRow[hx1 + 1] = 0.0f;
+    }
+
     // Tight upsample rect mapped directly from active blurred cell span [hx0..hx1, vy0..vy1].
-    const int dx0 = ClampI((int)floorf(((float)(gx0 + hx0) + 0.0f) * (float)ds + m_shOff.x) - 1, 0, size - 1);
+    const int dx0 = ClampI((int)floorf((float)(gx0 + hx0) * (float)ds + m_shOff.x) - 1, 0, size - 1);
     const int dx1 = ClampI((int)ceilf(((float)(gx0 + hx1) + 1.0f) * (float)ds + m_shOff.x) + 1, 0, size - 1);
-    const int dy0 = ClampI((int)floorf(((float)(gy0 + vy0) + 0.0f) * (float)ds + m_shOff.y) - 1, 0, size - 1);
+    const int dy0 = ClampI((int)floorf((float)(gy0 + vy0) * (float)ds + m_shOff.y) - 1, 0, size - 1);
     const int dy1 = ClampI((int)ceilf(((float)(gy0 + vy1) + 1.0f) * (float)ds + m_shOff.y) + 1, 0, size - 1);
     if (dx1 < dx0 || dy1 < dy0) return;
 
@@ -3954,46 +4185,55 @@ void Engine::ApplyFloatingShadow() {
     if (xEnd < xStart) return;
     const float uStart = uBase0 + (float)(xStart - dx0) * invDs;
 
-    ExpandBox(m_dirtyBox, xStart, dy0, xEnd, dy1);
+    int sMinX = size, sMinY = size, sMaxX = -1, sMaxY = -1;
     for (int y = dy0; y <= dy1; ++y) {
         const float v = ((float)y + 0.5f - m_shOff.y) * invDs - 0.5f - (float)gy0;
-        if (v < (float)vy0 - 1.0f || v > (float)vy1 + 1.0f) continue;
         const int y0 = (int)floorf(v);
-        const int y1 = y0 + 1;
-        const bool okY0 = (y0 >= vy0 && y0 <= vy1);
-        const bool okY1 = (y1 >= vy0 && y1 <= vy1);
-        if (!okY0 && !okY1) continue;
+        if (y0 < vy0 - 1 || y0 > vy1) continue;
         const float fy = v - (float)y0;
-        const float* r0 = okY0 ? (m_shDst.data() + (size_t)y0 * (size_t)lw) : nullptr;
-        const float* r1 = okY1 ? (m_shDst.data() + (size_t)y1 * (size_t)lw) : nullptr;
+        const float* r0 = m_shDst.data() + (size_t)y0 * (size_t)lw;
+        const float* r1 = r0 + (size_t)lw;
         uint32_t* outRow = m_bits + (size_t)y * (size_t)size;
-        float u = uStart;
 
-        for (int x = xStart; x <= xEnd; ++x, u += invDs) {
-            const uint32_t px = outRow[x];
-            const uint32_t fa = px >> 24;
-            if (fa == 255u) continue;  // skip opaque interior pixels before bilinear work!
-            const int x0 = (int)floorf(u);
-            const int x1 = x0 + 1;
-            const bool okX0 = (x0 >= hx0 && x0 <= hx1);
-            const bool okX1 = (x1 >= hx0 && x1 <= hx1);
-            if (!okX0 && !okX1) continue;
-            const float fx = u - (float)x0;
-            const float s00 = (r0 && okX0) ? r0[x0] : 0.0f;
-            const float s10 = (r0 && okX1) ? r0[x1] : 0.0f;
-            const float s01 = (r1 && okX0) ? r1[x0] : 0.0f;
-            const float s11 = (r1 && okX1) ? r1[x1] : 0.0f;
-            const float top = s00 + (s10 - s00) * fx;
-            const float bot = s01 + (s11 - s01) * fx;
-            const float cov = top + (bot - top) * fy;
-            if (cov <= 0.002f) continue;
-
-            const uint32_t sa = (uint32_t)ClampI((int)(cov * shScale + 0.5f), 0, 255);
-            if (sa == 0u) continue;
-            const uint32_t outA = fa + FastDiv255(sa * (255u - fa));
-            outRow[x] = (MinU32(outA, 255u) << 24) | (px & 0x00FFFFFFu);
+        int rowMinX = size, rowMaxX = -1;
+        int x = xStart;
+        while (x <= xEnd) {
+            const float u = uStart + (float)(x - xStart) * invDs;
+            const int gx = (int)floorf(u);
+            if (gx > hx1) break;
+            int xCellEnd = MinI(xEnd, x + (int)floorf(((float)(gx + 1) - u) * (float)ds));
+            while (xCellEnd < xEnd && uStart + (float)(xCellEnd + 1 - xStart) * invDs < (float)(gx + 1)) ++xCellEnd;
+            while (xCellEnd > x && uStart + (float)(xCellEnd - xStart) * invDs >= (float)(gx + 1)) --xCellEnd;
+            if (gx >= hx0 - 1) {
+                const float top0 = r0[gx] + (r1[gx] - r0[gx]) * fy;
+                const float top1 = r0[gx + 1] + (r1[gx + 1] - r0[gx + 1]) * fy;
+                if (top0 > 0.002f || top1 > 0.002f) {
+                    const float dcov = (top1 - top0) * invDs;
+                    float cov = top0 + (top1 - top0) * (u - (float)gx);
+                    for (int xc = x; xc <= xCellEnd; ++xc, cov += dcov) {
+                        if (cov <= 0.002f) continue;
+                        const uint32_t px = outRow[xc];
+                        const uint32_t fa = px >> 24;
+                        if (fa == 255u) continue;
+                        const uint32_t sa = (uint32_t)ClampI((int)(cov * shScale + 0.5f), 0, 255);
+                        if (sa == 0u) continue;
+                        const uint32_t outA = fa + FastDiv255(sa * (255u - fa));
+                        outRow[xc] = (MinU32(outA, 255u) << 24) | (px & 0x00FFFFFFu);
+                        if (xc < rowMinX) rowMinX = xc;
+                        rowMaxX = xc;
+                    }
+                }
+            }
+            x = xCellEnd + 1;
+        }
+        if (rowMaxX >= rowMinX) {
+            if (rowMinX < sMinX) sMinX = rowMinX;
+            if (rowMaxX > sMaxX) sMaxX = rowMaxX;
+            if (y < sMinY) sMinY = y;
+            sMaxY = y;
         }
     }
+    if (sMaxX >= sMinX && sMaxY >= sMinY) ExpandBox(m_dirtyBox, sMinX, sMinY, sMaxX, sMaxY);
 }
 
 // ---- native cursor visibility --------------------------------------------------
@@ -4157,7 +4397,7 @@ void Engine::FlushEvents() {
 }
 
 void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool special,
-                              float live, float clickGain) {
+                              float live, float clickGain, ULONGLONG nowMs, Vec2 pos) {
     if (clickGain <= 0.001f) return;
     const float kickSign = button == 1 ? -3.0f : (button == 0 ? 3.0f : 1.8f);
     const float swSpd = m_S.cursorSwitchSpeed;
@@ -4166,7 +4406,7 @@ void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool s
         float cMult = 1.0f;
         // Double-click wink-pop & triple-click joyful mini-whirl (particles only when sparklePop is enabled).
         if (button < 4) {
-            const ULONGLONG nowT = GetTickCount64();
+            const ULONGLONG nowT = nowMs;
             const ULONGLONG gap = nowT - m_lastDownMs[button];
             if (m_lastDownMs[button] != 0 && gap > 40 && gap < 380) {
                 const uint8_t st = (m_clickStreak[button] >= 3) ? 1 : (uint8_t)(m_clickStreak[button] + 1);
@@ -4180,7 +4420,7 @@ void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool s
                         m_morphV = ClampF(m_morphV - 3.2f * clickGain * swSpd, -35.0f, 35.0f);
                         m_omega -= kickSign * 2.2f * clickGain;
                         if (m_S.sparklePop && button < 2) {
-                            const Vec2 org = {(float)m_lastIx, (float)m_lastIy};
+                            const Vec2 org = pos;
                             if (m_dblHeartNext) {
                                 EmitParticle(org + Vec2{0.0f, -4.0f * m_dpiScale},
                                              Vec2{(Rand01() - 0.5f) * 32.0f, -58.0f}, 4, 4.4f, 0.92f,
@@ -4197,7 +4437,7 @@ void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool s
                         }
                     } else if (m_S.multiClickFlourish && st == 3) {
                         m_popV = ClampF(m_popV + 4.6f * clickGain * swSpd, -35.0f, 35.0f);
-                        if (m_S.tripleClickRotate) {
+                        if (m_S.tripleClickRotate && m_triSpin <= 0.0f) {
                             m_triSpin = 1.0f;
                             m_triSpinT = 0.0f;
                             m_triSpinDir = (button == 1) ? -1.0f : 1.0f;
@@ -4205,7 +4445,7 @@ void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool s
                         if (m_S.sparklePop && button < 2) {
                             static const uint8_t kParty[6][3] = {{255, 214, 64}, {255, 96, 118}, {72, 226, 255},
                                                                  {255, 112, 232}, {152, 248, 96}, {255, 248, 220}};
-                            const Vec2 org = {(float)m_lastIx, (float)m_lastIy};
+                            const Vec2 org = pos;
                             SpawnSparklesPal(org, 8, 1.05f, true, kParty, 6, Vec2{0.0f, -1.0f}, 1.35f, SPK_NO_BLOOP);
                             EmitParticle(org + Vec2{0.0f, -4.0f * m_dpiScale},
                                          Vec2{(Rand01() - 0.5f) * 35.0f, -86.0f}, 6, 4.6f, 0.95f,
@@ -4229,8 +4469,8 @@ void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool s
             }
             if (pV2) m_omega += kickSign * 1.4f * clickGain;
         } else if (special && kind == CursorKind::No) {
+            if (m_shakeAmp < 0.5f) m_shakePhase = 0.0f;
             m_shakeAmp = ClampF(m_shakeAmp + 7.5f * clickGain, 0.0f, 11.0f);
-            m_shakePhase = 0.0f;
             cMult = 1.25f;
         } else if (special && kind == CursorKind::Cross) {
             if (!m_rapidSwitch && live > 0.01f) {
@@ -4251,11 +4491,11 @@ void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool s
             m_clickV += 12.0f * clickGain;  // crisp thumbtack thunk!
             cMult = 1.15f;
         } else if (special && pV2 && kind == CursorKind::Help && live > 0.01f) {
+            if (m_helpWob <= 0.15f) m_helpWobT = 0.0f;
             m_helpWob = 1.0f;
-            m_helpWobT = 0.0f;
         } else if (special && pV2 && kind == CursorKind::Person && live > 0.01f) {
+            if (m_waveEnv <= 0.15f) m_waveT = 0.0f;
             m_waveEnv = 1.0f;
-            m_waveT = 0.0f;
         }
         m_clickV += 9.5f * clickGain * cMult;
         m_omega += kickSign * clickGain;
@@ -4427,6 +4667,7 @@ void Engine::SpawnSparkles(Vec2 origin, int count, float speed, bool ring, Vec2 
 // Moves the particles; returns true while any is alive.
 bool Engine::UpdateSparkles(float dt) {
     bool alive = false;
+    const float spinDrag = expf(-1.25f * dt);
     for (int k = 0; k < kMaxSparkles; ++k) {
         Sparkle& p = m_spark[k];
         if (p.life <= 0.0f) continue;
@@ -4436,14 +4677,16 @@ bool Engine::UpdateSparkles(float dt) {
             continue;
         }
         const float age = p.maxLife - p.life;
-        const float drag = expf(-p.dragK * dt);
         p.x += p.vx * dt + (p.sway != 0.0f ? sinf(age * 4.5f + p.phase) * p.sway * dt : 0.0f);
         p.y += p.vy * dt;
         p.vy += p.grav * dt;
-        p.vx *= drag;
-        p.vy *= drag;
+        if (p.dragK != 0.0f) {
+            const float drag = expf(-p.dragK * dt);
+            p.vx *= drag;
+            p.vy *= drag;
+        }
         p.rot += p.spin * dt;
-        p.spin *= expf(-1.25f * dt);
+        if (p.spin != 0.0f) p.spin *= spinDrag;
         alive = true;
     }
     return alive;
@@ -4462,11 +4705,11 @@ void Engine::DrawSparkles(int ix, int iy) {
         const float outU = (f > 0.58f) ? (f - 0.58f) / 0.42f : 0.0f;
         const bool noBloop = (p.flags & SPK_NO_BLOOP) != 0;
         const float bloop = (!noBloop && f > 0.50f && f < 0.72f)
-                                ? (1.0f + 0.12f * sinf(kPi * (f - 0.50f) / 0.22f))
+                                ? (1.0f + 0.11f * (0.5f - 0.5f * cosf(2.0f * kPi * (f - 0.50f) / 0.22f)))
                                 : 1.0f;
         const float inSc = (p.flags & SPK_INSTANT)
-                               ? (0.72f + 0.28f * EaseOutBackSoft(age / 0.09f, 1.8f))
-                               : EaseOutBack(age / 0.14f);
+                               ? (0.72f + 0.28f * EaseOutBackSoft(age / fmaxf(MinF(0.09f, p.maxLife * 0.25f), 0.01f), 1.8f))
+                               : EaseOutBack(age / fmaxf(MinF(0.14f, p.maxLife * 0.30f), 0.01f));
         const float sc = inSc * bloop * (f > 0.58f ? 1.0f - Smooth01(outU) : 1.0f);
         if (sc < 0.04f) continue;
 
@@ -4481,15 +4724,26 @@ void Engine::DrawSparkles(int ix, int iy) {
         if (p.shape == 5) R *= 0.85f + 0.35f * EaseOutCubic(f);
         if (p.shape == 6) rot = 0.14f * sinf(4.0f * age + p.phase);
         if (p.shape == 8) R *= 1.0f + 0.10f * sinf(age * 15.0f + (float)k);
+        float ca, sa;
         if (p.shape == 2 || p.shape == 7) {
             const float spd = sqrtf(p.vx * p.vx + p.vy * p.vy);
-            if (spd > 8.0f) rot = atan2f(p.vy, p.vx);
+            if (spd >= 20.0f) {
+                ca = p.vx / spd;
+                sa = p.vy / spd;
+            } else if (spd > 4.0f) {
+                const float vAng = atan2f(p.vy, p.vx);
+                rot = rot + WrapPi(vAng - rot) * Smooth01((spd - 4.0f) / 16.0f);
+                ca = cosf(rot); sa = sinf(rot);
+            } else {
+                ca = cosf(rot); sa = sinf(rot);
+            }
             if (p.shape == 2) {
                 hl = p.size * (0.85f + 0.95f * Smooth01(spd / 320.0f)) * sc;
                 w = fmaxf(p.thick * sc, 0.45f);
             }
+        } else {
+            ca = cosf(rot); sa = sinf(rot);
         }
-        const float ca = cosf(rot), sa = sinf(rot);
         float hw = R, hh = R;
         if (p.shape == 2) {
             hw = fabsf(ca) * hl + w;
@@ -4511,35 +4765,68 @@ void Engine::DrawSparkles(int ix, int iy) {
         const int y0 = ClampI((int)floorf(cy - hh - 1.0f), 0, size - 1);
         const int y1 = ClampI((int)ceilf(cy + hh + 1.0f), 0, size - 1);
         ExpandBox(m_dirtyBox, x0, y0, x1, y1);
+        const uint32_t solidPx = 0xFF000000u | ((uint32_t)p.r << 16) | ((uint32_t)p.g << 8) | (uint32_t)p.b;
 
-        if (p.shape == 0 || p.shape == 3) {
-            const float hole = 0.55f * R;
+        if (p.shape == 0) {
+            const float rOut = R + 0.5f, rOut2 = rOut * rOut;
+            const float rSolid = MaxF(0.0f, R - 0.5f), rSolid2 = rSolid * rSolid;
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f - cy;
+                const float dy2 = dy * dy;
                 for (int x = x0; x <= x1; ++x) {
                     const float dx = (float)x + 0.5f - cx;
-                    const float d = sqrtf(dx * dx + dy * dy);
-                    float cov = ClampF(R + 0.5f - d, 0.0f, 1.0f);
-                    if (p.shape == 3) cov = fminf(cov, ClampF(d - hole + 0.5f, 0.0f, 1.0f));
+                    const float d2 = dx * dx + dy2;
+                    if (d2 >= rOut2) continue;
+                    if (d2 <= rSolid2 && R > 0.5f) {
+                        row[x] = solidPx;
+                        continue;
+                    }
+                    const float cov = ClampF(rOut - sqrtf(d2), 0.0f, 1.0f);
+                    const uint32_t a = (uint32_t)(cov * 255.0f + 0.5f);
+                    if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.b);
+                }
+            }
+        } else if (p.shape == 3) {
+            const float hole = 0.55f * R;
+            const float rOut = R + 0.5f, rOut2 = rOut * rOut;
+            const float rIn = MaxF(0.0f, hole - 0.5f), rIn2 = rIn * rIn;
+            for (int y = y0; y <= y1; ++y) {
+                uint32_t* row = m_bits + (size_t)y * (size_t)size;
+                const float dy = (float)y + 0.5f - cy;
+                const float dy2 = dy * dy;
+                for (int x = x0; x <= x1; ++x) {
+                    const float dx = (float)x + 0.5f - cx;
+                    const float d2 = dx * dx + dy2;
+                    if (d2 >= rOut2 || d2 <= rIn2) continue;
+                    const float d = sqrtf(d2);
+                    const float cov = fminf(ClampF(rOut - d, 0.0f, 1.0f), ClampF(d - hole + 0.5f, 0.0f, 1.0f));
                     const uint32_t a = (uint32_t)(cov * 255.0f + 0.5f);
                     if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.b);
                 }
             }
         } else if (p.shape == 1) {
-            // Rounded 4-point star: union of two orthogonal Taubin ellipse SDFs.
+            // Rounded 4-point star: union of two orthogonal Taubin ellipse SDFs with arm-strip cull.
             const float bS = fmaxf(0.34f * R, 0.2f);
             const float ia2 = 1.0f / (R * R), ib2 = 1.0f / (bS * bS);
             const float maxD2 = (R + 1.0f) * (R + 1.0f);
+            const float armLim = bS + 0.5f;
+            const float dx0 = (float)x0 + 0.5f - cx;
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f - cy;
-                for (int x = x0; x <= x1; ++x) {
+                const float dy2 = dy * dy;
+                float lx = ca * dx0 + sa * dy;
+                float ly = -sa * dx0 + ca * dy;
+                for (int x = x0; x <= x1; ++x, lx += ca, ly -= sa) {
                     const float dx = (float)x + 0.5f - cx;
-                    if (dx * dx + dy * dy > maxD2) continue;
-                    const float lx = ca * dx + sa * dy;
-                    const float ly = -sa * dx + ca * dy;
+                    if (dx * dx + dy2 > maxD2) continue;
+                    if (fabsf(lx) > armLim && fabsf(ly) > armLim) continue;
                     const float d1 = SdEllipseTaubin(lx, ly, R, bS, ia2, ib2);
+                    if (d1 <= -0.5f) {
+                        row[x] = solidPx;
+                        continue;
+                    }
                     const float d2 = SdEllipseTaubin(ly, lx, R, bS, ia2, ib2);
                     const float cov = ClampF(0.5f - MinF(d1, d2), 0.0f, 1.0f);
                     const uint32_t a = (uint32_t)(cov * 255.0f + 0.5f);
@@ -4548,49 +4835,58 @@ void Engine::DrawSparkles(int ix, int iy) {
             }
         } else if (p.shape == 2) {
             // Velocity-aligned rounded dash: exact capsule SDF.
+            const float wOut = w + 0.5f, wOut2 = wOut * wOut;
+            const float dx0 = (float)x0 + 0.5f - cx;
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f - cy;
-                for (int x = x0; x <= x1; ++x) {
-                    const float dx = (float)x + 0.5f - cx;
-                    const float lx = ca * dx + sa * dy;
-                    const float ly = -sa * dx + ca * dy;
+                float lx = ca * dx0 + sa * dy;
+                float ly = -sa * dx0 + ca * dy;
+                for (int x = x0; x <= x1; ++x, lx += ca, ly -= sa) {
                     const float cdx = fmaxf(fabsf(lx) - hl, 0.0f);
-                    const float cov = ClampF(0.5f + w - sqrtf(cdx * cdx + ly * ly), 0.0f, 1.0f);
-                    const uint32_t a = (uint32_t)(cov * 255.0f + 0.5f);
-                    if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.b);
+                    const float d2 = cdx * cdx + ly * ly;
+                    if (d2 >= wOut2) continue;
+                    const float cov = ClampF(wOut - sqrtf(d2), 0.0f, 1.0f);
+                    if (cov >= 0.998f) {
+                        row[x] = solidPx;
+                    } else {
+                        const uint32_t a = (uint32_t)(cov * 255.0f + 0.5f);
+                        if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.b);
+                    }
                 }
             }
         } else if (p.shape == 4) {
-            // Heart: fast implicit sign skip for ~90% of pixels, crisp SS only inside narrow silhouette band.
+            // Heart: fast implicit sign skip for ~90% of pixels, stepped SS inside narrow silhouette band.
             const float hs = fmaxf(R / 1.25f, 0.1f);
             const float invHs = 1.0f / hs;
             const int ss = (R < 4.0f) ? 2 : 4;
             const float ssStep = 1.0f / (float)ss;
             const int ssMax = ss * ss;
+            const float caStep = ca * ssStep * invHs;
+            const float saStep = sa * ssStep * invHs;
+            const float dxStart = (float)x0 + 0.5f - cx;
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy0 = (float)y + 0.5f - cy;
-                for (int x = x0; x <= x1; ++x) {
-                    const float dx0 = (float)x + 0.5f - cx;
-                    const float lx0 = ca * dx0 + sa * dy0;
-                    const float ly0 = -sa * dx0 + ca * dy0;
+                float lx0 = ca * dxStart + sa * dy0;
+                float ly0 = -sa * dxStart + ca * dy0;
+                for (int x = x0; x <= x1; ++x, lx0 += ca, ly0 -= sa) {
                     const float hx0 = lx0 * invHs, hy0 = -ly0 * invHs + 0.08f;
                     const float q0 = hx0 * hx0 + hy0 * hy0 - 1.0f;
                     const float f0 = q0 * q0 * q0 - hx0 * hx0 * hy0 * hy0 * hy0;
                     if (f0 < -0.22f) {
-                        BlendOver(row[x], 255u, p.r, p.g, p.b);
+                        row[x] = solidPx;
                         continue;
                     }
                     if (f0 > 0.35f) continue;
+                    const float hBaseX = hx0 - 0.5f * (float)(ss - 1) * caStep;
+                    const float hBaseY = hy0 - 0.5f * (float)(ss - 1) * saStep;
                     int n = 0;
                     for (int sy = 0; sy < ss; ++sy) {
-                        const float dy = (float)y + ((float)sy + 0.5f) * ssStep - cy;
-                        for (int sx = 0; sx < ss; ++sx) {
-                            const float dx = (float)x + ((float)sx + 0.5f) * ssStep - cx;
-                            const float lx = ca * dx + sa * dy;
-                            const float ly = -sa * dx + ca * dy;
-                            const float hx = lx * invHs, hy = -ly * invHs + 0.08f;
+                        const float syOff = ((float)sy + 0.5f - 0.5f * (float)ss);
+                        float hx = hBaseX + syOff * saStep;
+                        float hy = hBaseY - syOff * caStep;
+                        for (int sx = 0; sx < ss; ++sx, hx += caStep, hy += saStep) {
                             const float q = hx * hx + hy * hy - 1.0f;
                             if (q * q * q - hx * hx * hy * hy * hy < 0.0f) ++n;
                         }
@@ -4599,21 +4895,25 @@ void Engine::DrawSparkles(int ix, int iy) {
                 }
             }
         } else if (p.shape == 5) {
-            // Letter Z: exact 3-segment capsule-union SDF with precomputed deltas & invLen2.
+            // Letter Z: exact 3-segment capsule-union SDF with precomputed deltas, inlined horizontal bars.
             const float zw = 0.30f * R;
-            const float invH2 = 1.0f / fmaxf(4.0f * R * R, 1e-4f);
+            const float zwOut = zw + 0.5f, zwOut2 = zwOut * zwOut;
             const float invD2 = 1.0f / fmaxf(8.0f * R * R, 1e-4f);
+            const float dx0 = (float)x0 + 0.5f - cx;
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f - cy;
-                for (int x = x0; x <= x1; ++x) {
-                    const float dx = (float)x + 0.5f - cx;
-                    const float lx = ca * dx + sa * dy;
-                    const float ly = -sa * dx + ca * dy;
-                    const float d0 = SegDist2(lx, ly, -R, -R, 2.0f * R, 0.0f, invH2);
+                float lx = ca * dx0 + sa * dy;
+                float ly = -sa * dx0 + ca * dy;
+                for (int x = x0; x <= x1; ++x, lx += ca, ly -= sa) {
+                    const float hdx = fmaxf(fabsf(lx) - R, 0.0f);
+                    const float ty0 = ly + R, ty2 = ly - R;
+                    const float d0 = hdx * hdx + ty0 * ty0;
                     const float d1 = SegDist2(lx, ly, R, -R, -2.0f * R, 2.0f * R, invD2);
-                    const float d2 = SegDist2(lx, ly, -R, R, 2.0f * R, 0.0f, invH2);
-                    const float cov = ClampF(0.5f + zw - sqrtf(fminf(d0, fminf(d1, d2))), 0.0f, 1.0f);
+                    const float d2 = hdx * hdx + ty2 * ty2;
+                    const float min2 = fminf(d0, fminf(d1, d2));
+                    if (min2 >= zwOut2) continue;
+                    const float cov = ClampF(zwOut - sqrtf(min2), 0.0f, 1.0f);
                     const uint32_t a = (uint32_t)(cov * 255.0f + 0.5f);
                     if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.b);
                 }
@@ -4626,23 +4926,31 @@ void Engine::DrawSparkles(int ix, int iy) {
             constexpr float nc = 0.9393727f, ns = -0.3428978f;  // cos/sin(-0.35 rad)
             const float sx0 = 0.12f * R, sy0 = 0.28f * R, svy = -1.06f * R;
             const float invStem2 = 1.0f / fmaxf(svy * svy, 1e-4f);
-            const float sr = 0.14f * R;
+            const float sr = 0.14f * R, srOut2 = (sr + 0.5f) * (sr + 0.5f);
             const float fx0 = 0.12f * R, fy0 = -0.78f * R, fvx = 0.56f * R, fvy = 0.44f * R;
             const float invFlag2 = 1.0f / fmaxf(fvx * fvx + fvy * fvy, 1e-4f);
-            const float fr = 0.13f * R;
+            const float fr = 0.13f * R, frOut2 = (fr + 0.5f) * (fr + 0.5f);
+            const float dx0 = (float)x0 + 0.5f - cx;
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f - cy;
-                for (int x = x0; x <= x1; ++x) {
-                    const float dx = (float)x + 0.5f - cx;
-                    const float lx = ca * dx + sa * dy;
-                    const float ly = -sa * dx + ca * dy;
+                float lx = ca * dx0 + sa * dy;
+                float ly = -sa * dx0 + ca * dy;
+                for (int x = x0; x <= x1; ++x, lx += ca, ly -= sa) {
                     const float qx = lx - hcx, qy = ly - hcy;
                     const float ex = nc * qx + ns * qy, ey = -ns * qx + nc * qy;
                     const float dHead = SdEllipseTaubin(ex, ey, hrx, hry, ihx2, ihy2);
-                    const float dStem = sqrtf(SegDist2(lx, ly, sx0, sy0, 0.0f, svy, invStem2)) - sr;
-                    const float dFlag = sqrtf(SegDist2(lx, ly, fx0, fy0, fvx, fvy, invFlag2)) - fr;
-                    const float cov = ClampF(0.5f - fminf(dHead, fminf(dStem, dFlag)), 0.0f, 1.0f);
+                    if (dHead <= -0.5f) {
+                        row[x] = solidPx;
+                        continue;
+                    }
+                    float dMin = dHead;
+                    const float dStem2 = SegDist2(lx, ly, sx0, sy0, 0.0f, svy, invStem2);
+                    if (dStem2 < srOut2) dMin = fminf(dMin, sqrtf(dStem2) - sr);
+                    const float dFlag2 = SegDist2(lx, ly, fx0, fy0, fvx, fvy, invFlag2);
+                    if (dFlag2 < frOut2) dMin = fminf(dMin, sqrtf(dFlag2) - fr);
+                    if (dMin >= 0.5f) continue;
+                    const float cov = ClampF(0.5f - dMin, 0.0f, 1.0f);
                     const uint32_t a = (uint32_t)(cov * 255.0f + 0.5f);
                     if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.b);
                 }
@@ -4652,44 +4960,53 @@ void Engine::DrawSparkles(int ix, int iy) {
             const float ax = 0.25f * R, bx = -0.78f * R, vlen = bx - ax;
             const float invV2 = 1.0f / fmaxf(vlen * vlen, 1e-4f);
             const float rHead = 0.42f * R, rTail = 0.08f * R;
+            const float yLim = rHead + 0.5f;
+            const float dx0 = (float)x0 + 0.5f - cx;
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f - cy;
-                for (int x = x0; x <= x1; ++x) {
-                    const float dx = (float)x + 0.5f - cx;
-                    const float lx = ca * dx + sa * dy;
-                    const float ly = -sa * dx + ca * dy;
+                float lx = ca * dx0 + sa * dy;
+                float ly = -sa * dx0 + ca * dy;
+                for (int x = x0; x <= x1; ++x, lx += ca, ly -= sa) {
+                    if (fabsf(ly) > yLim) continue;
                     const float tt = ClampF((lx - ax) * vlen * invV2, 0.0f, 1.0f);
                     const float pxSeg = ax + vlen * tt;
-                    const float rSeg = LerpF(rHead, rTail, tt);
+                    const float rSeg = LerpF(rHead, rTail, tt) + 0.5f;
                     const float ddx = lx - pxSeg;
-                    const float cov = ClampF(0.5f + rSeg - sqrtf(ddx * ddx + ly * ly), 0.0f, 1.0f);
+                    const float d2 = ddx * ddx + ly * ly;
+                    if (d2 >= rSeg * rSeg) continue;
+                    const float cov = ClampF(rSeg - sqrtf(d2), 0.0f, 1.0f);
                     const uint32_t a = (uint32_t)(cov * 255.0f + 0.5f);
                     if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.b);
                 }
             }
         } else if (p.shape == 8) {
-            // Soft glowing orb: bright warm-white core + smooth halo falloff.
+            // Soft glowing orb: bright warm-white core + smooth halo falloff (u*u replacing powf).
             const float coreR = 0.36f * R;
             const float invHalo = 1.0f / fmaxf(R - coreR, 0.25f);
+            const float rOut = R + 0.5f, rOut2 = rOut * rOut;
             const uint32_t cr = (uint32_t)LerpF((float)p.r, 255.0f, 0.55f);
             const uint32_t cg = (uint32_t)LerpF((float)p.g, 255.0f, 0.55f);
             const uint32_t cb = (uint32_t)LerpF((float)p.b, 255.0f, 0.55f);
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f - cy;
+                const float dy2 = dy * dy;
                 for (int x = x0; x <= x1; ++x) {
                     const float dx = (float)x + 0.5f - cx;
-                    const float d = sqrtf(dx * dx + dy * dy);
-                    if (d >= R + 0.5f) continue;
+                    const float d2 = dx * dx + dy2;
+                    if (d2 >= rOut2) continue;
+                    const float d = sqrtf(d2);
                     if (d < coreR + 0.5f) {
-                        const float hA = (d <= coreR) ? 1.0f : ClampF(1.0f - (d - coreR) * invHalo, 0.0f, 1.0f);
-                        if (hA > 0.01f) BlendOver(row[x], (uint32_t)(hA * 255.0f * 0.7f + 0.5f), p.r, p.g, p.b);
+                        if (d > coreR - 0.5f) {
+                            const float hA = ClampF(1.0f - MaxF(d - coreR, 0.0f) * invHalo, 0.0f, 1.0f);
+                            if (hA > 0.01f) BlendOver(row[x], (uint32_t)(hA * 255.0f * 0.7f + 0.5f), p.r, p.g, p.b);
+                        }
                         const float cA = ClampF(coreR + 0.5f - d, 0.0f, 1.0f);
                         if (cA > 0.01f) BlendOver(row[x], (uint32_t)(cA * 255.0f + 0.5f), cr, cg, cb);
                     } else {
                         const float u = ClampF(1.0f - (d - coreR) * invHalo, 0.0f, 1.0f);
-                        const uint32_t a = (uint32_t)(powf(u, 1.9f) * 0.78f * 255.0f + 0.5f);
+                        const uint32_t a = (uint32_t)(u * u * 0.78f * 255.0f + 0.5f);
                         if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.b);
                     }
                 }
@@ -4706,7 +5023,8 @@ void Engine::DrawExtraArcs(int vix, int viy) {
     const int half = size / 2;
     for (int i = 0; i < m_extraArcN; ++i) {
         const ExtraArc& a = m_extraArcs[i];
-        if (a.alpha <= 0.004f || a.r <= 0.25f || a.thick <= 0.1f) continue;
+        if (!(a.alpha > 0.004f) || !(a.r > 0.25f) || !(a.thick > 0.1f) ||
+            !std::isfinite(a.wx) || !std::isfinite(a.wy)) continue;
         const float cx = a.wx - (float)vix + (float)half;
         const float cy = a.wy - (float)viy + (float)half;
         const float halfW = a.thick * 0.5f;
@@ -4716,7 +5034,6 @@ void Engine::DrawExtraArcs(int vix, int viy) {
         const int x1 = ClampI((int)ceilf(cx + outer), 0, size - 1);
         const int y0 = ClampI((int)floorf(cy - outer), 0, size - 1);
         const int y1 = ClampI((int)ceilf(cy + outer), 0, size - 1);
-        ExpandBox(m_dirtyBox, x0, y0, x1, y1);
 
         const float halfSw = 0.5f * fabsf(a.sweep);
         const bool fullRing = halfSw >= (kPi - 0.002f);
@@ -4728,41 +5045,98 @@ void Engine::DrawExtraArcs(int vix, int viy) {
         const float innerCut = MaxF(0.0f, a.r - halfW - a.glowW - 1.5f);
         const float innerCut2 = innerCut * innerCut;
         const float outer2 = outer * outer;
-        const float invGlow = a.glowW > 0.05f ? (1.0f / a.glowW) : 0.0f;
+        const float capLim = halfW + a.glowW + 0.8f;
+        const float capLim2 = capLim * capLim;
+        const bool hasGlow = a.glowW > 0.05f;
+        const float invGlow = hasGlow ? (1.0f / a.glowW) : 0.0f;
+        const float aScale = a.alpha * 255.0f;
+        const float gScale = 0.42f * aScale;
 
-        for (int y = y0; y <= y1; ++y) {
-            uint32_t* row = m_bits + (size_t)y * (size_t)size;
-            const float dy = (float)y + 0.5f - cy;
-            const float dy2 = dy * dy;
-            for (int x = x0; x <= x1; ++x) {
-                const float dx = (float)x + 0.5f - cx;
-                const float d2 = dx * dx + dy2;
-                if (d2 > outer2 || d2 < innerCut2) continue;
-                const float d = sqrtf(d2);
-                float ad;
-                if (fullRing) {
-                    ad = fabsf(d - a.r);
-                } else if (d > 1e-4f && (dx * midC + dy * midS) >= d * cosHalf) {
-                    ad = fabsf(d - a.r);
-                } else {
-                    const float dsx = (float)x + 0.5f - sX, dsy = (float)y + 0.5f - sY;
-                    const float dex = (float)x + 0.5f - eX, dey = (float)y + 0.5f - eY;
-                    ad = sqrtf(fminf(dsx * dsx + dsy * dsy, dex * dex + dey * dey));
+        int dMinX = size, dMinY = size, dMaxX = -1, dMaxY = -1;
+        auto drawSpan = [&](int y, int sx0, int sx1, float dy, float dy2, uint32_t* row) {
+            if (sx1 < sx0) return;
+            int rMin = size, rMax = -1;
+            if (fullRing) {
+                for (int x = sx0; x <= sx1; ++x) {
+                    const float dx = (float)x + 0.5f - cx;
+                    const float d2 = dx * dx + dy2;
+                    if (d2 > outer2 || d2 < innerCut2) continue;
+                    const float edgeD = fabsf(sqrtf(d2) - a.r) - halfW;
+                    if (edgeD >= capLim) continue;
+                    bool drew = false;
+                    if (hasGlow && edgeD > -0.5f) {
+                        const float g = ClampF(1.0f - MaxF(edgeD, 0.0f) * invGlow, 0.0f, 1.0f);
+                        const uint32_t ga = (uint32_t)(g * g * gScale + 0.5f);
+                        if (ga != 0u) { BlendOver(row[x], ga, a.cr, a.cg, a.cb); drew = true; }
+                    }
+                    if (edgeD < 0.5f) {
+                        const float cov = ClampF(0.5f - edgeD, 0.0f, 1.0f);
+                        const uint32_t ca = (uint32_t)(cov * aScale + 0.5f);
+                        if (ca != 0u) { BlendOver(row[x], ca, a.cr, a.cg, a.cb); drew = true; }
+                    }
+                    if (drew) { if (x < rMin) rMin = x; rMax = x; }
                 }
-                const float edgeD = ad - halfW;
-                if (edgeD >= a.glowW + 0.8f) continue;
-                if (a.glowW > 0.05f && edgeD > -0.5f) {
-                    const float g = ClampF(1.0f - MaxF(edgeD, 0.0f) * invGlow, 0.0f, 1.0f);
-                    const uint32_t ga = (uint32_t)(g * g * 0.42f * a.alpha * 255.0f + 0.5f);
-                    if (ga != 0u) BlendOver(row[x], ga, a.cr, a.cg, a.cb);
-                }
-                if (edgeD < 0.5f) {
-                    const float cov = ClampF(0.5f - edgeD, 0.0f, 1.0f);
-                    const uint32_t ca = (uint32_t)(cov * a.alpha * 255.0f + 0.5f);
-                    if (ca != 0u) BlendOver(row[x], ca, a.cr, a.cg, a.cb);
+            } else {
+                for (int x = sx0; x <= sx1; ++x) {
+                    const float px = (float)x + 0.5f;
+                    const float dx = px - cx;
+                    const float d2 = dx * dx + dy2;
+                    if (d2 > outer2 || d2 < innerCut2) continue;
+                    const float d = sqrtf(d2);
+                    float ad;
+                    if (d > 1e-4f && (dx * midC + dy * midS) >= d * cosHalf) {
+                        ad = fabsf(d - a.r);
+                    } else {
+                        const float dsx = px - sX, dsy = (float)y + 0.5f - sY;
+                        const float dex = px - eX, dey = (float)y + 0.5f - eY;
+                        const float minCap2 = fminf(dsx * dsx + dsy * dsy, dex * dex + dey * dey);
+                        if (minCap2 >= capLim2) continue;
+                        ad = sqrtf(minCap2);
+                    }
+                    const float edgeD = ad - halfW;
+                    if (edgeD >= capLim) continue;
+                    bool drew = false;
+                    if (hasGlow && edgeD > -0.5f) {
+                        const float g = ClampF(1.0f - MaxF(edgeD, 0.0f) * invGlow, 0.0f, 1.0f);
+                        const uint32_t ga = (uint32_t)(g * g * gScale + 0.5f);
+                        if (ga != 0u) { BlendOver(row[x], ga, a.cr, a.cg, a.cb); drew = true; }
+                    }
+                    if (edgeD < 0.5f) {
+                        const float cov = ClampF(0.5f - edgeD, 0.0f, 1.0f);
+                        const uint32_t ca = (uint32_t)(cov * aScale + 0.5f);
+                        if (ca != 0u) { BlendOver(row[x], ca, a.cr, a.cg, a.cb); drew = true; }
+                    }
+                    if (drew) { if (x < rMin) rMin = x; rMax = x; }
                 }
             }
+            if (rMax >= rMin) {
+                if (rMin < dMinX) dMinX = rMin;
+                if (rMax > dMaxX) dMaxX = rMax;
+                if (y < dMinY) dMinY = y;
+                dMaxY = y;
+            }
+        };
+
+        for (int y = y0; y <= y1; ++y) {
+            const float dy = (float)y + 0.5f - cy;
+            const float dy2 = dy * dy;
+            if (dy2 > outer2) continue;
+            const float hOut = sqrtf(outer2 - dy2);
+            const int rx0 = MaxI(x0, (int)ceilf(cx - hOut - 0.5f));
+            const int rx1 = MinI(x1, (int)floorf(cx + hOut - 0.5f));
+            if (rx1 < rx0) continue;
+            uint32_t* row = m_bits + (size_t)y * (size_t)size;
+            if (innerCut > 0.0f && dy2 < innerCut2) {
+                const float hSkip = sqrtf(innerCut2 - dy2);
+                const int leftEnd = MinI(rx1, (int)floorf(cx - hSkip - 0.5f));
+                const int rightStart = MaxI(rx0, (int)ceilf(cx + hSkip - 0.5f));
+                drawSpan(y, rx0, leftEnd, dy, dy2, row);
+                drawSpan(y, rightStart, rx1, dy, dy2, row);
+            } else {
+                drawSpan(y, rx0, rx1, dy, dy2, row);
+            }
         }
+        if (dMaxX >= dMinX && dMaxY >= dMinY) ExpandBox(m_dirtyBox, dMinX, dMinY, dMaxX, dMaxY);
     }
 }
 
@@ -4772,7 +5146,7 @@ void Engine::DrawExtraSegs(int vix, int viy) {
     const int half = size / 2;
     for (int i = 0; i < m_extraSegN; ++i) {
         const ExtraSeg& sg = m_extraSegs[i];
-        if (sg.alpha <= 0.004f || sg.thick <= 0.1f) continue;
+        if (!(sg.alpha > 0.004f) || !(sg.thick > 0.1f)) continue;
         const float xA = sg.x0 - (float)vix + (float)half;
         const float yA = sg.y0 - (float)viy + (float)half;
         const float xB = sg.x1 - (float)vix + (float)half;
@@ -4780,11 +5154,14 @@ void Engine::DrawExtraSegs(int vix, int viy) {
         const float r = sg.thick * 0.5f;
         const int nSeg = (fabsf(sg.sag) > 0.25f) ? 6 : 1;
         const float dxTot = xB - xA, dyTot = yB - yA;
-        const float lTot = sqrtf(dxTot * dxTot + dyTot * dyTot);
-        if (lTot < 0.5f) continue;
-        const float pxN = -dyTot / lTot, pyN = dxTot / lTot;
-        const float cxMid = 0.5f * (xA + xB) + pxN * sg.sag;
-        const float cyMid = 0.5f * (yA + yB) + pyN * sg.sag;
+        const float lTot2 = dxTot * dxTot + dyTot * dyTot;
+        if (lTot2 < 0.25f) continue;
+        float cxMid = 0.5f * (xA + xB), cyMid = 0.5f * (yA + yB);
+        if (nSeg > 1) {
+            const float invLTot = 1.0f / sqrtf(lTot2);
+            cxMid += (-dyTot * invLTot) * sg.sag;
+            cyMid += (dxTot * invLTot) * sg.sag;
+        }
 
         const float minX = fminf(fminf(xA, xB), cxMid) - r - 1.5f;
         const float maxX = fmaxf(fmaxf(xA, xB), cxMid) + r + 1.5f;
@@ -4795,7 +5172,6 @@ void Engine::DrawExtraSegs(int vix, int viy) {
         const int x1 = ClampI((int)ceilf(maxX), 0, size - 1);
         const int y0 = ClampI((int)floorf(minY), 0, size - 1);
         const int y1 = ClampI((int)ceilf(maxY), 0, size - 1);
-        ExpandBox(m_dirtyBox, x0, y0, x1, y1);
 
         struct SubS {
             float ax, ay, vx, vy, invL2;
@@ -4818,6 +5194,7 @@ void Engine::DrawExtraSegs(int vix, int viy) {
             px0 = qx; py0 = qy;
         }
         const float hitR2 = (r + 0.6f) * (r + 0.6f);
+        int dMinX = size, dMinY = size, dMaxX = -1, dMaxY = -1;
         for (int y = y0; y <= y1; ++y) {
             const float py = (float)y + 0.5f;
             int hitIdx[6];
@@ -4836,6 +5213,7 @@ void Engine::DrawExtraSegs(int vix, int viy) {
             const int rx1 = MinI(x1, (int)ceilf(rfMaxX));
             if (rx1 < rx0) continue;
             uint32_t* row = m_bits + (size_t)y * (size_t)size;
+            int rMin = size, rMax = -1;
             for (int x = rx0; x <= rx1; ++x) {
                 const float px = (float)x + 0.5f;
                 float best2 = hitR2;
@@ -4852,9 +5230,20 @@ void Engine::DrawExtraSegs(int vix, int viy) {
                 if (best2 >= hitR2) continue;
                 const float cov = ClampF(0.5f + r - sqrtf(best2), 0.0f, 1.0f);
                 const uint32_t ca = (uint32_t)(cov * sg.alpha * 255.0f + 0.5f);
-                if (ca != 0u) BlendOver(row[x], ca, sg.cr, sg.cg, sg.cb);
+                if (ca != 0u) {
+                    BlendOver(row[x], ca, sg.cr, sg.cg, sg.cb);
+                    if (x < rMin) rMin = x;
+                    rMax = x;
+                }
+            }
+            if (rMax >= rMin) {
+                if (rMin < dMinX) dMinX = rMin;
+                if (rMax > dMaxX) dMaxX = rMax;
+                if (y < dMinY) dMinY = y;
+                dMaxY = y;
             }
         }
+        if (dMaxX >= dMinX && dMaxY >= dMinY) ExpandBox(m_dirtyBox, dMinX, dMinY, dMaxX, dMaxY);
     }
 }
 
@@ -4864,11 +5253,12 @@ void Engine::DrawExtraOrbs(int vix, int viy) {
     const int half = size / 2;
     for (int i = 0; i < m_extraOrbN; ++i) {
         const ExtraOrb& o = m_extraOrbs[i];
-        if (o.alpha <= 0.004f || o.r <= 0.1f) continue;
+        if (!(o.alpha > 0.004f) || !(o.r > 0.1f)) continue;
         const float cx = o.wx - (float)vix + (float)half;
         const float cy = o.wy - (float)viy + (float)half;
         const float bound = MaxF(o.r, o.glowR) + 1.5f;
-        if (cx < -bound || cy < -bound || cx > (float)size + bound || cy > (float)size + bound) continue;
+        const float topBound = (o.style == 1) ? (o.r * 1.85f + 1.5f) : bound;
+        if (cx < -bound || cy < -bound || cx > (float)size + bound || cy > (float)size + topBound) continue;
         const int x0 = ClampI((int)floorf(cx - bound), 0, size - 1);
         const int x1 = ClampI((int)ceilf(cx + bound), 0, size - 1);
         const int y0 = ClampI((int)floorf(cy - bound), 0, size - 1);
@@ -4886,7 +5276,7 @@ void Engine::DrawExtraOrbs(int vix, int viy) {
             const int sx1 = ClampI((int)ceilf(cx + stemHalf + 1.0f), 0, size - 1);
             const int sy0 = ClampI((int)floorf(topY - 1.0f), 0, size - 1);
             const int sy1 = ClampI((int)ceilf(cy - o.r + 1.0f), 0, size - 1);
-            ExpandBox(m_dirtyBox, sx0, sy0, sx1, sy1);
+            if (sx1 >= sx0 && sy1 >= sy0) ExpandBox(m_dirtyBox, sx0, sy0, sx1, sy1);
             for (int y = sy0; y <= sy1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f;
@@ -4901,10 +5291,14 @@ void Engine::DrawExtraOrbs(int vix, int viy) {
                 }
             }
             // Classic cute red-top / white-bottom fishing bobber with subtle dark rim + gloss dot!
+            const float hxOff = 0.30f * o.r, hyOff = 0.32f * o.r;
+            const float hiR = 0.28f * o.r + 0.4f, hiR2 = hiR * hiR;
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f - cy;
                 const float dy2 = dy * dy;
+                const float ady = fabsf(dy);
+                const float hy = dy + hyOff, hy2 = hy * hy;
                 for (int x = x0; x <= x1; ++x) {
                     const float dx = (float)x + 0.5f - cx;
                     const float d2 = dx * dx + dy2;
@@ -4919,21 +5313,25 @@ void Engine::DrawExtraOrbs(int vix, int viy) {
                         BlendOver(row[x], a, o.hiR, o.hiG, o.hiB);
                     }
                     // Tiny crisp equatorial band separating red top and white bottom.
-                    if (fabsf(dy) < 0.65f) {
-                        const uint32_t ba = (uint32_t)(ClampF(0.65f - fabsf(dy), 0.0f, 1.0f) * o.alpha * 110.0f);
+                    if (ady < 0.65f) {
+                        const uint32_t ba = (uint32_t)(ClampF(0.65f - ady, 0.0f, 1.0f) * o.alpha * 110.0f);
                         if (ba != 0u) BlendOver(row[x], ba, 65u, 45u, 55u);
                     }
                     // Tiny glossy highlight upper-left.
-                    const float hx = dx + 0.30f * o.r, hy = dy + 0.32f * o.r;
-                    const float hd = sqrtf(hx * hx + hy * hy);
-                    if (hd < 0.28f * o.r + 0.4f) {
-                        const uint32_t ha = (uint32_t)(ClampF(0.28f * o.r + 0.4f - hd, 0.0f, 1.0f) * o.alpha * 215.0f);
+                    const float hx = dx + hxOff;
+                    const float hd2 = hx * hx + hy2;
+                    if (hd2 < hiR2) {
+                        const uint32_t ha = (uint32_t)(ClampF(hiR - sqrtf(hd2), 0.0f, 1.0f) * o.alpha * 215.0f);
                         if (ha != 0u) BlendOver(row[x], ha, 255u, 255u, 255u);
                     }
                 }
             }
         } else {
             const float invHalo = o.glowR > o.r + 0.1f ? (1.0f / (o.glowR - o.r)) : 0.0f;
+            const float invR = 1.0f / MaxF(o.r, 0.5f);
+            const float dr = ((float)o.hiR - (float)o.cr) * 0.85f;
+            const float dg = ((float)o.hiG - (float)o.cg) * 0.85f;
+            const float db = ((float)o.hiB - (float)o.cb) * 0.85f;
             for (int y = y0; y <= y1; ++y) {
                 uint32_t* row = m_bits + (size_t)y * (size_t)size;
                 const float dy = (float)y + 0.5f - cy;
@@ -4950,10 +5348,10 @@ void Engine::DrawExtraOrbs(int vix, int viy) {
                     }
                     if (d < o.r + 0.5f) {
                         const float cov = ClampF(o.r + 0.5f - d, 0.0f, 1.0f);
-                        const float core = ClampF(1.0f - d / MaxF(o.r, 0.5f), 0.0f, 1.0f);
-                        const uint32_t cr = (uint32_t)LerpF((float)o.cr, (float)o.hiR, core * 0.85f);
-                        const uint32_t cg = (uint32_t)LerpF((float)o.cg, (float)o.hiG, core * 0.85f);
-                        const uint32_t cb = (uint32_t)LerpF((float)o.cb, (float)o.hiB, core * 0.85f);
+                        const float core = ClampF(1.0f - d * invR, 0.0f, 1.0f);
+                        const uint32_t cr = (uint32_t)((float)o.cr + dr * core);
+                        const uint32_t cg = (uint32_t)((float)o.cg + dg * core);
+                        const uint32_t cb = (uint32_t)((float)o.cb + db * core);
                         const uint32_t ca = (uint32_t)(cov * o.alpha * 255.0f + 0.5f);
                         if (ca != 0u) BlendOver(row[x], ca, cr, cg, cb);
                     }
@@ -5126,8 +5524,8 @@ void Engine::UpdateCreature(float dt, Vec2 cursorW) {
 
     switch (m_crMode) {
         case CR_ARRIVE: {
-            const float arc = sinf(kPi * ClampF(m_crT / 0.85f, 0.0f, 1.0f)) * 18.0f * m_dpiScale * m_crFace;
-            spring(m_crHome + Vec2{0.0f, -fabsf(arc) * 0.65f}, 3.8f, 0.78f);
+            const float arc = sinf(kPi * ClampF(m_crT / 0.85f, 0.0f, 1.0f)) * 18.0f * m_dpiScale;
+            spring(m_crHome + Vec2{0.0f, -arc * 0.65f}, 3.8f, 0.78f);
             m_crAlpha = Smooth01(m_crT / 0.50f);
             m_crScale = 0.30f + 0.70f * EaseOutBackSoft(m_crT / 0.85f, 1.65f);
             if (m_crT > 1.0f) m_crMode = CR_HOVER;
@@ -5154,8 +5552,8 @@ void Engine::UpdateCreature(float dt, Vec2 cursorW) {
                             : (bee ? Vec2{sinf(2.4f * m_crT) * 5.0f, sinf(3.7f * m_crT) * 3.2f}
                                    : Vec2{cosf(0.95f * m_crT) * 12.0f, sinf(1.9f * m_crT) * 6.5f + sinf(0.85f * m_crT) * 4.0f});
             spring(m_crHome + wob * m_dpiScale, 4.8f, 0.72f);
-            m_crAlpha = 1.0f;
-            m_crScale = 1.0f + 0.03f * sinf(m_crT * 3.2f);
+            m_crAlpha = MinF(1.0f, m_crAlpha + dt / 0.45f);
+            m_crScale = LerpF(m_crScale, 1.0f + 0.03f * sinf(m_crT * 3.2f), 1.0f - expf(-dt / 0.22f));
             break;
         }
         case CR_FLEE: {
@@ -5228,8 +5626,9 @@ void Engine::UpdateCreature(float dt, Vec2 cursorW) {
             m_crBurst = fmaxf(0.0f, m_crBurst - dt * 1.6f);
             const float targetSpeed = ((bird ? 185.0f : 145.0f) * speedMul * (1.0f + 0.55f * m_crBurst) + close * 50.0f) * m_dpiScale;
             m_crSpeed += (targetSpeed - m_crSpeed) * (1.0f - expf(-dt / 0.18f));
-            m_crV = DirOf(m_crHeading) * m_crSpeed;
-            if (!bird) m_crV = m_crV + Vec2{-sinf(m_crHeading), cosf(m_crHeading)} * (sinf(m_crPhase * 0.5f) * 22.0f * m_dpiScale);
+            const Vec2 hd = DirOf(m_crHeading);
+            m_crV = hd * m_crSpeed;
+            if (!bird) m_crV = m_crV + Vec2{-hd.y, hd.x} * (sinf(m_crPhase * 0.5f) * 22.0f * m_dpiScale);
             m_crW = ClampWorld(m_crAnchor, m_crW + m_crV * dt);
             {   // a soft wall: never much further out than its area
                 const Vec2 fromA = m_crW - m_crAnchor;
@@ -5246,7 +5645,8 @@ void Engine::UpdateCreature(float dt, Vec2 cursorW) {
         case CR_LEAVE: {
             const float flutter = sinf(m_crT * 7.5f) * 35.0f * m_dpiScale * (1.0f - Smooth01(m_crT / 1.1f));
             m_crSpeed += (290.0f * m_dpiScale - m_crSpeed) * (1.0f - expf(-dt / 0.35f));
-            m_crV = DirOf(m_crHeading) * m_crSpeed + Vec2{-sinf(m_crHeading), cosf(m_crHeading)} * flutter;
+            const Vec2 hd = DirOf(m_crHeading);
+            m_crV = hd * m_crSpeed + Vec2{-hd.y, hd.x} * flutter;
             if (!bird) m_crV.y -= 42.0f * m_dpiScale;  // butterflies flutter gently upward
             m_crW = m_crW + m_crV * dt;
             m_crScale = 1.0f - 0.80f * Smooth01(m_crT / 1.15f);
@@ -5278,7 +5678,7 @@ void Engine::UpdateCreature(float dt, Vec2 cursorW) {
 
 // Analytical SDF anti-aliased flat solid piece (1 sample/pixel, 256 AA levels, tight rotated AABB).
 void Engine::FillPart(const CrPart& p, float alpha) {
-    if (!m_bits || m_canvasSize <= 0 || alpha <= 0.002f) return;
+    if (!m_bits || m_canvasSize <= 0 || !(alpha > 0.002f)) return;
     if (p.type != 2 && (p.a <= 1e-4f || p.b <= 1e-4f)) return;
     const int size = m_canvasSize;
     const float ca = cosf(p.rot), sa = sinf(p.rot);
@@ -5308,59 +5708,85 @@ void Engine::FillPart(const CrPart& p, float alpha) {
     ExpandBox(m_dirtyBox, x0, y0, x1, y1);
 
     const float aScale = alpha * 255.0f;
+    const uint32_t fullA = (uint32_t)(aScale + 0.5f);
     if (p.type == 0) {
         const float ia2 = 1.0f / (p.a * p.a), ib2 = 1.0f / (p.b * p.b);
+        const bool canFull = (p.a > 0.55f && p.b > 0.55f);
+        const float px0 = (float)x0 + 0.5f - p.cx;
         for (int y = y0; y <= y1; ++y) {
             uint32_t* row = m_bits + (size_t)y * (size_t)size;
             const float py = (float)y + 0.5f - p.cy;
-            for (int x = x0; x <= x1; ++x) {
-                const float px = (float)x + 0.5f - p.cx;
-                const float lx = ca * px + sa * py;
-                const float ly = -sa * px + ca * py;
-                const float sd = SdEllipseTaubin(lx, ly, p.a, p.b, ia2, ib2);
+            float lx = ca * px0 + sa * py;
+            float ly = -sa * px0 + ca * py;
+            for (int x = x0; x <= x1; ++x, lx += ca, ly -= sa) {
+                const float nx = lx * ia2, ny = ly * ib2;
+                const float f = lx * nx + ly * ny - 1.0f;
+                const float g2 = nx * nx + ny * ny;
+                if (f > 0.0f && f * f >= g2) continue;
+                if (canFull && f < 0.0f && f * f >= g2) {
+                    BlendOver(row[x], fullA, p.r, p.g, p.bl);
+                    continue;
+                }
+                const float sd = (g2 > 1e-12f) ? (f * 0.5f / sqrtf(g2)) : -fminf(p.a, p.b);
                 const float cov = ClampF(0.5f - sd, 0.0f, 1.0f);
                 const uint32_t a = (uint32_t)(cov * aScale + 0.5f);
                 if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.bl);
             }
         }
     } else if (p.type == 1) {
+        const float bOut = p.b + 0.5f, bOut2 = bOut * bOut;
+        const bool canFull = p.b > 0.5f;
+        const float bIn = canFull ? (p.b - 0.5f) : 0.0f, bIn2 = bIn * bIn;
+        const float px0 = (float)x0 + 0.5f - p.cx;
         for (int y = y0; y <= y1; ++y) {
             uint32_t* row = m_bits + (size_t)y * (size_t)size;
             const float py = (float)y + 0.5f - p.cy;
-            for (int x = x0; x <= x1; ++x) {
-                const float px = (float)x + 0.5f - p.cx;
-                const float lx = ca * px + sa * py;
-                const float ly = -sa * px + ca * py;
+            float lx = ca * px0 + sa * py;
+            float ly = -sa * px0 + ca * py;
+            for (int x = x0; x <= x1; ++x, lx += ca, ly -= sa) {
                 const float cdx = fmaxf(fabsf(lx) - p.a, 0.0f);
-                const float cov = ClampF(0.5f + p.b - sqrtf(cdx * cdx + ly * ly), 0.0f, 1.0f);
+                const float d2 = cdx * cdx + ly * ly;
+                if (d2 >= bOut2) continue;
+                if (canFull && d2 <= bIn2) {
+                    BlendOver(row[x], fullA, p.r, p.g, p.bl);
+                    continue;
+                }
+                const float cov = ClampF(bOut - sqrtf(d2), 0.0f, 1.0f);
                 const uint32_t a = (uint32_t)(cov * aScale + 0.5f);
                 if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.bl);
             }
         }
     } else {
-        // Triangle: exact signed edge-distance SDF (precomputed winding & invLen2, zero degenerate NaNs).
+        // Triangle: exact signed edge-distance SDF (stepped cross-products + 0.25 pre-skip).
         const float e0x = p.x[1] - p.x[0], e0y = p.y[1] - p.y[0];
         const float e1x = p.x[2] - p.x[1], e1y = p.y[2] - p.y[1];
         const float e2x = p.x[0] - p.x[2], e2y = p.y[0] - p.y[2];
         const float area2 = e0x * (p.y[2] - p.y[0]) - e0y * (p.x[2] - p.x[0]);
         if (fabsf(area2) < 1e-4f) return;
         const float sgn = (area2 > 0.0f) ? 1.0f : -1.0f;
+        const float se0y = e0y * sgn, se1y = e1y * sgn, se2y = e2y * sgn;
         const float inv0 = 1.0f / fmaxf(e0x * e0x + e0y * e0y, 1e-6f);
         const float inv1 = 1.0f / fmaxf(e1x * e1x + e1y * e1y, 1e-6f);
         const float inv2 = 1.0f / fmaxf(e2x * e2x + e2y * e2y, 1e-6f);
+        const float qx0 = (float)x0 + 0.5f;
         for (int y = y0; y <= y1; ++y) {
             uint32_t* row = m_bits + (size_t)y * (size_t)size;
             const float qy = (float)y + 0.5f;
-            for (int x = x0; x <= x1; ++x) {
-                const float qx = (float)x + 0.5f;
-                const float c0 = (e0x * (qy - p.y[0]) - e0y * (qx - p.x[0])) * sgn;
-                const float c1 = (e1x * (qy - p.y[1]) - e1y * (qx - p.x[1])) * sgn;
-                const float c2 = (e2x * (qy - p.y[2]) - e2y * (qx - p.x[2])) * sgn;
+            float c0 = (e0x * (qy - p.y[0]) - e0y * (qx0 - p.x[0])) * sgn;
+            float c1 = (e1x * (qy - p.y[1]) - e1y * (qx0 - p.x[1])) * sgn;
+            float c2 = (e2x * (qy - p.y[2]) - e2y * (qx0 - p.x[2])) * sgn;
+            float qx = qx0;
+            for (int x = x0; x <= x1; ++x, qx += 1.0f, c0 -= se0y, c1 -= se1y, c2 -= se2y) {
                 const bool inside = (c0 >= 0.0f && c1 >= 0.0f && c2 >= 0.0f);
                 const float d0 = SegDist2(qx, qy, p.x[0], p.y[0], e0x, e0y, inv0);
                 const float d1 = SegDist2(qx, qy, p.x[1], p.y[1], e1x, e1y, inv1);
                 const float d2 = SegDist2(qx, qy, p.x[2], p.y[2], e2x, e2y, inv2);
-                const float d = sqrtf(fminf(d0, fminf(d1, d2)));
+                const float min2 = fminf(d0, fminf(d1, d2));
+                if (min2 >= 0.25f) {
+                    if (inside) BlendOver(row[x], fullA, p.r, p.g, p.bl);
+                    continue;
+                }
+                const float d = sqrtf(min2);
                 const float cov = ClampF(0.5f - (inside ? -d : d), 0.0f, 1.0f);
                 const uint32_t a = (uint32_t)(cov * aScale + 0.5f);
                 if (a != 0u) BlendOver(row[x], a, p.r, p.g, p.bl);
@@ -5384,13 +5810,23 @@ void Engine::DrawCreature(int vix, int viy) {
     const float cullPad = 24.0f * sc;
     if (bx < -cullPad || by < -cullPad || bx > (float)m_canvasSize + cullPad || by > (float)m_canvasSize + cullPad) return;
     const float fx = m_crFaceS;
-    const float tilt = m_crTilt * (fx >= 0.0f ? 1.0f : -1.0f);
+    const float fxN = ClampF(fx, -1.0f, 1.0f);
+    const float tilt = m_crTilt * fxN;
     const float ct = cosf(tilt), st = sinf(tilt);
     const float flap = sinf(m_crPhase);
     const float cosFlap = cosf(m_crPhase);
     const float halfFlap = sinf(m_crPhase * 0.5f);
-    const bool perchedCalm = (m_crMode == CR_PERCH && Len(m_crW - m_crHome) < 8.0f * m_dpiScale);
-    const float bob = bird ? -1.1f * fabsf(flap) : (bee ? (perchedCalm ? 0.4f * flap : 0.9f * flap) : 1.6f * halfFlap);
+    float perchBlend = 0.0f;
+    if (m_crMode == CR_PERCH) {
+        const Vec2 pd = m_crW - m_crHome;
+        const float pd2 = pd.x * pd.x + pd.y * pd.y;
+        const float pMax = 15.0f * m_dpiScale;
+        if (pd2 < pMax * pMax) {
+            perchBlend = 1.0f - Smooth01((sqrtf(pd2) - 3.0f * m_dpiScale) / (12.0f * m_dpiScale));
+        }
+    }
+    const float bob = bird ? -0.95f * (0.5f + 0.5f * flap)
+                           : (bee ? LerpF(0.9f, 0.4f, perchBlend) * flap : 1.6f * halfFlap);
     auto at = [&](float lx, float ly, float& ox, float& oy) {
         const float mx = lx * fx * sc, my = (ly + bob) * sc;
         ox = bx + ct * mx - st * my;
@@ -5400,7 +5836,7 @@ void Engine::DrawCreature(int vix, int viy) {
         CrPart p;
         p.type = type;
         at(lx, ly, p.cx, p.cy);
-        p.rot = tilt + (fx >= 0.0f ? rotL : -rotL);
+        p.rot = tilt + rotL * fxN;
         p.a = fmaxf(a * sc, 0.2f);
         p.b = fmaxf(b * sc, 0.2f);
         p.r = c[0];
@@ -5445,11 +5881,12 @@ void Engine::DrawCreature(int vix, int viy) {
             const float jit = 0.28f * sinf(m_crT * 42.0f);
             fill(0, 2.7f, -1.7f, 0.0f, 2.3f, 2.3f, kWhite);
             fill(0, 3.0f + jit, -1.6f + 0.2f * cosf(m_crT * 37.0f), 0.0f, 1.1f, 1.1f, kEye);
-        } else if (m_crBlink > 0.25f) {
-            fill(1, 2.7f, -1.6f, 0.0f, 1.1f, 0.35f, kEye);
         } else {
-            fill(0, 2.7f, -1.7f, 0.0f, 1.25f, 1.25f, kEye);
-            fill(0, 3.15f, -2.15f, 0.0f, 0.48f, 0.48f, kWhite);
+            const float bk = Smooth01(m_crBlink);
+            fill(0, 2.7f, -1.7f + 0.15f * bk, 0.0f, LerpF(1.25f, 1.32f, bk), LerpF(1.25f, 0.26f, bk), kEye);
+            if (bk < 0.45f) {
+                fillA(0, 3.15f, -2.15f, 0.0f, 0.48f, 0.48f, kWhite, alpha * (1.0f - bk / 0.45f));
+            }
         }
         if (m_crAlertPop > 0.03f) {
             const float ap = MaxF(m_crAlertPop, 0.0f);
@@ -5464,7 +5901,7 @@ void Engine::DrawCreature(int vix, int viy) {
         static const uint8_t kEye[3] = {40, 36, 48}, kWhite[3] = {255, 255, 255}, kAlert[3] = {255, 80, 90};
         const uint8_t* body = kBeeBody[vi];
         const uint8_t* stripe = kBeeStripe[vi];
-        const float wAmp = perchedCalm ? 0.55f : 1.0f;
+        const float wAmp = LerpF(1.0f, 0.55f, perchBlend);
         const float bSq = 1.0f + 0.05f * flap * wAmp;
         tri(-6.0f, 0.2f, -9.6f, 0.6f, -6.0f, 1.5f, stripe);
         fillA(0, -0.8f, -3.8f, -0.65f + 0.48f * flap * wAmp, 4.1f, 2.2f, kWingC, alpha * 0.62f);
@@ -5473,11 +5910,12 @@ void Engine::DrawCreature(int vix, int viy) {
         fill(1, -2.4f, 0.0f, 1.5707963f, 3.6f, 0.85f, stripe);
         fill(1, 0.9f, 0.0f, 1.5707963f, 3.9f, 0.90f, stripe);
         fill(0, 2.3f, 1.5f, 0.0f, 1.3f, 1.0f, kBlush);
-        if (m_crBlink > 0.25f) {
-            fill(1, 3.5f, -1.0f, 0.0f, 1.05f, 0.32f, kEye);
-        } else {
-            fill(0, 3.5f, -1.0f, 0.0f, 1.15f, 1.15f, kEye);
-            fill(0, 3.9f, -1.4f, 0.0f, 0.44f, 0.44f, kWhite);
+        {
+            const float bk = Smooth01(m_crBlink);
+            fill(0, 3.5f, -1.0f + 0.12f * bk, 0.0f, LerpF(1.15f, 1.22f, bk), LerpF(1.15f, 0.25f, bk), kEye);
+            if (bk < 0.45f) {
+                fillA(0, 3.9f, -1.4f, 0.0f, 0.44f, 0.44f, kWhite, alpha * (1.0f - bk / 0.45f));
+            }
         }
         for (int side = -1; side <= 1; side += 2) {
             const float sd = (float)side;
@@ -5495,37 +5933,38 @@ void Engine::DrawCreature(int vix, int viy) {
         static const uint8_t kGlow[3][3] = {{255, 232, 102}, {196, 255, 112}, {255, 172, 78}};
         static const uint8_t kBodyC[3] = {66, 58, 88}, kWingC[3] = {255, 248, 200}, kWhite[3] = {255, 255, 255};
         const uint8_t* glow = kGlow[vi];
-        const float pulse = 0.72f + 0.25f * sinf(3.6f * m_crT);
-        // Push outer lantern halo directly into ExtraOrbs so DrawExtraOrbs renders it seamlessly.
+        const float breathS = sinf(3.6f * m_crT);
+        const float pulse = 0.72f + 0.19f * breathS + 0.07f * sinf(1.9f * m_crT + 0.8f);
         float bulbX = 0.0f, bulbY = 0.0f;
         at(-2.8f, 0.7f, bulbX, bulbY);
-        ExtraOrb halo;
-        halo.wx = bulbX - (float)half + (float)vix;
-        halo.wy = bulbY - (float)half + (float)viy;
-        halo.r = 3.2f * sc;
-        halo.glowR = (10.5f + 3.8f * sinf(3.6f * m_crT)) * sc;
-        halo.alpha = alpha * pulse * 0.85f;
-        halo.cr = glow[0]; halo.cg = glow[1]; halo.cb = glow[2];
-        halo.hiR = 255; halo.hiG = 255; halo.hiB = 228;
-        halo.style = 0;
-        // Render firefly halo immediately via direct draw so draw order stays clean even after DrawCanvasExtras.
-        {
-            const float cx = bulbX, cy = bulbY, bound = halo.glowR + 1.5f;
-            const int x0 = ClampI((int)floorf(cx - bound), 0, m_canvasSize - 1);
-            const int x1 = ClampI((int)ceilf(cx + bound), 0, m_canvasSize - 1);
-            const int y0 = ClampI((int)floorf(cy - bound), 0, m_canvasSize - 1);
-            const int y1 = ClampI((int)ceilf(cy + bound), 0, m_canvasSize - 1);
+        const float haloR = 3.2f * sc;
+        const float haloGlowR = (10.5f + 3.8f * breathS) * sc;
+        const float haloA = alpha * pulse * 0.85f;
+        const float bound = haloGlowR + 1.5f;
+        const int x0 = ClampI((int)floorf(bulbX - bound), 0, m_canvasSize - 1);
+        const int x1 = ClampI((int)ceilf(bulbX + bound), 0, m_canvasSize - 1);
+        const int y0 = ClampI((int)floorf(bulbY - bound), 0, m_canvasSize - 1);
+        const int y1 = ClampI((int)ceilf(bulbY + bound), 0, m_canvasSize - 1);
+        if (x1 >= x0 && y1 >= y0) {
             ExpandBox(m_dirtyBox, x0, y0, x1, y1);
-            const float invH = 1.0f / fmaxf(halo.glowR - halo.r, 0.5f);
+            const float invH = 1.0f / fmaxf(haloGlowR - haloR, 0.5f);
+            const float glowR2 = haloGlowR * haloGlowR;
+            const float r2 = haloR * haloR;
+            const float gScale = 0.42f * haloA * 255.0f;
             for (int y = y0; y <= y1; ++y) {
+                const float dy = (float)y + 0.5f - bulbY;
+                const float dy2 = dy * dy;
+                if (dy2 >= glowR2) continue;
+                const float hx = sqrtf(glowR2 - dy2);
+                const int rx0 = MaxI(x0, (int)ceilf(bulbX - hx - 0.5f));
+                const int rx1 = MinI(x1, (int)floorf(bulbX + hx - 0.5f));
                 uint32_t* row = m_bits + (size_t)y * (size_t)m_canvasSize;
-                const float dy = (float)y + 0.5f - cy;
-                for (int x = x0; x <= x1; ++x) {
-                    const float dx = (float)x + 0.5f - cx;
-                    const float d = sqrtf(dx * dx + dy * dy);
-                    if (d >= halo.glowR) continue;
-                    const float u = ClampF(1.0f - MaxF(d - halo.r, 0.0f) * invH, 0.0f, 1.0f);
-                    const uint32_t ga = (uint32_t)(u * u * 0.42f * halo.alpha * 255.0f + 0.5f);
+                for (int x = rx0; x <= rx1; ++x) {
+                    const float dx = (float)x + 0.5f - bulbX;
+                    const float d2 = dx * dx + dy2;
+                    if (d2 >= glowR2) continue;
+                    const float u = (d2 <= r2) ? 1.0f : ClampF(1.0f - (sqrtf(d2) - haloR) * invH, 0.0f, 1.0f);
+                    const uint32_t ga = (uint32_t)(u * u * gScale + 0.5f);
                     if (ga != 0u) BlendOver(row[x], ga, glow[0], glow[1], glow[2]);
                 }
             }
@@ -5545,10 +5984,10 @@ void Engine::DrawCreature(int vix, int viy) {
         static const uint8_t kBodyC[3] = {70, 60, 100}, kAlert[3] = {255, 80, 90};
         float flUp = 0.36f + 0.64f * (0.5f + 0.5f * cosFlap);
         float flLo = 0.40f + 0.60f * (0.5f + 0.5f * cosf(m_crPhase - 0.42f));
-        if (perchedCalm) {
+        if (perchBlend > 0.0f) {
             const float breath = 0.22f + 0.25f * (0.5f + 0.5f * sinf(1.8f * m_crT));
-            flUp = breath + 0.35f;
-            flLo = breath + 0.32f;
+            flUp = LerpF(flUp, breath + 0.35f, perchBlend);
+            flLo = LerpF(flLo, breath + 0.32f, perchBlend);
         }
         for (int side = -1; side <= 1; side += 2) {
             const float sd = (float)side;
@@ -5757,7 +6196,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             const float wA = Window(t, 0.15f, 1.45f, 0.40f), wB = Window(t, 1.75f, 3.05f, 0.40f);
             const Vec2 lookDir = m_actP0 * wA + m_actP1 * wB;
             const float lookLen = Len(lookDir);
-            const float perkWob = 0.09f * sinf(9.0f * (t - 0.35f)) * wA + 0.09f * sinf(9.0f * (t - 1.95f)) * wB;
+            const float perkWob = 0.09f * sinf(9.0f * (t - 0.15f)) * wA + 0.09f * sinf(9.0f * (t - 1.75f)) * wB;
             o.tgt = lookDir * (R * 0.32f);
             if (lookLen > 0.06f) {
                 o.rot = WrapPi(atan2f(lookDir.y, lookDir.x) - m_leverAngle) * Smooth01(lookLen) + perkWob;
@@ -5784,7 +6223,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 // Smooth asymmetric arc (snappy lift-off, floaty peak, brisk drop — never a stiff linear V).
                 const float arc = (u > 0.14f && u < 0.88f) ? powf(fmaxf(0.0f, sinf(kPi * airU)), 0.78f) : 0.0f;
                 const float hopH = ClampF(R * 0.34f, 14.0f * m_dpiScale, 38.0f * m_dpiScale) * hs[n];
-                o.tgt = Vec2{hopSg * R * 0.14f * Smooth01(airU) * (1.0f - 0.35f * (float)n),
+                o.tgt = Vec2{hopSg * R * 0.14f * Smooth01(airU) * (1.0f - Smooth01((u - 0.86f) / 0.14f)) * (1.0f - 0.35f * (float)n),
                              -hopH * arc + 4.0f * m_dpiScale * crouch};
                 o.scl = 1.0f - 0.10f * crouch + 0.05f * arc;
                 o.str = -0.18f * crouch + 0.14f * sinf(kPi * airU) * (u > 0.14f && u < 0.88f ? 1.0f : 0.0f);
@@ -5812,9 +6251,10 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             const float crouch = Window(t, 0.0f, 0.28f, 0.12f);
             const float airU = ClampF((t - 0.28f) / 1.05f, 0.0f, 1.0f);
             const float air = (t > 0.28f && t < 1.33f) ? powf(fmaxf(0.0f, sinf(kPi * airU)), 0.78f) : 0.0f;
-            o.tgt = Vec2{0.0f, -R * 0.34f * air + 5.0f * m_dpiScale * crouch};
-            o.scl = 1.0f - 0.15f * crouch + 0.07f * air;
-            o.str = -0.18f * crouch + 0.12f * air;
+            const float land = Window(t, 1.33f, 1.66f, 0.11f);
+            o.tgt = Vec2{0.0f, -R * 0.34f * air + 5.0f * m_dpiScale * crouch + 4.0f * m_dpiScale * land};
+            o.scl = 1.0f - 0.15f * crouch + 0.07f * air - 0.07f * land;
+            o.str = -0.18f * crouch + 0.12f * air - 0.16f * land;
             o.rot = sg * 2.0f * kPi * Smooth01(airU);
             o.wag = 0.55f * air + 0.45f * Window(t, 1.35f, 1.95f, 0.15f);
             o.wagHz = 6.0f;
@@ -5932,7 +6372,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 o.rotStiff = 22.0f;
                 o.faceMove = 1.0f;
             } else {
-                o.tgt = DirOf(a1) * (R * 0.12f * (1.0f - Smooth01((t - 2.32f) / 0.80f)));
+                o.tgt = DirOf(a3) * (R * 0.22f * (1.0f - Smooth01((t - 2.32f) / 0.80f)));
                 o.stiff = 1.6f;
                 o.rotStiff = 14.0f;
                 o.faceMove = 0.85f;
@@ -6003,7 +6443,8 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             } else if (t < tLand) {
                 const float u = (t - tLift) * (2.0f * kPi / 3.4f);
                 const float env = Smooth01((t - tLift) / 0.52f);
-                heading = atan2f(-cosf(u), 1.1f * cosf(2.0f * u));
+                const float pathHead = atan2f(-cosf(u), 1.1f * cosf(2.0f * u));
+                heading = -0.5f * kPi + WrapPi(pathHead - (-0.5f * kPi)) * env;
                 o.tgt = Vec2{0.55f * sinf(2.0f * u), -sinf(u)} * (R * 0.92f * env);
                 o.rot = WrapPi(heading - m_leverAngle);
                 o.rotStiff = 18.0f;
@@ -6155,8 +6596,8 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             o.tgt = Vec2{0.0f, R * 0.07f * fall - 3.0f * m_dpiScale * yawn};
             o.stiff = 0.9f;
             const float dream = Window(t, 5.2f, 6.2f, 0.22f) + Window(t, 8.0f, 8.9f, 0.22f);
-            o.wag = 0.52f * dream * fall;
-            o.wagHz = 3.6f;
+            o.wag = 0.52f * dream * fall + 0.22f * yawn;
+            o.wagHz = (yawn > dream) ? 2.2f : 3.6f;
             for (int i = 0; i < 4; ++i) {  // Z z Z z, drifting up sleepily
                 if (once(10 + i, t >= 2.8f + 1.5f * (float)i)) {
                     EmitParticle(virt + Vec2{12.0f * m_dpiScale, -10.0f * m_dpiScale}, Vec2{14.0f, -26.0f}, 5, 3.0f + 0.9f * (float)(i % 3), 2.3f, 120, 170, 255,
@@ -6232,15 +6673,16 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 const float bt = 0.80f + 0.56f * (float)i;
                 puff += Window(t, bt - 0.30f, bt, 0.14f);
             }
+            const float env = Smooth01(t / 0.40f) * (1.0f - Smooth01((t - 4.10f) / 0.50f));
             o.scl = 1.0f + 0.09f * ClampF(puff, 0.0f, 1.0f);
             o.str = -0.06f * ClampF(puff, 0.0f, 1.0f);
-            o.rot = 0.11f * sinf(2.3f * t) + 0.08f * ClampF(puff, 0.0f, 1.0f);
-            o.wag = 0.25f;
+            o.rot = (0.11f * sinf(2.3f * t) + 0.08f * ClampF(puff, 0.0f, 1.0f)) * env;
+            o.wag = 0.25f * env;
             o.wagHz = 2.6f;
             o.rotStiff = 8.5f;
             o.faceMove = 0.6f;
             o.wrapRot = true;
-            o.tgt = Vec2{sinf(1.2f * t), 0.45f * sinf(1.7f * t)} * (R * 0.13f);
+            o.tgt = Vec2{sinf(1.2f * t), 0.45f * sinf(1.7f * t)} * (R * 0.13f * env);
             for (int i = 0; i < 5; ++i) {
                 if (once(i, t >= 0.80f + 0.56f * (float)i)) {
                     Pop(0.08f, 1.8f);
@@ -6276,10 +6718,14 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 o.wagHz = 8.0f;
             } else if (t < 3.45f) {
                 const float u = ClampF((t - 1.05f) / 2.40f, 0.0f, 1.0f);
-                const float rad = R * 0.24f * Window(t, 1.00f, 3.45f, 0.30f);
+                const float spinIn = Smooth01((t - 1.05f) / 0.18f);
+                const float rad = R * 0.24f * Window(t, 1.00f, 3.15f, 0.30f);
                 const float ang = m_actAng + sg * (2.6f * u + 9.5f * u * u * (1.2f - 0.35f * u));
                 o.tgt = DirOf(ang) * rad;
-                o.rot = sg * 4.0f * kPi * Smooth01(u) + 0.25f * sinf(18.0f * t);
+                o.scl = LerpF(0.88f, 1.0f, spinIn);
+                o.str = LerpF(-0.14f, 0.0f, spinIn);
+                o.rot = sg * (0.95f + (4.0f * kPi - 0.95f) * Smooth01(u)) +
+                        0.25f * sinf(18.0f * t) * Window(t, 1.10f, 3.25f, 0.20f);
                 o.wag = 1.0f;
                 o.wagHz = 11.0f;
                 o.stiff = 4.2f;
@@ -6293,7 +6739,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 const float tt = t - 3.45f;
                 const float wEnv = expf(-tt / 0.55f);
                 o.jolt = 0.16f * sinf(2.0f * kPi * 3.6f * tt) * wEnv;
-                o.wag = 0.35f * wEnv;
+                o.wag = 0.85f * wEnv;
                 o.wagHz = 4.0f;
                 o.wrapRot = true;
                 o.rotStiff = 10.0f;
@@ -6323,10 +6769,12 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 if (once(0, t >= 0.15f)) Pop(0.08f, 2.2f);
             } else if (t < 4.75f) {
                 static const uint8_t kOrbC[3][3] = {{255, 158, 188}, {255, 228, 122}, {128, 236, 204}};
+                const float outA = 1.0f - Smooth01((t - 4.48f) / 0.27f);
+                const float inRamp = Smooth01((t - 0.60f) / 0.16f);
                 for (int i = 0; i < 3; ++i) {
                     const float spawnT = 0.60f + (float)i * 0.18f;
                     if (t < spawnT) continue;
-                    const float popIn = EaseOutBackSoft((t - spawnT) / 0.16f, 1.8f);
+                    const float popIn = EaseOutBackSoft((t - spawnT) / 0.16f, 1.8f) * (0.25f + 0.75f * outA);
                     const float phase = t - 0.60f + (float)i * 0.42f;
                     const float cycle = floorf(phase / 1.26f);
                     const float u = (phase - cycle * 1.26f) / 1.26f;
@@ -6334,20 +6782,21 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                     const float ox = LerpF(-side, side, Smooth01(u)) * 28.0f * ds;
                     const float oy = -18.0f * ds - 44.0f * ds * powf(fmaxf(0.0f, sinf(kPi * u)), 0.85f);
                     ExtraOrb ob;
-                    ob.wx = real.x + ox;
-                    ob.wy = real.y + oy;
+                    ob.wx = LerpF(virt.x, real.x + ox, outA);
+                    ob.wy = LerpF(virt.y, real.y + oy, outA);
                     ob.r = 4.6f * ds * popIn;
                     ob.glowR = 11.5f * ds * popIn;
-                    ob.alpha = ClampF((t - spawnT) / 0.10f, 0.0f, 1.0f);
+                    ob.alpha = ClampF((t - spawnT) / 0.10f, 0.0f, 1.0f) * outA;
                     ob.cr = kOrbC[i][0]; ob.cg = kOrbC[i][1]; ob.cb = kOrbC[i][2];
                     ob.hiR = 255; ob.hiG = 255; ob.hiB = 240;
                     PushOrb(ob);
                     if (once(1 + i, true)) Pop(0.05f, 1.4f);
                 }
                 const float sway = sinf(2.0f * kPi * (t - 0.60f) / 0.84f);
-                o.tgt = Vec2{0.45f * sway * R * 0.30f, -3.0f * ds * fabsf(sway)};
-                o.rot = 0.20f * sway;
-                o.scl = 1.0f + 0.05f * sinf(2.0f * kPi * t / 0.42f);
+                const float bounce = 0.5f - 0.5f * cosf(4.0f * kPi * (t - 0.60f) / 0.84f);
+                o.tgt = Vec2{0.45f * sway * R * 0.30f, -3.5f * ds * bounce} * inRamp;
+                o.rot = 0.20f * sway * inRamp;
+                o.scl = 1.0f + 0.05f * sinf(2.0f * kPi * t / 0.42f) * inRamp;
                 o.wag = 0.48f;
                 o.wagHz = 4.2f;
                 o.stiff = 2.2f;
@@ -6387,7 +6836,6 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             const Vec2 pudOff = ClampAntic((int)real.x, (int)real.y, Vec2{sg * R * 0.74f, R * 0.30f});
             const Vec2 puddle = real + pudOff;
             const float env = Smooth01(t / 0.42f) * (1.0f - Smooth01((t - 7.05f) / 0.70f));
-            const float gravSign = (pudOff.x >= 0.0f) ? 1.0f : -1.0f;  // keeps line sag drooping downward left or right
 
             // Living water spot: calm outer ring + drifting surface glint orb.
             ExtraArc pud;
@@ -6481,13 +6929,15 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 }
             } else if (t < 3.10f) {  // plop splash, damped physical spring-bob & cozy angler sway
                 const float dtP = t - 1.66f;
-                const float plopDip = 9.0f * ds * expf(-4.8f * dtP) * cosf(14.5f * dtP);
-                const float bobDriftX = 3.2f * ds * expf(-2.6f * dtP) * sinf(8.5f * dtP) + 2.2f * ds * sinf(1.8f * t);
-                const float bobWaveY = 2.1f * ds * sinf(2.6f * t);
+                const float plopDip = 10.5f * ds * expf(-4.5f * dtP) * sinf(13.5f * dtP);
+                const float plopFade = Smooth01(dtP / 0.16f);
+                const float waveFade = Smooth01(dtP / 0.10f);
+                const float bobDriftX = 3.2f * ds * expf(-2.6f * dtP) * sinf(8.5f * dtP) + 2.2f * ds * sinf(1.8f * t) * waveFade;
+                const float bobWaveY = 2.1f * ds * sinf(2.6f * t) * waveFade;
                 bobPos = puddle + Vec2{bobDriftX, bobWaveY + plopDip};
                 showBob = true;
                 lineAlpha = 0.86f;
-                lineSag = (10.5f + 2.0f * sinf(2.6f * t) - 0.35f * plopDip / fmaxf(ds, 0.5f)) * ds;
+                lineSag = (LerpF(3.0f, 10.5f, plopFade) + 2.0f * sinf(2.6f * t) * plopFade - 0.30f * plopDip / fmaxf(ds, 0.5f)) * ds;
                 // Gentle living angler sway (never frozen on one spot).
                 const float sway = sinf(2.2f * dtP);
                 o.tgt = stance + Vec2{sg * 3.5f * ds * sway, -3.5f * ds * BreathWave(1.9f * dtP)};
@@ -6565,8 +7015,11 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             } else if (t < 5.95f) {  // dramatic yank + high parabolic leaping bobber & sparkling catch!
                 const float u = ClampF((t - 4.92f) / 1.03f, 0.0f, 1.0f);
                 const float pullEnv = Window(t, 4.92f, 5.72f, 0.14f);
-                o.tgt = Vec2{-sg * R * 0.34f, -R * 0.26f} * pullEnv;
+                const float biteCarry = 1.0f - Smooth01((t - 4.92f) / 0.12f);
+                const Vec2 biteEnd = stance + Vec2{-sg * 10.0f * ds, 3.0f * ds};
+                o.tgt = biteEnd * biteCarry + Vec2{-sg * R * 0.34f, -R * 0.26f} * pullEnv;
                 o.rot = -sg * 0.68f * pullEnv;
+                o.scl = 1.0f + 0.09f * pullEnv;
                 o.str = 0.14f * Window(t, 4.92f, 5.28f, 0.10f);
                 o.wag = 0.85f * pullEnv;
                 o.wagHz = 7.4f;
@@ -6597,6 +7050,9 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                     PushOrb(catchOrb);
                 }
 
+                if (t < 4.96f) {
+                    pushRipple(puddle.x, puddle.y, (0.30f + (t - 4.92f)) / 0.34f, 4.0f, 29.0f, 1.6f, 0.78f, 200, 242, 255);
+                }
                 pushRipple(puddle.x, puddle.y, (t - 4.92f) / 0.70f, 5.0f, 34.0f, 1.8f, 0.82f, 200, 242, 255);
                 pushRipple(puddle.x, puddle.y, (t - 5.06f) / 0.68f, 3.0f, 26.0f, 1.3f, 0.62f, 140, 224, 255);
 
@@ -6628,10 +7084,14 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             } else {  // joyful double-hop celebration, happy wag & musical note!
                 const float ct = t - 5.95f;
                 const float settle = Smooth01(ct / 1.55f);
-                const float hop = (ct < 0.85f) ? fabsf(sinf(kPi * ct / 0.425f)) * (1.0f - 0.42f * (ct / 0.85f)) : 0.0f;
-                o.tgt = Vec2{0.0f, -11.0f * ds * hop};
+                const float h1 = (ct < 0.44f) ? powf(fmaxf(0.0f, sinf(kPi * (ct / 0.44f))), 0.78f) : 0.0f;
+                const float h2 = (ct >= 0.44f && ct < 0.88f) ? 0.62f * powf(fmaxf(0.0f, sinf(kPi * ((ct - 0.44f) / 0.44f))), 0.78f) : 0.0f;
+                const float hop = h1 + h2;
+                const float landDip = Window(ct, 0.40f, 0.50f, 0.04f) + 0.6f * Window(ct, 0.84f, 0.96f, 0.05f);
+                o.tgt = Vec2{0.0f, -11.0f * ds * hop + 2.0f * ds * landDip};
                 o.rot = 0.22f * sinf(9.0f * ct) * (1.0f - settle);
-                o.scl = 1.0f + 0.07f * hop;
+                o.scl = 1.0f + 0.07f * hop - 0.04f * landDip;
+                o.str = 0.12f * hop - 0.09f * landDip;
                 o.wag = 0.72f * (1.0f - settle);
                 o.wagHz = 6.0f;
                 o.stiff = 2.8f;
@@ -6647,7 +7107,8 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             if (lineAlpha > 0.01f) {
                 ExtraSeg ln;
                 ln.x0 = virt.x; ln.y0 = virt.y; ln.x1 = bobPos.x; ln.y1 = bobPos.y;
-                ln.sag = gravSign * lineSag;
+                const float curGrav = ClampF((bobPos.x - virt.x) / (14.0f * ds), -1.0f, 1.0f);
+                ln.sag = curGrav * lineSag;
                 ln.thick = 1.15f * ds; ln.alpha = lineAlpha;
                 ln.cr = 206; ln.cg = 230; ln.cb = 255;
                 ln.pinTip = true;  // glued 100% to post-spring rendered cursor tip
@@ -6671,25 +7132,28 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 const int stepIdx = MinI((int)floorf(t / T), 3);
                 const float stepU = ClampF((t - (float)stepIdx * T) / T, 0.0f, 1.0f);
                 const float baseX = LerpF(-sg * R * 0.45f, sg * R * 0.45f, ((float)stepIdx + Smooth01(stepU)) / 4.0f);
+                const float lookBack = Window(t, 1.35f, 1.85f, 0.14f);
                 o.tgt = Vec2{baseX, -5.0f * ds * sinf(kPi * stepU)};
                 o.scl = 0.84f;
                 o.str = -0.10f;
-                o.rot = sg * ((stepIdx & 1) ? -0.22f : 0.28f);
-                if (t >= 1.35f && t < 1.85f) o.rot = -sg * 0.55f;
+                o.rot = LerpF(sg * ((stepIdx & 1) ? -0.22f : 0.28f), -sg * 0.55f, lookBack);
                 o.wag = 0.22f;
                 o.stiff = 2.2f;
                 o.wrapRot = true;
                 if (once(0, t >= 1.45f)) Pop(0.05f, 1.4f);
             } else if (t < 3.45f) {
-                o.tgt = Vec2{sg * R * 0.45f, 4.0f * ds};
-                o.scl = 0.78f;
-                o.str = -0.20f;
-                o.wag = 0.90f;
+                const float cr = Smooth01((t - 2.85f) / 0.18f);
+                o.tgt = Vec2{sg * R * 0.45f, 4.0f * ds * cr};
+                o.scl = LerpF(0.84f, 0.78f, cr);
+                o.str = LerpF(-0.10f, -0.20f, cr);
+                o.wag = LerpF(0.22f, 0.90f, cr);
                 o.wagHz = 10.5f;
             } else if (t < 4.15f) {
-                const float u = Window(t, 3.45f, 4.10f, 0.14f);
-                o.tgt = Vec2{sg * R * 0.35f * (1.0f - Smooth01((t - 3.45f) / 0.70f)), -R * 0.36f * u};
-                o.scl = 1.0f + 0.24f * u;
+                const float u = Window(t, 3.45f, 3.96f, 0.14f);
+                const float cOut = 1.0f - Smooth01((t - 3.45f) / 0.18f);
+                o.tgt = Vec2{sg * R * 0.45f * (1.0f - Smooth01((t - 3.45f) / 0.70f)), -R * 0.36f * u + 4.0f * ds * cOut};
+                o.scl = LerpF(1.0f, 0.78f, cOut) + 0.24f * u;
+                o.str = -0.20f * cOut + 0.16f * u;
                 o.rot = sg * 0.35f * u;
                 o.stiff = 5.2f;
                 o.wag = 0.75f;
@@ -6702,26 +7166,38 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             } else {
                 const float tt = t - 4.15f;
                 const float e = 1.0f - Smooth01(tt / 0.85f);
-                o.tgt = Vec2{0.0f, -6.0f * ds * fabsf(sinf(2.0f * kPi * 2.2f * tt)) * e};
+                o.tgt = Vec2{0.0f, -6.0f * ds * (0.5f - 0.5f * cosf(2.0f * kPi * 2.8f * tt)) * e};
                 o.wag = 0.60f * e;
                 o.wagHz = 6.0f;
                 o.wrapRot = true;
             }
             break;
         }
-        case 21: {  // yo-yo / bungee drop on an elastic pink cord
+        case 21: {  // yo-yo / bungee drop on an elastic pink cord (pinTip locked!)
             const float ds = m_dpiScale;
             const Vec2 real = virt - m_aOff;
             const Vec2 anchor = real + ClampAntic((int)real.x, (int)real.y, Vec2{0.0f, -R * 0.25f});
             const float cordAlpha = Smooth01(t / 0.35f) * (1.0f - Smooth01((t - 3.85f) / 0.45f));
             if (cordAlpha > 0.01f) {
                 ExtraSeg cord;
-                cord.x0 = anchor.x; cord.y0 = anchor.y;
-                cord.x1 = virt.x; cord.y1 = virt.y;
-                cord.sag = (t < 0.65f) ? 6.0f * ds : 0.0f;
+                cord.x0 = virt.x; cord.y0 = virt.y;
+                cord.x1 = anchor.x; cord.y1 = anchor.y;
+                const float slack = (1.0f - Smooth01((t - 0.48f) / 0.20f)) +
+                                    0.55f * Smooth01((t - 3.45f) / 0.35f) * (1.0f - Smooth01((t - 4.05f) / 0.35f));
+                cord.sag = sg * 6.5f * ds * slack;
                 cord.thick = 1.35f * ds; cord.alpha = cordAlpha;
                 cord.cr = 255; cord.cg = 150; cord.cb = 180;
+                cord.pinTip = true;
                 PushSeg(cord);
+
+                ExtraOrb pin;
+                pin.wx = anchor.x; pin.wy = anchor.y;
+                pin.r = 2.6f * ds; pin.glowR = 6.0f * ds;
+                pin.alpha = cordAlpha;
+                pin.cr = 255; pin.cg = 150; pin.cb = 180;
+                pin.hiR = 255; pin.hiG = 248; pin.hiB = 250;
+                pin.style = 0;
+                PushOrb(pin);
             }
             if (t < 0.65f) {
                 o.tgt = anchor - real;
@@ -6731,10 +7207,13 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 o.wrapRot = true;
             } else if (t < 3.45f) {
                 const float u = t - 0.65f;
+                const float dropOut = 1.0f - Smooth01(u / 0.18f);
                 const float drop = MaxF(0.0f, R * 1.15f * (1.0f - expf(-u * 1.15f) * cosf(2.0f * kPi * 1.18f * u))) *
-                                   Window(t, 0.65f, 3.45f, 0.22f);
+                                   Window(t, 0.65f, 3.23f, 0.22f);
                 o.tgt = (anchor - real) + Vec2{0.0f, drop};
-                o.str = 0.26f * fabsf(sinf(2.0f * kPi * 1.18f * u)) * expf(-u * 0.8f);
+                o.rot = sg * 0.55f * dropOut;
+                o.scl = LerpF(1.0f, 0.95f, dropOut);
+                o.str = 0.24f * (-cosf(4.0f * kPi * 1.18f * u)) * Smooth01(u / 0.12f) * expf(-u * 0.72f);
                 o.stiff = 3.8f;
                 o.wag = 0.42f * expf(-u * 0.5f);
                 o.wagHz = 6.0f;
@@ -6756,33 +7235,23 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             break;
         }
         case 22: {  // proud royal bow with sweeping flourish
-            if (t < 0.65f) {
-                const float k = Smooth01(t / 0.45f);
-                o.tgt = Vec2{0.0f, -R * 0.16f * k};
-                o.scl = 1.0f + 0.12f * k;
-                o.str = 0.16f * k;
-                o.wrapRot = true;
-                if (once(0, t >= 0.15f)) Pop(0.08f, 2.2f);
-            } else if (t < 2.25f) {
-                const float b = Window(t, 0.75f, 2.15f, 0.38f);
-                o.tgt = Vec2{-sg * R * 0.18f * b, R * 0.14f * b};
-                o.rot = sg * 0.88f * b;
-                o.str = -0.10f * b;
-                o.wag = 0.48f * b;
-                o.wagHz = 3.0f;
-                o.wrapRot = true;
-                if (once(1, t >= 1.25f)) m_fxTail |= 64;
-            } else {
-                const float r = Window(t, 2.25f, 3.05f, 0.25f);
-                o.tgt = Vec2{0.0f, -6.0f * m_dpiScale * r};
-                o.wag = 0.35f * r;
-                o.wrapRot = true;
-                if (once(2, t >= 2.35f)) {
-                    Pop(0.12f, 2.8f);
-                    EmitParticle(virt + Vec2{6.0f * m_dpiScale, -10.0f * m_dpiScale}, Vec2{sg * 18.0f, -62.0f}, 6, 4.4f, 1.05f,
-                                 255, 214, 64, 0.0f, 25.0f, 1.0f, 10.0f);
-                    if (spk) SpawnSparklesPal(virt, 5, 0.90f, true, kPalPastel, 5);
-                }
+            const float puff = Window(t, 0.0f, 0.72f, 0.30f);
+            const float bow  = Window(t, 0.65f, 2.20f, 0.40f);
+            const float rise = Window(t, 2.22f, 3.05f, 0.25f);
+            o.tgt = Vec2{-sg * R * 0.18f * bow, -R * 0.16f * puff + R * 0.14f * bow - 6.0f * m_dpiScale * rise};
+            o.scl = 1.0f + 0.12f * puff + 0.04f * rise;
+            o.str = 0.16f * puff - 0.10f * bow;
+            o.rot = sg * 0.88f * bow;
+            o.wag = 0.48f * bow + 0.35f * rise;
+            o.wagHz = 3.0f;
+            o.wrapRot = true;
+            if (once(0, t >= 0.15f)) Pop(0.08f, 2.2f);
+            if (once(1, t >= 1.25f)) m_fxTail |= 64;
+            if (once(2, t >= 2.35f)) {
+                Pop(0.12f, 2.8f);
+                EmitParticle(virt + Vec2{6.0f * m_dpiScale, -10.0f * m_dpiScale}, Vec2{sg * 18.0f, -62.0f}, 6, 4.4f, 1.05f,
+                             255, 214, 64, 0.0f, 25.0f, 1.0f, 10.0f);
+                if (spk) SpawnSparklesPal(virt, 5, 0.90f, true, kPalPastel, 5);
             }
             break;
         }
@@ -6791,32 +7260,42 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             const Vec2 real = virt - m_aOff;
             const Vec2 pad = real + ClampAntic((int)real.x, (int)real.y, Vec2{0.0f, R * 0.26f});
             const float padEnv = Smooth01(t / 0.25f) * (1.0f - Smooth01((t - 4.45f) / 0.65f));
+            const float f1 = (t >= 1.25f && t < 1.65f) ? expf(-(t - 1.25f) * 8.0f) * sinf(24.0f * (t - 1.25f)) : 0.0f;
+            const float f2 = (t >= 2.45f && t < 2.85f) ? expf(-(t - 2.45f) * 8.0f) * sinf(24.0f * (t - 2.45f)) : 0.0f;
+            const float f3 = (t >= 4.15f && t < 4.70f) ? expf(-(t - 4.15f) * 6.5f) * sinf(22.0f * (t - 4.15f)) : 0.0f;
+            const float flex = 0.7f * f1 + 1.0f * f2 + 1.25f * f3;
             ExtraArc ring;
-            ring.wx = pad.x; ring.wy = pad.y;
-            ring.r = 22.0f * ds; ring.thick = 2.0f * ds; ring.glowW = 3.0f * ds;
+            ring.wx = pad.x; ring.wy = pad.y + 4.5f * ds * flex;
+            ring.r = (22.0f + 4.0f * flex) * ds; ring.thick = 2.0f * ds; ring.glowW = 3.0f * ds;
             ring.alpha = 0.62f * padEnv;
             ring.cr = 128; ring.cg = 236; ring.cb = 204;
             PushArc(ring);
 
             const Vec2 padRel = pad - real;
-            if (t >= 0.25f && t < 1.25f) {
+            if (t < 0.25f) {
+                const float eu = ClampF(t / 0.25f, 0.0f, 1.0f);
+                o.tgt = padRel * Smooth01(eu) + Vec2{0.0f, -6.0f * ds * sinf(kPi * eu)};
+                o.stiff = 3.0f;
+            } else if (t < 1.25f) {
                 const float u = ClampF((t - 0.25f) / 1.00f, 0.0f, 1.0f);
                 o.tgt = padRel + Vec2{0.0f, -R * 0.42f * powf(fmaxf(0.0f, sinf(kPi * u)), 0.78f)};
                 o.str = 0.14f * sinf(kPi * u);
                 o.stiff = 3.4f;
-            } else if (t >= 1.25f && t < 2.45f) {
+            } else if (t < 2.45f) {
                 if (once(0, true)) Squash({0.0f, 1.0f}, 3.2f);
                 const float u = ClampF((t - 1.25f) / 1.20f, 0.0f, 1.0f);
                 o.tgt = padRel + Vec2{0.0f, -R * 0.76f * powf(fmaxf(0.0f, sinf(kPi * u)), 0.78f)};
                 o.rot = sg * 2.0f * kPi * Smooth01(u);
+                o.rotStiff = 16.0f;
                 o.wrapRot = false;
                 o.stiff = 3.8f;
                 o.wag = 0.55f;
-            } else if (t >= 2.45f && t < 4.15f) {
+            } else if (t < 4.15f) {
                 if (once(1, true)) { Squash({0.0f, 1.0f}, 3.6f); m_fxTail |= 64; }
                 const float u = ClampF((t - 2.45f) / 1.70f, 0.0f, 1.0f);
                 o.tgt = padRel + Vec2{0.0f, -R * 1.18f * powf(fmaxf(0.0f, sinf(kPi * u)), 0.78f)};
-                o.rot = sg * 4.0f * kPi * Smooth01(u);
+                o.rot = sg * (2.0f * kPi + 4.0f * kPi * Smooth01(u));
+                o.rotStiff = 18.0f;
                 o.wrapRot = false;
                 o.stiff = 4.2f;
                 o.wag = 0.75f;
@@ -6826,7 +7305,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                                  255, 214, 64, 0.0f, 20.0f, 1.0f, 10.0f);
                     if (spk) SpawnSparklesPal(virt, 5, 0.90f, true, kPalParty, 6);
                 }
-            } else if (t >= 4.15f) {
+            } else {
                 const float e = 1.0f - Smooth01((t - 4.15f) / 1.05f);
                 o.tgt = padRel * e;
                 o.wag = 0.85f * e;
@@ -6858,8 +7337,9 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 const float lx = sinf(phi) * 1.15f * R * 0.92f;
                 const float ly = -sinf(2.0f * phi) * 0.52f * R * 0.92f;
                 const float ca = m_actP0.x, sa = m_actP0.y;
-                o.tgt = Vec2{ca * lx - sa * ly, sa * lx + ca * ly};
-                o.rot = sg * 6.0f * kPi * u;
+                const float carry = 1.0f - Smooth01(u * 6.0f);
+                o.tgt = Vec2{ca * lx - sa * ly, sa * lx + ca * ly} + m_actP0 * (-R * 0.28f * carry);
+                o.rot = -sg * 0.65f * (1.0f - Smooth01(u * 4.5f)) + sg * 6.0f * kPi * u;
                 o.wrapRot = false;
                 o.stiff = 4.6f;
                 o.rotStiff = 20.0f;
@@ -6895,16 +7375,24 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                     m_fxTail |= 32;
                 }
             } else if (t < 2.05f) {
+                if (once(0, true)) {
+                    m_actP1 = virt;
+                    Pop(0.06f, 2.0f);
+                    Squash({0.0f, 1.0f}, -1.8f);
+                }
                 const float u = ClampF((t - 1.25f) / 0.80f, 0.0f, 1.0f);
                 const float eu = EaseOutCubic(u);
-                const Vec2 shPos = Vec2{LerpF(real.x, burstPt.x, eu), LerpF(real.y, burstPt.y, eu)};
+                const float apex = Smooth01((u - 0.85f) / 0.15f);
+                const Vec2 shPos = Vec2{LerpF(m_actP1.x, burstPt.x, eu) + sg * 12.0f * ds * sinf(kPi * eu),
+                                        LerpF(m_actP1.y, burstPt.y, eu)};
                 ExtraOrb shell;
                 shell.wx = shPos.x; shell.wy = shPos.y;
-                shell.r = 4.2f * ds; shell.glowR = 10.5f * ds; shell.alpha = 1.0f;
+                shell.r = 4.2f * ds * LerpF(1.0f, 0.65f, apex);
+                shell.glowR = 10.5f * ds * (1.0f + 0.25f * apex);
+                shell.alpha = 1.0f;
                 shell.cr = 255; shell.cg = 214; shell.cb = 110;
                 shell.hiR = 255; shell.hiG = 252; shell.hiB = 232;
                 PushOrb(shell);
-                if (once(0, true)) Pop(0.08f, 2.2f);
                 if (t >= m_fxT[1]) {
                     m_fxT[1] = t + 0.04f;
                     EmitParticle(shPos, Vec2{(Rand01() - 0.5f) * 26.0f, 32.0f}, 8, 2.4f, 0.36f,
@@ -6940,7 +7428,8 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                     PushArc(flash);
                 }
                 const float awe = 1.0f - Smooth01((t - 2.35f) / 2.2f);
-                o.tgt = Vec2{-sg * R * 0.42f * awe, R * 0.14f * awe - 6.0f * ds * fabsf(sinf(5.0f * (t - 2.05f))) * awe};
+                const float aweHop = 0.5f - 0.5f * cosf(2.0f * kPi * 1.6f * (t - 2.05f));
+                o.tgt = Vec2{-sg * R * 0.42f * awe, R * 0.14f * awe - 6.0f * ds * aweHop * awe};
                 o.rot = -sg * 0.35f * awe;
                 o.wag = 0.72f * awe;
                 o.wagHz = 5.2f;
@@ -6980,9 +7469,11 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 o.wagHz = 5.0f;
                 o.wrapRot = true;
                 // Glowing wand tip orb right at cursor tip.
+                const float tipEnv = Window(t, 0.45f, 3.67f, 0.18f);
+                const float tipSc = 0.55f + 0.45f * Smooth01(tipEnv);
                 ExtraOrb tip;
                 tip.wx = virt.x; tip.wy = virt.y;
-                tip.r = 3.0f * ds; tip.glowR = 9.5f * ds; tip.alpha = 0.92f;
+                tip.r = 3.0f * ds * tipSc; tip.glowR = 9.5f * ds * tipSc; tip.alpha = 0.92f * tipEnv;
                 tip.cr = isHeart ? 255 : 128; tip.cg = isHeart ? 132 : 228; tip.cb = isHeart ? 178 : 255;
                 tip.hiR = 255; tip.hiG = 252; tip.hiB = 240;
                 PushOrb(tip);
@@ -6992,15 +7483,23 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                     m_fxTipKind = isHeart ? 1 : 2;
                 }
             } else {
+                const Vec2 endPt = evalPt(1.0f);
+                const Vec2 admire = Vec2{-sg * R * 0.30f, R * 0.18f};
                 const float e = Smooth01((t - 3.85f) / 0.60f);
-                o.tgt = Vec2{-sg * R * 0.30f * e, R * 0.18f * e} * (1.0f - Smooth01((t - 5.30f) / 0.70f));
-                o.rot = -sg * 0.24f * e;
-                o.wag = 0.35f * e;
+                const float ret = 1.0f - Smooth01((t - 5.30f) / 0.70f);
+                o.tgt = Vec2{LerpF(endPt.x, admire.x, e), LerpF(endPt.y, admire.y, e)} * ret;
+                o.rot = -sg * 0.24f * e * ret;
+                o.wag = 0.35f * e * ret;
                 o.wrapRot = true;
                 if (once(1, t >= 4.30f)) {
                     Pop(0.10f, 2.4f);
-                    EmitParticle(real + centerOff, Vec2{0.0f, -26.0f}, 4, 4.6f, 1.45f,
-                                 255, 118, 154, 0.0f, -10.0f, 0.9f, 8.0f);
+                    if (isHeart) {
+                        EmitParticle(real + centerOff, Vec2{0.0f, -26.0f}, 4, 4.6f, 1.45f,
+                                     255, 118, 154, 0.0f, -10.0f, 0.9f, 8.0f);
+                    } else {
+                        EmitParticle(real + centerOff, Vec2{0.0f, -26.0f}, 1, 5.0f, 1.35f,
+                                     128, 228, 255, 3.0f, -10.0f, 0.9f, 8.0f);
+                    }
                 }
             }
             break;
@@ -7018,12 +7517,12 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 o.wrapRot = true;
                 if (once(0, t >= 1.15f)) Squash({1.0f, 0.0f}, 1.4f);
             } else if (t < 2.45f) {
-                const float pull = Window(t, 1.35f, 1.54f, 0.08f);
+                const float pull = Window(t, 1.40f, 1.54f, 0.07f);
                 const float slam = Smooth01((t - 1.54f) / 0.06f);
                 const float slide = Smooth01((t - 1.60f) / 0.85f);
                 o.tgt = Vec2{wallX - sg * 14.0f * ds * pull + 1.2f * ds * sinf(38.0f * t) * Window(t, 1.65f, 2.40f, 0.10f),
                              14.0f * ds * slide};
-                o.str = -0.22f * slam;
+                o.str = 0.24f * slam;
                 o.stiff = 5.0f;
                 if (once(1, t >= 1.56f)) {
                     Squash({1.0f, 0.0f}, 4.8f);
@@ -7041,7 +7540,8 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                     ExtraArc bonkR;
                     bonkR.wx = real.x + wallX; bonkR.wy = real.y;
                     bonkR.r = LerpF(4.0f, 24.0f, EaseOutCubic(ru)) * ds;
-                    bonkR.thick = 1.8f * ds; bonkR.alpha = 1.0f - Smooth01(ru);
+                    bonkR.thick = 1.8f * ds; bonkR.glowW = 2.2f * ds * (1.0f - ru);
+                    bonkR.alpha = 1.0f - Smooth01(ru);
                     bonkR.cr = 255; bonkR.cg = 228; bonkR.cb = 132;
                     PushArc(bonkR);
                 }
@@ -7049,6 +7549,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 const float tt = t - 2.45f;
                 const float e = 1.0f - Smooth01(tt / 1.4f);
                 o.tgt = Vec2{wallX * e, 14.0f * ds * e};
+                o.str = 0.24f * e;
                 o.jolt = 0.16f * sinf(2.0f * kPi * 4.5f * tt) * expf(-tt / 0.45f);
                 o.wrapRot = true;
                 if (once(2, t >= 2.50f)) Pop(0.12f, 2.8f);
@@ -7072,9 +7573,11 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                         o.rot = ClampF(WrapPi(atan2f(toC.y, toC.x) - m_leverAngle), -0.45f, 0.45f) * 0.40f;
                     }
                 }
+                o.tgt = Vec2{0.0f, 2.5f * ds * Window(t, 1.35f, 1.85f, 0.20f)};
                 o.wrapRot = true;
             } else if (t < 5.90f) {
                 o.rot = 0.05f * sinf(1.4f * t);
+                o.scl = 1.0f + 0.025f * BreathWave(2.0f * t);
                 o.wag = 0.22f;
                 o.wagHz = 2.0f;
                 o.wrapRot = true;
@@ -7085,7 +7588,8 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             } else {
                 const float e = 1.0f - Smooth01((t - 5.90f) / 1.4f);
                 o.tgt = Vec2{0.0f, -8.0f * ds * Window(t, 5.95f, 6.45f, 0.16f)};
-                o.wag = 0.65f * e;
+                o.rot = 0.05f * sinf(1.4f * t) * e;
+                o.wag = LerpF(0.22f, 0.65f, Smooth01((t - 5.90f) / 0.16f)) * e;
                 o.wagHz = 5.5f;
                 o.wrapRot = true;
                 if (once(5, true)) {
@@ -7109,7 +7613,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 const Vec2 toC = m_crW - virt;
                 const float dC = Len(toC);
                 if (dC > 1.0f) {
-                    o.rot = WrapPi(atan2f(toC.y, toC.x) - m_leverAngle);
+                    o.rot = WrapPi(atan2f(toC.y, toC.x) - m_leverAngle) * (1.0f - Smooth01((t - 5.60f) / 0.85f));
                     const float boop = Window(t, 1.85f, 2.20f, 0.12f) + Window(t, 3.25f, 3.60f, 0.12f) +
                                        Window(t, 4.45f, 4.80f, 0.12f);
                     o.tgt = (toC * (1.0f / dC)) * (R * 0.22f * boop);
@@ -7373,6 +7877,8 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             m_appearSign = -m_appearSign;
             m_popX = -0.34f;
             m_popV = 6.2f;
+            m_morphAxis = {0.0f, 1.0f};
+            m_morphV = ClampF(m_morphV - 2.6f, -35.0f, 35.0f);
             m_omega = ClampF(m_omega + m_appearSign * 2.8f, -55.0f, 55.0f);
         }
         m_everShown = true;
@@ -7398,7 +7904,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float swSpd = m_S.cursorSwitchSpeed;
 
     // ---- track cursor switch rate over the last 1 second ----
-    const CursorKind prevKind = ClassifyCursor(m_curHandle);
+    const CursorKind prevKind = (useHandle == m_curHandle) ? kind : ClassifyCursor(m_curHandle);
     const bool contentChanged = !m_curImg || img->contentId != m_curContentId;
     const bool cursorChanged = (useHandle != m_curHandle || img != m_curImg);
     // A "switch" is a logical change of what the cursor looks like or means. A new HCURSOR with identical
@@ -7410,7 +7916,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         m_switchTimeHead = (m_switchTimeHead + 1) % kSwitchHistCap;
         if (m_switchTimeCount < kSwitchHistCap) ++m_switchTimeCount;
     }
-    {
+    if (handleSwitched || m_rapidSwitch) {
         int switchesLastSec = 0;
         for (int i = 0; i < m_switchTimeCount; ++i) {
             if (nowMs - m_switchTimes[i] <= 1000) {
@@ -7505,8 +8011,8 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                 floatBoost = 0.9f;
                 tiltKick = 5.0f;
                 if (pV2) {
+                    if (m_shakeAmp < 0.5f) m_shakePhase = 0.0f;
                     m_shakeAmp = MaxF(m_shakeAmp, 3.6f * effSwInt * jitterScale);
-                    m_shakePhase = 0.0f;
                 }
             } else if (kind == CursorKind::Cross) {
                 axis = {0.0f, 1.0f};
@@ -7532,8 +8038,8 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                 morphBoost = 4.8f;
                 floatBoost = 1.05f;
                 tiltKick = 7.2f;
+                if (m_helpWob <= 0.15f) m_helpWobT = 0.0f;
                 m_helpWob = 1.0f;
-                m_helpWobT = 0.0f;
             } else if (pV2 && kind == CursorKind::Pin) {
                 axis = {0.0f, 1.0f};
                 popStart = -0.26f;
@@ -7550,8 +8056,8 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                 morphBoost = 5.0f;
                 floatBoost = 1.15f;
                 tiltKick = 4.0f;
+                if (m_waveEnv <= 0.15f) m_waveT = 0.0f;
                 m_waveEnv = 1.0f;
-                m_waveT = 0.0f;
             }
 
             if (fabsf(m_velF.x) > 80.0f) {
@@ -7652,8 +8158,13 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float dpiV = ClampF(m_dpiScale, 0.85f, 1.8f);
     if (edgeGain > 0.01f || m_S.sparkleElsewhere) {
         static const int dirs[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
-        RECT clip = {};
-        const bool haveClip = GetClipCursor(&clip) != FALSE;
+        const bool anyContact = m_contact[0] || m_contact[1] || m_contact[2] || m_contact[3];
+        if (firstSample || ix != m_lastIx || iy != m_lastIy || anyContact || m_tClip == 0 || nowMs - m_tClip >= 100) {
+            m_cachedHaveClip = GetClipCursor(&m_cachedClip) != FALSE;
+            m_tClip = nowMs;
+        }
+        const RECT& clip = m_cachedClip;
+        const bool haveClip = m_cachedHaveClip;
         const float c = cosf(m_theta), s = sinf(m_theta);
         const Vec2 r = {r0.x * c - r0.y * s, r0.x * s + r0.y * c};
         Vec2 scrapeTarget = {0.0f, 0.0f};
@@ -7670,8 +8181,8 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                                   false, n * -1.0f, 0.95f);
                 }
                 if (m_S.skidAndBonkJuice && vn > 900.0f * dpiV && edgeGain > 0.01f && nowMs - m_lastBonkMs > 260) {
+                    if (m_bonkWob <= 0.15f) m_bonkT = 0.0f;
                     m_bonkWob = ClampF((vn - 700.0f * dpiV) / (2200.0f * dpiV), 0.35f, 1.0f) * edgeGain;
-                    m_bonkT = 0.0f;
                     m_lastBonkMs = nowMs;
                     if (vn > 1150.0f * dpiV && m_S.sparkleElsewhere) {
                         const Vec2 away = n * -1.0f;
@@ -7726,7 +8237,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                         m_pollBtnDown[ev.button] = true;
                         m_lastBtnEventMs[ev.button] = nowMs;
                     }
-                    ApplyButtonEvent(true, ev.button, kind, special, live, clickGain);
+                    ApplyButtonEvent(true, ev.button, kind, special, live, clickGain, nowMs, pos);
                     if (m_S.sparklePop && ev.button < 2 && live > 0.01f) SpawnSparkles(pos, 7, 1.0f, false);
                     break;
                 case EV_BTN_UP:
@@ -7734,7 +8245,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                         m_pollBtnDown[ev.button] = false;
                         m_lastBtnEventMs[ev.button] = nowMs;
                     }
-                    ApplyButtonEvent(false, ev.button, kind, special, live, clickGain);
+                    ApplyButtonEvent(false, ev.button, kind, special, live, clickGain, nowMs, pos);
                     break;
                 case EV_WHEEL: {
                     if (scrollGain > 0.001f && ev.delta != 0) {
@@ -7786,7 +8297,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             if (isDown != m_pollBtnDown[b]) {
                 m_pollBtnDown[b] = isDown;
                 if (nowMs - m_lastBtnEventMs[b] > 45) {
-                    ApplyButtonEvent(isDown, (uint8_t)b, kind, special, live, clickGain);
+                    ApplyButtonEvent(isDown, (uint8_t)b, kind, special, live, clickGain, nowMs, pos);
                     if (isDown && m_S.sparklePop && b < 2 && live > 0.01f) SpawnSparkles(pos, 7, 1.0f, false);
                 }
             }
@@ -7924,7 +8435,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         }
     }
 
-    // ---- fun extras (every one of these is opt-in) ----
+    // ---- fun extras (each toggleable) ----
     float funAngle = 0.0f;       // extra visual rotation around the hotspot (the tip never moves)
     float funScale = 1.0f;       // extra visual scale around the hotspot
     float dragStretchE = 0.0f;   // extra stretch along the travel direction
@@ -7950,7 +8461,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
 
         // Decay finite V2.0.0 rotational flourishes cleanly to exact zero (hotspot-locked!).
         if (m_triSpin > 0.0f) {
-            if (!m_S.tripleClickRotate) {
+            if (!m_S.tripleClickRotate || !m_S.multiClickFlourish) {
                 m_triSpin = 0.0f;
                 m_triSpinT = 0.0f;
                 m_forceRaster = true;
@@ -7960,7 +8471,9 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                     m_triSpin = 0.0f;
                     m_triSpinT = 0.0f;
                 } else {
-                    funAngle += m_triSpinDir * 2.0f * kPi * Smooth01(m_triSpinT / 0.46f);
+                    const float su = m_triSpinT / 0.46f;
+                    funAngle += m_triSpinDir * 2.0f * kPi * Smooth01(su);
+                    funScale *= 1.0f + 0.08f * sinf(kPi * su);
                     funAnimating = true;
                 }
             }
@@ -8475,11 +8988,16 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                         m_chargeBurstLvl = lvl;
                         m_chargeBurstT = 0.001f;
                     }
+                    m_charge = m_chargeV = 0.0f;
                 }
-                m_charge = m_chargeV = 0.0f;
                 m_chargeHeld = 0.0f;
                 m_chargeMoteT = 0.0f;
                 m_chargeCancelled = false;
+            } else if (!btn && (m_charge > 0.0f || m_chargeV != 0.0f)) {
+                SpringStep(m_charge, m_chargeV, 0.0f, 16.0f, 0.72f, dt);
+                if (m_charge < 0.003f && fabsf(m_chargeV) < 0.03f) {
+                    m_charge = m_chargeV = 0.0f;
+                }
             }
             if (m_charge > 0.001f) {
                 const float puff = Window(m_chargeHeld, 0.14f, 0.34f, 0.10f) * 0.045f;
@@ -8704,14 +9222,21 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float shakeCeil = shakeMaxFit - 1.0f + 0.35f;
     const float shakeZeta = m_shakeOn ? 0.42f : 0.70f;  // springy swell, calmer return
 
-    while (m_accum >= kFixedStep && steps < 64) {
+    const bool physIdle = (m_theta == 0.0f && m_omega == 0.0f && aTot.x == 0.0f && aTot.y == 0.0f &&
+                           m_velF.x == 0.0f && m_velF.y == 0.0f && m_clickX == 0.0f && m_clickV == 0.0f &&
+                           m_wallX == 0.0f && m_wallV == 0.0f && m_bumpPos.x == 0.0f && m_bumpPos.y == 0.0f &&
+                           m_bumpVel.x == 0.0f && m_bumpVel.y == 0.0f && m_popX == 0.0f && m_popV == 0.0f &&
+                           m_morphX == 0.0f && m_morphV == 0.0f && m_shakeS == 0.0f && m_shakeV == 0.0f && !m_shakeOn);
+    if (physIdle) {
+        m_accum = 0.0f;
+    } else while (m_accum >= kFixedStep && steps < 64) {
         const float h = kFixedStep;
         const float c = cosf(m_theta), s = sinf(m_theta);
         const Vec2 r = {r0.x * c - r0.y * s, r0.x * s + r0.y * c};
 
         const float tqAccel = -(r.x * aTot.y - r.y * aTot.x) / L2;
         const float tqDrag = -(r.x * m_velF.y - r.y * m_velF.x) / L2;
-        const float restoring = wrapAngle ? (-w0sq * sinf(m_theta)) : (-w0sq * m_theta);
+        const float restoring = wrapAngle ? (-w0sq * s) : (-w0sq * m_theta);
         const float alpha = (torqueGain * tqAccel + dragGain * tqDrag) / I +
                             restoring - 2.0f * zeta * w0 * m_omega;
 
@@ -8898,15 +9423,15 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float stretchE = m_S.squashStretch * 0.42f * Smooth01((speed - 220.0f) / 3200.0f) * live + dragStretchE;
     const Vec2 u = speed > 1e-3f ? Vec2{m_velF.x / speed, m_velF.y / speed} : Vec2{1.0f, 0.0f};
     const float sa = ClampF(1.0f + stretchE, 0.45f, 1.85f);
-    const float sp = 1.0f / sqrtf(sa);
+    const float sp = (sa == 1.0f) ? 1.0f : (1.0f / sqrtf(sa));
     const float cc = ClampF(m_clickX, -0.45f, 0.55f);
     const float wx = ClampF(m_wallX, -0.35f, 0.48f);
     const float pressScale = 1.0f - 0.07f * m_press * pressGain;
     const float uScale = ClampF(specUniformScale + m_popX, 0.50f, 1.95f) * pressScale * (1.0f + m_shakeS) * funScale;
     const float morphAlong = ClampF(1.0f + m_morphX, 0.50f, 2.15f);
-    const float morphPerp = 1.0f / powf(morphAlong, 0.58f);
+    const float morphPerp = (morphAlong == 1.0f) ? 1.0f : (1.0f / powf(morphAlong, 0.58f));
     const float specAlong = ClampF(1.0f + m_specStretch, 0.75f, 1.65f);
-    const float specPerp = 1.0f / sqrtf(specAlong);
+    const float specPerp = (specAlong == 1.0f) ? 1.0f : (1.0f / sqrtf(specAlong));
 
     // Only screen-edge rebound (m_bumpPos) and idle antics (aFrac) may offset the hotspot.
     Vec2 visualOffset = {m_bumpPos.x + aFrac.x, m_bumpPos.y + aFrac.y};
@@ -8925,6 +9450,9 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         }
         if (m_popX > 0.04f) {
             liftT = MaxF(liftT, Smooth01((m_popX - 0.04f) / 0.42f) * 0.65f);
+        }
+        if (m_aOff.y < -4.0f * m_dpiScale) {
+            liftT = MaxF(liftT, Smooth01((-m_aOff.y - 4.0f * m_dpiScale) / (40.0f * m_dpiScale)) * 0.90f);
         }
         const float shW = liftT > m_shLift ? 12.0f : 8.2f;
         const float shZ = liftT > m_shLift ? 0.62f : 0.72f;
@@ -9016,26 +9544,33 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     int needHalf = (int)ceilf(imgRadius * envMul) + (int)ceilf(38.0f * m_dpiScale) + blurPad + switchPad + shadowPad;
     {
         float reach = 0.0f;
-        if (m_crOn) reach = fmaxf(reach, Len(m_crW - Vec2{(float)vix, (float)viy}) + 32.0f * m_dpiScale);
+        const float fvx = (float)vix, fvy = (float)viy;
+        auto addReach = [&](float wx, float wy, float pad) {
+            const float dx = wx - fvx, dy = wy - fvy;
+            if (fabsf(dx) + fabsf(dy) + pad > reach) {
+                reach = fmaxf(reach, sqrtf(dx * dx + dy * dy) + pad);
+            }
+        };
+        if (m_crOn) addReach(m_crW.x, m_crW.y, 32.0f * m_dpiScale);
         for (int k = 0; k < kMaxSparkles; ++k) {
             if (m_spark[k].life > 0.0f) {
-                reach = fmaxf(reach, Len(Vec2{m_spark[k].x - (float)vix, m_spark[k].y - (float)viy}) +
-                                         m_spark[k].size * 1.8f + 4.0f * m_dpiScale);
+                addReach(m_spark[k].x, m_spark[k].y, m_spark[k].size * 1.8f + 4.0f * m_dpiScale);
             }
         }
         for (int i = 0; i < m_extraArcN; ++i) {
             const ExtraArc& a = m_extraArcs[i];
-            reach = fmaxf(reach, Len(Vec2{a.wx - (float)vix, a.wy - (float)viy}) + a.r + a.thick + a.glowW + 4.0f);
+            addReach(a.wx, a.wy, a.r + a.thick + a.glowW + 4.0f);
         }
         for (int i = 0; i < m_extraSegN; ++i) {
             const ExtraSeg& sg = m_extraSegs[i];
             const float pad = fabsf(sg.sag) + sg.thick + 4.0f;
-            reach = fmaxf(reach, Len(Vec2{sg.x0 - (float)vix, sg.y0 - (float)viy}) + pad);
-            reach = fmaxf(reach, Len(Vec2{sg.x1 - (float)vix, sg.y1 - (float)viy}) + pad);
+            addReach(sg.x0, sg.y0, pad);
+            addReach(sg.x1, sg.y1, pad);
         }
         for (int i = 0; i < m_extraOrbN; ++i) {
             const ExtraOrb& o = m_extraOrbs[i];
-            reach = fmaxf(reach, Len(Vec2{o.wx - (float)vix, o.wy - (float)viy}) + MaxF(o.r, o.glowR) + 4.0f);
+            const float orbPad = (o.style == 1) ? (o.r * 1.9f) : MaxF(o.r, o.glowR);
+            addReach(o.wx, o.wy, orbPad + 4.0f);
         }
         needHalf = MaxI(needHalf, (int)ceilf(reach));
     }
@@ -9085,8 +9620,10 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         const Mat2 C = AxisScale(d0, 1.0f - cc, 1.0f + 0.45f * cc);
         const Mat2 Wv = AxisScale(u, sa, sp);
         const Mat2 Ww = AxisScale(m_wallN, 1.0f - wx, 1.0f + 0.5f * wx);
-        const Mat2 S_ant = Mul(AxisScale({0.0f, 1.0f}, 1.0f + m_aStr, 1.0f / sqrtf(1.0f + m_aStr)),
-                               AxisScale(m_aDir, 1.0f + m_aMotionStr, 1.0f / sqrtf(1.0f + m_aMotionStr)));
+        const float antSy = 1.0f + m_aStr;
+        const float antMy = 1.0f + m_aMotionStr;
+        const Mat2 S_ant = Mul(AxisScale({0.0f, 1.0f}, antSy, antSy == 1.0f ? 1.0f : (1.0f / sqrtf(antSy))),
+                               AxisScale(m_aDir, antMy, antMy == 1.0f ? 1.0f : (1.0f / sqrtf(antMy))));
         const Mat2 S_chg = AxisScale(d0, 1.0f - chargeSquash, 1.0f + 0.55f * chargeSquash);
         const Mat2 A = Mul(Ww, Mul(S_ant, Mul(Wv, Mul(R, Mul(C, Mul(S_spec, Mul(S_morph, Mul(S_pop, S_chg))))))));
         m_tailDir = d0;
