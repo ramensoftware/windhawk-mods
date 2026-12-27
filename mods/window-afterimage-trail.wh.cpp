@@ -329,6 +329,8 @@ static double g_headBlendDurMs;
 static bool g_headBlendCrisp;
 static bool g_headBlendToCrisp;
 static float g_headDisplayedR;
+static double g_hideShadowStartMs;
+static UINT32 g_headShadowMixK = 256;
 static bool g_wasHiddenView;
 static bool g_hideDefocusActive;
 static bool g_hideDefocusCrisp;
@@ -3101,17 +3103,22 @@ static void BuildHeadShadowCache() {
 }
 
 static inline UINT32 CachedHeadShadowAlpha(int lx, int ly, int W, int H) {
+    UINT32 sa = 0;
     if (g_headShadowCacheValid && g_headShadowCache &&
         g_headShadowCacheWinW == W && g_headShadowCacheWinH == H) {
         int ix = lx + g_shadowSideDist;
         int iy = ly + g_shadowTopDist;
         if ((unsigned)ix < (unsigned)g_headShadowCacheW &&
             (unsigned)iy < (unsigned)g_headShadowCacheH) {
-            return g_headShadowCache[(size_t)iy * g_headShadowCacheW + ix];
+            sa = g_headShadowCache[(size_t)iy * g_headShadowCacheW + ix];
         }
-        return 0;
+    } else {
+        sa = HeadShadowAlpha(lx, ly, W, H, (int)lround((double)g_spriteCornerRadius), 256u);
     }
-    return HeadShadowAlpha(lx, ly, W, H, (int)lround((double)g_spriteCornerRadius), 256u);
+    if (g_headShadowMixK < 256) {
+        sa = (sa * g_headShadowMixK + 128u) >> 8;
+    }
+    return sa;
 }
 
 // While hideWhenFast is active the real window is hidden and the trail head
@@ -4230,10 +4237,38 @@ static void ServiceRestoreHandoff() {
     }
 }
 
+static void RaiseShownOverlaysTopmost() {
+    if (!g_shown) return;
+    for (int oi = 0; oi < g_monOvN; oi++) {
+        MonOverlay& m = g_monOv[oi];
+        if (!m.hwnd || !m.shown || !IsWindowVisible(m.hwnd)) continue;
+        LONG_PTR ex = GetWindowLongPtrW(m.hwnd, GWL_EXSTYLE);
+        if (!(ex & WS_EX_TOPMOST)) {
+            SetWindowPos(m.hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                         SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+        }
+    }
+}
+
+static void DemoteShownOverlaysBehindActive() {
+    if (!g_shown) return;
+    for (int oi = 0; oi < g_monOvN; oi++) {
+        MonOverlay& m = g_monOv[oi];
+        if (!m.hwnd || !m.shown) continue;
+        SetWindowPos(m.hwnd, g_activeHwnd ? g_activeHwnd : HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    }
+    g_overlayBehindHwnd = g_activeHwnd;
+}
+
 static void RestoreRealWindowVisibility(bool simple = false) {
     if (!g_realHidden) return;
     g_hideDefocusActive = false;
     g_hideDefocusCrisp = false;
+    g_topmostTrail = false;
+    g_hideShadowStartMs = 0;
+    g_headShadowMixK = 256;
     g_headBlendActive = false;
     g_headBlendR = 0;
     g_headBlendFromR = 0;
@@ -4461,15 +4496,25 @@ static bool ApplyRealWindowHide(HWND hwnd) {
     // it from processing a hidden / monitor-crossing / DPI-changing capture
     // target, and avoids the black/stale frame race while hidden.
     if (WgcHasSession()) WgcStopSession();
-    // Do not toggle DWMWA_TRANSITIONS_FORCEDISABLED_ on the dragged window:
-    // changing DWM window attributes around move/monitor/DPI transitions is
-    // unnecessary and was a remaining DWM fail-fast risk.
+    // DWM plays a ~200 ms hide fade for ShowWindow(SW_HIDE) even while the
+    // window is being dragged. Put the opaque replacement overlay above the
+    // real window first so that fade (and the real window's own drop shadow
+    // fade) happens underneath the replacement and is never visible. The
+    // first hidden frame was rendered with the synthetic shadow disabled, and
+    // the shadow mix ramps in over the same 200 ms as DWM's fade.
+    RaiseShownOverlaysTopmost();
+    g_topmostTrail = true;
+    g_overlayBehindHwnd = nullptr;
     g_realHiddenAtomic.store(true, std::memory_order_release);
     g_histTransitionGuard.store(true, std::memory_order_relaxed);
     ShowWindow(hwnd, SW_HIDE);
     g_histTransitionGuard.store(false, std::memory_order_relaxed);
     bool ok = !IsWindowVisible(hwnd);
-    if (!ok) g_realHiddenAtomic.store(false, std::memory_order_release);
+    if (!ok) {
+        g_realHiddenAtomic.store(false, std::memory_order_release);
+        g_topmostTrail = false;
+        DemoteShownOverlaysBehindActive();
+    }
     DWORD err = ok ? 0 : GetLastError();
 #ifdef WAT_DIAG
     DIAG("real_window_hide,hwnd=%p,ok=%d,err=%lu,dur=%.3f,transHr=0x0,origTrans=0,visible=%d,t=%.3f,wall=%lld",
@@ -5301,6 +5346,8 @@ static void UpdateHeadBlend(double nowMs, float trailR, bool trailUsesBlur) {
         g_headBlendCrisp = true;
         g_headBlurValid = false;
         g_headDisplayedR = 0.0f;
+        g_hideShadowStartMs = 0;
+        g_headShadowMixK = 256;
         if (!g_hideWanted) g_hideDefocusCrisp = false;
         return;
     }
@@ -5317,9 +5364,25 @@ static void UpdateHeadBlend(double nowMs, float trailR, bool trailUsesBlur) {
         g_headBlurValid = false;
         g_headDisplayedR = 0.0f;
         g_hideDefocusCrisp = false;
+        // DWM fades a hidden window out over ~200 ms (smoothstep). The
+        // overlay covers the window body from the first hidden frame, so the
+        // real DWM shadow fades out underneath; crossfade our matching
+        // synthetic shadow in over the same curve so total shadow darkness
+        // stays constant instead of doubling then lightening.
+        g_hideShadowStartMs = nowMs;
+        g_headShadowMixK = 0;
 #ifdef WAT_DIAG
         DIAG("hide_blur_ramp_begin,t=%.3f,trailR=%.3f,wall=%lld", nowMs, (double)trailR, WallMs());
 #endif
+    }
+    {
+        double shadowElapsed = nowMs - g_hideShadowStartMs;
+        if (shadowElapsed < 0.0) shadowElapsed = 0.0;
+        double su = shadowElapsed / 200.0;
+        if (su > 1.0) su = 1.0;
+        double se = su * su * (3.0 - 2.0 * su);
+        g_headShadowMixK = (UINT32)lround(se * 256.0);
+        if (g_headShadowMixK > 256u) g_headShadowMixK = 256u;
     }
     if (g_hideDefocusActive) {
         if (!g_headBlendActive || !g_headBlendToCrisp) {
@@ -6088,6 +6151,8 @@ static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, L
     g_headBlendCrisp = true;
     g_headBlurValid = false;
     g_headDisplayedR = 0;
+    g_hideShadowStartMs = 0;
+    g_headShadowMixK = 256;
     g_wasHiddenView = false;
     g_headSprite = nullptr;
     g_lastMove = now;
@@ -6362,6 +6427,8 @@ static void EndSession() {
     g_headBlendCrisp = true;
     g_headBlurValid = false;
     g_headDisplayedR = 0;
+    g_hideShadowStartMs = 0;
+    g_headShadowMixK = 256;
     g_wasHiddenView = false;
     g_headSprite = nullptr;
     g_hideSlowSince = 0;
