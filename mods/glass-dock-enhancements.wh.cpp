@@ -32,7 +32,7 @@ Enhances **[Glass Dock](https://github.com/Nixouuu/glass-dock)** (`Glass Dock.ex
 If you use Glass Dock's Dynamic Island volume slider and also want to hide Windows 11's built-in volume popup (without hiding brightness, airplane mode, or camera indicators), install **[On-Screen Indicator Position](https://windhawk.net/mods/on-screen-indicator-position)** and set its volume indicator to hidden.
 
 ### Network & Privacy Notes
-- **When requests are made:** Online lyrics lookups run **only while the Music Scene is open** (without a video clip), both **Apple Music split-screen Music Scene** and **Fetch synced lyrics online** are enabled, and the track is not already in the local cache. No network requests are made while the Music Scene is closed.
+- **When requests are made:** Online lyrics lookups run **only while the Music Scene is open** (without a video clip), both **Apple Music split-screen Music Scene** and **Fetch synced lyrics online** are enabled, and the track is not already in the local cache. Any in-flight lookup is cancelled immediately if the Music Scene closes, so no requests run while it is closed.
 - **Hosts contacted (HTTPS via WinHTTP, tried in order until lyrics are found):**
   - `lyricsplus.binimum.org` (`/v2/lyrics/get`)
   - `lrclib.net` (`/api/get`, `/api/search`)
@@ -546,9 +546,11 @@ static int64_t ComputeInterpolatedPositionMs(const LiveLyricsState& st, int offs
     return pos;
 }
 
+static bool IsMusicSceneOpenWithoutVideo(); // forward decl
+
 static std::string WinHttpGetString(const wchar_t* host, const wchar_t* pathAndQuery, bool useHttps = true) {
     std::string result;
-    if (g_smtcStop.load(std::memory_order_relaxed)) return result;
+    if (g_smtcStop.load(std::memory_order_relaxed) || !IsMusicSceneOpenWithoutVideo()) return result;
 
     HINTERNET hSess = WinHttpOpen(L"GlassDockEnhancements/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
@@ -557,7 +559,7 @@ static std::string WinHttpGetString(const wchar_t* host, const wchar_t* pathAndQ
 
     {
         std::lock_guard<std::mutex> lk(g_httpMtx);
-        if (g_smtcStop.load(std::memory_order_relaxed)) {
+        if (g_smtcStop.load(std::memory_order_relaxed) || !IsMusicSceneOpenWithoutVideo()) {
             WinHttpCloseHandle(hSess);
             return result;
         }
@@ -570,7 +572,7 @@ static std::string WinHttpGetString(const wchar_t* host, const wchar_t* pathAndQ
         bool aborted = false;
         {
             std::lock_guard<std::mutex> lk(g_httpMtx);
-            if (g_smtcStop.load(std::memory_order_relaxed)) {
+            if (g_smtcStop.load(std::memory_order_relaxed) || !IsMusicSceneOpenWithoutVideo()) {
                 WinHttpCloseHandle(hConn);
                 hConn = nullptr;
                 aborted = true;
@@ -584,7 +586,7 @@ static std::string WinHttpGetString(const wchar_t* host, const wchar_t* pathAndQ
             if (hReq) {
                 {
                     std::lock_guard<std::mutex> lk(g_httpMtx);
-                    if (g_smtcStop.load(std::memory_order_relaxed)) {
+                    if (g_smtcStop.load(std::memory_order_relaxed) || !IsMusicSceneOpenWithoutVideo()) {
                         WinHttpCloseHandle(hReq);
                         hReq = nullptr;
                         aborted = true;
@@ -601,6 +603,7 @@ static std::string WinHttpGetString(const wchar_t* host, const wchar_t* pathAndQ
                     if (statusCode == 200) {
                         DWORD avail = 0;
                         while (!g_smtcStop.load(std::memory_order_relaxed) &&
+                               IsMusicSceneOpenWithoutVideo() &&
                                WinHttpQueryDataAvailable(hReq, &avail) && avail > 0 && result.size() < 512 * 1024) {
                             size_t cur = result.size();
                             result.resize(cur + avail);
@@ -862,10 +865,15 @@ static void SaveLyricsToDiskCache(const std::wstring& trackKey, const std::vecto
     }
 }
 
-static bool IsTrackStillCurrent(const std::wstring& trackKey) {
+static bool ShouldContinueLyricsFetch(const std::wstring& trackKey) {
+    if (g_smtcStop.load(std::memory_order_relaxed)) return false;
+    if (!g_optFetchLyricsOnline.load(std::memory_order_relaxed)) return false;
+    if (!IsMusicSceneOpenWithoutVideo()) return false;
     std::lock_guard<std::mutex> lk(g_lyrMtx);
     return g_lyr.trackKey == trackKey;
 }
+
+static std::atomic<bool> g_lyricsFetchAbortedByClose{false};
 
 static void FetchBestLyricsForTrack(const std::wstring& trackKey, const std::wstring& title, const std::wstring& artist, int64_t durationMs) {
     std::vector<LyricLine> lines;
@@ -884,8 +892,8 @@ static void FetchBestLyricsForTrack(const std::wstring& trackKey, const std::wst
         return;
     }
 
-    if (!g_optFetchLyricsOnline.load(std::memory_order_relaxed) ||
-        g_smtcStop.load(std::memory_order_relaxed)) {
+    if (!ShouldContinueLyricsFetch(trackKey)) {
+        if (!IsMusicSceneOpenWithoutVideo()) g_lyricsFetchAbortedByClose.store(true, std::memory_order_relaxed);
         std::lock_guard<std::mutex> lk(g_lyrMtx);
         if (g_lyr.trackKey == trackKey) g_lyr.loading = false;
         return;
@@ -896,7 +904,7 @@ static void FetchBestLyricsForTrack(const std::wstring& trackKey, const std::wst
     std::wstring encA = UrlEncodeWide(artist);
 
     // 1. Primary: LyricsPlus v2
-    if (!g_smtcStop.load(std::memory_order_relaxed) && IsTrackStillCurrent(trackKey)) {
+    if (ShouldContinueLyricsFetch(trackKey)) {
         std::wstring q = L"/v2/lyrics/get?title=" + encT + L"&artist=" + encA;
         if (durSec > 10) q += L"&duration=" + std::to_wstring(durSec);
         std::string resp = WinHttpGetString(L"lyricsplus.binimum.org", q.c_str(), true);
@@ -907,7 +915,7 @@ static void FetchBestLyricsForTrack(const std::wstring& trackKey, const std::wst
     }
 
     // 2. Fallback: LRCLIB (/api/get exact -> /api/search fuzzy with duration preference)
-    if (lines.empty() && !g_smtcStop.load(std::memory_order_relaxed) && IsTrackStillCurrent(trackKey)) {
+    if (lines.empty() && ShouldContinueLyricsFetch(trackKey)) {
         std::wstring q = L"/api/get?track_name=" + encT + L"&artist_name=" + encA;
         if (durSec > 10) q += L"&duration=" + std::to_wstring(durSec);
         std::string resp = WinHttpGetString(L"lrclib.net", q.c_str(), true);
@@ -930,7 +938,7 @@ static void FetchBestLyricsForTrack(const std::wstring& trackKey, const std::wst
             }
         }
     }
-    if (lines.empty() && !g_smtcStop.load(std::memory_order_relaxed) && IsTrackStillCurrent(trackKey)) {
+    if (lines.empty() && ShouldContinueLyricsFetch(trackKey)) {
         std::wstring q = L"/api/search?q=" + UrlEncodeWide(artist + L" " + title);
         std::string resp = WinHttpGetString(L"lrclib.net", q.c_str(), true);
         if (!resp.empty() && resp[0] == '[') {
@@ -970,13 +978,13 @@ static void FetchBestLyricsForTrack(const std::wstring& trackKey, const std::wst
     }
 
     // 3. Fallback: NetEase Cloud Music synced LRC
-    if (lines.empty() && !g_smtcStop.load(std::memory_order_relaxed) && IsTrackStillCurrent(trackKey)) {
+    if (lines.empty() && ShouldContinueLyricsFetch(trackKey)) {
         std::wstring q = L"/api/search/get?type=1&limit=3&s=" + UrlEncodeWide(artist + L" " + title);
         std::string resp = WinHttpGetString(L"music.163.com", q.c_str(), true);
         int64_t songId = 0;
         size_t songsPos = resp.find("\"songs\"");
         if (songsPos != std::string::npos && ExtractJsonIntField(resp, songsPos, resp.size(), "id", &songId) && songId > 0 &&
-            !g_smtcStop.load(std::memory_order_relaxed) && IsTrackStillCurrent(trackKey)) {
+            ShouldContinueLyricsFetch(trackKey)) {
             std::wstring lq = L"/api/song/lyric?id=" + std::to_wstring(songId) + L"&lv=1";
             std::string lresp = WinHttpGetString(L"music.163.com", lq.c_str(), true);
             size_t lrcPos = lresp.find("\"lrc\"");
@@ -989,6 +997,11 @@ static void FetchBestLyricsForTrack(const std::wstring& trackKey, const std::wst
     }
 
     if (g_smtcStop.load(std::memory_order_relaxed)) return;
+
+    if (lines.empty() && !IsMusicSceneOpenWithoutVideo()) {
+        // Scene closed mid-lookup; mark so reopening the Music Scene retries this track
+        g_lyricsFetchAbortedByClose.store(true, std::memory_order_relaxed);
+    }
 
     if (!lines.empty()) {
         SaveLyricsToDiskCache(trackKey, lines, synced, source);
@@ -1253,7 +1266,7 @@ static DWORD WINAPI SmtcLyricsWorkerThread(LPVOID) {
 
             if (!title.empty()) {
                 std::wstring key = artist + L"||" + title;
-                bool trackChanged = (key != lastKey);
+                bool trackChanged = (key != lastKey) || g_lyricsFetchAbortedByClose.exchange(false, std::memory_order_relaxed);
                 {
                     std::lock_guard<std::mutex> lk(g_lyrMtx);
                     g_lyr.basePosMs = posMs;
@@ -1432,6 +1445,9 @@ static void RefreshSceneWindowStateNow() {
 
     if (noVid && !prevNoVid && g_smtcWakeEvent) {
         SetEvent(g_smtcWakeEvent);
+    } else if (!noVid && prevNoVid) {
+        // Immediately cancel any in-flight lyrics lookup when the Music Scene closes
+        AbortPendingHttpRequest();
     }
 }
 
@@ -1654,18 +1670,22 @@ static HWND EnsureGdHookThreadWindowSubclassed() {
     HWND cur = g_gdSubclassedHwnd.load(std::memory_order_relaxed);
     if (cur && IsWindow(cur)) return cur;
 
+    // Only dispatch when the exact hook-owning thread was captured by Hook_SetWindowsHookExW
     DWORD hookTid = g_gdMouseHookTid.load(std::memory_order_relaxed);
+    if (hookTid == 0) {
+        static std::atomic<bool> s_loggedInactive{false};
+        if (!s_loggedInactive.exchange(true, std::memory_order_relaxed)) {
+            Wh_Log(L"Elevated-app mouse-hook forwarding is inactive until Glass Dock is restarted (hook thread unknown)");
+        }
+        return nullptr;
+    }
+
     HWND hDock = FindWindowW(L"GlassDockRust", L"Glass Dock");
     HWND target = nullptr;
-
-    if (hDock && IsWindow(hDock)) {
-        DWORD dockTid = GetWindowThreadProcessId(hDock, nullptr);
-        if (hookTid == 0 || dockTid == hookTid) {
-            target = hDock;
-            if (hookTid == 0) g_gdMouseHookTid.store(dockTid, std::memory_order_relaxed);
-        }
+    if (hDock && IsWindow(hDock) && GetWindowThreadProcessId(hDock, nullptr) == hookTid) {
+        target = hDock;
     }
-    if (!target && hookTid != 0) {
+    if (!target) {
         EnumThreadWindows(hookTid, FindThreadWindowProc, (LPARAM)&target);
     }
     if (!target || !IsWindow(target)) return nullptr;
@@ -1683,44 +1703,6 @@ static HHOOK WINAPI Hook_SetWindowsHookExW(int idHook, HOOKPROC lpfn, HINSTANCE 
         g_gdMouseHookTid.store(GetCurrentThreadId(), std::memory_order_relaxed);
     }
     return g_origSetWindowsHookExW(idHook, lpfn, hmod, dwThreadId);
-}
-
-static void ResolveExistingGdMouseProc() {
-    if (g_gdMouseHookProc.load(std::memory_order_relaxed) != nullptr) return;
-    const uint8_t* base = (const uint8_t*)GetModuleHandleW(nullptr);
-    if (!base) return;
-    const auto* dos = (const IMAGE_DOS_HEADER*)base;
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
-    const auto* nt = (const IMAGE_NT_HEADERS64*)(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
-    const auto* sec = IMAGE_FIRST_SECTION(nt);
-    for (WORD s = 0; s < nt->FileHeader.NumberOfSections; s++, sec++) {
-        if (memcmp(sec->Name, ".text", 5) != 0) continue;
-        const uint8_t* start = base + sec->VirtualAddress;
-        size_t scanLen = std::min<size_t>(sec->Misc.VirtualSize, 0x800000);
-        if (scanLen < 24) break;
-        for (size_t i = 0; i + 20 < scanLen; i++) {
-            if (start[i] == 0x48 && start[i+1] == 0x8D && start[i+2] == 0x15 &&
-                start[i+7] == 0xB9 && start[i+8] == 0x0E && start[i+9] == 0x00 && start[i+10] == 0x00 && start[i+11] == 0x00 &&
-                start[i+12] == 0x45 && start[i+13] == 0x31 && start[i+14] == 0xC0 &&
-                start[i+15] == 0x45 && start[i+16] == 0x31 && start[i+17] == 0xC9 &&
-                start[i+18] == 0xFF && start[i+19] == 0x15)
-            {
-                int32_t disp = 0;
-                memcpy(&disp, start + i + 3, 4);
-                const uint8_t* fn = (start + i + 7) + disp;
-                MEMORY_BASIC_INFORMATION mbi{};
-                if (VirtualQuery(fn, &mbi, sizeof(mbi)) && mbi.State == MEM_COMMIT &&
-                    (mbi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE)))
-                {
-                    g_gdMouseHookProc.store((HOOKPROC)fn, std::memory_order_relaxed);
-                    Wh_Log(L"Resolved Glass Dock WH_MOUSE_LL callback at RVA 0x%llX", (unsigned long long)(fn - base));
-                    return;
-                }
-            }
-        }
-        break;
-    }
 }
 
 // Returns true if an elevated window is currently active/under cursor (needs responsive timer)
@@ -1773,11 +1755,9 @@ static bool CheckElevatedAppDockStuck() {
     s_lastPt = pt;
 
     // Safely dispatch onto Glass Dock's hook-owning UI thread via subclassed window message
-    if (g_gdMouseHookProc.load(std::memory_order_relaxed)) {
-        HWND hSub = EnsureGdHookThreadWindowSubclassed();
-        if (hSub && g_msgDispatchGdMouse != 0) {
-            PostMessageW(hSub, g_msgDispatchGdMouse, (WPARAM)(intptr_t)pt.x, (LPARAM)(intptr_t)pt.y);
-        }
+    HWND hSub = EnsureGdHookThreadWindowSubclassed();
+    if (hSub && g_gdMouseHookProc.load(std::memory_order_relaxed) && g_msgDispatchGdMouse != 0) {
+        PostMessageW(hSub, g_msgDispatchGdMouse, (WPARAM)(intptr_t)pt.x, (LPARAM)(intptr_t)pt.y);
     }
 
     if (hDock && IsWindowVisible(hDock)) {
@@ -1979,7 +1959,7 @@ static DWORD WINAPI MouseHookThreadProc(LPVOID) {
                 needFastElev = CheckElevatedAppDockStuck();
             }
 
-            UINT desiredMs = (activeAutoHide || needFastElev) ? 16 : 250;
+            UINT desiredMs = activeAutoHide ? 16 : (needFastElev ? 64 : 250);
             SetMouseThreadTimerInterval(desiredMs);
             continue;
         }
@@ -2052,7 +2032,6 @@ static BOOL WINAPI Hook_SetWindowPos(HWND hWnd, HWND hWndInsertAfter, int X, int
 // ============================================================================
 struct LayoutMeta {
     std::wstring text;
-    IDWriteTextFormat* format = nullptr;
     float fontSize = 14.0f;
 };
 
@@ -2088,7 +2067,8 @@ static GlobalCoverCache g_latestCover;
 static std::unordered_map<IDWriteTextLayout*, LayoutMeta> g_layouts;
 static std::unordered_map<ID2D1RenderTarget*, FrameState> g_frames;
 
-// Single cached GPU cover bitmap (prevents per-RT GPU leaks & D2DERR_WRONG_RESOURCE_DOMAIN)
+// Single cached GPU cover bitmap keyed by owning ID2D1Device (prevents leaks, multi-monitor re-upload, and pointer-reuse mismatches)
+static ID2D1Device* g_cachedCoverDev = nullptr;
 static ID2D1RenderTarget* g_cachedCoverRt = nullptr;
 static ID2D1Bitmap* g_cachedCoverBmp = nullptr;
 static uint64_t g_cachedCoverVer = 0;
@@ -2097,6 +2077,17 @@ static BitmapPalette g_cachedCoverPal{
     D2D1::ColorF(0.24f, 0.19f, 0.48f, 1.0f),
     D2D1::ColorF(0.55f, 0.44f, 0.92f, 1.0f)
 };
+
+static ID2D1Device* GetRenderTargetDeviceAddRef(ID2D1RenderTarget* rt) {
+    if (!rt) return nullptr;
+    ID2D1DeviceContext* dc = nullptr;
+    ID2D1Device* dev = nullptr;
+    if (SUCCEEDED(rt->QueryInterface(__uuidof(ID2D1DeviceContext), (void**)&dc)) && dc) {
+        dc->GetDevice(&dev);
+        dc->Release();
+    }
+    return dev;
+}
 
 static void ReleaseCachedCoverBitmapLocked() {
     if (g_cachedCoverBmp) {
@@ -2112,14 +2103,15 @@ static void ReleaseCachedCoverBitmapLocked() {
         g_cachedCoverBmp = nullptr;
         if (mt) { mt->Leave(); mt->Release(); }
     }
+    if (g_cachedCoverDev) {
+        g_cachedCoverDev->Release();
+        g_cachedCoverDev = nullptr;
+    }
     g_cachedCoverRt = nullptr;
     g_cachedCoverVer = 0;
 }
 
 static void ClearLayoutsLocked() {
-    for (auto& kv : g_layouts) {
-        if (kv.second.format) kv.second.format->Release();
-    }
     g_layouts.clear();
 }
 
@@ -2319,16 +2311,21 @@ static ID2D1Bitmap* EnsureLocalCoverBitmap(ID2D1RenderTarget* rt, BitmapPalette*
     uint32_t w = 0, h = 0;
     uint64_t ver = 0;
     BitmapPalette pal{};
+    ID2D1Device* rtDev = GetRenderTargetDeviceAddRef(rt);
 
     {
         std::lock_guard<std::mutex> lk(g_gfxMtx);
+        bool domainMatch = rtDev
+            ? (g_cachedCoverDev == rtDev)
+            : (g_cachedCoverDev == nullptr && g_cachedCoverRt == rt);
         if (g_latestCover.version > 0 &&
-            g_cachedCoverRt == rt &&
+            domainMatch &&
             g_cachedCoverVer == g_latestCover.version &&
             g_cachedCoverBmp) {
             ID2D1Bitmap* existing = g_cachedCoverBmp;
             existing->AddRef();
             if (outPal) *outPal = g_cachedCoverPal;
+            if (rtDev) rtDev->Release();
             return existing;
         }
         if (g_latestCover.version > 0 && !g_latestCover.bgra.empty()) {
@@ -2342,14 +2339,18 @@ static ID2D1Bitmap* EnsureLocalCoverBitmap(ID2D1RenderTarget* rt, BitmapPalette*
         }
     }
 
-    if (pixelsCopy.empty() || w == 0 || h == 0) return nullptr;
+    if (pixelsCopy.empty() || w == 0 || h == 0) {
+        if (rtDev) rtDev->Release();
+        return nullptr;
+    }
 
     D2D1_BITMAP_PROPERTIES bp = D2D1::BitmapProperties(
         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
     ID2D1Bitmap* fresh = nullptr;
     if (SUCCEEDED(g_origCreateBitmapRT(rt, D2D1::SizeU(w, h), pixelsCopy.data(), w * 4, &bp, &fresh)) && fresh) {
         std::lock_guard<std::mutex> lk(g_gfxMtx);
-        if (g_cachedCoverBmp) g_cachedCoverBmp->Release();
+        ReleaseCachedCoverBitmapLocked();
+        g_cachedCoverDev = rtDev; // transfers ownership of AddRef'd rtDev
         g_cachedCoverRt = rt;
         g_cachedCoverBmp = fresh;
         g_cachedCoverBmp->AddRef();
@@ -2358,6 +2359,7 @@ static ID2D1Bitmap* EnsureLocalCoverBitmap(ID2D1RenderTarget* rt, BitmapPalette*
         if (outPal) *outPal = pal;
         return fresh;
     }
+    if (rtDev) rtDev->Release();
     return nullptr;
 }
 
@@ -2819,15 +2821,14 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateTextLayout(
     FLOAT maxW, FLOAT maxH, IDWriteTextLayout** layout)
 {
     HRESULT hr = g_origCreateTextLayout(self, str, len, fmt, maxW, maxH, layout);
-    if (SUCCEEDED(hr) && layout && *layout && str && len > 0) {
+    if (SUCCEEDED(hr) && layout && *layout && str && len > 0 &&
+        (g_optMusicSceneRevamp.load(std::memory_order_relaxed) || g_optCustomClockFont.load(std::memory_order_relaxed)) &&
+        IsMusicSceneOpenWithoutVideo()) {
         std::wstring text(str, len);
+        float sz = fmt ? fmt->GetFontSize() : 14.0f;
         std::lock_guard<std::mutex> lk(g_gfxMtx);
         if (g_layouts.size() > 2048) ClearLayoutsLocked();
-        auto old = g_layouts.find(*layout);
-        if (old != g_layouts.end() && old->second.format) old->second.format->Release();
-        float sz = fmt ? fmt->GetFontSize() : 14.0f;
-        if (fmt) fmt->AddRef();
-        g_layouts[*layout] = LayoutMeta{ std::move(text), fmt, sz };
+        g_layouts[*layout] = LayoutMeta{ std::move(text), sz };
     }
     return hr;
 }
@@ -2924,42 +2925,44 @@ static void STDMETHODCALLTYPE Hook_DrawTextLayout(
     ID2D1RenderTarget* rt, D2D1_POINT_2F origin, IDWriteTextLayout* layout,
     ID2D1Brush* brush, D2D1_DRAW_TEXT_OPTIONS opts)
 {
-    LayoutMeta meta;
-    bool found = false;
-    {
-        std::lock_guard<std::mutex> lk(g_gfxMtx);
-        auto it = g_layouts.find(layout);
-        if (it != g_layouts.end()) {
-            meta.text = it->second.text;
-            meta.fontSize = it->second.fontSize;
-            found = true;
+    if ((g_optMusicSceneRevamp.load(std::memory_order_relaxed) || g_optCustomClockFont.load(std::memory_order_relaxed)) &&
+        IsMusicSceneOpenWithoutVideo()) {
+        LayoutMeta meta;
+        bool found = false;
+        {
+            std::lock_guard<std::mutex> lk(g_gfxMtx);
+            auto it = g_layouts.find(layout);
+            if (it != g_layouts.end()) {
+                meta = it->second;
+                found = true;
+            }
         }
-    }
 
-    if (found) {
-        float bh = 0.0f;
-        D2D1_POINT_2F adjOrigin = origin;
-        DWRITE_TEXT_METRICS tm{};
-        if (layout && SUCCEEDED(layout->GetMetrics(&tm))) {
-            adjOrigin.x += tm.left;
-            adjOrigin.y += tm.top;
-            bh = tm.height;
-        }
-        if (InterceptTextDraw(rt, meta.text, meta.fontSize, adjOrigin, bh)) return;
-    } else if (layout && IsMusicSceneOpenWithoutVideo()) {
-        float bh = 0.0f;
-        D2D1_POINT_2F adjOrigin = origin;
-        DWRITE_TEXT_METRICS tm{};
-        if (SUCCEEDED(layout->GetMetrics(&tm))) {
-            adjOrigin.x += tm.left;
-            adjOrigin.y += tm.top;
-            bh = tm.height;
-        }
-        float layFontSz = 0.0f;
-        layout->GetFontSize(0, &layFontSz);
-        if (layFontSz <= 0.1f) layFontSz = static_cast<IDWriteTextFormat*>(layout)->GetFontSize();
-        if (InterceptTextDraw(rt, L"", layFontSz, adjOrigin, bh)) {
-            return;
+        if (found) {
+            float bh = 0.0f;
+            D2D1_POINT_2F adjOrigin = origin;
+            DWRITE_TEXT_METRICS tm{};
+            if (layout && SUCCEEDED(layout->GetMetrics(&tm))) {
+                adjOrigin.x += tm.left;
+                adjOrigin.y += tm.top;
+                bh = tm.height;
+            }
+            if (InterceptTextDraw(rt, meta.text, meta.fontSize, adjOrigin, bh)) return;
+        } else if (layout) {
+            float bh = 0.0f;
+            D2D1_POINT_2F adjOrigin = origin;
+            DWRITE_TEXT_METRICS tm{};
+            if (SUCCEEDED(layout->GetMetrics(&tm))) {
+                adjOrigin.x += tm.left;
+                adjOrigin.y += tm.top;
+                bh = tm.height;
+            }
+            float layFontSz = 0.0f;
+            layout->GetFontSize(0, &layFontSz);
+            if (layFontSz <= 0.1f) layFontSz = static_cast<IDWriteTextFormat*>(layout)->GetFontSize();
+            if (InterceptTextDraw(rt, L"", layFontSz, adjOrigin, bh)) {
+                return;
+            }
         }
     }
 
@@ -3057,11 +3060,13 @@ static HRESULT STDMETHODCALLTYPE Hook_EndDraw(ID2D1RenderTarget* rt, D2D1_TAG* t
 
     HRESULT hr = g_origEndDraw(rt, t1, t2);
     if (FAILED(hr) && hr == (HRESULT)D2DERR_RECREATE_TARGET) {
+        ID2D1Device* rtDev = GetRenderTargetDeviceAddRef(rt);
         std::lock_guard<std::mutex> lk(g_gfxMtx);
-        if (g_cachedCoverRt == rt) {
+        if (g_cachedCoverRt == rt || (rtDev && g_cachedCoverDev == rtDev)) {
             ReleaseCachedCoverBitmapLocked();
         }
         g_frames.erase(rt);
+        if (rtDev) rtDev->Release();
     }
     return hr;
 }
@@ -3214,7 +3219,6 @@ BOOL Wh_ModInit() {
     WindhawkUtils::SetFunctionHook(WinHttpConnect, Hook_WinHttpConnect, &g_origWinHttpConnect);
     WindhawkUtils::SetFunctionHook(SetTimer, Hook_SetTimer, &g_origSetTimer);
     WindhawkUtils::SetFunctionHook(Sleep, Hook_Sleep, &g_origSleep);
-    ResolveExistingGdMouseProc();
 
     g_smtcStop.store(false, std::memory_order_relaxed);
     g_smtcStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
