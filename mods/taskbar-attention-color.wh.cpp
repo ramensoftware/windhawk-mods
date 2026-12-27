@@ -1,9 +1,9 @@
 // ==WindhawkMod==
 // @id              taskbar-attention-color
 // @name            Taskbar Attention Highlight Color
-// @name:zh-CN      自定义任务栏未读高亮
+// @name:zh-CN      自定义任务栏提醒高亮
 // @description     Customize the color and opacity of the taskbar attention highlight, border, and running indicator (Windows 11 only).
-// @description:zh-CN 自定义任务栏未读高亮背景、边框和底部横条的颜色与透明度（仅限 Windows 11）。
+// @description:zh-CN 自定义任务栏提醒高亮背景、边框以及运行指示器的颜色与透明度（仅支持 Windows 11）。
 // @version         1.0.0
 // @author          OdinAas
 // @github          https://github.com/OdinAas123
@@ -22,20 +22,20 @@
 
 Customize the color and opacity of the taskbar attention highlight background, border, and bottom running indicator shown when an app has unread messages or requests attention.
 
-## How to use
+### How to use
 
 1. Install the mod and open its settings. Adjust the six options as needed:
    - **Highlight color / Background opacity**: color and opacity of the attention background (opacity 0-100; lower is more transparent).
    - **Border color / Border opacity**: color and opacity of the attention border.
    - **Indicator color / Indicator opacity**: color and opacity of the bottom running indicator bar (set opacity to 0 to hide it).
-2. Save the settings. Changes apply immediately to buttons that are currently in or later enter the attention state. If a taskbar button that was already in the attention state does not update right away, wait for its next state change or restart **Windows Explorer** once (Task Manager → Windows Explorer → Restart).
+2. Save the settings. Changes apply immediately. If a taskbar button does not update right away, restart **Windows Explorer** once (Task Manager → Windows Explorer → Restart).
 3. Colors accept `#RGB` or `#RRGGBB`, for example `#2E7CD6` or `#FFF`. Opacity is 0-100.
-4. Compatible with **Windows 11 Taskbar Styler**, **Windows 11 File Explorer Styler**, and other mods that use XAML diagnostics; they can be used at the same time.
+4. Compatible with **Windows 11 Taskbar Styler** can be used simultaneously
 
-## Notes
+### Notes
 
-- **Windows 11 only.**
-- This mod provides six simple color/opacity settings for the taskbar attention highlight; use Windows 11 Taskbar Styler if you need full XAML styling rules.
+- **Windows 11 (x64) only.**
+- Do not set "XAML diagnostics consumer handling" to `Allow`; doing so will break Taskbar Styler and may turn the taskbar black.
 - If you use other taskbar-customization mods and see display issues, temporarily disable the other taskbar mods to troubleshoot.
 - Invalid color values (for example, a 5-digit hex value) are ignored and the previous valid color is kept.
 - If changing opacity seems to have no effect, make sure the taskbar button is actually in an unread/attention state.
@@ -52,14 +52,14 @@ Customize the color and opacity of the taskbar attention highlight background, b
    - **高亮颜色 / 背景透明度**：未读高亮背景的颜色与透明度（透明度 0-100，越小越透明）。
    - **边框颜色 / 边框透明度**：高亮外圈边框的颜色与透明度。
    - **横条颜色 / 横条透明度**：按钮底部短横指示条的颜色与透明度（透明度设为 0 时横条不显示）。
-2. 保存设置。当前处于或之后进入未读状态的按钮会立即应用新颜色；如果原本已经处于未读状态的按钮没有立刻变化，等待它下一次状态变化或重启一次“Windows 资源管理器”（任务管理器 → Windows 资源管理器 → 重新启动）即可。
+2. 点击保存设置。设置会立即生效；如果个别任务栏按钮没有立刻变化，重启一次“Windows 资源管理器”（任务管理器 → Windows 资源管理器 → 重新启动）即可。
 3. 颜色支持 `#RGB` 或 `#RRGGBB`，例如 `#2E7CD6`、`#FFF`；透明度范围为 0-100。
-4. 已兼容 **Windows 11 Taskbar Styler**、**Windows 11 File Explorer Styler** 以及其他使用 XAML diagnostics 的模组，可同时使用。
+4. 已兼容 **Windows 11 Taskbar Styler** 可同时使用
 
 ## 注意事项
 
-- **仅限 Windows 11 使用。**
-- 本模组只提供任务栏未读高亮的 6 个颜色/透明度选项；如果需要完整的 XAML 样式规则，请使用 Windows 11 Taskbar Styler。
+- **仅限 Windows 11（x64）使用**
+- 请勿把 “XAML diagnostics consumer handling” 改为 `Allow`，否则 Taskbar Styler 会失效，任务栏可能变黑。
 - 如果同时安装了其他修改任务栏的模组，出现显示异常时请先临时禁用其他任务栏模组排查。
 - 颜色格式写错（例如 5 位十六进制）会被忽略并保持上一次的有效颜色。
 - 修改透明度后如果看起来没有变化，请确认任务栏按钮当前确实处于未读/请求注意状态。
@@ -511,6 +511,47 @@ using TaskListButton_UpdateVisualStates_t = void(WINAPI*)(void* pThis);
 TaskListButton_UpdateVisualStates_t TaskListButton_UpdateVisualStates_Original =
     nullptr;
 
+using TaskItemThumbnailView_UpdateVisualStates_t = void(WINAPI*)(void* pThis);
+TaskItemThumbnailView_UpdateVisualStates_t
+    TaskItemThumbnailView_UpdateVisualStates_Original = nullptr;
+
+void WINAPI TaskItemThumbnailView_UpdateVisualStates_Hook(void* pThis) {
+    // The hover thumbnail preview is a separate TaskItemThumbnailView element
+    // with its own RequestingAttention visual states. Replace those setters too
+    // so the preview window follows the configured highlight color.
+    try {
+        if (pThis && TaskItemThumbnailView_UpdateVisualStates_Original) {
+            if (g_settingsPending.exchange(false)) {
+                LoadSettings();
+            }
+            if (EnsureBrushes()) {
+                // TaskItemThumbnailView stores its XAML element pointer at +8.
+                void* elementIUnknownPtr =
+                    *reinterpret_cast<void**>(static_cast<char*>(pThis) + 8);
+                if (elementIUnknownPtr) {
+                    wf::IUnknown elementUnknown{nullptr};
+                    winrt::copy_from_abi(elementUnknown, elementIUnknownPtr);
+                    auto element =
+                        elementUnknown.as<wux::FrameworkElement>();
+                    ProcessButtonElement(element);
+                }
+            }
+        }
+    } catch (winrt::hresult_error const& ex) {
+        static int hookErrorLogs = 0;
+        if (hookErrorLogs < 5) {
+            ++hookErrorLogs;
+            Wh_Log(L"Thumbnail UpdateVisualStates hook failed: %08X %s",
+                   ex.code(), ex.message().c_str());
+        }
+    } catch (...) {
+    }
+
+    if (TaskItemThumbnailView_UpdateVisualStates_Original) {
+        TaskItemThumbnailView_UpdateVisualStates_Original(pThis);
+    }
+}
+
 void WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis) {
     // Replace the attention-state setters before the original function applies
     // the current visual state. This makes transitions enter with our brushes
@@ -552,6 +593,12 @@ static bool HookTaskbarViewDllSymbols(HMODULE module) {
             {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"},
             &TaskListButton_UpdateVisualStates_Original,
             TaskListButton_UpdateVisualStates_Hook,
+        },
+        {
+            {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskItemThumbnailView::UpdateVisualStates(void))"},
+            &TaskItemThumbnailView_UpdateVisualStates_Original,
+            TaskItemThumbnailView_UpdateVisualStates_Hook,
+            true,
         },
     };
 
