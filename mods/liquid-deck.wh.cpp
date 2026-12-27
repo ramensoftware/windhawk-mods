@@ -2,7 +2,7 @@
 // @id              liquid-deck
 // @name            Liquid Deck
 // @description     A Windows 11 top bar with glass controls, notifications and media playback.
-// @version         1.15.4
+// @version         1.15.6
 // @author          lightshock
 // @github          https://github.com/yellowsz13
 // @donateUrl       https://ko-fi.com/lightshock
@@ -2382,10 +2382,19 @@ uint32_t ComputeGlassStyleSignature(const LiquidGlassStyleParams& p) {
     return h;
 }
 
+// Frame zero is the panel's pre-show snapshot. Live frame IDs start at one.
+struct PlateSource {
+    RECT bounds;
+    const UINT32* pixels;
+    ID3D11Texture2D* texture;
+    uint64_t id;
+};
+
 bool RenderLiquidGlassPlate(LiquidGlassPlate& plate,
-                            const LiquidGlassStyleParams& p) {
+                            const LiquidGlassStyleParams& p,
+                            const PlateSource& source) {
     if (!g_gfx.compositor || !g_gfx.compGraphics || !g_gfx.d3dDevice ||
-        !g_gfx.d3dContext || !desktopCapture.desktopTex ||
+        !g_gfx.d3dContext || (!source.texture && !source.pixels) ||
         p.widthPx < 2.0f || p.heightPx < 2.0f) {
         return false;
     }
@@ -2394,7 +2403,7 @@ bool RenderLiquidGlassPlate(LiquidGlassPlate& plate,
     std::array<float, 5> curRect{p.screenX, p.screenY, p.widthPx, p.heightPx,
                                  p.cornerRadiusPx};
     if (!plate.dirty && plate.active && curRect == plate.lastRect &&
-        plate.lastFrameId == desktopCapture.frameId &&
+        plate.lastFrameId == source.id &&
         plate.lastStyleSig == styleSig) {
         return true;
     }
@@ -2411,12 +2420,13 @@ bool RenderLiquidGlassPlate(LiquidGlassPlate& plate,
     RECT around{left - pad, top - pad, left - pad + areaSz.cx,
                 top - pad + areaSz.cy};
     RECT valid{};
-    if (!IntersectRect(&valid, &around, &desktopCapture.screenRect)) {
+    if (!IntersectRect(&valid, &around, &source.bounds)) {
         return false;
     }
 
     D3D11_TEXTURE2D_DESC deskDesc{}, haveDesc{};
-    desktopCapture.desktopTex->GetDesc(&deskDesc);
+    if (source.texture) source.texture->GetDesc(&deskDesc);
+    else deskDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     if (plate.behindTex) {
         plate.behindTex->GetDesc(&haveDesc);
     }
@@ -2441,18 +2451,24 @@ bool RenderLiquidGlassPlate(LiquidGlassPlate& plate,
 
     {
         D2DMultithreadLock lock(g_gfx.d2dMultithread.get());
-        D3D11_BOX box{
-            static_cast<UINT>(valid.left - desktopCapture.screenRect.left),
-            static_cast<UINT>(valid.top - desktopCapture.screenRect.top),
-            0,
-            static_cast<UINT>(valid.right - desktopCapture.screenRect.left),
-            static_cast<UINT>(valid.bottom - desktopCapture.screenRect.top),
-            1};
-        g_gfx.d3dContext->CopySubresourceRegion(
-            plate.behindTex.get(), 0,
-            static_cast<UINT>(valid.left - around.left),
-            static_cast<UINT>(valid.top - around.top), 0,
-            desktopCapture.desktopTex.get(), 0, &box);
+        const UINT sx = UINT(valid.left - source.bounds.left);
+        const UINT sy = UINT(valid.top - source.bounds.top);
+        const UINT dx = UINT(valid.left - around.left);
+        const UINT dy = UINT(valid.top - around.top);
+        const UINT width = UINT(valid.right - valid.left);
+        const UINT height = UINT(valid.bottom - valid.top);
+        if (source.texture) {
+            D3D11_BOX box{sx, sy, 0, sx + width, sy + height, 1};
+            g_gfx.d3dContext->CopySubresourceRegion(
+                plate.behindTex.get(), 0, dx, dy, 0, source.texture, 0, &box);
+        } else {
+            // Upload the same native-resolution crop as the live path, including edge padding.
+            const UINT stride = UINT(source.bounds.right - source.bounds.left);
+            D3D11_BOX box{dx, dy, 0, dx + width, dy + height, 1};
+            g_gfx.d3dContext->UpdateSubresource(
+                plate.behindTex.get(), 0, &box, source.pixels + size_t(sy) * stride + sx,
+                stride * UINT(sizeof(UINT32)), 0);
+        }
     }
     OffsetRect(&valid, -around.left, -around.top);
 
@@ -2722,7 +2738,7 @@ bool RenderLiquidGlassPlate(LiquidGlassPlate& plate,
         return false;
     }
     plate.lastRect = curRect;
-    plate.lastFrameId = desktopCapture.frameId;
+    plate.lastFrameId = source.id;
     plate.lastStyleSig = styleSig;
     plate.lastDrawTick = GetTickCount64();
     plate.dirty = false;
@@ -2762,9 +2778,9 @@ struct Plates {
     }
     template<class Shapes>
     bool draw(wuc::ContainerVisual parent,wuc::Visual fg,const Shapes& base,
-              const Shapes& current,RECT panel,float scale) {
+              const Shapes& current,RECT panel,float scale,const PlateSource& source) {
         if(failed || base.size()!=current.size())return false;
-        if(visible() && presented==desktopCapture.frameId && EqualRect(&lastPanel,&panel))return true;
+        if(visible() && presented==source.id && EqualRect(&lastPanel,&panel))return true;
         try {
             if(!group) {
                 group=g_gfx.compositor.CreateContainerVisual();
@@ -2788,7 +2804,7 @@ struct Plates {
                 p.scale=scale;
                 p.strengthMul=1.464f;
                 auto& plate=items[i];
-                if(!RenderLiquidGlassPlate(plate,p) || !plate.visual) {
+                if(!RenderLiquidGlassPlate(plate,p,source) || !plate.visual) {
                     failed=true;
                     return false;
                 }
@@ -2796,7 +2812,7 @@ struct Plates {
             }
             place(current);
             lastPanel=panel;
-            presented=desktopCapture.frameId;
+            presented=source.id;
             if(!visible())group.IsVisible(true);
             return true;
         } catch (...) {
@@ -4836,7 +4852,7 @@ struct ControlLens {
 
 struct OpeningLens {
     std::vector<UINT32> image;
-    int w=0,h=0,step=2;
+    int w=0,h=0,step=1;
     bool dirty=true;
     int texW() const {return (w+step-1)/step;}
     int texH() const {return (h+step-1)/step;}
@@ -4844,7 +4860,8 @@ struct OpeningLens {
 
     void render(const std::vector<ControlLens>& shapes,const UINT32* pixels,
                 int pitch,int rows,int left,int top,float scale) {
-        step=scale>=1.75f?3:2;
+        // Cap scratch memory only on unusually large software fallbacks.
+        step=size_t(w)*h>2400000 ? 2 : 1;
         int tw=texW(),th=texH();
         image.assign(size_t(tw)*th,0);
         float sx=float(tw)/w,sy=float(th)/h;
@@ -4932,19 +4949,10 @@ struct ControlLensLayer {
                   float scale,int shade,decltype(g_liquidCapture)* other=nullptr,
                   bool beforeShow=false) {
         if (!parent || !foreground || shapes.empty() || !WantOpticalLiquidGlass()) return;
-        if (!beforeShow &&
-            FirstDeck::ready && !rest.empty()) {
-            if (original.draw(parent,foreground,rest,shapes,panel,scale)) {
-                if (cpuVisual) cpuVisual.IsVisible(false);
-                if (frost) frost.IsVisible(false);
-                still=0;
-                return;
-            }
-        }
-        original.hide();
         if(beforeShow) {
             RECT area=panel;
-            int margin=int(std::ceil(32.f*scale));
+            int margin=std::max(int(std::ceil(32.f*scale)),
+                                10+int(std::ceil(3.f*g_settings.liquidBlur*scale)));
             InflateRect(&area,margin,margin);
             if(!IntersectRect(&captured,&area,&g_dock.monitorRect))return;
             auto pixels=(other?*other:g_liquidCapture).read(captured);
@@ -4952,6 +4960,27 @@ struct ControlLensLayer {
             backdrop.assign(pixels,pixels+size_t(captured.right-captured.left)*(captured.bottom-captured.top));
             invalid=true;
         }
+        const auto& capture=FirstDeck::desktopCapture;
+        const bool live=!beforeShow && FirstDeck::ready && capture.desktopTex;
+        if(!live && original.visible()) {
+            // Keep the last complete frame while capture starts or becomes unavailable.
+            still=capture.unavailable?60:0;
+            return;
+        }
+        if(!rest.empty() && (live || (beforeShow && !backdrop.empty()) ||
+                             (invalid && !cpuVisual && !backdrop.empty()))) {
+            const FirstDeck::PlateSource source=live
+                ? FirstDeck::PlateSource{capture.screenRect,nullptr,capture.desktopTex.get(),capture.frameId}
+                : FirstDeck::PlateSource{captured,backdrop.data(),nullptr,0};
+            if(original.draw(parent,foreground,rest,shapes,panel,scale,source)) {
+                if(cpuVisual)cpuVisual.IsVisible(false);
+                if(frost)frost.IsVisible(false);
+                still=0;
+                return;
+            }
+            if(beforeShow && original.failed)original.reset();
+        }
+        original.hide();
         if(backdrop.empty() || rest.empty())return;
         int w=panel.right-panel.left,h=panel.bottom-panel.top;
         if(w<2 || h<2)return;
@@ -5089,7 +5118,7 @@ struct ControlLensLayer {
             else if (!invalid && !lens.empty() && cpuVisual)
                 upload(parent,foreground,false);
         }
-        if (g_settings.pureBlur || g_settings.liquidBlur>0) {
+        if (g_settings.pureBlur || (g_settings.liquidBlur>0 && !original.visible())) {
             try { updateFrost(parent,foreground); }
             catch (...) { if (frost) frost.IsVisible(false); }
         }
