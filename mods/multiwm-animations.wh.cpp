@@ -2914,7 +2914,8 @@ static bool PostponeMinimize(HWND h, int cmd) {
   return t_postponed == h;
 }
 
-// Counts the threads inside a hook below, so the mod isn't unloaded under them.
+// Counts the threads inside a hook below, so the mod isn't unloaded under them. They
+// still are while the hooks after it run.
 static std::atomic<int> g_inThreadHook{0};
 struct ThreadHookScope {
   ThreadHookScope() { g_inThreadHook.fetch_add(1); }
@@ -3115,10 +3116,10 @@ static void HookThreadAsNeeded(DWORD id, HWND leaving = nullptr) {
 }
 
 static LRESULT CALLBACK SentMessageHook(int code, WPARAM wParam, LPARAM lParam) {
+  ThreadHookScope scope;
   const CWPSTRUCT* m = (const CWPSTRUCT*)lParam;
   // Every message sent to the thread passes here, so the others leave at once.
   if (code != HC_ACTION || !TellsOfShowOrHide(m->message)) return CallNextHookEx(nullptr, code, wParam, lParam);
-  ThreadHookScope scope;
   if (WatchOf(m->hwnd) == Watch::None && IsShow(m->message, m->wParam, m->lParam) && HooksActive() &&
       HasAppFrame(GetWindowLongW(m->hwnd, GWL_STYLE)) && !(GetWindowLongW(m->hwnd, GWL_STYLE) & WS_CHILD)) {
     WatchWindow(m->hwnd);  // it gets this message too
@@ -3599,7 +3600,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/multiwm-animations.cpp",
-//       "hash": "879cf27e947de232629edf410b2fa23cfafe8e096995058d55ce3ff9a808b410",
+//       "hash": "5e22b68edc44e87eb1aef43e21ad735eba88c1106a037c6aae2fd020374bfac5",
 //       "bom": false
 //     },
 //     {
