@@ -33,6 +33,7 @@ A smooth, WinUI-inspired page transition system for the File Explorer content ar
 - Optional fade: GPU-accelerated DirectComposition overlay, compatible with Mica and Acrylic
 - Optional staggered item reveal with the WinUI AddDelete curves
 - Expanding and collapsing groups uses the Windows theme duration and easing instead of Explorer's linear motion
+- Changing the icon size or the view mode uses the Windows theme's content transition
 - Per-window first open delay (optional)
 - Navigation delay to hide the "Working on it..." message
 - Zero flicker / no black flashes
@@ -78,6 +79,7 @@ Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador d
 - Fade opcional: overlay DirectComposition acelerado por GPU, compativel com Mica e Acrilico
 - Revelacao escalonada opcional dos itens com as curvas AddDelete do WinUI
 - Abrir e fechar grupos usa a duracao e a curva do tema do Windows no lugar do movimento linear do Explorer
+- Trocar o tamanho dos icones ou o modo de exibicao usa a transicao de conteudo do tema do Windows
 - Delay opcional na primeira abertura
 - Delay de navegacao para esconder o "Trabalhando nisso..."
 - Sem flicker / sem flashes pretos
@@ -124,6 +126,7 @@ Una animacion suave de transicion de pagina inspirada en WinUI para el Explorado
 - Fundido opcional: overlay DirectComposition acelerado por GPU, compatible con Mica y Acrilico
 - Aparicion escalonada opcional de elementos con las curvas AddDelete de WinUI
 - Expandir y contraer grupos usa la duracion y la curva del tema de Windows en lugar del movimiento lineal del Explorador
+- Cambiar el tamano de los iconos o el modo de vista usa la transicion de contenido del tema de Windows
 - Retraso opcional en la primera apertura
 - Retraso de navegacion para ocultar el texto de carga
 - Sin parpadeo / sin destellos negros
@@ -187,9 +190,9 @@ resuelto en builds recientes del canal Insider/Beta.
   $name: Motion animations
   $name:pt: Animacoes de movimento
   $name:es: Animaciones de movimiento
-  $description: "Moves the DirectUI folder content and its items through DirectUI's native composition, using symbols from dui70.dll, duser.dll and explorerframe.dll. If symbol errors appear after a Windows update, turn this off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when it is enabled. Home, Gallery and other WinUI pages are not affected. Also gives expanding and collapsing groups the Windows theme duration and easing. Required by the staggered item reveal."
-  $description:pt: "Move o conteudo das pastas DirectUI e seus itens pela composicao nativa da DirectUI, usando simbolos do dui70.dll, duser.dll e explorerframe.dll. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado. Inicio, Galeria e outras paginas WinUI nao sao afetadas. Tambem da a abertura e ao fechamento de grupos a duracao e a curva do tema do Windows. Necessario para a revelacao escalonada dos itens."
-  $description:es: "Mueve el contenido de las carpetas DirectUI y sus elementos mediante la composicion nativa de DirectUI, usando simbolos de dui70.dll, duser.dll y explorerframe.dll. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado. Inicio, Galeria y otras paginas WinUI no se ven afectadas. Tambien da a la expansion y contraccion de grupos la duracion y la curva del tema de Windows. Necesario para la aparicion escalonada de elementos."
+  $description: "Moves the DirectUI folder content and its items through DirectUI's native composition, using symbols from dui70.dll, duser.dll and explorerframe.dll. If symbol errors appear after a Windows update, turn this off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when it is enabled. Home, Gallery and other WinUI pages are not affected. Also gives expanding and collapsing groups the Windows theme duration and easing, and animates icon size and view mode changes with the theme's content transition. Required by the staggered item reveal."
+  $description:pt: "Move o conteudo das pastas DirectUI e seus itens pela composicao nativa da DirectUI, usando simbolos do dui70.dll, duser.dll e explorerframe.dll. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado. Inicio, Galeria e outras paginas WinUI nao sao afetadas. Tambem da a abertura e ao fechamento de grupos a duracao e a curva do tema do Windows, e anima a troca de tamanho dos icones e de modo de exibicao com a transicao de conteudo do tema. Necessario para a revelacao escalonada dos itens."
+  $description:es: "Mueve el contenido de las carpetas DirectUI y sus elementos mediante la composicion nativa de DirectUI, usando simbolos de dui70.dll, duser.dll y explorerframe.dll. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado. Inicio, Galeria y otras paginas WinUI no se ven afectadas. Tambien da a la expansion y contraccion de grupos la duracion y la curva del tema de Windows, y anima el cambio de tamano de los iconos y de modo de vista con la transicion de contenido del tema. Necesario para la aparicion escalonada de elementos."
 
 - stagger: false
   $name: Staggered item reveal
@@ -384,14 +387,20 @@ static double WinUIEntranceEase(double t) { return SplineEase(kEntranceSpline, t
 // AddDelete. Os valores abaixo valem ate a leitura e quando ela falha.
 // -----------------------------------------------
 
-struct ThemeMotion { int durationMs; float scale; Spline spline; int startMs = 0; };
-struct ThemeMotions { ThemeMotion add, remove, expand, pushed, closed; }; // pushed/closed: itens deslocados
+struct ThemeMotion { int durationMs; float scale; Spline spline; int startMs = 0, fadeStartMs = 0, fadeMs = 0; };
+struct ThemeMotions {
+    ThemeMotion add, remove, expand;
+    ThemeMotion pushed, closed; // itens deslocados
+    ThemeMotion incoming, outgoing; // troca de conteudo (tamanho ou modo de exibicao)
+};
 constexpr ThemeMotions kThemeFallback{
     {333, .9f, {.1, .9, .2, 1.}, 166},
     {100, .9f, {.11, .5, .24, .96}},
     {367, 1.f, {.1, .9, .2, 1.}},
     {400, 1.f, {.1, .9, .2, 1.}},
     {333, 1.f, {.1, .9, .2, 1.}},
+    {500, 1.f, {.1, .9, .2, 1.}, 0, 50, 170},
+    {50, 1.f, {}, 0, 0, 50},
 };
 // Escrito so pelo worker de preparo, antes de ser publicado no ponteiro.
 static ThemeMotions g_loadedMotions;
@@ -426,6 +435,10 @@ static bool ReadThemeMotion(const ThemeAnimationApi& api, HTHEME animations, HTH
             opacity = true;
             opacityStart = transform->dwStartTime;
             opacityMs = transform->dwDurationTime;
+            if (type != TATT_OPACITY) continue;
+            found = true;
+            startMs = opacityStart;
+            motion.durationMs = int(std::min<DWORD>(opacityMs, 10000));
             continue;
         }
         if (transform->eTransformType != type || size < sizeof(TA_TRANSFORM_2D)) continue;
@@ -457,6 +470,8 @@ static bool ReadThemeMotion(const ThemeAnimationApi& api, HTHEME animations, HTH
     // O mod usa um so relogio para escala e opacidade do item.
     if (type == TATT_SCALE_2D && (!opacity || opacityStart != startMs ||
         opacityMs != DWORD(motion.durationMs))) return false;
+    motion.fadeStartMs = int(std::min<DWORD>(opacityStart, 1000));
+    motion.fadeMs = int(std::min<DWORD>(opacityMs, 2000));
     out = motion;
     return true;
 }
@@ -478,6 +493,7 @@ static void LoadThemeMotions() {
     HTHEME timings = api.open(nullptr, L"TimingFunction");
     ThemeMotions motions = kThemeFallback;
     bool add = false, remove = false, expand = false, pushed = false, closed = false;
+    bool incoming = false, outgoing = false;
     if (animations && timings) {
         add = ReadThemeMotion(api, animations, timings, TAS_ADDTOGRID, TA_ADDTOGRID_ADDED,
             TATT_SCALE_2D, motions.add);
@@ -489,14 +505,22 @@ static void LoadThemeMotions() {
             TATT_TRANSLATE_2D, motions.pushed);
         closed = ReadThemeMotion(api, animations, timings, TAS_DELETEFROMGRID, TA_DELETEFROMGRID_REMAINING,
             TATT_TRANSLATE_2D, motions.closed);
+        ThemeMotion entering{};
+        incoming = ReadThemeMotion(api, animations, timings, TAS_TRANSITIONCONTENT, TA_TRANSITIONCONTENT_INCOMING,
+            TATT_TRANSLATE_2D, entering) && entering.fadeMs > 0;
+        if (incoming) motions.incoming = entering;
+        outgoing = ReadThemeMotion(api, animations, timings, TAS_TRANSITIONCONTENT, TA_TRANSITIONCONTENT_OUTGOING,
+            TATT_OPACITY, motions.outgoing);
     }
     if (timings) api.close(timings);
     if (animations) api.close(animations);
     g_loadedMotions = motions;
     g_themeMotions.store(&g_loadedMotions, std::memory_order_release);
-    Wh_Log(L"[THEME] add=%d (%d ms) remove=%d (%d ms) expand=%d (%d ms) pushed=%d (%d ms) closed=%d (%d ms)",
+    Wh_Log(L"[THEME] add=%d (%d ms) remove=%d (%d ms) expand=%d (%d ms) pushed=%d (%d ms) closed=%d (%d ms) incoming=%d (%d ms, opacity %d+%d) outgoing=%d (%d ms)",
         add, motions.add.durationMs, remove, motions.remove.durationMs, expand, motions.expand.durationMs,
-        pushed, motions.pushed.durationMs, closed, motions.closed.durationMs);
+        pushed, motions.pushed.durationMs, closed, motions.closed.durationMs,
+        incoming, motions.incoming.durationMs, motions.incoming.fadeStartMs, motions.incoming.fadeMs,
+        outgoing, motions.outgoing.durationMs);
 }
 
 // -----------------------------------------------
@@ -1564,7 +1588,8 @@ static bool RaiseCurtain(HWND view, ULONGLONG& readyAt, uint64_t& generation,
 }
 
 // Seguro em qualquer thread: so toca o device do mod.
-static void LowerCurtain(HWND view, uint64_t generation) {
+static void LowerCurtain(HWND view, uint64_t generation, int holdMs = CURTAIN_HOLD_MS,
+                         int fadeMs = CURTAIN_FADE_MS) {
     std::lock_guard<std::mutex> lk(g_dcFadeMtx);
     auto it = g_dcFades.find(view);
     if (it == g_dcFades.end() || it->second.generation != generation ||
@@ -1576,10 +1601,10 @@ static void LowerCurtain(HWND view, uint64_t generation) {
     // Ja na retirada de seguranca: reanimar traria a copia antiga de volta.
     if (GetTickCount64() >= CurtainSafetyAt(it->second)) return;
     DCompFadeAnim& a = it->second;
-    const double hold = CURTAIN_HOLD_MS / 1000.0, fade = CURTAIN_FADE_MS / 1000.0;
+    const double hold = holdMs / 1000.0, fade = fadeMs / 1000.0;
     IDCompositionAnimation* opacity = nullptr;
     HRESULT hr = dcDev->CreateAnimation(&opacity);
-    if (SUCCEEDED(hr)) hr = opacity->AddCubic(0.0, 1.0f, 0.0f, 0.0f, 0.0f);
+    if (SUCCEEDED(hr) && holdMs > 0) hr = opacity->AddCubic(0.0, 1.0f, 0.0f, 0.0f, 0.0f);
     if (SUCCEEDED(hr)) hr = opacity->AddCubic(hold, 1.0f, (float)(-1.0 / fade), 0.0f, 0.0f);
     if (SUCCEEDED(hr)) hr = opacity->End(hold + fade, 0.0f);
     if (SUCCEEDED(hr)) hr = a.pEffect->SetOpacity(opacity);
@@ -1595,7 +1620,7 @@ static void LowerCurtain(HWND view, uint64_t generation) {
     dcDev->AddRef();
     std::lock_guard<std::mutex> lkq(g_cleanupMtx);
     g_cleanupQueue.push_back({view, dcDev,
-        GetTickCount64() + (ULONGLONG)(CURTAIN_HOLD_MS + CURTAIN_FADE_MS + 50), a.generation});
+        GetTickCount64() + (ULONGLONG)(holdMs + fadeMs + 50), a.generation});
     g_cleanupCv.notify_one();
 }
 
@@ -1851,6 +1876,9 @@ struct Group {
     bool frameDriven = false;
     bool useComposition = false, compositionFailureLogged = false;
     bool pageMotion = false;
+    bool content = false; // pagina de uma troca de tamanho ou modo (namespace Content)
+    int fadeMs = 1, coverMs = 1; // entrada do novo e saida do antigo; holdMs atrasa a entrada
+    uint64_t cover = 0; // copia do conteudo antigo, ate a entrada comecar
     bool moves = false; // itens deslocados por um arquivo novo ou excluido (namespace Shift)
     bool additions = false; // arquivos novos numa pasta ja aberta (namespace Added)
     HWND nameBox = nullptr; // caixa de renomear que acompanha a entrada de um deles
@@ -1894,6 +1922,10 @@ namespace Added {
 static bool OnPaint(void* element);
 static void FrameNameBox(Group& group, double now);
 static void ShowNameBox(Group& group);
+}
+namespace Content {
+static thread_local bool applying; // layout da troca em andamento nesta thread
+static bool Settling();
 }
 namespace Shift {
 static void Frame(Group& group);
@@ -1971,6 +2003,9 @@ static void ReleaseLocked(Group& group) {
     }
     group.count = 0;
     Shift::Forget(group);
+    if (group.cover) LowerCurtain(group.view, group.cover);
+    group.cover = 0;
+    group.content = false;
     // O reparo dos pais ja foi pedido: a cortina segura o hold e entao some.
     if (group.curtain) LowerCurtain(group.view, group.curtainGeneration);
     group.curtain = false;
@@ -2798,12 +2833,13 @@ static bool HandoffDue(Group& group) {
     group.handoffReady = true;
     return true;
 }
-static HRESULT BuildPageCurve(IDCompositionAnimation* curve, double delay, int duration, float offset) {
+static HRESULT BuildPageCurve(IDCompositionAnimation* curve, double delay, int duration, float offset,
+                              const Spline& spline = kEntranceSpline) {
     HRESULT hr = curve->Reset();
     if (SUCCEEDED(hr) && delay > 0.) hr = curve->AddCubic(0., offset, 0.f, 0.f, 0.f);
     double seconds = duration / 1000., h = seconds / kCompositionSegments;
     for (int i = 0; SUCCEEDED(hr) && i < kCompositionSegments; ++i) {
-        auto c = CompositionSegment(i, seconds, 0.f);
+        auto c = CompositionSegment(i, seconds, 0.f, spline);
         hr = curve->AddCubic(delay + i * h, offset * (1.f - c.p),
             -offset * c.v, -offset * c.c2, -offset * c.c3);
     }
@@ -2925,7 +2961,7 @@ static void UpdatePage(Group& group, bool restore, double now) {
         member.compositionTried = true;
         // A ponte nasce na posicao inicial: o conteudo que chegar pinta deslocado
         // e parado ate a curva comecar.
-        if (!PrepareComposition(member, 1.f, 1.f, &group.pageOffset)) {
+        if (!PrepareComposition(member, 1.f, group.content ? 0.f : 1.f, &group.pageOffset)) {
             // LineScroller nao promovivel: o container inteiro, como antes, no proximo frame.
             if (void* fallback = group.pageFallback) {
                 group.pageFallback = nullptr;
@@ -2965,8 +3001,11 @@ static void UpdatePage(Group& group, bool restore, double now) {
         std::lock_guard<std::mutex> lock(compositionMutex);
         hr = state->device->CreateAnimation(&state->pageX);
         if (SUCCEEDED(hr)) hr = state->device->CreateAnimation(&state->pageY);
-        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageX.Get(), delay, group.growMs, float(group.pageOffset.x));
-        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageY.Get(), delay, group.growMs, float(group.pageOffset.y));
+        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageX.Get(), delay, group.growMs, float(group.pageOffset.x), group.spline);
+        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageY.Get(), delay, group.growMs, float(group.pageOffset.y), group.spline);
+        if (SUCCEEDED(hr) && group.content) hr = BuildCompositionCurve(state->opacityCurve.Get(),
+            delay + group.holdMs / 1000., group.fadeMs, 0.f, group.spline);
+        if (SUCCEEDED(hr) && group.content) hr = state->opacity->SetOpacity(state->opacityCurve.Get());
         if (SUCCEEDED(hr)) hr = state->bridge->SetOffsetX(state->pageX.Get());
         if (SUCCEEDED(hr)) hr = state->bridge->SetOffsetY(state->pageY.Get());
         if (SUCCEEDED(hr)) hr = state->device->Commit();
@@ -2977,7 +3016,11 @@ static void UpdatePage(Group& group, bool restore, double now) {
         return;
     }
     state->curveStart = member.start;
-    state->finishAt = member.start + group.growMs + 32;
+    state->finishAt = member.start + std::max(group.growMs, group.content ? group.holdMs + group.fadeMs : 0) + 32;
+    if (group.cover) {
+        LowerCurtain(group.view, group.cover, int(delay * 1000.), group.coverMs);
+        group.cover = 0;
+    }
 }
 static void UpdateGroup(Group* group, bool finished, double frameTime = -1.) {
     bool restore = finished || stopping.load(std::memory_order_acquire) ||
@@ -3092,7 +3135,7 @@ static void WINAPI ActionProc(void* info) {
         return;
     }
     // Sem navegacao nao ha worker: a propria acao dirige os arquivos novos.
-    if ((group->additions || group->moves) && !finished) {
+    if ((group->additions || group->moves || group->content) && !finished) {
         FrameGroup(*group);
         return;
     }
@@ -5145,6 +5188,7 @@ static void SnapToFinal(HWND view) {
             if (group.pageMotion || group.moves) {
                 if (state->bridge) hr = state->bridge->SetOffsetX(0.f);
                 if (SUCCEEDED(hr) && state->bridge) hr = state->bridge->SetOffsetY(0.f);
+                if (SUCCEEDED(hr) && group.content && state->opacity) hr = state->opacity->SetOpacity(1.f);
             } else {
                 if (state->transform) hr = state->transform->SetScaleX(1.f);
                 if (SUCCEEDED(hr) && state->transform) hr = state->transform->SetScaleY(1.f);
@@ -5225,7 +5269,7 @@ static int ScrollViews(HWND* out, int max) {
 using PositionChangedFn = void(STAGGER_MEMBER*)(void*, void*);
 static PositionChangedFn originalPositionChanged;
 static void STAGGER_MEMBER PositionChangedHook(void* bar, void* value) {
-    if (!inPaint) HandleContentScroll();
+    if (!inPaint && !Content::Settling()) HandleContentScroll();
     originalPositionChanged(bar, value);
     // Rolagem suave: a posicao ja vem aplicada; a roda nativa as vezes a aplica aqui.
     if (!inPaint) Follow::Update();
@@ -5415,6 +5459,13 @@ GROUP_MOTION_ENTRY("GroupMotionInterpolateEntry", "GroupMotionInterpolate");
 #undef GROUP_MOTION_ENTRY
 }
 #endif
+namespace Content {
+#ifdef _WIN64
+using ViewSettingsFn = void(STAGGER_MEMBER*)(void*, DWORD);
+static ViewSettingsFn originalViewSettings;
+static void STAGGER_MEMBER ViewSettingsHook(void* itemsView, DWORD flags);
+#endif
+}
 // Todos os simbolos do explorerframe numa chamada, fora da UI: navegacao,
 // tipo UIItem e as consultas usadas pela exclusao. Ate o hook de navegacao
 // entrar, voltar/avancar sao reconhecidos pelo WM_APPCOMMAND.
@@ -5438,6 +5489,8 @@ static void ResolveExplorerFrame() {
             &GroupMotion::originalAddLinear, GroupMotion::GroupMotionAddLinearEntry, true},
         {{L"int __cdecl _BezierInterpolation(int,int,int,unsigned long,unsigned long)"},
             &GroupMotion::originalInterpolate, GroupMotion::GroupMotionInterpolateEntry, true},
+        {{L"public: void __cdecl UIItemsView::BroadcastViewSettingsChanged(unsigned long)"},
+            &Content::originalViewSettings, Content::ViewSettingsHook, true},
 #endif
     };
     WindhawkUtils::HookSymbols(itemModule, explorerframeDllHooks, ARRAYSIZE(explorerframeDllHooks));
@@ -5611,6 +5664,8 @@ static Group* ReserveGroup(HWND view, const AnimationTimeline* timeline) {
         else group.timeline.Init();
         group.additions = false;
         group.moves = false;
+        group.content = false;
+        group.cover = 0;
         group.pageMotion = false;
         group.pageOffset = {};
         group.nameBox = group.nativeNameBox = nullptr;
@@ -5718,6 +5773,94 @@ static ULONGLONG Arm(HWND view, ULONGLONG reveal, int totalMs, bool frameDriven 
     if (pageOffset) end = std::max(group.waitUntil + group.growMs + 96 + CURTAIN_READY_MS, minEnd);
     return StartGroup(group, now, end, frameDriven ? 50u : 8u) ? end : 0;
 }
+// Troca de tamanho dos icones ou de modo de exibicao, com a ContentThemeTransition
+// do WinUI: a lista inteira sai e entra como uma pagina so.
+namespace Content {
+// O layout da troca reposiciona a barra: isso nao e uma rolagem do usuario.
+static bool Settling() {
+    if (applying) return true;
+    if (!busy.load(std::memory_order_acquire)) return false;
+    for (Group& group : groups)
+        if (Owned(group) && group.content && !group.canceling && !group.repairing &&
+            !(group.count && group.members[0].composition && group.members[0].composition->curveStart)) return true;
+    return false;
+}
+#ifdef _WIN64
+constexpr DWORD kModeOrSize = 3; // os outros bits (ordem, colunas, grupos) nao sao animados
+constexpr ULONGLONG kBurstMs = 400; // trocas em sequencia: so a primeira anima
+constexpr int kPaintWaitMs = 400;
+constexpr int kOffsetDip = 28; // ContentThemeTransition::VerticalOffset
+static thread_local HWND lastView;
+static thread_local ULONGLONG lastAt;
+static HWND ViewOf(void* itemsView) {
+    HWND view = getHwnd ? getHwnd(itemsView) : nullptr;
+    while (view && !IsExplorerContent(view)) {
+        view = GetAncestor(view, GA_PARENT);
+        if (view == GetDesktopWindow()) return nullptr;
+    }
+    return view;
+}
+// Ctrl+roda da varios passos seguidos: cada um cortaria a saida do anterior, piscando.
+// Os atalhos de modo usam Ctrl+Shift.
+static bool WheelZoom() {
+    return GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_SHIFT) >= 0;
+}
+static bool CanAnimate(HWND view) {
+    if (!IsWindowVisible(view) || GetForegroundWindow() != GetAncestor(view, GA_ROOT) ||
+        !MotionEnabled() || !HasDirectUiPayload(view)) return false;
+    BOOL animations = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+    if (!animations) return false;
+    std::lock_guard<std::mutex> lock(g_animMtx);
+    return !g_animating.count(view); // a entrada da pasta ja cobre a troca
+}
+static void Arm(HWND view, uint64_t cover) {
+    Group* group = ReserveGroup(view, nullptr);
+    if (!group) { if (cover) LowerCurtain(view, cover); return; }
+    AcquireSRWLockShared(&g_sLock);
+    int totalMs = g_s.duration;
+    ReleaseSRWLockShared(&g_sLock);
+    const ThemeMotions& theme = CurrentThemeMotions();
+    UINT dpi = GetDpiForWindow(view);
+    ULONGLONG now = (ULONGLONG)group->timeline.Now();
+    group->content = group->pageMotion = group->frameDriven = group->useComposition = true;
+    group->cover = cover;
+    group->pageOffset = {0, MulDiv(kOffsetDip, dpi ? dpi : USER_DEFAULT_SCREEN_DPI, USER_DEFAULT_SCREEN_DPI)};
+    group->spline = theme.incoming.spline;
+    group->growMs = ThemeTime(theme.incoming.durationMs, totalMs);
+    group->holdMs = theme.incoming.fadeStartMs ? ThemeTime(theme.incoming.fadeStartMs, totalMs) : 0;
+    group->fadeMs = ThemeTime(theme.incoming.fadeMs, totalMs);
+    group->coverMs = ThemeTime(theme.outgoing.durationMs, totalMs);
+    group->reveal = group->firstBatch = group->acceptUntil = now;
+    group->waitUntil = now + kPaintWaitMs;
+    int moveMs = std::max(group->growMs, group->holdMs + group->fadeMs);
+    StartGroup(*group, now, group->waitUntil + moveMs + 160 + CURTAIN_READY_MS, 8u);
+}
+static void STAGGER_MEMBER ViewSettingsHook(void* itemsView, DWORD flags) {
+    HWND view = nullptr;
+    if ((flags & kModeOrSize) && !(flags & ~kModeOrSize) && !inPaint && !applying &&
+        live.load(std::memory_order_acquire) && !stopping.load(std::memory_order_acquire) &&
+        !g_unloading.load(std::memory_order_acquire)) view = ViewOf(itemsView);
+    if (!view) { originalViewSettings(itemsView, flags); return; }
+    ULONGLONG now = GetTickCount64();
+    bool burst = lastView == view && now - lastAt < kBurstMs;
+    bool animate = !burst && !WheelZoom() && CanAnimate(view);
+    lastView = view;
+    ULONGLONG readyAt = 0;
+    uint64_t cover = 0;
+    // Menu ainda aberto sobre a view: sem copia do antigo, so a entrada.
+    if (animate) RaiseCurtain(view, readyAt, cover, nullptr, true);
+    if (animate || burst) CancelView(view);
+    if (burst) DropCurtain(view);
+    applying = true;
+    originalViewSettings(itemsView, flags);
+    applying = false;
+    lastAt = GetTickCount64();
+    if (animate) Arm(view, cover);
+    Wh_Log(L"[CONTENT] flags=%X animado=%d copia=%d layout=%llu ms", flags, animate, cover != 0, lastAt - now);
+}
+#endif
+} // namespace Content
 static void BeforeUninit() {
     StopPreparation();
     stopping.store(true, std::memory_order_seq_cst);
