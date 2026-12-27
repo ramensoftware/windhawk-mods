@@ -1,4 +1,4 @@
-// ==WindhawkMod==
+✗// ==WindhawkMod==
 // @id              per-app-themes
 // @name            Per-App Themes
 // @description     Individual look for every app: corner radius, light or dark theme, title bar with its own color, and a matching taskbar while the app is focused
@@ -48,7 +48,7 @@ new app (can be changed in the settings window).
   mod runs. If the mod doesn't run again, for example because it was disabled or
   removed in the meantime, the changed value stays.
 
-## Compability
+## Compatibility
 
 | | Windows 11 | Windows 10 |
 |--|--|--|
@@ -109,12 +109,12 @@ kept. Windows 11 22H2 or later is required for the backdrop effect.
 #include <windowsx.h>
 
 #include <algorithm>
-#include <cmath>
 #include <functional>
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 constexpr DWORD kAttrDark = 20;
@@ -861,6 +861,9 @@ void Commit() {
 }
 
 
+// Settings window (XAML Islands). The window layout follows the settings window
+// of the Taskbar Fluent Media Player mod by Salyts and GR0UD (MIT).
+
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxc = winrt::Windows::UI::Xaml::Controls;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
@@ -1017,6 +1020,14 @@ wuxc::FontIcon Glyph(PCWSTR glyph, double size = 16) {
     return icon;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Mica effect and control styles are taken from, or closely follow, the settings
+// window of Taskbar Fluent Media Player by Salyts and GR0UD.
+// Copyright (c) 2026 Salyts, MIT License:
+// https://github.com/Salyts/Taskbar-Fluent-Media-Player/blob/main/LICENSE
+
+// Direct2D effect description read by Compositor::CreateEffectFactory: the few members the
+// compositor calls. Built and used on the settings window's XAML thread only.
 struct IGraphicsEffectD2D1Interop : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR name, UINT* index, int* mapping) = 0;
@@ -1495,8 +1506,6 @@ void FinishPick(bool cancelled) {
     if (!g_pickOverlay) return;
     HWND overlay = g_pickOverlay;
     g_pickOverlay = nullptr;
-    POINT pt;
-    GetCursorPos(&pt);
     ShowWindow(overlay, SW_HIDE);
     std::wstring name = cancelled ? L"" : NameUnderCursor();
     if (g_window) {
