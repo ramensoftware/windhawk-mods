@@ -2543,7 +2543,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798276064907,
+        "updated": 1798362304584,
         "users": 1
       },
       "metadata": {
@@ -2560,12 +2560,12 @@
         ],
         "license": "MIT",
         "name": "Metrology Start Menu",
-        "version": "1.0.8"
+        "version": "1.0.10"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9244",
       "source": {
-        "sha256": "8f7effb24a93a3a1f5f14b5bba8ac137f61a375e4ccbfc94e2655109bf4e001b",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c36b3076fe2137e8332e0e137299836e8b65c245/mods/metrology-start-menu.wh.cpp"
+        "sha256": "76e39450ec73aa634693432f48f70556ab087878082cf91b6bdf827d9ac8aeab",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/15f6a202fbfb7241a94a15bf502644be92fcea43/mods/metrology-start-menu.wh.cpp"
       }
     },
     "mic-volume-setter": {

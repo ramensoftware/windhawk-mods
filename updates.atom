@@ -2,12 +2,76 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-26T22:04:42.000Z</updated>
+    <updated>2026-12-27T09:00:32.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Hide Taskbar Tooltips 1.5.0]]></title>
+        <id>https://windhawk.net/mods/hide-taskbar-tooltips#055c90b6eabeb20791dcb8edb35aa6c13710a43b</id>
+        <link href="https://windhawk.net/mods/hide-taskbar-tooltips"/>
+        <updated>2026-12-27T09:00:32.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>
+<p>Replaced the per-area hide switches and global hover delay with a 3-mode selector for each taskbar area (Hidden, Visible with native delay, or Visible with custom hover delay), all defaulting to Hidden.</p>
+</li>
+<li>
+<p>Added an independent hover delay setting (0 for instant display, 1-10000 ms for custom delay) directly under each area selector (Taskbar Apps, Start Button, System Tray, and Tray Overflow).</p>
+</li>
+<li>
+<p>Migration note: existing users who previously showed tooltips for specific areas or configured a custom hover delay will need to re-select their preferred mode and delay per area after updating.</p>
+</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Siri Plus Launchpad 2.2.0]]></title>
+        <id>https://windhawk.net/mods/siri-plus-launchpad#a66473f67f2ee8b02f63416342466b291d8ee58a</id>
+        <link href="https://windhawk.net/mods/siri-plus-launchpad"/>
+        <updated>2026-12-27T09:00:27.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>New Siri theme</strong>, now the default: two glasses measured on the macOS 27 Siri, with living colors, a hairline of light and a soft shadow. Glass buttons are off and the menu selection is blue by default. What you already set stays.</li>
+<li><strong>Siri's sphere, sounds and cards:</strong> a lens of light that follows your voice, a ring of dots while it thinks, sounds for listening, thinking and answering (with their own volume), a compact weather card, and a redesigned conversation, Apps and Files.</li>
+<li><strong>Menus that glide:</strong> one highlight moves smoothly from row to row with the mouse, in menus, results and power options.</li>
+<li><strong>Clipboard as on macOS 27:</strong> each copy shows its app, type and time, with a copy button; <em>Clear History</em> in <strong>⋯</strong>. Copies stay 8 hours by default.</li>
+<li><strong>Preview what you copied:</strong> right-click → <em>Preview</em> shows the whole text or the larger picture. It can open with a click instead (<em>Preview with</em>), and each kind can be turned off.</li>
+<li><strong>Drop:</strong> a copy button on every item, files included, to paste them in a folder or a chat. With the Mac OS 27 Finder Bar, the shelf opens from its desktops pill.</li>
+<li><strong>Weather:</strong> the right city (São Paulo is São Paulo), and as many days as you ask for, up to 7: <em>weather in São Paulo for the next 5 days</em>.</li>
+<li><strong>Hey Siri:</strong> answers from the first call, without clicking the microphone first, and with the settings open.</li>
+<li><strong>Last conversation in the categories menu:</strong> optional, off by default.</li>
+<li><strong>Spoken replies</strong> are now on by default: what you ask by voice is answered aloud, with a Windows voice. <em>Spoken replies → Off</em> turns them off.</li>
+<li><strong>AI voice:</strong> long answers are no longer cut short.</li>
+<li><strong>Privacy and safety:</strong> each AI key is only used with the service it was given for; the Drop's list and pictures and the phone's files are kept in your own user folder; backup, reminders and keys survive a failed write.</li>
+<li><strong>Other fixes:</strong> reminders for other days show their date and keep the hour across daylight saving; <code>-2^2</code> is <code>-4</code>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Thiago Silva</name>
+            <uri>https://github.com/brideinflame-rgb</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Live HUD 1.2.6]]></title>
+        <id>https://windhawk.net/mods/taskbar-live-hud-radar#94273278a2dd4d10fc028741ec5a39e951302d74</id>
+        <link href="https://windhawk.net/mods/taskbar-live-hud-radar"/>
+        <updated>2026-12-27T09:00:21.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The widget now stays visible while the Start menu or Search is open. The tool helper runs as <code>explorer.exe</code> and creates the HUD and graph windows in the <code>ZBID_IMMERSIVE_NOTIFICATION</code> z-band via <code>CreateWindowInBand</code>, falling back to a normal topmost window if that call is unavailable or refused.</li>
+<li>Start and Search are no longer mistaken for a fullscreen app, so the widget no longer hides when they open.</li>
+<li>Only the real shell <code>explorer.exe</code> launches the helper process. README documents the helper consequences: a second &quot;Windows Explorer&quot; entry in Task Manager, and other mods with <code>@include explorer.exe</code> loading into the helper on Windhawk 1.x.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Lemon</name>
+            <uri>https://github.com/its-lemon</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[MacOS Widgets 1.1.0]]></title>
         <id>https://windhawk.net/mods/macos-widgets#88b19e106851e810d90f0962f69c327f8fb054b2</id>
@@ -1127,67 +1191,6 @@ desktops.</li>
         <author>
             <name>Analytic Endeavors</name>
             <uri>https://github.com/ae-reid-havens</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Tab Manager 1.1.0]]></title>
-        <id>https://windhawk.net/mods/explorer-tab-manager#34b237d75c34d1726570a72ffbc7839c1d14004c</id>
-        <link href="https://windhawk.net/mods/explorer-tab-manager"/>
-        <updated>2026-12-26T17:04:15.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Keep the first Explorer window when several Home launches arrive during startup. Protect saved folders from temporary Home views.</li>
-<li>Save new workspaces before opening Explorer. If the window does not open, select the saved workspace to retry.</li>
-<li>Remove an open workspace without closing its window or tabs. The last saved workspace is protected.</li>
-<li>Customize workspaces with colors, over 3,000 icons and optional names. Preview changes on the tab bar and keep themes in workspace exports.</li>
-<li>Open a tab side by side and drag the shared edge to resize both windows. Pinned tabs and the last tab open as copies.</li>
-<li>Search across open workspaces and move tabs between them.</li>
-<li>Choose a default workspace for folder links, or Ctrl+Shift+click a folder to open it separately with its own temporary tabs and pins.</li>
-<li>Optionally double-click empty space in the file list to go up one level.</li>
-<li>Improved tab bar coloring and fixed issues with separate windows and side-by-side resizing.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Maxxwell Quinn</name>
-            <uri>https://github.com/MXXQN</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skins for Office 1.2.1]]></title>
-        <id>https://windhawk.net/mods/office-skins#440de8126b752e46fd0d43eff23698807b16d07b</id>
-        <link href="https://windhawk.net/mods/office-skins"/>
-        <updated>2026-12-26T17:04:10.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Share the skin with Outlook: with the Outlook Refined mod installed, Shared with &gt; Office and Outlook gives Word, Excel, PowerPoint and Outlook one skin.</li>
-<li>Just this app moved into the Shared with menu.</li>
-<li>Two new Fun skins: Eggplant and Noir.</li>
-<li>The Analytic Endeavors skin has navy panes.</li>
-<li>Accent text stays readable on skins whose accent is lighter than Office's blue.</li>
-<li>Hover and pressed shades stand out more on the dark skins, and keep their tint.</li>
-<li>Scroll bars keep their thumb.</li>
-<li>Sharing with Outlook turns off on its own while Outlook Refined is turned off with Outlook open.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Analytic Endeavors</name>
-            <uri>https://github.com/ae-reid-havens</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Ookla Speed Test for Network Menu 1.1.1]]></title>
-        <id>https://windhawk.net/mods/system-tray-network-speedtest#fa8fd8ac3c15b3a944a571f020d7ef6d3a121c6a</id>
-        <link href="https://windhawk.net/mods/system-tray-network-speedtest"/>
-        <updated>2026-12-26T16:01:35.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New history button next to the close button: opens the test history without finishing a test. If a test is running, it is canceled and not recorded.</li>
-<li>Copy several tests at once: tick the box that appears when you point at a row, then click Copy. With nothing ticked, Copy takes the newest test.</li>
-<li>In the history, Space ticks the focused row and Enter opens its result page.</li>
-<li>Holding Enter or Space no longer activates a control repeatedly.</li>
-<li>The Copy button is wide enough for its &quot;Copied&quot; label.</li>
-</ul>
-]]></content>
-        <author>
-            <name>joaomgabaldi</name>
-            <uri>https://github.com/joaomgabaldi</uri>
         </author>
     </entry>
 </feed>

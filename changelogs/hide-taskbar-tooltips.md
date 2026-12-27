@@ -1,3 +1,10 @@
+## 1.5.0 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/055c90b6eabeb20791dcb8edb35aa6c13710a43b/mods/hide-taskbar-tooltips.wh.cpp))
+
+* Replaced the per-area hide switches and global hover delay with a 3-mode selector for each taskbar area (Hidden, Visible with native delay, or Visible with custom hover delay), all defaulting to Hidden.
+* Added an independent hover delay setting (0 for instant display, 1-10000 ms for custom delay) directly under each area selector (Taskbar Apps, Start Button, System Tray, and Tray Overflow).
+
+* Migration note: existing users who previously showed tooltips for specific areas or configured a custom hover delay will need to re-select their preferred mode and delay per area after updating.
+
 ## 1.4.1 ([Dec 3, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e91d33bef7e64fce2d5153da058abf6da3633185/mods/hide-taskbar-tooltips.wh.cpp))
 
 - Remove unnecessary window and internal hooks to reduce overhead

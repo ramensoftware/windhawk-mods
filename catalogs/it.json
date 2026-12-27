@@ -11491,7 +11491,7 @@
         "ratingUsers": 23,
         "reviews": 2,
         "trendingSorting": 1.137494210101578,
-        "updated": 1796281444000,
+        "updated": 1798362032000,
         "users": 363
       },
       "metadata": {
@@ -11508,7 +11508,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Hide Taskbar Tooltips",
-        "version": "1.4.1"
+        "version": "1.5.0"
       }
     },
     "hide-titlebar-elements": {
@@ -19466,7 +19466,7 @@
         "ratingUsers": 150,
         "reviews": 0,
         "trendingSorting": -0.39257650756636986,
-        "updated": 1797494544000,
+        "updated": 1798362027000,
         "users": 3172
       },
       "metadata": {
@@ -19484,7 +19484,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Siri Plus Launchpad",
-        "version": "2.1.0"
+        "version": "2.2.0"
       }
     },
     "skyglass-live-weather": {
@@ -22795,7 +22795,7 @@
         "ratingUsers": 29,
         "reviews": 0,
         "trendingSorting": 1.5449174881202987,
-        "updated": 1797318226000,
+        "updated": 1798362021000,
         "users": 821
       },
       "metadata": {
@@ -22805,11 +22805,11 @@
         "github": "https://github.com/its-lemon",
         "homepage": "https://github.com/its-lemon",
         "include": [
-          "windhawk.exe"
+          "explorer.exe"
         ],
         "license": "MIT",
         "name": "Taskbar Live HUD",
-        "version": "1.2.5"
+        "version": "1.2.6"
       }
     },
     "taskbar-lock-pinned": {

@@ -1,3 +1,9 @@
+## 1.2.6 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/94273278a2dd4d10fc028741ec5a39e951302d74/mods/taskbar-live-hud-radar.wh.cpp))
+
+* The widget now stays visible while the Start menu or Search is open. The tool helper runs as `explorer.exe` and creates the HUD and graph windows in the `ZBID_IMMERSIVE_NOTIFICATION` z-band via `CreateWindowInBand`, falling back to a normal topmost window if that call is unavailable or refused.
+* Start and Search are no longer mistaken for a fullscreen app, so the widget no longer hides when they open.
+* Only the real shell `explorer.exe` launches the helper process. README documents the helper consequences: a second "Windows Explorer" entry in Task Manager, and other mods with `@include explorer.exe` loading into the helper on Windhawk 1.x.
+
 ## 1.2.5 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9e6f33da86bc812987e903bb06a5a7d68ca81d9a/mods/taskbar-live-hud-radar.wh.cpp))
 
 * Added a "Network Speed Units" setting to switch between Mbps/Kbps (bits) and MB/s/KB/s (bytes).

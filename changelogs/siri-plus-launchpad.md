@@ -1,3 +1,19 @@
+## 2.2.0 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a66473f67f2ee8b02f63416342466b291d8ee58a/mods/siri-plus-launchpad.wh.cpp))
+
+* **New Siri theme**, now the default: two glasses measured on the macOS 27 Siri, with living colors, a hairline of light and a soft shadow. Glass buttons are off and the menu selection is blue by default. What you already set stays.
+* **Siri's sphere, sounds and cards:** a lens of light that follows your voice, a ring of dots while it thinks, sounds for listening, thinking and answering (with their own volume), a compact weather card, and a redesigned conversation, Apps and Files.
+* **Menus that glide:** one highlight moves smoothly from row to row with the mouse, in menus, results and power options.
+* **Clipboard as on macOS 27:** each copy shows its app, type and time, with a copy button; *Clear History* in **⋯**. Copies stay 8 hours by default.
+* **Preview what you copied:** right-click → *Preview* shows the whole text or the larger picture. It can open with a click instead (*Preview with*), and each kind can be turned off.
+* **Drop:** a copy button on every item, files included, to paste them in a folder or a chat. With the Mac OS 27 Finder Bar, the shelf opens from its desktops pill.
+* **Weather:** the right city (São Paulo is São Paulo), and as many days as you ask for, up to 7: *weather in São Paulo for the next 5 days*.
+* **Hey Siri:** answers from the first call, without clicking the microphone first, and with the settings open.
+* **Last conversation in the categories menu:** optional, off by default.
+* **Spoken replies** are now on by default: what you ask by voice is answered aloud, with a Windows voice. *Spoken replies → Off* turns them off.
+* **AI voice:** long answers are no longer cut short.
+* **Privacy and safety:** each AI key is only used with the service it was given for; the Drop's list and pictures and the phone's files are kept in your own user folder; backup, reminders and keys survive a failed write.
+* **Other fixes:** reminders for other days show their date and keep the hour across daylight saving; `-2^2` is `-4`.
+
 ## 2.1.0 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a55b7f74b8564ff39c8539c8ad983ce130c54e9b/mods/siri-plus-launchpad.wh.cpp))
 
 * The settings' scroll bar and the page dots beside the apps can be dragged. Touchpads scroll smoothly in the apps' grid, and touchpad drivers that scroll with scroll-bar messages now work too.
