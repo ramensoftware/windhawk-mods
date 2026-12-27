@@ -661,7 +661,6 @@ To block both connections, turn on **Block network access** under **Privacy**.
 #endif
 
 // @source src/prelude/includes.cpp
-#include <windhawk_utils.h>
 #include <windows.h>
 #include <winioctl.h>
 #include <unknwn.h>
@@ -6888,7 +6887,11 @@ float ScrubFractionAt(int x) {
 // @source src/core/settings_read.cpp
 // What ReadSettingValues (made from mod/settings.yaml by build/settings.py) is written with.
 std::wstring GetStringSettingCopy(PCWSTR name) {
-	return WindhawkUtils::StringSetting::make(name).get();
+	// Not WindhawkUtils::StringSetting: Windhawk 1.6.1 can't compile windhawk_utils.h with -fms-extensions.
+	PCWSTR value = Wh_GetStringSetting(name);
+	std::wstring result = value;
+	Wh_FreeStringSetting(value);
+	return result;
 }
 struct WindhawkSettings {
 	std::wstring Text(PCWSTR name) const { return GetStringSettingCopy(name); }
