@@ -24,7 +24,7 @@
 
 A lightweight, low-cortisol window manager for Windows 11 with true per-virtual-desktop layouts (floating included). 
 
-![GIF](https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/MultiWM/MultiWM.gif)
+![GIF](https://raw.githubusercontent.com/Meteoni/meteoni-assets/596b5d573d6dbd396c3ebbe8cad669c80df98ed3/MultiWM/MultiWM.gif)
 
 *Shown with the MultiWM Companion and MultiWM Animations add-ons. Alt+E is a [Virtual Desktop Helper](https://windhawk.net/mods/virtual-desktop-helper) hotkey, and Alt+Shift+Arrow needs **Arrow Key Shortcuts** turned on.*
 
@@ -27816,7 +27816,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/multiwm.cpp",
-//       "hash": "71de40947d03a11380823d48feab46384dc6d7ef6be254683df6083f0a785ccb",
+//       "hash": "4b837a56a4aebaf3bd2d57eac2f5af1eaae035a6baa8d752fb4e12377eeb4d98",
 //       "bom": false
 //     },
 //     {
