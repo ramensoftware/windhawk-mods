@@ -1,11 +1,11 @@
 // ==WindhawkMod==
 // @id              andkon-multirow-taskbar
 // @name            Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)
-// @description     Drag the Windows 11 taskbar edge to resize rows of application buttons and notification icons.
-// @version         2.1.1
+// @description     Bring the Windows 10 taskbar experience to Windows 11 with draggable rows, a full-height Search box and a multirow system tray.
+// @version         2.1.2
 // @author          andkon
 // @github          https://github.com/andkondev
-// @homepage        https://andkon.dev/
+// @homepage        https://andkon.dev/draggable-multirow-taskbar-systray-windows-11/
 // @license         GPL-3.0
 // @include         explorer.exe
 // @include         SearchHost.exe
@@ -15,105 +15,29 @@
 
 // ==WindhawkModReadme==
 /*
-# Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)
+The Windows 10 taskbar experience, brought back to Windows 11.
 
-Drag the top of the taskbar up or down in whole rows. Windows keeps its own
-pinned apps, labels, app menus, Search and notification area. The chosen
-row count is saved and used on the next sign-in.
+**[See the interactive comparison and setup guide on andkon.dev](https://andkon.dev/draggable-multirow-taskbar-systray-windows-11/)**
 
-**Windows 11 with one row**
+**Windows 11 (17 of 21 buttons visible)**
 
-![One row with 17 of 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11.png)
+![One row with 17 of 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/f1e0d096694100aac8a319757cdbd16cd95e79a7/site/assets/screenshots/windows-11.png)
 
-**The same apps with two rows**
+**With the mod (all 21 visible)**
 
-![Two rows with all 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11-with-mod.png)
+![Two rows with all 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/f1e0d096694100aac8a319757cdbd16cd95e79a7/site/assets/screenshots/windows-11-with-mod.png)
 
-**Before your first drag**, the default settings already show all
-notification icons, add full-width running indicators and animate pinned
-apps as they open. If Windows is set to show a Search box, the mod also
-gives it a rectangular shape. You can turn these features off separately.
+Drag the top edge to add or remove rows. **Multirow taskbar for Windows 11** wraps app buttons. Here the same drag also adjusts the tray rows. With a left-aligned Search box, the editor stays centered vertically as you type. Wi-Fi, volume and battery share the tray grid.
 
-**Use one taskbar layout mod at a time.** Disable the retired 0.1.0 mod
-and Taskbar Resize and Rows Without Symbols before enabling this one.
-Explorer supports only one XAML Diagnostics client at a time. Running
-Windows 11 Taskbar Styler, UWPSpy, TranslucentTB or another client at the
-same time can stop this layout or the other tool from working.
+**Before enabling** - Turn off other taskbar layout mods, including 0.1.0. Taskbar Styler, UWPSpy and TranslucentTB can conflict with this mod.
 
-## How this differs from other taskbar mods
+**Tray icons** - All are shown by default. To refresh them, the mod briefly writes and deletes an empty value under `HKCU\Control Panel\NotifyIconSettings`. Failed cleanup can leave it behind.
 
-**Taskbar height and icon size** sets the bar's height. **Multirow
-taskbar for Windows 11** wraps app buttons within that space. **Taskbar
-tray icon spacing and grid** sets the tray rows separately. Here one
-drag changes all three together and moves the native Search editor with
-the taskbar edge, even while you type.
+**Compatibility** - Tested on Windows 11 x64 with one display. ARM64 is untested. If re-enabling has no effect, save your work and sign out and back in.
 
-Shaerif's **Taskbar Resize and Rows Without Symbols** already resizes
-and wraps apps and tray icons together. This version adds a full-height
-Search box, full-width running indicators and a shared grid for app icons
-in the tray and Windows' network, volume and battery controls.
+Based on Shaerif's Taskbar Resize and Rows Without Symbols, with code from m417z and the TranslucentTB contributors.
 
-## Set up
-
-- Choose **Search box**, left alignment and **Never** combine in Windows
-  taskbar settings for the classic labeled layout. Keep both Search
-  options enabled here to reserve a full-width box when space permits.
-  Windows can move apps to overflow as the bar fills.
-- Buttons fill the top row before wrapping. Open more windows to fill
-  the other rows. Start, Search and Task View stay vertically centered.
-- Drag anywhere on the top edge, including above the clock. With auto-hide,
-  reveal the bar first. The default range is one to four rows.
-- The full Search box uses the Windows editor and results. Drag the
-  taskbar edge while typing to change rows. When Windows uses its icon
-  template, apps in overflow can wait until Search closes to fill the
-  extra rows. Dismiss Search before changing its settings or the mod.
-- **Show all notification icons** covers the same purpose as **Always
-  show all taskbar tray icons**. You don't need both. Existing per-app
-  choices are preserved. To make a tray icon stay in overflow, turn this
-  option off before dragging it there, or use Windows Settings. When you
-  turn it off or disable the mod, Windows may record icons with no
-  previous choice as hidden. That was their default behavior.
-- On two or more rows, **Include system icons** places Windows' network,
-  volume and battery controls side by side in the same grid as app icons.
-  They keep their own hover areas, tooltips and right-click menus. Windows
-  controls their order. They cannot be moved into overflow individually.
-  A one-row taskbar keeps its original spacing.
-- **Open Wi-Fi and sound panels directly** is optional. With it on, a mouse
-  click can open available networks or the sound output list. Click battery
-  or press **Win+A** for Quick Settings. If an update changes what opens,
-  turn off this setting. Keyboard activation keeps its Windows behavior.
-
-## Compatibility
-
-For x64 Windows 11 with a bottom taskbar. Tested on build 26300.10251.
-Additional displays are experimental. Windows updates can change the
-controls this mod uses. Unrecognized layouts keep Windows behavior.
-The mod also loads in SearchHost.exe to fit the native Search editor.
-Turning off panel fitting stops the repositioning but does not unload
-the mod from SearchHost. The solid background uses a fixed light or dark
-gray during resizing and may differ from your accent color.
-
-When refreshing tray visibility, the mod briefly writes an empty value
-with a unique name under each affected registry key in
-`HKCU\Control Panel\NotifyIconSettings` and immediately deletes it.
-An interrupted or failed cleanup can leave the empty value behind.
-
-Disable the mod to restore the native layout. If cleanup cannot be
-confirmed, the inactive module stays loaded until the affected process
-exits. If enabling it again has no effect, sign out and back in to restart
-both Explorer and SearchHost. If the shell is unstable, start Windhawk in
-safe mode, disable this mod and restart Windows.
-
-## Credits
-
-Derived from Shaerif's Taskbar Resize and Rows Without Symbols 0.1.35
-(https://github.com/Shaerif/windhawk-mods/tree/706be5fcc4fd17afda78769af883a168a9d5c703).
-Modified by andkon in December 2026. The base adapts m417z's Windows 11
-Taskbar Styler, based on ExplorerTAP from TranslucentTB, and uses techniques
-from Taskbar height and icon size. Tray visibility adapts m417z's Always
-show all taskbar tray icons 1.1. See https://github.com/m417z and
-https://github.com/TranslucentTB/TranslucentTB/tree/develop/ExplorerTAP.
-This derivative is distributed under the GNU General Public License v3.0.
+[Settings and troubleshooting](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/blob/main/docs/user-guide.md) | [Credits](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/blob/main/THIRD_PARTY_NOTICES.md)
 */
 // ==/WindhawkModReadme==
 
@@ -188,6 +112,17 @@ This derivative is distributed under the GNU General Public License v3.0.
   $description: Height of the drag area at the top edge, in pixels at 100% scaling.
 */
 // ==/WindhawkModSettings==
+
+/*
+Derived from Shaerif's Taskbar Resize and Rows Without Symbols 0.1.35
+(https://github.com/Shaerif/windhawk-mods/tree/706be5fcc4fd17afda78769af883a168a9d5c703).
+Modified by andkon in December 2026. The base adapts m417z's Windows 11
+Taskbar Styler, based on ExplorerTAP from TranslucentTB, and uses techniques
+from Taskbar height and icon size. Tray visibility adapts m417z's Always
+show all taskbar tray icons 1.1. See https://github.com/m417z and
+https://github.com/TranslucentTB/TranslucentTB/tree/develop/ExplorerTAP.
+This derivative is distributed under the GNU General Public License v3.0.
+*/
 
 #include <algorithm>
 #include <cmath>
@@ -783,14 +718,38 @@ bool IsTaskbarXamlThread() {
     return param.found;
 }
 
-// Last resort if a live UI thread disappears from view during shutdown.
-// Keep inactive callbacks mapped until that process exits. No retry loop.
-void KeepCallbackCodeLoaded() {
+// Wait for known callback frames before fencing the UI threads. A nested
+// message loop can answer a message before its outer callback returns.
+struct CallbackFrame {
+    std::atomic<int>& count;
+    explicit CallbackFrame(std::atomic<int>& depth) : count(depth) { ++count; }
+    ~CallbackFrame() { --count; }
+};
+std::atomic<int> g_dispatchDepth{0};
+std::mutex g_fenceLock;
+std::vector<DWORD> g_fenceThreads;
+
+void RequireThreadFence(DWORD thread) noexcept {
+    try {
+        std::lock_guard guard(g_fenceLock);
+        auto& ids = g_fenceThreads;
+        if (std::find(ids.begin(), ids.end(), thread) == ids.end())
+            ids.push_back(thread);
+    } catch (...) {
+        g_detachUncertain = true;
+    }
+}
+
+// Only for unresolved registrations, windows or callbacks at final unload.
+// Never let a late callback return into unmapped code.
+void KeepCallbackCodeLoaded(PCWSTR reason) {
     HMODULE module = nullptr;
     if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                               GET_MODULE_HANDLE_EX_FLAG_PIN,
                           reinterpret_cast<LPCWSTR>(&g_unloading), &module)) {
-        Wh_Log(L"UI callbacks still active, keeping module until process exit");
+        Wh_Log(L"Keeping inactive module until process exit: %s", reason);
+    } else {
+        Wh_Log(L"Cannot retain module (%u): %s", GetLastError(), reason);
     }
 }
 
@@ -835,6 +794,7 @@ bool RunFromWindowThread(HWND hWnd,
     Request request{hWnd, thread, proc, procParam};
     const WPARAM ticket = ++serial;
     auto dispatch = [](int code, WPARAM w, LPARAM l) -> LRESULT {
+        CallbackFrame frame(g_dispatchDepth);
         if (code == HC_ACTION) {
             const auto& msg = *reinterpret_cast<const CWPSTRUCT*>(l);
             if (msg.message == runFromWindowThreadRegisteredMsg) {
@@ -883,7 +843,9 @@ bool RunFromWindowThread(HWND hWnd,
     }
     std::unique_lock guard(lock);
     pending.erase(ticket);
-    if (!delivered && request.started) g_detachUncertain = true;
+    // An undelivered send may still have a hook frame on the stack.
+    // Don't turn a transient timeout into a permanent unload failure.
+    if (hook && !delivered) RequireThreadFence(thread);
     complete.wait(guard, [&] { return !request.started || request.done; });
     return request.done && request.ok;
 }
@@ -6612,13 +6574,34 @@ struct IXamlDiagnosticsTestHooks : IUnknown {
                                    void** dispatcherQueue) = 0;
 };
 
+// Replacing a site cannot block the UI waiting for Advise. Whichever
+// side sees both completion and retirement owns the one disconnect.
+class WatchSubscription {
+    enum class State { Pending, Active, Failed, Retired };
+    std::atomic<State> state{State::Pending};
+
+   public:
+    bool Complete(bool needsDisconnect) {
+        State expected = State::Pending;
+        return !state.compare_exchange_strong(
+                   expected, needsDisconnect ? State::Active : State::Failed) &&
+               expected == State::Retired && needsDisconnect;
+    }
+    bool Retire() { return state.exchange(State::Retired) == State::Active; }
+    bool Retired() const { return state == State::Retired; }
+};
+
 class VisualTreeWatcher
     : public winrt::implements<VisualTreeWatcher,
                                IVisualTreeServiceCallback2,
                                winrt::non_agile> {
    public:
     VisualTreeWatcher(winrt::com_ptr<IUnknown> site);
-    bool UnadviseVisualTreeChange();
+    void StartWatching();
+    void Retire() {
+        if (m_subscription.Retire()) Disconnect();
+    }
+    bool Detached() const { return !m_disconnectFailed; }
     std::vector<DWORD> GetCallbackThreadIds();
     winrt::com_ptr<IXamlDiagnosticsTestHooks> TestHooks() {
         return m_testHooks;
@@ -6626,6 +6609,10 @@ class VisualTreeWatcher
 
    private:
     void RecordCallbackThread();
+    WatchSubscription m_subscription;
+    std::atomic<bool> m_disconnectFailed{false};
+    void Disconnect() noexcept;
+    void FinishAdvise(bool success);
 
     HRESULT STDMETHODCALLTYPE OnVisualTreeChange(
         ParentChildRelation relation,
@@ -6792,6 +6779,10 @@ void WINAPI FinalDiagReleaseForCurrentThread(PVOID testHooks) {
 // one and closes its handle, so none is left running in the unloaded module.
 std::mutex g_adviseThreadsMutex;
 std::vector<HANDLE> g_adviseThreads;
+// XAML may call back through a raw pointer. Retain replaced watchers
+// until their worker has exited and their UI threads have drained.
+[[clang::no_destroy]] std::vector<winrt::com_ptr<VisualTreeWatcher>> g_retiredWatchers;
+std::atomic<int> g_watcherDepth{0};
 
 VisualTreeWatcher::VisualTreeWatcher(winrt::com_ptr<IUnknown> site)
     : m_xamlDiagnostics(site.as<IXamlDiagnostics>()) {
@@ -6802,20 +6793,31 @@ VisualTreeWatcher::VisualTreeWatcher(winrt::com_ptr<IUnknown> site)
                L"references are kept",
                hooksResult);
     }
+}
+
+// Called with g_adviseThreadsMutex held, after publishing the watcher.
+void VisualTreeWatcher::StartWatching() {
     // Calling AdviseVisualTreeChange from this thread can hang, the Styler
     // calls it from a new thread for that reason. The thread holds a
     // reference from before it starts, so a quick failure can't release the
     // watcher before the reference is taken.
+    g_adviseThreads.reserve(g_adviseThreads.size() + 1);
     AddRef();
     HANDLE thread = CreateThread(
         nullptr, 0,
         [](LPVOID lpParam) -> DWORD {
             auto watcher = reinterpret_cast<VisualTreeWatcher*>(lpParam);
-            auto service =
-                watcher->m_xamlDiagnostics.as<IVisualTreeService3>();
-            g_reportCompositionDiagAsDisabled = true;
-            HRESULT hr = service->AdviseVisualTreeChange(watcher);
+            HRESULT hr;
+            try {
+                auto service =
+                    watcher->m_xamlDiagnostics.as<IVisualTreeService3>();
+                g_reportCompositionDiagAsDisabled = true;
+                hr = service->AdviseVisualTreeChange(watcher);
+            } catch (...) {
+                hr = winrt::to_hresult();
+            }
             g_reportCompositionDiagAsDisabled = false;
+            watcher->FinishAdvise(SUCCEEDED(hr));
             watcher->Release();
             if (FAILED(hr)) {
                 Wh_Log(L"AdviseVisualTreeChange failed %08X", hr);
@@ -6824,10 +6826,10 @@ VisualTreeWatcher::VisualTreeWatcher(winrt::com_ptr<IUnknown> site)
         },
         this, 0, nullptr);
     if (thread) {
-        std::lock_guard<std::mutex> lock(g_adviseThreadsMutex);
         g_adviseThreads.push_back(thread);
     } else {
         Wh_Log(L"Advise thread creation failed %u", GetLastError());
+        FinishAdvise(false);
         Release();
     }
 }
@@ -6858,16 +6860,27 @@ void JoinAdviseThreads() {
     }
 }
 
-bool VisualTreeWatcher::UnadviseVisualTreeChange() try {
-    HRESULT hr = m_xamlDiagnostics.as<IVisualTreeService3>()
-                     ->UnadviseVisualTreeChange(this);
-    if (FAILED(hr)) {
-        Wh_Log(L"UnadviseVisualTreeChange failed %08X", hr);
-        return false;
+void VisualTreeWatcher::FinishAdvise(bool success) {
+    // Even on a failure, be conservative if XAML already called us.
+    if (!success) {
+        std::lock_guard guard(m_callbackThreadIdsMutex);
+        success = !m_callbackThreadIds.empty();
     }
-    return true;
-} catch (...) {
-    return false;
+    if (m_subscription.Complete(success)) Disconnect();
+}
+
+void VisualTreeWatcher::Disconnect() noexcept {
+    HRESULT hr;
+    try {
+        hr = m_xamlDiagnostics.as<IVisualTreeService3>()
+                 ->UnadviseVisualTreeChange(this);
+    } catch (...) {
+        hr = winrt::to_hresult();
+    }
+    if (FAILED(hr)) {
+        m_disconnectFailed = true;
+        Wh_Log(L"UnadviseVisualTreeChange failed %08X", hr);
+    }
 }
 
 std::vector<DWORD> VisualTreeWatcher::GetCallbackThreadIds() {
@@ -6888,8 +6901,11 @@ HRESULT VisualTreeWatcher::OnVisualTreeChange(ParentChildRelation relation,
                                               VisualElement element,
                                               VisualMutationType mutationType)
 try {
-    if (g_unloading) return S_OK;
-    RecordCallbackThread();
+    CallbackFrame frame(g_watcherDepth);
+    try { RecordCallbackThread(); } catch (...) {
+        g_detachUncertain = true;
+        return S_OK;
+    }
     if (g_unloading) return S_OK;
 
     // Every reported element on every thread, see QueueDiagRelease.
@@ -6900,6 +6916,9 @@ try {
         QueueDiagRelease(element.Handle);
     }
 
+    // A replaced watcher can still report elements from its initial walk.
+    // Release their references above, but don't change the current layout.
+    if (m_subscription.Retired()) return S_OK;
     if (mutationType == Add) {
         // Cheap filter on the type and name before any runtime object work.
         std::wstring_view type = element.Type ? element.Type : L"";
@@ -6959,6 +6978,8 @@ try {
 HRESULT VisualTreeWatcher::OnElementStateChanged(InstanceHandle,
                                                  VisualElementState,
                                                  LPCWSTR) noexcept {
+    CallbackFrame frame(g_watcherDepth);
+    try { RecordCallbackThread(); } catch (...) { g_detachUncertain = true; }
     return S_OK;
 }
 
@@ -6972,19 +6993,28 @@ class TaskbarRowsTAP : public winrt::implements<TaskbarRowsTAP,
                                                 winrt::non_agile> {
    public:
     HRESULT STDMETHODCALLTYPE SetSite(IUnknown* pUnkSite) override try {
-        // Only one watcher at a time.
-        if (auto previous = ExchangeVisualTreeWatcher(nullptr)) {
-            if (!previous->UnadviseVisualTreeChange()) {
-                g_detachUncertain = true;
-                previous.detach();
-            }
-        }
+        CallbackFrame frame(g_watcherDepth);
         site.copy_from(pUnkSite);
+        winrt::com_ptr<VisualTreeWatcher> next, previous;
         if (site) {
-            // InitializeXamlDiagnosticsEx loaded this dll once more.
+            // Balance InitializeXamlDiagnosticsEx even during shutdown.
             FreeLibrary(GetCurrentModuleHandle());
-            ExchangeVisualTreeWatcher(
-                winrt::make_self<VisualTreeWatcher>(site));
+            if (g_unloading) return S_OK;
+            next = winrt::make_self<VisualTreeWatcher>(site);
+        }
+        {
+            // No new workers can escape the final JoinAdviseThreads.
+            std::lock_guard guard(g_adviseThreadsMutex);
+            if (g_unloading) return S_OK;
+            g_retiredWatchers.reserve(g_retiredWatchers.size() + 1);
+            previous = ExchangeVisualTreeWatcher(next);
+            if (previous) g_retiredWatchers.push_back(previous);
+        }
+        if (previous) previous->Retire();
+        if (next) {
+            std::lock_guard guard(g_adviseThreadsMutex);
+            if (!g_unloading && GetVisualTreeWatcher().get() == next.get())
+                next->StartWatching();
         }
         return S_OK;
     } catch (...) {
@@ -7124,30 +7154,70 @@ bool ThreadMayHaveCallbacks(DWORD id) {
     return live;
 }
 
-bool RunOnTrackedThreads(RunFromWindowThreadProc_t proc) {
+// One retry budget per process, not a fresh timeout for every UI thread.
+// Existing in-flight stack arguments must still outlive the call.
+constexpr ULONGLONG kCleanupRetryMs = 10000;
+
+template <typename Work>
+bool ReachUiThread(DWORD id, ULONGLONG deadline, Work work) {
+    for (int attempt = 1; ; ++attempt) {
+        HWND hwnd = FindAnyWindowOrMessageWindowOfThread(id);
+        DWORD pid = 0;
+        if (hwnd && GetWindowThreadProcessId(hwnd, &pid) == id &&
+            pid == GetCurrentProcessId() && work(hwnd)) return true;
+        if (!ThreadMayHaveCallbacks(id)) return true;
+        if (!deadline || id == GetCurrentThreadId() ||
+            (attempt >= 3 && GetTickCount64() >= deadline)) {
+            Wh_Log(L"Cannot reach live UI thread %u", id);
+            return false;
+        }
+        Sleep(100);
+    }
+}
+
+bool DrainFrames(const std::atomic<int>& depth, ULONGLONG deadline) {
+    while (depth.load()) {
+        if (GetTickCount64() >= deadline) return false;
+        // Keep answering synchronous calls while another thread unwinds.
+        if (MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_SENDMESSAGE)
+                == WAIT_OBJECT_0) {
+            MSG msg;
+            PeekMessage(&msg, nullptr, 0, 0, PM_NOREMOVE);
+        }
+    }
+    return true;
+}
+
+bool FinishUiCallbacks(const std::atomic<int>& depth, ULONGLONG deadline) {
+    if (!DrainFrames(depth, deadline) || !DrainFrames(g_dispatchDepth, deadline))
+        return false;
+    std::vector<DWORD> ids;
+    {
+        std::lock_guard guard(g_fenceLock);
+        ids.swap(g_fenceThreads);
+    }
+    for (DWORD id : ids) {
+        if (id == GetCurrentThreadId()) continue;
+        if (!ReachUiThread(id, deadline, [](HWND hwnd) {
+                return SendMessageTimeout(hwnd, WM_NULL, 0, 0,
+                      SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 1000, nullptr) != 0;
+            })) return false;
+    }
+    std::lock_guard guard(g_fenceLock);
+    return g_fenceThreads.empty() && !depth && !g_dispatchDepth;
+}
+
+bool RunOnTrackedThreads(RunFromWindowThreadProc_t proc, ULONGLONG deadline = 0) {
     bool ok = true;
     std::vector<DWORD> threads;
     {
         std::lock_guard<std::mutex> lock(g_threadsMutex);
         threads = g_trackedThreads;
     }
-    // The unload pass is the last chance to unregister the XAML callbacks of a
-    // thread, so it tries a few times. Other passes try once and move on.
-    int attempts = g_unloading ? 3 : 1;
-    for (DWORD threadId : threads) {
-        bool reached = false;
-        for (int attempt = 0; attempt < attempts && !reached; attempt++) {
-            if (attempt > 0) {
-                Sleep(100);
-            }
-            HWND hWnd = FindAnyWindowOrMessageWindowOfThread(threadId);
-            reached = hWnd && GetWindowThreadProcessId(hWnd, nullptr) == threadId &&
-                      RunFromWindowThread(hWnd, proc, nullptr);
-        }
-        if (!reached && ThreadMayHaveCallbacks(threadId)) {
-            Wh_Log(L"Can't reach live UI thread %u", threadId);
-            ok = false;
-        }
+    for (DWORD id : threads) {
+        ok &= ReachUiThread(id, deadline, [&](HWND hwnd) {
+            return RunFromWindowThread(hwnd, proc, nullptr);
+        });
     }
     return ok;
 }
@@ -7711,6 +7781,7 @@ LRESULT CALLBACK GripWndProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     GetCapture() == hwnd && !g_unloading) {
                     state->timerFilter = SetWindowSubclass(state->owner, DragTimer,
                                                            reinterpret_cast<UINT_PTR>(hwnd), 0);
+                    if (state->timerFilter) RequireThreadFence(GetCurrentThreadId());
                 }
             }
             // A click can open Search without any further taskbar layout.
@@ -8906,6 +8977,7 @@ void TryAttach() noexcept {
                 attached = nullptr;
                 return TRUE;
             }
+            RequireThreadFence(GetCurrentThreadId());
             onHostThread = true;
             SetProp(w, SearchFace::kPage, reinterpret_cast<HANDLE>(SearchFace::kAttached));
             misses = 0;
@@ -8947,10 +9019,14 @@ void Settings() {
 
 void Stop(bool final) {
     g_unloading = true;
-    for (int attempt = 0; attempt < (final ? 3 : 1); ++attempt) {
+    const auto deadline = GetTickCount64() + kCleanupRetryMs;
+    for (int attempt = 0; ; ++attempt) {
         HWND hwnd = attached;
         if (!hwnd) break;
-        if (attempt) Sleep(40);
+        if (attempt && !final) break;
+        // Suspension can consume the entire retry budget during one send.
+        if (attempt >= 3 && GetTickCount64() >= deadline) break;
+        if (attempt) Sleep(100);
         RunFromWindowThread(hwnd, [](void* p) {
             HWND w = static_cast<HWND>(p);
             if (attached != w) return;
@@ -8964,8 +9040,10 @@ void Stop(bool final) {
         }, hwnd);
     }
     if (final) {
-        for (int i = 0; callbacks && i < 200; ++i) Sleep(10);
-        if (attached || callbacks) KeepCallbackCodeLoaded();
+        const bool drained = FinishUiCallbacks(callbacks, deadline);
+        if (attached || !drained || g_detachUncertain)
+            KeepCallbackCodeLoaded(attached ? L"Search subclass" :
+                                   !drained ? L"Search callback" : L"Search hook");
     }
 }
 } // namespace SearchLayout
@@ -9059,31 +9137,6 @@ HWND FindAnyWindowOrMessageWindowOfThread(DWORD threadId) {
     return nullptr;
 }
 
-// Same order as the Styler. XAML calls the watcher without holding a
-// reference, so a thread it called can still be inside a call after the
-// unadvise. A thread that has processed a message sent after the unadvise is
-// past any such call. The watcher can hold the last reference to the
-// diagnostics, so it's released only after that.
-bool ReleaseUnadvisedVisualTreeWatcher(
-    winrt::com_ptr<VisualTreeWatcher> watcher, bool detached) {
-    if (!watcher) return true;
-    bool ok = detached;
-    for (DWORD threadId : watcher->GetCallbackThreadIds()) {
-        if (threadId == GetCurrentThreadId()) continue;
-        HWND hWnd = FindAnyWindowOrMessageWindowOfThread(threadId);
-        DWORD processId = 0;
-        if (!hWnd || GetWindowThreadProcessId(hWnd, &processId) != threadId ||
-            processId != GetCurrentProcessId() ||
-            !SendMessageTimeout(hWnd, WM_NULL, 0, 0,
-                                SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 3000, nullptr)) {
-            if (ThreadMayHaveCallbacks(threadId)) ok = false;
-        }
-    }
-    // XAML can still be holding a raw pointer in this exceptional case.
-    if (!ok) watcher.detach();
-    return ok;
-}
-
 void Wh_ModBeforeUninit() {
     if (SearchLayout::isHost) { SearchLayout::Stop(false); return; }
     Wh_Log(L">");
@@ -9102,35 +9155,53 @@ void Wh_ModUninit() {
     JoinAdviseThreads();
 
     auto unadvisedWatcher = ExchangeVisualTreeWatcher(nullptr);
-    bool detached = !unadvisedWatcher || unadvisedWatcher->UnadviseVisualTreeChange();
-    bool clean = RunOnTrackedThreads(RestoreAllForCurrentThread);
+    const auto deadline = GetTickCount64() + kCleanupRetryMs;
+    if (unadvisedWatcher) unadvisedWatcher->Retire();
+    bool clean = RunOnTrackedThreads(RestoreAllForCurrentThread, deadline);
     {
         std::lock_guard guard(Taskbars::windowsMutex);
         Taskbars::windows.clear();
     }
 
-    // Hands back the diagnostics' element references on every thread the
-    // watcher was called on, before the watcher and with it the diagnostics
-    // are released.
-    if (unadvisedWatcher) {
-        auto testHooks = unadvisedWatcher->TestHooks();
-        for (DWORD threadId : unadvisedWatcher->GetCallbackThreadIds()) {
-            HWND hWnd = FindAnyWindowOrMessageWindowOfThread(threadId);
-            DWORD processId = 0;
-            if (!hWnd || GetWindowThreadProcessId(hWnd, &processId) != threadId ||
-                processId != GetCurrentProcessId() ||
-                !RunFromWindowThread(hWnd, FinalDiagReleaseForCurrentThread,
-                                     testHooks.get())) {
-                if (ThreadMayHaveCallbacks(threadId)) clean = false;
-            }
+    // Current watcher first. A replaced watcher may have been the only
+    // one called on another thread. Clean each thread's timer just once.
+    std::vector<DWORD> cleaned;
+    auto releaseThreadState = [&](auto& watcher) {
+        if (!watcher) return;
+        auto hooks = watcher->TestHooks();
+        for (DWORD id : watcher->GetCallbackThreadIds()) {
+            if (std::find(cleaned.begin(), cleaned.end(), id) != cleaned.end()) continue;
+            cleaned.push_back(id);
+            RequireThreadFence(id);
+            clean &= ReachUiThread(id, deadline, [&](HWND hwnd) {
+                return RunFromWindowThread(hwnd, FinalDiagReleaseForCurrentThread,
+                                           hooks.get());
+            });
         }
-    }
-
-    clean &= ReleaseUnadvisedVisualTreeWatcher(std::move(unadvisedWatcher), detached);
+    };
+    releaseThreadState(unadvisedWatcher);
+    for (auto& watcher : g_retiredWatchers) releaseThreadState(watcher);
     clean &= StopGrips();
     clean &= StopBarFills();
     clean &= UnregisterGripClass();
-    if (!clean || g_detachUncertain || g_activeDragCallbacks) KeepCallbackCodeLoaded();
+    bool drained = DrainFrames(g_watcherDepth, deadline) &&
+                   FinishUiCallbacks(g_activeDragCallbacks, deadline) && !g_watcherDepth;
+    // XAML can call through raw pointers. Do not release the object if
+    // disconnection or return from its previous calls is still in doubt.
+    bool detached = true;
+    auto releaseWatcher = [&](auto& watcher) {
+        if (!watcher) return;
+        if (!watcher->Detached()) detached = false;
+        if (!drained || !watcher->Detached()) watcher.detach();
+        else watcher = nullptr;
+    };
+    releaseWatcher(unadvisedWatcher);
+    for (auto& watcher : g_retiredWatchers) releaseWatcher(watcher);
+    g_retiredWatchers.clear();
+    if (!detached || !clean || !drained || g_detachUncertain)
+        KeepCallbackCodeLoaded(!detached ? L"XAML disconnect" :
+                               !clean ? L"UI cleanup" :
+                               !drained ? L"UI callback" : L"event or hook removal");
 
     RequestTaskbarRecalc(true);
 }
