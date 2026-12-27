@@ -28,7 +28,7 @@
 /*
 # MultiWM Companion
 
-An optional add-on for [MultiWM](https://github.com/Meteoni/MultiWM). Without it,
+An optional add-on for [MultiWM](https://windhawk.net/mods/multiwm). Without it,
 a new window first appears where the app puts it, then jumps into its tile. With
 it, the window opens in its tile directly.
 
@@ -4039,7 +4039,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/companion/multiwm-companion.cpp",
-//       "hash": "4fc4a2e4a1b0841b8a17fead05d0dea86ee95144ec1d2fe9aba6cfb1f23f15da",
+//       "hash": "c066da3076b8b094b0e8bb58248655a5fa8087f34afff261a251ee0bf18210f2",
 //       "bom": false
 //     },
 //     {
