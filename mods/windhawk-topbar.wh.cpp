@@ -386,7 +386,7 @@ that is **disabled by default**. You can show/hide its bar button with
   parked windows are stored in mod settings (`tilingHiddenManagedHwnds`) so they
   can be safely restored on the next launch without touching reused window
   handles.
-- **Exclusions**: Add process names (e.g. `obs64.exe`) or window classes under
+- **Exclusions**: Add process executable names (e.g. `obs64.exe`) under
   **Settings → Tiling Manager → Ignored Apps** to keep specific apps floating.
 - **Inspiration**: Inspired by
   [MultiWM](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/multiwm.wh.cpp)
@@ -3195,16 +3195,35 @@ struct VoidTaskImpl final : VoidTaskBase {
     explicit VoidTaskImpl(const F& f) : fn(f) {}
     void Run() override { fn(); }
 };
-void RunOnUiThreadTask(std::shared_ptr<VoidTaskBase> task);
+void RunOnUiThreadTask(std::unique_ptr<VoidTaskBase> task);
 void RunInBackgroundTask(VoidTaskBase* task);
 template <typename F>
 inline void RunOnUiThread(F&& work) {
-    RunOnUiThreadTask(std::shared_ptr<VoidTaskBase>(
-        new VoidTaskImpl<std::decay_t<F>>(std::forward<F>(work))));
+    std::unique_ptr<VoidTaskBase> task(
+        new VoidTaskImpl<std::decay_t<F>>(std::forward<F>(work)));
+    RunOnUiThreadTask(std::move(task));
 }
 template <typename F>
 inline void RunInBackground(F&& work) {
     RunInBackgroundTask(new VoidTaskImpl<std::decay_t<F>>(std::forward<F>(work)));
+}
+
+// Shared plain-function-pointer event binders to reduce WinRT delegate instantiations
+// on 32-bit Clang (2 GB RAM limit).
+inline void AddClickFn(wuxc::Primitives::ButtonBase const& btn, void (*fn)()) {
+    if (btn && fn) btn.Click([fn](auto&&, auto&&) { fn(); });
+}
+inline void AddClosedFn(wuxc::Primitives::FlyoutBase const& f, void (*fn)()) {
+    if (f && fn) f.Closed([fn](auto&&, auto&&) { fn(); });
+}
+inline void AddOpeningFn(wuxc::Primitives::FlyoutBase const& f, void (*fn)()) {
+    if (f && fn) f.Opening([fn](auto&&, auto&&) { fn(); });
+}
+inline void AddOpenedFn(wuxc::Primitives::FlyoutBase const& f, void (*fn)()) {
+    if (f && fn) f.Opened([fn](auto&&, auto&&) { fn(); });
+}
+inline void AddClosingFn(wuxc::Primitives::FlyoutBase const& f, void (*fn)()) {
+    if (f && fn) f.Closing([fn](auto&&, auto&&) { fn(); });
 }
 RECT GetBarMonitorRect();
 HMONITOR GetBarMonitor();
@@ -3450,7 +3469,6 @@ void ToggleMonocleKomorebi();
 void FlipLayoutKomorebi(const std::wstring& axis);
 void AddWorkspace(const std::wstring& backend);
 void RemoveLastWorkspace(const std::wstring& backend);
-void ResetToOneWorkspace(const std::wstring& backend);
 void SetKomorebiLayout(const std::wstring& cliLayout);
 void SwitchWorkspace(const std::wstring& backend, int idx);
 void MoveWindowToWorkspace(const std::wstring& backend, HWND hwnd, int idx);
@@ -3482,8 +3500,6 @@ void CycleLayout();
 void CycleLayoutStep(int delta);
 void ScrollStrip(int delta);
 void ScrollStripToIndex(int idx);
-void ShowSlideHoverPreview(RECT anchorRect);
-void HideSlideHoverPreview();
 void SetStripWidthPct(int pct);
 void SetLayout(const std::wstring& layout);
 bool IsManualSlidesMode();
@@ -19921,11 +19937,12 @@ inline bool ExpireStaleBluetoothPendingOps() {
 std::wstring g_wifiConnectingSSID;
 std::wstring g_wifiDisconnectingSSID;
 
-void RunOnUiThreadTask(std::shared_ptr<VoidTaskBase> task) {
+void RunOnUiThreadTask(std::unique_ptr<VoidTaskBase> task) {
     if (!task || InterlockedCompareExchange(&g_shuttingDown, 0, 0) != 0) {
         return;
     }
-    auto guarded = [task = std::move(task)]() {
+    std::shared_ptr<VoidTaskBase> sharedTask(std::move(task));
+    auto guarded = [task = std::move(sharedTask)]() {
         if (InterlockedCompareExchange(&g_shuttingDown, 0, 0) != 0) {
             return;
         }
@@ -22408,9 +22425,7 @@ void EnsureTaskOverflowUi() {
         g_taskOverflowFlyout.Opening([](auto&&, auto&&) {
             try { PopulateTaskOverflowPanel(); } catch (...) {}
         });
-        g_taskOverflowFlyout.Opened([](auto&&, auto&&) {
-            UpdateTaskOverflowRotation();
-        });
+        AddOpenedFn(g_taskOverflowFlyout, +[]() { UpdateTaskOverflowRotation(); });
         g_taskOverflowFlyout.Closed([](auto&&, auto&&) {
             g_taskOverflowDragActive = false;
             g_lastOverflowFlyoutSig.clear();
@@ -26412,9 +26427,7 @@ void PopulateMediaPanelWithSnapshot(media::Snapshot snapshot) {
                 playBtn.Content(snapshot.playing
                     ? iconpacks::MediaPause(22, L"#FFFFFF")
                     : iconpacks::MediaPlay(22, L"#FFFFFF"));
-                playBtn.Click([](auto&&, auto&&) {
-                    media::Send(media::Command::PlayPause);
-                });
+                AddClickFn(playBtn, +[]() { media::Send(media::Command::PlayPause); });
                 controls.Children().Append(playBtn);
 
                 controls.Children().Append(makeIconBtn(
@@ -27115,42 +27128,6 @@ void InvalidateBluetoothPanelSignature() { g_btPanelSig.clear(); }
 
 
 
-static std::string RunNetshHiddenCapture(const std::wstring& args) {
-    SECURITY_ATTRIBUTES sa{};
-    sa.nLength = sizeof(sa);
-    sa.bInheritHandle = TRUE;
-    HANDLE hRead = nullptr, hWrite = nullptr;
-    if (!CreatePipe(&hRead, &hWrite, &sa, 0)) return "";
-    SetHandleInformation(hRead, HANDLE_FLAG_INHERIT, 0);
-
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
-    si.wShowWindow = SW_HIDE;
-    si.hStdOutput = hWrite;
-    si.hStdError = hWrite;
-
-    std::wstring cmd = L"netsh.exe " + args;
-    PROCESS_INFORMATION pi{};
-    std::string out;
-    if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE,
-                       CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-        CloseHandle(hWrite);
-        hWrite = nullptr;
-        char buf[1024];
-        DWORD nRead = 0;
-        while (ReadFile(hRead, buf, sizeof(buf), &nRead, nullptr) && nRead > 0) {
-            out.append(buf, nRead);
-        }
-        WaitForSingleObject(pi.hProcess, 4000);
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-    }
-    if (hWrite) CloseHandle(hWrite);
-    CloseHandle(hRead);
-    return out;
-}
-
 static bool ReadWifiAutoConnectSync(const std::wstring& profileName) {
     if (profileName.empty()) return false;
     wifi::Session session;
@@ -27317,9 +27294,7 @@ void PopulateWifiPanel() {
     refreshButton.Content(iconpacks::IsWinUI()
         ? iconpacks::Glyph(L"\uE72C", 16)
         : BuildVectorIcon(nullptr, L"M12 20c-2.21665 0 -4.10415 -0.77915 -5.6625 -2.3375C4.779165 16.10415 4 14.21665 4 12c0 -2.21665 0.779165 -4.10415 2.3375 -5.6625C7.89585 4.779165 9.78335 4 12 4c1.41665 0 2.65835 0.2875 3.725 0.8625 1.06665 0.575 1.99165 1.3625 2.775 2.3625V4h1.5v6.35H13.65v-1.5h4.2c-0.63335 -1 -1.44165 -1.80835 -2.425 -2.425C14.44165 5.80835 13.3 5.5 12 5.5c-1.81665 0 -3.35415 0.62915 -4.6125 1.8875C6.12915 8.64585 5.5 10.18335 5.5 12c0 1.81665 0.62915 3.35415 1.8875 4.6125C8.64585 17.87085 10.18335 18.5 12 18.5c1.38335 0 2.65 -0.39585 3.8 -1.1875s1.95 -1.8375 2.4 -3.1375h1.55c-0.48335 1.75 -1.44165 3.15835 -2.875 4.225C15.44165 19.46665 13.81665 20 12 20Z", L"", 24, 20, 1.7));
-    refreshButton.Click([](auto&&, auto&&) {
-        StartWifiScan();
-    });
+    AddClickFn(refreshButton, +[]() { StartWifiScan(); });
     rightStack.Children().Append(refreshButton);
 
     wuxc::ToggleSwitch toggle;
@@ -28212,9 +28187,7 @@ void PopulateBluetoothPanel() {
     refreshButton.Content(iconpacks::IsWinUI()
         ? iconpacks::Glyph(L"\uE72C", 16)
         : BuildVectorIcon(nullptr, L"M12 20c-2.21665 0 -4.10415 -0.77915 -5.6625 -2.3375C4.779165 16.10415 4 14.21665 4 12c0 -2.21665 0.779165 -4.10415 2.3375 -5.6625C7.89585 4.779165 9.78335 4 12 4c1.41665 0 2.65835 0.2875 3.725 0.8625 1.06665 0.575 1.99165 1.3625 2.775 2.3625V4h1.5v6.35H13.65v-1.5h4.2c-0.63335 -1 -1.44165 -1.80835 -2.425 -2.425C14.44165 5.80835 13.3 5.5 12 5.5c-1.81665 0 -3.35415 0.62915 -4.6125 1.8875C6.12915 8.64585 5.5 10.18335 5.5 12c0 1.81665 0.62915 3.35415 1.8875 4.6125C8.64585 17.87085 10.18335 18.5 12 18.5c1.38335 0 2.65 -0.39585 3.8 -1.1875s1.95 -1.8375 2.4 -3.1375h1.55c-0.48335 1.75 -1.44165 3.15835 -2.875 4.225C15.44165 19.46665 13.81665 20 12 20Z", L"", 24, 20, 1.7));
-    refreshButton.Click([](auto&&, auto&&) {
-        StartBluetoothScan(true);
-    });
+    AddClickFn(refreshButton, +[]() { StartBluetoothScan(true); });
     rightStack.Children().Append(refreshButton);
 
     wuxc::ToggleSwitch toggle;
@@ -29387,9 +29360,7 @@ void PopulateEthernetPanel() {
         refreshBtn.Content(fi);
     }
     wuxc::ToolTipService::SetToolTip(refreshBtn, winrt::box_value(L"Refresh Ethernet status"));
-    refreshBtn.Click([](auto&&, auto&&) {
-        RepopulateLater(PopulateEthernetPanel);
-    });
+    AddClickFn(refreshBtn, +[]() { RepopulateLater(PopulateEthernetPanel); });
     hdrBtns.Children().Append(refreshBtn);
 
     auto settingsBtn = MakeGhostButton(L"EthernetSettingsButton", EffectiveRowCorner());
@@ -32099,9 +32070,7 @@ void PopulateSpeedTestPanel() {
         btnContent.Children().Append(btnTxt);
 
         btn.Content(btnContent);
-        btn.Click([](auto&&, auto&&) {
-            speedtest::ToggleStartStop();
-        });
+        AddClickFn(btn, +[]() { speedtest::ToggleStartStop(); });
         EnsureButtonHoverHook(btn);
         RegisterNamed(L"SpeedTestStartButton", btn);
         speedtest::g_actionButton = btn;
@@ -33300,7 +33269,7 @@ void optimizer::PopulateOptimizerTabBody(bool animateBody) {
     refreshBtn.Content(iconpacks::MakeInlineGlyph(L"\uE72C", 12.0, IconColorBrush()));
     wuxc::ToolTipService::SetToolTip(refreshBtn, winrt::box_value(winrt::hstring(L"Refresh")));
     AttachTopBarPressAnimation(refreshBtn, 0.88f);
-    refreshBtn.Click([](auto&&, auto&&) { PopulateOptimizerTabBody(false); });
+    AddClickFn(refreshBtn, +[]() { PopulateOptimizerTabBody(false); });
     wuxc::Grid::SetColumn(refreshBtn, 1);
     listHdr.Children().Append(refreshBtn);
     g_optTabBody.Children().Append(listHdr);
@@ -35221,9 +35190,7 @@ void PopulateResourceFlyout() {
         try {
             wuxc::ToolTipService::SetToolTip(helpBtn, winrt::box_value(L"CPU temperature setup"));
         } catch (...) {}
-        helpBtn.Click([](auto&&, auto&&) {
-            OpenCpuTempSetupWindow();
-        });
+        AddClickFn(helpBtn, +[]() { OpenCpuTempSetupWindow(); });
         g_namedElements.insert_or_assign(L"CpuTempHelpButton", helpBtn);
         wuxc::Grid::SetColumn(helpBtn, 1);
         lblRow.Children().Append(helpBtn);
@@ -36398,9 +36365,7 @@ void PopulateWallpaperPanel() {
     btnLbl.VerticalAlignment(VerticalAlignment::Center);
     btnContent.Children().Append(btnLbl);
     selectBtn.Content(btnContent);
-    selectBtn.Click([](auto&&, auto&&) {
-        PromptSelectWallpaperFolder();
-    });
+    AddClickFn(selectBtn, +[]() { PromptSelectWallpaperFolder(); });
     wuxc::Grid::SetColumn(selectBtn, 1);
     header.Children().Append(selectBtn);
     if (g_settings.wallpaperFolder.empty()) {
@@ -38346,9 +38311,7 @@ void EnsureControlCenterNavHostInitialized() {
         backBtn.BorderBrush(MakeBrush(0x1E, 0xFF, 0xFF, 0xFF));
         backBtn.BorderThickness(Thickness{1, 1, 1, 1});
         backBtn.Content(iconpacks::MakeInlineGlyph(L"\uE72B", 13.0, IconColorBrush()));
-        backBtn.Click([](auto&&, auto&&) {
-            NavigateControlCenterBack();
-        });
+        AddClickFn(backBtn, +[]() { NavigateControlCenterBack(); });
         wuxc::Grid::SetColumn(backBtn, 0);
         subHeader.Children().Append(backBtn);
 
@@ -48315,9 +48278,7 @@ void BuildStartMenuFlyoutContent() {
     wuxc::ToolTipService::SetToolTip(lockButton, winrt::box_value(L"Lock"));
     wuxc::ToolTipService::SetToolTip(accountBtn, winrt::box_value(L"Account"));
     wuxc::ToolTipService::SetToolTip(powerBtn, winrt::box_value(L"Power"));
-    lockButton.Click([](auto&&, auto&&) {
-        if (g_startMenuFlyout) g_startMenuFlyout.Hide(); LockWorkStation();
-    });
+    AddClickFn(lockButton, +[]() { if (g_startMenuFlyout) g_startMenuFlyout.Hide(); LockWorkStation(); });
     accountBtn.HorizontalAlignment(HorizontalAlignment::Left);
     footerRow.Children().Append(accountBtn);
     if (winuiStart) {
@@ -48838,7 +48799,7 @@ void BuildTaskContextMenu() {
 
     // The target is also used to suppress the hover preview while the menu is
     // up; clear it when the menu closes so previews work again.
-    menu.Closed([](auto&&, auto&&) { g_contextMenuTargetHwnd = nullptr; });
+    AddClosedFn(menu, +[]() { g_contextMenuTargetHwnd = nullptr; });
 
     g_taskMenuToggleItem = MakeMenuItem(L"Maximize", [] {
         if (g_contextMenuTargetHwnd) {
@@ -57212,9 +57173,7 @@ wuxc::Grid BuildWindowContent() {
 
     {
         auto [minBtn, minFi] = makeCaptionBtn(L"\uE921", L"Minimize", false);
-        minBtn.Click([](auto&&, auto&&) {
-            if (s_hwnd && IsWindow(s_hwnd)) ShowWindow(s_hwnd, SW_MINIMIZE);
-        });
+        AddClickFn(minBtn, +[]() { if (s_hwnd && IsWindow(s_hwnd)) ShowWindow(s_hwnd, SW_MINIMIZE); });
         captionPanel.Children().Append(minBtn);
 
         bool zoomedNow = (s_hwnd && IsWindow(s_hwnd) && IsZoomed(s_hwnd));
@@ -57231,9 +57190,7 @@ wuxc::Grid BuildWindowContent() {
         captionPanel.Children().Append(maxBtn);
 
         auto [closeBtn, closeFi] = makeCaptionBtn(L"\uE8BB", L"Close", true);
-        closeBtn.Click([](auto&&, auto&&) {
-            if (s_hwnd && IsWindow(s_hwnd)) PostMessageW(s_hwnd, WM_CLOSE, 0, 0);
-        });
+        AddClickFn(closeBtn, +[]() { if (s_hwnd && IsWindow(s_hwnd)) PostMessageW(s_hwnd, WM_CLOSE, 0, 0); });
         captionPanel.Children().Append(closeBtn);
     }
     wuxc::Grid::SetColumn(captionPanel, 2);
@@ -57330,7 +57287,6 @@ wuxc::Grid BuildWindowContent() {
     wuxc::Grid topSearchHeader;
     topSearchHeader.Name(L"SettingsSearchHeader");
     topSearchHeader.Margin(Thickness{ 28, 4, 28, 0 });
-
     topSearchHeader.Visibility(Visibility::Collapsed);
     topSearchHeader.ColumnSpacing(8);
     wuxc::ColumnDefinition hColMenu; hColMenu.Width(GridLength{ 0, GridUnitType::Auto });
@@ -58526,9 +58482,7 @@ static void ShowPromptIfNeededOnUiThread() {
         linkBtn.Content(winrt::box_value(winrt::hstring(L"https://aka.ms/SegoeFluentIcons")));
         linkBtn.Padding(Thickness{ 28, 0, 0, 0 });
         linkBtn.FontSize(12.2);
-        linkBtn.Click([](auto&&, auto&&) {
-            ShellExecuteW(nullptr, L"open", L"https://aka.ms/SegoeFluentIcons", nullptr, nullptr, SW_SHOWNORMAL);
-        });
+        AddClickFn(linkBtn, +[]() { ShellExecuteW(nullptr, L"open", L"https://aka.ms/SegoeFluentIcons", nullptr, nullptr, SW_SHOWNORMAL); });
         main.Children().Append(makeStepCard(
             L"1", L"Download the official Microsoft font pack:", linkBtn));
 
@@ -59793,9 +59747,7 @@ static wuxc::Grid BuildAboutPcContent() {
             }
         });
         wuxc::ToolTipService::SetToolTip(closeBtn, winrt::box_value(L"Close"));
-        closeBtn.Click([](auto&&, auto&&) {
-            if (s_hwnd && IsWindow(s_hwnd)) PostMessageW(s_hwnd, WM_CLOSE, 0, 0);
-        });
+        AddClickFn(closeBtn, +[]() { if (s_hwnd && IsWindow(s_hwnd)) PostMessageW(s_hwnd, WM_CLOSE, 0, 0); });
         topBar.Children().Append(closeBtn);
     }
     main.Children().Append(topBar);
@@ -60186,7 +60138,6 @@ static wuxc::Grid BuildWmInstallContent() {
     hdr.ColumnDefinitions().Append(hcTitle);
     hdr.ColumnDefinitions().Append(hcClose);
     hdr.Background(MakeBrush(0x01, 0, 0, 0));
-
     wuxc::Border iconBadge;
     iconBadge.Width(36);
     iconBadge.Height(36);
@@ -60247,9 +60198,7 @@ static wuxc::Grid BuildWmInstallContent() {
     closeBtn.CornerRadius(CornerRadius{ 6, 6, 6, 6 });
     closeBtn.BorderThickness(Thickness{ 0, 0, 0, 0 });
     StyleWinUIButtonColors(closeBtn, transBr, btnSecHover, btnSecPress, transBr, txtSecondary);
-    closeBtn.Click([](auto&&, auto&&) {
-        if (s_hwnd && IsWindow(s_hwnd)) DestroyWindow(s_hwnd);
-    });
+    AddClickFn(closeBtn, +[]() { if (s_hwnd && IsWindow(s_hwnd)) DestroyWindow(s_hwnd); });
     wuxc::Grid::SetColumn(closeBtn, 2);
     hdr.Children().Append(closeBtn);
     main.Children().Append(hdr);
@@ -60522,9 +60471,7 @@ static wuxc::Grid BuildWmInstallContent() {
     useBtn.BorderThickness(Thickness{ 1, 1, 1, 1 });
     useBtn.IsEnabled(installed);
     StyleWinUIButtonColors(useBtn, btnSecBg, btnSecHover, btnSecPress, cardBd, txtPrimary);
-    useBtn.Click([](auto&&, auto&&) {
-        ActivateBackendAndClose(s_backend);
-    });
+    AddClickFn(useBtn, +[]() { ActivateBackendAndClose(s_backend); });
     wuxc::Grid::SetColumn(useBtn, 1);
     footer.Children().Append(useBtn);
 
@@ -60746,9 +60693,7 @@ static wuxc::Grid BuildCpuTempSetupContent() {
         xGlyph.FontSize(10);
         xGlyph.Foreground(Br(0xEE, 0xFF, 0xFF, 0xFF));
         closeBtn.Content(xGlyph);
-        closeBtn.Click([](auto&&, auto&&) {
-            if (s_hwnd && IsWindow(s_hwnd)) PostMessageW(s_hwnd, WM_CLOSE, 0, 0);
-        });
+        AddClickFn(closeBtn, +[]() { if (s_hwnd && IsWindow(s_hwnd)) PostMessageW(s_hwnd, WM_CLOSE, 0, 0); });
         wuxc::Grid::SetColumn(closeBtn, 1);
         hdr.Children().Append(closeBtn);
         main.Children().Append(hdr);
@@ -68703,8 +68648,6 @@ static bool IsWindowTileable(HWND hwnd, HMONITOR barMon, bool allowHiddenManaged
             static ULONGLONG s_lastDeskfxSkipLog = 0;
             if (GetTickCount64() - s_lastDeskfxSkipLog > 2000) {
                 s_lastDeskfxSkipLog = GetTickCount64();
-                Wh_Log(L"TilingManager: DeskFX skipped in IsWindowTileable hwnd=%p cls=%s style=0x%llX exStyle=0x%llX owner=%p",
-                       hwnd, cls, (unsigned long long)style, (unsigned long long)exStyle, GetWindow(hwnd, GW_OWNER));
             }
         }
         return false;
@@ -69852,9 +69795,7 @@ static void SyncSlidesWithLiveWindowsOnUiThread();
 
 static void CollectAutoTiledWindows(HMONITOR barMon, std::vector<HWND>& tiledOut, bool includeHiddenStrip = false) {
     tiledOut.clear();
-    Wh_Log(L"TilingManager: CollectAutoTiledWindows -> SyncSlides");
     SyncSlidesWithLiveWindowsOnUiThread();
-    Wh_Log(L"TilingManager: SyncSlides done (slides=%zu active=%d)", s_slides.size(), s_activeSlide);
 
     std::vector<HWND> found;
     int activeIdx = 0;
@@ -69866,7 +69807,6 @@ static void CollectAutoTiledWindows(HMONITOR barMon, std::vector<HWND>& tiledOut
             }
         }
     }
-    Wh_Log(L"TilingManager: tileable loop done (found=%zu)", found.size());
 
     std::unordered_set<HWND> alive(found.begin(), found.end());
 
@@ -69981,7 +69921,6 @@ static void SyncSlidesWithLiveWindowsOnUiThread() {
     }
 
     // 2. Discover visible eligible windows on barMon and assign untracked ones to the active slide
-    Wh_Log(L"TilingManager: SyncSlides -> EnumWindows");
     struct Ctx { HMONITOR barMon; std::vector<HWND> visible; } ctx{ barMon, {} };
     EnumWindows([](HWND hwnd, LPARAM lp) -> BOOL {
         auto* c = reinterpret_cast<Ctx*>(lp);
@@ -69991,7 +69930,6 @@ static void SyncSlidesWithLiveWindowsOnUiThread() {
         return TRUE;
     }, reinterpret_cast<LPARAM>(&ctx));
 
-    Wh_Log(L"TilingManager: EnumWindows done (visible=%zu)", ctx.visible.size());
     for (HWND h : ctx.visible) {
         ApplyCornerPreference(h);
         if (FindWindowSlideIndex(h) < 0) {
@@ -70168,7 +70106,7 @@ static void SwitchSlideOnUiThread(int targetIdx, HWND preferFocusHwnd = nullptr)
             s_lastSelfPlacementTick.store(GetTickCount64());
             if (st.iconic) {
                 s_hiddenManagedWindows.erase(h);
-                if (!IsIconic(h)) ShowWindow(h, SW_SHOWMINNOACTIVE);
+                if (!IsIconic(h) && !IsHungAppWindow(h)) ShowWindowAsync(h, SW_SHOWMINNOACTIVE);
             } else if (nextLayout != L"scrollable") {
                 // ShowManagedWindow brings parked off-screen windows back onto barMon
                 // BEFORE erasing from s_hiddenManagedWindows.
@@ -70318,7 +70256,6 @@ static void PerformRetileOnUiThread(bool force) {
     if (!barMon) return;
 
     const std::wstring layout = NormalizeLayoutKey(g_settings.tilingLayout);
-    Wh_Log(L"TilingManager: PerformRetile start (layout=%s force=%d)", layout.c_str(), force ? 1 : 0);
 
     // ---------------------------------------------------------------------
     // MODE A: MANUAL SCROLLABLE SLIDES (Zero forced resizing/repositioning!)
@@ -70356,7 +70293,6 @@ static void PerformRetileOnUiThread(bool force) {
     }
     std::vector<HWND> wins;
     CollectAutoTiledWindows(barMon, wins, isStrip);
-    Wh_Log(L"TilingManager: collected %zu window(s)", wins.size());
 
     if (wins.empty()) {
         ClearActiveWindowBorderOnUiThread();
@@ -70451,8 +70387,8 @@ static void PerformRetileOnUiThread(bool force) {
 
             if (onScreen) {
                 const bool wasOffscreen = (s_stripOffscreenWindows.erase(h) > 0);
-                if (IsZoomed(h)) {
-                    ShowWindow(h, SW_RESTORE);
+                if (IsZoomed(h) && !IsHungAppWindow(h)) {
+                    ShowWindowAsync(h, SW_RESTORE);
                 }
                 RECT slot = (i == leftIdx)
                     ? RECT{ wa.left, wa.top, wa.left + leftW, wa.bottom }
@@ -70503,15 +70439,11 @@ static void PerformRetileOnUiThread(bool force) {
             }
         }
 
-        Wh_Log(L"TilingManager: strip applying %zu visible, %zu anims", visibleTargets.size(), slideAnims.size());
         if (!visibleTargets.empty()) ApplyTargetsAtomic(visibleTargets);
         if (!slideAnims.empty()) StartSlideAnimationOnUiThread(std::move(slideAnims), 140);
-        Wh_Log(L"TilingManager: strip persisting hidden");
         PersistHiddenManagedWindows();
-        Wh_Log(L"TilingManager: strip updating border/button");
         UpdateActiveWindowBorderOnUiThread();
         RefreshTilingButtonContent();
-        Wh_Log(L"TilingManager: strip retile done");
         return;
     }
 
@@ -71891,9 +71823,10 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
             bool unmaxedAny = false;
             for (HWND other : s_windowOrder) {
                 if (!other || other == hwnd || !IsWindow(other)) continue;
-                if (IsZoomed(other) && !IsIconic(other) && MonitorFromWindow(other, MONITOR_DEFAULTTONEAREST) == barMon) {
+                if (IsZoomed(other) && !IsIconic(other) && !IsHungAppWindow(other) &&
+                    MonitorFromWindow(other, MONITOR_DEFAULTTONEAREST) == barMon) {
                     s_stripOffscreenWindows.erase(other);
-                    ShowWindow(other, SW_RESTORE);
+                    ShowWindowAsync(other, SW_RESTORE);
                     unmaxedAny = true;
                 }
             }
@@ -72022,7 +71955,8 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
 }
 
 static void UnhookAllOnUiThread() {
-    if (InterlockedCompareExchange(&g_shuttingDown, 0, 0) != 0) {
+    const bool shuttingDown = (InterlockedCompareExchange(&g_shuttingDown, 0, 0) != 0);
+    if (shuttingDown) {
         thirdparty_wm::StopPollTimerOnUiThread();
     }
     DestroySlideDragOverlay();
@@ -72044,17 +71978,27 @@ static void UnhookAllOnUiThread() {
     if (s_hookAlert)           { UnhookWinEvent(s_hookAlert);           s_hookAlert = nullptr; }
     if (s_hookLocation)        { UnhookWinEvent(s_hookLocation);        s_hookLocation = nullptr; }
     s_fullscreenWindows.clear();
+    if (shuttingDown) {
+        if (s_dwmAnimOverlayHwnd && IsWindow(s_dwmAnimOverlayHwnd)) {
+            DestroyWindow(s_dwmAnimOverlayHwnd);
+            s_dwmAnimOverlayHwnd = nullptr;
+        }
+        if (s_dwmAnimClassRegistered) {
+            UnregisterClassW(L"TopBarDwmAnimOverlayClass", g_modModule);
+            s_dwmAnimClassRegistered = false;
+        }
+        if (s_dragClassRegistered) {
+            UnregisterClassW(kDragDockClass, g_modModule ? g_modModule : GetModuleHandleW(nullptr));
+            s_dragClassRegistered = false;
+        }
+    }
 }
 
 static void SyncHooksOnUiThread() {
-    Wh_Log(L"TilingManager: SyncHooksOnUiThread enter (enabled=%d layout=%s)",
-           g_settings.tilingEnabled ? 1 : 0, g_settings.tilingLayout.c_str());
     static bool s_recoveredOnce = false;
     if (!s_recoveredOnce) {
         s_recoveredOnce = true;
-        Wh_Log(L"TilingManager: RecoverPersistedHiddenWindows start");
         RecoverPersistedHiddenWindowsOnUiThread();
-        Wh_Log(L"TilingManager: RecoverPersistedHiddenWindows done");
     }
 
     const bool isThirdParty = (g_settings.tilingBackend == L"komorebi" || g_settings.tilingBackend == L"glazewm");
@@ -72064,6 +72008,7 @@ static void SyncHooksOnUiThread() {
             DwmSetWindowAttribute(s_borderedHwnd, DWMWA_BORDER_COLOR, &defBorder, sizeof(defBorder));
         }
         s_borderedHwnd = nullptr;
+        RestoreAllHiddenManagedWindowsOnUiThread();
         UnhookAllOnUiThread();
         if (g_settings.tilingShowDropSwitcher && !s_hookMoveMinimize) {
             s_hookMoveMinimize = SetWinEventHook(
@@ -72071,7 +72016,6 @@ static void SyncHooksOnUiThread() {
                 nullptr, WinEventProc, 0, 0,
                 WINEVENT_OUTOFCONTEXT);
         }
-        RestoreAllHiddenManagedWindowsOnUiThread();
         s_windowOrder.clear();
         s_floatingWindows.clear();
         s_autoOverflowFloated.clear();
@@ -72159,13 +72103,11 @@ static void SyncHooksOnUiThread() {
             WINEVENT_OUTOFCONTEXT);
     }
 
-    Wh_Log(L"TilingManager: hooks installed, syncing slides/border/button");
     if (IsManualLayoutKey(g_settings.tilingLayout)) {
         SyncSlidesWithLiveWindowsOnUiThread();
     }
     UpdateActiveWindowBorderOnUiThread();
     RefreshTilingButtonContent();
-    Wh_Log(L"TilingManager: SyncHooksOnUiThread exit");
 }
 
 // =========================================================================
@@ -72228,7 +72170,6 @@ void ForceClearDraggingAndRetile() {
 
 void NotifyWindowDragStart(HWND h) {
     if (!h || !IsWindow(h) || !g_settings.tilingEnabled || s_paused.load()) return;
-    Wh_Log(L"TilingManager: NotifyWindowDragStart hwnd=%p", h);
     s_userDragging.store(true);
     s_dragStartTick = GetTickCount64();
     CancelSlideAnimationOnUiThread(true);
@@ -72259,8 +72200,6 @@ void NotifyWindowDragMove(HWND h) {
 
 void NotifyWindowDragEnd(HWND h) {
     if (!h) return;
-    Wh_Log(L"TilingManager: NotifyWindowDragEnd hwnd=%p dropTarget=%d isResize=%d",
-           h, s_dragDropTarget, s_dragIsResize ? 1 : 0);
     const int dropTarget = (!s_dragIsResize && s_dragHwnd == h) ? s_dragDropTarget : kDropTargetNone;
     s_userDragging.store(false);
     DestroySlideDragOverlay();
@@ -73073,8 +73012,6 @@ std::vector<SlidePreviewCard> CollectSlidePreviewsOnUiThread() {
     return out;
 }
 
-void HideSlideHoverPreview() {}
-void ShowSlideHoverPreview(RECT) {}
 
 } // namespace tiling_manager
 
@@ -73928,10 +73865,15 @@ static std::atomic<bool> s_checkingUpdates{false};
 void CheckForUpdatesAsync() {
     if (s_checkingUpdates.exchange(true)) return;
     RunInBackground([] {
-        auto checkPkg = [](const std::wstring& backend, const wchar_t* pkgId) {
+        const std::wstring winget = FindWingetExe();
+        if (winget.empty()) {
+            s_checkingUpdates.store(false);
+            return;
+        }
+        auto checkPkg = [winget](const std::wstring& backend, const wchar_t* pkgId) {
             if (!IsInstalled(backend)) return;
             DWORD code = 0;
-            std::wstring cmd = L"winget.exe upgrade --id " + std::wstring(pkgId) + L" -e --source winget";
+            std::wstring cmd = L"\"" + winget + L"\" upgrade --id " + std::wstring(pkgId) + L" -e --source winget";
             std::wstring out = RunCommandCaptureUtf8(cmd, 15000, &code);
             if (out.empty()) return;
             bool hasUpd = (out.find(pkgId) != std::wstring::npos &&
@@ -73958,8 +73900,14 @@ void RunUpdateAsync(const std::wstring& backend, std::function<void(std::wstring
         if (onProgress) RunOnUiThread([onProgress] { onProgress(L"Updating via winget...", false, false); });
         Stop(backend);
         Sleep(500);
+        const std::wstring winget = FindWingetExe();
+        if (winget.empty()) {
+            s_installing.store(false);
+            if (onProgress) RunOnUiThread([onProgress] { onProgress(L"winget.exe was not found on this PC.", true, false); });
+            return;
+        }
         DWORD code = 0;
-        std::wstring cmd = L"winget.exe upgrade --id " + pkgId + L" -e --accept-package-agreements --accept-source-agreements --source winget";
+        std::wstring cmd = L"\"" + winget + L"\" upgrade --id " + pkgId + L" -e --accept-package-agreements --accept-source-agreements --source winget";
         RunCommandCaptureUtf8(cmd, 180000, &code);
         {
             std::lock_guard<std::mutex> lk(s_stateMutex);
@@ -74196,68 +74144,6 @@ static bool TrimKomorebiWorkspacesJson(std::wstring& txt, bool resetToOne) {
         txt.erase(cutFrom, cutTo - cutFrom);
     }
     return true;
-}
-
-void ResetToOneWorkspace(const std::wstring& backend) {
-    if (backend == L"komorebi") {
-        std::wstring cfgPath = GetConfigPath(L"komorebi");
-        std::wstring txt = ReadTextFileUtf8(cfgPath);
-        if (txt.empty() || !TrimKomorebiWorkspacesJson(txt, true)) {
-            txt = L"{\n"
-                  L"  \"$schema\": \"https://raw.githubusercontent.com/LGUG2Z/komorebi/v0.1.35/schema.json\",\n"
-                  L"  \"default_workspace_padding\": 6,\n"
-                  L"  \"default_container_padding\": 6,\n"
-                  L"  \"border\": true,\n"
-                  L"  \"mouse_follows_focus\": false,\n"
-                  L"  \"monitors\": [\n"
-                  L"    {\n"
-                  L"      \"workspaces\": [\n"
-                  L"        { \"name\": \"1\", \"layout\": \"BSP\" }\n"
-                  L"      ]\n"
-                  L"    }\n"
-                  L"  ]\n"
-                  L"}\n";
-        }
-        WriteTextFileUtf8(cfgPath, txt);
-        Reload(L"komorebi");
-        std::lock_guard<std::mutex> lk(s_stateMutex);
-        s_komorebiState.workspaceNames = { L"1" };
-        s_komorebiState.workspaceWindows.clear();
-        s_komorebiState.workspaceCount = 1;
-        s_komorebiState.activeWorkspaceIdx = 0;
-        s_komorebiState.activeWorkspaceName = L"1";
-        s_komorebiUserWsCap.store(1);
-    } else if (backend == L"glazewm") {
-        EnsureGlazeConfigExists();
-        std::wstring cfgPath = GetConfigPath(L"glazewm");
-        std::wstring txt = ReadTextFileUtf8(cfgPath);
-        size_t wsPos = txt.find(L"workspaces:");
-        if (wsPos != std::wstring::npos) {
-            size_t lineEnd = txt.find(L'\n', wsPos);
-            size_t start = (lineEnd == std::wstring::npos) ? txt.size() : lineEnd + 1;
-            size_t scan = start;
-            while (scan < txt.size()) {
-                if (txt[scan] == L'\r' || txt[scan] == L'\n') { scan++; continue; }
-                if (txt[scan] == L' ' || txt[scan] == L'\t' || txt[scan] == L'-') {
-                    size_t ne = txt.find(L'\n', scan);
-                    scan = (ne == std::wstring::npos) ? txt.size() : ne + 1;
-                } else break;
-            }
-            txt.replace(start, scan - start, L"  - name: '1'\n");
-            WriteTextFileUtf8(cfgPath, txt);
-            Reload(L"glazewm");
-        }
-        std::lock_guard<std::mutex> lk(s_stateMutex);
-        s_glazeState.workspaceNames = { L"1" };
-        s_glazeState.workspaceCount = 1;
-        s_glazeState.activeWorkspaceIdx = 0;
-        s_glazeState.activeWorkspaceName = L"1";
-    }
-    RunInBackground([] {
-        Sleep(450);
-        RefreshStatusAsync();
-        RunOnUiThread([] { RefreshTilingButtonContent(); PopulateTilingPanel(); });
-    });
 }
 
 void RemoveLastWorkspace(const std::wstring& backend) {
@@ -75869,7 +75755,7 @@ void PopulateTilingPanel() {
         auto addBtn = makePillBtn(L"+ Add Slide", false, 11.0, 9.0, 4.0, L"Create a new slide for more windows");
         addBtn.IsEnabled(slideCount < 12);
         addBtn.Opacity(slideCount < 12 ? 1.0 : 0.45);
-        addBtn.Click([](auto&&, auto&&) { tiling_manager::AddSlide(true); });
+        AddClickFn(addBtn, +[]() { tiling_manager::AddSlide(true); });
         wuxc::Grid::SetColumn(addBtn, 1);
         slideHdr.Children().Append(addBtn);
         slidesBox.Children().Append(slideHdr);
@@ -76117,12 +76003,12 @@ void PopulateTilingPanel() {
         stripRow.ColumnDefinitions().Append(sc4);
 
         auto bL = makeIconBtn(L"\uE76B", L"Pan strip left", 28.0, 11.0);
-        bL.Click([](auto&&, auto&&) { tiling_manager::ScrollStrip(-1); });
+        AddClickFn(bL, +[]() { tiling_manager::ScrollStrip(-1); });
         wuxc::Grid::SetColumn(bL, 0);
         stripRow.Children().Append(bL);
 
         auto bR = makeIconBtn(L"\uE76C", L"Pan strip right", 28.0, 11.0);
-        bR.Click([](auto&&, auto&&) { tiling_manager::ScrollStrip(+1); });
+        AddClickFn(bR, +[]() { tiling_manager::ScrollStrip(+1); });
         wuxc::Grid::SetColumn(bR, 1);
         stripRow.Children().Append(bR);
 
@@ -76172,14 +76058,14 @@ void PopulateTilingPanel() {
                                     fltCnt > 0, 11.5, 6.0, 5.5,
                                     L"Keep active window floating outside tiling");
         floatBtn.Opacity(bodyOpacity);
-        floatBtn.Click([](auto&&, auto&&) { tiling_manager::ToggleFloatFocused(); });
+        AddClickFn(floatBtn, +[]() { tiling_manager::ToggleFloatFocused(); });
         wuxc::Grid::SetColumn(floatBtn, 1);
         actGrid.Children().Append(floatBtn);
 
         auto pauseBtn = makePillBtn(paused ? L"Resume" : L"Pause", paused, 11.5, 6.0, 5.5,
                                     L"Temporarily pause or resume tiling");
         pauseBtn.Opacity(bodyOpacity);
-        pauseBtn.Click([](auto&&, auto&&) { tiling_manager::SetPaused(!tiling_manager::IsPaused()); });
+        AddClickFn(pauseBtn, +[]() { tiling_manager::SetPaused(!tiling_manager::IsPaused()); });
         wuxc::Grid::SetColumn(pauseBtn, 2);
         actGrid.Children().Append(pauseBtn);
 
@@ -76816,9 +76702,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
 
     g_displayFlyout = MakeControlFlyout(L"DisplayFlyoutRoot", g_displayPanel);
     g_soundFlyout = MakeControlFlyout(L"SoundFlyoutRoot", g_soundPanel);
-    g_displayFlyout.Opening([](auto&&, auto&&) {
-        g_displayMonitorsExpanded = false;
-    });
+    AddOpeningFn(g_displayFlyout, +[]() { g_displayMonitorsExpanded = false; });
     g_displayFlyout.Closed([](auto&&, auto&&) {
         g_displayMonitorsExpanded = false;
         if (g_displayPanel && g_ccNav.activeSubView != L"display") {
@@ -76872,9 +76756,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
     g_displayButton = MakeControlButton(
         L"DisplayButton", iconpacks::DisplayIcon(),
         nullptr, nullptr);
-    g_displayButton.Click([](auto&&, auto&&) {
-        ToggleDisplayFlyoutFromButton();
-    });
+    AddClickFn(g_displayButton, +[]() { ToggleDisplayFlyoutFromButton(); });
 
     AttachWheelHandler(g_displayButton, false);
     rightPanel.Children().Append(g_displayButton);
@@ -77327,7 +77209,6 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
             b.Click([dir](auto&&, auto&&) {
                 s_tilingLastNavClickTick = GetTickCount64();
                 if (g_tilingPreviewFlyout) try { g_tilingPreviewFlyout.Hide(); } catch (...) {}
-                tiling_manager::HideSlideHoverPreview();
                 if (g_settings.tilingBackend == L"komorebi" || g_settings.tilingBackend == L"glazewm") {
                     thirdparty_wm::CycleWorkspace(g_settings.tilingBackend, dir);
                     return;
@@ -78675,7 +78556,7 @@ g_centerPanel.Children().Append(resourceButton);
             MakeControlFlyout(L"RecycleBinFlyoutRoot", g_recycleBinPanel);
         try { binFlyout.AreOpenCloseAnimationsEnabled(false); } catch (...) {}
         binButton.Flyout(binFlyout);
-        binFlyout.Opening([](auto&&, auto&&) { PopulateRecycleBinPanel(); });
+        AddOpeningFn(binFlyout, +[]() { PopulateRecycleBinPanel(); });
         binFlyout.Closed([](auto&&, auto&&) {
             ResetRecycleBinPanelState();
             g_recycleBinItemsCache.clear();
@@ -78695,8 +78576,8 @@ g_centerPanel.Children().Append(resourceButton);
         g_trayFlyout.Opening([](auto&&, auto&&) {
             try { PopulateTrayFlyoutPanel(); } catch (...) {}
         });
-        g_trayFlyout.Opened([](auto&&, auto&&) { UpdateTrayIconRotation(); });
-        g_trayFlyout.Closing([](auto&&, auto&&) { HideTrayTooltip(); });
+        AddOpenedFn(g_trayFlyout, +[]() { UpdateTrayIconRotation(); });
+        AddClosingFn(g_trayFlyout, +[]() { HideTrayTooltip(); });
         g_trayFlyout.Closed([](auto&&, auto&&) {
             HideTrayTooltip();
             UpdateTrayIconRotation();
@@ -78763,9 +78644,7 @@ g_centerPanel.Children().Append(resourceButton);
         settingsButton.HorizontalContentAlignment(HorizontalAlignment::Center);
         settingsButton.Content(gearIcon);
         AttachTopBarPressAnimation(settingsButton, 0.88f);
-        settingsButton.Click([](auto&&, auto&&) {
-            OpenTopBarSettingsWindow();
-        });
+        AddClickFn(settingsButton, +[]() { OpenTopBarSettingsWindow(); });
         RegisterNamed(L"SettingsButton", settingsButton);
         g_settingsButton = settingsButton;
         rightPanel.Children().Append(settingsButton);
