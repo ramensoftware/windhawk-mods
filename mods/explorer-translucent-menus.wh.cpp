@@ -3,8 +3,8 @@
 // @name            Explorer Translucent Menus
 // @name:zh-CN      Explorer 上下文菜单半透明
 // @description     Translucent materials and optional borderless classic context menus for File Explorer
-// @description:zh-CN 对 Explorer 经典上下文菜单应用半透明材质和可选无边框
-// @version         1.3.2
+// @description:zh-CN 对 Explorer 经典上下文菜单应用半透明材质
+// @version         1.4.1
 // @author          alkali210
 // @github          https://github.com/alkali210
 // @include         explorer.exe
@@ -40,15 +40,15 @@ ordinary controls, and other processes unchanged.
 
 Materials in light and dark themes
 
-![materials](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/01-materials-light-dark.png)
+![materials](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/01-materials-v141.png)
 
 Tint and transparency adjustments
 
-![tint](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/02-tint-transparency.png)
+![tint](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/02-tint-transparency-v141.png)
 
 Borders, submenus, hover highlights, and file tooltips
 
-![Borders, submenus, custom hover highlight colors and corner radii, and a translucent file tooltip](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/03-border-highlight.png)
+![Borders, submenus, custom hover highlight colors and corner radii, and a translucent file tooltip](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/03-border-highlight-v141.png)
 
 ## Requirements
 
@@ -86,10 +86,14 @@ Menu item icons are not recolored.
 
 ## Hover highlight
 
-**Hover highlight color** accepts `#RRGGBB` (for example, `#FF6A00`).
-The default `auto` keeps the existing light and dark colors; invalid values
-also use those colors. Opacity is adjustable separately.
+**Hover highlight color** accepts `#RRGGBB` (for example, `#FF6A00`),
+`accent` to follow the Windows system accent color, or `auto` (default) to keep
+the existing light and dark colors; invalid values also use those colors.
+Opacity is adjustable separately.
 The corner radius and inset are measured in device-independent pixels (DIP).
+Enable **Align classic menu highlight margins** to expand the hover highlight
+horizontally to the full item row on native Win32/UAH menus (such as the title
+bar menu) so left and right margins match the top and bottom edges.
 These settings have no effect when highlight opacity is 0 (native highlight).
 
 When upgrading from a version without these groups, re-enter any custom
@@ -98,13 +102,23 @@ grouped settings under new keys. Settings outside the groups carry over.
 
 ## Appearance
 
-Enable **Hide menu border** to suppress the outline on modified menus. This
-preserves menu dimensions and works with rounded or square corners. Native
-mode and Ctrl bypass retain the complete Windows appearance.
-The option also protects the outline setting from later Shell/UxTheme updates
-while the modified menu is being tracked.
-When disabled, the theme draws the native border both during the opening
-animation and on later repaints.
+**Corner style** controls the `DWM_WINDOW_CORNER_PREFERENCE` applied to
+modified menus: **Square**, **Small rounded (`DWMWCP_ROUNDSMALL`, default)**, or
+**Large rounded (`DWMWCP_ROUND`)**. Modified tooltips and InfoTips use
+`DWMWCP_ROUNDSMALL` whenever rounded corners are enabled (even when menus use
+`DWMWCP_ROUND`, matching Windows 11 XAML tooltips), and square corners when set
+to **Square**.
+
+Enable **Hide menu border** (enabled by default) to suppress the outline on
+modified menus and tooltips completely. When **Hide menu border** is disabled,
+**Menu border color** controls the outline: `native` (default) keeps the Windows
+theme border, `accent` uses the Windows system accent color, and `#RRGGBB`
+(for example, `#FF6A00`) draws a custom DWM border color. Hidden, accent, and
+custom color modes suppress the inner GDI/UxTheme outline so there is no double
+border, preserve menu dimensions, work with rounded or square corners, and
+protect the DWM border attribute from later Shell/UxTheme updates while the
+menu is tracked. Native mode and Ctrl bypass retain the complete Windows
+appearance.
 
 Enable **Apply material to title bar menu** to also style File Explorer's
 window menu, opened by right-clicking the title bar or pressing `Alt+Space`.
@@ -123,8 +137,20 @@ label that appears when you hover over a truncated name in File Explorer's
 navigation pane. Windows still controls when and where the label opens and
 how it dismisses. Other navigation, toolbar, and taskbar tooltips are unchanged.
 
-These three options are enabled by default on new installs and can be turned
+Enable **Apply material to status bar view button tooltips** to style the
+tooltips that appear when you hover over the Details and Large thumbnails
+buttons in File Explorer's status bar. Other window and toolbar tooltips are
+unchanged.
+
+These four options are enabled by default on new installs and can be turned
 off independently.
+
+**Tooltip horizontal extra padding** and **Tooltip vertical extra padding** add
+extra DPI-scaled inner padding (in DIP, 0–64, default 0) to modified file
+InfoTips and status bar tooltips to approximate Windows 11 XAML tooltips (for
+example, 4 horizontal and 2 vertical on top of the native theme margins).
+Navigation pane in-place label tooltips keep native padding so their text stays
+aligned over the truncated item.
 
 Unloading or reloading the mod clears its state from existing tooltip windows
 before they can be reused.
@@ -138,13 +164,15 @@ after mouse selection:
 | --- | --- |
 | Windows animation | Keep the system selection fade, including its possible black background |
 | Close immediately | Dismiss without a selection fade |
-| Recreate fade animation (default) | Fade a snapshot of the fully composited item for 350 ms |
+| Recreate fade animation (default) | Fade a snapshot of the fully composited item (default 350 ms, configurable via **Click fade duration**) |
 
 Replay captures the visible hover appearance before the pressed-state paint,
 including the material, text, and icons. The fade is clipped to the custom
 highlight even when Windows drew the item offscreen. The non-interactive
 overlay runs on a separate thread, so menu command delivery does not wait
-for it to show or finish the fade.
+for it to show or finish the fade. By default, a new click fade replaces an
+earlier one; enable **Allow overlapping click fades** (off by default) to let
+multiple fades play at the same time (useful with longer fade durations).
 It respects Windows' selection-fade and UI-effects settings and never changes
 global animation preferences.
 
@@ -230,6 +258,8 @@ For file-list and desktop icon InfoTips, look for `fileInfoTips=1` at
 initialization and a `File InfoTip` line when a tooltip receives the material.
 For truncated navigation labels, look for `navigationTooltips=1` and a
 `Navigation label tooltip` line.
+For status bar view button tooltips, look for `statusBarTooltips=1` and a
+`Status bar tooltip` line.
 The `Material ... applied=1` log means DWM accepted the backdrop settings;
 it does not confirm that the native tooltip background was cleared.
 
@@ -248,7 +278,9 @@ This implementation is distributed under GPL-3.0-or-later.
 - materialsAndTint:
     - backgroundEffect: acrylic
       $name: Background material
+      $name:zh-CN: 背景材质
       $description: Applies only to classic Explorer popup menus. Native disables all modifications.
+      $description:zh-CN: 仅适用于文件资源管理器经典弹出菜单。选择“原生”将禁用所有修改。
       $options:
       - none: Native
       - solid: Solid
@@ -258,71 +290,169 @@ This implementation is distributed under GPL-3.0-or-later.
       - system: System Acrylic
       - mica: Mica
       - mica-alt: Mica Alt
+      $options:zh-CN:
+      - none: 原生
+      - solid: 纯色
+      - transparent: 透明
+      - acrylic: Acrylic（可调色调）
+      - modern-acrylic: Modern Acrylic
+      - system: System Acrylic
+      - mica: Mica
+      - mica-alt: Mica Alt
     - theme: auto
       $name: Menu theme
+      $name:zh-CN: 菜单主题
       $description: Select the palette for modified menus.
+      $description:zh-CN: 为已修改的菜单选择配色主题。
       $options:
       - auto: Follow Windows
       - light: Light
       - dark: Dark
+      $options:zh-CN:
+      - auto: 跟随 Windows
+      - light: 浅色
+      - dark: 深色
     - matchMenuForeground: true
       $name: Match text and symbols to menu theme
+      $name:zh-CN: 使文字和符号与菜单主题匹配
       $description: Use the selected Light or Dark palette for menu text and system symbols, including title bar menu glyphs. Follow Windows keeps native colors. Menu item icons are unchanged.
+      $description:zh-CN: 使用所选的浅色或深色配色绘制菜单文字和系统符号（包括标题栏菜单字形）。选择“跟随 Windows”时保留原生颜色。菜单项图标不受影响。
     - tintOpacity: 35
       $name: Tint opacity
+      $name:zh-CN: 色调不透明度
       $description: 0-100. Applies to Acrylic and Transparent.
+      $description:zh-CN: 0-100。适用于 Acrylic 和透明材质。
     - lightTint: "#F5F5F5"
       $name: Light tint color
+      $name:zh-CN: 浅色主题色调颜色
       $description: "#RRGGBB color for Solid, Transparent, Acrylic and Modern Acrylic in the light theme."
+      $description:zh-CN: "浅色主题下用于纯色、透明、Acrylic 和 Modern Acrylic 的 #RRGGBB 颜色值。"
     - darkTint: "#202020"
       $name: Dark tint color
+      $name:zh-CN: 深色主题色调颜色
       $description: "#RRGGBB color for Solid, Transparent, Acrylic and Modern Acrylic in the dark theme."
+      $description:zh-CN: "深色主题下用于纯色、透明、Acrylic 和 Modern Acrylic 的 #RRGGBB 颜色值。"
   $name: Materials and Tint
+  $name:zh-CN: 材质与色调
 - hoverHighlight:
     - highlightOpacity: 28
       $name: Hover highlight opacity
+      $name:zh-CN: 悬停高亮不透明度
       $description: 1-100 for the custom highlight. Set to 0 to use the native highlight.
+      $description:zh-CN: 1-100 用于自定义高亮。设为 0 以使用原生高亮。
     - highlightColor: auto
       $name: Hover highlight color
-      $description: "#RRGGBB for both themes, or auto for the default light and dark colors. Applies only to the custom highlight."
+      $name:zh-CN: 悬停高亮颜色
+      $description: "#RRGGBB for both themes, accent for the Windows accent color, or auto for the default light and dark colors. Applies only to the custom highlight."
+      $description:zh-CN: "同时用于浅色和深色主题的 #RRGGBB 颜色值，填写 accent 使用 Windows 系统强调色，或填写 auto 使用默认的浅色和深色颜色。仅适用于自定义高亮。"
     - highlightRadius: 4
       $name: Hover highlight corner radius
+      $name:zh-CN: 悬停高亮圆角半径
       $description: Non-negative DIP, scaled with display DPI. Set to 0 for square corners.
+      $description:zh-CN: 非负 DIP 值，随显示器 DPI 缩放。设为 0 表示直角。
     - highlightInset: 0
       $name: Hover highlight inset
+      $name:zh-CN: 悬停高亮内边距
       $description: Non-negative DIP on all sides, scaled with display DPI. A large inset can hide the highlight.
+      $description:zh-CN: 四周的非负 DIP 值，随显示器 DPI 缩放。过大的内边距可能会隐藏高亮。
+    - alignUahHighlight: true
+      $name: Align classic menu highlight margins
+      $name:zh-CN: 对齐经典菜单悬停高亮边距
+      $description: Expand the hover highlight horizontally on native Win32 menus (such as the title bar menu) so left and right margins match the top and bottom edges.
+      $description:zh-CN: 在原生 Win32 菜单（例如标题栏菜单）上水平扩展悬停高亮，使左右边距与上下边距对齐。
     - selectionFade: replay
       $name: Menu item click animation
+      $name:zh-CN: 菜单项点击动画
       $description: Applies to modified menus only. Native can briefly show a black background; Replay fades a snapshot of the composited item. Menu opening animations are unchanged.
+      $description:zh-CN: 仅适用于已修改的菜单。“Windows 动画”可能会短暂出现黑色背景；“重现淡出动画”会对合成后的菜单项快照执行淡出效果。菜单打开动画不受影响。
       $options:
       - native: Windows animation (may show black background)
       - instant: Close immediately
       - replay: Recreate fade animation
+      $options:zh-CN:
+      - native: Windows 动画（可能出现黑色背景）
+      - instant: 立即关闭
+      - replay: 重现淡出动画
+    - selectionFadeDuration: 350
+      $name: Click fade duration (ms)
+      $name:zh-CN: 点击淡出动画时长（毫秒）
+      $description: Duration in milliseconds for Recreate fade animation (50-2000, default 350). Set to 0 to use the default 350 ms.
+      $description:zh-CN: “重现淡出动画”的持续时间，单位为毫秒（50-2000，默认 350）。设为 0 时使用默认 350 毫秒。
+    - selectionFadeMultiple: false
+      $name: Allow overlapping click fades
+      $name:zh-CN: 允许多个点击淡出动画同时存在
+      $description: Allow multiple Recreate fade animations to play simultaneously instead of replacing the previous one. Useful with long fade durations.
+      $description:zh-CN: 允许多个“重现淡出动画”同时播放，而不是在新的点击开始时截断上一个动画。适合配合较长的淡出时长使用。
   $name: Hover highlight
-- roundedCorners: true
-  $name: Rounded corners
-  $description: Request small rounded corners for modified menus and tooltips.
+  $name:zh-CN: 悬停高亮
+- cornerStyle: small
+  $name: Corner style
+  $name:zh-CN: 圆角样式
+  $description: Corner rounding for modified menus. Tooltips use small rounded corners (DWMWCP_ROUNDSMALL) when rounded corners are enabled, even if menus use DWMWCP_ROUND.
+  $description:zh-CN: 已修改菜单的圆角样式。启用圆角时，即使菜单选择 DWMWCP_ROUND，Tooltip 仍使用小圆角（DWMWCP_ROUNDSMALL）。
+  $options:
+  - none: Square (DWMWCP_DONOTROUND)
+  - small: Small rounded (DWMWCP_ROUNDSMALL)
+  - round: Large rounded (DWMWCP_ROUND)
+  $options:zh-CN:
+  - none: 直角（DWMWCP_DONOTROUND）
+  - small: 小圆角（DWMWCP_ROUNDSMALL）
+  - round: 大圆角（DWMWCP_ROUND）
 - hideMenuBorder: true
   $name: Hide menu border
-  $description: Suppress the outline on modified menus and tooltips without changing their size.
+  $name:zh-CN: 隐藏菜单边框
+  $description: Suppress the outline on modified menus and tooltips without changing their size. When enabled, Menu border color is ignored.
+  $description:zh-CN: 隐藏已修改菜单和 Tooltip 的外边框，且不改变其尺寸。启用时将忽略菜单边框颜色设置。
+- borderColor: native
+  $name: Menu border color
+  $name:zh-CN: 菜单边框颜色
+  $description: "Used when Hide menu border is disabled: native to keep the Windows border, accent for the Windows accent color, or #RRGGBB for a custom DWM border color. Applies to modified menus and tooltips."
+  $description:zh-CN: "关闭“隐藏菜单边框”时生效：填写 native 保留 Windows 原生边框，accent 使用 Windows 系统强调色，或填写 #RRGGBB 使用自定义 DWM 边框颜色。适用于已修改的菜单和 Tooltip。"
 - styleWindowMenu: true
   $name: Apply material to title bar menu
+  $name:zh-CN: 对标题栏菜单应用材质
   $description: Apply the same appearance and mouse click animation settings to File Explorer's title bar menu (right-click or Alt+Space).
+  $description:zh-CN: 将相同的外观和鼠标点击动画设置应用于文件资源管理器的标题栏菜单（右键点击或按 Alt+Space）。
 - styleFileInfoTips: true
   $name: Apply material to file information tooltips
+  $name:zh-CN: 对文件信息 Tooltip 应用材质
   $description: Use the menu material, tint, theme, corners and border setting for file-list and desktop icon tooltips.
+  $description:zh-CN: 将菜单的材质、色调、主题、圆角和边框设置应用于文件列表和桌面图标的 Tooltip。
 - styleNavigationTooltips: true
   $name: Apply material to navigation pane label tooltips
+  $name:zh-CN: 对导航窗格标签 Tooltip 应用材质
   $description: Style the full labels that appear when hovering over truncated item names in File Explorer's navigation pane. Other navigation and toolbar tooltips are unchanged.
+  $description:zh-CN: 为悬停在文件资源管理器导航窗格中被截断的项目名称上时显示的完整标签应用样式。其他导航和工具栏 Tooltip 保持不变。
+- styleStatusBarTooltips: true
+  $name: Apply material to status bar view button tooltips
+  $name:zh-CN: 对状态栏视图切换按钮 Tooltip 应用材质
+  $description: Style the tooltips that appear when hovering over the Details and Large thumbnails view buttons in File Explorer's status bar. Other window and toolbar tooltips are unchanged.
+  $description:zh-CN: 为悬停在文件资源管理器状态栏的详细信息和大缩略图视图切换按钮上时显示的 Tooltip 应用样式。其他窗口和工具栏 Tooltip 保持不变。
+- tooltipPaddingX: 0
+  $name: Tooltip horizontal extra padding (DIP)
+  $name:zh-CN: Tooltip 水平额外边距（DIP）
+  $description: Extra left and right inner padding in DIP (0-64, default 0) for modified file InfoTips and status bar tooltips. Navigation pane in-place label tooltips keep native padding.
+  $description:zh-CN: 为已修改的文件信息 Tooltip 和状态栏按钮 Tooltip 添加左右额外内边距（DIP，0-64，默认 0）。导航窗格原地标签 Tooltip 保持原生边距。
+- tooltipPaddingY: 0
+  $name: Tooltip vertical extra padding (DIP)
+  $name:zh-CN: Tooltip 垂直额外边距（DIP）
+  $description: Extra top and bottom inner padding in DIP (0-64, default 0) for modified file InfoTips and status bar tooltips. Navigation pane in-place label tooltips keep native padding.
+  $description:zh-CN: 为已修改的文件信息 Tooltip 和状态栏按钮 Tooltip 添加上下额外内边距（DIP，0-64，默认 0）。导航窗格原地标签 Tooltip 保持原生边距。
 - repairIcons: true
   $name: Repair legacy icon transparency
+  $name:zh-CN: 修复旧版图标透明度
   $description: Convert copied legacy RGB icons to premultiplied alpha without modifying the source bitmaps.
+  $description:zh-CN: 将复制的旧版 RGB 图标转换为预乘 Alpha，而不修改源位图。
 - removeIconBackground: true
   $name: Remove legacy icon backgrounds
+  $name:zh-CN: 移除旧版图标背景
   $description: Remove corner-connected white, black, or magenta backgrounds. Disable for icons with intentional solid borders.
+  $description:zh-CN: 移除与边角相连的白色、黑色或品红色背景。如果图标本身带有实色边框，请禁用此选项。
 - ctrlBypass: false
   $name: Hold Ctrl to bypass
+  $name:zh-CN: 按住 Ctrl 键临时绕过
   $description: Hold Ctrl before opening a menu to keep its complete native appearance and behavior.
+  $description:zh-CN: 打开菜单前按住 Ctrl 键，以保留完整的原生外观和行为。
 */
 // ==/WindhawkModSettings==
 // clang-format on
@@ -333,6 +463,7 @@ This implementation is distributed under GPL-3.0-or-later.
 #include <vsstyle.h>
 #include <vssym32.h>
 #include <windows.h>
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cwchar>
@@ -369,12 +500,48 @@ enum class Material {
 
 enum class SelectionFade { Native, Instant, Replay };
 
+constexpr DWORD kDefaultSelectionReplayDuration = 350;
+constexpr DWORD kMinSelectionReplayDuration = 50;
+constexpr DWORD kMaxSelectionReplayDuration = 2000;
+
+DWORD ParseSelectionFadeDuration(int value) {
+    if (value <= 0)
+        return kDefaultSelectionReplayDuration;
+    if (value < static_cast<int>(kMinSelectionReplayDuration))
+        return kMinSelectionReplayDuration;
+    if (value > static_cast<int>(kMaxSelectionReplayDuration))
+        return kMaxSelectionReplayDuration;
+    return static_cast<DWORD>(value);
+}
+
 SelectionFade ParseSelectionFade(PCWSTR value) {
     if (value && !_wcsicmp(value, L"native"))
         return SelectionFade::Native;
     if (value && !_wcsicmp(value, L"instant"))
         return SelectionFade::Instant;
     return SelectionFade::Replay;
+}
+
+enum class CornerStyle { Square, Small, Round };
+
+CornerStyle ParseCornerStyle(PCWSTR value) {
+    if (value && !_wcsicmp(value, L"none"))
+        return CornerStyle::Square;
+    if (value && !_wcsicmp(value, L"round"))
+        return CornerStyle::Round;
+    return CornerStyle::Small;
+}
+
+DWORD CornerPreference(CornerStyle style, bool tooltip) {
+    switch (style) {
+        case CornerStyle::Square:
+            return DWMWCP_DONOTROUND;
+        case CornerStyle::Round:
+            return tooltip ? DWMWCP_ROUNDSMALL : DWMWCP_ROUND;
+        case CornerStyle::Small:
+        default:
+            return DWMWCP_ROUNDSMALL;
+    }
 }
 
 PCWSTR MaterialName(Material material) {
@@ -428,8 +595,53 @@ COLORREF ParseRgbColor(PCWSTR value, COLORREF fallback) {
     return RGB((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
 }
 
+void ParseHighlightColorSetting(PCWSTR value, COLORREF& color, bool& useAccent) {
+    if (value && !_wcsicmp(value, L"accent")) {
+        color = CLR_INVALID;
+        useAccent = true;
+        return;
+    }
+    useAccent = false;
+    color = ParseRgbColor(value, CLR_INVALID);
+}
+
+enum class BorderMode { Native, Hidden, Custom, Accent };
+
+void ParseBorderColorSetting(bool hideMenuBorder,
+                             PCWSTR value,
+                             BorderMode& mode,
+                             COLORREF& color) {
+    color = CLR_INVALID;
+    if (hideMenuBorder) {
+        mode = BorderMode::Hidden;
+        return;
+    }
+    if (!value || !*value || !_wcsicmp(value, L"native") ||
+        !_wcsicmp(value, L"auto")) {
+        mode = BorderMode::Native;
+        return;
+    }
+    if (!_wcsicmp(value, L"accent")) {
+        mode = BorderMode::Accent;
+        return;
+    }
+    COLORREF parsed = ParseRgbColor(value, CLR_INVALID);
+    if (parsed != CLR_INVALID) {
+        mode = BorderMode::Custom;
+        color = parsed;
+        return;
+    }
+    mode = BorderMode::Native;
+}
+
+constexpr int kMaxTooltipPadding = 64;
+
+int ClampTooltipPadding(int value) {
+    return value < 0 ? 0 : value > kMaxTooltipPadding ? kMaxTooltipPadding : value;
+}
+
 struct Settings {
-    bool roundedCorners;
+    CornerStyle cornerStyle = CornerStyle::Small;
     bool ctrlBypass;
     Material material = Material::Acrylic;
     int tintOpacity = 35;
@@ -439,21 +651,42 @@ struct Settings {
     bool matchMenuForeground = true;
     int highlightOpacity = 28;
     COLORREF highlightColor = CLR_INVALID;  // Default color for the popup theme.
+    bool highlightUseAccent = false;
     int highlightRadius = 4;
     int highlightInset = 0;
+    bool alignUahHighlight = false;
     bool repairIcons = true;
     bool removeIconBackground = true;
-    bool hideMenuBorder = false;
+    BorderMode borderMode = BorderMode::Native;
+    COLORREF borderColor = CLR_INVALID;
     bool styleWindowMenu = false;
     bool styleFileInfoTips = false;
     bool styleNavigationTooltips = false;
+    bool styleStatusBarTooltips = false;
+    int tooltipPaddingX = 0;
+    int tooltipPaddingY = 0;
     SelectionFade selectionFade = SelectionFade::Replay;
+    DWORD selectionFadeDuration = kDefaultSelectionReplayDuration;
+    bool selectionFadeMultiple = false;
 
+    bool SuppressNativeBorder() const { return borderMode != BorderMode::Native; }
     bool MatchMenuForeground() const { return matchMenuForeground && theme != 0; }
-    bool StyleTooltips() const { return styleFileInfoTips || styleNavigationTooltips; }
+    bool StyleTooltips() const {
+        return styleFileInfoTips || styleNavigationTooltips || styleStatusBarTooltips;
+    }
+    bool HasTooltipPadding() const {
+        return tooltipPaddingX > 0 || tooltipPaddingY > 0;
+    }
 };
-Settings
-    g_settings{};  // Immutable while hooks are active; settings cause reload.
+SRWLOCK g_settingsLock = SRWLOCK_INIT;
+Settings g_settings{};  // Synchronized by g_settingsLock for hot updates.
+
+Settings ReadSettings() {
+    AcquireSRWLockShared(&g_settingsLock);
+    Settings snapshot = g_settings;
+    ReleaseSRWLockShared(&g_settingsLock);
+    return snapshot;
+}
 std::atomic<bool> g_stopping{false};
 std::atomic<unsigned> g_calls{0};
 struct CallGuard {
@@ -496,6 +729,33 @@ struct CompositionData {
 using CompositionAttribute_t = BOOL(WINAPI*)(HWND, CompositionData*);
 CompositionAttribute_t g_setComposition = nullptr;
 CompositionAttribute_t g_getComposition = nullptr;
+
+bool NeedsFullReload(const Settings& current, const Settings& next) {
+    if (current.material == Material::Native &&
+        next.material == Material::Native)
+        return false;
+    if (current.material == Material::Native ||
+        next.material == Material::Native)
+        return true;
+    if (!IsSystemMaterial(next.material) && !g_setComposition)
+        return true;
+    if (current.MatchMenuForeground() != next.MatchMenuForeground())
+        return true;
+    if (current.styleWindowMenu != next.styleWindowMenu)
+        return true;
+    if (current.StyleTooltips() != next.StyleTooltips())
+        return true;
+    return false;
+}
+
+bool ApplyHotSettings(const Settings& next) {
+    AcquireSRWLockExclusive(&g_settingsLock);
+    const bool reload = NeedsFullReload(g_settings, next);
+    if (!reload)
+        g_settings = next;
+    ReleaseSRWLockExclusive(&g_settingsLock);
+    return !reload;
+}
 constexpr UINT kUahDrawMenu = 0x0091;
 constexpr UINT kUahDrawMenuItem = 0x0092;
 constexpr UINT kUahNcPaintMenuPopup = 0x0095;
@@ -553,13 +813,16 @@ struct HighlightGeometry {
     }
 };
 
-HighlightGeometry GetHighlightGeometry(int width, int height, UINT dpi) {
+HighlightGeometry GetHighlightGeometry(const Settings& settings,
+                                       int width,
+                                       int height,
+                                       UINT dpi) {
     if (!dpi)
         dpi = 96;
     LONGLONG insetPixels =
-        (static_cast<LONGLONG>(g_settings.highlightInset) * dpi + 48) / 96;
+        (static_cast<LONGLONG>(settings.highlightInset) * dpi + 48) / 96;
     LONGLONG radiusPixels =
-        (static_cast<LONGLONG>(g_settings.highlightRadius) * dpi + 48) / 96;
+        (static_cast<LONGLONG>(settings.highlightRadius) * dpi + 48) / 96;
     float halfSide = static_cast<float>(width < height ? width : height) / 2;
     float inset = static_cast<float>(insetPixels);
     if (inset > halfSide)
@@ -568,6 +831,10 @@ HighlightGeometry GetHighlightGeometry(int width, int height, UINT dpi) {
     if (radius > halfSide - inset)
         radius = halfSide - inset;
     return {width, height, inset, radius};
+}
+
+HighlightGeometry GetHighlightGeometry(int width, int height, UINT dpi) {
+    return GetHighlightGeometry(ReadSettings(), width, height, dpi);
 }
 
 enum class ReplayHighlightSpace { None, Screen, Item };
@@ -585,9 +852,12 @@ struct Backdrop {
     bool haveDark;
     DWORD oldBackdrop;
     DWORD oldCorner;
+    DWORD appliedCorner;
     BOOL oldDark;
     COLORREF oldBorderColor;
+    COLORREF appliedBorderColor;
     bool haveBorderColor;
+    bool borderManaged;
     bool borderColorChanged;
     AccentPolicy oldAccent;
     bool haveAccent;
@@ -613,6 +883,8 @@ struct Popup : Backdrop {
     UINT windowMenuRowId;
     SelectionReplay* clickReplay;
     UINT replayPosition;
+    COLORREF accentColor;
+    bool haveAccentColor;
 };
 
 // Replay helpers preserve last error. Capture runs on the popup's owning
@@ -622,11 +894,12 @@ struct Popup : Backdrop {
 struct SelectionReplay {
     RECT screenRect;
     HBITMAP bitmap;
+    SelectionReplay* next;
 };
 
+constexpr size_t kMaxSelectionReplays = 8;
 constexpr PCWSTR kSelectionReplayClass =
     L"ExplorerTranslucentMenus.SelectionReplay";
-constexpr DWORD kSelectionReplayDuration = 350;
 SRWLOCK g_selectionReplayLock = SRWLOCK_INIT;
 HANDLE g_selectionReplayThread = nullptr;
 HANDLE g_selectionReplayStop = nullptr;
@@ -656,12 +929,34 @@ void DiscardSelectionReplay(SelectionReplay* replay) {
     HeapFree(GetProcessHeap(), 0, replay);
 }
 
+void DiscardSelectionReplayList(SelectionReplay* head) {
+    while (head) {
+        SelectionReplay* next = head->next;
+        head->next = nullptr;
+        DiscardSelectionReplay(head);
+        head = next;
+    }
+}
+
+SelectionReplay* ReverseSelectionReplayList(SelectionReplay* head) {
+    SelectionReplay* reversed = nullptr;
+    while (head) {
+        SelectionReplay* next = head->next;
+        head->next = reversed;
+        reversed = head;
+        head = next;
+    }
+    return reversed;
+}
+
 struct SelectionReplaySurface {
     HWND hwnd = nullptr;
     HDC dc = nullptr;
     HGDIOBJ oldBitmap = nullptr;
     SelectionReplay* replay = nullptr;
     ULONGLONG started = 0;
+    ULONGLONG order = 0;
+    DWORD duration = kDefaultSelectionReplayDuration;
     BYTE alpha = 255;
 };
 
@@ -737,6 +1032,8 @@ bool CreateSelectionReplaySurface(HINSTANCE instance, SelectionReplay* replay,
                           SWP_SHOWWINDOW))
         return false;
     surface.started = GetTickCount64();
+    surface.duration = ParseSelectionFadeDuration(
+        static_cast<int>(ReadSettings().selectionFadeDuration));
     surface.alpha = 255;
     return true;
 }
@@ -759,30 +1056,72 @@ DWORD WINAPI SelectionReplayThreadProc(void*) {
     if (!RegisterClassExW(&windowClass))
         return 0;
 
-    SelectionReplaySurface surface;
+    SelectionReplaySurface surfaces[kMaxSelectionReplays]{};
+    ULONGLONG nextOrder = 0;
+    auto clearAllSurfaces = [&]() {
+        for (auto& surface : surfaces) {
+            if (surface.replay)
+                ClearSelectionReplaySurface(surface);
+        }
+    };
+    auto startReplay = [&](SelectionReplay* replay, bool allowMultiple) {
+        if (!allowMultiple) {
+            clearAllSurfaces();
+            if (!CreateSelectionReplaySurface(instance, replay, surfaces[0])) {
+                ClearSelectionReplaySurface(surfaces[0]);
+            } else {
+                surfaces[0].order = ++nextOrder;
+            }
+            return;
+        }
+        SelectionReplaySurface* slot = nullptr;
+        for (auto& surface : surfaces) {
+            if (!surface.replay) {
+                slot = &surface;
+                break;
+            }
+        }
+        if (!slot) {
+            slot = &surfaces[0];
+            for (size_t i = 1; i < kMaxSelectionReplays; ++i) {
+                if (surfaces[i].order < slot->order)
+                    slot = &surfaces[i];
+            }
+            ClearSelectionReplaySurface(*slot);
+        }
+        if (!CreateSelectionReplaySurface(instance, replay, *slot)) {
+            ClearSelectionReplaySurface(*slot);
+        } else {
+            slot->order = ++nextOrder;
+        }
+    };
+
     HANDLE events[] = {g_selectionReplayStop, g_selectionReplayRequest};
     bool quit = false;
     while (!quit) {
         DWORD timeout = INFINITE;
-        if (surface.replay) {
-            ULONGLONG elapsed = GetTickCount64() - surface.started;
-            if (!IsWindow(surface.hwnd) ||
-                elapsed >= kSelectionReplayDuration) {
+        ULONGLONG now = GetTickCount64();
+        for (auto& surface : surfaces) {
+            if (!surface.replay)
+                continue;
+            const DWORD duration = surface.duration;
+            ULONGLONG elapsed = now >= surface.started ? now - surface.started : 0;
+            if (!IsWindow(surface.hwnd) || elapsed >= duration) {
                 ClearSelectionReplaySurface(surface);
-            } else {
-                BYTE alpha = static_cast<BYTE>(
-                    255 - elapsed * 255 / kSelectionReplayDuration);
-                if (alpha != surface.alpha) {
-                    if (!PresentSelectionReplay(surface, surface.replay, alpha))
-                        ClearSelectionReplaySurface(surface);
-                    else
-                        surface.alpha = alpha;
-                }
-                if (surface.replay) {
-                    ULONGLONG remaining = kSelectionReplayDuration - elapsed;
-                    timeout = static_cast<DWORD>(remaining < 16 ? remaining : 16);
-                }
+                continue;
             }
+            BYTE alpha = static_cast<BYTE>(255 - elapsed * 255 / duration);
+            if (alpha != surface.alpha) {
+                if (!PresentSelectionReplay(surface, surface.replay, alpha)) {
+                    ClearSelectionReplaySurface(surface);
+                    continue;
+                }
+                surface.alpha = alpha;
+            }
+            ULONGLONG remaining = duration - elapsed;
+            DWORD wait = static_cast<DWORD>(remaining < 16 ? remaining : 16);
+            if (wait < timeout)
+                timeout = wait;
         }
         DWORD result = MsgWaitForMultipleObjectsEx(
             ARRAYSIZE(events), events, timeout, QS_ALLINPUT,
@@ -790,11 +1129,34 @@ DWORD WINAPI SelectionReplayThreadProc(void*) {
         if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
             break;
         if (result == WAIT_OBJECT_0 + 1) {
-            if (SelectionReplay* replay = g_selectionReplayPending.exchange(
+            if (SelectionReplay* pending = g_selectionReplayPending.exchange(
                     nullptr, std::memory_order_acq_rel)) {
-                ClearSelectionReplaySurface(surface);
-                if (!CreateSelectionReplaySurface(instance, replay, surface))
-                    ClearSelectionReplaySurface(surface);
+                const bool allowMultiple = ReadSettings().selectionFadeMultiple;
+                if (!allowMultiple) {
+                    // pending is the LIFO head, so it is the newest request.
+                    SelectionReplay* older = pending->next;
+                    pending->next = nullptr;
+                    DiscardSelectionReplayList(older);
+                    startReplay(pending, false);
+                } else {
+                    SelectionReplay* fifo = ReverseSelectionReplayList(pending);
+                    size_t total = 0;
+                    for (SelectionReplay* item = fifo; item; item = item->next)
+                        ++total;
+                    while (total > kMaxSelectionReplays && fifo) {
+                        SelectionReplay* drop = fifo;
+                        fifo = fifo->next;
+                        drop->next = nullptr;
+                        DiscardSelectionReplay(drop);
+                        --total;
+                    }
+                    while (fifo) {
+                        SelectionReplay* next = fifo->next;
+                        fifo->next = nullptr;
+                        startReplay(fifo, true);
+                        fifo = next;
+                    }
+                }
             }
         } else if (result == WAIT_OBJECT_0 + ARRAYSIZE(events)) {
             // Bound each batch so message traffic cannot starve stop or fade.
@@ -810,7 +1172,7 @@ DWORD WINAPI SelectionReplayThreadProc(void*) {
             }
         }
     }
-    ClearSelectionReplaySurface(surface);
+    clearAllSurfaces();
     UnregisterClassW(kSelectionReplayClass, instance);
     return 0;
 }
@@ -827,7 +1189,7 @@ void CloseSelectionReplayWorkerHandles() {
     g_selectionReplayThread = nullptr;
     g_selectionReplayStop = nullptr;
     g_selectionReplayRequest = nullptr;
-    DiscardSelectionReplay(g_selectionReplayPending.exchange(
+    DiscardSelectionReplayList(g_selectionReplayPending.exchange(
         nullptr, std::memory_order_acq_rel));
 }
 
@@ -855,25 +1217,41 @@ bool EnsureSelectionReplayWorker() {
     return true;
 }
 
-// The newest queued replay replaces any unclaimed request. The worker takes
-// ownership with exchange, so a superseded bitmap can only be freed once.
+// In single-replay mode, the newest queued replay replaces any unclaimed
+// request. In multi-replay mode, requests push onto a lock-free LIFO stack
+// drained atomically by the worker via exchange(nullptr).
 bool SubmitSelectionReplay(SelectionReplay* replay) {
     SelectionReplayErrorGuard errorGuard;
     if (!replay)
         return false;
+    replay->next = nullptr;
+    const bool allowMultiple = ReadSettings().selectionFadeMultiple;
     bool queued = false;
+    SelectionReplay* toDiscard = nullptr;
     {
         SelectionReplayLockGuard lockGuard;
         if (!g_selectionReplayStopping && EnsureSelectionReplayWorker()) {
-            replay = g_selectionReplayPending.exchange(
-                replay, std::memory_order_acq_rel);
+            if (allowMultiple) {
+                SelectionReplay* head =
+                    g_selectionReplayPending.load(std::memory_order_relaxed);
+                do {
+                    replay->next = head;
+                } while (!g_selectionReplayPending.compare_exchange_weak(
+                    head, replay, std::memory_order_release,
+                    std::memory_order_relaxed));
+            } else {
+                toDiscard = g_selectionReplayPending.exchange(
+                    replay, std::memory_order_acq_rel);
+            }
+            replay = nullptr;
             queued = SetEvent(g_selectionReplayRequest) != FALSE;
             if (!queued)
-                DiscardSelectionReplay(g_selectionReplayPending.exchange(
+                DiscardSelectionReplayList(g_selectionReplayPending.exchange(
                     nullptr, std::memory_order_acq_rel));
         }
     }
     DiscardSelectionReplay(replay);
+    DiscardSelectionReplayList(toDiscard);
     return queued;
 }
 
@@ -1070,7 +1448,7 @@ bool ConflictingModuleLoaded() {
     return false;
 }
 
-bool EffectsAllowed(PCWSTR* reason = nullptr) {
+bool EffectsAllowed(const Settings& settings, PCWSTR* reason = nullptr) {
     auto reject = [reason](PCWSTR value) {
         if (reason)
             *reason = value;
@@ -1078,13 +1456,13 @@ bool EffectsAllowed(PCWSTR* reason = nullptr) {
     };
     if (reason)
         *reason = L"allowed";
-    if (g_settings.material == Material::Native)
+    if (settings.material == Material::Native)
         return reject(L"native material");
     if (g_stopping.load(std::memory_order_relaxed))
         return reject(L"mod stopping");
     if (ConflictingModuleLoaded())
         return reject(L"conflicting renderer");
-    if (g_settings.ctrlBypass && (GetAsyncKeyState(VK_CONTROL) & 0x8000))
+    if (settings.ctrlBypass && (GetAsyncKeyState(VK_CONTROL) & 0x8000))
         return reject(L"Ctrl bypass");
     HIGHCONTRASTW hc{sizeof(hc)};
     BOOL composition = FALSE;
@@ -1113,6 +1491,10 @@ bool EffectsAllowed(PCWSTR* reason = nullptr) {
     return enabled ? true : reject(L"transparency disabled");
 }
 
+bool EffectsAllowed(PCWSTR* reason = nullptr) {
+    return EffectsAllowed(ReadSettings(), reason);
+}
+
 bool SystemUsesDarkMenus() {
     DWORD light = 1;
     DWORD size = sizeof(light);
@@ -1123,8 +1505,33 @@ bool SystemUsesDarkMenus() {
     return !light;
 }
 
-bool UsesDarkMenus() {
-    return g_settings.theme ? g_settings.theme == 2 : SystemUsesDarkMenus();
+bool UsesDarkMenus(const Settings& settings) {
+    return settings.theme ? settings.theme == 2 : SystemUsesDarkMenus();
+}
+
+COLORREF SystemAccentColor() {
+    SelectionReplayErrorGuard errorGuard;
+    auto readRegistryColor = [](PCWSTR subkey, PCWSTR name, COLORREF& out) {
+        DWORD value = 0;
+        DWORD size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, subkey, name, RRF_RT_REG_DWORD,
+                         nullptr, &value, &size) != ERROR_SUCCESS)
+            return false;
+        out = static_cast<COLORREF>(value & 0x00ffffff);
+        return true;
+    };
+    COLORREF color = CLR_INVALID;
+    if (readRegistryColor(L"Software\\Microsoft\\Windows\\DWM",
+                          L"AccentColor", color) ||
+        readRegistryColor(
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+            L"AccentColorMenu", color))
+        return color;
+    DWORD argb = 0;
+    BOOL opaque = FALSE;
+    if (SUCCEEDED(DwmGetColorizationColor(&argb, &opaque)))
+        return RGB((argb >> 16) & 255, (argb >> 8) & 255, argb & 255);
+    return CLR_INVALID;
 }
 
 // Only recognize the shell's own owner-draw PROPERTY. Never dereference its
@@ -1154,7 +1561,7 @@ bool IsSupportedMenu(HMENU menu, HWND owner, bool* shellOwnerDraw = nullptr) {
     return true;
 }
 
-bool ReadBackdrop(Backdrop& backdrop) {
+bool ReadBackdrop(Backdrop& backdrop, const Settings& settings) {
     HWND hwnd = backdrop.hwnd;
     backdrop.haveBackdrop = SUCCEEDED(DwmGetWindowAttribute(
         hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop.oldBackdrop,
@@ -1167,7 +1574,7 @@ bool ReadBackdrop(Backdrop& backdrop) {
     backdrop.haveDark = SUCCEEDED(DwmGetWindowAttribute(
         hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &backdrop.oldDark,
         sizeof(backdrop.oldDark)));
-    if (g_settings.hideMenuBorder)
+    if (settings.SuppressNativeBorder())
         backdrop.haveBorderColor = SUCCEEDED(DwmGetWindowAttribute(
             hwnd, DWMWA_BORDER_COLOR, &backdrop.oldBorderColor,
             sizeof(backdrop.oldBorderColor)));
@@ -1190,7 +1597,8 @@ bool EnableBackdropAlpha(Backdrop& backdrop) {
     return SUCCEEDED(result);
 }
 
-bool ApplyBackdrop(Backdrop& popup) {
+bool ApplyBackdrop(Backdrop& popup, const Settings& settings,
+                   bool tooltip = false) {
     if (popup.applying)
         return false;
     popup.applying = true;
@@ -1209,7 +1617,7 @@ bool ApplyBackdrop(Backdrop& popup) {
             L"Theme hwnd=%p: previous value unreadable; keeping native state",
             popup.hwnd);
     }
-    if (IsSystemMaterial(g_settings.material)) {
+    if (IsSystemMaterial(settings.material)) {
         // Preserve the menu's native non-client policy. Forcing DWMNCRP_ENABLED
         // adds a delayed DWM frame: at 144 DPI an owned child contracted by one
         // physical pixel about 170 ms after showing, despite a fixed HWND rect.
@@ -1217,9 +1625,9 @@ bool ApplyBackdrop(Backdrop& popup) {
         // An accepted backdrop attribute alone doesn't establish that surface.
         MARGINS margins{-1, -1, -1, -1};
         DWORD backdrop =
-            g_settings.material == Material::Mica      ? DWMSBT_MAINWINDOW
-            : g_settings.material == Material::MicaAlt ? DWMSBT_TABBEDWINDOW
-                                                       : DWMSBT_TRANSIENTWINDOW;
+            settings.material == Material::Mica      ? DWMSBT_MAINWINDOW
+            : settings.material == Material::MicaAlt ? DWMSBT_TABBEDWINDOW
+                                                     : DWMSBT_TRANSIENTWINDOW;
         HRESULT frameResult =
             DwmExtendFrameIntoClientArea(popup.hwnd, &margins);
         bool extended = SUCCEEDED(frameResult);
@@ -1235,7 +1643,7 @@ bool ApplyBackdrop(Backdrop& popup) {
         ETM_LOG(
             L"Material hwnd=%p material=%s backdrop=%lu frameHr=0x%08lx "
             L"backdropAttempted=%d backdropHr=0x%08lx applied=%d",
-            popup.hwnd, MaterialName(g_settings.material), backdrop,
+            popup.hwnd, MaterialName(settings.material), backdrop,
             frameResult, extended, backdropResult, success);
         // Backdrop/alpha first, Accent disabled last. A menu never activates,
         // so notify DWM of the active appearance without requesting another
@@ -1265,17 +1673,17 @@ bool ApplyBackdrop(Backdrop& popup) {
             popup.applying = false;
             return false;
         }
-        int opacity = g_settings.material == Material::Solid ? 100
-                      : g_settings.material == Material::ModernAcrylic
+        int opacity = settings.material == Material::Solid ? 100
+                      : settings.material == Material::ModernAcrylic
                           ? 35  // Fixed recipe; do not vary its input alpha.
-                          : ClampPercent(g_settings.tintOpacity);
+                          : ClampPercent(settings.tintOpacity);
         // Alpha=0 has special semantics on some builds, so keep it nonzero.
         unsigned alpha = (opacity * 255 + 50) / 100;
         if (!alpha)
             alpha = 1;
-        COLORREF tint = popup.dark ? g_settings.darkTint : g_settings.lightTint;
+        COLORREF tint = popup.dark ? settings.darkTint : settings.lightTint;
         int state = 4, flags = 0;
-        switch (g_settings.material) {
+        switch (settings.material) {
             case Material::Solid:
                 state = 1;
                 flags = 2;
@@ -1299,39 +1707,50 @@ bool ApplyBackdrop(Backdrop& popup) {
         ETM_LOG(
             L"Material hwnd=%p material=%s state=%d flags=0x%x "
             L"color=0x%08lx applied=%d lastError=%lu",
-            popup.hwnd, MaterialName(g_settings.material), state, flags,
+            popup.hwnd, MaterialName(settings.material), state, flags,
             accent.color, success, error);
     } else {
         ETM_LOG(
             L"Material hwnd=%p material=%s unavailable: composition export "
             L"missing",
-            popup.hwnd, MaterialName(g_settings.material));
+            popup.hwnd, MaterialName(settings.material));
     }
     if (!success) {
         popup.applying = false;
         return false;
     }
-    DWORD corner =
-        g_settings.roundedCorners ? DWMWCP_ROUNDSMALL : DWMWCP_DONOTROUND;
+    DWORD corner = CornerPreference(settings.cornerStyle, tooltip);
+    popup.appliedCorner = corner;
     if (popup.haveCorner) {
         HRESULT cornerResult =
             DwmSetWindowAttribute(popup.hwnd, DWMWA_WINDOW_CORNER_PREFERENCE,
                                   &corner, sizeof(corner));
         popup.cornerChanged |= SUCCEEDED(cornerResult);
-        ETM_LOG(L"Corner hwnd=%p rounded=%d hr=0x%08lx", popup.hwnd,
-                g_settings.roundedCorners, cornerResult);
+        ETM_LOG(L"Corner hwnd=%p pref=%lu hr=0x%08lx", popup.hwnd,
+                corner, cornerResult);
     } else {
         ETM_LOG(
             L"Corner hwnd=%p: previous value unreadable; keeping native state",
             popup.hwnd);
     }
-    if (g_settings.hideMenuBorder) {
+    popup.borderManaged = settings.SuppressNativeBorder();
+    if (popup.borderManaged) {
         COLORREF border = DWMWA_COLOR_NONE;
+        PCWSTR action = L"hide";
+        if (settings.borderMode == BorderMode::Custom) {
+            border = settings.borderColor;
+            action = L"custom";
+        } else if (settings.borderMode == BorderMode::Accent) {
+            COLORREF accent = SystemAccentColor();
+            border = accent != CLR_INVALID ? accent : DWMWA_COLOR_DEFAULT;
+            action = L"accent";
+        }
+        popup.appliedBorderColor = border;
         HRESULT borderResult = DwmSetWindowAttribute(
             popup.hwnd, DWMWA_BORDER_COLOR, &border, sizeof(border));
         popup.borderColorChanged = SUCCEEDED(borderResult);
-        ETM_LOG(L"Border hwnd=%p action=hide hr=0x%08lx", popup.hwnd,
-                borderResult);
+        ETM_LOG(L"Border hwnd=%p action=%s color=0x%08lx hr=0x%08lx",
+                popup.hwnd, action, border, borderResult);
     } else {
         ETM_LOG(L"Border hwnd=%p action=keep-native", popup.hwnd);
     }
@@ -1680,6 +2099,7 @@ struct MenuScope {
                     hwnd, menu);
             return;
         }
+        const Settings settings = ReadSettings();
         Popup& popup = *reusable;
         bool subclassed = popup.subclassed;
         popup = {};
@@ -1688,12 +2108,16 @@ struct MenuScope {
         popup.hwnd = hwnd;
         popup.menu = menu;
         popup.oldBrush = info.hbrBack;
-        popup.dark = UsesDarkMenus();
+        popup.dark = UsesDarkMenus(settings);
+        if (settings.highlightUseAccent) {
+            popup.accentColor = SystemAccentColor();
+            popup.haveAccentColor = true;
+        }
         ETM_LOG(
             L"Preparing hwnd=%p menu=%p material=%s theme=%s shellOwnerDraw=%d",
-            hwnd, popup.menu, MaterialName(g_settings.material),
+            hwnd, popup.menu, MaterialName(settings.material),
             popup.dark ? L"dark" : L"light", shellOwnerDraw);
-        if (!ReadBackdrop(popup)) {
+        if (!ReadBackdrop(popup, settings)) {
             ETM_LOG(L"Native fallback hwnd=%p: previous backdrop is unreadable",
                     hwnd);
             return;
@@ -1727,7 +2151,7 @@ struct MenuScope {
             RestorePopup(popup);
             return;
         }
-        if (!ApplyBackdrop(popup)) {
+        if (!ApplyBackdrop(popup, settings)) {
             ETM_LOG(L"Preparation failed hwnd=%p stage=material", hwnd);
             RestorePopup(popup);
             return;
@@ -1739,10 +2163,10 @@ struct MenuScope {
         }
         popup.active = true;  // Commit only a complete, live popup.
         ETM_LOG(
-            L"Prepared hwnd=%p menu=%p material=%s hideBorder=%d "
+            L"Prepared hwnd=%p menu=%p material=%s borderMode=%d "
             L"borderApplied=%d",
-            hwnd, popup.menu, MaterialName(g_settings.material),
-            g_settings.hideMenuBorder, popup.borderColorChanged);
+            hwnd, popup.menu, MaterialName(settings.material),
+            static_cast<int>(settings.borderMode), popup.borderColorChanged);
     }
 
     void PrepareMenu(HMENU menu) {
@@ -1823,28 +2247,41 @@ HRESULT WINAPI DwmSetWindowAttributeHook(HWND hwnd,
                                                            value, size);
     }
     CallGuard call;
-    COLORREF hidden = DWMWA_COLOR_NONE;
     Popup* popup = nullptr;
-    if (attribute == DWMWA_BORDER_COLOR && value && size == sizeof(COLORREF) &&
-        g_settings.hideMenuBorder && t_scope && t_scope->allowed &&
+    if (value && t_scope && t_scope->allowed &&
         !g_stopping.load(std::memory_order_relaxed)) {
         popup = t_scope->Find(hwnd);
         if (!popup || !popup->active)
             popup = nullptr;
     }
-    // Shell/UxTheme can set the border again after post-layout preparation,
-    // including when showing a child. Protect only an already modified HWND;
-    // native/bypassed/unsupported menus and unrelated windows pass through.
-    HRESULT result =
-        g_dwmSetWindowAttribute(hwnd, attribute, popup ? &hidden : value, size);
-    if (popup && SUCCEEDED(result))
-        popup->borderColorChanged = true;
-    // Initial application is logged by ApplyBackdrop. Record subsequent native
-    // writes here without tracing paints or querying window geometry.
-    if (popup && !popup->applying)
-        ETM_LOG(L"Border hwnd=%p action=protect effective=0x%08lx hr=0x%08lx",
-                hwnd, hidden, result);
-    return result;
+    // Shell/UxTheme can write border color and corner preference again after
+    // post-layout preparation, including when showing a child. Protect only an
+    // already modified HWND; native/bypassed/unsupported menus pass through.
+    if (popup && attribute == DWMWA_BORDER_COLOR &&
+        size == sizeof(COLORREF) && popup->borderManaged) {
+        COLORREF border = popup->appliedBorderColor;
+        HRESULT result =
+            g_dwmSetWindowAttribute(hwnd, attribute, &border, size);
+        if (SUCCEEDED(result))
+            popup->borderColorChanged = true;
+        if (!popup->applying)
+            ETM_LOG(L"Border hwnd=%p action=protect effective=0x%08lx hr=0x%08lx",
+                    hwnd, border, result);
+        return result;
+    }
+    if (popup && attribute == DWMWA_WINDOW_CORNER_PREFERENCE &&
+        size == sizeof(DWORD) && popup->haveCorner) {
+        DWORD corner = popup->appliedCorner;
+        HRESULT result =
+            g_dwmSetWindowAttribute(hwnd, attribute, &corner, size);
+        if (SUCCEEDED(result))
+            popup->cornerChanged = true;
+        if (!popup->applying)
+            ETM_LOG(L"Corner hwnd=%p action=protect effective=%lu hr=0x%08lx",
+                    hwnd, corner, result);
+        return result;
+    }
+    return g_dwmSetWindowAttribute(hwnd, attribute, value, size);
 }
 
 bool ClearBorderPixels(HDC dc, const RECT& outer, const RECT& client) {
@@ -1938,7 +2375,10 @@ void CaptureMenuClick(MenuScope& scope, Popup& popup, WPARAM position) {
     SelectionReplayErrorGuard errorGuard;
     DiscardSelectionReplay(popup.clickReplay);
     popup.clickReplay = nullptr;
-    if (!popup.active || g_settings.selectionFade != SelectionFade::Replay)
+    if (!popup.active)
+        return;
+    const Settings settings = ReadSettings();
+    if (settings.selectionFade != SelectionFade::Replay)
         return;
     int count = GetMenuItemCount(popup.menu);
     if (count <= 0 || position >= static_cast<UINT>(count))
@@ -1955,7 +2395,7 @@ void CaptureMenuClick(MenuScope& scope, Popup& popup, WPARAM position) {
         SystemParametersInfoW(SPI_GETUIEFFECTS, 0, &effects, 0) && effects &&
         GetReplayItemRect(scope, popup, static_cast<UINT>(position), item.wID,
                           rect)) {
-        bool maskHighlight = g_settings.highlightOpacity != 0;
+        bool maskHighlight = settings.highlightOpacity != 0;
         RECT captureRect = rect;
         if (maskHighlight &&
             !ResolveReplayHighlight(popup, rect, item.wID, captureRect))
@@ -1969,7 +2409,7 @@ void CaptureMenuClick(MenuScope& scope, Popup& popup, WPARAM position) {
 bool HandleMenuClick(MenuScope& scope, Popup& popup, WPARAM position,
                      LPARAM clickPoint) {
     SelectionReplayErrorGuard errorGuard;
-    if (!popup.active || g_settings.selectionFade == SelectionFade::Native)
+    if (!popup.active || ReadSettings().selectionFade == SelectionFade::Native)
         return false;
     if (scope.clickCommand)
         return true;
@@ -2061,7 +2501,7 @@ LRESULT CALLBACK MenuPopupSubclass(HWND hwnd,
             // UAH paints the outline independently of DWM. Otherwise leave
             // that draw native, including on the opening frame's memory DC.
             if (message == kUahNcPaintMenuPopup) {
-                if (g_settings.hideMenuBorder)
+                if (ReadSettings().SuppressNativeBorder())
                     return TRUE;
                 return DefSubclassProc(hwnd, message, wParam, lParam);
             }
@@ -2075,7 +2515,7 @@ LRESULT CALLBACK MenuPopupSubclass(HWND hwnd,
             scope->uahPaint = &paint;
             if (const auto* item = paint.item;
                 scope->windowMenu && item &&
-                g_settings.selectionFade == SelectionFade::Replay) {
+                ReadSettings().selectionFade == SelectionFade::Replay) {
                 if (item->itemState & ODS_SELECTED) {
                     popup->windowMenuRow = item->rcItem;
                     popup->windowMenuRowId = item->itemID;
@@ -2088,11 +2528,12 @@ LRESULT CALLBACK MenuPopupSubclass(HWND hwnd,
             return result;
         }
     }
-    if (message == WM_NCPAINT && popup->active && g_settings.hideMenuBorder &&
+    if (message == WM_NCPAINT && popup->active &&
+        ReadSettings().SuppressNativeBorder() &&
         PaintBorderlessFrame(hwnd, wParam))
         return 0;
-    if (message == WM_PRINT && popup->active && g_settings.hideMenuBorder &&
-        (lParam & PRF_NONCLIENT)) {
+    if (message == WM_PRINT && popup->active && (lParam & PRF_NONCLIENT) &&
+        ReadSettings().SuppressNativeBorder()) {
         LRESULT result = DefSubclassProc(hwnd, message, wParam, lParam);
         RECT outer{}, client{};
         if (GetBorderRects(hwnd, outer, client))
@@ -2189,7 +2630,7 @@ LRESULT CALLBACK MenuOwnerSubclass(HWND hwnd,
                     scope->paintingWindow = popup.hwnd;
                     scope->drawingItem =
                         &item;  // Valid until DefSubclassProc returns.
-                    if (g_settings.MatchMenuForeground()) {
+                    if (ReadSettings().MatchMenuForeground()) {
                         textPaint.target = item.hDC;
                         textPaint.dark = popup.dark;
                         t_shellTextPaint = &textPaint;
@@ -2351,10 +2792,102 @@ void RememberReplayHighlight(Popup& popup, HDC dc, const RECT& rect) {
     popup.replayHighlightSpace = ReplayHighlightSpace::Item;
 }
 
+void FillHighlightBits(RGBQUAD* bits, int stride,
+                       const HighlightGeometry& geometry, COLORREF color,
+                       int opacity) {
+    if (geometry.Empty() || opacity <= 0)
+        return;
+    const unsigned fullAlpha = static_cast<unsigned>(opacity * 2.55f + 0.5f);
+    const RGBQUAD solidPixel{
+        static_cast<BYTE>((GetBValue(color) * fullAlpha + 127) / 255),
+        static_cast<BYTE>((GetGValue(color) * fullAlpha + 127) / 255),
+        static_cast<BYTE>((GetRValue(color) * fullAlpha + 127) / 255),
+        static_cast<BYTE>(fullAlpha)};
+    const int width = geometry.width;
+    const int height = geometry.height;
+    const float inset = geometry.inset;
+    const float radius = geometry.radius;
+
+    auto fillSpan = [](RGBQUAD* row, int x0, int x1, RGBQUAD value) {
+        for (int x = x0; x < x1; ++x)
+            row[x] = value;
+    };
+
+    if (radius == 0.0f) {
+        const int x0 = std::max(0, static_cast<int>(std::ceil(inset - 0.5f)));
+        const int x1 = std::min(width, static_cast<int>(std::ceil(width - inset - 0.5f)));
+        const int y0 = std::max(0, static_cast<int>(std::ceil(inset - 0.5f)));
+        const int y1 = std::min(height, static_cast<int>(std::ceil(height - inset - 0.5f)));
+        for (int y = y0; y < y1; ++y)
+            fillSpan(bits + y * stride, x0, x1, solidPixel);
+        return;
+    }
+
+    const float opacityScale = opacity * 2.55f;
+    const BYTE red = GetRValue(color);
+    const BYTE green = GetGValue(color);
+    const BYTE blue = GetBValue(color);
+    auto shadePixel = [&](RGBQUAD* row, int x, int y) {
+        float coverage = geometry.Coverage(x, y);
+        if (coverage <= 0.0f)
+            return;
+        if (coverage >= 1.0f) {
+            row[x] = solidPixel;
+            return;
+        }
+        unsigned alpha = static_cast<unsigned>(coverage * opacityScale + 0.5f);
+        row[x] = {
+            static_cast<BYTE>((blue * alpha + 127) / 255),
+            static_cast<BYTE>((green * alpha + 127) / 255),
+            static_cast<BYTE>((red * alpha + 127) / 255),
+            static_cast<BYTE>(alpha)};
+    };
+
+    // BPPF_ERASE already zeroed bits; skip exterior pixels and bulk-fill the
+    // interior spans where rounded-corner coverage is identically 1.
+    const int xStart = std::max(0, static_cast<int>(std::floor(inset)));
+    const int xEnd = std::min(width, static_cast<int>(std::ceil(width - inset)));
+    const int yStart = std::max(0, static_cast<int>(std::floor(inset)));
+    const int yEnd = std::min(height, static_cast<int>(std::ceil(height - inset)));
+
+    const int ySolidTop = std::min(yEnd, std::max(yStart, static_cast<int>(std::ceil(inset))));
+    const int ySolidBottom = std::max(ySolidTop, std::min(yEnd, static_cast<int>(std::floor(height - inset))));
+    const int xSolidLeft = std::min(xEnd, std::max(xStart, static_cast<int>(std::ceil(inset))));
+    const int xSolidRight = std::max(xSolidLeft, std::min(xEnd, static_cast<int>(std::floor(width - inset))));
+
+    const int yFlatTop = std::min(yEnd, std::max(yStart, static_cast<int>(std::ceil(inset + radius - 0.5f))));
+    const int yFlatBottom = std::max(yFlatTop, std::min(yEnd, static_cast<int>(std::floor(height - inset - radius + 0.5f))));
+    const int xFlatLeft = std::min(xEnd, std::max(xStart, static_cast<int>(std::ceil(inset + radius - 0.5f))));
+    const int xFlatRight = std::max(xFlatLeft, std::min(xEnd, static_cast<int>(std::floor(width - inset - radius + 0.5f))));
+
+    for (int y = yStart; y < yEnd; ++y) {
+        RGBQUAD* row = bits + y * stride;
+        if (y >= yFlatTop && y < yFlatBottom) {
+            for (int x = xStart; x < xSolidLeft; ++x)
+                shadePixel(row, x, y);
+            fillSpan(row, xSolidLeft, xSolidRight, solidPixel);
+            for (int x = xSolidRight; x < xEnd; ++x)
+                shadePixel(row, x, y);
+        } else if (y >= ySolidTop && y < ySolidBottom) {
+            for (int x = xStart; x < xFlatLeft; ++x)
+                shadePixel(row, x, y);
+            fillSpan(row, xFlatLeft, xFlatRight, solidPixel);
+            for (int x = xFlatRight; x < xEnd; ++x)
+                shadePixel(row, x, y);
+        } else {
+            for (int x = xStart; x < xEnd; ++x)
+                shadePixel(row, x, y);
+        }
+    }
+}
+
 bool DrawHighlight(Popup& popup, HDC dc, const RECT* rect, const RECT* clip) {
-    if (!rect || IsRectEmpty(rect) || !g_settings.highlightOpacity)
+    if (!rect || IsRectEmpty(rect))
         return false;
-    if (g_settings.selectionFade == SelectionFade::Replay)
+    const Settings settings = ReadSettings();
+    if (!settings.highlightOpacity)
+        return false;
+    if (settings.selectionFade == SelectionFade::Replay)
         popup.replayHighlightSpace = ReplayHighlightSpace::None;
     TextGuard guard;
     int saved = SaveDC(dc);
@@ -2380,63 +2913,52 @@ bool DrawHighlight(Popup& popup, HDC dc, const RECT* rect, const RECT* clip) {
     if (SUCCEEDED(result) && (!bits || stride < width))
         result = E_FAIL;
     if (SUCCEEDED(result)) {
-        HighlightGeometry geometry =
-            GetHighlightGeometry(width, height, GetDpiForWindow(popup.hwnd));
-        int opacity = ClampPercent(g_settings.highlightOpacity);
-        COLORREF color = g_settings.highlightColor;
+        HighlightGeometry geometry = GetHighlightGeometry(
+            settings, width, height, GetDpiForWindow(popup.hwnd));
+        int opacity = ClampPercent(settings.highlightOpacity);
+        COLORREF color = settings.highlightColor;
+        if (settings.highlightUseAccent) {
+            if (!popup.haveAccentColor) {
+                popup.accentColor = SystemAccentColor();
+                popup.haveAccentColor = true;
+            }
+            color = popup.accentColor;
+        }
         if (color == CLR_INVALID)
             color = popup.dark ? RGB(128, 192, 255) : RGB(0, 105, 190);
-        for (int y = 0; y < height; ++y)
-            for (int x = 0; x < width; ++x) {
-                float coverage = geometry.Coverage(x, y);
-                unsigned alpha = static_cast<unsigned>(
-                    coverage * opacity *
-                        2.55f +
-                    0.5f);
-                bits[y * stride + x] = {
-                    static_cast<BYTE>((GetBValue(color) * alpha + 127) / 255),
-                    static_cast<BYTE>((GetGValue(color) * alpha + 127) / 255),
-                    static_cast<BYTE>((GetRValue(color) * alpha + 127) / 255),
-                    static_cast<BYTE>(alpha)};
-            }
+        FillHighlightBits(bits, stride, geometry, color, opacity);
     }
     if (FAILED(result)) {
         EndBufferedPaint(buffer, FALSE);
         RestoreDC(dc, saved);
         return false;
     }
-    // Keep a rollback image before the sole target-writing operation. Even a
-    // partially failed commit can then be undone without an exposed clear.
-    IconSurface backup;
-    BITMAPINFO info{};
-    info.bmiHeader = {sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB};
-    void* backupBits = nullptr;
-    backup.bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS,
-                                     &backupBits, nullptr, 0);
-    backup.dc = CreateCompatibleDC(dc);
-    if (backup.bitmap && backup.dc)
-        backup.old = SelectObject(backup.dc, backup.bitmap);
-    bool captured = backupBits && backup.old && backup.old != HGDI_ERROR &&
-                    g_bitBlt(backup.dc, 0, 0, width, height, dc, rect->left,
-                             rect->top, SRCCOPY);
-    if (!captured) {
-        EndBufferedPaint(buffer, FALSE);
-        RestoreDC(dc, saved);
-        return false;
-    }
     HRESULT end = EndBufferedPaint(buffer, TRUE);
     if (FAILED(end)) {
-        BOOL restored = g_bitBlt(dc, rect->left, rect->top, width, height,
-                                 backup.dc, 0, 0, SRCCOPY);
-        ETM_LOG(L"Highlight commit failed hwnd=%p hr=0x%08lx rollback=%d",
-                popup.hwnd, end, restored);
-        if (!restored)
-            RedrawWindow(popup.hwnd, nullptr, nullptr,
-                         RDW_INVALIDATE | RDW_ERASE | RDW_NOCHILDREN);
-    } else if (g_settings.selectionFade == SelectionFade::Replay)
+        ETM_LOG(L"Highlight commit failed hwnd=%p hr=0x%08lx", popup.hwnd, end);
+        RedrawWindow(popup.hwnd, nullptr, nullptr,
+                     RDW_INVALIDATE | RDW_ERASE | RDW_NOCHILDREN);
+    } else if (settings.selectionFade == SelectionFade::Replay)
         RememberReplayHighlight(popup, dc, *rect);
     RestoreDC(dc, saved);
     return SUCCEEDED(end);
+}
+
+RECT AdjustUahItemRect(HDC dc, const RECT& rect) {
+    if (!t_scope || !t_scope->uahPaint)
+        return rect;
+    const auto* uah = t_scope->uahPaint;
+    if (uah->dc != dc || !uah->item)
+        return rect;
+    const Settings settings = ReadSettings();
+    if (!settings.alignUahHighlight || !settings.highlightOpacity)
+        return rect;
+    const RECT& item = uah->item->rcItem;
+    if (IsRectEmpty(&item) ||
+        rect.left < item.left || rect.right > item.right ||
+        rect.top < item.top || rect.bottom > item.bottom)
+        return rect;
+    return {item.left, rect.top, item.right, rect.bottom};
 }
 
 bool PaintHotItem(HTHEME theme,
@@ -2445,13 +2967,18 @@ bool PaintHotItem(HTHEME theme,
                   int state,
                   const RECT* rect,
                   const RECT* clip) {
+    if (!rect || IsRectEmpty(rect))
+        return false;
     bool keyboardFocus = part == kPopupItemKeyboardFocus;
     if (!keyboardFocus &&
         ((part != MENU_POPUPITEM && part != kPopupItemFocusable) ||
          (state != MPI_HOT && state != MPI_DISABLEDHOT)))
         return false;
     Popup* popup = DrawingPopup(theme, dc);
-    return popup && DrawHighlight(*popup, dc, rect, clip);
+    if (!popup)
+        return false;
+    RECT target = AdjustUahItemRect(dc, *rect);
+    return DrawHighlight(*popup, dc, &target, clip);
 }
 
 bool ClearBackground(HTHEME theme,
@@ -2467,7 +2994,7 @@ bool ClearBackground(HTHEME theme,
         case MENU_POPUPGUTTER:
             break;
         case MENU_POPUPBORDERS:
-            if (!g_settings.hideMenuBorder)
+            if (!ReadSettings().SuppressNativeBorder())
                 return false;
             break;
         case MENU_POPUPITEM:
@@ -2482,8 +3009,10 @@ bool ClearBackground(HTHEME theme,
     Popup* popup = DrawingPopup(theme, dc);
     if (!popup)
         return false;
-    RECT area = *rect;
-    if (clip && !IntersectRect(&area, rect, clip))
+    RECT area = (part == MENU_POPUPITEM || part == kPopupItemFocusable)
+                    ? AdjustUahItemRect(dc, *rect)
+                    : *rect;
+    if (clip && !IntersectRect(&area, &area, clip))
         return true;
     // BLACKNESS writes zero-alpha pixels to a composited GDI menu surface.
     return PatBlt(dc, area.left, area.top, area.right - area.left,
@@ -2495,6 +3024,9 @@ struct InfoTipPaint {
     HDC printDC;
     HTHEME theme;
     bool dark;
+    bool unthemed;
+    int padX;
+    int padY;
 };
 thread_local const InfoTipPaint* t_infoTipPaint = nullptr;
 
@@ -2522,7 +3054,7 @@ bool PaintInfoTipBackground(HTHEME theme, HDC dc, int part, int state,
             return false;
     }
     RECT area = *rect;
-    if (!g_settings.hideMenuBorder) {
+    if (!ReadSettings().SuppressNativeBorder()) {
         // The standard tooltip theme is an image with a one-pixel outline.
         // DTBG_OMITCONTENT still draws its opaque center. Keep only the edge.
         InflateRect(&area, -1, -1);
@@ -2571,7 +3103,7 @@ HTHEME MenuBackgroundTheme(HTHEME theme, HDC dc, int part) {
     if (part == MENU_POPUPCHECK || part == MENU_POPUPCHECKBACKGROUND ||
         part == MENU_POPUPSUBMENU ||
         (part >= MENU_SYSTEMCLOSE && part <= MENU_SYSTEMRESTORE))
-        return g_settings.MatchMenuForeground() ? popup->palette : theme;
+        return ReadSettings().MatchMenuForeground() ? popup->palette : theme;
     return popup->palette;
 }
 
@@ -2648,7 +3180,7 @@ bool DrawCompositedText(HTHEME& theme,
     const Popup* popup = DrawingPopup(theme, dc);
     if (!popup)
         return false;
-    const bool matching = g_settings.MatchMenuForeground();
+    const bool matching = ReadSettings().MatchMenuForeground();
     if (matching)
         theme = popup->palette;
     if (!composite)
@@ -2849,7 +3381,7 @@ bool PrepareIconBitmap(HDC source,
 
     // Remove only a connected corner background, never interior white/black
     // details. Existing semi-transparent assets keep their original alpha.
-    if (g_settings.removeIconBackground) {
+    if (ReadSettings().removeIconBackground) {
         RGBQUAD key = pixels[0];
         auto matchesKey = [key](const RGBQUAD& p) {
             return std::abs(int(p.rgbRed) - key.rgbRed) <= 8 &&
@@ -2942,11 +3474,12 @@ bool PrepareIcon(HDC source,
 }
 
 bool IsIconTransfer(HDC destination, HDC source, int width, int height) {
-    return !t_bitmapDepth && !t_textDepth && g_settings.repairIcons &&
+    return !t_bitmapDepth && !t_textDepth &&
            t_scope && t_scope->drawingItem && destination != source &&
            destination == t_scope->drawingItem->hDC && width >= 4 &&
            height >= 4 && width <= 128 && height <= 128 &&
            width * 2 >= height && height * 2 >= width &&
+           ReadSettings().repairIcons &&
            DrawingPopupForDC(destination);
 }
 
@@ -3048,10 +3581,19 @@ BOOL WINAPI AlphaBlendHook(HDC destination,
 }
 
 int WINAPI FillRectHook(HDC dc, const RECT* rect, HBRUSH brush) {
-    if (!t_scope) {
+    if (!t_scope && !t_infoTipPaint) {
         [[clang::musttail]] return g_fillRect(dc, rect, brush);
     }
     CallGuard call;
+    if (const auto* paint = !t_textDepth && rect && !IsRectEmpty(rect) && brush
+                                ? InfoTipPaintForDC(dc)
+                                : nullptr;
+        paint && paint->unthemed) {
+        return PatBlt(dc, rect->left, rect->top, rect->right - rect->left,
+                      rect->bottom - rect->top, BLACKNESS)
+                   ? 1
+                   : 0;
+    }
     // An unrelated double-buffered control can repaint during the menu loop.
     // Only accept the DC from the verified, synchronous WM_DRAWITEM context.
     Popup* popup = !t_textDepth && rect && t_scope && t_scope->drawingItem &&
@@ -3097,6 +3639,7 @@ DrawTextHook(HDC dc, PCWSTR text, int length, RECT* rect, UINT flags) {
         (flags & (DT_CALCRECT | DT_MODIFYSTRING | DT_INTERNAL)))
         return g_drawText(dc, text, length, rect, flags);
 
+    RECT drawRect = *rect;
     HTHEME theme;
     int part, state;
     COLORREF color;
@@ -3105,12 +3648,15 @@ DrawTextHook(HDC dc, PCWSTR text, int length, RECT* rect, UINT flags) {
         part = TTP_STANDARD;
         state = TTSS_NORMAL;
         color = paint->dark ? RGB(245, 245, 245) : RGB(25, 25, 25);
+        if (paint->padX || paint->padY)
+            OffsetRect(&drawRect, paint->padX, paint->padY);
     } else {
         const DRAWITEMSTRUCT* item;
-        const bool matching = g_settings.MatchMenuForeground();
         const Popup* popup = DrawingPopupForDC(dc, &item);
-        if (!popup || !item ||
-            (!matching && item != t_scope->drawingItem))
+        if (!popup || !item)
+            return g_drawText(dc, text, length, rect, flags);
+        const bool matching = ReadSettings().MatchMenuForeground();
+        if (!matching && item != t_scope->drawingItem)
             return g_drawText(dc, text, length, rect, flags);
         bool disabled = item->itemState & (ODS_DISABLED | ODS_GRAYED);
         theme = popup->palette;
@@ -3126,7 +3672,7 @@ DrawTextHook(HDC dc, PCWSTR text, int length, RECT* rect, UINT flags) {
     params.pBlendFunction = &blend;
     HDC bufferDC = nullptr;
     HPAINTBUFFER buffer =
-        BeginBufferedPaint(dc, rect, BPBF_TOPDOWNDIB, &params, &bufferDC);
+        BeginBufferedPaint(dc, &drawRect, BPBF_TOPDOWNDIB, &params, &bufferDC);
     if (!buffer)
         return g_drawText(dc, text, length, rect, flags);
     if (HGDIOBJ font = GetCurrentObject(dc, OBJ_FONT))
@@ -3145,7 +3691,7 @@ DrawTextHook(HDC dc, PCWSTR text, int length, RECT* rect, UINT flags) {
         *reinterpret_cast<int*>(param) = result;
         return result;
     };
-    RECT bounds = *rect;
+    RECT bounds = drawRect;
     HRESULT result = g_drawThemeTextEx(theme, bufferDC, part, state, text,
                                        length, flags, &bounds, &opts);
     HRESULT end = EndBufferedPaint(buffer, SUCCEEDED(result));
@@ -3178,11 +3724,12 @@ BOOL TrackMenu(HMENU menu, HWND owner, UINT flags, Invoke invoke) {
         } else if (requestEffects) {
             reason = L"menu callbacks unavailable";
         }
-        if (buffered && EffectsAllowed(&reason))
+        const Settings activeSettings = ReadSettings();
+        if (buffered && EffectsAllowed(activeSettings, &reason))
             scope.allowed = true;
         ETM_LOG(
             L"Tracking owner=%p material=%s effects=%d reason=%s flags=0x%x",
-            owner, MaterialName(g_settings.material), scope.allowed, reason,
+            owner, MaterialName(activeSettings.material), scope.allowed, reason,
             flags);
         if (scope.allowed) {
             SetLastError(incomingError);
@@ -3195,7 +3742,7 @@ BOOL TrackMenu(HMENU menu, HWND owner, UINT flags, Invoke invoke) {
                 scope.commandReplay = nullptr;
                 ETM_LOG(L"Click owner=%p command=%u mode=%u replayQueued=%d",
                         owner, scope.commandId,
-                        static_cast<unsigned>(g_settings.selectionFade), queued);
+                        static_cast<unsigned>(ReadSettings().selectionFade), queued);
                 // Position-based menus do not return a command ID, even with
                 // TPM_RETURNCMD; that flag still suppresses notifications.
                 result = flags & TPM_RETURNCMD
@@ -3348,7 +3895,45 @@ bool IsDesktopHost(HWND hwnd) {
 constexpr PCWSTR kInfoTipStateProperty = L"ExplorerTranslucentMenus.InfoTipState";
 UINT g_detachInfoTipMessage;
 
-HWND InfoTipSource(HWND hwnd, bool& noCurrentTool) {
+HWND FindVisibleShellView(HWND duiHost) {
+    for (HWND sink = FindWindowExW(duiHost, nullptr, L"CtrlNotifySink", nullptr);
+         sink;
+         sink = FindWindowExW(duiHost, sink, L"CtrlNotifySink", nullptr)) {
+        if (!IsWindowVisible(sink))
+            continue;
+        HWND view = FindWindowExW(sink, nullptr, L"SHELLDLL_DefView", nullptr);
+        if (view && IsWindowVisible(view))
+            return view;
+    }
+    return nullptr;
+}
+
+bool PointerInStatusBarBand(HWND duiHost) {
+    HWND shellView = FindVisibleShellView(duiHost);
+    if (!shellView)
+        return false;
+    RECT duiRect{}, viewRect{};
+    POINT cursor{};
+    if (!GetWindowRect(duiHost, &duiRect) ||
+        !GetWindowRect(shellView, &viewRect) ||
+        !GetCursorPos(&cursor))
+        return false;
+    if (IsRectEmpty(&duiRect) || IsRectEmpty(&viewRect) ||
+        viewRect.bottom <= duiRect.top || viewRect.bottom >= duiRect.bottom)
+        return false;
+    RECT band{duiRect.left, viewRect.bottom, duiRect.right, duiRect.bottom};
+    return PtInRect(&band, cursor) != FALSE;
+}
+
+PCWSTR InfoTipLabel(HWND source) {
+    if (WindowClassIs(source, WC_TREEVIEWW))
+        return L"Navigation label tooltip";
+    if (WindowClassIs(GetAncestor(source, GA_PARENT), L"DUIViewWndClassName"))
+        return L"Status bar tooltip";
+    return L"File InfoTip";
+}
+
+HWND InfoTipSource(HWND hwnd, bool& noCurrentTool, bool show, HWND activeSource) {
     HWND owner = GetWindow(hwnd, GW_OWNER);
     if (GetWindowLongPtrW(hwnd, GWL_STYLE) & TTS_BALLOON)
         return nullptr;
@@ -3367,14 +3952,28 @@ HWND InfoTipSource(HWND hwnd, bool& noCurrentTool) {
         return nullptr;
 
     HWND parent = GetAncestor(target, GA_PARENT);
-    if (g_settings.styleNavigationTooltips && owner && IsWindowMenuOwner(owner) &&
+    const Settings settings = ReadSettings();
+    if (settings.styleNavigationTooltips && owner && IsWindowMenuOwner(owner) &&
         WindowClassIs(parent, L"NamespaceTreeControl") &&
         WindowClassIs(target, WC_TREEVIEWW) &&
         !(GetWindowLongPtrW(target, GWL_STYLE) & TVS_INFOTIP) &&
         TreeView_GetToolTips(target) == hwnd)
         return target;
 
-    if (!g_settings.styleFileInfoTips || !WindowClassIs(parent, L"SHELLDLL_DefView"))
+    if (settings.styleStatusBarTooltips && owner && IsWindowMenuOwner(owner) &&
+        WindowClassIs(target, L"DirectUIHWND") && IsWindowVisible(target) &&
+        WindowClassIs(parent, L"DUIViewWndClassName") &&
+        WindowClassIs(GetAncestor(parent, GA_PARENT), L"ShellTabWindowClass")) {
+        // Keep an active status bar presentation styled during repaints and
+        // fade-out even after the pointer leaves the status bar band.
+        if (!show && activeSource == target)
+            return target;
+        if ((show || !IsWindowVisible(hwnd)) && PointerInStatusBarBand(target))
+            return target;
+        return nullptr;
+    }
+
+    if (!settings.styleFileInfoTips || !WindowClassIs(parent, L"SHELLDLL_DefView"))
         return nullptr;
     if (owner && IsWindowMenuOwner(owner) && WindowClassIs(target, L"DirectUIHWND"))
         return target;
@@ -3387,20 +3986,103 @@ HWND InfoTipSource(HWND hwnd, bool& noCurrentTool) {
     return nullptr;
 }
 
+bool SupportsTooltipPadding(HWND source) {
+    return source && !WindowClassIs(source, WC_TREEVIEWW);
+}
+
+int ScaleDip(int dip, UINT dpi) {
+    if (dip <= 0)
+        return 0;
+    if (!dpi)
+        dpi = 96;
+    return static_cast<int>((static_cast<LONGLONG>(dip) * dpi + 48) / 96);
+}
+
+bool ExpandTooltipWindowPos(HWND hwnd, WINDOWPOS& pos, int padX, int padY) {
+    if (padX <= 0 && padY <= 0)
+        return false;
+    RECT current{};
+    bool haveCurrent = false;
+    int x = pos.x;
+    int y = pos.y;
+    int cx = pos.cx;
+    int cy = pos.cy;
+    if (pos.flags & (SWP_NOSIZE | SWP_NOMOVE)) {
+        haveCurrent = GetWindowRect(hwnd, &current) && !IsRectEmpty(&current);
+        if (pos.flags & SWP_NOSIZE) {
+            if (!haveCurrent)
+                return false;
+            cx = current.right - current.left;
+            cy = current.bottom - current.top;
+        }
+        if ((pos.flags & SWP_NOMOVE) && haveCurrent) {
+            x = current.left;
+            y = current.top;
+        }
+    }
+    if (cx <= 0 || cy <= 0)
+        return false;
+    cx += padX * 2;
+    cy += padY * 2;
+    int clampedX = x;
+    int clampedY = y;
+    if (!(pos.flags & SWP_NOMOVE) || haveCurrent) {
+        RECT probe{x, y, x + cx, y + cy};
+        MONITORINFO monitor{sizeof(monitor)};
+        HMONITOR handle = MonitorFromRect(&probe, MONITOR_DEFAULTTONEAREST);
+        if (handle && GetMonitorInfoW(handle, &monitor)) {
+            if (clampedX + cx > monitor.rcMonitor.right)
+                clampedX = monitor.rcMonitor.right - cx;
+            if (clampedY + cy > monitor.rcMonitor.bottom)
+                clampedY = monitor.rcMonitor.bottom - cy;
+            if (clampedX < monitor.rcMonitor.left)
+                clampedX = monitor.rcMonitor.left;
+            if (clampedY < monitor.rcMonitor.top)
+                clampedY = monitor.rcMonitor.top;
+        }
+    }
+    pos.cx = cx;
+    pos.cy = cy;
+    pos.flags &= ~SWP_NOSIZE;
+    if (clampedX != x || clampedY != y) {
+        pos.x = clampedX;
+        pos.y = clampedY;
+        pos.flags &= ~SWP_NOMOVE;
+    }
+    return true;
+}
+
 struct InfoTipState {
     Backdrop backdrop{};
     HWND source = nullptr;
+    HTHEME palette = nullptr;
+    SIZE expandedSize{};
+    int padX = 0;
+    int padY = 0;
     unsigned calls = 0;
     bool busy = false;
     bool styled = false;
     bool buffered = false;
+    bool hasExpandedSize = false;
     bool detached = false;
     bool destroying = false;
+
+    void ClearPadding() {
+        expandedSize = {};
+        padX = 0;
+        padY = 0;
+        hasExpandedSize = false;
+    }
 
     void Reset() {
         styled = false;
         source = nullptr;
+        ClearPadding();
         busy = true;
+        if (palette) {
+            CloseThemeData(palette);
+            palette = nullptr;
+        }
         if (HasBackdropChanges(backdrop))
             RestoreBackdrop(backdrop, destroying);
         if (buffered) {
@@ -3427,16 +4109,19 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
                                   DWORD_PTR) {
     CallGuard call;
     const bool detach = message == g_detachInfoTipMessage || message == WM_NCDESTROY;
-    const auto* pos = (message == WM_WINDOWPOSCHANGING ||
-                       message == WM_WINDOWPOSCHANGED)
-        ? reinterpret_cast<const WINDOWPOS*>(lp) : nullptr;
+    auto* pos = (message == WM_WINDOWPOSCHANGING ||
+                 message == WM_WINDOWPOSCHANGED)
+        ? reinterpret_cast<WINDOWPOS*>(lp) : nullptr;
     const bool show = pos && message == WM_WINDOWPOSCHANGING &&
                       (pos->flags & SWP_SHOWWINDOW);
+    const bool resize = !show && pos && message == WM_WINDOWPOSCHANGING &&
+                        !(pos->flags & (SWP_HIDEWINDOW | SWP_NOSIZE)) &&
+                        pos->cx > 0 && pos->cy > 0;
     const bool hide = pos && message == WM_WINDOWPOSCHANGED &&
                       (pos->flags & SWP_HIDEWINDOW);
     const bool paint = message == WM_PAINT || message == WM_PRINTCLIENT ||
                        (message == WM_PRINT && (lp & PRF_CLIENT));
-    if (!detach && !show && !hide && !paint)
+    if (!detach && !show && !resize && !hide && !paint)
         return DefSubclassProc(hwnd, message, wp, lp);
 
     DWORD incoming = GetLastError();
@@ -3444,11 +4129,20 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
     if (paint)
         t_infoTipPaint = nullptr;
     auto* state = static_cast<InfoTipState*>(GetPropW(hwnd, kInfoTipStateProperty));
+    if (resize && (!state || !state->hasExpandedSize) &&
+        !ReadSettings().HasTooltipPadding()) {
+        SetLastError(incoming);
+        return DefSubclassProc(hwnd, message, wp, lp);
+    }
     HWND source = nullptr;
     if (!detach && !hide && (!state || !state->busy) &&
         !g_stopping.load(std::memory_order_relaxed)) {
         bool noCurrentTool = false;
-        source = InfoTipSource(hwnd, noCurrentTool);
+        HWND activeSource = (paint && !show && !resize && state && state->styled &&
+                             IsWindowVisible(hwnd))
+                                ? state->source
+                                : nullptr;
+        source = InfoTipSource(hwnd, noCurrentTool, show || resize, activeSource);
         // Querying a control sends a synchronous message. Read the property
         // again in case that dispatch detached the subclass.
         auto* current = static_cast<InfoTipState*>(GetPropW(hwnd, kInfoTipStateProperty));
@@ -3482,37 +4176,122 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
         state->destroying = message == WM_NCDESTROY;
         if (!state->destroying && IsWindowVisible(hwnd))
             InvalidateRect(hwnd, nullptr, TRUE);
+    } else if (resize && !state->styled && !state->busy) {
+        // Comctl32 sizes a hidden tooltip via SetWindowPos(SWP_NOACTIVATE)
+        // before SWP_SHOWWINDOW or AnimateWindow. Expand the rect here without
+        // mutating comctl32 margins or changing DWM timing.
+        state->ClearPadding();
+        if (source && SupportsTooltipPadding(source)) {
+            const Settings settings = ReadSettings();
+            if (settings.HasTooltipPadding() && EffectsAllowed(settings)) {
+                const UINT dpi = GetDpiForWindow(hwnd);
+                const int padX = ScaleDip(
+                    ClampTooltipPadding(settings.tooltipPaddingX), dpi);
+                const int padY = ScaleDip(
+                    ClampTooltipPadding(settings.tooltipPaddingY), dpi);
+                if (ExpandTooltipWindowPos(hwnd, *pos, padX, padY)) {
+                    state->padX = padX;
+                    state->padY = padY;
+                    state->expandedSize = {pos->cx, pos->cy};
+                    state->hasExpandedSize = true;
+                }
+            }
+        }
     } else if (!hide && !state->busy && state->source != source) {
+        const bool hadPendingPadding = !state->styled && state->hasExpandedSize;
+        const SIZE pendingSize = state->expandedSize;
+        const int pendingPadX = state->padX;
+        const int pendingPadY = state->padY;
         state->Reset();
         state->source = source;
-        if (!state->detached && source && !HasBackdropChanges(state->backdrop) &&
-            GetWindowTheme(hwnd) && EffectsAllowed()) {
-            state->busy = true;
-            auto& backdrop = state->backdrop;
-            backdrop = {};
-            backdrop.hwnd = hwnd;
-            backdrop.dark = UsesDarkMenus();
-            state->buffered = SUCCEEDED(BufferedPaintInit());
-            state->styled = state->buffered && ReadBackdrop(backdrop) &&
-                EnableBackdropAlpha(backdrop) && ApplyBackdrop(backdrop) &&
-                !state->detached;
-            state->busy = false;
-            if (state->styled) {
-                ETM_LOG(L"%s hwnd=%p view=%p material=%s",
-                        WindowClassIs(source, WC_TREEVIEWW) ? L"Navigation label tooltip"
-                                                           : L"File InfoTip",
-                        hwnd, source, MaterialName(g_settings.material));
+        if (!state->detached && source && !HasBackdropChanges(state->backdrop)) {
+            const Settings settings = ReadSettings();
+            if (EffectsAllowed(settings)) {
+                HTHEME theme = GetWindowTheme(hwnd);
+                if (!theme)
+                    state->palette = OpenThemeData(nullptr, L"Tooltip");
+                if (theme || state->palette) {
+                    state->busy = true;
+                    auto& backdrop = state->backdrop;
+                    backdrop = {};
+                    backdrop.hwnd = hwnd;
+                    backdrop.dark = UsesDarkMenus(settings);
+                    state->buffered = SUCCEEDED(BufferedPaintInit());
+                    state->styled = state->buffered &&
+                        ReadBackdrop(backdrop, settings) &&
+                        EnableBackdropAlpha(backdrop) &&
+                        ApplyBackdrop(backdrop, settings, true) &&
+                        !state->detached;
+                    state->busy = false;
+                    if (state->styled) {
+                        if (SupportsTooltipPadding(source)) {
+                            if (hadPendingPadding) {
+                                state->padX = pendingPadX;
+                                state->padY = pendingPadY;
+                                state->expandedSize = pendingSize;
+                                state->hasExpandedSize = true;
+                            } else if (pos && message == WM_WINDOWPOSCHANGING &&
+                                       settings.HasTooltipPadding()) {
+                                const UINT dpi = GetDpiForWindow(hwnd);
+                                const int padX = ScaleDip(
+                                    ClampTooltipPadding(settings.tooltipPaddingX), dpi);
+                                const int padY = ScaleDip(
+                                    ClampTooltipPadding(settings.tooltipPaddingY), dpi);
+                                if (ExpandTooltipWindowPos(hwnd, *pos, padX, padY)) {
+                                    state->padX = padX;
+                                    state->padY = padY;
+                                    state->expandedSize = {pos->cx, pos->cy};
+                                    state->hasExpandedSize = true;
+                                }
+                            }
+                        }
+                        ETM_LOG(L"%s hwnd=%p view=%p material=%s",
+                                InfoTipLabel(source), hwnd, source,
+                                MaterialName(settings.material));
+                    } else {
+                        state->Reset();
+                        state->source = source;  // Keep this presentation native.
+                    }
+                }
+            }
+        }
+    } else if ((resize || (show && !(pos->flags & SWP_NOSIZE) &&
+                           pos->cx > 0 && pos->cy > 0)) &&
+               state->styled && !state->busy &&
+               source == state->source && SupportsTooltipPadding(source)) {
+        // Tooltip text changed while staying visible (e.g. moving between
+        // adjacent status bar buttons without hiding). Re-apply extra padding
+        // to the newly measured native size.
+        const Settings settings = ReadSettings();
+        const bool sizeEcho = state->hasExpandedSize &&
+                              (pos->flags & SWP_NOMOVE) &&
+                              pos->cx == state->expandedSize.cx &&
+                              pos->cy == state->expandedSize.cy;
+        if (!sizeEcho) {
+            const UINT dpi = GetDpiForWindow(hwnd);
+            const int padX = ScaleDip(
+                ClampTooltipPadding(settings.tooltipPaddingX), dpi);
+            const int padY = ScaleDip(
+                ClampTooltipPadding(settings.tooltipPaddingY), dpi);
+            if ((padX > 0 || padY > 0) &&
+                ExpandTooltipWindowPos(hwnd, *pos, padX, padY)) {
+                state->padX = padX;
+                state->padY = padY;
+                state->expandedSize = {pos->cx, pos->cy};
+                state->hasExpandedSize = true;
             } else {
-                state->Reset();
-                state->source = source;  // Keep this presentation native.
+                state->ClearPadding();
             }
         }
     }
 
     InfoTipPaint target{};
     if (paint && source && state->styled && !state->busy) {
-        target = {hwnd, reinterpret_cast<HDC>(wp), GetWindowTheme(hwnd),
-                  state->backdrop.dark};
+        HTHEME windowTheme = GetWindowTheme(hwnd);
+        HTHEME paintTheme = windowTheme ? windowTheme : state->palette;
+        target = {hwnd, reinterpret_cast<HDC>(wp), paintTheme,
+                  state->backdrop.dark, windowTheme == nullptr,
+                  state->padX, state->padY};
         if (target.theme)
             t_infoTipPaint = &target;
     }
@@ -3527,6 +4306,11 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
 }
 
 void AttachInfoTip(HWND hwnd) {
+    // Only attach to top-level tooltips so EnumWindows detaches every subclass
+    // on unload. Pure WS_CHILD tooltips keep a non-desktop parent even after
+    // comctl32 clears WS_CHILD from their style.
+    if (GetAncestor(hwnd, GA_PARENT) != GetDesktopWindow())
+        return;
     HWND owner = GetWindow(hwnd, GW_OWNER);
     if (!owner || IsWindowMenuOwner(owner) || IsDesktopHost(owner))
         WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, InfoTipSubclass, 0);
@@ -3539,14 +4323,15 @@ void AttachWindowMenuOwner(HWND hwnd) {
 }
 
 BOOL CALLBACK VisitExplorerSurfaces(HWND hwnd, LPARAM attach) {
-    if (g_settings.styleWindowMenu && IsWindowMenuOwner(hwnd)) {
+    const Settings settings = ReadSettings();
+    if (settings.styleWindowMenu && IsWindowMenuOwner(hwnd)) {
         if (attach)
             AttachWindowMenuOwner(hwnd);
         else
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(
                 hwnd, WindowMenuOwnerSubclass);
     }
-    if (g_settings.StyleTooltips() && IsLocalWindow(hwnd) &&
+    if (settings.StyleTooltips() && IsLocalWindow(hwnd) &&
         WindowClassIs(hwnd, TOOLTIPS_CLASSW)) {
         if (attach) {
             AttachInfoTip(hwnd);
@@ -3564,12 +4349,10 @@ HWND WINAPI CreateWindowExWHook(DWORD exStyle, PCWSTR className,
                                 PCWSTR windowName, DWORD style, int x, int y,
                                 int width, int height, HWND parent, HMENU menu,
                                 HINSTANCE instance, LPVOID param) {
-    if ((style & WS_CHILD) || !className ||
+    if (((style & (WS_CHILD | WS_POPUP)) == WS_CHILD) || !className ||
         (!IS_INTRESOURCE(className) &&
-         !(g_settings.styleWindowMenu &&
-           _wcsicmp(className, kExplorerWindowClass) == 0) &&
-         !(g_settings.StyleTooltips() &&
-           _wcsicmp(className, TOOLTIPS_CLASSW) == 0))) {
+         _wcsicmp(className, kExplorerWindowClass) != 0 &&
+         _wcsicmp(className, TOOLTIPS_CLASSW) != 0)) {
         [[clang::musttail]] return g_createWindowEx(
             exStyle, className, windowName, style, x, y, width, height, parent,
             menu, instance, param);
@@ -3579,18 +4362,78 @@ HWND WINAPI CreateWindowExWHook(DWORD exStyle, PCWSTR className,
                                 width, height, parent, menu, instance, param);
     DWORD error = GetLastError();
     if (hwnd) {
+        const Settings settings = ReadSettings();
         // The new window is on this thread; no cross-thread send under the lock.
         AcquireSRWLockShared(&g_surfaceSubclassLock);
         if (!g_stopping.load(std::memory_order_relaxed)) {
-            if (g_settings.styleWindowMenu && IsWindowMenuOwner(hwnd))
+            if (settings.styleWindowMenu && IsWindowMenuOwner(hwnd))
                 AttachWindowMenuOwner(hwnd);
-            else if (g_settings.StyleTooltips() && WindowClassIs(hwnd, TOOLTIPS_CLASSW))
+            else if (settings.StyleTooltips() && WindowClassIs(hwnd, TOOLTIPS_CLASSW))
                 AttachInfoTip(hwnd);
         }
         ReleaseSRWLockShared(&g_surfaceSubclassLock);
     }
     SetLastError(error);
     return hwnd;
+}
+
+Settings LoadSettingsFromWindhawk() {
+    Settings settings{};
+    settings.material = ParseMaterial(
+        WindhawkUtils::StringSetting::make(L"materialsAndTint.backgroundEffect"));
+    settings.tintOpacity = Wh_GetIntSetting(L"materialsAndTint.tintOpacity");
+    settings.lightTint = ParseRgbColor(
+        WindhawkUtils::StringSetting::make(L"materialsAndTint.lightTint"),
+        RGB(245, 245, 245));
+    settings.darkTint = ParseRgbColor(
+        WindhawkUtils::StringSetting::make(L"materialsAndTint.darkTint"),
+        RGB(32, 32, 32));
+    auto themeSetting =
+        WindhawkUtils::StringSetting::make(L"materialsAndTint.theme");
+    settings.theme = !_wcsicmp(themeSetting, L"dark")    ? 2
+                     : !_wcsicmp(themeSetting, L"light") ? 1
+                                                         : 0;
+    settings.matchMenuForeground =
+        Wh_GetIntSetting(L"materialsAndTint.matchMenuForeground") != 0;
+    settings.highlightOpacity =
+        ClampPercent(Wh_GetIntSetting(L"hoverHighlight.highlightOpacity"));
+    ParseHighlightColorSetting(
+        WindhawkUtils::StringSetting::make(L"hoverHighlight.highlightColor"),
+        settings.highlightColor, settings.highlightUseAccent);
+    int highlightRadius = Wh_GetIntSetting(L"hoverHighlight.highlightRadius");
+    int highlightInset = Wh_GetIntSetting(L"hoverHighlight.highlightInset");
+    settings.highlightRadius = highlightRadius < 0 ? 0 : highlightRadius;
+    settings.highlightInset = highlightInset < 0 ? 0 : highlightInset;
+    settings.alignUahHighlight =
+        Wh_GetIntSetting(L"hoverHighlight.alignUahHighlight") != 0;
+    settings.selectionFade = ParseSelectionFade(
+        WindhawkUtils::StringSetting::make(L"hoverHighlight.selectionFade"));
+    settings.selectionFadeDuration = ParseSelectionFadeDuration(
+        Wh_GetIntSetting(L"hoverHighlight.selectionFadeDuration"));
+    settings.selectionFadeMultiple =
+        Wh_GetIntSetting(L"hoverHighlight.selectionFadeMultiple") != 0;
+    settings.repairIcons = Wh_GetIntSetting(L"repairIcons") != 0;
+    settings.removeIconBackground =
+        Wh_GetIntSetting(L"removeIconBackground") != 0;
+    settings.cornerStyle = ParseCornerStyle(
+        WindhawkUtils::StringSetting::make(L"cornerStyle"));
+    const bool hideMenuBorder = Wh_GetIntSetting(L"hideMenuBorder") != 0;
+    ParseBorderColorSetting(
+        hideMenuBorder,
+        WindhawkUtils::StringSetting::make(L"borderColor"),
+        settings.borderMode, settings.borderColor);
+    settings.styleWindowMenu = Wh_GetIntSetting(L"styleWindowMenu") != 0;
+    settings.styleFileInfoTips = Wh_GetIntSetting(L"styleFileInfoTips") != 0;
+    settings.styleNavigationTooltips =
+        Wh_GetIntSetting(L"styleNavigationTooltips") != 0;
+    settings.styleStatusBarTooltips =
+        Wh_GetIntSetting(L"styleStatusBarTooltips") != 0;
+    settings.tooltipPaddingX =
+        ClampTooltipPadding(Wh_GetIntSetting(L"tooltipPaddingX"));
+    settings.tooltipPaddingY =
+        ClampTooltipPadding(Wh_GetIntSetting(L"tooltipPaddingY"));
+    settings.ctrlBypass = Wh_GetIntSetting(L"ctrlBypass") != 0;
+    return settings;
 }
 
 }  // namespace etm
@@ -3608,9 +4451,11 @@ BOOL Wh_ModInit() {
         ETM_LOG(L"Requires Windows 11 22H2, build 22621 or newer");
         return FALSE;
     }
-    g_settings.material =
-        ParseMaterial(WindhawkUtils::StringSetting::make(L"materialsAndTint.backgroundEffect"));
-    if (g_settings.material == Material::Native) {
+    const Settings settings = LoadSettingsFromWindhawk();
+    if (settings.material == Material::Native) {
+        AcquireSRWLockExclusive(&g_settingsLock);
+        g_settings = settings;
+        ReleaseSRWLockExclusive(&g_settingsLock);
         ETM_LOG(L"Native mode: no hooks registered, no window effects changed");
         return TRUE;
     }
@@ -3632,52 +4477,25 @@ BOOL Wh_ModInit() {
         ETM_LOG(L"Menu theme identification unavailable");
         return FALSE;
     }
-    g_settings.tintOpacity = Wh_GetIntSetting(L"materialsAndTint.tintOpacity");
     HMODULE user = GetModuleHandleW(L"user32.dll");
     g_setComposition = reinterpret_cast<CompositionAttribute_t>(
         GetProcAddress(user, "SetWindowCompositionAttribute"));
     g_getComposition = reinterpret_cast<CompositionAttribute_t>(
         GetProcAddress(user, "GetWindowCompositionAttribute"));
-    if (!IsSystemMaterial(g_settings.material) &&
-        g_settings.material != Material::Native && !g_setComposition) {
+    if (!IsSystemMaterial(settings.material) &&
+        settings.material != Material::Native && !g_setComposition) {
         ETM_LOG(L"Adjustable Acrylic is unavailable; choose System Acrylic");
         return FALSE;
     }
-    g_settings.lightTint = ParseRgbColor(
-        WindhawkUtils::StringSetting::make(L"materialsAndTint.lightTint"), RGB(245, 245, 245));
-    g_settings.darkTint = ParseRgbColor(
-        WindhawkUtils::StringSetting::make(L"materialsAndTint.darkTint"), RGB(32, 32, 32));
-    auto themeSetting = WindhawkUtils::StringSetting::make(L"materialsAndTint.theme");
-    g_settings.theme = !_wcsicmp(themeSetting, L"dark")    ? 2
-                       : !_wcsicmp(themeSetting, L"light") ? 1
-                                                           : 0;
-    g_settings.matchMenuForeground =
-        Wh_GetIntSetting(L"materialsAndTint.matchMenuForeground") != 0;
-    g_settings.highlightOpacity =
-        ClampPercent(Wh_GetIntSetting(L"hoverHighlight.highlightOpacity"));
-    g_settings.highlightColor = ParseRgbColor(
-        WindhawkUtils::StringSetting::make(L"hoverHighlight.highlightColor"), CLR_INVALID);
-    int highlightRadius = Wh_GetIntSetting(L"hoverHighlight.highlightRadius");
-    int highlightInset = Wh_GetIntSetting(L"hoverHighlight.highlightInset");
-    g_settings.highlightRadius = highlightRadius < 0 ? 0 : highlightRadius;
-    g_settings.highlightInset = highlightInset < 0 ? 0 : highlightInset;
-    g_settings.selectionFade = ParseSelectionFade(
-        WindhawkUtils::StringSetting::make(L"hoverHighlight.selectionFade"));
-    g_settings.repairIcons = Wh_GetIntSetting(L"repairIcons") != 0;
-    g_settings.removeIconBackground =
-        Wh_GetIntSetting(L"removeIconBackground") != 0;
-    g_settings.roundedCorners = Wh_GetIntSetting(L"roundedCorners") != 0;
-    g_settings.hideMenuBorder = Wh_GetIntSetting(L"hideMenuBorder") != 0;
-    g_settings.styleWindowMenu = Wh_GetIntSetting(L"styleWindowMenu") != 0;
-    g_settings.styleFileInfoTips = Wh_GetIntSetting(L"styleFileInfoTips") != 0;
-    g_settings.styleNavigationTooltips = Wh_GetIntSetting(L"styleNavigationTooltips") != 0;
-    if (g_settings.StyleTooltips()) {
+    if (settings.StyleTooltips()) {
         g_detachInfoTipMessage =
             RegisterWindowMessageW(L"ExplorerTranslucentMenus.DetachInfoTip." WH_MOD_ID);
         if (!g_detachInfoTipMessage)
             return FALSE;
     }
-    g_settings.ctrlBypass = Wh_GetIntSetting(L"ctrlBypass") != 0;
+    AcquireSRWLockExclusive(&g_settingsLock);
+    g_settings = settings;
+    ReleaseSRWLockExclusive(&g_settingsLock);
     g_stopping.store(false, std::memory_order_relaxed);
 
     if (!WindhawkUtils::SetFunctionHook(TrackPopupMenu, TrackPopupMenuHook,
@@ -3702,24 +4520,23 @@ BOOL Wh_ModInit() {
         !WindhawkUtils::SetFunctionHook(AlphaBlend, AlphaBlendHook,
                                         &g_alphaBlend))
         return FALSE;
-    if (g_settings.MatchMenuForeground() &&
+    if (settings.MatchMenuForeground() &&
         (!WindhawkUtils::SetFunctionHook(CreateCompatibleDC, CreateCompatibleDCHook,
                                          &g_createCompatibleDC) ||
          !WindhawkUtils::SetFunctionHook(DeleteDC, DeleteDCHook, &g_deleteDC)))
         return FALSE;
-    if (g_settings.hideMenuBorder &&
-        !WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute,
+    if (!WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute,
                                         DwmSetWindowAttributeHook,
                                         &g_dwmSetWindowAttribute))
         return FALSE;
-    if ((g_settings.styleWindowMenu || g_settings.StyleTooltips()) &&
+    if ((settings.styleWindowMenu || settings.StyleTooltips()) &&
         !WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExWHook,
                                         &g_createWindowEx))
         return FALSE;
-    ETM_LOG(L"Initialized on Windows build %lu material=%s titleBarMenu=%d fileInfoTips=%d navigationTooltips=%d",
-            version.dwBuildNumber, MaterialName(g_settings.material),
-            g_settings.styleWindowMenu, g_settings.styleFileInfoTips,
-            g_settings.styleNavigationTooltips);
+    ETM_LOG(L"Initialized on Windows build %lu material=%s titleBarMenu=%d fileInfoTips=%d navigationTooltips=%d statusBarTooltips=%d",
+            version.dwBuildNumber, MaterialName(settings.material),
+            settings.styleWindowMenu, settings.styleFileInfoTips,
+            settings.styleNavigationTooltips, settings.styleStatusBarTooltips);
     return TRUE;
 }
 
@@ -3756,8 +4573,26 @@ void Wh_ModUninit() {
 }
 
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
-    *reload =
-        TRUE;  // Never mutate settings concurrently with Explorer painting.
+    using namespace etm;
+    const Settings next = LoadSettingsFromWindhawk();
+    if (ApplyHotSettings(next)) {
+        if (reload)
+            *reload = FALSE;
+        ETM_LOG(
+            L"Settings hot-updated material=%s theme=%d tintOpacity=%d "
+            L"highlightOpacity=%d cornerStyle=%d borderMode=%d "
+            L"selectionFade=%u fadeMs=%lu",
+            MaterialName(next.material), next.theme, next.tintOpacity,
+            next.highlightOpacity, static_cast<int>(next.cornerStyle),
+            static_cast<int>(next.borderMode),
+            static_cast<unsigned>(next.selectionFade),
+            next.selectionFadeDuration);
+        return TRUE;
+    }
+    if (reload)
+        *reload = TRUE;
+    ETM_LOG(L"Settings change requires reload material=%s",
+            MaterialName(next.material));
     return TRUE;
 }
 

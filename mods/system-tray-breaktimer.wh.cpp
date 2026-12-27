@@ -1,10 +1,10 @@
 // ==WindhawkMod==
 // @id              system-tray-breaktimer
 // @name            System Tray BreakTimer
-// @description     Count down to windowed breaks in the notification area with a circular break timer and optional wind chimes.
-// @version         0.1.8
-// @author          haniobaid
-// @github          https://github.com/haniobaid
+// @description     Reminds you to take breaks with a tray countdown, a large circular break timer, and optional wind chimes.
+// @version         0.2.3
+// @author          hyobd
+// @github          https://github.com/hyobd
 // @include         windhawk.exe
 // @compilerOptions -luser32 -lgdi32 -lshell32 -ldwmapi -lwinmm -lwtsapi32
 // @license         MIT
@@ -14,100 +14,157 @@
 /*
 # System Tray BreakTimer
 
-Each time you enable the mod, it starts paused. Click **P** in the notification
-area to start. Windows can place new icons in the tray overflow.
+A break reminder that puts a countdown in your system tray. When it is time for
+a break, a large circular timer shows how long you have left.
 
-![Break window with a circular countdown and examples of the five tray states](https://raw.githubusercontent.com/haniobaid/windhawk-mods/system-tray-breaktimer-media/system-tray-breaktimer.png)
+The mod starts paused whenever you enable it. Click **P** in the tray to begin.
+The default schedule is **15 minutes of work, then a 1-minute break**. If the
+icon is hidden, look in the tray's overflow menu. I recommend the
+[Always show all taskbar tray icons](https://windhawk.net/mods/taskbar-notification-icons-show-all) mod.
 
-**S** means Standby until the next whole clock minute. A fresh interval started
-at exactly :00 begins immediately. With the default 15-minute interval, starting
-at 1:01:25 shows S until 1:02:00. The tray shows **2** at 1:15:59, then
-**60** in the seconds color at 1:16:00. It counts down to **1** in seconds.
-Set **Start seconds countdown** to any value from 5 to 60 seconds. For example,
-at 10 seconds the tray shows **1** minute until 1:16:50. The break starts at 1:17:00
-and lasts one minute by default. **B** means a break is in progress. Hover over
-the icon for the unit, time remaining and pause reason. Both minutes and
-seconds use bold numerals in your chosen tray colors.
+![Break window preview and tray countdown states, including optional Standby](https://raw.githubusercontent.com/hyobd/windhawk-mods/system-tray-breaktimer-media/system-tray-breaktimer-0.2.png)
 
-The borderless break window has a **Skip Break** button and a gauge-colored
-**X** in its upper-right corner. Both end the break silently and start a fresh work interval with the usual
-Standby. The gauge scales to 90% of the shorter usable monitor dimension.
-With multiple windows, one action applies to them all. To skip with the
-keyboard, Alt+Tab to the break window marked **B** and press Enter on **Skip Break**.
+## How the timer works
 
-**Tray commands**
+Work intervals start immediately by default. With a 15-minute interval, starting
+at 1:01:25 means your next break begins at 1:16:25.
 
-A single left-click toggles pause. Pausing discards the current interval, and
-unpausing starts a fresh one. Turn on **Require a double-click to pause or
-unpause** if you prefer. Keyboard activation still takes one press. Right-click
-the tray icon to open its menu.
+Turn on **Start work intervals on the next whole minute** if you prefer each
+work interval to begin when the clock reaches :00. In that example, the tray
+shows **S** until 1:02:00, then counts down 15 minutes. The break begins at 1:17:00.
 
-When the tray shows **P**, the menu contains only **Unpause**.
-During **S / Standby** or
-**B / On break**, the menu contains only **Pause**. During the work countdown,
-including its final seconds, the menu has three commands.
+The tray shows the minutes left, rounded up. Near the break, it switches to a
+seconds countdown in your chosen color. With the default 60-second setting,
+**2** changes directly to **60**, then counts down to **1** before the break starts.
 
-* **Skip to next break** starts a break immediately. Its end schedules a fresh
-  work interval.
-* **Reset** ends the current phase and starts a fresh work interval.
-* **Pause** discards the current countdown, closes any break windows and
-  leaves the mod paused indefinitely until you unpause it. When you unpause,
-  **S** appears until the next whole minute, then the entire **Break every**
-  interval begins. At exactly :00 it starts immediately.
+The letters show what the timer is doing.
 
-**Sound** — In Settings, **Play wind chimes** is on by default. The default
-audio device plays one short chime for each of these two events.
+* **P** means paused. Hover over the icon to see the reason.
+* **S** means Standby, waiting for the next whole minute. This appears only
+  when the whole-minute setting is on.
+* **B** means a break is in progress.
 
-* The tray countdown reaches zero and a scheduled break begins.
-* The gauge reaches 00:00 and the break finishes naturally.
+## Pausing and skipping
 
-Choosing **Skip to next break** starts the break silently. It still chimes if
-the gauge reaches zero. **Skip Break**, **X**, **Reset**, **Pause** and **Unpause**
-are silent. Each event plays its cue once across all monitors. Turning sound
-off also stops a cue already playing.
+Click the tray icon to pause or unpause. Every pause clears the current
+countdown and closes any break windows. Starting again gives you a full work
+interval, using your chosen start mode.
 
-The bundled wind chime was recorded by [GnoteSoundz](https://freesound.org/people/GnoteSoundz/sounds/169855/)
-and is available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
-To use your own recording, browse to a local WAV under **Custom sound file (optional)**.
-Choose uncompressed 8- or 16-bit PCM, mono or stereo, at 8–48 kHz, up to
-10 seconds and 2 MiB. An empty field or an unreadable or unsupported file
-uses the bundled chime. On Windhawk 1.x, you can paste a quoted path copied
-from Explorer. If you replace the WAV at the same path, switch sound off and
-back on to load it again.
+Right-click during a work countdown to choose an action.
 
-**Settings** — Open the mod's Details, then Settings. Windhawk 2.0 alpha 8
-shows break durations as minute sliders and includes a file browser. Windhawk 1.x
-uses numeric fields for durations and a text field for the WAV path. If
-**Break every** is below twice **Break for**, the timer uses twice the break
-length. For example, a 25-minute break and a 40-minute interval give 50 minutes of work.
-Changes to durations apply on the next fresh interval or break. Appearance
-changes take effect immediately. Set **Background opacity** under **Tray icon**
-to 0% for a transparent background or to 100% for a solid color. After an
-update, the saved opacity slider value controls the background.
-Windows controls whether the full-screen
-pause banner appears. The timer pauses independently of banner delivery.
+* **Skip to next break** starts a break immediately.
+* **Reset** starts a fresh work interval.
+* **Pause** pauses indefinitely, until you choose **Unpause**.
 
-**Automatic pauses**
+While paused, the menu contains only **Unpause**. During Standby or a break,
+it contains only **Pause**.
 
-After five idle minutes during work or Standby, the icon shows **P**. The timer
-starts a fresh **Break every** interval when you return. Ordinary idle time
-during a break lets the gauge run to zero.
+The borderless break window has a circular gauge, a **Skip Break** button, and
+an **X**. Both buttons end the break silently and start a fresh work interval.
+If the break appears on several screens, either button closes all its windows.
+For keyboard access, Alt+Tab to the break window, then press Enter on **Skip Break**.
 
-Locking or disconnecting the session, suspending the PC, or entering full screen
-with auto-pause enabled also pauses the timer. If a break is in progress, its
-window closes silently. When the last pause reason clears, the icon shows **S**
-until the next whole minute, then starts the full work interval. At exactly
-:00 it starts immediately. For example, unlocking at 2:04:20 starts the default
-15-minute work interval at 2:05, with the next break at 2:20.
+Locking Windows, disconnecting your session, or putting the PC to sleep always
+pauses the timer. When you return and any other automatic pauses have cleared,
+a fresh work interval starts. A manual pause lasts until you choose **Unpause**.
+Unpause can also override the current idle or full-screen pause once your
+Windows session is available.
 
-A manual pause lasts until you choose **Unpause**. Choosing **Unpause** also
-overrides a current idle or full-screen pause. An unavailable Windows session
-must reconnect, unlock or wake before a new interval can begin.
+## Settings
 
-Full-screen auto-pause and its optional banner both default to off. With
-auto-pause off, the break window can appear over a game or presentation and
-may interrupt exclusive full screen. Enable **Auto-pause for full-screen apps**
-to pause the timer while a full-screen app is detected.
+Open the mod's **Details**, then **Settings**. Windhawk 2.0 offers sliders,
+color pickers, and a sound-file browser. Windhawk 1.x uses plain input fields.
+
+### Schedule
+
+* **Break for (minutes)** controls how long each break lasts. Choose 1–60
+  minutes. The default is 1 minute.
+* **Break every (minutes)** controls the work time between breaks. Choose
+  10–300 minutes. The default is 15 minutes. Work time must be at least twice
+  the break duration. If you choose less, the timer uses twice the break duration.
+* **Start work intervals on the next whole minute** is off by default.
+  Turn it on to wait in Standby before each fresh work interval. Starting
+  exactly on a whole minute begins immediately. Changing this setting during
+  work or Standby starts a fresh interval in the new mode. During a break,
+  the new mode takes effect when the break ends. A paused timer uses the
+  new mode when it resumes.
+
+**Break for** changes apply to the next break. **Break every** changes apply
+to the next work interval. If the tray shows **S**, saving a new duration
+updates the interval waiting to start at the next whole minute. An interval
+already counting down keeps its current end time.
+
+### Behavior
+
+* **Monitor idle time** is off by default. When on, it pauses work or Standby
+  after a period without keyboard or mouse input. Moving the mouse or pressing
+  a key starts a fresh work interval once other pauses have cleared. Inactivity
+  during a break lets the break finish normally.
+* **Idle time (minutes)** sets how long you can be inactive before the timer
+  pauses. The default is 5 minutes. Use at least 1 minute and less than
+  **Break every**. If the value is too high, the timer uses one minute less
+  than the work interval. The time is measured from your last keyboard or
+  mouse input.
+  The whole-minute setting only affects the fresh work interval that starts
+  after you return. This field is ignored when idle monitoring is off.
+* **Require a double-click to pause or unpause** is off by default. Turn it on
+  to use two left-clicks on the tray icon. Keyboard activation still takes
+  one press, and menu commands work as usual.
+* **Show breaks on all monitors** is off by default. When off, the break
+  appears on the screen containing your active app. When on, it appears on
+  every screen. The gauge fills 90% of the screen's usable height or width,
+  whichever is smaller.
+* **Auto-pause for full-screen apps** is off by default. Turn it on to pause
+  while a full-screen app is detected. Leaving full screen starts a fresh
+  work interval once other pauses have cleared. With this option off, a
+  break can appear over a game, video, or presentation.
+* **Notify on full-screen pause** is off by default. Turn it on to request
+  a quiet Windows notification when full-screen auto-pause activates. The
+  timer still pauses if Windows suppresses the notification.
+* **Play wind chimes** is on by default. A chime plays when the tray countdown
+  reaches zero and the scheduled break starts. Another plays when the break
+  timer reaches zero, including a break you started manually. Starting a break
+  manually or ending it early is silent.
+  You hear each chime once, even with several break windows, through your
+  default audio device. Turning sound off stops any chime that is playing.
+* **Custom sound file (optional)** lets you use your own WAV. Leave it empty
+  for the built-in wind chime. The file can be up to 10 seconds and 2 MiB,
+  using uncompressed 8- or 16-bit PCM, mono or stereo, at 8–48 kHz. If the
+  file cannot be used, the built-in chime plays. After replacing a file at
+  the same path, turn sound off and on to reload it.
+
+### Tray icon
+
+* **Start seconds countdown** sets when the tray switches from minutes to
+  seconds. Choose 5–60 seconds before the break. The default is 60.
+* **Normal text** sets the color of the minute numbers and status letters.
+  The default is amber, `#FFB454`.
+* **Final-seconds text** sets the seconds countdown color. The default is
+  red, `#FF0000`.
+* **Background color** sets the icon's background color. The default is `#202832`.
+* **Background opacity** sets how visible that background is, from 0% to
+  100%. The default is 0%, for a transparent background.
+
+### Break window
+
+* **Gauge progress** sets the color of the ring and the X button. The default
+  is green, `#58D68D`.
+* **Remaining time** sets the color of the countdown and the Skip Break text.
+  The default is white, `#FFFFFF`.
+* **Background color** sets the window's background. The default is `#182028`.
+* **Window opacity** sets the visibility of the entire window, including its
+  text and buttons, from 0% to 100%. The default is 95%. At 0%, you can use
+  the tray to pause, or return to Settings to make the window visible again.
+
+Color and opacity changes appear immediately. Existing installations use
+their saved settings, so an already enabled **Monitor idle time** setting
+stays enabled after an update. The new off default applies to fresh installations.
+
+## Credits
+
+The built-in wind chime was recorded by
+[GnoteSoundz](https://freesound.org/people/GnoteSoundz/sounds/169855/) and is
+available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 Inspired by [Stretchly](https://github.com/hovancik/stretchly). Functionality inspiration only. No code was reused.
 */
@@ -124,15 +181,23 @@ Inspired by [Stretchly](https://github.com/hovancik/stretchly). Functionality in
     #! $format: slider
   - breakEvery: 15
     $name: Break every (minutes)
-    $description: Work time between breaks, in minutes. If you choose less than twice Break for, the timer uses twice the break length.
+    $description: Work time between breaks, in minutes. Changes apply to the next work interval, including one waiting in Standby. If you choose less than twice Break for, the timer uses twice the break length.
     #! $min: 10
     #! $max: 300
     #! $format: slider
+  - alignToMinute: false
+    $name: Start work intervals on the next whole minute
+    $description: Wait in Standby until the clock reaches :00 before starting a full work interval. Off starts immediately. Changing this setting restarts a running work interval or Standby. During a break, the new mode applies afterward.
   $name: Schedule
 - behavior:
-  - idle: true
+  - idle: false
     $name: Monitor idle time
-    $description: After five minutes away during work, start a fresh interval when input resumes.
+    $description: Pause during work or Standby after the selected time without keyboard or mouse input. Returning starts a fresh work interval. Ordinary inactivity during a break lets it finish.
+  - idleMinutes: 5
+    $name: Idle time (minutes)
+    $description: Time since the last keyboard or mouse input before an idle pause, checked independently of whole-minute alignment. Ignored when Monitor idle time is off. Must be below Break every. If it is too high, the timer uses one minute less than the effective work interval.
+    #! $min: 1
+    #! $max: 299
   - doubleClick: false
     $name: Require a double-click to pause or unpause
     $description: Use two left-clicks on the tray icon. Keyboard activation and the right-click menu work as usual.
@@ -140,7 +205,7 @@ Inspired by [Stretchly](https://github.com/hovancik/stretchly). Functionality in
     $name: Show breaks on all monitors
   - fullScreen: false
     $name: Auto-pause for full-screen apps
-    $description: Pause while a full-screen app is detected. When all pauses clear, a fresh work interval starts at the next whole minute, or immediately at :00.
+    $description: Pause while a full-screen app is detected. When all pauses clear, a fresh work interval starts using the selected whole-minute setting.
   - banner: false
     $name: Notify on full-screen pause
     $description: Request a quiet Windows banner. Auto-pause works even if Windows suppresses it.
@@ -251,9 +316,9 @@ struct Schedule {
     Millis remaining(Time now) const {
         return paused() ? 0 : std::max<Millis>(0, due.tick - now.tick);
     }
-    void startWork(Time at, Millis length) {
+    void startWork(Time at, Millis length, bool alignToMinute) {
         workLength = length;
-        const auto wait = untilMinute(at.wall);
+        const auto wait = alignToMinute ? untilMinute(at.wall) : 0;
         phase = wait ? Phase::Standby : Phase::Work;
         due = after(at, wait ? wait : length);
     }
@@ -262,7 +327,8 @@ struct Schedule {
         breakLength = length;
         due = after(at, length);
     }
-    Transition advance(Time now, Millis configuredWork, Millis configuredBreak) {
+    Transition advance(Time now, Millis configuredWork, Millis configuredBreak,
+                       bool alignToMinute) {
         if (paused() || now.tick < due.tick) return Transition::None;
         if (phase == Phase::Standby) {
             phase = Phase::Work;
@@ -276,18 +342,19 @@ struct Schedule {
             return Transition::ScheduledBreakStarted;
         }
         if (phase == Phase::Break) {
-            startWork(now.tick - due.tick >= 1000 ? now : due, configuredWork);
+            startWork(now.tick - due.tick >= 1000 ? now : due, configuredWork,
+                      alignToMinute);
             return Transition::BreakCompleted;
         }
         return Transition::None;
     }
-    void timeChanged(Time now) {
+    void timeChanged(Time now, bool alignToMinute) {
         if (paused()) return;
         if (phase == Phase::Standby) {
-            startWork(now, workLength);
+            startWork(now, workLength, alignToMinute);
         } else {
             auto left = remaining(now);
-            if (phase == Phase::Work) left += untilMinute(now.wall + left);
+            if (phase == Phase::Work && alignToMinute) left += untilMinute(now.wall + left);
             due = after(now, left);
         }
     }
@@ -1114,18 +1181,16 @@ static bool FullscreenAppVisible() {
     return found;
 }
 
-static DWORD IdleMilliseconds() {
+static bool IdleMilliseconds(DWORD& elapsed) {
     // Both values come from the same 32-bit Windows tick clock.
-    static DWORD lastKnownIdle = 0;
     LASTINPUTINFO input = {sizeof(input), 0};
-    if (GetLastInputInfo(&input)) {
-        lastKnownIdle = GetTickCount() - input.dwTime;
-        // Some input sources stamp events slightly ahead of the sampled clock.
-        if (lastKnownIdle > MAXDWORD - 10000) {
-            lastKnownIdle = 0;
-        }
+    if (!GetLastInputInfo(&input)) return false;
+    elapsed = GetTickCount() - input.dwTime;
+    // Some input sources stamp events slightly ahead of the sampled clock.
+    if (elapsed > MAXDWORD - 10000) {
+        elapsed = 0;
     }
-    return lastKnownIdle;
+    return true;
 }
 
 // The standard 44-byte PCM header is rebuilt for both embedded and custom audio.
@@ -1379,7 +1444,9 @@ Time Now() {
 
 struct Preferences {
     int breakFor = 1, breakEvery = 15;
-    bool idle = true, allMonitors = false, fullScreen = false, banner = false, sound = true;
+    bool alignToMinute = false;
+    bool idle = false, allMonitors = false, fullScreen = false, banner = false, sound = true;
+    int idleMinutes = 5;
     bool doubleClick = false;
     COLORREF normal = RGB(255,180,84), finalText = RGB(255,0,0), trayBg = RGB(32,40,50);
     COLORREF gauge = RGB(88,214,141), clock = RGB(255,255,255), bg = RGB(24,32,40);
@@ -1409,7 +1476,10 @@ Preferences ReadPreferences() {
     const int selected = Wh_GetIntSetting(L"schedule.breakEvery");
     const int minimum = std::max(10, 2 * p.breakFor);
     p.breakEvery = std::clamp(selected, minimum, 300);
+    p.alignToMinute = Wh_GetIntSetting(L"schedule.alignToMinute") != 0;
     p.idle = Wh_GetIntSetting(L"behavior.idle") != 0;
+    const int idleMinutes = Wh_GetIntSetting(L"behavior.idleMinutes");
+    p.idleMinutes = std::clamp(idleMinutes ? idleMinutes : 5, 1, p.breakEvery - 1);
     p.fullScreen = Wh_GetIntSetting(L"behavior.fullScreen") != 0;
     p.banner = Wh_GetIntSetting(L"behavior.banner") != 0;
     p.sound = Wh_GetIntSetting(L"behavior.sound") != 0;
@@ -1528,7 +1598,7 @@ class BreakTimer {
         // Every kind of pause discards the interrupted work interval or break.
         // Start once, when the last applicable pause reason clears.
         if (held()) timer = {};
-        else if (timer.paused()) timer.startWork(now, workMs());
+        else if (timer.paused()) timer.startWork(now, workMs(), prefs.alignToMinute);
     }
 
     NOTIFYICONDATAW trayData() const {
@@ -1645,12 +1715,25 @@ class BreakTimer {
         const bool idleCanPause = timer.phase != Phase::Break;
         if (prefs.idle && (idleCanPause || overrideCurrentEpisode || ignoredIdle)) {
             if (now.tick >= nextIdleProbe || overrideCurrentEpisode) {
-                constexpr Millis threshold = 5 * Timing::minute;
-                const Millis elapsed = BreakEnvironment::IdleMilliseconds();
-                const bool away = elapsed >= threshold;
-                ignoredIdle = away && (ignoredIdle || overrideCurrentEpisode);
-                idle = away && !ignoredIdle && idleCanPause;
-                nextIdleProbe = now.tick + (away ? 1000 : threshold - elapsed);
+                const Millis threshold = prefs.idleMinutes * Timing::minute;
+                Millis delay = 1000;
+                DWORD elapsed{};
+                if (BreakEnvironment::IdleMilliseconds(elapsed)) {
+                    const bool away = elapsed >= threshold;
+                    ignoredIdle = away && (ignoredIdle || overrideCurrentEpisode);
+                    idle = away && !ignoredIdle && idleCanPause;
+                    // Recheck when the idle limit can next be reached.
+                    if (!away) delay = threshold - elapsed;
+                } else if (overrideCurrentEpisode) {
+                    // An explicit Unpause can override an established idle hold
+                    // even when this particular Windows input query fails.
+                    ignoredIdle = ignoredIdle || idle;
+                    idle = false;
+                }
+                // Retry a failed reading without reusing stale input time.
+                // Keep existing holds until input is known, and never tie idle
+                // checks to the tray's minute updates or optional Standby.
+                nextIdleProbe = now.tick + delay;
             }
             nextProbe = std::min(nextProbe, nextIdleProbe);
         } else {
@@ -1724,7 +1807,8 @@ class BreakTimer {
             wchar_t clock[64]{};
             if (FileTimeToSystemTime(&utc, &systemTime) &&
                 SystemTimeToTzSpecificLocalTime(nullptr, &systemTime, &localTime) &&
-                GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &localTime, nullptr,
+                GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, prefs.alignToMinute ? TIME_NOSECONDS : 0,
+                                &localTime, nullptr,
                                 clock, ARRAYSIZE(clock))) {
                 tip += L" · "; tip += clock;
             }
@@ -1744,7 +1828,7 @@ class BreakTimer {
         } else if (now.tick >= nextProbe) {
             probe(now);
         }
-        const auto transition = timer.advance(now, workMs(), breakMs());
+        const auto transition = timer.advance(now, workMs(), breakMs(), prefs.alignToMinute);
         if (prefs.sound && transition != Timing::Transition::None) BreakEnvironment::PlayChime();
         if (transition != Timing::Transition::None) nextProbe = nextIdleProbe = 0;
         render(now);
@@ -1787,7 +1871,7 @@ class BreakTimer {
             break;
         case ResetSchedule:
             manual = false;
-            timer.startWork(now, workMs());
+            timer.startWork(now, workMs(), prefs.alignToMinute);
             nextProbe = nextIdleProbe = 0;
             break;
         case TakeBreak:
@@ -1878,7 +1962,7 @@ class BreakTimer {
         case kSkip:
             if (showing && timer.phase == Phase::Break) {
                 const auto now = Now();
-                timer.startWork(now, workMs());
+                timer.startWork(now, workMs(), prefs.alignToMinute);
                 nextProbe = nextIdleProbe = 0;
                 tick(now);
             }
@@ -1895,7 +1979,7 @@ class BreakTimer {
             EndMenu();
             return 0;
         case WM_TIMECHANGE:
-            timer.timeChanged(Now());
+            timer.timeChanged(Now(), prefs.alignToMinute);
             break;
         case WM_DISPLAYCHANGE: case WM_DPICHANGED: case WM_SETTINGCHANGE:
             refreshWindows = true; lastDpi = 0; nextProbe = 0; break;
@@ -1932,11 +2016,15 @@ class BreakTimer {
 
     void reload() {
         auto next = ReadPreferences();
+        const bool alignmentChanged = prefs.alignToMinute != next.alignToMinute;
         if (prefs.sound && !next.sound) BreakEnvironment::StopChime();
         if (next.sound && (!prefs.sound || next.soundFile != prefs.soundFile))
             BreakEnvironment::ConfigureChime(next.soundFile);
         if (prefs.doubleClick != next.doubleClick) activation = {};
         prefs = std::move(next);
+        if (alignmentChanged && (timer.phase == Phase::Work || timer.phase == Phase::Standby))
+            timer.startWork(Now(), workMs(), prefs.alignToMinute);
+        if (timer.phase == Phase::Standby) timer.workLength = workMs();
         windows.setVisuals(prefs.gauge, prefs.clock, prefs.bg, prefs.windowOpacity);
         refreshWindows = true; nextProbe = nextIdleProbe = 0;
     }
@@ -4910,3 +4998,4 @@ void Wh_ModUninit() {
     ExitProcess(0);
 }
 #endif
+

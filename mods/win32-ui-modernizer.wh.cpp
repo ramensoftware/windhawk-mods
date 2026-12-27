@@ -8,16 +8,14 @@
 // @description:pt  Moderniza os aplicativos Win32 para parecerem WinUI 3, incluindo modo escuro e animações
 // @description:es  Moderniza las aplicaciones Win32 para que parezcan WinUI 3, incluido el modo oscuro y animaciones
 // @description:zh-CN 将 Win32 应用现代化为 WinUI 3 外观，包括深色模式和动画
-// @version         1.0.5
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.5.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         *
 // @exclude         dwm.exe
 // @exclude         windhawk.exe
 // @exclude         windhawk-ui.exe
 // @exclude         *\UI\VSCodium.exe
-// @architecture    x86
-// @architecture    amd64
 // @compilerOptions   -ldwmapi -lusp10 -lgdi32 -lcomctl32 -ld2d1 -ldwrite -luxtheme -lwinmm -lmsimg32 -lshcore -lole32 -lshell32 -lshlwapi -luuid -lgdiplus
 // @license         GPL-3.0
 // ==/WindhawkMod==
@@ -29,19 +27,19 @@
 
 Modernizes Win32 apps to look like WinUI 3 / Fluent Design, including a dark mode and animations.
 
-| ![File Explorer, light mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Explorador%20de%20Arquivos%20Modo%20Claro.png) | ![File Explorer, dark mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Explorador%20de%20Arquivos%20Modo%20Escuro.png) |
+| ![File Explorer, light mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Explorador%20de%20Arquivos%20Modo%20Claro.png) | ![File Explorer, dark mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Explorador%20de%20Arquivos%20Modo%20Escuro.png) |
 |:---:|:---:|
 | File Explorer, light mode | File Explorer, dark mode |
 
-| ![File picker dialog, light mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Janela%20File%20Picker%20Modo%20Claro.png) | ![File picker dialog, dark mode](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Janela%20File%20Picker%20Modo%20Escuro.png) |
+| ![File picker dialog, light mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Janela%20File%20Picker%20Modo%20Claro.png) | ![File picker dialog, dark mode](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Janela%20File%20Picker%20Modo%20Escuro.png) |
 |:---:|:---:|
 | File picker dialog, light mode | File picker dialog, dark mode |
 
-| ![Control Panel](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Painel%20de%20Controle.png) | ![Shut Down Windows dialog](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Alt%20F4.png) |
+| ![Control Panel](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Painel%20de%20Controle.png) | ![Shut Down Windows dialog](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Alt%20F4.png) |
 |:---:|:---:|
 | Control Panel | Shut Down Windows dialog |
 
-| ![Navigation pane pill and glyph icons](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Pill%20Glyphs%20e%20Painel%20de%20Navega%C3%A7%C3%A3o.gif) | ![Properties window and single-line tabs](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Janela%20de%20Propriedades%20e%20Abas%20de%20Linha%20%C3%9Anica.gif) | ![About Windows](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Modernizer/Winver.gif) |
+| ![Navigation pane pill and glyph icons](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Pill%20Glyphs%20e%20Painel%20de%20Navega%C3%A7%C3%A3o.gif) | ![Properties window and single-line tabs](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Novas%20Imagens/Janela%20de%20Propriedades%20e%20Abas%20de%20Linha%20%C3%9Anica.gif) | ![About Windows](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Modernizer/Winver.gif) |
 |:---:|:---:|:---:|
 | Navigation pane pill and glyph icons | Properties window and single-line tabs | About Windows |
 
@@ -179,9 +177,9 @@ Since 1.0.5 the mod writes nothing to the session-wide color table: the dark mod
 List views get the modern mark through a comctl32 drawing helper that is only hooked in 64-bit processes: in the 32-bit build its calling convention is a compiler choice that can change between Windows updates, and assuming it would corrupt the caller's stack. Tree views are modernized in both, and the desktop is always 64-bit. The disk usage ring in drive properties is left out of 32-bit programs for the same reason: its shell32 and wpdshext drawing functions take their arguments in registers there, and that can change too.
 
 ### Recommended mods to modernize the system
-- **WinUI Context Menu Animation** by crazyboyybs
-- **File Explorer WinUI-Like Content Animation** by crazyboyybs
-- **Smooth Scroll for Win32** by crazyboyybs
+- **WinUI Context Menu Animation** by DanIsOnGit
+- **File Explorer WinUI-Like Content Animation** by DanIsOnGit
+- **Smooth Scroll for Win32** by DanIsOnGit
 - **Custom Menu Height** by Kitsune
 - **Translucent Windows** by Undisputed00x
 - **Window Border Customizer** by Lockframe
@@ -258,9 +256,9 @@ Desde a 1.0.5 o mod nao grava nada na tabela de cores da sessao: o modo escuro e
 As listas recebem a marca moderna por um auxiliar de desenho do comctl32 que so e interceptado em processos de 64 bits: na versao de 32 bits a convencao de chamada dele e uma escolha do compilador que pode mudar entre atualizacoes do Windows, e assumi-la corromperia a pilha de quem chamou. Arvores sao modernizadas nas duas, e a area de trabalho e sempre de 64 bits. O anel de uso do disco nas propriedades da unidade fica de fora dos programas de 32 bits pelo mesmo motivo: as funcoes de desenho dele no shell32 e no wpdshext recebem os argumentos em registradores ali, e isso tambem pode mudar.
 
 ### Mods recomendados para modernizar o sistema
-- **WinUI Context Menu Animation** por crazyboyybs
-- **File Explorer WinUI-Like Content Animation** por crazyboyybs
-- **Smooth Scroll for Win32** por crazyboyybs
+- **WinUI Context Menu Animation** por DanIsOnGit
+- **File Explorer WinUI-Like Content Animation** por DanIsOnGit
+- **Smooth Scroll for Win32** por DanIsOnGit
 - **Custom Menu Height** por Kitsune
 - **Translucent Windows** por Undisputed00x
 - **Window Border Customizer** por Lockframe
@@ -337,9 +335,9 @@ Desde la 1.0.5 el mod no escribe nada en la tabla de colores de la sesion: el mo
 Las listas reciben la marca moderna mediante un auxiliar de dibujo de comctl32 que solo se intercepta en procesos de 64 bits: en la version de 32 bits su convencion de llamada es una eleccion del compilador que puede cambiar entre actualizaciones de Windows, y asumirla corromperia la pila de quien llamo. Los arboles se modernizan en ambas, y el escritorio siempre es de 64 bits. El anillo de uso del disco en las propiedades de la unidad queda fuera de los programas de 32 bits por el mismo motivo: sus funciones de dibujo en shell32 y wpdshext reciben los argumentos en registros alli, y eso tambien puede cambiar.
 
 ### Mods recomendados para modernizar el sistema
-- **WinUI Context Menu Animation** por crazyboyybs
-- **File Explorer WinUI-Like Content Animation** por crazyboyybs
-- **Smooth Scroll for Win32** por crazyboyybs
+- **WinUI Context Menu Animation** por DanIsOnGit
+- **File Explorer WinUI-Like Content Animation** por DanIsOnGit
+- **Smooth Scroll for Win32** por DanIsOnGit
 - **Custom Menu Height** por Kitsune
 - **Translucent Windows** por Undisputed00x
 - **Window Border Customizer** por Lockframe
@@ -350,15 +348,15 @@ Las listas reciben la marca moderna mediante un auxiliar de dibujo de comctl32 q
 
 将 Win32 应用现代化为 WinUI 3 / Fluent Design 外观，包括深色模式和动画。
 
-| ![文件资源管理器](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Explorer.png) | ![文件选择对话框](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Janela%20Seletora.png) |
+| ![文件资源管理器](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Explorer.png) | ![文件选择对话框](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Janela%20Seletora.png) |
 |:---:|:---:|
 | 文件资源管理器 | 文件选择对话框 |
 
-| ![控制面板](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Painel%20de%20Controle.png) |
+| ![控制面板](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Painel%20de%20Controle.png) |
 |:---:|
 | 控制面板 |
 
-| ![导航窗格指示条](https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Pill.gif) | ![属性表选项卡](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Modernizer/Abas.jpg) | ![关于 Windows](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Modernizer/Winver.gif) |
+| ![导航窗格指示条](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizer/Pill.gif) | ![属性表选项卡](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Modernizer/Abas.jpg) | ![关于 Windows](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Modernizer/Winver.gif) |
 |:---:|:---:|:---:|
 | 导航窗格指示条 | 属性表选项卡 | 关于 Windows |
 
@@ -496,9 +494,9 @@ DirectWrite 是 Windows 的现代文本渲染器。旧版 Win32 界面通常使�
 列表视图的现代插入标记通过 comctl32 的一个绘制辅助函数实现，而该函数仅在 64 位进程中被拦截：在 32 位版本中它的调用约定是编译器的选择，可能随 Windows 更新而改变，贸然假定会破坏调用方的栈。树形视图在两种位数下都已现代化，而桌面始终是 64 位。驱动器属性中的磁盘使用环形图出于同样原因不在 32 位程序中启用：它在 shell32 和 wpdshext 中的绘制函数在那里通过寄存器传递参数，而这同样可能改变。
 
 ### 系统现代化推荐模组搭配
-- **WinUI Context Menu Animation** —— crazyboyybs
-- **File Explorer WinUI-Like Content Animation** —— crazyboyybs
-- **Smooth Scroll for Win32** —— crazyboyybs
+- **WinUI Context Menu Animation** —— DanIsOnGit
+- **File Explorer WinUI-Like Content Animation** —— DanIsOnGit
+- **Smooth Scroll for Win32** —— DanIsOnGit
 - **Custom Menu Height** —— Kitsune
 - **Translucent Windows** —— Undisputed00x
 - **Window Border Customizer** —— Lockframe
@@ -24590,36 +24588,51 @@ static LRESULT DefWorkerHandle(void* pwnd, UINT msg, WPARAM wp, LPARAM lp,
         static thread_local HWND t_prefillPending = nullptr;
         static thread_local HWND t_prefillDone = nullptr;
         static thread_local HWND t_prefillRestoring = nullptr;
-        static thread_local DWORD t_prefillMarkTick = 0;
+        static thread_local DWORD t_prefillPendingTick = 0;
+        static thread_local DWORD t_prefillRestoringTick = 0;
         constexpr DWORD kPrefillMarkMs = 200;
         HWND hwnd = *static_cast<HWND*>(pwnd);
-        const bool fresh = GetTickCount() - t_prefillMarkTick < kPrefillMarkMs;
+        // Each mark keeps its own time: another window's show must not make
+        // a leftover mark fresh again and fill a window already drawn.
+        const DWORD now = GetTickCount();
+        const bool pendingFresh = now - t_prefillPendingTick < kPrefillMarkMs;
+        const bool restoringFresh = now - t_prefillRestoringTick < kPrefillMarkMs;
         if (msg == WM_SHOWWINDOW && wp && !lp) {
             t_prefillPending = hwnd;
-            t_prefillMarkTick = GetTickCount();
+            t_prefillPendingTick = now;
         } else if (msg == WM_WINDOWPOSCHANGING && lp && !IsIconic(hwnd) &&
                    (reinterpret_cast<const WINDOWPOS*>(lp)->flags & 0x8000) &&
                    !(reinterpret_cast<const WINDOWPOS*>(lp)->flags & SWP_NOSIZE)) {
             t_prefillRestoring = hwnd;
-            t_prefillMarkTick = GetTickCount();
+            t_prefillRestoringTick = now;
         } else if (msg == WM_NCPAINT && t_prefillRestoring == hwnd) {
             t_prefillRestoring = nullptr;
-            if (fresh && !IsIconic(hwnd))
+            if (restoringFresh && !IsIconic(hwnd)) {
                 DarkPrefillShownWindow(hwnd);
-        } else if (msg == WM_NCPAINT && t_prefillPending == hwnd && fresh &&
+                // Shown and restored at once: the show must not fill again.
+                if (t_prefillPending == hwnd && IsWindowVisible(hwnd)) {
+                    t_prefillPending = nullptr;
+                    t_prefillDone = hwnd;
+                }
+            }
+        } else if (msg == WM_NCPAINT && t_prefillPending == hwnd && pendingFresh &&
                    IsWindowVisible(hwnd)) {
             t_prefillPending = nullptr;
             t_prefillDone = hwnd;
             DarkPrefillShownWindow(hwnd);
         } else if (msg == WM_WINDOWPOSCHANGED && lp &&
                    (reinterpret_cast<const WINDOWPOS*>(lp)->flags & SWP_SHOWWINDOW)) {
+            // A window maximized as it is shown (Audacity) is marked restoring
+            // too: this fill covers both.
             if (t_prefillDone != hwnd)
                 DarkPrefillShownWindow(hwnd);
+            if (t_prefillRestoring == hwnd)
+                t_prefillRestoring = nullptr;
             t_prefillPending = nullptr;
             t_prefillDone = nullptr;
         } else if (msg == WM_WINDOWPOSCHANGED && t_prefillRestoring == hwnd) {
             t_prefillRestoring = nullptr;
-            if (fresh && !IsIconic(hwnd))
+            if (restoringFresh && !IsIconic(hwnd))
                 DarkPrefillShownWindow(hwnd);
         }
     }

@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              charging-animation
 // @name            Charging Animation
-// @description     Plays an animation and a battery card, with optional sound, when the charger is plugged in or unplugged. Eleven effects and eleven card styles.
-// @version         1.1.0
+// @description     Plays an animation and a battery card, with sound, on power events and battery alerts. Fifteen effects and fifteen card styles.
+// @version         1.2.0
 // @author          DpakB
 // @homepage        https://dpakb.com
 // @github          https://github.com/DeepakBalaraman
@@ -13,251 +13,206 @@
 // @compilerOptions -luser32 -lgdi32 -lshell32 -ladvapi32 -lwinmm
 // ==/WindhawkMod==
 
+// Copyright (c) 2026 Deepak Balaraman.
+
 // ==WindhawkModReadme==
 /*
 # Charging Animation
 
-Plays an animation, shows a battery stats card (optionally with sound) when the charger is plugged in or unplugged.
-
-The animation and the card are separate, and either one can be turned off. The settings are split into
-three groups (BackgroundEffect, Sounds and StatsPanel) plus a single Quiet mode switch at the bottom. Rows
-that your choices don't use hide themselves, so the list stays short.
+Plays an animation, a battery card and an optional sound when the charger is plugged in or unplugged. Also supports low-battery and charging-milestone alerts.
 
 ![Charging Animation in action](https://raw.githubusercontent.com/DeepakBalaraman/windows-charging-animation/main/assets/sample.gif)
 
-## Background Effect
+## Requirements
 
-`When plugged in` and `When unplugged` decide which events play anything at all. The rest of the section is
-shared by both, apart from the two colors and the unplug direction. The sounds have a section of their own.
+- Windows 10 or Windows 11.
+- Windhawk installed.
+- Windhawk 2.0+ for the color picker in settings. Older versions accept the color as plain text.
 
-There are eleven looks. `Animation` picks the one you want.
+## What each event does
 
-**Wave** is the default. It takes a picture of the desktop and bends it outward along an expanding ring,
-tinted with the event color. `Origin` moves where it starts, either one of nine spots on the screen under
-the pointer or `Cursor Position` to use the pointer itself.
+| Part | Plugged in (default) | Unplugged (default) | Notes |
+| --- | --- | --- | --- |
+| Animation | On | Off | Plays on the selected monitor. |
+| Battery card | On | On | Refreshes once a second while visible. |
+| Sound | Empty (off) | Empty (off) | `.wav` file or system sound alias. |
 
-**Linear Wave** is the same refraction with a straight front instead of a ring. A pair of fronts leave
-`Origin` together and run along the line it sits on, one each way, so `Top` washes the screen downward,
-`Left` sweeps it left to right and a corner sends it across at an angle. With `Center` the two fronts part
-in the middle and run out to either side. The band of light rides them and `Motion` shapes the speed in the
-same way. `Reverse` on an unplug runs them back in, so the desktop drains toward the origin instead of
-being pushed away from it.
+## Animations
 
-**Edge Glow** never touches the desktop. A band of light swells out of the screen borders, and one bright
-spot travels around them while it's up, coming in from the border nearest `Origin`. Set the color to
-`rainbow` and the band becomes a gradient running around the screen; `Motion` sets how the spot speeds up
-and slows down.
+| Animation | What it does | Captures desktop | Uses Origin | Uses Motion |
+| --- | --- | --- | --- | --- |
+| Wave | Bends the desktop outward along a growing ring. | Yes | Yes | Yes |
+| Linear Wave | Two straight refraction fronts cross the screen. | Yes | Yes | Yes |
+| Edge Glow | Light band around the borders with a traveling highlight. | No | Yes | Yes |
+| Bezel | Dark frame pushes the screen inward. Stops at about 2.2 s. | Yes | No | No |
+| Circuit Trace | PCB traces and charge pulses run along the bottom edge. | No | No | No |
+| Matrix Code | Falling character columns. Stops at about 1.8 s. | No | Yes | No |
+| Aurora Ribbons | Four drifting, breathing light ribbons. | No | Yes | No |
+| Hex Grid Pulse | Honeycomb cells flare as a wavefront crosses them. | No | Yes | Yes |
+| Energy Fill | Liquid rises from the bottom to the battery level. | No | No | Yes |
+| Particle Sparks | Embers burst out from the origin and cool. | No | Yes | No |
+| Radar Sweep | Sonar scope with a rotating beam and blips. | No | Yes | Yes |
+| Soft Bloom | Slow, soft pool of light opens out and fades. | No | Yes | Yes |
+| Glass Sheen | Feathered light band sweeps once across the screen. | No | Yes | Yes |
+| Caustic Ripples | Slow overlapping soft rings drift outward. | No | Yes | Yes |
+| Mica Drift | Two slow waves gather into drifting pools of light. | No | No | Yes |
 
-**Bezel** presses the screen in. A dark frame grows out of all four edges, its inner lip catching a little
-light, and the desktop, captured once when the animation starts, is shrunk to fit inside it, so the whole
-picture slides inward instead of the edges being covered. Nothing on the picture is stretched: it shrinks
-by the same amount both ways, so the frame comes out a little thinner across the top and bottom. The
-picture sinks into the frame's shadow and creeps a little deeper as it settles, then holds and lets go.
-Because the shrunk picture is a still image, the effect gives up after about two seconds whatever `Duration`
-says. While it runs, the monitor keeps showing that still picture, so anything moving on screen looks
-frozen for those two seconds, even though clicks still reach the windows underneath. The frame is plain
-black and grey throughout, with no tint on it. `Strength` sets how far in it comes, about 16 pixels on the
-long edge at the default. It presses all four edges by the same amount, so it has no starting point and no
-direction of travel: `Origin` and `Unplug direction` are hidden while Bezel is chosen.
+- `Reverse` on an unplug collapses the effect back toward the origin. Every animation supports it except Bezel.
+- `Strength` changes meaning per animation: size, width, thickness, trail length or speed. Lower is gentler.
+- `Dim screen` darkens the monitor during the animation only; the card stays bright.
 
-**Circuit Trace** is the quiet one. A circuit board wakes along the bottom of the screen, above the
-taskbar: a power rail steps across the width of the monitor at forty-five degrees, a bundle of thin signal
-lines runs beside one stretch of it and fans away at both ends, risers drop off the rail into drilled vias,
-and elbows turn up out of the bottom corners. A charge runs along each trace in turn, close to white at its
-head with a long tail of light behind it, and the via it is heading for rings as it arrives. Between pulses
-the copper only glows faintly, the way a board runs on standby power, and then the whole thing fades out.
-Nothing is captured from the desktop. `Strength` sets how thick the traces are and how far their glow
-spills, and the layout is different on every event. The board runs along the bottom edge rather than around
-a point, so it has no `Origin`; `Reverse` on an unplug sends each charge the other way, out of the far end
-and back into the rail, so the board drains instead of charging.
+## Card styles
 
-**Matrix Code** is the busy one. Columns of characters drop down the screen, each a bright head over a
-trail that dims as it falls, and some cells in a trail stay dark, which is what turns a solid bar into a
-stream of characters. The head of every column keeps flickering to a new character while it travels, and
-the columns are let go from the `Origin` outward, so the cascade spreads across the monitor in one sweep.
-The characters are the event color, with the head of each column close to white, and on `rainbow` the
-columns take different points of the gradient. Nothing is captured from the desktop. `Strength` sets how
-long the trails are. Like the bezel it is a burst rather than a slow move, so it gives up after about two
-seconds whatever `Duration` says. `Reverse` on an unplug turns the cascade around: the characters run
-upward, and the release starts at the edges and closes in on `Origin` instead of spreading out from it.
+| Style | Look | Backdrop blur |
+| --- | --- | --- |
+| Fluent | Windows 11 acrylic card with icon tile, percentage, status line and level bar. | Yes |
+| Fluent (Minimal) | Compact badge; no status line except alert captions. | Yes |
+| Fluent (Tiny) | Compact badge using the system battery glyph; no status line except alert captions. | Yes |
+| Fluent Banner | Notification card with header, glyph tile and bottom accent bar. | Yes |
+| Fluent Inline | Bare row: glyph, percentage and status line. | No |
+| Fluent Meter | Settings-style card with a full-width level meter. | Yes |
+| Fluent Slider | Card with a slider track and thumb showing the level. | Yes |
+| PineApple (Card) | Square black/white HUD with large battery icon and bottom bar. | No |
+| Galaxy UI | Wide rounded card with large percentage, badge and bottom bar. | Yes |
+| PineApple (Circle) | Ring dial with percentage, status pill and frosted center. | Yes |
+| Capsule | Wide glass pill with badge, percentage, status line and capsule bar. | Yes |
+| Halo Dial | Bare 60-tick ring, percentage and uppercase status pill. | No |
+| Dot Matrix | Flat black/white slab with dot-matrix percentage, 20-dot strip and status line. | No |
+| Half Gauge | Bare semicircle arc with ticks, needle, percentage and status line. | No |
+| Ticker Strip | Slim glass bar with badge, percentage and scrolling status line. | Yes |
 
-**Aurora Ribbons** is the soft one. Four bands of light drift across the screen, each one breathing in and
-out and sliding at its own pace, with a second, slower ripple running along it so the edges never look
-mechanical. The bands come in from the border nearest `Origin`, and on `rainbow` the color rolls along them
-instead of sitting still. Only the middle of a band is close to white; the rest fades into the wallpaper,
-so `Dim` works on it unchanged. Nothing is captured from the desktop. `Strength` sets how thick the ribbons
-are and how far they breathe, and `Motion` is hidden because the drift never eases. `Reverse` on an unplug
-sends the bands back the way they came.
+- The status line is shown when `Details` is on. Alert cards always show their alert caption instead.
+- On battery, accents turn red at or below `Low battery level` (default 20%).
+- Every card refreshes once a second and fades out when its duration ends.
 
-**Hex Grid Pulse** lays a honeycomb over the screen and lights it from the `Origin` outward. A wavefront
-runs across the grid, each cell flaring as it crosses and cooling for a while behind it, so the pulse reads
-as a wave rather than a ring. Every cell is a hexagon with a brighter rim, which is what makes the honeycomb
-read as a grid instead of a field of blobs. Nothing is captured from the desktop. `Strength` sets the size
-of the cells and how long a cell stays lit. `Reverse` on an unplug runs the front inward.
+## Settings
 
-**Energy Fill** floods the screen with liquid, up to the battery level: the body of it dark at the bottom
-edge and brighter towards the surface, a lit meniscus riding the top with a slow wave in it and a soft glow
-above that. The level climbs over the first third of `Duration` and then holds while the whole thing fades
-out. It is read once as the event fires, so the liquid and the card always agree on the number. `Strength`
-sets the height of the surface wave and `Motion` the way the level climbs. `Reverse` on an unplug drains it
-instead of filling it. It starts at the bottom edge rather than a point, so `Origin` is hidden, and on an
-empty battery only the meniscus shows, which is the whole picture.
+Rows that do not apply to your choices hide themselves.
 
-**Particle Sparks** throws embers out of `Origin`. Each one leaves at its own angle and speed, loses speed
-as it travels, falls under its own weight and cools from white-hot to the event color before it goes out,
-and the streak behind it is the path it covered since the last frame, so the burst reads as a spray of short
-comet tails rather than a field of dots. The embers are thrown over the first half of `Duration` instead of
-all at the same instant, and the last of them is let go before the end, so a long duration keeps the burst
-alive without ever cutting one off in mid-flight. Nothing is captured from the desktop. `Strength` sets how
-fast and how far they fly, and `Motion` is hidden because nothing here eases. `Reverse` on an unplug turns
-the burst inward: the embers start out on a ring around `Origin` and fall in toward it.
+### Background effect
 
-**Radar Sweep** spins a scope over the screen, centred on `Origin`. The disc, its range rings, the
-crosshair and the ring of ticks around the rim are drawn once when the animation starts; over them a beam
-turns one and a half times, trailing a wedge of light that fades behind it, and blips light up as it crosses
-them, each pinging a ring outward and then cooling until the beam comes round again. Nothing is captured
-from the desktop. `Motion` shapes the spin, so the beam winds up out of the origin and settles at the end
-instead of starting and stopping dead, and `Strength` sets how big the scope is and how long its wake
-trails. `Reverse` on an unplug turns the beam the other way round.
+| Setting | Values | Default |
+| --- | --- | --- |
+| When plugged in | On / Off | On |
+| When unplugged | On / Off | Off |
+| Animation | The 15 animations above | Wave |
+| Plugged-in color | Windows accent, rainbow, custom or a named color | Windows accent |
+| Unplugged color | Windows accent, rainbow, custom or a named color | Windows accent |
+| Custom colors | Hex, short hex or RGB | `#4285F4` / `#EA4335` |
+| Origin | 9 positions or Cursor Position | Bottom |
+| Monitor | Monitor Under Cursor / Primary Monitor | Monitor Under Cursor |
+| Unplug direction | Forwards / Reverse | Reverse |
+| Strength | 0-40 | 16 |
+| Duration | 300-5000 ms | 1650 |
+| Motion | Smooth, Linear, Ease In, Ease Out, Ease In And Out | Smooth |
+| Opacity | 0-100% | 100 |
+| Dim screen | 0-90% | 0 |
 
-**Colors.** `Plugged-in color` and `Unplugged color` each tint their own event. Pick one from the list, or
-choose Custom and type into the field that appears underneath. On Windhawk 2.0 that field is a color
-picker. These all work:
+- Custom color fields appear only when that event's color is set to `Custom`.
+- `Origin` and `Motion` hide for animations that do not use them; see the table above.
+- `Duration` stops early for Bezel (2200 ms) and Matrix Code (1800 ms).
+- `Cursor Position` uses the pointer when it is on the target monitor; otherwise it uses that monitor's center.
+
+### Sounds
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| When plugged in | `.wav` path or system sound alias | Empty |
+| When unplugged | `.wav` path or system sound alias | Empty |
+| Volume | 0-100% | 100 |
+
+- A value with no backslash or colon is treated as a system alias, such as `Notification.IM` or `WindowsBackground`.
+- Aliases are looked up in the user sound scheme, then the system sound scheme. If one resolves to a `.wav` file, it plays through the mod's volume-controlled player.
+- Unresolved aliases play as a Windows system sound at the system volume. A missing file plays nothing.
+- Supports PCM WAV at 8, 16, 24 and 32 bits, plus 32-bit float WAV, including `WAVE_FORMAT_EXTENSIBLE`. Other WAV formats fall back to system playback at system volume.
+- The alert sound shares the same player and volume.
+- Only one sound plays at a time; a new sound, including an alert sound, stops the previous one.
+
+### Stats panel
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| When plugged in | On / Off | On |
+| When unplugged | On / Off | On |
+| Style | The 15 styles above | Fluent |
+| Theme | Follow Windows Theme / Dark / Light | Follow Windows Theme |
+| Position | Follow Effect Origin, 9 positions or Cursor Position | Follow Effect Origin |
+| Accent color | Match Effect Color, custom, named color or Windows Accent | Match Effect Color |
+| Custom accent color | Hex, short hex or RGB | `#4285F4` |
+| Details | On / Off | On |
+| Duration | 1000-15000 ms | 4000 |
+| Opacity | 0-100% | 100 |
+| Font size | 10-48 px at 100% scaling | 20 |
+
+- `Follow Effect Origin` places the card where the animation started.
+- The card always stays inside the working area, above the taskbar.
+- `Details` controls the status line, for example `Charging · 1h 20m to full · 65 W` or `On Battery · 3h 10m left`.
+
+### Alerts
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| Low battery alert | On / Off | Off |
+| Low battery level | 5-50% | 20 |
+| Charging milestones | On / Off | Off |
+| Milestone levels | Comma-separated, 5-100 | `50, 80, 100` |
+| Alert sound | `.wav` path or system sound alias | Empty |
+| Show card | On / Off | On |
+
+- The mod reacts to battery level changes and power events right away.
+- Low battery fires once while on battery at or below the threshold. It re-arms when on AC or above the threshold.
+- `Low battery level` also controls when cards turn red, even with the low battery alert off.
+- Milestones fire once per level crossed while charging. `100` is captioned `Fully Charged`; lower levels read `Reached 80%`.
+- Levels already held at startup or plug-in never fire retroactively. Levels crossed while a feature is off are recorded, not replayed later.
+- Alert cards reuse the stats panel style, position, theme, accent and duration. Low battery uses the unplugged palette; milestones use the plugged-in palette.
+- Alerts never start an animation or dim the screen.
+- The `Low battery alert` and `Charging milestones` switches are off by default; `Show card` is on by default. Set `Alert sound` to also play a sound.
+- If an alert fires together with a power event, the alert sound replaces the event sound.
+
+### Colors
 
 | Format | Example |
 | --- | --- |
-| A name | `purple`, `mint`, `gold` |
+| Name | `purple`, `mint`, `gold` |
 | Short hex | `#48F` |
 | Hex | `#4285F4` |
 | RGB | `66,133,244` |
 | Windows accent | `accent` |
 | Rolling gradient | `rainbow` |
 
-A name that isn't recognized falls back to the event default, blue for plugging in and red for unplugging,
-so a typo doesn't break anything.
+Available names: blue, red, green, yellow, orange, purple, violet, pink, magenta, cyan, teal, white, gold, mint. An unknown name falls back to the event default: blue when plugged in, red when unplugged.
 
-**Strength, Duration, Motion and Opacity** control the size and the timing. `Strength` (0-40) is how far
-the desktop bends, how wide the light band is, how deep the push goes, how thick the traces are, how long
-the cascade trails, how thick the ribbons are, how large the hex cells are, how long they stay lit, how
-fast the sparks fly, how big the radar scope is and how long its wake trails, and how tall the wave on the
-energy fill's surface is; at 0 the wave keeps only its glow. `Duration` (300-5000 ms) is how long the
-animation runs, though the bezel and the cascade stop well before it, `Opacity` (0-100) fades all of it, and
-`Motion` picks the easing used by Wave, Edge Glow, Hex Grid Pulse, Energy Fill and Radar Sweep.
+### Quiet mode
 
-**Dim screen** darkens the monitor the animation plays on, the way a phone dims its display when it starts
-charging. It fades in over the first quarter second, stays down for the length of the animation and fades
-back out at the end, so nothing snaps. The range is 0-90, so the screen is never fully black. The battery
-card sits above the dim and stays bright, only the monitor the animation plays on is dimmed, and with the
-animation turned off for an event there is nothing to dim.
+When on (default), a full-screen app, game or presentation skips the animation, sound, card and alerts. The next power event after that plays normally.
 
-**Unplug direction** picks which way the unplug travels. `Forwards` plays it exactly like a plug-in,
-expanding from the origin; `Reverse` starts at the screen edges and collapses back to the origin, like the
-charge being pulled away. Wave, Edge Glow, Circuit Trace, Matrix Code, Aurora Ribbons, Hex Grid Pulse and
-Energy Fill use it, Particle Sparks pulls its embers back in and Radar Sweep turns the other way. Bezel
-hides it because it has nowhere to travel.
+## Good to know
 
-## Sounds
+- On a locked screen or during the screen saver, sound still plays; the animation and card are skipped. An alert sound still plays and its card is skipped.
+- Changing resolution or adding/removing a monitor stops a running animation. Changing display scaling alone does not.
+- While Bezel runs, the monitor shows a still picture it captured at the start, so motion looks frozen for about two seconds. Clicks still reach the windows underneath.
+- Wave, Linear Wave and Bezel capture the desktop. Protected full-screen video may come back black; the other 12 animations never capture.
+- On a slow machine, the two wave animations use a coarser pixel step to stay smooth.
+- This mod does not replace Charging Sound. If both play on the same event, you hear two sounds.
+- The low battery alert plays once. For a repeating alarm, use [Low Battery Alarm](https://windhawk.net/mods/low-battery-alarm).
 
-Both fields take a path to a .wav file, or a system sound alias such as `Notification.IM` or
-`WindowsBackground`. Leave a field empty for no sound. If you want the sound on its own, turn off the
-animation and the card for that event. If the Charging Sound mod is also set to play on the same event,
-both sounds will play.
+## Troubleshooting
 
-## Stats Panel
-
-`When plugged in` and `When unplugged` choose which events show the card, so you can keep it for plugging
-in only, for unplugging only, for both or for neither. The rest of the section applies either way.
-
-**Fluent (Windows 11-ish)** is the default. It's an acrylic card: the desktop behind it is blurred once
-when the card appears and covered with the theme color, with a thin border and a soft shadow on top. A
-battery icon sits in a tinted tile next to the percentage, there's a status line under the number, and a
-level bar that fills from empty as the card slides in and turns red below 20% while on battery.
-
-**Fluent (Minimal)** is the same card at badge size, with half the padding, a smaller number, no status
-line and a thinner bar.
-
-**Fluent (Tiny)** is that badge with the battery taken from the Segoe Fluent Icons font, the same icon
-the taskbar uses, so the level comes from the system's own battery glyphs instead of a drawn one. It
-sits on its own without the tinted tile, and the bar stays. The font ships with Windows 11; Windows 10
-has Segoe MDL2 Assets, which carries the same glyphs, and if neither is there the drawn battery is
-used instead.
-
-**PineApple (Card)** is the plain system HUD: a rounded square, as wide as it is tall, black in dark mode
-and white in light mode, with a large battery icon on top, the percentage below it, the status line under that
-and a full-width capsule bar along the bottom. The accent color isn't used anywhere in it, and the icon and
-the bar turn red when the battery runs low. It fades and pops in quickly instead of sliding; `Center` is the
-usual place to put it.
-
-**Galaxy UI** is the wide soft card with corners that take about a third of its height. The percentage is
-twice the normal size, with a bolt in a round tinted badge next to it, the status line underneath and one
-thin bar running the full width along the bottom edge. On an unplug the badge shows a battery instead of
-the bolt. The surface is nearly opaque, so the desktop behind only tints it.
-
-**PineApple (Circle)** is the phone charging screen: a thick ring that fills clockwise to the battery
-level, a bolt and the percentage in the middle, and the status line on a small frosted pill underneath.
-The middle of the dial is a soft patch of the blurred desktop, so the number sits on a little frost
-instead of bare wallpaper, and the patch fades away before it reaches the ring, which keeps the dial
-floating instead of turning it into a card. The number and the bolt also carry a soft shadow that keeps
-them readable on a bright background. It springs in with a small overshoot, sweeps the ring once, and
-shrinks away when it closes.
-
-**Capsule (Gradient)** is the wide glass pill: a bolt in a round tinted badge on the left, the percentage
-at twice the normal size with the status line under it on the right, and the level drawn as a capsule bar
-that hugs the inside of the rim and fills as the card arrives. It is acrylic like the Fluent cards, so the
-desktop behind it is blurred once when it appears, and the bolt and the bar turn red below 20% while on
-battery. It fades and scales in the way a system HUD does.
-
-**Halo Dial (Segments)** has no card at all. Sixty short ticks stand in a circle, the lit ones taking the
-accent and the rest a faint track, with the percentage in the middle and a pill underneath that names what
-the charger is doing: `RAPID CHARGE` from 30 W, `FAST CHARGE` from 15 W, `CHARGING` otherwise, `FULLY
-CHARGED` at 100% and `ON BATTERY` on battery. The ticks light up once as the dial springs in, and the pill
-moves above the dial when there is no room for it underneath. Nothing is captured from the desktop, and
-`Details` off drops the pill.
-
-**Dot Matrix (Mono)** is a flat slab, black in dark mode and white in light mode, with the level drawn as
-dot-matrix characters and a row of twenty dots under it that lights up five percent each. There is no
-glass, no accent and no gradient here, only the ink and the dots, plus a bolt in front of the number while
-the battery is taking charge. Below that the status line sits at a little over half strength, letterspaced.
-The dots turn red below 20% while on battery, and with no reading at all the number is `--` and the strip
-stays empty.
-
-**Half Gauge (Arc)** is a bare semicircle: the level fills the band from the left corner over the top, with
-a row of ticks inside it, a needle that swings up from zero as the dial arrives, the percentage under the
-hub and the status line under that. There is no card and nothing is captured, so both lines carry a halo of
-the opposite shade to keep them readable over a bright wallpaper; `Details` off drops the caption. The level
-turns red below 20% while on battery, and on `rainbow` the band takes the rolling gradient.
-
-**Ticker Strip (Marquee)** is one slim glass bar: a bolt or a battery in a round tinted badge, the
-percentage, a hairline break and then the status line. It is cut for the widest line the charging state can
-reach, so a wattage landing a second later never resizes it; when the line is longer than the window it
-slides sideways after a short hold, with a gap before it comes round again, and when it fits it sits still
-and centred. The badge and the hairline turn red below 20% while on battery. It is acrylic like the Fluent
-cards and fades and scales in the way a system HUD does.
-
-The Fluent and Galaxy cards follow the Windows app theme; the PineApple, Capsule, Dot Matrix and
-Ticker Strip cards flip between dark and light with it, and so does the ink of the Halo Dial and the Half
-Gauge, so they all stay readable on either wallpaper. All eleven refresh once a second, and fade out at the
-end.
-
-**Position, accent and the rest.** `Position` is where the card appears: `Follow Effect Origin` keeps it
-where the animation started, and the other choices are the corners, the edges, `Center` and the cursor. It
-always stays inside the working area, so the taskbar isn't covered. `Accent color` sets the tint, with
-`Match Effect Color` taking the color from the event that brought the card up (the gradient included) and
-`Custom` reading the field below it in any of the formats above; the PineApple circle and the Dot Matrix
-slab have no tint to give it, so they ignore this one. Turning `Details` off drops the status line, and
-`Duration`, `Opacity` and `Font size` tune the rest.
-
-## Quiet Mode
-
-While a full-screen app, a game or presentation mode is running, Quiet mode skips the animation, the sound
-and the card. On a locked screen or during the screen saver there is nobody to see the visuals, so the
-animation and the card are skipped then as well, whether Quiet mode is on or off, and only the sound plays.
+| Problem | Check |
+| --- | --- |
+| Nothing happens on plug-in | Must be a laptop with a battery. Check the event switches and Quiet mode. |
+| Sound plays, screen stays still | The animation is off for that event. |
+| Card jumps to a different place | `Follow Effect Origin` follows `Origin`; pick a fixed position. |
+| Bezel or Matrix Code ends early | By design; both stop at about two seconds. |
+| Alert did not fire | Alerts are one-shot and never fire for levels already passed. |
+| Sound does not play | Check the alias spelling or give a full path to an existing `.wav` file. |
 
 ## Credits
 
-Wave Effect inspired by [Magic Pointer Mod](https://windhawk.net/mods/magic-pointer)
+- Wave effect inspired by [Magic Pointer](https://windhawk.net/mods/magic-pointer).
+- Power notification handling adapted from [Charging Sound](https://windhawk.net/mods/charging-sound).
 
-Power notification handling adapted from [Charging Sound](https://windhawk.net/mods/charging-sound)
+More from the author at [dpakb.com](https://dpakb.com) and [GitHub](https://github.com/DeepakBalaraman).
 */
 // ==/WindhawkModReadme==
 
@@ -285,6 +240,10 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
       - energyfill: Energy Fill (Liquid Rise)
       - sparks: Particle Sparks (Embers)
       - radar: Radar Sweep (Sonar)
+      - bloom: Soft Bloom (Ambient Wash)
+      - sheen: Glass Sheen (Soft Sweep)
+      - caustic: Caustic Ripples (Soft Rings)
+      - mica: Mica Drift (Soft Gradient)
   - PluggedInColor: accent
     $name: Plugged-in color
     $description: "Color of the animation when the charger is connected. Choose Custom to use the color below."
@@ -337,15 +296,15 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
     #! $showIf: {UnpluggedColor: custom}
   - UnplugDirection: reverse
     $name: Unplug direction
-    $description: "Which way the unplug animation travels. Forwards plays it exactly like plugging in, moving out from the origin; Reverse starts at the screen edges and collapses back in toward it. Particle Sparks pulls its embers back in and Radar Sweep turns the other way. Wave, Linear Wave, Edge Glow, Circuit Trace, Aurora Ribbons, Hex Grid Pulse, Energy Fill, Particle Sparks, Radar Sweep and Matrix Code use this."
-    #! $showIf: {Animation: [ripple, linearwave, edgeglow, circuit, matrix, aurora, hex, energyfill, sparks, radar]}
+    $description: "Unplug direction. Forwards plays the effect outward from the origin; Reverse collapses it back toward the origin."
+    #! $showIf: {Animation: [ripple, linearwave, edgeglow, circuit, matrix, aurora, hex, energyfill, sparks, radar, bloom, sheen, caustic, mica]}
     $options:
       - forwards: Forwards (Expand)
       - reverse: Reverse (Collapse)
   - Origin: bottom
     $name: Origin
-    $description: "Where the animation starts on the monitor under the cursor. Wave grows from here, Linear Wave sends its two fronts out from here, Edge Glow brings its travelling highlight in along the border from here, the cascade is released from here outward, the aurora pours in from the nearest border, the hex grid pulses out of here, the sparks fly out of here and the radar is centred here. Cursor Position follows the pointer itself."
-    #! $showIf: {Animation: [ripple, linearwave, edgeglow, matrix, aurora, hex, sparks, radar]}
+    $description: "Where the animation starts or enters from. Cursor Position follows the pointer when it is on the target monitor; otherwise it uses the monitor center."
+    #! $showIf: {Animation: [ripple, linearwave, edgeglow, matrix, aurora, hex, sparks, radar, bloom, sheen, caustic]}
     $options:
       - topleft: Top Left
       - top: Top
@@ -357,20 +316,26 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
       - bottom: Bottom
       - bottomright: Bottom Right
       - cursor: Cursor Position
+  - Monitor: cursor
+    $name: Monitor
+    $description: "Which monitor the animation and the panel appear on. Monitor Under Cursor follows the pointer; Primary Monitor always uses the main display."
+    $options:
+      - cursor: Monitor Under Cursor
+      - primary: Primary Monitor
   - Strength: 16
     $name: Strength
-    $description: "How far the effect reaches: wave displacement, glow band width, push depth, trace thickness, how long the cascade trails behind its head, how thick the aurora ribbons are, how big the hex cells are, how wide the spark burst is, how long the radar's wake trails behind the beam, or how tall the fill's surface wave is. Lower values are gentler."
+    $description: "How far, wide or strong the effect is. Lower values are gentler."
     #! $min: 0
     #! $max: 40
   - Duration: 1650
     $name: Duration (ms)
-    $description: "How long the animation runs. The bezel and the cascade let go early whatever this says."
+    $description: "How long the animation runs. Bezel and Matrix Code stop early."
     #! $min: 300
     #! $max: 5000
   - Motion: smooth
     $name: Motion
-    $description: "How the animation speeds up and slows down. Wave, Linear Wave and Edge Glow use this, and the hex front, the fill's rise and the radar's spin follow it too."
-    #! $showIf: {Animation: [ripple, linearwave, edgeglow, hex, energyfill, radar]}
+    $description: "Easing used by animations that move over time."
+    #! $showIf: {Animation: [ripple, linearwave, edgeglow, hex, energyfill, radar, bloom, sheen, caustic, mica]}
     $options:
       - smooth: Smooth (Default)
       - linear: Linear
@@ -394,6 +359,11 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
   - WhenUnplugged: ""
     $name: When unplugged
     $description: "Absolute path to a .wav file, or a system sound alias such as WindowsBackground. Leave empty for silence."
+  - Volume: 100
+    $name: Volume (%)
+    $description: "Playback volume for .wav files and for system sound aliases that resolve to a .wav file. Unresolved aliases play at the Windows system volume."
+    #! $min: 0
+    #! $max: 100
 - StatsPanel:
   - WhenPluggedIn: true
     $name: When plugged in
@@ -403,11 +373,15 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
     $description: "Show the panel with the battery level and charging status when the charger is disconnected."
   - Style: fluent
     $name: Style
-    $description: "Fluent is the Windows 11 acrylic card, PineApple the plain phone-style HUD, Galaxy UI the wide soft card, Capsule the gradient pill, Halo Dial the segmented ring, Dot Matrix the dot-drawn slab, Half Gauge the semicircle dial and Ticker Strip the slim scrolling bar. The readme describes each one in full."
+    $description: "Card style. See the readme for a short description of each style."
     $options:
       - fluent: Fluent (Windows 11-ish)
       - minimal: Fluent (Minimal)
       - icons: Fluent (Tiny)
+      - banner: Fluent Banner (Notification)
+      - inline: Fluent Inline (Status Line)
+      - meter: Fluent Meter (Level Card)
+      - slider: Fluent Slider (Control)
       - osd: PineApple (Card)
       - galaxy: Galaxy UI
       - pineapple: PineApple (Circle)
@@ -416,6 +390,13 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
       - dots: Dot Matrix (Mono)
       - gauge: Half Gauge (Arc)
       - ticker: Ticker Strip (Marquee)
+  - ThemeMode: system
+    $name: Theme
+    $description: "Which theme the panel uses. Follow Windows Theme follows the system setting."
+    $options:
+      - system: Follow Windows Theme
+      - dark: Dark
+      - light: Light
   - Position: ripple
     $name: Position
     $description: "Where the panel appears. Follow Effect puts it where the animation started. It stays inside the working area, so the taskbar is never covered."
@@ -433,7 +414,7 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
       - cursor: Cursor Position
   - AccentColor: ripple
     $name: Accent color
-    $description: "Accent color of the panel. Match Effect uses the color of the event that brought it up. Choose Custom to use the color below."
+    $description: "Accent color of the card. Match Effect uses the color of the event that opened it."
     $options:
       - ripple: Match Effect Color
       - custom: Custom (Pick A Color Below)
@@ -453,7 +434,7 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
     #! $showIf: {AccentColor: custom}
   - Details: true
     $name: Details
-    $description: "Add a second line with the charging state, the time to full or remaining, and the charging rate."
+    $description: "Show the status line under the percentage. Alert cards always show their alert caption."
   - Duration: 4000
     $name: Duration (ms)
     $description: "How long the panel stays on screen. It refreshes once a second while visible."
@@ -469,9 +450,31 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
     $description: "Font size of the panel in pixels at 100% display scaling."
     #! $min: 10
     #! $max: 48
+- Alerts:
+  - LowBattery: false
+    $name: Low battery alert
+    $description: "Show a card and play the alert sound (if set) when the battery drops to the low level while on battery."
+  - LowThreshold: 20
+    $name: Low battery level (%)
+    $description: "The battery level at or below which the low battery alert fires and cards turn red."
+    #! $min: 5
+    #! $max: 50
+  - Milestones: false
+    $name: Charging milestones
+    $description: "Show a card and play the alert sound (if set) when charging reaches a milestone level."
+  - MilestoneLevels: "50, 80, 100"
+    $name: Milestone levels (%)
+    $description: "Comma-separated battery levels to announce while charging, from 5 to 100."
+    #! $showIf: {Milestones: true}
+  - Sound: ""
+    $name: Alert sound
+    $description: "Absolute path to a .wav file, or a system sound alias such as Notification.IM. Leave empty for silence."
+  - ShowCard: true
+    $name: Show card
+    $description: "Show an alert card using the StatsPanel style, position, theme and duration."
 - QuietMode: true
   $name: Quiet mode
-  $description: "Skip the animation, the sound and the panel while a full-screen app, a game or presentation mode is running."
+  $description: "Skip animations, sound, cards and alerts while a full-screen app, a game or presentation is active."
 */
 // ==/WindhawkModSettings==
 
@@ -490,11 +493,20 @@ Power notification handling adapted from [Charging Sound](https://windhawk.net/m
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <windhawk_utils.h>
+
+// SND_SYSTEM is missing from older SDK headers; the flag itself is stable.
+#ifndef SND_SYSTEM
+#define SND_SYSTEM 0x00200000L
+#endif
+#ifndef WAVE_FORMAT_IEEE_FLOAT
+#define WAVE_FORMAT_IEEE_FLOAT 0x0003
+#endif
 
 // Explicitly define GUID_ACDC_POWER_SOURCE to prevent lld linker errors across MinGW/Clang toolchains
 #ifdef __cplusplus
@@ -505,6 +517,9 @@ const GUID DECLSPEC_SELECTANY GUID_ACDC_POWER_SOURCE = { 0x5d3e9a59, 0xe9d5, 0x4
 #ifdef __cplusplus
 }
 #endif
+
+// Local battery percentage GUID so the SDK GUID symbol is not needed at link time.
+const GUID kGUIDBatteryPercentageRemaining = { 0xa7ad8041, 0xb45a, 0x4cae, { 0x87, 0xa3, 0xee, 0xcb, 0xb4, 0x68, 0xa9, 0xe1 } };
 
 ////////////////////////////////////////////////////////////////////////////////
 // Constants & Globals
@@ -517,6 +532,9 @@ constexpr double kFrameMs = 1000.0 / 60.0;
 // The matrix cascade repaints the whole monitor, so it takes a slightly slower
 // clock than the effects that only touch a band of it.
 constexpr double kMatrixFrameMs = 1000.0 / 50.0;
+// The ambient overlay effects repaint softly and slowly enough that 30 frames
+// a second is plenty.
+constexpr double kAmbientFrameMs = 1000.0 / 30.0;
 
 // The cascade draws printable ASCII, the one range every font on the machine
 // is certain to have, so no cell can come out as a missing-glyph box.
@@ -530,6 +548,7 @@ constexpr wchar_t kMatrixLastChar = L'~';
 struct Settings {
     std::wstring pluggedInSoundPath;
     std::wstring unpluggedSoundPath;
+    int soundsVolume = 100;
     bool suppressWhenBusy = true;
     // Per-event ripple settings: enabled flag, preset key and custom color text.
     bool pluggedInRipple = true;
@@ -547,6 +566,8 @@ struct Settings {
     std::wstring rippleCurve;
     // Which scene effect plays: the wave, the border glow, the bezel or the board.
     std::wstring rippleStyle;
+    // Which monitor the animation and panel appear on: cursor or primary.
+    std::wstring monitorMode;
     // How far the screen is darkened behind the scene effect, 0 to 90 percent.
     int dim = 0;
     // Charging stats overlay, shown per power event.
@@ -560,6 +581,13 @@ struct Settings {
     int statsDuration = 4000;
     int statsOpacity = 100;
     int statsFontSize = 20;
+    // Battery alerts and charging milestones.
+    bool alertsLow = false;
+    int alertsLowThreshold = 20;
+    bool alertsMilestones = false;
+    std::wstring alertsMilestoneLevels;
+    std::wstring alertsSoundPath;
+    bool alertsShowCard = false;
     std::mutex mtx;
 } g_settings;
 
@@ -571,6 +599,10 @@ int g_lastPowerCondition = -1; // -1 = unknown baseline
 
 HINSTANCE g_instance = nullptr;
 std::atomic<bool> g_stopping{false};
+// 0 = follow Windows, 1 = dark, 2 = light.
+std::atomic<int> g_themeMode{0};
+// The low battery threshold also drives the red warning on the cards.
+std::atomic<int> g_lowBatteryThreshold{20};
 
 ////////////////////////////////////////////////////////////////////////////////
 // Colors & Timing
@@ -1257,23 +1289,443 @@ bool SessionIsLocked() {
            quns == QUNS_NOT_PRESENT;
 }
 
+// One active waveOut playback at a time, so a new sound replaces the old one
+// instead of mixing with it. The worker thread owns the device until it clears
+// g_soundDevice on the way out, which keeps StopSoundPlayback from touching a
+// closed handle.
+struct WavJob {
+    WAVEFORMATEX fmt{};
+    std::vector<uint8_t> data;
+    std::atomic<bool> stop{false};
+};
+
+std::mutex g_soundMtx;
+HWAVEOUT g_soundDevice = nullptr;
+HANDLE g_soundThread = nullptr;
+std::shared_ptr<WavJob> g_soundJob;
+
+DWORD WINAPI WavPlaybackThread(LPVOID param) {
+    auto* holder = static_cast<std::shared_ptr<WavJob>*>(param);
+    std::shared_ptr<WavJob> job = *holder;
+    delete holder;
+    if (!job || job->data.empty() || job->stop.load()) {
+        return 0;
+    }
+    HWAVEOUT hwo = nullptr;
+    if (waveOutOpen(&hwo, WAVE_MAPPER, &job->fmt, 0, 0, CALLBACK_NULL) !=
+        MMSYSERR_NOERROR) {
+        Wh_Log(L"Could not open a wave output device.");
+        return 0;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_soundMtx);
+        if (g_soundJob == job) {
+            g_soundDevice = hwo;
+        }
+    }
+    WAVEHDR hdr{};
+    hdr.lpData = reinterpret_cast<LPSTR>(job->data.data());
+    hdr.dwBufferLength = static_cast<DWORD>(job->data.size());
+    bool prepared = false;
+    bool written = false;
+    // waveOutOpen can take a moment while the audio stack starts. A stop asked
+    // for during that time is seen here before anything is played.
+    if (!job->stop.load() && !g_stopping.load() &&
+        waveOutPrepareHeader(hwo, &hdr, sizeof(hdr)) == MMSYSERR_NOERROR) {
+        prepared = true;
+        if (!job->stop.load() && !g_stopping.load() &&
+            waveOutWrite(hwo, &hdr, sizeof(hdr)) == MMSYSERR_NOERROR) {
+            written = true;
+        }
+    }
+    if (written) {
+        while (!(hdr.dwFlags & WHDR_DONE)) {
+            if (g_stopping.load() || job->stop.load()) {
+                waveOutReset(hwo);
+                break;
+            }
+            Sleep(5);
+        }
+        for (int i = 0; i < 400 && !(hdr.dwFlags & WHDR_DONE); i++) {
+            Sleep(5);
+        }
+    }
+    if (prepared) {
+        waveOutUnprepareHeader(hwo, &hdr, sizeof(hdr));
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_soundMtx);
+        if (g_soundDevice == hwo) {
+            g_soundDevice = nullptr;
+        }
+    }
+    waveOutClose(hwo);
+    return 0;
+}
+
+void StopSoundPlayback() {
+    HANDLE thread = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_soundMtx);
+        // The flag lets a worker that has not reached waveOutWrite yet bail
+        // out at once, even before the device handle is recorded.
+        if (g_soundJob) {
+            g_soundJob->stop = true;
+        }
+        if (g_soundDevice) {
+            waveOutReset(g_soundDevice);
+        }
+        thread = g_soundThread;
+    }
+    // Also stops any alias played through PlaySoundW.
+    PlaySoundW(nullptr, nullptr, 0);
+    if (thread) {
+        WaitForSingleObject(thread, INFINITE);
+        std::lock_guard<std::mutex> lock(g_soundMtx);
+        if (g_soundThread == thread) {
+            CloseHandle(thread);
+            g_soundThread = nullptr;
+            g_soundDevice = nullptr;
+            g_soundJob.reset();
+        }
+    }
+}
+
+bool ReadWavFile(const std::wstring& path, std::vector<uint8_t>& out) {
+    constexpr LONGLONG kMaxWavBytes = 32 * 1024 * 1024;
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    LARGE_INTEGER size{};
+    if (!GetFileSizeEx(file, &size) || size.QuadPart <= 0 ||
+        size.QuadPart > kMaxWavBytes) {
+        CloseHandle(file);
+        return false;
+    }
+    out.resize(static_cast<size_t>(size.QuadPart));
+    size_t total = 0;
+    while (total < out.size()) {
+        const DWORD chunk = static_cast<DWORD>(
+            std::min<size_t>(out.size() - total, 1u << 20));
+        DWORD got = 0;
+        if (!ReadFile(file, out.data() + total, chunk, &got, nullptr) || got == 0) {
+            break;
+        }
+        total += got;
+    }
+    CloseHandle(file);
+    return total == out.size();
+}
+
+uint16_t ReadLe16(const uint8_t* p) {
+    return static_cast<uint16_t>(p[0] | (p[1] << 8));
+}
+
+uint32_t ReadLe32(const uint8_t* p) {
+    return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
+           (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+}
+
+bool ParseWavPcm(const std::vector<uint8_t>& file, WAVEFORMATEX& fmt,
+                 const uint8_t*& data, size_t& dataLen) {
+    if (file.size() < 12 || memcmp(file.data(), "RIFF", 4) != 0 ||
+        memcmp(file.data() + 8, "WAVE", 4) != 0) {
+        return false;
+    }
+    bool hasFmt = false;
+    bool hasData = false;
+    uint16_t tag = 0;
+    uint16_t channels = 0;
+    uint16_t bits = 0;
+    uint32_t rate = 0;
+    size_t pos = 12;
+    while (pos + 8 <= file.size()) {
+        const uint8_t* hdr = file.data() + pos;
+        uint32_t size = ReadLe32(hdr + 4);
+        pos += 8;
+        const size_t avail = file.size() - pos;
+        const size_t chunkLen = std::min<size_t>(size, avail);
+        if (memcmp(hdr, "fmt ", 4) == 0 && chunkLen >= 16) {
+            tag = ReadLe16(file.data() + pos);
+            channels = ReadLe16(file.data() + pos + 2);
+            rate = ReadLe32(file.data() + pos + 4);
+            bits = ReadLe16(file.data() + pos + 14);
+            // WAVE_FORMAT_EXTENSIBLE keeps the real format in its SubFormat
+            // GUID, whose first two bytes are the classic format tag.
+            if (tag == 0xFFFE && chunkLen >= 40) {
+                tag = ReadLe16(file.data() + pos + 24);
+            }
+            hasFmt = true;
+        } else if (memcmp(hdr, "data", 4) == 0) {
+            data = file.data() + pos;
+            dataLen = chunkLen;
+            hasData = true;
+        }
+        if (hasFmt && hasData) {
+            break;
+        }
+        if (size > avail) {
+            break;
+        }
+        pos += chunkLen + (chunkLen & 1);
+    }
+    const bool isFloat = tag == 3;
+    if (!hasFmt || !hasData || (tag != 1 && tag != 3) || channels < 1 ||
+        channels > 2 || rate == 0) {
+        return false;
+    }
+    if (isFloat ? bits != 32
+                : (bits != 8 && bits != 16 && bits != 24 && bits != 32)) {
+        return false;
+    }
+    const uint32_t blockAlign = static_cast<uint32_t>(channels) * (bits / 8);
+    if (blockAlign == 0 || dataLen < blockAlign) {
+        return false;
+    }
+    dataLen -= dataLen % blockAlign;
+    fmt.wFormatTag = isFloat ? WAVE_FORMAT_IEEE_FLOAT : WAVE_FORMAT_PCM;
+    fmt.nChannels = channels;
+    fmt.nSamplesPerSec = rate;
+    fmt.wBitsPerSample = bits;
+    fmt.nBlockAlign = static_cast<WORD>(blockAlign);
+    fmt.nAvgBytesPerSec = rate * blockAlign;
+    fmt.cbSize = 0;
+    return true;
+}
+
+// 24-bit, 32-bit and float sources are converted to 16-bit PCM once, before
+// the volume pass, so every supported WAV gets a volume-controlled playback.
+void ConvertWavToPcm16(const WAVEFORMATEX& src, const uint8_t* data,
+                       size_t dataLen, WAVEFORMATEX& outFmt,
+                       std::vector<uint8_t>& outData) {
+    const size_t channelCount = src.nChannels;
+    const size_t sampleBytes = src.wBitsPerSample / 8;
+    const size_t frameBytes = channelCount * sampleBytes;
+    const size_t frames = frameBytes ? dataLen / frameBytes : 0;
+    outData.resize(frames * channelCount * 2);
+    auto clamp16 = [](double v) -> int16_t {
+        if (v > 1.0) v = 1.0;
+        if (v < -1.0) v = -1.0;
+        const double scaled = v * 32767.0;
+        return static_cast<int16_t>(scaled >= 0 ? scaled + 0.5 : scaled - 0.5);
+    };
+    for (size_t i = 0; i < frames * channelCount; i++) {
+        const uint8_t* p = data + i * sampleBytes;
+        int16_t sample = 0;
+        if (src.wFormatTag == WAVE_FORMAT_IEEE_FLOAT) {
+            float f = 0.0f;
+            std::memcpy(&f, p, sizeof(f));
+            sample = clamp16(static_cast<double>(f));
+        } else if (src.wBitsPerSample == 24) {
+            int32_t v = static_cast<int32_t>(p[0]) |
+                        (static_cast<int32_t>(p[1]) << 8) |
+                        (static_cast<int32_t>(p[2]) << 16);
+            if (v & 0x800000) v |= ~0xFFFFFF;
+            sample = static_cast<int16_t>(v >> 8);
+        } else if (src.wBitsPerSample == 32) {
+            const int32_t v = static_cast<int32_t>(ReadLe32(p));
+            sample = static_cast<int16_t>(v >> 16);
+        }
+        outData[i * 2] = static_cast<uint8_t>(sample & 0xFF);
+        outData[i * 2 + 1] = static_cast<uint8_t>((sample >> 8) & 0xFF);
+    }
+    outFmt = src;
+    outFmt.wFormatTag = WAVE_FORMAT_PCM;
+    outFmt.wBitsPerSample = 16;
+    outFmt.nBlockAlign = static_cast<WORD>(channelCount * 2);
+    outFmt.nAvgBytesPerSec = outFmt.nSamplesPerSec * outFmt.nBlockAlign;
+    outFmt.cbSize = 0;
+}
+
+bool PlayWavWithVolume(const std::wstring& path, int volume) {
+    volume = std::clamp(volume, 0, 100);
+    if (volume <= 0) {
+        return true;
+    }
+    std::vector<uint8_t> file;
+    if (!ReadWavFile(path, file)) {
+        return false;
+    }
+    WAVEFORMATEX fmt{};
+    const uint8_t* data = nullptr;
+    size_t dataLen = 0;
+    if (!ParseWavPcm(file, fmt, data, dataLen)) {
+        Wh_Log(L"WAV format not supported for volume playback: %s", path.c_str());
+        return false;
+    }
+    auto job = std::make_shared<WavJob>();
+    if (fmt.wFormatTag != WAVE_FORMAT_PCM ||
+        (fmt.wBitsPerSample != 8 && fmt.wBitsPerSample != 16)) {
+        WAVEFORMATEX pcm{};
+        std::vector<uint8_t> converted;
+        ConvertWavToPcm16(fmt, data, dataLen, pcm, converted);
+        job->fmt = pcm;
+        job->data = std::move(converted);
+    } else {
+        job->fmt = fmt;
+        job->data.assign(data, data + dataLen);
+    }
+    if (volume < 100) {
+        if (job->fmt.wBitsPerSample == 8) {
+            for (uint8_t& sample : job->data) {
+                const int v = 128 + (static_cast<int>(sample) - 128) * volume / 100;
+                sample = static_cast<uint8_t>(std::clamp(v, 0, 255));
+            }
+        } else {
+            for (size_t i = 0; i + 1 < job->data.size(); i += 2) {
+                const int16_t s = static_cast<int16_t>(ReadLe16(job->data.data() + i));
+                const int v = static_cast<int>(s) * volume / 100;
+                const uint16_t out = static_cast<uint16_t>(
+                    static_cast<int16_t>(std::clamp(v, -32768, 32767)));
+                job->data[i] = static_cast<uint8_t>(out & 0xFF);
+                job->data[i + 1] = static_cast<uint8_t>(out >> 8);
+            }
+        }
+    }
+    auto* holder = new std::shared_ptr<WavJob>(job);
+    HANDLE thread = CreateThread(nullptr, 0, WavPlaybackThread, holder,
+                                 CREATE_SUSPENDED, nullptr);
+    if (!thread) {
+        delete holder;
+        return false;
+    }
+    // Publish the job before the worker can run, so the thread always sees the
+    // job as current and StopSoundPlayback can reach it.
+    {
+        std::lock_guard<std::mutex> lock(g_soundMtx);
+        g_soundThread = thread;
+        g_soundJob = job;
+    }
+    if (ResumeThread(thread) == static_cast<DWORD>(-1)) {
+        Wh_Log(L"Could not start the audio playback thread.");
+        {
+            std::lock_guard<std::mutex> lock(g_soundMtx);
+            if (g_soundThread == thread) {
+                g_soundThread = nullptr;
+                g_soundJob.reset();
+            }
+        }
+        TerminateThread(thread, 0);
+        CloseHandle(thread);
+        delete holder;
+        return false;
+    }
+    return true;
+}
+
+bool QuerySoundAliasPath(HKEY root, const std::wstring& subkey, std::wstring& value) {
+    // windhawk.exe can run as a 32-bit process, so the system sound scheme under
+    // HKLM would otherwise be redirected to WOW6432Node. Read the native view
+    // first and fall back to the process view.
+    const REGSAM nativeView = static_cast<REGSAM>(KEY_READ | KEY_WOW64_64KEY);
+    const REGSAM processView = static_cast<REGSAM>(KEY_READ);
+    const REGSAM views[2] = {
+        root == HKEY_LOCAL_MACHINE ? nativeView : processView,
+        processView,
+    };
+    const int viewCount = root == HKEY_LOCAL_MACHINE ? 2 : 1;
+    for (int view = 0; view < viewCount; view++) {
+        HKEY key = nullptr;
+        if (RegOpenKeyExW(root, subkey.c_str(), 0, views[view], &key) != ERROR_SUCCESS) {
+            continue;
+        }
+        DWORD type = 0;
+        DWORD size = 0;
+        bool ok = false;
+        if (RegQueryValueExW(key, nullptr, nullptr, &type, nullptr, &size) == ERROR_SUCCESS &&
+            (type == REG_SZ || type == REG_EXPAND_SZ) && size > sizeof(wchar_t)) {
+            std::wstring buf(size / sizeof(wchar_t), L'\0');
+            if (RegQueryValueExW(key, nullptr, nullptr, &type,
+                                 reinterpret_cast<LPBYTE>(buf.data()), &size) == ERROR_SUCCESS) {
+                buf.resize(wcslen(buf.c_str()));
+                if (type == REG_EXPAND_SZ && !buf.empty()) {
+                    const DWORD need = ExpandEnvironmentStringsW(buf.c_str(), nullptr, 0);
+                    if (need > 0) {
+                        std::wstring expanded(need, L'\0');
+                        if (ExpandEnvironmentStringsW(buf.c_str(), expanded.data(), need) > 0) {
+                            expanded.resize(wcslen(expanded.c_str()));
+                            buf = expanded;
+                        }
+                    }
+                }
+                value = buf;
+                ok = !value.empty();
+            }
+        }
+        RegCloseKey(key);
+        if (ok) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::wstring ResolveSoundAlias(const std::wstring& alias) {
+    const std::wstring rel = L"AppEvents\\Schemes\\Apps\\.Default\\" + alias;
+    const std::wstring hklm =
+        L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppEvents\\Schemes\\Apps\\.Default\\" +
+        alias;
+    const std::pair<HKEY, std::wstring> candidates[] = {
+        {HKEY_CURRENT_USER, rel + L"\\.Current"},
+        {HKEY_CURRENT_USER, rel + L"\\.Default"},
+        {HKEY_LOCAL_MACHINE, hklm + L"\\.Current"},
+        {HKEY_LOCAL_MACHINE, hklm + L"\\.Default"},
+    };
+    for (const auto& candidate : candidates) {
+        std::wstring value;
+        if (!QuerySoundAliasPath(candidate.first, candidate.second, value)) {
+            continue;
+        }
+        const DWORD attrs = GetFileAttributesW(value.c_str());
+        if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+            return value;
+        }
+    }
+    return {};
+}
+
+void PlaySoundSetting(const std::wstring& path, int volume) {
+    if (path.empty()) {
+        return;
+    }
+    StopSoundPlayback();
+    volume = std::clamp(volume, 0, 100);
+    if (volume <= 0) {
+        return;
+    }
+    Wh_Log(L"Playing sound: %s (volume %d)", path.c_str(), volume);
+    const bool isFilePath =
+        path.find(L"\\") != std::wstring::npos || path.find(L":") != std::wstring::npos;
+    std::wstring resolved = path;
+    if (!isFilePath) {
+        resolved = ResolveSoundAlias(path);
+        if (resolved.empty()) {
+            PlaySoundW(path.c_str(), nullptr,
+                       SND_ASYNC | SND_NODEFAULT | SND_ALIAS | SND_SYSTEM);
+            return;
+        }
+    }
+    if (PlayWavWithVolume(resolved, volume)) {
+        return;
+    }
+    Wh_Log(L"Falling back to system-volume playback for: %s", resolved.c_str());
+    PlaySoundW(resolved.c_str(), nullptr,
+               SND_ASYNC | SND_NODEFAULT | SND_FILENAME);
+}
+
 void PlayChargingSound(bool pluggedIn) {
     std::wstring path;
+    int volume = 100;
     {
         std::lock_guard<std::mutex> lock(g_settings.mtx);
         path = pluggedIn ? g_settings.pluggedInSoundPath : g_settings.unpluggedSoundPath;
+        volume = g_settings.soundsVolume;
     }
-
     if (path.empty()) return;
-
-    Wh_Log(L"Playing charging sound: %s", path.c_str());
-    bool isFilePath = path.find(L"\\") != std::wstring::npos || path.find(L":") != std::wstring::npos;
-    DWORD flags = SND_ASYNC | SND_NODEFAULT;
-    if (isFilePath) {
-        PlaySoundW(path.c_str(), nullptr, flags | SND_FILENAME);
-    } else {
-        PlaySoundW(path.c_str(), nullptr, flags | SND_ALIAS | SND_SYSTEM);
-    }
+    PlaySoundSetting(path, volume);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1290,6 +1742,51 @@ RECT MonitorRectAt(POINT pt) {
         return info.rcMonitor;
     }
     return {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+}
+
+RECT PrimaryMonitorRect() {
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    if (GetMonitorInfoW(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), &info)) {
+        return info.rcMonitor;
+    }
+    POINT cursor{};
+    if (!GetCursorPos(&cursor)) {
+        cursor = POINT{0, 0};
+    }
+    return MonitorRectAt(cursor);
+}
+
+enum class MonitorChoice { Cursor, Primary };
+
+MonitorChoice ReadMonitorChoice() {
+    std::wstring mode;
+    {
+        std::lock_guard<std::mutex> lock(g_settings.mtx);
+        mode = g_settings.monitorMode;
+    }
+    for (wchar_t& c : mode) {
+        c = towlower(c);
+    }
+    mode = Trim(mode);
+    return mode == L"primary" ? MonitorChoice::Primary : MonitorChoice::Cursor;
+}
+
+POINT CursorPoint() {
+    POINT pt{};
+    if (!GetCursorPos(&pt)) {
+        const RECT primary = PrimaryMonitorRect();
+        pt = {static_cast<LONG>((primary.left + primary.right) / 2),
+              static_cast<LONG>((primary.top + primary.bottom) / 2)};
+    }
+    return pt;
+}
+
+RECT TargetMonitorRect() {
+    if (ReadMonitorChoice() == MonitorChoice::Primary) {
+        return PrimaryMonitorRect();
+    }
+    return MonitorRectAt(CursorPoint());
 }
 
 // The part of the monitor a card may cover. A taskbar that stays on screen takes
@@ -1664,7 +2161,8 @@ float RoundedRectSdf(float px, float py, const RoundedRect& rect) {
 // the matrix rains characters down the screen in columns. The later ones paint
 // the screen themselves: the aurora washes ribbons across it, the hex grid
 // pulses cells outward, the fill rises like liquid, the sparks throw embers out
-// of the origin and the radar spins a scope over it.
+// of the origin, the radar spins a scope over it, and the ambient overlays lay
+// down soft light without a hard edge.
 enum class RippleEffect {
     Ripple,
     LinearWave,
@@ -1677,6 +2175,10 @@ enum class RippleEffect {
     EnergyFill,
     Sparks,
     Radar,
+    Bloom,
+    Sheen,
+    Caustic,
+    Mica,
 };
 
 RippleEffect ParseRippleEffect(std::wstring text) {
@@ -1694,6 +2196,10 @@ RippleEffect ParseRippleEffect(std::wstring text) {
     if (text == L"energyfill") return RippleEffect::EnergyFill;
     if (text == L"sparks") return RippleEffect::Sparks;
     if (text == L"radar") return RippleEffect::Radar;
+    if (text == L"bloom") return RippleEffect::Bloom;
+    if (text == L"sheen") return RippleEffect::Sheen;
+    if (text == L"caustic") return RippleEffect::Caustic;
+    if (text == L"mica") return RippleEffect::Mica;
     return RippleEffect::Ripple;
 }
 
@@ -1716,30 +2222,29 @@ struct RippleStyle {
     float batteryLevel = 0.6f;
 };
 
-// Anchors are taken on the monitor under the cursor, so the ripple starts where
-// the user is looking. "cursor" follows the pointer instead of an anchor.
-POINT ResolveRippleOrigin(std::wstring origin) {
-    POINT anchor{};
-    if (!GetCursorPos(&anchor)) {
-        const RECT primary = MonitorRectAt(POINT{0, 0});
-        anchor = {primary.left + (primary.right - primary.left) / 2,
-                  primary.top + (primary.bottom - primary.top) / 2};
-    }
+// Anchors are resolved against a specific monitor: fixed anchors use its rect
+// and cursor follows the pointer only while it is on that monitor, otherwise
+// the monitor centre.
+POINT ResolveOriginOnMonitor(std::wstring origin, const RECT& monitor) {
+    POINT cursor{};
+    const bool haveCursor = GetCursorPos(&cursor) != FALSE;
     for (wchar_t& c : origin) {
         c = towlower(c);
     }
     origin = Trim(origin);
-    if (origin == L"cursor") {
-        return anchor;
-    }
-
-    const RECT monitor = MonitorRectAt(anchor);
     const int left = monitor.left;
     const int top = monitor.top;
     const int right = monitor.right - 1;
     const int bottom = monitor.bottom - 1;
     const int cx = (left + right) / 2;
     const int cy = (top + bottom) / 2;
+    if (origin == L"cursor") {
+        if (haveCursor && cursor.x >= monitor.left && cursor.x < monitor.right &&
+            cursor.y >= monitor.top && cursor.y < monitor.bottom) {
+            return cursor;
+        }
+        return {cx, cy};
+    }
 
     if (origin == L"topleft") return {left, top};
     if (origin == L"top") return {cx, top};
@@ -1770,12 +2275,12 @@ class Ripple {
 public:
     void SetStyle(const RippleStyle& style) { style_ = style; }
 
-    bool Prepare(POINT center, float scale, HWND notify) {
+    bool Prepare(POINT center, const RECT& monitorRect, float scale, HWND notify) {
         Stop();
         if (!window_.Hwnd() && !window_.Create()) {
             return false;
         }
-        monitor_ = MonitorRectAt(center);
+        monitor_ = monitorRect;
         const int w = monitor_.right - monitor_.left;
         const int h = monitor_.bottom - monitor_.top;
         if (w <= 0 || h <= 0) {
@@ -1909,6 +2414,35 @@ public:
         radarBlips_.clear();
         radarScope_.Reset();
         radarRadius_ = 0.0f;
+        bloomLut_.clear();
+        bloomDx2_.clear();
+        bloomSigma_ = 0.0f;
+        bloomPeak_ = 0.0f;
+        sheenLut_.clear();
+        sheenDirX_ = 1.0f;
+        sheenDirY_ = 0.0f;
+        sheenSigma_ = 0.0f;
+        sheenPeak_ = 0.0f;
+        sheenMinProj_ = 0.0f;
+        sheenMaxProj_ = 0.0f;
+        causticProfile_.clear();
+        causticDx2_.clear();
+        causticPeak_ = 0.0f;
+        causticRingWidth_ = 0.0f;
+        micaPeak_ = 0.0f;
+        micaAx_ = 0.0f;
+        micaBy_ = 0.0f;
+        micaCx_ = 0.0f;
+        micaDy_ = 0.0f;
+        micaRowCos1_.clear();
+        micaRowSin1_.clear();
+        micaRowCos2_.clear();
+        micaRowSin2_.clear();
+        micaColSin1_.clear();
+        micaColCos1_.clear();
+        micaColSin2_.clear();
+        micaColCos2_.clear();
+        micaInk_.clear();
     }
 
     bool Active() const { return active_; }
@@ -2041,6 +2575,18 @@ private:
             case RippleEffect::Radar:
                 RenderRadar(now);
                 break;
+            case RippleEffect::Bloom:
+                RenderBloom(now);
+                break;
+            case RippleEffect::Sheen:
+                RenderSheen(now);
+                break;
+            case RippleEffect::Caustic:
+                RenderCaustic(now);
+                break;
+            case RippleEffect::Mica:
+                RenderMica(now);
+                break;
             default:
                 RenderRipple(now);
                 break;
@@ -2138,19 +2684,39 @@ private:
             case RippleEffect::Radar:
                 BuildRadarProfile(w, h);
                 break;
+            case RippleEffect::Bloom:
+                BuildBloomProfile(w, h);
+                break;
+            case RippleEffect::Sheen:
+                BuildSheenProfile(w, h);
+                break;
+            case RippleEffect::Caustic:
+                BuildCausticProfile(w, h);
+                break;
+            case RippleEffect::Mica:
+                BuildMicaProfile(w, h);
+                break;
             default:
                 BuildGlowProfile(w, h);
                 break;
         }
         // The cascade, the aurora, the hex grid and the spark burst rewrite the
         // whole monitor every frame, so they run a little under the usual rate:
-        // none of that motion needs 60 of them.
-        frameMs_ = (style_.effect == RippleEffect::Matrix ||
-                    style_.effect == RippleEffect::Aurora ||
-                    style_.effect == RippleEffect::HexGrid ||
-                    style_.effect == RippleEffect::Sparks)
-                       ? kMatrixFrameMs
-                       : kFrameMs;
+        // none of that motion needs 60 of them. The ambient overlays are slower
+        // still.
+        if (style_.effect == RippleEffect::Matrix ||
+            style_.effect == RippleEffect::Aurora ||
+            style_.effect == RippleEffect::HexGrid ||
+            style_.effect == RippleEffect::Sparks) {
+            frameMs_ = kMatrixFrameMs;
+        } else if (style_.effect == RippleEffect::Bloom ||
+                   style_.effect == RippleEffect::Sheen ||
+                   style_.effect == RippleEffect::Caustic ||
+                   style_.effect == RippleEffect::Mica) {
+            frameMs_ = kAmbientFrameMs;
+        } else {
+            frameMs_ = kFrameMs;
+        }
         start_ = NowMs();
         active_ = true;
         Render(start_);
@@ -3246,6 +3812,438 @@ private:
                 row[x] = pixel;
             }
         }
+
+        window_.Present(surface_, monitor_.left, monitor_.top, 255);
+        firstFrame_ = false;
+    }
+
+    // Soft Bloom: a quiet wash of light from the origin, with a Gaussian falloff
+    // wide enough that no outer rim is ever visible. Glass Sheen: a broad,
+    // heavily feathered light band that travels once across the screen, with a
+    // fainter wider companion behind it for a glass reflection feel. Both are
+    // evaluated from a Gaussian lookup table indexed by squared distance, so
+    // the per-pixel pass is only a handful of multiplies.
+    void BuildAmbientLut(std::vector<float>& lut) const {
+        lut.assign(kAmbientLutCount, 0.0f);
+        const float step = kAmbientLutMaxX / static_cast<float>(kAmbientLutCount - 1);
+        for (int i = 0; i < kAmbientLutCount; i++) {
+            lut[i] = expf(-0.5f * static_cast<float>(i) * step);
+        }
+    }
+
+    void BuildBloomProfile(int w, int h) {
+        const float softness =
+            std::clamp(0.28f + style_.strength * 0.015f, 0.28f, 0.85f);
+        bloomSigma_ = std::max(1.0f, maxRadius_ * softness);
+        // Peak alpha scales with strength but stays low so the effect remains an
+        // ambient wash instead of a bright flash.
+        bloomPeak_ = std::min(0.28f, 0.12f + style_.strength * 0.004f);
+        bloomDx2_.assign(static_cast<size_t>(w), 0.0f);
+        for (int x = 0; x < w; x++) {
+            const float dx = static_cast<float>(x) + 0.5f - center_.x;
+            bloomDx2_[x] = dx * dx;
+        }
+        BuildAmbientLut(bloomLut_);
+    }
+
+    void RenderBloom(double now) {
+        const int w = surface_.Width();
+        const int h = surface_.Height();
+        if (w <= 0 || h <= 0 || bloomLut_.size() != kAmbientLutCount ||
+            bloomDx2_.size() != static_cast<size_t>(w)) {
+            return;
+        }
+        const float span = static_cast<float>(SpanMs());
+        const float elapsed = static_cast<float>(now - start_);
+        const float t = Clamp01(elapsed / std::max(1.0f, span));
+        auto ease = [](float x) {
+            x = Clamp01(x);
+            return x * x * (3.0f - 2.0f * x);
+        };
+        const float rise = ease(t / 0.30f);
+        const float fall = 1.0f - ease((t - 0.60f) / 0.40f);
+        const float gain = rise * fall * Clamp01(style_.opacity);
+        const float travel = EaseTravel(style_.curve, t);
+        const float spread = style_.reverse ? 0.85f + 0.30f * travel
+                                            : 0.72f + 0.42f * travel;
+        const float sigma = std::max(1.0f, bloomSigma_ * spread);
+        const float lutScale =
+            static_cast<float>(kAmbientLutCount - 1) / kAmbientLutMaxX /
+            (sigma * sigma);
+        const float peak = gain * bloomPeak_;
+        const uint32_t ink = PackPremultiplied(g_glow.At(t * 0.25f), 1.0f);
+
+        surface_.Clear();
+        if (peak <= 0.0015f) {
+            window_.Present(surface_, monitor_.left, monitor_.top, 255);
+            firstFrame_ = false;
+            return;
+        }
+
+        const float invMaxQ = 1.0f / std::max(1.0f, maxRadius_ * maxRadius_);
+        // Reverse starts as a soft wash from the outer screen area and contracts
+        // toward the origin; the lit region is everything beyond a moving inner
+        // radius, feathered by squared distance so no sqrt is needed.
+        const float innerR = maxRadius_ * 0.55f * (1.0f - travel);
+        const float innerQ = innerR * innerR * invMaxQ;
+        const float bandQ = std::max(innerQ * 0.35f, 0.0001f);
+
+        workers_.ForRows(0, h, [&](int y) {
+            const float dy = static_cast<float>(y) + 0.5f - center_.y;
+            const float dy2 = dy * dy;
+            uint32_t* row = surface_.Row(y);
+            if (!style_.reverse) {
+                for (int x = 0; x < w; x++) {
+                    const float d2 = bloomDx2_[x] + dy2;
+                    const int idx = static_cast<int>(d2 * lutScale);
+                    if (idx >= kAmbientLutCount) {
+                        continue;
+                    }
+                    const float a = bloomLut_[idx] * peak;
+                    const uint32_t alpha =
+                        static_cast<uint32_t>(Clamp01(a) * 255.0f + 0.5f);
+                    if (alpha) {
+                        row[x] = ScalePremultiplied(ink, alpha);
+                    }
+                }
+            } else {
+                for (int x = 0; x < w; x++) {
+                    const float d2 = bloomDx2_[x] + dy2;
+                    const int idx = static_cast<int>(d2 * lutScale);
+                    if (idx >= kAmbientLutCount) {
+                        continue;
+                    }
+                    const float q = d2 * invMaxQ;
+                    const float mx = Clamp01((q - innerQ) / bandQ);
+                    const float mask = mx * mx * (3.0f - 2.0f * mx);
+                    const float a = bloomLut_[idx] * mask * peak;
+                    const uint32_t alpha =
+                        static_cast<uint32_t>(Clamp01(a) * 255.0f + 0.5f);
+                    if (alpha) {
+                        row[x] = ScalePremultiplied(ink, alpha);
+                    }
+                }
+            }
+        }, true, 8);
+
+        window_.Present(surface_, monitor_.left, monitor_.top, 255);
+        firstFrame_ = false;
+    }
+
+    void BuildSheenProfile(int w, int h) {
+        // Direction away from the screen edge nearest the origin. The centre
+        // gets a gentle diagonal from top-left to bottom-right.
+        const bool centered =
+            fabsf(center_.x - static_cast<float>(w) * 0.5f) <=
+                static_cast<float>(w) * 0.04f &&
+            fabsf(center_.y - static_cast<float>(h) * 0.5f) <=
+                static_cast<float>(h) * 0.04f;
+        if (centered) {
+            sheenDirX_ = 0.70710678f;
+            sheenDirY_ = 0.70710678f;
+        } else {
+            const float distLeft = center_.x;
+            const float distRight = static_cast<float>(w) - center_.x;
+            const float distTop = center_.y;
+            const float distBottom = static_cast<float>(h) - center_.y;
+            const float nearest = std::min(
+                std::min(distLeft, distRight), std::min(distTop, distBottom));
+            if (nearest == distLeft) {
+                sheenDirX_ = 1.0f;
+                sheenDirY_ = 0.0f;
+            } else if (nearest == distRight) {
+                sheenDirX_ = -1.0f;
+                sheenDirY_ = 0.0f;
+            } else if (nearest == distTop) {
+                sheenDirX_ = 0.0f;
+                sheenDirY_ = 1.0f;
+            } else {
+                sheenDirX_ = 0.0f;
+                sheenDirY_ = -1.0f;
+            }
+        }
+        sheenSigma_ = std::max(1.0f, (140.0f + style_.strength * 10.0f) * scale_);
+        sheenPeak_ = std::min(0.16f, 0.09f + style_.strength * 0.002f);
+        sheenMinProj_ = 1e9f;
+        sheenMaxProj_ = -1e9f;
+        for (const POINT corner :
+             {POINT{0, 0}, POINT{w, 0}, POINT{0, h}, POINT{w, h}}) {
+            const float p = (static_cast<float>(corner.x) - center_.x) * sheenDirX_ +
+                            (static_cast<float>(corner.y) - center_.y) * sheenDirY_;
+            sheenMinProj_ = std::min(sheenMinProj_, p);
+            sheenMaxProj_ = std::max(sheenMaxProj_, p);
+        }
+        BuildAmbientLut(sheenLut_);
+    }
+
+    void RenderSheen(double now) {
+        const int w = surface_.Width();
+        const int h = surface_.Height();
+        if (w <= 0 || h <= 0 || sheenLut_.size() != kAmbientLutCount) {
+            return;
+        }
+        const float span = static_cast<float>(SpanMs());
+        const float elapsed = static_cast<float>(now - start_);
+        const float t = Clamp01(elapsed / std::max(1.0f, span));
+        auto ease = [](float x) {
+            x = Clamp01(x);
+            return x * x * (3.0f - 2.0f * x);
+        };
+        const float rise = ease(t / 0.15f);
+        const float fall = 1.0f - ease((t - 0.85f) / 0.15f);
+        const float gain = rise * fall * Clamp01(style_.opacity);
+        const float travel = EaseTravel(style_.curve, t);
+
+        const float sigma = std::max(1.0f, sheenSigma_);
+        const float companionSigma = sigma * 1.65f;
+        const float margin = companionSigma * 2.6f;
+        const float startP = sheenMinProj_ - margin;
+        const float endP = sheenMaxProj_ + margin;
+        const float bandCenter = style_.reverse
+                                     ? endP + (startP - endP) * travel
+                                     : startP + (endP - startP) * travel;
+        const float dirSign = style_.reverse ? -1.0f : 1.0f;
+        const float companionCenter = bandCenter - dirSign * sigma * 2.6f;
+        const float invSigmaSq = 1.0f / (sigma * sigma);
+        const float lutScale =
+            static_cast<float>(kAmbientLutCount - 1) / kAmbientLutMaxX * invSigmaSq;
+        const float companionScale =
+            lutScale * (sigma * sigma) / (companionSigma * companionSigma);
+        const float peak = gain * sheenPeak_;
+        const uint32_t ink = PackPremultiplied(g_glow.At(t), 1.0f);
+
+        surface_.Clear();
+        if (peak <= 0.0015f) {
+            window_.Present(surface_, monitor_.left, monitor_.top, 255);
+            firstFrame_ = false;
+            return;
+        }
+
+        workers_.ForRows(0, h, [&](int y) {
+            const float rowBase =
+                (0.5f - center_.x) * sheenDirX_ +
+                (static_cast<float>(y) + 0.5f - center_.y) * sheenDirY_;
+            float proj = rowBase;
+            uint32_t* row = surface_.Row(y);
+            for (int x = 0; x < w; x++) {
+                const float d1 = proj - bandCenter;
+                const int idx1 = static_cast<int>(d1 * d1 * lutScale);
+                const float a1 = idx1 < kAmbientLutCount ? sheenLut_[idx1] : 0.0f;
+                const float d2 = proj - companionCenter;
+                const int idx2 = static_cast<int>(d2 * d2 * companionScale);
+                const float a2 = idx2 < kAmbientLutCount ? sheenLut_[idx2] : 0.0f;
+                const float sum = std::min(1.0f, a1 + a2 * 0.33f);
+                const uint32_t alpha =
+                    static_cast<uint32_t>(Clamp01(sum * peak) * 255.0f + 0.5f);
+                if (alpha) {
+                    row[x] = ScalePremultiplied(ink, alpha);
+                }
+                proj += sheenDirX_;
+            }
+        }, true, 8);
+
+        window_.Present(surface_, monitor_.left, monitor_.top, 255);
+        firstFrame_ = false;
+    }
+
+    // Caustic Ripples: a few soft, overlapping rings of light drift outward from
+    // the origin like sunlight bent through moving water, fading at the centre
+    // and at the screen edge so the pattern wraps without a seam. The radial
+    // profile is a small lookup table rebuilt per frame, so the per-pixel pass
+    // is a squared distance and one table read. Quiet by design: no capture, no
+    // flicker and a low peak alpha.
+    void BuildCausticProfile(int w, int h) {
+        causticPeak_ = std::min(0.18f, 0.10f + style_.strength * 0.002f);
+        causticRingWidth_ =
+            std::clamp(0.07f + style_.strength * 0.0025f, 0.07f, 0.17f);
+        causticDx2_.assign(static_cast<size_t>(w), 0.0f);
+        for (int x = 0; x < w; x++) {
+            const float dx = static_cast<float>(x) + 0.5f - center_.x;
+            causticDx2_[x] = dx * dx;
+        }
+        causticProfile_.assign(kAmbientLutCount, 0.0f);
+    }
+
+    void RenderCaustic(double now) {
+        const int w = surface_.Width();
+        const int h = surface_.Height();
+        if (w <= 0 || h <= 0 || causticProfile_.size() != kAmbientLutCount ||
+            causticDx2_.size() != static_cast<size_t>(w)) {
+            return;
+        }
+        const float span = static_cast<float>(SpanMs());
+        const float elapsed = static_cast<float>(now - start_);
+        const float t = Clamp01(elapsed / std::max(1.0f, span));
+        auto ease = [](float x) {
+            x = Clamp01(x);
+            return x * x * (3.0f - 2.0f * x);
+        };
+        const float rise = ease(t / 0.22f);
+        const float fall = 1.0f - ease((t - 0.60f) / 0.40f);
+        const float gain = rise * fall * Clamp01(style_.opacity);
+        const float travel = EaseTravel(style_.curve, t);
+        const float peak = gain * causticPeak_;
+        const float invWidth = 1.0f / std::max(0.001f, causticRingWidth_);
+
+        surface_.Clear();
+        if (peak <= 0.0015f) {
+            window_.Present(surface_, monitor_.left, monitor_.top, 255);
+            firstFrame_ = false;
+            return;
+        }
+
+        // Three rings share the profile, spaced a third of a period apart. The
+        // sine window sits at zero on both ends of the radial range, so the wrap
+        // has no seam. Positive phase moves the rings outward; Reverse turns
+        // them inward.
+        const float direction = style_.reverse ? -1.0f : 1.0f;
+        for (int i = 0; i < kAmbientLutCount; i++) {
+            const float q =
+                static_cast<float>(i) / static_cast<float>(kAmbientLutCount - 1);
+            float sum = 0.0f;
+            for (int k = 0; k < 3; k++) {
+                const float base =
+                    direction * travel * 0.75f + static_cast<float>(k) / 3.0f;
+                const float centerR = base - floorf(base);
+                const float d = (q - centerR) * invWidth;
+                sum += expf(-0.5f * d * d) * sinf(kPi * centerR);
+            }
+            causticProfile_[i] = std::min(1.0f, sum);
+        }
+        const uint32_t ink = PackPremultiplied(g_glow.At(t * 0.25f), 1.0f);
+        const float invMaxQ = 1.0f / std::max(1.0f, maxRadius_ * maxRadius_);
+        const float lutScale = static_cast<float>(kAmbientLutCount - 1);
+        workers_.ForRows(0, h, [&](int y) {
+            const float dy = static_cast<float>(y) + 0.5f - center_.y;
+            const float dy2 = dy * dy;
+            uint32_t* row = surface_.Row(y);
+            for (int x = 0; x < w; x++) {
+                const float q = (causticDx2_[x] + dy2) * invMaxQ;
+                if (q >= 1.0f) {
+                    continue;
+                }
+                const int idx = static_cast<int>(q * lutScale + 0.5f);
+                if (idx >= kAmbientLutCount) {
+                    continue;
+                }
+                const float a = causticProfile_[idx] * peak;
+                const uint32_t alpha =
+                    static_cast<uint32_t>(Clamp01(a) * 255.0f + 0.5f);
+                if (alpha) {
+                    row[x] = ScalePremultiplied(ink, alpha);
+                }
+            }
+        }, true, 8);
+
+        window_.Present(surface_, monitor_.left, monitor_.top, 255);
+        firstFrame_ = false;
+    }
+
+    // Mica Drift: two slow, broad waves cross the screen in opposite directions
+    // and their sum gathers into drifting pools of soft light. The wave is
+    // separable, so each row and column is built once and the per-pixel pass is
+    // a handful of multiplies with no trig and no sqrt. Like Caustic Ripples it
+    // captures nothing and keeps its peak alpha low.
+    void BuildMicaProfile(int w, int h) {
+        const int safeW = std::max(1, w);
+        const int safeH = std::max(1, h);
+        micaPeak_ = std::min(0.18f, 0.11f + style_.strength * 0.002f);
+        const float broad = 1.0f / (1.0f + style_.strength * 0.025f);
+        constexpr float kTwoPi = 2.0f * kPi;
+        micaAx_ = kTwoPi * 1.15f * broad / static_cast<float>(safeW);
+        micaBy_ = kTwoPi * 0.85f * broad / static_cast<float>(safeH);
+        micaCx_ = kTwoPi * 0.85f * broad / static_cast<float>(safeW);
+        micaDy_ = kTwoPi * 1.25f * broad / static_cast<float>(safeH);
+        micaRowCos1_.assign(static_cast<size_t>(safeH), 0.0f);
+        micaRowSin1_.assign(static_cast<size_t>(safeH), 0.0f);
+        micaRowCos2_.assign(static_cast<size_t>(safeH), 0.0f);
+        micaRowSin2_.assign(static_cast<size_t>(safeH), 0.0f);
+        for (int y = 0; y < safeH; y++) {
+            const float py = static_cast<float>(y) + 0.5f;
+            micaRowCos1_[y] = cosf(micaBy_ * py);
+            micaRowSin1_[y] = sinf(micaBy_ * py);
+            micaRowCos2_[y] = cosf(micaDy_ * py);
+            micaRowSin2_[y] = sinf(micaDy_ * py);
+        }
+        micaColSin1_.assign(static_cast<size_t>(safeW), 0.0f);
+        micaColCos1_.assign(static_cast<size_t>(safeW), 0.0f);
+        micaColSin2_.assign(static_cast<size_t>(safeW), 0.0f);
+        micaColCos2_.assign(static_cast<size_t>(safeW), 0.0f);
+        micaInk_.assign(kAmbientLutCount, 0u);
+    }
+
+    void RenderMica(double now) {
+        const int w = surface_.Width();
+        const int h = surface_.Height();
+        if (w <= 0 || h <= 0 || micaInk_.size() != kAmbientLutCount ||
+            micaRowCos1_.size() != static_cast<size_t>(h) ||
+            micaColCos1_.size() != static_cast<size_t>(w)) {
+            return;
+        }
+        const float span = static_cast<float>(SpanMs());
+        const float elapsed = static_cast<float>(now - start_);
+        const float t = Clamp01(elapsed / std::max(1.0f, span));
+        auto ease = [](float x) {
+            x = Clamp01(x);
+            return x * x * (3.0f - 2.0f * x);
+        };
+        const float rise = ease(t / 0.25f);
+        const float fall = 1.0f - ease((t - 0.65f) / 0.35f);
+        const float gain = rise * fall * Clamp01(style_.opacity);
+        const float travel = EaseTravel(style_.curve, t);
+        const float peak = gain * micaPeak_;
+        const float direction = style_.reverse ? -1.0f : 1.0f;
+
+        surface_.Clear();
+        if (peak <= 0.0015f) {
+            window_.Present(surface_, monitor_.left, monitor_.top, 255);
+            firstFrame_ = false;
+            return;
+        }
+
+        // The two waves run against each other so the pools keep changing shape
+        // instead of sliding as one sheet.
+        const float phase1 = direction * travel * 1.9f;
+        const float phase2 = direction * travel * 1.35f + 0.9f;
+        for (int x = 0; x < w; x++) {
+            const float px = static_cast<float>(x) + 0.5f;
+            const float a1 = micaAx_ * px + phase1;
+            const float a2 = micaCx_ * px + phase2;
+            micaColSin1_[x] = sinf(a1);
+            micaColCos1_[x] = cosf(a1);
+            micaColSin2_[x] = sinf(a2);
+            micaColCos2_[x] = cosf(a2);
+        }
+        // One rolling tint for the pools: a flat colour looks the same at every
+        // entry, while rainbow drifts across the screen and over time.
+        for (int i = 0; i < kAmbientLutCount; i++) {
+            const float q =
+                static_cast<float>(i) / static_cast<float>(kAmbientLutCount - 1);
+            micaInk_[i] = PackPremultiplied(g_glow.At(t * 0.20f + q * 0.22f), 1.0f);
+        }
+        const float lutScale = static_cast<float>(kAmbientLutCount - 1);
+        workers_.ForRows(0, h, [&](int y) {
+            const float rc1 = micaRowCos1_[y];
+            const float rs1 = micaRowSin1_[y];
+            const float rc2 = micaRowCos2_[y];
+            const float rs2 = micaRowSin2_[y];
+            uint32_t* row = surface_.Row(y);
+            for (int x = 0; x < w; x++) {
+                const float w1 = micaColSin1_[x] * rc1 + micaColCos1_[x] * rs1;
+                const float w2 = micaColSin2_[x] * rc2 - micaColCos2_[x] * rs2;
+                const float v = 0.5f + 0.5f * (0.62f * w1 + 0.38f * w2);
+                const float c = Clamp01(v);
+                const float pool = c * c * (3.0f - 2.0f * c);
+                const uint32_t alpha =
+                    static_cast<uint32_t>(Clamp01(pool * pool * peak) * 255.0f + 0.5f);
+                if (!alpha) {
+                    continue;
+                }
+                const int idx = std::min(
+                    static_cast<int>(pool * lutScale + 0.5f), kAmbientLutCount - 1);
+                row[x] = ScalePremultiplied(micaInk_[idx], alpha);
+            }
+        }, true, 8);
 
         window_.Present(surface_, monitor_.left, monitor_.top, 255);
         firstFrame_ = false;
@@ -4715,6 +5713,44 @@ private:
     float radarRadius_ = 0.0f;
     int radarLeft_ = 0;
     int radarTop_ = 0;
+    // Soft Bloom and Glass Sheen: the Gaussian lookup tables and the profile
+    // constants their single per-pixel passes read.
+    static constexpr int kAmbientLutCount = 1024;
+    static constexpr float kAmbientLutMaxX = 16.0f;
+    std::vector<float> bloomLut_;
+    std::vector<float> bloomDx2_;
+    float bloomSigma_ = 0.0f;
+    float bloomPeak_ = 0.0f;
+    std::vector<float> sheenLut_;
+    float sheenDirX_ = 1.0f;
+    float sheenDirY_ = 0.0f;
+    float sheenSigma_ = 0.0f;
+    float sheenPeak_ = 0.0f;
+    float sheenMinProj_ = 0.0f;
+    float sheenMaxProj_ = 0.0f;
+    // Caustic Ripples: the soft ring alpha profile rebuilt per frame, the
+    // squared horizontal distance of every column from the origin, and the
+    // profile's peak and ring width.
+    std::vector<float> causticProfile_;
+    std::vector<float> causticDx2_;
+    float causticPeak_ = 0.0f;
+    float causticRingWidth_ = 0.0f;
+    // Mica Drift: the wave frequencies, the row and column terms, the rolling
+    // tint table and the peak alpha.
+    float micaPeak_ = 0.0f;
+    float micaAx_ = 0.0f;
+    float micaBy_ = 0.0f;
+    float micaCx_ = 0.0f;
+    float micaDy_ = 0.0f;
+    std::vector<float> micaRowCos1_;
+    std::vector<float> micaRowSin1_;
+    std::vector<float> micaRowCos2_;
+    std::vector<float> micaRowSin2_;
+    std::vector<float> micaColSin1_;
+    std::vector<float> micaColCos1_;
+    std::vector<float> micaColSin2_;
+    std::vector<float> micaColCos2_;
+    std::vector<uint32_t> micaInk_;
     int drawnFirst_ = 0;
     int drawnLast_ = 0;
     int drawnX0_ = 0;
@@ -4756,6 +5792,12 @@ struct OverlayStyle {
     int durationMs = 4000;
     int opacity = 100;
     int fontPx = 20;
+    // Alert cards replace the header line and can force the event palette, and
+    // every card carries the monitor rect it was resolved against.
+    std::wstring captionOverride;
+    bool accentOverride = false;
+    GlowPalette accent;
+    RECT monitorRect{};
 };
 
 bool KeyIs(const std::wstring& value, PCWSTR key) {
@@ -4796,6 +5838,11 @@ struct BatteryStateInfo {
     ULONG defaultAlert1;
     ULONG defaultAlert2;
 };
+
+bool IsLowBattery(const ChargingStats& stats) {
+    return !stats.onAc && stats.percent >= 0 &&
+           stats.percent <= g_lowBatteryThreshold.load();
+}
 
 ChargingStats ReadChargingStats() {
     ChargingStats stats;
@@ -4899,8 +5946,16 @@ std::wstring ReserveDetailLine(const ChargingStats& stats) {
 // The flat accent used by the bits that cannot take a gradient, such as the
 // panel tint and the glyph. When the card follows a gradient ripple its shapes
 // sample that gradient directly instead of using this sample.
-Color ResolveOverlayAccent(const std::wstring& key,
-                           const std::wstring& custom) {
+bool OverlayStyleRainbow(const OverlayStyle& style) {
+    return style.accentOverride ? style.accent.rainbow : style.rainbow;
+}
+
+Color ResolveOverlayAccent(const OverlayStyle& style) {
+    if (style.accentOverride) {
+        return style.accent.At(0.0f);
+    }
+    const std::wstring& key = style.color;
+    const std::wstring& custom = style.customColor;
     if (key.empty() || KeyIs(key, L"ripple")) {
         // For a gradient this is the start of the cycle, which keeps the tint
         // of the panel and the glyph on the cool side instead of a random hue.
@@ -5556,6 +6611,13 @@ struct OverlayTheme {
 };
 
 bool IsLightTheme() {
+    const int mode = g_themeMode.load();
+    if (mode == 1) {
+        return false;
+    }
+    if (mode == 2) {
+        return true;
+    }
     DWORD value = 0;
     DWORD size = sizeof(value);
     if (RegGetValueW(HKEY_CURRENT_USER,
@@ -5613,9 +6675,14 @@ public:
         // the card over there, still carrying this monitor's scale and the
         // blurred backdrop taken from its old spot.
         const POINT previousAnchor = anchor_;
+        const RECT monitorRect =
+            (style_.monitorRect.right > style_.monitorRect.left &&
+             style_.monitorRect.bottom > style_.monitorRect.top)
+                ? style_.monitorRect
+                : TargetMonitorRect();
         anchor_ = KeyIs(style_.position, L"ripple")
                       ? rippleOrigin
-                      : ResolveRippleOrigin(style_.position);
+                      : ResolveOriginOnMonitor(style_.position, monitorRect);
         const bool wasVisible = visible_;
         // A second event can land while the card is still up. If the card moved,
         // the backdrop taken for the old spot no longer matches the desktop
@@ -6013,15 +7080,24 @@ private:
         }
         surface_.CopyFrom(base_);
         const float fillW = barW_ * barLevel_ * Clamp01(progress);
-        if (fillW <= 0.5f) {
-            return;
+        if (fillW > 0.5f) {
+            GlowPalette gradient = MakeRainbowPalette();
+            FillRounded(surface_,
+                        MakeRect(barX_, barY_, barX_ + fillW, barY_ + barH_,
+                                 barH_ * 0.5f),
+                        barTopColor_, 0.95f, barColor_, 0.95f, 0.0f,
+                        barSweep_ ? &gradient : nullptr);
         }
-        GlowPalette gradient = MakeRainbowPalette();
-        FillRounded(surface_,
-                    MakeRect(barX_, barY_, barX_ + fillW, barY_ + barH_,
-                             barH_ * 0.5f),
-                    barTopColor_, 0.95f, barColor_, 0.95f, 0.0f,
-                    barSweep_ ? &gradient : nullptr);
+        if (thumbRadius_ > 0.0f) {
+            // The slider thumb rides the head of the fill and is drawn even at
+            // an empty level, where it marks the start of the track.
+            const float cx = barX_ + fillW;
+            const float cy = barY_ + barH_ * 0.5f;
+            DrawDisc(surface_, cx, cy, thumbRadius_ * 1.6f, thumbColor_, 0.12f);
+            DrawDisc(surface_, cx, cy, thumbRadius_, thumbColor_, 0.98f);
+            DrawDisc(surface_, cx, cy, thumbRadius_ * 0.66f, thumbInner_, 0.94f);
+            DrawDisc(surface_, cx, cy, thumbRadius_ * 0.38f, thumbColor_, 0.98f);
+        }
     }
 
     // Ticker Strip: the status line slides through its own window, which is how
@@ -6093,15 +7169,24 @@ private:
     bool Refresh() {
         ringReady_ = false;
         barReady_ = false;
+        thumbRadius_ = 0.0f;
         segmented_ = false;
         gauge_ = false;
         ticker_ = false;
+        springy_ = false;
+        hud_ = false;
+        rainbow_ = false;
+        wantsBackdrop_ = true;
         const ChargingStats stats = ReadChargingStats();
         const std::wstring title =
             stats.percent >= 0 ? std::to_wstring(stats.percent) + L"%"
                                : (stats.onAc ? L"AC" : L"--");
+        // An alert card always shows its caption; the Details switch only
+        // controls the regular status line.
         const std::wstring detail =
-            style_.details ? BuildDetailLine(stats) : std::wstring();
+            !style_.captionOverride.empty()
+                ? style_.captionOverride
+                : (style_.details ? BuildDetailLine(stats) : std::wstring());
 
         scale_ = DpiScaleAt(anchor_);
         const bool galaxy = KeyIs(style_.theme, L"galaxy");
@@ -6110,25 +7195,43 @@ private:
         const bool dots = KeyIs(style_.theme, L"dots");
         const bool gauge = KeyIs(style_.theme, L"gauge");
         const bool ticker = KeyIs(style_.theme, L"ticker");
+        const bool banner = KeyIs(style_.theme, L"banner");
+        const bool inlineCard = KeyIs(style_.theme, L"inline");
+        const bool meter = KeyIs(style_.theme, L"meter");
+        const bool slider = KeyIs(style_.theme, L"slider");
         springy_ = KeyIs(style_.theme, L"pineapple");
         // The Galaxy and PineApple cards are system HUDs, so they fade and scale
         // in instead of sliding like the Fluent cards. The capsule and the dot
         // slab join them, and the dial sets its own spring below.
         hud_ = KeyIs(style_.theme, L"osd") || galaxy;
         // A theme that paints the whole surface wants the blurred desktop behind
-        // it; one that is only its own shape would waste the capture.
-        wantsBackdrop_ = !KeyIs(style_.theme, L"osd") && !halo && !dots && !gauge;
+        // it; one that is only its own shape would waste the capture. The inline
+        // status line is bare text too, so it skips the capture as well.
+        wantsBackdrop_ = !KeyIs(style_.theme, L"osd") && !halo && !dots && !gauge &&
+                         !inlineCard;
+        if (banner) {
+            return RefreshBanner(stats, title, detail);
+        }
+        if (inlineCard) {
+            return RefreshInline(stats, title, detail);
+        }
+        if (meter) {
+            return RefreshMeter(stats, title, detail);
+        }
+        if (slider) {
+            return RefreshSlider(stats, title, detail);
+        }
         if (halo) {
             return RefreshHalo(stats, title, detail);
         }
         if (gauge) {
-            return RefreshGauge(stats, title);
+            return RefreshGauge(stats, title, detail);
         }
         if (capsule) {
             return RefreshCapsule(stats, title, detail);
         }
         if (dots) {
-            return RefreshDots(stats, title);
+            return RefreshDots(stats, title, detail);
         }
         if (ticker) {
             return RefreshTicker(stats, title, detail);
@@ -6143,7 +7246,7 @@ private:
             return RefreshPineAppleDesktop(stats, title, detail);
         }
         if (KeyIs(style_.theme, L"icons")) {
-            return RefreshFluentTiny(stats, title);
+            return RefreshFluentTiny(stats, title, detail);
         }
         return RefreshFluent(stats, title, detail, KeyIs(style_.theme, L"minimal"));
     }
@@ -6175,7 +7278,8 @@ private:
 
         SIZE titleSize{};
         SIZE detailSize{};
-        const bool showDetail = !minimal && !detail.empty();
+        const bool showDetail =
+            !detail.empty() && (!minimal || !style_.captionOverride.empty());
         HDC measure = CreateCompatibleDC(nullptr);
         if (measure) {
             HGDIOBJ previous = SelectObject(measure, titleFont);
@@ -6252,9 +7356,9 @@ private:
         }
 
         const Color accent =
-            ResolveOverlayAccent(style_.color, style_.customColor);
+            ResolveOverlayAccent(style_);
         const GlowPalette gradient = MakeRainbowPalette();
-        const GlowPalette* sweep = style_.rainbow ? &gradient : nullptr;
+        const GlowPalette* sweep = OverlayStyleRainbow(style_) ? &gradient : nullptr;
         const OverlayTheme theme = MakeOverlayTheme();
         const RoundedRect card = MakeRect(static_cast<float>(shadow),
                                           static_cast<float>(shadow),
@@ -6336,7 +7440,7 @@ private:
             // The low battery warning keeps its red even when the wave is a
             // gradient, so the shape stops sampling the palette in that case.
             const GlowPalette* barSweep = sweep;
-            if (!stats.onAc && stats.percent <= 20) {
+            if (IsLowBattery(stats)) {
                 bar = Mix(Rgb(232, 84, 66), accent, 0.2f);
                 barSweep = nullptr;
             }
@@ -6392,10 +7496,12 @@ private:
     // Fluent (Tiny): the minimal badge, with the battery drawn from the Segoe
     // Fluent Icons font instead of by hand, so it is the icon the system itself
     // uses. It sits bare, without the tinted tile, and keeps the level bar.
-    bool RefreshFluentTiny(const ChargingStats& stats, const std::wstring& title) {
+    bool RefreshFluentTiny(const ChargingStats& stats, const std::wstring& title,
+                           const std::wstring& detail) {
         const float s = scale_;
         const int basePx = std::clamp(style_.fontPx, 8, 64);
         const int titlePx = std::max(12, static_cast<int>(basePx * 1.05f * s + 0.5f));
+        const int detailPx = std::max(9, static_cast<int>(basePx * 0.62f * s + 0.5f));
         const wchar_t* face = CardIconFace();
         const wchar_t glyphChar = CardBatteryGlyph(stats);
 
@@ -6404,7 +7510,14 @@ private:
             OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
             DEFAULT_PITCH | FF_DONTCARE,
             IsWindows11() ? L"Segoe UI Variable Display" : L"Segoe UI");
-        if (!titleFont) {
+        HFONT detailFont = CreateFontW(
+            -detailPx, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+            OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+            DEFAULT_PITCH | FF_DONTCARE,
+            IsWindows11() ? L"Segoe UI Variable Text" : L"Segoe UI");
+        if (!titleFont || !detailFont) {
+            if (titleFont) DeleteObject(titleFont);
+            if (detailFont) DeleteObject(detailFont);
             return false;
         }
 
@@ -6417,13 +7530,20 @@ private:
         const bool showBar = stats.percent >= 0;
 
         SIZE titleSize{};
+        SIZE detailSize{};
         SIZE ink{};
+        const bool showDetail = !style_.captionOverride.empty() && !detail.empty();
         HFONT iconFont = face ? MakeIconFont(face, iconBox) : nullptr;
         HDC measure = CreateCompatibleDC(nullptr);
         if (measure) {
             HGDIOBJ previous = SelectObject(measure, titleFont);
             GetTextExtentPoint32W(measure, title.c_str(), static_cast<int>(title.size()),
                                   &titleSize);
+            if (showDetail) {
+                SelectObject(measure, detailFont);
+                GetTextExtentPoint32W(measure, detail.c_str(),
+                                      static_cast<int>(detail.size()), &detailSize);
+            }
             // The ink sits inside a much larger em box, so the font is measured
             // and resized once instead of guessed at from the box it goes in.
             if (iconFont) {
@@ -6451,9 +7571,14 @@ private:
             DeleteDC(measure);
         }
 
-        const int textW = std::max(static_cast<int>(titleSize.cx),
-                                   showBar ? minTextW : 0);
+        const int lineGap = std::max(1, static_cast<int>(3.0f * s + 0.5f));
+        const int textW = std::max({static_cast<int>(titleSize.cx),
+                                    static_cast<int>(showDetail ? detailSize.cx : 0),
+                                    showBar ? minTextW : 0});
         int textH = static_cast<int>(titleSize.cy);
+        if (showDetail) {
+            textH += lineGap + static_cast<int>(detailSize.cy);
+        }
         if (showBar) {
             textH += barGap + barH;
         }
@@ -6465,6 +7590,7 @@ private:
                 DeleteObject(iconFont);
             }
             DeleteObject(titleFont);
+            DeleteObject(detailFont);
             return false;
         }
 
@@ -6478,13 +7604,14 @@ private:
                 DeleteObject(iconFont);
             }
             DeleteObject(titleFont);
+            DeleteObject(detailFont);
             return false;
         }
 
         const Color accent =
-            ResolveOverlayAccent(style_.color, style_.customColor);
+            ResolveOverlayAccent(style_);
         const GlowPalette gradient = MakeRainbowPalette();
-        const GlowPalette* sweep = style_.rainbow ? &gradient : nullptr;
+        const GlowPalette* sweep = OverlayStyleRainbow(style_) ? &gradient : nullptr;
         const OverlayTheme theme = MakeOverlayTheme();
         const RoundedRect card = MakeRect(static_cast<float>(shadow),
                                           static_cast<float>(shadow),
@@ -6542,8 +7669,21 @@ private:
         SelectObject(dc, previous);
         CompositeText(theme.title);
 
+        if (showDetail) {
+            mask_.Clear();
+            previous = SelectObject(dc, detailFont);
+            TextOutW(dc, textLeft, textTop + static_cast<int>(titleSize.cy) + lineGap,
+                     detail.c_str(), static_cast<int>(detail.size()));
+            GdiFlush();
+            SelectObject(dc, previous);
+            CompositeText(theme.detail);
+        }
+
         if (showBar) {
-            const int barTop = textTop + static_cast<int>(titleSize.cy) + barGap;
+            const int barTop = textTop + static_cast<int>(titleSize.cy) +
+                               (showDetail ? lineGap + static_cast<int>(detailSize.cy)
+                                           : 0) +
+                               barGap;
             const float barRight = static_cast<float>(textLeft + textW);
             FillRounded(surface_,
                         MakeRect(static_cast<float>(textLeft), static_cast<float>(barTop),
@@ -6551,7 +7691,7 @@ private:
                         theme.track, 0.13f, theme.track, 0.09f, 0.0f);
             Color bar = theme.light ? Mix(accent, Rgb(16, 16, 18), 0.14f) : accent;
             const GlowPalette* barSweep = sweep;
-            if (!stats.onAc && stats.percent <= 20) {
+            if (IsLowBattery(stats)) {
                 bar = Mix(Rgb(232, 84, 66), accent, 0.2f);
                 barSweep = nullptr;
             }
@@ -6575,6 +7715,979 @@ private:
             DeleteObject(iconFont);
         }
         DeleteObject(titleFont);
+        DeleteObject(detailFont);
+
+        return PlaceOnScreen(width, height);
+    }
+
+    // Fluent Banner (Notification): the Windows 11 notification card. A rounded
+    // icon tile sits beside the header, the percentage and a reserved status line,
+    // and a slim accent bar runs across the bottom. Accent only tints the glyph
+    // and the bar.
+    static std::wstring BannerHeader(const ChargingStats& stats) {
+        if (!stats.onAc) {
+            return L"On Battery";
+        }
+        if (stats.percent >= 100) {
+            return L"Fully Charged";
+        }
+        if (stats.noBattery || stats.percent < 0 || !stats.charging) {
+            return L"Plugged In";
+        }
+        return L"Charging";
+    }
+
+    bool RefreshBanner(const ChargingStats& stats, const std::wstring& title,
+                       const std::wstring& detail) {
+        springy_ = false;
+        hud_ = false;
+        wantsBackdrop_ = true;
+
+        const float s = scale_;
+        const int basePx = std::clamp(style_.fontPx, 8, 64);
+        const int headerPx = std::max(10, static_cast<int>(basePx * 0.66f * s + 0.5f));
+        const int pctPx = std::max(13, static_cast<int>(basePx * 1.40f * s + 0.5f));
+        const int detailPx = std::max(9, static_cast<int>(basePx * 0.60f * s + 0.5f));
+        const bool windows11 = IsWindows11();
+        const wchar_t* display = windows11 ? L"Segoe UI Variable Display" : L"Segoe UI";
+        const wchar_t* textFace = windows11 ? L"Segoe UI Variable Text" : L"Segoe UI";
+
+        HFONT headerFont =
+            CreateFontW(-headerPx, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, textFace);
+        HFONT pctFont =
+            CreateFontW(-pctPx, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, display);
+        HFONT detailFont =
+            CreateFontW(-detailPx, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, textFace);
+        if (!headerFont || !pctFont || !detailFont) {
+            if (headerFont) DeleteObject(headerFont);
+            if (pctFont) DeleteObject(pctFont);
+            if (detailFont) DeleteObject(detailFont);
+            return false;
+        }
+
+        const std::wstring header = BannerHeader(stats);
+        const bool showDetail = !detail.empty();
+
+        const int pad = std::max(9, static_cast<int>(14.0f * s + 0.5f));
+        const int tile = std::max(24, static_cast<int>(40.0f * s + 0.5f));
+        const int gap = std::max(6, static_cast<int>(14.0f * s + 0.5f));
+        const int lineGap = std::max(1, static_cast<int>(2.0f * s + 0.5f));
+        const int barGap = std::max(5, static_cast<int>(10.0f * s + 0.5f));
+        const int barH = std::max(2, static_cast<int>(3.0f * s + 0.5f));
+        const int minTextW = std::max(60, static_cast<int>(124.0f * s + 0.5f));
+        const bool showBar = stats.percent >= 0;
+
+        const wchar_t* iconFace = CardIconFace();
+        const wchar_t glyphChar = CardBatteryGlyph(stats);
+        HFONT iconFont = iconFace ? MakeIconFont(iconFace, tile) : nullptr;
+
+        SIZE headerSize{};
+        SIZE pctSize{};
+        SIZE detailSize{};
+        SIZE ink{};
+        HDC measure = CreateCompatibleDC(nullptr);
+        if (measure) {
+            HGDIOBJ previous = SelectObject(measure, headerFont);
+            GetTextExtentPoint32W(measure, header.c_str(),
+                                  static_cast<int>(header.size()), &headerSize);
+            SelectObject(measure, pctFont);
+            GetTextExtentPoint32W(measure, title.c_str(),
+                                  static_cast<int>(title.size()), &pctSize);
+            if (showDetail) {
+                SelectObject(measure, detailFont);
+                GetTextExtentPoint32W(measure, detail.c_str(),
+                                      static_cast<int>(detail.size()), &detailSize);
+                // Sized for the widest line this state can reach, so a late
+                // estimate or wattage reading never resizes the card.
+                SIZE reserved{};
+                const std::wstring reserve = ReserveDetailLine(stats);
+                GetTextExtentPoint32W(measure, reserve.c_str(),
+                                      static_cast<int>(reserve.size()), &reserved);
+                detailSize.cx = std::max(detailSize.cx, reserved.cx);
+            }
+            if (iconFont) {
+                SelectObject(measure, iconFont);
+                GetTextExtentPoint32W(measure, &glyphChar, 1, &ink);
+                if (ink.cx > 0 && ink.cy > 0) {
+                    const float glyphBox = static_cast<float>(tile) * 0.64f;
+                    const float fitX = glyphBox / static_cast<float>(ink.cx);
+                    const float fitY = glyphBox / static_cast<float>(ink.cy);
+                    const int fitted = std::max(
+                        8, static_cast<int>(tile * std::min(fitX, fitY) + 0.5f));
+                    if (fitted != tile) {
+                        HFONT resized = MakeIconFont(iconFace, fitted);
+                        if (resized) {
+                            SelectObject(measure, resized);
+                            DeleteObject(iconFont);
+                            iconFont = resized;
+                            GetTextExtentPoint32W(measure, &glyphChar, 1, &ink);
+                        }
+                    }
+                }
+            }
+            SelectObject(measure, previous);
+            DeleteDC(measure);
+        }
+
+        const int textW = std::max({static_cast<int>(headerSize.cx),
+                                    static_cast<int>(pctSize.cx),
+                                    static_cast<int>(detailSize.cx), minTextW});
+        int textH = static_cast<int>(headerSize.cy) + lineGap +
+                    static_cast<int>(pctSize.cy);
+        if (showDetail) {
+            textH += lineGap + static_cast<int>(detailSize.cy);
+        }
+
+        const int contentH = std::max(textH, tile);
+        const int cardW = pad * 2 + tile + gap + textW;
+        const int cardH = pad * 2 + contentH + (showBar ? barGap + barH : 0);
+        if (cardW <= 0 || cardH <= 0 || cardW > 4000 || cardH > 2000) {
+            if (iconFont) DeleteObject(iconFont);
+            DeleteObject(headerFont);
+            DeleteObject(pctFont);
+            DeleteObject(detailFont);
+            return false;
+        }
+
+        // The surface carries the drop shadow too, so it is larger than the card.
+        const float sigma = 8.0f * s;
+        const int shadow = static_cast<int>(ceilf(sigma * 3.0f));
+        const int width = cardW + shadow * 2;
+        const int height = cardH + shadow * 2;
+        if (!surface_.Resize(width, height) || !mask_.Resize(width, height) ||
+            !base_.Resize(width, height)) {
+            if (iconFont) DeleteObject(iconFont);
+            DeleteObject(headerFont);
+            DeleteObject(pctFont);
+            DeleteObject(detailFont);
+            return false;
+        }
+
+        const Color accent = ResolveOverlayAccent(style_);
+        const bool low = IsLowBattery(stats);
+        const Color level = low ? Mix(Rgb(232, 84, 66), accent, 0.2f) : accent;
+        const GlowPalette gradient = MakeRainbowPalette();
+        const GlowPalette* sweep =
+            OverlayStyleRainbow(style_) && !low ? &gradient : nullptr;
+        const OverlayTheme theme = MakeOverlayTheme();
+        const RoundedRect card =
+            MakeRect(static_cast<float>(shadow), static_cast<float>(shadow),
+                     static_cast<float>(shadow + cardW),
+                     static_cast<float>(shadow + cardH),
+                     std::max(6.0f, 8.0f * s));
+        surface_.Clear();
+        CastShadow(surface_, card, sigma, 4.0f * s, theme.shadowAlpha);
+
+        const float hairline = std::max(1.0f, s);
+        StrokeRounded(surface_, card, hairline, theme.hairline, theme.hairlineTop,
+                      theme.hairline, theme.hairlineBottom);
+        const RoundedRect panel =
+            MakeRect(card.x0 + hairline, card.y0 + hairline, card.x1 - hairline,
+                     card.y1 - hairline, std::max(5.0f, card.radius - hairline));
+        FillGlass(surface_, panel, backdrop_, theme.panelTop,
+                  theme.panelAlpha * 0.86f, accent, theme.tintTop);
+        FillRounded(surface_, panel, Mix(theme.panelTop, accent, theme.tintTop),
+                    0.34f, Mix(theme.panelBottom, accent, theme.tintBottom), 0.34f,
+                    0.012f);
+
+        // The icon tile stays neutral so the accent is only on the glyph and bar.
+        const float tileX = static_cast<float>(shadow + pad);
+        const float tileY =
+            static_cast<float>(shadow + pad) +
+            (static_cast<float>(contentH) - static_cast<float>(tile)) * 0.5f;
+        FillRounded(surface_,
+                    MakeRect(tileX, tileY, tileX + tile, tileY + tile,
+                             std::max(4.0f, 8.0f * s)),
+                    theme.track, theme.light ? 0.06f : 0.09f, theme.track,
+                    theme.light ? 0.035f : 0.055f, 0.0f);
+
+        HDC dc = mask_.Dc();
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+
+        if (iconFont) {
+            mask_.Clear();
+            const float glyphX = tileX + static_cast<float>(tile - ink.cx) * 0.5f;
+            const float glyphY = tileY + static_cast<float>(tile - ink.cy) * 0.5f;
+            HGDIOBJ previous = SelectObject(dc, iconFont);
+            TextOutW(dc, static_cast<int>(glyphX + 0.5f),
+                     static_cast<int>(glyphY + 0.5f), &glyphChar, 1);
+            GdiFlush();
+            SelectObject(dc, previous);
+            CompositeText(Color{level.r, level.g, level.b, 0.96f});
+        } else {
+            // No icon font on this machine, so the hand drawn glyph stands in.
+            const float glyphW = static_cast<float>(tile) * 0.64f;
+            const float glyphH = static_cast<float>(tile) * 0.32f;
+            DrawBatteryGlyph(surface_, tileX + (tile - glyphW) * 0.5f,
+                             tileY + (tile - glyphH) * 0.5f, glyphW, glyphH,
+                             stats.percent, level, 0.96f);
+        }
+
+        const int textLeft = shadow + pad + tile + gap;
+        const int textTop = shadow + pad + (contentH - textH) / 2;
+
+        mask_.Clear();
+        HGDIOBJ previous = SelectObject(dc, headerFont);
+        TextOutW(dc, textLeft, textTop, header.c_str(),
+                 static_cast<int>(header.size()));
+        GdiFlush();
+        SelectObject(dc, previous);
+        CompositeText(theme.title);
+
+        const int pctTop = textTop + static_cast<int>(headerSize.cy) + lineGap;
+        mask_.Clear();
+        previous = SelectObject(dc, pctFont);
+        TextOutW(dc, textLeft, pctTop, title.c_str(),
+                 static_cast<int>(title.size()));
+        GdiFlush();
+        SelectObject(dc, previous);
+        CompositeText(theme.title);
+
+        if (showDetail) {
+            const int detailTop = pctTop + static_cast<int>(pctSize.cy) + lineGap;
+            mask_.Clear();
+            previous = SelectObject(dc, detailFont);
+            TextOutW(dc, textLeft, detailTop, detail.c_str(),
+                     static_cast<int>(detail.size()));
+            GdiFlush();
+            SelectObject(dc, previous);
+            CompositeText(theme.detail);
+        }
+
+        if (showBar) {
+            const float barX = static_cast<float>(shadow + pad);
+            const float barY =
+                static_cast<float>(shadow + pad + contentH + barGap);
+            const float barW = static_cast<float>(cardW - pad * 2);
+            FillRounded(surface_,
+                        MakeRect(barX, barY, barX + barW, barY + barH,
+                                 static_cast<float>(barH) * 0.5f),
+                        theme.track, 0.13f, theme.track, 0.09f, 0.0f);
+            Color bar = theme.light ? Mix(accent, Rgb(16, 16, 18), 0.14f) : accent;
+            // The low battery warning keeps its red even when the wave is a
+            // gradient, so the shape stops sampling the palette in that case.
+            const GlowPalette* barSweep = sweep;
+            if (low) {
+                bar = Mix(Rgb(232, 84, 66), accent, 0.2f);
+                barSweep = nullptr;
+            }
+            barReady_ = true;
+            barX_ = barX;
+            barY_ = barY;
+            barW_ = barW;
+            barH_ = static_cast<float>(barH);
+            barLevel_ = Clamp01(stats.percent / 100.0f);
+            barTopColor_ = theme.light ? bar : Mix(bar, Rgb(255, 255, 255), 0.15f);
+            barColor_ = bar;
+            barSweep_ = barSweep != nullptr;
+        }
+
+        if (barReady_) {
+            base_.CopyFrom(surface_);
+            RenderBarFill(BarProgress(NowMs()));
+        }
+
+        if (iconFont) DeleteObject(iconFont);
+        DeleteObject(headerFont);
+        DeleteObject(pctFont);
+        DeleteObject(detailFont);
+
+        return PlaceOnScreen(width, height);
+    }
+
+    // Fluent Meter (Level Card): a Windows Settings-style level card. The
+    // header and percentage share the top row, one prominent rounded meter
+    // fills the width below, and the status line sits underneath. Accent only
+    // tints the meter, which turns red below 20% while on battery.
+    bool RefreshMeter(const ChargingStats& stats, const std::wstring& title,
+                      const std::wstring& detail) {
+        springy_ = false;
+        hud_ = false;
+        wantsBackdrop_ = true;
+
+        const float s = scale_;
+        const int basePx = std::clamp(style_.fontPx, 8, 64);
+        const int headerPx = std::max(10, static_cast<int>(basePx * 0.66f * s + 0.5f));
+        const int pctPx = std::max(13, static_cast<int>(basePx * 1.25f * s + 0.5f));
+        const int detailPx = std::max(9, static_cast<int>(basePx * 0.62f * s + 0.5f));
+        const bool windows11 = IsWindows11();
+        const wchar_t* display = windows11 ? L"Segoe UI Variable Display" : L"Segoe UI";
+        const wchar_t* textFace = windows11 ? L"Segoe UI Variable Text" : L"Segoe UI";
+
+        HFONT headerFont =
+            CreateFontW(-headerPx, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, textFace);
+        HFONT pctFont =
+            CreateFontW(-pctPx, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, display);
+        HFONT detailFont =
+            CreateFontW(-detailPx, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, textFace);
+        if (!headerFont || !pctFont || !detailFont) {
+            if (headerFont) DeleteObject(headerFont);
+            if (pctFont) DeleteObject(pctFont);
+            if (detailFont) DeleteObject(detailFont);
+            return false;
+        }
+
+        const std::wstring header = BannerHeader(stats);
+        const bool showDetail = !detail.empty();
+        const bool showBar = stats.percent >= 0;
+
+        SIZE headerSize{};
+        SIZE pctSize{};
+        SIZE detailSize{};
+        HDC measure = CreateCompatibleDC(nullptr);
+        if (measure) {
+            HGDIOBJ previous = SelectObject(measure, headerFont);
+            GetTextExtentPoint32W(measure, header.c_str(),
+                                  static_cast<int>(header.size()), &headerSize);
+            SelectObject(measure, pctFont);
+            GetTextExtentPoint32W(measure, title.c_str(),
+                                  static_cast<int>(title.size()), &pctSize);
+            if (showDetail) {
+                SelectObject(measure, detailFont);
+                GetTextExtentPoint32W(measure, detail.c_str(),
+                                      static_cast<int>(detail.size()), &detailSize);
+                // Sized for the widest line this state can reach, so a late
+                // estimate or wattage reading never resizes the card.
+                SIZE reserved{};
+                const std::wstring reserve = ReserveDetailLine(stats);
+                GetTextExtentPoint32W(measure, reserve.c_str(),
+                                      static_cast<int>(reserve.size()), &reserved);
+                detailSize.cx = std::max(detailSize.cx, reserved.cx);
+            }
+            SelectObject(measure, previous);
+            DeleteDC(measure);
+        }
+
+        const int pad = std::max(9, static_cast<int>(18.0f * s + 0.5f));
+        const int gap = std::max(8, static_cast<int>(16.0f * s + 0.5f));
+        const int rowGap = std::max(4, static_cast<int>(8.0f * s + 0.5f));
+        const int barGap = std::max(6, static_cast<int>(12.0f * s + 0.5f));
+        const int barH = std::max(5, static_cast<int>(8.0f * s + 0.5f));
+        const int minWidth = std::max(120, static_cast<int>(190.0f * s + 0.5f));
+        const int topRowH =
+            std::max(static_cast<int>(headerSize.cy), static_cast<int>(pctSize.cy));
+        const int contentW = std::max(
+            {static_cast<int>(headerSize.cx) + gap + static_cast<int>(pctSize.cx),
+             showDetail ? static_cast<int>(detailSize.cx) : 0,
+             showBar ? minWidth : 0});
+        int contentH = topRowH;
+        if (showBar) {
+            contentH += barGap + barH;
+        }
+        if (showDetail) {
+            contentH += rowGap + static_cast<int>(detailSize.cy);
+        }
+        const int cardW = pad * 2 + contentW;
+        const int cardH = pad * 2 + contentH;
+        if (contentW <= 0 || cardW <= 0 || cardH <= 0 || cardW > 4000 ||
+            cardH > 2000) {
+            DeleteObject(headerFont);
+            DeleteObject(pctFont);
+            DeleteObject(detailFont);
+            return false;
+        }
+
+        // The surface carries the drop shadow too, so it is larger than the card.
+        const float sigma = 8.0f * s;
+        const int shadow = static_cast<int>(ceilf(sigma * 3.0f));
+        const int width = cardW + shadow * 2;
+        const int height = cardH + shadow * 2;
+        if (!surface_.Resize(width, height) || !mask_.Resize(width, height) ||
+            !base_.Resize(width, height)) {
+            DeleteObject(headerFont);
+            DeleteObject(pctFont);
+            DeleteObject(detailFont);
+            return false;
+        }
+
+        const Color accent = ResolveOverlayAccent(style_);
+        const bool low = IsLowBattery(stats);
+        const GlowPalette gradient = MakeRainbowPalette();
+        const GlowPalette* sweep =
+            OverlayStyleRainbow(style_) && !low ? &gradient : nullptr;
+        const OverlayTheme theme = MakeOverlayTheme();
+        const RoundedRect card =
+            MakeRect(static_cast<float>(shadow), static_cast<float>(shadow),
+                     static_cast<float>(shadow + cardW),
+                     static_cast<float>(shadow + cardH),
+                     std::max(6.0f, 8.0f * s));
+        surface_.Clear();
+        CastShadow(surface_, card, sigma, 4.0f * s, theme.shadowAlpha);
+
+        const float hairline = std::max(1.0f, s);
+        StrokeRounded(surface_, card, hairline, theme.hairline, theme.hairlineTop,
+                      theme.hairline, theme.hairlineBottom);
+        const RoundedRect panel =
+            MakeRect(card.x0 + hairline, card.y0 + hairline, card.x1 - hairline,
+                     card.y1 - hairline, std::max(5.0f, card.radius - hairline));
+        FillGlass(surface_, panel, backdrop_, theme.panelTop,
+                  theme.panelAlpha * 0.86f, accent, theme.tintTop);
+        FillRounded(surface_, panel, Mix(theme.panelTop, accent, theme.tintTop),
+                    0.34f, Mix(theme.panelBottom, accent, theme.tintBottom), 0.34f,
+                    0.012f);
+
+        HDC dc = mask_.Dc();
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+
+        const int contentLeft = shadow + pad;
+        const int headerTop =
+            shadow + pad + (topRowH - static_cast<int>(headerSize.cy)) / 2;
+        mask_.Clear();
+        HGDIOBJ previous = SelectObject(dc, headerFont);
+        TextOutW(dc, contentLeft, headerTop, header.c_str(),
+                 static_cast<int>(header.size()));
+        GdiFlush();
+        SelectObject(dc, previous);
+        CompositeText(Color{theme.title.r, theme.title.g, theme.title.b, 0.88f});
+
+        const int pctLeft = contentLeft + contentW - static_cast<int>(pctSize.cx);
+        const int pctTop =
+            shadow + pad + (topRowH - static_cast<int>(pctSize.cy)) / 2;
+        mask_.Clear();
+        previous = SelectObject(dc, pctFont);
+        TextOutW(dc, pctLeft, pctTop, title.c_str(),
+                 static_cast<int>(title.size()));
+        GdiFlush();
+        SelectObject(dc, previous);
+        CompositeText(theme.title);
+
+        int nextTop = shadow + pad + topRowH;
+        if (showBar) {
+            const float barX = static_cast<float>(contentLeft);
+            const float barY = static_cast<float>(nextTop + barGap);
+            const float barW = static_cast<float>(contentW);
+            FillRounded(surface_,
+                        MakeRect(barX, barY, barX + barW, barY + barH,
+                                 static_cast<float>(barH) * 0.5f),
+                        theme.track, 0.13f, theme.track, 0.09f, 0.0f);
+            Color bar = theme.light ? Mix(accent, Rgb(16, 16, 18), 0.14f) : accent;
+            // The low battery warning keeps its red even when the wave is a
+            // gradient, so the shape stops sampling the palette in that case.
+            const GlowPalette* barSweep = sweep;
+            if (low) {
+                bar = Mix(Rgb(232, 84, 66), accent, 0.2f);
+                barSweep = nullptr;
+            }
+            barReady_ = true;
+            barX_ = barX;
+            barY_ = barY;
+            barW_ = barW;
+            barH_ = static_cast<float>(barH);
+            barLevel_ = Clamp01(stats.percent / 100.0f);
+            barTopColor_ = theme.light ? bar : Mix(bar, Rgb(255, 255, 255), 0.15f);
+            barColor_ = bar;
+            barSweep_ = barSweep != nullptr;
+            nextTop += barGap + barH;
+        }
+        if (showDetail) {
+            const int detailTop = nextTop + rowGap;
+            mask_.Clear();
+            previous = SelectObject(dc, detailFont);
+            TextOutW(dc, contentLeft, detailTop, detail.c_str(),
+                     static_cast<int>(detail.size()));
+            GdiFlush();
+            SelectObject(dc, previous);
+            CompositeText(theme.detail);
+        }
+
+        if (barReady_) {
+            base_.CopyFrom(surface_);
+            RenderBarFill(BarProgress(NowMs()));
+        }
+
+        DeleteObject(headerFont);
+        DeleteObject(pctFont);
+        DeleteObject(detailFont);
+
+        return PlaceOnScreen(width, height);
+    }
+
+    // Fluent Slider (Control): a Windows 11 slider. The header and percentage
+    // share the top row, and a control row below pairs the system battery glyph
+    // with a horizontal slider track whose thumb rides the fill. Accent tints
+    // the glyph, fill and thumb, and all three turn red below 20% on battery.
+    bool RefreshSlider(const ChargingStats& stats, const std::wstring& title,
+                       const std::wstring& detail) {
+        springy_ = false;
+        hud_ = false;
+        wantsBackdrop_ = true;
+
+        const float s = scale_;
+        const int basePx = std::clamp(style_.fontPx, 8, 64);
+        const int headerPx = std::max(10, static_cast<int>(basePx * 0.66f * s + 0.5f));
+        const int pctPx = std::max(12, static_cast<int>(basePx * 1.15f * s + 0.5f));
+        const int detailPx = std::max(9, static_cast<int>(basePx * 0.62f * s + 0.5f));
+        const int iconBox = std::max(16, static_cast<int>(basePx * 1.25f * s + 0.5f));
+        const bool windows11 = IsWindows11();
+        const wchar_t* display = windows11 ? L"Segoe UI Variable Display" : L"Segoe UI";
+        const wchar_t* textFace = windows11 ? L"Segoe UI Variable Text" : L"Segoe UI";
+        const wchar_t* iconFace = CardIconFace();
+        const wchar_t glyphChar = CardBatteryGlyph(stats);
+
+        HFONT headerFont =
+            CreateFontW(-headerPx, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, textFace);
+        HFONT pctFont =
+            CreateFontW(-pctPx, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, display);
+        HFONT detailFont =
+            CreateFontW(-detailPx, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, textFace);
+        HFONT iconFont = iconFace ? MakeIconFont(iconFace, iconBox) : nullptr;
+        if (!headerFont || !pctFont || !detailFont) {
+            if (iconFont) DeleteObject(iconFont);
+            if (headerFont) DeleteObject(headerFont);
+            if (pctFont) DeleteObject(pctFont);
+            if (detailFont) DeleteObject(detailFont);
+            return false;
+        }
+
+        const std::wstring header = BannerHeader(stats);
+        const bool showDetail = !detail.empty();
+        const bool showSlider = stats.percent >= 0;
+
+        SIZE headerSize{};
+        SIZE pctSize{};
+        SIZE detailSize{};
+        SIZE ink{};
+        HDC measure = CreateCompatibleDC(nullptr);
+        if (measure) {
+            HGDIOBJ previous = SelectObject(measure, headerFont);
+            GetTextExtentPoint32W(measure, header.c_str(),
+                                  static_cast<int>(header.size()), &headerSize);
+            SelectObject(measure, pctFont);
+            GetTextExtentPoint32W(measure, title.c_str(),
+                                  static_cast<int>(title.size()), &pctSize);
+            if (showDetail) {
+                SelectObject(measure, detailFont);
+                GetTextExtentPoint32W(measure, detail.c_str(),
+                                      static_cast<int>(detail.size()), &detailSize);
+                SIZE reserved{};
+                const std::wstring reserve = ReserveDetailLine(stats);
+                GetTextExtentPoint32W(measure, reserve.c_str(),
+                                      static_cast<int>(reserve.size()), &reserved);
+                detailSize.cx = std::max(detailSize.cx, reserved.cx);
+            }
+            if (iconFont && showSlider) {
+                SelectObject(measure, iconFont);
+                GetTextExtentPoint32W(measure, &glyphChar, 1, &ink);
+                if (ink.cx > 0 && ink.cy > 0) {
+                    const float fitX =
+                        static_cast<float>(iconBox) / static_cast<float>(ink.cx);
+                    const float fitY =
+                        static_cast<float>(iconBox) / static_cast<float>(ink.cy);
+                    const int fitted = std::max(
+                        8, static_cast<int>(iconBox * std::min(fitX, fitY) + 0.5f));
+                    if (fitted != iconBox) {
+                        HFONT resized = MakeIconFont(iconFace, fitted);
+                        if (resized) {
+                            SelectObject(measure, resized);
+                            DeleteObject(iconFont);
+                            iconFont = resized;
+                            GetTextExtentPoint32W(measure, &glyphChar, 1, &ink);
+                        }
+                    }
+                }
+            }
+            SelectObject(measure, previous);
+            DeleteDC(measure);
+        }
+
+        const int iconW =
+            iconFont ? static_cast<int>(ink.cx)
+                     : std::max(16, static_cast<int>(basePx * 1.10f * s + 0.5f));
+        const int iconH =
+            iconFont ? static_cast<int>(ink.cy)
+                     : std::max(8, static_cast<int>(basePx * 0.52f * s + 0.5f));
+        const int pad = std::max(9, static_cast<int>(16.0f * s + 0.5f));
+        const int gap = std::max(8, static_cast<int>(16.0f * s + 0.5f));
+        const int iconGap = std::max(6, static_cast<int>(12.0f * s + 0.5f));
+        const int rowGap = std::max(4, static_cast<int>(8.0f * s + 0.5f));
+        const int sliderGap = std::max(5, static_cast<int>(10.0f * s + 0.5f));
+        const int trackH = std::max(3, static_cast<int>(5.0f * s + 0.5f));
+        const float thumbR = std::max(5.0f, 7.5f * s);
+        const int minSliderW = std::max(110, static_cast<int>(170.0f * s + 0.5f));
+        const int topRowH =
+            std::max(static_cast<int>(headerSize.cy), static_cast<int>(pctSize.cy));
+        const int sliderRowH = std::max(
+            {iconH, trackH, static_cast<int>(ceilf(thumbR * 2.0f)) + 2});
+        const int contentW = std::max(
+            {static_cast<int>(headerSize.cx) + gap + static_cast<int>(pctSize.cx),
+             showDetail ? static_cast<int>(detailSize.cx) : 0,
+             showSlider ? iconW + iconGap + minSliderW : 0});
+        int contentH = topRowH;
+        if (showSlider) {
+            contentH += sliderGap + sliderRowH;
+        }
+        if (showDetail) {
+            contentH += rowGap + static_cast<int>(detailSize.cy);
+        }
+        const int cardW = pad * 2 + contentW;
+        const int cardH = pad * 2 + contentH;
+        if (contentW <= 0 || cardW <= 0 || cardH <= 0 || cardW > 4000 ||
+            cardH > 2000) {
+            if (iconFont) DeleteObject(iconFont);
+            DeleteObject(headerFont);
+            DeleteObject(pctFont);
+            DeleteObject(detailFont);
+            return false;
+        }
+
+        // The surface carries the drop shadow too, so it is larger than the card.
+        const float sigma = 8.0f * s;
+        const int shadow = static_cast<int>(ceilf(sigma * 3.0f));
+        const int width = cardW + shadow * 2;
+        const int height = cardH + shadow * 2;
+        if (!surface_.Resize(width, height) || !mask_.Resize(width, height) ||
+            !base_.Resize(width, height)) {
+            if (iconFont) DeleteObject(iconFont);
+            DeleteObject(headerFont);
+            DeleteObject(pctFont);
+            DeleteObject(detailFont);
+            return false;
+        }
+
+        const Color accent = ResolveOverlayAccent(style_);
+        const bool low = IsLowBattery(stats);
+        const Color level = low ? Mix(Rgb(232, 84, 66), accent, 0.2f) : accent;
+        const GlowPalette gradient = MakeRainbowPalette();
+        const GlowPalette* sweep =
+            OverlayStyleRainbow(style_) && !low ? &gradient : nullptr;
+        const OverlayTheme theme = MakeOverlayTheme();
+        const RoundedRect card =
+            MakeRect(static_cast<float>(shadow), static_cast<float>(shadow),
+                     static_cast<float>(shadow + cardW),
+                     static_cast<float>(shadow + cardH),
+                     std::max(6.0f, 8.0f * s));
+        surface_.Clear();
+        CastShadow(surface_, card, sigma, 4.0f * s, theme.shadowAlpha);
+
+        const float hairline = std::max(1.0f, s);
+        StrokeRounded(surface_, card, hairline, theme.hairline, theme.hairlineTop,
+                      theme.hairline, theme.hairlineBottom);
+        const RoundedRect panel =
+            MakeRect(card.x0 + hairline, card.y0 + hairline, card.x1 - hairline,
+                     card.y1 - hairline, std::max(5.0f, card.radius - hairline));
+        FillGlass(surface_, panel, backdrop_, theme.panelTop,
+                  theme.panelAlpha * 0.86f, accent, theme.tintTop);
+        FillRounded(surface_, panel, Mix(theme.panelTop, accent, theme.tintTop),
+                    0.34f, Mix(theme.panelBottom, accent, theme.tintBottom), 0.34f,
+                    0.012f);
+
+        HDC dc = mask_.Dc();
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+
+        const int contentLeft = shadow + pad;
+        const int headerTop =
+            shadow + pad + (topRowH - static_cast<int>(headerSize.cy)) / 2;
+        mask_.Clear();
+        HGDIOBJ previous = SelectObject(dc, headerFont);
+        TextOutW(dc, contentLeft, headerTop, header.c_str(),
+                 static_cast<int>(header.size()));
+        GdiFlush();
+        SelectObject(dc, previous);
+        CompositeText(Color{theme.title.r, theme.title.g, theme.title.b, 0.88f});
+
+        const int pctLeft = contentLeft + contentW - static_cast<int>(pctSize.cx);
+        const int pctTop =
+            shadow + pad + (topRowH - static_cast<int>(pctSize.cy)) / 2;
+        mask_.Clear();
+        previous = SelectObject(dc, pctFont);
+        TextOutW(dc, pctLeft, pctTop, title.c_str(),
+                 static_cast<int>(title.size()));
+        GdiFlush();
+        SelectObject(dc, previous);
+        CompositeText(theme.title);
+
+        int nextTop = shadow + pad + topRowH;
+        if (showSlider) {
+            const int rowTop = nextTop + sliderGap;
+            const int iconHUsed = iconFont ? static_cast<int>(ink.cy) : iconH;
+            const int iconY = rowTop + (sliderRowH - iconHUsed) / 2;
+            if (iconFont) {
+                mask_.Clear();
+                previous = SelectObject(dc, iconFont);
+                TextOutW(dc, contentLeft, iconY, &glyphChar, 1);
+                GdiFlush();
+                SelectObject(dc, previous);
+                CompositeText(Color{level.r, level.g, level.b, 0.96f});
+            } else {
+                DrawBatteryGlyph(surface_, static_cast<float>(contentLeft),
+                                 static_cast<float>(iconY), static_cast<float>(iconW),
+                                 static_cast<float>(iconH), stats.percent, level,
+                                 0.96f);
+            }
+            const float barX = static_cast<float>(contentLeft + iconW + iconGap);
+            const float barW = static_cast<float>(contentW - iconW - iconGap);
+            const float centerY =
+                static_cast<float>(rowTop) + static_cast<float>(sliderRowH) * 0.5f;
+            const float barY = centerY - static_cast<float>(trackH) * 0.5f;
+            FillRounded(surface_,
+                        MakeRect(barX, barY, barX + barW, barY + trackH,
+                                 static_cast<float>(trackH) * 0.5f),
+                        theme.track, 0.13f, theme.track, 0.09f, 0.0f);
+            Color bar = theme.light ? Mix(accent, Rgb(16, 16, 18), 0.14f) : accent;
+            // The low battery warning keeps its red even when the wave is a
+            // gradient, so the fill and the thumb stop sampling the palette.
+            const GlowPalette* barSweep = sweep;
+            if (low) {
+                bar = Mix(Rgb(232, 84, 66), accent, 0.2f);
+                barSweep = nullptr;
+            }
+            barReady_ = true;
+            barX_ = barX;
+            barY_ = barY;
+            barW_ = barW;
+            barH_ = static_cast<float>(trackH);
+            barLevel_ = Clamp01(stats.percent / 100.0f);
+            barTopColor_ = theme.light ? bar : Mix(bar, Rgb(255, 255, 255), 0.15f);
+            barColor_ = bar;
+            barSweep_ = barSweep != nullptr;
+            thumbRadius_ = thumbR;
+            thumbColor_ = bar;
+            thumbInner_ = theme.light ? theme.panelTop : theme.panelBottom;
+            nextTop += sliderGap + sliderRowH;
+        }
+        if (showDetail) {
+            const int detailTop = nextTop + rowGap;
+            mask_.Clear();
+            previous = SelectObject(dc, detailFont);
+            TextOutW(dc, contentLeft, detailTop, detail.c_str(),
+                     static_cast<int>(detail.size()));
+            GdiFlush();
+            SelectObject(dc, previous);
+            CompositeText(theme.detail);
+        }
+
+        if (barReady_) {
+            base_.CopyFrom(surface_);
+            RenderBarFill(BarProgress(NowMs()));
+        }
+
+        if (iconFont) DeleteObject(iconFont);
+        DeleteObject(headerFont);
+        DeleteObject(pctFont);
+        DeleteObject(detailFont);
+
+        return PlaceOnScreen(width, height);
+    }
+
+    // Fluent Inline (Status Line): a bare horizontal status line with no card
+    // and no desktop capture. The system battery glyph, the semibold percentage,
+    // a faint hairline and the status line sit in one row, held over any
+    // wallpaper by a soft halo of the opposite shade.
+    bool RefreshInline(const ChargingStats& stats, const std::wstring& title,
+                       const std::wstring& detail) {
+        springy_ = false;
+        hud_ = false;
+        wantsBackdrop_ = false;
+
+        const float s = scale_;
+        const int basePx = std::clamp(style_.fontPx, 8, 64);
+        const int pctPx = std::max(12, static_cast<int>(basePx * 1.05f * s + 0.5f));
+        const int detailPx = std::max(9, static_cast<int>(basePx * 0.68f * s + 0.5f));
+        const int iconBox = std::max(16, static_cast<int>(basePx * 1.20f * s + 0.5f));
+        const bool windows11 = IsWindows11();
+        const wchar_t* display = windows11 ? L"Segoe UI Variable Display" : L"Segoe UI";
+        const wchar_t* textFace = windows11 ? L"Segoe UI Variable Text" : L"Segoe UI";
+        const wchar_t* iconFace = CardIconFace();
+        const wchar_t glyphChar = CardBatteryGlyph(stats);
+
+        HFONT pctFont =
+            CreateFontW(-pctPx, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, display);
+        HFONT detailFont =
+            CreateFontW(-detailPx, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, textFace);
+        HFONT iconFont = iconFace ? MakeIconFont(iconFace, iconBox) : nullptr;
+        if (!pctFont || !detailFont) {
+            if (iconFont) DeleteObject(iconFont);
+            if (pctFont) DeleteObject(pctFont);
+            if (detailFont) DeleteObject(detailFont);
+            return false;
+        }
+
+        const bool showDetail = !detail.empty();
+        SIZE pctSize{};
+        SIZE detailSize{};
+        SIZE ink{};
+        HDC measure = CreateCompatibleDC(nullptr);
+        if (measure) {
+            HGDIOBJ previous = SelectObject(measure, pctFont);
+            GetTextExtentPoint32W(measure, title.c_str(),
+                                  static_cast<int>(title.size()), &pctSize);
+            if (showDetail) {
+                SelectObject(measure, detailFont);
+                GetTextExtentPoint32W(measure, detail.c_str(),
+                                      static_cast<int>(detail.size()), &detailSize);
+                SIZE reserved{};
+                const std::wstring reserve = ReserveDetailLine(stats);
+                GetTextExtentPoint32W(measure, reserve.c_str(),
+                                      static_cast<int>(reserve.size()), &reserved);
+                detailSize.cx = std::max(detailSize.cx, reserved.cx);
+            }
+            if (iconFont) {
+                SelectObject(measure, iconFont);
+                GetTextExtentPoint32W(measure, &glyphChar, 1, &ink);
+                if (ink.cx > 0 && ink.cy > 0) {
+                    const float fitX =
+                        static_cast<float>(iconBox) / static_cast<float>(ink.cx);
+                    const float fitY =
+                        static_cast<float>(iconBox) / static_cast<float>(ink.cy);
+                    const int fitted = std::max(
+                        8, static_cast<int>(iconBox * std::min(fitX, fitY) + 0.5f));
+                    if (fitted != iconBox) {
+                        HFONT resized = MakeIconFont(iconFace, fitted);
+                        if (resized) {
+                            SelectObject(measure, resized);
+                            DeleteObject(iconFont);
+                            iconFont = resized;
+                            GetTextExtentPoint32W(measure, &glyphChar, 1, &ink);
+                        }
+                    }
+                }
+            }
+            SelectObject(measure, previous);
+            DeleteDC(measure);
+        }
+
+        const int iconW =
+            iconFont ? static_cast<int>(ink.cx)
+                     : std::max(16, static_cast<int>(basePx * 1.10f * s + 0.5f));
+        const int iconH =
+            iconFont ? static_cast<int>(ink.cy)
+                     : std::max(8, static_cast<int>(basePx * 0.52f * s + 0.5f));
+        const int gap = std::max(5, static_cast<int>(9.0f * s + 0.5f));
+        const int dividerGap = std::max(5, static_cast<int>(10.0f * s + 0.5f));
+        const int dividerW = std::max(1, static_cast<int>(s + 0.5f));
+        const int rowH =
+            std::max({static_cast<int>(pctSize.cy),
+                      showDetail ? static_cast<int>(detailSize.cy) : 0, iconH});
+        const int contentW =
+            iconW + gap + static_cast<int>(pctSize.cx) +
+            (showDetail ? dividerGap * 2 + dividerW +
+                              static_cast<int>(detailSize.cx)
+                        : 0);
+        if (contentW <= 0 || rowH <= 0 || contentW > 4000 || rowH > 2000) {
+            if (iconFont) DeleteObject(iconFont);
+            DeleteObject(pctFont);
+            DeleteObject(detailFont);
+            return false;
+        }
+
+        const int shade = std::max(1, static_cast<int>(1.6f * s + 0.5f));
+        const int pad = shade * 2 + std::max(2, static_cast<int>(2.0f * s + 0.5f));
+        const int width = contentW + pad * 2;
+        const int height = rowH + pad * 2;
+        if (!surface_.Resize(width, height) || !mask_.Resize(width, height)) {
+            if (iconFont) DeleteObject(iconFont);
+            DeleteObject(pctFont);
+            DeleteObject(detailFont);
+            return false;
+        }
+        surface_.Clear();
+
+        const Color accent = ResolveOverlayAccent(style_);
+        const bool low = IsLowBattery(stats);
+        const Color level = low ? Mix(Rgb(255, 59, 48), accent, 0.15f) : accent;
+        const OverlayTheme theme = MakeOverlayTheme();
+        const Color halo = theme.light ? Rgb(255, 255, 255) : Rgb(0, 0, 0);
+        const Color pctInk = low ? level : theme.title;
+
+        HDC dc = mask_.Dc();
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+
+        int x = pad;
+        const int rowTop = pad;
+        if (iconFont) {
+            mask_.Clear();
+            const int iconY = rowTop + (rowH - static_cast<int>(ink.cy)) / 2;
+            HGDIOBJ previous = SelectObject(dc, iconFont);
+            TextOutW(dc, x, iconY, &glyphChar, 1);
+            GdiFlush();
+            SelectObject(dc, previous);
+            CompositeText(Color{halo.r, halo.g, halo.b, 0.36f}, -shade, shade);
+            CompositeText(Color{halo.r, halo.g, halo.b, 0.36f}, shade, shade);
+            CompositeText(Color{level.r, level.g, level.b, 0.96f});
+        } else {
+            // No icon font on this machine, so the hand drawn glyph stands in
+            // and gets the same soft halo behind it.
+            const float glyphW = static_cast<float>(iconW);
+            const float glyphH = static_cast<float>(iconH);
+            const float glyphX = static_cast<float>(x);
+            const float glyphY = static_cast<float>(rowTop) + (rowH - glyphH) * 0.5f;
+            DrawBatteryGlyph(surface_, glyphX - shade, glyphY + shade, glyphW,
+                             glyphH, stats.percent, halo, 0.34f);
+            DrawBatteryGlyph(surface_, glyphX + shade, glyphY + shade, glyphW,
+                             glyphH, stats.percent, halo, 0.34f);
+            DrawBatteryGlyph(surface_, glyphX, glyphY, glyphW, glyphH,
+                             stats.percent, level, 0.96f);
+        }
+        x += iconW + gap;
+
+        const int pctY = rowTop + (rowH - static_cast<int>(pctSize.cy)) / 2;
+        mask_.Clear();
+        HGDIOBJ previous = SelectObject(dc, pctFont);
+        TextOutW(dc, x, pctY, title.c_str(), static_cast<int>(title.size()));
+        GdiFlush();
+        SelectObject(dc, previous);
+        CompositeText(Color{halo.r, halo.g, halo.b, 0.36f}, -shade, shade);
+        CompositeText(Color{halo.r, halo.g, halo.b, 0.36f}, shade, shade);
+        CompositeText(Color{pctInk.r, pctInk.g, pctInk.b, 0.98f});
+        x += static_cast<int>(pctSize.cx);
+
+        if (showDetail) {
+            const int dividerX = x + dividerGap;
+            const float lineW = static_cast<float>(dividerW);
+            const float divH = static_cast<float>(rowH) * 0.56f;
+            const float divTop =
+                static_cast<float>(rowTop) +
+                (static_cast<float>(rowH) - divH) * 0.5f;
+            const Color ridge = theme.light ? Rgb(0, 0, 0) : Rgb(255, 255, 255);
+            FillRounded(surface_,
+                        MakeRect(static_cast<float>(dividerX), divTop,
+                                 static_cast<float>(dividerX) + lineW,
+                                 divTop + divH, lineW * 0.5f),
+                        ridge, 0.22f, ridge, 0.14f, 0.0f);
+
+            const int detailX = dividerX + dividerW + dividerGap;
+            const int detailY =
+                rowTop + (rowH - static_cast<int>(detailSize.cy)) / 2;
+            mask_.Clear();
+            previous = SelectObject(dc, detailFont);
+            TextOutW(dc, detailX, detailY, detail.c_str(),
+                     static_cast<int>(detail.size()));
+            GdiFlush();
+            SelectObject(dc, previous);
+            CompositeText(Color{halo.r, halo.g, halo.b, 0.34f}, -shade, shade);
+            CompositeText(Color{halo.r, halo.g, halo.b, 0.34f}, shade, shade);
+            CompositeText(theme.detail);
+        }
+
+        if (iconFont) DeleteObject(iconFont);
+        DeleteObject(pctFont);
+        DeleteObject(detailFont);
 
         return PlaceOnScreen(width, height);
     }
@@ -6675,11 +8788,11 @@ private:
         }
 
         const Color accent =
-            ResolveOverlayAccent(style_.color, style_.customColor);
-        const bool low = !stats.onAc && stats.percent >= 0 && stats.percent <= 20;
+            ResolveOverlayAccent(style_);
+        const bool low = IsLowBattery(stats);
         // A gradient ripple paints the arc itself; the red low battery warning
         // is still a single colour.
-        rainbow_ = style_.rainbow && !low;
+        rainbow_ = OverlayStyleRainbow(style_) && !low;
         const Color level = low ? Mix(Rgb(255, 59, 48), accent, 0.15f) : accent;
 
         const float originX = static_cast<float>(shadow);
@@ -6890,7 +9003,7 @@ private:
         const Color panel = light ? Rgb(247, 247, 249) : Rgb(20, 20, 22);
         const Color ink = light ? Rgb(22, 22, 24) : Rgb(255, 255, 255);
         const Color quiet = Mix(ink, panel, 0.32f);
-        const bool low = !stats.onAc && stats.percent >= 0 && stats.percent <= 20;
+        const bool low = IsLowBattery(stats);
         const Color warn = light ? Rgb(214, 38, 34) : Rgb(255, 69, 58);
         const Color level = low ? warn : ink;
         rainbow_ = false;
@@ -7084,9 +9197,9 @@ private:
         }
 
         const Color accent =
-            ResolveOverlayAccent(style_.color, style_.customColor);
+            ResolveOverlayAccent(style_);
         const GlowPalette gradient = MakeRainbowPalette();
-        const GlowPalette* sweep = style_.rainbow ? &gradient : nullptr;
+        const GlowPalette* sweep = OverlayStyleRainbow(style_) ? &gradient : nullptr;
         const OverlayTheme theme = MakeOverlayTheme();
         // Nearly a third of the height: that soft slab is what separates this
         // card from the tighter Fluent panel and the squared-off HUD tile.
@@ -7186,7 +9299,7 @@ private:
             // The low battery warning keeps its red even when the wave is a
             // gradient, so the shape stops sampling the palette in that case.
             const GlowPalette* barSweep = sweep;
-            if (!stats.onAc && stats.percent <= 20) {
+            if (IsLowBattery(stats)) {
                 bar = Mix(Rgb(232, 84, 66), accent, 0.2f);
                 barSweep = nullptr;
             }
@@ -7308,11 +9421,11 @@ private:
         }
 
         const Color accent =
-            ResolveOverlayAccent(style_.color, style_.customColor);
+            ResolveOverlayAccent(style_);
         const GlowPalette gradient = MakeRainbowPalette();
-        const GlowPalette* sweep = style_.rainbow ? &gradient : nullptr;
+        const GlowPalette* sweep = OverlayStyleRainbow(style_) ? &gradient : nullptr;
         const OverlayTheme theme = MakeOverlayTheme();
-        const bool low = !stats.onAc && stats.percent >= 0 && stats.percent <= 20;
+        const bool low = IsLowBattery(stats);
         const Color level = low ? Mix(Rgb(255, 59, 48), accent, 0.15f) : accent;
         const float radius = static_cast<float>(capsuleH) * 0.5f;
 
@@ -7453,7 +9566,6 @@ private:
     // doing. No card and no glass, so the dial floats on the desktop.
     bool RefreshHalo(const ChargingStats& stats, const std::wstring& title,
                      const std::wstring& detail) {
-        (void)detail;
         // Pops in like the PineApple circle. The dial is transparent around its
         // ticks, so there is nothing behind it worth capturing.
         springy_ = true;
@@ -7487,8 +9599,15 @@ private:
             return false;
         }
 
-        const std::wstring caption =
-            style_.details ? HaloCaption(stats) : std::wstring();
+        std::wstring caption;
+        if (!style_.captionOverride.empty()) {
+            caption = detail;
+            for (wchar_t& c : caption) {
+                c = towupper(c);
+            }
+        } else if (style_.details) {
+            caption = HaloCaption(stats);
+        }
 
         SIZE pctSize{};
         SIZE capSize{};
@@ -7538,10 +9657,10 @@ private:
         }
 
         const Color accent =
-            ResolveOverlayAccent(style_.color, style_.customColor);
-        const bool low = !stats.onAc && stats.percent >= 0 && stats.percent <= 20;
+            ResolveOverlayAccent(style_);
+        const bool low = IsLowBattery(stats);
         // A gradient rolls around the dial; the low battery warning stays red.
-        rainbow_ = style_.rainbow && !low;
+        rainbow_ = OverlayStyleRainbow(style_) && !low;
         const Color level = low ? Mix(Rgb(255, 59, 48), accent, 0.15f) : accent;
         const OverlayTheme theme = MakeOverlayTheme();
 
@@ -7643,7 +9762,8 @@ private:
     // Dot Matrix (Mono): the level as a slab of dots. A flat black panel in the
     // dark theme and a white one in the light theme, no glass and no accent,
     // which is the point of the style.
-    bool RefreshDots(const ChargingStats& stats, const std::wstring& title) {
+    bool RefreshDots(const ChargingStats& stats, const std::wstring& title,
+                     const std::wstring& detail) {
         (void)title;
         hud_ = true;
         springy_ = false;
@@ -7675,8 +9795,6 @@ private:
         int numberH = 0;
         MeasureDotText(number, dotPx, gapPx, &numberW, &numberH);
 
-        const std::wstring detail =
-            style_.details ? BuildDetailLine(stats) : std::wstring();
         const bool showDetail = !detail.empty();
         HFONT detailFont =
             CreateFontW(-detailPx, 0, 0, 0, FW_MEDIUM, FALSE, FALSE, FALSE,
@@ -7697,7 +9815,8 @@ private:
                                       static_cast<int>(detail.size()), &detailSize);
                 // Same reserve as the other cards: the status line grows when
                 // the wattage lands, and the slab must not resize for it.
-                const std::wstring reserve = ReserveDetailLine(stats);
+                const std::wstring reserve =
+                    style_.captionOverride.empty() ? ReserveDetailLine(stats) : detail;
                 GetTextExtentPoint32W(measure, reserve.c_str(),
                                       static_cast<int>(reserve.size()), &detailReserve);
             }
@@ -7762,13 +9881,14 @@ private:
                       theme.light ? Rgb(0, 0, 0) : Rgb(255, 255, 255), 0.06f,
                       theme.light ? Rgb(0, 0, 0) : Rgb(255, 255, 255), 0.03f);
 
-        const bool low = !stats.onAc && stats.percent >= 0 && stats.percent <= 20;
+        const bool low = IsLowBattery(stats);
         const Color ink = theme.light ? Rgb(16, 16, 18) : Rgb(255, 255, 255);
         const Color numberInk = low ? Mix(Rgb(255, 59, 48), ink, 0.22f) : ink;
 
         int cursorY = shadow + pad;
         DrawDotText(surface_,
-                    static_cast<float>(shadow + pad + (contentW - numberW) / 2),
+                    static_cast<float>(shadow + pad) +
+                        static_cast<float>(contentW - numberW) * 0.5f,
                     static_cast<float>(cursorY), dotPx, gapPx, number, numberInk,
                     0.98f);
         cursorY += numberH;
@@ -7819,7 +9939,8 @@ private:
     // Half Gauge (Arc): a semicircle with a level band, a needle and the
     // percentage under the hub. Bare like the Halo Dial, so it floats on the
     // desktop with no card behind it.
-    bool RefreshGauge(const ChargingStats& stats, const std::wstring& title) {
+    bool RefreshGauge(const ChargingStats& stats, const std::wstring& title,
+                      const std::wstring& detail) {
         // The needle swings in on the spring the phone HUDs use.
         springy_ = true;
         hud_ = false;
@@ -7853,7 +9974,10 @@ private:
             return false;
         }
 
-        const std::wstring caption = style_.details ? HaloCaption(stats) : std::wstring();
+        const std::wstring caption =
+            !style_.captionOverride.empty()
+                ? detail
+                : (style_.details ? HaloCaption(stats) : std::wstring());
 
         SIZE pctSize{};
         SIZE capSize{};
@@ -7903,9 +10027,9 @@ private:
         }
 
         const Color accent =
-            ResolveOverlayAccent(style_.color, style_.customColor);
-        const bool low = !stats.onAc && stats.percent >= 0 && stats.percent <= 20;
-        rainbow_ = style_.rainbow && !low;
+            ResolveOverlayAccent(style_);
+        const bool low = IsLowBattery(stats);
+        rainbow_ = OverlayStyleRainbow(style_) && !low;
         const Color level = low ? Mix(Rgb(255, 59, 48), accent, 0.15f) : accent;
         const OverlayTheme theme = MakeOverlayTheme();
         const Color track = theme.light ? Rgb(0, 0, 0) : Rgb(255, 255, 255);
@@ -8068,11 +10192,11 @@ private:
         }
 
         const Color accent =
-            ResolveOverlayAccent(style_.color, style_.customColor);
+            ResolveOverlayAccent(style_);
         const GlowPalette gradient = MakeRainbowPalette();
-        const GlowPalette* sweep = style_.rainbow ? &gradient : nullptr;
+        const GlowPalette* sweep = OverlayStyleRainbow(style_) ? &gradient : nullptr;
         const OverlayTheme theme = MakeOverlayTheme();
-        const bool low = !stats.onAc && stats.percent >= 0 && stats.percent <= 20;
+        const bool low = IsLowBattery(stats);
         const Color level = low ? Mix(Rgb(255, 59, 48), accent, 0.15f) : accent;
 
         const RoundedRect card =
@@ -8240,6 +10364,11 @@ private:
     Color barTopColor_{};
     Color barColor_{};
     bool barSweep_ = false;
+    // Fluent Slider: the round thumb at the head of the bar, its colour and the
+    // panel-coloured ring gap that gives it the Windows 11 slider look.
+    float thumbRadius_ = 0.0f;
+    Color thumbColor_{};
+    Color thumbInner_{};
     // Half Gauge: the arc and the needle the replay redraws, plus the two
     // colours they are painted in.
     bool gauge_ = false;
@@ -8274,6 +10403,224 @@ private:
 };
 
 StatsOverlay g_stats;
+
+////////////////////////////////////////////////////////////////////////////////
+// Battery Alerts
+
+// Fallback polling timer on the hidden message window, used only when the
+// battery percentage power notification cannot be registered.
+constexpr UINT_PTR kAlertTimerId = 0x52;
+constexpr UINT kAlertPollMs = 15000;
+
+enum class AlertKind { LowBattery, Milestone };
+
+// Message-thread-only tracking. The baseline is always recorded, even when the
+// alerts are off, so turning one on mid-session never retro-fires it.
+struct AlertTracker {
+    bool initialized = false;
+    int lastPercent = -1;
+    bool lastOnAc = false;
+    bool lowFired = false;
+    std::set<int> milestonesFired;
+};
+
+AlertTracker g_alertTracker;
+
+std::set<int> ParseMilestoneLevels(const std::wstring& text) {
+    std::set<int> levels;
+    size_t start = 0;
+    while (start <= text.size()) {
+        const size_t comma = text.find(L',', start);
+        const std::wstring token = Trim(
+            text.substr(start, comma == std::wstring::npos ? std::wstring::npos
+                                                           : comma - start));
+        if (!token.empty()) {
+            wchar_t* end = nullptr;
+            const long value = wcstol(token.c_str(), &end, 10);
+            if (end && end != token.c_str() && *end == L'\0') {
+                levels.insert(static_cast<int>(std::clamp<long>(value, 5, 100)));
+            }
+        }
+        if (comma == std::wstring::npos) {
+            break;
+        }
+        start = comma + 1;
+    }
+    return levels;
+}
+
+// Plays the alert sound and, when allowed, shows the alert card. Returns true
+// when the card was shown, so the caller can keep it from being painted over.
+bool FireAlert(AlertKind kind, int milestone) {
+    if (ShouldSuppressEffects()) {
+        return false;
+    }
+
+    const bool lowKind = kind == AlertKind::LowBattery;
+    std::wstring soundPath;
+    int volume = 100;
+    bool showCard = true;
+    std::wstring origin;
+    std::wstring eventColor;
+    std::wstring eventCustom;
+    OverlayStyle style;
+    {
+        std::lock_guard<std::mutex> lock(g_settings.mtx);
+        soundPath = g_settings.alertsSoundPath;
+        volume = g_settings.soundsVolume;
+        showCard = g_settings.alertsShowCard;
+        origin = g_settings.rippleOrigin;
+        style.theme = g_settings.statsTheme;
+        style.position = g_settings.statsPosition;
+        style.color = g_settings.statsColor;
+        style.customColor = g_settings.statsCustomColor;
+        style.details = g_settings.statsDetails;
+        style.opacity = std::clamp(g_settings.statsOpacity, 0, 100);
+        style.fontPx = std::clamp(g_settings.statsFontSize, 8, 64);
+        style.durationMs = std::clamp(g_settings.statsDuration, 500, 15000);
+        if (lowKind) {
+            eventColor = g_settings.unpluggedRippleColor;
+            eventCustom = g_settings.unpluggedCustomColor;
+        } else {
+            eventColor = g_settings.pluggedInRippleColor;
+            eventCustom = g_settings.pluggedInCustomColor;
+        }
+    }
+
+    if (!soundPath.empty()) {
+        PlaySoundSetting(soundPath, volume);
+    }
+
+    if (!showCard || SessionIsLocked() || !g_messageWindow) {
+        return false;
+    }
+
+    style.captionOverride =
+        lowKind ? L"Low Battery"
+                : (milestone >= 100
+                       ? L"Fully Charged"
+                       : L"Reached " + std::to_wstring(milestone) + L"%");
+    // Match Effect Color follows the event the alert stands for; an explicit
+    // card accent is left alone.
+    if (style.color.empty() || KeyIs(style.color, L"ripple")) {
+        style.accentOverride = true;
+        style.accent = ResolveRippleColor(eventColor, eventCustom,
+                                          lowKind ? kGlowRed : kGlowBlue);
+        style.rainbow = style.accent.rainbow;
+    }
+
+    const RECT monitor = TargetMonitorRect();
+    style.monitorRect = monitor;
+    const POINT pt = ResolveOriginOnMonitor(origin, monitor);
+    g_stats.Show(pt, style);
+    return true;
+}
+
+// Runs on the message thread. Returns true when an alert card was shown.
+bool CheckBatteryAlerts(bool powerEvent = false, bool eventOnAc = false) {
+    bool lowEnabled = false;
+    int lowThreshold = 20;
+    bool milestonesEnabled = false;
+    std::wstring milestoneText;
+    {
+        std::lock_guard<std::mutex> lock(g_settings.mtx);
+        lowEnabled = g_settings.alertsLow;
+        lowThreshold = std::clamp(g_settings.alertsLowThreshold, 5, 50);
+        milestonesEnabled = g_settings.alertsMilestones;
+        milestoneText = g_settings.alertsMilestoneLevels;
+    }
+
+    const ChargingStats stats = ReadChargingStats();
+    const bool onAc = stats.onAc;
+    const int percent = stats.percent;
+    const std::set<int> milestones = ParseMilestoneLevels(milestoneText);
+    AlertTracker& tracker = g_alertTracker;
+
+    if (!tracker.initialized) {
+        // First sample: record the baseline only. Levels already held at
+        // startup never retro-fire.
+        tracker.initialized = true;
+        tracker.lastPercent = percent;
+        tracker.lastOnAc = onAc;
+        if (onAc) {
+            if (percent >= 0) {
+                for (int level : milestones) {
+                    if (level <= percent) {
+                        tracker.milestonesFired.insert(level);
+                    }
+                }
+            }
+        } else if (percent >= 0 && percent <= lowThreshold) {
+            tracker.lowFired = true;
+        }
+        return false;
+    }
+
+    const bool wasOnAc = tracker.lastOnAc || (powerEvent && !eventOnAc);
+    const int previousPercent = tracker.lastPercent;
+    bool cardShown = false;
+
+    if (wasOnAc && !onAc) {
+        // Unplugged: a new discharge session starts fresh. The low alert is
+        // evaluated below so unplugging at or below the threshold fires.
+        tracker.milestonesFired.clear();
+        tracker.lowFired = false;
+    } else if (!wasOnAc && onAc) {
+        // Plugged in: levels already reached never alert retroactively.
+        if (percent >= 0) {
+            for (int level : milestones) {
+                if (level <= percent) {
+                    tracker.milestonesFired.insert(level);
+                }
+            }
+        }
+    }
+
+    if (onAc) {
+        tracker.lowFired = false;
+        // A first valid reading after an unavailable one is treated as a
+        // baseline, so levels it already holds never count as crossed.
+        if (percent >= 0 && previousPercent < 0) {
+            for (int level : milestones) {
+                if (level <= percent) {
+                    tracker.milestonesFired.insert(level);
+                }
+            }
+        }
+        // Milestones are tracked even while the feature is off, so enabling it
+        // mid-charge never retro-fires the levels already crossed.
+        if (percent >= 0 && previousPercent >= 0 && percent > previousPercent) {
+            for (int level : milestones) {
+                if (tracker.milestonesFired.count(level) ||
+                    !(previousPercent < level && level <= percent)) {
+                    continue;
+                }
+                tracker.milestonesFired.insert(level);
+                if (milestonesEnabled &&
+                    FireAlert(AlertKind::Milestone, level)) {
+                    cardShown = true;
+                }
+            }
+        }
+    } else {
+        if (percent >= 0 && percent > lowThreshold) {
+            tracker.lowFired = false;
+        }
+        if (lowEnabled && percent >= 0 && percent <= lowThreshold &&
+            !tracker.lowFired &&
+            (wasOnAc ||
+             (previousPercent >= 0 && previousPercent > lowThreshold))) {
+            tracker.lowFired = true;
+            if (FireAlert(AlertKind::LowBattery, 0)) {
+                cardShown = true;
+            }
+        }
+    }
+
+    tracker.lastPercent = percent;
+    tracker.lastOnAc = onAc;
+    return cardShown;
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Effect Coordination
@@ -8395,9 +10742,12 @@ void RunChargingEffect(bool pluggedIn) {
     overlay.rainbow = g_glow.rainbow &&
                       (overlay.color.empty() || KeyIs(overlay.color, L"ripple"));
 
+    const RECT targetMonitor = TargetMonitorRect();
+    overlay.monitorRect = targetMonitor;
+
     PlayChargingSound(pluggedIn);
 
-    const POINT pt = ResolveRippleOrigin(origin);
+    const POINT pt = ResolveOriginOnMonitor(origin, targetMonitor);
     const bool locked = SessionIsLocked();
 
     // Start the scene effect first, so the card is mostly absent from the ripple's
@@ -8411,7 +10761,7 @@ void RunChargingEffect(bool pluggedIn) {
         Wh_Log(L"No waitable timer, skipping the scene effect.");
     } else {
         g_ripple.SetStyle(style);
-        if (!g_ripple.Prepare(pt, DpiScaleAt(pt), g_messageWindow)) {
+        if (!g_ripple.Prepare(pt, targetMonitor, DpiScaleAt(pt), g_messageWindow)) {
             Wh_Log(L"Could not start the scene effect.");
         } else if (g_ripple.Active()) {
             // The border effects have nothing to capture, so they are already
@@ -8420,7 +10770,11 @@ void RunChargingEffect(bool pluggedIn) {
         }
     }
 
-    if (showStats && g_messageWindow && !locked) {
+    // Alerts are evaluated last so unplugging at or below the threshold fires
+    // right away. When the alert card takes the overlay the event card is
+    // skipped so it cannot paint over the alert a moment later.
+    const bool alertShown = CheckBatteryAlerts(true, pluggedIn);
+    if (showStats && g_messageWindow && !locked && !alertShown) {
         {
             std::lock_guard<std::mutex> lock(g_statsRequestMtx);
             g_statsRequest = overlay;
@@ -8435,6 +10789,10 @@ void RunChargingEffect(bool pluggedIn) {
 // Power Notification Thread & Window Proc (Adapted from Charging Sound)
 
 LRESULT CALLBACK PowerWindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    if (uMsg == WM_TIMER && wParam == kAlertTimerId) {
+        CheckBatteryAlerts();
+        return 0;
+    }
     if (uMsg == WM_TIMER && wParam == StatsOverlay::kTimerId) {
         g_stats.Tick();
         return 0;
@@ -8469,6 +10827,11 @@ LRESULT CALLBACK PowerWindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
     }
     if (uMsg == WM_POWERBROADCAST && wParam == PBT_POWERSETTINGCHANGE) {
         POWERBROADCAST_SETTING* pbs = (POWERBROADCAST_SETTING*)lParam;
+        if (pbs && pbs->PowerSetting == kGUIDBatteryPercentageRemaining &&
+            pbs->DataLength == sizeof(DWORD)) {
+            CheckBatteryAlerts();
+            return TRUE;
+        }
         if (pbs && pbs->PowerSetting == GUID_ACDC_POWER_SOURCE && pbs->DataLength == sizeof(DWORD)) {
             DWORD currentACStatus;
             std::memcpy(&currentACStatus, pbs->Data, sizeof(DWORD));
@@ -8538,7 +10901,15 @@ DWORD WINAPI PowerNotifyThread(LPVOID lpParam) {
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"WindhawkChargingAnimation", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, wc.hInstance, NULL);
     if (hwnd) {
         g_messageWindow = hwnd;
+        // Record the battery baseline before any power event can arrive.
+        CheckBatteryAlerts();
         HPOWERNOTIFY hPowerNotify = RegisterPowerSettingNotification(hwnd, &GUID_ACDC_POWER_SOURCE, DEVICE_NOTIFY_WINDOW_HANDLE);
+        HPOWERNOTIFY hBatteryNotify = RegisterPowerSettingNotification(
+            hwnd, &kGUIDBatteryPercentageRemaining, DEVICE_NOTIFY_WINDOW_HANDLE);
+        if (!hBatteryNotify) {
+            Wh_Log(L"Battery percentage notifications unavailable, falling back to polling.");
+            SetTimer(hwnd, kAlertTimerId, kAlertPollMs, nullptr);
+        }
 
         g_rippleTimer = CreateWaitableTimerExW(nullptr, nullptr,
                                                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
@@ -8586,6 +10957,8 @@ DWORD WINAPI PowerNotifyThread(LPVOID lpParam) {
             g_rippleTimer = nullptr;
         }
         if (hPowerNotify) UnregisterPowerSettingNotification(hPowerNotify);
+        if (hBatteryNotify) UnregisterPowerSettingNotification(hBatteryNotify);
+        KillTimer(hwnd, kAlertTimerId);
         g_messageWindow = nullptr;
         DestroyWindow(hwnd);
     }
@@ -8616,11 +10989,16 @@ void LoadSettings() {
     auto rippleOrigin = WindhawkUtils::StringSetting::make(L"BackgroundEffect.Origin");
     auto rippleCurve = WindhawkUtils::StringSetting::make(L"BackgroundEffect.Motion");
     auto rippleStyle = WindhawkUtils::StringSetting::make(L"BackgroundEffect.Animation");
+    auto monitorMode = WindhawkUtils::StringSetting::make(L"BackgroundEffect.Monitor");
     auto statsTheme = WindhawkUtils::StringSetting::make(L"StatsPanel.Style");
+    auto statsThemeMode = WindhawkUtils::StringSetting::make(L"StatsPanel.ThemeMode");
     auto statsPosition = WindhawkUtils::StringSetting::make(L"StatsPanel.Position");
     auto statsColor = WindhawkUtils::StringSetting::make(L"StatsPanel.AccentColor");
     auto statsCustomColor =
         WindhawkUtils::StringSetting::make(L"StatsPanel.CustomAccentColor");
+    auto milestoneLevels =
+        WindhawkUtils::StringSetting::make(L"Alerts.MilestoneLevels");
+    auto alertSound = WindhawkUtils::StringSetting::make(L"Alerts.Sound");
     bool suppress = Wh_GetIntSetting(L"QuietMode") != 0;
     bool pluggedInRipple = Wh_GetIntSetting(L"BackgroundEffect.WhenPluggedIn") != 0;
     bool unpluggedRipple = Wh_GetIntSetting(L"BackgroundEffect.WhenUnplugged") != 0;
@@ -8628,16 +11006,28 @@ void LoadSettings() {
     int rippleOpacity = Wh_GetIntSetting(L"BackgroundEffect.Opacity");
     int rippleDuration = Wh_GetIntSetting(L"BackgroundEffect.Duration");
     int dim = Wh_GetIntSetting(L"BackgroundEffect.Dim");
+    int soundsVolume = Wh_GetIntSetting(L"Sounds.Volume");
     bool statsPluggedIn = Wh_GetIntSetting(L"StatsPanel.WhenPluggedIn") != 0;
     bool statsUnplugged = Wh_GetIntSetting(L"StatsPanel.WhenUnplugged") != 0;
     bool statsDetails = Wh_GetIntSetting(L"StatsPanel.Details") != 0;
     int statsDuration = Wh_GetIntSetting(L"StatsPanel.Duration");
     int statsOpacity = Wh_GetIntSetting(L"StatsPanel.Opacity");
     int statsFontSize = Wh_GetIntSetting(L"StatsPanel.FontSize");
+    bool alertsLow = Wh_GetIntSetting(L"Alerts.LowBattery") != 0;
+    int alertsLowThreshold = Wh_GetIntSetting(L"Alerts.LowThreshold");
+    bool alertsMilestones = Wh_GetIntSetting(L"Alerts.Milestones") != 0;
+    bool alertsShowCard = Wh_GetIntSetting(L"Alerts.ShowCard") != 0;
+
+    const int themeMode = std::wcscmp(statsThemeMode.get(), L"dark") == 0 ? 1
+                          : std::wcscmp(statsThemeMode.get(), L"light") == 0 ? 2
+                                                                                : 0;
+    g_themeMode = themeMode;
+    g_lowBatteryThreshold = std::clamp(alertsLowThreshold, 5, 50);
 
     std::lock_guard<std::mutex> lock(g_settings.mtx);
     g_settings.pluggedInSoundPath = pluggedIn.get();
     g_settings.unpluggedSoundPath = unplugged.get();
+    g_settings.soundsVolume = std::clamp(soundsVolume, 0, 100);
     g_settings.suppressWhenBusy = suppress;
     g_settings.pluggedInRipple = pluggedInRipple;
     g_settings.pluggedInRippleColor = pluggedInColor.get();
@@ -8652,6 +11042,7 @@ void LoadSettings() {
     g_settings.rippleDuration = rippleDuration;
     g_settings.rippleCurve = rippleCurve.get();
     g_settings.rippleStyle = rippleStyle.get();
+    g_settings.monitorMode = monitorMode.get();
     g_settings.dim = dim;
     g_settings.statsPluggedIn = statsPluggedIn;
     g_settings.statsUnplugged = statsUnplugged;
@@ -8663,6 +11054,12 @@ void LoadSettings() {
     g_settings.statsDuration = statsDuration;
     g_settings.statsOpacity = statsOpacity;
     g_settings.statsFontSize = statsFontSize;
+    g_settings.alertsLow = alertsLow;
+    g_settings.alertsLowThreshold = std::clamp(alertsLowThreshold, 5, 50);
+    g_settings.alertsMilestones = alertsMilestones;
+    g_settings.alertsMilestoneLevels = milestoneLevels.get();
+    g_settings.alertsSoundPath = alertSound.get();
+    g_settings.alertsShowCard = alertsShowCard;
 }
 
 BOOL WhTool_ModInit() {
@@ -8687,7 +11084,7 @@ BOOL WhTool_ModInit() {
 void WhTool_ModUninit() {
     Wh_Log(L"Charging Animation Uninit");
     g_stopping = true;
-    PlaySoundW(nullptr, nullptr, 0);
+    StopSoundPlayback();
 
     if (g_threadId != 0 && g_hThread != NULL) {
         if (g_readyEvent) WaitForSingleObject(g_readyEvent, INFINITE);

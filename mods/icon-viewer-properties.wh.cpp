@@ -2,7 +2,7 @@
 // @id              icon-viewer-properties
 // @name            Icon Viewer Properties Tab
 // @description     Adds an "Icons" tab to the Windows Properties dialog for EXE, DLL, ICO, MUN and other icon-containing files, allowing viewing, copying, and saving embedded icons.
-// @version         0.2
+// @version         0.4
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         explorer.exe
@@ -24,9 +24,13 @@ Adds an **Icons** tab to the standard Windows file Properties dialog (similar to
 - Lists all embedded icon groups (`#1`, `#2`, or named resources) with thumbnails.
 - Lists all device images per icon group (e.g., `256x256, 32-bit (PNG)`, `48x48, 32-bit`, `16x16, 4-bit`).
 - Renders a live preview with alpha transparency.
+- **Preview background toggle**: Switch between light and dark backgrounds (**Dark bg** / **Light bg**) to easily view white and light-colored icons.
 - **Copy**: Copies the selected icon image to the clipboard.
 - **Save...**: Saves the selected icon group (`.ico`), single device image (`.ico`), or PNG image (`.png`).
 - **Export All...**: Extracts all icon groups from the file into a chosen folder as `.ico` files.
+
+### Third-Party File Managers
+By default, this mod only targets `explorer.exe`. To use the **Icons** tab in 64-bit third-party file managers or other programs, open the mod's **Advanced** tab in Windhawk and add the executable name (e.g. `dopus.exe` for Directory Opus or `TOTALCMD64.EXE` for 64-bit Total Commander) to **Custom process inclusion list**.
 */
 // ==/WindhawkModReadme==
 
@@ -35,6 +39,9 @@ Adds an **Icons** tab to the standard Windows file Properties dialog (similar to
 - tabTitle: Icons
   $name: Tab title
   $description: Title of the added Properties tab
+- defaultDarkBackground: false
+  $name: Dark background by default
+  $description: Start the Icons tab with a dark background so white and light icons are clearly visible
 */
 // ==/WindhawkModSettings==
 
@@ -59,6 +66,7 @@ Adds an **Icons** tab to the standard Windows file Properties dialog (similar to
 
 static SRWLOCK g_settingsLock = SRWLOCK_INIT;
 static WCHAR g_tabTitle[128] = L"Icons";
+static std::atomic<bool> g_defaultDarkBackground{false};
 
 static std::atomic<int> g_hookCallsInFlight{0};
 static std::atomic<bool> g_unloading{false};
@@ -251,7 +259,7 @@ static bool LoadIconsFromIcoFile(const std::wstring& path, std::vector<IconGroup
     if (hFile == INVALID_HANDLE_VALUE) return false;
 
     LARGE_INTEGER fileSize{};
-    if (!GetFileSizeEx(hFile, &fileSize) || fileSize.QuadPart < sizeof(ICONDIR_FILE) ||
+    if (!GetFileSizeEx(hFile, &fileSize) || fileSize.QuadPart < static_cast<LONGLONG>(sizeof(ICONDIR_FILE)) ||
         fileSize.QuadPart > 64 * 1024 * 1024) {
         CloseHandle(hFile);
         return false;
@@ -590,7 +598,11 @@ enum ControlId {
     IDC_BTN_COPY     = 1007,
     IDC_BTN_SAVE     = 1008,
     IDC_BTN_EXPORT   = 1009,
+    IDC_BTN_THEME    = 1010,
 };
+
+static constexpr COLORREF kDarkBgColor = RGB(32, 32, 32);
+static constexpr COLORREF kDarkTextColor = RGB(240, 240, 240);
 
 struct IconsPageState {
     std::wstring filePath;
@@ -600,6 +612,8 @@ struct IconsPageState {
     HIMAGELIST hImageList = nullptr;
     HFONT hFont = nullptr;
     HICON hPreviewIcon = nullptr;
+    HBRUSH hDarkBrush = nullptr;
+    bool darkBg = false;
     int selectedGroup = -1;
     int selectedImage = -1;
 
@@ -607,8 +621,32 @@ struct IconsPageState {
         if (hPreviewIcon) DestroyIcon(hPreviewIcon);
         if (hImageList) ImageList_Destroy(hImageList);
         if (hFont) DeleteObject(hFont);
+        if (hDarkBrush) DeleteObject(hDarkBrush);
     }
 };
+
+static void ApplyBackgroundTheme(HWND hwndDlg, IconsPageState* state) {
+    COLORREF bk = state->darkBg ? kDarkBgColor : GetSysColor(COLOR_WINDOW);
+    COLORREF fg = state->darkBg ? kDarkTextColor : GetSysColor(COLOR_WINDOWTEXT);
+
+    HWND hList = GetDlgItem(hwndDlg, IDC_ICON_LIST);
+    if (hList) {
+        ListView_SetBkColor(hList, bk);
+        ListView_SetTextBkColor(hList, bk);
+        ListView_SetTextColor(hList, fg);
+        InvalidateRect(hList, nullptr, TRUE);
+    }
+
+    HWND hPreview = GetDlgItem(hwndDlg, IDC_PREVIEW_BOX);
+    if (hPreview) {
+        InvalidateRect(hPreview, nullptr, TRUE);
+    }
+
+    HWND hBtnTheme = GetDlgItem(hwndDlg, IDC_BTN_THEME);
+    if (hBtnTheme) {
+        SetWindowTextW(hBtnTheme, state->darkBg ? L"Light bg" : L"Dark bg");
+    }
+}
 
 static int ScaleDpi(int px, UINT dpi) {
     return MulDiv(px, static_cast<int>(dpi), 96);
@@ -661,10 +699,12 @@ static void LayoutPageControls(HWND hwndDlg) {
     if (dpi == 0) dpi = 96;
 
     int pad = ScaleDpi(10, dpi);
-    int gap = ScaleDpi(8, dpi);
+    int gap = ScaleDpi(6, dpi);
     int labelH = ScaleDpi(16, dpi);
     int btnH = ScaleDpi(24, dpi);
-    int btnW = ScaleDpi(84, dpi);
+    int btnW = ScaleDpi(68, dpi);
+    int exportW = ScaleDpi(86, dpi);
+    int themeW = ScaleDpi(74, dpi);
     int bottomH = ScaleDpi(110, dpi);
 
     int w = rc.right - rc.left;
@@ -677,7 +717,19 @@ static void LayoutPageControls(HWND hwndDlg) {
     int bottomAreaTop = h - pad - btnH - gap - bottomH - labelH - ScaleDpi(4, dpi);
     int listH = std::max(ScaleDpi(80, dpi), bottomAreaTop - listTop - gap);
 
-    MoveWindow(GetDlgItem(hwndDlg, IDC_ICON_LIST), pad, listTop, innerW, listH, TRUE);
+    HWND hIconList = GetDlgItem(hwndDlg, IDC_ICON_LIST);
+    MoveWindow(hIconList, pad, listTop, innerW, listH, TRUE);
+
+    if (hIconList) {
+        RECT listRc{};
+        GetClientRect(hIconList, &listRc);
+        int availW = std::max(1, static_cast<int>(listRc.right - listRc.left));
+        int minColW = ScaleDpi(66, dpi);
+        int cols = std::max(1, availW / minColW);
+        int colW = std::max(ScaleDpi(48, dpi), availW / cols);
+        ListView_SetIconSpacing(hIconList, colW, ScaleDpi(62, dpi));
+        ListView_Arrange(hIconList, LVA_DEFAULT);
+    }
 
     int secLabelY = listTop + listH + gap;
     int deviceW = ScaleDpi(175, dpi);
@@ -694,7 +746,9 @@ static void LayoutPageControls(HWND hwndDlg) {
     int btnY = secBodyY + bottomH + gap;
     MoveWindow(GetDlgItem(hwndDlg, IDC_BTN_COPY), pad, btnY, btnW, btnH, TRUE);
     MoveWindow(GetDlgItem(hwndDlg, IDC_BTN_SAVE), pad + btnW + gap, btnY, btnW, btnH, TRUE);
-    MoveWindow(GetDlgItem(hwndDlg, IDC_BTN_EXPORT), pad + (btnW + gap) * 2, btnY, ScaleDpi(96, dpi), btnH, TRUE);
+    MoveWindow(GetDlgItem(hwndDlg, IDC_BTN_EXPORT), pad + (btnW + gap) * 2, btnY, exportW, btnH, TRUE);
+    int themeX = std::max(pad + (btnW + gap) * 2 + exportW + gap, pad + innerW - themeW);
+    MoveWindow(GetDlgItem(hwndDlg, IDC_BTN_THEME), themeX, btnY, themeW, btnH, TRUE);
 }
 
 static std::wstring SanitizeResourceFileName(const std::wstring& rawName) {
@@ -820,7 +874,7 @@ static INT_PTR CALLBACK IconsPropPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam
             HWND hHeader = CreateWindowExW(0, L"STATIC", headerText, WS_CHILD | WS_VISIBLE | SS_PATHELLIPSIS,
                                            0, 0, 100, 20, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_HEADER_LABEL)), nullptr, nullptr);
             HWND hList = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
-                                         WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_ICON | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS,
+                                         WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_ICON | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS | LVS_AUTOARRANGE,
                                          0, 0, 100, 100, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_ICON_LIST)), nullptr, nullptr);
             HWND hDevLbl = CreateWindowExW(0, L"STATIC", L"Device images:", WS_CHILD | WS_VISIBLE,
                                            0, 0, 100, 20, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_DEVICE_LABEL)), nullptr, nullptr);
@@ -837,12 +891,17 @@ static INT_PTR CALLBACK IconsPropPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam
             HWND hBtnSave = CreateWindowExW(0, L"BUTTON", L"Save...", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
                                             0, 0, 80, 24, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_BTN_SAVE)), nullptr, nullptr);
             HWND hBtnExp = CreateWindowExW(0, L"BUTTON", L"Export All...", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                                           0, 0, 96, 24, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_BTN_EXPORT)), nullptr, nullptr);
+                                           0, 0, 86, 24, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_BTN_EXPORT)), nullptr, nullptr);
+            HWND hBtnTheme = CreateWindowExW(0, L"BUTTON", L"Dark bg", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                                             0, 0, 74, 24, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_BTN_THEME)), nullptr, nullptr);
 
-            HWND ctrls[] = {hHeader, hList, hDevLbl, hDevList, hPrevLbl, hPrevBox, hBtnCopy, hBtnSave, hBtnExp};
+            HWND ctrls[] = {hHeader, hList, hDevLbl, hDevList, hPrevLbl, hPrevBox, hBtnCopy, hBtnSave, hBtnExp, hBtnTheme};
             for (HWND c : ctrls) {
                 SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(state->hFont), FALSE);
             }
+
+            state->hDarkBrush = CreateSolidBrush(kDarkBgColor);
+            state->darkBg = g_defaultDarkBackground.load(std::memory_order_acquire);
 
             LoadIconsFromFile(state->filePath, state->groups);
 
@@ -866,6 +925,7 @@ static INT_PTR CALLBACK IconsPropPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam
             }
 
             LayoutPageControls(hwndDlg);
+            ApplyBackgroundTheme(hwndDlg, state);
 
             if (!state->groups.empty()) {
                 ListView_SetItemState(hList, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
@@ -885,7 +945,10 @@ static INT_PTR CALLBACK IconsPropPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam
         case WM_DRAWITEM: {
             auto* dis = reinterpret_cast<LPDRAWITEMSTRUCT>(lParam);
             if (dis && dis->CtlID == IDC_PREVIEW_BOX && state) {
-                FillRect(dis->hDC, &dis->rcItem, reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1));
+                HBRUSH bgBrush = (state->darkBg && state->hDarkBrush)
+                                     ? state->hDarkBrush
+                                     : reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+                FillRect(dis->hDC, &dis->rcItem, bgBrush);
                 if (state->hPreviewIcon && state->selectedGroup >= 0 && state->selectedImage >= 0) {
                     const auto& img = state->groups[state->selectedGroup].images[state->selectedImage];
                     int boxW = dis->rcItem.right - dis->rcItem.left;
@@ -943,6 +1006,11 @@ static INT_PTR CALLBACK IconsPropPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam
             }
             if (id == IDC_BTN_EXPORT && code == BN_CLICKED) {
                 HandleExportAllButton(hwndDlg, state);
+                return TRUE;
+            }
+            if (id == IDC_BTN_THEME && code == BN_CLICKED) {
+                state->darkBg = !state->darkBg;
+                ApplyBackgroundTheme(hwndDlg, state);
                 return TRUE;
             }
             break;
@@ -1127,6 +1195,8 @@ static void LoadSettings() {
     AcquireSRWLockExclusive(&g_settingsLock);
     wcsncpy_s(g_tabTitle, *title.get() ? title.get() : L"Icons", _TRUNCATE);
     ReleaseSRWLockExclusive(&g_settingsLock);
+    g_defaultDarkBackground.store(Wh_GetIntSetting(L"defaultDarkBackground") != 0,
+                                  std::memory_order_release);
 }
 
 BOOL Wh_ModInit() {
@@ -1219,3 +1289,4 @@ void Wh_ModUninit() {
 void Wh_ModSettingsChanged() {
     LoadSettings();
 }
+

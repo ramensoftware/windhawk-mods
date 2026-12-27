@@ -4,7 +4,7 @@
 // @name:zh-CN      WinTips 键盘状态提示
 // @description     Shows a Win11-style floating OSD for Caps/Num/Scroll Lock, Insert and copy/paste/cut
 // @description:zh-CN 按下大写/数字/滚动锁定、Insert 或复制/粘贴/剪切时弹出 Win11 质感的浮窗提示
-// @version         1.6.2
+// @version         1.7.0
 // @author          DoYouNatureQ
 // @github          https://github.com/DoYouNatureQ
 // @homepage        https://github.com/DoYouNatureQ/WinTips
@@ -81,10 +81,10 @@ gesture instead, behind an optional setting that is off by default.
 - Runs as a **tool mod**: never loads into other processes. The standalone
   **WinTips.exe** does the same job and the mod stays quiet while it runs —
   but keep only one of the two startup entries.
-- Insert is event-based; only a bare Insert counts (with Ctrl or Shift held it
-  is a copy or a paste).
-- Copy, paste and cut are keyed to Ctrl (+ Shift), never to combos that also
-  hold **Win**.
+- Insert is event-based; only a bare Insert counts. Ctrl+Insert copies and
+  Shift+Insert pastes, but Ctrl+Shift+Insert is ignored.
+- Copy and cut are keyed to Ctrl alone, and paste also answers to Ctrl+Shift
+  (paste without formatting). Never to combos that also hold **Win**.
 - An **exclusive-fullscreen** game covers the card; borderless and windowed
   games are fine.
 - Behind an **elevated window** the backdrop grab comes back black (solid card
@@ -879,14 +879,6 @@ ULONGLONG g_lastLanguageTipTick = 0;
 
 void FormatTip(TipKind kind, bool on, std::wstring& out) {
     switch (kind) {
-        case kCapsLock:
-        case kNumLock:
-        case kScrollLock:
-            // "{label} {state}" holds in every language the card ships with.
-            out = KeyName(kind);
-            out += L' ';
-            out += on ? Strings().on : Strings().off;
-            break;
         case kInsert:
             out = Strings().insertPressed;
             break;
@@ -1827,6 +1819,34 @@ std::wstring CountText(int count) {
 void PaintCardBackground(Graphics& g, const GraphicsPath& card, float width,
                          float height, const Theme& theme);
 
+// The label/state pair both the renderer and the measurer need. Toggle kinds
+// split the key name from On/Off; every other kind uses the full tip text.
+void CardText(const FrameState& f, std::wstring& label, std::wstring& state,
+              bool& toggle) {
+    toggle = IsToggleKind(f.kind);
+    if (toggle) {
+        label = KeyName(f.kind);
+        state = f.on ? Strings().on : Strings().off;
+    } else {
+        FormatTip(f.kind, f.on, label);
+        state.clear();
+    }
+}
+
+// GDI+ measures first, DirectWrite overrides when it has a usable result.
+// Shared so the drawn and reserved widths can't drift apart.
+float CardTextWidth(HDC dc, const LOGFONTW& font, const std::wstring& text,
+                    float fontPx, UINT weight, bool useDWrite) {
+    float width = MeasureTextWidth(dc, font, text);
+    if (useDWrite) {
+        float dwriteWidth = MeasureTextWidthDWrite(text, fontPx, weight);
+        if (dwriteWidth > 0.0f) {
+            width = dwriteWidth;
+        }
+    }
+    return width;
+}
+
 // Lays out and draws the card into a Graphics that is already offset so that
 // (0,0) is the top-left corner of the window. `barOnTop` mirrors the accent bar
 // above the label for a card that hangs off the top edge of its monitor (see
@@ -1834,7 +1854,9 @@ void PaintCardBackground(Graphics& g, const GraphicsPath& card, float width,
 void RenderCard(Graphics& g, float scale, float width, float height,
                 const FrameState& f, const Theme& theme, bool barOnTop) {
     std::wstring label;
-    FormatTip(f.kind, f.on, label);
+    std::wstring stateText;
+    bool toggle;
+    CardText(f, label, stateText, toggle);
 
     // --- fonts -------------------------------------------------------------
     // DirectWrite draws the label when it can be reached; the GDI+ path below
@@ -1849,25 +1871,18 @@ void RenderCard(Graphics& g, float scale, float width, float height,
     bool clip = IsClipKind(f.kind);
     bool badge = clip && g_settings.countBadge;
     bool lang = IsLanguageKind(f.kind);
-    float textWidth = MeasureTextWidth(screenDc, textLogFont, label);
-    if (useDWrite) {
-        float width = MeasureTextWidthDWrite(label, 14.0f * scale, 500);
-        if (width > 0.0f) {
-            textWidth = width;
-        }
-    }
+    float textWidth =
+        CardTextWidth(screenDc, textLogFont, label, 14.0f * scale, 500,
+                      useDWrite);
+    float stateWidth = toggle
+                           ? CardTextWidth(screenDc, textLogFont, stateText,
+                                           14.0f * scale, 500, useDWrite)
+                           : 0.0f;
     float badgeWidth = 0.0f;
     if (badge) {
-        badgeWidth =
-            MeasureTextWidth(screenDc, badgeLogFont, CountText(f.count)) +
-            14.0f * scale;
-        if (useDWrite) {
-            float width = MeasureTextWidthDWrite(CountText(f.count),
-                                                 12.5f * scale, 600);
-            if (width > 0.0f) {
-                badgeWidth = width + 14.0f * scale;
-            }
-        }
+        badgeWidth = CardTextWidth(screenDc, badgeLogFont, CountText(f.count),
+                                   12.5f * scale, 600, useDWrite) +
+                     14.0f * scale;
     }
 
     Font* textFont = nullptr;
@@ -1930,18 +1945,15 @@ void RenderCard(Graphics& g, float scale, float width, float height,
 
     float textX;
     if (badge) {
-        const float gridLeft = 16.0f * scale;
-        const float iconEnd = 22.0f * scale;
-        float badgeStart = width - gridLeft - 8.0f * scale - badgeWidth;
-        float mid = (iconEnd + badgeStart) / 2.0f;
-        textX = std::max(iconEnd + 8.0f * scale, mid - textWidth / 2.0f);
-        textX += gridLeft;
+        textX = width / 2.0f - textWidth / 2.0f;
     } else if (clip) {
         // Badge hidden (issue #7304): center the label on the card itself, the
         // way the badge-on layout lands, instead of the icon-gutter offset the
         // lock cards use. The max keeps a gap when a label runs long.
         textX = std::max((16.0f + 22.0f + 8.0f) * scale,
                          width / 2.0f - textWidth / 2.0f);
+    } else if (toggle) {
+        textX = width / 2.0f - textWidth / 2.0f;
     } else {
         // Centered in the content grid, offset by the icon gutter.
         float contentLeft = 16.0f * scale;
@@ -1970,15 +1982,27 @@ void RenderCard(Graphics& g, float scale, float width, float height,
                      &textFormat, &textBrush);
     }
 
+    if (toggle) {
+        float stateX = width - 16.0f * scale - stateWidth;
+        if (useDWrite) {
+            g.Flush();
+            DrawTextDWrite(stateText, 14.0f * scale, 500, theme.text, 1.0f,
+                           stateX, textY, false);
+        } else {
+            g.DrawString(stateText.c_str(), (INT)stateText.size(), textFont,
+                         RectF(stateX, textY - 14.0f * scale,
+                               stateWidth + 8.0f * scale, 28.0f * scale),
+                         &textFormat, &textBrush);
+        }
+    }
+
     // --- clipboard badge ---------------------------------------------------
     if (badge) {
-        // Geometry copied from the exe's OsdWindow.xaml: the pill is right
-        // aligned inside the content grid (right inset 12, no extra margin),
-        // vertically centred in the grid band [6, 40] -> centre 23 DIP, and
-        // sized like the Border there: 12.5 px text line + 2 px padding on
-        // each side (~20.5 DIP tall, corner radius 9).
+        // Mirrors the icon's left inset: the pill's right edge sits 16 DIP
+        // from the card edge, and the pill is 12.5 px text line + 2 px
+        // padding on each side (~20.5 DIP tall, corner radius 9).
         float badgeHeight = 20.5f * scale;
-        float badgeX = width - 12.0f * scale - badgeWidth;
+        float badgeX = width - 16.0f * scale - badgeWidth;
         // badgeHeight is already in pixels; scaling the whole expression again
         // pushed the pill off the top of the card at scale 2+.
         float badgeY = 23.0f * scale - badgeHeight / 2.0f;
@@ -2056,42 +2080,42 @@ void RenderCard(Graphics& g, float scale, float width, float height,
 void MeasureCard(float scale, const FrameState& f, int& outWidth,
                  int& outHeight) {
     std::wstring label;
-    FormatTip(f.kind, f.on, label);
+    std::wstring stateText;
+    bool toggle;
+    CardText(f, label, stateText, toggle);
 
     HDC screenDc = GetDC(nullptr);
     LOGFONTW textLogFont = MakeUiLogFont(14.0f * scale, 500);
     LOGFONTW badgeLogFont = MakeUiLogFont(12.5f * scale, 600);
+    bool useDWrite = DWriteAvailable();
 
     // Width reserves room for the pill only when the badge setting shows it.
     bool clip = IsClipKind(f.kind);
     bool badge = clip && g_settings.countBadge;
-    float textWidth = MeasureTextWidth(screenDc, textLogFont, label);
-    if (DWriteAvailable()) {
-        float width = MeasureTextWidthDWrite(label, 14.0f * scale, 500);
-        if (width > 0.0f) {
-            textWidth = width;
-        }
-    }
+    float textWidth =
+        CardTextWidth(screenDc, textLogFont, label, 14.0f * scale, 500,
+                      useDWrite);
+    float stateWidth = toggle
+                           ? CardTextWidth(screenDc, textLogFont, stateText,
+                                           14.0f * scale, 500, useDWrite)
+                           : 0.0f;
     float badgeWidth = 0.0f;
     if (badge) {
-        badgeWidth =
-            MeasureTextWidth(screenDc, badgeLogFont, CountText(f.count)) +
-            14.0f * scale;
-        if (DWriteAvailable()) {
-            float width =
-                MeasureTextWidthDWrite(CountText(f.count), 12.5f * scale, 600);
-            if (width > 0.0f) {
-                badgeWidth = width + 14.0f * scale;
-            }
-        }
+        badgeWidth = CardTextWidth(screenDc, badgeLogFont, CountText(f.count),
+                                   12.5f * scale, 600, useDWrite) +
+                     14.0f * scale;
     }
 
-    float widthDip =
-        16.0f + 22.0f + 18.0f + textWidth / scale + 12.0f +
-        // The exe reserves MeasureText(count) + 22 for the pill zone; the
-        // mod's badgeWidth already includes the pill's 14 px padding, so the
-        // equivalent here is badgeWidth + 8.
-        (badge ? badgeWidth / scale + 8.0f : 0.0f);
+    float widthDip;
+    if (toggle) {
+        widthDip = textWidth / scale +
+                   2.0f * std::max(38.0f, 16.0f + stateWidth / scale) + 24.0f;
+    } else if (badge) {
+        widthDip = textWidth / scale +
+                   2.0f * std::max(38.0f, 16.0f + badgeWidth / scale) + 24.0f;
+    } else {
+        widthDip = 16.0f + 22.0f + 18.0f + textWidth / scale + 12.0f;
+    }
     outWidth = (int)std::lround(std::max(kBaseWidth * scale,
                                          std::ceil(widthDip) * scale));
     outHeight = (int)std::lround(kBaseHeight * scale);
@@ -3681,6 +3705,9 @@ int TipKindForVk(DWORD vk, bool extended, bool ctrl, bool shift) {
     if (vk == VK_INSERT && !extended) {
         return -1;
     }
+    if (vk == VK_INSERT && ctrl && shift) {
+        return -1;
+    }
     const bool win = WinDown();
     int kind = LegacyClipKindFromVk(vk, ctrl, shift);
     if (kind >= 0) {
@@ -3690,7 +3717,14 @@ int TipKindForVk(DWORD vk, bool extended, bool ctrl, bool shift) {
     if (kind >= 0) {
         return kind;
     }
-    return ctrl && !win ? ClipKindFromVk(vk) : -1;
+    if (!ctrl || win) {
+        return -1;
+    }
+    int clipKind = ClipKindFromVk(vk);
+    if (clipKind < 0 || (shift && clipKind != kPaste)) {
+        return -1;
+    }
+    return clipKind;
 }
 
 // Which capture path is reporting. Two paths can see the same press; one path
@@ -3808,15 +3842,27 @@ bool FullscreenActive() {
            wcscmp(className, L"WorkerW") != 0;
 }
 
-bool ClipboardHasContent() {
-    static const UINT formats[] = {CF_UNICODETEXT, CF_HDROP,     CF_BITMAP,
-                                   CF_DIB,        CF_ENHMETAFILE, CF_METAFILEPICT};
-    for (UINT format : formats) {
-        if (IsClipboardFormatAvailable(format)) {
-            return true;
+std::wstring ClipboardFormatNames() {
+    struct Entry {
+        UINT format;
+        const wchar_t* name;
+    };
+    static const Entry entries[] = {
+        {CF_UNICODETEXT, L"text"}, {CF_HDROP, L"files"}, {CF_BITMAP, L"bmp"},
+        {CF_DIB, L"dib"},          {CF_ENHMETAFILE, L"emf"},
+        {CF_METAFILEPICT, L"wmf"},
+    };
+    std::wstring result;
+    for (const auto& entry : entries) {
+        if (!IsClipboardFormatAvailable(entry.format)) {
+            continue;
         }
+        if (!result.empty()) {
+            result += L",";
+        }
+        result += entry.name;
     }
-    return false;
+    return result.empty() ? L"none" : result;
 }
 
 // =============================================================================
@@ -4569,34 +4615,48 @@ void HandlePoll(TipKind kind, bool state) {
 void HandleClipboardUpdate() {
     DWORD seq = GetClipboardSequenceNumber();
     if (seq == g_clipboardSeq) {
-        // Content did not change - a phantom update, see g_clipboardSeq.
+        Wh_Log(L"clipboard update seq=%lu phantom", seq);
         return;
     }
     g_clipboardSeq = seq;
+
+    std::wstring formats = ClipboardFormatNames();
+    bool hasContent = formats != L"none";
+    Wh_Log(L"clipboard update seq=%lu formats=%ls intent=%d", seq, formats.c_str(),
+           g_clipIntentActive ? 1 : 0);
 
     if (g_clipIntentActive) {
         g_clipIntentActive = false;
         if (g_hwnd) {
             KillTimer(g_hwnd, kTimerClip);
         }
+        if (!hasContent) {
+            Wh_Log(L"clip intent dropped: empty clipboard");
+            return;
+        }
+        Wh_Log(L"clip path=intent kind=%d", (int)g_clipIntentKind);
         ShowTip(g_clipIntentKind, false);
         return;
     }
 
     if (!g_settings.notify[kCopy] || !g_settings.notifyAnyCopy) {
+        Wh_Log(L"clip path=any dropped(disabled)");
         return;
     }
-    if (!ClipboardHasContent()) {
+    if (!hasContent) {
+        Wh_Log(L"clip path=any dropped(empty)");
         return;
     }
     // Clipboard managers read and write the same data right after a copy; those
     // back-to-back updates must not show a second tip.
     if (GetTickCount64() - g_lastShowTick < kClipMergeMs) {
+        Wh_Log(L"clip path=any dropped(merge)");
         return;
     }
     if (ShouldSkip(true)) {
         return;
     }
+    Wh_Log(L"clip path=any");
     ShowTip(kCopy, false);
 }
 

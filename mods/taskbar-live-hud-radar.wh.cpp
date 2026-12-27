@@ -2,12 +2,12 @@
 // @id              taskbar-live-hud-radar
 // @name            Taskbar Live HUD
 // @description     Compact system monitoring widget for the taskbar: CPU, RAM, GPU, temperatures, disk speed, network speed, optional ping and a working set trimmer
-// @version         1.2.3
+// @version         1.2.6
 // @author          Lemon
 // @github          https://github.com/its-lemon
 // @homepage        https://github.com/its-lemon
-// @include         windhawk.exe
-// @compilerOptions -luser32 -lgdi32 -liphlpapi -lpsapi -ldwmapi -lshell32 -lgdiplus -ladvapi32 -lpdh -lole32 -loleaut32 -lwbemuuid
+// @include         explorer.exe
+// @compilerOptions -luser32 -lgdi32 -liphlpapi -lpsapi -ldwmapi -lshell32 -lgdiplus -ladvapi32 -lpdh -lole32 -loleaut32 -lwbemuuid -lwinhttp -lws2_32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -17,23 +17,45 @@
 
 A compact system monitoring widget for the Windows 10 & 11 taskbar.
 Displays real-time CPU usage, RAM load, GPU usage & temperature, CPU temperature,
-disk read/write speed, network traffic (in Mbps/Kbps), and optional router latency,
+disk read/write speed, network traffic (in Mbps/Kbps or MB/s/KB/s), and optional router latency,
 with an optional process memory trimmer and real-time mini-graph.
 
-This is a tool mod: it runs in its own dedicated process instead of being
-injected into `explorer.exe`, so it cannot affect the shell's stability and
-survives Explorer restarts.
+This is a tool mod: only a small launcher runs in the shell's `explorer.exe`,
+and the widget itself runs in its own helper process, so it cannot take down
+Explorer and it recovers when Explorer restarts.
+
+The helper is a separate `explorer.exe` process rather than `windhawk.exe`,
+because Windows only lets an `explorer.exe` image place windows in the
+composition z-band above the Start menu (`CreateWindowInBand`). Only the
+shell's own `explorer.exe` starts the helper; separate folder windows and COM
+server instances do not.
+
+A few consequences of running as a dedicated `explorer.exe` helper process:
+- A second **"Windows Explorer"** entry appears in Task Manager. Ending it
+  won't relaunch the widget until Explorer restarts or the mod is reloaded.
+- On Windhawk 1.x, any other mod enabled with `@include explorer.exe` is
+  injected into this helper too, since it genuinely is an `explorer.exe`.
+  Mods that don't expect a second `explorer.exe` may also act in it (for
+  example hotkeys, tray icons or hooks), and if one of them crashes it, the
+  widget is gone until Explorer restarts. (Windhawk 2.0 recognizes the
+  `-tool-mod` helper and no longer loads other `explorer.exe` mods into it.)
+- Network requests made by the mod (the opt-in LibreHardwareMonitor `/metrics`
+  request and the opt-in router ping) come from this helper, so firewall and
+  network monitoring tools show them under `explorer.exe`.
 
 ![Screenshot](https://i.imgur.com/m7OiS0O.png)
 
 ### Features
-- **Real-time monitoring:** CPU load, RAM usage, GPU usage & temperature, CPU temperature, disk R/W/total speed, and active network speed (Mbps/Kbps).
+- **Real-time monitoring:** CPU load, RAM usage, GPU usage & temperature, CPU temperature, disk R/W/total speed, and active network speed (selectable bits or bytes per second).
+- **Temperature sources:** CPU/GPU temperatures from NVIDIA NVAPI, AMD ADL, LibreHardwareMonitor, or Windows PDH thermal counters.
+- **LibreHardwareMonitor web server (opt-in, off by default):** when enabled in the settings and a temperature display is on but no other source provides a value, the mod sends an HTTP `GET /metrics` request to `127.0.0.1` on the configured port (default 8085): every 3 seconds while temperatures are returned, every 30 seconds otherwise. No other host is contacted and no data is sent.
 - **Temperature units:** Choose between Celsius (°C) and Fahrenheit (°F).
 - **Windows 10 & 11 look:** blends with the taskbar, configurable corner style, custom/auto background, border, and metric colors with full RGBA / HEX opacity support.
 - **Configurable sizes & font:** customize font size, widget min/max width, widget height, stationary width mode, border thickness, and mini-graph popup dimensions.
 - **Customizable shortcuts & hover:** remap or disable Left/Right/Ctrl+Click actions, drag modifier, and optional mouse-hover activation with custom delay.
 - **Taskbar Anchoring:** choose whether to anchor dynamically to the system tray or stick to a fixed position from the right or left edge.
 - **Auto-hide support:** smoothly follows taskbar auto-hide animations and hides when the taskbar is retracted.
+- **Stays visible above Start and Search:** opens its windows in the `ZBID_IMMERSIVE_NOTIFICATION` z-band, so the widget stays visible while the Start menu or Search is open.
 - **Instant Fullscreen detection:** hides instantly without delay when any app goes fullscreen (e.g. F11 in browsers, video players, or games).
 - **Ping (opt-in, off by default):** measures ICMP latency to the local router (default gateway) roughly every 1.6 seconds. Nothing is sent while it is disabled.
 - **Mini History Graph:** press **Ctrl + Right Click** (default) to open a real-time CPU, RAM & GPU history graph.
@@ -47,7 +69,9 @@ survives Explorer restarts.
 ### Known limitations
 - Only the primary taskbar is supported (no secondary monitors).
 - Network speed is the sum of all active hardware adapters.
-- CPU temperature on Windows without a kernel driver relies on LibreHardwareMonitor/OpenHardwareMonitor WMI if running, or Windows PDH Thermal Zone counters (which on some desktops report a motherboard/ambient sensor or a static value); displays `N/A` if no sensor is exposed.
+- CPU temperature on Windows without a kernel driver relies on LibreHardwareMonitor/OpenHardwareMonitor WMI if running, LibreHardwareMonitor 0.9.5+ with its Remote Web Server enabled and the mod's LibreHardwareMonitor web server option turned on, or Windows PDH Thermal Zone counters (which on some desktops report a motherboard/ambient sensor or a static value); displays `N/A` if no sensor is exposed.
+- The LibreHardwareMonitor web-server fallback expects its listening interface to be the default or `127.0.0.1`, with authentication disabled.
+- Staying above the Start menu and Search relies on `CreateWindowInBand`, an undocumented API. If it is unavailable or refused on a Windows build, the widget falls back to an ordinary topmost window, which the Start menu covers while open.
 */
 // ==/WindhawkModReadme==
 
@@ -146,7 +170,7 @@ survives Explorer restarts.
   $description: "Display current processor load percentage"
 - showCpuTemp: false
   $name: "Show CPU Temperature"
-  $description: "Display CPU temperature (via ACPI/WMI or LibreHardwareMonitor)"
+  $description: "Display CPU temperature (LibreHardwareMonitor WMI or local web server, OpenHardwareMonitor, or Windows PDH)"
 - showRam: true
   $name: "Show RAM Usage"
   $description: "Display current memory load percentage"
@@ -156,6 +180,12 @@ survives Explorer restarts.
 - showGpuTemp: false
   $name: "Show GPU Temperature"
   $description: "Display GPU temperature (NVIDIA NVAPI, AMD ADL, or LibreHardwareMonitor)"
+- lhmHttpEnabled: false
+  $name: "Read Temperatures from LibreHardwareMonitor Web Server (Opt-in)"
+  $description: "Read CPU/GPU temperatures from LibreHardwareMonitor's Remote Web Server as a fallback when WMI is unavailable. Only 127.0.0.1 is contacted."
+- lhmHttpPort: 8085
+  $name: "LibreHardwareMonitor Web Server Port"
+  $description: "Local port of LibreHardwareMonitor's Remote Web Server, used only when the option above is enabled"
 - tempUnit: celsius
   $name: "Temperature Unit"
   $description: "Unit for CPU and GPU temperatures"
@@ -176,7 +206,13 @@ survives Explorer restarts.
     - write: "Write Speed Only"
 - showNetSpeed: true
   $name: "Show Network Speed"
-  $description: "Display active download and upload traffic speed in Mbps/Kbps"
+  $description: "Display active download and upload traffic speed"
+- netSpeedUnit: bits
+  $name: "Network Speed Units"
+  $description: "Bits per second (Mbps/Kbps) or bytes per second (MB/s/KB/s)"
+  $options:
+    - bits: "Mbps / Kbps (bits)"
+    - bytes: "MB/s / KB/s (bytes)"
 - enableRamClean: false
   $name: "Enable Process Memory Trimmer"
   $description: "Allows triggering working set memory trim via the configured shortcut"
@@ -243,6 +279,7 @@ survives Explorer restarts.
 #include <pdhmsg.h>
 #include <wbemidl.h>
 #include <oleauto.h>
+#include <winhttp.h>
 #include <cmath>
 #include <cstdlib>
 #include <cwchar>
@@ -454,6 +491,11 @@ enum class AnchorMode {
     Left
 };
 
+enum class NetSpeedUnit {
+    Bits = 0,
+    Bytes
+};
+
 struct ModSettings {
     int updateInterval;
     int bgAlpha;
@@ -478,8 +520,11 @@ struct ModSettings {
     bool showMiniBars;
     DiskSpeedMode diskSpeedMode;
     bool showNetSpeed;
+    NetSpeedUnit netSpeedUnit;
     bool enableRamClean;
     bool showPing;
+    bool lhmHttpEnabled;
+    int lhmHttpPort;
 
     bool customBgEnabled;
     Gdiplus::Color customBgColor;
@@ -611,7 +656,7 @@ void UpdateCachedFonts(UINT dpi, int fontSize) {
 }
 
 void SyncWindowGeometry();
-void FastRepositionOnly();
+void FastRepositionOnly(bool* outClampedX = nullptr, int* outOffsetAdjust = nullptr);
 void ShowGraphWindow(bool activate);
 void ToggleGraphWindow();
 
@@ -746,8 +791,16 @@ void LoadSettings(bool fromSettingsChanged = false) {
     }
 
     s.showNetSpeed = (Wh_GetIntSetting(L"showNetSpeed") != 0);
+    {
+        auto netUnitStr = WindhawkUtils::StringSetting::make(L"netSpeedUnit");
+        s.netSpeedUnit = (lstrcmpiW(netUnitStr.get(), L"bytes") == 0) ? NetSpeedUnit::Bytes : NetSpeedUnit::Bits;
+    }
     s.enableRamClean = (Wh_GetIntSetting(L"enableRamClean") != 0);
     s.showPing = (Wh_GetIntSetting(L"showPing") != 0);
+
+    s.lhmHttpEnabled = (Wh_GetIntSetting(L"lhmHttpEnabled") != 0);
+    int rawLhmPort = Wh_GetIntSetting(L"lhmHttpPort");
+    s.lhmHttpPort = (s.lhmHttpEnabled && rawLhmPort > 0 && rawLhmPort <= 65535) ? rawLhmPort : 0;
 
     s.leftClickAction = ParseHudAction(WindhawkUtils::StringSetting::make(L"leftClickAction").get(), HudAction::None);
     s.ctrlLeftClickAction = ParseHudAction(WindhawkUtils::StringSetting::make(L"ctrlLeftClickAction").get(), HudAction::TrimRam);
@@ -1303,6 +1356,254 @@ private:
     ULONGLONG m_lastOhmTry = 0;
 };
 
+// Reads temperatures from LibreHardwareMonitor's local web server (/metrics).
+// LHM 0.9.5+ no longer provides WMI, so this is used as a fallback there.
+class LhmHttpMonitor {
+public:
+    void QueryTemps(int port, bool needCpu, bool needGpu, int& outCpuTempC, int& outGpuTempC) {
+        if (port <= 0 || (!needCpu && !needGpu)) return;
+
+        if (port != m_lastPort) {
+            // Apply a port change immediately instead of waiting out the retry timer.
+            m_lastPort = port;
+            m_lastAttempt = 0;
+            m_lastSuccess = 0;
+            m_retryDelayMs = 3000;
+            m_cachedCpu = TEMP_UNAVAILABLE;
+            m_cachedGpu = TEMP_UNAVAILABLE;
+        }
+
+        ULONGLONG now = GetTickCount64();
+        if (m_lastAttempt != 0 && now - m_lastAttempt < m_retryDelayMs) {
+            ApplyCached(needCpu, needGpu, outCpuTempC, outGpuTempC, now);
+            return;
+        }
+
+        m_lastAttempt = now;
+        int prevCpu = m_cachedCpu;
+        int prevGpu = m_cachedGpu;
+        m_cachedCpu = TEMP_UNAVAILABLE;
+        m_cachedGpu = TEMP_UNAVAILABLE;
+
+        std::string body;
+        if (!HttpGet(port, L"/metrics", body)) {
+            // Retry a missing server rarely so it doesn't stall the stats loop.
+            m_retryDelayMs = 30000;
+            m_cachedCpu = prevCpu;
+            m_cachedGpu = prevGpu;
+            ApplyCached(needCpu, needGpu, outCpuTempC, outGpuTempC, now);
+            return;
+        }
+
+        m_retryDelayMs = 3000;
+        ParseMetrics(body);
+        bool gotTemp = (m_cachedCpu != TEMP_UNAVAILABLE || m_cachedGpu != TEMP_UNAVAILABLE);
+        if (gotTemp) {
+            m_lastSuccess = now;
+        } else {
+            // The server is up but isn't returning LHM temperatures; don't poll it every 3 s.
+            m_retryDelayMs = 30000;
+        }
+        ApplyCached(needCpu, needGpu, outCpuTempC, outGpuTempC, now);
+    }
+
+private:
+    void ApplyCached(bool needCpu, bool needGpu, int& outCpuTempC, int& outGpuTempC, ULONGLONG now) const {
+        // Don't show a temperature that hasn't been refreshed for a while.
+        if (m_lastSuccess == 0 || now - m_lastSuccess > 60000) return;
+        if (needCpu && m_cachedCpu != TEMP_UNAVAILABLE) outCpuTempC = m_cachedCpu;
+        if (needGpu && m_cachedGpu != TEMP_UNAVAILABLE) outGpuTempC = m_cachedGpu;
+    }
+
+    static bool PortAccepts(int port) {
+        WSADATA wsa;
+        if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return false;
+
+        bool accepted = false;
+        SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (s != INVALID_SOCKET) {
+            u_long nonBlocking = 1;
+            ioctlsocket(s, FIONBIO, &nonBlocking);
+
+            sockaddr_in addr = {};
+            addr.sin_family = AF_INET;
+            addr.sin_port = htons((u_short)port);
+            addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+            if (connect(s, (sockaddr*)&addr, sizeof(addr)) == 0) {
+                accepted = true;
+            } else if (WSAGetLastError() == WSAEWOULDBLOCK) {
+                fd_set writeSet;
+                FD_ZERO(&writeSet);
+                FD_SET(s, &writeSet);
+                timeval timeout = {0, 250000};
+                if (select(0, nullptr, &writeSet, nullptr, &timeout) > 0) {
+                    int err = 0;
+                    int errLen = sizeof(err);
+                    accepted = getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&err, &errLen) == 0 && err == 0;
+                }
+            }
+            closesocket(s);
+        }
+        WSACleanup();
+        return accepted;
+    }
+
+    static bool HttpGet(int port, PCWSTR path, std::string& out) {
+        // A failed connect can be delayed for seconds by firewall filters, so
+        // probe the port with a short timeout before handing off to WinHTTP.
+        if (!PortAccepts(port)) return false;
+
+        HINTERNET hSession = WinHttpOpen(L"TaskbarLiveHUD/" WH_MOD_VERSION, WINHTTP_ACCESS_TYPE_NO_PROXY,
+                                         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+        if (!hSession) return false;
+        WinHttpSetTimeouts(hSession, 100, 100, 300, 300);
+
+        bool ok = false;
+        HINTERNET hConnect = WinHttpConnect(hSession, L"127.0.0.1", (INTERNET_PORT)port, 0);
+        if (hConnect) {
+            HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", path, NULL,
+                                                    WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, 0);
+            if (hRequest) {
+                DWORD status = 0;
+                DWORD statusSize = sizeof(status);
+                if (WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                                       WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+                    WinHttpReceiveResponse(hRequest, NULL) &&
+                    WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                        WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize,
+                                        WINHTTP_NO_HEADER_INDEX)) {
+                    if (status == 200) {
+                        ok = true;
+                        DWORD avail = 0;
+                        while (ok && WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0) {
+                            if (out.size() + avail > 1024 * 1024) {
+                                ok = false;
+                                break;
+                            }
+                            size_t oldSize = out.size();
+                            out.resize(oldSize + avail);
+                            DWORD read = 0;
+                            if (!WinHttpReadData(hRequest, &out[oldSize], avail, &read) || read == 0) {
+                                ok = false;
+                                break;
+                            }
+                            out.resize(oldSize + read);
+                        }
+                    } else {
+                        static ULONGLONG lastStatusLog = 0;
+                        ULONGLONG now = GetTickCount64();
+                        if (lastStatusLog == 0 || now - lastStatusLog >= 300000) {
+                            lastStatusLog = now;
+                            Wh_Log(L"LibreHardwareMonitor web server on port %d returned HTTP %u", port, status);
+                        }
+                    }
+                }
+                WinHttpCloseHandle(hRequest);
+            }
+            WinHttpCloseHandle(hConnect);
+        }
+        WinHttpCloseHandle(hSession);
+        return ok;
+    }
+
+    static std::string LowerAscii(std::string s) {
+        for (char& c : s) {
+            if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        }
+        return s;
+    }
+
+    static bool ExtractSensorName(const std::string& line, std::string& name) {
+        size_t p = line.find("sensorName");
+        if (p == std::string::npos) return false;
+        size_t eq = line.find('=', p + 10);
+        if (eq == std::string::npos) return false;
+
+        size_t i = eq + 1;
+        while (i < line.size() && (line[i] == ' ' || line[i] == '\t' || line[i] == '"')) i++;
+        size_t start = i;
+        while (i < line.size() && line[i] != '"' && line[i] != ',' && line[i] != '}') i++;
+        size_t end = i;
+        while (end > start && (line[end - 1] == ' ' || line[end - 1] == '\t')) end--;
+        name.assign(line, start, end - start);
+        return end > start;
+    }
+
+    void ParseMetrics(const std::string& body) {
+        int bestCpuScore = -1, bestGpuScore = -1;
+        double bestCpuVal = 0.0, bestGpuVal = 0.0;
+
+        size_t pos = 0;
+        while (pos < body.size()) {
+            size_t eol = body.find('\n', pos);
+            if (eol == std::string::npos) eol = body.size();
+            std::string line = body.substr(pos, eol - pos);
+            pos = eol + 1;
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.empty() || line[0] == '#') continue;
+
+            size_t nameEnd = line.find_first_of(" {");
+            if (nameEnd == std::string::npos) continue;
+            std::string metric = line.substr(0, nameEnd);
+
+            static const char kTempSuffix[] = "_temperature_celsius";
+            const size_t suffixLen = sizeof(kTempSuffix) - 1;
+            if (metric.size() < suffixLen ||
+                metric.compare(metric.size() - suffixLen, suffixLen, kTempSuffix) != 0) {
+                continue;
+            }
+
+            bool isCpu = metric.find("_cpu_") != std::string::npos;
+            bool isGpu = !isCpu && metric.find("_gpu") != std::string::npos;
+            if (!isCpu && !isGpu) continue;
+
+            std::string sensor;
+            ExtractSensorName(line, sensor);
+            sensor = LowerAscii(sensor);
+
+            int score = 0;
+            if (isCpu) {
+                if (sensor.find("package") != std::string::npos) score = 4;
+                else if (sensor.find("tctl") != std::string::npos || sensor.find("tdie") != std::string::npos) score = 3;
+                else if (sensor.find("core max") != std::string::npos) score = 2;
+                else if (sensor.find("core") != std::string::npos) score = 1;
+            } else {
+                if (sensor.find("core") != std::string::npos) score = 3;
+                else if (sensor.find("hot") != std::string::npos) score = 1;
+            }
+
+            size_t last = line.find_last_not_of(" \t\r");
+            if (last == std::string::npos) continue;
+            size_t sp = line.find_last_of(" \t", last);
+            const char* num = line.c_str() + (sp == std::string::npos ? 0 : sp + 1);
+            char* endp = nullptr;
+            double val = strtod(num, &endp);
+            if (endp == num || !std::isfinite(val) || val <= 0.0 || val >= 150.0) continue;
+
+            if (isCpu) {
+                if (score > bestCpuScore || (score == bestCpuScore && val > bestCpuVal)) {
+                    bestCpuScore = score;
+                    bestCpuVal = val;
+                }
+            } else if (score > bestGpuScore || (score == bestGpuScore && val > bestGpuVal)) {
+                bestGpuScore = score;
+                bestGpuVal = val;
+            }
+        }
+
+        if (bestCpuScore >= 0) m_cachedCpu = (int)std::lround(bestCpuVal);
+        if (bestGpuScore >= 0) m_cachedGpu = (int)std::lround(bestGpuVal);
+    }
+
+    ULONGLONG m_lastAttempt = 0;
+    ULONGLONG m_lastSuccess = 0;
+    DWORD m_retryDelayMs = 3000;
+    int m_lastPort = -1;
+    int m_cachedCpu = TEMP_UNAVAILABLE;
+    int m_cachedGpu = TEMP_UNAVAILABLE;
+};
+
 int MeasurePing(unsigned long ip) {
     if (ip == 0 || ip == 0xFFFFFFFF) return PING_ERROR;
 
@@ -1567,7 +1868,8 @@ void FormatDiskString(DiskSpeedMode mode, ULONGLONG readBps, ULONGLONG writeBps,
     }
 }
 
-void FormatStrings(wchar_t* cpuVal, wchar_t* ramVal, wchar_t* gpuVal, wchar_t* pingVal, wchar_t* netVal) {
+void FormatStrings(wchar_t* cpuVal, wchar_t* ramVal, wchar_t* gpuVal, wchar_t* pingVal, wchar_t* netVal,
+                   NetSpeedUnit netUnit) {
     wsprintfW(cpuVal, L"%d%%", g_cpuUsage.load());
     wsprintfW(ramVal, L"%d%%", g_ramUsage.load());
     wsprintfW(gpuVal, L"%d%%", g_gpuUsage.load());
@@ -1582,7 +1884,18 @@ void FormatStrings(wchar_t* cpuVal, wchar_t* ramVal, wchar_t* gpuVal, wchar_t* p
     DWORD activeKb = (downKb >= upKb) ? downKb : upKb;
     const wchar_t* arrow = (downKb >= upKb) ? L"\u2193" : L"\u2191";
 
-    if (activeKb >= 1000) {
+    if (netUnit == NetSpeedUnit::Bytes) {
+        // activeKb is kilobits per second; bytes/s = kbps * 1000 / 8 = kbps * 125.
+        ULONGLONG bytesPerSec = (ULONGLONG)activeKb * 125ULL;
+        if (bytesPerSec >= 1024ULL * 1024ULL) {
+            ULONGLONG tenths = (bytesPerSec * 10ULL) / (1024ULL * 1024ULL);
+            swprintf_s(netVal, 32, L"%s%llu.%llu MB/s", arrow, tenths / 10ULL, tenths % 10ULL);
+        } else if (bytesPerSec >= 1024ULL) {
+            swprintf_s(netVal, 32, L"%s%llu KB/s", arrow, bytesPerSec / 1024ULL);
+        } else {
+            swprintf_s(netVal, 32, L"%s%llu B/s", arrow, bytesPerSec);
+        }
+    } else if (activeKb >= 1000) {
         DWORD mb = activeKb / 1000;
         DWORD rem = (activeKb % 1000) / 100;
         wsprintfW(netVal, L"%s%u.%u Mbps", arrow, mb, rem);
@@ -1620,6 +1933,48 @@ bool IsTaskbarHiddenOrRetracted(HWND hTray) {
     return false;
 }
 
+// Start and Search create a Windows.UI.Core.CoreWindow that can cover the
+// whole monitor, so they would otherwise be mistaken for a fullscreen app.
+// Start is hosted by StartMenuExperienceHost.exe on Windows 10 1903+ and by
+// ShellExperienceHost.exe on earlier builds. GUI thread only (single-entry
+// cache).
+bool IsStartOrSearchWindow(HWND hWnd, PCWSTR className) {
+    if (wcscmp(className, L"Windows.UI.Core.CoreWindow") != 0) return false;
+
+    static HWND s_lastWnd = NULL;
+    static DWORD s_lastPid = 0;
+    static bool s_lastResult = false;
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    if (!pid) return false;
+    if (hWnd == s_lastWnd && pid == s_lastPid) return s_lastResult;
+
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hProc) return false;
+    WCHAR path[MAX_PATH] = {};
+    DWORD size = ARRAYSIZE(path);
+    BOOL ok = QueryFullProcessImageNameW(hProc, 0, path, &size);
+    CloseHandle(hProc);
+    if (!ok) return false;
+
+    const WCHAR* slash = wcsrchr(path, L'\\');
+    const WCHAR* name = slash ? slash + 1 : path;
+    bool result = false;
+    for (PCWSTR shellName : { L"StartMenuExperienceHost.exe", L"ShellExperienceHost.exe",
+                              L"SearchHost.exe", L"SearchApp.exe", L"SearchUI.exe" }) {
+        if (lstrcmpiW(name, shellName) == 0) {
+            result = true;
+            break;
+        }
+    }
+
+    s_lastWnd = hWnd;
+    s_lastPid = pid;
+    s_lastResult = result;
+    return result;
+}
+
 bool IsFullscreenAppActive(HWND hTaskbar) {
     HWND hFg = GetForegroundWindow();
     if (!hFg) return false;
@@ -1630,6 +1985,9 @@ bool IsFullscreenAppActive(HWND hTaskbar) {
     WCHAR className[32] = {};
     if (GetClassNameW(hFg, className, 32)) {
         if (wcscmp(className, L"Progman") == 0 || wcscmp(className, L"WorkerW") == 0) {
+            return false;
+        }
+        if (IsStartOrSearchWindow(hFg, className)) {
             return false;
         }
     }
@@ -1922,7 +2280,10 @@ void ToggleGraphWindow() {
     ShowGraphWindow(true);
 }
 
-bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int& posY) {
+bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int& posY,
+                          bool* outClampedX = nullptr, int* outOffsetAdjust = nullptr) {
+    if (outClampedX) *outClampedX = false;
+    if (outOffsetAdjust) *outOffsetAdjust = 0;
     if (!hTray) return false;
     RECT rcTray = {};
     if (!GetWindowRect(hTray, &rcTray)) return false;
@@ -1945,23 +2306,60 @@ bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int
     } else if (anchor == AnchorMode::Left) {
         posX = rcTray.left + ScaleDpi(offsetX, dpi);
     } else {
-        posX = rcTray.right - exactWidth - ScaleDpi(200, dpi);
+        // 194 + offsetX keeps the default 200 px reserve while honoring the
+        // drag offset, so Alt+drag works even when the tray rect is unusable.
+        posX = rcTray.right - exactWidth - ScaleDpi(194 + offsetX, dpi);
         HWND hNotify = FindWindowExW(hTray, NULL, L"TrayNotifyWnd", NULL);
-        if (hNotify && IsWindowVisible(hNotify)) {
-            RECT rcNotify;
-            if (GetWindowRect(hNotify, &rcNotify) && rcNotify.right > rcNotify.left) {
-                posX = rcNotify.left - exactWidth - ScaleDpi(offsetX, dpi);
-                int notifyH = rcNotify.bottom - rcNotify.top;
-                if (notifyH > 0) {
-                    posY = rcNotify.top + (notifyH - height) / 2;
-                }
+        RECT rcNotify = {};
+        // Only trust the notification area rect while it is visible and really
+        // lies inside the taskbar. Third-party taskbar widgets (media players,
+        // etc.) can hide or temporarily move it, and following such a rect used
+        // to push the HUD off the screen.
+        if (hNotify && IsWindowVisible(hNotify) && GetWindowRect(hNotify, &rcNotify) &&
+            rcNotify.right > rcNotify.left && rcNotify.bottom > rcNotify.top &&
+            rcNotify.left >= rcTray.left && rcNotify.right <= rcTray.right &&
+            rcNotify.top >= rcTray.top && rcNotify.bottom <= rcTray.bottom) {
+            posX = rcNotify.left - exactWidth - ScaleDpi(offsetX, dpi);
+            int notifyH = rcNotify.bottom - rcNotify.top;
+            if (notifyH > 0) {
+                posY = rcNotify.top + (notifyH - height) / 2;
             }
         }
+    }
+
+    // Never let the HUD leave the taskbar's monitor. A wide third-party
+    // taskbar widget or a large custom offset could otherwise place the
+    // widget partially (or completely) off-screen.
+    HMONITOR hMon = MonitorFromWindow(hTray, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi = { sizeof(mi) };
+    if (GetMonitorInfoW(hMon, &mi)) {
+        int margin = ScaleDpi(2, dpi);
+        int minX = mi.rcMonitor.left + margin;
+        int maxX = mi.rcMonitor.right - exactWidth - margin;
+        if (maxX < minX) maxX = minX;  // Wider than the monitor: pin to the left edge.
+        int clampedPosX = (std::max)(minX, (std::min)(maxX, posX));
+        if (clampedPosX != posX) {
+            if (outClampedX) *outClampedX = true;
+            if (outOffsetAdjust) {
+                // Unscaled offset shift that moves the widget back to the
+                // clamped edge, so a drag can continue without a dead zone.
+                int adjust = MulDiv(clampedPosX - posX, 96, (int)dpi);
+                *outOffsetAdjust += (anchor == AnchorMode::Left) ? adjust : -adjust;
+            }
+            posX = clampedPosX;
+        }
+
+        int minY = mi.rcMonitor.top + margin;
+        int maxY = mi.rcMonitor.bottom - height - margin;
+        if (maxY < minY) maxY = minY;
+        posY = (std::max)(minY, (std::min)(maxY, posY));
     }
     return true;
 }
 
-void FastRepositionOnly() {
+void FastRepositionOnly(bool* outClampedX, int* outOffsetAdjust) {
+    if (outClampedX) *outClampedX = false;
+    if (outOffsetAdjust) *outOffsetAdjust = 0;
     HWND hWnd = g_hHudWnd.load();
     if (!hWnd) return;
 
@@ -1980,7 +2378,7 @@ void FastRepositionOnly() {
     if (exactWidth <= 0 || height <= 0) return;
 
     int posX = 0, posY = 0;
-    if (!CalculateHudPosition(hTray, exactWidth, height, posX, posY)) return;
+    if (!CalculateHudPosition(hTray, exactWidth, height, posX, posY, outClampedX, outOffsetAdjust)) return;
 
     if (IsWindowVisible(hWnd) && rcHud.left == posX && rcHud.top == posY) {
         return;
@@ -2034,7 +2432,7 @@ void SyncWindowGeometry() {
     }
 
     wchar_t cpuVal[16], ramVal[16], gpuVal[16], pingVal[24], netVal[32];
-    FormatStrings(cpuVal, ramVal, gpuVal, pingVal, netVal);
+    FormatStrings(cpuVal, ramVal, gpuVal, pingVal, netVal, s.netSpeedUnit);
 
     wchar_t cpuTempVal[16], gpuTempVal[16], diskVal[48];
     FormatTempString(g_cpuTempC.load(), s.tempUnit, cpuTempVal, 16);
@@ -2047,7 +2445,9 @@ void SyncWindowGeometry() {
     const wchar_t* measureTempMax = (s.tempUnit == TempUnit::Fahrenheit) ? L"212\u00B0F" : L"100\u00B0C";
     const wchar_t* measureCpuTemp = s.stationaryWidth ? measureTempMax : cpuTempVal;
     const wchar_t* measureGpuTemp = s.stationaryWidth ? measureTempMax : gpuTempVal;
-    const wchar_t* measureNet = s.stationaryWidth ? L"\u21939999.9 Mbps" : netVal;
+    const wchar_t* measureNet = s.stationaryWidth
+        ? (s.netSpeedUnit == NetSpeedUnit::Bytes ? L"\u21939999.9 MB/s" : L"\u21939999.9 Mbps")
+        : netVal;
     const wchar_t* measurePing = s.stationaryWidth ? L"999ms" : pingVal;
     const wchar_t* measureDisk = diskVal;
     if (s.stationaryWidth && showDisk) {
@@ -2435,7 +2835,22 @@ LRESULT CALLBACK HudWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                     std::lock_guard<std::mutex> lock(g_settingsMutex);
                     settings.offsetX = newOffset;
                 }
-                FastRepositionOnly();
+                bool clampedX = false;
+                int offsetAdjust = 0;
+                FastRepositionOnly(&clampedX, &offsetAdjust);
+                if (clampedX) {
+                    // The widget is pinned to the monitor edge. Move the offset
+                    // to the edge as well and re-anchor the drag, otherwise the
+                    // offset keeps growing and dragging back has a dead zone.
+                    newOffset = (std::max)(-400, (std::min)(1500, newOffset + offsetAdjust));
+                    {
+                        std::lock_guard<std::mutex> lock(g_settingsMutex);
+                        settings.offsetX = newOffset;
+                    }
+                    g_dragStartPt = pt;
+                    g_dragStartOffset = newOffset;
+                    FastRepositionOnly();
+                }
             }
             return 0;
         }
@@ -2616,6 +3031,7 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
     NvApiMonitor nvapi;
     AdlMonitor adl;
     WmiThermalMonitor wmi;
+    LhmHttpMonitor lhm;
 
     ULONGLONG lastTick = GetTickCount64();
 
@@ -2626,6 +3042,7 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
 
         int interval;
         bool needNet, needGpu, needGpuTemp, needCpuTemp, needDisk;
+        int lhmPort;
         {
             std::lock_guard<std::mutex> lock(g_settingsMutex);
             interval = settings.updateInterval;
@@ -2634,6 +3051,7 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
             needGpuTemp = settings.showGpuTemp;
             needCpuTemp = settings.showCpuTemp;
             needDisk = (settings.diskSpeedMode != DiskSpeedMode::Off);
+            lhmPort = settings.lhmHttpPort;
         }
 
         int cpu = GetCpuUsage();
@@ -2656,6 +3074,13 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
         }
         if (needCpuTemp || (needGpuTemp && gpuTemp == TEMP_UNAVAILABLE)) {
             wmi.QueryTemps(needCpuTemp, needGpuTemp && (gpuTemp == TEMP_UNAVAILABLE), cpuTemp, gpuTemp);
+        }
+        if ((needCpuTemp && cpuTemp == TEMP_UNAVAILABLE) ||
+            (needGpuTemp && gpuTemp == TEMP_UNAVAILABLE)) {
+            lhm.QueryTemps(lhmPort,
+                           needCpuTemp && cpuTemp == TEMP_UNAVAILABLE,
+                           needGpuTemp && gpuTemp == TEMP_UNAVAILABLE,
+                           cpuTemp, gpuTemp);
         }
 
         ULONGLONG diskReadBps = 0, diskWriteBps = 0;
@@ -2719,7 +3144,47 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
     return 0;
 }
 
+// Opening Start moves the taskbar to a higher z-order band, where it covers
+// regular topmost windows. Create our windows in a band above it. This only
+// works when the process is explorer.exe; if Windows refuses, fall back to a
+// regular topmost window (the original behavior).
+HWND CreateWindowAboveStart(DWORD exStyle, PCWSTR className, PCWSTR title, DWORD style,
+                            int width, int height, HWND hOwner, HINSTANCE hInstance) {
+    using CreateWindowInBand_t = HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int,
+                                               HWND, HMENU, HINSTANCE, LPVOID, DWORD);
+    static CreateWindowInBand_t pCreateWindowInBand = [] {
+        HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
+        return hUser32 ? (CreateWindowInBand_t)GetProcAddress(hUser32, "CreateWindowInBand")
+                       : nullptr;
+    }();
+    if (pCreateWindowInBand) {
+        const DWORD kBandImmersiveNotification = 4;  // ZBID_IMMERSIVE_NOTIFICATION
+        HWND hWnd = pCreateWindowInBand(exStyle, className, title, style, 0, 0, width, height,
+                                        hOwner, NULL, hInstance, NULL, kBandImmersiveNotification);
+        if (hWnd) {
+            Wh_Log(L"%s: created in band %u", title, kBandImmersiveNotification);
+            return hWnd;
+        }
+        Wh_Log(L"%s: CreateWindowInBand failed: %u", title, GetLastError());
+    } else {
+        Wh_Log(L"CreateWindowInBand not found");
+    }
+    return CreateWindowExW(exStyle, className, title, style, 0, 0, width, height,
+                           hOwner, NULL, hInstance, NULL);
+}
+
 DWORD WINAPI GuiWorkerThread(LPVOID) {
+    // Set per-monitor DPI awareness explicitly instead of relying on the host
+    // executable's manifest (explorer.exe vs windhawk.exe). This is our own
+    // thread, so the context doesn't need to be restored.
+    using SetThreadDpiAwarenessContext_t =
+        DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    if (auto pSetThreadDpiAwarenessContext =
+            (SetThreadDpiAwarenessContext_t)GetProcAddress(
+                GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext")) {
+        pSetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+
     WNDCLASSW wc = {};
     wc.lpfnWndProc = HudWndProc;
     wc.hInstance = GetModuleHandleW(NULL);
@@ -2742,12 +3207,12 @@ DWORD WINAPI GuiWorkerThread(LPVOID) {
     g_isTaskbarLight = ReadTaskbarLightTheme();
     UpdateCachedFonts(96, 12);
 
-    HWND hWnd = CreateWindowExW(
+    HWND hWnd = CreateWindowAboveStart(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
         wc.lpszClassName, L"TaskbarLiveHUD",
         WS_POPUP,
-        0, 0, 160, 32,
-        NULL, NULL, wc.hInstance, NULL
+        160, 32,
+        NULL, wc.hInstance
     );
 
     if (!hWnd) {
@@ -2758,12 +3223,12 @@ DWORD WINAPI GuiWorkerThread(LPVOID) {
     }
     g_hHudWnd = hWnd;
 
-    HWND hGraph = CreateWindowExW(
+    HWND hGraph = CreateWindowAboveStart(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
         wcGraph.lpszClassName, L"TaskbarLiveHUDGraph",
         WS_POPUP,
-        0, 0, 220, 125,
-        hWnd, NULL, wc.hInstance, NULL
+        220, 125,
+        hWnd, wc.hInstance
     );
     g_hGraphWnd = hGraph;
 
@@ -2845,7 +3310,8 @@ void WhTool_ModUninit() {
         SetEvent(g_hStopEvent);
     }
 
-    // Join GUI thread first so its windows and WinEvent hooks are torn down before worker threads exit.
+    // Join the GUI thread first: it's the only thread that starts trim threads
+    // and writes g_hCleanThread, so the handle is stable once it has exited.
     for (HANDLE* h : { &g_hGuiThread, &g_hPingThread, &g_hStatsThread, &g_hCleanThread }) {
         if (*h) {
             WaitForSingleObject(*h, INFINITE);
@@ -2878,7 +3344,12 @@ void WhTool_ModSettingsChanged() {
 // processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
-// The mod will load and run in a dedicated windhawk.exe process.
+// The mod will load and run in a dedicated explorer.exe process.
+//
+// Changed from the original snippet: only the real shell explorer.exe (see
+// IsShellExplorer) launches that dedicated process. Other explorer.exe
+// instances (folder windows in separate processes, COM servers) return FALSE
+// from Wh_ModInit, and the -tool-mod process returns early as before.
 //
 // Paste the code below as part of the mod code, and use these callbacks:
 // * WhTool_ModInit
@@ -2889,6 +3360,23 @@ void WhTool_ModSettingsChanged() {
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
+
+// True for the explorer.exe that owns the desktop, false for folder windows in
+// separate processes and COM servers. While Explorer is still starting there's
+// no desktop window yet, so the command line decides.
+bool IsShellExplorer() {
+    if (HWND hShell = GetShellWindow()) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hShell, &pid);
+        return pid == GetCurrentProcessId();
+    }
+
+    std::wstring cmd = GetCommandLineW();
+    for (wchar_t& ch : cmd) ch = (wchar_t)towlower(ch);
+    return cmd.find(L"/factory") == std::wstring::npos &&
+           cmd.find(L"/separate") == std::wstring::npos &&
+           cmd.find(L"-embedding") == std::wstring::npos;
+}
 
 void WINAPI EntryPoint_Hook() {
     Wh_Log(L">");
@@ -2966,7 +3454,10 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
 
-    if (isToolModProcess) {
+    // Only the shell explorer.exe can create windows above the Start menu, so
+    // other explorer.exe processes (folder windows in separate processes, COM
+    // servers) must return FALSE here instead of becoming a tool-mod launcher.
+    if (isToolModProcess || !IsShellExplorer()) {
         return FALSE;
     }
 

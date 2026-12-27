@@ -2,7 +2,7 @@
 // @id              windhawk-mawaqit
 // @name            Mawaqit Prayer Clock
 // @description     Mawaqit prayer clock with live countdown, multi-monitor taskbar support, prayer schedule popup, and customizable themes.
-// @version         0.9.0
+// @version         0.9.2
 // @author          HHeitlager
 // @github          https://github.com/hheitlager
 // @include         explorer.exe
@@ -52,18 +52,20 @@ Open your mosque’s page on [Mawaqit](https://mawaqit.net/) or [Google search f
 Right-click the taskbar clock, choose **Settings**, and enter the mosque in **Quick setup**. If the clock is not visible yet, use the mod’s **Settings** tab in Windhawk.
 
 **3. Make it yours**
-Choose your theme, position, and display language, then **Save locally**. Local settings take precedence until you change the same setting in Windhawk.
+Changes to the clock and popup apply while Settings is open. Choose **Save to Windhawk** to keep your changes, including the selected display language. Windows may ask for administrator approval. Closing Settings without saving discards the unsaved changes. On portable installs without windhawk-cli, use **Copy settings** and import the JSON in Windhawk.
 
 **You're ready!**
 
 ## Good to Know
 - **Windows 11 only.** Supports primary and secondary monitors.
-- **Internet access.** Prayer times come from Mawaqit and are cached locally.
-- **Windows notifications.** Prayer alerts and tests temporarily register Mawaqit as a separate sender. The mod removes the registration on unload, and Windows discards it at sign-out.
+- **Internet access.** The mod fetches your selected mosque’s page from mawaqit.net over HTTPS and caches the schedule locally. It fetches when the cache is missing or stale, at the refresh interval (weekly by default), when mosque or schedule settings change, and when you choose **Refresh prayer times**. Mawaqit receives the mosque identifier and can see your IP address.
+- **Windows notifications.** Mawaqit temporarily registers a separate sender for prayer alerts and tests, and restores it at startup if notifications are enabled or the sender was registered before. The mod removes the registration on unload, and Windows discards it at sign-out.
 - **No account required.** Simply select your mosque.
 - **Mosque-specific schedules.** Prayer times reflect the schedule and adjustments published by your selected mosque.
 
 ## Upgrading
+If you saved settings locally in v0.9.0, they remain active. Use **Save to Windhawk** to move them into Windhawk settings. Windows treats the renamed prayer notification sender as new, so you may need to reapply its notification preferences.
+
 Settings keys and defaults are retained from v0.8.0. If you are upgrading from v0.7.1, back up your settings first: the v0.8.0 redesign retained the mosque identifier, selected theme, and taskbar position. Reapply your other preferences manually.
 
 ## Credits and Acknowledgements
@@ -125,12 +127,12 @@ This is an unofficial community project and is not affiliated with or endorsed b
     $description: 'Choose where the clock appears on the taskbar. Dynamic center moves aside for applications and hides when there is no room. (Default:
       Before system tray)'
     $options:
-    - before-tray: Before system tray
-    - after-tray: After tray icons
     - before-start: Before Windows start
     - before-icons: Before taskbar icons
     - after-icons: After taskbar icons
     - center: Dynamic center (experimental)
+    - before-tray: Before system tray
+    - after-tray: After tray icons
   - DisplayLanguage: system
     $name: Display language
     $description: 'Language for the custom settings and prayer interface. (Default: Follow Windows)'
@@ -1861,7 +1863,9 @@ static bool Run(const std::wstring &mosque, unsigned long long expectedGeneratio
                 }
                 const std::string &raw = value.s;
                 bool relative = raw.size() >= 2 && raw.size() <= 4 && raw[0] == '+' &&
-                                std::all_of(raw.begin() + 1, raw.end(), [](char c) { return c >= '0' && c <= '9'; });
+                                std::all_of(raw.begin() + 1, raw.end(), [](char c) {
+                                    return c >= '0' && c <= '9';
+                                });
                 if ((relative && std::stoi(raw.substr(1)) <= 180) || validTime(raw))
                     sched << raw;
                 else
@@ -2076,13 +2080,6 @@ namespace localization {
 using Entry = std::pair<std::wstring_view, std::wstring_view>;
 // Built-in translations are reviewed and shipped with the mod.
 static constexpr Entry ar[] = {
-    {L"Missing a language? Request it on GitHub.", L"هل هناك لغة غير متوفرة؟ اطلب إضافتها على GitHub."},
-    {L"Request a language", L"اطلب إضافة لغة"},
-    {L"Ask for a new display language on GitHub.", L"اطلب إضافة لغة عرض جديدة على GitHub."},
-    {L"Local settings take precedence until you change the same setting in Windhawk.", L"تسري الإعدادات المحلية حتى تغيّر الإعداد نفسه في Windhawk."},
-    {L"Help improve this translation", L"ساعد في تحسين هذه الترجمة"},
-    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"هل هناك عبارة غير واضحة أو غير مألوفة؟ أخبرنا بما يمكن تحسينه أو اقترح ترجمة."},
-    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"افتح مسودة على GitHub لاقتراح ترجمة أو تحسين الصياغة."},
     {L" and ", L" و"},
     {L"1 second", L"ثانية واحدة"},
     {L"10 seconds", L"١٠ ثوانٍ"},
@@ -2306,7 +2303,17 @@ static constexpr Entry ar[] = {
     {L"Rounded", L"مستدير"},
     {L"Safar", L"صفر"},
     {L"Sat", L"السبت"},
-    {L"Save locally", L"حفظ محليًا"},
+    {L"Save to Windhawk", L"حفظ في Windhawk"},
+    {L"Windhawk settings", L"إعدادات Windhawk"},
+    {L"Saving to Windhawk. Check for a Windows approval prompt.", L"جارٍ الحفظ في Windhawk. تحقق من ظهور طلب موافقة من Windows."},
+    {L"Saved to Windhawk.", L"تم الحفظ في Windhawk."},
+    {L"Saved to Windhawk. Newer changes are still unsaved.", L"تم الحفظ في Windhawk. التغييرات الأحدث لم تُحفظ بعد."},
+    {L"Save canceled. Your unsaved changes are still active.", L"أُلغي الحفظ. لا تزال تغييراتك غير المحفوظة نشطة."},
+    {L"Could not save to Windhawk.", L"تعذّر الحفظ في Windhawk."},
+    {L"Saved to Windhawk, but old local overrides could not be cleared.", L"تم الحفظ في Windhawk، لكن تعذّر مسح التجاوزات المحلية القديمة."},
+    {L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.", L"يتطلب الحفظ في إصدار Windhawk المحمول أداة windhawk-cli. استخدم «نسخ الإعدادات» للاستيراد يدويًا."},
+    {L"Could not locate Windhawk settings.", L"تعذّر العثور على إعدادات Windhawk."},
+    {L"Could not verify the saved settings in Windhawk.", L"تعذّر التحقق من الإعدادات المحفوظة في Windhawk."},
     {L"Saved locally.", L"تم الحفظ محليًا."},
     {L"Scale & Fade", L"تحجيم وتلاشٍ"},
     {L"Schedule icon style", L"نمط رموز جدول الصلاة"},
@@ -2390,13 +2397,6 @@ static constexpr Entry ar[] = {
     {L"settings.invalid-value", L"تحقّق من قيمة «{setting}»."},
 };
 static constexpr Entry de[] = {
-    {L"Missing a language? Request it on GitHub.", L"Fehlt eine Sprache? Bitte auf GitHub um ihre Ergänzung."},
-    {L"Request a language", L"Sprache anfragen"},
-    {L"Ask for a new display language on GitHub.", L"Bitte auf GitHub um eine neue Anzeigesprache."},
-    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Lokale Einstellungen haben Vorrang, bis du dieselbe Einstellung in Windhawk änderst."},
-    {L"Help improve this translation", L"Hilf mit, diese Übersetzung zu verbessern"},
-    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Klingt etwas unklar oder ungewohnt? Sag uns, was verständlicher sein könnte, oder schlage eine Übersetzung vor."},
-    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Öffne einen Entwurf auf GitHub, um eine Übersetzung oder bessere Formulierung vorzuschlagen."},
     {L" and ", L" und "},
     {L"1 second", L"1 Sekunde"},
     {L"10 seconds", L"10 Sekunden"},
@@ -2620,7 +2620,17 @@ static constexpr Entry de[] = {
     {L"Rounded", L"Abgerundet"},
     {L"Safar", L"Safar"},
     {L"Sat", L"Sa"},
-    {L"Save locally", L"Lokal speichern"},
+    {L"Save to Windhawk", L"In Windhawk speichern"},
+    {L"Windhawk settings", L"Windhawk-Einstellungen"},
+    {L"Saving to Windhawk. Check for a Windows approval prompt.", L"Wird in Windhawk gespeichert. Achte auf eine Windows-Bestätigungsanfrage."},
+    {L"Saved to Windhawk.", L"In Windhawk gespeichert."},
+    {L"Saved to Windhawk. Newer changes are still unsaved.", L"In Windhawk gespeichert. Neuere Änderungen sind noch nicht gespeichert."},
+    {L"Save canceled. Your unsaved changes are still active.", L"Speichern abgebrochen. Deine ungespeicherten Änderungen sind weiterhin aktiv."},
+    {L"Could not save to Windhawk.", L"Speichern in Windhawk fehlgeschlagen."},
+    {L"Saved to Windhawk, but old local overrides could not be cleared.", L"In Windhawk gespeichert. Alte lokale Überschreibungen konnten nicht gelöscht werden."},
+    {L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.", L"Das Speichern in portablem Windhawk erfordert windhawk-cli. Verwende „Einstellungen kopieren“ für den manuellen Import."},
+    {L"Could not locate Windhawk settings.", L"Die Windhawk-Einstellungen wurden nicht gefunden."},
+    {L"Could not verify the saved settings in Windhawk.", L"Die in Windhawk gespeicherten Einstellungen konnten nicht überprüft werden."},
     {L"Saved locally.", L"Lokal gespeichert."},
     {L"Scale & Fade", L"Skalieren und überblenden"},
     {L"Schedule icon style", L"Symbolstil für Gebetszeiten"},
@@ -2704,13 +2714,6 @@ static constexpr Entry de[] = {
     {L"settings.invalid-value", L"Bitte den Wert für „{setting}“ prüfen."},
 };
 static constexpr Entry fr[] = {
-    {L"Missing a language? Request it on GitHub.", L"Une langue manque ? Demandez son ajout sur GitHub."},
-    {L"Request a language", L"Demander une langue"},
-    {L"Ask for a new display language on GitHub.", L"Demandez l’ajout d’une langue d’affichage sur GitHub."},
-    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Les réglages locaux restent prioritaires jusqu’à ce que vous modifiiez le même réglage dans Windhawk."},
-    {L"Help improve this translation", L"Aidez-nous à améliorer cette traduction"},
-    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Une formulation vous semble peu claire ou peu naturelle ? Dites-nous ce qui pourrait être plus lisible ou proposez une traduction."},
-    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Ouvrez un brouillon sur GitHub pour proposer une traduction ou une meilleure formulation."},
     {L" and ", L" et "},
     {L"1 second", L"1 seconde"},
     {L"10 seconds", L"10 secondes"},
@@ -2934,7 +2937,17 @@ static constexpr Entry fr[] = {
     {L"Rounded", L"Arrondi"},
     {L"Safar", L"Safar"},
     {L"Sat", L"sam."},
-    {L"Save locally", L"Enregistrer localement"},
+    {L"Save to Windhawk", L"Enregistrer dans Windhawk"},
+    {L"Windhawk settings", L"Paramètres Windhawk"},
+    {L"Saving to Windhawk. Check for a Windows approval prompt.", L"Enregistrement dans Windhawk. Vérifiez si Windows demande une autorisation."},
+    {L"Saved to Windhawk.", L"Enregistré dans Windhawk."},
+    {L"Saved to Windhawk. Newer changes are still unsaved.", L"Enregistré dans Windhawk. Les modifications plus récentes restent non enregistrées."},
+    {L"Save canceled. Your unsaved changes are still active.", L"Enregistrement annulé. Vos modifications non enregistrées restent actives."},
+    {L"Could not save to Windhawk.", L"Impossible d’enregistrer dans Windhawk."},
+    {L"Saved to Windhawk, but old local overrides could not be cleared.", L"Enregistré dans Windhawk, mais les remplacements locaux précédents n’ont pas pu être effacés."},
+    {L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.", L"L’enregistrement dans Windhawk portable nécessite windhawk-cli. Utilisez « Copier les paramètres » pour les importer manuellement."},
+    {L"Could not locate Windhawk settings.", L"Impossible de trouver les paramètres de Windhawk."},
+    {L"Could not verify the saved settings in Windhawk.", L"Impossible de vérifier les paramètres enregistrés dans Windhawk."},
     {L"Saved locally.", L"Enregistré localement."},
     {L"Scale & Fade", L"Mise à l’échelle et fondu"},
     {L"Schedule icon style", L"Style des icônes du calendrier de prière"},
@@ -3018,13 +3031,6 @@ static constexpr Entry fr[] = {
     {L"settings.invalid-value", L"Vérifiez la valeur de « {setting} »."},
 };
 static constexpr Entry nl[] = {
-    {L"Missing a language? Request it on GitHub.", L"Mis je een taal? Vraag die aan op GitHub."},
-    {L"Request a language", L"Taal aanvragen"},
-    {L"Ask for a new display language on GitHub.", L"Vraag op GitHub om een nieuwe weergavetaal."},
-    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Lokale instellingen hebben voorrang totdat je dezelfde instelling in Windhawk wijzigt."},
-    {L"Help improve this translation", L"Help deze vertaling te verbeteren"},
-    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Klinkt iets onduidelijk of onnatuurlijk? Laat ons weten wat beter kan of stel een vertaling voor."},
-    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Open een concept op GitHub om een vertaling of betere formulering voor te stellen."},
     {L" and ", L" en "},
     {L"1 second", L"1 seconde"},
     {L"10 seconds", L"10 seconden"},
@@ -3248,7 +3254,17 @@ static constexpr Entry nl[] = {
     {L"Rounded", L"Afgerond"},
     {L"Safar", L"Safar"},
     {L"Sat", L"za"},
-    {L"Save locally", L"Lokaal opslaan"},
+    {L"Save to Windhawk", L"Opslaan in Windhawk"},
+    {L"Windhawk settings", L"Windhawk-instellingen"},
+    {L"Saving to Windhawk. Check for a Windows approval prompt.", L"Bezig met opslaan in Windhawk. Kijk of Windows om toestemming vraagt."},
+    {L"Saved to Windhawk.", L"Opgeslagen in Windhawk."},
+    {L"Saved to Windhawk. Newer changes are still unsaved.", L"Opgeslagen in Windhawk. Nieuwere wijzigingen zijn nog niet opgeslagen."},
+    {L"Save canceled. Your unsaved changes are still active.", L"Opslaan geannuleerd. Je niet-opgeslagen wijzigingen zijn nog actief."},
+    {L"Could not save to Windhawk.", L"Opslaan in Windhawk is mislukt."},
+    {L"Saved to Windhawk, but old local overrides could not be cleared.", L"Opgeslagen in Windhawk, maar oude lokale overschrijvingen konden niet worden gewist."},
+    {L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.", L"Opslaan in portable Windhawk vereist windhawk-cli. Gebruik ‘Instellingen kopiëren’ om handmatig te importeren."},
+    {L"Could not locate Windhawk settings.", L"De Windhawk-instellingen zijn niet gevonden."},
+    {L"Could not verify the saved settings in Windhawk.", L"De opgeslagen instellingen konden niet worden geverifieerd in Windhawk."},
     {L"Saved locally.", L"Lokaal opgeslagen."},
     {L"Scale & Fade", L"Schalen en vervagen"},
     {L"Schedule icon style", L"Pictogramstijl gebedstijden"},
@@ -3332,13 +3348,6 @@ static constexpr Entry nl[] = {
     {L"settings.invalid-value", L"Controleer de waarde voor {setting}."},
 };
 static constexpr Entry tr[] = {
-    {L"Missing a language? Request it on GitHub.", L"Eksik bir dil mi var? GitHub’da eklenmesini isteyin."},
-    {L"Request a language", L"Dil talep et"},
-    {L"Ask for a new display language on GitHub.", L"GitHub’da yeni bir görüntüleme dili isteyin."},
-    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Windhawk’ta aynı ayarı değiştirene kadar yerel ayarlar önceliklidir."},
-    {L"Help improve this translation", L"Bu çeviriyi geliştirmeye yardımcı olun"},
-    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Anlaşılması zor veya kulağa doğal gelmeyen bir ifade mi var? Nasıl iyileştirebileceğimizi söyleyin veya bir çeviri önerin."},
-    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Çeviri veya ifade önerisinde bulunmak için GitHub’da bir taslak açın."},
     {L" and ", L" ve "},
     {L"1 second", L"1 saniye"},
     {L"10 seconds", L"10 saniye"},
@@ -3562,7 +3571,17 @@ static constexpr Entry tr[] = {
     {L"Rounded", L"Yuvarlatılmış"},
     {L"Safar", L"Safer"},
     {L"Sat", L"Cmt"},
-    {L"Save locally", L"Yerel olarak kaydet"},
+    {L"Save to Windhawk", L"Windhawk’a kaydet"},
+    {L"Windhawk settings", L"Windhawk ayarları"},
+    {L"Saving to Windhawk. Check for a Windows approval prompt.", L"Windhawk’a kaydediliyor. Windows onay istemini kontrol et."},
+    {L"Saved to Windhawk.", L"Windhawk’a kaydedildi."},
+    {L"Saved to Windhawk. Newer changes are still unsaved.", L"Windhawk’a kaydedildi. Daha yeni değişiklikler henüz kaydedilmedi."},
+    {L"Save canceled. Your unsaved changes are still active.", L"Kaydetme iptal edildi. Kaydedilmemiş değişikliklerin hâlâ etkin."},
+    {L"Could not save to Windhawk.", L"Windhawk’a kaydedilemedi."},
+    {L"Saved to Windhawk, but old local overrides could not be cleared.", L"Windhawk’a kaydedildi ancak eski yerel geçersiz kılmalar temizlenemedi."},
+    {L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.", L"Taşınabilir Windhawk’a kaydetmek için windhawk-cli gerekir. Elle içe aktarmak için “Ayarları kopyala” seçeneğini kullan."},
+    {L"Could not locate Windhawk settings.", L"Windhawk ayarları bulunamadı."},
+    {L"Could not verify the saved settings in Windhawk.", L"Windhawk’ta kaydedilen ayarlar doğrulanamadı."},
     {L"Saved locally.", L"Yerel olarak kaydedildi."},
     {L"Scale & Fade", L"Ölçekleme ve soldurma"},
     {L"Schedule icon style", L"Namaz vakitleri simge stili"},
@@ -3655,8 +3674,6 @@ static int LocaleIndex(std::wstring_view code)
         if (supported[i] == code) return static_cast<int>(i);
     return -1;
 }
-
-static bool IsTranslated() { return active.load() >= 0; }
 
 static bool PackCode(std::wstring_view code) { return LocaleIndex(code) >= 0; }
 
@@ -4089,7 +4106,7 @@ static unsigned PrayerMarksForDay(long long day);
 static int RecentUncheckedPrayer(const std::vector<Prayer> &prayers, int nowMinute, unsigned marks);
 
 // Keep the toast identity separate from the Explorer process hosting the mod.
-static constexpr wchar_t kPrayerToastAppId[] = L"HHeitlager.Mawaqit.PrayerClock";
+static constexpr wchar_t kPrayerToastAppId[] = L"Windhawk.Mawaqit.PrayerClock";
 static bool g_prayerNotifications = false;
 static constexpr int kBellColumn = 34;
 static int g_bellHovered = -1;
@@ -4101,7 +4118,10 @@ static constexpr PCWSTR kDeliveredPrayerKeys[] = {
 
 // 48 px violet badge artwork derived from the pill paths. The two changing
 // styles use Fajr as their stable app identity.
-struct PrayerBadge { const char *png; DWORD size; };
+struct PrayerBadge {
+    const char *png;
+    DWORD size;
+};
 static PrayerBadge PrayerBadgeForStyle(std::wstring_view style)
 {
     alignas(DWORD) static const char badge0[] =
@@ -4587,8 +4607,9 @@ static bool WritePrayerBadge(const std::wstring &path, PrayerBadge badge)
 }
 
 static constexpr wchar_t kPrayerToastRegistryKey[] =
-    L"Software\\Classes\\AppUserModelId\\HHeitlager.Mawaqit.PrayerClock";
+    L"Software\\Classes\\AppUserModelId\\Windhawk.Mawaqit.PrayerClock";
 static constexpr wchar_t kPrayerToastDisplayName[] = L"Mawaqit Prayer Clock";
+static constexpr wchar_t kPrayerToastRegisteredKey[] = L"PrayerToastSenderRegisteredV1";
 static bool g_createdToastRegistration = false; // Read at unload after all toast producers stop.
 
 static void RemovePrayerToastIdentity()
@@ -4611,7 +4632,13 @@ static void EnsurePrayerToastIdentity(PCWSTR &stage)
     winrt::check_hresult(HRESULT_FROM_WIN32(RegCreateKeyExW(HKEY_CURRENT_USER, kPrayerToastRegistryKey, 0,
         nullptr, REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr, &sender, nullptr)));
     g_createdToastRegistration = true;
-    struct KeyGuard { HKEY key; ~KeyGuard() { RegCloseKey(key); } } keyGuard{sender};
+    struct KeyGuard {
+        HKEY key;
+        ~KeyGuard() {
+            RegCloseKey(key);
+        }
+    }
+    keyGuard{sender};
     winrt::check_hresult(HRESULT_FROM_WIN32(RegSetValueExW(sender, L"DisplayName", 0, REG_SZ,
         reinterpret_cast<const BYTE *>(kPrayerToastDisplayName), sizeof(kPrayerToastDisplayName))));
 
@@ -4627,6 +4654,35 @@ static void EnsurePrayerToastIdentity(PCWSTR &stage)
     }
     if (!hasIcon) RegDeleteValueW(sender, L"IconUri");
     registeredStyle = style;
+    // Remember that Windows has had a sender registered, so its friendly
+    // identity can be restored after logon even before the next prayer.
+    Wh_SetIntValue(kPrayerToastRegisteredKey, 1);
+}
+
+static void RestorePrayerToastIdentityAtStartup()
+{
+    // The taskbar-owning Explorer is the only process that calls this.
+    // Remove only the old mod-owned registration; leave notification
+    // history and Windows notification preferences untouched.
+    constexpr wchar_t legacyKey[] =
+        L"Software\\Classes\\AppUserModelId\\HHeitlager.Mawaqit.PrayerClock";
+    const LSTATUS status = RegDeleteKeyW(HKEY_CURRENT_USER, legacyKey);
+    if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND)
+        Wh_Log(L"[Mawaqit][Notifications] Could not remove legacy sender registration (%ld)", status);
+    if (!g_prayerNotifications && !Wh_GetIntValue(kPrayerToastRegisteredKey, 0))
+        return;
+
+    PCWSTR stage = L"restore notification sender";
+    try
+    {
+        EnsurePrayerToastIdentity(stage);
+    }
+    catch (const winrt::hresult_error &e)
+    {
+        Wh_Log(L"[Mawaqit][Notifications] %ls failed (0x%08X): %ls",
+               stage, static_cast<unsigned>(e.code().value), e.message().c_str());
+    }
+    catch (...) { Wh_Log(L"[Mawaqit][Notifications] %ls failed", stage); }
 }
 
 static bool SendPrayerToast(const std::wstring &title, const std::wstring &body)
@@ -4698,7 +4754,12 @@ static void DeliverPendingPrayerToasts()
     try
     {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
-        struct ApartmentScope { ~ApartmentScope() { winrt::uninit_apartment(); } } apartment;
+        struct ApartmentScope {
+            ~ApartmentScope() {
+                winrt::uninit_apartment();
+            }
+        }
+        apartment;
         for (const auto &toast : pending)
         {
             SYSTEMTIME now{};
@@ -5613,13 +5674,13 @@ static void ConfigurePopupComposition(HWND hwnd)
     const bool acrylic = PopupMaterial() == L"acrylic";
     MawaqitAccentPolicy policy{};
     policy.state = blur ? 3 : acrylic ? 4 : 0;
-    // ACCENT_POLICY gradientColor is AABBGGRR. Use a neutral dark surface
-    // instead of the purple fallback tint, matching Windows 11 dark flyouts.
-    // Acrylic gets a stronger tint for legibility; Blur stays more translucent.
-    // These are intentionally popup-only: XAML pill brushes are unchanged.
-    policy.gradientColor = acrylic ? 0xCC272020 : blur ? 0x60272020 : 0;
+    // Match Wallpaper Switcher's Acrylic: alpha 192 and the theme surface
+    // color. PopupTheme already applies the user's background override.
+    // COLORREF is BBGGRR, matching the lower bytes of the accent gradient.
+    policy.gradientColor = acrylic ? (0xC0000000u | (PopupTheme().bg & 0x00FFFFFFu))
+                                   : blur ? 0x60272020u : 0;
     unsigned tintRgb = 0;
-    if (policy.state != 0 && TryThemeOverride(L"ThemeColorOverrides.Popup.Background", tintRgb))
+    if (blur && TryThemeOverride(L"ThemeColorOverrides.Popup.Background", tintRgb))
     {
         // ACCENT_POLICY expects AABBGGRR, not AARRGGBB. Preserve each
         // material's existing alpha while overriding only the tint RGB.
@@ -6079,7 +6140,9 @@ static bool PopupSettingsHit(HWND hwnd, LPARAM position)
 }
 
 // The preview uses the same inset 24-unit artwork in the pill and popup.
-struct IconPoint { int x, y; };
+struct IconPoint {
+    int x, y;
+};
 template <typename Stroke>
 static bool PreviewCelestial(int prayer, Stroke stroke)
 {
@@ -6087,29 +6150,39 @@ static bool PreviewCelestial(int prayer, Stroke stroke)
     {
     case 0:
         stroke({{3,18},{21,18}});
-        stroke({{7,15},{5,13}}); stroke({{12,14},{12,10}}); stroke({{17,15},{19,13}});
+        stroke({{7,15},{5,13}});
+        stroke({{12,14},{12,10}});
+        stroke({{17,15},{19,13}});
         break;
     case 5:
         stroke({{3,18},{21,18}});
         stroke({{7,18},{8,15},{10,13},{14,13},{16,15},{17,18}});
-        stroke({{12,6},{12,9}}); stroke({{5,10},{7,12}}); stroke({{19,10},{17,12}});
+        stroke({{12,6},{12,9}});
+        stroke({{5,10},{7,12}});
+        stroke({{19,10},{17,12}});
         break;
     case 1:
         stroke({{12,7},{16,8},{17,12},{16,16},{12,17},{8,16},{7,12},{8,8},{12,7}});
-        stroke({{12,2},{12,4}}); stroke({{12,20},{12,22}});
-        stroke({{2,12},{4,12}}); stroke({{20,12},{22,12}});
-        stroke({{5,5},{6,6}}); stroke({{18,18},{19,19}});
-        stroke({{5,19},{6,18}}); stroke({{18,6},{19,5}});
+        stroke({{12,2},{12,4}});
+        stroke({{12,20},{12,22}});
+        stroke({{2,12},{4,12}});
+        stroke({{20,12},{22,12}});
+        stroke({{5,5},{6,6}});
+        stroke({{18,18},{19,19}});
+        stroke({{5,19},{6,18}});
+        stroke({{18,6},{19,5}});
         break;
     case 2:
         stroke({{3,18},{21,18}});
         stroke({{6,15},{6,12},{8,10},{11,10},{13,12},{13,15}});
-        stroke({{10,15},{17,15}}); stroke({{13,12},{19,12}});
+        stroke({{10,15},{17,15}});
+        stroke({{13,12},{19,12}});
         break;
     case 3:
         stroke({{3,13},{21,13}});
         stroke({{7,13},{8,10},{10,8},{14,8},{16,10},{17,13}});
-        stroke({{6,17},{18,17}}); stroke({{9,21},{15,21}});
+        stroke({{6,17},{18,17}});
+        stroke({{9,21},{15,21}});
         break;
     default:
         return false; // Keep the existing starless Isha crescent.
@@ -6158,8 +6231,12 @@ static void DrawPopupPrayerIcon(HDC dc, int prayerIndex, int left, int top, COLO
         pen.SetEndCap(LineCapRound);
         pen.SetLineJoin(LineJoinRound);
 
-        auto line = [&](REAL x1, REAL y1, REAL x2, REAL y2) { graphics.DrawLine(&pen, x1, y1, x2, y2); };
-        auto sun = [&]() { graphics.DrawEllipse(&pen, 8.0f, 8.0f, 8.0f, 8.0f); };
+        auto line = [&](REAL x1, REAL y1, REAL x2, REAL y2) {
+            graphics.DrawLine(&pen, x1, y1, x2, y2);
+        };
+        auto sun = [&]() {
+            graphics.DrawEllipse(&pen, 8.0f, 8.0f, 8.0f, 8.0f);
+        };
         if (g_popupPrayerIconStyle == L"celestial" && PreviewCelestial(prayerIndex,
             [&](std::initializer_list<IconPoint> points) {
                 PointF path[16];
@@ -6562,7 +6639,9 @@ static void PaintPrayerPopup(HWND hwnd)
         if (graceRow || (isNextPrayerRow &&
             ((g_popupShowNextPrayerAccent && accentAlpha > 0) || g_popupShowNextPrayerBorder)))
         {
-            const auto dim = [](int foreground, int background) { return (foreground + background) / 2; };
+            const auto dim = [](int foreground, int background) {
+                return (foreground + background) / 2;
+            };
             const COLORREF graceOutline = RGB(dim(GetRValue(colors.muted), GetRValue(colors.bg)),
                                               dim(GetGValue(colors.muted), GetGValue(colors.bg)),
                                               dim(GetBValue(colors.muted), GetBValue(colors.bg)));
@@ -6601,12 +6680,27 @@ static void PaintPrayerPopup(HWND hwnd)
                                              : hasExtended                       ? PopupRgb(extended.secondary)
                                                                                  : colors.text)
                                           : colors.text;
+        // Past rows are quieter regardless of tracker completion. Keep the
+        // live prayer prominent and leave future schedule rows at full contrast.
+        const bool pastRow = !isNextPrayerRow && i < static_cast<int>(prayers.size()) &&
+            (g_popupCalendarDay < today ||
+             (viewingToday && prayers[i].minute < nowMinute));
+        const auto rowInk = [&](COLORREF ink) {
+            if (!pastRow) return ink;
+            const auto channel = [](int fg, int bg) {
+                return (72 * fg + 28 * bg + 50) / 100;
+            };
+            return RGB(channel(GetRValue(ink), GetRValue(colors.bg)),
+                       channel(GetGValue(ink), GetGValue(colors.bg)),
+                       channel(GetBValue(ink), GetBValue(colors.bg)));
+        };
         const bool boldThisRow = g_popupBoldNextPrayer && boldFont && isNextPrayerRow;
         if (boldThisRow)
             SelectObject(renderDc, boldFont);
         if (prayerIconLane)
         {
-            const COLORREF iconColor = g_popupIconColor != CLR_INVALID ? g_popupIconColor : rowTextColor;
+            const COLORREF baseIconColor = g_popupIconColor != CLR_INVALID ? g_popupIconColor : rowTextColor;
+            const COLORREF iconColor = g_popupPrayerHovered == i ? baseIconColor : rowInk(baseIconColor);
             const bool checked = (checkedPrayers & (1u << i)) != 0;
             const bool eligible = g_prayerTrackerEnabled && i < static_cast<int>(prayers.size()) &&
                 PrayerCanBeMarked(g_popupCalendarDay, today, nowMinute, prayers[i].minute);
@@ -6639,23 +6733,23 @@ static void PaintPrayerPopup(HWND hwnd)
         const int labelRight = graceRow
             ? adhanColumnRight - (g_use12HourTime && g_showAmPm ? 69 : 45) - PopupTextGrowth()
             : timesRight - 20;
-        line(rowLabel, prayerIconLane ? 48 : 20, y, labelRight, 23 + PopupTextGrowth(), rowTextColor,
+        line(rowLabel, prayerIconLane ? 48 : 20, y, labelRight, 23 + PopupTextGrowth(), rowInk(rowTextColor),
              DT_LEFT);
         if (i < (int)prayers.size() && !IqamahSuffix(prayers[i]).empty())
         {
-            line(time, 20, y, timesRight - 66 - iqamahColumnExtra, 23 + PopupTextGrowth(), rowTextColor, DT_RIGHT);
+            line(time, 20, y, timesRight - 66 - iqamahColumnExtra, 23 + PopupTextGrowth(), rowInk(rowTextColor), DT_RIGHT);
             line(IqamahSuffix(prayers[i]), timesRight - 65 - iqamahColumnExtra, y, timesRight - 20, 23 + PopupTextGrowth(),
-                 g_popupIqamahColor, DT_RIGHT);
+                 rowInk(g_popupIqamahColor), DT_RIGHT);
         }
         else
-            line(time, 20, y, timesRight - 20, 23 + PopupTextGrowth(), rowTextColor, DT_RIGHT);
+            line(time, 20, y, timesRight - 20, 23 + PopupTextGrowth(), rowInk(rowTextColor), DT_RIGHT);
         if (boldThisRow)
             SelectObject(renderDc, font);
         if (bellFont)
         {
             const auto bell = PrayerBellRect(i);
             const bool muted = (mutedPrayers & (1u << i)) != 0;
-            const auto ink = g_bellHovered == i || !muted ? rowTextColor : colors.muted;
+            const auto ink = g_bellHovered == i ? rowTextColor : rowInk(muted ? colors.muted : rowTextColor);
             const auto old = SelectObject(renderDc, bellFont);
             line(muted ? L"\uE7ED" : L"\uEA8F", bell.left, y, bell.right,
                  23 + PopupTextGrowth(), ink, DT_CENTER);
@@ -7025,8 +7119,13 @@ static Style SelectedStyle()
 {
     if (g_popupAnimationSetting == L"slide") return Style::Slide;
     if (g_popupAnimationSetting == L"reveal") return Style::Reveal;
-    if (g_popupAnimationSetting == L"fade") return Style::Fade;
-    if (g_popupAnimationSetting == L"scale-fade") return Style::ScaleFade;
+    // A global alpha fade requires WS_EX_LAYERED on this HWND. Keep native
+    // Acrylic active throughout the motion by using a clipped reveal instead.
+    if (g_popupAnimationSetting == L"fade" || g_popupAnimationSetting == L"scale-fade")
+    {
+        if (PopupMaterial() == L"acrylic") return Style::Reveal;
+        return g_popupAnimationSetting == L"fade" ? Style::Fade : Style::ScaleFade;
+    }
     if (g_popupAnimationSetting == L"soft-spring") return Style::SoftSpring;
     return Style::RevealSettle;
 }
@@ -8233,13 +8332,30 @@ static bool FindApplicationRepeater(FrameworkElement const &root, Panel &parent,
     return false;
 }
 
+// Newer taskbars wrap the icon grid in a scroll viewer and place the
+// tray inside the repeater. Use that grid for both insertion and geometry.
+static Grid ResolveTaskbarOverlayGrid(FrameworkElement const &root, bool allowSeparateTray = false)
+{
+    Panel iconsParent{nullptr};
+    FrameworkElement repeater{nullptr};
+    if (FindApplicationRepeater(root, iconsParent, repeater))
+    {
+        if (auto grid = iconsParent.try_as<Grid>();
+            grid && grid.Name() == L"RootGrid" &&
+            (allowSeparateTray || FindNamed(grid, L"SystemTrayFrameGrid")))
+            return grid;
+    }
+    // Preserve the original overlay host on layouts with a separate tray.
+    return root.try_as<Grid>();
+}
+
 // Center uses a full-width taskbar root Grid overlay rather than a leased
 // application/tray slot. Only accept a root that actually spans the taskbar;
 // otherwise skip rather than accidentally center inside a small subpanel.
 static Panel ResolveCenterParent()
 {
     auto root = LiveTaskbarRoot();
-    auto grid = root.try_as<Grid>();
+    auto grid = ResolveTaskbarOverlayGrid(root);
     HWND wnd = taskwin::FindCurrentProcessTaskbarWnd();
     RECT rect{};
     if (!grid || !wnd || !GetWindowRect(wnd, &rect))
@@ -8298,7 +8414,7 @@ static Panel ResolvePositionParent(int &slotIndex)
         // leased Auto column changes its layout and can displace the entire
         // taskbar. Anchor visually to the first realized button instead.
         auto root = LiveTaskbarRoot();
-        auto grid = root.try_as<Grid>();
+        auto grid = ResolveTaskbarOverlayGrid(root);
         Panel iconsParent{nullptr};
         FrameworkElement repeater{nullptr};
         if (grid && grid.ActualWidth() > 0 && FindApplicationRepeater(root, iconsParent, repeater) && repeater &&
@@ -8314,7 +8430,7 @@ static Panel ResolvePositionParent(int &slotIndex)
         // Unlike before-icons, the repeater's column spans nearly the whole
         // taskbar. Use a non-layout-affecting overlay anchored to realized icons.
         auto root = LiveTaskbarRoot();
-        auto grid = root.try_as<Grid>();
+        auto grid = ResolveTaskbarOverlayGrid(root);
         Panel iconsParent{nullptr};
         FrameworkElement repeater{nullptr};
         if (grid && grid.ActualWidth() > 0 && FindApplicationRepeater(root, iconsParent, repeater) && repeater &&
@@ -8433,10 +8549,11 @@ static void FindBeforeIconsTargets(FrameworkElement const &node, Grid const &gri
 
 // Used by after-icons and dynamic-center as the empty-app fallback. Before-icons
 // uses the persistent launch-button reservation below instead.
-static void PlacePillAfterLaunchGroup(Grid const &grid, Grid const &pill, double launchRight)
+static void PlacePillAfterLaunchGroup(Grid const &grid, Grid const &pill, double launchRight,
+                                     FrameworkElement const &separateTray = nullptr)
 {
     double width = pill.ActualWidth() > 0 ? pill.ActualWidth() : pill.Width();
-    auto tray = FindNamed(grid, L"SystemTrayFrameGrid");
+    auto tray = separateTray ? separateTray : FindNamed(grid, L"SystemTrayFrameGrid");
     if (!tray || !std::isfinite(width) || width <= 0)
     {
         pill.Visibility(Visibility::Collapsed);
@@ -8584,7 +8701,9 @@ static std::vector<OccupiedTaskbarInterval> FindOccupiedOverlayIntervals(
         {
         }
     }
-    std::sort(result.begin(), result.end(), [](auto const &a, auto const &b) { return a.left < b.left; });
+    std::sort(result.begin(), result.end(), [](auto const &a, auto const &b) {
+        return a.left < b.left;
+    });
     return result;
 }
 
@@ -8613,9 +8732,9 @@ static double FindFirstFreeOverlayLeft(double start, double width,
 
 static void UpdatePersistentBeforeIconsPlacement(Grid const &grid, Grid const &pill,
                                                   ButtonMarginReservation &reservation, HWND taskbar,
-                                                  wchar_t const *label)
+                                                  wchar_t const *label, FrameworkElement const &separateTray = nullptr)
 {
-    auto tray = FindNamed(grid, L"SystemTrayFrameGrid");
+    auto tray = separateTray ? separateTray : FindNamed(grid, L"SystemTrayFrameGrid");
     FrameworkElement first{nullptr};
     FrameworkElement lastLaunchButton{nullptr};
     double firstLeft = grid.ActualWidth();
@@ -8683,7 +8802,7 @@ static void UpdatePersistentBeforeIconsPlacement(Grid const &grid, Grid const &p
     launchRight = 0.0;
     launchCount = 0;
     FindBeforeIconsTargets(grid, grid, first, firstLeft, lastLaunchButton, launchRight, launchCount);
-    tray = FindNamed(grid, L"SystemTrayFrameGrid");
+    tray = separateTray ? separateTray : FindNamed(grid, L"SystemTrayFrameGrid");
     if (!tray || !lastLaunchButton || lastLaunchButton != reservation.target.get() || launchCount == 0)
     {
         pill.Visibility(Visibility::Collapsed);
@@ -8741,7 +8860,7 @@ static void UpdateBeforeIconsOnUiThread()
     if ((g_position != L"before-icons" && g_position != L"before-start") || !g_pill)
         return;
     auto root = LiveTaskbarRoot();
-    auto grid = root.try_as<Grid>();
+    auto grid = ResolveTaskbarOverlayGrid(root);
     if (!grid || grid.ActualWidth() <= 0)
         return;
     HWND taskbar = taskwin::FindCurrentProcessTaskbarWnd();
@@ -8837,7 +8956,7 @@ static void UpdateDynamicCenterOnUiThread()
     if (g_position != L"center" || !g_pill)
         return;
     auto root = LiveTaskbarRoot();
-    auto grid = root.try_as<Grid>();
+    auto grid = ResolveTaskbarOverlayGrid(root);
     auto tray = LiveTray();
     if (!grid || !tray || grid.ActualWidth() <= 0)
         return;
@@ -8912,7 +9031,7 @@ static void UpdateAfterIconsOnUiThread()
     if (g_position != L"after-icons" || !g_pill)
         return;
     auto root = LiveTaskbarRoot();
-    auto grid = root.try_as<Grid>();
+    auto grid = ResolveTaskbarOverlayGrid(root);
     if (!grid || grid.ActualWidth() <= 0)
         return;
     Panel iconsParent{nullptr};
@@ -8978,6 +9097,7 @@ struct SecondaryClockInstance
     HWND taskbar = nullptr;
     std::wstring monitor;
     winrt::weak_ref<Panel> parent;
+    winrt::weak_ref<FrameworkElement> tray;
     winrt::weak_ref<Grid> pill;
     winrt::weak_ref<TextBlock> prayer;
     winrt::weak_ref<Viewbox> prayerIcon;
@@ -9186,8 +9306,8 @@ static winrt::Windows::UI::Xaml::Controls::Viewbox MakePillPrayerIcon(winrt::Win
     // TextBlock centers its line box, whose visible glyphs sit slightly lower.
     // Correct the optical center without changing layout height or spacing.
     TranslateTransform opticalOffset;
-    const double clockOffset = g_nextPrayerIconStyle == L"clock" ? 1.0 : 0.0;
-    opticalOffset.Y(1.0 + ((double)g_fontSize - 15.0) * 0.08 + clockOffset);
+    opticalOffset.Y((g_nextPrayerIconStyle == L"clock" ? 2.0 : 1.0) +
+                    ((double)g_fontSize - 15.0) * 0.08);
     view.RenderTransform(opticalOffset);
     view.Child(MakePrayerIconArtwork(g_nextPrayerIconStyle,g_label,color));
     return view;
@@ -9224,7 +9344,9 @@ static Style PillMenuPresenterStyle()
         setter.Value(value);
         style.Setters().Append(setter);
     };
-    auto mix=[](uint8_t a,uint8_t b){return static_cast<uint8_t>((a*72+b*28)/100);};
+    auto mix=[](uint8_t a,uint8_t b){
+        return static_cast<uint8_t>((a*72+b*28)/100);
+    };
     const auto bg=palette.background, muted=palette.separator;
     add(Control::BackgroundProperty(),SolidColorBrush(winrt::Windows::UI::Color{255,bg.R,bg.G,bg.B}));
     add(Control::ForegroundProperty(),SolidColorBrush(palette.foreground));
@@ -9305,7 +9427,10 @@ static void ClosePillContextMenu()
 {
     if (auto menu = std::exchange(g_pillMenu, nullptr))
     {
-        try { menu.Closed(g_pillMenuClosedToken); menu.Hide(); }
+        try {
+            menu.Closed(g_pillMenuClosedToken);
+            menu.Hide();
+        }
         catch (...) { LogException(L"Closing clock context menu"); }
     }
     if (g_pillMenuHost) ShowWindow(g_pillMenuHost, SW_HIDE);
@@ -9415,7 +9540,9 @@ static void ShowPillContextMenu(const Grid& pill, HWND taskbar)
             icon.FontFamily(FontFamily(L"Segoe Fluent Icons"));
             icon.Glyph(glyph);
             item.Icon(icon);
-            item.Click([pending, command](auto const&, auto const&) { *pending = command; });
+            item.Click([pending, command](auto const&, auto const&) {
+                *pending = command;
+            });
             menu.Items().Append(item);
         };
         if (g_enablePopup) add(L"Prayer schedule", L"\uE787", 1);
@@ -9519,7 +9646,12 @@ static double EffectivePillWidth()
         width += measure(L"|", (double)g_fontSize);
     if (g_showCountdown)
     {
-        width += measure(L"-23:59:59", (double)g_fontSize) + 9.0;
+        const double countdownWidth = measure(L"-23:59:59", (double)g_fontSize);
+        // Localized status text can exceed the numeric countdown budget.
+        // Keep normal ticks stable and widen only while the status is shown.
+        const double statusWidth = g_prayerStatus != PrayerStatus::None
+            ? measure(PillCountdown(), (double)g_fontSize) : 0.0;
+        width += std::max(countdownWidth, statusWidth) + 9.0;
         if (g_showIqamah)
             width += measure(L"+180", (double)g_fontSize * g_iqamahFontScale / 100.0) + 8.0;
     }
@@ -9546,7 +9678,7 @@ static void UpdateSecondaryBeforePosition(SecondaryClockInstance &instance)
         try
         {
             UpdatePersistentBeforeIconsPlacement(grid, pill, instance.beforeReservation, instance.taskbar,
-                                                 instance.monitor.c_str());
+                                                 instance.monitor.c_str(), instance.tray.get());
         }
         catch (...)
         {
@@ -9628,9 +9760,21 @@ static void RemoveSecondaryClocksOnUiThread()
         auto pill = instance.pill.get();
         if (pill)
         {
-            if (instance.hoverExitRegistered) { try { pill.PointerExited(instance.hoverExitToken); } catch (...) {} instance.hoverExitRegistered = false; }
-            if (instance.settingsTapRegistered) { try { pill.RightTapped(instance.settingsTapToken); } catch (...) {} instance.settingsTapRegistered = false; }
-            if (instance.hoverPressRegistered) { try { pill.PointerPressed(instance.hoverPressToken); } catch (...) {} instance.hoverPressRegistered = false; }
+            if (instance.hoverExitRegistered) {
+                try {
+                    pill.PointerExited(instance.hoverExitToken);
+                } catch (...) {} instance.hoverExitRegistered = false;
+            }
+            if (instance.settingsTapRegistered) {
+                try {
+                    pill.RightTapped(instance.settingsTapToken);
+                } catch (...) {} instance.settingsTapRegistered = false;
+            }
+            if (instance.hoverPressRegistered) {
+                try {
+                    pill.PointerPressed(instance.hoverPressToken);
+                } catch (...) {} instance.hoverPressRegistered = false;
+            }
             if (instance.hoverRegistered)
             {
                 try
@@ -9728,11 +9872,7 @@ static void EnsureSecondaryClocksOnUiThread()
         auto root = xamlRoot ? xamlRoot.Content().try_as<FrameworkElement>() : nullptr;
         auto trayElement = root ? FindNamed(root, L"SystemTrayFrameGrid") : nullptr;
         auto parent = trayElement ? trayElement.try_as<Panel>() : nullptr;
-        auto kind = parent ? slot::Classify(parent) : slot::Kind::Unsupported;
-        if (!parent || kind == slot::Kind::Unsupported)
-        {
-            continue;
-        }
+        // An overlay does not need a tray panel that supports slot leases.
         // Both before positions reserve on their selected native button.
         // Use the full-width root for the overlay; do not lease a Grid column.
         bool overlay = g_position == L"center" || g_position == L"after-icons" || g_position == L"before-start" ||
@@ -9740,19 +9880,19 @@ static void EnsureSecondaryClocksOnUiThread()
         int index = -1;
         if (overlay)
         {
-            auto rootGrid = root.try_as<Grid>();
+            auto rootGrid = ResolveTaskbarOverlayGrid(root, true);
             RECT bar{};
             double expectedWidth = 0;
             if (GetWindowRect(record.hwnd, &bar))
                 expectedWidth = (bar.right - bar.left) * 96.0 / std::max(96u, GetDpiForWindow(record.hwnd));
-            if (!rootGrid || expectedWidth <= 0 || rootGrid.ActualWidth() < expectedWidth * 0.75)
+            if (!trayElement || !rootGrid || expectedWidth <= 0 || rootGrid.ActualWidth() < expectedWidth * 0.75)
             {
                 Wh_Log(L"[Mawaqit][Monitor] Overlay awaiting full-width secondary root: %s", record.device.c_str());
                 continue;
             }
             parent = rootGrid;
         }
-        else if (!ResolveTraySlot(parent, index))
+        else if (!parent || slot::Classify(parent) == slot::Kind::Unsupported || !ResolveTraySlot(parent, index))
             continue;
         Wh_Log(L"[Mawaqit][Monitor] Secondary position: monitor=%s requested=%s mode=%s slot=%d", record.device.c_str(),
                g_position.c_str(), overlay ? L"overlay" : L"lease", index);
@@ -9939,6 +10079,7 @@ static void EnsureSecondaryClocksOnUiThread()
         });
         instance.settingsTapRegistered = true;
             instance.parent = parent;
+            instance.tray = trayElement;
             instance.prayer = prayer;
             instance.prayerIcon = prayerIcon;
             instance.renderedPrayerIcon = g_label;
@@ -9961,9 +10102,21 @@ static void EnsureSecondaryClocksOnUiThread()
             // Roll back subscriptions before detaching partially inserted XAML.
             if (auto pill = instance.pill.get())
             {
-                if (instance.hoverExitRegistered) { try { pill.PointerExited(instance.hoverExitToken); } catch (...) {} instance.hoverExitRegistered = false; }
-                if (instance.settingsTapRegistered) { try { pill.RightTapped(instance.settingsTapToken); } catch (...) {} instance.settingsTapRegistered = false; }
-                if (instance.hoverPressRegistered) { try { pill.PointerPressed(instance.hoverPressToken); } catch (...) {} instance.hoverPressRegistered = false; }
+                if (instance.hoverExitRegistered) {
+                    try {
+                        pill.PointerExited(instance.hoverExitToken);
+                    } catch (...) {} instance.hoverExitRegistered = false;
+                }
+                if (instance.settingsTapRegistered) {
+                    try {
+                        pill.RightTapped(instance.settingsTapToken);
+                    } catch (...) {} instance.settingsTapRegistered = false;
+                }
+                if (instance.hoverPressRegistered) {
+                    try {
+                        pill.PointerPressed(instance.hoverPressToken);
+                    } catch (...) {} instance.hoverPressRegistered = false;
+                }
                 if (instance.hoverRegistered)
                 {
                     try
@@ -10093,33 +10246,23 @@ static void UpdateSecondaryClocksOnUiThread()
                 double width = pill.ActualWidth() > 0 ? pill.ActualWidth() : pill.Width();
                 double centered = (grid.ActualWidth() - width) / 2.0;
                 double desired = centered;
-                auto tray = FindNamed(grid, L"SystemTrayFrameGrid");
-                double trayLeft = grid.ActualWidth();
-                if (tray)
-                    trayLeft = tray.TransformToVisual(grid).TransformPoint({0, 0}).X;
+                auto tray = instance.tray.get();
+                if (!tray)
+                {
+                    pill.Visibility(Visibility::Collapsed);
+                    continue;
+                }
+                const double trayLeft = tray.TransformToVisual(grid).TransformPoint({0, 0}).X;
                 Panel iconsParent{nullptr};
                 FrameworkElement repeater{nullptr};
                 double appRight = 0;
-                bool measured = false;
+                unsigned measured = 0;
                 if (FindApplicationRepeater(grid, iconsParent, repeater) && repeater)
                 {
                     appRight = repeater.TransformToVisual(grid).TransformPoint({0, 0}).X;
-                    int count = VisualTreeHelper::GetChildrenCount(repeater);
-                    for (int i = 0; i < count; ++i)
-                    {
-                        auto child = VisualTreeHelper::GetChild(repeater, i).try_as<FrameworkElement>();
-                        if (!child || child.Visibility() != Visibility::Visible || child.ActualWidth() <= 0 ||
-                            child.ActualWidth() > 400)
-                            continue;
-                        auto p = child.TransformToVisual(grid).TransformPoint({0, 0});
-                        if (std::isfinite(p.X) && p.X >= 0 && p.X + child.ActualWidth() <= grid.ActualWidth() + 1)
-                        {
-                            appRight = std::max(appRight, p.X + child.ActualWidth());
-                            measured = true;
-                        }
-                    }
+                    MeasureTaskbarButtonBounds(repeater, grid, appRight, measured);
                 }
-                if (!measured && g_position == L"after-icons")
+                if (!measured)
                 {
                     FrameworkElement first{nullptr};
                     double firstLeft = grid.ActualWidth();
@@ -10127,11 +10270,18 @@ static void UpdateSecondaryClocksOnUiThread()
                     unsigned launches = 0;
                     FrameworkElement lastLaunchButton{nullptr};
                     FindBeforeIconsTargets(grid, grid, first, firstLeft, lastLaunchButton, launchRight, launches);
-                    if (launches > 0)
-                        PlacePillAfterLaunchGroup(grid, pill, launchRight);
-                    else
+                    if (launches == 0)
+                    {
                         pill.Visibility(Visibility::Collapsed);
-                    continue;
+                        continue;
+                    }
+                    if (g_position == L"after-icons")
+                    {
+                        PlacePillAfterLaunchGroup(grid, pill, launchRight, tray);
+                        continue;
+                    }
+                    appRight = launchRight;
+                    measured = 1;
                 }
                 desired = g_position == L"after-icons" ? appRight + 5.0 : std::max(centered, appRight + 5.0);
                 bool room = measured && desired + width + 5.0 <= trayLeft;
@@ -10166,9 +10316,21 @@ static void RemoveOnUiThread()
     DestroyPrayerPopup();
     if (g_pill)
     {
-        if (g_hoverExitRegistered) { try { g_pill.PointerExited(g_hoverExitToken); } catch (...) {} g_hoverExitRegistered = false; }
-        if (g_settingsTapRegistered) { try { g_pill.RightTapped(g_settingsTapToken); } catch (...) {} g_settingsTapRegistered = false; }
-        if (g_hoverPressRegistered) { try { g_pill.PointerPressed(g_hoverPressToken); } catch (...) {} g_hoverPressRegistered = false; }
+        if (g_hoverExitRegistered) {
+            try {
+                g_pill.PointerExited(g_hoverExitToken);
+            } catch (...) {} g_hoverExitRegistered = false;
+        }
+        if (g_settingsTapRegistered) {
+            try {
+                g_pill.RightTapped(g_settingsTapToken);
+            } catch (...) {} g_settingsTapRegistered = false;
+        }
+        if (g_hoverPressRegistered) {
+            try {
+                g_pill.PointerPressed(g_hoverPressToken);
+            } catch (...) {} g_hoverPressRegistered = false;
+        }
         if (g_hoverRegistered)
         {
             try
@@ -10553,7 +10715,10 @@ static void InsertOnUiThread()
     g_pill = box;
     try
     {
-        g_tapToken = box.Tapped([](auto const &, auto const &) { CancelHoverOpen(); TogglePrayerPopup(g_pill, nullptr, false); });
+        g_tapToken = box.Tapped([](auto const &, auto const &) {
+            CancelHoverOpen();
+            TogglePrayerPopup(g_pill, nullptr, false);
+        });
         g_tapRegistered = true;
         g_hoverToken = box.PointerEntered([](auto const &, auto const &) {
             if (g_openPopupOnHover)
@@ -10582,9 +10747,21 @@ static void InsertOnUiThread()
     catch (...)
     {
         // Roll back a partially registered primary pill before propagating.
-        if (g_hoverExitRegistered) { try { box.PointerExited(g_hoverExitToken); } catch (...) {} g_hoverExitRegistered = false; }
-        if (g_settingsTapRegistered) { try { box.RightTapped(g_settingsTapToken); } catch (...) {} g_settingsTapRegistered = false; }
-        if (g_hoverPressRegistered) { try { box.PointerPressed(g_hoverPressToken); } catch (...) {} g_hoverPressRegistered = false; }
+        if (g_hoverExitRegistered) {
+            try {
+                box.PointerExited(g_hoverExitToken);
+            } catch (...) {} g_hoverExitRegistered = false;
+        }
+        if (g_settingsTapRegistered) {
+            try {
+                box.RightTapped(g_settingsTapToken);
+            } catch (...) {} g_settingsTapRegistered = false;
+        }
+        if (g_hoverPressRegistered) {
+            try {
+                box.PointerPressed(g_hoverPressToken);
+            } catch (...) {} g_hoverPressRegistered = false;
+        }
         if (g_hoverRegistered)
         {
             try
@@ -10677,6 +10854,7 @@ static DWORD WINAPI StartWorker(void *)
                 // Only the Explorer that owns the taskbar can have a sender.
                 // Clear any registration left by a previous interrupted run.
                 RemovePrayerToastIdentity();
+                RestorePrayerToastIdentityAtStartup();
                 mawaqit_monitor_discovery::LogInventory();
                 Wh_Log(L"[Mawaqit] Taskbar ownership detected; starting workers");
                 if (!g_stopping.load())
@@ -10689,7 +10867,9 @@ static DWORD WINAPI StartWorker(void *)
                         Wh_Log(L"[Mawaqit] Failed to start countdown worker: error=%lu", GetLastError());
                 }
             }
-            bool dispatched = OnTaskbarThread([](void *) { InsertOnUiThread(); });
+            bool dispatched = OnTaskbarThread([](void *) {
+                InsertOnUiThread();
+            });
             // Secondary-only configurations intentionally have no primary placeholder.
             if (dispatched && (g_placeholder.get() || !g_showPrimaryMonitor))
                 return 0;
@@ -10747,7 +10927,7 @@ static void EnsureTaskbarSlotOnUiThread()
 static void LoadModSettings();
 static void ApplyPendingSettingsOnUiThread()
 {
-    if (!g_settingsPending.exchange(false, std::memory_order_acq_rel))
+    if (g_stopping.load() || !g_settingsPending.exchange(false, std::memory_order_acq_rel))
         return;
     try
     {
@@ -11179,21 +11359,37 @@ static DWORD WINAPI ScheduleWorker(void *)
 }
 
 namespace native_settings {
-struct Option { PCWSTR value; PCWSTR label; };
-struct Field { PCWSTR key, label, initial; int type; std::vector<Option> options; };
-struct Page { PCWSTR label; std::vector<Field> fields; };
+struct Option {
+    PCWSTR value;
+    PCWSTR label;
+};
+struct Field {
+    PCWSTR key, label, initial;
+    int type;
+    std::vector<Option> options;
+};
+struct Page {
+    PCWSTR label;
+    std::vector<Field> fields;
+};
 static const std::vector<Page> pages = {
     {L"Quick setup", {
         {L"General.Mosque",L"Mawaqit mosque identifier or URL",L"al-haram-makkah-saudi-arabia",0,{}},
         {L"General.Theme",L"Theme",L"system",0,{{L"system",L"Windows / System"},{L"monochrome",L"Monochrome"},{L"traditional",L"Traditional Islamic"},{L"catppuccin",L"Catppuccin Mocha"},{L"catppuccin-latte",L"Catppuccin Latte"},{L"emberveil",L"Emberveil"},{L"emberveil-midnight",L"Emberveil Midnight"},{L"emberveil-daybreak",L"Emberveil Daybreak"},{L"emerald-mosque",L"Emerald Mosque"},{L"dracula",L"Dracula"},{L"dracula-light",L"Dracula Light"},{L"nord",L"Nord"},{L"nord-light",L"Nord Light"},{L"gruvbox",L"Gruvbox Dark"},{L"gruvbox-light",L"Gruvbox Light"},{L"tokyo-night",L"Tokyo Night"},{L"tokyo-night-day",L"Tokyo Night Day"},{L"solarized-dark",L"Solarized Dark"},{L"solarized-light",L"Solarized Light"},{L"rose-pine",L"Rosé Pine"},{L"everforest",L"Everforest"},{L"synthwave-84",L"SynthWave '84"},{L"flexoki",L"Flexoki"},{L"kanagawa",L"Kanagawa"},{L"ayu",L"Ayu"},{L"one-dark",L"One Dark"},{L"custom",L"Custom"}}},
-        {L"General.Position",L"Taskbar position",L"before-tray",0,{{L"before-tray",L"Before system tray"},{L"after-tray",L"After tray icons"},{L"before-start",L"Before Windows start"},{L"before-icons",L"Before taskbar icons"},{L"after-icons",L"After taskbar icons"},{L"center",L"Dynamic center (experimental)"}}},
+        {L"General.Position",L"Taskbar position",L"before-tray",0,{{L"before-start",L"Before Windows start"},{L"before-icons",L"Before taskbar icons"},{L"after-icons",L"After taskbar icons"},{L"center",L"Dynamic center (experimental)"},{L"before-tray",L"Before system tray"},{L"after-tray",L"After tray icons"}}},
         {L"TaskbarPill.Monitors.ShowPrimaryMonitor",L"Show clock on primary monitor",L"1",1,{}},
         {L"TaskbarPill.Monitors.ShowSecondaryMonitors",L"Show clock on secondary monitors",L"0",1,{}},
     }},
     {L"Clock format", {
-        {L"General.DisplayLanguage",L"Display language",L"system",0,
-            {{L"system",L"Follow Windows"},{L"en",L"English"},{L"nl",L"Nederlands"},
-             {L"tr",L"Türkçe"},{L"fr",L"Français"},{L"de",L"Deutsch"},{L"ar",L"العربية"}}},
+        {L"General.DisplayLanguage",L"Display language",L"system",0,{
+            {L"system", L"Follow Windows"},
+            {L"en", L"English"},
+            {L"nl", L"Nederlands"},
+            {L"tr", L"Türkçe"},
+            {L"fr", L"Français"},
+            {L"de", L"Deutsch"},
+            {L"ar", L"العربية"},
+        }},
         {L"General.TimeFormat",L"Time format",L"24h",0,{{L"24h",L"24-hour"},{L"12h",L"12-hour"}}},
         {L"General.ShowAmPm",L"Show AM/PM",L"1",1,{}},
     }},
@@ -11344,7 +11540,9 @@ static bool Valid(const Field& f, const std::wstring& value)
     if (std::wstring_view(f.key)==L"General.DisplayLanguage")
         return value==L"system" || value==L"en" || localization::PackCode(value);
     if (!f.options.empty())
-        return std::any_of(f.options.begin(), f.options.end(), [&](const Option& o){return value == o.value;});
+        return std::any_of(f.options.begin(), f.options.end(), [&](const Option& o){
+            return value == o.value;
+        });
     if (f.type == 1) return value == L"0" || value == L"1";
     if (f.type == 2) {
         size_t i = !value.empty() && value.front() == L'-' ? 1 : 0;
@@ -11352,7 +11550,9 @@ static bool Valid(const Field& f, const std::wstring& value)
         for (; i < value.size(); ++i) if (value[i] < L'0' || value[i] > L'9') return false;
         int n=static_cast<int>(wcstol(value.c_str(),nullptr,10));
         std::wstring_view key=f.key;
-        const auto ends=[&](std::wstring_view suffix){return key.size()>=suffix.size()&&key.substr(key.size()-suffix.size())==suffix;};
+        const auto ends=[&](std::wstring_view suffix){
+            return key.size()>=suffix.size()&&key.substr(key.size()-suffix.size())==suffix;
+        };
         if(key==L"Advanced.RefreshHours") return n>=1&&n<=720;
         if(key==L"TaskbarPill.Layout.Width") return n==0||(n>=190&&n<=400);
         if(key==L"TaskbarPill.Layout.Height") return n>=0&&n<=100;
@@ -11381,7 +11581,8 @@ static bool Valid(const Field& f, const std::wstring& value)
         return stream.eof();
     }
     if (std::wstring_view(f.key).find(L"ThemeColorOverrides.") == 0 && !value.empty()) {
-        unsigned rgb{}; return TryParseThemeHex(value, rgb);
+        unsigned rgb{};
+        return TryParseThemeHex(value, rgb);
     }
     return true;
 }
@@ -11403,7 +11604,8 @@ static bool WriteOverrides(const Values& next, const Values& bases)
     bool ok=WriteFile(file,data.data(),bytes,&wrote,nullptr)&&wrote==bytes&&FlushFileBuffers(file);
     CloseHandle(file);
     if (!ok || !MoveFileExW(temp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) {
-        DeleteFileW(temp.c_str()); return false;
+        DeleteFileW(temp.c_str());
+        return false;
     }
     return true;
 }
@@ -11418,7 +11620,13 @@ static void Load()
     HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file != INVALID_HANDLE_VALUE) {
-        struct FileGuard { HANDLE handle; ~FileGuard() { CloseHandle(handle); } } guard{file};
+        struct FileGuard {
+            HANDLE handle;
+            ~FileGuard() {
+                CloseHandle(handle);
+            }
+        }
+        guard{file};
         DWORD size = GetFileSize(file, nullptr), count{};
         if (size >= 2 && size <= 262144 && size % sizeof(wchar_t) == 0) {
             std::wstring data(size / sizeof(wchar_t), L'\0');
@@ -11426,7 +11634,8 @@ static void Load()
                 for (size_t pos=1; pos<data.size();) {
                     const auto end=data.find(L'\n',pos);
                     if (end==std::wstring::npos) break;
-                    const auto line=data.substr(pos,end-pos); pos=end+1;
+                    const auto line=data.substr(pos,end-pos);
+                    pos=end+1;
                     const auto split=line.find(L'\t');
                     if (split==std::wstring::npos) continue;
                     const auto baseline=line.find(L'\t',split+1);
@@ -11453,34 +11662,24 @@ static void Load()
     ReleaseSRWLockExclusive(&valuesLock);
 }
 
-static bool Save(Values next)
+static bool ClearSavedOverrides()
 {
     const std::lock_guard fileLock(overrideFileLock);
-    Values bases;
-    for (auto it=next.begin(); it!=next.end();) {
-        const auto& [key,value]=*it;
-        const auto field=Find(key);
-        if (!field) return false;
-        auto current=Base(*field);
-        // Keep the original basis of an unchanged override. If Windhawk
-        // edited it while this save was queued, discard just that override.
-        const auto prior=overrides.find(key), baseline=overrideBases.find(key);
-        if (prior!=overrides.end() && prior->second==value &&
-            baseline!=overrideBases.end() && baseline->second!=current) {
-            it=next.erase(it);
-            continue;
-        }
-        bases[key]=std::move(current);
-        ++it;
-    }
-    if (!WriteOverrides(next,bases)) return false;
+    if (overrides.empty()) return true;
+    if (!WriteOverrides({}, {})) return false;
     AcquireSRWLockExclusive(&valuesLock);
-    overrides.swap(next);
-    overrideBases.swap(bases);
+    overrides.clear();
+    overrideBases.clear();
     ReleaseSRWLockExclusive(&valuesLock);
-    g_settingsPending.store(true,std::memory_order_release);
     return true;
 }
+
+static bool HasSavedOverrides()
+{
+    const std::lock_guard fileLock(overrideFileLock);
+    return !overrides.empty();
+}
+
 static bool Read(PCWSTR key, std::wstring& value, bool includeLive = true)
 {
     // Copy with RAII so an allocation failure cannot leave the lock held.
@@ -11490,19 +11689,32 @@ static bool Read(PCWSTR key, std::wstring& value, bool includeLive = true)
     } guard;
     if(includeLive&&liveVisible){
         auto it=liveOverrides.find(key);
-        if(it!=liveOverrides.end()){value=it->second;return true;}
+        if(it!=liveOverrides.end()){
+            value=it->second;
+            return true;
+        }
     }
     auto it=overrides.find(key);
     if (it==overrides.end()) return false;
     value=it->second;
     return true;
 }
-static std::wstring Base(const Field& f)
+static std::wstring ReadWindhawkValue(PCWSTR key)
 {
-    auto raw=Wh_GetStringSetting(f.key);
-    std::wstring value=raw?raw:L"";
-    if (raw) Wh_FreeStringSetting(raw);
-    if (!Valid(f,value) || (value.empty() && f.initial[0])) return f.initial;
+    struct SettingString {
+        PCWSTR value;
+        ~SettingString() { Wh_FreeStringSetting(value); }
+    } raw{Wh_GetStringSetting(key)};
+    return raw.value;
+}
+
+static std::wstring Base(const Field& field)
+{
+    auto value = ReadWindhawkValue(field.key);
+    // Windhawk exposes installed DWORDs and portable integers as text here.
+    // "0" is a saved value. An empty optional color means use the theme.
+    if (!Valid(field, value) || (value.empty() && field.initial[0]))
+        return field.initial;
     return value;
 }
 static void ReadDraft()
@@ -11514,20 +11726,6 @@ static void ReadDraft()
         draft[f.key]=value;
     }
     initial=draft;
-}
-static Values Changes()
-{
-    Values next;
-    {
-        struct Guard {Guard(){AcquireSRWLockShared(&valuesLock);}~Guard(){ReleaseSRWLockShared(&valuesLock);}} guard;
-        next=overrides;
-    }
-    for (auto& [k,v]:draft) {
-        if (initial.at(k)==v) continue;
-        if (v==Base(*Find(k))) next.erase(k);
-        else next[k]=v;
-    }
-    return next;
 }
 // XAML Island hosting, scrollable page structure and MakeCard adapted from
 // Taskbar Fluent Media Player by Salyts & GR0UD (MIT).
@@ -11552,9 +11750,11 @@ static void QueueSettingsBadgeRefresh()
 }
 static constexpr UINT focusSettings = WM_APP + 31;
 static constexpr UINT windhawkSettingsUpdated = WM_APP + 46;
+static constexpr UINT saveDraftCompleted = WM_APP + 48;
 static bool s_light{};
 static constexpr bool s_micaOn = false;
 
+// EMBERVEIL_SETTINGS_UI_BEGIN brush_card
 static wuxm::SolidColorBrush Brush(uint8_t a,uint8_t r,uint8_t g,uint8_t b)
 {
     return wuxm::SolidColorBrush(winrt::Windows::UI::Color{a,r,g,b});
@@ -11572,23 +11772,40 @@ static wuxc::Border MakeCard() {
     b.Margin(wux::Thickness{ 0, 0, 0, 4 });
     return b;
 }
+// EMBERVEIL_SETTINGS_UI_END brush_card
 
+// Emberveil adapter: product localization.
+static std::wstring EmberveilTranslateLabel(std::wstring_view value){
+    return localization::Text(value);
+}
+
+// EMBERVEIL_SETTINGS_UI_BEGIN text
 static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
 {
     wuxc::TextBlock t;
-    t.Text(localization::Text(value));
+    t.Text(winrt::hstring{EmberveilTranslateLabel(value)});
     t.FontSize(size);
     t.TextWrapping(wux::TextWrapping::Wrap);
+    HIGHCONTRASTW hc{sizeof(hc)};
+    if(!(SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0)&&(hc.dwFlags&HCF_HIGHCONTRASTON)))
+        t.Foreground(s_light?Brush(255,27,27,27):Brush(255,245,245,245));
     if(heading)t.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
     return t;
 }
+// EMBERVEIL_SETTINGS_UI_END text
 
+// EMBERVEIL_SETTINGS_UI_BEGIN clipboard
 static std::wstring Quote(const std::wstring& s)
 {
     std::wstring out=L"\"";
     for(wchar_t ch:s) {
         if(ch==L'"'||ch==L'\\')out+=L'\\';
-        if(ch<32){constexpr wchar_t hex[]=L"0123456789abcdef";out+=L"\\u00";out+=hex[ch>>4];out+=hex[ch&15];}
+        if(ch<32){
+            constexpr wchar_t hex[]=L"0123456789abcdef";
+            out+=L"\\u00";
+            out+=hex[ch>>4];
+            out+=hex[ch&15];
+        }
         else out+=ch;
     }
     return out+L'"';
@@ -11598,15 +11815,23 @@ static bool CopyText(const std::wstring& json)
     HGLOBAL buf=GlobalAlloc(GMEM_MOVEABLE,(json.size()+1)*sizeof(wchar_t));
     if(!buf)return false;
     auto data=GlobalLock(buf);
-    if(!data){GlobalFree(buf);return false;}
+    if(!data){
+        GlobalFree(buf);
+        return false;
+    }
     memcpy(data,json.c_str(),(json.size()+1)*sizeof(wchar_t));
     GlobalUnlock(buf);
-    if(!OpenClipboard(settingsWindow.load())){GlobalFree(buf);return false;}
+    if(!OpenClipboard(settingsWindow.load())){
+        GlobalFree(buf);
+        return false;
+    }
     bool ok=EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,buf);
     CloseClipboard();
     if(!ok)GlobalFree(buf);
     return ok;
 }
+// EMBERVEIL_SETTINGS_UI_END clipboard
+
 static bool CopyDraft()
 {
     std::wstring json=L"{";
@@ -11618,7 +11843,427 @@ static bool CopyDraft()
     json+=L"\r\n}";
     return CopyText(json);
 }
+// Save helper based on Explorer New Look by DanRotaru (MIT).
+class LockedTempFile {
+   public:
+    LockedTempFile() = default;
+    LockedTempFile(LockedTempFile const&) = delete;
+    LockedTempFile& operator=(LockedTempFile const&) = delete;
+    ~LockedTempFile() {
+        if (m_file != INVALID_HANDLE_VALUE) {
+            CloseHandle(m_file);
+            DeleteFileW(m_path.c_str());
+        }
+        if (m_folder != INVALID_HANDLE_VALUE) {
+            CloseHandle(m_folder);
+            RemoveDirectoryW(m_folderPath.c_str());
+        }
+    }
+
+    std::wstring const& Path() const { return m_path; }
+
+    DWORD Create(PCWSTR fileName, std::string const& bytes) {
+        WCHAR tempDir[MAX_PATH];
+        DWORD length = GetTempPathW(ARRAYSIZE(tempDir), tempDir);
+        if (!length || length >= ARRAYSIZE(tempDir))
+            return ERROR_PATH_NOT_FOUND;
+        m_folderPath = std::wstring(tempDir) + L"mawaqit-settings-" +
+                       std::to_wstring(GetCurrentProcessId()) + L"-" +
+                       std::to_wstring(GetTickCount64());
+        // A new folder: fails if anything exists under that name already.
+        if (!CreateDirectoryW(m_folderPath.c_str(), nullptr))
+            return GetLastError();
+        m_folder = CreateFileW(
+            m_folderPath.c_str(), FILE_LIST_DIRECTORY,
+            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            nullptr);
+        if (m_folder == INVALID_HANDLE_VALUE) {
+            DWORD error = GetLastError();
+            RemoveDirectoryW(m_folderPath.c_str());
+            return error;
+        }
+        if (!IsPlain(m_folder))
+            return ERROR_ACCESS_DENIED;
+
+        std::wstring path = m_folderPath + L"\\" + fileName;
+        HANDLE writer = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+                                    CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY,
+                                    nullptr);
+        if (writer == INVALID_HANDLE_VALUE)
+            return GetLastError();
+        DWORD written = 0;
+        bool ok = WriteFile(writer, bytes.data(), (DWORD)bytes.size(),
+                            &written, nullptr) &&
+                  written == bytes.size();
+        CloseHandle(writer);
+        if (!ok) {
+            DeleteFileW(path.c_str());
+            return ERROR_WRITE_FAULT;
+        }
+
+        // Fails if another process opened it for writing meanwhile.
+        m_file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                             nullptr, OPEN_EXISTING,
+                             FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (m_file == INVALID_HANDLE_VALUE) {
+            DWORD error = GetLastError();
+            DeleteFileW(path.c_str());
+            return error;
+        }
+        m_path = path;
+        if (!IsPlain(m_file))
+            return ERROR_ACCESS_DENIED;
+        // Changed before it was locked: not used.
+        std::string check(bytes.size() + 1, '\0');
+        DWORD read = 0;
+        if (!ReadFile(m_file, check.data(), (DWORD)check.size(), &read,
+                      nullptr) ||
+            read != bytes.size() || check.compare(0, read, bytes) != 0) {
+            return ERROR_INVALID_DATA;
+        }
+        return ERROR_SUCCESS;
+    }
+
+   private:
+    // Not a link to somewhere else.
+    static bool IsPlain(HANDLE handle) {
+        BY_HANDLE_FILE_INFORMATION info;
+        return GetFileInformationByHandle(handle, &info) &&
+               !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+    }
+
+    std::wstring m_folderPath;
+    std::wstring m_path;
+    HANDLE m_folder = INVALID_HANDLE_VALUE;
+    HANDLE m_file = INVALID_HANDLE_VALUE;
+};
+
+std::string ToUtf8(std::wstring const& text) {
+    if (text.empty())
+        return {};
+    int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                                   nullptr, 0, nullptr, nullptr);
+    std::string result(size, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                        result.data(), size, nullptr, nullptr);
+    return result;
+}
+
+// Runs a program (hidden) and waits for it; elevated with runas. Returns the
+// error of starting it, or sets *exitCode.
+DWORD RunAndWait(std::wstring const& file,
+                 std::wstring const& parameters,
+                 bool elevated,
+                 HWND owner,
+                 DWORD* exitCode) {
+    SHELLEXECUTEINFOW info{sizeof(info)};
+    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    info.hwnd = owner;
+    info.lpVerb = elevated ? L"runas" : L"open";
+    info.lpFile = file.c_str();
+    info.lpParameters = parameters.c_str();
+    info.nShow = SW_HIDE;
+    if (!ShellExecuteExW(&info))
+        return GetLastError();
+    *exitCode = 1;
+    if (info.hProcess) {
+        // Not waited for forever: unloading waits for this thread.
+        while (WaitForSingleObject(info.hProcess, 200) == WAIT_TIMEOUT &&
+               !g_stopping.load()) {
+        }
+        GetExitCodeProcess(info.hProcess, exitCode);
+        CloseHandle(info.hProcess);
+    }
+    return ERROR_SUCCESS;
+}
+
+
+struct WindhawkStorage {
+    std::wstring root;
+    std::wstring registryPath;
+    bool portable = false;
+};
+
+static std::wstring WindhawkRootFromEngineDll() {
+    const auto engine = GetModuleHandleW(L"windhawk.dll");
+    if (!engine) return {};
+    WCHAR path[MAX_PATH];
+    const DWORD length = GetModuleFileNameW(engine, path, ARRAYSIZE(path));
+    if (!length || length >= ARRAYSIZE(path)) return {};
+    std::wstring root(path, length);
+    for (int i = 0; i < 4; ++i) {
+        const auto slash = root.find_last_of(L'\\');
+        if (slash == root.npos) return {};
+        root.resize(slash);
+    }
+    return root;
+}
+
+static WindhawkStorage LocateWindhawkStorage(std::wstring root) {
+    if (root.empty()) return {};
+    const auto ini = root + L"\\windhawk.ini";
+    if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) return {};
+    WCHAR portable[4]{};
+    if (GetPrivateProfileStringW(L"Storage", L"Portable", L"", portable,
+                                 ARRAYSIZE(portable), ini.c_str()) != 1) return {};
+    if (portable[0] == L'1') return {std::move(root), {}, true};
+    if (portable[0] != L'0') return {};
+    WCHAR registry[MAX_PATH];
+    const DWORD count = GetPrivateProfileStringW(L"Storage", L"RegistryKey", L"",
+        registry, ARRAYSIZE(registry), ini.c_str());
+    if (!count || count >= ARRAYSIZE(registry) - 1) return {};
+    std::wstring key(registry, count);
+    if (!key.starts_with(L"HKLM\\")) return {};
+    key.erase(0, 5);
+    // This path is also used in a .reg section header.
+    if (key.empty() || key.find_first_of(L"[]\r\n") != key.npos) return {};
+    key += L"\\Engine\\Mods\\" WH_MOD_ID;
+    return {std::move(root), std::move(key), false};
+}
+
+struct WindhawkSettingValue {
+    std::wstring name;
+    std::wstring value;
+    int type;
+    bool writeToRegistry;
+};
+
+static std::vector<WindhawkSettingValue> BuildWindhawkSettings(const Values& snapshot)
+{
+    const std::lock_guard fileLock(overrideFileLock);
+    std::vector<WindhawkSettingValue> values;
+    for (const auto& page : pages) {
+        for (const auto& field : page.fields) {
+            const auto& value = snapshot.at(field.key);
+            const bool writeToRegistry = value != initial.at(field.key) ||
+                                         overrides.contains(field.key);
+            values.push_back({field.key, value, field.type, writeToRegistry});
+        }
+    }
+    return values;
+}
+
+static std::wstring WindhawkSettingsJson(const std::vector<WindhawkSettingValue>& values) {
+    std::wstring json = L"{\n";
+    for (size_t i = 0; i < values.size(); ++i) {
+        const auto& entry = values[i];
+        if (i) json += L",\n";
+        json += Quote(entry.name) + L": ";
+        if (entry.type == 1) json += entry.value == L"0" ? L"false" : L"true";
+        else if (entry.type == 2) json += std::to_wstring(wcstol(entry.value.c_str(), nullptr, 10));
+        else json += Quote(entry.value);
+    }
+    return json + L"\n}";
+}
+
+static DWORD WriteWindhawkRegistry(const WindhawkStorage& storage,
+                                    const std::vector<WindhawkSettingValue>& values, HWND owner) {
+    const auto settingsPath = storage.registryPath + L"\\Settings";
+    HKEY modKey = nullptr;
+    // Probe the process view first, then the alternate Windows registry views.
+    REGSAM view = 0;
+    LSTATUS result = ERROR_FILE_NOT_FOUND;
+    for (REGSAM candidate : {REGSAM{0}, REGSAM{KEY_WOW64_64KEY}, REGSAM{KEY_WOW64_32KEY}}) {
+        result = RegOpenKeyExW(HKEY_LOCAL_MACHINE, storage.registryPath.c_str(),
+                              0, KEY_QUERY_VALUE | candidate, &modKey);
+        if (result != ERROR_FILE_NOT_FOUND && result != ERROR_PATH_NOT_FOUND) {
+            view = candidate;
+            break;
+        }
+    }
+    if (result != ERROR_SUCCESS) {
+        Wh_Log(L"[Settings] Opening Windhawk mod registry key failed (%ld): %s",
+               result, storage.registryPath.c_str());
+        return result;
+    }
+    DWORD previous = 0;
+    DWORD length = sizeof(previous);
+    RegGetValueW(modKey, nullptr, L"SettingsChangeTime", RRF_RT_REG_DWORD,
+                 nullptr, &previous, &length);
+    RegCloseKey(modKey);
+    const DWORD changed = std::max(static_cast<DWORD>(std::time(nullptr)), previous + 1);
+    HKEY settingsKey = nullptr;
+    modKey = nullptr;
+    result = RegOpenKeyExW(HKEY_LOCAL_MACHINE, storage.registryPath.c_str(),
+                           0, KEY_SET_VALUE | KEY_CREATE_SUB_KEY | view, &modKey);
+    if (result == ERROR_SUCCESS) {
+        result = RegCreateKeyExW(modKey, L"Settings", 0, nullptr,
+                                 REG_OPTION_NON_VOLATILE, KEY_SET_VALUE,
+                                 nullptr, &settingsKey, nullptr);
+    }
+    if (result == ERROR_SUCCESS) {
+        for (const auto& entry : values) {
+            if (entry.type == 1 || entry.type == 2) {
+                const auto value = static_cast<DWORD>(wcstol(entry.value.c_str(), nullptr, 10));
+                result = RegSetValueExW(settingsKey, entry.name.c_str(), 0, REG_DWORD,
+                    reinterpret_cast<const BYTE*>(&value), sizeof(value));
+            } else {
+                result = RegSetValueExW(settingsKey, entry.name.c_str(), 0, REG_SZ,
+                    reinterpret_cast<const BYTE*>(entry.value.c_str()),
+                    static_cast<DWORD>((entry.value.size() + 1) * sizeof(wchar_t)));
+            }
+            if (result != ERROR_SUCCESS) break;
+        }
+        RegCloseKey(settingsKey);
+        if (result == ERROR_SUCCESS) {
+            result = RegSetValueExW(modKey, L"SettingsChangeTime", 0, REG_DWORD,
+                reinterpret_cast<const BYTE*>(&changed), sizeof(changed));
+        }
+    }
+    if (modKey) RegCloseKey(modKey);
+    if (result != ERROR_ACCESS_DENIED) return result;
+
+    std::wstring script = L"Windows Registry Editor Version 5.00\r\n\r\n";
+    script += L"[HKEY_LOCAL_MACHINE\\" + settingsPath + L"]\r\n";
+    constexpr wchar_t hex[] = L"0123456789abcdef";
+    const auto dword = [&](DWORD value) {
+        std::wstring formatted = L"dword:";
+        for (int shift = 28; shift >= 0; shift -= 4)
+            formatted += hex[(value >> shift) & 15];
+        return formatted;
+    };
+    for (const auto& entry : values) {
+        script += L"\"" + entry.name + L"\"=";
+        if (entry.type == 1 || entry.type == 2) {
+            script += dword(static_cast<DWORD>(wcstol(entry.value.c_str(), nullptr, 10)));
+        } else {
+            // UTF-16 bytes keep user paths and any special characters literal.
+            script += L"hex(1):";
+            const auto* bytes = reinterpret_cast<const BYTE*>(entry.value.c_str());
+            const size_t count = (entry.value.size() + 1) * sizeof(wchar_t);
+            for (size_t i = 0; i < count; ++i) {
+                if (i) script += L',';
+                if (i && i % 24 == 0) script += L"\\\r\n  ";
+                script += hex[bytes[i] >> 4];
+                script += hex[bytes[i] & 15];
+            }
+        }
+        script += L"\r\n";
+    }
+    script += L"\r\n[HKEY_LOCAL_MACHINE\\" + storage.registryPath + L"]\r\n";
+    script += L"\"SettingsChangeTime\"=" + dword(changed) + L"\r\n";
+    std::string bytes = "\xFF\xFE";
+    bytes.append(reinterpret_cast<const char*>(script.data()), script.size() * sizeof(wchar_t));
+    LockedTempFile file;
+    DWORD error = file.Create(L"settings.reg", bytes);
+    if (error != ERROR_SUCCESS) return error;
+    WCHAR systemDir[MAX_PATH];
+    const UINT size = GetSystemDirectoryW(systemDir, ARRAYSIZE(systemDir));
+    if (!size || size >= ARRAYSIZE(systemDir)) return ERROR_PATH_NOT_FOUND;
+    DWORD exitCode = 1;
+    std::wstring params = L"import \"" + file.Path() + L"\"";
+    if (view == KEY_WOW64_64KEY) params += L" /reg:64";
+    if (view == KEY_WOW64_32KEY) params += L" /reg:32";
+    if (owner) SetForegroundWindow(owner);
+    error = RunAndWait(std::wstring(systemDir, size) + L"\\reg.exe",
+                       params, true, owner, &exitCode);
+    return error != ERROR_SUCCESS ? error : exitCode == 0 ? ERROR_SUCCESS : ERROR_WRITE_FAULT;
+}
+
+static bool WriteSettingsToWindhawk(const std::vector<WindhawkSettingValue>& values,
+                                    HWND owner, std::wstring& error) {
+    const auto root = WindhawkRootFromEngineDll();
+    const auto cli = root.empty() ? std::wstring{} : root + L"\\windhawk-cli.exe";
+    const auto attrs = cli.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(cli.c_str());
+    DWORD result;
+    std::vector<WindhawkSettingValue> registryValues;
+    const auto* writtenValues = &values;
+    if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        LockedTempFile file;
+        result = file.Create(L"settings.json", ToUtf8(WindhawkSettingsJson(values)));
+        if (result == ERROR_SUCCESS) {
+            const auto params = std::wstring(L"mod settings write \"" WH_MOD_ID L"\" \"") +
+                file.Path() + L"\"";
+            DWORD exitCode = 1;
+            result = RunAndWait(cli, params, false, owner, &exitCode);
+            if (result == ERROR_SUCCESS && (exitCode == 11 || exitCode == 12))
+                result = RunAndWait(cli, params, true, owner, &exitCode);
+            if (result == ERROR_SUCCESS && exitCode != 0)
+                result = ERROR_WRITE_FAULT;
+        }
+    } else {
+        const auto storage = LocateWindhawkStorage(root);
+        if (storage.root.empty()) {
+            error = localization::Text(L"Could not locate Windhawk settings.");
+            return false;
+        }
+        if (storage.portable) {
+            error = localization::Text(L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.");
+            return false;
+        }
+        // Preserve unrelated Windhawk edits while the registry save awaits approval.
+        for (const auto& entry : values) {
+            if (entry.writeToRegistry) registryValues.push_back(entry);
+        }
+        if (registryValues.empty()) return true;
+
+        writtenValues = &registryValues;
+        result = WriteWindhawkRegistry(storage, registryValues, owner);
+    }
+    if (result != ERROR_SUCCESS) {
+        error = result == ERROR_CANCELLED
+            ? localization::Text(L"Save canceled. Your unsaved changes are still active.")
+            : localization::Text(L"Could not save to Windhawk.") + L" (" + std::to_wstring(result) + L")";
+        return false;
+    }
+    // Verify only the settings this save wrote.
+    for (const auto& entry : *writtenValues) {
+        if (entry.type == 1 || entry.type == 2) {
+            if (Wh_GetIntSetting(entry.name.c_str()) == wcstol(entry.value.c_str(), nullptr, 10)) continue;
+        } else if (ReadWindhawkValue(entry.name.c_str()) == entry.value) {
+            continue;
+        }
+        error = localization::Text(L"Could not verify the saved settings in Windhawk.");
+        return false;
+    }
+    return true;
+}
+
+// The Settings thread owns this state. The worker receives a frozen draft
+// and reports back without accessing XAML controls.
+struct SettingsSave {
+    HWND window{};
+    Values snapshot;
+    std::vector<WindhawkSettingValue> values;
+    std::wstring error;
+    bool saved = false;
+};
+static SettingsSave pendingSave;
+static HANDLE saveThread{};
+
+static DWORD WINAPI SaveSettingsWorker(void*)
+{
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    try {
+        pendingSave.saved = WriteSettingsToWindhawk(
+            pendingSave.values, pendingSave.window, pendingSave.error);
+        if (pendingSave.saved) {
+            if (!ClearSavedOverrides()) {
+                pendingSave.error = localization::Text(
+                    L"Saved to Windhawk, but old local overrides could not be cleared.");
+            }
+            g_settingsPending.store(true, std::memory_order_release);
+        }
+    } catch (...) {
+        LogException(L"Saving Mawaqit settings to Windhawk");
+        pendingSave.error = localization::Text(L"Could not save to Windhawk.");
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    if (!g_stopping.load()) PostMessageW(pendingSave.window, saveDraftCompleted, 0, 0);
+    return 0;
+}
+
+static void JoinSettingsSave()
+{
+    if (!saveThread) return;
+    WaitForSingleObject(saveThread, INFINITE);
+    CloseHandle(saveThread);
+    saveThread = nullptr;
+}
+
 namespace wma = wuxm::Animation;
+// EMBERVEIL_SETTINGS_UI_BEGIN motion
 static bool MotionOn()
 {
     BOOL enabled=TRUE;
@@ -11628,10 +12273,40 @@ static wuxm::SolidColorBrush AccentBrush()
 {
     return s_light?Brush(255,87,68,151):Brush(255,170,151,234);
 }
-static void StyleButton(const wuxc::Button& button)
+static void StyleButton(const wuxc::Button& button,bool pressScale=false)
 {
     button.CornerRadius({5,5,5,5});
     button.Background(s_light?Brush(255,246,246,246):Brush(255,54,54,54));
+    button.UseSystemFocusVisuals(true);
+    HIGHCONTRASTW hc{sizeof(hc)};
+    const bool highContrast=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0)&&(hc.dwFlags&HCF_HIGHCONTRASTON);
+    if(!highContrast)button.Foreground(s_light?Brush(255,27,27,27):Brush(255,245,245,245));
+    std::wstring templateText=LR"(
+<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
+  <Grid x:Name="Root" Background="Transparent" RenderTransformOrigin="0.5,0.5">
+    <Grid.RenderTransform><ScaleTransform x:Name="PressScale" ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="CommonStates">
+        <VisualState x:Name="Normal"/>
+        <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Feedback.Opacity" Value="0.08"/></VisualState.Setters></VisualState>
+        <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Feedback.Opacity" Value="0.15"/>@PRESS_SCALE@</VisualState.Setters></VisualState>
+        <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Root.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
+    <Border Background="{TemplateBinding Background}" CornerRadius="5"/>
+    <Border x:Name="Feedback" Background="@FEEDBACK@" CornerRadius="5" Opacity="0" IsHitTestVisible="False"/>
+    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center"/>
+  </Grid>
+</ControlTemplate>)";
+    const auto feedback=templateText.find(L"@FEEDBACK@");
+    templateText.replace(feedback,wcslen(L"@FEEDBACK@"),highContrast?L"{ThemeResource SystemControlForegroundBaseHighBrush}":s_light?L"Black":L"White");
+    const auto pos=templateText.find(L"@PRESS_SCALE@");
+    BOOL motion=TRUE;
+    const bool animate=pressScale&&(!SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&motion,0)||motion);
+    templateText.replace(pos,wcslen(L"@PRESS_SCALE@"),animate?
+        L"<Setter Target=\"PressScale.ScaleX\" Value=\"0.98\"/><Setter Target=\"PressScale.ScaleY\" Value=\"0.98\"/>":L"");
+    try {button.Template(wux::Markup::XamlReader::Load(templateText).as<wuxc::ControlTemplate>());}
+    catch(...){Wh_Log(L"[EmberveilSettingsUI] Button template unavailable; using host fallback.");}
 }
 static void AddMotion(const wma::Storyboard& story,const wux::DependencyObject& target,
                       PCWSTR property,double from,double middle,double to,int first,int total)
@@ -11670,6 +12345,234 @@ static wma::TransitionCollection EntranceTransitions(double fromY) {
     transitions.Append(entrance);
     return transitions;
 }
+// EMBERVEIL_SETTINGS_UI_END motion
+
+// EMBERVEIL_SETTINGS_UI_BEGIN controls
+// Host-independent templates for ordinary controls. These use the same
+// Windows.UI.Xaml controls, but no host-provided default control template.
+static wuxc::ControlTemplate EmberveilTemplate(std::wstring xaml) {
+    const auto replace=[&](std::wstring_view key,PCWSTR value){
+        size_t at=0;
+        while((at=xaml.find(key,at))!=xaml.npos){
+            xaml.replace(at,key.size(),value);
+            at+=wcslen(value);
+        }
+    };
+    HIGHCONTRASTW high{sizeof(high)};
+    const bool hc=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(high),&high,0)&&(high.dwFlags&HCF_HIGHCONTRASTON);
+    const auto systemHex=[](int index){
+        const COLORREF c=GetSysColor(index);
+        wchar_t value[10]{};
+        swprintf_s(value,L"#%02X%02X%02X",GetRValue(c),GetGValue(c),GetBValue(c));
+        return std::wstring(value);
+    };
+    const auto color=[&](std::wstring_view token,PCWSTR light,PCWSTR dark,int system){
+        const auto val=hc?systemHex(system):std::wstring(s_light?light:dark);
+        replace(token,val.c_str());
+    };
+    color(L"@FIELD@",L"#FFFFFF",L"#363636",COLOR_WINDOW);
+    color(L"@HOVER@",L"#F5F5F5",L"#414141",COLOR_BTNFACE);
+    color(L"@PRESSED@",L"#EAEAEA",L"#454545",COLOR_BTNFACE);
+    color(L"@TEXT@",L"#1B1B1B",L"#F5F5F5",COLOR_WINDOWTEXT);
+    color(L"@MUTED@",L"#666666",L"#B7B7B7",COLOR_GRAYTEXT);
+    color(L"@EDGE@",L"#D2D2D2",L"#515151",COLOR_WINDOWTEXT);
+    color(L"@ACCENT@",L"#6857A1",L"#8D80BA",COLOR_HIGHLIGHT);
+    color(L"@ACCENTTEXT@",L"#FFFFFF",L"#FFFFFF",COLOR_HIGHLIGHTTEXT);
+    color(L"@TRACK@",L"#BDBDBD",L"#A0A0A0",COLOR_GRAYTEXT);
+    color(L"@THUMB@",L"#E5E5E5",L"#525252",COLOR_BTNFACE);
+    color(L"@OFF@",L"#FFFFFF",L"#282828",COLOR_WINDOW);
+    replace(L"@DURATION@",MotionOn()?L"0:0:0.12":L"0:0:0");
+    try {return wux::Markup::XamlReader::Load(xaml).as<wuxc::ControlTemplate>();}
+    catch(const winrt::hresult_error& e){
+        Wh_Log(L"[EmberveilSettingsUI] Control template unavailable: %ls",e.message().c_str());
+        return nullptr;
+    }
+    catch(...){
+        Wh_Log(L"[EmberveilSettingsUI] Control template unavailable.");
+        return nullptr;
+    }
+}
+static void StyleSettingsInput(const wuxc::TextBox& box) {
+    box.MinHeight(32);
+    box.Padding({10,4,10,4});
+    if(auto controlTemplate=EmberveilTemplate(LR"(
+<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TextBox">
+  <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="CommonStates">
+        <VisualState x:Name="Normal"/>
+        <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Frame.Background" Value="@HOVER@"/></VisualState.Setters></VisualState>
+        <VisualState x:Name="Focused"><VisualState.Setters><Setter Target="Underline.Background" Value="@ACCENT@"/><Setter Target="Underline.Height" Value="2"/></VisualState.Setters></VisualState>
+        <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Root.Opacity" Value="0.45"/></VisualState.Setters></VisualState>
+      </VisualStateGroup>
+      <VisualStateGroup x:Name="ButtonStates">
+        <VisualState x:Name="ButtonVisible"><VisualState.Setters><Setter Target="DeleteButton.Visibility" Value="Visible"/></VisualState.Setters></VisualState>
+        <VisualState x:Name="ButtonCollapsed"/>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
+    <Border x:Name="Frame" Background="@FIELD@" CornerRadius="5" BorderBrush="@EDGE@" BorderThickness="0,0,0,1"/>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <ScrollViewer x:Name="ContentElement" Margin="{TemplateBinding Padding}" IsTabStop="False" ZoomMode="Disabled" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Hidden" />
+      <ContentControl x:Name="PlaceholderTextContentPresenter" Grid.ColumnSpan="2" Content="{TemplateBinding PlaceholderText}" Foreground="@MUTED@" Margin="{TemplateBinding Padding}" VerticalContentAlignment="Center" IsHitTestVisible="False" IsTabStop="False"/>
+      <Button x:Name="DeleteButton" Grid.Column="1" Content="&#xE8BB;" FontFamily="Segoe Fluent Icons" FontSize="12" Padding="5,0" Margin="0,2,3,2" Background="Transparent" BorderThickness="0" IsTabStop="False" Visibility="Collapsed"/>
+    </Grid>
+    <Border x:Name="Underline" Height="1" Background="@EDGE@" VerticalAlignment="Bottom" Margin="3,0,3,0" IsHitTestVisible="False"/>
+  </Grid>
+</ControlTemplate>)"))box.Template(controlTemplate);
+    HIGHCONTRASTW hc{sizeof(hc)};
+    if(!(SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0)&&(hc.dwFlags&HCF_HIGHCONTRASTON))){
+        box.Foreground(s_light?Brush(255,27,27,27):Brush(255,245,245,245));
+        box.SelectionHighlightColor(AccentBrush());
+    }
+}
+static void StyleSettingsDescription(const wuxc::TextBlock& text) {
+    text.FontSize(12);
+    text.Opacity(0.75);
+}
+static bool StyleSettingsToggle(const wuxc::Primitives::ToggleButton& toggle,bool compact=false) {
+    toggle.Width(40);
+    toggle.Height(20);
+    toggle.MinWidth(0);
+    toggle.MinHeight(0);
+    toggle.Margin(compact?wux::Thickness{0,0,0,0}:wux::Thickness{0,0,12,0});
+    toggle.Padding({0,0,0,0});
+    toggle.HorizontalAlignment(wux::HorizontalAlignment::Right);
+    toggle.UseSystemFocusVisuals(true);
+    if(auto controlTemplate=EmberveilTemplate(LR"(
+<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="ToggleButton">
+  <Grid x:Name="Root" Width="40" Height="20" Background="Transparent">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="CommonStates">
+        <VisualState x:Name="Normal"/>
+        <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Feedback.Opacity" Value="0.10"/></VisualState.Setters></VisualState>
+        <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Feedback.Opacity" Value="0.20"/></VisualState.Setters></VisualState>
+        <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Root.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+      </VisualStateGroup>
+      <VisualStateGroup x:Name="EmberveilToggleStates">
+        <VisualState x:Name="EmberveilOff">
+          <Storyboard><DoubleAnimation Storyboard.TargetName="KnobMove" Storyboard.TargetProperty="X" To="0" Duration="@DURATION@"/></Storyboard>
+          <VisualState.Setters><Setter Target="Track.Background" Value="@OFF@"/><Setter Target="Track.BorderBrush" Value="@MUTED@"/><Setter Target="Knob.Fill" Value="@MUTED@"/></VisualState.Setters>
+        </VisualState>
+        <VisualState x:Name="EmberveilOn">
+          <Storyboard><DoubleAnimation Storyboard.TargetName="KnobMove" Storyboard.TargetProperty="X" To="20" Duration="@DURATION@"/></Storyboard>
+          <VisualState.Setters><Setter Target="Track.Background" Value="@ACCENT@"/><Setter Target="Track.BorderBrush" Value="@ACCENT@"/><Setter Target="Knob.Fill" Value="@ACCENTTEXT@"/></VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
+    <Border x:Name="Track" CornerRadius="10" Background="@OFF@" BorderBrush="@MUTED@" BorderThickness="1"/>
+    <Border x:Name="Feedback" CornerRadius="10" Background="@TEXT@" Opacity="0" IsHitTestVisible="False"/>
+    <Ellipse x:Name="Knob" Fill="@MUTED@" Width="12" Height="12" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False">
+      <Ellipse.RenderTransform><TranslateTransform x:Name="KnobMove"/></Ellipse.RenderTransform>
+    </Ellipse>
+  </Grid>
+</ControlTemplate>)")){
+        toggle.Template(controlTemplate);
+        // Host ToggleButton state names differ: drive our own visual group
+        // directly from the actual IsChecked value, not implicit host states.
+        const auto sync=[](const wuxc::Primitives::ToggleButton& button,bool animate){
+            const auto checked=button.IsChecked();
+            wux::VisualStateManager::GoToState(
+                button,checked&&checked.Value()?L"EmberveilOn":L"EmberveilOff",animate);
+        };
+        toggle.Loaded([sync](auto const& sender,auto const&){
+            sync(sender.template as<wuxc::Primitives::ToggleButton>(),false);
+        });
+        toggle.Checked([sync](auto const& sender,auto const&){
+            sync(sender.template as<wuxc::Primitives::ToggleButton>(),true);
+        });
+        toggle.Unchecked([sync](auto const& sender,auto const&){
+            sync(sender.template as<wuxc::Primitives::ToggleButton>(),true);
+        });
+        return true;
+    }
+    toggle.Width(60);
+    toggle.Height(32);
+    return false;
+}
+static void StyleSettingsSlider(const wuxc::Slider& slider,double minimum,double maximum,
+                                double step=1,double large=10) {
+    slider.Maximum(maximum);
+    slider.Minimum(minimum);
+    slider.StepFrequency(step);
+    slider.SmallChange(step);
+    slider.LargeChange(large);
+    slider.IsThumbToolTipEnabled(false);
+    slider.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+    slider.VerticalAlignment(wux::VerticalAlignment::Center);
+    slider.UseSystemFocusVisuals(true);
+    if(auto controlTemplate=EmberveilTemplate(LR"(
+<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Slider">
+  <Grid x:Name="SliderContainer" Background="Transparent" Height="32">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="CommonStates">
+        <VisualState x:Name="Normal"/>
+        <VisualState x:Name="PointerOver"/>
+        <VisualState x:Name="Pressed"/>
+        <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="SliderContainer.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+      </VisualStateGroup>
+      <VisualStateGroup x:Name="FocusStates"><VisualState x:Name="Focused"/><VisualState x:Name="Unfocused"/><VisualState x:Name="PointerFocused"/></VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
+    <Grid x:Name="HorizontalTemplate" Background="Transparent" VerticalAlignment="Center" Height="32">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Rectangle x:Name="HorizontalTrackRect" Grid.ColumnSpan="3" Fill="@TRACK@" Height="4" RadiusX="2" RadiusY="2" VerticalAlignment="Center"/>
+      <Rectangle x:Name="HorizontalDecreaseRect" Grid.Column="0" Fill="@ACCENT@" Height="4" RadiusX="2" RadiusY="2" VerticalAlignment="Center"/>
+      <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="20" Height="20" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+        <Thumb.Template>
+          <ControlTemplate TargetType="Thumb">
+            <Grid Background="Transparent">
+              <Ellipse Width="20" Height="20" Fill="@THUMB@" Stroke="@EDGE@" StrokeThickness="1"/>
+              <Ellipse Width="10" Height="10" Fill="@ACCENT@"/>
+            </Grid>
+          </ControlTemplate>
+        </Thumb.Template>
+      </Thumb>
+    </Grid>
+  </Grid>
+</ControlTemplate>)"))slider.Template(controlTemplate);
+}
+static void StyleSettingsFooterButton(const wuxc::Button& button,bool primary) {
+    StyleButton(button);
+    button.MinHeight(34);
+    if(primary){
+        button.Background(Brush(255,92,80,150));
+        button.Foreground(Brush(255,255,255,255));
+    }
+}
+static wuxc::ControlTemplate SidebarButtonTemplate() {
+    return wux::Markup::XamlReader::Load(LR"(
+<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 TargetType="Button">
+    <Grid Background="Transparent">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="CommonStates">
+                <VisualState x:Name="Normal"/>
+                <VisualState x:Name="PointerOver">
+                    <VisualState.Setters>
+                        <Setter Target="Feedback.Opacity" Value="0.07"/>
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pressed">
+                    <VisualState.Setters>
+                        <Setter Target="Feedback.Opacity" Value="0.14"/>
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Disabled"/>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <Border Background="{TemplateBinding Background}" CornerRadius="5"/>
+        <Border x:Name="Feedback" Background="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                CornerRadius="5" Opacity="0" IsHitTestVisible="False"/>
+        <ContentPresenter Content="{TemplateBinding Content}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Padding="{TemplateBinding Padding}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          VerticalContentAlignment="Center"/>
+    </Grid>
+</ControlTemplate>)").as<wuxc::ControlTemplate>();
+}
+// EMBERVEIL_SETTINGS_UI_END controls
 
 static std::wstring DisplayTheme(std::wstring theme)
 {
@@ -11690,9 +12593,12 @@ static wuxc::StackPanel ThemeSwatches(const std::wstring& theme)
     strip.VerticalAlignment(wux::VerticalAlignment::Center);
     for(auto color:{p.background,p.foreground,p.countdown,p.separator}){
         wuxc::Border dot;
-        dot.Width(10);dot.Height(10);dot.CornerRadius({3,3,3,3});
+        dot.Width(10);
+        dot.Height(10);
+        dot.CornerRadius({3,3,3,3});
         dot.Background(wuxm::SolidColorBrush(color));
-        dot.BorderThickness({1,1,1,1});dot.BorderBrush(Brush(80,125,125,125));
+        dot.BorderThickness({1,1,1,1});
+        dot.BorderBrush(Brush(80,125,125,125));
         strip.Children().Append(dot);
     }
     return strip;
@@ -11702,7 +12608,9 @@ static std::wstring InheritedColor(std::wstring_view key)
     const auto theme=DisplayTheme(draft.at(L"General.Theme"));
     const auto p=SettingsPillPalette(theme);
     const auto q=PopupThemeBase(theme,false);
-    auto toRef=[](auto c){return RGB(c.R,c.G,c.B);};
+    auto toRef=[](auto c){
+        return RGB(c.R,c.G,c.B);
+    };
     ExtendedThemeColors extended{};
     const bool ext=TryExtendedThemeColors(theme,extended);
     COLORREF c{};
@@ -11742,6 +12650,17 @@ static wuxc::Viewbox PrayerStylePreview(std::wstring_view style)
     return preview;
 }
 
+// Emberveil adapter: dropdown decorations and same-selection policy.
+static constexpr bool kEmberveilReapplySameSelection = false;
+static wux::UIElement EmberveilDropdownPreview(const std::vector<std::wstring>& themes,
+                                               const std::vector<std::wstring>& iconStyles,int index){
+    if(index<0)return nullptr;
+    if(static_cast<size_t>(index)<themes.size())return ThemeSwatches(themes[index]);
+    if(static_cast<size_t>(index)<iconStyles.size())return PrayerStylePreview(iconStyles[index]);
+    return nullptr;
+}
+
+// EMBERVEIL_SETTINGS_UI_BEGIN dropdown
 struct DropdownState {
     std::vector<std::wstring> labels, themes, iconStyles;
     int sel = 0;
@@ -11755,7 +12674,7 @@ static wuxc::Button MakeDropdown(std::vector<std::wstring> labels, int sel, std:
     using winrt::hstring;
     auto st = std::make_shared<DropdownState>();
     if(!labelsAreDisplayText)
-        for(auto& label:labels)label=localization::Text(label);
+        for(auto& label:labels)label=EmberveilTranslateLabel(label);
     st->labels = std::move(labels);
     st->themes = std::move(themes);
     st->iconStyles = std::move(iconStyles);
@@ -11787,14 +12706,13 @@ static wuxc::Button MakeDropdown(std::vector<std::wstring> labels, int sel, std:
     st->current=wuxc::StackPanel();
     st->current.Orientation(wuxc::Orientation::Horizontal);
     st->current.Spacing(8);
-    if(!st->themes.empty())st->current.Children().Append(ThemeSwatches(st->themes[st->sel]));
-    else if(!st->iconStyles.empty())st->current.Children().Append(PrayerStylePreview(st->iconStyles[st->sel]));
+    if(auto preview=EmberveilDropdownPreview(st->themes,st->iconStyles,st->sel))st->current.Children().Append(preview);
     st->current.Children().Append(text);
     content.Children().Append(st->current);
     content.Children().Append(chevron);
 
     wuxc::Button btn;
-    StyleButton(btn);
+    StyleButton(btn,true);
     btn.Content(content);
     btn.Padding(wux::Thickness{ 11, 5, 10, 6 });
     btn.MinWidth(120);
@@ -11848,13 +12766,13 @@ static wuxc::Button MakeDropdown(std::vector<std::wstring> labels, int sel, std:
             wuxc::StackPanel choice;
             choice.Orientation(wuxc::Orientation::Horizontal);
             choice.Spacing(8);
-            if(!st->themes.empty())choice.Children().Append(ThemeSwatches(st->themes[i]));
-            else if(!st->iconStyles.empty())choice.Children().Append(PrayerStylePreview(st->iconStyles[i]));
+            if(auto preview=EmberveilDropdownPreview(st->themes,st->iconStyles,i))choice.Children().Append(preview);
             choice.Children().Append(label);
             wuxc::Grid::SetColumn(choice,1);
             line.Children().Append(choice);
 
             wuxc::Button item;
+            StyleButton(item);
             item.Content(line);
             item.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
             item.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
@@ -11864,11 +12782,15 @@ static wuxc::Button MakeDropdown(std::vector<std::wstring> labels, int sel, std:
             item.Background(current ? (s_light ? Brush(12, 0, 0, 0) : Brush(16, 255, 255, 255)) : Brush(0, 0, 0, 0));
             item.Click([st, weakFly, i](auto const&, auto const&) {
                 if (auto f = weakFly.get()) f.Hide();
-                if (i == st->sel) return;
+                if (i == st->sel) {
+                    if (kEmberveilReapplySameSelection && st->onPick) st->onPick(i);
+                    return;
+                }
                 st->sel = i;
                 st->text.Text(hstring{ st->labels[i] });
-                if(!st->themes.empty()) {st->current.Children().RemoveAt(0);st->current.Children().InsertAt(0,ThemeSwatches(st->themes[i]));}
-                else if(!st->iconStyles.empty()) {st->current.Children().RemoveAt(0);st->current.Children().InsertAt(0,PrayerStylePreview(st->iconStyles[i]));}
+                if(st->current.Children().Size()>1)st->current.Children().RemoveAt(0);
+                if(auto preview=EmberveilDropdownPreview(st->themes,st->iconStyles,i))
+                    st->current.Children().InsertAt(0,preview);
                 if (st->onPick) st->onPick(i);
             });
             list.Children().Append(item);
@@ -11889,22 +12811,23 @@ static wuxc::Button MakeDropdown(std::vector<std::wstring> labels, int sel, std:
                 list.Children().GetAt(st->sel).as<wuxc::Button>().Focus(wux::FocusState::Programmatic);
         } catch (...) { LogException(L"Focusing settings dropdown"); }
     });
-    fly.Closed([turn](auto const&, auto const&) { turn.Angle(0.0); });
+    fly.Closed([turn](auto const&, auto const&) {
+        turn.Angle(0.0);
+    });
     btn.Click([fly, weakBtn](auto const&, auto const&) {
         if (auto b = weakBtn.get()) fly.ShowAt(b);
     });
     return btn;
 }
+// EMBERVEIL_SETTINGS_UI_END dropdown
 
-static bool OpenTranslationDraft(bool requestLanguage)
+static bool OpenTranslationDraft()
 {
-    constexpr PCWSTR requestUrl=L"https://github.com/hheitlager/windhawk-mawaqit/issues/new?title=%5BLanguage%20request%5D%20"
-        L"&body=Requested%20language%3A%20%0ALocale%20code%20%28if%20known%29%3A%20%0A";
     constexpr PCWSTR url=L"https://github.com/hheitlager/windhawk-mawaqit/issues/new?title=%5BTranslation%5D%20"
-        L"&body=Language%3A%20%0ALocale%20code%3A%20%0A%0ACurrent%20wording%3A%20%0ASuggested%20wording%3A%20%0A%0A"
-        L"For%20a%20new%20translation%2C%20you%20can%20attach%20a%20JSON%20file%20or%20link%20a%20pull%20request.%0A";
+        L"&body=Language%3A%20%0ALocale%20code%3A%20%0A%0AAttach%20your%20language%20pack%20JSON%20here%20"
+        L"or%20in%20the%20first%20comment.%20A%20link%20to%20a%20pull%20request%20also%20works.%0A";
     return reinterpret_cast<INT_PTR>(ShellExecuteW(settingsWindow.load(), L"open",
-        requestLanguage ? requestUrl : url, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+        url, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
 static bool OpenIssue(bool bug)
@@ -11917,30 +12840,97 @@ static bool OpenIssue(bool bug)
 
 static bool CopyDiagnostics()
 {
-    // Build an allowlisted summary. Do not copy the settings JSON or log data.
-    std::wstring text=L"Mawaqit: 0.9.0\r\n";
+    // Allowlisted snapshot only: no settings export, identifiers, paths or logs.
+#ifdef WH_MOD_VERSION
+    std::wstring text = L"Mawaqit: " + std::wstring(WH_MOD_VERSION) + L"\r\n";
+#else
+    std::wstring text = L"Mawaqit: 0.9.2\r\n";
+#endif
     OSVERSIONINFOW version{};
-    version.dwOSVersionInfoSize=sizeof(version);
-    if(auto module=GetModuleHandleW(L"ntdll.dll")){
-        using GetVersion=LONG(WINAPI*)(OSVERSIONINFOW*);
-        if(auto getVersion=reinterpret_cast<GetVersion>(GetProcAddress(module,"RtlGetVersion"));
-           getVersion&&getVersion(&version)==0){
-            text+=L"Windows: "+std::to_wstring(version.dwMajorVersion)+L"."+
-                  std::to_wstring(version.dwMinorVersion)+L" (build "+
-                  std::to_wstring(version.dwBuildNumber)+L")\r\n";
-        }else text+=L"Windows build: unavailable\r\n";
+    version.dwOSVersionInfoSize = sizeof(version);
+    using GetVersion = LONG(WINAPI*)(OSVERSIONINFOW*);
+    const auto module = GetModuleHandleW(L"ntdll.dll");
+    const auto getVersion = module
+        ? reinterpret_cast<GetVersion>(GetProcAddress(module, "RtlGetVersion")) : nullptr;
+    if (getVersion && getVersion(&version) == 0)
+    {
+        text += L"Windows build: " + std::to_wstring(version.dwBuildNumber);
+        DWORD revision = 0, bytes = sizeof(revision);
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
+                         L"UBR", RRF_RT_REG_DWORD, nullptr, &revision, &bytes) == ERROR_SUCCESS)
+            text += L"." + std::to_wstring(revision);
+        text += L"\r\n";
     }
-    const auto position=Find(L"General.Position");
-    if(position){
-        std::wstring value;
-        if(!Read(position->key,value))value=Base(*position);
-        for(const auto& option:position->options){
-            if(value==option.value){
-                text+=L"Taskbar placement: "+std::wstring(option.label)+L"\r\n";
-                break;
+    else
+        text += L"Windows build: unavailable\r\n";
+
+    std::wstring snapshot;
+    const HWND primary = taskwin::FindCurrentProcessTaskbarWnd();
+    const bool captured = primary && folder_menus_dispatch::RunFromWindowThread(
+        primary, [](void* data) {
+            auto& out = *static_cast<std::wstring*>(data);
+            auto add = [&](PCWSTR label, const std::wstring& value) {
+                out += std::wstring(label) + L": " + value + L"\r\n";
+            };
+            constexpr PCWSTR languages[] = {L"ar", L"de", L"fr", L"nl", L"tr"};
+            const int locale = localization::active.load();
+            add(L"Display language", locale >= 0 && locale < 5 ? languages[locale] : L"en");
+            AcquireSRWLockShared(&valuesLock);
+            const bool preview = liveVisible && !liveOverrides.empty();
+            ReleaseSRWLockShared(&valuesLock);
+            add(L"Settings", g_settingsPending.load() ? L"update pending; values below are currently applied"
+                                                       : preview ? L"live preview" : L"saved");
+            add(L"Taskbar placement", g_position);
+            add(L"Pill width mode", g_width == 0 ? L"auto" : L"fixed");
+            add(L"Pill font", std::to_wstring(g_fontSize) + L" DIP, weight " +
+                             std::to_wstring(g_pillFontWeight));
+            add(L"Pill countdown", !g_showCountdown ? L"hidden"
+                : g_prayerStatus == PrayerStatus::Passed ? L"Time passed"
+                : g_prayerStatus == PrayerStatus::Now ? L"Now"
+                : g_countdownSeconds >= 0 ? L"countdown" : L"unavailable");
+            add(L"Calculated pill width", std::to_wstring(std::lround(EffectivePillWidth())) + L" DIP");
+            add(L"Popup material", PopupMaterial());
+            add(L"Prayer notifications", g_prayerNotifications ? L"enabled" : L"disabled");
+            SYSTEMTIME now{};
+            GetLocalTime(&now);
+            add(L"Schedule data", g_today.empty() ? L"unavailable" :
+                g_scheduleCalendarDay == CalendarDay(now) ? L"loaded for today" : L"loaded for another day");
+
+            unsigned secondary = 0;
+            for (const auto& bar : mawaqit_monitor_discovery::EnumerateTaskbars())
+            {
+                std::wstring label = bar.primaryTaskbar ? L"Primary taskbar" :
+                    L"Secondary taskbar " + std::to_wstring(++secondary);
+                const UINT dpi = GetDpiForWindow(bar.hwnd);
+                RECT bounds{};
+                MONITORINFO monitor{sizeof(monitor)};
+                PCWSTR edge = L"unknown edge";
+                if (GetWindowRect(bar.hwnd, &bounds) && GetMonitorInfoW(bar.monitor, &monitor))
+                {
+                    if (bounds.right - bounds.left >= bounds.bottom - bounds.top)
+                        edge = (bounds.top - monitor.rcMonitor.top <= monitor.rcMonitor.bottom - bounds.bottom)
+                            ? L"top" : L"bottom";
+                    else
+                        edge = (bounds.left - monitor.rcMonitor.left <= monitor.rcMonitor.right - bounds.right)
+                            ? L"left" : L"right";
+                }
+                std::wstring details = edge;
+                details += dpi ? L", " + std::to_wstring(dpi) + L" DPI" : L", DPI unavailable";
+                Grid pill{nullptr};
+                if (GetWindowThreadProcessId(bar.hwnd, nullptr) == GetCurrentThreadId())
+                {
+                    if (bar.primaryTaskbar) pill = g_pill;
+                    else for (const auto& instance : g_secondaryClocks)
+                        if (instance.taskbar == bar.hwnd) { pill = instance.pill.get(); break; }
+                }
+                if (pill && pill.Visibility() == Visibility::Visible && pill.ActualWidth() > 0)
+                    details += L", actual pill width " + std::to_wstring(std::lround(pill.ActualWidth())) + L" DIP";
+                else
+                    details += L", actual pill width unavailable";
+                add(label.c_str(), details);
             }
-        }
-    }
+        }, &snapshot, L"Windhawk_Mawaqit_TaskbarDispatch", 1000);
+    text += captured ? snapshot : L"Live taskbar diagnostics: unavailable\r\n";
     return CopyText(text);
 }
 
@@ -11959,78 +12949,124 @@ static PCWSTR SettingHelp(std::wstring_view key)
     return nullptr;
 }
 
+// Product adapter selects content and callbacks, not control appearance.
+// EMBERVEIL_SETTINGS_UI_BEGIN settings_view
 struct SettingsView {
-    wuxc::StackPanel page;
-    wuxc::ScrollViewer scroll;
-    wuxc::StackPanel nav;
-    wuxm::CompositeTransform marker;
-    wma::Storyboard markerAnimation{nullptr}, pageFade{nullptr};
-    int selected=-1, pending=-1;
 
-    void SelectPage(int index)
-    {
-        if(index==selected)return;
-        const int old=selected;
-        selected=pending=index;
-        for(uint32_t i=0;i<nav.Children().Size();++i)
-            nav.Children().GetAt(i).as<wuxc::Button>().Background(
-                static_cast<int>(i)==index?(s_light?Brush(18,0,0,0):Brush(22,255,255,255)):Brush(0,0,0,0));
-        if(markerAnimation){markerAnimation.Stop();markerAnimation=nullptr;}
-        const double from=old*40.0+12.0, to=index*40.0+12.0;
-        marker.TranslateY(to);
-        marker.ScaleY(1);
-        if(old>=0&&MotionOn()){
-            markerAnimation=wma::Storyboard();
-            AddMotion(markerAnimation,marker,L"TranslateY",from,std::min(from,to),to,110,360);
-            AddMotion(markerAnimation,marker,L"ScaleY",1.0,1.0+std::abs(to-from)/16.0,1.0,110,360);
-            markerAnimation.Begin();
+    // Presentation state only; drafts and saved values are never discarded
+    // when a group is collapsed or the user switches pages.
+    std::map<std::wstring, bool> collapsedGroups;
+    struct GroupMotion {
+        wux::FrameworkElement content{nullptr};
+        wuxm::RotateTransform rotation{nullptr};
+        wuxm::RectangleGeometry clip{nullptr};
+        double naturalHeight = 0, fromHeight = 0, toHeight = 0;
+        double fromAngle = 0, toAngle = 0;
+        ULONGLONG started = 0;
+        bool collapse = false;
+    };
+    std::map<std::wstring, GroupMotion> groupMotions;
+    wux::DispatcherTimer groupTimer{nullptr};
+
+    static void FinishGroupMotion(GroupMotion& motion) {
+        motion.content.Visibility(motion.collapse ? wux::Visibility::Collapsed : wux::Visibility::Visible);
+        motion.content.Height(std::numeric_limits<double>::quiet_NaN());
+        motion.content.Clip(nullptr);
+        motion.content.IsHitTestVisible(true);
+        motion.rotation.Angle(motion.toAngle);
+    }
+
+    void StopGroupMotion() {
+        if (groupTimer) groupTimer.Stop();
+        for (auto& [key, motion] : groupMotions) FinishGroupMotion(motion);
+        groupMotions.clear();
+    }
+
+    void TickGroupMotion() {
+        const auto now = GetTickCount64();
+        for (auto it = groupMotions.begin(); it != groupMotions.end();) {
+            auto& motion = it->second;
+            const double t = std::min(1.0, (now - motion.started) / 220.0);
+            // Smoothstep: ease in and out without overshooting layout bounds.
+            const double eased = t * t * (3.0 - 2.0 * t);
+            const double height = motion.fromHeight + (motion.toHeight - motion.fromHeight) * eased;
+            motion.content.Height(height);
+            const double width = std::max(motion.content.ActualWidth(), page.ActualWidth());
+            motion.clip.Rect({0, 0, static_cast<float>(width), static_cast<float>(height)});
+            motion.rotation.Angle(motion.fromAngle + (motion.toAngle - motion.fromAngle) * eased);
+            if (t >= 1.0) {
+                FinishGroupMotion(motion);
+                it = groupMotions.erase(it);
+            } else ++it;
         }
-        if(pageFade)return;
-        if(old<0||!MotionOn()){ShowPage(index);return;}
-        pageFade=wma::Storyboard();
-        AddMotion(pageFade,page,L"Opacity",1,1,0,0,90);
-        pageFade.Completed([this](auto const&,auto const&){
-            auto completed=pageFade;
-            pageFade=nullptr;
-            completed.Stop();
-            ShowPage(pending);
-        });
-        pageFade.Begin();
+        if (groupMotions.empty() && groupTimer) groupTimer.Stop();
     }
 
-    void StopMotion()
-    {
-        if(pageFade){pageFade.Stop();pageFade=nullptr;}
-        if(markerAnimation){markerAnimation.Stop();markerAnimation=nullptr;}
+    void AnimateGroup(const std::wstring& key, const wux::FrameworkElement& content,
+                      const wuxm::RotateTransform& rotation, bool collapse, double width) {
+        const double toAngle = collapse ? 0.0 : 90.0;
+        // No animations when the Windows reduced-motion setting is active.
+        if (!MotionOn() || width <= 0) {
+            groupMotions.erase(key);
+            content.Visibility(collapse ? wux::Visibility::Collapsed : wux::Visibility::Visible);
+            content.Height(std::numeric_limits<double>::quiet_NaN());
+            content.Clip(nullptr);
+            content.IsHitTestVisible(true);
+            rotation.Angle(toAngle);
+            return;
+        }
+
+        double naturalHeight = 0, fromHeight = 0;
+        if (auto active = groupMotions.find(key); active != groupMotions.end()) {
+            // Reverse from the visible pose rather than starting over.
+            naturalHeight = active->second.naturalHeight;
+            fromHeight = content.Height();
+        } else if (collapse) {
+            naturalHeight = fromHeight = content.ActualHeight();
+        } else {
+            // Measure at the available page width before publishing a visible
+            // frame. The old collapsed body has no usable ActualHeight.
+            content.Height(std::numeric_limits<double>::quiet_NaN());
+            content.Visibility(wux::Visibility::Visible);
+            content.Measure({static_cast<float>(width), std::numeric_limits<float>::infinity()});
+            const auto margin = content.Margin();
+            naturalHeight = std::max(0.0, static_cast<double>(content.DesiredSize().Height)
+                                           - margin.Top - margin.Bottom);
+        }
+        if (!std::isfinite(naturalHeight) || naturalHeight <= 0) {
+            content.Visibility(collapse ? wux::Visibility::Collapsed : wux::Visibility::Visible);
+            content.Height(std::numeric_limits<double>::quiet_NaN());
+            content.Clip(nullptr);
+            content.IsHitTestVisible(true);
+            rotation.Angle(toAngle);
+            groupMotions.erase(key);
+            return;
+        }
+        const double toHeight = collapse ? 0.0 : naturalHeight;
+        wuxm::RectangleGeometry clip;
+        clip.Rect({0, 0, static_cast<float>(width), static_cast<float>(fromHeight)});
+        content.Clip(clip);
+        content.Height(fromHeight);
+        content.Visibility(wux::Visibility::Visible);
+        content.IsHitTestVisible(false);
+        groupMotions[key] = {content, rotation, clip, naturalHeight, fromHeight, toHeight,
+            rotation.Angle(), toAngle, GetTickCount64(), collapse};
+        if (!groupTimer) {
+            groupTimer = wux::DispatcherTimer();
+            groupTimer.Interval(std::chrono::milliseconds(16));
+            groupTimer.Tick([this](auto const&, auto const&) {
+                TickGroupMotion();
+            });
+        }
+        groupTimer.Start();
     }
-    wuxc::TextBlock status, draftStatus;
-    wuxc::Button saveButton, discardButton;
     std::vector<wux::FrameworkElement> rowLabels;
-
-    void UpdateDraftActions()
-    {
-        const bool dirty=draft!=initial;
-        saveButton.IsEnabled(dirty);
-        discardButton.IsEnabled(dirty);
-        draftStatus.Text(localization::Text(dirty?L"Unsaved changes":L"No unsaved changes"));
-    }
-
-    void DiscardDraft()
-    {
-        auto saved=initial;
-        draft.swap(saved);
-        PublishLive({});
-        confirmReset=false;
-        if(pageFade){pageFade.Stop();pageFade=nullptr;}
-        ShowPage(selected);
-        status.Text(localization::Text(L"Draft discarded."));
-    }
     std::vector<std::pair<const Field*,wuxc::Control>> controls;
-    bool confirmReset{};
-
     void UpdateEnabled()
     {
-        const auto on=[](PCWSTR key){return draft.at(key)==L"1";};
+        const auto on=[](PCWSTR key){
+            return draft.at(key)==L"1";
+        };
         size_t rowIndex=0;
         for(auto& [field,control]:controls){
             std::wstring_view key=field->key;
@@ -12057,11 +13093,10 @@ struct SettingsView {
     void Changed(const Field& f,std::wstring value)
     {
         draft[f.key]=std::move(value);
-        confirmReset=false;
         UpdateEnabled();
         PublishDraft();
         UpdateDraftActions();
-        status.Text(localization::Text(L""));
+        if (!saveThread) status.Text(localization::Text(L""));
     }
 
     void PublishDraft()
@@ -12079,6 +13114,7 @@ struct SettingsView {
 
     void SyncWindhawkSettings()
     {
+        if (saveThread) return;
         auto oldDraft=draft, oldInitial=initial;
         ReadDraft();
         for (auto& [key,value] : draft)
@@ -12087,7 +13123,106 @@ struct SettingsView {
         PublishDraft();
         RefreshSettingsLanguage();
     }
+    wuxc::StackPanel page;
+    wuxc::ScrollViewer scroll;
+    wuxc::StackPanel nav;
+    wuxm::CompositeTransform marker, pageTransform;
+    wma::Storyboard markerAnimation{nullptr}, pageFade{nullptr}, pageEntrance{nullptr};
 
+    void StopPageEntrance() {
+        if (pageEntrance) {
+            pageEntrance.Stop();
+            pageEntrance = nullptr;
+        }
+    }
+
+    void AnimatePageEntrance() {
+        StopPageEntrance();
+        if (!MotionOn()) return;
+        pageEntrance = wma::Storyboard();
+        AddMotion(pageEntrance, page, L"Opacity", 0.0, 0.0, 1.0, 0, 180);
+        AddMotion(pageEntrance, pageTransform, L"TranslateY", 12.0, 12.0, 0.0, 0, 220);
+        pageEntrance.Completed([this](auto const&, auto const&) {
+            StopPageEntrance();
+        });
+        pageEntrance.Begin();
+    }
+    int selected=-1, pending=-1;
+
+    void SelectPage(int index)
+    {
+        if(index==selected)return;
+        const int old=selected;
+        selected=pending=index;
+        for(uint32_t i=0;i<nav.Children().Size();++i)
+            nav.Children().GetAt(i).as<wuxc::Button>().Background(
+                static_cast<int>(i)==index?(s_light?Brush(18,0,0,0):Brush(22,255,255,255)):Brush(0,0,0,0));
+        if(markerAnimation){
+            markerAnimation.Stop();
+            markerAnimation=nullptr;
+        }
+        const double from=old*40.0+12.0, to=index*40.0+12.0;
+        marker.TranslateY(to);
+        marker.ScaleY(1);
+        if(old>=0&&MotionOn()){
+            markerAnimation=wma::Storyboard();
+            AddMotion(markerAnimation,marker,L"TranslateY",from,std::min(from,to),to,110,360);
+            AddMotion(markerAnimation,marker,L"ScaleY",1.0,1.0+std::abs(to-from)/16.0,1.0,110,360);
+            markerAnimation.Begin();
+        }
+        if(pageFade)return;
+        if (old < 0 || !MotionOn()) {
+            ShowPage(index, true);
+            return;
+        }
+        StopPageEntrance();
+        pageFade=wma::Storyboard();
+        AddMotion(pageFade,page,L"Opacity",1,1,0,0,90);
+        pageFade.Completed([this](auto const&,auto const&){
+            auto completed=pageFade;
+            pageFade=nullptr;
+            completed.Stop();
+            ShowPage(pending, true);
+        });
+        pageFade.Begin();
+    }
+
+    void StopMotion()
+    {
+        StopGroupMotion();
+        StopPageEntrance();
+        if(pageFade){
+            pageFade.Stop();
+            pageFade=nullptr;
+        }
+        if(markerAnimation){
+            markerAnimation.Stop();
+            markerAnimation=nullptr;
+        }
+    }
+    wuxc::TextBlock status, draftStatus;
+    wuxc::Button saveButton, discardButton;
+
+
+    void UpdateDraftActions()
+    {
+        const bool dirty=draft!=initial;
+        saveButton.IsEnabled(!saveThread && (dirty || HasSavedOverrides()));
+        discardButton.IsEnabled(!saveThread && dirty);
+        draftStatus.Text(EmberveilTranslateLabel(dirty?L"Unsaved changes":L"No unsaved changes"));
+    }
+    void DiscardDraft()
+    {
+        if (saveThread) return;
+        ReadDraft();
+        PublishLive({});
+        if(pageFade){
+            pageFade.Stop();
+            pageFade=nullptr;
+        }
+        ShowPage(selected);
+        status.Text(localization::Text(L"Draft discarded."));
+    }
     static wuxc::Grid InlineOptions(const wuxc::Button& mode,
                                     const wux::FrameworkElement& custom)
     {
@@ -12126,14 +13261,45 @@ struct SettingsView {
         return options;
     }
 
+    wuxc::Grid MakeRangeEditor(const Field& f,const wuxc::Slider& slider,long minimum,long maximum,
+                               long value,double step,double large,double numberWidth,
+                               std::function<std::wstring(int)> format,
+                               std::function<void(int)> changed)
+    {
+        StyleSettingsSlider(slider,minimum,maximum,step,large);
+        slider.Value(std::clamp(value,minimum,maximum));
+        wux::Automation::AutomationProperties::SetName(slider,EmberveilTranslateLabel(f.label));
+        wuxc::Grid row;
+        wuxc::ColumnDefinition track, number;
+        track.Width({1,wux::GridUnitType::Star});
+        number.Width({numberWidth,wux::GridUnitType::Pixel});
+        row.ColumnDefinitions().Append(track);
+        row.ColumnDefinitions().Append(number);
+        row.Children().Append(slider);
+        auto label=Text(format(static_cast<int>(slider.Value())).c_str());
+        label.HorizontalAlignment(wux::HorizontalAlignment::Right);
+        label.VerticalAlignment(wux::VerticalAlignment::Center);
+        label.IsHitTestVisible(false);
+        wuxc::Grid::SetColumn(label,1);
+        row.Children().Append(label);
+        slider.ValueChanged([label,format=std::move(format),changed=std::move(changed)](auto const&,auto const& args){
+            const int next=static_cast<int>(std::lround(args.NewValue()));
+            label.Text(format(next));
+            changed(next);
+        });
+        return row;
+    }
     wuxc::Grid MakeRow(const Field& f)
     {
         wuxc::Grid row;
-        row.MinHeight(47);
-        row.Padding({0,5,0,5});
+        const bool poolItem = std::wstring_view(f.key).starts_with(L"Transitions.Random");
+        const PCWSTR help=SettingHelp(f.key);
+        row.MinHeight(poolItem ? 38 : 47);
+        row.Padding(poolItem ? wux::Thickness{8,3,8,3} : wux::Thickness{0,5,0,5});
         wuxc::ColumnDefinition labelCol,inputCol;
         labelCol.Width({3,wux::GridUnitType::Star});
-        inputCol.Width({2,wux::GridUnitType::Star});
+        inputCol.Width({poolItem ? 1.0 : 2.0,
+                        poolItem ? wux::GridUnitType::Auto : wux::GridUnitType::Star});
         row.ColumnDefinitions().Append(labelCol);
         row.ColumnDefinitions().Append(inputCol);
         wuxc::StackPanel label;
@@ -12143,38 +13309,13 @@ struct SettingsView {
         wuxc::StackPanel titleLine;
         titleLine.Orientation(wuxc::Orientation::Horizontal);
         titleLine.Spacing(6);
-        const bool languageRow=std::wstring_view(f.key)==L"General.DisplayLanguage";
-        auto title=Text(f.label);
+        auto title = Text(f.label);
         title.VerticalAlignment(wux::VerticalAlignment::Center);
         titleLine.Children().Append(title);
         label.Children().Append(titleLine);
-        if(languageRow){
-            wuxc::Button info;
-            StyleButton(info);
-            wuxc::FontIcon glyph;
-            glyph.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
-            glyph.Glyph(L"\uE946");
-            glyph.FontSize(12);
-            info.Content(glyph);
-            info.Padding({6,3,6,3});
-            info.VerticalAlignment(wux::VerticalAlignment::Center);
-            wux::Automation::AutomationProperties::SetName(info,localization::Text(L"Missing a language? Request it on GitHub."));
-            wuxc::StackPanel content;
-            content.Spacing(8);
-            auto text=Text(L"Missing a language? Request it on GitHub.",13);
-            text.MaxWidth(270);
-            content.Children().Append(text);
-            auto request=TranslationButton(true);
-            StyleButton(request);
-            content.Children().Append(request);
-            wuxc::Flyout tip;
-            tip.Content(content);
-            info.Flyout(tip);
-            titleLine.Children().Append(info);
-        }
-        if(auto help=SettingHelp(f.key)){
-            auto details=Text(help,12);
-            details.Opacity(0.75);
+        if (help && *help) {
+            auto details = Text(help, 12);
+            StyleSettingsDescription(details);
             label.Children().Append(details);
         }
         if(std::wstring_view(f.key)==L"TaskbarPill.Layout.Margins"){
@@ -12198,34 +13339,38 @@ struct SettingsView {
             titleLine.Children().Append(info);
         }
         row.Children().Append(label);
-        const auto field=&f;
-        const auto& value=draft.at(f.key);
+        const auto* field = &f;
+        const auto& value = draft.at(f.key);
         wuxc::Control control{nullptr};
         wuxc::Control labelFocus{nullptr};
         wux::FrameworkElement adornment{nullptr};
-        if(!f.options.empty()){
-            std::vector<std::wstring> labels,themes,iconStyles;
-            const auto key=std::wstring_view(f.key);
-            const bool showIconPreview=key==L"TaskbarPill.Content.NextPrayerIconStyle" ||
-                                       key==L"Popup.Content.PrayerIconStyle";
-            int selectedOption=0;
-            for(size_t i=0;i<f.options.size();++i){
+        if (!f.options.empty()) {
+            std::vector<std::wstring> labels, themes,iconStyles;
+            int selectedOption = 0;
+            for (size_t i = 0; i < f.options.size(); ++i) {
                 labels.emplace_back(f.options[i].label);
-                if(key==L"General.Theme")themes.emplace_back(f.options[i].value);
-                if(showIconPreview)iconStyles.emplace_back(f.options[i].value);
-                if(value==f.options[i].value)selectedOption=static_cast<int>(i);
+                if (std::wstring_view(f.key)==L"Appearance.Theme"||std::wstring_view(f.key)==L"General.Theme")themes.emplace_back(f.options[i].value);
+                if(std::wstring_view(f.key)==L"TaskbarPill.Content.NextPrayerIconStyle"||std::wstring_view(f.key)==L"Popup.Content.PrayerIconStyle")iconStyles.emplace_back(f.options[i].value);
             }
-            control=MakeDropdown(std::move(labels),selectedOption,[this,field](int index){
-                Changed(*field,field->options[static_cast<size_t>(index)].value);
-            },std::move(themes),false,std::move(iconStyles));
-        }else if(f.type==1){
-            wuxc::ToggleSwitch toggle;
-            toggle.OnContent(winrt::box_value(winrt::hstring{}));
-            toggle.OffContent(winrt::box_value(winrt::hstring{}));
-            toggle.MinWidth(0);
-            toggle.IsOn(value==L"1");
-            toggle.Toggled([this,field](auto const& sender,auto const&){
-                Changed(*field,sender.template as<wuxc::ToggleSwitch>().IsOn()?L"1":L"0");
+            for (size_t i = 0; i < f.options.size(); ++i)
+                if (value == f.options[i].value) selectedOption = static_cast<int>(i);
+            control = MakeDropdown(std::move(labels), selectedOption, [this, field](int index) {
+                Changed(*field, field->options[static_cast<size_t>(index)].value);
+            }, std::move(themes),false,std::move(iconStyles));
+        } else if (f.type == 1 || f.type == 4) {
+            wuxc::Primitives::ToggleButton toggle;
+            const bool templated=StyleSettingsToggle(toggle,poolItem);
+            const bool stringToggle=f.type==4;
+            toggle.IsChecked(winrt::box_value(value==(stringToggle?L"on":L"1")).as<winrt::Windows::Foundation::IReference<bool>>());
+            if(!templated)toggle.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(value==(stringToggle?L"on":L"1")?L"On":L"Off")}));
+            const auto weak=winrt::make_weak(toggle);
+            toggle.Checked([this,field,stringToggle,templated,weak](auto const&,auto const&){
+                if(!templated)if(auto b=weak.get())b.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(L"On")}));
+                Changed(*field,stringToggle?L"on":L"1");
+            });
+            toggle.Unchecked([this,field,stringToggle,templated,weak](auto const&,auto const&){
+                if(!templated)if(auto b=weak.get())b.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(L"Off")}));
+                Changed(*field,stringToggle?L"off":L"0");
             });
             control=toggle;
         }else if(std::wstring_view(f.key)==L"Popup.Layout.ScalePercent"){
@@ -12268,6 +13413,7 @@ struct SettingsView {
             const std::wstring defaultCustom=autoSize?(width?L"190":L"24"):f.initial;
             auto customMode=std::make_shared<bool>(custom);
             wuxc::TextBox box;
+            StyleSettingsInput(box);
             box.MaxLength(9);
             box.Text(custom?value:defaultCustom);
             box.IsEnabled(custom);
@@ -12314,35 +13460,12 @@ struct SettingsView {
             const long maximum=fontSize?24:corner?30:100;
             const PCWSTR unit=fontSize||corner?L" px":L"%";
             wuxc::Slider slider;
-            slider.Maximum(maximum);
-            slider.Minimum(minimum);
-            slider.StepFrequency(1);
-            slider.SmallChange(1);
-            slider.LargeChange(10);
-            slider.IsThumbToolTipEnabled(false);
-            slider.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
-            slider.VerticalAlignment(wux::VerticalAlignment::Center);
-            slider.Value(follows?100:std::clamp(wcstol(value.c_str(),nullptr,10),minimum,maximum));
-            wux::Automation::AutomationProperties::SetName(slider,localization::Text(f.label));
-
-            wuxc::Grid sliderRow;
-            wuxc::ColumnDefinition trackCol, valueCol;
-            trackCol.Width({1,wux::GridUnitType::Star});
-            valueCol.Width({48,wux::GridUnitType::Pixel});
-            sliderRow.ColumnDefinitions().Append(trackCol);
-            sliderRow.ColumnDefinitions().Append(valueCol);
-            sliderRow.Children().Append(slider);
-            auto percent=Text((std::to_wstring(static_cast<int>(slider.Value()))+unit).c_str());
-            percent.HorizontalAlignment(wux::HorizontalAlignment::Right);
-            percent.VerticalAlignment(wux::VerticalAlignment::Center);
-            percent.IsHitTestVisible(false);
-            wuxc::Grid::SetColumn(percent,1);
-            sliderRow.Children().Append(percent);
-            slider.ValueChanged([this,field,percent,canFollow,unit](auto const&,auto const& args){
-                const auto next=std::to_wstring(static_cast<int>(std::lround(args.NewValue())));
-                percent.Text(next+unit);
-                if(!canFollow||draft.at(field->key)!=L"-1")Changed(*field,next);
-            });
+            auto sliderRow=MakeRangeEditor(f,slider,minimum,maximum,
+                follows?100:wcstol(value.c_str(),nullptr,10),1,10,54,
+                [unit](int n){return std::to_wstring(n)+unit;},
+                [this,field,canFollow](int n){
+                    if(!canFollow||draft.at(field->key)!=L"-1")Changed(*field,std::to_wstring(n));
+                });
 
             wuxc::ContentControl container;
             container.IsTabStop(false);
@@ -12385,6 +13508,7 @@ struct SettingsView {
                 side.Spacing(3);
                 side.Children().Append(Text(names[i],11));
                 wuxc::TextBox box;
+                StyleSettingsInput(box);
                 box.MinWidth(0);
                 box.Padding({4,4,4,4});
                 box.MaxLength(4);
@@ -12406,13 +13530,16 @@ struct SettingsView {
             control=container;
         }else{
             wuxc::TextBox box;
+            StyleSettingsInput(box);
             box.MaxLength(1024);
             box.Text(value);
             if(std::wstring_view(f.key).starts_with(L"ThemeColorOverrides.")){
                 const auto inherited=InheritedColor(f.key);
                 box.PlaceholderText(inherited+L" · "+localization::Text(L"From theme"));
                 wuxc::Border swatch;
-                swatch.Width(18);swatch.Height(18);swatch.CornerRadius({4,4,4,4});
+                swatch.Width(18);
+                swatch.Height(18);
+                swatch.CornerRadius({4,4,4,4});
                 swatch.VerticalAlignment(wux::VerticalAlignment::Center);
                 swatch.BorderThickness({1,1,1,1});
                 swatch.BorderBrush(Brush(95,128,128,128));
@@ -12444,7 +13571,9 @@ struct SettingsView {
                 wuxc::Grid colorRow;
                 colorRow.ColumnSpacing(8);
                 for(auto unit:{wux::GridUnitType::Auto,wux::GridUnitType::Star,wux::GridUnitType::Auto}){
-                    wuxc::ColumnDefinition col;col.Width({1,unit});colorRow.ColumnDefinitions().Append(col);
+                    wuxc::ColumnDefinition col;
+                    col.Width({1,unit});
+                    colorRow.ColumnDefinitions().Append(col);
                 }
                 colorRow.Children().Append(swatch);
                 wuxc::Grid::SetColumn(box,1);
@@ -12452,7 +13581,8 @@ struct SettingsView {
                 wuxc::Grid::SetColumn(reset,2);
                 colorRow.Children().Append(reset);
                 adornment=colorRow;
-            }else{
+            }else
+            {
                 box.TextChanged([this,field](auto const& sender,auto const&){
                     Changed(*field,std::wstring(sender.template as<wuxc::TextBox>().Text().c_str()));
                 });
@@ -12460,35 +13590,160 @@ struct SettingsView {
             control=box;
         }
         if(!labelFocus)labelFocus=control;
-        winrt::weak_ref<wuxc::Control> weakFocus=labelFocus;
-        // Only the title forwards focus. Blank card space and the info button
-        // keep their own pointer behavior.
-        title.Tapped([weakFocus](auto const&,auto const& args){
-            if(auto input=weakFocus.get();input&&input.IsEnabled()){
+        winrt::weak_ref<wuxc::Control> weakFocus = labelFocus;
+        title.Tapped([weakFocus](auto const&, auto const& args) {
+            if (auto input = weakFocus.get(); input && input.IsEnabled()) {
                 input.Focus(wux::FocusState::Pointer);
                 args.Handled(true);
             }
         });
-        wux::Automation::AutomationProperties::SetName(control,localization::Text(f.label));
-        control.HorizontalAlignment(f.type==1?wux::HorizontalAlignment::Right:wux::HorizontalAlignment::Stretch);
+        wux::Automation::AutomationProperties::SetName(control, EmberveilTranslateLabel(f.label));
+        control.HorizontalAlignment((f.type == 1 || f.type == 4) ? wux::HorizontalAlignment::Right : wux::HorizontalAlignment::Stretch);
         control.VerticalAlignment(wux::VerticalAlignment::Center);
-        if(!adornment)adornment=control;
-        wuxc::Grid::SetColumn(adornment,1);
+        if (!adornment) adornment = control;
+        adornment.VerticalAlignment(wux::VerticalAlignment::Center);
+        wuxc::Grid::SetColumn(adornment, 1);
         row.Children().Append(adornment);
         rowLabels.push_back(label);
         controls.emplace_back(field,control);
         return row;
     }
 
-    wuxc::StackPanel AddCard(size_t index, PCWSTR heading)
+    wuxc::Button GroupHeading(PCWSTR title, const wux::FrameworkElement& body) {
+        const std::wstring key = std::to_wstring(selected)+L":"+title;
+        const auto displayTitle=EmberveilTranslateLabel(title);
+        const bool collapsed = collapsedGroups[key];
+        body.Visibility(collapsed ? wux::Visibility::Collapsed : wux::Visibility::Visible);
+
+        wuxc::Grid line;
+        wuxc::ColumnDefinition titleCol, glyphCol;
+        titleCol.Width({1, wux::GridUnitType::Star});
+        glyphCol.Width({1, wux::GridUnitType::Auto});
+        line.ColumnDefinitions().Append(titleCol);
+        line.ColumnDefinitions().Append(glyphCol);
+        auto heading = Text(title, 14, true);
+        heading.VerticalAlignment(wux::VerticalAlignment::Center);
+        line.Children().Append(heading);
+        auto chevron = Text(L"\uE76C", 12);
+        chevron.RenderTransformOrigin(winrt::Windows::Foundation::Point{0.5f, 0.5f});
+        wuxm::RotateTransform rotation;
+        rotation.Angle(collapsed ? 0.0 : 90.0);
+        chevron.RenderTransform(rotation);
+        chevron.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+        chevron.VerticalAlignment(wux::VerticalAlignment::Center);
+        chevron.Opacity(0.8);
+        wuxc::Grid::SetColumn(chevron, 1);
+        line.Children().Append(chevron);
+
+        wuxc::Button button;
+        button.Template(wux::Markup::XamlReader::Load(LR"(
+<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 TargetType="Button">
+    <Grid Background="Transparent">
+        <ContentPresenter Content="{TemplateBinding Content}"
+                          Padding="{TemplateBinding Padding}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          VerticalContentAlignment="Center"
+                          IsHitTestVisible="False"/>
+    </Grid>
+</ControlTemplate>)").as<wuxc::ControlTemplate>());
+        button.UseSystemFocusVisuals(true);
+        button.Background(Brush(0,0,0,0));
+        button.BorderThickness({0,0,0,0});
+        button.Padding({2,0,8,0});
+        button.Margin({0,20,0,5});
+        button.MinHeight(24);
+        button.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        button.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
+        button.Content(line);
+        wux::Automation::AutomationProperties::SetName(button,
+            displayTitle + (collapsed ? L", collapsed" : L", expanded"));
+        button.Click([this, key, displayTitle](auto const& sender, auto const&) {
+            // The heading and its group body are adjacent children of page.
+            // Resolve the live sibling on click instead of depending on weak
+            // references to the projected XAML FrameworkElement interfaces.
+            wuxc::Button clicked = sender.template as<wuxc::Button>();
+            auto children = page.Children();
+            uint32_t index = 0;
+            if (!children.IndexOf(clicked, index) || index + 1 >= children.Size()) return;
+            auto content = children.GetAt(index + 1).as<wux::FrameworkElement>();
+            auto glyph = clicked.Content().as<wuxc::Grid>().Children().GetAt(1).as<wuxc::TextBlock>();
+            const bool collapse = !collapsedGroups[key];
+            collapsedGroups[key] = collapse;
+            auto rotation = glyph.RenderTransform().as<wuxm::RotateTransform>();
+            AnimateGroup(key, content, rotation, collapse, clicked.ActualWidth());
+            wux::Automation::AutomationProperties::SetName(
+                clicked, displayTitle + (collapse ? L", collapsed" : L", expanded"));
+        });
+        return button;
+    }
+    wuxc::StackPanel AddCard(const Page& content,PCWSTR heading=nullptr)
     {
-        auto section=Text(heading,14,true);
-        section.Margin({2,20,0,8});
-        page.Children().Append(section);
         auto card=MakeCard();
+        wuxc::StackPanel body;
+        body.Children().Append(card);
+        page.Children().Append(GroupHeading(heading?heading:content.label, body));
         wuxc::StackPanel rows;
+        if (wcscmp(content.label, L"Random pool") == 0) {
+            auto help = Text(L"Random uses the enabled effects. Turn them all off to apply without animation.", 12);
+            help.Opacity(0.75);
+            help.Margin({0,6,0,8});
+            rows.Children().Append(help);
+            wuxc::Grid pool;
+            pool.ColumnSpacing(10);
+            pool.RowSpacing(5);
+            pool.Margin({0,0,0,5});
+            for (const auto& f : content.fields) {
+                auto cell = MakeRow(f);
+                wuxc::Border tile;
+                tile.CornerRadius({5,5,5,5});
+                tile.Background(s_light ? Brush(10,0,0,0) : Brush(10,255,255,255));
+                tile.Child(cell);
+                pool.Children().Append(tile);
+            }
+
+            // Reflow the existing controls when the available card width changes.
+            // Their bindings, keyboard focus, and unsaved values stay intact.
+            const auto columns = std::make_shared<int>(0);
+            const auto reflow = [columns](const wuxc::Grid& grid, double width) {
+                constexpr double minimumCellWidth = 185.0;
+                constexpr double spacing = 10.0;
+                const int count = std::clamp(
+                    static_cast<int>((width + spacing) / (minimumCellWidth + spacing)), 1, 5);
+                if (*columns == count) return;
+                *columns = count;
+                grid.ColumnDefinitions().Clear();
+                grid.RowDefinitions().Clear();
+                for (int i = 0; i < count; ++i) {
+                    wuxc::ColumnDefinition column;
+                    column.Width({1, wux::GridUnitType::Star});
+                    grid.ColumnDefinitions().Append(column);
+                }
+                const auto children = grid.Children();
+                const auto size = children.Size();
+                for (uint32_t i = 0; i < (size + count - 1) / count; ++i) {
+                    wuxc::RowDefinition row;
+                    row.Height({1, wux::GridUnitType::Auto});
+                    grid.RowDefinitions().Append(row);
+                }
+                for (uint32_t i = 0; i < size; ++i) {
+                    const auto item = children.GetAt(i).as<wux::FrameworkElement>();
+                    wuxc::Grid::SetColumn(item, static_cast<int>(i % count));
+                    wuxc::Grid::SetRow(item, static_cast<int>(i / count));
+                }
+            };
+            pool.SizeChanged([weak = winrt::make_weak(pool), reflow](
+                auto const&, const wux::SizeChangedEventArgs& args) {
+                if (auto grid = weak.get()) reflow(grid, args.NewSize().Width);
+            });
+            reflow(pool, page.ActualWidth() - 36.0);
+            rows.Children().Append(pool);
+            card.Child(rows);
+            page.Children().Append(body);
+            return rows;
+        }
         bool first=true;
-        for(const auto& f:pages[index].fields){
+        for(const auto& f:content.fields){
             if(!first){
                 wuxc::Border rule;
                 rule.Height(1);
@@ -12499,14 +13754,23 @@ struct SettingsView {
             rows.Children().Append(MakeRow(f));
         }
         card.Child(rows);
+        page.Children().Append(body);
+        return rows;
+    }
+
+    wuxc::StackPanel AddActionGroup(PCWSTR title) {
+        auto card=MakeCard();
+        page.Children().Append(GroupHeading(title,card));
+        wuxc::StackPanel rows;
+        card.Child(rows);
         page.Children().Append(card);
         return rows;
     }
 
     void AddActionRow(const wuxc::StackPanel& rows, PCWSTR description,
-                      const wuxc::Button& button, bool showDivider=true)
+                      const wuxc::Button& button, bool compact=false)
     {
-        if(showDivider && rows.Children().Size()){
+        if(rows.Children().Size()){
             wuxc::Border rule;
             rule.Height(1);
             rule.Background(s_light?Brush(20,0,0,0):Brush(24,255,255,255));
@@ -12528,94 +13792,83 @@ struct SettingsView {
         StyleButton(button);
         button.MinHeight(34);
         button.Padding({8,4,8,4});
-        button.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        button.HorizontalAlignment(wux::HorizontalAlignment::Right);
+        button.MinWidth(0);
+        const double desiredWidth=compact?82.0:190.0;
+        button.Width(desiredWidth);
+        const auto weakButton=winrt::make_weak(button);
+        row.SizeChanged([weakButton,desiredWidth](auto const&,const wux::SizeChangedEventArgs& args){
+            if(auto b=weakButton.get())b.Width(std::max(0.0,std::min(desiredWidth,args.NewSize().Width*0.4)));
+        });
         button.HorizontalContentAlignment(wux::HorizontalAlignment::Center);
         button.VerticalAlignment(wux::VerticalAlignment::Center);
         wuxc::Grid::SetColumn(button,1);
         row.Children().Append(button);
         rows.Children().Append(row);
     }
-
-    wuxc::Button TranslationButton(bool requestLanguage=false)
+    void ShowPage(int index,bool animate=false)
     {
-        wuxc::Button button;
-        button.Content(winrt::box_value(winrt::hstring{localization::Text(requestLanguage ? L"Request a language" : L"Submit a translation")}));
-        button.Click([this,requestLanguage](auto const&,auto const&){
-            status.Text(localization::Text(OpenTranslationDraft(requestLanguage) ?
-                L"Issue draft opened in your browser." : L"Could not open GitHub."));
-        });
-        return button;
-    }
-
-    void ShowPage(int index)
-    {
-        if(index<0||index>=5)return;
-        confirmReset=false;
+        if(index<0||static_cast<size_t>(index)>=std::size(groups))return;
         controls.clear();
         rowLabels.clear();
+        StopGroupMotion();
+        StopPageEntrance();
         page.Children().Clear();
-        page.ChildrenTransitions(EntranceTransitions(16));
         page.Children().Append(Text(groups[index],28,true));
         switch(index){
         case 0:
-            AddCard(0,L"Mosque, theme and displays");
-            AddCard(1,L"Clock format");
-            if(localization::IsTranslated()){
-                auto card=MakeCard();
-                card.Margin({0,14,0,0});
-                wuxc::StackPanel rows;
-                rows.Children().Append(Text(L"Help improve this translation",14,true));
-                AddActionRow(rows,L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.",TranslationButton(),false);
-                card.Child(rows);
-                page.Children().Append(card);
-            }
+            AddCard(pages[0],L"Mosque, theme and displays");
+            AddCard(pages[1],L"Clock format");
             break;
-        case 1: AddCard(2,L"Layout");AddCard(3,L"Content");AddCard(4,L"Typography");AddCard(5,L"Appearance");break;
-        case 2: AddCard(6,L"Behavior");AddCard(7,L"Layout & typography");AddCard(8,L"Content");AddCard(9,L"Appearance");break;
-        case 3: AddCard(10,L"Taskbar pill colors");AddCard(11,L"Popup colors");AddCard(12,L"Popup highlight & footer");break;
+        case 1:
+            AddCard(pages[2],L"Layout");
+            AddCard(pages[3],L"Content");
+            AddCard(pages[4],L"Typography");
+            AddCard(pages[5],L"Appearance");
+            break;
+        case 2:
+            AddCard(pages[6],L"Behavior");
+            AddCard(pages[7],L"Layout & typography");
+            AddCard(pages[8],L"Content");
+            AddCard(pages[9],L"Appearance");
+            break;
+        case 3:
+            AddCard(pages[10],L"Taskbar pill colors");
+            AddCard(pages[11],L"Popup colors");
+            AddCard(pages[12],L"Popup highlight & footer");
+            break;
         case 4: {
-            auto dataRows=AddCard(13,L"Data & timing");
-            wuxc::Button refresh, copy, reset;
+            auto dataRows=AddCard(pages[13],L"Data & timing");
+            wuxc::Button refresh, copy;
             refresh.Content(winrt::box_value(winrt::hstring{localization::Text(L"Refresh prayer times")}));
-            refresh.Click([this](auto const&,auto const&){
-                status.Text(localization::Text(RequestPrayerTimesRefresh()?L"Prayer times refresh requested.":L"Could not request a refresh."));
+            refresh.Click([this](auto const&, auto const&) {
+                status.Text(localization::Text(RequestPrayerTimesRefresh()
+                    ? L"Prayer times refresh requested." : L"Could not request a refresh."));
             });
             copy.Content(winrt::box_value(winrt::hstring{localization::Text(L"Copy settings")}));
-            reset.Content(winrt::box_value(winrt::hstring{localization::Text(L"Use Windhawk settings")}));
-            copy.Click([this](auto const&,auto const&){
-                try {status.Text(localization::Text(CopyDraft()?L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.":L"Could not copy settings. Check the draft values."));}
-                catch(...){status.Text(localization::Text(L"Could not copy settings."));}
-            });
-            reset.Click([this](auto const&,auto const&){
-                if(!confirmReset){confirmReset=true;status.Text(localization::Text(L"Click again to clear local overrides and discard this draft."));return;}
+            copy.Click([this](auto const&, auto const&) {
                 try {
-                    if(!Save({})){status.Text(localization::Text(L"Could not clear local overrides."));return;}
-                    PublishLive({});
-                    ReadDraft();
-                    RefreshSettingsLanguage();
-                    status.Text(localization::Text(L"Now using Windhawk settings."));
-                }catch(...){status.Text(localization::Text(L"Could not reset settings."));}
+                    status.Text(localization::Text(CopyDraft()
+                        ? L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk."
+                        : L"Could not copy settings. Check the draft values."));
+                } catch (...) {
+                    status.Text(localization::Text(L"Could not copy settings."));
+                }
             });
-            AddActionRow(dataRows,L"Fetch the latest schedule now using your active mosque.",refresh);
-            auto actionGroup=[&](PCWSTR name){
-                auto heading=Text(name,14,true);
-                heading.Margin({2,20,0,8});
-                page.Children().Append(heading);
-                auto card=MakeCard();
-                wuxc::StackPanel rows;
-                card.Child(rows);
-                page.Children().Append(card);
-                return rows;
+            AddActionRow(dataRows, L"Fetch the latest schedule now using your active mosque.", refresh);
+            auto actionGroup = [&](PCWSTR name) {
+                return AddActionGroup(name);
             };
-            auto localActions=actionGroup(L"Local settings");
-            auto precedence=Text(L"Local settings take precedence until you change the same setting in Windhawk.",12);
-            precedence.Margin({0,0,0,8});
-            localActions.Children().Append(precedence);
-            AddActionRow(localActions,L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.",copy);
-            AddActionRow(localActions,L"Clear local overrides and return to Windhawk settings.",reset);
+            auto windhawkActions = actionGroup(L"Windhawk settings");
+            AddActionRow(windhawkActions, L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", copy);
             auto languageActions=actionGroup(L"Languages");
-            AddActionRow(languageActions,L"Open a GitHub draft to suggest a translation or wording improvement.",TranslationButton());
-            AddActionRow(languageActions,L"Ask for a new display language on GitHub.",TranslationButton(true));
+            wuxc::Button translation;
+            translation.Content(winrt::box_value(winrt::hstring{localization::Text(L"Submit a translation")}));
+            translation.Click([this](auto const&,auto const&){
+                status.Text(localization::Text(OpenTranslationDraft() ?
+                    L"Issue draft opened in your browser." : L"Could not open GitHub."));
+            });
+            AddActionRow(languageActions,L"Open a GitHub draft and attach your language pack.",translation);
             auto helpActions=actionGroup(L"Help & diagnostics");
             auto addHelpAction=[&](int i){
                 constexpr PCWSTR labels[]={L"Report a bug",L"Request a feature",L"Copy diagnostics"};
@@ -12651,8 +13904,8 @@ struct SettingsView {
         UpdateEnabled();
         UpdateDraftActions();
         scroll.ChangeView(nullptr,winrt::box_value(0.0).as<winrt::Windows::Foundation::IReference<double>>(),nullptr,true);
+        if(animate)AnimatePageEntrance();
     }
-
     void RefreshSettingsLanguage()
     {
         localization::Load(initial.at(L"General.DisplayLanguage"));
@@ -12663,7 +13916,7 @@ struct SettingsView {
             auto line=nav.Children().GetAt(i).as<wuxc::Button>().Content().as<wuxc::StackPanel>();
             line.Children().GetAt(1).as<wuxc::TextBlock>().Text(localization::Text(groups[i]));
         }
-        saveButton.Content(winrt::box_value(winrt::hstring{localization::Text(L"Save locally")}));
+        saveButton.Content(winrt::box_value(winrt::hstring{localization::Text(L"Save to Windhawk")}));
         discardButton.Content(winrt::box_value(winrt::hstring{localization::Text(L"Discard changes")}));
         ShowPage(selected);
     }
@@ -12684,17 +13937,45 @@ struct SettingsView {
                 status.Text(localization::Text(L"Keep at least one display enabled so you can reopen Settings."));
                 return;
             }
-            if(draft==initial){status.Text(localization::Text(L"No unsaved changes."));return;}
-            auto saved=draft;
-            if(!Save(Changes())){status.Text(localization::Text(L"Could not save local settings."));return;}
-            const bool languageChanged=initial.at(L"General.DisplayLanguage")!=saved.at(L"General.DisplayLanguage");
-            ReadDraft();
-            PublishLive({});
-            confirmReset=false;
+            if (saveThread || (draft == initial && !HasSavedOverrides())) return;
+            const auto window = settingsWindow.load();
+            pendingSave = {window, draft, BuildWindhawkSettings(draft), {}, false};
+            if (GetForegroundWindow() != window) SetForegroundWindow(window);
+            saveThread = CreateThread(nullptr, 0, SaveSettingsWorker, nullptr, 0, nullptr);
+            if (!saveThread) {
+                pendingSave = {};
+                status.Text(localization::Text(L"Could not save to Windhawk."));
+                return;
+            }
             UpdateDraftActions();
-            if(languageChanged)RefreshSettingsLanguage();
-            status.Text(localization::Text(L"Saved locally."));
-        }catch(...){status.Text(localization::Text(L"Could not save local settings."));}
+            status.Text(localization::Text(L"Saving to Windhawk. Check for a Windows approval prompt."));
+        } catch (...) {
+            status.Text(localization::Text(L"Could not save to Windhawk."));
+        }
+    }
+
+    void CompleteSave()
+    {
+        if (!saveThread) return;
+        JoinSettingsSave();
+        auto completed = std::move(pendingSave);
+        pendingSave = {};
+        if (completed.saved) {
+            const auto current = std::move(draft);
+            ReadDraft();
+            for (auto& [key, value] : draft) {
+                if (current.at(key) != completed.snapshot.at(key)) value = current.at(key);
+            }
+            PublishDraft();
+            RefreshSettingsLanguage();
+        }
+        UpdateDraftActions();
+        if (!completed.error.empty()) {
+            status.Text(completed.error);
+        } else {
+            status.Text(localization::Text(draft == initial ? L"Saved to Windhawk."
+                : L"Saved to Windhawk. Newer changes are still unsaved."));
+        }
     }
 
     wuxc::Grid BuildUi()
@@ -12716,6 +13997,7 @@ struct SettingsView {
         root.RowDefinitions().Append(bodyRow);
         root.RowDefinitions().Append(footerRow);
         constexpr PCWSTR glyphs[]={L"\uE80F",L"\uE90E",L"\uE9A4",L"\uE790",L"\uE713"};
+        const auto sidebarTemplate = SidebarButtonTemplate();
         for(size_t i=0;i<std::size(groups);++i){
             wuxc::Button item;
             wuxc::StackPanel line;
@@ -12729,6 +14011,8 @@ struct SettingsView {
             line.Children().Append(icon);
             line.Children().Append(Text(groups[i]));
             item.Content(line);
+            item.Template(sidebarTemplate);
+            item.UseSystemFocusVisuals(true);
             item.Height(36);
             item.Margin({4,2,4,2});
             item.Padding({14,0,12,0});
@@ -12736,7 +14020,9 @@ struct SettingsView {
             item.HorizontalContentAlignment(wux::HorizontalAlignment::Left);
             item.CornerRadius({5,5,5,5});
             item.BorderThickness({0,0,0,0});
-            item.Click([this,i](auto const&,auto const&){SelectPage(static_cast<int>(i));});
+            item.Click([this,i](auto const&,auto const&){
+                SelectPage(static_cast<int>(i));
+            });
             nav.Children().Append(item);
         }
         wuxc::Border pill;
@@ -12780,16 +14066,20 @@ struct SettingsView {
         actions.VerticalAlignment(wux::VerticalAlignment::Center);
         actions.Spacing(8);
         actions.Margin({12,0,0,0});
-        StyleButton(discardButton);
-        discardButton.Content(winrt::box_value(winrt::hstring{localization::Text(L"Discard changes")}));
+        StyleSettingsFooterButton(discardButton,false);
+        discardButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(L"Discard changes")}));
         discardButton.Click([this](auto const&,auto const&){
-            try {DiscardDraft();}catch(...){status.Text(localization::Text(L"Could not discard draft."));}
+            try {
+                DiscardDraft();
+            }catch(...){
+                status.Text(EmberveilTranslateLabel(L"Could not discard draft."));
+            }
         });
-        StyleButton(saveButton);
-        saveButton.Content(winrt::box_value(winrt::hstring{localization::Text(L"Save locally")}));
-        saveButton.Background(Brush(255,92,80,150));
-        saveButton.Foreground(Brush(255,255,255,255));
-        saveButton.Click([this](auto const&,auto const&){SaveDraft();});
+        StyleSettingsFooterButton(saveButton,true);
+        saveButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(L"Save to Windhawk")}));
+        saveButton.Click([this](auto const&,auto const&){
+            SaveDraft();
+        });
         actions.Children().Append(discardButton);
         actions.Children().Append(saveButton);
         wuxc::Grid::SetColumn(actions,1);
@@ -12800,6 +14090,7 @@ struct SettingsView {
         root.Children().Append(sidebar);
 
         page.Padding({36,20,28,28});
+        page.RenderTransform(pageTransform);
         // The scroll surface is not an editor. Keep the actual controls in
         // the Tab order without letting the surface act as a focus target.
         scroll.IsTabStop(false);
@@ -12812,11 +14103,13 @@ struct SettingsView {
         return root;
     }
 };
+// EMBERVEIL_SETTINGS_UI_END settings_view
 
 static thread_local HWND settingsIsland{};
 static thread_local wuxc::Grid* settingsRoot{};
 static thread_local SettingsView* settingsView{};
 
+// EMBERVEIL_SETTINGS_UI_BEGIN resize
 static void ResizeSettingsIsland(HWND host)
 {
     if(!settingsIsland||IsIconic(host))return;
@@ -12829,6 +14122,7 @@ static void ResizeSettingsIsland(HWND host)
         settingsRoot->Height(rect.bottom*96.0/dpi);
     }
 }
+// EMBERVEIL_SETTINGS_UI_END resize
 
 static void RefreshSettingsBadge(HWND host);
 
@@ -12836,7 +14130,11 @@ static LRESULT CALLBACK SettingsProc(HWND h,UINT m,WPARAM w,LPARAM l)
 {
     switch(m){
     case WM_SIZE:
-        try {ResizeSettingsIsland(h);}catch(...){LogException(L"Resizing settings island");}
+        try {
+            ResizeSettingsIsland(h);
+        }catch(...){
+            LogException(L"Resizing settings island");
+        }
         return 0;
     case WM_GETMINMAXINFO:{
         const auto dpi=GetDpiForWindow(h);
@@ -12858,6 +14156,10 @@ static LRESULT CALLBACK SettingsProc(HWND h,UINT m,WPARAM w,LPARAM l)
         try { if(settingsView)settingsView->SyncWindhawkSettings(); }
         catch (...) { LogException(L"Applying Windhawk settings"); }
         return 0;
+    case saveDraftCompleted:
+        try { if (settingsView) settingsView->CompleteSave(); }
+        catch (...) { LogException(L"Completing Windhawk save"); }
+        return 0;
     case refreshSettingsBadge:
         RefreshSettingsBadge(h);
         return 0;
@@ -12868,9 +14170,11 @@ static LRESULT CALLBACK SettingsProc(HWND h,UINT m,WPARAM w,LPARAM l)
         SetForegroundWindow(h);
         return 0;
     case WM_CLOSE:
-        // Keep the island's STA alive between visits. Tear it down only on unload.
+        if (saveThread) return 0;
         SetLiveVisible(false);
-        ShowWindow(h,SW_HIDE);
+        ShowWindow(h, SW_HIDE);
+        try { if (settingsView) settingsView->DiscardDraft(); }
+        catch (...) { LogException(L"Discarding closed settings draft"); }
         return 0;
     }
     return DefWindowProcW(h,m,w,l);
@@ -12884,7 +14188,7 @@ static void SetSettingsWindowIdentity(HWND host)
         {0x9F4C2855,0x9F79,0x4B39,{0xA8,0xD0,0xE1,0xD4,0x2D,0xE1,0xD5,0xF3}},5};
     winrt::com_ptr<IPropertyStore> store;
     if(SUCCEEDED(SHGetPropertyStoreForWindow(host,__uuidof(IPropertyStore),store.put_void()))){
-        wchar_t id[]=L"HHeitlager.Mawaqit.PrayerClock.Settings";
+        wchar_t id[]=L"Windhawk.Mawaqit.PrayerClock.Settings";
         PROPVARIANT value{};
         value.vt=VT_LPWSTR;
         value.pwszVal=id;
@@ -12913,23 +14217,14 @@ static DWORD WINAPI SettingsThread(void*)
 {
     HWND host{};
     bool initialized=false, registered=false;
-    HMODULE instance{};
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            reinterpret_cast<LPCWSTR>(&SettingsProc), &instance))
-    {
-        Wh_Log(L"[Mawaqit] Settings module lookup failed: %lu", GetLastError());
-        return 0;
-    }
-    // A previous mod load may have left its class registered in Explorer.
-    wchar_t name[128]{};
-    LARGE_INTEGER stamp{};
-    QueryPerformanceCounter(&stamp);
-    swprintf_s(name, L"MawaqitSettings_%lu_%llX_%p", GetCurrentProcessId(),
-               (unsigned long long)stamp.QuadPart, reinterpret_cast<void *>(&SettingsProc));
+    const auto instance=GetModuleHandleW(nullptr);
+    constexpr PCWSTR name=L"Windhawk.Mawaqit.XamlSettings";
+// EMBERVEIL_SETTINGS_UI_BEGIN host_thread_setup
     MSG msg{};
     PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE);
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+// EMBERVEIL_SETTINGS_UI_END host_thread_setup
+
     try {
         if(g_stopping.load())return 0;
         winrt::init_apartment(winrt::apartment_type::single_threaded);
@@ -12944,7 +14239,8 @@ static DWORD WINAPI SettingsThread(void*)
             wc.hbrBackground=GetSysColorBrush(COLOR_WINDOW);
             registered=RegisterClassW(&wc)!=0;
             if(!registered)winrt::throw_last_error();
-            POINT pt{};GetCursorPos(&pt);
+            POINT pt{};
+            GetCursorPos(&pt);
             MONITORINFO mi{sizeof(mi)};
             GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi);
             host=CreateWindowExW(WS_EX_APPWINDOW,name,localization::Text(L"Mawaqit Prayer Clock Settings").c_str(),
@@ -12958,6 +14254,7 @@ static DWORD WINAPI SettingsThread(void*)
             SetWindowPos(host,nullptr,mi.rcWork.left+(mi.rcWork.right-mi.rcWork.left-w)/2,
                          mi.rcWork.top+(mi.rcWork.bottom-mi.rcWork.top-h)/2,w,h,SWP_NOZORDER|SWP_NOACTIVATE);
 
+// EMBERVEIL_SETTINGS_UI_BEGIN host_theme
             DWORD light=1,bytes=sizeof(light);
             RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                          L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes);
@@ -12971,18 +14268,24 @@ static DWORD WINAPI SettingsThread(void*)
                     set(host,35,&caption,sizeof(caption));
                 }
             }
+// EMBERVEIL_SETTINGS_UI_END host_theme
+
             ReadDraft();
             SettingsView view;
             wuxc::Grid root{nullptr};
             wuxh::DesktopWindowXamlSource source;
             try {
+// EMBERVEIL_SETTINGS_UI_BEGIN host_attach
                 auto native=source.as<IDesktopWindowXamlSourceNative>();
                 winrt::check_hresult(native->AttachToWindow(host));
                 HWND island{};
                 winrt::check_hresult(native->get_WindowHandle(&island));
                 settingsIsland=island;
-                RECT rc{};GetClientRect(host,&rc);
+                RECT rc{};
+                GetClientRect(host,&rc);
                 SetWindowPos(island,nullptr,0,0,rc.right,rc.bottom,SWP_SHOWWINDOW|SWP_NOZORDER|SWP_NOACTIVATE);
+// EMBERVEIL_SETTINGS_UI_END host_attach
+
                 root=view.BuildUi();
                 source.Content(root);
                 settingsRoot=&root;
@@ -12993,22 +14296,33 @@ static DWORD WINAPI SettingsThread(void*)
                     SetLiveVisible(true);
                     ShowWindow(host,SW_SHOW);
                     SetForegroundWindow(host);
+// EMBERVEIL_SETTINGS_UI_BEGIN host_message_loop
                     auto native2=source.try_as<IDesktopWindowXamlSourceNative2>();
                     while(GetMessageW(&msg,nullptr,0,0)>0){
                         BOOL handled=FALSE;
                         if(native2)native2->PreTranslateMessage(&msg,&handled);
-                        if(!handled){TranslateMessage(&msg);DispatchMessageW(&msg);}
+                        if(!handled){
+                            TranslateMessage(&msg);
+                            DispatchMessageW(&msg);
+                        }
                     }
+// EMBERVEIL_SETTINGS_UI_END host_message_loop
+
                 }
             }catch(...){LogException(L"Hosting XAML settings");}
             view.StopMotion();
+            JoinSettingsSave();
             SetLiveVisible(false);
             PublishLive({});
             settingsRoot=nullptr;
             settingsView=nullptr;
             settingsIsland=nullptr;
             settingsWindow.store(nullptr);
-            try {source.Close();}catch(...){LogException(L"Closing settings island");}
+            try {
+                source.Close();
+            }catch(...){
+                LogException(L"Closing settings island");
+            }
         }catch(...){LogException(L"Creating XAML settings");}
         if(host)
         {
@@ -13027,7 +14341,10 @@ static void Open()
 {
     ThreadGuard lock;
     if(g_stopping.load())return;
-    if(const auto host=settingsWindow.load()){PostMessageW(host,focusSettings,0,0);return;}
+    if(const auto host=settingsWindow.load()){
+        PostMessageW(host,focusSettings,0,0);
+        return;
+    }
     if(settingsThread){
         if(WaitForSingleObject(settingsThread,0)!=WAIT_OBJECT_0)return;
         CloseHandle(settingsThread);
@@ -13070,7 +14387,10 @@ static std::wstring CommittedPrayerIconStyle()
     if (!native_settings::Read(key, style, false))
     {
         const auto raw = Wh_GetStringSetting(key);
-        if (raw) { style = raw; Wh_FreeStringSetting(raw); }
+        if (raw) {
+            style = raw;
+            Wh_FreeStringSetting(raw);
+        }
     }
     for (auto known : {L"clock",L"mosque",L"grand-mosque",L"dua",L"crescent-star",L"celestial"})
         if (style == known) return style;
@@ -13081,11 +14401,7 @@ static std::wstring ReadSetting(PCWSTR key)
 {
     std::wstring local;
     if (native_settings::Read(key, local)) return local;
-    PCWSTR raw = Wh_GetStringSetting(key);
-    std::wstring result = raw ? raw : L"";
-    if (raw)
-        Wh_FreeStringSetting(raw);
-    return result;
+    return native_settings::ReadWindhawkValue(key);
 }
 
 static std::wstring ReadNextPrayerDisplay()
@@ -13108,61 +14424,15 @@ static int ReadFontWeight(PCWSTR key)
     return FW_NORMAL;
 }
 
-// The Windhawk settings API returns 0 for absent integer keys. Use the
-// schema's actual default only when no value was saved; explicit 0 stays 0.
-static int ModernDefault(PCWSTR key, int fallback)
-{
-    struct Entry
-    {
-        PCWSTR key;
-        int value;
-    };
-    static constexpr Entry defaults[] = {
-        {L"TaskbarPill.Monitors.ShowPrimaryMonitor", 1},
-        {L"TaskbarPill.Monitors.ShowSecondaryMonitors", 0},
-        {L"TaskbarPill.Content.ShowCountdown", 1},
-        {L"TaskbarPill.Content.ShowIqamahTime", 1},
-        {L"TaskbarPill.Content.ShowFajrWindowCountdown", 0},
-        {L"TaskbarPill.Appearance.BackgroundOpacity", 100},
-        {L"TaskbarPill.Appearance.BorderOpacity", 20},
-        {L"TaskbarPill.Typography.IqamahFontScale", 80},
-        {L"TaskbarPill.Appearance.CornerRadius", 13},
-        {L"TaskbarPill.Typography.FontSize", 15},
-        {L"General.ShowAmPm", 1},
-        {L"Popup.Behavior.Enabled", 1},
-        {L"Popup.Behavior.PrayerNotifications", 0},
-        {L"Popup.Behavior.PrayerTracker", 1},
-        {L"Popup.Behavior.MinimumNowMinutes", 5},
-        {L"Popup.Behavior.PassedReminderMinutes", 30},
-        {L"Popup.Behavior.OpenOnHover", 1},
-        {L"Popup.Behavior.HoverOpenDelayMs", 500},
-        {L"Popup.Behavior.HoverCloseDelayMs", 500},
-        {L"Popup.Behavior.AutoCloseSeconds", 5},
-        {L"Popup.Appearance.BackgroundOpacity", -1},
-        {L"Popup.Appearance.ShowBorder", 1},
-        {L"Popup.Appearance.ShowSeparators", 1},
-        {L"Popup.Layout.ScalePercent", 100},
-        {L"Popup.Typography.FontSize", 15},
-        {L"Popup.Content.HighlightNextPrayer", 1},
-        {L"Popup.Content.ShowNextPrayerBorder", 1},
-        {L"Popup.Content.BoldNextPrayer", 1},
-        {L"Popup.Content.ShowPrayerIcons", 1},
-        {L"Popup.Content.HighlightOpacity", 20},
-        {L"Advanced.RefreshHours", 168},
-    };
-    for (const auto &entry : defaults)
-        if (wcscmp(key, entry.key) == 0)
-            return entry.value;
-    return fallback;
-}
-
 static int ReadIntSetting(PCWSTR key, int missingDefault = 0)
 {
-    std::wstring local;
-    if (native_settings::Read(key, local)) return static_cast<int>(wcstol(local.c_str(), nullptr, 10));
-    if (!ReadSetting(key).empty())
-        return Wh_GetIntSetting(key);
-    return ModernDefault(key, missingDefault);
+    std::wstring value;
+    if (!native_settings::Read(key, value)) {
+        const auto* field = native_settings::Find(key);
+        if (!field) return missingDefault;
+        value = native_settings::Base(*field);
+    }
+    return static_cast<int>(wcstol(value.c_str(), nullptr, 10));
 }
 
 static void LoadModSettings()
@@ -13358,14 +14628,16 @@ void Wh_ModSettingsChanged()
 {
     // Windhawk also loads into Explorer instances that don't own taskbars.
     // They have no workers to retry a UI dispatch and no taskbar UI to rebuild.
-    if (mawaqit_monitor_discovery::EnumerateTaskbars().empty())
+    if (g_stopping.load() || mawaqit_monitor_discovery::EnumerateTaskbars().empty())
         return;
     native_settings::Load();
     if (auto window=native_settings::settingsWindow.load())
         PostMessageW(window,native_settings::windhawkSettingsUpdated,0,0);
     Wh_Log(L"[Mawaqit] Settings change received; scheduling native slot rebuild");
     g_settingsPending.store(true, std::memory_order_release);
-    bool dispatched = OnTaskbarThread([](void *) { ApplyPendingSettingsOnUiThread(); });
+    bool dispatched = OnTaskbarThread([](void *) {
+        ApplyPendingSettingsOnUiThread();
+    });
     if (!dispatched)
         Wh_Log(L"[Mawaqit] Settings dispatch unavailable; pending update will retry on countdown "
                L"tick");
@@ -13375,11 +14647,11 @@ void Wh_ModSettingsChanged()
 void Wh_ModUninit()
 {
     g_stopping = true;
-    native_settings::Close();
     if (g_stopEvent)
         SetEvent(g_stopEvent);
     if (g_refreshEvent)
         SetEvent(g_refreshEvent);
+    native_settings::Close();
     if (g_worker)
     {
         WaitForSingleObject(g_worker, INFINITE);

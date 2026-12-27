@@ -2,7 +2,7 @@
 // @id              macos-minimize-animation
 // @name            MacOS Minimize Animation
 // @description     Smooth macOS-style genie minimize, restore (open) and optional close animations for every window.
-// @version         3.3.0
+// @version         3.3.1
 // @author          Abdullah Masood
 // @github          https://github.com/Abdullah-Masood-05
 // @include         *
@@ -111,6 +111,10 @@ Thanks!
   (Firefox-based). It's under investigation; if it hits you, add the browser to
   the mod's **Excluded programs** setting as a workaround and please share
   details on the GitHub issue thread.
+- **Argus** (task manager): Argus fades its own window out when you minimize it,
+  and the genie can only start once that fade has finished, so you'll see a short
+  pause first. To get the genie right away, turn off **Settings > Animations >
+  Window transitions** in Argus.
 
 ## See it in action
 - Compile the mod with the button on the left or with Ctrl+B.

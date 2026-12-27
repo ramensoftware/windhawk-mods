@@ -2,7 +2,7 @@
 // @id              taskbar-mini-folders
 // @name            Taskbar Mini Folders
 // @description     Adds mini folders with a 2x2 icon preview to the Windows 11 taskbar. Click one to open a panel with all its apps, files and shortcuts.
-// @version         1.2.0
+// @version         1.2.1
 // @author          Sanekx Arcs
 // @github          https://github.com/SanekxArcs
 // @include         explorer.exe
@@ -85,7 +85,7 @@ most installed apps have a shortcut.
 | Show the folder's own icon on the tile | on | A folder with a custom icon shows that icon instead of the 2x2 preview |
 | Folder path | empty | Leave empty to use `%USERPROFILE%\TaskbarFolders\<name>`. Any existing folder works, and environment variables are expanded |
 | Position in the taskbar | Next to the Start button | Can also be after the last taskbar app, after a chosen number of taskbar icons, or at the far left edge of the taskbar |
-| Number of taskbar icons before the mini folders | 3 | Only for "After a chosen number of taskbar icons". Start, Search and Task View count too. 0 = before the first icon |
+| Number of taskbar icons before the mini folders | 3 | Only for "After a chosen number of taskbar icons". Start, Search and Task View count too. 0 = the same as "Next to the Start button" |
 | Mini folder button size | 40 | Size of the tile, from 28 to 56 |
 | Icons per row in the opened folder | 4 | Width of the panel, from 1 to 10 icons |
 
@@ -135,6 +135,10 @@ you no longer need it.
   between the taskbar icons. Use the position settings to choose where the
   group goes.
 * Pictures show the icon of their file type, not a preview of the picture.
+* If another mod or a Windows 11 Taskbar Styler theme already moves the
+  taskbar buttons (with a render transform), the mini folders don't move the
+  buttons aside, and they can cover the first buttons. Then use the position
+  "After a chosen number of taskbar icons".
 
 Tip: unpin the normal taskbar icons and keep everything in mini folders.
 */
@@ -189,7 +193,8 @@ Tip: unpin the normal taskbar icons and keep everything in mini folders.
   $description: >-
     Only for the position "After a chosen number of taskbar icons". Counted
     from the left (from the top on a vertical taskbar). Start, Search and Task
-    View count as icons too. 0 puts the mini folders before the first icon.
+    View count as icons too. 0 puts the mini folders before the first icon,
+    the same as "Next to the Start button".
 - buttonSize: 40
   $name: Mini folder button size (28 to 56)
 - columns: 4
@@ -224,6 +229,7 @@ Tip: unpin the normal taskbar icons and keep everything in mini folders.
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -411,6 +417,12 @@ void LoadSettings(bool scanAutoFolders) {
              : wcscmp(position.get(), L"after") == 0 ? kPosAfter
                                                      : kPosStart;
     s.afterIcons = std::clamp(Wh_GetIntSetting(L"afterIcons"), 0, 99);
+    if (s.mode == kPosAfter && s.afterIcons == 0) {
+        // "Before the first icon" is the same place as "next to the Start
+        // button". Giving the first taskbar icon a leading margin instead
+        // could make the taskbar lay out forever and crash explorer.exe.
+        s.mode = kPosStart;
+    }
 
     s.buttonSize = std::clamp(Wh_GetIntSetting(L"buttonSize"), 28, 56);
     s.columns = std::clamp(Wh_GetIntSetting(L"columns"), 1, 10);
@@ -813,7 +825,14 @@ struct FrameState {
 struct GapState {
     winrt::weak_ref<FrameworkElement> item;
     Thickness originalMargin{};
-    bool leading = false;
+    // Moving the gap to another icon makes the taskbar lay out again. If
+    // that keeps happening, the layout never settles: give up instead.
+    // After giving up, the panel stays next to the icon that has the gap,
+    // and the mod tries again a while later.
+    ULONGLONG windowStart = 0;
+    int moves = 0;
+    bool gaveUp = false;
+    ULONGLONG gaveUpAt = 0;
 };
 
 void RestoreGap(GapState& gap) {
@@ -828,8 +847,6 @@ struct Injected {
     winrt::weak_ref<wuxc::Panel> rootGrid;
     winrt::weak_ref<FrameworkElement> repeater;
     winrt::weak_ref<wuxc::StackPanel> panel;
-    Thickness originalMargin{};
-    bool changedMargin = false;
     bool setTransform = false;
     winrt::event_token layoutToken{};
     std::shared_ptr<GapState> gap;
@@ -1020,8 +1037,13 @@ bool IsTaskbarLeftAligned() {
 // How far the app buttons are moved to make room for the mini folders.
 // Centered icons: half the panel width, so folders + apps stay centered.
 // Left-aligned icons: the whole width when the folders come first, nothing
-// when they come last.
+// when they come last. At the far left edge this is only the first guess:
+// the layout handler then moves the buttons just as far as needed to clear
+// the mini folders.
 double RepeaterShift(int mode, double width, bool leftAligned) {
+    if (mode == kPosEdge) {
+        return leftAligned ? width : 0;
+    }
     if (mode == kPosStart) {
         return leftAligned ? width : width / 2;
     }
@@ -1139,25 +1161,22 @@ bool InjectIntoFrame(FrameworkElement frame) {
     inj.rootGrid = winrt::make_weak(rootGrid);
     inj.repeater = winrt::make_weak(repeater);
     inj.panel = winrt::make_weak(panel);
-    inj.originalMargin = repeater.Margin();
     inj.gap = std::make_shared<GapState>();
 
     wuxm::TranslateTransform shift = nullptr;
-    if (s.mode == kPosEdge) {
-        // Far left (top) edge: push the taskbar buttons aside.
-        Thickness margin = inj.originalMargin;
-        (vertical ? margin.Top : margin.Left) += length;
-        repeater.Margin(margin);
-        inj.changedMargin = true;
-    } else if (s.mode != kPosAfter && !repeater.RenderTransform()) {
-        // Next to the Start button / after the last app: shift the app
-        // buttons to make room (see RepeaterShift), then keep the panel
-        // glued to the first/last button.
+    if (s.mode != kPosAfter && !repeater.RenderTransform()) {
+        // Shift the app buttons to make room (see RepeaterShift). Next to
+        // the Start button / after the last app, the panel is then kept
+        // glued to the first/last button. A render transform doesn't change
+        // the layout, so the system tray stays where it is. (A margin on
+        // the buttons moved the tray on a taskbar at the top of the screen.)
         shift = wuxm::TranslateTransform();
         double shiftBy = RepeaterShift(s.mode, length, vertical || IsTaskbarLeftAligned());
         vertical ? shift.Y(shiftBy) : shift.X(shiftBy);
         repeater.RenderTransform(shift);
         inj.setTransform = true;
+    } else if (s.mode != kPosAfter) {
+        Wh_Log(L"The taskbar buttons already have a render transform, not shifting them");
     }
 
     int mode = s.mode;
@@ -1187,12 +1206,12 @@ bool InjectIntoFrame(FrameworkElement frame) {
                     QueueRebuildOnUiThread();
                     return;
                 }
-                if (mode == kPosEdge) {
-                    return;
+                if (mode == kPosEdge && !shift) {
+                    return;  // nothing to move (see InjectIntoFrame)
                 }
 
                 // The taskbar alignment can be changed at any time.
-                if (shift) {
+                if (shift && mode != kPosEdge) {
                     double shiftBy = RepeaterShift(mode, length, vertical || IsTaskbarLeftAligned());
                     double current = vertical ? shift.Y() : shift.X();
                     if (current != shiftBy) {
@@ -1202,6 +1221,11 @@ bool InjectIntoFrame(FrameworkElement frame) {
 
                 // Visible buttons (Start + apps): where each one starts
                 // along the taskbar, and its size along the taskbar.
+                // Positions come from the layout (ActualOffset), without the
+                // buttons' own render transforms: other mods (like Taskbar
+                // Dock Animation) scale and move the buttons on every frame,
+                // and following that would move the mini folders on every
+                // frame too.
                 struct Item {
                     double pos;
                     double size;
@@ -1209,6 +1233,9 @@ bool InjectIntoFrame(FrameworkElement frame) {
                 };
                 std::vector<Item> items;
                 double rootLength = vertical ? rootH : rootW;
+                auto repPt = rep.TransformToVisual(root).TransformPoint(
+                    winrt::Windows::Foundation::Point{0, 0});
+                double repPos = vertical ? repPt.Y : repPt.X;
                 int count = wuxm::VisualTreeHelper::GetChildrenCount(rep);
                 for (int i = 0; i < count; i++) {
                     auto item = wuxm::VisualTreeHelper::GetChild(rep, i)
@@ -1220,9 +1247,8 @@ bool InjectIntoFrame(FrameworkElement frame) {
                     if (size <= 0) {
                         continue;
                     }
-                    auto pt = item.TransformToVisual(root).TransformPoint(
-                        winrt::Windows::Foundation::Point{0, 0});
-                    double pos = vertical ? pt.Y : pt.X;
+                    auto offset = item.ActualOffset();
+                    double pos = repPos + (vertical ? offset.y : offset.x);
                     if (pos < -1 || pos > rootLength) {
                         continue;  // recycled, off-screen
                     }
@@ -1232,32 +1258,75 @@ bool InjectIntoFrame(FrameworkElement frame) {
                     return;
                 }
 
+                if (mode == kPosEdge) {
+                    // The panel stays at the edge by itself. Move the
+                    // buttons only as far as needed to clear it.
+                    double current = vertical ? shift.Y() : shift.X();
+                    double minPos = 1e9;
+                    for (auto& it : items) {
+                        minPos = std::min(minPos, it.pos);
+                    }
+                    auto pp = pnl.TransformToVisual(root).TransformPoint(
+                        winrt::Windows::Foundation::Point{0, 0});
+                    double panelEnd = (vertical ? pp.Y : pp.X) + contentLength + kPanelSideMargin;
+                    double shiftBy = std::round(std::max(0.0, panelEnd - (minPos - current)));
+                    if (std::abs(shiftBy - current) > 0.5) {
+                        vertical ? shift.Y(shiftBy) : shift.X(shiftBy);
+                    }
+                    return;
+                }
+
                 double target;
                 if (mode == kPosAfter) {
                     // Make a gap after icon number `afterIcons` by giving
-                    // that icon extra margin (or the first icon, for 0). The
-                    // taskbar then lays out and centers the icons itself.
+                    // that icon extra margin. The taskbar then lays out and
+                    // centers the icons itself. (0 icons is handled as
+                    // kPosStart when the settings are read.)
                     std::sort(items.begin(), items.end(),
                               [](const Item& a, const Item& b) { return a.pos < b.pos; });
-                    int n = std::min(afterIcons, (int)items.size());
-                    const Item& anchor = items[n == 0 ? 0 : n - 1];
-                    bool leading = n == 0;
-                    if (gap->item.get() != anchor.element || gap->leading != leading) {
-                        RestoreGap(*gap);
-                        Thickness m = anchor.element.Margin();
-                        gap->originalMargin = m;
-                        gap->leading = leading;
-                        gap->item = winrt::make_weak(anchor.element);
-                        if (vertical) {
-                            (leading ? m.Top : m.Bottom) += length;
-                        } else {
-                            (leading ? m.Left : m.Right) += length;
+                    int n = std::clamp(afterIcons, 1, (int)items.size());
+                    const Item* anchor = &items[n - 1];
+                    if (gap->item.get() != anchor->element) {
+                        ULONGLONG now = GetTickCount64();
+                        if (gap->gaveUp && now - gap->gaveUpAt > 10000) {
+                            // Try again: the taskbar may have settled by now.
+                            gap->gaveUp = false;
+                            gap->windowStart = now;
+                            gap->moves = 0;
                         }
-                        anchor.element.Margin(m);
-                        return;  // the taskbar lays out again
+                        if (gap->gaveUp) {
+                            // Keep the panel next to the icon that has the
+                            // gap, so the mini folders don't stay hidden.
+                            auto gapItem = gap->item.get();
+                            auto it = std::find_if(items.begin(), items.end(),
+                                                   [&](const Item& i) { return i.element == gapItem; });
+                            if (!gapItem || it == items.end()) {
+                                return;
+                            }
+                            anchor = &*it;
+                        } else {
+                            if (now - gap->windowStart > 2000) {
+                                gap->windowStart = now;
+                                gap->moves = 0;
+                            }
+                            if (++gap->moves > 20) {
+                                // Keep the last gap and stop moving it for
+                                // a while.
+                                gap->gaveUp = true;
+                                gap->gaveUpAt = now;
+                                Wh_Log(L"The taskbar layout doesn't settle, not moving the gap for now");
+                                return;
+                            }
+                            RestoreGap(*gap);
+                            Thickness m = anchor->element.Margin();
+                            gap->originalMargin = m;
+                            gap->item = winrt::make_weak(anchor->element);
+                            (vertical ? m.Bottom : m.Right) += length;
+                            anchor->element.Margin(m);
+                            return;  // the taskbar lays out again
+                        }
                     }
-                    target = leading ? anchor.pos - length + kPanelSideMargin
-                                     : anchor.pos + anchor.size + kPanelSideMargin;
+                    target = anchor->pos + anchor->size + kPanelSideMargin;
                 } else {
                     double minPos = 1e9, maxPos = -1e9;
                     for (auto& it : items) {
@@ -1315,9 +1384,6 @@ void RemoveAllPanels() {
             if (auto repeater = inj.repeater.get()) {
                 if (inj.layoutToken) {
                     repeater.LayoutUpdated(inj.layoutToken);
-                }
-                if (inj.changedMargin) {
-                    repeater.Margin(inj.originalMargin);
                 }
                 if (inj.setTransform) {
                     repeater.RenderTransform(nullptr);

@@ -2,7 +2,7 @@
 // @id              taskbar-grouping
 // @name            Disable grouping on the taskbar
 // @description     Causes a separate button to be created on the taskbar for each new window
-// @version         1.3.12
+// @version         1.3.13
 // @author          m417z
 // @github          https://github.com/m417z
 // @twitter         https://twitter.com/m417z
@@ -59,7 +59,9 @@ check out [7+ Taskbar Tweaker](https://tweaker.ramensoftware.com/).
 - placeUngroupedItemsTogether: "0"
   $name: Place ungrouped items together
   $description: >-
-    Place each newly opened item next to existing items it would group with.
+    Place each newly opened item, or an item moved from another monitor, next
+    to existing items it would group with. With "On", items on secondary
+    taskbars also follow the order of the primary taskbar.
   $options:
   - 0: Off
   - 1: On
@@ -174,7 +176,6 @@ enum class WinVersion {
     Unsupported,
     Win10,
     Win11,
-    Win11_24H2,
 };
 
 constexpr WCHAR kCustomGroupPrefix[] = L"Windhawk_Group_";
@@ -195,7 +196,10 @@ PVOID g_findTaskBtnGroup_TaskGroupSentinel =
     &g_findTaskBtnGroup_TaskGroupSentinel;
 std::function<bool(PVOID)> g_findTaskBtnGroup_Callback;
 std::atomic<DWORD> g_cTaskListWnd_TaskCreated_ThreadId;
+std::atomic<DWORD> g_cTaskBand__HandleMonitorChanged_ThreadId;
+std::atomic<DWORD> g_cTaskBand__HandleSyncDisplayChange_ThreadId;
 std::atomic<DWORD> g_cTaskListWnd__CreateTBGroup_ThreadId;
+PVOID g_cTaskListWnd__CreateTBGroup_TaskList;
 std::atomic<DWORD> g_taskCreatedReplacingPinnedThreadId;
 bool g_disableGetLauncherName;
 std::atomic<DWORD> g_compareStringOrdinalHookThreadId;
@@ -508,8 +512,10 @@ void ProcessResolvedWindow(PVOID pThis, RESOLVEDWINDOW* resolvedWindow) {
     if (!customGroup) {
         winrt::com_ptr<IUnknown> taskGroupMatched;
         winrt::com_ptr<IUnknown> taskItemMatched;
+        // Match without the window handle, since a window that changes its app
+        // ID is still in the task group of its previous app ID.
         HRESULT hr = CTaskBand__MatchWindow_Original(
-            pThis, resolvedWindow->hButtonWnd, resolvedWindow->pAppItemIdList,
+            pThis, nullptr, resolvedWindow->pAppItemIdList,
             resolvedWindow->szAppIdStr, 1, taskGroupMatched.put_void(),
             taskItemMatched.put_void());
         if (FAILED(hr)) {
@@ -523,6 +529,13 @@ void ProcessResolvedWindow(PVOID pThis, RESOLVEDWINDOW* resolvedWindow) {
         if (g_settings.pinnedItemsMode == PinnedItemsMode::replace &&
             isMatchPinned) {
             // Will group with a pinned item, resolve normally.
+            return;
+        }
+
+        if (g_settings.pinnedItemsMode ==
+                PinnedItemsMode::keepInPlaceAndNoUngrouping &&
+            !isMatchPinned) {
+            // Will group with the running instances, resolve normally.
             return;
         }
     }
@@ -687,6 +700,26 @@ PVOID GetTaskBand() {
     }
 
     return taskBand;
+}
+
+PVOID GetPrimaryTaskList() {
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (!hTaskbarWnd) {
+        return nullptr;
+    }
+
+    HWND hTaskSwWnd = (HWND)GetProp(hTaskbarWnd, L"TaskbandHWND");
+    if (!hTaskSwWnd) {
+        return nullptr;
+    }
+
+    HWND hTaskListWnd =
+        FindWindowEx(hTaskSwWnd, nullptr, L"MSTaskListWClass", nullptr);
+    if (!hTaskListWnd) {
+        return nullptr;
+    }
+
+    return (PVOID)GetWindowLongPtr(hTaskListWnd, 0);
 }
 
 winrt::com_ptr<IUnknown> GetTaskGroupWithoutSuffix(
@@ -903,6 +936,13 @@ PCWSTR WINAPI CTaskGroup_GetIconResource_Hook(PVOID pThis) {
     return CTaskGroup_GetIconResource_Original(pThis);
 }
 
+bool IsTaskGroupShortcutFileMissing(PVOID taskGroup) {
+    const ITEMIDLIST* idList = CTaskGroup_GetShortcutIDList_Original(taskGroup);
+    WCHAR path[MAX_PATH];
+    return idList && SHGetPathFromIDList(idList, path) &&
+           GetFileAttributes(path) == INVALID_FILE_ATTRIBUTES;
+}
+
 using CTaskBand__UpdateItemIcon_t = void(WINAPI*)(PVOID pThis,
                                                   PVOID taskGroup,
                                                   PVOID taskItem,
@@ -920,8 +960,9 @@ void WINAPI CTaskBand__UpdateItemIcon_Hook(PVOID pThis,
     g_inUpdateItemIcon = false;
 
     // Suffixed groups get their icon from the shortcut of this group, which
-    // might have changed, e.g. if the app changed the shortcut icon.
-    if (!taskItem) {
+    // might have changed, e.g. if the app changed the shortcut icon. When
+    // unpinning, the shortcut file can already be deleted at this point.
+    if (!taskItem && !IsTaskGroupShortcutFileMissing(taskGroup)) {
         PCWSTR appId = CTaskGroup_GetAppID_Original(taskGroup);
         if (appId && !FindAppIdSuffix(appId)) {
             ForEachSuffixedTaskGroup(
@@ -1100,6 +1141,28 @@ PVOID FindTaskBtnGroup(PVOID taskList,
     return taskBtnGroup;
 }
 
+using CTaskListWnd__MoveTaskBtnGroup_t = HRESULT(WINAPI*)(PVOID pThis,
+                                                          int indexFrom,
+                                                          int indexTo);
+CTaskListWnd__MoveTaskBtnGroup_t CTaskListWnd__MoveTaskBtnGroup_Original;
+
+// Moves the button group of the task group to the slot before the button group
+// at the given index.
+void MoveTaskBtnGroupToSlot(PVOID taskList, PVOID taskGroup, int slot) {
+    int index;
+    if (!CTaskListWnd__GetTBGroupFromGroup_Original(taskList, taskGroup,
+                                                    &index)) {
+        return;
+    }
+
+    // The target index is counted after the removal from the current index.
+    int indexTo = index < slot ? slot - 1 : slot;
+    if (indexTo != index) {
+        Wh_Log(L"Moving button group from %d to %d", index, indexTo);
+        CTaskListWnd__MoveTaskBtnGroup_Original(taskList, index, indexTo);
+    }
+}
+
 using CTaskListWnd_IsOnPrimaryTaskband_t = BOOL(WINAPI*)(PVOID pThis);
 CTaskListWnd_IsOnPrimaryTaskband_t CTaskListWnd_IsOnPrimaryTaskband_Original;
 
@@ -1113,12 +1176,43 @@ PVOID WINAPI CTaskListWnd__CreateTBGroup_Hook(PVOID pThis,
     Wh_Log(L">");
 
     g_cTaskListWnd__CreateTBGroup_ThreadId = GetCurrentThreadId();
+    g_cTaskListWnd__CreateTBGroup_TaskList = pThis;
 
     PVOID ret = CTaskListWnd__CreateTBGroup_Original(pThis, taskGroup, index);
 
     g_cTaskListWnd__CreateTBGroup_ThreadId = 0;
 
     return ret;
+}
+
+using CTaskBand__HandleMonitorChanged_t = void(WINAPI*)(PVOID pThis,
+                                                        PVOID taskGroup,
+                                                        PVOID taskItem);
+CTaskBand__HandleMonitorChanged_t CTaskBand__HandleMonitorChanged_Original;
+void WINAPI CTaskBand__HandleMonitorChanged_Hook(PVOID pThis,
+                                                 PVOID taskGroup,
+                                                 PVOID taskItem) {
+    Wh_Log(L">");
+
+    g_cTaskBand__HandleMonitorChanged_ThreadId = GetCurrentThreadId();
+
+    CTaskBand__HandleMonitorChanged_Original(pThis, taskGroup, taskItem);
+
+    g_cTaskBand__HandleMonitorChanged_ThreadId = 0;
+}
+
+using CTaskBand__HandleSyncDisplayChange_t = void(WINAPI*)(PVOID pThis,
+                                                           int flags);
+CTaskBand__HandleSyncDisplayChange_t
+    CTaskBand__HandleSyncDisplayChange_Original;
+void WINAPI CTaskBand__HandleSyncDisplayChange_Hook(PVOID pThis, int flags) {
+    Wh_Log(L">");
+
+    g_cTaskBand__HandleSyncDisplayChange_ThreadId = GetCurrentThreadId();
+
+    CTaskBand__HandleSyncDisplayChange_Original(pThis, flags);
+
+    g_cTaskBand__HandleSyncDisplayChange_ThreadId = 0;
 }
 
 // Returns the index of the pinned button matching the suffixed app ID of the
@@ -1165,6 +1259,51 @@ int FindPinnedTaskBtnGroupIndexForSuffixed(HDPA hdpa, PVOID taskBtnGroup) {
     return -1;
 }
 
+// Returns whether a window with the given shortcut and app ID would be grouped
+// with the task group if app ID suffixes were ignored.
+bool TaskGroupMatchesIgnoringSuffix(PVOID taskGroup,
+                                    const ITEMIDLIST* idList,
+                                    PCWSTR appId) {
+    DWORD prevThreadId = g_compareStringOrdinalHookThreadId;
+    bool prevIgnoreSuffix = g_compareStringOrdinalIgnoreSuffix;
+
+    g_compareStringOrdinalHookThreadId = GetCurrentThreadId();
+    g_compareStringOrdinalIgnoreSuffix = true;
+
+    int windowMatchConfidence;
+    winrt::com_ptr<IUnknown> taskItemMatched;
+    HRESULT hr = CTaskGroup_DoesWindowMatch_Original(
+        taskGroup, nullptr, idList, appId, &windowMatchConfidence,
+        taskItemMatched.put_void());
+
+    g_compareStringOrdinalHookThreadId = prevThreadId;
+    g_compareStringOrdinalIgnoreSuffix = prevIgnoreSuffix;
+
+    return SUCCEEDED(hr);
+}
+
+// Returns the index of the first button of the task list which the task group
+// would be grouped with if app ID suffixes were ignored, or -1 if there's none.
+int FindTaskBtnGroupIndexIgnoringSuffix(PVOID taskList, PVOID taskGroup) {
+    const ITEMIDLIST* idList = CTaskGroup_GetShortcutIDList_Original(taskGroup);
+    PCWSTR appId = CTaskGroup_GetAppID_Original(taskGroup);
+
+    int index;
+    if (!FindTaskBtnGroup(
+            taskList,
+            [idList, appId](PVOID taskBtnGroup) {
+                PVOID taskGroupIter =
+                    CTaskBtnGroup_GetGroup_Original(taskBtnGroup);
+                return taskGroupIter && TaskGroupMatchesIgnoringSuffix(
+                                            taskGroupIter, idList, appId);
+            },
+            &index)) {
+        return -1;
+    }
+
+    return index;
+}
+
 using DPA_InsertPtr_t = decltype(&DPA_InsertPtr);
 DPA_InsertPtr_t DPA_InsertPtr_Original;
 int WINAPI DPA_InsertPtr_Hook(HDPA hdpa, int i, void* p) {
@@ -1197,8 +1336,7 @@ int WINAPI DPA_InsertPtr_Hook(HDPA hdpa, int i, void* p) {
 
     auto original = [=]() { return DPA_InsertPtr_Original(hdpa, i, p); };
 
-    if (g_cTaskListWnd_TaskCreated_ThreadId != GetCurrentThreadId() ||
-        g_cTaskListWnd__CreateTBGroup_ThreadId != GetCurrentThreadId()) {
+    if (g_cTaskListWnd__CreateTBGroup_ThreadId != GetCurrentThreadId()) {
         return original();
     }
 
@@ -1208,6 +1346,8 @@ int WINAPI DPA_InsertPtr_Hook(HDPA hdpa, int i, void* p) {
 
     Wh_Log(L"> i=%d, count=%d", i, DPA_GetPtrCount(hdpa));
 
+    // Not limited to TaskCreated: a window which moves from another monitor or
+    // virtual desktop is added by _TaskCreated alone.
     if (g_taskCreatedReplacingPinnedThreadId == GetCurrentThreadId() && p) {
         int pinnedIndex = FindPinnedTaskBtnGroupIndexForSuffixed(hdpa, p);
         Wh_Log(L"Matched pinned item index: %d", pinnedIndex);
@@ -1218,7 +1358,16 @@ int WINAPI DPA_InsertPtr_Hook(HDPA hdpa, int i, void* p) {
         }
     }
 
-    if (g_settings.placeUngroupedItemsTogether ==
+    // A window which moves from another monitor, or from a monitor which was
+    // removed, is placed like a newly opened one, but not a window which is
+    // shown on a virtual desktop switch.
+    DWORD threadId = GetCurrentThreadId();
+    bool taskCreatedOrMonitorChanged =
+        g_cTaskListWnd_TaskCreated_ThreadId == threadId ||
+        g_cTaskBand__HandleMonitorChanged_ThreadId == threadId ||
+        g_cTaskBand__HandleSyncDisplayChange_ThreadId == threadId;
+    if (!taskCreatedOrMonitorChanged ||
+        g_settings.placeUngroupedItemsTogether ==
             PlaceUngroupedItemsTogetherMode::off ||
         i != DA_LAST || !p) {
         return original();
@@ -1248,36 +1397,63 @@ int WINAPI DPA_InsertPtr_Hook(HDPA hdpa, int i, void* p) {
 
         if (g_settings.placeUngroupedItemsTogether ==
             PlaceUngroupedItemsTogetherMode::nonPinnedOnly) {
-            bool pinned = CTaskGroup_GetFlags_Original(taskGroupIter) & 1;
-            if (pinned) {
+            // Skip pinned items which have no windows on this taskbar.
+            bool isPinnedType =
+                CTaskBtnGroup_GetGroupType_Original(taskBtnGroupIter) == 2;
+            if (isPinnedType) {
                 continue;
             }
         }
 
-        DWORD prevThreadId = g_compareStringOrdinalHookThreadId;
-        bool prevIgnoreSuffix = g_compareStringOrdinalIgnoreSuffix;
-
-        g_compareStringOrdinalHookThreadId = GetCurrentThreadId();
-        g_compareStringOrdinalIgnoreSuffix = true;
-
-        int windowMatchConfidence;
-        winrt::com_ptr<IUnknown> taskItemMatched;
-        HRESULT hr = CTaskGroup_DoesWindowMatch_Original(
-            taskGroupIter, nullptr, idList, appId, &windowMatchConfidence,
-            taskItemMatched.put_void());
-        if (SUCCEEDED(hr)) {
+        if (TaskGroupMatchesIgnoringSuffix(taskGroupIter, idList, appId)) {
             lastMatchIndex = i;
         }
-
-        g_compareStringOrdinalHookThreadId = prevThreadId;
-        g_compareStringOrdinalIgnoreSuffix = prevIgnoreSuffix;
     }
 
     if (lastMatchIndex != DA_LAST) {
-        i = lastMatchIndex + 1;
+        return DPA_InsertPtr_Original(hdpa, lastMatchIndex + 1, p);
     }
 
-    return DPA_InsertPtr_Original(hdpa, i, p);
+    // Unless taskbar buttons are shown on all taskbars, secondary taskbars
+    // don't show pinned items, so follow the order of the primary taskbar:
+    // insert after the last button of an app which comes no later there.
+    PVOID taskList_TaskListUI =
+        (BYTE*)g_cTaskListWnd__CreateTBGroup_TaskList + ITaskListUIOffset;
+    if (g_settings.placeUngroupedItemsTogether ==
+            PlaceUngroupedItemsTogetherMode::on &&
+        !CTaskListWnd_IsOnPrimaryTaskband_Original(taskList_TaskListUI)) {
+        PVOID primaryTaskList = GetPrimaryTaskList();
+        int primaryIndex = primaryTaskList
+                               ? FindTaskBtnGroupIndexIgnoringSuffix(
+                                     primaryTaskList, taskGroup)
+                               : -1;
+        if (primaryIndex != -1) {
+            int insertIndex = 0;
+            for (int j = 0; j < count; j++) {
+                PVOID taskBtnGroupIter = DPA_GetPtr(hdpa, j);
+                PVOID taskGroupIter =
+                    taskBtnGroupIter
+                        ? CTaskBtnGroup_GetGroup_Original(taskBtnGroupIter)
+                        : nullptr;
+                if (!taskGroupIter) {
+                    continue;
+                }
+
+                int primaryIndexIter = FindTaskBtnGroupIndexIgnoringSuffix(
+                    primaryTaskList, taskGroupIter);
+                if (primaryIndexIter != -1 &&
+                    primaryIndexIter <= primaryIndex) {
+                    insertIndex = j + 1;
+                }
+            }
+
+            Wh_Log(L"Inserting at %d to follow the primary taskbar order",
+                   insertIndex);
+            return DPA_InsertPtr_Original(hdpa, insertIndex, p);
+        }
+    }
+
+    return original();
 }
 
 using DPA_DeletePtr_t = decltype(&DPA_DeletePtr);
@@ -1330,6 +1506,62 @@ using CTaskListWnd_HandleTaskGroupUnpinned_t = void(WINAPI*)(PVOID pThis,
                                                              int flags);
 CTaskListWnd_HandleTaskGroupUnpinned_t
     CTaskListWnd_HandleTaskGroupUnpinned_Original;
+
+// Hands the app ID of an unpinned task group which is about to be removed to a
+// suffixed task group. Without an unsuffixed task group, the suffix is exposed,
+// e.g. it's saved in the shortcut when pinning.
+void HandleUnsuffixedGroupUnpinned(PVOID taskGroup) {
+    if (CTaskGroup_GetNumItems_Original(taskGroup) > 0) {
+        return;
+    }
+
+    PVOID taskBand = GetTaskBand();
+    if (!taskBand) {
+        return;
+    }
+
+    PCWSTR appId = CTaskGroup_GetAppID_Original(taskGroup);
+    if (!appId || FindAppIdSuffix(appId)) {
+        return;
+    }
+
+    winrt::com_ptr<IUnknown> taskGroupMatched =
+        FindSuffixedTaskGroup(taskBand, appId);
+    if (!taskGroupMatched) {
+        return;
+    }
+
+    Wh_Log(L"Swapping app IDs with matched suffixed item");
+
+    std::wstring appIdCopy = appId;
+    CTaskGroup_SetAppID_Original(
+        taskGroup, CTaskGroup_GetAppID_Original(taskGroupMatched.get()));
+    CTaskGroup_SetAppID_Original(taskGroupMatched.get(), appIdCopy.c_str());
+
+    // The group needs the shortcut to be pinned again, and suffixed groups get
+    // their icon from it.
+    if (CTaskGroup_IsImmersiveGroup_Original(taskGroup)) {
+        // A packaged app's shortcut can't be looked up by the app ID.
+        CTaskGroup_SetShortcutIDList_Original(
+            taskGroupMatched.get(),
+            CTaskGroup_GetShortcutIDList_Original(taskGroup));
+    } else {
+        // Called only for its side effect: the group caches the shortcut of its
+        // app ID.
+        ILFree(
+            CTaskGroup_GetApplicationIDList_Original(taskGroupMatched.get()));
+    }
+}
+
+void WINAPI CTaskListWnd_HandleTaskGroupUnpinned_Hook(PVOID pThis,
+                                                      PVOID taskGroup,
+                                                      int flags) {
+    Wh_Log(L">");
+
+    CTaskListWnd_HandleTaskGroupUnpinned_Original(pThis, taskGroup, flags);
+
+    HandleUnsuffixedGroupUnpinned(taskGroup);
+}
 
 void SwapTaskGroupIds(PVOID taskGroup1, PVOID taskGroup2) {
     WCHAR appId1Copy[MAX_PATH] = L"";
@@ -1412,10 +1644,24 @@ void HandleUnsuffixedInstanceOnTaskDestroyed(PVOID taskList_TaskListUI,
                                                       taskGroup, 0);
         CTaskListWnd_HandleTaskGroupPinned_Original(taskList_TaskListUI,
                                                     taskGroupMatched.get());
+        int removedIndex = g_doingPinnedItemSwapIndex;
         g_doingPinnedItemSwapThreadId = 0;
         g_doingPinnedItemSwapFromTaskGroup = nullptr;
         g_doingPinnedItemSwapToTaskGroup = nullptr;
         g_doingPinnedItemSwapIndex = -1;
+
+        // Pinning doesn't move an existing button of the matched item, e.g. of
+        // a window which was just added from another virtual desktop.
+        PVOID taskList = (BYTE*)taskList_TaskListUI - ITaskListUIOffset;
+        int slot;
+        if (!CTaskListWnd__GetTBGroupFromGroup_Original(taskList, taskGroup,
+                                                        &slot)) {
+            slot = removedIndex;
+        }
+
+        if (slot != -1) {
+            MoveTaskBtnGroupToSlot(taskList, taskGroupMatched.get(), slot);
+        }
     }
 }
 
@@ -1527,8 +1773,10 @@ void HandleSuffixedInstanceOnTaskCreated(PVOID taskList_TaskListUI,
         return;
     }
 
-    PVOID taskBtnGroupMatched =
-        FindTaskBtnGroup(taskList, [appIdOriginal](PVOID taskBtnGroup) {
+    int taskBtnGroupMatchedIndex;
+    PVOID taskBtnGroupMatched = FindTaskBtnGroup(
+        taskList,
+        [appIdOriginal](PVOID taskBtnGroup) {
             PVOID taskGroup = CTaskBtnGroup_GetGroup_Original(taskBtnGroup);
             if (!taskGroup) {
                 return false;
@@ -1542,7 +1790,8 @@ void HandleSuffixedInstanceOnTaskCreated(PVOID taskList_TaskListUI,
             bool matched = SUCCEEDED(hr);
 
             return matched;
-        });
+        },
+        &taskBtnGroupMatchedIndex);
     if (!taskBtnGroupMatched) {
         return;
     }
@@ -1560,6 +1809,10 @@ void HandleSuffixedInstanceOnTaskCreated(PVOID taskList_TaskListUI,
     }
 
     Wh_Log(L"Swapping with matched pinned item");
+
+    // Place the button after the pinned item, which is removed after the swap.
+    // A new button is already there, see DPA_InsertPtr_Hook.
+    MoveTaskBtnGroupToSlot(taskList, taskGroup, taskBtnGroupMatchedIndex + 1);
 
     SwapTaskGroupIds(taskGroup, taskGroupMatched);
 
@@ -1677,7 +1930,9 @@ VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule, UINT* puPtrLen) {
     return (VS_FIXEDFILEINFO*)pFixedFileInfo;
 }
 
-WinVersion GetExplorerVersion() {
+WinVersion GetExplorerVersion(bool* hasWin10Taskbar) {
+    *hasWin10Taskbar = false;
+
     VS_FIXEDFILEINFO* fixedFileInfo = GetModuleVersionInfo(nullptr, nullptr);
     if (!fixedFileInfo) {
         return WinVersion::Unsupported;
@@ -1692,12 +1947,12 @@ WinVersion GetExplorerVersion() {
 
     switch (major) {
         case 10:
+            // explorer.exe includes the Win10 taskbar before this build.
+            *hasWin10Taskbar = build < 26100 || (build == 26100 && qfe < 1301);
             if (build < 22000) {
                 return WinVersion::Win10;
-            } else if (build < 26100) {
-                return WinVersion::Win11;
             } else {
-                return WinVersion::Win11_24H2;
+                return WinVersion::Win11;
             }
             break;
     }
@@ -1795,6 +2050,8 @@ bool HookExplorerPatcherSymbols(HMODULE explorerPatcherModule) {
          &CTaskBtnGroup_GetGroup_Original, CTaskBtnGroup_GetGroup_Hook},
         {R"(?_GetTBGroupFromGroup@CTaskListWnd@@IEAAPEAUITaskBtnGroup@@PEAUITaskGroup@@PEAH@Z)",
          &CTaskListWnd__GetTBGroupFromGroup_Original},
+        {R"(?_MoveTaskBtnGroup@CTaskListWnd@@IEAAJHH@Z)",
+         &CTaskListWnd__MoveTaskBtnGroup_Original},
         {R"(?IsOnPrimaryTaskband@CTaskListWnd@@UEAAHXZ)",
          &CTaskListWnd_IsOnPrimaryTaskband_Original},
         {R"(?_CreateTBGroup@CTaskListWnd@@IEAAPEAUITaskBtnGroup@@PEAUITaskGroup@@H@Z)",
@@ -1802,6 +2059,12 @@ bool HookExplorerPatcherSymbols(HMODULE explorerPatcherModule) {
          CTaskListWnd__CreateTBGroup_Hook},
         {R"(?TaskCreated@CTaskListWnd@@UEAAJPEAUITaskGroup@@PEAUITaskItem@@@Z)",
          &CTaskListWnd_TaskCreated_Original, CTaskListWnd_TaskCreated_Hook},
+        {R"(?_HandleMonitorChanged@CTaskBand@@IEAAXPEAUITaskGroup@@PEAUITaskItem@@@Z)",
+         &CTaskBand__HandleMonitorChanged_Original,
+         CTaskBand__HandleMonitorChanged_Hook},
+        {R"(?_HandleSyncDisplayChange@CTaskBand@@IEAAXW4SyncDisplayChangeFlags@@@Z)",
+         &CTaskBand__HandleSyncDisplayChange_Original,
+         CTaskBand__HandleSyncDisplayChange_Hook},
         {// Available from Windows 11.
          R"(?HandleTaskGroupSwitchItemAdded@CTaskBand@@IEAAJPEAUISwitchItem@Multitasking@ComposableShell@Internal@Windows@ABI@@@Z)",
          &CTaskBand_HandleTaskGroupSwitchItemAdded_Original,
@@ -1811,7 +2074,8 @@ bool HookExplorerPatcherSymbols(HMODULE explorerPatcherModule) {
         {R"(?HandleTaskGroupPinned@CTaskListWnd@@UEAAXPEAUITaskGroup@@@Z)",
          &CTaskListWnd_HandleTaskGroupPinned_Original},
         {R"(?HandleTaskGroupUnpinned@CTaskListWnd@@UEAAXPEAUITaskGroup@@W4HandleTaskGroupUnpinnedFlags@@@Z)",
-         &CTaskListWnd_HandleTaskGroupUnpinned_Original},
+         &CTaskListWnd_HandleTaskGroupUnpinned_Original,
+         CTaskListWnd_HandleTaskGroupUnpinned_Hook},
         {// An older variant, see the newer variant below.
          R"(?TaskDestroyed@CTaskListWnd@@UEAAJPEAUITaskGroup@@PEAUITaskItem@@W4TaskDestroyedFlags@@@Z)",
          &CTaskListWnd_TaskDestroyed_Original, CTaskListWnd_TaskDestroyed_Hook,
@@ -2055,6 +2319,10 @@ bool HookTaskbarSymbols() {
                 &CTaskListWnd__GetTBGroupFromGroup_Original,
             },
             {
+                {LR"(protected: long __cdecl CTaskListWnd::_MoveTaskBtnGroup(int,int))"},
+                &CTaskListWnd__MoveTaskBtnGroup_Original,
+            },
+            {
                 {LR"(public: virtual int __cdecl CTaskListWnd::IsOnPrimaryTaskband(void))"},
                 &CTaskListWnd_IsOnPrimaryTaskband_Original,
             },
@@ -2089,6 +2357,7 @@ bool HookTaskbarSymbols() {
                     LR"(public: virtual void __cdecl CTaskListWnd::HandleTaskGroupUnpinned(struct ITaskGroup *,enum HandleTaskGroupUnpinnedFlags))",
                 },
                 &CTaskListWnd_HandleTaskGroupUnpinned_Original,
+                CTaskListWnd_HandleTaskGroupUnpinned_Hook,
             },
             {
                 {LR"(public: virtual long __cdecl CTaskListWnd::TaskCreated(struct ITaskGroup *,struct ITaskItem *))"},
@@ -2113,6 +2382,16 @@ bool HookTaskbarSymbols() {
                 {LR"(protected: long __cdecl CTaskListWnd::_TaskCreated(struct ITaskGroup *,struct ITaskItem *,int))"},
                 &CTaskListWnd__TaskCreated_Original,
                 CTaskListWnd__TaskCreated_Hook,
+            },
+            {
+                {LR"(protected: void __cdecl CTaskBand::_HandleMonitorChanged(struct ITaskGroup *,struct ITaskItem *))"},
+                &CTaskBand__HandleMonitorChanged_Original,
+                CTaskBand__HandleMonitorChanged_Hook,
+            },
+            {
+                {LR"(protected: void __cdecl CTaskBand::_HandleSyncDisplayChange(enum SyncDisplayChangeFlags))"},
+                &CTaskBand__HandleSyncDisplayChange_Original,
+                CTaskBand__HandleSyncDisplayChange_Hook,
             },
     };
 
@@ -2255,15 +2534,14 @@ BOOL Wh_ModInit() {
 
     LoadSettings();
 
-    g_winVersion = GetExplorerVersion();
+    bool hasWin10Taskbar;
+    g_winVersion = GetExplorerVersion(&hasWin10Taskbar);
     if (g_winVersion == WinVersion::Unsupported) {
         Wh_Log(L"Unsupported Windows version");
         return FALSE;
     }
 
     if (g_settings.oldTaskbarOnWin11) {
-        bool hasWin10Taskbar = g_winVersion < WinVersion::Win11_24H2;
-
         if (g_winVersion >= WinVersion::Win11) {
             g_winVersion = WinVersion::Win10;
         }

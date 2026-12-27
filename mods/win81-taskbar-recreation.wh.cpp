@@ -1,16 +1,26 @@
 // ==WindhawkMod==
 // @id              win81-taskbar-recreation
-// @name            Windows 7/8/8.1 Taskbar Recreation
-// @name:it         Ricreazione della barra delle applicazioni di Windows 7/8/8.1
-// @name:es         Recreación de la barra de tareas de Windows 7/8/8.1
-// @name:fr         Recréation de la barre des tâches de Windows 7/8/8.1
-// @name:pt         Recriação da barra de tarefas do Windows 7/8/8.1
+// @name            Windows 7/8/8.1/10 Taskbar Recreation
+// @name:it         Ricreazione della barra delle applicazioni di Windows 7/8/8.1/10
+// @name:es         Recreación de la barra de tareas de Windows 7/8/8.1/10
+// @name:fr         Recréation de la barre des tâches de Windows 7/8/8.1/10
+// @name:pt         Recriação da barra de tarefas do Windows 7/8/8.1/10
+// @name:de         Windows 7/8/8.1/10-Taskleiste nachbilden
+// @name:nl         Windows 7/8/8.1/10-taakbalk nabootsen
+// @description:de  Bildet Taskleisten im Stil von Windows 7/8/8.1 unter Windows 10 und 11 nach
+// @description:nl  Bootst taakbalken in Windows 7/8/8.1-stijl na op Windows 10 en 11
 // @description     This mod recreates Windows 7/8/8.1-inspired taskbars on Windows 10 and Windows 11
 // @description:it  Questa mod ricrea barre delle applicazioni ispirate a Windows 7/8/8.1 su Windows 10 e Windows 11
 // @description:es  Este mod recrea barras de tareas inspiradas en Windows 7/8/8.1 en Windows 10 y Windows 11
 // @description:fr  Ce mod recrée des barres des tâches inspirées de Windows 7/8/8.1 sur Windows 10 et Windows 11
 // @description:pt  Este mod recria barras de tarefas inspiradas no Windows 7/8/8.1 no Windows 10 e no Windows 11
-// @version         1.1.0
+// @name:pl         Odtworzenie paska zadań Windows 7/8/8.1/10
+// @name:sv         Återskapad aktivitetsfält för Windows 7/8/8.1/10
+// @name:ro         Recrearea barei de activități Windows 7/8/8.1/10
+// @description:pl  Odtwarza pasek zadań w stylu Windows 7/8/8.1 w Windows 10 i 11
+// @description:sv  Återskapar aktivitetsfält i Windows 7/8/8.1-stil på Windows 10 och 11
+// @description:ro  Recreează bare de activități în stil Windows 7/8/8.1 pe Windows 10 și 11
+// @version         1.5.0
 // @license         GPL-3.0-or-later
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
@@ -22,44 +32,171 @@
 // clang-format off
 // ==WindhawkModReadme==
 /*
-# Windows 7/8/8.1 Taskbar Recreation
+# Windows 7/8/8.1/10 Taskbar Recreation
+
+**IMPORTANT:** If the native taskbar occasionally flashes through or appears
+behind the recreated taskbar because of a transparency/compositing issue, enable
+**Make the native taskbar fully transparent** in Settings. This optional,
+off-by-default setting may help mitigate the issue while the integrated tray
+takeover is active; it is never applied in fallback or while takeover is deferred.
+The mod attempts to restore the native taskbar's original style and opacity when
+the setting is disabled or the takeover stops.
 
 This mod recreates the look of the Windows 7, 8, 8.1 and 10 taskbars on
 Windows 10 and 11. Choose a preset or customize individual Start options.
 
+## Recommended configuration — balanced across skins
+
+Use this as a starting point for normal sizing and conservative optional features.
+Windows 7 is the initial skin; change `taskbarSkin` in Settings to use another
+skin without reapplying the preset. Skin-specific controls remain available;
+this preset does not force every skin to look like Windows 7. It is not a
+pixel-perfect or universal compatibility guarantee.
+
+### How to apply
+
+1. Open this mod in Windhawk and go to **Settings**.
+2. Open the advanced settings editor (the YAML/text editor, not **Source Code**).
+3. Back up your current settings by copying them to a text file.
+4. Copy only the YAML below, without the triple-backtick fence lines. Replace
+   the editor contents with it, rather than appending duplicate keys.
+5. Save/apply the settings. If Windhawk requests a reload, reload the mod.
+6. To change the appearance later, use the skin selector in Settings.
+
+If your Windhawk version does not expose a YAML settings editor, set the same
+values through the normal Settings controls instead; do not paste YAML into
+the C++ source editor.
+
+### What this profile does
+
+- Automatic height and 100% content scale preserve the skin/row layout.
+- Work-area reservation stays enabled to reduce overlap with maximized windows.
+- Experimental SPI alignment, live blur and DWMBlurGlass compatibility are OFF.
+- Standard recovery controls stay enabled. Advanced Windows-key recovery stays
+  OFF because it is experimental; enable it only if needed.
+- Technical Preview spacing and Windows 10 flyout controls are enabled for the
+  skins that use them; they are not a request to apply that styling everywhere.
+- Custom accent/color overrides and forced 100% network artwork are OFF.
+- Saved settings are replaced only when you apply this preset. Merely reading
+  this README does not change your configuration or the mod defaults.
+
+### Copy this YAML
+
+```yaml
+taskbarSkin: win7
+taskbarHeightMode: auto
+customTaskbarHeight: 48
+taskbarContentScale: 100
+taskbarWorkAreaAlignment: 0
+experimentalLiveBlur: 0
+dwmBlurGlassAero: 0
+dwmBlurGlassAeroBalance: 13
+techPreviewTaskSpacing: 1
+win10ActionCenterButton: 1
+thumbnailTitleBars: showBoth
+win10Flyouts: 1
+win10SearchStyle: 22h2
+buttonWidthMode: native
+customTaskButtonWidth: 72
+secondaryVisualMirror: 1
+showJumpShowWindow: 1
+forceWinKeyRecovery: 0
+enablePrivateTray: 1
+makeNativeTaskbarTransparent: 0
+reserveWorkArea: 1
+taskbarPlacement: allEdges
+reserveVerticalWorkArea: 1
+taskbarRows: 0
+taskbarOpacity: 220
+taskbarBackgroundOpacity: 155
+perPixelTaskbar: 1
+perPixelPreview: 1
+previewOpacity: 200
+startHotCorner: 0
+customStartColor: 0
+startLogoRed: 0
+startLogoGreen: 120
+startLogoBlue: 215
+customTaskbarColor: 0
+taskbarColorRed: 0
+taskbarColorGreen: 120
+taskbarColorBlue: 215
+showRecoverableErrors: 1
+useBetaStartLogo: 0
+enableAeroPeek: 1
+matchNativeTray: 1
+trayFallbackWidth: 240
+preferClassicClock: 1
+preferClassicVolume: 1
+useOriginalBatteryFlyout: 1
+networkUse100PercentArtwork: 0
+allowDragReorder: 1
+keepOverlayAbove: 1
+animateReorder: 1
+volumeWheel: 0
+useAccent: 0
+showLanguageIndicator: 1
+showLanguageIndicatorSingleLayout: 0
+languageFlyoutFollowAccent: 1
+```
+
+Keep a way to disable the mod or restart Explorer. This is a recommended starting
+profile, not a separately Windows-validated compatibility certification.
+
+## Height and language test candidate
+
+Height controls are below the skin selector. Automatic preserves the skin and rows;
+Native uses the native row height (for example 48 DIP instead of 40), without the
+experimental SPI correction. Custom overrides rows, accepts 30-120 DIP and is
+limited to already reserved space when work-area reservation is enabled: it does
+not forcibly steal a larger work area from another component. For a larger custom
+bar, first enlarge the native taskbar, or disable reservation accepting overlap.
+App-button/icon scale is separate (100-150%); it does not enlarge Start, tray or
+flyouts. No global DPI or system setting is changed by these sizing controls.
+Experimental same-edge work-area adjustment is now OFF by default, including for
+users with no saved value. Explicit height modes never invoke that correction.
+The input-language indicator polls the active input queue every 200ms, including
+legacy layout transitions, without installing a global keyboard hook. Windows
+Ctrl+Shift hotkey behavior still requires real Windows validation.
+
+## Getting started
+
+1. Install and enable the mod in Windhawk.
+2. Choose a skin and adjust the options in the mod settings.
+3. Reload the mod when an option requires it.
+4. **Optional blur is OFF by default.** To try it, enable **Enable background
+   blur (experimental)** near the skin selector. It may or may not
+   work on your Windows build or with other shell mods. The mod does not need
+   blur to work. Disable it again if the bar disappears, glitches or becomes
+   slower. Updating preserves your saved setting; switch it off manually if
+   you previously enabled it.
+
+The integrated tray is enabled by default. If it conflicts with another
+shell or taskbar mod, try disabling it and reloading. Optional companion mods
+include [Classic Taskbar and Start Menu Properties](https://windhawk.net/mods/classic-taskbar-properties),
+[Windows 7 Network Flyout Recreation](https://windhawk.net/mods/win7-network-flyout-recreation),
+[Windows 7/8.1 Action Center Recreation](https://windhawk.net/mods/win7-action-center-recreation)
+[Windows 10 legacy flyouts on Win11 24H2 restorer](https://windhawk.net/mods/windows-10-legacy-flyouts-restorer),
+and [Windows 10 Win+X Restorer](https://windhawk.net/mods/windows-10-winx-restorer)
+for a Windows 10-style Win+X menu. Configure that companion mod separately; this
+mod does not embed its menu, install a Win+X keyboard hook or move the
+companion's menu. The companion ignores simulated keyboard input, so the
+recreated Start button's right-click may not open its menu. Known limitation:
+the companion looks for a visible native taskbar, which the integrated tray
+hides. In that configuration the companion may not respond to the physical
+Win+X shortcut, or may open its menu at the mouse pointer instead of next to
+the recreated Start button, until the companion itself supports the recreated
+bar.
+
 ## Features
 
-- Eleven taskbar skins, including Aero Basic and classic beta styles.
+- Twelve taskbar skins, including Aero Basic and classic beta styles.
 - Task buttons, previews, Jump Lists, toolbars and a notification area.
 - Local pinned apps and ordering, without changing Windows pins.
 - Horizontal and vertical layouts, optional secondary taskbars and Aero Peek.
 - Classic flyouts. Right-clicking Start invokes the system Win+X shortcut.
-- Optional effects, including blur, icon hover glow and app opening and closing fades. Some effects are experimental.
-
-### Windows 10 skin
-
-The Windows 10 skin includes a search box or icon, Task View, Action Center,
-app indicators and the Show desktop strip. Its menus, previews and Jump Lists
-follow the Windows 10 style and adapt to the light or dark Windows mode.
-
-The integrated tray offers Windows 10-style clock, volume, battery, network
-and language flyouts. Search can use the Windows 10 22H2-style panel, a classic
-app list or Windows Search. Search visibility and Task View follow the Windows
-settings as their initial defaults; changes in this bar's menu are stored by
-this mod and do not change Windows settings. Action Center opens with Win+A on
-Windows 10 or Win+N on Windows 11.
-
-While the transparency effects of Windows are on, the flyouts and the panel of
-the hidden icons let the desktop show through.
-
-The Windows 10 RTM (1507) skin is the bar of the first Windows 10 release:
-always dark, black and opaque, with the flat "Search the web and Windows" box,
-the first Task View icon and Action Center as the last notification icon,
-before the clock. Its search panel follows that release without Cortana: a
-narrow rail with Home and Settings, the results in a white list and "My stuff"
-and "Web" below them. Its Jump Lists have the headings with a rule of that
-release, and the bar's own menus are plain system menus. Everything else is
-shared with the Windows 10 skin.
+- Animated closing for multi-window previews: clicking a window's close button animates the remaining cards toward the taskbar button that opened the preview. The preview stays open, and closing the only window keeps the existing direct-close behavior. The animation follows the Windows client-area animation setting.
+- Optional effects, including icon hover glow and app opening and closing fades.
 
 ## Skins
 
@@ -93,46 +230,88 @@ shared with the Windows 10 skin.
 ### Windows 10
 ![Windows 10](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/win10skin.png)
 
-## Getting started
+### Windows 10 Technical Preview (9879)
+![Windows 10 Technical Preview (9879)](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/win10techpreview.png)
 
-1. Install and enable the mod in Windhawk.
-2. Choose a skin and adjust the options in the mod settings.
-3. Reload the mod when an option requires it.
+A Windows 8.1-style taskbar with fixed Search, Task View and notification
+buttons. Search uses the mod's app-search engine in a light pane inspired by
+the Technical Preview, without trending content. Task View and notifications
+open the corresponding features of the running Windows version. The three
+buttons are available on horizontal bars; notifications require the integrated
+tray and the Action Center button option. The extracted Microsoft artwork
+previously embedded for these three buttons has been removed and replaced by
+procedural vector replicas with similar styling. The earlier vector drawings
+remain as a fallback if the new renderer reports a drawing failure. No original
+Windows button image resources are embedded for these buttons. These replicas
+are not claimed to be pixel-perfect. Other skins retain their existing icons.
 
-The integrated tray is enabled by default. If it conflicts with another
-shell or taskbar mod, try disabling it and reloading. Optional companion mods
-include [Classic Taskbar and Start Menu Properties](https://windhawk.net/mods/classic-taskbar-properties),
-[Windows 7 Network Flyout Recreation](https://windhawk.net/mods/win7-network-flyout-recreation),
-[Windows 7/8.1 Action Center Recreation](https://windhawk.net/mods/win7-action-center-recreation)
-[Windows 10 legacy flyouts on Win11 24H2 restorer](https://windhawk.net/mods/windows-10-legacy-flyouts-restorer),
-and [Windows 10 Win+X Restorer](https://windhawk.net/mods/windows-10-winx-restorer)
-for a Windows 10-style Win+X menu. Configure that companion mod separately; this
-mod does not embed its menu, install a Win+X keyboard hook or move the
-companion's menu. The companion ignores simulated keyboard input, so the
-recreated Start button's right-click may not open its menu. Known limitation:
-the companion looks for a visible native taskbar, which the integrated tray
-hides. In that configuration the companion may not respond to the physical
-Win+X shortcut, or may open its menu at the mouse pointer instead of next to
-the recreated Start button, until the companion itself supports the recreated
-bar.
+### Windows 10 skin
+
+The Windows 10 skin includes a search box or icon, Task View, Action Center,
+app indicators and the Show desktop strip. Its menus, previews and Jump Lists
+follow the Windows 10 style and adapt to the light or dark Windows mode.
+
+The integrated tray offers Windows 10-style clock, volume, battery, network
+and language flyouts. Search can use the Windows 10 22H2-style panel, a classic
+app list or Windows Search. Search visibility and Task View follow the Windows
+settings as their initial defaults; changes in this bar's menu are stored by
+this mod and do not change Windows settings. Action Center opens with Win+A on
+Windows 10 or Win+N on Windows 11.
+
+While the transparency effects of Windows are on, the flyouts and the panel of
+the hidden icons let the desktop show through.
+
+The Windows 10 RTM (1507) skin is the bar of the first Windows 10 release:
+always dark, black and opaque, with the flat "Search the web and Windows" box,
+the first Task View icon and Action Center as the last notification icon,
+before the clock. Its search panel follows that release without Cortana: a
+narrow rail with Home and Settings, the results in a white list and "My stuff"
+and "Web" below them. Its Jump Lists have the headings with a rule of that
+release, and the bar's own menus are plain system menus. Everything else is
+shared with the Windows 10 skin.
+
+## Optional background blur (OFF by default)
+
+The taskbar works without blur. To opt in, open this mod's settings and enable
+**Enable background blur (experimental)**, near the skin selector.
+Reload if needed. This requests a compositor effect; it is not the original
+Windows 7 glass renderer. It may work, do nothing visibly, or conflict with a
+Windows build, layered rendering, graphics driver or another mod. An API log
+such as `accepted=1` means the request was accepted, not that blur is visible.
+Turn it off if the bar glitches, disappears or becomes slower; the skin and
+transparency preferences are retained. Previously saved ON/OFF choices are
+preserved on update: the new OFF default does not reset existing settings.
+
+**DWMBlurGlass Aero compatibility** is a separate optional switch, also OFF by
+default. It requires the main experimental blur switch plus an independently
+installed and configured compatible DWMBlurGlass setup (CustomBlur, Aero effect,
+Override accent blur). Enable this additional switch only when you want to try
+that integration. This mod neither installs DWMBlurGlass nor detects or changes
+its configuration. It may or may not work. Reload after changing that switch.
+Windows 7 Aero Basic and classic Server artwork remain outside the Aero path.
 
 ## Notes
 
 - Appearance and compatibility may vary with the Windows build, display scaling and other shell mods.
 - On first use the mod downloads `pnidui.dll`, `SndVolSSO.dll` and `batmeter.dll` from Microsoft's symbol server (`msdl.microsoft.com`). Windows 7-family and Server skins also download Windows 7 SP1 `pnidui.dll` and `batmeter.dll` resources from that host. The resources are hash-verified, cached in mod storage and loaded as data.
 - The advanced battery flyout (`useOriginalBatteryFlyout`, enabled by default) also downloads Windows 10 1511 `stobject.dll` from `msdl.microsoft.com` and a Windows 10 1511 x64 language-pack CAB (about 38 MB) from `catalog.s.download.windowsupdate.com`. The selected language pack depends on the Windows UI language; the CAB is temporary and deleted after verified extraction. These downloads are hash-pinned. Disable that option to avoid the advanced battery downloads.
+- Resource downloads use HTTPS GET with user agent `Taskbar81/0.24`; no user-specific payload is uploaded. Resource redirects are restricted to `msdl.microsoft.com`, `catalog.s.download.windowsupdate.com` and subdomains of `blob.core.windows.net` (`*.blob.core.windows.net`). Files are checked against expected sizes and SHA-256 hashes and cached under the mod's storage path.
+- The Windows 8.1 artwork downloads start with the bar; Windows 7-family and Server skins additionally request Windows 7 artwork. These artwork downloads have no off switch. Turning off `useOriginalBatteryFlyout` only disables the advanced battery downloads, not the artwork downloads. Missing resources may be retried in the background.
+- If the artwork cannot be downloaded and no valid cached copy is available, the bar remains usable with its built-in drawn or font-based fallback icons; the original Windows artwork will be missing or less accurate. If advanced battery resources are unavailable, the original Windows 10 1511 battery flyout cannot be provided; the battery action falls back to Windows battery Settings.
+- Unlike the artwork DLLs loaded only as data/image resources, the downloaded Windows 10 1511 `stobject.dll` is loaded as executable code for the advanced battery flyout. The temporary language-pack CAB is approximately 26–39 MB, depending on the selected language.
 - Windows symbols may also be downloaded and cached for safety checks and the optional Explorer Start hook.
 - The Windows 10 flyout controls can change Windows settings when clicked: power mode, Wi-Fi radio state, a profile's automatic connection setting and airplane mode. These changes persist after disabling the mod.
 - The integrated tray hides the native taskbar and may not work with mods that rely on its native controls. The mod attempts to restore the native taskbar after an unexpected exit, but recovery is not guaranteed.
 - The Windows 10 network panel can use a compatible native flyout when available; otherwise it uses the recreation. Networks requiring credentials are handed to Windows.
 - Keyboard layout switching, Start-menu detection, secondary taskbars and work-area handling are best-effort and may vary by configuration.
-- The optional advanced Windows-key recovery and live blur use experimental behavior. Keep a way to disable the mod or restart Explorer.
+- Live background blur and DWMBlurGlass Aero compatibility are optional and OFF by default. Enable them manually as described above only if wanted; they may or may not work. The optional advanced Windows-key recovery also uses experimental behavior. Keep a way to disable the mod or restart Explorer.
 
 ## Credits
 
 - **AdmXP8** — Windows 8x Language Flyout, adapted for the language panel.
 - RetroBar and ManagedShell contributors (Apache-2.0) — classic colors, texture reference and auto-hide behavior: https://github.com/dremin/RetroBar/blob/master/LICENSE and https://github.com/cairoshell/ManagedShell/blob/master/LICENSE
 - [Win7Taskbar contributors](https://github.com/babamohammed2022/Win7Taskbar) — Aero Basic texture (GPL-3.0-or-later), based on RetroBar; resource revision 3b4d5f408288364e14b01c78287d9c4d08a43fbb.
+- Windows 8.1 Start Screen Recreation and Windows 10 Start Menu Recreation by babamohammed (GPL-3.0-or-later) — menu design, font, frame and monitor placement logic.
 - Taskbar Background Helper by m417z (GPL-3.0) — optional blur approach.
 - ExplorerPatcher by valinet — research credited by the Windows 10 legacy flyout restorer.
 - RestoreWin10 by Adaptive-Protocol (MIT) and 10JumpLists by Sand216 — Windows 10 visual references.
@@ -147,6 +326,10 @@ This is an independent, unofficial project. It is not affiliated with, endorsed,
 The mod is provided "as is", without warranty of any kind, under the GPL-3.0-or-later license. To the maximum extent permitted by law, the author is not responsible for data loss, system instability, blocked updates, or any other damage or consequence arising from the use or misuse of this mod.
 
 Use at your own risk. You are responsible for how you use the mod and for complying with the licenses and terms of any software or resources it interacts with, including Microsoft's terms for any resources downloaded on first use. Keep a way to disable the mod or restart Explorer.
+### Technical Preview DWM previews
+
+The Technical Preview skin shares the Windows 8.1 preview renderer and layout: flat squared frame, adaptive titles, flat close button, native-style spacing, aspect-preserving live DWM thumbnails and source-frame cropping. Existing thumbnail title-bar options still apply. This reuses the mod's Windows 8.1 reconstruction; pixel-perfect equivalence to an original Windows installation has not been verified.
+
 */
 // ==/WindhawkModReadme==
 // clang-format on
@@ -165,70 +348,156 @@ Use at your own risk. You are responsible for how you use the mod and for comply
   $description:fr: "Ce paramètre sélectionne le thème de la barre. Personnalisé utilise les options distinctes Démarrer et bêta ; les autres thèmes les remplacent sans effacer leurs valeurs. Le thème Windows 7 est approximatif et utilise le cadre DWM système pour les fenêtres contextuelles lorsqu'il est disponible. Aero Basic utilise une liste de fenêtres opaque et une bordure personnalisée pour les icônes masquées. Le thème Windows 10 ajoute la zone de recherche, la Vue des tâches et le Centre de notifications, qui ont leurs propres paramètres plus bas. Windows 10 RTM est le thème Windows 10 tel qu'à sa première version de 2015 (1507) : barre noire opaque et toujours sombre, zone de recherche grise et plate, et volet de recherche de cette version."
   $description:pt: "Esta configuração seleciona o tema da barra. Personalizado usa as opções separadas de Iniciar e beta; os outros temas as substituem sem apagar seus valores. O tema Windows 7 é aproximado e usa a moldura DWM do sistema nos pop-ups quando disponível. Aero Basic usa uma lista opaca de janelas e uma borda própria para os ícones ocultos. O tema Windows 10 adiciona a caixa de pesquisa, a Visão de Tarefas e a Central de Ações, que têm configurações próprias mais abaixo. Windows 10 RTM é o tema Windows 10 como na primeira versão de 2015 (1507): barra preta opaca e sempre escura, caixa de pesquisa cinza plana e painel de pesquisa dessa versão."
   $options:
+    - win7beta7000: "Windows 7 Beta 7000"
+    - win7build7048: "Windows 7 build 7048"
     - win7: "Windows 7"
     - win7basic: "Windows 7 Aero Basic"
     - server2008r2: "Windows Server 2008 R2"
-    - win7beta7000: "Windows 7 Beta 7000"
-    - win7build7048: "Windows 7 build 7048"
     - win8beta: "Windows 8.0 Beta 8148"
     - win8releasepreview: "Windows 8 Release Preview (8400)"
     - win8: "Windows 8.0"
     - win81: "Windows 8.1"
-    - win10: "Windows 10"
+    - win10preview: "Windows 10 Technical Preview (9879)"
     - win10rtm: "Windows 10 RTM (1507)"
+    - win10: "Windows 10"
     - custom: "Custom (individual options)"
   $options:it:
+    - win7beta7000: "Windows 7 Beta 7000"
+    - win7build7048: "Windows 7 build 7048"
     - win7: "Windows 7"
     - win7basic: "Windows 7 Aero Basic"
     - server2008r2: "Windows Server 2008 R2"
-    - win7beta7000: "Windows 7 Beta 7000"
-    - win7build7048: "Windows 7 build 7048"
     - win8beta: "Windows 8.0 Beta 8148"
     - win8releasepreview: "Windows 8 Release Preview (8400)"
     - win8: "Windows 8.0"
     - win81: "Windows 8.1"
-    - win10: "Windows 10"
+    - win10preview: "Windows 10 Technical Preview (9879)"
     - win10rtm: "Windows 10 RTM (1507)"
+    - win10: "Windows 10"
     - custom: "Personalizzata (opzioni singole)"
   $options:es:
+    - win7beta7000: "Windows 7 Beta 7000"
+    - win7build7048: "Windows 7 build 7048"
     - win7: "Windows 7"
     - win7basic: "Windows 7 Aero Basic"
     - server2008r2: "Windows Server 2008 R2"
-    - win7beta7000: "Windows 7 Beta 7000"
-    - win7build7048: "Windows 7 build 7048"
     - win8beta: "Windows 8.0 Beta 8148"
     - win8releasepreview: "Windows 8 Release Preview (8400)"
     - win8: "Windows 8.0"
     - win81: "Windows 8.1"
-    - win10: "Windows 10"
+    - win10preview: "Windows 10 Technical Preview (9879)"
     - win10rtm: "Windows 10 RTM (1507)"
+    - win10: "Windows 10"
     - custom: "Personalizado (opciones individuales)"
   $options:fr:
+    - win7beta7000: "Windows 7 Beta 7000"
+    - win7build7048: "Windows 7 build 7048"
     - win7: "Windows 7"
     - win7basic: "Windows 7 Aero Basic"
     - server2008r2: "Windows Server 2008 R2"
-    - win7beta7000: "Windows 7 Beta 7000"
-    - win7build7048: "Windows 7 build 7048"
     - win8beta: "Windows 8.0 Bêta 8148"
     - win8releasepreview: "Windows 8 Release Preview (8400)"
     - win8: "Windows 8.0"
     - win81: "Windows 8.1"
-    - win10: "Windows 10"
+    - win10preview: "Windows 10 Technical Preview (9879)"
     - win10rtm: "Windows 10 RTM (1507)"
+    - win10: "Windows 10"
     - custom: "Personnalisé (options individuelles)"
   $options:pt:
+    - win7beta7000: "Windows 7 Beta 7000"
+    - win7build7048: "Windows 7 build 7048"
     - win7: "Windows 7"
     - win7basic: "Windows 7 Aero Basic"
     - server2008r2: "Windows Server 2008 R2"
-    - win7beta7000: "Windows 7 Beta 7000"
-    - win7build7048: "Windows 7 build 7048"
     - win8beta: "Windows 8.0 Beta 8148"
     - win8releasepreview: "Windows 8 Release Preview (8400)"
     - win8: "Windows 8.0"
     - win81: "Windows 8.1"
-    - win10: "Windows 10"
+    - win10preview: "Windows 10 Technical Preview (9879)"
     - win10rtm: "Windows 10 RTM (1507)"
+    - win10: "Windows 10"
     - custom: "Personalizado (opções individuais)"
+- makeNativeTaskbarTransparent: false
+  $name: "Make the native taskbar fully transparent (integrated tray only)"
+  $name:it: "Rendi completamente trasparente la barra nativa (solo tray integrato)"
+  $name:es: "Hacer completamente transparente la barra nativa (solo con bandeja integrada)"
+  $name:fr: "Rendre la barre native complètement transparente (barre intégrée uniquement)"
+  $name:pt: "Tornar a barra nativa totalmente transparente (somente com bandeja integrada)"
+  $name:de: "Native Taskleiste vollständig transparent machen (nur bei integriertem Infobereich)"
+  $name:nl: "De oorspronkelijke taakbalk volledig transparant maken (alleen met geïntegreerd systeemvak)"
+  $name:pl: "Całkowicie przezroczysty natywny pasek zadań (tylko przy zintegrowanym obszarze powiadomień)"
+  $name:sv: "Gör det inbyggda aktivitetsfältet helt genomskinligt (endast med integrerat meddelandefält)"
+  $name:ro: "Fă bara de activități nativă complet transparentă (doar cu zona de notificare integrată)"
+  $description: "This setting hides the original taskbar completely while the integrated tray is active, in case it shows through the recreated taskbar. It is off by default. The original taskbar is restored when this setting is turned off or the mod is unloaded."
+  $description:it: "Questa impostazione nasconde completamente la barra originale mentre il tray integrato è attivo, per evitare che traspaia attraverso la barra ricreata. È disattivata per impostazione predefinita. La barra originale viene ripristinata quando disattivi questa impostazione o rimuovi la mod."
+  $description:es: "Esta configuración oculta por completo la barra de tareas original mientras está activa la bandeja integrada, para evitar que se vea a través de la barra recreada. Está desactivada de forma predeterminada. La barra original se restaura al desactivar esta configuración o descargar el mod."
+  $description:fr: "Ce paramètre masque complètement la barre des tâches d’origine lorsque la zone de notification intégrée est active, afin qu’elle ne transparaisse pas à travers la barre recréée. Il est désactivé par défaut. La barre d’origine est restaurée lorsque vous désactivez ce paramètre ou déchargez le mod."
+  $description:pt: "Esta configuração oculta completamente a barra de tarefas original enquanto a bandeja integrada está ativa, para que ela não apareça através da barra recriada. Ela vem desativada por padrão. A barra original é restaurada quando você desativa esta configuração ou descarrega o mod."
+  $description:de: "Diese Einstellung blendet die ursprüngliche Taskleiste vollständig aus, solange der integrierte Infobereich aktiv ist, damit sie nicht durch die nachgebildete Taskleiste hindurchscheint. Sie ist standardmäßig deaktiviert. Die ursprüngliche Taskleiste wird wiederhergestellt, wenn Sie diese Einstellung ausschalten oder das Mod entladen."
+  $description:nl: "Deze instelling verbergt de oorspronkelijke taakbalk volledig zolang het geïntegreerde systeemvak actief is, zodat deze niet door de nagebouwde taakbalk heen zichtbaar is. De instelling staat standaard uit. De oorspronkelijke taakbalk wordt hersteld wanneer u deze instelling uitschakelt of de mod verwijdert."
+  $description:pl: "To ustawienie całkowicie ukrywa oryginalny pasek zadań, gdy aktywny jest zintegrowany obszar powiadomień, aby pasek nie prześwitywał przez odtworzony pasek. Domyślnie jest wyłączone. Oryginalny pasek zostanie przywrócony po wyłączeniu tego ustawienia lub moda."
+  $description:sv: "Den här inställningen döljer det ursprungliga aktivitetsfältet helt när det integrerade meddelandefältet är aktivt, så att det inte syns genom det återskapade aktivitetsfältet. Inställningen är avstängd som standard. Det ursprungliga aktivitetsfältet återställs när du stänger av inställningen eller modden."
+  $description:ro: "Această setare ascunde complet bara de activități originală cât timp zona de notificare integrată este activă, pentru ca aceasta să nu se vadă prin bara recreată. Setarea este dezactivată implicit. Bara originală este restaurată când dezactivezi setarea sau modulul."
+- taskbarHeightMode: auto
+  $name: "Taskbar height"
+  $name:it: "Altezza della barra"
+  $description: "This setting controls the height of the horizontal integrated bar only. Automatic preserves the skin and Rows setting. Native matches Explorer's height and avoids the 40/48 DIP gap without forcing the work area. Custom uses the height below and overrides Rows. Other edges and vertical width keep their existing settings."
+  $description:it: "Questa impostazione controlla l’altezza della sola barra integrata orizzontale. Automatica conserva skin e Righe. Nativa segue Explorer ed evita il gap 40/48 DIP senza forzare l'area di lavoro. Personalizzata usa l'altezza sotto e sostituisce Righe. La larghezza verticale resta invariata."
+  $options:
+  - auto: Automatic (skin and rows)
+  - native: Match native taskbar
+  - custom: Custom height
+  $options:it:
+  - auto: Automatica (skin e righe)
+  - native: Adatta alla barra nativa
+  - custom: Altezza personalizzata
+- customTaskbarHeight: 48
+  $name: "Custom taskbar height (DIP, 30-120)"
+  $name:it: "Altezza personalizzata della barra (DIP, 30-120)"
+  $description: "This setting specifies the height used only with Custom height. Scales with Windows DPI. When work-area reservation is enabled, enlargement is limited to space safely reserved for the bar; conflicting reservations are not overwritten."
+  $description:it: "Questa impostazione specifica l’altezza usata solo con la modalità Personalizzata. Segue il DPI di Windows. Con prenotazione attiva, l'ingrandimento è limitato allo spazio riservato in sicurezza; altre prenotazioni non vengono sovrascritte."
+- taskbarContentScale: 100
+  $name: "Task buttons and app icons scale (100-150%)"
+  $name:it: "Scala pulsanti e icone delle app (100-150%)"
+  $description: "This setting scales horizontal task buttons and app icons only, not Start artwork, tray, fonts or flyouts. A taller bar may be needed: icons are clipped to the available row height. Does not change Windows display scaling."
+  $description:it: "Questa impostazione ridimensiona solo i pulsanti e le icone delle app orizzontali, non Start, tray, caratteri o flyout. Potrebbe servire una barra più alta: le icone sono limitate all'altezza della riga. Non cambia la scala di Windows."
+- taskbarWorkAreaAlignment: false
+  $name: "Adjust native work area (experimental)"
+  $name:it: "Correggi area di lavoro nativa (sperimentale)"
+  $description: "This setting enables the experimental same-edge SPI correction. OFF is conservative and does not apply it. Try Native height first for an 8-pixel gap. ON enables the previous geometry-based correction with its existing recovery guards; conflicts remain possible."
+  $description:it: "Questa impostazione abilita la correzione SPI sperimentale sullo stesso bordo. OFF è conservativo e non la applica. Per un gap di 8 pixel prova prima l'altezza Nativa. ON riattiva la correzione geometrica precedente con le protezioni esistenti; restano possibili conflitti."
+- experimentalLiveBlur: false
+  $name: "Enable background blur (experimental)"
+  $name:it: "Attiva sfocatura dello sfondo (sperimentale)"
+  $name:es: "Desenfoque dinámico experimental (API de Windows no documentada)"
+  $name:fr: "Flou dynamique expérimental (API Windows non documentée)"
+  $name:pt: "Desfoque dinâmico experimental (API Windows não documentada)"
+  $description: "This setting enables experimental live blur, optional and off by default. Enable it manually below the skin selector to try it on supported skins; it may or may not produce visible blur. If unavailable or the request fails, the original background remains. It requests DWM blur only for recreated taskbar windows. Compatibility with layered rendering, Windows builds and other mods is not guaranteed. Disable it if the bar disappears or glitches. This is not the original Windows 7 glass renderer. Turn off to remove the requested live blur; skin and transparency settings are retained."
+  $description:it: "Questa impostazione attiva la sfocatura dinamica sperimentale, opzionale e disattivata per impostazione predefinita. Attivala manualmente sotto il selettore della skin per provarla nelle skin supportate: potrebbe funzionare oppure non produrre alcuna sfocatura visibile. Se non è disponibile o la richiesta fallisce, rimane lo sfondo originale. Richiede il blur DWM solo per le finestre della barra ricreata. La compatibilità con la trasparenza per pixel, le versioni di Windows e le altre mod non è garantita. Disattivala se la barra scompare o presenta difetti. Non è il renderer originale del vetro di Windows 7. Disattivala per rimuovere la sfocatura dinamica richiesta; skin e impostazioni di trasparenza vengono conservate."
+  $description:es: "Esta configuración activa el desenfoque dinámico experimental, opcional y desactivado de forma predeterminada. Actívalo manualmente debajo del selector de estilo para probarlo; puede funcionar o no producir desenfoque visible. Si no está disponible o falla la solicitud, se conserva el fondo original. Solicita desenfoque DWM solo para las ventanas de la barra recreada. La compatibilidad con la transparencia por píxel, las versiones de Windows y otros mods no está garantizada. Desactívala si la barra desaparece o presenta fallos. No es el renderizador de cristal original de Windows 7."
+  $description:fr: "Ce paramètre active le flou dynamique expérimental, facultatif et désactivé par défaut. Activez-le manuellement sous le sélecteur de thème pour l’essayer ; il peut fonctionner ou ne produire aucun flou visible. Si le flou est indisponible ou si la demande échoue, le fond d’origine est conservé. Il demande le flou DWM uniquement pour les fenêtres de la barre recréée. La compatibilité avec la transparence par pixel, les versions de Windows et les autres mods n’est pas garantie. Désactivez-le si la barre disparaît ou présente des défauts. Ce n’est pas le moteur de rendu du verre original de Windows 7."
+  $description:pt: "Esta configuração ativa o desfoque dinâmico experimental, opcional e desativado por padrão. Ative-o manualmente abaixo do seletor de tema para experimentar; ele pode funcionar ou não produzir desfoque visível. Se não estiver disponível ou se a solicitação falhar, o fundo original será mantido. Ela solicita o desfoque DWM apenas para as janelas da barra recriada. A compatibilidade com transparência por pixel, versões do Windows e outros mods não é garantida. Desative-a se a barra desaparecer ou apresentar falhas. Este não é o renderizador de vidro original do Windows 7."
+- dwmBlurGlassAero: false
+  $name: "DWMBlurGlass Aero compatibility"
+  $name:it: "Compatibilità Aero DWMBlurGlass"
+  $description: "This setting is optional, is off by default and requires Enable background blur (experimental) to be on. It sends a colored accent policy only to the recreated Aero taskbar. Requires DWMBlurGlass CustomBlur, Aero effect and Override accent blur. Does not detect or change DWMBlurGlass configuration. Keeps the original artwork and opacity. Disable to restore the previous policy. Reload the mod after changing."
+  $description:it: "Questa impostazione opzionale è disattivata per impostazione predefinita e richiede Attiva sfocatura dello sfondo (sperimentale). Invia una policy accent colorata solo alla barra Aero ricreata. Richiede DWMBlurGlass CustomBlur, effetto Aero e Override accent blur. Non rileva né modifica la configurazione di DWMBlurGlass. Conserva grafica e opacità originali. Disattivala per ripristinare la policy precedente. Ricarica la mod dopo la modifica."
+- dwmBlurGlassAeroBalance: 13
+  $name: "DWMBlurGlass Aero color balance (0-100)"
+  $name:it: "Bilanciamento colore Aero DWMBlurGlass (0-100)"
+  $description: "This setting should match 100 times aeroColorBalance in DWMBlurGlass. 13 corresponds to 0.13. It is not the taskbar background opacity. Used only with DWMBlurGlass Aero compatibility."
+  $description:it: "Questa impostazione deve corrispondere a 100 volte aeroColorBalance di DWMBlurGlass. 13 corrisponde a 0,13. Non è l'opacità dello sfondo della barra. Usata solo con la compatibilità Aero DWMBlurGlass."
+- techPreviewTaskSpacing: true
+  $name: "Technical Preview: space between open app buttons"
+  $name:it: "Technical Preview: spazio tra i pulsanti delle app aperte"
+  $name:es: "Technical Preview: espacio entre botones de aplicaciones abiertas"
+  $name:fr: "Technical Preview : espace entre les boutons des applications ouvertes"
+  $name:pt: "Technical Preview: espaço entre botões dos aplicativos abertos"
+  $description: "This setting adds a small horizontal gap without changing the button hit areas."
+  $description:it: "Questa impostazione aggiunge un piccolo spazio orizzontale senza modificare le aree cliccabili."
+  $description:es: "Esta configuración añade un pequeño espacio horizontal sin modificar las áreas de clic."
+  $description:fr: "Ce paramètre ajoute un petit espace horizontal sans modifier les zones cliquables."
+  $description:pt: "Esta configuração adiciona um pequeno espaço horizontal sem alterar as áreas clicáveis."
 - win10ActionCenterButton: true
   $name: "Windows 10 skin: Action Center button"
   $name:it: "Skin Windows 10: pulsante Centro notifiche"
@@ -240,6 +509,77 @@ Use at your own risk. You are responsible for how you use the mod and for comply
   $description:es: "Esta configuración muestra el botón Centro de actividades entre el reloj y Mostrar escritorio en el estilo Windows 10 con el área de notificación integrada. Un clic envía Win+A en Windows 10 y Win+N en Windows 11."
   $description:fr: "Ce paramètre affiche le bouton Centre de notifications entre l'horloge et Afficher le Bureau dans le thème Windows 10 avec la zone de notification intégrée. Un clic envoie Win+A sous Windows 10 et Win+N sous Windows 11."
   $description:pt: "Esta configuração mostra o botão Central de Ações entre o relógio e Mostrar área de trabalho no tema Windows 10 com a área de notificação integrada. Um clique envia Win+A no Windows 10 e Win+N no Windows 11."
+- thumbnailTitleBars: "showBoth"
+  $name: "Thumbnail title bars"
+  $description: "This setting hides the preview header, the source window non-client frame, or both in DWM thumbnails. Hiding the header also hides its icon and close button. Client-only mode cannot remove a title drawn inside an app. Text-only window lists remain unchanged."
+  $options:
+    - "showBoth": "Show both"
+    - "hidePreviewHeader": "Hide preview header"
+    - "clientAreaOnly": "Show client area only"
+    - "hideBoth": "Hide both"
+  $name:it: "Barre del titolo delle miniature"
+  $description:it: "Questa impostazione nasconde l’intestazione dell’anteprima, la cornice non-client della finestra originale oppure entrambe nelle miniature DWM. Nascondere l’intestazione rimuove anche icona e pulsante di chiusura. La modalità solo area client non rimuove i titoli disegnati dentro le app. Gli elenchi testuali restano invariati."
+  $options:it:
+    - "showBoth": "Mostra entrambe"
+    - "hidePreviewHeader": "Nascondi intestazione anteprima"
+    - "clientAreaOnly": "Mostra solo area client"
+    - "hideBoth": "Nascondi entrambe"
+  $name:es: "Barras de título de miniaturas"
+  $description:es: "Esta configuración oculta la cabecera de la vista previa, el marco no cliente de la ventana original o ambos en las miniaturas DWM. Ocultar la cabecera también oculta su icono y botón de cierre. El modo de área cliente no elimina títulos dibujados dentro de las aplicaciones. Las listas de texto no cambian."
+  $options:es:
+    - "showBoth": "Mostrar ambas"
+    - "hidePreviewHeader": "Ocultar cabecera"
+    - "clientAreaOnly": "Solo área cliente"
+    - "hideBoth": "Ocultar ambas"
+  $name:fr: "Barres de titre des miniatures"
+  $description:fr: "Ce paramètre masque l’en-tête de l’aperçu, le cadre non client de la fenêtre source ou les deux dans les miniatures DWM. Masquer l’en-tête masque aussi son icône et son bouton de fermeture. Le mode zone cliente ne retire pas les titres dessinés dans les applications. Les listes textuelles restent inchangées."
+  $options:fr:
+    - "showBoth": "Afficher les deux"
+    - "hidePreviewHeader": "Masquer l’en-tête"
+    - "clientAreaOnly": "Zone cliente uniquement"
+    - "hideBoth": "Masquer les deux"
+  $name:pt: "Barras de título das miniaturas"
+  $description:pt: "Esta configuração oculta o cabeçalho da prévia, a moldura não cliente da janela original ou ambos nas miniaturas DWM. Ocultar o cabeçalho também oculta o ícone e o botão de fechar. O modo de área cliente não remove títulos desenhados dentro dos aplicativos. As listas de texto não mudam."
+  $options:pt:
+    - "showBoth": "Mostrar ambas"
+    - "hidePreviewHeader": "Ocultar cabeçalho"
+    - "clientAreaOnly": "Somente área cliente"
+    - "hideBoth": "Ocultar ambas"
+  $name:de: "Titelleisten der Miniaturansichten"
+  $description:de: "Diese Einstellung blendet die Vorschau-Kopfzeile, den Nicht-Client-Rahmen des Quellfensters oder beides in DWM-Miniaturansichten aus. Mit der Kopfzeile verschwinden auch Symbol und Schließen-Schaltfläche. Im Clientbereich gezeichnete Titel bleiben erhalten. Textlisten bleiben unverändert."
+  $options:de:
+    - "showBoth": "Beide anzeigen"
+    - "hidePreviewHeader": "Vorschau-Kopfzeile ausblenden"
+    - "clientAreaOnly": "Nur Clientbereich"
+    - "hideBoth": "Beide ausblenden"
+  $name:nl: "Titelbalken van miniaturen"
+  $description:nl: "Deze instelling verbergt de voorbeeldkop, het niet-clientkader van het bronvenster of beide in DWM-miniaturen. Met de kop verdwijnen ook het pictogram en de sluitknop. Titels die binnen een app zijn getekend blijven zichtbaar in de clientmodus. Tekstlijsten blijven ongewijzigd."
+  $options:nl:
+    - "showBoth": "Beide tonen"
+    - "hidePreviewHeader": "Voorbeeldkop verbergen"
+    - "clientAreaOnly": "Alleen clientgebied"
+    - "hideBoth": "Beide verbergen"
+  $name:pl: "Paski tytułu miniatur"
+  $description:pl: "To ustawienie ukrywa nagłówek podglądu, ramkę obszaru nieklienckiego okna źródłowego lub oba elementy w miniaturach DWM. Ukrycie nagłówka ukrywa też ikonę i przycisk zamykania. Tryb obszaru klienta nie usuwa tytułów rysowanych wewnątrz aplikacji. Listy tekstowe pozostają bez zmian."
+  $options:pl:
+    - "showBoth": "Pokaż oba"
+    - "hidePreviewHeader": "Ukryj nagłówek"
+    - "clientAreaOnly": "Tylko obszar klienta"
+    - "hideBoth": "Ukryj oba"
+  $name:sv: "Miniatyrernas namnlist"
+  $description:sv: "Den här inställningen döljer förhandsvisningens rubrik, källfönstrets ram utanför klientområdet eller båda i DWM-miniatyrer. När rubriken döljs försvinner även ikonen och stängningsknappen. Klientläget tar inte bort titlar som ritas inuti appar. Textlistor ändras inte."
+  $options:sv:
+    - "showBoth": "Visa båda"
+    - "hidePreviewHeader": "Dölj rubriken"
+    - "clientAreaOnly": "Endast klientområdet"
+    - "hideBoth": "Dölj båda"
+  $name:ro: "Barele de titlu ale miniaturilor"
+  $description:ro: "Această setare ascunde antetul previzualizării, cadrul non-client al ferestrei sursă sau ambele în miniaturile DWM. Ascunderea antetului ascunde și pictograma și butonul de închidere. Modul client nu elimină titlurile desenate în aplicații. Listele text rămân neschimbate."
+  $options:ro:
+    - "showBoth": "Afișează ambele"
+    - "hidePreviewHeader": "Ascunde antetul"
+    - "clientAreaOnly": "Doar zona client"
+    - "hideBoth": "Ascunde ambele"
 - win10Flyouts: true
   $name: "Windows 10 skin: Windows 10 flyouts"
   $name:it: "Skin Windows 10: flyout di Windows 10"
@@ -421,20 +761,9 @@ Use at your own risk. You are responsible for how you use the mod and for comply
   $description:es: "Esta configuración está activada de forma predeterminada. Solicita una AppBar de Windows para la barra vertical y la elimina si no puede observar el área de trabajo. Si la solicitud falla, las ventanas maximizadas pueden extenderse debajo de la barra y puede quedar espacio nativo arriba o abajo. El mod no fuerza el área de trabajo mediante hooks internos de Explorer dependientes de la compilación."
   $description:fr: "Ce paramètre est activé par défaut. Demande une AppBar Windows pour la barre verticale et la supprime si la zone de travail ne peut pas être observée. Si la demande échoue, les fenêtres agrandies peuvent s’étendre sous la barre et un espace natif peut subsister en haut ou en bas. Le mod ne force pas la zone de travail via des hooks internes d’Explorer propres à la build."
   $description:pt: "Esta configuração está ativada por padrão. Solicita uma AppBar do Windows para a barra vertical e a remove se a área de trabalho não puder ser observada. Se a solicitação falhar, as janelas maximizadas podem se estender sob a barra e o espaço nativo superior ou inferior pode permanecer. O mod não força a área de trabalho por meio de hooks internos do Explorer dependentes da build."
-- experimentalLiveBlur: true
-  $name: "Experimental live blur (unsupported Windows API)"
-  $name:it: "Blur dinamico sperimentale (API Windows non documentata)"
-  $name:es: "Desenfoque dinámico experimental (API de Windows no documentada)"
-  $name:fr: "Flou dynamique expérimental (API Windows non documentée)"
-  $name:pt: "Desfoque dinâmico experimental (API Windows não documentada)"
-  $description: "This setting enables experimental live blur, on by default for Windows 7, Windows 8 Beta and Windows 8 Release Preview, except Windows 7 Aero Basic. If unavailable or the request fails, the original background remains. It requests DWM blur only for recreated taskbar windows. Compatibility with layered rendering, Windows builds and other mods is not guaranteed. Disable it if the bar disappears or glitches. This is not the original Windows 7 glass renderer."
-  $description:it: "Questa impostazione attiva la sfocatura dinamica sperimentale, attiva per impostazione predefinita per le skin Windows 7, Windows 8 Beta e Windows 8 Release Preview, esclusa Windows 7 Aero Basic. Se non è disponibile o la richiesta fallisce, rimane lo sfondo originale. Richiede il blur DWM solo per le finestre della barra ricreata. La compatibilità con la trasparenza per pixel, le versioni di Windows e le altre mod non è garantita. Disattivala se la barra scompare o presenta difetti. Non è il renderer originale del vetro di Windows 7."
-  $description:es: "Esta configuración activa el desenfoque dinámico experimental, activado de forma predeterminada para los estilos Windows 7, Windows 8 Beta y Windows 8 Release Preview, excepto Windows 7 Aero Basic. Si no está disponible o falla la solicitud, se conserva el fondo original. Solicita desenfoque DWM solo para las ventanas de la barra recreada. La compatibilidad con la transparencia por píxel, las versiones de Windows y otros mods no está garantizada. Desactívala si la barra desaparece o presenta fallos. No es el renderizador de cristal original de Windows 7."
-  $description:fr: "Ce paramètre active le flou dynamique expérimental, activé par défaut pour les thèmes Windows 7, Windows 8 Beta et Windows 8 Release Preview, sauf Windows 7 Aero Basic. Si le flou est indisponible ou si la demande échoue, le fond d’origine est conservé. Il demande le flou DWM uniquement pour les fenêtres de la barre recréée. La compatibilité avec la transparence par pixel, les versions de Windows et les autres mods n’est pas garantie. Désactivez-le si la barre disparaît ou présente des défauts. Ce n’est pas le moteur de rendu du verre original de Windows 7."
-  $description:pt: "Esta configuração ativa o desfoque dinâmico experimental, ativado por padrão para os temas Windows 7, Windows 8 Beta e Windows 8 Release Preview, exceto Windows 7 Aero Basic. Se não estiver disponível ou se a solicitação falhar, o fundo original será mantido. Ela solicita o desfoque DWM apenas para as janelas da barra recriada. A compatibilidade com transparência por pixel, versões do Windows e outros mods não é garantida. Desative-a se a barra desaparecer ou apresentar falhas. Este não é o renderizador de vidro original do Windows 7."
 - taskbarRows: 0
-  $name: "Taskbar rows (0 = follow native height, 1-4 = custom)"
-  $name:it: "Righe della barra (0 = altezza nativa, 1-4 = personalizzate)"
+  $name: "Taskbar rows (0 = automatic; ignored by Native/Custom height)"
+  $name:it: "Righe della barra (0 = automatiche; ignorate con altezza Nativa/Personalizzata)"
   $name:es: "Filas de la barra de tareas (0 = altura original, 1-4 = personalizadas)"
   $name:fr: "Rangées de la barre des tâches (0 = hauteur native, 1-4 = personnalisées)"
   $name:pt: "Linhas da barra de tarefas (0 = altura original, 1-4 = personalizadas)"
@@ -488,11 +817,11 @@ Use at your own risk. You are responsible for how you use the mod and for comply
   $description:fr: "Ce paramètre est activé par défaut. Nécessite DWM ; les miniatures dynamiques peuvent échouer sur certaines versions de Windows ou avec d’autres mods. Désactivez cette option si les aperçus sont invisibles. Windows 7 Aero Basic utilise à la place une liste opaque de fenêtres."
   $description:pt: "Esta configuração está ativada por padrão. Requer DWM; as miniaturas ao vivo podem falhar em algumas builds do Windows ou com outros mods. Desative esta opção se as visualizações estiverem invisíveis. Windows 7 Aero Basic usa uma lista opaca de janelas."
 - previewOpacity: 200
-  $name: "Preview background opacity (140-255)"
-  $name:it: "Opacità dello sfondo delle anteprime (140-255)"
-  $name:es: "Opacidad del fondo de las vistas previas (140-255)"
-  $name:fr: "Opacité de l'arrière-plan des aperçus (140-255)"
-  $name:pt: "Opacidade do fundo das visualizações (140-255)"
+  $name: "Preview background opacity (60-255)"
+  $name:it: "Opacità dello sfondo delle anteprime (60-255)"
+  $name:es: "Opacidad del fondo de las vistas previas (60-255)"
+  $name:fr: "Opacité de l'arrière-plan des aperçus (60-255)"
+  $name:pt: "Opacidade do fundo das visualizações (60-255)"
   $description: "This setting is used only for per-pixel previews; thumbnails and text remain independent."
   $description:it: "Questa impostazione si usa solo per le anteprime per pixel; miniature e testo restano indipendenti."
   $description:es: "Esta configuración se usa solo para las vistas previas por píxel; las miniaturas y el texto permanecen independientes."
@@ -597,17 +926,6 @@ Use at your own risk. You are responsible for how you use the mod and for comply
   $description:es: "Esta configuración selecciona el componente azul del color personalizado de la barra de 0 a 255. Se aplica cuando el color personalizado de la barra está activado."
   $description:fr: "Ce paramètre définit la composante bleue de la couleur personnalisée de la barre de 0 à 255. Elle s’applique lorsque la couleur personnalisée de la barre est activée."
   $description:pt: "Esta configuração seleciona o componente azul da cor personalizada da barra de 0 a 255. Ela se aplica quando a cor personalizada da barra está ativada."
-- debugExceptionLog: false
-  $name: "Exception diagnostics"
-  $name:it: "Diagnostica delle eccezioni"
-  $name:es: "Diagnóstico de excepciones"
-  $name:fr: "Diagnostic des exceptions"
-  $name:pt: "Diagnóstico de exceções"
-  $description: "This setting logs distinct exception locations to help diagnose problems. It applies to the whole process, is for diagnostics only and does not prevent crashes."
-  $description:it: "Questa impostazione registra i punti in cui si verificano eccezioni diverse per aiutare a diagnosticare i problemi. Si applica all’intero processo, serve solo alla diagnostica e non impedisce gli arresti anomali."
-  $description:es: "Esta configuración registra las ubicaciones de las distintas excepciones para ayudar a diagnosticar problemas. Se aplica a todo el proceso, sirve solo para diagnóstico y no evita cierres inesperados."
-  $description:fr: "Ce paramètre journalise les emplacements des différentes exceptions afin de faciliter le diagnostic. Il s’applique à l’ensemble du processus, sert uniquement au diagnostic et n’empêche pas les plantages."
-  $description:pt: "Esta configuração registra os locais das diferentes exceções para ajudar a diagnosticar problemas. Ela se aplica a todo o processo, serve apenas para diagnóstico e não impede falhas."
 - showRecoverableErrors: true
   $name: "Notify recoverable UI errors"
   $name:it: "Notifica errori recuperabili dell'interfaccia"
@@ -828,6 +1146,7 @@ Use at your own risk. You are responsible for how you use the mod and for comply
 #include <d2d1.h>
 #include <dwrite.h>
 #include <atomic>
+#include <mutex>
 #include <vector>
 #include <string>
 #include <algorithm>
@@ -869,18 +1188,20 @@ Use at your own risk. You are responsible for how you use the mod and for comply
  * implementation is included here.
  */
 
+#include <map>
 // Runtime UI uses the Windows display language: English, Italian, Spanish,
-// French or Portuguese. Strings supplied by apps, Shell extensions and Windows
+// French or Portuguese, plus basic German, Dutch, Polish, Swedish and Romanian translations.
+// Strings supplied by apps, Shell extensions and Windows
 // remain under their providers' own localization.
 #ifdef TASKBAR81_TEST
 static int testLanguageOverride =
-    -1;  // 0 English, 1 Italian, 2 Spanish, 3 French, 4 Portuguese
+    -1;  // 0 English, 1 Italian, 2 Spanish, 3 French, 4 Portuguese, 5 German, 6 Dutch, 7 Polish, 8 Swedish, 9 Romanian
 static int testJumpAnimation = -1;  // 0 disabled, 1 enabled
 static int testPreviewAnimation = -1;
 static int testDpiOverride = 0;
 static bool testThrowEnum = false;
 #endif
-enum class UiLanguage { English, Italian, Spanish, French, Portuguese };
+enum class UiLanguage { English, Italian, Spanish, French, Portuguese, German, Dutch, Polish, Swedish, Romanian };
 struct UiTranslation {
     const wchar_t* english;
     const wchar_t* spanish;
@@ -1147,6 +1468,12 @@ static const UiTranslation kUiTranslations[] = {
      L"Afficher l'icône de recherche\n", L"Mostrar ícone de pesquisa\n"},
     {L"Show search box\n", L"Mostrar cuadro de búsqueda\n",
      L"Afficher la zone de recherche\n", L"Mostrar caixa de pesquisa\n"},
+    {L"Show search button\n", L"Mostrar botón de búsqueda\n",
+     L"Afficher le bouton de recherche\n", L"Mostrar botão de pesquisa\n"},
+    {L"Show notification center button\n", L"Mostrar botón del centro de notificaciones\n",
+     L"Afficher le bouton du centre de notifications\n", L"Mostrar botão da central de notificações\n"},
+    {L"Recent items", L"Elementos recientes", L"Éléments récents", L"Itens recentes"},
+    {L"Recently opened", L"Abiertos recientemente", L"Ouverts récemment", L"Abertos recentemente"},
     {L"Show Task View button\n", L"Mostrar botón Vista de tareas\n",
      L"Afficher le bouton Vue des tâches\n",
      L"Mostrar botão Visão de Tarefas\n"},
@@ -1178,7 +1505,7 @@ static const UiTranslation kUiTranslations[] = {
 };
 static UiLanguage CurrentUiLanguage() {
 #ifdef TASKBAR81_TEST
-    if (testLanguageOverride >= 0 && testLanguageOverride <= 4)
+    if (testLanguageOverride >= 0 && testLanguageOverride <= 9)
         return static_cast<UiLanguage>(testLanguageOverride);
 #endif
     switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
@@ -1190,6 +1517,13 @@ static UiLanguage CurrentUiLanguage() {
             return UiLanguage::French;
         case LANG_PORTUGUESE:
             return UiLanguage::Portuguese;
+        case LANG_GERMAN:
+            return UiLanguage::German;
+        case LANG_DUTCH:
+            return UiLanguage::Dutch;
+        case LANG_POLISH: return UiLanguage::Polish;
+        case LANG_SWEDISH: return UiLanguage::Swedish;
+        case LANG_ROMANIAN: return UiLanguage::Romanian;
         default:
             return UiLanguage::English;
     }
@@ -1197,12 +1531,172 @@ static UiLanguage CurrentUiLanguage() {
 static bool ItalianUI() {
     return CurrentUiLanguage() == UiLanguage::Italian;
 }
-static const wchar_t* Tr(const wchar_t* it, const wchar_t* en) {
+// Basic DE/NL UI vocabulary. Missing entries deliberately fall back to English.
+struct T81BasicTranslation {const wchar_t* english;const wchar_t* german;const wchar_t* dutch;};
+static const T81BasicTranslation kT81BasicTranslations[] = {
+    {L"Desktop", L"Desktop", L"Bureaublad"},
+    {L"Links", L"Links", L"Koppelingen"},
+    {L"Address", L"Adresse", L"Adres"},
+    {L"Restore", L"Wiederherstellen", L"Herstellen"},
+    {L"Move", L"Verschieben", L"Verplaatsen"},
+    {L"Size", L"Größe ändern", L"Formaat wijzigen"},
+    {L"Minimize", L"Minimieren", L"Minimaliseren"},
+    {L"Maximize", L"Maximieren", L"Maximaliseren"},
+    {L"Close", L"Schließen", L"Sluiten"},
+    {L"Minimize group", L"Gruppe minimieren", L"Groep minimaliseren"},
+    {L"Close all windows", L"Alle Fenster schließen", L"Alle vensters sluiten"},
+    {L"Network", L"Netzwerk", L"Netwerk"},
+    {L"Battery", L"Akku", L"Batterij"},
+    {L"Volume", L"Lautstärke", L"Volume"},
+    {L"Peek at desktop", L"Desktopvorschau", L"Bureaublad weergeven"},
+    {L"Customize...", L"Anpassen...", L"Aanpassen..."},
+    {L"Toolbars", L"Symbolleisten", L"Werkbalken"},
+    {L"Lock the taskbar", L"Taskleiste fixieren", L"Taakbalk vergrendelen"},
+    {L"Properties", L"Eigenschaften", L"Eigenschappen"},
+    {L"Task Manager", L"Task-Manager", L"Taakbeheer"},
+    {L"Show the desktop", L"Desktop anzeigen", L"Bureaublad weergeven"},
+    {L"Settings", L"Einstellungen", L"Instellingen"},
+    {L"Search", L"Suchen", L"Zoeken"},
+    {L"No results", L"Keine Ergebnisse", L"Geen resultaten"},
+    {L"Recent", L"Zuletzt verwendet", L"Recent"},
+    {L"Open", L"Öffnen", L"Openen"},
+    {L"Run as administrator", L"Als Administrator ausführen", L"Als administrator uitvoeren"},
+    {L"Open file location", L"Dateipfad öffnen", L"Bestandslocatie openen"},
+    {L"Task View", L"Taskansicht", L"Taakweergave"},
+    {L"Tasks", L"Aufgaben", L"Taken"},
+    {L"Action Center", L"Info-Center", L"Actiecentrum"},
+    {L"Internet access", L"Internetzugriff", L"Internettoegang"},
+    {L"No Internet access", L"Kein Internetzugriff", L"Geen internettoegang"},
+    {L"Not connected", L"Nicht verbunden", L"Niet verbonden"},
+    {L"Network status unavailable", L"Netzwerkstatus nicht verfügbar", L"Netwerkstatus niet beschikbaar"},
+    {L"No recent addresses", L"Keine zuletzt verwendeten Adressen", L"Geen recente adressen"},
+    {L"Recent addresses", L"Zuletzt verwendete Adressen", L"Recente adressen"},
+    {L"Reopen address", L"Adresse erneut öffnen", L"Adres opnieuw openen"},
+    {L"Volume: ", L"Lautstärke: ", L"Volume: "},
+    {L"Battery: ", L"Akku: ", L"Batterij: "},
+    {L" (muted)", L" (stumm)", L" (gedempt)"},
+    {L" (plugged in)", L" (Netzbetrieb)", L" (netstroom)"},
+    {L"Desktop »", L"Desktop »", L"Bureaublad »"},
+    {L"Show the desktop\n-\n", L"Desktop anzeigen\n-\n", L"Bureaublad weergeven\n-\n"},
+};
+struct T81MoreTranslation {const wchar_t* english;const wchar_t* polish;const wchar_t* swedish;const wchar_t* romanian;};
+static const T81MoreTranslation kT81MoreTranslations[]={
+    {L"Desktop", L"Pulpit", L"Skrivbord", L"Desktop"},
+    {L"Address", L"Adres", L"Adress", L"Adresă"},
+    {L"Links", L"Łącza", L"Länkar", L"Legături"},
+    {L"Toolbars", L"Paski narzędzi", L"Verktygsfält", L"Bare de instrumente"},
+    {L"Restore", L"Przywróć", L"Återställ", L"Restaurare"},
+    {L"Move", L"Przenieś", L"Flytta", L"Mutare"},
+    {L"Size", L"Rozmiar", L"Storlek", L"Dimensiune"},
+    {L"Minimize", L"Minimalizuj", L"Minimera", L"Minimizare"},
+    {L"Maximize", L"Maksymalizuj", L"Maximera", L"Maximizare"},
+    {L"Close", L"Zamknij", L"Stäng", L"Închidere"},
+    {L"Minimize group", L"Minimalizuj grupę", L"Minimera grupp", L"Minimizare grup"},
+    {L"Close all windows", L"Zamknij wszystkie okna", L"Stäng alla fönster", L"Închide toate ferestrele"},
+    {L"Minimize all", L"Minimalizuj wszystkie", L"Minimera alla", L"Minimizează tot"},
+    {L"Cascade windows", L"Ułóż okna kaskadowo", L"Överlappa fönster", L"Ferestre în cascadă"},
+    {L"Show windows stacked", L"Pokaż okna ułożone w stos", L"Visa staplade fönster", L"Afișează ferestrele suprapuse"},
+    {L"Show windows side by side", L"Pokaż okna obok siebie", L"Visa fönster sida vid sida", L"Afișează ferestrele alăturat"},
+    {L"Show the desktop", L"Pokaż pulpit", L"Visa skrivbordet", L"Afișează desktopul"},
+    {L"Show desktop", L"Pokaż pulpit", L"Visa skrivbordet", L"Afișează desktopul"},
+    {L"Peek at desktop", L"Podejrzyj pulpit", L"Förhandsgranska skrivbordet", L"Previzualizează desktopul"},
+    {L"Task Manager", L"Menedżer zadań", L"Aktivitetshanteraren", L"Manager de activități"},
+    {L"Lock the taskbar", L"Zablokuj pasek zadań", L"Lås Aktivitetsfältet", L"Blochează bara de activități"},
+    {L"Properties", L"Właściwości", L"Egenskaper", L"Proprietăți"},
+    {L"Adjust date/time", L"Ustaw datę/godzinę", L"Justera datum/tid", L"Ajustează data/ora"},
+    {L"Customize notification icons", L"Dostosuj ikony powiadomień", L"Anpassa meddelandeikoner", L"Particularizează pictogramele de notificare"},
+    {L"Open volume mixer", L"Otwórz mikser głośności", L"Öppna volymkontrollen", L"Deschide mixerul de volum"},
+    {L"Playback devices", L"Urządzenia do odtwarzania", L"Uppspelningsenheter", L"Dispozitive de redare"},
+    {L"Recording devices", L"Urządzenia do nagrywania", L"Inspelningsenheter", L"Dispozitive de înregistrare"},
+    {L"Sounds", L"Dźwięki", L"Ljud", L"Sunete"},
+    {L"Troubleshoot problems", L"Rozwiąż problemy", L"Felsök problem", L"Depanează problemele"},
+    {L"Open Network and Sharing Center", L"Otwórz Centrum sieci i udostępniania", L"Öppna Nätverks- och delningscenter", L"Deschide Centrul rețea și partajare"},
+    {L"Power Options", L"Opcje zasilania", L"Energialternativ", L"Opțiuni de alimentare"},
+    {L"Windows Mobility Center", L"Centrum mobilności w systemie Windows", L"Windows mobilitetscenter", L"Centrul Windows de mobilitate"},
+    {L"Open", L"Otwórz", L"Öppna", L"Deschide"},
+    {L"Open folder", L"Otwórz folder", L"Öppna mapp", L"Deschide folderul"},
+    {L"Open shortcuts folder", L"Otwórz folder skrótów", L"Öppna genvägsmappen", L"Deschide folderul de comenzi rapide"},
+    {L"Pin to taskbar", L"Przypnij do paska zadań", L"Fäst i Aktivitetsfältet", L"Fixează în bara de activități"},
+    {L"Unpin from taskbar", L"Odepnij od paska zadań", L"Ta bort från Aktivitetsfältet", L"Anulează fixarea în bara de activități"},
+    {L"Show window", L"Pokaż okno", L"Visa fönster", L"Afișează fereastra"},
+    {L"Close window", L"Zamknij okno", L"Stäng fönster", L"Închide fereastra"},
+    {L"Language preferences", L"Preferencje językowe", L"Språkinställningar", L"Preferințe de limbă"},
+    {L"Show the Language bar", L"Pokaż pasek języka", L"Visa Språkfältet", L"Afișează bara lingvistică"},
+    {L"Network", L"Sieć", L"Nätverk", L"Rețea"},
+    {L"Battery", L"Bateria", L"Batteri", L"Baterie"},
+    {L"Volume", L"Głośność", L"Volym", L"Volum"},
+    {L"Settings", L"Ustawienia", L"Inställningar", L"Setări"},
+    {L"Start", L"Start", L"Start", L"Start"},
+    {L"Search", L"Szukaj", L"Sök", L"Caută"},
+    {L"Recent", L"Ostatnie", L"Senaste", L"Recente"},
+    {L"Frequent", L"Częste", L"Vanliga", L"Frecvente"},
+    {L"No items", L"Brak elementów", L"Inga objekt", L"Niciun element"},
+    {L"No results", L"Brak wyników", L"Inga resultat", L"Niciun rezultat"},
+    {L"No icons available", L"Brak dostępnych ikon", L"Inga ikoner tillgängliga", L"Nicio pictogramă disponibilă"},
+    {L"Customize...", L"Dostosuj...", L"Anpassa...", L"Particularizare..."},
+    {L"Run as administrator", L"Uruchom jako administrator", L"Kör som administratör", L"Executare ca administrator"},
+    {L"Open file location", L"Otwórz lokalizację pliku", L"Öppna filsökväg", L"Deschide locația fișierului"},
+    {L"Task View", L"Widok zadań", L"Aktivitetsvy", L"Vizualizare activități"},
+    {L"Tasks", L"Zadania", L"Uppgifter", L"Activități"},
+    {L"Action Center", L"Centrum akcji", L"Åtgärdscenter", L"Centru de acțiune"},
+    {L"Internet access", L"Dostęp do Internetu", L"Internetåtkomst", L"Acces la internet"},
+    {L"No Internet access", L"Brak dostępu do Internetu", L"Ingen Internetåtkomst", L"Fără acces la internet"},
+    {L"Not connected", L"Brak połączenia", L"Inte ansluten", L"Neconectat"},
+    {L"Recent addresses", L"Ostatnie adresy", L"Senaste adresser", L"Adrese recente"},
+    {L"No recent addresses", L"Brak ostatnich adresów", L"Inga senaste adresser", L"Nicio adresă recentă"},
+    {L"Reopen address", L"Otwórz adres ponownie", L"Öppna adressen igen", L"Redeschide adresa"},
+};
+// Menu strings use newline-separated commands and leading */> markers.
+// Translate labels only, preserving separators and command positions.
+static const wchar_t* T81TranslateMore(UiLanguage language,const wchar_t* english) {
+    const auto find=[&](const std::wstring& key)->const wchar_t* {
+        for (const auto& item:kT81MoreTranslations)
+            if (key==item.english)
+                return language==UiLanguage::Polish ? item.polish :
+                       language==UiLanguage::Swedish ? item.swedish : item.romanian;
+        return nullptr;
+    };
+    if (const wchar_t* exact=find(english)) return exact;
+    // Separate storage per English key: callers may hold several Tr results
+    // at once while assembling menus. std::map preserves element addresses.
+    static std::map<std::pair<int,std::wstring>,std::wstring> cache;
+    const auto key=std::make_pair((int)language,std::wstring(english));
+    auto existing=cache.find(key);
+    if (existing!=cache.end()) return existing->second.c_str();
+    std::wstring result,input=english;
+    size_t start=0;
+    while (start<input.size()) {
+        const size_t end=input.find(L'\n',start);
+        std::wstring line=input.substr(start,end==std::wstring::npos?end:end-start);
+        size_t prefix=0;
+        while (prefix<line.size() && (line[prefix]==L'*' || line[prefix]==L'>')) ++prefix;
+        std::wstring label=line.substr(prefix),suffix;
+        if (label.size()>=2 && label.substr(label.size()-2)==L" »") {
+            suffix=L" »";label.resize(label.size()-2);
+        }
+        result+=line.substr(0,prefix);
+        const wchar_t* translated=find(label);
+        result+=translated?translated:label;
+        result+=suffix;
+        if (end==std::wstring::npos) break;
+        result+=L'\n';start=end+1;
+    }
+    return cache.emplace(key,std::move(result)).first->second.c_str();
+}
+static const wchar_t* Tr(const wchar_t* it, const wchar_t* en) try {
     UiLanguage language = CurrentUiLanguage();
     if (language == UiLanguage::Italian)
         return it;
     if (language == UiLanguage::English)
         return en;
+    if (language==UiLanguage::Polish || language==UiLanguage::Swedish ||
+        language==UiLanguage::Romanian) return T81TranslateMore(language,en);
+    if (language==UiLanguage::German || language==UiLanguage::Dutch) {
+        for (const auto& entry:kT81BasicTranslations)
+            if (!wcscmp(entry.english,en))
+                return language==UiLanguage::German ? entry.german : entry.dutch;
+        return en;
+    }
     for (const auto& entry : kUiTranslations) {
         if (wcscmp(entry.english, en))
             continue;
@@ -1214,6 +1708,10 @@ static const wchar_t* Tr(const wchar_t* it, const wchar_t* en) {
             return entry.portuguese;
         break;
     }
+    return en;
+} catch (...) {
+    // Localization must never unwind through a Win32 callback. This fallback
+    // allocates nothing and preserves the caller-owned literal's lifetime.
     return en;
 }
 
@@ -2542,11 +3040,15 @@ const UINT_PTR TIMER_ACTIVATE_RETRY = 16, TIMER_DRAG_ACTIVATE = 17,
 const UINT_PTR TIMER_BATTERY_SLIDE = 19, TIMER_RESOURCE_RELOAD = 20,
                TIMER_CLASSIC_POSITION_NOTIFY = 21, TIMER_APPBAR_NOTIFY = 22,
                TIMER_APPBAR_VERIFY = 23, TIMER_NETWORK_POSITION = 24,
-               TIMER_VOLUME_POSITION = 25, TIMER_ACTION_POSITION = 26;
+               TIMER_VOLUME_POSITION = 25, TIMER_ACTION_POSITION = 26,
+               TIMER_PREVIEW_ITEM_CLOSE = 27;
 const UINT_PTR TIMER_ATTENTION = 27, TIMER_BUTTON_TRANSITION = 28,
                TIMER_LANGUAGE_REFRESH = 29, TIMER_WIN7_PREVIEW_CLOSE = 30;
 const UINT_PTR TIMER_OPENSHELL_VERIFY = 31, TIMER_T81_SECONDARY_START = 32;
 const UINT_PTR TIMER_T81_OPEN_FADE = 34;
+static constexpr UINT_PTR TIMER_T81_LAUNCH = 66;
+static constexpr UINT_PTR TIMER_T81_TRAY_ICON_FADE = 67;
+static constexpr UINT_PTR TIMER_T81_WINDHAWK_HIDE = 68;
 static constexpr UINT_PTR TIMER_T81_BLUR_REAPPLY = 59;
 static constexpr UINT_PTR TIMER_T81_AUTOHIDE = 62;
 static constexpr UINT_PTR TIMER_T81_AUTOHIDE_REFRESH = 63;
@@ -2555,6 +3057,8 @@ const UINT WM_T81_OPEN_CUSTOMIZE = WM_APP + 455;
 const UINT WM_T81_PINS_READY = WM_APP + 456;
 const UINT WM_T81_NET_READY = WM_APP + 457;
 const UINT WM_T81_FULLSCREEN_EVENT = WM_APP + 1004;
+const UINT WM_T81_ACTION_OUTSIDE = WM_APP + 1005;
+const UINT_PTR TIMER_T81_ACTION_DISMISS = 65;
 const wchar_t kNativeControlOverlayClass[] =
     L"WH_Taskbar81NativeControlOverlay";
 const wchar_t kPreviewClass[] = L"WH_Taskbar81SuperbarPreview";
@@ -2583,6 +3087,7 @@ struct Task {
     ULONGLONG seq = 0;
     bool windhawkIcon =
         false;  // a verified running Windhawk UI, not ordinary VS Code
+    ULONGLONG showRequestAt = 0; // session-only minimize/restore reconciliation
 };
 struct Pin {
     std::wstring key, path, title, target;
@@ -2601,6 +3106,7 @@ static const std::wstring& GroupBase(const Group& g) {
 struct AttentionItem {
     HWND hwnd = nullptr;
     DWORD pid = 0;
+    ULONGLONG start = 0;
     ULONGLONG until = 0;
 };
 struct PreviewItem {
@@ -2608,6 +3114,7 @@ struct PreviewItem {
     DWORD processId;
     RECT cell;
     RECT win7ThumbnailRect{};
+    RECT thumbnailRect{};  // Current DWM destination, for smooth close/reflow.
     HTHUMBNAIL thumbnail;
     std::wstring title;
     HICON icon;
@@ -2639,6 +3146,15 @@ struct T81OpenFade {
     std::wstring key;
     ULONGLONG start = 0;
     bool pinned = false;
+};
+struct T81TrayIconFade {
+    std::wstring key;
+    HWND window = nullptr;
+    ULONGLONG start = 0;
+    float from = 0;
+    bool hot = false;
+    DWORD duration = 0;
+    ULONGLONG entered = 0;
 };
 struct T81PreviousGroup {
     std::wstring key;
@@ -2692,7 +3208,8 @@ struct PrivateIcon {
     HICON icon = nullptr;
     std::wstring tip, preferenceKey;
     bool hidden = false, importedFromNative = false;
-    // CNI-only classification; the tray's own state remains unchanged.
+    // CNI-only classification for Task Manager / System Informer-style tray
+    // icons; the tray's own state remains unchanged.
     bool cniExcludeTaskManager = false;
 };
 
@@ -2760,7 +3277,8 @@ struct TrayDragState {
     HICON image = nullptr;
     std::wstring key;
     POINT origin{};
-    bool active = false, fromOverflow = false;
+    bool active = false, fromOverflow = false, doubleClick = false;
+    ULONGLONG pressTime = 0;
     int systemHit = 0;
     ULONGLONG arrowSince = 0;
     HHOOK hook = nullptr;
@@ -2789,7 +3307,9 @@ struct State {
     int batterySlideOffset = 0;
     ULONGLONG batterySlideStart = 0;
     bool perPixelBar = false, perPixelFrame = false, legacyAlphaReady = false,
-         perPixelPreview = false, previewPixelFrame = false;
+         perPixelPreview = false, previewPixelFrame = false,
+         previewLwaLayered = false;
+    ULONGLONG barAlphaRetryAt = 0;
     HWND native = nullptr;
     HWND privateHost = nullptr, privateNotify = nullptr;
     HMODULE trayModule = nullptr;
@@ -2798,6 +3318,8 @@ struct State {
     ATOM overflowClass = 0;
     RECT overflowAnchor{};
     int overflowScroll = 0, overflowHot = -1, overflowMouseMask = 0;
+    std::vector<T81TrayIconFade> trayIconFades;
+    std::vector<std::wstring> overflowObservedOrder;
     bool overflowFooterHot = false, overflowFooterPressed = false;
     std::wstring overflowTooltipText;
     Gdiplus::Image* overflowHoverImage = nullptr;
@@ -2812,6 +3334,7 @@ struct State {
     bool privateGeometryApplied = false;
     bool verticalActive = false;
     int verticalSide = 0, verticalOffset = 0, verticalPressed = HIT_NONE;
+    int verticalWheelRemainder = 0;
     int verticalWidthLogical =
         0;  // session-only manual width; 0 follows row thickness
     std::vector<PrivateIcon> trayIcons;
@@ -2871,6 +3394,7 @@ struct State {
     std::vector<VisualPosition> visualPositions;
     std::vector<ButtonTransition> buttonTransitions;
     std::vector<T81OpenFade> openFades;
+    std::vector<T81OpenFade> launchAnimations;  // launch glow timeline
     std::vector<ButtonTransition> closeFades;
     ULONGLONG buttonPaintTick = 0;
     std::vector<HoverFade> hoverFades;
@@ -2890,6 +3414,7 @@ struct State {
     bool nativeSmallIcons = false;
     UINT shellHookMessage = 0;
     bool shellHookRegistered = false, attentionOn = false;
+    UINT attentionInterval = 0;
     std::vector<AttentionItem> attention;
     bool labelMode = false;
     ULONGLONG nextTaskSequence = 0;
@@ -2978,14 +3503,19 @@ struct State {
     ULONGLONG appbarRetryAt = 0, sameEdgeMissingSince = 0;
     int previewAnimX = 0, previewAnimY = 0, previewAnimOffset = 0,
         previewAnimOffsetX = 0;
-    ULONGLONG previewAnimStart = 0;
-    bool previewAnimClosing = false;
+    ULONGLONG previewAnimStart = 0, previewAnimDurationMs = 167ULL;
+    BYTE previewAnimAlpha = 255, previewAnimStartAlpha = 255;
+    bool previewOpeningAnimated = false;
+    bool previewAnimActive = false, previewAnimClosing = false,
+         previewAnimPrepositioned = false;
     bool dropRegistered = false;
     HWND activateTarget = nullptr, dragTarget = nullptr;
     DWORD activatePid = 0, activateInput = 0, dragPid = 0;
     int activateRetries = 0;
     std::wstring dragHoverKey;
     bool dragActivated = false;
+    bool dragHoverDesktop = false;
+    ULONGLONG dragDesktopNextTick = 0;
     HWND nativeClock = nullptr;
     HWND clockOverlay = nullptr;
     HWND volumeToolbar = nullptr;
@@ -2993,6 +3523,7 @@ struct State {
     HWND clockFlyout = nullptr;
     W8AeroClock* aeroClock = nullptr;
     int clockFixAttempts = 0;
+    bool clockFixObserved = false;
     bool toolbarTimedOut = false;
     DWORD lastSndvolTick = 0, volumeLaunchPid = 0, lastSndvolPid = 0;
     bool volumeDismissPending = false;
@@ -3040,6 +3571,18 @@ struct State {
     int previewClosePressedIndex = -1;
     HWND previewClosePressedWindow = nullptr;
     DWORD previewClosePressedPid = 0;
+    // Per-thumbnail close animation. DWM thumbnail rectangles/opacity and the
+    // card cells are interpolated together on the preview window thread.
+    bool previewItemCloseActive = false;
+    int previewItemCloseIndex = -1;
+    HWND previewItemCloseWindow = nullptr;
+    DWORD previewItemClosePid = 0;
+    ULONGLONG previewItemCloseStart = 0;
+    std::vector<RECT> previewItemCloseStartCells, previewItemCloseTargetCells;
+    std::vector<RECT> previewItemCloseStartThumbs, previewItemCloseTargetThumbs;
+    RECT previewItemCloseStartPopup{}, previewItemCloseTargetPopup{};
+    int previewOuterPad = 8;
+    int previewAnchorX = 0, previewAnchorY = 0;
     bool previewTracking = false;
     State() = default;
     State(const State&) = delete;
@@ -3057,6 +3600,40 @@ State* s = nullptr;
 static constexpr bool T81IsWin7Skin(int skin) {
     return skin == 1 || skin == 5 || skin == 6 || skin == 8 || skin == 9;
 }
+// Aero material eligibility, not a shared appearance: preserve each skin's
+// original tint, reflection, alpha strip and end shading. Basic and Server
+// 2008 R2 are deliberately excluded. Do not import Vista's half-height split.
+static constexpr bool T81RetroAeroSkin(int skin) {
+    return skin == 1 || skin == 2 || skin == 5 || skin == 8 || skin == 9;
+}
+// Pure Windows 7 Aero DWM thumbnail preview skins (1=win7, 5=win7beta7000,
+// 9=win7build7048). Rounded Aero Glass popup chrome.
+static constexpr bool T81IsWin7AeroPreview(int skin) {
+    return skin == 1 || skin == 5 || skin == 9;
+}
+// Windows 8.0 Beta 8148 (2): transitional hybrid combining Windows 7 Aero
+// Glass translucency, reflection and glossy 14x14 close sprite with Windows 8
+// squared rectangular frame geometry and full 200-DIP thumbnail metrics.
+static constexpr bool T81IsWin8BetaPreview(int skin) { return skin == 2; }
+// Windows 8 Release Preview build 8400 (8): final Aero Glass build before RTM,
+// with squared corners, flatter reflections and smart-centered titles.
+static constexpr bool T81IsWin8RpPreview(int skin) { return skin == 8; }
+// Windows 8.0 (3), Windows 8.1 (4), and Technical Preview (12):
+// Technical Preview deliberately shares the complete Windows 8.1 preview path.
+// Flat translucent desktop preview
+// without blur behind (per Microsoft Learn DwmEnableBlurBehindWindow note for
+// Windows 8+), squared 1-DIP dark rim, flat #C75050/#E04343/#993D3D close
+// button, and smart-centered adaptive-contrast titles.
+static constexpr bool T81IsWin8RtmPreview(int skin) {
+    return skin == 3 || skin == 4 || skin == 12;
+}
+// DWM thumbnail layout shared by Windows 7 Aero through Windows 8.1 RTM.
+// Basic/classic list presets and Windows 10 use their own preview layouts;
+// Technical Preview reuses the Windows 8.1 layout.
+static constexpr bool T81IsWin7To81ThumbPreview(int skin) {
+    return T81IsWin7AeroPreview(skin) || T81IsWin8BetaPreview(skin) ||
+           T81IsWin8RpPreview(skin) || T81IsWin8RtmPreview(skin);
+}
 static constexpr bool T81IsWin7BetaBar(int skin) {
     return skin == 5 || skin == 9;
 }
@@ -3065,12 +3642,27 @@ static constexpr bool T81IsWin7BetaBar(int skin) {
 static constexpr bool T81IsWin10Skin(int skin) {
     return skin == 10 || skin == 11;
 }
+static constexpr bool T81IsTechPreview(int skin) { return skin == 12; }
+// The mod's search exists only in its Windows 10 and Technical Preview skins.
+static constexpr bool T81SkinHasSearch(int skin) {
+    return T81IsWin10Skin(skin) || T81IsTechPreview(skin);
+}
+static std::atomic<bool> gT81TpShow[3] = {true, true, true};
+static const wchar_t* const kT81TpShowKeys[] = {
+    L"T81TpSearch", L"T81TpTaskView", L"T81TpNotifications"};
+static void T81TpLoadButtons() {
+    for (int i = 0; i < 3; ++i)
+        gT81TpShow[i].store(Wh_GetIntValue(kT81TpShowKeys[i], 1) != 0);
+}
+static bool T81TpShow(int index) {
+    return index >= 0 && index < 3 && gT81TpShow[index].load();
+}
 static constexpr bool T81IsWin10Rtm(int skin) {
     return skin == 11;
 }
 static constexpr bool T81SkinHasTrackedStartButton(int skin) {
     return (T81IsWin7Skin(skin) && skin != 8) || skin == 2 || skin == 4 ||
-           skin == 7 || T81IsWin10Skin(skin);
+           skin == 7 || T81IsTechPreview(skin) || T81IsWin10Skin(skin);
 }
 // Skins whose original taskbar blurred what lies behind it: the Aero ones and
 // Windows 10 (with transparency effects on). Aero Basic is excluded by the
@@ -3125,6 +3717,7 @@ class T81LauncherVisibilitySink final : public IAppVisibilityEvents {
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE LauncherVisibilityChange(BOOL visible) override {
+        visible_.store(visible != FALSE, std::memory_order_relaxed);
         HWND fg = visible ? GetForegroundWindow() : nullptr;
         HMONITOR monitor =
             fg ? MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST) : nullptr;
@@ -3133,9 +3726,19 @@ class T81LauncherVisibilitySink final : public IAppVisibilityEvents {
         return S_OK;
     }
 
+    // Run only on the COM observer thread, never the taskbar paint thread.
+    // Query failures do not mean "hidden". Events remain the fast path;
+    // this repairs a missed native launcher-hide event without faking Win.
+    void Reconcile(IAppVisibility* app) {
+        BOOL visible = FALSE;
+        if (app && SUCCEEDED(app->IsLauncherVisible(&visible)) &&
+            (visible != FALSE) != visible_.load(std::memory_order_relaxed))
+            LauncherVisibilityChange(visible);
+    }
    private:
     volatile LONG refs_ = 1;
     HWND target_;
+    std::atomic<bool> visible_{false};
 };
 static DWORD WINAPI T81ObserveStart(void* arg) {
     HWND target = static_cast<HWND>(arg);
@@ -3169,7 +3772,15 @@ static DWORD WINAPI T81ObserveStart(void* arg) {
     }
     Wh_Log(L"[T81-START-STATE] visibility subscription hr=0x%08lx",
            (unsigned long)hr);
-    WaitForSingleObject(t81StartObserverStop, INFINITE);
+    // Microsoft IAppVisibility::IsLauncherVisible reports actual launcher
+    // visibility; do not infer it from a cached visible StartMenuExperienceHost
+    // HWND. A 1 s worker-side check also works if Advise failed.
+    // https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iappvisibility-islaunchervisible
+    while (WaitForSingleObject(t81StartObserverStop, app && sink ? 1000 : INFINITE)
+           == WAIT_TIMEOUT) {
+        if (app && sink)
+            sink->Reconcile(app);
+    }
     if (app && cookie)
         app->Unadvise(cookie);
     if (sink)
@@ -3328,6 +3939,7 @@ std::atomic<HWND> barWindow{nullptr};
 std::atomic<HWND> nativeWindow{nullptr};
 std::atomic<bool> quitting{false};
 std::atomic<bool> enablePrivateTray{true}, reserveWorkArea{true};
+std::atomic<bool> makeNativeTaskbarTransparent{false};
 std::atomic<bool> autoHideIntegratedBar{false};
 std::atomic<bool> secondaryVisualMirror{true};
 // 0 original width, 1 custom width.
@@ -3337,6 +3949,7 @@ std::atomic<bool> reserveVerticalWorkArea{true};
 std::atomic<int> taskbarOpacity{220}, taskbarBackgroundOpacity{155};
 std::atomic<bool> perPixelTaskbar{true}, perPixelPreview{true};
 std::atomic<int> previewOpacity{200};
+std::atomic<int> thumbnailTitleBars{0};
 std::atomic<bool> aeroPeek{true}, useBetaStartLogo{false};
 // 0=custom, 1=7, 2=8 beta, 3=8.0, 4=8.1, 10=Windows 10. Presets are effective
 // values only.
@@ -3345,17 +3958,23 @@ std::atomic<int> taskbarSkin{0};
 // app mode of Windows, 1 light, 2 dark.
 // 0 the search of Windows 10 22H2, 1 the classic list, 2 Windows Search.
 std::atomic<int> win10SearchStyle{0};
-std::atomic<bool> win10ActionCenterButton{true};
+std::atomic<bool> win10ActionCenterButton{true}, techPreviewTaskSpacing{true};
 std::atomic<bool> win10Flyouts{true};
 std::atomic<bool> startHotCorner{false}, customStartColor{false},
     showRecoverableErrors{true};
-static std::atomic<bool> debugExceptionLog{false};
 std::atomic<int> startLogoRgb{0x0078D7};
 std::atomic<bool> customTaskbarColor{false};
 std::atomic<int> taskbarColorRgb{0x0078D7};
 std::atomic<bool> matchNativeTray{true};
-std::atomic<bool> experimentalLiveBlur{true};
+std::atomic<bool> experimentalLiveBlur{false};
+std::atomic<bool> dwmBlurGlassAero{false};
+std::atomic<int> dwmBlurGlassAeroBalance{13};
 std::atomic<int> taskbarRows{0};
+std::atomic<int> taskbarHeightMode{0}, customTaskbarHeight{48}, taskbarContentScale{100};
+std::atomic<bool> taskbarWorkAreaAlignment{false};
+static int T81ContentLogical(int value) {
+    return MulDiv(value, taskbarContentScale.load(), 100);
+}
 std::atomic<bool> allowDragReorder{true};
 std::atomic<bool> keepOverlayAbove{true};
 std::atomic<bool> animateReorder{true};
@@ -3422,9 +4041,11 @@ static void MigrateTaskbarSettings() {
             L"initialization");
 }
 void LoadSettings() {
+    T81TpLoadButtons();
     MigrateTaskbarSettings();
-    debugExceptionLog.store(Wh_GetIntSetting(L"debugExceptionLog") != 0);
     enablePrivateTray.store(Wh_GetIntSetting(L"enablePrivateTray") != 0);
+    makeNativeTaskbarTransparent.store(
+        Wh_GetIntSetting(L"makeNativeTaskbarTransparent") != 0);
     t81ForceWinRecovery.store(Wh_GetIntSetting(L"forceWinKeyRecovery") != 0);
     secondaryVisualMirror.store(Wh_GetIntSetting(L"secondaryVisualMirror") !=
                                 0);
@@ -3437,7 +4058,21 @@ void LoadSettings() {
         customTaskButtonWidth.store(width >= 24 && width <= 200 ? width : 72);
     }
     experimentalLiveBlur.store(Wh_GetIntSetting(L"experimentalLiveBlur") != 0);
+    dwmBlurGlassAero.store(Wh_GetIntSetting(L"dwmBlurGlassAero") != 0);
+    dwmBlurGlassAeroBalance.store(std::clamp(
+        Wh_GetIntSetting(L"dwmBlurGlassAeroBalance"), 0, 100));
     taskbarRows.store(std::clamp(Wh_GetIntSetting(L"taskbarRows"), 0, 4));
+    {
+        PCWSTR value = Wh_GetStringSetting(L"taskbarHeightMode");
+        taskbarHeightMode.store(value && !_wcsicmp(value,L"native") ? 1 :
+                                value && !_wcsicmp(value,L"custom") ? 2 : 0);
+        Wh_FreeStringSetting(value);
+        int height = Wh_GetIntSetting(L"customTaskbarHeight");
+        customTaskbarHeight.store(height ? std::clamp(height,30,120) : 48);
+        int scale = Wh_GetIntSetting(L"taskbarContentScale");
+        taskbarContentScale.store(scale ? std::clamp(scale,100,150) : 100);
+        taskbarWorkAreaAlignment.store(Wh_GetIntSetting(L"taskbarWorkAreaAlignment") != 0);
+    }
     reserveWorkArea.store(Wh_GetIntSetting(L"reserveWorkArea") != 0);
     {
         PCWSTR value = Wh_GetStringSetting(L"taskbarPlacement");
@@ -3460,7 +4095,22 @@ void LoadSettings() {
     perPixelPreview.store(Wh_GetIntSetting(L"perPixelPreview") != 0);
     {
         int value = Wh_GetIntSetting(L"previewOpacity");
-        previewOpacity.store(value >= 140 && value <= 255 ? value : 200);
+        previewOpacity.store(value >= 60 && value <= 255 ? value : 200);
+    }
+    {
+        PCWSTR value = Wh_GetStringSetting(L"thumbnailTitleBars");
+        std::wstring mode(value ? value : L"showBoth");
+        Wh_FreeStringSetting(value);
+        // Text enum keys select translated dropdown labels in Windhawk.
+        // Accept earlier numeric values when upgrading an existing installation.
+        int titleMode = 0;
+        if (mode == L"hidePreviewHeader" || mode == L"1")
+            titleMode = 1;
+        else if (mode == L"clientAreaOnly" || mode == L"2")
+            titleMode = 2;
+        else if (mode == L"hideBoth" || mode == L"3")
+            titleMode = 3;
+        thumbnailTitleBars.store(titleMode);
     }
     aeroPeek.store(Wh_GetIntSetting(L"enableAeroPeek") != 0);
     useBetaStartLogo.store(Wh_GetIntSetting(L"useBetaStartLogo") != 0);
@@ -3479,6 +4129,7 @@ void LoadSettings() {
                    : skin == L"win8"             ? 3
                    : skin == L"win81"            ? 4
                    : skin == L"win10"            ? 10
+                   : skin == L"win10preview"     ? 12
                    : skin == L"win10rtm"         ? 11
                                                  : 0;
         taskbarSkin.store(mode);
@@ -3499,6 +4150,7 @@ void LoadSettings() {
     win10Flyouts.store(Wh_GetIntSetting(L"win10Flyouts") != 0);
     win10ActionCenterButton.store(
         Wh_GetIntSetting(L"win10ActionCenterButton") != 0);
+    techPreviewTaskSpacing.store(Wh_GetIntSetting(L"techPreviewTaskSpacing") != 0);
     customStartColor.store(Wh_GetIntSetting(L"customStartColor") != 0);
     showRecoverableErrors.store(Wh_GetIntSetting(L"showRecoverableErrors") !=
                                 0);
@@ -3830,17 +4482,33 @@ static bool ReadVerifiedHandle(HANDLE file, const LegacyFile& spec) {
     LARGE_INTEGER zero{};
     if (!SetFilePointerEx(file, zero, nullptr, FILE_BEGIN))
         return false;
-    std::vector<BYTE> bytes((size_t)size.QuadPart);
-    DWORD off = 0;
-    while (off < bytes.size()) {
-        DWORD got = 0;
-        if (!ReadFile(file, bytes.data() + off, (DWORD)bytes.size() - off, &got,
-                      nullptr) ||
-            !got)
-            return false;
-        off += got;
+    // Stream SHA-256: validating a cached language CAB must not allocate
+    // another 39 MB contiguous copy. Keep the pinned size/hash checks intact.
+    BCryptAlg alg;
+    if (BCryptOpenAlgorithmProvider(&alg.h, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0)
+        return false;
+    DWORD objectSize = 0, returned = 0;
+    if (BCryptGetProperty(alg.h, BCRYPT_OBJECT_LENGTH, (PUCHAR)&objectSize,
+                          sizeof(objectSize), &returned, 0) < 0 ||
+        !objectSize || objectSize > 1024 * 1024) return false;
+    std::vector<BYTE> object(objectSize), chunk(64 * 1024);
+    BCryptHash hash;
+    if (!spec.hash || BCryptCreateHash(alg.h, &hash.h, object.data(),
+                                      objectSize, nullptr, 0, 0) < 0) return false;
+    LONGLONG remaining = size.QuadPart;
+    while (remaining > 0) {
+        DWORD got = 0, want = (DWORD)std::min<LONGLONG>(remaining, chunk.size());
+        if (!ReadFile(file, chunk.data(), want, &got, nullptr) || !got || got > want ||
+            BCryptHashData(hash.h, chunk.data(), got, 0) < 0) return false;
+        remaining -= got;
     }
-    return DigestMatches(bytes, spec);
+    BYTE digest[32]{};
+    if (BCryptFinishHash(hash.h, digest, sizeof(digest), 0) < 0) return false;
+    static const char hex[] = "0123456789abcdef";
+    for (size_t i = 0; i < 32; ++i)
+        if (spec.hash[i * 2] != hex[digest[i] >> 4] ||
+            spec.hash[i * 2 + 1] != hex[digest[i] & 15]) return false;
+    return spec.hash[64] == 0;
 }
 static std::wstring ResourcePath(const std::wstring& dir,
                                  const LegacyFile& spec) {
@@ -8282,7 +8950,7 @@ static void DrawWin7StylerPeek(Graphics& g,
 // Recolor chromatic pixels of the beta art while preserving its neutral tile.
 // Cache the bitmap per source and RGB value.
 static Image* CustomBetaStart(Image* src, int slot) {
-    if (!src || !s || !customStartColor.load() || taskbarSkin.load() != 4)
+    if (!src || !s || !customStartColor.load() || (taskbarSkin.load() != 4 && !T81IsTechPreview(taskbarSkin.load())))
         return src;
     int key = startLogoRgb.load();
     if (s->tintBeta[slot] && s->tintBetaKey[slot] == key &&
@@ -8504,7 +9172,7 @@ static void T81DrawWin81LogoGleam(Graphics& g,
                                   int h,
                                   float fade,
                                   ULONGLONG started) {
-    if (taskbarSkin.load() != 4 || fade <= 0 || w <= 0 || h <= 0)
+    if ((taskbarSkin.load() != 4 && !T81IsTechPreview(taskbarSkin.load())) || fade <= 0 || w <= 0 || h <= 0)
         return;
     // The reference image shows one short travelling shine after the initial
     // fade. Duration is an approximation: the image has no timestamps.
@@ -8541,13 +9209,15 @@ static void T81PaintWin81StartEdges(Graphics& g,
                                     int height,
                                     float opacity,
                                     bool pressed) {
-    if (taskbarSkin.load() != 4 || width <= 0 || height <= 0 || opacity <= 0.f)
+    if ((taskbarSkin.load() != 4 && !T81IsTechPreview(taskbarSkin.load())) || width <= 0 || height <= 0 || opacity <= 0.f)
         return;
     auto state = g.Save();
     g.SetSmoothingMode(SmoothingModeNone);
     const BYTE alpha = (BYTE)std::lround(255.f * std::min(1.f, opacity));
-    // The normal tile is RGB 17; the existing pressed overlay darkens it to 14.
-    const BYTE shade = pressed ? 14 : 17;
+    // 8.1 and Technical Preview use the same tile shade when pressed;
+    // the separate dark overlay must not tint the logo a second time.
+    (void)pressed;
+    const BYTE shade = 17;
     SolidBrush edge(Color(alpha, shade, shade, shade));
     g.FillRectangle(&edge, 0, 0, 1, height);
     g.FillRectangle(&edge, 0, height - 1, width, 1);
@@ -8610,8 +9280,9 @@ static bool IsNotificationShellSurface(HWND hwnd, const wchar_t* cls) {
     }
     return match;
 }
-bool IsTaskWindow(HWND hwnd) {
-    if (!hwnd || !IsWindow(hwnd) || !IsWindowVisible(hwnd) ||
+bool IsTaskWindow(HWND hwnd, bool pendingShowState = false) {
+    if (!hwnd || !IsWindow(hwnd) ||
+        (!IsWindowVisible(hwnd) && !pendingShowState) ||
         IsModOrShellSurface(hwnd))
         return false;
     wchar_t className[64]{};
@@ -8655,7 +9326,12 @@ bool IsTaskWindow(HWND hwnd) {
             return false;
         }
     }
-    if (IsCloakedTaskWindow(hwnd))
+    // Window-animations-restorer explicitly marks its temporary restore
+    // cloak. Keep that window in the task list; ordinary cloaked windows
+    // (including other virtual desktops) remain excluded. Read-only HWND
+    // property: do not remove it or uncloak a window owned by another mod.
+    if (IsCloakedTaskWindow(hwnd) &&
+        !GetPropW(hwnd,L"Win7WindowAnim.RestoreCloak"))
         return false;
     // ManagedShell ApplicationWindow.IsImmersiveShellWindow (Apache-2.0):
     // exclude these shell-like surfaces only when WS_EX_WINDOWEDGE is absent.
@@ -9935,7 +10611,7 @@ void ExcludeFromPeek(HWND h) {
         return;
     BOOL exclude = TRUE;
     HRESULT hr = DwmSetWindowAttribute(
-        h, (DWMWINDOWATTRIBUTE)12 /* DWMWA_EXCLUDED_FROM_PEEK */, &exclude,
+        h, DWMWA_EXCLUDED_FROM_PEEK, &exclude,
         sizeof(exclude));
     static HRESULT lastFailure = S_OK;
     if (FAILED(hr) && hr != lastFailure) {
@@ -10066,6 +10742,17 @@ static void ToggleDesktopPeekPreference() {
 }
 void SendWin(WORD key);
 static void ToggleDesktop() {
+    // All callers (horizontal/vertical, context menu and drag) must leave
+    // Peek before the real Shell toggle. A pending hover timer must not
+    // reactivate Peek while Shell is minimizing/restoring desktop windows.
+    // DWMWA_EXCLUDED_FROM_PEEK protects against Peek fading only; it is not
+    // a documented exemption from ToggleDesktop or a reason to force-show
+    // a bar intentionally hidden for fullscreen/auto-hide.
+    if (s && s->bar) {
+        KillTimer(s->bar, TIMER_DESKTOP_PEEK);
+        PeekOff(false);
+        ExcludeFromPeek(s->bar);
+    }
     IShellDispatch4* raw = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_Shell, nullptr,
                                   CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
@@ -10334,7 +11021,29 @@ static bool BuildTaskSnapshot(HWND hwnd,
                          std::move(relaunchPath),
                          sequence};
     snapshot.task.windhawkIcon = windhawkIcon;
+    snapshot.task.showRequestAt = stored ? stored->showRequestAt : 0;
     return true;
+}
+// ShowWindowAsync starts a queued operation, it does not confirm completion:
+// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-showwindowasync
+// IsWindowVisible tests WS_VISIBLE, not task lifetime:
+// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-iswindowvisible
+// Keep task identity separate from temporary window-visibility changes.
+// The polling adapter tolerates a brief visibility gap after our own accepted
+// show request for a known HWND/PID. This is a bounded compatibility allowance,
+// not an animation delay.
+static bool T81RecentTaskShowRequest(ULONGLONG request,ULONGLONG now) {
+    return request!=0 && now>=request && now-request<1500;
+}
+static void T81MarkTaskShowRequest(HWND hwnd) {
+    if (!s) return;
+    DWORD pid=0;
+    if (!GetWindowThreadProcessId(hwnd,&pid) || !pid) return;
+    for (auto& task:s->tasks)
+        if (task.hwnd==hwnd && task.pid==pid) {
+            task.showRequestAt=GetTickCount64();
+            return;
+        }
 }
 BOOL CALLBACK EnumTask(HWND hwnd, LPARAM parameter) {
     auto* context = reinterpret_cast<RefreshContext*>(parameter);
@@ -10347,8 +11056,24 @@ BOOL CALLBACK EnumTask(HWND hwnd, LPARAM parameter) {
 #endif
         if (context->tasks->size() >= MAX_TASKS)
             return FALSE;
-        if (!IsTaskWindow(hwnd))
+        DWORD observedPid=0;
+        GetWindowThreadProcessId(hwnd,&observedPid);
+        const Task* previous=FindStoredTask(hwnd,observedPid);
+        const bool pending=previous &&
+            T81RecentTaskShowRequest(previous->showRequestAt,GetTickCount64());
+        // Every other exclusion (cloaking, deleted marker, tool windows etc.)
+        // still applies. Never revive a destroyed or PID-reused task.
+        if (!IsTaskWindow(hwnd,pending))
             return TRUE;
+        if (pending && !IsWindowVisible(hwnd)) {
+            static HWND loggedWindow=nullptr;
+            static ULONGLONG loggedRequest=0;
+            if (loggedWindow!=hwnd || loggedRequest!=previous->showRequestAt) {
+                Wh_Log(L"[T81-TASK-STATE] retained pending show hwnd=%p pid=%lu age=%llu ms",
+                       hwnd,observedPid,GetTickCount64()-previous->showRequestAt);
+                loggedWindow=hwnd;loggedRequest=previous->showRequestAt;
+            }
+        }
         TaskSnapshot snapshot;
         if (!BuildTaskSnapshot(hwnd, *context, snapshot))
             return TRUE;
@@ -10364,6 +11089,16 @@ BOOL CALLBACK EnumTask(HWND hwnd, LPARAM parameter) {
         return FALSE;
     }
 }
+// Keep the opening glow separate from cursor hot tracking and the close fade.
+static bool T81OpeningGlowSkin() {
+    const int skin = taskbarSkin.load();
+    return skin == 1 || skin == 2 || skin == 3 || skin == 4 ||
+           skin == 5 || skin == 8 || skin == 9 || T81IsTechPreview(skin);
+}
+static ULONGLONG T81OpeningDuration() {
+    // The opening glow uses a one-second timeline on supported skins.
+    return T81OpeningGlowSkin() ? 1000 : 200;
+}
 static bool T81OpenFadeEnabled() {
     BOOL enabled = FALSE;
     if (!SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0) ||
@@ -10376,6 +11111,22 @@ static bool T81OpenFadeEnabled() {
         L"TaskbarAnimations", RRF_RT_REG_DWORD, &type, &value, &size);
     return status == ERROR_FILE_NOT_FOUND ||
            (status == ERROR_SUCCESS && value != 0);
+}
+// Start the launch glow on an explicit launch request, not on HWND discovery.
+static void T81StartLaunchAnimation(size_t index) {
+    if (!s || !s->bar || !T81OpeningGlowSkin() || !T81OpenFadeEnabled() ||
+        s->verticalActive || s->dragActive || index >= s->groups.size())
+        return;
+    const std::wstring key = s->groups[index].key;
+    s->launchAnimations.erase(
+        std::remove_if(s->launchAnimations.begin(), s->launchAnimations.end(),
+                       [&](const T81OpenFade& e) { return e.key == key; }),
+        s->launchAnimations.end());
+    if (s->launchAnimations.size() < MAX_TASKS)
+        s->launchAnimations.push_back({key, GetTickCount64(), true});
+    if (!SetTimer(s->bar, TIMER_T81_LAUNCH, 16, nullptr))
+        s->launchAnimations.clear();
+    InvalidateRect(s->bar, nullptr, FALSE);
 }
 static std::vector<ButtonTransition> T81PrepareCloseFades(
     const std::vector<Task>& next);
@@ -10633,12 +11384,16 @@ static bool RequestTaskShowState(HWND hwnd,
                                  WPARAM systemCommand,
                                  bool systemFirst,
                                  const wchar_t* action) {
-    if (systemFirst)
-        return TaskSystemCommand(hwnd, systemCommand, false);
+    if (systemFirst) {
+        const bool accepted=TaskSystemCommand(hwnd,systemCommand,false);
+        if (accepted) T81MarkTaskShowRequest(hwnd);
+        return accepted;
+    }
     SetLastError(0);
     const BOOL accepted = taskShowAsync(hwnd, showCommand);
     const DWORD error = accepted ? 0 : GetLastError();
     if (accepted) {
+        T81MarkTaskShowRequest(hwnd);
         Wh_Log(L"[T81-DIAG] %ls request accepted hwnd=%p (state not confirmed)",
                action, hwnd);
         return true;
@@ -10647,9 +11402,14 @@ static bool RequestTaskShowState(HWND hwnd,
         L"[T81-DIAG] %ls ShowWindowAsync rejected hwnd=%p error=%lu; trying "
         L"system command",
         action, hwnd, error);
-    return TaskSystemCommand(hwnd, systemCommand, false);
+    const bool delivered=TaskSystemCommand(hwnd,systemCommand,false);
+    if (delivered) T81MarkTaskShowRequest(hwnd);
+    return delivered;
 }
 static bool RequestTaskClose(HWND hwnd) {
+    if (s)
+        for (auto& task:s->tasks)
+            if (task.hwnd==hwnd) task.showRequestAt=0;
     if (s && s->activateTarget == hwnd)
         CancelActivationRetry();
     return TaskSystemCommand(hwnd, SC_CLOSE, true);
@@ -10752,9 +11512,11 @@ static void LaunchGroupInstance(size_t index) {
         path = s->pins[group.pin].path;
     else if (!group.tasks.empty())
         path = ProcessImage(s->tasks[group.tasks.front()].pid);
-    if (!path.empty())
-        ShellExecuteW(s->bar, L"open", path.c_str(), nullptr, nullptr,
-                      SW_SHOWNORMAL);
+    if (!path.empty()) {
+        if ((INT_PTR)ShellExecuteW(s->bar, L"open", path.c_str(), nullptr, nullptr,
+                                  SW_SHOWNORMAL) > 32)
+            T81StartLaunchAnimation(index);
+    }
 }
 struct GroupWindowRef {
     HWND hwnd;
@@ -11198,9 +11960,13 @@ struct T81W10Fly {
     bool powerTwo = false;    // battery: the power mode label takes two lines
     int powerAt = 1;
     std::wstring query;   // search: the text typed so far
+    std::wstring queryUndo;
+    bool queryAllSelected = false;
     bool ownBox = false;  // search: the pane carries the text box
     bool caret = true;
     int selected = 0;
+    int recentScroll = 0, recentGrab = 0, recentSelected = -1;
+    bool recentDragging = false;
     std::vector<int> found;
 };
 static T81W10Fly gW10Fly;
@@ -11254,6 +12020,12 @@ static DWORD T81OsBuild() {
     return build;
 }
 static void T81Win10Activate(int hit) {
+    if (hit == HIT_W10_SEARCH && !T81SkinHasSearch(taskbarSkin.load()))
+        return;
+    if (hit == HIT_W10_SEARCH && T81IsTechPreview(taskbarSkin.load())) {
+        T81Win10ToggleFlyout(kW10FlySearch);
+        return;
+    }
     if (hit == HIT_W10_SEARCH && win10SearchStyle.load() != 2) {
         T81Win10ToggleFlyout(kW10FlySearch);
         return;
@@ -12186,16 +12958,16 @@ static bool T81WidthOverridden() {
 }
 static int T81ButtonLogicalWidth() {
     if (buttonWidthMode.load() == 1)
-        return customTaskButtonWidth.load();
+        return T81ContentLogical(customTaskButtonWidth.load());
     if (T81IsWin10Skin(taskbarSkin.load()))
-        return s && s->nativeSmallIcons ? 33 : kWin10TaskPitchLogical;
-    return s && s->nativeSmallIcons ? 40 : kTaskButtonLogical;
+        return T81ContentLogical(s && s->nativeSmallIcons ? 33 : kWin10TaskPitchLogical);
+    return T81ContentLogical(s && s->nativeSmallIcons ? 40 : kTaskButtonLogical);
 }
 // Logical size of the app icons on the horizontal bar.
 static int T81TaskIconLogical() {
     if (s && s->nativeSmallIcons)
-        return 16;
-    return T81IsWin10Skin(taskbarSkin.load()) ? 24 : 32;
+        return T81ContentLogical(16);
+    return T81ContentLogical(T81IsWin10Skin(taskbarSkin.load()) ? 24 : 32);
 }
 
 // Reference: 70 x 69 x 51 physical px at assumed 125% DPI.
@@ -12528,6 +13300,13 @@ static HWND InputLanguageTarget(bool remember = true) {
 static HKL ActiveInputLanguage() {
     HWND target = InputLanguageTarget();
     DWORD thread = target ? GetWindowThreadProcessId(target, nullptr) : 0;
+    if (thread) {
+        GUITHREADINFO gui{sizeof(gui)};
+        if (GetGUIThreadInfo(thread, &gui) && gui.hwndFocus) {
+            DWORD focusThread = GetWindowThreadProcessId(gui.hwndFocus, nullptr);
+            if (focusThread) thread = focusThread;
+        }
+    }
     HKL hkl = GetKeyboardLayout(thread);
     if (!hkl)
         hkl = GetKeyboardLayout(0);
@@ -12576,6 +13355,7 @@ static int LanguageIndicatorWidth() {
 static int LanguageIndicatorHeight() {
     return LanguageIndicatorVisible() ? Px(24) : 0;
 }
+static void T81InvalidateSecondaryMirrors();
 static void RefreshLanguageIndicator() {
     if (!s)
         return;
@@ -12609,19 +13389,60 @@ static void RefreshLanguageIndicator() {
     if (s->bar && (geometry || oldText != s->languageText ||
                    oldRegion != s->languageRegion ||
                    oldName != s->languageName || oldTag != s->languageTag ||
-                   oldHkl != active || oldCount != layouts.size()))
+                   oldHkl != active || oldCount != layouts.size())) {
         InvalidateRect(s->bar, nullptr, FALSE);
+        T81InvalidateSecondaryMirrors();
+    }
     if (s->languageFlyout && IsWindowVisible(s->languageFlyout)) {
         PopulateLanguageFlyoutItems();
         SyncLanguageFlyoutHover(s->languageFlyout);
         RedrawLanguageFlyout(s->languageFlyout);
     }
 }
+static void T81PollInputLanguage() {
+    if (!s || !s->privateActive || !showLanguageIndicator.load()) return;
+    HKL active = ActiveInputLanguage();
+    if (active && active != s->languageHkl) RefreshLanguageIndicator();
+}
+static constexpr UINT_PTR TIMER_T81_LANGUAGE_POLL = 0x8181;
 static int PrivateTrayWidth();
+// Deskband sizing is font/metrics based (GetBandInfo), not a fixed
+// character count. Keep the compact band host, sharing title geometry with
+// its edit child and painter. This does not instantiate Explorer's deskbands.
+static int T81BandHeaderWidth(int index) {
+    if (!s) return Px(index==2?66:index==1?77:47);
+    const wchar_t* title=index==0 ? Tr(L"Desktop",L"Desktop") :
+                         index==1 ? Tr(L"Collegamenti",L"Links") :
+                                    Tr(L"Indirizzo",L"Address");
+    struct Cache {int dpi=0,skin=-1,width=0;bool locked=false,pixel=false;
+                  std::wstring title;};
+    static Cache cache[3];
+    auto& c=cache[std::clamp(index,0,2)];
+    const int dpi=Dpi(), skin=taskbarSkin.load();
+    if (c.width>0 && c.dpi==dpi && c.skin==skin && c.locked==s->bandsLocked &&
+        c.pixel==s->perPixelBar && c.title==title)
+        return c.width;
+    int textWidth=Px(index==2?54:index==1?65:35);
+    if (HDC dc=GetDC(s->bar)) {
+        HFONT font=CreateTaskbarFont(dpi,s->perPixelBar);
+        HGDIOBJ old=font ? SelectObject(dc,font) : nullptr;
+        RECT r{};
+        if (DrawTextW(dc,title,-1,&r,DT_CALCRECT|DT_SINGLELINE|DT_NOPREFIX))
+            textWidth=r.right-r.left;
+        if (old) SelectObject(dc,old);
+        if (font) DeleteObject(font);
+        ReleaseDC(s->bar,dc);
+    }
+    c.dpi=dpi; c.skin=skin; c.locked=s->bandsLocked; c.pixel=s->perPixelBar;
+    c.title=title;
+    c.width=textWidth+Px(s->bandsLocked?10:16);
+    return c.width;
+}
 static Layout TaskAreaLayout(int w, int h, int& avail) {
     Layout L{};
     const bool beta8148 = useBetaStartLogo.load() && s->betaStartImage;
     const bool win10 = T81IsWin10Skin(taskbarSkin.load());
+    const bool tech = T81IsTechPreview(taskbarSkin.load());
     // Windows 8-style layout: retain a small empty leading margin when Start is
     // hidden.
     int start = std::min(
@@ -12643,13 +13464,13 @@ static Layout TaskAreaLayout(int w, int h, int& avail) {
     // releases.
     const bool rtm = T81IsWin10Rtm(taskbarSkin.load());
     int action =
-        win10 && !s->preservingTray && s->privateActive &&
-                win10ActionCenterButton.load()
+        (win10 || tech) && !s->preservingTray && s->privateActive &&
+                win10ActionCenterButton.load() && (!tech || T81TpShow(2))
             ? std::min(std::max(0, w - start - desk),
-                       Px(rtm ? kWin10RtmActionLogical
+                       Px((rtm || tech) ? kWin10RtmActionLogical
                               : kWin10ActionLogical + kWin10ActionGapLogical))
             : 0;
-    const int inner = rtm ? action : 0, outer = action - inner;
+    const int inner = (rtm || tech) ? action : 0, outer = action - inner;
     int desiredClock = win10 && s->clockWidthPx > 0
                            ? s->clockWidthPx
                            : std::max(Px(kClockLogical), s->clockWidthPx);
@@ -12699,6 +13520,17 @@ static Layout TaskAreaLayout(int w, int h, int& avail) {
                         start + search + taskView + Px(kWin10TaskLeadLogical));
         L.first = lead;
     }
+    if (tech && !startHotCorner.load()) {
+        int room = (int)L.clock.left - language - inner - PrivateTrayWidth() - start;
+        int search = T81TpShow(0) ? Px(54) : 0;
+        int view = T81TpShow(1) ? Px(56) : 0;
+        if (room >= search + view + 2 * Px(kTaskButtonLogical)) {
+            L.search = {start, 0, start + search, h};
+            L.taskView = {start + search, 0, start + search + view, h};
+            lead = start + search + view;
+            L.first = lead;
+        }
+    }
     int tw = std::min(PrivateTrayWidth(),
                       std::max(0, (int)L.clock.left - language - inner - lead));
     int bandRight;
@@ -12709,10 +13541,17 @@ static Layout TaskAreaLayout(int w, int h, int& avail) {
         bandRight = L.language.left;
     } else {
         L.language = {L.clock.left - language, 0, L.clock.left, h};
-        if (inner > 0)
+        if (inner > 0 && !tech)
             L.action = {L.language.left - inner, 0, L.language.left, h};
-        L.tray = {L.language.left - inner - tw, 0, L.language.left - inner, h};
-        bandRight = L.tray.left;
+        if (tech) {
+            L.tray = {L.language.left - tw, 0, L.language.left, h};
+            if (inner > 0)
+                L.action = {L.tray.left - inner, 0, L.tray.left, h};
+            bandRight = L.tray.left - inner;
+        } else {
+            L.tray = {L.language.left - inner - tw, 0, L.language.left - inner, h};
+            bandRight = L.tray.left;
+        }
     }
     // Bands are our own compact implementations, not the Explorer deskband.
     // Leave room for at least one task button on narrow displays.
@@ -12725,7 +13564,7 @@ static Layout TaskAreaLayout(int w, int h, int& avail) {
                        : index == 1 ? s->linksBand
                        : index == 2 ? s->addressBand
                                     : false;
-        int width = Px(index == 0 ? 65 : index == 1 ? 95 : 210);
+        const int width = T81BandHeaderWidth(index)+Px(index==2?144:18);
         if (!visible || budget < width)
             continue;
         RECT rect{bandRight - width, 0, bandRight, h};
@@ -12758,11 +13597,12 @@ Layout GetLayout(int w, int h) {
     L.labels = s->labelMode;
     L.width = std::max(
         1, Px(L.labels
-                  ? 150
-                  : (taskbarSkin.load() == 7 ? 50 : T81ButtonLogicalWidth())));
+                  ? T81ContentLogical(150)
+                  : (taskbarSkin.load() == 7 ? T81ContentLogical(50) : T81ButtonLogicalWidth())));
     int rowUnit = std::max(1, Px(s->nativeSmallIcons ? 30 : 40));
     L.rows =
-        s->privateActive ? std::clamp((h + rowUnit / 2) / rowUnit, 1, 4) : 1;
+        s->privateActive && taskbarHeightMode.load() == 0
+            ? std::clamp((h + rowUnit / 2) / rowUnit, 1, 4) : 1;
     L.rowHeight = std::max(1, h / L.rows);
     if (taskbarSkin.load() == 7 && !startHotCorner.load())
         L.start.bottom = std::min(
@@ -13120,13 +13960,23 @@ static int FindPrivateIcon(HWND owner, DWORD id, const GUID& guid) {
 }
 // Exact executable basename, case insensitive. Fall back to Toolhelp when
 // querying an image path is denied. Unknown owners keep the previous behavior.
+// Explorer's legacy tray snapshot also stores an executable name, so accept a
+// name directly as well as a PID. Only the two reported tray-icon owners get
+// the forced double-click workaround.
+static bool CniExcludedTaskManagerName(const wchar_t* name) noexcept {
+    if (!name || !*name)
+        return false;
+    const wchar_t* base = PathFindFileNameW(name);
+    return !_wcsicmp(base, L"taskmgr.exe") ||
+           !_wcsicmp(base, L"SystemInformer.exe");
+}
 static bool CniExcludedTaskManager(DWORD pid) noexcept {
     if (!pid)
         return false;
     try {
         std::wstring image = ProcessImage(pid);
         if (!image.empty())
-            return !_wcsicmp(PathFindFileNameW(image.c_str()), L"taskmgr.exe");
+            return CniExcludedTaskManagerName(image.c_str());
         ScopedHandle snap(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
         if (!snap.h || snap.h == INVALID_HANDLE_VALUE)
             return false;
@@ -13136,7 +13986,7 @@ static bool CniExcludedTaskManager(DWORD pid) noexcept {
             return false;
         do {
             if (entry.th32ProcessID == pid)
-                return !_wcsicmp(entry.szExeFile, L"taskmgr.exe");
+                return CniExcludedTaskManagerName(entry.szExeFile);
         } while (Process32NextW(snap.h, &entry));
     } catch (...) {
     }
@@ -14380,9 +15230,11 @@ static bool T81BalloonConsume(const COPYDATASTRUCT* data, bool deleting) {
     int index = FindPrivateIcon(owner, n.id, guid);
     if (index < 0 || s->trayIcons[index].hidden)
         return false;
-    // Real-time delivery requires semantics not yet provided.
-    if (n.flags & NIF_REALTIME)
-        return false;
+    // Action Center Recreation sends NIF_INFO | NIF_REALTIME, including
+    // NIIF_USER artwork and NIIF_RESPECT_QUIET_TIME. Support its public Shell
+    // protocol, not an app-name special case or a second notification hook.
+    // https://learn.microsoft.com/en-us/windows/win32/api/shellapi/ns-shellapi-notifyicondataw
+    const bool realtime=(n.flags & NIF_REALTIME)!=0;
     size_t textLength = 0, titleLength = 0;
     while (textLength < std::size(n.info) && n.info[textLength])
         ++textLength;
@@ -14390,6 +15242,14 @@ static bool T81BalloonConsume(const COPYDATASTRUCT* data, bool deleting) {
         ++titleLength;
     if (!textLength) {
         T81BalloonCancel(owner, n.id, guid);
+        return true;
+    }
+    // Empty text above always cancels, even while another balloon is shown.
+    // NIF_REALTIME must never join a waiting queue. Consuming a discarded
+    // packet also prevents Explorer from displaying a duplicate later.
+    if (realtime && (t81BalloonVisible || !t81BalloonQueue.empty())) {
+        Wh_Log(L"[T81-BALLOON] realtime discarded: presenter occupied id=%lu",
+               (unsigned long)n.id);
         return true;
     }
     if (!T81BalloonEnsureWindow())
@@ -14440,6 +15300,17 @@ static bool T81BalloonConsume(const COPYDATASTRUCT* data, bool deleting) {
     if (!SetTimer(s->bar, TIMER_T81_BALLOON, 50, nullptr)) {
         t81BalloonQueue.pop_back();
         return false;
+    }
+    if (realtime) {
+        // Queue was empty and presenter idle: drain synchronously now, not
+        // on a later timer tick. Tick retains existing owner/PID validation,
+        // custom icon lifetime, geometry and NIN_BALLOONSHOW callbacks.
+        T81BalloonTick();
+        const bool shown=t81BalloonVisible &&
+            T81BalloonSame(t81BalloonCurrent,owner,n.id,guid);
+        Wh_Log(L"[T81-BALLOON] realtime immediate id=%lu shown=%d",
+               (unsigned long)n.id,(int)shown);
+        return shown; // Failure leaves presentation to the real Shell.
     }
     return true;
 }
@@ -14669,6 +15540,7 @@ static void ReadNativeTrayToolbar(HWND toolbar,
         GetWindowThreadProcessId(raw.owner, &ownerPid);
         if (!ownerPid)
             continue;
+        raw.exeName[std::size(raw.exeName) - 1] = L'\0';
         int existing = FindPrivateIcon(raw.owner, raw.id, raw.guid);
         if (existing >= 0 && !s->trayIcons[existing].importedFromNative)
             continue;
@@ -14682,8 +15554,12 @@ static void ReadNativeTrayToolbar(HWND toolbar,
             old.icon = duplicate;
             old.callback = raw.callback;
             old.version = raw.version;
-            if (old.ownerPid != ownerPid)
-                old.cniExcludeTaskManager = CniExcludedTaskManager(ownerPid);
+            // After an Explorer restart the owner window can be an Explorer
+            // proxy; exeName still names the real application. Recompute on
+            // every snapshot instead of only when the PID changed.
+            old.cniExcludeTaskManager =
+                CniExcludedTaskManager(ownerPid) ||
+                CniExcludedTaskManagerName(raw.exeName);
             old.owner = raw.owner;
             old.ownerPid = ownerPid;
             old.id = raw.id;
@@ -14697,7 +15573,9 @@ static void ReadNativeTrayToolbar(HWND toolbar,
         icon.owner = raw.owner;
         icon.ownerPid = ownerPid;
         icon.id = raw.id;
-        icon.cniExcludeTaskManager = CniExcludedTaskManager(ownerPid);
+        icon.cniExcludeTaskManager =
+            CniExcludedTaskManager(ownerPid) ||
+            CniExcludedTaskManagerName(raw.exeName);
         icon.callback = raw.callback;
         icon.version = raw.version;
         icon.guid = raw.guid;
@@ -14793,11 +15671,18 @@ struct T81RecoveryState {
     T81RecoveryWindow native;
     T81RecoveryWindow guardBar, guardHost;
     volatile LONG guardEnabled, guardInFlight;
+    volatile LONG nativeOpacityActive;
+    LONG nativeOpacityOriginalLayered, nativeOpacityAttributesValid;
+    COLORREF nativeOpacityColorKey;
+    BYTE nativeOpacityAlpha;
+    DWORD nativeOpacityFlags;
     T81RecoveryWindow starts[32];
+    T81RecoveryWindow secondary[32];
+    volatile LONG secondaryHidden[32];
     RECT workMonitor, workBefore, workApplied;
 };
 static constexpr wchar_t kT81RecoveryName[] =
-    L"Local\\windhawk-t81-recovery-" WH_MOD_ID;
+    L"Local\\windhawk-t81-recovery-v3-" WH_MOD_ID;
 static HANDLE g_t81RecoveryMapping = nullptr;
 static T81RecoveryState* g_t81Recovery = nullptr;
 static HANDLE g_t81WatchStop = nullptr, g_t81WatchThread = nullptr;
@@ -14816,10 +15701,563 @@ static bool T81SameRecoveryWindow(const T81RecoveryWindow& w) {
     return h && IsWindow(h) && pid == w.pid && tid == w.tid &&
            (DWORD)GetClassLongPtrW(h, GCW_ATOM) == w.atom;
 }
-static void T81RestoreRecovery(const T81RecoveryState* r) {
+static bool IsExpectedNativeTray(HWND h);
+static T81RecoveryWindow T81RecoveryIdentity(HWND h);
+struct T81NativeOpacitySnapshot {
+    T81RecoveryWindow window{};
+    LONG originalLayered = 0;
+    LONG attributesValid = 0;
+    COLORREF colorKey = 0;
+    BYTE alpha = 255;
+    DWORD flags = 0;
+    bool active = false;
+};
+static T81NativeOpacitySnapshot g_t81NativeOpacity;
+static bool T81RestoreNativeOpacityRecord(
+    const T81RecoveryWindow& window, LONG originalLayered,
+    LONG attributesValid, COLORREF colorKey, BYTE alpha, DWORD flags) {
+    if (!T81SameRecoveryWindow(window))
+        return false;
+    HWND h = (HWND)window.hwnd;
+    if (originalLayered) {
+        if (!attributesValid || !flags ||
+            !SetLayeredWindowAttributes(h, colorKey, alpha, flags))
+            return false;
+    } else {
+        LONG_PTR exStyle = GetWindowLongPtrW(h, GWL_EXSTYLE);
+        if (exStyle & WS_EX_LAYERED) {
+            SetLastError(ERROR_SUCCESS);
+            LONG_PTR previous = SetWindowLongPtrW(
+                h, GWL_EXSTYLE, exStyle & ~((LONG_PTR)WS_EX_LAYERED));
+            if (!previous && GetLastError() != ERROR_SUCCESS)
+                return false;
+        }
+    }
+    SetWindowPos(h, nullptr, 0, 0, 0, 0,
+                 SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                     SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    return true;
+}
+static void T81PublishNativeOpacitySnapshot() {
+    if (!g_t81Recovery || !g_t81NativeOpacity.active ||
+        g_t81Recovery->native.hwnd != g_t81NativeOpacity.window.hwnd ||
+        !T81SameRecoveryWindow(g_t81NativeOpacity.window))
+        return;
+    g_t81Recovery->nativeOpacityOriginalLayered =
+        g_t81NativeOpacity.originalLayered;
+    g_t81Recovery->nativeOpacityAttributesValid =
+        g_t81NativeOpacity.attributesValid;
+    g_t81Recovery->nativeOpacityColorKey = g_t81NativeOpacity.colorKey;
+    g_t81Recovery->nativeOpacityAlpha = g_t81NativeOpacity.alpha;
+    g_t81Recovery->nativeOpacityFlags = g_t81NativeOpacity.flags;
+    InterlockedExchange(&g_t81Recovery->nativeOpacityActive, 1);
+}
+static bool T81RestoreNativeTaskbarOpacity() {
+    if (!g_t81NativeOpacity.active)
+        return true;
+    const auto snapshot = g_t81NativeOpacity;
+    if (!T81RestoreNativeOpacityRecord(
+            snapshot.window, snapshot.originalLayered,
+            snapshot.attributesValid, snapshot.colorKey, snapshot.alpha,
+            snapshot.flags)) {
+        Wh_Log(L"[T81-NATIVE-ALPHA] could not restore native taskbar alpha");
+        return false;
+    }
+    if (g_t81Recovery &&
+        g_t81Recovery->native.hwnd == snapshot.window.hwnd)
+        InterlockedExchange(&g_t81Recovery->nativeOpacityActive, 0);
+    g_t81NativeOpacity = T81NativeOpacitySnapshot{};
+    Wh_Log(L"[T81-NATIVE-ALPHA] restored original native taskbar alpha");
+    return true;
+}
+static bool T81ApplyNativeTaskbarOpacity(HWND h) {
+    if (!makeNativeTaskbarTransparent.load())
+        return T81RestoreNativeTaskbarOpacity();
+    if (!IsExpectedNativeTray(h))
+        return false;
+    if (g_t81NativeOpacity.active) {
+        if (g_t81NativeOpacity.window.hwnd == (ULONG_PTR)h &&
+            T81SameRecoveryWindow(g_t81NativeOpacity.window)) {
+            T81PublishNativeOpacitySnapshot();
+            return true;
+        }
+        if (T81SameRecoveryWindow(g_t81NativeOpacity.window) &&
+            !T81RestoreNativeTaskbarOpacity())
+            return false;
+        g_t81NativeOpacity = T81NativeOpacitySnapshot{};
+    }
+    const LONG_PTR exStyle = GetWindowLongPtrW(h, GWL_EXSTYLE);
+    const bool wasLayered = (exStyle & WS_EX_LAYERED) != 0;
+    COLORREF colorKey = 0;
+    BYTE alpha = 255;
+    DWORD flags = 0;
+    if (wasLayered &&
+        !GetLayeredWindowAttributes(h, &colorKey, &alpha, &flags)) {
+        Wh_Log(L"[T81-NATIVE-ALPHA] skipped: existing layered state is opaque "
+               L"to safe restoration");
+        return false;
+    }
+    if (wasLayered && !flags) {
+        Wh_Log(L"[T81-NATIVE-ALPHA] skipped: no restorable layered attributes");
+        return false;
+    }
+    if (!wasLayered) {
+        SetLastError(ERROR_SUCCESS);
+        LONG_PTR previous = SetWindowLongPtrW(
+            h, GWL_EXSTYLE, exStyle | (LONG_PTR)WS_EX_LAYERED);
+        if (!previous && GetLastError() != ERROR_SUCCESS) {
+            Wh_Log(L"[T81-NATIVE-ALPHA] could not enable WS_EX_LAYERED error=%lu",
+                   GetLastError());
+            return false;
+        }
+    }
+    const DWORD transparentFlags =
+        LWA_ALPHA | (wasLayered ? (flags & LWA_COLORKEY) : 0);
+    if (!SetLayeredWindowAttributes(h, colorKey, 0, transparentFlags)) {
+        Wh_Log(L"[T81-NATIVE-ALPHA] SetLayeredWindowAttributes failed error=%lu",
+               GetLastError());
+        if (!wasLayered) {
+            LONG_PTR current = GetWindowLongPtrW(h, GWL_EXSTYLE);
+            SetWindowLongPtrW(h, GWL_EXSTYLE,
+                              current & ~((LONG_PTR)WS_EX_LAYERED));
+        }
+        return false;
+    }
+    SetWindowPos(h, nullptr, 0, 0, 0, 0,
+                 SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                     SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    g_t81NativeOpacity.window = T81RecoveryIdentity(h);
+    g_t81NativeOpacity.originalLayered = wasLayered ? 1 : 0;
+    g_t81NativeOpacity.attributesValid = wasLayered ? 1 : 0;
+    g_t81NativeOpacity.colorKey = colorKey;
+    g_t81NativeOpacity.alpha = alpha;
+    g_t81NativeOpacity.flags = flags;
+    g_t81NativeOpacity.active = true;
+    T81PublishNativeOpacitySnapshot();
+    Wh_Log(L"[T81-NATIVE-ALPHA] native taskbar alpha set to zero hwnd=%p", h);
+    return true;
+}
+// Additive anti-flicker guard installed only in Explorer's launcher process.
+// While the hidden native Shell_TrayWnd is actively replaced by a
+// healthy recreated bar (including intentional hides), suppress Explorer's reveal
+// calls without mutating GWL_EXSTYLE (WS_EX_LAYERED) or DWMWA_CLOAK (which
+// propagates DWM_CLOAKED_INHERITED to owned popups/flyouts).
+// Microsoft Learn references:
+//   ShowWindow: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-showwindow
+//   SetWindowPos: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos
+static SRWLOCK g_t81NativeShowGuardLock = SRWLOCK_INIT;
+static std::atomic<HWND> g_t81GuardedNativeHwnd{nullptr};
+static std::atomic<bool> g_t81WatchStopping{false};
+static std::atomic<ULONGLONG> g_t81SuppressLastLogged{0};
+static T81RecoveryWindow g_t81GuardedNativeWin{};
+static T81RecoveryWindow g_t81GuardedBarWin{};
+static T81RecoveryWindow g_t81GuardedHostWin{};
+static decltype(&ShowWindow) t81OriginalShowWindow = nullptr;
+static decltype(&ShowWindowAsync) t81OriginalShowWindowAsync = nullptr;
+static decltype(&SetWindowPos) t81OriginalSetWindowPos = nullptr;
+// Installed on native HWND thread; detached after watchdog shutdown.
+static std::atomic<HWND> g_t81NativeGuardSubclass{nullptr};
+static void T81EnsureNativeGuardSubclass(HWND window);
+static void T81RemoveNativeGuardSubclass();
+static void T81ArmNativeGuardThread(HWND window);
+// Temporary visual quarantine, independent of WS_VISIBLE suppression.
+// Rationale: on the reported Windows 11 build 26100 setup, minimize/restore
+// animations of Windhawk UI and VSCodium could briefly expose the native bar
+// despite ShowWindow/ShowWindowAsync/SetWindowPos interception and the native
+// window subclass. Logs showed that watchdog rehide/reconciliation still ran
+// during these transitions: reactive hiding alone did not prevent the visible
+// flash. The exact shell/compositor path bypassing suppression is not proven.
+// A three-second zero-alpha quarantine adds a separate visual barrier after
+// an intercepted reveal; subsequent reveals renew it. This covers more than
+// the observed roughly 300 ms animation without permanently changing native
+// taskbar transparency. It does not disable animations or modify their mod.
+// The user confirmed that this opacity variant stopped the reported flash;
+// that is configuration-specific feedback, not a guarantee for other builds.
+// Preserve the previous layered attributes (or remove only the layered bit
+// added here), validate HWND identity, and restore on timeout or guard teardown,
+// including the existing recovery path. Never guess attributes of an existing
+// UpdateLayeredWindow surface for which GetLayeredWindowAttributes fails:
+// leave it unchanged and log that the opacity barrier was skipped. Layered
+// changes can affect shell rendering/popups, hence the bounded duration and
+// explicit restoration rather than permanent zero opacity or DWM cloaking.
+static std::atomic_flag g_t81AlphaLock = ATOMIC_FLAG_INIT;
+static std::atomic<bool> g_t81AlphaRestorePending{false};
+static T81RecoveryWindow g_t81AlphaWindow{};
+static bool g_t81AlphaActive = false, g_t81AlphaAddedLayered = false;
+static COLORREF g_t81AlphaKey = 0;
+static BYTE g_t81AlphaValue = 255;
+static DWORD g_t81AlphaFlags = 0;
+static ULONGLONG g_t81AlphaUntil = 0;
+static void T81AlphaRestoreLocked() {
+    if (g_t81AlphaActive && T81SameRecoveryWindow(g_t81AlphaWindow)) {
+        HWND h = (HWND)g_t81AlphaWindow.hwnd;
+        if (g_t81AlphaAddedLayered) {
+            LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+            SetWindowLongPtrW(h, GWL_EXSTYLE, ex & ~WS_EX_LAYERED);
+        } else {
+            SetLayeredWindowAttributes(h, g_t81AlphaKey, g_t81AlphaValue,
+                                       g_t81AlphaFlags);
+        }
+        // No synchronous child traversal or immediate painting while the
+        // native visibility/style callbacks may still be unwinding.
+        RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME);
+    }
+    g_t81AlphaActive = false;
+}
+static void T81AlphaMaintenance(bool force) {
+    if (force) g_t81AlphaRestorePending.store(true, std::memory_order_release);
+    // Style changes may re-enter the subclass. Never block that UI thread.
+    if (g_t81AlphaLock.test_and_set(std::memory_order_acquire)) return;
+    // Consume teardown requests even while inactive. Otherwise a stale
+    // request from an earlier guard can immediately undo a fresh quarantine.
+    bool restoreRequested = g_t81AlphaRestorePending.exchange(false);
+    if (g_t81AlphaActive && (restoreRequested ||
+                              GetTickCount64() >= g_t81AlphaUntil))
+        T81AlphaRestoreLocked();
+    g_t81AlphaLock.clear(std::memory_order_release);
+}
+static void T81AlphaQuarantine(HWND h) {
+    if (g_t81AlphaLock.test_and_set(std::memory_order_acquire)) return;
+    if (g_t81GuardedNativeHwnd.load(std::memory_order_acquire) != h ||
+        g_t81WatchStopping.load(std::memory_order_acquire)) {
+        g_t81AlphaLock.clear(std::memory_order_release);
+        return;
+    }
+    if (g_t81AlphaActive && (HWND)g_t81AlphaWindow.hwnd != h)
+        T81AlphaRestoreLocked();
+    if (!g_t81AlphaActive) {
+        LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+        g_t81AlphaAddedLayered = !(ex & WS_EX_LAYERED);
+        g_t81AlphaKey = 0;
+        g_t81AlphaValue = 255;
+        g_t81AlphaFlags = LWA_ALPHA;
+        bool usable = g_t81AlphaAddedLayered || GetLayeredWindowAttributes(
+            h, &g_t81AlphaKey, &g_t81AlphaValue, &g_t81AlphaFlags);
+        if (!usable)
+            Wh_Log(L"[T81-NATIVE-ALPHA] hwnd=%p "
+                   L"skipped=unreadable-existing-layered-attributes error=%lu",
+                   h, GetLastError());
+        if (usable) {
+            g_t81AlphaWindow = T81RecoveryIdentity(h);
+            if (g_t81AlphaAddedLayered) {
+                SetLastError(ERROR_SUCCESS);
+                LONG_PTR previous = SetWindowLongPtrW(
+                    h, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+                usable = previous != 0 || GetLastError() == ERROR_SUCCESS;
+            }
+            if (usable) {
+                g_t81AlphaActive = true;
+                BOOL applied = SetLayeredWindowAttributes(h, g_t81AlphaKey, 0,
+                        (g_t81AlphaFlags & LWA_COLORKEY) | LWA_ALPHA);
+                DWORD error = applied ? ERROR_SUCCESS : GetLastError();
+                Wh_Log(L"[T81-NATIVE-ALPHA] hwnd=%p "
+                       L"alpha=0 applied=%d error=%lu added-layered=%d duration=3000",
+                       h, applied ? 1 : 0, error,
+                       g_t81AlphaAddedLayered ? 1 : 0);
+                if (!applied) T81AlphaRestoreLocked();
+            }
+        }
+    }
+    if (g_t81AlphaActive) g_t81AlphaUntil = GetTickCount64() + 3000;
+    if (g_t81AlphaRestorePending.exchange(false) ||
+        g_t81GuardedNativeHwnd.load(std::memory_order_acquire) != h)
+        T81AlphaRestoreLocked();
+    g_t81AlphaLock.clear(std::memory_order_release);
+}
+static void T81SetNativeShowGuard(const T81RecoveryWindow& native,
+                                  const T81RecoveryWindow& bar,
+                                  const T81RecoveryWindow& host) {
+    AcquireSRWLockExclusive(&g_t81NativeShowGuardLock);
+    g_t81GuardedNativeWin = native;
+    g_t81GuardedBarWin = bar;
+    g_t81GuardedHostWin = host;
+    g_t81GuardedNativeHwnd.store((HWND)native.hwnd, std::memory_order_release);
+    ReleaseSRWLockExclusive(&g_t81NativeShowGuardLock);
+    T81AlphaMaintenance(false);
+    T81ArmNativeGuardThread((HWND)native.hwnd);
+}
+static void T81ClearNativeShowGuard() {
+    // Clear reveal interception before restoring the saved visual state.
+    g_t81GuardedNativeHwnd.store(nullptr, std::memory_order_release);
+    AcquireSRWLockExclusive(&g_t81NativeShowGuardLock);
+    g_t81GuardedNativeWin = T81RecoveryWindow{};
+    g_t81GuardedBarWin = T81RecoveryWindow{};
+    g_t81GuardedHostWin = T81RecoveryWindow{};
+    ReleaseSRWLockExclusive(&g_t81NativeShowGuardLock);
+    T81AlphaMaintenance(true);
+}
+static bool T81IsShowWindowRevealCmd(int cmd) {
+    switch (cmd) {
+        case SW_SHOWNORMAL:
+        case SW_SHOWMAXIMIZED:
+        case SW_SHOWNOACTIVATE:
+        case SW_SHOW:
+        case SW_SHOWNA:
+        case SW_RESTORE:
+        case SW_SHOWDEFAULT:
+            return true;
+        default:
+            return false;
+    }
+}
+static bool T81ShouldSuppressNativeShow(HWND hWnd, bool allowVisible = false) {
+    if (!hWnd ||
+        g_t81GuardedNativeHwnd.load(std::memory_order_acquire) != hWnd ||
+        g_t81WatchStopping.load(std::memory_order_acquire))
+        return false;
+    T81RecoveryWindow native{}, bar{}, host{};
+    AcquireSRWLockShared(&g_t81NativeShowGuardLock);
+    native = g_t81GuardedNativeWin;
+    bar = g_t81GuardedBarWin;
+    host = g_t81GuardedHostWin;
+    ReleaseSRWLockShared(&g_t81NativeShowGuardLock);
+    // Recovery clears the guard or fails the health checks. Cancellable show
+    // boundaries also pass allowVisible to close an already-visible race.
+    return (HWND)native.hwnd == hWnd && native.pid == GetCurrentProcessId() &&
+           T81SameRecoveryWindow(native) && (allowVisible || !IsWindowVisible(hWnd)) &&
+           T81SameRecoveryWindow(bar) && T81SameRecoveryWindow(host) &&
+           // A deliberately hidden replacement is still healthy. Releasing
+           // this guard during fullscreen/animation hides exposes Explorer's
+           // bar exactly while the companion overlay is being composed.
+           !IsHungAppWindow((HWND)bar.hwnd);
+}
+static void T81LogNativeShowSuppressed(const wchar_t* api, HWND hWnd) {
+    T81AlphaQuarantine(hWnd);
+    ULONGLONG now = GetTickCount64();
+    ULONGLONG prev = g_t81SuppressLastLogged.load(std::memory_order_relaxed);
+    if ((!prev || now - prev >= 10000) &&
+        g_t81SuppressLastLogged.compare_exchange_strong(
+            prev, now, std::memory_order_relaxed)) {
+        Wh_Log(L"[T81-NATIVE-GUARD] suppressed %ls show hwnd=%p", api, hWnd);
+    }
+}
+// Catch cross-thread/cross-process show requests at the receiving native
+// window, including Shell fullscreen transitions that bypass ShowWindow hooks.
+// WM_WINDOWPOSCHANGING allows modifying WINDOWPOS before visibility changes:
+// https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-windowposchanging
+// Windhawk's wrapper installs/removes on the HWND's owning thread and handles
+// WM_NCDESTROY. This callback does not access the tool-process State* s.
+static DWORD LaunchTaskManager(HWND owner);
+static DWORD T81QueueTaskManager(HWND owner);
+static UINT T81TaskManagerBridgeMessage() {
+    static const UINT message =
+        RegisterWindowMessageW(L"Windhawk.Taskbar81.LaunchTaskManager.v1");
+    return message;
+}
+static LRESULT CALLBACK T81NativeGuardSubclass(HWND window,UINT message,
+    WPARAM wp,LPARAM lp,DWORD_PTR) {
+    const UINT taskManagerMessage = T81TaskManagerBridgeMessage();
+    if (taskManagerMessage && message == taskManagerMessage) {
+        // Fixed action only: no executable path or cross-process pointer accepted.
+        DWORD shellPid = 0;
+        GetWindowThreadProcessId(GetShellWindow(), &shellPid);
+        if (shellPid != GetCurrentProcessId() || wp || lp)
+            return static_cast<LRESULT>(ERROR_ACCESS_DENIED) + 1;
+        Wh_Log(L"[T81-TASKMGR-BRIDGE] executing in shell pid=%lu", shellPid);
+        return static_cast<LRESULT>(T81QueueTaskManager(window)) + 1;
+    }
+    if (message==WM_WINDOWPOSCHANGING && lp) {
+        auto* position=reinterpret_cast<WINDOWPOS*>(lp);
+        if ((position->flags&SWP_SHOWWINDOW) &&
+            !(position->flags&SWP_HIDEWINDOW) &&
+            T81ShouldSuppressNativeShow(window,true)) {
+            position->flags=(position->flags&~SWP_SHOWWINDOW)|
+                            SWP_HIDEWINDOW|SWP_NOACTIVATE;
+            T81LogNativeShowSuppressed(L"WM_WINDOWPOSCHANGING",window);
+        }
+    }
+    if (message==WM_NCDESTROY) {
+        HWND expected=window;
+        g_t81NativeGuardSubclass.compare_exchange_strong(expected,nullptr);
+    }
+    const LRESULT result=DefSubclassProc(window,message,wp,lp);
+    // Explorer (or another subclass below us) can rewrite WINDOWPOS while
+    // handling this same message. Enforce the validated guard again AFTER
+    // that processing, while USER has not yet committed the pending position.
+    // Allow an already-visible HWND here: another reveal must not slip through
+    // merely because an earlier asynchronous transition has set WS_VISIBLE.
+    if (message==WM_WINDOWPOSCHANGING && lp &&
+        T81ShouldSuppressNativeShow(window,true)) {
+        auto* position=reinterpret_cast<WINDOWPOS*>(lp);
+        if ((position->flags&SWP_SHOWWINDOW) || IsWindowVisible(window)) {
+            position->flags=(position->flags&~SWP_SHOWWINDOW)|SWP_HIDEWINDOW;
+            T81LogNativeShowSuppressed(L"WINDOWPOS post-handler",window);
+        }
+    }
+    // Some shell/async paths commit WS_VISIBLE without a cancellable SHOW
+    // transition. Reconcile on the receiving UI thread before returning to
+    // the message loop, rather than waiting up to 250 ms for the watchdog.
+    // The expanded predicate changes ONLY the already-visible precondition;
+    // identity, stopping and healthy replacement checks still apply.
+    static thread_local bool reconciling=false;
+    if (!reconciling && (message==WM_WINDOWPOSCHANGED ||
+                         message==WM_SHOWWINDOW) &&
+        IsWindowVisible(window) && T81ShouldSuppressNativeShow(window,true)) {
+        reconciling=true;
+        if (t81OriginalShowWindow) t81OriginalShowWindow(window,SW_HIDE);
+        reconciling=false;
+        T81LogNativeShowSuppressed(L"visibility reconciliation",window);
+    }
+    return result;
+}
+// Watchdog-owned hook; installation itself executes on the native UI thread.
+// No synchronous send from the recovery worker: a hung shell cannot stall it.
+static HHOOK g_t81NativeQueueHook=nullptr;
+static DWORD g_t81NativeQueueTid=0;
+static LRESULT CALLBACK T81NativeQueueHook(int code,WPARAM wp,LPARAM lp) {
+    if (code>=0)
+        T81EnsureNativeGuardSubclass(
+            g_t81GuardedNativeHwnd.load(std::memory_order_acquire));
+    return CallNextHookEx(nullptr,code,wp,lp);
+}
+static void T81ArmNativeGuardThread(HWND window) {
+    if (g_t81WatchStopping.load(std::memory_order_acquire)) return;
+    DWORD pid=0;
+    DWORD tid=GetWindowThreadProcessId(window,&pid);
+    if (!tid || pid!=GetCurrentProcessId()) return;
+    if (g_t81NativeQueueHook && g_t81NativeQueueTid!=tid) {
+        UnhookWindowsHookEx(g_t81NativeQueueHook);
+        g_t81NativeQueueHook=nullptr;
+    }
+    if (!g_t81NativeQueueHook) {
+        g_t81NativeQueueHook=SetWindowsHookExW(
+            WH_GETMESSAGE,T81NativeQueueHook,nullptr,tid);
+        g_t81NativeQueueTid=g_t81NativeQueueHook ? tid : 0;
+    }
+    if (g_t81NativeQueueHook &&
+        g_t81NativeGuardSubclass.load(std::memory_order_acquire)!=window)
+        PostMessageW(window,WM_NULL,0,0);
+}
+static void T81EnsureNativeGuardSubclass(HWND window) {
+    // Install only while an existing user32 hook is already executing on
+    // the native HWND's thread. Never block the crash-recovery watchdog on
+    // cross-thread subclass installation or hold the guard lock while doing so.
+    if (!window || g_t81WatchStopping.load(std::memory_order_acquire) ||
+        g_t81GuardedNativeHwnd.load(std::memory_order_acquire)!=window) return;
+    DWORD pid=0;
+    const DWORD tid=GetWindowThreadProcessId(window,&pid);
+    if (pid!=GetCurrentProcessId() || tid!=GetCurrentThreadId()) return;
+    if (g_t81NativeGuardSubclass==window) return;
+    // A replaced native HWND loses its subclass automatically on NCDESTROY.
+    // Detach a still-live previous native HWND only on its owning thread.
+    if (g_t81NativeGuardSubclass && IsWindow(g_t81NativeGuardSubclass)) return;
+    if (WindhawkUtils::SetWindowSubclassFromAnyThread(
+            window,T81NativeGuardSubclass,0)) {
+        g_t81NativeGuardSubclass=window;
+        Wh_Log(L"[T81-NATIVE-GUARD] native visibility subclass installed hwnd=%p",window);
+    }
+}
+static void T81RemoveNativeGuardSubclass() {
+    if (g_t81NativeGuardSubclass) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+            g_t81NativeGuardSubclass,T81NativeGuardSubclass);
+        g_t81NativeGuardSubclass=nullptr;
+    }
+}
+static BOOL WINAPI T81ShowWindowHook(HWND hWnd, int nCmdShow) {
+    T81EnsureNativeGuardSubclass(hWnd);
+    if (T81IsShowWindowRevealCmd(nCmdShow) &&
+        T81ShouldSuppressNativeShow(hWnd,true)) {
+        if (IsWindowVisible(hWnd) && t81OriginalShowWindow)
+            t81OriginalShowWindow(hWnd, SW_HIDE);
+        T81LogNativeShowSuppressed(L"ShowWindow", hWnd);
+        return FALSE;
+    }
+    return t81OriginalShowWindow ? t81OriginalShowWindow(hWnd, nCmdShow)
+                                 : FALSE;
+}
+// ShowWindowAsync posts a separate show event; ShowWindow hooks alone do not
+// cover it. Intercept only the validated native HWND in its owner process.
+// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-showwindowasync
+static BOOL WINAPI T81ShowWindowAsyncHook(HWND hWnd, int cmd) {
+    T81EnsureNativeGuardSubclass(hWnd);
+    if (T81IsShowWindowRevealCmd(cmd) &&
+        T81ShouldSuppressNativeShow(hWnd, true)) {
+        T81LogNativeShowSuppressed(L"ShowWindowAsync", hWnd);
+        // Queue HIDE rather than another reveal, also clearing a leaked visible
+        // state. Recovery is unaffected when the guard is cleared/unhealthy.
+        return t81OriginalShowWindowAsync
+                   ? t81OriginalShowWindowAsync(hWnd, SW_HIDE) : FALSE;
+    }
+    return t81OriginalShowWindowAsync
+               ? t81OriginalShowWindowAsync(hWnd, cmd) : FALSE;
+}
+static BOOL WINAPI T81SetWindowPosHook(HWND hWnd,
+                                       HWND hWndInsertAfter,
+                                       int X,
+                                       int Y,
+                                       int cx,
+                                       int cy,
+                                       UINT uFlags) {
+    T81EnsureNativeGuardSubclass(hWnd);
+    if ((uFlags & SWP_SHOWWINDOW) && !(uFlags & SWP_HIDEWINDOW) &&
+        T81ShouldSuppressNativeShow(hWnd,true)) {
+        T81LogNativeShowSuppressed(L"SetWindowPos", hWnd);
+        uFlags = (uFlags & ~SWP_SHOWWINDOW) | SWP_HIDEWINDOW | SWP_NOACTIVATE;
+    }
+    return t81OriginalSetWindowPos
+               ? t81OriginalSetWindowPos(hWnd, hWndInsertAfter, X, Y, cx, cy,
+                                         uFlags)
+               : FALSE;
+}
+static void T81InstallNativeShowHooks() {
+    HMODULE user = GetModuleHandleW(L"user32.dll");
+    void* showTarget = user ? (void*)GetProcAddress(user, "ShowWindow")
+                            : nullptr;
+    void* posTarget = user ? (void*)GetProcAddress(user, "SetWindowPos")
+                           : nullptr;
+    bool showOk = showTarget &&
+                  Wh_SetFunctionHook(showTarget, (void*)T81ShowWindowHook,
+                                     (void**)&t81OriginalShowWindow);
+    bool posOk = posTarget &&
+                 Wh_SetFunctionHook(posTarget, (void*)T81SetWindowPosHook,
+                                    (void**)&t81OriginalSetWindowPos);
+    void* asyncTarget = user ? (void*)GetProcAddress(user, "ShowWindowAsync")
+                             : nullptr;
+    bool asyncOk = asyncTarget && Wh_SetFunctionHook(
+        asyncTarget, (void*)T81ShowWindowAsyncHook,
+        (void**)&t81OriginalShowWindowAsync);
+    if (!asyncOk)
+        Wh_Log(L"[T81-NATIVE-GUARD] asynchronous show hook unavailable");
+    if (!showOk || !posOk)
+        Wh_Log(
+            L"[T81-NATIVE-GUARD] anti-flicker hooks partial/unavailable "
+            L"show=%d pos=%d",
+            showOk ? 1 : 0, posOk ? 1 : 0);
+}
+// Do not resurrect secondary native bars after Windows disables them.
+static bool T81NativeSecondaryEnabled() {
+    DWORD value = 1, bytes = sizeof(value);
+    LSTATUS result = RegGetValueW(HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        L"MMTaskbarEnabled", RRF_RT_REG_DWORD, nullptr, &value, &bytes);
+    return result != ERROR_SUCCESS || value != 0;
+}
+static void T81RestoreSecondarySlot(T81RecoveryState* r, int slot) {
+    if (!r || slot < 0 || slot >= (int)std::size(r->secondary)) return;
+    if (InterlockedExchange(&r->secondaryHidden[slot], 0) &&
+        T81NativeSecondaryEnabled() && T81SameRecoveryWindow(r->secondary[slot])) {
+        const auto& w = r->secondary[slot];
+        SetWindowPos((HWND)w.hwnd, w.topmost ? HWND_TOPMOST : HWND_NOTOPMOST,
+            0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE |
+            SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    }
+}
+static void T81RestoreRecovery(T81RecoveryState* r) {
     if (!r)
         return;
-    if (InterlockedCompareExchange((LONG*)&r->workActive, 0, 0)) {
+    if (InterlockedCompareExchange(&r->nativeOpacityActive, 0, 0)) {
+        if (T81RestoreNativeOpacityRecord(
+                r->native, r->nativeOpacityOriginalLayered,
+                r->nativeOpacityAttributesValid, r->nativeOpacityColorKey,
+                r->nativeOpacityAlpha, r->nativeOpacityFlags)) {
+            InterlockedExchange(&r->nativeOpacityActive, 0);
+            Wh_Log(L"[T81-RECOVERY] restored native taskbar alpha");
+        } else {
+            Wh_Log(L"[T81-RECOVERY] native taskbar alpha restore failed");
+        }
+    }
+    if (InterlockedCompareExchange(&r->workActive, 0, 0)) {
         MONITORINFO mi{};
         mi.cbSize = sizeof(mi);
         HMONITOR monitor =
@@ -14832,6 +16270,9 @@ static void T81RestoreRecovery(const T81RecoveryState* r) {
                                   SPIF_SENDCHANGE);
         }
     }
+    for (int i = 0; i < (int)std::size(r->secondary); ++i)
+        T81RestoreSecondarySlot(const_cast<T81RecoveryState*>(r), i);
+    T81ClearNativeShowGuard();
     if (InterlockedCompareExchange((LONG*)&r->nativeHidden, 0, 0) &&
         T81SameRecoveryWindow(r->native)) {
         HWND h = (HWND)r->native.hwnd;
@@ -14873,7 +16314,7 @@ static DWORD WINAPI T81RecoveryWatchdog(void*) {
         }
         DWORD pid = r->toolPid;
         HANDLE process = pid ? OpenProcess(SYNCHRONIZE, FALSE, pid) : nullptr;
-        if (r->size != sizeof(*r) || r->version != 1 || !process ||
+        if (r->size != sizeof(*r) || r->version != 3 || !process ||
             InterlockedCompareExchange(&r->ready, 0, 0) != 1 ||
             WaitForSingleObject(process, 0) != WAIT_TIMEOUT) {
             if (process)
@@ -14890,8 +16331,10 @@ static DWORD WINAPI T81RecoveryWatchdog(void*) {
         while ((result = WaitForMultipleObjects(2, handles, FALSE, 250)) ==
                    WAIT_TIMEOUT &&
                InterlockedCompareExchange(&r->ready, 0, 0) == 1) {
-            if (InterlockedCompareExchange(&r->guardEnabled, 0, 0) != 1)
+            if (InterlockedCompareExchange(&r->guardEnabled, 0, 0) != 1) {
+                T81ClearNativeShowGuard();
                 continue;
+            }
             InterlockedExchange(&r->guardInFlight, 1);
             bool guardActive =
                 InterlockedCompareExchange(&r->guardEnabled, 0, 0) == 1 &&
@@ -14921,16 +16364,23 @@ static DWORD WINAPI T81RecoveryWatchdog(void*) {
             }
             if (barHealthy)
                 restoredForUnresponsiveBar = false;
-            if (guardActive && barHealthy &&
+            bool canSuppress =
+                guardActive && barHealthy &&
+                !g_t81WatchStopping.load(std::memory_order_acquire) &&
                 InterlockedCompareExchange(&r->guardEnabled, 0, 0) == 1 &&
                 InterlockedCompareExchange(&r->ready, 0, 0) == 1 &&
                 T81SameRecoveryWindow(r->guardBar) && r->guardBar.pid == pid &&
                 T81SameRecoveryWindow(r->guardHost) &&
                 r->guardHost.pid == pid &&
-                IsWindowVisible((HWND)r->guardBar.hwnd) &&
-                T81SameRecoveryWindow(r->native) && r->native.pid == shellPid &&
-                IsWindowVisible((HWND)r->native.hwnd)) {
+                T81SameRecoveryWindow(r->native) && r->native.pid == shellPid;
+            if (canSuppress &&
+                InterlockedCompareExchange(&r->nativeHidden, 0, 0) == 1)
+                T81SetNativeShowGuard(r->native, r->guardBar, r->guardHost);
+            else
+                T81ClearNativeShowGuard();
+            if (canSuppress && IsWindowVisible((HWND)r->native.hwnd)) {
                 InterlockedExchange(&r->nativeHidden, 1);
+                T81SetNativeShowGuard(r->native, r->guardBar, r->guardHost);
                 BOOL queued = ShowWindowAsync((HWND)r->native.hwnd, SW_HIDE);
                 ULONGLONG now = GetTickCount64();
                 if (!lastGuardLog || now - lastGuardLog >= 10000) {
@@ -14942,6 +16392,7 @@ static DWORD WINAPI T81RecoveryWatchdog(void*) {
             }
             InterlockedExchange(&r->guardInFlight, 0);
         }
+        T81ClearNativeShowGuard();
         if (result == WAIT_OBJECT_0 + 1 &&
             InterlockedCompareExchange(&r->ready, 0, 0) == 1) {
             T81RestoreRecovery(r);
@@ -14962,6 +16413,7 @@ static DWORD WINAPI T81RecoveryWatchdog(void*) {
 static void StartT81RecoveryWatchdog() {
     if (g_t81WatchThread)
         return;
+    g_t81WatchStopping.store(false, std::memory_order_release);
     g_t81WatchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (g_t81WatchStop)
         g_t81WatchThread =
@@ -14973,6 +16425,8 @@ static void StartT81RecoveryWatchdog() {
     }
 }
 static void T81RequestToolShutdown() {
+    g_t81WatchStopping.store(true, std::memory_order_release);
+    T81ClearNativeShowGuard();
     HWND shell = GetShellWindow();
     DWORD shellPid = 0;
     if (!shell || !GetWindowThreadProcessId(shell, &shellPid) ||
@@ -14984,7 +16438,7 @@ static void T81RequestToolShutdown() {
         return;
     auto* r = (T81RecoveryState*)MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0,
                                                0, sizeof(T81RecoveryState));
-    if (r && r->size == sizeof(*r) && r->version == 1 &&
+    if (r && r->size == sizeof(*r) && r->version == 3 &&
         InterlockedCompareExchange(&r->ready, 0, 0) == 1) {
         HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, r->toolPid);
         HANDLE thread =
@@ -15017,16 +16471,28 @@ static void T81RequestToolShutdown() {
     CloseHandle(mapping);
 }
 static void StopT81RecoveryWatchdog() {
+    g_t81WatchStopping.store(true, std::memory_order_release);
+    T81ClearNativeShowGuard();
     if (g_t81WatchStop)
         SetEvent(g_t81WatchStop);
     if (g_t81WatchThread)
         WaitForSingleObject(g_t81WatchThread, INFINITE);
+    T81ClearNativeShowGuard();
     if (g_t81WatchThread)
         CloseHandle(g_t81WatchThread);
     if (g_t81WatchStop)
         CloseHandle(g_t81WatchStop);
     g_t81WatchThread = nullptr;
     g_t81WatchStop = nullptr;
+    // Worker has joined: it can no longer arm a queue hook. Disable this
+    // installation path before synchronously removing the UI-thread subclass.
+    if (g_t81NativeQueueHook) {
+        UnhookWindowsHookEx(g_t81NativeQueueHook);
+        g_t81NativeQueueHook=nullptr;
+        g_t81NativeQueueTid=0;
+    }
+    // Guard already cleared; removal must complete before code is unloaded.
+    T81RemoveNativeGuardSubclass();
 }
 static bool StartT81RecoveryBridge(HWND native) {
     if (g_t81Recovery)
@@ -15057,10 +16523,11 @@ static bool StartT81RecoveryBridge(HWND native) {
     }
     *g_t81Recovery = T81RecoveryState{};
     g_t81Recovery->size = sizeof(T81RecoveryState);
-    g_t81Recovery->version = 1;
+    g_t81Recovery->version = 3;
     g_t81Recovery->toolPid = GetCurrentProcessId();
     g_t81Recovery->toolTid = GetCurrentThreadId();
     g_t81Recovery->native = T81RecoveryIdentity(native);
+    T81PublishNativeOpacitySnapshot();
     g_t81Recovery->guardBar = T81RecoveryIdentity(s->bar);
     g_t81Recovery->guardHost = T81RecoveryIdentity(s->privateHost);
     // Never hide a taskbar which was already hidden before takeover.
@@ -15071,6 +16538,8 @@ static bool StartT81RecoveryBridge(HWND native) {
 }
 static void StopT81RecoveryBridge() {
     if (g_t81Recovery) {
+        for (int i = 0; i < (int)std::size(g_t81Recovery->secondary); ++i)
+            T81RestoreSecondarySlot(g_t81Recovery, i);
         InterlockedExchange(&g_t81Recovery->ready, 0);
         UnmapViewOfFile(g_t81Recovery);
         g_t81Recovery = nullptr;
@@ -15172,6 +16641,8 @@ static bool StartPrivateTray() {
         StopPrivateTray();
         return false;
     }
+    if (makeNativeTaskbarTransparent.load())
+        T81ApplyNativeTaskbarOpacity(s->native);
     RefreshLanguageIndicator();
     // Broadcasting at the same time as importing can make some apps register
     // with a new ID and duplicate. Broadcast only if this backend yielded no
@@ -15346,6 +16817,8 @@ static void StopPrivateTray() {
         s->cniSystemNid[slot] = NOTIFYICONDATAW{};
         s->cniSystemRegistered[slot] = false;
     }
+    // Restore native alpha before the original bar is made visible again.
+    T81RestoreNativeTaskbarOpacity();
     if (s->nativeHiddenByUs && s->nativeWasVisible &&
         IsExpectedNativeTray(s->native)) {
         ShowWindowAsync(s->native, SW_SHOWNA);
@@ -15373,6 +16846,10 @@ static bool IsExpectedNativeTray(HWND h) {
            GetClassNameW(h, cls, (int)std::size(cls)) &&
            !wcscmp(cls, L"Shell_TrayWnd");
 }
+// Asynchronous hiding prevents cross-thread deadlocks with Explorer's tray
+// message queue. Microsoft Learn references:
+//   ShowWindowAsync: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-showwindowasync
+//   SetWindowPos (SWP_ASYNCWINDOWPOS): https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos
 static void HideNativeTrayIfVisible() {
     if (!s || !s->privateActive || !s->bar || !IsWindow(s->bar) ||
         !IsWindowVisible(s->bar) || !s->privateHost ||
@@ -15393,6 +16870,62 @@ static void HideNativeTrayIfVisible() {
                      SWP_HIDEWINDOW | SWP_ASYNCWINDOWPOS | SWP_NOMOVE |
                          SWP_NOSIZE | SWP_NOACTIVATE);
     }
+}
+// Targeted native rehide while the Windhawk UI animation overlay is visible.
+// Uses the existing safe native-hide path; never alters the animated app.
+static DWORD g_t81WindhawkAnimPid=0;
+static HWND g_t81WindhawkAnimOverlay=nullptr;
+static ULONGLONG g_t81WindhawkAnimDeadline=0, g_t81WindhawkAnimTail=0;
+static BOOL CALLBACK T81FindWindhawkAnimation(HWND window,LPARAM) {
+    DWORD pid=0;
+    GetWindowThreadProcessId(window,&pid);
+    if (pid!=g_t81WindhawkAnimPid) return TRUE;
+    wchar_t cls[80]{};
+    if (GetClassNameW(window,cls,(int)std::size(cls)) &&
+        !wcscmp(cls,L"Windhawk_Win7AeroAnim")) {
+        g_t81WindhawkAnimOverlay=window;
+        return FALSE;
+    }
+    return TRUE;
+}
+static void T81BeginWindhawkAnimationHide(HWND target) {
+    if (!s || !s->privateActive || !s->bar) return;
+    wchar_t cls[80]{};
+    DWORD pid=0;
+    if (!GetClassNameW(target,cls,(int)std::size(cls)) ||
+        wcscmp(cls,L"WindhawkTauriMainUI") ||
+        !GetWindowThreadProcessId(target,&pid)) return;
+    const std::wstring image=ProcessImage(pid);
+    if (image.empty() || _wcsicmp(PathFindFileNameW(image.c_str()),
+                                 L"windhawk-ui.exe")) return;
+    g_t81WindhawkAnimPid=pid;
+    g_t81WindhawkAnimOverlay=nullptr;
+    g_t81WindhawkAnimDeadline=GetTickCount64()+5000;
+    g_t81WindhawkAnimTail=0;
+    HideNativeTrayIfVisible();
+    SetTimer(s->bar,TIMER_T81_WINDHAWK_HIDE,10,nullptr);
+}
+static void T81TickWindhawkAnimationHide(HWND bar) {
+    const ULONGLONG now=GetTickCount64();
+    if (!s || !s->privateActive || !g_t81WindhawkAnimPid ||
+        now>=g_t81WindhawkAnimDeadline ||
+        (g_t81WindhawkAnimTail && now>=g_t81WindhawkAnimTail)) {
+        KillTimer(bar,TIMER_T81_WINDHAWK_HIDE);
+        g_t81WindhawkAnimPid=0;
+        g_t81WindhawkAnimOverlay=nullptr;
+        return;
+    }
+    if (!g_t81WindhawkAnimOverlay)
+        EnumWindows(T81FindWindhawkAnimation,0);
+    DWORD pid=0;
+    if (g_t81WindhawkAnimOverlay &&
+        GetWindowThreadProcessId(g_t81WindhawkAnimOverlay,&pid) &&
+        pid==g_t81WindhawkAnimPid &&
+        IsWindowVisible(g_t81WindhawkAnimOverlay)) {
+        // Keep a short tail for the Shell's animation-exit transition.
+        g_t81WindhawkAnimTail=now+200;
+    }
+    HideNativeTrayIfVisible();
 }
 static void GuardPrivateTray() {
     if (!s || !s->privateActive)
@@ -15431,7 +16964,13 @@ static void T81RefreshAlternateLauncher(HWND exclude = nullptr) {
                nullptr) {
             DWORD pid = 0;
             GetWindowThreadProcessId(window, &pid);
-            if (window == exclude || !pid || !IsWindowVisible(window))
+            if (window == exclude || !pid || !IsWindowVisible(window) ||
+                IsIconic(window))
+                continue;
+            DWORD cloaked = 0;
+            if (SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED,
+                                                &cloaked, sizeof(cloaked))) &&
+                cloaked)
                 continue;
             if (wcscmp(className, L"Win8StartScreenMod8045") &&
                 pid != shellPid && pid != GetCurrentProcessId())
@@ -15533,11 +17072,8 @@ static void CALLBACK ShellVisibilityEvent(HWINEVENTHOOK,
                     L"[T81-DIAG] clock transition disable event=%lu hr=0x%08lx",
                     event, (unsigned long)hr);
                 if (event == EVENT_OBJECT_SHOW && s->clockFixAttempts > 0 &&
-                    AttachClassicClockFrame()) {
-                    if (s->bar)
-                        KillTimer(s->bar, TIMER_CLOCK_FIX);
-                    s->clockFixAttempts = 0;
-                }
+                    AttachClassicClockFrame())
+                    s->clockFixObserved = true;
             } else if (GetClassNameW(hwnd, cls, 64) &&
                        !wcscmp(cls, L"BatMeterFlyout")) {
                 BOOL disabled = TRUE;
@@ -15577,6 +17113,8 @@ static bool T81ActionOwnerPid(DWORD pid) {
             return true;
     return false;
 }
+static DWORD t81NetworkTargetPid = 0;
+static DWORD t81NetworkTargetThread = 0;
 static void T81DismissOwnCompanionFlyout(const wchar_t* cls) {
     bool network = !wcscmp(cls, L"Win7NetworkFlyoutSafe");
     bool action = !wcscmp(cls, L"Win7ActionCenterFlyoutClass");
@@ -15587,7 +17125,10 @@ static void T81DismissOwnCompanionFlyout(const wchar_t* cls) {
         DWORD pid = 0;
         GetWindowThreadProcessId(window, &pid);
         if (!IsWindowVisible(window) ||
-            !(network ? pid == GetCurrentProcessId() : T81ActionOwnerPid(pid)))
+            !(network ? (pid == GetCurrentProcessId() ||
+                         (t81NetworkTargetPid && pid == t81NetworkTargetPid &&
+                          GetWindowThreadProcessId(window, nullptr) == t81NetworkTargetThread))
+                      : T81ActionOwnerPid(pid)))
             continue;
         // The inspected companions implement WM_CLOSE as hide. Wait a bounded
         // time so opening the next flyout cannot race a queued close on another
@@ -15611,8 +17152,10 @@ static void SendPrivateIconEvent(int index, UINT message, POINT screen) {
     DWORD pid = 0;
     GetWindowThreadProcessId(icon.owner, &pid);
     if (!icon.owner || !IsWindow(icon.owner) || !pid || pid != icon.ownerPid ||
-        icon.callback < WM_USER)
+        icon.callback < WM_USER) {
+        Wh_Log(L"[T81-TRAY-TEST] invalid owner=%p pid=%lu expected=%lu callback=0x%x msg=0x%x", icon.owner, pid, icon.ownerPid, icon.callback, message);
         return;
+    }
     if (message == WM_LBUTTONUP) {
         if (T81IsActionTrayOwner(icon.owner, pid)) {
             Wh_Log(
@@ -15627,7 +17170,11 @@ static void SendPrivateIconEvent(int index, UINT message, POINT screen) {
     WPARAM w =
         icon.version > 3 ? MAKELONG((WORD)screen.x, (WORD)screen.y) : icon.id;
     LPARAM l = message | ((icon.version > 3 ? icon.id : 0) << 16);
-    PostMessageW(icon.owner, icon.callback, w, l);
+    BOOL sent = PostMessageW(icon.owner, icon.callback, w, l);
+    DWORD error = sent ? 0 : GetLastError();
+    if (message == WM_LBUTTONDOWN || message == WM_LBUTTONUP ||
+        message == WM_LBUTTONDBLCLK || message == NIN_SELECT)
+        Wh_Log(L"[T81-TRAY-TEST] owner=%p pid=%lu id=%lu version=%lu callback=0x%x msg=0x%x posted=%d error=%lu", icon.owner, pid, icon.id, icon.version, icon.callback, message, sent, error);
 }
 
 static bool OpenClassicClock();
@@ -16478,7 +18025,7 @@ static void T81Win10PaintShell(Graphics& g, const Layout& L, int h) {
         } else {
             T81Win10Wash(g, rule, 102);
         }
-        if (s->hot == HIT_DESKTOP)
+        if (s->hot == HIT_DESKTOP || s->dragHoverDesktop)
             T81Win10Wash(g, RECT{rule.right, 0, L.desktop.right, h}, 26);
     }
 }
@@ -16524,10 +18071,131 @@ static void T81Win10PaintTaskTile(Graphics& g,
         g.FillRectangle(&faint, (INT)tile.right - rear, top, rear, line);
     }
 }
-static void T81Win10PaintAttention(Graphics& g, int x, int width, int height) {
+static void T81Win10PaintAttention(Graphics& g,
+                                   int x,
+                                   int width,
+                                   int height,
+                                   float level = 1.0f,
+                                   int y = 0) {
+    level = std::clamp(level, 0.0f, 1.0f);
+    if (level <= 0.005f)
+        return;
     int gap = width > Px(24) ? std::max(1, Px(1)) : 0;
-    SolidBrush orange(Color(255, 191, 115, 45));
-    g.FillRectangle(&orange, x + gap, 0, std::max(1, width - gap), height);
+    SolidBrush orange(Color((BYTE)std::lround(240.0f * level), 191, 115, 45));
+    g.FillRectangle(&orange, x + gap, y, std::max(1, width - gap), height);
+}
+static bool T81ThemedTrayEffects() {
+    const int skin=taskbarSkin.load();
+    return skin==1 || skin==2 || skin==3 || skin==4 || skin==5 ||
+           skin==8 || skin==9 || T81IsTechPreview(skin);
+}
+static float T81TrayFadeValue(const T81TrayIconFade& e, ULONGLONG now) {
+    if (!e.duration || now<e.start || now-e.start>=e.duration)
+        return e.hot ? 1.0f : 0.0f;
+    const float t=(float)(now-e.start)/e.duration;
+    return e.from+((e.hot?1.0f:0.0f)-e.from)*t;
+}
+static float T81TrayIconHover(HWND window, int entry, bool hot) try {
+    if (!s || !window || !T81ThemedTrayEffects())
+        return hot?1.0f:0.0f;
+    BOOL animations=FALSE;
+    if (!SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&animations,0) ||
+        !animations)
+        return hot?1.0f:0.0f;
+    const auto now=GetTickCount64();
+    // Clock is a distinct hover target, never a notification-icon index.
+    const std::wstring key=entry==HIT_CLOCK ? L"taskbar:clock" : TrayEntryKey(entry);
+    auto& fades=s->trayIconFades;
+    auto it=std::find_if(fades.begin(),fades.end(),[&](const T81TrayIconFade& e){
+        return e.window==window && e.key==key;
+    });
+    if (it==fades.end()) {
+        if (!hot || fades.size()>=512)
+            return hot?1.0f:0.0f;
+        fades.push_back({key,window,now,0,false,0});
+        it=fades.end()-1;
+    }
+    const float current=T81TrayFadeValue(*it,now);
+    if (it->hot!=hot) {
+        // Native tray uses ToolbarWindow32 (SetToolbarHotItem). Its theme
+        // owns Normal/Hot transitions; there is no private fade duration in
+        // the supplied Explorer dump. Query that theme instead of guessing
+        // a native Explorer constant. 120ms is an adaptation fallback only.
+        DWORD duration=120;
+        if (HTHEME theme=OpenThemeData(window,L"Toolbar")) {
+            DWORD themed=0;
+            if (SUCCEEDED(GetThemeTransitionDuration(theme,1,hot?1:2,hot?2:1,
+                                                       6000,&themed)))
+                duration=themed;
+            CloseThemeData(theme);
+        }
+        // Explorer delegates hot changes to ToolbarWindow32 (TB_SETHOTITEM,
+        // CTrayItemManager::SetToolbarHotItem). It has no speed threshold here.
+        // Adaptation: interrupt a rapid icon-to-icon traversal immediately,
+        // using the theme's transition interval rather than a pixel-speed or
+        // DPI-dependent distance. Clock/overflow button are not participants.
+        bool direct=false;
+        if (hot && entry!=HIT_CLOCK && duration) {
+            for (const auto& previous:fades) {
+                if (previous.window==window && previous.key!=key &&
+                    previous.key!=L"taskbar:clock" && previous.entered &&
+                    now>=previous.entered && now-previous.entered<duration &&
+                    (previous.hot || (previous.duration &&
+                        now>=previous.start && now-previous.start<previous.duration))) {
+                    direct=true;
+                    break;
+                }
+            }
+        }
+        if (direct) {
+            for (auto& previous:fades) {
+                if (previous.window==window && previous.key!=key &&
+                    previous.key!=L"taskbar:clock") {
+                    previous.hot=false;previous.from=0;previous.duration=0;
+                }
+            }
+            duration=0;
+            // A former icon may have been painted earlier in this frame.
+            // Queue a repaint to remove that stale highlight as well.
+            InvalidateRect(window,nullptr,FALSE);
+        }
+        if (hot && entry!=HIT_CLOCK) it->entered=now;
+        it->from=direct?1.0f:current;
+        it->start=now; it->hot=hot; it->duration=duration;
+        if (duration && !SetTimer(window,TIMER_T81_TRAY_ICON_FADE,16,nullptr))
+            it->duration=0;
+    }
+    return T81TrayFadeValue(*it,now);
+} catch (...) {
+    // Cosmetic failure only: no retry and no impact on icon input callbacks.
+    // Remove this window's transient state without allocating memory.
+    if (s) {
+        auto& fades=s->trayIconFades;
+        fades.erase(std::remove_if(fades.begin(),fades.end(),
+            [&](const T81TrayIconFade& value){return value.window==window;}),fades.end());
+    }
+    if (window) KillTimer(window,TIMER_T81_TRAY_ICON_FADE);
+    static bool logged=false;
+    if (!logged) {
+        logged=true;
+        Wh_Log(L"[T81-RECOVERY] tray hover exception; using direct highlight");
+    }
+    return hot?1.0f:0.0f;
+}
+static void T81TickTrayIconFade(HWND window) {
+    if (!s) return;
+    const auto now=GetTickCount64();
+    bool active=false;
+    auto& fades=s->trayIconFades;
+    fades.erase(std::remove_if(fades.begin(),fades.end(),[&](const T81TrayIconFade& e){
+        return !IsWindow(e.window) ||
+               (!e.hot && (now<e.start || now-e.start>=e.duration));
+    }),fades.end());
+    for (const auto& e:fades)
+        if (e.window==window && e.duration && now>=e.start && now-e.start<e.duration)
+            active=true;
+    if (!active) KillTimer(window,TIMER_T81_TRAY_ICON_FADE);
+    InvalidateRect(window,nullptr,FALSE);
 }
 static void DrawTrayHoverTile(Graphics& g,
                               const RECT& cell,
@@ -16766,13 +18434,16 @@ static void PaintPrivateArea(Graphics& g, HDC dc, const Layout& L, int h) {
     auto visible = VisiblePrivateIcons();
     int n = (int)visible.size();
     EnsureTrayHoverImage();
-    auto drawTrayHover = [&](RECT r) { DrawTrayHoverTile(g, r, true); };
-    for (int i = 0; i < n; i++)
-        if (s->hot == HIT_TRAY_ICON_BASE - visible[i])
-            drawTrayHover(PrivateIconRect(visible[i]));
+    for (int i = 0; i < n; i++) {
+        const float fade=T81TrayIconHover(s->bar,visible[i],
+                                          s->hot==HIT_TRAY_ICON_BASE-visible[i]);
+        if (fade>0) DrawTrayHoverTile(g,PrivateIconRect(visible[i]),true,fade);
+    }
     for (int hit : {HIT_NETWORK, HIT_VOLUME, HIT_BATTERY})
-        if (s->hot == hit && IsSystemVisible(hit))
-            drawTrayHover(SystemCell(hit));
+        if (IsSystemVisible(hit)) {
+            const float fade=T81TrayIconHover(s->bar,SystemEntry(hit),s->hot==hit);
+            if (fade>0) DrawTrayHoverTile(g,SystemCell(hit),true,fade);
+        }
     for (int i = 0; i < n; i++) {
         const auto& icon = s->trayIcons[visible[i]];
         RECT r = PrivateIconRect(visible[i]);
@@ -17224,6 +18895,66 @@ static void T81SetTipTheme(HWND tip, bool classic) {
     const int corner = classic ? 1 : 0;  // DWMWCP_DONOTROUND / DEFAULT
     DwmSetWindowAttribute(tip, 33, &corner, sizeof(corner));
 }
+// One time-based fade for native tracking tips and the custom pin title tip.
+// Native controls have their own animation disabled to avoid two alpha owners.
+// https://learn.microsoft.com/en-us/windows/win32/controls/tooltip-styles
+static constexpr UINT_PTR kT81TooltipFadeTimer=9100;
+static constexpr ULONGLONG kT81TooltipFadeMs=140;
+static bool T81TooltipFadeEnabled() {
+    BOOL animate=TRUE, fade=TRUE;
+    SystemParametersInfoW(SPI_GETTOOLTIPANIMATION,0,&animate,0);
+    SystemParametersInfoW(SPI_GETTOOLTIPFADE,0,&fade,0);
+    return animate && fade;
+}
+static void T81BeginTooltipFade(HWND tip) {
+    KillTimer(tip,kT81TooltipFadeTimer);
+    RemovePropW(tip,L"T81TipFadeStart");
+    LONG_PTR ex=GetWindowLongPtrW(tip,GWL_EXSTYLE);
+    if (!(ex&WS_EX_LAYERED))
+        SetWindowLongPtrW(tip,GWL_EXSTYLE,ex|WS_EX_LAYERED);
+    if (!T81TooltipFadeEnabled()) {
+        SetLayeredWindowAttributes(tip,0,255,LWA_ALPHA);
+        return;
+    }
+    const ULONGLONG start=GetTickCount64();
+    if (!SetPropW(tip,L"T81TipFadeStart",
+                  reinterpret_cast<HANDLE>((ULONG_PTR)(start+1)))) {
+        SetLayeredWindowAttributes(tip,0,255,LWA_ALPHA);
+        return;
+    }
+    SetLayeredWindowAttributes(tip,0,0,LWA_ALPHA);
+    if (!SetTimer(tip,kT81TooltipFadeTimer,10,nullptr)) {
+        RemovePropW(tip,L"T81TipFadeStart");
+        SetLayeredWindowAttributes(tip,0,255,LWA_ALPHA);
+    }
+}
+static bool T81TooltipFadeMessage(HWND tip,UINT message,WPARAM wp,LPARAM lp) {
+    if ((message==WM_WINDOWPOSCHANGING && lp &&
+         (reinterpret_cast<WINDOWPOS*>(lp)->flags&SWP_SHOWWINDOW) &&
+         !IsWindowVisible(tip)) ||
+        (message==WM_SHOWWINDOW && wp && !IsWindowVisible(tip) &&
+         !GetPropW(tip,L"T81TipFadeStart")))
+        T81BeginTooltipFade(tip);
+    if (message==WM_TIMER && wp==kT81TooltipFadeTimer) {
+        const ULONG_PTR stored=(ULONG_PTR)GetPropW(tip,L"T81TipFadeStart");
+        const ULONGLONG now=GetTickCount64();
+        const ULONGLONG elapsed=stored && now>=stored-1 ? now-(stored-1) : kT81TooltipFadeMs;
+        const BYTE alpha=(BYTE)(255*std::min(elapsed,kT81TooltipFadeMs)/kT81TooltipFadeMs);
+        SetLayeredWindowAttributes(tip,0,alpha,LWA_ALPHA);
+        if (elapsed>=kT81TooltipFadeMs) {
+            KillTimer(tip,kT81TooltipFadeTimer);
+            RemovePropW(tip,L"T81TipFadeStart");
+        }
+        return true;
+    }
+    if (message==WM_NCDESTROY || (message==WM_SHOWWINDOW && !wp) ||
+        (message==WM_WINDOWPOSCHANGING && lp &&
+         (reinterpret_cast<WINDOWPOS*>(lp)->flags&SWP_HIDEWINDOW))) {
+        KillTimer(tip,kT81TooltipFadeTimer);
+        RemovePropW(tip,L"T81TipFadeStart");
+    }
+    return false;
+}
 static LRESULT CALLBACK NativeTipFadeProc(HWND h,
                                           UINT m,
                                           WPARAM w,
@@ -17231,7 +18962,7 @@ static LRESULT CALLBACK NativeTipFadeProc(HWND h,
                                           UINT_PTR,
                                           DWORD_PTR data) {
     auto* style = reinterpret_cast<T81TipStyle*>(data);
-    const UINT_PTR kFadeTimer = 9100;
+    if (T81TooltipFadeMessage(h,m,w,l)) return 0;
     if (style && style->mode == 1 && s &&
         (h == s->infoTip || h == s->overflowTooltip)) {
         if (m == WM_ERASEBKGND)
@@ -17266,24 +18997,7 @@ static LRESULT CALLBACK NativeTipFadeProc(HWND h,
             return 0;
         }
     }
-    if (m == WM_SHOWWINDOW && w) {
-        SetPropW(h, L"T81TipAlpha", (HANDLE)(ULONG_PTR)0);
-        SetLayeredWindowAttributes(h, 0, 0, LWA_ALPHA);
-        SetTimer(h, kFadeTimer, 20, nullptr);
-    }
-    if (m == WM_TIMER && w == kFadeTimer) {
-        int a = (int)(ULONG_PTR)GetPropW(h, L"T81TipAlpha") + 40;
-        if (a >= 255) {
-            a = 255;
-            KillTimer(h, kFadeTimer);
-        }
-        SetPropW(h, L"T81TipAlpha", (HANDLE)(ULONG_PTR)a);
-        SetLayeredWindowAttributes(h, 0, (BYTE)a, LWA_ALPHA);
-        return 0;
-    }
     if (m == WM_NCDESTROY) {
-        KillTimer(h, kFadeTimer);
-        RemovePropW(h, L"T81TipAlpha");
         RemovePropW(h, L"T81TipStyle");
         RemoveWindowSubclass(h, NativeTipFadeProc, 1);
         LRESULT result = DefSubclassProc(h, m, w, l);
@@ -17339,7 +19053,11 @@ static void StyleNativeTip(HWND tip) {
     }
     style->mode = classic ? 1 : 0;
     style->dpi = dpi;
-    SetLayeredWindowAttributes(tip, 0, 255, LWA_ALPHA);
+    // Do not reset a visible tip to opaque during text/DPI updates.
+    if (!IsWindowVisible(tip) && !GetPropW(tip,L"T81TipFadeStart"))
+        SetLayeredWindowAttributes(tip, 0, 255, LWA_ALPHA);
+    LONG_PTR tipStyle=GetWindowLongPtrW(tip,GWL_STYLE);
+    SetWindowLongPtrW(tip,GWL_STYLE,tipStyle|TTS_NOANIMATE|TTS_NOFADE);
     SendMessageW(tip, TTM_SETMAXTIPWIDTH, 0, Px(300));
 }
 static bool T81TipStyleChanged(HWND tip) {
@@ -17400,6 +19118,8 @@ static void SetOverflowCloak(bool on) {
 static void HidePrivateOverflow() {
     if (!s)
         return;
+    if (s->overflowPanel)
+        KillTimer(s->overflowPanel, 101);
     SetOverflowCloak(false);
     if (s->overflowTooltip) {
         TOOLINFOW tool{};
@@ -17539,15 +19259,20 @@ static DWORD TaskbarPopupStyle() {
     return WS_POPUP |
            (T81IsWin7Skin(taskbarSkin.load()) ? WS_THICKFRAME : WS_BORDER);
 }
+// Applies non-client border policy (DWMWA_NCRENDERING_POLICY) and Win11
+// corner preference (attribute 33, DWMWA_WINDOW_CORNER_PREFERENCE); calls
+// SetWindowPos with SWP_FRAMECHANGED after updating GWL_STYLE.
+//   DwmSetWindowAttribute: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmsetwindowattribute
+//   SetWindowPos: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos
 static void ConfigureSystemPopupFrame(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd))
         return;
     bool basicOverflow = (taskbarSkin.load() == 6 || taskbarSkin.load() == 7 ||
                           T81IsWin10Skin(taskbarSkin.load())) &&
                          s && hwnd == s->overflowPanel;
-    bool classicJump = taskbarSkin.load() == 7 && s && hwnd == s->jumpPopup;
-    bool win10Jump =
-        T81IsWin10Skin(taskbarSkin.load()) && s && hwnd == s->jumpPopup;
+    int skin = taskbarSkin.load();
+    bool classicJump = skin == 7 && s && hwnd == s->jumpPopup;
+    bool win10Jump = T81IsWin10Skin(skin) && s && hwnd == s->jumpPopup;
     bool ownFrame = basicOverflow || classicJump || win10Jump;
     LONG_PTR old = GetWindowLongPtrW(hwnd, GWL_STYLE);
     LONG_PTR wanted =
@@ -17561,8 +19286,8 @@ static void ConfigureSystemPopupFrame(HWND hwnd) {
     }
     DWMNCRENDERINGPOLICY policy =
         ownFrame ? DWMNCRP_DISABLED
-                 : (T81IsWin7Skin(taskbarSkin.load()) ? DWMNCRP_ENABLED
-                                                      : DWMNCRP_USEWINDOWSTYLE);
+                 : (T81IsWin7Skin(skin) ? DWMNCRP_ENABLED
+                                        : DWMNCRP_USEWINDOWSTYLE);
     HRESULT hr = DwmSetWindowAttribute(hwnd, DWMWA_NCRENDERING_POLICY, &policy,
                                        sizeof(policy));
     if (s && (hwnd == s->overflowPanel || hwnd == s->jumpPopup)) {
@@ -17813,7 +19538,8 @@ static void PaintPrivateOverflow(HWND h) {
 static void BeginTrayDrag(HWND capture,
                           int index,
                           bool fromOverflow,
-                          POINT client);
+                          POINT client,
+                          bool doubleClick = false);
 static void MoveTrayDrag(HWND capture, POINT client);
 static void EndTrayDrag(HWND capture, POINT client);
 static void TickTrayDrag();
@@ -17911,7 +19637,17 @@ static LRESULT CALLBACK PrivateOverflowProc(HWND h,
                 InvalidateRect(h, nullptr, FALSE);
                 return 0;
             }
+            case WM_TIMER:
+                if (wp == 101) {
+                    KillTimer(h, 101);
+                    if (!s->trayDrag.capture)
+                        HidePrivateOverflow();
+                    return 0;
+                }
+                break;
+            case WM_LBUTTONDBLCLK:
             case WM_LBUTTONDOWN: {
+                KillTimer(h, 101);
                 POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
                 int index = OverflowHit(p);
                 RECT footer = OverflowFooter();
@@ -18417,7 +20153,8 @@ static bool testDisableTrayDragHook = false;
 static void BeginTrayDrag(HWND capture,
                           int index,
                           bool fromOverflow,
-                          POINT client) {
+                          POINT client,
+                          bool doubleClick) {
     if (!s)
         return;
     int system = SystemHitForEntry(index);
@@ -18434,6 +20171,8 @@ static void BeginTrayDrag(HWND capture,
     s->hot = HIT_NONE;
     s->trayDrag.capture = capture;
     s->trayDrag.fromOverflow = fromOverflow;
+    s->trayDrag.doubleClick = doubleClick;
+    s->trayDrag.pressTime = GetTickCount64();
     s->trayDrag.systemHit = system;
     s->trayDrag.key =
         system ? SystemKey(system) : s->trayIcons[index].preferenceKey;
@@ -19726,8 +21465,7 @@ static bool CniFindPreferenceCall(HMODULE module,
     *site = candidate;
     return true;
 #else
-    // The disassembler and unwind layout below are AMD64-specific. ARM64 is
-    // not an enabled architecture for this mod; never scan it as x86 code.
+    // ARM64 is not enabled for this mod; never scan it as x86 code.
     (void)module;
     (void)method;
     (void)site;
@@ -19741,7 +21479,7 @@ static bool CniVerifyTaskbarCpl(bool allowSymbols) noexcept {
     if (g_cniVerifiedCplBase.load(std::memory_order_acquire) ==
         (ULONG_PTR)module)
         return true;
-    // Symbol downloads and disassembly must never block the CPL UI thread.
+    // Symbol downloads must never block the CPL UI thread.
     if (!allowSymbols &&
         !CniModuleMatches(module, kCniCplTimestamp, kCniCplImageSize))
         return false;
@@ -20461,12 +22199,22 @@ static void TickTrayDrag() {
     } else
         s->trayDrag.arrowSince = 0;
 }
+struct T81RecentTrayClick {
+    std::wstring key;
+    HWND surface = nullptr;
+    POINT point{};
+    ULONGLONG pressTime = 0;
+};
+static T81RecentTrayClick t81RecentTrayClick;
 static void EndTrayDrag(HWND capture, POINT client) {
     if (!s || s->trayDrag.capture != capture)
         return;
     POINT p = client;
     ClientToScreen(capture, &p);
     bool active = s->trayDrag.active, fromOverflow = s->trayDrag.fromOverflow;
+    bool doubleClick = s->trayDrag.doubleClick;
+    ULONGLONG pressTime = s->trayDrag.pressTime;
+    POINT pressPoint = s->trayDrag.origin;
     bool awaitingNativeUp = s->trayDrag.endQueued && !s->trayDrag.nativeUpSeen;
     std::wstring key = s->trayDrag.key;
     int index = FindTrayKey(key);
@@ -20587,11 +22335,45 @@ static void EndTrayDrag(HWND capture, POINT client) {
                 s->suppressTrayReleaseUntil = GetTickCount64() + 500;
             HidePrivateOverflow();
         } else {
-            SendPrivateIconEvent(index, WM_LBUTTONDOWN, p);
+            bool same = t81RecentTrayClick.pressTime &&
+                        pressTime >= t81RecentTrayClick.pressTime &&
+                        pressTime - t81RecentTrayClick.pressTime <= GetDoubleClickTime() &&
+                        t81RecentTrayClick.surface == capture &&
+                        t81RecentTrayClick.key == key &&
+                        std::abs(pressPoint.x - t81RecentTrayClick.point.x) <= GetSystemMetrics(SM_CXDOUBLECLK) / 2 &&
+                        std::abs(pressPoint.y - t81RecentTrayClick.point.y) <= GetSystemMetrics(SM_CYDOUBLECLK) / 2;
+            doubleClick = same;
+            if (same)
+                t81RecentTrayClick = {};
+            else
+                t81RecentTrayClick = {key, capture, pressPoint, pressTime};
+            // An Explorer restart can leave the cached classification stale
+            // even when the owner window is still valid: re-check on click.
+            DWORD clickPid = 0;
+            if (s->trayIcons[index].owner && IsWindow(s->trayIcons[index].owner))
+                GetWindowThreadProcessId(s->trayIcons[index].owner, &clickPid);
+            const bool taskManager =
+                s->trayIcons[index].cniExcludeTaskManager ||
+                CniExcludedTaskManager(clickPid ? clickPid
+                                                : s->trayIcons[index].ownerPid);
+            if (taskManager) {
+                SendPrivateIconEvent(index, WM_LBUTTONDOWN, p);
+                SendPrivateIconEvent(index, WM_LBUTTONDBLCLK, p);
+                t81RecentTrayClick = {};
+            } else {
+                SendPrivateIconEvent(index,
+                                     doubleClick ? WM_LBUTTONDBLCLK : WM_LBUTTONDOWN,
+                                     p);
+            }
             SendPrivateIconEvent(index, WM_LBUTTONUP, p);
             if (s->trayIcons[index].version >= 3)
                 SendPrivateIconEvent(index, NIN_SELECT, p);
-            HidePrivateOverflow();
+            if (fromOverflow && !doubleClick && !taskManager && s->overflowPanel) {
+                if (!SetTimer(s->overflowPanel, 101, GetDoubleClickTime() + 50, nullptr))
+                    HidePrivateOverflow();
+            } else if (fromOverflow) {
+                HidePrivateOverflow();
+            }
         }
     }
 }
@@ -20839,7 +22621,8 @@ static LRESULT CALLBACK DesktopPopupProc(HWND h,
                 HDC dc = BeginPaint(h, &ps);
                 RECT r{};
                 GetClientRect(h, &r);
-                HBRUSH br = CreateSolidBrush(PopupChromeColor());
+                HBRUSH br = CreateSolidBrush(T81IsWin7Skin(taskbarSkin.load())
+                    ? GetSysColor(COLOR_WINDOW) : PopupChromeColor());
                 FillRect(dc, &r, br);
                 DeleteObject(br);
                 EndPaint(h, &ps);
@@ -21009,9 +22792,15 @@ static void ShowDesktopBandPopup() {
     int height = std::min(
         Px(400), std::max(Px(100), (int)d->items.size() * Px(22) + Px(12)));
     height = std::min(height, (int)(mi.rcWork.bottom - mi.rcWork.top));
+    // LTR opening: align the popup LEFT edge with the launching chevron
+    // and extend rightwards, not leftwards across the address toolbar.
+    // CTray::TrackMenu uses a left-origin anchor (no TPM_RIGHTALIGN) for LTR;
+    // this custom namespace-list window applies that geometry explicitly.
+    RECT desktopAnchor=BandArrowRect(layout.desktopBand);
+    MapWindowPoints(s->bar,nullptr,reinterpret_cast<POINT*>(&desktopAnchor),2);
     int x = std::max((int)mi.rcWork.left,
-                     std::min((int)(bar.left + layout.desktopBand.left),
-                              (int)mi.rcWork.right - width));
+                     std::min((int)desktopAnchor.left,
+                              (int)mi.rcWork.right-width));
     int y = bar.top - height;
     if (y < mi.rcWork.top)
         y = std::min((int)bar.bottom, (int)mi.rcWork.bottom - height);
@@ -21020,14 +22809,17 @@ static void ShowDesktopBandPopup() {
         x = s->verticalSide == 1 ? bar.right : bar.left - width;
         x = std::max((int)mi.rcWork.left,
                      std::min(x, (int)mi.rcWork.right - width));
+        RECT anchor=BandArrowRect(v.desktopBand);
+        MapWindowPoints(s->bar,nullptr,reinterpret_cast<POINT*>(&anchor),2);
         y = std::max((int)mi.rcWork.top,
-                     std::min((int)(bar.top + v.desktopBand.top),
+                     std::min((int)anchor.top,
                               (int)mi.rcWork.bottom - height));
     }
     DesktopPopupData* raw = d.get();
     HWND popup =
         CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kDesktopPopupClass,
-                        Tr(L"Desktop", L"Desktop"), WS_POPUP | WS_BORDER, x, y,
+                        Tr(L"Desktop", L"Desktop"),
+                        WS_POPUP | (T81IsWin7Skin(taskbarSkin.load()) ? WS_DLGFRAME : WS_BORDER), x, y,
                         width, height, s->bar, nullptr, wc.hInstance, raw);
     if (!popup) {
         Wh_Log(L"[T81-DIAG] Desktop popup create failed=%lu", GetLastError());
@@ -21036,6 +22828,14 @@ static void ShowDesktopBandPopup() {
     raw->windowOwns = true;
     [[maybe_unused]] auto transferred_d = d.release();
     s->desktopPopup = popup;
+    if (T81IsWin7Skin(taskbarSkin.load())) {
+        DWMNCRENDERINGPOLICY policy=DWMNCRP_ENABLED;
+        DwmSetWindowAttribute(popup,DWMWA_NCRENDERING_POLICY,&policy,sizeof(policy));
+        // Leave the nonclient dialog border to the active Windows theme.
+        // Windows 8 presets retain their original flat frame and background.
+        SetWindowPos(popup,nullptr,0,0,0,0,
+                     SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);
+    }
     ExcludeFromPeek(popup);
     SetWindowPos(popup, HWND_TOPMOST, x, y, width, height, SWP_SHOWWINDOW);
     SetForegroundWindow(popup);
@@ -21266,10 +23066,9 @@ static void LoadBands() {
     if (Wh_GetStringValue(L"Taskbar81.BandsLocked", lock, 4) == 1)
         s->bandsLocked = lock[0] != L'0';
     wchar_t edge[4] = {};
+    // Side-edge overrides are session-only: ignore old persisted 3/4 values.
     if (Wh_GetStringValue(L"Taskbar81.PlacementEdge", edge, 4) == 1 &&
-        (edge[0] == L'1' || edge[0] == L'2' ||
-         (taskbarPlacementMode.load() == 3 &&
-          (edge[0] == L'3' || edge[0] == L'4'))))
+        (edge[0] == L'1' || edge[0] == L'2'))
         s->barEdgeOverride = edge[0] - L'0';
     wchar_t order[8] = {};
     if (Wh_GetStringValue(L"Taskbar81.BandOrder", order, 8) == 3 &&
@@ -21304,12 +23103,64 @@ static std::wstring NormalizeAddressTarget(std::wstring text) {
         text = L"https://" + text;
     return text;
 }
+// Refresh artwork copied from babamohammed, win7-network-flyout-recreation 5.2.0.
+static const char kT81AddressRefreshPng[]="iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAADGUExURf////v7+/r6+vj4+Pz8/P7+/v39/TO12sjo8fHx8fn5+ZfQ5zWo1erq6ubm5vf398jh7jiXzpnI4+Li4tLS0unp6ZnE4TmOyqXK5NbW1tXV1e/v7zmHxoq32/Pz8/T09Pb29jl/wvDw8Dl4vTlxuDlrstjY2Iqn0Ofn5+Pj48/Pz9/f3+jo6KS21Tdhppitz9PT07u7u9vb2+3t7ZWmxzFUlMfP4MXFxSpHfpKgvN7e3svLy8PI0yA3Yt3d3dnZ2ezs7OTk5LJJUwwAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAZdEVYdFNvZnR3YXJlAFBhaW50Lk5FVCA1LjEuMTITAUd0AAAAuGVYSWZJSSoACAAAAAUAGgEFAAEAAABKAAAAGwEFAAEAAABSAAAAKAEDAAEAAAACAAAAMQECABEAAABaAAAAaYcEAAEAAABsAAAAAAAAAGAAAAABAAAAYAAAAAEAAABQYWludC5ORVQgNS4xLjEyAAADAACQBwAEAAAAMDIzMAGgAwABAAAAAQAAAAWgBAABAAAAlgAAAAAAAAACAAEAAgAEAAAAUjk4AAIABwAEAAAAMDEwMAAAAADZp5qVybcLXwAAALVJREFUKFNNj4cOgkAQRO9GOPQs2LCBgAhWrNi7//9T3qpBX7Ilk83uLCM4kMlo+rsnBAwjm0Mq6DJfQLFkpoJWrlRrdes3IRvNVrtjaxySi/dCx+kCroQDzxcMvQ+gBoHPJPoEviVg3EMYhqBEgAk/QIRBDRhGETBStpQynkyteDZfLFdrdVb4ySjxTHez3e2XCRkRHFzF4Xg6xyCB0C7XK843Vzn7oEu18P74+xB26ZmYOnsBTi4RDe3fqLQAAAAASUVORK5CYII=";
+// Session-only MRU: never persist typed paths/URLs without an explicit setting.
+static std::vector<std::wstring> t81AddressHistory;
+static void T81RememberAddress(const wchar_t* text) {
+    auto& items=t81AddressHistory;
+    items.erase(std::remove(items.begin(),items.end(),text),items.end());
+    items.insert(items.begin(),text);
+    if (items.size()>32) items.resize(32);
+}
+static void T81AddressDropdown(HWND host) try {
+    HMENU menu=CreatePopupMenu();
+    if (!menu) return;
+    struct MenuGuard {
+        HMENU handle;
+        ~MenuGuard(){if (handle) DestroyMenu(handle);}
+    } guard{menu};
+    for (size_t i=0;i<t81AddressHistory.size();++i) {
+        MENUITEMINFOW item{sizeof(item)};
+        item.fMask=MIIM_ID|MIIM_STRING; item.wID=100+(UINT)i;
+        item.dwTypeData=const_cast<wchar_t*>(t81AddressHistory[i].c_str());
+        InsertMenuItemW(menu,(UINT)i,TRUE,&item);
+    }
+    if (t81AddressHistory.empty())
+        AppendMenuW(menu,MF_GRAYED|MF_STRING,1,
+                    Tr(L"Nessun indirizzo recente",L"No recent addresses"));
+    RECT r{};GetWindowRect(host,&r);
+    SetForegroundWindow(host);
+    const UINT id=TrackPopupMenuEx(menu,TPM_RETURNCMD|TPM_NONOTIFY|TPM_RIGHTBUTTON,
+                                  r.left,r.bottom,host,nullptr);
+    DestroyMenu(menu);
+    guard.handle=nullptr;
+    if (id>=100 && id<100+t81AddressHistory.size() && s && s->addressEdit) {
+        const std::wstring text=t81AddressHistory[id-100];
+        SetWindowTextW(s->addressEdit,text.c_str());
+        SetFocus(s->addressEdit);
+        SendMessageW(s->addressEdit,WM_KEYDOWN,VK_RETURN,0);
+    }
+} catch (...) {
+    // Never retry a command after a partially processed menu interaction.
+    Wh_Log(L"[T81-RECOVERY] address history menu exception; command skipped");
+}
 static LRESULT CALLBACK AddressEditSubclass(HWND edit,
                                             UINT msg,
                                             WPARAM wp,
                                             LPARAM lp,
                                             UINT_PTR,
                                             DWORD_PTR) {
+    if ((msg==WM_SYSKEYDOWN && wp==VK_DOWN) ||
+        (msg==WM_KEYDOWN && wp==VK_F4)) {
+        T81AddressDropdown(GetParent(edit));
+        return 0;
+    }
+    if (msg == WM_KEYDOWN && wp == 'A' && (GetKeyState(VK_CONTROL)&0x8000) &&
+        !(GetKeyState(VK_MENU)&0x8000)) {
+        SendMessageW(edit,EM_SETSEL,0,-1);
+        return 0;
+    }
     if (msg == WM_KEYDOWN && wp == VK_RETURN) {
         try {
             int n = GetWindowTextLengthW(edit);
@@ -21321,6 +23172,16 @@ static LRESULT CALLBACK AddressEditSubclass(HWND edit,
                     HINSTANCE result =
                         ShellExecuteW(edit, L"open", target.c_str(), nullptr,
                                       nullptr, SW_SHOWNORMAL);
+                    if ((INT_PTR)result > 32) {
+                        try {
+                            T81RememberAddress(b.data());
+                        } catch (...) {
+                            // The target was already launched successfully:
+                            // an MRU allocation failure must not report launch
+                            // failure or trigger a second ShellExecute.
+                            Wh_Log(L"[T81-RECOVERY] address opened; history update skipped");
+                        }
+                    }
                     if ((INT_PTR)result <= 32) {
                         MessageBeep(MB_ICONEXCLAMATION);
                         Wh_Log(L"[T81-DIAG] address launch failed code=%lld",
@@ -21342,13 +23203,29 @@ static LRESULT CALLBACK AddressEditSubclass(HWND edit,
         RemoveWindowSubclass(edit, AddressEditSubclass, 1);
     return DefSubclassProc(edit, msg, wp, lp);
 }
+static LRESULT CALLBACK T81AddressButtonSubclass(HWND button,UINT msg,
+    WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR) {
+    if (msg==WM_MOUSEMOVE && !GetPropW(button,L"T81.AddressHot")) {
+        SetPropW(button,L"T81.AddressHot",(HANDLE)1);
+        TRACKMOUSEEVENT track{sizeof(track),TME_LEAVE,button,0};
+        TrackMouseEvent(&track);
+        RedrawWindow(button,nullptr,nullptr,RDW_INVALIDATE|RDW_UPDATENOW);
+    }
+    if (msg==WM_MOUSELEAVE || msg==WM_CANCELMODE || msg==WM_NCDESTROY) {
+        RemovePropW(button,L"T81.AddressHot");
+        if (msg!=WM_NCDESTROY) RedrawWindow(button,nullptr,nullptr,RDW_INVALIDATE|RDW_UPDATENOW);
+    }
+    if (msg==WM_NCDESTROY)
+        RemoveWindowSubclass(button,T81AddressButtonSubclass,1);
+    return DefSubclassProc(button,msg,wp,lp);
+}
 static LRESULT AddressHostProcImpl(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (!s)
         return DefWindowProcW(h, msg, wp, lp);
     switch (msg) {
         case WM_CREATE: {
             s->addressEdit = CreateWindowExW(
-                WS_EX_CLIENTEDGE, L"EDIT", L"",
+                T81IsWin7Skin(taskbarSkin.load()) ? 0 : WS_EX_CLIENTEDGE, L"EDIT", L"",
                 WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, h,
                 (HMENU)1, GetModuleHandleW(nullptr), nullptr);
             if (!s->addressEdit)
@@ -21372,12 +23249,177 @@ static LRESULT AddressHostProcImpl(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 return -1;
             }
+            HWND drop=CreateWindowExW(0,L"BUTTON",L"",
+                WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,0,0,1,1,h,
+                (HMENU)2,GetModuleHandleW(nullptr),nullptr);
+            HWND refresh=CreateWindowExW(0,L"BUTTON",L"",
+                WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,0,0,1,1,h,
+                (HMENU)3,GetModuleHandleW(nullptr),nullptr);
+            if (!drop || !refresh) return -1;
+            if (!SetWindowSubclass(drop,T81AddressButtonSubclass,1,0) ||
+                !SetWindowSubclass(refresh,T81AddressButtonSubclass,1,0))
+                return -1;
+            SetWindowTextW(drop,Tr(L"Indirizzi recenti",L"Recent addresses"));
+            SetWindowTextW(refresh,Tr(L"Apri nuovamente indirizzo",L"Reopen address"));
+            // Microsoft SHAutoComplete: the UI thread already owns an OLE
+            // apartment and destroys this edit before OleUninitialize.
+            // Default Shell sources; do not force user AutoSuggest settings.
+            HRESULT autocomplete=SHAutoComplete(s->addressEdit,SHACF_DEFAULT);
+            if (FAILED(autocomplete))
+                Wh_Log(L"[T81-BAND] address autocomplete unavailable hr=0x%08lx",
+                       (unsigned long)autocomplete);
+            SendMessageW(s->addressEdit,EM_SETMARGINS,
+                         EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(Px(3),Px(3)));
             return 0;
         }
-        case WM_SIZE:
+        case WM_SIZE: {
+            const int w=LOWORD(lp),height=HIWORD(lp);
+            // One shared inset frame surrounds EDIT + both buttons. The
+            // child EDIT must not draw another sunken frame inside it.
+            const UINT hostDpi=GetDpiForWindow(h);
+            const int layoutDpi=hostDpi ? (int)hostDpi : Dpi();
+            const int edge=T81IsWin7Skin(taskbarSkin.load())
+                ? std::max(1,MulDiv(2,layoutDpi,96)) : 0;
+            const int innerWidth=std::max(0,w-2*edge);
+            const int innerHeight=std::max(0,height-2*edge);
+            const int button=std::min(MulDiv(20,layoutDpi,96),innerWidth/3);
             if (s->addressEdit)
-                MoveWindow(s->addressEdit, 0, 0, LOWORD(lp), HIWORD(lp), TRUE);
+                MoveWindow(s->addressEdit,edge,edge,
+                    std::max(0,innerWidth-2*button),innerHeight,TRUE);
+            MoveWindow(GetDlgItem(h,2),w-edge-2*button,edge,button,innerHeight,TRUE);
+            MoveWindow(GetDlgItem(h,3),w-edge-button,edge,button,innerHeight,TRUE);
+            InvalidateRect(h,nullptr,FALSE);
             return 0;
+        }
+        case WM_PAINT: {
+            PAINTSTRUCT ps{};
+            HDC dc=BeginPaint(h,&ps);
+            RECT client{};GetClientRect(h,&client);
+            FillRect(dc,&client,GetSysColorBrush(COLOR_WINDOW));
+            if (T81IsWin7Skin(taskbarSkin.load()) &&
+                client.right>1 && client.bottom>1) {
+                // Screenshot reference: a continuous square, recessed frame;
+                // not three separate control borders or rounded Win11 chrome.
+                Gdiplus::Graphics frame(dc);
+                frame.SetSmoothingMode(Gdiplus::SmoothingModeNone);
+                frame.SetPixelOffsetMode(Gdiplus::PixelOffsetModeNone);
+                const int edge=std::max(1,Px(2));
+                // Reference image: recessed grey top/left, cool reflected
+                // bottom/right, white inner lip. Pixel-aligned nested rings,
+                // no antialiased strokes bleeding into the EDIT surface.
+                for (int i=0;i<edge;++i) {
+                    const bool inner=i==edge-1;
+                    Gdiplus::Pen top(inner?Gdiplus::Color(255,159,173,190)
+                        :Gdiplus::Color(255,87,94,98));
+                    Gdiplus::Pen bottom(inner?Gdiplus::Color(255,198,222,238)
+                        :Gdiplus::Color(255,131,153,175));
+                    const INT right=(INT)client.right-1-i;
+                    const INT lower=(INT)client.bottom-1-i;
+                    if (right<i || lower<i) break;
+                    frame.DrawLine(&top,i,i,right,i);
+                    frame.DrawLine(&top,i,i,i,lower);
+                    frame.DrawLine(&bottom,i,lower,right,lower);
+                    frame.DrawLine(&bottom,right,i,right,lower);
+                }
+            }
+            EndPaint(h,&ps);
+            return 0;
+        }
+        case WM_COMMAND:
+            if (HIWORD(wp)==BN_CLICKED && LOWORD(wp)==2) {
+                T81AddressDropdown(h);
+                return 0;
+            }
+            if (HIWORD(wp)==BN_CLICKED && LOWORD(wp)==3 && s->addressEdit) {
+                // This launcher does not own the browser's document: reopen
+                // the current target, never broadcast F5 to an unrelated app.
+                SendMessageW(s->addressEdit,WM_KEYDOWN,VK_RETURN,0);
+                return 0;
+            }
+            break;
+        case WM_DRAWITEM: {
+            auto* draw=reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+            if (!draw || (draw->CtlID!=2 && draw->CtlID!=3)) break;
+            RECT r=draw->rcItem;
+            // GetDpiForWindow returns the monitor DPI for per-monitor-aware
+            // windows. rcItem is already in device pixels: never scale it twice.
+            // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow
+            const UINT windowDpi=GetDpiForWindow(draw->hwndItem);
+            const int buttonDpi=windowDpi ? (int)windowDpi : Dpi();
+            const auto buttonPx=[&](int logical) {return MulDiv(logical,buttonDpi,96);};
+            FillRect(draw->hDC,&r,GetSysColorBrush(COLOR_WINDOW));
+            {
+                Gdiplus::Graphics chrome(draw->hDC);
+                POINT cursor{};RECT screen{};
+                const bool underMouse=GetCursorPos(&cursor) &&
+                    GetWindowRect(draw->hwndItem,&screen) && PtInRect(&screen,cursor) &&
+                    WindowFromPoint(cursor)==draw->hwndItem;
+                const bool hot=underMouse;
+                const bool down=(draw->itemState&ODS_SELECTED)!=0;
+                const Gdiplus::Rect bounds(r.left,r.top,
+                    std::max(1,(int)(r.right-r.left)-1),
+                    std::max(1,(int)(r.bottom-r.top)-1));
+                if (hot || down) {
+                    // Network flyout's light Aero palette, with a glossy top.
+                    Gdiplus::LinearGradientBrush wash(bounds,
+                        Gdiplus::Color(255,down?192:235,down?222:246,255),
+                        Gdiplus::Color(255,down?150:205,down?204:231,252),
+                        Gdiplus::LinearGradientModeVertical);
+                    chrome.FillRectangle(&wash,bounds);
+                    // The triangle receives the Aero wash but no outline.
+                }
+                if (draw->CtlID==3) {
+                    // Refresh joins the shared outer frame. Do not add a
+                    // second black rectangle inside that frame. Only the
+                    // recessed divider and its inner highlight are separate.
+                    const bool reference=T81IsWin7Skin(taskbarSkin.load());
+                    Gdiplus::Pen divider(reference?Gdiplus::Color(255,141,141,140)
+                        :Gdiplus::Color(255,0,0,0));
+                    if (reference) {
+                        chrome.SetSmoothingMode(Gdiplus::SmoothingModeNone);
+                        chrome.DrawLine(&divider,(INT)r.left,(INT)r.top,
+                            (INT)r.left,(INT)r.bottom-1);
+                        Gdiplus::Pen lip(Gdiplus::Color(255,247,247,247));
+                        chrome.DrawLine(&lip,(INT)r.left+1,(INT)r.top,
+                            (INT)r.left+1,(INT)r.bottom-1);
+                    } else chrome.DrawRectangle(&divider,bounds);
+                }
+            }
+            const int cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;
+            if (draw->CtlID==2) {
+                Gdiplus::Graphics glyph(draw->hDC);
+                glyph.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+                glyph.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+                const float dx=std::max(2.0f,3.0f*buttonDpi/96.0f);
+                const float dy=std::max(1.0f,1.5f*buttonDpi/96.0f);
+                Gdiplus::PointF points[3]={
+                    {(float)cx-dx,(float)cy-dy},
+                    {(float)cx+dx,(float)cy-dy},
+                    {(float)cx,(float)cy+dy}};
+                Gdiplus::SolidBrush ink(Gdiplus::Color(255,0,0,0));
+                glyph.FillPolygon(&ink,points,3);
+            } else {
+                const auto bytes=DecodeBase64(kT81AddressRefreshPng);
+                IStream* stream=SHCreateMemStream(bytes.data(),(UINT)bytes.size());
+                if (stream) {
+                    { Gdiplus::Bitmap image(stream,FALSE);
+                      Gdiplus::Graphics graphics(draw->hDC);
+                      const float size=0.95f*(float)std::min<int>({buttonPx(16),
+                          (int)(r.right-r.left),(int)(r.bottom-r.top)});
+                      graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+                      graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+                      if (image.GetLastStatus()==Gdiplus::Ok && size>0)
+                          graphics.DrawImage(&image,Gdiplus::RectF(
+                              cx-size/2,cy-size/2,size,size));
+                    }
+                    stream->Release();
+                }
+            }
+            if (draw->itemState&ODS_FOCUS) {
+                InflateRect(&r,-2,-2);DrawFocusRect(draw->hDC,&r);
+            }
+            return TRUE;
+        }
         case WM_NCDESTROY:
             s->addressEdit = nullptr;
             if (s->addressHost == h)
@@ -21449,7 +23491,8 @@ static void UpdateAddressBand() {
     }
     if (!s->addressHost) {
         HWND host = CreateWindowExW(
-            WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kAddressClass, L"", WS_POPUP, 0,
+            WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kAddressClass, L"",
+            WS_POPUP | WS_CLIPCHILDREN, 0,
             0, 10, 10, s->bar, nullptr, GetModuleHandleW(nullptr), nullptr);
         if (!host) {
             Wh_Log(L"[T81-DIAG] address window create failed=%lu",
@@ -21458,6 +23501,20 @@ static void UpdateAddressBand() {
         }
         s->addressHost = host;
         ExcludeFromPeek(host);
+    }
+    if (s->addressEdit) {
+        const LONG_PTR previous=GetWindowLongPtrW(s->addressEdit,GWL_EXSTYLE);
+        const LONG_PTR desired=T81IsWin7Skin(taskbarSkin.load())
+            ? previous & ~((LONG_PTR)WS_EX_CLIENTEDGE)
+            : previous | WS_EX_CLIENTEDGE;
+        if (desired!=previous) {
+            SetWindowLongPtrW(s->addressEdit,GWL_EXSTYLE,desired);
+            SetWindowPos(s->addressEdit,nullptr,0,0,0,0,
+                SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);
+            RECT hostClient{};GetClientRect(s->addressHost,&hostClient);
+            SendMessageW(s->addressHost,WM_SIZE,0,
+                         MAKELPARAM(hostClient.right,hostClient.bottom));
+        }
     }
     if (s->addressEdit && s->addressFontDpi != Dpi()) {
         int dpi = Dpi();
@@ -21473,14 +23530,31 @@ static void UpdateAddressBand() {
             s->addressFontDpi = dpi;
         }
     }
-    RECT r =
-        s->verticalActive
-            ? RECT{area.left + Px(2), area.top + Px(1), area.right - Px(2),
-                   area.bottom - Px(1)}
-            : RECT{l.addressBand.left + Px(66),
-                   std::max(0, (int)(cr.bottom - Px(24)) / 2),
-                   l.addressBand.right - Px(3),
-                   std::min((int)cr.bottom, (int)(cr.bottom + Px(24)) / 2)};
+    int editHeight=Px(24);
+    if (s->addressEdit) {
+        if (HDC dc=GetDC(s->addressEdit)) {
+            HGDIOBJ old=s->addressFont?SelectObject(dc,s->addressFont):nullptr;
+            TEXTMETRICW metrics{};
+            if (GetTextMetricsW(dc,&metrics))
+                editHeight=std::max(Px(20),(int)metrics.tmHeight+
+                    Px(8));
+            if (old) SelectObject(dc,old);
+            ReleaseDC(s->addressEdit,dc);
+        }
+        SendMessageW(s->addressEdit,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,
+                     MAKELPARAM(Px(3),Px(3)));
+    }
+    RECT r = s->verticalActive
+        ? RECT{area.left+Px(2),area.top+Px(1),area.right-Px(2),area.bottom-Px(1)}
+        : RECT{area.left+T81BandHeaderWidth(2),
+               area.top+std::max(0,((int)(area.bottom-area.top)-editHeight)/2),
+               area.right-Px(3),
+               area.top+std::min((int)(area.bottom-area.top),
+                   ((int)(area.bottom-area.top)+editHeight)/2)};
+    if (r.right<=r.left || r.bottom<=r.top) {
+        ShowWindow(s->addressHost,SW_HIDE);
+        return;
+    }
     MapWindowPoints(s->bar, nullptr, (POINT*)&r, 2);
     RECT old{};
     GetWindowRect(s->addressHost, &old);
@@ -21500,6 +23574,15 @@ static std::wstring BuildBarMenuText(bool clock) {
     lines += s->desktopBand ? Tr(L"*Desktop\n", L"*Desktop\n")
                             : Tr(L"Desktop\n", L"Desktop\n");
     lines += L"<\n";
+    if (T81IsTechPreview(taskbarSkin.load())) {
+        lines += L"-\n";
+        if (T81TpShow(0)) lines += L"*";
+        lines += Tr(L"Mostra pulsante Ricerca\n", L"Show search button\n");
+        if (T81TpShow(1)) lines += L"*";
+        lines += Tr(L"Mostra pulsante Visualizzazione attività\n", L"Show Task View button\n");
+        if (T81TpShow(2)) lines += L"*";
+        lines += Tr(L"Mostra pulsante Centro notifiche\n", L"Show notification center button\n");
+    }
     if (T81IsWin10Skin(taskbarSkin.load())) {
         // Separate Toolbars from the Windows 10 Search section.
         lines += L"-\n";
@@ -21540,17 +23623,46 @@ static std::wstring BuildBarMenuText(bool clock) {
 static int NormalizeBarMenuCommand(bool clock, int cmd) {
     return clock && cmd >= 6 ? cmd - 2 : cmd;
 }
-// CreateProcess uses the explicit system path and no undocumented switches.
-// Only elevation-required is retried through the shell, which can show UAC.
-// On other errors a second blind launch could duplicate a running process.
+// Launch through the shell so Task Manager replacement mods can intercept
+// ShellExecuteExW, including elevation handled outside Explorer. Do not retry
+// with CreateProcess: that could bypass a replacement or undo a UAC cancellation.
 #ifdef TASKBAR81_TEST
-static decltype(&CreateProcessW) taskmgrCreateProcess = CreateProcessW;
 static decltype(&ShellExecuteExW) taskmgrShellExecute = ShellExecuteExW;
 #else
-#define taskmgrCreateProcess CreateProcessW
 #define taskmgrShellExecute ShellExecuteExW
 #endif
 static DWORD LaunchTaskManager(HWND owner) {
+    DWORD shellPid = 0;
+    GetWindowThreadProcessId(GetShellWindow(), &shellPid);
+    if (shellPid && shellPid != GetCurrentProcessId()) {
+        HWND native = nullptr;
+        for (HWND candidate = nullptr;
+             (candidate = FindWindowExW(nullptr, candidate, L"Shell_TrayWnd", nullptr));) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(candidate, &pid);
+            if (pid == shellPid) { native = candidate; break; }
+        }
+        const UINT message = T81TaskManagerBridgeMessage();
+        if (native && message) {
+            DWORD_PTR reply = 0;
+            SetLastError(ERROR_SUCCESS);
+            // This runs on our launch worker. The receiver only queues work.
+            if (SendMessageTimeoutW(native, message, 0, 0,
+                                   SMTO_ABORTIFHUNG, 1000, &reply)) {
+                if (reply == 1) return ERROR_SUCCESS; // Launch worker accepted.
+                // No receiver, or queue creation failed: nothing was launched.
+                Wh_Log(L"[T81-TASKMGR-BRIDGE] unavailable reply=%llu; local fallback",
+                       static_cast<unsigned long long>(reply));
+            } else {
+                DWORD error = GetLastError();
+                // A timeout is ambiguous: the receiver may already have queued
+                // a launch. Avoid creating a duplicate or a second UAC prompt.
+                if (!error || error == ERROR_TIMEOUT) return ERROR_TIMEOUT;
+                Wh_Log(L"[T81-TASKMGR-BRIDGE] send error=%lu; local fallback", error);
+            }
+        }
+    }
+    // Also works without integrated tray, without an armed guard, or at startup.
     wchar_t dir[MAX_PATH]{};
     UINT n = GetSystemDirectoryW(dir, (UINT)std::size(dir));
     if (!n) {
@@ -21563,24 +23675,6 @@ static DWORD LaunchTaskManager(HWND owner) {
         return ERROR_INSUFFICIENT_BUFFER;
     }
     std::wstring exe = std::wstring(dir) + L"\\Taskmgr.exe";
-    // The command line buffer is mutable as required by CreateProcessW.
-    std::wstring command = L"\"" + exe + L"\"";
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    PROCESS_INFORMATION pi{};
-    if (taskmgrCreateProcess(exe.c_str(), command.data(), nullptr, nullptr,
-                             FALSE, 0, nullptr, nullptr, &si, &pi)) {
-        if (pi.hThread)
-            CloseHandle(pi.hThread);
-        if (pi.hProcess)
-            CloseHandle(pi.hProcess);
-        Wh_Log(L"[T81-DIAG] task manager CreateProcess accepted");
-        return ERROR_SUCCESS;
-    }
-    DWORD error = GetLastError();
-    Wh_Log(L"[T81-DIAG] task manager CreateProcess error=%lu", error);
-    if (error != ERROR_ELEVATION_REQUIRED)
-        return error ? error : ERROR_GEN_FAILURE;
     SHELLEXECUTEINFOW se{};
     se.cbSize = sizeof(se);
     se.hwnd = owner;
@@ -21592,11 +23686,11 @@ static DWORD LaunchTaskManager(HWND owner) {
         Wh_Log(L"[T81-DIAG] task manager shell/UAC request accepted");
         return ERROR_SUCCESS;
     }
-    error = GetLastError();
+    DWORD error = GetLastError();
     Wh_Log(L"[T81-DIAG] task manager shell/UAC error=%lu", error);
     return error ? error : ERROR_GEN_FAILURE;
 }
-static void OpenTaskManager(HWND owner) {
+static void T81OpenTaskManagerOnWorker(HWND owner) {
     DWORD error = LaunchTaskManager(owner);
     if (error && error != ERROR_CANCELLED) {
         wchar_t message[256]{};
@@ -21610,6 +23704,68 @@ static void OpenTaskManager(HWND owner) {
                     MB_OK | MB_ICONERROR);
     }
 }
+static std::mutex g_t81TaskMgrLock;
+static std::vector<HANDLE> g_t81TaskMgrThreads;
+static bool g_t81TaskMgrStopping = false;
+struct T81TaskManagerWork { HWND owner; };
+static DWORD WINAPI T81TaskManagerWorker(void* parameter) {
+    auto* work = static_cast<T81TaskManagerWork*>(parameter);
+    const HWND owner = IsWindow(work->owner) ? work->owner : nullptr;
+    delete work;
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    T81OpenTaskManagerOnWorker(owner);
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}
+static void T81StopTaskManagerQueue() {
+    std::lock_guard<std::mutex> lock(g_t81TaskMgrLock);
+    g_t81TaskMgrStopping = true;
+}
+static void T81JoinTaskManagerThreads() {
+    std::vector<HANDLE> threads;
+    {
+        std::lock_guard<std::mutex> lock(g_t81TaskMgrLock);
+        g_t81TaskMgrStopping = true;
+        threads.swap(g_t81TaskMgrThreads);
+    }
+    // Never hold the queue lock while waiting for Shell/UAC or an error dialog.
+    for (HANDLE thread : threads) {
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
+    }
+}
+static DWORD T81QueueTaskManager(HWND owner) {
+    std::lock_guard<std::mutex> lock(g_t81TaskMgrLock);
+    if (g_t81TaskMgrStopping) return ERROR_SHUTDOWN_IN_PROGRESS;
+    for (auto it = g_t81TaskMgrThreads.begin(); it != g_t81TaskMgrThreads.end();) {
+        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
+            CloseHandle(*it);
+            it = g_t81TaskMgrThreads.erase(it);
+        } else ++it;
+    }
+    // Allocate the tracking slot BEFORE creating a thread, so allocation failure
+    // can never leave an untracked worker running during unload.
+    try { g_t81TaskMgrThreads.push_back(nullptr); }
+    catch (...) { return ERROR_NOT_ENOUGH_MEMORY; }
+    auto* work = new (std::nothrow) T81TaskManagerWork{owner};
+    if (!work) {
+        g_t81TaskMgrThreads.pop_back();
+        return ERROR_NOT_ENOUGH_MEMORY;
+    }
+    HANDLE thread = CreateThread(nullptr, 0, T81TaskManagerWorker, work, 0, nullptr);
+    if (!thread) {
+        const DWORD error = GetLastError();
+        delete work;
+        g_t81TaskMgrThreads.pop_back();
+        return error;
+    }
+    g_t81TaskMgrThreads.back() = thread;
+    return ERROR_SUCCESS;
+}
+static void OpenTaskManager(HWND owner) {
+    const DWORD error = T81QueueTaskManager(owner);
+    if (error) Wh_Log(L"[T81-TASKMGR] could not queue launch error=%lu", error);
+}
 static void ShowBarContextMenu(bool clock) {
     POINT p{};
     GetCursorPos(&p);
@@ -21617,6 +23773,20 @@ static void ShowBarContextMenu(bool clock) {
     const bool win10Menu = T81IsWin10Skin(taskbarSkin.load());
     int cmd =
         w7t::ShellMenu::ShowContextMenuEx(p.x, p.y, true, lines.c_str(), true);
+    if (T81IsTechPreview(taskbarSkin.load())) {
+        if (cmd >= 4 && cmd <= 6) {
+            const wchar_t* keys[] = {L"T81TpSearch", L"T81TpTaskView", L"T81TpNotifications"};
+            const int index = cmd - 4;
+            const bool show = !T81TpShow(index);
+            gT81TpShow[index].store(show);
+            Wh_SetIntValue(keys[index], show ? 1 : 0);
+            if (index == 0) T81Win10CloseFlyout();
+            BuildGroups();
+            InvalidateRect(s->bar, nullptr, FALSE);
+            return;
+        }
+        if (cmd > 6) cmd -= 3;
+    }
     if (win10Menu) {
         // Leaf IDs 4..6 are the search modes and 7 is the Task View button.
         if (cmd >= 4 && cmd <= 6) {
@@ -21742,8 +23912,13 @@ static bool VisualFlyoutTarget(HWND flyout,
     // the bar's Y. Shell_NotifyIconGetRect is not appropriate for the CNI-only
     // registration: S_FALSE identifies the native overflow arrow, not this
     // cell.
+    wchar_t flyoutClass[64]{};
+    bool clock = GetClassNameW(flyout, flyoutClass, (int)std::size(flyoutClass)) &&
+                 !wcscmp(flyoutClass, L"ClockFlyoutWindow");
+    UINT flyoutDpi = clock ? GetDpiForWindow(flyout) : 0;
+    int gap = flyoutDpi ? MulDiv(8, flyoutDpi, 96) : Px(8);
     POINT pos =
-        BatteryFlyoutPosition(icon, mi.rcWork, width, height, top, Px(8));
+        BatteryFlyoutPosition(icon, mi.rcWork, width, height, top, gap);
     if (s->verticalActive) {
         RECT panel{};
         POINT center{(icon.left + icon.right) / 2,
@@ -21752,8 +23927,8 @@ static bool VisualFlyoutTarget(HWND flyout,
             s->overflowPanel && IsWindowVisible(s->overflowPanel) &&
             GetWindowRect(s->overflowPanel, &panel) && PtInRect(&panel, center);
         RECT edge = fromOverflow ? panel : bar;
-        pos.x = s->verticalSide == 1 ? edge.right + Px(8)
-                                     : edge.left - width - Px(8);
+        pos.x = s->verticalSide == 1 ? edge.right + gap
+                                     : edge.left - width - gap;
         pos.y = (icon.top + icon.bottom - height) / 2;
         pos.x = std::max((int)mi.rcWork.left,
                          std::min((int)pos.x, (int)mi.rcWork.right - width));
@@ -21803,6 +23978,77 @@ static HWND FindOwnActionFlyout() {
     }
     return nullptr;
 }
+static HWND FindOwnNetworkFlyout();
+static HHOOK t81ActionOutsideHook = nullptr;
+static ULONGLONG t81ActionOutsideStarted = 0;
+static bool t81ActionOutsideSeen = false;
+static LRESULT CALLBACK T81ActionOutsideMouse(int code, WPARAM message, LPARAM data) {
+    if (code >= 0 && data && s && s->bar &&
+        (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+         message == WM_MBUTTONDOWN || message == WM_XBUTTONDOWN)) {
+        const auto* mouse = reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
+        PostMessageW(s->bar, WM_T81_ACTION_OUTSIDE,
+                     (WPARAM)(INT_PTR)mouse->pt.x, (LPARAM)(INT_PTR)mouse->pt.y);
+    }
+    return CallNextHookEx(nullptr, code, message, data);
+}
+static void T81StopActionOutsideWatch() {
+    if (s && s->bar)
+        KillTimer(s->bar, TIMER_T81_ACTION_DISMISS);
+    if (t81ActionOutsideHook) {
+        UnhookWindowsHookEx(t81ActionOutsideHook);
+        t81ActionOutsideHook = nullptr;
+    }
+    t81ActionOutsideSeen = false;
+}
+static void T81StartActionOutsideWatch() {
+    if (!s || !s->bar)
+        return;
+    t81ActionOutsideStarted = GetTickCount64();
+    t81ActionOutsideSeen = false;
+    if (!t81ActionOutsideHook) {
+        HMODULE module = nullptr;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                   GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               (LPCWSTR)T81ActionOutsideMouse, &module))
+            t81ActionOutsideHook = SetWindowsHookExW(WH_MOUSE_LL,
+                                                     T81ActionOutsideMouse, module, 0);
+    }
+    if (t81ActionOutsideHook && !SetTimer(s->bar, TIMER_T81_ACTION_DISMISS, 250, nullptr))
+        T81StopActionOutsideWatch();
+    if (!t81ActionOutsideHook)
+        Wh_Log(L"[T81-ACTION] outside-click hook unavailable error=%lu", GetLastError());
+}
+static bool T81OutsideFlyout(POINT pt, HWND flyout, const RECT& anchor) {
+    RECT rect{};
+    if (!flyout || !IsWindowVisible(flyout) ||
+        (GetWindowRect(flyout, &rect) && PtInRect(&rect, pt)) ||
+        (!IsRectEmpty(&anchor) && PtInRect(&anchor, pt)))
+        return false;
+    HWND hit = WindowFromPoint(pt);
+    HWND root = hit ? GetAncestor(hit, GA_ROOT) : nullptr;
+    for (HWND owner = root; owner; owner = GetWindow(owner, GW_OWNER))
+        if (owner == flyout)
+            return false;
+    return true;
+}
+static void T81ActionOutsideClick(POINT pt) {
+    if (!s)
+        return;
+    HWND action = FindOwnActionFlyout();
+    if (T81OutsideFlyout(pt, action, s->actionAnchor) &&
+        PostMessageW(action, WM_CLOSE, 0, 0))
+        Wh_Log(L"[T81-ACTION] outside click: close requested");
+    HWND network = FindOwnNetworkFlyout();
+    if (T81OutsideFlyout(pt, network, s->networkAnchor)) {
+        // Companion 5.2.0: explicit hide on its owning thread.
+        DWORD pid = 0;
+        DWORD tid = GetWindowThreadProcessId(network, &pid);
+        if (pid == t81NetworkTargetPid && tid == t81NetworkTargetThread &&
+            PostThreadMessageW(tid, WM_USER + 111, 2, 0))
+            Wh_Log(L"[T81-NET] outside click: hide requested pid=%lu", pid);
+    }
+}
 static void QueueActionFlyoutPosition(int index, POINT screen) {
     if (!s || !s->bar || index < 0 || (size_t)index >= s->trayIcons.size())
         return;
@@ -21828,6 +24074,7 @@ static void QueueActionFlyoutPosition(int index, POINT screen) {
     s->actionInputTick = GetLastInputInfo(&input) ? input.dwTime : 0;
     s->actionRaised = false;
     s->actionPositionAttempts = 50;
+    T81StartActionOutsideWatch();
     SetTimer(s->bar, TIMER_ACTION_POSITION, 20, nullptr);
     Wh_Log(
         L"[T81-DIAG] action center companion click recognized; checking flyout "
@@ -23322,13 +25569,45 @@ static void T81PrepareNetworkShow(DWORD tid) {
         Wh_Log(L"[T81-NET] thread show hook unavailable error=%lu",
                GetLastError());
 }
+static bool T81IsExplorerInCurrentSession(DWORD pid) {
+    DWORD ownSession = 0, targetSession = 0;
+    if (!pid || !ProcessIdToSessionId(GetCurrentProcessId(), &ownSession) ||
+        !ProcessIdToSessionId(pid, &targetSession) || ownSession != targetSession)
+        return false;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process)
+        return false;
+    wchar_t path[32768]{};
+    DWORD size = (DWORD)std::size(path);
+    const bool queried = QueryFullProcessImageNameW(process, 0, path, &size) != FALSE;
+    CloseHandle(process);
+    wchar_t windows[MAX_PATH]{};
+    UINT length = GetWindowsDirectoryW(windows, (UINT)std::size(windows));
+    if (!queried || !length || length >= std::size(windows))
+        return false;
+    std::wstring expected = std::wstring(windows) + L"\\explorer.exe";
+    return _wcsicmp(path, expected.c_str()) == 0;
+}
+
 static bool RequestWin7NetworkFlyout() {
     HWND host = nullptr;
-    while ((host = FindWindowExW(nullptr, host, L"Win7NetFlyout_TrayInfoWnd",
-                                 nullptr))) {
+    DWORD shellPid = 0;
+    HWND shell = GetShellWindow();
+    if (shell)
+        GetWindowThreadProcessId(shell, &shellPid);
+    // Prefer the in-process host, then the shell, then another validated
+    // Explorer in this session. The companion protocol is not authenticated.
+    for (int pass = 0; pass < 3; ++pass) {
+      host = nullptr;
+      while ((host = FindWindowExW(nullptr, host, L"Win7NetFlyout_TrayInfoWnd",
+                                  nullptr))) {
         DWORD pid = 0;
         DWORD tid = GetWindowThreadProcessId(host, &pid);
-        if (pid != GetCurrentProcessId() || !tid)
+        bool local = pid == GetCurrentProcessId();
+        if (!tid || (pass == 0 && !local) ||
+            (pass == 1 && (local || !shellPid || pid != shellPid)) ||
+            (pass == 2 && (local || pid == shellPid)) ||
+            (!local && !T81IsExplorerInCurrentSession(pid)))
             continue;
         RECT anchor = PrivateSystemAnchor(HIT_NETWORK);
         s->networkAnchor = anchor;  // available before the show request
@@ -23358,34 +25637,59 @@ static bool RequestWin7NetworkFlyout() {
         AcquireSRWLockExclusive(&t81NetworkPlacementLock);
         t81NetworkPlacement = placement;
         ReleaseSRWLockExclusive(&t81NetworkPlacementLock);
-        T81PrepareNetworkShow(tid);
-        if (!PostThreadMessageW(tid, WM_USER + 111, 0, 0)) {
+        if (local)
+            T81PrepareNetworkShow(tid);
+        else
+            T81StopNetworkShowHook();
+        // Companion 5.2.0 supports explicit show/hide on its owner thread.
+        HWND existing = nullptr;
+        bool visible = false;
+        while ((existing = FindWindowExW(nullptr, existing,
+                                         L"Win7NetworkFlyoutSafe", nullptr))) {
+            DWORD ownerPid = 0;
+            DWORD ownerTid = GetWindowThreadProcessId(existing, &ownerPid);
+            if (ownerPid == pid && ownerTid == tid && IsWindowVisible(existing)) {
+                visible = true;
+                break;
+            }
+        }
+        if (!PostThreadMessageW(tid, WM_USER + 111,
+                                local ? 0 : (visible ? 2 : 1), 0)) {
             T81StopNetworkShowHook();
             Wh_Log(L"[T81-DIAG] win7 network thread IPC failed error=%lu",
                    GetLastError());
             continue;
         }
+        t81NetworkTargetPid = pid;
+        t81NetworkTargetThread = tid;
+        if (visible) {
+            KillTimer(s->bar, TIMER_NETWORK_POSITION);
+            s->networkPositionAttempts = 0;
+            T81StopNetworkShowHook();
+            return true;
+        }
         s->networkAnchor = anchor;
+        T81StartActionOutsideWatch();
         s->networkPositionAttempts = 30;
         if (!SetTimer(s->bar, TIMER_NETWORK_POSITION, 100, nullptr))
             T81StopNetworkShowHook();
         Wh_Log(
-            L"[T81-DIAG] win7 network 5.2 internal toggle queued tid=%lu "
-            L"(display not confirmed)",
-            tid);
+            L"[T81-DIAG] win7 network request queued pid=%lu tid=%lu "
+            L"remote=%d (display not confirmed)",
+            pid, tid, local ? 0 : 1);
         return true;
+      }
     }
-    Wh_Log(
-        L"[T81-DIAG] win7 network companion host absent in this Explorer "
-        L"process");
+    Wh_Log(L"[T81-DIAG] win7 network companion host not found in a validated Explorer process");
     return false;
 }
 static HWND FindOwnNetworkFlyout() {
     HWND h = nullptr;
     while ((h = FindWindowExW(nullptr, h, L"Win7NetworkFlyoutSafe", nullptr))) {
         DWORD pid = 0;
-        GetWindowThreadProcessId(h, &pid);
-        if (pid == GetCurrentProcessId() && IsWindowVisible(h))
+        DWORD tid = GetWindowThreadProcessId(h, &pid);
+        if (pid == t81NetworkTargetPid && tid == t81NetworkTargetThread &&
+            IsWindowVisible(h))
             return h;
     }
     return nullptr;
@@ -23643,6 +25947,14 @@ static bool LaunchSndvolAt(POINT pt,
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     startup.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    // Best effort only: Windows uses this for the first overlapped window
+    // only if SndVol requests CW_USEDEFAULT. Keep the existing -f anchor and
+    // post-show fallback for builds that position their own popup instead.
+    if (s->volumeCachedTargetValid) {
+        startup.dwFlags |= STARTF_USEPOSITION;
+        startup.dwX = static_cast<DWORD>(s->volumeCachedTarget.x);
+        startup.dwY = static_cast<DWORD>(s->volumeCachedTarget.y);
+    }
     PROCESS_INFORMATION pi{};
     Wh_Log(L"[T81-DIAG] volume launch source=%ls x=%ld y=%ld packed=%lu",
            source, pt.x, pt.y, (unsigned long)packed);
@@ -24987,6 +27299,7 @@ enum {
     kW10PartNetPageUp,
     kW10PartNetPageDown,
     kW10PartNetTile = 30,  // and the two that follow
+    kW10PartTpScroll = 85,
     kW10PartRow = 100
 };
 // Shade 0..6 of the accent palette Windows keeps: light 3, light 2, light 1,
@@ -25317,25 +27630,156 @@ static wchar_t T81W10BatteryGlyph(int percent, bool charging, bool saver) {
 
 // ---- search -----------------------------------------------------------------
 struct T81W10App {
-    std::wstring name, target;
+    std::wstring name, target, shortcut;
     bool shell = false;  // an item of the Applications folder of the shell
+    bool localFile = false; // filename/directory result, not an app
+    bool recentIconOnly = false; // icon cache entry, excluded from search
     HICON icon = nullptr;
     bool iconTried = false;
 };
 static std::vector<T81W10App> gW10Apps;
 static ULONGLONG gW10AppsAt = 0;
+static unsigned long long gTpCatalogGeneration = 1;
+// Based on Start Menu Recreation's bounded ScanCharmFiles approach. The worker
+// owns its private output and never touches the flyout, COM objects or icons.
+static const UINT kTpFilesReady = WM_APP + 172;
+static std::mutex gTpFilesLock;
+static std::vector<T81W10App> gTpFiles, gTpFilesPending;
+static HANDLE gTpFilesThread = nullptr;
+static std::atomic<bool> gTpFilesStop{false};
+static bool gTpFilesComplete = false;
+static void T81TpScanFilesDir(std::vector<T81W10App>& out, const std::wstring& dir, int depth) {
+    if (depth > 8 || out.size() >= 20000 || gTpFilesStop.load()) return;
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    ScopedFind findGuard(h);
+    size_t visited = 0;
+    do {
+        if (gTpFilesStop.load() || out.size() >= 20000) break;
+        if ((++visited % 256) == 0) Sleep(1);
+        if (fd.cFileName[0] == L'.' ||
+            (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_REPARSE_POINT))) continue;
+        const bool isDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (isDir && !_wcsicmp(fd.cFileName, L"node_modules")) continue;
+        T81W10App app;
+        app.name = fd.cFileName;
+        app.target = dir + L"\\" + fd.cFileName;
+        app.localFile = true;
+        out.push_back(std::move(app));
+        if (isDir) T81TpScanFilesDir(out, dir + L"\\" + fd.cFileName, depth + 1);
+    } while (FindNextFileW(h, &fd));
+}
+static DWORD WINAPI T81TpFilesWorker(void* arg) {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    std::vector<T81W10App> files;
+    try {
+        const KNOWNFOLDERID* roots[] = { &FOLDERID_Desktop, &FOLDERID_Documents,
+            &FOLDERID_Downloads, &FOLDERID_Pictures, &FOLDERID_Music, &FOLDERID_Videos };
+        for (auto id : roots) {
+            if (gTpFilesStop.load() || files.size() >= 20000) break;
+            PWSTR path = nullptr;
+            HRESULT pathResult = SHGetKnownFolderPath(*id, 0, nullptr, &path);
+            std::unique_ptr<wchar_t, FreeCoTask> pathGuard(path);
+            if (SUCCEEDED(pathResult) && path) {
+                // Do not enumerate redirected network roots in Explorer's process.
+                std::wstring root(path);
+                if (root.size() >= 3 && root[1] == L':' &&
+                    GetDriveTypeW(root.substr(0,3).c_str()) == DRIVE_FIXED)
+                    T81TpScanFilesDir(files, root, 0);
+            }
+        }
+        if (!gTpFilesStop.load()) {
+            { std::lock_guard<std::mutex> guard(gTpFilesLock); gTpFilesPending.swap(files); }
+            PostMessageW((HWND)arg, kTpFilesReady, 0, 0);
+        }
+    } catch (...) {
+        Wh_Log(L"[T81-RECOVERY] local file scan C++ exception");
+        if (!gTpFilesStop.load()) PostMessageW((HWND)arg, kTpFilesReady, 1, 0);
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}
+#ifdef TASKBAR81_TEST
+static bool testThrowFileAppend = false;
+#endif
+static void T81TpAppendFileCatalog() {
+    const size_t before = gW10Apps.size();
+    try {
+        gW10Apps.reserve(before + gTpFiles.size());
+        for (const auto& file : gTpFiles) {
+            gW10Apps.push_back(file);
+#ifdef TASKBAR81_TEST
+            if (testThrowFileAppend) throw std::bad_alloc();
+#endif
+        }
+    } catch (...) {
+        gW10Apps.resize(before);
+        throw;
+    }
+}
+static void T81TpStopFileCatalog() {
+    gTpFilesStop.store(true);
+    if (gTpFilesThread) {
+        WaitForSingleObject(gTpFilesThread, INFINITE);
+        CloseHandle(gTpFilesThread);
+        gTpFilesThread = nullptr;
+    }
+    { std::lock_guard<std::mutex> guard(gTpFilesLock); gTpFilesPending.clear(); }
+    gTpFiles.clear(); gTpFilesComplete = false;
+}
+static void T81TpStartFileCatalog(HWND hwnd) {
+    if (!T81IsTechPreview(taskbarSkin.load()) || !hwnd || gTpFilesComplete || gTpFilesThread) return;
+    gTpFilesStop.store(false);
+    gTpFilesThread = CreateThread(nullptr, 0, T81TpFilesWorker, hwnd, 0, nullptr);
+    if (!gTpFilesThread) Wh_Log(L"[T81-WIN10] local file scanner could not start");
+}
 static void T81W10FreeApps() {
+    ++gTpCatalogGeneration;
     for (auto& app : gW10Apps)
         if (app.icon)
             DestroyIcon(app.icon);
     gW10Apps.clear();
     gW10AppsAt = 0;
 }
-static void T81W10ScanShortcuts(const std::wstring& folder, int depth) {
+// Match identities by target, not by display name: names can collide.
+static bool T81SameShortcutTarget(const T81W10App& app, const std::wstring& link) {
+    IShellItem2* item = nullptr;
+    std::wstring shellPath;
+    if (SUCCEEDED(SHCreateItemFromParsingName((L"shell:AppsFolder\\" + app.target).c_str(),
+                                              nullptr, IID_PPV_ARGS(&item))) && item) {
+        static const PROPERTYKEY key = {{0xb9b4b3fc,0x2b51,0x4a42,
+                            {0xb5,0xd8,0x32,0x41,0x46,0xaf,0xcf,0x25}},2};
+        std::unique_ptr<IShellItem2, ReleaseCom<IShellItem2>> itemGuard(item);
+        PWSTR value = nullptr;
+        HRESULT hr = item->GetString(key, &value);
+        std::unique_ptr<wchar_t, FreeCoTask> valueGuard(value);
+        if (SUCCEEDED(hr) && value) shellPath = value;
+    }
+    if (shellPath.empty()) return false;
+    if (CompareStringOrdinal(shellPath.c_str(), -1, link.c_str(), -1, TRUE) == CSTR_EQUAL)
+        return true;
+    IShellLinkW* sl = nullptr; IPersistFile* pf = nullptr; wchar_t path[32768]{};
+    bool same = false;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_PPV_ARGS(&sl))) && sl) {
+        if (SUCCEEDED(sl->QueryInterface(IID_PPV_ARGS(&pf))) && pf) {
+            if (SUCCEEDED(pf->Load(link.c_str(), STGM_READ)) &&
+                SUCCEEDED(sl->GetPath(path, (int)std::size(path), nullptr, SLGP_RAWPATH)) && *path)
+                same = CompareStringOrdinal(path, -1, shellPath.c_str(), -1, TRUE) == CSTR_EQUAL;
+            pf->Release();
+        }
+        sl->Release();
+    }
+    return same;
+}
+static void T81W10ScanShortcuts(std::vector<T81W10App>& apps, const std::wstring& folder, int depth) {
     WIN32_FIND_DATAW data{};
     HANDLE find = FindFirstFileW((folder + L"\\*").c_str(), &data);
     if (find == INVALID_HANDLE_VALUE)
         return;
+    ScopedFind findGuard(find);
     do {
         std::wstring name = data.cFileName;
         if (name == L"." || name == L"..")
@@ -25343,7 +27787,7 @@ static void T81W10ScanShortcuts(const std::wstring& folder, int depth) {
         if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
             if (depth < 4 &&
                 !(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
-                T81W10ScanShortcuts(folder + L"\\" + name, depth + 1);
+                T81W10ScanShortcuts(apps, folder + L"\\" + name, depth + 1);
             continue;
         }
         if (name.size() <= 4 ||
@@ -25352,18 +27796,25 @@ static void T81W10ScanShortcuts(const std::wstring& folder, int depth) {
         T81W10App app;
         app.name = name.substr(0, name.size() - 4);
         app.target = folder + L"\\" + name;
-        gW10Apps.push_back(std::move(app));
-    } while (gW10Apps.size() < 4000 && FindNextFileW(find, &data));
-    FindClose(find);
+        // Attach only when the shell target proves it is the same item.
+        bool linked = false, duplicate = false;
+        for (auto& existing : apps) {
+            if (CompareStringOrdinal(existing.name.c_str(), -1, app.name.c_str(), -1, TRUE) != CSTR_EQUAL)
+                continue;
+            if (existing.shell && T81SameShortcutTarget(existing, app.target)) {
+                existing.shortcut = app.target; linked = true; break;
+            }
+            if (!existing.shell && CompareStringOrdinal(existing.target.c_str(), -1,
+                                                        app.target.c_str(), -1, TRUE) == CSTR_EQUAL)
+                duplicate = true;
+        }
+        if (!linked && !duplicate) apps.push_back(std::move(app));
+    } while (apps.size() < 4000 && FindNextFileW(find, &data));
 }
 // The apps the search looks through: the Applications folder of the shell,
 // which holds desktop and Store apps under the names Start shows; where that
 // folder gives nothing, the shortcuts of the two Programs folders.
-static void T81W10LoadApps() {
-    ULONGLONG now = GetTickCount64();
-    if (!gW10Apps.empty() && now - gW10AppsAt < 60000)
-        return;
-    T81W10FreeApps();
+static void T81W10BuildApps(std::vector<T81W10App>& apps, bool tech) {
     static const KNOWNFOLDERID kAppsFolder = {
         0x1e87508d,
         0x89c2,
@@ -25373,13 +27824,16 @@ static void T81W10LoadApps() {
     if (SUCCEEDED(SHGetKnownFolderItem(kAppsFolder, KF_FLAG_DEFAULT, nullptr,
                                        IID_PPV_ARGS(&folder))) &&
         folder) {
+        std::unique_ptr<IShellItem, ReleaseCom<IShellItem>> folderGuard(folder);
         IEnumShellItems* items = nullptr;
         if (SUCCEEDED(folder->BindToHandler(nullptr, BHID_EnumItems,
                                             IID_PPV_ARGS(&items))) &&
             items) {
+            std::unique_ptr<IEnumShellItems, ReleaseCom<IEnumShellItems>> itemsGuard(items);
             IShellItem* item = nullptr;
-            while (gW10Apps.size() < 4000 &&
+            while (apps.size() < 4000 &&
                    items->Next(1, &item, nullptr) == S_OK && item) {
+                std::unique_ptr<IShellItem, ReleaseCom<IShellItem>> itemGuard(item);
                 PWSTR name = nullptr, parsing = nullptr;
                 if (SUCCEEDED(
                         item->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) &&
@@ -25387,44 +27841,108 @@ static void T81W10LoadApps() {
                     SUCCEEDED(item->GetDisplayName(SIGDN_PARENTRELATIVEPARSING,
                                                    &parsing)) &&
                     parsing && *parsing) {
-                    T81W10App app;
-                    app.name = name;
-                    app.target = parsing;
-                    app.shell = true;
-                    gW10Apps.push_back(std::move(app));
+                    try {
+                        T81W10App app;
+                        app.name = name;
+                        app.target = parsing;
+                        app.shell = true;
+                        apps.push_back(std::move(app));
+                    } catch (...) {
+                        CoTaskMemFree(name); CoTaskMemFree(parsing);
+                        throw;
+                    }
                 }
                 CoTaskMemFree(name);
                 CoTaskMemFree(parsing);
-                item->Release();
                 item = nullptr;
             }
-            items->Release();
-        }
-        folder->Release();
-    }
-    if (gW10Apps.empty()) {
-        for (const KNOWNFOLDERID* id :
-             {&FOLDERID_Programs, &FOLDERID_CommonPrograms}) {
-            PWSTR path = nullptr;
-            if (SUCCEEDED(SHGetKnownFolderPath(*id, 0, nullptr, &path)) && path)
-                T81W10ScanShortcuts(path, 0);
-            CoTaskMemFree(path);
         }
     }
-    std::sort(gW10Apps.begin(), gW10Apps.end(),
+    // As in Start Menu Recreation, inspect both Start Menu Programs roots;
+    // AppsFolder alone can omit shortcuts and cannot always expose their path.
+    for (const KNOWNFOLDERID* id :
+         {&FOLDERID_Programs, &FOLDERID_CommonPrograms}) {
+        PWSTR path = nullptr;
+        HRESULT hr = SHGetKnownFolderPath(*id, 0, nullptr, &path);
+        std::unique_ptr<wchar_t, FreeCoTask> pathGuard(path);
+        if (SUCCEEDED(hr) && path) T81W10ScanShortcuts(apps, path, 0);
+    }
+    // AppsFolder enumeration differs across Windows versions. Add Control
+    // Panel if the localized shell item isn't already represented.
+    if (tech) {
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(
+                L"shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}", nullptr,
+                IID_PPV_ARGS(&item))) && item) {
+            std::unique_ptr<IShellItem, ReleaseCom<IShellItem>> itemGuard(item);
+            PWSTR name = nullptr;
+            HRESULT nameResult = item->GetDisplayName(SIGDN_NORMALDISPLAY, &name);
+            std::unique_ptr<wchar_t, FreeCoTask> nameGuard(name);
+            if (SUCCEEDED(nameResult) && name && *name) {
+                bool found = false;
+                for (const auto& app : apps)
+                    if (CompareStringOrdinal(app.name.c_str(), -1, name, -1, TRUE) == CSTR_EQUAL)
+                        { found = true; break; }
+                wchar_t sys[MAX_PATH]{};
+                if (!found && GetSystemDirectoryW(sys, MAX_PATH)) {
+                    T81W10App app; app.name = name; app.target = std::wstring(sys) + L"\\control.exe";
+                    apps.push_back(std::move(app));
+                }
+            }
+        }
+    }
+    std::sort(apps.begin(), apps.end(),
               [](const T81W10App& a, const T81W10App& b) {
                   return CompareStringEx(LOCALE_NAME_USER_DEFAULT,
                                          NORM_IGNORECASE, a.name.c_str(), -1,
                                          b.name.c_str(), -1, nullptr, nullptr,
                                          0) == CSTR_LESS_THAN;
               });
-    gW10AppsAt = now ? now : 1;
-    Wh_Log(L"[T81-WIN10] search knows %u apps", (unsigned)gW10Apps.size());
+ }
+static const UINT kTpAppsReady = WM_APP + 173;
+static HANDLE gTpAppsThread = nullptr;
+static std::mutex gTpAppsLock;
+static std::vector<T81W10App> gTpAppsPending;
+static DWORD WINAPI T81TpAppsWorker(void* target) {
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    std::vector<T81W10App> apps;
+    WPARAM failed = 0;
+    try {
+        T81W10BuildApps(apps, true);
+        std::lock_guard<std::mutex> lock(gTpAppsLock);
+        gTpAppsPending.swap(apps);
+    } catch (...) {
+        failed = 1;
+        Wh_Log(L"[T81-RECOVERY] app catalog worker C++ exception");
+    }
+    PostMessageW((HWND)target, kTpAppsReady, failed, 0);
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
 }
-static HICON T81W10AppIcon(T81W10App& app) {
+static void T81W10LoadApps() {
+    if (!T81SkinHasSearch(taskbarSkin.load())) return;
+    ULONGLONG now = GetTickCount64();
+    bool tech = T81IsTechPreview(taskbarSkin.load());
+    if (gW10AppsAt && now - gW10AppsAt < (tech ? 300000 : 60000)) return;
+    if (tech) {
+        if (!gTpAppsThread && gW10Fly.hwnd)
+            gTpAppsThread = CreateThread(nullptr, 0, T81TpAppsWorker, gW10Fly.hwnd, 0, nullptr);
+        return;
+    }
+    T81W10FreeApps();
+    T81W10BuildApps(gW10Apps, false);
+    gW10AppsAt = now ? now : 1;
+}
+static void T81TpStopApps() {
+    if (gTpAppsThread) { WaitForSingleObject(gTpAppsThread, INFINITE); CloseHandle(gTpAppsThread); gTpAppsThread = nullptr; }
+    std::lock_guard<std::mutex> lock(gTpAppsLock); gTpAppsPending.clear();
+}
+static HICON T81ExtractAppIcon(T81W10App& app) {
     if (app.iconTried)
         return app.icon;
     app.iconTried = true;
+    const ULONGLONG iconStart = GetTickCount64();
     SHFILEINFOW info{};
     if (app.shell) {
         PIDLIST_ABSOLUTE item = nullptr;
@@ -25441,7 +27959,84 @@ static HICON T81W10AppIcon(T81W10App& app) {
                               SHGFI_ICON | SHGFI_LARGEICON)) {
         app.icon = info.hIcon;
     }
+    const ULONGLONG elapsed = GetTickCount64() - iconStart;
+    if (elapsed >= 40) Wh_Log(L"[T81-SEARCH-PERF] shell icon=%llu ms", elapsed);
     return app.icon;
+}
+
+static const UINT kTpIconReady = WM_APP + 174;
+struct T81IconJob { size_t index; unsigned long long generation; T81W10App app; };
+struct T81IconReply { size_t index; unsigned long long generation; HICON icon; };
+static std::mutex gTpIconsLock;
+static std::vector<T81IconJob> gTpIconJobs;
+static std::vector<T81IconReply> gTpIconReplies;
+static HANDLE gTpIconThread = nullptr, gTpIconWake = nullptr, gTpIconStop = nullptr;
+static DWORD WINAPI T81TpIconWorker(void* target) {
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    HANDLE events[] = {gTpIconStop, gTpIconWake};
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    try {
+    while (WaitForMultipleObjects(2, events, FALSE, INFINITE) == WAIT_OBJECT_0+1) {
+        for (;;) {
+            if (WaitForSingleObject(gTpIconStop, 0) == WAIT_OBJECT_0) break;
+            T81IconJob job{};
+            { std::lock_guard<std::mutex> guard(gTpIconsLock);
+              if (gTpIconJobs.empty()) break;
+              job = std::move(gTpIconJobs.back()); gTpIconJobs.pop_back(); }
+            HICON icon = nullptr;
+            try {
+                icon = T81ExtractAppIcon(job.app);
+                std::lock_guard<std::mutex> guard(gTpIconsLock);
+                gTpIconReplies.push_back({job.index, job.generation, icon});
+                icon = nullptr; // ownership transferred to reply queue
+                PostMessageW((HWND)target, kTpIconReady, 0, 0);
+            } catch (...) {
+                if (icon) DestroyIcon(icon);
+                Wh_Log(L"[T81-RECOVERY] icon extraction/reply C++ exception");
+            }
+        }
+    }
+    } catch (...) {
+        Wh_Log(L"[T81-RECOVERY] icon worker C++ exception; icons unavailable");
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return 0;
+}
+static void T81TpStopIcons() {
+    if (gTpIconStop) SetEvent(gTpIconStop);
+    if (gTpIconThread) { WaitForSingleObject(gTpIconThread, INFINITE); CloseHandle(gTpIconThread); }
+    if (gTpIconWake) CloseHandle(gTpIconWake);
+    if (gTpIconStop) CloseHandle(gTpIconStop);
+    gTpIconThread = gTpIconWake = gTpIconStop = nullptr;
+    std::lock_guard<std::mutex> guard(gTpIconsLock);
+    gTpIconJobs.clear();
+    for (auto& result : gTpIconReplies) if (result.icon) DestroyIcon(result.icon);
+    gTpIconReplies.clear();
+}
+static HICON T81W10AppIcon(T81W10App& app) {
+    if (!T81IsTechPreview(taskbarSkin.load())) return T81ExtractAppIcon(app);
+    if (app.iconTried) return app.icon;
+    if (!gW10Fly.hwnd || gW10Apps.empty()) return nullptr;
+    size_t index = (size_t)(&app - gW10Apps.data());
+    if (index >= gW10Apps.size()) return nullptr;
+    if (!gTpIconThread) {
+        gTpIconStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        gTpIconWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (gTpIconStop && gTpIconWake)
+            gTpIconThread = CreateThread(nullptr, 0, T81TpIconWorker, gW10Fly.hwnd, 0, nullptr);
+        if (!gTpIconThread) { T81TpStopIcons(); return nullptr; }
+    }
+    try {
+        std::lock_guard<std::mutex> guard(gTpIconsLock);
+        T81W10App request = app; request.icon = nullptr; request.iconTried = false;
+        gTpIconJobs.push_back({index, gTpCatalogGeneration, std::move(request)});
+        app.iconTried = true;
+    } catch (...) {
+        Wh_Log(L"[T81-RECOVERY] icon request C++ exception");
+        return nullptr;
+    }
+    SetEvent(gTpIconWake);
+    return nullptr;
 }
 // How well a name answers the text: 0 begins with it, 1 one of its words
 // begins with it, 2 holds it, -1 does not. Case and accents do not count.
@@ -25478,27 +28073,106 @@ static std::wstring T81W10Query() {
 static void T81W10Find() {
     T81W10Fly& f = gW10Fly;
     f.found.clear();
+    if (!T81SkinHasSearch(taskbarSkin.load())) return;
     f.selected = 0;
     std::wstring text = T81W10Query();
     if (text.empty())
         return;
-    std::vector<std::pair<int, int>> ranked;
+    const ULONGLONG start = GetTickCount64();
+    const size_t maxResults = T81IsTechPreview(taskbarSkin.load()) ? 11 : 9;
+    std::vector<int> ranked[8];
     for (size_t i = 0; i < gW10Apps.size(); ++i) {
+        if (gW10Apps[i].recentIconOnly) continue;
         int rank = T81W10Match(gW10Apps[i].name, text);
-        if (rank >= 0)
-            ranked.push_back({rank, (int)i});
+        // In the Technical Preview pane also match an indexed target path or
+        // AppsFolder identifier, when available (for example an .exe name).
+        if (rank < 0 && T81IsTechPreview(taskbarSkin.load()) &&
+            !gW10Apps[i].localFile &&
+            T81W10Match(gW10Apps[i].target, text) >= 0)
+            rank = 3;
+        if (rank >= 0) {
+            // Keep programs ahead of filename matches while retaining ranking.
+            if (gW10Apps[i].localFile) rank += 4;
+            if (rank >= 0 && rank < 8 && ranked[rank].size() < maxResults)
+                ranked[rank].push_back((int)i);
+        }
     }
-    std::stable_sort(
-        ranked.begin(), ranked.end(),
-        [](const std::pair<int, int>& a, const std::pair<int, int>& b) {
-            return a.first < b.first;
-        });
-    for (size_t i = 0; i < ranked.size() && i < 9; ++i)
-        f.found.push_back(ranked[i].second);
+    for (auto& bucket : ranked)
+        for (int index : bucket) {
+            if (f.found.size() == maxResults) break;
+            f.found.push_back(index);
+        }
+    const ULONGLONG elapsed = GetTickCount64() - start;
+    if (elapsed >= 40) Wh_Log(L"[T81-SEARCH-PERF] match=%llu ms catalog=%u", elapsed, (unsigned)gW10Apps.size());
+}
+// The fifteen most recently opened results in this pane. Store identity and
+// display name separately; never record mere queries or failed launches.
+static std::vector<T81W10App> gT81TpRecent;
+static bool gT81TpRecentLoaded = false;
+// UI-thread cache: refreshed on pane open, never from hit tests or paints.
+static void T81TpLoadRecent() {
+    std::vector<T81W10App> values;
+    for (int i = 0; i < 15; ++i) {
+        wchar_t key[48]{}, name[512]{}, target[4096]{};
+        swprintf(key, std::size(key), L"T81TpRecentAppName%d", i);
+        Wh_GetStringValue(key, name, std::size(name));
+        swprintf(key, std::size(key), L"T81TpRecentAppTarget%d", i);
+        Wh_GetStringValue(key, target, std::size(target));
+        swprintf(key, std::size(key), L"T81TpRecentAppShell%d", i);
+        if (name[0] && target[0]) {
+            T81W10App app; app.name = name; app.target = target;
+            app.shell = Wh_GetIntValue(key, 0) != 0;
+            values.push_back(std::move(app));
+        }
+    }
+    gT81TpRecent = std::move(values);
+    gT81TpRecentLoaded = true;
+}
+static const std::vector<T81W10App>& T81TpRecent() {
+    return gT81TpRecent;
+}
+static void T81TpRemember(const T81W10App& app) {
+    if (app.target.empty() || app.name.empty()) return;
+    if (!gT81TpRecentLoaded) T81TpLoadRecent();
+    auto values = T81TpRecent();
+    values.erase(std::remove_if(values.begin(), values.end(), [&](const T81W10App& a) {
+        return a.shell == app.shell && CompareStringOrdinal(a.target.c_str(), -1,
+                     app.target.c_str(), -1, TRUE) == CSTR_EQUAL;
+    }), values.end());
+    values.insert(values.begin(), app);
+    if (values.size() > 15) values.resize(15);
+    gT81TpRecent = values;
+    for (int i = 0; i < 15; ++i) {
+        wchar_t key[48]{};
+        const bool present = (size_t)i < values.size();
+        swprintf(key, std::size(key), L"T81TpRecentAppName%d", i);
+        Wh_SetStringValue(key, present ? values[i].name.c_str() : L"");
+        swprintf(key, std::size(key), L"T81TpRecentAppTarget%d", i);
+        Wh_SetStringValue(key, present ? values[i].target.c_str() : L"");
+        swprintf(key, std::size(key), L"T81TpRecentAppShell%d", i);
+        Wh_SetIntValue(key, present && values[i].shell ? 1 : 0);
+    }
+}
+static void T81TpLaunchApp(const T81W10App& entry, const wchar_t* verb = nullptr,
+                           const wchar_t* overrideTarget = nullptr) {
+    // Copy before closing: the catalog can be refreshed or torn down afterwards.
+    T81W10App app = entry;
+    std::wstring target = overrideTarget ? overrideTarget :
+        (app.shell ? L"shell:AppsFolder\\" + app.target : app.target);
+    T81Win10CloseFlyout();
+    SHELLEXECUTEINFOW info{}; info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_FLAG_NO_UI; info.lpFile = target.c_str();
+    info.lpVerb = verb; info.nShow = SW_SHOWNORMAL;
+    if (ShellExecuteExW(&info)) T81TpRemember(app);
+    else Wh_Log(L"[T81-WIN10] search launch failed, error=%lu", GetLastError());
 }
 static void T81W10Launch(int index) {
     if (index < 0 || (size_t)index >= gW10Apps.size())
         return;
+    if (T81IsTechPreview(taskbarSkin.load())) {
+        T81TpLaunchApp(gW10Apps[index]);
+        return;
+    }
     const std::wstring target =
         gW10Apps[index].shell ? L"shell:AppsFolder\\" + gW10Apps[index].target
                               : gW10Apps[index].target;
@@ -25509,8 +28183,7 @@ static void T81W10Launch(int index) {
     info.lpFile = target.c_str();
     info.nShow = SW_SHOWNORMAL;
     if (!ShellExecuteExW(&info))
-        Wh_Log(L"[T81-WIN10] search could not open the app error=%lu",
-               GetLastError());
+        Wh_Log(L"[T81-WIN10] search could not open the app error=%lu", GetLastError());
 }
 
 // ---- the flyout window ------------------------------------------------------
@@ -25570,6 +28243,12 @@ static void T81W10SearchFrame(const RECT& client,
 }
 // The row of result 0 (the best match) or of a later one.
 static RECT T81W10ResultRow(const RECT& client, int index) {
+    if (T81IsTechPreview(taskbarSkin.load())) {
+        int boxTop = 0, top = 0, bottom = 0;
+        T81W10SearchFrame(client, &boxTop, &top, &bottom);
+        int y = top + Px(4) + index * Px(42);
+        return RECT{Px(4), y, client.right - Px(4), y + Px(40)};
+    }
     int boxTop = 0, top = 0, bottom = 0;
     T81W10SearchFrame(client, &boxTop, &top, &bottom);
     int y = top + Px(32);
@@ -25598,6 +28277,8 @@ static SIZE T81W10FlySize(int kind) {
         case kW10FlyNetwork:
             return T81W10NetSize();
         default:
+            if (kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load()))
+                return SIZE{Px(472), Px(544)};
             // 1507: Start and the search box together; the box of the bar
             // gives the exact width when the pane is placed.
             if (T81W15On())
@@ -25964,7 +28645,7 @@ static void T81W10PaintSearch(Graphics& g,
 // apps and, by name, the documents Windows lists as recently used; the web
 // row opens the default browser.
 static bool T81W22On() {
-    return win10SearchStyle.load() == 0;
+    return !T81IsTechPreview(taskbarSkin.load()) && win10SearchStyle.load() == 0;
 }
 // The RTM skin shows the same results in the pane of Windows 10 1507.
 static bool T81W15On() {
@@ -26977,9 +29658,9 @@ static void T81W15Paint(Graphics& g,
                 if (iconLeft >= T81W15RailWidth(client))
                     icons->push_back({icon, iconLeft, iconTop, size});
             } else {
-                T81Win10Magnifier(g, (REAL)(iconLeft + (size - Px(16)) / 2),
-                                  (REAL)(iconTop + (size - Px(16)) / 2), u,
-                                  ink);
+                const int glyphOffset = (size - Px(16)) / 2;
+                T81Win10Magnifier(g, (REAL)(iconLeft + glyphOffset),
+                                  (REAL)(iconTop + glyphOffset), u, ink);
             }
             const float textLeft = (float)(left + Px(best ? 58 : 42)),
                         room = (float)(frame.list.right - Px(12)) - textLeft;
@@ -27037,8 +29718,9 @@ static void T81W15Paint(Graphics& g,
             else
                 T81Win10Logo(g, (REAL)(r.left + Px(12)), (REAL)glyphTop, u,
                              accent);
+            const int textY = (r.top + r.bottom) / 2 + Px(5);
             T81W10Text(g, i ? L"Web" : mine, (float)(r.left + Px(42)),
-                       (float)((r.top + r.bottom) / 2 + Px(5)), 15 * u, 0, ink,
+                       (float)textY, 15 * u, 0, ink,
                        -1, (float)(r.right - r.left - Px(50)));
         }
     }
@@ -28376,7 +31058,139 @@ static void T81W10NetTick() {
     if (waiting || n.ticks == 2 || n.ticks == 4 || n.ticks % 3 == 0)
         T81W10NetRequest(kW10NetRead, n.ticks % 12 == 0);
 }
+// Technical Preview search panel: the existing app index and keyboard input,
+// with a separate white Windows 8.1-inspired presentation (no web trends).
+// Flat Metro thumb and track, adapted to the light Technical Preview pane.
+// The position is in whole rows, so text and asynchronously drawn icons are
+// never clipped independently of each other.
+static bool T81TpScrollGeometry(const RECT& client, size_t count, RECT* track, RECT* thumb, int* maxScroll) {
+    int boxTop=0, top=0, bottom=0; T81W10SearchFrame(client,&boxTop,&top,&bottom);
+    const int row = std::max(1,Px(42));
+    const int view = std::max(0, bottom - (top + Px(40)));
+    const int visible = std::max(1, view / row);
+    const int maxRows = std::max(0, (int)count-visible);
+    *maxScroll = maxRows;
+    *track = RECT{client.right-Px(15),top+Px(40),client.right-Px(5),bottom};
+    *thumb = *track;
+    if (!maxRows || view <= 0) return false;
+    const int height = std::max(Px(22), MulDiv(view,visible,(int)count));
+    const int travel = std::max(0,view-height);
+    thumb->top = track->top + MulDiv(travel,std::clamp(gW10Fly.recentScroll,0,maxRows),maxRows);
+    thumb->bottom = std::min(track->bottom, thumb->top+height);
+    return true;
+}
+static HICON T81TpRecentIcon(const T81W10App& entry) {
+    for (auto& app : gW10Apps) {
+        if (app.shell == entry.shell && CompareStringOrdinal(app.target.c_str(),-1,entry.target.c_str(),-1,TRUE)==CSTR_EQUAL)
+            return T81W10AppIcon(app);
+    }
+    T81W10App copy = entry; copy.icon=nullptr; copy.iconTried=false; copy.recentIconOnly=true;
+    gW10Apps.push_back(std::move(copy));
+    return T81W10AppIcon(gW10Apps.back());
+}
+static void T81TpPaintSearch(Graphics& g, const RECT& client,
+                             std::vector<T81W10IconDraw>* icons) {
+    const T81W10Fly& f = gW10Fly;
+    const float u = Dpi() / 96.0f;
+    const Color ink(255, 55, 55, 55), soft(255, 105, 105, 105);
+    int boxTop=0, top=0, bottom=0;
+    T81W10SearchFrame(client, &boxTop, &top, &bottom);
+    auto saved = g.Save();
+    g.SetClip(Rect(0, top, client.right, std::max(0, bottom-top)));
+    if (T81W10Query().empty()) {
+        T81W10Text(g, Tr(L"Aperti di recente", L"Recently opened"),
+                   (float)Px(10), (float)(top + Px(28)), 19*u, 0, soft);
+        const auto recent = T81TpRecent();
+        RECT track{}, thumb{}; int maxScroll=0;
+        const bool scrolling = T81TpScrollGeometry(client, recent.size(), &track, &thumb, &maxScroll);
+        int first = std::clamp(f.recentScroll, 0, maxScroll);
+        for (size_t i = (size_t)first; i < recent.size(); ++i) {
+            int y = top + Px(40) + ((int)i-first) * Px(42);
+            if (y + Px(40) > bottom) break;
+            if (f.hot == kW10PartRecent + (int)i || f.recentSelected == (int)i) {
+                SolidBrush highlight(Color(255, 238, 238, 238));
+                g.FillRectangle(&highlight, Px(5), y, std::max(0, (int)client.right-Px(scrolling ? 23 : 10)), Px(40));
+            }
+            HICON icon = T81TpRecentIcon(recent[i]);
+            if (!icon) icon = LoadIconW(nullptr, IDI_APPLICATION);
+            if (icon) icons->push_back({icon,Px(10),y+Px(4),Px(32)});
+            T81W10Text(g, recent[i].name.c_str(), (float)Px(47), (float)(y+Px(26)),
+                       14*u, 0, ink, -1, (float)std::max(1,(int)client.right-Px(scrolling ? 70 : 58)));
+        }
+        if (scrolling) {
+            SolidBrush rail(Color(255,239,239,239)), grip(Color(255,160,160,160));
+            g.FillRectangle(&rail, (int)track.left,(int)track.top,(int)(track.right-track.left),(int)(track.bottom-track.top));
+            g.FillRectangle(&grip, thumb.left+std::max(1,Px(1)),thumb.top,
+                            std::max(1,(int)(thumb.right-thumb.left)-2*std::max(1,Px(1))),thumb.bottom-thumb.top);
+        }
+    } else if (f.found.empty()) {
+        T81W10Text(g, (gTpFilesThread || gTpAppsThread) ? Tr(L"Ricerca in corso…", L"Searching…") : Tr(L"Nessun risultato", L"No results"),
+                   (float)Px(10), (float)(top + Px(28)), 14*u, 0, soft);
+    } else {
+        for (size_t i=0; i<f.found.size(); ++i) {
+            RECT row = T81W10ResultRow(client, (int)i);
+            if (row.bottom > bottom) break;
+            if ((int)i == f.selected || f.hot == kW10PartRow + (int)i) {
+                SolidBrush select((int)i == f.selected ? Color(255, 225, 225, 225)
+                                                       : Color(255, 238, 238, 238));
+                g.FillRectangle(&select, (int)row.left, (int)row.top,
+                                (int)(row.right-row.left), (int)(row.bottom-row.top));
+            }
+            T81W10App& app = gW10Apps[f.found[i]];
+            HICON icon = T81W10AppIcon(app);
+            if (icon) icons->push_back({icon, Px(10), (int)row.top+Px(4), Px(32)});
+            T81W10Text(g, app.name.c_str(), (float)Px(47), (float)(row.top+Px(26)),
+                       14*u, 0, ink, -1, (float)(client.right-Px(58)));
+            // The 9841 reference separates the best match from the rest.
+            if (i == 0 && row.bottom + Px(2) < bottom) {
+                SolidBrush rule(Color(255, 200, 200, 200));
+                g.FillRectangle(&rule, Px(9), (int)row.bottom + Px(1),
+                                std::max(0, (int)client.right - Px(18)),
+                                std::max(1, Px(1)));
+            }
+        }
+    }
+    g.Restore(saved);
+    const int left=Px(9), right=client.right-Px(9), y=boxTop+Px(6), height=Px(27);
+    if (right <= left || height <= 0) return;
+    // Filled pixel-aligned edges stay crisp at fractional DPI; smoothing
+    // remains available to the magnifier and the anti-aliased text.
+    const int edge = std::max(1, Px(1));
+    SolidBrush white(Color(255, 255, 255, 255));
+    SolidBrush border(Color(255, 105, 105, 105));
+    g.FillRectangle(&border, left, y, right-left, height);
+    if (right-left > 2*edge && height > 2*edge)
+        g.FillRectangle(&white, left+edge, y+edge, right-left-2*edge,
+                        height-2*edge);
+    const int textLeft = left + Px(7);
+    const int textRight = std::max(textLeft, right - Px(28));
+    float end = (float)textLeft;
+    auto clip = g.Save();
+    g.SetClip(Rect(textLeft, y+edge, std::max(0, textRight-textLeft),
+                   std::max(0, height-2*edge)), CombineModeIntersect);
+    if (f.queryAllSelected && !f.query.empty()) {
+        SolidBrush selection(T81W10Accent(3));
+        const float measured = T81W10Text(g, f.query.c_str(), 0, 0, 14*u, 0,
+                                          ink, -1, 0, false);
+        const int width = std::min(textRight-textLeft, std::max(1, (int)std::ceil(measured)));
+        g.FillRectangle(&selection, textLeft, y+Px(4), width, height-Px(8));
+    }
+    if (!f.query.empty())
+        end += T81W10Text(g, f.query.c_str(), end, (float)(y+Px(19)), 14*u,
+                          0, f.queryAllSelected ? Color(255,255,255,255) : ink, -1, (float)std::max(1,textRight-textLeft));
+    if (f.caret && !f.queryAllSelected) {
+        SolidBrush caret(ink);
+        const int caretX = std::min((int)std::lround(end),
+                                    std::max(textLeft, textRight-edge));
+        g.FillRectangle(&caret, caretX, y+Px(5), edge, Px(16));
+    }
+    g.Restore(clip);
+    T81Win10Magnifier(g, (REAL)(right-Px(21)), (REAL)(y+Px(6)), u, ink);
+}
+
 static Color T81W10BaseColor() {
+    if (gW10Fly.kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load()))
+        return Color(255, 255, 255, 255);
     if (gW10Fly.kind == kW10FlySearch && T81W15On())
         return T81W10Query().empty() ? Color(255, 31, 31, 31)
                                      : Color(255, 255, 255, 255);
@@ -28417,7 +31231,9 @@ static void T81W10PaintContent(HDC dc, const RECT& client) {
                 break;
             case kW10FlySearch:
                 search = true;
-                if (T81W15On())
+                if (T81IsTechPreview(taskbarSkin.load()))
+                    T81TpPaintSearch(g, client, &icons);
+                else if (T81W15On())
                     T81W15Paint(g, client, &icons);
                 else if (T81W22On())
                     T81W22Paint(g, client, &icons);
@@ -28462,6 +31278,20 @@ static void T81W10PaintContent(HDC dc, const RECT& client) {
                         : lightPane ? Color(255, 171, 171, 171)
                                     : Color(255, 70, 70, 70));
         const int one = std::max(1, Px(1)), w = client.right, h = client.bottom;
+        if (search && T81IsTechPreview(taskbarSkin.load())) {
+            // Full, square outer frame and a fine inner light edge, matching
+            // the Technical Preview panel rather than the flat 10 flyout.
+            SolidBrush dark(Color(255, 35, 35, 35));
+            SolidBrush light(Color(255, 225, 225, 225));
+            if (w > 2*one && h > 2*one) {
+                g.FillRectangle(&dark, 0, 0, w, one);
+                g.FillRectangle(&dark, 0, h-one, w, one);
+                g.FillRectangle(&dark, 0, 0, one, h);
+                g.FillRectangle(&dark, w-one, 0, one, h);
+                g.FillRectangle(&light, one, one, w-2*one, one);
+            }
+            return;
+        }
         const bool vertical = s->verticalActive, left = s->verticalSide == 1,
                    above = !vertical && s->nativeEdge == ABE_TOP;
         if (vertical || !above)
@@ -28534,9 +31364,24 @@ static int T81W10Hit(HWND hwnd, POINT p) {
                 return T81W22Hit(c, p);
             int boxTop = 0, top = 0, bottom = 0;
             T81W10SearchFrame(c, &boxTop, &top, &bottom);
-            if (p.y < top || p.y >= bottom || T81W10Query().empty())
+            if (p.y < top || p.y >= bottom) break;
+            if (T81W10Query().empty()) {
+                if (T81IsTechPreview(taskbarSkin.load())) {
+                    const auto recent = T81TpRecent();
+                    RECT track{}, thumb{}; int maxScroll=0;
+                    bool scroll = T81TpScrollGeometry(c,recent.size(),&track,&thumb,&maxScroll);
+                    if (scroll && PtInRect(&track,p)) return kW10PartTpScroll;
+                    const int first = std::clamp(f.recentScroll,0,maxScroll);
+                    for (size_t i=(size_t)first; i<recent.size(); ++i) {
+                        LONG y = top+Px(40)+((LONG)i-first)*Px(42);
+                        RECT row{Px(5),y,c.right-Px(scroll ? 23 : 5),y+Px(40)};
+                        if (row.bottom <= bottom && PtInRect(&row,p)) return kW10PartRecent+(int)i;
+                    }
+                }
                 break;
+            }
             if (f.found.empty()) {
+                if (T81IsTechPreview(taskbarSkin.load())) break;
                 RECT row = T81W10WindowsRow(c);
                 return PtInRect(&row, p) ? kW10PartWindows : 0;
             }
@@ -28613,6 +31458,15 @@ static void T81W10Click(int part) {
                 T81W22Click(part);
                 break;
             }
+            if (T81IsTechPreview(taskbarSkin.load()) && part >= kW10PartRecent &&
+                part < kW10PartRecent + 15 && T81W10Query().empty()) {
+                const auto recent = T81TpRecent();
+                const size_t i = (size_t)(part - kW10PartRecent);
+                if (i < recent.size()) {
+                    T81TpLaunchApp(recent[i]);
+                }
+                break;
+            }
             if (part == kW10PartWindows) {
                 T81Win10CloseFlyout();
                 SendWin('S');
@@ -28641,6 +31495,8 @@ static void T81W10DragTo(int x) {
 }
 static void T81W10Typed() {
     T81W10Fly& f = gW10Fly;
+    if (T81IsTechPreview(taskbarSkin.load()) && !T81W10Query().empty())
+        T81TpStartFileCatalog(f.hwnd);
     if (T81W22On())
         T81W22Find();
     else
@@ -28699,15 +31555,102 @@ static bool T81W10Key(WPARAM key) {
             break;
         }
         case kW10FlySearch:
+            if (GetKeyState(VK_CONTROL) & 0x8000) {
+                if (key == 'A') {
+                    f.queryAllSelected = !f.query.empty();
+                    T81W10Repaint();
+                    return true;
+                }
+                if (key == 'C' || key == 'X') {
+                    if (f.queryAllSelected && !f.query.empty() && OpenClipboard(f.hwnd)) {
+                        size_t bytes = (f.query.size() + 1) * sizeof(wchar_t);
+                        HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+                        if (mem) {
+                            void* ptr = GlobalLock(mem);
+                            if (ptr) {
+                                memcpy(ptr, f.query.c_str(), bytes);
+                                GlobalUnlock(mem);
+                                if (EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, mem)) {
+                                    mem = nullptr;
+                                    if (key == 'X') {
+                                        f.queryUndo = f.query;
+                                        f.query.clear();
+                                        f.queryAllSelected = false;
+                                        T81W10Typed();
+                                    }
+                                }
+                            }
+                            if (mem) GlobalFree(mem);
+                        }
+                        CloseClipboard();
+                    }
+                    return true;
+                }
+                if (key == 'V') {
+                    if (OpenClipboard(f.hwnd)) {
+                        HANDLE data = GetClipboardData(CF_UNICODETEXT);
+                        const wchar_t* text = data ? (const wchar_t*)GlobalLock(data) : nullptr;
+                        if (text) {
+                            f.queryUndo = f.query;
+                            if (f.queryAllSelected) f.query.clear();
+                            f.queryAllSelected = false;
+                            size_t limit = GlobalSize(data) / sizeof(wchar_t);
+                            for (size_t i = 0; i < limit && text[i] && f.query.size() < 64; ++i)
+                                if (text[i] >= 32 && text[i] != 127) f.query.push_back(text[i]);
+                            GlobalUnlock(data);
+                            T81W10Typed();
+                        }
+                        CloseClipboard();
+                    }
+                    return true;
+                }
+                if (key == 'Z') {
+                    f.query.swap(f.queryUndo);
+                    f.queryAllSelected = false;
+                    T81W10Typed();
+                    return true;
+                }
+            }
+            if (key == VK_BACK && (GetKeyState(VK_CONTROL) & 0x8000)) {
+                f.queryUndo = f.query;
+                if (f.queryAllSelected) f.query.clear();
+                else {
+                    while (!f.query.empty() && iswspace(f.query.back())) f.query.pop_back();
+                    while (!f.query.empty() && !iswspace(f.query.back())) f.query.pop_back();
+                }
+                f.queryAllSelected = false;
+                T81W10Typed();
+                return true;
+            }
             if (T81W22On()) {
                 if (T81W22Key(key))
                     return true;
                 if (key == VK_DELETE) {
+                    f.queryUndo = f.query;
                     f.query.clear();
+                    f.queryAllSelected = false;
                     T81W10Typed();
                     return true;
                 }
                 break;
+            }
+            if (T81IsTechPreview(taskbarSkin.load()) && T81W10Query().empty()) {
+                auto recent = T81TpRecent();
+                if ((key == VK_DOWN || key == VK_UP) && !recent.empty()) {
+                    int count=(int)recent.size();
+                    f.recentSelected = f.recentSelected < 0 ? (key == VK_UP ? count-1 : 0) :
+                        (f.recentSelected + (key == VK_UP ? count-1 : 1)) % count;
+                    RECT c=T81W10Client(), track{},thumb{}; int maximum=0;
+                    T81TpScrollGeometry(c,recent.size(),&track,&thumb,&maximum);
+                    int visible=std::max(1,count-maximum);
+                    if (f.recentSelected < f.recentScroll) f.recentScroll=f.recentSelected;
+                    if (f.recentSelected >= f.recentScroll+visible) f.recentScroll=f.recentSelected-visible+1;
+                    f.recentScroll=std::clamp(f.recentScroll,0,maximum);
+                    T81W10Invalidate(); return true;
+                }
+                if (key == VK_RETURN && f.recentSelected >= 0 && (size_t)f.recentSelected < recent.size()) {
+                    T81TpLaunchApp(recent[f.recentSelected]); return true;
+                }
             }
             if (key == VK_DOWN || key == VK_UP) {
                 const int count = (int)f.found.size();
@@ -28721,12 +31664,15 @@ static bool T81W10Key(WPARAM key) {
                 if (!f.found.empty())
                     T81W10Launch(f.found[std::clamp(f.selected, 0,
                                                     (int)f.found.size() - 1)]);
-                else if (!T81W10Query().empty())
+                else if (!T81W10Query().empty() &&
+                         !T81IsTechPreview(taskbarSkin.load()))
                     T81W10Click(kW10PartWindows);
                 return true;
             }
             if (key == VK_DELETE) {
+                f.queryUndo = f.query;
                 f.query.clear();
+                f.queryAllSelected = false;
                 T81W10Typed();
                 return true;
             }
@@ -28738,6 +31684,13 @@ static void T81W10HidePointerWhileTyping();
 static void T81W10Char(wchar_t ch) {
     T81W10Fly& f = gW10Fly;
     T81W10HidePointerWhileTyping();
+    if (ch != 8 && (ch < 32 || ch == 127)) return;
+    f.queryUndo = f.query;
+    if (f.queryAllSelected) {
+        f.query.clear();
+        f.queryAllSelected = false;
+        if (ch == 8) { T81W10Typed(); return; }
+    }
     if (ch == 8) {
         if (f.query.empty())
             return;
@@ -28759,6 +31712,9 @@ static void T81W10FinishClose() {
     const bool search = f.kind == kW10FlySearch;
     f.kind = kW10FlyNone;
     f.drag = false;
+    f.recentDragging = false;
+    f.recentScroll = 0;
+    f.recentSelected = -1;
     f.hot = f.down = 0;
     f.anim = 0;
     gW10Shown = RECT{};
@@ -28775,6 +31731,8 @@ static void T81W10FinishClose() {
     }
     if (search) {
         f.query.clear();
+        f.queryUndo.clear();
+        f.queryAllSelected = false;
         f.found.clear();
         gW22Res.clear();
         T81W22FreeBig();
@@ -28782,6 +31740,246 @@ static void T81W10FinishClose() {
     if (s && s->bar)
         InvalidateRect(s->bar, nullptr, FALSE);
 }
+// Adapted from Windows 8.1 Start Screen Recreation (babamohammed,
+// GPL-3.0-or-later), UserMenu: white square panel, accent hover, measured
+// Segoe UI text, monitor work-area placement and a local message loop.
+// The taskbar has a different window/lifecycle and app model, so its glue and
+// result dispatch are not a verbatim copy of that mod's full menu engine.
+struct T81TpMenuEntry { std::wstring text; int cmd; };
+static HWND gTpMenu = nullptr;
+static bool gTpMenuActive = false;
+static int gTpMenuHover = -1, gTpMenuResult = 0;
+static std::vector<T81TpMenuEntry> gTpMenuEntries;
+static int T81TpMenuRow() { return Px(36); }
+static int T81TpMenuHit(int x, int y) {
+    if (!gTpMenu) return -1;
+    RECT rc{}; GetClientRect(gTpMenu, &rc);
+    if (x < 1 || x >= rc.right - 1 || y < Px(4)) return -1;
+    int i = (y - Px(4)) / T81TpMenuRow();
+    return i >= 0 && (size_t)i < gTpMenuEntries.size() ? i : -1;
+}
+static void T81TpMenuPaint(HWND h) {
+    ScopedPaintDC paint(h); HDC dc = paint.dc; if (!dc) return;
+    RECT rc{}; GetClientRect(h, &rc);
+    HBRUSH bg = CreateSolidBrush(RGB(255, 255, 255)); FillRect(dc, &rc, bg); DeleteObject(bg);
+    // Same menu frame as the 8.1 menu in Windows 10 Start Menu Recreation.
+    HPEN border = CreatePen(PS_SOLID, 1, RGB(0,0,0));
+    HGDIOBJ oldPen = SelectObject(dc, border), oldBrush = SelectObject(dc, GetStockObject(NULL_BRUSH));
+    Rectangle(dc, rc.left, rc.top, rc.right, rc.bottom);
+    SelectObject(dc, oldBrush); SelectObject(dc, oldPen); DeleteObject(border);
+    std::unique_ptr<std::remove_pointer<HFONT>::type, DeleteFontHandle> font(
+        CreateFontW(-Px(15), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0,
+                    DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI Semibold"));
+    ScopedSelection fontSelection(dc, font.get());
+    SetBkMode(dc, TRANSPARENT);
+    const Color a = T81W10Accent(3);
+    for (size_t i = 0; i < gTpMenuEntries.size(); ++i) {
+        RECT r{1, Px(4) + (LONG)i * T81TpMenuRow(), rc.right - 1,
+               Px(4) + (LONG)(i+1) * T81TpMenuRow()};
+        const bool hover = (int)i == gTpMenuHover;
+        if (hover) { HBRUSH brush = CreateSolidBrush(RGB(a.GetR(),a.GetG(),a.GetB()));
+                     FillRect(dc, &r, brush); DeleteObject(brush); }
+        SetTextColor(dc, hover ? RGB(255,255,255) : RGB(32,32,32));
+        r.left += Px(14); r.right -= Px(14);
+        DrawTextW(dc, gTpMenuEntries[i].text.c_str(), -1, &r,
+                  DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+    }
+}
+static LRESULT CALLBACK T81TpMenuProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    try {
+    switch (msg) {
+    case WM_PAINT: T81TpMenuPaint(h); return 0;
+    case WM_ERASEBKGND: return 1;
+    case WM_MOUSEMOVE: {
+        int i = T81TpMenuHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+        if (i != gTpMenuHover) { gTpMenuHover = i; InvalidateRect(h,nullptr,FALSE); }
+        return 0;
+    }
+    case WM_LBUTTONDOWN: {
+        int i = T81TpMenuHit(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+        if (i >= 0) gTpMenuResult = gTpMenuEntries[i].cmd;
+        DestroyWindow(h); return 0;
+    }
+    case WM_RBUTTONDOWN: DestroyWindow(h); return 0;
+    case WM_KEYDOWN:
+        if (wp == VK_ESCAPE || wp == VK_APPS) DestroyWindow(h);
+        else if (wp == VK_DOWN || wp == VK_UP || wp == VK_HOME || wp == VK_END) {
+            int n = (int)gTpMenuEntries.size();
+            if (n) {
+                if (wp == VK_HOME) gTpMenuHover = 0;
+                else if (wp == VK_END) gTpMenuHover = n-1;
+                else if (gTpMenuHover < 0) gTpMenuHover = wp == VK_UP ? n-1 : 0;
+                else gTpMenuHover = (gTpMenuHover + (wp == VK_UP ? n-1 : 1)) % n;
+                InvalidateRect(h,nullptr,FALSE);
+            }
+        } else if ((wp == VK_RETURN || wp == VK_SPACE) && gTpMenuHover >= 0) {
+            gTpMenuResult = gTpMenuEntries[gTpMenuHover].cmd; DestroyWindow(h);
+        }
+        return 0;
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE && (HWND)lp != h) DestroyWindow(h);
+        return 0;
+    case WM_CLOSE: DestroyWindow(h); return 0;
+    case WM_DESTROY: if (gTpMenu == h) gTpMenu = nullptr; return 0;
+    }
+    return DefWindowProcW(h,msg,wp,lp);
+    } catch (...) {
+        Wh_Log(L"[T81-RECOVERY] search menu callback C++ exception");
+        if (msg != WM_DESTROY && IsWindow(h)) DestroyWindow(h);
+        if (gTpMenu == h) gTpMenu = nullptr;
+        return 0;
+    }
+}
+// Directly copied from Start Screen Recreation's PlaceUserMenu.
+static void PlaceUserMenu(int& x, int& y, int w, int hgt) {
+    POINT pt = { x, y };
+    RECT work = { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(mi) };
+    if (mon && GetMonitorInfoW(mon, &mi)) work = mi.rcWork;
+    if (x + w > work.right) x -= w;
+    if (y + hgt > work.bottom) y -= hgt;
+    x = std::max((int)work.left, std::min(x, (int)work.right - w));
+    y = std::max((int)work.top, std::min(y, (int)work.bottom - hgt));
+}
+static std::wstring T81TpFilePath(const T81W10App& app) {
+    if (!app.shell) return app.target;
+    if (!app.shortcut.empty()) return app.shortcut;
+    // Start Menu Recreation identifies Explorer by its stable app identity.
+    // Do not guess arbitrary applications solely from their localized name.
+    if (!_wcsicmp(app.target.c_str(), L"Microsoft.Windows.Explorer") ||
+        !_wcsicmp(app.target.c_str(), L"Microsoft.Windows.Explorer!App")) {
+        wchar_t win[MAX_PATH]{};
+        if (GetWindowsDirectoryW(win, MAX_PATH)) return std::wstring(win) + L"\\explorer.exe";
+    }
+    // The Start Screen fallback also recognizes the localized Control Panel
+    // display name supplied by the Shell, rather than a fixed English label.
+    IShellItem* control = nullptr;
+    if (SUCCEEDED(SHCreateItemFromParsingName(
+            L"shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}", nullptr,
+            IID_PPV_ARGS(&control))) && control) {
+        PWSTR name = nullptr; bool match = false;
+        if (SUCCEEDED(control->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) && name)
+            match = CompareStringOrdinal(app.name.c_str(), -1, name, -1, TRUE) == CSTR_EQUAL;
+        CoTaskMemFree(name); control->Release();
+        if (match) { wchar_t sys[MAX_PATH]{};
+            if (GetSystemDirectoryW(sys, MAX_PATH)) return std::wstring(sys) + L"\\control.exe"; }
+    }
+    // Recent entries only persist shell identity; restore its shortcut if the
+    // current catalog contains that exact identity.
+    for (const auto& indexed : gW10Apps)
+        if (indexed.shell && !indexed.shortcut.empty() &&
+            CompareStringOrdinal(indexed.target.c_str(), -1, app.target.c_str(), -1, TRUE) == CSTR_EQUAL)
+            return indexed.shortcut;
+    IShellItem2* item = nullptr; std::wstring path;
+    if (app.target.find(L"26EE0668-A00A-44D7-9371-BEB064C98683") != std::wstring::npos ||
+        app.target.find(L"21EC2020-3AEA-1069-A2DD-08002B30309D") != std::wstring::npos) {
+        wchar_t sys[MAX_PATH]{};
+        if (GetSystemDirectoryW(sys, MAX_PATH)) return std::wstring(sys) + L"\\control.exe";
+    }
+    if (SUCCEEDED(SHCreateItemFromParsingName((L"shell:AppsFolder\\" + app.target).c_str(),
+                                              nullptr, IID_PPV_ARGS(&item))) && item) {
+        static const PROPERTYKEY key = {{0xb9b4b3fc,0x2b51,0x4a42,
+                            {0xb5,0xd8,0x32,0x41,0x46,0xaf,0xcf,0x25}},2};
+        PWSTR value = nullptr;
+        if (SUCCEEDED(item->GetString(key, &value)) && value) path = value;
+        CoTaskMemFree(value); item->Release();
+    }
+    return path;
+}
+// Adapted from Start Screen Recreation, ShortcutCommand: preserve .lnk args.
+static bool T81TpShortcutCommand(const std::wstring& file, std::wstring* exe, std::wstring* args) {
+    if (file.size() < 4 || _wcsicmp(file.c_str()+file.size()-4, L".lnk")) return false;
+    IShellLinkW* link = nullptr; IPersistFile* persist = nullptr; bool ok = false;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))) && link) {
+        if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&persist))) && persist) {
+            if (SUCCEEDED(persist->Load(file.c_str(), STGM_READ))) {
+                wchar_t path[MAX_PATH]{}, param[2048]{}; WIN32_FIND_DATAW data{};
+                if (SUCCEEDED(link->GetPath(path, MAX_PATH, &data, 0)) && *path) {
+                    link->GetArguments(param, 2048); *exe = path; *args = param; ok = true;
+                }
+            }
+            persist->Release();
+        }
+        link->Release();
+    }
+    return ok;
+}
+static void T81TpShowResultMenu(HWND owner, POINT point, const T81W10App& entry) {
+    if (gTpMenuActive) return;
+    try {
+    const T81W10App app = entry; // the message loop can re-sort the catalog
+    const std::wstring file = T81TpFilePath(app);
+    const bool fileish = !file.empty() && GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES;
+    gTpMenuEntries.clear();
+    gTpMenuEntries.push_back({Tr(L"Apri", L"Open"), 1});
+    if (fileish) {
+        gTpMenuEntries.push_back({Tr(L"Apri percorso file", L"Open file location"), 2});
+        gTpMenuEntries.push_back({Tr(L"Esegui come amministratore", L"Run as administrator"), 3});
+    }
+    HINSTANCE inst = GetModuleHandleW(nullptr);
+    WNDCLASSW wc{}; wc.style = CS_DROPSHADOW; wc.lpfnWndProc = T81TpMenuProc;
+    wc.hInstance = inst; wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = L"WH_Taskbar81MetroResultMenu";
+    if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
+    int width = Px(180);
+    {
+        ScopedWindowDC windowDC(owner);
+        HDC dc = windowDC.dc;
+        std::unique_ptr<std::remove_pointer<HFONT>::type, DeleteFontHandle> font(
+            CreateFontW(-Px(15),0,0,0,FW_SEMIBOLD,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI Semibold"));
+        ScopedSelection selected(dc, font.get());
+        if (dc) for (const auto& e : gTpMenuEntries) { RECT measure{};
+            if (DrawTextW(dc, e.text.c_str(), -1, &measure,
+                          DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX))
+                width = std::max(width, (int)(measure.right-measure.left) + Px(48));
+        }
+    }
+    width = std::min(width, Px(360));
+    int height = Px(8) + (int)gTpMenuEntries.size()*T81TpMenuRow();
+    ClientToScreen(owner,&point); int x=point.x,y=point.y; PlaceUserMenu(x,y,width,height);
+    gTpMenuActive = true; gTpMenuResult = 0; gTpMenuHover = -1;
+    gTpMenu = CreateWindowExW(WS_EX_TOPMOST|WS_EX_TOOLWINDOW, wc.lpszClassName, L"",
+                              WS_POPUP,x,y,width,height,owner,nullptr,inst,nullptr);
+    if (gTpMenu) {
+        ShowWindow(gTpMenu,SW_SHOW); SetForegroundWindow(gTpMenu); SetFocus(gTpMenu);
+        SetCapture(gTpMenu);
+        MSG msg{}; while (gTpMenu) {
+            BOOL ret=GetMessageW(&msg,nullptr,0,0);
+            if (ret <= 0) { if (ret == 0) PostQuitMessage((int)msg.wParam); break; }
+            TranslateMessage(&msg); DispatchMessageW(&msg);
+        }
+        if (gTpMenu) DestroyWindow(gTpMenu);
+        if (GetCapture()) ReleaseCapture();
+    }
+    const int cmd = gTpMenuResult; gTpMenuActive = false;
+    if (cmd == 1) T81TpLaunchApp(app);
+    else if (cmd == 2 && fileish) {
+        // Same result action as Start Screen Recreation, CM_LOCATION.
+        std::wstring sel = L"/select,\"" + std::wstring(file) + L"\"";
+        ShellExecuteW(owner, L"open", L"explorer.exe", sel.c_str(), NULL, SW_SHOWNORMAL);
+    } else if (cmd == 3 && fileish) {
+        std::wstring exe, args;
+        if (T81TpShortcutCommand(file, &exe, &args)) {
+            T81Win10CloseFlyout();
+            HINSTANCE result = ShellExecuteW(owner, L"runas", exe.c_str(),
+                                             args.empty() ? nullptr : args.c_str(), nullptr, SW_SHOWNORMAL);
+            if ((INT_PTR)result <= 32) Wh_Log(L"[T81-WIN10] runas shortcut failed code=%Id", (INT_PTR)result);
+            else T81TpRemember(app);
+        } else T81TpLaunchApp(app, L"runas", file.c_str());
+    }
+    if (cmd != 1 && cmd != 3 && IsWindow(owner) && IsWindowVisible(owner)) {
+        SetForegroundWindow(owner); SetFocus(owner);
+    }
+    } catch (...) {
+        Wh_Log(L"[T81-RECOVERY] search menu C++ exception");
+        HWND menu = gTpMenu;
+        if (menu && GetCapture() == menu) ReleaseCapture();
+        if (menu && IsWindow(menu)) DestroyWindow(menu);
+        gTpMenu = nullptr; gTpMenuActive = false; gTpMenuResult = 0;
+    }
+}
+
 static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                                       UINT message,
                                       WPARAM wp,
@@ -28795,6 +31993,47 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                 if (BeginPaint(hwnd, &ps))
                     EndPaint(hwnd, &ps);
                 T81W10Render(hwnd);
+                return 0;
+            }
+            case kTpAppsReady: {
+                if (gTpAppsThread) { WaitForSingleObject(gTpAppsThread, INFINITE); CloseHandle(gTpAppsThread); gTpAppsThread = nullptr; }
+                if (wp) { Wh_Log(L"[T81-RECOVERY] app catalog unavailable; existing results retained"); return 0; }
+                f.found.clear();
+                T81W10FreeApps();
+                { std::lock_guard<std::mutex> lock(gTpAppsLock); gW10Apps.swap(gTpAppsPending); }
+                if (gTpFilesComplete) T81TpAppendFileCatalog();
+                gW10AppsAt = GetTickCount64(); if (!gW10AppsAt) gW10AppsAt = 1;
+                if (f.kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load())) { T81W10Find(); T81W10Invalidate(); }
+                return 0;
+            }
+            case kTpIconReady: {
+                std::vector<T81IconReply> replies;
+                { std::lock_guard<std::mutex> lock(gTpIconsLock); replies.swap(gTpIconReplies); }
+                bool changed = false;
+                for (auto& reply : replies) {
+                    if (reply.generation == gTpCatalogGeneration && reply.index < gW10Apps.size()) {
+                        auto& app = gW10Apps[reply.index];
+                        if (app.icon) DestroyIcon(app.icon);
+                        app.icon = reply.icon; reply.icon = nullptr; changed = true;
+                    }
+                    if (reply.icon) DestroyIcon(reply.icon);
+                }
+                if (changed && f.kind == kW10FlySearch && IsWindowVisible(hwnd)) T81W10Invalidate();
+                return 0;
+            }
+            case kTpFilesReady: {
+                if (gTpFilesThread) {
+                    WaitForSingleObject(gTpFilesThread, INFINITE);
+                    CloseHandle(gTpFilesThread); gTpFilesThread = nullptr;
+                }
+                if (wp) { Wh_Log(L"[T81-RECOVERY] file catalog unavailable; retry on next query"); return 0; }
+                { std::lock_guard<std::mutex> guard(gTpFilesLock); gTpFiles.swap(gTpFilesPending); }
+                T81TpAppendFileCatalog();
+                gTpFilesComplete = true;
+                Wh_Log(L"[T81-WIN10] local file catalog: %u entries", (unsigned)gTpFiles.size());
+                if (f.kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load())) {
+                    T81W10Find(); T81W10Invalidate();
+                }
                 return 0;
             }
             case kW10MsgRender:
@@ -28824,6 +32063,16 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                 break;
             case WM_MOUSEMOVE: {
                 POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+                if (f.recentDragging) {
+                    RECT track{}, thumb{}; int maximum=0;
+                    auto recent = T81TpRecent();
+                    if (T81TpScrollGeometry(T81W10Client(),recent.size(),&track,&thumb,&maximum)) {
+                        int travel=(track.bottom-track.top)-(thumb.bottom-thumb.top);
+                        f.recentScroll = travel > 0 ? std::clamp(MulDiv(p.y-f.recentGrab-track.top,maximum,travel),0,maximum) : 0;
+                        T81W10Invalidate();
+                    }
+                    return 0;
+                }
                 if (f.drag) {
                     T81W10DragTo(p.x);
                     return 0;
@@ -28873,12 +32122,32 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                     T81W10Invalidate();
                 }
                 return 0;
+            case WM_RBUTTONUP: {
+                if (f.kind != kW10FlySearch || !T81IsTechPreview(taskbarSkin.load()) || f.anim) break;
+                POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+                const int part = T81W10Hit(hwnd, p);
+                if (part >= kW10PartRecent && part < kW10PartRecent + 15 && T81W10Query().empty()) {
+                    auto recent = T81TpRecent(); size_t i = (size_t)(part-kW10PartRecent);
+                    if (i < recent.size()) T81TpShowResultMenu(hwnd, p, recent[i]);
+                } else if (part >= kW10PartRow && (size_t)(part-kW10PartRow) < f.found.size()) {
+                    int index = f.found[part-kW10PartRow];
+                    if (index >= 0 && (size_t)index < gW10Apps.size())
+                        T81TpShowResultMenu(hwnd, p, gW10Apps[index]);
+                }
+                return 0;
+            }
             case WM_LBUTTONDOWN: {
                 POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
                 f.down = T81W10Hit(hwnd, p);
                 if (!f.down && f.kind == kW10FlySearch)
                     gW15Wide = false;  // a press beside the names of the rail
-                if (f.down == kW10PartSlider) {
+                if (f.down == kW10PartTpScroll && f.kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load())) {
+                    RECT track{}, thumb{}; int maximum=0; auto recent=T81TpRecent();
+                    if (T81TpScrollGeometry(T81W10Client(),recent.size(),&track,&thumb,&maximum)) {
+                        if (PtInRect(&thumb,p)) { f.recentDragging=true; f.recentGrab=p.y-thumb.top; SetCapture(hwnd); }
+                        else { f.recentScroll=std::clamp(f.recentScroll+(p.y<thumb.top?-3:3),0,maximum); f.down=0; }
+                    }
+                } else if (f.down == kW10PartSlider) {
                     f.drag = true;
                     SetCapture(hwnd);
                     T81W10DragTo(p.x);
@@ -28898,7 +32167,10 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                 POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
                 const int down = f.down;
                 f.down = 0;
-                if (gW10Net.thumbDrag) {
+                if (f.recentDragging) {
+                    f.recentDragging = false;
+                    if (GetCapture() == hwnd) ReleaseCapture();
+                } else if (gW10Net.thumbDrag) {
                     gW10Net.thumbDrag = false;
                     if (GetCapture() == hwnd)
                         ReleaseCapture();
@@ -28914,7 +32186,8 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                 return 0;
             }
             case WM_CAPTURECHANGED:
-                if ((f.drag || gW10Net.thumbDrag) && (HWND)lp != hwnd) {
+                if ((f.drag || f.recentDragging || gW10Net.thumbDrag) && (HWND)lp != hwnd) {
+                    f.recentDragging = false;
                     f.drag = false;
                     gW10Net.thumbDrag = false;
                     T81W10Invalidate();
@@ -28922,7 +32195,13 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                 return 0;
             case WM_MOUSEWHEEL: {
                 const int delta = GET_WHEEL_DELTA_WPARAM(wp);
-                if (f.kind == kW10FlyNetwork && delta) {
+                if (f.kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load()) && T81W10Query().empty() && delta) {
+                    RECT track{},thumb{}; int maximum=0; auto recent=T81TpRecent();
+                    if (T81TpScrollGeometry(T81W10Client(),recent.size(),&track,&thumb,&maximum)) {
+                        f.recentScroll = std::clamp(f.recentScroll-(delta > 0 ? 3 : -3),0,maximum);
+                        f.hot=0; T81W10Invalidate();
+                    }
+                } else if (f.kind == kW10FlyNetwork && delta) {
                     // Two rows for a notch of the wheel.
                     T81W10NetScrollBy(-MulDiv(delta, Px(132), WHEEL_DELTA));
                 } else if (f.kind == kW10FlyClock && delta) {
@@ -28959,7 +32238,7 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                     // bar deals with its own presses.
                     POINT p{};
                     RECT own{}, bar{};
-                    if (f.anim == 2)
+                    if (f.anim == 2 || gTpMenuActive)
                         return 0;
                     const bool pressed = ((GetAsyncKeyState(VK_LBUTTON) |
                                            GetAsyncKeyState(VK_RBUTTON) |
@@ -28977,6 +32256,11 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                                  PtInRect(&bar, p))) {
                         T81Win10CloseFlyout();
                     }
+                } else if (wp == 4) {
+                    KillTimer(hwnd, 4);
+                    if (f.kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load())) {
+                        T81W10LoadApps(); T81W10Find(); T81W10Invalidate();
+                    }
                 } else if (wp == 2 && f.kind == kW10FlySearch) {
                     f.caret = !f.caret;
                     if (f.ownBox)
@@ -28987,7 +32271,7 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
                 return 0;
             case WM_ACTIVATE:
                 if (LOWORD(wp) == WA_INACTIVE && f.kind != kW10FlyNone &&
-                    f.anim != 2) {
+                    f.anim != 2 && !gTpMenuActive) {
                     // A press on the bar or on the hidden-icons panel closes
                     // the flyout here; the release that follows must not open
                     // it again.
@@ -29018,6 +32302,11 @@ static LRESULT CALLBACK T81W10FlyProc(HWND hwnd,
         }
     } catch (...) {
         Wh_Log(L"[T81-RECOVERY] Windows 10 flyout C++ exception");
+        if (f.kind == kW10FlySearch) {
+            f.found.clear();
+            f.selected = 0;
+            T81W10Invalidate();
+        }
     }
     return DefWindowProcW(hwnd, message, wp, lp);
 }
@@ -29025,7 +32314,8 @@ static void T81Win10CloseFlyout(bool animate) {
     T81W10Fly& f = gW10Fly;
     if (f.anim)
         return;  // already on its way
-    if (animate && f.hwnd && f.kind != kW10FlyNone && IsWindowVisible(f.hwnd)) {
+    if (animate && f.hwnd && f.kind != kW10FlyNone && IsWindowVisible(f.hwnd) &&
+        !(f.kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load()))) {
         f.drag = false;
         f.hot = f.down = 0;
         if (GetCapture() == f.hwnd)
@@ -29036,7 +32326,13 @@ static void T81Win10CloseFlyout(bool animate) {
 }
 static void T81Win10DestroyFlyout() {
     T81W10Fly& f = gW10Fly;
+    if (gTpMenu && IsWindow(gTpMenu)) DestroyWindow(gTpMenu);
+    gTpMenu = nullptr; gTpMenuActive = false;
+    UnregisterClassW(L"WH_Taskbar81MetroResultMenu", GetModuleHandleW(nullptr));
     T81Win10CloseFlyout(false);
+    T81TpStopFileCatalog();
+    T81TpStopApps();
+    T81TpStopIcons();
     T81W10NetStop();
     if (s && s->bar)
         KillTimer(s->bar, kW10NetOpenTimer);
@@ -29232,7 +32528,8 @@ static bool T81W10PlaceFlyout(int kind, RECT* place) {
         if (vertical)
             y = f.anchor.top;
         else
-            x = T81W22On() ? (int)m.left : (int)f.anchor.left;
+            x = (T81W22On() || T81IsTechPreview(taskbarSkin.load()))
+                    ? (int)m.left : (int)f.anchor.left;
     } else if (kind == kW10FlyLanguage) {
         if (vertical)
             y = (f.anchor.top + f.anchor.bottom - h) / 2;
@@ -29250,7 +32547,8 @@ static bool T81W10PlaceFlyout(int kind, RECT* place) {
 }
 static void T81Win10ToggleFlyout(int kind) {
     T81W10Fly& f = gW10Fly;
-    if (!s || !s->bar || kind == kW10FlyNone)
+    if (!s || !s->bar || kind == kW10FlyNone ||
+        (kind == kW10FlySearch && !T81SkinHasSearch(taskbarSkin.load())))
         return;
     const ULONGLONG began = GetTickCount64();
     // The press that closed this flyout a moment ago: its release must not
@@ -29269,6 +32567,8 @@ static void T81Win10ToggleFlyout(int kind) {
         // Another flyout: this one makes room at once.
         T81Win10CloseFlyout(false);
     }
+    if (kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load()))
+        T81TpLoadRecent();
     if (!f.classReady) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = T81W10FlyProc;
@@ -29341,9 +32641,9 @@ static void T81Win10ToggleFlyout(int kind) {
         f.caret = true;
         // The box of the bar takes the text; an icon or a vertical bar has no
         // room for it, so the pane brings its own box.
-        f.ownBox = vertical || f.anchor.right - f.anchor.left <
+        f.ownBox = T81IsTechPreview(taskbarSkin.load()) || vertical || f.anchor.right - f.anchor.left <
                                    Px(2 * kWin10SlotLogical) + 1;
-        T81W10LoadApps();
+        if (!T81IsTechPreview(taskbarSkin.load())) T81W10LoadApps();
         if (T81W22On()) {
             T81W22LoadDocs();
             gW22Tab = 0;
@@ -29402,7 +32702,8 @@ static void T81Win10ToggleFlyout(int kind) {
     SetWindowPos(f.hwnd, HWND_TOPMOST, x, y, w, h,
                  SWP_NOACTIVATE | SWP_NOREDRAW);
     T81W10Compose();
-    T81W10Present(f.hwnd, 0.f);
+    const bool instantSearch = kind == kW10FlySearch && T81IsTechPreview(taskbarSkin.load());
+    T81W10Present(f.hwnd, instantSearch ? 1.f : 0.f);
     ShowWindow(f.hwnd, SW_SHOWNOACTIVATE);
     // The flyout takes the keyboard before it moves, so that nothing typed
     // meanwhile is lost, and the bar shows its pressed part at once.
@@ -29413,15 +32714,17 @@ static void T81Win10ToggleFlyout(int kind) {
     InvalidateRect(s->bar, nullptr, FALSE);
     UpdateWindow(s->bar);
     const ULONGLONG ready = GetTickCount64() - began;
-    T81W10Slide(f.hwnd, true);
+    if (!instantSearch) T81W10Slide(f.hwnd, true);
     if (f.kind != kind || !IsWindowVisible(f.hwnd))
         return;  // closed while it opened
     if (kind == kW10FlyClock || kind == kW10FlyNetwork)
         SetTimer(f.hwnd, 1, 1000, nullptr);
     else if (kind == kW10FlyVolume || kind == kW10FlyBattery)
         SetTimer(f.hwnd, 1, 500, nullptr);
-    else if (kind == kW10FlySearch)
+    else if (kind == kW10FlySearch) {
         SetTimer(f.hwnd, 2, 530, nullptr);
+        if (T81IsTechPreview(taskbarSkin.load())) SetTimer(f.hwnd, 4, 20, nullptr);
+    }
     SetTimer(f.hwnd, 3, 40, nullptr);
     Wh_Log(L"[T81-WIN10] flyout %d at %d,%d %dx%d, drawn in %llu ms", kind, x,
            y, w, h, ready);
@@ -30088,9 +33391,39 @@ static std::vector<int> AnimatedGroupPositions(const Layout& layout) {
     return positions;
 }
 
+// WM_MOUSELEAVE cancels tracking; explicitly re-arm it after HWND handoff:
+// https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mouseleave
+// An orb popup and its owner have independent mouse-leave tracking. Repair
+// only a stale Start hover, not the legitimate menu-open/pressed state.
+// WindowFromPoint prevents a covering menu/window from keeping Start hot.
+static bool T81ReconcileWin7StartHover() {
+    if (!s || !T81IsWin7Skin(taskbarSkin.load()) || s->hot != HIT_START ||
+        !s->bar || GetCapture() == s->bar ||
+        (gWin7OrbWindow && GetCapture() == gWin7OrbWindow))
+        return false;
+    POINT point{};
+    if (!GetCursorPos(&point))
+        return false;
+    HWND at = WindowFromPoint(point);
+    HWND root = at ? GetAncestor(at, GA_ROOT) : nullptr;
+    if (gWin7OrbReady && gWin7OrbWindow && root == gWin7OrbWindow)
+        return false;
+    POINT client = point;
+    if (root == s->bar && ScreenToClient(s->bar, &client) &&
+        Hit(client.x, client.y) == HIT_START)
+        return false;
+    s->hot = HIT_NONE;
+    if (s->hover == HIT_START)
+        s->hover = HIT_NONE;
+    s->fadeTick = GetTickCount64();
+    SetTimer(s->bar, TIMER_FADE, 16, nullptr);
+    InvalidateRect(s->bar, nullptr, FALSE);
+    return true;
+}
 static void AdvanceHoverFade() {
     if (!s)
         return;
+    T81ReconcileWin7StartHover();
     ULONGLONG now = GetTickCount64();
     float step =
         s->fadeTick ? std::min(80.0f, (float)(now - s->fadeTick)) / 140.0f : 0;
@@ -30136,7 +33469,7 @@ static void AdvanceHoverFade() {
                                [&](const Group& g) { return g.key == h.key; });
                        }),
         s->hoverFades.end());
-    if (taskbarSkin.load() == 4 && s->hot == HIT_START &&
+    if ((taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())) && s->hot == HIT_START &&
         s->startGleamStarted && now - s->startGleamStarted < 700)
         pending = true;
     if (s->bar) {
@@ -30251,6 +33584,57 @@ struct AlphaSurface {
     AlphaSurface(const AlphaSurface&) = delete;
     AlphaSurface& operator=(const AlphaSurface&) = delete;
 };
+// UI-thread-owned scratch only; no cached artwork, skin state or HICONs.
+// Three surfaces capped at 8 MiB total retained. Old geometry is released
+// before replacement; nested paints never borrow an in-use frame.
+struct T81FrameScratch {
+    std::unique_ptr<AlphaSurface> surface[3];
+    int width = 0, height = 0;
+    bool busy = false;
+    void clear() { for (auto& item : surface) item.reset(); width = height = 0; }
+};
+static T81FrameScratch t81PrimaryScratch;
+struct T81FrameLease {
+    std::unique_ptr<AlphaSurface> temporary[3];
+    AlphaSurface* surface[3]{};
+    bool borrowed = false;
+    int dcState[3]{};
+    T81FrameLease(HDC dc, int w, int h) {
+        auto& cache = t81PrimaryScratch;
+        const bool fits = w > 0 && h > 0 &&
+            (size_t)w * (size_t)h <= (8u * 1024u * 1024u) / 12u;
+        if (!cache.busy && fits) {
+            if (cache.width != w || cache.height != h) {
+                cache.clear();
+                for (auto& item : cache.surface)
+                    item = std::make_unique<AlphaSurface>(dc, w, h);
+                cache.width = w; cache.height = h;
+            }
+            cache.busy = borrowed = true;
+            for (int i = 0; i < 3; ++i) surface[i] = cache.surface[i].get();
+        } else {
+            if (!cache.busy) cache.clear();
+            for (int i = 0; i < 3; ++i) {
+                temporary[i] = std::make_unique<AlphaSurface>(dc, w, h);
+                surface[i] = temporary[i].get();
+            }
+        }
+        for (int i = 0; i < 3; ++i)
+            if (surface[i] && surface[i]->ok()) dcState[i] = SaveDC(surface[i]->dc);
+    }
+    ~T81FrameLease() {
+        bool stateRestored = true;
+        for (int i = 0; i < 3; ++i)
+            if (!dcState[i] || !RestoreDC(surface[i]->dc, dcState[i])) stateRestored = false;
+        if (borrowed) {
+            t81PrimaryScratch.busy = false;
+            for (auto* item : surface)
+                if (!stateRestored || !item || !item->ok()) { t81PrimaryScratch.clear(); break; }
+        }
+    }
+    T81FrameLease(const T81FrameLease&) = delete;
+    T81FrameLease& operator=(const T81FrameLease&) = delete;
+};
 // Draw only classic taskbar application icons through a high-quality GDI+
 // resize when the supplied HICON's native size differs from the destination.
 // DrawIconEx on black and white preserves alpha and legacy AND masks; the
@@ -30364,9 +33748,20 @@ static LRESULT CALLBACK Win7OrbProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_MOUSELEAVE) {
         POINT p{};
         RECT bar{}, orb{};
-        if (GetCursorPos(&p) && GetWindowRect(s->bar, &bar) &&
-            GetWindowRect(h, &orb) && (PtInRect(&bar, p) || PtInRect(&orb, p)))
-            return 0;
+        if (GetCursorPos(&p)) {
+            if (GetWindowRect(s->bar, &bar) && PtInRect(&bar, p)) {
+                // Transfer back to the bar with a fresh hit test, even when
+                // the pointer stops immediately after leaving the orb.
+                ScreenToClient(s->bar, &p);
+                return SendMessageW(s->bar, WM_MOUSEMOVE, 0,
+                                    MAKELPARAM(p.x, p.y));
+            }
+            if (GetWindowRect(h, &orb) && PtInRect(&orb, p)) {
+                TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, h, 0};
+                if (TrackMouseEvent(&track))
+                    return 0;
+            }
+        }
         return SendMessageW(s->bar, WM_MOUSELEAVE, 0, 0);
     }
     return DefWindowProcW(h, msg, wp, lp);
@@ -30393,6 +33788,16 @@ static void ComposeForeground(BYTE* bg,
         int a = 0;
         for (int c = 0; c < 3; c++)
             a = std::max(a, 255 - std::max(0, (int)w[c] - (int)k[c]));
+        if (a == 255) {
+            d[0] = k[0]; d[1] = k[1]; d[2] = k[2]; d[3] = 255;
+            continue;
+        }
+        if (a == 0) {
+            for (int c = 0; c < 3; ++c)
+                d[c] = (BYTE)(((int)d[c] * backgroundAlpha + 127) / 255);
+            d[3] = backgroundAlpha;
+            continue;
+        }
         for (int c = 0; c < 3; c++) {
             int fg = std::min(a, (int)k[c]);
             int base = ((int)d[c] * backgroundAlpha + 127) / 255;
@@ -30525,15 +33930,74 @@ struct T81CompositionAttributeData {
     void* data;
     UINT size;
 };
+static bool T81IsHighContrast() {
+    HIGHCONTRASTW hc{};
+    hc.cbSize = sizeof(hc);
+    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) &&
+           (hc.dwFlags & HCF_HIGHCONTRASTON) != 0;
+}
+static void T81ApplyRoundedPopupCorners(HWND h,
+                                        int w,
+                                        int hgt,
+                                        int radius,
+                                        bool rounded,
+                                        bool perPixel) {
+    if (!h || !IsWindow(h))
+        return;
+    if (!rounded) {
+        const int square = 1;  // DWMWCP_DONOTROUND
+        DwmSetWindowAttribute(h, (DWMWINDOWATTRIBUTE)33, &square,
+                              sizeof(square));
+        SetWindowRgn(h, nullptr, TRUE);
+        return;
+    }
+    const int smallCorner = 3;  // DWMWCP_ROUNDSMALL (4 DIP)
+    HRESULT hr = DwmSetWindowAttribute(h, (DWMWINDOWATTRIBUTE)33, &smallCorner,
+                                       sizeof(smallCorner));
+    const DWORD noBorder = 0xFFFFFFFEu;  // DWMWA_COLOR_NONE
+    DwmSetWindowAttribute(h, (DWMWINDOWATTRIBUTE)34, &noBorder,
+                          sizeof(noBorder));
+    if (!perPixel || FAILED(hr)) {
+        int d = std::max(2, radius * 2 + 1);
+        HRGN region = CreateRoundRectRgn(0, 0, w + 1, hgt + 1, d, d);
+        if (region && !SetWindowRgn(h, region, TRUE))
+            DeleteObject(region);
+    } else {
+        SetWindowRgn(h, nullptr, TRUE);
+    }
+}
+// UI-thread-only retry budget for a settings transition, not a refresh loop.
+static unsigned t81BlurTransitionRetries = 0;
+static void T81ResetExperimentalBlurPolicy(HWND h) {
+    if (!h || !IsWindow(h)) return;
+    // Reset our policy only. No global DWM settings or other windows.
+    if (!GetPropW(h,L"WH_Taskbar81_OwnBlurEnabled") &&
+        !(experimentalLiveBlur.load() && T81SkinWantsLiveBlur(taskbarSkin.load())))
+        return;
+    using Fn = BOOL(WINAPI*)(HWND,const T81CompositionAttributeData*);
+    static Fn set = reinterpret_cast<Fn>(GetProcAddress(
+        GetModuleHandleW(L"user32.dll"),"SetWindowCompositionAttribute"));
+    if (!set) return;
+    T81AccentPolicy reset{0,0,0,0};
+    T81CompositionAttributeData data{19,&reset,sizeof(reset)};
+    if (set(h,&data)) RemovePropW(h,L"WH_Taskbar81_OwnBlurEnabled");
+    else Wh_Log(L"[T81-BLUR] transition reset rejected hwnd=%p error=%lu",h,GetLastError());
+}
+// Reference: glass blur follows theme/composition state and skips High Contrast.
 static void T81SetExperimentalBlur(HWND h) {
     if (!h || !IsWindow(h))
         return;
     static const wchar_t property[] = L"WH_Taskbar81_OwnBlurEnabled";
-    // Only Aero-era skins and Windows 10: never change the native flat 8/8.1
-    // or custom skin.
+    if (s && h == s->bar && s->barDragBlurSuspended && !s->barDragCandidate)
+        s->barDragBlurSuspended = false;
     int skin = taskbarSkin.load();
+    bool win10Opaque = T81IsWin10Skin(skin) &&
+                       (!T81W10Sys().transparency ||
+                        (T81IsWin10Rtm(skin) &&
+                         taskbarBackgroundOpacity.load() == 155));
     bool enable = experimentalLiveBlur.load() && skin != 6 &&
-                  T81SkinWantsLiveBlur(skin) &&
+                  T81SkinWantsLiveBlur(skin) && !win10Opaque &&
+                  !T81IsHighContrast() &&
                   !(s && h == s->bar && s->barDragBlurSuspended);
     if (!enable && !GetPropW(h, property))
         return;
@@ -30550,20 +34014,49 @@ static void T81SetExperimentalBlur(HWND h) {
         }
         return;
     }
-    // Open-Shell's glass menu uses state 3 and flags 0x13 with an ABGR
-    // tint (MenuContainer.cpp, MIT, Open-Shell contributors):
-    // https://github.com/Open-Shell/Open-Shell-Menu/blob/729c3686d093da88ac70095aff18d09f4f1352cf/Src/StartMenu/StartMenuDLL/MenuContainer.cpp
-    // 33 percent is a starting point, not a guarantee of Win7's renderer.
-    DWORD argb = 0;
-    BOOL opaque = FALSE;
-    if (FAILED(DwmGetColorizationColor(&argb, &opaque)))
-        argb = 0x00505050;
-    if (customTaskbarColor.load())
-        argb = (DWORD)taskbarColorRgb.load();
-    DWORD r = (argb >> 16) & 255, g = (argb >> 8) & 255, b = argb & 255;
-    COLORREF tint = (COLORREF)(r | (g << 8) | (b << 16) | (84u << 24));
-    T81AccentPolicy policy{enable ? 3 : 0, enable ? 0x13u : 0u,
-                           enable ? tint : 0u, 0};
+    if (enable) {
+        int backdropNone = 1;  // DWMSBT_NONE
+        DwmSetWindowAttribute(h, (DWMWINDOWATTRIBUTE)38, &backdropNone,
+                              sizeof(backdropNone));
+    }
+    // Untinted blur-behind so the layered bitmap owns the exact tint/alpha.
+    // https://github.com/cairoshell/ManagedShell/blob/master/src/ManagedShell.Common/Helpers/WindowHelper.cs
+    // ManagedShell WindowHelper.SetWindowBlur uses acrylic with a zero-alpha
+    // white gradient on Windows 10 RS4+. Match that optional path only for
+    // the requested Aero skins; leave other skins' existing policy unchanged.
+    // This API is still undocumented. Acceptance is not visual verification.
+    const bool retroAcrylic = T81RetroAeroSkin(skin) && T81OsBuild() >= 17134;
+    T81AccentPolicy policy{enable ? (retroAcrylic ? 4 : 3) : 0,
+                           0u, enable && retroAcrylic ? 0x00FFFFFFu : 0u, 0};
+    // Explicit opt-in: never infer that a third-party DWM injector is present.
+    // Only the current bar window, not previews
+    // or flyouts. Keep the layered artwork, alpha composer and fallback intact.
+    // DWMBlurGlass BackdropFactory.cpp: an accent policy supplies its own RGB
+    // and uses the high byte as Aero color balance, NOT background opacity.
+    // Reference: https://github.com/Maplespe/DWMBlurGlass/blob/master/DWMBlurGlassExt/Backdrops/BackdropFactory.cpp
+    if (enable && retroAcrylic && dwmBlurGlassAero.load() &&
+        s && h == s->bar) {
+        DWORD argb = 0;
+        BOOL opaque = FALSE;
+        bool haveColor = false;
+        if (customTaskbarColor.load()) {
+            argb = (DWORD)taskbarColorRgb.load() & 0x00FFFFFFu;
+            haveColor = true;
+        } else {
+            haveColor = SUCCEEDED(DwmGetColorizationColor(&argb, &opaque));
+        }
+        if (haveColor) {
+            const DWORD balance = (DWORD)std::clamp(
+                dwmBlurGlassAeroBalance.load(), 0, 100);
+            const DWORD alpha = (balance * 255u + 50u) / 100u;
+            // ACCENT_POLICY is AABBGGRR, while DWM colorization is AARRGGBB.
+            policy.state = 3;
+            policy.gradient = (alpha << 24) |
+                ((argb & 0x00FF0000u) >> 16) | (argb & 0x0000FF00u) |
+                ((argb & 0x000000FFu) << 16);
+        }
+        // Failed color query: leave the previous, usable policy unchanged.
+    }
     T81CompositionAttributeData data{19, &policy, sizeof(policy)};
     if (set(h, &data)) {
         if (enable)
@@ -30572,8 +34065,6 @@ static void T81SetExperimentalBlur(HWND h) {
             RemovePropW(h, property);
     } else {
         DWORD error = GetLastError();
-        // If a prior request had succeeded, best-effort reset only our own
-        // accent on failure. The GDI background is always drawn regardless.
         if (enable && GetPropW(h, property)) {
             T81AccentPolicy reset{0, 0, 0, 0};
             T81CompositionAttributeData resetData{19, &reset, sizeof(reset)};
@@ -30623,7 +34114,10 @@ static void T81W10ApplyAcrylicColor(HWND hwnd, Color base, bool on) {
     }
 }
 static void T81W10ApplyAcrylic(HWND hwnd) {
-    T81W10ApplyAcrylicColor(hwnd, T81W10BaseColor(), T81W10Sys().transparency);
+    T81W10ApplyAcrylicColor(hwnd, T81W10BaseColor(),
+                            !(gW10Fly.kind == kW10FlySearch &&
+                              T81IsTechPreview(taskbarSkin.load())) &&
+                                T81W10Sys().transparency);
 }
 // The hidden-icons panel of the Windows 10 skins: the opacity of the flyouts
 // (70 %, 85 % for the light panel) and their request for the blur, while
@@ -30751,7 +34245,9 @@ static void T81W10Compose() {
             (int)base.GetR() + base.GetG() + base.GetB() > 3 * 128;
         ComposeForeground(gW10Frame->bits, black.bits, white.bits,
                           (size_t)w * (size_t)h,
-                          !T81W10Sys().transparency ? 255
+                          (!T81W10Sys().transparency ||
+                           (f.kind == kW10FlySearch &&
+                            T81IsTechPreview(taskbarSkin.load()))) ? 255
                           : lightPanel              ? 216
                                                     : 178);
     } else {
@@ -31076,9 +34572,11 @@ static void T81W10Render(HWND hwnd) {
 static void ConfigureBarAlpha(HWND h, bool perPixel) {
     if (!s || !h)
         return;
+    const int square = 1;  // DWMWCP_DONOTROUND
+    DwmSetWindowAttribute(h, (DWMWINDOWATTRIBUTE)33, &square, sizeof(square));
     // SLWA and ULW cannot be mixed until the layered style is reset.
     LONG_PTR style = GetWindowLongPtrW(h, GWL_EXSTYLE);
-    if (s->perPixelBar != perPixel) {
+    if (s->perPixelBar != perPixel || !(style & WS_EX_LAYERED)) {
         SetWindowLongPtrW(h, GWL_EXSTYLE, style & ~((LONG_PTR)WS_EX_LAYERED));
         SetWindowLongPtrW(h, GWL_EXSTYLE, style | WS_EX_LAYERED);
     }
@@ -31098,10 +34596,21 @@ static void ConfigureBarAlpha(HWND h, bool perPixel) {
                    GetLastError());
     }
     T81SetExperimentalBlur(h);
-    // Layered-mode changes and the first ULW frame can race the compositor.
-    // Coalesce a single later request; the callback checks the current skin.
     if (h == s->bar && !quitting.load())
         SetTimer(h, TIMER_T81_BLUR_REAPPLY, 300, nullptr);
+}
+static void T81TryRecoverBarAlpha(HWND h) {
+    if (!s || !h || h != s->bar || s->perPixelBar || !perPixelTaskbar.load())
+        return;
+#ifdef TASKBAR81_TEST
+    if (testForceLayeredFailure)
+        return;
+#endif
+    ULONGLONG now = GetTickCount64();
+    if (now < s->barAlphaRetryAt)
+        return;
+    s->barAlphaRetryAt = now + 1500;
+    ConfigureBarAlpha(h, true);
 }
 // Windows 8.0 retains its existing attention artwork. Windows 8.1 uses
 // the original drawn frame and attention cue, without the rejected sprite.
@@ -31155,7 +34664,7 @@ static void T81DrawExistingTaskBorder(Graphics& g,
                                       int y,
                                       int width,
                                       int height) {
-    if (taskbarSkin.load() != 4) {
+    if ((taskbarSkin.load() != 4 && !T81IsTechPreview(taskbarSkin.load()))) {
         g.DrawRectangle(&pen, x, y, width, height);
         return;
     }
@@ -31175,7 +34684,7 @@ static void DrawActiveReferenceTile(Graphics& g,
         return;
     // Windows 8/8.1: active and inactive task buttons use the same
     // one-pixel frame geometry; only the brightness/fill distinguishes them.
-    if (taskbarSkin.load() == 3 || taskbarSkin.load() == 4) {
+    if (taskbarSkin.load() == 3 || (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load()))) {
         int extra = (int)std::lround(12 * std::max(0.f, std::min(1.f, fade)));
         LinearGradientBrush fill(
             Point(x, 0), Point(x, height),
@@ -31430,6 +34939,78 @@ static Color BetaHotTrackColor(size_t index) {
     cached = DominantIconColor(*image);
     return cached;
 }
+// Draw the pointer-driven hover gradient independently of open/close effects.
+// The existing colour extractor and hover timeline remain unchanged.
+static void T81DrawNativeHoverGradient(Graphics& g, const RECT& cell,
+                                       size_t index, float fade, POINT pointer) {
+    const int width = (int)(cell.right - cell.left);
+    const int height = (int)(cell.bottom - cell.top);
+    if (width < 4 || height < 4)
+        return;
+    const bool horizontal = !s->verticalActive;
+    // Native horizontal glow follows X only, with its centre on the bottom
+    // edge. For a vertical taskbar, follow Y and centre X in the button.
+    const int cx = horizontal ? std::clamp((int)(pointer.x-cell.left), 0, width-1)
+                              : width / 2;
+    const int cy = horizontal ? height-1
+                              : std::clamp((int)(pointer.y-cell.top), 0, height-1);
+    // Native uses max(rect extent, icon+theme margins). Cell thickness is
+    // the available equivalent here; exact theme margins are not exported.
+    const int minimum = horizontal ? height-2 : width-2;
+    const int rx = 7 * std::max(width-2, minimum) / 4;
+    const int ry = 7 * std::max(height-2, minimum) / 4;
+    const int opacity = (int)(255.0f * std::clamp(fade, 0.0f, 1.0f));
+    Color tint = BetaHotTrackColor(index);
+    const bool glass = (T81IsWin7Skin(taskbarSkin.load()) && taskbarSkin.load()!=6) ||
+                       taskbarSkin.load()==2;
+    DWORD lut[100];
+    for (int n=0; n<100; ++n) {
+        const float c = std::cos(n * 3.1415927f / 100.0f);
+        const int alpha = (n>50 ? (int)((c+1.0f)*64.0f)
+                                : (int)(c*191.0f)+64) * opacity / 255;
+        auto channel = [n,glass](int value) {
+            const int inner = value + (glass ? 3*(255-value)/4 : (255-value)/2);
+            return n<30 ? value + (30-n)*(inner-value)/30 : value;
+        };
+        lut[n] = ((DWORD)alpha<<24) | ((DWORD)channel(tint.GetR())<<16) |
+                 ((DWORD)channel(tint.GetG())<<8) | (DWORD)channel(tint.GetB());
+    }
+    // Native flags=3: interior radius plus a larger (3/2) border radius.
+    for (int layer=0; layer<2; ++layer) {
+        const int radiusX = layer ? 3*rx/2 : rx;
+        const int radiusY = layer ? 3*ry/2 : ry;
+        const int maximum = std::max(radiusX,radiusY);
+        if (radiusX<=0 || radiusY<=0)
+            continue;
+        Bitmap image(width,height,PixelFormat32bppARGB);
+        BitmapData data{};
+        Rect bounds(0,0,width,height);
+        if (image.LockBits(&bounds,ImageLockModeWrite,PixelFormat32bppARGB,&data)!=Ok)
+            continue;
+        for (int y=0; y<height; ++y) {
+            auto* row=(DWORD*)((BYTE*)data.Scan0+y*data.Stride);
+            for (int x=0; x<width; ++x) {
+                row[x]=0;
+                if (x<1 || x>=width-1 || y<1 || y>=height-1)
+                    continue;
+                // Native skips the extreme corners for both layers when
+                // flag 2 and border margins >1 are present.
+                if ((x==1 || x==width-2) && (y==1 || y==height-2))
+                    continue;
+                if (layer && x>=3 && x<width-3 && y>=3 && y<height-3)
+                    continue;
+                const int dx=maximum*std::abs(x-cx)/radiusX;
+                const int dy=maximum*std::abs(y-cy)/radiusY;
+                const int distance=(int)std::sqrt((double)(dx*dx+dy*dy));
+                const int n=100*distance/maximum;
+                if (n<100)
+                    row[x]=lut[n];
+            }
+        }
+        image.UnlockBits(&data);
+        g.DrawImage(&image,(int)cell.left,(int)cell.top,width,height);
+    }
+}
 // Shared icon-tinted highlight, used by the hover state only: the pointer
 // follows the cursor and the light is clipped to the task button. Two layers
 // are composited - a wide halo and a brighter core - because a single gradient
@@ -31442,15 +35023,26 @@ static void DrawIconHotGlow(Graphics& g,
     if (!s || index < 0 || (size_t)index >= s->groups.size() ||
         s->groups[index].tasks.empty() || fade <= 0.001f || IsRectEmpty(&cell))
         return;
-    const float x =
-        (float)std::max(cell.left, std::min(cell.right - 1, pointer.x));
+    const int hoverSkin = taskbarSkin.load();
+    if (hoverSkin == 1 || hoverSkin == 2 || hoverSkin == 3 || hoverSkin == 4 ||
+        hoverSkin == 5 || hoverSkin == 8 || hoverSkin == 9 ||
+        T81IsTechPreview(hoverSkin)) {
+        T81DrawNativeHoverGradient(g, cell, (size_t)index, fade, pointer);
+        return;
+    }
+    const bool horizontal = !s->verticalActive;
+    // On horizontal bars, keep the glow's vertical centre at the button's
+    // lower edge and follow the pointer along X. On vertical bars, centre X
+    // within the button and follow the pointer along Y for every skin.
+    const float x = horizontal
+                        ? (float)std::max(cell.left,
+                                          std::min(cell.right - 1, pointer.x))
+                        : ((float)cell.left + (float)cell.right - 1.f) * 0.5f;
+    const float y = horizontal
+                        ? (float)(cell.bottom - 1)
+                        : (float)std::max(cell.top,
+                                          std::min(cell.bottom - 1, pointer.y));
     const int skin = taskbarSkin.load();
-    // In Windows 8/8.1 the glow tracks the pointer horizontally but its
-    // vertical centre stays on the bottom edge of the button.
-    const float y =
-        (skin == 3 || skin == 4)
-            ? (float)(cell.bottom - 1)
-            : (float)std::max(cell.top, std::min(cell.bottom - 1, pointer.y));
     float w = (float)(cell.right - cell.left),
           h = (float)(cell.bottom - cell.top);
     Color tint = BetaHotTrackColor((size_t)index);
@@ -31486,6 +35078,234 @@ static void DrawIconHotGlow(Graphics& g,
     }
     g.Restore(saved);
 }
+// Soft lower-center white specular highlight on active/hovered task buttons.
+static void T81DrawButtonWhiteLight(Graphics& g,
+                                    const RECT& cell,
+                                    bool active,
+                                    float hoverFade,
+                                    UINT dpi = 0) {
+    const int skin = taskbarSkin.load();
+    if (skin == 7 || T81IsWin10Skin(skin) || IsRectEmpty(&cell))
+        return;
+    const float hFade = std::clamp(hoverFade, 0.0f, 1.0f);
+    if (!active && hFade <= 0.005f)
+        return;
+    const float w = (float)(cell.right - cell.left);
+    const float h = (float)(cell.bottom - cell.top);
+    if (w < 6.0f || h < 6.0f)
+        return;
+    const bool glass =
+        (T81IsWin7Skin(skin) && skin != 6 && skin != 8) || skin == 2;
+    const int pad = dpi ? MulDiv(2, (int)dpi, 96) : Px(2);
+    const int inset = std::min(std::max(1, pad), std::min((int)w, (int)h) / 4);
+    const float cx = (float)cell.left + w * 0.5f;
+    const float cy = (float)cell.bottom - std::max(2.0f, h / 8.0f);
+    auto saved = g.Save();
+    g.SetClip(Rect((int)cell.left + inset, (int)cell.top + inset,
+                   std::max(0, (int)w - 2 * inset),
+                   std::max(0, (int)h - 2 * inset)),
+              CombineModeIntersect);
+    auto drawEllipse = [&](float hw, float hh, float alpha) {
+        int a = (int)std::lround(std::clamp(alpha, 0.0f, 110.0f));
+        if (a <= 0 || hw < 1.0f || hh < 1.0f)
+            return;
+        GraphicsPath path;
+        path.AddEllipse(cx - hw, cy - hh, hw * 2.0f, hh * 2.0f);
+        PathGradientBrush brush(&path);
+        brush.SetCenterPoint(PointF(cx, cy));
+        brush.SetCenterColor(Color((BYTE)a, 255, 255, 255));
+        Color edge(0, 255, 255, 255);
+        INT count = 1;
+        brush.SetSurroundColors(&edge, &count);
+        g.FillPath(&brush, &path);
+    };
+    if (glass) {
+        drawEllipse(w * 0.56f, h * 0.52f,
+                    (active ? 30.0f : 0.0f) + 28.0f * hFade);
+        drawEllipse(w * 0.30f, h * 0.28f,
+                    (active ? 20.0f : 0.0f) + 38.0f * hFade);
+    } else {
+        drawEllipse(w * 0.50f, h * 0.44f,
+                    (active ? 18.0f : 0.0f) + 24.0f * hFade);
+    }
+    g.Restore(saved);
+}
+struct T81LaunchRenderProps {
+    bool valid = false;
+    int radius = 0;
+    BYTE lightAlpha = 0, frameAlpha = 255, hotAlpha = 255;
+};
+static T81LaunchRenderProps T81LaunchProps(size_t index, int height) {
+    T81LaunchRenderProps p;
+    if (!s || !T81OpeningGlowSkin() || s->verticalActive || s->dragActive ||
+        index >= s->groups.size())
+        return p;
+    auto it = std::find_if(s->launchAnimations.begin(), s->launchAnimations.end(),
+                           [&](const T81OpenFade& e) {
+                               return e.key == s->groups[index].key;
+                           });
+    const auto now = s->buttonPaintTick;
+    if (it == s->launchAnimations.end() || now < it->start || now-it->start >= 6000)
+        return p;
+    // Preserve integer time scaling so frame boundaries remain deterministic.
+    const int v83 = (int)((now-it->start) * 1000 / 6000);
+    const int v74 = 6000;
+    const int v75 = 1000 * (v83 - 0) / (1000 - 0);
+    const bool launcher = s->groups[index].tasks.empty();
+    if (!launcher && v75 >= 0x196FB8 / v74)
+        return p;  // launch glow has completed.
+    p.valid = true;
+    if (v75 < 0x28C58 / v74) {
+        p.lightAlpha = 255;
+        p.radius = 3 * v75 * height / (0x28C58 / v74);
+        p.hotAlpha = 0;
+        p.frameAlpha = (BYTE)(255 * v75 / (0x28C58 / v74));
+    } else if (v75 < 0x11CE98 / v74) {
+        p.radius = 3 * (0x11CE98 / v74 - v75) * height /
+                   (0x11CE98 / v74 - 0x28C58 / v74);
+        p.lightAlpha = (BYTE)(255 * (0x11CE98 / v74 - v75) /
+                             (0x11CE98 / v74 - 0x28C58 / v74));
+    }
+    if (v75 >= 0x28C58 / v74 && v75 < 0x196FB8 / v74)
+        p.hotAlpha = (BYTE)(255 * (v75 - 0x28C58 / v74) /
+                           (0x196FB8 / v74 - 0x28C58 / v74));
+    if (launcher && v75 >= 1000 * (v74 - 1000) / v74) {
+        const int v80 = 1000 * (v74 - 1000) / v74;
+        p.hotAlpha = p.frameAlpha = (BYTE)(255 * (1000 - v75) / (1000 - v80));
+    }
+    return p;
+}
+// The opening light is independent of cursor hover. Its radius peaks at three
+// button heights, then returns to zero; the halo uses an icon tint, a white
+// inner region, and a piecewise cosine alpha curve. Cache geometry only; keep
+// per-frame radius, opacity and colour live. This renderer runs on the UI thread.
+static const std::vector<int>* T81OpeningDistances(int width,int height) {
+    if (width<3 || height<3 || width>4096 || height>1024 ||
+        (size_t)width*(size_t)height>262144)
+        return nullptr;
+    struct Cache {int width=0,height=0;std::vector<int> distances;};
+    static Cache cache;
+    if (cache.width==width && cache.height==height) return &cache.distances;
+    try {
+        std::vector<int> next((size_t)width*height);
+        const int cx=width/2,cy=height-height/8;
+        for (int y=0;y<height;++y)
+            for (int x=0;x<width;++x) {
+                const int dx=x-cx,dy=y-cy;
+                next[(size_t)y*width+x]=(int)std::sqrt((double)(dx*dx+dy*dy));
+            }
+        cache.distances.swap(next);
+        cache.width=width;cache.height=height;
+        return &cache.distances;
+    } catch (...) {
+        // Optional optimization only: original per-pixel calculation remains
+        // available on allocation failure; never skip an animation frame.
+        return nullptr;
+    }
+}
+static int T81OpeningFalloff(int n) {
+    struct Table {
+        int value[100];
+        Table() {
+            for (int i=0;i<100;++i) {
+                const float cosine=std::cos(i*3.1415927f/100.0f);
+                value[i]=i>50 ? (int)((cosine+1.0f)*64.0f)
+                              : (int)(cosine*191.0f)+64;
+            }
+        }
+    };
+    static const Table table;
+    return table.value[n];
+}
+static void T81DrawOpeningGlow(Graphics& g, const RECT& cell, size_t index,
+                               bool launch = false) {
+    if (!s || !T81OpeningGlowSkin() || s->verticalActive || s->dragActive ||
+        index >= s->groups.size() || IsRectEmpty(&cell))
+        return;
+    const int height = (int)(cell.bottom - cell.top);
+    int radius = 0, opacity = 0;
+    if (launch) {
+        const auto p = T81LaunchProps(index, height);
+        if (!p.valid)
+            return;
+        radius = p.radius;
+        opacity = p.lightAlpha;
+    } else {
+        auto it = std::find_if(s->openFades.begin(), s->openFades.end(),
+                               [&](const T81OpenFade& e) {
+                                   return e.key == s->groups[index].key;
+                               });
+        const auto now = s->buttonPaintTick;
+        if (s->groups[index].tasks.empty() || it == s->openFades.end() ||
+            now < it->start || now-it->start >= 1000)
+            return;
+        // Use integer timing for the one-second opening-glow profile.
+        const int v66 = 3 * height;
+        const int v67 = (int)(now-it->start);
+        const int v68 = 0x493E0 / 1000;
+        if (v67 < v68) {
+            radius = v66 * v67 / v68;
+            opacity = 255 * v67 / v68;
+        } else {
+            radius = v66 - v66 * (v67-v68) / (1000-v68);
+            opacity = (BYTE)(255 * (v68-v67) / (1000-v68) - 1);
+        }
+    }
+    const int width = (int)(cell.right - cell.left);
+    if (radius <= 0 || opacity <= 0 || width < 3 || height < 3)
+        return;
+    Bitmap image(width, height, PixelFormat32bppARGB);
+    BitmapData data{};
+    Rect bounds(0, 0, width, height);
+    if (image.LockBits(&bounds, ImageLockModeWrite, PixelFormat32bppARGB,
+                       &data) != Ok)
+        return;
+    Color tint = BetaHotTrackColor(index);
+    const int cx = width / 2, cy = height - height / 8;
+    const auto* distances=T81OpeningDistances(width,height);
+    // DrawRadialGradient builds a 100-entry lookup before visiting pixels.
+    // Preserve its integer truncation; avoid recomputing cos/colour per pixel.
+    DWORD radial[100];
+    for (int n = 0; n < 100; ++n) {
+        const int falloff=T81OpeningFalloff(n);
+        const int alpha = falloff * opacity / 255;
+        auto channel = [n](int value) {
+            return n < 30 ? value + (30 - n) * (255 - value) / 30
+                          : value;
+        };
+        radial[n] = ((DWORD)alpha << 24) |
+                    ((DWORD)channel(tint.GetR()) << 16) |
+                    ((DWORD)channel(tint.GetG()) << 8) |
+                    (DWORD)channel(tint.GetB());
+    }
+    for (int y = 0; y < height; ++y) {
+        auto* row = (DWORD*)((BYTE*)data.Scan0 + y * data.Stride);
+        for (int x = 0; x < width; ++x) {
+            row[x] = 0;
+            // The opening glow affects only the two-pixel border of the inset rect.
+            if (x < 1 || x >= width - 1 || y < 1 || y >= height - 1)
+                continue;
+            // Native flag-2 path skips the four extreme corners when
+            // both border margins are >1 (all four margins here are 2).
+            if (!launch && (x == 1 || x == width - 2) &&
+                (y == 1 || y == height - 2))
+                continue;
+            if (!launch && x >= 3 && x < width - 3 &&
+                y >= 3 && y < height - 3)
+                continue;
+            const int dx = x - cx, dy = y - cy;
+            const int distance = distances
+                ? (*distances)[(size_t)y*width+x]
+                : (int)std::sqrt((double)(dx * dx + dy * dy));
+            const int n = 100 * distance / radius;
+            if (n >= 100)
+                continue;
+            row[x] = radial[n];
+        }
+    }
+    image.UnlockBits(&data);
+    g.DrawImage(&image, (int)cell.left, (int)cell.top, width, height);
+}
 static void DrawBetaHotTrack(Graphics& g,
                              const RECT& cell,
                              int index,
@@ -31499,7 +35319,7 @@ static void DrawBetaHotTrack(Graphics& g,
 }
 static bool T81UsesWin8TaskGlow() {
     int skin = taskbarSkin.load();
-    return skin == 3 || skin == 4;
+    return skin == 3 || skin == 4 || T81IsTechPreview(skin);
 }
 // Closed pins use the same luminous artwork as the Win7 tray hover. Clip it
 // to the button so its slightly expanded tray geometry cannot overlap a
@@ -31518,6 +35338,119 @@ static void DrawFlatPinnedHover(Graphics& g,
     DrawTrayHoverTile(g, cell, true, fade, dpi, true);
     g.Restore(saved);
 }
+static void T81TpLegacyVectorIcon(Graphics& g, const RECT& cell, int kind) {
+    if (IsRectEmpty(&cell)) return;
+    const float u = Dpi() / 96.0f;
+    const float w = (kind == 0 ? 22.f : kind == 1 ? 22.f : 16.f) * u;
+    const float h = (kind == 0 ? 22.f : kind == 1 ? 17.f : 11.f) * u;
+    const float x = cell.left + (cell.right-cell.left-w)/2.f;
+    const float y = cell.top + (cell.bottom-cell.top-h)/2.f;
+    auto save=g.Save();
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    Pen white(Color(255,255,255,255), 2.5f*u);
+    white.SetStartCap(LineCapRound); white.SetEndCap(LineCapRound);
+    if (kind == 0) {
+        g.DrawEllipse(&white, x+7*u, y+1*u, 13*u, 13*u);
+        g.DrawLine(&white, x+8.5f*u, y+13.5f*u, x+2*u, y+20*u);
+    } else if (kind == 1) {
+        SolidBrush shade(Color(255,190,190,190)), pane(Color(255,245,245,245));
+        Pen outline(Color(255,135,135,135), std::max(1.f,u));
+        g.FillRectangle(&shade, RectF(x+5*u,y+1*u,16*u,12*u));
+        g.DrawRectangle(&outline,x+5*u,y+1*u,16*u,12*u);
+        g.FillRectangle(&pane, RectF(x+1*u,y+5*u,17*u,11*u));
+        g.DrawRectangle(&outline,x+1*u,y+5*u,17*u,11*u);
+    } else {
+        SolidBrush whiteFill(Color(255,245,245,245));
+        Pen dark(Color(255,55,55,55),std::max(1.f,u));
+        g.SetSmoothingMode(SmoothingModeNone);
+        g.FillRectangle(&whiteFill,RectF(x+1*u,y+1*u,14*u,9*u));
+        g.DrawRectangle(&dark,x+1*u,y+1*u,14*u,9*u);
+        g.DrawLine(&dark,x+3*u,y+4*u,x+13*u,y+4*u);
+        g.DrawLine(&dark,x+3*u,y+6*u,x+11*u,y+6*u);
+    }
+    g.Restore(save);
+}
+// Procedural TP-style replicas, not extracted Windows image resources.
+// The earlier vector renderer is retained only for a GDI+ drawing failure.
+static bool T81TpDrawReplica(Graphics& g, const RECT& cell, int kind) {
+    if (kind < 0 || kind > 2 || IsRectEmpty(&cell)) return false;
+    const float u = Dpi() / 96.f;
+    const float extent = (kind == 2 ? 16.f : 32.f) * u;
+    const float x = cell.left + (cell.right-cell.left-extent)/2.f;
+    const float y = cell.top + (cell.bottom-cell.top-extent)/2.f;
+    auto saved = g.Save();
+    g.SetClip(Rect(cell.left,cell.top,cell.right-cell.left,cell.bottom-cell.top), CombineModeIntersect);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    Status result = Ok;
+    auto check = [&](Status value) { if (value != Ok) result = value; };
+    if (kind == 0) {
+        // 20-DIP footprint: circular lens, diagonal round-ended handle.
+        const float ox = cell.left + ((cell.right-cell.left)-20.f*u)/2.f;
+        const float oy = cell.top + ((cell.bottom-cell.top)-20.f*u)/2.f;
+        Pen rim(Color(135,125,125,125),3.4f*u);
+        Pen light(Color(255,255,255,255),2.3f*u);
+        Pen handleRim(Color(135,125,125,125),4.2f*u);
+        Pen handle(Color(255,255,255,255),3.1f*u);
+        handleRim.SetStartCap(LineCapRound); handleRim.SetEndCap(LineCapRound);
+        handle.SetStartCap(LineCapRound); handle.SetEndCap(LineCapRound);
+        check(g.DrawLine(&handleRim,ox+2*u,oy+18*u,ox+8*u,oy+12*u));
+        check(g.DrawLine(&handle,ox+2*u,oy+18*u,ox+8*u,oy+12*u));
+        check(g.DrawEllipse(&rim,ox+7*u,oy+1*u,11*u,11*u));
+        check(g.DrawEllipse(&light,ox+7*u,oy+1*u,11*u,11*u));
+    } else if (kind == 1) {
+        // Two overlapping window silhouettes, 22 x 17 DIP; no header line.
+        const float ox = cell.left + ((cell.right-cell.left)-22.f*u)/2.f;
+        const float oy = cell.top + ((cell.bottom-cell.top)-17.f*u)/2.f;
+        g.SetSmoothingMode(SmoothingModeNone);
+        SolidBrush rim(Color(255,156,156,156));
+        SolidBrush white(Color(255,255,255,255));
+        SolidBrush topLight(Color(255,236,236,236));
+        SolidBrush sideLight(Color(255,249,249,249));
+        SolidBrush bottomLight(Color(255,249,249,249));
+        auto window = [&](float left, float top) {
+            check(g.FillRectangle(&rim,RectF(left,top,19*u,14*u)));
+            check(g.FillRectangle(&white,RectF(left+u,top+u,17*u,12*u)));
+            check(g.FillRectangle(&topLight,RectF(left+u,top+u,17*u,u)));
+            check(g.FillRectangle(&sideLight,RectF(left+u,top+2*u,u,10*u)));
+            check(g.FillRectangle(&bottomLight,RectF(left+u,top+12*u,17*u,u)));
+        };
+        window(ox+3*u,oy);
+        window(ox,oy+3*u);
+    } else {
+        g.SetSmoothingMode(SmoothingModeNone);
+        SolidBrush paper(Color(255,245,245,245));
+        Pen edge(Color(255,55,55,55),std::max(1.f,u));
+        check(g.FillRectangle(&paper,RectF(x+1*u,y+3*u,14*u,10*u)));
+        check(g.DrawRectangle(&edge,x+1*u,y+3*u,14*u,10*u));
+        check(g.DrawLine(&edge,x+3*u,y+6*u,x+12*u,y+6*u));
+        check(g.DrawLine(&edge,x+3*u,y+9*u,x+10*u,y+9*u));
+    }
+    g.Restore(saved);
+    return result == Ok;
+}
+static void T81TpIcon(Graphics& g, const RECT& cell, int kind) {
+    if (!T81TpDrawReplica(g,cell,kind)) T81TpLegacyVectorIcon(g,cell,kind);
+}
+static void T81TpPaintShell(Graphics& g, const Layout& L) {
+    const RECT cells[] = {L.search, L.taskView, L.action};
+    const int hits[] = {HIT_W10_SEARCH, HIT_W10_TASKVIEW, HIT_W10_ACTION};
+    for (int i = 0; i < 3; ++i) {
+        if (s->hot == hits[i]) {
+            DrawFlatPinnedHover(g, cells[i], 1.f);
+            // A press is visible only while the pointer remains in the cell.
+            if (s->win10Pressed == hits[i]) {
+                SolidBrush down(Color(40, 0, 0, 0));
+                g.FillRectangle(&down, (int)cells[i].left, (int)cells[i].top,
+                                (int)(cells[i].right - cells[i].left),
+                                (int)(cells[i].bottom - cells[i].top));
+            }
+        }
+    }
+    T81TpIcon(g, L.search, 0);
+    T81TpIcon(g, L.taskView, 1);
+    T81TpIcon(g, L.action, 2);
+}
+
 static int TaskTileLayers(size_t windows) {
     return (int)std::min<size_t>(windows, 3);
 }
@@ -31551,7 +35484,7 @@ static void DrawTaskTileStack(Graphics& g,
     g.SetClip(Rect(x + frontWidth, 0, std::max(0, width - frontWidth), height),
               CombineModeIntersect);
     for (int level = layers - 1; level >= 1; --level) {
-        bool fullHeight = taskbarSkin.load() == 3 || taskbarSkin.load() == 4;
+        bool fullHeight = taskbarSkin.load() == 3 || (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load()));
         int left = x + level * step, top = fullHeight ? 0 : std::max(1, Px(1));
         int tw = frontWidth - std::max(1, Px(1)),
             th = fullHeight ? height : std::max(1, height - top - Px(2));
@@ -31573,7 +35506,10 @@ static void DrawTaskTileStack(Graphics& g,
             tileWidth = std::max(1, frontWidth - edge);
         SolidBrush fill(Color((int)std::lround(40 + 37 * fade), 255, 255, 255));
         g.FillRectangle(&fill, x, 0, tileWidth, height);
-        Pen border(Color((int)std::lround(60 + 65 * fade), 255, 255, 255), 1);
+        const int alpha = T81IsTechPreview(taskbarSkin.load())
+                              ? (int)std::lround(60 * 1.025 + 65 * fade)
+                              : (int)std::lround(60 + 65 * fade);
+        Pen border(Color(alpha, 255, 255, 255), 1);
         T81DrawExistingTaskBorder(g, border, x, 0, std::max(1, tileWidth - 1),
                                   std::max(1, height - 1));
     }
@@ -31586,6 +35522,7 @@ static void StopAttentionHook(HWND h) noexcept {
             return;
         KillTimer(h, TIMER_ATTENTION);
         s->attention.clear();
+        s->attentionInterval = 0;
         s->attentionOn = false;
         if (s->shellHookRegistered) {
             using DeregisterFn = BOOL(WINAPI*)(HWND);
@@ -31620,6 +35557,67 @@ static void StartAttentionHook(HWND h) noexcept {
         Wh_Log(L"[T81-DIAG] attention hook setup exception");
     }
 }
+static void T81AutoHideTick();
+static void T81InvalidateSecondaryMirrors();
+static ULONGLONG T81FlashPulseDurationMs() {
+    DWORD count = 7;
+    if (!SystemParametersInfoW(SPI_GETFOREGROUNDFLASHCOUNT, 0, &count, 0) ||
+        count == 0)
+        count = 7;
+    return (ULONGLONG)std::clamp<DWORD>(count, 3, 12) * 1000ULL;
+}
+constexpr ULONGLONG kT81FlashSettleMs = 350ULL;
+static float T81AttentionItemLevel(const AttentionItem& a,
+                                   ULONGLONG now,
+                                   ULONGLONG pulseDuration) {
+    if (now >= a.until)
+        return 0.0f;
+    ULONGLONG elapsed = now >= a.start ? now - a.start : 0ULL;
+    constexpr float kPi = 3.14159265359f;
+    if (elapsed >= pulseDuration + kT81FlashSettleMs)
+        return 0.78f;
+    if (elapsed >= pulseDuration) {
+        float u = (float)(elapsed - pulseDuration) / (float)kT81FlashSettleMs;
+        return 0.16f + (0.78f - 0.16f) * (0.5f - 0.5f * std::cos(kPi * u));
+    }
+    // Smooth cosine fade (~1 s per cycle) before easing into steady glow.
+    float phase = (float)(elapsed % 1000ULL) / 1000.0f;
+    float wave = 0.5f - 0.5f * std::cos(2.0f * kPi * phase);
+    return 0.16f + 0.84f * wave;
+}
+static void T81SyncAttentionTimer() {
+    if (!s || !s->bar)
+        return;
+    if (s->attention.empty()) {
+        if (s->attentionInterval) {
+            KillTimer(s->bar, TIMER_ATTENTION);
+            s->attentionInterval = 0;
+        }
+        s->attentionOn = false;
+        return;
+    }
+    ULONGLONG now = GetTickCount64();
+    ULONGLONG activeDuration = T81FlashPulseDurationMs() + kT81FlashSettleMs;
+    bool pulsing = false;
+    for (const AttentionItem& a : s->attention)
+        if (now < a.until &&
+            (now < a.start || now - a.start < activeDuration)) {
+            pulsing = true;
+            break;
+        }
+    UINT wanted = pulsing ? 33u : 250u;
+    s->attentionOn = true;
+    if (s->attentionInterval != wanted) {
+        if (SetTimer(s->bar, TIMER_ATTENTION, wanted, nullptr)) {
+            s->attentionInterval = wanted;
+        } else {
+            s->attention.clear();
+            s->attentionInterval = 0;
+            s->attentionOn = false;
+            Wh_Log(L"[T81-DIAG] attention timer unavailable; flash disabled");
+        }
+    }
+}
 static void PruneAttention() {
     if (!s)
         return;
@@ -31641,10 +35639,7 @@ static void PruneAttention() {
                 return !valid || active || now >= a.until;
             }),
         s->attention.end());
-    if (s->attention.empty() && s->bar) {
-        KillTimer(s->bar, TIMER_ATTENTION);
-        s->attentionOn = false;
-    }
+    T81SyncAttentionTimer();
 }
 static void HandleAttentionEvent(UINT_PTR code, HWND target) {
     if (!s || !target)
@@ -31652,14 +35647,20 @@ static void HandleAttentionEvent(UINT_PTR code, HWND target) {
     DWORD pid = 0;
     if (code == HSHELL_WINDOWDESTROYED || code == HSHELL_WINDOWACTIVATED ||
         code == HSHELL_RUDEAPPACTIVATED) {
+        size_t before = s->attention.size();
         s->attention.erase(
             std::remove_if(
                 s->attention.begin(), s->attention.end(),
                 [&](const AttentionItem& a) { return a.hwnd == target; }),
             s->attention.end());
         PruneAttention();
-        if (s->bar)
-            InvalidateRect(s->bar, nullptr, FALSE);
+        if (s->attention.size() != before) {
+            if (s->bar)
+                InvalidateRect(s->bar, nullptr, FALSE);
+            T81InvalidateSecondaryMirrors();
+            if (autoHideIntegratedBar.load())
+                T81AutoHideTick();
+        }
         return;
     }
     if (code != HSHELL_FLASH || !IsWindow(target) ||
@@ -31670,35 +35671,141 @@ static void HandleAttentionEvent(UINT_PTR code, HWND target) {
         [&](const Task& t) { return t.hwnd == target && t.pid == pid; });
     if (known == s->tasks.end() || GetForegroundWindow() == target)
         return;
+    ULONGLONG now = GetTickCount64();
+    ULONGLONG pulseDuration = T81FlashPulseDurationMs();
+    ULONGLONG holdMs = std::max<ULONGLONG>(15000ULL, pulseDuration + 5000ULL);
     auto old =
         std::find_if(s->attention.begin(), s->attention.end(),
                      [&](const AttentionItem& a) { return a.hwnd == target; });
-    AttentionItem item{target, pid, GetTickCount64() + 15000};
-    if (old != s->attention.end())
-        *old = item;
-    else if (s->attention.size() < MAX_TASKS)
-        s->attention.push_back(item);
-    s->attentionOn = true;
-    if (s->bar) {
-        if (!SetTimer(s->bar, TIMER_ATTENTION, 400, nullptr)) {
-            s->attention.clear();
-            s->attentionOn = false;
-            Wh_Log(L"[T81-DIAG] attention timer unavailable; flash disabled");
-        }
-        InvalidateRect(s->bar, nullptr, FALSE);
+    if (old != s->attention.end()) {
+        if (now >= old->start + pulseDuration + kT81FlashSettleMs)
+            old->start = now;
+        old->pid = pid;
+        old->until = now + holdMs;
+    } else if (s->attention.size() < MAX_TASKS) {
+        s->attention.push_back(AttentionItem{target, pid, now, now + holdMs});
     }
+    T81SyncAttentionTimer();
+    if (autoHideIntegratedBar.load())
+        T81AutoHideTick();
+    if (s->bar)
+        InvalidateRect(s->bar, nullptr, FALSE);
+    T81InvalidateSecondaryMirrors();
 }
-static bool GroupNeedsAttention(size_t index) {
-    if (!s || !s->attentionOn || index >= s->groups.size())
-        return false;
+static float GroupAttentionLevel(size_t index) {
+    if (!s || !s->attentionOn || s->attention.empty() ||
+        index >= s->groups.size())
+        return 0.0f;
+    ULONGLONG now = GetTickCount64();
+    ULONGLONG pulseDuration = T81FlashPulseDurationMs();
+    float peak = 0.0f;
     for (size_t taskIndex : s->groups[index].tasks)
         if (taskIndex < s->tasks.size()) {
             const Task& task = s->tasks[taskIndex];
             for (const AttentionItem& a : s->attention)
                 if (a.hwnd == task.hwnd && a.pid == task.pid)
-                    return true;
+                    peak = std::max(
+                        peak, T81AttentionItemLevel(a, now, pulseDuration));
         }
-    return false;
+    return peak;
+}
+[[maybe_unused]] static bool GroupNeedsAttention(size_t index) {
+    return GroupAttentionLevel(index) > 0.01f;
+}
+static void T81DrawBetaTextureAlpha(Graphics& g,
+                                    int tex,
+                                    const RECT& cell,
+                                    float alpha) {
+    alpha = std::clamp(alpha, 0.0f, 1.0f);
+    if (alpha <= 0.005f || !BetaTextureAvailable(tex) || IsRectEmpty(&cell))
+        return;
+    Image* image = s->betaTexture[tex];
+    int sw = (int)image->GetWidth(), sh = (int)image->GetHeight();
+    int dw = (int)(cell.right - cell.left), dh = (int)(cell.bottom - cell.top);
+    if (sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0)
+        return;
+    ColorMatrix matrix = {{{1, 0, 0, 0, 0},
+                           {0, 1, 0, 0, 0},
+                           {0, 0, 1, 0, 0},
+                           {0, 0, 0, alpha, 0},
+                           {0, 0, 0, 0, 1}}};
+    ImageAttributes attr;
+    attr.SetColorMatrix(&matrix);
+    g.DrawImage(image, Rect((int)cell.left, (int)cell.top, dw, dh), 0, 0, sw,
+                sh, UnitPixel, &attr);
+}
+static void T81PaintAttentionBloom(Graphics& g,
+                                   const RECT& cell,
+                                   float level,
+                                   UINT dpi = 0) {
+    level = std::clamp(level, 0.0f, 1.0f);
+    if (level <= 0.005f || IsRectEmpty(&cell))
+        return;
+    const int cw = (int)(cell.right - cell.left);
+    const int ch = (int)(cell.bottom - cell.top);
+    if (cw < 4 || ch < 4)
+        return;
+    int inset = std::min(std::max(1, dpi ? MulDiv(2, (int)dpi, 96) : Px(2)),
+                         std::min(cw, ch) / 4);
+    auto saved = g.Save();
+    g.SetClip(Rect((int)cell.left + inset, (int)cell.top + inset,
+                   std::max(0, cw - 2 * inset), std::max(0, ch - 2 * inset)),
+              CombineModeIntersect);
+    float cx = (float)cell.left + (float)cw * 0.5f;
+    float cy = (float)cell.bottom - std::max(2.0f, (float)ch / 8.0f);
+    float hw = (float)cw * 0.65f, hh = (float)ch * 0.58f;
+    GraphicsPath path;
+    path.AddEllipse(cx - hw, cy - hh, hw * 2.0f, hh * 2.0f);
+    PathGradientBrush bloom(&path);
+    bloom.SetCenterPoint(PointF(cx, cy));
+    bloom.SetCenterColor(
+        Color((BYTE)std::lround(72.0f * level), 255, 206, 130));
+    Color edge(0, 255, 160, 40);
+    INT count = 1;
+    bloom.SetSurroundColors(&edge, &count);
+    g.FillPath(&bloom, &path);
+    g.Restore(saved);
+}
+static void T81PaintAttentionGlow(Graphics& g,
+                                  const RECT& cell,
+                                  float level,
+                                  bool textured,
+                                  bool textureAlreadyBlended = false,
+                                  UINT dpi = 0) {
+    level = std::clamp(level, 0.0f, 1.0f);
+    if (level <= 0.005f || IsRectEmpty(&cell))
+        return;
+    const int skin = taskbarSkin.load();
+    const int cw = (int)(cell.right - cell.left);
+    const int ch = (int)(cell.bottom - cell.top);
+    if (cw <= 0 || ch <= 0)
+        return;
+    if (T81IsWin10Skin(skin)) {
+        T81Win10PaintAttention(g, (int)cell.left, cw, ch, level, (int)cell.top);
+        return;
+    }
+    if (textured && BetaTextureAvailable(7)) {
+        if (!textureAlreadyBlended)
+            T81DrawBetaTextureAlpha(g, 7, cell, level);
+    } else if (skin == 7) {
+        int pad = dpi ? MulDiv(2, (int)dpi, 96) : Px(2);
+        SolidBrush orange(Color((BYTE)std::lround(170.0f * level), 255, 140, 20));
+        g.FillRectangle(&orange, (int)cell.left + pad, (int)cell.top + pad,
+                        std::max(1, cw - 2 * pad), std::max(1, ch - 2 * pad));
+        return;
+    } else {
+        int pad = dpi ? MulDiv(2, (int)dpi, 96) : Px(2);
+        int rx = (int)cell.left + pad, ry = (int)cell.top + pad;
+        int rw = std::max(1, cw - 2 * pad), rh = std::max(1, ch - 2 * pad);
+        LinearGradientBrush fill(
+            Point(rx, ry), Point(rx, ry + rh),
+            Color((BYTE)std::lround(185.0f * level), 255, 152, 34),
+            Color((BYTE)std::lround(145.0f * level), 232, 108, 12));
+        g.FillRectangle(&fill, rx, ry, rw, rh);
+        SolidBrush topEdge(Color((BYTE)std::lround(95.0f * level), 255, 224, 170));
+        g.FillRectangle(&topEdge, rx, ry, rw, 1);
+    }
+    T81PaintAttentionBloom(g, cell, level, dpi);
 }
 static const ButtonTransition* LiveButtonTransition(const std::wstring& key);
 static float ButtonTransitionFraction(const ButtonTransition& t);
@@ -31767,7 +35874,7 @@ static void DrawBarForeground(HDC mem,
                               : std::max(0.f, std::min(1.f, s->startFade));
                 if (startHover > 0) {
                     Color tint =
-                        (taskbarSkin.load() == 4 && customStartColor.load())
+                        ((taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())) && customStartColor.load())
                             ? StartCustomColor()
                             : StartHoverColor();
                     // Frame 1/2 is the dark tile with a transparent logo
@@ -31780,10 +35887,11 @@ static void DrawBarForeground(HDC mem,
                                    startHover);
                 }
                 // Distinguish the pressed state with a subtle tint.
-                if (startDown) {
+                if (startDown && taskbarSkin.load() != 4 &&
+                    !T81IsTechPreview(taskbarSkin.load())) {
                     SolidBrush pressedTint(Color(50, 0, 0, 0));
                     g.FillRectangle(&pressedTint, 0, 0, L.start.right, h);
-                    if (taskbarSkin.load() != 4) {
+                    if ((taskbarSkin.load() != 4 && !T81IsTechPreview(taskbarSkin.load()))) {
                         Pen pressedEdge(Color(100, 255, 255, 255), 1);
                         g.DrawLine(&pressedEdge, 1, h - 2,
                                    std::max(1, (int)L.start.right - 2), h - 2);
@@ -31797,6 +35905,8 @@ static void DrawBarForeground(HDC mem,
         EnsureTrayHoverImage();
         if (T81IsWin10Skin(taskbarSkin.load()))
             T81Win10PaintShell(g, L, h);
+        else if (T81IsTechPreview(taskbarSkin.load()))
+            T81TpPaintShell(g, L);
         g.SetClip(Rect(L.first, 0, std::max(0, (int)L.tray.left - L.first), h));
         for (const auto& ghost : s->closeFades)
             if (T81CloseFadeVisible(ghost, L, w, h, xs)) {
@@ -31833,7 +35943,10 @@ static void DrawBarForeground(HDC mem,
                 }
             const bool running = !s->groups[i].tasks.empty();
             const float fade = GroupHoverFade(i);
-            RECT cell{x, 0, x + L.width, rowHeight};
+            const int gap = running && T81IsTechPreview(taskbarSkin.load()) && techPreviewTaskSpacing.load()
+                                ? std::min(std::max(1, Px(3)), std::max(0, L.width-1)) : 0;
+            const int tileWidth = L.width - gap;
+            RECT cell{x, 0, x + tileWidth, rowHeight};
             const auto* transition = LiveButtonTransition(s->groups[i].key);
             auto savedClip = g.Save();
             if (transition && transition->reveal) {
@@ -31852,44 +35965,85 @@ static void DrawBarForeground(HDC mem,
                     std::max(front.left + 1, front.right - (layers - 1) * step);
             bool pressed = s->hot == i && s->dragCandidate &&
                            s->dragKey == s->groups[i].key;
-            bool attention = GroupNeedsAttention((size_t)i);
-            if (running && layers > 1 && BetaTextureAvailable(2)) {
-                auto rear = g.Save();
-                g.SetClip(
+            float attnLevel = GroupAttentionLevel((size_t)i);
+            bool attention = attnLevel > 0.01f;
+            const auto launchProps = L.rows == 1
+                ? T81LaunchProps((size_t)i, rowHeight) : T81LaunchRenderProps{};
+            const bool paintRunning = running || launchProps.valid;
+            // Original renderer uses BYTE +129 for the themed frame. Layer
+            // only that frame: icons/text and mouse hover are not cross-faded.
+            std::unique_ptr<Bitmap> launchFrame;
+            std::unique_ptr<Graphics> launchGraphics;
+            if (launchProps.valid && launchProps.frameAlpha != 255) {
+                launchFrame = std::make_unique<Bitmap>(tileWidth, rowHeight,
+                                                       PixelFormat32bppARGB);
+                launchGraphics = std::make_unique<Graphics>(launchFrame.get());
+                if (launchFrame->GetLastStatus() == Ok &&
+                    launchGraphics->GetLastStatus() == Ok) {
+                    launchGraphics->Clear(Color(0, 0, 0, 0));
+                    launchGraphics->TranslateTransform((REAL)-x, 0);
+                } else {
+                    launchGraphics.reset();
+                    launchFrame.reset();
+                }
+            }
+            Graphics& frameG = launchGraphics ? *launchGraphics : g;
+            if (paintRunning && layers > 1 && BetaTextureAvailable(2)) {
+                auto rear = frameG.Save();
+                frameG.SetClip(
                     Rect(front.right, 0, cell.right - front.right, rowHeight),
                     CombineModeIntersect);
                 for (int level = layers - 1; level >= 1; --level) {
                     RECT slab{cell.left + level * step, cell.top,
                               front.right + level * step, cell.bottom};
-                    DrawBetaTaskState(g, slab, true, active, s->hot == i,
-                                      pressed, attention, false, true);
+                    DrawBetaTaskState(frameG, slab, true, active, s->hot == i,
+                                      pressed, false, false, true);
+                    if (attention)
+                        T81DrawBetaTextureAlpha(frameG, 7, slab, attnLevel);
                 }
-                g.Restore(rear);
+                frameG.Restore(rear);
             }
-            bool betaTask = DrawUserTaskTexture(g, cell, attention, false);
+            bool userTask = DrawUserTaskTexture(frameG, cell, attention, false);
+            bool betaTask = userTask;
             if (!betaTask)
                 betaTask =
-                    DrawBetaTaskState(g, front, running, active, s->hot == i,
-                                      pressed, attention, false, layers > 1);
+                    DrawBetaTaskState(frameG, front, paintRunning, active, s->hot == i,
+                                      pressed, false, false, layers > 1);
             if (betaTask) {
                 // The texture renderer already painted this state.
-            } else if (running) {
-                DrawTaskTileStack(g, x, L.width, rowHeight,
-                                  TaskTileLayers(s->groups[i].tasks.size()),
+            } else if (paintRunning) {
+                DrawTaskTileStack(frameG, x, tileWidth, rowHeight,
+                                  std::max(1, TaskTileLayers(s->groups[i].tasks.size())),
                                   active, fade);
             } else if (fade > 0.001f) {
                 RECT tile{x, 0, x + L.width, rowHeight};
                 if (T81IsWin10Skin(taskbarSkin.load()))
-                    T81Win10PaintTaskTile(g, x, L.width, rowHeight, 1, false,
+                    T81Win10PaintTaskTile(frameG, x, L.width, rowHeight, 1, false,
                                           false, fade);
                 else if (taskbarSkin.load() == 7)
-                    DrawTaskTileStack(g, x, L.width, rowHeight, 1, pressed,
+                    DrawTaskTileStack(frameG, x, L.width, rowHeight, 1, pressed,
                                       fade);
-                else if (taskbarSkin.load() == 3 || taskbarSkin.load() == 4)
-                    DrawFlatPinnedHover(g, tile, fade);
+                else if (taskbarSkin.load() == 3 || (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())))
+                    DrawFlatPinnedHover(frameG, tile, fade);
                 else
-                    DrawTrayHoverTile(g, tile, true, fade);
+                    DrawTrayHoverTile(frameG, tile, true, fade);
             }
+            if (launchGraphics) {
+                launchGraphics->Flush();
+                ImageAttributes attributes;
+                ColorMatrix alpha = {{{1,0,0,0,0}, {0,1,0,0,0}, {0,0,1,0,0},
+                    {0,0,0,launchProps.frameAlpha / 255.0f,0}, {0,0,0,0,1}}};
+                attributes.SetColorMatrix(&alpha);
+                g.DrawImage(launchFrame.get(), Rect(x, 0, tileWidth, rowHeight),
+                            0, 0, tileWidth, rowHeight, UnitPixel, &attributes);
+            }
+            if (!userTask && attention)
+                T81PaintAttentionGlow(
+                    g, betaTask ? front : RECT{x, 0, x + L.width, rowHeight},
+                    attnLevel, betaTask);
+            if (running && (active || fade > 0.001f))
+                T81DrawButtonWhiteLight(g, betaTask ? front : cell, active,
+                                        s->hot == i ? fade : 0.0f);
             if (running && s->hot == i) {
                 if (T81IsWin7Skin(taskbarSkin.load()) ||
                     T81UsesWin8TaskGlow()) {
@@ -31902,18 +36056,12 @@ static void DrawBarForeground(HDC mem,
                 } else if (betaTask)
                     DrawBetaHotTrack(g, cell, i, fade);
             }
+            if (L.rows == 1) {
+                T81DrawOpeningGlow(g, betaTask ? front : cell, (size_t)i, true);
+                T81DrawOpeningGlow(g, betaTask ? front : cell, (size_t)i);
+            }
             ButtonPulse(g, cell, transition);
             g.Restore(savedClip);
-            if (!betaTask && GroupNeedsAttention((size_t)i)) {
-                if (T81IsWin10Skin(taskbarSkin.load())) {
-                    T81Win10PaintAttention(g, x, L.width, rowHeight);
-                } else {
-                    SolidBrush attention(Color(125, 255, 140, 20));
-                    g.FillRectangle(&attention, x + Px(2), Px(2),
-                                    std::max(1, L.width - Px(4)),
-                                    std::max(1, rowHeight - Px(4)));
-                }
-            }
             g.Restore(rowTransform);
         }
         g.ResetClip();
@@ -31928,24 +36076,25 @@ static void DrawBarForeground(HDC mem,
             g.FillRectangle(&caret, marker - 1, Px(4), std::max(1, Px(2)),
                             std::max(1, h - Px(8)));
         }
+        const bool desktopHot = s->hot == HIT_DESKTOP || s->dragHoverDesktop;
         if (T81IsWin10Skin(taskbarSkin.load())) {
             // Drawn with the other Windows 10 buttons.
         } else if (taskbarSkin.load() == 7 && !IsRectEmpty(&L.desktop)) {
-            T81ClassicDesktop(g, L.desktop, s->hot == HIT_DESKTOP,
+            T81ClassicDesktop(g, L.desktop, desktopHot,
                               s->betaDesktopPressed, Dpi());
         } else if (T81IsWin7Skin(taskbarSkin.load()) &&
                    !IsRectEmpty(&L.desktop)) {
-            DrawWin7StylerPeek(g, L.desktop, s->hot == HIT_DESKTOP,
+            DrawWin7StylerPeek(g, L.desktop, desktopHot,
                                s->betaDesktopPressed, Dpi());
         } else if (BetaTextureAvailable(0) && !IsRectEmpty(&L.desktop)) {
             DrawBetaTexture(g, 0, L.desktop);
-            if (s->hot == HIT_DESKTOP) {
+            if (desktopHot) {
                 SolidBrush overlay(
                     Color(s->betaDesktopPressed ? 42 : 26, 255, 255, 255));
                 g.FillRectangle(&overlay, (int)L.desktop.left, 0,
                                 (int)(L.desktop.right - L.desktop.left), h);
             }
-        } else if (s->hot == HIT_DESKTOP) {
+        } else if (desktopHot) {
             SolidBrush hover(Color(26, 255, 255, 255));
             g.FillRectangle(&hover, L.desktop.left, 0,
                             L.desktop.right - L.desktop.left, h);
@@ -31955,9 +36104,11 @@ static void DrawBarForeground(HDC mem,
             if (s->hot == hit && r.right > r.left)
                 DrawTrayHoverTile(g, r, true);
         };
-        bandHover(L.clock, HIT_CLOCK);
+        const float clockFade=T81TrayIconHover(s->bar,HIT_CLOCK,s->hot==HIT_CLOCK);
+        if (clockFade>0 && L.clock.right>L.clock.left)
+            DrawTrayHoverTile(g,L.clock,true,clockFade);
         bandHover(L.language, HIT_LANGUAGE);
-        bandHover(L.addressBand, HIT_BAND_ADDRESS);
+        // Address band: only its dropdown/refresh buttons have hover feedback.
         if (!s->bandsLocked) {
             Pen grip(Color(130, 245, 250, 255), 1);
             for (RECT band : {L.desktopBand, L.linksBand, L.addressBand})
@@ -32166,13 +36317,15 @@ static void DrawBarForeground(HDC mem,
     }
     if (s->addressBand && L.addressBand.right > L.addressBand.left) {
         RECT label = L.addressBand;
-        label.right = label.left + Px(66);
+        label.right = std::min(label.right,label.left+T81BandHeaderWidth(2));
+        if (!s->bandsLocked) label.left+=Px(6);
         DrawTextW(mem, Tr(L"Indirizzo", L"Address"), -1, &label,
                   DT_VCENTER | DT_CENTER | DT_SINGLELINE | DT_NOPREFIX);
     }
     auto drawBand = [&](RECT band, const wchar_t* title) {
         RECT arrow = BandArrowRect(band);
         band.right = arrow.left;
+        if (!s->bandsLocked) band.left+=Px(6);
         DrawTextW(mem, title, -1, &band,
                   DT_VCENTER | DT_CENTER | DT_SINGLELINE | DT_END_ELLIPSIS |
                       DT_NOPREFIX);
@@ -32195,6 +36348,20 @@ static void DrawBarForeground(HDC mem,
         trayGraphics.SetSmoothingMode(SmoothingModeAntiAlias);
         PaintPrivateArea(trayGraphics, mem, L, h);
     }
+}
+// Process-local values, not system RAM or Explorer-wide attribution.
+static void T81LogProcessMemory(const wchar_t* reason) {
+    PROCESS_MEMORY_COUNTERS_EX memory{};
+    memory.cb = sizeof(memory);
+    if (GetProcessMemoryInfo(GetCurrentProcess(),
+            reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), sizeof(memory)))
+        Wh_Log(L"[T81-MEMORY] reason=%ls pid=%lu private-KiB=%llu working-set-KiB=%llu peak-working-set-KiB=%llu GDI=%lu USER=%lu",
+            reason, GetCurrentProcessId(),
+            (unsigned long long)(memory.PrivateUsage / 1024),
+            (unsigned long long)(memory.WorkingSetSize / 1024),
+            (unsigned long long)(memory.PeakWorkingSetSize / 1024),
+            GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS),
+            GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS));
 }
 // Aggregate actual hover paint costs, not task enumeration/startup timings.
 struct T81HoverPaintMeasure {
@@ -32223,6 +36390,7 @@ struct T81HoverPaintMeasure {
                 L"ms perPixel=%d",
                 orientation, stats.count, stats.total / stats.count, stats.peak,
                 s && s->perPixelBar ? 1 : 0);
+            T81LogProcessMemory(L"hover-sample");
             stats = Stats{};
         }
     }
@@ -32247,6 +36415,10 @@ static void T81ApplyOpenFade(HDC dc,
                                [&](const T81OpenFade& fade) {
                                    return fade.key == s->groups[i].key;
                                });
+        // Supported skins use the opening light in the foreground renderer instead
+        // of making the whole new button (including its icon) transparent.
+        if (T81OpeningGlowSkin())
+            continue;
         if (it == s->openFades.end() || now < it->start ||
             now - it->start >= 200)
             continue;
@@ -32352,6 +36524,9 @@ static void T81ApplyOpenFade(HDC dc,
     }
     GdiFlush();
 }
+#ifdef TASKBAR81_TEST
+static bool testThrowBarPaint = false;
+#endif
 void Paint(HWND hwnd) {
     T81HoverPaintMeasure hoverMeasure(s && s->hot >= 0, L"horizontal");
     s->buttonPaintTick = GetTickCount64();
@@ -32359,6 +36534,9 @@ void Paint(HWND hwnd) {
     HDC dc = paint.dc;
     if (!dc)
         return;
+#ifdef TASKBAR81_TEST
+    if (testThrowBarPaint) throw std::bad_alloc();
+#endif
     RECT r{};
     GetClientRect(hwnd, &r);
     int w = r.right, h = r.bottom;
@@ -32399,8 +36577,14 @@ void Paint(HWND hwnd) {
         ConfigureBarAlpha(hwnd, false);
     }
     if (s->perPixelBar) {
-        AlphaSurface bg(dc, w, h), black(dc, w, h), white(dc, w, h);
+        T81FrameLease frame(dc, w, h);
+        AlphaSurface& bg = *frame.surface[0];
+        AlphaSurface& black = *frame.surface[1];
+        AlphaSurface& white = *frame.surface[2];
         if (bg.ok() && black.ok() && white.ok()) {
+            // A reused background must start as a fresh transparent DIB:
+            // translucent GDI+ fills must not accumulate alpha across frames.
+            memset(bg.bits, 0, (size_t)w * (size_t)h * 4);
             {
                 Graphics g(bg.dc);
                 PaintTaskbarBackground(g, w, h);
@@ -32433,7 +36617,10 @@ void Paint(HWND hwnd) {
                     UpdateLayeredWindow(hwnd, nullptr, &dst, &size, bg.dc, &src,
                                         0, &blend, ULW_ALPHA) != FALSE;
             if (rendered) {
+                bool firstFrame = !s->perPixelFrame;
                 s->perPixelFrame = true;
+                if (firstFrame)
+                    T81SetExperimentalBlur(hwnd);
 #ifdef TASKBAR81_TEST
                 ++testBarFrames;
 #endif
@@ -32444,6 +36631,7 @@ void Paint(HWND hwnd) {
                 L"[T81-DIAG] per-pixel taskbar failed, reverting to legacy "
                 L"alpha error=%lu",
                 GetLastError());
+            s->barAlphaRetryAt = GetTickCount64() + 1500;
             ConfigureBarAlpha(hwnd, false);
         }
     }
@@ -32485,15 +36673,31 @@ void Paint(HWND hwnd) {
  * update the destination, and always unregister on hide/source change/unload.
  * Reimplemented in native C++/GDI+; no WPF control or bitmap-capture fallback
  * is embedded. GPL-3.0-or-later. */
+static void T81FlushPreviewItemCloseRequest();
 void HidePreview() {
     if (!s)
         return;
+    T81FlushPreviewItemCloseRequest();
+    s->previewOpeningAnimated=false;
     if (s->preview) {
         KillTimer(s->preview, TIMER_PEEK);
         KillTimer(s->preview, TIMER_PREVIEW_ANIM);
         KillTimer(s->preview, TIMER_WIN7_PREVIEW_CLOSE);
+        KillTimer(s->preview, TIMER_PREVIEW_ITEM_CLOSE);
     }
+    s->previewItemCloseActive = false;
+    s->previewItemCloseIndex = -1;
+    s->previewItemCloseWindow = nullptr;
+    s->previewItemClosePid = 0;
+    s->previewItemCloseStartCells.clear();
+    s->previewItemCloseTargetCells.clear();
+    s->previewItemCloseStartThumbs.clear();
+    s->previewItemCloseTargetThumbs.clear();
+    s->previewItemCloseStartPopup = RECT{};
+    s->previewItemCloseTargetPopup = RECT{};
+    s->previewAnimActive = false;
     s->previewAnimClosing = false;
+    s->previewAnimPrepositioned = false;
     s->peekCandidate = nullptr;
     s->peekCandidatePid = 0;
     PeekOff(false);
@@ -32519,8 +36723,20 @@ void HidePreview() {
     if (s->preview && GetCapture() == s->preview)
         ReleaseCapture();
     s->previewTracking = false;
-    if (s->preview && IsWindow(s->preview))
+    if (s->preview && IsWindow(s->preview)) {
+        // Clear the popup alpha before hiding so the
+        // next show never flashes a stale frame at full opacity.
+        if (s->perPixelPreview && s->previewPixelFrame) {
+            BLENDFUNCTION b0{AC_SRC_OVER, 0, 0, AC_SRC_ALPHA};
+            UpdateLayeredWindow(s->preview, nullptr, nullptr, nullptr, nullptr,
+                                nullptr, 0, &b0, ULW_ALPHA);
+        } else if (s->previewLwaLayered) {
+            SetLayeredWindowAttributes(s->preview, 0, 0, LWA_ALPHA);
+        }
         ShowWindow(s->preview, SW_HIDE);
+    }
+    s->previewAnimAlpha = 255;
+    s->previewAnimStartAlpha = 255;
     if (s->tooltip && IsWindow(s->tooltip))
         ShowWindow(s->tooltip, SW_HIDE);
     HideInfoTip();
@@ -32529,6 +36745,75 @@ void HidePreview() {
     s->recoveryTooltipUntil = 0;
     if (s->bar)
         KillTimer(s->bar, TIMER_PREVIEW);
+}
+// Popup entry and exit use a short alpha fade with a menu-metric slide.
+// Opening eases out; closing eases in. The position follows the alpha progress.
+// Microsoft Learn references:
+//   CreateAccelerateDecelerateTransition: https://learn.microsoft.com/en-us/windows/win32/api/uianimation/nf-uianimation-iuianimationtransitionlibrary-createacceleratedeceleratetransition
+//   GetSystemMetricsForDpi (Win10 1607+): https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getsystemmetricsfordpi
+//   UpdateLayeredWindow: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-updatelayeredwindow
+//   SetLayeredWindowAttributes: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setlayeredwindowattributes
+//   Layered windows & WS_EX_TRANSPARENT: https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features
+static constexpr ULONGLONG kT81PopupAnimDurationMs = 167ULL;
+// Shared by the multi-item preview close/reflow animation for every skin.
+static constexpr ULONGLONG kT81PreviewItemCloseAnimDurationMs = 250ULL;
+static constexpr UINT kT81PopupAnimTimerMs = 10u;
+static int T81PopupAnimSlidePx() {
+    const UINT dpi = (UINT)std::max(96, Dpi());
+    int cy = GetSystemMetricsForDpi(SM_CYMENU, dpi);
+    if (cy <= 0)
+        cy = GetSystemMetrics(SM_CYMENU);
+    return cy > 0 ? cy : Px(20);
+}
+static void T81SetWindowTransparentEx(HWND h, bool transparent) {
+    if (!h || !IsWindow(h))
+        return;
+    LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+    LONG_PTR wanted =
+        transparent ? (ex | (LONG_PTR)WS_EX_TRANSPARENT)
+                    : (ex & ~((LONG_PTR)WS_EX_TRANSPARENT));
+    if (ex != wanted)
+        SetWindowLongPtrW(h, GWL_EXSTYLE, wanted);
+}
+static bool SetPreviewLwaAlpha(HWND h, BYTE alpha) {
+    if (!s || !h || !IsWindow(h) || s->perPixelPreview)
+        return false;
+#ifdef TASKBAR81_TEST
+    if (testForcePreviewLayeredFailure)
+        return false;
+#endif
+    LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+    const bool hadLayered = (ex & WS_EX_LAYERED) != 0;
+    if (!hadLayered)
+        SetWindowLongPtrW(h, GWL_EXSTYLE, ex | (LONG_PTR)WS_EX_LAYERED);
+    if (SetLayeredWindowAttributes(h, 0, alpha, LWA_ALPHA)) {
+        s->previewLwaLayered = true;
+        return true;
+    }
+    if (!hadLayered) {
+        SetWindowLongPtrW(h, GWL_EXSTYLE, ex & ~((LONG_PTR)WS_EX_LAYERED));
+        s->previewLwaLayered = false;
+    }
+    return false;
+}
+static void ApplyPreviewAnimFrame(HWND h, int x, int y, BYTE alpha) {
+    if (!s || !h || !IsWindow(h))
+        return;
+    s->previewAnimAlpha = alpha;
+    if (s->perPixelPreview && s->previewPixelFrame) {
+        POINT dst{x, y};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
+        if (!UpdateLayeredWindow(h, nullptr, &dst, nullptr, nullptr, nullptr, 0,
+                                 &blend, ULW_ALPHA)) {
+            SetWindowPos(h, nullptr, x, y, 0, 0,
+                         SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+        }
+        return;
+    }
+    SetWindowPos(h, nullptr, x, y, 0, 0,
+                 SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+    if (!s->perPixelPreview)
+        SetPreviewLwaAlpha(h, alpha);
 }
 static bool PreviewAnimationsEnabled() {
 #ifdef TASKBAR81_TEST
@@ -32541,56 +36826,510 @@ static bool PreviewAnimationsEnabled() {
 }
 static void StartPreviewAnimation(bool closing) {
     if (!s || !s->preview || !IsWindowVisible(s->preview)) {
+        if (s)
+            s->previewAnimPrepositioned = false;
         if (closing)
             HidePreview();
         return;
     }
-    if (!PreviewAnimationsEnabled()) {
-        if (closing)
+    if ((closing && !s->previewOpeningAnimated) || !PreviewAnimationsEnabled()) {
+        s->previewAnimActive = false;
+        s->previewAnimClosing = false;
+        if (closing) {
+            s->previewAnimPrepositioned = false;
             HidePreview();
+        } else if (s->previewAnimPrepositioned) {
+            s->previewAnimPrepositioned = false;
+            ApplyPreviewAnimFrame(s->preview, s->previewAnimX, s->previewAnimY,
+                                  255);
+        }
         return;
     }
-    RECT r{}, bar{};
-    GetWindowRect(s->preview, &r);
-    GetWindowRect(s->bar, &bar);
-    s->previewAnimX = r.left;
-    s->previewAnimY = r.top;
-    s->previewAnimOffsetX =
-        s->verticalActive ? (s->verticalSide == 1 ? -Px(4) : Px(4)) : 0;
-    s->previewAnimOffset =
-        s->verticalActive ? 0 : (r.bottom <= bar.top ? Px(4) : -Px(4));
-    s->previewAnimStart = GetTickCount64();
+    if (s->previewAnimActive && s->previewAnimClosing == closing)
+        return;
+    const ULONGLONG now = GetTickCount64();
+    const bool reversing =
+        s->previewAnimActive && s->previewAnimClosing != closing;
+    if (reversing) {
+        // Interrupt opposite animation (26 <-> 27) and scale duration to match
+        // CTrayAnimationManager::_StartAnimationHelper.
+        const ULONGLONG prevDur =
+            std::max<ULONGLONG>(1ULL, s->previewAnimDurationMs);
+        const ULONGLONG prevElapsed =
+            std::min(prevDur, now - s->previewAnimStart);
+        s->previewAnimStartAlpha = s->previewAnimAlpha;
+        s->previewAnimDurationMs = std::max<ULONGLONG>(
+            1ULL, (ULONGLONG)MulDiv((int)kT81PopupAnimDurationMs,
+                                    (int)prevElapsed, (int)prevDur));
+        s->previewAnimPrepositioned = false;
+        if (closing && s->previewAnimStartAlpha == 0) {
+            HidePreview();
+            return;
+        }
+        if (!closing && s->previewAnimStartAlpha == 255) {
+            KillTimer(s->preview, TIMER_PREVIEW_ANIM);
+            s->previewAnimActive = false;
+            s->previewAnimClosing = false;
+            ApplyPreviewAnimFrame(s->preview, s->previewAnimX, s->previewAnimY,
+                                  255);
+            return;
+        }
+    } else if (!closing && s->previewAnimPrepositioned) {
+        s->previewAnimPrepositioned = false;
+        s->previewAnimStartAlpha = 0;
+        s->previewAnimDurationMs = kT81PopupAnimDurationMs;
+        ApplyPreviewAnimFrame(s->preview,
+                              s->previewAnimX + s->previewAnimOffsetX,
+                              s->previewAnimY + s->previewAnimOffset, 0);
+    } else {
+        s->previewAnimPrepositioned = false;
+        RECT r{}, bar{};
+        GetWindowRect(s->preview, &r);
+        GetWindowRect(s->bar, &bar);
+        const int slide = T81PopupAnimSlidePx();
+        const bool barTop =
+            (s->nativeEdge == ABE_TOP) || (r.top >= bar.bottom);
+        s->previewAnimX = r.left;
+        s->previewAnimY = r.top;
+        s->previewAnimOffsetX =
+            s->verticalActive ? (s->verticalSide == 1 ? -slide : slide) : 0;
+        s->previewAnimOffset =
+            s->verticalActive ? 0 : (barTop ? -slide : slide);
+        s->previewAnimStartAlpha = closing ? 255 : 0;
+        s->previewAnimDurationMs = kT81PopupAnimDurationMs;
+        if (!closing)
+            ApplyPreviewAnimFrame(s->preview,
+                                  s->previewAnimX + s->previewAnimOffsetX,
+                                  s->previewAnimY + s->previewAnimOffset, 0);
+        else if (!s->perPixelPreview && !s->previewLwaLayered)
+            SetPreviewLwaAlpha(s->preview, 255);
+    }
+    s->previewAnimStart = now;
     s->previewAnimClosing = closing;
-    if (!closing)
-        SetWindowPos(s->preview, nullptr, r.left + s->previewAnimOffsetX,
-                     r.top + s->previewAnimOffset, 0, 0,
-                     SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
-    if (!SetTimer(s->preview, TIMER_PREVIEW_ANIM, 16, nullptr)) {
+    s->previewAnimActive = true;
+    if (!SetTimer(s->preview, TIMER_PREVIEW_ANIM, kT81PopupAnimTimerMs,
+                  nullptr)) {
+        s->previewAnimActive = false;
+        s->previewAnimClosing = false;
         if (closing)
             HidePreview();
         else
-            SetWindowPos(s->preview, nullptr, r.left, r.top, 0, 0,
-                         SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+            ApplyPreviewAnimFrame(s->preview, s->previewAnimX, s->previewAnimY,
+                                  255);
+    } else if (!closing) {
+        s->previewOpeningAnimated=true;
+    }
+}
+// Hover dismissals preserve the live thumbnail until the closing frame.
+// Immediate HidePreview remains the cleanup/click/source-change primitive.
+static void DismissHoveredPreview() {
+    if (s && s->preview && IsWindowVisible(s->preview) &&
+        s->previewOpeningAnimated) {
+        PeekOff(false);
+        StartPreviewAnimation(true);
+    } else {
+        HidePreview();
     }
 }
 static void TickPreviewAnimation() {
     if (!s || !s->preview)
         return;
-    ULONGLONG elapsed = GetTickCount64() - s->previewAnimStart;
-    float t = std::min(
-        1.0f, (float)elapsed / (s->previewAnimClosing ? 100.0f : 65.0f));
-    float progress = s->previewAnimClosing ? t : (1.0f - t);
-    int y = s->previewAnimY + (int)std::lround(progress * s->previewAnimOffset);
-    int x =
-        s->previewAnimX + (int)std::lround(progress * s->previewAnimOffsetX);
-    SetWindowPos(s->preview, nullptr, x, y, 0, 0,
-                 SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
-    if (t >= 1.0f) {
+    const ULONGLONG elapsed = GetTickCount64() - s->previewAnimStart;
+    const double dur =
+        (double)std::max<ULONGLONG>(1ULL, s->previewAnimDurationMs);
+    const double t = std::min(1.0, (double)elapsed / dur);
+    BYTE alpha = 255;
+    if (t >= 1.0) {
+        alpha = s->previewAnimClosing ? 0 : 255;
+    } else if (s->previewAnimClosing) {
+        // Closing uses an ease-in quadratic fade.
+        const double v = (double)s->previewAnimStartAlpha * (1.0 - t * t);
+        alpha = (BYTE)std::clamp((int)std::lround(v), 0, 255);
+    } else {
+        // Opening uses an ease-out quadratic fade.
+        const double eased = 1.0 - (1.0 - t) * (1.0 - t);
+        const double v = (double)s->previewAnimStartAlpha +
+                         (255.0 - (double)s->previewAnimStartAlpha) * eased;
+        alpha = (BYTE)std::clamp((int)std::lround(v), 0, 255);
+    }
+    const int x =
+        s->previewAnimX + MulDiv(s->previewAnimOffsetX, 255 - (int)alpha, 255);
+    const int y =
+        s->previewAnimY + MulDiv(s->previewAnimOffset, 255 - (int)alpha, 255);
+    ApplyPreviewAnimFrame(s->preview, x, y, alpha);
+    if (t >= 1.0) {
         KillTimer(s->preview, TIMER_PREVIEW_ANIM);
-        if (s->previewAnimClosing)
+        const bool wasClosing = s->previewAnimClosing;
+        s->previewAnimActive = false;
+        s->previewAnimClosing = false;
+        if (wasClosing)
             HidePreview();
     }
 }
+// A taskbar preview close is animated per thumbnail, not by dismissing the
+// entire popup. Microsoft documents DwmUpdateThumbnailProperties as updating
+// the destination rectangle and opacity; each frame below updates those
+// documented values, then unregisters only the closing relationship after the
+// transition completes. There is no public DWM API that runs a thumbnail
+// close/reflow animation by itself.
+// Microsoft Learn:
+// https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmupdatethumbnailproperties
+// https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ns-dwmapi-dwm_thumbnail_properties
+// https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmunregisterthumbnail
+static RECT T81InterpolateRect(const RECT& from, const RECT& to, double t) {
+    auto lerp = [t](LONG a, LONG b) {
+        return (LONG)std::lround((double)a + ((double)b - a) * t);
+    };
+    return RECT{lerp(from.left, to.left), lerp(from.top, to.top),
+                lerp(from.right, to.right), lerp(from.bottom, to.bottom)};
+}
+static RECT T81InterpolatePopupLocalRect(const RECT& startPopup,
+                                         const RECT& targetPopup,
+                                         const RECT& startLocal,
+                                         const RECT& targetLocal,
+                                         double t) {
+    const RECT fromScreen{startPopup.left + startLocal.left,
+                          startPopup.top + startLocal.top,
+                          startPopup.left + startLocal.right,
+                          startPopup.top + startLocal.bottom};
+    const RECT toScreen{targetPopup.left + targetLocal.left,
+                        targetPopup.top + targetLocal.top,
+                        targetPopup.left + targetLocal.right,
+                        targetPopup.top + targetLocal.bottom};
+    const RECT popup = T81InterpolateRect(startPopup, targetPopup, t);
+    RECT screen = T81InterpolateRect(fromScreen, toScreen, t);
+    OffsetRect(&screen, -popup.left, -popup.top);
+    return screen;
+}
+static void T81SetPreviewThumbnailFrame(PreviewItem& item,
+                                        const RECT& destination,
+                                        BYTE opacity) {
+    if (!item.thumbnail)
+        return;
+    DWM_THUMBNAIL_PROPERTIES properties{};
+    properties.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_OPACITY;
+    properties.rcDestination = destination;
+    properties.opacity = opacity;
+    const HRESULT hr =
+        DwmUpdateThumbnailProperties(item.thumbnail, &properties);
+    if (SUCCEEDED(hr)) {
+        item.thumbnailRect = destination;
+        item.win7ThumbnailRect = destination;
+        return;
+    }
+    Wh_Log(L"[T81-PREVIEW] close animation thumbnail update failed hwnd=%p "
+           L"hr=0x%08lX; dropping only this thumbnail",
+           item.hwnd, (unsigned long)hr);
+    DwmUnregisterThumbnail(item.thumbnail);
+    item.thumbnail = nullptr;
+    item.thumbnailRect = RECT{};
+    item.win7ThumbnailRect = RECT{};
+}
+static void T81ResetPreviewItemCloseAnimation() {
+    if (!s)
+        return;
+    if (s->preview)
+        KillTimer(s->preview, TIMER_PREVIEW_ITEM_CLOSE);
+    s->previewItemCloseActive = false;
+    s->previewItemCloseIndex = -1;
+    s->previewItemCloseWindow = nullptr;
+    s->previewItemClosePid = 0;
+    s->previewItemCloseStart = 0;
+    s->previewItemCloseStartCells.clear();
+    s->previewItemCloseTargetCells.clear();
+    s->previewItemCloseStartThumbs.clear();
+    s->previewItemCloseTargetThumbs.clear();
+    s->previewItemCloseStartPopup = RECT{};
+    s->previewItemCloseTargetPopup = RECT{};
+}
+// If an in-flight close animation is interrupted, honor the user's original
+// request after validating that the HWND still belongs to the same process.
+static void T81FlushPreviewItemCloseRequest() {
+    if (!s || !s->previewItemCloseActive)
+        return;
+    const HWND hwnd = s->previewItemCloseWindow;
+    const DWORD expectedPid = s->previewItemClosePid;
+    T81ResetPreviewItemCloseAnimation();
+    DWORD actualPid = 0;
+    if (hwnd && expectedPid && IsWindow(hwnd))
+        GetWindowThreadProcessId(hwnd, &actualPid);
+    if (actualPid == expectedPid && IsWindow(hwnd))
+        RequestTaskClose(hwnd);
+}
+static void T81FitPreviewToRemainingItems() {
+    if (!s || !s->preview || !IsWindow(s->preview) || s->previews.empty())
+        return;
+    RECT old{};
+    if (!GetWindowRect(s->preview, &old))
+        return;
+    LONG right = 0, bottom = 0;
+    for (const auto& item : s->previews) {
+        right = std::max(right, item.cell.right);
+        bottom = std::max(bottom, item.cell.bottom);
+    }
+    const int pad = std::max(0, s->previewOuterPad);
+    const int width = std::clamp((int)right + pad, 1,
+                                 (int)(old.right - old.left));
+    const int height = std::clamp((int)bottom + pad, 1,
+                                  (int)(old.bottom - old.top));
+    if (width == old.right - old.left && height == old.bottom - old.top)
+        return;
+    int x = old.left, y = old.top;
+    if (s->verticalActive) {
+        y = s->previewAnchorY - height / 2;
+        if (s->verticalSide != 1)
+            x = old.right - width;
+    } else {
+        x = s->previewAnchorX - width / 2;
+        if (s->nativeEdge != ABE_TOP)
+            y = old.bottom - height;
+    }
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (GetMonitorInfoW(MonitorFromWindow(s->bar, MONITOR_DEFAULTTONEAREST),
+                        &mi)) {
+        x = std::clamp(x, (int)mi.rcWork.left,
+                       std::max((int)mi.rcWork.left,
+                                (int)mi.rcWork.right - width));
+        y = std::clamp(y, (int)mi.rcWork.top,
+                       std::max((int)mi.rcWork.top,
+                                (int)mi.rcWork.bottom - height));
+    }
+    SetWindowPos(s->preview, HWND_TOPMOST, x, y, width, height,
+                 SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+}
+// Preserve the outgoing thumbnail layout while recalculating the next layout,
+// then animate each public DWM destination rectangle toward the taskbar button.
+static RECT T81PreviewPopupRectForTargets(const std::vector<RECT>& cells,
+                                          int excludedIndex,
+                                          const RECT& startPopup) {
+    LONG right = 0, bottom = 0;
+    bool haveCell = false;
+    for (size_t i = 0; i < cells.size(); ++i) {
+        if ((int)i == excludedIndex)
+            continue;
+        right = std::max(right, cells[i].right);
+        bottom = std::max(bottom, cells[i].bottom);
+        haveCell = true;
+    }
+    if (!haveCell)
+        return startPopup;
+    const int pad = std::max(0, s->previewOuterPad);
+    const int oldWidth = (int)(startPopup.right - startPopup.left);
+    const int oldHeight = (int)(startPopup.bottom - startPopup.top);
+    const int width = std::clamp((int)right + pad, 1, oldWidth);
+    const int height = std::clamp((int)bottom + pad, 1, oldHeight);
+    int x = startPopup.left, y = startPopup.top;
+    if (s->verticalActive) {
+        y = s->previewAnchorY - height / 2;
+        if (s->verticalSide != 1)
+            x = startPopup.right - width;
+    } else {
+        x = s->previewAnchorX - width / 2;
+        if (s->nativeEdge != ABE_TOP)
+            y = startPopup.bottom - height;
+    }
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (GetMonitorInfoW(MonitorFromWindow(s->bar, MONITOR_DEFAULTTONEAREST),
+                        &mi)) {
+        x = std::clamp(x, (int)mi.rcWork.left,
+                       std::max((int)mi.rcWork.left,
+                                (int)mi.rcWork.right - width));
+        y = std::clamp(y, (int)mi.rcWork.top,
+                       std::max((int)mi.rcWork.top,
+                                (int)mi.rcWork.bottom - height));
+    }
+    return RECT{x, y, x + width, y + height};
+}
+static void T81FinishPreviewItemCloseAnimation() {
+    if (!s || !s->previewItemCloseActive)
+        return;
+    const int closingIndex = s->previewItemCloseIndex;
+    const HWND closingWindow = s->previewItemCloseWindow;
+    const DWORD closingPid = s->previewItemClosePid;
+    auto targets = std::move(s->previewItemCloseTargetCells);
+    auto thumbTargets = std::move(s->previewItemCloseTargetThumbs);
+    if (closingIndex < 0 || (size_t)closingIndex >= s->previews.size() ||
+        targets.size() != s->previews.size() ||
+        s->previews[(size_t)closingIndex].hwnd != closingWindow ||
+        s->previews[(size_t)closingIndex].processId != closingPid) {
+        T81FlushPreviewItemCloseRequest();
+        return;
+    }
+    KillTimer(s->preview, TIMER_PREVIEW_ITEM_CLOSE);
+    PreviewItem& closing = s->previews[(size_t)closingIndex];
+    if (closing.thumbnail)
+        DwmUnregisterThumbnail(closing.thumbnail);
+    if (closing.icon)
+        DestroyIcon(closing.icon);
+    s->previews.erase(s->previews.begin() + closingIndex);
+    for (size_t i = 0; i < s->previews.size(); ++i) {
+        const size_t oldIndex = i < (size_t)closingIndex ? i : i + 1;
+        if (oldIndex < targets.size())
+            s->previews[i].cell = targets[oldIndex];
+        if (oldIndex < thumbTargets.size() && s->previews[i].thumbnail) {
+            s->previews[i].thumbnailRect = thumbTargets[oldIndex];
+            T81SetPreviewThumbnailFrame(s->previews[i], thumbTargets[oldIndex],
+                                        255);
+        }
+    }
+    s->previewTotal = std::max(0, s->previewTotal - 1);
+    s->previewHot = -1;
+    s->previewCloseHot = false;
+    s->previewClosePress = false;
+    s->previewClosePressedIndex = -1;
+    s->previewClosePressedWindow = nullptr;
+    s->previewClosePressedPid = 0;
+    s->previewCloseCancelled = false;
+    s->previewExtras.erase(
+        std::remove_if(s->previewExtras.begin(), s->previewExtras.end(),
+                       [closingWindow](const PreviewExtra& extra) {
+                           return extra.hwnd == closingWindow;
+                       }),
+        s->previewExtras.end());
+    T81ResetPreviewItemCloseAnimation();
+    T81FitPreviewToRemainingItems();
+    InvalidateRect(s->preview, nullptr, FALSE);
+    UpdateWindow(s->preview);
+
+    DWORD actualPid = 0;
+    if (closingPid && IsWindow(closingWindow))
+        GetWindowThreadProcessId(closingWindow, &actualPid);
+    if (closingPid && actualPid == closingPid && IsWindow(closingWindow))
+        RequestTaskClose(closingWindow);
+}
+static void TickPreviewItemCloseAnimation() {
+    if (!s || !s->previewItemCloseActive)
+        return;
+    if (!s->preview || !IsWindow(s->preview)) {
+        T81FlushPreviewItemCloseRequest();
+        return;
+    }
+    const size_t count = s->previews.size();
+    if (s->previewItemCloseIndex < 0 ||
+        (size_t)s->previewItemCloseIndex >= count ||
+        s->previewItemCloseStartCells.size() != count ||
+        s->previewItemCloseTargetCells.size() != count ||
+        s->previewItemCloseStartThumbs.size() != count ||
+        s->previewItemCloseTargetThumbs.size() != count) {
+        T81FlushPreviewItemCloseRequest();
+        return;
+    }
+    const ULONGLONG elapsed = GetTickCount64() - s->previewItemCloseStart;
+    constexpr ULONGLONG duration = kT81PreviewItemCloseAnimDurationMs;
+    const double t = std::min(1.0, (double)elapsed / (double)duration);
+    // Smoothstep gives the closing thumbnail and following cards a shared,
+    // zero-velocity start/end, while DWM composes each updated frame.
+    const double eased = t * t * (3.0 - 2.0 * t);
+    const int closingIndex = s->previewItemCloseIndex;
+    const RECT popupFrame = T81InterpolateRect(
+        s->previewItemCloseStartPopup, s->previewItemCloseTargetPopup, eased);
+    SetWindowPos(s->preview, HWND_TOPMOST, popupFrame.left, popupFrame.top,
+                 std::max(1L, popupFrame.right - popupFrame.left),
+                 std::max(1L, popupFrame.bottom - popupFrame.top),
+                 SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    for (size_t i = 0; i < count; ++i) {
+        PreviewItem& item = s->previews[i];
+        item.cell = T81InterpolatePopupLocalRect(
+            s->previewItemCloseStartPopup, s->previewItemCloseTargetPopup,
+            s->previewItemCloseStartCells[i],
+            s->previewItemCloseTargetCells[i], eased);
+        const RECT thumb = T81InterpolatePopupLocalRect(
+            s->previewItemCloseStartPopup, s->previewItemCloseTargetPopup,
+            s->previewItemCloseStartThumbs[i],
+            s->previewItemCloseTargetThumbs[i], eased);
+        const BYTE opacity = i == (size_t)closingIndex
+                                 ? (BYTE)std::clamp(
+                                       (int)std::lround(255.0 * (1.0 - eased)),
+                                       0, 255)
+                                 : 255;
+        T81SetPreviewThumbnailFrame(item, thumb, opacity);
+    }
+    InvalidateRect(s->preview, nullptr, FALSE);
+    if (t >= 1.0)
+        T81FinishPreviewItemCloseAnimation();
+}
+static bool BeginPreviewItemCloseAnimation(int index) {
+    if (!s || !s->preview || !IsWindowVisible(s->preview) || index < 0 ||
+        (size_t)index >= s->previews.size() || s->previewItemCloseActive ||
+        s->previewAnimActive || !PreviewAnimationsEnabled())
+        return false;
+    size_t closeable = 0;
+    for (const auto& item : s->previews)
+        if (!item.more)
+            ++closeable;
+    if (closeable < 2)
+        return false;
+    const PreviewItem& closing = s->previews[(size_t)index];
+    if (closing.more || !closing.hwnd || !closing.processId)
+        return false;
+    try {
+        s->previewItemCloseStartCells.clear();
+        s->previewItemCloseTargetCells.clear();
+        s->previewItemCloseStartThumbs.clear();
+        s->previewItemCloseTargetThumbs.clear();
+        s->previewItemCloseStartCells.reserve(s->previews.size());
+        s->previewItemCloseTargetCells.reserve(s->previews.size());
+        s->previewItemCloseStartThumbs.reserve(s->previews.size());
+        s->previewItemCloseTargetThumbs.reserve(s->previews.size());
+        for (const auto& item : s->previews) {
+            s->previewItemCloseStartCells.push_back(item.cell);
+            s->previewItemCloseStartThumbs.push_back(item.thumbnailRect);
+        }
+    } catch (...) {
+        T81ResetPreviewItemCloseAnimation();
+        return false;
+    }
+    const LONG travel = Px(12);
+    const LONG dx = s->verticalActive ? (s->verticalSide == 1 ? -travel : travel)
+                                      : 0;
+    const LONG dy = s->verticalActive ? 0
+                     : s->nativeEdge == ABE_TOP ? -travel
+                                                : travel;
+    for (size_t i = 0; i < s->previews.size(); ++i) {
+        RECT targetCell = s->previewItemCloseStartCells[i];
+        if (i == (size_t)index) {
+            OffsetRect(&targetCell, dx, dy);
+        } else if (i > (size_t)index) {
+            targetCell = s->previewItemCloseStartCells[i - 1];
+        }
+        s->previewItemCloseTargetCells.push_back(targetCell);
+        RECT targetThumb = s->previewItemCloseStartThumbs[i];
+        if (i == (size_t)index) {
+            OffsetRect(&targetThumb, dx, dy);
+        } else if (i > (size_t)index) {
+            const RECT& fromCell = s->previewItemCloseStartCells[i];
+            targetThumb = s->previewItemCloseStartThumbs[i];
+            OffsetRect(&targetThumb,
+                       targetCell.left - fromCell.left,
+                       targetCell.top - fromCell.top);
+        }
+        s->previewItemCloseTargetThumbs.push_back(targetThumb);
+    }
+    if (!GetWindowRect(s->preview, &s->previewItemCloseStartPopup)) {
+        T81ResetPreviewItemCloseAnimation();
+        return false;
+    }
+    s->previewItemCloseTargetPopup = T81PreviewPopupRectForTargets(
+        s->previewItemCloseTargetCells, index,
+        s->previewItemCloseStartPopup);
+    s->previewItemCloseIndex = index;
+    s->previewItemCloseWindow = closing.hwnd;
+    s->previewItemClosePid = closing.processId;
+    s->previewItemCloseStart = GetTickCount64();
+    s->previewItemCloseActive = true;
+    if (!SetTimer(s->preview, TIMER_PREVIEW_ITEM_CLOSE,
+                  kT81PopupAnimTimerMs, nullptr)) {
+        T81ResetPreviewItemCloseAnimation();
+        return false;
+    }
+    s->previewHot = index;
+    s->previewCloseHot = false;
+    InvalidateRect(s->preview, nullptr, FALSE);
+    return true;
+}
+
 // Use the same color source as the taskbar background. The native tray sample
 // only applies when the horizontal background actually paints that sample;
 // never let a stale sample override a custom color or an integrated tray.
@@ -32614,16 +37353,167 @@ static Color PreviewTaskbarColor() {
     }
     return EffectiveTaskbarColor();
 }
+static BYTE EffectivePreviewBackgroundOpacity() {
+    int skin = taskbarSkin.load();
+    int raw = previewOpacity.load();
+    if (raw == 200) {
+        if ((T81IsWin7Skin(skin) && skin != 6) || skin == 2)
+            return experimentalLiveBlur.load() ? 112 : 152;
+        if (T81IsWin10Skin(skin))
+            return T81W10Sys().transparency ? (T81W10Light() ? 216 : 178) : 255;
+    }
+    return (BYTE)std::clamp(raw, 60, 255);
+}
+static void DrawWin7GlassSurface(Graphics& g, int w, int h, Color base) {
+    if (w <= 0 || h <= 0)
+        return;
+    SolidBrush fill(Mix(base, Color(255, 246, 249, 253), 14));
+    g.FillRectangle(&fill, 0, 0, w, h);
+    LinearGradientBrush sheen(Point(0, 0), Point(0, std::max(1, h)),
+                              Color(72, 255, 255, 255), Color(28, 0, 0, 0));
+    Color colors[4] = {Color(72, 255, 255, 255), Color(24, 255, 255, 255),
+                       Color(0, 255, 255, 255), Color(28, 0, 0, 0)};
+    REAL stops[4] = {0.0f, 0.34f, 0.52f, 1.0f};
+    sheen.SetInterpolationColors(colors, stops, 4);
+    g.FillRectangle(&sheen, 0, 0, w, h);
+    if (s && s->betaTexture[29] && s->betaTexture[29]->GetWidth() &&
+        s->betaTexture[29]->GetHeight()) {
+        Image* refl = s->betaTexture[29];
+        ColorMatrix cm = {{{1, 0, 0, 0, 0},
+                           {0, 1, 0, 0, 0},
+                           {0, 0, 1, 0, 0},
+                           {0, 0, 0, 0.16f, 0},
+                           {0, 0, 0, 0, 1}}};
+        ImageAttributes attr;
+        attr.SetColorMatrix(&cm);
+        attr.SetWrapMode(WrapModeTileFlipX);
+        auto saved = g.Save();
+        g.SetInterpolationMode(InterpolationModeHighQualityBilinear);
+        g.DrawImage(refl, Rect(0, 0, w, h), 0, 0, (int)refl->GetWidth(),
+                    (int)refl->GetHeight(), UnitPixel, &attr);
+        g.Restore(saved);
+    }
+}
+static void DrawWin7AeroPreviewGlassSurface(Graphics& g,
+                                            int w,
+                                            int h,
+                                            Color base) {
+    if (w <= 0 || h <= 0)
+        return;
+    SolidBrush fill(Mix(base, Color(255, 240, 246, 252), 10));
+    g.FillRectangle(&fill, 0, 0, w, h);
+    LinearGradientBrush sheen(Point(0, 0), Point(0, std::max(1, h)),
+                              Color(22, 255, 255, 255), Color(18, 0, 0, 0));
+    Color colors[4] = {Color(22, 255, 255, 255), Color(8, 255, 255, 255),
+                       Color(0, 255, 255, 255), Color(18, 0, 0, 0)};
+    REAL stops[4] = {0.0f, 0.35f, 0.55f, 1.0f};
+    sheen.SetInterpolationColors(colors, stops, 4);
+    g.FillRectangle(&sheen, 0, 0, w, h);
+    if (s && s->betaTexture[29] && s->betaTexture[29]->GetWidth() &&
+        s->betaTexture[29]->GetHeight()) {
+        Image* refl = s->betaTexture[29];
+        ColorMatrix cm = {{{1, 0, 0, 0, 0},
+                           {0, 1, 0, 0, 0},
+                           {0, 0, 1, 0, 0},
+                           {0, 0, 0, 0.09f, 0},
+                           {0, 0, 0, 0, 1}}};
+        ImageAttributes attr;
+        attr.SetColorMatrix(&cm);
+        attr.SetWrapMode(WrapModeTileFlipX);
+        auto saved = g.Save();
+        g.SetInterpolationMode(InterpolationModeHighQualityBilinear);
+        g.DrawImage(refl, Rect(0, 0, w, h), 0, 0, (int)refl->GetWidth(),
+                    (int)refl->GetHeight(), UnitPixel, &attr);
+        g.Restore(saved);
+    }
+}
+// Transitional Aero Glass surface for Windows 8 Beta 8148 (richer hybrid shine
+// & diagonal reflection) and Windows 8 Release Preview 8400 (flatter, cleaner
+// pre-RTM glass without the heavy alpha=72 top band).
+static void DrawWin8HybridPreviewGlassSurface(Graphics& g,
+                                              int w,
+                                              int h,
+                                              Color base,
+                                              bool releasePreview) {
+    if (w <= 0 || h <= 0)
+        return;
+    SolidBrush fill(Mix(base,
+                        releasePreview ? Color(255, 240, 246, 252)
+                                       : Color(255, 242, 247, 253),
+                        releasePreview ? 8 : 12));
+    g.FillRectangle(&fill, 0, 0, w, h);
+    const BYTE topA = releasePreview ? 14 : 34;
+    const BYTE midA = releasePreview ? 5 : 12;
+    const BYTE botA = releasePreview ? 12 : 20;
+    LinearGradientBrush sheen(Point(0, 0), Point(0, std::max(1, h)),
+                              Color(topA, 255, 255, 255), Color(botA, 0, 0, 0));
+    Color colors[4] = {Color(topA, 255, 255, 255), Color(midA, 255, 255, 255),
+                       Color(0, 255, 255, 255), Color(botA, 0, 0, 0)};
+    REAL stops[4] = {0.0f, releasePreview ? 0.35f : 0.34f,
+                     releasePreview ? 0.55f : 0.54f, 1.0f};
+    sheen.SetInterpolationColors(colors, stops, 4);
+    g.FillRectangle(&sheen, 0, 0, w, h);
+    if (s && s->betaTexture[29] && s->betaTexture[29]->GetWidth() &&
+        s->betaTexture[29]->GetHeight()) {
+        Image* refl = s->betaTexture[29];
+        const REAL reflAlpha = releasePreview ? 0.06f : 0.14f;
+        ColorMatrix cm = {{{1, 0, 0, 0, 0},
+                           {0, 1, 0, 0, 0},
+                           {0, 0, 1, 0, 0},
+                           {0, 0, 0, reflAlpha, 0},
+                           {0, 0, 0, 0, 1}}};
+        ImageAttributes attr;
+        attr.SetColorMatrix(&cm);
+        attr.SetWrapMode(WrapModeTileFlipX);
+        auto saved = g.Save();
+        g.SetInterpolationMode(InterpolationModeHighQualityBilinear);
+        g.DrawImage(refl, Rect(0, 0, w, h), 0, 0, (int)refl->GetWidth(),
+                    (int)refl->GetHeight(), UnitPixel, &attr);
+        g.Restore(saved);
+    }
+}
 static void DrawPreviewBackground(HDC dc, RECT r) {
     Graphics g(dc);
     Color base = PreviewTaskbarColor();
-    SolidBrush bg(T81IsWin10Skin(taskbarSkin.load())
+    int skin = taskbarSkin.load();
+    if (T81IsWin7AeroPreview(skin)) {
+        DrawWin7AeroPreviewGlassSurface(g, r.right, r.bottom, base);
+        return;
+    }
+    if (T81IsWin8BetaPreview(skin)) {
+        DrawWin8HybridPreviewGlassSurface(g, r.right, r.bottom, base, false);
+        return;
+    }
+    if (T81IsWin8RpPreview(skin)) {
+        DrawWin8HybridPreviewGlassSurface(g, r.right, r.bottom, base, true);
+        return;
+    }
+    if ((T81IsWin7Skin(skin) && skin != 6) || skin == 2) {
+        DrawWin7GlassSurface(g, r.right, r.bottom, base);
+        return;
+    }
+    // Windows 8.0 / 8.1 RTM: DwmEnableBlurBehindWindow stopped applying blur
+    // starting in Windows 8 due to flat visual styling changes:
+    //   https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmenableblurbehindwindow
+    SolidBrush bg(T81IsWin10Skin(skin)
                       ? base
                       : Mix(base, Color(255, 246, 249, 251), 8));
     g.FillRectangle(&bg, 0, 0, r.right, r.bottom);
 }
 // One geometry source for drawing, hover and the enlarged hit target.
+// Header is our own chrome; source frame is independently controlled by DWM.
+static bool T81HideThumbnailHeader() {
+    return (thumbnailTitleBars.load()&1) && taskbarSkin.load()!=6 && taskbarSkin.load()!=7;
+}
+static bool T81ThumbnailClientOnly() { return (thumbnailTitleBars.load()&2)!=0; }
+static int T81ThumbnailHeaderReduction() {
+    if (!T81HideThumbnailHeader()) return 0;
+    const int skin=taskbarSkin.load();
+    return Px(T81IsWin7To81ThumbPreview(skin) ? 21 :
+              T81IsWin7Skin(skin) ? 26 : T81IsWin10Skin(skin) ? 24 : 19);
+}
 static RECT PreviewCloseButtonRect(const PreviewItem& item) {
+    if (item.thumbnail && T81HideThumbnailHeader()) return RECT{};
     if (T81IsWin10Skin(taskbarSkin.load()))
         // Windows 10: the whole corner of the tile, as wide as the title row
         // is tall. Its 12 px cross stands in the middle, 16 px from both
@@ -32635,6 +37525,14 @@ static RECT PreviewCloseButtonRect(const PreviewItem& item) {
         LONG x = item.cell.right - Px(7) - w;
         LONG y = item.cell.top + (item.cell.bottom - item.cell.top - h) / 2;
         return RECT{x, y, x + w, y + h};
+    }
+    if (T81IsWin7To81ThumbPreview(taskbarSkin.load())) {
+        // Use a 14-DIP close button, inset 8 DIP from the card's right edge and
+        // 9 DIP from its top, centred vertically alongside the 16-DIP icon.
+        const int side = Px(14);
+        LONG left = item.cell.right - Px(8) - side;
+        LONG top = item.cell.top + Px(9);
+        return RECT{left, top, left + side, top + side};
     }
     if (T81IsWin7Skin(taskbarSkin.load())) {
         LONG left = item.cell.right - Px(25), top = item.cell.top + Px(8);
@@ -32649,6 +37547,7 @@ static RECT PreviewCloseButtonRect(const PreviewItem& item) {
     return RECT{left, top, left + width, top + height};
 }
 static bool PreviewCloseHit(const PreviewItem& item, POINT p) {
+    if (item.thumbnail && T81HideThumbnailHeader()) return false;
     if (T81IsWin10Skin(taskbarSkin.load())) {
         RECT hit = PreviewCloseButtonRect(item);
         return !item.more && PtInRect(&item.cell, p) && PtInRect(&hit, p);
@@ -32657,7 +37556,8 @@ static bool PreviewCloseHit(const PreviewItem& item, POINT p) {
         RECT hit = PreviewCloseButtonRect(item);
         return !item.more && PtInRect(&item.cell, p) && PtInRect(&hit, p);
     }
-    if (T81IsWin7Skin(taskbarSkin.load()) || taskbarSkin.load() == 2) {
+    if (T81IsWin7To81ThumbPreview(taskbarSkin.load()) ||
+        T81IsWin7Skin(taskbarSkin.load()) || taskbarSkin.load() == 2) {
         RECT hit = PreviewCloseButtonRect(item);
         InflateRect(&hit, Px(3), Px(3));
         return !item.more && PtInRect(&item.cell, p) && PtInRect(&hit, p);
@@ -32705,6 +37605,31 @@ static void DrawPreviewCloseCross(HDC dc, const RECT& r, COLORREF color) {
             g.FillRectangle(&brush, left + x, top + y, 1, 1);
         }
 }
+// Windows 8.0 / 8.1 RTM: crisp centered white cross (~6x6 DIP inside the
+// 14x14 flat close button, 4 DIP padding on every side at 96 DPI).
+static void DrawPreviewCloseCross8(HDC dc, const RECT& r, COLORREF color) {
+    const int n = std::max(5, Px(6));
+    const int left = (r.left + r.right - n) / 2;
+    const int top = (r.top + r.bottom - n) / 2;
+    const float reach = 0.52f + 0.62f * Dpi() / 96.f;
+    Graphics g(dc);
+    g.SetSmoothingMode(SmoothingModeNone);
+    SolidBrush brush(
+        Color(255, GetRValue(color), GetGValue(color), GetBValue(color)));
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x) {
+            const float down = std::abs((float)(x - y)) * 0.70710678f,
+                        up = std::abs((float)(x + y + 1 - n)) * 0.70710678f;
+            const float share =
+                std::clamp(reach - std::min(down, up), 0.f, 1.f);
+            const int alpha = (int)std::lround(share * 255.f);
+            if (alpha <= 0)
+                continue;
+            brush.SetColor(Color(alpha, GetRValue(color), GetGValue(color),
+                                 GetBValue(color)));
+            g.FillRectangle(&brush, left + x, top + y, 1, 1);
+        }
+}
 // Windows 10: two thin lines across a 12 px square in the middle of the
 // button. Every pixel takes the share of it the lines cover, so the cross is
 // the same whatever draws the rest.
@@ -32746,23 +37671,158 @@ static void Win7RoundedPath(GraphicsPath& path,
     path.AddArc(x, y + h - d, d, d, 90, 90);
     path.CloseFigure();
 }
+static void DrawWin7GlassOuterRim(Graphics& g,
+                                  int w,
+                                  int h,
+                                  int radius,
+                                  Color outerColor,
+                                  Color innerColor) {
+    if (w < 6 || h < 6)
+        return;
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    GraphicsPath outer;
+    Win7RoundedPath(outer, 0, 0, w - 1, h - 1, radius);
+    Pen darkPen(outerColor, 1.f);
+    g.DrawPath(&darkPen, &outer);
+    GraphicsPath inner;
+    Win7RoundedPath(inner, 1, 1, w - 3, h - 3, std::max(1, radius - 1));
+    Pen lightPen(innerColor, 1.f);
+    g.DrawPath(&lightPen, &inner);
+    g.SetSmoothingMode(SmoothingModeNone);
+}
 static void DrawWin7PreviewChrome(Graphics& g, RECT r) {
     int w = r.right, h = r.bottom;
     if (w < Px(20) || h < Px(20))
         return;
+    DrawWin7GlassOuterRim(g, w, h, Px(4), Color(165, 24, 32, 42),
+                          Color(200, 255, 255, 255));
+}
+static void DrawWin7AeroPreviewChrome(Graphics& g, RECT r) {
+    int w = r.right, h = r.bottom;
+    if (w < Px(20) || h < Px(20))
+        return;
+    const int radius = Px(5);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
-    // One outline around the group. Individual outlines are drawn only for
-    // the thumbnail currently under the pointer, never at rest.
     GraphicsPath outer;
-    Win7RoundedPath(outer, 0, 0, w - 1, h - 1, Px(5));
-    Pen border(Color(190, 220, 232, 241), std::max(1, Px(1)));
-    g.DrawPath(&border, &outer);
+    Win7RoundedPath(outer, 0, 0, w - 1, h - 1, radius);
+    Pen darkPen(Color(182, 18, 28, 38), 1.f);
+    g.DrawPath(&darkPen, &outer);
+    GraphicsPath inner;
+    Win7RoundedPath(inner, 1, 1, w - 3, h - 3, std::max(1, radius - 1));
+    LinearGradientBrush rimGrad(Point(0, 0), Point(0, std::max(1, h)),
+                                Color(168, 242, 249, 255),
+                                Color(122, 236, 245, 255));
+    Pen lightPen(&rimGrad, 1.f);
+    g.DrawPath(&lightPen, &inner);
     g.SetSmoothingMode(SmoothingModeNone);
 }
-// ComposeForeground applies the Win8 opacity to the whole rectangle; clip its
-// rounded corners afterward so the desktop remains transparent outside them.
-static void ClipWin7PreviewCorners(BYTE* bits, int w, int h) {
-    int radius = std::max(1, std::min(Px(5), std::min(w, h) / 2));
+// Non-overlapping 4-strip pixel-aligned frame so semi-transparent corners
+// never double-blend at any DPI scaling factor.
+static void DrawCrispRectFrame(Graphics& g,
+                               int x,
+                               int y,
+                               int w,
+                               int h,
+                               int thickness,
+                               Color color) {
+    const int b = std::max(1, thickness);
+    if (w < 2 * b || h < 2 * b)
+        return;
+    auto saved = g.Save();
+    g.SetSmoothingMode(SmoothingModeNone);
+    SolidBrush brush(color);
+    g.FillRectangle(&brush, x, y, w, b);
+    g.FillRectangle(&brush, x, y + h - b, w, b);
+    if (h > 2 * b) {
+        g.FillRectangle(&brush, x, y + b, b, h - 2 * b);
+        g.FillRectangle(&brush, x + w - b, y + b, b, h - 2 * b);
+    }
+    g.Restore(saved);
+}
+// Squared Aero Glass chrome for Windows 8 Beta 8148 (beveled outer dark +
+// luminous vertical inner highlight + subtle top glint) and Windows 8 Release
+// Preview 8400 (flatter dark rim + restrained inner highlight).
+static void DrawWin8HybridPreviewChrome(Graphics& g,
+                                        RECT r,
+                                        bool releasePreview) {
+    const int w = r.right, h = r.bottom;
+    if (w < Px(20) || h < Px(20))
+        return;
+    const int b = std::max(1, Px(1));
+    DrawCrispRectFrame(g, 0, 0, w, h, b,
+                       releasePreview ? Color(156, 18, 28, 38)
+                                      : Color(186, 18, 28, 38));
+    if (w <= 4 * b || h <= 4 * b)
+        return;
+    if (releasePreview) {
+        DrawCrispRectFrame(g, b, b, w - 2 * b, h - 2 * b, b,
+                           Color(118, 240, 247, 255));
+    } else {
+        auto saved = g.Save();
+        g.SetSmoothingMode(SmoothingModeNone);
+        SolidBrush topRim(Color(178, 244, 250, 255));
+        SolidBrush botRim(Color(128, 236, 245, 255));
+        g.FillRectangle(&topRim, b, b, w - 2 * b, b);
+        g.FillRectangle(&botRim, b, h - 2 * b, w - 2 * b, b);
+        if (h > 4 * b) {
+            LinearGradientBrush sideGrad(Point(0, b), Point(0, h - b),
+                                         Color(178, 244, 250, 255),
+                                         Color(128, 236, 245, 255));
+            g.FillRectangle(&sideGrad, b, 2 * b, b, h - 4 * b);
+            g.FillRectangle(&sideGrad, w - 2 * b, 2 * b, b, h - 4 * b);
+        }
+        // Subtle 1-DIP inner top glass highlight for the 8148 beveled sheen.
+        if (w > 6 * b && h > 6 * b) {
+            SolidBrush glint(Color(42, 255, 255, 255));
+            g.FillRectangle(&glint, 2 * b, 2 * b, w - 4 * b, b);
+        }
+        g.Restore(saved);
+    }
+}
+// Windows 8.0 / 8.1 RTM flat squared outer 1-DIP border (measured alpha ~85
+// black on lossless 96-DPI Win8.0 and Win8.1 captures; subtle light fallback
+// only on near-black taskbar tints).
+static void DrawWin8RtmPreviewChrome(Graphics& g, RECT r, int luminance) {
+    const int w = r.right, h = r.bottom;
+    if (w < Px(20) || h < Px(20))
+        return;
+    const Color borderColor =
+        luminance < 36 ? Color(72, 255, 255, 255) : Color(85, 0, 0, 0);
+    DrawCrispRectFrame(g, 0, 0, w, h, std::max(1, Px(1)), borderColor);
+}
+// Draw a one-DIP dark frame and a soft bottom-right shadow with disjoint
+// rectangles to avoid overdraw at the corners.
+static void DrawTaskbandThumbBorderShadow(Graphics& g, const RECT& q) {
+    const int b = std::max(1, Px(1));
+    const int l = (int)q.left - b;
+    const int t = (int)q.top - b;
+    const int rr = (int)q.right;
+    const int bb = (int)q.bottom;
+    const int tw = (int)(q.right - q.left);
+    const int th = (int)(q.bottom - q.top);
+    if (tw <= 0 || th <= 0)
+        return;
+    auto savedBorder = g.Save();
+    g.SetSmoothingMode(SmoothingModeNone);
+    SolidBrush tlRim(Color(115, 0, 0, 0));
+    SolidBrush rRim(Color(163, 0, 0, 0));
+    SolidBrush bRim(Color(166, 0, 0, 0));
+    SolidBrush brRim(Color(134, 0, 0, 0));
+    SolidBrush rShd(Color(42, 0, 0, 0));
+    SolidBrush bShd(Color(48, 0, 0, 0));
+    SolidBrush cShd(Color(10, 0, 0, 0));
+    g.FillRectangle(&tlRim, l, t, tw + 2 * b, b);
+    g.FillRectangle(&tlRim, l, t + b, b, th + b);
+    g.FillRectangle(&rRim, rr, t + b, b, th);
+    g.FillRectangle(&bRim, l + b, bb, tw, b);
+    g.FillRectangle(&brRim, rr, bb, b, b);
+    g.FillRectangle(&rShd, rr + b, t + b, b, th + b);
+    g.FillRectangle(&bShd, l + b, bb + b, tw + b, b);
+    g.FillRectangle(&cShd, rr + b, bb + b, b, b);
+    g.Restore(savedBorder);
+}
+static void ClipWin7RoundedCorners(BYTE* bits, int w, int h, int radius) {
+    radius = std::max(1, std::min(radius, std::min(w, h) / 2));
     for (int yy = 0; yy < radius; ++yy)
         for (int xx = 0; xx < radius; ++xx) {
             int coverage = 0;
@@ -32782,57 +37842,181 @@ static void ClipWin7PreviewCorners(BYTE* bits, int w, int h) {
                 }
         }
 }
+static void ClipWin7PreviewCorners(BYTE* bits, int w, int h) {
+    ClipWin7RoundedCorners(bits, w, h, Px(4));
+}
 // Shared Win7 texture renderer for normal, hover fade and pressed states.
 static void T81DrawWin7PreviewCloseTexture(Graphics& g,
                                            const RectF& dst,
                                            bool down,
-                                           float fade) {
-    // Scale the same artwork used by the Jump List with GDI+.
+                                           float fade,
+                                           bool applyHoverLift = true) {
+    // Keep the original embedded artwork, but enlarge its 14-DIP preview
+    // rendering slightly and let GDI+ resample it with its high-quality filter.
+    // The hit target and the underlying asset remain unchanged.
     auto savedClose = g.Save();
-    g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-    g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
-    g.SetCompositingQuality(CompositingQualityHighQuality);
     Image* normal = s->betaTexture[8];
     Image* pressed = s->betaTexture[10] ? s->betaTexture[10] : normal;
+    RectF renderDst = dst;
+    const bool native14 =
+        !applyHoverLift && normal && normal->GetWidth() == 14 &&
+        normal->GetHeight() == 14 && std::abs(dst.Width - 14.f) < 0.01f &&
+        std::abs(dst.Height - 14.f) < 0.01f;
+    if (native14) {
+        constexpr REAL upscale = 1.25f;
+        renderDst.Width *= upscale;
+        renderDst.Height *= upscale;
+        renderDst.X -= (renderDst.Width - dst.Width) / 2.f;
+        renderDst.Y -= (renderDst.Height - dst.Height) / 2.f;
+    }
+    const bool exactNative =
+        !native14 && !applyHoverLift && normal &&
+        (int)normal->GetWidth() == (int)std::lround(renderDst.Width) &&
+        (int)normal->GetHeight() == (int)std::lround(renderDst.Height);
+    g.SetInterpolationMode(exactNative ? InterpolationModeNearestNeighbor
+                                       : InterpolationModeHighQualityBicubic);
+    g.SetPixelOffsetMode(exactNative ? PixelOffsetModeHalf
+                                     : PixelOffsetModeHighQuality);
+    g.SetCompositingQuality(CompositingQualityHighQuality);
     if (down)
-        g.DrawImage(pressed, dst, 0.f, 0.f, (REAL)pressed->GetWidth(),
+        g.DrawImage(pressed, renderDst, 0.f, 0.f, (REAL)pressed->GetWidth(),
                     (REAL)pressed->GetHeight(), UnitPixel);
     else {
-        g.DrawImage(normal, dst, 0.f, 0.f, (REAL)normal->GetWidth(),
+        g.DrawImage(normal, renderDst, 0.f, 0.f, (REAL)normal->GetWidth(),
                     (REAL)normal->GetHeight(), UnitPixel);
         if (s->betaTexture[9] && fade > 0.f) {
             float a = std::max(0.f, std::min(1.f, fade));
-            // A small RGB lift makes hover slightly lighter;
-            // alpha remains independent and follows the
-            // Start-style fade.
+            const float lift = applyHoverLift ? 0.035f : 0.f;
             ColorMatrix cm = {{{1, 0, 0, 0, 0},
                                {0, 1, 0, 0, 0},
                                {0, 0, 1, 0, 0},
                                {0, 0, 0, a, 0},
-                               {0.035f, 0.035f, 0.035f, 0, 1}}};
+                               {lift, lift, lift, 0, 1}}};
             ImageAttributes attr;
             attr.SetColorMatrix(&cm);
             attr.SetWrapMode(WrapModeTileFlipXY);
             Image* over = s->betaTexture[9];
-            g.DrawImage(over, dst, 0.f, 0.f, (REAL)over->GetWidth(),
+            g.DrawImage(over, renderDst, 0.f, 0.f, (REAL)over->GetWidth(),
                         (REAL)over->GetHeight(), UnitPixel, &attr);
         }
     }
     g.Restore(savedClose);
 }
 static void DrawPreviewForeground(HDC mem, RECT r) {
+    const int skin = taskbarSkin.load();
+    const bool win7Aero = T81IsWin7AeroPreview(skin);
+    const bool win8Beta = T81IsWin8BetaPreview(skin);
+    const bool win8Rp = T81IsWin8RpPreview(skin);
+    const bool win8Rtm = T81IsWin8RtmPreview(skin);
+    const bool win7To81 = T81IsWin7To81ThumbPreview(skin);
+    const Color previewColor = PreviewTaskbarColor();
+    const COLORREF frame =
+        RGB(previewColor.GetR(), previewColor.GetG(), previewColor.GetB());
+    const int luminance = (GetRValue(frame) * 299 + GetGValue(frame) * 587 +
+                           GetBValue(frame) * 114) /
+                          1000;
     {
         Graphics g(mem);
-        if (T81IsWin7Skin(taskbarSkin.load()))
+        if (win7Aero)
+            DrawWin7AeroPreviewChrome(g, r);
+        else if (win8Beta)
+            DrawWin8HybridPreviewChrome(g, r, false);
+        else if (win8Rp)
+            DrawWin8HybridPreviewChrome(g, r, true);
+        else if (win8Rtm)
+            DrawWin8RtmPreviewChrome(g, r, luminance);
+        else if (T81IsWin7Skin(skin))
             DrawWin7PreviewChrome(g, r);
-        else if (!T81IsWin10Skin(taskbarSkin.load())) {
+        else if (!T81IsWin10Skin(skin)) {
             Pen border(Color(190, 245, 248, 250), 1);
             g.DrawRectangle(&border, 0, 0, r.right - 1, r.bottom - 1);
         }
         for (size_t i = 0; i < s->previews.size(); i++) {
             const auto& item = s->previews[i];
             if ((int)i == s->previewHot) {
-                if (T81IsWin7Skin(taskbarSkin.load()) && !item.more) {
+                if (win7Aero && !item.more) {
+                    // Measured on 96-DPI Win7 RTM TaskbandExtendedUI List Item
+                    // hot state: uniform white fill alpha ~48, inset inside a
+                    // 1 px rounded rim of alpha ~96 without double-blending.
+                    int x = item.cell.left, y = item.cell.top;
+                    int w = item.cell.right - item.cell.left,
+                        h = item.cell.bottom - item.cell.top;
+                    if (w > Px(6) && h > Px(6)) {
+                        auto state = g.Save();
+                        g.SetSmoothingMode(SmoothingModeAntiAlias);
+                        const int rad = Px(3);
+                        GraphicsPath fillPath;
+                        Win7RoundedPath(fillPath, x + 1, y + 1, w - 3, h - 3,
+                                        std::max(1, rad - 1));
+                        SolidBrush hover(Color(48, 255, 255, 255));
+                        g.FillPath(&hover, &fillPath);
+                        GraphicsPath edgePath;
+                        Win7RoundedPath(edgePath, x, y, w - 1, h - 1, rad);
+                        Pen edge(Color(98, 240, 247, 255), std::max(1, Px(1)));
+                        g.DrawPath(&edge, &edgePath);
+                        g.Restore(state);
+                    }
+                } else if (win8Beta && !item.more) {
+                    // Windows 8 Beta 8148 hybrid hot card: sharp squared
+                    // corners with a subtle vertical glass sheen wash and
+                    // crisp luminous rim (disjoint fill/border strips).
+                    const int x = item.cell.left, y = item.cell.top;
+                    const int w = item.cell.right - item.cell.left,
+                              h = item.cell.bottom - item.cell.top;
+                    const int b = std::max(1, Px(1));
+                    if (w > 2 * b && h > 2 * b) {
+                        auto state = g.Save();
+                        g.SetSmoothingMode(SmoothingModeNone);
+                        LinearGradientBrush wash(
+                            Point(x, y + b), Point(x, y + h - b),
+                            Color(56, 255, 255, 255), Color(38, 255, 255, 255));
+                        g.FillRectangle(&wash, x + b, y + b, w - 2 * b,
+                                        h - 2 * b);
+                        g.Restore(state);
+                        DrawCrispRectFrame(g, x, y, w, h, b,
+                                           Color(118, 238, 246, 255));
+                    }
+                } else if (win8Rp && !item.more) {
+                    // Windows 8 Release Preview (8400) hot card: flat squared
+                    // translucent wash with restrained luminous/dark rim.
+                    const int x = item.cell.left, y = item.cell.top;
+                    const int w = item.cell.right - item.cell.left,
+                              h = item.cell.bottom - item.cell.top;
+                    const int b = std::max(1, Px(1));
+                    if (w > 2 * b && h > 2 * b) {
+                        auto state = g.Save();
+                        g.SetSmoothingMode(SmoothingModeNone);
+                        SolidBrush hover(Color(48, 255, 255, 255));
+                        g.FillRectangle(&hover, x + b, y + b, w - 2 * b,
+                                        h - 2 * b);
+                        g.Restore(state);
+                        DrawCrispRectFrame(
+                            g, x, y, w, h, b,
+                            luminance >= 175 ? Color(86, 0, 0, 0)
+                                             : Color(96, 236, 244, 252));
+                    }
+                } else if (win8Rtm && !item.more) {
+                    // Windows 8.0 / 8.1 RTM TaskbandExtendedUI part 3 state 4
+                    // (measured on 96-DPI Win8.1 capture: inset white fill
+                    // alpha ~52 and sharp 1-DIP dark rim alpha ~76 on mid/light
+                    // accents, light rim on dark accents for legibility).
+                    const int x = item.cell.left, y = item.cell.top;
+                    const int w = item.cell.right - item.cell.left,
+                              h = item.cell.bottom - item.cell.top;
+                    const int b = std::max(1, Px(1));
+                    if (w > 2 * b && h > 2 * b) {
+                        auto state = g.Save();
+                        g.SetSmoothingMode(SmoothingModeNone);
+                        SolidBrush hover(Color(52, 255, 255, 255));
+                        g.FillRectangle(&hover, x + b, y + b, w - 2 * b,
+                                        h - 2 * b);
+                        g.Restore(state);
+                        DrawCrispRectFrame(
+                            g, x, y, w, h, b,
+                            luminance >= 96 ? Color(76, 0, 0, 0)
+                                            : Color(96, 255, 255, 255));
+                    }
+                } else if (T81IsWin7Skin(skin) && !item.more) {
                     int x = item.cell.left, y = item.cell.top;
                     int w = item.cell.right - item.cell.left,
                         h = item.cell.bottom - item.cell.top;
@@ -32847,16 +38031,6 @@ static void DrawPreviewForeground(HDC mem, RECT r) {
                         g.DrawPath(&edge, &selection);
                         g.Restore(state);
                     }
-                } else if (taskbarSkin.load() == 2 && !item.more) {
-                    SolidBrush hover(Color(45, 255, 255, 255));
-                    Pen edge(Color(155, 230, 241, 252), std::max(1, Px(1)));
-                    int x = item.cell.left, y = item.cell.top,
-                        w = item.cell.right - item.cell.left,
-                        h = item.cell.bottom - item.cell.top;
-                    if (w > 1 && h > 1) {
-                        g.FillRectangle(&hover, x, y, w, h);
-                        g.DrawRectangle(&edge, x, y, w - 1, h - 1);
-                    }
                 } else if (!T81IsWin7Skin(taskbarSkin.load())) {
                     SolidBrush hover(T81W10Light() ? Color(26, 0, 0, 0)
                                                    : Color(40, 255, 255, 255));
@@ -32866,24 +38040,39 @@ static void DrawPreviewForeground(HDC mem, RECT r) {
                                     (int)(item.cell.bottom - item.cell.top));
                 }
             }
-            if (!item.more && (int)i == s->previewHot) {
+            if (!item.more && (int)i == s->previewHot &&
+                !(item.thumbnail && T81HideThumbnailHeader())) {
                 bool down = s->previewCloseHot && s->previewClosePress &&
                             s->previewClosePressedIndex == (int)i;
-                if ((T81IsWin7Skin(taskbarSkin.load()) ||
-                     taskbarSkin.load() == 2) &&
+                if ((T81IsWin7Skin(skin) || win8Beta) &&
                     BetaTextureAvailable(8)) {
                     RECT button = PreviewCloseButtonRect(item);
-                    // Only the Windows 8 beta thumbnail close artwork is 1.3%
-                    // smaller, centered. Keep the existing enlarged hit target.
-                    const float scale = taskbarSkin.load() == 2 ? 0.987f : 1.f;
-                    const float bw = (float)(button.right - button.left);
-                    const float bh = (float)(button.bottom - button.top);
-                    RectF dst((REAL)button.left + bw * (1.f - scale) / 2.f,
-                              (REAL)button.top + bh * (1.f - scale) / 2.f,
-                              bw * scale, bh * scale);
+                    // Draw the native 14x14 glossy red Aero close sprite at
+                    // exact 1:1 scale for Win7 Aero, Win8 Beta 8148 and Win8
+                    // Release Preview 8400 (keeps enlarged +/-3 DIP hit target
+                    // in PreviewCloseHit).
+                    RectF dst((REAL)button.left, (REAL)button.top,
+                              (REAL)(button.right - button.left),
+                              (REAL)(button.bottom - button.top));
                     T81DrawWin7PreviewCloseTexture(g, dst, down,
-                                                   s->win7PreviewCloseFade);
-                } else if (T81IsWin10Skin(taskbarSkin.load())) {
+                                                   s->win7PreviewCloseFade,
+                                                   !win7To81);
+                } else if (win8Rtm) {
+                    // Authentic Windows 8.0 / 8.1 RTM aero.msstyles flat close
+                    // button (part 12 states Normal #C75050, Hot #E04343,
+                    // Pressed #993D3D).
+                    RECT button = PreviewCloseButtonRect(item);
+                    auto savedClose = g.Save();
+                    g.SetSmoothingMode(SmoothingModeNone);
+                    SolidBrush close(down ? Color(255, 153, 61, 61)
+                                          : (s->previewCloseHot
+                                                 ? Color(255, 224, 67, 67)
+                                                 : Color(255, 199, 80, 80)));
+                    g.FillRectangle(&close, (int)button.left, (int)button.top,
+                                    (int)(button.right - button.left),
+                                    (int)(button.bottom - button.top));
+                    g.Restore(savedClose);
+                } else if (T81IsWin10Skin(skin)) {
                     // Windows 10: the cross alone; under the pointer the
                     // whole corner of the tile is red.
                     if (s->previewCloseHot) {
@@ -32918,8 +38107,11 @@ static void DrawPreviewForeground(HDC mem, RECT r) {
                                         (int)button.top, width - 1, height - 1);
                 }
             }
-            if (T81IsWin7Skin(taskbarSkin.load()) && item.thumbnail &&
+            if (win7To81 && item.thumbnail &&
                 !IsRectEmpty(&item.win7ThumbnailRect)) {
+                DrawTaskbandThumbBorderShadow(g, item.win7ThumbnailRect);
+            } else if (T81IsWin7Skin(skin) && item.thumbnail &&
+                       !IsRectEmpty(&item.win7ThumbnailRect)) {
                 RECT q = item.win7ThumbnailRect;
                 Pen line(Color(210, 230, 238, 245), 1);
                 g.DrawRectangle(&line, (int)q.left - 1, (int)q.top - 1,
@@ -32930,17 +38122,18 @@ static void DrawPreviewForeground(HDC mem, RECT r) {
     }
     HFONT font = CreateTaskbarFont(Dpi(), s->perPixelPreview);
     HGDIOBJ oldFont = font ? SelectObject(mem, font) : nullptr;
-    Color previewColor = PreviewTaskbarColor();
-    COLORREF frame =
-        RGB(previewColor.GetR(), previewColor.GetG(), previewColor.GetB());
-    int luminance = (GetRValue(frame) * 299 + GetGValue(frame) * 587 +
-                     GetBValue(frame) * 114) /
-                    1000;
-    int skin = taskbarSkin.load();
+    // Title color by era:
+    // - Win7 Aero & Win8 Beta 8148: white text over Aero Glass.
+    // - Win8 Release Preview 8400: dark on light glass (luma >= 145), else white.
+    // - Win8.0 / 8.1 RTM: dark caption text on light & mid tints (luma >= 115,
+    //   matching Win8.0 sky-blue and Win8.1 grey/amber references), white on
+    //   dark tints for readability.
     COLORREF foreground =
-        (skin >= 1 && skin <= 4)
+        (win7Aero || win8Beta)
             ? RGB(255, 255, 255)
-            : (luminance >= 145 ? RGB(24, 24, 24) : RGB(255, 255, 255));
+            : (win8Rtm
+                   ? (luminance >= 115 ? RGB(20, 20, 20) : RGB(255, 255, 255))
+                   : (luminance >= 145 ? RGB(24, 24, 24) : RGB(255, 255, 255)));
     SetTextColor(mem, foreground);
     SetBkMode(mem, TRANSPARENT);
     for (size_t i = 0; i < s->previews.size(); i++) {
@@ -32952,57 +38145,136 @@ static void DrawPreviewForeground(HDC mem, RECT r) {
                           DT_NOPREFIX);
             continue;
         }
-        bool win7 = T81IsWin7Skin(taskbarSkin.load());
+        bool win7 = T81IsWin7Skin(skin);
         // Windows 10: the icon 8 px inside the tile, the title 32 px inside,
         // both centred in the 32 px title row.
-        const bool win10 = T81IsWin10Skin(taskbarSkin.load());
+        // Classic previews use a 16-DIP icon at (+8, +8), a 5-DIP title gap,
+        // and reserve space beside the close button while it is hovered.
+        const bool win10 = T81IsWin10Skin(skin);
+        if (!(item.thumbnail && T81HideThumbnailHeader())) {
         int small = Px(16);
         if (item.icon)
             DrawIconEx(mem,
-                       item.cell.left + Px(win7    ? 9
-                                           : win10 ? 8
-                                                   : 4),
-                       item.cell.top + Px(win7    ? 7
-                                          : win10 ? 8
-                                                  : 3),
+                       item.cell.left + Px(win7To81 ? 8
+                                           : win7   ? 9
+                                           : win10  ? 8
+                                                    : 4),
+                       item.cell.top + Px(win7To81 ? 8
+                                          : win7   ? 7
+                                          : win10  ? 8
+                                                   : 3),
                        item.icon, small, small, 0, nullptr, DI_NORMAL);
-        RECT title{item.cell.left + Px(win7    ? 30
-                                       : win10 ? 32
-                                               : 25),
-                   item.cell.top + Px(win7    ? 5
-                                      : win10 ? 6
-                                              : 2),
-                   item.cell.right - Px(win7    ? 28
-                                        : win10 ? 36
-                                                : 24),
-                   item.cell.top + Px(win7    ? 25
-                                      : win10 ? 26
-                                              : 22)};
-        bool centerTitle = (skin == 3 || skin == 4);
-        if (centerTitle) {
-            title.left = item.cell.left + Px(25);
-            title.right = item.cell.right - Px(25);
+        RECT title =
+            win7To81
+                ? RECT{item.cell.left + Px(29), item.cell.top + Px(8),
+                       ((int)i == s->previewHot)
+                           ? (PreviewCloseButtonRect(item).left - Px(5))
+                           : (item.cell.right - Px(8)),
+                       item.cell.top + Px(24)}
+                : RECT{item.cell.left + Px(win7    ? 30
+                                           : win10 ? 32
+                                                   : 25),
+                       item.cell.top + Px(win7    ? 5
+                                          : win10 ? 6
+                                                  : 2),
+                       item.cell.right - Px(win7    ? 28
+                                            : win10 ? 36
+                                                    : 24),
+                       item.cell.top + Px(win7    ? 25
+                                          : win10 ? 26
+                                                  : 22)};
+        // Center short titles in the inner card strip, shift them away from the
+        // close button, and keep long titles aligned with the icon. The text
+        // uses DrawThemeTextEx with DTT_COMPOSITED and single-line ellipsis:
+        //   https://learn.microsoft.com/en-us/windows/win32/api/uxtheme/nf-uxtheme-drawthemetextex
+        // Short titles center across the full inner card strip, shift left if
+        // they would collide with the close button (avoiding hover jitter), and
+        // clamp to icon.right + 5 so long titles naturally left-align.
+        if ((win8Rp || win8Rtm) && title.right > title.left &&
+            !item.title.empty()) {
+            RECT measure{0, 0, 0, title.bottom - title.top};
+            DrawTextW(mem, item.title.c_str(), -1, &measure,
+                      DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
+            const int textW = std::max(0, (int)(measure.right - measure.left));
+            const int innerLeft = (int)item.cell.left + Px(8);
+            const int innerRight = (int)item.cell.right - Px(8);
+            const int titleGap = Px(5);
+            const int closeW = Px(14);
+            int centered = innerLeft + (innerRight - innerLeft - textW) / 2;
+            if (centered + textW + titleGap + closeW > innerRight)
+                centered = innerLeft +
+                           (innerRight - innerLeft - closeW - titleGap -
+                            textW) /
+                               2;
+            if (centered > title.left && centered < title.right)
+                title.left = centered;
         }
-        DrawTextW(mem, item.title.c_str(), -1, &title,
-                  DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX |
-                      (centerTitle ? DT_CENTER : 0));
-        if ((int)i == s->previewHot &&
-            !((T81IsWin7Skin(taskbarSkin.load()) || taskbarSkin.load() == 2) &&
-              BetaTextureAvailable(8))) {
+        UINT titleFlags =
+            DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX;
+        // Use only a subtle readability shadow over light glass or live blur.
+        const bool liveBlur = experimentalLiveBlur.load();
+        const bool drawTitleShadow =
+            foreground == RGB(255, 255, 255) && title.right > title.left &&
+            title.bottom > title.top &&
+            (win7Aero   ? (luminance >= 165 || liveBlur)
+             : win8Beta ? (luminance >= 150 || liveBlur)
+             : win8Rp   ? liveBlur
+             : win8Rtm  ? false
+                        : win7);
+        if (drawTitleShadow) {
+            int tw = title.right - title.left, th = title.bottom - title.top;
+            AlphaSurface mask(mem, tw, th);
+            if (mask.ok()) {
+                PatBlt(mask.dc, 0, 0, tw, th, BLACKNESS);
+                HGDIOBJ mf = font ? SelectObject(mask.dc, font) : nullptr;
+                SetBkMode(mask.dc, TRANSPARENT);
+                SetTextColor(mask.dc, RGB(255, 255, 255));
+                RECT local{0, 0, tw, th};
+                DrawTextW(mask.dc, item.title.c_str(), -1, &local, titleFlags);
+                if (mf)
+                    SelectObject(mask.dc, mf);
+                GdiFlush();
+                size_t count = (size_t)tw * (size_t)th;
+                for (size_t px = 0; px < count; ++px) {
+                    BYTE* p = mask.bits + px * 4;
+                    BYTE a = std::max({p[0], p[1], p[2]});
+                    p[0] = p[1] = p[2] = 0;
+                    p[3] = a;
+                }
+                const BYTE shadowAlpha =
+                    win7Aero ? 48
+                    : win8Beta
+                        ? (BYTE)(luminance >= 195 ? 80 : 56)
+                    : win8Rp ? 42
+                             : 120;
+                BLENDFUNCTION sb{AC_SRC_OVER, 0, shadowAlpha, AC_SRC_ALPHA};
+                GdiAlphaBlend(mem, title.left, title.top + 1, tw, th, mask.dc,
+                              0, 0, tw, th, sb);
+            }
+        }
+        DrawTextW(mem, item.title.c_str(), -1, &title, titleFlags);
+        }
+        if (!(item.thumbnail && T81HideThumbnailHeader()) &&
+            (int)i == s->previewHot &&
+            !((T81IsWin7Skin(skin) || win8Beta) && BetaTextureAvailable(8))) {
             RECT x = PreviewCloseButtonRect(item);
             const COLORREF cross = T81W10Light() && !s->previewCloseHot
                                        ? RGB(0, 0, 0)
                                        : RGB(255, 255, 255);
-            if (T81IsWin10Skin(taskbarSkin.load()))
+            if (T81IsWin10Skin(skin))
                 DrawPreviewCloseCross10(mem, x, cross);
+            else if (win8Rtm)
+                DrawPreviewCloseCross8(mem, x, cross);
             else
                 DrawPreviewCloseCross(mem, x, cross);
         }
         if (!item.thumbnail) {
             // Keep each failed source individually identifiable and clickable
             // when other windows in the group still have live thumbnails.
-            RECT tip{item.cell.left + Px(9), item.cell.top + Px(34),
-                     item.cell.right - Px(9), item.cell.bottom - Px(9)};
+            RECT tip{item.cell.left + Px(win7To81 ? 8 : 9),
+                     item.cell.top + Px(win7To81 ? 29 : 34),
+                     item.cell.right - Px(win7To81 ? 8 : 9),
+                     item.cell.bottom - Px(9)};
             int tipHeight = std::min(Px(44), (int)(tip.bottom - tip.top));
             int mid = (tip.top + tip.bottom) / 2;
             tip.top = mid - tipHeight / 2;
@@ -33027,11 +38299,21 @@ static void ConfigurePreviewAlpha(HWND h, bool perPixel) {
     if (!s || !h)
         return;
     LONG_PTR style = GetWindowLongPtrW(h, GWL_EXSTYLE);
-    if (perPixel)
-        style |= WS_EX_LAYERED;
-    else
+    if (perPixel && s->previewLwaLayered) {
+        // Win32 forbids calling UpdateLayeredWindow after
+        // SetLayeredWindowAttributes until WS_EX_LAYERED is cleared first
+        // (https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setlayeredwindowattributes).
+        SetWindowLongPtrW(h, GWL_EXSTYLE, style & ~((LONG_PTR)WS_EX_LAYERED));
         style &= ~((LONG_PTR)WS_EX_LAYERED);
-    SetWindowLongPtrW(h, GWL_EXSTYLE, style);
+        s->previewLwaLayered = false;
+    }
+    if (((style & WS_EX_LAYERED) != 0) != perPixel) {
+        SetWindowLongPtrW(h, GWL_EXSTYLE,
+                          perPixel ? (style | WS_EX_LAYERED)
+                                   : (style & ~((LONG_PTR)WS_EX_LAYERED)));
+        if (!perPixel)
+            s->previewLwaLayered = false;
+    }
     s->perPixelPreview = perPixel;
     s->previewPixelFrame = false;
     // Experimental: the taskbar's accent policy must be requested separately
@@ -33176,14 +38458,19 @@ static void PaintPreview(HWND h) {
             GdiFlush();
             ComposeForeground(bg.bits, black.bits, white.bits,
                               (size_t)w * (size_t)hgt,
-                              (BYTE)previewOpacity.load());
-            if (T81IsWin7Skin(taskbarSkin.load()))
+                              EffectivePreviewBackgroundOpacity());
+            const int cornerSkin = taskbarSkin.load();
+            if (T81IsWin7AeroPreview(cornerSkin))
+                ClipWin7RoundedCorners(bg.bits, w, hgt, Px(5));
+            else if (T81IsWin7Skin(cornerSkin) &&
+                     !T81IsWin8RpPreview(cornerSkin))
                 ClipWin7PreviewCorners(bg.bits, w, hgt);
             RECT rect{};
             GetWindowRect(h, &rect);
             POINT dst{rect.left, rect.top}, src{0, 0};
             SIZE size{w, hgt};
-            BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+            BLENDFUNCTION blend{AC_SRC_OVER, 0, s->previewAnimAlpha,
+                                AC_SRC_ALPHA};
 #ifdef TASKBAR81_TEST
             if (!testForcePreviewLayeredFailure)
 #endif
@@ -33191,7 +38478,10 @@ static void PaintPreview(HWND h) {
                     UpdateLayeredWindow(h, nullptr, &dst, &size, bg.dc, &src, 0,
                                         &blend, ULW_ALPHA) != FALSE;
             if (rendered) {
+                bool firstFrame = !s->previewPixelFrame;
                 s->previewPixelFrame = true;
+                if (firstFrame)
+                    T81SetExperimentalBlur(h);
 #ifdef TASKBAR81_TEST
                 ++testPreviewFrames;
 #endif
@@ -33203,11 +38493,16 @@ static void PaintPreview(HWND h) {
                 L"preview error=%lu",
                 GetLastError());
             ConfigurePreviewAlpha(h, false);
-            if (T81IsWin7Skin(taskbarSkin.load())) {
-                HRGN region =
-                    CreateRoundRectRgn(0, 0, w + 1, hgt + 1, Px(10), Px(10));
-                if (region && !SetWindowRgn(h, region, TRUE))
-                    DeleteObject(region);
+            const int fbSkin = taskbarSkin.load();
+            const bool fbRound =
+                T81IsWin7Skin(fbSkin) && !T81IsWin8RpPreview(fbSkin);
+            T81ApplyRoundedPopupCorners(
+                h, w, hgt, Px(T81IsWin7AeroPreview(fbSkin) ? 5 : 4), fbRound,
+                false);
+            if (T81IsWin7To81ThumbPreview(fbSkin) && !fbRound) {
+                const DWORD noBorder = 0xFFFFFFFEu;  // DWMWA_COLOR_NONE (Win11)
+                DwmSetWindowAttribute(h, (DWMWINDOWATTRIBUTE)34, &noBorder,
+                                      sizeof(noBorder));
             }
         }
     }
@@ -33265,6 +38560,11 @@ LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 #endif
             case WM_MOUSEACTIVATE:
                 return MA_NOACTIVATE;
+            case WM_DWMCOMPOSITIONCHANGED:
+            case WM_THEMECHANGED:
+                T81SetExperimentalBlur(h);
+                InvalidateRect(h, nullptr, FALSE);
+                return 0;
             case WM_ERASEBKGND:
                 return 1;
             case WM_PAINT:
@@ -33292,12 +38592,10 @@ LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             case WM_MOUSEMOVE: {
+                if (s->previewItemCloseActive)
+                    return 0;
                 if (s->previewAnimClosing) {
-                    KillTimer(h, TIMER_PREVIEW_ANIM);
-                    s->previewAnimClosing = false;
-                    SetWindowPos(h, nullptr, s->previewAnimX, s->previewAnimY,
-                                 0, 0,
-                                 SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+                    StartPreviewAnimation(false);
                     SetTimer(s->bar, TIMER_PREVIEW, 350, nullptr);
                 }
                 if (!s->previewTracking) {
@@ -33373,6 +38671,10 @@ LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     TickPreviewAnimation();
                     return 0;
                 }
+                if (wp == TIMER_PREVIEW_ITEM_CLOSE) {
+                    TickPreviewItemCloseAnimation();
+                    return 0;
+                }
                 if (wp == TIMER_PEEK) {
                     KillTimer(h, TIMER_PEEK);
                     DWORD pid = 0;
@@ -33427,6 +38729,8 @@ LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 InvalidateRect(h, nullptr, FALSE);
                 return 0;
             case WM_LBUTTONDOWN: {
+                if (s->previewItemCloseActive)
+                    return 0;
                 POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
                 s->previewCloseCancelled = false;
                 s->previewClosePress = false;
@@ -33449,6 +38753,8 @@ LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             case WM_RBUTTONUP: {
+                if (s->previewItemCloseActive)
+                    return 0;
                 POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
                 for (const auto& item : s->previews)
                     if (!item.more && PtInRect(&item.cell, p)) {
@@ -33466,6 +38772,8 @@ LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             case WM_LBUTTONUP: {
+                if (s->previewItemCloseActive)
+                    return 0;
                 POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
                 if (s->previewClosePress) {
                     int index = s->previewClosePressedIndex;
@@ -33482,9 +38790,14 @@ LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     if (GetCapture() == h)
                         ReleaseCapture();
                     if (commit) {
-                        HidePreview();
                         DWORD actual = 0;
-                        GetWindowThreadProcessId(target, &actual);
+                        if (expected && IsWindow(target))
+                            GetWindowThreadProcessId(target, &actual);
+                        if (expected && actual == expected && IsWindow(target) &&
+                            BeginPreviewItemCloseAnimation(index)) {
+                            return 0;
+                        }
+                        HidePreview();
                         if (expected && actual == expected && IsWindow(target))
                             RequestTaskClose(target);
                     } else
@@ -33576,6 +38889,7 @@ LRESULT CALLBACK PreviewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 // A closed pin has no DWM source. Show a small non-activating title tooltip
 // rather than an empty preview; title and anchor are recomputed each time.
 static LRESULT PinTooltipProcImpl(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    if (T81TooltipFadeMessage(h,msg,wp,lp)) return 0;
     if (msg == WM_MOUSEACTIVATE)
         return MA_NOACTIVATE;
     if (msg == WM_LBUTTONUP && s && s->hotCornerPreview) {
@@ -33996,11 +39310,36 @@ static bool ThumbnailVisibleSource(SIZE source,
     *result = RECT{l, t, source.cx - r, source.cy - b};
     return true;
 }
+// Fit a source image into the destination using one aspect-preserving ratio.
+// Small sources stay 1:1 and centred; scaled vertical-bar previews are top
+// aligned, while horizontal-bar previews are vertically centred.
+static RECT T81NativeThumbnailDestination(SIZE source, RECT box,
+                                           bool horizontal) {
+    const int sw = source.cx, sh = source.cy;
+    const int bw = box.right-box.left, bh = box.bottom-box.top;
+    if (sw<=0 || sh<=0 || bw<=0 || bh<=0)
+        return RECT{box.left,box.top,box.left,box.top};
+    int tw=sw, th=sh;
+    const bool scaled = sw>bw || sh>bh;
+    if (scaled) {
+        const bool heightLimited = (float)bh/(float)sh < (float)bw/(float)sw;
+        const int numerator = heightLimited ? bh : bw;
+        const int denominator = heightLimited ? sh : sw;
+        tw=MulDiv(sw,numerator,denominator);
+        th=MulDiv(sh,numerator,denominator);
+    }
+    const int x=box.left+(bw-tw)/2;
+    const int y=box.top+(!scaled || horizontal ? (bh-th)/2 : 0);
+    return RECT{x,y,x+tw,y+th};
+}
 void ShowPreview(int group) {
     ShowPreviewPage(group, 0);
 }
 void ShowPreviewPage(int group, int offset) {
     if (!s || !s->bar || group < 0 || (size_t)group >= s->groups.size())
+        return;
+    // Keep the current preview stable until the close/reflow animation ends.
+    if (s->previewItemCloseActive)
         return;
     if (s->jumpPopup && IsWindow(s->jumpPopup))
         return;
@@ -34044,31 +39383,55 @@ void ShowPreviewPage(int group, int offset) {
     // the proportions of its window, 8 px from its sides and its bottom, under
     // a 32 px title row; it is as wide as its thumbnail allows, at least
     // 110 px.
-    const bool win10Preview = T81IsWin10Skin(taskbarSkin.load());
-    int gap = win10Preview ? 0 : Px(T81IsWin7Skin(taskbarSkin.load()) ? 6 : 7),
-        cellH = Px(win10Preview                        ? 148
-                   : T81IsWin7Skin(taskbarSkin.load()) ? 146
-                                                       : 132),
+    const int previewSkin = taskbarSkin.load();
+    const bool win10Preview = T81IsWin10Skin(previewSkin);
+    const bool win7Aero = T81IsWin7AeroPreview(previewSkin);
+    const bool win7To81 = T81IsWin7To81ThumbPreview(previewSkin);
+    const int workW = std::max(1, (int)(mi.rcWork.right - mi.rcWork.left));
+    const int workH = std::max(1, (int)(mi.rcWork.bottom - mi.rcWork.top));
+    // Classic Aero previews cap the thumbnail at 200 DIP and adapt its height
+    // to the monitor work-area aspect ratio. Basic and server list layouts are
+    // handled separately; the card retains a 10-DIP outer margin and 2-DIP gap.
+    const int classicMaxThumbH =
+        std::clamp(MulDiv(Px(200), workH, workW), Px(90), Px(150));
+    int gap = win10Preview ? 0 : Px(T81IsWin7Skin(previewSkin) ? 6 : 7);
+    int outerPad = win7To81 ? Px(10) : gap;
+    int cardGap = win7To81 ? Px(2) : gap;
+    int cellH = win7To81
+                    ? (Px(29) + classicMaxThumbH + Px(9))
+                    : Px(win10Preview                 ? 148
+                         : T81IsWin7Skin(previewSkin) ? 146
+                                                      : 132),
         available = (int)(mi.rcWork.right - mi.rcWork.left);
+    cellH -= T81ThumbnailHeaderReduction();
     if (s->verticalActive)
-        available =
-            std::max(Px(110) + 2 * gap,
-                     available - (int)(barRect.right - barRect.left) - Px(6));
-    int maxCols = std::max(1, std::min(8, (available - gap) / (Px(110) + gap)));
+        available = std::max(Px(110) + 2 * outerPad,
+                             available - (int)(barRect.right - barRect.left) -
+                                 Px(win7To81 ? 8 : 6));
+    int maxCols = std::max(
+        1, std::min(8, (available - 2 * outerPad + cardGap) /
+                           (Px(110) + cardGap)));
     int availableH = std::max(1, (int)(mi.rcWork.bottom - mi.rcWork.top));
-    int maxRows = std::max(1, (availableH - gap) / (cellH + gap));
+    int maxRows = std::max(
+        1, (availableH - 2 * outerPad + cardGap) / (cellH + cardGap));
     int capacity = std::max(1, maxCols * maxRows);
     offset = std::max(0, std::min(offset, ((total - 1) / capacity) * capacity));
     int count = std::min(total - offset, capacity),
         columns = std::min(count, maxCols);
     int rows = (count + columns - 1) / columns;
-    int cellW =
-        std::max(1, std::min(Px(win10Preview                        ? 216
-                                : T81IsWin7Skin(taskbarSkin.load()) ? 182
-                                                                    : 188),
-                             (available - gap - columns * gap) / columns));
-    if ((taskbarSkin.load() == 6 || taskbarSkin.load() == 7)) {
+    int maxCellW = win7To81
+                       ? Px(216)
+                       : Px(win10Preview                 ? 216
+                            : T81IsWin7Skin(previewSkin) ? 182
+                                                         : 188);
+    int cellW = std::max(
+        1, std::min(maxCellW,
+                    (available - 2 * outerPad - (columns - 1) * cardGap) /
+                        columns));
+    if ((previewSkin == 6 || previewSkin == 7)) {
         gap = Px(8);
+        outerPad = gap;
+        cardGap = gap;
         cellH = Px(34);
         maxRows = std::max(1, (availableH - gap) / (cellH + gap));
         capacity = maxRows;
@@ -34113,8 +39476,8 @@ void ShowPreviewPage(int group, int offset) {
         if (sum > available)
             win10Widths.clear();  // too many for the screen: the even grid
     }
-    int width = gap + columns * (cellW + gap),
-        height = gap + rows * (cellH + gap);
+    int width = 2 * outerPad + columns * cellW + (columns - 1) * cardGap,
+        height = 2 * outerPad + rows * cellH + (rows - 1) * cardGap;
     if (!win10Widths.empty()) {
         width = 0;
         for (int tile : win10Widths)
@@ -34122,10 +39485,13 @@ void ShowPreviewPage(int group, int offset) {
     }
     int center = barRect.left + layout.first +
                  (group % layout.columns) * layout.width + layout.width / 2;
+    int anchorX = center;
+    int anchorY = (barRect.top + barRect.bottom) / 2;
     int x =
         std::max((int)mi.rcWork.left,
                  std::min(center - width / 2, (int)mi.rcWork.right - width));
-    const int away = win10Preview ? 0 : Px(2);
+    // Keep the preview popup slightly offset from the taskbar edge.
+    const int away = win10Preview ? 0 : Px(win7To81 ? 8 : 2);
     int y = s->nativeEdge == ABE_TOP ? barRect.bottom + away
                                      : barRect.top - height - away;
     y = std::max((int)mi.rcWork.top,
@@ -34136,28 +39502,67 @@ void ShowPreviewPage(int group, int offset) {
             return;
         x = s->verticalSide == 1 ? barRect.right + away
                                  : barRect.left - width - away;
-        y = barRect.top + v.first + (group - v.offset) * v.step + v.step / 2 -
-            height / 2;
+        anchorX = (barRect.left + barRect.right) / 2;
+        anchorY = barRect.top + v.first + (group - v.offset) * v.step +
+                  v.step / 2;
+        y = anchorY - height / 2;
         x = std::max((int)mi.rcWork.left,
                      std::min(x, (int)mi.rcWork.right - width));
         y = std::max((int)mi.rcWork.top,
                      std::min(y, (int)mi.rcWork.bottom - height));
     }
     s->previewGroupKey = g.key;
+    s->previewAnchorX = anchorX;
+    s->previewAnchorY = anchorY;
+    s->previewOuterPad = outerPad;
     s->previewOffset = offset;
     s->previewPageSize = capacity;
     s->previewTotal = total;
-    SetWindowPos(s->preview, HWND_TOPMOST, x, y, width, height,
+    // Round Windows 7 Aero builds (1, 5, 9) and leave server2008r2 (7)
+    // untouched; Windows 8 Beta 8148 (2), Release Preview 8400 (8), 8.0 (3)
+    // and 8.1 (4) use crisp squared corners (DWMWCP_DONOTROUND +
+    // DWMWA_COLOR_NONE on Win11):
+    //   https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners
+    const bool roundWin7Preview = T81IsWin7Skin(previewSkin) &&
+                                  previewSkin != 6 &&
+                                  !T81IsWin8RpPreview(previewSkin);
+    const bool animateOpen = PreviewAnimationsEnabled();
+    int showX = x, showY = y;
+    if (animateOpen) {
+        const int slide = T81PopupAnimSlidePx();
+        const bool barTop =
+            (s->nativeEdge == ABE_TOP) || (y >= barRect.bottom);
+        const int offX =
+            s->verticalActive ? (s->verticalSide == 1 ? -slide : slide) : 0;
+        const int offY = s->verticalActive ? 0 : (barTop ? -slide : slide);
+        s->previewAnimX = x;
+        s->previewAnimY = y;
+        s->previewAnimOffsetX = offX;
+        s->previewAnimOffset = offY;
+        s->previewAnimAlpha = 0;
+        s->previewAnimStartAlpha = 0;
+        s->previewAnimPrepositioned = true;
+        showX = x + offX;
+        showY = y + offY;
+        if (!s->perPixelPreview)
+            SetPreviewLwaAlpha(s->preview, 0);
+    } else {
+        s->previewAnimAlpha = 255;
+        s->previewAnimStartAlpha = 255;
+        s->previewAnimPrepositioned = false;
+        if (!s->perPixelPreview && s->previewLwaLayered)
+            SetLayeredWindowAttributes(s->preview, 0, 255, LWA_ALPHA);
+    }
+    SetWindowPos(s->preview, HWND_TOPMOST, showX, showY, width, height,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    if (T81IsWin7Skin(taskbarSkin.load()) &&
-        (taskbarSkin.load() != 6 && taskbarSkin.load() != 7) &&
-        !s->perPixelPreview) {
-        HRGN region =
-            CreateRoundRectRgn(0, 0, width + 1, height + 1, Px(10), Px(10));
-        if (region && !SetWindowRgn(s->preview, region, TRUE))
-            DeleteObject(region);
-    } else
-        SetWindowRgn(s->preview, nullptr, TRUE);
+    T81ApplyRoundedPopupCorners(s->preview, width, height,
+                                Px(win7Aero ? 5 : 4), roundWin7Preview,
+                                s->perPixelPreview);
+    if (win7To81 && !roundWin7Preview) {
+        const DWORD noBorder = 0xFFFFFFFEu;  // DWMWA_COLOR_NONE (Win11)
+        DwmSetWindowAttribute(s->preview, (DWMWINDOWATTRIBUTE)34, &noBorder,
+                              sizeof(noBorder));
+    }
     for (int i = 0; i < count; i++) {
         int col = i % columns, row = i / columns;
         const Task& task = s->tasks[g.tasks[offset + i]];
@@ -34167,9 +39572,10 @@ void ShowPreviewPage(int group, int offset) {
         item.icon = task.icon ? CopyIcon(task.icon) : nullptr;
         item.title =
             task.title.empty() ? GroupTitle((size_t)group) : task.title;
-        item.cell = {gap + col * (cellW + gap), gap + row * (cellH + gap),
-                     gap + col * (cellW + gap) + cellW,
-                     gap + row * (cellH + gap) + cellH};
+        item.cell = {outerPad + col * (cellW + cardGap),
+                     outerPad + row * (cellH + cardGap),
+                     outerPad + col * (cellW + cardGap) + cellW,
+                     outerPad + row * (cellH + cardGap) + cellH};
         if (!win10Widths.empty()) {
             int left = 0;
             for (int k = 0; k < i; k++)
@@ -34180,6 +39586,10 @@ void ShowPreviewPage(int group, int offset) {
         BOOL composition = TRUE;
         HRESULT compositionResult = DwmIsCompositionEnabled(&composition);
         HRESULT registration = E_FAIL;
+        // Live thumbnails are composited directly by DWM onto s->preview
+        // (inherits window opacity automatically via root visual):
+        //   https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmregisterthumbnail
+        //   https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmupdatethumbnailproperties
         if ((taskbarSkin.load() != 6 && taskbarSkin.load() != 7) &&
             IsWindow(task.hwnd) && (FAILED(compositionResult) || composition))
             registration =
@@ -34205,23 +39615,38 @@ void ShowPreviewPage(int group, int offset) {
                 DwmUnregisterThumbnail(item.thumbnail);
                 item.thumbnail = nullptr;
             } else {
+                const bool clientOnly=T81ThumbnailClientOnly();
+                if (clientOnly) {
+                    RECT client{};
+                    if (GetClientRect(task.hwnd,&client) && client.right>0 && client.bottom>0)
+                        src=SIZE{client.right,client.bottom};
+                }
                 RECT sourceCrop{}, windowRect{}, frameRect{};
                 bool crop = false;
-                const bool win7 = T81IsWin7Skin(taskbarSkin.load());
-                RECT dst{item.cell.left + Px(win7           ? 7
+                const bool win7 = T81IsWin7Skin(previewSkin);
+                RECT dst{item.cell.left + Px(win7To81       ? 8
+                                             : win7         ? 7
                                              : win10Preview ? 8
                                                             : 5),
-                         item.cell.top + Px(win7           ? 33
+                         item.cell.top + Px(win7To81       ? 29
+                                            : win7         ? 33
                                             : win10Preview ? 32
                                                            : 24),
-                         item.cell.right - Px(win7           ? 7
+                         item.cell.right - Px(win7To81       ? 8
+                                              : win7         ? 7
                                               : win10Preview ? 8
                                                              : 5),
-                         item.cell.bottom - Px(win7           ? 7
+                         item.cell.bottom - Px(win7To81       ? 9
+                                               : win7         ? 7
                                                : win10Preview ? 8
                                                               : 5)};
+                dst.top -= T81ThumbnailHeaderReduction();
                 {
-                    if (GetWindowRect(task.hwnd, &windowRect) &&
+                    // Trim invisible Vista+ resize borders via
+                    // DWMWA_EXTENDED_FRAME_BOUNDS (Microsoft Learn
+                    // GetWindowRect / DWM_THUMBNAIL_PROPERTIES):
+                    //   https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowrect
+                    if (!clientOnly && GetWindowRect(task.hwnd, &windowRect) &&
                         SUCCEEDED(DwmGetWindowAttribute(
                             task.hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frameRect,
                             sizeof(frameRect))))
@@ -34229,17 +39654,27 @@ void ShowPreviewPage(int group, int offset) {
                             src, windowRect, frameRect, Px(24), &sourceCrop);
                     int sw = crop ? sourceCrop.right - sourceCrop.left : src.cx;
                     int sh = crop ? sourceCrop.bottom - sourceCrop.top : src.cy;
-                    int maxW = dst.right - dst.left,
-                        maxH = dst.bottom - dst.top;
-                    int tw = maxW, th = MulDiv(sh, tw, sw);
-                    if (th > maxH) {
-                        th = maxH;
-                        tw = MulDiv(sw, th, sh);
+                    int maxW = std::max(1, (int)(dst.right - dst.left)),
+                        maxH = std::max(1, (int)(dst.bottom - dst.top));
+                    int tw = sw, th = sh;
+                    // Keep small windows at 1:1 and centred instead of upscaling.
+                    if (!win7To81 || sw > maxW || sh > maxH) {
+                        tw = maxW;
+                        th = MulDiv(sh, tw, sw);
+                        if (th > maxH) {
+                            th = maxH;
+                            tw = MulDiv(sw, th, sh);
+                        }
                     }
-                    dst.left += (maxW - tw) / 2;
-                    dst.top += (maxH - th) / 2;
-                    dst.right = dst.left + tw;
-                    dst.bottom = dst.top + th;
+                    if (win7To81) {
+                        dst = T81NativeThumbnailDestination(SIZE{sw,sh},dst,
+                                                             !s->verticalActive);
+                    } else {
+                        dst.left += (maxW - tw) / 2;
+                        dst.top += (maxH - th) / 2;
+                        dst.right = dst.left + tw;
+                        dst.bottom = dst.top + th;
+                    }
                 }
                 DWM_THUMBNAIL_PROPERTIES prop{};
                 prop.dwFlags =
@@ -34249,6 +39684,11 @@ void ShowPreviewPage(int group, int offset) {
                     prop.rcSource = sourceCrop;
                 }
                 prop.rcDestination = dst;
+                // Microsoft DWM_THUMBNAIL_PROPERTIES: client-only excludes
+                // standard non-client chrome, not app-drawn client title bars.
+                // https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ns-dwmapi-dwm_thumbnail_properties
+                prop.dwFlags |= DWM_TNP_SOURCECLIENTAREAONLY;
+                prop.fSourceClientAreaOnly = clientOnly;
                 prop.fVisible = TRUE;
                 prop.opacity = 255;
                 HRESULT update =
@@ -34256,30 +39696,51 @@ void ShowPreviewPage(int group, int offset) {
                 if (FAILED(update) && crop) {
                     // A source rectangle can be rejected on some builds; retry
                     // the complete thumbnail before dropping the live preview.
-                    prop.dwFlags &= ~DWM_TNP_RECTSOURCE;
-                    RECT full{item.cell.left + Px(win7           ? 7
+                    if (win7To81) {
+                        // DWM properties persist across updates: omitting
+                        // RECTSOURCE does not explicitly reset an old crop.
+                        prop.dwFlags |= DWM_TNP_RECTSOURCE;
+                        prop.rcSource = RECT{0,0,src.cx,src.cy};
+                    } else {
+                        prop.dwFlags &= ~DWM_TNP_RECTSOURCE;
+                    }
+                    RECT full{item.cell.left + Px(win7To81       ? 8
+                                                  : win7         ? 7
                                                   : win10Preview ? 8
                                                                  : 5),
-                              item.cell.top + Px(win7           ? 33
+                              item.cell.top + Px(win7To81       ? 29
+                                                 : win7         ? 33
                                                  : win10Preview ? 32
                                                                 : 24),
-                              item.cell.right - Px(win7           ? 7
+                              item.cell.right - Px(win7To81       ? 8
+                                                   : win7         ? 7
                                                    : win10Preview ? 8
                                                                   : 5),
-                              item.cell.bottom - Px(win7           ? 7
+                              item.cell.bottom - Px(win7To81       ? 9
+                                                    : win7         ? 7
                                                     : win10Preview ? 8
                                                                    : 5)};
-                    int maxW = full.right - full.left,
-                        maxH = full.bottom - full.top;
-                    int tw = maxW, th = MulDiv(src.cy, tw, src.cx);
-                    if (th > maxH) {
-                        th = maxH;
-                        tw = MulDiv(src.cx, th, src.cy);
+                    full.top -= T81ThumbnailHeaderReduction();
+                    int maxW = std::max(1, (int)(full.right - full.left)),
+                        maxH = std::max(1, (int)(full.bottom - full.top));
+                    int tw = src.cx, th = src.cy;
+                    if (!win7To81 || src.cx > maxW || src.cy > maxH) {
+                        tw = maxW;
+                        th = MulDiv(src.cy, tw, src.cx);
+                        if (th > maxH) {
+                            th = maxH;
+                            tw = MulDiv(src.cx, th, src.cy);
+                        }
                     }
-                    full.left += (maxW - tw) / 2;
-                    full.top += (maxH - th) / 2;
-                    full.right = full.left + tw;
-                    full.bottom = full.top + th;
+                    if (win7To81) {
+                        full = T81NativeThumbnailDestination(src,full,
+                                                              !s->verticalActive);
+                    } else {
+                        full.left += (maxW - tw) / 2;
+                        full.top += (maxH - th) / 2;
+                        full.right = full.left + tw;
+                        full.bottom = full.top + th;
+                    }
                     prop.rcDestination = full;
                     update =
                         DwmUpdateThumbnailProperties(item.thumbnail, &prop);
@@ -34291,8 +39752,11 @@ void ShowPreviewPage(int group, int offset) {
                         task.hwnd, (unsigned long)update);
                     DwmUnregisterThumbnail(item.thumbnail);
                     item.thumbnail = nullptr;
-                } else if (win7)
-                    item.win7ThumbnailRect = prop.rcDestination;
+                } else {
+                    item.thumbnailRect = prop.rcDestination;
+                    if (win7 || win7To81)
+                        item.win7ThumbnailRect = prop.rcDestination;
+                }
             }
         }
         if (!item.thumbnail &&
@@ -34322,7 +39786,7 @@ void ShowPreviewPage(int group, int offset) {
             L"[T81-DIAG] preview pages offset=%d visible=%d total=%d; mouse "
             L"wheel changes page",
             offset, count, total);
-    if (T81IsWin7Skin(taskbarSkin.load()) && !s->previews.empty()) {
+    if ((T81IsWin7Skin(previewSkin) || win7To81) && !s->previews.empty()) {
         const auto& first = s->previews.front();
         const RECT& thumb = first.win7ThumbnailRect;
         Wh_Log(
@@ -34332,8 +39796,10 @@ void ShowPreviewPage(int group, int offset) {
             thumb.bottom - thumb.top, first.thumbnail ? 1 : 0,
             s->perPixelPreview ? 1 : 0, previewOpacity.load());
     }
-    InvalidateRect(s->preview, nullptr, FALSE);
+    // Apply the zero-alpha starting frame before painting the DWM thumbnails.
     StartPreviewAnimation(false);
+    InvalidateRect(s->preview, nullptr, FALSE);
+    UpdateWindow(s->preview);
     SetTimer(s->bar, TIMER_PREVIEW, 350, nullptr);
 }
 
@@ -34560,8 +40026,9 @@ static void DrawSoftGlassTexture(Graphics& g,
     Image* image = s->betaTexture[24];
     auto saved = g.Save();
     g.SetClip(Rect(0, 0, width, height), CombineModeIntersect);
+    int length = vertical ? height : width;
+    int thickness = vertical ? width : height;
     if (vertical) {
-        int tile = std::max(1, Px(192));
         if (s->verticalSide == 1) {
             g.TranslateTransform((REAL)width, 0.f);
             g.RotateTransform(90.f);
@@ -34569,14 +40036,23 @@ static void DrawSoftGlassTexture(Graphics& g,
             g.TranslateTransform(0.f, (REAL)height);
             g.RotateTransform(-90.f);
         }
-        for (int x = 0; x < height; x += tile)
-            g.DrawImage(image, Rect(x, 0, tile, width), 0, 0,
-                        (int)image->GetWidth(), (int)image->GetHeight(),
-                        UnitPixel);
-    } else {
-        int tile = std::max(1, Px(192));
-        for (int x = 0; x < width; x += tile)
-            g.DrawImage(image, Rect(x, 0, tile, height), 0, 0,
+    }
+    const int tile = std::max(1, Px(192));
+    bool painted = false;
+    if (T81IsTechPreview(taskbarSkin.load()) && image->GetWidth() && image->GetHeight()) {
+        // Adjacent copies meet at the same source edge, avoiding hard resets
+        // every 192 logical pixels. Keep the original dimensions and alpha.
+        TextureBrush texture(image, WrapModeTileFlipX);
+        REAL sx = (REAL)tile / image->GetWidth();
+        REAL sy = (REAL)thickness / image->GetHeight();
+        if (texture.GetLastStatus() == Ok && texture.ScaleTransform(sx, sy) == Ok &&
+            g.FillRectangle(&texture, 0, 0, length, thickness) == Ok)
+            painted = true;
+    }
+    if (!painted) {
+        // Preserve the old renderer for other skins and on brush failure.
+        for (int x = 0; x < length; x += tile)
+            g.DrawImage(image, Rect(x, 0, tile, thickness), 0, 0,
                         (int)image->GetWidth(), (int)image->GetHeight(),
                         UnitPixel);
     }
@@ -34836,7 +40312,7 @@ static bool QueryToolbarBuffer(HWND toolbar,
         Wh_Log(
             L"Native tray toolbar did not respond; volume interception "
             L"disabled for this session");
-        return false;  // retain at most one page until explorer.exe exits
+        return false;  // retain at most one page until the owning shell exits
     }
     if (result)
         CopyMemory(output, buffer, size);
@@ -34961,6 +40437,128 @@ static bool LaunchClassicVolume(HWND overlay) {
     return LaunchSndvolAt(point, L"native-overlay", &icon);
 }
 
+static HMODULE t81ClockModule = nullptr;
+static WNDPROC t81ClockOriginalProc = nullptr;
+static bool t81ClockHitTestHook = false;
+
+struct T81ClockPlacement {
+    RECT anchor{};
+    RECT bar{};
+    int edge = ABE_BOTTOM;
+    bool vertical = false;
+    int side = 0;
+    ULONGLONG expires = 0;
+};
+static SRWLOCK t81ClockPlacementLock = SRWLOCK_INIT;
+static T81ClockPlacement t81ClockPlacement;
+static bool T81ApplyClockFrame(HWND flyout);
+
+static LRESULT CALLBACK T81ClockWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    LRESULT result = t81ClockOriginalProc(hwnd, msg, wp, lp);
+    if (msg != WM_NCHITTEST && msg != WM_CREATE && msg != WM_WINDOWPOSCHANGING)
+        return result;
+    wchar_t cls[64]{};
+    if (!GetClassNameW(hwnd, cls, (int)std::size(cls)) ||
+        wcscmp(cls, L"ClockFlyoutWindow"))
+        return result;
+    if (msg == WM_NCHITTEST && result >= HTLEFT && result <= HTBOTTOMRIGHT)
+        return HTBORDER;
+    T81ClockPlacement placement;
+    AcquireSRWLockShared(&t81ClockPlacementLock);
+    placement = t81ClockPlacement;
+    ReleaseSRWLockShared(&t81ClockPlacementLock);
+    if (!placement.expires || GetTickCount64() > placement.expires)
+        return result;
+    if (msg == WM_CREATE && result != -1) {
+        T81ApplyClockFrame(hwnd);
+    } else if (msg == WM_WINDOWPOSCHANGING && lp) {
+        auto* pos = reinterpret_cast<WINDOWPOS*>(lp);
+        if ((pos->flags & SWP_NOMOVE) && !(pos->flags & SWP_SHOWWINDOW))
+            return result;
+        RECT current{};
+        if (!GetWindowRect(hwnd, &current))
+            return result;
+        int width = (pos->flags & SWP_NOSIZE) ? current.right - current.left : pos->cx;
+        int height = (pos->flags & SWP_NOSIZE) ? current.bottom - current.top : pos->cy;
+        MONITORINFO mi{sizeof(mi)};
+        if (width <= 0 || height <= 0 ||
+            !GetMonitorInfoW(MonitorFromRect(&placement.anchor, MONITOR_DEFAULTTONEAREST), &mi))
+            return result;
+        UINT dpi = GetDpiForWindow(hwnd);
+        int gap = MulDiv(8, dpi ? dpi : 96, 96);
+        POINT target = BatteryFlyoutPosition(placement.anchor, mi.rcWork, width,
+                                             height, placement.edge == ABE_TOP, gap);
+        if (placement.vertical) {
+            target.x = placement.side == 1 ? placement.bar.right + gap
+                                           : placement.bar.left - width - gap;
+            target.y = (placement.anchor.top + placement.anchor.bottom - height) / 2;
+            target.x = std::max((int)mi.rcWork.left, std::min((int)target.x, (int)mi.rcWork.right - width));
+            target.y = std::max((int)mi.rcWork.top, std::min((int)target.y, (int)mi.rcWork.bottom - height));
+        }
+        pos->x = target.x;
+        pos->y = target.y;
+        pos->flags &= ~SWP_NOMOVE;
+    }
+    return result;
+}
+
+static void T81InstallClockFrameHook() {
+    t81ClockModule = LoadLibraryExW(L"timedate.cpl", nullptr,
+                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!t81ClockModule) {
+        Wh_Log(L"[T81-CLOCK-FRAME] timedate load failed error=%lu", GetLastError());
+        return;
+    }
+    WindhawkUtils::SYMBOL_HOOK timedateCplHooks[] = {
+        {{L"private: static __int64 __cdecl CTrayClock::s_WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64)"},
+         &t81ClockOriginalProc, T81ClockWndProc},
+    };
+    t81ClockHitTestHook = WindhawkUtils::HookSymbols(t81ClockModule, timedateCplHooks,
+                                                     std::size(timedateCplHooks));
+    Wh_Log(L"[T81-CLOCK-FRAME] hit-test hook registered=%d", t81ClockHitTestHook);
+}
+
+static bool T81ApplyClockFrame(HWND flyout) {
+    SetLastError(0);
+    LONG_PTR style = GetWindowLongPtrW(flyout, GWL_STYLE);
+    LONG_PTR exstyle = GetWindowLongPtrW(flyout, GWL_EXSTYLE);
+    if ((style & WS_THICKFRAME) && (exstyle & WS_EX_TOOLWINDOW))
+        return true;
+    RECT client{};
+    bool resize = !(style & WS_THICKFRAME) && GetClientRect(flyout, &client);
+    RECT desired = client;
+    if (resize) {
+        UINT dpi = GetDpiForWindow(flyout);
+        if (!dpi)
+            dpi = 96;
+        resize = AdjustWindowRectExForDpi(&desired, (DWORD)(style | WS_THICKFRAME),
+                                          FALSE, (DWORD)(exstyle | WS_EX_TOOLWINDOW), dpi) != FALSE;
+    }
+    SetLastError(0);
+    LONG_PTR previous = SetWindowLongPtrW(flyout, GWL_STYLE, style | WS_THICKFRAME);
+    DWORD error = previous ? 0 : GetLastError();
+    if (error) {
+        Wh_Log(L"[T81-CLOCK-FRAME] style failed error=%lu", error);
+        return false;
+    }
+    SetLastError(0);
+    previous = SetWindowLongPtrW(flyout, GWL_EXSTYLE, exstyle | WS_EX_TOOLWINDOW);
+    error = previous ? 0 : GetLastError();
+    if (error) {
+        Wh_Log(L"[T81-CLOCK-FRAME] extended style failed error=%lu", error);
+        return false;
+    }
+    BOOL queued = SetWindowPos(flyout, nullptr, 0, 0,
+                               resize ? desired.right - desired.left : 0,
+                               resize ? desired.bottom - desired.top : 0,
+                               SWP_NOMOVE | (resize ? 0 : SWP_NOSIZE) | SWP_NOZORDER |
+                                   SWP_NOACTIVATE | SWP_FRAMECHANGED |
+                                   SWP_ASYNCWINDOWPOS);
+    Wh_Log(L"[T81-CLOCK-FRAME] frame update accepted=%d error=%lu", queued,
+           queued ? 0 : GetLastError());
+    return queued != FALSE;
+}
+
 static LRESULT CALLBACK ClassicClockFrameProc(HWND h,
                                               UINT msg,
                                               WPARAM wp,
@@ -34991,9 +40589,6 @@ static LRESULT CALLBACK ClassicClockFrameProc(HWND h,
     return DefSubclassProc(h, msg, wp, lp);
 }
 
-// Same-thread subclass fallback for the Aero frame. No private symbol hooks
-// are installed, to avoid blocking initialisation. RetroBar supplies the COM
-// interface; this is not the full retrobar-clock-flyout-fix.
 static bool AttachClassicClockFrame() {
     if (!s)
         return false;
@@ -35007,14 +40602,12 @@ static bool AttachClassicClockFrame() {
     }
     if (!flyout)
         return false;
-    RECT anchor = PrivateSystemAnchor(HIT_CLOCK);
-    if (!IsRectEmpty(&anchor))
-        PlaceFlyoutAtVisualBar(flyout, anchor);
     if (GetWindowThreadProcessId(flyout, nullptr) != GetCurrentThreadId()) {
-        Wh_Log(
-            L"[T81-DIAG] clock found on another Explorer thread; position "
-            L"requested, no subclass");
-        return true;
+        if (!t81ClockHitTestHook) {
+            Wh_Log(L"[T81-CLOCK-FRAME] hook unavailable on clock thread");
+            return false;
+        }
+        return T81ApplyClockFrame(flyout);
     }
     BOOL disabled = TRUE;
     DwmSetWindowAttribute(flyout, DWMWA_TRANSITIONS_FORCEDISABLED, &disabled,
@@ -35024,13 +40617,7 @@ static bool AttachClassicClockFrame() {
     if (!SetWindowSubclass(flyout, ClassicClockFrameProc, 1, 0))
         return false;
     s->clockFlyout = flyout;
-    SetWindowLongPtrW(flyout, GWL_STYLE,
-                      GetWindowLongPtrW(flyout, GWL_STYLE) | WS_THICKFRAME);
-    SetWindowLongPtrW(
-        flyout, GWL_EXSTYLE,
-        GetWindowLongPtrW(flyout, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
-    Wh_Log(L"Classic ClockFlyoutWindow attached to border fix");
-    return true;
+    return T81ApplyClockFrame(flyout);
 }
 
 static bool OpenClassicClock() {
@@ -35057,6 +40644,16 @@ static bool OpenClassicClock() {
     RECT secondaryClock{};
     if (T81GetSecondaryFlyoutAnchor(HIT_CLOCK, secondaryClock))
         rect = secondaryClock;
+    T81ClockPlacement placement{};
+    placement.anchor = PrivateSystemAnchor(HIT_CLOCK);
+    GetWindowRect(s->bar, &placement.bar);
+    placement.edge = s->nativeEdge;
+    placement.vertical = s->verticalActive;
+    placement.side = s->verticalSide;
+    placement.expires = GetTickCount64() + 3000;
+    AcquireSRWLockExclusive(&t81ClockPlacementLock);
+    t81ClockPlacement = placement;
+    ReleaseSRWLockExclusive(&t81ClockPlacementLock);
     HRESULT hr = s->aeroClock->ShowFlyout(s->bar, &rect);
     if (FAILED(hr)) {
         Wh_Log(
@@ -35065,10 +40662,6 @@ static bool OpenClassicClock() {
             (unsigned)hr);
         return false;
     }
-    s->clockFixAttempts = 80;
-    SetTimer(s->bar, TIMER_CLOCK_FIX, 25, nullptr);
-    // S_OK only means the request was accepted. The timer checks for an
-    // actual ClockFlyoutWindow before claiming the border fix was attached.
     return true;
 }
 
@@ -35326,7 +40919,9 @@ static int HorizontalOverrideForSource(int edge) {
     return edge == ABE_TOP ? 1 : edge == ABE_BOTTOM ? 2 : 0;
 }
 static void SaveBarEdgePreference() {
-    if (!s)
+    // Never persist a vertical placement or its source baseline. Width is
+    // already runtime-only. Do not delete/migrate old stored registry values.
+    if (!s || s->verticalActive || s->barEdgeOverride>=3)
         return;
     wchar_t saved[40]{};
     swprintf(saved, std::size(saved), L"%d,%d,%d", s->sourceNativeEdge,
@@ -35453,7 +41048,9 @@ static void ObserveExternalBarEdge(int nativeEdge) {
         eventEdge, source);
 }
 // Optional AppBar adapter following ManagedShell/RetroBar's documented
-// ABM_NEW -> QUERYPOS -> SETPOS -> REMOVE lifecycle. Never changes Explorer's
+// ABM_NEW -> QUERYPOS -> SETPOS -> REMOVE lifecycle
+// (https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shappbarmessage).
+// Never changes Explorer's
 // global auto-hide setting. All coordinates are physical pixels.
 // SHAppBarMessage chooses the first Shell_TrayWnd and allocates its reply
 // buffer for that window's process. Forwarding the message from our private
@@ -35573,7 +41170,8 @@ static bool T81CanBeFullscreen(HWND h) {
     if (!_wcsicmp(cls, L"Progman") || !_wcsicmp(cls, L"WorkerW") ||
         !_wcsicmp(cls, L"Shell_TrayWnd") ||
         !_wcsicmp(cls, L"Shell_SecondaryTrayWnd") ||
-        !_wcsnicmp(cls, L"WH_Taskbar81", 12))
+        !_wcsnicmp(cls, L"WH_Taskbar81", 12) ||
+        !_wcsicmp(cls, L"Windhawk_Win7AeroAnim"))
         return false;
     LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
     if ((ex & WS_EX_LAYERED) &&
@@ -35607,6 +41205,10 @@ static bool T81EffectiveFullscreenRect(HWND h, RECT* r) {
     int mapped = MapWindowPoints(h, nullptr, reinterpret_cast<POINT*>(r), 2);
     return mapped != 0 || GetLastError() == ERROR_SUCCESS;
 }
+static bool T81FullscreenCovers(const RECT& app, const RECT& monitor) {
+    return app.left <= monitor.left && app.top <= monitor.top &&
+           app.right >= monitor.right && app.bottom >= monitor.bottom;
+}
 static bool T81MonitorMatch(HWND h, bool exactBounds) {
     if (!s || !s->bar || !IsWindow(s->bar))
         return false;
@@ -35621,14 +41223,7 @@ static bool T81MonitorMatch(HWND h, bool exactBounds) {
     RECT r{};
     if (!T81EffectiveFullscreenRect(h, &r))
         return false;
-    RECT virt{GetSystemMetrics(SM_XVIRTUALSCREEN),
-              GetSystemMetrics(SM_YVIRTUALSCREEN),
-              GetSystemMetrics(SM_XVIRTUALSCREEN) +
-                  GetSystemMetrics(SM_CXVIRTUALSCREEN),
-              GetSystemMetrics(SM_YVIRTUALSCREEN) +
-                  GetSystemMetrics(SM_CYVIRTUALSCREEN)};
-    return (appMonitor == barMonitor && EqualRect(&r, &mi.rcMonitor)) ||
-           EqualRect(&r, &virt);
+    return T81FullscreenCovers(r, mi.rcMonitor);
 }
 static void T81FullscreenEvent(HWND h, bool entering) {
     auto it =
@@ -35740,7 +41335,23 @@ static void LogFullscreenObservation(bool fullscreen) {
         zoom ? 1 : 0, (unsigned long long)style, (unsigned long long)ex, now.q,
         fullscreen ? 1 : 0, now.bar ? 1 : 0, s->appbarFullScreen ? 1 : 0);
 }
+static bool T81HasAnimationOverlay() {
+    if (!s || !s->bar || !IsWindow(s->bar)) return false;
+    const HMONITOR barMonitor = MonitorFromWindow(s->bar, MONITOR_DEFAULTTONEAREST);
+    HWND overlay = nullptr;
+    while ((overlay = FindWindowExW(nullptr, overlay, L"Windhawk_Win7AeroAnim", nullptr))) {
+        if (IsWindowVisible(overlay) &&
+            MonitorFromWindow(overlay, MONITOR_DEFAULTTONEAREST) == barMonitor)
+            return true;
+    }
+    return false;
+}
 static bool ShouldHideForFullScreen() {
+    // The companion overlay can temporarily change the global notification
+    // state without making the restored application fullscreen. Real eligible
+    // fullscreen geometry/tracking still takes precedence over this exclusion.
+    if (T81HasAnimationOverlay() && !ForegroundCoversTaskbarMonitor())
+        return false;
     QUERY_USER_NOTIFICATION_STATE q{};
     bool known = SUCCEEDED(SHQueryUserNotificationState(&q));
     // Preserve real exclusive fullscreen and presentation behavior. Snipping
@@ -35771,6 +41382,7 @@ static bool ShouldHideForFullScreen() {
 // restore only if no other component has subsequently changed the work area.
 struct NativeWorkAreaAdjustment {
     bool active = false;
+    bool sameEdge = false;  // True only for same-edge alignment, not AppBar release.
     RECT monitor{}, before{}, applied{};
 };
 static NativeWorkAreaAdjustment t81WorkAreaAdjustment;
@@ -35830,7 +41442,7 @@ static void ReleaseHiddenNativeWorkArea(const MONITORINFO& mi) {
     if (work.left >= work.right || work.top >= work.bottom ||
         EqualRect(&work, &mi.rcWork))
         return;
-    t81WorkAreaAdjustment = {true, mi.rcMonitor, mi.rcWork, work};
+    t81WorkAreaAdjustment = {true, false, mi.rcMonitor, mi.rcWork, work};
     if (g_t81Recovery) {
         RECT afterCrash = mi.rcWork, bar = s->appbarApproved;
         // Remove our own bar from the saved recovery rectangle, while keeping
@@ -35868,6 +41480,146 @@ static void ReleaseHiddenNativeWorkArea(const MONITORINFO& mi) {
     }
     Wh_Log(L"[T81-APPBAR] release hidden native edge=%d work=%ld,%ld,%ld,%ld",
            ok ? 1 : 0, work.left, work.top, work.right, work.bottom);
+}
+// Issue #8656: a 40-DIP legacy row must not leave a 48-DIP native
+// reservation behind. Touch only an exactly identified, hidden native edge.
+static bool T81SameEdgeWorkRect(const RECT& screen, const RECT& work,
+                              const RECT& native, const RECT& bar, RECT& out) {
+    out = work;
+    if (native.left != screen.left || native.right != screen.right ||
+        bar.left != screen.left || bar.right != screen.right ||
+        bar.top >= bar.bottom) return false;
+    if (native.bottom == screen.bottom && bar.bottom == screen.bottom &&
+        work.bottom == native.top && bar.top > native.top)
+        out.bottom = bar.top;
+    else if (native.top == screen.top && bar.top == screen.top &&
+             work.top == native.bottom && bar.bottom < native.bottom)
+        out.top = bar.bottom;
+    else return false;
+    return out.left < out.right && out.top < out.bottom;
+}
+struct T81NativeAlignmentSnapshot {
+    T81RecoveryWindow identity{};
+    RECT monitor{}, native{};
+};
+static T81NativeAlignmentSnapshot t81NativeAlignmentSnapshot;
+static bool T81NativeHorizontalEdge(const RECT& native, const RECT& screen) {
+    return native.left == screen.left && native.right == screen.right &&
+        native.top < native.bottom && native.bottom-native.top < screen.bottom-screen.top &&
+        ((native.top == screen.top && native.bottom < screen.bottom) ||
+         (native.bottom == screen.bottom && native.top > screen.top));
+}
+static void T81RememberNativeAlignmentGeometry(const MONITORINFO& mi, const RECT& native) {
+    if (!s || !IsExpectedNativeTray(s->native) ||
+        !T81NativeHorizontalEdge(native,mi.rcMonitor)) return;
+    t81NativeAlignmentSnapshot = {T81RecoveryIdentity(s->native),mi.rcMonitor,native};
+}
+static bool T81ResolveNativeAlignmentGeometry(const MONITORINFO& mi, RECT& native) {
+    if (!s || !IsExpectedNativeTray(s->native)) return false;
+    RECT current{};
+    if (!GetWindowRect(s->native,&current)) return false;
+    if (T81NativeHorizontalEdge(current,mi.rcMonitor)) {
+        T81RememberNativeAlignmentGeometry(mi,current);
+        native=current;
+        return true;
+    }
+    // A live on-screen move is authoritative. Only recover a wholly off-screen
+    // hidden HWND; never substitute an old edge for a new monitor/edge layout.
+    if (MonitorFromRect(&current,MONITOR_DEFAULTTONULL)) return false;
+    const auto identity = T81RecoveryIdentity(s->native);
+    const auto& saved = t81NativeAlignmentSnapshot;
+    if (!s->nativeHiddenByUs || IsWindowVisible(s->native) ||
+        identity.hwnd != saved.identity.hwnd || identity.pid != saved.identity.pid ||
+        identity.tid != saved.identity.tid || identity.atom != saved.identity.atom ||
+        !EqualRect(&mi.rcMonitor,&saved.monitor) ||
+        !T81NativeHorizontalEdge(saved.native,mi.rcMonitor)) return false;
+    native=saved.native;
+    return true;
+}
+// Narrow primary-monitor fallback for a 48-DIP reservation over a 40-DIP bar.
+// This is a geometry heuristic, not proof of which component owns a reservation.
+static bool T81PrimaryDirectAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
+    if (!s || !s->privateActive || !reserveWorkArea.load() ||
+        !taskbarWorkAreaAlignment.load() || taskbarHeightMode.load()!=0 ||
+        autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
+        s->appbarRegistered || s->appbarArranging || s->appbarFullScreen ||
+        t81ChangingWorkArea || !T81RecoveryReady() || !s->autoHideLiveKnown ||
+        !s->nativeHiddenByUs || !IsExpectedNativeTray(s->native) ||
+        IsWindowVisible(s->native) || s->nativeSmallIcons || taskbarRows.load()!=0 ||
+        s->sourceNativeEdge!=ABE_BOTTOM || s->nativeEdge!=ABE_BOTTOM ||
+        !T81RetroAeroSkin(taskbarSkin.load()) ||
+        bar.left!=mi.rcMonitor.left || bar.right!=mi.rcMonitor.right ||
+        bar.bottom!=mi.rcMonitor.bottom || bar.bottom-bar.top!=Px(40)) return false;
+    return MonitorFromRect(&mi.rcMonitor,MONITOR_DEFAULTTONULL)==
+        MonitorFromPoint(POINT{0,0},MONITOR_DEFAULTTOPRIMARY);
+}
+struct T81DirectAlignmentBudget {
+    RECT monitor{},bar{};
+    unsigned attempts=0;
+};
+static T81DirectAlignmentBudget t81DirectAlignmentBudget;
+static bool T81SameEdgeAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
+    if (!s || !s->privateActive || !reserveWorkArea.load() ||
+        !taskbarWorkAreaAlignment.load() || taskbarHeightMode.load()!=0 ||
+        autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
+        s->appbarRegistered || t81ChangingWorkArea || !T81RecoveryReady() ||
+        !s->autoHideLiveKnown || !s->nativeHiddenByUs ||
+        !IsExpectedNativeTray(s->native) || IsWindowVisible(s->native)) return false;
+    RECT native{};
+    if (!T81ResolveNativeAlignmentGeometry(mi,native))
+        return T81PrimaryDirectAlignmentAllowed(mi,bar);
+    return (native.left == mi.rcMonitor.left && native.right == mi.rcMonitor.right &&
+        bar.left == mi.rcMonitor.left && bar.right == mi.rcMonitor.right &&
+        bar.top < bar.bottom &&
+        ((native.top == mi.rcMonitor.top && bar.top == mi.rcMonitor.top) ||
+         (native.bottom == mi.rcMonitor.bottom && bar.bottom == mi.rcMonitor.bottom))) || T81PrimaryDirectAlignmentAllowed(mi,bar);
+}
+static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
+    if (!T81SameEdgeAlignmentAllowed(mi, bar)) return;
+    MONITORINFO current = mi;
+    if (t81WorkAreaAdjustment.active &&
+        EqualRect(&current.rcWork, &t81WorkAreaAdjustment.applied) &&
+        current.rcWork.top != bar.bottom && current.rcWork.bottom != bar.top) {
+        RestoreNativeWorkArea();
+        current.cbSize = sizeof(current);
+        if (!GetMonitorInfoW(MonitorFromRect(&bar, MONITOR_DEFAULTTONULL), &current)) return;
+    }
+    RECT native{}, work{};
+    bool direct = false;
+    if (!T81ResolveNativeAlignmentGeometry(current, native) ||
+        !T81SameEdgeWorkRect(current.rcMonitor, current.rcWork, native, bar, work)) {
+        if (!T81PrimaryDirectAlignmentAllowed(current,bar) ||
+            current.rcWork.left!=current.rcMonitor.left ||
+            current.rcWork.right!=current.rcMonitor.right ||
+            current.rcWork.top!=current.rcMonitor.top ||
+            current.rcWork.bottom!=current.rcMonitor.bottom-Px(48)) return;
+        if (!EqualRect(&t81DirectAlignmentBudget.monitor,&current.rcMonitor) ||
+            !EqualRect(&t81DirectAlignmentBudget.bar,&bar))
+            t81DirectAlignmentBudget={current.rcMonitor,bar,0};
+        if (t81DirectAlignmentBudget.attempts>=2) return;
+        ++t81DirectAlignmentBudget.attempts;
+        work=current.rcWork;
+        work.bottom=bar.top;
+        direct=true;
+    }
+    if (t81WorkAreaAdjustment.active &&
+        (!EqualRect(&current.rcMonitor, &t81WorkAreaAdjustment.monitor) ||
+         !EqualRect(&current.rcWork, &t81WorkAreaAdjustment.applied))) {
+        t81WorkAreaAdjustment.active = false;
+        InterlockedExchange(&g_t81Recovery->workActive, 0);
+    }
+    RECT before = t81WorkAreaAdjustment.active ? t81WorkAreaAdjustment.before : current.rcWork;
+    g_t81Recovery->workMonitor = current.rcMonitor;
+    g_t81Recovery->workBefore = before;
+    g_t81Recovery->workApplied = work;
+    InterlockedExchange(&g_t81Recovery->workActive, 1);
+    t81ChangingWorkArea = true;
+    BOOL ok = SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
+    t81ChangingWorkArea = false;
+    if (ok) t81WorkAreaAdjustment = {true, true, current.rcMonitor, before, work};
+    else InterlockedExchange(&g_t81Recovery->workActive, 0);
+    Wh_Log(L"[T81-8656] same-edge work alignment applied=%d direct=%d work-bottom=%ld bar-top=%ld",
+           ok ? 1 : 0, direct ? 1 : 0, work.bottom,bar.top);
 }
 static void RemoveWorkAreaAppBar() {
     if (!s)
@@ -35938,7 +41690,8 @@ static void ReserveWorkAreaAppBar(RECT& desired, const MONITORINFO& mi) {
                  !s->barDragCandidate && horizontal &&
                  (native != (int)edge || recovery);
     if (!needs) {
-        if (!s->barDragCandidate)
+        if (!s->barDragCandidate &&
+            (s->appbarRegistered || !t81WorkAreaAdjustment.active || !eligible))
             RemoveWorkAreaAppBar();
         return;
     }
@@ -36175,7 +41928,8 @@ static bool T81AutoHideBlocked() {
     };
     return s->startMenuVisible || s->barDragCandidate || s->dragCandidate ||
            s->dragActive || s->trayDrag.active || s->bandDragHit ||
-           t81BalloonVisible || visible(s->overflowPanel) ||
+           !s->attention.empty() || t81BalloonVisible ||
+           visible(s->overflowPanel) ||
            visible(s->desktopPopup) || visible(s->jumpPopup) ||
            visible(s->preview) || visible(s->languageFlyout) ||
            visible(s->batteryFrameWindow) || visible(s->clockFlyout) ||
@@ -36357,14 +42111,48 @@ static void T81AutoHideTick() {
     t81AutoHide.fraction = next;
     RECT target = t81AutoHide.shown;
     T81AutoHideOffset(target, next);
-    if (SetWindowPos(s->bar, nullptr, target.left, target.top, 0, 0,
-                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)) {
-        if (next > 0.001f)
-            HideWin7OrbSurface();
-        UpdateAddressBand();
+    // Subpixel easing may produce the same integer position on successive
+    // timer ticks. Avoid redundant window moves and address-band layout.
+    bool alreadyThere = GetWindowRect(s->bar, &current) &&
+                        current.left == target.left && current.top == target.top;
+    bool positioned = alreadyThere ||
+        SetWindowPos(s->bar, nullptr, target.left, target.top, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    if (positioned) {
+        if (!alreadyThere) {
+            if (next > 0.001f)
+                HideWin7OrbSurface();
+            if (s->addressBand || (s->addressHost && IsWindowVisible(s->addressHost)))
+                UpdateAddressBand();
+        }
         if (t >= 1.0f && wanted == 0.0f)
             InvalidateRect(s->bar, nullptr, FALSE);
     }
+}
+// GetButtonHeight/GetBandInfo in the reference derive height from icon and
+// margin metrics, not from the host OS taskbar HWND. In automatic single-row
+// mode, do not stretch a legacy 40-DIP row to a modern 48-DIP shell row.
+// Keep native pixel rectangles in pixels; scale only our logical row metric.
+static int T81LegacyAutomaticHeight(int nativeHeight, int dpi, int skin,
+                                     bool privateBar, bool small, int rows) {
+    const bool legacy=skin==1 || skin==2 || skin==3 || skin==4 || skin==5 ||
+                      skin==8 || skin==9 || skin==12;
+    if (!privateBar || !legacy || small || rows!=0 || dpi<=0 || nativeHeight<=0)
+        return nativeHeight;
+    const int row=std::max(1,MulDiv(40,dpi,96));
+    // Narrowly recognize an oversized single row. Preserve short sources
+    // and tall/multirow/custom native layouts rather than guessing a row count.
+    if (nativeHeight>row && nativeHeight<row+row/2)
+        return row;
+    return nativeHeight;
+}
+static int T81ConfiguredHeight(int source, int automatic, int dpi, int mode,
+                                int customDip, bool small, int rows) {
+    if (source <= 0 || dpi <= 0) return source;
+    if (mode == 1) return source;
+    if (mode == 2) return std::max(1, MulDiv(std::clamp(customDip,30,120),dpi,96));
+    if (rows > 0) return std::max(1,MulDiv((small?30:40)*std::clamp(rows,1,4),dpi,96));
+    return small ? std::min(automatic,std::max(1,MulDiv(30,dpi,96))) : automatic;
 }
 void UpdatePlacement() {
     if (quitting.load() || !s || !s->bar)
@@ -36414,6 +42202,7 @@ void UpdatePlacement() {
             visible.right - visible.left >= (full.right - full.left) / 2 &&
             visible.bottom - visible.top >= (full.bottom - full.top) / 2;
         if (onMonitor) {
+            T81RememberNativeAlignmentGeometry(detected, full);
             BarEdge edge = EdgeForRect(full, detected.rcMonitor);
             UINT value = edge == BarEdge::Top     ? ABE_TOP
                          : edge == BarEdge::Left  ? ABE_LEFT
@@ -36534,24 +42323,31 @@ void UpdatePlacement() {
             }
         }
     }
-    if (s->privateActive && taskbarRows.load() > 0) {
-        int unit = std::max(1, Px(s->nativeSmallIcons ? 30 : 40));
-        int height =
-            std::min(unit * taskbarRows.load(),
-                     (int)(mi.rcMonitor.bottom - mi.rcMonitor.top) / 2);
-        if (s->nativeEdge == ABE_TOP)
-            full.bottom = full.top + height;
+    const int sourceHeight=full.bottom-full.top;
+    const int automaticHeight=taskbarHeightMode.load()!=0 ? sourceHeight : T81LegacyAutomaticHeight(
+        sourceHeight,Dpi(),taskbarSkin.load(),
+        s->privateActive && taskbarPlacementMode.load()!=1 &&
+            taskbarPlacementMode.load()!=2 && s->barEdgeOverride<3,
+        s->nativeSmallIcons,taskbarRows.load());
+    if (automaticHeight!=sourceHeight) {
+        if (s->nativeEdge==ABE_TOP)
+            full.bottom=full.top+automaticHeight;
         else
-            full.top = full.bottom - height;
+            full.top=full.bottom-automaticHeight;
+        static int loggedSource=0,loggedHeight=0,loggedDpi=0;
+        if (loggedSource!=sourceHeight || loggedHeight!=automaticHeight ||
+            loggedDpi!=Dpi()) {
+            Wh_Log(L"[T81-SCALE] auto legacy row: native=%dpx visual=%dpx dpi=%d skin=%d",
+                   sourceHeight,automaticHeight,Dpi(),taskbarSkin.load());
+            loggedSource=sourceHeight; loggedHeight=automaticHeight; loggedDpi=Dpi();
+        }
     }
-    if (s->nativeSmallIcons && s->privateActive && taskbarRows.load() == 0) {
-        // Compact our own bar only; never resize Explorer's native HWND.
-        int compact =
-            std::min((int)(full.bottom - full.top), std::max(1, Px(30)));
-        if (s->nativeEdge == ABE_TOP)
-            full.bottom = full.top + compact;
-        else
-            full.top = full.bottom - compact;
+    if (s->privateActive) {
+        int height = T81ConfiguredHeight(sourceHeight,automaticHeight,Dpi(),
+            taskbarHeightMode.load(),customTaskbarHeight.load(),s->nativeSmallIcons,taskbarRows.load());
+        height = std::min(height,(int)(mi.rcMonitor.bottom-mi.rcMonitor.top)/2);
+        if (s->nativeEdge == ABE_TOP) full.bottom=full.top+height;
+        else full.top=full.bottom-height;
     }
     int mode = taskbarPlacementMode.load();
     int requested = mode == 3 ? (s->barEdgeOverride == 3   ? 1
@@ -36599,6 +42395,13 @@ void UpdatePlacement() {
     s->verticalSide = vertical ? requested : 0;
     if (groupingEdgeChanged)
         BuildGroups();
+    if (t81WorkAreaAdjustment.active && t81WorkAreaAdjustment.sameEdge &&
+        !T81SameEdgeAlignmentAllowed(mi, full)) {
+        RestoreNativeWorkArea();
+        mi.cbSize = sizeof(mi);
+        if (!GetMonitorInfoW(MonitorFromRect(&full, MONITOR_DEFAULTTONEAREST), &mi))
+            return;
+    }
     ULONGLONG t81ReserveStart = GetTickCount64();
     if (s->privateActive && autoHideIntegratedBar.load())
         RemoveWorkAreaAppBar();
@@ -36608,6 +42411,20 @@ void UpdatePlacement() {
         ReserveWorkAreaAppBar(full, mi);
     else
         RemoveWorkAreaAppBar();
+    if (s->privateActive && !vertical)
+        T81AlignSameEdgeWorkArea(mi, full);
+    if (s->privateActive && !vertical && taskbarHeightMode.load()!=0 &&
+        reserveWorkArea.load() && !autoHideIntegratedBar.load()) {
+        MONITORINFO safe{sizeof(safe)};
+        if (GetMonitorInfoW(MonitorFromRect(&full,MONITOR_DEFAULTTONEAREST),&safe)) {
+            int available=s->nativeEdge==ABE_TOP ? safe.rcWork.top-safe.rcMonitor.top
+                                                : safe.rcMonitor.bottom-safe.rcWork.bottom;
+            if (available>0 && full.bottom-full.top>available) {
+                if (s->nativeEdge==ABE_TOP) full.bottom=full.top+available;
+                else full.top=full.bottom-available;
+            }
+        }
+    }
     s->rectValid = true;
     s->preservingTray = !s->privateActive;
     RECT overlay = full;
@@ -36664,6 +42481,11 @@ void UpdatePlacement() {
                          overlay.right - overlay.left,
                          overlay.bottom - overlay.top, flags);
             if (!same || !wasVisible) {
+                if (!wasVisible)
+                    T81TryRecoverBarAlpha(s->bar);
+                T81SetExperimentalBlur(s->bar);
+                if (!quitting.load())
+                    SetTimer(s->bar, TIMER_T81_BLUR_REAPPLY, 150, nullptr);
                 InvalidateRect(s->bar, nullptr, FALSE);
                 UpdateWindow(s->bar);
                 HWND menu = FindWindowW(L"#32768", nullptr);
@@ -36909,7 +42731,7 @@ static void DiagStartAllBackVersion() {
 static void LogTaskbarDiagnostics(const wchar_t* reason) {
     if (!s)
         return;
-    Wh_Log(L"[T81-DIAG] BEGIN reason=%ls mod=0.53.0 pid=%lu", reason,
+    Wh_Log(L"[T81-DIAG] BEGIN reason=%ls mod=%ls pid=%lu", reason, WH_MOD_VERSION,
            GetCurrentProcessId());
     Wh_Log(L"[T81-DIAG] work-area reservation setting=%d appbar-registered=%d",
            reserveWorkArea.load() ? 1 : 0, s && s->appbarRegistered ? 1 : 0);
@@ -37008,6 +42830,7 @@ static void LogTaskbarDiagnostics(const wchar_t* reason) {
     EnumWindows(DiagTopProc, (LPARAM)&ctx);
     if (ctx.top >= 60 || ctx.child >= 120)
         Wh_Log(L"[T81-DIAG] window list truncated");
+    T81LogProcessMemory(reason);
     Wh_Log(L"[T81-DIAG] END reason=%ls", reason);
 }
 
@@ -37994,13 +43817,16 @@ struct JumpPopupData {
     // Windows 10 skin: heading positions, the top of the system rows
     // (application, pin, close) and the row under a pressed button.
     std::vector<std::pair<int, std::wstring>> win10Headings;
-    int win10SystemTop = -1, win10Down = -1;
+    int win10SystemTop = -1, win10Down = -1, win7FooterTop = -1;
     bool betaCloseHot = false, betaCloseDown = false;
     int animX = 0, animFinalY = 0, animStartOffset = 0, animStartOffsetX = 0;
-    ULONGLONG animStart = 0;
+    ULONGLONG animStart = 0, animDurationMs = 167ULL;
+    int animValue = 1000;
+    bool opening = false, animLayered = false;
     bool closing = false;
     int closeX = 0, closeY = 0, closeOffset = 0, closeOffsetX = 0;
-    ULONGLONG closeStart = 0;
+    int closeStartValue = 1000;
+    ULONGLONG closeStart = 0, closeDurationMs = 167ULL;
     ~JumpPopupData() {
         if (pinIcon)
             DestroyIcon(pinIcon);
@@ -38086,8 +43912,24 @@ static void MarkJumpDismissFromPointer() {
         }
     }
 }
-// Closing is a short, non-blocking movement of the existing painted window;
-// no AnimateWindow, layered-window fade, or screenshot is involved.
+static bool ApplyJumpAnimFrame(HWND h, JumpPopupData* d, int finalX, int finalY,
+                               int offX, int offY, int value) {
+    if (!h || !d || !IsWindow(h))
+        return false;
+    d->animValue = std::clamp(value, 0, 1000);
+    const BYTE alpha = (BYTE)MulDiv(d->animValue, 255, 1000);
+    const int x = finalX + MulDiv(offX, 1000 - d->animValue, 1000);
+    const int y = finalY + MulDiv(offY, 1000 - d->animValue, 1000);
+    if (d->animLayered)
+        SetLayeredWindowAttributes(h, 0, alpha, LWA_ALPHA);
+    return SetWindowPos(h, nullptr, x, y, 0, 0,
+                        SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE) != FALSE;
+}
+// Dismissal uses a short ease-in alpha fade and a menu-metric slide:
+// The fade uses LWA_ALPHA and WS_EX_TRANSPARENT during motion; interrupted
+// transitions scale their remaining duration to avoid a sudden jump.
+// Ref: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setlayeredwindowattributes
+//      https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features
 // Forced shutdown/replacement always destroys immediately.
 static void CloseJumpPopup(bool animate = false) {
     if (!s)
@@ -38111,28 +43953,74 @@ static void CloseJumpPopup(bool animate = false) {
         readAnimation = true;
     }
 #endif
-    if (animate && d && IsWindowVisible(h) && readAnimation && enabled) {
+    // Animate only from a fully visible state or while reversing an active open.
+    const bool canDismissAnimate =
+        d && (d->opening || !d->animLayered || d->animValue == 1000);
+    if (animate && canDismissAnimate && IsWindowVisible(h) && readAnimation &&
+        enabled) {
         RECT r{};
         if (GetWindowRect(h, &r)) {
+            const ULONGLONG now = GetTickCount64();
+            const bool interruptingOpen = d->opening;
             KillTimer(h, 1);
             KillTimer(h, 2);
-            d->closing = true;
-            d->hot = -1;
-            d->closeX = r.left;
-            d->closeY = r.top;
-            RECT barRect{};
-            bool above = !s->bar || !GetWindowRect(s->bar, &barRect) ||
-                         r.top < barRect.top;
-            d->closeOffsetX =
-                s->verticalActive ? (s->verticalSide == 1 ? -Px(4) : Px(4)) : 0;
-            d->closeOffset = s->verticalActive ? 0 : (above ? Px(4) : -Px(4));
-            d->closeStart = GetTickCount64();
-            s->jumpPopup = nullptr;
-            s->jumpGroupKey.clear();
-            s->jumpClosing = h;
-            if (SetTimer(h, 3, 16, nullptr))
-                return;
-            s->jumpClosing = nullptr;
+            if (interruptingOpen) {
+                const ULONGLONG openDur =
+                    std::max<ULONGLONG>(1ULL, d->animDurationMs);
+                const ULONGLONG openElapsed =
+                    std::min(openDur, now - d->animStart);
+                d->closeX = d->animX;
+                d->closeY = d->animFinalY;
+                d->closeOffsetX = d->animStartOffsetX;
+                d->closeOffset = d->animStartOffset;
+                d->closeStartValue = d->animValue;
+                d->closeDurationMs = std::max<ULONGLONG>(
+                    1ULL, (ULONGLONG)MulDiv((int)kT81PopupAnimDurationMs,
+                                            (int)openElapsed, (int)openDur));
+            } else {
+                const int slide = T81PopupAnimSlidePx();
+                RECT barRect{};
+                bool above = !s->bar || !GetWindowRect(s->bar, &barRect) ||
+                             r.top < barRect.top;
+                d->closeX = r.left;
+                d->closeY = r.top;
+                d->closeOffsetX =
+                    s->verticalActive ? (s->verticalSide == 1 ? -slide : slide)
+                                      : 0;
+                d->closeOffset =
+                    s->verticalActive ? 0 : (above ? slide : -slide);
+                d->closeStartValue = 1000;
+                d->closeDurationMs = kT81PopupAnimDurationMs;
+            }
+            d->opening = false;
+            if (d->closeStartValue > 0) {
+                if (!d->animLayered) {
+                    LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+                    const bool hadLayered = (ex & WS_EX_LAYERED) != 0;
+                    if (!hadLayered)
+                        SetWindowLongPtrW(h, GWL_EXSTYLE,
+                                          ex | (LONG_PTR)WS_EX_LAYERED);
+                    const BYTE startAlpha =
+                        (BYTE)MulDiv(d->closeStartValue, 255, 1000);
+                    if (SetLayeredWindowAttributes(h, 0, startAlpha,
+                                                   LWA_ALPHA)) {
+                        d->animLayered = true;
+                    } else if (!hadLayered) {
+                        SetWindowLongPtrW(h, GWL_EXSTYLE,
+                                          ex & ~((LONG_PTR)WS_EX_LAYERED));
+                    }
+                }
+                d->closing = true;
+                d->hot = -1;
+                d->closeStart = now;
+                T81SetWindowTransparentEx(h, true);
+                s->jumpPopup = nullptr;
+                s->jumpGroupKey.clear();
+                s->jumpClosing = h;
+                if (SetTimer(h, 3, kT81PopupAnimTimerMs, nullptr))
+                    return;
+                s->jumpClosing = nullptr;
+            }
         }
     }
     DestroyWindow(h);
@@ -38541,66 +44429,115 @@ static void PaintJumpPopup(HWND h, JumpPopupData* d) {
         return;
     RECT client{};
     GetClientRect(h, &client);
+    int cw = client.right, ch = client.bottom;
+    if (cw <= 0 || ch <= 0)
+        return;
     std::unique_ptr<std::remove_pointer<HDC>::type, DeleteMemDC> memGuard(
         CreateCompatibleDC(screen));
     HDC mem = memGuard.get();
     std::unique_ptr<std::remove_pointer<HBITMAP>::type, DeleteBitmapHandle>
-        bitmapGuard(
-            mem ? CreateCompatibleBitmap(screen, client.right, client.bottom)
-                : nullptr);
+        bitmapGuard(mem ? CreateCompatibleBitmap(screen, cw, ch) : nullptr);
     HBITMAP bm = bitmapGuard.get();
     ScopedSelection bitmapSelection(mem, bm);
-    HDC dc =
-        (mem && bm && bitmapSelection.old && bitmapSelection.old != HGDI_ERROR)
-            ? mem
-            : screen;
-    const bool win7 = T81IsWin7Skin(taskbarSkin.load());
-    const bool classic = taskbarSkin.load() == 7;
-    if (T81IsWin10Skin(taskbarSkin.load())) {
+    HDC dc = (mem && bm && bitmapSelection.old &&
+              bitmapSelection.old != HGDI_ERROR)
+                 ? mem
+                 : screen;
+    const int skin = taskbarSkin.load();
+    const bool win7 = T81IsWin7Skin(skin);
+    const bool win7Inner = win7 && skin != 8;
+    const bool classic = skin == 7;
+    if (T81IsWin10Skin(skin)) {
         T81Win10PaintJump(dc, client, d);
         if (dc == mem)
-            BitBlt(screen, 0, 0, client.right, client.bottom, mem, 0, 0,
-                   SRCCOPY);
+            BitBlt(screen, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);
         return;
     }
     const int contentOffset = (win7 || classic) ? Px(8) : 0;
+    const int iconLeft = Px(16) - contentOffset;
+    const int textLeft = Px(37) - contentOffset;
+    const int textRight = cw - Px(15) + contentOffset;
     RECT paper = client;
-    if (!win7 && !classic) {
-        COLORREF chrome = PopupChromeColor();
-        HBRUSH bg = CreateSolidBrush(chrome);
-        FillRect(dc, &client, bg);
-        DeleteObject(bg);
-        InflateRect(&paper, -Px(6), -Px(6));
-    }
-    HBRUSH white =
-        CreateSolidBrush(classic ? RGB(212, 208, 200) : RGB(255, 255, 255));
-    FillRect(dc, &paper, white);
-    DeleteObject(white);
-    if (!win7 && !classic) {
-        HBRUSH border = CreateSolidBrush(RGB(161, 161, 161));
-        FrameRect(dc, &paper, border);
-        DeleteObject(border);
-    }
-    for (const auto& row : d->rows)
-        if (row.kind == JR_APP && !classic) {
-            RECT footer{paper.left + 1, row.rect.top - 1, paper.right - 1,
-                        paper.bottom - 1};
-            HBRUSH foot = CreateSolidBrush(RGB(245, 245, 245));
+    if (win7Inner) {
+        // Real system non-client frame wraps the client area; fill paper edge to edge.
+        Graphics gfx(dc);
+        LinearGradientBrush docBg(Point(0, 0), Point(0, std::max(1, ch)),
+                                  Color(255, 255, 255, 255),
+                                  Color(255, 248, 250, 253));
+        gfx.FillRectangle(&docBg, 0, 0, cw, ch);
+        int footerTop = d->win7FooterTop;
+        if (footerTop < 0) {
+            for (const auto& row : d->rows)
+                if (row.kind == JR_APP) {
+                    footerTop = std::max(0, (int)row.rect.top - 1);
+                    break;
+                }
+        }
+        if (footerTop >= 0 && footerTop < ch) {
+            RECT footer{0, footerTop, cw, ch};
+            HBRUSH foot = CreateSolidBrush(RGB(241, 245, 251));
             FillRect(dc, &footer, foot);
             DeleteObject(foot);
-            break;
+            if (footerTop > 0) {
+                HPEN sep1 = CreatePen(PS_SOLID, 1, RGB(203, 216, 234));
+                HGDIOBJ old = SelectObject(dc, sep1);
+                MoveToEx(dc, 0, footerTop, nullptr);
+                LineTo(dc, cw, footerTop);
+                if (footerTop + 1 < ch) {
+                    HPEN sep2 = CreatePen(PS_SOLID, 1, RGB(227, 234, 245));
+                    SelectObject(dc, sep2);
+                    MoveToEx(dc, 0, footerTop + 1, nullptr);
+                    LineTo(dc, cw, footerTop + 1);
+                    SelectObject(dc, sep1);  // Deselect before deleting.
+                    DeleteObject(sep2);
+                }
+                if (old)
+                    SelectObject(dc, old);
+                DeleteObject(sep1);
+            }
         }
-    HFONT font = CreateFontW(-MulDiv(9, Dpi(), 72), 0, 0, 0, FW_NORMAL, FALSE,
-                             FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                             CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
-                             DEFAULT_PITCH, classic ? L"Tahoma" : L"Segoe UI");
+    } else {
+        if (!win7 && !classic) {
+            COLORREF chrome = PopupChromeColor();
+            if (skin == 3 || skin == 4 || T81IsTechPreview(skin)) {
+                Color base = EffectiveTaskbarColor();
+                chrome = RGB(base.GetR(), base.GetG(), base.GetB());
+            }
+            HBRUSH bg = CreateSolidBrush(chrome);
+            FillRect(dc, &client, bg);
+            DeleteObject(bg);
+            InflateRect(&paper, -Px(6), -Px(6));
+        }
+        HBRUSH white = CreateSolidBrush(classic ? RGB(212, 208, 200)
+                                                : RGB(255, 255, 255));
+        FillRect(dc, &paper, white);
+        DeleteObject(white);
+        if (!win7 && !classic) {
+            HBRUSH border = CreateSolidBrush(RGB(161, 161, 161));
+            FrameRect(dc, &paper, border);
+            DeleteObject(border);
+        }
+        for (const auto& row : d->rows)
+            if (row.kind == JR_APP && !classic) {
+                RECT footer{paper.left + 1, row.rect.top - 1, paper.right - 1,
+                            paper.bottom - 1};
+                HBRUSH foot = CreateSolidBrush(RGB(245, 245, 245));
+                FillRect(dc, &footer, foot);
+                DeleteObject(foot);
+                break;
+            }
+    }
+    HFONT font = CreateFontW(
+        -MulDiv(9, Dpi(), 72), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+        DEFAULT_QUALITY, DEFAULT_PITCH, classic ? L"Tahoma" : L"Segoe UI");
     std::unique_ptr<std::remove_pointer<HFONT>::type, DeleteFontHandle>
         fontGuard(font);
     ScopedSelection fontSelection(dc, font);
     SetBkMode(dc, TRANSPARENT);
     auto drawHeading = [&](int top, int bottom, bool frequent) {
-        RECT head{Px(15) - contentOffset, top,
-                  client.right - Px(14) + contentOffset, bottom};
+        RECT head{Px(15) - contentOffset, top, cw - Px(14) + contentOffset,
+                  bottom};
         SetTextColor(dc, classic ? RGB(0, 0, 0) : RGB(24, 83, 147));
         const wchar_t* heading = frequent ? Tr(L"Frequenti", L"Frequent")
                                           : Tr(L"Recenti", L"Recent");
@@ -38620,55 +44557,81 @@ static void PaintJumpPopup(HWND h, JumpPopupData* d) {
         }
         DrawTextW(dc, heading, -1, &head,
                   DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
-        HPEN line = CreatePen(PS_SOLID, 1, RGB(165, 192, 215));
+        HPEN line = CreatePen(
+            PS_SOLID, 1,
+            win7Inner ? RGB(171, 188, 223) : RGB(165, 192, 215));
         HGDIOBJ pen = SelectObject(dc, line);
         if (win7) {
             SIZE label{};
             GetTextExtentPoint32W(dc, heading, (int)wcslen(heading), &label);
-            int left = head.left + label.cx + Px(4),
-                right = client.right - Px(7), y = (top + bottom) / 2;
+            int left = head.left + label.cx + Px(4), right = cw - Px(7),
+                y = (top + bottom) / 2;
             if (left < right) {
                 MoveToEx(dc, left, y, nullptr);
                 LineTo(dc, right, y);
             }
         } else {
             MoveToEx(dc, Px(15), bottom, nullptr);
-            LineTo(dc, client.right - Px(15), bottom);
+            LineTo(dc, cw - Px(15), bottom);
         }
         if (pen)
             SelectObject(dc, pen);
         DeleteObject(line);
     };
     if (!d->docs.empty())
-        drawHeading((win7 || classic) ? Px(5) : Px(10), d->headerHeight,
+        drawHeading(Px((win7 || classic) ? 5 : 10), d->headerHeight,
                     d->frequent);
     if (d->secondHeaderTop >= 0)
         drawHeading(d->secondHeaderTop, d->secondHeaderBottom, false);
     for (size_t i = 0; i < d->rows.size(); ++i) {
         const auto& row = d->rows[i];
         RECT rr = row.rect;
-        if (row.kind == JR_APP) {
+        if (row.kind == JR_APP && !win7Inner) {
             HPEN sep = CreatePen(
-                PS_SOLID, 1, classic ? RGB(128, 128, 128) : RGB(210, 210, 210));
+                PS_SOLID, 1,
+                classic ? RGB(128, 128, 128) : RGB(210, 210, 210));
             HGDIOBJ pen = SelectObject(dc, sep);
             MoveToEx(dc, Px(7), rr.top, nullptr);
-            LineTo(dc, client.right - Px(7), rr.top);
+            LineTo(dc, cw - Px(7), rr.top);
             if (pen)
                 SelectObject(dc, pen);
             DeleteObject(sep);
         }
         if ((int)i == d->hot) {
             RECT hover = rr;
-            InflateRect(&hover, -Px(3), -Px(1));
-            HBRUSH hb = CreateSolidBrush(classic ? RGB(10, 36, 106)
-                                                 : RGB(222, 240, 252));
-            FillRect(dc, &hover, hb);
-            DeleteObject(hb);
-            HBRUSH edge = CreateSolidBrush(classic ? RGB(10, 36, 106)
-                                                   : RGB(137, 188, 224));
-            FrameRect(dc, &hover, edge);
-            DeleteObject(edge);
-        }
+            InflateRect(&hover, -Px(win7Inner ? 2 : 3), -Px(1));
+            int hw = hover.right - hover.left, hh = hover.bottom - hover.top;
+            if (win7Inner && hw > 4 && hh > 4) {
+                    Graphics hg(dc);
+                    hg.SetSmoothingMode(SmoothingModeAntiAlias);
+                    GraphicsPath pill;
+                    Win7RoundedPath(pill, hover.left, hover.top, hw - 1, hh - 1,
+                                    Px(2));
+                    LinearGradientBrush fill(
+                        Point(hover.left, hover.top),
+                        Point(hover.left, hover.bottom),
+                        Color(255, 240, 247, 254), Color(255, 214, 233, 252));
+                    hg.FillPath(&fill, &pill);
+                    Pen edge(Color(255, 132, 178, 224), 1.f);
+                    hg.DrawPath(&edge, &pill);
+                    if (hw > 6 && hh > 6) {
+                        GraphicsPath inner;
+                        Win7RoundedPath(inner, hover.left + 1, hover.top + 1,
+                                        hw - 3, hh - 3, std::max(1, Px(2) - 1));
+                        Pen hi(Color(160, 255, 255, 255), 1.f);
+                        hg.DrawPath(&hi, &inner);
+                    }
+                } else {
+                    HBRUSH hb = CreateSolidBrush(classic ? RGB(10, 36, 106)
+                                                         : RGB(222, 240, 252));
+                    FillRect(dc, &hover, hb);
+                    DeleteObject(hb);
+                    HBRUSH edge = CreateSolidBrush(
+                        classic ? RGB(10, 36, 106) : RGB(137, 188, 224));
+                    FrameRect(dc, &hover, edge);
+                    DeleteObject(edge);
+                }
+            }
         HICON icon = nullptr;
         std::wstring text;
         if (row.kind == JR_DOCUMENT) {
@@ -38697,12 +44660,11 @@ static void PaintJumpPopup(HWND h, JumpPopupData* d) {
                        : Tr(L"Chiudi finestra", L"Close window");
         int size = Px(16);
         if (icon) {
-            DrawIconEx(dc, Px(16) - contentOffset,
+            DrawIconEx(dc, iconLeft,
                        rr.top + ((rr.bottom - rr.top) - size) / 2, icon, size,
                        size, 0, nullptr, DI_NORMAL);
         } else if (row.kind == JR_SCREEN_SNIP) {
-            // Independent GDI camera fallback when the stock icon is absent.
-            int x = Px(16) - contentOffset,
+            int x = iconLeft,
                 y = rr.top + ((rr.bottom - rr.top) - size) / 2;
             Graphics camera(dc);
             camera.SetSmoothingMode(SmoothingModeAntiAlias);
@@ -38721,9 +44683,9 @@ static void PaintJumpPopup(HWND h, JumpPopupData* d) {
             camera.DrawEllipse(&outline, (float)x + 5 * unit,
                                (float)y + 6 * unit, 6 * unit, 6 * unit);
         } else if (row.kind == JR_ACTIVATE) {
-            RECT iconRect{Px(16) - contentOffset,
+            RECT iconRect{iconLeft,
                           rr.top + ((rr.bottom - rr.top) - size) / 2,
-                          Px(16) - contentOffset + size,
+                          iconLeft + size,
                           rr.top + ((rr.bottom - rr.top) - size) / 2 + size};
             bool drawn = false;
             HFONT font = CreateFontW(-size, 0, 0, 0, FW_NORMAL, FALSE, FALSE,
@@ -38762,7 +44724,7 @@ static void PaintJumpPopup(HWND h, JumpPopupData* d) {
             // legacy icon groups. Never load or patch third-party system DLLs.
             Graphics pinGraphics(dc);
             pinGraphics.SetSmoothingMode(SmoothingModeAntiAlias);
-            float x = (float)(Px(16) - contentOffset),
+            float x = (float)iconLeft,
                   y = (float)rr.top +
                       ((float)(rr.bottom - rr.top) - size) / 2.0f,
                   u = size / 16.0f;
@@ -38805,12 +44767,12 @@ static void PaintJumpPopup(HWND h, JumpPopupData* d) {
                 if (style == 2 && primary && primary->GetWidth() == (UINT)c &&
                     primary->GetHeight() == (UINT)c)
                     gfx.SetInterpolationMode(InterpolationModeNearestNeighbor);
-                if (!DrawJumpCloseImages(gfx, primary, fallback,
-                                         Px(16) - contentOffset, y, c)) {
+                if (!DrawJumpCloseImages(gfx, primary, fallback, iconLeft, y,
+                                         c)) {
                     HPEN p = CreatePen(PS_SOLID, std::max(1, Px(2)),
                                        RGB(160, 35, 35));
                     HGDIOBJ old = SelectObject(dc, p);
-                    int x = Px(18) - contentOffset,
+                    int x = iconLeft + Px(2),
                         y = rr.top + (rr.bottom - rr.top) / 2 - Px(5);
                     MoveToEx(dc, x, y, nullptr);
                     LineTo(dc, x + Px(10), y + Px(10));
@@ -38822,8 +44784,7 @@ static void PaintJumpPopup(HWND h, JumpPopupData* d) {
                 }
             }
         }
-        RECT tr{Px(37) - contentOffset, rr.top,
-                client.right - Px(15) + contentOffset, rr.bottom};
+        RECT tr{textLeft, rr.top, textRight, rr.bottom};
         SetTextColor(dc, classic && (int)i == d->hot ? RGB(255, 255, 255)
                                                      : RGB(25, 25, 25));
         DrawTextW(dc, text.c_str(), -1, &tr,
@@ -38835,7 +44796,7 @@ static void PaintJumpPopup(HWND h, JumpPopupData* d) {
         DeleteObject(edge);
     }
     if (dc == mem)
-        BitBlt(screen, 0, 0, client.right, client.bottom, mem, 0, 0, SRCCOPY);
+        BitBlt(screen, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);
 }
 static LRESULT CALLBACK JumpPopupProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     JumpPopupData* d = (JumpPopupData*)GetWindowLongPtrW(h, GWLP_USERDATA);
@@ -38851,6 +44812,12 @@ static LRESULT CALLBACK JumpPopupProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
              msg == WM_LBUTTONUP || msg == WM_RBUTTONUP || msg == WM_KEYDOWN))
             return 0;
         switch (msg) {
+            case WM_DWMCOMPOSITIONCHANGED:
+            case WM_DWMCOLORIZATIONCOLORCHANGED:
+            case WM_THEMECHANGED:
+                ConfigureSystemPopupFrame(h);
+                InvalidateRect(h, nullptr, FALSE);
+                return DefWindowProcW(h, msg, wp, lp);
             case WM_ERASEBKGND:
                 return 1;
             case WM_PAINT:
@@ -38971,37 +44938,50 @@ static LRESULT CALLBACK JumpPopupProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 break;
             case WM_TIMER: {
                 if (wp == 3 && d->closing) {
-                    ULONGLONG elapsed = GetTickCount64() - d->closeStart;
-                    double t = std::min(1.0, (double)elapsed / 100.0);
-                    int y =
-                        d->closeY + (int)std::lround(d->closeOffset * t * t);
-                    if (t >= 1.0) {
+                    // Apply the closing ease-in profile.
+                    const ULONGLONG elapsed = GetTickCount64() - d->closeStart;
+                    const double dur = (double)std::max<ULONGLONG>(
+                        1ULL, d->closeDurationMs);
+                    const double t = std::min(1.0, (double)elapsed / dur);
+                    const int val =
+                        (t >= 1.0)
+                            ? 0
+                            : std::clamp((int)std::lround(
+                                             (double)d->closeStartValue *
+                                             (1.0 - t * t)),
+                                         0, 1000);
+                    const bool ok = ApplyJumpAnimFrame(
+                        h, d, d->closeX, d->closeY, d->closeOffsetX,
+                        d->closeOffset, val);
+                    if (t >= 1.0 || !ok) {
                         KillTimer(h, 3);
-                        DestroyWindow(h);
-                        return 0;
-                    }
-                    int x =
-                        d->closeX + (int)std::lround(d->closeOffsetX * t * t);
-                    if (!SetWindowPos(
-                            h, nullptr, x, y, 0, 0,
-                            SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE)) {
-                        KillTimer(h, 3);
+                        T81SetWindowTransparentEx(h, false);
                         DestroyWindow(h);
                     }
                     return 0;
                 }
                 if (wp == 2) {
-                    ULONGLONG elapsed = GetTickCount64() - d->animStart;
-                    double t = std::min(1.0, (double)elapsed / 70.0);
-                    double remain = (1.0 - t) * (1.0 - t);
-                    int y = d->animFinalY +
-                            (int)std::lround(d->animStartOffset * remain);
-                    int x = d->animX +
-                            (int)std::lround(d->animStartOffsetX * remain);
-                    SetWindowPos(h, nullptr, x, y, 0, 0,
-                                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE);
-                    if (t >= 1.0)
+                    // Apply the opening ease-out profile.
+                    const ULONGLONG elapsed = GetTickCount64() - d->animStart;
+                    const double dur = (double)std::max<ULONGLONG>(
+                        1ULL, d->animDurationMs);
+                    const double t = std::min(1.0, (double)elapsed / dur);
+                    const double eased = 1.0 - (1.0 - t) * (1.0 - t);
+                    const int val =
+                        (t >= 1.0)
+                            ? 1000
+                            : std::clamp((int)std::lround(1000.0 * eased), 0,
+                                         1000);
+                    ApplyJumpAnimFrame(h, d, d->animX, d->animFinalY,
+                                       d->animStartOffsetX, d->animStartOffset,
+                                       val);
+                    if (t >= 1.0) {
                         KillTimer(h, 2);
+                        d->opening = false;
+                        T81SetWindowTransparentEx(h, false);
+                        if (s && s->jumpPopup == h && !d->closing)
+                            SetForegroundWindow(h);
+                    }
                     return 0;
                 }
                 if (wp != 1)
@@ -39274,8 +45254,11 @@ static bool ShowJumpList(size_t index,
                                                      : 22))));
     if (d->docs.size() > (size_t)maxDocs)
         d->docs.resize(maxDocs);
-    const bool classicJump = taskbarSkin.load() == 7;
-    const bool win7Jump = T81IsWin7Skin(taskbarSkin.load()) || classicJump;
+    const int jumpSkin = taskbarSkin.load();
+    const bool classicJump = jumpSkin == 7;
+    const bool win7SysFrame = T81IsWin7Skin(jumpSkin);
+    const bool win7Inner = win7SysFrame && jumpSkin != 8;
+    const bool win7Jump = win7SysFrame || classicJump;
     d->headerHeight =
         d->docs.empty() ? Px(win7Jump ? 4 : 12) : Px(win7Jump ? 25 : 29);
     int y = d->headerHeight;
@@ -39294,8 +45277,6 @@ static bool ShowJumpList(size_t index,
         y += Px(22);
     }
     if (snipping) {
-        // SIID_DEVICECAMERA is a documented semantic stock icon, not a DLL
-        // resource number. Windows may change its artwork across versions.
         SHSTOCKICONINFO stock{};
         stock.cbSize = sizeof(stock);
         HRESULT iconHr = SHGetStockIconInfo(
@@ -39304,14 +45285,21 @@ static bool ShowJumpList(size_t index,
             d->snipIcon = stock.hIcon;
         else if (stock.hIcon)
             DestroyIcon(stock.hIcon);
-        // The shortcut opens the system capture UI; it does not invoke a
-        // private method or reproduce the application's own custom tasks.
         d->rows.push_back(
             {JR_SCREEN_SNIP, -1, {Px(10), y, Px(242), y + Px(25)}});
         y += Px(25);
     }
+    if (win7Inner) {
+        if (!d->docs.empty() || snipping) {
+            y += Px(4);
+            d->win7FooterTop = y;
+            y += Px(5);
+        } else {
+            d->win7FooterTop = 0;
+        }
+    }
     if (!d->launch.empty() || !d->activationAppId.empty()) {
-        if (!win7Jump || !d->docs.empty() || snipping)
+        if (!win7Inner && (!win7Jump || !d->docs.empty() || snipping))
             y += Px(4);
         d->rows.push_back({JR_APP, -1, {Px(10), y, Px(242), y + Px(25)}});
         y += Px(25);
@@ -39336,17 +45324,13 @@ static bool ShowJumpList(size_t index,
         height = T81Win10LayoutJump(d.get());
     }
     RECT frame{0, 0, width, height};
-    // Measure the actual localized pin action in the same Segoe UI font as
-    // PaintJumpPopup. GetTextExtentPoint32W uses the font selected into the DC.
-    // Preserve the legacy width unless the text needs more room; document names
-    // remain ellipsized rather than expanding the popup without bound.
-    int pinTextClientWidth = 0;
-    if (d->pinAction) {
-        const wchar_t* label =
-            !d->pinnedForMod ? Tr(L"Aggiungi alla barra delle applicazioni",
-                                  L"Pin to taskbar")
-                             : Tr(L"Rimuovi dalla barra delle applicazioni",
-                                  L"Unpin from taskbar");
+    // DestinationList::GetMinTextWidth -> SFTBarHost::_CalcMaxTextWidth:
+    // select the control font, measure each row, add icon/label offset and
+    // optional pin reservation, and take the maximum. Native scratch text is
+    // WCHAR[64]. Our custom rows have different offsets, so use the painter's
+    // geometry instead of copying the native object's private fields.
+    int pinTextClientWidth = 0; // Includes all measured rows for legacy skins.
+    {
         std::unique_ptr<std::remove_pointer<HDC>::type, DeleteMemDC> dc(
             CreateCompatibleDC(nullptr));
         std::unique_ptr<std::remove_pointer<HFONT>::type, DeleteFontHandle>
@@ -39356,23 +45340,44 @@ static bool ShowJumpList(size_t index,
                              DEFAULT_PITCH, L"Segoe UI"));
         if (dc && font) {
             ScopedSelection selection(dc.get(), font.get());
-            SIZE measured{};
-            if (selection.old && selection.old != HGDI_ERROR &&
-                GetTextExtentPoint32W(dc.get(), label, (int)wcslen(label),
-                                      &measured)) {
-                // Match the paint rectangle, with a small rounding allowance.
-                int contentOffset = win7Jump ? Px(8) : 0;
-                pinTextClientWidth =
-                    std::max(0, (int)measured.cx + Px(37) + Px(15) -
-                                    2 * contentOffset + Px(3));
+            for (const auto& row:d->rows) {
+                // Windows 10 keeps its existing pin-only sizing policy.
+                if (win10Jump && row.kind!=JR_PIN) continue;
+                std::wstring label;
+                if (row.kind==JR_DOCUMENT) {
+                    if (row.document>=0 && (size_t)row.document<d->docs.size())
+                        label=d->docs[row.document].label;
+                } else if (row.kind==JR_APP)
+                    label=(d->docs.empty()?Tr(L"Apri ",L"Open "):L"")+d->title;
+                else if (row.kind==JR_SCREEN_SNIP)
+                    label=Tr(L"Nuova cattura schermo",L"New screen snip");
+                else if (row.kind==JR_ACTIVATE)
+                    label=Tr(L"Mostra finestra",L"Show window");
+                else if (row.kind==JR_PIN)
+                    label=!d->pinnedForMod
+                        ?Tr(L"Aggiungi alla barra delle applicazioni",L"Pin to taskbar")
+                        :Tr(L"Rimuovi dalla barra delle applicazioni",L"Unpin from taskbar");
+                else if (row.kind==JR_CLOSE)
+                    label=d->targets.size()>1
+                        ?Tr(L"Chiudi tutte le finestre",L"Close all windows")
+                        :Tr(L"Chiudi finestra",L"Close window");
+                if (!win10Jump && label.size()>63) label.resize(63);
+                SIZE measured{};
+                if (selection.old && selection.old!=HGDI_ERROR &&
+                    GetTextExtentPoint32W(dc.get(),label.c_str(),(int)label.size(),&measured)) {
+                    const int contentOffset=win7Jump?Px(8):0;
+                    const int pinReserve=(!win10Jump && row.kind==JR_DOCUMENT)?Px(20):0;
+                    const int required=std::max(0,(int)measured.cx+Px(37)+Px(15)
+                        -2*contentOffset+Px(3)+pinReserve);
+                    pinTextClientWidth=std::max(pinTextClientWidth,required);
+                }
             }
         }
     }
     DWORD popupEx = WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
     DWORD jumpStyle =
         (classicJump || win10Jump) ? WS_POPUP : TaskbarPopupStyle();
-    if (T81IsWin7Skin(taskbarSkin.load())) {
-        // Measure and retain the system-provided non-client frame.
+    if (win7SysFrame) {
         using AdjustFn = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
         auto adjust = (AdjustFn)GetProcAddress(GetModuleHandleW(L"user32.dll"),
                                                "AdjustWindowRectExForDpi");
@@ -39383,9 +45388,9 @@ static bool ShowJumpList(size_t index,
         };
         adjustFrame(&frame);
         int nonClient = (frame.right - frame.left) - width;
-        // Remove the two 8-DIP legacy horizontal content margins in Win7;
-        // the real non-client DWM frame is retained and measured separately.
-        int desired = std::max(Px(80), MulDiv(318, Dpi(), 120) - 2 * Px(8));
+        // Client content width plus the actual themed nonclient frame;
+        // do not fit every language/DPI to a 318px reference screenshot.
+        int desired = width + nonClient;
         if (pinTextClientWidth)
             desired = std::max(desired, pinTextClientWidth + nonClient);
         int target = std::min(
@@ -39416,7 +45421,6 @@ static bool ShowJumpList(size_t index,
         AdjustWindowRectEx(&frame, jumpStyle, FALSE, popupEx);
     }
     int w = frame.right - frame.left, h = frame.bottom - frame.top;
-    // The Windows 10 list stands on the bar; the other lists keep their gap.
     const int jumpGap = win10Jump ? 0 : Px(4);
     int x = button.left + (button.right - button.left - w) / 2,
         top = button.top - h - (classicJump ? 0 : jumpGap);
@@ -39458,22 +45462,38 @@ static bool ShowJumpList(size_t index,
 #endif
     if (classicJump)
         move = false;
-    int offset =
-        move && !s->verticalActive ? ((top < button.top) ? Px(4) : -Px(4)) : 0;
-    int offsetX =
-        move && s->verticalActive ? (s->verticalSide == 1 ? -Px(4) : Px(4)) : 0;
+    const int jumpSlide = move ? T81PopupAnimSlidePx() : 0;
+    int offset = move && !s->verticalActive
+                     ? ((top < button.top) ? jumpSlide : -jumpSlide)
+                     : 0;
+    int offsetX = move && s->verticalActive
+                      ? (s->verticalSide == 1 ? -jumpSlide : jumpSlide)
+                      : 0;
     JumpPopupData* raw = d.get();
     raw->animX = x;
     raw->animFinalY = top;
     raw->animStartOffset = offset;
     raw->animStartOffsetX = offsetX;
-    HWND popup = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kJumpClass,
-                                 L"", jumpStyle, x + offsetX, top + offset, w,
-                                 h, s->bar, nullptr, wc.hInstance, raw);
+    raw->animDurationMs = kT81PopupAnimDurationMs;
+    raw->animValue = move ? 0 : 1000;
+    const DWORD createEx = popupEx | (move ? (DWORD)WS_EX_LAYERED : 0u);
+    HWND popup = CreateWindowExW(createEx, kJumpClass, L"", jumpStyle,
+                                 x + offsetX, top + offset, w, h, s->bar,
+                                 nullptr, wc.hInstance, raw);
     if (!popup) {
         Wh_Log(L"[T81-DIAG] Jump List window creation failed error=%lu",
                GetLastError());
         return false;
+    }
+    if (move) {
+        if (SetLayeredWindowAttributes(popup, 0, 0, LWA_ALPHA)) {
+            raw->animLayered = true;
+        } else {
+            LONG_PTR ex = GetWindowLongPtrW(popup, GWL_EXSTYLE);
+            SetWindowLongPtrW(popup, GWL_EXSTYLE,
+                              ex & ~((LONG_PTR)WS_EX_LAYERED));
+            raw->animLayered = false;
+        }
     }
     raw->windowOwns = true;
     [[maybe_unused]] auto transferred_d = d.release();
@@ -39482,7 +45502,7 @@ static bool ShowJumpList(size_t index,
     ConfigureSystemPopupFrame(popup);
     if (!IsWindow(popup))
         return false;
-    if (T81IsWin7Skin(taskbarSkin.load())) {
+    if (win7SysFrame) {
         RECT actualClient{};
         if (GetClientRect(popup, &actualClient)) {
             for (auto& row : raw->rows) {
@@ -39515,9 +45535,15 @@ static bool ShowJumpList(size_t index,
                 (JumpPopupData*)GetWindowLongPtrW(popup, GWLP_USERDATA);
             if (state && !state->closing) {
                 state->animStart = GetTickCount64();
-                if (!SetTimer(popup, 2, 16, nullptr))
-                    SetWindowPos(popup, nullptr, x, top, 0, 0,
-                                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE);
+                state->animDurationMs = kT81PopupAnimDurationMs;
+                state->opening = true;
+                T81SetWindowTransparentEx(popup, true);
+                if (!SetTimer(popup, 2, kT81PopupAnimTimerMs, nullptr)) {
+                    state->opening = false;
+                    T81SetWindowTransparentEx(popup, false);
+                    ApplyJumpAnimFrame(popup, state, x, top, offsetX, offset,
+                                       1000);
+                }
             }
         }
         if (IsWindow(popup) && s && s->jumpPopup == popup)
@@ -39534,12 +45560,33 @@ static bool ShowJumpList(size_t index,
 static void CancelDragHover() {
     if (!s)
         return;
+    bool wasDesktop = s->dragHoverDesktop;
     if (s->bar)
         KillTimer(s->bar, TIMER_DRAG_ACTIVATE);
     s->dragHoverKey.clear();
     s->dragTarget = nullptr;
     s->dragPid = 0;
     s->dragActivated = false;
+    s->dragHoverDesktop = false;
+    s->dragDesktopNextTick = 0;
+    if (wasDesktop && s->bar)
+        InvalidateRect(s->bar, nullptr, FALSE);
+}
+static void T81TriggerDragShowDesktop() {
+    if (!s || !s->bar)
+        return;
+    using DadShowFn = BOOL(WINAPI*)(BOOL);
+    static DadShowFn dadShow = reinterpret_cast<DadShowFn>(
+        reinterpret_cast<void*>(GetProcAddress(
+            GetModuleHandleW(L"shell32.dll"), "DAD_ShowDragImage")));
+    if (dadShow)
+        dadShow(FALSE);
+    ToggleDesktop();
+    if (dadShow)
+        dadShow(TRUE);
+    s->dragDesktopNextTick = GetTickCount64() + 10000ULL;
+    SetTimer(s->bar, TIMER_DRAG_ACTIVATE, 10000, nullptr);
+    Wh_Log(L"[T81-DIAG] OLE drag hover Show Desktop triggered");
 }
 static void UpdateDragHover(POINTL screen) {
     if (!s || !s->bar)
@@ -39550,6 +45597,21 @@ static void UpdateDragHover(POINTL screen) {
         return;
     }
     int hit = Hit(point.x, point.y);
+    if (hit == HIT_DESKTOP) {
+        ULONGLONG now = GetTickCount64();
+        if (!s->dragHoverDesktop) {
+            CancelDragHover();
+            s->dragHoverDesktop = true;
+            s->dragDesktopNextTick = now + 500ULL;
+            if (!SetTimer(s->bar, TIMER_DRAG_ACTIVATE, 500, nullptr))
+                CancelDragHover();
+            else
+                InvalidateRect(s->bar, nullptr, FALSE);
+        } else if (now >= s->dragDesktopNextTick) {
+            T81TriggerDragShowDesktop();
+        }
+        return;
+    }
     if (hit < 0 || (size_t)hit >= s->groups.size() ||
         s->groups[hit].tasks.empty()) {
         CancelDragHover();
@@ -39557,8 +45619,8 @@ static void UpdateDragHover(POINTL screen) {
     }
     const Group& group = s->groups[hit];
     const Task& task = GroupTask(hit);
-    if (group.key == s->dragHoverKey && task.hwnd == s->dragTarget &&
-        task.pid == s->dragPid)
+    if (!s->dragHoverDesktop && group.key == s->dragHoverKey &&
+        task.hwnd == s->dragTarget && task.pid == s->dragPid)
         return;
     CancelDragHover();
     s->dragHoverKey = group.key;
@@ -39571,6 +45633,25 @@ static void TickDragActivate() {
     if (!s)
         return;
     KillTimer(s->bar, TIMER_DRAG_ACTIVATE);
+    if (s->dragHoverDesktop) {
+        POINT p{};
+        bool buttonDown = ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) ||
+                          ((GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0);
+        if (!buttonDown || !GetCursorPos(&p) || !ScreenToClient(s->bar, &p) ||
+            Hit(p.x, p.y) != HIT_DESKTOP) {
+            CancelDragHover();
+            return;
+        }
+        ULONGLONG now = GetTickCount64();
+        if (now >= s->dragDesktopNextTick) {
+            T81TriggerDragShowDesktop();
+        } else {
+            UINT rem = (UINT)std::clamp<ULONGLONG>(
+                s->dragDesktopNextTick - now, 16ULL, 10000ULL);
+            SetTimer(s->bar, TIMER_DRAG_ACTIVATE, rem, nullptr);
+        }
+        return;
+    }
     if (s->dragActivated || !s->dragTarget)
         return;
     POINT p{};
@@ -40769,9 +46850,11 @@ static bool DrawBetaVerticalTaskState(Graphics& g,
                                       bool hot,
                                       bool pressed,
                                       bool attention,
-                                      float fade) {
+                                      float fade,
+                                      float attentionLevel = 0.0f) {
     const bool running = layers > 0;
-    if (!running && !hot && !pressed && !attention)
+    const float attn = std::clamp(attentionLevel, 0.0f, 1.0f);
+    if (!running && !hot && !pressed && !attention && attn <= 0.005f)
         return BetaTextureAvailable(2);
     const int width = (int)(bounds.bottom - bounds.top),
               height = (int)(bounds.right - bounds.left);
@@ -40784,7 +46867,10 @@ static bool DrawBetaVerticalTaskState(Graphics& g,
     BeginVerticalTile(g, bounds);
     RECT local{0, 0, width, height};
     bool drawn = DrawBetaTaskState(g, local, running, active, hot, pressed,
-                                   attention, false, layers > 1);
+                                   attention && attn <= 0.005f, false,
+                                   layers > 1);
+    if (drawn && attn > 0.005f && BetaTextureAvailable(7))
+        T81DrawBetaTextureAlpha(g, 7, local, attn);
     g.Restore(textureState);
     if (!drawn)
         return false;
@@ -40832,7 +46918,7 @@ static void DrawVerticalTaskTile(Graphics& g,
         if (taskbarSkin.load() == 7)
             DrawTaskTileStack(g, 0, rotated.right, rotated.bottom, 1, false,
                               fade);
-        else if (taskbarSkin.load() == 3 || taskbarSkin.load() == 4)
+        else if (taskbarSkin.load() == 3 || (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())))
             DrawFlatPinnedHover(g, rotated, fade);
         else
             DrawTrayHoverTile(g, rotated, true, fade);
@@ -40881,7 +46967,7 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
                     RECT imageRect{s->verticalSide == 1 ? 0 : edge, 0,
                                    s->verticalSide == 1 ? w - edge : w,
                                    (int)v.start.bottom};
-                    if (customStartColor.load() && taskbarSkin.load() == 4) {
+                    if (customStartColor.load() && (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load()))) {
                         Image* image = CustomBetaStart(s->betaTexture[11], 1);
                         g.DrawImage(image,
                                     Rect(imageRect.left, imageRect.top,
@@ -40915,7 +47001,7 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
                     g.FillRectangle(&fullTile, 0, 0, w, (int)v.start.bottom);
                     g.Restore(fillState);
                     Color tint =
-                        (taskbarSkin.load() == 4 && customStartColor.load())
+                        ((taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())) && customStartColor.load())
                             ? StartCustomColor()
                             : StartHoverColor();
                     DrawStartImage(g, sw, sh, 0, fade, &tint);
@@ -40923,13 +47009,14 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
                                           s->startGleamStarted);
                     DrawStartImage(g, sw, sh, down ? 2 : 1, fade);
                 }
-                if (down) {
+                if (down && taskbarSkin.load() != 4 &&
+                    !T81IsTechPreview(taskbarSkin.load())) {
                     SolidBrush pressed(Color(50, 0, 0, 0));
                     g.FillRectangle(&pressed, 0, 0, sw, sh);
                 }
             }
             g.Restore(startState);
-            if (taskbarSkin.load() == 4 && !useBetaStartLogo.load()) {
+            if ((taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())) && !useBetaStartLogo.load()) {
                 float amount =
                     down ? 1.f : std::max(0.f, std::min(1.f, s->startFade));
                 T81PaintWin81StartEdges(g, w, (int)v.start.bottom, amount,
@@ -40993,19 +47080,27 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
                                clip.bottom - clip.top),
                           CombineModeIntersect);
             }
-            bool betaTask = DrawUserTaskTexture(
-                g, tile, GroupNeedsAttention((size_t)i), true);
+            float attnLevel = GroupAttentionLevel((size_t)i);
+            bool attention = attnLevel > 0.01f;
+            bool userTask = DrawUserTaskTexture(g, tile, attention, true);
+            bool betaTask = userTask;
+            RECT vBounds = BetaVerticalTaskBounds(tile);
             if (!betaTask && BetaTextureAvailable(2)) {
-                RECT bounds = BetaVerticalTaskBounds(tile);
                 betaTask = DrawBetaVerticalTaskState(
-                    g, bounds, TaskTileLayers(s->groups[i].tasks.size()),
+                    g, vBounds, TaskTileLayers(s->groups[i].tasks.size()),
                     active, s->hot == i, s->verticalPressed == i && s->hot == i,
-                    GroupNeedsAttention((size_t)i), hover);
+                    false, hover, attnLevel);
             }
             if (!betaTask)
                 DrawVerticalTaskTile(g, tile,
                                      TaskTileLayers(s->groups[i].tasks.size()),
                                      active, hover);
+            if (!userTask && attention)
+                T81PaintAttentionGlow(g, betaTask ? vBounds : tile, attnLevel,
+                                      betaTask, betaTask);
+            if (!s->groups[i].tasks.empty() && (active || hover > 0.001f))
+                T81DrawButtonWhiteLight(g, betaTask ? vBounds : tile, active,
+                                        s->hot == i ? hover : 0.0f);
             if (!s->groups[i].tasks.empty() && s->hot == i) {
                 if (T81IsWin7Skin(taskbarSkin.load()) ||
                     T81UsesWin8TaskGlow()) {
@@ -41019,12 +47114,6 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
             }
             ButtonPulse(g, tile, transition);
             g.Restore(save);
-            if (!betaTask && GroupNeedsAttention((size_t)i)) {
-                SolidBrush attention(Color(125, 255, 140, 20));
-                g.FillRectangle(&attention, (int)tile.left, (int)tile.top,
-                                (int)(tile.right - tile.left),
-                                (int)(tile.bottom - tile.top));
-            }
         }
         if (s->dragActive && s->dragInsertion >= 0) {
             int slot =
@@ -41039,15 +47128,21 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
                           {HIT_BATTERY, v.battery},
                           {HIT_CLOCK, v.clock},
                           {HIT_LANGUAGE, v.language},
-                          {HIT_BAND_ADDRESS, v.addressBand},
                           {HIT_OVERFLOW, v.more},
                           {HIT_BAND_DESKTOP, v.desktopBand},
                           {HIT_BAND_LINKS, v.linksBand}})
-            if (s->hot == pair.first)
+            if (pair.first==HIT_NETWORK || pair.first==HIT_VOLUME ||
+                pair.first==HIT_BATTERY || pair.first==HIT_CLOCK) {
+                const int entry=pair.first==HIT_CLOCK ? HIT_CLOCK : SystemEntry(pair.first);
+                const float fade=T81TrayIconHover(s->bar,entry,s->hot==pair.first);
+                if (fade>0) DrawVerticalTrayHover(g,pair.second,fade);
+            } else if (s->hot == pair.first)
                 DrawVerticalTrayHover(g, pair.second);
-        for (int index : VisiblePrivateIcons())
-            if (s->hot == HIT_TRAY_ICON_BASE - index)
-                DrawVerticalTrayHover(g, PrivateIconRect(index));
+        for (int index : VisiblePrivateIcons()) {
+            const float fade=T81TrayIconHover(s->bar,index,
+                                               s->hot==HIT_TRAY_ICON_BASE-index);
+            if (fade>0) DrawVerticalTrayHover(g,PrivateIconRect(index),fade);
+        }
         if (s->trayDrag.active && s->trayDrag.dropArea == 1 &&
             !IsRectEmpty(&s->trayDrag.dropCell)) {
             RECT c = s->trayDrag.dropCell;
@@ -41078,7 +47173,8 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
             g.Restore(saved);
         }
         if (taskbarSkin.load() == 7 && !IsRectEmpty(&v.desktop)) {
-            T81ClassicDesktop(g, v.desktop, s->hot == HIT_DESKTOP,
+            T81ClassicDesktop(g, v.desktop,
+                              s->hot == HIT_DESKTOP || s->dragHoverDesktop,
                               s->verticalPressed == HIT_DESKTOP, Dpi());
         } else if (T81IsWin7Skin(taskbarSkin.load()) &&
                    !IsRectEmpty(&v.desktop)) {
@@ -41086,7 +47182,8 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
             BeginVerticalTile(g, v.desktop);
             RECT rotated{0, 0, v.desktop.bottom - v.desktop.top,
                          v.desktop.right - v.desktop.left};
-            DrawWin7StylerPeek(g, rotated, s->hot == HIT_DESKTOP,
+            DrawWin7StylerPeek(g, rotated,
+                               s->hot == HIT_DESKTOP || s->dragHoverDesktop,
                                s->verticalPressed == HIT_DESKTOP, Dpi());
             g.Restore(ds);
         } else if (BetaTextureAvailable(0) && !IsRectEmpty(&v.desktop)) {
@@ -41095,7 +47192,7 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
             RECT rotated{0, 0, v.desktop.bottom - v.desktop.top,
                          v.desktop.right - v.desktop.left};
             DrawBetaTexture(g, 0, rotated);
-            if (s->hot == HIT_DESKTOP) {
+            if (s->hot == HIT_DESKTOP || s->dragHoverDesktop) {
                 SolidBrush overlay(
                     Color(s->verticalPressed == HIT_DESKTOP ? 42 : 26, 255, 255,
                           255));
@@ -41103,7 +47200,7 @@ static void DrawVerticalForeground(HDC dc, int w, int h) {
                                 (int)rotated.bottom);
             }
             g.Restore(ds);
-        } else if (s->hot == HIT_DESKTOP) {
+        } else if (s->hot == HIT_DESKTOP || s->dragHoverDesktop) {
             SolidBrush b(Color(26, 255, 255, 255));
             g.FillRectangle(&b, (int)v.desktop.left, (int)v.desktop.top,
                             (int)(v.desktop.right - v.desktop.left),
@@ -41409,11 +47506,17 @@ static void PaintVertical(HWND h) {
                 rendered =
                     UpdateLayeredWindow(h, nullptr, &dst, &size, bg.dc, &src, 0,
                                         &blend, ULW_ALPHA) != FALSE;
-            if (rendered)
+            if (rendered) {
+                bool firstFrame = !s->perPixelFrame;
                 s->perPixelFrame = true;
+                if (firstFrame)
+                    T81SetExperimentalBlur(h);
+            }
         }
-        if (!rendered)
+        if (!rendered) {
+            s->barAlphaRetryAt = GetTickCount64() + 1500;
             ConfigureBarAlpha(h, false);
+        }
     }
     if (!rendered) {
         std::unique_ptr<std::remove_pointer<HDC>::type, DeleteMemDC> mem(
@@ -41476,14 +47579,14 @@ static bool VerticalInput(HWND h,
             hit >= 0 && hit == s->hot)
             InvalidateRect(h, nullptr, FALSE);
         if (hit != s->hot) {
-            if (hit == HIT_START && taskbarSkin.load() == 4)
+            if (hit == HIT_START && (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())))
                 s->startGleamStarted = GetTickCount64();
             s->hot = hit;
             s->hover = hit;
             if (hit == HIT_NETWORK)
                 T81W10NetPrefetch(true);
             KillTimer(h, TIMER_HOVER);
-            HidePreview();
+            DismissHoveredPreview();
             if (hit >= 0 || hit == HIT_START || hit == HIT_DESKTOP ||
                 hit == HIT_NETWORK || hit == HIT_VOLUME || hit == HIT_BATTERY ||
                 hit == HIT_CLOCK || hit == HIT_LANGUAGE ||
@@ -41558,7 +47661,8 @@ static bool VerticalInput(HWND h,
             int index = hit <= HIT_TRAY_ICON_BASE ? HIT_TRAY_ICON_BASE - hit
                                                   : SystemEntry(hit);
             BeginTrayDrag(h, index, false,
-                          POINT{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)});
+                          POINT{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)},
+                          m == WM_LBUTTONDBLCLK);
             return true;
         }
         if (hit >= 0 && (size_t)hit < s->groups.size()) {
@@ -41668,7 +47772,15 @@ static bool VerticalInput(HWND h,
     }
     if (m == WM_CANCELMODE || m == WM_CAPTURECHANGED) {
         s->verticalPressed = HIT_NONE;
+        s->dragCandidate=false;
+        s->dragActive=false;
+        s->dragInsertion=-1;
+        s->dragKey.clear();
+        s->verticalWheelRemainder=0;
+        KillTimer(h,TIMER_HOVER);
+        if (m==WM_CANCELMODE && GetCapture()==h) ReleaseCapture();
         InvalidateRect(h, nullptr, FALSE);
+        // Let the shared handler finish tray/edge-drag cleanup as before.
         return false;
     }
     if (m == WM_MOUSEWHEEL) {
@@ -41682,11 +47794,20 @@ static bool VerticalInput(HWND h,
             GetClientRect(h, &r);
             auto v = GetVerticalLayout(r.right, r.bottom);
             int max = std::max(0, (int)s->groups.size() - v.count);
-            s->verticalOffset = std::max(
-                0,
-                std::min(max,
-                         v.offset + (GET_WHEEL_DELTA_WPARAM(wp) < 0 ? 1 : -1)));
-            InvalidateRect(h, nullptr, FALSE);
+            // Accumulate partial wheel deltas (high-resolution mice).
+            // https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mousewheel
+            s->verticalWheelRemainder+=GET_WHEEL_DELTA_WPARAM(wp);
+            const int steps=s->verticalWheelRemainder/WHEEL_DELTA;
+            s->verticalWheelRemainder%=WHEEL_DELTA;
+            const int next=std::clamp(v.offset-steps,0,max);
+            if (next!=s->verticalOffset) {
+                KillTimer(h,TIMER_HOVER);
+                HidePreview(); // Source cells move: do not leave stale anchors.
+                CloseJumpPopup(false);
+                s->hot=HIT_NONE;s->hover=HIT_NONE;
+                s->verticalOffset=next;
+                InvalidateRect(h,nullptr,FALSE);
+            }
         }
         return true;
     }
@@ -41865,9 +47986,11 @@ static bool ForwardShellWheel(WPARAM wp, LPARAM lp) {
 struct T81Mirror {
     HMONITOR monitor = nullptr;
     HWND window = nullptr;
+    int nativeRecoverySlot = -1;
     bool appbarRegistered = false, appbarDirty = true;
     UINT appbarEdge = ABE_BOTTOM;
-    bool pixelMode = false, alphaConfigured = false, alphaFailed = false;
+    bool pixelMode = false, pixelFrame = false, alphaConfigured = false,
+         alphaFailed = false;
     BYTE legacyOpacity = 255;
     RECT desired{}, approved{};
     ULONGLONG retryAfter = 0;
@@ -41887,6 +48010,11 @@ struct T81TaskMonitor {
     HMONITOR monitor = nullptr;
 };
 static std::vector<T81Mirror> t81Mirrors;
+static void T81InvalidateSecondaryMirrors() {
+    for (const auto& mirror : t81Mirrors)
+        if (mirror.window && IsWindow(mirror.window))
+            InvalidateRect(mirror.window, nullptr, FALSE);
+}
 static std::vector<T81TaskMonitor> t81TaskMonitors;
 static constexpr wchar_t kT81MirrorClass[] = L"WH_Taskbar81Secondary";
 static bool t81MirrorClassRegistered = false;
@@ -41898,6 +48026,60 @@ static UINT T81SecondaryDpi(HWND hwnd) {
                                                "GetDpiForWindow");
     UINT dpi = get ? get(hwnd) : 96;
     return dpi ? dpi : 96;
+}
+static void T81ReleaseSecondaryNative(T81Mirror& bar) {
+    T81RestoreSecondarySlot(g_t81Recovery, bar.nativeRecoverySlot);
+    bar.nativeRecoverySlot = -1;
+}
+struct T81FindSecondaryContext { HMONITOR monitor; DWORD shellPid; HWND found; };
+static BOOL CALLBACK T81FindSecondaryNative(HWND h, LPARAM param) {
+    auto* c = reinterpret_cast<T81FindSecondaryContext*>(param);
+    wchar_t cls[80]{}; DWORD pid = 0;
+    if (GetClassNameW(h, cls, (int)std::size(cls)) &&
+        !wcscmp(cls, L"Shell_SecondaryTrayWnd") &&
+        GetWindowThreadProcessId(h, &pid) && pid == c->shellPid &&
+        MonitorFromWindow(h, MONITOR_DEFAULTTONULL) == c->monitor) {
+        c->found = h; return FALSE;
+    }
+    return TRUE;
+}
+static bool T81ReplaceSecondaryNative(T81Mirror& bar, RECT& rect) {
+    if (!s->privateActive || !T81RecoveryReady() || !T81NativeSecondaryEnabled()) {
+        T81ReleaseSecondaryNative(bar); return false;
+    }
+    DWORD pid = 0; GetWindowThreadProcessId(s->native, &pid);
+    if (!pid) return false;
+    T81FindSecondaryContext c{bar.monitor, pid, nullptr};
+    EnumWindows(T81FindSecondaryNative, reinterpret_cast<LPARAM>(&c));
+    if (!c.found) { T81ReleaseSecondaryNative(bar); return false; }
+    if (bar.nativeRecoverySlot >= 0 &&
+        (!T81SameRecoveryWindow(g_t81Recovery->secondary[bar.nativeRecoverySlot]) ||
+         g_t81Recovery->secondary[bar.nativeRecoverySlot].hwnd != (ULONG_PTR)c.found))
+        T81ReleaseSecondaryNative(bar);
+    RECT native{}; MONITORINFO mi{sizeof(mi)};
+    if (!GetWindowRect(c.found, &native) || !GetMonitorInfoW(bar.monitor, &mi) ||
+        native.left != mi.rcMonitor.left || native.right != mi.rcMonitor.right ||
+        native.top >= native.bottom ||
+        !((native.bottom == mi.rcMonitor.bottom && rect.bottom == mi.rcMonitor.bottom) ||
+          (native.top == mi.rcMonitor.top && rect.top == mi.rcMonitor.top)))
+        { T81ReleaseSecondaryNative(bar); return false; }
+    if (bar.nativeRecoverySlot < 0) {
+        if (!IsWindowVisible(c.found)) return false;
+        for (int i = 0; i < (int)std::size(g_t81Recovery->secondary); ++i) {
+            bool used = false;
+            for (const auto& other : t81Mirrors)
+                if (other.nativeRecoverySlot == i) { used = true; break; }
+            if (used) continue;
+            g_t81Recovery->secondary[i] = T81RecoveryIdentity(c.found);
+            InterlockedExchange(&g_t81Recovery->secondaryHidden[i], 1);
+            bar.nativeRecoverySlot = i; break;
+        }
+        if (bar.nativeRecoverySlot < 0) return false;
+    }
+    // Reuse the native reservation exactly; never stack a second AppBar on it.
+    rect = native;
+    ShowWindowAsync(c.found, SW_HIDE);
+    return true;
 }
 static void T81RemoveSecondaryAppbar(T81Mirror& bar) {
     if (!bar.appbarRegistered)
@@ -41915,7 +48097,7 @@ static void T81ReserveSecondary(T81Mirror& bar,
                                 const MONITORINFO& mi,
                                 UINT edge,
                                 RECT& proposed) {
-    if (!s->privateActive || !reserveWorkArea.load()) {
+    if (!s->privateActive || !reserveWorkArea.load() || autoHideIntegratedBar.load()) {
         T81RemoveSecondaryAppbar(bar);
         return;
     }
@@ -42244,7 +48426,7 @@ static void T81DrawSecondaryForeground(
                         g.Restore(fill);
                     }
                     Color tint =
-                        (taskbarSkin.load() == 4 && customStartColor.load())
+                        ((taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())) && customStartColor.load())
                             ? StartCustomColor()
                             : StartHoverColor();
                     DrawStartImage(g, logoW, logoH, 0, amount, &tint);
@@ -42253,7 +48435,8 @@ static void T81DrawSecondaryForeground(
                         mirror ? mirror->startGleamStarted : 0);
                     DrawStartImage(g, logoW, logoH, startDown ? 2 : 1, amount);
                 }
-                if (startDown) {
+                if (startDown && taskbarSkin.load() != 4 &&
+                    !T81IsTechPreview(taskbarSkin.load())) {
                     SolidBrush pressed(Color(50, 0, 0, 0));
                     g.FillRectangle(&pressed, 0, 0, logoW, logoH);
                 }
@@ -42270,47 +48453,65 @@ static void T81DrawSecondaryForeground(
                 button.windows.end();
             bool hot = over && PtInRect(&button.rect, cursor);
             bool pressed = hot && (GetKeyState(VK_LBUTTON) & 0x8000);
-            bool attention = running && GroupNeedsAttention(button.group);
+            float attnLevel = running ? GroupAttentionLevel(button.group) : 0.f;
+            bool attention = attnLevel > 0.01f;
             int layers = TaskTileLayers(button.windows.size());
-            bool painted =
-                DrawUserTaskTexture(g, button.rect, attention, vertical);
+            RECT paintRect = button.rect;
+            if (!vertical && running && T81IsTechPreview(taskbarSkin.load()) && techPreviewTaskSpacing.load()) {
+                int width = paintRect.right - paintRect.left;
+                paintRect.right -= std::min(std::max(1, MulDiv(3, (int)dpi, 96)), std::max(0, width-1));
+            }
+            bool userPainted =
+                DrawUserTaskTexture(g, paintRect, attention, vertical);
+            bool painted = userPainted;
+            bool verticalTexBlended = false;
+            RECT glowRect = paintRect;
             if (vertical && !painted) {
+                RECT vBounds = BetaVerticalTaskBounds(button.rect);
                 if (BetaTextureAvailable(2))
                     painted = DrawBetaVerticalTaskState(
-                        g, BetaVerticalTaskBounds(button.rect), layers, active,
-                        hot, pressed, attention, hot ? 1.f : 0.f);
-                if (!painted)
+                        g, vBounds, layers, active, hot, pressed, false,
+                        hot ? 1.f : 0.f, attnLevel);
+                if (painted) {
+                    glowRect = vBounds;
+                    verticalTexBlended = true;
+                } else {
                     DrawVerticalTaskTile(g, button.rect, layers, active,
                                          hot ? 1.f : 0.f);
+                }
             } else if (!vertical && !painted) {
                 int step = std::max(1, MulDiv(3, (int)dpi, 96));
-                RECT front = button.rect;
+                RECT front = paintRect;
                 if (running && layers > 1)
                     front.right = std::max(front.left + 1,
                                            front.right - (layers - 1) * step);
                 if (running && layers > 1 && BetaTextureAvailable(2)) {
                     auto clip = g.Save();
                     g.SetClip(Rect(front.right, front.top,
-                                   button.rect.right - front.right,
+                                   paintRect.right - front.right,
                                    front.bottom - front.top),
                               CombineModeIntersect);
                     for (int level = layers - 1; level >= 1; --level) {
                         RECT slab{front.left + level * step, front.top,
                                   front.right + level * step, front.bottom};
                         DrawBetaTaskState(g, slab, true, active, hot, pressed,
-                                          attention, false, true);
+                                          false, false, true);
+                        if (attention)
+                            T81DrawBetaTextureAlpha(g, 7, slab, attnLevel);
                     }
                     g.Restore(clip);
                 }
                 painted =
                     DrawBetaTaskState(g, front, running, active, hot, pressed,
-                                      attention, false, layers > 1);
+                                      false, false, layers > 1);
+                if (painted)
+                    glowRect = front;
                 if (!painted && running) {
                     auto row = g.Save();
-                    g.TranslateTransform(0, (REAL)button.rect.top);
-                    DrawTaskTileStack(g, button.rect.left,
-                                      button.rect.right - button.rect.left,
-                                      button.rect.bottom - button.rect.top,
+                    g.TranslateTransform(0, (REAL)paintRect.top);
+                    DrawTaskTileStack(g, paintRect.left,
+                                      paintRect.right - paintRect.left,
+                                      paintRect.bottom - paintRect.top,
                                       layers, active, hot ? 1.f : 0.f);
                     g.Restore(row);
                 } else if (!painted && hot) {
@@ -42320,27 +48521,25 @@ static void T81DrawSecondaryForeground(
                                     -MulDiv(3, (int)dpi, 96));
                         T81ClassicRunningFrame(g, r, pressed, (int)dpi);
                     } else if (taskbarSkin.load() == 3 ||
-                               taskbarSkin.load() == 4)
+                               (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())))
                         DrawFlatPinnedHover(g, button.rect, 1.f, dpi);
                     else
                         DrawTrayHoverTile(g, button.rect, true, 1.f);
                 }
             }
+            if (!userPainted && attention)
+                T81PaintAttentionGlow(g, painted ? glowRect : button.rect,
+                                      attnLevel, painted, verticalTexBlended,
+                                      dpi);
+            if (running && (active || hot))
+                T81DrawButtonWhiteLight(g, painted ? glowRect : button.rect,
+                                        active, hot ? 1.f : 0.f, dpi);
             if (running && hot) {
                 if (T81IsWin7Skin(taskbarSkin.load()) || T81UsesWin8TaskGlow())
                     DrawIconHotGlow(g, button.rect, (int)button.group, 1.f,
                                     cursor);
                 else if (painted && !vertical)
                     DrawBetaHotTrack(g, button.rect, (int)button.group, 1.f);
-            }
-            if (!painted && attention) {
-                SolidBrush cue(Color(125, 255, 140, 20));
-                g.FillRectangle(
-                    &cue, button.rect.left + 2, button.rect.top + 2,
-                    std::max(1,
-                             (int)(button.rect.right - button.rect.left - 4)),
-                    std::max(1,
-                             (int)(button.rect.bottom - button.rect.top - 4)));
             }
         }
         // Draw a thin insertion marker on the originating secondary bar.
@@ -42501,11 +48700,15 @@ static void T81ConfigureSecondaryAlpha(T81Mirror& bar, bool pixel) {
     if (bar.alphaConfigured && bar.pixelMode == pixel &&
         (pixel || bar.legacyOpacity == opacity))
         return;
+    const int square = 1;  // DWMWCP_DONOTROUND
+    DwmSetWindowAttribute(bar.window, (DWMWINDOWATTRIBUTE)33, &square,
+                          sizeof(square));
     // Windows requires a layered-style reset before switching from SLWA to ULW.
     LONG_PTR ex = GetWindowLongPtrW(bar.window, GWL_EXSTYLE);
     SetWindowLongPtrW(bar.window, GWL_EXSTYLE, ex & ~((LONG_PTR)WS_EX_LAYERED));
     SetWindowLongPtrW(bar.window, GWL_EXSTYLE, ex | WS_EX_LAYERED);
     bar.pixelMode = pixel;
+    bar.pixelFrame = false;
     bar.alphaConfigured = true;
     bar.legacyOpacity = opacity;
     if (!pixel &&
@@ -42561,6 +48764,12 @@ static void T81PaintSecondary(HWND window, HMONITOR monitor) {
                 rendered =
                     UpdateLayeredWindow(window, nullptr, &dst, &size, bg.dc,
                                         &src, 0, &blend, ULW_ALPHA) != FALSE;
+                if (rendered) {
+                    bool firstFrame = !mirror->pixelFrame;
+                    mirror->pixelFrame = true;
+                    if (firstFrame)
+                        T81SetExperimentalBlur(window);
+                }
             }
         }
         if (!rendered) {
@@ -43015,7 +49224,7 @@ static void T81SecondaryStartHot(T81Mirror& bar, bool hot) {
         return;
     bar.startHot = hot;
     bar.startFadeTick = GetTickCount64();
-    if (hot && taskbarSkin.load() == 4)
+    if (hot && (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())))
         bar.startGleamStarted = bar.startFadeTick;
     if (!SetTimer(bar.window, TIMER_T81_SECONDARY_START_FADE, 16, nullptr)) {
         bar.startFade = hot ? 1.f : 0.f;
@@ -43196,6 +49405,25 @@ static LRESULT CALLBACK T81MirrorProc(HWND hwnd,
         }
         if (msg == WM_DPICHANGED && bar) {
             bar->alphaFailed = false;
+            bar->alphaConfigured = false;
+            T81SetExperimentalBlur(hwnd);
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        if (msg == WM_SHOWWINDOW && wp) {
+            T81SetExperimentalBlur(hwnd);
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        if ((msg == WM_DWMCOMPOSITIONCHANGED || msg == WM_THEMECHANGED ||
+             msg == WM_DWMCOLORIZATIONCOLORCHANGED ||
+             msg == WM_DISPLAYCHANGE) &&
+            bar) {
+            if (msg == WM_DWMCOMPOSITIONCHANGED || msg == WM_DISPLAYCHANGE) {
+                bar->alphaFailed = false;
+                bar->alphaConfigured = false;
+            }
+            T81SetExperimentalBlur(hwnd);
             InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
         }
@@ -43259,7 +49487,7 @@ static LRESULT CALLBACK T81MirrorProc(HWND hwnd,
             else
                 bar->startFade =
                     std::max(0.f, bar->startFade - elapsed / duration);
-            bool gleam = taskbarSkin.load() == 4 && bar->startHot &&
+            bool gleam = (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())) && bar->startHot &&
                          bar->startGleamStarted &&
                          now - bar->startGleamStarted < 700;
             if (!gleam && ((bar->startHot && bar->startFade >= 1.f) ||
@@ -43435,6 +49663,7 @@ static LRESULT CALLBACK T81MirrorProc(HWND hwnd,
 }
 static void T81DestroyMirrors() {
     for (auto& bar : t81Mirrors) {
+        T81ReleaseSecondaryNative(bar);
         T81RemoveSecondaryAppbar(bar);
         if (bar.window && IsWindow(bar.window))
             DestroyWindow(bar.window);
@@ -43479,12 +49708,12 @@ static bool T81MirrorCovered(HMONITOR monitor) {
             return true;
     }
     RECT rect{};
-    return fg && T81CanBeFullscreen(fg) && fgMonitor == monitor &&
+    return fg && T81CanBeFullscreen(fg) &&
            T81EffectiveFullscreenRect(fg, &rect) &&
-           EqualRect(&rect, &mi.rcMonitor);
+           T81FullscreenCovers(rect, mi.rcMonitor);
 }
 static void T81SyncMirrors() {
-    if (!s || !s->bar || quitting.load() || !secondaryVisualMirror.load()) {
+    if (!s || !s->bar || !s->privateActive || quitting.load() || !secondaryVisualMirror.load()) {
         T81DestroyMirrors();
         return;
     }
@@ -43504,6 +49733,7 @@ static void T81SyncMirrors() {
             std::find(monitors.begin(), monitors.end(), old.monitor) ==
                 monitors.end() ||
             !IsWindow(old.window)) {
+            T81ReleaseSecondaryNative(old);
             T81RemoveSecondaryAppbar(old);
             if (old.window && IsWindow(old.window))
                 DestroyWindow(old.window);
@@ -43581,7 +49811,12 @@ static void T81SyncMirrors() {
             r.right = r.left + scaled;
         else
             r.left = r.right - scaled;
-        T81ReserveSecondary(*it, mi, appEdge, r);
+        if (!autoHideIntegratedBar.load() && T81ReplaceSecondaryNative(*it, r))
+            T81RemoveSecondaryAppbar(*it);
+        else {
+            T81ReleaseSecondaryNative(*it);
+            T81ReserveSecondary(*it, mi, appEdge, r);
+        }
         int w = r.right - r.left, h = r.bottom - r.top;
         if (w <= 0 || h <= 0)
             continue;
@@ -43591,9 +49826,11 @@ static void T81SyncMirrors() {
         bool same =
             GetWindowRect(it->window, &previous) && EqualRect(&previous, &r);
         if (show) {
-            if (!same || !IsWindowVisible(it->window))
+            if (!same || !IsWindowVisible(it->window)) {
                 SetWindowPos(it->window, HWND_TOPMOST, r.left, r.top, w, h,
                              SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                T81SetExperimentalBlur(it->window);
+            }
             InvalidateRect(it->window, nullptr, FALSE);
         } else if (IsWindowVisible(it->window))
             ShowWindow(it->window, SW_HIDE);
@@ -43681,6 +49918,7 @@ static bool T81HandleShellMinRect(LPARAM lp) noexcept {
                                sizeof(info), &bytes) ||
             bytes != sizeof(info))
             return false;
+        T81BeginWindhawkAnimationHide(info.hwnd);
         RECT rect{};
         if (!T81AnimationButtonRect(info.hwnd, rect))
             return false;
@@ -43794,7 +50032,11 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_CREATE:
             SetTimer(h, TIMER_REFRESH, 1000, nullptr);
+            SetTimer(h, TIMER_T81_LANGUAGE_POLL, 200, nullptr);
             SetTimer(h, TIMER_Z_GUARD, 100, nullptr);
+            return 0;
+        case WM_T81_ACTION_OUTSIDE:
+            T81ActionOutsideClick(POINT{(LONG)(INT_PTR)wp, (LONG)(INT_PTR)lp});
             return 0;
         case WM_T81_FULLSCREEN_EVENT:
             T81FullscreenEvent((HWND)lp, wp != 0);
@@ -43904,18 +50146,43 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_TIMER:
+            if (wp == TIMER_T81_LANGUAGE_POLL) {
+                T81PollInputLanguage();
+                return 0;
+            }
+            if (wp == TIMER_T81_WINDHAWK_HIDE) {
+                T81TickWindhawkAnimationHide(h);
+                return 0;
+            }
             if (wp == TIMER_T81_BLUR_REAPPLY) {
                 KillTimer(h, TIMER_T81_BLUR_REAPPLY);
+                if (s->barDragBlurSuspended && !s->barDragCandidate)
+                    s->barDragBlurSuspended = false;
+                const bool transitionPass = t81BlurTransitionRetries != 0;
+                if (transitionPass) T81ResetExperimentalBlurPolicy(h);
                 T81SetExperimentalBlur(h);
                 for (const auto& mirror : t81Mirrors)
-                    if (mirror.window && IsWindow(mirror.window))
+                    if (mirror.window && IsWindow(mirror.window)) {
+                        if (transitionPass) T81ResetExperimentalBlurPolicy(mirror.window);
                         T81SetExperimentalBlur(mirror.window);
+                    }
+                if (s->preview && IsWindow(s->preview) &&
+                    IsWindowVisible(s->preview))
+                    T81SetExperimentalBlur(s->preview);
                 Wh_Log(
                     L"[T81-BLUR] reapply skin=%d requested=%d accepted=%d "
-                    L"per-pixel=%d suspended=%d",
+                    L"per-pixel=%d suspended=%d frame=%d bg-alpha=%u "
+                    L"legacy-alpha=%d build=%lu",
                     taskbarSkin.load(), experimentalLiveBlur.load(),
                     GetPropW(h, L"WH_Taskbar81_OwnBlurEnabled") != nullptr,
-                    s->perPixelBar, s->barDragBlurSuspended);
+                    s->perPixelBar, s->barDragBlurSuspended,
+                    s->perPixelFrame, (unsigned)EffectiveBarBackgroundOpacity(),
+                    taskbarOpacity.load(), T81OsBuild());
+                if (t81BlurTransitionRetries) {
+                    --t81BlurTransitionRetries;
+                    if (t81BlurTransitionRetries)
+                        SetTimer(h, TIMER_T81_BLUR_REAPPLY, 700, nullptr);
+                }
                 return 0;
             }
             if (wp == TIMER_T81_START_RECONCILE) {
@@ -44015,10 +50282,12 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             if (wp == TIMER_ATTENTION) {
+                bool had = !s->attention.empty();
                 PruneAttention();
-                if (!s->attention.empty())
-                    s->attentionOn = !s->attentionOn;
                 InvalidateRect(h, nullptr, FALSE);
+                T81InvalidateSecondaryMirrors();
+                if (had && s->attention.empty() && autoHideIntegratedBar.load())
+                    T81AutoHideTick();
                 return 0;
             }
             if (wp == TIMER_NETWORK_POSITION) {
@@ -44076,6 +50345,14 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                             L"launched PID");
                     }
                 }
+                return 0;
+            }
+            if (wp == TIMER_T81_ACTION_DISMISS) {
+                if (FindOwnActionFlyout() || FindOwnNetworkFlyout())
+                    t81ActionOutsideSeen = true;
+                else if (t81ActionOutsideSeen ||
+                         GetTickCount64() - t81ActionOutsideStarted > 5000)
+                    T81StopActionOutsideWatch();
                 return 0;
             }
             if (wp == TIMER_ACTION_POSITION) {
@@ -44269,6 +50546,33 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 TickTrayDrag();
                 DismissOverflowOnOutsideClick();
             }
+            if (wp == TIMER_T81_TRAY_ICON_FADE) {
+                T81TickTrayIconFade(h);
+                return 0;
+            }
+            if (wp == TIMER_T81_LAUNCH) {
+                const auto now = GetTickCount64();
+                if (!T81OpeningGlowSkin() || !T81OpenFadeEnabled() ||
+                    s->dragActive || s->verticalActive) {
+                    s->launchAnimations.clear();
+                } else {
+                    auto& entries = s->launchAnimations;
+                    entries.erase(std::remove_if(entries.begin(), entries.end(),
+                        [&](const T81OpenFade& e) {
+                            auto group = std::find_if(s->groups.begin(), s->groups.end(),
+                                [&](const Group& g) { return g.key == e.key; });
+                            if (now < e.start || now-e.start >= 6000 ||
+                                group == s->groups.end())
+                                return true;
+                            const int v75 = (int)((now-e.start) * 1000 / 6000);
+                            return !group->tasks.empty() && v75 >= 0x196FB8 / 6000;
+                        }), entries.end());
+                }
+                if (s->launchAnimations.empty())
+                    KillTimer(h, TIMER_T81_LAUNCH);
+                InvalidateRect(h, nullptr, FALSE);
+                return 0;
+            }
             if (wp == TIMER_T81_OPEN_FADE) {
                 ULONGLONG now = GetTickCount64();
                 if (!T81OpenFadeEnabled() || s->dragActive ||
@@ -44280,7 +50584,8 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                         std::remove_if(s->openFades.begin(), s->openFades.end(),
                                        [now](const T81OpenFade& fade) {
                                            return now < fade.start ||
-                                                  now - fade.start >= 200;
+                                                  now - fade.start >=
+                                                      T81OpeningDuration();
                                        }),
                         s->openFades.end());
                     s->closeFades.erase(
@@ -44304,6 +50609,7 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             if (wp == TIMER_ANIMATION || wp == TIMER_FADE)
                 InvalidateRect(h, nullptr, FALSE);
             if (wp == TIMER_REFRESH) {
+                T81ReconcileWin7StartHover();
                 ULONGLONG t81RefreshStart = GetTickCount64();
                 // Covers Start opened externally, including in another Explorer
                 // process.
@@ -44449,17 +50755,18 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                     ShowPrivateIconTooltip(s->hover);
             }
             if (wp == TIMER_CLOCK_FIX) {
-                if (AttachClassicClockFrame()) {
+                if (AttachClassicClockFrame())
+                    s->clockFixObserved = true;
+                if (--s->clockFixAttempts <= 0) {
                     KillTimer(h, TIMER_CLOCK_FIX);
-                    s->clockFixAttempts = 0;
-                } else if (--s->clockFixAttempts <= 0) {
-                    KillTimer(h, TIMER_CLOCK_FIX);
-                    Wh_Log(
-                        L"Clock request accepted but no visible "
-                        L"ClockFlyoutWindow found in this Explorer process");
+                    if (!s->clockFixObserved)
+                        Wh_Log(L"Clock request accepted but no visible "
+                               L"ClockFlyoutWindow found in this Explorer process");
                 }
             }
             if (wp == TIMER_PREVIEW) {
+                if (s->previewItemCloseActive)
+                    return 0;
                 if (s->recoveryTooltipUntil) {
                     if (GetTickCount64() >= s->recoveryTooltipUntil)
                         HidePreview();
@@ -44485,7 +50792,23 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                             (s->verticalActive ? VerticalHit(q.x, q.y)
                                                : Hit(q.x, q.y)) == HIT_START;
                     }
-                    if (!inBar && !PtInRect(&b, p)) {
+                    bool inPreviewGapBridge = false;
+                    if (popup == s->preview &&
+                        T81IsWin7To81ThumbPreview(taskbarSkin.load())) {
+                        RECT bridge = b;
+                        if (s->verticalActive) {
+                            if (s->verticalSide == 1)
+                                bridge.left = std::min(bridge.left, a.right);
+                            else
+                                bridge.right = std::max(bridge.right, a.left);
+                        } else if (s->nativeEdge == ABE_TOP) {
+                            bridge.top = std::min(bridge.top, a.bottom);
+                        } else {
+                            bridge.bottom = std::max(bridge.bottom, a.top);
+                        }
+                        inPreviewGapBridge = PtInRect(&bridge, p) != FALSE;
+                    }
+                    if (!inBar && !PtInRect(&b, p) && !inPreviewGapBridge) {
                         KillTimer(h, TIMER_PREVIEW);
                         if (popup == s->preview) {
                             PeekOff(false);
@@ -44508,10 +50831,31 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 SetTimer(h, TIMER_LANGUAGE_REFRESH, 75, nullptr);
             }
             return DefWindowProcW(h, m, wp, lp);
+        case WM_SHOWWINDOW:
+            if (wp) {
+                T81SetExperimentalBlur(h);
+                if (!quitting.load())
+                    SetTimer(h, TIMER_T81_BLUR_REAPPLY, 150, nullptr);
+            }
+            return DefWindowProcW(h, m, wp, lp);
         case WM_POWERBROADCAST:
             if (wp == PBT_APMPOWERSTATUSCHANGE) {
                 RefreshBattery();
                 T81BatteryLiveRefresh(false);
+            } else if (wp == PBT_APMRESUMEAUTOMATIC ||
+                       wp == PBT_APMRESUMESUSPEND) {
+                T81TryRecoverBarAlpha(h);
+                T81SetExperimentalBlur(h);
+                for (auto& mirror : t81Mirrors)
+                    if (mirror.window && IsWindow(mirror.window)) {
+                        mirror.alphaFailed = false;
+                        mirror.alphaConfigured = false;
+                        T81SetExperimentalBlur(mirror.window);
+                        InvalidateRect(mirror.window, nullptr, FALSE);
+                    }
+                if (!quitting.load())
+                    SetTimer(h, TIMER_T81_BLUR_REAPPLY, 300, nullptr);
+                InvalidateRect(h, nullptr, FALSE);
             }
             return TRUE;
         case WM_RESOURCES_READY:
@@ -44524,6 +50868,23 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 InvalidateRect(s->overflowPanel, nullptr, FALSE);
             return 0;
         case WM_UPDATE_SETTINGS:
+            if (makeNativeTaskbarTransparent.load() && s->privateActive &&
+                T81RecoveryReady()) {
+                T81ApplyNativeTaskbarOpacity(s->native);
+            } else {
+                // Keep the native tray visible in fallback/deferred takeover,
+                // and restore its original alpha whenever takeover is inactive.
+                T81RestoreNativeTaskbarOpacity();
+            }
+            // Tear down the search and join its workers when the current skin
+            // does not provide it. Also discard TP-specific catalog/worker
+            // state when switching from TP to an ordinary Windows 10 skin.
+            if ((!T81SkinHasSearch(taskbarSkin.load()) &&
+                 (gW10Fly.hwnd || !gW10Apps.empty() || gTpAppsThread ||
+                  gTpFilesThread || gTpIconThread)) ||
+                (!T81IsTechPreview(taskbarSkin.load()) &&
+                 (gTpAppsThread || gTpFilesThread || gTpIconThread || gTpFilesComplete)))
+                T81Win10DestroyFlyout();
             // A skin change does not require destroying the bar or the private
             // tray. Start the observer lazily when entering a skin with a Start
             // button; keep it until normal worker shutdown to avoid losing
@@ -44547,7 +50908,7 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             if (!s->resourceDir.empty())
                 LoadLegacyImages();
             if (s->jumpPopup)
-                InvalidateRect(s->jumpPopup, nullptr, FALSE);
+                CloseJumpPopup(false);
             if (s->overflowPanel)
                 InvalidateRect(s->overflowPanel, nullptr, FALSE);
             HidePreview();
@@ -44562,25 +50923,63 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             }
             if (!aeroPeek.load())
                 PeekOff(false);
+            // Discard the previous skin's accent policy before configuring
+            // alpha. Reapply after placement and after queued paints settle.
+            t81BlurTransitionRetries = experimentalLiveBlur.load() &&
+                T81SkinWantsLiveBlur(taskbarSkin.load()) && taskbarSkin.load()!=6 ? 2u : 0u;
+            T81ResetExperimentalBlurPolicy(h);
             ConfigureBarAlpha(h, perPixelTaskbar.load());
+            for (auto& mirror : t81Mirrors)
+                if (mirror.window && IsWindow(mirror.window)) {
+                    mirror.alphaConfigured = false;
+                    mirror.alphaFailed = false;
+                    mirror.pixelFrame = false;
+                    T81ResetExperimentalBlurPolicy(mirror.window);
+                    T81SetExperimentalBlur(mirror.window);
+                    InvalidateRect(mirror.window, nullptr, FALSE);
+                }
+            UpdatePlacement();
+            T81SetExperimentalBlur(h);
+            SetTimer(h, TIMER_T81_BLUR_REAPPLY, 300, nullptr);
+            InvalidateRect(h, nullptr, FALSE);
+            return 0;
+        case WM_THEMECHANGED:
+            SetTimer(h, TIMER_T81_BLUR_REAPPLY, 300, nullptr);
+            T81SetExperimentalBlur(h);
             for (const auto& mirror : t81Mirrors)
                 if (mirror.window && IsWindow(mirror.window)) {
                     T81SetExperimentalBlur(mirror.window);
                     InvalidateRect(mirror.window, nullptr, FALSE);
                 }
-            UpdatePlacement();
-            InvalidateRect(h, nullptr, FALSE);
-            return 0;
-        case WM_THEMECHANGED:
-            SetTimer(h, TIMER_T81_BLUR_REAPPLY, 300, nullptr);
+            if (s->preview && IsWindow(s->preview)) {
+                T81SetExperimentalBlur(s->preview);
+                InvalidateRect(s->preview, nullptr, FALSE);
+            }
+            if (s->jumpPopup && IsWindow(s->jumpPopup)) {
+                ConfigureSystemPopupFrame(s->jumpPopup);
+                InvalidateRect(s->jumpPopup, nullptr, FALSE);
+            }
             InvalidateRect(h, nullptr, FALSE);
             return DefWindowProcW(h, m, wp, lp);
         case WM_DWMCOMPOSITIONCHANGED:
             SetTimer(h, TIMER_T81_BLUR_REAPPLY, 300, nullptr);
+            T81TryRecoverBarAlpha(h);
             T81SetExperimentalBlur(h);
-            for (const auto& mirror : t81Mirrors)
-                if (mirror.window && IsWindow(mirror.window))
+            for (auto& mirror : t81Mirrors)
+                if (mirror.window && IsWindow(mirror.window)) {
+                    mirror.alphaFailed = false;
+                    mirror.alphaConfigured = false;
                     T81SetExperimentalBlur(mirror.window);
+                    InvalidateRect(mirror.window, nullptr, FALSE);
+                }
+            if (s->preview && IsWindow(s->preview)) {
+                T81SetExperimentalBlur(s->preview);
+                InvalidateRect(s->preview, nullptr, FALSE);
+            }
+            if (s->jumpPopup && IsWindow(s->jumpPopup)) {
+                ConfigureSystemPopupFrame(s->jumpPopup);
+                InvalidateRect(s->jumpPopup, nullptr, FALSE);
+            }
             ExcludeFromPeek(h);
             if (gWin7OrbWindow && IsWindow(gWin7OrbWindow))
                 ExcludeFromPeek(gWin7OrbWindow);
@@ -44601,10 +51000,14 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 InvalidateRect(s->preview, nullptr, FALSE);
             }
             for (const auto& mirror : t81Mirrors)
-                if (mirror.window && IsWindow(mirror.window))
+                if (mirror.window && IsWindow(mirror.window)) {
                     T81SetExperimentalBlur(mirror.window);
-            if (s->jumpPopup)
+                    InvalidateRect(mirror.window, nullptr, FALSE);
+                }
+            if (s->jumpPopup && IsWindow(s->jumpPopup)) {
+                ConfigureSystemPopupFrame(s->jumpPopup);
                 InvalidateRect(s->jumpPopup, nullptr, FALSE);
+            }
             if (s->overflowPanel)
                 InvalidateRect(s->overflowPanel, nullptr, FALSE);
             InvalidateRect(h, nullptr, FALSE);
@@ -44614,6 +51017,18 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         case WM_DPICHANGED:
             if (m == WM_SETTINGCHANGE && s->privateActive)
                 SetTimer(h, TIMER_T81_AUTOHIDE_REFRESH, 150, nullptr);
+            if (m == WM_DISPLAYCHANGE || m == WM_DPICHANGED) {
+                T81TryRecoverBarAlpha(h);
+                for (auto& mirror : t81Mirrors)
+                    if (mirror.window && IsWindow(mirror.window)) {
+                        mirror.alphaFailed = false;
+                        mirror.alphaConfigured = false;
+                    }
+            }
+            T81SetExperimentalBlur(h);
+            for (const auto& mirror : t81Mirrors)
+                if (mirror.window && IsWindow(mirror.window))
+                    T81SetExperimentalBlur(mirror.window);
             SetTimer(h, TIMER_T81_BLUR_REAPPLY, 300, nullptr);
             s->buttonTransitions.clear();
             KillTimer(h, TIMER_BUTTON_TRANSITION);
@@ -44752,7 +51167,7 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 InvalidateRect(h, nullptr, FALSE);
             }
             if (hit != s->hot) {
-                if (hit == HIT_START && taskbarSkin.load() == 4)
+                if (hit == HIT_START && (taskbarSkin.load() == 4 || T81IsTechPreview(taskbarSkin.load())))
                     s->startGleamStarted = GetTickCount64();
                 s->hot = hit;
                 s->hover = hit;
@@ -44769,11 +51184,11 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                              nullptr);
                 }
                 if (hit >= 0) {
-                    HidePreview();
+                    DismissHoveredPreview();
                     if (!(s->jumpPopup && IsWindow(s->jumpPopup)))
                         SetTimer(h, TIMER_HOVER, 450, nullptr);
                 } else {
-                    HidePreview();
+                    DismissHoveredPreview();
                     if (hit == HIT_START || hit == HIT_DESKTOP ||
                         hit == HIT_NETWORK || hit == HIT_VOLUME ||
                         hit == HIT_BATTERY || hit == HIT_CLOCK ||
@@ -44792,8 +51207,14 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 if (GetCursorPos(&cursor) &&
                     GetWindowRect(gWin7OrbWindow, &orb) &&
                     PtInRect(&orb, cursor)) {
-                    s->tracking = false;
-                    return 0;
+                    // WM_MOUSELEAVE cancels tracking for the receiving
+                    // HWND. Hand it explicitly to the separate orb surface.
+                    TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE,
+                                          gWin7OrbWindow, 0};
+                    if (TrackMouseEvent(&track)) {
+                        s->tracking = false;
+                        return 0;
+                    }
                 }
             }
             if ((s->hot == HIT_START || s->hot == HIT_DESKTOP ||
@@ -44897,7 +51318,8 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             }
             if (hit <= HIT_TRAY_ICON_BASE) {
                 BeginTrayDrag(h, HIT_TRAY_ICON_BASE - hit, false,
-                              POINT{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)});
+                              POINT{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)},
+                              m == WM_LBUTTONDBLCLK);
                 return 0;
             }
             if (hit == HIT_NETWORK || hit == HIT_VOLUME || hit == HIT_BATTERY) {
@@ -45185,10 +51607,11 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 }
                 Group& g = s->groups[hit];
                 if (g.tasks.empty() && g.pin >= 0 &&
-                    (size_t)g.pin < s->pins.size())
-                    ShellExecuteW(h, L"open", s->pins[g.pin].path.c_str(),
-                                  nullptr, nullptr, SW_SHOWNORMAL);
-                else if (g.tasks.size() == 1)
+                    (size_t)g.pin < s->pins.size()) {
+                    if ((INT_PTR)ShellExecuteW(h, L"open", s->pins[g.pin].path.c_str(),
+                                              nullptr, nullptr, SW_SHOWNORMAL) > 32)
+                        T81StartLaunchAnimation((size_t)hit);
+                } else if (g.tasks.size() == 1)
                     ClickTask(GroupTask(hit).hwnd);
                 else if (!g.tasks.empty())
                     ShowPreview(hit);
@@ -45539,6 +51962,7 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             T81StopNetworkShowHook();
             StopVolumePositionWatch();
             KillTimer(h, TIMER_ACTION_POSITION);
+            T81StopActionOutsideWatch();
             CancelBarEdgeDrag(false);
             RemoveWorkAreaAppBar();
             KillTimer(h, TIMER_CLASSIC_POSITION_NOTIFY);
@@ -45555,8 +51979,11 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             DestroyDesktopPopup();
             DestroyAddressBand();
             CloseJumpPopup();
+            KillTimer(h, TIMER_T81_LANGUAGE_POLL);
             KillTimer(h, TIMER_REFRESH);
             KillTimer(h, TIMER_T81_OPEN_FADE);
+            KillTimer(h, TIMER_T81_LAUNCH);
+            KillTimer(h, TIMER_T81_TRAY_ICON_FADE);
             KillTimer(h, TIMER_LANGUAGE_REFRESH);
             KillTimer(h, TIMER_HOVER);
             KillTimer(h, TIMER_PREVIEW);
@@ -45572,20 +51999,50 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     }
     return DefWindowProcW(h, m, wp, lp);
 }
+// Drop the failing message without replaying side effects; keep the UI queue
+// alive. Creation must report failure to Windows if initialization did not finish.
+static LRESULT T81BarExceptionFallback(HWND h, UINT message) noexcept {
+    if (message == WM_NCCREATE) return FALSE;
+    if (message == WM_CREATE) return -1;
+    if (message == WM_PAINT) { if (h) ValidateRect(h, nullptr); return 0; }
+    if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    if (message == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return 0;
+}
+#ifdef TASKBAR81_TEST
+static UINT testThrowBarMessage = 0;
+static bool testThrowBarGeneric = false;
+#endif
 LRESULT CALLBACK BarProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     try {
+#ifdef TASKBAR81_TEST
+        if (testThrowBarMessage && m == testThrowBarMessage) {
+            if (testThrowBarGeneric) throw 7;
+            throw std::bad_alloc();
+        }
+#endif
         return BarProcImpl(h, m, wp, lp);
     } catch (const std::bad_alloc&) {
-        Wh_Log(L"Allocation failure in bar callback; stopping the taskbar UI");
-        PostQuitMessage(0);
-        return 0;
+        Wh_Log(L"[T81-RECOVERY] allocation failure in bar callback message=0x%04X; message skipped", m);
     } catch (...) {
-        Wh_Log(L"C++ exception in bar callback; stopping the taskbar UI");
-        PostQuitMessage(0);
-        return 0;
+        Wh_Log(L"[T81-RECOVERY] C++ exception in bar callback message=0x%04X; message skipped", m);
     }
+    return T81BarExceptionFallback(h, m);
 }
+struct T81UiExitDiagnostic {
+    T81UiExitDiagnostic() {
+        Wh_Log(L"[T81-WORKER] UI thread entered tid=%lu", GetCurrentThreadId());
+    }
+    ~T81UiExitDiagnostic() {
+        Wh_Log(L"[T81-WORKER] UI thread returned tid=%lu stop-requested=%d",
+               GetCurrentThreadId(), quitting.load() ? 1 : 0);
+    }
+};
 DWORD WINAPI UIThread(LPVOID) {
+    struct ScratchScope {
+        ~ScratchScope() { t81PrimaryScratch.clear(); t81PrimaryScratch.busy = false; }
+    } scratchScope;
+    T81UiExitDiagnostic exitDiagnostic;
     // Create the message queue before checking the stop flag: posting WM_QUIT
     // is then safe.
     MSG msg{};
@@ -45831,8 +52288,17 @@ DWORD WINAPI UIThread(LPVOID) {
                         L"native taskbar remains available");
                     LogTaskbarDiagnostics(L"startup-fallback");
                 }
-                while (!quitting.load() &&
-                       GetMessageW(&msg, nullptr, 0, 0) > 0) {
+                while (!quitting.load()) {
+                    BOOL messageResult = GetMessageW(&msg, nullptr, 0, 0);
+                    if (messageResult <= 0) {
+                        DWORD error = messageResult == -1 ? GetLastError() : 0;
+                        Wh_Log(L"[T81-WORKER] message loop ended result=%d "
+                               L"error=%lu quit-code=%llu stop-requested=%d",
+                               (int)messageResult, error,
+                               (unsigned long long)msg.wParam,
+                               quitting.load() ? 1 : 0);
+                        break;
+                    }
                     TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
@@ -45997,85 +52463,13 @@ DWORD WINAPI UIThread(LPVOID) {
         RoUninitialize();
     if (SUCCEEDED(com))
         OleUninitialize();
+
     GdiplusShutdown(token);
     if (setDpi && previousDpi)
         setDpi(previousDpi);
     return 0;
 }
 }  // namespace
-
-// Process-wide first-chance diagnostics only. Do not recover an exception or
-// modify its context: Windows and any debugger retain their normal behavior.
-static PVOID g_excLogger = nullptr;
-static volatile LONG g_excInfoCount = 0;
-struct ExceptionSite {
-    DWORD code;
-    void* addr;
-};
-static ExceptionSite g_excSites[16]{};
-static unsigned g_excSiteCount = 0;
-static void ExceptionLogQuiet(const wchar_t* format, ...) {
-    WCHAR buf[1024]{};
-    va_list args;
-    va_start(args, format);
-    _vsnwprintf_s(buf, std::size(buf), _TRUNCATE, format, args);
-    va_end(args);
-    Wh_Log(L"%ls", buf);
-}
-static LONG CALLBACK ExceptionLogger(EXCEPTION_POINTERS* ep) {
-    static volatile LONG busy = 0;
-    // An overlapping or nested handler must not clear the owner's guard.
-    if (InterlockedCompareExchange(&busy, 1, 0) != 0)
-        return EXCEPTION_CONTINUE_SEARCH;
-    if (ep && ep->ExceptionRecord) {
-        DWORD code = ep->ExceptionRecord->ExceptionCode;
-        void* address = ep->ExceptionRecord->ExceptionAddress;
-        bool info = (code >= 0x40010000u && code <= 0x400100ffu) ||
-                    code == 0x406d1388u || code == 0xe06d7363u ||
-                    code == 0x80000003u || code == 0x80000004u ||
-                    code == 0x40080201u || (code >= 0x6a4u && code <= 0x70fu);
-        if (info)
-            InterlockedIncrement(&g_excInfoCount);
-        else {
-            bool seen = false;
-            for (unsigned i = 0; i < g_excSiteCount; ++i)
-                if (g_excSites[i].code == code &&
-                    g_excSites[i].addr == address) {
-                    seen = true;
-                    break;
-                }
-            if (!seen && g_excSiteCount < std::size(g_excSites)) {
-                g_excSites[g_excSiteCount++] = {code, address};
-                // Fixed stack buffer, no explicit allocation, loader lookup or
-                // I/O. Wh_Log itself is external and cannot be guaranteed
-                // allocation-free.
-                ExceptionLogQuiet(
-                    L"[T81-EXCEPTION] first-chance code=0x%08lx address=%p "
-                    L"tid=%lu",
-                    (unsigned long)code, address, GetCurrentThreadId());
-            }
-        }
-    }
-    InterlockedExchange(&busy, 0);
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-static void InstallExceptionLogger() {
-    if (!g_excLogger) {
-        g_excLogger = AddVectoredExceptionHandler(1, ExceptionLogger);
-        if (!g_excLogger)
-            Wh_Log(L"[T81-EXCEPTION] registration failed error=%lu",
-                   GetLastError());
-    }
-}
-static void RemoveExceptionLogger() {
-    if (g_excLogger) {
-        if (RemoveVectoredExceptionHandler(g_excLogger))
-            g_excLogger = nullptr;
-        else
-            Wh_Log(L"[T81-EXCEPTION] unregister failed error=%lu",
-                   GetLastError());
-    }
-}
 
 // Taskbar services and the CNI server run in the tool; CPL hooks also run in
 // Explorer.
@@ -46121,9 +52515,21 @@ static void StopTaskbarWorker() {
     HWND bar = barWindow.load();
     if (bar)
         PostMessageW(bar, WM_CANCELMODE, 0, 0);
-    if (!PostThreadMessageW(threadId, WM_QUIT, 0, 0))
-        Wh_Log(L"[T81-TOOL] worker quit post failed error=%lu", GetLastError());
-    WaitForSingleObject(threadHandle, INFINITE);
+    // An already-exited UI thread is not a failed quit request. The retained
+    // thread HANDLE, not a possibly expired/reused thread ID, is authoritative.
+    DWORD state = WaitForSingleObject(threadHandle, 0);
+    if (state == WAIT_TIMEOUT &&
+        !PostThreadMessageW(threadId, WM_QUIT, 0, 0)) {
+        DWORD error = GetLastError();
+        state = WaitForSingleObject(threadHandle, 0);
+        Wh_Log(L"[T81-WORKER] quit post error=%lu thread-state=%lu",
+               error, state);
+    }
+    if (state == WAIT_TIMEOUT) WaitForSingleObject(threadHandle, INFINITE);
+    DWORD exitCode = 0;
+    if (GetExitCodeThread(threadHandle, &exitCode))
+        Wh_Log(L"[T81-WORKER] joined tid=%lu exit-code=0x%08lX",
+               threadId, exitCode);
     CloseHandle(threadHandle);
     threadHandle = nullptr;
     threadId = 0;
@@ -46911,8 +53317,6 @@ static UINT T81TrackShellMenu(HMENU menu,
 
 BOOL WhTool_ModInit() {
     LoadSettings();
-    if (debugExceptionLog.load())
-        InstallExceptionLogger();
     InstallTrayCniHook();
     InstallCniRegistryReadHooks();
     InstallAppbarRoutingHook();
@@ -46933,10 +53337,8 @@ static bool WhTool_StartRuntime() {
     ToolLifecycleGuard guard;
     if (toolShutdown.load(std::memory_order_acquire))
         return false;
-    if (!StartTaskbarWorker()) {
-        RemoveExceptionLogger();
+    if (!StartTaskbarWorker())
         return false;
-    }
     toolRuntimeStarted.store(true, std::memory_order_release);
     Wh_Log(
         L"[T81-TOOL] worker started after entrypoint hooks; dedicated PID=%lu "
@@ -46951,10 +53353,6 @@ void WhTool_ModSettingsChanged() {
     bool oldTray = enablePrivateTray.load();
     bool oldForceWinRecovery = t81ForceWinRecovery.load();
     LoadSettings();
-    if (debugExceptionLog.load())
-        InstallExceptionLogger();
-    else
-        RemoveExceptionLogger();
     if (!toolRuntimeStarted.load(std::memory_order_acquire))
         return;
     // Tray ownership and the optional keyboard hook still need their existing
@@ -46972,16 +53370,17 @@ void WhTool_ModSettingsChanged() {
             PostMessageW(h, WM_UPDATE_SETTINGS, 0, 0);
     }
 }
-static void WhTool_ModBeforeUninit() {
+void WhTool_ModBeforeUninit() {
+    T81StopTaskManagerQueue();
     // Windhawk calls this while hooks are still installed. Stop and join the
     // window/COM thread before Windhawk removes hooks or unloads this DLL.
     toolShutdown.store(true, std::memory_order_release);
     ToolLifecycleGuard guard;
     toolRuntimeStarted.store(false, std::memory_order_release);
     StopTaskbarWorker();
-    RemoveExceptionLogger();
     batteryStringModule.store(nullptr);
     batteryStringMui.store(nullptr);
+    T81JoinTaskManagerThreads();
     Wh_Log(L"[T81-TOOL] worker stopped before hook removal");
 }
 
@@ -47617,6 +54016,7 @@ BOOL Wh_ModInit() {
             ExitProcess(1);
         }
 
+        T81InstallClockFrameHook();
         IMAGE_DOS_HEADER* dosHeader =
             (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
         IMAGE_NT_HEADERS* ntHeaders =
@@ -47639,6 +54039,7 @@ BOOL Wh_ModInit() {
     }
 
     g_isToolModProcessLauncher = true;
+    T81InstallNativeShowHooks();
     T81InstallShellStartHook();
     // Limited CPL redirects run in Explorer. Taskbar state and server remain
     // in the dedicated process; this bridge is not crash-isolated from
@@ -47725,6 +54126,7 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModBeforeUninit() {
+    T81StopTaskManagerQueue();
     if (g_isToolModProcessLauncher)
         T81CloseCniPages();
     StopCniSafetyWorker();
@@ -47736,8 +54138,13 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
+    T81JoinTaskManagerThreads();
     if (g_isToolModProcessLauncher)
         return;
+    if (t81ClockModule) {
+        FreeLibrary(t81ClockModule);
+        t81ClockModule = nullptr;
+    }
     // Worker and COM cleanup completed before Windhawk removed the hooks.
     ExitProcess(0);
 }

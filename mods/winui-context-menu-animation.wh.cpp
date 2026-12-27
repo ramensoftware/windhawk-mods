@@ -6,9 +6,9 @@
 // @description     Adds WinUI-style opening and closing animations to classic Win32 context menus and, optionally, ComboBox dropdowns in Windows 11
 // @description:pt  Adiciona animações de abertura e fechamento no estilo WinUI aos menus de contexto Win32 clássicos e, opcionalmente, às listas de ComboBox no Windows 11
 // @description:es  Agrega animaciones de apertura y cierre al estilo WinUI a los menús contextuales clásicos de Win32 y, opcionalmente, a las listas de ComboBox en Windows 11
-// @version         1.0.2
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.2.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         *
 // @compilerOptions -lgdi32 -lcomctl32 -ldwmapi -ldcomp -ld2d1
 // @license         MIT
@@ -105,8 +105,8 @@
 
 // ==WindhawkModReadme==
 /*
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20Menus.gif)
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20ComboBox.gif)
+![Preview](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20Menus.gif)
+![Preview](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/WinUI%20Context%20Menu%20Animation%201.0.2%20-%20ComboBox.gif)
 # WinUI Context Menu Animation
 
 ## English
@@ -174,6 +174,10 @@ excluded in the other mod show the Windows radius only once the animation ends.
 While the mod runs, it turns off the Windows menu animation for the current session,
 so that only this animation plays. Your own choices in Performance Options are
 kept: they are read when needed and restored when the mod is disabled.
+
+When updating from 1.0.1, which saved "menu animation off" to your profile,
+the first start turns menu animation back on in your profile once. If you had
+turned it off yourself, turn it off again in Performance Options.
 
 ### Credits
 
@@ -264,6 +268,10 @@ Enquanto o mod roda, ele desliga a animação de menus do Windows na sessão
 atual, para que só esta animação apareça. As suas escolhas nas Opções de
 desempenho são mantidas: elas são lidas quando necessário e restauradas quando o
 mod é desativado.
+
+Ao atualizar da 1.0.1, que gravava "animação de menus desligada" no seu perfil,
+a primeira execução religa a animação de menus no seu perfil uma vez. Se você
+mesmo a tinha desligado, desligue de novo nas Opções de desempenho.
 
 ### Créditos
 
@@ -356,6 +364,11 @@ Mientras el mod se ejecuta, desactiva la animación de menús de Windows en la
 sesión actual, para que solo se vea esta animación. Tus propias opciones de
 Opciones de rendimiento se conservan: se leen cuando hace falta y se restauran
 cuando se desactiva el mod.
+
+Al actualizar desde la 1.0.1, que guardaba "animación de menús desactivada" en
+tu perfil, el primer inicio vuelve a activar la animación de menús en tu perfil
+una vez. Si la habías desactivado tú, vuelve a desactivarla en Opciones de
+rendimiento.
 
 ### Créditos
 
