@@ -8,6 +8,8 @@
 // @license         MIT
 // @include         explorer.exe
 // @include         StartMenuExperienceHost.exe
+// @include         ShellExperienceHost.exe
+// @include         ShellHost.exe
 // @architecture    x86-64
 // @compilerOptions -ld2d1 -ldwmapi -lgdi32 -lgdiplus -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -lshlwapi -luser32 -lwinmm
 // ==/WindhawkMod==
@@ -27,6 +29,7 @@ Brings GNOME Shell's clean layout and Activities overview to Windows 11 (26H2 / 
 ## Features
 
 - **Top bar:** Black small top bar with an Activities virtual desktop indicator, active window label, single-line GNOME clock (`Centered` or `Left`), and native system tray.
+- **Notification Center:** Opens top-center right below the top bar (`Win+N` or clicking the clock).
 - **Dash-to-Dock:** Floating intellihide dock with pinned and running apps, running indicator dots, GTK-style context menu (`New window`, `Pin`/`Unpin`, `Close`, `End task`), and configurable Show Apps button (`Right`, `Left`, or `Off`).
 - **Bottom Start menu:** Clicking Show Apps or pressing `Win` opens the native Windows 11 Start menu centered above the dock.
 - **Activities overview (optional):** Click the Activities pill or press `Win+Tab` for live window previews, peeking desktops, workspace strip, drag-and-drop between desktops, arrow-key navigation, and `Enter`/`Esc` to dismiss. Turn off to keep native Task View.
@@ -152,6 +155,7 @@ using namespace winrt::Windows::UI::Xaml;
 enum class ProcessTarget {
     Explorer,
     StartMenuExperienceHost,
+    FlyoutHost,
 };
 
 enum class StartButtonPos {
@@ -196,11 +200,16 @@ float GetMonitorDpiScale(HMONITOR mon) {
     return 1.0f;
 }
 
+std::atomic<HWND> g_cachedTaskbarWnd{nullptr};
+
 HWND FindCurrentProcessTaskbarWnd() {
+    HWND cached = g_cachedTaskbarWnd.load(std::memory_order_relaxed);
+    if (cached && IsWindow(cached)) {
+        return cached;
+    }
     struct EnumParam {
         HWND hwnd;
     } param{nullptr};
-    DWORD selfPid = GetCurrentProcessId();
     EnumWindows(
         [](HWND hwnd, LPARAM lParam) -> BOOL {
             DWORD winPid = 0;
@@ -214,7 +223,7 @@ HWND FindCurrentProcessTaskbarWnd() {
             return TRUE;
         },
         reinterpret_cast<LPARAM>(&param));
-    (void)selfPid;
+    g_cachedTaskbarWnd.store(param.hwnd, std::memory_order_relaxed);
     return param.hwnd;
 }
 
@@ -634,16 +643,21 @@ LONG WINAPI RegGetValueW_Hook(HKEY hkey,
     DWORD cbData = pcbData ? *pcbData : 0;
     LONG ret = RegGetValueW_Original(hkey, lpSubKey, lpValue, dwFlags, pdwType, pvData, pcbData);
 
-    if (g_unloading || !g_isShellProcess.load(std::memory_order_relaxed) ||
-        hkey != HKEY_CURRENT_USER || !lpSubKey || _wcsicmp(lpSubKey, kAdvancedKey) != 0 ||
-        !lpValue || !(dwFlags & RRF_RT_REG_DWORD) || !pvData || cbData < sizeof(DWORD)) {
+    if (g_unloading || hkey != HKEY_CURRENT_USER || !lpSubKey ||
+        _wcsicmp(lpSubKey, kAdvancedKey) != 0 || !lpValue || !(dwFlags & RRF_RT_REG_DWORD) ||
+        !pvData || cbData < sizeof(DWORD)) {
+        return ret;
+    }
+
+    bool isFlyoutHost = (g_target == ProcessTarget::FlyoutHost);
+    if (!isFlyoutHost && !g_isShellProcess.load(std::memory_order_relaxed)) {
         return ret;
     }
 
     DWORD overrideVal = 0;
     if (_wcsicmp(lpValue, L"TaskbarLocation") == 0) {
         overrideVal = ABE_TOP;
-    } else if (_wcsicmp(lpValue, L"TaskbarSize") == 0) {
+    } else if (!isFlyoutHost && _wcsicmp(lpValue, L"TaskbarSize") == 0) {
         overrideVal = 1;  // Small taskbar size on Windows 11 26H2
     } else {
         return ret;
@@ -1765,10 +1779,44 @@ void TryHookSmallTaskbarSizeModules(bool applyNow = true) {
     }
 }
 
+using LoadLibraryExW_t = decltype(&LoadLibraryExW);
+LoadLibraryExW_t LoadLibraryExW_Original = nullptr;
+std::mutex g_sizeHooksMutex;
+
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
+    HMODULE mod = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
+    if (mod && !g_unloading && g_target == ProcessTarget::Explorer && lpLibFileName &&
+        (!g_taskbarViewHooked || !g_systemTrayHooked)) {
+        PCWSTR base = PathFindFileNameW(lpLibFileName);
+        if (base && (_wcsicmp(base, L"Taskbar.View.dll") == 0 ||
+                     _wcsicmp(base, L"SystemTray.dll") == 0)) {
+            std::lock_guard<std::mutex> lock(g_sizeHooksMutex);
+            TryHookSmallTaskbarSizeModules(true);
+        }
+    }
+    return mod;
+}
+
+void HookLoadLibraryExWForSizeModules() {
+    if (LoadLibraryExW_Original) {
+        return;
+    }
+    if (HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll")) {
+        auto pFn =
+            reinterpret_cast<LoadLibraryExW_t>(GetProcAddress(kernelBase, "LoadLibraryExW"));
+        if (pFn) {
+            WindhawkUtils::SetFunctionHook(pFn, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
+        }
+    }
+}
+
 void ApplyNativeTopAndSmallSettings() {
     if (HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd()) {
         g_isShellProcess.store(true, std::memory_order_relaxed);
-        TryHookSmallTaskbarSizeModules();
+        {
+            std::lock_guard<std::mutex> lock(g_sizeHooksMutex);
+            TryHookSmallTaskbarSizeModules(true);
+        }
         SendMessageW(hTaskbarWnd, 0x5CA, 6, ABE_TOP);
         SendMessageW(hTaskbarWnd, WM_SETTINGCHANGE, 0,
                      reinterpret_cast<LPARAM>(L"TraySettings"));
@@ -2239,20 +2287,6 @@ void CollectAndTrackNativeBgStrokes(DependencyObject const& root) {
     }
 }
 
-void RemoveLegacyCustomBottomBorders(Controls::Grid const& rootGrid) {
-    if (!rootGrid) {
-        return;
-    }
-    auto children = rootGrid.Children();
-    for (int i = static_cast<int>(children.Size()) - 1; i >= 0; i--) {
-        if (auto fe = children.GetAt(static_cast<uint32_t>(i)).try_as<FrameworkElement>()) {
-            if (fe.Name() == L"GnomeTopBarBottomBorder") {
-                children.RemoveAt(static_cast<uint32_t>(i));
-            }
-        }
-    }
-}
-
 void ApplyBlurFadeOnUiThread(void*) {
     if (g_unloading) {
         return;
@@ -2267,11 +2301,6 @@ void ApplyBlurFadeOnUiThread(void*) {
     double fillOp = blurMode ? 0.0 : static_cast<double>(bgVis);
     double strokeOp = static_cast<double>(bgVis);
 
-    if (HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd()) {
-        if (XamlRoot xr = GetTaskbarXamlRoot(hTaskbarWnd)) {
-            CollectAndTrackNativeBgStrokes(xr.Content());
-        }
-    }
     ApplyNativeBgStrokeState(overviewOpen, strokeOp);
 
     if (blurMode) {
@@ -2394,13 +2423,9 @@ void ApplyTopBarOnUiThread(void*) {
             g_lastFillBlurMode = blurMode;
         }
 
-        if (auto p = rootContent.try_as<Controls::Grid>()) {
-            RemoveLegacyCustomBottomBorders(p);
-        }
         Controls::Grid rootGrid{nullptr};
         if (auto rg = FindChildByName(taskbarFrame, L"RootGrid")) {
             rootGrid = rg.try_as<Controls::Grid>();
-            RemoveLegacyCustomBottomBorders(rootGrid);
             if (auto bg = FindChildByClass(rg, L"Taskbar.TaskbarBackground")) {
                 if (auto bgFill = FindChildByName(bg, L"BackgroundFill")) {
                     if (auto shape = bgFill.try_as<Shapes::Shape>()) {
@@ -2577,6 +2602,38 @@ void RestoreTopBarOnUiThread(void*) {
         g_alignedTextBlocks.clear();
     } catch (...) {
         Wh_Log(L"[TopBar] RestoreTopBar error: %08X", winrt::to_hresult());
+    }
+}
+
+void UpdateLabelTextOnlyOnUiThread(void*) {
+    if (g_unloading) {
+        return;
+    }
+    bool showLabel = false;
+    {
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        showLabel = g_settings.showActiveWindowLabel;
+    }
+    if (!showLabel) {
+        return;
+    }
+    if (auto label = g_activeWindowLabel.get()) {
+        std::wstring title = GetActiveWindowDisplayTitle();
+        if (title != g_lastActiveLabelText || label.Text() != title) {
+            label.Text(title);
+            g_lastActiveLabelText = std::move(title);
+        }
+    }
+}
+
+void UpdateLabelTextOnly() {
+    if (g_unloading || !g_taskbarDllResolved ||
+        !g_isShellProcess.load(std::memory_order_relaxed)) {
+        return;
+    }
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (hTaskbarWnd && GetPropW(hTaskbarWnd, L"TaskbandHWND")) {
+        RunFromWindowThread(hTaskbarWnd, UpdateLabelTextOnlyOnUiThread, nullptr);
     }
 }
 
@@ -3160,6 +3217,8 @@ std::vector<DockItem> g_cachedPins;
 HANDLE g_pinDirNotify = INVALID_HANDLE_VALUE;
 bool g_pinsDirty = true;
 std::atomic<bool> g_dockRefreshPending{false};
+std::atomic<bool> g_occlusionRefreshPending{false};
+std::atomic<bool> g_labelRefreshPending{false};
 std::atomic<bool> g_topBarRefreshPending{false};
 HWND g_lastTopBarFg = nullptr;
 int g_lastTopBarVdCount = -1;
@@ -3324,7 +3383,18 @@ void RefreshDockItemsAndOcclusion() {
             WCHAR title[256]{};
             InternalGetWindowText(hwnd, title, ARRAYSIZE(title));
             newItem.title = title;
-            newItem.icon = ExtractWindowIcon(hwnd, exePath);
+            // Reuse existing icon for running apps instead of re-extracting 256px SHIL_JUMBO on every scan.
+            HICON reusedIcon = nullptr;
+            {
+                std::lock_guard<std::mutex> lock(g_itemsMutex);
+                for (const auto& prev : g_items) {
+                    if (!prev.isStartButton && !prev.isPinned && prev.id == key && prev.icon) {
+                        reusedIcon = CopyIcon(prev.icon);
+                        break;
+                    }
+                }
+            }
+            newItem.icon = reusedIcon ? reusedIcon : ExtractWindowIcon(hwnd, exePath);
             st->items->push_back(std::move(newItem));
             matched = &st->items->back();
         }
@@ -7085,6 +7155,40 @@ void StopKeyboardHookThread() {
     g_kbThreadId = 0;
 }
 
+void RefreshOcclusionOnly() {
+    HMONITOR mon = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfoW(mon, &mi);
+    int estimatedH = g_tileSize + g_padding * 2;
+    struct OccState {
+        RECT checkRect;
+        bool occluded;
+    } st{{mi.rcMonitor.left, mi.rcMonitor.bottom - g_bottomGap - estimatedH, mi.rcMonitor.right,
+          mi.rcMonitor.bottom},
+         false};
+    EnumWindows(
+        [](HWND hwnd, LPARAM lp) -> BOOL {
+            if (!IsTaskbarAppWindow(hwnd) || IsIconic(hwnd)) {
+                return TRUE;
+            }
+            auto* s = reinterpret_cast<OccState*>(lp);
+            RECT wr{};
+            if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &wr,
+                                                sizeof(wr))) ||
+                GetWindowRect(hwnd, &wr)) {
+                RECT inter{};
+                if (IntersectRect(&inter, &wr, &s->checkRect)) {
+                    s->occluded = true;
+                    return FALSE;
+                }
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&st));
+    g_occludedByWindow = st.occluded;
+}
+
 LRESULT CALLBACK DockWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case kMsgToggleOverview:
@@ -7186,11 +7290,17 @@ LRESULT CALLBACK DockWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                     g_lastTopBarVdCount = vdCountNow;
                     g_lastTopBarVdActive = vdActiveNow;
                     g_lastTopBarVerifyMs = now;
+                    g_labelRefreshPending.store(false, std::memory_order_relaxed);
                     TopBar::EnsureApplied();
+                } else if (g_labelRefreshPending.exchange(false, std::memory_order_relaxed)) {
+                    TopBar::UpdateLabelTextOnly();
                 }
                 if (needScan) {
                     g_lastScanMs = now;
+                    g_occlusionRefreshPending.store(false, std::memory_order_relaxed);
                     RefreshDockItemsAndOcclusion();
+                } else if (g_occlusionRefreshPending.exchange(false, std::memory_order_relaxed)) {
+                    RefreshOcclusionOnly();
                 }
 
                 POINT pt{};
@@ -7299,20 +7409,40 @@ LRESULT CALLBACK DockWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 
 void CALLBACK DockWinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
                                  LONG idChild, DWORD, DWORD) {
-    if (g_unloading || !hwnd || hwnd == g_hwnd || idObject != OBJID_WINDOW ||
-        idChild != CHILDID_SELF) {
+    if (g_unloading || !hwnd || idObject != OBJID_WINDOW || idChild != CHILDID_SELF) {
         return;
     }
-    // Ignore transient tool/OSD overlays (WS_EX_TOOLWINDOW + WS_EX_NOACTIVATE) so they never
-    // trigger needless dock refreshes while appearing/animating above the dock.
+    // Filter out non-top-level child controls and our own mod windows.
+    if (GetAncestor(hwnd, GA_ROOT) != hwnd || hwnd == g_hwnd ||
+        hwnd == ActivitiesOverview::g_ov.backdropHwnd ||
+        hwnd == ActivitiesOverview::g_ov.chromeHwnd || hwnd == g_menu.hwnd) {
+        return;
+    }
+    // Ignore transient tool/OSD overlays (WS_EX_TOOLWINDOW + WS_EX_NOACTIVATE).
     LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     if ((ex & WS_EX_TOOLWINDOW) && (ex & WS_EX_NOACTIVATE)) {
         return;
     }
-    if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_OBJECT_NAMECHANGE) {
-        g_topBarRefreshPending.store(true, std::memory_order_relaxed);
+    if (event == EVENT_OBJECT_NAMECHANGE) {
+        if (hwnd == GetForegroundWindow()) {
+            g_labelRefreshPending.store(true, std::memory_order_relaxed);
+        }
+        return;
     }
-    g_dockRefreshPending.store(true, std::memory_order_relaxed);
+    if (event == EVENT_OBJECT_LOCATIONCHANGE) {
+        if (IsTaskbarAppWindow(hwnd)) {
+            g_occlusionRefreshPending.store(true, std::memory_order_relaxed);
+        }
+        return;
+    }
+    if (event == EVENT_SYSTEM_FOREGROUND) {
+        g_topBarRefreshPending.store(true, std::memory_order_relaxed);
+        g_dockRefreshPending.store(true, std::memory_order_relaxed);
+        return;
+    }
+    if (IsTaskbarAppWindow(hwnd) || event == EVENT_OBJECT_DESTROY) {
+        g_dockRefreshPending.store(true, std::memory_order_relaxed);
+    }
 }
 
 DWORD WINAPI DockThreadProc(void*) {
@@ -7327,12 +7457,14 @@ DWORD WINAPI DockThreadProc(void*) {
             pinFolder.c_str(), FALSE,
             FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE);
     }
+    // Do NOT pass WINEVENT_SKIPOWNPROCESS: File Explorer windows live inside shell explorer.exe!
+    // Our own mod windows are filtered out explicitly inside DockWinEventProc.
     g_winEventHookSys = SetWinEventHook(
         EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, nullptr, DockWinEventProc, 0, 0,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        WINEVENT_OUTOFCONTEXT);
     g_winEventHookObj = SetWinEventHook(
         EVENT_OBJECT_CREATE, EVENT_OBJECT_NAMECHANGE, nullptr, DockWinEventProc, 0, 0,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        WINEVENT_OUTOFCONTEXT);
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -7446,6 +7578,338 @@ void Stop() {
 }  // namespace BottomDock
 
 // ============================================================================
+// Notification Center Top-Center Positioner (runs in shell explorer.exe)
+// ============================================================================
+// Combines Shell Flyout Positions' DwmSetWindowAttribute/SetWindowPos approach
+// with Notification Center Follows Taskbar's SetWindowRgn visible-bounds math
+// so Win+N opens centered horizontally and anchored right below the top bar.
+
+namespace NotificationCenterPositioner {
+
+using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
+using SetWindowPos_t = decltype(&SetWindowPos);
+using SetWindowRgn_t = decltype(&SetWindowRgn);
+
+DwmSetWindowAttribute_t g_dwmSetWindowAttr_Original = nullptr;
+SetWindowPos_t g_setWindowPos_Original = nullptr;
+SetWindowRgn_t g_setWindowRgn_Original = nullptr;
+
+struct SavedPlacement {
+    HWND hwnd = nullptr;
+    DWORD pid = 0;
+    HMONITOR monitor = nullptr;
+    LONG originalX = 0;
+    LONG originalY = 0;
+    LONG appliedX = 0;
+    LONG appliedY = 0;
+};
+
+std::mutex g_mutex;
+SavedPlacement g_saved;
+std::atomic<HWND> g_pendingWnd{nullptr};
+std::atomic<HWND> g_trackedWnd{nullptr};
+thread_local bool t_adjusting = false;
+
+std::wstring GetThreadDesc(DWORD threadId) {
+    using GetThreadDescription_t = HRESULT(WINAPI*)(HANDLE, PWSTR*);
+    static auto pGetThreadDescription = reinterpret_cast<GetThreadDescription_t>(
+        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription"));
+    if (!pGetThreadDescription) {
+        return {};
+    }
+    HANDLE hThread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, threadId);
+    if (!hThread) {
+        return {};
+    }
+    std::wstring result;
+    PWSTR desc = nullptr;
+    if (SUCCEEDED(pGetThreadDescription(hThread, &desc)) && desc) {
+        result = desc;
+        LocalFree(desc);
+    }
+    CloseHandle(hThread);
+    return result;
+}
+
+bool IsNotificationCenterWindow(HWND hwnd) {
+    if (!hwnd) {
+        return false;
+    }
+    WCHAR cls[64]{};
+    if (!GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) ||
+        wcscmp(cls, L"Windows.UI.Core.CoreWindow") != 0) {
+        return false;
+    }
+    DWORD pid = 0;
+    DWORD tid = GetWindowThreadProcessId(hwnd, &pid);
+    if (!tid || !pid) {
+        return false;
+    }
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hProc) {
+        return false;
+    }
+    WCHAR path[MAX_PATH]{};
+    DWORD len = ARRAYSIZE(path);
+    BOOL ok = QueryFullProcessImageNameW(hProc, 0, path, &len);
+    CloseHandle(hProc);
+    if (!ok) {
+        return false;
+    }
+    PCWSTR name = wcsrchr(path, L'\\');
+    if (!name || _wcsicmp(name + 1, L"ShellExperienceHost.exe") != 0) {
+        return false;
+    }
+    return GetThreadDesc(tid) == L"ActionCenter";
+}
+
+bool ComputeTopCenter(HWND hwnd,
+                      int outerX,
+                      int outerY,
+                      int outerW,
+                      int outerH,
+                      const RECT* visibleRgn,
+                      LONG* outX,
+                      LONG* outY,
+                      HMONITOR* outMonitor) {
+    if (outerW <= 1 || outerH <= 1) {
+        return false;
+    }
+    RECT screenRect{outerX, outerY, outerX + outerW, outerY + outerH};
+    bool hasValidRgn = visibleRgn && (visibleRgn->right - visibleRgn->left > 1) &&
+                       (visibleRgn->bottom - visibleRgn->top > 1);
+    if (hasValidRgn) {
+        screenRect = *visibleRgn;
+        OffsetRect(&screenRect, outerX, outerY);
+    }
+    HMONITOR mon = MonitorFromRect(&screenRect, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (!GetMonitorInfoW(mon, &mi)) {
+        return false;
+    }
+    UINT dpi = GetDpiForWindow(hwnd);
+    LONG verticalGap = MulDiv(12, dpi ? dpi : 96, 96);
+    LONG topEdge = mi.rcWork.top > mi.rcMonitor.top ? mi.rcWork.top : mi.rcMonitor.top;
+    LONG workW = mi.rcWork.right - mi.rcWork.left;
+
+    if (hasValidRgn) {
+        LONG visW = visibleRgn->right - visibleRgn->left;
+        *outX = mi.rcWork.left + (workW - visW) / 2 - visibleRgn->left;
+        *outY = topEdge + verticalGap - visibleRgn->top;
+    } else {
+        *outX = mi.rcWork.left + (workW - outerW) / 2;
+        *outY = topEdge + verticalGap;
+    }
+    *outMonitor = mon;
+    return true;
+}
+
+bool TryGetWindowRgnBox(HWND hwnd, RECT* outVisible) {
+    HRGN rgn = CreateRectRgn(0, 0, 0, 0);
+    if (!rgn) {
+        return false;
+    }
+    int kind = GetWindowRgn(hwnd, rgn);
+    bool valid = false;
+    if (kind != ERROR && kind != NULLREGION) {
+        int boxKind = GetRgnBox(rgn, outVisible);
+        valid = (boxKind != ERROR && boxKind != NULLREGION) &&
+                (outVisible->right - outVisible->left > 1) &&
+                (outVisible->bottom - outVisible->top > 1);
+    }
+    DeleteObject(rgn);
+    return valid;
+}
+
+void RecordPlacement(HWND hwnd,
+                     HMONITOR mon,
+                     LONG curX,
+                     LONG curY,
+                     LONG targetX,
+                     LONG targetY) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    bool sameSession = (g_saved.hwnd == hwnd && g_saved.pid == pid && g_saved.monitor == mon);
+    if (!sameSession) {
+        g_saved.hwnd = hwnd;
+        g_saved.pid = pid;
+        g_saved.monitor = mon;
+        g_saved.originalX = curX;
+        g_saved.originalY = curY;
+    } else {
+        if (curX != g_saved.appliedX) {
+            g_saved.originalX = curX;
+        }
+        if (curY != g_saved.appliedY) {
+            g_saved.originalY = curY;
+        }
+    }
+    g_saved.appliedX = targetX;
+    g_saved.appliedY = targetY;
+    g_trackedWnd.store(hwnd, std::memory_order_relaxed);
+}
+
+void AdjustWindow(HWND hwnd, const RECT* visibleRgn) {
+    RECT outer{};
+    if (!GetWindowRect(hwnd, &outer)) {
+        return;
+    }
+    LONG targetX = 0;
+    LONG targetY = 0;
+    HMONITOR mon = nullptr;
+    if (!ComputeTopCenter(hwnd, outer.left, outer.top, outer.right - outer.left,
+                          outer.bottom - outer.top, visibleRgn, &targetX, &targetY, &mon)) {
+        return;
+    }
+    if (outer.left == targetX && outer.top == targetY) {
+        return;
+    }
+    RecordPlacement(hwnd, mon, outer.left, outer.top, targetX, targetY);
+    t_adjusting = true;
+    BOOL moved = g_setWindowPos_Original
+                     ? g_setWindowPos_Original(hwnd, nullptr, targetX, targetY, 0, 0,
+                                               SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+                     : SetWindowPos(hwnd, nullptr, targetX, targetY, 0, 0,
+                                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    t_adjusting = false;
+    if (moved) {
+        Wh_Log(L"Notification Center -> (%ld,%ld) from (%ld,%ld)", targetX, targetY, outer.left,
+               outer.top);
+    } else {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_saved.hwnd == hwnd) {
+            g_saved = {};
+            g_trackedWnd.store(nullptr, std::memory_order_relaxed);
+        }
+    }
+}
+
+void Restore() {
+    SavedPlacement saved;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        saved = g_saved;
+        g_saved = {};
+    }
+    g_pendingWnd.store(nullptr, std::memory_order_relaxed);
+    g_trackedWnd.store(nullptr, std::memory_order_relaxed);
+
+    if (!saved.hwnd || !IsWindow(saved.hwnd)) {
+        return;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(saved.hwnd, &pid);
+    RECT rect{};
+    if (pid == saved.pid && GetWindowRect(saved.hwnd, &rect) &&
+        MonitorFromWindow(saved.hwnd, MONITOR_DEFAULTTONEAREST) == saved.monitor &&
+        (rect.left == saved.appliedX || rect.top == saved.appliedY)) {
+        LONG x = rect.left == saved.appliedX ? saved.originalX : rect.left;
+        LONG y = rect.top == saved.appliedY ? saved.originalY : rect.top;
+        t_adjusting = true;
+        if (g_setWindowPos_Original) {
+            g_setWindowPos_Original(saved.hwnd, nullptr, x, y, 0, 0,
+                                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        } else {
+            SetWindowPos(saved.hwnd, nullptr, x, y, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        t_adjusting = false;
+    }
+}
+
+BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
+                              HWND hWndInsertAfter,
+                              int X,
+                              int Y,
+                              int cx,
+                              int cy,
+                              UINT uFlags) {
+    if (!g_unloading && !t_adjusting && TopBar::g_isShellProcess.load(std::memory_order_relaxed) &&
+        hWnd &&
+        (hWnd == g_pendingWnd.load(std::memory_order_relaxed) ||
+         hWnd == g_trackedWnd.load(std::memory_order_relaxed)) &&
+        ((uFlags & (SWP_NOSIZE | SWP_NOMOVE)) != (SWP_NOSIZE | SWP_NOMOVE))) {
+        RECT rc{};
+        bool haveRc = GetWindowRect(hWnd, &rc) != FALSE;
+        int effX = (uFlags & SWP_NOMOVE) ? (haveRc ? rc.left : X) : X;
+        int effY = (uFlags & SWP_NOMOVE) ? (haveRc ? rc.top : Y) : Y;
+        int effW = ((uFlags & SWP_NOSIZE) && cx <= 0) ? (haveRc ? rc.right - rc.left : 0) : cx;
+        int effH = ((uFlags & SWP_NOSIZE) && cy <= 0) ? (haveRc ? rc.bottom - rc.top : 0) : cy;
+
+        if (effW > 1 && effH > 1 && IsNotificationCenterWindow(hWnd)) {
+            g_pendingWnd.store(nullptr, std::memory_order_relaxed);
+            RECT vis{};
+            const RECT* visPtr = TryGetWindowRgnBox(hWnd, &vis) ? &vis : nullptr;
+            LONG targetX = 0;
+            LONG targetY = 0;
+            HMONITOR mon = nullptr;
+            if (ComputeTopCenter(hWnd, effX, effY, effW, effH, visPtr, &targetX, &targetY,
+                                 &mon)) {
+                RecordPlacement(hWnd, mon, effX, effY, targetX, targetY);
+                uFlags &= ~SWP_NOMOVE;
+                X = targetX;
+                Y = targetY;
+            }
+        }
+    }
+    return g_setWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+}
+
+int WINAPI SetWindowRgn_Hook(HWND hWnd, HRGN hRgn, BOOL bRedraw) {
+    // Inspect before calling original: on success Windows owns the region handle.
+    if (!g_unloading && !t_adjusting && TopBar::g_isShellProcess.load(std::memory_order_relaxed) &&
+        hRgn && IsNotificationCenterWindow(hWnd)) {
+        RECT visible{};
+        int kind = GetRgnBox(hRgn, &visible);
+        if (kind != ERROR && kind != NULLREGION && (visible.right - visible.left > 1) &&
+            (visible.bottom - visible.top > 1)) {
+            AdjustWindow(hWnd, &visible);
+        }
+    }
+    return g_setWindowRgn_Original(hWnd, hRgn, bRedraw);
+}
+
+HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd,
+                                          DWORD dwAttribute,
+                                          LPCVOID pvAttribute,
+                                          DWORD cbAttribute) {
+    if (!g_unloading && !t_adjusting && TopBar::g_isShellProcess.load(std::memory_order_relaxed) &&
+        dwAttribute == DWMWA_CLOAK && pvAttribute && cbAttribute == sizeof(BOOL) &&
+        !*static_cast<const BOOL*>(pvAttribute) && IsNotificationCenterWindow(hwnd)) {
+        RECT outer{};
+        if (GetWindowRect(hwnd, &outer)) {
+            if (outer.right - outer.left <= 1 || outer.bottom - outer.top <= 1) {
+                g_pendingWnd.store(hwnd, std::memory_order_relaxed);
+            } else {
+                g_pendingWnd.store(nullptr, std::memory_order_relaxed);
+                RECT vis{};
+                const RECT* visPtr = TryGetWindowRgnBox(hwnd, &vis) ? &vis : nullptr;
+                AdjustWindow(hwnd, visPtr);
+            }
+        }
+    }
+    return g_dwmSetWindowAttr_Original(hwnd, dwAttribute, pvAttribute, cbAttribute);
+}
+
+void InstallHooks() {
+    if (HMODULE dwmapi =
+            LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+        auto pDwmSet = reinterpret_cast<DwmSetWindowAttribute_t>(
+            GetProcAddress(dwmapi, "DwmSetWindowAttribute"));
+        if (pDwmSet) {
+            WindhawkUtils::SetFunctionHook(pDwmSet, DwmSetWindowAttribute_Hook,
+                                           &g_dwmSetWindowAttr_Original);
+        }
+    }
+    WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook, &g_setWindowPos_Original);
+    WindhawkUtils::SetFunctionHook(SetWindowRgn, SetWindowRgn_Hook, &g_setWindowRgn_Original);
+}
+
+}  // namespace NotificationCenterPositioner
+
+// ============================================================================
 // Windhawk Entry Points
 // ============================================================================
 
@@ -7474,12 +7938,20 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
                                  HMENU hMenu,
                                  HINSTANCE hInstance,
                                  LPVOID lpParam) {
+    bool isShellTrayClass = lpClassName && !IS_INTRESOURCE(lpClassName) &&
+                            _wcsicmp(lpClassName, L"Shell_TrayWnd") == 0;
+    // Set shell flag BEFORE creating Shell_TrayWnd so initial TaskbarLocation/TaskbarSize reads
+    // already see our in-memory overrides on boot / Explorer restart.
+    if (isShellTrayClass && !g_unloading) {
+        TopBar::g_isShellProcess.store(true, std::memory_order_relaxed);
+    }
     HWND hwnd = CreateWindowExW_Original(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y,
                                          nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam);
-    if (hwnd && !g_unloading && !g_shellStarted.load(std::memory_order_relaxed) && lpClassName &&
-        !IS_INTRESOURCE(lpClassName) && _wcsicmp(lpClassName, L"Shell_TrayWnd") == 0) {
-        TopBar::g_isShellProcess.store(true, std::memory_order_relaxed);
-        TryStartShellComponents();
+    if (hwnd && isShellTrayClass && !g_unloading) {
+        g_cachedTaskbarWnd.store(hwnd, std::memory_order_relaxed);
+        if (!g_shellStarted.load(std::memory_order_relaxed)) {
+            TryStartShellComponents();
+        }
     }
     return hwnd;
 }
@@ -7506,10 +7978,19 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
 
+    if (_wcsicmp(exeName, L"ShellExperienceHost.exe") == 0 ||
+        _wcsicmp(exeName, L"ShellHost.exe") == 0) {
+        g_target = ProcessTarget::FlyoutHost;
+        TopBar::HookRegGetValueW();
+        return TRUE;
+    }
+
     g_target = ProcessTarget::Explorer;
     TopBar::ResolveTaskbarDllSymbols();
     TopBar::TryHookSmallTaskbarSizeModules(false);
+    TopBar::HookLoadLibraryExWForSizeModules();
     TopBar::HookRegGetValueW();
+    NotificationCenterPositioner::InstallHooks();
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                    &CreateWindowExW_Original);
     if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
@@ -7530,7 +8011,7 @@ void Wh_ModAfterInit() {
             RunFromWindowThread(
                 hCore, [](void*) { StartMenuPositioner::InitUI(); }, nullptr);
         }
-    } else {
+    } else if (g_target == ProcessTarget::Explorer) {
         // Only run TopBar + BottomDock + WH_KEYBOARD_LL in the shell explorer.exe that owns
         // Shell_TrayWnd (never in separate-process folder windows or explorer.exe <path>!).
         // If Shell_TrayWnd doesn't exist yet at boot, CreateWindowExW_Hook triggers startup.
@@ -7545,10 +8026,16 @@ void Wh_ModBeforeUninit() {
     if (g_target == ProcessTarget::StartMenuExperienceHost) {
         if (HWND hCore = StartMenuPositioner::GetCoreWnd()) {
             RunFromWindowThread(
-                hCore, [](void*) { StartMenuPositioner::ApplyBottomPosition(); }, nullptr);
+                hCore,
+                [](void*) {
+                    StartMenuPositioner::ApplyBottomPosition();
+                    StartMenuPositioner::UnregisterCallbacksOnUiThread();
+                },
+                nullptr);
         }
-    } else {
+    } else if (g_target == ProcessTarget::Explorer) {
         BottomDock::Stop();
+        NotificationCenterPositioner::Restore();
         if (HWND hTray = FindCurrentProcessTaskbarWnd()) {
             RunFromWindowThread(hTray, TopBar::RestoreTopBarOnUiThread, nullptr);
         }
