@@ -1018,7 +1018,7 @@ static bool IsWindhawkProcess() {
     return slash && !_wcsicmp(slash + 1, L"windhawk.exe");
 }
 
-static BOOL WhTool_ModInit() {
+BOOL WhTool_ModInit() {
     g_isTool = true;
     return Start(ExternalThread);
 }
