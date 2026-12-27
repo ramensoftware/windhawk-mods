@@ -32,6 +32,7 @@ A smooth, WinUI-inspired page transition system for the File Explorer content ar
 - Context-aware page transitions (back, forward, entrance)
 - Optional fade: GPU-accelerated DirectComposition overlay, compatible with Mica and Acrylic
 - Optional staggered item reveal with the WinUI AddDelete curves
+- Expanding and collapsing groups uses the Windows theme duration and easing instead of Explorer's linear motion
 - Per-window first open delay (optional)
 - Navigation delay to hide the "Working on it..." message
 - Zero flicker / no black flashes
@@ -76,6 +77,7 @@ Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador d
 - Transicoes de pagina contextuais (voltar, avancar, entrada)
 - Fade opcional: overlay DirectComposition acelerado por GPU, compativel com Mica e Acrilico
 - Revelacao escalonada opcional dos itens com as curvas AddDelete do WinUI
+- Abrir e fechar grupos usa a duracao e a curva do tema do Windows no lugar do movimento linear do Explorer
 - Delay opcional na primeira abertura
 - Delay de navegacao para esconder o "Trabalhando nisso..."
 - Sem flicker / sem flashes pretos
@@ -121,6 +123,7 @@ Una animacion suave de transicion de pagina inspirada en WinUI para el Explorado
 - Transiciones de pagina contextuales (atras, adelante, entrada)
 - Fundido opcional: overlay DirectComposition acelerado por GPU, compatible con Mica y Acrilico
 - Aparicion escalonada opcional de elementos con las curvas AddDelete de WinUI
+- Expandir y contraer grupos usa la duracion y la curva del tema de Windows en lugar del movimiento lineal del Explorador
 - Retraso opcional en la primera apertura
 - Retraso de navegacion para ocultar el texto de carga
 - Sin parpadeo / sin destellos negros
@@ -184,9 +187,9 @@ resuelto en builds recientes del canal Insider/Beta.
   $name: Motion animations
   $name:pt: Animacoes de movimento
   $name:es: Animaciones de movimiento
-  $description: "Moves the DirectUI folder content and its items through DirectUI's native composition, using symbols from dui70.dll, duser.dll and explorerframe.dll. If symbol errors appear after a Windows update, turn this off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when it is enabled. Home, Gallery and other WinUI pages are not affected. Required by the staggered item reveal."
-  $description:pt: "Move o conteudo das pastas DirectUI e seus itens pela composicao nativa da DirectUI, usando simbolos do dui70.dll, duser.dll e explorerframe.dll. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado. Inicio, Galeria e outras paginas WinUI nao sao afetadas. Necessario para a revelacao escalonada dos itens."
-  $description:es: "Mueve el contenido de las carpetas DirectUI y sus elementos mediante la composicion nativa de DirectUI, usando simbolos de dui70.dll, duser.dll y explorerframe.dll. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado. Inicio, Galeria y otras paginas WinUI no se ven afectadas. Necesario para la aparicion escalonada de elementos."
+  $description: "Moves the DirectUI folder content and its items through DirectUI's native composition, using symbols from dui70.dll, duser.dll and explorerframe.dll. If symbol errors appear after a Windows update, turn this off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when it is enabled. Home, Gallery and other WinUI pages are not affected. Also gives expanding and collapsing groups the Windows theme duration and easing. Required by the staggered item reveal."
+  $description:pt: "Move o conteudo das pastas DirectUI e seus itens pela composicao nativa da DirectUI, usando simbolos do dui70.dll, duser.dll e explorerframe.dll. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado. Inicio, Galeria e outras paginas WinUI nao sao afetadas. Tambem da a abertura e ao fechamento de grupos a duracao e a curva do tema do Windows. Necessario para a revelacao escalonada dos itens."
+  $description:es: "Mueve el contenido de las carpetas DirectUI y sus elementos mediante la composicion nativa de DirectUI, usando simbolos de dui70.dll, duser.dll y explorerframe.dll. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado. Inicio, Galeria y otras paginas WinUI no se ven afectadas. Tambien da a la expansion y contraccion de grupos la duracion y la curva del tema de Windows. Necesario para la aparicion escalonada de elementos."
 
 - stagger: false
   $name: Staggered item reveal
@@ -276,6 +279,8 @@ resuelto en builds recientes del canal Insider/Beta.
 #include <shobjidl.h>
 #include <wrl/client.h>
 #include <commctrl.h>
+#include <uxtheme.h>
+#include <vsanimation.h>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -352,21 +357,138 @@ static void LoadSettings() {
 // Easing
 // -----------------------------------------------
 
+struct Spline { double x1, y1, x2, y2; };
 // WinUI ThemeTransitions.cpp: spline de entrada (0.1, 0.9), (0.2, 1).
+constexpr Spline kEntranceSpline{.1, .9, .2, 1.};
 // A coordenada X representa tempo; inverter a Bezier evita tratar u como t.
-static double WinUIEntranceEase(double t) {
+static double SplineEase(const Spline& s, double t) {
     if (t <= 0.0) return 0.0;
     if (t >= 1.0) return 1.0;
     double lo = 0.0, hi = 1.0;
     for (int i = 0; i < 24; ++i) {
         double u = (lo + hi) * 0.5;
         double v = 1.0 - u;
-        double x = 0.3 * v * v * u + 0.6 * v * u * u + u * u * u;
+        double x = 3.0 * s.x1 * v * v * u + 3.0 * s.x2 * v * u * u + u * u * u;
         if (x < t) lo = u; else hi = u;
     }
     double u = (lo + hi) * 0.5;
     double v = 1.0 - u;
-    return 2.7 * v * v * u + 3.0 * v * u * u + u * u * u;
+    return 3.0 * s.y1 * v * v * u + 3.0 * s.y2 * v * u * u + u * u * u;
+}
+static double WinUIEntranceEase(double t) { return SplineEase(kEntranceSpline, t); }
+
+// -----------------------------------------------
+// Animacoes do tema do Windows
+//
+// A classe "Animations" do tema e a fonte que o WinUI consulta para
+// AddDelete. Os valores abaixo valem ate a leitura e quando ela falha.
+// -----------------------------------------------
+
+struct ThemeMotion { int durationMs; float scale; Spline spline; };
+struct ThemeMotions { ThemeMotion add, remove, expand; };
+constexpr ThemeMotions kThemeFallback{
+    {333, .9f, {.1, .9, .2, 1.}},
+    {100, .9f, {.11, .5, .24, .96}},
+    {367, 1.f, {.1, .9, .2, 1.}},
+};
+// Escrito so pelo worker de preparo, antes de ser publicado no ponteiro.
+static ThemeMotions g_loadedMotions;
+static std::atomic<const ThemeMotions*> g_themeMotions{&kThemeFallback};
+static const ThemeMotions& CurrentThemeMotions() {
+    return *g_themeMotions.load(std::memory_order_acquire);
+}
+
+struct ThemeAnimationApi {
+    decltype(&OpenThemeData) open = nullptr;
+    decltype(&CloseThemeData) close = nullptr;
+    decltype(&GetThemeAnimationProperty) property = nullptr;
+    decltype(&GetThemeAnimationTransform) transform = nullptr;
+    decltype(&GetThemeTimingFunction) timing = nullptr;
+};
+
+static bool ReadThemeMotion(const ThemeAnimationApi& api, HTHEME animations, HTHEME timings,
+                            int story, int target, TA_TRANSFORM_TYPE type, ThemeMotion& out) {
+    DWORD count = 0, size = 0;
+    if (FAILED(api.property(animations, story, target, TAP_TRANSFORMCOUNT, &count, sizeof(count), &size)))
+        return false;
+    ThemeMotion motion{0, 1.f, {}};
+    DWORD startMs = 0, opacityStart = 0, opacityMs = 0;
+    bool found = false, opacity = false;
+    for (DWORD i = 0; i < count; ++i) {
+        alignas(8) BYTE data[128]{};
+        if (FAILED(api.transform(animations, story, target, i, nullptr, 0, &size)) && !size) return false;
+        if (size < sizeof(TA_TRANSFORM) || size > sizeof(data)) return false;
+        auto* transform = reinterpret_cast<TA_TRANSFORM*>(data);
+        if (FAILED(api.transform(animations, story, target, i, transform, size, &size))) return false;
+        if (transform->eTransformType == TATT_OPACITY) {
+            opacity = true;
+            opacityStart = transform->dwStartTime;
+            opacityMs = transform->dwDurationTime;
+            continue;
+        }
+        if (transform->eTransformType != type || size < sizeof(TA_TRANSFORM_2D)) continue;
+        found = true;
+        startMs = transform->dwStartTime;
+        motion.durationMs = int(std::min<DWORD>(transform->dwDurationTime, 10000));
+        if (type == TATT_SCALE_2D) {
+            // A entrada parte de rInitial; a saida termina em r.
+            auto* scale = reinterpret_cast<TA_TRANSFORM_2D*>(data);
+            bool initial = transform->eFlags & TATF_HASINITIALVALUES;
+            motion.scale = initial ? scale->rInitialX : scale->rX;
+            if (motion.scale != (initial ? scale->rInitialY : scale->rY)) return false;
+        }
+        alignas(8) BYTE curve[64]{};
+        DWORD id = transform->dwTimingFunctionId;
+        if (FAILED(api.timing(timings, id, nullptr, 0, &size)) && !size) return false;
+        if (size < sizeof(TA_CUBIC_BEZIER) || size > sizeof(curve)) return false;
+        auto* bezier = reinterpret_cast<TA_CUBIC_BEZIER*>(curve);
+        if (FAILED(api.timing(timings, id, reinterpret_cast<TA_TIMINGFUNCTION*>(curve), size, &size)) ||
+            bezier->header.eTimingFunctionType != TTFT_CUBIC_BEZIER) return false;
+        motion.spline = {bezier->rX0, bezier->rY0, bezier->rX1, bezier->rY1};
+    }
+    auto unit = [](double value) { return value >= 0. && value <= 1.; };
+    if (!found || motion.durationMs < 1 || motion.durationMs > 2000 ||
+        !(motion.scale >= .5f && motion.scale <= 1.f) ||
+        !unit(motion.spline.x1) || !unit(motion.spline.x2) ||
+        !unit(motion.spline.y1) || !unit(motion.spline.y2)) return false;
+    // O mod usa um so relogio para escala e opacidade do item.
+    if (type == TATT_SCALE_2D && (!opacity || opacityStart != startMs ||
+        opacityMs != DWORD(motion.durationMs))) return false;
+    out = motion;
+    return true;
+}
+
+// Uma vez por processo, no worker de preparo.
+static void LoadThemeMotions() {
+    HMODULE module = GetModuleHandleW(L"uxtheme.dll");
+    if (!module) return;
+    ThemeAnimationApi api;
+    auto resolve = [module](auto& function, const char* name) {
+        function = reinterpret_cast<std::remove_reference_t<decltype(function)>>(GetProcAddress(module, name));
+        return function != nullptr;
+    };
+    if (!resolve(api.open, "OpenThemeData") || !resolve(api.close, "CloseThemeData") ||
+        !resolve(api.property, "GetThemeAnimationProperty") ||
+        !resolve(api.transform, "GetThemeAnimationTransform") ||
+        !resolve(api.timing, "GetThemeTimingFunction")) return;
+    HTHEME animations = api.open(nullptr, L"Animations");
+    HTHEME timings = api.open(nullptr, L"TimingFunction");
+    ThemeMotions motions = kThemeFallback;
+    bool add = false, remove = false, expand = false;
+    if (animations && timings) {
+        add = ReadThemeMotion(api, animations, timings, TAS_ADDTOGRID, TA_ADDTOGRID_ADDED,
+            TATT_SCALE_2D, motions.add);
+        remove = ReadThemeMotion(api, animations, timings, TAS_DELETEFROMGRID, TA_DELETEFROMGRID_DELETED,
+            TATT_SCALE_2D, motions.remove);
+        expand = ReadThemeMotion(api, animations, timings, TAS_EXPAND, TA_EXPAND_AFFECTED,
+            TATT_TRANSLATE_2D, motions.expand);
+    }
+    if (timings) api.close(timings);
+    if (animations) api.close(animations);
+    g_loadedMotions = motions;
+    g_themeMotions.store(&g_loadedMotions, std::memory_order_release);
+    Wh_Log(L"[THEME] add=%d (%d ms) remove=%d (%d ms) expand=%d (%d ms)",
+        add, motions.add.durationMs, remove, motions.remove.durationMs, expand, motions.expand.durationMs);
 }
 
 // -----------------------------------------------
@@ -1672,15 +1794,14 @@ constexpr int kPreparationWaitMs = 250;
 // for list contexts (WinUI LayoutTransition_partial.cpp). ThemeGenerator
 // obtains these transforms from the Windows "Animations" theme. The extra
 // 300/600 ms collection-reflow choreography is not a folder page transition.
-constexpr float kAddScale = .90f;
 static int ThemeTime(int nativeMs, int totalMs) {
     return std::max(1, int((int64_t(nativeMs) * std::max(1, totalMs) + 225) / 450));
 }
 // Folder entrance already has a preparation hold. Keep the native curve,
 // shortening only AddToGrid's additional 166 ms delay to 80 ms.
 static int AddHoldDuration(int totalMs) { return ThemeTime(80, totalMs); }
-static int GrowDuration(int totalMs) { return ThemeTime(333, totalMs); }
-static int DeleteDuration(int totalMs) { return ThemeTime(100, totalMs); }
+static int GrowDuration(int totalMs) { return ThemeTime(CurrentThemeMotions().add.durationMs, totalMs); }
+static int DeleteDuration(int totalMs) { return ThemeTime(CurrentThemeMotions().remove.durationMs, totalMs); }
 struct Member {
     void* element = nullptr;
     HANDLE node = nullptr;
@@ -1712,7 +1833,8 @@ struct Group {
     ULONGLONG deadlineAt = 0;
     int growMs = 1, holdMs = 0, maxDelay = 0, stepMs = 20, count = 0, collectMs = 0;
     int scheduled = 0;
-    float fromScale = kAddScale;
+    float fromScale = kThemeFallback.add.scale;
+    Spline spline = kEntranceSpline;
     bool frameDriven = false;
     bool useComposition = false, compositionFailureLogged = false;
     bool pageMotion = false;
@@ -2219,27 +2341,29 @@ static bool DetachComposition(Member& member, bool destroying = false) {
     if (!okay) Wh_Log(L"[STAGGER] restauracao da composicao falhou; verifique device/contexto nativo");
     return okay;
 }
-static double EntranceSlope(double t) {
+static double SplineSlope(const Spline& spline, double t) {
     constexpr double delta = .0001;
     double lo = std::max(0., t - delta), hi = std::min(1., t + delta);
-    return (WinUIEntranceEase(hi) - WinUIEntranceEase(lo)) / (hi - lo);
+    return (SplineEase(spline, hi) - SplineEase(spline, lo)) / (hi - lo);
 }
 constexpr int kCompositionSegments = 32;
 struct CompositionCubic { float p, v, c2, c3; };
-static CompositionCubic CompositionSegment(int index, double seconds, float from) {
+static CompositionCubic CompositionSegment(int index, double seconds, float from,
+                                           const Spline& spline = kEntranceSpline) {
     double h = seconds / kCompositionSegments;
     double t0 = double(index) / kCompositionSegments, t1 = double(index + 1) / kCompositionSegments;
-    double p0 = from + (1. - from) * WinUIEntranceEase(t0);
-    double p1 = from + (1. - from) * WinUIEntranceEase(t1);
-    double v0 = (1. - from) * EntranceSlope(t0) / seconds;
-    double v1 = (1. - from) * EntranceSlope(t1) / seconds;
+    double p0 = from + (1. - from) * SplineEase(spline, t0);
+    double p1 = from + (1. - from) * SplineEase(spline, t1);
+    double v0 = (1. - from) * SplineSlope(spline, t0) / seconds;
+    double v1 = (1. - from) * SplineSlope(spline, t1) / seconds;
     return {(float)p0, (float)v0,
         (float)((3. * (p1 - p0) / h - 2. * v0 - v1) / h),
         (float)((2. * (p0 - p1) / h + v0 + v1) / (h * h))};
 }
-// Hermite por trechos aproxima a spline temporal WinUI, sem trocar a curva
+// Hermite por trechos aproxima a spline temporal do tema, sem trocar a curva
 // por uma ease-out diferente. Os coeficientes sao calculados so ao armar.
-static HRESULT BuildCompositionCurve(IDCompositionAnimation* curve, double delay, int growMs, float from) {
+static HRESULT BuildCompositionCurve(IDCompositionAnimation* curve, double delay, int growMs, float from,
+                                     const Spline& spline) {
     HRESULT hr = curve->Reset();
     if (FAILED(hr)) return hr;
     if (delay > 0.) {
@@ -2248,7 +2372,7 @@ static HRESULT BuildCompositionCurve(IDCompositionAnimation* curve, double delay
     }
     double seconds = growMs / 1000., h = seconds / kCompositionSegments;
     for (int i = 0; i < kCompositionSegments; ++i) {
-        auto c = CompositionSegment(i, seconds, from);
+        auto c = CompositionSegment(i, seconds, from, spline);
         hr = curve->AddCubic(delay + i * h, c.p, c.v, c.c2, c.c3);
         if (FAILED(hr)) return hr;
     }
@@ -2366,8 +2490,8 @@ static bool ApplyComposition(Member& member, Group& group, double now) {
     HRESULT hr;
     {
         std::lock_guard<std::mutex> lock(compositionMutex);
-        hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, group.fromScale);
-        // Native linear opacity shares the scale's adapted hold and 333 ms
+        hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, group.fromScale, group.spline);
+        // Native linear opacity shares the scale's adapted hold and
         // active interval, independently of Entrance's background crossfade.
         if (SUCCEEDED(hr)) hr = state->opacityCurve->Reset();
         if (SUCCEEDED(hr) && delay > 0.) hr = state->opacityCurve->AddCubic(0., 0.f, 0.f, 0.f, 0.f);
@@ -2435,7 +2559,7 @@ static void Restore(Member& member) {
     member.repaintPending = false;
     member.node = nullptr;
 }
-static bool Apply(Member& member, double now, int growMs, float fromScale) {
+static bool Apply(Member& member, double now, int growMs, float fromScale, const Spline& spline) {
     void* element = member.element;
     if (!element || member.done) return false;
     if (inPaint) { member.repaintPending = true; return false; }
@@ -2500,7 +2624,7 @@ static bool Apply(Member& member, double now, int growMs, float fromScale) {
     }
     float scale;
     {
-        scale = fromScale + (1.f - fromScale) * (float)WinUIEntranceEase(t);
+        scale = fromScale + (1.f - fromScale) * (float)SplineEase(spline, t);
     }
     if (Near(scale, member.last)) return false;
     float previous = member.last;
@@ -2713,12 +2837,12 @@ static bool Accelerate(HWND view) {
             // A curva atual ja termina antes da curta: mante-la.
             if (start + group.growMs >= state->curveStart + previous) continue;
             double t = std::clamp((now - double(state->curveStart)) / previous, 0., 1.);
-            float scale = group.fromScale + (1.f - group.fromScale) * float(WinUIEntranceEase(t));
+            float scale = group.fromScale + (1.f - group.fromScale) * float(SplineEase(group.spline, t));
             float opacity = float(t);
             HRESULT hr;
             {
                 std::lock_guard<std::mutex> lock(compositionMutex);
-                hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, scale);
+                hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, scale, group.spline);
                 if (SUCCEEDED(hr)) hr = state->opacityCurve->Reset();
                 if (SUCCEEDED(hr) && delay > 0.) hr = state->opacityCurve->AddCubic(0., opacity, 0.f, 0.f, 0.f);
                 if (SUCCEEDED(hr)) hr = state->opacityCurve->AddCubic(delay, opacity, float((1. - opacity) / seconds), 0.f, 0.f);
@@ -2818,7 +2942,7 @@ static void UpdateGroup(Group* group, bool finished, double frameTime = -1.) {
         if (restore) Restore(group->members[i]);
         else if (!group->useComposition || inPaint ||
                  !ApplyComposition(group->members[i], *group, now))
-            Apply(group->members[i], now, group->growMs, group->fromScale);
+            Apply(group->members[i], now, group->growMs, group->fromScale, group->spline);
         Member& member = group->members[i];
         if (!restore && member.element && member.node && member.repaintPending) {
             member.repaintPending = false;
@@ -3218,21 +3342,10 @@ static void ContextGone();
 static void Reclaim();
 }
 static bool NeedsAlpha(HANDLE node, HWND* view) {return Scene::NeedsAlpha(node, view);}
-static double DeleteEase(double t) {
-    if (t <= 0.) return 0.;
-    if (t >= 1.) return 1.;
-    double lo = 0., hi = 1.;
-    for (int i = 0; i < 24; ++i) {
-        double u = (lo + hi) * .5, v = 1. - u;
-        if (.33*v*v*u + .72*v*u*u + u*u*u < t) lo = u; else hi = u;
-    }
-    double u = (lo + hi) * .5, v = 1. - u;
-    return 1.5*v*v*u + 2.88*v*u*u + u*u*u;
-}
-static HRESULT BuildScale(IDCompositionAnimation* curve, int ms) {
+static HRESULT BuildScale(IDCompositionAnimation* curve, int ms, const ThemeMotion& motion) {
     HRESULT hr = curve->Reset();
     double seconds = ms / 1000., h = seconds / kCompositionSegments;
-    auto value = [](double t) { return 1. - .1 * DeleteEase(t); };
+    auto value = [&](double t) { return 1. - (1. - motion.scale) * SplineEase(motion.spline, t); };
     auto slope = [&](double t) {
         double a = std::max(0., t-.0001), b = std::min(1., t+.0001);
         return (value(b)-value(a))/(b-a)/seconds;
@@ -3243,7 +3356,7 @@ static HRESULT BuildScale(IDCompositionAnimation* curve, int ms) {
         hr = curve->AddCubic(i*h, (float)p, (float)v,
             (float)((3*(q-p)/h-2*v-w)/h), (float)((2*(p-q)/h+v+w)/(h*h)));
     }
-    return FAILED(hr) ? hr : curve->End(seconds, kAddScale);
+    return FAILED(hr) ? hr : curve->End(seconds, motion.scale);
 }
 namespace Scene {
 struct Item {
@@ -3492,7 +3605,7 @@ static bool Start(Data& d,Item& item) {
         stopping.load()||g_unloading.load()||GetTickCount64()>=d.swapAt||GetTickCount64()>d.created+350)return false;
     HRESULT hr;
     {std::lock_guard<std::mutex> lock(compositionMutex);
-        hr=BuildScale(c->curve.Get(),d.durationMs);
+        hr=BuildScale(c->curve.Get(),d.durationMs,CurrentThemeMotions().remove);
         if(SUCCEEDED(hr))hr=c->opacityCurve->Reset();
         if(SUCCEEDED(hr))hr=c->opacityCurve->AddCubic(0.,1.f,-1000.f/d.durationMs,0.f,0.f);
         if(SUCCEEDED(hr))hr=c->opacityCurve->End(d.durationMs/1000.,0.f);
@@ -4328,6 +4441,85 @@ static bool EnsureHooks() {
     if (!ok) Wh_Log(L"[STAGGER] hooks indisponiveis; mantendo entrance normal");
     return ok;
 }
+// Abrir e fechar grupos: o Explorer anima com CAnimationManager, em linha reta.
+// So o tempo e a curva mudam; ele continua dono dos quadros e do desenho.
+#ifdef _WIN64
+namespace GroupMotion {
+struct AnimatingRect;
+using AddLinearFn = UINT(AnimatingRect*, int, UINT, UINT, double, double, int, int);
+using InterpolateFn = int(int, int, int, DWORD, DWORD);
+static AddLinearFn* originalAddLinear;
+static InterpolateFn* originalInterpolate;
+constexpr UINT kNativeMs = 167;
+constexpr int kMaxCurves = 5;
+// Lista de curvas dentro do AnimatingRect nativo, lida de _AddLinearAnimation e _Transform.
+struct NativeCurve { int value, from, to; DWORD start, end; int done, bezier, control; };
+struct NativeCurves { int count; NativeCurve items[kMaxCurves]; };
+static_assert(sizeof(NativeCurve) == 0x20 && offsetof(NativeCurves, items) == 4);
+static NativeCurves* Curves(AnimatingRect* rect) {
+    return reinterpret_cast<NativeCurves*>(reinterpret_cast<BYTE*>(rect) + 0x30);
+}
+
+// So as animacoes de grupo passam por esta funcao. nativeMs ja vem dez vezes
+// maior quando o Explorer pede camera lenta.
+extern "C" __attribute__((used)) UINT GroupMotionAddLinear(AnimatingRect* rect, int value, UINT start, UINT nativeMs,
+                      double minSpeed, double maxSpeed, int from, int to) {
+    if (!rect || !originalInterpolate || !nativeMs || from == to || !MotionEnabled())
+        return originalAddLinear(rect, value, start, nativeMs, minSpeed, maxSpeed, from, to);
+    AcquireSRWLockShared(&g_sLock);
+    int totalMs = g_s.duration;
+    ReleaseSRWLockShared(&g_sLock);
+    UINT duration = UINT(ThemeTime(CurrentThemeMotions().expand.durationMs, totalMs)) * nativeMs / kNativeMs;
+    duration = std::max(1u, duration);
+    NativeCurves* curves = Curves(rect);
+    int index = curves->count;
+    // Sem limite de velocidade, a duracao pedida vale para qualquer distancia.
+    UINT added = originalAddLinear(rect, value, start, duration, 0., 1e9, from, to);
+    if (index < 0 || index >= kMaxCurves || curves->count != index + 1) return added;
+    NativeCurve& curve = curves->items[index];
+    if (curve.value != value || curve.from != from || curve.to != to || curve.done || curve.bezier ||
+        curve.control || curve.end < curve.start || curve.end - curve.start > duration ||
+        curve.end - curve.start + 1 < duration) return added; // outro layout: fica linear
+    curve.end = curve.start + duration;
+    // Controle igual ao destino marca a curva para Interpolate e, se o mod sair no
+    // meio, ainda e uma desaceleracao valida para o Explorer.
+    curve.control = to;
+    curve.bezier = 1;
+    return duration;
+}
+extern "C" __attribute__((used)) int GroupMotionInterpolate(int from, int control, int to, DWORD duration, DWORD elapsed) {
+    if (control != to || from == to || !duration)
+        return originalInterpolate(from, control, to, duration, elapsed);
+    double eased = SplineEase(CurrentThemeMotions().expand.spline, double(elapsed) / duration);
+    return from + int(std::lround((double(to) - from) * eased));
+}
+// O compilador do explorerframe sabe quais registradores volateis cada funcao
+// interna usa e deixa valores vivos nos outros: _Transform conta com r9, r10 e r11
+// depois de _BezierInterpolation. A entrada do hook preserva todos, menos rax.
+extern "C" UINT GroupMotionAddLinearEntry(AnimatingRect*, int, UINT, UINT, double, double, int, int);
+extern "C" int GroupMotionInterpolateEntry(int, int, int, DWORD, DWORD);
+#define GROUP_MOTION_ENTRY(name, target) \
+    asm(".text\n.p2align 4\n.globl " name "\n" \
+        ".def " name "; .scl 2; .type 32; .endef\n" \
+        ".seh_proc " name "\n" name ":\n" \
+        "subq $216, %rsp\n.seh_stackalloc 216\n.seh_endprologue\n" \
+        "movq %rcx, 64(%rsp)\nmovq %rdx, 72(%rsp)\nmovq %r8, 80(%rsp)\n" \
+        "movq %r9, 88(%rsp)\nmovq %r10, 96(%rsp)\nmovq %r11, 104(%rsp)\n" \
+        "movaps %xmm0, 112(%rsp)\nmovaps %xmm1, 128(%rsp)\nmovaps %xmm2, 144(%rsp)\n" \
+        "movaps %xmm3, 160(%rsp)\nmovaps %xmm4, 176(%rsp)\nmovaps %xmm5, 192(%rsp)\n" \
+        "movq 256(%rsp), %rax\nmovq %rax, 32(%rsp)\nmovq 264(%rsp), %rax\nmovq %rax, 40(%rsp)\n" \
+        "movq 272(%rsp), %rax\nmovq %rax, 48(%rsp)\nmovq 280(%rsp), %rax\nmovq %rax, 56(%rsp)\n" \
+        "call " target "\n" \
+        "movq 64(%rsp), %rcx\nmovq 72(%rsp), %rdx\nmovq 80(%rsp), %r8\n" \
+        "movq 88(%rsp), %r9\nmovq 96(%rsp), %r10\nmovq 104(%rsp), %r11\n" \
+        "movaps 112(%rsp), %xmm0\nmovaps 128(%rsp), %xmm1\nmovaps 144(%rsp), %xmm2\n" \
+        "movaps 160(%rsp), %xmm3\nmovaps 176(%rsp), %xmm4\nmovaps 192(%rsp), %xmm5\n" \
+        "addq $216, %rsp\nretq\n.seh_endproc\n")
+GROUP_MOTION_ENTRY("GroupMotionAddLinearEntry", "GroupMotionAddLinear");
+GROUP_MOTION_ENTRY("GroupMotionInterpolateEntry", "GroupMotionInterpolate");
+#undef GROUP_MOTION_ENTRY
+}
+#endif
 // Todos os simbolos do explorerframe numa chamada, fora da UI: navegacao,
 // tipo UIItem e as consultas usadas pela exclusao. Ate o hook de navegacao
 // entrar, voltar/avancar sao reconhecidos pelo WM_APPCOMMAND.
@@ -4346,6 +4538,10 @@ static void ResolveExplorerFrame() {
         {{L"public: virtual long __cdecl UIItem::GetItem(struct IItem * *)"}, &Removal::getItem, nullptr, true},
         {{L"public: long __cdecl UIItemsView::EnumUIItems(long (__cdecl*)(class UIItem *,void *),void *)"}, &Removal::enumItems, nullptr, true},
         {{L"class UIItemsView * __cdecl GetUIItemsView(class DirectUI::Element *)"}, &Removal::getView, nullptr, true},
+        {{L"unsigned int __cdecl _AddSpeedBoundedLinearAnimation(struct AnimatingRect *,enum VALUETYPE,unsigned int,unsigned int,double,double,int,int)"},
+            &GroupMotion::originalAddLinear, GroupMotion::GroupMotionAddLinearEntry, true},
+        {{L"int __cdecl _BezierInterpolation(int,int,int,unsigned long,unsigned long)"},
+            &GroupMotion::originalInterpolate, GroupMotion::GroupMotionInterpolateEntry, true},
 #endif
     };
     WindhawkUtils::HookSymbols(itemModule, explorerframeDllHooks, ARRAYSIZE(explorerframeDllHooks));
@@ -4353,8 +4549,13 @@ static void ResolveExplorerFrame() {
         Wh_Log(L"[STAGGER] tipo UIItem indisponivel; usando apenas classes visuais");
     if (!g_origBrowseObject)
         Wh_Log(L"[INIT] BrowseObject indisponivel; usando entrance e APPCOMMAND");
-    else if (!g_unloading.load(std::memory_order_acquire) && !Wh_ApplyHookOperations())
-        Wh_Log(L"[INIT] falha ao aplicar hook de navegacao");
+#ifdef _WIN64
+    if (!GroupMotion::originalAddLinear || !GroupMotion::originalInterpolate)
+        Wh_Log(L"[GROUP] simbolos indisponiveis: linear=%d interpolacao=%d; grupos ficam nativos",
+            GroupMotion::originalAddLinear != nullptr, GroupMotion::originalInterpolate != nullptr);
+#endif
+    if (!g_unloading.load(std::memory_order_acquire) && !Wh_ApplyHookOperations())
+        Wh_Log(L"[INIT] falha ao aplicar os hooks do explorerframe");
 }
 // Uma view so e vinculada a exclusao durante uma navegacao; as que ja estavam
 // na tela quando a exclusao ficou disponivel sao vinculadas pelo proprio owner.
@@ -4406,6 +4607,7 @@ static void StartPreparation(bool (*prepare)() = EnsureHooks) {
     preparationDone = false;
     try {
         preparationThread = new std::thread([prepare] {
+            LoadThemeMotions();
             std::unique_lock<std::mutex> lock(preparationMutex);
             for (;;) {
                 preparationCv.wait(lock, [] { return preparationStop || preparationRequested; });
@@ -4539,7 +4741,9 @@ static ULONGLONG Arm(HWND view, ULONGLONG reveal, int totalMs, bool frameDriven 
         group.acceptUntil = frameDriven ? 0 : reveal + group.collectMs;
         group.growMs = GrowDuration(totalMs);
         group.holdMs = AddHoldDuration(totalMs);
-        group.fromScale = kAddScale;
+        const ThemeMotion& add = CurrentThemeMotions().add;
+        group.fromScale = add.scale;
+        group.spline = pageOffset ? kEntranceSpline : add.spline;
         group.frameDriven = frameDriven;
         group.useComposition = composition;
         group.pageMotion = pageOffset != nullptr;
