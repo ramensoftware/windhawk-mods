@@ -12,27 +12,36 @@
 
 // ==WindhawkModReadme==
 /*
-# Android-style Charging Ripple
+# Android-style Charging Ripple Animation
 
-Plays an Android 12 style ripple animation with a grain effect when you plug in the
-charger, and shows a small pill-shaped battery flyout.
+Recreates the Android 12 charging ripple when you plug in the charger: a soft
+wave with animated grain that starts at the screen edge, hollows out and fades.
+A compact pill-shaped flyout shows the battery level and status.
 
-![Charging ripple and battery flyout](https://i.imgur.com/n6CqUsW.gif)
+![Charging ripple and battery flyout](https://i.imgur.com/y5mKtx1.gif)
+
+## How it differs from Charging Animation
+[Charging Animation](https://windhawk.net/mods/charging-animation) is a
+collection of many effects and card styles, with battery alerts. This mod does
+one thing: the Android look.
+- A ripple modelled on Android 12, with control over its grain (brightness,
+  amount, size and shimmer), edge softness and how much the center fades
+- A small Android-style pill flyout with a percentage chip and status text
+
+If you want a choice of effects or battery alerts, use Charging Animation.
+Running both shows both effects, so turn off one mod's effects.
 
 ## Features
 - Ripple from any edge, corner, the center, the mouse cursor or a custom point
-- Follows the Windows accent color, or uses a custom color
-- Adjustable strength, softness, reach, waves, noise and duration
+- Follows a shade of the Windows accent color, or uses a custom color
 - Plug-in and unplug sounds
-- Battery flyout with percentage and charging status
 
 ## How to use
-Unplug and plug in the charger (simple as that). Saving the settings plays a preview.
+Unplug and plug in the charger. Saving the settings plays a preview.
 
 ## Limitations
 - Needs a device with a battery
 - Drawn on the CPU, so it may stutter on very high resolution screens
-- If another mod also reacts to the charger, both effects show
 */
 // ==/WindhawkModReadme==
 
@@ -51,6 +60,8 @@ Unplug and plug in the charger (simple as that). Saving the settings plays a pre
   - "2": Light
   - "3": Normal
   - "4": Dark
+  - "5": Darker
+  - "6": Darkest
 - color: "#A88FE0"
   $name: Custom color (hex)
 - origin: bottom
@@ -93,7 +104,7 @@ Unplug and plug in the charger (simple as that). Saving the settings plays a pre
   $name: Duration (ms)
 - dim: 0
   $name: Dim screen behind ripple (0-80)
-- plugSound: 'C:\Windows\Media\Windows Hardware Insert.wav'
+- plugSound: DeviceConnect
   $name: Plug-in sound (.wav path or system sound name, empty = none)
 - unplugSound: ""
   $name: Unplug sound
@@ -123,7 +134,7 @@ Unplug and plug in the charger (simple as that). Saving the settings plays a pre
 - cardMargin: 16
   $name: "Battery flyout: distance from screen edge"
 - cardLevelFill: false
-  $name: "Battery flyout: green fill follows battery level"
+  $name: "Battery flyout: fill follows battery level"
 - cardDetails: true
   $name: "Battery flyout: show status text"
 - cardAccent: true
@@ -160,7 +171,7 @@ struct Settings {
     int cardDuration, cardSize, cardMargin;
     std::wstring cardPosition;
 };
-[[clang::no_destroy]] Settings g_s;
+Settings g_s;
 
 HANDLE g_thread, g_stop, g_reload;
 HWND g_wnd;
@@ -173,7 +184,7 @@ float g_ox, g_oy;
 bool g_reverse;
 ULONGLONG g_start;
 int g_lastSource = -1;
-[[clang::no_destroy]] std::vector<float> g_ring, g_fill, g_noise;
+std::vector<float> g_ring, g_fill, g_noise;
 
 static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -331,9 +342,9 @@ void DrawCard() {
     bool charging = ps.BatteryFlag != 255 && (ps.BatteryFlag & 8);
     WCHAR title[32], detail[48];
     if (plugged) {
-        wcscpy(title, level >= 100 ? L"Fully charged"
-                      : charging   ? L"Charging"
-                                                         : elapsed < 3000 ? L"Connected"
+        wcscpy(title, level >= 100     ? L"Fully charged"
+                      : charging       ? L"Charging"
+                      : elapsed < 3000 ? L"Connected"
                                        : L"Not charging");
         wcscpy(detail, L"Plugged in");
     } else {
@@ -663,8 +674,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 DWORD WINAPI Worker(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-
     HMODULE mod;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -687,6 +696,10 @@ DWORD WINAPI Worker(LPVOID) {
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW |
         WS_EX_NOACTIVATE, kClass, L"", WS_POPUP, 0, 0, 1, 1,
         nullptr, nullptr, mod, nullptr);
+
+    if (!g_wnd) {
+        Wh_Log(L"CreateWindowExW failed: %u", GetLastError());
+    }
 
     if (g_wnd) {
         LoadSettings();
