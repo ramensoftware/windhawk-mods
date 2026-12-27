@@ -5,9 +5,8 @@
 // @version         1.0.0
 // @author          Makstuff
 // @github          https://github.com/Makstuff
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -lole32 -luser32
+// @include         windhawk.exe
+// @compilerOptions -lole32 -lshell32 -luser32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -17,22 +16,32 @@
 An alternative mouse wheel volume changer that triggers on all screen edges and
 not only the task bar.
 
-Control system master volume with the mouse scroll wheel (and optionally toggle
-mute with middle-click) whenever your cursor is:
+Control system master volume with the mouse scroll wheel whenever your cursor is:
 
-* Over the **taskbar** (primary or secondary monitors), and/or
-* Along any combination of **Top**, **Bottom**, **Left**, or **Right** screen
-  edges (multi-monitor aware).
+* Along any combination of **Top**, **Bottom**, **Left**, or **Right** outer
+  screen edges (multi-monitor aware; inner seams between adjacent monitors are
+  ignored), and/or
+* Over the **taskbar** (primary or secondary monitors).
+
+You can also optionally toggle mute by **middle-clicking** along an active
+screen edge (taskbar middle-clicks are left untouched so native middle-click
+behavior and other taskbar mods continue to work).
 
 ## Notes
 
-* Uses a dedicated low-level mouse hook thread (`WH_MOUSE_LL`) and an
-  asynchronous Core Audio worker thread so scrolling never stalls the cursor.
-* Accumulates high-resolution scroll wheel deltas and coalesces queued ticks so
-  custom step sizes jump cleanly in a single step while resetting the native
-  Windows volume OSD timer.
-* If you already have the stock **Taskbar Volume Control** mod enabled, disable
-  it (or disable **Trigger over taskbar** here) to avoid double volume steps.
+* Runs as a dedicated Windhawk tool process (no hooks injected into
+  `explorer.exe`) using a low-level mouse hook thread (`WH_MOUSE_LL`) and an
+  asynchronous Core Audio worker thread.
+* Uses `SHELLHOOK` (`HSHELL_APPCOMMAND`) posted directly to the taskbar window
+  for the native Windows volume OSD, so scrolling still works even when an
+  elevated window, Remote Desktop, or VM is in the foreground.
+* When **Trigger at right screen edge** is enabled, the outermost edge pixels
+  override a maximized window's vertical scrollbar. Adjust **Screen edge
+  thickness** or disable the right edge if you prefer pushing the cursor all the
+  way right to scroll.
+* If you also use [Taskbar Volume
+  Control](https://windhawk.net/mods/taskbar-volume-control), disable **Trigger
+  over taskbar** here (or disable that mod) so one mod owns taskbar scrolling.
 */
 // ==/WindhawkModReadme==
 
@@ -63,28 +72,31 @@ mute with middle-click) whenever your cursor is:
   $description: >-
     Percentage to change volume per scroll notch (1-20). Default is 2.
 - middleClickMute: true
-  $name: Middle-click to toggle mute
+  $name: Middle-click screen edge to toggle mute
   $description: >-
-    Middle-clicking on an active screen edge or the taskbar toggles system mute.
+    Middle-clicking on an active screen edge toggles system mute. Taskbar
+    middle-clicks are not intercepted.
 - showVolumeOsd: true
   $name: Show Windows volume OSD
   $description: Display the native Windows volume flyout when volume changes.
-- disableInFullscreen: false
+- disableInFullscreen: true
   $name: Disable in fullscreen apps
   $description: >-
     Ignore screen-edge triggers when the foreground window is fullscreen on the
-    same monitor.
+    same monitor. Default is enabled.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <endpointvolume.h>
 #include <mmdeviceapi.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <thread>
+#include <cstdio>
+#include <cwchar>
 
 namespace {
 
@@ -98,7 +110,7 @@ struct Settings {
     std::atomic<int> volumeStep{2};
     std::atomic<bool> middleClickMute{true};
     std::atomic<bool> showVolumeOsd{true};
-    std::atomic<bool> disableInFullscreen{false};
+    std::atomic<bool> disableInFullscreen{true};
 };
 
 Settings g_settings;
@@ -107,14 +119,15 @@ constexpr UINT WM_APP_VOLUME_DELTA = WM_APP + 1;
 constexpr UINT WM_APP_TOGGLE_MUTE = WM_APP + 2;
 
 std::atomic<bool> g_stopping{false};
-std::atomic<DWORD> g_hookThreadId{0};
-std::atomic<DWORD> g_workerThreadId{0};
+HANDLE g_hookThread = nullptr;
+HANDLE g_workerThread = nullptr;
+DWORD g_hookThreadId = 0;
+DWORD g_workerThreadId = 0;
 HHOOK g_mouseHook = nullptr;
 int g_wheelDeltaAccum = 0;
 ULONGLONG g_lastWheelTick = 0;
-
-std::thread g_hookThread;
-std::thread g_workerThread;
+bool g_swallowedMiddleDown = false;
+UINT g_uShellHookMsg = 0;
 
 bool IsPointOnTaskbar(POINT pt) {
     HWND hWnd = WindowFromPoint(pt);
@@ -165,12 +178,37 @@ bool IsFullscreenOnMonitor(HMONITOR hMon, RECT const& monRect) {
            fgRect.right >= monRect.right && fgRect.bottom >= monRect.bottom;
 }
 
-bool IsPointInTriggerZone(POINT pt) {
-    if (g_settings.enableTaskbar.load(std::memory_order_relaxed) &&
-        IsPointOnTaskbar(pt)) {
+bool IsOuterEdgePoint(POINT pt,
+                      RECT const& r,
+                      int thickness,
+                      bool top,
+                      bool bottom,
+                      bool left,
+                      bool right) {
+    if (top && pt.y >= r.top && pt.y < r.top + thickness &&
+        MonitorFromPoint(POINT{pt.x, r.top - 1}, MONITOR_DEFAULTTONULL) ==
+            nullptr) {
         return true;
     }
+    if (bottom && pt.y <= r.bottom && pt.y >= r.bottom - thickness &&
+        MonitorFromPoint(POINT{pt.x, r.bottom + 1}, MONITOR_DEFAULTTONULL) ==
+            nullptr) {
+        return true;
+    }
+    if (left && pt.x >= r.left && pt.x < r.left + thickness &&
+        MonitorFromPoint(POINT{r.left - 1, pt.y}, MONITOR_DEFAULTTONULL) ==
+            nullptr) {
+        return true;
+    }
+    if (right && pt.x <= r.right && pt.x >= r.right - thickness &&
+        MonitorFromPoint(POINT{r.right + 1, pt.y}, MONITOR_DEFAULTTONULL) ==
+            nullptr) {
+        return true;
+    }
+    return false;
+}
 
+bool IsPointInEdgeZone(POINT pt) {
     bool top = g_settings.enableTopEdge.load(std::memory_order_relaxed);
     bool bottom = g_settings.enableBottomEdge.load(std::memory_order_relaxed);
     bool left = g_settings.enableLeftEdge.load(std::memory_order_relaxed);
@@ -195,11 +233,7 @@ bool IsPointInTriggerZone(POINT pt) {
                    64);
     RECT const& r = mi.rcMonitor;
 
-    bool hitEdge = (top && pt.y >= r.top && pt.y < r.top + thickness) ||
-                   (bottom && pt.y <= r.bottom && pt.y >= r.bottom - thickness) ||
-                   (left && pt.x >= r.left && pt.x < r.left + thickness) ||
-                   (right && pt.x <= r.right && pt.x >= r.right - thickness);
-    if (!hitEdge) {
+    if (!IsOuterEdgePoint(pt, r, thickness, top, bottom, left, right)) {
         return false;
     }
 
@@ -211,14 +245,44 @@ bool IsPointInTriggerZone(POINT pt) {
     return true;
 }
 
-void SendVolumeKey(WORD vk) {
-    INPUT inputs[2]{};
-    inputs[0].type = INPUT_KEYBOARD;
-    inputs[0].ki.wVk = vk;
-    inputs[1].type = INPUT_KEYBOARD;
-    inputs[1].ki.wVk = vk;
-    inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(2, inputs, sizeof(INPUT));
+bool IsPointInScrollZone(POINT pt) {
+    if (g_settings.enableTaskbar.load(std::memory_order_relaxed) &&
+        IsPointOnTaskbar(pt)) {
+        return true;
+    }
+    return IsPointInEdgeZone(pt);
+}
+
+// Posts HSHELL_APPCOMMAND directly to the taskbar's MSTaskSwWClass window so
+// volume keys bypass the foreground window (working with elevated windows,
+// Remote Desktop/VMs, and apps that intercept VK_VOLUME_*).
+bool PostAppCommand(SHORT appCommand) {
+    if (!g_uShellHookMsg) {
+        g_uShellHookMsg = RegisterWindowMessageW(L"SHELLHOOK");
+        if (!g_uShellHookMsg) {
+            return false;
+        }
+    }
+
+    HWND hTaskbarWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (!hTaskbarWnd) {
+        return false;
+    }
+
+    HWND hReBarWindow32 =
+        FindWindowExW(hTaskbarWnd, nullptr, L"ReBarWindow32", nullptr);
+    if (!hReBarWindow32) {
+        return false;
+    }
+
+    HWND hMSTaskSwWClass =
+        FindWindowExW(hReBarWindow32, nullptr, L"MSTaskSwWClass", nullptr);
+    if (!hMSTaskSwWClass) {
+        return false;
+    }
+
+    return PostMessageW(hMSTaskSwWClass, g_uShellHookMsg, HSHELL_APPCOMMAND,
+                        MAKELPARAM(0, appCommand)) != FALSE;
 }
 
 bool AdjustMasterVolume(int wheelNotches) {
@@ -229,13 +293,15 @@ bool AdjustMasterVolume(int wheelNotches) {
     int step =
         std::clamp(g_settings.volumeStep.load(std::memory_order_relaxed), 1, 20);
     bool showOsd = g_settings.showVolumeOsd.load(std::memory_order_relaxed);
+    SHORT appCommand =
+        wheelNotches > 0 ? APPCOMMAND_VOLUME_UP : APPCOMMAND_VOLUME_DOWN;
 
-    // Only use the native hardware volume key for a single 2% notch with OSD
-    // enabled; every other case jumps directly to the exact target volume in
-    // one single Core Audio call with zero intermediate steps.
+    // For a single 2% notch with OSD enabled, a single HSHELL_APPCOMMAND steps
+    // volume by 2% and shows the native Windows OSD directly.
     if (showOsd && step == 2 && std::abs(wheelNotches) == 1) {
-        SendVolumeKey(wheelNotches > 0 ? VK_VOLUME_UP : VK_VOLUME_DOWN);
-        return true;
+        if (PostAppCommand(appCommand)) {
+            return true;
+        }
     }
 
     IMMDeviceEnumerator* enumerator = nullptr;
@@ -263,29 +329,33 @@ bool AdjustMasterVolume(int wheelNotches) {
 
     float currentVol = 0.0f;
     if (SUCCEEDED(endpointVolume->GetMasterVolumeLevelScalar(&currentVol))) {
+        float currentRounded = std::round(currentVol * 100.0f) / 100.0f;
         float delta = (wheelNotches * step) / 100.0f;
-        float targetVol = std::clamp(currentVol + delta, 0.0f, 1.0f);
+        float targetVol = std::clamp(currentRounded + delta, 0.0f, 1.0f);
         targetVol = std::round(targetVol * 100.0f) / 100.0f;
 
+        bool usedAppCommand = false;
         if (showOsd) {
-            // Pre-position 2% shy and send one native volume key on every
-            // change so the Windows volume OSD both lands on exact targetVol
-            // and resets its full auto-hide timer every time.
+            // Pre-position 2% shy of targetVol and post one HSHELL_APPCOMMAND
+            // so the Windows volume OSD lands on exact targetVol and resets
+            // its auto-hide timer. Near 0%/100% where a 2% step would overshoot
+            // (e.g. step 1 from 0% -> 1%), set targetVol directly instead.
             if (wheelNotches > 0 && targetVol >= 0.02f &&
-                targetVol > currentVol) {
+                targetVol > currentRounded) {
                 endpointVolume->SetMasterVolumeLevelScalar(
                     std::max(0.0f, targetVol - 0.02f), nullptr);
-                SendVolumeKey(VK_VOLUME_UP);
+                usedAppCommand = PostAppCommand(APPCOMMAND_VOLUME_UP);
             } else if (wheelNotches < 0 && targetVol <= 0.98f &&
-                       targetVol < currentVol) {
+                       targetVol < currentRounded) {
                 endpointVolume->SetMasterVolumeLevelScalar(
                     std::min(1.0f, targetVol + 0.02f), nullptr);
-                SendVolumeKey(VK_VOLUME_DOWN);
-            } else {
-                endpointVolume->SetMasterVolumeLevelScalar(targetVol, nullptr);
-                SendVolumeKey(wheelNotches > 0 ? VK_VOLUME_UP : VK_VOLUME_DOWN);
+                usedAppCommand = PostAppCommand(APPCOMMAND_VOLUME_DOWN);
+            } else if (targetVol == currentRounded) {
+                usedAppCommand = PostAppCommand(appCommand);
             }
-        } else {
+        }
+
+        if (!usedAppCommand) {
             endpointVolume->SetMasterVolumeLevelScalar(targetVol, nullptr);
             BOOL muted = FALSE;
             if (wheelNotches > 0 && SUCCEEDED(endpointVolume->GetMute(&muted)) &&
@@ -300,8 +370,8 @@ bool AdjustMasterVolume(int wheelNotches) {
 }
 
 void ToggleMasterMute() {
-    if (g_settings.showVolumeOsd.load(std::memory_order_relaxed)) {
-        SendVolumeKey(VK_VOLUME_MUTE);
+    if (g_settings.showVolumeOsd.load(std::memory_order_relaxed) &&
+        PostAppCommand(APPCOMMAND_VOLUME_MUTE)) {
         return;
     }
 
@@ -340,7 +410,7 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
         if (ms) {
             if (wParam == WM_MOUSEWHEEL) {
                 short wheelDelta = static_cast<short>(HIWORD(ms->mouseData));
-                if (wheelDelta != 0 && IsPointInTriggerZone(ms->pt)) {
+                if (wheelDelta != 0 && IsPointInScrollZone(ms->pt)) {
                     ULONGLONG now = GetTickCount64();
                     if (now - g_lastWheelTick > 250 ||
                         (g_wheelDeltaAccum > 0 && wheelDelta < 0) ||
@@ -353,27 +423,27 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
                     int notches = g_wheelDeltaAccum / WHEEL_DELTA;
                     g_wheelDeltaAccum %= WHEEL_DELTA;
 
-                    if (notches != 0) {
-                        DWORD workerId =
-                            g_workerThreadId.load(std::memory_order_acquire);
-                        if (workerId != 0) {
-                            PostThreadMessageW(workerId, WM_APP_VOLUME_DELTA,
-                                               static_cast<WPARAM>(notches), 0);
-                        }
+                    if (notches != 0 && g_workerThreadId != 0) {
+                        PostThreadMessageW(g_workerThreadId,
+                                           WM_APP_VOLUME_DELTA,
+                                           static_cast<WPARAM>(notches), 0);
                     }
                     return 1;
                 }
-            } else if ((wParam == WM_MBUTTONDOWN || wParam == WM_MBUTTONUP) &&
-                       g_settings.middleClickMute.load(
-                           std::memory_order_relaxed)) {
-                if (IsPointInTriggerZone(ms->pt)) {
-                    if (wParam == WM_MBUTTONUP) {
-                        DWORD workerId =
-                            g_workerThreadId.load(std::memory_order_acquire);
-                        if (workerId != 0) {
-                            PostThreadMessageW(workerId, WM_APP_TOGGLE_MUTE, 0,
-                                               0);
-                        }
+            } else if (wParam == WM_MBUTTONDOWN) {
+                if (g_settings.middleClickMute.load(
+                        std::memory_order_relaxed) &&
+                    IsPointInEdgeZone(ms->pt)) {
+                    g_swallowedMiddleDown = true;
+                    return 1;
+                }
+                g_swallowedMiddleDown = false;
+            } else if (wParam == WM_MBUTTONUP) {
+                if (g_swallowedMiddleDown) {
+                    g_swallowedMiddleDown = false;
+                    if (g_workerThreadId != 0 && IsPointInEdgeZone(ms->pt)) {
+                        PostThreadMessageW(g_workerThreadId, WM_APP_TOGGLE_MUTE,
+                                           0, 0);
                     }
                     return 1;
                 }
@@ -384,12 +454,11 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
 }
 
-void WorkerThreadProc() {
+DWORD WINAPI WorkerThreadProc(LPVOID) {
     HRESULT hrCom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     MSG msg{};
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-    g_workerThreadId.store(GetCurrentThreadId(), std::memory_order_release);
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (msg.message == WM_APP_VOLUME_DELTA) {
@@ -409,33 +478,45 @@ void WorkerThreadProc() {
         }
     }
 
-    g_workerThreadId.store(0, std::memory_order_release);
     if (SUCCEEDED(hrCom)) {
         CoUninitialize();
     }
+    return 0;
 }
 
-void HookThreadProc() {
+DWORD WINAPI HookThreadProc(LPVOID) {
     MSG msg{};
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-    g_hookThreadId.store(GetCurrentThreadId(), std::memory_order_release);
 
     g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouseProc,
                                     GetModuleHandleW(nullptr), 0);
     if (!g_mouseHook) {
         Wh_Log(L"SetWindowsHookExW(WH_MOUSE_LL) failed: %lu", GetLastError());
-        g_hookThreadId.store(0, std::memory_order_release);
-        return;
+        return 1;
     }
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
     }
 
     UnhookWindowsHookEx(g_mouseHook);
     g_mouseHook = nullptr;
-    g_hookThreadId.store(0, std::memory_order_release);
+    return 0;
+}
+
+void StopThread(HANDLE& thread, DWORD& threadId) {
+    if (!thread) {
+        return;
+    }
+
+    // PostThreadMessage fails until the thread has created its message queue,
+    // so retry until it succeeds or the thread exits.
+    while (!PostThreadMessageW(threadId, WM_QUIT, 0, 0) &&
+           WaitForSingleObject(thread, 10) == WAIT_TIMEOUT) {
+    }
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+    thread = nullptr;
+    threadId = 0;
 }
 
 void LoadSettings() {
@@ -455,38 +536,222 @@ void LoadSettings() {
 
 }  // namespace
 
-BOOL Wh_ModInit() {
+BOOL WhTool_ModInit() {
     Wh_Log(L">");
 
     g_stopping = false;
+    g_swallowedMiddleDown = false;
+    g_uShellHookMsg = RegisterWindowMessageW(L"SHELLHOOK");
     LoadSettings();
 
-    g_workerThread = std::thread(WorkerThreadProc);
-    g_hookThread = std::thread(HookThreadProc);
+    g_workerThread =
+        CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0,
+                     &g_workerThreadId);
+    if (!g_workerThread) {
+        Wh_Log(L"CreateThread(WorkerThreadProc) failed: %lu", GetLastError());
+        return FALSE;
+    }
+
+    g_hookThread =
+        CreateThread(nullptr, 0, HookThreadProc, nullptr, 0, &g_hookThreadId);
+    if (!g_hookThread) {
+        Wh_Log(L"CreateThread(HookThreadProc) failed: %lu", GetLastError());
+        g_stopping = true;
+        StopThread(g_workerThread, g_workerThreadId);
+        return FALSE;
+    }
+
     return TRUE;
 }
 
-void Wh_ModUninit() {
+void WhTool_ModSettingsChanged() {
+    Wh_Log(L">");
+    LoadSettings();
+}
+
+void WhTool_ModUninit() {
     Wh_Log(L">");
 
     g_stopping = true;
+    StopThread(g_hookThread, g_hookThreadId);
+    StopThread(g_workerThread, g_workerThreadId);
+}
 
-    if (DWORD hookTid = g_hookThreadId.load(std::memory_order_acquire)) {
-        PostThreadMessageW(hookTid, WM_QUIT, 0, 0);
-    }
-    if (g_hookThread.joinable()) {
-        g_hookThread.join();
+
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
     }
 
-    if (DWORD workerTid = g_workerThreadId.load(std::memory_order_acquire)) {
-        PostThreadMessageW(workerTid, WM_QUIT, 0, 0);
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
     }
-    if (g_workerThread.joinable()) {
-        g_workerThread.join();
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
     }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    Wh_Log(L">");
-    LoadSettings();
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
