@@ -51,7 +51,7 @@ A smooth, WinUI-inspired page transition system for the File Explorer content ar
 - **Motion animations** - Moves DirectUI folder content and items through native composition. Enabled by default. If symbol errors appear after a Windows update, turn it off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when enabled.
 - **Staggered item reveal** - Uses native composition for WinUI AddDelete scale and opacity keyframes, with automatic DirectUI fallback when unavailable. Supported Shell builds also animate files added to the open folder, with the wait, scale and opacity of the Windows theme, and actual item removals with a short composition exit. The other items and the group headers then slide to their new places. Does not change native layout or XAML views. Requires Motion animations. Disabled by default.
 - **Reverse Direction** - Slide down instead of up. Does not apply to property pages or horizontal transitions.
-- **Page Transitions** - Smart detection of back/forward navigation with distinct animations.
+- **Page Transitions** - Smart detection of back/forward navigation with distinct animations. The previous folder slides out before the new one slides in; the slide needs Motion animations.
 - **Animate Nav Pane** - Slide the navigation tree in from the left.
 - **Styler text compatibility** - During the animation, draws the text with the same curve as the entire-window translucent effect of the Windows 11 File Explorer Styler mod (curve from Styler 1.7.2). Optional even with the Styler active: only turn it on if you notice a difference in the text after the animation ends.
 - **Animate Property Pages** - Animates tab switching in Properties and Folder Options windows.
@@ -97,7 +97,7 @@ Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador d
 - **Animacoes de movimento** - Move o conteudo e os itens das pastas DirectUI pela composicao nativa. Ativado por padrao. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado.
 - **Revelacao escalonada dos itens** - Usa composicao nativa para os keyframes de escala e opacidade AddDelete do WinUI, com fallback DirectUI automatico quando indisponivel. Builds Shell suportadas tambem animam os arquivos adicionados a pasta aberta, com a espera, a escala e a opacidade do tema do Windows, e a remocao real dos itens com uma saida curta em composicao. Os demais itens e os cabecalhos de grupo deslizam entao ate os novos lugares. Nao altera o layout nativo nem views XAML. Requer Animacoes de movimento. Desativado por padrao.
 - **Direcao Reversa** - Faz o conteudo descer ao inves de subir. Nao se aplica a paginas de Propriedades nem a transicoes horizontais.
-- **Transicoes de Pagina** - Deteccao inteligente de navegacao voltar/avancar com animacoes distintas.
+- **Transicoes de Pagina** - Deteccao inteligente de navegacao voltar/avancar com animacoes distintas. A pasta anterior sai deslizando antes de a nova entrar; o deslize precisa das Animacoes de movimento.
 - **Animar Painel de Navegacao** - Desliza a arvore de navegacao da esquerda.
 - **Compatibilidade com o texto do Styler** - Durante a animacao, desenha o texto com a mesma curva do efeito translucido de janela inteira do mod Windows 11 File Explorer Styler (curva do Styler 1.7.2). Opcional mesmo com o Styler ativo: so precisa ser ativada se voce notar diferenca no texto apos o fim da animacao.
 - **Animar Paginas de Propriedades** - Anima a troca de abas em Propriedades e Opcoes de Pasta.
@@ -144,7 +144,7 @@ Una animacion suave de transicion de pagina inspirada en WinUI para el Explorado
 - **Animaciones de movimiento** - Mueve el contenido y los elementos de las carpetas DirectUI mediante composicion nativa. Activado por defecto. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado.
 - **Aparicion escalonada de elementos** - Usa composicion nativa para los keyframes de escala y opacidad AddDelete de WinUI, con alternativa DirectUI automatica cuando no esta disponible. Las versiones Shell compatibles tambien animan los archivos agregados a la carpeta abierta, con la espera, la escala y la opacidad del tema de Windows, y las eliminaciones reales con una salida corta en composicion. Los demas elementos y los encabezados de grupo se deslizan entonces hasta sus nuevos lugares. No cambia la distribucion nativa ni las vistas XAML. Requiere Animaciones de movimiento. Desactivado por defecto.
 - **Direccion Inversa** - Desliza hacia abajo en lugar de hacia arriba. No se aplica a paginas de Propiedades ni a transiciones horizontales.
-- **Transiciones de Pagina** - Deteccion inteligente de navegacion atras/adelante con animaciones distintas.
+- **Transiciones de Pagina** - Deteccion inteligente de navegacion atras/adelante con animaciones distintas. La carpeta anterior sale deslizandose antes de que entre la nueva; el deslizamiento necesita Animaciones de movimiento.
 - **Animar Panel de Navegacion** - Desliza el arbol desde la izquierda.
 - **Compatibilidad con el texto del Styler** - Durante la animacion, dibuja el texto con la misma curva del efecto translucido de ventana completa del mod Windows 11 File Explorer Styler (curva del Styler 1.7.2). Opcional incluso con el Styler activo: solo hace falta activarla si notas una diferencia en el texto despues de que termine la animacion.
 - **Animar Paginas de Propiedades** - Anima el cambio de pestanas en Propiedades.
@@ -363,6 +363,13 @@ static void LoadSettings() {
 struct Spline { double x1, y1, x2, y2; };
 // WinUI ThemeTransitions.cpp: spline de entrada (0.1, 0.9), (0.2, 1).
 constexpr Spline kEntranceSpline{.1, .9, .2, 1.};
+// SlideNavigationTransitionInfo: a pagina que sai acelera em (0.7, 0), (1, 0.5).
+constexpr Spline kSlideExitSpline{.7, 0., 1., .5};
+// Distancias do WinUI em DIPs, na escala da opcao de distancia (padrao 140).
+constexpr int kEntranceDips = 140, kSlideForwardDips = 200, kSlideBackDips = 150;
+static double SlideDistance(int setting, int dips, UINT dpi) {
+    return double(setting) * dips / kEntranceDips * (dpi ? dpi : USER_DEFAULT_SCREEN_DPI) / USER_DEFAULT_SCREEN_DPI;
+}
 // A coordenada X representa tempo; inverter a Bezier evita tratar u como t.
 static double SplineEase(const Spline& s, double t) {
     if (t <= 0.0) return 0.0;
@@ -1324,6 +1331,27 @@ static bool DuplicateScreen(IDCompositionDesktopDevice* dev, const CapturedFrame
     return true;
 }
 
+// Saida do slide: a copia da pasta antiga anda dentro da area dela, que fica recortada.
+struct PageExit {
+    float offset; // em pixels, com sinal
+    bool fade;    // apaga na segunda metade; sem ele, some no fim do movimento
+};
+static HRESULT AnimateExit(IDCompositionDesktopDevice* dev, IDCompositionVisual2* visual,
+                           double delay, double seconds, float offset) {
+    constexpr int kSteps = 16;
+    Microsoft::WRL::ComPtr<IDCompositionAnimation> move;
+    HRESULT hr = dev->CreateAnimation(&move);
+    if (SUCCEEDED(hr) && delay > 0.) hr = move->AddCubic(0., 0.f, 0.f, 0.f, 0.f);
+    const double step = seconds / kSteps;
+    for (int i = 0; SUCCEEDED(hr) && i < kSteps; ++i) {
+        double from = SplineEase(kSlideExitSpline, double(i) / kSteps);
+        double to = SplineEase(kSlideExitSpline, double(i + 1) / kSteps);
+        hr = move->AddCubic(delay + i * step, float(offset * from), float(offset * (to - from) / step), 0.f, 0.f);
+    }
+    if (SUCCEEDED(hr)) hr = move->End(delay + seconds, offset);
+    return SUCCEEDED(hr) ? visual->SetOffsetX(move.Get()) : hr;
+}
+
 // Prepara o overlay DComp sobre a janela-alvo de conteudo ou navegacao.
 // Chamado em BrowseObject (conteudo antigo ainda visivel) para garantir
 // que o overlay esta commitado antes de qualquer nova janela aparecer.
@@ -1337,7 +1365,7 @@ static bool DuplicateScreen(IDCompositionDesktopDevice* dev, const CapturedFrame
 static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
                            int fadeMs, int startDelayMs,
                            bool aboveChildWindows, const RECT* scrollArea = nullptr,
-                           bool waitFrozen = true) {
+                           bool waitFrozen = true, const PageExit* exit = nullptr) {
     // Serializar TODAS as chamadas DComp no device e nos seus objectos.
     // DirectComposition nao e internamente thread-safe; sem este lock, o
     // cleanup worker pode chamar SetRoot/Release/Commit concorrentemente
@@ -1379,8 +1407,11 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
                       : !DuplicateScreen(dcDev, frame, &anim.pSurface, shown)) continue;
         ready = SUCCEEDED(dcDev->CreateTargetForHwnd(hwndRoot, aboveChildWindows ? TRUE : FALSE, &anim.pTarget)) &&
                 SUCCEEDED(dcDev->CreateVisual(&anim.pVisual)) &&
+                (!exit || (SUCCEEDED(dcDev->CreateVisual(&anim.pParts[0])) &&
+                           SUCCEEDED(anim.pVisual->AddVisual(anim.pParts[0], TRUE, nullptr)) &&
+                           SUCCEEDED(AnimateExit(dcDev, anim.pParts[0], startDelayMs / 1000., fadeMs / 1000., exit->offset)))) &&
                 (scrollArea ? BuildScrollCurtain(dcDev, anim, hwndRoot, frame, *scrollArea)
-                            : SetCopyContent(dcDev, anim, hwndRoot, frame, anim.pVisual));
+                            : SetCopyContent(dcDev, anim, hwndRoot, frame, exit ? anim.pParts[0] : anim.pVisual));
         if (ready) break;
         ReleaseFadeObjects(anim);
     }
@@ -1388,9 +1419,9 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
     anim.pVisual->SetOffsetX((float)frame.ptInRoot.x);
     anim.pVisual->SetOffsetY((float)frame.ptInRoot.y);
     // So a parte copiada: fora dela a superficie nao tem conteudo definido.
-    if (shown.left > 0 || shown.top > 0 || shown.right < frame.w || shown.bottom < frame.h) {
+    if (exit || shown.left > 0 || shown.top > 0 || shown.right < frame.w || shown.bottom < frame.h) {
         D2D_RECT_F clip{(float)shown.left, (float)shown.top, (float)shown.right, (float)shown.bottom};
-        if (FAILED(anim.pVisual->SetClip(clip))) {
+        if (FAILED(anim.pVisual->SetClip(clip)) || (exit && FAILED(anim.pParts[0]->SetClip(clip)))) {
             ReleaseFadeObjects(anim);
             return false;
         }
@@ -1411,15 +1442,16 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
         return false;
     }
 
-    const double durSec   = fadeMs / 1000.0;
-    const double delaySec = startDelayMs / 1000.0;
+    const double totalSec = (startDelayMs + fadeMs) / 1000.0;
+    const double durSec   = exit ? fadeMs / 2000.0 : fadeMs / 1000.0;
+    const double delaySec = totalSec - durSec;
     if (delaySec > 0.0)
         hr = pOpacity->AddCubic(0.0, 1.0f, 0.0f, 0.0f, 0.0f);
     // O hold sincroniza o crossfade com o inicio da nova view.
-    if (SUCCEEDED(hr))
+    if (SUCCEEDED(hr) && (!exit || exit->fade))
         hr = pOpacity->AddCubic(delaySec, 1.0f,
                                (float)(-1.0 / durSec), 0.0f, 0.0f);
-    if (SUCCEEDED(hr)) hr = pOpacity->End(delaySec + durSec, 0.0f);
+    if (SUCCEEDED(hr)) hr = pOpacity->End(totalSec, 0.0f);
     if (SUCCEEDED(hr)) hr = pEffect->SetOpacity(pOpacity);
     pOpacity->Release();
     if (FAILED(hr)) {
@@ -6390,12 +6422,9 @@ static bool PrepareSlide(HWND hwnd, AnimInfo info) {
             mode.dmDisplayFrequency >= 24)
             s->frameUs = 1000000LL / mode.dmDisplayFrequency;
     }
-    double distance = s->settings.distance * (dpi ? dpi : 96) / 96.0;
-    if (info.transition == TransitionType::SlideForward)
-        distance *= 200.0 / 140.0;
-    else if (info.transition == TransitionType::SlideBack)
-        distance *= 150.0 / 140.0;
-    int offset = (int)std::lround(distance);
+    int offset = (int)std::lround(SlideDistance(s->settings.distance,
+        info.transition == TransitionType::SlideForward ? kSlideForwardDips :
+        info.transition == TransitionType::SlideBack ? kSlideBackDips : kEntranceDips, dpi));
     if (info.axis == AnimAxis::Horizontal)
         s->initialOffset.x = info.transition == TransitionType::SlideForward
             ? offset : -offset;
@@ -6726,18 +6755,24 @@ HRESULT WINAPI HookBrowseObject(void* pThis, LPCITEMIDLIST pidl, UINT wFlags) {
         }
     }
 
+    // A pasta antiga sai para o lado oposto ao da entrada, com a distancia da outra direcao.
+    bool slides = type != TransitionType::Entrance && snap.pageTransitions && snap.motion && snap.distance > 0;
+    bool forward = type == TransitionType::SlideForward;
+    double exitOffset = SlideDistance(snap.distance, forward ? kSlideBackDips : kSlideForwardDips, GetDpiForWindow(root));
+    PageExit exit{float(std::lround(forward ? -exitOffset : exitOffset)), snap.alphaFade};
+
     // Nenhum lock de navegacao atravessa COM, captura, DComp ou o original.
-    if (snap.alphaFade && !prepared &&
+    if ((snap.alphaFade || slides) && !prepared &&
         g_dcDevice.load(std::memory_order_acquire)) {
         CapturedFrame frame;
         if (CaptureContentFrame(content, root, frame)) {
             ULONGLONG start = GetBatchStartAt(root);
             ULONGLONG now = GetTickCount64();
-            int delay = (int)std::min<ULONGLONG>(
-                start > now ? start - now : 0, 5000) + snap.duration / 3 +
-                DCOMP_FADE_SYNC_MARGIN_MS;
-            bool started = StartDCompFade(
-                root, frame, CalcFadeDuration(snap.duration), delay, false);
+            // O slide sai enquanto a pasta nova espera oculta; o fade, enquanto ela entra.
+            int delay = (int)std::min<ULONGLONG>(start > now ? start - now : 0, 5000) +
+                DCOMP_FADE_SYNC_MARGIN_MS + (slides ? 0 : snap.duration / 3);
+            bool started = StartDCompFade(root, frame, CalcFadeDuration(snap.duration), delay, false,
+                                          nullptr, true, slides ? &exit : nullptr);
             if (started) {
                 std::lock_guard<std::mutex> lk(g_pendingMtx);
                 auto it = g_pendingNav.find(root);
