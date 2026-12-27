@@ -2,7 +2,7 @@
 // @id              darter-fast-copy
 // @name            Darter Fast Copy
 // @description     Faster Explorer copies and moves to another drive: many files at once and a pipelined engine for big files, ported from the Darter copy tool
-// @version         1.0.2
+// @version         1.0.3
 // @author          Cukkoo
 // @github          https://github.com/Cukkoo12
 // @donateUrl       https://buymeacoffee.com/Cukkoo
@@ -25,6 +25,8 @@ Explorer copies one file at a time. This mod works like Darter does:
 - **Many files at once.** Up to 16 workers on SSDs (1 or 2 on hard disks), and
   copying starts while the folders are still being scanned. Folders with
   thousands of small files gain the most.
+  On SSDs the workers spread over the folders, as Windows makes the files of one
+  folder one at a time.
 - **Big files (256 MB and up)** go through Darter's own engine: reader threads
   fill large aligned blocks ahead of one writer, the target is written past the
   Windows cache and its space is reserved up front. The block size and the
@@ -38,19 +40,25 @@ Explorer copies one file at a time. This mod works like Darter does:
 
 ## Benchmarks
 
-| Copy | Windows | With this mod | Gain |
-|---|---|---|---|
-| 10,000 small files (84 MB) in one folder | 90 s | 5.8 s | about 15x |
-| 18 GB (6 files of 3 GB) | 61 s | 45 s | about 1.4x |
+| From one SSD to another | Windows | With this mod | robocopy | Gain over Windows |
+|---|---|---|---|---|
+| Copy 10,000 small files in 100 folders | 78 s | 1.9 s | 3.7 s | 14x to 45x |
+| Copy 10,000 small files in one folder | 70 s | 4.2 s | 3.9 s | 6x to 20x |
+| Move 2,000 small files in 20 folders | 21 s | 0.6 s | 0.75 s | 15x to 39x |
+| Move 2,000 small files in one folder | 20 s | 1.0 s | 0.8 s | 9x to 22x |
+| Copy 18 GB (6 files of 3 GB) | 63 s | 55 s | 50 s | about 1.15x |
 
-Copied from one NVMe SSD to another on Windows 11 with version 1.0.0; lower is
-better.
+Two NVMe SSDs on Windows 11, lower is better. Medians of 5 rounds, the tools in
+turns. Measured outside Explorer, with a test program that runs the mod's code,
+Windows' own copy, and robocopy with 16 threads.
 
-- Small files: pasted in Explorer, median of 3 runs without the mod and 4 with it.
-- Big files: median of 3 runs each, taken in turns. Measured outside Explorer,
-  with test programs that run the mod's copy code and Windows' own copy, until
-  the data was on the disk. Runs took 42 to 45 s with the mod's code and 51 to
-  82 s with Windows'.
+- Small files (1 to 16 KB): Windows' times differed a lot from one round to the
+  next, 23 to 98 s for the copies and 8 to 27 s for the moves, so the gain is
+  given as the range over the rounds.
+- Big files: until the data was on the disk. The times differed a lot here too:
+  Windows took 56 to 74 s, robocopy 38 to 67 s, and the mod 32 to 60 s, and
+  173 s in one round. The target SSD was 95% full, and slowed down in long
+  writes without any copy tool running too.
 
 Results depend on the disks and on antivirus settings.
 
@@ -82,8 +90,10 @@ Everything else is left to Windows exactly as before:
   when the destination is full, the source is still complete, and what was
   copied so far stays at the destination too.
 - Then each source file is removed only if it did not change meanwhile and its
-  copy has the full size. Unless the destination is a hard disk, the copy is
-  also written out to the disk first. Folders are removed only when empty.
+  copy has the full size. Unless the destination is a hard disk, all copies are
+  written out to the disk first. Folders are removed only when empty.
+- A source file that turns out to be in use or protected is given to Windows,
+  which moves it with its usual questions.
 - Anything Darter's engine cannot copy (a locked or protected file, a link, a
   cloud placeholder that is not on the disk, an access-denied folder) is
   handed to Windows at the end, with its usual messages and administrator
@@ -488,6 +498,63 @@ struct Job {
     FILETIME created = {}, accessed = {}, written = {};
 };
 
+// The files to copy. Making files in one folder is something Windows does one at
+// a time, so workers that are all in the same folder mostly wait for each other,
+// and are nearly twice as fast in folders of their own. With `spread`, files are
+// handed out from all the waiting folders in turns. A hard disk is better off
+// with the order they are in.
+class JobQueue {
+   public:
+    JobQueue(size_t cap, bool spread) : cap_(cap), spread_(spread) {}
+
+    // False once the queue is closed.
+    bool Push(Job j) {
+        SrwGuard g(&lock_);
+        while (count_ >= cap_ && !closed_)
+            SleepConditionVariableSRW(&notFull_, &lock_, INFINITE, 0);
+        if (closed_) return false;
+        const size_t folder = spread_ ? j.folder : 0;
+        folders_[folder].push_back(std::move(j));
+        count_++;
+        WakeConditionVariable(&notEmpty_);
+        return true;
+    }
+
+    // False when closed and empty.
+    bool Pop(Job* out) {
+        SrwGuard g(&lock_);
+        while (!count_ && !closed_)
+            SleepConditionVariableSRW(&notEmpty_, &lock_, INFINITE, 0);
+        if (!count_) return false;
+        auto it = folders_.upper_bound(last_);
+        if (it == folders_.end()) it = folders_.begin();
+        last_ = it->first;
+        *out = std::move(it->second.front());
+        it->second.pop_front();
+        if (it->second.empty()) folders_.erase(it);
+        count_--;
+        WakeConditionVariable(&notFull_);
+        return true;
+    }
+
+    void Close() {
+        SrwGuard g(&lock_);
+        closed_ = true;
+        WakeAllConditionVariable(&notEmpty_);
+        WakeAllConditionVariable(&notFull_);
+    }
+
+   private:
+    const size_t cap_;
+    const bool spread_;
+    bool closed_ = false;
+    std::map<size_t, std::deque<Job>> folders_;  // none of them empty
+    size_t count_ = 0, last_ = 0;
+    SRWLOCK lock_ = SRWLOCK_INIT;
+    CONDITION_VARIABLE notEmpty_ = CONDITION_VARIABLE_INIT;
+    CONDITION_VARIABLE notFull_ = CONDITION_VARIABLE_INIT;
+};
+
 struct DirTimes {
     std::wstring src, dst;
     bool made = false;  // by this copy; a folder that was there keeps its times
@@ -509,6 +576,10 @@ struct Shared {
     bool move = false;
     bool noStreams = false;  // named streams of the source would be lost
     bool flush = false;      // write copies out before their sources are removed
+    // Moves: whether a file can be removed is asked before its copy only for some
+    // files, until one cannot be. See HandleJob.
+    std::atomic<int> asked{0};
+    std::atomic<bool> askAll{false};
     Plan plan;
     int workers = 1;
 
@@ -526,7 +597,7 @@ struct Shared {
     std::atomic<bool> counted{false}, stopCount{false};
     std::atomic<uint64_t> largeDarter{0}, largeSystem{0}, retried{0};
 
-    Queue<Job> jobs;
+    JobQueue jobs;
     HANDLE largeGate = nullptr;  // semaphore: large files at the same time
 
     SRWLOCK lock = SRWLOCK_INIT;
@@ -585,7 +656,7 @@ struct Shared {
         return named;
     }
 
-    explicit Shared(size_t cap) : jobs(cap) {}
+    explicit Shared(size_t cap, bool spread = false) : jobs(cap, spread) {}
 
     void Stop() {
         stop = true;
@@ -1032,8 +1103,17 @@ bool CanMove(Shared* sh, const Job& job) {
     return h.Ok() && !(sh->noStreams && HasStreams(job.src));
 }
 
+constexpr uint64_t kAskFirst = 1 << 20;
+constexpr int kAskCount = 16;
+
 void HandleJob(Shared* sh, const Job& job) {
-    if (sh->move && !CanMove(sh, job)) {
+    // Opening each small source once more while others are copied takes about as
+    // long as copying it. So only the first ones and bigger files are asked about
+    // here, all of them once one could not be removed. CheckSource finds the rest.
+    if (sh->move &&
+        (sh->noStreams || sh->askAll || job.size >= kAskFirst || sh->asked++ < kAskCount) &&
+        !CanMove(sh, job)) {
+        sh->askAll = true;
         sh->AddFallback(job.src, job.dst, job.fresh);
         sh->filesDone++;
         return;
@@ -1388,7 +1468,9 @@ Result Run(const std::vector<TopItem>& items, const Settings& s, Ui* ui,
     int workers = s.workers > 0 ? s.workers : (hdd ? (same ? 1 : 2) : 16);
     workers = std::clamp(workers, 1, kMaxWorkers);
 
-    auto sh = std::make_unique<Shared>((size_t)workers * 64);
+    // Enough waiting files to have several folders to choose from.
+    const bool spread = !hdd && workers > 1;
+    auto sh = std::make_unique<Shared>(spread ? 16384 : (size_t)workers * 64, spread);
     sh->settings = s;
     sh->workers = workers;
     sh->move = move;
@@ -1490,7 +1572,7 @@ bool RemoveOpen(HANDLE h, DWORD attrs) {
         return false;
     FILE_DISPOSITION_INFO plain = {TRUE};
     if (attrs & FILE_ATTRIBUTE_READONLY) {
-        SetLastError(ERROR_ACCESS_DENIED);  // see RemoveSource
+        SetLastError(ERROR_ACCESS_DENIED);  // see RemoveThread
         return false;
     }
     return SetFileInformationByHandle(h, FileDispositionInfo, &plain, sizeof(plain)) != 0;
@@ -1498,15 +1580,73 @@ bool RemoveOpen(HANDLE h, DWORD attrs) {
 
 struct Sources {
     Shared* sh;
+    size_t from = 0, to = 0;  // the part of Shared::arrived being worked on
     std::atomic<size_t> next{0};
+    std::vector<HANDLE> open;  // sources that can go, held so that nobody changes them
+    std::vector<DWORD> attrs;
     std::atomic<uint64_t> removed{0}, kept{0};
     void Keep(const std::wstring& src, const wchar_t* why) {
         if (kept++ < 20) sh->Note(why + src);
     }
 };
 
-void RemoveSource(Sources* s, const std::wstring& src, const std::wstring& dst, uint64_t size,
-                  const FILETIME& written) {
+std::wstring SrcOf(const Shared* sh, const Arrived& a) {
+    return a.folder == kNoFolder ? a.name : Join(sh->dirs[a.folder].src, a.name);
+}
+std::wstring DstOf(const Shared* sh, const Arrived& a) {
+    return a.folder == kNoFolder ? a.dst : Join(sh->dirs[a.folder].dst, a.name);
+}
+
+HANDLE OpenToWriteOut(const std::wstring& path) {
+    auto open = [&] {
+        return CreateFileW(path.c_str(), GENERIC_WRITE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
+    };
+    HANDLE h = open();
+    if (h != INVALID_HANDLE_VALUE || GetLastError() != ERROR_ACCESS_DENIED) return h;
+    // A read-only file does not open for writing.
+    const DWORD attrs = GetFileAttributesW(path.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_READONLY)) return h;
+    SetFileAttributesW(path.c_str(), attrs & ~FILE_ATTRIBUTE_READONLY);
+    h = open();
+    const DWORD err = GetLastError();
+    SetFileAttributesW(path.c_str(), attrs);
+    SetLastError(err);
+    return h;
+}
+
+// Whether a copy has the write time of its source, as far as its file system can
+// tell: FAT keeps times in steps of 2 s and exFAT of 10 ms. A time that is not on
+// such a step has to be the same exactly.
+bool SameTime(const FILETIME& copy, const FILETIME& source) {
+    const uint64_t c = ((uint64_t)copy.dwHighDateTime << 32) | copy.dwLowDateTime;
+    const uint64_t w = ((uint64_t)source.dwHighDateTime << 32) | source.dwLowDateTime;
+    const uint64_t apart = c > w ? c - w : w - c;
+    for (uint64_t step : {20000000ull, 100000ull})
+        if (c % step == 0 && apart < step) return true;
+    return apart == 0;
+}
+
+// Windows writes small files to the disk a while after they were copied. Not
+// here: a power cut must not find the source gone and the copy still empty.
+// Waiting for the disk after each file takes longer than writing them, so a file
+// is only handed to it here. RemoveSources then waits once, for all of them.
+bool HandToDisk(HANDLE h) {
+    using Flush_t = LONG(NTAPI*)(HANDLE, ULONG, void*, ULONG, void*);
+    static const auto flush = reinterpret_cast<Flush_t>(
+        GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtFlushBuffersFileEx"));
+    constexpr ULONG kNoSync = 2;  // FLUSH_FLAGS_NO_SYNC
+    ULONG_PTR status[2] = {};     // IO_STATUS_BLOCK
+    if (flush && flush(h, kNoSync, nullptr, 0, status) >= 0) return true;
+    // Also for file systems that do not know the call above.
+    return FlushFileBuffers(h) != FALSE;
+}
+
+// The source as a handle to remove it by, if everything is right with it and its
+// copy. Removes nothing yet.
+HANDLE CheckSource(Sources* s, const Arrived& a, DWORD* attrs) {
+    const std::wstring src = SrcOf(s->sh, a), dst = DstOf(s->sh, a);
     Handle h(OpenToRemove(src));
     for (int i = 0; i < 10 && !h.Ok() && Retryable(GetLastError()); i++) {
         Sleep(50);
@@ -1514,86 +1654,143 @@ void RemoveSource(Sources* s, const std::wstring& src, const std::wstring& dst, 
     }
     if (!h.Ok()) {
         const DWORD err = GetLastError();
-        if (err != ERROR_FILE_NOT_FOUND && err != ERROR_PATH_NOT_FOUND)
-            s->Keep(src, L"Copied, but could not be removed from the source: ");
-        return;
+        if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) return nullptr;
+        // In use, protected, ...: Windows moves it, with its own questions. For
+        // that the copy goes again, if it is still the one made here.
+        WIN32_FILE_ATTRIBUTE_DATA f;
+        if (Exists(src) && GetFileAttributesExW(Verbatim(dst).c_str(), GetFileExInfoStandard, &f) &&
+            !(f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+            (((uint64_t)f.nFileSizeHigh << 32) | f.nFileSizeLow) == a.size &&
+            SameTime(f.ftLastWriteTime, a.written)) {
+            Handle c(OpenToRemove(dst));
+            if (c.Ok() && RemoveOpen(c.h, f.dwFileAttributes)) {
+                // Not "fresh": it is in that list already.
+                s->sh->AddFallback(src, dst, false);
+                return nullptr;
+            }
+        }
+        s->Keep(src, L"Copied, but could not be removed from the source: ");
+        return nullptr;
     }
-    // With the file held, so that nobody changes it between here and the end.
     BY_HANDLE_FILE_INFORMATION now;
     if (!GetFileInformationByHandle(h.h, &now) ||
-        (((uint64_t)now.nFileSizeHigh << 32) | now.nFileSizeLow) != size ||
-        CompareFileTime(&now.ftLastWriteTime, &written) != 0) {
+        (((uint64_t)now.nFileSizeHigh << 32) | now.nFileSizeLow) != a.size ||
+        CompareFileTime(&now.ftLastWriteTime, &a.written) != 0) {
         s->Keep(src, L"Changed during the move, so the source was kept: ");
-        return;
+        return nullptr;
     }
-    WIN32_FILE_ATTRIBUTE_DATA copy;
-    if (!GetFileAttributesExW(Verbatim(dst).c_str(), GetFileExInfoStandard, &copy) ||
-        (copy.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
-        (((uint64_t)copy.nFileSizeHigh << 32) | copy.nFileSizeLow) != size) {
+    const std::wstring path = Verbatim(dst);
+    Handle c(s->sh->flush ? OpenToWriteOut(path) : INVALID_HANDLE_VALUE);
+    // Others look into new files too, like an indexer.
+    for (int i = 0; s->sh->flush && i < 10 && !c.Ok() && Retryable(GetLastError()); i++) {
+        Sleep(50);
+        c.h = OpenToWriteOut(path);
+    }
+    uint64_t size = ~0ull;
+    LARGE_INTEGER n;
+    WIN32_FILE_ATTRIBUTE_DATA f;
+    if (c.Ok()) {
+        if (GetFileSizeEx(c.h, &n)) size = (uint64_t)n.QuadPart;
+    } else if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &f) &&
+               !(f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        size = ((uint64_t)f.nFileSizeHigh << 32) | f.nFileSizeLow;
+    }
+    if (size != a.size) {
         s->Keep(src, L"The copy is not complete, so the source was kept: ");
-        return;
+        return nullptr;
     }
-    // Windows writes small files to the disk a while after they were copied. Not
-    // here: a power cut must not find the source gone and the copy still empty.
-    if (s->sh->flush) {
-        const std::wstring path = Verbatim(dst);
-        // A read-only file does not open for writing.
-        const bool readOnly = (copy.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
-        if (readOnly)
-            SetFileAttributesW(path.c_str(), copy.dwFileAttributes & ~FILE_ATTRIBUTE_READONLY);
-        Handle c(CreateFileW(path.c_str(), GENERIC_WRITE,
-                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                             OPEN_EXISTING, 0, nullptr));
-        if (readOnly) SetFileAttributesW(path.c_str(), copy.dwFileAttributes);
-        if (c.Ok() && !FlushFileBuffers(c.h)) {
-            s->Keep(src, L"The copy could not be written out, so the source was kept: ");
-            return;
-        }
+    if (s->sh->flush && !(c.Ok() && HandToDisk(c.h))) {
+        s->Keep(src, L"The copy could not be written out, so the source was kept: ");
+        return nullptr;
     }
-    if (!RemoveOpen(h.h, now.dwFileAttributes)) {
-        bool gone = false;
-        if (now.dwFileAttributes & FILE_ATTRIBUTE_READONLY) {
-            const std::wstring path = Verbatim(src);
-            SetFileAttributesW(path.c_str(), now.dwFileAttributes & ~FILE_ATTRIBUTE_READONLY);
-            gone = RemoveOpen(h.h, 0);
-            if (!gone) SetFileAttributesW(path.c_str(), now.dwFileAttributes);
-        }
-        if (!gone) {
-            s->Keep(src, L"Copied, but could not be removed from the source: ");
-            return;
-        }
-    }
-    s->removed++;
+    *attrs = now.dwFileAttributes;
+    HANDLE out = h.h;
+    h.h = INVALID_HANDLE_VALUE;  // the caller closes it
+    return out;
+}
+
+DWORD WINAPI CheckThread(void* param) {
+    auto* s = static_cast<Sources*>(param);
+    for (size_t i; (i = s->next++) < s->to;)
+        s->open[i - s->from] = CheckSource(s, s->sh->arrived[i], &s->attrs[i - s->from]);
+    return 0;
 }
 
 DWORD WINAPI RemoveThread(void* param) {
     auto* s = static_cast<Sources*>(param);
-    const Shared* sh = s->sh;
-    for (size_t i; (i = s->next++) < sh->arrived.size();) {
-        const Arrived& a = sh->arrived[i];
-        if (a.folder == kNoFolder)
-            RemoveSource(s, a.name, a.dst, a.size, a.written);
+    for (size_t i; (i = s->next++) < s->to;) {
+        Handle h(s->open[i - s->from]);
+        if (!h.h) continue;
+        const DWORD attrs = s->attrs[i - s->from];
+        bool gone = RemoveOpen(h.h, attrs);
+        if (!gone && (attrs & FILE_ATTRIBUTE_READONLY)) {
+            const std::wstring path = Verbatim(SrcOf(s->sh, s->sh->arrived[i]));
+            SetFileAttributesW(path.c_str(), attrs & ~FILE_ATTRIBUTE_READONLY);
+            gone = RemoveOpen(h.h, 0);
+            if (!gone) SetFileAttributesW(path.c_str(), attrs);
+        }
+        if (gone)
+            s->removed++;
         else
-            RemoveSource(s, Join(sh->dirs[a.folder].src, a.name),
-                         Join(sh->dirs[a.folder].dst, a.name), a.size, a.written);
+            s->Keep(SrcOf(s->sh, s->sh->arrived[i]),
+                    L"Copied, but could not be removed from the source: ");
     }
     return 0;
 }
 
-// Returns how many files were removed. The caller has checked that the copy ran
-// to its end.
-uint64_t RemoveSources(Shared* sh) {
-    if (!sh || !sh->move || sh->stop || sh->fatalError) return 0;
-    Sources s{sh};
+// Runs `thread` a few times at once, until this part's files are through.
+void ForPart(Sources* s, LPTHREAD_START_ROUTINE thread) {
+    s->next = s->from;
     std::vector<HANDLE> threads;
-    const size_t want = std::min<size_t>({(size_t)sh->workers, 8, sh->arrived.size() / 64});
+    const size_t want = std::min<size_t>({(size_t)s->sh->workers, 8, (s->to - s->from) / 64});
     for (size_t i = 0; i < want; i++)
-        if (HANDLE t = CreateThread(nullptr, 0, RemoveThread, &s, 0, nullptr)) threads.push_back(t);
-    if (threads.empty()) RemoveThread(&s);
+        if (HANDLE t = CreateThread(nullptr, 0, thread, s, 0, nullptr)) threads.push_back(t);
+    if (threads.empty()) thread(s);
     for (HANDLE t : threads) {
-        WaitAlive(t, sh, nullptr);
+        WaitAlive(t, s->sh, nullptr);
         CloseHandle(t);
     }
+}
+
+// Returns how many files were removed. The caller has checked that the copy ran
+// to its end. Files that Windows has to move after all are added to `fallback`.
+uint64_t RemoveSources(Shared* sh, std::vector<Fallback>* fallback) {
+    if (!sh || !sh->move || sh->stop || sh->fatalError) return 0;
+    constexpr size_t kPart = 10000;  // files held open at the same time
+    Sources s{sh};
+    const size_t before = sh->fallback.size();
+    for (; s.from < sh->arrived.size(); s.from = s.to) {
+        s.to = std::min(s.from + kPart, sh->arrived.size());
+        s.open.assign(s.to - s.from, nullptr);
+        s.attrs.assign(s.to - s.from, 0);
+        ForPart(&s, CheckThread);
+        // The disk empties its own cache, with all that was handed to it before.
+        // Asked for through a copy that is there.
+        bool safe = !sh->flush, tried = false;
+        for (size_t i = s.from; i < s.to && !safe && !tried; i++) {
+            if (!s.open[i - s.from]) continue;
+            Handle c(OpenToWriteOut(Verbatim(DstOf(sh, sh->arrived[i]))));
+            if (!c.Ok()) continue;
+            tried = true;
+            safe = FlushFileBuffers(c.h) != FALSE;
+        }
+        for (size_t i = s.from; i < s.to && !safe; i++) {
+            HANDLE& h = s.open[i - s.from];
+            if (!h) continue;
+            CloseHandle(h);
+            h = nullptr;
+            s.Keep(SrcOf(sh, sh->arrived[i]),
+                   L"The copy could not be written out, so the source was kept: ");
+        }
+        ForPart(&s, RemoveThread);
+    }
+    fallback->insert(fallback->end(), sh->fallback.begin() + before, sh->fallback.end());
+    return s.removed;
+}
+
+// After Windows has moved what was left to it.
+void RemoveSourceFolders(Shared* sh) {
+    if (!sh || !sh->move || sh->stop || sh->fatalError) return;
     // The folders, inner ones first.
     for (auto it = sh->dirs.rbegin(); it != sh->dirs.rend(); ++it) {
         const std::wstring path = Verbatim(it->src);
@@ -1604,7 +1801,6 @@ uint64_t RemoveSources(Shared* sh) {
         SetFileAttributesW(path.c_str(), attrs & ~FILE_ATTRIBUTE_READONLY);
         if (!RemoveDirectoryW(path.c_str())) SetFileAttributesW(path.c_str(), attrs);
     }
-    return s.removed;
 }
 
 // --- Undo journal ------------------------------------------------------------
@@ -2824,10 +3020,16 @@ std::vector<std::wstring> HandToWindows(const std::vector<Fallback>& list, HWND 
     if (owner) op->SetOwnerWindow(owner);
     op->SetOperationFlags(flags);
     int queued = 0;
-    // Files of one folder come one after another, so its item is kept.
+    // The files of one folder one after another, so that its item is made once.
+    std::vector<const Fallback*> sorted;
+    for (const auto& f : list) sorted.push_back(&f);
+    std::stable_sort(sorted.begin(), sorted.end(), [](const Fallback* a, const Fallback* b) {
+        return a->destFolder < b->destFolder;
+    });
     std::wstring folder;
     IShellItem* dest = nullptr;
-    for (const auto& f : list) {
+    for (const Fallback* one : sorted) {
+        const Fallback& f = *one;
         if (!dest || f.destFolder != folder) {
             if (dest) dest->Release();
             dest = ItemFor(f.destFolder);
@@ -3142,9 +3344,10 @@ void FinishUndo(const std::vector<MovedFolders::Pair>& possible, HWND owner, DWO
     ui.reset();
     std::vector<std::wstring> lost;
     if (!r.cancelled && !r.fatalError) {
+        const uint64_t gone = RemoveSources(sh.get(), &r.fallback);
         lost = HandToWindows(r.fallback, owner, flags & ~(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD), true);
         FinishDirs(sh.get());
-        const uint64_t gone = RemoveSources(sh.get());
+        RemoveSourceFolders(sh.get());
         Wh_Log(L"Undo: %llu files moved, %d to Windows", gone, (int)r.fallback.size());
         r.notes = sh->notes;
     } else {
@@ -3234,6 +3437,13 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         if (!(state.flags & FOF_SILENT)) ui = OpenCopyWindow(state.owner, run, move);
         r = Run(run, s, ui.get(), &sh, move);
     }
+    if (sh && move && !r.cancelled && !r.fatalError) {
+        const ULONGLONG from = GetTickCount64();
+        const uint64_t gone = RemoveSources(sh.get(), &r.fallback);
+        Wh_Log(L"Removed %llu of %llu source files in %u ms", gone,
+               (unsigned long long)sh->arrived.size(), (unsigned)(GetTickCount64() - from));
+        r.notes = sh->notes;
+    }
 
     // What Windows gets: names that are taken, which it asks about, and what
     // Darter could not copy.
@@ -3279,13 +3489,7 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
             lost.push_back(std::move(p));
     }
     FinishDirs(sh.get());
-    if (sh && move && !r.cancelled && !r.fatalError) {
-        const ULONGLONG from = GetTickCount64();
-        const uint64_t gone = RemoveSources(sh.get());
-        Wh_Log(L"Removed %llu of %llu source files in %u ms", gone,
-               (unsigned long long)sh->arrived.size(), (unsigned)(GetTickCount64() - from));
-        r.notes = sh->notes;
-    }
+    if (move && !r.cancelled && !r.fatalError) RemoveSourceFolders(sh.get());
     if (!record) ui.reset();
 
     // Also after Cancel: what was copied so far can be undone, as with Windows.
