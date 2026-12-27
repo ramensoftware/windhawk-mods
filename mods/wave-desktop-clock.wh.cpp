@@ -2638,9 +2638,19 @@ inline void FillR(Graphics& g, Color c, REAL x, REAL y, REAL w, REAL h) { SolidB
 inline void FillE(Graphics& g, Color c, REAL x, REAL y, REAL w, REAL h) { SolidBrush b(c); g.FillEllipse(&b, x, y, w, h); }
 inline void DrawE(Graphics& g, Color c, REAL sw, REAL x, REAL y, REAL w, REAL h) { Pen p(c, sw); g.DrawEllipse(&p, x, y, w, h); }
 inline void FillPieC(Graphics& g, Color c, REAL x, REAL y, REAL w, REAL h, REAL st, REAL sw) { SolidBrush b(c); g.FillPie(&b, x, y, w, h, st, sw); }
-inline void DrawArcC(Graphics& g, Color c, REAL w0, REAL x, REAL y, REAL w, REAL h, REAL st, REAL sw) { Pen p(c, w0); p.SetStartCap(LineCapRound); p.SetEndCap(LineCapRound); g.DrawArc(&p, x, y, w, h, st, sw); }
+inline void DrawArcC(Graphics& g, Color c, REAL w0, REAL x, REAL y, REAL w, REAL h, REAL st, REAL sw) {
+    Pen p(c, w0);
+    p.SetStartCap(LineCapRound);
+    p.SetEndCap(LineCapRound);
+    g.DrawArc(&p, x, y, w, h, st, sw);
+}
 inline void DrawL(Graphics& g, Color c, REAL sw, REAL x1, REAL y1, REAL x2, REAL y2) { Pen p(c, sw); g.DrawLine(&p, PointF(x1, y1), PointF(x2, y2)); }
-inline void DrawLC(Graphics& g, Color c, REAL sw, REAL x1, REAL y1, REAL x2, REAL y2) { Pen p(c, sw); p.SetStartCap(LineCapRound); p.SetEndCap(LineCapRound); g.DrawLine(&p, PointF(x1, y1), PointF(x2, y2)); }
+inline void DrawLC(Graphics& g, Color c, REAL sw, REAL x1, REAL y1, REAL x2, REAL y2) {
+    Pen p(c, sw);
+    p.SetStartCap(LineCapRound);
+    p.SetEndCap(LineCapRound);
+    g.DrawLine(&p, PointF(x1, y1), PointF(x2, y2));
+}
 inline void FillTri(Graphics& g, Color c, REAL x1, REAL y1, REAL x2, REAL y2, REAL x3, REAL y3) {
     SolidBrush b(c); PointF pts[3] = {PointF(x1,y1), PointF(x2,y2), PointF(x3,y3)}; g.FillPolygon(&b, pts, 3);
 }
@@ -12389,7 +12399,19 @@ static void BuildWaterAndSkyCards(std::vector<Card>& waterCards, std::vector<Car
         Row r; r.kind = Row::Toggle; r.label = lbl; r.desc = desc; r.bPtr = p; r.indent = ind; return r;
     };
     auto mkSld = [](const wchar_t* lbl, const wchar_t* desc, int* p, int mn, int mx, const wchar_t* suf, int defVal, int st = 1, bool ind = false) {
-        Row r; r.kind = Row::Slider; r.label = lbl; r.desc = desc; r.iPtr = p; r.minV = mn; r.maxV = mx; r.suffix = suf; r.defV = defVal; r.hasDef = true; r.step = st; r.indent = ind; return r;
+        Row r;
+        r.kind = Row::Slider;
+        r.label = lbl;
+        r.desc = desc;
+        r.iPtr = p;
+        r.minV = mn;
+        r.maxV = mx;
+        r.suffix = suf;
+        r.defV = defVal;
+        r.hasDef = true;
+        r.step = st;
+        r.indent = ind;
+        return r;
     };
     auto mkCmb = [](const wchar_t* lbl, const wchar_t* desc, int* p, const std::vector<Opt>& o, bool ind = false) {
         Row r; r.kind = Row::Combo; r.label = lbl; r.desc = desc; r.iPtr = p; r.opts = o; r.indent = ind; return r;
@@ -12507,7 +12529,19 @@ static std::vector<Card> BuildPageCards(int page, bool showAll = false) {
         Row r; r.kind = Row::Toggle; r.label = lbl; r.desc = desc; r.bPtr = p; r.indent = ind; return r;
     };
     auto mkSld = [](const wchar_t* lbl, const wchar_t* desc, int* p, int mn, int mx, const wchar_t* suf, int defVal, int st = 1, bool ind = false) {
-        Row r; r.kind = Row::Slider; r.label = lbl; r.desc = desc; r.iPtr = p; r.minV = mn; r.maxV = mx; r.suffix = suf; r.defV = defVal; r.hasDef = true; r.step = st; r.indent = ind; return r;
+        Row r;
+        r.kind = Row::Slider;
+        r.label = lbl;
+        r.desc = desc;
+        r.iPtr = p;
+        r.minV = mn;
+        r.maxV = mx;
+        r.suffix = suf;
+        r.defV = defVal;
+        r.hasDef = true;
+        r.step = st;
+        r.indent = ind;
+        return r;
     };
     auto mkCmb = [](const wchar_t* lbl, const wchar_t* desc, int* p, const std::vector<Opt>& o, bool ind = false) {
         Row r; r.kind = Row::Combo; r.label = lbl; r.desc = desc; r.iPtr = p; r.opts = o; r.indent = ind; return r;
@@ -13313,7 +13347,16 @@ static void PaintWindow(HWND hwnd, HDC hdc, int W, int H) {
             DrawTextStr(s_d2dRT, s_br, mutedFg, L"Ctrl+F", fTinyC, hk);
         }
     }
-    { HitZone hz; hz.type = HitZone::SearchBox; hz.rc = sRc; hz.sPtr = &s_searchQuery; hz.textPadX = 30 * sc; hz.textScrollX = s_editScrollX; hz.editKey = L"__search__"; s_hits.push_back(hz); }
+    {
+        HitZone hz;
+        hz.type = HitZone::SearchBox;
+        hz.rc = sRc;
+        hz.sPtr = &s_searchQuery;
+        hz.textPadX = 30 * sc;
+        hz.textScrollX = s_editScrollX;
+        hz.editKey = L"__search__";
+        s_hits.push_back(hz);
+    }
     if (!s_searchQuery.empty()) {
         D2D1_RECT_F clr = D2R(sRc.right - 24 * sc, sRc.top + 6 * sc, 20 * sc, 22 * sc);
         bool ch = (s_hoverHit == static_cast<int>(s_hits.size()));
@@ -13544,8 +13587,17 @@ static void PaintWindow(HWND hwnd, HDC hdc, int W, int H) {
                 DrawRR(s_d2dRT, s_br, mHov ? acc : ctrlRim, 1.0f, mBtn.left, mBtn.top, mBtn.right - mBtn.left, mBtn.bottom - mBtn.top, 5 * sc);
                 DrawTextStr(s_d2dRT, s_br, mHov ? accFg : mainFg, L"Modes", fTinyC, mBtn);
             }
-            HitZone hz; hz.type = HitZone::GalCard; hz.rc = cr; hz.thumbMeta = it; s_hits.push_back(hz);
-            HitZone mz; mz.type = HitZone::GalModes; mz.rc = mBtn; mz.thumbMeta = it; mz.hint = L"Preview Day, Sunset, Night, Rain, Storm & Snow"; s_hits.push_back(mz);
+            HitZone hz;
+            hz.type = HitZone::GalCard;
+            hz.rc = cr;
+            hz.thumbMeta = it;
+            s_hits.push_back(hz);
+            HitZone mz;
+            mz.type = HitZone::GalModes;
+            mz.rc = mBtn;
+            mz.thumbMeta = it;
+            mz.hint = L"Preview Day, Sunset, Night, Rain, Storm & Snow";
+            s_hits.push_back(mz);
         }
         int rows = static_cast<int>((vis.size() + cols - 1) / cols);
         y += rows * (ch + gap) + 12 * sc;
@@ -14195,12 +14247,37 @@ static LRESULT CALLBACK PopupWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
             int cur = (s_popup.hover >= 0) ? s_popup.hover : 0;
             if (wp == VK_ESCAPE) { CloseComboPopup(); return 0; }
             if (wp == VK_RETURN) { if (s_popup.hover >= 0) CommitPopupSelection(s_popup.hover); else CloseComboPopup(); return 0; }
-            if (wp == VK_DOWN) { s_popup.hover = ClampInt(cur + 1, 0, totalCnt - 1); ScrollPopupItemIntoView(s_popup.hover); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
-            if (wp == VK_UP)   { s_popup.hover = ClampInt(cur - 1, 0, totalCnt - 1); ScrollPopupItemIntoView(s_popup.hover); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
+            if (wp == VK_DOWN) {
+                s_popup.hover = ClampInt(cur + 1, 0, totalCnt - 1);
+                ScrollPopupItemIntoView(s_popup.hover);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (wp == VK_UP) {
+                s_popup.hover = ClampInt(cur - 1, 0, totalCnt - 1);
+                ScrollPopupItemIntoView(s_popup.hover);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
             if (wp == VK_HOME) { s_popup.hover = 0; ScrollPopupItemIntoView(0); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
-            if (wp == VK_END)  { s_popup.hover = std::max(0, totalCnt - 1); ScrollPopupItemIntoView(s_popup.hover); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
-            if (wp == VK_NEXT) { s_popup.hover = ClampInt(cur + 8, 0, totalCnt - 1); ScrollPopupItemIntoView(s_popup.hover); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
-            if (wp == VK_PRIOR){ s_popup.hover = ClampInt(cur - 8, 0, totalCnt - 1); ScrollPopupItemIntoView(s_popup.hover); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
+            if (wp == VK_END) {
+                s_popup.hover = std::max(0, totalCnt - 1);
+                ScrollPopupItemIntoView(s_popup.hover);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (wp == VK_NEXT) {
+                s_popup.hover = ClampInt(cur + 8, 0, totalCnt - 1);
+                ScrollPopupItemIntoView(s_popup.hover);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (wp == VK_PRIOR) {
+                s_popup.hover = ClampInt(cur - 8, 0, totalCnt - 1);
+                ScrollPopupItemIntoView(s_popup.hover);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
             return 0;
         }
         case WM_CHAR: {
@@ -14535,9 +14612,22 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     if (it.isCustom) {
                         if (it.slot == 1) { s_draft.shorelineProp1 = ShorelineProp1::Off; s_draft.customShore1 = it.customFile; s_draft.customShore3.clear(); }
                         else if (it.slot == 2) { s_draft.shorelineProp2 = ShorelineProp2::Off; s_draft.customShore2 = it.customFile; s_draft.customShore3.clear(); }
-                        else { s_draft.shorelineProp1 = ShorelineProp1::Off; s_draft.shorelineProp2 = ShorelineProp2::Off; s_draft.customShore1.clear(); s_draft.customShore2.clear(); s_draft.customShore3 = it.customFile; }
-                    } else if (it.slot == 1) { s_draft.shorelineProp1 = static_cast<ShorelineProp1>(it.builtInVal); s_draft.customShore1.clear(); s_draft.customShore3.clear(); }
-                    else if (it.slot == 2) { s_draft.shorelineProp2 = static_cast<ShorelineProp2>(it.builtInVal); s_draft.customShore2.clear(); s_draft.customShore3.clear(); }
+                        else {
+                            s_draft.shorelineProp1 = ShorelineProp1::Off;
+                            s_draft.shorelineProp2 = ShorelineProp2::Off;
+                            s_draft.customShore1.clear();
+                            s_draft.customShore2.clear();
+                            s_draft.customShore3 = it.customFile;
+                        }
+                    } else if (it.slot == 1) {
+                        s_draft.shorelineProp1 = static_cast<ShorelineProp1>(it.builtInVal);
+                        s_draft.customShore1.clear();
+                        s_draft.customShore3.clear();
+                    } else if (it.slot == 2) {
+                        s_draft.shorelineProp2 = static_cast<ShorelineProp2>(it.builtInVal);
+                        s_draft.customShore2.clear();
+                        s_draft.customShore3.clear();
+                    }
                     PushDraftLive(); break;
                 }
                 case HitZone::GalModes: {
@@ -14561,9 +14651,22 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     if (it.isCustom) {
                         if (it.slot == 1) { s_draft.shorelineProp1 = ShorelineProp1::Off; s_draft.customShore1 = it.customFile; s_draft.customShore3.clear(); }
                         else if (it.slot == 2) { s_draft.shorelineProp2 = ShorelineProp2::Off; s_draft.customShore2 = it.customFile; s_draft.customShore3.clear(); }
-                        else { s_draft.shorelineProp1 = ShorelineProp1::Off; s_draft.shorelineProp2 = ShorelineProp2::Off; s_draft.customShore1.clear(); s_draft.customShore2.clear(); s_draft.customShore3 = it.customFile; }
-                    } else if (it.slot == 1) { s_draft.shorelineProp1 = static_cast<ShorelineProp1>(it.builtInVal); s_draft.customShore1.clear(); s_draft.customShore3.clear(); }
-                    else if (it.slot == 2) { s_draft.shorelineProp2 = static_cast<ShorelineProp2>(it.builtInVal); s_draft.customShore2.clear(); s_draft.customShore3.clear(); }
+                        else {
+                            s_draft.shorelineProp1 = ShorelineProp1::Off;
+                            s_draft.shorelineProp2 = ShorelineProp2::Off;
+                            s_draft.customShore1.clear();
+                            s_draft.customShore2.clear();
+                            s_draft.customShore3 = it.customFile;
+                        }
+                    } else if (it.slot == 1) {
+                        s_draft.shorelineProp1 = static_cast<ShorelineProp1>(it.builtInVal);
+                        s_draft.customShore1.clear();
+                        s_draft.customShore3.clear();
+                    } else if (it.slot == 2) {
+                        s_draft.shorelineProp2 = static_cast<ShorelineProp2>(it.builtInVal);
+                        s_draft.customShore2.clear();
+                        s_draft.customShore3.clear();
+                    }
                     s_draft.skyAtmosphere = static_cast<SkyAtmosphere>(it.modeSky);
                     s_draft.weatherMode = static_cast<WeatherMode>(it.modeWeather);
                     CloseModesModal();
@@ -14589,8 +14692,16 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (ctrl && wp == 'Z') { DoRevert(); return 0; }
                 if (wp == VK_ESCAPE && s_modesOpen) { CloseModesModal(); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
                 if (wp == VK_ESCAPE && !s_searchQuery.empty()) { s_searchQuery.clear(); s_scrollY = 0; InvalidateRect(hwnd, nullptr, FALSE); return 0; }
-                if (wp == VK_NEXT) { s_scrollY = ClampInt(s_scrollY + static_cast<int>(360 * s_dpi), 0, s_maxScrollY); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
-                if (wp == VK_PRIOR){ s_scrollY = ClampInt(s_scrollY - static_cast<int>(360 * s_dpi), 0, s_maxScrollY); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
+                if (wp == VK_NEXT) {
+                    s_scrollY = ClampInt(s_scrollY + static_cast<int>(360 * s_dpi), 0, s_maxScrollY);
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                    return 0;
+                }
+                if (wp == VK_PRIOR) {
+                    s_scrollY = ClampInt(s_scrollY - static_cast<int>(360 * s_dpi), 0, s_maxScrollY);
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                    return 0;
+                }
                 if (wp == VK_HOME) { s_scrollY = 0; InvalidateRect(hwnd, nullptr, FALSE); return 0; }
                 if (wp == VK_END)  { s_scrollY = s_maxScrollY; InvalidateRect(hwnd, nullptr, FALSE); return 0; }
                 return 0;
@@ -14603,7 +14714,11 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     std::wstring sub = s_focusTextPtr->substr(a, b - a);
                     HGLOBAL hg = GlobalAlloc(GMEM_MOVEABLE, (sub.size() + 1) * sizeof(wchar_t));
                     if (hg) {
-                        if (void* dst = GlobalLock(hg)) { memcpy(dst, sub.c_str(), (sub.size() + 1) * sizeof(wchar_t)); GlobalUnlock(hg); SetClipboardData(CF_UNICODETEXT, hg); }
+                        if (void* dst = GlobalLock(hg)) {
+                            memcpy(dst, sub.c_str(), (sub.size() + 1) * sizeof(wchar_t));
+                            GlobalUnlock(hg);
+                            SetClipboardData(CF_UNICODETEXT, hg);
+                        }
                     }
                     CloseClipboard();
                     if (wp == 'X') { DeleteSelection(); ApplyTextChanged(); }
@@ -14620,8 +14735,22 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 EnsureCaretVisible(std::max(20.0f, (s_focusRect.right - s_focusRect.left) - (s_focusIsSearch ? 56 * s_dpi : 18 * s_dpi)));
                 InvalidateRect(hwnd, nullptr, FALSE); return 0;
             }
-            if (wp == VK_HOME) { s_caretPos = 0; if (!shift) s_selAnchor = 0; s_caretOn = true; EnsureCaretVisible(100.0f); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
-            if (wp == VK_END)  { s_caretPos = s_focusTextPtr->size(); if (!shift) s_selAnchor = s_caretPos; s_caretOn = true; EnsureCaretVisible(std::max(20.0f, (s_focusRect.right - s_focusRect.left) - 20 * s_dpi)); InvalidateRect(hwnd, nullptr, FALSE); return 0; }
+            if (wp == VK_HOME) {
+                s_caretPos = 0;
+                if (!shift) s_selAnchor = 0;
+                s_caretOn = true;
+                EnsureCaretVisible(100.0f);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (wp == VK_END) {
+                s_caretPos = s_focusTextPtr->size();
+                if (!shift) s_selAnchor = s_caretPos;
+                s_caretOn = true;
+                EnsureCaretVisible(std::max(20.0f, (s_focusRect.right - s_focusRect.left) - 20 * s_dpi));
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
             if (wp == VK_DELETE) {
                 if (!DeleteSelection() && s_caretPos < s_focusTextPtr->size()) s_focusTextPtr->erase(s_caretPos, 1);
                 ApplyTextChanged(); return 0;
@@ -15229,7 +15358,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (GetKeyState(VK_CONTROL) & 0x8000) {
                 g_settings.clockWidth = ClampInt(g_settings.clockWidth + step * 10, 140, 600);
                 SaveIntOverride(L"ov_clockWidth", g_settings.clockWidth);
-                { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap.clockWidth = g_settings.clockWidth; g_fluentDraftPending.clockWidth = g_settings.clockWidth; }
+                {
+                    std::lock_guard<std::mutex> lk(g_fluentMtx);
+                    g_fluentSavedSnap.clockWidth = g_settings.clockWidth;
+                    g_fluentDraftPending.clockWidth = g_settings.clockWidth;
+                }
                 WdcFluent::NotifyExternalSync();
                 RenderAllClocks();
                 return 0;
@@ -15245,7 +15378,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (GetKeyState(VK_MENU) & 0x8000) {
                 g_settings.blurStrength = ClampInt(g_settings.blurStrength + step * 5, 0, 100);
                 SaveIntOverride(L"ov_blurStrength", g_settings.blurStrength);
-                { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap.blurStrength = g_settings.blurStrength; g_fluentDraftPending.blurStrength = g_settings.blurStrength; }
+                {
+                    std::lock_guard<std::mutex> lk(g_fluentMtx);
+                    g_fluentSavedSnap.blurStrength = g_settings.blurStrength;
+                    g_fluentDraftPending.blurStrength = g_settings.blurStrength;
+                }
                 WdcFluent::NotifyExternalSync();
                 RenderAllClocks();
                 return 0;
@@ -15394,7 +15531,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case kMsgResetAll:
             g_fluentHasUnsavedDraft.store(false);
             ResetAllOverrides(); LoadSettings(); CreateClockInstances();
-            { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; g_fluentDraftPending = g_settings; g_fluentCustomPresets = ListCustomPresetNames(); }
+            {
+                std::lock_guard<std::mutex> lk(g_fluentMtx);
+                g_fluentSavedSnap = g_settings;
+                g_fluentDraftPending = g_settings;
+                g_fluentCustomPresets = ListCustomPresetNames();
+            }
             WdcFluent::NotifyRefresh();
             return 0;
         case kMsgRefreshGallery:
