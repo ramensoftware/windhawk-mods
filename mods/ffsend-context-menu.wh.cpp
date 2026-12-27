@@ -2,7 +2,7 @@
 // @id              ffsend-context-menu
 // @name            Context Menu: Send (ffsend)
 // @description     Adds "Send (ffsend)" directly inside the Explorer "Send to" ("Wyślij do") submenu with embedded cloud icon, live ping/uptime server selection from GitHub, pre-compression size check, .zip/.tar/.tar.gz/.7z archiving, dark mode, DPI scaling, and a real-time progress dialog.
-// @version         0.4.0
+// @version         0.4.1
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @homepage        https://github.com/jakubix30/ffsend-sendto
@@ -106,6 +106,19 @@ Integrates [ffsend](https://github.com/timvisee/ffsend) directly into the Window
 - autoCloseMs: 1500
   $name: Auto-close delay (ms)
   $description: Milliseconds before the dialog closes automatically after a successful upload (0 = keep open).
+- language: auto
+  $name: UI language
+  $description: Language for the upload dialog and status messages. Auto follows your Windows display language.
+  $options:
+  - auto: Auto (Windows language)
+  - en: English
+  - pl: Polski (Polish)
+  - de: Deutsch (German)
+  - fr: Français (French)
+  - es: Español (Spanish)
+  - ru: Русский (Russian)
+  - uk: Українська (Ukrainian)
+  - zh: 中文 (Chinese)
 - theme: system
   $name: Dialog theme
   $description: Choose light, dark, or follow Windows system theme for the upload progress dialog.
@@ -198,6 +211,7 @@ struct Settings {
     std::vector<std::wstring> manualInstances;
     bool useGitHubDiscovery = true;
     int autoCloseMs = 1500;
+    std::wstring language = L"auto";
     DialogTheme theme = DialogTheme::System;
     int dpiScalePercent = 0; // 0 = auto system DPI
     int fontSize = 9;
@@ -284,6 +298,11 @@ void LoadSettings() {
     if (s.autoCloseMs < 0) s.autoCloseMs = 0;
     if (s.autoCloseMs > 60000) s.autoCloseMs = 60000;
 
+    s.language = GetStringSettingSafe(L"language");
+    if (s.language.empty()) {
+        s.language = L"auto";
+    }
+
     std::wstring themeStr = GetStringSettingSafe(L"theme");
     if (_wcsicmp(themeStr.c_str(), L"dark") == 0) {
         s.theme = DialogTheme::Dark;
@@ -303,6 +322,316 @@ void LoadSettings() {
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = std::move(s);
+}
+
+// ============================================================================
+// Localization (8 languages + automatic Windows display language detection)
+// ============================================================================
+
+struct LocalizedStrings {
+    const wchar_t* noFile;
+    const wchar_t* cancel;
+    const wchar_t* close;
+    const wchar_t* searchingServers;
+    const wchar_t* checkingPing;
+    const wchar_t* checkingConn;
+    const wchar_t* searchingBackupGitHub;
+    const wchar_t* ffsendNotFound;
+    const wchar_t* ffsendNotFoundHint;
+    const wchar_t* fileTooLarge;
+    const wchar_t* fileTooLargeFmt; // size, maxLimit
+    const wchar_t* noConnection;
+    const wchar_t* noConnectionHint;
+    const wchar_t* packingFmt; // host, ping, uptime, action
+    const wchar_t* packErrorZip;
+    const wchar_t* packErrorTar;
+    const wchar_t* packErrorTarGz;
+    const wchar_t* packError7z;
+    const wchar_t* sevenZipMissing;
+    const wchar_t* sevenZipMissingHint;
+    const wchar_t* sendingFmt; // host, ping
+    const wchar_t* backupSendingFmt; // host, ping, uptime
+    const wchar_t* switchingFmt; // oldHost, newHost, newPing
+    const wchar_t* successFmt; // host
+    const wchar_t* uploadErrorFmt; // exitCode
+    const wchar_t* unexpectedError;
+    const wchar_t* etaPrefix;
+    const wchar_t* packSuffix; // e.g. "_bundle" / "_paczka"
+};
+
+const LocalizedStrings& GetLocalizedStrings(const std::wstring& langSetting) {
+    std::wstring code = langSetting;
+    if (code.empty() || _wcsicmp(code.c_str(), L"auto") == 0) {
+        LANGID lid = GetUserDefaultUILanguage();
+        WORD prim = PRIMARYLANGID(lid);
+        switch (prim) {
+            case LANG_POLISH:    code = L"pl"; break;
+            case LANG_GERMAN:    code = L"de"; break;
+            case LANG_FRENCH:    code = L"fr"; break;
+            case LANG_SPANISH:   code = L"es"; break;
+            case LANG_RUSSIAN:   code = L"ru"; break;
+            case LANG_UKRAINIAN: code = L"uk"; break;
+            case LANG_CHINESE:   code = L"zh"; break;
+            default:             code = L"en"; break;
+        }
+    }
+
+    static const LocalizedStrings kEN = {
+        L"No file selected",
+        L"Cancel",
+        L"Close",
+        L"Finding Send servers...",
+        L"Testing Send servers (ping)...",
+        L"Checking connection to Send servers...",
+        L"Searching backup servers on GitHub...",
+        L"ffsend.exe not found",
+        L"Set the correct path to ffsend.exe in Windhawk mod settings.",
+        L"File is too large",
+        L"Size (%s) exceeds the largest server limit (%s).",
+        L"No connection to Send servers",
+        L"Check your internet connection or try again.",
+        L"%s (ping: %llu ms \u2022 Uptime: %.1f%%) \u2022 %s",
+        L"ZIP creation failed",
+        L"TAR creation failed",
+        L"TAR.GZ compression failed",
+        L"7Z compression failed",
+        L"7z.exe not found",
+        L"Install 7-Zip or configure sevenZipPath in mod settings.",
+        L"%s (%llu ms) \u2022 Encrypting and uploading...",
+        L"Backup: %s (%llu ms \u2022 Uptime: %.1f%%) \u2022 Uploading...",
+        L"Error on %s! Switching to: %s (%llu ms)...",
+        L"\u2713 Uploaded to %s! Link copied to clipboard.",
+        L"Upload failed (code %u)",
+        L"Unexpected error occurred",
+        L"eta ",
+        L"_bundle"
+    };
+
+    static const LocalizedStrings kPL = {
+        L"Nie wybrano pliku",
+        L"Anuluj",
+        L"Zamknij",
+        L"Wyszukiwanie serwer\u00f3w Send...",
+        L"Szybki test serwer\u00f3w Send (ping)...",
+        L"Sprawdzanie po\u0142\u0105czenia z serwerami Send...",
+        L"Szukanie zapasowych serwer\u00f3w na GitHub...",
+        L"Nie znaleziono pliku ffsend.exe",
+        L"Ustaw poprawn\u0105 \u015bcie\u017ck\u0119 do ffsend.exe w ustawieniach moda Windhawk.",
+        L"Plik jest za du\u017cy",
+        L"Rozmiar (%s) przekracza limit najwi\u0119kszego serwera (%s).",
+        L"Brak po\u0142\u0105czenia z serwerami Send",
+        L"Sprawd\u017a po\u0142\u0105czenie z internetem lub spr\u00f3buj ponownie.",
+        L"%s (ping: %llu ms \u2022 Uptime: %.1f%%) \u2022 %s",
+        L"B\u0142\u0105d pakowania ZIP",
+        L"B\u0142\u0105d pakowania TAR",
+        L"B\u0142\u0105d kompresji TAR.GZ",
+        L"B\u0142\u0105d kompresji 7Z",
+        L"Nie znaleziono 7z.exe",
+        L"Zainstaluj 7-Zip lub ustaw poprawn\u0105 \u015bcie\u017ck\u0119 sevenZipPath w ustawieniach moda.",
+        L"%s (%llu ms) \u2022 Szyfrowanie i wysy\u0142anie...",
+        L"Zapasowy: %s (%llu ms \u2022 Uptime: %.1f%%) \u2022 Wysy\u0142anie...",
+        L"B\u0142\u0105d na %s! Prze\u0142\u0105czanie na: %s (%llu ms)...",
+        L"\u2713 Wys\u0142ano na %s! Link skopiowany do schowka.",
+        L"B\u0142\u0105d wysy\u0142ania (kod %u)",
+        L"Wyst\u0105pi\u0142 nieoczekiwany b\u0142\u0105d",
+        L"ok. ",
+        L"_paczka"
+    };
+
+    static const LocalizedStrings kDE = {
+        L"Keine Datei ausgew\u00e4hlt",
+        L"Abbrechen",
+        L"Schlie\u00dfen",
+        L"Suche Send-Server...",
+        L"Teste Send-Server (Ping)...",
+        L"Pr\u00fcfe Verbindung zu Send-Servern...",
+        L"Suche Backup-Server auf GitHub...",
+        L"ffsend.exe nicht gefunden",
+        L"Bitte den korrekten Pfad zu ffsend.exe in den Einstellungen setzen.",
+        L"Datei ist zu gro\u00df",
+        L"Gr\u00f6\u00dfe (%s) \u00fcberschreitet das Limit (%s).",
+        L"Keine Verbindung zu Send-Servern",
+        L"Internetverbindung pr\u00fcfen oder erneut versuchen.",
+        L"%s (Ping: %llu ms \u2022 Uptime: %.1f%%) \u2022 %s",
+        L"ZIP-Erstellung fehlgeschlagen",
+        L"TAR-Erstellung fehlgeschlagen",
+        L"TAR.GZ-Komprimierung fehlgeschlagen",
+        L"7Z-Komprimierung fehlgeschlagen",
+        L"7z.exe nicht gefunden",
+        L"Installiere 7-Zip oder setze sevenZipPath in den Einstellungen.",
+        L"%s (%llu ms) \u2022 Verschl\u00fcssele und lade hoch...",
+        L"Backup: %s (%llu ms \u2022 Uptime: %.1f%%) \u2022 Hochladen...",
+        L"Fehler bei %s! Wechsle zu: %s (%llu ms)...",
+        L"\u2713 Hochgeladen zu %s! Link in Zwischenablage kopiert.",
+        L"Upload fehlgeschlagen (Code %u)",
+        L"Unerwarteter Fehler",
+        L"ca. ",
+        L"_paket"
+    };
+
+    static const LocalizedStrings kFR = {
+        L"Aucun fichier s\u00e9lectionn\u00e9",
+        L"Annuler",
+        L"Fermer",
+        L"Recherche des serveurs Send...",
+        L"Test des serveurs Send (ping)...",
+        L"V\u00e9rification de la connexion...",
+        L"Recherche de serveurs de secours sur GitHub...",
+        L"ffsend.exe introuvable",
+        L"D\u00e9finissez le chemin vers ffsend.exe dans les param\u00e8tres.",
+        L"Fichier trop volumineux",
+        L"La taille (%s) d\u00e9passe la limite (%s).",
+        L"Aucune connexion aux serveurs Send",
+        L"V\u00e9rifiez votre connexion Internet et r\u00e9essayez.",
+        L"%s (ping: %llu ms \u2022 Uptime: %.1f%%) \u2022 %s",
+        L"\u00c9chec de cr\u00e9ation du ZIP",
+        L"\u00c9chec de cr\u00e9ation du TAR",
+        L"\u00c9chec de compression TAR.GZ",
+        L"\u00c9chec de compression 7Z",
+        L"7z.exe introuvable",
+        L"Installez 7-Zip ou configurez sevenZipPath.",
+        L"%s (%llu ms) \u2022 Chiffrement et envoi...",
+        L"Secours: %s (%llu ms \u2022 Uptime: %.1f%%) \u2022 Envoi...",
+        L"Erreur sur %s ! Bascule vers : %s (%llu ms)...",
+        L"\u2713 Envoy\u00e9 sur %s ! Lien copi\u00e9.",
+        L"\u00c9chec de l'envoi (code %u)",
+        L"Erreur inattendue",
+        L"env. ",
+        L"_archive"
+    };
+
+    static const LocalizedStrings kES = {
+        L"Ning\u00fan archivo seleccionado",
+        L"Cancelar",
+        L"Cerrar",
+        L"Buscando servidores Send...",
+        L"Probando servidores Send (ping)...",
+        L"Comprobando conexi\u00f3n...",
+        L"Buscando servidores de respaldo en GitHub...",
+        L"No se encontr\u00f3 ffsend.exe",
+        L"Configura la ruta correcta a ffsend.exe en los ajustes.",
+        L"Archivo demasiado grande",
+        L"El tama\u00f1o (%s) supera el l\u00edmite (%s).",
+        L"Sin conexi\u00f3n con servidores Send",
+        L"Comprueba tu conexi\u00f3n a Internet o int\u00e9ntalo de nuevo.",
+        L"%s (ping: %llu ms \u2022 Uptime: %.1f%%) \u2022 %s",
+        L"Error al crear ZIP",
+        L"Error al crear TAR",
+        L"Error al comprimir TAR.GZ",
+        L"Error al comprimir 7Z",
+        L"No se encontr\u00f3 7z.exe",
+        L"Instala 7-Zip o configura sevenZipPath.",
+        L"%s (%llu ms) \u2022 Cifrando y subiendo...",
+        L"Respaldo: %s (%llu ms \u2022 Uptime: %.1f%%) \u2022 Subiendo...",
+        L"Error en %s! Cambiando a: %s (%llu ms)...",
+        L"\u2713 Subido a %s! Enlace copiado al portapapeles.",
+        L"Error al subir (c\u00f3digo %u)",
+        L"Error inesperado",
+        L"aprox. ",
+        L"_paquete"
+    };
+
+    static const LocalizedStrings kRU = {
+        L"\u0424\u0430\u0439\u043b \u043d\u0435 \u0432\u044b\u0431\u0440\u0430\u043d",
+        L"\u041e\u0442\u043c\u0435\u043d\u0430",
+        L"\u0417\u0430\u043a\u0440\u044b\u0442\u044c",
+        L"\u041f\u043e\u0438\u0441\u043a \u0441\u0435\u0440\u0432\u0435\u0440\u043e\u0432 Send...",
+        L"\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u043e\u0432 Send (ping)...",
+        L"\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0441\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u044f...",
+        L"\u041f\u043e\u0438\u0441\u043a \u0440\u0435\u0437\u0435\u0440\u0432\u043d\u044b\u0445 \u0441\u0435\u0440\u0432\u0435\u0440\u043e\u0432 \u043d\u0430 GitHub...",
+        L"ffsend.exe \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d",
+        L"\u0423\u043a\u0430\u0436\u0438\u0442\u0435 \u043f\u0443\u0442\u044c \u043a ffsend.exe \u0432 \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0430\u0445.",
+        L"\u0424\u0430\u0439\u043b \u0441\u043b\u0438\u0448\u043a\u043e\u043c \u0431\u043e\u043b\u044c\u0448\u043e\u0439",
+        L"\u0420\u0430\u0437\u043c\u0435\u0440 (%s) \u043f\u0440\u0435\u0432\u044b\u0448\u0430\u0435\u0442 \u043b\u0438\u043c\u0438\u0442 (%s).",
+        L"\u041d\u0435\u0442 \u0441\u0432\u044f\u0437\u0438 \u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u0430\u043c\u0438 Send",
+        L"\u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442 \u0438 \u043f\u043e\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0441\u043d\u043e\u0432\u0430.",
+        L"%s (ping: %llu ms \u2022 Uptime: %.1f%%) \u2022 %s",
+        L"\u041e\u0448\u0438\u0431\u043a\u0430 \u0441\u043e\u0437\u0434\u0430\u043d\u0438\u044f ZIP",
+        L"\u041e\u0448\u0438\u0431\u043a\u0430 \u0441\u043e\u0437\u0434\u0430\u043d\u0438\u044f TAR",
+        L"\u041e\u0448\u0438\u0431\u043a\u0430 \u0441\u0436\u0430\u0442\u0438\u044f TAR.GZ",
+        L"\u041e\u0448\u0438\u0431\u043a\u0430 \u0441\u0436\u0430\u0442\u0438\u044f 7Z",
+        L"7z.exe \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d",
+        L"\u0423\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u0435 7-Zip \u0438\u043b\u0438 \u0443\u043a\u0430\u0436\u0438\u0442\u0435 sevenZipPath.",
+        L"%s (%llu ms) \u2022 \u0428\u0438\u0444\u0440\u043e\u0432\u0430\u043d\u0438\u0435 \u0438 \u043e\u0442\u043f\u0440\u0430\u0432\u043a\u0430...",
+        L"\u0420\u0435\u0437\u0435\u0440\u0432: %s (%llu ms \u2022 Uptime: %.1f%%) \u2022 \u041e\u0442\u043f\u0440\u0430\u0432\u043a\u0430...",
+        L"\u041e\u0448\u0438\u0431\u043a\u0430 \u043d\u0430 %s! \u041f\u0435\u0440\u0435\u0445\u043e\u0434 \u043d\u0430: %s (%llu ms)...",
+        L"\u2713 \u041e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e \u043d\u0430 %s! \u0421\u0441\u044b\u043b\u043a\u0430 \u0441\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u043d\u0430.",
+        L"\u041e\u0448\u0438\u0431\u043a\u0430 \u043e\u0442\u043f\u0440\u0430\u0432\u043a\u0438 (\u043a\u043e\u0434 %u)",
+        L"\u041d\u0435\u043f\u0440\u0435\u0434\u0432\u0438\u0434\u0435\u043d\u043d\u0430\u044f \u043e\u0448\u0438\u0431\u043a\u0430",
+        L"~",
+        L"_bundle"
+    };
+
+    static const LocalizedStrings kUK = {
+        L"\u0424\u0430\u0439\u043b \u043d\u0435 \u0432\u0438\u0431\u0440\u0430\u043d\u043e",
+        L"\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438",
+        L"\u0417\u0430\u043a\u0440\u0438\u0442\u0438",
+        L"\u041f\u043e\u0448\u0443\u043a \u0441\u0435\u0440\u0432\u0435\u0440\u0456\u0432 Send...",
+        L"\u0422\u0435\u0441\u0442 \u0441\u0435\u0440\u0432\u0435\u0440\u0456\u0432 Send (ping)...",
+        L"\u041f\u0435\u0440\u0435\u0432\u0456\u0440\u043a\u0430 \u0437'\u0454\u0434\u043d\u0430\u043d\u043d\u044f...",
+        L"\u041f\u043e\u0448\u0443\u043a \u0440\u0435\u0437\u0435\u0440\u0432\u043d\u0438\u0445 \u0441\u0435\u0440\u0432\u0435\u0440\u0456\u0432 \u043d\u0430 GitHub...",
+        L"ffsend.exe \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e",
+        L"\u0412\u043a\u0430\u0436\u0456\u0442\u044c \u0448\u043b\u044f\u0445 \u0434\u043e ffsend.exe \u0443 \u043d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f\u0445.",
+        L"\u0424\u0430\u0439\u043b \u0437\u0430\u043d\u0430\u0434\u0442\u043e \u0432\u0435\u043b\u0438\u043a\u0438\u0439",
+        L"\u0420\u043e\u0437\u043c\u0456\u0440 (%s) \u043f\u0435\u0440\u0435\u0432\u0438\u0449\u0443\u0454 \u043b\u0456\u043c\u0456\u0442 (%s).",
+        L"\u041d\u0435\u043c\u0430\u0454 \u0437\u0432'\u044f\u0437\u043a\u0443 \u0437 \u0441\u0435\u0440\u0432\u0435\u0440\u0430\u043c\u0438 Send",
+        L"\u041f\u0435\u0440\u0435\u0432\u0456\u0440\u0442\u0435 \u0456\u043d\u0442\u0435\u0440\u043d\u0435\u0442 \u0456 \u0441\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0449\u0435 \u0440\u0430\u0437.",
+        L"%s (ping: %llu ms \u2022 Uptime: %.1f%%) \u2022 %s",
+        L"\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u0441\u0442\u0432\u043e\u0440\u0435\u043d\u043d\u044f ZIP",
+        L"\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u0441\u0442\u0432\u043e\u0440\u0435\u043d\u043d\u044f TAR",
+        L"\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u0441\u0442\u0438\u0441\u043d\u0435\u043d\u043d\u044f TAR.GZ",
+        L"\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u0441\u0442\u0438\u0441\u043d\u0435\u043d\u043d\u044f 7Z",
+        L"7z.exe \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e",
+        L"\u0412\u0441\u0442\u0430\u043d\u043e\u0432\u0456\u0442\u044c 7-Zip \u0430\u0431\u043e \u0432\u043a\u0430\u0436\u0456\u0442\u044c sevenZipPath.",
+        L"%s (%llu ms) \u2022 \u0428\u0438\u0444\u0440\u0443\u0432\u0430\u043d\u043d\u044f \u0442\u0430 \u043d\u0430\u0434\u0441\u0438\u043b\u0430\u043d\u043d\u044f...",
+        L"\u0420\u0435\u0437\u0435\u0440\u0432: %s (%llu ms \u2022 Uptime: %.1f%%) \u2022 \u041d\u0430\u0434\u0441\u0438\u043b\u0430\u043d\u043d\u044f...",
+        L"\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u043d\u0430 %s! \u041f\u0435\u0440\u0435\u0445\u0456\u0434 \u043d\u0430: %s (%llu ms)...",
+        L"\u2713 \u041d\u0430\u0434\u0456\u0441\u043b\u0430\u043d\u043e \u043d\u0430 %s! \u041f\u043e\u0441\u0438\u043b\u0430\u043d\u043d\u044f \u0441\u043a\u043e\u043f\u0456\u0439\u043e\u0432\u0430\u043d\u043e.",
+        L"\u041f\u043e\u043c\u0438\u043b\u043a\u0430 \u043d\u0430\u0434\u0441\u0438\u043b\u0430\u043d\u043d\u044f (\u043a\u043e\u0434 %u)",
+        L"\u041d\u0435\u043e\u0447\u0456\u043a\u0443\u0432\u0430\u043d\u0430 \u043f\u043e\u043c\u0438\u043b\u043a\u0430",
+        L"~",
+        L"_bundle"
+    };
+
+    static const LocalizedStrings kZH = {
+        L"\u672a\u9009\u62e9\u6587\u4ef6",
+        L"\u53d6\u6d88",
+        L"\u5173\u95ed",
+        L"\u6b63\u5728\u67e5\u627e Send \u670d\u52a1\u5668...",
+        L"\u6b63\u5728\u6d4b\u8bd5 Send \u670d\u52a1\u5668 (ping)...",
+        L"\u6b63\u5728\u68c0\u67e5\u670d\u52a1\u5668\u8fde\u63a5...",
+        L"\u6b63\u5728\u4ece GitHub \u67e5\u627e\u5907\u7528\u670d\u52a1\u5668...",
+        L"\u672a\u627e\u5230 ffsend.exe",
+        L"\u8bf7\u5728\u8bbe\u7f6e\u4e2d\u914d\u7f6e\u6b63\u786e\u7684 ffsend.exe \u8def\u5f84\u3002",
+        L"\u6587\u4ef6\u8fc7\u5927",
+        L"\u5927\u5c0f (%s) \u8d85\u8fc7\u6700\u5927\u670d\u52a1\u5668\u9650\u5236 (%s)\u3002",
+        L"\u65e0\u6cd5\u8fde\u63a5 Send \u670d\u52a1\u5668",
+        L"\u8bf7\u68c0\u67e5\u7f51\u7edc\u8fde\u63a5\u6216\u91cd\u8bd5\u3002",
+        L"%s (ping: %llu ms \u2022 \u53ef\u7528\u7387: %.1f%%) \u2022 %s",
+        L"ZIP \u521b\u5efa\u5931\u8d25",
+        L"TAR \u521b\u5efa\u5931\u8d25",
+        L"TAR.GZ \u538b\u7f29\u5931\u8d25",
+        L"7Z \u538b\u7f29\u5931\u8d25",
+        L"\u672a\u627e\u5230 7z.exe",
+        L"\u8bf7\u5b89\u88c5 7-Zip \u6216\u8bbe\u7f6e sevenZipPath\u3002",
+        L"%s (%llu ms) \u2022 \u6b63\u5728\u52a0\u5bc6\u5e76\u4e0a\u4f20...",
+        L"\u5907\u7528: %s (%llu ms \u2022 \u53ef\u7528\u7387: %.1f%%) \u2022 \u4e0a\u4f20\u4e2d...",
+        L"%s \u51fa\u9519\uff01\u5207\u6362\u5230: %s (%llu ms)...",
+        L"\u2713 \u5df2\u4e0a\u4f20\u81f3 %s\uff01\u94fe\u63a5\u5df2\u590d\u5236\u3002",
+        L"\u4e0a\u4f20\u5931\u8d25 (\u4ee3\u7801 %u)",
+        L"\u53d1\u751f\u672a\u77e5\u9519\u8bef",
+        L"\u7ea6 ",
+        L"_bundle"
+    };
+
+    if (_wcsicmp(code.c_str(), L"pl") == 0) return kPL;
+    if (_wcsicmp(code.c_str(), L"de") == 0) return kDE;
+    if (_wcsicmp(code.c_str(), L"fr") == 0) return kFR;
+    if (_wcsicmp(code.c_str(), L"es") == 0) return kES;
+    if (_wcsicmp(code.c_str(), L"ru") == 0) return kRU;
+    if (_wcsicmp(code.c_str(), L"uk") == 0) return kUK;
+    if (_wcsicmp(code.c_str(), L"zh") == 0) return kZH;
+    return kEN;
 }
 
 Settings GetSettingsCopy() {
@@ -1703,7 +2032,7 @@ std::vector<SendInstance> EvaluateInstances(
 // Progress Parsing from ffsend stderr
 // ============================================================================
 
-bool ParseFfsendProgressLine(const std::string& line, const std::string& hostName, int& outPct, std::wstring& outStatus) {
+bool ParseFfsendProgressLine(const std::string& line, const std::string& hostName, const wchar_t* etaPrefix, int& outPct, std::wstring& outStatus) {
     // Example: Encrypt & Upload 583.85 KB / 5.00 MB [==>----------------] 11.40 % 1.37 MB/s 3s
     size_t start = line.find("Encrypt & Upload");
     if (start == std::string::npos) return false;
@@ -1746,7 +2075,7 @@ bool ParseFfsendProgressLine(const std::string& line, const std::string& hostNam
         status += L" \u2022 " + Utf8ToWide(speed);
     }
     if (!eta.empty()) {
-        status += L" \u2022 ok. " + Utf8ToWide(eta);
+        status += L" \u2022 " + std::wstring(etaPrefix ? etaPrefix : L"eta ") + Utf8ToWide(eta);
     }
     outStatus = std::move(status);
     return true;
@@ -1828,6 +2157,7 @@ void PostDone(HWND hwnd, bool success, const std::wstring& statusText, const std
 void RunUploadWorker(UploadDialogState* st) {
     std::wstring tempZipPath;
     HWND hwnd = st->hwnd;
+    const LocalizedStrings& tr = GetLocalizedStrings(st->settings.language);
 
     auto cleanupTemp = [&]() {
         if (!tempZipPath.empty()) {
@@ -1839,16 +2169,14 @@ void RunUploadWorker(UploadDialogState* st) {
     try {
         std::wstring ffsendExe = ResolveFfsendPath(st->settings);
         if (!IsFileW(ffsendExe)) {
-            PostDone(hwnd, false, L"Nie znaleziono pliku ffsend.exe", L"Ustaw poprawn\u0105 \u015bcie\u017ck\u0119 do ffsend.exe w ustawieniach moda Windhawk.");
+            PostDone(hwnd, false, tr.ffsendNotFound, tr.ffsendNotFoundHint);
             return;
         }
 
         uint64_t totalInputSize = CalculateTotalInputSize(st->filePaths);
 
         // Fast path: probe manual/built-in instances first (zero GitHub README delay!)
-        PostStatus(hwnd, st->settings.checkPing
-            ? L"Szybki test serwer\u00f3w Send (ping)..."
-            : L"Sprawdzanie po\u0142\u0105czenia z serwerami Send...");
+        PostStatus(hwnd, st->settings.checkPing ? tr.checkingPing : tr.checkingConn);
 
         auto candidates = DiscoverInstances(st->settings.manualInstances, false);
         if (st->cancelled.load()) return;
@@ -1858,7 +2186,7 @@ void RunUploadWorker(UploadDialogState* st) {
 
         // Only query GitHub send-instances directory if none of the manual/default servers responded/fit
         if (eligible.empty() && st->settings.useGitHubDiscovery) {
-            PostStatus(hwnd, L"Szukanie zapasowych serwer\u00f3w na GitHub...");
+            PostStatus(hwnd, tr.searchingBackupGitHub);
             candidates = DiscoverInstances(st->settings.manualInstances, true);
             if (st->cancelled.load()) return;
             eligible = EvaluateInstances(candidates, totalInputSize, st->settings.checkPing, st->settings.checkUptime, st->settings.minUptimePercent, st->cancelled);
@@ -1875,10 +2203,11 @@ void RunUploadWorker(UploadDialogState* st) {
                 }
             }
             if (anyAlive && maxLimit > 0 && totalInputSize > maxLimit) {
-                std::wstring err = L"Rozmiar (" + FormatBytesW(totalInputSize) + L") przekracza limit najwi\u0119kszego serwera (" + FormatBytesW(maxLimit) + L").";
-                PostDone(hwnd, false, L"Plik jest za du\u017cy", err);
+                wchar_t errBuf[256];
+                swprintf_s(errBuf, tr.fileTooLargeFmt, FormatBytesW(totalInputSize).c_str(), FormatBytesW(maxLimit).c_str());
+                PostDone(hwnd, false, tr.fileTooLarge, errBuf);
             } else {
-                PostDone(hwnd, false, L"Brak po\u0142\u0105czenia z serwerami Send", L"Sprawd\u017a po\u0142\u0105czenie z internetem lub spr\u00f3buj ponownie.");
+                PostDone(hwnd, false, tr.noConnection, tr.noConnectionHint);
             }
             return;
         }
@@ -1917,7 +2246,7 @@ void RunUploadWorker(UploadDialogState* st) {
             if (st->filePaths.size() == 1) {
                 archiveName = GetFileNameW(st->filePaths[0]) + ext;
             } else {
-                archiveName = GetFileNameWithoutExtW(st->filePaths[0]) + L"_paczka" + ext;
+                archiveName = GetFileNameWithoutExtW(st->filePaths[0]) + tr.packSuffix + ext;
             }
 
             wchar_t tempDir[MAX_PATH] = {};
@@ -2042,13 +2371,10 @@ void RunUploadWorker(UploadDialogState* st) {
 
             wchar_t statusBuf[256];
             if (i > 0) {
-                swprintf_s(statusBuf, L"Zapasowy: %s (%llu ms \u2022 Uptime: %.1f%%) \u2022 Wysy\u0142anie...",
+                swprintf_s(statusBuf, tr.backupSendingFmt,
                     finalHostW.c_str(), (unsigned long long)cur.pingMs, cur.uptime);
-            } else if (!cur.country.empty()) {
-                swprintf_s(statusBuf, L"%s (%llu ms \u2022 %s) \u2022 Szyfrowanie i wysy\u0142anie...",
-                    finalHostW.c_str(), (unsigned long long)cur.pingMs, Utf8ToWide(cur.country).c_str());
             } else {
-                swprintf_s(statusBuf, L"%s (%llu ms) \u2022 Szyfrowanie i wysy\u0142anie...",
+                swprintf_s(statusBuf, tr.sendingFmt,
                     finalHostW.c_str(), (unsigned long long)cur.pingMs);
             }
             PostStatus(hwnd, statusBuf);
@@ -2133,7 +2459,7 @@ void RunUploadWorker(UploadDialogState* st) {
                             stderrAll += lineBuf + "\n";
                             int pct = 0;
                             std::wstring progText;
-                            if (ParseFfsendProgressLine(lineBuf, cur.host, pct, progText)) {
+                            if (ParseFfsendProgressLine(lineBuf, cur.host, tr.etaPrefix, pct, progText)) {
                                 PostProgress(hwnd, pct, false);
                                 PostStatus(hwnd, progText);
                             }
@@ -2148,7 +2474,7 @@ void RunUploadWorker(UploadDialogState* st) {
                 stderrAll += lineBuf + "\n";
                 int pct = 0;
                 std::wstring progText;
-                if (ParseFfsendProgressLine(lineBuf, cur.host, pct, progText)) {
+                if (ParseFfsendProgressLine(lineBuf, cur.host, tr.etaPrefix, pct, progText)) {
                     PostProgress(hwnd, pct, false);
                     PostStatus(hwnd, progText);
                 }
@@ -2189,7 +2515,7 @@ void RunUploadWorker(UploadDialogState* st) {
 
             if (i + 1 < eligible.size()) {
                 wchar_t fbBuf[256];
-                swprintf_s(fbBuf, L"B\u0142\u0105d na %s! Prze\u0142\u0105czanie na: %s (%llu ms)...",
+                swprintf_s(fbBuf, tr.switchingFmt,
                     finalHostW.c_str(), Utf8ToWide(eligible[i + 1].host).c_str(), (unsigned long long)eligible[i + 1].pingMs);
                 PostStatus(hwnd, fbBuf);
                 Sleep(500);
@@ -2200,13 +2526,17 @@ void RunUploadWorker(UploadDialogState* st) {
 
         if (uploaded) {
             CopyTextToClipboardW(hwnd, shareUrlW);
-            PostDone(hwnd, true, L"\u2713 Wys\u0142ano na " + finalHostW + L"! Link skopiowany do schowka.", shareUrlW);
+            wchar_t okBuf[256];
+            swprintf_s(okBuf, tr.successFmt, finalHostW.c_str());
+            PostDone(hwnd, true, okBuf, shareUrlW);
         } else {
-            PostDone(hwnd, false, L"B\u0142\u0105d wysy\u0142ania (kod " + std::to_wstring(lastExitCode) + L")", lastErrorW);
+            wchar_t errTitle[128];
+            swprintf_s(errTitle, tr.uploadErrorFmt, (unsigned int)lastExitCode);
+            PostDone(hwnd, false, errTitle, lastErrorW);
         }
     } catch (...) {
         cleanupTemp();
-        PostDone(hwnd, false, L"Wyst\u0105pi\u0142 nieoczekiwany b\u0142\u0105d", L"Sprawd\u017a po\u0142\u0105czenie i konfiguracj\u0119 ffsend.exe.");
+        PostDone(hwnd, false, tr.unexpectedError, tr.noConnectionHint);
     }
 }
 
@@ -2290,20 +2620,21 @@ LRESULT CALLBACK UploadDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
                 SendMessageW(st->hIconCtrl, STM_SETICON, (WPARAM)st->hDialogIcon, 0);
             }
 
+            const LocalizedStrings& tr = GetLocalizedStrings(st->settings.language);
             std::wstring titleText;
             if (st->filePaths.empty()) {
-                titleText = L"Nie wybrano pliku";
+                titleText = tr.noFile;
             } else if (st->filePaths.size() == 1) {
                 titleText = IsDirectoryW(st->filePaths[0]) ? (GetFileNameW(st->filePaths[0]) + L".zip") : GetFileNameW(st->filePaths[0]);
             } else {
-                titleText = GetFileNameWithoutExtW(st->filePaths[0]) + L"_paczka.zip";
+                titleText = GetFileNameWithoutExtW(st->filePaths[0]) + tr.packSuffix + L".zip";
             }
 
             st->hTitle = CreateWindowExW(0, L"STATIC", titleText.c_str(), WS_CHILD | WS_VISIBLE | SS_ENDELLIPSIS,
                 ScalePx(62, sc), ScalePx(14, sc), ScalePx(422, sc), ScalePx(24, sc), hwnd, (HMENU)kCtrlTitle, nullptr, nullptr);
             SendMessageW(st->hTitle, WM_SETFONT, (WPARAM)st->hFontBold, TRUE);
 
-            st->hStatus = CreateWindowExW(0, L"STATIC", L"Wyszukiwanie serwer\u00f3w Send...", WS_CHILD | WS_VISIBLE | SS_ENDELLIPSIS,
+            st->hStatus = CreateWindowExW(0, L"STATIC", tr.searchingServers, WS_CHILD | WS_VISIBLE | SS_ENDELLIPSIS,
                 ScalePx(62, sc), ScalePx(40, sc), ScalePx(422, sc), ScalePx(22, sc), hwnd, (HMENU)kCtrlStatus, nullptr, nullptr);
             SendMessageW(st->hStatus, WM_SETFONT, (WPARAM)st->hFontRegular, TRUE);
 
@@ -2320,7 +2651,7 @@ LRESULT CALLBACK UploadDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
                 ScalePx(16, sc), ScalePx(72, sc), ScalePx(468, sc), ScalePx(25, sc), hwnd, (HMENU)kCtrlLink, nullptr, nullptr);
             SendMessageW(st->hLink, WM_SETFONT, (WPARAM)st->hFontRegular, TRUE);
 
-            st->hCloseBtn = CreateWindowExW(0, L"BUTTON", L"Anuluj", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP,
+            st->hCloseBtn = CreateWindowExW(0, L"BUTTON", tr.cancel, WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP,
                 ScalePx(394, sc), ScalePx(114, sc), ScalePx(90, sc), ScalePx(32, sc), hwnd, (HMENU)kCtrlCloseBtn, nullptr, nullptr);
             SendMessageW(st->hCloseBtn, WM_SETFONT, (WPARAM)st->hFontRegular, TRUE);
             if (st->isDark) {
@@ -2428,7 +2759,7 @@ LRESULT CALLBACK UploadDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
                 ShowWindow(st->hProgress, SW_HIDE);
                 SetWindowTextW(st->hLink, p->linkOrError.c_str());
                 ShowWindow(st->hLink, SW_SHOW);
-                SetWindowTextW(st->hCloseBtn, L"Zamknij");
+                SetWindowTextW(st->hCloseBtn, GetLocalizedStrings(st->settings.language).close);
 
                 if (p->success && st->settings.autoCloseMs > 0) {
                     SetTimer(hwnd, kAutoCloseTimerId, (UINT)st->settings.autoCloseMs, nullptr);
@@ -3283,7 +3614,7 @@ HRESULT WINAPI Storage_CDefFolderMenu_Create2_Hook(
 // ============================================================================
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Initializing ffsend-context-menu v0.4.0");
+    Wh_Log(L"Initializing ffsend-context-menu v0.4.1");
     LoadSettings();
 
     bool anyHooked = false;
