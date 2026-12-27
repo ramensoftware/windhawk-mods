@@ -1,10 +1,10 @@
 // ==WindhawkMod==
 // @id              mic-volume-setter
 // @name            Mic Volume Setter (multi-device)
-// @description     Set volume for several microphones at once, plus a global volume for the rest.
+// @description     Set a volume for each microphone individually plus a global level for the rest — applied on startup, device changes and setting edits
 // @version         1.1
 // @author          Axsayber
-// @github          https://github.com/Axsayber
+// @github          https://github.com/Axsayber/mic-volume-setter
 // @include         windhawk.exe
 // @compilerOptions -lole32 -luuid -lshlwapi
 // ==/WindhawkMod==
@@ -13,10 +13,24 @@
 /*
 # Mic Volume Setter (multi-device)
 
+[![Source code on GitHub](https://img.shields.io/badge/source-GitHub-181717?logo=github&logoColor=white)](https://github.com/Axsayber/mic-volume-setter)
+[![Report an issue](https://img.shields.io/badge/issues-welcome-d73a4a?logo=github&logoColor=white)](https://github.com/Axsayber/mic-volume-setter/issues)
+
 This mod manages **recording devices** (microphones) only — it never touches
 playback device volumes.
 
 ![Mic Volume Setter — how it works](https://raw.githubusercontent.com/Axsayber/windhawk-mods/main/mods/images/mic-volume-setter-how-it-works.png)
+
+## Highlights
+
+- **Per-microphone volumes** — an unlimited list of devices, each with its
+  own level; detected mics are offered as a dropdown on Windhawk 2.0+.
+- **Global fallback level** for every microphone not in the list (or leave
+  unlisted devices untouched).
+- **Always in effect** — levels are re-applied on startup, setting changes
+  and device connect/disconnect events.
+- **Clean restore** — pre-mod volumes are remembered in Windhawk storage and
+  put back when the mod is disabled, surviving restarts and crashes.
 
 - **Microphones list** — add as many entries as you need; each one names a
   recording device (its ID works too) and sets that device's volume. On
@@ -37,6 +51,10 @@ automatically. If a device is unavailable at that moment or the restore call
 fails, its volume may stay where this mod last set it; the remembered value is
 kept and retried on the next disable. Snapshots of devices that are no longer
 configured are restored when the mod starts again.
+
+## Links
+
+- **Source code & issue tracker:** <https://github.com/Axsayber/mic-volume-setter>
 */
 // ==/WindhawkModReadme==
 
