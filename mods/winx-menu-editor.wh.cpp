@@ -45,7 +45,10 @@ designed as a free-form layout and custom command-line editor:
 - **Unified ordering (`menuOrder`).** Reorder native items, separators, and
   custom commands in one list using up/down arrows, or remove a row to hide it.
   Custom commands are matched directly by **Display name** (no slot numbers to
-  cross-reference, and no fixed 10-slot cap).
+  cross-reference, and no fixed 10-slot cap). Because matching uses the
+  normalized Display name, renaming a custom command without updating its
+  `menuOrder` entry detaches that row and falls back to auto-appending the
+  enabled command at the bottom of the menu.
 - **Windows Terminal PowerShell presets.** Includes ready-to-enable
   **Windows PowerShell** and **Windows PowerShell (Admin)** presets targeting
   Windows Terminal's built-in profile GUID
@@ -143,8 +146,8 @@ compatibility annotations that activate automatically on Windhawk 2.0+).
     - customName: ""
       $name: "Custom command name"
       $name:zh-CN: "自定义程序名称"
-      $description: "Only used when Menu item is set to Custom command. Enter the Display name from Custom commands below (case-insensitive; & access-key markers are ignored)"
-      $description:zh-CN: "仅在上方选为“自定义程序”时填写，需与下方“自定义程序列表”中的显示名称一致（不区分大小写，自动忽略 & 快捷键标记）"
+      $description: "Only used when Menu item is set to Custom command. Enter the Display name from Custom commands below (case-insensitive; & access-key markers are ignored). If you rename a custom command later, update this field too or it will detach and auto-append at the bottom"
+      $description:zh-CN: "仅在上方选为“自定义程序”时填写，需与下方“自定义程序列表”中的显示名称一致（不区分大小写，自动忽略 & 快捷键标记）。若后续修改了该自定义程序的显示名称，需同步更新此处，否则会脱离当前位置并自动追加到菜单末尾"
       #! $showIf: {item: custom}
   - - item: mobilityCenter
     - customName: ""
@@ -200,8 +203,8 @@ compatibility annotations that activate automatically on Windhawk 2.0+).
     - name: "Windows PowerShell"
       $name: "Display name"
       $name:zh-CN: "显示名称"
-      $description: "Menu label. Prefix a letter with & to set a Win+X access key (e.g. 'Windows &PowerShell'; use && for a literal &)"
-      $description:zh-CN: "菜单显示文字；在字母前加 & 可设置 Win+X 快捷键（如 'Windows &PowerShell' 或 '终端 (&P)'，两个 && 表示字面 &）"
+      $description: "Menu label. Prefix a letter with & to set a Win+X access key (e.g. 'Windows &PowerShell'; use && for a literal &). Note: menuOrder matches by this name—if you rename it, update the matching menuOrder entry too or it will auto-append at the bottom"
+      $description:zh-CN: "菜单显示文字；在字母前加 & 可设置 Win+X 快捷键（如 'Windows &PowerShell' 或 '终端 (&P)'，两个 && 表示字面 &）。注意：上方排序列表按此名称匹配，改名后需同步更新对应行，否则会自动追加到菜单末尾"
       #! $showIf: {enabled: true}
     - target: "wt.exe"
       $name: "Target path / command / URI"
@@ -1313,6 +1316,12 @@ std::vector<MenuOrderEntry> BuildEffectiveOrder(Settings const& cfg, StockMenu c
     return order;
 }
 
+bool MenuItemsEquivalent(C::MenuFlyoutItemBase const& a, C::MenuFlyoutItemBase const& b) {
+    if (a == b) return true;
+    return static_cast<bool>(a.try_as<C::MenuFlyoutSeparator>()) &&
+           static_cast<bool>(b.try_as<C::MenuFlyoutSeparator>());
+}
+
 void TryPatchMenu(C::MenuFlyout const& menu) {
     auto nativeMenu = ReadStockMenu(menu);
     if (!nativeMenu) return;
@@ -1448,7 +1457,8 @@ void TryPatchMenu(C::MenuFlyout const& menu) {
     if (!hasAnyCommand && cfg.fallbackOnEmpty) return;
 
     const bool identical = assembled.size() == stock.originalItems.size() &&
-                           std::equal(assembled.begin(), assembled.end(), stock.originalItems.begin());
+                           std::equal(assembled.begin(), assembled.end(), stock.originalItems.begin(),
+                                      MenuItemsEquivalent);
     if (identical) return;
 
     pending->opened = menu.Opened(winrt::auto_revoke,
