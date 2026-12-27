@@ -15,34 +15,42 @@
 /*
 # Context Menu: Send (ffsend)
 
-Integrates [ffsend](https://github.com/timvisee/ffsend) directly into the Windows Explorer context menu — **no external `ffsend-gui.exe` or `instances.txt` required**.
+Integrates [ffsend](https://github.com/timvisee/ffsend) directly into the Windows Explorer **Send to** submenu — **no external `ffsend-gui.exe` or `instances.txt` required**.
 
 ### Features
-- **Direct Context Menu Entry**: Right-click any file, multiple files, or folder → **Wyślij przez Send (ffsend)**.
+- **Direct Context Menu Entry**: Right-click any file, multiple files, or folder → **Send to** → **Send (ffsend)**.
 - **Dynamic GitHub Discovery & Live Uptime**:
-  - Fetches community instances from [timvisee/send-instances](https://github.com/timvisee/send-instances) (with built-in European fallbacks).
+  - Fetches community instances from [timvisee/send-instances](https://github.com/timvisee/send-instances) (with built-in European fallbacks when no manual instances are configured).
   - Checks live uptime from [tdulcet/send-instances-status](https://github.com/tdulcet/send-instances-status) and skips degraded servers.
 - **Pre-Compression Connection, Size & Ping Check**:
-  - Measures latency (ping in ms) concurrently across instances and picks the closest/fastest server.
-  - Calculates uncompressed size before creating any ZIP archive and ensures the chosen server accepts it.
-- **Native Store ZIP Bundling**:
-  - Multiple files or folders are automatically bundled into a standard UTF-8 `.zip` archive (method 0 / Store, zero CPU overhead, chunked I/O) instead of `.tar`.
-  - Temporary `.zip` is deleted automatically when finished or cancelled.
+  - Measures latency (ping in ms) concurrently across instances and picks the fastest server.
+  - Calculates uncompressed size before creating any archive and ensures the chosen server accepts it.
+- **Flexible Archive Formats**:
+  - Multiple files or folders can be bundled into `.zip`, `.tar`, `.tar.gz`, or `.7z` with selectable compression levels (`store`, `fast`, `normal`, `ultra`).
+  - Temporary archives are created in a unique subfolder under the mod's storage path and deleted automatically when finished or cancelled.
 - **Real-Time Win32 Progress Dialog**:
-  - Native Segoe UI dialog running on a dedicated thread (never freezes Explorer).
-  - Shows transferred size, total size, percentage, speed, ETA, active server, country, and ping.
+  - Native Segoe UI dialog running on a dedicated thread (never freezes Explorer) with dark/light/system theme, DPI scaling, and 8-language auto-detection.
+  - Shows transferred size, total size, percentage, speed, ETA, active server, and ping.
   - Automatic fallback to backup instances if the primary upload fails.
   - Copies the resulting download link straight to your clipboard and auto-closes on success.
 
-### Current Built-in / Default EU Instances
-- `https://send.turingpoint.de` — Germany (1 GB, max 5 DL, ~99.2% uptime)
-- `https://send.codespace.cz` — Czechia (10 GB, max 100 DL, ~99.4% uptime)
-- `https://upload.nolog.cz` — Czechia (5 GB, max 500 DL, ~99.9% uptime)
-- `https://drop.chapril.org` — Germany (0.8 GB, max 100 DL, ~99.5% uptime)
-- `https://send.vis.ee` — Netherlands (2.5 GB, max 20 DL, ~99.8% uptime)
+### Network Access
+All network requests happen **only** when you click the **Send (ffsend)** menu item (never in the background):
+- **`GET <instance>/config`** is sent to each configured instance in `manualInstances` (or the built-in EU defaults if `manualInstances` is empty) on every upload to measure ping and fetch size/download/expiry limits. This probe runs on every upload (parallel when `checkPing` is enabled, sequential when disabled).
+- **`GET https://raw.githubusercontent.com/tdulcet/send-instances-status/HEAD/api/<slug>/uptime.json`** is fetched per candidate server when `checkUptime` is enabled.
+- **`GET https://raw.githubusercontent.com/timvisee/send-instances/master/README.md`** is fetched only when no configured server responds/fits and `useGitHubDiscovery` is enabled; uploads may then fall back to an instance listed there.
+- Actual file uploads are performed by the separately installed `ffsend.exe`, which encrypts the file end-to-end before sending it to the chosen server (which still sees the encrypted file, its size, and your IP address).
+
+### Default Instances
+- `https://send.turingpoint.de` — Germany
+- `https://send.codespace.cz` — Czechia
+- `https://upload.nolog.cz` — Czechia
+- `https://send.hostnetwork.xyz`
+- `https://drop.chapril.org` — Germany
+- `https://send.vis.ee` — Netherlands
 
 ### Prerequisites
-- `ffsend.exe` placed in `C:\bin\ffsend.exe` (or set a custom path in **Settings**).
+- `ffsend.exe` available in your `PATH` environment variable (or set a custom path via `ffsendPath` in **Settings**).
 */
 // ==/WindhawkModReadme==
 
@@ -84,7 +92,7 @@ Integrates [ffsend](https://github.com/timvisee/ffsend) directly into the Window
   $description: Requested link lifetime in days (automatically clamped to each server's maximum).
 - checkPing: true
   $name: Check server ping (speed test)
-  $description: Race candidate servers in parallel with early-exit (stops waiting ~150ms after the first fast server responds). Turn off to use the first working server in list order immediately.
+  $description: Race candidate servers in parallel with early-exit (stops waiting ~180ms after the first fast server responds). Turn off to use the first working server in list order immediately.
 - checkUptime: true
   $name: Check GitHub uptime status
   $description: Fetch live uptime percentages from GitHub (tdulcet/send-instances-status) and skip degraded servers. Turn off for faster startup.
@@ -131,7 +139,7 @@ Integrates [ffsend](https://github.com/timvisee/ffsend) directly into the Window
   $description: 0 = automatic system DPI. Or set manually (e.g. 100, 125, 150, 175, 200) to resize the dialog window and controls.
 - fontSize: 9
   $name: Dialog font size (pt)
-  $description: Base font size in points (7 - 18). Automatically scaled with the dialog DPI.
+  $description: Base font size in points (7 - 24). Automatically scaled with the dialog DPI.
 */
 // ==/WindhawkModSettings==
 
@@ -157,6 +165,7 @@ Integrates [ffsend](https://github.com/timvisee/ffsend) directly into the Window
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -178,6 +187,64 @@ constexpr int kCtrlProgress = 203;
 constexpr int kCtrlLink = 204;
 constexpr int kCtrlCloseBtn = 205;
 constexpr int kCtrlIcon = 206;
+
+HMODULE GetCurrentModuleHandle() {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        (LPCWSTR)GetCurrentModuleHandle,
+        &module);
+    return module;
+}
+
+std::mutex g_threadsMutex;
+std::vector<HANDLE> g_threads;
+std::vector<HWND> g_dialogWindows;
+std::atomic<bool> g_unloading{false};
+
+struct TrackedThreadPayload {
+    std::function<void()> fn;
+};
+
+DWORD WINAPI TrackedThreadProc(LPVOID param) {
+    auto* payload = (TrackedThreadPayload*)param;
+    if (payload && payload->fn) {
+        payload->fn();
+    }
+    delete payload;
+    return 0;
+}
+
+void PruneFinishedThreadsLocked() {
+    auto it = g_threads.begin();
+    while (it != g_threads.end()) {
+        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
+            CloseHandle(*it);
+            it = g_threads.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+bool SpawnTrackedThread(std::function<void()> fn) {
+    if (g_unloading.load()) return false;
+    auto* payload = new TrackedThreadPayload{std::move(fn)};
+    HANDLE hThread = CreateThread(nullptr, 0, TrackedThreadProc, payload, 0, nullptr);
+    if (!hThread) {
+        delete payload;
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(g_threadsMutex);
+    if (g_unloading.load()) {
+        // Still track so Wh_ModUninit joins it safely
+        g_threads.push_back(hThread);
+        return true;
+    }
+    PruneFinishedThreadsLocked();
+    g_threads.push_back(hThread);
+    return true;
+}
 
 // ============================================================================
 // Settings
@@ -1596,7 +1663,10 @@ bool CreateArchiveWithTarExe(
     for (const auto& item : items) {
         std::wstring parent = GetParentDirW(item);
         std::wstring name = GetFileNameW(item);
-        if (parent.size() >= 2 && parent.back() == L'\\' && !(parent.size() == 3 && parent[1] == L':')) {
+        if (parent.size() == 3 && parent[1] == L':' && parent[2] == L'\\') {
+            // Avoid trailing \" being parsed as an escaped quote by tar.exe
+            parent += L".";
+        } else if (parent.size() >= 2 && parent.back() == L'\\') {
             parent.pop_back();
         }
         cmd += L" -C \"" + parent + L"\" \"" + name + L"\"";
@@ -1770,6 +1840,7 @@ std::vector<SendInstance> DiscoverInstances(const std::vector<std::wstring>& man
     };
 
     // 1. User-configured manual instances list (highest priority)
+    size_t manualCount = 0;
     for (const auto& entryW : manualListW) {
         std::string entry = TrimA(WideToUtf8(entryW));
         if (!entry.empty() && entry[0] != '#') {
@@ -1779,15 +1850,18 @@ std::vector<SendInstance> DiscoverInstances(const std::vector<std::wstring>& man
                 if (ch == '.') ch = '-';
             }
             addInst(entry, "Manual", slug, 99.0);
+            manualCount++;
         }
     }
 
-    // 2. Proven EU defaults closest to Poland
-    addInst("https://send.turingpoint.de", "Germany", "send-turingpoint-de", 99.24);
-    addInst("https://send.codespace.cz", "Czechia", "send-codespace-cz", 99.42);
-    addInst("https://upload.nolog.cz", "Czechia", "upload-nolog-cz", 99.93);
-    addInst("https://drop.chapril.org", "Germany", "drop-chapril-org", 99.49);
-    addInst("https://send.vis.ee", "Netherlands", "send-vis-ee", 99.75);
+    // 2. Built-in EU defaults only when manualInstances is empty
+    if (manualCount == 0) {
+        addInst("https://send.turingpoint.de", "Germany", "send-turingpoint-de", 99.24);
+        addInst("https://send.codespace.cz", "Czechia", "send-codespace-cz", 99.42);
+        addInst("https://upload.nolog.cz", "Czechia", "upload-nolog-cz", 99.93);
+        addInst("https://drop.chapril.org", "Germany", "drop-chapril-org", 99.49);
+        addInst("https://send.vis.ee", "Netherlands", "send-vis-ee", 99.75);
+    }
 
     if (useGitHub) {
         std::string md;
@@ -1901,8 +1975,6 @@ std::vector<SendInstance> EvaluateInstances(
                 bool uptimeOk = (!checkUptime || item.uptime >= (double)minUptimePercent);
                 if (sizeOk && uptimeOk) {
                     result.push_back(std::move(item));
-                    // Also keep remaining untested items as fallback? We return up to 1st alive + wait?
-                    // Break immediately for maximum speed!
                     break;
                 }
             }
@@ -1910,8 +1982,7 @@ std::vector<SendInstance> EvaluateInstances(
         return result;
     }
 
-    // Parallel racing with early exit!
-    // Uses shared_ptr so slow/dead background requests never block the UI or cause use-after-free.
+    // Parallel racing with early exit using tracked threads so Wh_ModUninit waits for all probes.
     auto batch = std::make_shared<ProbeBatch>();
     batch->items = std::move(candidates);
     int totalTasks = (int)batch->items.size() * (checkUptime ? 2 : 1);
@@ -1919,84 +1990,94 @@ std::vector<SendInstance> EvaluateInstances(
 
     for (size_t i = 0; i < batch->items.size(); ++i) {
         // 1. Probe /config and measure ping
-        std::thread([batch, i, totalInputSize, checkUptime, minUptimePercent]() {
-            SendInstance localCopy;
-            {
-                std::lock_guard<std::mutex> lock(batch->mtx);
-                localCopy = batch->items[i];
-            }
-            std::string body;
-            DWORD status = 0;
-            uint64_t elapsed = 9999;
-            if (HttpGetUtf8(localCopy.url + "/config", 1500, body, status, elapsed) && status == 200) {
-                uint64_t maxDl = localCopy.maxDownloads;
-                uint64_t maxExp = localCopy.maxExpireSec;
-                uint64_t maxSz = localCopy.maxFileSize;
-                uint64_t val = 0;
-                if (ExtractJsonUint64(body, "MAX_DOWNLOADS", val) && val > 0) maxDl = val;
-                if (ExtractJsonUint64(body, "MAX_EXPIRE_SECONDS", val) && val > 0) maxExp = val;
-                if (ExtractJsonUint64(body, "MAX_FILE_SIZE", val) && val > 0) maxSz = val;
-
-                bool sizeOk = (totalInputSize == 0 || maxSz == 0 || maxSz >= totalInputSize);
-                bool uptimeOk = true;
+        bool spawnedConfig = SpawnTrackedThread([batch, i, totalInputSize, checkUptime, minUptimePercent]() {
+            if (!g_unloading.load()) {
+                SendInstance localCopy;
                 {
                     std::lock_guard<std::mutex> lock(batch->mtx);
+                    localCopy = batch->items[i];
+                }
+                std::string body;
+                DWORD status = 0;
+                uint64_t elapsed = 9999;
+                if (HttpGetUtf8(localCopy.url + "/config", 1500, body, status, elapsed) && status == 200) {
+                    uint64_t maxDl = localCopy.maxDownloads;
+                    uint64_t maxExp = localCopy.maxExpireSec;
+                    uint64_t maxSz = localCopy.maxFileSize;
+                    uint64_t val = 0;
+                    if (ExtractJsonUint64(body, "MAX_DOWNLOADS", val) && val > 0) maxDl = val;
+                    if (ExtractJsonUint64(body, "MAX_EXPIRE_SECONDS", val) && val > 0) maxExp = val;
+                    if (ExtractJsonUint64(body, "MAX_FILE_SIZE", val) && val > 0) maxSz = val;
+
+                    bool sizeOk = (totalInputSize == 0 || maxSz == 0 || maxSz >= totalInputSize);
+                    bool uptimeOk = true;
+                    {
+                        std::lock_guard<std::mutex> lock(batch->mtx);
+                        batch->items[i].pingMs = elapsed;
+                        batch->items[i].maxDownloads = (int)maxDl;
+                        batch->items[i].maxExpireSec = (int64_t)maxExp;
+                        batch->items[i].maxFileSize = maxSz;
+                        batch->items[i].isAlive = true;
+                        uptimeOk = (!checkUptime || batch->items[i].uptime >= (double)minUptimePercent);
+                    }
+                    if (sizeOk && uptimeOk) {
+                        batch->aliveEligibleCount.fetch_add(1);
+                    }
+                } else {
+                    std::lock_guard<std::mutex> lock(batch->mtx);
                     batch->items[i].pingMs = elapsed;
-                    batch->items[i].maxDownloads = (int)maxDl;
-                    batch->items[i].maxExpireSec = (int64_t)maxExp;
-                    batch->items[i].maxFileSize = maxSz;
-                    batch->items[i].isAlive = true;
-                    uptimeOk = (!checkUptime || batch->items[i].uptime >= (double)minUptimePercent);
                 }
-                if (sizeOk && uptimeOk) {
-                    batch->aliveEligibleCount.fetch_add(1);
-                }
-            } else {
-                std::lock_guard<std::mutex> lock(batch->mtx);
-                batch->items[i].pingMs = elapsed;
             }
             batch->remaining.fetch_sub(1);
-        }).detach();
+        });
+        if (!spawnedConfig) {
+            batch->remaining.fetch_sub(1);
+        }
 
         // 2. Fetch live uptime from GitHub status API (optional)
         if (checkUptime) {
-            std::thread([batch, i]() {
-                std::string slug;
-                {
-                    std::lock_guard<std::mutex> lock(batch->mtx);
-                    slug = batch->items[i].slug;
-                }
-                if (!slug.empty()) {
-                    std::string uptimeUrl = "https://raw.githubusercontent.com/tdulcet/send-instances-status/HEAD/api/" + slug + "/uptime.json";
-                    std::string body;
-                    DWORD status = 0;
-                    uint64_t elapsed = 0;
-                    if (HttpGetUtf8(uptimeUrl, 1200, body, status, elapsed) && status == 200) {
-                        double upVal = -1.0;
-                        std::string msg;
-                        if (ExtractJsonString(body, "message", msg)) {
-                            double parsed = strtod(msg.c_str(), nullptr);
-                            if (parsed > 0.0) upVal = parsed;
-                        }
-                        std::string color;
-                        if (ExtractJsonString(body, "color", color) && color == "red") {
-                            upVal = 30.0;
-                        }
-                        if (upVal > 0.0) {
-                            std::lock_guard<std::mutex> lock(batch->mtx);
-                            batch->items[i].uptime = upVal;
+            bool spawnedUptime = SpawnTrackedThread([batch, i]() {
+                if (!g_unloading.load()) {
+                    std::string slug;
+                    {
+                        std::lock_guard<std::mutex> lock(batch->mtx);
+                        slug = batch->items[i].slug;
+                    }
+                    if (!slug.empty()) {
+                        std::string uptimeUrl = "https://raw.githubusercontent.com/tdulcet/send-instances-status/HEAD/api/" + slug + "/uptime.json";
+                        std::string body;
+                        DWORD status = 0;
+                        uint64_t elapsed = 0;
+                        if (HttpGetUtf8(uptimeUrl, 1200, body, status, elapsed) && status == 200) {
+                            double upVal = -1.0;
+                            std::string msg;
+                            if (ExtractJsonString(body, "message", msg)) {
+                                double parsed = strtod(msg.c_str(), nullptr);
+                                if (parsed > 0.0) upVal = parsed;
+                            }
+                            std::string color;
+                            if (ExtractJsonString(body, "color", color) && color == "red") {
+                                upVal = 30.0;
+                            }
+                            if (upVal > 0.0) {
+                                std::lock_guard<std::mutex> lock(batch->mtx);
+                                batch->items[i].uptime = upVal;
+                            }
                         }
                     }
                 }
                 batch->remaining.fetch_sub(1);
-            }).detach();
+            });
+            if (!spawnedUptime) {
+                batch->remaining.fetch_sub(1);
+            }
         }
     }
 
     // Wait smartly: up to 1800ms max, OR stop just 180ms after the first eligible server responds!
     ULONGLONG startWait = GetTickCount64();
     ULONGLONG firstAliveTime = 0;
-    while (!cancelled.load()) {
+    while (!cancelled.load() && !g_unloading.load()) {
         int rem = batch->remaining.load();
         if (rem <= 0) break;
 
@@ -2155,6 +2236,7 @@ void PostDone(HWND hwnd, bool success, const std::wstring& statusText, const std
 }
 
 void RunUploadWorker(UploadDialogState* st) {
+    std::wstring tempSubDir;
     std::wstring tempZipPath;
     HWND hwnd = st->hwnd;
     const LocalizedStrings& tr = GetLocalizedStrings(st->settings.language);
@@ -2163,6 +2245,10 @@ void RunUploadWorker(UploadDialogState* st) {
         if (!tempZipPath.empty()) {
             DeleteFileW(tempZipPath.c_str());
             tempZipPath.clear();
+        }
+        if (!tempSubDir.empty()) {
+            RemoveDirectoryW(tempSubDir.c_str());
+            tempSubDir.clear();
         }
     };
 
@@ -2221,24 +2307,24 @@ void RunUploadWorker(UploadDialogState* st) {
             int level = st->settings.compressionLevel;
 
             std::wstring ext = L".zip";
-            std::wstring actionLabel = L"Pakowanie ZIP...";
+            std::wstring actionLabel = L"ZIP...";
             if (fmt == ArchiveFormat::Tar) {
                 ext = L".tar";
-                actionLabel = L"Pakowanie TAR...";
+                actionLabel = L"TAR...";
             } else if (fmt == ArchiveFormat::TarGz) {
                 ext = L".tar.gz";
-                actionLabel = L"Kompresja TAR.GZ (poz. " + std::to_wstring(level <= 0 ? 1 : level) + L")...";
+                actionLabel = L"TAR.GZ (" + std::to_wstring(level <= 0 ? 1 : level) + L")...";
             } else if (fmt == ArchiveFormat::SevenZip) {
                 ext = L".7z";
                 actionLabel = (level <= 0)
-                    ? L"Pakowanie 7Z (Store)..."
-                    : (L"Kompresja 7Z (poz. " + std::to_wstring(level) + L")...");
+                    ? L"7Z (Store)..."
+                    : (L"7Z (" + std::to_wstring(level) + L")...");
             } else if (level > 0) {
-                actionLabel = L"Kompresja ZIP (poz. " + std::to_wstring(level) + L")...";
+                actionLabel = L"ZIP (" + std::to_wstring(level) + L")...";
             }
 
             wchar_t statusBuf[256];
-            swprintf_s(statusBuf, L"%s (ping: %llu ms \u2022 Uptime: %.1f%%) \u2022 %s",
+            swprintf_s(statusBuf, tr.packingFmt,
                 Utf8ToWide(best.host).c_str(), (unsigned long long)best.pingMs, best.uptime, actionLabel.c_str());
             PostStatus(hwnd, statusBuf);
 
@@ -2249,16 +2335,37 @@ void RunUploadWorker(UploadDialogState* st) {
                 archiveName = GetFileNameWithoutExtW(st->filePaths[0]) + tr.packSuffix + ext;
             }
 
-            wchar_t tempDir[MAX_PATH] = {};
-            GetTempPathW(MAX_PATH, tempDir);
-            tempZipPath = std::wstring(tempDir) + archiveName;
-            DeleteFileW(tempZipPath.c_str());
+            std::wstring baseStorageDir;
+            wchar_t storageBuf[MAX_PATH] = {};
+            if (Wh_GetModStoragePath(storageBuf, ARRAYSIZE(storageBuf)) && storageBuf[0] != L'\0') {
+                baseStorageDir = storageBuf;
+            } else {
+                wchar_t tempDir[MAX_PATH] = {};
+                GetTempPathW(MAX_PATH, tempDir);
+                baseStorageDir = tempDir;
+            }
+            if (!baseStorageDir.empty() && baseStorageDir.back() != L'\\') {
+                baseStorageDir.push_back(L'\\');
+            }
+            CreateDirectoryW(baseStorageDir.c_str(), nullptr);
+
+            wchar_t uniqueDirName[96];
+            swprintf_s(uniqueDirName, L"upload-%lu-%llu",
+                (unsigned long)GetCurrentThreadId(), (unsigned long long)GetTickCount64());
+            tempSubDir = baseStorageDir + uniqueDirName;
+            if (!CreateDirectoryW(tempSubDir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
+                tempSubDir.clear();
+                PostDone(hwnd, false, tr.unexpectedError, L"Could not create temporary directory.");
+                return;
+            }
+            tempZipPath = tempSubDir + L"\\" + archiveName;
 
             bool packOk = false;
             if (fmt == ArchiveFormat::Tar) {
                 UstarTarWriter tar;
                 if (!tar.Open(tempZipPath)) {
-                    PostDone(hwnd, false, L"B\u0142\u0105d tworzenia archiwum TAR", L"Nie uda\u0142o si\u0119 utworzy\u0107 pliku tymczasowego: " + tempZipPath);
+                    cleanupTemp();
+                    PostDone(hwnd, false, tr.packErrorTar, tempZipPath);
                     return;
                 }
                 packOk = true;
@@ -2274,7 +2381,7 @@ void RunUploadWorker(UploadDialogState* st) {
                 if (!packOk || !tar.Finalize()) {
                     cleanupTemp();
                     if (!st->cancelled.load()) {
-                        PostDone(hwnd, false, L"B\u0142\u0105d pakowania TAR", L"Nie uda\u0142o si\u0119 spakowa\u0107 zaznaczonych plik\u00f3w.");
+                        PostDone(hwnd, false, tr.packErrorTar, archiveName);
                     }
                     return;
                 }
@@ -2283,21 +2390,22 @@ void RunUploadWorker(UploadDialogState* st) {
                 if (!packOk) {
                     cleanupTemp();
                     if (!st->cancelled.load()) {
-                        PostDone(hwnd, false, L"B\u0142\u0105d kompresji TAR.GZ", L"Nie uda\u0142o si\u0119 utworzy\u0107 archiwum .tar.gz przez tar.exe.");
+                        PostDone(hwnd, false, tr.packErrorTarGz, L"tar.exe");
                     }
                     return;
                 }
             } else if (fmt == ArchiveFormat::SevenZip) {
                 std::wstring sevenZipExe = Resolve7zPath(st->settings);
                 if (sevenZipExe.empty()) {
-                    PostDone(hwnd, false, L"Nie znaleziono 7z.exe", L"Zainstaluj 7-Zip lub ustaw poprawn\u0105 \u015bcie\u017ck\u0119 sevenZipPath w ustawieniach moda.");
+                    cleanupTemp();
+                    PostDone(hwnd, false, tr.sevenZipMissing, tr.sevenZipMissingHint);
                     return;
                 }
                 packOk = CreateArchiveWith7z(sevenZipExe, tempZipPath, L"7z", level, st->filePaths, st->cancelled, st->procMutex, st->hUploadProc);
                 if (!packOk) {
                     cleanupTemp();
                     if (!st->cancelled.load()) {
-                        PostDone(hwnd, false, L"B\u0142\u0105d kompresji 7Z", L"Nie uda\u0142o si\u0119 utworzy\u0107 archiwum .7z przez 7z.exe.");
+                        PostDone(hwnd, false, tr.packError7z, L"7z.exe");
                     }
                     return;
                 }
@@ -2312,7 +2420,7 @@ void RunUploadWorker(UploadDialogState* st) {
                 if (!packOk) {
                     cleanupTemp();
                     if (!st->cancelled.load()) {
-                        PostDone(hwnd, false, L"B\u0142\u0105d kompresji ZIP", L"Nie uda\u0142o si\u0119 skompresowa\u0107 plik\u00f3w.");
+                        PostDone(hwnd, false, tr.packErrorZip, archiveName);
                     }
                     return;
                 }
@@ -2320,7 +2428,8 @@ void RunUploadWorker(UploadDialogState* st) {
                 // ZIP Store (instant, zero CPU load, pure C++)
                 StoreZipWriter zip;
                 if (!zip.Open(tempZipPath)) {
-                    PostDone(hwnd, false, L"B\u0142\u0105d tworzenia archiwum ZIP", L"Nie uda\u0142o si\u0119 utworzy\u0107 pliku tymczasowego: " + tempZipPath);
+                    cleanupTemp();
+                    PostDone(hwnd, false, tr.packErrorZip, tempZipPath);
                     return;
                 }
                 packOk = true;
@@ -2336,7 +2445,7 @@ void RunUploadWorker(UploadDialogState* st) {
                 if (!packOk || !zip.Finalize()) {
                     cleanupTemp();
                     if (!st->cancelled.load()) {
-                        PostDone(hwnd, false, L"B\u0142\u0105d pakowania ZIP", L"Nie uda\u0142o si\u0119 spakowa\u0107 zaznaczonych plik\u00f3w.");
+                        PostDone(hwnd, false, tr.packErrorZip, archiveName);
                     }
                     return;
                 }
@@ -2426,7 +2535,7 @@ void RunUploadWorker(UploadDialogState* st) {
             if (!started) {
                 CloseHandle(hOutRead);
                 CloseHandle(hErrRead);
-                lastErrorW = L"Nie uda\u0142o si\u0119 uruchomi\u0107 ffsend.exe";
+                lastErrorW = tr.ffsendNotFound;
                 break;
             }
 
@@ -2510,7 +2619,9 @@ void RunUploadWorker(UploadDialogState* st) {
 
             lastErrorW = Utf8ToWide(TrimA(stderrAll.empty() ? stdoutAll : stderrAll));
             if (lastErrorW.empty()) {
-                lastErrorW = L"Kod b\u0142\u0119du: " + std::to_wstring(exitCode);
+                wchar_t codeBuf[64];
+                swprintf_s(codeBuf, tr.uploadErrorFmt, (unsigned int)exitCode);
+                lastErrorW = codeBuf;
             }
 
             if (i + 1 < eligible.size()) {
@@ -2588,6 +2699,10 @@ LRESULT CALLBACK UploadDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         case WM_CREATE: {
             st = (UploadDialogState*)((CREATESTRUCTW*)lParam)->lpCreateParams;
             st->hwnd = hwnd;
+            {
+                std::lock_guard<std::mutex> lock(g_threadsMutex);
+                g_dialogWindows.push_back(hwnd);
+            }
             st->isDark = ShouldUseDarkMode(st->settings.theme);
             st->dpiScale = ResolveDpiScale(hwnd, st->settings.dpiScalePercent);
             double sc = st->dpiScale;
@@ -2621,13 +2736,18 @@ LRESULT CALLBACK UploadDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             }
 
             const LocalizedStrings& tr = GetLocalizedStrings(st->settings.language);
+            std::wstring initExt = L".zip";
+            if (st->settings.archiveFormat == ArchiveFormat::Tar) initExt = L".tar";
+            else if (st->settings.archiveFormat == ArchiveFormat::TarGz) initExt = L".tar.gz";
+            else if (st->settings.archiveFormat == ArchiveFormat::SevenZip) initExt = L".7z";
+
             std::wstring titleText;
             if (st->filePaths.empty()) {
                 titleText = tr.noFile;
             } else if (st->filePaths.size() == 1) {
-                titleText = IsDirectoryW(st->filePaths[0]) ? (GetFileNameW(st->filePaths[0]) + L".zip") : GetFileNameW(st->filePaths[0]);
+                titleText = IsDirectoryW(st->filePaths[0]) ? (GetFileNameW(st->filePaths[0]) + initExt) : GetFileNameW(st->filePaths[0]);
             } else {
-                titleText = GetFileNameWithoutExtW(st->filePaths[0]) + tr.packSuffix + L".zip";
+                titleText = GetFileNameWithoutExtW(st->filePaths[0]) + tr.packSuffix + initExt;
             }
 
             st->hTitle = CreateWindowExW(0, L"STATIC", titleText.c_str(), WS_CHILD | WS_VISIBLE | SS_ENDELLIPSIS,
@@ -2784,7 +2904,7 @@ LRESULT CALLBACK UploadDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             break;
         }
         case WM_KEYDOWN: {
-            if (wParam == VK_ESCAPE || wParam == VK_RETURN) {
+            if (wParam == VK_ESCAPE) {
                 DestroyWindow(hwnd);
                 return 0;
             }
@@ -2795,6 +2915,13 @@ LRESULT CALLBACK UploadDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             return 0;
         }
         case WM_DESTROY: {
+            {
+                std::lock_guard<std::mutex> lock(g_threadsMutex);
+                auto it = std::find(g_dialogWindows.begin(), g_dialogWindows.end(), hwnd);
+                if (it != g_dialogWindows.end()) {
+                    g_dialogWindows.erase(it);
+                }
+            }
             if (st) {
                 st->cancelled.store(true);
                 {
@@ -2819,26 +2946,43 @@ LRESULT CALLBACK UploadDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-std::once_flag g_wndClassFlag;
+std::mutex g_wndClassMutex;
+bool g_wndClassRegistered = false;
 const wchar_t* kDialogClassName = L"WhFfsendUploadDialog";
 
-void LaunchUploadDialogAsync(std::vector<std::wstring> paths, Settings settings) {
-    if (paths.empty()) return;
+bool EnsureDialogClassRegistered() {
+    std::lock_guard<std::mutex> lock(g_wndClassMutex);
+    if (g_wndClassRegistered) return true;
 
-    std::thread([paths = std::move(paths), settings = std::move(settings)]() mutable {
+    HMODULE hMod = GetCurrentModuleHandle();
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = UploadDialogProc;
+    wc.hInstance = hMod;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
+    wc.lpszClassName = kDialogClassName;
+    if (!RegisterClassExW(&wc)) {
+        DWORD err = GetLastError();
+        if (err != ERROR_CLASS_ALREADY_EXISTS) {
+            Wh_Log(L"RegisterClassExW failed: %lu", err);
+            return false;
+        }
+    }
+    g_wndClassRegistered = true;
+    return true;
+}
+
+void LaunchUploadDialogAsync(std::vector<std::wstring> paths, Settings settings) {
+    if (paths.empty() || g_unloading.load()) return;
+
+    SpawnTrackedThread([paths = std::move(paths), settings = std::move(settings)]() mutable {
+        if (g_unloading.load()) return;
+
         INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_PROGRESS_CLASS};
         InitCommonControlsEx(&icc);
 
-        std::call_once(g_wndClassFlag, []() {
-            WNDCLASSEXW wc = {};
-            wc.cbSize = sizeof(wc);
-            wc.lpfnWndProc = UploadDialogProc;
-            wc.hInstance = GetModuleHandleW(nullptr);
-            wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-            wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
-            wc.lpszClassName = kDialogClassName;
-            RegisterClassExW(&wc);
-        });
+        if (!EnsureDialogClassRegistered()) return;
 
         auto* st = new UploadDialogState();
         st->filePaths = std::move(paths);
@@ -2859,26 +3003,30 @@ void LaunchUploadDialogAsync(std::vector<std::wstring> paths, Settings settings)
             L"Send (ffsend)",
             style,
             x, y, w, h,
-            nullptr, nullptr, GetModuleHandleW(nullptr), st);
+            nullptr, nullptr, GetCurrentModuleHandle(), st);
 
         if (hwnd) {
-            ShowWindow(hwnd, SW_SHOW);
-            UpdateWindow(hwnd);
-            SetForegroundWindow(hwnd);
+            if (g_unloading.load()) {
+                DestroyWindow(hwnd);
+            } else {
+                ShowWindow(hwnd, SW_SHOW);
+                UpdateWindow(hwnd);
+                SetForegroundWindow(hwnd);
 
-            MSG msg;
-            while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-                if (msg.message == WM_KEYDOWN && (msg.wParam == VK_ESCAPE || msg.wParam == VK_RETURN)) {
-                    PostMessageW(hwnd, WM_CLOSE, 0, 0);
-                    continue;
+                MSG msg;
+                while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+                    if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
+                        PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                        continue;
+                    }
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
                 }
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
             }
         }
 
         delete st;
-    }).detach();
+    });
 }
 
 // ============================================================================
@@ -2943,34 +3091,45 @@ std::wstring NormalizeMenuTextW(const std::wstring& s) {
     return TrimW(out);
 }
 
-bool IsSendToSubMenu(HMENU hMainMenu, HMENU hSubMenu) {
+std::unordered_set<std::wstring> GetSendToFolderDisplayNames() {
+    std::unordered_set<std::wstring> names;
+    PWSTR sendToDir = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_SendTo, 0, nullptr, &sendToDir)) && sendToDir) {
+        std::wstring pattern = std::wstring(sendToDir) + L"\\*";
+        WIN32_FIND_DATAW fd = {};
+        HANDLE hFind = FindFirstFileW(pattern.c_str(), &fd);
+        if (hFind != INVALID_HANDLE_VALUE) {
+            do {
+                if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) continue;
+                std::wstring fullPath = std::wstring(sendToDir) + L"\\" + fd.cFileName;
+                SHFILEINFOW sfi = {};
+                if (SHGetFileInfoW(fullPath.c_str(), 0, &sfi, sizeof(sfi), SHGFI_DISPLAYNAME) && sfi.szDisplayName[0] != L'\0') {
+                    std::wstring norm = NormalizeMenuTextW(sfi.szDisplayName);
+                    if (!norm.empty()) names.insert(std::move(norm));
+                }
+                std::wstring baseName = NormalizeMenuTextW(GetFileNameWithoutExtW(fd.cFileName));
+                if (!baseName.empty()) names.insert(std::move(baseName));
+            } while (FindNextFileW(hFind, &fd));
+            FindClose(hFind);
+        }
+        CoTaskMemFree(sendToDir);
+    }
+    return names;
+}
+
+bool IsSendToSubMenu(HMENU /*hMainMenu*/, HMENU hSubMenu) {
     if (!hSubMenu || !IsMenu(hSubMenu)) return false;
 
-    // 1. Check parent menu item text ("Wyślij do" / "Send to", ignoring '&' mnemonics)
-    if (hMainMenu && IsMenu(hMainMenu)) {
-        int count = GetMenuItemCount(hMainMenu);
-        for (int i = 0; i < count; ++i) {
-            MENUITEMINFOW mii = {};
-            wchar_t text[256] = {};
-            mii.cbSize = sizeof(mii);
-            mii.fMask = MIIM_SUBMENU | MIIM_STRING | MIIM_FTYPE;
-            mii.dwTypeData = text;
-            mii.cch = ARRAYSIZE(text);
-            if (!GetMenuItemInfoW(hMainMenu, i, TRUE, &mii)) continue;
-            if (mii.fType & MFT_SEPARATOR) continue;
-            if (mii.hSubMenu == hSubMenu) {
-                std::wstring norm = NormalizeMenuTextW(text);
-                if (norm.find(L"wy\u015blij do") != std::wstring::npos ||
-                    norm.find(L"send to") != std::wstring::npos) {
-                    return true;
-                }
-                // Do not return false early — fall through to child-item signature check
-            }
-        }
-    }
-
-    // 2. Fallback: recognize well-known items inside SendTo submenu (ignoring '&' mnemonics)
     int subCount = GetMenuItemCount(hSubMenu);
+    if (subCount <= 0) return false;
+
+    // Language-independent detection: match submenu entries against the actual
+    // localized display names inside FOLDERID_SendTo (%APPDATA%\Microsoft\Windows\SendTo).
+    std::unordered_set<std::wstring> sendToNames = GetSendToFolderDisplayNames();
+    if (sendToNames.empty()) return false;
+
+    int matches = 0;
     for (int i = 0; i < subCount; ++i) {
         MENUITEMINFOW mii = {};
         wchar_t text[256] = {};
@@ -2981,16 +3140,12 @@ bool IsSendToSubMenu(HMENU hMainMenu, HMENU hSubMenu) {
         if (!GetMenuItemInfoW(hSubMenu, i, TRUE, &mii)) continue;
         if (mii.fType & MFT_SEPARATOR) continue;
         std::wstring norm = NormalizeMenuTextW(text);
-        if (norm.find(L"adresat poczty") != std::wstring::npos ||
-            norm.find(L"mail recipient") != std::wstring::npos ||
-            norm.find(L"folder skompresowany") != std::wstring::npos ||
-            norm.find(L"compressed (zipped)") != std::wstring::npos ||
-            norm.find(L"pulpit (utw\u00f3rz skr\u00f3t)") != std::wstring::npos ||
-            norm.find(L"desktop (create shortcut)") != std::wstring::npos) {
-            return true;
+        if (!norm.empty() && sendToNames.find(norm) != sendToNames.end()) {
+            matches++;
+            if (matches >= 2) return true;
         }
     }
-    return false;
+    return (matches == 1 && sendToNames.size() == 1);
 }
 
 UINT FindAlphabeticalInsertPos(HMENU hSubMenu, const std::wstring& itemText) {
@@ -3214,8 +3369,6 @@ HRESULT Common_QueryContextMenu(
     return reserved ? MAKE_HRESULT(SEVERITY_SUCCESS, 0, nextOffset) : hr;
 }
 
-std::vector<std::wstring> CaptureFilesFromShellBrowser(HWND hwnd);
-
 HRESULT Common_InvokeCommand(
     InvokeCommand_t origFn,
     IContextMenu* This,
@@ -3236,13 +3389,6 @@ HRESULT Common_InvokeCommand(
         }
 
         if (matched && !dataCopy.allPaths.empty()) {
-            // Double-check ShellBrowser selection on invoke in case multi-selection was updated
-            if (dataCopy.allPaths.size() <= 1 && pici->hwnd) {
-                auto sbFiles = CaptureFilesFromShellBrowser(pici->hwnd);
-                if (sbFiles.size() > dataCopy.allPaths.size()) {
-                    dataCopy.allPaths = std::move(sbFiles);
-                }
-            }
             LaunchUploadDialogAsync(std::move(dataCopy.allPaths), GetSettingsCopy());
             return S_OK;
         }
@@ -3271,13 +3417,16 @@ HRESULT Common_GetCommandString(
         }
 
         if (matched) {
-            if (uType == GCS_VERBW || uType == GCS_HELPTEXTW) {
+            if (uType == GCS_VERBW) {
                 lstrcpynW((LPWSTR)pszName, L"wh_ffsend_upload", (int)cchMax);
                 return S_OK;
             }
-            if (uType == GCS_VERBA || uType == GCS_HELPTEXTA) {
+            if (uType == GCS_VERBA) {
                 lstrcpynA(pszName, "wh_ffsend_upload", (int)cchMax);
                 return S_OK;
+            }
+            if (uType == GCS_HELPTEXTW || uType == GCS_HELPTEXTA) {
+                return E_NOTIMPL;
             }
             if (uType == GCS_VALIDATEW || uType == GCS_VALIDATEA) {
                 return S_OK;
@@ -3420,114 +3569,9 @@ void EnsureVtableHooked(IUnknown* pUnk) {
     }
 }
 
-std::vector<std::wstring> CaptureFilesFromShellBrowser(HWND hwnd) {
-    std::vector<std::wstring> files;
-    if (!hwnd) return files;
-
-    HWND rootHwnd = GetAncestor(hwnd, GA_ROOT);
-    if (!rootHwnd) rootHwnd = hwnd;
-
-    IShellWindows* psw = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER | CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&psw))) || !psw) {
-        return files;
-    }
-
-    long count = 0;
-    psw->get_Count(&count);
-
-    // Helper lambda to extract CF_HDROP from an IShellBrowser
-    auto tryExtractFromBrowser = [&](IShellBrowser* psb) -> bool {
-        if (!psb) return false;
-        IShellView* psv = nullptr;
-        if (FAILED(psb->QueryActiveShellView(&psv)) || !psv) return false;
-        IDataObject* pdo = nullptr;
-        bool gotAny = false;
-        if (SUCCEEDED(psv->GetItemObject(SVGIO_SELECTION, IID_PPV_ARGS(&pdo))) && pdo) {
-            FORMATETC fmt = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
-            STGMEDIUM stg = {};
-            if (SUCCEEDED(pdo->GetData(&fmt, &stg)) && stg.hGlobal) {
-                HDROP hDrop = (HDROP)stg.hGlobal;
-                UINT nFiles = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
-                for (UINT i = 0; i < nFiles; ++i) {
-                    UINT len = DragQueryFileW(hDrop, i, nullptr, 0);
-                    if (len > 0) {
-                        std::wstring path(len + 1, L'\0');
-                        DragQueryFileW(hDrop, i, path.data(), len + 1);
-                        path.resize(len);
-                        if (!path.empty()) {
-                            files.push_back(std::move(path));
-                            gotAny = true;
-                        }
-                    }
-                }
-                ReleaseStgMedium(&stg);
-            }
-            pdo->Release();
-        }
-        psv->Release();
-        return gotAny;
-    };
-
-    // Match active Explorer window matching rootHwnd (including Windows 11 tabbed windows)
-    for (long i = 0; i < count && files.empty(); ++i) {
-        VARIANT v;
-        VariantInit(&v);
-        v.vt = VT_I4;
-        v.lVal = i;
-        IDispatch* pDisp = nullptr;
-        if (SUCCEEDED(psw->Item(v, &pDisp)) && pDisp) {
-            IWebBrowserApp* pwba = nullptr;
-            if (SUCCEEDED(pDisp->QueryInterface(IID_PPV_ARGS(&pwba))) && pwba) {
-                SHANDLE_PTR wbHwnd = 0;
-                if (SUCCEEDED(pwba->get_HWND(&wbHwnd)) && (HWND)wbHwnd == rootHwnd) {
-                    IServiceProvider* psp = nullptr;
-                    if (SUCCEEDED(pwba->QueryInterface(IID_PPV_ARGS(&psp))) && psp) {
-                        IShellBrowser* psb = nullptr;
-                        if (SUCCEEDED(psp->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&psb))) && psb) {
-                            // For Windows 11 tabs, prefer the foreground tab's ShellView
-                            tryExtractFromBrowser(psb);
-                            psb->Release();
-                        }
-                        psp->Release();
-                    }
-                }
-                pwba->Release();
-            }
-            pDisp->Release();
-        }
-        VariantClear(&v);
-    }
-
-    // Fallback: Desktop window (Progman / WorkerW)
-    if (files.empty()) {
-        wchar_t cls[64] = {};
-        GetClassNameW(rootHwnd, cls, ARRAYSIZE(cls));
-        if (_wcsicmp(cls, L"Progman") == 0 || _wcsicmp(cls, L"WorkerW") == 0) {
-            VARIANT vEmpty = {};
-            long lHwnd = 0;
-            IDispatch* pDisp = nullptr;
-            if (SUCCEEDED(psw->FindWindowSW(&vEmpty, &vEmpty, SWC_DESKTOP, &lHwnd, SWFO_NEEDDISPATCH, &pDisp)) && pDisp) {
-                IServiceProvider* psp = nullptr;
-                if (SUCCEEDED(pDisp->QueryInterface(IID_PPV_ARGS(&psp))) && psp) {
-                    IShellBrowser* psb = nullptr;
-                    if (SUCCEEDED(psp->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&psb))) && psb) {
-                        tryExtractFromBrowser(psb);
-                        psb->Release();
-                    }
-                    psp->Release();
-                }
-                pDisp->Release();
-            }
-        }
-    }
-
-    psw->Release();
-    return files;
-}
-
 void RegisterMenuContext(
     IUnknown* pUnk,
-    HWND hwnd,
+    HWND /*hwnd*/,
     IShellFolder* psf,
     PCIDLIST_ABSOLUTE pidlFolder,
     UINT cidl,
@@ -3541,15 +3585,6 @@ void RegisterMenuContext(
 
     MenuContextData data;
     ExtractPathsFromShell(psf, pidlFolder, cidl, apidl, data);
-
-    // Windows 11 Explorer may pass only 1 item in apidl for multi-selections; query ShellBrowser for the complete selection!
-    if (data.allPaths.size() <= 1 && hwnd) {
-        auto sbFiles = CaptureFilesFromShellBrowser(hwnd);
-        if (sbFiles.size() > data.allPaths.size()) {
-            data.isBackground = false;
-            data.allPaths = std::move(sbFiles);
-        }
-    }
 
     {
         std::lock_guard<std::mutex> lock(g_menuMapMutex);
@@ -3632,7 +3667,7 @@ BOOL Wh_ModInit() {
         }
     }
 
-    HMODULE hShell32 = LoadLibraryW(L"shell32.dll");
+    HMODULE hShell32 = GetModuleHandleW(L"shell32.dll");
     if (hShell32) {
         void* pSHCreate = (void*)GetProcAddress(hShell32, "SHCreateDefaultContextMenu");
         if (pSHCreate) {
@@ -3648,7 +3683,7 @@ BOOL Wh_ModInit() {
 
     HMODULE hStorage = GetModuleHandleW(L"windows.storage.dll");
     if (!hStorage) {
-        hStorage = LoadLibraryW(L"windows.storage.dll");
+        hStorage = LoadLibraryExW(L"windows.storage.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     }
     if (hStorage) {
         // windows.storage.dll
@@ -3676,6 +3711,31 @@ BOOL Wh_ModInit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"Uninitializing ffsend-context-menu");
+    g_unloading.store(true);
+
+    std::vector<HANDLE> threads;
+    std::vector<HWND> dialogs;
+    {
+        std::lock_guard<std::mutex> lock(g_threadsMutex);
+        dialogs = g_dialogWindows;
+        threads.swap(g_threads);
+    }
+    for (HWND hwnd : dialogs) {
+        if (IsWindow(hwnd)) {
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        }
+    }
+    for (HANDLE h : threads) {
+        WaitForSingleObject(h, INFINITE);
+        CloseHandle(h);
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_wndClassMutex);
+        if (g_wndClassRegistered) {
+            UnregisterClassW(kDialogClassName, GetCurrentModuleHandle());
+            g_wndClassRegistered = false;
+        }
+    }
     {
         std::lock_guard<std::mutex> lock(g_menuMapMutex);
         g_menuDataMap.clear();
