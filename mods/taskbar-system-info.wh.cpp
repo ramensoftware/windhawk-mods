@@ -4,7 +4,7 @@
 // @name:uk-UA      Системний монітор панелі завдань
 // @description     CPU, GPU, RAM and VRAM on the Windows 11 taskbar, with temperatures, history graphs, adaptive layouts and live dragging.
 // @description:uk-UA CPU, GPU, RAM і VRAM на панелі завдань Windows 11: температури, графіки історії, адаптивні макети та перетягування живого віджета.
-// @version         1.12.0
+// @version         1.12.1
 // @author          Yevhenii Starychenko
 // @github          https://github.com/starychenko
 // @homepage        https://github.com/starychenko/windhawk-taskbar-system-info
@@ -333,7 +333,8 @@ often it happens; where one reading takes long, it is every two seconds at most.
 The list stays in memory and is never saved. Temperature, activity and free
 space of drives other than the system drive are read only while the panel is
 open, so they can sleep. The name of an app is read from its file once, when the
-app is first seen.
+app is first seen. The command line is read only for web browsers, to recognize
+one that another program runs without a window; nothing of it is kept.
 
 Turn off **Keep the details panel ready** to read the apps only while the panel
 is open. The names and the memory still appear at once, the loads after about a
@@ -449,7 +450,10 @@ LibreHardwareMonitor publishes its readings through a web server on your
 computer. When the mod uses it, it asks `127.0.0.1` for the sensor list. That
 request stays on the computer, carries no user name or password and never follows
 a redirect. With **Automatic**, the mod sends it only while a temperature is
-missing from the sources that come first.
+missing from the sources that come first. Without HWiNFO that is so on almost
+every PC, also when LibreHardwareMonitor is not installed: the mod then asks
+again every 30 seconds. To stop these requests, set **Temperature source** to
+anything other than **Automatic** and **LibreHardwareMonitor**.
 
 ## Temperature providers
 
@@ -1260,6 +1264,7 @@ bool SyncPanel(WidgetPanel*& panel,
                Grid host,
                const ModSettings& settings);
 bool DetachPanel(WidgetPanel*& panel, bool xamlIsGone = false);
+void AbandonPanel(WidgetPanel*& panel);
 void CloseOpenPanel();
 std::optional<HWND> DraggedTaskbarWindow();
 double PreferredTaskbarLeft(HWND window, double width, const ModSettings& settings);
@@ -6568,11 +6573,11 @@ struct PanelDrive {
 };
 
 // A driver that does not answer can keep a request for as long as it likes, so
-// each round of questions gets a thread that nobody has to wait for. The thread
-// holds a reference to this module and owns everything it uses.
+// each round of questions gets a thread of its own. The samples never wait for
+// it; only ClosePanelSources does, because the thread runs code of this module.
 struct PanelDriveProbe {
     bool everything = false;  // Otherwise only the system drive.
-    HMODULE module = nullptr;
+    std::atomic<bool> stop{false};
     std::vector<PanelDrive> drives;
 };
 
@@ -6584,7 +6589,7 @@ struct PanelDriveReader {  // Metrics thread only.
     bool everything = false;  // What was asked for last.
     std::vector<PanelDrive> drives;
 };
-[[clang::no_destroy]] PanelDriveReader g_panelDrives;
+PanelDriveReader g_panelDrives;
 
 constexpr auto kPanelDriveInterval = std::chrono::seconds(10);
 constexpr auto kPanelDriveLifetime = std::chrono::seconds(30);
@@ -6635,14 +6640,18 @@ std::optional<double> ReadPanelDriveTemperature(HANDLE device) {
                                           : std::nullopt;
 }
 
-void ReadPanelDrive(PanelDrive& drive) {
+// Every request can be the canceled one, so `stop` is read before the next.
+void ReadPanelDrive(PanelDrive& drive, const std::atomic<bool>& stop) {
     auto device = OpenPanelDevice(L"\\\\.\\PhysicalDrive" +
                                   std::to_wstring(drive.number));
-    if (!device) {
+    if (!device || stop) {
         return;
     }
     if (auto counters = ReadPanelDriveCounters(device.get())) {
         drive.counters = *counters;
+    }
+    if (stop) {
+        return;
     }
     STORAGE_PROPERTY_QUERY query{};
     query.PropertyId = StorageDeviceProperty;
@@ -6656,9 +6665,12 @@ void ReadPanelDrive(PanelDrive& drive) {
             drive.disk.model = CleanPanelName(
                 FixedAnsiToWide(buffer + model, sizeof(buffer) - model));
         }
-        if (descriptor->BusType == BusTypeNvme) {
+        if (descriptor->BusType == BusTypeNvme && !stop) {
             drive.disk.temp = ReadPanelDriveTemperature(device.get());
         }
+    }
+    if (stop) {
+        return;
     }
     query.PropertyId = StorageDeviceSeekPenaltyProperty;
     DEVICE_SEEK_PENALTY_DESCRIPTOR penalty{};
@@ -6668,12 +6680,13 @@ void ReadPanelDrive(PanelDrive& drive) {
     }
 }
 
-std::vector<PanelDrive> ReadPanelDrives(bool everything) {
+std::vector<PanelDrive> ReadPanelDrives(bool everything,
+                                        const std::atomic<bool>& stop) {
     wchar_t windows[MAX_PATH]{};
     GetWindowsDirectoryW(windows, MAX_PATH);
     std::vector<PanelDrive> drives;
     DWORD letters = GetLogicalDrives();
-    for (wchar_t letter = L'A'; letter <= L'Z'; letter++) {
+    for (wchar_t letter = L'A'; letter <= L'Z' && !stop; letter++) {
         bool system = letter == std::towupper(windows[0]);
         std::wstring volume{letter, L':'};
         if (!(letters >> (letter - L'A') & 1) ||
@@ -6684,7 +6697,7 @@ std::vector<PanelDrive> ReadPanelDrives(bool everything) {
         // A volume on several drives counts for the first of them.
         VOLUME_DISK_EXTENTS extents{};
         auto device = OpenPanelDevice(L"\\\\.\\" + volume);
-        if (!device ||
+        if (!device || stop ||
             (!AskPanelDevice(device.get(), IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
                              nullptr, 0, &extents, sizeof(extents)) &&
              GetLastError() != ERROR_MORE_DATA) ||
@@ -6703,46 +6716,43 @@ std::vector<PanelDrive> ReadPanelDrives(bool everything) {
         disk.volumes += (disk.volumes.empty() ? L"" : L", ") + volume;
         disk.system |= system;
         ULARGE_INTEGER total{}, free{};
-        if (everything && GetDiskFreeSpaceExW((volume + L"\\").c_str(), nullptr,
-                                              &total, &free)) {
+        if (everything && !stop &&
+            GetDiskFreeSpaceExW((volume + L"\\").c_str(), nullptr, &total,
+                                &free)) {
             disk.totalGb += static_cast<double>(total.QuadPart) / kGiB;
             disk.freeGb += static_cast<double>(free.QuadPart) / kGiB;
         }
     }
     for (PanelDrive& drive : drives) {
-        ReadPanelDrive(drive);
+        if (stop) {
+            break;
+        }
+        ReadPanelDrive(drive, stop);
     }
     return drives;
 }
 
 DWORD WINAPI PanelDriveProbeProc(void* parameter) {
-    auto* argument = static_cast<std::shared_ptr<PanelDriveProbe>*>(parameter);
-    HMODULE module = (*argument)->module;
+    std::unique_ptr<std::shared_ptr<PanelDriveProbe>> argument(
+        static_cast<std::shared_ptr<PanelDriveProbe>*>(parameter));
+    auto& probe = **argument;
     try {
-        (*argument)->drives = ReadPanelDrives((*argument)->everything);
+        probe.drives = ReadPanelDrives(probe.everything, probe.stop);
     } catch (...) {
-        (*argument)->drives.clear();
+        probe.drives.clear();
     }
-    delete argument;
-    FreeLibraryAndExitThread(module, 0);
+    return 0;
 }
 
 void StartPanelDriveProbe(bool everything) {
     auto probe = std::make_shared<PanelDriveProbe>();
     probe->everything = everything;
     auto argument = std::make_unique<std::shared_ptr<PanelDriveProbe>>(probe);
-    if (!GetModuleHandleExW(
-            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-            reinterpret_cast<PCWSTR>(&PanelDriveProbeProc), &probe->module)) {
-        return;
-    }
     g_panelDrives.thread.attach(CreateThread(
         nullptr, 0, PanelDriveProbeProc, argument.get(), 0, nullptr));
     if (g_panelDrives.thread) {
         argument.release();
         g_panelDrives.probe = std::move(probe);
-    } else {
-        FreeLibrary(probe->module);
     }
 }
 
@@ -7023,11 +7033,12 @@ void PreparePanelSources() {
 
 void ClosePanelSources() {
     KeepPanelSampler(false);
-    if (HANDLE thread = g_panelDrives.thread.get();
-        thread && WaitForSingleObject(thread, 200) == WAIT_TIMEOUT) {
-        CancelSynchronousIo(thread);
-        if (WaitForSingleObject(thread, 400) == WAIT_TIMEOUT) {
-            Wh_Log(L"A drive does not answer; its request ends on its own");
+    if (HANDLE thread = g_panelDrives.thread.get()) {
+        // CancelSynchronousIo can get stuck itself if the thread starts another
+        // request right after the canceled one.
+        g_panelDrives.probe->stop = true;
+        while (WaitForSingleObject(thread, 100) == WAIT_TIMEOUT) {
+            CancelSynchronousIo(thread);
         }
     }
     g_panelDrives = {};
@@ -7393,6 +7404,9 @@ const PanelSampler::FileFacts& PanelSampler::ReadFileFacts(
         facts.description = read(L"FileDescription");
         facts.product = read(L"ProductName");
         facts.company = read(L"CompanyName");
+    }
+    if (g_panelRun != run_) {
+        return facts;  // Nobody needs it; the drive may still have to wake up.
     }
 
     winrt::file_handle file(CreateFileW(
@@ -10867,11 +10881,49 @@ Grid CreateNetworkRow(PCWSTR label,
     return row;
 }
 
+// The XAML objects of the main widget, without its timer and panel.
+template <typename Action>
+void ForEachWidgetObject(Action action) {
+    action(g_widget);
+    action(g_widgetHost);
+    action(g_rootGrid);
+    action(g_taskItemsRepeater);
+    for (auto& row : g_metricRows) action(row);
+    for (auto& row : g_netRows) action(row);
+    for (auto* text :
+         {&g_cpuLabel, &g_cpuUsageText, &g_cpuTempText, &g_gpuLabel,
+          &g_gpuUsageText, &g_gpuTempText, &g_ramLabel, &g_ramPercentText,
+          &g_ramCapacityText, &g_vramLabel, &g_vramPercentText,
+          &g_vramCapacityText, &g_netDownLabel, &g_netDownText, &g_netUpLabel,
+          &g_netUpText})
+        action(*text);
+    for (auto* graph : {&g_cpuGraph, &g_gpuGraph}) action(*graph);
+    for (auto* bar : {&g_ramTrack, &g_ramFill, &g_vramTrack, &g_vramFill})
+        action(*bar);
+    for (auto* brush :
+         {&g_textBrush, &g_graphBrush, &g_warningBrush, &g_criticalBrush})
+        action(*brush);
+}
+
+// The thread of the taskbar has ended. Only that thread could release its
+// objects: the last release runs the destructor of an element. So they stay in
+// memory, and the mod forgets them.
+void AbandonWidgetObjects() {
+    AbandonPanel(g_widgetPanel);
+    if (g_geometryCache)
+        (void)new TaskbarGeometryCache(std::move(*g_geometryCache));
+    ForEachWidgetObject([](auto& object) { winrt::detach_abi(object); });
+    winrt::detach_abi(g_timer);
+}
+
 bool RemoveWidget() {
-    bool gone = WidgetXamlIsGone();
+    bool ended = TaskbarThreadEnded();
+    bool gone = ended || XamlIsGone(g_widgetHost);
     if (!gone && g_widgetHost && !g_widgetHost.Dispatcher().HasThreadAccess())
         return false;  // Only its own thread can remove it.
     RemovePlacementControl();
+    if (ended)
+        AbandonWidgetObjects();
     if (gone) {
         // XAML has dropped the handlers. Without these references nothing below
         // calls it; the timer cannot tick any more.
@@ -10954,43 +11006,11 @@ bool RemoveWidget() {
         }
     }
 
-    g_widget = nullptr;
-    g_widgetLayout.reset();
-    for (auto& row : g_metricRows) row = nullptr;
-    for (auto& row : g_netRows)
-        row = nullptr;
+    ForEachWidgetObject([](auto& object) { object = nullptr; });
     // Font bounds and capacity budgets are plain values. Retain them across
     // taskbar transfers; a changed font or total invalidates the cache normally.
-    g_widgetHost = nullptr;
+    g_widgetLayout.reset();
     g_hostLayoutState = {};
-    g_rootGrid = nullptr;
-    g_taskItemsRepeater = nullptr;
-    g_cpuLabel = nullptr;
-    g_cpuUsageText = nullptr;
-    g_cpuTempText = nullptr;
-    g_gpuLabel = nullptr;
-    g_gpuUsageText = nullptr;
-    g_gpuTempText = nullptr;
-    g_ramLabel = nullptr;
-    g_ramPercentText = nullptr;
-    g_ramCapacityText = nullptr;
-    g_vramLabel = nullptr;
-    g_vramPercentText = nullptr;
-    g_vramCapacityText = nullptr;
-    g_netDownLabel = nullptr;
-    g_netDownText = nullptr;
-    g_netUpLabel = nullptr;
-    g_netUpText = nullptr;
-    g_cpuGraph = nullptr;
-    g_gpuGraph = nullptr;
-    g_ramTrack = nullptr;
-    g_ramFill = nullptr;
-    g_vramTrack = nullptr;
-    g_vramFill = nullptr;
-    g_textBrush = nullptr;
-    g_graphBrush = nullptr;
-    g_warningBrush = nullptr;
-    g_criticalBrush = nullptr;
     g_cachedWidgetTheme = ElementTheme::Default;
     g_themeBrushesInitialized = false;
     g_cachedHighContrast = false;
@@ -12151,8 +12171,8 @@ bool RetryPendingCopyCleanup() {
         auto remove = [](void* value) {
             auto& context = *static_cast<Context*>(value);
             if (CopyThreadEnded(*context.copy)) {
-                DetachPanel(context.copy->panel, true);
-                delete context.copy;
+                // The copy stays in memory with its elements.
+                AbandonPanel(context.copy->panel);
                 context.succeeded = true;
                 return;
             }
@@ -12433,7 +12453,7 @@ void RemoveFromCurrentTaskbar(void* contextValue) {
 }
 
 // The thread of the last taskbar ended before anything could be removed there.
-// Nothing runs on it any more, so any thread may let go of what it left.
+// Nothing runs on it any more, so any thread may forget what it left.
 bool ForgetEndedTaskbarThread() {
     if (!TaskbarThreadEnded()) {
         return false;
@@ -15069,7 +15089,7 @@ std::vector<uint32_t> ReadPanelIcon(const std::wstring& path, int size) {
     }
     return result;
 }
-// The panel is about to be deleted. Older jobs that are done by now go, too.
+// The panel is about to go. Older jobs that are done by now go, too.
 void LeavePanelIcons(WidgetPanel& p) {
     std::lock_guard lock(g_oldPanelIconsMutex);
     if (p.iconJob) {
@@ -15672,7 +15692,8 @@ void ShowPanelTop(WidgetPanel& p,
     }
     graph(L"TemperatureLine", normal);
     graph(L"HotLine", hot);
-    double limitTop = 111 - top.limit / 100.0 * 110;
+    // The graph ends at 100, a limit can be higher.
+    double limitTop = 111 - std::min(top.limit / 100.0, 1.0) * 110;
     auto mark = PanelPart<XamlRectangle>(p, L"LimitMark");
     auto label = PanelPart(p, L"LimitLabel");
     ShowPanelPart(mark, top.limit);
@@ -16244,9 +16265,10 @@ std::unique_ptr<PanelRowView> MakePanelRow(WidgetPanel& p, PCWSTR name) {
 
 // Stops everything that runs only while the panel is open. Waits for nothing,
 // because the taskbar would wait too. Safe to repeat.
-void EndPanel(WidgetPanel& p) {
+// False if the panel was closed already. Uses no XAML.
+bool MarkPanelClosed(WidgetPanel& p) {
     if (!p.open)
-        return;
+        return false;
     p.open = false;
     p.pointerOver = false;
     p.closedAt = SampleTime::clock::now();
@@ -16260,7 +16282,11 @@ void EndPanel(WidgetPanel& p) {
         }
     }
     p.renderedData = nullptr;
-    PanelGuard(L"stopping its timer", [&] { p.timer.Stop(); });
+    return true;
+}
+void EndPanel(WidgetPanel& p) {
+    if (MarkPanelClosed(p))
+        PanelGuard(L"stopping its timer", [&] { p.timer.Stop(); });
 }
 void HidePanel(WidgetPanel& p) {
     EndPanel(p);
@@ -16653,8 +16679,8 @@ bool DetachPanel(WidgetPanel*& panel, bool xamlIsGone) {
         return true;
     auto& p = *panel;
     EndPanel(p);
+    LeavePanelIcons(p);
     if (xamlIsGone) {
-        LeavePanelIcons(p);
         delete panel;
         panel = nullptr;
         return true;
@@ -16675,10 +16701,18 @@ bool DetachPanel(WidgetPanel*& panel, bool xamlIsGone) {
         if (p.host.Children().IndexOf(p.button, index))
             p.host.Children().RemoveAt(index);
     });
-    LeavePanelIcons(p);
     delete panel;
     panel = nullptr;
     return true;
+}
+
+// The thread of its taskbar has ended. The panel stays in memory, because only
+// that thread could release its elements.
+void AbandonPanel(WidgetPanel*& panel) {
+    if (auto* left = std::exchange(panel, nullptr)) {
+        MarkPanelClosed(*left);
+        LeavePanelIcons(*left);
+    }
 }
 
 // The button lies under the readings, so they look the same. It is the only
@@ -17133,10 +17167,6 @@ bool TearDownTaskbarUi() {
 BOOL Wh_ModInit() {
     Wh_Log(L">");
     g_unloading = false;
-    // A drive that doesn't answer can keep this module loaded while the mod is
-    // turned off and on again; the hooks are gone by then.
-    g_taskbarViewHookAttempted = false;
-    g_taskbarViewDllLoaded = false;
     g_taskbarUiResourcesRegistered = false;
     g_uiTornDown = false;
     g_loadedRevokers.emplace();
