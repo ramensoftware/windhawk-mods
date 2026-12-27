@@ -38,6 +38,7 @@ Brings GNOME Shell's clean layout and Activities overview to Windows 11 (26H2 / 
 ## Notes
 
 - **Taskbar Clock Customization:** Disable **Enable GNOME clock format** to use *Taskbar Clock Customization* alongside the top bar.
+- **Recommended companion:** Best paired with *GNOME-like dynamic virtual desktops* (`gnome-dynamic-desktops`) to match GNOME's dynamic workspace workflow alongside the top bar indicator and Activities overview.
 - **Primary monitor:** The custom top bar, dock, and overview target the primary monitor. Secondary taskbars move to the top via the native layout setting.
 - **Compatibility:** Does not use XAML Diagnostics, so it stays compatible with *Taskbar Styler* and similar mods.
 - **Notification Center conflicts:** Disable **Center Notification Center at top** if you use *Notification Center Follows Taskbar* or *Shell Flyout Positions*, as they hook the same flyout positioning APIs in `explorer.exe`.
@@ -91,11 +92,20 @@ Brings GNOME Shell's clean layout and Activities overview to Windows 11 (26H2 / 
     $name: Enable GNOME Activities Overview
     $description: When enabled, clicking the Activities pill or pressing Win+Tab opens the GNOME-style overview (use arrow keys + Enter, or mouse). Disable to leave Windows Task View completely native.
   $name: Activities overview
-- appearance:
-  - enableBlurMyShell: false
+- blurMyShell:
+  - enable: false
     $name: Enable Blur my Shell mode
-    $description: Blurs the overview wallpaper, enables live Acrylic blur on the top bar and a rounded frosted blur pill on the dock, and fades both backgrounds to transparent inside the overview.
-  $name: Appearance
+    $description: Master toggle for Blur my Shell effects (controls the individual element toggles below).
+  - blurTopBar: true
+    $name: Blur top bar
+    $description: Applies live Acrylic blur to the top bar on the desktop and fades it smoothly to transparent inside the overview.
+  - blurDock: true
+    $name: Blur bottom dock
+    $description: Applies a rounded frosted wallpaper blur pill to the bottom dock on the desktop and fades it smoothly to transparent inside the overview.
+  - blurOverview: true
+    $name: Blur overview background
+    $description: Uses a blurred wallpaper backdrop in the Activities overview. When disabled, the classic dark gray backdrop is used (top bar and dock still fade transparent into it).
+  $name: Blur my Shell
 */
 // ==/WindhawkModSettings==
 
@@ -185,6 +195,9 @@ struct ModSettings {
     bool enableGnomeClockFormat = true;
     bool centerNotificationCenter = true;
     bool enableBlurMyShell = false;
+    bool blurTopBar = true;
+    bool blurDock = true;
+    bool blurOverview = true;
 };
 
 ProcessTarget g_target = ProcessTarget::Explorer;
@@ -192,7 +205,9 @@ ModSettings g_settings;
 std::mutex g_settingsMutex;
 std::atomic<bool> g_unloading = false;
 std::atomic<bool> g_overviewEnabledAtomic{true};
-std::atomic<bool> g_blurMyShellAtomic{false};
+std::atomic<bool> g_blurTopBarAtomic{false};
+std::atomic<bool> g_blurDockAtomic{false};
+std::atomic<bool> g_blurOverviewAtomic{false};
 std::atomic<bool> g_centerNotifAtomic{true};
 std::atomic<bool> g_overviewOpen{false};
 std::atomic<float> g_overviewBlurFade{0.0f};  // 0.0 = desktop, 1.0 = fully in overview
@@ -264,8 +279,16 @@ void LoadSettings() {
     g_settings.centerNotificationCenter =
         Wh_GetIntSetting(L"topBar.centerNotificationCenter") != 0;
     g_centerNotifAtomic.store(g_settings.centerNotificationCenter, std::memory_order_relaxed);
-    g_settings.enableBlurMyShell = Wh_GetIntSetting(L"appearance.enableBlurMyShell") != 0;
-    g_blurMyShellAtomic.store(g_settings.enableBlurMyShell, std::memory_order_relaxed);
+    g_settings.enableBlurMyShell = Wh_GetIntSetting(L"blurMyShell.enable") != 0;
+    g_settings.blurTopBar = Wh_GetIntSetting(L"blurMyShell.blurTopBar") != 0;
+    g_settings.blurDock = Wh_GetIntSetting(L"blurMyShell.blurDock") != 0;
+    g_settings.blurOverview = Wh_GetIntSetting(L"blurMyShell.blurOverview") != 0;
+    g_blurTopBarAtomic.store(g_settings.enableBlurMyShell && g_settings.blurTopBar,
+                             std::memory_order_relaxed);
+    g_blurDockAtomic.store(g_settings.enableBlurMyShell && g_settings.blurDock,
+                           std::memory_order_relaxed);
+    g_blurOverviewAtomic.store(g_settings.enableBlurMyShell && g_settings.blurOverview,
+                               std::memory_order_relaxed);
 }
 
 // ============================================================================
@@ -1464,7 +1487,7 @@ void UpdateActiveWindowLabelInRootGrid(Controls::Grid const& rootGrid,
         newContainer.Name(kActiveLabelContainerName);
         // Opaque black backing ensures XAML/composition cleanly clears previous
         // glyphs whenever the window title changes.
-        bool labelTransparent = g_blurMyShellAtomic.load(std::memory_order_relaxed) ||
+        bool labelTransparent = g_blurTopBarAtomic.load(std::memory_order_relaxed) ||
                                 g_overviewOpen.load(std::memory_order_relaxed);
         newContainer.Background(Media::SolidColorBrush(
             labelTransparent ? winrt::Windows::UI::Colors::Transparent()
@@ -1489,7 +1512,7 @@ void UpdateActiveWindowLabelInRootGrid(Controls::Grid const& rootGrid,
         g_lastActiveLabelText.clear();
     } else {
         container.Margin(Thickness{leftOffsetPx, 0, 0, 0});
-        bool labelTransparent = g_blurMyShellAtomic.load(std::memory_order_relaxed) ||
+        bool labelTransparent = g_blurTopBarAtomic.load(std::memory_order_relaxed) ||
                                 g_overviewOpen.load(std::memory_order_relaxed);
         container.Background(Media::SolidColorBrush(
             labelTransparent ? winrt::Windows::UI::Colors::Transparent()
@@ -2191,7 +2214,6 @@ TopBarAccentPolicy ComputeDesiredAccentPolicy(bool enable, float bgVis) {
 
 BOOL WINAPI SetWindowCompositionAttribute_Hook(HWND hwnd, TopBarWcaData* data) {
     if (!t_inOurSetWca && !g_unloading &&
-        g_blurMyShellAtomic.load(std::memory_order_relaxed) &&
         g_desiredWcaValid.load(std::memory_order_relaxed) && data &&
         data->attrib == 19 /* WCA_ACCENT_POLICY */ && data->pvData &&
         data->cbData >= sizeof(TopBarAccentPolicy)) {
@@ -2305,7 +2327,7 @@ void ApplyBlurFadeOnUiThread(void*) {
         return;
     }
     bool overviewOpen = g_overviewOpen.load(std::memory_order_relaxed);
-    bool blurMode = g_blurMyShellAtomic.load(std::memory_order_relaxed);
+    bool blurMode = g_blurTopBarAtomic.load(std::memory_order_relaxed);
     float fade = std::clamp(g_overviewBlurFade.load(std::memory_order_relaxed), 0.0f, 1.0f);
     float bgVis = 1.0f - fade;
     // Blur my Shell: keep XAML BackgroundFill strictly Opacity 0 (transparent!) so there is
@@ -2316,9 +2338,15 @@ void ApplyBlurFadeOnUiThread(void*) {
 
     ApplyNativeBgStrokeState(overviewOpen, strokeOp);
 
-    if (blurMode) {
-        if (HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd()) {
+    if (HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd()) {
+        if (blurMode) {
             ApplyTaskbarAcrylic(hTaskbarWnd, true, useAcrylic ? 1.0f : 0.0f);
+        } else if (overviewOpen || bgVis < 0.99f) {
+            // Classic black top bar: switch native backdrop to transparent while fading
+            // the XAML black fill out so the overview backdrop (blurred or gray) shows through.
+            ApplyTaskbarAcrylic(hTaskbarWnd, true, 0.0f);
+        } else {
+            ApplyTaskbarAcrylic(hTaskbarWnd, false, 0.0f);
         }
     }
     try {
@@ -2348,7 +2376,7 @@ void ApplyBlurFadeOnUiThread(void*) {
 }
 
 void ForceRefreshAcrylicOnUiThread(void*) {
-    if (g_unloading || !g_blurMyShellAtomic.load(std::memory_order_relaxed)) {
+    if (g_unloading || !g_blurTopBarAtomic.load(std::memory_order_relaxed)) {
         return;
     }
     HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
@@ -2378,7 +2406,7 @@ void SyncBlurFade() {
 void RestoreDesktopAcrylicAfterOverview() {
     if (g_unloading || !g_taskbarDllResolved ||
         !g_isShellProcess.load(std::memory_order_relaxed) ||
-        !g_blurMyShellAtomic.load(std::memory_order_relaxed)) {
+        !g_blurTopBarAtomic.load(std::memory_order_relaxed)) {
         return;
     }
     HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
@@ -2422,14 +2450,16 @@ void ApplyTopBarOnUiThread(void*) {
         }
 
         bool overviewOpen = g_overviewOpen.load(std::memory_order_relaxed);
-        bool blurMode = g_blurMyShellAtomic.load(std::memory_order_relaxed);
+        bool blurMode = g_blurTopBarAtomic.load(std::memory_order_relaxed);
         float fade = std::clamp(g_overviewBlurFade.load(std::memory_order_relaxed), 0.0f, 1.0f);
         float bgVis = 1.0f - fade;
         bool useAcrylic = blurMode && !overviewOpen && bgVis >= 0.99f;
         double fillOp = blurMode ? 0.0 : static_cast<double>(bgVis);
         double strokeOp = overviewOpen ? 0.0 : static_cast<double>(bgVis);
         bool fillModeChanged = !g_lastFillModeValid || g_lastFillBlurMode != blurMode;
-        ApplyTaskbarAcrylic(hTaskbarWnd, blurMode, useAcrylic ? 1.0f : 0.0f, fillModeChanged);
+        bool wantWca = blurMode || overviewOpen || bgVis < 0.99f;
+        ApplyTaskbarAcrylic(hTaskbarWnd, wantWca, (blurMode && useAcrylic) ? 1.0f : 0.0f,
+                            fillModeChanged);
         Media::Brush topBarBrush = fillModeChanged ? CreateTopBarFillBrush(blurMode) : Media::Brush{nullptr};
         if (fillModeChanged) {
             g_lastFillModeValid = true;
@@ -3468,6 +3498,117 @@ void AddRoundedRectPath(Gdiplus::GraphicsPath& path, Gdiplus::RectF rect, float 
     path.CloseFigure();
 }
 
+struct WallpaperSource {
+    std::wstring path;
+    std::wstring cacheKey;
+};
+
+std::wstring BuildWallpaperCacheKey(const std::wstring& path,
+                                    const WIN32_FILE_ATTRIBUTE_DATA& fad) {
+    WCHAR meta[128]{};
+    swprintf_s(meta, L"|%lu:%lu|%lu:%lu",
+               static_cast<unsigned long>(fad.nFileSizeHigh),
+               static_cast<unsigned long>(fad.nFileSizeLow),
+               static_cast<unsigned long>(fad.ftLastWriteTime.dwHighDateTime),
+               static_cast<unsigned long>(fad.ftLastWriteTime.dwLowDateTime));
+    return path + meta;
+}
+
+std::wstring GetTranscodedWallpaperPath() {
+    constexpr KNOWNFOLDERID kFolderIdRoamingAppData = {
+        0x3EB685DB, 0x65F9, 0x4CF6, {0xA0, 0x3A, 0xE3, 0xEF, 0x65, 0x72, 0x9F, 0x3D}};
+    PWSTR appDataPtr = nullptr;
+    if (FAILED(SHGetKnownFolderPath(kFolderIdRoamingAppData, 0, nullptr, &appDataPtr)) ||
+        !appDataPtr) {
+        return {};
+    }
+    std::wstring result(appDataPtr);
+    CoTaskMemFree(appDataPtr);
+    result += L"\\Microsoft\\Windows\\Themes\\TranscodedWallpaper";
+    return result;
+}
+
+std::optional<WallpaperSource> ResolveWallpaperSource() {
+    // Prefer Windows' cached TranscodedWallpaper first: it stays valid even if the user
+    // moves/renames/deletes the original image, and already matches desktop orientation.
+    std::wstring transcoded = GetTranscodedWallpaperPath();
+    if (!transcoded.empty()) {
+        WIN32_FILE_ATTRIBUTE_DATA fad{};
+        if (GetFileAttributesExW(transcoded.c_str(), GetFileExInfoStandard, &fad) &&
+            !(fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+            (fad.nFileSizeHigh > 0 || fad.nFileSizeLow > 0)) {
+            return WallpaperSource{transcoded, BuildWallpaperCacheKey(transcoded, fad)};
+        }
+    }
+
+    WCHAR spiPath[MAX_PATH]{};
+    SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(spiPath), spiPath, 0);
+    if (spiPath[0] != L'\0') {
+        WIN32_FILE_ATTRIBUTE_DATA fad{};
+        if (GetFileAttributesExW(spiPath, GetFileExInfoStandard, &fad) &&
+            !(fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+            (fad.nFileSizeHigh > 0 || fad.nFileSizeLow > 0)) {
+            std::wstring p(spiPath);
+            return WallpaperSource{p, BuildWallpaperCacheKey(p, fad)};
+        }
+    }
+    return std::nullopt;
+}
+
+void ApplyExifOrientation(Gdiplus::Bitmap& bmp) {
+    UINT size = bmp.GetPropertyItemSize(PropertyTagOrientation);
+    if (size < sizeof(Gdiplus::PropertyItem)) {
+        return;
+    }
+    std::vector<BYTE> buf(size);
+    auto* item = reinterpret_cast<Gdiplus::PropertyItem*>(buf.data());
+    if (bmp.GetPropertyItem(PropertyTagOrientation, size, item) != Gdiplus::Ok ||
+        !item->value || item->length < sizeof(WORD)) {
+        return;
+    }
+    WORD orient = *static_cast<const WORD*>(item->value);
+    Gdiplus::RotateFlipType rf = Gdiplus::RotateNoneFlipNone;
+    switch (orient) {
+        case 2: rf = Gdiplus::RotateNoneFlipX; break;
+        case 3: rf = Gdiplus::Rotate180FlipNone; break;
+        case 4: rf = Gdiplus::Rotate180FlipX; break;
+        case 5: rf = Gdiplus::Rotate90FlipX; break;
+        case 6: rf = Gdiplus::Rotate90FlipNone; break;
+        case 7: rf = Gdiplus::Rotate270FlipX; break;
+        case 8: rf = Gdiplus::Rotate270FlipNone; break;
+        default: break;
+    }
+    if (rf != Gdiplus::RotateNoneFlipNone) {
+        bmp.RotateFlip(rf);
+    }
+}
+
+std::unique_ptr<Gdiplus::Bitmap> LoadOrientedWallpaperBitmap(const std::wstring& primaryPath) {
+    auto tryLoad = [](const std::wstring& path) -> std::unique_ptr<Gdiplus::Bitmap> {
+        if (path.empty()) {
+            return nullptr;
+        }
+        auto bmp = std::make_unique<Gdiplus::Bitmap>(path.c_str());
+        if (bmp->GetLastStatus() != Gdiplus::Ok || bmp->GetWidth() == 0 ||
+            bmp->GetHeight() == 0) {
+            return nullptr;
+        }
+        ApplyExifOrientation(*bmp);
+        return bmp;
+    };
+
+    if (auto bmp = tryLoad(primaryPath)) {
+        return bmp;
+    }
+    // If primary (e.g. TranscodedWallpaper) was mid-write, fall back to SPI_GETDESKWALLPAPER.
+    WCHAR spiPath[MAX_PATH]{};
+    SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(spiPath), spiPath, 0);
+    if (spiPath[0] != L'\0' && _wcsicmp(spiPath, primaryPath.c_str()) != 0) {
+        return tryLoad(std::wstring(spiPath));
+    }
+    return nullptr;
+}
+
 // Fast silky Gaussian-like wallpaper blur (1/8x downscale + 3-pass box blur).
 std::unique_ptr<Gdiplus::Bitmap> CreateBlurredWallpaperBitmap(int dstW, int dstH,
                                                               const std::wstring& wpPath) {
@@ -3477,24 +3618,21 @@ std::unique_ptr<Gdiplus::Bitmap> CreateBlurredWallpaperBitmap(int dstW, int dstH
     {
         Gdiplus::Graphics g(small.get());
         g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBilinear);
-        if (!wpPath.empty() && GetFileAttributesW(wpPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-            auto raw = std::make_unique<Gdiplus::Bitmap>(wpPath.c_str());
-            if (raw->GetLastStatus() == Gdiplus::Ok && raw->GetWidth() > 0 &&
-                raw->GetHeight() > 0) {
-                double srcAspect = static_cast<double>(raw->GetWidth()) / raw->GetHeight();
-                double dstAspect = static_cast<double>(bw) / bh;
-                double sx = 0, sy = 0, sw = raw->GetWidth(), sh = raw->GetHeight();
-                if (srcAspect > dstAspect) {
-                    sw = raw->GetHeight() * dstAspect;
-                    sx = (raw->GetWidth() - sw) * 0.5;
-                } else {
-                    sh = raw->GetWidth() / dstAspect;
-                    sy = (raw->GetHeight() - sh) * 0.5;
-                }
-                g.DrawImage(raw.get(), Gdiplus::Rect(0, 0, bw, bh), static_cast<INT>(sx),
-                            static_cast<INT>(sy), static_cast<INT>(sw), static_cast<INT>(sh),
-                            Gdiplus::UnitPixel);
+        auto raw = LoadOrientedWallpaperBitmap(wpPath);
+        if (raw) {
+            double srcAspect = static_cast<double>(raw->GetWidth()) / raw->GetHeight();
+            double dstAspect = static_cast<double>(bw) / bh;
+            double sx = 0, sy = 0, sw = raw->GetWidth(), sh = raw->GetHeight();
+            if (srcAspect > dstAspect) {
+                sw = raw->GetHeight() * dstAspect;
+                sx = (raw->GetWidth() - sw) * 0.5;
+            } else {
+                sh = raw->GetWidth() / dstAspect;
+                sy = (raw->GetHeight() - sh) * 0.5;
             }
+            g.DrawImage(raw.get(), Gdiplus::Rect(0, 0, bw, bh), static_cast<INT>(sx),
+                        static_cast<INT>(sy), static_cast<INT>(sw), static_cast<INT>(sh),
+                        Gdiplus::UnitPixel);
         } else {
             Gdiplus::LinearGradientBrush grad(
                 Gdiplus::Point(0, 0), Gdiplus::Point(bw, bh),
@@ -3555,18 +3693,19 @@ std::unique_ptr<Gdiplus::Bitmap> CreateBlurredWallpaperBitmap(int dstW, int dstH
     return small;
 }
 
-std::wstring g_sharedBlurWpPath;
+std::wstring g_sharedBlurWpKey;
 std::shared_ptr<Gdiplus::Bitmap> g_sharedBlurWallBmp;
 int g_sharedBlurMonW = 0;
 int g_sharedBlurMonH = 0;
 
 std::shared_ptr<Gdiplus::Bitmap> GetSharedBlurredWallpaper(int monW, int monH,
-                                                           const std::wstring& wpPath) {
-    if (g_sharedBlurWallBmp && g_sharedBlurWpPath == wpPath && g_sharedBlurMonW == monW &&
+                                                           const std::wstring& wpPath,
+                                                           const std::wstring& wpKey) {
+    if (g_sharedBlurWallBmp && g_sharedBlurWpKey == wpKey && g_sharedBlurMonW == monW &&
         g_sharedBlurMonH == monH) {
         return g_sharedBlurWallBmp;
     }
-    g_sharedBlurWpPath = wpPath;
+    g_sharedBlurWpKey = wpKey;
     g_sharedBlurMonW = monW;
     g_sharedBlurMonH = monH;
     auto bmp = CreateBlurredWallpaperBitmap(monW, monH, wpPath);
@@ -3576,15 +3715,18 @@ std::shared_ptr<Gdiplus::Bitmap> GetSharedBlurredWallpaper(int monW, int monH,
 
 void InvalidateSharedBlurredWallpaper() {
     g_sharedBlurWallBmp.reset();
-    g_sharedBlurWpPath.clear();
+    g_sharedBlurWpKey.clear();
     g_sharedBlurMonW = 0;
     g_sharedBlurMonH = 0;
 }
 
 void EnsureDockBlurredWallpaper(int monW, int monH) {
-    WCHAR path[MAX_PATH]{};
-    SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(path), path, 0);
-    GetSharedBlurredWallpaper(monW, monH, std::wstring(path));
+    auto src = ResolveWallpaperSource();
+    if (src) {
+        GetSharedBlurredWallpaper(monW, monH, src->path, src->cacheKey);
+    } else {
+        GetSharedBlurredWallpaper(monW, monH, L"", L"__fallback__");
+    }
 }
 
 void RenderAndPositionDock() {
@@ -3666,13 +3808,17 @@ void RenderAndPositionDock() {
             Gdiplus::RectF(0.0f, 0.0f, static_cast<float>(dockW), static_cast<float>(dockH)),
             static_cast<float>(g_outerRadius));
 
-        bool blurMode = g_blurMyShellAtomic.load(std::memory_order_relaxed);
+        bool blurMode = g_blurDockAtomic.load(std::memory_order_relaxed);
+        float bgVis =
+            1.0f - std::clamp(g_overviewBlurFade.load(std::memory_order_relaxed), 0.0f, 1.0f);
         if (!blurMode) {
-            Gdiplus::SolidBrush bgBrush(Gdiplus::Color(255, 42, 42, 44));
-            g.FillPath(&bgBrush, &pillPath);
+            BYTE bgA = static_cast<BYTE>(
+                std::clamp(static_cast<int>(std::lround(bgVis * 255.0f)), 0, 255));
+            if (bgA > 0) {
+                Gdiplus::SolidBrush bgBrush(Gdiplus::Color(bgA, 42, 42, 44));
+                g.FillPath(&bgBrush, &pillPath);
+            }
         } else {
-            float bgVis =
-                1.0f - std::clamp(g_overviewBlurFade.load(std::memory_order_relaxed), 0.0f, 1.0f);
             if (bgVis > 0.01f) {
                 int monH = mi.rcMonitor.bottom - mi.rcMonitor.top;
                 EnsureDockBlurredWallpaper(monW, monH);
@@ -4836,40 +4982,37 @@ void InvalidateBaseCardBitmaps() {
 }
 
 void EnsureWallpaperLoaded() {
-    WCHAR path[MAX_PATH]{};
-    SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(path), path, 0);
-    std::wstring wpPath(path);
-    if (g_ov.wallpaperBmp && g_ov.wallpaperPath == wpPath) {
+    auto src = ResolveWallpaperSource();
+    std::wstring wpPath = src ? src->path : L"";
+    std::wstring wpKey = src ? src->cacheKey : L"__fallback__";
+    if (g_ov.wallpaperBmp && g_ov.wallpaperPath == wpKey) {
         return;
     }
     g_ov.wallpaperBmp.reset();
     InvalidateBaseCardBitmaps();
-    g_ov.wallpaperPath = wpPath;
+    g_ov.wallpaperPath = wpKey;
 
     int dstW = std::max(320, g_ov.width);
     int dstH = std::max(180, g_ov.height);
 
-    if (!wpPath.empty() && GetFileAttributesW(wpPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-        auto raw = std::make_unique<Gdiplus::Bitmap>(wpPath.c_str());
-        if (raw->GetLastStatus() == Gdiplus::Ok && raw->GetWidth() > 0 && raw->GetHeight() > 0) {
-            auto scaled = std::make_unique<Gdiplus::Bitmap>(dstW, dstH, PixelFormat32bppPARGB);
-            Gdiplus::Graphics g(scaled.get());
-            g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-            double srcAspect = static_cast<double>(raw->GetWidth()) / raw->GetHeight();
-            double dstAspect = static_cast<double>(dstW) / dstH;
-            double sx = 0, sy = 0, sw = raw->GetWidth(), sh = raw->GetHeight();
-            if (srcAspect > dstAspect) {
-                sw = raw->GetHeight() * dstAspect;
-                sx = (raw->GetWidth() - sw) * 0.5;
-            } else {
-                sh = raw->GetWidth() / dstAspect;
-                sy = (raw->GetHeight() - sh) * 0.5;
-            }
-            g.DrawImage(raw.get(), Gdiplus::Rect(0, 0, dstW, dstH), static_cast<INT>(sx),
-                        static_cast<INT>(sy), static_cast<INT>(sw), static_cast<INT>(sh),
-                        Gdiplus::UnitPixel);
-            g_ov.wallpaperBmp = std::move(scaled);
+    if (auto raw = LoadOrientedWallpaperBitmap(wpPath)) {
+        auto scaled = std::make_unique<Gdiplus::Bitmap>(dstW, dstH, PixelFormat32bppPARGB);
+        Gdiplus::Graphics g(scaled.get());
+        g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        double srcAspect = static_cast<double>(raw->GetWidth()) / raw->GetHeight();
+        double dstAspect = static_cast<double>(dstW) / dstH;
+        double sx = 0, sy = 0, sw = raw->GetWidth(), sh = raw->GetHeight();
+        if (srcAspect > dstAspect) {
+            sw = raw->GetHeight() * dstAspect;
+            sx = (raw->GetWidth() - sw) * 0.5;
+        } else {
+            sh = raw->GetWidth() / dstAspect;
+            sy = (raw->GetHeight() - sh) * 0.5;
         }
+        g.DrawImage(raw.get(), Gdiplus::Rect(0, 0, dstW, dstH), static_cast<INT>(sx),
+                    static_cast<INT>(sy), static_cast<INT>(sw), static_cast<INT>(sh),
+                    Gdiplus::UnitPixel);
+        g_ov.wallpaperBmp = std::move(scaled);
     }
 
     if (!g_ov.wallpaperBmp) {
@@ -4889,7 +5032,7 @@ void EnsureWallpaperLoaded() {
     }
 
     // Reuse the shared 1/8x 3-pass Gaussian blur bitmap cached with the bottom dock!
-    auto smallBlur = GetSharedBlurredWallpaper(dstW, dstH, wpPath);
+    auto smallBlur = GetSharedBlurredWallpaper(dstW, dstH, wpPath, wpKey);
     if (smallBlur && g_ov.blurredWallBmp.Create(smallBlur->GetWidth(), smallBlur->GetHeight())) {
         Gdiplus::Graphics g(g_ov.blurredWallBmp.dc);
         g.DrawImage(smallBlur.get(), 0, 0, smallBlur->GetWidth(), smallBlur->GetHeight());
@@ -5743,7 +5886,7 @@ void PaintBackdropFast(HDC hdc) {
         // Blur my Shell overview background:
         // Draw the top bar strip at full alpha=1.0 so Shell_TrayWnd NEVER shows a #222224
         // dark-gray flash behind it at p=0 on open or close!
-        bool blurMode = g_blurMyShellAtomic.load(std::memory_order_relaxed);
+        bool blurMode = g_blurOverviewAtomic.load(std::memory_order_relaxed);
         if (blurMode && g_ov.d2dBlurredWallBmp) {
             float bgAlpha = deskMorph ? p : 1.0f;
             float fullW = static_cast<float>(g_ov.width);
@@ -6502,10 +6645,10 @@ void FinishClose() {
     g_overviewOpen.store(false, std::memory_order_relaxed);
     g_overviewBlurFade.store(0.0f, std::memory_order_relaxed);
     TopBar::SyncBlurFade();
-    if (g_blurMyShellAtomic.load(std::memory_order_relaxed)) {
+    if (g_blurTopBarAtomic.load(std::memory_order_relaxed)) {
         TopBar::RestoreDesktopAcrylicAfterOverview();
-        RenderAndPositionDock();
     }
+    RenderAndPositionDock();
 }
 
 void EnsureClosedImmediate() {
@@ -6608,9 +6751,7 @@ LRESULT CALLBACK BackdropWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     g_ov.needBackdropPaint = true;
                     g_overviewBlurFade.store(g_ov.openProgress, std::memory_order_relaxed);
                     TopBar::SyncBlurFade();
-                    if (g_blurMyShellAtomic.load(std::memory_order_relaxed)) {
-                        RenderAndPositionDock();
-                    }
+                    RenderAndPositionDock();
                 }
                 if (t >= 1.0f) {
                     g_ov.openAnimating = false;
@@ -6624,9 +6765,7 @@ LRESULT CALLBACK BackdropWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     g_ov.needBackdropPaint = true;
                     g_overviewBlurFade.store(1.0f, std::memory_order_relaxed);
                     TopBar::SyncBlurFade();
-                    if (g_blurMyShellAtomic.load(std::memory_order_relaxed)) {
-                        RenderAndPositionDock();
-                    }
+                    RenderAndPositionDock();
                     // Immediately sync hover state at animation end so border/close button appear.
                     SyncHoverToCursor();
                 } else {
