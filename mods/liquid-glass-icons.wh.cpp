@@ -2192,9 +2192,17 @@ struct TrayImgRecord {
     void* whitelistCheckedSrcKey = nullptr;
     bool isWhitelisted = false;
     bool captureInFlight = false;
+    bool captureQueued = false;
+    uint8_t failedCaptureCount = 0;
     bool callbacksAttached = false;
     int64_t propToken = 0;
     winrt::event_token unloadedToken{};
+};
+
+struct TrayRtbTask {
+    winrt::weak_ref<wuxc::Image> weakImg;
+    void* imgKey = nullptr;
+    uint32_t gen = 0;
 };
 
 struct PendingRtbOp {
@@ -2207,6 +2215,9 @@ std::atomic<bool> g_initialized{false};
 std::atomic<int> g_activeRtbCount{0};
 
 [[clang::no_destroy]] std::optional<std::unordered_map<void*, TrayImgRecord>> g_imgMap;
+std::deque<TrayRtbTask> g_rtbQueue;
+[[clang::no_destroy]] wux::DispatcherTimer g_overflowPostShowTimer{nullptr};
+winrt::event_token g_overflowPostShowToken{};
 
 std::unordered_map<void*, TrayImgRecord>& EnsureImgMapLocked() {
     if (!g_imgMap.has_value()) {
@@ -2500,16 +2511,126 @@ void DetachCallbacksLocked(TrayImgRecord& rec, const wuxc::Image& img) {
 }
 
 void ProcessImageOnUiThread(const wuxc::Image& img, bool allowAsyncCapture);
+void PumpTrayRtbQueueOnUiThread();
+
+bool IsOverflowPopupVisibleInCurrentProcess() {
+    struct Ctx {
+        DWORD pid;
+        bool visible;
+    } ctx{GetCurrentProcessId(), false};
+    EnumWindows(
+        [](HWND hwnd, LPARAM lp) -> BOOL {
+            auto* c = reinterpret_cast<Ctx*>(lp);
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hwnd, &pid);
+            if (pid != c->pid) return TRUE;
+            wchar_t cls[96]{};
+            if (GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) > 0 &&
+                wcscmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0) {
+                if (IsWindowVisible(hwnd)) {
+                    c->visible = true;
+                    return FALSE;
+                }
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+    return ctx.visible;
+}
+
+bool IsInOverflowVisualTree(const wux::DependencyObject& node) {
+    if (!node) return false;
+    try {
+        if (auto ov = g_overflowWeak.get()) {
+            void* ovRootKey = lg::GetCanonicalInspectable(ov.XamlRoot());
+            if (auto fe = node.try_as<wux::FrameworkElement>()) {
+                void* nodeRootKey = lg::GetCanonicalInspectable(fe.XamlRoot());
+                if (ovRootKey && nodeRootKey && ovRootKey == nodeRootKey) {
+                    return true;
+                }
+            }
+        }
+        wux::DependencyObject cur = node;
+        for (int depth = 0; depth < 16 && cur; ++depth) {
+            if (winrt::get_class_name(cur) == L"SystemTray.NotificationAreaOverflow") {
+                return true;
+            }
+            cur = wuxm::VisualTreeHelper::GetParent(cur);
+        }
+    } catch (...) {
+    }
+    return false;
+}
+
+void StopOverflowPostShowTimerOnUiThread() {
+    try {
+        if (g_overflowPostShowTimer) {
+            g_overflowPostShowTimer.Stop();
+            if (g_overflowPostShowToken) {
+                g_overflowPostShowTimer.Tick(g_overflowPostShowToken);
+                g_overflowPostShowToken = {};
+            }
+            g_overflowPostShowTimer = nullptr;
+        }
+    } catch (...) {
+        g_overflowPostShowToken = {};
+        g_overflowPostShowTimer = nullptr;
+    }
+}
+
+void ResetUnstyledTrayRetriesLocked() {
+    if (!g_imgMap.has_value()) return;
+    for (auto& [key, rec] : *g_imgMap) {
+        if (rec.appliedGeneration == 0) {
+            rec.failedCaptureCount = 0;
+            rec.captureAttemptedGen = 0;
+        }
+    }
+}
+
+void ClearRtbQueueLocked() {
+    g_rtbQueue.clear();
+    if (!g_imgMap.has_value()) return;
+    for (auto& [key, rec] : *g_imgMap) {
+        rec.captureQueued = false;
+    }
+}
+
+void SchedulePumpTrayRtbQueue(const wuc::CoreDispatcher& disp) {
+    if (lg::g_unloading.load(std::memory_order_acquire)) return;
+    try {
+        if (disp) {
+            if (disp.HasThreadAccess()) {
+                PumpTrayRtbQueueOnUiThread();
+            } else {
+                auto opGuard = lg::MakeAsyncOpGuard();
+                disp.RunAsync(wuc::CoreDispatcherPriority::Normal, [opGuard]() {
+                    if (!lg::g_unloading.load(std::memory_order_acquire)) {
+                        PumpTrayRtbQueueOnUiThread();
+                    }
+                });
+            }
+        }
+    } catch (...) {
+    }
+}
 
 void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_t targetGen) {
     if (!img || !imgKey || lg::g_unloading.load()) return;
     if (!img.IsLoaded() || img.Visibility() != wux::Visibility::Visible) return;
     if (img.ActualWidth() < 8.0 || img.ActualHeight() < 8.0) return;
     if (!wuxm::VisualTreeHelper::GetParent(img)) return;
+    if (IsInOverflowVisualTree(img) && !IsOverflowPopupVisibleInCurrentProcess()) return;
 
     wuxm::ImageSource curSrc = img.Source();
     if (!curSrc) return;
     void* curKey = lg::GetCanonicalInspectable(curSrc);
+
+    wuc::CoreDispatcher imgDisp{nullptr};
+    try {
+        imgDisp = img.Dispatcher();
+    } catch (...) {
+    }
 
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
@@ -2520,7 +2641,6 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
         if (it->second.captureInFlight) return;
         if (g_activeRtbCount.load(std::memory_order_acquire) >= kMaxConcurrentRtb) return;
         it->second.captureInFlight = true;
-        it->second.captureAttemptedGen = targetGen;
         if (curKey) {
             it->second.origSource = curSrc;
             it->second.origSourceKey = curKey;
@@ -2538,22 +2658,35 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
             g_keepRtbOps.push_back(op);
         }
         op->renderOp = rtb.RenderAsync(img, 128, 0);
-        op->renderOp.Completed([weakImg = winrt::make_weak(img), imgKey, curKey, rtb, op, opGuard](
+        op->renderOp.Completed([weakImg = winrt::make_weak(img), imgKey, curKey, targetGen, imgDisp, rtb, op, opGuard](
                                    wf::IAsyncAction const& act, wf::AsyncStatus status) {
             auto releaseRtb = [&]() {
                 g_activeRtbCount.fetch_sub(1, std::memory_order_acq_rel);
-                std::lock_guard<std::mutex> lk(g_keepMutex);
-                g_keepRtbOps.erase(std::remove(g_keepRtbOps.begin(), g_keepRtbOps.end(), op), g_keepRtbOps.end());
+                {
+                    std::lock_guard<std::mutex> lk(g_keepMutex);
+                    g_keepRtbOps.erase(std::remove(g_keepRtbOps.begin(), g_keepRtbOps.end(), op), g_keepRtbOps.end());
+                }
+                if (!lg::g_unloading.load()) {
+                    SchedulePumpTrayRtbQueue(imgDisp);
+                }
             };
-            auto clearInFlight = [&]() {
+            auto finishInFlight = [&](bool failed) {
                 std::lock_guard<std::mutex> lock(g_stateMutex);
                 if (!g_imgMap.has_value()) return;
                 auto it = g_imgMap->find(imgKey);
-                if (it != g_imgMap->end()) it->second.captureInFlight = false;
+                if (it != g_imgMap->end()) {
+                    it->second.captureInFlight = false;
+                    if (failed && it->second.failedCaptureCount < 255) {
+                        ++it->second.failedCaptureCount;
+                        if (it->second.failedCaptureCount >= 3) {
+                            it->second.captureAttemptedGen = targetGen;
+                        }
+                    }
+                }
             };
 
             if (lg::g_unloading.load() || status != wf::AsyncStatus::Completed) {
-                clearInFlight();
+                finishInFlight(!lg::g_unloading.load());
                 releaseRtb();
                 return;
             }
@@ -2562,19 +2695,30 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
                 uint32_t pw = static_cast<uint32_t>(std::max(0, rtb.PixelWidth()));
                 uint32_t ph = static_cast<uint32_t>(std::max(0, rtb.PixelHeight()));
                 if (pw == 0 || ph == 0 || pw > lg::kMaxInputBitmapPx || ph > lg::kMaxInputBitmapPx) {
-                    clearInFlight();
+                    finishInFlight(true);
                     releaseRtb();
                     return;
                 }
                 op->pixOp = rtb.GetPixelsAsync();
-                op->pixOp.Completed([weakImg, imgKey, curKey, pw, ph, op, opGuard](
+                op->pixOp.Completed([weakImg, imgKey, curKey, targetGen, imgDisp, pw, ph, op, opGuard](
                                         wf::IAsyncOperation<wss::IBuffer> const& pixAct, wf::AsyncStatus pixStatus) {
-                    auto releaseAll = [&]() {
+                    auto releaseAll = [&](bool succeeded, bool recordFailure) {
                         {
                             std::lock_guard<std::mutex> lock(g_stateMutex);
                             if (g_imgMap.has_value()) {
                                 auto it = g_imgMap->find(imgKey);
-                                if (it != g_imgMap->end()) it->second.captureInFlight = false;
+                                if (it != g_imgMap->end()) {
+                                    it->second.captureInFlight = false;
+                                    if (succeeded) {
+                                        it->second.failedCaptureCount = 0;
+                                        it->second.captureAttemptedGen = targetGen;
+                                    } else if (recordFailure && it->second.failedCaptureCount < 255) {
+                                        ++it->second.failedCaptureCount;
+                                        if (it->second.failedCaptureCount >= 3) {
+                                            it->second.captureAttemptedGen = targetGen;
+                                        }
+                                    }
+                                }
                             }
                         }
                         g_activeRtbCount.fetch_sub(1, std::memory_order_acq_rel);
@@ -2582,16 +2726,20 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
                             std::lock_guard<std::mutex> lk(g_keepMutex);
                             g_keepRtbOps.erase(std::remove(g_keepRtbOps.begin(), g_keepRtbOps.end(), op), g_keepRtbOps.end());
                         }
+                        if (!lg::g_unloading.load()) {
+                            SchedulePumpTrayRtbQueue(imgDisp);
+                        }
                     };
                     if (lg::g_unloading.load() || pixStatus != wf::AsyncStatus::Completed) {
-                        releaseAll();
+                        releaseAll(false, !lg::g_unloading.load());
                         return;
                     }
+                    bool applied = false;
                     try {
                         wss::IBuffer buf = pixAct.GetResults();
                         lg::RawImage straight;
                         if (!lg::ExtractStraightFromBuffer(buf, pw, ph, true, lg::kMaxInputBitmapPx, true, straight)) {
-                            releaseAll();
+                            releaseAll(false, true);
                             return;
                         }
                         uint64_t origHash = lg::Fnv1a64(straight.bgra.data(), straight.bgra.size());
@@ -2600,15 +2748,15 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
                         if (liveImg && cfg.enableTray && !lg::g_unloading.load()) {
                             wuxm::ImageSource nowSrc = liveImg.Source();
                             if (lg::GetCanonicalInspectable(nowSrc) == curKey) {
-                                ApplyRenderedGlassOverlay(liveImg, imgKey, straight, origHash, cfg);
+                                applied = ApplyRenderedGlassOverlay(liveImg, imgKey, straight, origHash, cfg);
                             }
                         }
                     } catch (...) {
                     }
-                    releaseAll();
+                    releaseAll(applied, !applied && !lg::g_unloading.load());
                 });
             } catch (...) {
-                clearInFlight();
+                finishInFlight(!lg::g_unloading.load());
                 releaseRtb();
             }
         });
@@ -2618,14 +2766,77 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
             std::lock_guard<std::mutex> lock(g_stateMutex);
             if (g_imgMap.has_value()) {
                 auto it = g_imgMap->find(imgKey);
-                if (it != g_imgMap->end()) it->second.captureInFlight = false;
+                if (it != g_imgMap->end()) {
+                    it->second.captureInFlight = false;
+                    if (it->second.failedCaptureCount < 255) {
+                        ++it->second.failedCaptureCount;
+                        if (it->second.failedCaptureCount >= 3) {
+                            it->second.captureAttemptedGen = targetGen;
+                        }
+                    }
+                }
             }
         }
         {
             std::lock_guard<std::mutex> lk(g_keepMutex);
             g_keepRtbOps.erase(std::remove(g_keepRtbOps.begin(), g_keepRtbOps.end(), op), g_keepRtbOps.end());
         }
+        if (!lg::g_unloading.load()) {
+            SchedulePumpTrayRtbQueue(imgDisp);
+        }
     }
+}
+
+void PumpTrayRtbQueueOnUiThread() {
+    while (!lg::g_unloading.load(std::memory_order_acquire) &&
+           g_activeRtbCount.load(std::memory_order_acquire) < kMaxConcurrentRtb) {
+        TrayRtbTask task;
+        {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            if (g_rtbQueue.empty()) break;
+            task = std::move(g_rtbQueue.front());
+            g_rtbQueue.pop_front();
+            if (g_imgMap.has_value()) {
+                auto it = g_imgMap->find(task.imgKey);
+                if (it != g_imgMap->end()) {
+                    it->second.captureQueued = false;
+                }
+            }
+        }
+        auto live = task.weakImg.get();
+        if (!live) continue;
+        try {
+            if (auto disp = live.Dispatcher(); disp && !disp.HasThreadAccess()) {
+                auto opGuard = lg::MakeAsyncOpGuard();
+                disp.RunAsync(wuc::CoreDispatcherPriority::Normal,
+                              [weakImg = task.weakImg, imgKey = task.imgKey, gen = task.gen, opGuard]() {
+                                  if (lg::g_unloading.load()) return;
+                                  if (auto l = weakImg.get()) {
+                                      BeginSafeRtbCaptureOnUiThread(l, imgKey, gen);
+                                  }
+                              });
+                continue;
+            }
+        } catch (...) {
+        }
+        BeginSafeRtbCaptureOnUiThread(live, task.imgKey, task.gen);
+    }
+}
+
+void EnqueueTrayRtbCapture(const wuxc::Image& img, void* imgKey, uint32_t targetGen) {
+    if (!img || !imgKey || lg::g_unloading.load(std::memory_order_acquire)) return;
+    if (IsInOverflowVisualTree(img) && !IsOverflowPopupVisibleInCurrentProcess()) return;
+    {
+        std::lock_guard<std::mutex> lock(g_stateMutex);
+        if (!g_imgMap.has_value()) return;
+        auto it = g_imgMap->find(imgKey);
+        if (it == g_imgMap->end()) return;
+        if (it->second.captureInFlight || it->second.captureQueued) return;
+        if (g_rtbQueue.size() >= 64) return;
+        it->second.captureQueued = true;
+        g_rtbQueue.push_back(TrayRtbTask{winrt::make_weak(img), imgKey, targetGen});
+    }
+    PumpTrayRtbQueueOnUiThread();
 }
 
 void EnsureImageTrackedOnUiThread(const wuxc::Image& img, void* imgKey) {
@@ -2871,6 +3082,8 @@ void ProcessImageOnUiThread(const wuxc::Image& img, bool allowAsyncCapture) {
                 it->second.origSource = curSrc;
                 it->second.origSourceKey = curKey;
                 it->second.appliedGeneration = 0;
+                it->second.failedCaptureCount = 0;
+                it->second.captureAttemptedGen = 0;
             }
         }
     }
@@ -2908,23 +3121,11 @@ void ProcessImageOnUiThread(const wuxc::Image& img, bool allowAsyncCapture) {
     }
 
     if (!allowAsyncCapture || alreadyAttemptedGen) return;
-    try {
-        if (auto disp = img.Dispatcher()) {
-            winrt::weak_ref<wuxc::Image> weakImg = winrt::make_weak(img);
-            uint32_t gen = cfg.generation;
-            auto opGuard = lg::MakeAsyncOpGuard();
-            disp.RunAsync(wuc::CoreDispatcherPriority::Normal, [weakImg, imgKey, gen, opGuard]() {
-                if (lg::g_unloading.load()) return;
-                if (auto live = weakImg.get()) {
-                    BeginSafeRtbCaptureOnUiThread(live, imgKey, gen);
-                }
-            });
-        }
-    } catch (...) {
-    }
+    EnqueueTrayRtbCapture(img, imgKey, cfg.generation);
 }
 
 void RestoreAndDetachAccessibleOnCurrentUiThread() {
+    StopOverflowPostShowTimerOnUiThread();
     struct WorkItem {
         void* imgKey;
         winrt::weak_ref<wuxc::Image> weakImg;
@@ -3287,11 +3488,33 @@ void CaptureOverflowRootGridFromManager(void* pManager) {
     IUnknown* raw = reinterpret_cast<IUnknown**>(pManager)[5];
     if (!raw) return;
     try {
-        wux::FrameworkElement fe{nullptr};
-        if (SUCCEEDED(raw->QueryInterface(winrt::guid_of<wuxc::Grid>(), winrt::put_abi(fe))) &&
-            fe && fe.IsLoaded()) {
-            g_overflowWeak = winrt::make_weak(fe);
+        wuxc::Grid grid{nullptr};
+        if (SUCCEEDED(raw->QueryInterface(winrt::guid_of<wuxc::Grid>(), winrt::put_abi(grid))) &&
+            grid && grid.IsLoaded()) {
+            g_overflowWeak = winrt::make_weak(grid.as<wux::FrameworkElement>());
         }
+    } catch (...) {
+    }
+}
+
+void ScheduleOverflowPostShowWalkOnUiThread() {
+    if (lg::g_unloading.load(std::memory_order_acquire)) return;
+    try {
+        if (!g_overflowPostShowTimer) {
+            g_overflowPostShowTimer = wux::DispatcherTimer();
+            g_overflowPostShowTimer.Interval(std::chrono::milliseconds(180));
+            g_overflowPostShowToken = g_overflowPostShowTimer.Tick(
+                [](wf::IInspectable const&, wf::IInspectable const&) {
+                    StopOverflowPostShowTimerOnUiThread();
+                    if (lg::g_unloading.load(std::memory_order_acquire)) return;
+                    if (auto live = g_overflowWeak.get()) {
+                        WalkTraySubtree(live);
+                    }
+                });
+        } else {
+            g_overflowPostShowTimer.Stop();
+        }
+        g_overflowPostShowTimer.Start();
     } catch (...) {
     }
 }
@@ -3321,8 +3544,15 @@ void WINAPI OverflowManager_InitializeIfNeeded_Hook(void* pThis) {
 void WINAPI OverflowManager_Show_Hook(void* pThis, POINT pt, int32_t inputDeviceKind) {
     OverflowManager_Show_Original(pThis, pt, inputDeviceKind);
     if (lg::g_unloading.load()) return;
+    {
+        std::lock_guard<std::mutex> lk(g_stateMutex);
+        ResetUnstyledTrayRetriesLocked();
+    }
     if (!g_overflowWeak.get()) CaptureOverflowRootGridFromManager(pThis);
-    if (g_overflowWeak.get()) DispatchWalkContainer(g_overflowWeak, false);
+    if (g_overflowWeak.get()) {
+        DispatchWalkContainer(g_overflowWeak, false);
+        ScheduleOverflowPostShowWalkOnUiThread();
+    }
 }
 
 void WINAPI SystemTrayController_UpdateOverflowIcons_Hook(void* pThis) {
@@ -3512,6 +3742,10 @@ void OnSettingsChanged() {
 void BeforeUninit() {
     if (!g_initialized.load(std::memory_order_acquire)) return;
     {
+        std::lock_guard<std::mutex> lock(g_stateMutex);
+        ClearRtbQueueLocked();
+    }
+    {
         std::vector<std::shared_ptr<PendingRtbOp>> rtbCancel;
         std::vector<wf::IAsyncAction> sbsCancel;
         {
@@ -3543,6 +3777,9 @@ void BeforeUninit() {
         lg::RunFromWindowThread(
             hwnds[0],
             [](void*) {
+                StopOverflowPostShowTimerOnUiThread();
+                g_overflowWeak = nullptr;
+                g_trayFrameWeak = nullptr;
                 std::lock_guard<std::mutex> lock(g_stateMutex);
                 g_imgMap.reset();
             },
