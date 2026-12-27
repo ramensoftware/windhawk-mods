@@ -1,4 +1,4 @@
-✗// ==WindhawkMod==
+// ==WindhawkMod==
 // @id              per-app-themes
 // @name            Per-App Themes
 // @description     Individual look for every app: corner radius, light or dark theme, title bar with its own color, and a matching taskbar while the app is focused
@@ -58,7 +58,8 @@ new app (can be changed in the settings window).
 | Taskbar theme | ✓ | ✓ |
 
 Settings which Windows 10 doesn't support are hidden there, their values are
-kept. Windows 11 22H2 or later is required for the backdrop effect.
+kept.
+Windows 11 22H2 or later is required for the backdrop effect.
 */
 // ==/WindhawkModReadme==
 
