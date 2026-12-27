@@ -2,7 +2,7 @@
 // @id              everything-in-explorer
 // @name            Everything in File Explorer
 // @description     Replaces File Explorer search with instant Everything results directly in your folder.
-// @version         1.1.1
+// @version         1.1.2
 // @author          gilnett
 // @github          https://github.com/gilnett
 // @donateUrl       https://buymeacoffee.com/gilnett
@@ -719,6 +719,7 @@ struct SearchSession {
     size_t baseOffset = 0;
     DWORD totAvailable = 0;
     bool loaded = false;
+    ULONGLONG lastAutoRefreshTick = 0;
     std::mutex sessionMutex;
     std::condition_variable batchCv;
     bool isFetchingBatch = false;
@@ -945,13 +946,16 @@ struct TabContext {
     }
 
     bool ConsumeSearchBoxClearBlock() {
+        if (!blockNextSearchBoxClear.load(std::memory_order_acquire)) {
+            return false;
+        }
+        if (IsNavigatingActive()) {
+            return true;
+        }
         if (!blockNextSearchBoxClear.exchange(false, std::memory_order_acq_rel)) {
             return false;
         }
         const ULONGLONG armed = blockClearArmedTick.exchange(0, std::memory_order_acq_rel);
-        if (IsNavigatingActive()) {
-            return true;
-        }
         return armed == 0 || (::GetTickCount64() - armed) <= kClearBlockTimeoutMs;
     }
 
@@ -6884,13 +6888,51 @@ static void RestoreBaseFolderView(IShellBrowser* pBrowser, const std::shared_ptr
         baseFolderPath.c_str(), baseFolderDisplayName.c_str(), ::GetCurrentProcessId(), hTab, hr);
 }
 
+static bool HasActiveImeComposition() {
+    HWND hFocus = ::GetFocus();
+    if (!hFocus || !::IsWindow(hFocus)) {
+        return false;
+    }
+    HMODULE hImm = ::GetModuleHandleW(L"imm32.dll");
+    if (!hImm) {
+        return false;
+    }
+    using PFN_ImmGetContext = HANDLE(WINAPI*)(HWND);
+    using PFN_ImmGetCompositionStringW = LONG(WINAPI*)(HANDLE, DWORD, LPVOID, DWORD);
+    using PFN_ImmReleaseContext = BOOL(WINAPI*)(HWND, HANDLE);
+    auto pImmGetContext = reinterpret_cast<PFN_ImmGetContext>(::GetProcAddress(hImm, "ImmGetContext"));
+    auto pImmGetCompositionStringW =
+        reinterpret_cast<PFN_ImmGetCompositionStringW>(::GetProcAddress(hImm, "ImmGetCompositionStringW"));
+    auto pImmReleaseContext = reinterpret_cast<PFN_ImmReleaseContext>(::GetProcAddress(hImm, "ImmReleaseContext"));
+    if (!pImmGetContext || !pImmGetCompositionStringW || !pImmReleaseContext) {
+        return false;
+    }
+    HANDLE hImc = pImmGetContext(hFocus);
+    if (!hImc) {
+        return false;
+    }
+    constexpr DWORD kGcsCompStr = 0x0008;
+    const LONG compBytes = pImmGetCompositionStringW(hImc, kGcsCompStr, nullptr, 0);
+    pImmReleaseContext(hFocus, hImc);
+    return compBytes > 0;
+}
+
 static bool HasPendingReplacementKeyInput() {
+    if (HasActiveImeComposition()) {
+        return true;
+    }
     MSG msg{};
     constexpr UINT kPeekFlags = PM_NOREMOVE | PM_QS_INPUT;
     if (::PeekMessageW(&msg, nullptr, WM_KEYDOWN, WM_KEYDOWN, kPeekFlags)) {
         if (msg.wParam == VK_PACKET || msg.wParam == VK_PROCESSKEY) {
             return true;
         }
+    }
+    if (::PeekMessageW(&msg, nullptr, WM_DEADCHAR, WM_DEADCHAR, kPeekFlags) ||
+        ::PeekMessageW(&msg, nullptr, WM_SYSDEADCHAR, WM_SYSDEADCHAR, kPeekFlags) ||
+        ::PeekMessageW(&msg, nullptr, WM_IME_STARTCOMPOSITION, WM_IME_COMPOSITION, kPeekFlags) ||
+        ::PeekMessageW(&msg, nullptr, WM_IME_CHAR, WM_IME_CHAR, kPeekFlags)) {
+        return true;
     }
     if (::PeekMessageW(&msg, nullptr, WM_CHAR, WM_CHAR, kPeekFlags)) {
         if (msg.wParam != VK_BACK && msg.wParam != VK_ESCAPE && msg.wParam != 0x7F) {
@@ -7977,6 +8019,37 @@ static bool PathMatchesScope(const std::wstring& path, const std::wstring& scope
     return path.size() == scope.size() || scope.back() == L'\\' || path[scope.size()] == L'\\';
 }
 
+static bool PathAffectsLoadedResults(const std::wstring& changedPath,
+                                     const std::deque<esx::QueryResultItem>& items) {
+    if (changedPath.empty() || items.empty()) {
+        return false;
+    }
+    const size_t changedLen = changedPath.size();
+    const bool changedEndsWithSlash = changedPath.back() == L'\\';
+    for (const auto& item : items) {
+        const size_t itemLen = item.fullPath.size();
+        if (itemLen < changedLen) {
+            continue;
+        }
+        if (_wcsnicmp(item.fullPath.c_str(), changedPath.c_str(), changedLen) == 0) {
+            if (itemLen == changedLen || changedEndsWithSlash || item.fullPath[changedLen] == L'\\') {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static ULONGLONG ComputeAutoRefreshCooldownMs(DWORD totAvailable) {
+    if (totAvailable > 10000) {
+        return 15000ULL;
+    }
+    if (totAvailable > 1000) {
+        return 5000ULL;
+    }
+    return 1500ULL;
+}
+
 static void ProcessPendingShChangeRefresh() {
     if (g_unloading.load()) {
         return;
@@ -8016,26 +8089,32 @@ static void ProcessPendingShChangeRefresh() {
         }
     }
 
+    const ULONGLONG refreshNow = ::GetTickCount64();
     for (const auto& folder : liveFolders) {
         if (g_unloading.load()) {
             break;
         }
         const HWND hTab = folder->GetTabHwnd();
         auto session = folder->GetSession();
-        if (!session || !hTab || !::IsWindow(hTab)) {
+        if (!session || !hTab || !::IsWindow(hTab) || !::IsWindowVisible(hTab)) {
             continue;
         }
         bool shouldRefresh = false;
         {
             std::lock_guard<std::mutex> lock(session->sessionMutex);
-            if (session->loaded) {
+            const ULONGLONG cooldownMs = ComputeAutoRefreshCooldownMs(session->totAvailable);
+            const bool cooldownElapsed =
+                session->lastAutoRefreshTick == 0 || (refreshNow - session->lastAutoRefreshTick) >= cooldownMs;
+            if (session->loaded && !session->isFetchingBatch &&
+                !session->isCancelled.load(std::memory_order_acquire) && cooldownElapsed) {
                 for (const auto& p : changedPaths) {
-                    if (PathMatchesScope(p, session->folderScope)) {
+                    if (PathMatchesScope(p, session->folderScope) && PathAffectsLoadedResults(p, session->items)) {
                         shouldRefresh = true;
                         break;
                     }
                 }
                 if (shouldRefresh) {
+                    session->lastAutoRefreshTick = refreshNow;
                     session->loaded = false;
                     session->baseOffset = 0;
                     std::deque<esx::QueryResultItem>().swap(session->items);
