@@ -17,8 +17,8 @@
 ![RocketDock Modern settings window](https://raw.githubusercontent.com/frankh93/Rocketdock-Modern/main/rocketdock-modern-preview.png)
 
 ## Stays on Show Desktop
-Win+D and the taskbar's "Show desktop" corner no longer hide your dock. If
-Explorer crashes or restarts, you may need to restart RocketDock.
+Win+D and the taskbar's "Show desktop" corner no longer hide your dock. It may
+flicker briefly as the desktop appears.
 
 ## Windows 11 settings windows
 RocketDock's settings get the Segoe UI Variable font, rounded buttons, check
@@ -87,6 +87,7 @@ For backups to stay up to date, turn off RocketDock's "portable INI" option.
 #include <map>
 #include <atomic>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -105,9 +106,9 @@ ULONG_PTR g_gdiplusToken;
 ////////////////////////////////////////////////////////////////////////////////
 // Part 1: keep the dock visible on Show Desktop
 
-// Original owner of each dock window we attached to the desktop. Only touched
-// by the worker thread.
-std::map<HWND, HWND> g_pinned;
+// Dock windows we made topmost while the desktop is focused. Only touched by
+// the worker thread.
+std::set<HWND> g_raised;
 
 bool HasClass(HWND hWnd, PCWSTR name) {
     WCHAR cls[64];
@@ -139,81 +140,227 @@ std::vector<HWND> GetOwnWindows() {
     return windows;
 }
 
-constexpr UINT kMoveFlags =
-    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+constexpr UINT kMoveFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
 
-HWND FindDesktopHost() {
-    HWND progman = FindWindowW(L"Progman", nullptr);
-    if (progman && IsDesktopHost(progman)) {
-        return progman;
+bool IsTopmost(HWND hWnd) {
+    return GetWindowLongW(hWnd, GWL_EXSTYLE) & WS_EX_TOPMOST;
+}
+
+// True while the dock is raised over the desktop, and while we're moving it.
+// Read on RocketDock's thread.
+std::atomic<bool> g_desktopShown;
+std::atomic<bool> g_raising;
+std::atomic<bool> g_lowering;
+
+// RocketDock rewrites z-order changes, so while the desktop is shown the mod
+// gets the last word.
+LRESULT CALLBACK DockSubclassProc(HWND hWnd, UINT msg, WPARAM wParam,
+                                  LPARAM lParam, DWORD_PTR) {
+    if (msg != WM_WINDOWPOSCHANGING || !(g_desktopShown || g_lowering)) {
+        return DefSubclassProc(hWnd, msg, wParam, lParam);
     }
-    HWND w = nullptr;
-    while ((w = FindWindowExW(nullptr, w, L"WorkerW", nullptr))) {
-        if (IsDesktopHost(w)) {
-            return w;
+    auto pos = (WINDOWPOS*)lParam;
+    if (g_lowering) {
+        WINDOWPOS wanted = *pos;
+        LRESULT result = DefSubclassProc(hWnd, msg, wParam, lParam);
+        pos->hwndInsertAfter = wanted.hwndInsertAfter;
+        pos->flags = (pos->flags & ~SWP_NOZORDER) |
+                     (wanted.flags & SWP_NOZORDER);
+        return result;
+    }
+    bool asked = !(pos->flags & SWP_NOZORDER);
+    LRESULT result = DefSubclassProc(hWnd, msg, wParam, lParam);
+    if (!asked && (pos->flags & SWP_NOZORDER)) {
+        return result;  // Only moving or resizing
+    }
+    if (!g_raising && IsTopmost(hWnd)) {
+        // Already where it should be. Moving it again would make it blink.
+        if (!IsDockWindow(pos->hwndInsertAfter)) {
+            pos->flags |= SWP_NOZORDER;
+        }
+    } else {
+        pos->hwndInsertAfter = HWND_TOPMOST;
+        pos->flags &= ~SWP_NOZORDER;
+    }
+    return result;
+}
+
+// Show Desktop puts the desktop above all normal windows, so the dock has to be
+// topmost to stay visible.
+void RaiseDock() {
+    std::vector<HWND> dock;
+    for (HWND hWnd : GetOwnWindows()) {
+        if (IsDockWindow(hWnd)) {
+            dock.push_back(hWnd);
         }
     }
-    return progman;
-}
-
-void SetOwner(HWND hWnd, HWND owner) {
-    bool topmost = GetWindowLongW(hWnd, GWL_EXSTYLE) & WS_EX_TOPMOST;
-    SetWindowLongPtrW(hWnd, GWLP_HWNDPARENT, (LONG_PTR)owner);
-    SetWindowPos(hWnd, topmost ? HWND_TOPMOST : HWND_TOP, 0, 0, 0, 0,
-                 kMoveFlags);
-}
-
-void Unpin() {
-    for (auto& [hWnd, owner] : g_pinned) {
-        if (IsWindow(hWnd)) {
-            SetOwner(hWnd, IsWindow(owner) ? owner : nullptr);
+    bool needed = false;
+    for (HWND hWnd : dock) {
+        WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, DockSubclassProc,
+                                                      0);
+        if (!IsTopmost(hWnd)) {
+            g_raised.insert(hWnd);
+            needed = true;
         }
     }
-    g_pinned.clear();
-}
-
-// Windows never lets an owner cover its owned windows, so a dock owned by the
-// desktop comes up with it on Show Desktop.
-void CheckDock() {
-    HWND desktop = FindDesktopHost();
-    if (!desktop) {
+    g_desktopShown = true;
+    if (!needed) {
         return;
     }
 
-    std::vector<HWND> windows = GetOwnWindows();
-    // Bottom to top, so the icons stay above the dock background.
-    for (auto it = windows.rbegin(); it != windows.rend(); ++it) {
-        HWND hWnd = *it;
-        if (!IsDockWindow(hWnd)) {
+    // All in one batch, so the dock is redrawn only once. Bottom to top, so the
+    // icons stay above the dock background.
+    g_raising = true;
+    HDWP batch = BeginDeferWindowPos((int)dock.size());
+    for (auto it = dock.rbegin(); batch && it != dock.rend(); ++it) {
+        batch = DeferWindowPos(batch, *it, HWND_TOPMOST, 0, 0, 0, 0,
+                               kMoveFlags | SWP_NOOWNERZORDER);
+    }
+    BOOL ok = batch && EndDeferWindowPos(batch);
+    if (!ok) {
+        Wh_Log(L"Raising the dock failed, error=%u", GetLastError());
+    }
+    g_raising = false;
+}
+
+// Puts raised windows back to normal, below the newly focused window.
+void LowerDock(HWND foreground) {
+    g_desktopShown = false;
+    if (g_raised.empty()) {
+        return;
+    }
+    bool below = foreground && IsWindowVisible(foreground) &&
+                 !IsTopmost(foreground);
+    HWND after = foreground;
+    for (HWND hWnd : GetOwnWindows()) {  // Top to bottom
+        if (!g_raised.count(hWnd)) {
             continue;
         }
-        if (IsIconic(hWnd)) {
-            ShowWindowAsync(hWnd, SW_SHOWNOACTIVATE);
+        // RocketDock would refuse to stop being topmost.
+        g_lowering = true;
+        SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, kMoveFlags);
+        if (below) {
+            SetWindowPos(hWnd, after, 0, 0, 0, 0, kMoveFlags);
         }
-        HWND owner = GetWindow(hWnd, GW_OWNER);
-        // A window owned by another dock window follows that one.
-        if (owner == desktop || (owner && IsDockWindow(owner))) {
-            continue;
+        g_lowering = false;
+        // Ask once more, letting RocketDock apply its own layering option.
+        SetWindowPos(hWnd, below ? after : HWND_NOTOPMOST, 0, 0, 0, 0,
+                     kMoveFlags);
+        if (below) {
+            after = hWnd;
         }
-        g_pinned.emplace(hWnd, owner);
-        SetOwner(hWnd, desktop);
-        Wh_Log(L"Pinned dock window %p to desktop %p, error=%u", hWnd, desktop,
-               GetWindow(hWnd, GW_OWNER) == desktop ? 0 : GetLastError());
+    }
+    g_raised.clear();
+}
+
+void RestoreIfMinimized(HWND hWnd) {
+    if (IsIconic(hWnd)) {
+        ShowWindowAsync(hWnd, SW_SHOWNOACTIVATE);
     }
 }
 
-void LogDockState() {
+// True if the desktop is above any dock window, as after Show Desktop.
+bool IsDockCovered() {
+    HWND progman = FindWindowW(L"Progman", nullptr);
+    HWND host = progman && IsDesktopHost(progman) ? progman : nullptr;
+    for (HWND w = nullptr;
+         !host && (w = FindWindowExW(nullptr, w, L"WorkerW", nullptr));) {
+        if (IsDesktopHost(w)) {
+            host = w;
+        }
+    }
+    if (!host) {
+        return false;
+    }
     for (HWND hWnd : GetOwnWindows()) {
-        if (!IsDockWindow(hWnd)) {
+        if (!IsDockWindow(hWnd) || !IsWindowVisible(hWnd)) {
             continue;
         }
-        WCHAR cls[64] = L"";
-        GetClassNameW(hWnd, cls, ARRAYSIZE(cls));
-        Wh_Log(L"dock state: class=%s visible=%d iconic=%d owner=%p ex=%08X",
-               cls, IsWindowVisible(hWnd), IsIconic(hWnd),
-               GetWindow(hWnd, GW_OWNER), GetWindowLongW(hWnd, GWL_EXSTYLE));
+        for (HWND above = hWnd; (above = GetWindow(above, GW_HWNDPREV));) {
+            if (above == host) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Windows the shell focuses while the desktop stays shown.
+bool IsShellClass(PCWSTR cls) {
+    static constexpr PCWSTR kClasses[] = {
+        L"Shell_TrayWnd",       L"Shell_SecondaryTrayWnd",
+        L"ForegroundStaging",   L"XamlExplorerHostIslandWindow",
+        L"Windows.UI.Core.CoreWindow",
+    };
+    for (PCWSTR name : kClasses) {
+        if (!_wcsicmp(cls, name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The window the dock was last lowered for, and one that turned out to leave
+// the desktop shown, such as a dialog opened over it. Only used by the worker.
+HWND g_loweredFor;
+HWND g_keepRaisedFor;
+
+void UpdateDock() {
+    HWND foreground = GetForegroundWindow();
+    WCHAR cls[64] = L"";
+    if (foreground) {
+        GetClassNameW(foreground, cls, ARRAYSIZE(cls));
+    }
+    // The focused desktop window isn't always the one holding the icons.
+    bool desktop = !_wcsicmp(cls, L"Progman") || !_wcsicmp(cls, L"WorkerW");
+    bool covered = IsDockCovered();
+    // Clicking the desktop doesn't cover the dock, Show Desktop does.
+    if (foreground != g_keepRaisedFor) {
+        g_keepRaisedFor = nullptr;
+    }
+    if (covered) {
+        // Lowering for this window hid the dock, so don't do it again.
+        if (foreground == g_loweredFor) {
+            g_keepRaisedFor = foreground;
+        }
+        RaiseDock();
+    } else if (foreground && !desktop && !IsShellClass(cls) &&
+               !IsDockWindow(foreground) && _wcsicmp(cls, L"RDTitleWnd") &&
+               foreground != g_keepRaisedFor) {
+        g_loweredFor = g_raised.empty() ? g_loweredFor : foreground;
+        LowerDock(foreground);
     }
 }
+
+// Explorer may reorder windows a moment after an event, so the dock is checked
+// right away and a few more times after. Only used by the worker thread.
+constexpr UINT kRecheckDelays[] = {50, 100, 250, 600, 1000};
+UINT_PTR g_dockTimer;
+size_t g_dockStep;
+
+void ScheduleDockCheck() {
+    UpdateDock();
+    g_dockStep = 0;
+    g_dockTimer = SetTimer(nullptr, g_dockTimer, kRecheckDelays[0], nullptr);
+}
+
+void StopDockChecks() {
+    if (g_dockTimer) {
+        KillTimer(nullptr, g_dockTimer);
+        g_dockTimer = 0;
+    }
+}
+
+void OnDockTimer() {
+    UpdateDock();
+    if (++g_dockStep < ARRAYSIZE(kRecheckDelays)) {
+        g_dockTimer = SetTimer(nullptr, g_dockTimer,
+                               kRecheckDelays[g_dockStep], nullptr);
+    } else {
+        StopDockChecks();
+    }
+}
+
 
 ////////////////////////////////////////////////////////////////////////////////
 // Part 2: Windows 11 look for the settings windows
@@ -1589,10 +1736,12 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hWnd, LONG idObject,
     bool stay = g_settings.stayOnShowDesktop;
     if (event == EVENT_SYSTEM_FOREGROUND) {
         if (stay) {
-            CheckDock();
+            ScheduleDockCheck();
         }
-        if (IsDesktopHost(hWnd)) {
-            LogDockState();
+    } else if (event == EVENT_OBJECT_REORDER) {
+        // The order of the top-level windows changed.
+        if (stay && hWnd == GetDesktopWindow() && IsDockCovered()) {
+            UpdateDock();
         }
     } else if (event == EVENT_SYSTEM_MINIMIZESTART) {
         if (stay && IsDockWindow(hWnd)) {
@@ -1605,7 +1754,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hWnd, LONG idObject,
             if (!IsDockWindow(hWnd)) {
                 ThemeIfSettings(hWnd);
             } else if (stay) {
-                CheckDock();
+                UpdateDock();
             }
         }
     }
@@ -1630,14 +1779,19 @@ DWORD WINAPI WorkerThread(LPVOID readyEvent) {
         // Create and show.
         SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, nullptr,
                         WinEventProc, pid, 0, WINEVENT_OUTOFCONTEXT),
+        SetWinEventHook(EVENT_OBJECT_REORDER, EVENT_OBJECT_REORDER, nullptr,
+                        WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT),
     };
 
     // Threads and windows that were already there when the mod loaded.
     for (HWND hWnd : GetOwnWindows()) {
         HookThread(GetWindowThreadProcessId(hWnd, nullptr));
+        if (g_settings.stayOnShowDesktop && IsDockWindow(hWnd)) {
+            RestoreIfMinimized(hWnd);
+        }
     }
     if (g_settings.stayOnShowDesktop) {
-        CheckDock();
+        ScheduleDockCheck();
     }
     EnumWindows(ThemeExistingProc, 0);
 
@@ -1674,6 +1828,9 @@ DWORD WINAPI WorkerThread(LPVOID readyEvent) {
                 KillTimer(nullptr, backupTimer);
                 backupTimer = 0;
                 BackupSettings();
+            } else if (msg.message == WM_TIMER && !msg.hwnd &&
+                       msg.wParam == g_dockTimer) {
+                OnDockTimer();
             }
             DispatchMessageW(&msg);
         }
@@ -1684,7 +1841,14 @@ DWORD WINAPI WorkerThread(LPVOID readyEvent) {
         if (hook) UnhookWinEvent(hook);
     }
     BackupSettings();
-    Unpin();
+    StopDockChecks();
+    LowerDock(nullptr);
+    for (HWND hWnd : GetOwnWindows()) {
+        if (IsDockWindow(hWnd)) {
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd,
+                                                             DockSubclassProc);
+        }
+    }
     RemoveHooks();
     RemoveTheme();
     return 0;
