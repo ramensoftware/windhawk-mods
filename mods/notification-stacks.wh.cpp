@@ -1,14 +1,14 @@
 // ==WindhawkMod==
 // @id              notification-stacks
 // @name            Notification Stacks
-// @description     Phone-style glass notification cards that stack by app and show together after the screen was off
-// @version         1.0
+// @description     Phone-style notification cards that stack by app, in glass or Material style, and show together after the screen was off
+// @version         1.1
 // @author          gabekao
 // @github          https://github.com/gabekao
 // @license         GPL-3.0
 // @include         ShellExperienceHost.exe
 // @include         explorer.exe
-// @compilerOptions -lole32 -loleaut32 -ld2d1 -ldwrite -lshcore -lgdi32 -lwindowscodecs -ladvapi32 -lshell32 -ldwmapi -lwinmm -ld3d11 -ldxgi -lruntimeobject
+// @compilerOptions -lole32 -loleaut32 -ld2d1 -ldwrite -lshcore -lgdi32 -lwindowscodecs -ladvapi32 -lshell32 -ldwmapi -lwinmm -ld3d11 -ldxgi -lruntimeobject -lwtsapi32
 // ==/WindhawkMod==
 
 // Based on "Compact Notifications" 1.2 by Wheatlay (https://github.com/Wheatlay/compact-notifications, GPL-3.0), modified
@@ -28,75 +28,64 @@ Phone-style notifications for Windows 11.
 ![Notification cards stacked by app](https://raw.githubusercontent.com/gabekao/notification-stacks/main/screenshots/corner-two-apps.png)
 
 Step away from your PC for a while and Windows plays back everything you missed, one banner at a time. This mod shows it
-all at once, on glass cards grouped by app.
+all at once, grouped by app.
 
-If you have Compact Notifications, turn it off first. The two can't run at the same time.
+**If you have Compact Notifications, turn it off first.** The two can't run at the same time. Compact Notifications gives
+every notification its own card; this mod groups them.
 
 ## What it does
 
-* **Stacks**: notifications from the same app fold into one card, with the newest message and a small *+3* for the ones
-  before it.
-* **After the screen was off**: everything you missed shows up together, with one sound.
-* **Glass**: cards blur what is behind them and bend it at the edges, live.
-* **Quieter repeats**: chatty apps get quieter, then go silent until they calm down.
+* **Stacks**: notifications from the same app fold into one card, with the newest message and a count.
+* **When you're back**: everything you missed while the screen was off or the PC was locked shows up together, with one
+  sound, and stays until you clear it.
+* **Buttons and replies**: reply, snooze a reminder or copy a one-time code right on the card.
+* **Sounds**: two chimes of its own, the Windows sound or your own file. Chatty apps get quieter, then go silent until
+  they calm down. To hear a sound, pick it in the settings and save.
 * **Phone Link**: skips the phone's copy of a message you already got on your PC.
-* **Buttons and replies**: snooze a reminder, or type a reply right on the card.
-* **Codes**: a message with a one-time code gets a button that copies it.
-* **Mute**: hover over a card and click the moon to mute the app for 15 minutes, 1, 8 or 24 hours, or for good.
-* **Chat formatting**: \*\*bold\*\*, \*italic\*, \_\_underline\_\_, \~\~strike\~\~ and \`code\` show formatted.
-* **History**: optional, off by default.
 
-Click a card to open the notification, or hover over it and click × to close it. Closed and stacked notifications stay in
-the notification center. Reminders, alarms and calls get a colored outline and stay until you handle them.
+![Cards with a reply box, a copy code button and a reminder](https://raw.githubusercontent.com/gabekao/notification-stacks/main/screenshots/buttons-replies-codes.png)
 
-## Glass
+## Using the cards
 
-There are three looks, under *Cards are made of* in the settings:
+Cards show at the top middle of the screen. You can move them under *Position* in the settings.
 
-* **Lens** (default): blurred glass with bent edges. Lens cards don't show in screenshots, recordings, screen sharing or
-  streams.
-* **Windows' blur**: a plainer blur that does show in all of those. The lens also falls back to it when it can't see the
-  screen.
-* **Solid**: plain black or white.
+Click a card to open the notification. Hover over it and two buttons show beside it: × (close) and a moon (mute the app
+for a while, or for good).
+Closed and stacked notifications stay in the notification center. The round button at the end of the stack closes all the
+cards you missed.
 
-Cards are always solid on Windows 10, on battery saver, with high contrast, or with transparency effects turned off.
+New cards stay as long as Windows' own banners would. To change that, go to *Settings > Accessibility > Visual effects* in
+Windows. Reminders, alarms and calls stay until you handle them.
 
-The lens looks at the screen only while cards show, and nothing it sees is saved or sent anywhere.
+## Two styles
 
-## History
+Pick one under *Style*. Both follow Windows' dark and light mode, or stay dark or light if you prefer.
 
-Set *Keep for (days)* to keep a list of your notifications and what became of them. It is a SQLite database, and its
-`recent` view lists the newest first:
+![Both styles in dark and light mode](https://raw.githubusercontent.com/gabekao/notification-stacks/main/screenshots/themes.png)
 
-`C:\ProgramData\Windhawk\Engine\ModsWritable\mod-storage\notification-stacks\history-<your account's SID>\notification-history.db`
+**Glass**, inspired by iOS, blurs what's behind the cards and bends it at the edges. **These cards don't show in
+screenshots, recordings, screen sharing or streams.** If you need them to, set *Cards are made of* to *Windows' blur* or
+*Solid*. The mod looks at the screen only while cards show, and nothing it sees is saved or sent anywhere. On Windows 10
+the cards are always solid.
 
-Only your Windows account and administrators can open it. It isn't encrypted and includes one-time codes. Turning the
-history off keeps the file, so delete it yourself if you don't want it.
+![Glass cards stacking up by app](https://raw.githubusercontent.com/gabekao/notification-stacks/main/screenshots/glass.gif)
 
-## How long a card stays
+**Material**, inspired by Android, has solid, very round cards with buttons in the color of the app's icon. They always
+show in screenshots and streams.
 
-As long as the original notification would. Windows sets this in *Settings > Accessibility > Visual effects > Dismiss
-notifications after this amount of time*.
+![Material cards stacking up by app](https://raw.githubusercontent.com/gabekao/notification-stacks/main/screenshots/material.gif)
 
-## How it works
+## Good to know
 
-Windows shows one banner at a time and makes the next ones wait. The mod makes cards from the notification database as
-soon as a notification arrives, and moves Windows' own banner off the screen. Clicks and replies on a card go to that
-hidden banner, or to the notification center while the banner is still waiting, so every app action works as before.
-Turning the mod off brings the original banners back.
-
-## Limitations
-
-* When Windows holds back banners, for example during a full-screen app, there are no cards either. Apps you allow
-  through *Do not disturb* still get theirs.
+* There are no cards while a full-screen app or *Do not disturb* holds back Windows' banners.
 * Progress bars and large images aren't shown.
-* Pressing a button on a card whose banner is still waiting takes the keyboard focus for a second or two. A full-screen
-  game may minimize.
-* The reply box is simple: typing, Backspace, Ctrl+Backspace, Ctrl+V, Enter to send and Esc.
-* Timed mutes end when Explorer or the mod restarts. Apps muted for good come back with *Unmute apps muted for good* in
-  the settings.
-* A phone copy that comes more than 10 seconds apart, or with different text, still gets its own card. With the sound set
-  to *As Windows plays it*, both sounds play.
+* Pressing a button on a card can take the keyboard focus for a second or two. A full-screen game may minimize.
+* The notification history is off by default. If you turn it on, the file isn't encrypted and includes one-time codes.
+  Turning it off again keeps the file:
+  [where to find it](https://github.com/gabekao/notification-stacks#notification-history).
+
+More on [GitHub](https://github.com/gabekao/notification-stacks): how it works, the smaller limitations and the history
+file.
 
 ## Credits
 
@@ -108,12 +97,18 @@ replies and muting come from. GPL-3.0.
 // ==WindhawkModSettings==
 /*
 - appearance:
+  - style: glass
+    $name: Style
+    $options:
+    - glass: Glass (inspired by iOS)
+    - material: Material (inspired by Android)
   - theme: auto
     $name: Theme
     $options:
     - auto: Follow Windows (black in dark mode, white in light mode)
     - dark: Always black
     - light: Always white
+    $description: Material cards are near-black or light gray instead, and the main button takes the color of the app's icon.
   - size: 130
     $name: Size (%)
     $description: 100 is the base size. From 80 to 200.
@@ -125,10 +120,13 @@ replies and muting come from. GPL-3.0.
     $description: In pixels at 100% size. From 280 to 600.
   - cornerRadius: 20
     $name: Corner radius
-    $description: Roundness of the cards, in pixels. 0 makes square corners. From 0 to 24.
+    $description: Roundness of the cards, in pixels. 0 makes square corners. From 0 to 24. Only for the Glass style. Material cards are always very round.
   - opacity: 100
     $name: Background opacity (%)
-    $description: For solid cards. Below 100 the desktop shows through them. From 30 to 100.
+    $description: For solid cards in the Glass style. Below 100 the desktop shows through them. From 30 to 100. Material cards are never see-through.
+  - accentTint: false
+    $name: Tint cards with the Windows accent color
+    $description: For Material cards. When off, they are near-black in dark mode and light gray in light mode. The buttons take the app's color either way.
   - cardColor: ""
     $name: Card color
     $description: Hex color like #202020. Empty uses the theme's color.
@@ -157,6 +155,7 @@ replies and muting come from. GPL-3.0.
     $name: Edge bend
     $description: Lens only. How far the edges bend what is behind them. From 0 to 80.
   $name: Glass
+  $description: Only for the Glass style. Material cards are always solid.
 - avatars:
   - show: true
     $name: Show avatars
@@ -177,7 +176,7 @@ replies and muting come from. GPL-3.0.
     $description: Slide in and fade out. When off, cards appear and disappear at once.
   - playful: true
     $name: Playful animations
-    $description: Cards pop out of the corner like a bubble and shrink away, the other cards glide to their new place, pressed buttons bounce. When off, or when Windows animation effects are off, cards just slide in and fade out.
+    $description: Cards come and go with a motion inspired by phones (iOS in Glass, Android in Material). The other cards glide to their new place, pressed buttons bounce. When off, cards just slide in and fade out. When Windows animation effects are off, they only fade.
   - speed: 100
     $name: Animation speed (%)
     $description: 200 is twice as fast, 50 half as fast. From 25 to 400.
@@ -208,13 +207,16 @@ replies and muting come from. GPL-3.0.
     - app: From the same app
     - all: From any app
     - off: Don't stack
-    $description: A notification that comes soon after another one takes that card's place, and the older card folds behind it. The card shows the newest message and how many came in a row (+3); the older ones stay in the notification center. Reminders, alarms, calls and cards with a code never fold.
+    $description: A notification that comes soon after another one takes that card's place, and the older card folds behind it. The card shows the newest message and how many came in a row (+3, or the total in Material); the older ones stay in the notification center. Reminders, alarms, calls and cards with a code never fold.
   - window: 10
     $name: Stack within (seconds)
     $description: Only stack a notification that comes this soon after the card on top of the stack. From 1 to 60.
   - screenOff: true
     $name: Show missed notifications together
-    $description: Notifications that come while the screen is off wait, and all show at once when it comes back on (stacked as set above, with one sound). When off, each gets its card as it comes, seen or not, and Windows shows them one after another later.
+    $description: Notifications that come while the screen is off or the PC is locked wait, and all show at once when you are back (stacked as set above, with one sound). When off, each gets its card as it comes, seen or not, and those from while the screen was off show one after another later.
+  - keepMissed: true
+    $name: Keep missed notifications until cleared
+    $description: Those cards stay until you open or close them, and a round button at the end of the stack closes them all (they stay in the notification center). When off, they leave by themselves after a few seconds. New notifications always leave by themselves. Only with "Show missed notifications together".
   $name: Stacking
 - behavior:
   - showActions: true
@@ -250,12 +252,19 @@ replies and muting come from. GPL-3.0.
     - windows: As Windows plays it (when its banner would show, can come after the card is gone)
     - off: No sound
     $description: Reminders, alarms and calls keep their looping sound from Windows either way.
+  - chime: windows
+    $name: Sound to play
+    $options:
+    - windows: Windows sound
+    - soft: Soft chime (kalimba)
+    - bright: Bright chime (latch click)
+    $description: The Windows sound is the one from the Windows sound scheme. The chimes are the mod's own. Saving plays the sound you picked. Only with "When the card shows".
   - file: ""
     $name: Sound file
-    $description: Full path to a .wav file played instead of the Windows sound, e.g. C:\Users\Me\ding.wav. Empty uses the sound from the Windows sound scheme. Only with "When the card shows".
+    $description: Full path to a .wav file played instead of the sound above, e.g. C:\Users\Me\ding.wav. Empty uses the sound above. Saving plays the file, or the sound above if the file can't be played. Only with "When the card shows".
   - cooldown: true
     $name: Quieter repeats (notification cooldown)
-    $description: Like Android's notification cooldown. The first notification from an app plays at full volume; more from the same app within a minute play at half, then a quarter, then silently, until the app has been quiet for a minute. Reminders, alarms and calls are never quieted. Only with "When the card shows".
+    $description: Inspired by Android. The first notification from an app plays at full volume and the next one within a minute at 30%. After that, ones less than 10 seconds apart are silent. A minute of quiet brings back the full volume, and so does opening a card, pressing one of its buttons or replying. An app never sounds twice within a second. Reminders, alarms and calls are never quieted. Only with "When the card shows".
   $name: Sound
 - history:
   - days: 0
@@ -283,6 +292,7 @@ replies and muting come from. GPL-3.0.
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <wtsapi32.h>
 #include <unknwn.h>
 #include <aclapi.h>
 #include <d2d1_1.h>
@@ -320,6 +330,7 @@ replies and muting come from. GPL-3.0.
 #include <wchar.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <iterator>
 #include <memory>
@@ -575,7 +586,8 @@ struct ToastInfo {
     bool silent = false;    // <audio silent="true"/>
     std::wstring sound;     // sound alias from <audio src="ms-winsoundevent:...">, empty for the default
     bool appSound = false;  // <audio src> is the app's own file: Windows plays it (it isn't under %WINDIR%\Media)
-    bool late = false;      // it came while the screen was off and shows with the others when it is back on (fork)
+    bool late = false;      // it was kept back (g_away) and shows with the others (fork)
+    bool stays = false;     // its card stays until the user closes it (g_keepMissed)
     // Phone Link duplicates (fork), from the toast's database row (see SetDupeFields); a banner toast gets them when
     // its row comes.
     int source = 0;              // kUnknown, kNative (an app on this PC) or kPhoneLink
@@ -1000,12 +1012,17 @@ bool QuietHours() {
     return query(&name, nullptr, nullptr, &changeStamp, &profile, &size) >= 0 && size == sizeof(profile) && profile;
 }
 
+// Set by the card thread: the screen is off or the PC is locked, and toasts wait for the user to be back (see kWakeDelayMs).
+std::atomic<bool> g_away{false};
+std::atomic<bool> g_locked{false};  // the PC is locked (WM_WTSSESSION_CHANGE)
+
 // Whether Windows shows a banner for the app's toasts: notifications on, the app's banners on, no Do not disturb
 // or full-screen app. Otherwise the toast only goes to the notification center, and gets no card either. (With Do not
 // disturb, apps allowed through it still get cards: from their banner, which Windows does show.)
 bool BannerAllowed(const std::wstring& aumid) {
     QUERY_USER_NOTIFICATION_STATE state;
-    if (SUCCEEDED(SHQueryUserNotificationState(&state)) && state != QUNS_ACCEPTS_NOTIFICATIONS && state != QUNS_APP) {
+    if (SUCCEEDED(SHQueryUserNotificationState(&state)) && state != QUNS_ACCEPTS_NOTIFICATIONS && state != QUNS_APP &&
+        !(state == QUNS_NOT_PRESENT && g_away)) {  // locked: it is kept back, and its card comes after the unlock
         return false;
     }
     if (QuietHours()) {
@@ -1049,6 +1066,20 @@ std::wstring SchemeSoundFile(const std::wstring& alias) {
         path = std::wstring(dir, len < ARRAYSIZE(dir) ? len : 0) + L"\\Media\\" + path;
     }
     return path;
+}
+
+// PlaySound with SND_ASYNC says it plays even when the file is missing or no .wav, so that is checked first.
+bool IsWav(const std::wstring& path) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    char head[12];
+    DWORD read = 0;
+    bool wav = ReadFile(file, head, sizeof(head), &read, nullptr) && read == sizeof(head) &&
+               memcmp(head, "RIFF", 4) == 0 && memcmp(head + 8, "WAVE", 4) == 0;
+    CloseHandle(file);
+    return wav;
 }
 
 // Scales a PCM (8, 16, 24 or 32 bit) or float .wav in memory. False for anything else.
@@ -1111,9 +1142,19 @@ bool ScaleWav(std::vector<BYTE>& wav, float volume) {
     return true;
 }
 
-// PlaySound has no volume: a softer sound is a scaled copy of the .wav, played from memory. The copy must live while
-// it plays, so the last one is stopped before its buffer is replaced (a new sound stops it anyway). Card thread only.
+// PlaySound has no volume: a softer sound is a scaled copy of the .wav, played from memory, as the chimes are. The
+// copy must live while it plays, so the last one is stopped before its buffer is replaced (a new sound stops it
+// anyway). Card thread only.
 std::vector<BYTE> g_softSound;
+
+bool PlayFromMemory(std::vector<BYTE> wav, float volume, DWORD flags) {
+    if (wav.empty() || (volume < 1 && !ScaleWav(wav, volume))) {
+        return false;
+    }
+    PlaySoundW(nullptr, nullptr, 0);
+    g_softSound.swap(wav);
+    return PlaySoundW((LPCWSTR)g_softSound.data(), nullptr, flags | SND_MEMORY);
+}
 
 bool PlaySoftly(const std::wstring& path, float volume, DWORD flags) {
     if (path.empty()) {
@@ -1133,24 +1174,137 @@ bool PlaySoftly(const std::wstring& path, float volume, DWORD flags) {
         }
     }
     CloseHandle(file);
-    if (wav.empty() || !ScaleWav(wav, volume)) {
-        return false;
-    }
-    PlaySoundW(nullptr, nullptr, 0);
-    g_softSound.swap(wav);
-    return PlaySoundW((LPCWSTR)g_softSound.data(), nullptr, flags | SND_MEMORY);
+    return PlayFromMemory(std::move(wav), volume, flags);
 }
 
-// The sound for a new card, as Windows would play it for the banner (see CreateFileW_Hook): not for silent toasts,
-// with notification sounds turned off (for all apps or for this one), or for a toast that isn't fresh (cards made
-// for toasts already there when the mod starts). Looping sounds stay with the banner. Returns whether it played.
-// volume: 1 as Windows plays it, less from the notification cooldown (0 plays nothing).
-bool PlayCardSound(const ToastInfo& info, const std::wstring& file, float volume = 1) {
-    if (info.silent || info.appSound || info.sound.find(L"Looping") != std::wstring::npos) {
-        return false;
+// The mod's own chimes, made here so that it needs no sound files: a 16-bit stereo .wav in memory. Each sound is a few
+// hits on an object. A hit is a short push with some noise, the roughness of what touches, and it sets off resonators:
+// the tones the object rings with, higher ones dying first as in real materials, and a few that die at once and make
+// the click. Click and tone come from the same push, so they are heard as one touch and not as a tone with a noise.
+//   Soft: a thumb across three tines of a kalimba (B4, G#5, E5), on a wooden box.
+//   Bright: a small latch snaps, and two steel tines (B5, F#6) ring from it.
+// The gains make both equally loud.
+enum class Chime { None, Soft, Bright };
+
+struct ChimeHit {
+    double at, hz, level, push, noise, noiseTime;  // hz: 0 for a click without a tone; all times in seconds
+};
+struct ChimeTone {
+    double ratio, level;  // ratio: to the hit's pitch
+};
+struct ChimeClick {
+    double hz, level, decay;  // decay: to 1/e
+};
+struct ChimeSound {
+    double seconds, fade, gain;        // fade: the end of it, down to exactly 0
+    double damping, highDamping, box;  // highDamping: how much sooner high tones die; box: how loud the reflections are
+    std::vector<ChimeHit> hits;
+    std::vector<ChimeTone> tones;
+    std::vector<ChimeClick> clicks;
+};
+
+std::vector<BYTE> ChimeWav(Chime chime) {
+    const ChimeSound sound =
+        chime == Chime::Soft
+            ? ChimeSound{0.72, 0.25, 0.3437742, 6, 0.0018, 0.28,
+                         {{0, 493.9, 0.85, 0.0005, 1.2, 0.0016}, {0.028, 830.6, 0.5, 0.0005, 1, 0.0016},
+                          {0.1, 659.3, 0.9, 0.0005, 1.2, 0.0016}},
+                         {{1, 1}, {2, 0.05}, {5.4, 0.2}, {6.1, 0.1}, {13.2, 0.06}},
+                         {{265, 0.55, 0.014}, {620, 0.3, 0.006}, {2300, 0.8, 0.0015}, {4100, 0.4, 0.0008}}}
+            : ChimeSound{0.65, 0.25, 0.5014326, 7, 0.0013, 0.25,
+                         {{0, 0, 1, 0.0003, 2, 0.0014}, {0.042, 987.8, 0.8, 0.0003, 2, 0.0018},
+                          {0.058, 1480, 0.5, 0.0003, 0.4, 0.001}},
+                         {{1, 1}, {2, 0.12}, {3, 0.1}, {6.27, 0.12}},
+                         {{260, 0.7, 0.008}, {1450, 0.7, 0.003}, {2650, 0.7, 0.0022}, {4700, 0.4, 0.0011}}};
+    constexpr double kPi = 3.14159265358979;
+    constexpr int kRate = 48000;
+    const int frames = (int)std::lround(sound.seconds * kRate);
+
+    // -1 to 1, the same numbers every time. The order they are taken in is part of how the chimes sound.
+    UINT32 seed = 7;
+    auto random = [&] {
+        seed = seed * 1664525 + 1013904223;
+        return (seed >> 8) / 8388608.0 - 1;
+    };
+
+    std::vector<double> mix((size_t)frames * 2), push(frames), noise(frames);
+    for (const ChimeHit& hit : sound.hits) {
+        const int start = (int)std::lround(hit.at * kRate), count = frames - start;
+        const int pushed = (int)std::lround(hit.push * kRate), noisy = (int)std::lround(5 * hit.noiseTime * kRate);
+        const double noiseDecay = hit.noiseTime * kRate;
+        for (int i = 0; i < count; i++) {
+            push[i] = i < pushed ? (1 - std::cos(2 * kPi * (i + 0.5) / pushed)) / pushed : 0;
+            noise[i] = i < noisy ? random() * std::min(1.0, (i + 1) * 2.0 / pushed) * std::exp(-i / noiseDecay) *
+                                       hit.noise / std::sqrt(noiseDecay)
+                                 : 0;
+        }
+        // A tone that the hit sets off, each sample from the two before it. side: how far to the left it is.
+        auto ring = [&](double hz, double decay, double level, double side, double pushPart, double noisePart) {
+            double step = 2 * kPi * hz / kRate, keep = std::exp(-1 / (decay * kRate));
+            double in = std::sin(step), next = 2 * keep * std::cos(step), last = keep * keep;
+            double y = 0, before = 0;
+            for (int i = 0; i < count; i++) {
+                double now = in * (pushPart * push[i] + noisePart * noise[i]) + next * y - last * before;
+                before = y;
+                y = now;
+                mix[(size_t)(start + i) * 2] += level * y * (1 + side);
+                mix[(size_t)(start + i) * 2 + 1] += level * y * (1 - side);
+            }
+        };
+        // The overtones and clicks are a little off at each hit, as no two touches are the same.
+        for (size_t i = 0; hit.hz > 0 && i < sound.tones.size(); i++) {
+            double off = random(), louder = random(), side = 0.18 * random();
+            double hz = hit.hz * sound.tones[i].ratio * (i ? 1 + 0.004 * off : 1);
+            double level = hit.level * sound.tones[i].level * (i ? 1 + 0.2 * louder : 1);
+            ring(hz, 1 / (sound.damping + sound.highDamping * kPi * hz), level, side, 1, 0.35);
+        }
+        for (const ChimeClick& click : sound.clicks) {
+            double side = 0.3 * random(), hz = click.hz * (1 + 0.05 * random());
+            ring(hz, click.decay, hit.level * click.level, side, 0.6, 1);
+        }
     }
-    if (volume <= 0) {
-        Wh_Log(L"Card sound skipped (cooldown)");
+
+    // A few early reflections, each duller and from the other side: the sound is on a table and not in the void.
+    const std::vector<double> dry = mix;
+    const struct {
+        double after, level;
+        int side;
+    } reflections[] = {{0.0031, 0.8, 0}, {0.0043, 0.75, 1},  {0.0079, -0.55, 1},
+                       {0.0097, 0.5, 0}, {0.0143, 0.35, 0}, {0.0169, -0.33, 1}};
+    for (const auto& reflection : reflections) {
+        double y = 0;
+        for (int from = 0, to = (int)std::lround(reflection.after * kRate); to < frames; from++, to++) {
+            y = 0.45 * dry[(size_t)from * 2 + 1 - reflection.side] + 0.55 * y;
+            mix[(size_t)to * 2 + reflection.side] += sound.box * reflection.level * y;
+        }
+    }
+
+    const DWORD size = (DWORD)frames * 4;
+    const DWORD header[] = {FOURCC_RIFF, 36 + size, mmioFOURCC('W', 'A', 'V', 'E'), mmioFOURCC('f', 'm', 't', ' '), 16,
+                            1 | 2 << 16,   // PCM, stereo
+                            kRate, kRate * 4,
+                            4 | 16 << 16,  // bytes per frame, bits per sample
+                            mmioFOURCC('d', 'a', 't', 'a'), size};
+    std::vector<BYTE> wav(sizeof(header) + size);
+    memcpy(wav.data(), header, sizeof(header));
+    const double fade = sound.fade * kRate, low = std::exp(-2 * kPi * 90 / kRate);
+    double before[2] = {}, y[2] = {};
+    for (int i = 0; i < frames * 2; i++) {
+        int side = i % 2, left = frames - 1 - i / 2;
+        y[side] = mix[i] - before[side] + low * y[side];  // nothing below 90 Hz: it only rattles speakers
+        before[side] = mix[i];
+        double end = left < fade ? 0.5 - 0.5 * std::cos(kPi * left / fade) : 1;
+        short sample = (short)std::lround(std::clamp(y[side] * sound.gain * end, -1.0, 1.0) * 32767);
+        memcpy(wav.data() + sizeof(header) + (size_t)i * 2, &sample, 2);
+    }
+    return wav;
+}
+
+// Whether a new card may sound, as Windows would for its banner (see CreateFileW_Hook): not for silent toasts, with
+// notification sounds turned off (for all apps or for this one), or for a toast that isn't fresh (cards made for
+// toasts already there when the mod starts). Looping sounds stay with the banner, and Windows plays the app's own.
+bool MaySound(const ToastInfo& info) {
+    if (info.silent || info.appSound || info.sound.find(L"Looping") != std::wstring::npos) {
         return false;
     }
     const std::wstring settings = L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings";
@@ -1166,32 +1320,45 @@ bool PlayCardSound(const ToastInfo& info, const std::wstring& file, float volume
             return false;
         }
     }
+    return true;
+}
+
+// The sound for a new card that may have one (MaySound): the user's own file, else the chosen chime, else the Windows
+// sound. volume: 1 as Windows plays it, less from the notification cooldown. Returns whether it played.
+bool PlayCardSound(const ToastInfo& info, const std::wstring& file, Chime chime, float volume) {
     // On the system sounds volume, without blocking the card thread, and nothing when the sound is missing.
     constexpr DWORD kFlags = SND_ASYNC | SND_NODEFAULT | SND_SYSTEM;
+    std::wstring alias = info.sound.empty() ? L"Notification.Default" : info.sound;
+    std::wstring scheme = SchemeSoundFile(alias);
+    if (!IsWav(scheme) && alias != L"Notification.Default") {
+        alias = L"Notification.Default";
+        scheme = SchemeSoundFile(alias);
+    }
     if (volume < 1) {
-        // The same sound, softer: the own file, else the scheme's sound for the toast, else the default one. One that
-        // can't be made softer (an unusual format) plays as it is.
-        std::wstring alias = info.sound.empty() ? L"Notification.Default" : info.sound;
-        std::wstring scheme = SchemeSoundFile(alias);
-        if (scheme.empty() && alias != L"Notification.Default") {
-            scheme = SchemeSoundFile(L"Notification.Default");
-        }
-        if ((!file.empty() && PlaySoftly(file, volume, kFlags)) || PlaySoftly(scheme, volume, kFlags)) {
+        // The same sound, softer: the own file, else the chime, else the scheme's sound for the toast, else the default
+        // one. One that can't be made softer (an unusual format) plays as it is.
+        if ((!file.empty() && PlaySoftly(file, volume, kFlags)) ||
+            (chime != Chime::None && PlayFromMemory(ChimeWav(chime), volume, kFlags)) ||
+            PlaySoftly(scheme, volume, kFlags)) {
             Wh_Log(L"Card sound played at %d%%", (int)(volume * 100 + 0.5f));
             return true;
         }
     }
-    // Own file from the settings; a missing or broken file falls back to the sound from the Windows sound scheme.
-    if (!file.empty() && PlaySoundW(file.c_str(), nullptr, kFlags | SND_FILENAME)) {
+    // Own file from the settings; a missing or broken file falls back to the chime or the Windows sound scheme.
+    if (IsWav(file) && PlaySoundW(file.c_str(), nullptr, kFlags | SND_FILENAME)) {
         Wh_Log(L"Card sound played (own file)");
         return true;
     }
-    std::wstring alias = info.sound.empty() ? L"Notification.Default" : info.sound;
-    if (!PlaySoundW(alias.c_str(), nullptr, kFlags | SND_ALIAS) && alias != L"Notification.Default") {
-        PlaySoundW(L"Notification.Default", nullptr, kFlags | SND_ALIAS);
+    if (chime != Chime::None && PlayFromMemory(ChimeWav(chime), volume, kFlags)) {
+        Wh_Log(L"Card sound played (chime)");
+        return true;
     }
-    Wh_Log(L"Card sound played");
-    return true;
+    if (IsWav(scheme) && PlaySoundW(alias.c_str(), nullptr, kFlags | SND_ALIAS)) {
+        Wh_Log(L"Card sound played");
+        return true;
+    }
+    Wh_Log(L"No card sound to play");
+    return false;
 }
 
 ToastInfo ToastFromPayload(const std::string& payload, const std::wstring& aumid) {
@@ -1565,7 +1732,7 @@ bool ExactToast(const ToastInfo& info, const std::wstring& title, const std::wst
     return Plain(info.title) == Plain(title) && Plain(info.text) == Plain(text);
 }
 
-enum class Action { Open, Dismiss, Button };
+enum class Action { Open, Dismiss, Button, Forget };  // Forget: the toast has no card (any more)
 
 struct Command {
     ToastInfo info;  // the card's toast: found by id on the banner, by title and text in the notification center
@@ -1587,12 +1754,13 @@ std::atomic<HWND> g_window{nullptr};  // created by the card thread, posted to b
 // Cards don't run out under the mouse (the banner's own timer doesn't see the mouse on a card): until this tick
 // (GetTickCount64), set by the card thread, the worker keeps every card. Max while hovering, a short grace after.
 std::atomic<ULONGLONG> g_holdUntil{0};
-// Fork: while the screen is off, toasts are kept back instead of getting cards nobody sees. When it comes back on they
-// all show together (stacked by app, one sound) a moment later, once the monitor has lit up, and stay a little longer
-// than usual. Windows then still plays its own queue on the hidden banner, one toast after another: those are matched
-// to the cards already shown, for up to kLateMatchMs.
-std::atomic<bool> g_screenOff{false};  // set by the card thread: the screen is off and the setting is on
-bool g_displayOff = false;             // card thread: the screen is off (WM_POWERBROADCAST)
+// Fork: while the screen is off or the PC is locked (g_away), toasts are kept back instead of getting cards nobody sees.
+// Once the user is back they all show together (stacked by app, one sound) a moment later, once the monitor has lit up,
+// and stay a little longer than usual. After the screen was off Windows still plays its own queue on the hidden banner,
+// one toast after another: those are matched to the cards already shown, for up to kLateMatchMs.
+std::atomic<bool> g_keepMissed{true};  // setting: their cards stay until the user closes them
+constexpr ULONGLONG kStays = ULLONG_MAX;  // the end of such a card's time
+bool g_displayOff = false;  // card thread: the screen is off (WM_POWERBROADCAST)
 constexpr ULONGLONG kWakeDelayMs = 1500, kWakeExtraMs = 5000, kLateMatchMs = 30 * 60 * 1000;
 constexpr GUID kDisplayState = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
 constexpr GUID kPowerSaving = {0xe00958c0, 0xc213, 0x4ace, {0xac, 0x77, 0xfe, 0xcc, 0xed, 0x2e, 0xee, 0xa5}};  // battery saver
@@ -1658,7 +1826,7 @@ void QueueHistory(HistoryEntry&& entry) {
     SetEvent(g_historyEvent);
 }
 
-// A toast seen for the first time. outcome: held (came with the screen off) or waiting (for the card thread).
+// A toast seen for the first time. outcome: held (g_away) or waiting (for the card thread).
 void HistoryAdd(const ToastInfo& info, const wchar_t* outcome) {
     HistoryEntry e;
     e.kind = HistoryEntry::Add;
@@ -2371,6 +2539,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
             IUIAutomationElement* element;
             bool hidden = false;  // its stored card already came and went: the banner shows it late, no second card
             ULONGLONG until = 0;  // a stored toast's card time, kept when the banner takes it over (0: banner's time)
+            bool locked = false;  // on the lock screen's banner, maybe without its text: no card, its row is kept back
         };
         std::vector<Known> known;
         std::vector<ToastInfo> lastSent;
@@ -2380,13 +2549,16 @@ DWORD WINAPI WorkerThread(LPVOID) {
         struct Pending {
             ToastInfo info;
             ULONGLONG until;
-            bool held = false;  // it came with the screen off: no card until the screen is back on
+            bool held = false;  // it came while the user was away (g_away): no card until they are back
         };
         std::vector<Pending> pending;
         bool wasOff = false;
-        ULONGLONG releaseAt = 0;  // when the held toasts show, shortly after the screen came on
-        // Cards are up (or about to be): with the screen off nothing shows, so the worker idles.
-        auto active = [&] { return !pending.empty() && !g_screenOff; };
+        ULONGLONG releaseAt = 0;  // when the held toasts show, shortly after the user is back
+        // Cards are up (or about to be): while the user is away nothing shows, so the worker idles.
+        // Cards that stay only need to go when the app takes its toast back, which can wait for the next idle pass.
+        auto active = [&] {
+            return !g_away && std::any_of(pending.begin(), pending.end(), [](const Pending& p) { return p.until != kStays; });
+        };
         std::vector<std::pair<ToastInfo, ULONGLONG>> expired;  // card gone, banner not seen yet (and when)
         long long lastArrival = -1;
         std::vector<long long> seenAtLast;  // [Id]s already read at lastArrival (see NewStoredToasts)
@@ -2599,7 +2771,9 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 auto onBanner = std::find_if(known.begin(), known.end(), [&](const Known& k) { return k.info.id == id; });
                 if (onBanner != known.end()) {
                     onBanner->until = 0;  // handled: its card goes with the banner
-                    if (command.action == Action::Button) {
+                    if (command.action == Action::Forget) {
+                        // nothing to do on the banner
+                    } else if (command.action == Action::Button) {
                         pressButton(onBanner->element, command);
                     } else if (command.action == Action::Dismiss) {
                         auto targets = findChildren(onBanner->element, dismissCondition.p);
@@ -2610,7 +2784,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                     } else {
                         InvokeElement(onBanner->element);
                     }
-                } else if (command.action != Action::Dismiss) {
+                } else if (command.action != Action::Dismiss && command.action != Action::Forget) {
                     // Not on the banner (still queued, or the banner already let it go): through the notification
                     // center. × only closes the card, the toast stays there (as for banner toasts).
                     centerCommand(command.info, command);
@@ -2636,6 +2810,9 @@ DWORD WINAPI WorkerThread(LPVOID) {
             for (auto& info : stored) {
                 // A banner toast that has its row already is another toast, unless the app sent the very same again.
                 auto onBanner = std::find_if(known.begin(), known.end(), [&](const Known& k) {
+                    if (k.locked) {
+                        return false;
+                    }
                     if (ExactToast(info, k.info.title, k.info.text)) {
                         return !k.info.dupArrival || k.info.aumid == info.aumid;
                     }
@@ -2646,9 +2823,9 @@ DWORD WINAPI WorkerThread(LPVOID) {
                            });
                 });
                 bool shown = onBanner != known.end();
-                bool off = g_screenOff;
+                bool off = g_away;
                 Wh_Log(L"Stored toast %s: %s (%zu chars)%s", info.app.c_str(), info.title.c_str(), info.text.size(),
-                       shown ? L" (already on the banner)" : off ? L" (screen off: kept back)" : L"");
+                       shown ? L" (already on the banner)" : off ? L" (away: kept back)" : L"");
                 if (shown) {
                     // The banner came first: its toast learns where it comes from (fork).
                     ToastInfo& k = onBanner->info;
@@ -2672,7 +2849,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                     pairDuplicate(info, now);
                 }
             }
-            bool off = g_screenOff;
+            bool off = g_away;
             if (off) {
                 wasOff = true;
             } else if (wasOff) {
@@ -2700,7 +2877,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
                     if (showHeld) {
                         it->held = false;
                         it->info.late = true;
-                        it->until = now + cardMs() + kWakeExtraMs;
+                        it->info.stays = g_keepMissed && !it->info.priority;  // those wait for the user anyway
+                        it->until = it->info.stays ? kStays : now + cardMs() + kWakeExtraMs;
                         released++;
                     }
                     ++it;
@@ -2715,7 +2893,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 it = pending.erase(it);
             }
             if (released) {
-                Wh_Log(L"Screen back on: %d kept toasts shown together", released);
+                Wh_Log(L"Back: %d kept toasts shown together", released);
             }
             // Windows plays a long queue for minutes after the screen came on.
             std::erase_if(expired, [&](const auto& e) {
@@ -2749,11 +2927,15 @@ DWORD WINAPI WorkerThread(LPVOID) {
                         std::wstring text = ChildName(element, textCondition.p);
                         bool hidden = false;
                         ULONGLONG until = 0;
-                        if (same != known.end() && same->info.title == title && same->info.text == text) {
+                        // After the unlock it is matched again: the banner may show its text now.
+                        bool locked = same != known.end() && same->locked;
+                        if (same != known.end() && same->info.title == title && same->info.text == text &&
+                            (!locked || g_locked)) {
                             info = same->info;
                             hidden = same->hidden;
                             until = same->until;
                         } else {
+                            locked = locked || (g_away && g_locked);
                             info.app = same != known.end() ? same->info.app : ChildName(element, senderCondition.p);
                             info.title = title;
                             info.text = text;
@@ -2787,7 +2969,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                                 });
                             }
                             if (waiting != pending.end() && waiting->held) {
-                                // The banner shows it with the screen off: no card now, it waits with the others.
+                                // The banner shows it while the user is away: no card now, it waits with the others.
                                 info.id = waiting->info.id;
                                 info.arrival = waiting->info.arrival;
                                 info.dbId = waiting->info.dbId;
@@ -2804,6 +2986,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                                 info.silent = waiting->info.silent;
                                 info.sound = waiting->info.sound;
                                 info.appSound = waiting->info.appSound;
+                                info.stays = waiting->info.stays;
                                 InheritDupe(info, waiting->info);
                                 until = waiting->until;
                                 pending.erase(waiting);
@@ -2814,11 +2997,14 @@ DWORD WINAPI WorkerThread(LPVOID) {
                                 InheritDupe(info, gone->first);
                                 hidden = true;
                                 expired.erase(gone);
+                            } else if (locked) {
+                                hidden = true;
                             }
+                            locked = locked && !info.dbId;
                             auto old = std::find_if(known.begin(), known.end(),
                                                     [&](const Known& k) { return k.info.id == info.id; });
                             if (old != known.end()) {
-                                // The same toast in a new element. Its old one was hidden while the screen was off,
+                                // The same toast in a new element. Its old one was hidden while the user was away,
                                 // but by now its card shows.
                                 info = old->info;
                                 hidden = old->hidden && !continues;
@@ -2849,12 +3035,15 @@ DWORD WINAPI WorkerThread(LPVOID) {
                                     // Only on the banner so far: where it comes from is known once its database
                                     // row comes (see the stored toasts above).
                                     info.serial = NewSerial();
-                                    HistoryAdd(info, L"waiting");
+                                    if (!locked) {
+                                        HistoryAdd(info, L"waiting");
+                                    }
                                 }
                                 Wh_Log(L"Toast %s: %s (%zu chars) [%s] %d buttons%s%s", info.app.c_str(), info.title.c_str(),
                                        info.text.size(), info.image.c_str(), (int)info.buttons.size(),
                                        info.hasInput ? L", reply box" : L"",
-                                       hidden                              ? L" (its card already went)"
+                                       locked                              ? L" (on the lock screen)"
+                                       : hidden                            ? L" (its card already went)"
                                        : info.id.rfind(L"stored#", 0) == 0 ? L" (continues its card)"
                                                                            : L"");
                             }
@@ -2864,7 +3053,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                         if (until && GetTickCount64() > until && GetTickCount64() >= g_holdUntil && !info.priority) {
                             hidden = true;
                         }
-                        current.push_back({info, runtimeId, element, hidden, until});
+                        current.push_back({info, runtimeId, element, hidden, until, locked});
                     }
                 }
             }
@@ -2930,16 +3119,22 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
 constexpr float kPad = 8;  // room around the stack (shadow) and gap between cards
 constexpr float kCardPadX = 12, kCardPadY = 10, kAvatar = 40, kGap = 10;
-constexpr float kFontSize = 13, kLine = kFontSize * 1.35f;
-constexpr float kFieldHeight = 28, kRowGap = 8, kFieldRadius = 7, kButtonGap = 6;
+constexpr float kRowGap = 8, kButtonGap = 6;
 constexpr DWORD kInMs = 280, kOutMs = 400;
-// Playful style: pop in from the corner, shrink away, glide to a new place, bounce a pressed button.
-constexpr DWORD kPopInMs = 380, kPopOutMs = 260, kShiftMs = 420, kPressMs = 380;
+constexpr DWORD kPressMs = 380;  // playful: a pressed button bounces
+// Playful cards move on springs (see DrawMoving). In glass they leave faster than they come: up (kDropOutMs) or into the
+// corner (kGrowOutMs), or sink into a stack. A Material card covers the one it replaces, and its text comes in early.
+constexpr DWORD kDropOutMs = 150, kGrowOutMs = 170, kSinkMs = 340;
+constexpr DWORD kMaterialOutMs = 250, kTextFromMs = 40, kTextMs = 140;
+// The replaced card's text is gone before the new card slides over it: two texts, or half a picture, are no good to see.
+constexpr DWORD kOldTextMs = 70, kCoverFromMs = 50, kCoverMs = 200, kNewTextMs = 110;
 // Stacks: the edges of the cards folded behind a stack's top card peek out this far on the side away from the screen
-// edge, each one narrower on both sides; at most two. The count ("+3") is small text in the top right corner.
+// edge, each one narrower on both sides; at most two. The count ("+3") is small text in the top right corner. Material
+// has no edges, and a pill with the total instead (kPillWidth is its least width).
 constexpr float kPeek = 6, kPeekInset = 10;
 constexpr int kMaxPeeks = 2;
-constexpr float kBadgeGap = 8, kBadgeFontSize = 11;
+constexpr float kBadgeGap = 8;
+constexpr float kPillWidth = 26, kPillHeight = 18;
 // A card that went because the app replaced its toast (Discord does for messages sent in a row) still takes the next
 // card onto its stack for this long.
 constexpr ULONGLONG kVanishedMs = 1500;
@@ -2947,6 +3142,7 @@ constexpr ULONGLONG kVanishedMs = 1500;
 // Mod settings (WindhawkModSettings). Sizes are in CSS pixels; "size" scales all of them.
 enum class ThemeChoice { Auto, Dark, Light };
 enum class AvatarShape { Circle, Rounded, Square };
+enum class Style { Glass, Material };
 enum class Material { Solid, Blur, Lens };  // see Glass
 constexpr UINT32 kNoColor = 0xFFFFFFFF;
 
@@ -2957,6 +3153,7 @@ struct AppRule {
 };
 
 struct Settings {
+    Style style = Style::Glass;
     ThemeChoice theme = ThemeChoice::Auto;
     float zoom = 1.3f;
     float maxLines = 4;  // longer messages make the card taller up to this; the rest is cut with an ellipsis
@@ -2966,13 +3163,15 @@ struct Settings {
     Material material = Material::Lens;
     float tint = 0.5f, blur = 14, bend = 34;  // glass
     UINT32 cardColor = kNoColor, textColor = kNoColor;
+    bool accentTint = false;  // Material
     float margin = 0;
     bool showAvatars = true;
     AvatarShape avatarShape = AvatarShape::Circle;
     bool appName = false;
     DWORD inMs = kInMs, outMs = kOutMs;  // 0 without animation
     bool playful = true;                 // never with animation off
-    DWORD popInMs = kPopInMs, popOutMs = kPopOutMs, shiftMs = kShiftMs, pressMs = kPressMs;
+    float speed = 1;                     // of the springs; the times below have it in them already
+    DWORD pressMs = kPressMs;
     int maxCards = 5;
     bool cursorMonitor = true;
     bool top = false, left = false;  // corner
@@ -2985,12 +3184,37 @@ struct Settings {
     bool copyInSystemLanguage = true;
     bool markdown = true;
     int soundMode = 0;  // 0 when the card shows, 1 as Windows plays it, 2 none
-    std::wstring soundFile;
-    bool holdScreenOff = true;  // toasts that come with the screen off wait for it (see g_screenOff)
+    Chime chime = Chime::None;  // instead of the Windows sound
+    std::wstring soundFile;     // instead of both
+    bool holdScreenOff = true;  // toasts wait while the user is away (see g_away)
     bool soundCooldown = true;  // quieter repeats from the same app (see CooldownVolume)
     UINT32 priorityColor = 0xF0A020;  // reminders, alarms, calls
     std::vector<AppRule> rules;
 } g_settings;
+
+// Sizes that depend on the style. Sizes in Android's dp are taken as the mod's pixels at 100% size.
+struct StyleLook {
+    float font, line, badgeFont;
+    float fieldHeight, fieldRadius;  // buttons and the reply box
+    float minHeight;                 // of a card without buttons and a reply box
+    float padX, padY;                // between a card's edge and what is in it
+    float fieldPad;                  // the same for the text in the reply box
+};
+constexpr StyleLook kGlassLook{13, 13 * 1.35f, 11, 28, 7, 0, kCardPadX, kCardPadY, 10};
+constexpr StyleLook kMaterialLook{14, 20, 12, 36, 18, 72, 16, 16, 16};
+constexpr float kMaterialRadius = 28;
+
+bool IsMaterial() {
+    return g_settings.style == Style::Material;
+}
+
+const StyleLook& Look() {
+    return IsMaterial() ? kMaterialLook : kGlassLook;
+}
+
+float Radius() {
+    return IsMaterial() ? kMaterialRadius : g_settings.radius;
+}
 
 // The sound mode for CreateFileW_Hook, which runs on ShellExperienceHost's threads while settings load on another.
 std::atomic<int> g_soundMode{0};
@@ -3052,8 +3276,11 @@ void LoadSettings() {
     s.soundMode = soundMode == L"windows" ? 1 : soundMode == L"off" ? 2 : 0;
     g_soundMode = s.soundMode;
     s.holdScreenOff = Wh_GetIntSetting(L"stacking.screenOff") != 0;
+    g_keepMissed = Wh_GetIntSetting(L"stacking.keepMissed") != 0;
     s.soundCooldown = Wh_GetIntSetting(L"sound.cooldown") != 0;
     g_dupes = Wh_GetIntSetting(L"behavior.phoneLinkDuplicates") != 0;
+    std::wstring chime = StringSetting(L"sound.chime");
+    s.chime = chime == L"soft" ? Chime::Soft : chime == L"bright" ? Chime::Bright : Chime::None;
     s.soundFile = StringSetting(L"sound.file");
     if (s.soundFile.size() >= 2 && s.soundFile.front() == L'"' && s.soundFile.back() == L'"') {
         s.soundFile = s.soundFile.substr(1, s.soundFile.size() - 2);  // "Copy as path" adds quotes
@@ -3066,12 +3293,18 @@ void LoadSettings() {
     if (width) {
         s.width = (float)std::clamp(width, 280, 600);
     }
+    s.accentTint = Wh_GetIntSetting(L"appearance.accentTint") != 0;
     s.radius = (float)std::clamp(Wh_GetIntSetting(L"appearance.cornerRadius"), 0, 24);
     if (int opacity = Wh_GetIntSetting(L"appearance.opacity")) {
         s.opacity = std::clamp(opacity, 30, 100) / 100.0f;
     }
     std::wstring material = StringSetting(L"glass.material");
     s.material = material == L"solid" ? Material::Solid : material == L"blur" ? Material::Blur : Material::Lens;
+    if (StringSetting(L"appearance.style") == L"material") {
+        s.style = Style::Material;
+        s.material = Material::Solid;
+        s.opacity = 1;
+    }
     if (int tint = Wh_GetIntSetting(L"glass.tint")) {
         s.tint = std::clamp(tint, 10, 95) / 100.0f;
     }
@@ -3092,11 +3325,9 @@ void LoadSettings() {
         s.playful = Wh_GetIntSetting(L"animation.playful") != 0;
         if (int speed = Wh_GetIntSetting(L"animation.speed")) {
             speed = std::clamp(speed, 25, 400);
+            s.speed = speed / 100.0f;
             s.inMs = kInMs * 100 / speed;
             s.outMs = kOutMs * 100 / speed;
-            s.popInMs = kPopInMs * 100 / speed;
-            s.popOutMs = kPopOutMs * 100 / speed;
-            s.shiftMs = kShiftMs * 100 / speed;
             s.pressMs = kPressMs * 100 / speed;
         }
     }
@@ -3128,10 +3359,21 @@ void LoadSettings() {
            s.showActions, s.highlightPriority, s.priorityColor, (int)s.rules.size());
 }
 
+// Whether the settings just saved picked another sound for the cards. It then plays once, since Windhawk's settings page
+// can't play one: also with the notification sounds turned off in Windows, but not when the cards have no sound.
+bool PickedSound(const Settings& before) {
+    return g_settings.soundMode == 0 && (before.soundMode != 0 || g_settings.chime != before.chime ||
+                                         g_settings.soundFile != before.soundFile);
+}
+
 // Black cards in dark mode, white ones in light mode.
 struct Theme {
     UINT32 card, cardHover, border, ink, field, fieldHover;
     float borderAlpha;
+    UINT32 focus = 0x0866ff;  // outline of the reply box while it has the keyboard
+    // Material only. Quiet is the message and hints (Glass uses see-through ink). Fill is the first button and mark is a
+    // stack's count and the circle behind an app's letter, both in the app's color. Button is the other buttons.
+    UINT32 quiet = 0, fill = 0, fillHover = 0, fillInk = 0, mark = 0, button = 0, buttonHover = 0;
 };
 constexpr Theme kDark{0x000000, 0x121212, 0x3a3b3c, 0xe4e6eb, 0x1c1c1d, 0x2a2b2c, 0.9f};
 constexpr Theme kLight{0xffffff, 0xf2f2f2, 0x808080, 0x050505, 0xf0f2f5, 0xe4e6eb, 0.25f};
@@ -3171,13 +3413,166 @@ bool SystemUsesLightTheme() {
            value != 0;
 }
 
-Theme CurrentTheme() {
-    bool light = g_settings.theme == ThemeChoice::Light ||
-                 (g_settings.theme == ThemeChoice::Auto && SystemUsesLightTheme());
-    return CustomTheme(light ? kLight : kDark);
+// A color as lightness and two color axes (OKLab). Unlike in RGB, shades with the same lightness look equally light in
+// every hue, so one set of numbers does for all accent colors.
+struct Lab {
+    float l, a, b;
+};
+
+// A color's red, green and blue as amounts of light.
+std::array<float, 3> ToLight(UINT32 rgb) {
+    std::array<float, 3> light;
+    for (int i = 0; i < 3; i++) {
+        float c = ((rgb >> (16 - 8 * i)) & 0xff) / 255.0f;
+        light[i] = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+    }
+    return light;
 }
 
-enum class Part { None, Body, Close, Mute, MuteChoice, Button, Input };
+Lab ToLab(UINT32 rgb) {
+    auto [r, g, b] = ToLight(rgb);
+    float l = std::cbrt(0.4122215f * r + 0.5363325f * g + 0.0514460f * b);
+    float m = std::cbrt(0.2119035f * r + 0.6806995f * g + 0.1073970f * b);
+    float s = std::cbrt(0.0883025f * r + 0.2817188f * g + 0.6299787f * b);
+    return {0.2104543f * l + 0.7936178f * m - 0.0040720f * s, 1.9779985f * l - 2.4285922f * m + 0.4505937f * s,
+            0.0259040f * l + 0.7827718f * m - 0.8086758f * s};
+}
+
+// The color, paler where a screen can't show it that strong: its lightness and hue stay.
+UINT32 FromLab(Lab c) {
+    std::array<float, 3> light;
+    for (int tries = 0;; tries++) {
+        float l = c.l + 0.3963378f * c.a + 0.2158038f * c.b, m = c.l - 0.1055613f * c.a - 0.0638542f * c.b,
+              s = c.l - 0.0894842f * c.a - 1.2914855f * c.b;
+        l *= l * l, m *= m * m, s *= s * s;
+        light = {4.0767417f * l - 3.3077116f * m + 0.2309699f * s, -1.2684380f * l + 2.6097574f * m - 0.3413194f * s,
+                 -0.0041961f * l - 0.7034186f * m + 1.7076147f * s};
+        if (tries == 40 || std::all_of(light.begin(), light.end(), [](float v) { return v > -0.001f && v < 1.001f; })) {
+            break;
+        }
+        c.a *= 0.92f, c.b *= 0.92f;
+    }
+    UINT32 rgb = 0;
+    for (float v : light) {
+        v = std::clamp(v, 0.0f, 1.0f);
+        v = v <= 0.0031308f ? v * 12.92f : 1.055f * std::pow(v, 1 / 2.4f) - 0.055f;
+        rgb = rgb << 8 | (UINT32)(v * 255 + 0.5f);
+    }
+    return rgb;
+}
+
+// Contrast of two colors as accessibility guidelines count it, from 1 to 21. Text needs 4.5.
+float Contrast(UINT32 one, UINT32 other) {
+    auto amount = [](UINT32 rgb) {
+        auto [r, g, b] = ToLight(rgb);
+        return 0.2126f * r + 0.7152f * g + 0.0722f * b + 0.05f;
+    };
+    float x = amount(one), y = amount(other);
+    return std::max(x, y) / std::min(x, y);
+}
+constexpr float kReadable = 4.5f;
+
+// The accent color from Windows' settings, kNoColor without one.
+UINT32 AccentColor() {
+    DWORD abgr = 0, size = sizeof(abgr);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", RRF_RT_REG_DWORD, nullptr,
+                     &abgr, &size) != ERROR_SUCCESS) {
+        return kNoColor;
+    }
+    return (abgr & 0xff) << 16 | (abgr & 0xff00) | ((abgr >> 16) & 0xff);
+}
+
+// Which way from gray a color lies, and how far: 1 for a clear color, little for a gray, which has next to no hue. Those,
+// and no color at all, give the cool gray that Android's plain colors have.
+struct Hue {
+    float a, b;
+};
+
+Hue HueOf(UINT32 rgb) {
+    constexpr Hue kPlain{0.04f, -0.25f};
+    Lab c = rgb != kNoColor ? ToLab(rgb) : Lab{};
+    float vivid = std::hypot(c.a, c.b);
+    if (vivid < 0.001f) {
+        return kPlain;
+    }
+    float clear = std::min(vivid / 0.05f, 1.0f);
+    return {c.a / vivid * clear + kPlain.a * (1 - clear), c.b / vivid * clear + kPlain.b * (1 - clear)};
+}
+
+UINT32 Shade(Hue hue, float lightness, float color) {
+    return FromLab({std::clamp(lightness, 0.0f, 1.0f), hue.a * color, hue.b * color});
+}
+
+// Material's colors for a card. The card is neutral, or tinted with the Windows accent color or the card color from the
+// settings. The app's color (else the accent) is for the first button, the count and such. Only their hues are used: how
+// light and how strong the shades are is the same for all of them, so all text stays readable, unless the settings have a
+// text color that isn't.
+Theme MaterialTheme(bool light, UINT32 app) {
+    Theme theme = light ? kLight : kDark;
+    UINT32 accent = AccentColor();
+    // Without a tint, the colors Android has when it takes none from the wallpaper.
+    UINT32 card = g_settings.cardColor != kNoColor ? g_settings.cardColor : g_settings.accentTint ? kNoColor : light ? 0xEDEDF6 : 0x17191F;
+    bool ownCard = card != kNoColor;
+    Hue tint = HueOf(ownCard ? card : accent);
+    Hue color = HueOf(app != kNoColor ? app : accent);
+    float base = ownCard ? ToLab(card).l : light ? 0.925f : 0.27f;
+    theme.card = ownCard ? card : Shade(tint, base, light ? 0.04f : 0.06f);
+    if (g_settings.textColor != kNoColor) {
+        theme.ink = g_settings.textColor;
+    } else {
+        bool white = Contrast(0xffffff, theme.card) > Contrast(0, theme.card);
+        float l = white ? 0.93f : 0.28f;
+        theme.ink = Shade(tint, l, 0.02f);
+        while (Contrast(theme.ink, theme.card) < kReadable + 1 && l > 0 && l < 1) {
+            l += white ? 0.02f : -0.02f;
+            theme.ink = Shade(tint, l, 0.02f);
+        }
+    }
+    // Shades go toward the ink, as on Android, or away from it where that would leave the text too faint.
+    bool lighter = ToLab(theme.ink).l > base;
+    float from = lighter ? std::max(base, 0.16f) : base;  // steps from pure black would hardly show
+    auto step = [&](Hue hue, float by, float strong) {
+        UINT32 toward = Shade(hue, lighter ? from + by : from - by, strong);
+        return Contrast(theme.ink, toward) >= kReadable ? toward : Shade(hue, lighter ? base - by : base + by, strong);
+    };
+    theme.cardHover = step(tint, lighter ? 0.03f : 0.02f, lighter ? 0.06f : 0.045f);
+    theme.field = step(tint, lighter ? 0.06f : 0.04f, lighter ? 0.06f : 0.05f);
+    theme.fieldHover = step(tint, lighter ? 0.095f : 0.065f, 0.055f);
+    theme.button = step(tint, lighter ? 0.17f : 0.095f, 0.085f);
+    theme.buttonHover = step(tint, lighter ? 0.23f : 0.14f, 0.1f);
+    theme.mark = step(color, lighter ? 0.17f : 0.095f, 0.085f);
+    auto least = [&](UINT32 c) {  // on what the message and the reply box's hint are written on
+        return std::min({Contrast(c, theme.card), Contrast(c, theme.cardHover), Contrast(c, theme.field), Contrast(c, theme.fieldHover)});
+    };
+    theme.quiet = theme.ink;
+    for (float dim = 0.25f; dim > 0.01f; dim -= 0.05f) {
+        if (UINT32 c = Mix(theme.ink, theme.card, dim); least(c) >= kReadable) {
+            theme.quiet = c;
+            break;
+        }
+    }
+    // The first button: a light fill with dark text on dark cards, the other way round on light ones.
+    float fill = lighter ? 0.77f : 0.50f, strong = lighter ? 0.13f : 0.15f, away = lighter ? 0.02f : -0.02f;
+    theme.fillInk = Shade(color, lighter ? 0.24f : 0.99f, lighter ? 0.05f : 0.01f);
+    while (Contrast(theme.fillInk, Shade(color, fill, strong)) < kReadable && fill > 0 && fill < 1) {
+        fill += away;
+    }
+    theme.fill = Shade(color, fill, strong);
+    theme.fillHover = Shade(color, fill + 2 * away, strong);
+    while (least(theme.focus = Shade(color, fill, strong)) < 3 && fill > 0 && fill < 1) {  // 3 is enough for an outline
+        fill += away;
+    }
+    return theme;
+}
+
+// The app's color is for Material, where every card has its own colors (Card::theme).
+Theme CurrentTheme(UINT32 app = kNoColor) {
+    bool light = g_settings.theme == ThemeChoice::Light ||
+                 (g_settings.theme == ThemeChoice::Auto && SystemUsesLightTheme());
+    return IsMaterial() ? MaterialTheme(light, app) : CustomTheme(light ? kLight : kDark);
+}
+
+enum class Part { None, Body, Close, Mute, MuteChoice, Button, Input, Beside, ClearAll };  // Beside: next to a card, where its buttons are
 
 // The moon button's list of times (an in-card list: a popup menu in explorer.exe comes up empty).
 struct MuteTime {
@@ -3188,7 +3583,7 @@ constexpr ULONGLONG kMuteForever = 0;  // minutes of the last choice (∞): kept
 constexpr MuteTime kMuteTimes[] = {
     {L"15 min", 15}, {L"1 h", 60}, {L"8 h", 8 * 60}, {L"24 h", 24 * 60}, {L"∞", kMuteForever}};
 constexpr int kMuteTimeCount = (int)(sizeof(kMuteTimes) / sizeof(kMuteTimes[0]));
-constexpr float kMuteLabelLeft = 30, kMuteLabelWidth = 64;
+constexpr float kMuteLabelLeft = 14, kMuteLabelWidth = 70;
 
 // Apps muted from a card's moon button for a while, until a tick count (GetTickCount64). Only in memory: a restart
 // clears it.
@@ -3250,8 +3645,73 @@ struct Hit {
     bool operator==(const Hit&) const = default;
 };
 
+// A spring of unit mass: how stiff it is, and its damping (1 stops without passing the target).
+struct Spring {
+    float stiffness, damping;
+};
+
+struct Motion {
+    float at, speed;  // the place, and units per second
+};
+
+// Where something on a spring is some seconds after it was at from with a speed, on its way to a target. Worked out
+// from the time alone, so frames can come at any rate.
+Motion SpringAt(Spring spring, Motion from, float target, float seconds) {
+    float w = std::sqrt(spring.stiffness), z = spring.damping, x = from.at - target, v = from.speed;
+    if (seconds <= 0) {
+        return from;
+    }
+    if (z < 0.999f) {
+        float d = w * std::sqrt(1 - z * z), b = (v + z * w * x) / d, fade = std::exp(-z * w * seconds);
+        float c = std::cos(d * seconds), s = std::sin(d * seconds);
+        return {target + fade * (x * c + b * s), fade * ((b * d - z * w * x) * c - (x * d + z * w * b) * s)};
+    }
+    float b = v + w * x, fade = std::exp(-w * seconds);
+    return {target + fade * (x + b * seconds), fade * (b - w * (x + b * seconds))};
+}
+
+// A value that follows a target on a spring. A new target takes over from where the value is, at the speed it has.
+struct Sprung {
+    Motion from{};
+    float target = 0;
+    ULONGLONG since = 0;
+
+    Motion Now(Spring spring, ULONGLONG now) const {
+        Motion m = SpringAt(spring, from, target, now > since ? (now - since) * g_settings.speed / 1000 : 0.0f);
+        m.speed *= g_settings.speed;
+        return m;
+    }
+    void To(Spring spring, float place, ULONGLONG now) {
+        from = Now(spring, now);
+        from.speed /= g_settings.speed;
+        target = place;
+        since = now;
+    }
+    void Set(float place) {
+        from = {place, 0};
+        target = place;
+        since = 0;
+    }
+    // Still moving, as far as anyone can see (in the mod's pixels). A spring creeps on for long: those frames only cost.
+    bool Moving(Spring spring, ULONGLONG now) const {
+        Motion m = Now(spring, now);
+        return std::abs(m.at - target) > 0.5f || std::abs(m.speed) > 8;
+    }
+};
+
+// Inspired by phones. Glass: a response of 0.52 s, fitted to recordings of iOS banners. Material: the spring in Android's
+// source for notifications.
+constexpr Spring kGlassSpring{146, 0.78f}, kMaterialSpring{380, 0.68f};
+
+constexpr float kDropSize = 0.45f, kSliverWidth = 0.1f, kSliverHeight = 10;  // what glass cards start as
+
+const Spring& StyleSpring() {
+    return IsMaterial() ? kMaterialSpring : kGlassSpring;
+}
+
 struct Card {
     ToastInfo info;
+    Theme theme;  // Material: with the app's color
     IDWriteTextLayout* title = nullptr;
     IDWriteTextLayout* text = nullptr;
     ID2D1Bitmap* avatar = nullptr;
@@ -3261,13 +3721,22 @@ struct Card {
     float height = 0;
     ULONGLONG shownAt = 0;
     ULONGLONG goneAt = 0;  // 0 while the system banner still has the toast
-    float top = 0;         // last drawn position, for hit testing
+    float top = 0;
+    D2D1_RECT_F drawn{};   // where it was drawn last, for hit testing
     std::wstring code;     // one-time code found in the text, copied by the mod's own last button
     int copyButton = -1;   // its index in info.buttons (after the app's buttons), -1 if none
     ULONGLONG copiedAt = 0;  // the copy button was pressed: it reads "Copied" for a moment, then the card goes
-    // Playful style: distance of the card's top from the corner's edge (glides between edgeFrom and edgeTo).
-    float edgeFrom = -1, edgeTo = -1;
-    ULONGLONG shiftAt = 0;
+    // Playful style: distance of the card's top from the corner's edge.
+    Sprung place;
+    bool placed = false;
+    // Playful style: its height now. It starts with the one of the card it replaces.
+    Sprung tall;
+    float leaveMs = 0;    // Material, on its way out: place goes to its target in this time (see PlaceAt)
+    bool covers = false;  // came over a card it replaces
+    bool whole = false;   // came as a stack, with no card on the screen to stack onto: its edges come with it
+    // How a replaced card or the one replacing it is drawn now: height (its own when negative), how much of the replaced card it covers, how much of
+    // its text has come in, and how dim it is.
+    float shown = -1, cover = 1, ink = 1, dim = 0;
     int pressedButton = -1;  // bounces for a moment after a press
     ULONGLONG pressedAt = 0;
     bool muteOpen = false;  // the moon button's list of times covers the card
@@ -3275,7 +3744,7 @@ struct Card {
     std::wstring mutedNote;
     // Stacks: how many notifications came in a row (this one and the ones folded behind it).
     int burst = 1;
-    float badgeWidth = 0;    // the count ("+3") in the top right corner, 0 without one
+    float badgeWidth = 0;    // the count (CountText) in the top right corner, 0 without one
     bool vanished = false;   // went because its toast left the snapshot (not closed on the card)
     ULONGLONG foldedAt = 0;  // folded behind a newer card: drawn sinking into that card's stack, then gone
     std::wstring foldedInto;  // the newer card's id
@@ -3283,21 +3752,47 @@ struct Card {
 
 // How many folded cards peek out behind a stack's top card, and the room they take.
 int StackDepth(const Card& card) {
-    return card.foldedAt ? 0 : std::min(card.burst - 1, kMaxPeeks);
+    return card.foldedAt || IsMaterial() ? 0 : std::min(card.burst - 1, kMaxPeeks);
 }
 
 float PeekHeight(const Card& card) {
     return StackDepth(card) * kPeek;
 }
 
+// A stack's count: how many are behind the top card, in Material how many there are.
+std::wstring CountText(const Card& card) {
+    if (!IsMaterial()) {
+        return L"+" + std::to_wstring(card.burst - 1);
+    }
+    return card.burst > 99 ? L"99+" : std::to_wstring(card.burst);
+}
+
 constexpr ULONGLONG kMutedMs = 1800;
 
-// A time in the open mute list, in card coordinates: one row, between the label and the close button.
+// The open mute list's label, in card coordinates: before the times, in Material above them, as its larger text and
+// round ends need more room.
+constexpr float kMuteChipHeight = 30, kMuteChipGap = 4;  // Material
+
+D2D1_RECT_F MuteLabelRect(const Card& card, float cardWidth) {
+    if (IsMaterial()) {
+        float top = (card.height - Look().line - kMuteChipGap - kMuteChipHeight) / 2;
+        return {Look().padX, top, cardWidth - Look().padX, top + Look().line};
+    }
+    return {kMuteLabelLeft, 0, kMuteLabelLeft + kMuteLabelWidth, card.height};
+}
+
+// A time in it: one row, in Glass beside the label.
 D2D1_RECT_F MuteChoiceRect(const Card& card, int index, float cardWidth) {
-    float left = kMuteLabelLeft + kMuteLabelWidth, right = cardWidth - 30;
-    float width = (right - left - kButtonGap * (kMuteTimeCount - 1)) / kMuteTimeCount;
-    float x = left + index * (width + kButtonGap), y = card.height / 2 - kFieldHeight / 2;
-    return {x, y, x + width, y + kFieldHeight};
+    if (IsMaterial()) {
+        float width = (cardWidth - 2 * Look().padX - kButtonGap * (kMuteTimeCount - 1)) / kMuteTimeCount;
+        float x = Look().padX + index * (width + kButtonGap), y = MuteLabelRect(card, cardWidth).bottom + kMuteChipGap;
+        return {x, y, x + width, y + kMuteChipHeight};
+    }
+    float left = kMuteLabelLeft + kMuteLabelWidth, right = cardWidth - Look().padX;
+    constexpr float kFirst = 1.35f;  // "15 min" is longer than the others
+    float width = (right - left - kButtonGap * (kMuteTimeCount - 1)) / (kMuteTimeCount - 1 + kFirst);
+    float x = left + index * (width + kButtonGap) + (index ? (kFirst - 1) * width : 0), y = card.height / 2 - Look().fieldHeight / 2;
+    return {x, y, x + (index ? 1 : kFirst) * width, y + Look().fieldHeight};
 }
 
 constexpr ULONGLONG kCopiedMs = 900;
@@ -3310,6 +3805,18 @@ std::vector<long long> g_hadCard;     // serials of the toasts that got a card, 
 Hit g_hover;
 Theme g_theme = kDark;
 HMONITOR g_monitor = nullptr;  // where the current stack is shown
+
+// The round buttons outside the cards: close and mute beside the one under the mouse, and one for all cards at the end of
+// the stack (see DrawRoundButton).
+constexpr float kRoundButton = 34;
+
+// The room beside the cards for the first two, in pixels. In the middle of the screen one is on each side; in a corner
+// both are on the side away from the screen's edge.
+struct SideRoom {
+    LONG left, right;
+};
+SideRoom BesideCards();
+float g_cardsAt = 0;  // where the cards' own part of the window starts, in the mod's pixels: BesideCards().left
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
@@ -3325,6 +3832,8 @@ IDWriteTextFormat* g_bigIconFormat = nullptr; // the same, avatar-sized
 IDWriteTextFormat* g_fieldFormat = nullptr;   // reply box: left, vertically centered, one line
 IDWriteTextFormat* g_badgeFormat = nullptr;   // a stack's count ("+3"): small, right-aligned, one line
 ID2D1DCRenderTarget* g_target = nullptr;
+ID2D1Bitmap* g_shadow = nullptr;  // Material's, for g_shadowScale (see SoftShadow)
+float g_shadowScale = 0;
 HDC g_memDC = nullptr;
 HBITMAP g_bitmap = nullptr;
 SIZE g_bitmapSize{};
@@ -3352,6 +3861,22 @@ RECT WorkArea() {
 }
 
 // Where the card window goes on the screen, at a size in pixels.
+SideRoom BesideCards() {
+    LONG one = (LONG)((kRoundButton + kPad) * Scale() + 0.5f);
+    return g_settings.center ? SideRoom{one, one} : g_settings.left ? SideRoom{0, 2 * one} : SideRoom{2 * one, 0};
+}
+
+// How wide the window is, in pixels.
+LONG WindowWidth() {
+    SideRoom beside = BesideCards();
+    return beside.left + (LONG)(g_settings.width * Scale() + 0.5f) + beside.right;
+}
+
+// Places what is drawn next. Everything is measured from the cards' own part of the window.
+void SetPose(const D2D1::Matrix3x2F& pose = D2D1::Matrix3x2F::Identity()) {
+    g_target->SetTransform(pose * D2D1::Matrix3x2F::Translation(g_cardsAt, 0));
+}
+
 POINT WindowPlace(SIZE size) {
     RECT work = WorkArea();
     LONG margin = (LONG)(g_settings.margin * Scale() / g_settings.zoom + 0.5f);  // screen pixels, not zoomed
@@ -3384,13 +3909,6 @@ float EaseOut(float t) {
     return 1 - (1 - t) * (1 - t) * (1 - t);
 }
 
-// Ease-out that overshoots a little before settling.
-float EaseOutBack(float t) {
-    t = std::clamp(t, 0.0f, 1.0f) - 1;
-    const float c = 1.2f;
-    return 1 + (c + 1) * t * t * t + c * t * t;
-}
-
 // A value through keyframes {time 0..1, value}, smoothed within each segment.
 float Keyframes(float t, std::initializer_list<std::pair<float, float>> keys) {
     auto prev = *keys.begin();
@@ -3408,8 +3926,8 @@ float Keyframes(float t, std::initializer_list<std::pair<float, float>> keys) {
     return prev.second;
 }
 
-// Playful animations: the setting, unless Windows animation effects are off (checked at most once a second).
-bool Playful() {
+// Windows' own animation effects (checked at most once a second).
+bool SystemAnimates() {
     static ULONGLONG checkedAt = 0;
     static BOOL systemOn = TRUE;
     ULONGLONG now = NowMs();
@@ -3419,11 +3937,62 @@ bool Playful() {
             systemOn = TRUE;
         }
     }
-    return g_settings.playful && systemOn;
+    return systemOn;
 }
 
-DWORD OutMs() {
-    return Playful() ? g_settings.popOutMs : g_settings.outMs;
+bool Playful() {
+    return g_settings.playful && SystemAnimates();
+}
+
+DWORD AtSpeed(float ms) {
+    return (DWORD)(ms / g_settings.speed);
+}
+
+// How long this card takes to go. Everything that waits for a card's end asks here.
+DWORD OutMs(const Card& card) {
+    if (!Playful()) {
+        return g_settings.outMs;
+    }
+    if (!IsMaterial()) {
+        return AtSpeed(card.foldedAt ? kSinkMs : g_settings.center ? kDropOutMs : kGrowOutMs);
+    }
+    if (card.foldedAt) {
+        return AtSpeed(kCoverFromMs + kCoverMs);
+    }
+    // Closed while still coming in, it has less far to go.
+    return AtSpeed(kMaterialOutMs * (card.covers ? 1 : Progress(card.goneAt - card.shownAt, AtSpeed(kMaterialOutMs))));
+}
+
+Motion At(const Sprung& value, ULONGLONG now) {
+    return value.Moving(StyleSpring(), now) ? value.Now(StyleSpring(), now) : Motion{value.target, 0};
+}
+
+// Where a card is: on its spring, or on the way out, which goes on from there at the speed it has and gets faster, but
+// without the spring's jerk.
+Motion PlaceAt(const Card& card, ULONGLONG now) {
+    if (!card.leaveMs) {
+        return At(card.place, now);
+    }
+    const Sprung& p = card.place;
+    float t = Progress(now - p.since, (DWORD)card.leaveMs), way = p.from.at - p.target;
+    return {p.target + way * (1 + t * t * (0.5f * t - 1.5f)) + p.from.speed * card.leaveMs / 1000 * t * (1 - t) * (1 - t), 0};
+}
+
+// Puts a card where another one is, moving as it does. On the screen, the side at the screen's edge stays.
+void TakeOver(Card& card, const Card& from, ULONGLONG now) {
+    Motion place = PlaceAt(from, now), tall = At(from.tall, now);
+    if (IsMaterial() && !g_settings.top) {
+        place.at += card.height - from.height;
+    }
+    card.place = {{place.at, place.speed / g_settings.speed}, place.at, now};
+    card.tall = {{tall.at, tall.speed / g_settings.speed}, tall.at, now};
+    card.placed = from.placed;
+}
+
+// Material: how much of the text has come in.
+float Ink(const Card& card, ULONGLONG when) {
+    float ms = (when - card.shownAt) * g_settings.speed;
+    return std::clamp((ms - (card.covers ? kCoverFromMs : kTextFromMs)) / (card.covers ? kNewTextMs : kTextMs), 0.0f, 1.0f);
 }
 
 void ReleaseCard(Card& card) {
@@ -3435,33 +4004,98 @@ void ReleaseCard(Card& card) {
 }
 
 // Apps' Start menu icons by "shell:AppsFolder\<id>|<pixels>" (null when the shell has none), so a stack of cards
-// from one app asks the shell once. Card thread; released with the other resources.
-std::vector<std::pair<std::wstring, IWICBitmap*>> g_iconCache;
+// from one app asks the shell once. Icon files by path, only for their color. Card thread; released with the other resources.
+struct AppIconEntry {
+    std::wstring key;
+    IWICBitmap* icon;
+    UINT32 color;  // kNoColor without a clear one
+};
+std::vector<AppIconEntry> g_iconCache;
 
-// An app's icon as the Start menu shows it (see SetAppIcon), at the avatar's size in screen pixels.
-ID2D1Bitmap* LoadShellIcon(const std::wstring& path) {
+// The color an icon is remembered by: the hue most of its colored pixels have, stronger ones counting more. The dark or
+// white plate behind a logo doesn't count. kNoColor when hardly anything is colored.
+UINT32 IconColor(IWICBitmapSource* icon) {
+    UINT width = 0, height = 0;
+    IWICFormatConverter* converter = nullptr;
+    std::vector<UINT32> pixels;
+    if (SUCCEEDED(icon->GetSize(&width, &height)) && SUCCEEDED(g_wic->CreateFormatConverter(&converter)) &&
+        SUCCEEDED(converter->Initialize(icon, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0,
+                                        WICBitmapPaletteTypeMedianCut))) {
+        pixels.resize((size_t)width * height);
+        if (FAILED(converter->CopyPixels(nullptr, width * 4, (UINT)pixels.size() * 4, (BYTE*)pixels.data()))) {
+            pixels.clear();
+        }
+    }
+    if (converter) {
+        converter->Release();
+    }
+    constexpr int kHues = 24;
+    struct Sum {
+        float weight, l, a, b;
+    } hues[kHues]{};
+    int seen = 0, colored = 0;
+    for (UINT32 pixel : pixels) {
+        if (pixel >> 24 < 128) {
+            continue;
+        }
+        seen++;
+        Lab c = ToLab(pixel & 0xffffff);
+        float strong = std::hypot(c.a, c.b);
+        if (strong < 0.05f || c.l < 0.25f || c.l > 0.97f) {
+            continue;
+        }
+        colored++;
+        Sum& sum = hues[(int)((std::atan2(c.b, c.a) / 6.2831853f + 1) * kHues) % kHues];
+        sum.weight += strong, sum.l += c.l * strong, sum.a += c.a * strong, sum.b += c.b * strong;
+    }
+    if (colored < std::max(seen / 33, 1)) {
+        return kNoColor;
+    }
+    // Each with its neighbors, so that a color on the border of two isn't split.
+    Sum best{};
+    for (int i = 0; i < kHues; i++) {
+        Sum sum{};
+        for (int by : {kHues - 1, 0, 1}) {
+            const Sum& h = hues[(i + by) % kHues];
+            sum.weight += h.weight, sum.l += h.l, sum.a += h.a, sum.b += h.b;
+        }
+        if (sum.weight > best.weight) {
+            best = sum;
+        }
+    }
+    return FromLab({best.l / best.weight, best.a / best.weight, best.b / best.weight});
+}
+
+// An app's icon as the Start menu shows it (see SetAppIcon), at the avatar's size in screen pixels, and its color.
+const AppIconEntry& ShellIcon(const std::wstring& path) {
     UINT side = (UINT)(kAvatar * Scale() + 1);
     std::wstring key = path + L"|" + std::to_wstring(side);
-    auto cached = std::find_if(g_iconCache.begin(), g_iconCache.end(), [&](const auto& c) { return c.first == key; });
-    IWICBitmap* source = cached != g_iconCache.end() ? cached->second : nullptr;
-    if (cached == g_iconCache.end()) {
-        IShellItemImageFactory* factory = nullptr;
-        HBITMAP hbitmap = nullptr;
-        if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&factory)))) {
-            if (FAILED(factory->GetImage(SIZE{(LONG)side, (LONG)side}, SIIGBF_ICONONLY, &hbitmap))) {
-                hbitmap = nullptr;
-            }
-            factory->Release();
-        }
-        if (hbitmap) {
-            g_wic->CreateBitmapFromHBITMAP(hbitmap, nullptr, WICBitmapUseAlpha, &source);
-            DeleteObject(hbitmap);
-        }
-        if (!source) {
-            Wh_Log(L"No Start menu icon: %s", path.c_str());
-        }
-        g_iconCache.push_back({key, source});
+    auto cached = std::find_if(g_iconCache.begin(), g_iconCache.end(), [&](const auto& c) { return c.key == key; });
+    if (cached != g_iconCache.end()) {
+        return *cached;
     }
+    IWICBitmap* source = nullptr;
+    IShellItemImageFactory* factory = nullptr;
+    HBITMAP hbitmap = nullptr;
+    if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&factory)))) {
+        if (FAILED(factory->GetImage(SIZE{(LONG)side, (LONG)side}, SIIGBF_ICONONLY, &hbitmap))) {
+            hbitmap = nullptr;
+        }
+        factory->Release();
+    }
+    if (hbitmap) {
+        g_wic->CreateBitmapFromHBITMAP(hbitmap, nullptr, WICBitmapUseAlpha, &source);
+        DeleteObject(hbitmap);
+    }
+    if (!source) {
+        Wh_Log(L"No Start menu icon: %s", path.c_str());
+    }
+    g_iconCache.push_back({key, source, source ? IconColor(source) : kNoColor});
+    return g_iconCache.back();
+}
+
+ID2D1Bitmap* LoadShellIcon(const std::wstring& path) {
+    IWICBitmap* source = ShellIcon(path).icon;
     ID2D1Bitmap* bitmap = nullptr;
     IWICFormatConverter* converter = nullptr;
     if (source && SUCCEEDED(g_wic->CreateFormatConverter(&converter)) &&
@@ -3475,8 +4109,9 @@ ID2D1Bitmap* LoadShellIcon(const std::wstring& path) {
     return bitmap;
 }
 
-// Decodes an image file into a bitmap for the render target (premultiplied BGRA, as Direct2D wants it).
-ID2D1Bitmap* LoadBitmap(const std::wstring& path) {
+// Decodes an image file into a bitmap for the render target (premultiplied BGRA, as Direct2D wants it). Also gives its
+// color if asked (see IconColor).
+ID2D1Bitmap* LoadBitmap(const std::wstring& path, UINT32* color = nullptr) {
     if (path.empty() || !g_wic) {
         return nullptr;
     }
@@ -3508,6 +4143,13 @@ ID2D1Bitmap* LoadBitmap(const std::wstring& path) {
             SUCCEEDED(converter->Initialize(source, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0,
                                             WICBitmapPaletteTypeMedianCut))) {
             g_target->CreateBitmapFromWicBitmap(converter, nullptr, &bitmap);
+            if (color) {
+                auto known = std::find_if(g_iconCache.begin(), g_iconCache.end(), [&](const auto& c) { return c.key == path; });
+                *color = known != g_iconCache.end() ? known->color : IconColor(converter);
+                if (known == g_iconCache.end()) {
+                    g_iconCache.push_back({path, nullptr, *color});
+                }
+            }
         }
     }
     if (!bitmap) {
@@ -3569,7 +4211,7 @@ std::wstring StripMarkdown(const std::wstring& in, std::vector<MarkRange>& range
 }
 
 void LayoutCard(Card& card) {
-    float textWidth = g_settings.width - 2 * kPad - 2 * kCardPadX - AvatarSpace(card);
+    float textWidth = g_settings.width - 2 * kPad - 2 * Look().padX - AvatarSpace(card);
     std::wstring title = card.info.title.empty() ? card.info.app : card.info.title;
     if (g_settings.appName && !card.info.app.empty() && title != card.info.app) {
         title = card.info.app + L" · " + title;
@@ -3578,18 +4220,20 @@ void LayoutCard(Card& card) {
     // (with "…") to leave it room.
     card.badgeWidth = 0;
     if (card.burst > 1 && g_badgeFormat) {
-        std::wstring badge = L"+" + std::to_wstring(card.burst - 1);
+        std::wstring badge = CountText(card);
         IDWriteTextLayout* layout = nullptr;
-        if (SUCCEEDED(g_dwrite->CreateTextLayout(badge.c_str(), (UINT32)badge.size(), g_badgeFormat, 1000, kLine,
+        if (SUCCEEDED(g_dwrite->CreateTextLayout(badge.c_str(), (UINT32)badge.size(), g_badgeFormat, 1000, Look().line,
                                                  &layout))) {
             DWRITE_TEXT_METRICS m{};
             layout->GetMetrics(&m);
-            card.badgeWidth = std::ceil(m.width) + 1;
+            card.badgeWidth = IsMaterial() ? std::max(std::ceil(m.width) + 12, kPillWidth) : std::ceil(m.width) + 1;
             layout->Release();
         }
     }
-    float titleWidth = std::max(textWidth - (card.badgeWidth ? card.badgeWidth + kBadgeGap : 0), kLine);
-    g_dwrite->CreateTextLayout(title.c_str(), (UINT32)title.size(), g_titleFormat, titleWidth, kLine, &card.title);
+    // Material's close button is solid and further in, so a long name always stops before it.
+    float besides = card.badgeWidth ? card.badgeWidth + kBadgeGap : IsMaterial() ? 16 : 0;
+    float titleWidth = std::max(textWidth - besides, Look().line);
+    g_dwrite->CreateTextLayout(title.c_str(), (UINT32)title.size(), g_titleFormat, titleWidth, Look().line, &card.title);
     std::vector<MarkRange> ranges;
     std::wstring text = g_settings.markdown ? StripMarkdown(card.info.text, ranges) : card.info.text;
     // Keep one-letter words and numbers with the next word ("za 1 h", "w domu"): a no-break space after them.
@@ -3601,7 +4245,7 @@ void LayoutCard(Card& card) {
         if (i - start == 1 || number) text[i] = 0x00A0;
     }
     g_dwrite->CreateTextLayout(text.c_str(), (UINT32)text.size(), g_textFormat, textWidth,
-                               g_settings.maxLines * kLine, &card.text);
+                               g_settings.maxLines * Look().line, &card.text);
     if (card.text) {
         for (auto& r : ranges) {
             DWRITE_TEXT_RANGE range{r.start, r.length};
@@ -3615,31 +4259,39 @@ void LayoutCard(Card& card) {
     DWRITE_TEXT_METRICS metrics{};
     float textHeight = 0;
     if (card.text && SUCCEEDED(card.text->GetMetrics(&metrics))) {
-        textHeight = std::min(metrics.height, g_settings.maxLines * kLine);
+        textHeight = std::min(metrics.height, g_settings.maxLines * Look().line);
     }
-    card.contentHeight = std::max(card.showAvatar ? kAvatar : 0, kLine + textHeight);
-    card.height = card.contentHeight + 2 * kCardPadY;
+    card.contentHeight = std::max(card.showAvatar ? kAvatar : 0, Look().line + textHeight);
+    card.contentHeight = std::max(card.contentHeight, Look().minHeight - 2 * Look().padY);
+    card.height = card.contentHeight + 2 * Look().padY;
     if (card.info.hasInput) {
-        card.height += kRowGap + kFieldHeight;
+        card.height += kRowGap + Look().fieldHeight;
     }
     if (!card.info.buttons.empty()) {
-        card.height += kRowGap + kFieldHeight;
+        card.height += kRowGap + Look().fieldHeight;
     }
-    card.avatar = card.showAvatar ? LoadBitmap(card.info.image) : nullptr;
+    // Material takes the app's color from its Start menu icon, also when the card shows a picture of the sender. Without
+    // one, from the icon the app registered for its notifications, if that is what the card shows.
+    UINT32 color = IsMaterial() && g_wic && !card.info.aumid.empty() ? ShellIcon(kShellAppIcon + card.info.aumid).color : kNoColor;
+    bool ask = IsMaterial() && color == kNoColor && card.info.imageIsIcon && card.info.image.rfind(kShellAppIcon, 0) != 0;
+    card.avatar = card.showAvatar ? LoadBitmap(card.info.image, ask ? &color : nullptr) : nullptr;
+    if (IsMaterial()) {
+        card.theme = CurrentTheme(color);
+    }
 }
 
 // Rows under the text, in card coordinates (left edge 0): the reply box, then the buttons side by side.
 D2D1_RECT_F InputRect(const Card& card) {
-    float top = kCardPadY + card.contentHeight + kRowGap;
-    return {kCardPadX, top, g_settings.width - 2 * kPad - kCardPadX, top + kFieldHeight};
+    float top = Look().padY + card.contentHeight + kRowGap;
+    return {Look().padX, top, g_settings.width - 2 * kPad - Look().padX, top + Look().fieldHeight};
 }
 
 D2D1_RECT_F ButtonRect(const Card& card, int index) {
-    float top = kCardPadY + card.contentHeight + kRowGap + (card.info.hasInput ? kFieldHeight + kRowGap : 0);
+    float top = Look().padY + card.contentHeight + kRowGap + (card.info.hasInput ? Look().fieldHeight + kRowGap : 0);
     int count = (int)card.info.buttons.size();
-    float width = (g_settings.width - 2 * kPad - 2 * kCardPadX - (count - 1) * kButtonGap) / count;
-    float left = kCardPadX + index * (width + kButtonGap);
-    return {left, top, left + width, top + kFieldHeight};
+    float width = (g_settings.width - 2 * kPad - 2 * Look().padX - (count - 1) * kButtonGap) / count;
+    float left = Look().padX + index * (width + kButtonGap);
+    return {left, top, left + width, top + Look().fieldHeight};
 }
 
 // A one-time code in a notification: 4-8 digits (groups like "123 456" or "123-456" are joined), only when the
@@ -3758,33 +4410,52 @@ bool CopyText(HWND hwnd, const std::wstring& text) {
     return ok;
 }
 
-// Notification cooldown, as on Android: an app's first notification sounds at full volume, the ones that follow it
-// within a minute at half, then a quarter, then not at all, until the app has been quiet for a minute. Every new card
-// counts (also those that come together and share one sound). Reminders, alarms and calls are never quieted.
+// Notification cooldown, inspired by Android's: an app's first notification sounds at full volume, the next one within
+// a minute at 30%, and then those less than 10 seconds apart not at all. Only notifications that may sound count
+// (MaySound), also when another card's sound was played. Reminders, alarms and calls are never quieted.
 struct Cooldown {
     std::wstring app;
-    ULONGLONG lastAt;
-    int count;
+    ULONGLONG lastAt;  // its last notification that counted
+    float volume;      // and what that one got: 1, kQuietVolume or 0
+    bool answered = false;  // its card was used since: the next one is at full volume again
 };
-std::vector<Cooldown> g_cooldowns;  // card thread
+std::vector<Cooldown> g_cooldowns;  // card thread; an app without one is at full volume
 constexpr ULONGLONG kCooldownMs = 60 * 1000;
-constexpr float kCooldownVolumes[] = {1.0f, 0.5f, 0.25f};  // then silent
+constexpr ULONGLONG kBurstMs = 10 * 1000;
+constexpr ULONGLONG kSoundGapMs = 1000;
+constexpr float kQuietVolume = 0.3f;
+
+// The volume of an app's next notification (0 silent).
+float NextVolume(Cooldown& app, ULONGLONG now) {
+    ULONGLONG since = now - app.lastAt;
+    if (since < kSoundGapMs) {
+        return 0;  // one sound a second at most, and this one doesn't count
+    }
+    app.volume = since >= kCooldownMs || app.answered ? 1 : since < kBurstMs && app.volume < 1 ? 0 : kQuietVolume;
+    app.lastAt = now;
+    app.answered = false;
+    return app.volume;
+}
 
 float CooldownVolume(const Card& card, ULONGLONG now) {
     if (!g_settings.soundCooldown || card.waitsForUser) {
         return 1;
     }
-    std::erase_if(g_cooldowns, [&](const Cooldown& c) { return now - c.lastAt > kCooldownMs; });
-    auto it = std::find_if(g_cooldowns.begin(), g_cooldowns.end(),
-                           [&](const Cooldown& c) { return _wcsicmp(c.app.c_str(), card.info.app.c_str()) == 0; });
-    if (it == g_cooldowns.end()) {
-        g_cooldowns.push_back({card.info.app, now, 0});
-        it = g_cooldowns.end() - 1;
+    std::erase_if(g_cooldowns, [&](const Cooldown& c) { return now - c.lastAt >= kCooldownMs; });
+    for (Cooldown& c : g_cooldowns) {
+        if (_wcsicmp(c.app.c_str(), card.info.app.c_str()) == 0) {
+            return NextVolume(c, now);
+        }
     }
-    int step = it->count++;
-    it->lastAt = now;
-    constexpr int steps = (int)(sizeof(kCooldownVolumes) / sizeof(kCooldownVolumes[0]));
-    return step < steps ? kCooldownVolumes[step] : 0.0f;
+    g_cooldowns.push_back({card.info.app, now, 1});
+    return 1;
+}
+
+// Opening a card, pressing its button or replying: the user is on it, so the app's next one is at full volume.
+void EndCooldown(const Card& card) {
+    for (Cooldown& c : g_cooldowns) {
+        c.answered |= _wcsicmp(c.app.c_str(), card.info.app.c_str()) == 0;
+    }
 }
 
 // The card a new one stacks onto: the newest card of the same app (of any app with "From any app") if it came within
@@ -3799,14 +4470,42 @@ Card* StackFront(const Card& card, ULONGLONG now) {
     for (auto it = g_cards.rbegin(); it != g_cards.rend(); ++it) {
         Card& c = *it;
         bool showing = !c.goneAt || (c.vanished && now - c.goneAt < kVanishedMs);
-        if (c.foldedAt || !showing || c.waitsForUser ||
+        // Cards that stay and cards that leave by themselves don't mix: the first would leave with the second.
+        if (c.foldedAt || !showing || c.waitsForUser || c.info.stays != card.info.stays ||
             (g_settings.stackMode == 1 && _wcsicmp(c.info.app.c_str(), card.info.app.c_str()) != 0)) {
             continue;
         }
         bool busy = c.info.inputFocused || c.muteOpen || c.mutedAt || c.copiedAt || !c.code.empty();
-        return now - c.shownAt <= g_settings.stackWindowMs && !busy ? &c : nullptr;
+        return (c.info.stays || now - c.shownAt <= g_settings.stackWindowMs) && !busy ? &c : nullptr;
     }
     return nullptr;
+}
+
+// Cards that went with their toast, for a moment longer than they can be seen: when an app replaces its toast slowly, the
+// new card still counts on from the old one.
+struct WentWithToast {
+    std::wstring app;
+    int burst;
+    ULONGLONG shownAt, goneAt;
+};
+std::vector<WentWithToast> g_wentWithToast;  // card thread
+
+// How many notifications in a row a new card follows when the card before it is gone already, 0 for none.
+int BurstBefore(const Card& card, ULONGLONG now) {
+    auto sameStack = [&](const std::wstring& app) { return g_settings.stackMode == 2 || _wcsicmp(app.c_str(), card.info.app.c_str()) == 0; };
+    std::erase_if(g_wentWithToast, [&](const WentWithToast& w) { return now - w.goneAt >= kVanishedMs; });
+    if (!g_settings.stackMode || card.waitsForUser ||
+        std::any_of(g_cards.begin(), g_cards.end(), [&](const Card& c) { return !c.goneAt && !c.waitsForUser && c.info.stays == card.info.stays && sameStack(c.info.app); })) {
+        return 0;
+    }
+    auto it = std::find_if(g_wentWithToast.rbegin(), g_wentWithToast.rend(),
+                           [&](const WentWithToast& w) { return sameStack(w.app) && now - w.shownAt <= g_settings.stackWindowMs; });
+    if (it == g_wentWithToast.rend()) {
+        return 0;
+    }
+    int burst = it->burst;
+    g_wentWithToast.erase(std::next(it).base());
+    return burst;
 }
 
 // A card for a toast, with the settings and the app's rule applied (not laid out yet).
@@ -3905,9 +4604,6 @@ void PairCards(const std::vector<ToastInfo>& snapshot, ULONGLONG now) {
         Card card = NewCard(info);
         card.shownAt = phone->shownAt;
         card.top = phone->top;
-        card.edgeFrom = phone->edgeFrom;
-        card.edgeTo = phone->edgeTo;
-        card.shiftAt = phone->shiftAt;
         card.burst = phone->burst;
         for (auto& c : g_cards) {
             if (c.foldedInto == phone->info.id) {
@@ -3918,10 +4614,17 @@ void PairCards(const std::vector<ToastInfo>& snapshot, ULONGLONG now) {
         HistoryOutcome(info.twin, L"replaced", info.serial);
         GotCard(info);
         LayoutCard(card);
+        TakeOver(card, *phone, now);
         ReleaseCard(*phone);
         *phone = std::move(card);
         Wh_Log(L"Duplicate: %s took over the Phone Link card", info.app.c_str());
     }
+}
+
+void SendCommand(const ToastInfo& info, Action action, int index = 0) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_commands.push_back({info, action, index, action == Action::Button ? info.inputValue : L""});
+    SetEvent(g_wakeEvent);
 }
 
 void ApplySnapshot() {
@@ -3947,7 +4650,7 @@ void ApplySnapshot() {
     std::erase_if(g_skipped, [&](const std::wstring& id) {
         return std::none_of(snapshot.begin(), snapshot.end(), [&](const ToastInfo& t) { return t.id == id; });
     });
-    std::vector<std::pair<const ToastInfo*, float>> sounds;  // new cards' toasts and their cooldown volume
+    std::vector<std::pair<const ToastInfo*, float>> sounds;  // new cards' toasts that may sound, their cooldown volume
     for (auto& info : snapshot) {
         bool have = std::any_of(g_cards.begin(), g_cards.end(), [&](const Card& c) { return c.info.id == info.id; });
         if (have || Skipped(info.id)) {
@@ -3984,15 +4687,23 @@ void ApplySnapshot() {
             front->foldedAt = now;
             front->foldedInto = card.info.id;
             Wh_Log(L"Stacked %s: %d in a row", card.info.app.c_str(), card.burst);
+        } else {
+            card.burst += BurstBefore(card, now);
         }
         LayoutCard(card);
         g_cards.push_back(card);
-        sounds.push_back({&info, CooldownVolume(card, now)});  // every new card counts, sounded or not
+        if (g_settings.soundMode == 0 && MaySound(info)) {
+            sounds.push_back({&info, CooldownVolume(card, now)});
+        }
     }
-    // One sound for cards that come together: the loudest the cooldown allows (a silent toast's turns to the next).
+    // One sound for cards that come together: the loudest the cooldown allows (one that fails turns to the next).
     std::stable_sort(sounds.begin(), sounds.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
     for (auto& [info, volume] : sounds) {
-        if (g_settings.soundMode != 0 || PlayCardSound(*info, g_settings.soundFile, volume) || volume <= 0) {
+        if (volume <= 0) {
+            Wh_Log(L"Card sound skipped (cooldown)");
+            break;
+        }
+        if (PlayCardSound(*info, g_settings.soundFile, g_settings.chime, volume)) {
             break;
         }
     }
@@ -4009,6 +4720,12 @@ void ApplySnapshot() {
             showing--;
         }
     }
+    // The worker would keep these for good: folded behind another card, over the limit, or without a card from the start.
+    for (auto& info : snapshot) {
+        if (info.stays && Skipped(info.id)) {
+            SendCommand(info, Action::Forget);
+        }
+    }
 }
 
 ID2D1SolidColorBrush* Brush(UINT32 rgb, float alpha) {
@@ -4018,9 +4735,17 @@ ID2D1SolidColorBrush* Brush(UINT32 rgb, float alpha) {
     return brush;
 }
 
+// Corners that stay round on a card that is narrowed more than flattened, or smaller than they are.
+D2D1_ROUNDED_RECT Rounded(D2D1_RECT_F rect, float radius) {
+    D2D1_MATRIX_3X2_F m;
+    g_target->GetTransform(&m);
+    float seen = std::min({radius * std::max(m._11, m._22), (rect.right - rect.left) / 2 * m._11, (rect.bottom - rect.top) / 2 * m._22});
+    return {rect, seen / m._11, seen / m._22};
+}
+
 void FillRounded(D2D1_RECT_F rect, float radius, UINT32 rgb, float alpha) {
     if (ID2D1SolidColorBrush* brush = Brush(rgb, alpha)) {
-        D2D1_ROUNDED_RECT rounded{rect, radius, radius};
+        D2D1_ROUNDED_RECT rounded = Rounded(rect, radius);
         g_target->FillRoundedRectangle(&rounded, brush);
         brush->Release();
     }
@@ -4029,7 +4754,7 @@ void FillRounded(D2D1_RECT_F rect, float radius, UINT32 rgb, float alpha) {
 void StrokeRounded(D2D1_RECT_F rect, float radius, UINT32 rgb, float alpha, float width) {
     if (ID2D1SolidColorBrush* brush = Brush(rgb, alpha)) {
         D2D1_RECT_F inner{rect.left + width / 2, rect.top + width / 2, rect.right - width / 2, rect.bottom - width / 2};
-        D2D1_ROUNDED_RECT rounded{inner, radius, radius};
+        D2D1_ROUNDED_RECT rounded = Rounded(inner, radius);
         g_target->DrawRoundedRectangle(&rounded, brush, width);
         brush->Release();
     }
@@ -4146,9 +4871,9 @@ cbuffer P : register(b0) {
     float2 org, step_;            // the window's place in that; blur direction in texture units
     float2 contentOrg, contentSize;
     float scale, lens, tint, bend;
-    float radius, sigma, light, count;
+    float sigma, light, count, unused;
     float4 color;                 // tint color
-    float4 shapes[144];           // each: center, half size | cos, sin, scale, hover | alpha, darker, clip top, bottom
+    float4 shapes[144];           // each: center, half size | scale, radius, hover, alpha | darker, clip top, bottom, behind
 };
 Texture2D screen : register(t0);
 Texture2D blurred : register(t1);
@@ -4216,25 +4941,22 @@ float4 Main(V v) : SV_Target {
     int n = (int)count;
     [loop] for (int s = 0; s < n; s++) {
         float4 a = shapes[s * 3], b = shapes[s * 3 + 1], c = shapes[s * 3 + 2];
-        if (c.w < 1e5) continue;  // folded edges cast none
+        if (c.w > 0) continue;  // folded edges cast none
         float2 q = p - a.xy - float2(0, 4 * scale);
-        q = float2(q.x * b.x + q.y * b.y, q.y * b.x - q.x * b.y);
         if (any(abs(q) > a.zw + 23 * scale)) continue;
-        float d = Sd(q, a.zw, radius * b.z);
-        o.a = max(o.a, 0.34 * c.x * exp(-max(d, 0) / (7 * scale)) * saturate(3.2 - d / (7 * scale)));
+        float at = p.y - 4 * scale, d = max(Sd(q, a.zw, b.y), max(c.y - at, at - c.z));  // of the part that shows
+        o.a = max(o.a, 0.34 * b.w * exp(-max(d, 0) / (7 * scale)) * saturate(3.2 - d / (7 * scale)));
     }
     [loop] for (int i = 0; i < n; i++) {
         float4 a = shapes[i * 3], b = shapes[i * 3 + 1], sh = shapes[i * 3 + 2];
         float2 q = p - a.xy;
-        q = float2(q.x * b.x + q.y * b.y, q.y * b.x - q.x * b.y);
         if (any(abs(q) > a.zw + 1)) continue;
-        float rad = radius * b.z, sc = scale * b.z;
+        float rad = b.y, sc = scale * b.x;
         float d = Sd(q, a.zw, rad);
-        float mask = saturate(0.5 - d) * sh.x * step(sh.z, p.y) * step(p.y, sh.w);
+        float mask = saturate(0.5 - d) * b.w * step(sh.y, p.y) * step(p.y, sh.z);
         if (mask <= 0) continue;
         float bezel = 16 * sc;
-        float2 g = Out(q, a.zw, max(rad, bezel));
-        float2 nrm = float2(g.x * b.x - g.y * b.y, g.x * b.y + g.y * b.x);
+        float2 nrm = Out(q, a.zw, max(rad, bezel));
         float t = saturate(-d / bezel), edge = 1 - t;  // t: 0 at the edge, 1 where the glass is flat
         // Lit from the top left, and on the far side; a thin bright line just inside the edge.
         float lit = pow(abs(dot(nrm, normalize(float2(0.55, 0.84)))), 2.5);
@@ -4244,11 +4966,11 @@ float4 Main(V v) : SV_Target {
         float4 c;
         if (lens > 0.5) {
             // A rounded glass edge: the closer to the rim, the further in the light comes from. Red bends less than blue.
-            float off = bend * b.z * (1 - sqrt(saturate(1 - edge * edge)));
+            float off = bend * b.x * (1 - sqrt(saturate(1 - edge * edge)));
             float3 clear = float3(Sharp(p - nrm * off * 0.9).r, Sharp(p - nrm * off).g, Sharp(p - nrm * off * 1.1).b);
             float3 x = lerp(clear, Soft(p - nrm * off), smoothstep(0, 0.75, t));
             x = max(lerp(Luma(x).xxx, x, lerp(1.12, 1.5, smoothstep(0, 0.8, t))), 0);
-            x = lerp(x, color.rgb, saturate(tint * lerp(0.45, 1, smoothstep(0, 0.7, t)) + sh.y));
+            x = lerp(x, color.rgb, saturate(tint * lerp(0.45, 1, smoothstep(0, 0.7, t)) + sh.x));
             // What is behind is held to where the text stays readable: dark enough for light text, light enough for dark.
             float3 l = Lin(x);
             float y = Luma(l), flat_ = smoothstep(0.1, 0.6, t);
@@ -4263,10 +4985,10 @@ float4 Main(V v) : SV_Target {
             float3 tone = lerp(1, saturate(Soft(p - nrm * bend) * 1.6 + 0.25), 0.45);  // the rim takes the colors behind
             c = float4(saturate(x + tone * rim), 1);
         } else {
-            float k = saturate(tint + sh.y);
+            float k = saturate(tint + sh.x);
             c = float4(color.rgb * k, k) * (1 - saturate(rim)) + saturate(rim);
         }
-        c = lerp(c, light > 0.5 ? float4(0, 0, 0, 1) : 1, 0.06 * b.w);                                // under the mouse
+        c = lerp(c, light > 0.5 ? float4(0, 0, 0, 1) : 1, 0.06 * b.z);                                // under the mouse
         if (light > 0.5) c = lerp(c, float4(0, 0, 0, 1), 0.16 * saturate(1.2 - abs(d + 0.4)));  // white on white needs an edge
         o = lerp(o, c, mask);
     }
@@ -4281,7 +5003,7 @@ struct GlassParams {
     float org[2], step[2];
     float contentOrg[2], contentSize[2];
     float scale, lens, tint, bend;
-    float radius, sigma, light, count;
+    float sigma, light, count, unused;
     float color[4];
     float shapes[kMaxShapes * 3][4];
 };
@@ -4290,8 +5012,8 @@ static_assert(sizeof(GlassParams) % 16 == 0);
 // A sheet of glass, in pixels of the card window's picture.
 struct GlassShape {
     float x, y, halfWidth, halfHeight;
-    float cos, sin, scale, hover;
-    float alpha, darker, clipTop, clipBottom;  // the clip is for the edges of folded cards, only seen outside the top one
+    float scale, radius, hover, alpha;
+    float darker, clipTop, clipBottom, behind;  // behind: an edge of a folded card, only seen outside the top one
 };
 constexpr float kNoClip = 1e6f;
 
@@ -4793,11 +5515,10 @@ DWORD Glass::LookAgainIn() const {
 RECT Glass::Bounds() const {
     float left = kNoClip, top = kNoClip, right = -kNoClip, bottom = -kNoClip, room = (kGlassMargin + 4) * Scale();
     for (auto& s : shapes) {
-        float reach = std::abs(s.sin) * std::max(s.halfWidth, s.halfHeight);  // tilted while it pops in
-        left = std::min(left, s.x - s.halfWidth - reach);
-        right = std::max(right, s.x + s.halfWidth + reach);
-        top = std::min(top, s.y - s.halfHeight - reach);
-        bottom = std::max(bottom, s.y + s.halfHeight + reach);
+        left = std::min(left, s.x - s.halfWidth);
+        right = std::max(right, s.x + s.halfWidth);
+        top = std::min(top, s.y - s.halfHeight);
+        bottom = std::max(bottom, s.y + s.halfHeight);
     }
     if (left > right) {
         return {};
@@ -4851,7 +5572,6 @@ void Glass::Draw() {
     // Windows' blur can't hold a bright background down, so it needs a heavier tint for the same readable text.
     p.tint = lens ? g_settings.tint : std::min(g_settings.tint + 0.26f, 0.95f);
     p.bend = g_settings.bend * scale;
-    p.radius = g_settings.radius * scale;
     p.light = Luminance(g_theme.ink) < 0.4f;
     UINT32 tone = g_settings.cardColor != kNoColor ? g_settings.cardColor : p.light > 0 ? 0xFAFAFC : 0x0E0E11;
     p.color[0] = ((tone >> 16) & 0xff) / 255.0f;
@@ -4865,10 +5585,8 @@ void Glass::Draw() {
         GlassShape s = shapes[i];
         s.x += contentAt.x;
         s.y += contentAt.y;
-        if (s.clipBottom < kNoClip) {
-            s.clipTop += contentAt.y;
-            s.clipBottom += contentAt.y;
-        }
+        s.clipTop += contentAt.y;
+        s.clipBottom += contentAt.y;
         memcpy(p.shapes[(i - skip) * 3], &s, sizeof(s));
     }
     RECT bounds = Bounds();
@@ -4936,19 +5654,15 @@ void Glass::PlaceBackdrops() {
             continue;
         }
         const GlassShape& s = shapes[i];
-        bool clipped = s.clipBottom < kNoClip;
         b.clipBox.Size({(float)(rect.right - rect.left), height});
-        b.clip.TopInset(clipped ? s.clipTop + contentAt.y : 0);
-        b.clip.BottomInset(clipped ? height - s.clipBottom - contentAt.y : 0);
+        b.clip.TopInset(std::max(s.clipTop + contentAt.y, 0.0f));
+        b.clip.BottomInset(std::max(height - s.clipBottom - contentAt.y, 0.0f));
         wf::Numerics::float2 size{s.halfWidth * 2, s.halfHeight * 2};
         b.sprite.Size(size);
         b.sprite.Offset({s.x + contentAt.x - s.halfWidth, s.y + contentAt.y - s.halfHeight, 0});
-        b.sprite.CenterPoint({s.halfWidth, s.halfHeight, 0});
-        b.sprite.RotationAngle(std::atan2(s.sin, s.cos));
         b.sprite.Opacity(std::clamp(s.alpha, 0.0f, 1.0f));
-        float radius = std::min({g_settings.radius * Scale() * s.scale, s.halfWidth, s.halfHeight});
         b.shape.Size(size);
-        b.shape.CornerRadius({radius, radius});
+        b.shape.CornerRadius({s.radius, s.radius});
     }
 }
 
@@ -5161,24 +5875,27 @@ bool ShowGlass(POINT at, SIZE size, const void* bits, LONG rowPixels, LONG rows)
 }
 
 // A sheet of glass where a card would be filled, with the transform the card is drawn with.
-void AddSheet(D2D1_RECT_F rect, float alpha, float darker, bool hovered, const D2D1_RECT_F* clip) {
+void AddSheet(D2D1_RECT_F rect, float alpha, float darker, bool hovered, const D2D1_RECT_F* clip, float radius = Radius()) {
     D2D1_MATRIX_3X2_F m;
     g_target->GetTransform(&m);
-    float grow = std::hypot(m._11, m._12), scale = Scale();
-    if (grow < 0.02f || alpha < 0.004f) {
+    float scale = Scale();
+    if (std::min(m._11, m._22) < 0.02f || alpha < 0.004f) {
         return;
     }
-    float x = (rect.left + rect.right) / 2, y = (rect.top + rect.bottom) / 2;
-    GlassShape sheet{(x * m._11 + y * m._21 + m._31) * scale, (x * m._12 + y * m._22 + m._32) * scale,
-                               (rect.right - rect.left) / 2 * grow * scale, (rect.bottom - rect.top) / 2 * grow * scale,
-                               m._11 / grow, m._12 / grow, grow, hovered ? 1.0f : 0.0f,
-                               std::min(alpha, 1.0f), darker, clip ? clip->top * scale : -kNoClip, clip ? clip->bottom * scale : kNoClip};
+    float halfWidth = (rect.right - rect.left) / 2 * m._11 * scale, halfHeight = (rect.bottom - rect.top) / 2 * m._22 * scale;
+    // Playful cards come from under the screen's edge, where the card window ends: over a taskbar there is no glass.
+    bool edge = !clip && Playful();
+    GlassShape sheet{((rect.left + rect.right) / 2 * m._11 + m._31) * scale, ((rect.top + rect.bottom) / 2 * m._22 + m._32) * scale,
+                     halfWidth, halfHeight, std::min(m._11, m._22),
+                     std::min({radius * scale * std::max(m._11, m._22), halfWidth, halfHeight}), hovered ? 1.0f : 0.0f, std::min(alpha, 1.0f),
+                     darker, clip ? (clip->top * m._22 + m._32) * scale : edge && g_settings.top ? 0 : -kNoClip,
+                     clip ? (clip->bottom * m._22 + m._32) * scale : edge && !g_settings.top ? (float)g_bitmapSize.cy : kNoClip, clip ? 1.0f : 0.0f};
     // The edges of folded cards go under all cards: while the others make room, a stack's edges can reach over the next.
     auto& shapes = g_glass->shapes;
     if (shapes.size() >= shapes.capacity()) {
         return;
     }
-    auto at = clip ? std::find_if(shapes.begin(), shapes.end(), [](const GlassShape& s) { return s.clipBottom >= kNoClip; }) : shapes.end();
+    auto at = clip ? std::find_if(shapes.begin(), shapes.end(), [](const GlassShape& s) { return !s.behind; }) : shapes.end();
     shapes.insert(at, sheet);
 }
 
@@ -5190,7 +5907,7 @@ bool InGlass() {
 // The part of the screen the cards can take, with room for their shadows.
 RECT GlassPlace() {
     float scale = Scale();
-    SIZE size{(LONG)(g_settings.width * scale + 0.5f), 0};
+    SIZE size{WindowWidth(), 0};
     POINT at = WindowPlace(size);
     RECT work = WorkArea();
     LONG room = (LONG)(kGlassMargin * scale);
@@ -5209,57 +5926,170 @@ void ClearRounded(D2D1_RECT_F rect, float radius) {
 }
 
 // Buttons and the reply box: on glass a little more of the text's color, else the theme's shades.
-void FillField(D2D1_RECT_F rect, bool over, float alpha) {
+void FillField(D2D1_RECT_F rect, bool over, float alpha, const Theme& theme) {
     if (InGlass()) {
-        FillRounded(rect, kFieldRadius, g_theme.ink, (over ? 0.24f : 0.14f) * alpha);
+        FillRounded(rect, Look().fieldRadius, g_theme.ink, (over ? 0.24f : 0.14f) * alpha);
     } else {
-        FillRounded(rect, kFieldRadius, over ? g_theme.fieldHover : g_theme.field, alpha);
+        FillRounded(rect, Look().fieldRadius, over ? theme.fieldHover : theme.field, alpha);
     }
+}
+
+// The buttons and the mute list's times. In Material the main one stands out.
+void FillButton(D2D1_RECT_F rect, bool main, bool over, float alpha, const Theme& theme) {
+    if (!IsMaterial()) {
+        FillField(rect, over, alpha, theme);
+    } else if (main) {
+        FillRounded(rect, Look().fieldRadius, over ? theme.fillHover : theme.fill, alpha);
+    } else {
+        FillRounded(rect, Look().fieldRadius, over ? theme.buttonHover : theme.button, alpha);
+    }
+}
+
+// Material's shadow: a small picture of a rounded square's, made once for a size of the cards. Its corners go around the
+// card, and its middle row and column are stretched between them. It ends where the next card starts (kPad): on that one
+// it would show, as there is no outline between them.
+void SoftShadow(D2D1_RECT_F rect, float alpha) {
+    constexpr float kDown = 2, kReach = kPad - kDown;
+    float scale = Scale(), round = (Radius() + kReach) * scale;  // in pixels, from the picture's edge
+    int corner = (int)std::ceil(round), side = 2 * corner + 1;
+    if (!g_shadow || g_shadowScale != scale) {
+        if (g_shadow) {
+            g_shadow->Release();
+            g_shadow = nullptr;
+        }
+        std::vector<UINT32> pixels((size_t)side * side);
+        for (int y = 0; y < side; y++) {
+            for (int x = 0; x < side; x++) {
+                float inX = std::max(round - std::min(x, side - 1 - x) - 0.5f, 0.0f);
+                float inY = std::max(round - std::min(y, side - 1 - y) - 0.5f, 0.0f);
+                float dark = (round - std::hypot(inX, inY)) / (kPad * scale);  // 0 outside to 1 under the card's edge
+                if (dark > 0 && dark < 1) {
+                    pixels[(size_t)y * side + x] = (UINT32)(0.3f * dark * dark * 255 + 0.5f) << 24;
+                }
+            }
+        }
+        D2D1_BITMAP_PROPERTIES props{{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, 96, 96};
+        if (FAILED(g_target->CreateBitmap({(UINT32)side, (UINT32)side}, pixels.data(), side * 4, &props, &g_shadow))) {
+            g_shadow = nullptr;
+            return;
+        }
+        g_shadowScale = scale;
+    }
+    float in = corner / scale, from[4]{0, (float)corner, corner + 1.0f, (float)side};
+    float x[4]{rect.left - kReach, rect.left - kReach + in, rect.right + kReach - in, rect.right + kReach};
+    float y[4]{rect.top - kReach + kDown, rect.top - kReach + kDown + in, rect.bottom + kReach + kDown - in,
+               rect.bottom + kReach + kDown};
+    // Without smoothed edges the parts meet exactly.
+    g_target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+    for (int i = 0; i < 9; i++) {
+        int column = i % 3, row = i / 3;
+        if (i != 4) {  // the middle is under the card
+            D2D1_RECT_F to{x[column], y[row], x[column + 1], y[row + 1]};
+            D2D1_RECT_F part{from[column], from[row], from[column + 1], from[row + 1]};
+            g_target->DrawBitmap(g_shadow, &to, alpha, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &part);
+        }
+    }
+    g_target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
 }
 
 // Covers a card's content with an empty card.
-void CoverCard(D2D1_RECT_F rect, float alpha) {
+void CoverCard(D2D1_RECT_F rect, float alpha, const Theme& theme) {
     if (InGlass()) {
-        ClearRounded(rect, g_settings.radius);
+        ClearRounded(rect, Radius());
     } else {
-        FillRounded(rect, g_settings.radius, g_theme.card, alpha);
+        FillRounded(rect, Radius(), theme.card, alpha);
     }
 }
 
+// Cuts what is drawn next to a rounded rectangle, until PopLayer.
+bool PushRounded(D2D1_RECT_F rect, float radius) {
+    ID2D1RoundedRectangleGeometry* shape = nullptr;
+    D2D1_ROUNDED_RECT rounded = Rounded(rect, radius);
+    if (FAILED(g_d2d->CreateRoundedRectangleGeometry(&rounded, &shape))) {
+        return false;
+    }
+    D2D1_LAYER_PARAMETERS layer = D2D1::LayerParameters(D2D1::InfiniteRect(), shape);
+    g_target->PushLayer(&layer, nullptr);
+    shape->Release();
+    return true;
+}
+
+// The part of a card that shows, from the screen edge's side (all of it, but while one replaces another).
+D2D1_RECT_F ShownPart(const Card& card, D2D1_RECT_F rect) {
+    if (card.shown >= 0) {
+        (g_settings.top ? rect.bottom : rect.top) = g_settings.top ? rect.top + card.shown : rect.bottom - card.shown;
+    }
+    return rect;
+}
+
 void DrawCard(Card& card, int index, float x, float alpha) {
-    const Theme& theme = g_theme;
+    const Theme& theme = IsMaterial() ? card.theme : g_theme;
     bool glass = InGlass();
     float cardWidth = g_settings.width - 2 * kPad;
     D2D1_RECT_F rect{x, card.top, x + cardWidth, card.top + card.height};
     bool live = !card.goneAt;
     bool hovered = live && !card.mutedAt && g_hover.card == index;
+    const StyleLook& look = Look();
+    bool tonal = IsMaterial();
+    // Quieter text: see-through ink, in Material a color of its own that is still readable.
+    UINT32 quiet = tonal ? theme.quiet : theme.ink;
+    auto dim = [&](float value) { return tonal ? alpha : value * alpha; };
+    // What moves is drawn as a surface first (rect is the part that shows), then the text on it, cut to that part.
+    D2D1_RECT_F whole = rect;
+    D2D1_MATRIX_3X2_F m;
+    g_target->GetTransform(&m);
+    card.drawn = {rect.left * m._11 + m._31, rect.top * m._22 + m._32, rect.right * m._11 + m._31, rect.bottom * m._22 + m._32};
+    rect = ShownPart(card, rect);
+    int layers = 0;
+    if (card.cover < 1) {
+        // Slides over the card it replaces, within that one's outline.
+        layers += PushRounded(rect, Radius());
+        if (g_settings.top) {
+            rect = {rect.left, rect.top - 2 * Radius(), rect.right, rect.top + (rect.bottom - rect.top) * card.cover};
+        } else {
+            rect = {rect.left, rect.bottom - (rect.bottom - rect.top) * card.cover, rect.right, rect.bottom + 2 * Radius()};
+        }
+    }
 
     // Soft shadow: a few widening, fading layers (box-shadow: 0 4px 14px rgba(0,0,0,.35)).
-    for (int layer = glass ? 0 : 4; layer >= 1; layer--) {
+    if (tonal) {
+        SoftShadow(rect, alpha);
+    }
+    for (int layer = glass || tonal ? 0 : 4; layer >= 1; layer--) {
         float grow = layer * 2.0f;
         FillRounded(D2D1_RECT_F{rect.left - grow, rect.top - grow + 4, rect.right + grow, rect.bottom + grow + 4},
-                    g_settings.radius + grow, 0x000000, 0.06f * g_settings.opacity * alpha);
+                    Radius() + grow, 0x000000, 0.06f * g_settings.opacity * alpha);
     }
     if (glass) {
         AddSheet(rect, alpha, 0, hovered && g_hover.part == Part::Body, nullptr);
         if (live) {
-            ClearRounded(rect, g_settings.radius);
+            ClearRounded(rect, Radius());
         }
     } else {
-        FillRounded(rect, g_settings.radius, hovered && g_hover.part == Part::Body ? theme.cardHover : theme.card,
+        FillRounded(rect, Radius(), hovered && g_hover.part == Part::Body ? theme.cardHover : theme.card,
                     g_settings.opacity * alpha);
     }
     if (card.info.priority) {
         // Reminders, alarms and calls: accent outline and a bar along the left edge.
-        StrokeRounded(rect, g_settings.radius, g_settings.priorityColor, alpha, 1.5f);
-        FillRounded(D2D1_RECT_F{rect.left + 4, rect.top + g_settings.radius, rect.left + 7, rect.bottom - g_settings.radius}, 1.5f,
+        StrokeRounded(rect, Radius(), g_settings.priorityColor, alpha, 1.5f);
+        // In Material a bit further in, where it can be longer without coming near the rounder corners.
+        float in = tonal ? 6 : 4, ends = tonal ? 20 : Radius();
+        FillRounded(D2D1_RECT_F{rect.left + in, rect.top + ends, rect.left + in + 3, rect.bottom - ends}, 1.5f,
                     g_settings.priorityColor, alpha);
-    } else if (!glass) {
-        StrokeRounded(rect, g_settings.radius, theme.border, theme.borderAlpha * alpha, 1);
+    } else if (!glass && !tonal) {
+        StrokeRounded(rect, Radius(), theme.border, theme.borderAlpha * alpha, 1);
     }
+    // The text isn't cut by the edge that slides over the replaced card: it comes in whole, in its place.
+    if (card.shown >= 0) {
+        if (!layers) {
+            layers += PushRounded(rect, Radius());
+        }
+        rect = whole;
+    }
+    alpha *= card.ink;
 
     // Avatar: the toast's image cropped to the avatar shape (object-fit: cover), otherwise the app's first letter.
-    float cx = rect.left + kCardPadX + kAvatar / 2, cy = rect.top + kCardPadY + card.contentHeight / 2;
+    float cx = rect.left + look.padX + kAvatar / 2, cy = rect.top + look.padY + card.contentHeight / 2;
     auto fillAvatar = [&](ID2D1Brush* brush) {
         if (g_settings.avatarShape == AvatarShape::Circle) {
             D2D1_ELLIPSE circle{{cx, cy}, kAvatar / 2, kAvatar / 2};
@@ -5293,7 +6123,9 @@ void DrawCard(Card& card, int index, float x, float alpha) {
         fillAvatar(avatarBrush);
         avatarBrush->Release();
     } else if (card.showAvatar) {
-        if (ID2D1SolidColorBrush* fill = Brush(card.info.priority ? g_settings.priorityColor : 0x808080, 0.3f * alpha)) {
+        bool shaded = tonal && !card.info.priority;
+        if (ID2D1SolidColorBrush* fill = Brush(card.info.priority ? g_settings.priorityColor : shaded ? theme.mark : 0x808080,
+                                               shaded ? alpha : 0.3f * alpha)) {
             fillAvatar(fill);
             fill->Release();
         }
@@ -5305,26 +6137,30 @@ void DrawCard(Card& card, int index, float x, float alpha) {
         }
     }
 
-    float textLeft = rect.left + kCardPadX + AvatarSpace(card);
+    float textLeft = rect.left + look.padX + AvatarSpace(card);
     DWRITE_TEXT_METRICS metrics{};
-    float textHeight = card.text && SUCCEEDED(card.text->GetMetrics(&metrics)) ? std::min(metrics.height, g_settings.maxLines * kLine) : 0;
-    float textTop = rect.top + kCardPadY + (card.contentHeight - kLine - textHeight) / 2;
+    float textHeight = card.text && SUCCEEDED(card.text->GetMetrics(&metrics)) ? std::min(metrics.height, g_settings.maxLines * Look().line) : 0;
+    float textTop = rect.top + look.padY + (card.contentHeight - Look().line - textHeight) / 2;
     if (ID2D1SolidColorBrush* ink = Brush(theme.ink, alpha)) {
         if (card.title) {
             g_target->DrawTextLayout(D2D1_POINT_2F{textLeft, textTop}, card.title, ink, D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
         ink->Release();
     }
-    // A stack's count: small, dim text in the top right corner, on the sender's line (like a chat app's time). The
-    // close button takes its place on hover.
-    if (card.badgeWidth && !hovered) {
-        D2D1_RECT_F box{rect.right - kCardPadX - card.badgeWidth - kBadgeGap, textTop, rect.right - kCardPadX,
-                        textTop + kLine};
-        DrawString(L"+" + std::to_wstring(card.burst - 1), g_badgeFormat, box, theme.ink, 0.55f * alpha);
+    // A stack's count: small, dim text in the top right corner, on the sender's line (like a chat app's time).
+    if (card.badgeWidth) {
+        D2D1_RECT_F box{rect.right - look.padX - card.badgeWidth - (tonal ? 0 : kBadgeGap), textTop, rect.right - look.padX,
+                        textTop + look.line};
+        if (tonal) {
+            box.top += (look.line - kPillHeight) / 2;
+            box.bottom = box.top + kPillHeight;
+            FillRounded(box, kPillHeight / 2, theme.mark, alpha);
+        }
+        DrawString(CountText(card), g_badgeFormat, box, theme.ink, dim(0.55f));
     }
-    if (ID2D1SolidColorBrush* ink = Brush(theme.ink, (glass ? 0.86f : 0.8f) * alpha)) {
+    if (ID2D1SolidColorBrush* ink = Brush(quiet, dim(glass ? 0.86f : 0.8f))) {
         if (card.text) {
-            g_target->DrawTextLayout(D2D1_POINT_2F{textLeft, textTop + kLine}, card.text, ink, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            g_target->DrawTextLayout(D2D1_POINT_2F{textLeft, textTop + Look().line}, card.text, ink, D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
         ink->Release();
     }
@@ -5333,27 +6169,27 @@ void DrawCard(Card& card, int index, float x, float alpha) {
     if (card.info.hasInput) {
         D2D1_RECT_F box = Offset(InputRect(card), rect.left, rect.top);
         bool over = hovered && g_hover.part == Part::Input;
-        FillField(box, over || card.info.inputFocused, alpha);
+        FillField(box, over || card.info.inputFocused, alpha, theme);
         if (card.info.inputFocused) {
-            StrokeRounded(box, kFieldRadius, card.info.priority ? g_settings.priorityColor : 0x0866ff, alpha, 1.5f);
+            StrokeRounded(box, Look().fieldRadius, card.info.priority ? g_settings.priorityColor : theme.focus, alpha, 1.5f);
         }
-        D2D1_RECT_F textBox{box.left + 10, box.top, box.right - 10, box.bottom};
+        D2D1_RECT_F textBox{box.left + look.fieldPad, box.top, box.right - look.fieldPad, box.bottom};
         bool empty = card.info.inputValue.empty();
-        DrawString(empty ? card.info.placeholder : card.info.inputValue, g_fieldFormat, textBox, theme.ink,
-                   (empty ? 0.5f : 1.0f) * alpha);
+        DrawString(empty ? card.info.placeholder : card.info.inputValue, g_fieldFormat, textBox, empty ? quiet : theme.ink,
+                   empty ? dim(0.5f) : alpha);
         if (card.info.inputFocused) {
             float caretX = textBox.left;
             IDWriteTextLayout* layout = nullptr;
             if (!empty && SUCCEEDED(g_dwrite->CreateTextLayout(card.info.inputValue.c_str(),
                                                               (UINT32)card.info.inputValue.size(), g_fieldFormat,
-                                                              10000, kFieldHeight, &layout))) {
+                                                              10000, Look().fieldHeight, &layout))) {
                 DWRITE_TEXT_METRICS m{};
                 layout->GetMetrics(&m);
                 caretX = std::min(textBox.left + m.widthIncludingTrailingWhitespace + 1, textBox.right);
                 layout->Release();
             }
             if (ID2D1SolidColorBrush* ink = Brush(theme.ink, alpha)) {
-                g_target->DrawLine({caretX, box.top + 7}, {caretX, box.bottom - 7}, ink, 1);
+                g_target->DrawLine({caretX, box.top + look.fieldHeight / 4}, {caretX, box.bottom - look.fieldHeight / 4}, ink, 1);
                 ink->Release();
             }
         }
@@ -5372,8 +6208,12 @@ void DrawCard(Card& card, int index, float x, float alpha) {
             D2D1_POINT_2F center{(button.left + button.right) / 2, (button.top + button.bottom) / 2};
             g_target->SetTransform(D2D1::Matrix3x2F::Scale(s, s, center) * before);
         }
-        FillField(button, over, alpha);
-        DrawString(card.info.buttons[i], g_buttonFormat, button, theme.ink, alpha);
+        FillButton(button, i == 0, over, alpha, theme);
+        if (tonal) {
+            button.left += 8;  // a long label stays out of the round ends
+            button.right -= 8;
+        }
+        DrawString(card.info.buttons[i], g_buttonFormat, button, tonal && i == 0 ? theme.fillInk : theme.ink, alpha);
         if (bounce) {
             g_target->SetTransform(before);
         }
@@ -5381,122 +6221,177 @@ void DrawCard(Card& card, int index, float x, float alpha) {
 
     // Just muted: a moon in the avatar's place and until when, over the card's content.
     if (card.mutedAt) {
-        CoverCard(rect, alpha);
-        float cx = rect.left + kCardPadX + kAvatar / 2, cy = rect.top + card.height / 2;
+        CoverCard(rect, alpha, theme);
+        float cx = rect.left + look.padX + kAvatar / 2, cy = rect.top + card.height / 2;
         FillRounded({cx - kAvatar / 2, cy - kAvatar / 2, cx + kAvatar / 2, cy + kAvatar / 2}, kAvatar / 2,
-                    glass ? theme.ink : theme.field, glass ? 0.14f * alpha : alpha);
+                    glass ? theme.ink : tonal ? theme.button : theme.field, glass ? 0.14f * alpha : alpha);
         if (g_bigIconFormat) {
             DrawString(L"\xE708", g_bigIconFormat, {cx - kAvatar / 2, cy - kAvatar / 2, cx + kAvatar / 2, cy + kAvatar / 2},
                        theme.ink, alpha);
         }
-        float textLeft = rect.left + kCardPadX + kAvatar + kGap;
-        DrawString(card.mutedNote, g_fieldFormat, {textLeft, rect.top, rect.right - kCardPadX, rect.bottom}, theme.ink,
+        float textLeft = rect.left + look.padX + kAvatar + kGap;
+        DrawString(card.mutedNote, g_fieldFormat, {textLeft, rect.top, rect.right - look.padX, rect.bottom}, theme.ink,
                    alpha);
     }
 
     // The open mute list covers the card's content.
     if (hovered && card.muteOpen) {
-        CoverCard(rect, alpha);
+        CoverCard(rect, alpha, theme);
         DrawString(PolishUI() ? L"Wycisz na" : L"Mute for", g_fieldFormat,
-                   {rect.left + kMuteLabelLeft, rect.top, rect.left + kMuteLabelLeft + kMuteLabelWidth, rect.bottom},
-                   theme.ink, alpha);
+                   Offset(MuteLabelRect(card, cardWidth), rect.left, rect.top), theme.ink, alpha);
         for (int i = 0; i < kMuteTimeCount; i++) {
             D2D1_RECT_F chip = Offset(MuteChoiceRect(card, i, cardWidth), rect.left, rect.top);
             bool over = g_hover.part == Part::MuteChoice && g_hover.index == i;
-            FillField(chip, over, alpha);
+            FillButton(chip, false, over, alpha, theme);
             DrawString(kMuteTimes[i].label, g_buttonFormat, chip, theme.ink, alpha);
         }
     }
 
-    // Close button on hover, top right.
-    if (hovered) {
-        float bx = rect.right - 14, by = rect.top + 14;
-        if (g_hover.part == Part::Close) {
-            if (ID2D1SolidColorBrush* fill = Brush(0x808080, 0.3f)) {
-                D2D1_ELLIPSE closeCircle{{bx, by}, 10, 10};
-                g_target->FillEllipse(&closeCircle, fill);
-                fill->Release();
-            }
-        }
-        if (ID2D1SolidColorBrush* ink = Brush(theme.ink, 0.8f)) {
-            g_target->DrawLine({bx - 4, by - 4}, {bx + 4, by + 4}, ink, 1.4f);
-            g_target->DrawLine({bx + 4, by - 4}, {bx - 4, by + 4}, ink, 1.4f);
-            ink->Release();
-        }
-        // Mute button on hover, top left: a moon (the Do not disturb icon), opens the list of times.
-        float mx = rect.left + 14, my = rect.top + 14;
-        D2D1_ELLIPSE muteCircle{{mx, my}, 10, 10};
-        if (ID2D1SolidColorBrush* fill = Brush(g_hover.part == Part::Mute ? 0x808080 : theme.card,
-                                               g_hover.part == Part::Mute ? 0.3f : 0.85f)) {
-            g_target->FillEllipse(&muteCircle, fill);
-            fill->Release();
-        }
-        if (g_iconFormat) {
-            DrawString(L"\xE708", g_iconFormat, {mx - 10, my - 10, mx + 10, my + 10}, theme.ink, 0.8f);
+    if (card.dim > 0) {
+        FillRounded(ShownPart(card, whole), 0, 0x000000, card.dim);
+    }
+    while (layers--) {
+        g_target->PopLayer();
+    }
+}
+
+// Whether the other cards make room for this one. They close up behind a Material card while it is still on its way out,
+// late enough not to catch up with it.
+bool TakesRoom(const Card& card, ULONGLONG now, bool playful) {
+    return !card.foldedAt && !(card.goneAt && playful && IsMaterial() && now - card.goneAt >= 0.4f * OutMs(card));
+}
+
+// How a glass card is drawn on its way: 0 is where it comes from, 1 its place.
+D2D1::Matrix3x2F GlassPose(const Card& card, float p, float heightDip) {
+    float cardWidth = g_settings.width - 2 * kPad;
+    float side = g_settings.top ? card.top : card.top + card.height, away, wide, high;
+    if (g_settings.center) {
+        // Drops from beyond the screen's edge, small, and grows evenly on the way.
+        wide = high = 1 - (1 - kDropSize) * (1 - p);
+        away = (g_settings.top ? side : heightDip - side) + card.height * kDropSize;
+    } else {
+        // Grows out of a sliver at the screen's corner. The height is ahead of the width, which narrows the content.
+        wide = 1 - (1 - kSliverWidth) * (1 - p);
+        high = 1 - (1 - kSliverHeight / card.height) * (1 - p) * (1 - p);
+        away = kPad * 0.75f;
+        if (p > 1) {
+            wide = 1 + (wide - 1) * std::min(1.0f, 390 / cardWidth);  // wide cards would swing out of the window
         }
     }
+    away *= (1 - p) * (g_settings.top ? -1 : 1);
+    D2D1_POINT_2F origin{g_settings.center ? kPad + cardWidth / 2 : g_settings.left ? kPad : kPad + cardWidth, side};
+    return D2D1::Matrix3x2F::Scale(wide, high, origin) * D2D1::Matrix3x2F::Translation(0, away);
 }
 
 // Behind a stack's top card: the edges of the cards folded under it, on the side away from the screen edge, each a bit
 // narrower and darker, and a card that was just folded sinking into them. The edges that already showed behind the
-// replaced card stay; a new one fades in with the card. Returns whether this is still animating.
-bool DrawStackBehind(const Card& front, ULONGLONG now, bool playful) {
+// replaced card stay; a new one fades in with the card. Material has no edges: the folded card stays under the new one,
+// with its height, until that has covered it. Returns whether this is still animating.
+bool DrawStackBehind(const Card& front, ULONGLONG now, bool playful, float heightDip) {
     int depth = StackDepth(front);
-    if (!depth) {
-        return false;
-    }
     const Theme& theme = g_theme;
     float cardWidth = g_settings.width - 2 * kPad;
-    float out = front.goneAt ? 1 - Progress(now - front.goneAt, OutMs()) : 1.0f;
-    float inT = Progress(now - front.shownAt, playful ? g_settings.popInMs : g_settings.inMs);
+    float outT = front.goneAt ? Progress(now - front.goneAt, OutMs(front)) : 0, out = 1 - outT;
+    auto pose = D2D1::Matrix3x2F::Identity();
+    if (playful && !IsMaterial() && front.goneAt) {
+        // They leave with the card, as it does from its place.
+        out = 1 - outT * outT;
+        pose = GlassPose(front, out, heightDip);
+    }
+    float inT = Progress(now - front.shownAt, playful ? AtSpeed(kSinkMs) : g_settings.inMs);
     float in = EaseOut(inT);
+    if (playful && !IsMaterial() && front.whole && !front.goneAt) {
+        Sprung grow{{0, 0}, cardWidth, front.shownAt};  // as the card, see DrawMoving
+        float p = grow.Moving(kGlassSpring, now) ? grow.Now(kGlassSpring, now).at / cardWidth : 1;
+        pose = GlassPose(front, p, heightDip);
+        out = std::clamp(p / 0.35f, 0.0f, 1.0f);
+        in = 1;
+    }
     int before = std::min(front.burst - 2, kMaxPeeks);
-    bool animating = inT < 1;
-    float tall = std::min(front.height, 2 * g_settings.radius + 2 * kMaxPeeks * kPeek);
+    bool animating = depth && inT < 1;
+    float tall = std::min(front.height, 2 * Radius() + 2 * kMaxPeeks * kPeek);
     // Only the strip outside the top card: with see-through cards the edges mustn't show through it.
-    float frontEdge = g_settings.top ? front.top + front.height : front.top;
+    // When the top card has another height than the one it replaced, they follow on its spring.
+    float height = playful ? At(front.tall, now).at : front.height;
+    float frontEdge = g_settings.top ? front.top + height : front.top + front.height - height;
     float stripEnd = frontEdge + (depth * kPeek + 4) * (g_settings.top ? 1 : -1);
     D2D1_RECT_F strip{0, std::min(frontEdge, stripEnd) - (g_settings.top ? 0.5f : 0.0f), g_settings.width,
                       std::max(frontEdge, stripEnd) + (g_settings.top ? 0.0f : 0.5f)};
+    SetPose(pose);
     g_target->PushAxisAlignedClip(&strip, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     for (int k = depth; k >= 1; k--) {
         float alpha = out * (k > before ? in : 1.0f);
         float inset = k * kPeekInset;
-        float outer = g_settings.top ? front.top + front.height + k * kPeek : front.top - k * kPeek;
+        float outer = frontEdge + k * kPeek * (g_settings.top ? 1 : -1);
         D2D1_RECT_F rect{kPad + inset, g_settings.top ? outer - tall : outer, kPad + cardWidth - inset,
                          g_settings.top ? outer : outer + tall};
         if (InGlass()) {
             AddSheet(rect, alpha, 0.12f * k, false, &strip);
             continue;
         }
-        FillRounded(Offset(rect, 0, 2), g_settings.radius, 0x000000, 0.12f * g_settings.opacity * alpha);
-        FillRounded(rect, g_settings.radius, Mix(theme.card, theme.fieldHover, 0.45f * k), g_settings.opacity * alpha);
-        StrokeRounded(rect, g_settings.radius, theme.border, theme.borderAlpha * alpha, 1);
+        FillRounded(Offset(rect, 0, 2), Radius(), 0x000000, 0.12f * g_settings.opacity * alpha);
+        FillRounded(rect, Radius(), Mix(theme.card, theme.fieldHover, 0.45f * k), g_settings.opacity * alpha);
+        StrokeRounded(rect, Radius(), theme.border, theme.borderAlpha * alpha, 1);
     }
     g_target->PopAxisAlignedClip();
+    SetPose();
     for (size_t j = 0; j < g_cards.size(); j++) {
         Card& folded = g_cards[j];
         // Cards that came and folded in the same pass were never seen: they don't sink in.
         if (!folded.foldedAt || folded.foldedInto != front.info.id || folded.foldedAt == folded.shownAt) {
             continue;
         }
-        float t = EaseOut(Progress(now - folded.foldedAt, OutMs()));
+        float t = Progress(now - folded.foldedAt, OutMs(folded));
         animating |= t < 1;
+        if (playful && IsMaterial()) {
+            folded.top = g_settings.top ? front.top : front.top + front.height - folded.height;
+            folded.shown = front.shown;
+            folded.cover = 1;  // also when it had only begun to cover one itself
+            folded.ink = Ink(folded, folded.foldedAt) * (1 - Progress(now - folded.foldedAt, AtSpeed(kOldTextMs)));
+            folded.dim = 0.2f * t;
+            DrawCard(folded, (int)j, kPad, 1 - outT * outT);
+            continue;
+        }
+        if (!SystemAnimates()) {
+            folded.top = g_settings.top ? front.top : front.top + front.height - folded.height;
+            DrawCard(folded, (int)j, kPad, (1 - t) * out);
+            continue;
+        }
+        float gone = t;
+        if (playful) {
+            // Its text goes before the new card's comes. The card itself stays until that is nearly in its place, and
+            // keeps to the edges behind it.
+            folded.shown = height;
+            folded.ink = 1 - Progress(now - folded.foldedAt, AtSpeed(kNewTextMs));
+        }
+        t = EaseOut(t);
         // Lined up with the top card on the screen edge's side, it shrinks to the first edge's width and sinks into it.
         folded.top = g_settings.top ? front.top : front.top + front.height - folded.height;
         float s = 1 - t * 2 * kPeekInset / cardWidth;
-        D2D1_POINT_2F origin{kPad + cardWidth / 2, g_settings.top ? folded.top + folded.height : folded.top};
+        D2D1_POINT_2F origin{kPad + cardWidth / 2, playful ? frontEdge : g_settings.top ? folded.top + folded.height : folded.top};
         float sink = t * kPeek * (g_settings.top ? 1 : -1);
-        g_target->SetTransform(D2D1::Matrix3x2F::Scale(s, s, origin) * D2D1::Matrix3x2F::Translation(0, sink));
-        DrawCard(folded, (int)j, kPad, (1 - t) * out);
-        g_target->SetTransform(D2D1::Matrix3x2F::Identity());
+        SetPose(D2D1::Matrix3x2F::Scale(s, s, origin) * D2D1::Matrix3x2F::Translation(0, sink) * pose);
+        DrawCard(folded, (int)j, kPad, (1 - (playful ? gone * gone : t)) * out);
+        SetPose();
     }
     return animating;
 }
 
+// The close and mute buttons beside the card under the mouse. Places are in the window.
+constexpr DWORD kBesideInMs = 160, kBesideOutMs = 110;
+
+struct BesideButtons {
+    std::wstring card;  // its toast's id
+    bool shown = false;
+    ULONGLONG since = 0;  // when they came or went
+    D2D1_POINT_2F close{}, mute{};
+    D2D1_RECT_F way{};  // takes the mouse for the card while they show
+};
+BesideButtons g_beside;
+
 // In glass, the card window itself shows nothing (ShowGlass does); it only has to be there for the mouse. Windows sends
 // clicks to a layered window where its picture isn't fully transparent, so the cards are drawn in a black nobody can see.
-HDC DrawHitShape(SIZE size, float scale) {
+HDC DrawHitShape(SIZE size) {
     if (!g_hitDC) {
         g_hitDC = CreateCompatibleDC(nullptr);
     }
@@ -5520,18 +6415,251 @@ HDC DrawHitShape(SIZE size, float scale) {
     RECT all{0, 0, size.cx, size.cy};
     g_target->BindDC(g_hitDC, &all);
     g_target->SetDpi(96, 96);  // the sheets are in pixels
+    g_target->SetTransform(D2D1::Matrix3x2F::Identity());
     g_target->BeginDraw();
     D2D1_COLOR_F transparent{0, 0, 0, 0};
     g_target->Clear(&transparent);
     for (auto& s : g_glass->shapes) {
-        if (s.clipBottom >= kNoClip && s.alpha > 0.05f) {  // where the cards are now, also while they come in
-            g_target->SetTransform(D2D1::Matrix3x2F(s.cos, s.sin, -s.sin, s.cos, s.x, s.y));
-            FillRounded({-s.halfWidth, -s.halfHeight, s.halfWidth, s.halfHeight}, g_settings.radius * scale * s.scale, 0, 2 / 255.0f);
+        if (!s.behind && s.alpha > 0.05f) {  // where the cards are now, also while they come in
+            FillRounded({s.x - s.halfWidth, s.y - s.halfHeight, s.x + s.halfWidth, s.y + s.halfHeight}, s.radius, 0, 2 / 255.0f);
         }
     }
-    g_target->SetTransform(D2D1::Matrix3x2F::Identity());
+    float scale = Scale();
+    const D2D1_RECT_F& way = g_beside.way;
+    FillRounded({way.left * scale, way.top * scale, way.right * scale, way.bottom * scale}, 0, 0, 2 / 255.0f);
     g_target->EndDraw();
     return g_hitDC;
+}
+
+// Draws a card on its way in or out, or at rest. Returns whether it is still coming in.
+bool DrawMoving(Card& card, int index, ULONGLONG now, bool playful, float heightDip) {
+    float cardWidth = g_settings.width - 2 * kPad;
+    ULONGLONG until = card.goneAt ? card.goneAt : now;
+    if (!playful && g_settings.inMs && !SystemAnimates()) {
+        // Windows' animation effects are off: only a fade.
+        float in = Progress(until - card.shownAt, g_settings.inMs);
+        DrawCard(card, index, kPad, card.goneAt ? in * (1 - Progress(now - card.goneAt, g_settings.outMs)) : in);
+        return in < 1;
+    }
+    if (!playful) {
+        float in = EaseOut(Progress(now - card.shownAt, g_settings.inMs));
+        float alpha = card.goneAt ? 1 - Progress(now - card.goneAt, g_settings.outMs) : 1.0f;
+        bool moving = in < 1;
+        if (g_settings.center) {
+            // Middle of the screen: slide in from the top or bottom edge instead of the side.
+            float drop = (1 - in) * (g_settings.top ? card.top + card.height : heightDip - card.top);
+            SetPose(D2D1::Matrix3x2F::Translation(0, g_settings.top ? -drop : drop));
+            DrawCard(card, index, kPad, alpha);
+            SetPose();
+            return moving;
+        }
+        float slide = (1 - in) * cardWidth * 1.1f;
+        DrawCard(card, index, kPad + (g_settings.left ? -slide : slide), alpha);
+        return moving;
+    }
+    if (IsMaterial()) {
+        // Its place and height come from Render. On the way out it fades as one piece.
+        float out = card.goneAt ? Progress(now - card.goneAt, OutMs(card)) : 0;
+        card.ink = Ink(card, until);
+        DrawCard(card, index, kPad, 1 - out * out);
+        return card.ink < 1 || card.cover < 1;
+    }
+    // Glass: 0 is where the card comes from, 1 its place. In pixels of its width, so that it ends when nobody can see it move.
+    Sprung grow{{0, 0}, cardWidth, card.shownAt};
+    bool moving = grow.Moving(kGlassSpring, until);
+    Motion at = moving ? grow.Now(kGlassSpring, until) : Motion{cardWidth, 0};
+    float p = at.at / cardWidth, alpha = std::clamp(p / 0.35f, 0.0f, 1.0f);
+    if (card.goneAt) {
+        // On from where it is and as fast as it moves, then ever faster back.
+        float ms = (float)OutMs(card), t = Progress(now - card.goneAt, (DWORD)ms);
+        p = p * (1 - t * t) + at.speed / cardWidth * ms / 1000 * t * (1 - t) * (1 - t);
+        alpha *= 1 - t * t;
+        moving = false;
+    }
+    SetPose(GlassPose(card, p, heightDip));
+    DrawCard(card, index, kPad, alpha);
+    SetPose();
+    return moving;
+}
+
+// The card a new one was just stacked onto, if it was seen.
+const Card* Replaced(const Card& card) {
+    auto old = std::find_if(g_cards.begin(), g_cards.end(), [&](const Card& c) { return c.placed && c.foldedInto == card.info.id; });
+    return old == g_cards.end() ? nullptr : &*old;
+}
+
+// Material: a card comes out from under the screen's edge, or over the card it replaces, and leaves under the edge. One
+// further in leaves under its neighbor.
+void PlaceMaterial(size_t i, ULONGLONG now, float margin) {
+    Card& card = g_cards[i];
+    if (card.placed && (!card.goneAt || card.leaveMs)) {
+        return;
+    }
+    if (!card.placed) {
+        if (const Card* old = Replaced(card)) {
+            card.covers = true;
+            TakeOver(card, *old, now);
+            return;
+        }
+    }
+    float line = -margin;
+    if (card.goneAt) {
+        for (size_t j = i + 1; j < g_cards.size(); j++) {
+            const Card& next = g_cards[j];
+            if (TakesRoom(next, now, true)) {
+                line = next.place.target + (g_settings.top ? next.height : 0);
+                break;
+            }
+        }
+    }
+    float hidden = line - (g_settings.top ? card.height : 0);
+    if (!card.goneAt) {
+        card.place.Set(hidden);
+        card.tall.Set(card.height);
+        return;
+    }
+    Motion place = PlaceAt(card, card.goneAt);
+    card.leaveMs = std::max((float)OutMs(card), 1.0f);
+    card.place = {place, hidden, card.goneAt};
+}
+
+// A round button at the end of the stack closes all cards, when some of them would stay (g_keepMissed). A single card has
+// its own close button. Reminders, alarms and calls wait to be handled one by one.
+constexpr DWORD kClearAfterMs = 180, kClearInMs = 200, kClearOutMs = 130;
+
+struct ClearButton {
+    bool shown = false;
+    ULONGLONG since = 0;  // when it came (a moment after the cards) or went, 0 before the first time
+    Sprung place;         // the distance of its near side from the corner's edge
+    D2D1_POINT_2F at{};   // its middle in the window
+};
+ClearButton g_clearButton;
+
+bool Clearable(const Card& card) {
+    return !card.goneAt && !card.waitsForUser;
+}
+
+void ClearAll() {
+    ULONGLONG now = NowMs();
+    for (auto& card : g_cards) {
+        if (Clearable(card)) {
+            SendCommand(card.info, Action::Dismiss);
+            card.info.inputFocused = false;
+            card.goneAt = now;
+            g_skipped.push_back(card.info.id);
+        }
+    }
+}
+
+// Where the button is and how much of it shows, for cards that take up to end. Returns whether it still moves.
+bool PlaceClearButton(float end, ULONGLONG now, bool playful, float& shows) {
+    ClearButton& b = g_clearButton;
+    bool wanted = std::count_if(g_cards.begin(), g_cards.end(), Clearable) > 1 &&
+                  std::any_of(g_cards.begin(), g_cards.end(), [](const Card& c) { return Clearable(c) && c.info.stays; });
+    if (wanted != b.shown) {
+        b.shown = wanted;
+        b.since = now + (wanted && g_settings.inMs ? AtSpeed(kClearAfterMs) : 0);
+        if (wanted) {
+            b.place.Set(end);
+        }
+    }
+    float t = Progress(now > b.since ? now - b.since : 0, g_settings.inMs ? AtSpeed(b.shown ? kClearInMs : kClearOutMs) : 0);
+    shows = !b.since ? 0 : b.shown ? EaseOut(t) : 1 - t;
+    if (b.shown && end != b.place.target) {
+        if (playful) {
+            b.place.To(StyleSpring(), end, now);
+        } else {
+            b.place.Set(end);
+        }
+    }
+    return b.since && (t < 1 || (playful && b.place.Moving(StyleSpring(), now)));
+}
+
+// A round button in the cards' look, with a cross or a moon (the Do not disturb icon). In the window's coordinates.
+void DrawRoundButton(D2D1_POINT_2F at, float alpha, bool over, bool moon) {
+    constexpr float r = kRoundButton / 2;
+    D2D1_RECT_F rect{at.x - r, at.y - r, at.x + r, at.y + r};
+    const Theme& theme = g_theme;
+    bool glass = InGlass(), tonal = IsMaterial();
+    auto pose = Playful() ? D2D1::Matrix3x2F::Scale(0.6f + 0.4f * alpha, 0.6f + 0.4f * alpha, at) : D2D1::Matrix3x2F::Identity();
+    g_target->SetTransform(pose);
+    for (int layer = glass ? 0 : 3; layer >= 1; layer--) {
+        float grow = layer * 1.5f;
+        FillRounded({rect.left - grow, rect.top - grow + 2, rect.right + grow, rect.bottom + grow + 2}, r + grow, 0x000000,
+                    0.06f * g_settings.opacity * alpha);
+    }
+    if (glass) {
+        AddSheet(rect, alpha, 0, over, nullptr, r);
+        ClearRounded(rect, r);
+    } else {
+        FillRounded(rect, r, over ? tonal ? theme.button : theme.cardHover : theme.card, g_settings.opacity * alpha);
+        if (!tonal) {
+            StrokeRounded(rect, r, theme.border, theme.borderAlpha * alpha, 1);
+        }
+    }
+    float strong = alpha * (over || tonal ? 1 : 0.85f);
+    if (moon) {
+        if (g_iconFormat) {
+            g_target->SetTransform(D2D1::Matrix3x2F::Scale(1.3f, 1.3f, at) * pose);
+            DrawString(L"\xE708", g_iconFormat, {at.x - 10, at.y - 10, at.x + 10, at.y + 10}, theme.ink, strong);
+        }
+    } else if (ID2D1SolidColorBrush* ink = Brush(theme.ink, strong)) {
+        g_target->DrawLine({at.x - 5.5f, at.y - 5.5f}, {at.x + 5.5f, at.y + 5.5f}, ink, 1.6f);
+        g_target->DrawLine({at.x + 5.5f, at.y - 5.5f}, {at.x - 5.5f, at.y + 5.5f}, ink, 1.6f);
+        ink->Release();
+    }
+    SetPose();
+}
+
+void DrawClearButton(float top, float alpha) {
+    D2D1_POINT_2F at{g_cardsAt + g_settings.width / 2, top + kRoundButton / 2};
+    g_clearButton.at = at;
+    DrawRoundButton(at, alpha, g_hover.part == Part::ClearAll, false);
+}
+
+// The buttons beside the card under the mouse come out from behind it and go back. Returns whether they still move.
+bool DrawBesideButtons(ULONGLONG now) {
+    BesideButtons& b = g_beside;
+    b.way = {};
+    const Card* under = g_hover.card >= 0 && g_hover.card < (int)g_cards.size() ? &g_cards[g_hover.card] : nullptr;
+    if (under && (under->goneAt || under->mutedAt)) {
+        under = nullptr;
+    }
+    if (under && (!b.shown || b.card != under->info.id)) {
+        b = {under->info.id, true, now};
+    } else if (!under && b.shown) {
+        b.shown = false;
+        b.since = now;
+    }
+    auto card = std::find_if(g_cards.begin(), g_cards.end(), [&](const Card& c) { return c.info.id == b.card; });
+    float t = Progress(now - b.since, g_settings.inMs ? AtSpeed(b.shown ? kBesideInMs : kBesideOutMs) : 0);
+    if (card == g_cards.end() || (!b.shown && t >= 1)) {
+        b = {};
+        return false;
+    }
+    float shows = b.shown ? EaseOut(t) : 1 - t;
+    const D2D1_RECT_F& at = card->drawn;
+    float y = (at.top + at.bottom) / 2, first = kPad + kRoundButton / 2 - (1 - shows) * kRoundButton / 2, second = first + kRoundButton + kPad;
+    if (g_settings.center) {
+        b.mute = {at.left - first, y};
+        b.close = {at.right + first, y};
+    } else {
+        b.close = {g_settings.left ? at.right + first : at.left - first, y};
+        b.mute = {g_settings.left ? at.right + second : at.left - second, y};
+    }
+    if (b.shown) {
+        // The mouse can cross from the card to them: the way there belongs to the card, too.
+        SideRoom room = BesideCards();
+        b.way = {room.left ? 0 : at.left, at.top, room.right ? g_bitmapSize.cx / Scale() : at.right, at.bottom};
+        if (!InGlass()) {
+            g_target->SetTransform(D2D1::Matrix3x2F::Identity());
+            FillRounded({b.way.left, b.way.top, at.left, b.way.bottom}, 0, 0, 2 / 255.0f);
+            FillRounded({at.right, b.way.top, b.way.right, b.way.bottom}, 0, 0, 2 / 255.0f);
+        }
+    }
+    DrawRoundButton(b.mute, shows, b.shown && g_hover.part == Part::Mute, true);
+    DrawRoundButton(b.close, shows, b.shown && g_hover.part == Part::Close, false);
+    return t < 1;
 }
 
 // Returns whether anything is still animating.
@@ -5566,8 +6694,11 @@ bool Render() {
     }
     g_cards.erase(std::remove_if(g_cards.begin(), g_cards.end(),
                                  [&](Card& c) {
-                                     bool done = c.goneAt && now - c.goneAt >= OutMs();
+                                     bool done = c.goneAt && now - c.goneAt >= OutMs(c);
                                      if (done) {
+                                         if (c.vanished && !c.foldedAt && !c.waitsForUser && c.code.empty()) {
+                                             g_wentWithToast.push_back({c.info.app, c.burst, c.shownAt, c.goneAt});
+                                         }
                                          ReleaseCard(c);
                                      }
                                      return done;
@@ -5580,6 +6711,8 @@ bool Render() {
         KillTimer(g_window, kLensTimer);
         ShowWindow(g_window, SW_HIDE);
         g_hover = {};
+        g_clearButton = {};
+        g_beside = {};
         // The window hid under the mouse: no WM_MOUSELEAVE may come, and the next cards mustn't wait for one.
         if (g_holdUntil == ULLONG_MAX) {
             g_holdUntil = GetTickCount64() + kHoverGraceMs;
@@ -5593,7 +6726,7 @@ bool Render() {
     // into the stack of the card that replaced it).
     float layoutHeight = kPad;
     for (auto& card : g_cards) {
-        if (!card.foldedAt) {
+        if (TakesRoom(card, now, playful)) {
             layoutHeight += card.height + PeekHeight(card) + kPad;
         }
     }
@@ -5601,6 +6734,9 @@ bool Render() {
     // kept as the distance of a card's top from that edge, so a card that changes place (playful style) glides there
     // while the window grows or shrinks under it.
     std::vector<float> edges(g_cards.size());
+    // Playful cards come from beyond the screen's edge, so the window reaches there, margin and all.
+    LONG marginPixels = playful ? (LONG)(g_settings.margin * scale / g_settings.zoom + 0.5f) : 0;
+    float margin = marginPixels / scale;
     float heightDip = layoutHeight;
     float y = kPad;
     bool animating = false;
@@ -5612,26 +6748,56 @@ bool Render() {
         }
         float footprint = card.height + PeekHeight(card);
         float target = g_settings.top ? y : layoutHeight - y;
-        y += footprint + kPad;
-        float edge = target;
-        if (!playful || card.edgeTo < 0) {
-            card.edgeFrom = card.edgeTo = target;
-        } else {
-            if (target != card.edgeTo) {
-                // Start the glide from wherever the card is now (also in the middle of an earlier one).
-                float glide = EaseOutBack(Progress(now - card.shiftAt, g_settings.shiftMs));
-                card.edgeFrom += (card.edgeTo - card.edgeFrom) * glide;
-                card.edgeTo = target;
-                card.shiftAt = now;
-            }
-            float t = Progress(now - card.shiftAt, g_settings.shiftMs);
-            edge = card.edgeFrom + (card.edgeTo - card.edgeFrom) * EaseOutBack(t);
-            animating |= t < 1;
+        if (TakesRoom(card, now, playful)) {
+            y += footprint + kPad;
         }
+        float edge = target;
+        float tall = card.height;
+        card.shown = -1;
+        card.ink = card.cover = 1;
+        if (!playful) {
+            card.place.Set(target);
+            card.tall.Set(card.height);
+        } else {
+            if (IsMaterial()) {
+                PlaceMaterial(i, now, margin);
+            } else if (!card.placed) {
+                if (const Card* old = Replaced(card)) {
+                    TakeOver(card, *old, now);
+                } else {
+                    card.tall.Set(card.height);
+                    card.whole = true;
+                }
+                card.place.Set(target);
+            }
+            if (!card.leaveMs && target != card.place.target) {
+                card.place.To(StyleSpring(), target, now);
+            }
+            if (card.height != card.tall.target) {
+                card.tall.To(StyleSpring(), card.height, now);
+            }
+            edge = PlaceAt(card, now).at;
+            animating |= card.place.Moving(StyleSpring(), now) || card.tall.Moving(StyleSpring(), now);
+            tall = At(card.tall, now).at;
+            if (IsMaterial()) {
+                ULONGLONG from = card.shownAt + AtSpeed(kCoverFromMs);
+                card.cover = card.covers ? EaseOut(Progress(now > from ? now - from : 0, AtSpeed(kCoverMs))) : 1;
+                card.shown = tall == card.height && card.cover == 1 ? -1 : tall;
+            }
+        }
+        card.placed = true;
         edges[i] = edge;
-        heightDip = std::max(heightDip, g_settings.top ? edge + footprint + kPad : edge + kPad);
+        heightDip = std::max(heightDip, (g_settings.top ? edge + footprint : edge) + tall - card.height + kPad);
     }
-    SIZE size{(LONG)(g_settings.width * scale + 0.5f), (LONG)(heightDip * scale + 0.5f)};
+    float clearShows;
+    animating |= PlaceClearButton(layoutHeight, now, playful, clearShows);
+    float clearAt = playful ? At(g_clearButton.place, now).at : g_clearButton.place.target;
+    if (clearShows > 0 || g_clearButton.shown) {
+        heightDip = std::max(heightDip, clearAt + kRoundButton + kPad);
+    }
+    heightDip += margin;
+    SIZE size{WindowWidth(), (LONG)(heightDip * scale + 0.5f)};
+    g_cardsAt = BesideCards().left / scale;
     if (size.cx != g_bitmapSize.cx || size.cy != g_bitmapSize.cy) {
         if (g_bitmap) {
             DeleteObject(g_bitmap);
@@ -5648,12 +6814,12 @@ bool Render() {
     g_target->BeginDraw();
     D2D1_COLOR_F transparent{0, 0, 0, 0};
     g_target->Clear(&transparent);
+    SetPose();
     if (InGlass()) {
         g_glass->shapes.clear();
     }
     ULONGLONG noteEnds = ULLONG_MAX;  // when the first note on a card is over
 
-    float cardWidth = g_settings.width - 2 * kPad;
     for (size_t i = 0; i < g_cards.size(); i++) {
         Card& card = g_cards[i];
         if (card.foldedAt) {
@@ -5661,66 +6827,32 @@ bool Render() {
             continue;
         }
         // In bottom corners the folded cards peek out above the card, so it sits lower in its room.
-        card.top = g_settings.top ? edges[i] : heightDip - edges[i] + PeekHeight(card);
+        card.top = g_settings.top ? margin + edges[i] : heightDip - margin - edges[i] + PeekHeight(card);
         animating |= card.goneAt || (card.pressedAt && now - card.pressedAt < g_settings.pressMs);
         if (!card.goneAt && (card.copiedAt || card.mutedAt)) {  // "Copied" and "Muted until" stand still until they go
             noteEnds = std::min(noteEnds, card.copiedAt ? card.copiedAt + kCopiedMs : card.mutedAt + kMutedMs);
         }
-        animating |= DrawStackBehind(card, now, playful);
-        if (!playful) {
-            float in = EaseOut(Progress(now - card.shownAt, g_settings.inMs));
-            float alpha = card.goneAt ? 1 - Progress(now - card.goneAt, g_settings.outMs) : 1.0f;
-            animating |= in < 1;
-            if (g_settings.center) {
-                // Middle of the screen: slide in from the top or bottom edge instead of the side.
-                float drop = (1 - in) * (g_settings.top ? card.top + card.height : heightDip - card.top);
-                g_target->SetTransform(D2D1::Matrix3x2F::Translation(0, g_settings.top ? -drop : drop));
-                DrawCard(card, (int)i, kPad, alpha);
-                g_target->SetTransform(D2D1::Matrix3x2F::Identity());
-                continue;
-            }
-            float slide = (1 - in) * cardWidth * 1.1f;
-            DrawCard(card, (int)i, kPad + (g_settings.left ? -slide : slide), alpha);
-            continue;
-        }
-        // Bubble: grows out of the corner nearest the screen corner with a little tilt, bursts back into it.
-        float pop, turn, alpha;
-        float in = Progress(now - card.shownAt, g_settings.popInMs);
-        animating |= in < 1;
-        if (card.goneAt) {
-            float out = Progress(now - card.goneAt, g_settings.popOutMs);
-            pop = Keyframes(out, {{0, 1}, {0.35f, 1.05f}, {1, 0}});
-            alpha = Keyframes(out, {{0, 1}, {0.35f, 1}, {1, 0}});
-            turn = 0;
-        } else {
-            pop = Keyframes(in, {{0, 0.2f}, {0.6f, 1.06f}, {0.82f, 0.98f}, {1, 1}});
-            turn = Keyframes(in, {{0, 8}, {0.6f, -1.5f}, {1, 0}});
-            alpha = Keyframes(in, {{0, 0}, {0.6f, 1}, {1, 1}});
-        }
-        if (g_settings.center) {
-            turn = 0;  // grows straight out of the middle of the edge
-        } else if (g_settings.left != g_settings.top) {
-            turn = -turn;  // tilt away from the screen corner on either side
-        }
-        float originX = g_settings.center ? kPad + cardWidth / 2 : g_settings.left ? kPad : kPad + cardWidth;
-        D2D1_POINT_2F origin{originX, g_settings.top ? card.top : card.top + card.height};
-        g_target->SetTransform(D2D1::Matrix3x2F::Scale(pop, pop, origin) * D2D1::Matrix3x2F::Rotation(turn, origin));
-        DrawCard(card, (int)i, kPad, std::clamp(alpha, 0.0f, 1.0f));
-        g_target->SetTransform(D2D1::Matrix3x2F::Identity());
+        animating |= DrawStackBehind(card, now, playful, heightDip);
+        animating |= DrawMoving(card, (int)i, now, playful, heightDip);
     }
+    if (clearShows > 0) {
+        DrawClearButton(g_settings.top ? margin + clearAt : heightDip - margin - clearAt - kRoundButton, clearShows);
+    }
+    animating |= DrawBesideButtons(now);
     g_target->EndDraw();
     if (noteEnds != ULLONG_MAX && !SetTimer(g_window, kNoteTimer, noteEnds > now ? (UINT)(noteEnds - now) + 1 : 1, nullptr)) {
         animating = true;
     }
 
     POINT dst = WindowPlace(size);
+    dst.y += g_settings.top ? -marginPixels : marginPixels;
     HDC picture = g_memDC;
     if (InGlass()) {
         GdiFlush();
         if (!ShowGlass(dst, size, g_bits, size.cx, size.cy)) {
             return Render();  // the next best thing
         }
-        picture = DrawHitShape(size, scale);
+        picture = DrawHitShape(size);
         if (!picture) {
             DropGlass(E_OUTOFMEMORY);
             return Render();
@@ -5753,19 +6885,13 @@ bool Inside(D2D1_RECT_F rect, float x, float y) {
 // What is under a point in window pixels.
 Hit HitTest(POINT pt) {
     float scale = Scale();
-    float x = pt.x / scale, y = pt.y / scale;
-    for (size_t i = 0; i < g_cards.size(); i++) {
+    float x = pt.x / scale, y = pt.y / scale, cardWidth = g_settings.width - 2 * kPad;
+    for (size_t i = g_cards.size(); i-- > 0;) {  // the newest first: it is drawn on top while cards pass each other
         const Card& card = g_cards[i];
-        if (card.goneAt || card.mutedAt || x < kPad || x >= g_settings.width - kPad || y < card.top || y >= card.top + card.height) {
+        const D2D1_RECT_F& at = card.drawn;  // a card on its way in can be smaller
+        float cardX = (x - at.left) / (at.right - at.left) * cardWidth, cardY = (y - at.top) / (at.bottom - at.top) * card.height;
+        if (card.goneAt || card.mutedAt || !Inside(ShownPart(card, {0, 0, cardWidth, card.height}), cardX, cardY)) {
             continue;
-        }
-        float cardX = x - kPad, cardY = y - card.top;
-        float bx = g_settings.width - 2 * kPad - 14, by = 14;
-        if ((cardX - bx) * (cardX - bx) + (cardY - by) * (cardY - by) <= 12 * 12) {
-            return {(int)i, Part::Close};
-        }
-        if ((cardX - 14) * (cardX - 14) + (cardY - 14) * (cardY - 14) <= 12 * 12) {
-            return {(int)i, Part::Mute};
         }
         if (card.muteOpen) {  // the list covers the buttons and the reply box
             for (int t = 0; t < kMuteTimeCount; t++) {
@@ -5784,6 +6910,25 @@ Hit HitTest(POINT pt) {
             }
         }
         return {(int)i, Part::Body};
+    }
+    auto on = [&](D2D1_POINT_2F at) { return std::hypot(x - at.x, y - at.y) <= kRoundButton / 2 + 1; };
+    if (g_beside.shown) {
+        for (size_t i = 0; i < g_cards.size(); i++) {
+            if (g_cards[i].info.id == g_beside.card && !g_cards[i].goneAt) {
+                if (on(g_beside.close)) {
+                    return {(int)i, Part::Close};
+                }
+                if (on(g_beside.mute)) {
+                    return {(int)i, Part::Mute};
+                }
+                if (Inside(g_beside.way, x, y)) {
+                    return {(int)i, Part::Beside};
+                }
+            }
+        }
+    }
+    if (g_clearButton.shown && on(g_clearButton.at)) {
+        return {-1, Part::ClearAll};
     }
     return {};
 }
@@ -5847,12 +6992,6 @@ void MutedUntilNote(Card& clicked, ULONGLONG minutes) {
     }
 }
 
-void SendCommand(const Card& card, Action action, int index = 0) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    g_commands.push_back({card.info, action, index, action == Action::Button ? card.info.inputValue : L""});
-    SetEvent(g_wakeEvent);
-}
-
 // The reply is typed on the card itself: the card window takes the keyboard while its reply box is focused, and the
 // text goes to the toast only with the button (see Command::reply). So typing is instant and needs no hidden window.
 Card* TypingCard() {
@@ -5885,6 +7024,7 @@ void StartTyping(HWND hwnd, Card& card) {
 // A pressed button goes at once; the worker presses it on the banner or in the notification center meanwhile.
 // Skipped, so the toast doesn't get a card again while Windows still has it (e.g. after Snooze).
 void SendReply(Card& card, int button) {
+    EndCooldown(card);
     if (!card.copiedAt) {
         card.pressedButton = button;
         card.pressedAt = NowMs();
@@ -5902,12 +7042,19 @@ void SendReply(Card& card, int button) {
         EndTyping();
         return;
     }
-    SendCommand(card, Action::Button, button);
+    SendCommand(card.info, Action::Button, button);
     card.info.inputValue.clear();
     card.info.inputFocused = false;
     card.goneAt = NowMs();
     g_skipped.push_back(card.info.id);
     EndTyping();
+}
+
+bool CreateFormats();
+
+void UpdateAway() {
+    g_away = (g_displayOff || g_locked) && g_settings.holdScreenOff;
+    SetEvent(g_wakeEvent);
 }
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -5963,11 +7110,18 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                         PostMessage(hwnd, WM_APP_GLASS, 0, 0);  // no lens while it is off
                     }
                     g_displayOff = off;
-                    g_screenOff = off && g_settings.holdScreenOff;
-                    SetEvent(g_wakeEvent);
+                    UpdateAway();
                 }
             }
             return TRUE;
+        case WM_WTSSESSION_CHANGE:
+            if (wParam == WTS_SESSION_LOCK || wParam == WTS_SESSION_UNLOCK) {
+                g_locked = wParam == WTS_SESSION_LOCK;
+                Wh_Log(L"PC %s", wParam == WTS_SESSION_LOCK ? L"locked" : L"unlocked");
+                PostMessage(hwnd, WM_APP_GLASS, 0, 0);  // the lock screen ends the capture
+                UpdateAway();
+            }
+            return 0;
         case WM_APP_REHOOK:
             if (g_eventHook) {
                 UnhookWinEvent(g_eventHook);
@@ -5975,15 +7129,17 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             g_eventHook = HookBannerEvents();
             Wh_Log(L"Watching ShellExperienceHost %lu", g_shellPid.load());
             return 0;
-        case WM_APP_SETTINGS:
+        case WM_APP_SETTINGS: {
             // Size, lines, colors and avatars change the cards already shown.
+            const Settings before = g_settings;
             LoadSettings();
             g_prepareGlass = true;
             g_glassLost = false;
             g_lensFails = 0;
             g_glassRetryAt = 0;
-            g_screenOff = g_displayOff && g_settings.holdScreenOff;
+            UpdateAway();
             g_theme = CurrentTheme();
+            CreateFormats();
             for (auto& card : g_cards) {
                 card.showAvatar = g_settings.showAvatars && RuleFor(card.info.app).avatar;
                 ReleaseCard(card);
@@ -5992,12 +7148,16 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 LayoutCard(card);
             }
             Redraw();
+            if (PickedSound(before)) {  // as a card with the default sound, at full volume and outside the cooldown
+                PlayCardSound({}, g_settings.soundFile, g_settings.chime, 1);
+            }
             return 0;
+        }
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_MOUSEMOVE: {
             Hit hit = HitTest(POINT{(short)LOWORD(lParam), (short)HIWORD(lParam)});
-            g_holdUntil = hit.card >= 0 ? ULLONG_MAX : GetTickCount64() + kHoverGraceMs;
+            g_holdUntil = hit.part != Part::None ? ULLONG_MAX : GetTickCount64() + kHoverGraceMs;
             if (!(hit == g_hover)) {
                 if (hit.card != g_hover.card) {
                     CloseMuteLists();
@@ -6017,6 +7177,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
         case WM_LBUTTONUP: {
             Hit hit = HitTest(POINT{(short)LOWORD(lParam), (short)HIWORD(lParam)});
+            if (hit.part == Part::ClearAll) {
+                ClearAll();
+                Redraw();
+            }
             if (hit.card < 0) {
                 return 0;
             }
@@ -6029,7 +7193,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     }
                     [[fallthrough]];
                 case Part::Close:
-                    SendCommand(card, hit.part == Part::Body ? Action::Open : Action::Dismiss);
+                    if (hit.part == Part::Body) {
+                        EndCooldown(card);
+                    }
+                    SendCommand(card.info, hit.part == Part::Body ? Action::Open : Action::Dismiss);
                     card.info.inputFocused = false;
                     card.goneAt = NowMs();
                     g_skipped.push_back(card.info.id);  // the banner may still list it: no new card for it
@@ -6046,6 +7213,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 case Part::Input:
                     StartTyping(hwnd, card);
                     break;
+                case Part::Beside:
+                case Part::ClearAll:
                 case Part::None:
                     break;
             }
@@ -6109,28 +7278,27 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     return DefWindowProc(hwnd, msg, wParam, lParam);
 }
 
-bool CreateResources() {
-    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory), nullptr,
-                                 reinterpret_cast<void**>(&g_d2d))) ||
-        FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                                   reinterpret_cast<IUnknown**>(&g_dwrite)))) {
-        return false;
+// The text formats, in the sizes of the style.
+bool CreateFormats() {
+    for (IDWriteTextFormat** f : {&g_titleFormat, &g_textFormat, &g_letterFormat, &g_buttonFormat, &g_fieldFormat, &g_badgeFormat}) {
+        if (*f) {
+            (*f)->Release();
+            *f = nullptr;
+        }
     }
-    // Without WIC the cards just show letters instead of avatars.
-    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&g_wic));
     auto format = [](DWRITE_FONT_WEIGHT weight, float size, IDWriteTextFormat** out) {
         g_dwrite->CreateTextFormat(L"Segoe UI", nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
                                    size, L"", out);
     };
-    format(DWRITE_FONT_WEIGHT_SEMI_BOLD, kFontSize, &g_titleFormat);
-    format(DWRITE_FONT_WEIGHT_NORMAL, kFontSize, &g_textFormat);
+    format(DWRITE_FONT_WEIGHT_SEMI_BOLD, Look().font, &g_titleFormat);
+    format(DWRITE_FONT_WEIGHT_NORMAL, Look().font, &g_textFormat);
     format(DWRITE_FONT_WEIGHT_SEMI_BOLD, 17, &g_letterFormat);
-    format(DWRITE_FONT_WEIGHT_SEMI_BOLD, kFontSize, &g_buttonFormat);
-    format(DWRITE_FONT_WEIGHT_NORMAL, kFontSize, &g_fieldFormat);
-    format(DWRITE_FONT_WEIGHT_NORMAL, kBadgeFontSize, &g_badgeFormat);  // without it stacks just show no count
+    format(DWRITE_FONT_WEIGHT_SEMI_BOLD, Look().font, &g_buttonFormat);
+    format(DWRITE_FONT_WEIGHT_NORMAL, Look().font, &g_fieldFormat);
+    format(DWRITE_FONT_WEIGHT_NORMAL, Look().badgeFont, &g_badgeFormat);  // without it stacks just show no count
     if (g_badgeFormat) {
         g_badgeFormat->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        g_badgeFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+        g_badgeFormat->SetTextAlignment(IsMaterial() ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_TRAILING);
         g_badgeFormat->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     }
     if (!g_titleFormat || !g_textFormat || !g_letterFormat || !g_buttonFormat || !g_fieldFormat) {
@@ -6147,7 +7315,7 @@ bool CreateResources() {
         }
     }
     for (IDWriteTextFormat* f : {g_titleFormat, g_textFormat}) {
-        f->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, kLine, kLine * 0.8f);
+        f->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, Look().line, Look().line * 0.8f);
     }
     g_titleFormat->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     g_textFormat->SetWordWrapping(DWRITE_WORD_WRAPPING_EMERGENCY_BREAK);
@@ -6158,6 +7326,21 @@ bool CreateResources() {
     g_buttonFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
     g_letterFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
     g_letterFormat->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    return true;
+}
+
+bool CreateResources() {
+    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory), nullptr,
+                                 reinterpret_cast<void**>(&g_d2d))) ||
+        FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                                   reinterpret_cast<IUnknown**>(&g_dwrite)))) {
+        return false;
+    }
+    // Without WIC the cards just show letters instead of avatars.
+    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&g_wic));
+    if (!CreateFormats()) {
+        return false;
+    }
     // Icon font for the mute button; without one the button is an empty circle.
     IDWriteFontCollection* fonts = nullptr;
     if (SUCCEEDED(g_dwrite->GetSystemFontCollection(&fonts, FALSE))) {
@@ -6200,9 +7383,9 @@ void ReleaseResources() {
         ReleaseCard(card);
     }
     g_cards.clear();
-    for (auto& [key, icon] : g_iconCache) {
-        if (icon) {
-            icon->Release();
+    for (auto& entry : g_iconCache) {
+        if (entry.icon) {
+            entry.icon->Release();
         }
     }
     g_iconCache.clear();
@@ -6218,7 +7401,7 @@ void ReleaseResources() {
     if (g_hitBitmap) {
         DeleteObject(g_hitBitmap);
     }
-    for (IUnknown* object : std::initializer_list<IUnknown*>{g_target, g_badgeFormat, g_iconFormat, g_bigIconFormat, g_fieldFormat, g_buttonFormat, g_letterFormat,
+    for (IUnknown* object : std::initializer_list<IUnknown*>{g_shadow, g_target, g_badgeFormat, g_iconFormat, g_bigIconFormat, g_fieldFormat, g_buttonFormat, g_letterFormat,
                                                              g_textFormat, g_titleFormat, g_dwrite, g_wic, g_d2d}) {
         if (object) {
             object->Release();
@@ -6267,6 +7450,8 @@ DWORD WINAPI UiThread(LPVOID) {
                                       : nullptr;
         HPOWERNOTIFY saving = g_window ? RegisterPowerSettingNotification(g_window, &kPowerSaving, DEVICE_NOTIFY_WINDOW_HANDLE)
                                        : nullptr;
+        // Tells when the PC is locked and unlocked.
+        bool session = g_window && WTSRegisterSessionNotification(g_window, NOTIFY_FOR_THIS_SESSION);
         // Waiting on the stop event directly: a WM_QUIT posted before this thread had a message queue would be lost.
         // While animating it doesn't wait: after the messages, DwmFlush waits for the next screen refresh and a frame
         // is drawn, so animations run at the monitor's rate (60, 144 Hz...) instead of a ~64 Hz timer.
@@ -6314,6 +7499,9 @@ DWORD WINAPI UiThread(LPVOID) {
         if (saving) {
             UnregisterPowerSettingNotification(saving);
         }
+        if (session) {
+            WTSUnRegisterSessionNotification(g_window);
+        }
         g_closing = true;
         g_glass.reset();
         g_material = Material::Solid;
@@ -6328,7 +7516,7 @@ DWORD WINAPI UiThread(LPVOID) {
         UnregisterClassW(kWindowClass, wc.hInstance);
     }
     if (!g_softSound.empty()) {
-        PlaySoundW(nullptr, nullptr, 0);  // stop a quieter sound before g_softSound is freed
+        PlaySoundW(nullptr, nullptr, 0);  // stop a quieter sound or a chime before g_softSound is freed
     }
     ReleaseResources();
     // Not winrt::clear_factory_cache(): it crashes when built with Windhawk's compiler (a misaligned 16-byte exchange).
