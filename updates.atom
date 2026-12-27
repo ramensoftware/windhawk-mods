@@ -2,12 +2,48 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-27T19:04:09.000Z</updated>
+    <updated>2026-12-27T21:01:54.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Lock Screen Clock Styler 3.2.0]]></title>
+        <id>https://windhawk.net/mods/lock-screen-clock-styler#6de38d9b6c6a96d9d82e23a04c574786348dc0d0</id>
+        <link href="https://windhawk.net/mods/lock-screen-clock-styler"/>
+        <updated>2026-12-27T21:01:54.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>2 New Minimalist Clock Styles (14 Styles Total):</strong> Expanded <strong>Minimalist Clocks</strong> into its own dedicated settings group (with seamless backward compatibility for existing settings) and added <strong>Outline Split</strong> (solid hour / hollow minute) and <strong>Dual-Weight Horizontal</strong> (bold/light split with divider) alongside <strong>Minimalist Sonoma</strong>.</li>
+<li><strong>Default Windows 11 Clock Resize &amp; Reposition:</strong> Updated <code>Default Windows 11 Clock (Resize &amp; Reposition)</code> mode so users can scale (<code>Clock Size</code>), align (<code>Clock Position &amp; Alignment</code> 3×3 grid), and nudge (<code>Vertical</code> / <code>Horizontal Offset</code>) the native Windows 11 clock without replacing its design, with clean lossless restoration on unload or style switch.</li>
+<li><strong>Flexible Date Formatting (<code>🗓️ Date Format</code>):</strong> Added built-in presets for Western (<code>Saturday, Dec 12</code> / <code>Saturday, December 12</code>), European (<code>Saturday, 12 Dec</code> / <code>Saturday, 12 December</code>), Compact, and Windows system formats — plus custom <code>GetDateFormatW</code> patterns via Windhawk's Advanced raw settings.</li>
+<li><strong>Horizontal Offset (<code>↔️ Horizontal Offset (px)</code>):</strong> Added horizontal offset control alongside vertical offset for fine-grained positioning across all clock styles and native clock mode.</li>
+<li><strong>Dedicated macOS Liquid Glass Group &amp; Stroke Control:</strong> Separated <code>🫧 macOS Liquid Glass</code> into its own settings section and added <code>🔤 Stroke Weight (Tall)</code> for fine-tuning the Tall / Stretch style.</li>
+<li><strong>Liquid Glass &amp; Frosted Capsule Refinements:</strong> Unified Composition backdrop/clip host handling and frosted date/battery capsules for smoother transitions and cleaner teardown.</li>
+<li><strong>Improved Lifecycle &amp; Power Handling:</strong> Added dynamic tick cadence switching, <code>CoreDispatcher</code> dispatch fallback, and clean revocation of app lifecycle subscriptions, power notifications, and sync events on unload/reload.</li>
+<li><strong>Updated Localizations &amp; Previews:</strong> Updated translations across all 14 supported locales and refreshed preview screenshots (all losslessly optimized under 2 MB).</li>
+</ul>
+]]></content>
+        <author>
+            <name>ali0zdas</name>
+            <uri>https://github.com/ali0zdas</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Wallpaper Switch 1.3.0]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-switch#085a531119ec1dc631f9b188da32b734e7e26610</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-switch"/>
+        <updated>2026-12-27T21:01:49.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Pre-warm all virtual desktops ordered closest-first around the active desktop instead of only immediate neighbors so non-adjacent desktop jumps (e.g. Desktop 1 to Desktop 4) do not hit uncached desktops.</li>
+<li>Add read-only sequential OS file cache warm-up (<code>WarmFileIntoOsCache</code> and <code>WarmTranscodedWallpaperCache</code>) alongside <code>1024</code> px thumbnail pre-warming, and shorten pre-warm scheduling delays after assignments, hotkey cycles, and desktop switches.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Darter Fast Copy 1.0.3]]></title>
         <id>https://windhawk.net/mods/darter-fast-copy#e3d1dacf1d49e4e88656259bbc2f0d44e532d03b</id>
@@ -993,94 +1029,6 @@ Start menu.</li>
         <author>
             <name>Pouyan</name>
             <uri>https://github.com/Pouyand2</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Snipping Tool clipboard fix 1.0]]></title>
-        <id>https://windhawk.net/mods/snipping-tool-clipboard-fix#e2a1594b255c472550d3be899a4e105d75801017</id>
-        <link href="https://windhawk.net/mods/snipping-tool-clipboard-fix"/>
-        <updated>2026-12-26T20:00:40.000Z</updated>
-        <content type="html"><![CDATA[<h1>Snipping Tool clipboard fix</h1>
-<p>Sometimes a screenshot taken with Snipping Tool can't be pasted: the paste is
-empty, or every app that uses the clipboard hangs until something unrelated
-happens, such as switching virtual desktops. This mod fixes that.</p>
-<p><img src="https://raw.githubusercontent.com/anis84dz/windhawk-mods/mod-images/snipping-tool-clipboard-fix.gif" alt="Without the mod the paste fails, with the mod it works"></p>
-<p>The bug is random, so for this recording Snipping Tool was briefly paused while
-it opened the clipboard, both without and with the mod.</p>
-<h2>What goes wrong</h2>
-<p>After a capture, Snipping Tool calls <code>Clipboard.Flush</code>. While the clipboard is
-open, <code>windows.applicationmodel.datatransfer.dll</code> waits for a &quot;picture is
-ready&quot; message with <code>MsgWaitForMultipleObjectsEx</code>, but without the
-<code>MWMO_INPUTAVAILABLE</code> flag. If the message is already in the queue and was
-already seen when the wait starts, it doesn't end the wait. Snipping Tool then
-sleeps with the clipboard locked until any new message arrives.</p>
-<h2>What the mod does</h2>
-<p>It adds the missing flag to that one wait, only in Snipping Tool. Nothing else
-is changed, and there are no settings. If Microsoft adds the flag, the mod does
-nothing.</p>
-<h2>Notes</h2>
-<ul>
-<li>Tested with Snipping Tool 11.2610.26.0 on 64-bit Windows 11 (build 26300).
-Not tested on ARM64.</li>
-<li>To see it working, turn on the mod's debug logging and take a screenshot. The
-log shows &quot;Clipboard wait: MWMO_INPUTAVAILABLE added&quot;.</li>
-<li>Windows builds that handle Win+Shift+S without Snipping Tool don't need it.</li>
-</ul>
-]]></content>
-        <author>
-            <name>anis</name>
-            <uri>https://github.com/anis84dz</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Icon Shapes 2.0.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-icon-shapes#164cdd81721dec8506de65ba34f21b172c9caa1b</id>
-        <link href="https://windhawk.net/mods/taskbar-icon-shapes"/>
-        <updated>2026-12-26T20:00:35.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Icon Shapes</h1>
-<p>Give your app icons and the Start button a new shape. Pick from 39 shapes,
-including circles, squircles, flowers, clouds, hearts and blobs. Icons are
-cropped live, and your icon files are never modified.</p>
-<h2>Examples</h2>
-<p><img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120116.png" alt="Example 1">
-<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120129.png" alt="Example 2">
-<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120141.png" alt="Example 3">
-<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120154.png" alt="Example 4">
-<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120205.png" alt="Example 5">
-<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120247.png" alt="Example 6"></p>
-<h2>All Shapes</h2>
-<p><img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/taskbar-icon-shapes-preview.png" alt="All shapes"></p>
-<h2>Fit styles</h2>
-<ul>
-<li><strong>Cover</strong>: the icon fills the shape, keeping its proportions.</li>
-<li><strong>Stretch</strong>: the icon is stretched to the shape's bounds.</li>
-<li><strong>Contain</strong>: the whole icon fits inside the shape.</li>
-<li><strong>Original</strong>: native icon size, only cropped.</li>
-</ul>
-<h2>Background</h2>
-<p>Add a colored background behind each icon, with your own color and opacity.
-This makes the shape visible on icons with transparent edges.</p>
-<h2>Settings</h2>
-<ul>
-<li>Shape, shape size and corner radius</li>
-<li>Fit style and icon zoom</li>
-<li>Background color and opacity</li>
-<li>Start button on/off, with its own zoom</li>
-<li>Hide the running indicator or the hover/active background</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li>Windows 11 only.</li>
-<li>Search, Task view, Widgets, tray icons and the separators of the Taskbar Icon
-Separators mod are left untouched.</li>
-<li>Round or irregular icons can leave gaps in some shapes: raise the icon zoom or
-add a background.</li>
-<li>Keep the shape size at or below about 40 with the default taskbar height.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Abriham</name>
-            <uri>https://github.com/abrihamdemisse</uri>
         </author>
     </entry>
 </feed>

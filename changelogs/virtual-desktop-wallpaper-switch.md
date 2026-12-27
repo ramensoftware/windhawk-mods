@@ -1,3 +1,8 @@
+## 1.3.0 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/085a531119ec1dc631f9b188da32b734e7e26610/mods/virtual-desktop-wallpaper-switch.wh.cpp))
+
+* Pre-warm all virtual desktops ordered closest-first around the active desktop instead of only immediate neighbors so non-adjacent desktop jumps (e.g. Desktop 1 to Desktop 4) do not hit uncached desktops.
+* Add read-only sequential OS file cache warm-up (`WarmFileIntoOsCache` and `WarmTranscodedWallpaperCache`) alongside `1024` px thumbnail pre-warming, and shorten pre-warm scheduling delays after assignments, hotkey cycles, and desktop switches.
+
 ## 1.2.0 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/17d7ab312d80d56d3f73864792ad13afa60b9836/mods/virtual-desktop-wallpaper-switch.wh.cpp))
 
 * Add `cycleWallpaperHotkey` setting to cycle the active virtual desktop to the next unused wallpaper in the configured folder and preserve cycled selections across desktop position changes.

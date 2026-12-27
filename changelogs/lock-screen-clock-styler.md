@@ -1,3 +1,14 @@
+## 3.2.0 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6de38d9b6c6a96d9d82e23a04c574786348dc0d0/mods/lock-screen-clock-styler.wh.cpp))
+
+* **2 New Minimalist Clock Styles (14 Styles Total):** Expanded **Minimalist Clocks** into its own dedicated settings group (with seamless backward compatibility for existing settings) and added **Outline Split** (solid hour / hollow minute) and **Dual-Weight Horizontal** (bold/light split with divider) alongside **Minimalist Sonoma**.
+* **Default Windows 11 Clock Resize & Reposition:** Updated `Default Windows 11 Clock (Resize & Reposition)` mode so users can scale (`Clock Size`), align (`Clock Position & Alignment` 3×3 grid), and nudge (`Vertical` / `Horizontal Offset`) the native Windows 11 clock without replacing its design, with clean lossless restoration on unload or style switch.
+* **Flexible Date Formatting (`🗓️ Date Format`):** Added built-in presets for Western (`Saturday, Dec 12` / `Saturday, December 12`), European (`Saturday, 12 Dec` / `Saturday, 12 December`), Compact, and Windows system formats — plus custom `GetDateFormatW` patterns via Windhawk's Advanced raw settings.
+* **Horizontal Offset (`↔️ Horizontal Offset (px)`):** Added horizontal offset control alongside vertical offset for fine-grained positioning across all clock styles and native clock mode.
+* **Dedicated macOS Liquid Glass Group & Stroke Control:** Separated `🫧 macOS Liquid Glass` into its own settings section and added `🔤 Stroke Weight (Tall)` for fine-tuning the Tall / Stretch style.
+* **Liquid Glass & Frosted Capsule Refinements:** Unified Composition backdrop/clip host handling and frosted date/battery capsules for smoother transitions and cleaner teardown.
+* **Improved Lifecycle & Power Handling:** Added dynamic tick cadence switching, `CoreDispatcher` dispatch fallback, and clean revocation of app lifecycle subscriptions, power notifications, and sync events on unload/reload.
+* **Updated Localizations & Previews:** Updated translations across all 14 supported locales and refreshed preview screenshots (all losslessly optimized under 2 MB).
+
 ## 3.1.0 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/30e7676f0de3341eca88d3eea0e8be0249ea5b4b/mods/lock-screen-clock-styler.wh.cpp))
 
 ### New Clock Styles
