@@ -141,6 +141,15 @@ https://github.com/sidlikesgrapess/CursorMotionBlur
 // hide every few hundred ms) while our hysteresis window is warm.
 #define HIDE_REHIDE_BOOST_MS 800
 #define HIDE_REHIDE_BOOST_FACTOR 1.40
+// Hidden replacement head blur transitions (hideWhenFast):
+//  - hide: the head starts as an exact crisp copy of the real window and
+//    eases into the current speed-matched motion blur so the original window
+//    never pops out;
+//  - restore: the head eases back to crisp while still covering the window,
+//    and only then hands off to the real window, so it never pops back in.
+#define HIDE_BLUR_RAMP_MS    120.0
+#define HIDE_DEFOCUS_MS      120.0
+#define HIDE_HEAD_CRISP_PX   0.05f
 #define MARGIN_PX           192
 #define MAX_SPRITE_PIXELS   (8u * 1024 * 1024)
 #define STAMP_PIXELS        32000000.0
@@ -300,6 +309,34 @@ static unsigned g_crispBlurSpriteVer;
 static bool g_stampUseBlur;
 static bool g_fadeStampUseBlur;
 static const UINT32* g_stampSprite;
+// Hidden-head blur transition buffers/state. The trail stamps keep using the
+// normal speed-matched g_blurOut bitmap; the hidden replacement head can use
+// its own transitional radius so hide/restore blur is continuous without
+// altering trail appearance.
+static const UINT32* g_headSprite;
+static UINT32* g_headBlurOut;
+static int g_headBlurOutCap;
+static UINT32* g_headBlurAlt;
+static int g_headBlurAltCap;
+static bool g_headBlurValid;
+static float g_headBlurRadius;
+static unsigned g_headBlurSpriteVer;
+static bool g_headBlendActive;
+static float g_headBlendR;
+static float g_headBlendFromR;
+static double g_headBlendStartMs;
+static double g_headBlendDurMs;
+static bool g_headBlendCrisp;
+static bool g_headBlendToCrisp;
+static float g_headDisplayedR;
+static bool g_wasHiddenView;
+static bool g_hideDefocusActive;
+static bool g_hideDefocusCrisp;
+static bool g_releaseDefocus;
+static bool g_skipHeadBlendUpdate;
+static bool g_headBlendFramePrepared;
+static float g_lastTrailR;
+static bool g_lastTrailUsesBlur;
 
 // Lightweight tracker that follows the native window position between
 // compositor frames so the blurred replacement never lags behind the real
@@ -3086,7 +3123,7 @@ static inline UINT32 CachedHeadShadowAlpha(int lx, int ly, int W, int H) {
 // In hidden mode a synthetic DWM-style shadow is drawn around/under this head
 // so the simulated window keeps the same edge/shadow as the real window.
 static void OverwriteHeadJob(int part, int parts) {
-    const UINT32* sprite = g_stampSprite ? g_stampSprite : g_sprite;
+    const UINT32* sprite = g_headSprite ? g_headSprite : (g_stampSprite ? g_stampSprite : g_sprite);
     if (!g_trail || !sprite) return;
     bool shadow = g_headDrawShadow;
     const RECT& target = shadow ? g_headShadowRect : g_headRect;
@@ -3387,6 +3424,7 @@ static void PumpLiveAsync() {
 }
 
 static void UpdateTrailBlur();
+static void UpdateHeadBlend(double nowMs, float trailR, bool trailUsesBlur);
 static bool Present(const RECT& dirtyLocal, bool sync) {
     if (g_monOvN <= 0 || !g_memDc || !g_dib || !g_bits) return false;
     RECT d = dirtyLocal;
@@ -3664,7 +3702,13 @@ static void PaceWaitBeforeRender() {
             double dl1 = QpcMs(); diagLiveMs += dl1 - dl0;
             double db0 = QpcMs();
 #endif
+            g_skipHeadBlendUpdate = true;
             UpdateTrailBlur();
+            g_skipHeadBlendUpdate = false;
+            if (!g_headBlendFramePrepared) {
+                UpdateHeadBlend(QpcMs(), g_lastTrailR, g_lastTrailUsesBlur);
+                g_headBlendFramePrepared = true;
+            }
 #ifdef WAT_DIAG
             double db1 = QpcMs(); diagBlurMs += db1 - db0;
             diagLoops++;
@@ -3719,7 +3763,13 @@ static void PaceWaitBeforeRender() {
         double rem = startAt - now;
         if (rem <= 0.25) break;
         PerformLiveRefresh(deadlineUpdate);
+        g_skipHeadBlendUpdate = true;
         UpdateTrailBlur();
+        g_skipHeadBlendUpdate = false;
+        if (!g_headBlendFramePrepared) {
+            UpdateHeadBlend(QpcMs(), g_lastTrailR, g_lastTrailUsesBlur);
+            g_headBlendFramePrepared = true;
+        }
         now = QpcMs();
         if (now >= startAt - 0.25) break;
         double slice = now + (rem > 3.0 ? 2.0 : rem - 0.25);
@@ -3758,6 +3808,8 @@ static bool IsValidMoveWindow(HWND hwnd) {
 static void EndSession();
 static void BeginFadeOut(LONGLONG now);
 static void StartTrailFade(LONGLONG now);
+static void BeginReleaseDefocus();
+static void FinishReleaseDefocus(LONGLONG now);
 static double MeasureTrailPathSpeed(LONGLONG now, double* outStraight);
 
 static void UpdateFrameGap() {
@@ -3965,14 +4017,25 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
     bool hideWhenFast = g_hideWhenFast.load(std::memory_order_relaxed) != 0;
     int hideSpeed = g_hideSpeed.load(std::memory_order_relaxed);
     bool fadeActive = g_fadingOut || (g_trailAging && g_lastMotionTime <= g_fadeStart);
-    if (!hideWhenFast) {
+    if (g_releaseDefocus) {
+        // Button released while the replacement was still blurred: keep the
+        // defocus unblur running to completion while the real window is
+        // already shown beneath the topmost click-through replacement.
+        g_hideWanted = true;
+        g_hideDefocusActive = true;
+        g_hideSlowSince = 0;
+    } else if (!hideWhenFast) {
         g_hideWanted = false;
         g_hideRestoreSlow = false;
+        g_hideDefocusActive = false;
+        g_hideDefocusCrisp = false;
     } else if (fadeActive) {
         // A release or stationary fade is in progress; stale trailMs speed
         // history must not re-request hiding until actual motion resumes.
         g_hideWanted = false;
         g_hideRestoreSlow = false;
+        g_hideDefocusActive = false;
+        g_hideDefocusCrisp = false;
         g_hideSlowSince = 0;
     } else if (now < g_hideSuppressUntil) {
         // Keep the real window visible during/just after a resize or monitor
@@ -3980,6 +4043,8 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
         // Windows changes the window's DPI.
         g_hideWanted = false;
         g_hideRestoreSlow = false;
+        g_hideDefocusActive = false;
+        g_hideDefocusCrisp = false;
         g_hideSlowSince = 0;
     } else {
         bool stopped = hadSample && now - g_lastMove > HIDE_STOP_MS;
@@ -3987,13 +4052,26 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
             // Stop detection takes precedence over stale speed history: while
             // truly stationary the trailMs history still contains pre-stop
             // motion, which must not latch hideWanted back on during the stop.
-            if (g_hideWanted) {
+            if (g_hideWanted && !g_hideDefocusActive) {
+                if (g_realHidden) {
+                    // Do not restore abruptly from a blurred hidden head:
+                    // unblur the replacement first, then hand off to the real
+                    // window once it is visually crisp again.
+                    g_hideDefocusActive = true;
+                    g_hideDefocusCrisp = false;
 #ifdef WAT_DIAG
-                DIAG("hide_wanted_off,t=%.3f,reason=stopped,lastMoveAge=%lld,cursorMoved=%d,wall=%lld",
-                     (double)now, (long long)(now - g_lastMove), cursorMoved ? 1 : 0, WallMs());
+                    DIAG("hide_wanted_off,t=%.3f,reason=stopped,lastMoveAge=%lld,cursorMoved=%d,wall=%lld",
+                         (double)now, (long long)(now - g_lastMove), cursorMoved ? 1 : 0, WallMs());
+                    DIAG("hide_defocus_begin,reason=stopped,t=%.3f,wall=%lld", (double)now, WallMs());
 #endif
+                } else {
+#ifdef WAT_DIAG
+                    DIAG("hide_wanted_off,t=%.3f,reason=stopped,lastMoveAge=%lld,cursorMoved=%d,wall=%lld",
+                         (double)now, (long long)(now - g_lastMove), cursorMoved ? 1 : 0, WallMs());
+#endif
+                    g_hideWanted = false;
+                }
             }
-            g_hideWanted = false;
             g_hideRestoreSlow = false;
             g_hideSlowSince = 0;
         } else if (hideSpeed <= 0) {
@@ -4004,6 +4082,8 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
             }
             g_hideWanted = true;
             g_hideRestoreSlow = false;
+            g_hideDefocusActive = false;
+            g_hideDefocusCrisp = false;
             g_lastFast = now;
             g_hideSlowSince = 0;
         } else if (dt >= 8) {
@@ -4021,9 +4101,19 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
 #endif
                     g_hideWanted = true;
                     g_hideRestoreSlow = false;
+                    g_hideDefocusActive = false;
+                    g_hideDefocusCrisp = false;
                     g_lastFast = now;
                     g_hideSlowSince = 0;
                 } else if (g_hideWanted) {
+                    if (g_hideDefocusActive) {
+                        g_hideDefocusActive = false;
+                        g_hideDefocusCrisp = false;
+#ifdef WAT_DIAG
+                        DIAG("hide_defocus_abort,reason=fast,t=%.3f,speed=%.1f,wall=%lld",
+                             (double)now, hideSpeedCur, WallMs());
+#endif
+                    }
                     g_lastFast = now;
                     g_hideSlowSince = 0;
                 } else {
@@ -4032,17 +4122,45 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
                     g_hideSlowSince = 0;
                 }
             } else if (g_hideWanted && hideSpeedCur < hidePx * 0.80) {
-                if (g_hideSlowSince == 0) g_hideSlowSince = now;
-                if (now - g_hideSlowSince >= HIDE_RESTORE_MS) {
-#ifdef WAT_DIAG
-                    DIAG("hide_wanted_off,t=%.3f,reason=slower,speed=%.1f,hidePx=%.1f,slowMs=%lld,wall=%lld",
-                         (double)now, hideSpeedCur, hidePx, (long long)(now - g_hideSlowSince), WallMs());
-#endif
-                    g_hideWanted = false;
-                    g_hideRestoreSlow = true;
+                if (g_hideDefocusActive) {
                     g_hideSlowSince = 0;
+                } else {
+                    if (g_hideSlowSince == 0) g_hideSlowSince = now;
+                    if (now - g_hideSlowSince >= HIDE_RESTORE_MS) {
+                        if (g_realHidden) {
+                            // Start smooth unblur of the hidden replacement;
+                            // the actual restore happens once it is crisp.
+                            g_hideDefocusActive = true;
+                            g_hideDefocusCrisp = false;
+                            g_hideRestoreSlow = true;
+#ifdef WAT_DIAG
+                            DIAG("hide_wanted_off,t=%.3f,reason=slower,speed=%.1f,hidePx=%.1f,slowMs=%lld,wall=%lld",
+                                 (double)now, hideSpeedCur, hidePx, (long long)(now - g_hideSlowSince), WallMs());
+                            DIAG("hide_defocus_begin,reason=slower,t=%.3f,speed=%.1f,wall=%lld",
+                                 (double)now, hideSpeedCur, WallMs());
+#endif
+                        } else {
+#ifdef WAT_DIAG
+                            DIAG("hide_wanted_off,t=%.3f,reason=slower,speed=%.1f,hidePx=%.1f,slowMs=%lld,wall=%lld",
+                                 (double)now, hideSpeedCur, hidePx, (long long)(now - g_hideSlowSince), WallMs());
+#endif
+                            g_hideWanted = false;
+                            g_hideRestoreSlow = true;
+                        }
+                        g_hideSlowSince = 0;
+                    }
                 }
             } else {
+                if (g_hideDefocusActive) {
+                    // Speed recovered into the hysteresis band before the
+                    // restore was committed: stay hidden and ramp blur back.
+                    g_hideDefocusActive = false;
+                    g_hideDefocusCrisp = false;
+#ifdef WAT_DIAG
+                    DIAG("hide_defocus_abort,reason=band,t=%.3f,speed=%.1f,wall=%lld",
+                         (double)now, hideSpeedCur, WallMs());
+#endif
+                }
                 g_hideSlowSince = 0;
             }
         }
@@ -4078,17 +4196,18 @@ static bool RenderFrame(LONGLONG now, bool restoreMask = false, bool deferPresen
 
 static void DemoteOverlaysAfterRestore() {
     if (!g_shown) return;
-    if (!g_topmostTrail) {
-        for (int oi = 0; oi < g_monOvN; oi++) {
-            MonOverlay& m = g_monOv[oi];
-            if (!m.hwnd || !m.shown) continue;
-            SetWindowPos(m.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
-                         SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
-        }
+    if (g_topmostTrail) return;
+    // Demote each overlay directly to the slot behind the restored active
+    // window in one SetWindowPos call: this clears WS_EX_TOPMOST and inserts
+    // it below the real window atomically, with no intermediate frame where
+    // the trail overlay sits at the top of the normal z-order band.
+    for (int oi = 0; oi < g_monOvN; oi++) {
+        MonOverlay& m = g_monOv[oi];
+        if (!m.hwnd || !m.shown) continue;
+        SetWindowPos(m.hwnd, g_activeHwnd ? g_activeHwnd : HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
-    g_overlayBehindHwnd = nullptr;
-    PlaceOverlayBehindActive();
+    g_overlayBehindHwnd = g_activeHwnd;
 }
 
 static void ServiceRestoreHandoff() {
@@ -4102,11 +4221,27 @@ static void ServiceRestoreHandoff() {
     DIAG("restore_handoff_end,t=%.3f,hidden=%d,shown=%d,fading=%d,active=%d",
          QpcMs(), g_realHidden ? 1 : 0, g_shown ? 1 : 0, g_fadingOut ? 1 : 0, g_activeSession ? 1 : 0);
 #endif
-    if (g_shown) DemoteOverlaysAfterRestore();
+    if (g_shown) {
+        // Make sure the restored window's first composited frame and the
+        // topmost crisp handoff mask are both committed before swapping the
+        // overlay behind the real window.
+        DwmFlush();
+        DemoteOverlaysAfterRestore();
+    }
 }
 
 static void RestoreRealWindowVisibility(bool simple = false) {
     if (!g_realHidden) return;
+    g_hideDefocusActive = false;
+    g_hideDefocusCrisp = false;
+    g_headBlendActive = false;
+    g_headBlendR = 0;
+    g_headBlendFromR = 0;
+    g_headBlendToCrisp = false;
+    g_headBlendCrisp = true;
+    g_headBlurValid = false;
+    g_headDisplayedR = 0;
+    g_wasHiddenView = false;
     HWND hwnd = g_realHiddenHwnd;
     DWORD err = 0;
     bool ok = true;
@@ -4190,9 +4325,9 @@ static void RestoreRealWindowVisibility(bool simple = false) {
 #endif
             double tick = g_tickPeriodMs;
             if (tick < 0.5 || tick > 50.0) tick = 16.667;
-            double holdMs = tick * 2.0 + 4.0;
-            if (holdMs < 12.0) holdMs = 12.0;
-            if (holdMs > 60.0) holdMs = 60.0;
+            double holdMs = tick * 3.0 + 8.0;
+            if (holdMs < 28.0) holdMs = 28.0;
+            if (holdMs > 80.0) holdMs = 80.0;
             // Only hold the topmost mask when a visible overlay is active;
             // during release the normal render loop keeps the mask following
             // the drawn/moving window and fades the trail.
@@ -4229,6 +4364,85 @@ static void RestoreRealWindowVisibility(bool simple = false) {
     g_lastRestoreTime = Now();
     g_histTransitionGuard.store(false, std::memory_order_relaxed);
     if (!g_restoreHoldActive && g_shown) DemoteOverlaysAfterRestore();
+}
+
+// Button released while the hidden replacement is still blurred: the real
+// window must become responsive immediately, but showing it normally would
+// expose a crisp pop-in. Raise the opaque replacement topmost (its pixels do
+// not change), show the real window underneath it, and let the replacement
+// ease to crisp before demoting it and starting the normal trail fade. The
+// overlay is click-through, so the real window receives input throughout.
+static void BeginReleaseDefocus() {
+    if (!g_realHidden || g_releaseDefocus) return;
+    HWND hwnd = g_realHiddenHwnd;
+    g_releaseDefocus = true;
+    g_hideWanted = true;
+    g_hideDefocusActive = true;
+    g_hideDefocusCrisp = false;
+    if (g_shown) {
+        for (int oi = 0; oi < g_monOvN; oi++) {
+            MonOverlay& m = g_monOv[oi];
+            if (!m.hwnd || !m.shown || !IsWindowVisible(m.hwnd)) continue;
+            LONG_PTR ex = GetWindowLongPtrW(m.hwnd, GWL_EXSTYLE);
+            if (!(ex & WS_EX_TOPMOST)) {
+                SetWindowPos(m.hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                             SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+            }
+        }
+    }
+    g_topmostTrail = true;
+    g_overlayBehindHwnd = nullptr;
+    if (hwnd && IsWindow(hwnd)) {
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                     SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+        if (!IsWindowVisible(hwnd)) ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);
+        RedrawWindow(hwnd, nullptr, nullptr,
+                     RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+        EnumChildWindows(hwnd, RedrawRestoredChild, 0);
+    }
+    if (g_realBoostedThread && g_realHiddenThread) {
+        SetThreadPriority(g_realHiddenThread, g_realOrigThreadPriority);
+    }
+    if (g_realHiddenThread) {
+        CloseHandle(g_realHiddenThread);
+        g_realHiddenThread = nullptr;
+    }
+    g_realBoostedThread = false;
+    g_realOrigThreadPriority = 0;
+    g_realHidden = false;
+    g_realHiddenAtomic.store(false, std::memory_order_release);
+    g_realHiddenHwnd = nullptr;
+    g_realOrigTransitionsDisabled = false;
+    g_realHideFailLogged = false;
+    g_lastRestoreTime = Now();
+    g_histTransitionGuard.store(false, std::memory_order_relaxed);
+#ifdef WAT_DIAG
+    DIAG("release_defocus_begin,hwnd=%p,displayedR=%.3f,wall=%lld,t=%.3f",
+         hwnd, (double)g_headDisplayedR, WallMs(), QpcMs());
+#endif
+}
+
+static void FinishReleaseDefocus(LONGLONG now) {
+    if (!g_releaseDefocus) return;
+    g_releaseDefocus = false;
+    g_hideWanted = false;
+    g_hideDefocusActive = false;
+    g_hideDefocusCrisp = false;
+    g_topmostTrail = false;
+    for (int oi = 0; oi < g_monOvN; oi++) {
+        MonOverlay& m = g_monOv[oi];
+        if (!m.hwnd || !m.shown) continue;
+        SetWindowPos(m.hwnd, g_activeHwnd ? g_activeHwnd : HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    }
+    g_overlayBehindHwnd = g_activeHwnd;
+#ifdef WAT_DIAG
+    DIAG("release_defocus_end,displayedR=%.3f,wall=%lld,t=%.3f",
+         (double)g_headDisplayedR, WallMs(), QpcMs());
+#endif
+    if (g_activeSession && !g_fadingOut) BeginFadeOut(now);
 }
 
 static bool ApplyRealWindowHide(HWND hwnd) {
@@ -4324,6 +4538,13 @@ static void ReleaseCrisp() {
     free(g_blurAlt);
     g_blurAlt = nullptr;
     g_blurAltCap = 0;
+    free(g_headBlurOut);
+    g_headBlurOut = nullptr;
+    g_headBlurOutCap = 0;
+    free(g_headBlurAlt);
+    g_headBlurAlt = nullptr;
+    g_headBlurAltCap = 0;
+    g_headBlurValid = false;
     g_blurWriteTarget = nullptr;
     g_crispValid = false;
     g_crispBlurRX = g_crispBlurRY = 0;
@@ -4372,7 +4593,22 @@ static bool EnsureCrispBuffer() {
             g_blurAltCap = (int)n;
         }
     }
-    return g_blurOut != nullptr && g_blurAlt != nullptr;
+    if ((int)n > g_headBlurOutCap) {
+        UINT32* ho = (UINT32*)realloc(g_headBlurOut, n * 4);
+        if (ho) {
+            g_headBlurOut = ho;
+            g_headBlurOutCap = (int)n;
+        }
+    }
+    if ((int)n > g_headBlurAltCap) {
+        UINT32* ha = (UINT32*)realloc(g_headBlurAlt, n * 4);
+        if (ha) {
+            g_headBlurAlt = ha;
+            g_headBlurAltCap = (int)n;
+        }
+    }
+    return g_blurOut != nullptr && g_blurAlt != nullptr &&
+           g_headBlurOut != nullptr && g_headBlurAlt != nullptr;
 }
 
 static inline int ClampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -4995,9 +5231,253 @@ static bool UpdateTrailBlurBitmap(float radius, float dirX, float dirY) {
     return true;
 }
 
+// Render the hidden replacement head blur into its own buffer. The trail
+// stamps keep using g_blurOut (normal speed-matched blur); this dedicated
+// buffer is only used while the head blur is easing in/out at a hide or
+// restore boundary.
+static bool BuildHeadBlurBitmap(float radius, float dirX, float dirY) {
+    if (!g_sprite || !g_headBlurOut || !g_headBlurAlt) return false;
+    float R = radius;
+    if (R < 0) R = 0;
+    float maxBlur = (float)MAX_BLUR_RADIUS * g_spriteDpiScale;
+    if (R > maxBlur) R = maxBlur;
+    int W = g_spriteW, H = g_spriteH;
+    int maxR = (W < H ? W : H) - 1;
+    if (maxR < 0) maxR = 0;
+    float maxBySprite = maxR / 2.0f;
+    if (R > maxBySprite) R = maxBySprite;
+    if (R <= 0.001f) {
+        g_headBlurValid = false;
+        return false;
+    }
+    int rLo = (int)floor((double)R + 1e-4);
+    float frac = R - (float)rLo;
+    if (frac < 0.02f) frac = 0.0f;
+    else if (frac > 0.98f) { rLo++; frac = 0.0f; }
+    int maxBlurInt = (int)floor((double)maxBlur + 1e-4);
+    if (rLo > maxBlurInt) { rLo = maxBlurInt; frac = 0; }
+    if ((float)(rLo + 1) > maxBySprite + 1e-4f) frac = 0;
+    const UINT32* low = nullptr;
+    if (rLo > 0) {
+        if (!RenderBlurPass(rLo, dirX, dirY, g_headBlurOut)) {
+            g_headBlurValid = false;
+            return false;
+        }
+        low = g_headBlurOut;
+    } else {
+        low = g_sprite;
+    }
+    if (frac > 0.0f) {
+        if (!RenderBlurPass(rLo + 1, dirX, dirY, g_headBlurAlt)) {
+            g_headBlurValid = false;
+            return false;
+        }
+        BlendBlurBuffers(low, g_headBlurAlt, g_headBlurOut, (size_t)W * H, frac);
+    } else if (rLo <= 0) {
+        g_headBlurValid = false;
+        return false;
+    }
+    g_headBlurRadius = R;
+    g_headBlurSpriteVer = g_spriteVersion;
+    g_headBlurValid = true;
+    return true;
+}
+
+// Drive the hidden head's blur transition state once per rendered frame.
+// trailR is the currently displayed trail blur radius (0 when trails are
+// crisp/disabled).
+static void UpdateHeadBlend(double nowMs, float trailR, bool trailUsesBlur) {
+    // Pacing-wait iterations refresh the live trail blur only; the head blur
+    // transition must advance/build once per actually presented frame.
+    if (g_skipHeadBlendUpdate) return;
+    bool hiddenViewWillShow = g_hideWanted && !g_fadingOut && !g_trailAging && !g_inResize &&
+                              g_activeSession && g_sprite && !g_restoreHoldActive;
+    if (!hiddenViewWillShow) {
+        g_wasHiddenView = false;
+        g_headBlendActive = false;
+        g_headBlendR = 0;
+        g_headBlendFromR = 0;
+        g_headBlendToCrisp = false;
+        g_headBlendCrisp = true;
+        g_headBlurValid = false;
+        g_headDisplayedR = 0.0f;
+        if (!g_hideWanted) g_hideDefocusCrisp = false;
+        return;
+    }
+    float steadyR = trailUsesBlur ? trailR : 0.0f;
+    if (!g_wasHiddenView) {
+        g_wasHiddenView = true;
+        g_headBlendActive = true;
+        g_headBlendFromR = 0.0f;
+        g_headBlendR = 0.0f;
+        g_headBlendStartMs = nowMs;
+        g_headBlendDurMs = HIDE_BLUR_RAMP_MS;
+        g_headBlendToCrisp = false;
+        g_headBlendCrisp = true;
+        g_headBlurValid = false;
+        g_headDisplayedR = 0.0f;
+        g_hideDefocusCrisp = false;
+#ifdef WAT_DIAG
+        DIAG("hide_blur_ramp_begin,t=%.3f,trailR=%.3f,wall=%lld", nowMs, (double)trailR, WallMs());
+#endif
+    }
+    if (g_hideDefocusActive) {
+        if (!g_headBlendActive || !g_headBlendToCrisp) {
+            // Start (or restart) the smooth unblur from the radius that was
+            // actually displayed on the previous head frame. The live trail
+            // blur may already have snapped/changed target on this tick; the
+            // head must still continue seamlessly from what the eye last saw.
+            float fromR = (g_headBlendActive && !g_headBlendToCrisp) ? g_headBlendR : g_headDisplayedR;
+            g_headBlendActive = true;
+            g_headBlendFromR = fromR;
+            g_headBlendR = fromR;
+            g_headBlendStartMs = nowMs;
+            g_headBlendDurMs = HIDE_DEFOCUS_MS;
+            g_headBlendToCrisp = true;
+            g_headBlendCrisp = (fromR <= HIDE_HEAD_CRISP_PX);
+            g_headBlurValid = false;
+#ifdef WAT_DIAG
+            DIAG("hide_defocus_blur_begin,t=%.3f,fromR=%.3f,trailR=%.3f,wall=%lld",
+                 nowMs, (double)fromR, (double)trailR, WallMs());
+#endif
+        }
+        double u = (nowMs - g_headBlendStartMs) / (g_headBlendDurMs > 1.0 ? g_headBlendDurMs : 1.0);
+        if (u < 0.0) u = 0.0;
+        if (u > 1.0) u = 1.0;
+        double e = u * u * (3.0 - 2.0 * u);
+        float r = (float)((double)g_headBlendFromR * (1.0 - e));
+        if (u >= 1.0 || r <= HIDE_HEAD_CRISP_PX) {
+            g_headBlendR = 0.0f;
+            g_headBlendCrisp = true;
+            g_headBlurValid = false;
+            g_headDisplayedR = 0.0f;
+            if (!g_hideDefocusCrisp) {
+                g_hideDefocusCrisp = true;
+#ifdef WAT_DIAG
+                DIAG("hide_defocus_crisp,t=%.3f,wall=%lld", nowMs, WallMs());
+#endif
+            }
+            return;
+        }
+        g_headBlendR = r;
+        g_headBlendCrisp = false;
+        g_headDisplayedR = r;
+    } else {
+        g_hideDefocusCrisp = false;
+        if (!g_headBlendActive) {
+            // Steady hidden: normally follow the shared speed-matched trail
+            // blur. If that blur is about to snap (e.g. the debounce/hold
+            // releases to crisp, or a deferred rebuild catches up by a large
+            // step), bridge the change with a smooth head-only blend from the
+            // radius actually on screen so the replacement never flashes.
+            float target = steadyR;
+            float delta = target - g_headDisplayedR;
+            bool abruptToCrisp = target <= 0.001f && g_headDisplayedR > 0.15f;
+            if (fabsf(delta) > 2.0f || abruptToCrisp) {
+                g_headBlendActive = true;
+                g_headBlendFromR = g_headDisplayedR;
+                g_headBlendR = g_headDisplayedR;
+                g_headBlendStartMs = nowMs;
+                float f = fabsf(delta) / 8.0f;
+                if (f < 0.35f) f = 0.35f;
+                if (f > 1.0f) f = 1.0f;
+                g_headBlendDurMs = HIDE_BLUR_RAMP_MS * f;
+                g_headBlendToCrisp = false;
+                g_headBlendCrisp = (g_headDisplayedR <= 0.001f);
+                g_headBlurValid = false;
+#ifdef WAT_DIAG
+                DIAG("head_blur_snap_blend,t=%.3f,fromR=%.3f,toR=%.3f,wall=%lld",
+                     nowMs, (double)g_headBlendFromR, (double)target, WallMs());
+#endif
+            } else {
+                g_headDisplayedR = target;
+                return;
+            }
+        }
+        if (g_headBlendToCrisp) {
+            // Defocus was cancelled because speed picked up again: ramp from
+            // the current head radius back to the speed-matched blur.
+            g_headBlendFromR = g_headBlendR;
+            g_headBlendStartMs = nowMs;
+            g_headBlendDurMs = HIDE_BLUR_RAMP_MS * 0.75;
+            g_headBlendToCrisp = false;
+#ifdef WAT_DIAG
+            DIAG("hide_defocus_blur_abort,t=%.3f,fromR=%.3f,toR=%.3f,wall=%lld",
+                 nowMs, (double)g_headBlendFromR, (double)steadyR, WallMs());
+#endif
+        }
+        double u = (nowMs - g_headBlendStartMs) / (g_headBlendDurMs > 1.0 ? g_headBlendDurMs : 1.0);
+        if (u < 0.0) u = 0.0;
+        if (u > 1.0) u = 1.0;
+        double e = u * u * (3.0 - 2.0 * u);
+        float target = steadyR;
+        float r = (float)((double)g_headBlendFromR + ((double)target - (double)g_headBlendFromR) * e);
+        if (u >= 1.0) {
+            g_headBlendActive = false;
+            g_headBlendR = target;
+            g_headBlendCrisp = (target <= 0.001f);
+            g_headBlurValid = false;
+            g_headDisplayedR = target;
+#ifdef WAT_DIAG
+            DIAG("hide_blur_ramp_end,t=%.3f,R=%.3f,wall=%lld", nowMs, (double)target, WallMs());
+#endif
+            return;
+        }
+        if (r <= 0.001f) {
+            g_headBlendR = 0.0f;
+            g_headBlendCrisp = true;
+            g_headBlurValid = false;
+            g_headDisplayedR = 0.0f;
+            return;
+        }
+        g_headBlendR = r;
+        g_headBlendCrisp = false;
+        g_headDisplayedR = r;
+    }
+    if (g_headBlendActive && !g_headBlendCrisp) {
+        if (!g_headBlurValid || g_headBlurSpriteVer != g_spriteVersion ||
+            fabsf(g_headBlurRadius - g_headBlendR) > 0.004f) {
+            if (BuildHeadBlurBitmap(g_headBlendR, g_liveDirX, g_liveDirY)) {
+#ifdef WAT_DIAG
+                DIAG("head_blur,t=%.3f,R=%.3f,dx=%.3f,dy=%.3f,wall=%lld",
+                     nowMs, (double)g_headBlurRadius, (double)g_liveDirX, (double)g_liveDirY, WallMs());
+#endif
+            }
+        }
+        if (!g_headBlurValid) {
+            g_headBlendCrisp = true;
+            g_headDisplayedR = 0.0f;
+        }
+    }
+}
+
+// Called after the live trail blur has been (re)computed for this frame. When
+// the head blend was already prepared during pacing-wait slack, only re-run it
+// if the trail blur changed enough to matter (e.g. it snapped to crisp or
+// jumped after a deferred rebuild); otherwise keep the prebuilt head state.
+static void NotifyTrailBlurForHead(float trailR, bool trailUsesBlur) {
+    double nowMs = QpcMs();
+    g_lastTrailR = trailR;
+    g_lastTrailUsesBlur = trailUsesBlur;
+    if (!g_headBlendFramePrepared) {
+        UpdateHeadBlend(nowMs, trailR, trailUsesBlur);
+        return;
+    }
+    if (g_headBlendActive) return;
+    float newSteady = trailUsesBlur ? trailR : 0.0f;
+    float delta = newSteady - g_headDisplayedR;
+    bool abruptToCrisp = newSteady <= 0.001f && g_headDisplayedR > 0.15f;
+    if (fabsf(delta) > 0.4f || abruptToCrisp) {
+        UpdateHeadBlend(nowMs, trailR, trailUsesBlur);
+    } else {
+        g_headDisplayedR = newSteady;
+    }
+}
+
 static void UpdateTrailBlur() {
     if (!g_activeSession || !g_sprite || g_inResize) {
         g_stampUseBlur = false;
+        NotifyTrailBlurForHead(0.0f, false);
         return;
     }
     // Never display the old opaque crisp replacement window.
@@ -5150,6 +5630,7 @@ static void UpdateTrailBlur() {
         g_stampUseBlur = false;
         g_blurPendingRadius = 0;
         g_blurPendingSinceMs = 0;
+        NotifyTrailBlurForHead(0.0f, false);
         return;
     }
     // Refresh blur direction/radius at up to ~60 Hz when it has changed
@@ -5221,6 +5702,7 @@ static void UpdateTrailBlur() {
                      diagSpriteCh ? "S" : "", diagRadCh ? "R" : "", diagDirCh ? "D" : "",
                      diagWasValid ? 1 : 0, effR, QpcMs());
 #endif
+                NotifyTrailBlurForHead(0.0f, false);
                 return;
             }
             double blurEndMs = QpcMs();
@@ -5239,6 +5721,11 @@ static void UpdateTrailBlur() {
         }
     }
     g_stampUseBlur = (g_blurOut != nullptr);
+    {
+        bool trailUsesBlur = g_stampUseBlur && g_crispValid;
+        float trailR = trailUsesBlur ? g_crispBlurRadius : 0.0f;
+        NotifyTrailBlurForHead(trailR, trailUsesBlur);
+    }
 }
 
 static DWORD WINAPI TrackThread(void* arg) {
@@ -5591,6 +6078,18 @@ static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, L
     ReleaseSRWLockExclusive(&g_histLock);
     g_hideWanted = false;
     g_hideRestoreSlow = false;
+    g_hideDefocusActive = false;
+    g_hideDefocusCrisp = false;
+    g_releaseDefocus = false;
+    g_headBlendActive = false;
+    g_headBlendR = 0;
+    g_headBlendFromR = 0;
+    g_headBlendToCrisp = false;
+    g_headBlendCrisp = true;
+    g_headBlurValid = false;
+    g_headDisplayedR = 0;
+    g_wasHiddenView = false;
+    g_headSprite = nullptr;
     g_lastMove = now;
     g_lastFast = 0;
     g_hideSlowSince = 0;
@@ -5853,6 +6352,18 @@ static void EndSession() {
     ReleaseSRWLockExclusive(&g_histLock);
     g_hideWanted = false;
     g_hideRestoreSlow = false;
+    g_hideDefocusActive = false;
+    g_hideDefocusCrisp = false;
+    g_releaseDefocus = false;
+    g_headBlendActive = false;
+    g_headBlendR = 0;
+    g_headBlendFromR = 0;
+    g_headBlendToCrisp = false;
+    g_headBlendCrisp = true;
+    g_headBlurValid = false;
+    g_headDisplayedR = 0;
+    g_wasHiddenView = false;
+    g_headSprite = nullptr;
     g_hideSlowSince = 0;
     g_lastRestoreTime = 0;
     g_hideSuppressUntil = 0;
@@ -6410,7 +6921,8 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
              cminX, cminY, cmaxX, cmaxY, amax);
     }
 #endif
-    if (g_stampN == 0 && !handoffMask) {
+    bool releaseHeadOnly = g_releaseDefocus && !g_fadingOut && !g_trailAging;
+    if (g_stampN == 0 && !handoffMask && !releaseHeadOnly) {
 #ifdef WAT_DIAG
         DIAG("trail_frame_empty,t=%.3f,fade=%d,aging=%d,zero=%d,copies=%d", (double)now,
              g_fadingOut ? 1 : 0, g_trailAging ? 1 : 0, g_fadeZeroPresented ? 1 : 0, g_copyN);
@@ -6484,14 +6996,16 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
     // So stamp copies only outside the core rectangle and draw the core once.
     // This is visually equivalent but avoids tens of full-window blends per
     // frame (the main CPU spike source on large windows).
-    bool hiddenView = !handoffMask && !applyFade && g_hideWanted && g_stampN > 0;
+    bool hiddenView = !handoffMask && !applyFade && g_hideWanted && (g_stampN > 0 || releaseHeadOnly);
+    // The hidden replacement head is drawn at the live window rect sampled
+    // for this frame (curRect), never at a potentially lagging older trail
+    // stamp, so the original window's swap to/from the replacement cannot
+    // shift position.
     RECT headRect = curRect;
-    if (hiddenView) {
-        int hx = g_stampList[g_stampN - 1].x;
-        int hy = g_stampList[g_stampN - 1].y;
-        headRect = MakeRect(hx, hy, hx + g_spriteW, hy + g_spriteH);
-    }
-    bool drawHeadShadow = hiddenView;
+    // During release-defocus the real window is already visible beneath the
+    // topmost replacement, so keep its real DWM shadow and skip the synthetic
+    // one (no doubled shadow, no shadow swap when the overlay is demoted).
+    bool drawHeadShadow = hiddenView && !g_releaseDefocus;
     RECT headShadowRect = headRect;
     if (drawHeadShadow) {
         headShadowRect.left -= g_shadowSideDist;
@@ -6552,22 +7066,40 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
 #ifdef WAT_DIAG
     double diagStampT0 = QpcMs();
 #endif
-    RunParallel(StampBandJob);
-    bool doHead = (!applyFade && g_stampN > 0 && g_stampSprite) || (handoffMask && g_sprite);
+    if (g_stampN > 0) RunParallel(StampBandJob);
+    bool doHead = (!applyFade && (g_stampN > 0 || releaseHeadOnly) && (g_stampSprite || g_sprite)) ||
+                  (handoffMask && g_sprite);
+    g_headSprite = nullptr;
     if (doHead) {
         if (hiddenView) {
             g_headRect = headRect;
             g_headShadowRect = headShadowRect;
-            g_headDrawShadow = true;
+            g_headDrawShadow = !g_releaseDefocus;
             // Hidden replacement is always fully opaque at 100% brightness.
             // It does not inherit the trail-copy target opacity; surrounding
             // trail copies keep their trailOpacity/strength calibration.
             g_headK = 256u;
+            if (g_headBlendActive) {
+                if (g_headBlendCrisp || g_headBlendR <= 0.001f) {
+                    g_headSprite = g_sprite;
+                } else if (g_headBlurValid && g_headBlurSpriteVer == g_spriteVersion) {
+                    g_headSprite = g_headBlurOut;
+                } else {
+                    g_headSprite = g_stampSprite;
+                }
+            }
 #ifdef WAT_DIAG
-            DIAG("head_overlay,t=%.3f,prevTarget=%.4f,headAlpha=1.0000,hiddenPct=100,headK=%u,trailPeak=%.3f,trailStrength=%.3f",
-                 (double)now, prevTarget, g_headK, peak, trailStrength);
+            {
+                double diagHeadR = g_headBlendActive ? (double)g_headBlendR : (double)g_headDisplayedR;
+                int diagCrisp = g_headBlendActive ? (g_headBlendCrisp ? 1 : 0)
+                                                  : (g_headDisplayedR <= 0.001f ? 1 : 0);
+                DIAG("head_overlay,t=%.3f,prevTarget=%.4f,headAlpha=1.0000,hiddenPct=100,headK=%u,trailPeak=%.3f,trailStrength=%.3f,headBlend=%d,headR=%.3f,crisp=%d,trailR=%.3f",
+                     (double)now, prevTarget, g_headK, peak, trailStrength,
+                     g_headBlendActive ? 1 : 0, diagHeadR, diagCrisp, (double)g_lastTrailR);
+            }
 #endif
             RunParallel(OverwriteHeadJob);
+            g_headSprite = nullptr;
         } else {
             // Single base snapshot under the visible real window matching the
             // accumulated target opacity of the dense copies. The real window
@@ -6640,7 +7172,7 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
 static void HandleMoveLoop(HWND moveHwnd, LONGLONG now) {
     RECT wr;
     if (!IsValidMoveWindow(moveHwnd) || !GetWindowRect(moveHwnd, &wr) || IsZoomed(moveHwnd)) {
-        if (g_activeSession && !g_fadingOut) BeginFadeOut(now);
+        if (g_activeSession && !g_fadingOut && !g_releaseDefocus) BeginFadeOut(now);
         g_pendingHwnd = nullptr;
         return;
     }
@@ -6904,6 +7436,12 @@ static DWORD WINAPI RenderThread(void*) {
 
         LONGLONG now = Now();
         bool leftDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+        if (g_releaseDefocus && (g_hideDefocusCrisp || !g_activeSession)) {
+            FinishReleaseDefocus(now);
+        }
+        if (!leftDown && g_realHidden && g_activeSession && !g_inResize && !g_releaseDefocus) {
+            BeginReleaseDefocus();
+        }
         bool buttons = leftDown || ((GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0);
         GUITHREADINFO gti = {};
         gti.cbSize = sizeof(gti);
@@ -6915,21 +7453,33 @@ static DWORD WINAPI RenderThread(void*) {
         }
         if (inMove) {
             HandleMoveLoop(moveHwnd, now);
-            if (g_realHidden &&
-                (!g_activeSession || !g_hideWanted || g_inResize || !leftDown ||
-                 !g_hideWhenFast.load(std::memory_order_relaxed) ||
-                 g_realHiddenHwnd != g_activeHwnd || !IsWindow(g_realHiddenHwnd))) {
+            {
+                bool hardRestore = (!g_activeSession || !g_hideWanted || g_inResize || !leftDown ||
+                                    !g_hideWhenFast.load(std::memory_order_relaxed) ||
+                                    g_realHiddenHwnd != g_activeHwnd || !IsWindow(g_realHiddenHwnd));
+                bool defocusDone = g_hideDefocusActive && g_hideDefocusCrisp;
+                if (g_realHidden && (hardRestore || defocusDone)) {
+                    bool simple = hardRestore && g_inResize;
+                    if (defocusDone && !hardRestore) {
+                        g_hideWanted = false;
+                        g_hideDefocusActive = false;
+                        g_hideDefocusCrisp = false;
 #ifdef WAT_DIAG
-                DIAG("real_restore_trigger,active=%d,hide=%d,resize=%d,setting=%d,left=%d,hwndEq=%d,iswin=%d,t=%.3f",
-                     g_activeSession ? 1 : 0, g_hideWanted ? 1 : 0, g_inResize ? 1 : 0,
-                     g_hideWhenFast.load(std::memory_order_relaxed), leftDown ? 1 : 0,
-                     g_realHiddenHwnd == g_activeHwnd ? 1 : 0,
-                     IsWindow(g_realHiddenHwnd) ? 1 : 0, QpcMs());
+                        DIAG("hide_defocus_end,t=%.3f,wall=%lld", QpcMs(), WallMs());
 #endif
-                RestoreRealWindowVisibility(g_inResize);
+                    }
+#ifdef WAT_DIAG
+                    DIAG("real_restore_trigger,active=%d,hide=%d,resize=%d,setting=%d,left=%d,hwndEq=%d,iswin=%d,defocusDone=%d,t=%.3f",
+                         g_activeSession ? 1 : 0, g_hideWanted ? 1 : 0, g_inResize ? 1 : 0,
+                         g_hideWhenFast.load(std::memory_order_relaxed), leftDown ? 1 : 0,
+                         g_realHiddenHwnd == g_activeHwnd ? 1 : 0,
+                         IsWindow(g_realHiddenHwnd) ? 1 : 0, defocusDone ? 1 : 0, QpcMs());
+#endif
+                    RestoreRealWindowVisibility(simple);
+                }
             }
         } else if (g_activeSession) {
-            if (!g_fadingOut) BeginFadeOut(now);
+            if (!g_fadingOut && !g_releaseDefocus) BeginFadeOut(now);
             g_lastCaptureFail = 0;
         } else if (g_pendingHwnd) {
             EndSession();
@@ -6965,6 +7515,7 @@ static DWORD WINAPI RenderThread(void*) {
             if (needsRender) {
                 bool force = g_shown && g_hideWanted != g_lastHideMode;
                 if (force || g_lastFrame == 0 || rn - g_lastFrame >= g_gap) {
+                    g_headBlendFramePrepared = false;
                     PaceWaitBeforeRender();
                     // Prepare the directional blur before reading the live
                     // window position, so a blur rebuild on a direction change
@@ -7198,4 +7749,5 @@ void Wh_ModUninit() {
     }
     Wh_Log(L"Uninit");
 }
+
 
