@@ -16,6 +16,8 @@
 /*
 # Liquid Deck
 
+**Before enabling Liquid Deck**, disable other top bars, including Mac OS 27 Finder Bar, Top Bar for Windows and macOS 26 Tahoe Menu Bar. They use the same screen edge and can overlap or reserve extra space.
+
 Open the top bar to control audio, brightness and playback or view notifications, photos and the calendar. The grid button changes layouts. The arrows switch between glass and blur.
 
 ![Liquid Deck layout](https://raw.githubusercontent.com/yellowsz13/liquid-deck/main/preview-deck1.png)
