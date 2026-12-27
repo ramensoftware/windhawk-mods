@@ -251,29 +251,28 @@
 
 // ==WindhawkModReadme==
 /*
-# Sonar Manager
+# 🎧 Sonar Manager
 
 Watches running processes and switches the **game channel** preset in
 SteelSeries Sonar to match the game you are playing. When no mapped game is
-running, it can restore a default preset (or leave Sonar alone). Source code &
-issue tracker: <https://github.com/Axsayber/sonar-manager>.
+running, it can restore a default preset (or leave Sonar alone).
 
 ![Sonar Manager — how it works](https://raw.githubusercontent.com/Axsayber/windhawk-mods/main/mods/images/sonar-manager-how-it-works.png)
 
-## Highlights
+## ✨ Highlights
 
-- **Zero-config auto-matching** — games are recognized by exe name and
+- 🎯 **Zero-config auto-matching** — games are recognized by exe name and
   version info, no setup needed.
-- **Per-game presets** with a Games list, process triggers and spatial audio
+- 🎮 **Per-game presets** with a Games list, process triggers and spatial audio
   overrides.
-- **Spatial audio, volume boost & smart volume** written into the Sonar
+- 🔊 **Spatial audio, volume boost & smart volume** written into the Sonar
   presets you switch to.
-- **Microphone processing** — noise gate, ClearCast AI and compressor.
-- **Discord echo fix** for screen sharing, fully reversible.
-- **Safe by design** — everything it writes is snapshotted and restored on
+- 🎤 **Microphone processing** — noise gate, ClearCast AI and compressor.
+- 💬 **Discord echo fix** for screen sharing, fully reversible.
+- 🛡️ **Safe by design** — everything it writes is snapshotted and restored on
   disable; your manual edits in Sonar always win.
 
-## How it works
+## ⚙️ How it works
 
 - Runs as a Windhawk *tool mod* in its own `windhawk.exe` process — nothing is
   injected into games or Sonar.
@@ -283,7 +282,7 @@ issue tracker: <https://github.com/Axsayber/sonar-manager>.
 - At the configured check interval it scans running processes against your
   Games list and applies the mapped preset via `PUT /configs/{id}/select`.
 
-## Settings
+## 🔧 Settings
 
 - **Automatic game matching** (on by default) — recognizes running games
   without any configuration: the mod compares each process's executable name
@@ -352,7 +351,7 @@ issue tracker: <https://github.com/Axsayber/sonar-manager>.
   even after a restart. The muting is scoped strictly to the Sonar microphone
   device, so it stays opt-in and never affects other output devices.
 
-## Restoring when disabled
+## 🔄 Restoring when disabled
 
 - Before writing audio fields into a preset, the mod stores that preset's
   original values (and its own copy of what it wrote) in Windhawk settings.
@@ -370,7 +369,7 @@ issue tracker: <https://github.com/Axsayber/sonar-manager>.
   is not stored. If Sonar can't be reached when the mod stops, that
   re-selection is skipped and the memory of it is lost.
 
-## Notes
+## 📝 Notes
 
 - SteelSeries Sonar must be running; the mod retries discovery automatically.
 - Manual changes in Sonar are respected: if you switch to another preset by
@@ -378,7 +377,7 @@ issue tracker: <https://github.com/Axsayber/sonar-manager>.
   writes audio fields into a preset only at the moment of switching (see
   *Write audio settings into presets*).
 
-## Links
+## 🔗 Links
 
 - **Source code & issue tracker:** <https://github.com/Axsayber/sonar-manager>
 */
