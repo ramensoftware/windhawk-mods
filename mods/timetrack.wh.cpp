@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              timetrack
 // @name            TimeTrack
-// @description     Digital wellbeing and daily screen time dashboard for Windows with per-app stats, icons, and 7-day trends
-// @version         1.0.0
+// @description     Finally see which apps eat your day. A lightweight, private screen time tracker with 7-day trends
+// @version         1.1
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/TimeTrack
@@ -13,59 +13,80 @@
 
 // ==WindhawkModReadme==
 /*
-# TimeTrack
-
-![TimeTrack Obsidian and Jade Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
-
 A native, clutter-free screen time dashboard crafted for clean Windows
 setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian
 dark or crisp light flyout showing where your day went, how today compares
 to yesterday, and which apps pull the most focus.
 
-> **Tip:** To keep TimeTrack visible right on your Windows 11 taskbar, drag its
-> tray icon out of the overflow chevron (`^`) onto the taskbar, or enable it
-> under **Settings > Personalization > Taskbar > Other system tray icons**.
+![TimeTrack Obsidian and Jade Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
+
+**Pure Native C++23 & Direct2D** · **No Electron or WebView2** · **Zero `explorer.exe` Injection** · **100% Offline**
 
 ### Why You Will Love It
-* **Instant Taskbar Insights:** Click the TimeTrack taskbar icon for one-click
-  access to today's screen time, PC unlocks, and yesterday's pace.
-* **Built for Custom & Glass Themes:** Adapts automatically to Windows Dark
-  (`Obsidian & Jade`) or Light (`Sage Pearl`) so it pairs naturally with
-  translucent, glass, and minimalist taskbar setups.
-* **Focus Split Ring (Optional Daily Goals):** See your top-app concentration at
-  a glance without nag warnings, or set a custom daily goal anytime in
-  Settings to enable goal pacing alerts.
+* **Instant Taskbar Insights:** One click shows today's screen time, PC unlocks,
+  and how you are pacing compared to yesterday.
+* **Built for Custom & Glass Themes:** Auto-matches Windows Dark (`Obsidian &
+  Jade`) or Light (`Sage Pearl`) so it blends cleanly into translucent and
+  minimal taskbar setups.
+* **Focus Split Ring (Optional Daily Goals):** See top-app concentration at a
+  glance with zero nagging, or set a daily target in Settings for subtle goal
+  pacing.
 * **7-Day Activity Trends:** Compare today against the past week and hover any
-  day bar for exact daily totals.
-* **Real App Icons & Smooth Navigation:** Groups real app icons and readable
-  names with aligned times, `<1%` tags, click-and-drag or mouse-wheel
-  scrolling, and hover focus open counts.
-* **Interactive First-Run Guide:** Two quick overlay tips on your very first
-  open show how to scroll apps and open data or reset stats with a right-click.
-* **Smart Away Detection:** Automatically pauses counting when you step away,
-  lock your PC (`Win + L`), or sleep, and filters out background overlays.
+  bar for exact daily totals.
+* **Real App Icons & Smooth Scrolling:** Clean app names, aligned tabular
+  timestamps, `<1%` tags, mouse-wheel or click-and-drag scrolling, and hover
+  tooltips for app open counts.
+* **Smart Away Detection:** Automatically pauses when you step away, lock your
+  PC (`Win + L`), or sleep, while filtering out background overlays.
+* **Right-Click Controls & First-Run Guide:** Two quick overlay hints on first
+  launch show how to scroll apps, open your local data folder, or reset stats
+  with a right-click.
 
 ### Settings
-* **Daily screen time goal (minutes):** Set an optional daily target in minutes
-  (default: `0` keeps goals off and shows your top-app focus split; try `240`
-  for a 4-hour goal).
-* **Dashboard appearance:** Match Windows (`Auto`), `Dark (Obsidian & Jade)`,
-  or `Light (Sage Pearl)`.
-* **Pause when away (seconds):** Stop counting after no mouse or keyboard
-  activity (default: `120`, range `5`-`86400`).
-* **Show taskbar icon:** Show or hide the TimeTrack icon on your taskbar.
-* **Save frequency (seconds):** How often usage stats save locally (default:
-  `30`, range `5`-`3600`).
 
-### Under the Hood (Privacy & Architecture)
+| Setting | Default | Description |
+| :--- | :--- | :--- |
+| **Daily screen time goal (minutes)** | `0` (Off) | Shows your top-app focus split when `0`; set a target (e.g. `240` for 4h) to track daily goal progress. |
+| **Dashboard appearance** | `Auto` | Match Windows (`Auto`), `Dark (Obsidian & Jade)`, or `Light (Sage Pearl)`. |
+| **Pause when away (seconds)** | `120` | Stops counting after mouse/keyboard inactivity (`5-86400`). |
+| **Show taskbar icon** | `On` | Show or hide the TimeTrack tray icon. |
+| **Pin icon to taskbar** | `On` | Auto-pins TimeTrack onto the Windows 11 taskbar independently of Windhawk's own icon (cleanly reverts on toggle-off, sign-out, or unload). |
+| **Save frequency (seconds)** | `30` | How often usage stats flush atomically to disk (`5-3600`). |
+| **Taskbar icon style** | `Clean White` | Choose `Clean White`, `Jade Horizon`, or `Monochrome Silver` for the tray icon (dashboard header keeps the Jade Horizon emblem). |
+
+> **Windows 11 Tray Tip:** **Pin icon to taskbar** is enabled by default. If your
+> Windows build keeps it in the overflow chevron (`^`), drag it onto the taskbar
+> or toggle it under **Settings > Personalization > Taskbar > Other system tray
+> icons**.
+
+### Under the Hood
 * **Isolated Process, Zero Injection:** Runs inside `windhawk.exe` as a
   standalone tool mod without injecting into `explorer.exe` or other apps.
 * **100% Offline & Per-User Protected Storage:** Zero network requests. Saves
-  atomic JSON snapshots (`timetrack_today.json` + midnight archival into
-  `history/YYYY-MM-DD.json`) isolated per Windows user SID with ACLs
-  restricted to that user, `SYSTEM`, and `Administrators`.
+  atomic, plain, script-friendly JSON snapshots (`timetrack_today.json`,
+  midnight archival into `history/YYYY-MM-DD.json`, and `timetrack_prefs.json`)
+  isolated per Windows user SID with ACLs restricted to that user, `SYSTEM`,
+  and `Administrators`.
+* **Reversible Registry Pinning (Windows 11):** When **Pin icon to taskbar** is
+  on, writes `IsPromoted = 1` (`REG_DWORD`) under
+  `HKCU\Control Panel\NotifyIconSettings\<entry>` matching TimeTrack's
+  `IconGuid` only if unset, tracks ownership in `timetrack_prefs.json`, and
+  deletes that value on toggle-off, sign-out, or mod unload. After an
+  unexpected crash, the value stays until TimeTrack next unloads cleanly (or its
+  next start, if the option is off).
 * **Ultra-Light Native C++23:** Built directly on Win32, Direct2D, DirectWrite
   (`tabular-nums`), and WIC icons, releasing graphics surfaces whenever hidden.
+  No Electron, no WebView2.
+
+### More Mods by Dev-StudioCode
+1. [Safe Audio & Headphone Volume Guard](https://windhawk.net/mods/audio-hardware-volume-preset)
+2. [Remove Shortcut Arrow Icons](https://windhawk.net/mods/remove-shortcut-arrows)
+3. [Virtual Desktop Wallpaper Switch](https://windhawk.net/mods/virtual-desktop-wallpaper-switch)
+4. [Edge No Bleed](https://windhawk.net/mods/edge-no-bleed)
+5. [Bluetooth Auto Toggle](https://windhawk.net/mods/bluetooth-auto-toggle)
+6. [Bluetooth No Sleep](https://windhawk.net/mods/bluetooth-no-sleep)
+7. [Voicemeeter Auto Output Select](https://windhawk.net/mods/voicemeeter-auto-output-select)
+8. [ZoneShift - Per-App Timezone Spoofer](https://windhawk.net/mods/zoneshift)
 
 ---
 
@@ -91,9 +112,19 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 - showTrayIcon: true
   $name: 'Show taskbar icon'
   $description: 'Keep the TimeTrack icon visible on your Windows taskbar.'
+- pinToTaskbar: true
+  $name: 'Pin icon to taskbar'
+  $description: 'Pin TimeTrack onto the Windows 11 taskbar by writing IsPromoted=1 under HKCU\Control Panel\NotifyIconSettings for its tray GUID when unset (reverted on toggle-off, sign-out, or unload; after a crash, cleaned on next unload or start when off).'
 - saveIntervalSeconds: 30
   $name: 'Save frequency (seconds)'
   $description: 'How often your daily usage stats are saved locally (5 to 3600).'
+- iconStyle: white
+  $name: 'Taskbar icon style'
+  $description: 'Choose the logo shown on your Windows taskbar (your dashboard header always keeps the Jade Horizon emblem).'
+  $options:
+    - white: 'Clean White (Default)'
+    - jade: 'Jade Horizon'
+    - monochrome: 'Monochrome Silver'
 */
 // ==/WindhawkModSettings==
 
@@ -105,6 +136,7 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 #include <objbase.h>
 #include <sddl.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 #include <strsafe.h>
 #include <tlhelp32.h>
 #include <wincodec.h>
@@ -114,6 +146,7 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 #if __has_include(<windhawk_tool_mod.h>)
 #include <windhawk_tool_mod.h>
 #endif
+#include <windhawk_utils.h>
 
 #include <algorithm>
 #include <array>
@@ -134,9 +167,17 @@ namespace {
 // ---------------------------------------------------------------------------
 constexpr UINT WM_TRAYICON = WM_USER + 101;
 constexpr UINT WM_APP_STOP = WM_APP + 1;
+constexpr UINT kTrayIconId = 0x5454;
 
 constexpr UINT_PTR ID_MENU_OPEN_FOLDER = 2003;
 constexpr UINT_PTR ID_MENU_RESET_CONFIRM = 2004;
+
+// Separate tray GUID isolates TimeTrack from Windhawk's own tray icon.
+constexpr GUID kTimeTrackTrayGuid = {
+    0x7B4E91C2,
+    0x3D5A,
+    0x4E8F,
+    {0xA1, 0x9C, 0x2F, 0x6B, 0x84, 0x10, 0xD3, 0x57}};
 
 // 40x40 TimeTrack Logo 2 PNG (Base64)
 constexpr char kTimeTrackLogoB64[] =
@@ -193,6 +234,104 @@ constexpr char kTimeTrackLogoB64[] =
     "6SMNuy7P5qd89NwfMvCPeoF5tjHgsWkTGeHmYK84BqWnOAeQkE7M3j0o0iuP/apuyz/8Deu5jEG/vjtkp1mJx7lY"
     "EFl7c82rKfj/MP4CmAUQpBC5uLMAAAAASUVORK5CYII=";
 
+// 40x40 TimeTrack Monochrome Logo PNG (Base64)
+constexpr char kTimeTrackMonoLogoB64[] =
+    "iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAAMDklEQVR42u1YCVCU5xn+9r53YVkOuQxGMUAUBFrx"
+    "ACWReFa0NYsaseYwaWKjQxrHmJjYGRMnaZJxxqodxVpNrEmrIRpQo9KYRgIaGQ7xYmRVEBC5dpe97z7vj2TQIFVj"
+    "ptOZ/A6zv7v/937v8bzP+3w/Yz9fP1//24t3Nw8FAgFNZWWljsfjiQQCgSUlJaUN97572Qg2BPiLsFqtapFI5JFK"
+    "pZ2wYbpvB2tqasJaW1sX2u32XJfTmeTz+7RCoVDg9/kdEomkWSQWl4vF4j0zZsw4OtgGjY2NOQ6bY6HL45rg83qj"
+    "sU6Gr30CPt8ok8svyKXSYqVa/XeFQtF61w4eKD7whx6TeZXP5w91uVzM5/MxOMra29vZyJEjGYwzuVzOBEIh8/t8"
+    "xy1W66vPPPNMVX8bFy9eHI21HyKgKf6AnzmdTobss5rqajZ06FAWMSSCSSRSplQoyL5RJpF8EBEVtX5QBzs6LqgO"
+    "Hzn9idPunNnZ2ckZRNaYSCxiPeYeZjAY2ISJEziHBTw+8+JTKpUwh8PhNpnMz65evXo32QEcnvR4PDvhoNxiscAR"
+    "CeMjKIVcwfYf2M9SU8ewuLhhvXYEfCo/i4qKZn6/vzRGrdbzgoKMP3AQD0m3FW4rtdvsE3p6epjZbGYyuYwFB2uZ"
+    "FBugupxDSqWSeT1ezujVq1e5Z4ApZjaZ2cmTJ/UbNmxwG43G/ZRxstPW1sYSEhK4Z2gtOaxSqZgQwXu9Ptbe2c5M"
+    "RiNLTExiISEh5HRlXFxcNvBpvcXBLVu27AKAF3d3GxGxmAXwT4oSAMwUWRUyWQXM2WAgBtkYj/sIo7EbpXNxG7S0"
+    "tLBYlG7y5MnM6XAiAD8HAcpSWFgoczldN/D/cti75vd6FYzPS5FKZWlut5t53B4uUFozZEgkczkce0eMHKn/3sGd"
+    "O3dOR6SHujq7YFTA+IhOo1ZjAa9SIuCtLFi58uv+UNi6dasG2XkOuHrHarFIGhoMMDyEZWVlcVgVI8C+kuLegxKv"
+    "AVwKMzMzjf3tlJ0sy5QJJH+SKRQZJpOJw7ZIJGY6XQg8482NjY3dzzm47p11py1ma3pPj5nJFXKm0QQxAWNHVRrN"
+    "7BUrVrju1KHLly+feL3t+j9CQ0MjJ2VmserqGi7kMWNS4KCAabXaG8j+/JycnK/vZAN4FSGjRXKlclZ3Vxcj7A8f"
+    "MYLwX5eYmJjCR2nT7FZ7ut1uY6AS4MILjHmuC8Vi/WDO0bVx48ayh4c9/F5aWjrrNpqQeT4Her8/wGXw8OHDHwzk"
+    "HPArvnDhwoa6mpq89PR0j9Fsno/MNxJjuD0eZrPZqDlHNTU1jed3dHTMJNCTY9RtSoWScPPua6+9Zv5vJIrgMmNi"
+    "YtYYu7qZ1Wph4eFhLCYmlrldbrZ33172XeV3q/Ly8ib3XwOsTj139tw3XR0d1uozZ0rou6lTp9ocNtvb4RERLDZ2"
+    "KNeEdKEnZvFBH6l2h53Lng9dBcpwqdXqooEcOnu2dgGw9wjdr127NgOdftBkNIViDRcgMA7s89nBQwdZS3MLG/Hw"
+    "CN3Q2NiSpUuXjiWWuFRf/9drTU3vXmu+tnJiVtabixcvtvXZBpwOdHd327xeDzUl+cHQQKl8l9sZ6fa4YTzAPejz"
+    "ea+tWrWqZSAHYUDZ2nJtt8Fw6T0Y+cLY3a2y2qygHw/VjfH4PO+/vir1tHe0s2FxcRwJa4KCFI8//tih6qqqb9va"
+    "262L8vMzpk+ffuJ226mpqR3Y+wo1CjEINyC83iFCj9cropJQu0tlUuBIHgAHBQZyMCsru3DBggVNTzyR82VOzhR2"
+    "sb6eXbp0iQVcAZosfplMNqumptadMS7jiEYdJIqMimSPPppEkNF+vn+/ArjLa2houCOuQe4M/nCcisYjm2K+3+u3"
+    "ueFtFzqIiBWZjMuemJ02kIH8vLwEdNfWzz4rYjt27GBymYxlg/eAQ5/FYs19/vnnj9TX1x+XiCWzk5NHs6SkRFZX"
+    "d5YdPnSYBQVpJNOmTatAYyUPZBs4TAJM4q9cvsIqKiq4biay5i1ZsuQjHo/l05TgBXgczZw5c+YcOmhOc3NzQ5+B"
+    "3NzcyTKpbI9cLhviRzkBYA4nCQmPsLS0NK9MJtmNEn2hlKkEHq9Hf6OjI6e2ppaUCx98xhE+NSG4s9PhdC4qKCg4"
+    "0mc7OTn5IVDK5/AlhfpAiKmjUilRVWeREOAtw375LqebowiqfUxMdFLb9etV6empxSqVph3z9lHYmUJTAcKAiTGb"
+    "g4KCmDY4GNGe/C2ydzE+fvhnyNASu93BDpaU1H9bXpEKWfbLR0bGf0oB0bSgoHh8vs7v93351ltrjpuN5jMdXR26"
+    "q1ebZo0ePVpDzeFyu1BmD8aiAs3CynjopCg4dRk/igFyjr/Uag2rra1hmBIsLDycIXPc90g5JyAoE8gk8d3vd+3a"
+    "tZmysP799WPDQ8JOdqJBTpVVTCwqLv6Wvt+8efOzeHa7CzjnOhMNScrGjRFJkDJcMTCZTM7yn1rE4Q80wEQYkYCJ"
+    "D1wYz00SvX7eR0KhKN+FKEmlEOEqUGqaDB4YDAnRwYiMG4MioYgzAEi8XFRUtKk/jh57LCvT6fQKy8vLj99C6Bs2"
+    "LpXIxdvISRpplEkzPptbmjlS1z+ph30pjTfKMFcZh92xd3bubD2fDAiF/jfdbo+D10uOXIRkLAkKgxwiZqdBTvfI"
+    "dJPNbv/17c4BKqLS0q/Pl5WV1dL9LSOxYHmhxWL+FYTvZaoABQ3K4pybOWMmU0DldENwGAyXGfEHFJUb1XzjFjUz"
+    "b97cp0Ui6Q6Xy4lAejUaFAsFxUANjXKprBbz8hio4OPS0tLvpwwclvxt167VPWbzIjjwEEFBpVI0arW6T/R6/XrA"
+    "wt73LEStSqfTLYLwnYZMJo/LGDdUG6IlCuX2IrIn5YOxt2z+/PlbfiBY586du04ilayBNOKIl8BNG8LZSszlcdnZ"
+    "2d7+z586dSrkmxPflMBgBnEXBUXwIKUcqtOR7qsaNWrUzLFjx7bdfj55c82aCmTuF/yb6py6XAc9aLFZP1ycv/jV"
+    "O0r+OXPmvI9oXnU4e8cXdR+QwZwu5ymUfubp06e7bkouHTJxxGQ2pVotvZ0tEAi5JuprqGBgKTg4qA5Nl7Nw4cIb"
+    "tA6fwUI+/6AmOHgcPUsiFucRFoFmRJNsApe+3N8fwe0O4ixxbPjwYVqUeSxhjyYMaTzgJtpus83zuL2K1LTULEyd"
+    "LZjFiYTZXof4vc7dhAddTlAWiD8cz+jxm9LptI/H73+BcE2mBKBEmDJ+sIYaItdRuHzFipfu+lSHDtri83hfpLlK"
+    "3EbAFkDj6TCCEhITOIATVQhFQu7cQl2ODL+Cezcysok4kzJPXalSK7m1VVVVrLW1BcLEz81pLY4T8fHxTKlS7nz9"
+    "9TeevudzMaRSISr1HIi4V3HgLEHzmrqcNidJL4KDNPLQ9eu2b9/+Fj23bNmyN1RK1dtEuLQDiVcxpgN1qwPKiSiG"
+    "GCE6Jpoe31NQ8MpTd/JBMJiD586dKx4+fMQwKONk2oCySPQDscFhjJyjzUHAa3Fs+GPfOuD0RHJKshPZnEJBUMkD"
+    "yBrBRQichoWFsxBtCKim65/I3IIf/WYBY2hPZGTkAsogn3iHx3Uild6B7svdt2/fsYHWvfDCC5NxgCrBaU0hxvFU"
+    "iGCIGeiwZWgwFB09dvQ3D+TVB13oyL3AzDw68RGVUDZAR5CorLCxqel3A62ByvkzMv0iBr+AqIQELR0tmltaijHm"
+    "5pL8fGAO4uLrtNoiZCKXlolFQu6sK8ZcRlI+RZe+VFdXx53aoG40KPsmJHsRd85w9+pNyrrH4/0SU2Q2yb8H9vKo"
+    "75o0aZKw8cqVA2KpdAYBkTsk8entg4hGIb1b+Qp0A4QG6OAdTQKUupmohJAB/JYiqFmDidYf5SBd0G1ibFoCMs8h"
+    "eUSY7OXAXpFB3U00Qo71NQepJDj3b/DpdGhMxwN//Xb7hZc/UjRMiVgkfpwOW4MZJwWEMp8Ab844f/689V73EtyP"
+    "g5ggXgz9T5GZKDgwhrqTssXjstn7R5KMMof3Lx8bFcY8Q7XB/pO9wBzsgmrOIUaBg+PxGX7z63Y4WQ4IbMPx4chP"
+    "/ob1LrGphNKOoHuUtO1+yvl/ef0HMBhBXV+fy2cAAAAASUVORK5CYII=";
+
+// 40x40 TimeTrack White Logo PNG (Base64)
+constexpr char kTimeTrackWhiteLogoB64[] =
+    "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"
+    "Hf6/+Ej9HyB3FhmEVP9IAAAAAElFTkSuQmCC";
+
 constexpr DWORD kMaxJsonLoadBytes = 10 * 1024 * 1024;  // 10 MiB safety cap
 constexpr size_t kMaxCachedIcons = 64;
 constexpr WCHAR kTrayWndClass[] = L"TimeTrackTrayWndClass";
@@ -227,12 +366,20 @@ enum class ThemeMode {
     Light,
 };
 
+enum class IconStyle {
+    White,
+    Jade,
+    Monochrome,
+};
+
 struct ModSettings {
     int idleThresholdSeconds = 120;
     int saveIntervalSeconds = 30;
     int dailyGoalMinutes = 0;
     ThemeMode themeMode = ThemeMode::Auto;
+    IconStyle iconStyle = IconStyle::White;
     bool showTrayIcon = true;
+    bool pinToTaskbar = true;
 };
 
 struct AppUsageRecord {
@@ -310,6 +457,7 @@ std::wstring g_prefsJsonPath;
 std::wstring g_historyDirectory;
 
 bool g_onboardingDone = false;
+bool g_promotedPinOwned = false;
 int g_onboardingStep = 0;  // 0=off, 1=apps tip, 2=chart/tray tip
 
 HANDLE g_stopEvent = nullptr;
@@ -323,6 +471,10 @@ NOTIFYICONDATAW g_nid = {};
 HICON g_trayIcon = nullptr;
 bool g_ownsTrayIcon = false;
 bool g_trayIconAdded = false;
+bool g_trayHasGuid = false;
+bool g_trayPinSyncDone = false;
+int g_trayPinAttempts = 0;
+bool g_settingsLoaded = false;
 bool g_wtsRegistered = false;
 bool g_trayClassRegistered = false;
 bool g_flyoutClassRegistered = false;
@@ -334,7 +486,9 @@ ID2D1Factory* g_d2dFactory = nullptr;
 IDWriteFactory* g_dwriteFactory = nullptr;
 IDWriteTypography* g_tabularTypography = nullptr;
 IWICImagingFactory* g_wicFactory = nullptr;
-IWICBitmapSource* g_logoWicBitmap = nullptr;
+IWICBitmapSource* g_headerLogoWicBitmap = nullptr;
+IWICBitmapSource* g_trayLogoWicBitmap = nullptr;
+IconStyle g_loadedTrayLogoStyle = IconStyle::White;
 ID2D1HwndRenderTarget* g_renderTarget = nullptr;
 ID2D1Bitmap* g_headerLogoBitmap = nullptr;
 std::unordered_map<std::wstring, ID2D1Bitmap*> g_d2dIconCache;
@@ -865,34 +1019,69 @@ bool InitializeStoragePaths() {
     return true;
 }
 
+bool SaveUserPrefs() {
+    if (!g_storageReady || g_prefsJsonPath.empty()) {
+        return false;
+    }
+    std::string content =
+        std::string("{\n  \"onboardingDone\": ") +
+        (g_onboardingDone ? "true" : "false") +
+        ",\n  \"promotedPinOwned\": " +
+        (g_promotedPinOwned ? "true" : "false") + "\n}\n";
+    std::wstring tmpPath = g_prefsJsonPath + L".tmp";
+    HANDLE hFile =
+        CreateFileW(tmpPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    DWORD written = 0;
+    BOOL ok = WriteFile(hFile, content.data(),
+                        static_cast<DWORD>(content.size()), &written, nullptr);
+    CloseHandle(hFile);
+    if (!ok || written != static_cast<DWORD>(content.size())) {
+        DeleteFileW(tmpPath.c_str());
+        return false;
+    }
+    if (!MoveFileExW(tmpPath.c_str(), g_prefsJsonPath.c_str(),
+                     MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(tmpPath.c_str());
+        return false;
+    }
+    return true;
+}
+
 void LoadOnboardingPrefs() {
     g_onboardingDone = false;
+    g_promotedPinOwned = false;
     if (!g_storageReady || g_prefsJsonPath.empty()) {
         return;
     }
     std::wstring json;
-    if (ReadUtf8FileText(g_prefsJsonPath, json) &&
-        json.find(L"\"onboardingDone\": true") != std::wstring::npos) {
-        g_onboardingDone = true;
+    if (ReadUtf8FileText(g_prefsJsonPath, json)) {
+        if (json.find(L"\"onboardingDone\": true") != std::wstring::npos) {
+            g_onboardingDone = true;
+        }
+        if (json.find(L"\"promotedPinOwned\": true") != std::wstring::npos) {
+            g_promotedPinOwned = true;
+        }
     }
 }
 
 void SaveOnboardingDone() {
     g_onboardingDone = true;
     g_onboardingStep = 0;
-    if (!g_storageReady || g_prefsJsonPath.empty()) {
-        return;
+    SaveUserPrefs();
+}
+
+bool SavePromotedPinOwned(bool owned) {
+    bool prev = g_promotedPinOwned;
+    g_promotedPinOwned = owned;
+    if (!SaveUserPrefs()) {
+        g_promotedPinOwned = prev;
+        return false;
     }
-    const char content[] = "{\n  \"onboardingDone\": true\n}\n";
-    HANDLE hFile =
-        CreateFileW(g_prefsJsonPath.c_str(), GENERIC_WRITE, 0, nullptr,
-                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile != INVALID_HANDLE_VALUE) {
-        DWORD written = 0;
-        WriteFile(hFile, content, static_cast<DWORD>(sizeof(content) - 1),
-                  &written, nullptr);
-        CloseHandle(hFile);
-    }
+    return true;
 }
 
 bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
@@ -1834,19 +2023,16 @@ std::vector<BYTE> DecodeBase64Ascii(const char* src) {
     return out;
 }
 
-IWICBitmapSource* EnsureEmbeddedLogoWic() {
-    if (g_logoWicBitmap) {
-        return g_logoWicBitmap;
-    }
+IWICBitmapSource* DecodeEmbeddedPngWic(const char* logoB64) {
     if (!g_wicFactory) {
         CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                          IID_PPV_ARGS(&g_wicFactory));
     }
-    if (!g_wicFactory) {
+    if (!g_wicFactory || !logoB64) {
         return nullptr;
     }
 
-    std::vector<BYTE> pngBytes = DecodeBase64Ascii(kTimeTrackLogoB64);
+    std::vector<BYTE> pngBytes = DecodeBase64Ascii(logoB64);
     if (pngBytes.empty()) {
         return nullptr;
     }
@@ -1869,6 +2055,7 @@ IWICBitmapSource* EnsureEmbeddedLogoWic() {
         return nullptr;
     }
 
+    IWICBitmapSource* result = nullptr;
     IWICBitmapDecoder* decoder = nullptr;
     if (SUCCEEDED(g_wicFactory->CreateDecoderFromStream(
             stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder)) &&
@@ -1882,7 +2069,7 @@ IWICBitmapSource* EnsureEmbeddedLogoWic() {
                         frame, GUID_WICPixelFormat32bppPBGRA,
                         WICBitmapDitherTypeNone, nullptr, 0.0,
                         WICBitmapPaletteTypeCustom))) {
-                    g_logoWicBitmap = converter;
+                    result = converter;
                 } else {
                     converter->Release();
                 }
@@ -1892,7 +2079,32 @@ IWICBitmapSource* EnsureEmbeddedLogoWic() {
         decoder->Release();
     }
     stream->Release();
-    return g_logoWicBitmap;
+    return result;
+}
+
+IWICBitmapSource* EnsureHeaderLogoWic() {
+    if (!g_headerLogoWicBitmap) {
+        g_headerLogoWicBitmap = DecodeEmbeddedPngWic(kTimeTrackLogoB64);
+    }
+    return g_headerLogoWicBitmap;
+}
+
+IWICBitmapSource* EnsureTrayLogoWic() {
+    if (g_trayLogoWicBitmap && g_loadedTrayLogoStyle == g_settings.iconStyle) {
+        return g_trayLogoWicBitmap;
+    }
+    SafeRelease(g_trayLogoWicBitmap);
+    const char* logoB64 = kTimeTrackWhiteLogoB64;
+    if (g_settings.iconStyle == IconStyle::Jade) {
+        logoB64 = kTimeTrackLogoB64;
+    } else if (g_settings.iconStyle == IconStyle::Monochrome) {
+        logoB64 = kTimeTrackMonoLogoB64;
+    }
+    g_trayLogoWicBitmap = DecodeEmbeddedPngWic(logoB64);
+    if (g_trayLogoWicBitmap) {
+        g_loadedTrayLogoStyle = g_settings.iconStyle;
+    }
+    return g_trayLogoWicBitmap;
 }
 
 ID2D1Bitmap* GetOrCreateHeaderLogoBitmap() {
@@ -1902,7 +2114,7 @@ ID2D1Bitmap* GetOrCreateHeaderLogoBitmap() {
     if (!g_renderTarget) {
         return nullptr;
     }
-    IWICBitmapSource* wic = EnsureEmbeddedLogoWic();
+    IWICBitmapSource* wic = EnsureHeaderLogoWic();
     if (!wic) {
         return nullptr;
     }
@@ -3003,9 +3215,19 @@ void PositionAndShowFlyout() {
     RECT iconRect{};
     NOTIFYICONIDENTIFIER nii{};
     nii.cbSize = sizeof(nii);
-    nii.hWnd = g_trayHwnd;
-    nii.uID = 1;
-    if (g_trayIconAdded && SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect))) {
+    bool gotRect = false;
+    if (g_trayIconAdded && g_trayHasGuid) {
+        nii.guidItem = kTimeTrackTrayGuid;
+        gotRect = SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect));
+    }
+    if (!gotRect && g_trayIconAdded) {
+        ZeroMemory(&nii, sizeof(nii));
+        nii.cbSize = sizeof(nii);
+        nii.hWnd = g_trayHwnd;
+        nii.uID = kTrayIconId;
+        gotRect = SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect));
+    }
+    if (gotRect) {
         anchor.x = (iconRect.left + iconRect.right) / 2;
         anchor.y = (iconRect.top + iconRect.bottom) / 2;
     } else {
@@ -3089,7 +3311,7 @@ void ToggleFlyout() {
 // Tray Icon Drawing & Lifecycle
 // ---------------------------------------------------------------------------
 HICON CreateLogoTrayIcon() {
-    IWICBitmapSource* logoSrc = EnsureEmbeddedLogoWic();
+    IWICBitmapSource* logoSrc = EnsureTrayLogoWic();
     if (!logoSrc || !g_wicFactory) {
         return nullptr;
     }
@@ -3179,6 +3401,22 @@ void RemoveTrayIcon() {
     g_lastTrayTip.clear();
 }
 
+void RefreshLogoAssets() {
+    SafeRelease(g_trayLogoWicBitmap);
+    if (g_trayIcon) {
+        if (g_ownsTrayIcon) {
+            DestroyIcon(g_trayIcon);
+        }
+        g_trayIcon = nullptr;
+        g_ownsTrayIcon = false;
+    }
+    if (g_trayIconAdded && g_trayHwnd) {
+        EnsureTrayIconInitialized();
+        g_nid.hIcon = g_trayIcon;
+        Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+    }
+}
+
 void UpdateTrayTooltip() {
     if (!g_trayIconAdded || !g_trayHwnd) {
         return;
@@ -3210,6 +3448,157 @@ void UpdateTrayTooltip() {
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
 }
 
+bool FindTimeTrackNotifyEntry(HKEY hRoot, std::wstring& outSubName) {
+    WCHAR targetGuid[64] = {};
+    if (StringFromGUID2(kTimeTrackTrayGuid, targetGuid, ARRAYSIZE(targetGuid)) <=
+        0) {
+        return false;
+    }
+
+    WCHAR subName[128] = {};
+    for (DWORD idx = 0;; ++idx) {
+        DWORD subLen = ARRAYSIZE(subName);
+        LSTATUS st = RegEnumKeyExW(hRoot, idx, subName, &subLen, nullptr,
+                                   nullptr, nullptr, nullptr);
+        if (st == ERROR_NO_MORE_ITEMS) {
+            break;
+        }
+        if (st != ERROR_SUCCESS) {
+            continue;
+        }
+
+        HKEY hSub = nullptr;
+        if (RegOpenKeyExW(hRoot, subName, 0, KEY_QUERY_VALUE, &hSub) !=
+            ERROR_SUCCESS) {
+            continue;
+        }
+
+        WCHAR guidVal[64] = {};
+        DWORD guidBytes = sizeof(guidVal);
+        bool match =
+            RegGetValueW(hSub, nullptr, L"IconGuid", RRF_RT_REG_SZ, nullptr,
+                         guidVal, &guidBytes) == ERROR_SUCCESS &&
+            _wcsicmp(guidVal, targetGuid) == 0;
+        RegCloseKey(hSub);
+        if (match) {
+            outSubName = subName;
+            return true;
+        }
+    }
+    return false;
+}
+
+void RemoveOwnedPromotion() {
+    if (!g_promotedPinOwned) {
+        return;
+    }
+
+    HKEY hRoot = nullptr;
+    LSTATUS openSt = RegOpenKeyExW(
+        HKEY_CURRENT_USER, L"Control Panel\\NotifyIconSettings", 0,
+        KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE, &hRoot);
+    if (openSt == ERROR_FILE_NOT_FOUND) {
+        SavePromotedPinOwned(false);
+        return;
+    }
+    if (openSt != ERROR_SUCCESS) {
+        return;
+    }
+
+    bool clearOwnership = false;
+    std::wstring subName;
+    if (FindTimeTrackNotifyEntry(hRoot, subName)) {
+        HKEY hSub = nullptr;
+        if (RegOpenKeyExW(hRoot, subName.c_str(), 0,
+                          KEY_QUERY_VALUE | KEY_SET_VALUE,
+                          &hSub) == ERROR_SUCCESS) {
+            DWORD promoted = 0;
+            DWORD promBytes = sizeof(promoted);
+            LSTATUS qProm =
+                RegGetValueW(hSub, nullptr, L"IsPromoted", RRF_RT_REG_DWORD,
+                             nullptr, &promoted, &promBytes);
+            if (qProm == ERROR_FILE_NOT_FOUND ||
+                (qProm == ERROR_SUCCESS && promoted != 1)) {
+                clearOwnership = true;
+            } else if (qProm == ERROR_SUCCESS && promoted == 1) {
+                LSTATUS delSt = RegDeleteValueW(hSub, L"IsPromoted");
+                if (delSt == ERROR_SUCCESS || delSt == ERROR_FILE_NOT_FOUND) {
+                    clearOwnership = true;
+                }
+            }
+            RegCloseKey(hSub);
+        }
+    } else {
+        clearOwnership = true;
+    }
+
+    RegCloseKey(hRoot);
+    if (clearOwnership) {
+        SavePromotedPinOwned(false);
+    }
+}
+
+void SyncTaskbarPinSetting() {
+    if (!g_settings.pinToTaskbar) {
+        RemoveOwnedPromotion();
+        g_trayPinSyncDone = true;
+        return;
+    }
+    if (!g_trayHasGuid || g_trayPinSyncDone) {
+        return;
+    }
+
+    HKEY hRoot = nullptr;
+    LSTATUS openSt = RegOpenKeyExW(
+        HKEY_CURRENT_USER, L"Control Panel\\NotifyIconSettings", 0,
+        KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE, &hRoot);
+    if (openSt == ERROR_FILE_NOT_FOUND) {
+        g_trayPinSyncDone = true;
+        return;
+    }
+    if (openSt != ERROR_SUCCESS) {
+        if (++g_trayPinAttempts >= 15) {
+            g_trayPinSyncDone = true;
+        }
+        return;
+    }
+
+    std::wstring subName;
+    bool found = FindTimeTrackNotifyEntry(hRoot, subName);
+    if (found) {
+        HKEY hSub = nullptr;
+        if (RegOpenKeyExW(hRoot, subName.c_str(), 0,
+                          KEY_QUERY_VALUE | KEY_SET_VALUE,
+                          &hSub) == ERROR_SUCCESS) {
+            DWORD promoted = 0;
+            DWORD promBytes = sizeof(promoted);
+            LSTATUS qProm =
+                RegGetValueW(hSub, nullptr, L"IsPromoted", RRF_RT_REG_DWORD,
+                             nullptr, &promoted, &promBytes);
+            if (qProm == ERROR_SUCCESS) {
+                // Keep any existing user or Windows placement preference.
+                g_trayPinSyncDone = true;
+            } else if (qProm == ERROR_FILE_NOT_FOUND) {
+                // Record ownership before writing so unload/toggle always reverts.
+                if (SavePromotedPinOwned(true)) {
+                    DWORD val = 1;
+                    if (RegSetValueExW(hSub, L"IsPromoted", 0, REG_DWORD,
+                                       reinterpret_cast<const BYTE*>(&val),
+                                       sizeof(val)) != ERROR_SUCCESS) {
+                        SavePromotedPinOwned(false);
+                    }
+                }
+                g_trayPinSyncDone = true;
+            }
+            RegCloseKey(hSub);
+        }
+    } else if (++g_trayPinAttempts >= 15) {
+        g_trayPinSyncDone = true;
+    }
+
+    RegCloseKey(hRoot);
+}
+
 void SyncTrayIconVisibility() {
     if (!g_trayHwnd) {
         return;
@@ -3217,23 +3606,49 @@ void SyncTrayIconVisibility() {
 
     if (g_settings.showTrayIcon && !g_trayIconAdded) {
         EnsureTrayIconInitialized();
+        // Clear any leftover tray entry from an unclean exit before adding.
+        NOTIFYICONDATAW stale{};
+        stale.cbSize = sizeof(stale);
+        stale.uFlags = NIF_GUID;
+        stale.guidItem = kTimeTrackTrayGuid;
+        Shell_NotifyIconW(NIM_DELETE, &stale);
+
         ZeroMemory(&g_nid, sizeof(g_nid));
         g_nid.cbSize = sizeof(NOTIFYICONDATAW);
         g_nid.hWnd = g_trayHwnd;
-        g_nid.uID = 1;
-        g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+        g_nid.uID = kTrayIconId;
+        g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_GUID;
         g_nid.uCallbackMessage = WM_TRAYICON;
         g_nid.hIcon = g_trayIcon;
+        g_nid.guidItem = kTimeTrackTrayGuid;
         StringCchCopyW(g_nid.szTip, ARRAYSIZE(g_nid.szTip),
                        L"TimeTrack: Starting...");
 
-        if (Shell_NotifyIconW(NIM_ADD, &g_nid)) {
+        BOOL added = Shell_NotifyIconW(NIM_ADD, &g_nid);
+        if (added) {
+            g_trayHasGuid = true;
+        } else {
+            // Retry without NIF_GUID if Windows binds the GUID to a different path.
+            g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+            g_nid.guidItem = GUID{};
+            added = Shell_NotifyIconW(NIM_ADD, &g_nid);
+            g_trayHasGuid = false;
+        }
+
+        if (added) {
             g_trayIconAdded = true;
+            g_trayPinSyncDone = false;
+            g_trayPinAttempts = 0;
             g_lastTrayTip.clear();
+            SyncTaskbarPinSetting();
             UpdateTrayTooltip();
         }
     } else if (!g_settings.showTrayIcon && g_trayIconAdded) {
         RemoveTrayIcon();
+        g_trayHasGuid = false;
+    } else if (g_settings.showTrayIcon && g_trayIconAdded &&
+               !g_trayPinSyncDone) {
+        SyncTaskbarPinSetting();
     }
 }
 
@@ -3308,21 +3723,47 @@ void LoadModSettings() {
     }
 
     ThemeMode themeMode = ThemeMode::Auto;
-    PCWSTR rawTheme = Wh_GetStringSetting(L"themeMode");
-    if (rawTheme) {
-        if (_wcsicmp(rawTheme, L"dark") == 0) {
-            themeMode = ThemeMode::Dark;
-        } else if (_wcsicmp(rawTheme, L"light") == 0) {
-            themeMode = ThemeMode::Light;
-        }
-        Wh_FreeStringSetting(rawTheme);
+    WindhawkUtils::StringSetting themeSetting =
+        WindhawkUtils::StringSetting::make(L"themeMode");
+    if (_wcsicmp(themeSetting, L"dark") == 0) {
+        themeMode = ThemeMode::Dark;
+    } else if (_wcsicmp(themeSetting, L"light") == 0) {
+        themeMode = ThemeMode::Light;
     }
 
+    bool oldPin = g_settings.pinToTaskbar;
+    IconStyle oldIconStyle = g_settings.iconStyle;
+
+    IconStyle iconStyle = IconStyle::White;
+    WindhawkUtils::StringSetting iconStyleSetting =
+        WindhawkUtils::StringSetting::make(L"iconStyle");
+    if (_wcsicmp(iconStyleSetting, L"jade") == 0) {
+        iconStyle = IconStyle::Jade;
+    } else if (_wcsicmp(iconStyleSetting, L"monochrome") == 0) {
+        iconStyle = IconStyle::Monochrome;
+    }
+
+    bool wasLoaded = g_settingsLoaded;
+    g_settingsLoaded = true;
     g_settings.idleThresholdSeconds = idleThreshold;
     g_settings.saveIntervalSeconds = saveInterval;
     g_settings.dailyGoalMinutes = goalMinutes;
     g_settings.themeMode = themeMode;
+    g_settings.iconStyle = iconStyle;
     g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
+    g_settings.pinToTaskbar = Wh_GetIntSetting(L"pinToTaskbar") != 0;
+    if (wasLoaded && oldPin != g_settings.pinToTaskbar) {
+        if (!g_settings.pinToTaskbar) {
+            RemoveOwnedPromotion();
+            g_trayPinSyncDone = true;
+        } else {
+            g_trayPinSyncDone = false;
+            g_trayPinAttempts = 0;
+        }
+    }
+    if (oldIconStyle != g_settings.iconStyle) {
+        RefreshLogoAssets();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -3615,8 +4056,11 @@ LRESULT CALLBACK TrayWndProc(HWND hWnd,
             return 0;
 
         case WM_ENDSESSION:
-            if (wParam && g_statsDirty) {
-                FlushTodayStatsToFile();
+            if (wParam) {
+                if (g_statsDirty) {
+                    FlushTodayStatsToFile();
+                }
+                RemoveOwnedPromotion();
             }
             return 0;
 
@@ -3641,6 +4085,7 @@ LRESULT CALLBACK TrayWndProc(HWND hWnd,
 void CleanupWorkerResources(HINSTANCE hInst) {
     g_trayHwndAtomic.store(nullptr);
     HideFlyout();
+    RemoveOwnedPromotion();
     RemoveTrayIcon();
 
     ReleaseD2DTargetAndBitmaps();
@@ -3651,7 +4096,8 @@ void CleanupWorkerResources(HINSTANCE hInst) {
     }
     g_appMetaCache.clear();
 
-    SafeRelease(g_logoWicBitmap);
+    SafeRelease(g_headerLogoWicBitmap);
+    SafeRelease(g_trayLogoWicBitmap);
     SafeRelease(g_tabularTypography);
     SafeRelease(g_wicFactory);
     SafeRelease(g_dwriteFactory);
@@ -3693,11 +4139,15 @@ void CleanupWorkerResources(HINSTANCE hInst) {
 
 DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
     HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    SetCurrentProcessExplicitAppUserModelID(L"DevStudioCode.TimeTrack");
 
     LoadModSettings();
     InitializeStoragePaths();
     EnsureGraphicsFactories();
     LoadTodayStatsFromFile();
+    if (!g_settings.pinToTaskbar && g_promotedPinOwned) {
+        RemoveOwnedPromotion();
+    }
 
     HINSTANCE hInst = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -3813,6 +4263,9 @@ DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
             }
 
             OnTrackingTick(elapsedSec);
+            if (g_trayIconAdded && g_trayHasGuid && !g_trayPinSyncDone) {
+                SyncTaskbarPinSetting();
+            }
             UpdateTrayTooltip();
             if (g_flyoutVisible && g_flyoutHwnd) {
                 InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
