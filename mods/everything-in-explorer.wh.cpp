@@ -1237,10 +1237,16 @@ struct TabContext {
         }
         if (archivedSession) {
             std::lock_guard<std::mutex> lock(archivedSession->sessionMutex);
-            if (!archivedSession->isFetchingBatch && !archivedSession->items.empty()) {
-                std::deque<esx::QueryResultItem>().swap(archivedSession->items);
-                archivedSession->baseOffset = 0;
-                archivedSession->loaded = false;
+            if (!archivedSession->isFetchingBatch) {
+                if (!archivedSession->items.empty()) {
+                    std::deque<esx::QueryResultItem>().swap(archivedSession->items);
+                    archivedSession->baseOffset = 0;
+                    archivedSession->loaded = false;
+                }
+                if (!archivedSession->shownDirs.empty()) {
+                    std::set<std::wstring>().swap(archivedSession->shownDirs);
+                    archivedSession->shownDirsOverflowed = false;
+                }
             }
         }
         if (cancelledSession) {
@@ -1865,16 +1871,21 @@ class DirectoryInternTable {
     }
 
     void Clear() {
-        std::unique_lock<std::shared_mutex> writeLock(m_mutex);
-        m_blob.clear();
-        m_buckets.clear();
-        if (m_offsets.empty()) {
-            m_offsets.push_back(0);
-        } else {
-            m_offsets.resize(1);
-            m_offsets[0] = 0;
+        std::vector<char> oldBlob;
+        std::vector<uint32_t> oldBuckets;
+        {
+            std::unique_lock<std::shared_mutex> writeLock(m_mutex);
+            oldBlob.swap(m_blob);
+            oldBuckets.swap(m_buckets);
+            if (m_offsets.empty()) {
+                m_offsets.push_back(0);
+            } else {
+                m_offsets.resize(1);
+                m_offsets[0] = 0;
+                m_offsets.shrink_to_fit();
+            }
+            m_generation = (m_generation == 255) ? 1 : static_cast<uint8_t>(m_generation + 1);
         }
-        m_generation = (m_generation == 255) ? 1 : static_cast<uint8_t>(m_generation + 1);
     }
 
   private:
@@ -4262,7 +4273,7 @@ CFolder::PidlFetchResult CFolder::TryCreateItemPidl(const std::shared_ptr<Search
                         if (!parentDir.empty()) {
                             if (session->shownDirs.size() < SearchSession::kMaxShownDirs) {
                                 session->shownDirs.insert(std::move(parentDir));
-                            } else {
+                            } else if (!session->shownDirs.contains(parentDir)) {
                                 session->shownDirsOverflowed = true;
                             }
                         }
@@ -7644,6 +7655,7 @@ static std::atomic<UINT> g_runFromWindowThreadMsg{0};
 struct RunFromWindowThreadParam {
     std::function<void()>* fn = nullptr;
     bool executed = false;
+    HANDLE doneEvent = nullptr;
 };
 
 static std::mutex g_runFromWindowThreadMutex;
@@ -7657,12 +7669,18 @@ static LRESULT CALLBACK RunFromWindowThreadHookProc(int nCode, WPARAM wParam, LP
         if (pCwp && targetMsg != 0 && pCwp->message == targetMsg &&
             pCwp->hwnd == g_runFromWindowThreadExpectedHwnd.load(std::memory_order_acquire)) {
             auto* param = g_runFromWindowThreadPending.exchange(nullptr, std::memory_order_acq_rel);
-            if (param && !param->executed && param->fn) {
-                param->executed = true;
-                try {
-                    (*param->fn)();
-                } catch (...) {
-                    Wh_Log(L"[UNINIT] Exception in RunFromWindowThread callback");
+            if (param) {
+                HANDLE doneEvent = param->doneEvent;
+                if (!param->executed && param->fn) {
+                    param->executed = true;
+                    try {
+                        (*param->fn)();
+                    } catch (...) {
+                        Wh_Log(L"[UNINIT] Exception in RunFromWindowThread callback");
+                    }
+                }
+                if (doneEvent) {
+                    ::SetEvent(doneEvent);
                 }
             }
         }
@@ -7670,7 +7688,7 @@ static LRESULT CALLBACK RunFromWindowThreadHookProc(int nCode, WPARAM wParam, LP
     return ::CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
 
-static bool RunFromWindowThread(HWND hWnd, std::function<void()> fn) {
+static bool RunFromWindowThread(HWND hWnd, std::function<void()> fn, DWORD timeoutMs = 2000) {
     if (!hWnd || !::IsWindow(hWnd)) {
         return false;
     }
@@ -7693,7 +7711,11 @@ static bool RunFromWindowThread(HWND hWnd, std::function<void()> fn) {
         return false;
     }
     std::lock_guard<std::mutex> lock(g_runFromWindowThreadMutex);
-    RunFromWindowThreadParam param{&fn, false};
+    HANDLE doneEvent = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!doneEvent) {
+        return false;
+    }
+    RunFromWindowThreadParam param{&fn, false, doneEvent};
     g_runFromWindowThreadExpectedHwnd.store(hWnd, std::memory_order_release);
     g_runFromWindowThreadPending.store(&param, std::memory_order_release);
 
@@ -7701,13 +7723,19 @@ static bool RunFromWindowThread(HWND hWnd, std::function<void()> fn) {
     if (!hHook) {
         g_runFromWindowThreadPending.store(nullptr, std::memory_order_release);
         g_runFromWindowThreadExpectedHwnd.store(nullptr, std::memory_order_release);
+        ::CloseHandle(doneEvent);
         return false;
     }
     DWORD_PTR sendRes = 0;
-    ::SendMessageTimeoutW(hWnd, msg, 0, 0, SMTO_ABORTIFHUNG | SMTO_NORMAL, 2000, &sendRes);
-    g_runFromWindowThreadPending.exchange(nullptr, std::memory_order_acq_rel);
+    ::SendMessageTimeoutW(hWnd, msg, 0, 0, SMTO_ABORTIFHUNG | SMTO_NORMAL, timeoutMs, &sendRes);
+    if (!g_runFromWindowThreadPending.exchange(nullptr, std::memory_order_acq_rel)) {
+        // The hook already claimed `param` and may still be executing `fn` on the UI thread;
+        // wait until it signals `doneEvent` before destroying `param` / `fn`.
+        ::WaitForSingleObject(doneEvent, INFINITE);
+    }
     g_runFromWindowThreadExpectedHwnd.store(nullptr, std::memory_order_release);
     ::UnhookWindowsHookEx(hHook);
+    ::CloseHandle(doneEvent);
     return param.executed;
 }
 
@@ -8202,12 +8230,19 @@ static DWORD ComputeNextAutoRefreshWaitMs() {
     for (const auto& folder : liveFolders) {
         const HWND hTab = folder->GetTabHwnd();
         auto session = folder->GetSession();
-        if (!session || !hTab || !::IsWindow(hTab) || !IsActiveShellTab(hTab)) {
+        if (!session || !hTab || !::IsWindow(hTab)) {
             continue;
         }
+        const bool tabActive = IsActiveShellTab(hTab);
         std::lock_guard<std::mutex> lock(session->sessionMutex);
-        if (session->refreshDueTick == 0 || !session->loaded || session->isFetchingBatch ||
-            session->isCancelled.load(std::memory_order_acquire)) {
+        if (session->refreshDueTick == 0 || session->isCancelled.load(std::memory_order_acquire)) {
+            continue;
+        }
+        if (!tabActive || !session->loaded || session->isFetchingBatch) {
+            // Re-check periodically while a delayed refresh is pending on an inactive/fetching tab.
+            if (1000ULL < minWait) {
+                minWait = 1000ULL;
+            }
             continue;
         }
         if (now >= session->refreshDueTick) {
@@ -8286,18 +8321,24 @@ static void ProcessPendingShChangeRefresh() {
                 if (session->refreshDueTick != 0 && refreshNow >= session->refreshDueTick && session->loaded &&
                     !session->isFetchingBatch && tabActive) {
                     shouldRefresh = true;
-                    session->refreshDueTick = 0;
-                    session->lastAutoRefreshTick = refreshNow;
-                    session->loaded = false;
-                    session->baseOffset = 0;
-                    session->shownDirs.clear();
-                    session->shownDirsOverflowed = false;
-                    std::deque<esx::QueryResultItem>().swap(session->items);
                 }
             }
         }
         if (shouldRefresh) {
-            RunFromWindowThread(hTab, [&folder]() {
+            RunFromWindowThread(hTab, [&folder, session]() {
+                {
+                    std::lock_guard<std::mutex> lock(session->sessionMutex);
+                    if (session->isCancelled.load(std::memory_order_acquire)) {
+                        return;
+                    }
+                    session->refreshDueTick = 0;
+                    session->lastAutoRefreshTick = ::GetTickCount64();
+                    session->loaded = false;
+                    session->baseOffset = 0;
+                    std::set<std::wstring>().swap(session->shownDirs);
+                    session->shownDirsOverflowed = false;
+                    std::deque<esx::QueryResultItem>().swap(session->items);
+                }
                 ComPtr<IShellBrowser> spBrowser;
                 ComPtr<IServiceProvider> spSiteSp;
                 if (SUCCEEDED(folder->GetSite(IID_PPV_ARGS(&spSiteSp))) && spSiteSp) {
@@ -8759,54 +8800,60 @@ void Wh_ModBeforeUninit() {
         if (std::find(touchedTabs.begin(), touchedTabs.end(), hTab) == touchedTabs.end()) {
             touchedTabs.push_back(hTab);
         }
-        RunFromWindowThread(hTab, [&folder, hTab]() {
-            ::EndMenu();
-            ComPtr<IShellBrowser> spBrowser;
-            ComPtr<IServiceProvider> spSiteSp;
-            if (SUCCEEDED(folder->GetSite(IID_PPV_ARGS(&spSiteSp))) && spSiteSp) {
-                spSiteSp->QueryService(SID_SShellBrowser, IID_PPV_ARGS(&spBrowser));
-            }
-            if (!spBrowser) {
-                folder->GetSite(IID_PPV_ARGS(&spBrowser));
-            }
-            HRESULT hrNav = E_FAIL;
-            if (spBrowser) {
-                std::wstring baseFolderPath;
-                PIDLIST_ABSOLUTE pidlBase = nullptr;
-                auto tabIdentity = folder->GetTabIdentity();
-                auto tabCtx = TabContextManager::Instance().Find(tabIdentity.Get(), hTab);
-                if (tabCtx) {
-                    std::wstring dummyDisplay;
-                    tabCtx->SnapshotSearchContext(baseFolderPath, dummyDisplay);
-                    pidlBase = tabCtx->CloneBaseFolderPidl();
+        const bool navigatedAway = RunFromWindowThread(
+            hTab,
+            [&folder, hTab]() {
+                ::EndMenu();
+                ComPtr<IShellBrowser> spBrowser;
+                ComPtr<IServiceProvider> spSiteSp;
+                if (SUCCEEDED(folder->GetSite(IID_PPV_ARGS(&spSiteSp))) && spSiteSp) {
+                    spSiteSp->QueryService(SID_SShellBrowser, IID_PPV_ARGS(&spBrowser));
                 }
-                if (pidlBase) {
-                    hrNav = spBrowser->BrowseObject(pidlBase, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
-                    ::CoTaskMemFree(pidlBase);
+                if (!spBrowser) {
+                    folder->GetSite(IID_PPV_ARGS(&spBrowser));
                 }
-                if (FAILED(hrNav) && !baseFolderPath.empty()) {
-                    PIDLIST_ABSOLUTE pidlParsed = nullptr;
-                    if (SUCCEEDED(::SHParseDisplayName(baseFolderPath.c_str(), nullptr, &pidlParsed, 0, nullptr)) &&
-                        pidlParsed) {
-                        hrNav = spBrowser->BrowseObject(pidlParsed, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
-                        ::CoTaskMemFree(pidlParsed);
+                HRESULT hrNav = E_FAIL;
+                if (spBrowser) {
+                    std::wstring baseFolderPath;
+                    PIDLIST_ABSOLUTE pidlBase = nullptr;
+                    auto tabIdentity = folder->GetTabIdentity();
+                    auto tabCtx = TabContextManager::Instance().Find(tabIdentity.Get(), hTab);
+                    if (tabCtx) {
+                        std::wstring dummyDisplay;
+                        tabCtx->SnapshotSearchContext(baseFolderPath, dummyDisplay);
+                        pidlBase = tabCtx->CloneBaseFolderPidl();
+                    }
+                    if (pidlBase) {
+                        hrNav = spBrowser->BrowseObject(pidlBase, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+                        ::CoTaskMemFree(pidlBase);
+                    }
+                    if (FAILED(hrNav) && !baseFolderPath.empty()) {
+                        PIDLIST_ABSOLUTE pidlParsed = nullptr;
+                        if (SUCCEEDED(::SHParseDisplayName(baseFolderPath.c_str(), nullptr, &pidlParsed, 0, nullptr)) &&
+                            pidlParsed) {
+                            hrNav = spBrowser->BrowseObject(pidlParsed, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+                            ::CoTaskMemFree(pidlParsed);
+                        }
+                    }
+                    if (FAILED(hrNav)) {
+                        PIDLIST_ABSOLUTE pidlComputer = nullptr;
+                        if (SUCCEEDED(::SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &pidlComputer)) &&
+                            pidlComputer) {
+                            hrNav = spBrowser->BrowseObject(pidlComputer, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+                            ::CoTaskMemFree(pidlComputer);
+                        }
                     }
                 }
                 if (FAILED(hrNav)) {
-                    PIDLIST_ABSOLUTE pidlComputer = nullptr;
-                    if (SUCCEEDED(::SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &pidlComputer)) &&
-                        pidlComputer) {
-                        hrNav = spBrowser->BrowseObject(pidlComputer, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
-                        ::CoTaskMemFree(pidlComputer);
-                    }
+                    Wh_Log(L"[UNINIT] Failed to navigate tab %p away from results view (hr=0x%08X)", hTab, hrNav);
+                } else {
+                    Log(L"[UNINIT] Navigated tab %p away from results view (hr=0x%08X)", hTab, hrNav);
                 }
-            }
-            if (FAILED(hrNav)) {
-                Wh_Log(L"[UNINIT] Failed to navigate tab %p away from results view (hr=0x%08X)", hTab, hrNav);
-            } else {
-                Log(L"[UNINIT] Navigated tab %p away from results view (hr=0x%08X)", hTab, hrNav);
-            }
-        });
+            },
+            15000);
+        if (!navigatedAway) {
+            Wh_Log(L"[UNINIT] Skipped navigating tab %p away (UI thread busy or hung)", hTab);
+        }
     }
     liveFolders.clear();
     for (HWND hTab : touchedTabs) {
