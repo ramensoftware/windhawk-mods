@@ -76,8 +76,6 @@ once.
   Windows' accessibility settings.
 - Apps that Titlebar For Everyone runs in don't animate: it changes a window this
   mod needs. After turning it off there, restart those apps.
-- On ARM, Store apps such as Calculator open and close with Windows' own
-  animations.
 - Moves aren't animated when a normal app moves the window of an app that runs
   as administrator.
 */
@@ -867,8 +865,6 @@ static const DWORD kClosingTransition = 0x20000055;
 // A closed frame is cloaked and destroyed well within this time.
 static const DWORD kClosingMs = 1000;
 
-#if defined(_M_X64) || defined(__x86_64__)
-
 // The number of the dwmapi function that a call through import slot `slot` of the
 // module at `base` reaches, or 0.
 static WORD DwmImportNumber(const BYTE* base, const void* slot) {
@@ -896,19 +892,106 @@ static WORD DwmImportNumber(const BYTE* base, const void* slot) {
   return 0;
 }
 
-// The number of the function called next after `code`, an instruction in the module
-// at `base`, or 0.
-static WORD NextDwmCall(const BYTE* base, const BYTE* code) {
+// Reading Explorer's code: `LoadsClosing` says whether the instruction at `code` loads
+// kClosingTransition as a call's second argument, and `NextCallSlot` gives the import
+// slot that the next call after it goes through, or null. Both stay within the code
+// section or module, from `begin` to `end`.
+#if defined(_M_X64) || defined(__x86_64__)
+
+static const int kCodeStep = 1;
+
+static bool LoadsClosing(const BYTE* code, const BYTE*, const BYTE* end) {
+  const BYTE load[] = {0xba, 0x55, 0x00, 0x00, 0x20};  // mov edx, kClosingTransition
+  return end - code >= (ptrdiff_t)sizeof(load) && memcmp(code, load, sizeof(load)) == 0;
+}
+
+static const void* NextCallSlot(const BYTE* code, const BYTE*, const BYTE*) {
   for (int i = 0; i < 8; i++) {
     WH_DISASM_RESULT instruction;
-    if (!Wh_Disasm((void*)code, &instruction) || !instruction.length) return 0;
+    if (!Wh_Disasm((void*)code, &instruction) || !instruction.length) return nullptr;
     if (strncmp(instruction.text, "call", 4) == 0) {
       unsigned long long slot = 0;
-      return sscanf(instruction.text, "call [0x%llx]", &slot) == 1 ? DwmImportNumber(base, (const void*)slot) : 0;
+      return sscanf(instruction.text, "call [0x%llx]", &slot) == 1 ? (const void*)slot : nullptr;
     }
     code += instruction.length;
   }
-  return 0;
+  return nullptr;
+}
+
+#elif defined(_M_ARM64) || defined(__aarch64__)
+
+static const int kCodeStep = 4;
+
+// The signed number in bits 5 to 23 of an instruction.
+static ptrdiff_t Offset19(DWORD instruction) {
+  return (LONG)(instruction << 8) >> 13;
+}
+
+static bool LoadsClosing(const BYTE* code, const BYTE* begin, const BYTE* end) {
+  const DWORD load = *(const DWORD*)code;
+  if ((load & 0xff00001f) != 0x18000001) return false;  // ldr w1, <a value stored beside the code>
+  const BYTE* const value = code + Offset19(load) * 4;
+  return value >= begin && end - value >= 4 && *(const DWORD*)value == kClosingTransition;
+}
+
+static const void* NextCallSlot(const BYTE* code, const BYTE* begin, const BYTE* end) {
+  for (int i = 0; i < 8 && end - code >= 4; i++, code += 4) {
+    const DWORD call = *(const DWORD*)code;
+    if ((call & 0xfc000000) != 0x94000000) continue;  // bl <stub>
+    const BYTE* const at = code + ((LONG)(call << 6) >> 6) * (ptrdiff_t)4;
+    if (at < begin || end - at < 12) return nullptr;
+    const auto* stub = (const DWORD*)at;
+    if ((stub[0] & 0x9f00001f) != 0x90000010 ||  // adrp x16, <page of the slot>
+        (stub[1] & 0xffc003ff) != 0xf9400210 ||  // ldr x16, [x16, <offset in the page>]
+        stub[2] != 0xd61f0200) {                 // br x16
+      return nullptr;
+    }
+    const ptrdiff_t pages = Offset19(stub[0]) * 4 + (stub[0] >> 29 & 3);
+    return (const BYTE*)((ULONG_PTR)at & ~(ULONG_PTR)0xfff) + pages * 0x1000 + (stub[1] >> 10 & 0xfff) * 8;
+  }
+  return nullptr;
+}
+
+#else  // Explorer doesn't run as anything else on Windows 11.
+
+static const int kCodeStep = 1;
+
+static bool LoadsClosing(const BYTE*, const BYTE*, const BYTE*) {
+  return false;
+}
+
+static const void* NextCallSlot(const BYTE*, const BYTE*, const BYTE*) {
+  return nullptr;
+}
+
+#endif
+
+// The number of the function that the module at `base` calls with kClosingTransition,
+// or 0 if there is none, or more than one.
+static WORD FindTransitionNumber(const BYTE* base) {
+  const auto* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
+  const auto* section = IMAGE_FIRST_SECTION(nt);
+  const BYTE* const moduleEnd = base + nt->OptionalHeader.SizeOfImage;
+  WORD number = 0;
+  for (int i = 0; i < nt->FileHeader.NumberOfSections; i++, section++) {
+    if (!(section->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+    const BYTE* const begin = base + section->VirtualAddress;
+    const BYTE* const end = begin + section->Misc.VirtualSize;
+    for (const BYTE* p = begin; end - p >= 4; p += kCodeStep) {
+      if (!LoadsClosing(p, begin, end)) continue;
+      const void* const slot = NextCallSlot(p, base, moduleEnd);
+      const WORD found = slot ? DwmImportNumber(base, slot) : 0;
+      // On ARM, the module has a second copy of its code, for emulated programs, that
+      // calls through imports of its own.
+      if (!found) continue;
+      if (number && number != found) {
+        Wh_Log(L"Store apps: transition function not certain (%d or %d)", number, found);
+        return 0;
+      }
+      number = found;
+    }
+  }
+  return number;
 }
 
 // Finds the function in the code that closes Store apps: wherever that loads
@@ -918,35 +1001,12 @@ static TransitionWindow_t FindTransitionWindow() {
   const HMODULE module = LoadLibraryExW(L"twinui.pcshell.dll", nullptr,
                                         LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (!module) return nullptr;
-  const BYTE* base = (const BYTE*)((ULONG_PTR)module & ~(ULONG_PTR)3);
-  const auto* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
-  const auto* section = IMAGE_FIRST_SECTION(nt);
-  const BYTE load[] = {0xba, 0x55, 0x00, 0x00, 0x20};  // mov edx, kClosingTransition
-  WORD number = 0;
-  bool agreed = true;
-  for (int i = 0; i < nt->FileHeader.NumberOfSections; i++, section++) {
-    if (!(section->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
-    const BYTE* const end = base + section->VirtualAddress + section->Misc.VirtualSize;
-    for (const BYTE* p = base + section->VirtualAddress;
-         (p = std::search(p, end, std::begin(load), std::end(load))) != end; p++) {
-      const WORD found = NextDwmCall(base, p);
-      agreed = agreed && found && (!number || number == found);
-      number = found;
-    }
-  }
+  const WORD number = FindTransitionNumber((const BYTE*)((ULONG_PTR)module & ~(ULONG_PTR)3));
   FreeLibrary(module);
-  Wh_Log(L"Store apps: transition function %d%s", number, agreed ? L"" : L", not certain");
-  if (!number || !agreed) return nullptr;
+  Wh_Log(L"Store apps: transition function %d", number);
+  if (!number) return nullptr;
   return (TransitionWindow_t)GetProcAddress(GetModuleHandleW(L"dwmapi.dll"), MAKEINTRESOURCEA(number));
 }
-
-#else
-
-static TransitionWindow_t FindTransitionWindow() {
-  return nullptr;
-}
-
-#endif
 
 // Frames whose cloak was left out. One that isn't destroyed after all is cloaked a
 // moment later, so that no closed app stays on screen.
@@ -3539,7 +3599,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/multiwm-animations.cpp",
-//       "hash": "2947b62dbb703c04bc5c32ec45b7f51b798601b89d0b2ee2fbfe394b0a36774e",
+//       "hash": "879cf27e947de232629edf410b2fa23cfafe8e096995058d55ce3ff9a808b410",
 //       "bom": false
 //     },
 //     {
@@ -3549,7 +3609,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/store_apps.h",
-//       "hash": "24fd21e0d81ca464120d931e2913c2a948efbe065db46930cf8ec91a237522a1",
+//       "hash": "25a014745eeb1dd04d58dc17c99d2e2c4ab6e36bece1fb9a54c330bc94c743b4",
 //       "bom": false
 //     },
 //     {
