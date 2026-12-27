@@ -5418,9 +5418,11 @@ static bool EnsureHooks() {
 }
 // Abrir e fechar grupos: o Explorer anima com CAnimationManager, em linha reta.
 // So o tempo e a curva mudam; ele continua dono dos quadros e do desenho.
-// So em x64: no ARM64 os registradores e o AnimatingRect nao foram verificados.
-#ifdef __x86_64__
+#ifdef _WIN64
 namespace GroupMotion {
+// So em x64: no codigo ARM64 nativo o compilador embutiu estas duas funcoes nos
+// chamadores, e nao ha o que interceptar.
+#ifdef _M_X64
 struct AnimatingRect;
 using AddLinearFn = UINT(AnimatingRect*, int, UINT, UINT, double, double, int, int);
 using InterpolateFn = int(int, int, int, DWORD, DWORD);
@@ -5494,6 +5496,7 @@ extern "C" int GroupMotionInterpolateEntry(int, int, int, DWORD, DWORD);
 GROUP_MOTION_ENTRY("GroupMotionAddLinearEntry", "GroupMotionAddLinear");
 GROUP_MOTION_ENTRY("GroupMotionInterpolateEntry", "GroupMotionInterpolate");
 #undef GROUP_MOTION_ENTRY
+#endif
 
 // As copias da lista usadas na animacao sao pintadas fora de WM_PAINT. O efeito de janela
 // inteira do Styler so tira o fundo de um DC de memoria durante BeginPaint/EndPaint; sem
@@ -5548,14 +5551,14 @@ static void ResolveExplorerFrame() {
         {{L"public: virtual long __cdecl UIItem::GetItem(struct IItem * *)"}, &Removal::getItem, nullptr, true},
         {{L"public: long __cdecl UIItemsView::EnumUIItems(long (__cdecl*)(class UIItem *,void *),void *)"}, &Removal::enumItems, nullptr, true},
         {{L"class UIItemsView * __cdecl GetUIItemsView(class DirectUI::Element *)"}, &Removal::getView, nullptr, true},
-#ifdef __x86_64__
+#ifdef _M_X64
         {{L"unsigned int __cdecl _AddSpeedBoundedLinearAnimation(struct AnimatingRect *,enum VALUETYPE,unsigned int,unsigned int,double,double,int,int)"},
             &GroupMotion::originalAddLinear, GroupMotion::GroupMotionAddLinearEntry, true},
         {{L"int __cdecl _BezierInterpolation(int,int,int,unsigned long,unsigned long)"},
             &GroupMotion::originalInterpolate, GroupMotion::GroupMotionInterpolateEntry, true},
+#endif
         {{L"private: long __cdecl CAnimationManager::_PaintCurrentViewHBITMAP(int *)"},
             &GroupMotion::originalPaintView, GroupMotion::PaintViewHook, true},
-#endif
         {{L"public: void __cdecl UIItemsView::BroadcastViewSettingsChanged(unsigned long)"},
             &Content::originalViewSettings, Content::ViewSettingsHook, true},
         {{L"private: long __cdecl UIItemsView::_ResetRoot(struct IItem *,struct IItemCollection *)"},
@@ -5567,7 +5570,7 @@ static void ResolveExplorerFrame() {
         Wh_Log(L"[STAGGER] tipo UIItem indisponivel; usando apenas classes visuais");
     if (!g_origBrowseObject)
         Wh_Log(L"[INIT] BrowseObject indisponivel; usando entrance e APPCOMMAND");
-#ifdef __x86_64__
+#ifdef _M_X64
     if (!GroupMotion::originalAddLinear || !GroupMotion::originalInterpolate)
         Wh_Log(L"[GROUP] simbolos indisponiveis: linear=%d interpolacao=%d; grupos ficam nativos",
             GroupMotion::originalAddLinear != nullptr, GroupMotion::originalInterpolate != nullptr);
