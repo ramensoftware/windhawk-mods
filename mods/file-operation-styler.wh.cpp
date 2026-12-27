@@ -18,7 +18,7 @@
 
 Customize copy, move, delete and recycle dialogs in Windows 11. Windows handles the file operations, conflicts and errors.
 
-![File Operation Styler](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler.png)
+![File Operation Styler](https://raw.githubusercontent.com/digart11/File-Operation-Styler/v1.6.0/images/file-operation-styler.png)
 
 ## What's new in 1.6.0
 
