@@ -3895,8 +3895,12 @@ static void Destroy(void* element) {
     for(Witness& w:witnesses)if(w.owner==GetCurrentThreadId()&&w.itemsView==element)w.itemsView=nullptr;
     ReleaseSRWLockShared(&ownerLock);
 }
+// O mesmo aviso sai quando um item so e atualizado (renomear, sobrescrever, completar um
+// arquivo novo). O bit 4 diz que ele continua na pasta: _UpdateItem passa 5 ou 15, e
+// _MergeOperationChanges, 12. As remocoes passam 0 ou 1.
+constexpr ULONG kItemStays = 4;
 static void STAGGER_MEMBER Deleted(void* collection, const Key* key, ULONG flags) {
-    if (ready.load(std::memory_order_acquire) && key && !inPaint && Enabled() &&
+    if (ready.load(std::memory_order_acquire) && key && !(flags & kItemStays) && !inPaint && Enabled() &&
         !stopping.load(std::memory_order_acquire) && !g_unloading.load(std::memory_order_acquire)) {
         // The notification is informational. Never wait for an owner thread
         // or slow a file operation to manufacture an exit animation.
