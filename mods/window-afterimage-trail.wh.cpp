@@ -2,7 +2,7 @@
 // @id              window-afterimage-trail
 // @name            Window Afterimage Trail
 // @description     Leaves a fading afterimage trail behind windows while they are dragged, matching the pointer and drag afterimage trails
-// @version         0.1.0
+// @version         0.1.1
 // @author          NovaTweaking
 // @github          https://github.com/Nova31k
 // @homepage        https://linktr.ee/NovaTweaking
@@ -22,6 +22,10 @@ matching the Pointer Afterimage Motion Blur and Drag Afterimage Trail look.
   dragged through, using the same copy spacing and fade curve as Pointer
   Afterimage Motion Blur so the number of visible copies matches the cursor
   trail.
+- Always uses the latest presented window frame for the blurred
+  replacement and preserves window transparency in captures, blur and trails,
+  so transparent windows stay transparent and never bake the desktop or
+  background behind them into the trail.
 - Works with normal title bar drags for desktop apps, File Explorer,
   RustyFiles and other windowed programs.
 - Optionally hides the real dragged window when moving fast and shows only the
@@ -33,7 +37,9 @@ matching the Pointer Afterimage Motion Blur and Drag Afterimage Trail look.
   and 200% is 16 px (double 100%). Small values 1-10 increase gradually along
   the same linear scale. The radius scales with the monitor DPI, so the blur
   stays proportional to the window at 125%-500% Windows scaling and on 720p,
-  1080p, 2K and 4K displays.
+  1080p, 2K and 4K displays. The active blur radius scales linearly with
+  movement speed (crisp below ~100 px/s, full radius at ~2000 px/s) and its
+  direction follows the window's actual velocity vector, including diagonals.
 - Works with every Windows DPI mode (per-monitor aware, system aware and
   DPI-unaware apps). The trail and blur always match the window's real
   on-screen size, including when a window is partially off-screen or
@@ -176,8 +182,13 @@ https://github.com/sidlikesgrapess/CursorMotionBlur
 // move starts cleanly at the last resting position instead of stretching the
 // first step across the pause.
 #define TRAIL_BLEND_MAX_MS      20.0
+// Blur intensity is a linear function of movement speed between these limits:
+// below BLUR_START_SPEED the afterimage stays crisp; at BLUR_FULL_SPEED it
+// reaches the configured Blur Amount radius. The range is intentionally wider
+// than typical drag speeds (roughly 100-2000 px/s) so slow drags stay nearly
+// crisp, medium drags get moderate blur, and only fast flicks reach the cap.
 #define BLUR_START_SPEED    100.0
-#define BLUR_FULL_SPEED     1200.0
+#define BLUR_FULL_SPEED     2000.0
 #define BLUR_SPEED_WINDOW_MS 20.0
 // Velocity-vector smoothing and prompt stop decay. Samples arrive in OS move
 // bursts (one per displayed frame while dragging); the hold covers one 60 Hz
@@ -187,12 +198,13 @@ https://github.com/sidlikesgrapess/CursorMotionBlur
 #define BLUR_VEL_HOLD_MS    17.5
 #define BLUR_VEL_DECAY_MS   4.5
 // Blur radius follows velocity promptly when slowing (gone <= 50 ms after a
-// stop) and eases in slightly more gently when speeding up (~30 ms).
-#define BLUR_RISE_MS        30.0
+// stop) and eases in gradually when speeding up (~60 ms time constant) so the
+// blur ramps smoothly with speed instead of jumping to maximum at drag start.
+#define BLUR_RISE_MS        60.0
 #define BLUR_FALL_MS        5.5
-// The hidden replacement head chases the speed-matched radius continuously.
-// Rise is eased over ~30 ms; fall is fast enough to be crisp within ~50 ms
-// after the window stops.
+// The hidden replacement head chases the already-smoothed speed-matched trail
+// radius continuously. Rise is eased over ~30 ms; fall is fast enough to be
+// crisp within ~50 ms after the window stops.
 #define HEAD_RISE_MS        30.0
 #define HEAD_FALL_MS        6.0
 #define HEAD_SLOW_FALL_MS   12.0
@@ -330,6 +342,11 @@ static std::atomic<unsigned> g_headRaiseSeq{0};
 static std::atomic<unsigned> g_headRaiseApplied{0};
 static std::atomic<bool> g_headWindowReady{false};
 static std::atomic<bool> g_headShownAtomic{false};
+// Actual head ULW completion (QpcMs*1000) and smoothed duration, written by
+// TrackThread after content uploads so RenderThread can pace head-only frames
+// on the real submit boundary instead of guessing from RenderFrame time.
+static std::atomic<long long> g_headUlwEndUs{0};
+static std::atomic<int> g_headUlwDurUs{0};
 // Metadata for the active shared buffer (written under g_headBufLock before
 // the version bump, read by TrackThread under the same lock).
 static int g_headShareW, g_headShareH;
@@ -344,6 +361,24 @@ static bool g_headContentShadow;
 static UINT32 g_headContentShadowK;
 static int g_headContentSide, g_headContentTop, g_headContentBot;
 static int g_headContentW, g_headContentH;
+// Relative trail stamps composed into the live-moved head bitmap. Keeping
+// the tail in the same layered window as the replacement head makes trail and
+// window one rigid bitmap, so arbitrary live motion cannot open a gap.
+struct HeadTailStamp { int dx, dy; UINT32 alpha; };
+static HeadTailStamp g_headComposeTail[STAMP_MAX_COPIES + 2];
+static int g_headComposeTailN;
+static const UINT32* g_headComposeTailSrc;
+static bool g_headComposeTailRounded;
+static HeadTailStamp g_headContentTail[STAMP_MAX_COPIES + 2];
+static int g_headContentTailN;
+static bool g_headContentTailUsesBlur;
+static double g_headContentTailBlurMs;
+static bool g_headContentTailRounded;
+static HeadTailStamp g_lastTailStamps[STAMP_MAX_COPIES + 2];
+static int g_lastTailN;
+static bool g_lastTailUsesBlur;
+static bool g_tailInHead;
+static bool g_tailTransferPending;
 static double g_diagHeadUploadMs;
 static UINT32* g_blurTmp;
 static int g_blurTmpCap;
@@ -365,6 +400,8 @@ static const UINT32* g_blurSrc;
 static int g_blurW, g_blurH;
 static UINT32* g_blurTmpCur;
 static int g_blurRX, g_blurRY;
+static bool g_blurAlphaMode;      // premultiplied RGBA blur for transparent sprites
+static bool g_upAlphaMode;
 static int g_crispBlurRX, g_crispBlurRY;
 static float g_crispBlurRadius;
 static float g_crispBlurDirX, g_crispBlurDirY;
@@ -416,6 +453,14 @@ static bool g_wasHiddenView;
 static bool g_hideDefocusActive;
 static bool g_hideDefocusCrisp;
 static bool g_releaseDefocus;
+static bool g_releaseCoverActive;
+static HWND g_releaseCoverHwnd;
+static double g_releaseCoverUntilMs;
+static double g_releaseCoverHardUntilMs;
+static double g_releaseCoverCleanSinceMs;
+static const double RELEASE_COVER_HOLD_MS = 100.0;
+static const double RELEASE_COVER_MAX_MS = 220.0;
+static const double RELEASE_COVER_SETTLE_MS = 32.0;
 static bool g_skipHeadBlendUpdate;
 static bool g_headBlendFramePrepared;
 static float g_lastTrailR;
@@ -524,6 +569,11 @@ static int g_spriteW, g_spriteH;
 static int g_spriteOffX, g_spriteOffY; // visible frame offset inside GetWindowRect
 static int g_captureWrW, g_captureWrH;
 static LONGLONG g_spriteCaptureTime;
+static HWND g_spriteHwnd;
+// True when the captured window content itself carries transparency (per-pixel
+// alpha or layered constant alpha/color-key), as opposed to only the rounded
+// corner mask of an otherwise opaque window.
+static bool g_spriteContentAlpha;
 
 // Drag session state (owned by the render thread).
 static bool g_activeSession;
@@ -553,6 +603,14 @@ static HWND g_preHwnd;
 static RECT g_preWr;
 static LONGLONG g_preTime;
 static bool g_preValid;
+static HWND g_hoverHwnd;
+static RECT g_hoverWr;
+static double g_hoverSinceMs;
+static LONG g_hoverCursorX;
+static LONG g_hoverCursorY;
+static double g_preCaptureMs;
+static HWND g_preFailHwnd;
+static double g_preFailUntilMs;
 static LONGLONG g_lastCaptureFail;
 static bool g_inResize;
 static int g_resizeObsW, g_resizeObsH;
@@ -621,8 +679,18 @@ static bool g_realHidden;
 static std::atomic<bool> g_realHiddenAtomic{false};
 static HWND g_realHiddenHwnd;
 static bool g_restoreHoldActive;
+static HWND g_restoreHoldHwnd;
+static RECT g_restoreHoldWr;
+static double g_restoreHoldStartMs;
 static double g_restoreHoldUntilMs;
+static double g_restoreHoldHardUntilMs;
+static double g_restoreHoldCleanSinceMs;
+static const double RESTORE_HOLD_MAX_MS = 220.0;
 static bool g_realOrigTransitionsDisabled;
+static bool g_transitionsForcedDisabled;
+static HRESULT g_transitionsSetHr = S_OK;
+static HRESULT g_transitionsRestoreHr = S_OK;
+static HRESULT g_transitionsGetHr = S_OK;
 static bool g_realHideFailLogged;
 static HANDLE g_realHiddenThread;
 static int g_realOrigThreadPriority;
@@ -982,6 +1050,34 @@ static volatile LONG g_wgcNeedCopy;
 // recreated inside DWM; the normal post-resize capture restarts it once stable.
 static double g_wgcRestartBlockedUntilMs = 0.0;
 
+// Continuous WGC frame pump (owned by a dedicated MTA worker thread so
+// session creation never blocks the render thread). It keeps the latest
+// presented window frame available with its real premultiplied alpha, so the
+// sprite/blur never transitions on an outdated cached screenshot and
+// transparent windows never include the desktop behind them.
+static SRWLOCK g_wgcPumpLock = SRWLOCK_INIT;
+static CONDITION_VARIABLE g_wgcPumpCv = CONDITION_VARIABLE_INIT;
+static HANDLE g_wgcPumpThread;
+static bool g_wgcPumpExit;
+static HWND g_wgcPumpWant;
+static int g_wgcPumpWantW, g_wgcPumpWantH;
+static HWND g_wgcPumpCur;
+static int g_wgcPumpCurW, g_wgcPumpCurH;
+static bool g_wgcPumpBusy;
+static bool g_wgcPumpSessionOk;
+static unsigned long long g_wgcPumpEpoch;
+static unsigned long long g_wgcPumpWorkerEpoch;
+static HWND g_wgcPumpFailHwnd;
+static int g_wgcPumpFailW, g_wgcPumpFailH;
+static double g_wgcPumpFailUntilMs;
+static double g_wgcPumpHoldUntilMs;
+// Render-thread tracking of the newest WGC frame already considered.
+static HWND g_wgcSeenHwnd;
+static int g_wgcSeenSeq;
+static LONGLONG g_wgcSeenTime;
+static HWND g_wgcLastGoodHwnd;
+static double g_lastWgcInstallMs;
+
 static DWORD WINAPI WgcInitThreadProc(void*) {
     RoInitialize(RO_INIT_MULTITHREADED);
     bool ok = false;
@@ -1198,6 +1294,9 @@ static bool WgcStartSession(HWND hwnd, int targetW, int targetH) {
                  (!haveTarget || (g_wgcPoolW == targetW && g_wgcPoolH == targetH)));
     ReleaseSRWLockShared(&g_wgcLock);
     if (same) return true;
+    // Preserve the continuous-stream request across WgcStopSession(), which
+    // resets the flag while tearing down any previous session.
+    bool wantContinuous = g_wgcContinuous.load(std::memory_order_relaxed) != 0;
     WgcStopSession();
     if (!WgcEnsureDevice()) { return false; }
     try {
@@ -1214,7 +1313,7 @@ static bool WgcStartSession(HWND hwnd, int targetW, int targetH) {
         try { session.IsBorderRequired(false); } catch (...) {}
         try { session.MinUpdateInterval(winrt::Windows::Foundation::TimeSpan{ std::chrono::milliseconds(8) }); } catch (...) {}
         unsigned long long gen = g_wgcGeneration.fetch_add(1, std::memory_order_acq_rel) + 1;
-        bool continuous = g_wgcContinuous.load(std::memory_order_relaxed) != 0 || g_activeSession;
+        bool continuous = wantContinuous;
         auto token = pool.FrameArrived([gen](wgc::Direct3D11CaptureFramePool const& p,
                                               winrt::Windows::Foundation::IInspectable const&) {
             AcquireSRWLockShared(&g_wgcCbGate);
@@ -1305,8 +1404,7 @@ static bool WgcGrabFrame(HWND hwnd, const RECT& ext, UINT32** outPixels, LONGLON
         return false;
     }
     if (fw == tw && fh == th) {
-        const UINT32* src = g_wgcPixels;
-        for (size_t i = 0; i < (size_t)tw * th; i++) out[i] = src[i] | 0xFF000000u;
+        memcpy(out, g_wgcPixels, (size_t)tw * th * 4);
     } else {
         for (int y = 0; y < th; y++) {
             int sy = (int)((LONGLONG)y * fh / th);
@@ -1314,7 +1412,7 @@ static bool WgcGrabFrame(HWND hwnd, const RECT& ext, UINT32** outPixels, LONGLON
             UINT32* drow = out + (size_t)y * tw;
             for (int x = 0; x < tw; x++) {
                 int sx = (int)((LONGLONG)x * fw / tw);
-                drow[x] = srow[sx] | 0xFF000000u;
+                drow[x] = srow[sx];
             }
         }
     }
@@ -1325,7 +1423,302 @@ static bool WgcGrabFrame(HWND hwnd, const RECT& ext, UINT32** outPixels, LONGLON
     return true;
 }
 
+// ---- continuous WGC frame pump ----
+// The worker owns session/pool creation and teardown because creating a WGC
+// item takes tens of milliseconds; the render thread only asks for a target
+// and consumes whichever latest frame the callback has published.
+
+static void WgcPumpResetSeen() {
+    g_wgcSeenHwnd = nullptr;
+    g_wgcSeenSeq = 0;
+    g_wgcSeenTime = 0;
+    g_wgcLastGoodHwnd = nullptr;
+}
+
+static void WgcPumpEnsureTarget(HWND hwnd, int w, int h) {
+    if (!hwnd || w <= 0 || h <= 0) return;
+    if (QpcMs() < g_wgcPumpHoldUntilMs) return;
+    AcquireSRWLockExclusive(&g_wgcPumpLock);
+    if (g_wgcPumpWant != hwnd || g_wgcPumpWantW != w || g_wgcPumpWantH != h) {
+        g_wgcPumpWant = hwnd;
+        g_wgcPumpWantW = w;
+        g_wgcPumpWantH = h;
+        g_wgcPumpFailHwnd = nullptr;
+        g_wgcPumpFailUntilMs = 0;
+        g_wgcPumpEpoch++;
+        WgcPumpResetSeen();
+        WakeAllConditionVariable(&g_wgcPumpCv);
+    } else if (g_wgcPumpCur == hwnd &&
+               (!g_wgcPumpSessionOk || g_wgcSizeMismatch.load(std::memory_order_acquire)) &&
+               !g_wgcPumpBusy && QpcMs() >= g_wgcPumpFailUntilMs) {
+        // Retry a target whose earlier WGC session attempt failed, was
+        // invalidated by a cancel/stop, or whose frame content size no longer
+        // matches the pool (stuck capture item) once its backoff has elapsed.
+        g_wgcPumpEpoch++;
+        g_wgcPumpFailUntilMs = QpcMs() + 1500.0;
+        WakeAllConditionVariable(&g_wgcPumpCv);
+    }
+    ReleaseSRWLockExclusive(&g_wgcPumpLock);
+}
+
+static void WgcPumpCancel() {
+    AcquireSRWLockExclusive(&g_wgcPumpLock);
+    if (g_wgcPumpWant) {
+        g_wgcPumpWant = nullptr;
+        g_wgcPumpWantW = g_wgcPumpWantH = 0;
+    }
+    g_wgcPumpSessionOk = false;
+    g_wgcPumpEpoch++;
+    WgcPumpResetSeen();
+    WakeAllConditionVariable(&g_wgcPumpCv);
+    ReleaseSRWLockExclusive(&g_wgcPumpLock);
+}
+
+static bool WgcPumpStopAndWait(double timeoutMs) {
+    AcquireSRWLockExclusive(&g_wgcPumpLock);
+    if (!g_wgcPumpWant && g_wgcPumpCur == nullptr && !g_wgcPumpBusy &&
+        !g_wgcPumpSessionOk && g_wgcPumpWorkerEpoch == g_wgcPumpEpoch) {
+        WgcPumpResetSeen();
+        ReleaseSRWLockExclusive(&g_wgcPumpLock);
+        return true;
+    }
+    if (g_wgcPumpWant) {
+        g_wgcPumpWant = nullptr;
+        g_wgcPumpWantW = g_wgcPumpWantH = 0;
+    }
+    g_wgcPumpSessionOk = false;
+    g_wgcPumpEpoch++;
+    WgcPumpResetSeen();
+    WakeAllConditionVariable(&g_wgcPumpCv);
+    double deadline = QpcMs() + timeoutMs;
+    bool idle = false;
+    for (;;) {
+        if (!g_wgcPumpBusy && g_wgcPumpCur == nullptr &&
+            g_wgcPumpWorkerEpoch == g_wgcPumpEpoch) {
+            idle = true;
+            break;
+        }
+        double rem = deadline - QpcMs();
+        if (rem <= 0.0) break;
+        DWORD waitMs = (DWORD)(rem > 50.0 ? 50.0 : (rem < 1.0 ? 1.0 : rem));
+        if (!SleepConditionVariableSRW(&g_wgcPumpCv, &g_wgcPumpLock, waitMs, 0)) {
+            if (QpcMs() >= deadline) break;
+        }
+    }
+    if (!idle) WgcPumpResetSeen();
+    ReleaseSRWLockExclusive(&g_wgcPumpLock);
+    return idle;
+}
+
+static bool WgcPumpIsActiveFor(HWND hwnd, int w, int h) {
+    if (!hwnd || w <= 0 || h <= 0) return false;
+    AcquireSRWLockShared(&g_wgcPumpLock);
+    bool pumpOk = g_wgcPumpSessionOk && g_wgcPumpCur == hwnd &&
+                  g_wgcPumpCurW == w && g_wgcPumpCurH == h;
+    ReleaseSRWLockShared(&g_wgcPumpLock);
+    if (!pumpOk) return false;
+    if (g_wgcSizeMismatch.load(std::memory_order_acquire)) return false;
+    AcquireSRWLockShared(&g_wgcLock);
+    bool has = g_wgcSession != nullptr && g_wgcHwnd == hwnd;
+    ReleaseSRWLockShared(&g_wgcLock);
+    return has;
+}
+
+static bool WgcPumpActiveHwnd(HWND hwnd) {
+    if (!hwnd) return false;
+    AcquireSRWLockShared(&g_wgcPumpLock);
+    bool ok = g_wgcPumpSessionOk && g_wgcPumpCur == hwnd;
+    ReleaseSRWLockShared(&g_wgcPumpLock);
+    if (!ok) return false;
+    if (g_wgcSizeMismatch.load(std::memory_order_acquire)) return false;
+    AcquireSRWLockShared(&g_wgcLock);
+    bool has = g_wgcSession != nullptr && g_wgcHwnd == hwnd;
+    ReleaseSRWLockShared(&g_wgcLock);
+    return has;
+}
+
+// Returns a copy of the newest frame only when it differs from the last frame
+// already consumed for that window.
+static bool WgcCopyLatestRaw(HWND hwnd, UINT32** outPixels, int* outW, int* outH,
+                             LONGLONG* outTime, int* outSeq) {
+    AcquireSRWLockShared(&g_wgcLock);
+    if (!g_wgcPixels || g_wgcHwnd != hwnd || g_wgcPixW <= 0 || g_wgcPixH <= 0 ||
+        g_wgcPixSeq <= 0) {
+        ReleaseSRWLockShared(&g_wgcLock);
+        return false;
+    }
+    int w = g_wgcPixW, h = g_wgcPixH, seq = g_wgcPixSeq;
+    LONGLONG tm = g_wgcPixTime;
+    if (g_wgcSeenHwnd == hwnd && g_wgcSeenSeq == seq && g_wgcSeenTime == tm) {
+        ReleaseSRWLockShared(&g_wgcLock);
+        return false;
+    }
+    size_t n = (size_t)w * (size_t)h;
+    UINT32* buf = (UINT32*)malloc(n * 4);
+    if (!buf) {
+        ReleaseSRWLockShared(&g_wgcLock);
+        return false;
+    }
+    memcpy(buf, g_wgcPixels, n * 4);
+    g_wgcSeenHwnd = hwnd;
+    g_wgcSeenSeq = seq;
+    g_wgcSeenTime = tm;
+    ReleaseSRWLockShared(&g_wgcLock);
+    *outPixels = buf;
+    *outW = w;
+    *outH = h;
+    *outTime = tm;
+    *outSeq = seq;
+    return true;
+}
+
+static DWORD WINAPI WgcPumpThreadProc(void*) {
+    RoInitialize(RO_INIT_MULTITHREADED);
+    for (;;) {
+        HWND want = nullptr;
+        int ww = 0, hh = 0;
+        bool exitNow = false;
+        unsigned long long workEpoch = 0;
+        AcquireSRWLockExclusive(&g_wgcPumpLock);
+        for (;;) {
+            exitNow = g_wgcPumpExit;
+            want = g_wgcPumpWant;
+            ww = g_wgcPumpWantW;
+            hh = g_wgcPumpWantH;
+            bool sameWant = (want == g_wgcPumpCur &&
+                             (want == nullptr || (ww == g_wgcPumpCurW && hh == g_wgcPumpCurH)));
+            bool epochPending = (g_wgcPumpWorkerEpoch != g_wgcPumpEpoch);
+            if (exitNow || !sameWant || epochPending) break;
+            SleepConditionVariableSRW(&g_wgcPumpCv, &g_wgcPumpLock, INFINITE, 0);
+        }
+        if (exitNow) {
+            g_wgcPumpBusy = false;
+            ReleaseSRWLockExclusive(&g_wgcPumpLock);
+            break;
+        }
+        workEpoch = g_wgcPumpEpoch;
+        g_wgcPumpBusy = true;
+        ReleaseSRWLockExclusive(&g_wgcPumpLock);
+
+        if (!want) {
+            if (WgcHasSession()) WgcStopSession();
+            AcquireSRWLockExclusive(&g_wgcPumpLock);
+            g_wgcPumpCur = nullptr;
+            g_wgcPumpCurW = g_wgcPumpCurH = 0;
+            g_wgcPumpSessionOk = false;
+            g_wgcPumpWorkerEpoch = workEpoch;
+            g_wgcPumpBusy = false;
+            WakeAllConditionVariable(&g_wgcPumpCv);
+            ReleaseSRWLockExclusive(&g_wgcPumpLock);
+        } else {
+            bool cancelled = false;
+            AcquireSRWLockExclusive(&g_wgcPumpLock);
+            cancelled = (g_wgcPumpExit || g_wgcPumpWant != want ||
+                         g_wgcPumpWantW != ww || g_wgcPumpWantH != hh);
+            ReleaseSRWLockExclusive(&g_wgcPumpLock);
+            bool ok = false;
+            if (!cancelled) {
+                // Reuse an already-running matching session (e.g. after a
+                // Cancel+Ensure of the same target) instead of tearing down
+                // and recreating it; otherwise create a fresh one.
+                bool match = false;
+                AcquireSRWLockShared(&g_wgcLock);
+                match = g_wgcSession != nullptr && g_wgcHwnd == want &&
+                        g_wgcPoolW == ww && g_wgcPoolH == hh;
+                ReleaseSRWLockShared(&g_wgcLock);
+                if (match && g_wgcSizeMismatch.load(std::memory_order_acquire)) {
+                    WgcStopSession();
+                    match = false;
+                }
+                WgcSetContinuous(true);
+                ok = match ? true : WgcStartSession(want, ww, hh);
+            }
+            if (ok) {
+                AcquireSRWLockShared(&g_wgcPumpLock);
+                bool stillWanted = !g_wgcPumpExit && g_wgcPumpWant == want &&
+                                   g_wgcPumpWantW == ww && g_wgcPumpWantH == hh;
+                ReleaseSRWLockShared(&g_wgcPumpLock);
+                if (!stillWanted) {
+                    // Target was cancelled or changed while the session was
+                    // being created; tear down this now-unwanted session on
+                    // the worker thread before reporting anything active.
+                    WgcStopSession();
+                    ok = false;
+                    cancelled = true;
+                }
+            }
+            AcquireSRWLockExclusive(&g_wgcPumpLock);
+            g_wgcPumpWorkerEpoch = workEpoch;
+            if (ok) {
+                g_wgcPumpCur = want;
+                g_wgcPumpCurW = ww;
+                g_wgcPumpCurH = hh;
+                g_wgcPumpSessionOk = true;
+                g_wgcPumpFailHwnd = nullptr;
+                g_wgcPumpFailUntilMs = 0;
+#ifdef WAT_DIAG
+                DIAG("wgc_pump_start,hwnd=%p,w=%d,h=%d,ok=1,t=%.3f", want, ww, hh, QpcMs());
+#endif
+            } else if (!cancelled && !g_wgcPumpExit && g_wgcPumpWant == want &&
+                       g_wgcPumpWantW == ww && g_wgcPumpWantH == hh) {
+                // Record the failed target and back off before retrying so an
+                // uncapturable window cannot spin the worker.
+                g_wgcPumpCur = want;
+                g_wgcPumpCurW = ww;
+                g_wgcPumpCurH = hh;
+                g_wgcPumpSessionOk = false;
+                g_wgcPumpFailHwnd = want;
+                g_wgcPumpFailW = ww;
+                g_wgcPumpFailH = hh;
+                g_wgcPumpFailUntilMs = QpcMs() + 1500.0;
+#ifdef WAT_DIAG
+                DIAG("wgc_pump_fail,hwnd=%p,w=%d,h=%d,t=%.3f", want, ww, hh, QpcMs());
+#endif
+            } else {
+                g_wgcPumpCur = nullptr;
+                g_wgcPumpCurW = g_wgcPumpCurH = 0;
+                g_wgcPumpSessionOk = false;
+            }
+            g_wgcPumpBusy = false;
+            WakeAllConditionVariable(&g_wgcPumpCv);
+            ReleaseSRWLockExclusive(&g_wgcPumpLock);
+        }
+    }
+    if (WgcHasSession()) WgcStopSession();
+    RoUninitialize();
+    return 0;
+}
+
+static void WgcPumpStartThread() {
+    if (g_wgcPumpThread) return;
+    g_wgcPumpExit = false;
+    g_wgcPumpThread = CreateThread(nullptr, 0, WgcPumpThreadProc, nullptr, 0, nullptr);
+}
+
+static void WgcPumpStopThread() {
+    if (!g_wgcPumpThread) return;
+    AcquireSRWLockExclusive(&g_wgcPumpLock);
+    g_wgcPumpExit = true;
+    g_wgcPumpWant = nullptr;
+    g_wgcPumpWantW = g_wgcPumpWantH = 0;
+    WakeAllConditionVariable(&g_wgcPumpCv);
+    ReleaseSRWLockExclusive(&g_wgcPumpLock);
+    // Always join the worker: it owns/tears down WGC objects, so releasing
+    // the D3D/WinRT globals while it is still starting a session would be a
+    // use-after-free during uninit.
+    WaitForSingleObject(g_wgcPumpThread, INFINITE);
+    CloseHandle(g_wgcPumpThread);
+    g_wgcPumpThread = nullptr;
+    AcquireSRWLockExclusive(&g_wgcPumpLock);
+    g_wgcPumpCur = nullptr;
+    g_wgcPumpCurW = g_wgcPumpCurH = 0;
+    g_wgcPumpSessionOk = false;
+    g_wgcPumpBusy = false;
+    ReleaseSRWLockExclusive(&g_wgcPumpLock);
+}
+
 static void WgcShutdown() {
+    WgcPumpStopThread();
     WgcStopSession();
     if (g_wgcInitThread) {
         WaitForSingleObject(g_wgcInitThread, 3000);
@@ -1381,17 +1774,140 @@ static bool ImageLooksBlankDark(const UINT32* px, int w, int h) {
 static bool ImageHasContent(const UINT32* px, int w, int h) {
     // PrintWindow / hardware-surface fallbacks can succeed while producing a
     // black bitmap (or a black client area). Require a meaningful fraction of
-    // non-black samples, not just one stray pixel.
-    int total = 0, nonzero = 0;
-    for (int y = 0; y < h; y += 8) {
+    // non-black samples, not just one stray pixel. Transparent windows are
+    // valid even when most pixels are transparent/zero; only reject frames
+    // with no visible premultiplied content at all.
+    int total = 0, nonzero = 0, zeroAlpha = 0, partAlpha = 0, nzAlpha = 0;
+    int step = 8;
+    if (((w + 7) / 8) * ((h + 7) / 8) < 64) step = (w > 128 || h > 128) ? 2 : 1;
+    for (int y = 0; y < h; y += step) {
         const UINT32* row = px + (size_t)y * w;
-        for (int x = 0; x < w; x += 8) {
+        for (int x = 0; x < w; x += step) {
+            UINT32 v = row[x];
             total++;
-            if (row[x] & 0x00FFFFFF) nonzero++;
+            if (v & 0x00FFFFFF) nonzero++;
+            UINT32 a = v >> 24;
+            if (a == 0) zeroAlpha++;
+            else { nzAlpha++; if (a != 255) partAlpha++; }
         }
     }
-    if (!(total > 0 && nonzero * 200 >= total)) return false;
+    if (total <= 0) return false;
+    if (zeroAlpha * 50 >= total || partAlpha * 20 >= total) {
+        // Transparent frame: count any pixel with non-zero alpha as visible
+        // content. Opaque or translucent black pixels are valid window content
+        // even though their premultiplied RGB is zero; a fully transparent
+        // frame (all alpha 0) is still rejected. Small windows sample fewer
+        // pixels, so scale the minimum count with the sample size.
+        if (nzAlpha < (total >= 64 ? 4 : 1)) return false;
+        // Mostly-opaque frames that only tripped the translucent test through
+        // antialiased edges still get the blank-dark check.
+        if (partAlpha * 2 < total && zeroAlpha * 20 < total &&
+            ImageLooksBlankDark(px, w, h)) {
+            return false;
+        }
+        return true;
+    }
+    if (!(nonzero * 200 >= total)) return false;
     return !ImageLooksBlankDark(px, w, h);
+}
+
+// PrintWindow into a zeroed BI_RGB DIB can leave alpha=0 for some classic GDI
+// windows even though the RGB content was rendered. Treat that as opaque;
+// windows with real per-pixel alpha come through WGC instead.
+static void EnsurePrintWindowAlpha(UINT32* px, int w, int h) {
+    if (!px || w <= 0 || h <= 0) return;
+    int stepY = h > 32 ? 4 : 1;
+    int stepX = w > 32 ? 4 : 1;
+    for (int y = 0; y < h; y += stepY) {
+        const UINT32* row = px + (size_t)y * w;
+        for (int x = 0; x < w; x += stepX) {
+            if (row[x] >> 24) return;
+        }
+    }
+    size_t n = (size_t)w * (size_t)h;
+    for (size_t i = 0; i < n; i++) px[i] |= 0xFF000000u;
+}
+
+// True when the captured raw content itself has non-opaque pixels inside the
+// frame (ignoring the narrow edge/corner band that DWM antialiasing can make
+// partially transparent on every rounded window).
+static bool RawHasContentAlpha(const UINT32* px, int w, int h, int radius) {
+    if (!px || w < 8 || h < 8) return false;
+    int margin = radius + 2;
+    if (margin < 4) margin = 4;
+    if (w <= margin * 2 || h <= margin * 2) return false;
+    int x0 = margin, x1 = w - margin;
+    const __m128i ff = _mm_set1_epi32(0xFF);
+    for (int y = margin; y < h - margin; y++) {
+        const UINT32* row = px + (size_t)y * w;
+        int x = x0;
+        for (; x + 4 <= x1; x += 4) {
+            __m128i v = _mm_loadu_si128((const __m128i*)(row + x));
+            __m128i a = _mm_srli_epi32(v, 24);
+            __m128i eq = _mm_cmpeq_epi32(a, ff);
+            if (_mm_movemask_epi8(eq) != 0xFFFF) return true;
+        }
+        for (; x < x1; x++) {
+            if ((row[x] >> 24) != 255) return true;
+        }
+    }
+    return false;
+}
+
+// True for UpdateLayeredWindow (per-pixel alpha) windows, where
+// GetLayeredWindowAttributes fails. Those windows must keep the alpha their
+// capture reports; an alpha-less PrintWindow result must not be forced opaque.
+static bool IsPerPixelLayered(HWND hwnd) {
+    if (!hwnd || !(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED)) return false;
+    COLORREF key = 0;
+    BYTE alpha = 255;
+    DWORD flags = 0;
+    return GetLayeredWindowAttributes(hwnd, &key, &alpha, &flags) == FALSE;
+}
+
+// Apply layered-window transparency (SetLayeredWindowAttributes constant
+// alpha / color-key) to a raw content capture. Windows that use per-pixel
+// UpdateLayeredWindow transparency already carry premultiplied alpha in the
+// WGC frame and GetLayeredWindowAttributes fails for them, leaving it intact.
+static bool ApplyLayeredTransparency(UINT32* px, int w, int h, HWND hwnd) {
+    if (!px || !hwnd) return false;
+    if (!(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED)) return false;
+    COLORREF key = 0;
+    BYTE alpha = 255;
+    DWORD flags = 0;
+    if (!GetLayeredWindowAttributes(hwnd, &key, &alpha, &flags)) return false;
+    bool useKey = (flags & LWA_COLORKEY) != 0;
+    bool useAlpha = (flags & LWA_ALPHA) != 0 && alpha < 255;
+    if (!useKey && !useAlpha) return false;
+    UINT32 keyBgr = ((UINT32)(key & 0xFF) << 16) |
+                    ((UINT32)(key & 0xFF00)) |
+                    ((UINT32)((key >> 16) & 0xFF));
+    for (int y = 0; y < h; y++) {
+        UINT32* row = px + (size_t)y * w;
+        for (int x = 0; x < w; x++) {
+            UINT32 v = row[x];
+            if (useKey && ((v & 0x00FFFFFFu) == keyBgr)) {
+                row[x] = 0;
+                continue;
+            }
+            if (useAlpha) {
+                UINT32 k = (UINT32)alpha;
+                UINT32 b = ((v & 255u) * k + 127u) / 255u;
+                UINT32 g = (((v >> 8) & 255u) * k + 127u) / 255u;
+                UINT32 r = (((v >> 16) & 255u) * k + 127u) / 255u;
+                UINT32 a = (((v >> 24) & 255u) * k + 127u) / 255u;
+                v = b | (g << 8) | (r << 16) | (a << 24);
+                row[x] = v;
+            }
+        }
+    }
+    return true;
+}
+
+static bool WindowHasSystemBackdrop(HWND hwnd) {
+    int bd = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, 38, &bd, sizeof(bd))) && bd != 0) return true;
+    return false;
 }
 
 // Soft rounded-corner mask matching the default Windows 11 window corners.
@@ -1420,10 +1936,14 @@ static void ApplyRoundedCorners(UINT32* px, int w, int h, int radius) {
                     *p = 0;
                 } else {
                     // Premultiplied BGRA after multiplying by corner coverage.
+                    // Preserve existing alpha for already-transparent content
+                    // pixels instead of overwriting it with corner coverage.
                     UINT32 b = ((v & 0xFF) * cov) / 255;
                     UINT32 g = (((v >> 8) & 0xFF) * cov) / 255;
                     UINT32 r = (((v >> 16) & 0xFF) * cov) / 255;
-                    *p = b | (g << 8) | (r << 16) | (cov << 24);
+                    UINT32 oa = v >> 24;
+                    UINT32 na = (oa == 255) ? cov : (oa * cov + 127) / 255;
+                    *p = b | (g << 8) | (r << 16) | (na << 24);
                 }
             }
         }
@@ -1692,11 +2212,28 @@ static void RebuildSpriteRowOpaque() {
     if (!g_sprite || g_spriteW <= 0 || g_spriteH <= 0) return;
     g_spriteRowOpaque = (unsigned char*)malloc((size_t)g_spriteH);
     if (!g_spriteRowOpaque) return;
+    if (g_spriteContentAlpha) {
+        // Transparent content can have blurred alpha in rows that are opaque
+        // in the crisp sprite; disable the fully-opaque row fast paths for
+        // every derivative sprite/head/trail blend.
+        memset(g_spriteRowOpaque, 0, (size_t)g_spriteH);
+        return;
+    }
+    const __m128i ff = _mm_set1_epi32(0xFF);
     for (int y = 0; y < g_spriteH; y++) {
         const UINT32* row = g_sprite + (size_t)y * g_spriteW;
         unsigned char opaque = 1;
-        for (int x = 0; x < g_spriteW; x++) {
-            if ((row[x] >> 24) != 255) { opaque = 0; break; }
+        int x = 0;
+        for (; x + 4 <= g_spriteW; x += 4) {
+            __m128i v = _mm_loadu_si128((const __m128i*)(row + x));
+            __m128i a = _mm_srli_epi32(v, 24);
+            __m128i eq = _mm_cmpeq_epi32(a, ff);
+            if (_mm_movemask_epi8(eq) != 0xFFFF) { opaque = 0; break; }
+        }
+        if (opaque) {
+            for (; x < g_spriteW; x++) {
+                if ((row[x] >> 24) != 255) { opaque = 0; break; }
+            }
         }
         g_spriteRowOpaque[y] = opaque;
     }
@@ -1760,7 +2297,8 @@ static bool InstallSprite(UINT32* out, int ew, int eh, HWND hwnd, const RECT& wr
     double diagInstP = 0, diagInstStrip = 0, diagInstRow = 0;
 #endif
     int radius = ComputeSpriteStyle(hwnd, ew, eh, wr, ext);
-    if (!g_inResize && !fast) CleanSubpixelFringes(out, ew, eh);
+    bool contentAlpha = RawHasContentAlpha(out, ew, eh, radius);
+    if (!g_inResize && !fast && !contentAlpha) CleanSubpixelFringes(out, ew, eh);
 #ifdef WAT_DIAG
     diagInstP = QpcMs();
 #endif
@@ -1774,6 +2312,8 @@ static bool InstallSprite(UINT32* out, int ew, int eh, HWND hwnd, const RECT& wr
 
     free(g_sprite);
     g_sprite = out;
+    g_spriteContentAlpha = contentAlpha;
+    g_spriteHwnd = hwnd;
     g_crispValid = false;
     g_spriteVersion++;
     g_spriteCaptureTime = captureTime;
@@ -1867,6 +2407,8 @@ static bool RescaleSpriteForWindow(HWND hwnd, const RECT& wr) {
     free(g_sprite);
     g_sprite = out;
     ComputeSpriteStyle(hwnd, nw, nh, wr, ext);
+    g_spriteContentAlpha = RawHasContentAlpha(out, nw, nh, (int)g_spriteCornerRadius);
+    g_spriteHwnd = hwnd;
     g_crispValid = false;
     g_spriteVersion++;
     g_spriteCaptureTime = Now();
@@ -1916,40 +2458,49 @@ static bool CaptureWindowRects(HWND hwnd, const RECT& wr, RECT ext, bool onlyPri
 
     bool crispOverlay = g_crisp && g_crispShown.load(std::memory_order_acquire);
     bool ok = false;
-    DWORD bltRop = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED)
-                       ? (SRCCOPY | CAPTUREBLT) : SRCCOPY;
+    bool usedScreen = false;
+    bool layered = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED) != 0;
 #ifdef WAT_DIAG
     double diagCap0 = QpcMs();
     double diagCapBlt = 0, diagCapPrint = 0, diagCapCheck = 0;
-    bool diagUsedPrint = false;
+    bool diagUsedPrint = true;
 #endif
-    if (!onlyPrint && !crispOverlay && screenDc && WindowUnobscuredOnScreen(hwnd, ext)) {
-        ok = BitBlt(memDc, 0, 0, ww, wh, screenDc, wr.left, wr.top, bltRop) != FALSE;
+    // Capture the window's own content first. Screen BitBlt is a flattened
+    // desktop grab and bakes whatever is behind transparent windows into the
+    // sprite, so it is never used for layered/backdrop windows. PW_RENDERFULLCONTENT
+    // returns the window content itself (including DWM/DirectComposition content)
+    // for solid windows and preserves constant alpha/color-key metadata via
+    // ApplyLayeredTransparency below.
 #ifdef WAT_DIAG
-        double diagCap1 = QpcMs(); diagCapBlt = diagCap1 - diagCap0;
+    double diagCapP0 = QpcMs();
 #endif
-        if (ok && !ImageHasContent(bits, ww, wh)) ok = false;
+    memset(bits, 0, (size_t)ww * wh * 4);
+    ok = PrintWindow(hwnd, memDc, 2) != FALSE;
+    if (ok) ok = ScalePrintWindowToPhysical(bits, ww, wh, hwnd);
+    // For per-pixel layered windows an all-zero alpha from PrintWindow means
+    // the capture has no real content; leave it zero so ImageHasContent rejects
+    // it and the WGC frame pump supplies the alpha-correct content.
+    if (ok && !IsPerPixelLayered(hwnd)) EnsurePrintWindowAlpha(bits, ww, wh);
 #ifdef WAT_DIAG
-        diagCapCheck = QpcMs() - diagCap1;
+    diagCapPrint = QpcMs() - diagCapP0;
 #endif
-    }
-    if (!ok) {
-        // PW_RENDERFULLCONTENT is the only PrintWindow flag that reliably
-        // includes DWM/DirectComposition content (Task Manager, Explorer).
-        // Never fall back to legacy PrintWindow(0) or an obscured screen grab:
-        // those return partial/black windows that can still pass the nonblack
-        // threshold and corrupt the sprite. Let CaptureWindowEx fall back to WGC.
+    if (ok && !ImageHasContent(bits, ww, wh)) ok = false;
+    if (!ok && !onlyPrint && !crispOverlay && screenDc && !layered &&
+        !WindowHasSystemBackdrop(hwnd) && WindowUnobscuredOnScreen(hwnd, ext)) {
+        // Last-resort opaque-window path only. Never screen-grab a layered or
+        // system-backdrop window: that would flatten the desktop behind it.
 #ifdef WAT_DIAG
-        double diagCapP0 = QpcMs();
-        diagUsedPrint = true;
+        double diagCap1 = QpcMs();
+        diagUsedPrint = false;
 #endif
         memset(bits, 0, (size_t)ww * wh * 4);
-        ok = PrintWindow(hwnd, memDc, 2) != FALSE;
-        if (ok) ok = ScalePrintWindowToPhysical(bits, ww, wh, hwnd);
+        ok = BitBlt(memDc, 0, 0, ww, wh, screenDc, wr.left, wr.top, SRCCOPY) != FALSE;
 #ifdef WAT_DIAG
-        diagCapPrint = QpcMs() - diagCapP0;
+        diagCapBlt = QpcMs() - diagCap1;
+        diagCapCheck = QpcMs() - diagCap1;
 #endif
         if (ok && !ImageHasContent(bits, ww, wh)) ok = false;
+        usedScreen = ok;
     }
     if (screenDc) ReleaseDC(nullptr, screenDc);
 #ifdef WAT_DIAG
@@ -1981,8 +2532,16 @@ static bool CaptureWindowRects(HWND hwnd, const RECT& wr, RECT ext, bool onlyPri
     for (int y = 0; y < eh; y++) {
         const UINT32* srcRow = bits + (size_t)(oy + y) * ww + ox;
         UINT32* dstRow = out + (size_t)y * ew;
-        for (int x = 0; x < ew; x++) dstRow[x] = srcRow[x] | 0xFF000000u;
+        if (usedScreen) {
+            for (int x = 0; x < ew; x++) dstRow[x] = srcRow[x] | 0xFF000000u;
+        } else {
+            // Preserve premultiplied alpha from content/WGC captures; obtain a
+            // fresh content capture with per-pixel alpha via the WGC frame pump
+            // when the window uses UpdateLayeredWindow transparency.
+            for (int x = 0; x < ew; x++) dstRow[x] = srcRow[x];
+        }
     }
+    if (!usedScreen) ApplyLayeredTransparency(out, ew, eh, hwnd);
 
     SelectObject(memDc, oldBmp);
     DeleteObject(dib);
@@ -1998,27 +2557,6 @@ static bool CaptureWindowRects(HWND hwnd, const RECT& wr, RECT ext, bool onlyPri
          diagCapCopy1 - diagCapCopy0, diagCapEnd - diagCapCopy1, diagInst ? 1 : 0, diagCapEnd);
 #endif
     return diagInst;
-}
-
-static bool CaptureWindowWgc(HWND hwnd, const RECT& wr, const RECT& ext) {
-    UINT32* out = nullptr;
-    LONGLONG t = 0;
-    bool got = WgcGrabFrame(hwnd, ext, &out, &t);
-    // WGC is now a one-shot fallback only. Never leave a capture session or
-    // frame pool alive across drag frames: a persistent WGC session was the
-    // remaining path through which monitor/DPI transitions could disturb DWM.
-    WgcStopSession();
-    if (!got) return false;
-    int ew = ext.right - ext.left, eh = ext.bottom - ext.top;
-    if (!out || ew <= 0 || eh <= 0) { free(out); return false; }
-    if (!ImageHasContent(out, ew, eh)) {
-#ifdef WAT_DIAG
-        DIAG("image_rejected,phase=wgc_init,w=%d,h=%d,t=%.3f", ew, eh, QpcMs());
-#endif
-        free(out);
-        return false;
-    }
-    return InstallSprite(out, ew, eh, hwnd, wr, ext, t > 0 ? t : Now());
 }
 
 // Read a window rect in the window's own DPI awareness context. For a
@@ -2121,6 +2659,68 @@ static bool CaptureWindowEx(HWND hwnd, bool onlyPrint) {
 
 static bool CaptureWindow(HWND hwnd) {
     return CaptureWindowEx(hwnd, false);
+}
+
+// Install the newest WGC frame published for hwnd as the active sprite. WGC
+// frames are the window's own presented content (premultiplied BGRA with real
+// alpha for transparent windows), never a flattened screen grab. Non-forced
+// updates are throttled slightly while visible; callers force a consume at
+// drag start and when blur is about to take over (hideWhenFast).
+static bool TryInstallLatestWgcFrame(HWND hwnd, bool fast, bool force) {
+    if (!hwnd || !IsWindow(hwnd)) return false;
+    if (!WgcPumpActiveHwnd(hwnd)) return false;
+    double nowMs = QpcMs();
+    double spriteArea = (g_spriteW > 0 && g_spriteH > 0)
+                            ? (double)g_spriteW * (double)g_spriteH : 600000.0;
+    double minInterval = 28.0 + spriteArea * 6.0e-6;
+    if (!force && g_lastWgcInstallMs > 0.0 &&
+        nowMs - g_lastWgcInstallMs < minInterval) {
+        return false;
+    }
+    UINT32* raw = nullptr;
+    int fw = 0, fh = 0, seq = 0;
+    LONGLONG frameTime = 0;
+    if (!WgcCopyLatestRaw(hwnd, &raw, &fw, &fh, &frameTime, &seq)) return false;
+    RECT wr, ext;
+    if (!GetWindowRect(hwnd, &wr) || !GetWindowExtBounds(hwnd, wr, &ext)) {
+        free(raw);
+        return false;
+    }
+    int ew = ext.right - ext.left, eh = ext.bottom - ext.top;
+    if (ew < 4 || eh < 4 || (size_t)ew * (size_t)eh > MAX_SPRITE_PIXELS) {
+        free(raw);
+        return false;
+    }
+    UINT32* out = raw;
+    if (fw != ew || fh != eh) {
+        out = (UINT32*)malloc((size_t)ew * (size_t)eh * 4);
+        if (!out) { free(raw); return false; }
+        for (int y = 0; y < eh; y++) {
+            int sy = (int)((LONGLONG)y * fh / eh);
+            const UINT32* srow = raw + (size_t)sy * fw;
+            UINT32* drow = out + (size_t)y * ew;
+            for (int x = 0; x < ew; x++) {
+                int sx = (int)((LONGLONG)x * fw / ew);
+                drow[x] = srow[sx];
+            }
+        }
+        free(raw);
+    }
+    ApplyLayeredTransparency(out, ew, eh, hwnd);
+    if (!ImageHasContent(out, ew, eh)) {
+        free(out);
+        return false;
+    }
+    bool ok = InstallSprite(out, ew, eh, hwnd, wr, ext, frameTime > 0 ? frameTime : Now(), fast);
+    if (ok) {
+        g_wgcLastGoodHwnd = hwnd;
+        g_lastWgcInstallMs = QpcMs();
+#ifdef WAT_DIAG
+        DIAG("wgc_install,hwnd=%p,ew=%d,eh=%d,fw=%d,fh=%d,seq=%d,alpha=%d,fast=%d,t=%.3f",
+             hwnd, ew, eh, fw, fh, seq, g_spriteContentAlpha ? 1 : 0, fast ? 1 : 0, QpcMs());
+#endif
+    }
+    return ok;
 }
 
 static double g_lastLiveRefresh = -1000.0;
@@ -2949,14 +3549,38 @@ static void DrawSpriteMinusCore(int sx, int sy, UINT32 a, const RECT& core, int 
     if (mBot > mTop) {
         int mL = bx0 > cl ? bx0 : cl;
         int mR = bx1 < cr ? bx1 : cr;
-        r = {bx0, mTop, mL, mBot};
-        if (r.right > r.left)
-            DrawSpriteBand(g_trail, sprite, g_spriteW, g_spriteH, sx, sy, a, y0, y1,
-                           g_spriteRowOpaque, &r);
-        r = {mR, mTop, bx1, mBot};
-        if (r.right > r.left)
-            DrawSpriteBand(g_trail, sprite, g_spriteW, g_spriteH, sx, sy, a, y0, y1,
-                           g_spriteRowOpaque, &r);
+        // Use the captured window sprite's real row alpha instead of a
+        // guessed corner radius: fully opaque rows can skip the core fast, but
+        // rounded/antialiased rows draw stamps under their transparent pixels
+        // so the trail follows the actual window edges.
+        int row = mTop;
+        while (row < mBot) {
+            int ly = row - ct;
+            bool opaqueRow = !(ly >= 0 && ly < g_spriteH && g_spriteRowOpaque) ||
+                             g_spriteRowOpaque[ly] != 0;
+            int start = row++;
+            while (row < mBot) {
+                int ly2 = row - ct;
+                bool o2 = !(ly2 >= 0 && ly2 < g_spriteH && g_spriteRowOpaque) ||
+                          g_spriteRowOpaque[ly2] != 0;
+                if (o2 != opaqueRow) break;
+                row++;
+            }
+            if (!opaqueRow) {
+                r = {bx0, start, bx1, row};
+                DrawSpriteBand(g_trail, sprite, g_spriteW, g_spriteH, sx, sy, a, y0, y1,
+                               g_spriteRowOpaque, &r);
+            } else {
+                r = {bx0, start, mL, row};
+                if (r.right > r.left)
+                    DrawSpriteBand(g_trail, sprite, g_spriteW, g_spriteH, sx, sy, a, y0, y1,
+                                   g_spriteRowOpaque, &r);
+                r = {mR, start, bx1, row};
+                if (r.right > r.left)
+                    DrawSpriteBand(g_trail, sprite, g_spriteW, g_spriteH, sx, sy, a, y0, y1,
+                                   g_spriteRowOpaque, &r);
+            }
+        }
     }
 }
 
@@ -3355,7 +3979,13 @@ static void OverwriteHeadJob(int part, int parts) {
                         drow[x] = d;
                     }
                 } else {
-                    drow[x] = sv;
+                    if (sv) {
+                        UINT32 sa = sv >> 24;
+                        if (sa >= 255) drow[x] = sv;
+                        else drow[x] = BlendPremultOver(drow[x], sv);
+                    }
+                    // Transparent window pixels (e.g. rounded corners) reveal
+                    // the trail already painted beneath the base snapshot.
                 }
             }
         }
@@ -3372,50 +4002,153 @@ static int g_headComposeOutW, g_headComposeOutH;
 static int g_headComposeSide, g_headComposeTop;
 static bool g_headComposeShadow;
 
+static inline void BlendSpriteRowSegment(UINT32* dst, const UINT32* src, int cnt, UINT32 alpha,
+                                         bool rowOpaque) {
+    if (!dst || !src || cnt <= 0 || !alpha) return;
+    UINT32 k = alpha + 1; // 256 means fully opaque
+    if (k > 256) k = 256;
+    UINT32 saConst = (255u * k + 128u) >> 8;
+    UINT32 invConst = 256 - saConst;
+    int x = 0;
+    if (rowOpaque) {
+        __m128i kVec = _mm_set1_epi16((short)k);
+        __m128i invVec = _mm_set1_epi16((short)invConst);
+        __m128i rndVec = _mm_set1_epi16(128);
+        __m128i zero = _mm_setzero_si128();
+        for (; x + 4 <= cnt; x += 4) {
+            __m128i s = _mm_loadu_si128((const __m128i*)(src + x));
+            __m128i d = _mm_loadu_si128((const __m128i*)(dst + x));
+            __m128i sl = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(_mm_unpacklo_epi8(s, zero), kVec), rndVec), 8);
+            __m128i dl = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(_mm_unpacklo_epi8(d, zero), invVec), rndVec), 8);
+            __m128i sh = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(_mm_unpackhi_epi8(s, zero), kVec), rndVec), 8);
+            __m128i dh = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(_mm_unpackhi_epi8(d, zero), invVec), rndVec), 8);
+            __m128i res = _mm_packus_epi16(_mm_add_epi16(sl, dl), _mm_add_epi16(sh, dh));
+            _mm_storeu_si128((__m128i*)(dst + x), res);
+        }
+    }
+    for (; x < cnt; x++) {
+        UINT32 s = src[x];
+        if ((s >> 24) == 0) continue;
+        s = ScalePixel(s, k);
+        UINT32 sa = s >> 24;
+        if (!sa) continue;
+        UINT32 inv = 256 - sa;
+        UINT32 d = ScalePixel(dst[x], inv);
+        UINT32 sb = s & 255, sg = (s >> 8) & 255, sr = (s >> 16) & 255, sacc = s >> 24;
+        UINT32 db = d & 255, dg = (d >> 8) & 255, dr = (d >> 16) & 255, dacc = d >> 24;
+        UINT32 nb = sb + db; if (nb > 255) nb = 255;
+        UINT32 ng = sg + dg; if (ng > 255) ng = 255;
+        UINT32 nr = sr + dr; if (nr > 255) nr = 255;
+        UINT32 na = sacc + dacc; if (na > 255) na = 255;
+        dst[x] = nb | (ng << 8) | (nr << 16) | (na << 24);
+    }
+}
+
+static inline void BlendTailRowSegment(UINT32* dstRow, int outW, const UINT32* srow, int W,
+                                       int destX, int sx0, int sx1, UINT32 alpha, bool rowOpaque) {
+    if (sx0 < 0) sx0 = 0;
+    if (sx1 > W) sx1 = W;
+    if (sx1 <= sx0) return;
+    int dx = destX + sx0;
+    if (dx < 0) {
+        sx0 += -dx;
+        dx = 0;
+    }
+    if (dx >= outW) return;
+    int cnt = sx1 - sx0;
+    if (cnt > outW - dx) cnt = outW - dx;
+    if (cnt <= 0) return;
+    BlendSpriteRowSegment(dstRow + dx, srow + sx0, cnt, alpha, rowOpaque);
+}
+
 static void ComposeHeadBandJob(int part, int parts) {
     const UINT32* src = g_headComposeSrc;
     UINT32* dstAll = g_headComposeDst;
     if (!src || !dstAll || g_spriteW < 2 || g_spriteH < 2) return;
     int W = g_spriteW, H = g_spriteH;
-    int side = g_headComposeSide, top = g_headComposeTop;
+    int padX = g_headComposeSide, padT = g_headComposeTop;
     int outW = g_headComposeOutW, outH2 = g_headComposeOutH;
     bool shadow = g_headComposeShadow;
+    const UINT32* tailSrc = g_headComposeTailSrc;
+    int tailN = tailSrc ? g_headComposeTailN : 0;
     int y0 = outH2 * part / parts, y1 = outH2 * (part + 1) / parts;
     for (int y = y0; y < y1; y++) {
         UINT32* dst = dstAll + (size_t)y * outW;
-        int ly = y - top;
+        memset(dst, 0, (size_t)outW * 4);
+        int ly = y - padT;
         bool yIn = (ly >= 0 && ly < H);
+        if (tailN > 0) {
+            // Follow the actual captured alpha silhouette: only rows that are
+            // fully opaque across the window width may skip stamps underneath
+            // the core. Rounded/antialiased rows keep the trail painted under
+            // their transparent pixels, then the head sprite is composited
+            // over it using its real per-pixel alpha (no guessed radius).
+            bool coreRow = yIn && g_spriteRowOpaque && g_spriteRowOpaque[ly];
+            for (int i = 0; i < tailN; i++) {
+                const HeadTailStamp& ts = g_headComposeTail[i];
+                int sy = ly - ts.dy;
+                if ((unsigned)sy >= (unsigned)H) continue;
+                const UINT32* srow = tailSrc + (size_t)sy * W;
+                int destX = padX + ts.dx;
+                bool rowOpaque = g_spriteRowOpaque && g_spriteRowOpaque[sy];
+                if (!coreRow) {
+                    BlendTailRowSegment(dst, outW, srow, W, destX, 0, W, ts.alpha, rowOpaque);
+                } else {
+                    // Core rows are covered by the opaque window body: keep
+                    // trailing copies only in the side strips, matching the
+                    // overlay's DrawSpriteMinusCore fast path.
+                    if (destX < padX) {
+                        int e = destX + W;
+                        if (e > padX) e = padX;
+                        BlendTailRowSegment(dst, outW, srow, W, destX, 0, e - destX, ts.alpha, rowOpaque);
+                    }
+                    int coreR = padX + W;
+                    if (destX + W > coreR) {
+                        int s = destX > coreR ? destX : coreR;
+                        BlendTailRowSegment(dst, outW, srow, W, destX, s - destX, W, ts.alpha, rowOpaque);
+                    }
+                }
+            }
+        }
         if (!shadow) {
-            memset(dst, 0, (size_t)outW * 4);
             if (yIn) {
-                if (side > 0) memset(dst, 0, (size_t)side * 4);
-                memcpy(dst + side, src + (size_t)ly * W, (size_t)W * 4);
-                int rStart = side + W;
-                if (outW > rStart) memset(dst + rStart, 0, (size_t)(outW - rStart) * 4);
+                UINT32* drow = dst + padX;
+                const UINT32* srow = src + (size_t)ly * W;
+                if (g_spriteRowOpaque && g_spriteRowOpaque[ly]) {
+                    memcpy(drow, srow, (size_t)W * 4);
+                } else {
+                    for (int x = 0; x < W; x++) {
+                        UINT32 v = srow[x];
+                        UINT32 va = v >> 24;
+                        if (va == 255) drow[x] = v;
+                        else if (va) drow[x] = BlendPremultOver(drow[x], v);
+                        // Fully transparent head pixels reveal the tail below.
+                    }
+                }
             }
             continue;
         }
         if (!yIn) {
-            // Above/below the window: shadow only.
+            // Above/below the window: shadow over any tail pixels here.
             for (int x = 0; x < outW; x++) {
-                int lx = x - side;
+                int lx = x - padX;
                 UINT32 sa = CachedHeadShadowAlpha(lx, ly, W, H);
-                dst[x] = sa ? (sa << 24) : 0;
+                if (sa) dst[x] = ShadowOver(dst[x], sa);
             }
             continue;
         }
-        // Left/right shadow margins.
-        for (int x = 0; x < side; x++) {
-            int lx = x - side;
+        // Left/right shadow margins (tail below is darkened by the shadow).
+        for (int x = 0; x < padX; x++) {
+            int lx = x - padX;
             UINT32 sa = CachedHeadShadowAlpha(lx, ly, W, H);
-            dst[x] = sa ? (sa << 24) : 0;
+            if (sa) dst[x] = ShadowOver(dst[x], sa);
         }
-        for (int x = side + W; x < outW; x++) {
-            int lx = x - side;
+        for (int x = padX + W; x < outW; x++) {
+            int lx = x - padX;
             UINT32 sa = CachedHeadShadowAlpha(lx, ly, W, H);
-            dst[x] = sa ? (sa << 24) : 0;
+            if (sa) dst[x] = ShadowOver(dst[x], sa);
         }
-        UINT32* drow = dst + side;
+        UINT32* drow = dst + padX;
         const UINT32* srow = src + (size_t)ly * W;
         if (g_spriteRowOpaque && g_spriteRowOpaque[ly]) {
             memcpy(drow, srow, (size_t)W * 4);
@@ -3426,9 +4159,11 @@ static void ComposeHeadBandJob(int part, int parts) {
                 if (va == 255) {
                     drow[x] = v;
                 } else {
+                    UINT32 d = drow[x];
                     UINT32 sa = CachedHeadShadowAlpha(x, ly, W, H);
-                    UINT32 sp = sa ? (sa << 24) : 0;
-                    drow[x] = va ? BlendPremultOver(sp, v) : sp;
+                    if (sa) d = ShadowOver(d, sa);
+                    if (va) d = BlendPremultOver(d, v);
+                    drow[x] = d;
                 }
             }
         }
@@ -3437,20 +4172,42 @@ static void ComposeHeadBandJob(int part, int parts) {
 
 // Publish new head content (if it changed) to TrackThread. spriteKind:
 // 0 = crisp snapshot, 1 = trail blur (g_blurOut), 2 = head blur (g_headBlurOut).
-static void PublishHeadContent(const UINT32* sprite, int spriteKind, float r, float dx, float dy,
-                               bool shadowOn) {
-    if (!g_headWindowReady.load(std::memory_order_acquire) || !sprite) return;
+// Tail stamps are window-relative copies carried inside the same bitmap.
+static bool PublishHeadContentEx(const UINT32* sprite, int spriteKind, float r, float dx, float dy,
+                                 bool shadowOn, const HeadTailStamp* tail, int tailN,
+                                 const UINT32* tailSprite, bool tailUsesBlur, double tailBlurMs,
+                                 bool tailRounded) {
+    if (!g_headWindowReady.load(std::memory_order_acquire) || !sprite) return false;
     int W = g_spriteW, H = g_spriteH;
-    if (W < 2 || H < 2) return;
+    if (W < 2 || H < 2) return false;
+    if (tailN < 0) tailN = 0;
+    if (tailN > STAMP_MAX_COPIES + 2) tailN = STAMP_MAX_COPIES + 2;
+    if (tailN > 0 && (!tail || !tailSprite)) return false;
+    if (tailN == 0) { tailUsesBlur = false; tailBlurMs = 0.0; }
+    int trailMs = g_trailMs.load(std::memory_order_relaxed);
+    if (trailMs < 1) trailMs = 1;
+    int tailPad = (int)ceil((double)trailMs * TRAIL_TAIL_PX_PER_MS) + 3;
     int side = g_shadowSideDist, top = g_shadowTopDist, bot = g_shadowBottomDist;
     if (side < 0) side = 0;
     if (top < 0) top = 0;
     if (bot < 0) bot = 0;
+    if (side < tailPad) side = tailPad;
+    if (top < tailPad) top = tailPad;
+    if (bot < tailPad) bot = tailPad;
     int outW = W + 2 * side;
     int outH = H + top + bot;
-    if (outW < 2 || outH < 2) return;
+    if (outW < 2 || outH < 2) return false;
+    if ((long long)outW * (long long)outH > 16LL * 1024 * 1024) return false;
     UINT32 shadowK = shadowOn ? g_headShadowMixK : 0u;
     double blurStamp = (spriteKind == 1) ? g_lastCrispBitmapMs : 0.0;
+    bool tailCacheMiss = (g_headContentTailN != tailN) ||
+                         (g_headContentTailUsesBlur != tailUsesBlur) ||
+                         (g_headContentTailBlurMs != tailBlurMs) ||
+                         (g_headContentTailRounded != tailRounded);
+    if (!tailCacheMiss && tailN > 0) {
+        tailCacheMiss = memcmp(g_headContentTail, tail,
+                               (size_t)tailN * sizeof(HeadTailStamp)) != 0;
+    }
     if (g_headContentValid &&
         g_headContentKind == spriteKind &&
         g_headContentSpriteVer == g_spriteVersion &&
@@ -3461,14 +4218,15 @@ static void PublishHeadContent(const UINT32* sprite, int spriteKind, float r, fl
         g_headContentShadow == shadowOn &&
         g_headContentShadowK == shadowK &&
         g_headContentSide == side && g_headContentTop == top && g_headContentBot == bot &&
-        g_headContentW == outW && g_headContentH == outH) {
-        return;
+        g_headContentW == outW && g_headContentH == outH &&
+        !tailCacheMiss) {
+        return true;
     }
     int back = 1 - g_headShareActive;
     size_t need = (size_t)outW * (size_t)outH;
     if ((int)need > g_headShareCap[back] || !g_headShareBuf[back]) {
         UINT32* np = (UINT32*)realloc(g_headShareBuf[back], need * 4);
-        if (!np) return;
+        if (!np) return false;
         g_headShareBuf[back] = np;
         g_headShareCap[back] = (int)need;
     }
@@ -3482,9 +4240,15 @@ static void PublishHeadContent(const UINT32* sprite, int spriteKind, float r, fl
     g_headComposeSide = side;
     g_headComposeTop = top;
     g_headComposeShadow = shadowOn;
+    g_headComposeTailSrc = tailN > 0 ? tailSprite : nullptr;
+    g_headComposeTailN = tailN;
+    g_headComposeTailRounded = tailRounded;
+    if (tailN > 0) memcpy(g_headComposeTail, tail, (size_t)tailN * sizeof(HeadTailStamp));
     RunParallel(ComposeHeadBandJob);
     g_headComposeSrc = nullptr;
     g_headComposeDst = nullptr;
+    g_headComposeTailSrc = nullptr;
+    g_headComposeTailN = 0;
     AcquireSRWLockExclusive(&g_headBufLock);
     g_headShareActive = back;
     g_headShareW = outW;
@@ -3507,9 +4271,52 @@ static void PublishHeadContent(const UINT32* sprite, int spriteKind, float r, fl
     g_headContentBot = bot;
     g_headContentW = outW;
     g_headContentH = outH;
+    g_headContentTailN = tailN;
+    g_headContentTailUsesBlur = tailUsesBlur;
+    g_headContentTailBlurMs = tailBlurMs;
+    g_headContentTailRounded = tailRounded;
+    if (tailN > 0) memcpy(g_headContentTail, tail, (size_t)tailN * sizeof(HeadTailStamp));
 #ifdef WAT_DIAG
     g_diagHeadUploadMs = QpcMs() - diagT0;
+    DIAG("head_publish,t=%.3f,kind=%d,shadow=%d,tail=%d,rounded=%d,pad=%d,%d,%d,out=%d,%d,dur=%.3f",
+         QpcMs(), spriteKind, shadowOn ? 1 : 0, tailN, tailRounded ? 1 : 0,
+         side, top, bot, outW, outH, QpcMs() - diagT0);
 #endif
+    return true;
+}
+
+static void PublishHeadContent(const UINT32* sprite, int spriteKind, float r, float dx, float dy,
+                               bool shadowOn) {
+    PublishHeadContentEx(sprite, spriteKind, r, dx, dy, shadowOn, nullptr, 0,
+                         nullptr, false, 0.0, true);
+}
+
+static int MakeRelativeTailStamps(HeadTailStamp* out, int cap) {
+    int n = 0;
+    for (int i = 0; i < g_stampN && n < cap; i++) {
+        out[n].dx = g_stampList[i].x - g_curX;
+        out[n].dy = g_stampList[i].y - g_curY;
+        out[n].alpha = g_stampList[i].alpha;
+        n++;
+    }
+    return n;
+}
+
+static void RememberLastTail(const HeadTailStamp* rel, int n, bool usesBlur) {
+    if (n < 0) n = 0;
+    if (n > STAMP_MAX_COPIES + 2) n = STAMP_MAX_COPIES + 2;
+    if (n > 0) memcpy(g_lastTailStamps, rel, (size_t)n * sizeof(HeadTailStamp));
+    g_lastTailN = n;
+    g_lastTailUsesBlur = usesBlur;
+}
+
+static bool PublishHeadReuseLastTail(const UINT32* sprite, int spriteKind, float r, float dx,
+                                     float dy, bool shadowOn, bool rounded) {
+    bool usesBlur = g_lastTailUsesBlur && g_blurOut != nullptr;
+    const UINT32* ts = usesBlur ? g_blurOut : g_sprite;
+    return PublishHeadContentEx(sprite, spriteKind, r, dx, dy, shadowOn,
+                                g_lastTailStamps, g_lastTailN, ts, usesBlur,
+                                usesBlur ? g_lastCrispBitmapMs : 0.0, rounded);
 }
 
 // Pick the sprite/radius currently displayed by the hidden replacement head.
@@ -4502,28 +5309,185 @@ static void DemoteOverlaysAfterRestore() {
     g_overlayBehindHwnd = g_activeHwnd;
 }
 
+static void RestoreWindowTransitions(HWND hwnd);
+static bool WindowHasPendingPaint(HWND hwnd);
+static double HoldSettleMs() {
+    double T = g_tickPeriodMs;
+    if (T < 0.5 || T > 50.0) T = 16.667;
+    double s = 2.0 * T;
+    if (s < RELEASE_COVER_SETTLE_MS) s = RELEASE_COVER_SETTLE_MS;
+    return s;
+}
+
 static void ServiceRestoreHandoff() {
     if (!g_restoreHoldActive) return;
-    if (QpcMs() < g_restoreHoldUntilMs) return;
+    double now = QpcMs();
+    if (now < g_restoreHoldUntilMs) return;
+    bool pending = false;
+    if (now < g_restoreHoldHardUntilMs && g_restoreHoldHwnd && IsWindow(g_restoreHoldHwnd)) {
+        pending = WindowHasPendingPaint(g_restoreHoldHwnd);
+    }
+    if (pending) {
+        g_restoreHoldCleanSinceMs = 0;
+        if (now < g_restoreHoldHardUntilMs) return;
+    } else {
+        if (g_restoreHoldCleanSinceMs == 0) g_restoreHoldCleanSinceMs = now;
+        if (now < g_restoreHoldHardUntilMs &&
+            now - g_restoreHoldCleanSinceMs < HoldSettleMs()) {
+            return;
+        }
+    }
+    double elapsed = g_restoreHoldStartMs > 0 ? now - g_restoreHoldStartMs : 0.0;
     g_restoreHoldActive = false;
+    g_restoreHoldHwnd = nullptr;
+    g_restoreHoldWr = {};
+    g_restoreHoldStartMs = 0;
+    g_restoreHoldUntilMs = 0;
+    g_restoreHoldHardUntilMs = 0;
+    g_restoreHoldCleanSinceMs = 0;
     g_lastLiveRefresh = -1000.0;
     g_liveRefreshBackoff = 1.0;
     g_liveUnchangedBackoff = 1.0;
 #ifdef WAT_DIAG
-    DIAG("restore_handoff_end,t=%.3f,hidden=%d,shown=%d,fading=%d,active=%d,headR=%.3f",
-         QpcMs(), g_realHidden ? 1 : 0, g_shown ? 1 : 0, g_fadingOut ? 1 : 0, g_activeSession ? 1 : 0,
-         (double)g_headDisplayedR);
+    DIAG("restore_handoff_end,t=%.3f,elapsed=%.1f,pending=%d,hidden=%d,shown=%d,fading=%d,active=%d,headR=%.3f,tailInHead=%d",
+         now, elapsed, pending ? 1 : 0, g_realHidden ? 1 : 0, g_shown ? 1 : 0, g_fadingOut ? 1 : 0,
+         g_activeSession ? 1 : 0, (double)g_headDisplayedR, g_tailInHead ? 1 : 0);
 #endif
+    RestoreWindowTransitions(g_activeHwnd);
+    if (g_tailInHead && g_activeSession) {
+        // Keep the rigid head+tail visible until the next normal trail frame
+        // has presented the overlay tail; that frame then hides the head.
+        // The overlay is still transparent here, so demoting it is safe.
+        if (g_shown) DemoteOverlaysAfterRestore();
+        g_tailTransferPending = true;
+        return;
+    }
+    g_tailInHead = false;
+    g_tailTransferPending = false;
+    // Make sure the restored window's first composited frame and the topmost
+    // crisp handoff mask are both committed before swapping the head mask away.
+    DwmFlush();
     if (g_shown) {
-        // Make sure the restored window's first composited frame and the
-        // topmost crisp handoff mask are both committed before swapping the
-        // head mask away and demoting the trail overlay behind the real window.
-        DwmFlush();
         SetHeadWantVisible(false);
         DemoteOverlaysAfterRestore();
     } else {
         SetHeadWantVisible(false);
     }
+}
+
+// Keep the crisp shadowless head overlay covering the restored real window
+// until its first repaint has committed. XAML/GPU apps such as File Explorer
+// can paint their client background first and finish the content tens of
+// milliseconds later; retiring the mask immediately exposes that white/blank
+// intermediate frame. The cover is click-through and the trail fade runs
+// normally underneath it, so only the mask-retirement moment moves.
+static BOOL CALLBACK PendingPaintChildProc(HWND child, LPARAM lParam) {
+    if (!IsWindowVisible(child)) return TRUE;
+    RECT r;
+    if (GetUpdateRect(child, &r, FALSE)) {
+        *(bool*)lParam = true;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static bool WindowHasPendingPaint(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd)) return false;
+    RECT r;
+    if (GetUpdateRect(hwnd, &r, FALSE)) return true;
+    bool childPending = false;
+    EnumChildWindows(hwnd, PendingPaintChildProc, (LPARAM)&childPending);
+    return childPending;
+}
+
+static void ServiceReleaseCover() {
+    if (!g_releaseCoverActive) return;
+    double now = QpcMs();
+    if (now < g_releaseCoverUntilMs) return;
+    bool pending = false;
+    if (now < g_releaseCoverHardUntilMs && g_releaseCoverHwnd && IsWindow(g_releaseCoverHwnd)) {
+        pending = WindowHasPendingPaint(g_releaseCoverHwnd);
+    }
+    if (pending) {
+        g_releaseCoverCleanSinceMs = 0;
+        if (now < g_releaseCoverHardUntilMs) return;
+    } else {
+        if (g_releaseCoverCleanSinceMs == 0) g_releaseCoverCleanSinceMs = now;
+        if (now < g_releaseCoverHardUntilMs &&
+            now - g_releaseCoverCleanSinceMs < HoldSettleMs()) {
+            return;
+        }
+    }
+    double elapsed = now - (g_releaseCoverUntilMs - RELEASE_COVER_HOLD_MS);
+    // Align to a fresh compositor frame so the repainted real window is
+    // committed in the same frame the topmost cover retires.
+    DwmFlush();
+    g_releaseCoverActive = false;
+    g_releaseCoverHwnd = nullptr;
+    g_releaseCoverUntilMs = 0;
+    g_releaseCoverHardUntilMs = 0;
+    g_releaseCoverCleanSinceMs = 0;
+#ifdef WAT_DIAG
+    DIAG("release_cover_end,t=%.3f,elapsed=%.1f,pending=%d,hidden=%d,defocus=%d,hide=%d,hold=%d", QpcMs(),
+         elapsed, pending ? 1 : 0, g_realHidden ? 1 : 0, g_releaseDefocus ? 1 : 0,
+         g_hideWanted ? 1 : 0, g_restoreHoldActive ? 1 : 0);
+#endif
+    if (!g_realHidden && !g_releaseDefocus && !g_hideWanted && !g_restoreHoldActive) {
+        SetHeadWantVisible(false);
+        WaitHeadReady(0, 0, 3.0);
+    }
+}
+
+static void ClearReleaseCoverFields() {
+    g_releaseCoverActive = false;
+    g_releaseCoverHwnd = nullptr;
+    g_releaseCoverUntilMs = 0;
+    g_releaseCoverHardUntilMs = 0;
+    g_releaseCoverCleanSinceMs = 0;
+}
+
+static void ClearRestoreHoldFields() {
+    g_restoreHoldActive = false;
+    g_restoreHoldHwnd = nullptr;
+    g_restoreHoldWr = {};
+    g_restoreHoldStartMs = 0;
+    g_restoreHoldUntilMs = 0;
+    g_restoreHoldHardUntilMs = 0;
+    g_restoreHoldCleanSinceMs = 0;
+}
+
+// Put the crisp shadowless window-only head back on top as a fresh repaint
+// cover using the current sprite. Used when a new drag starts (or motion
+// resumes) while a previous handoff hold/cover is still active, so the new
+// drag renders normally while an unpainted real window stays hidden.
+static bool RefreshReleaseCover(HWND hwnd) {
+    if (!hwnd || !g_sprite || !IsWindow(hwnd)) return false;
+    g_tailInHead = false;
+    g_tailTransferPending = false;
+    g_lastTailN = 0;
+    if (!PublishHeadContentEx(g_sprite, 0, 0.0f, 0.0f, 0.0f, false,
+                              nullptr, 0, nullptr, false, 0.0, true)) {
+#ifdef WAT_DIAG
+        DIAG("release_cover_refresh_fail,hwnd=%p,t=%.3f", hwnd, QpcMs());
+#endif
+        return false;
+    }
+    SetHeadWantVisible(true);
+    RequestRaiseHeadTopmost();
+    unsigned wantVer = g_headShareVer.load(std::memory_order_acquire);
+    unsigned wantRaise = g_headRaiseSeq.load(std::memory_order_acquire);
+    if (!WaitHeadReady(wantVer, wantRaise, 8.0)) {
+#ifdef WAT_DIAG
+        DIAG("release_cover_refresh_timeout,hwnd=%p,t=%.3f", hwnd, QpcMs());
+#endif
+        return false;
+    }
+    g_releaseCoverActive = true;
+    g_releaseCoverHwnd = hwnd;
+    g_releaseCoverCleanSinceMs = 0;
+    g_releaseCoverUntilMs = QpcMs() + RELEASE_COVER_HOLD_MS;
+    g_releaseCoverHardUntilMs = g_releaseCoverUntilMs - RELEASE_COVER_HOLD_MS + RELEASE_COVER_MAX_MS;
+    return true;
 }
 
 static void RaiseShownOverlaysTopmost() {
@@ -4551,6 +5515,48 @@ static void DemoteShownOverlaysBehindActive() {
     g_overlayBehindHwnd = g_activeHwnd;
 }
 
+// Suppress DWM's show/hide transition while the real window is swapped with
+// the replacement head. Without this, ShowWindow(SW_HIDE) leaves a ~200 ms
+// fading ghost of the real window at the hide-time rectangle; as soon as the
+// live head keeps moving, that stale ghost is exposed beside it and reads as a
+// whole duplicate window for the first part of the drag.
+static void ForceWindowTransitionsDisabled(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd)) return;
+    // Already forced (e.g. a hold was kept active); never overwrite the saved
+    // original transition state with our own forced TRUE value.
+    if (g_transitionsForcedDisabled) return;
+    BOOL orig = FALSE;
+    g_transitionsGetHr = DwmGetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED_,
+                                               &orig, sizeof(orig));
+    if (SUCCEEDED(g_transitionsGetHr)) {
+        g_realOrigTransitionsDisabled = orig != FALSE;
+    } else {
+        g_realOrigTransitionsDisabled = false;
+    }
+    BOOL disable = TRUE;
+    g_transitionsSetHr = DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED_,
+                                               &disable, sizeof(disable));
+    if (SUCCEEDED(g_transitionsSetHr)) {
+        g_transitionsForcedDisabled = true;
+    }
+}
+
+static void RestoreWindowTransitions(HWND hwnd) {
+    if (!g_transitionsForcedDisabled) return;
+    g_transitionsForcedDisabled = false;
+    if (!hwnd || !IsWindow(hwnd)) {
+        g_realOrigTransitionsDisabled = false;
+        return;
+    }
+    BOOL orig = g_realOrigTransitionsDisabled ? TRUE : FALSE;
+    g_transitionsRestoreHr = DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED_, &orig, sizeof(orig));
+    if (FAILED(g_transitionsRestoreHr) && !g_realHideFailLogged) {
+        g_realHideFailLogged = true;
+        Wh_Log(L"Restoring window transitions failed: 0x%08X", (unsigned)g_transitionsRestoreHr);
+    }
+    g_realOrigTransitionsDisabled = false;
+}
+
 static void RestoreRealWindowVisibility(bool simple = false) {
     if (!g_realHidden) return;
     g_topmostTrail = false;
@@ -4576,6 +5582,9 @@ static void RestoreRealWindowVisibility(bool simple = false) {
         if (simple) {
             // Hard fallback (resize/session gone): drop the head and show the
             // real window immediately.
+            g_tailInHead = false;
+            g_tailTransferPending = false;
+            g_lastTailN = 0;
             SetHeadWantVisible(false);
             WaitHeadReady(0, 0, 6.0);
             SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
@@ -4584,6 +5593,7 @@ static void RestoreRealWindowVisibility(bool simple = false) {
             if (!IsWindowVisible(hwnd)) ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);
             ok = IsWindowVisible(hwnd) != FALSE;
             if (!ok) err = GetLastError();
+            RestoreWindowTransitions(hwnd);
 #ifdef WAT_DIAG
             diagShowMs = QpcMs() - diagT0;
 #endif
@@ -4601,10 +5611,27 @@ static void RestoreRealWindowVisibility(bool simple = false) {
             if (g_activeSession && g_sprite && g_activeHwnd == hwnd) {
                 RECT wrNow;
                 if (GetWindowRect(hwnd, &wrNow)) {
-                    g_curX = wrNow.left + g_spriteOffX;
-                    g_curY = wrNow.top + g_spriteOffY;
+                    int nx = wrNow.left + g_spriteOffX, ny = wrNow.top + g_spriteOffY;
+                    if (g_tailInHead && (nx != g_curX || ny != g_curY)) {
+                        int ddx = nx - g_curX, ddy = ny - g_curY;
+                        for (int i = 0; i < g_copyN; i++) {
+                            g_copies[i].x += ddx;
+                            g_copies[i].y += ddy;
+                        }
+                    }
+                    g_curX = nx;
+                    g_curY = ny;
                 }
-                PublishHeadContent(g_sprite, 0, 0.0f, 0.0f, 0.0f, true);
+                bool pubOk = true;
+                if (g_tailInHead) {
+                    pubOk = PublishHeadReuseLastTail(g_sprite, 0, 0.0f, 0.0f, 0.0f, true, true);
+                }
+                if (pubOk && g_tailInHead) {
+                    // Tail already composed with shadow in the head bitmap.
+                } else {
+                    if (g_tailInHead) g_tailInHead = false;
+                    PublishHeadContent(g_sprite, 0, 0.0f, 0.0f, 0.0f, true);
+                }
                 SetHeadWantVisible(true);
                 wantVer = g_headShareVer.load(std::memory_order_acquire);
                 RaiseShownOverlaysTopmost();
@@ -4642,6 +5669,11 @@ static void RestoreRealWindowVisibility(bool simple = false) {
             diagShowMs = QpcMs() - diagT0;
             double stepT0 = QpcMs();
 #endif
+            // Force the restored window to repaint now, while the topmost
+            // handoff mask is still covering it. XAML/GPU apps (File Explorer)
+            // paint their white/blank background first and finish asynchronously;
+            // occlusion-aware apps (Steam/CEF) otherwise wait until the mask
+            // retires before painting at all. The held mask absorbs both cases.
             RedrawWindow(hwnd, nullptr, nullptr,
                          RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 #ifdef WAT_DIAG
@@ -4658,7 +5690,14 @@ static void RestoreRealWindowVisibility(bool simple = false) {
                 // Real window + real DWM shadow are queued for the same frame;
                 // remove the synthetic shadow from the head margin now so that
                 // frame shows exactly one (real) shadow.
-                PublishHeadContent(g_sprite, 0, 0.0f, 0.0f, 0.0f, false);
+                bool pub2 = true;
+                if (g_tailInHead) {
+                    pub2 = PublishHeadReuseLastTail(g_sprite, 0, 0.0f, 0.0f, 0.0f, false, true);
+                }
+                if (!pub2 || !g_tailInHead) {
+                    g_tailInHead = false;
+                    PublishHeadContent(g_sprite, 0, 0.0f, 0.0f, 0.0f, false);
+                }
                 unsigned v2 = g_headShareVer.load(std::memory_order_acquire);
                 unsigned r2 = g_headRaiseSeq.load(std::memory_order_acquire);
                 WaitHeadReady(v2, r2, 8.0);
@@ -4669,12 +5708,24 @@ static void RestoreRealWindowVisibility(bool simple = false) {
             double tick = g_tickPeriodMs;
             if (tick < 0.5 || tick > 50.0) tick = 16.667;
             double holdMs = tick * 3.0 + 8.0;
-            if (holdMs < 28.0) holdMs = 28.0;
-            if (holdMs > 80.0) holdMs = 80.0;
+            // Keep the crisp topmost mask at least 100 ms after showing the
+            // real window: XAML/GPU apps (File Explorer, WinUI) can spend tens
+            // of milliseconds repainting on show; retiring the mask sooner
+            // exposes their blank/white first-paint frame as a flash. The
+            // fade/aging state still advances underneath while the mask holds.
+            if (holdMs < 100.0) holdMs = 100.0;
+            if (holdMs > 120.0) holdMs = 120.0;
             // Hold the topmost crisp mask for a few compositor ticks while the
             // real window repaints (the mask keeps following the live window).
+            double holdNow = QpcMs();
             g_restoreHoldActive = g_shown || g_headShownAtomic.load(std::memory_order_acquire);
-            g_restoreHoldUntilMs = QpcMs() + holdMs;
+            g_restoreHoldHwnd = hwnd;
+            if (hwnd && IsWindow(hwnd)) GetWindowRect(hwnd, &g_restoreHoldWr);
+            else g_restoreHoldWr = {};
+            g_restoreHoldStartMs = holdNow;
+            g_restoreHoldUntilMs = holdNow + holdMs;
+            g_restoreHoldHardUntilMs = holdNow + RESTORE_HOLD_MAX_MS;
+            g_restoreHoldCleanSinceMs = 0;
             ok = IsWindowVisible(hwnd) != FALSE;
             if (!ok) err = GetLastError();
         }
@@ -4697,11 +5748,13 @@ static void RestoreRealWindowVisibility(bool simple = false) {
     g_realHidden = false;
     g_realHiddenAtomic.store(false, std::memory_order_release);
     g_realHiddenHwnd = nullptr;
-    g_realOrigTransitionsDisabled = false;
     g_realHideFailLogged = false;
     g_lastRestoreTime = Now();
     g_histTransitionGuard.store(false, std::memory_order_relaxed);
     if (!g_restoreHoldActive) {
+        RestoreWindowTransitions(hwnd);
+        g_tailInHead = false;
+        g_tailTransferPending = false;
         SetHeadWantVisible(false);
         if (g_shown) DemoteOverlaysAfterRestore();
     }
@@ -4718,6 +5771,11 @@ static void BeginReleaseDefocus() {
     HWND hwnd = g_realHiddenHwnd;
     g_releaseDefocus = true;
     g_hideWanted = true;
+    g_releaseCoverActive = false;
+    g_releaseCoverHwnd = nullptr;
+    g_releaseCoverUntilMs = 0;
+    g_releaseCoverHardUntilMs = 0;
+    g_releaseCoverCleanSinceMs = 0;
     // Anchor the ease to the actual release time rather than the next render
     // tick: at 60 Hz the release can fall just after a frame, and waiting for
     // the following tick to start the clock left the first rendered frame at
@@ -4766,13 +5824,28 @@ static void BeginReleaseDefocus() {
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
                      SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
         if (!IsWindowVisible(hwnd)) ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);
+        // Force the repaint under the held topmost cover (see RestoreRealWindowVisibility).
         RedrawWindow(hwnd, nullptr, nullptr,
                      RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
         EnumChildWindows(hwnd, RedrawRestoredChild, 0);
+        g_releaseCoverActive = true;
+        g_releaseCoverHwnd = hwnd;
+        g_releaseCoverCleanSinceMs = 0;
+        g_releaseCoverUntilMs = QpcMs() + RELEASE_COVER_HOLD_MS;
+        g_releaseCoverHardUntilMs = g_releaseCoverUntilMs - RELEASE_COVER_HOLD_MS + RELEASE_COVER_MAX_MS;
         int hk = 0;
         float hr = 0.0f, hdx = 0.0f, hdy = 0.0f;
         const UINT32* hs = GetCurrentHeadSprite(&hk, &hr, &hdx, &hdy);
-        PublishHeadContent(hs, hk, hr, hdx, hdy, false);
+        bool pubOk = true;
+        if (g_tailInHead) {
+            pubOk = PublishHeadReuseLastTail(hs, hk, hr, hdx, hdy, false, true);
+        }
+        if (pubOk && g_tailInHead) {
+            // Tail carried inside the shadowless replacement head.
+        } else {
+            if (g_tailInHead) g_tailInHead = false;
+            PublishHeadContent(hs, hk, hr, hdx, hdy, false);
+        }
         unsigned wantVer = g_headShareVer.load(std::memory_order_acquire);
         unsigned wantRaise = g_headRaiseSeq.load(std::memory_order_acquire);
         WaitHeadReady(wantVer, wantRaise, 8.0);
@@ -4789,7 +5862,6 @@ static void BeginReleaseDefocus() {
     g_realHidden = false;
     g_realHiddenAtomic.store(false, std::memory_order_release);
     g_realHiddenHwnd = nullptr;
-    g_realOrigTransitionsDisabled = false;
     g_realHideFailLogged = false;
     g_lastRestoreTime = Now();
     g_histTransitionGuard.store(false, std::memory_order_relaxed);
@@ -4801,10 +5873,35 @@ static void BeginReleaseDefocus() {
 
 static void FinishReleaseDefocus(LONGLONG now) {
     if (!g_releaseDefocus) return;
+    bool deferHead = g_tailInHead;
+    bool cover = g_releaseCoverActive && g_activeSession && g_sprite &&
+                 g_activeHwnd && IsWindow(g_activeHwnd);
+    if (!cover) {
+        g_releaseCoverActive = false;
+        g_releaseCoverHwnd = nullptr;
+        g_releaseCoverUntilMs = 0;
+        g_releaseCoverHardUntilMs = 0;
+        g_releaseCoverCleanSinceMs = 0;
+    }
+    if (deferHead && g_activeHwnd && IsWindow(g_activeHwnd)) {
+        RECT wr;
+        if (GetWindowRect(g_activeHwnd, &wr)) {
+            int nx = wr.left + g_spriteOffX, ny = wr.top + g_spriteOffY;
+            if (nx != g_curX || ny != g_curY) {
+                int ddx = nx - g_curX, ddy = ny - g_curY;
+                for (int i = 0; i < g_copyN; i++) {
+                    g_copies[i].x += ddx;
+                    g_copies[i].y += ddy;
+                }
+            }
+            g_curX = nx;
+            g_curY = ny;
+        }
+    }
     g_releaseDefocus = false;
     g_hideWanted = false;
     g_topmostTrail = false;
-    SetHeadWantVisible(false);
+    if (!deferHead && !cover) SetHeadWantVisible(false);
     g_headBlendActive = false;
     g_headBlendCrisp = true;
     g_headBlendR = 0;
@@ -4817,16 +5914,47 @@ static void FinishReleaseDefocus(LONGLONG now) {
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
     g_overlayBehindHwnd = g_activeHwnd;
+    RestoreWindowTransitions(g_activeHwnd);
+    if (cover) {
+        // Replace the head+tail content with a shadowless crisp window-only
+        // cover and wait for it to commit before the trail tail starts fading
+        // in the overlay below. The cover then stays topmost (click-through)
+        // until ServiceReleaseCover sees the repaint hold elapsed, so the real
+        // window's white first-paint frame is never exposed.
+        SetHeadWantVisible(true);
+        g_tailInHead = false;
+        g_tailTransferPending = false;
+        PublishHeadContent(g_sprite, 0, 0.0f, 0.0f, 0.0f, false);
+        unsigned wantVer = g_headShareVer.load(std::memory_order_acquire);
+        unsigned wantRaise = g_headRaiseSeq.load(std::memory_order_acquire);
+        WaitHeadReady(wantVer, wantRaise, 8.0);
+        g_tailInHead = false;
+        g_tailTransferPending = false;
+    }
 #ifdef WAT_DIAG
-    DIAG("release_defocus_end,displayedR=%.3f,wall=%lld,t=%.3f",
-         (double)g_headDisplayedR, WallMs(), QpcMs());
+    DIAG("release_defocus_end,displayedR=%.3f,wall=%lld,t=%.3f,tailInHead=%d,cover=%d",
+         (double)g_headDisplayedR, WallMs(), QpcMs(), g_tailInHead ? 1 : 0, cover ? 1 : 0);
 #endif
     if (g_activeSession && !g_fadingOut) BeginFadeOut(now);
+    if (!cover) {
+        if (deferHead && g_tailInHead && g_activeSession) {
+            // Hold the crisp head+tail through the first fade presentation; that
+            // frame renders the same relative tail in the overlay and then hides
+            // the head, keeping the release handoff gap-free.
+            g_tailTransferPending = true;
+        } else {
+            g_tailInHead = false;
+            g_tailTransferPending = false;
+            if (deferHead) SetHeadWantVisible(false);
+        }
+    }
 }
 
 static bool ApplyRealWindowHide(HWND hwnd) {
     if (g_realHidden) return g_realHiddenHwnd == hwnd;
+    if (!g_hideWanted) return false;
     if (g_restoreHoldActive) return false;
+    if (g_releaseDefocus) return false;
     if (!hwnd || !IsWindow(hwnd)) return false;
     // Never hide after the user has already released the drag button. This
     // closes the race where a late-rendered hide frame could leave the real
@@ -4838,8 +5966,9 @@ static bool ApplyRealWindowHide(HWND hwnd) {
     // Tear down any active Windows Graphics Capture session before hiding the
     // real window. DWM owns window capture; closing the session first prevents
     // it from processing a hidden / monitor-crossing / DPI-changing capture
-    // target, and avoids the black/stale frame race while hidden.
-    if (WgcHasSession()) WgcStopSession();
+    // target, and avoids the black/stale frame race while hidden. The latest
+    // presented frame has already been consumed by UpdateTrailBlur/head build.
+    WgcPumpStopAndWait(8.0);
     // DWM plays a ~200 ms hide fade for ShowWindow(SW_HIDE) even while the
     // window is being dragged. Put the opaque replacement overlay above the
     // real window first (trail overlay topmost, then the dedicated head window
@@ -4862,6 +5991,8 @@ static bool ApplyRealWindowHide(HWND hwnd) {
     double waitMs = QpcMs() - waitT0;
 #endif
     if (!headReady) {
+        g_tailInHead = false;
+        g_tailTransferPending = false;
         g_topmostTrail = false;
         DemoteShownOverlaysBehindActive();
         SetHeadWantVisible(false);
@@ -4869,23 +6000,41 @@ static bool ApplyRealWindowHide(HWND hwnd) {
         DIAG("real_window_hide_abort,reason=head_not_ready,wait=%.2f,t=%.3f,wall=%lld",
              waitMs, QpcMs(), WallMs());
 #endif
+        // Restart capture so the live sprite does not freeze while hide keeps
+        // being retried on later frames.
+        WgcPumpEnsureTarget(hwnd, g_spriteW, g_spriteH);
         return false;
     }
     g_realHiddenAtomic.store(true, std::memory_order_release);
     g_histTransitionGuard.store(true, std::memory_order_relaxed);
-    ShowWindow(hwnd, SW_HIDE);
+    // Hide via SWP_HIDEWINDOW rather than ShowWindow(SW_HIDE): ShowWindow
+    // triggers DWM's ~200 ms hide fade, leaving a fading ghost snapshot at the
+    // hide-time rectangle that is exposed as a duplicate window as soon as the
+    // live replacement head keeps moving. SWP_HIDEWINDOW removes the real
+    // window immediately without that stale fade surface.
+    ForceWindowTransitionsDisabled(hwnd);
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                 SWP_NOOWNERZORDER | SWP_HIDEWINDOW);
+    if (IsWindowVisible(hwnd)) ShowWindow(hwnd, SW_HIDE);
     g_histTransitionGuard.store(false, std::memory_order_relaxed);
     bool ok = !IsWindowVisible(hwnd);
     if (!ok) {
+        RestoreWindowTransitions(hwnd);
         g_realHiddenAtomic.store(false, std::memory_order_release);
+        g_tailInHead = false;
+        g_tailTransferPending = false;
         g_topmostTrail = false;
         DemoteShownOverlaysBehindActive();
         SetHeadWantVisible(false);
+        WgcPumpEnsureTarget(hwnd, g_spriteW, g_spriteH);
     }
     DWORD err = ok ? 0 : GetLastError();
 #ifdef WAT_DIAG
-    DIAG("real_window_hide,hwnd=%p,ok=%d,err=%lu,dur=%.3f,wait=%.2f,transHr=0x0,origTrans=0,visible=%d,t=%.3f,wall=%lld",
+    DIAG("real_window_hide,hwnd=%p,ok=%d,err=%lu,dur=%.3f,wait=%.2f,setHr=0x%08X,getHr=0x%08X,forced=%d,origTrans=%d,visible=%d,t=%.3f,wall=%lld",
          hwnd, ok ? 1 : 0, err, QpcMs() - diagT0, waitMs,
+         (unsigned)g_transitionsSetHr, (unsigned)g_transitionsGetHr,
+         g_transitionsForcedDisabled ? 1 : 0, g_realOrigTransitionsDisabled ? 1 : 0,
          (hwnd && IsWindow(hwnd) && IsWindowVisible(hwnd)) ? 1 : 0, QpcMs(), WallMs());
 #endif
     if (!ok) {
@@ -4897,7 +6046,6 @@ static bool ApplyRealWindowHide(HWND hwnd) {
     }
     g_realHidden = true;
     g_realHiddenHwnd = hwnd;
-    g_realOrigTransitionsDisabled = false;
     g_realHideFailLogged = false;
     // While hidden the window no longer receives the foreground scheduling
     // boost; temporarily lift only its UI thread to above-normal and restore
@@ -5072,13 +6220,14 @@ static void BlurHJob(int part, int parts) {
     for (int y = y0; y < y1; y++) {
         const UINT32* src = blurSrc + (size_t)y * W;
         UINT32* dst = (final ? outBuf : g_blurTmpCur) + (size_t)y * W;
-        int sb = 0, sg = 0, sr = 0;
+        int sb = 0, sg = 0, sr = 0, sa = 0;
         for (int t = -r; t <= r; t++) {
             int x = ClampInt(t, 0, W - 1);
             UINT32 v = src[x];
             sb += (int)(v & 255);
             sg += (int)((v >> 8) & 255);
             sr += (int)((v >> 16) & 255);
+            sa += (int)(v >> 24);
         }
         for (int x = 0; x < W; x++) {
             if (x > 0) {
@@ -5088,14 +6237,22 @@ static void BlurHJob(int part, int parts) {
                 sb += (int)(va & 255) - (int)(vr & 255);
                 sg += (int)((va >> 8) & 255) - (int)((vr >> 8) & 255);
                 sr += (int)((va >> 16) & 255) - (int)((vr >> 16) & 255);
+                sa += (int)(va >> 24) - (int)(vr >> 24);
             }
             int ab = (int)(((UINT32)sb * recip + 32768u) >> 16);
             int ag = (int)(((UINT32)sg * recip + 32768u) >> 16);
             int ar = (int)(((UINT32)sr * recip + 32768u) >> 16);
+            int aa = (int)(((UINT32)sa * recip + 32768u) >> 16);
             if (ab > 255) ab = 255;
             if (ag > 255) ag = 255;
             if (ar > 255) ar = 255;
-            if (final) {
+            if (aa > 255) aa = 255;
+            if (g_blurAlphaMode) {
+                // Proper premultiplied RGBA average for transparent windows:
+                // blur the alpha channel too so transparent regions stay
+                // transparent and semi-transparent content keeps correct color.
+                dst[x] = (UINT32)ab | ((UINT32)ag << 8) | ((UINT32)ar << 16) | ((UINT32)aa << 24);
+            } else if (final) {
                 UINT32 a = src[x] >> 24;
                 UINT32 b = ((UINT32)ab * a + 127u) / 255u;
                 UINT32 g = ((UINT32)ag * a + 127u) / 255u;
@@ -5120,33 +6277,41 @@ static void BlurVJob(int part, int parts) {
     UINT32 recip = (65536u + (UINT32)width / 2) / (UINT32)width;
     int y0 = H * part / parts, y1 = H * (part + 1) / parts;
     if (y1 <= y0) return;
-    int* sums = (int*)calloc((size_t)W * 3, sizeof(int));
+    bool alphaMode = g_blurAlphaMode;
+    int* sums = (int*)calloc((size_t)W * 4, sizeof(int));
     if (!sums) return;
     for (int t = -r; t <= r; t++) {
         int yy = ClampInt(y0 + t, 0, H - 1);
         const UINT32* row = src + (size_t)yy * W;
         for (int x = 0; x < W; x++) {
             UINT32 v = row[x];
-            sums[x * 3] += (int)(v & 255);
-            sums[x * 3 + 1] += (int)((v >> 8) & 255);
-            sums[x * 3 + 2] += (int)((v >> 16) & 255);
+            sums[x * 4] += (int)(v & 255);
+            sums[x * 4 + 1] += (int)((v >> 8) & 255);
+            sums[x * 4 + 2] += (int)((v >> 16) & 255);
+            if (alphaMode) sums[x * 4 + 3] += (int)(v >> 24);
         }
     }
     for (int y = y0; y < y1; y++) {
         UINT32* dst = outBuf + (size_t)y * W;
         const UINT32* maskRow = blurSrc + (size_t)y * W;
         for (int x = 0; x < W; x++) {
-            int ab = (int)(((UINT32)sums[x * 3] * recip + 32768u) >> 16);
-            int ag = (int)(((UINT32)sums[x * 3 + 1] * recip + 32768u) >> 16);
-            int ar = (int)(((UINT32)sums[x * 3 + 2] * recip + 32768u) >> 16);
+            int ab = (int)(((UINT32)sums[x * 4] * recip + 32768u) >> 16);
+            int ag = (int)(((UINT32)sums[x * 4 + 1] * recip + 32768u) >> 16);
+            int ar = (int)(((UINT32)sums[x * 4 + 2] * recip + 32768u) >> 16);
             if (ab > 255) ab = 255;
             if (ag > 255) ag = 255;
             if (ar > 255) ar = 255;
-            UINT32 a = maskRow[x] >> 24;
-            UINT32 b = ((UINT32)ab * a + 127u) / 255u;
-            UINT32 g = ((UINT32)ag * a + 127u) / 255u;
-            UINT32 rr = ((UINT32)ar * a + 127u) / 255u;
-            dst[x] = b | (g << 8) | (rr << 16) | (a << 24);
+            if (alphaMode) {
+                int aa = (int)(((UINT32)sums[x * 4 + 3] * recip + 32768u) >> 16);
+                if (aa > 255) aa = 255;
+                dst[x] = (UINT32)ab | ((UINT32)ag << 8) | ((UINT32)ar << 16) | ((UINT32)aa << 24);
+            } else {
+                UINT32 a = maskRow[x] >> 24;
+                UINT32 b = ((UINT32)ab * a + 127u) / 255u;
+                UINT32 g = ((UINT32)ag * a + 127u) / 255u;
+                UINT32 rr = ((UINT32)ar * a + 127u) / 255u;
+                dst[x] = b | (g << 8) | (rr << 16) | (a << 24);
+            }
         }
         if (y + 1 < y1) {
             int addY = ClampInt(y + r + 1, 0, H - 1);
@@ -5155,9 +6320,10 @@ static void BlurVJob(int part, int parts) {
             const UINT32* remRow = src + (size_t)remY * W;
             for (int x = 0; x < W; x++) {
                 UINT32 va = addRow[x], vr = remRow[x];
-                sums[x * 3] += (int)(va & 255) - (int)(vr & 255);
-                sums[x * 3 + 1] += (int)((va >> 8) & 255) - (int)((vr >> 8) & 255);
-                sums[x * 3 + 2] += (int)((va >> 16) & 255) - (int)((vr >> 16) & 255);
+                sums[x * 4] += (int)(va & 255) - (int)(vr & 255);
+                sums[x * 4 + 1] += (int)((va >> 8) & 255) - (int)((vr >> 8) & 255);
+                sums[x * 4 + 2] += (int)((va >> 16) & 255) - (int)((vr >> 16) & 255);
+                if (alphaMode) sums[x * 4 + 3] += (int)(va >> 24) - (int)(vr >> 24);
             }
         }
     }
@@ -5173,7 +6339,7 @@ template <bool MAJOR_X, bool SAFE>
 static inline UINT32 BlurDirPixel(int x, int y, int W, int H, uint64_t recip) {
     int taps = g_blurTaps;
     const UINT32* src = g_blurSrc;
-    uint32_t sb = 0, sg = 0, sr = 0;
+    uint32_t sb = 0, sg = 0, sr = 0, sa = 0;
     for (int k = 0; k < taps; k++) {
         int dx = g_blurTapDx[k], dy = g_blurTapDy[k];
         int w00 = g_blurTapW00[k], w10 = g_blurTapW10[k];
@@ -5197,6 +6363,10 @@ static inline UINT32 BlurDirPixel(int x, int y, int W, int H, uint64_t recip) {
               ((p01 >> 8) & 255u) * (uint32_t)w01 + ((p11 >> 8) & 255u) * (uint32_t)w11;
         sr += ((p00 >> 16) & 255u) * (uint32_t)w00 + ((p10 >> 16) & 255u) * (uint32_t)w10 +
               ((p01 >> 16) & 255u) * (uint32_t)w01 + ((p11 >> 16) & 255u) * (uint32_t)w11;
+        if (g_blurAlphaMode) {
+            sa += ((p00 >> 24) & 255u) * (uint32_t)w00 + ((p10 >> 24) & 255u) * (uint32_t)w10 +
+                  ((p01 >> 24) & 255u) * (uint32_t)w01 + ((p11 >> 24) & 255u) * (uint32_t)w11;
+        }
     }
     int ab = (int)(((uint64_t)sb * recip) >> 32);
     int ag = (int)(((uint64_t)sg * recip) >> 32);
@@ -5204,6 +6374,11 @@ static inline UINT32 BlurDirPixel(int x, int y, int W, int H, uint64_t recip) {
     if (ab > 255) ab = 255;
     if (ag > 255) ag = 255;
     if (ar > 255) ar = 255;
+    if (g_blurAlphaMode) {
+        int aa = (int)(((uint64_t)sa * recip) >> 32);
+        if (aa > 255) aa = 255;
+        return (UINT32)ab | ((UINT32)ag << 8) | ((UINT32)ar << 16) | ((UINT32)aa << 24);
+    }
     UINT32 a = src[(size_t)y * W + x] >> 24;
     if (a != 255) {
         ab = (ab * (int)a + 127) / 255;
@@ -5234,7 +6409,7 @@ static inline __m128i BlurChannel4(__m128i q00, __m128i q10, __m128i q01, __m128
     return _mm_unpacklo_epi16(sum, zero);
 }
 
-static inline void AddBlurTapRowSSE(int* ab, int* ag, int* ar,
+static inline void AddBlurTapRowSSE(int* ab, int* ag, int* ar, int* aa,
                                     const UINT32* p00, const UINT32* p10,
                                     const UINT32* p01, const UINT32* p11,
                                     int n, int w00, int w10, int w01, int w11) {
@@ -5256,6 +6431,10 @@ static inline void AddBlurTapRowSSE(int* ab, int* ag, int* ar,
         _mm_storeu_si128((__m128i*)(ab + i), _mm_add_epi32(_mm_loadu_si128((const __m128i*)(ab + i)), b));
         _mm_storeu_si128((__m128i*)(ag + i), _mm_add_epi32(_mm_loadu_si128((const __m128i*)(ag + i)), g));
         _mm_storeu_si128((__m128i*)(ar + i), _mm_add_epi32(_mm_loadu_si128((const __m128i*)(ar + i)), r));
+        if (aa) {
+            __m128i a = BlurChannel4(q00, q10, q01, q11, 24, w00v, w10v, w01v, w11v, m255, zero);
+            _mm_storeu_si128((__m128i*)(aa + i), _mm_add_epi32(_mm_loadu_si128((const __m128i*)(aa + i)), a));
+        }
     }
     for (; i < n; i++) {
         UINT32 q00 = p00[i], q10 = p10[i], q01 = p01[i], q11 = p11[i];
@@ -5264,6 +6443,10 @@ static inline void AddBlurTapRowSSE(int* ab, int* ag, int* ar,
                        ((q01 >> 8) & 255u) * w01 + ((q11 >> 8) & 255u) * w11);
         ar[i] += (int)(((q00 >> 16) & 255u) * w00 + ((q10 >> 16) & 255u) * w10 +
                        ((q01 >> 16) & 255u) * w01 + ((q11 >> 16) & 255u) * w11);
+        if (aa) {
+            aa[i] += (int)(((q00 >> 24) & 255u) * w00 + ((q10 >> 24) & 255u) * w10 +
+                           ((q01 >> 24) & 255u) * w01 + ((q11 >> 24) & 255u) * w11);
+        }
     }
 }
 
@@ -5297,14 +6480,16 @@ static void BlurDirRows(int part, int parts) {
     const UINT32* src = g_blurSrc;
     if (!outBuf || !src) return;
     int n = safeX1 - safeX0;
+    bool alphaMode = g_blurAlphaMode;
     int* acc = nullptr;
     if (n > 0) {
-        acc = (int*)malloc((size_t)W * 3 * sizeof(int));
+        acc = (int*)malloc((size_t)W * (alphaMode ? 4 : 3) * sizeof(int));
         if (!acc) return;
     }
     int* abuf = acc;
     int* gbuf = acc ? acc + W : nullptr;
     int* rbuf = acc ? acc + 2 * W : nullptr;
+    int* aabuf = (acc && alphaMode) ? acc + 3 * W : nullptr;
     for (int y = y0; y < y1; y++) {
         UINT32* dst = outBuf + (size_t)y * W;
         bool rowSafe = (y >= safeY0 && y < safeY1);
@@ -5318,11 +6503,13 @@ static void BlurDirRows(int part, int parts) {
         memset(abuf + safeX0, 0, (size_t)n * sizeof(int));
         memset(gbuf + safeX0, 0, (size_t)n * sizeof(int));
         memset(rbuf + safeX0, 0, (size_t)n * sizeof(int));
+        if (aabuf) memset(aabuf + safeX0, 0, (size_t)n * sizeof(int));
         for (int k = 0; k < taps; k++) {
             int dx = g_blurTapDx[k], dy = g_blurTapDy[k];
             const UINT32* row0 = src + (size_t)(y + dy) * W + safeX0 + dx;
             const UINT32* row1 = row0 + W;
             AddBlurTapRowSSE(abuf + safeX0, gbuf + safeX0, rbuf + safeX0,
+                             aabuf ? aabuf + safeX0 : nullptr,
                              row0, row0 + 1, row1, row1 + 1, n,
                              g_blurTapW00[k], g_blurTapW10[k], g_blurTapW01[k], g_blurTapW11[k]);
         }
@@ -5335,13 +6522,19 @@ static void BlurDirRows(int part, int parts) {
             if (ab > 255) ab = 255;
             if (ag > 255) ag = 255;
             if (ar > 255) ar = 255;
-            UINT32 a = maskRow[x] >> 24;
-            if (a != 255) {
-                ab = (ab * (int)a + 127) / 255;
-                ag = (ag * (int)a + 127) / 255;
-                ar = (ar * (int)a + 127) / 255;
+            if (aabuf) {
+                int aa = (int)(((uint64_t)(uint32_t)aabuf[x] * recip) >> 32);
+                if (aa > 255) aa = 255;
+                dst[x] = (UINT32)ab | ((UINT32)ag << 8) | ((UINT32)ar << 16) | ((UINT32)aa << 24);
+            } else {
+                UINT32 a = maskRow[x] >> 24;
+                if (a != 255) {
+                    ab = (ab * (int)a + 127) / 255;
+                    ag = (ag * (int)a + 127) / 255;
+                    ar = (ar * (int)a + 127) / 255;
+                }
+                dst[x] = (UINT32)ab | ((UINT32)ag << 8) | ((UINT32)ar << 16) | (a << 24);
             }
-            dst[x] = (UINT32)ab | ((UINT32)ag << 8) | ((UINT32)ar << 16) | (a << 24);
         }
     }
     free(acc);
@@ -5359,6 +6552,14 @@ static void BlurDirectionalJob(int part, int parts) {
 // AppendHistorySample; it is held across normal inter-sample gaps and decays
 // quickly to zero once the window stops moving, so blur never sticks while the
 // window is still.
+// Linear speed -> blur intensity in [0, 1], clamped at the configured minimum
+// and maximum speeds. Direction is handled separately from the velocity vector.
+static inline double BlurStrengthFromSpeed(double speed) {
+    if (speed <= BLUR_START_SPEED) return 0.0;
+    if (speed >= BLUR_FULL_SPEED) return 1.0;
+    return (speed - BLUR_START_SPEED) / (BLUR_FULL_SPEED - BLUR_START_SPEED);
+}
+
 static void ComputeBlurTarget(float* outRadius, float* outDirX, float* outDirY) {
     LONGLONG nowMs = Now();
     AcquireSRWLockShared(&g_histLock);
@@ -5392,9 +6593,7 @@ static void ComputeBlurTarget(float* outRadius, float* outDirX, float* outDirY) 
     double maxRadius = (double)MAX_BLUR_RADIUS * (double)amount / 200.0 * (double)g_spriteDpiScale;
     // Linear speed -> radius (proportional to speed, clamped), matching a
     // half-frame shutter look without the old per-axis squared dependence.
-    double x = (speed - BLUR_START_SPEED) / (BLUR_FULL_SPEED - BLUR_START_SPEED);
-    if (x < 0.0) x = 0.0;
-    if (x > 1.0) x = 1.0;
+    double x = BlurStrengthFromSpeed(speed);
     *outRadius = (float)(x * maxRadius);
     *outDirX = dirX;
     *outDirY = dirY;
@@ -5625,6 +6824,24 @@ static void UpscaleBlurBandJob(int part, int parts) {
         const UINT32* maskRow = mask + (size_t)y * W;
         UINT32* out = dst + (size_t)y * W;
         bool rowOpaque = g_spriteRowOpaque && g_spriteRowOpaque[y];
+        if (g_upAlphaMode) {
+            // Transparent content: bilinear upscale all premultiplied RGBA
+            // channels of the blurred low-res image; do not re-mask with the
+            // crisp source alpha (that would discard the blurred alpha/edge).
+            for (int x = 0; x < W; x++) {
+                int xA = g_upX0[x];
+                int xB = g_upX1[x];
+                int wx = g_upWx[x];
+                int wx0 = 256 - wx;
+                UINT32 p0 = rowV[xA], p1 = rowV[xB];
+                UINT32 b = ((p0 & 255u) * wx0 + (p1 & 255u) * wx + 128u) >> 8;
+                UINT32 g = (((p0 >> 8) & 255u) * wx0 + ((p1 >> 8) & 255u) * wx + 128u) >> 8;
+                UINT32 r = (((p0 >> 16) & 255u) * wx0 + ((p1 >> 16) & 255u) * wx + 128u) >> 8;
+                UINT32 a = (((p0 >> 24) & 255u) * wx0 + ((p1 >> 24) & 255u) * wx + 128u) >> 8;
+                out[x] = b | (g << 8) | (r << 16) | (a << 24);
+            }
+            continue;
+        }
         if (exact2x && rowOpaque) {
             // Fast 2x upsample of all-opaque rows using 4-channel SIMD
             // interpolation. x=0 and x=W-1 clamp to the edge low-res pixel;
@@ -5688,6 +6905,8 @@ static bool RenderBlurRaster(float R, float dirX, float dirY, UINT32* dest) {
     float maxBySprite = maxR / 2.0f;
     if (R > maxBySprite) R = maxBySprite;
     if (R <= 0.001f) return false;
+    g_blurAlphaMode = g_spriteContentAlpha;
+    g_upAlphaMode = g_spriteContentAlpha;
     if (R >= BLUR_HALF_MIN_PX) {
         EnsureSpriteHalf();
         int lw = g_spriteHalfW, lh = g_spriteHalfH;
@@ -5841,10 +7060,11 @@ static bool UpdateTrailBlurBitmap(float radius, float dirX, float dirY) {
     g_crispBlurSpriteVer = g_spriteVersion;
     g_crispValid = true;
 #ifdef WAT_DIAG
-    DIAG("trail_blur,r=%d,live=%.2f,target=%.2f,dx=%.3f,dy=%.3f,amount=%d,t=%.1f,dt=%.3f,effR=%.2f,dpiScale=%.2f,vs=%.0f,vx=%.0f,vy=%.0f,vage=%.1f",
+    DIAG("trail_blur,r=%d,live=%.2f,target=%.2f,dx=%.3f,dy=%.3f,amount=%d,t=%.1f,dt=%.3f,effR=%.2f,dpiScale=%.2f,vs=%.0f,vx=%.0f,vy=%.0f,vage=%.1f,alpha=%d",
          g_crispBlurRX, (double)g_liveBlur, (double)g_blurTargetDbg, dirX, dirY,
          g_blurAmount.load(std::memory_order_relaxed), QpcMs(), QpcMs() - diagT0, (double)R,
-         (double)g_spriteDpiScale, g_dbgVelSpeed, g_dbgVelX, g_dbgVelY, g_dbgVelAge);
+         (double)g_spriteDpiScale, g_dbgVelSpeed, g_dbgVelX, g_dbgVelY, g_dbgVelAge,
+         g_spriteContentAlpha ? 1 : 0);
 #endif
     return true;
 }
@@ -5920,13 +7140,13 @@ static void UpdateHeadBlend(double nowMs, float trailR, bool trailUsesBlur) {
         g_headDisplayedR = 0.0f;
         g_headBlendLastMs = nowMs;
         g_headEaseActive = false;
-        // DWM fades a hidden window out over ~200 ms (smoothstep). The
-        // overlay covers the window body from the first hidden frame, so the
-        // real DWM shadow fades out underneath; crossfade our matching
-        // synthetic shadow in over the same curve so total shadow darkness
-        // stays constant instead of doubling then lightening.
-        g_hideShadowStartMs = nowMs;
-        g_headShadowMixK = 0;
+        // The real window is removed immediately via SWP_HIDEWINDOW (no DWM
+        // hide fade), so its real shadow disappears on the same frame. Start
+        // the matching synthetic shadow at full strength immediately instead
+        // of fading it in over 200 ms (which would leave a brief shadowless
+        // pop at the start of hidden motion).
+        g_hideShadowStartMs = nowMs - 200.0;
+        g_headShadowMixK = 256;
 #ifdef WAT_DIAG
         DIAG("hide_blur_ramp_begin,t=%.3f,trailR=%.3f,wall=%lld", nowMs, (double)trailR, WallMs());
 #endif
@@ -6039,6 +7259,23 @@ static void UpdateTrailBlur() {
     }
     // Never display the old opaque crisp replacement window.
     HideCrisp();
+
+    // Promote the newest presented window frame before the blur/head is built.
+    // When hideWhenFast is about to take over, force an immediate consume so
+    // the replacement can never show an outdated pre-blur screenshot.
+    if (g_activeHwnd && g_sprite && !g_realHidden && !g_fadingOut && !g_trailAging &&
+        !g_releaseDefocus && !g_restoreHoldActive && !g_crossActive) {
+        if (g_hideWanted) {
+            // Blur takeover: consume the newest available frame, then quiesce
+            // the WGC stream so no later frame is lost before the head is
+            // built and the real window hides in this render.
+            TryInstallLatestWgcFrame(g_activeHwnd, true, true);
+            WgcPumpStopAndWait(8.0);
+        } else {
+            WgcPumpEnsureTarget(g_activeHwnd, g_spriteW, g_spriteH);
+            TryInstallLatestWgcFrame(g_activeHwnd, true, false);
+        }
+    }
 
     LONGLONG now = Now();
     float targetR = 0.0f, mdx = 0.0f, mdy = 0.0f;
@@ -6467,11 +7704,17 @@ static DWORD WINAPI TrackThread(void* arg) {
                             BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
                             POINT dst = {destX, destY};
                             SIZE size = {g_headDibW, g_headDibH};
-#ifdef WAT_DIAG
                             double hT0 = QpcMs();
-#endif
                             BOOL ok = UpdateLayeredWindow(g_headHwnd, nullptr, &dst, &size, g_headHdc,
                                                           &src, 0, &bf, ULW_ALPHA);
+                            double ulwDoneMs = QpcMs();
+                            int ulwUs = (int)llround((ulwDoneMs - hT0) * 1000.0);
+                            if (ulwUs < 0) ulwUs = 0;
+                            int oldUs = g_headUlwDurUs.load(std::memory_order_relaxed);
+                            int newUs = oldUs <= 0 ? ulwUs : (oldUs * 3 + ulwUs + 2) / 4;
+                            g_headUlwDurUs.store(newUs, std::memory_order_relaxed);
+                            g_headUlwEndUs.store((long long)llround(ulwDoneMs * 1000.0),
+                                                 std::memory_order_release);
                             if (ok) {
                                 bool wasHeadShown = g_headShown && !needShow;
                                 if (needShow) {
@@ -6612,55 +7855,15 @@ static void PreparePendingBuffers(const RECT* wr) {
     if (EnsureCanvas(mon)) PrimeOverlayHidden();
 }
 
-// Capture and prepare the foreground window as soon as the left button goes
-// down in its title bar area. Apps with custom title bars enter the move loop
-// only after the cursor starts moving, so waiting for GUI_INMOVESIZE would put
-// the capture/setup cost on the first moving frame. Preparing while the button
-// is still held makes the first movement as smooth as the rest of the drag.
-static void UpdatePrecapture(LONGLONG now) {
-    bool leftDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-    if (!leftDown) {
-        if (g_preValid || g_preHwnd) {
-            bool hadSprite = g_preValid;
-            g_preValid = false;
-            g_preHwnd = nullptr;
-            g_preWr = {};
-            if (hadSprite && !g_activeSession) {
-                free(g_sprite);
-                g_sprite = nullptr;
-                free(g_spriteRowOpaque);
-                g_spriteRowOpaque = nullptr;
-                g_spriteW = g_spriteH = g_spriteOffX = g_spriteOffY = 0;
-                g_captureWrW = g_captureWrH = 0;
-                ReleaseCrisp();
-            }
-        }
-        if (WgcHasSession()) WgcStopSession();
-        return;
-    }
-    if (g_preValid) {
-        if (g_preHwnd && IsWindow(g_preHwnd)) {
-            RECT wr;
-            if (GetWindowRect(g_preHwnd, &wr) && EqualRect(&wr, &g_preWr)) {
-                g_preTime = now;
-                return;
-            }
-        }
-        g_preValid = false;
-        g_preHwnd = nullptr;
-    }
-
-    POINT cp;
-    if (!GetCursorPos(&cp)) return;
-    HWND fg = GetForegroundWindow();
-    if (!fg || !IsValidMoveWindow(fg) || IsZoomed(fg)) return;
+static bool IsTitleBarGrab(HWND hwnd, const POINT& cp, RECT* outWr) {
+    if (!hwnd || !IsValidMoveWindow(hwnd) || IsZoomed(hwnd)) return false;
     RECT wr;
-    if (!GetWindowRect(fg, &wr)) return;
-    if (!PtInRect(&wr, cp)) return;
+    if (!GetWindowRect(hwnd, &wr)) return false;
+    if (!PtInRect(&wr, cp)) return false;
     HWND hit = WindowFromPoint(cp);
-    if (!hit || GetAncestor(hit, GA_ROOT) != fg) return;
+    if (!hit || GetAncestor(hit, GA_ROOT) != hwnd) return false;
     UINT dpi = 96, dy = 96;
-    if (FAILED(GetDpiForMonitor(MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST),
+    if (FAILED(GetDpiForMonitor(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
                                 MDT_EFFECTIVE_DPI, &dpi, &dy)) || !dpi)
         dpi = 96;
     int band = MulDiv(48, (int)dpi, 96);
@@ -6669,28 +7872,279 @@ static void UpdatePrecapture(LONGLONG now) {
     int rx = cp.x - wr.left, ry = cp.y - wr.top;
     bool titleGrab = ry >= edge && ry <= band && rx >= edge && rx <= ww - edge &&
                      rx < ww - MulDiv(138, (int)dpi, 96);
-    // Only pre-capture titlebar moves. Border/corner grabs are window resizes,
-    // which must not create a trail, capture session, or sprite buffers.
-    if (!titleGrab) return;
+    if (!titleGrab) return false;
+    if (outWr) *outWr = wr;
+    return true;
+}
 
-    if (!CaptureWindow(fg)) return;
-    GetWindowRect(fg, &g_preWr);
-    g_preHwnd = fg;
+static void ClearPrecaptureSprite(bool keepWgcPump = false) {
+    g_preValid = false;
+    g_preHwnd = nullptr;
+    g_preWr = {};
+    g_preCaptureMs = 0;
+    g_hoverHwnd = nullptr;
+    g_hoverWr = {};
+    g_hoverSinceMs = 0;
+    g_hoverCursorX = 0;
+    g_hoverCursorY = 0;
+    if (!g_activeSession) {
+        if (g_sprite) {
+            free(g_sprite);
+            g_sprite = nullptr;
+        }
+        free(g_spriteRowOpaque);
+        g_spriteRowOpaque = nullptr;
+        g_spriteW = g_spriteH = g_spriteOffX = g_spriteOffY = 0;
+        g_captureWrW = g_captureWrH = 0;
+        g_spriteContentAlpha = false;
+        g_spriteHwnd = nullptr;
+        ReleaseCrisp();
+    }
+    if (!keepWgcPump) WgcPumpCancel();
+}
+
+// Capture and prepare the title bar target before motion begins. Apps with
+// custom title bars enter the move loop only after the cursor starts moving;
+// doing the ~35-40 ms capture/install on the first moving frame produced a
+// visible initial hitch and could BitBlt a moving/torn window. Hovering a
+// foreground title bar now pre-warms the same capture while the window is
+// stationary, and the button-down path remains as fallback for an immediate
+// click-drag.
+static void UpdatePrecapture(LONGLONG now) {
+    bool leftDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    POINT cp = {0, 0};
+    if (!GetCursorPos(&cp)) return;
+    HWND hit = WindowFromPoint(cp);
+    HWND cand = hit ? GetAncestor(hit, GA_ROOT) : nullptr;
+    RECT candWr = {};
+    bool titleGrab = cand && IsTitleBarGrab(cand, cp, &candWr);
+    // Pre-capture on hover only for the foreground window: inactive title bars
+    // can have a different hover/inactive look. Button-down always falls back
+    // to a live capture for activation-then-drag gestures.
+    if (!leftDown && titleGrab && GetForegroundWindow() != cand) titleGrab = false;
+
+    if (g_preValid) {
+        bool keep = false;
+        if (g_preHwnd && IsWindow(g_preHwnd)) {
+            RECT cur;
+            if (GetWindowRect(g_preHwnd, &cur) && EqualRect(&cur, &g_preWr)) {
+                if (g_preHwnd == cand && titleGrab) keep = true;
+            }
+        }
+        if (keep) {
+            // Pre-move sample timestamp stays at the current gesture time.
+            g_preTime = now;
+            // Keep a continuous WGC stream on the hovered window and promote
+            // every newly presented frame into the cached sprite, so the drag
+            // starts from the freshest window output rather than a stale
+            // screenshot (and transparent windows keep their real alpha).
+            if (g_sprite) WgcPumpEnsureTarget(g_preHwnd, g_spriteW, g_spriteH);
+            if (TryInstallLatestWgcFrame(g_preHwnd, true, false)) {
+                RECT curAfter;
+                if (GetWindowRect(g_preHwnd, &curAfter) && EqualRect(&curAfter, &g_preWr)) {
+                    g_preCaptureMs = QpcMs();
+                }
+            }
+            // Fallback refresh for windows WGC cannot capture (e.g. tool
+            // windows): only while no WGC frame has been usable for this hwnd.
+            if (!leftDown && g_preCaptureMs > 0 && QpcMs() - g_preCaptureMs > 500.0 &&
+                !(g_wgcLastGoodHwnd == g_preHwnd && WgcPumpActiveHwnd(g_preHwnd))) {
+                double refT = QpcMs();
+                RECT after;
+                if (CaptureWindow(g_preHwnd) && GetWindowRect(g_preHwnd, &after) &&
+                    EqualRect(&after, &g_preWr)) {
+                    g_preCaptureMs = QpcMs();
+                } else {
+                    // Do not retry immediately if the refresh failed or the
+                    // window moved mid-capture.
+                    g_preCaptureMs = refT;
+                }
+            }
+            return;
+        }
+        ClearPrecaptureSprite();
+    }
+    if (!titleGrab || !cand) {
+        g_hoverHwnd = nullptr;
+        g_hoverWr = {};
+        g_hoverSinceMs = 0;
+        WgcPumpCancel();
+        return;
+    }
+    if (!leftDown) {
+        if (g_preFailHwnd == cand && QpcMs() < g_preFailUntilMs) {
+            // The synchronous fallback capture failed, but the WGC pump may
+            // still deliver the real window frame (including per-pixel alpha).
+            // Promote it as soon as it is available instead of waiting for the
+            // fallback retry/backoff.
+            RECT curNow;
+            if (GetWindowRect(cand, &curNow) && EqualRect(&curNow, &candWr)) {
+                RECT candExt;
+                if (GetWindowExtBounds(cand, candWr, &candExt)) {
+                    int ew = candExt.right - candExt.left;
+                    int eh = candExt.bottom - candExt.top;
+                    if (ew >= 4 && eh >= 4 && (size_t)ew * (size_t)eh <= MAX_SPRITE_PIXELS) {
+                        WgcPumpEnsureTarget(cand, ew, eh);
+                    }
+                }
+                if (TryInstallLatestWgcFrame(cand, true, false)) {
+                    g_preWr = candWr;
+                    g_preHwnd = cand;
+                    g_preValid = true;
+                    PreparePendingBuffers(&g_preWr);
+                    g_preTime = now;
+                    g_preCaptureMs = QpcMs();
+                    g_preFailHwnd = nullptr;
+                    g_preFailUntilMs = 0;
+                    g_hoverHwnd = nullptr;
+                    g_hoverWr = {};
+                    g_hoverSinceMs = 0;
+                    return;
+                }
+            }
+            return;
+        }
+        // Require the pointer to rest on the title bar for a short dwell;
+        // reset the dwell whenever the cursor moves so sweeps across title
+        // bars do not trigger screen-capture work.
+        if (g_hoverHwnd != cand || !EqualRect(&g_hoverWr, &candWr)) {
+            g_hoverHwnd = cand;
+            g_hoverWr = candWr;
+            g_hoverSinceMs = now;
+            g_hoverCursorX = cp.x;
+            g_hoverCursorY = cp.y;
+            return;
+        }
+        if (abs((int)(cp.x - g_hoverCursorX)) > 2 ||
+            abs((int)(cp.y - g_hoverCursorY)) > 2) {
+            g_hoverSinceMs = now;
+            g_hoverCursorX = cp.x;
+            g_hoverCursorY = cp.y;
+            return;
+        }
+        if (now - g_hoverSinceMs < 24.0) return;
+    } else {
+        g_hoverHwnd = nullptr;
+        g_hoverWr = {};
+        g_hoverSinceMs = 0;
+    }
+
+    {
+        // Start the continuous WGC stream asynchronously now so it overlaps
+        // the synchronous fallback capture and is ready before the drag.
+        RECT candExt;
+        if (GetWindowExtBounds(cand, candWr, &candExt)) {
+            int ew = candExt.right - candExt.left, eh = candExt.bottom - candExt.top;
+            if (ew >= 4 && eh >= 4 && (size_t)ew * (size_t)eh <= MAX_SPRITE_PIXELS) {
+                WgcPumpEnsureTarget(cand, ew, eh);
+            }
+        }
+    }
+    if (!CaptureWindow(cand)) {
+        if (!leftDown) {
+            g_preFailHwnd = cand;
+            g_preFailUntilMs = QpcMs() + 750.0;
+            g_hoverHwnd = nullptr;
+            g_hoverWr = {};
+            g_hoverSinceMs = 0;
+        }
+        return;
+    }
+    RECT after;
+    if (!GetWindowRect(cand, &after) || !EqualRect(&after, &candWr)) {
+        // Window moved during capture (e.g., movement started before the
+        // capture finished). Reject the potentially torn/misaligned snapshot
+        // rather than flashing it as a duplicate at the start of the drag.
+        ClearPrecaptureSprite();
+        if (!leftDown) {
+            g_preFailHwnd = cand;
+            g_preFailUntilMs = QpcMs() + 250.0;
+        }
+        return;
+    }
+    g_preWr = candWr;
+    g_preHwnd = cand;
     g_preValid = true;
     PreparePendingBuffers(&g_preWr);
     g_preTime = Now();
+    g_preCaptureMs = QpcMs();
+    g_preFailHwnd = nullptr;
+    g_preFailUntilMs = 0;
+    g_hoverHwnd = nullptr;
+    g_hoverWr = {};
+    g_hoverSinceMs = 0;
     (void)now;
 }
 
 static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, LONGLONG startTime,
                             LONGLONG now) {
     RestoreRealWindowVisibility();
-    bool cached = g_pendingSpriteValid && g_sprite && g_activeHwnd == nullptr &&
-                  (startWr->right - startWr->left) == g_captureWrW &&
-                  (startWr->bottom - startWr->top) == g_captureWrH;
+    bool wgcInstalled = TryInstallLatestWgcFrame(hwnd, true, true);
+    bool cached = (wgcInstalled && g_sprite && g_activeHwnd == nullptr &&
+                   (startWr->right - startWr->left) == g_captureWrW &&
+                   (startWr->bottom - startWr->top) == g_captureWrH) ||
+                  (g_pendingSpriteValid && g_sprite && g_activeHwnd == nullptr &&
+                   (startWr->right - startWr->left) == g_captureWrW &&
+                   (startWr->bottom - startWr->top) == g_captureWrH);
     g_pendingSpriteValid = false;
     if (!cached && !CaptureWindow(hwnd)) return false;
     UpdateSpriteCache(hwnd);
+    // Keep a continuous WGC stream on the target while visible so any new
+    // window frame is promoted before the blur/head uses the sprite.
+    WgcPumpEnsureTarget(hwnd, g_spriteW, g_spriteH);
+    // Track fields must reflect the new target before any head publish/wait,
+    // because TrackThread positions the head from them.
+    g_trackHwnd = hwnd;
+    g_trackOffX = g_spriteOffX;
+    g_trackOffY = g_spriteOffY;
+    // A new drag must render normally even if a previous restore handoff or
+    // release cover is still active. Drop a handoff hold early only after
+    // restoring DWM transitions, and keep a repaint cover only for its
+    // original safe deadline; never lengthen or shorten its repaint guard.
+    bool oldRestoreSame = g_restoreHoldActive && g_restoreHoldHwnd == hwnd;
+    bool oldCoverSame = g_releaseCoverActive && g_releaseCoverHwnd == hwnd;
+    bool hadOldHead = g_restoreHoldActive || g_releaseCoverActive ||
+                      g_headWantVisible.load(std::memory_order_acquire) ||
+                      g_headShownAtomic.load(std::memory_order_acquire);
+    if (g_restoreHoldActive) ClearRestoreHoldFields();
+    if (oldRestoreSame) {
+        RestoreWindowTransitions(hwnd);
+        if (!RefreshReleaseCover(hwnd)) {
+            ClearReleaseCoverFields();
+            g_tailInHead = false;
+            g_tailTransferPending = false;
+            if (hadOldHead && !g_realHidden) {
+                SetHeadWantVisible(false);
+                WaitHeadReady(0, 0, 2.0);
+            }
+        }
+    } else if (oldCoverSame) {
+        double coverStart = g_releaseCoverUntilMs - RELEASE_COVER_HOLD_MS;
+        if (coverStart > 0.0 &&
+            QpcMs() - coverStart >= RELEASE_COVER_HOLD_MS + HoldSettleMs() &&
+            !WindowHasPendingPaint(hwnd)) {
+            ClearReleaseCoverFields();
+            g_tailInHead = false;
+            g_tailTransferPending = false;
+            if (hadOldHead && !g_realHidden) {
+                SetHeadWantVisible(false);
+                WaitHeadReady(0, 0, 2.0);
+            }
+        }
+        // Otherwise keep the existing cover/timer so ServiceReleaseCover
+        // retires it at its original hold+settle deadline.
+    } else {
+        ClearReleaseCoverFields();
+        g_tailInHead = false;
+        g_tailTransferPending = false;
+        if (hadOldHead && !g_realHidden) {
+            SetHeadWantVisible(false);
+            WaitHeadReady(0, 0, 2.0);
+        }
+    }
+    g_hoverHwnd = nullptr;
+    g_hoverWr = {};
+    g_hoverSinceMs = 0;
     g_overlayBehindHwnd = nullptr;
     g_activeSession = true;
     g_fadingOut = false;
@@ -6738,6 +8192,9 @@ static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, L
     g_headShadowMixK = 256;
     g_wasHiddenView = false;
     g_headSprite = nullptr;
+    g_tailInHead = false;
+    g_tailTransferPending = false;
+    g_lastTailN = 0;
     g_lastMove = now;
     g_lastFast = 0;
     g_hideSlowSince = 0;
@@ -6847,30 +8304,31 @@ static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, L
     g_trackPosX.store(cx, std::memory_order_relaxed);
     g_trackPosY.store(cy, std::memory_order_relaxed);
     g_sampleActive.store(true, std::memory_order_release);
-    if (WgcHasSession()) WgcSetContinuous(true);
     Wh_Log(L"Started window trail %dx%d on hwnd %p", g_spriteW, g_spriteH, hwnd);
     return true;
 }
 
 // ---- rendering ----
 
-static void ComposeAndPresent(const RECT& updateScreen, int curX, int curY, bool hideNow) {
-    if (!g_trail || !g_bits || !g_memDc) return;
+static bool ComposeAndPresent(const RECT& updateScreen, int curX, int curY, bool hideNow) {
+    if (!g_trail || !g_bits || !g_memDc) return false;
     RECT dirtyScreen = updateScreen;
     if (g_surfaceRecreated || g_ch == 0 || g_cw == 0) dirtyScreen = g_canvas;
     RECT d;
-    if (!IntersectRect(&d, &dirtyScreen, &g_canvas)) return;
-    if (IsEmpty(d)) return;
+    if (!IntersectRect(&d, &dirtyScreen, &g_canvas)) return false;
+    if (IsEmpty(d)) return false;
     RECT local = ScreenToLocal(d);
     if (local.left < 0) local.left = 0;
     if (local.top < 0) local.top = 0;
     if (local.right > g_cw) local.right = g_cw;
     if (local.bottom > g_ch) local.bottom = g_ch;
-    if (IsEmpty(local)) return;
+    if (IsEmpty(local)) return false;
 
     CopyTrailToBits(local);
-    if (Present(local, true)) g_surfaceRecreated = false;
+    bool ok = Present(local, true);
+    if (ok) g_surfaceRecreated = false;
     if (g_trailActive || hideNow) g_lastHideMode = hideNow;
+    return ok;
 }
 
 static void HideOverlay() {
@@ -6939,7 +8397,7 @@ static void BeginFadeOut(LONGLONG now) {
     g_trailAging = true;
     g_sampleActive.store(false, std::memory_order_release);
     HideCrisp();
-    WgcSetContinuous(false);
+    WgcPumpCancel();
     if (g_sessionWasTopmost && g_activeHwnd && IsWindow(g_activeHwnd)) {
         SetWindowPos(g_activeHwnd, HWND_TOPMOST, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
@@ -6973,10 +8431,28 @@ static void EndSession() {
         }
     }
     HideOverlay();
-    SetHeadWantVisible(false);
-    WaitHeadReady(0, 0, 4.0);
+    // If the session ends while the normal restore hold is still protecting
+    // the freshly shown real window (e.g. stop hidden then release before the
+    // adaptive handoff completes), convert the hold into a crisp repaint
+    // cover instead of dropping the mask here and exposing an unpainted frame.
+    if (g_restoreHoldActive && !g_realHidden && g_sprite &&
+        g_restoreHoldHwnd && g_restoreHoldHwnd == g_activeHwnd &&
+        IsWindow(g_restoreHoldHwnd)) {
+#ifdef WAT_DIAG
+        DIAG("restore_hold_to_cover,hwnd=%p,t=%.3f,wall=%lld", g_restoreHoldHwnd, QpcMs(), WallMs());
+#endif
+        RefreshReleaseCover(g_restoreHoldHwnd);
+    }
+    bool keepCover = g_releaseCoverActive && g_releaseCoverHwnd && IsWindow(g_releaseCoverHwnd);
+    if (!keepCover) {
+        SetHeadWantVisible(false);
+        WaitHeadReady(0, 0, 4.0);
+    }
+    g_tailInHead = false;
+    g_tailTransferPending = false;
+    g_lastTailN = 0;
     g_overlayBehindHwnd = nullptr;
-    g_restoreHoldActive = false;
+    ClearRestoreHoldFields();
     ReleaseCrisp();
     free(g_sprite);
     g_sprite = nullptr;
@@ -6984,6 +8460,8 @@ static void EndSession() {
     g_spriteRowOpaque = nullptr;
     g_spriteW = g_spriteH = g_spriteOffX = g_spriteOffY = 0;
     g_captureWrW = g_captureWrH = 0;
+    g_spriteContentAlpha = false;
+    g_spriteHwnd = nullptr;
     g_activeSession = false;
     g_fadingOut = false;
     g_trailAging = false;
@@ -6997,12 +8475,19 @@ static void EndSession() {
     g_lastRecordSampleTime = 0;
     g_haveCursorPos = false;
     g_lastCursorX = g_lastCursorY = 0;
+    RestoreWindowTransitions(g_activeHwnd);
     g_activeHwnd = nullptr;
     g_pendingHwnd = nullptr;
     g_pendingSpriteValid = false;
     g_preHwnd = nullptr;
     g_preValid = false;
     g_preWr = {};
+    g_preCaptureMs = 0;
+    g_hoverHwnd = nullptr;
+    g_hoverWr = {};
+    g_hoverSinceMs = 0;
+    g_hoverCursorX = 0;
+    g_hoverCursorY = 0;
     AcquireSRWLockExclusive(&g_histLock);
     g_histN = 0;
     ReleaseSRWLockExclusive(&g_histLock);
@@ -7011,6 +8496,13 @@ static void EndSession() {
     g_hideDefocusActive = false;
     g_hideDefocusCrisp = false;
     g_releaseDefocus = false;
+    if (!keepCover) {
+        g_releaseCoverActive = false;
+        g_releaseCoverHwnd = nullptr;
+        g_releaseCoverUntilMs = 0;
+        g_releaseCoverHardUntilMs = 0;
+        g_releaseCoverCleanSinceMs = 0;
+    }
     g_headBlendActive = false;
     g_headBlendR = 0;
     g_headBlendFromR = 0;
@@ -7022,6 +8514,9 @@ static void EndSession() {
     g_headShadowMixK = 256;
     g_wasHiddenView = false;
     g_headSprite = nullptr;
+    g_tailInHead = false;
+    g_tailTransferPending = false;
+    g_lastTailN = 0;
     g_hideSlowSince = 0;
     g_lastRestoreTime = 0;
     g_hideSuppressUntil = 0;
@@ -7072,11 +8567,9 @@ static void EndSession() {
     g_liveUnchangedBackoff = 1.0;
     g_wgcRestartBlockedUntilMs = 0.0;
     g_renderStartMs = 0;
-    g_restoreHoldActive = false;
-    g_restoreHoldUntilMs = 0;
+    ClearRestoreHoldFields();
     g_topmostTrail = false;
-    WgcSetContinuous(false);
-    WgcStopSession();
+    WgcPumpCancel();
     SetOverlayCaptureExcluded(false);
 }
 
@@ -7096,7 +8589,19 @@ static void HideTrail()
         }
     }
     HideOverlay();
-    SetHeadWantVisible(false);
+    bool keepCover = g_releaseCoverActive && g_releaseCoverHwnd && IsWindow(g_releaseCoverHwnd);
+    if (!keepCover) SetHeadWantVisible(false);
+    RestoreWindowTransitions(g_activeHwnd);
+    g_tailInHead = false;
+    g_tailTransferPending = false;
+    if (!keepCover) {
+        g_releaseCoverActive = false;
+        g_releaseCoverHwnd = nullptr;
+        g_releaseCoverUntilMs = 0;
+        g_releaseCoverHardUntilMs = 0;
+        g_releaseCoverCleanSinceMs = 0;
+    }
+    g_lastTailN = 0;
     g_liveRect = {};
     g_trailActive = false;
     g_trailAging = false;
@@ -7593,6 +9098,12 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
     bool headMode = !handoffMask && !applyFade && g_activeSession && g_sprite &&
                     (g_hideWanted || g_realHidden || g_releaseDefocus);
     if (g_stampN == 0 && !handoffMask && !headMode) {
+        if (g_tailInHead && g_tailTransferPending) {
+            SetHeadWantVisible(false);
+            g_tailInHead = false;
+            g_tailTransferPending = false;
+            WaitHeadReady(0, 0, 2.0);
+        }
 #ifdef WAT_DIAG
         DIAG("trail_frame_empty,t=%.3f,fade=%d,aging=%d,zero=%d,copies=%d", (double)now,
              g_fadingOut ? 1 : 0, g_trailAging ? 1 : 0, g_fadeZeroPresented ? 1 : 0, g_copyN);
@@ -7662,8 +9173,12 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
     // topmost replacement, so keep its real DWM shadow and skip the synthetic
     // one (no doubled shadow, no shadow swap when the overlay is demoted).
     bool drawHeadShadow = hiddenView && !g_releaseDefocus;
+    HeadTailStamp relTail[STAMP_MAX_COPIES + 2];
+    int relTailN = 0;
+    bool tailSuppressed = false;
     // Publish the replacement head bitmap to TrackThread's dedicated layered
-    // window. The trail overlay below no longer draws the head itself.
+    // window. In hidden/handoff mode the trail tail is composed into that same
+    // bitmap so it moves rigidly with the live window at TrackThread cadence.
     if (hiddenView) {
         if (!g_headWantVisible.load(std::memory_order_acquire)) {
             // The replacement window becomes visible on this frame. Start its
@@ -7703,14 +9218,80 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
                 hdy = g_crispBlurDirY;
             }
         }
-        PublishHeadContent(hsprite, hkind, hr, hdx, hdy, drawHeadShadow);
+        relTailN = MakeRelativeTailStamps(relTail, STAMP_MAX_COPIES + 2);
+        bool tailUsesBlur = relTailN > 0 && useBlurStamp && g_blurOut != nullptr;
+        const UINT32* tailSprite = tailUsesBlur ? g_blurOut : g_sprite;
+        bool pubOk = PublishHeadContentEx(hsprite, hkind, hr, hdx, hdy, drawHeadShadow,
+                                          relTail, relTailN, tailSprite, tailUsesBlur,
+                                          tailUsesBlur ? g_lastCrispBitmapMs : 0.0, true);
+        if (pubOk) {
+            RememberLastTail(relTail, relTailN, tailUsesBlur);
+            g_tailInHead = true;
+            g_tailTransferPending = false;
+            tailSuppressed = true;
+        } else {
+            // Automatic fallback to the legacy overlay tail if the padded head
+            // surface cannot be allocated.
+            g_tailInHead = false;
+            g_tailTransferPending = false;
+            PublishHeadContent(hsprite, hkind, hr, hdx, hdy, drawHeadShadow);
+        }
         SetHeadWantVisible(true);
     } else if (handoffMask) {
-        // Restore handoff mask: RestoreRealWindowVisibility published a crisp
-        // shadowless bitmap; keep the mask visible and following the window.
+        // Restore handoff mask: keep the shadowless crisp mask visible and
+        // following the window; carry the live trail tail in the same bitmap.
+        if (g_tailInHead) {
+            relTailN = MakeRelativeTailStamps(relTail, STAMP_MAX_COPIES + 2);
+            bool tailUsesBlur = relTailN > 0 && useBlurStamp && g_blurOut != nullptr;
+            const UINT32* tailSprite = tailUsesBlur ? g_blurOut : g_sprite;
+            bool pubOk = PublishHeadContentEx(g_sprite, 0, 0.0f, 0.0f, 0.0f, false,
+                                              relTail, relTailN, tailSprite, tailUsesBlur,
+                                              tailUsesBlur ? g_lastCrispBitmapMs : 0.0, false);
+            if (pubOk) {
+                RememberLastTail(relTail, relTailN, tailUsesBlur);
+                tailSuppressed = true;
+            } else {
+                g_tailInHead = false;
+                PublishHeadContent(g_sprite, 0, 0.0f, 0.0f, 0.0f, false);
+            }
+        }
         SetHeadWantVisible(true);
-    } else if (!g_restoreHoldActive) {
-        SetHeadWantVisible(false);
+    } else if (!g_restoreHoldActive && !g_releaseCoverActive) {
+        if (!(g_tailInHead && g_tailTransferPending)) SetHeadWantVisible(false);
+    }
+    bool transferPending = g_tailInHead && g_tailTransferPending && !hiddenView && !handoffMask;
+    if (tailSuppressed) {
+        // The head bitmap carries the whole tail while hidden/in handoff. Keep
+        // the trail overlay transparent, clearing any pre-hide overlay pixels
+        // once. Head-only frames are paced by the main loop's head-only path.
+        RECT oldLive = g_liveRect;
+        if (!IsEmpty(oldLive)) {
+            ZeroTrailRect(oldLive);
+            if (g_shown) {
+                RECT d;
+                if (IntersectRect(&d, &oldLive, &g_canvas) && !IsEmpty(d)) {
+                    RECT local = ScreenToLocal(d);
+                    if (local.left < 0) local.left = 0;
+                    if (local.top < 0) local.top = 0;
+                    if (local.right > g_cw) local.right = g_cw;
+                    if (local.bottom > g_ch) local.bottom = g_ch;
+                    if (!IsEmpty(local)) {
+                        CopyTrailToBits(local);
+                        Present(local, true);
+                    }
+                }
+            }
+        }
+        g_liveRect = {};
+        g_trailActive = true;
+        g_lastFrame = now;
+        if (g_trailActive || hiddenView) g_lastHideMode = hiddenView;
+        if (g_hideWanted && !applyFade && (g_shown || hiddenView) && !g_realHidden && g_activeHwnd &&
+            !g_inResize && !g_releaseDefocus && g_hideWhenFast.load(std::memory_order_relaxed) &&
+            (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
+            ApplyRealWindowHide(g_activeHwnd);
+        }
+        return true;
     }
     RECT need = curRect;
     if (g_stampN > 0) {
@@ -7740,22 +9321,10 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
         g_stampCoreRect = curRect;
     } else if (g_stampN > 0) {
         g_stampClipCore = true;
-        if (hiddenView) {
-            // Keep stamps out from under the opaque head body, but let them
-            // run beneath the rounded top/bottom corner rows: the head sprite
-            // is transparent in those small cutouts, so without them the
-            // underlying trail disappears there and leaves bright corner
-            // notches where a real rounded window would reveal the trail.
-            RECT core = headRect;
-            int rad = (int)lround(g_spriteCornerRadius);
-            if (rad > 1 && core.bottom - core.top > rad * 2) {
-                core.top += rad;
-                core.bottom -= rad;
-            }
-            g_stampCoreRect = core;
-        } else {
-            g_stampCoreRect = curRect;
-        }
+        // The overlay clip uses the full current window rect; DrawSpriteMinusCore
+        // skips only rows that are fully opaque in the captured sprite alpha and
+        // paints under transparent/rounded corner pixels.
+        g_stampCoreRect = curRect;
     } else {
         g_stampClipCore = false;
     }
@@ -7811,7 +9380,7 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
         g_lastFrame = now;
         if (g_trailActive || hiddenView) g_lastHideMode = hiddenView;
         if (g_hideWanted && !applyFade && g_shown && !g_realHidden && g_activeHwnd &&
-            !g_inResize && g_hideWhenFast.load(std::memory_order_relaxed) &&
+            !g_inResize && !g_releaseDefocus && g_hideWhenFast.load(std::memory_order_relaxed) &&
             (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
             ApplyRealWindowHide(g_activeHwnd);
         }
@@ -7821,6 +9390,7 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
     RECT update;
     UnionRect(&update, &oldLive, &newLive);
     UnionRect(&update, &update, &curRect);
+    bool presentedOk = false;
     if (restoreMask && deferPresent) {
         RECT dirtyScreen = update;
         if (g_surfaceRecreated || g_ch == 0 || g_cw == 0) dirtyScreen = g_canvas;
@@ -7839,15 +9409,24 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
         }
         if (g_trailActive || hiddenView) g_lastHideMode = hiddenView;
     } else {
-        ComposeAndPresent(update, g_curX, g_curY, hiddenView);
+        presentedOk = ComposeAndPresent(update, g_curX, g_curY, hiddenView);
     }
     g_liveRect = newLive;
     g_trailActive = true;
     g_lastFrame = now;
+    if (transferPending && presentedOk) {
+        // The overlay tail is now committed; retire the rigid head+tail mask.
+        // The real window is already visible underneath, so the swap only
+        // removes the duplicated topmost pixels.
+        SetHeadWantVisible(false);
+        g_tailInHead = false;
+        g_tailTransferPending = false;
+        WaitHeadReady(0, 0, 3.0);
+    }
     // Hide the real window only after the replacement head has been shown and
     // the trail submitted, so both layers switch in the same compositor frame.
     if (g_hideWanted && !applyFade && g_shown && !g_realHidden && g_activeHwnd &&
-        !g_inResize && g_hideWhenFast.load(std::memory_order_relaxed) &&
+        !g_inResize && !g_releaseDefocus && g_hideWhenFast.load(std::memory_order_relaxed) &&
         (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
         ApplyRealWindowHide(g_activeHwnd);
     }
@@ -7879,7 +9458,7 @@ static void HandleMoveLoop(HWND moveHwnd, LONGLONG now) {
             g_hideSuppressUntil = 0;
             g_lastCrossResizeMs = 0;
             g_blurUpdateTime = now;
-            if (WgcHasSession()) WgcSetContinuous(true);
+            if (g_sprite) WgcPumpEnsureTarget(moveHwnd, g_spriteW, g_spriteH);
         } else {
             EndSession();
         }
@@ -7894,6 +9473,13 @@ static void HandleMoveLoop(HWND moveHwnd, LONGLONG now) {
             if (sizeDiffersFromSprite) {
                 bool firstCross = !g_crossActive;
                 if (firstCross || ww != g_resizeObsW || wh != g_resizeObsH) {
+                    if (firstCross) {
+                        // Stop the WGC stream before the window crosses a DPI
+                        // boundary / resizes, and hold restart until settled so
+                        // capture never disturbs the transition.
+                        WgcPumpStopAndWait(20.0);
+                        g_wgcPumpHoldUntilMs = QpcMs() + 150.0;
+                    }
                     g_crossActive = true;
                     g_crossGuard.store(true, std::memory_order_relaxed);
                     g_resizeObsW = ww;
@@ -7946,6 +9532,19 @@ static void HandleMoveLoop(HWND moveHwnd, LONGLONG now) {
 
     if (g_pendingHwnd != moveHwnd) {
         int ww = wr.right - wr.left, wh = wr.bottom - wr.top;
+        if (g_preValid && g_preHwnd == moveHwnd && g_sprite) {
+            // Pick up any newer WGC frame that arrived between the last
+            // hover poll and this mouse-down/move before consuming the pre
+            // sprite, so the drag never starts from an outdated frame.
+            if (TryInstallLatestWgcFrame(moveHwnd, true, true)) {
+                RECT preNow;
+                if (GetWindowRect(moveHwnd, &preNow) && EqualRect(&preNow, &g_preWr)) {
+                    g_preCaptureMs = QpcMs();
+                }
+            }
+            ww = wr.right - wr.left;
+            wh = wr.bottom - wr.top;
+        }
         if (g_preValid && g_preHwnd == moveHwnd && g_sprite &&
             ww == g_captureWrW && wh == g_captureWrH) {
             g_pendingHwnd = moveHwnd;
@@ -7956,8 +9555,10 @@ static void HandleMoveLoop(HWND moveHwnd, LONGLONG now) {
             g_preHwnd = nullptr;
             return;
         }
-        g_preValid = false;
-        g_preHwnd = nullptr;
+        // Stale/mismatched pre-capture: release the sprite but keep a WGC
+        // pump that is already warming for this same move-loop target so the
+        // first real session/frame can still use its freshest frame.
+        ClearPrecaptureSprite(true);
         g_pendingHwnd = moveHwnd;
         g_pendingWr = wr;
         g_pendingTime = now;
@@ -7976,15 +9577,13 @@ static void HandleMoveLoop(HWND moveHwnd, LONGLONG now) {
     if (movedOrResized) {
         if (sizeChanged) {
             // Resize gesture started before any trail session: never start a
-            // move trail for it. Stop any WGC session opened by a titlebar
-            // pre-capture, and wait for the size to settle.
-            if (WgcHasSession()) WgcStopSession();
+            // move trail for it. Release any titlebar pre-capture sprite and
+            // WGC session, and wait for the size to settle.
+            ClearPrecaptureSprite();
             g_wgcRestartBlockedUntilMs = 0.0;
             g_pendingWr = wr;
             g_pendingTime = now;
             g_pendingSpriteValid = false;
-            g_preValid = false;
-            g_preHwnd = nullptr;
             return;
         }
         if (now - g_lastCaptureFail >= 100) {
@@ -8133,6 +9732,21 @@ static DWORD WINAPI RenderThread(void*) {
         PumpMessages();
         if (g_stop.load(std::memory_order_acquire)) break;
         ServiceRestoreHandoff();
+        ServiceReleaseCover();
+        // Keep the latest presented frame promoted whenever the dragged window
+        // is visible, including stationary pauses between wiggles, so the next
+        // motion/blur transition never starts from an outdated snapshot.
+        if (g_activeSession && g_activeHwnd && g_sprite && !g_realHidden && !g_fadingOut &&
+            !g_trailAging && !g_releaseDefocus && !g_restoreHoldActive && !g_inResize &&
+            !g_crossActive) {
+            if (g_hideWanted) {
+                TryInstallLatestWgcFrame(g_activeHwnd, true, true);
+                WgcPumpStopAndWait(8.0);
+            } else {
+                WgcPumpEnsureTarget(g_activeHwnd, g_spriteW, g_spriteH);
+                TryInstallLatestWgcFrame(g_activeHwnd, true, false);
+            }
+        }
 
         LONGLONG now = Now();
         bool leftDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
@@ -8154,6 +9768,26 @@ static DWORD WINAPI RenderThread(void*) {
         }
         if (inMove) {
             HandleMoveLoop(moveHwnd, now);
+            if (g_restoreHoldActive && g_activeSession && !g_realHidden &&
+                g_restoreHoldHwnd && g_restoreHoldHwnd == moveHwnd && g_sprite) {
+                RECT curHr;
+                if (GetWindowRect(moveHwnd, &curHr) &&
+                    (curHr.left != g_restoreHoldWr.left || curHr.top != g_restoreHoldWr.top ||
+                     curHr.right != g_restoreHoldWr.right || curHr.bottom != g_restoreHoldWr.bottom)) {
+                    // Motion resumed during the restore handoff hold: switch to
+                    // a fresh crisp cover and return to normal trail/hide
+                    // rendering immediately instead of letting the old
+                    // handoff mask suppress the first frames of the new motion.
+#ifdef WAT_DIAG
+                    DIAG("restore_hold_motion_resume,t=%.3f,old=%d,%d,%d,%d,new=%d,%d,%d,%d", QpcMs(),
+                         g_restoreHoldWr.left, g_restoreHoldWr.top, g_restoreHoldWr.right, g_restoreHoldWr.bottom,
+                         curHr.left, curHr.top, curHr.right, curHr.bottom);
+#endif
+                    ClearRestoreHoldFields();
+                    RestoreWindowTransitions(moveHwnd);
+                    RefreshReleaseCover(moveHwnd);
+                }
+            }
             {
                 // Hard restore only for conditions where the real window must
                 // come back immediately (session gone, DPI resize, invalid
@@ -8239,32 +9873,50 @@ static DWORD WINAPI RenderThread(void*) {
                     g_lastPresented = false;
                     g_framePaceWaitMs = 0;
                     double activeRenderStart = QpcMs();
+                    unsigned verBefore = g_headShareVer.load(std::memory_order_acquire);
                     g_renderStartMs = activeRenderStart;
                     RenderFrame(rn, false, false, blurPrepared);
                     if (!g_lastPresented) {
-                        // Head-only frame (hidden replacement with no trail
-                        // copies): the overlay was not presented, but the head
-                        // window update still commits a compositor frame. Pace
-                        // it like Present() so the loop waits for the next tick
-                        // instead of spinning and rebuilding the head every
-                        // few ms.
+                        // Head-only frame (hidden replacement with the trail
+                        // tail inside the head bitmap): wait briefly for
+                        // TrackThread's ULW and pace the next frame from its
+                        // actual completion time, mirroring Present() pacing.
                         double qnow = QpcMs();
-                        double workMs = qnow - activeRenderStart;
-                        if (workMs < 0.05) workMs = 0.05;
-                        if (workMs > 100.0) workMs = 100.0;
-                        g_renderStartMs = 0;
-                        if (g_paceFrameIdx == 0) {
-                            g_paceAnchor = qnow;
-                            g_paceFrameIdx = 1;
-                        } else {
-                            g_paceAnchor = qnow;
-                            g_paceFrameIdx++;
+                        double composeMs = qnow - activeRenderStart;
+                        if (composeMs < 0.05) composeMs = 0.05;
+                        if (composeMs > 100.0) composeMs = 100.0;
+                        unsigned wantVer = g_headShareVer.load(std::memory_order_acquire);
+                        bool newContent = wantVer != verBefore;
+                        if (newContent) {
+                            double wa0 = QpcMs();
+                            while (g_headAppliedVer.load(std::memory_order_acquire) < wantVer &&
+                                   QpcMs() - wa0 < 2.5) {
+                                Sleep(0);
+                            }
                         }
+                        double qend = QpcMs();
+                        double ulwDurMs = (double)g_headUlwDurUs.load(std::memory_order_relaxed) / 1000.0;
+                        if (ulwDurMs < 0.05) ulwDurMs = 0.05;
+                        if (ulwDurMs > 50.0) ulwDurMs = 50.0;
+                        bool applied = g_headAppliedVer.load(std::memory_order_acquire) >= wantVer;
+                        double anchor = qend + ulwDurMs;
+                        if (newContent && applied) {
+                            double endMs = (double)g_headUlwEndUs.load(std::memory_order_acquire) / 1000.0;
+                            if (endMs >= activeRenderStart - 1.0 && endMs <= qend + 2.0) anchor = endMs;
+                        }
+                        g_renderStartMs = 0;
+                        g_paceAnchor = anchor;
+                        if (g_paceFrameIdx == 0) g_paceFrameIdx = 1;
+                        else g_paceFrameIdx++;
                         double cap = g_tickPeriodMs * 0.8;
-                        double upd = workMs;
+                        double upd = ulwDurMs;
                         if (cap > 0.2 && upd > cap) upd = cap;
                         g_updateDurEstMs = g_updateDurEstMs <= 0 ? upd : (g_updateDurEstMs * 0.75 + upd * 0.25);
-                        g_paceWorkMs = g_paceWorkMs <= 0 ? workMs : (g_paceWorkMs * 0.75 + workMs * 0.25);
+                        g_renderComputeEma = g_renderComputeEma <= 0 ? composeMs
+                                                                     : (g_renderComputeEma * 0.75 + composeMs * 0.25);
+                        double totalWork = composeMs + ulwDurMs;
+                        if (totalWork > 100.0) totalWork = 100.0;
+                        g_paceWorkMs = g_paceWorkMs <= 0 ? totalWork : (g_paceWorkMs * 0.75 + totalWork * 0.25);
                         double T = g_tickPeriodMs;
                         if (T > 0.2) {
                             int req = (int)ceil((g_paceWorkMs + 0.7 + 0.08 * T) / T);
@@ -8447,6 +10099,7 @@ BOOL Wh_ModInit() {
         g_wgcInitState.store(3, std::memory_order_release);
         if (g_wgcInitEvent) SetEvent(g_wgcInitEvent);
     }
+    WgcPumpStartThread();
     DWORD tid = 0;
     HANDLE h = CreateThread(nullptr, 0, StartThread, nullptr, 0, &tid);
     if (h) {
@@ -8492,5 +10145,6 @@ void Wh_ModUninit() {
     }
     Wh_Log(L"Uninit");
 }
+
 
 
