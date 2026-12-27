@@ -367,6 +367,8 @@ bool HasVisibleItems(const std::wstring& dir) {
     bool found = false;
     do {
         found = wcscmp(fd.cFileName, L".") != 0 && wcscmp(fd.cFileName, L"..") != 0 &&
+                // Usually only the folder's icon, see ListFolder.
+                _wcsicmp(fd.cFileName, L"folder.ico") != 0 &&
                 !(fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM));
     } while (!found && FindNextFileW(h, &fd));
     FindClose(h);
@@ -1321,18 +1323,20 @@ bool InjectIntoFrame(FrameworkElement frame) {
         wuxc::Grid::SetColumnSpan(panel, wuxc::Grid::GetColumnSpan(repeater));
     }
 
-    rootGrid.Children().Append(panel);
-
     // Size of the tiles along the taskbar (width, or height if vertical).
     double contentLength = s.folders.size() * s.buttonSize + (s.folders.size() - 1) * kSpacing;
     double length = kPanelSideMargin * 2 + contentLength;
 
-    Injected inj;
+    // Recorded before anything is registered: if a call below throws,
+    // RemoveAllPanels can still undo what was done so far.
+    Injected& inj = g_injected.emplace_back();
     inj.frame = winrt::make_weak(frame);
     inj.rootGrid = winrt::make_weak(rootGrid);
     inj.repeater = winrt::make_weak(repeater);
     inj.panel = winrt::make_weak(panel);
     inj.gap = std::make_shared<GapState>();
+
+    rootGrid.Children().Append(panel);
 
     wuxm::TranslateTransform shift = nullptr;
     if (s.mode != kPosAfter && !repeater.RenderTransform()) {
@@ -1530,7 +1534,6 @@ bool InjectIntoFrame(FrameworkElement frame) {
 
     WatchDrags(inj, frame, panel);
 
-    g_injected.push_back(inj);
     Wh_Log(L"Injected %zu mini folders, mode %d, vertical %d", s.folders.size(), s.mode,
            vertical);
     return true;
@@ -2829,7 +2832,7 @@ class PopupDropTarget : public IDropTarget {
         m_inner = nullptr;
         m_data = nullptr;
         m_helper = nullptr;
-        m_dir.clear();
+        m_dir = std::wstring();  // also frees the buffer
         g_popup.springHit = kHitNone;
         KillTimer(g_popupWnd, kTimerDragSpring);
         SetHover(kHitNone);
