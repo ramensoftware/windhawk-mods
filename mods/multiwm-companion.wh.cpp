@@ -3684,7 +3684,7 @@ struct WaitingThread {
 static std::mutex g_waitingThreadsMutex;
 static std::unordered_map<DWORD, WaitingThread> g_waitingThreads;  // By thread id.
 // Threads inside FirstShowHook, which Windhawk doesn't know of, so the mod isn't
-// unloaded under them.
+// unloaded under them. They still are while the hooks after it run.
 static std::atomic<int> g_inFirstShowHook = 0;
 
 // `hwnd`, a window of thread `threadId`, waits no longer. Also drops windows that are
@@ -3706,20 +3706,20 @@ static bool IsWaitingForShow(HWND hwnd) {
 }
 
 static LRESULT CALLBACK FirstShowHook(int code, WPARAM wparam, LPARAM lparam) {
-  const auto& sent = *reinterpret_cast<const CWPSTRUCT*>(lparam);
-  if (code == HC_ACTION &&
-      (sent.message == WM_SHOWWINDOW || sent.message == WM_WINDOWPOSCHANGING || sent.message == WM_NCDESTROY)) {
-    ++g_inFirstShowHook;
+  ++g_inFirstShowHook;
+  if (code == HC_ACTION) {
+    const auto& sent = *reinterpret_cast<const CWPSTRUCT*>(lparam);
     const bool shown = sent.message == WM_SHOWWINDOW ? sent.wParam != 0
-                       : sent.message == WM_WINDOWPOSCHANGING &&
+                       : sent.message == WM_WINDOWPOSCHANGING && sent.lParam &&
                              (reinterpret_cast<const WINDOWPOS*>(sent.lParam)->flags & SWP_SHOWWINDOW);
     if ((shown || sent.message == WM_NCDESTROY) && IsWaitingForShow(sent.hwnd)) {
       if (shown) AttachWindowGuard(sent.hwnd);
       StopWaitingForShow(GetCurrentThreadId(), sent.hwnd);
     }
-    --g_inFirstShowHook;
   }
-  return CallNextHookEx(nullptr, code, wparam, lparam);
+  const LRESULT result = CallNextHookEx(nullptr, code, wparam, lparam);
+  --g_inFirstShowHook;
+  return result;
 }
 
 // Puts the guard on `hwnd`, a hidden window of any thread of this process, as it is
@@ -4059,7 +4059,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/companion/window_guard.h",
-//       "hash": "4d0d00f4a26d144667a6083ef11b2c4e86617893d024f6fab6ece8c7159d8763",
+//       "hash": "fa1a27ab4cc80934c38ed0b8f82ba02a2fc0b2c9e1cff6a6d57da65938467789",
 //       "bom": false
 //     },
 //     {
