@@ -2,12 +2,65 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-26T21:02:48.000Z</updated>
+    <updated>2026-12-27T10:01:54.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Modern Icon Picker (.dll.mun) 0.1.5]]></title>
+        <id>https://windhawk.net/mods/modern-icon-picker#ea7198755ad34bb3cd70e03874bdad55facf2ef0</id>
+        <link href="https://windhawk.net/mods/modern-icon-picker"/>
+        <updated>2026-12-27T10:01:54.000Z</updated>
+        <content type="html"><![CDATA[<h1>Modern Icon Picker (.dll.mun)</h1>
+<p>Replaces the classic Windows <strong>Change Icon</strong> dialog with a modern,
+resizable, dark-mode-aware icon picker that natively supports <code>.dll.mun</code> resource
+libraries located in <code>C:\Windows\SystemResources</code> as well as classic <code>System32</code>
+icon libraries.</p>
+<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/icon-picker.jpg" alt="Modern Icon Picker"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>Full <code>.dll.mun</code> support</strong> in both the library sidebar and the file picker
+(<code>.ico</code>, <code>.icl</code>, <code>.exe</code>, <code>.dll</code>, <code>.cpl</code>, <code>.dll.mun</code>, <code>.mun</code>).</li>
+<li><strong>Default location</strong>: <code>C:\Windows\SystemResources</code> with background scanning,
+icon counts, and Polish/English descriptions of system icon libraries, plus
+extra <code>System32</code> icon files not stored in <code>.mun</code> (<code>setupapi.dll</code>,
+<code>inetcpl.cpl</code>, <code>taskmgr.exe</code>, <code>pifmgr.dll</code>, <code>explorer.exe</code>, <code>mstsc.exe</code>,
+<code>main.cpl</code>, <code>mmsys.cpl</code>, and more).</li>
+<li><strong>Direct path input</strong>: paste any path (including quoted paths or environment
+variables like <code>%SystemRoot%</code>) and press <strong>Enter</strong>. Stub DLLs from <code>System32</code>
+(such as <code>ddores.dll</code>) are automatically redirected to their full <code>.dll.mun</code>
+counterpart when available.</li>
+<li><strong>Virtualized high-DPI icon grid</strong> (crisp 48 px preview with PNG 256×256
+support) and a one-click <strong>White/Dark grid background toggle</strong> so dark icons
+stay clearly visible.</li>
+<li><strong>Library search &amp; sorting</strong> by icon count or alphabetically (<code>A–Z</code>).</li>
+<li><strong>Light, Pure White, and Dark themes</strong> (or automatically follow Windows).</li>
+<li><strong>Automatic PL / EN interface</strong> matching the Windows UI language.</li>
+<li><strong>Keyboard navigation</strong>: arrows, Home/End, PageUp/PageDown, Enter (OK),
+Escape (Cancel).</li>
+<li><strong>Optional <code>.dll.mun</code> → <code>System32\*.dll</code> path mapping</strong> on save for legacy
+compatibility.</li>
+</ul>
+<h2>Scope</h2>
+<p>Injects into <code>explorer.exe</code> (file, shortcut, and folder properties) and
+<code>rundll32.exe</code> (Desktop Icon Settings and Control Panel applets).</p>
+<h2>Difference from Dialog Modernizer</h2>
+<p>Unlike <strong>Dialog Modernizer</strong> (a broad WinUI 3 suite that replaces many Windows
+dialogs), this mod is a standalone, lightweight native Win32 replacement
+dedicated solely to the <strong>Change Icon</strong> (<code>PickIconDlg</code>) dialog. Its focus is
+browsing and managing system icon libraries: a searchable/sortable sidebar of
+<code>C:\Windows\SystemResources\*.dll.mun</code> with icon counts and PL/EN descriptions,
+extra classic <code>System32</code> icon files not stored in <code>.mun</code>, automatic stub-DLL →
+<code>.dll.mun</code> redirection, optional <code>.dll.mun</code> → <code>System32\*.dll</code> save mapping,
+and a one-click white/dark grid background toggle.</p>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Magnifier Smooth Motion 1.0.0]]></title>
         <id>https://windhawk.net/mods/magnifier-smooth-motion#ac774754c1f6e8dca52b6b951dbd917632caaae6</id>
@@ -1467,56 +1520,6 @@ back.</li>
         <author>
             <name>akilluminati47</name>
             <uri>https://github.com/akilluminati47</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[SAP Logon Taskbar Badges 0.4.2]]></title>
-        <id>https://windhawk.net/mods/sap-logon-taskbar-badges#16bbe9ee9619bea901fcd766982a78ad05f59322</id>
-        <link href="https://windhawk.net/mods/sap-logon-taskbar-badges"/>
-        <updated>2026-12-23T20:00:48.000Z</updated>
-        <content type="html"><![CDATA[<h1>SAP Logon Taskbar Badges</h1>
-<p><img src="https://raw.githubusercontent.com/tborovsky/sap-logon-taskbar-badges/main/images/taskbar-badges.png" alt="SAP Logon Taskbar Badges"></p>
-<p>When several SAP systems are open, their SAP GUI windows share the same taskbar
-icon. This mod shows a compact badge with the system ID below the icon, for
-example <code>SID</code> or <code>SID.100</code>, optionally with the window count.</p>
-<h2>How it works</h2>
-<ul>
-<li>The badge is read from the SAP GUI window title, for example
-<code>SID(1)/100 SAP Easy Access</code> or <code>CE1 (1) 100 ABAP Editor</code>.</li>
-<li>A button gets a badge only if all of its windows are recognized. A single
-other window in the group, for example SAP Logon with its connection list,
-hides the badge for the whole button.</li>
-<li>A group with windows from several systems shows <code>SAP</code>. In client mode,
-several clients of one system show <code>SID.*</code>.</li>
-<li>The icon stays in its native position and the button and taskbar are never
-widened. Titles, thumbnails, grouping, mouse actions and accessibility names
-are left to Windows.</li>
-<li>Window titles are checked once per second.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li>Badge text: system ID only, or system ID and client, with an optional window
-count.</li>
-<li>Text, background and border colors (<code>#RRGGBB</code> or <code>#AARRGGBB</code>), font size,
-maximum width, border width, corner radius and offsets.</li>
-<li>Allowed process names, allowed system IDs and a custom title regex for
-non-standard window titles.</li>
-</ul>
-<h2>Requirements</h2>
-<ul>
-<li>Windows 11 x64, version 23H2 or newer.</li>
-<li>Icon-only taskbar buttons (always combine).</li>
-<li>Other mods that widen taskbar buttons may conflict.</li>
-<li>Not tested on ARM64.</li>
-<li>Windows 10 and replacement taskbars are not supported.</li>
-</ul>
-<h2>Credits</h2>
-<p>Based on <a href="https://windhawk.net/mods/taskbar-labels">Taskbar Labels for Windows 11</a>
-by m417z. Licensed under GPL-3.0.</p>
-]]></content>
-        <author>
-            <name>Tomson</name>
-            <uri>https://github.com/tborovsky</uri>
         </author>
     </entry>
 </feed>

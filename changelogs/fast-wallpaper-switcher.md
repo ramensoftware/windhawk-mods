@@ -1,3 +1,16 @@
+## 1.4.0 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/49f7934a0dd6cbca0d91ead980dd057d40e0b01f/mods/fast-wallpaper-switcher.wh.cpp))
+
+* Search wallhaven.cc from the picker: press `/`, type and press Enter. Esc brings back your previous list.
+* Press `L` to find Wallhaven pictures similar to the selected one.
+* Press `O` to change the Wallhaven sorting from the picker.
+* New color filter: press `K` in Images or Wallpaper Engine mode to show wallpapers of one color. There's also a setting to keep the color bar visible.
+* Wallpaper Engine wallpapers can now be sorted by name, date modified, date added, Workshop ID or randomly.
+* The picker now shows each Wallpaper Engine wallpaper's real name.
+* Wallpaper Engine search now matches tags as well as names.
+* See each wallpaper's type (Scene, Video, Web, Application) and filter by it with `Y`. A badge on the pictures can be turned on in the settings.
+* Fixed your own Wallpaper Engine creations without a preview not appearing.
+* Fixed Wallpaper Engine editor assets showing up as wallpapers.
+
 ## 1.3.5 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3af9f4b47ec4269ab3762f8f798315149f204b7a/mods/fast-wallpaper-switcher.wh.cpp))
 
 * Fixed the transition image sitting slightly higher than the final wallpaper, which made the real wallpaper appear a bit lower when the transition ended.

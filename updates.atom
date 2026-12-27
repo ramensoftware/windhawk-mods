@@ -2,12 +2,110 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-27T09:00:32.000Z</updated>
+    <updated>2026-12-27T10:02:05.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Fast Wallpaper Switcher 1.4.0]]></title>
+        <id>https://windhawk.net/mods/fast-wallpaper-switcher#49f7934a0dd6cbca0d91ead980dd057d40e0b01f</id>
+        <link href="https://windhawk.net/mods/fast-wallpaper-switcher"/>
+        <updated>2026-12-27T10:02:05.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Search wallhaven.cc from the picker: press <code>/</code>, type and press Enter. Esc brings back your previous list.</li>
+<li>Press <code>L</code> to find Wallhaven pictures similar to the selected one.</li>
+<li>Press <code>O</code> to change the Wallhaven sorting from the picker.</li>
+<li>New color filter: press <code>K</code> in Images or Wallpaper Engine mode to show wallpapers of one color. There's also a setting to keep the color bar visible.</li>
+<li>Wallpaper Engine wallpapers can now be sorted by name, date modified, date added, Workshop ID or randomly.</li>
+<li>The picker now shows each Wallpaper Engine wallpaper's real name.</li>
+<li>Wallpaper Engine search now matches tags as well as names.</li>
+<li>See each wallpaper's type (Scene, Video, Web, Application) and filter by it with <code>Y</code>. A badge on the pictures can be turned on in the settings.</li>
+<li>Fixed your own Wallpaper Engine creations without a preview not appearing.</li>
+<li>Fixed Wallpaper Engine editor assets showing up as wallpapers.</li>
+</ul>
+]]></content>
+        <author>
+            <name>sarthakaksh</name>
+            <uri>https://github.com/sarthakaksh</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Quick Link Menu 2.5.9]]></title>
+        <id>https://windhawk.net/mods/quick-link-menu#73db37932c0f86732b639fd43277db0348767bbd</id>
+        <link href="https://windhawk.net/mods/quick-link-menu"/>
+        <updated>2026-12-27T10:01:59.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Adds support for renaming individual menu items and assigning custom quick launch keys.</li>
+<li>Adds custom commands for applications, scripts, shortcuts, folders, documents, and web links, with optional arguments and working directories.</li>
+<li>Adds support for reordering commands, inserting separators, and moving items between submenus.</li>
+<li>Adds custom submenus with unlimited nesting.</li>
+<li>Adds customizable icons for built-in and custom commands, including automatic icon selection, File Explorer icons, system glyphs, image files, and separate light and dark theme variants.</li>
+<li>Adds the option to run supported commands as administrator by holding Shift. Enabled by default.</li>
+<li>Hides Terminal (Admin) by default, as Terminal can now be launched with elevated privileges using Shift.</li>
+<li>Updates several built-in command icons.</li>
+<li>Improves keyboard navigation and submenu interaction.</li>
+</ul>
+]]></content>
+        <author>
+            <name>CTravkin</name>
+            <uri>https://github.com/CTravkin</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Modern Icon Picker (.dll.mun) 0.1.5]]></title>
+        <id>https://windhawk.net/mods/modern-icon-picker#ea7198755ad34bb3cd70e03874bdad55facf2ef0</id>
+        <link href="https://windhawk.net/mods/modern-icon-picker"/>
+        <updated>2026-12-27T10:01:54.000Z</updated>
+        <content type="html"><![CDATA[<h1>Modern Icon Picker (.dll.mun)</h1>
+<p>Replaces the classic Windows <strong>Change Icon</strong> dialog with a modern,
+resizable, dark-mode-aware icon picker that natively supports <code>.dll.mun</code> resource
+libraries located in <code>C:\Windows\SystemResources</code> as well as classic <code>System32</code>
+icon libraries.</p>
+<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/icon-picker.jpg" alt="Modern Icon Picker"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>Full <code>.dll.mun</code> support</strong> in both the library sidebar and the file picker
+(<code>.ico</code>, <code>.icl</code>, <code>.exe</code>, <code>.dll</code>, <code>.cpl</code>, <code>.dll.mun</code>, <code>.mun</code>).</li>
+<li><strong>Default location</strong>: <code>C:\Windows\SystemResources</code> with background scanning,
+icon counts, and Polish/English descriptions of system icon libraries, plus
+extra <code>System32</code> icon files not stored in <code>.mun</code> (<code>setupapi.dll</code>,
+<code>inetcpl.cpl</code>, <code>taskmgr.exe</code>, <code>pifmgr.dll</code>, <code>explorer.exe</code>, <code>mstsc.exe</code>,
+<code>main.cpl</code>, <code>mmsys.cpl</code>, and more).</li>
+<li><strong>Direct path input</strong>: paste any path (including quoted paths or environment
+variables like <code>%SystemRoot%</code>) and press <strong>Enter</strong>. Stub DLLs from <code>System32</code>
+(such as <code>ddores.dll</code>) are automatically redirected to their full <code>.dll.mun</code>
+counterpart when available.</li>
+<li><strong>Virtualized high-DPI icon grid</strong> (crisp 48 px preview with PNG 256×256
+support) and a one-click <strong>White/Dark grid background toggle</strong> so dark icons
+stay clearly visible.</li>
+<li><strong>Library search &amp; sorting</strong> by icon count or alphabetically (<code>A–Z</code>).</li>
+<li><strong>Light, Pure White, and Dark themes</strong> (or automatically follow Windows).</li>
+<li><strong>Automatic PL / EN interface</strong> matching the Windows UI language.</li>
+<li><strong>Keyboard navigation</strong>: arrows, Home/End, PageUp/PageDown, Enter (OK),
+Escape (Cancel).</li>
+<li><strong>Optional <code>.dll.mun</code> → <code>System32\*.dll</code> path mapping</strong> on save for legacy
+compatibility.</li>
+</ul>
+<h2>Scope</h2>
+<p>Injects into <code>explorer.exe</code> (file, shortcut, and folder properties) and
+<code>rundll32.exe</code> (Desktop Icon Settings and Control Panel applets).</p>
+<h2>Difference from Dialog Modernizer</h2>
+<p>Unlike <strong>Dialog Modernizer</strong> (a broad WinUI 3 suite that replaces many Windows
+dialogs), this mod is a standalone, lightweight native Win32 replacement
+dedicated solely to the <strong>Change Icon</strong> (<code>PickIconDlg</code>) dialog. Its focus is
+browsing and managing system icon libraries: a searchable/sortable sidebar of
+<code>C:\Windows\SystemResources\*.dll.mun</code> with icon counts and PL/EN descriptions,
+extra classic <code>System32</code> icon files not stored in <code>.mun</code>, automatic stub-DLL →
+<code>.dll.mun</code> redirection, optional <code>.dll.mun</code> → <code>System32\*.dll</code> save mapping,
+and a one-click white/dark grid background toggle.</p>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Hide Taskbar Tooltips 1.5.0]]></title>
         <id>https://windhawk.net/mods/hide-taskbar-tooltips#055c90b6eabeb20791dcb8edb35aa6c13710a43b</id>
@@ -1140,57 +1238,6 @@ desktops.</li>
         <author>
             <name>Cukkoo</name>
             <uri>https://github.com/Cukkoo12</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Safe Audio & Headphone Volume Guard 1.7.0]]></title>
-        <id>https://windhawk.net/mods/audio-hardware-volume-preset#a349a2e96730a91a437830952eafa9419066f81d</id>
-        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
-        <updated>2026-12-26T18:01:21.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Redesigned the Mini-HUD notification pill with a prominent volume percentage badge, level bar, and scenario colors (Green on connect, Red on disconnect, Amber on safety limit/ceiling clamps, Blue on blocked output switches).</li>
-<li>Added a FIFO toast queue inside <code>HudWndProc</code> so rapid events (such as a disconnect followed by a fallback default switch) each display cleanly instead of overwriting one another, and scoped <code>Connected</code> vs <code>Output switched</code> / <code>Startup</code> labels to the trigger source.</li>
-<li>Added playback device disconnect notifications with active-only endpoint tracking so turning Bluetooth off only notifies for devices that were actually connected.</li>
-<li>Improved Mini-HUD placement across all 4 screen corners using <code>ABM_GETTASKBARPOS</code>, <code>ABM_GETSTATE</code> (<code>ABS_AUTOHIDE</code>), and <code>Shell_TrayWnd</code> so bottom pills clear docked, auto-hide, or styled taskbars without shifting layouts where the taskbar is docked elsewhere.</li>
-<li>Grouped Mini-HUD controls into the <strong>Mini-HUD Notification Pill</strong> section (<code>miniHud.enabled</code>, <code>miniHud.theme</code>, <code>miniHud.durationMs</code>, <code>miniHud.corner</code>) right above <strong>Custom Device Presets</strong> and added Dark/Light theme selection. (Note: grouping replaces the old top-level <code>showHudToast</code> / <code>hudDurationMs</code> / <code>hudCorner</code> keys, so previously customized Mini-HUD preferences reset to defaults once on update.)</li>
-<li>Updated <code>hud-preview.png</code> and README documentation to match the redesigned pill UI and grouped settings.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar System Info 1.9.2]]></title>
-        <id>https://windhawk.net/mods/taskbar-system-info#5907db408ba2859ed3089731e6002f227e9e1499</id>
-        <link href="https://windhawk.net/mods/taskbar-system-info"/>
-        <updated>2026-12-26T18:01:16.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix the widget and the move editor not appearing on recent updates of Windows 11 build 26300 (26H2).</li>
-<li>Fix saved widget positions being lost in portable Windhawk.</li>
-<li>Keep one decimal in fractional VRAM totals.</li>
-<li>Align one-row text with native taskbar labels and even out the RAM and VRAM label gaps.</li>
-<li>Log the real delay before the next placement attempt.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Yevhenii Starychenko</name>
-            <uri>https://github.com/starychenko</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Outlook Refined 0.13.1]]></title>
-        <id>https://windhawk.net/mods/outlook-refined#e860b4049de9dbdf2e7b131f9d695f8dfebf141f</id>
-        <link href="https://windhawk.net/mods/outlook-refined"/>
-        <updated>2026-12-26T17:04:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Sync with Office: with Skins for Office installed, the new Sync with Office button on the Skins tab gives Outlook and Word, Excel and PowerPoint one skin. A pick in any of them shows in the others.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Analytic Endeavors</name>
-            <uri>https://github.com/ae-reid-havens</uri>
         </author>
     </entry>
 </feed>

@@ -2673,39 +2673,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/383d47628769624abf1758674eee3d3bfb7389f4/mods/modern-copy-dialog.wh.cpp"
       }
     },
-    "modern-icon-picker": {
-      "details": {
-        "defaultSorting": 30,
-        "published": 1798258795153,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798258795153,
-        "users": 3
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Jäkubix",
-        "compilerOptions": "-lcomctl32 -lcomdlg32 -ldwmapi -luxtheme -lshlwapi -lgdi32 -luser32 -lversion",
-        "description": "Replaces the Change Icon dialog with a modern, resizable picker supporting .dll.mun files and browsing C:\\Windows\\SystemResources with descriptions and icon counts",
-        "github": "https://github.com/jakubix30",
-        "include": [
-          "explorer.exe",
-          "rundll32.exe"
-        ],
-        "license": "MIT",
-        "name": "Modern Icon Picker (.dll.mun)",
-        "version": "0.1.5"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9237",
-      "source": {
-        "sha256": "d3836e2c0951be004e7abba586bd7e319e1710c1f7b622696974f381601b00da",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7f5c94e64a7c23b423892e21f17f9e0cc9e179ca/mods/modern-icon-picker.wh.cpp"
-      }
-    },
     "monochrome-tray-icons": {
       "details": {
         "defaultSorting": 36,
