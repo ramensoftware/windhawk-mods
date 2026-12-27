@@ -1,18 +1,18 @@
 // ==WindhawkMod==
 // @id              vertical-taskbar-launcher-grid
-// @name            Vertical Taskbar Multi-Column App Grid & Compact Tray
-// @description     Multi-column grid for Start and pinned app launchers at the top of the vertical taskbar, 1-column clean stacked windows below, and compact tray icons
+// @name            Vertical Taskbar Multi-Column App Grid
+// @description     Multi-column grid for Start and pinned app launchers at the top of the vertical taskbar, with a 1-column stack of open windows below
 // @version         1.0.0
 // @author          Makstuff
 // @github          https://github.com/Makstuff
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lole32 -loleaut32 -lruntimeobject -lversion
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# Vertical Taskbar Multi-Column App Grid & Compact Tray
+# Vertical Taskbar Multi-Column App Grid
 
 Thanks to AI I finally put together my dream taskbar configuration. It has
 multiple columns for app buttons at the top, one window stack and a compressed
@@ -20,7 +20,20 @@ tray area. Code is a vibecoded mess of course, but at least everything looks
 perfect to me from the outside, drag and drop is fully working and it is
 customizable by a set of options.
 
-![Vertical Taskbar Multi-Column App Grid & Compact Tray](https://raw.githubusercontent.com/Makstuff/windhawk_vertical_taskbar/main/screenshot.png)
+![Vertical Taskbar Multi-Column App Grid](https://raw.githubusercontent.com/Makstuff/windhawk_vertical_taskbar/main/screenshot.png)
+
+## Highly Recommended Pairing
+
+* **[Taskbar tray icon spacing and
+  grid](https://windhawk.net/mods/taskbar-notification-icon-spacing)** —
+  **Highly recommended** to use alongside this mod for the compressed system
+  tray area shown in the screenshot (suggested setting: **5–6 icons per row**,
+  e.g. `Tray icon rows: 6`, `Tray icon width: 26`).
+* **[Disable grouping on the
+  taskbar](https://windhawk.net/mods/taskbar-grouping)** — Set to **Pinned items
+  remain in place** (`keepInPlace`), so pinned launcher icons stay in the
+  multi-column grid at the top while running windows appear in the 1-column
+  stack below.
 
 ## Features
 
@@ -35,25 +48,17 @@ customizable by a set of options.
    window icons and titles while cleanly hiding the side running/progress
    indicator bars (configurable). The vertical space saved by the multi-column
    launcher grid is reclaimed so more open windows fit before overflow triggers.
-3. **Compact System Tray Icons**: Packs vertical taskbar tray icons into 6
-   columns per row by default (configurable `1-10`) with reduced vertical row
-   spacing.
-
-## Recommended pairing
-
-* Works cleanly with **Disable grouping on the taskbar** (`taskbar-grouping`)
-  set to **Pinned items remain in place** (`keepInPlace`), so pinned launcher
-  icons remain in the multi-column grid while running windows appear in the
-  1-column stack below.
-* If you previously used **Taskbar tray icon spacing and grid**, disable it or
-  set **Customize tray icons** to `false` in this mod to avoid conflicts.
+3. **Full Drag-and-Drop & Hover Tooltips**: Supports 2D reordering of pinned
+   grid icons (with Start locked in the corner), 1-column reordering of running
+   windows, jump-list alignment, and per-cell hover tooltips.
 
 ## Notes
 
 * Designed for Windows 11 builds with the **native vertical taskbar** (e.g.
   26H2 / build 26300+). Horizontal taskbars are left untouched.
-* Disabling the mod restores all modified button panels, repeater margins, and
-  tray icon spacing/columns.
+* Incompatible with **Multirow taskbar for Windows 11** (`taskbar-multirow`),
+  since both mods rearrange the vertical taskbar layout.
+* Disabling the mod restores all modified button panels and repeater margins.
 */
 // ==/WindhawkModReadme==
 
@@ -102,21 +107,6 @@ customizable by a set of options.
   $description: >-
     Remove the small side running-state handle bars and app progress bars from
     taskbar buttons on the vertical taskbar.
-- customizeTrayIcons: true
-  $name: Customize tray icons
-  $description: >-
-    Arrange notification area (system tray) icons on the vertical taskbar into a
-    compact multi-column grid with reduced spacing.
-- trayIconsPerRow: 6
-  $name: Tray icons per row
-  $description: >-
-    Target number of tray icons per row on the vertical taskbar (1-10).
-    Default is 6.
-- trayRowHeight: 26
-  $name: Tray icon row height
-  $description: >-
-    Height in pixels of each tray icon row on the vertical taskbar (16-64).
-    Windows 11 default is 44. Default is 26.
 */
 // ==/WindhawkModSettings==
 
@@ -165,15 +155,11 @@ struct Settings {
     std::atomic<int> gridRightGap{6};
     std::atomic<bool> includeSystemButtonsInGrid{true};
     std::atomic<bool> hideWindowIndicators{true};
-    std::atomic<bool> customizeTrayIcons{true};
-    std::atomic<int> trayIconsPerRow{6};
-    std::atomic<int> trayRowHeight{26};
 };
 
 Settings g_settings;
 
 std::atomic<bool> g_taskbarViewDllLoaded{false};
-std::atomic<bool> g_systemTrayModuleHooked{false};
 std::atomic<bool> g_unloading{false};
 
 class ScopedFlag {
@@ -399,21 +385,11 @@ struct DragState {
     std::vector<DragItemInfo> byRepeaterIndex;
 };
 
-using FrameworkElementLoadedEventRevoker = winrt::impl::event_revoker<
-    IFrameworkElement,
-    &winrt::impl::abi<IFrameworkElement>::type::remove_Loaded>;
-
-[[clang::no_destroy]] std::unordered_map<void*, SavedGridItemState>
-    g_modifiedItems;
-[[clang::no_destroy]] std::unordered_map<void*, ClippedButtonIndicators>
-    g_buttonIndicators;
-[[clang::no_destroy]] std::unordered_map<void*, ArrangedItem> g_arrangedItems;
-[[clang::no_destroy]] std::unordered_map<void*, TaskbarState> g_taskbarStates;
-[[clang::no_destroy]] std::unordered_map<void*, RunningButtonState>
-    g_lastRunningStates;
-[[clang::no_destroy]] std::optional<
-    std::list<FrameworkElementLoadedEventRevoker>>
-    g_trayAutoRevokerList{std::in_place};
+std::unordered_map<void*, SavedGridItemState> g_modifiedItems;
+std::unordered_map<void*, ClippedButtonIndicators> g_buttonIndicators;
+std::unordered_map<void*, ArrangedItem> g_arrangedItems;
+std::unordered_map<void*, TaskbarState> g_taskbarStates;
+std::unordered_map<void*, RunningButtonState> g_lastRunningStates;
 
 thread_local bool g_inArrangeOverride = false;
 thread_local winrt::Windows::Foundation::Size g_layoutSize{};
@@ -667,46 +643,6 @@ FrameworkElement FindTaskbarFrameRepeater(
     return nullptr;
 }
 
-FrameworkElement FindSystemTrayFrame(FrameworkElement const& xamlRootContent) {
-    if (!xamlRootContent) {
-        return nullptr;
-    }
-
-    if (winrt::get_class_name(xamlRootContent) != L"Taskbar.TaskbarFrame") {
-        if (auto direct = FindChildByClassName(xamlRootContent,
-                                               L"SystemTray.SystemTrayFrame")) {
-            return direct;
-        }
-    }
-
-    auto repeater = FindTaskbarFrameRepeater(xamlRootContent);
-    if (!repeater) {
-        return nullptr;
-    }
-
-    FrameworkElement systemTrayFrame = nullptr;
-    EnumChildElements(repeater, [&systemTrayFrame](FrameworkElement const& it) {
-        if (winrt::get_class_name(it) != L"Taskbar.TaskbarExtensionElement") {
-            return false;
-        }
-
-        auto extensionElement = it.try_as<Controls::ContentControl>();
-        auto content =
-            extensionElement
-                ? extensionElement.Content().try_as<FrameworkElement>()
-                : nullptr;
-        if (!content ||
-            winrt::get_class_name(content) != L"SystemTray.SystemTrayFrame") {
-            return false;
-        }
-
-        systemTrayFrame = content;
-        return true;
-    });
-
-    return systemTrayFrame;
-}
-
 // Item classification.
 bool IsShownItem(
     winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater const& repeater,
@@ -819,24 +755,6 @@ FrameworkElement TaskListButtonElementFromImpl(void* pThis) {
         ->QueryInterface(winrt::guid_of<FrameworkElement>(),
                          winrt::put_abi(element));
     return element;
-}
-
-void* TaskListButtonImplFromElement(FrameworkElement const& button) {
-    if (!button || !IsTaskListButton(button)) {
-        return nullptr;
-    }
-
-    auto unk = button.try_as<winrt::Windows::Foundation::IUnknown>();
-    void* unkAbi = winrt::get_abi(unk);
-    if (!unkAbi) {
-        return nullptr;
-    }
-
-    void* candidate = static_cast<void**>(unkAbi) - 3;
-    if (TaskListButtonElementFromImpl(candidate) == button) {
-        return candidate;
-    }
-    return nullptr;
 }
 
 bool IsButtonRunning(FrameworkElement const& taskListButton) {
@@ -1121,8 +1039,6 @@ void SyncTaskListButtonIndicators(FrameworkElement const& button,
 
     if (knownImpl) {
         entry.implPtr = knownImpl;
-    } else if (!entry.implPtr) {
-        entry.implPtr = TaskListButtonImplFromElement(button);
     }
 
     if (entry.implPtr && TaskListButton_HideAllIndicators_Original &&
@@ -2112,9 +2028,9 @@ bool BuildLayoutPassPlan(FrameworkElement const& taskbarFrameRepeater,
                 contentControl
                     ? contentControl.Content().try_as<FrameworkElement>()
                     : nullptr;
-            std::wstring_view contentCls =
-                content ? std::wstring_view(winrt::get_class_name(content))
-                        : std::wstring_view{};
+            winrt::hstring contentClassName =
+                content ? winrt::get_class_name(content) : winrt::hstring{};
+            std::wstring_view contentCls = contentClassName;
             if (contentCls == L"SystemTray.SystemTrayFrame") {
                 systemTrayItem = child;
             } else if (includeSysButtons &&
@@ -3985,501 +3901,6 @@ GetOuterBounds_Hook(winrt::Windows::Foundation::Rect* result,
 }
 
 // ============================================================================
-// SystemTray.dll hooks (compact >= 5 tray icons per row on vertical taskbar)
-// ============================================================================
-
-bool IsVerticalSystemTray(FrameworkElement const& systemTrayFrameGrid) {
-    return IsCurrentVisualState(systemTrayFrameGrid, L"OrientationStates",
-                                L"VerticalOrientation");
-}
-
-void ApplyNotifyIconViewStyleVertical(
-    FrameworkElement const& notifyIconViewElement) {
-    bool compact = !g_unloading && g_settings.customizeTrayIcons.load();
-    int rowHeight = compact ? g_settings.trayRowHeight.load() : 40;
-
-    notifyIconViewElement.MinHeight(rowHeight);
-    if (compact) {
-        notifyIconViewElement.MinWidth(0);
-    } else {
-        notifyIconViewElement.as<DependencyObject>().ClearValue(
-            FrameworkElement::MinWidthProperty());
-    }
-
-    FrameworkElement child = notifyIconViewElement;
-    if ((child = FindChildByName(child, L"ContainerGrid")) &&
-        (child = FindChildByName(child, L"ContentPresenter")) &&
-        (child = FindChildByName(child, L"ContentGrid"))) {
-        EnumChildElements(child, [compact](FrameworkElement const& iconChild) {
-            auto className = winrt::get_class_name(iconChild);
-            if (className == L"SystemTray.TextIconContent" ||
-                className == L"SystemTray.ImageIconContent") {
-                if (auto containerGrid =
-                        FindChildByName(iconChild, L"ContainerGrid")
-                            .try_as<Controls::Grid>()) {
-                    if (compact) {
-                        containerGrid.Padding(Thickness{});
-                    } else {
-                        containerGrid.ClearValue(
-                            Controls::Grid::PaddingProperty());
-                    }
-                }
-            }
-            return false;
-        });
-    }
-}
-
-void ApplyNotifyIconsWrapGridStyle(Controls::WrapGrid const& wrapGrid) {
-    int itemHeight = (!g_unloading && g_settings.customizeTrayIcons.load())
-                         ? g_settings.trayRowHeight.load()
-                         : 44;
-    wrapGrid.ItemHeight(itemHeight);
-}
-
-void ApplyNotifyIconsWrapGridStyleOfIcon(
-    FrameworkElement const& notifyIconViewElement) {
-    auto contentPresenter =
-        Media::VisualTreeHelper::GetParent(notifyIconViewElement)
-            .try_as<FrameworkElement>();
-    if (!contentPresenter) {
-        return;
-    }
-
-    if (auto wrapGrid = Media::VisualTreeHelper::GetParent(contentPresenter)
-                            .try_as<Controls::WrapGrid>()) {
-        ApplyNotifyIconsWrapGridStyle(wrapGrid);
-    }
-}
-
-bool ApplyNotifyIconsWrapGridColumns(
-    Controls::ItemsControl const& notificationAreaIcons) {
-    auto wrapGrid =
-        notificationAreaIcons.ItemsPanelRoot().try_as<Controls::WrapGrid>();
-    auto systemTrayFrame = FindParentByClassName(notificationAreaIcons,
-                                                 L"SystemTray.SystemTrayFrame");
-    if (!wrapGrid || !systemTrayFrame) {
-        return false;
-    }
-
-    double frameWidth = systemTrayFrame.Width();
-    if (!(frameWidth > 0)) {
-        frameWidth = systemTrayFrame.ActualWidth();
-    }
-    if (!(frameWidth > 0)) {
-        return false;
-    }
-
-    bool compact = !g_unloading && g_settings.customizeTrayIcons.load();
-    int maxColumns =
-        compact ? std::clamp(g_settings.trayIconsPerRow.load(), 1,
-                             std::max(1, static_cast<int>(frameWidth / 20.0)))
-                : std::max(1, static_cast<int>(frameWidth / 48.0));
-
-    int itemCount = static_cast<int>(notificationAreaIcons.Items().Size());
-    int columns = std::clamp(itemCount, 1, maxColumns);
-
-    double scale = 1.0;
-    if (auto xamlRoot = wrapGrid.XamlRoot()) {
-        scale = xamlRoot.RasterizationScale();
-    }
-    if (!(scale > 0)) {
-        scale = 1.0;
-    }
-
-    double itemWidth =
-        std::max(1.0, std::floor(frameWidth / columns * scale) / scale);
-
-    wrapGrid.MaximumRowsOrColumns(columns);
-    wrapGrid.ItemWidth(itemWidth);
-    ApplyNotifyIconsWrapGridStyle(wrapGrid);
-
-    return true;
-}
-
-bool ApplyNotifyIconsWrapGridEdgePadding(
-    Controls::ItemsControl const& itemsControl,
-    unsigned int itemCount) {
-    auto wrapGrid = itemsControl.ItemsPanelRoot().try_as<Controls::WrapGrid>();
-    auto systemTrayFrame =
-        FindParentByClassName(itemsControl, L"SystemTray.SystemTrayFrame");
-    if (!wrapGrid || !systemTrayFrame) {
-        return false;
-    }
-
-    double frameWidth = systemTrayFrame.Width();
-    if (!(frameWidth > 0)) {
-        frameWidth = systemTrayFrame.ActualWidth();
-    }
-    double itemWidth = wrapGrid.ItemWidth();
-    int maximumColumns = wrapGrid.MaximumRowsOrColumns();
-    if (!(frameWidth > 0) || !(itemWidth > 0) || maximumColumns < 1) {
-        return false;
-    }
-
-    constexpr double kInset = 4.0;
-    unsigned int columns = static_cast<unsigned int>(maximumColumns);
-    unsigned int rows = (itemCount + columns - 1) / columns;
-    double leftover = std::max(frameWidth - itemWidth * columns, 0.0);
-
-    for (unsigned int i = 0; i < itemCount; i++) {
-        auto container = itemsControl.ContainerFromIndex(static_cast<int>(i));
-        if (!container) {
-            continue;
-        }
-
-        auto control = FindDescendant<Controls::Control>(container);
-        if (!control) {
-            continue;
-        }
-
-        unsigned int row = i / columns;
-        unsigned int column = i % columns;
-        unsigned int rowItemCount =
-            row == rows - 1 ? itemCount - row * columns : columns;
-
-        Thickness padding{};
-        if (column == 0) {
-            padding.Left = kInset;
-        }
-        if (column == rowItemCount - 1) {
-            double rowLeftover = rowItemCount == columns ? leftover : 0.0;
-            padding.Right = std::max(kInset - rowLeftover, 0.0);
-        }
-
-        control.Padding(padding);
-
-        auto contentGrid = FindDescendantByName(control, L"ContentGrid");
-        if (!contentGrid) {
-            continue;
-        }
-
-        if (FindDescendantByName(control, L"BackgroundBorder")) {
-            contentGrid.Margin(padding);
-        } else {
-            contentGrid.as<DependencyObject>().ClearValue(
-                FrameworkElement::MarginProperty());
-        }
-    }
-
-    return true;
-}
-
-bool ApplyNotifyIconsCompactLayoutPanel(
-    FrameworkElement const& systemTrayFrameGrid,
-    Controls::ItemsControl const& notificationAreaIcons) {
-    if (!IsCurrentVisualState(systemTrayFrameGrid, L"LayoutStates",
-                              L"VerticalCompactLayout")) {
-        return false;
-    }
-
-    auto resources = Application::Current().Resources();
-    auto compactPanel =
-        resources
-            .TryLookup(winrt::box_value(L"VerticalNotificationAreaIconsPanel"))
-            .try_as<Controls::ItemsPanelTemplate>();
-    auto detailedPanel =
-        resources
-            .TryLookup(winrt::box_value(L"DetailedNotificationAreaIconsPanel"))
-            .try_as<Controls::ItemsPanelTemplate>();
-    if (!compactPanel || !detailedPanel) {
-        return false;
-    }
-
-    bool useGrid = !g_unloading && g_settings.customizeTrayIcons.load() &&
-                   g_settings.trayIconsPerRow.load() > 1;
-    bool hasDetailedPanel = notificationAreaIcons.ItemsPanel() == detailedPanel;
-    if (useGrid == hasDetailedPanel) {
-        return false;
-    }
-
-    notificationAreaIcons.ItemsPanel(useGrid ? detailedPanel : compactPanel);
-    return true;
-}
-
-bool ApplyTrayStyle(XamlRoot const& xamlRoot) {
-    auto xamlRootContent = xamlRoot.Content().try_as<FrameworkElement>();
-    auto systemTrayFrame =
-        xamlRootContent ? FindSystemTrayFrame(xamlRootContent) : nullptr;
-    auto systemTrayFrameGrid =
-        systemTrayFrame
-            ? FindChildByName(systemTrayFrame, L"SystemTrayFrameGrid")
-            : nullptr;
-    if (!systemTrayFrameGrid || !IsVerticalSystemTray(systemTrayFrameGrid)) {
-        return false;
-    }
-
-    auto notificationAreaIcons =
-        FindChildByName(systemTrayFrameGrid, L"NotificationAreaIcons")
-            .try_as<Controls::ItemsControl>();
-    if (!notificationAreaIcons) {
-        return false;
-    }
-
-    if (ApplyNotifyIconsCompactLayoutPanel(systemTrayFrameGrid,
-                                           notificationAreaIcons)) {
-        notificationAreaIcons.UpdateLayout();
-    }
-
-    FrameworkElement itemsPanel = notificationAreaIcons.ItemsPanelRoot();
-    if (!itemsPanel) {
-        FrameworkElement child = notificationAreaIcons;
-        if ((child = FindChildByClassName(
-                 child, L"Windows.UI.Xaml.Controls.ItemsPresenter")) &&
-            (child = EnumChildElements(child, [](FrameworkElement const& c) {
-                 return !!c.try_as<Controls::Panel>();
-             }))) {
-            itemsPanel = child;
-        }
-    }
-
-    if (!itemsPanel) {
-        return false;
-    }
-
-    EnumChildElements(itemsPanel, [](FrameworkElement const& child) {
-        if (winrt::get_class_name(child) !=
-            L"Windows.UI.Xaml.Controls.ContentPresenter") {
-            return false;
-        }
-
-        if (auto notifyIconView = FindChildByName(child, L"NotifyItemIcon")) {
-            ApplyNotifyIconViewStyleVertical(notifyIconView);
-        }
-        return false;
-    });
-
-    if (auto wrapGrid = itemsPanel.try_as<Controls::WrapGrid>()) {
-        ApplyNotifyIconsWrapGridStyle(wrapGrid);
-        if (ApplyNotifyIconsWrapGridColumns(notificationAreaIcons)) {
-            ApplyNotifyIconsWrapGridEdgePadding(
-                notificationAreaIcons, notificationAreaIcons.Items().Size());
-        }
-    }
-
-    return true;
-}
-
-using IconView_IconView_t = void*(WINAPI*)(void* pThis);
-IconView_IconView_t IconView_IconView_Original = nullptr;
-
-void* WINAPI IconView_IconView_Hook(void* pThis) {
-    void* ret = IconView_IconView_Original(pThis);
-
-    if (g_unloading || !g_settings.customizeTrayIcons.load()) {
-        return ret;
-    }
-
-    try {
-        FrameworkElement iconView = nullptr;
-        static_cast<IUnknown**>(pThis)[1]->QueryInterface(
-            winrt::guid_of<FrameworkElement>(), winrt::put_abi(iconView));
-        if (!iconView) {
-            return ret;
-        }
-
-        g_trayAutoRevokerList->emplace_back();
-        auto it = g_trayAutoRevokerList->end();
-        --it;
-
-        *it = iconView.Loaded(
-            winrt::auto_revoke_t{},
-            [it](winrt::Windows::Foundation::IInspectable const& sender,
-                 RoutedEventArgs const&) {
-                g_trayAutoRevokerList->erase(it);
-
-                if (g_unloading || !g_settings.customizeTrayIcons.load()) {
-                    return;
-                }
-
-                try {
-                    auto view = sender.try_as<FrameworkElement>();
-                    if (!view ||
-                        winrt::get_class_name(view) !=
-                            L"SystemTray.NotifyIconView" ||
-                        IsChildOfElementByClassName(
-                            view, L"SystemTray.NotificationAreaOverflow")) {
-                        return;
-                    }
-
-                    auto systemTrayFrameGrid =
-                        FindParentByName(view, L"SystemTrayFrameGrid");
-                    if (!systemTrayFrameGrid ||
-                        !IsVerticalSystemTray(systemTrayFrameGrid)) {
-                        return;
-                    }
-
-                    ApplyNotifyIconViewStyleVertical(view);
-                    ApplyNotifyIconsWrapGridStyleOfIcon(view);
-                } catch (...) {
-                }
-            });
-    } catch (...) {
-    }
-
-    return ret;
-}
-
-constexpr int kSystemTrayLayoutModeVerticalCompact = 1;
-
-using NotifyIconView_ApplyLayoutMode_t = void(WINAPI*)(void* pThis,
-                                                       int layoutMode);
-NotifyIconView_ApplyLayoutMode_t NotifyIconView_ApplyLayoutMode_Original =
-    nullptr;
-
-void WINAPI NotifyIconView_ApplyLayoutMode_Hook(void* pThis, int layoutMode) {
-    NotifyIconView_ApplyLayoutMode_Original(pThis, layoutMode);
-
-    if (g_unloading || !g_settings.customizeTrayIcons.load() ||
-        layoutMode != kSystemTrayLayoutModeVerticalCompact) {
-        return;
-    }
-
-    try {
-        FrameworkElement notifyIconView = nullptr;
-        static_cast<IUnknown**>(pThis)[1]->QueryInterface(
-            winrt::guid_of<FrameworkElement>(), winrt::put_abi(notifyIconView));
-        if (!notifyIconView ||
-            IsChildOfElementByClassName(
-                notifyIconView, L"SystemTray.NotificationAreaOverflow")) {
-            return;
-        }
-
-        ApplyNotifyIconViewStyleVertical(notifyIconView);
-
-        if (g_settings.trayIconsPerRow.load() <= 1) {
-            return;
-        }
-
-        auto notificationAreaIcons =
-            FindParentByName(notifyIconView, L"NotificationAreaIcons")
-                .try_as<Controls::ItemsControl>();
-        if (!notificationAreaIcons ||
-            notificationAreaIcons.ItemsPanelRoot()
-                .try_as<Controls::WrapGrid>()) {
-            return;
-        }
-
-        notificationAreaIcons.Dispatcher().TryRunAsync(
-            winrt::Windows::UI::Core::CoreDispatcherPriority::Normal,
-            [iconsWeak = winrt::make_weak(notificationAreaIcons)]() {
-                auto icons = iconsWeak.get();
-                if (!icons || g_unloading ||
-                    !g_settings.customizeTrayIcons.load()) {
-                    return;
-                }
-
-                try {
-                    if (auto xamlRoot = icons.XamlRoot()) {
-                        ApplyTrayStyle(xamlRoot);
-                    }
-                } catch (...) {
-                }
-            });
-    } catch (...) {
-    }
-}
-
-using SystemTrayFrame_UpdateNotificationAreaIconsLayout_t =
-    void(WINAPI*)(void* pThis);
-SystemTrayFrame_UpdateNotificationAreaIconsLayout_t
-    SystemTrayFrame_UpdateNotificationAreaIconsLayout_Original = nullptr;
-
-void WINAPI
-SystemTrayFrame_UpdateNotificationAreaIconsLayout_Hook(void* pThis) {
-    Controls::ItemsControl notificationAreaIcons = nullptr;
-
-    if (!g_unloading && g_settings.customizeTrayIcons.load()) {
-        try {
-            FrameworkElement systemTrayFrame = nullptr;
-            static_cast<IUnknown**>(pThis)[1]->QueryInterface(
-                winrt::guid_of<FrameworkElement>(),
-                winrt::put_abi(systemTrayFrame));
-            auto systemTrayFrameGrid =
-                systemTrayFrame
-                    ? FindChildByName(systemTrayFrame, L"SystemTrayFrameGrid")
-                    : nullptr;
-            if (systemTrayFrameGrid &&
-                IsVerticalSystemTray(systemTrayFrameGrid)) {
-                notificationAreaIcons =
-                    FindChildByName(systemTrayFrameGrid,
-                                    L"NotificationAreaIcons")
-                        .try_as<Controls::ItemsControl>();
-                if (notificationAreaIcons) {
-                    ApplyNotifyIconsCompactLayoutPanel(systemTrayFrameGrid,
-                                                       notificationAreaIcons);
-                }
-            }
-        } catch (...) {
-        }
-    }
-
-    SystemTrayFrame_UpdateNotificationAreaIconsLayout_Original(pThis);
-
-    if (g_unloading || !g_settings.customizeTrayIcons.load() ||
-        !notificationAreaIcons) {
-        return;
-    }
-
-    try {
-        ApplyNotifyIconsWrapGridColumns(notificationAreaIcons);
-    } catch (...) {
-    }
-}
-
-using SystemTrayFrame_ApplyPositionAwareHorizontalPadding_t =
-    void(WINAPI*)(void* itemsControl, unsigned int itemCount);
-SystemTrayFrame_ApplyPositionAwareHorizontalPadding_t
-    SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Original = nullptr;
-
-void WINAPI SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Hook(
-    void* itemsControl,
-    unsigned int itemCount) {
-    if (!g_unloading && g_settings.customizeTrayIcons.load()) {
-        try {
-            Controls::ItemsControl itemsControlObject = nullptr;
-            winrt::copy_from_abi(itemsControlObject,
-                                 *static_cast<void**>(itemsControl));
-            if (itemsControlObject &&
-                itemsControlObject.Name() == L"NotificationAreaIcons" &&
-                ApplyNotifyIconsWrapGridEdgePadding(itemsControlObject,
-                                                    itemCount)) {
-                return;
-            }
-        } catch (...) {
-        }
-    }
-
-    SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Original(itemsControl,
-                                                                 itemCount);
-}
-
-using SystemTrayFrame_ResetIconViewLocalPadding_t =
-    void(WINAPI*)(void* itemsControl);
-SystemTrayFrame_ResetIconViewLocalPadding_t
-    SystemTrayFrame_ResetIconViewLocalPadding_Original = nullptr;
-
-void WINAPI SystemTrayFrame_ResetIconViewLocalPadding_Hook(void* itemsControl) {
-    if (!g_unloading && g_settings.customizeTrayIcons.load() &&
-        g_settings.trayIconsPerRow.load() > 1) {
-        try {
-            Controls::ItemsControl itemsControlObject = nullptr;
-            winrt::copy_from_abi(itemsControlObject,
-                                 *static_cast<void**>(itemsControl));
-            if (itemsControlObject &&
-                itemsControlObject.Name() == L"NotificationAreaIcons" &&
-                ApplyNotifyIconsWrapGridEdgePadding(
-                    itemsControlObject, itemsControlObject.Items().Size())) {
-                return;
-            }
-        } catch (...) {
-        }
-    }
-
-    SystemTrayFrame_ResetIconViewLocalPadding_Original(itemsControl);
-}
-
-// ============================================================================
 // taskbar.dll hooks (XamlRoot lookup & jump-list positioning)
 // ============================================================================
 
@@ -4505,15 +3926,37 @@ XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
     }
 
     size_t taskbarElementIUnknownOffset = 0x10;
+#if defined(_M_X64)
     {
         // 48:83EC 28 | sub rsp,28
         // 48:83C1 xx | add rcx,xx
-        const BYTE* b = static_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
+        const BYTE* b =
+            static_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
         if (b && b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
             b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
             taskbarElementIUnknownOffset = b[7];
+        } else {
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
         }
     }
+#elif defined(_M_ARM64)
+    {
+        // 7f2303d5 pacibsp
+        // fd7bbfa9 stp     fp, lr, [sp, #-0x10]!
+        // fd030091 mov     fp, sp
+        // 080c41f8 ldr     x8, [x0, #0x10]!
+        const DWORD* p =
+            static_cast<const DWORD*>(TaskbarHost_FrameHeight_Original);
+        if (p && p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+            p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+            taskbarElementIUnknownOffset = (p[3] >> 12) & 0xFF;
+        } else {
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+        }
+    }
+#else
+#error "Unsupported architecture"
+#endif
 
     auto* taskbarElementIUnknown = *reinterpret_cast<IUnknown**>(
         static_cast<BYTE*>(taskbarHostSharedPtr[0]) +
@@ -4728,13 +4171,6 @@ void LoadSettings() {
         Wh_GetIntSetting(L"includeSystemButtonsInGrid") != 0;
     g_settings.hideWindowIndicators =
         Wh_GetIntSetting(L"hideWindowIndicators") != 0;
-
-    g_settings.customizeTrayIcons =
-        Wh_GetIntSetting(L"customizeTrayIcons") != 0;
-    g_settings.trayIconsPerRow =
-        std::clamp(Wh_GetIntSetting(L"trayIconsPerRow"), 1, 10);
-    g_settings.trayRowHeight =
-        std::clamp(Wh_GetIntSetting(L"trayRowHeight"), 16, 64);
 }
 
 void TouchExplorerAdvancedSetting() {
@@ -4765,7 +4201,6 @@ void ApplySettings() {
         hTaskbarWnd,
         [](void* pParam) {
             auto& out = *static_cast<ApplyParam*>(pParam);
-            g_trayAutoRevokerList->clear();
 
             EnumThreadWindows(
                 GetCurrentThreadId(),
@@ -4830,8 +4265,6 @@ void ApplySettings() {
                             repeater.InvalidateMeasure();
                             repeater.InvalidateArrange();
                         }
-
-                        ApplyTrayStyle(xamlRoot);
                     } catch (...) {
                         HRESULT hr = winrt::to_hresult();
                         Wh_Log(L"ApplySettings error %08X",
@@ -5120,76 +4553,6 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
     return true;
 }
 
-bool HookSystemTraySymbols(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK systemTrayDllHooks[] = {
-        {
-            {LR"(public: __cdecl winrt::SystemTray::implementation::IconView::IconView(void))"},
-            &IconView_IconView_Original,
-            IconView_IconView_Hook,
-            true,
-        },
-        {
-            {LR"(private: void __cdecl winrt::SystemTray::implementation::NotifyIconView::ApplyLayoutMode(enum winrt::SystemTray::SystemTrayLayoutMode))"},
-            &NotifyIconView_ApplyLayoutMode_Original,
-            NotifyIconView_ApplyLayoutMode_Hook,
-            true,
-        },
-        {
-            {LR"(private: void __cdecl winrt::SystemTray::implementation::SystemTrayFrame::UpdateNotificationAreaIconsLayout(void))"},
-            &SystemTrayFrame_UpdateNotificationAreaIconsLayout_Original,
-            SystemTrayFrame_UpdateNotificationAreaIconsLayout_Hook,
-            true,
-        },
-        {
-            {LR"(private: static void __cdecl winrt::SystemTray::implementation::SystemTrayFrame::ApplyPositionAwareHorizontalPadding(struct winrt::Windows::UI::Xaml::Controls::ItemsControl const &,unsigned int))"},
-            &SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Original,
-            SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Hook,
-            true,
-        },
-        {
-            {LR"(private: static void __cdecl winrt::SystemTray::implementation::SystemTrayFrame::ResetIconViewLocalPadding(struct winrt::Windows::UI::Xaml::Controls::ItemsControl const &))"},
-            &SystemTrayFrame_ResetIconViewLocalPadding_Original,
-            SystemTrayFrame_ResetIconViewLocalPadding_Hook,
-            true,
-        },
-    };
-
-    if (!WindhawkUtils::HookSymbols(module, systemTrayDllHooks,
-                                    ARRAYSIZE(systemTrayDllHooks))) {
-        Wh_Log(L"HookSystemTraySymbols failed");
-        return false;
-    }
-
-    return true;
-}
-
-VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule, UINT* puPtrLen) {
-    void* pFixedFileInfo = nullptr;
-    UINT uPtrLen = 0;
-
-    HRSRC hResource =
-        FindResource(hModule, MAKEINTRESOURCE(VS_VERSION_INFO), RT_VERSION);
-    if (hResource) {
-        HGLOBAL hGlobal = LoadResource(hModule, hResource);
-        if (hGlobal) {
-            void* pData = LockResource(hGlobal);
-            if (pData) {
-                if (!VerQueryValue(pData, L"\\", &pFixedFileInfo, &uPtrLen) ||
-                    uPtrLen == 0) {
-                    pFixedFileInfo = nullptr;
-                    uPtrLen = 0;
-                }
-            }
-        }
-    }
-
-    if (puPtrLen) {
-        *puPtrLen = uPtrLen;
-    }
-
-    return static_cast<VS_FIXEDFILEINFO*>(pFixedFileInfo);
-}
-
 HMODULE GetTaskbarViewModuleHandle() {
     HMODULE module = GetModuleHandle(L"Taskbar.View.dll");
     if (!module) {
@@ -5198,45 +4561,12 @@ HMODULE GetTaskbarViewModuleHandle() {
     return module;
 }
 
-HMODULE GetSystemTrayModuleHandle() {
-    HMODULE module = GetModuleHandle(L"SystemTray.dll");
-    if (!module) {
-        module = GetModuleHandle(L"Taskbar.View.dll");
-        if (module) {
-            // Starting with Taskbar.View.dll 2604.8002.200.6000, SystemTray
-            // types moved out into SystemTray.dll.
-            VS_FIXEDFILEINFO* info = GetModuleVersionInfo(module, nullptr);
-            WORD major = info ? HIWORD(info->dwFileVersionMS) : 0;
-            if (!major || major >= 2604) {
-                module = nullptr;
-            }
-        }
-    }
-    if (!module) {
-        module = GetModuleHandle(L"ExplorerExtensions.dll");
-    }
-    return module;
-}
-
 void TryHookLoadedModules(HMODULE module) {
-    bool applied = false;
-
     if (!g_taskbarViewDllLoaded && GetTaskbarViewModuleHandle() == module &&
         !g_taskbarViewDllLoaded.exchange(true)) {
         if (HookTaskbarViewDllSymbols(module)) {
-            applied = true;
+            Wh_ApplyHookOperations();
         }
-    }
-
-    if (!g_systemTrayModuleHooked && GetSystemTrayModuleHandle() == module &&
-        !g_systemTrayModuleHooked.exchange(true)) {
-        if (HookSystemTraySymbols(module)) {
-            applied = true;
-        }
-    }
-
-    if (applied) {
-        Wh_ApplyHookOperations();
     }
 }
 
@@ -5267,14 +4597,7 @@ BOOL Wh_ModInit() {
         if (!HookTaskbarViewDllSymbols(taskbarViewModule)) {
             return FALSE;
         }
-    }
-
-    if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
-        g_systemTrayModuleHooked = true;
-        HookSystemTraySymbols(systemTrayModule);
-    }
-
-    if (!g_taskbarViewDllLoaded || !g_systemTrayModuleHooked) {
+    } else {
         HMODULE kernelBase = GetModuleHandle(L"kernelbase.dll");
         auto pLoadLibraryExW =
             kernelBase ? reinterpret_cast<LoadLibraryExW_t>(
@@ -5295,11 +4618,6 @@ void Wh_ModAfterInit() {
 
     if (!g_taskbarViewDllLoaded) {
         if (HMODULE module = GetTaskbarViewModuleHandle()) {
-            TryHookLoadedModules(module);
-        }
-    }
-    if (!g_systemTrayModuleHooked) {
-        if (HMODULE module = GetSystemTrayModuleHandle()) {
             TryHookLoadedModules(module);
         }
     }
