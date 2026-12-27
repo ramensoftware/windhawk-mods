@@ -896,6 +896,18 @@ static bool AddFrozenThumbnail(IDCompositionDesktopDevice* dev, DCompFadeAnim& a
     return SUCCEEDED(parent->AddVisual(anim.pThumbs[i], TRUE, nullptr));
 }
 
+// Com o Blur (accent) do Styler e do Translucent Windows, a miniatura sai com outra cor de
+// fundo. A politica de accent nao pode ser lida; os dois mods deixam o tipo de fundo em AUTO.
+static bool ThumbnailKeepsBackdrop(HWND window) {
+    constexpr DWORD kSystemBackdropType = 38; // DWMWA_SYSTEMBACKDROP_TYPE
+    int type = 0;
+    using GetAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
+    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
+    auto getAttribute = dwm ? reinterpret_cast<GetAttributeFn>(GetProcAddress(dwm, "DwmGetWindowAttribute")) : nullptr;
+    HRESULT hr = getAttribute ? getAttribute(GetAncestor(window, GA_ROOT), kSystemBackdropType, &type, sizeof(type)) : E_FAIL;
+    return FAILED(hr) || type != 0; // DWMSBT_AUTO
+}
+
 static void ReleaseFadeObjects(DCompFadeAnim& a) {
     if (a.pTarget) { a.pTarget->SetRoot(nullptr); a.pTarget->Release(); }
     if (a.pEffect)  a.pEffect->Release();
@@ -1205,7 +1217,7 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
     RECT shown{0, 0, frame.w, frame.h};
     bool ready = false;
     for (bool thumbnail : {true, false}) {
-        if (thumbnail ? !g_thumbHost.load(std::memory_order_acquire)
+        if (thumbnail ? !g_thumbHost.load(std::memory_order_acquire) || !ThumbnailKeepsBackdrop(hwndRoot)
                       : !DuplicateScreen(dcDev, frame, &anim.pSurface, shown)) continue;
         ready = SUCCEEDED(dcDev->CreateTargetForHwnd(hwndRoot, aboveChildWindows ? TRUE : FALSE, &anim.pTarget)) &&
                 SUCCEEDED(dcDev->CreateVisual(&anim.pVisual)) &&
