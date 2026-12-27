@@ -9,7 +9,7 @@
 // @include         explorer.exe
 // @include         StartMenuExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lwindowscodecs
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshcore -lwindowscodecs -ldwmapi
 // ==/WindhawkMod==
 
 // Source code is published under the MIT License.
@@ -117,6 +117,7 @@ Menu, and System Tray). If you also want matching Liquid Glass icons on your
 #undef GetCurrentTime
 
 #include <windows.h>
+#include <dwmapi.h>
 #include <objbase.h>
 #include <robuffer.h>
 #include <shcore.h>
@@ -128,13 +129,13 @@ Menu, and System Tray). If you also want matching Liquid Glass icons on your
 #include <cmath>
 #include <condition_variable>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <cwctype>
 #include <deque>
 #include <list>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -308,6 +309,14 @@ std::mutex g_settingsMutex;
 OpticalSettings g_settings;
 std::atomic<bool> g_unloading{false};
 std::atomic<uint32_t> g_settingsGeneration{1};
+std::atomic<int> g_pendingAsyncOps{0};
+
+std::shared_ptr<void> MakeAsyncOpGuard() {
+    g_pendingAsyncOps.fetch_add(1, std::memory_order_acq_rel);
+    return std::shared_ptr<void>(nullptr, [](void*) {
+        g_pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
+    });
+}
 
 // ---------------------------------------------------------------------------
 // Utility & String Helpers
@@ -432,20 +441,6 @@ bool CandidateMatchesRules(const std::wstring& candidate, const std::vector<Whit
     return false;
 }
 
-bool IsReadableMemory(const void* ptr, size_t bytes) noexcept {
-    if (!ptr || bytes == 0) return false;
-    uintptr_t start = reinterpret_cast<uintptr_t>(ptr);
-    if (start < 0x10000ULL) return false;
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (VirtualQuery(ptr, &mbi, sizeof(mbi)) != sizeof(mbi)) return false;
-    if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
-    constexpr DWORD kReadable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
-                                PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
-    if ((mbi.Protect & kReadable) == 0) return false;
-    uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-    return start <= regionEnd && (regionEnd - start) >= bytes;
-}
-
 void* GetCanonicalUnknown(IUnknown* unk) noexcept {
     if (!unk) return nullptr;
     winrt::com_ptr<IUnknown> canon;
@@ -494,7 +489,7 @@ void LoadSettings() {
 
     for (int i = 0; i < 256; ++i) {
         WindhawkUtils::StringSetting item = WindhawkUtils::StringSetting::make(L"trayExcludedApps[%d]", i);
-        if (!item.get() || item.get()[0] == L'\0') {
+        if (item.get()[0] == L'\0') {
             break;
         }
         next.trayExcludedApps.emplace_back(item.get());
@@ -1159,12 +1154,9 @@ bool RunFromWindowThread(HWND window, RunFromWindowThreadProc_t proc, void* para
         nullptr, tid);
     if (!hook) return false;
     Payload pl{proc, param};
-    DWORD_PTR smRes = 0;
-    LRESULT sent = SendMessageTimeoutW(
-        window, msgId, 0, reinterpret_cast<LPARAM>(&pl),
-        SMTO_ABORTIFHUNG | SMTO_BLOCK, 1500, &smRes);
+    SendMessageW(window, msgId, 0, reinterpret_cast<LPARAM>(&pl));
     UnhookWindowsHookEx(hook);
-    return sent != 0;
+    return true;
 }
 
 std::vector<HWND> EnumCurrentProcessTaskbarWindows() {
@@ -1217,12 +1209,12 @@ struct FrameEntry {
 
 struct PixKeepEntry {
     uint64_t token = 0;
-    wf::IAsyncOperation<wss::IBuffer> op;
+    wf::IAsyncAction renderOp{nullptr};
+    wf::IAsyncOperation<wss::IBuffer> pixOp{nullptr};
 };
 
 std::mutex g_stateMutex;
 std::atomic<bool> g_initialized{false};
-std::atomic<int> g_pendingAsyncOps{0};
 std::atomic<bool> g_hasTaskListButtonIid{false};
 GUID g_iidTaskListButton{};
 
@@ -1239,30 +1231,29 @@ std::mutex g_pixKeepMutex;
 std::vector<PixKeepEntry> g_pixKeepAlive;
 
 thread_local bool t_inPutIconOverride = false;
-thread_local winrt::com_ptr<IWICImagingFactory> t_wicFactory;
 
 using TaskListButton_put_Icon_t = int(WINAPI*)(void* pThis, void* value);
 using TaskListButton_get_Icon_t = int(WINAPI*)(void* pThis, void** outValue);
 using TaskListButton_OnApplyTemplate_t = int(WINAPI*)(void* pThis);
 using TaskListButton_put_IsActive_t = int(WINAPI*)(void* pThis, bool value);
-using FrameElement_ArrangeOverride_t = int(WINAPI*)(void* pThis, uint64_t finalSizeBits, void* pReturnSize);
-using TaskbarController_UpdateFrameHeight_t = void(WINAPI*)(void* pThis);
+using FrameElement_ArrangeOverride_t = int(WINAPI*)(void* pThis, wf::Size size, wf::Size* pReturnSize);
+using TaskbarFrame_MeasureOverride_t = int32_t(WINAPI*)(void* pThis, wf::Size size, wf::Size* pReturnSize);
 
 TaskListButton_put_Icon_t TaskListButton_put_Icon_Original = nullptr;
 TaskListButton_get_Icon_t TaskListButton_get_Icon_Raw = nullptr;
 TaskListButton_OnApplyTemplate_t TaskListButton_OnApplyTemplate_Original = nullptr;
 TaskListButton_put_IsActive_t TaskListButton_put_IsActive_Original = nullptr;
 FrameElement_ArrangeOverride_t TaskListButton_ArrangeOverride_Original = nullptr;
-void* TaskbarController_OnGroupingModeChanged_Raw = nullptr;
-TaskbarController_UpdateFrameHeight_t TaskbarController_UpdateFrameHeight_Original = nullptr;
+TaskbarFrame_MeasureOverride_t TaskbarFrame_MeasureOverride_Original = nullptr;
 
-IWICImagingFactory* GetThreadWicFactory() {
-    if (!t_wicFactory) {
-        CoCreateInstance(
+winrt::com_ptr<IWICImagingFactory> CreateWicFactory() {
+    winrt::com_ptr<IWICImagingFactory> factory;
+    if (FAILED(CoCreateInstance(
             CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-            IID_PPV_ARGS(t_wicFactory.put()));
+            IID_PPV_ARGS(factory.put())))) {
+        return nullptr;
     }
-    return t_wicFactory.get();
+    return factory;
 }
 
 bool ReadStreamToBytes(IUnknown* rasUnknown, std::vector<uint8_t>& outBytes) {
@@ -1330,7 +1321,7 @@ bool BytesToRandomAccessStream(const std::vector<uint8_t>& bytes, wss::IRandomAc
 
 bool DecodeBytesToRawBgra(const std::vector<uint8_t>& bytes, lg::RawImage& outImg) {
     outImg = {};
-    IWICImagingFactory* wic = GetThreadWicFactory();
+    winrt::com_ptr<IWICImagingFactory> wic = CreateWicFactory();
     if (!wic || bytes.empty()) return false;
 
     winrt::com_ptr<IWICStream> wicStream;
@@ -1379,7 +1370,7 @@ bool DecodeBytesToRawBgra(const std::vector<uint8_t>& bytes, lg::RawImage& outIm
 
 bool EncodeRawBgraToPng(const lg::RawImage& img, std::vector<uint8_t>& outPng) {
     outPng.clear();
-    IWICImagingFactory* wic = GetThreadWicFactory();
+    winrt::com_ptr<IWICImagingFactory> wic = CreateWicFactory();
     if (!wic || img.width == 0 || img.height == 0 || img.bgra.empty()) return false;
 
     winrt::com_ptr<IStream> comStream;
@@ -1476,9 +1467,9 @@ bool ResolveComInterfaceSlot(IUnknown* obj,
             }
             if (!knownPtr && rawTargets && targetCount > 0) {
                 void** vtbl = *reinterpret_cast<void***>(probe.get());
-                if (lg::IsReadableMemory(vtbl, sizeof(void*) * 8)) {
+                if (vtbl) {
                     for (int slot = 6; slot < 96; ++slot) {
-                        if (!lg::IsReadableMemory(&vtbl[slot], sizeof(void*))) break;
+                        if (!vtbl[slot]) break;
                         for (size_t t = 0; t < targetCount; ++t) {
                             if (rawTargets[t] && vtbl[slot] == rawTargets[t]) {
                                 resolved = riid;
@@ -1514,13 +1505,6 @@ bool EnsureTaskListButtonIid(IUnknown* anyButtonComPtr, IUnknown* knownItbPtr) {
 }
 
 void ApplyOrCaptureButton(const wux::FrameworkElement& btnFe, const lg::OpticalSettings& cfg);
-
-std::shared_ptr<void> MakeAsyncOpGuard() {
-    g_pendingAsyncOps.fetch_add(1, std::memory_order_acq_rel);
-    return std::shared_ptr<void>(nullptr, [](void*) {
-        g_pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
-    });
-}
 
 wuxc::Image FindIconImageInButton(const wux::FrameworkElement& btnFe) {
     if (!btnFe) return nullptr;
@@ -1589,7 +1573,7 @@ void ScheduleColdButtonCapture(const wux::FrameworkElement& btnFe, void* key, co
         }
         auto weakBtn = winrt::make_weak(btnFe);
         auto weakImg = winrt::make_weak(iconImg);
-        auto opGuard = MakeAsyncOpGuard();
+        auto opGuard = lg::MakeAsyncOpGuard();
 
         disp.RunAsync(wuc::CoreDispatcherPriority::Normal, [weakBtn, weakImg, key, targetPx, opGuard]() {
             if (lg::g_unloading.load(std::memory_order_acquire)) {
@@ -1625,9 +1609,25 @@ void ScheduleColdButtonCapture(const wux::FrameworkElement& btnFe, void* key, co
                 }
 
                 wuxmi::RenderTargetBitmap rtb;
+                uint64_t opToken = g_pixTokenSeq.fetch_add(1, std::memory_order_relaxed) + 1;
                 auto renderOp = (targetPx > 0) ? rtb.RenderAsync(img, targetPx, 0) : rtb.RenderAsync(img);
-                renderOp.Completed([weakBtn, key, rtb, opGuard](wf::IAsyncAction const&, wf::AsyncStatus status) {
+                {
+                    std::lock_guard<std::mutex> lk(g_pixKeepMutex);
+                    g_pixKeepAlive.push_back(PixKeepEntry{opToken, renderOp, nullptr});
+                }
+                auto removeKeep = [opToken]() {
+                    std::lock_guard<std::mutex> lk(g_pixKeepMutex);
+                    for (size_t i = 0; i < g_pixKeepAlive.size(); ++i) {
+                        if (g_pixKeepAlive[i].token == opToken) {
+                            g_pixKeepAlive[i] = std::move(g_pixKeepAlive.back());
+                            g_pixKeepAlive.pop_back();
+                            break;
+                        }
+                    }
+                };
+                renderOp.Completed([weakBtn, key, rtb, opGuard, opToken, removeKeep](wf::IAsyncAction const&, wf::AsyncStatus status) {
                     if (lg::g_unloading.load(std::memory_order_acquire) || status != wf::AsyncStatus::Completed) {
+                        removeKeep();
                         ClearCaptureInFlight(key);
                         return;
                     }
@@ -1635,27 +1635,23 @@ void ScheduleColdButtonCapture(const wux::FrameworkElement& btnFe, void* key, co
                         int32_t pw = rtb.PixelWidth();
                         int32_t ph = rtb.PixelHeight();
                         if (pw <= 0 || ph <= 0 || pw > 512 || ph > 512) {
+                            removeKeep();
                             ClearCaptureInFlight(key);
                             return;
                         }
-                        uint64_t pixToken = g_pixTokenSeq.fetch_add(1, std::memory_order_relaxed) + 1;
                         auto pixOp = rtb.GetPixelsAsync();
                         {
                             std::lock_guard<std::mutex> lk(g_pixKeepMutex);
-                            g_pixKeepAlive.push_back(PixKeepEntry{pixToken, pixOp});
-                        }
-                        pixOp.Completed([weakBtn, key, pw, ph, rtb, opGuard, pixToken](
-                                            wf::IAsyncOperation<wss::IBuffer> const& op, wf::AsyncStatus pstatus) {
-                            {
-                                std::lock_guard<std::mutex> lk(g_pixKeepMutex);
-                                for (size_t i = 0; i < g_pixKeepAlive.size(); ++i) {
-                                    if (g_pixKeepAlive[i].token == pixToken) {
-                                        g_pixKeepAlive[i] = std::move(g_pixKeepAlive.back());
-                                        g_pixKeepAlive.pop_back();
-                                        break;
-                                    }
+                            for (auto& entry : g_pixKeepAlive) {
+                                if (entry.token == opToken) {
+                                    entry.pixOp = pixOp;
+                                    break;
                                 }
                             }
+                        }
+                        pixOp.Completed([weakBtn, key, pw, ph, rtb, opGuard, removeKeep](
+                                            wf::IAsyncOperation<wss::IBuffer> const& op, wf::AsyncStatus pstatus) {
+                            removeKeep();
                             if (lg::g_unloading.load(std::memory_order_acquire) || pstatus != wf::AsyncStatus::Completed) {
                                 ClearCaptureInFlight(key);
                                 return;
@@ -1701,6 +1697,7 @@ void ScheduleColdButtonCapture(const wux::FrameworkElement& btnFe, void* key, co
                             }
                         });
                     } catch (...) {
+                        removeKeep();
                         ClearCaptureInFlight(key);
                     }
                 });
@@ -2018,67 +2015,10 @@ int WINAPI TaskListButton_put_IsActive_Hook(void* pThis, bool value) {
     return hr;
 }
 
-int WINAPI TaskListButton_ArrangeOverride_Hook(void* pThis, uint64_t finalSizeBits, void* pReturnSize) {
-    int hr = TaskListButton_ArrangeOverride_Original(pThis, finalSizeBits, pReturnSize);
+int WINAPI TaskListButton_ArrangeOverride_Hook(void* pThis, wf::Size size, wf::Size* pReturnSize) {
+    int hr = TaskListButton_ArrangeOverride_Original(pThis, size, pReturnSize);
     HandleFrameElementLifecycle(reinterpret_cast<IUnknown*>(pThis), false, false, true);
     return hr;
-}
-
-LONG DecodeTaskbarFrameOffset() noexcept {
-    const uint8_t* p = reinterpret_cast<const uint8_t*>(TaskbarController_OnGroupingModeChanged_Raw);
-    if (!lg::IsReadableMemory(p, 16)) return 0;
-    if (p[0] == 0x48 && p[1] == 0x83 && p[2] == 0xEC &&
-        (p[4] == 0x48 || p[4] == 0x4C) && p[5] == 0x8B && (p[6] & 0xC0) == 0x80) {
-        LONG off = *reinterpret_cast<const LONG*>(p + 7);
-        if (off >= 0x100 && off <= 0x800) return off;
-    }
-    return 0;
-}
-
-bool TryExtractTaskbarFrameFromImpl(void* implPtr, wux::FrameworkElement& outFe) {
-    outFe = nullptr;
-    if (!lg::IsReadableMemory(implPtr, sizeof(void*) * 4)) return false;
-    void* const* slots = reinterpret_cast<void* const*>(implPtr);
-    for (int idx : {1, 0, 2}) {
-        void* cand = slots[idx];
-        if (!lg::IsReadableMemory(cand, sizeof(void*))) continue;
-        void* const* vtbl = *reinterpret_cast<void* const* const*>(cand);
-        if (!lg::IsReadableMemory(vtbl, sizeof(void*))) continue;
-        try {
-            wux::FrameworkElement fe{nullptr};
-            if (SUCCEEDED(reinterpret_cast<IUnknown*>(cand)->QueryInterface(
-                    winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(fe))) &&
-                fe && winrt::get_class_name(fe) == L"Taskbar.TaskbarFrame") {
-                outFe = std::move(fe);
-                return true;
-            }
-        } catch (...) {
-        }
-    }
-    return false;
-}
-
-void WINAPI TaskbarController_UpdateFrameHeight_Hook(void* pThis) {
-    TaskbarController_UpdateFrameHeight_Original(pThis);
-    if (lg::g_unloading.load() || !pThis) return;
-    uint32_t curGen = lg::g_settingsGeneration.load(std::memory_order_acquire);
-    if (g_lastSweepGeneration.load(std::memory_order_acquire) == curGen &&
-        g_sweptFrameCount.load(std::memory_order_acquire) >= g_targetTaskbarCount.load(std::memory_order_acquire)) {
-        return;
-    }
-    static LONG taskbarFrameOffset = DecodeTaskbarFrameOffset();
-    if (taskbarFrameOffset <= 0 ||
-        !lg::IsReadableMemory(reinterpret_cast<const uint8_t*>(pThis) + taskbarFrameOffset, sizeof(void*))) {
-        return;
-    }
-    void* tfImpl = *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(pThis) + taskbarFrameOffset);
-    wux::FrameworkElement fe{nullptr};
-    if (!TryExtractTaskbarFrameFromImpl(tfImpl, fe)) return;
-    RecordTaskbarFrame(fe);
-    lg::OpticalSettings cfg = lg::GetSettingsSnapshot();
-    if (cfg.enableTaskbar) {
-        SweepRecordedFramesForGen(cfg);
-    }
 }
 
 void OnTaskbarFrameMeasure(void* pThis) {
@@ -2086,9 +2026,23 @@ void OnTaskbarFrameMeasure(void* pThis) {
     HandleFrameElementLifecycle(reinterpret_cast<IUnknown*>(pThis), true, false, true);
 }
 
-bool InitHooks(HMODULE tbView) {
+using SharedMeasureCallback_t = void(*)(void* pThis);
+SharedMeasureCallback_t g_sharedMeasureCallback = nullptr;
+
+int32_t WINAPI TaskbarFrame_MeasureOverride_Hook(void* pThis, wf::Size size, wf::Size* pReturnSize) {
+    int32_t hr = TaskbarFrame_MeasureOverride_Original(pThis, size, pReturnSize);
+    if (!lg::g_unloading.load(std::memory_order_acquire)) {
+        OnTaskbarFrameMeasure(pThis);
+        if (g_sharedMeasureCallback) g_sharedMeasureCallback(pThis);
+    }
+    return hr;
+}
+
+bool InitHooks(HMODULE tbView, SharedMeasureCallback_t sharedCallback, bool& outHasSharedMeasure) {
+    outHasSharedMeasure = false;
     if (!tbView) return false;
-    // Taskbar.View.dll
+    g_sharedMeasureCallback = sharedCallback;
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::put_Icon(void *))"},
@@ -2120,15 +2074,9 @@ bool InitHooks(HMODULE tbView) {
             true,
         },
         {
-            {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarController::OnGroupingModeChanged(void))"},
-            &TaskbarController_OnGroupingModeChanged_Raw,
-            nullptr,
-            true,
-        },
-        {
-            {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarController::UpdateFrameHeight(void))"},
-            &TaskbarController_UpdateFrameHeight_Original,
-            TaskbarController_UpdateFrameHeight_Hook,
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+            &TaskbarFrame_MeasureOverride_Original,
+            TaskbarFrame_MeasureOverride_Hook,
             true,
         },
     };
@@ -2136,8 +2084,9 @@ bool InitHooks(HMODULE tbView) {
         Wh_Log(L"[Taskbar] HookSymbols failed on Taskbar.View");
         return false;
     }
+    outHasSharedMeasure = (TaskbarFrame_MeasureOverride_Original != nullptr);
     g_initialized.store(true, std::memory_order_release);
-    Wh_Log(L"[Taskbar] Hooks initialized");
+    Wh_Log(L"[Taskbar] Hooks initialized (sharedMeasure=%d)", outHasSharedMeasure ? 1 : 0);
     return true;
 }
 
@@ -2180,8 +2129,16 @@ void ApplyCurrentSettingsAndSweepIfCold(bool triggerColdNudge) {
 
 void BeforeUninit() {
     if (!g_initialized.load(std::memory_order_acquire)) return;
-    for (int i = 0; i < 200 && g_pendingAsyncOps.load(std::memory_order_acquire) > 0; ++i) {
-        Sleep(10);
+    {
+        std::vector<PixKeepEntry> toCancel;
+        {
+            std::lock_guard<std::mutex> lk(g_pixKeepMutex);
+            toCancel = g_pixKeepAlive;
+        }
+        for (auto& e : toCancel) {
+            try { if (e.renderOp) e.renderOp.Cancel(); } catch (...) {}
+            try { if (e.pixOp) e.pixOp.Cancel(); } catch (...) {}
+        }
     }
     auto hwnds = lg::EnumCurrentProcessTaskbarWindows();
     if (!hwnds.empty()) {
@@ -2189,6 +2146,9 @@ void BeforeUninit() {
             hwnds[0],
             [](void*) { ReapplyOrRestoreAllTrackedOnUiThread(true); },
             nullptr);
+    }
+    while (lg::g_pendingAsyncOps.load(std::memory_order_acquire) > 0) {
+        Sleep(10);
     }
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
@@ -2226,8 +2186,7 @@ struct TrayImgRecord {
     uint32_t appliedGeneration = 0;
     uint32_t captureAttemptedGen = 0;
     uint32_t whitelistCheckedGen = 0;
-    winrt::guid iconGuid{};
-    bool hasIconGuid = false;
+    void* whitelistCheckedSrcKey = nullptr;
     bool isWhitelisted = false;
     bool captureInFlight = false;
     bool callbacksAttached = false;
@@ -2242,10 +2201,16 @@ struct PendingRtbOp {
 
 std::mutex g_stateMutex;
 std::atomic<bool> g_initialized{false};
-std::atomic<int> g_pendingAsyncOps{0};
 std::atomic<int> g_activeRtbCount{0};
 
-std::unordered_map<void*, TrayImgRecord> g_imgMap;
+[[clang::no_destroy]] std::optional<std::unordered_map<void*, TrayImgRecord>> g_imgMap;
+
+std::unordered_map<void*, TrayImgRecord>& EnsureImgMapLocked() {
+    if (!g_imgMap.has_value()) {
+        g_imgMap.emplace();
+    }
+    return *g_imgMap;
+}
 lg::BoundedLruCache<lg::RawImage> g_lru(128, lg::kMaxCacheBytes);
 winrt::weak_ref<wux::FrameworkElement> g_trayFrameWeak;
 winrt::weak_ref<wux::FrameworkElement> g_overflowWeak;
@@ -2264,20 +2229,13 @@ std::vector<lg::WhitelistRule> g_whitelistRules;
 std::vector<std::wstring> g_regWhitelistedTooltips;
 uint64_t g_lastRegScanTick = 0;
 
-void* g_pIidIconView = nullptr;
-void* g_pIidIconViewModel = nullptr;
-void* g_pIidIconConfiguration = nullptr;
-void* g_pIidNotifAreaDataModel = nullptr;
-void* g_pIidNotifAreaIcon6 = nullptr;
-void* g_pIidIconContentView = nullptr;
-void* g_pIidIconContentViewModel = nullptr;
-
 thread_local bool t_inOurSourceOverride = false;
 
-using MeasureOverride_t = int32_t(WINAPI*)(void* pThis, uint64_t availSizeBits, void* pReturnSize);
+using MeasureOverride_t = int32_t(WINAPI*)(void* pThis, wf::Size size, wf::Size* pReturnSize);
 using OnApplyTemplate_t = int32_t(WINAPI*)(void* pThis);
 using SimpleThisProc_t = void(WINAPI*)(void* pThis);
 using OverflowManagerShow_t = void(WINAPI*)(void* pThis, POINT pt, int32_t inputDeviceKind);
+using OverflowManagerOnLoaded_t = void(WINAPI*)(void* pThis, void* pSender, void* pArgs);
 using CTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void** result);
 
 MeasureOverride_t SystemTrayFrame_ArrangeOverride_Original = nullptr;
@@ -2287,6 +2245,7 @@ OnApplyTemplate_t Overflow_OnApplyTemplate_Original = nullptr;
 MeasureOverride_t ImageIconContent_MeasureOverride_Original = nullptr;
 SimpleThisProc_t OverflowManager_InitializeIfNeeded_Original = nullptr;
 OverflowManagerShow_t OverflowManager_Show_Original = nullptr;
+OverflowManagerOnLoaded_t OverflowManager_OnLoaded_Original = nullptr;
 SimpleThisProc_t SystemTrayController_UpdateOverflowIcons_Original = nullptr;
 
 void* CTaskBand_ITaskListWndSite_vftable = nullptr;
@@ -2389,7 +2348,8 @@ void KeepSbsAction(wf::IAsyncAction const& act) {
         std::lock_guard<std::mutex> lk(g_keepMutex);
         g_keepSbsOps.push_back(act);
     }
-    act.Completed([act](wf::IAsyncAction const&, wf::AsyncStatus) {
+    auto opGuard = lg::MakeAsyncOpGuard();
+    act.Completed([act, opGuard](wf::IAsyncAction const&, wf::AsyncStatus) {
         std::lock_guard<std::mutex> lk(g_keepMutex);
         for (size_t i = 0; i < g_keepSbsOps.size(); ++i) {
             if (winrt::get_abi(g_keepSbsOps[i]) == winrt::get_abi(act)) {
@@ -2402,8 +2362,9 @@ void KeepSbsAction(wf::IAsyncAction const& act) {
 }
 
 void PruneImgMapLocked() {
-    if (g_imgMap.size() > kMaxImgRecords) {
-        std::erase_if(g_imgMap, [](const auto& kv) { return !kv.second.weakImg.get(); });
+    if (!g_imgMap.has_value()) return;
+    if (g_imgMap->size() > kMaxImgRecords) {
+        std::erase_if(*g_imgMap, [](const auto& kv) { return !kv.second.weakImg.get(); });
     }
 }
 
@@ -2451,8 +2412,9 @@ bool ApplyRenderedGlassOverlay(const wuxc::Image& img,
     void* curKey = lg::GetCanonicalInspectable(curSrc);
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it != g_imgMap.end() && it->second.glassSbs) {
+        auto& map = EnsureImgMapLocked();
+        auto it = map.find(imgKey);
+        if (it != map.end() && it->second.glassSbs) {
             sbs = it->second.glassSbs;
         }
     }
@@ -2470,8 +2432,9 @@ bool ApplyRenderedGlassOverlay(const wuxc::Image& img,
     bool needAssign = (curKey != sbsKey);
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it == g_imgMap.end()) return false;
+        if (!g_imgMap.has_value()) return false;
+        auto it = g_imgMap->find(imgKey);
+        if (it == g_imgMap->end()) return false;
         if (curKey && curKey != sbsKey) {
             it->second.origSource = curSrc;
             it->second.origSourceKey = curKey;
@@ -2497,8 +2460,9 @@ void RestoreImageToOriginalOnUiThread(const wuxc::Image& img, void* imgKey) {
     void* glassKey = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it == g_imgMap.end()) return;
+        if (!g_imgMap.has_value()) return;
+        auto it = g_imgMap->find(imgKey);
+        if (it == g_imgMap->end()) return;
         restoreSrc = it->second.origSource;
         glassKey = it->second.glassSbsKey;
         it->second.appliedGeneration = 0;
@@ -2546,8 +2510,9 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
 
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it == g_imgMap.end()) return;
+        if (!g_imgMap.has_value()) return;
+        auto it = g_imgMap->find(imgKey);
+        if (it == g_imgMap->end()) return;
         if (curKey && curKey == it->second.glassSbsKey) return;
         if (it->second.captureInFlight) return;
         if (g_activeRtbCount.load(std::memory_order_acquire) >= kMaxConcurrentRtb) return;
@@ -2560,8 +2525,8 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
     }
 
     auto op = std::make_shared<PendingRtbOp>();
+    auto opGuard = lg::MakeAsyncOpGuard();
     try {
-        g_pendingAsyncOps.fetch_add(1, std::memory_order_acq_rel);
         g_activeRtbCount.fetch_add(1, std::memory_order_acq_rel);
 
         wuxmi::RenderTargetBitmap rtb;
@@ -2570,18 +2535,18 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
             g_keepRtbOps.push_back(op);
         }
         op->renderOp = rtb.RenderAsync(img, 128, 0);
-        op->renderOp.Completed([weakImg = winrt::make_weak(img), imgKey, curKey, rtb, op](
+        op->renderOp.Completed([weakImg = winrt::make_weak(img), imgKey, curKey, rtb, op, opGuard](
                                    wf::IAsyncAction const& act, wf::AsyncStatus status) {
             auto releaseRtb = [&]() {
                 g_activeRtbCount.fetch_sub(1, std::memory_order_acq_rel);
-                g_pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
                 std::lock_guard<std::mutex> lk(g_keepMutex);
                 g_keepRtbOps.erase(std::remove(g_keepRtbOps.begin(), g_keepRtbOps.end(), op), g_keepRtbOps.end());
             };
             auto clearInFlight = [&]() {
                 std::lock_guard<std::mutex> lock(g_stateMutex);
-                auto it = g_imgMap.find(imgKey);
-                if (it != g_imgMap.end()) it->second.captureInFlight = false;
+                if (!g_imgMap.has_value()) return;
+                auto it = g_imgMap->find(imgKey);
+                if (it != g_imgMap->end()) it->second.captureInFlight = false;
             };
 
             if (lg::g_unloading.load() || status != wf::AsyncStatus::Completed) {
@@ -2599,16 +2564,17 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
                     return;
                 }
                 op->pixOp = rtb.GetPixelsAsync();
-                op->pixOp.Completed([weakImg, imgKey, curKey, pw, ph, op](
+                op->pixOp.Completed([weakImg, imgKey, curKey, pw, ph, op, opGuard](
                                         wf::IAsyncOperation<wss::IBuffer> const& pixAct, wf::AsyncStatus pixStatus) {
                     auto releaseAll = [&]() {
                         {
                             std::lock_guard<std::mutex> lock(g_stateMutex);
-                            auto it = g_imgMap.find(imgKey);
-                            if (it != g_imgMap.end()) it->second.captureInFlight = false;
+                            if (g_imgMap.has_value()) {
+                                auto it = g_imgMap->find(imgKey);
+                                if (it != g_imgMap->end()) it->second.captureInFlight = false;
+                            }
                         }
                         g_activeRtbCount.fetch_sub(1, std::memory_order_acq_rel);
-                        g_pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
                         {
                             std::lock_guard<std::mutex> lk(g_keepMutex);
                             g_keepRtbOps.erase(std::remove(g_keepRtbOps.begin(), g_keepRtbOps.end(), op), g_keepRtbOps.end());
@@ -2645,11 +2611,12 @@ void BeginSafeRtbCaptureOnUiThread(const wuxc::Image& img, void* imgKey, uint32_
         });
     } catch (...) {
         g_activeRtbCount.fetch_sub(1, std::memory_order_acq_rel);
-        g_pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
         {
             std::lock_guard<std::mutex> lock(g_stateMutex);
-            auto it = g_imgMap.find(imgKey);
-            if (it != g_imgMap.end()) it->second.captureInFlight = false;
+            if (g_imgMap.has_value()) {
+                auto it = g_imgMap->find(imgKey);
+                if (it != g_imgMap->end()) it->second.captureInFlight = false;
+            }
         }
         {
             std::lock_guard<std::mutex> lk(g_keepMutex);
@@ -2664,7 +2631,7 @@ void EnsureImageTrackedOnUiThread(const wuxc::Image& img, void* imgKey) {
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
         PruneImgMapLocked();
-        auto& rec = g_imgMap[imgKey];
+        auto& rec = EnsureImgMapLocked()[imgKey];
         rec.weakImg = winrt::make_weak(img);
         if (!rec.dispatcher) rec.dispatcher = img.Dispatcher();
         needAttach = !rec.callbacksAttached;
@@ -2686,67 +2653,23 @@ void EnsureImageTrackedOnUiThread(const wuxc::Image& img, void* imgKey) {
         unlTok = img.Unloaded([imgKey](wf::IInspectable const& sender, wux::RoutedEventArgs const&) {
             auto live = sender.try_as<wuxc::Image>();
             std::lock_guard<std::mutex> lock(g_stateMutex);
-            auto it = g_imgMap.find(imgKey);
-            if (it != g_imgMap.end()) {
+            if (!g_imgMap.has_value()) return;
+            auto it = g_imgMap->find(imgKey);
+            if (it != g_imgMap->end()) {
                 DetachCallbacksLocked(it->second, live);
-                g_imgMap.erase(it);
+                g_imgMap->erase(it);
             }
         });
     } catch (...) {
     }
 
     std::lock_guard<std::mutex> lock(g_stateMutex);
-    auto it = g_imgMap.find(imgKey);
-    if (it != g_imgMap.end()) {
+    if (!g_imgMap.has_value()) return;
+    auto it = g_imgMap->find(imgKey);
+    if (it != g_imgMap->end()) {
         it->second.propToken = propTok;
         it->second.unloadedToken = unlTok;
     }
-}
-
-bool QueryComByGuidPtr(IUnknown* unk, const void* pGuidPtr, winrt::com_ptr<IUnknown>& out) noexcept {
-    out = nullptr;
-    if (!unk || !lg::IsReadableMemory(pGuidPtr, sizeof(GUID)) || !lg::IsReadableMemory(unk, sizeof(void*))) {
-        return false;
-    }
-    void* vtbl = *reinterpret_cast<void* const*>(unk);
-    if (!lg::IsReadableMemory(vtbl, 3 * sizeof(void*))) return false;
-    const GUID& iid = *reinterpret_cast<const GUID*>(pGuidPtr);
-    return SUCCEEDED(unk->QueryInterface(iid, reinterpret_cast<void**>(out.put()))) && out;
-}
-
-bool InvokeSlotGetObject(IUnknown* obj, size_t slotIdx, winrt::com_ptr<IUnknown>& out) noexcept {
-    out = nullptr;
-    if (!obj || !lg::IsReadableMemory(obj, sizeof(void*))) return false;
-    void* const* vtbl = *reinterpret_cast<void* const* const*>(obj);
-    if (!lg::IsReadableMemory(vtbl, (slotIdx + 1) * sizeof(void*)) || !vtbl[slotIdx]) return false;
-    using Getter_t = HRESULT(WINAPI*)(void*, void**);
-    auto fn = reinterpret_cast<Getter_t>(vtbl[slotIdx]);
-    void* raw = nullptr;
-    if (FAILED(fn(obj, &raw)) || !raw) return false;
-    out.attach(reinterpret_cast<IUnknown*>(raw));
-    return true;
-}
-
-bool InvokeSlotGetHString(IUnknown* obj, size_t slotIdx, std::wstring& out) noexcept {
-    if (!obj || !lg::IsReadableMemory(obj, sizeof(void*))) return false;
-    void* const* vtbl = *reinterpret_cast<void* const* const*>(obj);
-    if (!lg::IsReadableMemory(vtbl, (slotIdx + 1) * sizeof(void*)) || !vtbl[slotIdx]) return false;
-    using Getter_t = HRESULT(WINAPI*)(void*, void**);
-    auto fn = reinterpret_cast<Getter_t>(vtbl[slotIdx]);
-    void* rawHstr = nullptr;
-    if (FAILED(fn(obj, &rawHstr)) || !rawHstr) return false;
-    winrt::hstring owned{rawHstr, winrt::take_ownership_from_abi};
-    out.assign(owned.c_str(), owned.size());
-    return !out.empty();
-}
-
-bool InvokeSlotGetGuid(IUnknown* obj, size_t slotIdx, winrt::guid& out) noexcept {
-    if (!obj || !lg::IsReadableMemory(obj, sizeof(void*))) return false;
-    void* const* vtbl = *reinterpret_cast<void* const* const*>(obj);
-    if (!lg::IsReadableMemory(vtbl, (slotIdx + 1) * sizeof(void*)) || !vtbl[slotIdx]) return false;
-    using Getter_t = HRESULT(WINAPI*)(void*, winrt::guid*);
-    auto fn = reinterpret_cast<Getter_t>(vtbl[slotIdx]);
-    return SUCCEEDED(fn(obj, &out));
 }
 
 void FindTrayOwnerAncestors(const wuxc::Image& img,
@@ -2813,121 +2736,81 @@ bool IsImageWhitelistedOnUiThread(const wuxc::Image& img, void* imgKey, uint32_t
     }
     if (rulesEmpty) {
         std::lock_guard<std::mutex> stLock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it != g_imgMap.end()) {
-            it->second.whitelistCheckedGen = targetGen;
-            it->second.isWhitelisted = false;
+        if (g_imgMap.has_value()) {
+            auto it = g_imgMap->find(imgKey);
+            if (it != g_imgMap->end()) {
+                it->second.whitelistCheckedGen = targetGen;
+                it->second.isWhitelisted = false;
+            }
         }
         return false;
+    }
+
+    void* curSrcKey = nullptr;
+    try {
+        curSrcKey = lg::GetCanonicalInspectable(img.Source());
+    } catch (...) {
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_stateMutex);
+        if (g_imgMap.has_value()) {
+            auto it = g_imgMap->find(imgKey);
+            if (it != g_imgMap->end() && it->second.whitelistCheckedGen == targetGen &&
+                (it->second.whitelistCheckedSrcKey == curSrcKey ||
+                 (it->second.glassSbsKey != nullptr && curSrcKey == it->second.glassSbsKey))) {
+                return it->second.isWhitelisted;
+            }
+        }
     }
 
     wux::FrameworkElement feNotify{nullptr};
     wux::FrameworkElement feContent{nullptr};
     FindTrayOwnerAncestors(img, feNotify, feContent);
 
-    winrt::com_ptr<IUnknown> spIconView, spIconVm, spIconCfg, spDataModel, spUdkIcon, spContentView, spContentVm;
-    winrt::guid curGuid{};
-    bool gotGuid = false;
-
-    try {
-        if (feNotify && QueryComByGuidPtr(reinterpret_cast<IUnknown*>(winrt::get_abi(feNotify)), g_pIidIconView, spIconView)) {
-            if (InvokeSlotGetObject(spIconView.get(), 10, spIconVm)) {
-                winrt::com_ptr<IUnknown> spIfaceVm;
-                if (QueryComByGuidPtr(spIconVm.get(), g_pIidIconViewModel, spIfaceVm)) {
-                    spIconVm = spIfaceVm;
-                    winrt::com_ptr<IUnknown> rawCfg;
-                    if (InvokeSlotGetObject(spIconVm.get(), 6, rawCfg)) {
-                        QueryComByGuidPtr(rawCfg.get(), g_pIidIconConfiguration, spIconCfg);
-                    }
-                    winrt::com_ptr<IUnknown> rawCvm;
-                    if (InvokeSlotGetObject(spIconVm.get(), 22, rawCvm)) {
-                        QueryComByGuidPtr(rawCvm.get(), g_pIidIconContentViewModel, spContentVm);
-                    }
-                }
-            }
+    std::vector<std::wstring> candidates;
+    auto collectFrom = [&](const wux::DependencyObject& obj) {
+        if (!obj) return;
+        try {
+            auto a = wuxa::AutomationProperties::GetName(obj);
+            if (!a.empty()) candidates.emplace_back(a.c_str(), a.size());
+        } catch (...) {
         }
-        if (!spContentVm && feContent &&
-            QueryComByGuidPtr(reinterpret_cast<IUnknown*>(winrt::get_abi(feContent)), g_pIidIconContentView, spContentView)) {
-            winrt::com_ptr<IUnknown> rawCvm;
-            if (InvokeSlotGetObject(spContentView.get(), 6, rawCvm)) {
-                QueryComByGuidPtr(rawCvm.get(), g_pIidIconContentViewModel, spContentVm);
-            }
-        }
-        if (spIconCfg) gotGuid = InvokeSlotGetGuid(spIconCfg.get(), 9, curGuid);
-        if (!gotGuid && spContentVm) gotGuid = InvokeSlotGetGuid(spContentVm.get(), 6, curGuid);
-    } catch (...) {
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it != g_imgMap.end() && it->second.whitelistCheckedGen == targetGen) {
-            bool sameSlot = (!gotGuid && !it->second.hasIconGuid) ||
-                            (gotGuid && it->second.hasIconGuid &&
-                             std::memcmp(&curGuid, &it->second.iconGuid, sizeof(winrt::guid)) == 0);
-            if (sameSlot) return it->second.isWhitelisted;
-        }
-    }
-
-    std::wstring appName, tipText, autoName;
-    try {
-        if (spIconCfg) {
-            winrt::com_ptr<IUnknown> rawDm;
-            if (InvokeSlotGetObject(spIconCfg.get(), 6, rawDm) &&
-                QueryComByGuidPtr(rawDm.get(), g_pIidNotifAreaDataModel, spDataModel)) {
-                winrt::com_ptr<IUnknown> rawUdk;
-                if (InvokeSlotGetObject(spDataModel.get(), 6, rawUdk) &&
-                    QueryComByGuidPtr(rawUdk.get(), g_pIidNotifAreaIcon6, spUdkIcon)) {
-                    InvokeSlotGetHString(spUdkIcon.get(), 6, appName);
-                }
-            }
-        }
-        if (spContentVm) {
-            InvokeSlotGetHString(spContentVm.get(), 7, tipText);
-            InvokeSlotGetHString(spContentVm.get(), 9, autoName);
-        }
-        if (feNotify) {
-            if (autoName.empty()) {
-                auto a = wuxa::AutomationProperties::GetName(feNotify);
-                if (!a.empty()) autoName.assign(a.c_str(), a.size());
-            }
-            if (tipText.empty()) tipText = ExtractTooltipControlString(feNotify);
-        }
-        if (feContent) {
-            if (autoName.empty()) {
-                auto a = wuxa::AutomationProperties::GetName(feContent);
-                if (!a.empty()) autoName.assign(a.c_str(), a.size());
-            }
-            if (tipText.empty()) tipText = ExtractTooltipControlString(feContent);
-        }
-    } catch (...) {
-    }
+        std::wstring tip = ExtractTooltipControlString(obj);
+        if (!tip.empty()) candidates.push_back(std::move(tip));
+    };
+    collectFrom(feNotify);
+    collectFrom(feContent);
+    collectFrom(img);
 
     bool matched = false;
     {
         std::lock_guard<std::mutex> wlLock(g_whitelistMutex);
-        if (lg::CandidateMatchesRules(appName, g_whitelistRules) ||
-            lg::CandidateMatchesRules(tipText, g_whitelistRules) ||
-            lg::CandidateMatchesRules(autoName, g_whitelistRules)) {
-            matched = true;
-        } else if (MatchesRegistryTooltipLocked(tipText) || MatchesRegistryTooltipLocked(autoName)) {
-            matched = true;
-        } else {
-            RefreshRegistryWhitelistTooltipsLocked(false);
-            if (MatchesRegistryTooltipLocked(tipText) || MatchesRegistryTooltipLocked(autoName)) {
+        for (const auto& c : candidates) {
+            if (lg::CandidateMatchesRules(c, g_whitelistRules) || MatchesRegistryTooltipLocked(c)) {
                 matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            RefreshRegistryWhitelistTooltipsLocked(false);
+            for (const auto& c : candidates) {
+                if (MatchesRegistryTooltipLocked(c)) {
+                    matched = true;
+                    break;
+                }
             }
         }
     }
 
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it != g_imgMap.end()) {
-            it->second.whitelistCheckedGen = targetGen;
-            it->second.isWhitelisted = matched;
-            it->second.hasIconGuid = gotGuid;
-            if (gotGuid) it->second.iconGuid = curGuid;
+        if (g_imgMap.has_value()) {
+            auto it = g_imgMap->find(imgKey);
+            if (it != g_imgMap->end()) {
+                it->second.whitelistCheckedGen = targetGen;
+                it->second.whitelistCheckedSrcKey = curSrcKey;
+                it->second.isWhitelisted = matched;
+            }
         }
     }
     return matched;
@@ -2964,8 +2847,9 @@ void ProcessImageOnUiThread(const wuxc::Image& img, bool allowAsyncCapture) {
     uint64_t savedHash = 0;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it == g_imgMap.end()) return;
+        if (!g_imgMap.has_value()) return;
+        auto it = g_imgMap->find(imgKey);
+        if (it == g_imgMap->end()) return;
         isOurGlass = (it->second.glassSbsKey != nullptr && curKey == it->second.glassSbsKey);
         if (isOurGlass) {
             alreadyCurrentGen = (it->second.appliedGeneration == cfg.generation);
@@ -3025,7 +2909,8 @@ void ProcessImageOnUiThread(const wuxc::Image& img, bool allowAsyncCapture) {
         if (auto disp = img.Dispatcher()) {
             winrt::weak_ref<wuxc::Image> weakImg = winrt::make_weak(img);
             uint32_t gen = cfg.generation;
-            disp.RunAsync(wuc::CoreDispatcherPriority::Normal, [weakImg, imgKey, gen]() {
+            auto opGuard = lg::MakeAsyncOpGuard();
+            disp.RunAsync(wuc::CoreDispatcherPriority::Normal, [weakImg, imgKey, gen, opGuard]() {
                 if (lg::g_unloading.load()) return;
                 if (auto live = weakImg.get()) {
                     BeginSafeRtbCaptureOnUiThread(live, imgKey, gen);
@@ -3036,7 +2921,40 @@ void ProcessImageOnUiThread(const wuxc::Image& img, bool allowAsyncCapture) {
     }
 }
 
-void ReapplyOrRestoreAllDispatchers(bool restoreOnly, bool waitForCompletion) {
+void RestoreAndDetachAccessibleOnCurrentUiThread() {
+    struct WorkItem {
+        void* imgKey;
+        winrt::weak_ref<wuxc::Image> weakImg;
+    };
+    std::vector<WorkItem> items;
+    {
+        std::lock_guard<std::mutex> lock(g_stateMutex);
+        if (!g_imgMap.has_value()) return;
+        for (auto& [key, rec] : *g_imgMap) {
+            if (rec.dispatcher) {
+                try {
+                    if (!rec.dispatcher.HasThreadAccess()) continue;
+                } catch (...) {
+                }
+            }
+            items.push_back(WorkItem{key, rec.weakImg});
+        }
+    }
+    for (const auto& item : items) {
+        if (auto live = item.weakImg.get()) {
+            RestoreImageToOriginalOnUiThread(live, item.imgKey);
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            if (g_imgMap.has_value()) {
+                auto it = g_imgMap->find(item.imgKey);
+                if (it != g_imgMap->end()) {
+                    DetachCallbacksLocked(it->second, live);
+                }
+            }
+        }
+    }
+}
+
+void ReapplyOrRestoreAllDispatchers(bool restoreOnly) {
     struct WorkItem {
         void* imgKey;
         winrt::weak_ref<wuxc::Image> weakImg;
@@ -3045,7 +2963,8 @@ void ReapplyOrRestoreAllDispatchers(bool restoreOnly, bool waitForCompletion) {
     std::unordered_map<void*, std::vector<WorkItem>> byDispatcher;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        for (auto& [key, rec] : g_imgMap) {
+        if (!g_imgMap.has_value()) return;
+        for (auto& [key, rec] : *g_imgMap) {
             if (!rec.dispatcher) continue;
             void* dKey = winrt::get_abi(rec.dispatcher);
             byDispatcher[dKey].push_back(WorkItem{key, rec.weakImg, rec.dispatcher});
@@ -3065,9 +2984,11 @@ void ReapplyOrRestoreAllDispatchers(bool restoreOnly, bool waitForCompletion) {
                     RestoreImageToOriginalOnUiThread(live, item.imgKey);
                     if (lg::g_unloading.load()) {
                         std::lock_guard<std::mutex> lock(g_stateMutex);
-                        auto it = g_imgMap.find(item.imgKey);
-                        if (it != g_imgMap.end()) {
-                            DetachCallbacksLocked(it->second, live);
+                        if (g_imgMap.has_value()) {
+                            auto it = g_imgMap->find(item.imgKey);
+                            if (it != g_imgMap->end()) {
+                                DetachCallbacksLocked(it->second, live);
+                            }
                         }
                     }
                 } else {
@@ -3080,18 +3001,12 @@ void ReapplyOrRestoreAllDispatchers(bool restoreOnly, bool waitForCompletion) {
             if (disp.HasThreadAccess()) {
                 runBatch();
             } else {
-                HANDLE doneEvt = waitForCompletion ? CreateEventW(nullptr, TRUE, FALSE, nullptr) : nullptr;
-                auto act = disp.RunAsync(
+                auto opGuard = lg::MakeAsyncOpGuard();
+                disp.RunAsync(
                     restoreOnly ? wuc::CoreDispatcherPriority::High : wuc::CoreDispatcherPriority::Normal,
-                    [runBatch = std::move(runBatch), doneEvt]() mutable {
+                    [runBatch = std::move(runBatch), opGuard]() mutable {
                         runBatch();
-                        if (doneEvt) SetEvent(doneEvt);
                     });
-                if (doneEvt) {
-                    WaitForSingleObject(doneEvt, 1200);
-                    CloseHandle(doneEvt);
-                }
-                (void)act;
             }
         } catch (...) {
         }
@@ -3176,7 +3091,6 @@ wux::XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
     void* taskBandForSite = taskBand;
     bool foundSite = false;
     for (int i = 0; i < 20; ++i) {
-        if (!lg::IsReadableMemory(taskBandForSite, sizeof(void*))) return nullptr;
         if (*reinterpret_cast<void**>(taskBandForSite) == CTaskBand_ITaskListWndSite_vftable) {
             foundSite = true;
             break;
@@ -3194,29 +3108,40 @@ wux::XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
 
     size_t elemOffset = 0x10;
 #if defined(_M_X64) || defined(__x86_64__)
-    if (lg::IsReadableMemory(TaskbarHost_FrameHeight_Original, 8)) {
+    {
         const BYTE* b = reinterpret_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
-        if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
+        if (b && b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
             b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
             elemOffset = b[7];
         }
     }
+#elif defined(_M_ARM64)
+    {
+        // 7f2303d5 pacibsp
+        // fd7bbfa9 stp     fp, lr, [sp, #-0x10]!
+        // fd030091 mov     fp, sp
+        // 080c41f8 ldr     x8, [x0, #0x10]!
+        const DWORD* p = reinterpret_cast<const DWORD*>(TaskbarHost_FrameHeight_Original);
+        if (p && p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+            p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+            elemOffset = (p[3] >> 12) & 0xFF;
+        }
+    }
+#else
+#error "Unsupported architecture"
 #endif
 
     wux::XamlRoot result{nullptr};
-    const uint8_t* elemSlot = reinterpret_cast<const uint8_t*>(taskbarHostSharedPtr[0]) + elemOffset;
-    if (lg::IsReadableMemory(elemSlot, sizeof(void*))) {
-        IUnknown* elemUnk = *reinterpret_cast<IUnknown* const*>(elemSlot);
-        if (lg::IsReadableMemory(elemUnk, sizeof(void*)) &&
-            lg::IsReadableMemory(*reinterpret_cast<void* const*>(elemUnk), 4 * sizeof(void*))) {
-            try {
-                wux::FrameworkElement taskbarElement{nullptr};
-                if (SUCCEEDED(elemUnk->QueryInterface(winrt::guid_of<wux::FrameworkElement>(),
-                                                      winrt::put_abi(taskbarElement))) && taskbarElement) {
-                    result = taskbarElement.XamlRoot();
-                }
-            } catch (...) {
+    IUnknown* elemUnk = *reinterpret_cast<IUnknown* const*>(
+        reinterpret_cast<const uint8_t*>(taskbarHostSharedPtr[0]) + elemOffset);
+    if (elemUnk) {
+        try {
+            wux::FrameworkElement taskbarElement{nullptr};
+            if (SUCCEEDED(elemUnk->QueryInterface(winrt::guid_of<wux::FrameworkElement>(),
+                                                  winrt::put_abi(taskbarElement))) && taskbarElement) {
+                result = taskbarElement.XamlRoot();
             }
+        } catch (...) {
         }
     }
 
@@ -3238,7 +3163,8 @@ void DispatchWalkContainer(winrt::weak_ref<wux::FrameworkElement>& weakRoot, boo
     try {
         if (auto disp = fe.Dispatcher()) {
             auto prio = lowPriority ? wuc::CoreDispatcherPriority::Low : wuc::CoreDispatcherPriority::Normal;
-            disp.RunAsync(prio, [weakRoot]() {
+            auto opGuard = lg::MakeAsyncOpGuard();
+            disp.RunAsync(prio, [weakRoot, opGuard]() {
                 if (lg::g_unloading.load()) return;
                 if (auto live = weakRoot.get()) {
                     WalkTraySubtree(live);
@@ -3290,24 +3216,6 @@ void SweepTaskbarColdStart() {
     }
 }
 
-void TryExtractOverflowRootGridFromManager(void* pManager) {
-    if (lg::g_unloading.load() || !pManager) return;
-    if (!lg::IsReadableMemory(pManager, 6 * sizeof(void*))) return;
-    void* raw = reinterpret_cast<void* const*>(pManager)[5];
-    if (!lg::IsReadableMemory(raw, sizeof(void*))) return;
-    void* vtbl = *reinterpret_cast<void* const*>(raw);
-    if (!lg::IsReadableMemory(vtbl, 4 * sizeof(void*))) return;
-    try {
-        wux::FrameworkElement fe{nullptr};
-        if (SUCCEEDED(reinterpret_cast<IUnknown*>(raw)->QueryInterface(
-                winrt::guid_of<wuxc::Grid>(), winrt::put_abi(fe))) &&
-            fe && fe.IsLoaded()) {
-            g_overflowWeak = winrt::make_weak(fe);
-        }
-    } catch (...) {
-    }
-}
-
 void SweepContainerOnArrange(void* pThis,
                              winrt::weak_ref<wux::FrameworkElement>& storeWeak,
                              std::atomic<uint64_t>& lastTick,
@@ -3336,20 +3244,20 @@ void SweepContainerOnArrange(void* pThis,
     }
 }
 
-int32_t WINAPI SystemTrayFrame_ArrangeOverride_Hook(void* pThis, uint64_t finalSizeBits, void* pReturnSize) {
-    int32_t hr = SystemTrayFrame_ArrangeOverride_Original(pThis, finalSizeBits, pReturnSize);
+int32_t WINAPI SystemTrayFrame_ArrangeOverride_Hook(void* pThis, wf::Size size, wf::Size* pReturnSize) {
+    int32_t hr = SystemTrayFrame_ArrangeOverride_Original(pThis, size, pReturnSize);
     SweepContainerOnArrange(pThis, g_trayFrameWeak, g_lastTraySweepTick, g_lastTraySweepGen, 250, &g_systemTrayFound);
     return hr;
 }
 
-int32_t WINAPI SystemTrayFrame_MeasureOverride_Hook(void* pThis, uint64_t availSizeBits, void* pReturnSize) {
-    int32_t hr = SystemTrayFrame_MeasureOverride_Original(pThis, availSizeBits, pReturnSize);
+int32_t WINAPI SystemTrayFrame_MeasureOverride_Hook(void* pThis, wf::Size size, wf::Size* pReturnSize) {
+    int32_t hr = SystemTrayFrame_MeasureOverride_Original(pThis, size, pReturnSize);
     SweepContainerOnArrange(pThis, g_trayFrameWeak, g_lastTraySweepTick, g_lastTraySweepGen, 250, &g_systemTrayFound);
     return hr;
 }
 
-int32_t WINAPI Overflow_ArrangeOverride_Hook(void* pThis, uint64_t finalSizeBits, void* pReturnSize) {
-    int32_t hr = Overflow_ArrangeOverride_Original(pThis, finalSizeBits, pReturnSize);
+int32_t WINAPI Overflow_ArrangeOverride_Hook(void* pThis, wf::Size size, wf::Size* pReturnSize) {
+    int32_t hr = Overflow_ArrangeOverride_Original(pThis, size, pReturnSize);
     SweepContainerOnArrange(pThis, g_overflowWeak, g_lastOverflowSweepTick, g_lastOverflowSweepGen, 80, nullptr);
     return hr;
 }
@@ -3369,18 +3277,49 @@ int32_t WINAPI Overflow_OnApplyTemplate_Hook(void* pThis) {
     return hr;
 }
 
+void CaptureOverflowRootGridFromManager(void* pManager) {
+    if (lg::g_unloading.load() || !pManager || g_overflowWeak.get()) return;
+    // Same pattern as Windhawk's official taskbar-notification-icon-spacing mod:
+    // warm TopLevelWindowForOverflowXamlIsland popups do not re-fire OnApplyTemplate/ArrangeOverride.
+    IUnknown* raw = reinterpret_cast<IUnknown**>(pManager)[5];
+    if (!raw) return;
+    try {
+        wux::FrameworkElement fe{nullptr};
+        if (SUCCEEDED(raw->QueryInterface(winrt::guid_of<wuxc::Grid>(), winrt::put_abi(fe))) &&
+            fe && fe.IsLoaded()) {
+            g_overflowWeak = winrt::make_weak(fe);
+        }
+    } catch (...) {
+    }
+}
+
+void WINAPI OverflowManager_OnLoaded_Hook(void* pThis, void* pSender, void* pArgs) {
+    OverflowManager_OnLoaded_Original(pThis, pSender, pArgs);
+    if (lg::g_unloading.load() || !pSender) return;
+    try {
+        IUnknown* senderUnk = *reinterpret_cast<IUnknown* const*>(pSender);
+        if (!senderUnk) return;
+        wux::FrameworkElement fe{nullptr};
+        if (SUCCEEDED(senderUnk->QueryInterface(winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(fe))) && fe) {
+            g_overflowWeak = winrt::make_weak(fe);
+            DispatchWalkContainer(g_overflowWeak, false);
+        }
+    } catch (...) {
+    }
+}
+
 void WINAPI OverflowManager_InitializeIfNeeded_Hook(void* pThis) {
     OverflowManager_InitializeIfNeeded_Original(pThis);
     if (lg::g_unloading.load()) return;
-    if (!g_overflowWeak.get()) TryExtractOverflowRootGridFromManager(pThis);
-    if (g_overflowWeak.get()) DispatchWalkContainer(g_overflowWeak, true);
+    if (!g_overflowWeak.get()) CaptureOverflowRootGridFromManager(pThis);
+    if (g_overflowWeak.get()) DispatchWalkContainer(g_overflowWeak, false);
 }
 
 void WINAPI OverflowManager_Show_Hook(void* pThis, POINT pt, int32_t inputDeviceKind) {
     OverflowManager_Show_Original(pThis, pt, inputDeviceKind);
     if (lg::g_unloading.load()) return;
-    if (!g_overflowWeak.get()) TryExtractOverflowRootGridFromManager(pThis);
-    if (g_overflowWeak.get()) DispatchWalkContainer(g_overflowWeak, true);
+    if (!g_overflowWeak.get()) CaptureOverflowRootGridFromManager(pThis);
+    if (g_overflowWeak.get()) DispatchWalkContainer(g_overflowWeak, false);
 }
 
 void WINAPI SystemTrayController_UpdateOverflowIcons_Hook(void* pThis) {
@@ -3389,8 +3328,8 @@ void WINAPI SystemTrayController_UpdateOverflowIcons_Hook(void* pThis) {
     if (g_overflowWeak.get()) DispatchWalkContainer(g_overflowWeak, true);
 }
 
-int32_t WINAPI ImageIconContent_MeasureOverride_Hook(void* pThis, uint64_t availSizeBits, void* pReturnSize) {
-    int32_t hr = ImageIconContent_MeasureOverride_Original(pThis, availSizeBits, pReturnSize);
+int32_t WINAPI ImageIconContent_MeasureOverride_Hook(void* pThis, wf::Size size, wf::Size* pReturnSize) {
+    int32_t hr = ImageIconContent_MeasureOverride_Original(pThis, size, pReturnSize);
     if (lg::g_unloading.load() || !pThis) return hr;
     try {
         wux::FrameworkElement fe{nullptr};
@@ -3429,149 +3368,109 @@ void OnTaskbarFrameMeasure(void* pThis) {
     }
 }
 
-bool InitHooks(bool hasSharedTaskbarMeasureHook) {
-    SyncWhitelistFromSettings(lg::GetSettingsSnapshot());
+void MarkSharedMeasureReady() {
+    g_initialized.store(true, std::memory_order_release);
+}
 
-    if (HMODULE sysTray = GetModuleHandleW(L"SystemTray.dll")) {
-        WindhawkUtils::SYMBOL_HOOK systemTrayDllHooks[] = {
-            {
-                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::ArrangeOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-                &SystemTrayFrame_ArrangeOverride_Original,
-                SystemTrayFrame_ArrangeOverride_Hook,
-                true,
-            },
-            {
-                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-                &SystemTrayFrame_MeasureOverride_Original,
-                SystemTrayFrame_MeasureOverride_Hook,
-                true,
-            },
-            {
-                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::NotificationAreaOverflow,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::ArrangeOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-                &Overflow_ArrangeOverride_Original,
-                Overflow_ArrangeOverride_Hook,
-                true,
-            },
-            {
-                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::NotificationAreaOverflow,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::OnApplyTemplate(void))"},
-                &Overflow_OnApplyTemplate_Original,
-                Overflow_OnApplyTemplate_Hook,
-                true,
-            },
-            {
-                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::ImageIconContent,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-                &ImageIconContent_MeasureOverride_Original,
-                ImageIconContent_MeasureOverride_Hook,
-                true,
-            },
-            {
-                {LR"(private: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::InitializeIfNeeded(void))"},
-                &OverflowManager_InitializeIfNeeded_Original,
-                OverflowManager_InitializeIfNeeded_Hook,
-                true,
-            },
-            {
-                {LR"(public: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::Show(struct tagPOINT,enum winrt::WindowsUdk::UI::Shell::InputDeviceKind))"},
-                &OverflowManager_Show_Original,
-                OverflowManager_Show_Hook,
-                true,
-            },
-            {
-                {LR"(private: void __cdecl winrt::SystemTray::implementation::SystemTrayController::UpdateNotificationAreaOverflowIcons(void))"},
-                &SystemTrayController_UpdateOverflowIcons_Original,
-                SystemTrayController_UpdateOverflowIcons_Hook,
-                true,
-            },
-            {
-                {
-                    LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconView>)",
-                    LR"(struct winrt::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconView>)",
-                },
-                &g_pIidIconView, nullptr, true,
-            },
-            {
-                {
-                    LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconViewModel>)",
-                    LR"(struct winrt::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconViewModel>)",
-                },
-                &g_pIidIconViewModel, nullptr, true,
-            },
-            {
-                {
-                    LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconConfiguration>)",
-                    LR"(struct winrt::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconConfiguration>)",
-                },
-                &g_pIidIconConfiguration, nullptr, true,
-            },
-            {
-                {
-                    LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::SystemTray::INotificationAreaIconsDataModel>)",
-                    LR"(struct winrt::guid const winrt::impl::guid_v<struct winrt::SystemTray::INotificationAreaIconsDataModel>)",
-                },
-                &g_pIidNotifAreaDataModel, nullptr, true,
-            },
-            {
-                {
-                    LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::WindowsUdk::UI::Shell::INotificationAreaIcon6>)",
-                    LR"(struct winrt::guid const winrt::impl::guid_v<struct winrt::WindowsUdk::UI::Shell::INotificationAreaIcon6>)",
-                },
-                &g_pIidNotifAreaIcon6, nullptr, true,
-            },
-            {
-                {
-                    LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconContentView>)",
-                    LR"(struct winrt::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconContentView>)",
-                },
-                &g_pIidIconContentView, nullptr, true,
-            },
-            {
-                {
-                    LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconContentViewModel>)",
-                    LR"(struct winrt::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconContentViewModel>)",
-                },
-                &g_pIidIconContentViewModel, nullptr, true,
-            },
-        };
-        WindhawkUtils::HookSymbols(sysTray, systemTrayDllHooks, ARRAYSIZE(systemTrayDllHooks));
+bool InitSystemTrayHooks(HMODULE sysTray) {
+    if (!sysTray) return false;
+    WindhawkUtils::SYMBOL_HOOK systemTrayDllHooks[] = {
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::ArrangeOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+            &SystemTrayFrame_ArrangeOverride_Original,
+            SystemTrayFrame_ArrangeOverride_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+            &SystemTrayFrame_MeasureOverride_Original,
+            SystemTrayFrame_MeasureOverride_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::NotificationAreaOverflow,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::ArrangeOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+            &Overflow_ArrangeOverride_Original,
+            Overflow_ArrangeOverride_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::NotificationAreaOverflow,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::OnApplyTemplate(void))"},
+            &Overflow_OnApplyTemplate_Original,
+            Overflow_OnApplyTemplate_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::ImageIconContent,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+            &ImageIconContent_MeasureOverride_Original,
+            ImageIconContent_MeasureOverride_Hook,
+            true,
+        },
+        {
+            {LR"(private: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::InitializeIfNeeded(void))"},
+            &OverflowManager_InitializeIfNeeded_Original,
+            OverflowManager_InitializeIfNeeded_Hook,
+            true,
+        },
+        {
+            {LR"(public: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::Show(struct tagPOINT,enum winrt::WindowsUdk::UI::Shell::InputDeviceKind))"},
+            &OverflowManager_Show_Original,
+            OverflowManager_Show_Hook,
+            true,
+        },
+        {
+            {LR"(private: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::OnLoaded(struct winrt::Windows::Foundation::IInspectable const &,struct winrt::Windows::UI::Xaml::RoutedEventArgs const &))"},
+            &OverflowManager_OnLoaded_Original,
+            OverflowManager_OnLoaded_Hook,
+            true,
+        },
+        {
+            {LR"(private: void __cdecl winrt::SystemTray::implementation::SystemTrayController::UpdateNotificationAreaOverflowIcons(void))"},
+            &SystemTrayController_UpdateOverflowIcons_Original,
+            SystemTrayController_UpdateOverflowIcons_Hook,
+            true,
+        },
+    };
+    bool ok = WindhawkUtils::HookSymbols(sysTray, systemTrayDllHooks, ARRAYSIZE(systemTrayDllHooks));
+    if (ok &&
+        (SystemTrayFrame_ArrangeOverride_Original || SystemTrayFrame_MeasureOverride_Original ||
+         Overflow_ArrangeOverride_Original || Overflow_OnApplyTemplate_Original ||
+         ImageIconContent_MeasureOverride_Original || OverflowManager_InitializeIfNeeded_Original ||
+         OverflowManager_Show_Original || OverflowManager_OnLoaded_Original ||
+         SystemTrayController_UpdateOverflowIcons_Original)) {
+        g_initialized.store(true, std::memory_order_release);
+        Wh_Log(L"[Tray] SystemTray.dll hooks initialized");
+        return true;
     }
+    return false;
+}
 
-    if (HMODULE taskbarDll = GetModuleHandleW(L"taskbar.dll")) {
-        WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
-            {
-                {LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
-                &CTaskBand_ITaskListWndSite_vftable, nullptr, true,
-            },
-            {
-                {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
-                &CTaskBand_GetTaskbarHost_Original, nullptr, true,
-            },
-            {
-                {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
-                &TaskbarHost_FrameHeight_Original, nullptr, true,
-            },
-            {
-                {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
-                &std__Ref_count_base__Decref_Original, nullptr, true,
-            },
-        };
-        WindhawkUtils::HookSymbols(taskbarDll, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
+bool InitTaskbarDllHooks(HMODULE taskbarDll) {
+    if (!taskbarDll) return false;
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
+        {
+            {LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
+            &CTaskBand_ITaskListWndSite_vftable, nullptr, true,
+        },
+        {
+            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
+            &CTaskBand_GetTaskbarHost_Original, nullptr, true,
+        },
+        {
+            {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
+            &TaskbarHost_FrameHeight_Original, nullptr, true,
+        },
+        {
+            {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
+            &std__Ref_count_base__Decref_Original, nullptr, true,
+        },
+    };
+    bool ok = WindhawkUtils::HookSymbols(taskbarDll, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
+    if (ok && CTaskBand_GetTaskbarHost_Original) {
+        g_initialized.store(true, std::memory_order_release);
+        Wh_Log(L"[Tray] taskbar.dll lookups initialized");
+        return true;
     }
-
-    const bool anyHook =
-        hasSharedTaskbarMeasureHook ||
-        SystemTrayFrame_ArrangeOverride_Original != nullptr ||
-        SystemTrayFrame_MeasureOverride_Original != nullptr ||
-        Overflow_ArrangeOverride_Original != nullptr ||
-        Overflow_OnApplyTemplate_Original != nullptr ||
-        ImageIconContent_MeasureOverride_Original != nullptr ||
-        OverflowManager_InitializeIfNeeded_Original != nullptr ||
-        OverflowManager_Show_Original != nullptr ||
-        SystemTrayController_UpdateOverflowIcons_Original != nullptr ||
-        CTaskBand_GetTaskbarHost_Original != nullptr;
-
-    g_initialized.store(anyHook, std::memory_order_release);
-    if (anyHook) Wh_Log(L"[Tray] Hooks initialized");
-    return anyHook;
+    return false;
 }
 
 void OnSettingsChanged() {
@@ -3582,26 +3481,72 @@ void OnSettingsChanged() {
         std::lock_guard<std::mutex> lock(g_stateMutex);
         g_lru.PurgeStale(cfg.opticalGeneration);
     }
-    ReapplyOrRestoreAllDispatchers(!cfg.enableTray, false);
-    if (cfg.enableTray) {
-        if (g_trayFrameWeak.get()) {
-            DispatchWalkContainer(g_trayFrameWeak, false);
-        } else {
+    auto hwnds = lg::EnumCurrentProcessTaskbarWindows();
+    if (!hwnds.empty()) {
+        bool needCold = false;
+        lg::RunFromWindowThread(
+            hwnds[0],
+            [](void* p) {
+                bool* outNeedCold = reinterpret_cast<bool*>(p);
+                lg::OpticalSettings cur = lg::GetSettingsSnapshot();
+                ReapplyOrRestoreAllDispatchers(!cur.enableTray);
+                if (cur.enableTray) {
+                    if (g_trayFrameWeak.get()) {
+                        DispatchWalkContainer(g_trayFrameWeak, false);
+                    } else if (outNeedCold) {
+                        *outNeedCold = true;
+                    }
+                    DispatchWalkContainer(g_overflowWeak, true);
+                }
+            },
+            &needCold);
+        if (needCold) {
             SweepTaskbarColdStart();
         }
-        DispatchWalkContainer(g_overflowWeak, true);
     }
 }
 
 void BeforeUninit() {
     if (!g_initialized.load(std::memory_order_acquire)) return;
-    for (int i = 0; i < 100 && g_pendingAsyncOps.load(std::memory_order_acquire) > 0; ++i) {
-        Sleep(15);
+    {
+        std::vector<std::shared_ptr<PendingRtbOp>> rtbCancel;
+        std::vector<wf::IAsyncAction> sbsCancel;
+        {
+            std::lock_guard<std::mutex> lk(g_keepMutex);
+            rtbCancel = g_keepRtbOps;
+            sbsCancel = g_keepSbsOps;
+        }
+        for (auto& op : rtbCancel) {
+            if (!op) continue;
+            try { if (op->renderOp) op->renderOp.Cancel(); } catch (...) {}
+            try { if (op->pixOp) op->pixOp.Cancel(); } catch (...) {}
+        }
+        for (auto& act : sbsCancel) {
+            try { if (act) act.Cancel(); } catch (...) {}
+        }
     }
-    ReapplyOrRestoreAllDispatchers(true, true);
+    auto hwnds = lg::EnumCurrentProcessTaskbarWindows();
+    for (HWND hwnd : hwnds) {
+        lg::RunFromWindowThread(
+            hwnd,
+            [](void*) { RestoreAndDetachAccessibleOnCurrentUiThread(); },
+            nullptr);
+    }
+    ReapplyOrRestoreAllDispatchers(true);
+    while (lg::g_pendingAsyncOps.load(std::memory_order_acquire) > 0) {
+        Sleep(10);
+    }
+    if (!hwnds.empty()) {
+        lg::RunFromWindowThread(
+            hwnds[0],
+            [](void*) {
+                std::lock_guard<std::mutex> lock(g_stateMutex);
+                g_imgMap.reset();
+            },
+            nullptr);
+    }
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        g_imgMap.clear();
         g_lru.Clear();
     }
     {
@@ -3662,26 +3607,32 @@ struct CaptureTask {
 };
 
 std::mutex g_stateMutex;
-std::atomic<int> g_pendingAsyncOps{0};
 std::atomic<int> g_activeRtbCount{0};
 std::atomic<bool> g_hookInstalled{false};
 std::atomic<uint64_t> g_lastWalkTick{0};
 std::atomic<uint64_t> g_pendingTrailingScanTick{0};
 
 std::unordered_map<void*, SbsRecord> g_sbsMap;
-std::unordered_map<void*, ImgRecord> g_imgMap;
+[[clang::no_destroy]] std::optional<std::unordered_map<void*, ImgRecord>> g_imgMap;
 std::unordered_map<std::wstring, lg::RawImage> g_uriOrigCache;
 std::deque<CaptureTask> g_rtbQueue;
 lg::BoundedLruCache<lg::RawImage> g_lru(256, lg::kMaxCacheBytes);
+
+std::unordered_map<void*, ImgRecord>& EnsureImgMapLocked() {
+    if (!g_imgMap.has_value()) {
+        g_imgMap.emplace();
+    }
+    return *g_imgMap;
+}
 
 std::mutex g_keepMutex;
 std::vector<std::shared_ptr<PendingRtbOp>> g_keepRtbOps;
 std::vector<wf::IAsyncAction> g_keepSbsOps;
 
-HWND g_coreWnd = nullptr;
-wux::FrameworkElement g_rootFe{nullptr};
-wuc::CoreWindow g_coreWinObj{nullptr};
-wux::Window g_xamlWinObj{nullptr};
+std::atomic<HWND> g_coreWnd{nullptr};
+[[clang::no_destroy]] wux::FrameworkElement g_rootFe{nullptr};
+[[clang::no_destroy]] wuc::CoreWindow g_coreWinObj{nullptr};
+[[clang::no_destroy]] wux::Window g_xamlWinObj{nullptr};
 winrt::event_token g_layoutUpdatedToken{};
 winrt::event_token g_coreVisToken{};
 winrt::event_token g_winActToken{};
@@ -3689,7 +3640,7 @@ bool g_uiEventsHooked = false;
 
 std::mutex g_cvMutex;
 std::condition_variable g_cv;
-std::thread g_worker;
+[[clang::no_destroy]] std::optional<std::thread> g_worker;
 
 thread_local bool t_inOurSetBitmap = false;
 thread_local bool t_inImgSourceOverride = false;
@@ -3699,15 +3650,8 @@ SetBitmapAsync_t SetBitmapAsync_Original = nullptr;
 
 bool IsWindowCloaked(HWND hwnd) {
     if (!hwnd) return true;
-    using PFN_DwmGetWindowAttribute = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
-    static PFN_DwmGetWindowAttribute pDwm = []() -> PFN_DwmGetWindowAttribute {
-        HMODULE m = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        return m ? reinterpret_cast<PFN_DwmGetWindowAttribute>(GetProcAddress(m, "DwmGetWindowAttribute")) : nullptr;
-    }();
-    if (!pDwm) return false;
     BOOL cloaked = FALSE;
-    constexpr DWORD kDwmwaCloaked = 14;
-    if (SUCCEEDED(pDwm(hwnd, kDwmwaCloaked, &cloaked, sizeof(cloaked)))) {
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked)))) {
         return cloaked != FALSE;
     }
     return false;
@@ -3787,7 +3731,8 @@ void KeepSbsAction(wf::IAsyncAction const& act) {
         std::lock_guard<std::mutex> lk(g_keepMutex);
         g_keepSbsOps.push_back(act);
     }
-    act.Completed([act](wf::IAsyncAction const&, wf::AsyncStatus) {
+    auto opGuard = lg::MakeAsyncOpGuard();
+    act.Completed([act, opGuard](wf::IAsyncAction const&, wf::AsyncStatus) {
         std::lock_guard<std::mutex> lk(g_keepMutex);
         for (size_t i = 0; i < g_keepSbsOps.size(); ++i) {
             if (winrt::get_abi(g_keepSbsOps[i]) == winrt::get_abi(act)) {
@@ -3819,8 +3764,8 @@ void PruneMapsLocked() {
     if (g_sbsMap.size() > kMaxSbsRecords) {
         std::erase_if(g_sbsMap, [](const auto& kv) { return !kv.second.weakSbs.get(); });
     }
-    if (g_imgMap.size() > kMaxSbsRecords) {
-        std::erase_if(g_imgMap, [](const auto& kv) { return !kv.second.weakImg.get(); });
+    if (g_imgMap.has_value() && g_imgMap->size() > kMaxSbsRecords) {
+        std::erase_if(*g_imgMap, [](const auto& kv) { return !kv.second.weakImg.get(); });
     }
 }
 
@@ -3918,9 +3863,10 @@ void EnsureSetBitmapHookInstalledOnUiThread() {
 
         void* target = vtbl[6];
         if (!g_hookInstalled.exchange(true, std::memory_order_acq_rel)) {
-            if (Wh_SetFunctionHook(target,
-                                   reinterpret_cast<void*>(SetBitmapAsync_Hook),
-                                   reinterpret_cast<void**>(&SetBitmapAsync_Original))) {
+            if (WindhawkUtils::SetFunctionHook(
+                    reinterpret_cast<SetBitmapAsync_t>(target),
+                    SetBitmapAsync_Hook,
+                    &SetBitmapAsync_Original)) {
                 Wh_ApplyHookOperations();
                 Wh_Log(L"[StartMenu] SoftwareBitmapSource::SetBitmapAsync hooked");
             } else {
@@ -4011,8 +3957,9 @@ void ApplyToImgNonSbs(const wuxc::Image& img, void* imgKey, const lg::OpticalSet
     uint32_t curApplied = 0;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it == g_imgMap.end()) return;
+        if (!g_imgMap.has_value()) return;
+        auto it = g_imgMap->find(imgKey);
+        if (it == g_imgMap->end()) return;
         origSnap = it->second.origBgra;
         origH = it->second.origHash;
         origSrc = it->second.origNonSbsSource;
@@ -4026,10 +3973,12 @@ void ApplyToImgNonSbs(const wuxc::Image& img, void* imgKey, const lg::OpticalSet
                 img.Source(origSrc);
                 t_inImgSourceOverride = false;
                 std::lock_guard<std::mutex> lock(g_stateMutex);
-                auto it = g_imgMap.find(imgKey);
-                if (it != g_imgMap.end()) {
-                    it->second.appliedGeneration = 0;
-                    it->second.glassSbsOverlay = nullptr;
+                if (g_imgMap.has_value()) {
+                    auto it = g_imgMap->find(imgKey);
+                    if (it != g_imgMap->end()) {
+                        it->second.appliedGeneration = 0;
+                        it->second.glassSbsOverlay = nullptr;
+                    }
                 }
             } catch (...) {
                 t_inImgSourceOverride = false;
@@ -4050,10 +3999,12 @@ void ApplyToImgNonSbs(const wuxc::Image& img, void* imgKey, const lg::OpticalSet
         img.Source(glassSbs);
         t_inImgSourceOverride = false;
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it != g_imgMap.end()) {
-            it->second.glassSbsOverlay = winrt::make_weak(glassSbs);
-            it->second.appliedGeneration = cfg.generation;
+        if (g_imgMap.has_value()) {
+            auto it = g_imgMap->find(imgKey);
+            if (it != g_imgMap->end()) {
+                it->second.glassSbsOverlay = winrt::make_weak(glassSbs);
+                it->second.appliedGeneration = cfg.generation;
+            }
         }
     } catch (...) {
         t_inImgSourceOverride = false;
@@ -4120,7 +4071,7 @@ void QueueColdCapture(const wuxc::Image& img, void* imgKey, void* sbsKey,
         rec.captureInFlight = true;
         rec.captureAttemptedGen = gen;
     } else {
-        auto& rec = g_imgMap[imgKey];
+        auto& rec = EnsureImgMapLocked()[imgKey];
         if (!rec.origBgra.bgra.empty() || rec.captureInFlight || rec.captureAttemptedGen == gen) return;
         rec.captureInFlight = true;
         rec.captureAttemptedGen = gen;
@@ -4129,7 +4080,7 @@ void QueueColdCapture(const wuxc::Image& img, void* imgKey, void* sbsKey,
         g_rtbQueue.push_back(CaptureTask{winrt::make_weak(img), imgKey, sbsKey, isSbs, uriKey});
     } else {
         if (isSbs) g_sbsMap[sbsKey].captureInFlight = false;
-        else g_imgMap[imgKey].captureInFlight = false;
+        else if (g_imgMap.has_value()) (*g_imgMap)[imgKey].captureInFlight = false;
     }
 }
 
@@ -4141,9 +4092,9 @@ void ClearCaptureInFlightFlag(const CaptureTask& task, bool resetGen = false) {
             it->second.captureInFlight = false;
             if (resetGen) it->second.captureAttemptedGen = 0;
         }
-    } else {
-        auto it = g_imgMap.find(task.imgKey);
-        if (it != g_imgMap.end()) {
+    } else if (g_imgMap.has_value()) {
+        auto it = g_imgMap->find(task.imgKey);
+        if (it != g_imgMap->end()) {
             it->second.captureInFlight = false;
             if (resetGen) it->second.captureAttemptedGen = 0;
         }
@@ -4151,7 +4102,7 @@ void ClearCaptureInFlightFlag(const CaptureTask& task, bool resetGen = false) {
 }
 
 void StartSingleRtbCapture(const CaptureTask& task) {
-    if (lg::g_unloading.load(std::memory_order_acquire) || !IsStartMenuVisibleOnScreen(g_coreWnd)) {
+    if (lg::g_unloading.load(std::memory_order_acquire) || !IsStartMenuVisibleOnScreen(g_coreWnd.load(std::memory_order_acquire))) {
         ClearCaptureInFlightFlag(task, true);
         return;
     }
@@ -4180,9 +4131,9 @@ void StartSingleRtbCapture(const CaptureTask& task) {
                 }
             } else if (!task.uriKey.empty()) {
                 auto uit = g_uriOrigCache.find(task.uriKey);
-                if (uit != g_uriOrigCache.end()) {
-                    auto it = g_imgMap.find(task.imgKey);
-                    if (it != g_imgMap.end()) {
+                if (uit != g_uriOrigCache.end() && g_imgMap.has_value()) {
+                    auto it = g_imgMap->find(task.imgKey);
+                    if (it != g_imgMap->end()) {
                         it->second.origBgra = uit->second;
                         it->second.origHash = lg::Fnv1a64(uit->second.bgra.data(), uit->second.bgra.size());
                         it->second.captureInFlight = false;
@@ -4201,7 +4152,7 @@ void StartSingleRtbCapture(const CaptureTask& task) {
         }
 
         g_activeRtbCount.fetch_add(1, std::memory_order_acq_rel);
-        g_pendingAsyncOps.fetch_add(1, std::memory_order_acq_rel);
+        auto opGuard = lg::MakeAsyncOpGuard();
 
         wuxmi::RenderTargetBitmap rtb;
         auto renderOp = rtb.RenderAsync(img);
@@ -4218,13 +4169,12 @@ void StartSingleRtbCapture(const CaptureTask& task) {
                 std::erase(g_keepRtbOps, keeper);
             }
             g_activeRtbCount.fetch_sub(1, std::memory_order_acq_rel);
-            g_pendingAsyncOps.fetch_sub(1, std::memory_order_acq_rel);
             if (!lg::g_unloading.load(std::memory_order_acquire)) {
                 PumpColdCaptureQueue();
             }
         };
 
-        renderOp.Completed([rtb, keeper, task, finishKeep](wf::IAsyncAction const&, wf::AsyncStatus st) {
+        renderOp.Completed([rtb, keeper, task, finishKeep, opGuard](wf::IAsyncAction const&, wf::AsyncStatus st) {
             if (lg::g_unloading.load(std::memory_order_acquire) || st != wf::AsyncStatus::Completed) {
                 ClearCaptureInFlightFlag(task, st != wf::AsyncStatus::Completed);
                 finishKeep();
@@ -4240,7 +4190,7 @@ void StartSingleRtbCapture(const CaptureTask& task) {
                 }
                 auto pixOp = rtb.GetPixelsAsync();
                 keeper->pixOp = pixOp;
-                pixOp.Completed([rtb, keeper, pw, ph, task, finishKeep](
+                pixOp.Completed([rtb, keeper, pw, ph, task, finishKeep, opGuard](
                                     wf::IAsyncOperation<wss::IBuffer> const& op, wf::AsyncStatus pst) {
                     if (lg::g_unloading.load(std::memory_order_acquire) || pst != wf::AsyncStatus::Completed) {
                         ClearCaptureInFlightFlag(task, pst != wf::AsyncStatus::Completed);
@@ -4267,8 +4217,8 @@ void StartSingleRtbCapture(const CaptureTask& task) {
                                     rec.origBgra = std::move(straight);
                                     rec.origHash = sh;
                                 }
-                            } else {
-                                auto& rec = g_imgMap[task.imgKey];
+                            } else if (g_imgMap.has_value()) {
+                                auto& rec = (*g_imgMap)[task.imgKey];
                                 rec.captureInFlight = false;
                                 if (rec.origBgra.bgra.empty()) {
                                     rec.origBgra = straight;
@@ -4293,7 +4243,8 @@ void StartSingleRtbCapture(const CaptureTask& task) {
                         if (auto im = task.weakImg.get()) {
                             auto disp = im.Dispatcher();
                             if (disp && !disp.HasThreadAccess()) {
-                                disp.RunAsync(wuc::CoreDispatcherPriority::Normal, [dispatchApply]() { dispatchApply(); });
+                                auto applyGuard = lg::MakeAsyncOpGuard();
+                                disp.RunAsync(wuc::CoreDispatcherPriority::Normal, [dispatchApply, applyGuard]() { dispatchApply(); });
                             } else {
                                 dispatchApply();
                             }
@@ -4339,7 +4290,7 @@ void ProcessImageElement(const wuxc::Image& img, const lg::OpticalSettings& cfg,
     bool needAttach = false;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto& irec = g_imgMap[imgKey];
+        auto& irec = EnsureImgMapLocked()[imgKey];
         irec.weakImg = winrt::make_weak(img);
         needAttach = !irec.callbacksAttached;
         if (needAttach) irec.callbacksAttached = true;
@@ -4356,22 +4307,24 @@ void ProcessImageElement(const wuxc::Image& img, const lg::OpticalSettings& cfg,
                         auto s = im.Source();
                         {
                             std::lock_guard<std::mutex> lock(g_stateMutex);
-                            auto it = g_imgMap.find(imgKey);
-                            if (it != g_imgMap.end()) {
-                                auto ov = it->second.glassSbsOverlay.get();
-                                if (ov && s && winrt::get_abi(ov) == winrt::get_abi(s)) return;
-                                if (s) {
-                                    it->second.origNonSbsSource = s.try_as<wuxmi::SoftwareBitmapSource>() ? nullptr : s;
+                            if (g_imgMap.has_value()) {
+                                auto it = g_imgMap->find(imgKey);
+                                if (it != g_imgMap->end()) {
+                                    auto ov = it->second.glassSbsOverlay.get();
+                                    if (ov && s && winrt::get_abi(ov) == winrt::get_abi(s)) return;
+                                    if (s) {
+                                        it->second.origNonSbsSource = s.try_as<wuxmi::SoftwareBitmapSource>() ? nullptr : s;
+                                    }
+                                    it->second.origBgra.bgra.clear();
+                                    it->second.origHash = 0;
+                                    it->second.appliedGeneration = 0;
+                                    it->second.captureAttemptedGen = 0;
                                 }
-                                it->second.origBgra.bgra.clear();
-                                it->second.origHash = 0;
-                                it->second.appliedGeneration = 0;
-                                it->second.captureAttemptedGen = 0;
                             }
                         }
                         lg::OpticalSettings cur = lg::GetSettingsSnapshot();
                         if (cur.enableStartMenu) {
-                            ProcessImageElement(im, cur, IsStartMenuVisibleOnScreen(g_coreWnd));
+                            ProcessImageElement(im, cur, IsStartMenuVisibleOnScreen(g_coreWnd.load(std::memory_order_acquire)));
                         }
                     }
                 });
@@ -4380,15 +4333,17 @@ void ProcessImageElement(const wuxc::Image& img, const lg::OpticalSettings& cfg,
                 if (auto im = weakImg.get()) {
                     lg::OpticalSettings cur = lg::GetSettingsSnapshot();
                     if (cur.enableStartMenu) {
-                        ProcessImageElement(im, cur, IsStartMenuVisibleOnScreen(g_coreWnd));
+                        ProcessImageElement(im, cur, IsStartMenuVisibleOnScreen(g_coreWnd.load(std::memory_order_acquire)));
                     }
                 }
             });
             std::lock_guard<std::mutex> lock(g_stateMutex);
-            auto it = g_imgMap.find(imgKey);
-            if (it != g_imgMap.end()) {
-                it->second.propToken = pTok;
-                it->second.openedToken = oTok;
+            if (g_imgMap.has_value()) {
+                auto it = g_imgMap->find(imgKey);
+                if (it != g_imgMap->end()) {
+                    it->second.propToken = pTok;
+                    it->second.openedToken = oTok;
+                }
             }
         } catch (...) {
         }
@@ -4408,8 +4363,10 @@ void ProcessImageElement(const wuxc::Image& img, const lg::OpticalSettings& cfg,
             srec.weakSbs = winrt::make_weak(sbs);
             srec.approvedAppIcon = true;
             hasOrig = !srec.origBgra.bgra.empty();
-            auto it = g_imgMap.find(imgKey);
-            if (it != g_imgMap.end()) it->second.origNonSbsSource = nullptr;
+            if (g_imgMap.has_value()) {
+                auto it = g_imgMap->find(imgKey);
+                if (it != g_imgMap->end()) it->second.origNonSbsSource = nullptr;
+            }
         }
         if (hasOrig) {
             ApplyToSbsKey(sbsKey, cfg);
@@ -4421,13 +4378,15 @@ void ProcessImageElement(const wuxc::Image& img, const lg::OpticalSettings& cfg,
 
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it != g_imgMap.end()) {
-            auto ov = it->second.glassSbsOverlay.get();
-            if (ov && winrt::get_abi(ov) == winrt::get_abi(src)) {
-                if (cfg.enableStartMenu && it->second.appliedGeneration == cfg.generation) return;
-            } else {
-                it->second.origNonSbsSource = src;
+        if (g_imgMap.has_value()) {
+            auto it = g_imgMap->find(imgKey);
+            if (it != g_imgMap->end()) {
+                auto ov = it->second.glassSbsOverlay.get();
+                if (ov && winrt::get_abi(ov) == winrt::get_abi(src)) {
+                    if (cfg.enableStartMenu && it->second.appliedGeneration == cfg.generation) return;
+                } else {
+                    it->second.origNonSbsSource = src;
+                }
             }
         }
     }
@@ -4445,16 +4404,18 @@ void ProcessImageElement(const wuxc::Image& img, const lg::OpticalSettings& cfg,
     bool ready = false;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        auto it = g_imgMap.find(imgKey);
-        if (it != g_imgMap.end()) {
-            if (it->second.origBgra.bgra.empty() && !uriKey.empty()) {
-                auto uit = g_uriOrigCache.find(uriKey);
-                if (uit != g_uriOrigCache.end()) {
-                    it->second.origBgra = uit->second;
-                    it->second.origHash = lg::Fnv1a64(uit->second.bgra.data(), uit->second.bgra.size());
+        if (g_imgMap.has_value()) {
+            auto it = g_imgMap->find(imgKey);
+            if (it != g_imgMap->end()) {
+                if (it->second.origBgra.bgra.empty() && !uriKey.empty()) {
+                    auto uit = g_uriOrigCache.find(uriKey);
+                    if (uit != g_uriOrigCache.end()) {
+                        it->second.origBgra = uit->second;
+                        it->second.origHash = lg::Fnv1a64(uit->second.bgra.data(), uit->second.bgra.size());
+                    }
                 }
+                ready = !it->second.origBgra.bgra.empty();
             }
-            ready = !it->second.origBgra.bgra.empty();
         }
     }
 
@@ -4525,9 +4486,11 @@ void ScanStartMenuOnUiThread(bool allowCapture) {
             for (const auto& [k, rec] : g_sbsMap) {
                 if (rec.appliedGeneration != 0) sbsKeys.push_back(k);
             }
-            for (const auto& [k, rec] : g_imgMap) {
-                if (rec.appliedGeneration != 0) {
-                    if (auto im = rec.weakImg.get()) imgs.emplace_back(k, std::move(im));
+            if (g_imgMap.has_value()) {
+                for (const auto& [k, rec] : *g_imgMap) {
+                    if (rec.appliedGeneration != 0) {
+                        if (auto im = rec.weakImg.get()) imgs.emplace_back(k, std::move(im));
+                    }
                 }
             }
         }
@@ -4596,30 +4559,23 @@ void AttachCoreUiEventsOnUiThread() {
             g_rootFe = fe;
             g_layoutUpdatedToken = fe.LayoutUpdated([](wf::IInspectable const&, wf::IInspectable const&) {
                 if (lg::g_unloading.load(std::memory_order_acquire)) return;
-                if (!IsStartMenuVisibleOnScreen(g_coreWnd)) return;
+                if (!IsStartMenuVisibleOnScreen(g_coreWnd.load(std::memory_order_acquire))) return;
                 if (!lg::GetSettingsSnapshot().enableStartMenu) return;
-                uint64_t now = GetTickCount64();
-                uint64_t prev = g_lastWalkTick.load(std::memory_order_relaxed);
-                if (now - prev < 120) {
-                    g_pendingTrailingScanTick.store(now, std::memory_order_release);
-                    g_cv.notify_all();
-                    return;
-                }
-                g_lastWalkTick.store(now, std::memory_order_relaxed);
-                ScanStartMenuOnUiThread(true);
+                g_pendingTrailingScanTick.store(GetTickCount64(), std::memory_order_release);
+                g_cv.notify_all();
             });
         }
         if (auto cw = wuc::CoreWindow::GetForCurrentThread()) {
             g_coreWinObj = cw;
             g_winActToken = cw.Activated([](wuc::CoreWindow const&, wuc::WindowActivatedEventArgs const&) {
                 if (lg::g_unloading.load(std::memory_order_acquire)) return;
-                if (IsStartMenuVisibleOnScreen(g_coreWnd) && lg::GetSettingsSnapshot().enableStartMenu) {
+                if (IsStartMenuVisibleOnScreen(g_coreWnd.load(std::memory_order_acquire)) && lg::GetSettingsSnapshot().enableStartMenu) {
                     ScanStartMenuOnUiThread(true);
                 }
             });
             g_coreVisToken = cw.VisibilityChanged([](wuc::CoreWindow const&, wuc::VisibilityChangedEventArgs const& args) {
                 if (lg::g_unloading.load(std::memory_order_acquire)) return;
-                if (args.Visible() && IsStartMenuVisibleOnScreen(g_coreWnd) && lg::GetSettingsSnapshot().enableStartMenu) {
+                if (args.Visible() && IsStartMenuVisibleOnScreen(g_coreWnd.load(std::memory_order_acquire)) && lg::GetSettingsSnapshot().enableStartMenu) {
                     ScanStartMenuOnUiThread(true);
                 }
             });
@@ -4662,9 +4618,11 @@ void DetachAndRestoreAllOnUiThread() {
         for (const auto& [k, rec] : g_sbsMap) {
             if (rec.appliedGeneration != 0) sbsKeys.push_back(k);
         }
-        for (const auto& [k, rec] : g_imgMap) {
-            if (rec.appliedGeneration != 0) {
-                if (auto im = rec.weakImg.get()) imgs.emplace_back(k, std::move(im));
+        if (g_imgMap.has_value()) {
+            for (const auto& [k, rec] : *g_imgMap) {
+                if (rec.appliedGeneration != 0) {
+                    if (auto im = rec.weakImg.get()) imgs.emplace_back(k, std::move(im));
+                }
             }
         }
     }
@@ -4674,8 +4632,10 @@ void DetachAndRestoreAllOnUiThread() {
     std::vector<ImgRecord> imgCleanup;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        for (auto& [k, rec] : g_imgMap) imgCleanup.push_back(std::move(rec));
-        g_imgMap.clear();
+        if (g_imgMap.has_value()) {
+            for (auto& [k, rec] : *g_imgMap) imgCleanup.push_back(std::move(rec));
+            g_imgMap.reset();
+        }
         g_sbsMap.clear();
         g_uriOrigCache.clear();
         g_rtbQueue.clear();
@@ -4713,9 +4673,10 @@ HWND FindCoreWnd() {
 }
 
 void ApplyOrRestoreOnCoreThread(bool allowCapture) {
-    HWND core = g_coreWnd ? g_coreWnd : FindCoreWnd();
+    HWND cur = g_coreWnd.load(std::memory_order_acquire);
+    HWND core = (cur && IsWindow(cur)) ? cur : FindCoreWnd();
     if (!core) return;
-    g_coreWnd = core;
+    g_coreWnd.store(core, std::memory_order_release);
     lg::RunFromWindowThread(
         core,
         [](void* p) {
@@ -4729,38 +4690,37 @@ void ApplyOrRestoreOnCoreThread(bool allowCapture) {
 void WorkerLoop() {
     bool wasVisible = false;
     while (!lg::g_unloading.load(std::memory_order_acquire)) {
-        if (!g_coreWnd || !IsWindow(g_coreWnd)) {
-            if (HWND core = FindCoreWnd()) {
-                g_coreWnd = core;
+        HWND core = g_coreWnd.load(std::memory_order_acquire);
+        if (!core || !IsWindow(core)) {
+            if (HWND found = FindCoreWnd()) {
+                g_coreWnd.store(found, std::memory_order_release);
+                core = found;
                 lg::RunFromWindowThread(
                     core,
                     [](void*) {
                         AttachCoreUiEventsOnUiThread();
                         if (lg::GetSettingsSnapshot().enableStartMenu) {
-                            ScanStartMenuOnUiThread(IsStartMenuVisibleOnScreen(g_coreWnd));
+                            ScanStartMenuOnUiThread(IsStartMenuVisibleOnScreen(g_coreWnd.load(std::memory_order_acquire)));
                         }
                     },
                     nullptr);
             }
         } else {
-            bool nowVisible = IsStartMenuVisibleOnScreen(g_coreWnd);
+            bool nowVisible = IsStartMenuVisibleOnScreen(core);
             uint64_t nowTick = GetTickCount64();
-            uint64_t lastWalk = g_lastWalkTick.load(std::memory_order_relaxed);
             uint64_t pendingTick = g_pendingTrailingScanTick.load(std::memory_order_acquire);
-            bool needTrailing = nowVisible && pendingTick != 0 && (nowTick - lastWalk >= 120);
-            bool needPeriodicVisible = nowVisible && (nowTick - lastWalk >= 350);
-            if ((nowVisible && !wasVisible) || needTrailing || needPeriodicVisible) {
+            bool needTrailing = nowVisible && pendingTick != 0 && (nowTick - pendingTick >= 150);
+            if ((nowVisible && !wasVisible) || needTrailing) {
+                g_pendingTrailingScanTick.store(0, std::memory_order_release);
                 if (lg::GetSettingsSnapshot().enableStartMenu) {
                     g_lastWalkTick.store(nowTick, std::memory_order_relaxed);
                     lg::RunFromWindowThread(
-                        g_coreWnd,
+                        core,
                         [](void*) {
                             AttachCoreUiEventsOnUiThread();
                             ScanStartMenuOnUiThread(true);
                         },
                         nullptr);
-                } else {
-                    g_pendingTrailingScanTick.store(0, std::memory_order_release);
                 }
             }
             wasVisible = nowVisible;
@@ -4768,25 +4728,26 @@ void WorkerLoop() {
 
         std::unique_lock<std::mutex> lk(g_cvMutex);
         g_cv.wait_for(lk, std::chrono::milliseconds(150), []() {
-            return lg::g_unloading.load(std::memory_order_acquire);
+            return lg::g_unloading.load(std::memory_order_acquire) ||
+                   g_pendingTrailingScanTick.load(std::memory_order_acquire) != 0;
         });
     }
 }
 
 void AfterInit() {
     if (HWND core = FindCoreWnd()) {
-        g_coreWnd = core;
+        g_coreWnd.store(core, std::memory_order_release);
         lg::RunFromWindowThread(
             core,
             [](void*) {
                 AttachCoreUiEventsOnUiThread();
                 if (lg::GetSettingsSnapshot().enableStartMenu) {
-                    ScanStartMenuOnUiThread(IsStartMenuVisibleOnScreen(g_coreWnd));
+                    ScanStartMenuOnUiThread(IsStartMenuVisibleOnScreen(g_coreWnd.load(std::memory_order_acquire)));
                 }
             },
             nullptr);
     }
-    g_worker = std::thread(WorkerLoop);
+    g_worker.emplace(WorkerLoop);
 }
 
 void OnSettingsChanged() {
@@ -4795,20 +4756,53 @@ void OnSettingsChanged() {
         std::lock_guard<std::mutex> lock(g_stateMutex);
         g_lru.PurgeStale(cfg.opticalGeneration);
     }
-    ApplyOrRestoreOnCoreThread(cfg.enableStartMenu && IsStartMenuVisibleOnScreen(g_coreWnd));
+    ApplyOrRestoreOnCoreThread(cfg.enableStartMenu && IsStartMenuVisibleOnScreen(g_coreWnd.load(std::memory_order_acquire)));
 }
 
 void BeforeUninit() {
     g_cv.notify_all();
-    if (g_worker.joinable()) {
-        g_worker.join();
+    if (g_worker.has_value()) {
+        if (g_worker->joinable()) {
+            g_worker->join();
+        }
+        g_worker.reset();
     }
-    for (int i = 0; i < 100 && g_pendingAsyncOps.load(std::memory_order_acquire) > 0; ++i) {
-        Sleep(15);
+    {
+        std::vector<std::shared_ptr<PendingRtbOp>> rtbCancel;
+        std::vector<wf::IAsyncAction> sbsCancel;
+        {
+            std::lock_guard<std::mutex> lk(g_keepMutex);
+            rtbCancel = g_keepRtbOps;
+            sbsCancel = g_keepSbsOps;
+        }
+        for (auto& op : rtbCancel) {
+            if (!op) continue;
+            try { if (op->renderOp) op->renderOp.Cancel(); } catch (...) {}
+            try { if (op->pixOp) op->pixOp.Cancel(); } catch (...) {}
+        }
+        for (auto& act : sbsCancel) {
+            try { if (act) act.Cancel(); } catch (...) {}
+        }
     }
-    HWND core = g_coreWnd ? g_coreWnd : FindCoreWnd();
+    HWND cur = g_coreWnd.load(std::memory_order_acquire);
+    HWND core = (cur && IsWindow(cur)) ? cur : FindCoreWnd();
     if (core && IsWindow(core)) {
         lg::RunFromWindowThread(core, [](void*) { DetachAndRestoreAllOnUiThread(); }, nullptr);
+    }
+    while (lg::g_pendingAsyncOps.load(std::memory_order_acquire) > 0) {
+        Sleep(10);
+    }
+    if (core && IsWindow(core)) {
+        lg::RunFromWindowThread(
+            core,
+            [](void*) {
+                std::lock_guard<std::mutex> lock(g_stateMutex);
+                g_imgMap.reset();
+                g_rootFe = nullptr;
+                g_coreWinObj = nullptr;
+                g_xamlWinObj = nullptr;
+            },
+            nullptr);
     }
     {
         std::lock_guard<std::mutex> lk(g_keepMutex);
@@ -4825,21 +4819,74 @@ void BeforeUninit() {
 
 namespace {
 
-using SharedMeasureOverride_t = int32_t(WINAPI*)(void* pThis, uint64_t availSizeBits, void* pReturnSize);
-SharedMeasureOverride_t g_TaskbarFrame_MeasureOverride_Original = nullptr;
-
-int32_t WINAPI Shared_TaskbarFrame_MeasureOverride_Hook(void* pThis, uint64_t availSizeBits, void* pReturnSize) {
-    int32_t hr = g_TaskbarFrame_MeasureOverride_Original(pThis, availSizeBits, pReturnSize);
-    if (!lg::g_unloading.load(std::memory_order_acquire)) {
-        taskbar::OnTaskbarFrameMeasure(pThis);
-        tray::OnTaskbarFrameMeasure(pThis);
-    }
-    return hr;
-}
+std::atomic<bool> g_taskbarViewHooked{false};
+std::atomic<bool> g_systemTrayHooked{false};
+std::atomic<bool> g_taskbarDllHooked{false};
 
 HMODULE GetTaskbarViewModule() {
     if (HMODULE m = GetModuleHandleW(L"Taskbar.View.dll")) return m;
     return GetModuleHandleW(L"ExplorerExtensions.dll");
+}
+
+bool TryHookTaskbarView(HMODULE tbView) {
+    if (!tbView || g_taskbarViewHooked.load(std::memory_order_acquire)) return false;
+    if (g_taskbarViewHooked.exchange(true, std::memory_order_acq_rel)) return false;
+    bool hasSharedMeasure = false;
+    bool ok = taskbar::InitHooks(tbView, &tray::OnTaskbarFrameMeasure, hasSharedMeasure);
+    if (hasSharedMeasure) {
+        tray::MarkSharedMeasureReady();
+    }
+    if (!ok) {
+        g_taskbarViewHooked.store(false, std::memory_order_release);
+    }
+    return ok;
+}
+
+bool TryHookSystemTray(HMODULE sysTray) {
+    if (!sysTray || g_systemTrayHooked.load(std::memory_order_acquire)) return false;
+    if (g_systemTrayHooked.exchange(true, std::memory_order_acq_rel)) return false;
+    bool ok = tray::InitSystemTrayHooks(sysTray);
+    if (!ok) {
+        g_systemTrayHooked.store(false, std::memory_order_release);
+    }
+    return ok;
+}
+
+bool TryHookTaskbarDll(HMODULE taskbarDll) {
+    if (!taskbarDll || g_taskbarDllHooked.load(std::memory_order_acquire)) return false;
+    if (g_taskbarDllHooked.exchange(true, std::memory_order_acq_rel)) return false;
+    bool ok = tray::InitTaskbarDllHooks(taskbarDll);
+    if (!ok) {
+        g_taskbarDllHooked.store(false, std::memory_order_release);
+    }
+    return ok;
+}
+
+using LoadLibraryExW_t = decltype(&LoadLibraryExW);
+LoadLibraryExW_t LoadLibraryExW_Original = nullptr;
+
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
+    HMODULE mod = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
+    if (!mod || lg::g_unloading.load(std::memory_order_acquire)) {
+        return mod;
+    }
+    bool hooked = false;
+    if (!g_systemTrayHooked.load(std::memory_order_acquire) &&
+        GetModuleHandleW(L"SystemTray.dll") == mod) {
+        hooked |= TryHookSystemTray(mod);
+    }
+    if (!g_taskbarViewHooked.load(std::memory_order_acquire) &&
+        GetTaskbarViewModule() == mod) {
+        hooked |= TryHookTaskbarView(mod);
+    }
+    if (!g_taskbarDllHooked.load(std::memory_order_acquire) &&
+        GetModuleHandleW(L"taskbar.dll") == mod) {
+        hooked |= TryHookTaskbarDll(mod);
+    }
+    if (hooked) {
+        Wh_ApplyHookOperations();
+    }
+    return mod;
 }
 
 }  // namespace
@@ -4858,33 +4905,30 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
 
-    // ProcessRole::Explorer -- initialize shared TaskbarFrame hook + Taskbar + System Tray.
-    HMODULE tbView = GetTaskbarViewModule();
-    bool hasSharedMeasureHook = false;
-    if (tbView) {
-        // Taskbar.View.dll
-        WindhawkUtils::SYMBOL_HOOK sharedHooks[] = {
-            {
-                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-                &g_TaskbarFrame_MeasureOverride_Original,
-                Shared_TaskbarFrame_MeasureOverride_Hook,
-                true,
-            },
-        };
-        if (WindhawkUtils::HookSymbols(tbView, sharedHooks, ARRAYSIZE(sharedHooks))) {
-            hasSharedMeasureHook = (g_TaskbarFrame_MeasureOverride_Original != nullptr);
+    // ProcessRole::Explorer -- hook loaded modules and monitor delay-loaded ones.
+    tray::SyncWhitelistFromSettings(lg::GetSettingsSnapshot());
+
+    TryHookTaskbarView(GetTaskbarViewModule());
+    TryHookSystemTray(GetModuleHandleW(L"SystemTray.dll"));
+    TryHookTaskbarDll(GetModuleHandleW(L"taskbar.dll"));
+
+    if (!g_taskbarViewHooked.load(std::memory_order_acquire) ||
+        !g_systemTrayHooked.load(std::memory_order_acquire) ||
+        !g_taskbarDllHooked.load(std::memory_order_acquire)) {
+        if (HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll")) {
+            auto pLoadLibraryExW = reinterpret_cast<LoadLibraryExW_t>(
+                GetProcAddress(kernelBase, "LoadLibraryExW"));
+            if (pLoadLibraryExW) {
+                WindhawkUtils::SetFunctionHook(
+                    pLoadLibraryExW, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
+            }
         }
     }
 
-    const bool tbOk = taskbar::InitHooks(tbView);
-    const bool trayOk = tray::InitHooks(hasSharedMeasureHook);
-    if (!tbOk && !trayOk) {
-        Wh_Log(L"No Taskbar or SystemTray modules loaded in this explorer.exe instance; skipping");
-        return FALSE;
-    }
-
-    Wh_Log(L"Liquid Glass Icons initialized for explorer.exe (taskbar=%d, tray=%d, sharedMeasure=%d)",
-           tbOk ? 1 : 0, trayOk ? 1 : 0, hasSharedMeasureHook ? 1 : 0);
+    Wh_Log(L"Liquid Glass Icons initialized for explorer.exe (tbView=%d, sysTray=%d, taskbarDll=%d)",
+           g_taskbarViewHooked.load() ? 1 : 0,
+           g_systemTrayHooked.load() ? 1 : 0,
+           g_taskbarDllHooked.load() ? 1 : 0);
     return TRUE;
 }
 
@@ -4894,6 +4938,19 @@ void Wh_ModAfterInit() {
         return;
     }
     if (lg::g_role == lg::ProcessRole::Explorer) {
+        bool newlyHooked = false;
+        if (!g_taskbarViewHooked.load(std::memory_order_acquire)) {
+            newlyHooked |= TryHookTaskbarView(GetTaskbarViewModule());
+        }
+        if (!g_systemTrayHooked.load(std::memory_order_acquire)) {
+            newlyHooked |= TryHookSystemTray(GetModuleHandleW(L"SystemTray.dll"));
+        }
+        if (!g_taskbarDllHooked.load(std::memory_order_acquire)) {
+            newlyHooked |= TryHookTaskbarDll(GetModuleHandleW(L"taskbar.dll"));
+        }
+        if (newlyHooked) {
+            Wh_ApplyHookOperations();
+        }
         lg::OpticalSettings cfg = lg::GetSettingsSnapshot();
         if (cfg.enableTaskbar) {
             taskbar::ApplyCurrentSettingsAndSweepIfCold(true);
