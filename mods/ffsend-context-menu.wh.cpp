@@ -110,7 +110,7 @@ All network requests happen **only** when you click the **Send (ffsend)** menu i
   $description: List of Send instance URLs (one per row, like instances.txt). Tested concurrently for ping, uptime, and size limit.
 - useGitHubDiscovery: true
   $name: Discover instances from GitHub
-  $description: Dynamically fetch the latest instances list and live uptime stats from GitHub.
+  $description: Fetch the community instance list and live uptime stats from GitHub. If none of your instances responds or accepts the file, it may be uploaded to an instance from that list.
 - autoCloseMs: 1500
   $name: Auto-close delay (ms)
   $description: Milliseconds before the dialog closes automatically after a successful upload (0 = keep open).
