@@ -2,7 +2,7 @@
 // @id              metrology-start-menu
 // @name            Metrology Start Menu
 // @description     Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles
-// @version         1.0.8
+// @version         1.0.9
 // @author          Madelena
 // @github          https://github.com/Madelena
 // @license         MIT
@@ -634,7 +634,7 @@ struct Layout {
     // Shade: whether the tint lies over a Picture or Wallpaper background.
     bool shade = true;
     // Not saved: the kUnset bits of the choices layout.json held no value
-    // for, which MigrateSettings fills once from the old Windhawk settings.
+    // for, which ImportLayout fills from the layout it replaces.
     int unset = kUnsetAll;
     std::vector<Group> groups;
 };
@@ -674,9 +674,8 @@ enum StartPosition { kPosStartButton, kPosWindows, kPosFixed };
 enum FixedAcross { kAcrossLeft, kAcrossCenter, kAcrossRight };
 enum FixedUpDown { kUpDownBottom, kUpDownMiddle, kUpDownTop };
 
-// One appearance choice: its layout.json key, also the old Windhawk
-// setting's (ReadOldSettings); the names of its values in both, default
-// first; their menu labels; and where it lives in Layout.
+// One appearance choice: its layout.json key; the names of its values
+// there, default first; their menu labels; and where it lives in Layout.
 struct ChoiceSpec {
     wchar_t const* key;
     wchar_t const* menu;
@@ -710,16 +709,6 @@ constexpr int kFullScreenChoice = 3;
 constexpr int kIconStyleChoice = 4;
 constexpr int kAnimationChoice = 5;
 static_assert(std::size(kChoices) == 6, "kUnsetColumns follows their bits");
-
-// The Windhawk settings that Customize Start replaced, as ReadOldSettings
-// found them: 0 columns or cells, choice -1 or a blank picture for none.
-struct OldSettings {
-    int columns = 0;
-    int cells = 0;
-    std::array<int, std::size(kChoices)> choices;
-    std::wstring picture;
-    OldSettings() { choices.fill(-1); }
-};
 
 // The tile grid's sizes in px, defaulting to Windows 10's: a 48px Small tile
 // on a 52px cell, 6 cells a group.
@@ -2011,10 +2000,6 @@ void WaitInFlight() {
 
 std::wstring ReadUserSid();
 std::wstring UserStorageDir(bool searchSide = false);
-std::wstring FileUri(std::wstring const& path);
-
-
-void MoveOldData(std::wstring const& dir);
 
 
 // LAYOUT PATH BUILDER
@@ -2046,11 +2031,6 @@ std::wstring LayoutPath(bool remake = false) {
             SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
             CreateDirectoryW(dir.c_str(), &sa);
             LocalFree(sd);
-        }
-        static bool moved = false;
-        if (!moved) {
-            moved = true;
-            MoveOldData(dir);
         }
     }
     return dir + L"\\layout.json";
@@ -2139,89 +2119,6 @@ FileRead ReadWholeFile(std::wstring const& path, std::string& out) {
         return FileRead::Unreadable;
     }
     return FileRead::Read;
-}
-
-
-// FOLDER TREE REMOVER
-// Removes folder `path` and everything in it, as far as it can.
-void RemoveTree(std::wstring const& path) {
-    WIN32_FIND_DATAW found;
-    HANDLE h = FindFirstFileW((path + L"\\*").c_str(), &found);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            std::wstring name = found.cFileName;
-            if (name == L"." || name == L"..") continue;
-            std::wstring child = path + L"\\" + name;
-            // A link is removed itself, never followed into.
-            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-                !(found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
-                RemoveTree(child);
-            } else if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-                RemoveDirectoryW(child.c_str());
-            } else {
-                DeleteFileW(child.c_str());
-            }
-        } while (FindNextFileW(h, &found));
-        FindClose(h);
-    }
-    RemoveDirectoryW(path.c_str());
-}
-
-
-// OLD DATA MOVER
-// Moves layout.json, layout.bad.json and the website icons they name from
-// %LOCALAPPDATA%\MetrologyStartMenu, where versions before 1.0.4 kept them,
-// into `dir`, then removes the other caches and the old folder once empty.
-//
-// TODO: remove once no install older than 1.0.4 is likely left.
-void MoveOldData(std::wstring const& dir) {
-    wchar_t base[MAX_PATH];
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
-    if (!n || n >= MAX_PATH) {
-        return;
-    }
-    std::wstring old = std::wstring(base) + L"\\MetrologyStartMenu";
-    DWORD attrs = GetFileAttributesW(old.c_str());
-    if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
-        return;
-    }
-    // Copied, not moved, so each file takes the new folder's access.
-    WIN32_FIND_DATAW found;
-    HANDLE h = FindFirstFileW((old + L"\\sites\\*").c_str(), &found);
-    if (h != INVALID_HANDLE_VALUE) {
-        CreateDirectoryW((dir + L"\\sites").c_str(), nullptr);
-        do {
-            if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            CopyFileW((old + L"\\sites\\" + found.cFileName).c_str(),
-                      (dir + L"\\sites\\" + found.cFileName).c_str(), TRUE);
-        } while (FindNextFileW(h, &found));
-        FindClose(h);
-    }
-    // Website tiles save their icon's file URI, which must follow the move.
-    std::string from = winrt::to_string(FileUri(old + L"\\"));
-    std::string to = winrt::to_string(FileUri(dir + L"\\"));
-    for (wchar_t const* name : {L"layout.json", L"layout.bad.json"}) {
-        std::wstring source = old + L"\\" + name, target = dir + L"\\" + name;
-        std::string bytes;
-        if (GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES ||
-            ReadWholeFile(source, bytes) != FileRead::Read) {
-            continue;
-        }
-        for (size_t at = 0; !from.empty() && !to.empty() &&
-                            (at = bytes.find(from, at)) != std::string::npos;
-             at += to.size()) {
-            bytes.replace(at, from.size(), to);
-        }
-        if (WriteFileAtomic(target, bytes)) {
-            DeleteFileW(source.c_str());
-            Log(L"[layout] moved %s into the mod's storage", name);
-        }
-    }
-    for (wchar_t const* cache : {L"steam", L"jumpicons", L"art", L"sites"}) {
-        RemoveTree(old + L"\\" + cache);
-    }
-    // Fails, leaving it, while anything else is still there.
-    RemoveDirectoryW(old.c_str());
 }
 
 
@@ -2429,7 +2326,7 @@ std::string LayoutToJson(Layout const& layout, int cells) {
         root.SetNamedValue(L"tileBackplate",
                            wj::JsonValue::CreateBooleanValue(true));
     }
-    // Written even when blank, so MigrateSettings never copies it again.
+    // Written even when blank, so importing this file replaces the picture.
     root.SetNamedValue(L"backgroundPicture",
                        wj::JsonValue::CreateStringValue(layout.picture));
     // Written only when off, so a layout never changed saves as before.
@@ -2664,8 +2561,7 @@ std::optional<Layout> LayoutFromJson(std::string const& utf8, int& cells) {
         (int)root.GetNamedNumber(L"columns", 2), 1, kMaxColumns);
     layout.allApps = root.GetNamedBoolean(L"allApps", true);
     layout.height = std::clamp(root.GetNamedNumber(L"height", 0), 0.0, 10000.0);
-    // Older layouts' *Setting keys, the Windhawk values last seen, are
-    // ignored; a choice missing here is marked for MigrateSettings.
+    // A choice missing here is marked, for ImportLayout to keep the current.
     layout.unset = root.HasKey(L"columns") ? 0 : kUnsetColumns;
     for (size_t i = 0; i < std::size(kChoices); i++) {
         auto const& spec = kChoices[i];
@@ -2677,10 +2573,7 @@ std::optional<Layout> LayoutFromJson(std::string const& utf8, int& cells) {
     layout.tileBackplate = root.GetNamedBoolean(L"tileBackplate", false);
     layout.picture = root.GetNamedString(L"backgroundPicture", L"");
     layout.shade = root.GetNamedBoolean(L"backgroundShade", true);
-    if (!root.HasKey(L"backgroundPicture") &&
-        !root.HasKey(L"backgroundPictureSetting")) {
-        layout.unset |= kUnsetPicture;
-    }
+    if (!root.HasKey(L"backgroundPicture")) layout.unset |= kUnsetPicture;
     // Layouts saved before the tiles per group setting are 6 cells across.
     cells = (int)root.GetNamedNumber(L"cells", 6);
     // The cells its tiles were arranged for are also its Tiles per group.
@@ -2717,113 +2610,6 @@ std::optional<Layout> ParseLayoutText(std::string utf8, int& cells) {
 }
 
 
-// Where Windhawk stores this mod's settings, read directly by StoredSetting;
-// the tests point it at a key of their own.
-HKEY g_settingsRoot = HKEY_LOCAL_MACHINE;
-std::wstring g_settingsKey =
-    L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings";
-
-
-// STORED SETTING READER
-// Reads value `name` from Windhawk's registry storage, a number as its
-// decimal digits; nullopt when Windhawk stores none, which Wh_Get*Setting
-// cannot tell from 0 or "" and may not read once its entry has left the
-// settings block.
-std::optional<std::wstring> StoredSetting(std::wstring const& name) {
-    HKEY root = g_settingsRoot;
-    wchar_t const* key = g_settingsKey.c_str();
-    DWORD type = 0, size = 0;
-    if (RegGetValueW(root, key, name.c_str(), RRF_RT_REG_SZ | RRF_RT_REG_DWORD,
-                     &type, nullptr, &size) != ERROR_SUCCESS) {
-        return std::nullopt;
-    }
-    if (type == REG_DWORD) {
-        DWORD number = 0;
-        size = sizeof(number);
-        if (RegGetValueW(root, key, name.c_str(), RRF_RT_REG_DWORD, nullptr,
-                         &number, &size) != ERROR_SUCCESS) {
-            return std::nullopt;
-        }
-        return std::to_wstring(number);
-    }
-    std::wstring value(size / sizeof(wchar_t) + 1, L'\0');
-    size = (DWORD)(value.size() * sizeof(wchar_t));
-    if (RegGetValueW(root, key, name.c_str(), RRF_RT_REG_SZ, nullptr,
-                     value.data(), &size) != ERROR_SUCCESS) {
-        return std::nullopt;
-    }
-    value.resize(wcsnlen(value.c_str(), value.size()));
-    return value;
-}
-
-
-// OLD SETTINGS READER
-// Reads the Windhawk settings that Customize Start replaced, values left in
-// Windhawk's storage after their entries left the settings block
-// (StoredSetting); each is unset (0, -1 or blank) where Windhawk holds none.
-OldSettings ReadOldSettings() {
-    OldSettings old;
-    // Reads value `name` as text, "" when Windhawk stores none.
-    auto text = [](wchar_t const* name) {
-        return StoredSetting(name).value_or(L"");
-    };
-    old.columns = std::clamp(_wtoi(text(L"columnCount").c_str()), 0, kMaxColumns);
-    // Two cells per Medium tile, as the old setting counted them.
-    std::wstring across = text(L"mediumTilesAcross");
-    old.cells = across == L"4" ? 8 : across == L"3" ? 6 : 0;
-    for (size_t i = 0; i < std::size(kChoices); i++) {
-        old.choices[i] = IndexOf(kChoices[i].names, text(kChoices[i].key), -1);
-    }
-    old.picture = PictureSource(text(L"backgroundPicture"));
-    return old;
-}
-
-
-// OLD SETTINGS COPIER
-// Copies into `layout` each of `old`'s values that layout.json held no
-// choice for (Layout::unset), then clears those marks; returns true when it
-// copied any.
-bool CopyOldSettings(Layout& layout, OldSettings const& old) {
-    bool copied = false;
-    if ((layout.unset & kUnsetColumns) && old.columns > 0) {
-        layout.columns = old.columns;
-        Log(L"[layout] group columns copied from Windhawk: %d", old.columns);
-        copied = true;
-    }
-    if ((layout.unset & kUnsetCells) && old.cells > 0) {
-        layout.groupCells = old.cells;
-        Log(L"[layout] tiles per group copied from Windhawk: %d cells",
-            old.cells);
-        copied = true;
-    }
-    for (size_t i = 0; i < std::size(kChoices); i++) {
-        if ((layout.unset & (1 << i)) && old.choices[i] >= 0) {
-            layout.*kChoices[i].field = old.choices[i];
-            Log(L"[layout] %s copied from Windhawk: %s", kChoices[i].key,
-                kChoices[i].names[old.choices[i]]);
-            copied = true;
-        }
-    }
-    if ((layout.unset & kUnsetPicture) && !old.picture.empty()) {
-        layout.picture = old.picture;
-        Log(L"[layout] background picture copied from Windhawk: %s",
-            old.picture.c_str());
-        copied = true;
-    }
-    layout.unset = 0;
-    return copied;
-}
-
-
-// SETTINGS MIGRATOR
-// Migrates the old Windhawk settings into g_layout where it holds no choice
-// of its own (CopyOldSettings), reading the registry only then; returns true
-// when it copied any, for the caller to save.
-bool MigrateSettings() {
-    return g_layout.unset && CopyOldSettings(g_layout, ReadOldSettings());
-}
-
-
 // What LoadLayout made of layout.json.
 enum class LayoutLoad {
     Loaded,      // g_layout holds it
@@ -2844,10 +2630,10 @@ std::wstring BadLayoutPath(std::wstring const& path) {
 
 
 // LAYOUT LOADER
-// Loads the layout file (LayoutFromJson) into g_layout, migrating old
-// Windhawk settings (MigrateSettings), syncing the tile grid to its Tiles per
-// group (SyncGrid), reflowing tiles saved for another, reconciling its All
-// apps choice, and giving cells to tiles saved without them.
+// Loads the layout file (LayoutFromJson) into g_layout, syncing the tile
+// grid to its Tiles per group (SyncGrid), reflowing tiles saved for another,
+// reconciling its All apps choice, and giving cells to tiles saved without
+// them.
 // - Absent: there is no file, or it did not parse, an empty one included,
 //   and was moved aside to layout.bad.json (BadLayoutPath).
 // - Unreadable: it could not be opened, read or moved aside now, so it is
@@ -2894,7 +2680,7 @@ LayoutLoad LoadLayout() {
     logged = false;
     g_layout = std::move(*layout);
     g_layoutLoaded = true;
-    bool save = MigrateSettings();
+    bool save = false;
     // Not reflowed there: the tiles are arranged for `cells`, not the old grid.
     SyncGrid(false);
     bool reflow = cells != g_grid.cells;
@@ -3014,9 +2800,7 @@ bool EnsureLayout() {
     if (g_names.empty()) {
         return false;
     }
-    // Before the first save, so old Windhawk settings are kept, and the
-    // tiles are arranged for the Tiles per group they ask for.
-    MigrateSettings();
+    // Before the first save, so the tiles are arranged for Tiles per group.
     SyncGrid();
     if (g_layout.groups.empty()) {
         SeedLayout();
@@ -29621,10 +29405,6 @@ void Inject() {
         }
         LoadLayout();
         ReconcileMissingTiles();
-        // With no layout yet, the old Windhawk settings still apply.
-        if (!g_layoutLoaded) {
-            MigrateSettings();
-        }
         // A new UI opens on full screen's tiles, if full screen is on.
         g_fullShown = IsFullScreen();
         g_fullApps = false;
@@ -30132,74 +29912,20 @@ std::wstring StringSetting(wchar_t const* name) {
 }
 
 
-// SECTIONED SETTINGS DETECTOR
-// Detects whether Windhawk stores any nested "section.key" name, which only
-// a save of the settings page writes (StoredSetting's key).
-bool SectionedSettingsStored() {
-    HKEY key = nullptr;
-    if (RegOpenKeyExW(g_settingsRoot, g_settingsKey.c_str(), 0,
-                      KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
-        return false;
-    }
-    bool found = false;
-    wchar_t name[256];
-    for (DWORD i = 0; !found; i++) {
-        DWORD length = (DWORD)std::size(name);
-        LONG result = RegEnumValueW(key, i, name, &length, nullptr, nullptr,
-                                    nullptr, nullptr);
-        if (result == ERROR_NO_MORE_ITEMS) {
-            break;
-        }
-        found = result == ERROR_SUCCESS && wcschr(name, L'.') != nullptr;
-    }
-    RegCloseKey(key);
-    return found;
-}
-
-
-// SETTING NAME PICKER
-// Picks the name to read setting `key` of `section` under: the old flat
-// `key` while no nested name is stored at all (`sectioned` false) and
-// Windhawk stores `key` (`stored`, StoredSetting), else "section.key".
-//
-// The page may store only values that differ from their defaults, so once
-// it has been saved it alone decides, and a flat value it never showed
-// cannot outlive a default picked there.
-//
-// Example: with only flipSeconds stored, flipSeconds; once the page saved
-// position.startPosition, liveTiles.flipSeconds, read as its default.
-template <class Stored>
-std::wstring PickSettingName(wchar_t const* section, wchar_t const* key,
-                             bool sectioned, Stored const& stored) {
-    if (!sectioned && stored(std::wstring(key))) {
-        return key;
-    }
-    return std::wstring(section) + L"." + key;
-}
-
-
 // SETTINGS LOADER
 // Loads the Windhawk settings into g_settings, clamped to their ranges, with
 // a missing value at its default; safe on any thread.
 void LoadSettings() {
     ReadLogSetting();
-    bool sectioned = SectionedSettingsStored();
-    // Reads setting `key` of `section` as text, an old flat value from
-    // storage, as Windhawk may not read a name its block no longer has.
-    auto text = [sectioned](wchar_t const* section, wchar_t const* key) {
-        std::wstring name =
-            PickSettingName(section, key, sectioned, StoredSetting);
-        return name == key ? StoredSetting(name).value_or(L"")
-                           : StringSetting(name.c_str());
+    // Reads setting `key` of `section` as text.
+    auto text = [](wchar_t const* section, wchar_t const* key) {
+        return StringSetting((std::wstring(section) + L"." + key).c_str());
     };
-    // Reads it as a number likewise, a missing one reading 0, which is
-    // outside every range here or, for edgePadding, its default.
-    auto number = [sectioned](wchar_t const* section, wchar_t const* key,
-                              int fallback, int lo, int hi) {
-        std::wstring name =
-            PickSettingName(section, key, sectioned, StoredSetting);
-        int v = name == key ? _wtoi(StoredSetting(name).value_or(L"").c_str())
-                            : Wh_GetIntSetting(name.c_str());
+    // Reads it as a number, a missing one reading 0, which is outside every
+    // range here or, for edgePadding, its default.
+    auto number = [](wchar_t const* section, wchar_t const* key, int fallback,
+                     int lo, int hi) {
+        int v = Wh_GetIntSetting((std::wstring(section) + L"." + key).c_str());
         return v ? std::clamp(v, lo, hi) : fallback;
     };
     g_settings.flipSec = number(L"liveTiles", L"flipSeconds", 6, 2, 60);
