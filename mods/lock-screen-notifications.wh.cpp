@@ -3,8 +3,8 @@
 // @name            Lock Screen Notifications
 // @description     🔔 Shows Windows notifications on the Windows 11 lock screen as a scrollable iPhone-style glass stack. Styles, accent colors, dismiss/clear, and real app icons.
 // @version         1.1
-// @author          Opencode & nooby1887
-// @github          https://github.com/nooby1887-afk
+// @author          yxxxxs5
+// @github          https://github.com/yxxxxs5
 // @license         GPL-3.0-only
 // @include         LockApp.exe
 // @architecture    x86-64
@@ -16,6 +16,8 @@
 # Lock Screen Notifications
 
 Shows real Windows notifications on the Windows 11 lock screen (LockApp) as a scrollable iPhone-style glass stack.
+
+![Preview](https://raw.githubusercontent.com/yxxxxs5/windhawk-mods/main/preview.png)
 
 ## Features
 - Real Windows app notifications
@@ -29,10 +31,24 @@ Shows real Windows notifications on the Windows 11 lock screen (LockApp) as a sc
 - Real app icons
 
 ## Companion helper required
-This mod reads notifications from:
+This mod reads notifications from LockApp's package temp folder:
 `%LOCALAPPDATA%\Packages\Microsoft.LockApp_cw5n1h2txyewy\TempState\ios_notifs.txt`
 
 A companion helper must run in the user session to collect Windows notifications and write that feed.
+The helper source/exe is included in `helper/` (`ios_notify_feed.cpp`, `ios_notify_feed.exe`).
+
+Feed format (UTF-16, tab-separated, one line per notification):
+`id<TAB>app<TAB>title<TAB>body<TAB>time<TAB>iconFile`
+
+- `time`: `DD/MM HH:MM`
+- `iconFile`: icon filename in the same TempState folder (optional)
+
+## Files used
+- `ios_notifs.txt` (read): notification feed written by helper
+- `ios_dismissed.txt` (read/write): dismissed notification IDs
+
+## Credits
+- Based on [Lock Screen Clock Styler](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/lock-screen-clock-styler.wh.cpp) by ali0zdas (GPL-3.0-only)
 */
 // ==/WindhawkModReadme==
 
@@ -100,6 +116,7 @@ A companion helper must run in the user session to collect Windows notifications
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Text.h>
+#include <winrt/Windows.Storage.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
@@ -1081,21 +1098,12 @@ struct NotifItem {
 };
 
 static std::wstring g_notifSignature;
-static std::atomic<bool> g_replyTypingActive{ false };
-static std::wstring g_replyTypedText;
-static std::wstring g_replyTargetId;
-static std::wstring g_replyTargetCtx;
-static std::atomic<bool> g_replyTextDirty{ false };
-static winrt::weak_ref<wuxc::TextBlock> g_replyTextBlock;
-static std::wstring g_lastReplyShown;
 
 static wuxc::StackPanel g_notifPanel{ nullptr };
 static wuxc::ScrollViewer g_notifScroll{ nullptr };
 static double g_savedScrollOffset = 0.0;
 static std::vector<std::wstring> g_dismissedNotifIds;
 static std::wstring NotifBaseDir();
-static void SavePendingReplyFile(const std::wstring& typed, const std::wstring& ctx);
-static void SetReplyTypingFlag(bool on);
 
 static void WriteDismissedNotifFile() {
     std::wstring path = NotifBaseDir() + L"ios_dismissed.txt";
@@ -1162,7 +1170,30 @@ static void DismissNotifById(const std::wstring& id) {
 }
 
 static std::wstring NotifBaseDir() {
-    return L"C:\\Users\\YOYO\\AppData\\Local\\Packages\\Microsoft.LockApp_cw5n1h2txyewy\\TempState\\";
+    try {
+        static std::wstring cached;
+        if (!cached.empty()) return cached;
+        cached = std::wstring(winrt::Windows::Storage::ApplicationData::Current().TemporaryFolder().Path()) + L"\\";
+        return cached;
+    } catch (...) {
+        return {};
+    }
+}
+
+static void CleanupModOwnedFiles(bool includeDismissed) {
+    try {
+        std::wstring base = NotifBaseDir();
+        if (base.empty()) return;
+        if (includeDismissed) {
+            DeleteFileW((base + L"ios_dismissed.txt").c_str());
+        }
+        DeleteFileW((base + L"ios_reply_typing.txt").c_str());
+        DeleteFileW((base + L"ios_reply_ctx.txt").c_str());
+        DeleteFileW((base + L"ios_reply_buffer.txt").c_str());
+        DeleteFileW((base + L"ios_pending_reply.txt").c_str());
+        DeleteFileW((base + L"ios_pending_reply.tmp").c_str());
+        DeleteFileW((base + L"ios_reply_tap_debug.txt").c_str());
+    } catch (...) {}
 }
 
 static std::wstring ReadNotifFeedFile() {
@@ -1724,52 +1755,6 @@ static wux::UIElement BuildNotificationElement() {
         {
             std::wstring appLower = item.app;
             for (auto& c : appLower) c = (wchar_t)towlower(c);
-            if (appLower.find(L"whatsapp") != std::wstring::npos) isWhatsApp = true;
-        }
-        wuxc::TextBlock replyPh;
-        wuxc::TextBlock sendIcon;
-        if (isWhatsApp) {
-            wuxc::Grid replyRow;
-            replyRow.Margin(wux::Thickness{ 0.0, 6.0, 0.0, 0.0 });
-            wuxc::ColumnDefinition rr0; rr0.Width(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
-            wuxc::ColumnDefinition rr1; rr1.Width(wux::GridLengthHelper::Auto());
-            replyRow.ColumnDefinitions().Append(rr0);
-            replyRow.ColumnDefinitions().Append(rr1);
-
-            wuxc::Border replyBox;
-            replyBox.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(14.0));
-            replyBox.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(28, 255, 255, 255)));
-            replyBox.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(120, 255, 255, 255)));
-            replyBox.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-            replyBox.Padding(wux::Thickness{ 10.0, 5.0, 10.0, 5.0 });
-            replyPh.Text(winrt::hstring(L"Type a reply, then tap send"));
-            replyPh.FontSize(12.0);
-            replyPh.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(150, 245, 245, 250)));
-            replyBox.Child(replyPh);
-            wuxc::Grid::SetColumn(replyBox, 0);
-            replyRow.Children().Append(replyBox);
-
-            wuxc::Border sendBtn;
-            sendBtn.Width(26.0);
-            sendBtn.Height(26.0);
-            sendBtn.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(13.0));
-            sendBtn.Margin(wux::Thickness{ 8.0, 0.0, 0.0, 0.0 });
-            sendBtn.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(45, 255, 255, 255)));
-            sendBtn.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(140, 255, 255, 255)));
-            sendBtn.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-            sendIcon.Text(winrt::hstring(L"\uE724")); // send
-            sendIcon.FontFamily(wuxm::FontFamily(L"Segoe MDL2 Assets"));
-            sendIcon.FontSize(11.0);
-            sendIcon.Foreground(wuxm::SolidColorBrush(wu::Colors::White()));
-            sendIcon.HorizontalAlignment(wux::HorizontalAlignment::Center);
-            sendIcon.VerticalAlignment(wux::VerticalAlignment::Center);
-            sendBtn.Child(sendIcon);
-            wuxc::Grid::SetColumn(sendBtn, 1);
-            replyRow.Children().Append(sendBtn);
-
-            // Visual reply row is replaced by the hittable overlay TextBox below.
-            // (Do not append replyRow to avoid duplicate inputs.)
-        }
 
         wuxc::Grid::SetColumn(text, 1);
         grid.Children().Append(text);
@@ -1822,208 +1807,6 @@ static wux::UIElement BuildNotificationElement() {
         }));
         xRow.Children().Append(closeBtn);
 
-        // WhatsApp reply box + send (tap to type via hook, Enter to queue, no auto-send).
-        {
-            std::wstring appLower = item.app;
-            for (auto& c : appLower) c = (wchar_t)towlower(c);
-            if (appLower.find(L"whatsapp") != std::wstring::npos) {
-                std::wstring ctx = item.app + L"\n" + item.title + L"\n" + item.body;
-
-                wuxc::Grid replyOverlay;
-                replyOverlay.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
-                replyOverlay.VerticalAlignment(wux::VerticalAlignment::Bottom);
-                replyOverlay.Height(44.0);
-                replyOverlay.Margin(wux::Thickness{ 70.0, 0.0, 10.0, 6.0 });
-                replyOverlay.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(1, 0, 0, 0)));
-                wuxc::ColumnDefinition ro0; ro0.Width(wux::GridLengthHelper::FromValueAndType(1, wux::GridUnitType::Star));
-                wuxc::ColumnDefinition ro1; ro1.Width(wux::GridLengthHelper::Auto());
-                replyOverlay.ColumnDefinitions().Append(ro0);
-                replyOverlay.ColumnDefinitions().Append(ro1);
-
-                bool isActive = (GetFileAttributesW((NotifBaseDir() + L"ios_reply_typing.txt").c_str()) != INVALID_FILE_ATTRIBUTES);
-
-                wuxc::Border inputBg;
-                inputBg.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(14.0));
-                inputBg.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(isActive ? 80 : 28, 255, 255, 255)));
-                inputBg.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(isActive ? 255 : 120, isActive ? 170 : 255, isActive ? 255 : 255, isActive ? 190 : 255)));
-                inputBg.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-                inputBg.Padding(wux::Thickness{ 10.0, 0.0, 10.0, 0.0 });
-                wuxc::TextBlock replyPh;
-                if (isActive) {
-                    std::wstring shown = g_replyTypedText;
-                    try {
-                        std::wstring bpath = NotifBaseDir() + L"ios_reply_buffer.txt";
-                        HANDLE f = CreateFileW(bpath.c_str(), GENERIC_READ, FILE_SHARE_READ|FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-                        if (f != INVALID_HANDLE_VALUE) {
-                            DWORD sz = GetFileSize(f, nullptr);
-                            if (sz >= 2 && sz < 65536) {
-                                std::wstring buf;
-                                buf.resize(sz / sizeof(wchar_t));
-                                DWORD rd = 0;
-                                if (ReadFile(f, buf.data(), sz, &rd, nullptr) && rd >= 2) {
-                                    buf.resize(rd / sizeof(wchar_t));
-                                    if (!buf.empty() && buf[0] == 0xFEFF) buf.erase(buf.begin());
-                                    shown = buf;
-                                }
-                            }
-                            CloseHandle(f);
-                        }
-                    } catch (...) {}
-                    shown = shown.empty() ? L"Type now...|" : (shown + L"|");
-                    replyPh.Text(winrt::hstring(shown));
-                    replyPh.Foreground(wuxm::SolidColorBrush(wu::Colors::White()));
-                    replyPh.FontSize(13.0);
-                } else {
-                    replyPh.Text(winrt::hstring(L"Tap here to type reply (Enter=queue Esc=cancel)"));
-                    replyPh.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(190, 245, 245, 250)));
-                }
-                replyPh.FontSize(12.0);
-                replyPh.VerticalAlignment(wux::VerticalAlignment::Center);
-                inputBg.Child(replyPh);
-                g_replyTextBlock = replyPh;
-                g_lastReplyShown.clear();
-                wuxc::Grid::SetColumn(inputBg, 0);
-                replyOverlay.Children().Append(inputBg);
-
-                wuxc::Border queueBtn;
-                queueBtn.Width(30.0);
-                queueBtn.Height(30.0);
-                queueBtn.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(15.0));
-                queueBtn.Margin(wux::Thickness{ 8.0, 0.0, 0.0, 0.0 });
-                queueBtn.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(45, 255, 255, 255)));
-                queueBtn.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(140, 255, 255, 255)));
-                queueBtn.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-                wuxc::TextBlock queueIcon;
-                queueIcon.Text(winrt::hstring(L"\uE724"));
-                queueIcon.FontFamily(wuxm::FontFamily(L"Segoe MDL2 Assets"));
-                queueIcon.FontSize(12.0);
-                queueIcon.Foreground(wuxm::SolidColorBrush(wu::Colors::White()));
-                queueIcon.HorizontalAlignment(wux::HorizontalAlignment::Center);
-                queueIcon.VerticalAlignment(wux::VerticalAlignment::Center);
-                queueBtn.Child(queueIcon);
-                wuxc::Grid::SetColumn(queueBtn, 1);
-                replyOverlay.Children().Append(queueBtn);
-
-                std::wstring notifId = item.id;
-                auto replyPhCopy = replyPh;
-                auto queueIconCopy = queueIcon;
-                auto saveReply = [ctx, replyPhCopy, queueIconCopy]() mutable {
-                    std::wstring typed = g_replyTypedText;
-                    // Prefer live buffer written by the external key gate.
-                    try {
-                        std::wstring bpath = NotifBaseDir() + L"ios_reply_buffer.txt";
-                        HANDLE f = CreateFileW(bpath.c_str(), GENERIC_READ, FILE_SHARE_READ|FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-                        if (f != INVALID_HANDLE_VALUE) {
-                            DWORD sz = GetFileSize(f, nullptr);
-                            if (sz >= 2 && sz < 65536) {
-                                std::wstring buf;
-                                buf.resize(sz / sizeof(wchar_t));
-                                DWORD rd = 0;
-                                if (ReadFile(f, buf.data(), sz, &rd, nullptr) && rd >= 2) {
-                                    buf.resize(rd / sizeof(wchar_t));
-                                    if (!buf.empty() && buf[0] == 0xFEFF) buf.erase(buf.begin());
-                                    if (!buf.empty()) typed = buf;
-                                }
-                            }
-                            CloseHandle(f);
-                        }
-                    } catch (...) {}
-                    // trim
-                    while (!typed.empty() && (typed.back() == L' ' || typed.back() == L'\t' || typed.back() == L'\r' || typed.back() == L'\n')) typed.pop_back();
-                    size_t start = 0; while (start < typed.size() && (typed[start] == L' ' || typed[start] == L'\t')) start++;
-                    if (start > 0) typed = typed.substr(start);
-                    g_replyTypingActive.store(false);
-                    g_replyTypedText.clear();
-                    g_replyTargetId.clear();
-                    g_replyTargetCtx.clear();
-                    SetReplyTypingFlag(false);
-                    bool ok = false;
-                    try {
-                        SavePendingReplyFile(typed, ctx);
-                        ok = true;
-                    } catch (...) {}
-                    try {
-                        if (ok) {
-                            replyPhCopy.Text(winrt::hstring(typed.empty() ? L"\u2713 Saved (no text). Opens WhatsApp on unlock" : (L"\u2713 Saved: " + typed.substr(0, 40) + (typed.size() > 40 ? L"..." : L"") + L" (paste on unlock)")));
-                            replyPhCopy.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(230, 170, 255, 190)));
-                            queueIconCopy.Text(winrt::hstring(L"\uE73E"));
-                            queueIconCopy.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 170, 255, 190)));
-                        } else {
-                            replyPhCopy.Text(winrt::hstring(L"Could not save - tap again"));
-                        }
-                    } catch (...) {}
-                };
-
-                auto beginType = [notifId, ctx]() mutable {
-                    g_replyTypingActive.store(true);
-                    g_replyTargetId = notifId;
-                    g_replyTargetCtx = ctx;
-                    g_replyTypedText.clear();
-                    g_replyTextDirty.store(true);
-                    g_notifSignature.clear(); // force rebuild on next scan/tick
-                    SetReplyTypingFlag(true);
-                    try {
-                        std::wstring base = NotifBaseDir();
-                        // write context/buffer for external key gate
-                        {
-                            std::wstring cpath = base + L"ios_reply_ctx.txt";
-                            HANDLE cf = CreateFileW(cpath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-                            if (cf != INVALID_HANDLE_VALUE) {
-                                unsigned char bom[2] = {0xFF,0xFE}; DWORD w=0; WriteFile(cf,bom,2,&w,nullptr);
-                                WriteFile(cf, ctx.data(), (DWORD)(ctx.size()*sizeof(wchar_t)), &w, nullptr);
-                                CloseHandle(cf);
-                            }
-                        }
-                        {
-                            std::wstring bpath = base + L"ios_reply_buffer.txt";
-                            HANDLE bf = CreateFileW(bpath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-                            if (bf != INVALID_HANDLE_VALUE) { unsigned char bom[2]={0xFF,0xFE}; DWORD w=0; WriteFile(bf,bom,2,&w,nullptr); CloseHandle(bf); }
-                        }
-                        HANDLE lg = CreateFileW((base + L"ios_reply_tap_debug.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-                        if (lg != INVALID_HANDLE_VALUE) { const char* msg = "tap\r\n"; DWORD w3=0; WriteFile(lg,msg,(DWORD)strlen(msg),&w3,nullptr); CloseHandle(lg); }
-                    } catch (...) {}
-                };
-
-                // Tap box to start typing.
-                auto beginType2 = beginType;
-                inputBg.Tapped(wuxi::TappedEventHandler([beginType2](winrt::Windows::Foundation::IInspectable const&,
-                                                              wuxi::TappedRoutedEventArgs const& e) mutable {
-                    try { e.Handled(true); } catch (...) {}
-                    beginType2();
-                }));
-                inputBg.PointerPressed(wuxi::PointerEventHandler([](winrt::Windows::Foundation::IInspectable const&,
-                                                                    wuxi::PointerRoutedEventArgs const& e) {
-                    try { e.Handled(true); } catch (...) {}
-                }));
-                replyOverlay.Tapped(wuxi::TappedEventHandler([beginType](winrt::Windows::Foundation::IInspectable const&,
-                                                              wuxi::TappedRoutedEventArgs const& e) mutable {
-                    try { e.Handled(true); } catch (...) {}
-                    beginType();
-                }));
-                replyOverlay.PointerPressed(wuxi::PointerEventHandler([](winrt::Windows::Foundation::IInspectable const&,
-                                                                    wuxi::PointerRoutedEventArgs const& e) {
-                    try { e.Handled(true); } catch (...) {}
-                }));
-                auto beginType3 = beginType;
-                replyOverlay.PointerReleased(wuxi::PointerEventHandler([beginType3](winrt::Windows::Foundation::IInspectable const&,
-                                                                    wuxi::PointerRoutedEventArgs const& e) mutable {
-                    try { e.Handled(true); } catch (...) {}
-                    beginType3();
-                }));
-                // Tap send to queue.
-                queueBtn.Tapped(wuxi::TappedEventHandler([saveReply](winrt::Windows::Foundation::IInspectable const&,
-                                                              wuxi::TappedRoutedEventArgs const& e) mutable {
-                    try { e.Handled(true); } catch (...) {}
-                    saveReply();
-                }));
-                queueBtn.PointerPressed(wuxi::PointerEventHandler([](winrt::Windows::Foundation::IInspectable const&,
-                                                                    wuxi::PointerRoutedEventArgs const& e) {
-                    try { e.Handled(true); } catch (...) {}
-                }));
-
-                xRow.Children().Append(replyOverlay);
-            }
-        }
         xStack.Children().Append(xRow);
     }
 
@@ -5916,7 +5699,6 @@ wux::UIElement BuildClockElement() {
 // ---------------------------------------------------------------------------
 
 std::atomic<HWND> g_coreWindow{ nullptr };
-static std::atomic<HWND> g_lockCoreHwnd{ nullptr };
 std::atomic<HHOOK> g_getMessageHook{ nullptr };
 std::atomic<bool> g_settingsDirty{ false };
 HANDLE g_stopEvent = nullptr;
@@ -6501,14 +6283,8 @@ void OnUiThreadTick() {
         return;
     }
 
-    bool typingNow = (GetFileAttributesW((NotifBaseDir() + L"ios_reply_typing.txt").c_str()) != INVALID_FILE_ATTRIBUTES);
-    if (g_replyTypingActive.load() != typingNow) {
-        g_replyTypingActive.store(typingNow);
-        g_replyTextDirty.store(true);
-    }
-    int intervalMs = typingNow ? 200 : (g_settings.showSeconds ? 500 : 1000);
-    bool forceTick = g_replyTextDirty.load() || g_settingsDirty.load() || typingNow;
-    if (!forceTick && (now - g_lastUiTick) < static_cast<ULONGLONG>(intervalMs)) {
+    int intervalMs = 500;
+    if ((now - g_lastUiTick) < static_cast<ULONGLONG>(intervalMs)) {
         return;
     }
 
@@ -6516,7 +6292,6 @@ void OnUiThreadTick() {
     if (!coreWnd || !IsWindow(coreWnd) || !IsWindowVisible(coreWnd)) {
         return;
     }
-    g_lockCoreHwnd.store(coreWnd);
 
     try {
         auto currentWindow = wux::Window::Current();
@@ -6533,52 +6308,9 @@ void OnUiThreadTick() {
         try {
             RebuildOnUiThread(nullptr);
         } catch (...) {
-            // Keep the request alive so the next tick retries the rebuild.
             g_settingsDirty = true;
             throw;
         }
-        return;
-    }
-    if (g_replyTextDirty.exchange(false)) {
-        try { AttachToTree(); } catch (...) { g_replyTextDirty.store(true); }
-        return;
-    }
-
-    if (typingNow) {
-        try {
-            auto tb = g_replyTextBlock.get();
-            if (tb) {
-                std::wstring shown;
-                std::wstring bpath = NotifBaseDir() + L"ios_reply_buffer.txt";
-                HANDLE f = CreateFileW(bpath.c_str(), GENERIC_READ, FILE_SHARE_READ|FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-                if (f != INVALID_HANDLE_VALUE) {
-                    DWORD sz = GetFileSize(f, nullptr);
-                    if (sz >= 2 && sz < 65536) {
-                        std::wstring buf;
-                        buf.resize(sz / sizeof(wchar_t));
-                        DWORD rd = 0;
-                        if (ReadFile(f, buf.data(), sz, &rd, nullptr) && rd >= 2) {
-                            buf.resize(rd / sizeof(wchar_t));
-                            if (!buf.empty() && buf[0] == 0xFEFF) buf.erase(buf.begin());
-                            shown = buf;
-                        }
-                    }
-                    CloseHandle(f);
-                }
-                shown = shown.empty() ? L"Type now...|" : (shown + L"|");
-                if (shown != g_lastReplyShown) {
-                    g_lastReplyShown = shown;
-                    tb.Text(winrt::hstring(shown));
-                    tb.Foreground(wuxm::SolidColorBrush(wu::Colors::White()));
-                }
-            } else {
-                // No textblock ref (e.g. rebuild missed) - force rebuild.
-                g_replyTextDirty.store(true);
-            }
-        } catch (...) {
-            g_replyTextDirty.store(true);
-        }
-        // Still allow clock update? no, keep it light.
         return;
     }
 
@@ -6589,11 +6321,7 @@ void OnUiThreadTick() {
         g_lastFullScan = now;
         AttachToTree();
     } else {
-        // Always refresh notifications when feed changes (clock mode too).
         RefreshNotificationsIfChanged();
-        if (hasClockStyle) {
-            UpdateTimeAndDate();
-        }
     }
 }
 
@@ -6716,53 +6444,11 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
 // ---------------------------------------------------------------------------
 
 // Keyboard/mouse gating is handled by the single external low-level hook
-// (C:\temp\lock_key_gate.ps1) so hooks never race or swallow keys before
-// the reply buffer can capture them.
-
-static void SetReplyTypingFlag(bool on) {
-    try {
-        std::wstring path = NotifBaseDir() + L"ios_reply_typing.txt";
-        if (on) {
-            HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (f != INVALID_HANDLE_VALUE) { const char* msg = "1"; DWORD w=0; WriteFile(f,msg,1,&w,nullptr); CloseHandle(f); }
-        } else {
-            DeleteFileW(path.c_str());
-        }
-    } catch (...) {}
-}
-
-static void SavePendingReplyFile(const std::wstring& typed, const std::wstring& ctx) {
-    try {
-        std::wstring base = NotifBaseDir();
-        std::wstring path = base + L"ios_pending_reply.txt";
-        std::wstring tmp = base + L"ios_pending_reply.tmp";
-        std::wstring payload = L"REPLYTEXT:" + typed + L"\n" + ctx;
-        HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (f != INVALID_HANDLE_VALUE) {
-            unsigned char bom[2] = {0xFF, 0xFE};
-            DWORD w = 0; WriteFile(f, bom, 2, &w, nullptr);
-            WriteFile(f, payload.data(), (DWORD)(payload.size() * sizeof(wchar_t)), &w, nullptr);
-            FlushFileBuffers(f);
-            CloseHandle(f);
-            DeleteFileW(path.c_str());
-            if (!MoveFileW(tmp.c_str(), path.c_str())) {
-                HANDLE f2 = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-                if (f2 != INVALID_HANDLE_VALUE) {
-                    DWORD w2 = 0; WriteFile(f2, bom, 2, &w2, nullptr);
-                    WriteFile(f2, payload.data(), (DWORD)(payload.size() * sizeof(wchar_t)), &w2, nullptr);
-                    FlushFileBuffers(f2); CloseHandle(f2);
-                }
-            }
-        }
-        HANDLE lg = CreateFileW((base + L"ios_reply_tap_debug.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (lg != INVALID_HANDLE_VALUE) { const char* msg = "ok\r\n"; DWORD w3=0; WriteFile(lg,msg,(DWORD)strlen(msg),&w3,nullptr); CloseHandle(lg); }
-    } catch (...) {}
-}
-
 BOOL Wh_ModInit() {
-    Wh_Log(L"Lock Screen Clock Styler initializing (Wh_ModInit)...");
+    Wh_Log(L"Lock Screen Notifications initializing (Wh_ModInit)...");
 
     LoadSettings();
+    CleanupModOwnedFiles(false);
 
     g_runOnUiThreadMessage =
         RegisterWindowMessageW(L"Windhawk_LockScreenClockStyler_RunOnUiThread_v1");
@@ -6826,7 +6512,8 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"Lock Screen Clock Styler uninitializing (Wh_ModUninit)...");
+    Wh_Log(L"Lock Screen Notifications uninitializing (Wh_ModUninit)...");
+    CleanupModOwnedFiles(true);
 
     if (g_hDisplayNotify) {
         PowerSettingUnregisterNotification(g_hDisplayNotify);
