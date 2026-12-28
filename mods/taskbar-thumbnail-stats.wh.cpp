@@ -1,8 +1,8 @@
 // ==WindhawkMod==
-// @id              taskbar-thumbnail-stats
-// @name            Taskbar Thumbnail Stats
+// @id              taskbar-thumbnail-stats-debug
+// @name            Taskbar Thumbnail Stats (DEBUG)
 // @description     Shows RAM, CPU and version of the program on the Windows 11 taskbar thumbnails
-// @version         1.9.4
+// @version         1.9.4-debug
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @license         GPL-3.0
@@ -280,6 +280,183 @@ std::atomic<int> g_styleGeneration{1};
 std::atomic<bool> g_unloading;
 std::atomic<bool> g_taskbarViewDllLoaded;
 
+// ===========================================================================
+// DEBUG BUILD: timing diagnostics
+// ===========================================================================
+// Every "[DBG]" line is diagnostics only. Durations use the unbiased
+// interrupt time, which doesn't advance while the system sleeps.
+
+ULONGLONG DbgNowMs() {
+    ULONGLONG t = 0;
+    QueryUnbiasedInterruptTime(&t);
+    return t / 10000;
+}
+
+std::atomic<DWORD> g_dbgStatsThreadId{0};
+// Mod code currently running on a UI thread (the innermost scope).
+std::atomic<const wchar_t*> g_dbgUiScope{nullptr};
+std::atomic<DWORD> g_dbgUiScopeThread{0};
+// Power events.
+std::atomic<LONG> g_dbgPowerEvents{0};
+std::atomic<ULONGLONG> g_dbgLastWakeTick{0};  // GetTickCount64, 0 = none.
+
+// " (N ms after wake)" for the first 2 minutes after a wake.
+std::wstring DbgSinceWake() {
+    ULONGLONG wake = g_dbgLastWakeTick;
+    if (!wake) {
+        return L"";
+    }
+    ULONGLONG now = GetTickCount64();
+    if (now < wake || now - wake > 120000) {
+        return L"";
+    }
+    WCHAR buffer[64];
+    swprintf_s(buffer, L" (%llu ms after wake)", now - wake);
+    return buffer;
+}
+
+// Logs the scope if it takes at least thresholdMs. On UI threads, also
+// publishes its name for the taskbar watchdog.
+class DbgScope {
+   public:
+    explicit DbgScope(const wchar_t* name, ULONGLONG thresholdMs = 25)
+        : m_name(name), m_thresholdMs(thresholdMs) {
+        DWORD tid = GetCurrentThreadId();
+        m_ui = tid != g_dbgStatsThreadId;
+        if (m_ui) {
+            m_prevScope = g_dbgUiScope.exchange(name);
+            m_prevThread = g_dbgUiScopeThread.exchange(tid);
+        }
+        m_start = DbgNowMs();
+    }
+    ~DbgScope() {
+        ULONGLONG elapsed = DbgNowMs() - m_start;
+        if (m_ui) {
+            g_dbgUiScope = m_prevScope;
+            g_dbgUiScopeThread = m_prevThread;
+        }
+        if (elapsed >= m_thresholdMs) {
+            Wh_Log(L"[DBG][SLOW] %s took %llu ms on thread %u%s", m_name,
+                   elapsed, GetCurrentThreadId(), DbgSinceWake().c_str());
+        }
+    }
+    DbgScope(const DbgScope&) = delete;
+    DbgScope& operator=(const DbgScope&) = delete;
+
+   private:
+    const wchar_t* m_name;
+    ULONGLONG m_thresholdMs;
+    ULONGLONG m_start = 0;
+    bool m_ui = false;
+    const wchar_t* m_prevScope = nullptr;
+    DWORD m_prevThread = 0;
+};
+
+// --- Power notifications (loaded dynamically, toolchain-independent).
+
+struct DbgNotifyParams {
+    PVOID callback;
+    PVOID context;
+};
+struct DbgPowerSetting {
+    GUID powerSetting;
+    DWORD dataLength;
+    UCHAR data[1];
+};
+constexpr DWORD kDbgDeviceNotifyCallback = 2;
+constexpr ULONG kDbgPbtPowerSettingChange = 0x8013;
+constexpr GUID kDbgConsoleDisplayState = {
+    0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
+
+PVOID g_dbgSuspendNotify;
+PVOID g_dbgDisplayNotify;
+
+ULONG CALLBACK DbgPowerCallback(PVOID, ULONG type, PVOID setting) {
+    switch (type) {
+        case PBT_APMSUSPEND:
+            g_dbgPowerEvents++;
+            Wh_Log(L"[DBG][POWER] System suspending");
+            break;
+        case PBT_APMRESUMEAUTOMATIC:
+            g_dbgPowerEvents++;
+            g_dbgLastWakeTick = GetTickCount64();
+            Wh_Log(L"[DBG][POWER] System resumed (automatic)");
+            break;
+        case PBT_APMRESUMESUSPEND:
+            g_dbgPowerEvents++;
+            g_dbgLastWakeTick = GetTickCount64();
+            Wh_Log(L"[DBG][POWER] System resumed (user input)");
+            break;
+        case kDbgPbtPowerSettingChange: {
+            auto* ps = (DbgPowerSetting*)setting;
+            if (ps && IsEqualGUID(ps->powerSetting, kDbgConsoleDisplayState) &&
+                ps->dataLength >= sizeof(DWORD)) {
+                DWORD state = *(DWORD*)ps->data;
+                g_dbgPowerEvents++;
+                if (state == 1) {
+                    g_dbgLastWakeTick = GetTickCount64();
+                }
+                Wh_Log(L"[DBG][POWER] Display %s",
+                       state == 0   ? L"off"
+                       : state == 1 ? L"on"
+                                    : L"dimmed");
+            }
+            break;
+        }
+    }
+    return 0;
+}
+
+DbgNotifyParams g_dbgNotifyParams{(PVOID)DbgPowerCallback, nullptr};
+
+void DbgRegisterPowerNotifications() {
+    HMODULE module = LoadLibraryW(L"powrprof.dll");
+    if (!module) {
+        Wh_Log(L"[DBG] powrprof.dll not loaded: %u", GetLastError());
+        return;
+    }
+    using SuspendRegister_t = DWORD(WINAPI*)(DWORD, HANDLE, PVOID*);
+    using SettingRegister_t =
+        DWORD(WINAPI*)(const GUID*, DWORD, HANDLE, PVOID*);
+    auto suspendRegister = (SuspendRegister_t)GetProcAddress(
+        module, "PowerRegisterSuspendResumeNotification");
+    auto settingRegister = (SettingRegister_t)GetProcAddress(
+        module, "PowerSettingRegisterNotification");
+    if (suspendRegister) {
+        DWORD r = suspendRegister(kDbgDeviceNotifyCallback,
+                                  (HANDLE)&g_dbgNotifyParams,
+                                  &g_dbgSuspendNotify);
+        Wh_Log(L"[DBG] Suspend/resume notifications: %u", r);
+    }
+    if (settingRegister) {
+        DWORD r = settingRegister(&kDbgConsoleDisplayState,
+                                  kDbgDeviceNotifyCallback,
+                                  (HANDLE)&g_dbgNotifyParams,
+                                  &g_dbgDisplayNotify);
+        Wh_Log(L"[DBG] Display state notifications: %u", r);
+    }
+}
+
+void DbgUnregisterPowerNotifications() {
+    HMODULE module = GetModuleHandleW(L"powrprof.dll");
+    if (!module) {
+        return;
+    }
+    using Unregister_t = DWORD(WINAPI*)(PVOID);
+    auto suspendUnregister = (Unregister_t)GetProcAddress(
+        module, "PowerUnregisterSuspendResumeNotification");
+    auto settingUnregister = (Unregister_t)GetProcAddress(
+        module, "PowerSettingUnregisterNotification");
+    if (g_dbgSuspendNotify && suspendUnregister) {
+        suspendUnregister(g_dbgSuspendNotify);
+        g_dbgSuspendNotify = nullptr;
+    }
+    if (g_dbgDisplayNotify && settingUnregister) {
+        settingUnregister(g_dbgDisplayNotify);
+        g_dbgDisplayNotify = nullptr;
+    }
+}
+
 constexpr WCHAR kStatsBorderName[] = L"WhThumbnailStatsBorder";
 
 // ===========================================================================
@@ -368,6 +545,7 @@ void* WINAPI TaskItemThumbnail_ctor_Hook(void* param1,
         param8);
 
     try {
+        DbgScope dbgScope(L"TaskItemThumbnail ctor hook");
         AddThumbnailMapping(result, taskItem);
     } catch (...) {
     }
@@ -394,6 +572,7 @@ void* WINAPI TaskItemThumbnail_ctor2_Hook(void* param1,
         param1, param2, taskGroup, taskItem, taskListUi, param6, param7);
 
     try {
+        DbgScope dbgScope(L"TaskItemThumbnail ctor hook");
         AddThumbnailMapping(result, taskItem);
     } catch (...) {
     }
@@ -1293,10 +1472,13 @@ void StatsThreadProc() {
 
     ULONGLONG lastDiagnosticsTick = 0;
     ULONGLONG lastAccentTick = GetTickCount64();
+    g_dbgStatsThreadId = GetCurrentThreadId();
+    Wh_Log(L"[DBG] Stats thread %u started", GetCurrentThreadId());
 
     std::unique_lock<std::mutex> lock(g_statsMutex);
     while (!g_statsStop) {
         ULONGLONG now = GetTickCount64();
+        ULONGLONG dbgPassStart = DbgNowMs();
 
         std::vector<HWND> windows;
         std::erase_if(g_statsEntries, [now](const auto& item) {
@@ -1327,6 +1509,7 @@ void StatsThreadProc() {
 
         // GPU usage: collected once per pass, shared by all the windows.
         if (settings->showGpu && !windows.empty()) {
+            DbgScope dbgScope(L"Stats thread: SampleGpu", 200);
             SampleGpu();
         } else if (!settings->showGpu && g_gpu.query) {
             CloseGpuSampler();
@@ -1335,13 +1518,23 @@ void StatsThreadProc() {
         std::vector<std::pair<HWND, std::wstring>> results;
         for (HWND hWnd : windows) {
             try {
+                ULONGLONG dbgStart = DbgNowMs();
                 results.push_back({hWnd, BuildStatsText(hWnd, *settings)});
+                ULONGLONG dbgElapsed = DbgNowMs() - dbgStart;
+                if (dbgElapsed >= 200) {
+                    DWORD pid = 0;
+                    GetWindowThreadProcessId(hWnd, &pid);
+                    Wh_Log(L"[DBG][SLOW] Stats thread: BuildStatsText for "
+                           L"window %p (pid %u) took %llu ms%s",
+                           hWnd, pid, dbgElapsed, DbgSinceWake().c_str());
+                }
             } catch (...) {
                 results.push_back({hWnd, std::wstring()});
             }
         }
 
         if (now - lastAccentTick >= 2000) {
+            DbgScope dbgScope(L"Stats thread: RefreshAccentColor", 100);
             RefreshAccentColor();
             lastAccentTick = now;
         }
@@ -1352,7 +1545,22 @@ void StatsThreadProc() {
             lastDiagnosticsTick = now;
         }
 
+        {
+            ULONGLONG dbgElapsed = DbgNowMs() - dbgPassStart;
+            if (dbgElapsed >= 500) {
+                Wh_Log(L"[DBG][SLOW] Stats thread: pass with %d windows "
+                       L"took %llu ms%s",
+                       (int)windows.size(), dbgElapsed,
+                       DbgSinceWake().c_str());
+            }
+        }
+
+        ULONGLONG dbgLockStart = DbgNowMs();
         lock.lock();
+        if (DbgNowMs() - dbgLockStart >= 100) {
+            Wh_Log(L"[DBG][SLOW] Stats thread: waited %llu ms for the lock",
+                   DbgNowMs() - dbgLockStart);
+        }
 
         bool quickSecondPass = false;
         for (auto& [hWnd, text] : results) {
@@ -1379,6 +1587,7 @@ void StatsThreadProc() {
 
 // Called from the UI thread.
 void RequestLaunch(HWND hWnd) {
+    DbgScope dbgScope(L"RequestLaunch");
     {
         std::lock_guard<std::mutex> lock(g_statsMutex);
         g_launchRequests.push_back(hWnd);
@@ -1447,7 +1656,10 @@ uint32_t ReadAccentColorFromRegistry() {
 // Stats thread (and Wh_ModInit). Restyles the views only if it changed.
 void RefreshAccentColor() {
     uint32_t color = ReadAccentColorFromRegistry();
-    if (g_accentColor.exchange(color) != color) {
+    uint32_t previous = g_accentColor.exchange(color);
+    if (previous != color) {
+        Wh_Log(L"[DBG] Accent color %08X -> %08X: restyling all views%s",
+               previous, color, DbgSinceWake().c_str());
         g_styleGeneration++;
     }
 }
@@ -2285,12 +2497,18 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
     auto settings = GetSettings();
 
     // The template may have been re-applied, or never injected yet.
-    if (!InjectStats(*state)) {
+    bool injected;
+    {
+        DbgScope dbgScope(L"UpdateView: InjectStats");
+        injected = InjectStats(*state);
+    }
+    if (!injected) {
         return;
     }
 
     if (state->styleGeneration != g_styleGeneration) {
         state->styleGeneration = g_styleGeneration;
+        DbgScope dbgScope(L"UpdateView: restyle");
         ApplyStyle(*state, *settings);
         // New font size or option turned off: measure again from scratch.
         if (state->widenedMinWidth > 0) {
@@ -2314,7 +2532,12 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
     }
 
     // Hidden thumbnail: nothing to compute.
-    if (!IsElementShown(element)) {
+    bool shown;
+    {
+        DbgScope dbgScope(L"UpdateView: IsElementShown");
+        shown = IsElementShown(element);
+    }
+    if (!shown) {
         // Shown again later (possibly for another window): react at once.
         state->lastWindow = nullptr;
         state->wasShown = false;
@@ -2325,7 +2548,11 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
     }
     state->wasShown = true;
 
-    HWND hWnd = GetWindowFromThumbnailView(element);
+    HWND hWnd;
+    {
+        DbgScope dbgScope(L"UpdateView: GetWindowFromThumbnailView");
+        hWnd = GetWindowFromThumbnailView(element);
+    }
     if (hWnd != state->lastWindow) {
         // New window for this view: don't keep showing the previous app's
         // values, and watch closely until the new ones arrive.
@@ -2339,6 +2566,7 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
 
     std::optional<std::wstring> text;
     if (hWnd) {
+        DbgScope dbgScope(L"UpdateView: RequestStats");
         text = RequestStats(hWnd);
     } else {
         text = std::wstring();
@@ -2363,6 +2591,7 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
         return;
     }
 
+    DbgScope dbgScope(L"UpdateView: set text and width");
     state->textBlock.Text(*text);
     state->border.Visibility(text->empty() ? Visibility::Collapsed
                                            : Visibility::Visible);
@@ -2404,6 +2633,7 @@ void StartTimer(const std::shared_ptr<ViewState>& state) {
                         return;
                     }
 
+                    DbgScope dbgScope(L"Timer tick (UpdateView total)");
                     UpdateView(s);
                 } catch (...) {
                     HRESULT hr = winrt::to_hresult();
@@ -2580,6 +2810,7 @@ void SetupThumbnailView(FrameworkElement element) {
                 return;
             }
             try {
+                DbgScope dbgScope(L"Loaded handler");
                 StartTimer(s);
             } catch (...) {
                 HRESULT hr = winrt::to_hresult();
@@ -2595,6 +2826,7 @@ void SetupThumbnailView(FrameworkElement element) {
                     if (!s || g_unloading) {
                         return;
                     }
+                    DbgScope dbgScope(L"DataContextChanged handler");
                     s->lastWindow = nullptr;
                     s->watchUntilTick = GetTickCount64() + 2000;
                     // Update at the next tick, after XAML has finished the
@@ -2617,6 +2849,7 @@ void SetupThumbnailView(FrameworkElement element) {
                     if (!s || g_unloading || s->wasShown || !s->timerRunning) {
                         return;
                     }
+                    DbgScope dbgScope(L"LayoutUpdated handler");
                     auto element = s->element.get();
                     if (!element || !IsElementShown(element)) {
                         return;
@@ -2635,6 +2868,7 @@ void SetupThumbnailView(FrameworkElement element) {
             // created again on the next Loaded event.
             try {
                 if (auto s = weakState.lock()) {
+                    DbgScope dbgScope(L"Unloaded handler");
                     ReleaseTimer(*s);
                 }
             } catch (...) {
@@ -2702,6 +2936,7 @@ void WINAPI TaskItemThumbnailView_OnApplyTemplate_Hook(void* pThis) {
     }
 
     try {
+        DbgScope dbgScope(L"OnApplyTemplate hook (SetupThumbnailView)");
         SetupThumbnailView(element);
     } catch (...) {
         HRESULT hr = winrt::to_hresult();
@@ -2869,6 +3104,133 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 }
 
 // ===========================================================================
+// DEBUG BUILD: taskbar thread watchdog
+// ===========================================================================
+// Once a second, checks that the taskbar thread answers a message. If it
+// doesn't within 200 ms, logs how long it was blocked and which code of this
+// mod (if any) was running on a UI thread meanwhile. "none" means the block
+// was outside this mod's code.
+
+std::mutex g_dbgWatchdogMutex;
+std::condition_variable g_dbgWatchdogCondition;
+bool g_dbgWatchdogStop = false;
+std::atomic<bool> g_dbgWatchdogStopFlag{false};
+[[clang::no_destroy]] std::optional<std::thread> g_dbgWatchdogThread;
+
+void DbgWatchdogThreadProc() {
+    HWND taskbarWnd = nullptr;
+    DWORD taskbarThreadId = 0;
+    ULONGLONG lastSummary = DbgNowMs();
+    ULONGLONG maxResponse = 0;
+    int checks = 0;
+
+    std::unique_lock<std::mutex> lock(g_dbgWatchdogMutex);
+    while (!g_dbgWatchdogStop) {
+        lock.unlock();
+
+        if (!taskbarWnd || !IsWindow(taskbarWnd)) {
+            taskbarWnd = FindCurrentProcessTaskbarWnd();
+            taskbarThreadId =
+                taskbarWnd ? GetWindowThreadProcessId(taskbarWnd, nullptr)
+                           : 0;
+            if (taskbarWnd) {
+                Wh_Log(L"[DBG] Watchdog: taskbar window %p, thread %u",
+                       taskbarWnd, taskbarThreadId);
+            }
+        }
+
+        if (taskbarWnd) {
+            LONG powerEventsBefore = g_dbgPowerEvents;
+            ULONGLONG start = DbgNowMs();
+            std::wstring scopesSeen;
+            bool sawNone = false;
+            for (;;) {
+                DWORD_PTR result;
+                if (SendMessageTimeoutW(taskbarWnd, WM_NULL, 0, 0,
+                                        SMTO_NORMAL, 100, &result)) {
+                    break;
+                }
+                if (GetLastError() != ERROR_TIMEOUT) {
+                    taskbarWnd = nullptr;
+                    break;
+                }
+                const wchar_t* scope = g_dbgUiScope;
+                DWORD scopeThread = g_dbgUiScopeThread;
+                if (scope && scopeThread == taskbarThreadId) {
+                    if (scopesSeen.find(scope) == std::wstring::npos) {
+                        if (!scopesSeen.empty()) {
+                            scopesSeen += L" | ";
+                        }
+                        scopesSeen += scope;
+                    }
+                } else {
+                    sawNone = true;
+                }
+                if (g_dbgWatchdogStopFlag || DbgNowMs() - start > 60000) {
+                    break;
+                }
+            }
+            ULONGLONG elapsed = DbgNowMs() - start;
+            checks++;
+            if (elapsed > maxResponse) {
+                maxResponse = elapsed;
+            }
+            if (elapsed >= 200) {
+                if (sawNone) {
+                    if (!scopesSeen.empty()) {
+                        scopesSeen += L" | ";
+                    }
+                    scopesSeen += L"none (not in this mod's code)";
+                }
+                Wh_Log(L"[DBG][HANG] Taskbar thread %u didn't respond for "
+                       L"%llu ms%s%s. Mod code running meanwhile: %s",
+                       taskbarThreadId, elapsed,
+                       g_dbgPowerEvents != powerEventsBefore
+                           ? L" (a power event happened meanwhile)"
+                           : L"",
+                       DbgSinceWake().c_str(), scopesSeen.c_str());
+            }
+        }
+
+        ULONGLONG now = DbgNowMs();
+        if (now - lastSummary >= 60000) {
+            Wh_Log(L"[DBG] Watchdog: %d checks, slowest taskbar response "
+                   L"%llu ms, active timers %d",
+                   checks, maxResponse, g_activeTimers.load());
+            lastSummary = now;
+            maxResponse = 0;
+            checks = 0;
+        }
+
+        lock.lock();
+        g_dbgWatchdogCondition.wait_for(lock, std::chrono::seconds(1),
+                                        [] { return g_dbgWatchdogStop; });
+    }
+}
+
+void DbgStartWatchdog() {
+    {
+        std::lock_guard<std::mutex> lock(g_dbgWatchdogMutex);
+        g_dbgWatchdogStop = false;
+    }
+    g_dbgWatchdogStopFlag = false;
+    g_dbgWatchdogThread.emplace(DbgWatchdogThreadProc);
+}
+
+void DbgStopWatchdog() {
+    {
+        std::lock_guard<std::mutex> lock(g_dbgWatchdogMutex);
+        g_dbgWatchdogStop = true;
+    }
+    g_dbgWatchdogStopFlag = true;
+    g_dbgWatchdogCondition.notify_all();
+    if (g_dbgWatchdogThread) {
+        g_dbgWatchdogThread->join();
+        g_dbgWatchdogThread.reset();
+    }
+}
+
+// ===========================================================================
 // Mod lifecycle
 // ===========================================================================
 
@@ -3026,6 +3388,10 @@ BOOL Wh_ModInit() {
 
     StartStatsThread();
 
+    Wh_Log(L"[DBG] Debug build 1.9.4-debug started");
+    DbgRegisterPowerNotifications();
+    DbgStartWatchdog();
+
     return TRUE;
 }
 
@@ -3052,6 +3418,8 @@ void Wh_ModUninit() {
     Wh_Log(L">");
     g_unloading = true;
 
+    DbgStopWatchdog();
+    DbgUnregisterPowerNotifications();
     StopStatsThread();
 
     {
