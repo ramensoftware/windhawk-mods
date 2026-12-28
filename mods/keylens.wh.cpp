@@ -6,7 +6,7 @@
 // @author          jaderans
 // @github          https://github.com/jaderans
 // @include         windhawk.exe
-// @compilerOptions -ld2d1 -ld3d11 -ldwmapi -ldwrite -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -luser32
+// @compilerOptions -ld2d1 -ld3d11 -ldwmapi -ldwrite -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -luser32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -30,7 +30,7 @@ sharing and teaching.
   covered. Full-screen apps don't leave room for it, so corner keys show there
   instead.
 
-Press **Ctrl+Alt+K** to switch between them and **Ctrl+Alt+H** to pause. You can
+Press **Ctrl+Alt+F10** to switch between them and **Ctrl+Alt+F11** to pause. You can
 change both in the settings.
 
 ## What it shows
@@ -62,8 +62,8 @@ in the settings.
 
 ## Privacy
 
-* Keys are never saved or sent anywhere. KeyLens has no internet code and writes
-  nothing to disk or to the log.
+* Keys are never saved, logged or sent anywhere. KeyLens has no internet code and
+  writes no files.
 * It only reads keys while it's on screen. A small dot shows that it's
   listening. Pausing stops the reading completely.
 * Typing in password boxes is hidden. Not every password box can be recognized,
@@ -78,8 +78,13 @@ in the settings.
 
 * **Share or record the whole screen.** If you share a single window, viewers
   see only that window and not KeyLens.
-* On some keyboards, Ctrl+Alt (AltGr) plus K or H types a character. KeyLens
-  doesn't take it away and asks you to choose another hotkey instead.
+* A hotkey you choose stops working in other apps while KeyLens runs. If it types
+  a character on your keyboard, as many do with Ctrl+Alt (AltGr), KeyLens doesn't
+  take it and asks you to choose another.
+* To recognize password boxes, KeyLens uses the accessibility features of the app
+  in front. Browsers and apps built on one, such as Slack, may use a little more
+  memory and processor time for it. Turning off "Hide typing in password boxes"
+  avoids that.
 * Windows notifications appear in the same corner. Turn on Do not disturb while
   recording, or choose another corner.
 * Windows doesn't let KeyLens see keys pressed in apps that run as
@@ -134,9 +139,9 @@ in the settings.
   - second: Second from the left
   - third: Third from the left
 - hotkeys:
-  - switchDisplay: Ctrl+Alt+K
+  - switchDisplay: Ctrl+Alt+F10
     $name: Switch between corner keys and whole keyboard
-  - pause: Ctrl+Alt+H
+  - pause: Ctrl+Alt+F11
     $name: Pause and resume
     $description: >-
       While paused, KeyLens doesn't listen to the keyboard or mouse at all.
@@ -265,6 +270,7 @@ in the settings.
 #include <functional>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -2387,10 +2393,15 @@ enum class Focus : uint8_t { Elsewhere, TextBox, Password };
 class InputGate {
   public:
     // With no answer after this long, a key counts as part of a password.
-    static constexpr double kPatienceMs = 400;
+    static constexpr double kPatienceMs = 550;
 
-    // Starts a check. Its result comes back through Answer with this number.
-    std::function<void(uint32_t)> startCheck;
+    // How long an app may take to move the focus after a click or a key such as
+    // Tab. A check before that could still find the box that was left.
+    static constexpr double kSettleMs = 150;
+
+    // Starts a check that must not look before the given time. Its result comes
+    // back through Answer with this number.
+    std::function<void(uint32_t, double)> startCheck;
 
     void Push(InputEvent event, bool couldBeSecret, double now) {
         const bool check = couldBeSecret && startCheck;
@@ -2399,13 +2410,16 @@ class InputGate {
              check ? std::nullopt : std::optional(Focus::Elsewhere), ++sequence_,
              place_, now});
         if (check) {
-            startCheck(sequence_);
+            startCheck(sequence_, movedAt_ + kSettleMs);
         }
     }
 
     // The focus may be somewhere else from now on. A check that hasn't answered
     // yet might look at the new place, so its answer no longer counts.
-    void FocusMoved() { place_++; }
+    void FocusMoved(double now) {
+        place_++;
+        movedAt_ = now;
+    }
 
     void Answer(uint32_t upTo, Focus focus) {
         for (Waiting& waiting : waiting_) {
@@ -2496,6 +2510,7 @@ class InputGate {
     std::unordered_set<uint16_t> shown_;
     uint32_t sequence_ = 0;
     uint32_t place_ = 0;  // Goes up whenever the focus may have moved.
+    double movedAt_ = -kNever;
 };
 
 // Whether a key press could give away part of a password. Shortcuts can't, and
@@ -2563,7 +2578,8 @@ class PasswordCheck {
         return true;
     }
 
-    void Start(uint32_t sequence) {
+    void Start(uint32_t sequence, double notBefore) {
+        notBefore_ = notBefore;
         asked_ = sequence;
         SetEvent(wake_);
     }
@@ -2592,8 +2608,12 @@ class PasswordCheck {
             while (WaitForSingleObject(wake_, INFINITE) == WAIT_OBJECT_0 &&
                    !stop_) {
                 // Read the number first: the answer covers every key pressed
-                // before the check starts.
-                const uint32_t sequence = asked_;
+                // before the check starts. A newer key may need a longer wait.
+                uint32_t sequence = asked_;
+                for (double wait; (wait = notBefore_ - NowMs()) > 0 && !stop_;
+                     sequence = asked_) {
+                    Sleep(static_cast<DWORD>(std::ceil(wait)));
+                }
                 const Focus focus = FindFocus(automation.get(), request.get());
                 PostMessageW(window_, message_, sequence,
                              static_cast<LPARAM>(focus));
@@ -2679,6 +2699,7 @@ class PasswordCheck {
     HANDLE wake_ = nullptr;
     HANDLE thread_ = nullptr;
     std::atomic<uint32_t> asked_ = 0;
+    std::atomic<double> notBefore_ = 0;  // Set before asked_.
     std::atomic<bool> stop_ = false;
     std::unordered_map<HWND, double> firstAsked_;
 };
@@ -4108,10 +4129,14 @@ std::wstring PathOfWindow(HWND window) {
 // The app itself. Everything here runs on one thread.
 ////////////////////////////////////////////////////////////////////////////////
 
+std::atomic<bool> g_stop = false;
+std::mutex g_settingsMutex;
+std::unique_ptr<Settings> g_newSettings;  // Guarded by g_settingsMutex.
+
 constexpr wchar_t kMainClass[] = L"KeyLensMain";
 
 enum : UINT {
-    kMsgSettings = WM_APP + 1,  // lParam: new Settings, owned by the receiver.
+    kMsgSettings = WM_APP + 1,  // There may be something in g_newSettings.
     kMsgChecked,                // From PasswordCheck.
     kMsgStrip,                  // From Explorer, about the docked strip.
     kMsgStop,
@@ -4229,7 +4254,12 @@ class App {
                                      WPARAM wParam,
                                      LPARAM lParam) {
         if (current_ && window == current_->window_) {
-            current_->OnMessage(message, wParam, lParam);
+            // Exceptions can't pass through the code in Windows that calls this.
+            try {
+                current_->OnMessage(message, wParam, lParam);
+            } catch (const winrt::hresult_error& error) {
+                current_->GraphicsFailed(error.code(), NowMs());
+            }
         }
         return DefWindowProcW(window, message, wParam, lParam);
     }
@@ -4270,11 +4300,19 @@ class App {
                 gate_.Answer(static_cast<uint32_t>(wParam),
                              static_cast<Focus>(lParam));
                 break;
-            case kMsgSettings:
-                settings_.reset(reinterpret_cast<Settings*>(lParam));
-                ApplySettings(false);
-                Greet();
+            case kMsgSettings: {
+                std::unique_ptr<Settings> settings;
+                {
+                    const std::lock_guard lock(g_settingsMutex);
+                    settings = std::move(g_newSettings);
+                }
+                if (settings) {
+                    settings_ = std::move(settings);
+                    ApplySettings(false);
+                    Greet();
+                }
                 break;
+            }
             case kMsgStrip:
                 if (wParam == ABN_FULLSCREENAPP) {
                     fullScreen_ = lParam != 0;
@@ -4282,7 +4320,9 @@ class App {
                 arrange_ = true;
                 break;
             case kMsgStop:
-                PostQuitMessage(0);
+                if (g_stop) {  // Any program can send this message.
+                    PostQuitMessage(0);
+                }
                 break;
             case WM_DISPLAYCHANGE:
                 arrange_ = true;
@@ -4320,8 +4360,8 @@ class App {
             if (!check_) {
                 check_ = std::make_unique<PasswordCheck>(window_, kMsgChecked);
             }
-            gate_.startCheck = [this](uint32_t sequence) {
-                check_->Start(sequence);
+            gate_.startCheck = [this](uint32_t sequence, double notBefore) {
+                check_->Start(sequence, notBefore);
             };
         } else {
             gate_.startCheck = nullptr;
@@ -4450,13 +4490,13 @@ class App {
     void FrontChanged(HWND front) {
         front_ = front;
         frontPath_ = PathOfWindow(front);
-        gate_.FocusMoved();
+        gate_.FocusMoved(NowMs());
         const std::wstring exe = frontPath_.substr(frontPath_.rfind(L'\\') + 1);
         const auto& hidden = settings_->hiddenApps;
         hiddenApp_ = std::find(hidden.begin(), hidden.end(), exe) != hidden.end();
         UpdateListening();
         if (listening_ && gate_.startCheck) {
-            check_->Start(0);  // Gives a browser time to prepare its answers.
+            check_->Start(0, 0);  // Gives a browser time to prepare its answers.
         }
     }
 
@@ -4543,7 +4583,7 @@ class App {
         const Combo combo{mods, key->vk};
         if (combo == switchHotkey_ || combo == pauseHotkey_) {
             event.type = InputEvent::Type::Withhold;
-            gate_.FocusMoved();
+            gate_.FocusMoved(now);
             gate_.Push(std::move(event), false, now);
             return;
         }
@@ -4555,7 +4595,7 @@ class App {
         }
         event.label = KeyLabel(*key, layout_);
         if (CouldMoveFocus(key->vk, event.typed, mods)) {
-            gate_.FocusMoved();
+            gate_.FocusMoved(now);
         }
         const bool check =
             !event.repeat && CouldBeSecret(key->vk, event.typed, mods);
@@ -4576,7 +4616,7 @@ class App {
         const auto button = [&](USHORT down, USHORT up, uint16_t click,
                                 uint32_t color) {
             if (flags & down) {
-                gate_.FocusMoved();
+                gate_.FocusMoved(now);
                 if (settings_->clickRipples && ripples_) {
                     ripples_->Show(point, color, animations_, now);
                 }
@@ -4992,17 +5032,17 @@ class App {
 ////////////////////////////////////////////////////////////////////////////////
 
 std::atomic<HWND> g_window = nullptr;
-std::atomic<bool> g_stop = false;
 HANDLE g_thread = nullptr;
 
 DWORD WINAPI AppThread(void* parameter) {
     std::unique_ptr<Settings> settings(static_cast<Settings*>(parameter));
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     try {
         winrt::init_apartment(winrt::apartment_type::single_threaded);
         App app(std::move(settings));
         app.Start();
         g_window = app.window();
+        // For settings that were changed in the meantime.
+        PostMessageW(g_window, kMsgSettings, 0, 0);
         app.Run(g_stop);
         g_window = nullptr;
     } catch (const winrt::hresult_error& error) {
@@ -5027,10 +5067,12 @@ BOOL WhTool_ModInit() {
 void WhTool_ModSettingsChanged() {
     Wh_Log(L">");
     auto settings = std::make_unique<Settings>(LoadSettings());
-    const HWND window = g_window;
-    if (window && PostMessageW(window, kMsgSettings, 0,
-                               reinterpret_cast<LPARAM>(settings.get()))) {
-        settings.release();  // The window owns it now.
+    {
+        const std::lock_guard lock(g_settingsMutex);
+        g_newSettings = std::move(settings);
+    }
+    if (const HWND window = g_window) {
+        PostMessageW(window, kMsgSettings, 0, 0);
     }
 }
 
