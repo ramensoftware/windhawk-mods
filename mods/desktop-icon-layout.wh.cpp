@@ -86,6 +86,9 @@ Other programs can ask for a save or restore by sending the registered window me
 
 #include <algorithm>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cwchar>
 #include <map>
 #include <set>
 #include <string>
@@ -142,7 +145,7 @@ int g_measureRetries;
 ULONGLONG g_touchedAt;     // last click or key press on the desktop (kept fresh while a drag lasts)
 std::wstring g_lastIds;    // which icons were on the desktop at g_lastSnap
 std::map<std::wstring, POINT> g_lastPos;  // where each icon was at g_lastSnap (lower-cased id)
-std::set<std::wstring> g_pendingSel;      // icons seen selected while the pending change held still
+std::set<std::wstring> g_pendingSel;      // icons seen selected since the last save or put-back (lower-cased ids)
 int g_putBacks;            // put-backs in a row that Windows undid
 
 std::wstring g_dir;        // layout folder (set from settings)
@@ -309,20 +312,29 @@ bool GetIcons(std::vector<Icon>& out) {
     if (!Connect()) return false;
     int n = 0;
     if (FAILED(g_view->ItemCount(SVGIO_ALLVIEW, &n))) { Disconnect(); return false; }
+    // Which icons are selected: the view's own list of selected items, and the desktop list
+    // control's item state (asking for each item's selection state doesn't work on the desktop).
+    std::set<int> selected;
     IFolderView2* fv2 = nullptr;
-    if (FAILED(g_view->QueryInterface(kIidFolderView2, (void**)&fv2))) fv2 = nullptr;
+    if (SUCCEEDED(g_view->QueryInterface(kIidFolderView2, (void**)&fv2)) && fv2) {
+        for (int idx = -1, start = 0; start < n && fv2->GetSelectedItem(start, &idx) == S_OK && idx >= start; start = idx + 1)
+            selected.insert(idx);
+        fv2->Release();
+    }
+    if (g_lv && (int)SendMessageW(g_lv, LVM_GETITEMCOUNT, 0, 0) == n) {
+        for (int i = 0; i < n; i++)
+            if (SendMessageW(g_lv, LVM_GETITEMSTATE, i, LVIS_SELECTED) & LVIS_SELECTED) selected.insert(i);
+    }
     for (int i = 0; i < n; i++) {
         PITEMID_CHILD pidl = nullptr;
         if (FAILED(g_view->Item(i, &pidl)) || !pidl) continue;
         POINT pt{};
         g_view->GetItemPosition(pidl, &pt);
         Icon ic{NameOf(pidl, SHGDN_FORPARSING), NameOf(pidl, SHGDN_INFOLDER), (int)pt.x, (int)pt.y};
-        DWORD state = 0;
-        if (fv2 && SUCCEEDED(fv2->GetSelectionState(pidl, &state))) ic.selected = (state & SVSI_SELECT) != 0;
+        ic.selected = selected.count(i) != 0;
         CoTaskMemFree(pidl);
         if (!ic.id.empty()) out.push_back(std::move(ic));
     }
-    if (fv2) fv2->Release();
     return true;
 }
 
@@ -897,6 +909,7 @@ void RefreshBaseline() {
     if (GetIcons(icons)) { g_lastSnap = Snapshot(icons); g_lastIds = IdSet(icons); SetBasePositions(icons); }
     g_lastSig = DisplaySignature();
     g_pendingSnap.clear();
+    g_pendingSel.clear();
 }
 
 void Tick() {
@@ -983,6 +996,7 @@ void Tick() {
                         g_lastIds = IdSet(icons);
                         SetBasePositions(icons);
                         g_pendingSnap.clear();
+                        g_pendingSel.clear();
                     }
                 } else if (g_putBacks < kPutBackTries) {
                     g_putBacks++;
@@ -999,7 +1013,6 @@ void Tick() {
         } else {
             g_pendingSnap = snap;
             g_pendingSince = now;
-            g_pendingSel.clear();
             for (auto& ic : icons) if (ic.selected) g_pendingSel.insert(Lower(ic.id));
         }
     } else {
@@ -1018,6 +1031,9 @@ LRESULT CALLBACK DesktopSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
         case WM_KEYDOWN: case WM_CONTEXTMENU:
             g_touchedAt = GetTickCount64();
             g_putBacks = 0;
+            // You're arranging icons: the settle window after a display change is over. From here
+            // on, icons you drag are saved and anything else Windows moves still goes back.
+            g_settleUntil = 0;
             break;
     }
     if (uMsg == g_msgStart) {
@@ -1050,8 +1066,24 @@ LRESULT CALLBACK DesktopSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
         g_inTick = false;
         return 1;
     }
-    LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
-    if (uMsg == WM_NCDESTROY && g_stopEvent && WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
+    if (uMsg == WM_LBUTTONDOWN && !g_inTick) {
+        // A drag runs inside the list's left-button handling, so when it returns any drag is
+        // over and the icons you dragged are the selected ones: remember them as yours.
+        LRESULT r = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        if (Connect()) {
+            for (int i = -1; (i = (int)SendMessageW(hWnd, LVM_GETNEXTITEM, i, LVNI_SELECTED)) >= 0;) {
+                PITEMID_CHILD pidl = nullptr;
+                if (SUCCEEDED(g_view->Item(i, &pidl)) && pidl) {
+                    std::wstring id = NameOf(pidl, SHGDN_FORPARSING);
+                    CoTaskMemFree(pidl);
+                    if (!id.empty()) g_pendingSel.insert(Lower(id));
+                }
+            }
+        }
+        g_touchedAt = GetTickCount64();
+        return r;
+    }
+    LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);    if (uMsg == WM_NCDESTROY && g_stopEvent && WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         StartFinder();
     }
     return result;
