@@ -35,8 +35,8 @@ charms. **Without metro11 it changes nothing.**
 
 // How it works. SearchHost.exe shows one XAML page with the results in a WebView2. The page gets another place, size and
 // parts (kRules), the results a style sheet (kCss) and a few lines of script (kPage). metro11 writes kFile into the only
-// folder that both can use. Everything is undone when Search closes: the same window also draws the search box in Windows'
-// own Start menu.
+// folder that both can use. The look is undone when Search closes: the same window also draws the search box in Windows'
+// own Start menu. What the script has added stays until the page loads anew, and does nothing without the style sheet.
 #define WINRT_LEAN_AND_MEAN
 #include <windows.h>
 #include <inspectable.h>
@@ -223,11 +223,11 @@ RECT g_windows{};          // where Windows had the window
 HRGN g_region;             // what Windows cuts the window to: its own, while the look is off
 // What holds parts of the page isn't released as the process ends: that would be on another thread, after XAML has gone. End does it.
 [[clang::no_destroy]] std::optional<std::vector<std::function<void()>>> g_undo{std::in_place};
-[[clang::no_destroy]] std::vector<std::pair<winrt::weak_ref<wux::DependencyObject>, size_t>> g_done;   // element, index in kRules or kClip
+std::vector<std::pair<winrt::weak_ref<wux::DependencyObject>, size_t>> g_done;   // element, index in kRules or kClip
 constexpr size_t kClip = size_t(-1);
 [[clang::no_destroy]] wux::DispatcherTimer g_timer{nullptr};   // only runs while Search shows
 winrt::event_token g_tick;
-[[clang::no_destroy]] winrt::weak_ref<wux::FrameworkElement> g_web;
+winrt::weak_ref<wux::FrameworkElement> g_web;
 [[clang::no_destroy]] wf::IAsyncOperation<winrt::hstring> g_styled{nullptr};   // the last StylePage: Tick asks for its answer, so that nothing of ours is called later
 int g_ticks, g_strangeTicks;
 DWORD g_uiThread;                        // the one of the view with the timer
@@ -300,9 +300,9 @@ bool Showing() {
     return !cloaked && IsWindowVisible(w) && wux::Window::Current().Visible();
 }
 
-bool Wanted(HWND w, RECT& want) {   // the pane's place: the right edge of the screen the window is on
+bool Wanted(HWND w, const RECT& at, RECT& want) {   // the pane's place for a window that is `at`: the right edge of that monitor
     MONITORINFO m{sizeof m};
-    if (!GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &m)) return false;
+    if (!GetMonitorInfoW(MonitorFromRect(&at, MONITOR_DEFAULTTONEAREST), &m)) return false;
     want = m.rcMonitor;
     want.left = want.right - std::lround(kWidth * g_look.scale * GetDpiForWindow(w) / 96);
     return true;
@@ -318,19 +318,24 @@ void Place() {   // Windows puts the panel in its own place, and cuts it to its 
         SetWindowRgn(w, nullptr, TRUE);
     }
     RECT r{}, want{};
-    if (!Wanted(w, want) || !GetWindowRect(w, &r)) return;
+    if (!GetWindowRect(w, &r) || !Wanted(w, r, want)) return;
     if (!EqualRect(&r, &want)) SetWindowPos(w, nullptr, want.left, want.top, want.right - want.left, want.bottom - want.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // Windows does so again as the touch keyboard comes or goes. Tick alone would be late: the pane would be seen in the middle.
+// To another monitor it may go, and is at the right edge there: metro11 moves it to the one whose charms were used.
 LRESULT CALLBACK Keep(HWND w, UINT message, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
     static bool placing;   // Place makes these messages itself
-    if (RECT want; message == WM_WINDOWPOSCHANGING && g_ours && Wanted(w, want)) {
+    if (RECT to{}, want{}; message == WM_WINDOWPOSCHANGING && g_ours && GetWindowRect(w, &to)) {
         auto& p = *reinterpret_cast<WINDOWPOS*>(lp);
-        p.x = want.left;   // these four count only if it is moved or sized
-        p.y = want.top;
-        p.cx = want.right - want.left;
-        p.cy = want.bottom - want.top;
+        if (!(p.flags & SWP_NOMOVE)) OffsetRect(&to, p.x - to.left, p.y - to.top);
+        if (!(p.flags & SWP_NOSIZE)) to = {to.left, to.top, to.left + p.cx, to.top + p.cy};
+        if (Wanted(w, to, want)) {
+            p.x = want.left;   // these four count only if it is moved or sized
+            p.y = want.top;
+            p.cx = want.right - want.left;
+            p.cy = want.bottom - want.top;
+        }
     }
     const LRESULT result = DefSubclassProc(w, message, wp, lp);
     if (message == WM_WINDOWPOSCHANGED && g_ours && !std::exchange(placing, true)) {
