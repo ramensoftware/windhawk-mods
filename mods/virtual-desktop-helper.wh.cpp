@@ -1712,7 +1712,8 @@ bool Find() {
   HMODULE module = GetModuleHandleW(L"twinui.pcshell.dll");
   if (!module) return false;  // wait until Explorer loads the desktop manager
   found = -1;
-  WindhawkUtils::SYMBOL_HOOK symbols[] = {
+  // twinui.pcshell.dll
+  WindhawkUtils::SYMBOL_HOOK twinuiPcshellSymbolHooks[] = {
       {{L"public: virtual long __cdecl CVirtualDesktopManager::MoveDesktop(struct IVirtualDesktop *,unsigned int)",
         L"public: virtual long __cdecl CVirtualDesktopManager::MoveDesktop(struct IVirtualDesktop *,struct HMONITOR__ *,unsigned int)"},
        &g_moveDesktop, nullptr, true},
@@ -1721,8 +1722,8 @@ bool Find() {
        &g_acquireExclusive, nullptr, true},
       {{L"const CVirtualDesktopLock::`vftable'"}, &g_lockVtable, nullptr, true},
   };
-  if (!WindhawkUtils::HookSymbols(module, symbols, ARRAYSIZE(symbols)) || !g_moveDesktop || !g_acquireExclusive ||
-      !g_lockVtable) {
+  if (!WindhawkUtils::HookSymbols(module, twinuiPcshellSymbolHooks, ARRAYSIZE(twinuiPcshellSymbolHooks)) ||
+      !g_moveDesktop || !g_acquireExclusive || !g_lockVtable) {
     Wh_Log(L"Desktop reorder fix: symbols not found (move %p, lock %p, vtable %p)", g_moveDesktop,
            g_acquireExclusive, g_lockVtable);
     return false;
