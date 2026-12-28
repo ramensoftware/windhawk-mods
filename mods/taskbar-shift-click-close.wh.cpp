@@ -4,7 +4,7 @@
 // @description Close a running taskbar application with Shift + left click
 // @version 1.1.0
 // @author Arkadiusz
-// @github https://github.com/Artllex
+// @github https://github.com/artllex
 // @include explorer.exe
 // @architecture x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject
