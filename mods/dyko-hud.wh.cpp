@@ -2,7 +2,7 @@
 // @id              dyko-hud
 // @name            DYKO HUD
 // @description     FPS, CPU, RAM, temperatures and battery overlay
-// @version         3.0
+// @version         3.1
 // @author          DYKO
 // @github          https://github.com/dyar-2912
 // @include         windhawk.exe
@@ -524,6 +524,7 @@ static const unsigned int kLogo[] = {
 };
 
 #define WM_RELOAD (WM_APP + 1)
+#define MAX_HUD_ITEMS 16
 
 struct Config {
     bool fps, cpu, ram, cpuTemp, gpuTemp, battery;
@@ -540,7 +541,7 @@ struct Item {
     COLORREF color;
 };
 
-static Item g_items[10];
+static Item g_items[MAX_HUD_ITEMS];
 static bool g_hot = false;
 static int g_count = 0;
 static HWND g_wnd = nullptr;
@@ -583,9 +584,11 @@ static void LoadConfig() {
     g_cfg.clock = Wh_GetIntSetting(L"showClock");
     g_cfg.onlyFull = Wh_GetIntSetting(L"onlyFullscreen");
     g_cfg.alert = Wh_GetIntSetting(L"alertTemp");
+
     PCWSTR path = Wh_GetStringSetting(L"logoPath");
     wcsncpy_s(g_cfg.logoPath, path, _TRUNCATE);
     Wh_FreeStringSetting(path);
+
     PCWSTR text = Wh_GetStringSetting(L"text");
     wcsncpy_s(g_cfg.text, text, _TRUNCATE);
     Wh_FreeStringSetting(text);
@@ -614,7 +617,8 @@ static int CpuUsage() {
     ULONGLONG di = idle - lastIdle, dt = total - lastTotal;
     lastIdle = idle;
     lastTotal = total;
-    return dt ? (int)((dt - di) * 100 / dt) : 0;
+    if (!dt || idle < lastIdle - di) return 0;
+    return (int)((dt - di) * 100 / dt);
 }
 
 // Reads FPS and temperatures from MSI Afterburner shared memory
@@ -625,7 +629,7 @@ static void ReadAfterburner(float& fps, float& cpuT, float& gpuT, float& gpuU) {
     const BYTE* base = (const BYTE*)MapViewOfFile(map, FILE_MAP_READ, 0, 0, 0);
     if (base) {
         const DWORD* h = (const DWORD*)base;
-        if (h[0] == 0x4D41484D) {
+        if (h[0] == 0x4D41484D && h[4] >= 260 * 5 + sizeof(float)) {
             DWORD headerSize = h[2], count = h[3], entrySize = h[4];
             for (DWORD n = 0; n < count; n++) {
                 const BYTE* e = base + headerSize + (size_t)n * entrySize;
@@ -655,6 +659,7 @@ static COLORREF Heat(float v, float warn, float hot) {
 }
 
 static void Add(const wchar_t* label, float v, const wchar_t* suffix, COLORREF color) {
+    if (g_count >= MAX_HUD_ITEMS) return;
     Item& it = g_items[g_count++];
     it.label = label;
     it.color = color;
@@ -673,8 +678,12 @@ static float DownSpeed() {
     if (GetIfEntry(&row) != NO_ERROR) return -1;
     ULONGLONG now = GetTickCount64();
     float speed = 0;
-    if (index == lastIndex && now > lastTime)
-        speed = (row.dwInOctets - lastBytes) / 1048.576f / (now - lastTime);
+    if (index == lastIndex && now > lastTime && row.dwInOctets >= lastBytes) {
+        ULONGLONG deltaBytes = (ULONGLONG)(row.dwInOctets - lastBytes);
+        ULONGLONG deltaMs = now - lastTime;
+        speed = (float)(deltaBytes / 1048.576) / (float)deltaMs;
+        if (speed < 0.0f) speed = 0.0f;
+    }
     lastIndex = index;
     lastBytes = row.dwInOctets;
     lastTime = now;
@@ -706,19 +715,19 @@ static void Collect() {
         COLORREF c = bat < 0 ? RGB(130, 135, 150)
                    : bat <= 20 ? RGB(255, 75, 90) : RGB(170, 140, 255);
         Add(g_cfg.ku ? (ps.ACLineStatus == 1 ? L"شەحن دەبێت" : L"پاتری")
-                                  : (ps.ACLineStatus == 1 ? L"CHG" : L"BAT"), bat, L"%", c);
+                     : (ps.ACLineStatus == 1 ? L"CHG" : L"BAT"), bat, L"%", c);
     }
 }
 
 static void CollectExtra() {
-    if (g_cfg.net) {
+    if (g_cfg.net && g_count < MAX_HUD_ITEMS) {
         float v = DownSpeed();
         Item& it = g_items[g_count++];
         it.label = g_cfg.ku ? L"داگرتن" : L"MB/s";
         it.color = RGB(90, 200, 255);
-        swprintf_s(it.value, L"%.1f", v < 0 ? 0 : v);
+        swprintf_s(it.value, L"%.1f", v < 0 ? 0.0f : v);
     }
-    if (g_cfg.clock) {
+    if (g_cfg.clock && g_count < MAX_HUD_ITEMS) {
         SYSTEMTIME t;
         GetLocalTime(&t);
         Item& it = g_items[g_count++];
@@ -755,7 +764,7 @@ static bool IsFullscreen() {
     GetClassNameW(f, cls, 32);
     if (!wcscmp(cls, L"WorkerW") || !wcscmp(cls, L"Progman")) return false;
     MONITORINFO mi = {sizeof(mi)};
-    GetMonitorInfoW(MonitorFromWindow(f, MONITOR_DEFAULTTOPRIMARY), &mi);
+    GetMonitorInfoW(MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST), &mi);
     RECT r;
     GetWindowRect(f, &r);
     return r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top &&
@@ -830,18 +839,18 @@ static void Render(int x, int y, int w, int h) {
             Shape(path, (float)w, (float)h);
             SolidBrush back(Color(a, s, s, s));
             g.FillPath(&back, &path);
-            if (g_cfg.theme == 0) {  // glossy glass highlight
+            if (g_cfg.theme == 0) {
                 LinearGradientBrush gloss(PointF(0, 0), PointF(0, (float)h),
                     Color(110, 255, 255, 255), Color(8, 255, 255, 255));
                 g.FillPath(&gloss, &path);
             }
-            Pen edge(g_cfg.rgb ? Hue(g_hue) : Color(120, 255, 255, 255), 2);
             if (g_cfg.rgb) {
                 LinearGradientBrush rainbow(PointF(0, 0), PointF((float)w, 0),
                     Hue(g_hue), Hue(g_hue + 140));
-                edge.SetBrush(&rainbow);
+                Pen edge(&rainbow, 2);
                 g.DrawPath(&edge, &path);
             } else {
+                Pen edge(Color(120, 255, 255, 255), 2);
                 g.DrawPath(&edge, &path);
             }
 
@@ -852,11 +861,18 @@ static void Render(int x, int y, int w, int h) {
 
             float pad = h / 3.0f, cw = (float)CellWidth();
             float logoH = h * 0.62f, logoW = (float)LogoWidth(h);
+            bool hasText = g_cfg.text[0] != 0;
+            float textW = hasText ? cw * 2 : 0;
+
             if (logoW > 0) {
                 float lx = g_cfg.ku ? w - pad - logoW : pad;
                 g.DrawImage(g_logo, RectF(lx, (h - logoH) / 2, logoW, logoH));
             }
-            float start = pad + (!g_cfg.ku && logoW > 0 ? logoW + pad / 2 : 0);
+
+            float start = g_cfg.ku
+                ? (pad + textW)
+                : (pad + (logoW > 0 ? logoW + pad / 2 : 0));
+
             float fs = (float)Scale(g_cfg.fontSize);
             for (int i = 0; i < g_count; i++) {
                 int col = g_cfg.ku ? g_count - 1 - i : i;
@@ -867,9 +883,10 @@ static void Render(int x, int y, int w, int h) {
                 Text(g, g_items[i].label, fs * 0.68f, ink, RectF(cx, 2, cw, h * 0.4f));
                 Text(g, g_items[i].value, fs, val, RectF(cx, h * 0.4f, cw, h * 0.52f));
             }
-            if (g_cfg.text[0]) {
-                Text(g, g_cfg.text, fs * 0.85f, ink,
-                     RectF(start + g_count * cw, 0, cw * 2, (float)h));
+
+            if (hasText) {
+                float tx = g_cfg.ku ? pad : (start + g_count * cw);
+                Text(g, g_cfg.text, fs * 0.85f, ink, RectF(tx, 0, textW, (float)h));
             }
         }
         POINT pos = {x, y}, zero = {0, 0};
@@ -925,6 +942,7 @@ static LRESULT CALLBACK WndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_DESTROY:
             UnregisterHotKey(wnd, 1);
             UnregisterHotKey(wnd, 2);
+            KillTimer(wnd, 1);
             PostQuitMessage(0);
             return 0;
     }
@@ -934,7 +952,6 @@ static LRESULT CALLBACK WndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
 static DWORD WINAPI OverlayThread(LPVOID) {
     MSG msg;
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
-    SetEvent(g_ready);
 
     WNDCLASSW wc = {};
     wc.lpfnWndProc = WndProc;
@@ -945,6 +962,8 @@ static DWORD WINAPI OverlayThread(LPVOID) {
     g_wnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         wc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
+
+    SetEvent(g_ready);
 
     if (g_wnd) {
         RegisterHotKey(g_wnd, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'H');
@@ -977,34 +996,24 @@ BOOL WhTool_ModInit() {
 
 void WhTool_ModUninit() {
     if (g_thread) {
-        WaitForSingleObject(g_ready, INFINITE);
-        if (g_wnd) PostMessageW(g_wnd, WM_CLOSE, 0, 0);
+        if (g_ready) WaitForSingleObject(g_ready, INFINITE);
+        if (g_wnd && IsWindow(g_wnd)) PostMessageW(g_wnd, WM_CLOSE, 0, 0);
         else PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
         WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
-    if (g_ready) CloseHandle(g_ready);
+    if (g_ready) {
+        CloseHandle(g_ready);
+        g_ready = nullptr;
+    }
 }
 
 void WhTool_ModSettingsChanged() {
-    if (g_wnd) PostMessageW(g_wnd, WM_RELOAD, 0, 0);
+    if (g_wnd && IsWindow(g_wnd)) PostMessageW(g_wnd, WM_RELOAD, 0, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Windhawk tool mod implementation for mods which don't need to inject to other
-// processes or hook other functions. Context:
-// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
-//
-// The mod will load and run in a dedicated windhawk.exe process.
-//
-// Paste the code below as part of the mod code, and use these callbacks:
-// * WhTool_ModInit
-// * WhTool_ModSettingsChanged
-// * WhTool_ModUninit
-//
-// Currently, other callbacks are not supported.
-
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
