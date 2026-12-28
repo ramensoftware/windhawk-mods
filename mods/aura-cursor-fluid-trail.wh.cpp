@@ -1642,13 +1642,13 @@
     $name:de-DE: Standardcursor bei Taskleisten-Vorschauen
     $name:it-IT: Cursore nativo sulle anteprime della barra delle applicazioni
     $name:es-ES: Cursor nativo en las vistas previas de la barra de tareas
-    $description: Shows the regular Windows cursor while hovering taskbar and Alt+Tab previews, so the pointer never disappears there. The animated pointer returns as soon as you leave the preview.
-    $description:pt-PT: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização.
-    $description:pt-BR: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização.
-    $description:fr-FR: Affiche le curseur Windows normal au survol des aperçus de la barre des tâches et d'Alt+Tab, pour que le pointeur ne disparaisse jamais. Le pointeur animé revient dès que vous quittez l'aperçu.
-    $description:de-DE: Zeigt den normalen Windows-Cursor über Vorschauen der Taskleiste und von Alt+Tab, damit der Zeiger dort nie verschwindet. Der animierte Zeiger kehrt zurück, sobald die Vorschau verlassen wird.
-    $description:it-IT: Mostra il cursore normale di Windows sopra le anteprime della barra delle applicazioni e di Alt+Tab, così il puntatore non scompare mai. Il puntatore animato torna appena esci dall'anteprima.
-    $description:es-ES: Muestra el cursor normal de Windows sobre las vistas previas de la barra de tareas y de Alt+Tab, para que el puntero nunca desaparezca. El puntero animado vuelve al salir de la vista previa.
+    $description: Shows the regular Windows cursor while hovering taskbar and Alt+Tab previews, so the pointer never disappears there. The animated pointer returns as soon as you leave the preview. It also shows it over UAC prompts and over windows of apps running as administrator.
+    $description:pt-PT: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização. Também o mostra nos pedidos do UAC e em janelas de apps executadas como administrador.
+    $description:pt-BR: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização. Também o mostra nos pedidos do UAC e em janelas de apps executados como administrador.
+    $description:fr-FR: Affiche le curseur Windows normal au survol des aperçus de la barre des tâches et d'Alt+Tab, pour que le pointeur ne disparaisse jamais. Le pointeur animé revient dès que vous quittez l'aperçu. Il l'affiche aussi sur les invites UAC et sur les fenêtres d'applications exécutées en administrateur.
+    $description:de-DE: Zeigt den normalen Windows-Cursor über Vorschauen der Taskleiste und von Alt+Tab, damit der Zeiger dort nie verschwindet. Der animierte Zeiger kehrt zurück, sobald die Vorschau verlassen wird. Er erscheint auch bei UAC-Abfragen und über Fenstern von Apps mit Administratorrechten.
+    $description:it-IT: Mostra il cursore normale di Windows sopra le anteprime della barra delle applicazioni e di Alt+Tab, così il puntatore non scompare mai. Il puntatore animato torna appena esci dall'anteprima. Lo mostra anche sulle richieste UAC e sulle finestre delle app eseguite come amministratore.
+    $description:es-ES: Muestra el cursor normal de Windows sobre las vistas previas de la barra de tareas y de Alt+Tab, para que el puntero nunca desaparezca. El puntero animado vuelve al salir de la vista previa. También lo muestra en las solicitudes de UAC y sobre ventanas de apps ejecutadas como administrador.
   - PauseInFullscreen: true
     $name: Pause in Fullscreen Apps and Games
     $name:pt-PT: Pausar em jogos e aplicações em ecrã inteiro
@@ -2028,6 +2028,7 @@ Extras inteligentes (cada uno con su propio ajuste, agrupados en los ajustes del
 // ==/WindhawkModReadme==
 
 #include <windows.h>
+#include <tlhelp32.h>
 #include <shellapi.h>
 #include <dwmapi.h>
 #include <dbt.h>
@@ -2842,6 +2843,8 @@ void SetTemporaryNativeCursors(bool native) {
             if (SetSystemCursor(replacement, kSystemCursorIds[i])) {
                 changed = true;
             } else {
+                Wh_Log(L"SetSystemCursor failed for id %u, error %lu",
+                       (unsigned)kSystemCursorIds[i], GetLastError());
                 DestroyCursor(replacement);
             }
         }
@@ -6492,6 +6495,92 @@ bool IsFullscreenAppRunning() {
     return cached;
 }
 
+// The overlay cannot be drawn on the secure desktop (UAC prompts, Ctrl+Alt+Del)
+// and cannot be relied on above windows of elevated apps, so the real cursor
+// is shown there.
+// consent.exe (the UAC prompt) is started a moment before the secure desktop
+// takes over, so the real cursor can be restored while the swap still works.
+bool IsConsentProcessRunning() {
+    static DWORD lastTick = 0;
+    static bool lastResult = false;
+    const DWORD now = GetTickCount();
+    if (lastTick && now - lastTick < 150) return lastResult;
+    lastTick = now;
+    bool found = false;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+        if (Process32FirstW(snapshot, &entry)) {
+            do {
+                if (lstrcmpiW(entry.szExeFile, L"consent.exe") == 0) {
+                    found = true;
+                    break;
+                }
+            } while (Process32NextW(snapshot, &entry));
+        }
+        CloseHandle(snapshot);
+    }
+    lastResult = found;
+    return found;
+}
+
+bool IsSecureDesktopActive() {
+    HDESK input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    if (!input) return true;
+    CloseDesktop(input);
+    return false;
+}
+
+bool IsProcessElevated(HANDLE process, bool* known) {
+    *known = false;
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(process, TOKEN_QUERY, &token)) return false;
+    TOKEN_ELEVATION elevation{};
+    DWORD size = 0;
+    const BOOL ok = GetTokenInformation(token, TokenElevation, &elevation,
+                                        sizeof(elevation), &size);
+    CloseHandle(token);
+    if (!ok) return false;
+    *known = true;
+    return elevation.TokenIsElevated != 0;
+}
+
+bool IsElevatedWindowAtPoint(POINT point) {
+    static DWORD lastPid = 0;
+    static DWORD lastTick = 0;
+    static bool lastResult = false;
+    static int ownElevated = -1;
+    if (ownElevated < 0) {
+        bool known = false;
+        const bool elevated = IsProcessElevated(GetCurrentProcess(), &known);
+        ownElevated = (known && elevated) ? 1 : 0;
+    }
+    if (ownElevated) return false;
+    HWND window = WindowFromPoint(point);
+    if (!window) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetAncestor(window, GA_ROOT), &pid);
+    if (!pid || pid == GetCurrentProcessId()) return false;
+    const DWORD now = GetTickCount();
+    if (pid == lastPid && now - lastTick < 1000) return lastResult;
+    bool result = false;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) {
+        result = true;   // cannot even be opened: protected or elevated
+    } else {
+        bool known = false;
+        const bool elevated = IsProcessElevated(process, &known);
+        // The token of an elevated process cannot be opened from a normal one.
+        result = known ? elevated : true;
+        CloseHandle(process);
+    }
+    lastPid = pid;
+    lastTick = now;
+    lastResult = result;
+    return result;
+}
+
 // Decides whether the real Windows cursor must be visible right now (hovering
 // a taskbar / Alt+Tab preview, or a fullscreen app is running) and switches
 // the cursor scheme accordingly.
@@ -6500,7 +6589,11 @@ void UpdateNativeCursorMode(const Settings& settings, POINT point) {
         g_enabled && settings.pauseInFullscreen && IsFullscreenAppRunning();
     const bool overPreview = g_enabled && settings.useAnimatedCursors &&
         settings.nativeCursorOnPreviews && IsPreviewContextAtPoint(point);
-    const bool wantNative = overPreview ||
+    const bool overUnreachable = g_enabled && settings.useAnimatedCursors &&
+        settings.nativeCursorOnPreviews &&
+        (IsConsentProcessRunning() || IsSecureDesktopActive() ||
+         IsElevatedWindowAtPoint(point));
+    const bool wantNative = overPreview || overUnreachable ||
         (g_fullscreenPaused && settings.useAnimatedCursors);
 
     const DWORD now = GetTickCount();
@@ -6511,6 +6604,9 @@ void UpdateNativeCursorMode(const Settings& settings, POINT point) {
     if (target == g_nativeModeActive) return;
 
     g_nativeModeActive = target;
+    Wh_Log(L"Native cursor %d (preview=%d, secure/elevated=%d, fullscreen=%d)",
+           target ? 1 : 0, overPreview ? 1 : 0, overUnreachable ? 1 : 0,
+           g_fullscreenPaused ? 1 : 0);
     SetTemporaryNativeCursors(target);
 }
 
