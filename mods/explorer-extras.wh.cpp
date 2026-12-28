@@ -2,7 +2,7 @@
 // @id              explorer-extras
 // @name            Explorer Extras
 // @description     Additions for File Explorer, one switch per feature: Columns (Miller columns), a details and preview pane (PDF, text, Markdown, images, video, sound), colour labels (tags) on files and folders, and a sidebar of favorites, locations and tags.
-// @version              1.1.9
+// @version         1.1.10
 // @author          AristideBH
 // @github          https://github.com/AristideBH
 // @donateUrl       https://ko-fi.com/aristidebh
@@ -60,11 +60,13 @@ A sidebar in place of Explorer's navigation pane, off until you turn on **Replac
 - **Favorites, Locations, Tags.** Pinned folders, Home, This PC with its drives and devices, and your labels as tags.
 - **Pin by drop, reorder by drag.** Drop a folder to pin it, drop files on a tag to label them, drag rows to reorder.
 - **Tag lists.** A tag opens every file that has it, across your local drives. Rename, recolour or delete a tag everywhere at once.
+- **Favorites are Quick access.** Sidebar Favorites are Explorer's own Quick access pins: a pin added or removed in the sidebar stays that way after the mod is disabled or removed.
+- **Background indexing.** With the sidebar on and **Show labels** enabled, the local fixed drives are indexed in the background to list the files of each tag.
 
 ## Good to know
 
 - **Labels stay in your files.** Labels are off by default, because they are the one part of the mod that changes files: turn on **Show labels** to use them. They are written into the files themselves (an NTFS stream), so they stay there after the mod is disabled or uninstalled, and also on a network share that supports named streams. To take them off, use **Clear tags** (in the pane or the right-click menu) while the mod is still running.
-- **Removing the mod** leaves Explorer as it was, apart from those labels.
+- **Removing the mod** leaves Explorer as it was, apart from those labels and your Quick access pins.
 - **Works with QuickLook.** Explorer's own view follows the active column, so [QuickLook](https://github.com/QL-Win/QuickLook) previews the selected item as it does anywhere else.
 - **Tested** daily on Windows 11 24H2 (build 26100) on ARM64, in French and English. x86-64 was tested up to version 0.55.
 - **Built with AI assistance** (Claude Code) under the author's direction, and tested by hand. It has not had an independent code audit, so please report anything odd.
@@ -294,6 +296,7 @@ If you like it, you can support the work on Ko-fi: https://ko-fi.com/aristidebh
 #include <commctrl.h>
 #include <shobjidl.h>
 #include <shlwapi.h>
+#include <sddl.h>
 #include <oleauto.h>
 
 #undef GetCurrentTime
@@ -314,9 +317,11 @@ If you like it, you can support the work on Ko-fi: https://ko-fi.com/aristidebh
 #include <list>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -807,7 +812,7 @@ constexpr StringInfo kStrings[] = {
     {L"sidebar.locations", L"Locations"},
     {L"sidebar.tags", L"Tags"},
     {L"sidebar.hide", L"Hide from sidebar"},
-    {L"sidebar.unpin", L"Unpin from sidebar"},
+    {L"sidebar.unpin", L"Unpin from Quick access"},
     {L"sidebar.newtab", L"Open in new tab"},
     {L"sidebar.missing", L"This folder no longer exists"},
     {L"sidebar.drives", L"Drives and devices"},
@@ -833,7 +838,7 @@ constexpr StringInfo kStrings[] = {
     {L"tagview.sortcount", L"Number of files"},
     {L"tagview.refresh", L"Refresh"},
     {L"tagview.removetag", L"Remove the tag %1"},
-    {L"sidebar.drop.pin", L"Pin to %1"},
+    {L"sidebar.drop.pin", L"Pin to Quick access"},
     {L"sidebar.drop.tag", L"Tag as %1"},
     {L"sidebar.tags.ok", L"OK"},
     {L"sidebar.tags.cancel", L"Cancel"},
@@ -850,6 +855,7 @@ constexpr StringInfo kStrings[] = {
     {L"sidebar.tags.empty", L"No tags yet. Make one from the \u2026 menu, or tag a file from its right-click menu."},
     {L"sidebar.tags.manage", L"Manage tags"},
     {L"sidebar.tags.stop", L"Stop"},
+    {L"sidebar.tags.busy", L"Another tag change is still running."},
     {L"menu.columns", L"Columns"},
     {L"menu.detailspane", L"Details pane"},
     {L"menu.navpane", L"Navigation pane"},
@@ -918,7 +924,7 @@ constexpr StringInfo kStringsFr[] = {
     {L"sidebar.locations", L"Emplacements"},
     {L"sidebar.tags", L"\u00C9tiquettes"},
     {L"sidebar.hide", L"Masquer de la barre lat\u00E9rale"},
-    {L"sidebar.unpin", L"D\u00E9tacher de la barre lat\u00E9rale"},
+    {L"sidebar.unpin", L"D\u00E9s\u00E9pingler de l'Acc\u00E8s rapide"},
     {L"sidebar.newtab", L"Ouvrir dans un nouvel onglet"},
     {L"sidebar.missing", L"Ce dossier n\u2019existe plus"},
     {L"sidebar.drives", L"Disques et p\u00E9riph\u00E9riques"},
@@ -944,7 +950,7 @@ constexpr StringInfo kStringsFr[] = {
     {L"tagview.sortcount", L"Nombre de fichiers"},
     {L"tagview.refresh", L"Actualiser"},
     {L"tagview.removetag", L"Retirer l\u2019\u00E9tiquette %1"},
-    {L"sidebar.drop.pin", L"\u00C9pingler \u00E0 %1"},
+    {L"sidebar.drop.pin", L"\u00C9pingler \u00E0 l'Acc\u00E8s rapide"},
     {L"sidebar.drop.tag", L"\u00C9tiqueter avec %1"},
     {L"sidebar.tags.ok", L"OK"},
     {L"sidebar.tags.cancel", L"Annuler"},
@@ -961,6 +967,7 @@ constexpr StringInfo kStringsFr[] = {
     {L"sidebar.tags.empty", L"Aucune \u00E9tiquette. Cr\u00E9ez-en une avec le menu \u2026, ou \u00E9tiquetez un fichier depuis son menu contextuel."},
     {L"sidebar.tags.manage", L"G\u00E9rer les \u00E9tiquettes"},
     {L"sidebar.tags.stop", L"Arr\u00EAter"},
+    {L"sidebar.tags.busy", L"Un autre changement d'\u00E9tiquettes est en cours."},
     {L"menu.columns", L"Colonnes"},
     {L"menu.detailspane", L"Volet des d\u00E9tails"},
     {L"menu.navpane", L"Volet de navigation"},
@@ -2570,13 +2577,13 @@ std::vector<LabelTag> LabelsRecentLegacyTake() {
 }
 // The self-test of the recent tags (debug build only): "LABELS RECENT SELFTEST pass" or "LABELS RECENT SELFTEST FAIL <what>".
 // Sidebar: the user's list of tags. A tag here is a name and a palette colour, with whether the sidebar shows it
-// and when it was last added to a file. The list is kept as one Windhawk value; the labels themselves stay in the
-// NTFS streams of the files (03a-labels-store.cpp). A tag is told apart by its name, in any case.
+// and when it was last added to a file. The list is kept in a file of the mod's storage folder, one per user; the
+// labels themselves stay in the NTFS streams of the files (03a-labels-store.cpp). A tag is told apart by its name, in any case.
 //
 // The operations that change a list take the list, so the self-test can run them on a list of its own. The
 // functions without "In", "To" or "From" in their name act on the saved list and write it.
 //
-// The text of the value: a first line "v1", then one line per tag: a colour digit, a tab, 0 or 1 for hidden, a
+// The text of the file: a first line "v1", then one line per tag: a colour digit, a tab, 0 or 1 for hidden, a
 // tab, the last-use time (a decimal number), a tab, and the name written with the escapes of the label streams.
 
 struct TagDef {
@@ -2587,6 +2594,104 @@ struct TagDef {
 };
 
 constexpr size_t kTagListMax = 500;
+
+namespace {
+
+// The SID of the user of this process, or a name made of letters, digits and "_" when it cannot be read.
+std::wstring ModUserId() {
+    std::wstring id;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        DWORD bytes = 0;
+        GetTokenInformation(token, TokenUser, nullptr, 0, &bytes);
+        std::vector<BYTE> buffer(bytes);
+        wchar_t* text = nullptr;
+        if (bytes && GetTokenInformation(token, TokenUser, buffer.data(), bytes, &bytes) &&
+            ConvertSidToStringSidW(((TOKEN_USER*)buffer.data())->User.Sid, &text) && text) {
+            id = text;
+            LocalFree(text);
+        }
+        CloseHandle(token);
+    }
+    if (id.empty()) {
+        wchar_t name[257];
+        DWORD length = GetEnvironmentVariableW(L"USERNAME", name, ARRAYSIZE(name));
+        id = length && length < ARRAYSIZE(name) ? name : L"user";
+        for (wchar_t& c : id) {
+            if (!iswalnum(c)) {
+                c = L'_';
+            }
+        }
+    }
+    return id;
+}
+
+}  // namespace
+
+// The mod's storage folder (Windhawk makes it when it is asked for); empty when there is none.
+std::wstring const& ModStorageDir() {
+    [[clang::no_destroy]] static const std::wstring dir = [] {
+        wchar_t buffer[1024];
+        size_t length = Wh_GetModStoragePath(buffer, ARRAYSIZE(buffer));
+        return std::wstring(buffer, length);
+    }();
+    return dir;
+}
+
+// <storage>\<stem>-<user><extension>: the storage folder is shared by every user of the computer.
+std::wstring ModStorageFile(const wchar_t* stem, const wchar_t* extension) {
+    [[clang::no_destroy]] static const std::wstring user = ModUserId();
+    std::wstring const& dir = ModStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\" + stem + L"-" + user + extension;
+}
+
+// A list of strings kept as <name>.count and <name>.0, <name>.1... A portable Windhawk keeps values in an INI file, which
+// has no room for line breaks. The single newline-joined value of earlier versions is read while there is no count.
+std::vector<std::wstring> ModListLoad(const wchar_t* name) {
+    std::vector<std::wstring> items;
+    std::wstring base = name;
+    std::vector<wchar_t> buffer(32768);
+    int count = Wh_GetIntValue((base + L".count").c_str(), -1);
+    if (count >= 0) {
+        for (int i = 0; i < std::min(count, 10000); i++) {
+            size_t length = Wh_GetStringValue((base + L"." + std::to_wstring(i)).c_str(), buffer.data(), buffer.size());
+            if (length && length < buffer.size()) {
+                items.emplace_back(buffer.data(), length);
+            }
+        }
+        return items;
+    }
+    size_t length = Wh_GetStringValue(name, buffer.data(), buffer.size());
+    if (!length || length >= buffer.size()) {
+        return items;
+    }
+    std::wstring all(buffer.data(), length);
+    size_t start = 0;
+    while (start <= all.size()) {
+        size_t end = all.find(L'\n', start);
+        if (end == std::wstring::npos) {
+            end = all.size();
+        }
+        if (end > start) {
+            items.push_back(all.substr(start, end - start));
+        }
+        start = end + 1;
+    }
+    return items;
+}
+
+void ModListSave(const wchar_t* name, std::vector<std::wstring> const& items) {
+    std::wstring base = name;
+    int before = Wh_GetIntValue((base + L".count").c_str(), 0);
+    for (size_t i = 0; i < items.size(); i++) {
+        Wh_SetStringValue((base + L"." + std::to_wstring(i)).c_str(), items[i].c_str());
+    }
+    Wh_SetIntValue((base + L".count").c_str(), (int)items.size());
+    for (int i = (int)items.size(); i < std::min(before, 10000); i++) {
+        Wh_DeleteValue((base + L"." + std::to_wstring(i)).c_str());
+    }
+    Wh_DeleteValue(name);
+}
 
 namespace {
 
@@ -2815,8 +2920,62 @@ bool TagListParse(std::wstring const& text, std::vector<TagDef>* out) {
 
 namespace {
 
-void TagListSaveLocked() {
-    Wh_SetStringValue(L"tagList", TagListSerialize(g_tagList).c_str());
+bool g_tagListWritable = false;  // False when the file is there but could not be read: do not write over it.
+
+// Writes the list to a file of its own, then puts it in the place of the saved one. The temporary file carries the process
+// id: several Explorer processes may save at the same moment.
+bool TagListSaveLocked() {
+    std::wstring path = ModStorageFile(L"taglist", L".txt");
+    if (path.empty() || !g_tagListWritable) {
+        return false;
+    }
+    std::wstring text = TagListSerialize(g_tagList);
+    int bytes = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0, nullptr, nullptr);
+    std::string utf8((size_t)bytes, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), utf8.data(), bytes, nullptr, nullptr);
+    std::wstring temp = path + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    DWORD written = 0;
+    bool ok = WriteFile(file, utf8.data(), (DWORD)utf8.size(), &written, nullptr) && written == utf8.size();
+    CloseHandle(file);
+    for (int attempt = 0; ok && attempt < 5; attempt++) {
+        if (MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            return true;
+        }
+        Sleep(5);  // Another process is reading the file.
+    }
+    DeleteFileW(temp.c_str());
+    return false;
+}
+
+// False when the file could not be read; `missing` says it is not there.
+bool TagListReadFile(std::wstring const& path, std::wstring* text, bool* missing) {
+    *missing = false;
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
+        *missing = error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+        return false;
+    }
+    LARGE_INTEGER size{};
+    bool ok = GetFileSizeEx(file, &size) && size.QuadPart >= 0 && size.QuadPart < (1 << 20);
+    std::string raw(ok ? (size_t)size.QuadPart : 0, '\0');
+    DWORD read = 0;
+    ok = ok && (raw.empty() || (ReadFile(file, raw.data(), (DWORD)raw.size(), &read, nullptr) && read == raw.size()));
+    CloseHandle(file);
+    if (!ok) {
+        return false;
+    }
+    int wide = raw.empty() ? 0 : MultiByteToWideChar(CP_UTF8, 0, raw.data(), (int)raw.size(), nullptr, 0);
+    text->assign((size_t)wide, L'\0');
+    if (wide) {
+        MultiByteToWideChar(CP_UTF8, 0, raw.data(), (int)raw.size(), text->data(), wide);
+    }
+    return true;
 }
 
 ULONGLONG TagListNow() {
@@ -2828,21 +2987,37 @@ ULONGLONG TagListNow() {
     return value.QuadPart;
 }
 
-// The value is read at every call, not once: several Explorer processes load the mod, each one writes the whole list, and a copy
+// The file is read at every call, not once: several Explorer processes load the mod, each one writes the whole list, and a copy
 // that was read once would write over what another process changed since (and its sidebar would never show a new tag).
 void TagListLoadLocked() {
-    static std::vector<wchar_t> buffer(60000);  // Under g_tagListMutex.
-    size_t length = Wh_GetStringValue(L"tagList", buffer.data(), buffer.size());
+    g_tagListWritable = false;
+    std::wstring path = ModStorageFile(L"taglist", L".txt");
+    std::wstring text;
+    bool missing = false;
     std::vector<TagDef> loaded;
-    if (length && length < buffer.size() && TagListParse(std::wstring(buffer.data(), length), &loaded)) {
-        g_tagList = std::move(loaded);
+    if (!path.empty() && TagListReadFile(path, &text, &missing)) {
+        g_tagListWritable = true;
+        if (TagListParse(text, &loaded)) {
+            g_tagList = std::move(loaded);
+        }
+    } else if (missing) {
+        // The list of earlier versions was a Windhawk value: it moves to the file, then the value goes.
+        g_tagListWritable = true;
+        std::vector<wchar_t> buffer(60000);
+        size_t length = Wh_GetStringValue(L"tagList", buffer.data(), buffer.size());
+        if (length && length < buffer.size() && TagListParse(std::wstring(buffer.data(), length), &loaded)) {
+            g_tagList = std::move(loaded);
+            if (TagListSaveLocked()) {
+                Wh_DeleteValue(L"tagList");
+            }
+        }
     }
     if (g_tagListLoaded) {
         return;
     }
     g_tagListLoaded = true;
     // Once: the recent tags the first builds stored on their own become part of the list.
-    if (Wh_GetIntValue(L"tagList.legacyImported", 0) == 0) {
+    if (g_tagListWritable && Wh_GetIntValue(L"tagList.legacyImported", 0) == 0) {
         TagListImportInto(g_tagList, LabelsRecentLegacyTake(), TagListNow());
         TagListSaveLocked();
         Wh_SetIntValue(L"tagList.legacyImported", 1);
@@ -2915,6 +3090,22 @@ bool TagListEnsure(std::wstring const& name, int colour) {
         TagListSaveLocked();
     }
     return changed;
+}
+
+// The names the index found, with their colours: one load, and one save only when one of them was new.
+void TagListEnsureBatch(std::map<std::wstring, int> const& names) {
+    if (names.empty()) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_tagListMutex);
+    TagListLoadLocked();
+    bool changed = false;
+    for (auto const& [name, colour] : names) {
+        changed = TagListEnsureIn(g_tagList, name, colour) || changed;
+    }
+    if (changed) {
+        TagListSaveLocked();
+    }
 }
 
 std::vector<TagDef> TagListRecent(int count) {
@@ -3851,13 +4042,27 @@ std::vector<std::wstring> TagIndexPathsWith(TagIndexData const& data, std::wstri
 }
 
 // The files that carry a tag, with their size, date and kind. An item that is gone is dropped from the data.
-std::vector<IndexedFile> TagIndexFilesIn(TagIndexData& data, std::wstring const& tag, bool* pruned = nullptr) {
+// With a `mutex`, the data is locked only to copy the paths and to drop an item: the file system is asked outside it.
+std::vector<IndexedFile> TagIndexFilesIn(TagIndexData& data, std::wstring const& tag, bool* pruned = nullptr,
+                                         std::mutex* mutex = nullptr) {
     std::vector<IndexedFile> files;
-    for (auto const& path : TagIndexPathsWith(data, tag)) {
+    std::vector<std::wstring> paths;
+    {
+        std::unique_lock<std::mutex> lock;
+        if (mutex) {
+            lock = std::unique_lock<std::mutex>(*mutex);
+        }
+        paths = TagIndexPathsWith(data, tag);
+    }
+    for (auto const& path : paths) {
         WIN32_FILE_ATTRIBUTE_DATA info;
         if (!GetFileAttributesExW(TagIndexLong(path).c_str(), GetFileExInfoStandard, &info)) {
             DWORD error = GetLastError();
             if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+                std::unique_lock<std::mutex> lock;
+                if (mutex) {
+                    lock = std::unique_lock<std::mutex>(*mutex);
+                }
                 data.files.erase(TagIndexKey(path));
                 if (pruned) {
                     *pruned = true;
@@ -3883,6 +4088,7 @@ bool TagIndexScanRoot(TagIndexData& data, std::wstring root, bool skipSystem, bo
         root.pop_back();
     }
     size_t rootLength = root.size();
+    std::unordered_set<std::wstring> ensured;  // The tag names already given to the list by this walk.
     std::vector<std::wstring> stack{root};
     while (!stack.empty()) {
         if (cancel || g_unloading) {
@@ -3941,7 +4147,7 @@ bool TagIndexScanRoot(TagIndexData& data, std::wstring root, bool skipSystem, bo
                 if (ensureTags) {
                     for (auto const& tag : tags) {
                         std::wstring shown = TagShownName(tag);
-                        if (!shown.empty()) {
+                        if (!shown.empty() && ensured.insert(TagIndexKey(shown)).second) {
                             TagListEnsure(shown, tag.colour);
                         }
                     }
@@ -4184,29 +4390,21 @@ ULONGLONG g_tagIndexDirtyAt = 0;      // GetTickCount64 of the last change.
 std::mutex g_tagIndexRunMutex;        // Start and stop.
 bool g_tagIndexStarted = false;
 std::atomic<bool> g_tagIndexStop{false};
-std::atomic<bool> g_tagIndexRescan{false};
+std::atomic<bool> g_tagIndexStarting{false};  // The index thread has not loaded the file and taken its role yet.
+std::set<std::wstring> g_tagIndexOverflowed;  // Drives to walk again. Under g_tagIndexMutex.
+// The writes noted while the saved file was being read: the load must not lose them. Under g_tagIndexMutex.
+std::vector<std::pair<std::wstring, std::vector<LabelTag>>> g_tagIndexNoted;
 std::atomic<bool> g_tagIndexOwner{false};
 std::atomic<bool> g_tagIndexReady{false};
 std::atomic<size_t> g_tagIndexSeen{0};
 HANDLE g_tagIndexStopEvent = nullptr;
 HANDLE g_tagIndexLock = INVALID_HANDLE_VALUE;
-[[clang::no_destroy]] std::vector<std::thread> g_tagIndexThreads;
+[[clang::no_destroy]] std::optional<std::vector<std::thread>> g_tagIndexThreads;
 
 ULONGLONG TagIndexNow() {
     FILETIME time;
     GetSystemTimeAsFileTime(&time);
     return ((ULONGLONG)time.dwHighDateTime << 32) | time.dwLowDateTime;
-}
-
-std::wstring TagIndexFolder() {
-    wchar_t buffer[MAX_PATH];
-    DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", buffer, MAX_PATH);
-    if (!length || length >= MAX_PATH) {
-        return L"";
-    }
-    std::wstring dir = std::wstring(buffer) + L"\\ExplorerExtras";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    return dir;
 }
 
 bool TagIndexReadFile(std::wstring const& path, std::wstring* text, ULONGLONG* stamp) {
@@ -4241,12 +4439,9 @@ bool TagIndexReadFile(std::wstring const& path, std::wstring* text, ULONGLONG* s
 
 // Reads the saved index when it is newer than what is held. The caller holds the mutex.
 void TagIndexLoadLocked(bool force) {
-    std::wstring folder = TagIndexFolder();
-    if (folder.empty()) {
-        return;
-    }
+    std::wstring target = ModStorageFile(L"tagindex", L".txt");
     WIN32_FILE_ATTRIBUTE_DATA info;
-    if (!GetFileAttributesExW((folder + L"\\tagindex.txt").c_str(), GetFileExInfoStandard, &info)) {
+    if (target.empty() || !GetFileAttributesExW(target.c_str(), GetFileExInfoStandard, &info)) {
         return;
     }
     ULONGLONG stamp = ((ULONGLONG)info.ftLastWriteTime.dwHighDateTime << 32) | info.ftLastWriteTime.dwLowDateTime;
@@ -4257,7 +4452,7 @@ void TagIndexLoadLocked(bool force) {
     ULONGLONG readStamp = 0;
     TagIndexData data;
     ULONGLONG scanDone = 0;
-    if (TagIndexReadFile(folder + L"\\tagindex.txt", &text, &readStamp) && TagIndexParse(text, &data, &scanDone)) {
+    if (TagIndexReadFile(target, &text, &readStamp) && TagIndexParse(text, &data, &scanDone)) {
         g_tagIndex = std::move(data);
         g_tagIndexScanDone = scanDone;
         g_tagIndexLoadedStamp = readStamp;
@@ -4265,15 +4460,14 @@ void TagIndexLoadLocked(bool force) {
 }
 
 void TagIndexSaveLocked() {
-    std::wstring folder = TagIndexFolder();
-    if (folder.empty()) {
+    std::wstring target = ModStorageFile(L"tagindex", L".txt");
+    if (target.empty()) {
         return;
     }
     std::wstring text = TagIndexSerialize(g_tagIndex, g_tagIndexScanDone);
     int bytes = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0, nullptr, nullptr);
     std::string utf8((size_t)bytes, '\0');
     WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), utf8.data(), bytes, nullptr, nullptr);
-    std::wstring target = folder + L"\\tagindex.txt";
     std::wstring temp = target + L".tmp";
     HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
@@ -4310,6 +4504,18 @@ std::vector<std::wstring> TagIndexFixedRoots() {
     return roots;
 }
 
+// The list gets the names it lacks among `tags`.
+void TagIndexEnsureTags(std::vector<LabelTag> const& tags) {
+    std::map<std::wstring, int> names;
+    for (auto const& tag : tags) {
+        std::wstring shown = TagShownName(tag);
+        if (!shown.empty()) {
+            names.emplace(shown, tag.colour);
+        }
+    }
+    TagListEnsureBatch(names);
+}
+
 // A stream write seen by a watcher: read the file again and bring the index in line.
 void TagIndexReread(std::wstring const& path) {
     // A file is read at most once a second: something that rewrites streams in a loop (or a sync client) must not
@@ -4331,12 +4537,7 @@ void TagIndexReread(std::wstring const& path) {
     std::vector<LabelTag> tags;
     LabelsReadResult result = LabelsReadFileEx(TagIndexLong(path), &tags);
     if (result == LabelsReadResult::Ok || result == LabelsReadResult::Failed) {
-        for (auto const& tag : tags) {
-            std::wstring shown = TagShownName(tag);
-            if (!shown.empty()) {
-                TagListEnsure(shown, tag.colour);
-            }
-        }
+        TagIndexEnsureTags(tags);
         std::lock_guard<std::mutex> lock(g_tagIndexMutex);
         TagIndexSet(g_tagIndex, path, result == LabelsReadResult::Ok ? tags : std::vector<LabelTag>());
         TagIndexMarkDirtyLocked();
@@ -4369,7 +4570,8 @@ void TagIndexWatchRoot(std::wstring root) {
             break;
         }
         if (!GetOverlappedResult(dir, &overlapped, &bytes, FALSE) || bytes == 0) {
-            g_tagIndexRescan = true;  // The notifications overflowed: walk the drive again.
+            std::lock_guard<std::mutex> lock(g_tagIndexMutex);
+            g_tagIndexOverflowed.insert(root);  // The notifications overflowed: walk this drive again.
             continue;
         }
         std::vector<std::wstring> reads;
@@ -4405,20 +4607,26 @@ void TagIndexWatchRoot(std::wstring root) {
     CloseHandle(dir);
 }
 
-void TagIndexScanAll() {
+// Walks one drive and puts what it found in the place of its entries. False when it was asked to stop.
+bool TagIndexScanDrive(std::wstring const& root, std::atomic<size_t>* seen) {
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
-    g_tagIndexSeen = 0;
-    std::atomic<bool> noCancel{false};
-    for (auto const& root : TagIndexFixedRoots()) {
-        TagIndexData found;
-        std::atomic<bool>& stop = g_tagIndexStop;
-        if (!TagIndexScanRoot(found, root, true, true, stop, &g_tagIndexSeen)) {
-            SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
-            return;
-        }
+    TagIndexData found;
+    bool finished = TagIndexScanRoot(found, root, true, true, g_tagIndexStop, seen);
+    if (finished) {
         std::lock_guard<std::mutex> lock(g_tagIndexMutex);
         TagIndexReplaceRoot(g_tagIndex, root, std::move(found));
         TagIndexMarkDirtyLocked();
+    }
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+    return finished;
+}
+
+void TagIndexScanAll() {
+    g_tagIndexSeen = 0;
+    for (auto const& root : TagIndexFixedRoots()) {
+        if (!TagIndexScanDrive(root, &g_tagIndexSeen)) {
+            return;
+        }
     }
     {
         std::lock_guard<std::mutex> lock(g_tagIndexMutex);
@@ -4428,15 +4636,15 @@ void TagIndexScanAll() {
                (unsigned long long)g_tagIndex.files.size());
     }
     g_tagIndexReady = true;
-    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
 }
 
 void TagIndexMaintain() {
-    const ULONGLONG kTenMinutes = 10ULL * 60 * 10000000;
+    const ULONGLONG kOneDay = 24ULL * 60 * 60 * 10000000;
+    const ULONGLONG kRescanCooldownMs = 60ULL * 60 * 1000;
     bool due;
     {
         std::lock_guard<std::mutex> lock(g_tagIndexMutex);
-        due = g_tagIndexScanDone == 0 || TagIndexNow() - g_tagIndexScanDone > kTenMinutes;
+        due = g_tagIndexScanDone == 0 || TagIndexNow() - g_tagIndexScanDone > kOneDay;
         if (!due) {
             g_tagIndexReady = true;
         }
@@ -4444,12 +4652,29 @@ void TagIndexMaintain() {
     if (due) {
         TagIndexScanAll();
     }
+    std::map<std::wstring, ULONGLONG> rescanned;  // GetTickCount64 of each drive's last walk after an overflow.
     while (!g_tagIndexStop && !g_unloading) {
         if (WaitForSingleObject(g_tagIndexStopEvent, 1000) == WAIT_OBJECT_0) {
             break;
         }
-        if (g_tagIndexRescan.exchange(false)) {
-            TagIndexScanAll();
+        std::wstring root;
+        {
+            std::lock_guard<std::mutex> lock(g_tagIndexMutex);
+            ULONGLONG now = GetTickCount64();
+            for (auto const& candidate : g_tagIndexOverflowed) {
+                auto last = rescanned.find(candidate);
+                if (last == rescanned.end() || now - last->second >= kRescanCooldownMs) {
+                    root = candidate;  // One in the cooldown stays in the set until it ends.
+                    rescanned[root] = now;
+                    break;
+                }
+            }
+            if (!root.empty()) {
+                g_tagIndexOverflowed.erase(root);
+            }
+        }
+        if (!root.empty()) {
+            TagIndexScanDrive(root, nullptr);
         }
         std::lock_guard<std::mutex> lock(g_tagIndexMutex);
         if (g_tagIndexDirty && GetTickCount64() - g_tagIndexDirtyAt >= 5000) {
@@ -4458,9 +4683,77 @@ void TagIndexMaintain() {
     }
 }
 
+// The index thread: reads the saved file, takes the role of owner when no other process has it, and as the owner walks
+// and watches the drives.
+void TagIndexMain() {
+    if (!ModStorageDir().empty()) {
+        CreateDirectoryW(ModStorageDir().c_str(), nullptr);
+    }
+    TagIndexData data;
+    ULONGLONG scanDone = 0;
+    ULONGLONG stamp = 0;
+    std::wstring text;
+    std::wstring target = ModStorageFile(L"tagindex", L".txt");
+    bool read = !target.empty() && TagIndexReadFile(target, &text, &stamp) && TagIndexParse(text, &data, &scanDone);
+    // Every tag the saved index knows is in the tag list (a list that was lost or reset fills again).
+    std::map<std::wstring, int> known;
+    for (auto const& item : data.files) {
+        if (!TagIndexInTemp(item.second.path)) {
+            for (auto const& tag : item.second.tags) {
+                std::wstring shown = TagShownName(tag);
+                if (!shown.empty()) {
+                    known.emplace(shown, tag.colour);
+                }
+            }
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_tagIndexMutex);
+        if (read) {
+            g_tagIndex = std::move(data);
+            g_tagIndexScanDone = scanDone;
+            g_tagIndexLoadedStamp = stamp;
+        }
+        for (auto const& note : g_tagIndexNoted) {
+            TagIndexSet(g_tagIndex, note.first, note.second);
+            TagIndexMarkDirtyLocked();
+        }
+        g_tagIndexNoted.clear();
+    }
+    if (g_tagIndexStop || g_unloading) {
+        return;
+    }
+    TagListEnsureBatch(known);
+    std::wstring lockPath = ModStorageFile(L"tagindex", L".lock");
+    if (!lockPath.empty()) {
+        g_tagIndexLock = CreateFileW(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+    g_tagIndexOwner = g_tagIndexLock != INVALID_HANDLE_VALUE;
+    {
+        std::lock_guard<std::mutex> lock(g_tagIndexMutex);
+        g_tagIndexStarting = false;
+        g_tagIndexNoted.clear();
+        Wh_Log(L"TAGINDEX start, owner=%d, %llu items loaded", g_tagIndexOwner ? 1 : 0, (unsigned long long)g_tagIndex.files.size());
+        if (!g_tagIndexOwner) {
+            if (g_tagIndexScanDone != 0) {
+                g_tagIndexReady = true;
+            }
+            return;
+        }
+    }
+    std::vector<std::thread> watchers;
+    for (auto const& root : TagIndexFixedRoots()) {
+        watchers.emplace_back(TagIndexWatchRoot, root);
+    }
+    TagIndexMaintain();
+    for (auto& watcher : watchers) {
+        watcher.join();
+    }
+}
+
 // A non-owner process reads the file the owner saved when it is newer than what it holds.
 void TagIndexRefresh() {
-    if (!g_tagIndexOwner) {
+    if (!g_tagIndexStarting && !g_tagIndexOwner) {
         std::lock_guard<std::mutex> lock(g_tagIndexMutex);
         TagIndexLoadLocked(false);
         if (g_tagIndexScanDone != 0) {
@@ -4475,48 +4768,15 @@ void TagIndexRefresh() {
 // index: it walks the drives and watches them. Any other reads what it saved.
 void TagIndexStart() {
     std::lock_guard<std::mutex> run(g_tagIndexRunMutex);
-    if (g_tagIndexStarted) {
+    if (g_tagIndexStarted || g_unloading) {
         return;
     }
     g_tagIndexStarted = true;
     g_tagIndexStop = false;
     g_tagIndexStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    {
-        std::lock_guard<std::mutex> lock(g_tagIndexMutex);
-        TagIndexLoadLocked(true);
-    }
-    // Every tag the saved index knows is in the tag list (a list that was lost or reset fills again).
-    {
-        std::vector<LabelTag> known;
-        {
-            std::lock_guard<std::mutex> lock(g_tagIndexMutex);
-            for (auto const& item : g_tagIndex.files) {
-                if (!TagIndexInTemp(item.second.path)) {
-                    known.insert(known.end(), item.second.tags.begin(), item.second.tags.end());
-                }
-            }
-        }
-        for (auto const& tag : known) {
-            std::wstring shown = TagShownName(tag);
-            if (!shown.empty()) {
-                TagListEnsure(shown, tag.colour);
-            }
-        }
-    }
-    std::wstring folder = TagIndexFolder();
-    if (!folder.empty()) {
-        g_tagIndexLock = CreateFileW((folder + L"\\tagindex.lock").c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS,
-                                     FILE_ATTRIBUTE_NORMAL, nullptr);
-    }
-    g_tagIndexOwner = g_tagIndexLock != INVALID_HANDLE_VALUE;
-    Wh_Log(L"TAGINDEX start, owner=%d, %llu items loaded", g_tagIndexOwner ? 1 : 0, (unsigned long long)g_tagIndex.files.size());
-    if (!g_tagIndexOwner) {
-        return;
-    }
-    g_tagIndexThreads.emplace_back(TagIndexMaintain);
-    for (auto const& root : TagIndexFixedRoots()) {
-        g_tagIndexThreads.emplace_back(TagIndexWatchRoot, root);
-    }
+    g_tagIndexStarting = true;
+    g_tagIndexThreads.emplace();
+    g_tagIndexThreads->emplace_back(TagIndexMain);
 }
 
 // Joins every thread of the index and saves it. Safe to call when it was never started.
@@ -4529,12 +4789,20 @@ void TagIndexStop() {
     if (g_tagIndexStopEvent) {
         SetEvent(g_tagIndexStopEvent);
     }
-    for (auto& thread : g_tagIndexThreads) {
-        if (thread.joinable()) {
-            thread.join();
+    if (g_tagIndexThreads) {
+        for (auto& thread : *g_tagIndexThreads) {
+            if (thread.joinable()) {
+                thread.join();
+            }
         }
+        g_tagIndexThreads.reset();
     }
-    g_tagIndexThreads.clear();
+    g_tagIndexStarting = false;
+    {
+        std::lock_guard<std::mutex> lock(g_tagIndexMutex);
+        g_tagIndexNoted.clear();
+        g_tagIndexOverflowed.clear();
+    }
     if (g_tagIndexOwner) {
         std::lock_guard<std::mutex> lock(g_tagIndexMutex);
         if (g_tagIndexDirty) {
@@ -4565,10 +4833,10 @@ size_t TagIndexProgress() {
 
 std::vector<IndexedFile> TagIndexFiles(std::wstring const& tag) {
     TagIndexRefresh();
-    std::lock_guard<std::mutex> lock(g_tagIndexMutex);
     bool pruned = false;
-    auto files = TagIndexFilesIn(g_tagIndex, tag, &pruned);
+    auto files = TagIndexFilesIn(g_tagIndex, tag, &pruned, &g_tagIndexMutex);
     if (pruned) {
+        std::lock_guard<std::mutex> lock(g_tagIndexMutex);
         TagIndexMarkDirtyLocked();
     }
     return files;
@@ -4585,13 +4853,11 @@ void TagIndexNoteWrite(std::wstring const& path, std::vector<LabelTag> const& ta
     if (TagIndexInTemp(path)) {
         return;
     }
-    for (auto const& tag : tags) {
-        std::wstring shown = TagShownName(tag);
-        if (!shown.empty()) {
-            TagListEnsure(shown, tag.colour);
-        }
-    }
+    TagIndexEnsureTags(tags);
     std::lock_guard<std::mutex> lock(g_tagIndexMutex);
+    if (g_tagIndexStarting) {
+        g_tagIndexNoted.emplace_back(path, tags);
+    }
     TagIndexSet(g_tagIndex, path, tags);
     TagIndexMarkDirtyLocked();
 }
@@ -26474,6 +26740,21 @@ struct TagsJob {
     std::atomic<bool> finished{false};
 };
 
+// One change at a time for the whole process: the files and the tag list are shared by every window. It goes on when a
+// sidebar is made again or closed, and stops when the mod unloads (or on the user's Stop).
+std::mutex g_tagsJobMutex;
+[[clang::no_destroy]] std::shared_ptr<TagsJob> g_tagsJob;  // The running one, or the last. Under g_tagsJobMutex.
+
+std::shared_ptr<TagsJob> TagsJobCurrent() {
+    std::lock_guard<std::mutex> lock(g_tagsJobMutex);
+    return g_tagsJob;
+}
+
+bool TagsJobRunning() {
+    auto job = TagsJobCurrent();
+    return job && !job->finished;
+}
+
 struct SidebarPanel {
     mux::Hosting::DesktopWindowXamlSource source{nullptr};
     winrt::Microsoft::UI::Content::DesktopChildSiteBridge bridge{nullptr};
@@ -26483,7 +26764,6 @@ struct SidebarPanel {
     HWND pane = nullptr;      // The visible native pane the island sits on.
     RECT rect{};              // Where the island is, in the window's client coordinates.
     int passWidth = 0;        // The strip at its right edge over Explorer's own splitter (pixels).
-    LONG splitX = 0;          // Where that splitter starts, in screen pixels.
     bool uncovered = false;   // A drag on the splitter: the island leaves it free while it lasts, so Explorer resizes.
     ULONGLONG touchUncoverUntil = 0;  // After a touch or pen press on the grip: the splitter stays free until then, for the next touch.
     LONG coverLogged = -1;    // The left cover's width last written to the log.
@@ -26491,6 +26771,8 @@ struct SidebarPanel {
     muxc::Border grip{nullptr};  // The strip over Explorer's splitter, with the resize cursor.
     bool shown = false;
     bool built = false;
+    bool buildFailed = false;  // SidebarBuild threw: it is not tried again at every tick.
+    std::shared_ptr<std::atomic<bool>> driveSpaceBusy = std::make_shared<std::atomic<bool>>(false);  // A thread asks the drives.
     int tickMs = 60;
     unsigned ticks = 0;
     ULONGLONG iconSide = 0;   // The icon size (pixels) the rows asked for.
@@ -26526,7 +26808,7 @@ struct SidebarPanel {
     std::wstring tagSig;  // The tags the rows were made from (names and colours, in order): the rows are made again when it changes.
     muxc::Grid tagProgress{nullptr};  // The line under the Tags header that shows a running change (a bar and a cancel button).
     muxc::ProgressBar tagBar{nullptr};
-    std::shared_ptr<TagsJob> tagJob;
+    std::shared_ptr<TagsJob> tagJob;  // The change whose progress this sidebar shows.
     // The Locations section: the entries shown, the rows that mark the selected one, the menu of the header.
     std::vector<LocationEntry> locations;
     struct Mark {
@@ -26681,9 +26963,10 @@ muxc::Button SidebarNewButton(const wchar_t* automationId, double height, const 
 muxc::Button SidebarNewButtonWith(const wchar_t* automationId, double height, const wchar_t* padding, const wchar_t* templateMarkup) {
     std::wstring markup = std::wstring(L"<Button ") + kXamlNs + L" Height='" + std::to_wstring(height) +
                           L"' Padding='" + padding + L"' BorderThickness='0' Background='Transparent' "
-                          L"HorizontalAlignment='Stretch' HorizontalContentAlignment='Stretch' UseSystemFocusVisuals='True' "
-                          L"AutomationProperties.AutomationId='" + automationId + L"'/>";
+                          L"HorizontalAlignment='Stretch' HorizontalContentAlignment='Stretch' UseSystemFocusVisuals='True'/>";
     auto button = LoadXaml(markup).as<muxc::Button>();
+    // Not in the markup: the id can hold a path, and a quote or an ampersand in it would break the XAML.
+    mux::Automation::AutomationProperties::SetAutomationId(button, automationId);
     button.Template(LoadXaml(templateMarkup).as<muxc::ControlTemplate>());
     return button;
 }
@@ -27004,8 +27287,8 @@ void SidebarAttachReorder(WindowState* state, muxc::Button const& button,
             float line = -1;
             where(at, &index, &line);
             if (state->queue) {
-                state->queue.TryEnqueue([drop, index]() {
-                    if (!g_unloading) {
+                state->queue.TryEnqueue([state, drop, index]() {
+                    if (!(g_unloading || StateForThisThread(false) != state)) {
                         drop(index);
                     }
                 });
@@ -27016,7 +27299,10 @@ void SidebarAttachReorder(WindowState* state, muxc::Button const& button,
     // capture is judged after it: if the drag is still going then, it was cancelled, else the release dropped it.
     mux::Input::PointerEventHandler lost([state, drag, finish](Inspectable const&, mux::Input::PointerRoutedEventArgs const&) {
         if (state->queue) {
-            state->queue.TryEnqueue([drag, finish]() {
+            state->queue.TryEnqueue([state, drag, finish]() {
+                if (g_unloading || StateForThisThread(false) != state) {
+                    return;
+                }
                 if (drag->active) {
                     finish(false, winrt::Windows::Foundation::Point{}, nullptr);
                 }
@@ -27244,6 +27530,7 @@ void SidebarBuild(WindowState* state, SidebarPanel* panel) {
         const wchar_t* key;
         const wchar_t* title;
     };
+    panel->sections.clear();
     for (Spec spec : {Spec{L"favorites", L"sidebar.favorites"}, Spec{L"locations", L"sidebar.locations"}, Spec{L"tags", L"sidebar.tags"}}) {
         panel->sections.emplace_back();
         auto& section = panel->sections.back();
@@ -27394,7 +27681,6 @@ bool SidebarPaneRect(WindowState* state, SidebarPanel* panel, RECT* rect) {
     if (fileArea && GetWindowRect(fileArea, &view) && view.left > rect->right && view.left - rect->right <= 24 &&
         view.top < rect->bottom && view.bottom > rect->top) {
         panel->passWidth = view.left - rect->right;
-        panel->splitX = rect->right;
         rect->right = view.left;
     }
     // The same on the left: Explorer leaves a margin between the tab's edge and the tree.
@@ -27543,7 +27829,7 @@ void SidebarTick() {
             }
             return;
         }
-        bool busy = panel->uncovered || !panel->built || panel->tagJob;
+        bool busy = panel->uncovered || (!panel->built && !panel->buildFailed) || panel->tagJob;
         RetimeTick(panel->timer, &panel->tickMs, TickIntervalMs(state->topLevel, busy));
         if (!g_sidebar) {
             if (panel->shown && panel->bridge) {
@@ -27574,7 +27860,12 @@ void SidebarTick() {
                                  &panel->bgMode, &panel->bgDark, &panel->bgFallback, &panel->bgFailedList);
         }
         if (!panel->built) {
+            if (panel->buildFailed) {
+                return;
+            }
+            panel->buildFailed = true;  // Stays so if it throws.
             SidebarBuild(state, panel);
+            panel->buildFailed = false;
         }
         RECT r{};
         if (!SidebarPaneRect(state, panel, &r)) {
@@ -27674,6 +27965,11 @@ void ReleaseSidebar(WindowState* state) {
     if (!panel) {
         return;
     }
+    try {
+        SidebarRevokeDrop(panel);  // While the window still has its sidebar: the drag's label is taken down through it.
+    } catch (...) {
+        LogHresult(L"revoking the sidebar's drop target");
+    }
     state->sidebar = nullptr;
     g_sidebarWindowLocal = nullptr;
     ReleaseTagView(state);
@@ -27692,7 +27988,6 @@ void ReleaseSidebar(WindowState* state) {
         panel->sections.clear();
         panel->grip = nullptr;
         panel->tagRows.clear();
-        SidebarRevokeDrop(panel);
         panel->locationMarks.clear();
         panel->favBlock = nullptr;
         panel->favHighlight = nullptr;
@@ -27703,10 +27998,6 @@ void ReleaseSidebar(WindowState* state) {
         panel->ghostPopup = nullptr;
         panel->tagProgress = nullptr;
         panel->tagBar = nullptr;
-        if (panel->tagJob) {
-            panel->tagJob->cancel = true;
-            panel->tagJob.reset();
-        }
         TagsReleaseThreadObjects();
         panel->pill = nullptr;
         panel->pillHost = nullptr;
@@ -27755,9 +28046,6 @@ void AbandonSidebar(WindowState* state) {
     (void)winrt::detach_abi(panel->ghostPopup);
     (void)winrt::detach_abi(panel->tagProgress);
     (void)winrt::detach_abi(panel->tagBar);
-    if (panel->tagJob) {
-        panel->tagJob->cancel = true;
-    }
     (void)winrt::detach_abi(panel->pill);
     (void)winrt::detach_abi(panel->pillHost);
     (void)winrt::detach_abi(panel->locationsMenu);
@@ -27930,13 +28218,6 @@ std::vector<FavoriteEntry> FavoritesLoad() {
     return list;
 }
 
-std::vector<std::wstring> FavoritesList() {
-    std::vector<std::wstring> paths;
-    for (auto const& entry : FavoritesLoad()) {
-        paths.push_back(entry.path);
-    }
-    return paths;
-}
 
 bool FavoritesPin(std::wstring const& folderPath) {
     IShellItem* item = nullptr;
@@ -27984,9 +28265,15 @@ void FavoritesRefreshIfDirty() {
             CoUninitialize();
         }
         std::lock_guard<std::mutex> lock(g_favMutex);
-        g_favoritesCache = std::move(list);
+        bool same = std::equal(list.begin(), list.end(), g_favoritesCache.begin(), g_favoritesCache.end(),
+                               [](FavoriteEntry const& a, FavoriteEntry const& b) {
+                                   return a.path == b.path && a.name == b.name && a.exists == b.exists;
+                               });
         g_favoritesRunning = false;
-        g_favoritesVersion++;
+        if (!same) {  // The rows are made again only when the list changed.
+            g_favoritesCache = std::move(list);
+            g_favoritesVersion++;
+        }
     });
     if (!started) {
         std::lock_guard<std::mutex> lock(g_favMutex);
@@ -28017,11 +28304,10 @@ void FavoritesPinLater(std::vector<std::wstring> paths, bool pin) {
 
 // One thread per process watches the store of the pins, and marks the list stale when its write time changes.
 void FavoritesWatchStart() {
-    static bool started = false;
-    if (started) {
+    static std::atomic<bool> started{false};  // Every window's thread comes here.
+    if (started.exchange(true)) {
         return;
     }
-    started = true;
     StartModThread([]() {
         wchar_t* appData = nullptr;
         if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appData)) || !appData) {
@@ -28061,30 +28347,12 @@ void FavoritesInsertPoint(SidebarPanel* panel, winrt::Windows::Foundation::Point
 void SidebarShowInsertLine(SidebarPanel* panel, float lineY);
 
 // The order of the list is the mod's own: the shell keeps pins in the order they were made and has no way to move one, so the
-// order the user gave in the sidebar is kept as a setting (paths, one per line). A pin that is not in it comes after the others,
+// order the user gave in the sidebar is kept as a list of paths in values of the mod's. A pin that is not in it comes after the others,
 // in the shell's order.
 const wchar_t kFavoritesOrderValue[] = L"sidebar.favorites.order";
 
 std::vector<std::wstring> FavoritesOrderLoad() {
-    std::vector<std::wstring> order;
-    std::vector<wchar_t> buffer(32000);
-    size_t length = Wh_GetStringValue(kFavoritesOrderValue, buffer.data(), buffer.size());
-    if (!length || length >= buffer.size()) {
-        return order;
-    }
-    std::wstring all(buffer.data(), length);
-    size_t start = 0;
-    while (start <= all.size()) {
-        size_t end = all.find(L'\n', start);
-        if (end == std::wstring::npos) {
-            end = all.size();
-        }
-        if (end > start) {
-            order.push_back(all.substr(start, end - start));
-        }
-        start = end + 1;
-    }
-    return order;
+    return ModListLoad(kFavoritesOrderValue);
 }
 
 void FavoritesApplyOrder(std::vector<FavoriteEntry>& list) {
@@ -28143,11 +28411,7 @@ void FavoritesPlace(SidebarPanel* panel, std::vector<std::wstring> const& moving
         }
     }
     order.insert(order.end(), rest.begin() + at, rest.end());
-    std::wstring text;
-    for (auto const& path : order) {
-        text += path + L"\n";
-    }
-    Wh_SetStringValue(kFavoritesOrderValue, text.c_str());
+    ModListSave(kFavoritesOrderValue, order);
 }
 }
 
@@ -28226,7 +28490,11 @@ void SidebarFillFavorites(WindowState* state, SidebarPanel* panel) {
         // The shell's menu of the folder, with "Unpin from sidebar" (the shell's own unpin verbs are left out). A folder that is gone
         // has only that.
         if (pidl) {
-            Keep(row.button, row.button.RightTapped(winrt::auto_revoke, [state, panel, button = row.button, pidl, path](Inspectable const&, mux::Input::RightTappedRoutedEventArgs const& args) {
+            Keep(row.button, row.button.RightTapped(winrt::auto_revoke, [state, pidl, path](Inspectable const& sender, mux::Input::RightTappedRoutedEventArgs const& args) {
+                auto button = sender.try_as<muxc::Button>();  // Not captured: the button would hold itself.
+                if (!button) {
+                    return;
+                }
                 std::vector<MenuItemSet::Extra> extras;
                 MenuItemSet::Extra unpin;
                 unpin.text = Str(L"sidebar.unpin");
@@ -28540,6 +28808,10 @@ struct SidebarDropTarget : IDropTarget {
                 popup.Child(ghost);
                 popup.IsOpen(true);
                 panel->ghostPopup = popup;
+            }
+            if (!panel->ghostPopup) {
+                state->overlay = saved;  // The label of another drag, not in a popup of ours.
+                return;
             }
             HWND window = (HWND)panel->bridge.WindowId().Value;
             POINT client = {pt.x, pt.y};
@@ -28861,7 +29133,21 @@ bool LocationsGrouped(size_t driveEntryCount) {
 
 namespace {
 
+// The names of cloud roots, OneDrive accounts and phones come from outside and can hold characters an INI key cannot
+// (a portable Windhawk keeps values in one): they are hashed (64-bit FNV-1a).
 std::wstring LocationValueName(std::wstring const& key) {
+    for (const wchar_t* prefix : {L"phone.", L"cloud.", L"onedrive."}) {
+        if (key.rfind(prefix, 0) == 0) {
+            unsigned long long hash = 14695981039346656037ULL;
+            for (wchar_t c : key.substr(wcslen(prefix))) {
+                hash = (hash ^ (c & 0xFF)) * 1099511628211ULL;
+                hash = (hash ^ (c >> 8)) * 1099511628211ULL;
+            }
+            wchar_t text[17];
+            swprintf_s(text, L"%016llx", hash);
+            return L"sidebar.loc." + std::wstring(prefix) + text;
+        }
+    }
     return L"sidebar.loc." + key;
 }
 
@@ -29086,7 +29372,11 @@ void LocationRefreshRemote() {
 }  // namespace
 
 bool LocationVisible(std::wstring const& key) {
-    return Wh_GetIntValue(LocationValueName(key).c_str(), 1) != 0;
+    int value = Wh_GetIntValue(LocationValueName(key).c_str(), -1);
+    if (value < 0) {
+        value = Wh_GetIntValue((L"sidebar.loc." + key).c_str(), 1);  // As earlier versions named it.
+    }
+    return value != 0;
 }
 
 void LocationSetVisible(std::wstring const& key, bool visible) {
@@ -29292,9 +29582,13 @@ void SidebarRefreshDriveSpace(WindowState* state, SidebarPanel* panel) {
     if (panel->driveBars.empty() || !state->queue) {
         return;
     }
+    auto busy = panel->driveSpaceBusy;
+    if (busy->exchange(true)) {
+        return;  // A slow drive still has not answered: no second thread waits behind it.
+    }
     auto bars = panel->driveBars;
     mud::DispatcherQueue queue = state->queue;
-    StartModThread([bars, queue]() {
+    bool started = StartModThread([state, bars, queue, busy]() {
         auto result = std::make_shared<std::vector<std::pair<double, double>>>();  // used, total (bytes)
         for (auto const& entry : bars) {
             ULARGE_INTEGER freeBytes{}, total{}, totalFree{};
@@ -29304,12 +29598,13 @@ void SidebarRefreshDriveSpace(WindowState* state, SidebarPanel* panel) {
                 result->push_back({0, 0});
             }
         }
+        *busy = false;
         if (g_unloading) {
             return;
         }
         try {
-            queue.TryEnqueue([bars, result]() {
-                if (g_unloading) {
+            queue.TryEnqueue([state, bars, result]() {
+                if (g_unloading || StateForThisThread(false) != state) {
                     return;
                 }
                 for (size_t i = 0; i < bars.size() && i < result->size(); i++) {
@@ -29335,6 +29630,9 @@ void SidebarRefreshDriveSpace(WindowState* state, SidebarPanel* panel) {
         } catch (...) {
         }
     });
+    if (!started) {
+        *busy = false;
+    }
 }
 
 // The eject button of a removable drive's row: at the right, shown while the pointer is over the row. It asks the shell's own
@@ -29416,7 +29714,12 @@ SidebarRow SidebarLocationRow(WindowState* state, SidebarPanel* panel, LocationE
     // The shell's menu of the place, with "Hide from sidebar".
     std::wstring key = entry.key;
     std::wstring path = entry.path;
-    Keep(row.button, row.button.RightTapped(winrt::auto_revoke, [state, panel, button = row.button, pidl, key, path](Inspectable const&, mux::Input::RightTappedRoutedEventArgs const& args) {
+    Keep(row.button, row.button.RightTapped(winrt::auto_revoke, [state, pidl, key, path](Inspectable const& sender, mux::Input::RightTappedRoutedEventArgs const& args) {
+        auto button = sender.try_as<muxc::Button>();  // Not captured: the button would hold itself.
+        SidebarPanel* panel = state->sidebar;
+        if (!button || !panel) {
+            return;
+        }
         std::vector<MenuItemSet::Extra> extras;
         MenuItemSet::Extra hide;
         hide.text = Str(L"sidebar.hide");
@@ -29425,6 +29728,9 @@ SidebarRow SidebarLocationRow(WindowState* state, SidebarPanel* panel, LocationE
             LocationSetVisible(key, false);
             if (state->queue) {
                 state->queue.TryEnqueue([state]() {
+                    if (g_unloading || StateForThisThread(false) != state) {
+                        return;
+                    }
                     if (state->sidebar) {
                         SidebarFillLocations(state, state->sidebar);
                     }
@@ -29461,7 +29767,12 @@ void SidebarAddDriveGroup(WindowState* state, SidebarPanel* panel, muxc::StackPa
     if (computerPidl) {
         // This PC's own shell menu (Open, Manage, Map network drive, Properties), with "Map network drive" as a row of its own (the
         // shell's id of that verb is not written anywhere I could read: the likely ones are listed, the debug log names the rest).
-        Keep(groupRow.button, groupRow.button.RightTapped(winrt::auto_revoke, [state, panel, button = groupRow.button, computerPidl](Inspectable const&, mux::Input::RightTappedRoutedEventArgs const& args) {
+        Keep(groupRow.button, groupRow.button.RightTapped(winrt::auto_revoke, [state, computerPidl](Inspectable const& sender, mux::Input::RightTappedRoutedEventArgs const& args) {
+            auto button = sender.try_as<muxc::Button>();
+            SidebarPanel* panel = state->sidebar;
+            if (!button || !panel) {
+                return;
+            }
             SidebarShowItemMenu(state, panel, button, computerPidl.get(), std::wstring(), {}, {},
                                 {L"connectnetworkdrive", L"mapnetdrive", L"mapnetworkdrive", L"mapdrive", L"connect"}, args);
         }));
@@ -29533,10 +29844,17 @@ void SidebarFillLocationsMenu(WindowState* state, SidebarPanel* panel, std::vect
         item.Text(entry.name);
         item.IsChecked(entry.visible);
         std::wstring key = entry.key;
-        Keep(item, item.Click(winrt::auto_revoke, [state, key, item](Inspectable const&, mux::RoutedEventArgs const&) {
+        Keep(item, item.Click(winrt::auto_revoke, [state, key](Inspectable const& sender, mux::RoutedEventArgs const&) {
+            auto item = sender.try_as<muxc::ToggleMenuFlyoutItem>();  // Not captured: the item would hold itself.
+            if (!item) {
+                return;
+            }
             LocationSetVisible(key, item.IsChecked());
             if (state->queue) {
                 state->queue.TryEnqueue([state]() {
+                    if (g_unloading || StateForThisThread(false) != state) {
+                        return;
+                    }
                     if (state->sidebar) {
                         SidebarFillLocations(state, state->sidebar);
                     }
@@ -29695,29 +30013,11 @@ std::wstring TagsSignature(std::vector<TagDef> const& list) {
     return text;
 }
 
-// The user's own order of the tags (the "My order" setting): their names, one per line, in a value of the mod's.
+// The user's own order of the tags (the "My order" setting): their names, as a list in values of the mod's.
 const wchar_t kTagsOrderValue[] = L"sidebar.tags.order";
 
 std::vector<std::wstring> TagsOrderLoad() {
-    std::vector<std::wstring> order;
-    std::vector<wchar_t> buffer(32000);
-    size_t length = Wh_GetStringValue(kTagsOrderValue, buffer.data(), buffer.size());
-    if (!length || length >= buffer.size()) {
-        return order;
-    }
-    std::wstring all(buffer.data(), length);
-    size_t start = 0;
-    while (start <= all.size()) {
-        size_t end = all.find(L'\n', start);
-        if (end == std::wstring::npos) {
-            end = all.size();
-        }
-        if (end > start) {
-            order.push_back(all.substr(start, end - start));
-        }
-        start = end + 1;
-    }
-    return order;
+    return ModListLoad(kTagsOrderValue);
 }
 
 // Every tag that is not hidden, in the order the setting asks for.
@@ -29776,11 +30076,7 @@ void TagsMoveTo(std::wstring const& name, size_t index) {
         names.push_back(all[i].name);
     }
     names.insert(names.begin() + std::min(at, names.size()), name);
-    std::wstring text;
-    for (auto const& n : names) {
-        text += n + L"\n";
-    }
-    Wh_SetStringValue(kTagsOrderValue, text.c_str());
+    ModListSave(kTagsOrderValue, names);
 }
 
 // Between which two rows of Tags a point of the island falls, as for Favorites.
@@ -29841,15 +30137,22 @@ TagRewriteResult TagsRunPass(TagRewrite const& job, std::vector<std::wstring> co
     return TagIndexRewrite(job, progress, cancel);
 }
 
-// Starts a pass on a mod thread (its progress shows at the next tick); one at a time. `removeTagAfter` takes the tag out of the
-// list when the pass went through on every file (a delete).
-bool TagsStartJob(WindowState* state, TagRewrite job, bool removeTagAfter) {
-    SidebarPanel* panel = state ? state->sidebar : nullptr;
-    if (!panel || (panel->tagJob && !panel->tagJob->finished)) {
-        return false;
+// Takes the process's one job, before the tag list is touched; null when a change is already running.
+std::shared_ptr<TagsJob> TagsReserveJob() {
+    std::lock_guard<std::mutex> lock(g_tagsJobMutex);
+    if (g_tagsJob && !g_tagsJob->finished) {
+        return nullptr;
     }
-    auto running = std::make_shared<TagsJob>();
-    panel->tagJob = running;
+    g_tagsJob = std::make_shared<TagsJob>();
+    return g_tagsJob;
+}
+
+// Runs a reserved pass on a mod thread (its progress shows at the next tick). `removeTagAfter` takes the tag out of the
+// list when the pass went through on every file (a delete).
+void TagsRunJob(WindowState* state, std::shared_ptr<TagsJob> running, TagRewrite job, bool removeTagAfter) {
+    if (state && state->sidebar) {
+        state->sidebar->tagJob = running;
+    }
     bool started = StartModThread([running, job, removeTagAfter]() {
         bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
         TagRewriteResult result = TagsRunPass(
@@ -29868,9 +30171,8 @@ bool TagsStartJob(WindowState* state, TagRewrite job, bool removeTagAfter) {
         running->finished = true;
     });
     if (!started) {
-        panel->tagJob.reset();
+        running->finished = true;
     }
-    return started;
 }
 
 // ---- Prompts ----
@@ -29898,6 +30200,29 @@ void TagsShowFlyout(mux::FrameworkElement const& anchor, muxc::Flyout const& fly
     flyout.ShowAt(anchor);
 }
 
+// Says that another change is still running. Queued: the caller is often the handler of what would lose the keyboard.
+void TagsBusyNotice(WindowState* state) {
+    if (!state || !state->queue) {
+        return;
+    }
+    state->queue.TryEnqueue([state]() {
+        if (g_unloading || StateForThisThread(false) != state || !state->sidebar || !state->sidebar->host) {
+            return;
+        }
+        try {
+            auto message = MakeText(Str(L"sidebar.tags.busy"), 13, false, false);
+            message.TextWrapping(mux::TextWrapping::Wrap);
+            message.MaxWidth(190);
+            muxc::Flyout flyout;
+            flyout.Content(message);
+            auto anchor = state->sidebar->tagsBlock.try_as<mux::FrameworkElement>();
+            TagsShowFlyout(anchor ? anchor : mux::FrameworkElement(state->sidebar->host), flyout);
+        } catch (...) {
+            LogHresult(L"the notice of a running tag change");
+        }
+    });
+}
+
 std::wstring TagsProblemOf(std::wstring const& name, std::wstring const& except) {
     if (!TagNameValid(name)) {
         return Str(L"sidebar.tags.invalid");
@@ -29913,7 +30238,10 @@ std::wstring TagsProblemOf(std::wstring const& name, std::wstring const& except)
 void TagsRefillLater(WindowState* state) {
     if (state && state->queue) {
         state->queue.TryEnqueue([state]() {
-            if (state->sidebar && !g_unloading) {
+            if (g_unloading || StateForThisThread(false) != state) {
+                return;
+            }
+            if (state->sidebar) {
                 SidebarFillTags(state, state->sidebar);
             }
         });
@@ -29975,7 +30303,7 @@ void TagsStartEdit(WindowState* state, std::wstring const& initial, int colour, 
     auto finished = std::make_shared<bool>(false);
     winrt::weak_ref<muxc::TextBox> weakBox = box;
     // mode 0: Enter. 1: the box lost the keyboard. 2: Escape.
-    auto finish = [state, finished, weakBox, accept, row](int mode) {
+    auto finish = [state, finished, weakBox, accept](int mode) {
         if (*finished) {
             return;
         }
@@ -29992,6 +30320,9 @@ void TagsStartEdit(WindowState* state, std::wstring const& initial, int colour, 
                     box.BorderBrush(mux::Application::Current().Resources().Lookup(winrt::box_value(L"SystemFillColorCriticalBrush")).as<mux::Media::Brush>());
                     muxc::ToolTipService::SetToolTip(box, winrt::box_value(winrt::hstring{wrong}));
                     return;
+                }
+                if (wrong == Str(L"sidebar.tags.busy")) {
+                    TagsBusyNotice(state);  // The box goes with its name: say why.
                 }
             }
         }
@@ -30025,13 +30356,18 @@ std::function<std::wstring(std::wstring const&)> TagsRenameAccept(WindowState* s
         if (name == oldName) {
             return std::wstring();
         }
+        auto running = TagsReserveJob();
+        if (!running) {
+            return std::wstring(Str(L"sidebar.tags.busy"));
+        }
         if (!TagListRename(oldName, name)) {
+            running->finished = true;
             return std::wstring(Str(L"sidebar.tags.invalid"));
         }
         TagRewrite job;
         job.oldName = oldName;
         job.newName = name;
-        TagsStartJob(state, job, false);
+        TagsRunJob(state, running, job, false);
         return std::wstring();
     };
 }
@@ -30125,8 +30461,7 @@ void TagsFillManageMenu(WindowState* state, muxc::MenuFlyout const& menu, mux::F
     add.Text(Str(L"sidebar.tags.new"));
     winrt::weak_ref<mux::FrameworkElement> weakAnchor = anchor;
     Keep(add, add.Click(winrt::auto_revoke, [state, weakAnchor](Inspectable const&, mux::RoutedEventArgs const&) {
-        auto target = weakAnchor.get();
-        if (!target) {
+        if (!weakAnchor.get()) {
             return;
         }
         TagsStartEdit(state, std::wstring(), 0, std::wstring(), [state](std::wstring const& name) {
@@ -30180,34 +30515,31 @@ void TagsAddToItems(std::vector<std::wstring> const& paths, std::wstring const& 
     TagListTouch(def.name);
 }
 
-// Takes the tag off every file in `paths` (the files the index lists when `paths` is null) and, when that went through on all of
-// them, out of the list. Returns what the pass did.
-TagRewriteResult TagsDeletePass(std::wstring const& name, std::vector<std::wstring> const* paths,
-                                std::function<void(size_t, size_t)> const& progress, std::atomic<bool> const& cancel) {
-    TagRewrite job;
-    job.oldName = name;
-    TagRewriteResult result = TagsRunPass(job, paths, progress, cancel);
-    if (!result.cancelled && result.failed == 0) {
-        TagListRemove(name);
-    }
-    return result;
-}
 
 void TagsRename(WindowState* state, std::wstring const& oldName) {
     SidebarPanel* panel = state ? state->sidebar : nullptr;
     if (!panel) {
         return;
     }
+    if (TagsJobRunning()) {
+        TagsBusyNotice(state);
+        return;
+    }
     TagsStartEdit(state, oldName, TagsDefOf(oldName).colour, oldName, TagsRenameAccept(state, oldName));
 }
 
 void TagsRecolour(WindowState* state, std::wstring const& name, int colour) {
+    auto running = TagsReserveJob();
+    if (!running) {
+        TagsBusyNotice(state);
+        return;
+    }
     TagListRecolor(name, colour);
     TagRewrite job;
     job.oldName = name;
     job.newName = name;
     job.newColour = colour;
-    TagsStartJob(state, job, false);
+    TagsRunJob(state, running, job, false);
     TagsRefillLater(state);
 }
 
@@ -30241,7 +30573,12 @@ void TagsDelete(WindowState* state, std::wstring const& name) {
         TagsClosePrompt();
         TagRewrite job;
         job.oldName = name;
-        TagsStartJob(state, job, true);
+        auto running = TagsReserveJob();
+        if (!running) {
+            TagsBusyNotice(state);
+            return;
+        }
+        TagsRunJob(state, running, job, true);
     }));
     Keep(no, no.Click(winrt::auto_revoke, [](Inspectable const&, mux::RoutedEventArgs const&) { TagsClosePrompt(); }));
     TagsShowFlyout(TagsAnchorFor(panel, name), flyout);
@@ -30463,8 +30800,11 @@ void SidebarKeyDown(WindowState* state, mux::Input::KeyRoutedEventArgs const& ar
     // After the rows are made again the row that moved has the keyboard again.
     auto refill = [state, key](bool favorites) {
         state->queue.TryEnqueue([state, key, favorites]() {
+            if (g_unloading || StateForThisThread(false) != state) {
+                return;
+            }
             SidebarPanel* now = state->sidebar;
-            if (!now || g_unloading) {
+            if (!now) {
                 return;
             }
             if (favorites) {
@@ -30533,6 +30873,9 @@ void TagsTick(WindowState* state, SidebarPanel* panel) {
     if (!panel->tagProgress) {
         return;
     }
+    if (auto current = TagsJobCurrent(); current && !current->finished) {
+        panel->tagJob = current;  // Started by another window, or by the sidebar this one replaced.
+    }
     auto job = panel->tagJob;
     if (!job) {
         panel->tagProgress.Visibility(mux::Visibility::Collapsed);
@@ -30596,8 +30939,8 @@ muxc::Grid SidebarTagsProgress(WindowState* state, SidebarPanel* panel) {
     mux::Automation::AutomationProperties::SetName(stop, Str(L"sidebar.tags.stop"));
     muxc::Grid::SetColumn(stop, 1);
     Keep(stop, stop.Click(winrt::auto_revoke, [state](Inspectable const&, mux::RoutedEventArgs const&) {
-        if (state->sidebar && state->sidebar->tagJob) {
-            state->sidebar->tagJob->cancel = true;
+        if (auto job = TagsJobCurrent()) {
+            job->cancel = true;
         }
     }));
     progress.Children().Append(stop);
@@ -30733,6 +31076,8 @@ struct TagViewPanel {
     unsigned generation = 0;
     bool loading = false;
     unsigned ticks = 0;
+    unsigned tabWalkAfter = 0;  // The tick from which the selected tab is looked for again, after a walk that found none.
+    std::wstring shownSig;      // What the rows on the canvas were made from.
     // The title of the tab the list is in: Explorer's tab item (TabViewItem) holds a StackPanel header [spinner, TextBlock] that its
     // own code writes, and an IconSource. While the list shows, the text is the tag's name and count and the icon is the tag's.
     winrt::weak_ref<muxc::TabViewItem> tabItem;
@@ -30751,7 +31096,6 @@ void TagResultsShow(WindowState* state, std::wstring const& tag);
 
 namespace {
 
-void TagViewLoadSoon(WindowState* state);
 void TagViewLoadNow(WindowState* state);
 
 // Runs `work` after the handler that asked, on the window's thread: a handler of a row must not remake the rows (its own too).
@@ -30759,8 +31103,8 @@ void TagViewLater(WindowState* state, std::function<void()> work) {
     if (!state->queue) {
         return;
     }
-    state->queue.TryEnqueue([work]() {
-        if (!g_unloading) {
+    state->queue.TryEnqueue([state, work]() {
+        if (!(g_unloading || StateForThisThread(false) != state)) {
             try {
                 work();
             } catch (...) {
@@ -30827,12 +31171,13 @@ void TagViewTitle(WindowState* state, TagViewPanel* view) {
     try {
         auto item = view->tabItem.get();
         if (!item) {
-            if (!state->xamlRoot || view->titled) {
+            if (!state->xamlRoot || view->titled || view->ticks < view->tabWalkAfter) {
                 return;
             }
             int visited = 0;
             item = TagViewSelectedTab(state->xamlRoot.Content().try_as<mux::DependencyObject>(), 0, &visited);
             if (!item) {
+                view->tabWalkAfter = view->ticks + 50;  // A walk of thousands of elements: not at every tick.
                 return;
             }
             view->tabItem = item;
@@ -31062,7 +31407,10 @@ void TagViewRemoveTag(WindowState* state, std::vector<std::wstring> paths, TagDe
     auto shared = std::make_shared<std::vector<std::wstring>>(std::move(paths));
     LabelTag tag{def.colour, def.name};
     auto reload = [state]() {
-        if (state->tagView && !g_unloading) {
+        if (g_unloading || StateForThisThread(false) != state) {
+            return;
+        }
+        if (state->tagView) {
             state->tagView->loading = false;
             TagViewLoadNow(state);
         }
@@ -31075,8 +31423,7 @@ void TagViewRemoveTag(WindowState* state, std::vector<std::wstring> paths, TagDe
                                       }
                                   });
     if (!started) {
-        LabelsApplyToSelection(*shared, tag, false);
-        reload();
+        return;  // The mod is unloading, or no thread: the files are not written on the window's thread.
     }
     Wh_Log(L"tag \"%s\" removed from %d file(s) from its list", def.name.c_str(), (int)shared->size());
 }
@@ -31154,6 +31501,9 @@ void TagViewStartEdit(WindowState* state, std::wstring const& renaming, std::fun
                 muxc::ToolTipService::SetToolTip(box, winrt::box_value(winrt::hstring{wrong}));
                 return;
             }
+            if (wrong == Str(L"sidebar.tags.busy")) {
+                TagsBusyNotice(state);
+            }
         }
         *finished = true;
         g_renaming = false;
@@ -31173,6 +31523,7 @@ void TagViewStartEdit(WindowState* state, std::wstring const& renaming, std::fun
             if (v->canvas) {
                 v->canvas.Margin(mux::Thickness{0, 0, 0, 0});
             }
+            v->shownSig.clear();  // The renamed row was made see-through: the rows are made again.
             if (state->sidebar) {
                 SidebarFillTags(state, state->sidebar);
             }
@@ -31356,6 +31707,10 @@ void TagViewMakeRow(WindowState* state, TagViewPanel* view, size_t index) {
             args.Handled(true);
             muxc::MenuFlyout menu;
             TagsMenuItemsFor(state, menu.Items(), TagsDefOf(v->tagLines[index].name), true, [state](std::wstring const& name) {
+                if (TagsJobRunning()) {
+                    TagsBusyNotice(state);
+                    return;
+                }
                 TagViewEditSoon(state, name, TagsRenameAccept(state, name));  // In the list, over the tag's row.
             });
             TagViewShowMenu(menu, anchor, args.GetPosition(anchor));
@@ -31453,7 +31808,6 @@ void TagViewMakeRow(WindowState* state, TagViewPanel* view, size_t index) {
                     }
                 });
             };
-            auto grid = args.OriginalSource().try_as<mux::FrameworkElement>();
             auto anchor = v->realized.count(index) ? v->realized[index].grid : muxc::Grid{nullptr};
             if (!anchor) {
                 return;
@@ -31542,12 +31896,28 @@ void TagViewApply(WindowState* state, TagViewPanel* view) {
         std::stable_sort(view->tagLines.begin(), view->tagLines.end(),
                          [](TagViewPanel::TagLine const& a, TagViewPanel::TagLine const& b) { return a.count > b.count; });
     }
-    view->canvas.Children().Clear();
-    view->realized.clear();
-    if (view->editRow) {
-        view->canvas.Children().Append(view->editRow);  // A name being typed stays.
-    }
     size_t count = TagViewCount(view);
+    // Rows that would come out the same are kept, with their icons: the list is read again every few seconds.
+    std::wstring sig = (view->tagsMode ? L"tags" : L"files " + view->tag) + (LabelsDarkTheme() ? L"|dark" : L"|light");
+    if (view->tagsMode) {
+        for (auto const& line : view->tagLines) {
+            sig += L'\n' + line.name + L'|' + std::to_wstring(line.colour) + L'|' + std::to_wstring(line.count);
+        }
+    } else {
+        for (auto const& row : view->rows) {
+            sig += L'\n' + row.path + L'|' + std::to_wstring(row.size) + L'|' + std::to_wstring(row.modified.dwHighDateTime) +
+                   L'.' + std::to_wstring(row.modified.dwLowDateTime);
+        }
+    }
+    bool same = sig == view->shownSig && (count == 0 || !view->realized.empty());
+    if (!same) {
+        view->shownSig = std::move(sig);
+        view->canvas.Children().Clear();
+        view->realized.clear();
+        if (view->editRow) {
+            view->canvas.Children().Append(view->editRow);  // A name being typed stays.
+        }
+    }
     view->canvas.Height(count * kTagViewRow);
     std::set<size_t> kept;
     for (size_t i : view->selected) {
@@ -31556,6 +31926,9 @@ void TagViewApply(WindowState* state, TagViewPanel* view) {
         }
     }
     view->selected = kept;
+    for (auto const& entry : view->realized) {
+        TagViewSetSelectedLook(view, entry.first);
+    }
     view->columnHeader.Visibility(view->tagsMode ? mux::Visibility::Collapsed : mux::Visibility::Visible);
     if (view->root && view->root.RowDefinitions().Size() > 1) {
         // The list of tags has no column titles: their row takes no room, so the list starts under the title.
@@ -31619,7 +31992,7 @@ void TagViewLoadNow(WindowState* state) {
         }
         try {
             queue.TryEnqueue([state, view, generation, result]() {
-                if (g_unloading || state->tagView != view || view->generation != generation) {
+                if (g_unloading || StateForThisThread(false) != state || state->tagView != view || view->generation != generation) {
                     return;
                 }
                 view->loading = false;
@@ -31646,10 +32019,6 @@ void TagViewLoadNow(WindowState* state) {
     if (!started) {
         view->loading = false;
     }
-}
-
-void TagViewLoadSoon(WindowState* state) {
-    TagViewLoadNow(state);
 }
 
 void TagViewUpdateSortGlyphs(TagViewPanel* view) {
@@ -32056,6 +32425,7 @@ void TagViewOpen(WindowState* state, bool tagsMode, std::wstring const& tag) {
         }
         view->active = true;
         view->ticks = 0;
+        view->tabWalkAfter = 0;
         view->generation++;
         view->loading = false;
         panel->viewKey = tagsMode ? std::wstring(L"tags") : L"tag." + tag;
@@ -32078,6 +32448,32 @@ void TagViewOpen(WindowState* state, bool tagsMode, std::wstring const& tag) {
         view->root.Focus(mux::FocusState::Programmatic);
     } catch (...) {
         LogHresult(L"opening the tag list");
+    }
+}
+
+// Drops the name box of the list, if one is open or about to be.
+void TagViewCloseEdit(TagViewPanel* view) {
+    try {
+        if (view->editTimer) {
+            view->editTimer.Stop();
+            view->editTimer = nullptr;
+        }
+        if (!view->editRow) {
+            return;
+        }
+        auto row = view->editRow;
+        view->editRow = nullptr;
+        g_renaming = false;
+        view->shownSig.clear();
+        if (view->canvas) {
+            uint32_t at = 0;
+            if (view->canvas.Children().IndexOf(row, at)) {
+                view->canvas.Children().RemoveAt(at);
+            }
+            view->canvas.Margin(mux::Thickness{0, 0, 0, 0});
+        }
+    } catch (...) {
+        LogHresult(L"closing the name box of the tag list");
     }
 }
 
@@ -32110,6 +32506,8 @@ void TagViewLeave(WindowState* state) {
     view->generation++;
     view->loading = false;
     g_tagViewWindowLocal = nullptr;
+    TagViewCloseEdit(view);
+    view->shownSig.clear();
     try {
         if (view->bridge && view->shown) {
             view->bridge.Hide();
@@ -32222,7 +32620,7 @@ void TagViewTick(WindowState* state) {
             SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);  // A tab made later covers it.
         }
         unsigned every = view->ready ? 66 : 16;  // About every 4 seconds, and every second while the index is being made.
-        if (view->ticks % every == 0) {
+        if (view->ticks % every == 0 && !view->editRow) {  // A reload would take the keyboard from a name box.
             TagViewLoadNow(state);
         }
     } catch (...) {
@@ -32240,6 +32638,7 @@ void ReleaseTagView(WindowState* state) {
     g_tagViewWindowLocal = nullptr;
     view->generation++;
     TagViewRestoreTitle(view);
+    TagViewCloseEdit(view);
     try {
         if (view->bridge) {
             view->bridge.Hide();
@@ -33099,7 +33498,20 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
 // What the settings that need a rebuild added up to when they were last read.
 unsigned long long g_rebuildSignature = 0;
 
+// Everything a sidebar is made from: when it changes, the sidebars are made again.
+auto SidebarSettingsNow() {
+    std::wstring colours;  // The tags' menus hold the colour names.
+    for (int i = 0; i < 8; i++) {
+        colours += LabelsColourName(i) + L'\n';
+    }
+    return std::make_tuple(g_sidebar.load(), g_sidebarRecentTags.load(), g_sidebarHeaderHover.load(), g_sidebarTagsSort.load(),
+                           g_sidebarKeyboard.load(), g_sidebarShortcut.load(), g_sidebarTagCounts.load(), g_sidebarDriveSpace.load(),
+                           g_sidebarDriveEject.load(), g_sidebarDrivesCollapsible.load(), g_sidebarDrivesFlat.load(),
+                           g_sidebarBackground.load(), g_sidebarRoot.load(), colours);
+}
+
 void LoadSettings() {
+    auto sidebarBefore = SidebarSettingsNow();
     g_enabled = SettingBool(L"enabled");
     g_restore = SettingBool(L"restoreOnOpen");
     g_focusRect = SettingBool(L"focusRect");
@@ -33155,7 +33567,9 @@ void LoadSettings() {
     g_sidebarDriveEject = SettingBool(L"sidebarDriveEject");
     g_sidebarDrivesCollapsible = SettingBool(L"sidebarDrivesCollapsible");
     g_sidebarDrivesFlat = SettingBool(L"sidebarDrivesFlat");
-    g_sidebarSettingsVersion++;
+    if (SidebarSettingsNow() != sidebarBefore) {
+        g_sidebarSettingsVersion++;
+    }
     g_previewRedirect = SettingBool(L"previewRedirect");
     g_paneAnim = SettingBool(L"paneAnimation");
     g_panePreview = SettingBool(L"livePreview");
