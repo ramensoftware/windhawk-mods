@@ -2483,7 +2483,8 @@ void RenderDesktopBadge(const Controls::Border& badge,
         }
         if (settings.borderThickness > 0) {
             auto border = settings.border;
-            if (settings.borderAccent) TryGetTaskbarAccentColor(dark, &border);
+            // The default background is AccentDark1, the same shade as a light-mode accent border, so use the lighter one.
+            if (settings.borderAccent) TryGetTaskbarAccentColor(dark || !settings.background, &border);
             if (settingsChanged || border != state.border) {
                 badge.BorderBrush(Media::SolidColorBrush(border));
                 state.border = border;
