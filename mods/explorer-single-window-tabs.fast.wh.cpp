@@ -40,6 +40,10 @@ Hold **Shift** while opening a folder to force a separate window.
 #include <cstdint>
 #include <atomic>
 #include <array>
+#include <vector>
+#include <memory>
+#include <optional>
+#include <algorithm>
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
@@ -88,9 +92,104 @@ static double QpcDeltaMs(uint64_t start, uint64_t end) {
            static_cast<double>(GetQpcFreq().QuadPart);
 }
 
+static std::atomic<bool> g_unloading{false};
+static std::atomic<LONG> g_activeWorkers{0};
+static SRWLOCK g_tabCreateLock = SRWLOCK_INIT;
+
+struct CoTaskMemDeleter {
+    void operator()(void* p) const noexcept { CoTaskMemFree(p); }
+};
+using OwnedPidl = std::unique_ptr<ITEMIDLIST_ABSOLUTE, CoTaskMemDeleter>;
+using OwnedChildPidl = std::unique_ptr<ITEMID_CHILD, CoTaskMemDeleter>;
+
+struct WorkerGuard {
+    std::atomic<LONG>& count;
+    bool active = true;
+    explicit WorkerGuard(std::atomic<LONG>& c) noexcept : count(c) {}
+    void Dismiss() noexcept { active = false; }
+    ~WorkerGuard() {
+        if (active)
+            count.fetch_sub(1, std::memory_order_seq_cst);
+    }
+    WorkerGuard(const WorkerGuard&) = delete;
+    WorkerGuard& operator=(const WorkerGuard&) = delete;
+};
+
+struct SrwLockGuard {
+    SRWLOCK* lock;
+    bool locked = false;
+    explicit SrwLockGuard(SRWLOCK* l) noexcept : lock(l) {
+        AcquireSRWLockExclusive(lock);
+        locked = true;
+    }
+    void Unlock() noexcept {
+        if (locked) {
+            ReleaseSRWLockExclusive(lock);
+            locked = false;
+        }
+    }
+    ~SrwLockGuard() { Unlock(); }
+    SrwLockGuard(const SrwLockGuard&) = delete;
+    SrwLockGuard& operator=(const SrwLockGuard&) = delete;
+};
+
 static bool IsHomePath(const std::wstring& path) {
     return _wcsicmp(path.c_str(), kHomeCLSID) == 0;
 }
+
+static bool HasWindowClass(HWND hwnd, LPCWSTR className) {
+    WCHAR buf[64] = {};
+    return GetClassNameW(hwnd, buf, ARRAYSIZE(buf)) > 0 &&
+           wcscmp(buf, className) == 0;
+}
+
+static bool IsClsidPath(const std::wstring& path) {
+    return path.size() >= 3 && path[0] == L':' &&
+           path[1] == L':' && path[2] == L'{';
+}
+
+static std::wstring NormalizeFolderPath(const std::wstring& path) {
+    if (path.empty() || IsClsidPath(path))
+        return path;
+    std::wstring result = path;
+    while (result.size() > 3 && result.back() == L'\\') {
+        result.pop_back();
+    }
+    return result;
+}
+
+static bool SameFolder(IShellView* view, PCIDLIST_ABSOLUTE expected) {
+    if (!view || !expected)
+        return false;
+    ComPtr<IFolderView> fv;
+    if (FAILED(view->QueryInterface(IID_PPV_ARGS(&fv))) || !fv)
+        return false;
+    ComPtr<IPersistFolder2> pf;
+    if (FAILED(fv->GetFolder(IID_PPV_ARGS(&pf))) || !pf)
+        return false;
+    PIDLIST_ABSOLUTE raw = nullptr;
+    if (FAILED(pf->GetCurFolder(&raw)) || !raw)
+        return false;
+    OwnedPidl current(raw);
+    return ILIsEqual(current.get(), expected) != FALSE;
+}
+
+static void FocusExplorerFrame(HWND frame, bool allowForeground = false) {
+    if (!frame || !IsWindow(frame))
+        return;
+    if (IsIconic(frame))
+        ShowWindowAsync(frame, SW_RESTORE);
+    if (allowForeground) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(frame, &pid);
+        if (pid)
+            AllowSetForegroundWindow(pid);
+    }
+    if (GetForegroundWindow() != frame)
+        SetForegroundWindow(frame);
+}
+
+static bool ActivateShellTab(HWND tab);
 
 // Forward declaration (needed by RedirectThread before ShowWindow hook)
 using ShowWindow_t = decltype(&ShowWindow);
@@ -149,21 +248,27 @@ struct EnumExplorerCtx {
     HWND result;
 };
 
-static BOOL CALLBACK EnumExplorerProc(HWND hwnd, LPARAM lParam) {
-    auto* ctx = reinterpret_cast<EnumExplorerCtx*>(lParam);
-    if (hwnd == ctx->exclude || !IsWindowVisible(hwnd))
-        return TRUE;
-
-    // Skip hidden/transparent redirect windows created by our hook
+static bool IsHiddenRedirectWindow(HWND hwnd) {
     LONG exStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
     if (exStyle & WS_EX_LAYERED) {
         BYTE alpha = 255;
         DWORD flags = 0;
         if (GetLayeredWindowAttributes(hwnd, nullptr, &alpha, &flags) &&
             (flags & LWA_ALPHA) && alpha == 0) {
-            return TRUE;
+            return true;
         }
     }
+    return false;
+}
+
+static BOOL CALLBACK EnumExplorerProc(HWND hwnd, LPARAM lParam) {
+    auto* ctx = reinterpret_cast<EnumExplorerCtx*>(lParam);
+    if (hwnd == ctx->exclude || !IsWindowVisible(hwnd))
+        return TRUE;
+
+    // Skip hidden/transparent redirect windows created by our hook
+    if (IsHiddenRedirectWindow(hwnd))
+        return TRUE;
 
     WCHAR className[64];
     if (!GetClassNameW(hwnd, className, ARRAYSIZE(className)) ||
@@ -197,327 +302,353 @@ static HWND FindExistingExplorerFast(HWND exclude) {
 }
 
 // ---------------------------------------------------------------------------
-// Find an existing visible File Explorer window (not Control Panel).
-// Uses IShellWindows COM to check each window's actual path.
+// Consolidated IShellWindows seam (STA-local ComPtr<IShellWindows>)
 // ---------------------------------------------------------------------------
-static HWND FindExistingExplorer(HWND exclude) {
-    IShellWindows* pSW = nullptr;
+namespace ShellWindowsApi {
+
+static bool IsDisconnectError(HRESULT hr) {
+    return hr == RPC_E_DISCONNECTED || hr == RPC_E_SERVER_DIED;
+}
+
+static ComPtr<IShellWindows> Connect() {
+    ComPtr<IShellWindows> sw;
     if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
-                                IID_PPV_ARGS(&pSW))))
+                                IID_PPV_ARGS(&sw)))) {
         return nullptr;
+    }
+    return sw;
+}
 
-    long count = 0;
-    pSW->get_Count(&count);
+static bool EnsureConnected(ComPtr<IShellWindows>& sw) {
+    if (!sw)
+        sw = Connect();
+    return sw != nullptr;
+}
 
-    HWND result = nullptr;
-    for (long i = 0; i < count; i++) {
-        VARIANT idx;
-        VariantInit(&idx);
-        idx.vt   = VT_I4;
-        idx.lVal = i;
+static HRESULT GetCountWithRetry(ComPtr<IShellWindows>& sw, long* outCount) {
+    if (!outCount)
+        return E_POINTER;
+    *outCount = 0;
+    if (!EnsureConnected(sw))
+        return E_FAIL;
+    HRESULT hr = sw->get_Count(outCount);
+    if (IsDisconnectError(hr)) {
+        sw = Connect();
+        if (!sw)
+            return hr;
+        hr = sw->get_Count(outCount);
+    }
+    return hr;
+}
 
-        IDispatch* pDisp = nullptr;
-        if (FAILED(pSW->Item(idx, &pDisp)) || !pDisp)
-            continue;
+static HRESULT GetItemWithRetry(ComPtr<IShellWindows>& sw, long index,
+                                ComPtr<IDispatch>& outDisp) {
+    outDisp.Reset();
+    if (!EnsureConnected(sw))
+        return E_FAIL;
+    VARIANT idx;
+    VariantInit(&idx);
+    idx.vt = VT_I4;
+    idx.lVal = index;
+    HRESULT hr = sw->Item(idx, outDisp.GetAddressOf());
+    if (IsDisconnectError(hr)) {
+        sw = Connect();
+        if (!sw)
+            return hr;
+        outDisp.Reset();
+        hr = sw->Item(idx, outDisp.GetAddressOf());
+    }
+    return hr;
+}
 
-        IWebBrowser2* pBrowser = nullptr;
-        if (SUCCEEDED(pDisp->QueryInterface(IID_PPV_ARGS(&pBrowser)))) {
-            SHANDLE_PTR hwndPtr = 0;
-            pBrowser->get_HWND(&hwndPtr);
-            HWND hwnd =
+static bool ReadTabLocation(IDispatch* disp,
+                            std::wstring* outPath,
+                            HWND* outFrameHwnd,
+                            HWND* outTabHwnd,
+                            OwnedPidl* outPidl = nullptr,
+                            ComPtr<IShellView>* outView = nullptr) {
+    if (outPath)
+        outPath->clear();
+    if (outFrameHwnd)
+        *outFrameHwnd = nullptr;
+    if (outTabHwnd)
+        *outTabHwnd = nullptr;
+    if (outPidl)
+        outPidl->reset();
+    if (outView)
+        outView->Reset();
+
+    if (!disp)
+        return false;
+
+    ComPtr<IWebBrowser2> browser;
+    if (FAILED(disp->QueryInterface(IID_PPV_ARGS(&browser))) || !browser)
+        return false;
+
+    if (outFrameHwnd) {
+        SHANDLE_PTR hwndPtr = 0;
+        if (SUCCEEDED(browser->get_HWND(&hwndPtr))) {
+            *outFrameHwnd =
                 reinterpret_cast<HWND>(static_cast<ULONG_PTR>(hwndPtr));
+        }
+    }
 
-            if (hwnd && hwnd != exclude && IsWindowVisible(hwnd)) {
-                // Get the window's path to verify it's real File Explorer
-                std::wstring path;
+    if (outPath) {
+        BSTR url = nullptr;
+        if (SUCCEEDED(browser->get_LocationURL(&url)) && url) {
+            if (wcslen(url) > 0) {
+                WCHAR filePath[MAX_PATH * 2];
+                DWORD len = MAX_PATH * 2;
+                if (SUCCEEDED(PathCreateFromUrlW(url, filePath, &len, 0)))
+                    *outPath = filePath;
+                else
+                    *outPath = url;
+            }
+            SysFreeString(url);
+        }
+    }
 
-                BSTR url = nullptr;
-                if (SUCCEEDED(pBrowser->get_LocationURL(&url)) && url &&
-                    wcslen(url) > 0) {
-                    WCHAR filePath[MAX_PATH * 2];
-                    DWORD len = MAX_PATH * 2;
-                    if (SUCCEEDED(PathCreateFromUrlW(url, filePath, &len, 0)))
-                        path = filePath;
-                    else
-                        path = url;
-                    SysFreeString(url);
-                } else {
-                    if (url) SysFreeString(url);
+    const bool needView =
+        (outView != nullptr) || (outPidl != nullptr) ||
+        (outPath != nullptr && outPath->empty());
+    const bool needBrowserService = (outTabHwnd != nullptr) || needView;
 
-                    // Fallback: PIDL path (for "This PC", etc.)
-                    IServiceProvider* pSP = nullptr;
-                    if (SUCCEEDED(
-                            pDisp->QueryInterface(IID_PPV_ARGS(&pSP)))) {
-                        IShellBrowser* pSB = nullptr;
-                        if (SUCCEEDED(pSP->QueryService(
-                                SID_STopLevelBrowser, IID_PPV_ARGS(&pSB)))) {
-                            IShellView* pSV = nullptr;
-                            if (SUCCEEDED(
-                                    pSB->QueryActiveShellView(&pSV))) {
-                                IFolderView* pFV = nullptr;
-                                if (SUCCEEDED(pSV->QueryInterface(
-                                        IID_PPV_ARGS(&pFV)))) {
-                                    IPersistFolder2* pPF = nullptr;
-                                    if (SUCCEEDED(pFV->GetFolder(
-                                            IID_PPV_ARGS(&pPF)))) {
-                                        PIDLIST_ABSOLUTE pidl = nullptr;
-                                        if (SUCCEEDED(
-                                                pPF->GetCurFolder(&pidl))) {
-                                            PWSTR name = nullptr;
-                                            if (SUCCEEDED(
-                                                    SHGetNameFromIDList(
-                                                        pidl,
-                                                        SIGDN_DESKTOPABSOLUTEPARSING,
-                                                        &name))) {
-                                                path = name;
-                                                CoTaskMemFree(name);
-                                            }
-                                            CoTaskMemFree(pidl);
-                                        }
-                                        pPF->Release();
-                                    }
-                                    pFV->Release();
-                                }
-                                pSV->Release();
-                            }
-                            pSB->Release();
-                        }
-                        pSP->Release();
+    if (needBrowserService) {
+        ComPtr<IServiceProvider> sp;
+        if (SUCCEEDED(disp->QueryInterface(IID_PPV_ARGS(&sp))) && sp) {
+            ComPtr<IShellBrowser> sb;
+            if (SUCCEEDED(sp->QueryService(SID_STopLevelBrowser,
+                                           IID_PPV_ARGS(&sb))) &&
+                sb) {
+                if (outTabHwnd) {
+                    HWND tabHwnd = nullptr;
+                    if (SUCCEEDED(sb->GetWindow(&tabHwnd)) && tabHwnd &&
+                        HasWindowClass(tabHwnd, WC_SHELLTAB)) {
+                        *outTabHwnd = tabHwnd;
                     }
                 }
 
-                // Only use this window if its path is redirectable
-                // (i.e. not Control Panel or other special shell locations)
-                if (!path.empty() && IsRedirectablePath(path)) {
-                    result = hwnd;
-                    pBrowser->Release();
-                    pDisp->Release();
-                    break;
+                if (needView) {
+                    ComPtr<IShellView> sv;
+                    if (SUCCEEDED(sb->QueryActiveShellView(&sv)) && sv) {
+                        if (outPidl != nullptr ||
+                            (outPath != nullptr && outPath->empty())) {
+                            ComPtr<IFolderView> fv;
+                            if (SUCCEEDED(sv->QueryInterface(
+                                    IID_PPV_ARGS(&fv))) &&
+                                fv) {
+                                ComPtr<IPersistFolder2> pf;
+                                if (SUCCEEDED(
+                                        fv->GetFolder(IID_PPV_ARGS(&pf))) &&
+                                    pf) {
+                                    PIDLIST_ABSOLUTE raw = nullptr;
+                                    if (SUCCEEDED(pf->GetCurFolder(&raw)) &&
+                                        raw) {
+                                        OwnedPidl pidl(raw);
+                                        if (outPath && outPath->empty()) {
+                                            PWSTR name = nullptr;
+                                            if (SUCCEEDED(SHGetNameFromIDList(
+                                                    pidl.get(),
+                                                    SIGDN_DESKTOPABSOLUTEPARSING,
+                                                    &name)) &&
+                                                name) {
+                                                *outPath = name;
+                                                CoTaskMemFree(name);
+                                            }
+                                        }
+                                        if (outPidl) {
+                                            *outPidl = std::move(pidl);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (outView) {
+                            *outView = std::move(sv);
+                        }
+                    }
                 }
             }
-            pBrowser->Release();
         }
-        pDisp->Release();
     }
-    pSW->Release();
-    return result;
+
+    return true;
 }
 
-// ---------------------------------------------------------------------------
-// COM: Extract navigation path from an Explorer window by HWND
-// ---------------------------------------------------------------------------
-static std::wstring GetExplorerWindowPath(HWND targetHwnd) {
+static std::wstring FindWindowPath(ComPtr<IShellWindows>& sw,
+                                   HWND targetHwnd,
+                                   OwnedPidl* outPidl = nullptr) {
+    if (outPidl)
+        outPidl->reset();
     std::wstring result;
-
-    IShellWindows* pSW = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
-                                IID_PPV_ARGS(&pSW))))
+    if (!targetHwnd)
         return result;
 
     long count = 0;
-    pSW->get_Count(&count);
+    if (FAILED(GetCountWithRetry(sw, &count)))
+        return result;
 
     for (long i = 0; i < count; i++) {
-        VARIANT idx;
-        VariantInit(&idx);
-        idx.vt   = VT_I4;
-        idx.lVal = i;
-
-        IDispatch* pDisp = nullptr;
-        if (FAILED(pSW->Item(idx, &pDisp)) || !pDisp)
+        ComPtr<IDispatch> disp;
+        if (FAILED(GetItemWithRetry(sw, i, disp)) || !disp)
             continue;
 
-        IWebBrowser2* pBrowser = nullptr;
-        if (SUCCEEDED(pDisp->QueryInterface(IID_PPV_ARGS(&pBrowser)))) {
-            SHANDLE_PTR hwndPtr = 0;
-            pBrowser->get_HWND(&hwndPtr);
-
-            if (reinterpret_cast<HWND>(static_cast<ULONG_PTR>(hwndPtr)) ==
-                targetHwnd) {
-                // Method 1: LocationURL → filesystem path
-                BSTR url = nullptr;
-                if (SUCCEEDED(pBrowser->get_LocationURL(&url)) && url &&
-                    wcslen(url) > 0) {
-                    WCHAR path[MAX_PATH * 2];
-                    DWORD pathLen = MAX_PATH * 2;
-                    if (SUCCEEDED(PathCreateFromUrlW(url, path, &pathLen, 0)))
-                        result = path;
-                    else
-                        result = url;
-                    SysFreeString(url);
-                } else {
-                    if (url) SysFreeString(url);
-                }
-
-                // Method 2: PIDL via IShellBrowser (for special folders)
-                if (result.empty()) {
-                    IServiceProvider* pSP = nullptr;
-                    if (SUCCEEDED(
-                            pDisp->QueryInterface(IID_PPV_ARGS(&pSP)))) {
-                        IShellBrowser* pSB = nullptr;
-                        if (SUCCEEDED(pSP->QueryService(
-                                SID_STopLevelBrowser, IID_PPV_ARGS(&pSB)))) {
-                            IShellView* pSV = nullptr;
-                            if (SUCCEEDED(
-                                    pSB->QueryActiveShellView(&pSV))) {
-                                IFolderView* pFV = nullptr;
-                                if (SUCCEEDED(pSV->QueryInterface(
-                                        IID_PPV_ARGS(&pFV)))) {
-                                    IPersistFolder2* pPF = nullptr;
-                                    if (SUCCEEDED(pFV->GetFolder(
-                                            IID_PPV_ARGS(&pPF)))) {
-                                        PIDLIST_ABSOLUTE pidl = nullptr;
-                                        if (SUCCEEDED(
-                                                pPF->GetCurFolder(&pidl))) {
-                                            PWSTR name = nullptr;
-                                            if (SUCCEEDED(
-                                                    SHGetNameFromIDList(
-                                                        pidl,
-                                                        SIGDN_DESKTOPABSOLUTEPARSING,
-                                                        &name))) {
-                                                result = name;
-                                                CoTaskMemFree(name);
-                                            }
-                                            CoTaskMemFree(pidl);
-                                        }
-                                        pPF->Release();
-                                    }
-                                    pFV->Release();
-                                }
-                                pSV->Release();
-                            }
-                            pSB->Release();
-                        }
-                        pSP->Release();
-                    }
-                }
-
-                pBrowser->Release();
-                pDisp->Release();
-                break;
-            }
-            pBrowser->Release();
+        std::wstring path;
+        HWND frameHwnd = nullptr;
+        OwnedPidl pidl;
+        if (ReadTabLocation(disp.Get(), &path, &frameHwnd, nullptr,
+                            outPidl ? &pidl : nullptr) &&
+            frameHwnd == targetHwnd) {
+            result = std::move(path);
+            if (outPidl)
+                *outPidl = std::move(pidl);
+            break;
         }
-        pDisp->Release();
     }
-    pSW->Release();
     return result;
 }
 
-// ---------------------------------------------------------------------------
-// COM: Count current IShellWindows entries
-// ---------------------------------------------------------------------------
-static int GetShellWindowCount() {
-    IShellWindows* pSW = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
-                                IID_PPV_ARGS(&pSW))))
-        return 0;
+static HWND FindTabByPath(ComPtr<IShellWindows>& sw,
+                          const std::wstring& path,
+                          PCIDLIST_ABSOLUTE targetPidl,
+                          HWND excludeFrame) {
+    const std::wstring targetNorm = NormalizeFolderPath(path);
     long count = 0;
-    pSW->get_Count(&count);
-    pSW->Release();
-    return static_cast<int>(count);
-}
+    if (FAILED(GetCountWithRetry(sw, &count)))
+        return nullptr;
 
-// ---------------------------------------------------------------------------
-// COM: Navigate the most recently added tab to the target path
-// ---------------------------------------------------------------------------
-static bool NavigateNewTab(HWND primaryHwnd, const std::wstring& path,
-                           int prevCount) {
-    IShellWindows* pSW = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
-                                IID_PPV_ARGS(&pSW))))
-        return false;
-
-    long count = 0;
-    pSW->get_Count(&count);
-
-    bool success = false;
-    for (long i = count - 1; i >= 0; i--) {
-        VARIANT idx;
-        VariantInit(&idx);
-        idx.vt   = VT_I4;
-        idx.lVal = i;
-
-        IDispatch* pDisp = nullptr;
-        if (FAILED(pSW->Item(idx, &pDisp)) || !pDisp)
+    for (long i = 0; i < count; i++) {
+        ComPtr<IDispatch> disp;
+        if (FAILED(GetItemWithRetry(sw, i, disp)) || !disp)
             continue;
 
-        IWebBrowser2* pBrowser = nullptr;
-        if (SUCCEEDED(pDisp->QueryInterface(IID_PPV_ARGS(&pBrowser)))) {
-            SHANDLE_PTR hwndPtr = 0;
-            pBrowser->get_HWND(&hwndPtr);
+        std::wstring tabPath;
+        HWND frameHwnd = nullptr;
+        HWND tabHwnd = nullptr;
+        OwnedPidl tabPidl;
+        if (!ReadTabLocation(disp.Get(), &tabPath, &frameHwnd, &tabHwnd,
+                             targetPidl ? &tabPidl : nullptr)) {
+            continue;
+        }
+        if (!frameHwnd || frameHwnd == excludeFrame || !tabHwnd)
+            continue;
+        if (!IsWindowVisible(frameHwnd) || IsHiddenRedirectWindow(frameHwnd))
+            continue;
 
-            if (reinterpret_cast<HWND>(static_cast<ULONG_PTR>(hwndPtr)) ==
-                primaryHwnd) {
-                // Only navigate empty/home tabs to avoid clobbering
-                BSTR url = nullptr;
-                pBrowser->get_LocationURL(&url);
-                bool isEmptyOrNew =
-                    (!url || wcslen(url) == 0 || i >= prevCount);
-                if (url) SysFreeString(url);
+        bool match = false;
+        if (targetPidl && tabPidl) {
+            match = ILIsEqual(tabPidl.get(), targetPidl) != FALSE;
+        } else if (!targetNorm.empty() && !tabPath.empty()) {
+            const std::wstring tabNorm = NormalizeFolderPath(tabPath);
+            match = _wcsicmp(tabNorm.c_str(), targetNorm.c_str()) == 0;
+        }
+        if (match)
+            return tabHwnd;
+    }
+    return nullptr;
+}
 
-                if (isEmptyOrNew) {
-                    VARIANT target;
-                    VariantInit(&target);
-                    VARIANT empty;
-                    VariantInit(&empty);
-                    HRESULT hr = E_FAIL;
+static std::vector<HWND> SnapshotWindowTabs(HWND primaryHwnd) {
+    std::vector<HWND> tabs;
+    if (!primaryHwnd)
+        return tabs;
+    for (HWND tab = nullptr;
+         (tab = FindWindowExW(primaryHwnd, tab, WC_SHELLTAB, nullptr)) !=
+         nullptr;) {
+        tabs.push_back(tab);
+    }
+    return tabs;
+}
 
-                    // CLSID paths (e.g. `::{...}`) need PIDL-based navigation
-                    // because Navigate2 with a BSTR doesn't handle them.
-                    if (path.size() >= 3 && path[0] == L':' &&
-                        path[1] == L':' && path[2] == L'{') {
-                        PIDLIST_ABSOLUTE pidl = nullptr;
-                        if (SUCCEEDED(SHParseDisplayName(path.c_str(),
-                                nullptr, &pidl, 0, nullptr)) && pidl) {
-                            UINT pidlSize = ILGetSize(pidl);
-                            SAFEARRAY* sa = SafeArrayCreateVector(
-                                VT_UI1, 0, pidlSize);
-                            if (sa) {
-                                void* data = nullptr;
-                                SafeArrayAccessData(sa, &data);
-                                memcpy(data, pidl, pidlSize);
-                                SafeArrayUnaccessData(sa);
+static bool NavigateNewTab(ComPtr<IShellWindows>& sw,
+                           HWND primaryHwnd,
+                           const std::wstring& path,
+                           const std::vector<HWND>& existingTabs,
+                           HWND* outTabHwnd = nullptr) {
+    if (outTabHwnd)
+        *outTabHwnd = nullptr;
 
-                                target.vt     = VT_ARRAY | VT_UI1;
-                                target.parray = sa;
-                                hr = pBrowser->Navigate2(&target, &empty,
-                                                          &empty, &empty,
-                                                          &empty);
-                                SafeArrayDestroy(sa);
-                            }
-                            CoTaskMemFree(pidl);
-                        }
-                    } else {
-                        // Regular filesystem path — BSTR works fine
-                        target.vt      = VT_BSTR;
-                        target.bstrVal = SysAllocString(path.c_str());
-                        hr = pBrowser->Navigate2(&target, &empty,
-                                                  &empty, &empty, &empty);
-                        SysFreeString(target.bstrVal);
-                    }
+    long count = 0;
+    if (FAILED(GetCountWithRetry(sw, &count)))
+        return false;
 
-                    Wh_Log(L"Navigate2 [%d] hr=0x%08X", static_cast<int>(i),
-                           hr);
-                    success = SUCCEEDED(hr);
+    for (long i = count - 1; i >= 0; i--) {
+        ComPtr<IDispatch> disp;
+        if (FAILED(GetItemWithRetry(sw, i, disp)) || !disp)
+            continue;
 
-                    pBrowser->Release();
-                    pDisp->Release();
-                    break;
+        HWND frameHwnd = nullptr;
+        HWND tabHwnd = nullptr;
+        if (!ReadTabLocation(disp.Get(), nullptr, &frameHwnd, &tabHwnd))
+            continue;
+        if (frameHwnd != primaryHwnd || !tabHwnd)
+            continue;
+
+        if (std::find(existingTabs.begin(), existingTabs.end(), tabHwnd) !=
+            existingTabs.end()) {
+            continue;
+        }
+
+        ComPtr<IWebBrowser2> browser;
+        if (FAILED(disp->QueryInterface(IID_PPV_ARGS(&browser))) || !browser)
+            continue;
+
+        VARIANT target;
+        VariantInit(&target);
+        VARIANT empty;
+        VariantInit(&empty);
+        HRESULT hr = E_FAIL;
+
+        // CLSID paths (e.g. `::{...}`) need PIDL-based navigation
+        // because Navigate2 with a BSTR doesn't handle them.
+        if (IsClsidPath(path)) {
+            PIDLIST_ABSOLUTE rawPidl = nullptr;
+            if (SUCCEEDED(SHParseDisplayName(path.c_str(), nullptr, &rawPidl,
+                                             0, nullptr)) &&
+                rawPidl) {
+                OwnedPidl pidl(rawPidl);
+                UINT pidlSize = ILGetSize(pidl.get());
+                SAFEARRAY* sa = SafeArrayCreateVector(VT_UI1, 0, pidlSize);
+                if (sa) {
+                    void* data = nullptr;
+                    SafeArrayAccessData(sa, &data);
+                    memcpy(data, pidl.get(), pidlSize);
+                    SafeArrayUnaccessData(sa);
+
+                    target.vt = VT_ARRAY | VT_UI1;
+                    target.parray = sa;
+                    hr = browser->Navigate2(&target, &empty, &empty, &empty,
+                                            &empty);
+                    SafeArrayDestroy(sa);
                 }
             }
-            pBrowser->Release();
+        } else {
+            // Regular filesystem path — BSTR works fine
+            target.vt = VT_BSTR;
+            target.bstrVal = SysAllocString(path.c_str());
+            hr = browser->Navigate2(&target, &empty, &empty, &empty, &empty);
+            SysFreeString(target.bstrVal);
         }
-        pDisp->Release();
+
+        Wh_Log(L"Navigate2 [%d] hr=0x%08X", static_cast<int>(i), hr);
+        if (SUCCEEDED(hr)) {
+            if (outTabHwnd)
+                *outTabHwnd = tabHwnd;
+            return true;
+        }
+        return false;
     }
-    pSW->Release();
-    return success;
+    return false;
 }
+
+}  // namespace ShellWindowsApi
 
 // ---------------------------------------------------------------------------
 // Redirect thread: close new window → create tab → navigate
 // ---------------------------------------------------------------------------
 static DWORD WINAPI RedirectThread(LPVOID param) {
+    WorkerGuard workerGuard(g_activeWorkers);
+
     auto* info          = static_cast<RedirectInfo*>(param);
     HWND     newWnd     = info->newWindow;
     HWND     primary    = info->primaryWindow;
@@ -527,20 +658,35 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     double   createMs   = info->createWndMs;
     delete info;
 
-    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)))
+    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+        AbortRedirect(newWnd);
         return 1;
+    }
+
+    ComPtr<IShellWindows> sw = ShellWindowsApi::Connect();
 
     // Wait for the new window to finish navigating (max ~2s)
     uint64_t tWaitPathStart = NowQpc();
     int pathAttempts = 0;
     std::wstring path;
     for (int attempt = 0; attempt < 40 && IsWindow(newWnd); attempt++) {
+        if (g_unloading.load(std::memory_order_seq_cst)) {
+            AbortRedirect(newWnd);
+            CoUninitialize();
+            return 0;
+        }
         Sleep(50);
         pathAttempts++;
-        path = GetExplorerWindowPath(newWnd);
+        path = ShellWindowsApi::FindWindowPath(sw, newWnd);
         if (!path.empty()) break;
     }
     double waitPathMs = QpcDeltaMs(tWaitPathStart, NowQpc());
+
+    if (g_unloading.load(std::memory_order_seq_cst)) {
+        AbortRedirect(newWnd);
+        CoUninitialize();
+        return 0;
+    }
 
     // Re-verify primary is still alive
     if (!IsWindow(primary))
@@ -566,33 +712,59 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
         return 0;
     }
 
-    // Snapshot tab count before creating a new tab
-    int prevCount = GetShellWindowCount() - 1;
+    // Serialize SnapshotWindowTabs -> CMD_NEW_TAB -> wait_tab -> NavigateNewTab
+    if (g_unloading.load(std::memory_order_seq_cst)) {
+        AbortRedirect(newWnd);
+        CoUninitialize();
+        return 0;
+    }
+    SrwLockGuard tabLock(&g_tabCreateLock);
+    if (g_unloading.load(std::memory_order_seq_cst)) {
+        AbortRedirect(newWnd);
+        CoUninitialize();
+        return 0;
+    }
+    if (!IsWindow(primary))
+        primary = FindExistingExplorerFast(newWnd);
+    if (!primary || !IsWindow(primary) || newWnd == primary) {
+        AbortRedirect(newWnd);
+        CoUninitialize();
+        return 0;
+    }
+
+    // Resolve shellTab BEFORE posting WM_CLOSE to newWnd so a request is never dropped
+    HWND shellTab = FindWindowExW(primary, nullptr, WC_SHELLTAB, nullptr);
+    if (!shellTab) {
+        Wh_Log(L"[FALLBACK #%llu] ShellTabWindowClass not found on %p",
+               static_cast<unsigned long long>(seq), primary);
+        AbortRedirect(newWnd);
+        CoUninitialize();
+        return 0;
+    }
+
+    // Snapshot existing tabs on primary before creating a new tab
+    std::vector<HWND> existingTabs = ShellWindowsApi::SnapshotWindowTabs(primary);
+
+    // Final unload check right before closing newWnd
+    if (g_unloading.load(std::memory_order_seq_cst)) {
+        AbortRedirect(newWnd);
+        CoUninitialize();
+        return 0;
+    }
 
     // Close the duplicate window
     PostMessageW(newWnd, WM_CLOSE, 0, 0);
     InterlockedCompareExchangePointer(&g_lastPrimaryWindow, nullptr, newWnd);
 
     // Create a new tab via internal WM_COMMAND
-    HWND shellTab = FindWindowExW(primary, nullptr, WC_SHELLTAB, nullptr);
-    if (!shellTab) {
-        Wh_Log(L"[FALLBACK #%llu] ShellTabWindowClass not found on %p",
-               static_cast<unsigned long long>(seq), primary);
-        CoUninitialize();
-        return 0;
-    }
     PostMessageW(shellTab, WM_COMMAND, CMD_NEW_TAB, 0);
 
     // Focus immediately instead of waiting for Navigate2
-    if (IsIconic(primary))
-        ShowWindowAsync(primary, SW_RESTORE);
-    DWORD pid = 0;
-    GetWindowThreadProcessId(primary, &pid);
-    AllowSetForegroundWindow(pid);
-    SetForegroundWindow(primary);
+    FocusExplorerFrame(primary, true);
 
     // Home is already what CMD_NEW_TAB opens; skip wait_tab + Navigate2
     if (IsHomePath(path)) {
+        tabLock.Unlock();
         Wh_Log(L"[FALLBACK #%llu] total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) skip_nav=1 | path=HOME",
                static_cast<unsigned long long>(seq),
                QpcDeltaMs(tHookEnter, NowQpc()),
@@ -606,24 +778,24 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     int tabWaits = 0;
     double navMs = 0.0;
     bool navigated = false;
+    HWND navigatedTabHwnd = nullptr;
     for (int wait = 0; wait < 30; wait++) {
+        if (g_unloading.load(std::memory_order_seq_cst) || !IsWindow(primary))
+            break;
         Sleep(100);
         tabWaits++;
-        if (GetShellWindowCount() > prevCount) {
-            uint64_t tNavStart = NowQpc();
-            navigated = NavigateNewTab(primary, path, prevCount);
-            navMs = QpcDeltaMs(tNavStart, NowQpc());
+        if (g_unloading.load(std::memory_order_seq_cst) || !IsWindow(primary))
             break;
-        }
+        uint64_t tNavStart = NowQpc();
+        navigated = ShellWindowsApi::NavigateNewTab(
+            sw, primary, path, existingTabs, &navigatedTabHwnd);
+        navMs += QpcDeltaMs(tNavStart, NowQpc());
+        if (navigated)
+            break;
     }
     double waitTabMs = QpcDeltaMs(tWaitTabStart, NowQpc()) - navMs;
 
-    // Fallback: try navigating the last matching entry
-    if (!navigated) {
-        uint64_t tNavStart = NowQpc();
-        navigated = NavigateNewTab(primary, path, 0);
-        navMs += QpcDeltaMs(tNavStart, NowQpc());
-    }
+    tabLock.Unlock();
 
     Wh_Log(L"[FALLBACK #%llu] total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) wait_tab=%.1fms(%d) nav=%.1fms(ok=%d) | path=%s",
            static_cast<unsigned long long>(seq),
@@ -673,6 +845,13 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
         return original();
     }
 
+    // Increment worker count BEFORE checking g_unloading to avoid TOCTOU
+    g_activeWorkers.fetch_add(1, std::memory_order_seq_cst);
+    WorkerGuard workerGuard(g_activeWorkers);
+    if (g_unloading.load(std::memory_order_seq_cst)) {
+        return original();
+    }
+
     uint64_t seq = static_cast<uint64_t>(InterlockedIncrement(&g_perfSeq));
     g_creatingExplorerWindow = true;
 
@@ -686,6 +865,10 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
     g_creatingExplorerWindow = false;
 
     if (hwnd) {
+        if (g_unloading.load(std::memory_order_seq_cst)) {
+            return hwnd;
+        }
+
         // Make window fully transparent instead of stripping WS_VISIBLE.
         // This keeps WS_VISIBLE set so the window registers in IShellWindows
         // (required for path extraction of special folders like Recycle Bin)
@@ -700,7 +883,13 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
         auto* ri = new RedirectInfo{hwnd, existing, seq, tHookEnter, findMs, createMs};
         HANDLE hThread =
             CreateThread(nullptr, 0, RedirectThread, ri, 0, nullptr);
-        if (hThread) CloseHandle(hThread);
+        if (hThread) {
+            workerGuard.Dismiss();
+            CloseHandle(hThread);
+        } else {
+            delete ri;
+            AbortRedirect(hwnd);
+        }
     }
 
     return hwnd;
@@ -766,10 +955,7 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam,
                         if (shellTab) {
                             SendWinMenuMaskKey();
                             uint64_t tFgStart = NowQpc();
-                            if (IsIconic(primary))
-                                ShowWindowAsync(primary, SW_RESTORE);
-                            if (GetForegroundWindow() != primary)
-                                SetForegroundWindow(primary);
+                            FocusExplorerFrame(primary, false);
                             uint64_t tFgEnd = NowQpc();
                             PostMessageW(shellTab, WM_COMMAND, CMD_NEW_TAB, 0);
                             uint64_t tEnd = NowQpc();
@@ -790,10 +976,12 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam,
 }
 
 static DWORD WINAPI KeyboardHookThread(LPVOID) {
-    g_hookThreadId = GetCurrentThreadId();
     // Force creation of a message queue before installing hook
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+
+    if (g_unloading.load(std::memory_order_acquire))
+        return 0;
 
     g_kbHook = SetWindowsHookExW(WH_KEYBOARD_LL, LowLevelKeyboardProc,
                                  GetModuleHandleW(nullptr), 0);
@@ -856,14 +1044,9 @@ static FrameCommand_t FrameCommand_Original = nullptr;
 static FrameTabOrder_t FrameTabOrder_Original = nullptr;
 static FrameBrowserTab_t FrameBrowserTab_Original = nullptr;
 static FindWindowSW_t FindWindowSW_Original = nullptr;
-static UINT g_activateTabCommand = 0;
+static std::atomic<UINT> g_activateTabCommand{0};
+static std::atomic<bool> g_tabActivationReady{false};
 static std::atomic<bool> g_directActivationBroken{false};
-
-static bool HasWindowClass(HWND hwnd, LPCWSTR className) {
-    WCHAR buf[64] = {};
-    return GetClassNameW(hwnd, buf, ARRAYSIZE(buf)) > 0 &&
-           wcscmp(buf, className) == 0;
-}
 
 static int CountShellTabs(HWND frame) {
     int count = 0;
@@ -962,17 +1145,50 @@ static bool SelectTabOnFrameThread(void* frameObject, HWND wanted) {
 }
 
 static void FrameCommand_Hook(void* self, WPARAM command, LPARAM parameter) {
-    if (g_activateTabCommand && command == g_activateTabCommand) {
+    const UINT activateCmd = g_activateTabCommand.load(std::memory_order_relaxed);
+    if (activateCmd && command == activateCmd) {
         (void)SelectTabOnFrameThread(self, reinterpret_cast<HWND>(parameter));
         return;
     }
     FrameCommand_Original(self, command, parameter);
 }
 
+static bool ActivateShellTab(HWND tab) {
+    if (!IsWindow(tab) || !HasWindowClass(tab, WC_SHELLTAB))
+        return false;
+
+    HWND frame = GetAncestor(tab, GA_ROOT);
+    if (!frame || !HasWindowClass(frame, WC_CABINET))
+        return false;
+
+    if (FindWindowExW(frame, nullptr, WC_SHELLTAB, nullptr) == tab)
+        return true;
+
+    if (!g_tabActivationReady.load(std::memory_order_acquire) ||
+        g_directActivationBroken.load()) {
+        return false;
+    }
+
+    const UINT activateCmd = g_activateTabCommand.load(std::memory_order_relaxed);
+    DWORD_PTR ignored = 0;
+    BOOL sent = SendMessageTimeoutW(frame, WM_COMMAND, activateCmd,
+                                    reinterpret_cast<LPARAM>(tab),
+                                    SMTO_ABORTIFHUNG, 1200, &ignored);
+    HWND afterTab = FindWindowExW(frame, nullptr, WC_SHELLTAB, nullptr);
+    Wh_Log(L"[ACTIVATE-TAB] frame=%p target=%p ok=%d (sent=%d)",
+           frame, tab, (afterTab == tab) ? 1 : 0, sent ? 1 : 0);
+    return sent && afterTab == tab;
+}
+
 static DWORD WINAPI ActivateTabThread(LPVOID param) {
+    WorkerGuard workerGuard(g_activeWorkers);
+
     HWND tab = static_cast<HWND>(param);
     // Allow ShellWindows RPC caller to finish restoring/foregrounding first
     Sleep(30);
+    if (g_unloading.load(std::memory_order_seq_cst))
+        return 0;
+
     if (!IsWindow(tab) || !HasWindowClass(tab, WC_SHELLTAB))
         return 0;
 
@@ -980,26 +1196,8 @@ static DWORD WINAPI ActivateTabThread(LPVOID param) {
     if (!frame || !HasWindowClass(frame, WC_CABINET))
         return 0;
 
-    if (IsIconic(frame))
-        ShowWindowAsync(frame, SW_RESTORE);
-    if (GetForegroundWindow() != frame)
-        SetForegroundWindow(frame);
-
-    HWND activeTab = FindWindowExW(frame, nullptr, WC_SHELLTAB, nullptr);
-    if (activeTab == tab) {
-        return 0;
-    }
-
-    if (!g_activateTabCommand)
-        return 0;
-
-    DWORD_PTR ignored = 0;
-    BOOL sent = SendMessageTimeoutW(frame, WM_COMMAND, g_activateTabCommand,
-                                    reinterpret_cast<LPARAM>(tab),
-                                    SMTO_ABORTIFHUNG, 1200, &ignored);
-    HWND afterTab = FindWindowExW(frame, nullptr, WC_SHELLTAB, nullptr);
-    Wh_Log(L"[ACTIVATE-TAB] frame=%p target=%p ok=%d (sent=%d)",
-           frame, tab, (afterTab == tab) ? 1 : 0, sent ? 1 : 0);
+    FocusExplorerFrame(frame, true);
+    (void)ActivateShellTab(tab);
     return 0;
 }
 
@@ -1015,6 +1213,11 @@ static HRESULT STDMETHODCALLTYPE FindWindowSW_Hook(void* self,
     if (SUCCEEDED(hr) && hr != S_FALSE && out && *out &&
         cls != SWC_DESKTOP && (options & SWFO_NEEDDISPATCH) &&
         !(GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
+        g_activeWorkers.fetch_add(1, std::memory_order_seq_cst);
+        WorkerGuard workerGuard(g_activeWorkers);
+        if (g_unloading.load(std::memory_order_seq_cst))
+            return hr;
+
         ComPtr<IServiceProvider> sp;
         if (SUCCEEDED((*out)->QueryInterface(IID_PPV_ARGS(&sp))) && sp) {
             ComPtr<IShellBrowser> browser;
@@ -1026,8 +1229,10 @@ static HRESULT STDMETHODCALLTYPE FindWindowSW_Hook(void* self,
                     HasWindowClass(tab, WC_SHELLTAB)) {
                     HANDLE hThread = CreateThread(
                         nullptr, 0, ActivateTabThread, tab, 0, nullptr);
-                    if (hThread)
+                    if (hThread) {
+                        workerGuard.Dismiss();
                         CloseHandle(hThread);
+                    }
                 }
             }
         }
@@ -1036,9 +1241,10 @@ static HRESULT STDMETHODCALLTYPE FindWindowSW_Hook(void* self,
 }
 
 static void InstallTabActivationHooks() {
-    g_activateTabCommand =
-        RegisterWindowMessageW(L"ExplorerSingleWindowTabsFast.ActivateTab.v1");
-    if (!g_activateTabCommand)
+    UINT cmd = RegisterWindowMessageW(
+        L"ExplorerSingleWindowTabsFast.ActivateTab.v1");
+    g_activateTabCommand.store(cmd, std::memory_order_relaxed);
+    if (!cmd)
         return;
 
     HMODULE ef = LoadLibraryExW(L"ExplorerFrame.dll", nullptr,
@@ -1085,13 +1291,20 @@ static void InstallTabActivationHooks() {
         return;
     }
 
-    Wh_Log(L"[ACTIVATE-TAB] Hooks ready: findSW=%d cmd=%d order=%d tab=%d",
+    if (FrameCommand_Original && FrameTabOrder_Original &&
+        FrameBrowserTab_Original) {
+        g_tabActivationReady.store(true, std::memory_order_release);
+    }
+
+    Wh_Log(L"[ACTIVATE-TAB] Hooks ready: findSW=%d cmd=%d order=%d tab=%d ready=%d",
            FindWindowSW_Original ? 1 : 0,
            FrameCommand_Original ? 1 : 0,
            FrameTabOrder_Original ? 1 : 0,
-           FrameBrowserTab_Original ? 1 : 0);
+           FrameBrowserTab_Original ? 1 : 0,
+           g_tabActivationReady.load(std::memory_order_acquire) ? 1 : 0);
 }
 #else
+static bool ActivateShellTab(HWND) { return false; }
 static void InstallTabActivationHooks() {}
 #endif
 
@@ -1099,6 +1312,8 @@ static void InstallTabActivationHooks() {}
 // Mod lifecycle
 // ---------------------------------------------------------------------------
 BOOL Wh_ModInit() {
+    g_unloading.store(false, std::memory_order_seq_cst);
+
     Wh_SetFunctionHook(reinterpret_cast<void*>(CreateWindowExW),
                         reinterpret_cast<void*>(CreateWindowExW_Hook),
                         reinterpret_cast<void**>(&CreateWindowExW_Original));
@@ -1106,21 +1321,25 @@ BOOL Wh_ModInit() {
                         reinterpret_cast<void*>(ShowWindow_Hook),
                         reinterpret_cast<void**>(&ShowWindow_Original));
 
-    InstallTabActivationHooks();
-
-    // Only install WH_KEYBOARD_LL in the primary shell explorer.exe process
+    // Only install WH_KEYBOARD_LL in the primary shell explorer.exe process.
+    // Start before InstallTabActivationHooks so Win+E works immediately even
+    // while Windhawk fetches ExplorerFrame.dll PDB symbols.
     if (GetShellWindow() != nullptr) {
         DWORD shellPid = 0;
         GetWindowThreadProcessId(GetShellWindow(), &shellPid);
         if (shellPid == GetCurrentProcessId()) {
             g_hookThread = CreateThread(nullptr, 0, KeyboardHookThread,
-                                        nullptr, 0, nullptr);
+                                        nullptr, 0, &g_hookThreadId);
         }
     }
+
+    InstallTabActivationHooks();
     return TRUE;
 }
 
 void Wh_ModUninit() {
+    g_unloading.store(true, std::memory_order_seq_cst);
+
     if (g_hookThread) {
         if (g_hookThreadId)
             PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
@@ -1128,5 +1347,16 @@ void Wh_ModUninit() {
         CloseHandle(g_hookThread);
         g_hookThread = nullptr;
         g_hookThreadId = 0;
+    }
+
+    const ULONGLONG deadline = GetTickCount64() + 2000;
+    while (g_activeWorkers.load(std::memory_order_seq_cst) > 0 &&
+           GetTickCount64() < deadline) {
+        Sleep(10);
+    }
+    const LONG remaining = g_activeWorkers.load(std::memory_order_seq_cst);
+    if (remaining > 0) {
+        Wh_Log(L"[UNINIT] Worker drain timed out with %ld active worker(s)",
+               remaining);
     }
 }
