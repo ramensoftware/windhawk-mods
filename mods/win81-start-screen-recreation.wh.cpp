@@ -10,7 +10,7 @@
 // @description:es  Este mod recrea la pantalla de inicio de Windows 8.1 en Windows 10 y Windows 11
 // @description:fr  Ce mod recrée l'écran d'accueil de Windows 8.1 sur Windows 10 et Windows 11
 // @description:pt  Este mod recria a Tela Inicial do Windows 8.1 no Windows 10 e no Windows 11
-// @version         1.5.0
+// @version         1.6.0
 // @license         GPL-3.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
@@ -895,6 +895,7 @@ can wait for it. These are simulated features, not notifications read from other
 #include <algorithm>
 #include <cwctype>
 #include <stdlib.h>
+#include <limits.h>
 #include <wchar.h>
 #include <string.h>
 #include <math.h>
@@ -2224,18 +2225,24 @@ static bool SeededWithV140() {
 // Writes a text file with a temporary name and then replaces the old one, so an update or a crash
 // while saving never leaves a half written layout behind.
 static bool WriteTextFileAtomic(const std::wstring& path, const std::wstring& text) {
-    int n = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), NULL, 0, NULL, NULL);
-    if (n <= 0) return false;
+    if (text.size() > (size_t)INT_MAX) return false;
+    const int n = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), NULL, 0, NULL, NULL);
+    if (n <= 0 || (unsigned long long)n > MAXDWORD) return false;
     std::string utf8((size_t)n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), &utf8[0], n, NULL, NULL);
+    if (WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), &utf8[0], n, NULL, NULL) != n)
+        return false;
     const std::wstring temp = path + L".tmp";
     HANDLE f = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f == INVALID_HANDLE_VALUE) return false;
     DWORD written = 0;
-    const BOOL ok = WriteFile(f, utf8.data(), (DWORD)utf8.size(), &written, NULL);
-    FlushFileBuffers(f);
-    CloseHandle(f);
-    if (!ok) { DeleteFileW(temp.c_str()); return false; }
+    const DWORD expected = (DWORD)utf8.size();
+    const BOOL writeOk = WriteFile(f, utf8.data(), expected, &written, NULL);
+    const BOOL flushOk = writeOk && written == expected && FlushFileBuffers(f);
+    const BOOL closeOk = CloseHandle(f);
+    if (!writeOk || written != expected || !flushOk || !closeOk) {
+        DeleteFileW(temp.c_str());
+        return false;
+    }
     if (!MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         DeleteFileW(temp.c_str());
         return false;
@@ -2244,21 +2251,41 @@ static bool WriteTextFileAtomic(const std::wstring& path, const std::wstring& te
 }
 // Reads a text file written by this mod (UTF-8, with or without a BOM).
 static bool ReadTextFileUtf8(const std::wstring& path, std::wstring& text) {
+    text.clear();
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
                            FILE_ATTRIBUTE_NORMAL, NULL);
     if (f == INVALID_HANDLE_VALUE) return false;
-    DWORD size = GetFileSize(f, NULL);
-    if (size == INVALID_FILE_SIZE || size == 0 || size > (4u << 20)) { CloseHandle(f); return false; }
+    LARGE_INTEGER fileSize = {};
+    if (!GetFileSizeEx(f, &fileSize) || fileSize.QuadPart <= 0 || fileSize.QuadPart > (4LL << 20)) {
+        CloseHandle(f);
+        return false;
+    }
+    const size_t size = (size_t)fileSize.QuadPart;
     std::string utf8(size, '\0');
-    DWORD got = 0;
-    const BOOL ok = ReadFile(f, &utf8[0], size, &got, NULL);
-    CloseHandle(f);
-    if (!ok || !got) return false;
-    size_t off = (got >= 3 && (BYTE)utf8[0] == 0xEF && (BYTE)utf8[1] == 0xBB && (BYTE)utf8[2] == 0xBF) ? 3 : 0;
-    int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data() + off, (int)(got - off), NULL, 0);
+    size_t total = 0;
+    bool readOk = true;
+    while (total < size) {
+        const DWORD request = (DWORD)std::min<size_t>(size - total, MAXDWORD);
+        DWORD got = 0;
+        if (!ReadFile(f, &utf8[total], request, &got, NULL) || got == 0) {
+            readOk = false;
+            break;
+        }
+        total += got;
+    }
+    const BOOL closeOk = CloseHandle(f);
+    if (!readOk || total != size || !closeOk) return false;
+    const size_t off = (size >= 3 && (BYTE)utf8[0] == 0xEF && (BYTE)utf8[1] == 0xBB && (BYTE)utf8[2] == 0xBF) ? 3 : 0;
+    const int byteCount = (int)(size - off);
+    const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data() + off,
+                                       byteCount, NULL, 0);
     if (n <= 0) return false;
     text.assign((size_t)n, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, utf8.data() + off, (int)(got - off), &text[0], n);
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data() + off,
+                            byteCount, &text[0], n) != n) {
+        text.clear();
+        return false;
+    }
     return true;
 }
 static void SaveGroupNames() {
