@@ -314,6 +314,13 @@ screen free for it.
   never changes the original.
 - The keyboard only goes to the island after you click a place to type in.
 
+## How it differs from other islands
+
+Other islands for Windhawk are mostly about media, hardware readings or replacing
+the taskbar. This one is about what you have to do: reminders, deadlines and
+meetings, files to and from your phone, and answering your coding agents. Use one
+island at a time, because they all sit in the same place.
+
 ## The Skerry app
 
 This is the sister of [Skerry](https://skerry-alpha.vercel.app), a free app. You
