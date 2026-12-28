@@ -15,19 +15,58 @@
 /*
 # Skerry Island
 
-A small island at the top of the screen. Closed, it shows the song that is
-playing, a running timer, or the time. Point at it and it opens.
+Your music, meetings, to-dos, files and timers, in one small island at the top of
+the screen. Point at it and it opens. Move away and it is small again.
 
-![The island opens in the Neon, Black and Pixel looks](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/opening.gif)
+![The island opens and shows its pages in different looks](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/tour.gif)
 
-It starts in the Neon look. The pictures below are in Black, with made-up names
-and messages.
+**Thirteen looks. No account, no ads, no telemetry.** What uses the internet is
+listed under "Good to know". The pictures show made-up names and messages.
 
-![The closed island: clock, music, timers, volume, a code to copy, and the search](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/closed.png)
+## What it can do
 
-## Pages
+| | |
+| :---: | :---: |
+| ![The music page in the Pixel look with a line of lyrics](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/music.png) | ![A meeting with a Join button, and a list of things to hand in](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/deadlines.png) |
+| **Music and lyrics**: The cover, the playback buttons, bars that move with the sound, and the line that is being sung. | **Meetings and deadlines**: Connect your calendar or your university's Moodle. It tells you in time, with a button to join. |
+| ![A to-do that is being typed, with the time the island understood](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/notes.png) | ![Four files on the shelf and a list of copied things](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/files.png) |
+| **To-dos that remind you**: Write "Dentist tomorrow at 4" and the island reminds you. A note beside it saves itself. | **Files and clipboard**: Drop files here and drag them out where you need them. Beside them is what you copied last. |
+| ![A code to scan with the phone](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/phone.png) | ![A command of Claude with the buttons Deny and Allow once](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/agents.png) |
+| **Files to and from your phone**: Scan the code with your phone. Nothing to install, no account and no cloud. | **Coding agents**: See what Claude Code and Codex are doing, and answer their permissions right here. |
+| ![Three notifications, one with a code to copy](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/notifications.png) | ![Search results for the letters ph](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/search.png) |
+| **Notifications**: What your apps told you, with a button that copies a one-time code. | **Quick search**: Ctrl+Alt+F finds apps, files, settings and what you copied. It does sums too. |
+| ![Eight switches and a row of shortcuts](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/controls.png) | ![Three timers: tea, laundry and reading](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/timers.png) |
+| **Quick controls**: Wi-Fi, Bluetooth, dark mode and more. Copy text or a colour from anywhere on the screen. | **Timers**: Six at once, with names. Also a focus timer, a stopwatch and an alarm. |
+| ![Volume of the PC and of three apps](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/sound.png) | ![Widgets for the weather, what comes next and the battery](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/weather.png) |
+| **Sound and brightness**: The volume of each app, the brightness, and which headphones or speakers to use. | **Widgets**: The weather, the PC, the battery, prayer times, a mirror and more, in your own order. |
+| ![A sentence translated from English to Arabic](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/translate.png) | ![A note rolling past as a teleprompter](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/teleprompter.png) |
+| **Translate**: Type or paste a text and pick one of 16 languages. | **Teleprompter**: Your note rolls past right under the camera, and can stay hidden when you share the screen. |
 
-![Files, notes, widgets, controls, notifications, translate, settings and the phone link](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/pages.png)
+## While it is closed
+
+It shows what matters now, and grows for a moment when something happens.
+
+![The closed island: the time, a song, a timer, a code to copy, a meeting, something to hand in, the volume, an agent and a long job](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/closed.png)
+
+## Thirteen looks
+
+Neon is the one it starts with. Pick another in the settings, and it changes at
+once.
+
+![All thirteen looks](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/looks.png)
+
+## Getting started
+
+1. Install the mod. The island is at the top of the screen.
+2. Point at it to open it. The row of icons at its top opens the pages.
+3. Click the gear at its top right for the look, the size, the tabs and everything
+   else.
+4. Turn on what is off at first, if you want it: lyrics, the weather and the
+   coding agents.
+
+![The settings, on the island itself](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/page/settings.png)
+
+## The pages, one by one
 
 - **Music**: the cover, the song's position, the playback buttons, and the date
   and time beside it.
@@ -118,8 +157,6 @@ Both are off until you turn them on in the settings.
 
 ## Claude Code and Codex
 
-![A permission and a question on the island, and the list of agents](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/agents.png)
-
 - Turn on "Claude Code and Codex" in the settings and open their page. It gives
   you a text to paste into a session of Claude Code or Codex. The agent then adds
   the island to its own settings file. The mod itself never changes that file.
@@ -164,9 +201,7 @@ changes, when you plug in the charger, when the battery is low, when Caps Lock o
 the keyboard's language changes, when the internet goes away, and when a
 Bluetooth device connects. Each kind can be turned off.
 
-## Looks
-
-![All thirteen looks](https://raw.githubusercontent.com/DRAGOX7/skerry/main/windhawk/images/looks.png)
+## The looks, one by one
 
 - **Black**: plain black, with the colours of the cover.
 - **Glass**: frosted glass over your desktop picture. Light runs over it when it
@@ -269,7 +304,8 @@ screen free for it.
 - Your note, to-dos, timers, shortcuts and the list of files are kept in the
   mod's own folder on this PC, apart for each Windows account, and are gone when
   you remove the mod. Other accounts can't open them, except administrators. They
-  aren't encrypted, so don't write passwords there. Files
+  aren't encrypted, so don't write passwords there. If several accounts used the
+  mod, the folders of the others may stay when you remove it. Files
   on the shelf stay where they are: the island only remembers their place.
 - What you copy is only kept in memory, up to 30 things, until the PC or the mod
   restarts. What a password manager marks as secret is left out. You can turn the
@@ -278,15 +314,7 @@ screen free for it.
   never changes the original.
 - The keyboard only goes to the island after you click a place to type in.
 
-## Other islands for Windhawk
-
-[Dynamic Island for Windows](https://windhawk.net/mods/dynamic-island-for-windows)
-is the one to take for torrents, hardware readings and song recognition.
-[Mac Island & Dock](https://windhawk.net/mods/mac-island-dock) also replaces the
-taskbar. This one is about things to do and to hand in: reminders, deadlines and
-meetings, files to and from a phone, and permissions and questions of coding
-agents that you answer on the island. Use one island at a time, because they all
-sit in the same place.
+## The Skerry app
 
 This is the sister of [Skerry](https://skerry-alpha.vercel.app), a free app. You
 don't need the app to use the mod. If you have it, use one of them at a time, because both sit in the same
