@@ -53,7 +53,8 @@ Backspace combinations that include Shift are left untouched.
   `Set-PSReadLineKeyHandler -Chord Ctrl+u -Function BackwardDeleteLine`.
   The Command Prompt (cmd.exe) supports neither.
   The mod can't tell the terminal itself from other text fields in the same
-  program, such as a settings search box, where these shortcuts may not work.
+  program, such as a settings search box. There, these shortcuts may do nothing
+  or trigger the program's own Ctrl+U and Ctrl+W shortcuts.
 - Some classic text fields don't support Ctrl+Backspace and insert a box
   character instead, so Alt+Backspace does the same there.
 - Alt+Backspace no longer triggers the legacy Undo shortcut.
@@ -89,7 +90,8 @@ Backspace combinations that include Shift are left untouched.
   $description: >-
     Executable names where Ctrl + Backspace sends Ctrl + U and Alt + Backspace
     sends Ctrl + W, the usual terminal shortcuts for deleting to the start of
-    the line and deleting the previous word.
+    the line and deleting the previous word. Only add dedicated terminal
+    programs, because Ctrl + W closes tabs in many other programs.
 - excludedPrograms:
   - ""
   $name: Excluded programs
@@ -372,6 +374,7 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
 
             bool remap = false;
             bool isTerminal = false;
+            bool needsProgram = false;
 
             // Leave Win combos, Ctrl+Alt (incl. AltGr) and Shift+Backspace combos
             // untouched.
@@ -384,9 +387,13 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
                     remap = ctrl ? g_settings.lineNavigation
                                  : g_settings.wordNavigation;
                 }
+                // The terminal list only matters for Backspace.
+                needsProgram =
+                    !g_settings.excludedPrograms.empty() ||
+                    (isBackspace && !g_settings.terminalPrograms.empty());
                 ReleaseSRWLockShared(&g_settingsLock);
 
-                if (remap) {
+                if (remap && needsProgram) {
                     std::wstring program = GetForegroundProgramName();
                     AcquireSRWLockShared(&g_settingsLock);
                     remap =
