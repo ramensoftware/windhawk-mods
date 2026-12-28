@@ -81,6 +81,18 @@ E706|切换深浅色模式|wh:toggle-theme
 
 快捷键修饰键支持 ctrl、alt、shift、win；按键支持 f1～f24、单个字符，以及 esc、enter、tab、space、backspace、delete、insert、home、end、pageup、pagedown、方向键、printscreen、capslock、numlock、scrolllock。加号写 plus，也支持 comma、minus、period、slash、backslash、semicolon、apostrophe、grave、bracketleft、bracketright。带 Shift 的标点会自动补上 Shift；也可以使用虚拟键码形式，例如 key:ctrl+alt+84。
 
+### 主题命令的系统影响
+
+`wh:` 主题命令只在用户点击对应菜单项时运行。它们会在当前用户的注册表项 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` 中写入 `SystemUsesLightTheme` 和/或 `AppsUseLightTheme`，随后广播 `WM_SETTINGCHANGE`（`ImmersiveColorSet`）。这是与 Windows 设置相同的持久用户偏好：模组被停用或卸载后，已经选择的主题会继续保持。默认配置包含五个 `wh:` 项目；不需要时可直接删除这些行。
+
+## 与相近模组的区别
+
+- **Taskbar System Utilities** 也提供任务栏系统工具和自定义条目。本模组专注于把整套右键菜单写成一目了然的缩进行，支持最多 8 层的任意嵌套子菜单、`key:` 快捷键、`wh:` 主题操作和菜单内配置诊断。
+- **Taskbar Restart Explorer** 专注于重启资源管理器。本模组把重启 Explorer 仅作为可删除的普通默认示例，同时提供子菜单、其他程序和主题命令。
+- **Theme Toggler Tray** 从系统托盘切换主题；本模组的主题命令是任务栏右键菜单中的可选动作。
+
+任务栏菜单注入思路参考了 Taskbar Restart Explorer 与 Taskbar System Utilities，感谢原作者公开实现。
+
 ## 配置检查
 
 每次打开任务栏右键菜单时都会重新读取列表，修改后下一次打开菜单立即生效，无需重启资源管理器。格式错误、未知图标、无效快捷键、未知主题、错误缩进、缺失的 >、空子菜单等问题，会在菜单中的对应位置显示为不可点击的「配置错误」提示；其他正确项目照常显示，原因同时写入模组日志。提示中的编号对应列表中的第几项。
@@ -114,6 +126,7 @@ E706|切换深浅色模式|wh:toggle-theme
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/base.h>
@@ -131,6 +144,7 @@ E706|切换深浅色模式|wh:toggle-theme
 namespace wf = winrt::Windows::Foundation;
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxc = winrt::Windows::UI::Xaml::Controls;
+namespace wuxcp = winrt::Windows::UI::Xaml::Controls::Primitives;
 namespace wuxi = winrt::Windows::UI::Xaml::Input;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
 #pragma endregion // 区域 1
@@ -153,6 +167,7 @@ static constexpr int kMaxMenuDepth = 8;
 
 thread_local int g_taskbarSettingsMenuDepth = 0;
 thread_local bool g_currentMenuInjected = false;
+std::atomic<bool> g_unloading = false;
 
 // 点击执行和异步派发由区域 3 实现，这里先声明区域 2 注册的事件处理函数。
 void RunCommandAsync(const std::wstring &command);
@@ -1107,6 +1122,46 @@ void InjectMenuEntries(void *vectorThis)
     Wh_Log(L"Injected %d menu items", static_cast<int>(entries.size()));
 }
 
+// Newer Windows 11 builds can fill the menu without calling the Append
+// wrapper. At that point the native items already exist, so insert the custom
+// entries at the top of the MenuFlyout's item vector immediately before show.
+void InjectMenuEntriesDirect(wuxc::MenuFlyout const &menu)
+{
+    auto items = menu.Items();
+    if (!items)
+    {
+        return;
+    }
+
+    for (auto const &menuItem : items)
+    {
+        if (HasNamePrefix(menuItem, kItemNamePrefix) ||
+            HasNamePrefix(menuItem, kWarningNamePrefix))
+        {
+            g_currentMenuInjected = true;
+            return;
+        }
+    }
+
+    std::vector<MenuEntry> entries = BuildMenuEntries();
+    g_currentMenuInjected = true;
+
+    if (entries.empty())
+    {
+        Wh_Log(L"No enabled menu items to inject");
+        return;
+    }
+
+    for (size_t i = 0; i < entries.size(); ++i)
+    {
+        items.InsertAt(static_cast<uint32_t>(i),
+                       MakeMenuEntryItem(entries[i], std::to_wstring(i)));
+    }
+
+    Wh_Log(L"Injected %d menu items before show",
+           static_cast<int>(entries.size()));
+}
+
 // ---------------------------------------------------------------------------
 // 2.6 任务栏菜单 Hook 回调与上下文状态
 // ---------------------------------------------------------------------------
@@ -1114,7 +1169,8 @@ void __cdecl MenuFlyoutItemBaseVector_Append_Hook(
     void *pThis,
     wuxc::MenuFlyoutItemBase const &item)
 {
-    if (g_taskbarSettingsMenuDepth > 0 && !g_currentMenuInjected)
+    if (g_taskbarSettingsMenuDepth > 0 && !g_currentMenuInjected &&
+        !g_unloading.load(std::memory_order_acquire))
     {
         try
         {
@@ -1131,7 +1187,60 @@ void __cdecl MenuFlyoutItemBaseVector_Append_Hook(
         }
     }
 
-    MenuFlyoutItemBaseVector_Append_Original(pThis, item);
+    if (MenuFlyoutItemBaseVector_Append_Original)
+    {
+        MenuFlyoutItemBaseVector_Append_Original(pThis, item);
+    }
+}
+
+using FlyoutBase_ShowAt_t =
+    void(__cdecl *)(void *pThis,
+                    wux::DependencyObject const &placementTarget,
+                    wuxcp::FlyoutShowOptions const &showOptions);
+
+FlyoutBase_ShowAt_t MenuFlyout_ShowAt_Original;
+FlyoutBase_ShowAt_t FlyoutBase_ShowAt_Original;
+
+void InjectBeforeMenuShow(void *pThis)
+{
+    if (g_taskbarSettingsMenuDepth <= 0 || g_currentMenuInjected ||
+        g_unloading.load(std::memory_order_acquire))
+    {
+        return;
+    }
+
+    try
+    {
+        auto const &flyout =
+            *reinterpret_cast<wuxcp::FlyoutBase const *>(pThis);
+        if (auto menu = flyout.try_as<wuxc::MenuFlyout>())
+        {
+            InjectMenuEntriesDirect(menu);
+        }
+    }
+    catch (...)
+    {
+        g_currentMenuInjected = false;
+        Wh_Log(L"Taskbar menu injection before show failed");
+    }
+}
+
+void __cdecl MenuFlyout_ShowAt_Hook(
+    void *pThis,
+    wux::DependencyObject const &placementTarget,
+    wuxcp::FlyoutShowOptions const &showOptions)
+{
+    InjectBeforeMenuShow(pThis);
+    MenuFlyout_ShowAt_Original(pThis, placementTarget, showOptions);
+}
+
+void __cdecl FlyoutBase_ShowAt_Hook(
+    void *pThis,
+    wux::DependencyObject const &placementTarget,
+    wuxcp::FlyoutShowOptions const &showOptions)
+{
+    InjectBeforeMenuShow(pThis);
+    FlyoutBase_ShowAt_Original(pThis, placementTarget, showOptions);
 }
 
 struct ScopedTaskbarSettingsMenuBuild
@@ -1176,6 +1285,25 @@ void __cdecl ContextMenus_ShowTaskbarSettingsContextMenu_Hook(
 
     ContextMenus_ShowTaskbarSettingsContextMenu_Original(
         target, taskbarSettings, args, options);
+}
+
+// Newer Windows 11 builds removed the TaskbarSettings parameter.
+using ContextMenus_ShowTaskbarSettingsContextMenuNoSettings_t =
+    void(__cdecl *)(wux::FrameworkElement const &target,
+                    wuxi::ContextRequestedEventArgs const &args,
+                    unsigned long long options);
+ContextMenus_ShowTaskbarSettingsContextMenuNoSettings_t
+    ContextMenus_ShowTaskbarSettingsContextMenuNoSettings_Original;
+
+void __cdecl ContextMenus_ShowTaskbarSettingsContextMenuNoSettings_Hook(
+    wux::FrameworkElement const &target,
+    wuxi::ContextRequestedEventArgs const &args,
+    unsigned long long options)
+{
+    ScopedTaskbarSettingsMenuBuild scopedBuild;
+
+    ContextMenus_ShowTaskbarSettingsContextMenuNoSettings_Original(
+        target, args, options);
 }
 #pragma endregion // 区域 2
 
@@ -1410,6 +1538,12 @@ struct AsyncCommandPayload
     std::wstring command;
 };
 
+// Cleanup group lets Wh_ModUninit wait for submitted callbacks before
+// Windhawk unmaps the DLL. The SRW lock closes the submit/drain race.
+SRWLOCK g_threadpoolLock = SRWLOCK_INIT;
+TP_CALLBACK_ENVIRON g_threadpoolEnvironment = {};
+PTP_CLEANUP_GROUP g_threadpoolCleanupGroup = nullptr;
+
 VOID CALLBACK AsyncCommandCallback(PTP_CALLBACK_INSTANCE, PVOID param)
 {
     auto payload = static_cast<AsyncCommandPayload *>(param);
@@ -1423,10 +1557,26 @@ void RunCommandAsync(const std::wstring &command)
 {
     auto payload = new AsyncCommandPayload{command};
 
-    if (!TrySubmitThreadpoolCallback(AsyncCommandCallback, payload, nullptr))
+    bool submitted = false;
+    bool unloading = false;
+
+    AcquireSRWLockShared(&g_threadpoolLock);
+    unloading = g_unloading.load(std::memory_order_acquire);
+    if (!unloading && g_threadpoolCleanupGroup)
+    {
+        submitted = TrySubmitThreadpoolCallback(
+                        AsyncCommandCallback, payload,
+                        &g_threadpoolEnvironment) != FALSE;
+    }
+    ReleaseSRWLockShared(&g_threadpoolLock);
+
+    if (!submitted)
     {
         delete payload;
-        ExecuteEntryCommand(command);
+        if (!unloading)
+        {
+            ExecuteEntryCommand(command);
+        }
     }
 }
 
@@ -1724,6 +1874,15 @@ bool HookTaskbarViewDllSymbols(HMODULE module)
             },
             &ContextMenus_ShowTaskbarSettingsContextMenu_Original,
             ContextMenus_ShowTaskbarSettingsContextMenu_Hook,
+            true,  // optional: only one of the two overloads exists
+        },
+        {
+            {
+                LR"(void __cdecl winrt::Taskbar::implementation::ContextMenus::ShowTaskbarSettingsContextMenu(struct winrt::Windows::UI::Xaml::FrameworkElement const &,struct winrt::Windows::UI::Xaml::Input::ContextRequestedEventArgs const &,unsigned __int64))",
+            },
+            &ContextMenus_ShowTaskbarSettingsContextMenuNoSettings_Original,
+            ContextMenus_ShowTaskbarSettingsContextMenuNoSettings_Hook,
+            true,  // optional: newer Windows 11 builds only
         },
         {
             {
@@ -1731,6 +1890,23 @@ bool HookTaskbarViewDllSymbols(HMODULE module)
             },
             &MenuFlyoutItemBaseVector_Append_Original,
             MenuFlyoutItemBaseVector_Append_Hook,
+            true,  // optional: may be unused on newer builds
+        },
+        {
+            {
+                LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_Controls_Primitives_IFlyoutBase5<struct winrt::Windows::UI::Xaml::Controls::MenuFlyout>::ShowAt(struct winrt::Windows::UI::Xaml::DependencyObject const &,struct winrt::Windows::UI::Xaml::Controls::Primitives::FlyoutShowOptions const &)const )",
+            },
+            &MenuFlyout_ShowAt_Original,
+            MenuFlyout_ShowAt_Hook,
+            true,  // optional: newer Windows 11 builds only
+        },
+        {
+            {
+                LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_Controls_Primitives_IFlyoutBase5<struct winrt::Windows::UI::Xaml::Controls::Primitives::FlyoutBase>::ShowAt(struct winrt::Windows::UI::Xaml::DependencyObject const &,struct winrt::Windows::UI::Xaml::Controls::Primitives::FlyoutShowOptions const &)const )",
+            },
+            &FlyoutBase_ShowAt_Original,
+            FlyoutBase_ShowAt_Hook,
+            true,  // optional: newer Windows 11 builds only
         },
     };
 
@@ -1740,8 +1916,21 @@ bool HookTaskbarViewDllSymbols(HMODULE module)
         return false;
     }
 
-    Wh_Log(L"Hook installed: ContextMenus::ShowTaskbarSettingsContextMenu");
-    Wh_Log(L"Hook installed: IVector<MenuFlyoutItemBase>::Append");
+    if (!ContextMenus_ShowTaskbarSettingsContextMenu_Original &&
+        !ContextMenus_ShowTaskbarSettingsContextMenuNoSettings_Original)
+    {
+        Wh_Log(L"No supported taskbar context menu entry point found");
+        return false;
+    }
+
+    if (!MenuFlyoutItemBaseVector_Append_Original &&
+        !MenuFlyout_ShowAt_Original && !FlyoutBase_ShowAt_Original)
+    {
+        Wh_Log(L"No supported taskbar menu injection point found");
+        return false;
+    }
+
+    Wh_Log(L"Hook installed: taskbar context menu");
 
     return true;
 }
@@ -1807,6 +1996,22 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 BOOL Wh_ModInit()
 {
     Wh_Log(L"Init");
+
+    g_unloading.store(false, std::memory_order_release);
+    InitializeThreadpoolEnvironment(&g_threadpoolEnvironment);
+    PTP_CLEANUP_GROUP cleanupGroup = CreateThreadpoolCleanupGroup();
+    if (cleanupGroup)
+    {
+        SetThreadpoolCallbackCleanupGroup(&g_threadpoolEnvironment,
+                                          cleanupGroup, nullptr);
+        AcquireSRWLockExclusive(&g_threadpoolLock);
+        g_threadpoolCleanupGroup = cleanupGroup;
+        ReleaseSRWLockExclusive(&g_threadpoolLock);
+    }
+    else
+    {
+        Wh_Log(L"CreateThreadpoolCleanupGroup failed: %lu", GetLastError());
+    }
 
     DWORD build = GetWindowsBuild();
     if (build && build < 22000)
@@ -1885,8 +2090,29 @@ void Wh_ModSettingsChanged()
     Wh_Log(L"Settings changed; menu items are rebuilt on next menu open");
 }
 
+void Wh_ModBeforeUninit()
+{
+    g_unloading.store(true, std::memory_order_release);
+}
+
 void Wh_ModUninit()
 {
     Wh_Log(L"Uninit");
+
+    g_unloading.store(true, std::memory_order_release);
+
+    PTP_CLEANUP_GROUP cleanupGroup = nullptr;
+    AcquireSRWLockExclusive(&g_threadpoolLock);
+    cleanupGroup = g_threadpoolCleanupGroup;
+    g_threadpoolCleanupGroup = nullptr;
+    ReleaseSRWLockExclusive(&g_threadpoolLock);
+
+    if (cleanupGroup)
+    {
+        CloseThreadpoolCleanupGroupMembers(cleanupGroup, FALSE, nullptr);
+        CloseThreadpoolCleanupGroup(cleanupGroup);
+        DestroyThreadpoolEnvironment(&g_threadpoolEnvironment);
+        Wh_Log(L"Thread pool callbacks drained");
+    }
 }
 #pragma endregion // 区域 5
