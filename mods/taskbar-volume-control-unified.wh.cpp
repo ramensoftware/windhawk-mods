@@ -59,6 +59,17 @@ Windows 11 taskbar, avoiding conflicts between separate scroll volume mods.
   custom regions, scroll-anywhere modifier keys, full-screen scrolling, and
   optional old-taskbar support.
 
+## Differences from the standalone mods
+
+Running [Taskbar Volume Control](https://windhawk.net/mods/taskbar-volume-control)
+and [Taskbar Volume Control Per-App](https://windhawk.net/mods/taskbar-volume-control-per-app)
+together requires limiting system volume scrolling to the notification area or
+holding a modifier key to avoid conflicts. This unified mod uses Windows 11 XAML
+hit-testing so plain scrolling controls an app's volume over its taskbar button
+and controls system volume everywhere else on the taskbar. It also adds
+configurable app-mute shortcuts, an `AutomationId` / `TaskbarAppResolver`
+fallback for app lookup, and an option to hide the `No audio session` tooltip.
+
 ## Compatibility
 
 Disable the standalone **Taskbar Volume Control** and **Taskbar Volume Control
@@ -359,9 +370,9 @@ struct TaskbarFrameEntry {
     winrt::weak_ref<FrameworkElement> frame;
     HWND hBridgeWnd = nullptr;
 };
-// Released on the taskbar UI thread in Wh_ModUninit.
-[[clang::no_destroy]] std::unordered_map<HWND, TaskbarFrameEntry> g_taskbarFrames;
-[[clang::no_destroy]] std::unordered_map<void*, HWND> g_knownFramePtrs;
+// Cleared on the taskbar UI thread in Wh_ModUninit.
+std::unordered_map<HWND, TaskbarFrameEntry> g_taskbarFrames;
+std::unordered_map<void*, HWND> g_knownFramePtrs;
 
 // Synchronous fallback flags when InputSite receives WM_POINTERWHEEL before
 // any TaskbarFrame pointer event has registered the frame.
@@ -1595,10 +1606,9 @@ struct AppIdPidCacheEntry {
 };
 constexpr ULONGLONG kAppIdCacheTTL = 1000;
 
-// Released/cleared on the taskbar UI thread in Wh_ModUninit.
+// Released on the taskbar UI thread in Wh_ModUninit.
 [[clang::no_destroy]] winrt::com_ptr<TaskbarAppResolver> g_taskbarAppResolver;
-[[clang::no_destroy]] std::unordered_map<std::wstring, AppIdPidCacheEntry>
-    g_appIdPidCache;
+std::unordered_map<std::wstring, AppIdPidCacheEntry> g_appIdPidCache;
 
 DWORD ProcessIdFromTaskbarAutomationId(std::wstring_view id) {
     if (HWND window = WindowFromTaskbarAutomationId(id)) {
