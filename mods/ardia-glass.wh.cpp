@@ -2,12 +2,12 @@
 // @id              ardia-glass
 // @name            Ardia Glass
 // @description     Frosted, clear or liquid glass for the Ardia browser's sidebar and window border, with a smooth (band-free) gradient. Web pages stay opaque.
-// @version         0.4
+// @version         0.5
 // @author          s-rosen
 // @github          https://github.com/s-rosen
 // @include         Ardia.exe
 // @architecture    amd64
-// @compilerOptions -ld3d11 -ldxgi -ldxguid -ldwmapi -lcomctl32 -lole32 -loleaut32 -lruntimeobject
+// @compilerOptions -ld3d11 -ldxguid -ldwmapi -lcomctl32 -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -17,6 +17,18 @@
 Ardia on Windows always paints an opaque background behind its sidebar. This
 mod makes that one background layer translucent and puts glass behind it. Text,
 icons and web pages are not changed.
+
+Liquid glass, with another window sliding behind the sidebar:
+
+![Liquid glass bending colored rings behind the sidebar](https://raw.githubusercontent.com/s-rosen/windhawk-mods/ardia-glass-images/ardia-glass-liquid-windows.jpg)
+
+Liquid glass over the wallpaper:
+
+![Liquid glass over a wallpaper with a lantern](https://raw.githubusercontent.com/s-rosen/windhawk-mods/ardia-glass-images/ardia-glass-liquid-wallpaper.jpg)
+
+Acrylic, in light mode:
+
+![Acrylic sidebar and border over a snowy wallpaper](https://raw.githubusercontent.com/s-rosen/windhawk-mods/ardia-glass-images/ardia-glass-acrylic.jpg)
 
 * **Acrylic**: Windows' own blur.
 * **Clear glass**: no blur.
@@ -30,16 +42,20 @@ icons and web pages are not changed.
 It also redraws the background gradient smoothly, so it has no visible bands.
 
 * Works on the Direct3D calls Ardia makes. It contains no addresses inside
-  Ardia's own files. If an update changes how Ardia draws, the mod should leave
-  the window opaque.
+  Ardia's own files. It recognizes the background by how Ardia draws it, so an
+  Ardia update can break it. If the glass or the images in Ardia's sidebar look
+  wrong after an update, disable the mod.
+* Acrylic needs Windows 11 22H2 or later, and liquid glass needs a version of
+  Windows that can capture windows without a border. Otherwise the window stays
+  opaque.
 * To switch it off, disable the mod in Windhawk. No restart is needed.
 * Changes show the next time Ardia redraws: move the mouse over the sidebar.
 
 ## Tested with
 
 Ardia 0.2.53 on Windows 11 (64-bit), on one PC with an NVIDIA graphics card.
-Not tested: Windows 10, other graphics cards, laptops on battery, switching HDR
-on or off, and game streaming that changes the display.
+Not tested: Windows 10, other graphics cards, several monitors, laptops on
+battery, switching HDR on or off, and game streaming that changes the display.
 
 This is an unofficial mod, not made by or affiliated with Ardia.
 */
@@ -82,6 +98,7 @@ This is an unofficial mod, not made by or affiliated with Ardia.
 #include <winrt/Windows.Graphics.DirectX.h>
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 #include <windows.graphics.capture.interop.h>
+#include <windhawk_utils.h>
 
 // ---- Settings -------------------------------------------------------------
 
@@ -91,6 +108,8 @@ static std::atomic<bool> g_behind{false};  // liquid glass also shows the window
 static std::atomic<float> g_tint{0.3f};
 static std::atomic<bool> g_keepActive{true}, g_smooth{true};
 static std::atomic<bool> g_unloading{false};
+static std::atomic<bool> g_liquidFailed{false};  // liquid glass cannot start on this PC
+static bool StaysOpaque() { return g_look == kOpaque || (g_look == kLiquid && g_liquidFailed); }
 static std::atomic<int> g_inside{0};   // calls from Ardia now running in this file
 static std::atomic<int> g_adopted{0};  // windows whose messages pass through WindowProc
 struct Inside {
@@ -99,13 +118,12 @@ struct Inside {
 };
 
 static void LoadSettings() {
-    PCWSTR s = Wh_GetStringSetting(L"look");
+    auto s = WindhawkUtils::StringSetting::make(L"look");
     g_behind = !wcscmp(s, L"liquidall");
     g_look = !wcscmp(s, L"clear") ? kClear
              : !wcscmp(s, L"opaque") ? kOpaque
              : g_behind || !wcscmp(s, L"liquid") ? kLiquid
                                                  : kAcrylic;
-    Wh_FreeStringSetting(s);
     int t = Wh_GetIntSetting(L"tint");
     g_tint = (t < 0 ? 0 : t > 100 ? 100 : t) / 100.0f;
     g_keepActive = Wh_GetIntSetting(L"keepActive") != 0;
@@ -174,13 +192,11 @@ float4 main(In i) : SV_Target {
   return float4(c.rgb, c.a * tint);
 })";
 
+static HMODULE g_compiler;  // d3dcompiler_47.dll
 static ID3DBlob *g_shader, *g_filter;  // compiled once, before any hook is placed
 
 static HRESULT CompileShader(const char* source, size_t size, const char* entry, const char* target, ID3DBlob** out) {
-    static const auto compile = [] {
-        HMODULE lib = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        return lib ? (pD3DCompile)GetProcAddress(lib, "D3DCompile") : nullptr;
-    }();
+    auto compile = g_compiler ? (pD3DCompile)GetProcAddress(g_compiler, "D3DCompile") : nullptr;
     if (!compile) return E_NOTIMPL;
     ID3DBlob* err = nullptr;
     HRESULT hr = compile(source, size, nullptr, nullptr, nullptr, entry, target, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, out, &err);
@@ -189,20 +205,48 @@ static HRESULT CompileShader(const char* source, size_t size, const char* entry,
     return hr;
 }
 
-// ---- Virtual table patching ---------------------------------------------------
+// ---- Hooking ------------------------------------------------------------------
 
 // Vtable slots, fixed by the public COM interfaces.
 enum { kPresent = 8, kResizeBuffers = 13, kCreateForComposition = 24 };
 enum { kMap = 14, kUnmap = 15, kDrawInstanced = 21, kClearRenderTargetView = 50 };
 
-static void* Swap(void** slot, void* fn) {
-    void* old = *slot;
-    if (old == fn) return nullptr;
-    DWORD prot;
-    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &prot)) return nullptr;
-    InterlockedExchangePointer(slot, fn);
-    VirtualProtect(slot, sizeof(void*), prot, &prot);
-    return old;
+// Direct3D has several implementations of one method and switches between them by
+// rewriting the object's table. Each implementation gets its own copy of the hook,
+// so every call reaches the original it was meant for, whichever object made it.
+constexpr int kVariants = 8;
+template <class T> struct Method {
+    PCWSTR name;
+    T hooks[kVariants];
+    std::atomic<void*> target[kVariants];
+    T original[kVariants];
+    std::atomic<bool> full;
+    void Forget() {
+        for (auto& t : target) t = nullptr;
+        full = false;
+    }
+    bool Knows(void* fn) const {
+        for (auto& t : target)
+            if (t == fn) return true;
+        return full;
+    }
+};
+#define EACH_VARIANT(hook) {hook<0>, hook<1>, hook<2>, hook<3>, hook<4>, hook<5>, hook<6>, hook<7>}
+static SRWLOCK g_hookLock = SRWLOCK_INIT;
+
+// Hold g_hookLock. Returns true if Wh_ApplyHookOperations is needed.
+template <class T> static bool HookVariant(Method<T>& m, void* fn) {
+    if (g_unloading || m.Knows(fn)) return false;
+    for (int i = 0; i < kVariants; i++) {
+        if (m.target[i]) continue;
+        bool ok = WindhawkUtils::SetFunctionHook((T)fn, m.hooks[i], &m.original[i]);
+        m.target[i] = fn;  // also after a failure, so it is not tried on every call
+        Wh_Log(L"%s, implementation %d: %s", m.name, i + 1, ok ? L"hooked" : L"failed");
+        return ok;
+    }
+    m.full = true;
+    Wh_Log(L"too many implementations of %s", m.name);
+    return false;
 }
 
 using Clear_t = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11RenderTargetView*, const FLOAT*);
@@ -211,13 +255,10 @@ using Map_t = HRESULT(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11Resource*,
 using Unmap_t = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11Resource*, UINT);
 
 // One entry per Direct3D device Ardia draws with (normally one; a second one
-// appears after a graphics driver reset).
+// appears after a graphics driver reset). The hooks also see other devices in this
+// process, such as the liquid glass one, and pass their calls on unchanged.
 struct Context {
     ID3D11DeviceContext* ctx;  // kept alive by the resources below, which hold its device
-    Clear_t clear;
-    Draw_t draw;
-    Map_t map;
-    Unmap_t unmap;
     ID3D11PixelShader* ps;
     ID3D11Buffer* params;
     ID3D11ComputeShader* cs;
@@ -226,23 +267,33 @@ struct Context {
     float sent[4];
     float width, height;
     bool armed;          // frame cleared, background not drawn yet
-    bool off;            // Ardia draws in a way this mod does not know
+    bool off;            // Ardia draws in a way this mod does not know; ends when it recognizes a background again
     unsigned frames, seen, matched, missed, missedInRow, logged;
 };
 static Context g_contexts[8];
 
+static std::atomic<DWORD> g_liquidThreadId;
+
 static Context* Find(ID3D11DeviceContext* c) {
+    if (c && GetCurrentThreadId() == g_liquidThreadId) return nullptr;
     for (auto& k : g_contexts)
         if (k.ctx == c) return &k;
     return nullptr;
 }
 
-static void STDMETHODCALLTYPE ClearHook(ID3D11DeviceContext* c, ID3D11RenderTargetView* v, const FLOAT* color) {
-    Inside in;
+static void CountMiss(Context* k) {
+    if (++k->missed <= 3) Wh_Log(L"a frame without a known background");
+    if (++k->missedInRow == 60) {
+        k->off = true;
+        Wh_Log(L"no known background in 60 frames; leaving Ardia's own until there is one");
+    }
+}
+
+static void OnClear(ID3D11DeviceContext* c, ID3D11RenderTargetView* v, const FLOAT* color, Clear_t clear) {
     Context* k = Find(c);
-    if (!k || !k->clear) return;
+    if (!k) return clear(c, v, color);
     // Ardia clears an opaque window to exactly white before drawing it.
-    if (!g_unloading && !k->off && v && color[0] == 1 && color[1] == 1 && color[2] == 1 && color[3] == 1) {
+    if (!g_unloading && v && color[0] == 1 && color[1] == 1 && color[2] == 1 && color[3] == 1) {
         ID3D11Resource* r = nullptr;
         ID3D11Texture2D* t = nullptr;
         D3D11_TEXTURE2D_DESC d{};
@@ -255,16 +306,17 @@ static void STDMETHODCALLTYPE ClearHook(ID3D11DeviceContext* c, ID3D11RenderTarg
         if (d.Width > 200 && d.Height > 100) {
             k->width = (float)d.Width;
             k->height = (float)d.Height;
+            if (k->armed) CountMiss(k);  // the last frame had no blended draw at all
             k->armed = true;
             ++k->frames;
-            if (g_look != kOpaque) {
+            if (!k->off && !StaysOpaque()) {
                 const FLOAT none[4]{};
-                k->clear(c, v, none);
+                clear(c, v, none);
                 return;
             }
         }
     }
-    k->clear(c, v, color);
+    clear(c, v, color);
 }
 
 static bool IsBackgroundDraw(ID3D11DeviceContext* c) {
@@ -289,11 +341,9 @@ static bool IsBackgroundDraw(ID3D11DeviceContext* c) {
     return ok;
 }
 
-static void STDMETHODCALLTYPE DrawHook(ID3D11DeviceContext* c, UINT vertices, UINT instances, UINT v0, UINT i0) {
-    Inside in;
+static void OnDraw(ID3D11DeviceContext* c, UINT vertices, UINT instances, UINT v0, UINT i0, Draw_t draw) {
     Context* k = Find(c);
-    if (!k || !k->draw) return;
-    if (!k->armed || g_unloading) return k->draw(c, vertices, instances, v0, i0);
+    if (!k || !k->armed || g_unloading) return draw(c, vertices, instances, v0, i0);
 
     // Ardia first draws opaque rectangles without blending. Skip those.
     ID3D11BlendState* bs = nullptr;
@@ -305,22 +355,21 @@ static void STDMETHODCALLTYPE DrawHook(ID3D11DeviceContext* c, UINT vertices, UI
         bs->GetDesc(&bd);
         bs->Release();
     }
-    if (!bd.RenderTarget[0].BlendEnable) return k->draw(c, vertices, instances, v0, i0);
+    if (!bd.RenderTarget[0].BlendEnable) return draw(c, vertices, instances, v0, i0);
 
     k->armed = false;
     if (!IsBackgroundDraw(c)) {
-        ++k->missed;
-        if (k->missed <= 3) Wh_Log(L"first blended draw is not the background");
-        if (++k->missedInRow == 60) {
-            k->off = true;
-            Wh_Log(L"Ardia's drawing changed; leaving this window alone");
-        }
-        return k->draw(c, vertices, instances, v0, i0);
+        CountMiss(k);
+        return draw(c, vertices, instances, v0, i0);
     }
     k->missedInRow = 0;
     ++k->matched;
+    if (k->off) {  // this frame was cleared to opaque, so the glass starts with the next one
+        k->off = false;
+        return draw(c, vertices, instances, v0, i0);
+    }
 
-    float want[4] = {k->width, k->height, g_look == kOpaque ? 1.0f : g_tint.load(), g_smooth ? 1.0f : 0.0f};
+    float want[4] = {k->width, k->height, StaysOpaque() ? 1.0f : g_tint.load(), g_smooth ? 1.0f : 0.0f};
     if (memcmp(want, k->sent, sizeof want)) {
         memcpy(k->sent, want, sizeof want);
         c->UpdateSubresource(k->params, 0, nullptr, want, 0, 0);
@@ -352,7 +401,7 @@ static void STDMETHODCALLTYPE DrawHook(ID3D11DeviceContext* c, UINT vertices, UI
     c->PSGetConstantBuffers(7, 1, &oldParams);
     c->PSSetShader(k->ps, nullptr, 0);
     c->PSSetConstantBuffers(7, 1, &k->params);
-    k->draw(c, vertices, instances, v0, i0);
+    draw(c, vertices, instances, v0, i0);
     c->PSSetShader(old, nullptr, 0);
     c->PSSetConstantBuffers(7, 1, &oldParams);
     c->PSSetShaderResources(7, 1, none);
@@ -360,49 +409,58 @@ static void STDMETHODCALLTYPE DrawHook(ID3D11DeviceContext* c, UINT vertices, UI
     if (oldParams) oldParams->Release();
 }
 
-static HRESULT STDMETHODCALLTYPE MapHook(ID3D11DeviceContext*, ID3D11Resource*, UINT, D3D11_MAP, UINT, D3D11_MAPPED_SUBRESOURCE*);
-static void STDMETHODCALLTYPE UnmapHook(ID3D11DeviceContext*, ID3D11Resource*, UINT);
+static bool HookContext(Context* k);
+extern Method<Clear_t> g_clear;
+extern Method<Draw_t> g_draw;
+extern Method<Map_t> g_map;
+extern Method<Unmap_t> g_unmap;
 
-// Direct3D rewrites its own table now and then: when a swap chain is created or
-// resized, and on the first call after Ardia was idle. So this runs again after
-// each such call, before each window message, and after each Map and Unmap
-// (Ardia updates a buffer that way right before it clears the window).
-// Returns true if the table had been rewritten since the last call.
-static bool Patch(Context* k) {
-    if (g_unloading) return false;
-    bool changed = false;
-    void** t = *(void***)k->ctx;
-    if (void* o = Swap(&t[kClearRenderTargetView], (void*)ClearHook)) k->clear = (Clear_t)o, changed = true;
-    if (void* o = Swap(&t[kDrawInstanced], (void*)DrawHook)) k->draw = (Draw_t)o, changed = true;
-    if (void* o = Swap(&t[kMap], (void*)MapHook)) k->map = (Map_t)o;
-    if (void* o = Swap(&t[kUnmap], (void*)UnmapHook)) k->unmap = (Unmap_t)o;
-    return changed;
+template <int N> static void STDMETHODCALLTYPE ClearHook(ID3D11DeviceContext* c, ID3D11RenderTargetView* v, const FLOAT* color) {
+    Inside in;
+    OnClear(c, v, color, g_clear.original[N]);
 }
 
-static HRESULT STDMETHODCALLTYPE MapHook(ID3D11DeviceContext* c, ID3D11Resource* r, UINT sub, D3D11_MAP type, UINT flags, D3D11_MAPPED_SUBRESOURCE* out) {
+template <int N> static void STDMETHODCALLTYPE DrawHook(ID3D11DeviceContext* c, UINT vertices, UINT instances, UINT v0, UINT i0) {
     Inside in;
-    Context* k = Find(c);
-    if (!k || !k->map) return E_FAIL;
-    HRESULT hr = k->map(c, r, sub, type, flags, out);
-    Patch(k);
+    OnDraw(c, vertices, instances, v0, i0, g_draw.original[N]);
+}
+
+template <int N> static HRESULT STDMETHODCALLTYPE MapHook(ID3D11DeviceContext* c, ID3D11Resource* r, UINT sub, D3D11_MAP type, UINT flags, D3D11_MAPPED_SUBRESOURCE* out) {
+    Inside in;
+    HRESULT hr = g_map.original[N](c, r, sub, type, flags, out);
+    if (Context* k = Find(c)) HookContext(k);
     return hr;
 }
 
-static void STDMETHODCALLTYPE UnmapHook(ID3D11DeviceContext* c, ID3D11Resource* r, UINT sub) {
+template <int N> static void STDMETHODCALLTYPE UnmapHook(ID3D11DeviceContext* c, ID3D11Resource* r, UINT sub) {
     Inside in;
-    Context* k = Find(c);
-    if (!k || !k->unmap) return;
-    k->unmap(c, r, sub);
-    Patch(k);
+    g_unmap.original[N](c, r, sub);
+    if (Context* k = Find(c)) HookContext(k);
 }
 
-// Puts Direct3D's own functions back.
-static void Unhook(Context* k) {
+Method<Clear_t> g_clear{L"ClearRenderTargetView", EACH_VARIANT(ClearHook)};
+Method<Draw_t> g_draw{L"DrawInstanced", EACH_VARIANT(DrawHook)};
+Method<Map_t> g_map{L"Map", EACH_VARIANT(MapHook)};
+Method<Unmap_t> g_unmap{L"Unmap", EACH_VARIANT(UnmapHook)};
+
+// Direct3D switches implementations when a swap chain is created or resized, and on
+// the first call after Ardia was idle. So this looks for new ones after each such
+// call, before each window message, and after each Map and Unmap (Ardia updates a
+// buffer that way right before it clears the window). Once all are known it only
+// compares four pointers. Returns true if a clear or draw was not hooked until now.
+static bool HookContext(Context* k) {
     void** t = *(void***)k->ctx;
-    if (t[kClearRenderTargetView] == (void*)ClearHook) Swap(&t[kClearRenderTargetView], (void*)k->clear);
-    if (t[kDrawInstanced] == (void*)DrawHook) Swap(&t[kDrawInstanced], (void*)k->draw);
-    if (t[kMap] == (void*)MapHook) Swap(&t[kMap], (void*)k->map);
-    if (t[kUnmap] == (void*)UnmapHook) Swap(&t[kUnmap], (void*)k->unmap);
+    void *clear = t[kClearRenderTargetView], *draw = t[kDrawInstanced], *map = t[kMap], *unmap = t[kUnmap];
+    if (g_unloading || (g_clear.Knows(clear) && g_draw.Knows(draw) && g_map.Knows(map) && g_unmap.Knows(unmap))) return false;
+    AcquireSRWLockExclusive(&g_hookLock);
+    bool changed = HookVariant(g_clear, clear);
+    changed |= HookVariant(g_draw, draw);
+    bool apply = changed;
+    apply |= HookVariant(g_map, map);
+    apply |= HookVariant(g_unmap, unmap);
+    if (apply) Wh_ApplyHookOperations();
+    ReleaseSRWLockExclusive(&g_hookLock);
+    return changed;
 }
 
 static void Drop(Context* k) {
@@ -422,9 +480,7 @@ static void DropLostContexts() {
         k.ctx->GetDevice(&dev);
         bool lost = dev->GetDeviceRemovedReason() != S_OK;
         dev->Release();
-        if (!lost) continue;
-        Unhook(&k);
-        Drop(&k);
+        if (lost) Drop(&k);
     }
 }
 
@@ -459,10 +515,10 @@ static Context* Attach(IUnknown* source) {
     }
     c->Release();
     dev->Release();
-    // A rewrite after the background was drawn is harmless. Without a clear since
+    // A switch after the background was drawn is harmless. Without a clear since
     // the last call here, the frame may have been drawn past the hooks.
     if (k) {
-        if (Patch(k) && k->frames && k->frames == k->seen) Wh_Log(L"a frame may have been drawn past the hooks");
+        if (HookContext(k) && k->frames && k->frames == k->seen) Wh_Log(L"a frame may have been drawn past the hooks");
         k->seen = k->frames;
     }
     return k;
@@ -485,8 +541,8 @@ static const DWORD kDarkFrameAttribute = 20;  // DWMWA_USE_IMMERSIVE_DARK_MODE
 struct Pane { HWND parent, child; };
 static Pane g_panes[kMaxPanes];
 static SRWLOCK g_paneLock = SRWLOCK_INIT;
+static std::atomic<bool> g_paneShown{false};  // since the last failure
 static HANDLE g_liquidThread, g_wake;
-static std::atomic<DWORD> g_liquidThreadId;
 static std::atomic<bool> g_liquidStop{false};
 
 // Windhawk's log is gone once the mod is unloaded, so stay quiet from then on.
@@ -576,6 +632,9 @@ float4 glass(float4 pos : SV_Position) : SV_Target {
   return float4(saturate(c + noise(p) / 255), 1);
 })";
 
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+static const HINSTANCE kInstance = (HINSTANCE)&__ImageBase;
+
 static LRESULT CALLBACK PaneProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_NCHITTEST) return HTTRANSPARENT;
     if (m == WM_ERASEBKGND) return 1;
@@ -597,7 +656,7 @@ static void SetPane(Pane* p, HWND parent, HWND child) {
 }
 
 static void UpdatePane(HWND parent, bool resize) {
-    bool want = g_look == kLiquid && !g_unloading;
+    bool want = g_look == kLiquid && !g_unloading && g_liquidThread;
     Pane* pane = FindPane(parent);
     if (!want && !pane) return;
     RECT r;
@@ -609,7 +668,7 @@ static void UpdatePane(HWND parent, bool resize) {
     } else if (!pane) {
         if (!(pane = FindPane(nullptr))) return;
         HWND child = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_NOPARENTNOTIFY, kPaneClass, L"",
-                                     WS_CHILD | WS_DISABLED, 0, 0, r.right, r.bottom, parent, nullptr, GetModuleHandleW(nullptr), nullptr);
+                                     WS_CHILD | WS_DISABLED, 0, 0, r.right, r.bottom, parent, nullptr, kInstance, nullptr);
         if (!child) return;
         SetPane(pane, parent, child);
     } else if (resize) {
@@ -658,25 +717,31 @@ struct LiquidShaders {
 };
 
 // Ends a capture on a thread of its own. If the captured window has just closed, as the
-// desktop does when Explorer restarts, Windows may never return from this, and the
-// glass must not wait for it. The thread keeps this file loaded until it is done.
+// desktop does when Explorer restarts, Windows can take very long to return from this,
+// and the glass must not stand still meanwhile. Wh_ModUninit waits for these threads.
 struct Ending {
     HWND hwnd;
     wgc::GraphicsCaptureSession session{nullptr};
     wgc::Direct3D11CaptureFramePool pool{nullptr};
-    HMODULE self = nullptr;
 };
+static std::vector<HANDLE> g_endings;  // used on the liquid thread, and after it has ended
 
 static DWORD WINAPI EndCapture(void* param) {
-    auto* e = (Ending*)param;
-    HMODULE self = e->self;
     HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    if (!IsWindow(e->hwnd)) Sleep(2000);  // makes the hang less likely
-    try { if (e->session) e->session.Close(); } catch (...) {}
-    try { if (e->pool) e->pool.Close(); } catch (...) {}
-    delete e;
+    {
+        std::unique_ptr<Ending> e((Ending*)param);
+        if (!IsWindow(e->hwnd)) Sleep(2000);  // makes the long wait less likely
+        try { if (e->session) e->session.Close(); } catch (...) {}
+        try { if (e->pool) e->pool.Close(); } catch (...) {}
+    }
     if (SUCCEEDED(com)) CoUninitialize();
-    FreeLibraryAndExitThread(self, 0);
+    return 0;
+}
+
+static void StartEnding(Ending* e) {
+    std::erase_if(g_endings, [](HANDLE t) { return WaitForSingleObject(t, 0) == WAIT_OBJECT_0 && CloseHandle(t); });
+    if (HANDLE t = CreateThread(nullptr, 0, EndCapture, e, 0, nullptr)) g_endings.push_back(t);
+    else delete e;  // releases the capture here instead
 }
 
 // One Direct3D device and everything drawn with it. Any exception means "start over
@@ -703,8 +768,7 @@ class LiquidRenderer {
             auto* e = new Ending{hwnd, std::move(session), std::move(pool)};
             session = nullptr;
             pool = nullptr;
-            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (PCWSTR)&EndCapture, &e->self);
-            if (HANDLE t = CreateThread(nullptr, 0, EndCapture, e, 0, nullptr)) CloseHandle(t);
+            StartEnding(e);
         }
         ~Layer() { Close(); }
     };
@@ -1091,6 +1155,7 @@ class LiquidRenderer {
         v = {};
         v.child = child;
         v.retryAt = now + kRetryPaneAfter;
+        context->OMSetRenderTargets(0, nullptr, nullptr);
         context->Flush();  // a window can have a new swap chain only once the old one is gone
         return true;
     }
@@ -1167,6 +1232,8 @@ class LiquidRenderer {
         if (v.shown) return;
         ShowWindowAsync(v.child, SW_SHOWNA);
         v.shown = true;
+        g_liquidFailed = false;
+        g_paneShown = true;
         LiquidLog(L"liquid: pane shown %ux%u", w, h);
     }
 
@@ -1181,6 +1248,7 @@ class LiquidRenderer {
             if (views[i].child != panes[i].child) {
                 views[i] = {};
                 views[i].child = panes[i].child;
+                context->OMSetRenderTargets(0, nullptr, nullptr);
             }
             if (parent && (IsIconic(parent) || !IsWindowVisible(parent))) parent = nullptr;
             any |= parent != nullptr;
@@ -1272,6 +1340,7 @@ static DWORD WINAPI LiquidThread(void*) {
     {
         LiquidShaders shaders;
         DWORD delay = 0;
+        int failures = 0;  // in a row, without a pane shown in between
         while (!g_liquidStop) {
             if (g_look != kLiquid) {
                 WaitForSingleObject(g_wake, INFINITE);
@@ -1284,38 +1353,60 @@ static DWORD WINAPI LiquidThread(void*) {
             } catch (...) {
                 LiquidLog(L"liquid: starting over after error %08x", (unsigned)winrt::to_hresult());
             }
-            // Try again soon at first, then every three seconds.
-            delay = GetTickCount64() - started > 10000 ? 500 : std::min<DWORD>(delay * 2 + 500, 3000);
-            for (DWORD t = 0; t < delay && !g_liquidStop; t += 100) Sleep(100);
+            // Without capture there is no glass, only a bare see-through window. Once the
+            // glass has worked, allow about a minute, for example for an Explorer restart.
+            if (g_paneShown.exchange(false)) failures = -20;
+            if (++failures == 4) {
+                Wh_Log(L"liquid glass does not start; staying opaque");
+                g_liquidFailed = true;
+            }
+            // Try again soon at first, then every three seconds, then once a minute. A
+            // changed look or the end of the mod cuts the wait short, a moved window does not.
+            delay = g_liquidFailed ? 60000 : GetTickCount64() - started > 10000 ? 500 : std::min<DWORD>(delay * 2 + 500, 3000);
+            for (ULONGLONG end = GetTickCount64() + delay, t; !g_liquidStop && g_look == kLiquid && (t = GetTickCount64()) < end;)
+                WaitForSingleObject(g_wake, (DWORD)(end - t));
         }
     }
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
 }
 
+static bool g_paneClass;
+
 static void StartLiquid() {
     WNDCLASSW wc{};
     wc.lpfnWndProc = PaneProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = kInstance;
     wc.lpszClassName = kPaneClass;
-    RegisterClassW(&wc);
+    g_paneClass = RegisterClassW(&wc) != 0;
     g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (g_wake) g_liquidThread = CreateThread(nullptr, 0, LiquidThread, nullptr, 0, nullptr);
+    if (g_paneClass && g_wake) g_liquidThread = CreateThread(nullptr, 0, LiquidThread, nullptr, 0, nullptr);
+    if (!g_liquidThread) {
+        Wh_Log(L"liquid glass is not available");
+        g_liquidFailed = true;
+    }
 }
 
-// Returns false if the thread is still running.
-static bool StopLiquid() {
+// Waits for the thread and for every capture it was ending. Neither ever waits for the
+// thread this runs on.
+static void StopLiquid() {
     g_liquidStop = true;
-    SetEvent(g_wake);
-    if (!g_liquidThread) return true;
-    bool ended = WaitForSingleObject(g_liquidThread, 5000) == WAIT_OBJECT_0;
+    if (g_wake) SetEvent(g_wake);
+    if (!g_liquidThread) return;
+    WaitForSingleObject(g_liquidThread, INFINITE);
     CloseHandle(g_liquidThread);
-    return ended;
+    if (!g_endings.empty()) Wh_Log(L"waiting for %u captures to end", (unsigned)g_endings.size());
+    for (HANDLE t : g_endings) {
+        WaitForSingleObject(t, INFINITE);
+        CloseHandle(t);
+    }
+    g_endings.clear();
 }
 
 // ---- Windows --------------------------------------------------------------------
 
 static UINT g_updateMessage;
+static std::atomic<bool> g_newWindow{true};  // a swap chain was created since the last look for windows
 static std::atomic<DWORD> g_drawThread;  // the thread that owns the windows and draws them
 static const UINT_PTR kSubclassId = 0x41474c53;
 static const DWORD kBackdropAttribute = 38;   // DWMWA_SYSTEMBACKDROP_TYPE
@@ -1325,15 +1416,44 @@ static int WantedBackdrop() {
     return !g_unloading && g_look == kAcrylic ? 3 /* acrylic */ : 0 /* automatic */;
 }
 
-static void SetFrame(HWND w, DWORD attribute, int want) {
+static LRESULT CALLBACK WindowProc(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR, DWORD_PTR);
+static decltype(&DwmSetWindowAttribute) g_dwmSet;  // only for DwmSetHook: gone once the hooks are removed
+static std::atomic<DWORD> g_frameThread;            // the thread that is inside SetFrame
+
+static HRESULT SetFrame(HWND w, DWORD attribute, int want) {
     int now = -1;
-    if (FAILED(DwmGetWindowAttribute(w, attribute, &now, sizeof now)) || now != want)
-        DwmSetWindowAttribute(w, attribute, &want, sizeof want);
+    if (SUCCEEDED(DwmGetWindowAttribute(w, attribute, &now, sizeof now)) && now == want) return S_OK;
+    g_frameThread = GetCurrentThreadId();
+    HRESULT hr = DwmSetWindowAttribute(w, attribute, &want, sizeof want);
+    g_frameThread = 0;
+    return hr;
 }
 
-// Cheap enough to repeat: Ardia resets these when its theme changes.
+// Ardia sets the frame's color when its theme changes. Remember what it wanted while
+// clear glass keeps the frame dark.
+static HRESULT WINAPI DwmSetHook(HWND w, DWORD attribute, LPCVOID value, DWORD size) {
+    Inside in;
+    if (attribute == kDarkFrameAttribute && value && size == sizeof(BOOL) && !g_unloading &&
+        g_frameThread != GetCurrentThreadId()) {
+        const BOOL dark = TRUE;
+        DWORD_PTR data;
+        if (*(const BOOL*)value) {
+            RemovePropW(w, kLightFrame);
+        } else if (g_look == kClear && GetWindowSubclass(w, WindowProc, kSubclassId, &data)) {
+            SetPropW(w, kLightFrame, (HANDLE)1);
+            return g_dwmSet(w, attribute, &dark, sizeof dark);
+        }
+    }
+    return g_dwmSet(w, attribute, value, size);
+}
+
+// Cheap enough to repeat: Ardia can reset these when its theme changes.
 static void KeepFrame(HWND w) {
-    SetFrame(w, kBackdropAttribute, WantedBackdrop());
+    if (SetFrame(w, kBackdropAttribute, WantedBackdrop()) == E_INVALIDARG && WantedBackdrop()) {
+        Wh_Log(L"this version of Windows has no acrylic for windows; staying opaque");
+        int was = kAcrylic;
+        g_look.compare_exchange_strong(was, kOpaque);  // unless the setting just changed
+    }
     // Windows puts solid white behind a light frame. Clear glass needs a dark
     // one. Only the hidden title bar and the thin outline are affected.
     if (!g_unloading && g_look == kClear) {
@@ -1354,8 +1474,6 @@ static void SetBackdrop(HWND w) {
     DefWindowProcW(w, WM_NCACTIVATE, act, -1);
 }
 
-static LRESULT CALLBACK WindowProc(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR, DWORD_PTR);
-
 static void Abandon(HWND w) {
     if (RemoveWindowSubclass(w, WindowProc, kSubclassId)) --g_adopted;
 }
@@ -1364,11 +1482,11 @@ static LRESULT CALLBACK WindowProc(HWND w, UINT m, WPARAM a, LPARAM b, UINT_PTR,
     // Moving or sizing a window runs a whole message loop inside one message, so this
     // can still be on the stack long after the window was abandoned.
     Inside in;
-    // Every frame starts from a window message. Direct3D can rewrite its table
-    // while Ardia is idle, so check it here, before the frame is drawn.
+    // Every frame starts from a window message. Direct3D can switch implementations
+    // while Ardia is idle, so look here, before the frame is drawn.
     if (g_drawThread == GetCurrentThreadId())
         for (auto& k : g_contexts)
-            if (k.ctx && Patch(&k)) Wh_Log(L"hooks restored before message %x", m);
+            if (k.ctx) HookContext(&k);
     if (m == g_updateMessage) {
         SetBackdrop(w);
         UpdatePane(w, true);
@@ -1396,7 +1514,7 @@ static bool IsArdiaWindow(HWND w) {
 }
 
 static BOOL CALLBACK AdoptWindow(HWND w, LPARAM) {
-    if (!IsArdiaWindow(w)) return TRUE;
+    if (g_unloading || !IsArdiaWindow(w)) return TRUE;
     DWORD_PTR data;
     if (GetWindowSubclass(w, WindowProc, kSubclassId, &data)) {
         KeepFrame(w);
@@ -1416,23 +1534,21 @@ static BOOL CALLBACK NotifyWindow(HWND w, LPARAM) {
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     if (pid == GetCurrentProcessId() && HasClass(w, kArdiaClass))
-        SendMessageTimeoutW(w, g_updateMessage, 0, 0, SMTO_ABORTIFHUNG, 1000, nullptr);
+        SendMessageW(w, g_updateMessage, 0, 0);
     return TRUE;
 }
 
-// ---- Swap chain hooks (shared by every swap chain in the process) ---------------
+// ---- Swap chain hooks (they see every swap chain in the process) ---------------
 
 using Present_t = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
 using Resize_t = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT, UINT, DXGI_FORMAT, UINT);
 using Create_t = HRESULT(STDMETHODCALLTYPE*)(IDXGIFactory2*, IUnknown*, const DXGI_SWAP_CHAIN_DESC1*, IDXGIOutput*, IDXGISwapChain1**);
-static Present_t g_present;
-static Resize_t g_resize;
-static Create_t g_create;
-static void **g_presentSlot, **g_resizeSlot, **g_createSlot;
+extern Method<Present_t> g_present;
+extern Method<Resize_t> g_resize;
+extern Method<Create_t> g_create;
 
-static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* s, UINT sync, UINT flags) {
-    Inside in;
-    if (GetCurrentThreadId() == g_liquidThreadId) return g_present(s, sync, flags);
+static HRESULT OnPresent(IDXGISwapChain* s, UINT sync, UINT flags, Present_t present) {
+    if (GetCurrentThreadId() == g_liquidThreadId) return present(s, sync, flags);
     g_drawThread = GetCurrentThreadId();
     static unsigned count;
     IUnknown* dev = nullptr;
@@ -1440,45 +1556,56 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* s, UINT sync, UINT 
     Context* k = g_unloading ? nullptr : Attach(dev);
     if (dev) dev->Release();
     // New windows are picked up from their own thread, which is this one.
-    if (k && (count++ % 16 == 0)) EnumThreadWindows(GetCurrentThreadId(), AdoptWindow, 0);
+    if (k && (g_newWindow.exchange(false) | (count++ % 16 == 0))) EnumThreadWindows(GetCurrentThreadId(), AdoptWindow, 0);
     if (k && k->frames && k->frames % 240 == 0 && k->logged != k->frames) {
         k->logged = k->frames;
         Wh_Log(L"frames %u, background recognized %u, not %u", k->frames, k->matched, k->missed);
     }
-    HRESULT hr = g_present(s, sync, flags);
+    HRESULT hr = present(s, sync, flags);
     if (k) {
         if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
             Wh_Log(L"graphics device lost");
-            Unhook(k);
             Drop(k);
         } else {
-            Patch(k);
+            HookContext(k);
         }
     }
     return hr;
 }
 
-static HRESULT STDMETHODCALLTYPE ResizeHook(IDXGISwapChain* s, UINT n, UINT w, UINT h, DXGI_FORMAT f, UINT flags) {
+template <int N> static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* s, UINT sync, UINT flags) {
     Inside in;
-    HRESULT hr = g_resize(s, n, w, h, f, flags);
+    return OnPresent(s, sync, flags, g_present.original[N]);
+}
+
+template <int N> static HRESULT STDMETHODCALLTYPE ResizeHook(IDXGISwapChain* s, UINT n, UINT w, UINT h, DXGI_FORMAT f, UINT flags) {
+    Inside in;
+    HRESULT hr = g_resize.original[N](s, n, w, h, f, flags);
     if (GetCurrentThreadId() == g_liquidThreadId) return hr;
     for (auto& k : g_contexts)
-        if (k.ctx && SUCCEEDED(hr)) Patch(&k);
+        if (k.ctx && SUCCEEDED(hr)) HookContext(&k);
     return hr;
 }
 
-static HRESULT STDMETHODCALLTYPE CreateHook(IDXGIFactory2* f, IUnknown* dev, const DXGI_SWAP_CHAIN_DESC1* d, IDXGIOutput* o, IDXGISwapChain1** out) {
+template <int N> static HRESULT STDMETHODCALLTYPE CreateHook(IDXGIFactory2* f, IUnknown* dev, const DXGI_SWAP_CHAIN_DESC1* d, IDXGIOutput* o, IDXGISwapChain1** out) {
     Inside in;
-    HRESULT hr = g_create(f, dev, d, o, out);
-    if (SUCCEEDED(hr) && !g_unloading && GetCurrentThreadId() != g_liquidThreadId) Attach(dev);
+    HRESULT hr = g_create.original[N](f, dev, d, o, out);
+    if (SUCCEEDED(hr) && !g_unloading && GetCurrentThreadId() != g_liquidThreadId) {
+        g_newWindow = true;
+        Attach(dev);
+    }
     return hr;
 }
+
+Method<Present_t> g_present{L"Present", EACH_VARIANT(PresentHook)};
+Method<Resize_t> g_resize{L"ResizeBuffers", EACH_VARIANT(ResizeHook)};
+Method<Create_t> g_create{L"CreateSwapChainForComposition", EACH_VARIANT(CreateHook)};
 
 // ---- Start and stop ---------------------------------------------------------------
 
 static HANDLE g_startThread;
 
-// Finds the shared swap chain and factory tables through a throwaway device.
+// Finds the swap chain and factory methods through a throwaway device.
 static DWORD WINAPI Start(void*) {
     if (FAILED(CompileShader(kShader, sizeof(kShader) - 1, "main", "ps_5_0", &g_shader)) ||
         FAILED(CompileShader(kShader, sizeof(kShader) - 1, "filter", "cs_5_0", &g_filter)))
@@ -1503,13 +1630,12 @@ static DWORD WINAPI Start(void*) {
         if (SUCCEEDED(factory->CreateSwapChainForComposition(dev, &d, nullptr, &chain)) && !g_unloading) {
             void** t = *(void***)chain;
             void** ft = *(void***)factory;
-            // Set the originals first: another thread may present at once.
-            g_present = (Present_t)t[kPresent];
-            g_resize = (Resize_t)t[kResizeBuffers];
-            g_create = (Create_t)ft[kCreateForComposition];
-            Swap(g_createSlot = &ft[kCreateForComposition], (void*)CreateHook);
-            Swap(g_resizeSlot = &t[kResizeBuffers], (void*)ResizeHook);
-            Swap(g_presentSlot = &t[kPresent], (void*)PresentHook);
+            AcquireSRWLockExclusive(&g_hookLock);
+            bool apply = HookVariant(g_create, ft[kCreateForComposition]);
+            apply |= HookVariant(g_resize, t[kResizeBuffers]);
+            apply |= HookVariant(g_present, t[kPresent]);
+            if (apply) Wh_ApplyHookOperations();
+            ReleaseSRWLockExclusive(&g_hookLock);
             Wh_Log(L"ready");
         }
     }
@@ -1521,8 +1647,6 @@ static DWORD WINAPI Start(void*) {
     return 0;
 }
 
-static bool g_stopped = true;  // every thread of this mod has ended and every window is released
-
 // Page, GPU and helper processes are also called Ardia.exe, and so is the "ardia"
 // command-line tool, which is a console program. Leave them all alone.
 static bool IsBrowserProcess() {
@@ -1532,12 +1656,35 @@ static bool IsBrowserProcess() {
     return headers->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_GUI;
 }
 
+// Someone else can hold this file in memory after it was unloaded. Chromium's stack
+// profiler does so in the first half minute of the browser. Starting the mod again
+// then runs in the same copy, with everything as the last run left it.
+static void ResetState() {
+    g_clear.Forget();
+    g_draw.Forget();
+    g_map.Forget();
+    g_unmap.Forget();
+    g_present.Forget();
+    g_resize.Forget();
+    g_create.Forget();
+    for (auto& k : g_contexts) k = {};
+    for (auto& p : g_panes) p = {};
+    g_shader = g_filter = nullptr;
+    g_liquidThread = g_wake = g_startThread = nullptr;
+    g_liquidThreadId = g_drawThread = g_frameThread = 0;
+    g_inside = g_adopted = 0;
+    g_paneShown = g_liquidFailed = g_liquidStop = g_paneClass = false;
+    g_newWindow = true;
+    g_unloading = false;
+}
+
 BOOL Wh_ModInit() {
-    // g_unloading is set here only if an earlier unload had to leave this file in memory.
-    if (g_unloading || !IsBrowserProcess()) return FALSE;
+    if (!IsBrowserProcess()) return FALSE;
+    ResetState();
+    g_compiler = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     g_updateMessage = RegisterWindowMessageW(L"ArdiaGlassUpdate");
     LoadSettings();
-    return TRUE;
+    return WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute, DwmSetHook, &g_dwmSet);
 }
 
 void Wh_ModAfterInit() {
@@ -1548,43 +1695,37 @@ void Wh_ModAfterInit() {
 void Wh_ModSettingsChanged() {
     LoadSettings();
     EnumWindows(NotifyWindow, 0);
-    SetEvent(g_wake);
+    if (g_wake) SetEvent(g_wake);
 }
 
 void Wh_ModBeforeUninit() {
+    Wh_Log(L"unloading");
+    g_unloading = true;
     if (g_startThread) {
-        g_stopped = WaitForSingleObject(g_startThread, 10000) == WAIT_OBJECT_0;
+        WaitForSingleObject(g_startThread, INFINITE);
         CloseHandle(g_startThread);
     }
-    g_unloading = true;
-    // Backdrop and panes off, window procedure removed. A busy window can miss the first try.
-    for (int i = 0; i < 10; i++) {
-        EnumWindows(NotifyWindow, 0);
-        if (!g_adopted) break;
-        Sleep(100);
-    }
-    if (!StopLiquid() || g_adopted) g_stopped = false;
-    if (g_presentSlot && *g_presentSlot == (void*)PresentHook) Swap(g_presentSlot, (void*)g_present);
-    if (g_resizeSlot && *g_resizeSlot == (void*)ResizeHook) Swap(g_resizeSlot, (void*)g_resize);
-    if (g_createSlot && *g_createSlot == (void*)CreateHook) Swap(g_createSlot, (void*)g_create);
-    for (auto& k : g_contexts)
-        if (k.ctx) Unhook(&k);
+    // Let a thread that is just adding a hook finish. No new ones start after this.
+    AcquireSRWLockExclusive(&g_hookLock);
+    ReleaseSRWLockExclusive(&g_hookLock);
+    // Backdrop and panes off, window procedure removed. A window that was adopted at
+    // this very moment needs the second round.
+    do EnumWindows(NotifyWindow, 0);
+    while (g_adopted && (Sleep(20), true));
+    StopLiquid();
 }
 
+// Windhawk has removed the hooks by now.
 void Wh_ModUninit() {
-    // Let any hook that is still running finish before the code goes away.
-    for (int i = 0; i < 200 && g_inside; i++) Sleep(5);
-    Sleep(50);
-    if (!g_stopped || g_inside) {
-        // Something would return into this file later. Leaking it is better than a crash.
-        HMODULE self;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (PCWSTR)&Start, &self);
-        return;
-    }
+    // Let calls that are still running finish. While a window is being dragged that
+    // takes until the drag ends.
+    while (g_inside) Sleep(5);
+    Sleep(50);  // for the last instructions after the count
     for (auto& k : g_contexts)
         if (k.ctx) Drop(&k);
     if (g_shader) g_shader->Release();
     if (g_filter) g_filter->Release();
+    if (g_compiler) FreeLibrary(g_compiler);
     if (g_wake) CloseHandle(g_wake);
-    UnregisterClassW(kPaneClass, GetModuleHandleW(nullptr));
+    if (g_paneClass) UnregisterClassW(kPaneClass, kInstance);
 }
