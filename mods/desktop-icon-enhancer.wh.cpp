@@ -698,6 +698,9 @@ static void LoadSettings() {
 // ---------------------------------------------------------------------------
 static bool IsDesktopFolderView(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    if (pid != GetCurrentProcessId()) return false;
     WCHAR buf[64] = {};
     if (!GetClassNameW(hWnd, buf, ARRAYSIZE(buf)) || _wcsicmp(buf, L"SysListView32") != 0) return false;
     HWND defView = GetAncestor(hWnd, GA_PARENT);
@@ -4993,6 +4996,11 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
 // ---------------------------------------------------------------------------
 static bool IsDesktopShellView(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) return false;
+    // Only a window of this process: messages with pointers to a list view of
+    // another process make its comctl32 read this process's addresses.
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    if (pid != GetCurrentProcessId()) return false;
     WCHAR buf[64] = {};
     if (!GetClassNameW(hWnd, buf, ARRAYSIZE(buf)) || _wcsicmp(buf, L"SHELLDLL_DefView") != 0) return false;
     HWND top = GetAncestor(hWnd, GA_PARENT);
@@ -9275,7 +9283,21 @@ static void Stop() {
 // ---------------------------------------------------------------------------
 // Mod Lifecycle: Wh_ModInit, Wh_ModUninit, Wh_ModSettingsChanged
 // ---------------------------------------------------------------------------
+// Another explorer.exe process (a folder window process, the /factory COM
+// server, an "explorer.exe shell:..." launcher) can load the mod while the
+// shell runs elsewhere. The mod runs only in the process that owns the shell.
+static bool AnotherProcessOwnsTheShell() {
+    HWND shell = GetShellWindow();
+    DWORD pid = 0;
+    if (shell) GetWindowThreadProcessId(shell, &pid);
+    return pid != 0 && pid != GetCurrentProcessId();
+}
+
 BOOL Wh_ModInit() {
+    if (AnotherProcessOwnsTheShell()) {
+        Wh_Log(L"Desktop Icon Enhancer: not the shell process (pid %u), the mod does not load", GetCurrentProcessId());
+        return FALSE;
+    }
     g_inModInit = true;
     InitLogPath();
     g_logToFile = Wh_GetIntSetting(L"log_file") != 0;
