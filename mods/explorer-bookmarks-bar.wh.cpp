@@ -1338,18 +1338,27 @@ static void DeleteSlots(const SlotKeys& k) {
 
 // Several explorer.exe processes of the same user (the "separate process" option, an elevated window) share one list:
 // a named mutex makes their read-modify-write cycles run one at a time, so two saves can never pick the same sequence
-// number and lose a change. Anyone may open it (null DACL: an elevated process creates it, a normal one must open it);
-// the name holds the user's SID. If it cannot be had in 5 seconds the save goes on without it.
+// number and lose a change. Only the user's own SID may open it (see SaveMutex), so no other account can hold it or
+// change its security. If it cannot be had in 5 seconds the save goes on without it.
 static HANDLE g_saveMutex = nullptr;
 static std::mutex g_saveMutexInit;
 static HANDLE SaveMutex() {
     std::lock_guard<std::mutex> l(g_saveMutexInit);
     if (!g_saveMutex) {
-        SECURITY_DESCRIPTOR sd;
-        SECURITY_ATTRIBUTES sa{sizeof(sa), &sd, FALSE};
-        SECURITY_ATTRIBUTES* psa = nullptr;
-        if (InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) && SetSecurityDescriptorDacl(&sd, TRUE, nullptr, FALSE)) psa = &sa;
-        g_saveMutex = CreateMutexW(psa, FALSE, (L"Global\\WHBM_Save_" + UserSid()).c_str());
+        // Only the user's own SID gets access (an elevated and a normal Explorer of the same user both have it), and the
+        // mandatory label is Medium / no-write-up so that a normal window can open what an elevated one created.
+        // The name has no "Global\\" prefix: it is local to the session, where every Explorer of the user runs.
+        const std::wstring name = L"WHBM_Save_" + UserSid();
+        const std::wstring dacl = L"D:(A;;GA;;;" + UserSid() + L")";
+        for (const std::wstring& sddl : {dacl + L"S:(ML;;NW;;;ME)", dacl}) {
+            PSECURITY_DESCRIPTOR psd = nullptr;
+            if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &psd, nullptr)) continue;
+            SECURITY_ATTRIBUTES sa{sizeof(sa), psd, FALSE};
+            g_saveMutex = CreateMutexW(&sa, FALSE, name.c_str());
+            LocalFree(psd);
+            if (g_saveMutex) break;
+        }
+        if (!g_saveMutex) Wh_Log(L"Could not create the save lock (error %lu): saves go on without it", GetLastError());
     }
     return g_saveMutex;
 }
@@ -1408,20 +1417,6 @@ class BookmarkStore {
     std::vector<core::Bookmark> Snapshot() const {
         std::lock_guard<std::mutex> lock(mu_);
         return tree_;
-    }
-
-    bool Replace(std::vector<core::Bookmark> tree) {
-        std::lock_guard<std::mutex> saveLock(saveMu_);
-        CrossProcessSaveLock procLock;
-        uint32_t seq = 0;
-        if (!SaveToSlots(keys_, tree, &seq)) return false;
-        std::lock_guard<std::mutex> lock(mu_);
-        if (hasData_) PushUndo(tree_);
-        redo_.clear();
-        tree_ = std::move(tree);
-        seq_ = seq;
-        hasData_ = true;
-        return true;
     }
 
     // Atomic read-modify-write: starts from the newest persisted data (so saves made by another Explorer
