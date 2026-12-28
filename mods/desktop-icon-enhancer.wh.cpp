@@ -26,6 +26,7 @@
 4. **Dim Lights**: the icons fade after `dim_inactivity_seconds` without activity.
 5. **Zoom clamp**: Ctrl + wheel never pushes icons off the screen. When a setting change makes the
    grid overflow the screen, the icons get smaller until they fit; the mod never makes them larger.
+   Windows saves the icon size, so the smaller size stays after the mod is turned off.
 6. **Layout memory**: the cell of each icon is saved in `layout.txt` in the storage folder of the mod
    and put back after the shell arranges the grid.
 7. **Drag** (the desktop is in auto-arrange: a drop inserts the icon between two others):
@@ -163,6 +164,9 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 - marquee_colors: true
   $name: Selection Rectangle in the Halo Color
   $description: "The rectangle drawn while selecting with the mouse uses the halo color (inside and border)."
+- fast_marquee: true
+  $name: Fast Selection Rectangle
+  $description: "The mod draws the selection rectangle itself, so only the icons that enter or leave the selection are painted again. The rectangle of Windows paints its whole area again on every mouse move, which is slow with many or large icons."
 - color_key_mode: always
   $name: Transparent Color
   $description: "One color of the icons turns transparent, with a tolerance and a soft edge."
@@ -436,6 +440,7 @@ struct Settings {
     COLORREF halo_custom_color;
     int  halo_hover_base;       // 0 auto, 1 white, 2 black, 3 same, 4 mix
     bool marquee_colors;
+    bool fast_marquee;
     int  color_key_mode;        // 0 off, 1 always, 2 dim
     COLORREF color_key_color;
     int  color_key_tolerance;
@@ -666,6 +671,7 @@ static void LoadSettings() {
     g_settings.halo_custom_color      = ParseHexColor(ReadStringSetting(L"halo_custom_color"), RGB(0x3A, 0x8D, 0xFF));
     g_settings.halo_hover_base        = ReadChoice(L"halo_hover_base", { L"auto", L"white", L"black", L"same", L"mix" });
     g_settings.marquee_colors         = Wh_GetIntSetting(L"marquee_colors") != 0;
+    g_settings.fast_marquee           = Wh_GetIntSetting(L"fast_marquee") != 0;
     g_settings.color_key_mode         = ReadChoice(L"color_key_mode", { L"off", L"always", L"dim" });
     g_settings.color_key_color        = ParseHexColor(ReadStringSetting(L"color_key_color"), RGB(0, 0, 0));
     g_settings.color_key_tolerance    = ClampInt(Wh_GetIntSetting(L"color_key_tolerance"), 0, 100);
@@ -1592,8 +1598,10 @@ static bool IsBlankImage(const PixelBuffer& pb) {
 }
 
 static void FreeScratchDibs();
+static void ClearHaloCache();
 static void ClearIconCache() {
     DispCacheClear();
+    ClearHaloCache();
     g_blankRetries = 0;
     FreeScratchDibs();
     // Called from the paint thread (zoom) or with the paint thread idle
@@ -3010,6 +3018,8 @@ static void StartSpin(HWND hwnd, int item, int direction) {
 // Paint load, logged every 2 s while it is above 100 ms: how many item
 // images were drawn and how long they took (the warp of tilt and spin apart).
 static double g_loadDrawMs = 0, g_loadWarpMs = 0, g_loadWindowStart = 0;
+static double g_loadHaloMs = 0;
+static int g_loadHalos = 0;
 static int g_loadDraws = 0, g_loadWarps = 0, g_loadSkips = 0, g_dispHits = 0, g_dispMisses = 0;
 // The whole message handling of the ListView and of its parent, the paints of
 // the ListView and their area (pixels), in the same 2 s window.
@@ -3054,10 +3064,12 @@ static bool DrawDesktopItemImage(IImageList* pil, int index, HDC hdc, UINT fStyl
                     g_loadPaints, g_loadPaintMs, g_loadPaints ? g_loadPaintArea / g_loadPaints : 0.0,
                     g_loadLvMsgs, g_loadLvMs, g_loadSvMsgs, g_loadSvMs, g_loadSkips, g_dispHits, g_dispMisses, g_textSkips);
             FileLog(L"[DesktopEnhancer] Top ListView: %s| ShellView: %s", TopMsgs(g_loadLvHist).c_str(), TopMsgs(g_loadSvHist).c_str());
+            FileLog(L"[DesktopEnhancer] Halos: %d in %.1f ms", g_loadHalos, g_loadHaloMs);
         }
         g_loadLvHist.clear();
         g_loadSvHist.clear();
-        g_loadDrawMs = g_loadWarpMs = 0;
+        g_loadDrawMs = g_loadWarpMs = g_loadHaloMs = 0;
+        g_loadHalos = 0;
         g_loadSkips = 0; g_dispHits = 0; g_dispMisses = 0; g_textSkips = 0;
             g_loadDraws = g_loadWarps = 0;
         g_loadLvMs = g_loadSvMs = g_loadPaintMs = g_loadPaintArea = 0;
@@ -3296,6 +3308,59 @@ static void LogItemDiagnosis(int idx) {
             idx, name, li.iImage, t_diagCalls, t_diagReason);
 }
 
+// The halo square (w x w) with rounded corners, premultiplied.
+static HBITMAP BuildHaloBitmap(int w, float radius, COLORREF color, int alpha) {
+    std::vector<DWORD> px((size_t)w * (size_t)w, 0);
+    for (int y = 0; y < w; y++) {
+        for (int x = 0; x < w; x++) {
+            float cov = RoundRectCoverage(x, y, w, w, radius);
+            if (cov <= 0.0f) continue;
+            int a = (int)((float)alpha * cov + 0.5f);
+            DWORD pr = (DWORD)(GetRValue(color) * a / 255);
+            DWORD pg = (DWORD)(GetGValue(color) * a / 255);
+            DWORD pb = (DWORD)(GetBValue(color) * a / 255);
+            px[(size_t)y * (size_t)w + (size_t)x] = ((DWORD)a << 24) | (pr << 16) | (pg << 8) | pb;
+        }
+    }
+    return CreatePremultipliedDib(w, w, px.data());
+}
+
+// The halos in use (selected, hover, selected without focus...): a selection
+// rectangle that covers many icons repaints them on every mouse move, and they
+// all share a few bitmaps. Used on the desktop thread only.
+struct HaloCacheEntry {
+    HBITMAP bmp;
+    int w;
+    int radius100;
+    COLORREF color;
+    int alpha;
+    unsigned long long used;
+};
+static HaloCacheEntry g_haloCache[8] = {};
+static unsigned long long g_haloCacheClock = 0;
+static HBITMAP CachedHaloBitmap(int w, float radius, COLORREF color, int alpha) {
+    int r100 = (int)lroundf(radius * 100.0f);
+    HaloCacheEntry* victim = &g_haloCache[0];
+    for (HaloCacheEntry& e : g_haloCache) {
+        if (e.bmp && e.w == w && e.radius100 == r100 && e.color == color && e.alpha == alpha) {
+            e.used = ++g_haloCacheClock;
+            return e.bmp;
+        }
+        if (e.used < victim->used) victim = &e;   // an empty entry has used == 0
+    }
+    HBITMAP bmp = BuildHaloBitmap(w, radius, color, alpha);
+    if (!bmp) return nullptr;
+    if (victim->bmp) DeleteObject(victim->bmp);
+    *victim = HaloCacheEntry{ bmp, w, r100, color, alpha, ++g_haloCacheClock };
+    return bmp;
+}
+static void ClearHaloCache() {
+    for (HaloCacheEntry& e : g_haloCache) {
+        if (e.bmp) DeleteObject(e.bmp);
+        e = HaloCacheEntry{};
+    }
+}
+
 // The halo of the item that is painted: the image square plus the padding,
 // radius = icon radius + padding (concentric corners). Selected: the accent
 // color of Windows at selection_opacity; hover: white at half of it.
@@ -3328,22 +3393,14 @@ static void DrawItemHalo(HDC hdc, int stateId) {
         alpha = (int)((float)alpha * g_glideE * g_glideE);
     if (alpha <= 0) return;
 
-    std::vector<DWORD> px((size_t)w * (size_t)h, 0);
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            float cov = RoundRectCoverage(x, y, w, h, radius);
-            if (cov <= 0.0f) continue;
-            int a = (int)((float)alpha * cov + 0.5f);
-            DWORD pr = (DWORD)(GetRValue(color) * a / 255);
-            DWORD pg = (DWORD)(GetGValue(color) * a / 255);
-            DWORD pb = (DWORD)(GetBValue(color) * a / 255);
-            px[(size_t)y * (size_t)w + (size_t)x] = ((DWORD)a << 24) | (pr << 16) | (pg << 8) | pb;
-        }
-    }
-    HBITMAP bmp = CreatePremultipliedDib(w, h, px.data());
-    if (!bmp) return;
-    BlitPremultiplied(hdc, img.left - pad, img.top - pad, w, h, bmp, 255);
-    DeleteObject(bmp);
+    double t0 = g_settings.debug_perf ? QpcMs() : 0;
+    // The glide changes the opacity of one halo on every frame: built for
+    // that frame only, so it does not push the others out of the cache.
+    bool gliding = GlideActive() && t_currentItemIndex == g_glideTo && stateId != LISS_HOT;
+    HBITMAP bmp = gliding ? BuildHaloBitmap(w, radius, color, alpha) : CachedHaloBitmap(w, radius, color, alpha);
+    if (bmp) BlitPremultiplied(hdc, img.left - pad, img.top - pad, w, h, bmp, 255);
+    if (gliding && bmp) DeleteObject(bmp);
+    if (g_settings.debug_perf) { g_loadHaloMs += QpcMs() - t0; g_loadHalos++; }
 }
 
 // The halo of a selected icon as one bitmap (w x w), for the glide copy.
@@ -4120,7 +4177,296 @@ static LRESULT DesktopListViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam,
 static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 static void DispCacheClear();
 static RECT g_lvPaintRect = {};          // update rect of the ListView paint in progress (empty outside)
+// The update region of that paint, when it is more than one rectangle (the
+// held marquee paints): an item in the rect but not in the region is skipped.
+static HRGN g_lvPaintRgn = nullptr;
+static bool g_lvPaintRgnValid = false;
 static int g_paintHot = -1;               // hot item, read once per paint
+
+// Selection rectangle (marquee): the ListView paints on every mouse move, a
+// few times per move, up to hundreds of paints a second with a fast mouse.
+// While it runs, a paint that comes less than one frame after the last one
+// is held: its area is kept and painted with the next one (at most one paint
+// per frame). Desktop thread only.
+static bool g_marqueeActive = false;
+static double g_marqueeLastPaint = 0;
+static HRGN g_marqueePending = nullptr;
+static const UINT_PTR kMarqueePaintTimer = 0x200B;
+static const double kMarqueeFrameMs = 16.0;
+static void FlushMarqueePaint(HWND hWnd) {
+    KillTimer(hWnd, kMarqueePaintTimer);
+    if (g_marqueePending) {
+        InvalidateRgn(hWnd, g_marqueePending, FALSE);
+        DeleteObject(g_marqueePending);
+        g_marqueePending = nullptr;
+    }
+}
+static void CALLBACK MarqueePaintTimerProc(HWND hWnd, UINT, UINT_PTR, DWORD) {
+    FlushMarqueePaint(hWnd);
+}
+// True: the paint is held (its area validated and kept for the next frame).
+static bool HoldMarqueePaint(HWND hWnd) {
+    double now = NowMs();
+    double wait = kMarqueeFrameMs - (now - g_marqueeLastPaint);
+    if (wait <= 0.0) {
+        g_marqueeLastPaint = now;
+        FlushMarqueePaint(hWnd);            // the held areas join this paint
+        return false;
+    }
+    HRGN rgn = CreateRectRgn(0, 0, 0, 0);
+    if (!rgn) return false;
+    if (GetUpdateRgn(hWnd, rgn, FALSE) == ERROR) {
+        DeleteObject(rgn);
+        return false;
+    }
+    ValidateRgn(hWnd, rgn);
+    if (g_marqueePending) {
+        CombineRgn(g_marqueePending, g_marqueePending, rgn, RGN_OR);
+        DeleteObject(rgn);
+    } else {
+        g_marqueePending = rgn;
+    }
+    SetTimer(hWnd, kMarqueePaintTimer, (UINT)wait + 1, MarqueePaintTimerProc);
+    return true;
+}
+static void EndMarquee(HWND hWnd) {
+    if (!g_marqueeActive) return;
+    g_marqueeActive = false;
+    FlushMarqueePaint(hWnd);
+}
+
+
+// Fast selection rectangle: a press on the empty desktop is handled here, not
+// by the ListView. The rectangle is a translucent child window over the
+// ListView (composed by DWM, the icons under it are not painted again), and
+// only the icons whose selection changes are set, so only they are painted.
+// A click without a drag is given back to the ListView (it clears the
+// selection). Ctrl toggles the icons the rectangle touches, Shift adds them.
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+struct OwnMarquee {
+    bool pending = false;                 // the button is down on the empty desktop
+    bool active = false;                  // it moved past the drag distance
+    POINT anchor = {};
+    WPARAM downW = 0;
+    std::vector<BYTE> initial;            // the selection before, per item
+    std::vector<BYTE> current;            // the selection set by the rectangle, per item
+    HWND overlay = nullptr;
+};
+static OwnMarquee g_om;
+static const wchar_t kMarqueeClass[] = L"DesktopIconEnhancerSelection";
+static bool g_marqueeClassRegistered = false;
+
+static LRESULT CALLBACK MarqueeOverlayProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    if (uMsg == WM_NCHITTEST) return HTTRANSPARENT;
+    return DefWindowProcW(hWnd, uMsg, wParam, lParam);
+}
+
+// A top-level popup owned by the desktop window, so it stays just above it
+// and below every other window. A child window of the ListView would make the
+// ListView paint the area it leaves on every move.
+static HWND EnsureMarqueeOverlay(HWND lv) {
+    if (g_om.overlay && IsWindow(g_om.overlay)) return g_om.overlay;
+    HINSTANCE inst = (HINSTANCE)&__ImageBase;
+    if (!g_marqueeClassRegistered) {
+        WNDCLASSEXW wc = {};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = MarqueeOverlayProc;
+        wc.hInstance = inst;
+        wc.lpszClassName = kMarqueeClass;
+        if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return nullptr;
+        g_marqueeClassRegistered = true;
+    }
+    g_om.overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                                   kMarqueeClass, L"", WS_POPUP, 0, 0, 0, 0,
+                                   GetAncestor(lv, GA_ROOT), NULL, inst, NULL);
+    if (!g_om.overlay) FileLog(L"[DesktopEnhancer] Selection rectangle window failed: %u", GetLastError());
+    return g_om.overlay;
+}
+
+// The pixels of the rectangle: the inside at 30 %, a 1 px border at 100 %
+// (premultiplied), redrawn into one reused DIB.
+static HDC g_omDC = nullptr;
+static HBITMAP g_omBmp = nullptr;
+static HGDIOBJ g_omOldBmp = nullptr;
+static DWORD* g_omBits = nullptr;
+static int g_omCapW = 0, g_omCapH = 0;
+static void FreeMarqueeBitmap() {
+    if (g_omDC) {
+        if (g_omOldBmp) SelectObject(g_omDC, g_omOldBmp);
+        DeleteDC(g_omDC);
+    }
+    if (g_omBmp) DeleteObject(g_omBmp);
+    g_omDC = nullptr;
+    g_omBmp = nullptr;
+    g_omOldBmp = nullptr;
+    g_omBits = nullptr;
+    g_omCapW = g_omCapH = 0;
+}
+static void ShowMarqueeRect(HWND lv, const RECT& client) {
+    HWND ov = g_om.overlay;
+    int w = client.right - client.left, h = client.bottom - client.top;
+    if (!ov || w <= 0 || h <= 0) return;
+    if (w > g_omCapW || h > g_omCapH) {
+        int cw = std::max(w, g_omCapW), ch = std::max(h, g_omCapH);
+        FreeMarqueeBitmap();
+        BITMAPINFO bi = {};
+        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+        bi.bmiHeader.biWidth = cw;
+        bi.bmiHeader.biHeight = -ch;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        void* bits = nullptr;
+        g_omBmp = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+        if (!g_omBmp) return;
+        g_omDC = CreateCompatibleDC(NULL);
+        g_omOldBmp = SelectObject(g_omDC, g_omBmp);
+        g_omBits = (DWORD*)bits;
+        g_omCapW = cw;
+        g_omCapH = ch;
+    }
+    COLORREF c = g_settings.marquee_colors ? MarqueeColor() : GetSysColor(COLOR_HIGHLIGHT);
+    COLORREF e = MixColor(c, RGB(255, 255, 255), 45);
+    auto premul = [](COLORREF col, int a) -> DWORD {
+        return ((DWORD)a << 24) | ((DWORD)(GetRValue(col) * a / 255) << 16) |
+               ((DWORD)(GetGValue(col) * a / 255) << 8) | (DWORD)(GetBValue(col) * a / 255);
+    };
+    DWORD inside = premul(c, 77), border = premul(e, 255);
+    for (int y = 0; y < h; y++) {
+        DWORD* row = g_omBits + (size_t)y * (size_t)g_omCapW;
+        if (y == 0 || y == h - 1) {
+            for (int x = 0; x < w; x++) row[x] = border;
+        } else {
+            row[0] = border;
+            for (int x = 1; x < w - 1; x++) row[x] = inside;
+            row[w - 1] = border;
+        }
+    }
+    POINT dst = { client.left, client.top };
+    ClientToScreen(lv, &dst);
+    SIZE size = { w, h };
+    POINT src = { 0, 0 };
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+    UpdateLayeredWindow(ov, NULL, &dst, &size, g_omDC, &src, 0, &bf, ULW_ALPHA);
+    if (!IsWindowVisible(ov)) {
+        // just above the desktop window: below the window that is above it
+        HWND root = GetAncestor(lv, GA_ROOT);
+        HWND above = root ? GetWindow(root, GW_HWNDPREV) : NULL;
+        while (above == ov) above = GetWindow(above, GW_HWNDPREV);
+        SetWindowPos(ov, above ? above : HWND_TOP, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+}
+
+static void SetItemSelected(HWND lv, int idx, bool on) {
+    LVITEMW it = {};
+    it.stateMask = LVIS_SELECTED;
+    it.state = on ? LVIS_SELECTED : 0;
+    SendMessageW(lv, LVM_SETITEMSTATE, (WPARAM)idx, (LPARAM)&it);
+}
+
+static void StartOwnMarquee(HWND lv) {
+    int n = (int)SendMessageW(lv, LVM_GETITEMCOUNT, 0, 0);
+    g_om.initial.assign((size_t)n, 0);
+    if (g_om.downW & (MK_CONTROL | MK_SHIFT)) {
+        for (int i = 0; i < n; i++)
+            g_om.initial[(size_t)i] = SendMessageW(lv, LVM_GETITEMSTATE, i, LVIS_SELECTED) ? 1 : 0;
+    } else {
+        SetItemSelected(lv, -1, false);
+    }
+    g_om.current = g_om.initial;
+    g_om.active = true;
+    g_marqueeActive = true;                 // no halo glide, at most one paint per frame
+    g_marqueeLastPaint = 0;
+    EnsureMarqueeOverlay(lv);
+}
+
+static void MoveOwnMarquee(HWND lv, POINT pt) {
+    RECT r = { std::min(g_om.anchor.x, pt.x), std::min(g_om.anchor.y, pt.y),
+               std::max(g_om.anchor.x, pt.x) + 1, std::max(g_om.anchor.y, pt.y) + 1 };
+    ShowMarqueeRect(lv, r);
+    int n = (int)SendMessageW(lv, LVM_GETITEMCOUNT, 0, 0);
+    if ((size_t)n != g_om.current.size()) return;   // the desktop changed meanwhile
+    bool ctrl = (g_om.downW & MK_CONTROL) != 0, shift = (g_om.downW & MK_SHIFT) != 0;
+    for (int i = 0; i < n; i++) {
+        RECT b = {};
+        b.left = g_settings.hide_labels ? LVIR_ICON : LVIR_SELECTBOUNDS;
+        RECT x;
+        bool hit = SendMessageW(lv, LVM_GETITEMRECT, i, (LPARAM)&b) && IntersectRect(&x, &b, &r);
+        bool was = g_om.initial[(size_t)i] != 0;
+        bool want = ctrl ? (was != hit) : (shift ? (was || hit) : hit);
+        if ((g_om.current[(size_t)i] != 0) != want) {
+            SetItemSelected(lv, i, want);
+            g_om.current[(size_t)i] = want ? 1 : 0;
+        }
+    }
+}
+
+static void EndOwnMarquee(HWND lv) {
+    if (!g_om.pending) return;
+    g_om.pending = false;
+    g_om.active = false;
+    if (g_om.overlay) ShowWindow(g_om.overlay, SW_HIDE);
+    if (GetCapture() == lv) ReleaseCapture();
+    EndMarquee(lv);
+}
+
+// True: the message was handled here (*res is its result).
+static bool OwnMarqueeMessage(HWND lv, UINT uMsg, WPARAM wParam, LPARAM lParam, LRESULT* res) {
+    switch (uMsg) {
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK: {
+            if (!g_settings.fast_marquee || g_isDragging.load() || (wParam & (MK_RBUTTON | MK_MBUTTON))) return false;
+            LVHITTESTINFO ht = {};
+            ht.pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            if ((int)SendMessageW(lv, LVM_HITTEST, 0, (LPARAM)&ht) >= 0) return false;   // on an icon: the ListView
+            SendMessageW(lv, LVM_CANCELEDITLABEL, 0, 0);
+            SetFocus(lv);
+            HWND overlay = g_om.overlay;
+            g_om = OwnMarquee{};
+            g_om.overlay = overlay;
+            g_om.pending = true;
+            g_om.anchor = ht.pt;
+            g_om.downW = wParam;
+            SetCapture(lv);
+            *res = 0;
+            return true;
+        }
+        case WM_MOUSEMOVE: {
+            if (!g_om.pending) return false;
+            POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            if (!g_om.active) {
+                if (abs(pt.x - g_om.anchor.x) < GetSystemMetrics(SM_CXDRAG) &&
+                    abs(pt.y - g_om.anchor.y) < GetSystemMetrics(SM_CYDRAG)) {
+                    *res = 0;
+                    return true;
+                }
+                StartOwnMarquee(lv);
+            }
+            MoveOwnMarquee(lv, pt);
+            *res = 0;
+            return true;
+        }
+        case WM_LBUTTONUP: {
+            if (!g_om.pending) return false;
+            bool dragged = g_om.active;
+            WPARAM dw = g_om.downW;
+            EndOwnMarquee(lv);
+            // A click on the empty desktop clears the selection (Ctrl or Shift
+            // keep it), as the ListView does. Given to the ListView, the press
+            // would start its own rectangle, which then waits for a release
+            // that already happened.
+            if (!dragged && !(dw & (MK_CONTROL | MK_SHIFT))) SetItemSelected(lv, -1, false);
+            *res = 0;
+            return true;
+        }
+        case WM_CAPTURECHANGED:
+        case WM_CANCELMODE:
+            if (g_om.pending && (uMsg == WM_CANCELMODE || (HWND)lParam != lv)) EndOwnMarquee(lv);
+            return false;
+    }
+    return false;
+}
+
 LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR) {
     switch (uMsg) {
         case LVM_SETITEMW: case LVM_SETITEMA: case LVM_SETITEMTEXTW: case LVM_SETITEMTEXTA:
@@ -4131,14 +4477,29 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam
             DispCacheClear();
             break;
     }
+    {
+        LRESULT res = 0;
+        if (OwnMarqueeMessage(hWnd, uMsg, wParam, lParam, &res)) return res;
+    }
+    if (g_marqueeActive) {
+        if (uMsg == WM_PAINT && HoldMarqueePaint(hWnd)) return 0;
+        if (uMsg == WM_LBUTTONUP || uMsg == WM_RBUTTONUP || uMsg == WM_CAPTURECHANGED) EndMarquee(hWnd);
+    }
     const bool perf = g_settings.debug_perf;
     double t0 = perf ? QpcMs() : 0;
     RECT ur = {};
     bool paint = uMsg == WM_PAINT && GetUpdateRect(hWnd, &ur, FALSE);
     RECT prevPaint = g_lvPaintRect;
+    bool prevRgnValid = g_lvPaintRgnValid;
     bool print = uMsg == WM_PRINTCLIENT;
-    if (paint) g_lvPaintRect = ur;
-    else if (print) g_lvPaintRect = RECT{};   // a buffer of any area: no item is skipped
+    if (paint) {
+        g_lvPaintRect = ur;
+        if (!g_lvPaintRgn) g_lvPaintRgn = CreateRectRgn(0, 0, 0, 0);
+        g_lvPaintRgnValid = g_lvPaintRgn && GetUpdateRgn(hWnd, g_lvPaintRgn, FALSE) == COMPLEXREGION;
+    } else if (print) {
+        g_lvPaintRect = RECT{};   // a buffer of any area: no item is skipped
+        g_lvPaintRgnValid = false;
+    }
     if ((paint || print) && NowMs() - g_dropMs < 4000.0) {
         static int s_dropPaintLogs = 0;
         if (s_dropPaintLogs < 40) {
@@ -4148,7 +4509,11 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam
         }
     }
     LRESULT r = DesktopListViewSubclassInner(hWnd, uMsg, wParam, lParam);
-    if (paint || print) g_lvPaintRect = prevPaint;
+    if (paint || print) {
+        g_lvPaintRect = prevPaint;
+        g_lvPaintRgnValid = false;              // a nested paint changed the region: not reused
+        (void)prevRgnValid;
+    }
     if (!perf) return r;
     double dt = QpcMs() - t0;
     g_loadLvMs += dt;
@@ -4750,11 +5115,16 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
 
         case WM_NOTIFY: {
             LPNMHDR lpnm = (LPNMHDR)lParam;
+            if (lpnm && lpnm->hwndFrom == g_hwndListView && lpnm->code == LVN_MARQUEEBEGIN) {
+                g_marqueeActive = true;
+                g_marqueeLastPaint = 0;
+
+            }
             if (lpnm && lpnm->hwndFrom == g_hwndListView && lpnm->code == LVN_ITEMCHANGED) {
                 NMLISTVIEW* nv = (NMLISTVIEW*)lParam;
                 if ((nv->uChanged & LVIF_STATE) && nv->iItem >= 0 &&
                     (nv->uNewState & LVIS_SELECTED) && !(nv->uOldState & LVIS_SELECTED)) {
-                    StartGlide(g_hwndListView, g_lastSelected, nv->iItem);
+                    if (!g_marqueeActive) StartGlide(g_hwndListView, g_lastSelected, nv->iItem);
                     g_lastSelected = nv->iItem;
                 }
             }
@@ -4820,6 +5190,7 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
                                         im.left, im.top, im.right, im.bottom, EffectiveHaloPad());
                         }
                         if (!IntersectRect(&x, &g_lvPaintRect, &tr)) { g_loadSkips++; return CDRF_SKIPDEFAULT; }
+                        if (g_lvPaintRgnValid && !RectInRegion(g_lvPaintRgn, &tr)) { g_loadSkips++; return CDRF_SKIPDEFAULT; }
                     }
 
                     // Live drag push: the item is drawn at its animated offset
@@ -9399,8 +9770,30 @@ static void WINAPI TeardownDesktopWindows(PVOID param) {
     if (lv) {
         static const UINT_PTR kListViewTimers[] = {
             kBlankRetryTimer, kZoomSettleTimer, kZoomRefreshTimer, kFrameTimer, TIMER_LAYOUT_RESTORE,
+            kMarqueePaintTimer,
         };
         for (UINT_PTR id : kListViewTimers) KillTimer(lv, id);
+        g_marqueeActive = false;
+        EndOwnMarquee(lv);
+        if (g_om.overlay) {
+            DestroyWindow(g_om.overlay);
+            g_om.overlay = nullptr;
+        }
+        FreeMarqueeBitmap();
+        if (g_marqueeClassRegistered) {
+            UnregisterClassW(kMarqueeClass, (HINSTANCE)&__ImageBase);
+            g_marqueeClassRegistered = false;
+        }
+        if (g_lvPaintRgn) {
+            DeleteObject(g_lvPaintRgn);
+            g_lvPaintRgn = nullptr;
+            g_lvPaintRgnValid = false;
+        }
+        if (g_marqueePending) {
+            InvalidateRgn(lv, g_marqueePending, FALSE);
+            DeleteObject(g_marqueePending);
+            g_marqueePending = nullptr;
+        }
         // The arrangement of the user is the memory for the next start.
         SaveLayoutToDisk(lv);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(lv, DesktopListViewSubclassProc);
@@ -9427,12 +9820,17 @@ void Wh_ModUninit() {
         if (hwndShell) RunFromWindowThread(hwndShell, TeardownDesktopWindows, hwndShell);
     };
 
-    HWND hwndProgman = FindWindowW(L"Progman", L"Program Manager");
-    if (hwndProgman) CleanupWindow(FindWindowExW(hwndProgman, NULL, L"SHELLDLL_DefView", NULL));
-
-    HWND hwndWorkerW = NULL;
-    while ((hwndWorkerW = FindWindowExW(NULL, hwndWorkerW, L"WorkerW", NULL)) != NULL) {
-        CleanupWindow(FindWindowExW(hwndWorkerW, NULL, L"SHELLDLL_DefView", NULL));
+    // The view the mod subclassed, wherever a wallpaper tool may have moved it;
+    // a search only when that window is gone.
+    if (g_hwndShellView && IsWindow(g_hwndShellView)) {
+        CleanupWindow(g_hwndShellView);
+    } else {
+        HWND hwndProgman = FindWindowW(L"Progman", L"Program Manager");
+        if (hwndProgman) CleanupWindow(FindWindowExW(hwndProgman, NULL, L"SHELLDLL_DefView", NULL));
+        HWND hwndWorkerW = NULL;
+        while ((hwndWorkerW = FindWindowExW(NULL, hwndWorkerW, L"WorkerW", NULL)) != NULL) {
+            CleanupWindow(FindWindowExW(hwndWorkerW, NULL, L"SHELLDLL_DefView", NULL));
+        }
     }
 
     g_hwndShellView = NULL;
