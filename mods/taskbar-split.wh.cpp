@@ -4,7 +4,7 @@
 // @description     Places running apps on the left and closed pinned apps on the right, with flexible empty space between them (Windows 11).
 // @version         0.3.23
 // @author          Arkadiusz
-// @github          https://github.com/artllex
+// @github          https://github.com/Artllex
 // @homepage        https://github.com/artllex/TaskbarSplit
 // @include         explorer.exe
 // @architecture    x86-64
