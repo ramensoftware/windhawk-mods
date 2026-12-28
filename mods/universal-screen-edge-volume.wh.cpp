@@ -35,7 +35,7 @@ Changes the Windows volume with the mouse wheel when the cursor touches an outer
 * A touchpad (a device path with `touchpad`, `synaptics`, `elan`, `alps`, ...) and a device in `Wheel Device Blocklist` never change the volume. Their scroll goes to the application, as usual.
 * `Wheel Device Blocklist` is empty by default. Example: a Logitech K400 Plus keyboard reports its touchpad through its Unifying receiver; `vid_046d&pid_c52b` blocks that touchpad, and with it every other device on the same receiver.
 * A scroll that the mod cannot confirm within 25 ms goes to the application, so no scroll is lost. A confirmed scroll arrives a few milliseconds late, as injected input.
-* Wheel events that a utility injects (smooth scrolling of Logitech Options+, X-Mouse Button Control and similar tools) have no device, so they never change the volume while the filter is on.
+* Wheel events that software injects have no device (for example the touchpad scroll of a Logitech K400 Plus, the smooth scrolling of Logitech Options+, X-Mouse Button Control and similar tools). While the filter is on, the mod leaves them alone: they scroll at once and never change the volume.
 * The mod runs in its own Windhawk process, not in `explorer.exe`. Turn on the Windhawk mod log to see the device path of each wheel device and its verdict.
 
 ---
@@ -670,6 +670,15 @@ static LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lPara
 
         // Our own replayed scroll events go through without changes.
         if (pMouse->dwExtraInfo == kReplayMarker) {
+            return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
+        }
+
+        // An injected wheel event has no device, so Raw Input can never confirm
+        // it. With the filter on, it goes on at once: holding it would only
+        // delay it, and another program that injects wheels again (a touchpad
+        // driver, a smooth-scrolling tool) could answer every replay.
+        bool injected = (pMouse->flags & LLMHF_INJECTED) != 0;
+        if (injected && g_settings.deviceFilter && g_rawReady) {
             return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
         }
 
