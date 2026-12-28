@@ -1386,6 +1386,24 @@ void AddRoundRect(Gdiplus::GraphicsPath& path, float x, float y, float w, float 
     path.CloseFigure();
 }
 
+float g_dpiScale = 1.0f;
+
+float PtToPxBase(float pt) {
+    return pt * (96.0f / 72.0f);
+}
+
+float PtToPx(float pt) {
+    return pt * (96.0f / 72.0f) * g_dpiScale;
+}
+
+int DpiPx(float basePx) {
+    return static_cast<int>(std::lround(basePx * g_dpiScale));
+}
+
+float DpiF(float basePx) {
+    return basePx * g_dpiScale;
+}
+
 float MeasureTextExact(Gdiplus::Graphics& g, Gdiplus::Font& font, const std::wstring& s) {
     Gdiplus::StringFormat fmt(Gdiplus::StringFormat::GenericTypographic());
     fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
@@ -1400,26 +1418,26 @@ int MeasureSegmentWidth(Gdiplus::Graphics& g, Gdiplus::Font& font, const std::ws
         std::wstring timePart = s.substr(0, dotPos);
         while (!timePart.empty() && timePart.back() == L' ') timePart.pop_back();
         std::wstring datePart = s.substr(dotPos);
-        Gdiplus::Font clockFont(L"Segoe UI", 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font dateFont(L"Segoe UI", 9.6f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        return static_cast<int>(std::ceil(MeasureTextExact(g, clockFont, timePart) + 14.0f + 6.0f + MeasureTextExact(g, dateFont, datePart))) + 2;
+        Gdiplus::Font clockFont(L"Segoe UI", PtToPx(12.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font dateFont(L"Segoe UI", PtToPx(9.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        return static_cast<int>(std::ceil(MeasureTextExact(g, clockFont, timePart) + DpiF(14.0f) + DpiF(6.0f) + MeasureTextExact(g, dateFont, datePart))) + DpiPx(2);
     }
     const size_t upPos = s.find(L'\x2191');
     if (upPos != std::wstring::npos && upPos > 0) {
         std::wstring leftPart = s.substr(0, upPos);
         while (!leftPart.empty() && leftPart.back() == L' ') leftPart.pop_back();
         std::wstring rightPart = s.substr(upPos);
-        return static_cast<int>(std::ceil(MeasureTextExact(g, font, leftPart) + 8.0f + MeasureTextExact(g, font, rightPart))) + 2;
+        return static_cast<int>(std::ceil(MeasureTextExact(g, font, leftPart) + DpiF(8.0f) + MeasureTextExact(g, font, rightPart))) + DpiPx(2);
     }
     if (s.find(L'\x00B0') != std::wstring::npos) {
-        Gdiplus::Font tempFont(L"Segoe UI", 9.6f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        return static_cast<int>(std::ceil(MeasureTextExact(g, tempFont, s))) + 2;
+        Gdiplus::Font tempFont(L"Segoe UI", PtToPx(9.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        return static_cast<int>(std::ceil(MeasureTextExact(g, tempFont, s))) + DpiPx(2);
     }
     if (s.find(L':') != std::wstring::npos) {
-        Gdiplus::Font clockFont(L"Segoe UI", 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        return static_cast<int>(std::ceil(MeasureTextExact(g, clockFont, s) + 14.0f)) + 2;
+        Gdiplus::Font clockFont(L"Segoe UI", PtToPx(12.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        return static_cast<int>(std::ceil(MeasureTextExact(g, clockFont, s) + DpiF(14.0f))) + DpiPx(2);
     }
-    return static_cast<int>(std::ceil(MeasureTextExact(g, font, s))) + 2;
+    return static_cast<int>(std::ceil(MeasureTextExact(g, font, s))) + DpiPx(2);
 }
 
 void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<std::wstring>& segments,
@@ -1503,7 +1521,7 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
 
         if (!isLeft) {
             // Right Info Pill with crisp vertical dividers between Speed | Temp | Date | Time
-            Gdiplus::Font font(L"Segoe UI", 10.6f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+            Gdiplus::Font font(L"Segoe UI", PtToPx(10.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
             Gdiplus::SolidBrush txt(Gdiplus::Color(242, 236, 242, 250));
             Gdiplus::Pen divPen(Gdiplus::Color(115, 255, 255, 255), 1.0f);
             Gdiplus::StringFormat fmt(Gdiplus::StringFormat::GenericTypographic());
@@ -1511,10 +1529,10 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
             fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
             fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
-            const float padX = 11.0f;
-            const float gapX = 7.0f;
-            const float divTop = 7.0f;
-            const float divBot = static_cast<float>(h) - 7.0f;
+            const float padX = DpiF(11.0f);
+            const float gapX = DpiF(7.0f);
+            const float divTop = DpiF(7.0f);
+            const float divBot = static_cast<float>(h) - DpiF(7.0f);
 
             std::vector<float> segWidths;
             float totalW = 0.0f;
@@ -1535,7 +1553,7 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
                     const size_t upPos = seg.find(L'\x2191');
                     Gdiplus::SolidBrush downGold(Gdiplus::Color(255, 250, 204, 21));
                     Gdiplus::SolidBrush upCyan(Gdiplus::Color(255, 92, 216, 255));
-                    Gdiplus::Font arrowFont(L"Segoe UI", 11.4f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+                    Gdiplus::Font arrowFont(L"Segoe UI", PtToPx(11.4f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
                     Gdiplus::StringFormat lfmt(Gdiplus::StringFormat::GenericTypographic());
                     lfmt.SetAlignment(Gdiplus::StringAlignmentNear);
                     lfmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
@@ -1581,7 +1599,7 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
                     while (!timePart.empty() && timePart.back() == L' ') timePart.pop_back();
                     std::wstring datePart = (dotPos != std::wstring::npos) ? segments[i].substr(dotPos) : L"";
 
-                    Gdiplus::Font clockFont(L"Segoe UI", 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+                    Gdiplus::Font clockFont(L"Segoe UI", PtToPx(12.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
                     Gdiplus::SolidBrush clockTxt(Gdiplus::Color(255, 255, 255, 255));
                     Gdiplus::StringFormat lfmt(Gdiplus::StringFormat::GenericTypographic());
                     lfmt.SetAlignment(Gdiplus::StringAlignmentNear);
@@ -1589,27 +1607,27 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
                     lfmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
                     const float tw = MeasureTextExact(g, clockFont, timePart);
-                    const float badgeW = tw + 14.0f;
-                    const float badgeH = static_cast<float>(h) - 10.0f;
+                    const float badgeW = tw + DpiF(14.0f);
+                    const float badgeH = static_cast<float>(h) - DpiF(10.0f);
                     Gdiplus::GraphicsPath badgePath;
-                    AddRoundRect(badgePath, cx, 5.0f, badgeW, badgeH, badgeH * 0.5f);
+                    AddRoundRect(badgePath, cx, DpiF(5.0f), badgeW, badgeH, badgeH * 0.5f);
                     Gdiplus::SolidBrush badgeBg(Gdiplus::Color(38, 255, 255, 255));
                     Gdiplus::Pen badgeRim(Gdiplus::Color(95, 250, 204, 21), 1.0f);
                     g.FillPath(&badgeBg, &badgePath);
                     g.DrawPath(&badgeRim, &badgePath);
 
                     g.DrawString(timePart.c_str(), static_cast<INT>(timePart.size()), &clockFont,
-                                 Gdiplus::RectF(cx + 7.0f, 0.0f, tw + 4.0f, static_cast<float>(h)), &lfmt, &clockTxt);
+                                 Gdiplus::RectF(cx + DpiF(7.0f), 0.0f, tw + DpiF(4.0f), static_cast<float>(h)), &lfmt, &clockTxt);
 
                     if (!datePart.empty()) {
-                        Gdiplus::Font dateFont(L"Segoe UI", 9.6f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+                        Gdiplus::Font dateFont(L"Segoe UI", PtToPx(9.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
                         Gdiplus::SolidBrush dateBr(Gdiplus::Color(200, 203, 213, 225));
                         const float dw = MeasureTextExact(g, dateFont, datePart);
                         g.DrawString(datePart.c_str(), static_cast<INT>(datePart.size()), &dateFont,
-                                     Gdiplus::RectF(cx + badgeW + 6.0f, 0.0f, dw + 4.0f, static_cast<float>(h)), &lfmt, &dateBr);
+                                     Gdiplus::RectF(cx + badgeW + DpiF(6.0f), 0.0f, dw + DpiF(4.0f), static_cast<float>(h)), &lfmt, &dateBr);
                     }
                 } else if (static_cast<int>(i) == tempSegIdx) {
-                    Gdiplus::Font tempFont(L"Segoe UI", 9.6f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+                    Gdiplus::Font tempFont(L"Segoe UI", PtToPx(9.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
                     Gdiplus::SolidBrush tempBr(Gdiplus::Color(200, 203, 213, 225));
                     g.DrawString(segments[i].c_str(), static_cast<INT>(segments[i].size()), &tempFont, rect, &fmt, &tempBr);
                 } else {
@@ -1650,7 +1668,7 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
             if (!toastText.empty()) {
                 Gdiplus::SolidBrush dotB(toastIsClip ? Gdiplus::Color(255, 251, 191, 36) : Gdiplus::Color(255, 167, 139, 250));
                 g.FillEllipse(&dotB, cx - 3.5f, cy - 3.5f, 7.0f, 7.0f);
-                Gdiplus::Font tf(L"Segoe UI", 8.8f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+                Gdiplus::Font tf(L"Segoe UI", PtToPx(8.8f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
                 Gdiplus::SolidBrush tw(Gdiplus::Color(255, 248, 250, 252));
                 Gdiplus::StringFormat ell;
                 ell.SetLineAlignment(Gdiplus::StringAlignmentCenter);
@@ -1658,7 +1676,7 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
                 ell.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
                 g.DrawString(toastText.c_str(), -1, &tf, Gdiplus::RectF(cx + 9.0f, 0.0f, static_cast<float>(w) - cx - 18.0f, static_cast<float>(h)), &ell, &tw);
             } else {
-                Gdiplus::Font lblFont(L"Segoe UI", 7.6f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+                Gdiplus::Font lblFont(L"Segoe UI", PtToPx(7.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
                 Gdiplus::StringFormat lfmt;
                 lfmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
                 if (mic) {
@@ -1763,11 +1781,11 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
 int MeasureSegmentsPillWidth(const std::vector<std::wstring>& segs) {
     HDC screenDC = GetDC(nullptr);
     Gdiplus::Graphics g(screenDC);
-    Gdiplus::Font font(L"Segoe UI", 10.6f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-    int total = 22;
+    Gdiplus::Font font(L"Segoe UI", PtToPx(10.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    int total = DpiPx(22);
     for (size_t i = 0; i < segs.size(); ++i) {
         total += MeasureSegmentWidth(g, font, segs[i]);
-        if (i + 1 < segs.size()) total += 15;  // 7px gap + 1px divider + 7px gap
+        if (i + 1 < segs.size()) total += DpiPx(15);  // 7px gap + 1px divider + 7px gap
     }
     ReleaseDC(nullptr, screenDC);
     return total;
@@ -2009,7 +2027,7 @@ LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         POINT pt{};
         GetCursorPos(&pt);
         RECT rc{};
-        if (GetWindowRect(g_clockHwnd, &rc) && (pt.x - rc.left) >= 158) {
+        if (GetWindowRect(g_clockHwnd, &rc) && (pt.x - rc.left) >= DpiPx(158)) {
             const short wheel = GET_WHEEL_DELTA_WPARAM(wp);
             // Scroll down -> next month, scroll up -> previous month
             g_calMonthOffset = std::clamp(g_calMonthOffset + (wheel > 0 ? -1 : 1), -120, 120);
@@ -2023,8 +2041,8 @@ LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     if (msg == WM_MOUSEMOVE && hwnd == g_leftCardHwnd && g_volDragging) {
         const int mx = static_cast<short>(LOWORD(lp));
-        // Expanded slider track inside card (x = 186..288)
-        const float level = std::clamp(static_cast<float>(mx - 186) / 102.0f, 0.0f, 1.0f);
+        // Expanded slider track inside card (x = 186..288 at 100% DPI)
+        const float level = std::clamp(static_cast<float>(mx - DpiPx(186)) / DpiF(102.0f), 0.0f, 1.0f);
         SetPlayingAppVolume(level);
         return 0;
     }
@@ -2038,25 +2056,25 @@ LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             const int mx = static_cast<short>(LOWORD(lp));
             const int my = static_cast<short>(HIWORD(lp));
             // Expanded volume slider pill click / drag
-            if (g_volExpanded && my >= 20 && my <= 60 && mx >= 178 && mx <= 298) {
+            if (g_volExpanded && my >= DpiPx(20) && my <= DpiPx(60) && mx >= DpiPx(178) && mx <= DpiPx(298)) {
                 g_volDragging = true;
                 SetCapture(hwnd);
-                const float level = std::clamp(static_cast<float>(mx - 186) / 102.0f, 0.0f, 1.0f);
+                const float level = std::clamp(static_cast<float>(mx - DpiPx(186)) / DpiF(102.0f), 0.0f, 1.0f);
                 SetPlayingAppVolume(level);
                 return 0;
             }
             // Collapsed single speaker button (toggle mute on direct click)
-            if (my >= 20 && my <= 60 && mx >= 292 && mx <= 332) {
+            if (my >= DpiPx(20) && my <= DpiPx(60) && mx >= DpiPx(292) && mx <= DpiPx(332)) {
                 SetPlayingAppVolume(g_appMuted ? 0.8f : 0.0f);
                 return 0;
             }
-            // Bottom centered glass circular buttons: Prev | Play/Pause | Next (card w=348, h=248)
-            if (my >= 178 && my <= 232) {
-                if (mx >= 96 && mx < 146) {
+            // Bottom centered glass circular buttons: Prev | Play/Pause | Next (base w=348, h=248)
+            if (my >= DpiPx(178) && my <= DpiPx(232)) {
+                if (mx >= DpiPx(96) && mx < DpiPx(146)) {
                     SendMediaKey(VK_MEDIA_PREV_TRACK);
-                } else if (mx >= 146 && mx <= 202) {
+                } else if (mx >= DpiPx(146) && mx <= DpiPx(202)) {
                     SendMediaKey(VK_MEDIA_PLAY_PAUSE);
-                } else if (mx > 202 && mx <= 252) {
+                } else if (mx > DpiPx(202) && mx <= DpiPx(252)) {
                     SendMediaKey(VK_MEDIA_NEXT_TRACK);
                 }
             }
@@ -2080,13 +2098,27 @@ float GetTaskbarDpiScale(HWND taskbar) {
     return static_cast<float>(dpi) / 96.0f;
 }
 
-bool IsTaskbarLeftAligned() {
+DWORD ReadExplorerAdvancedDword(PCWSTR name, DWORD fallback) {
     HKEY hk = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", 0, KEY_READ, &hk) == ERROR_SUCCESS) {
-        DWORD val = 1, sz = sizeof(val);
-        const LONG r = RegQueryValueExW(hk, L"TaskbarAl", nullptr, nullptr, reinterpret_cast<BYTE*>(&val), &sz);
+        DWORD val = fallback, sz = sizeof(val);
+        const LONG r = RegQueryValueExW(hk, name, nullptr, nullptr, reinterpret_cast<BYTE*>(&val), &sz);
         RegCloseKey(hk);
-        if (r == ERROR_SUCCESS) return val == 0;
+        if (r == ERROR_SUCCESS) return val;
+    }
+    return fallback;
+}
+
+bool IsWindowCloaked(HWND hw) {
+    using DwmGetWindowAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
+    static DwmGetWindowAttributeFn fn = []() -> DwmGetWindowAttributeFn {
+        HMODULE mod = LoadLibraryW(L"dwmapi.dll");
+        return mod ? reinterpret_cast<DwmGetWindowAttributeFn>(GetProcAddress(mod, "DwmGetWindowAttribute")) : nullptr;
+    }();
+    if (!fn) return false;
+    DWORD cloaked = 0;
+    if (SUCCEEDED(fn(hw, 14 /* DWMWA_CLOAKED */, &cloaked, sizeof(cloaked)))) {
+        return cloaked != 0;
     }
     return false;
 }
@@ -2096,6 +2128,7 @@ BOOL CALLBACK CountVisibleTaskbarAppsProc(HWND hw, LPARAM lp) {
     if (GetWindow(hw, GW_OWNER) != nullptr) return TRUE;
     const LONG_PTR ex = GetWindowLongPtrW(hw, GWL_EXSTYLE);
     if (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) return TRUE;
+    if (IsWindowCloaked(hw)) return TRUE;
     RECT wrc{};
     if (!GetWindowRect(hw, &wrc) || (wrc.right - wrc.left) < 40 || (wrc.bottom - wrc.top) < 40) return TRUE;
     wchar_t title[4] = {};
@@ -2104,32 +2137,35 @@ BOOL CALLBACK CountVisibleTaskbarAppsProc(HWND hw, LPARAM lp) {
     return TRUE;
 }
 
-void GetTaskbarZones(RECT& taskbarRc, int& trayLeft, int& estimatedCenterLeft, int& estimatedCenterRight) {
+void GetTaskbarZones(RECT& taskbarRc, int& trayLeft, int& estimatedCenterLeft, int& estimatedCenterRight,
+                     bool& outLeftAligned, bool& outWidgetsEnabled) {
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (!taskbar) {
         SetRectEmpty(&taskbarRc);
         return;
     }
     GetWindowRect(taskbar, &taskbarRc);
-    const float dpiScale = GetTaskbarDpiScale(taskbar);
+    g_dpiScale = GetTaskbarDpiScale(taskbar);
     HWND tray = FindWindowExW(taskbar, nullptr, L"TrayNotifyWnd", nullptr);
     RECT trayRc{};
     if (tray && GetWindowRect(tray, &trayRc)) {
         trayLeft = trayRc.left;
     } else {
-        trayLeft = taskbarRc.right - static_cast<int>(160.0f * dpiScale);
+        trayLeft = taskbarRc.right - DpiPx(160);
     }
 
     int appCount = 0;
     EnumWindows(CountVisibleTaskbarAppsProc, reinterpret_cast<LPARAM>(&appCount));
 
-    const int approxIcons = std::clamp(appCount + 4, 5, 16);
-    if (IsTaskbarLeftAligned()) {
-        // Left-aligned taskbar: Start + Search + pinned/open buttons occupy the left side
-        estimatedCenterLeft = taskbarRc.left + static_cast<int>(44.0f * dpiScale);
-        estimatedCenterRight = taskbarRc.left + static_cast<int>((approxIcons + 3) * 44.0f * dpiScale);
+    outLeftAligned = (ReadExplorerAdvancedDword(L"TaskbarAl", 1) == 0);
+    outWidgetsEnabled = (ReadExplorerAdvancedDword(L"TaskbarDa", 1) != 0);
+
+    const int approxIcons = std::clamp(appCount + 6, 6, 18);
+    if (outLeftAligned) {
+        estimatedCenterLeft = taskbarRc.left + DpiPx(44);
+        estimatedCenterRight = taskbarRc.left + DpiPx((approxIcons + 3) * 44);
     } else {
-        const int clusterHalf = static_cast<int>(approxIcons * 22.0f * dpiScale);
+        const int clusterHalf = DpiPx(approxIcons * 22.0f);
         const int centerX = (taskbarRc.left + taskbarRc.right) / 2;
         estimatedCenterLeft = centerX - clusterHalf;
         estimatedCenterRight = centerX + clusterHalf;
@@ -2335,12 +2371,13 @@ void UpdateWeatherCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
     const int h = 358;
     const int heroH = 168;
     const int slideX = static_cast<int>(slideDir * (1.0f - anim) * 28.0f);
-    int x = centerX - w / 2 + slideX;
-    const int slideY = static_cast<int>((1.0f - anim) * 14.0f);
-    const int y = anchorTop - h - 10 + slideY;
+    const int bw = DpiPx(w), bh = DpiPx(h);
+    int x = centerX - bw / 2 + DpiPx(static_cast<float>(slideX));
+    const int slideY = DpiPx((1.0f - anim) * 14.0f);
+    const int y = anchorTop - bh - DpiPx(10) + slideY;
     const int scrW = GetSystemMetrics(SM_CXSCREEN);
-    if (x + w > scrW - 10) x = scrW - w - 10;
-    if (x < 10) x = 10;
+    if (x + bw > scrW - DpiPx(10)) x = scrW - bw - DpiPx(10);
+    if (x < DpiPx(10)) x = DpiPx(10);
 
     static int s_anim = 0;
     s_anim++;
@@ -2354,8 +2391,8 @@ void UpdateWeatherCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
     HDC memDC = CreateCompatibleDC(screenDC);
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biWidth = bw;
+    bi.bmiHeader.biHeight = -bh;
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
@@ -2368,6 +2405,7 @@ void UpdateWeatherCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
         g.Clear(Gdiplus::Color(0, 0, 0, 0));
+        g.ScaleTransform(g_dpiScale, g_dpiScale);
 
         Gdiplus::GraphicsPath card;
         AddRoundRect(card, 1.5f, 1.5f, static_cast<float>(w - 3), static_cast<float>(h - 3), 28.0f);
@@ -2398,10 +2436,10 @@ void UpdateWeatherCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
         Gdiplus::SolidBrush muted(Gdiplus::Color(205, 168, 178, 198));
         Gdiplus::SolidBrush goldAmber(Gdiplus::Color(255, 250, 204, 21));
 
-        Gdiplus::Font bigFont(L"Segoe UI", 34.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font condFont(L"Segoe UI", 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font metaFont(L"Segoe UI", 9.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font cityFont(L"Segoe UI", 8.8f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+        Gdiplus::Font bigFont(L"Segoe UI", PtToPxBase(34.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font condFont(L"Segoe UI", PtToPxBase(12.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font metaFont(L"Segoe UI", PtToPxBase(9.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font cityFont(L"Segoe UI", PtToPxBase(8.8f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
 
         const float padX = 28.0f;
         g.DrawString(tel.tempBig.c_str(), -1, &bigFont, Gdiplus::PointF(padX, 18.0f), &white);
@@ -2431,9 +2469,9 @@ void UpdateWeatherCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
             const float curveTop = 284.0f;
             const float curveBot = 330.0f;
 
-            Gdiplus::Font hrFont(L"Segoe UI", 8.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-            Gdiplus::Font rainFont(L"Segoe UI", 7.4f, Gdiplus::FontStyleRegular, Gdiplus::UnitPoint);
-            Gdiplus::Font htFont(L"Segoe UI", 9.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+            Gdiplus::Font hrFont(L"Segoe UI", PtToPxBase(8.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            Gdiplus::Font rainFont(L"Segoe UI", PtToPxBase(7.4f), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font htFont(L"Segoe UI", PtToPxBase(9.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
             Gdiplus::SolidBrush rainCol(Gdiplus::Color(255, 110, 198, 250));
             Gdiplus::StringFormat cfmt;
             cfmt.SetAlignment(Gdiplus::StringAlignmentCenter);
@@ -2493,7 +2531,7 @@ void UpdateWeatherCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
 
     POINT ptSrc{0, 0};
     POINT ptDst{x, y};
-    SIZE sz{w, h};
+    SIZE sz{bw, bh};
     const BYTE cardAlpha = static_cast<BYTE>(std::clamp(anim * 255.0f, 0.0f, 255.0f));
     BLENDFUNCTION bf{AC_SRC_OVER, 0, cardAlpha, AC_SRC_ALPHA};
     UpdateLayeredWindow(hwnd, screenDC, &ptDst, &sz, memDC, &ptSrc, 0, &bf, ULW_ALPHA);
@@ -2527,12 +2565,13 @@ void UpdateClockCalendarCard(HWND hwnd, int centerX, int anchorTop, const Teleme
     const int w = 426;
     const int h = 262;
     const int slideX = static_cast<int>(slideDir * (1.0f - anim) * 28.0f);
-    int x = centerX - w / 2 + slideX;
-    const int slideY = static_cast<int>((1.0f - anim) * 14.0f);
-    const int y = anchorTop - h - 10 + slideY;
+    const int bw = DpiPx(w), bh = DpiPx(h);
+    int x = centerX - bw / 2 + DpiPx(static_cast<float>(slideX));
+    const int slideY = DpiPx((1.0f - anim) * 14.0f);
+    const int y = anchorTop - bh - DpiPx(10) + slideY;
     const int scrW = GetSystemMetrics(SM_CXSCREEN);
-    if (x + w > scrW - 10) x = scrW - w - 10;
-    if (x < 10) x = 10;
+    if (x + bw > scrW - DpiPx(10)) x = scrW - bw - DpiPx(10);
+    if (x < DpiPx(10)) x = DpiPx(10);
 
     SYSTEMTIME st{};
     GetLocalTime(&st);
@@ -2569,8 +2608,8 @@ void UpdateClockCalendarCard(HWND hwnd, int centerX, int anchorTop, const Teleme
     HDC memDC = CreateCompatibleDC(screenDC);
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biWidth = bw;
+    bi.bmiHeader.biHeight = -bh;
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
@@ -2583,6 +2622,7 @@ void UpdateClockCalendarCard(HWND hwnd, int centerX, int anchorTop, const Teleme
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
         g.Clear(Gdiplus::Color(0, 0, 0, 0));
+        g.ScaleTransform(g_dpiScale, g_dpiScale);
 
         // Style 4: Full-Card Teal-Slate to Plum-Violet Frosted Gradient (Suite Harmony with Network Card!)
         Gdiplus::GraphicsPath card;
@@ -2619,9 +2659,9 @@ void UpdateClockCalendarCard(HWND hwnd, int centerX, int anchorTop, const Teleme
         g.DrawLine(&div, 180.0f, 26.0f, 180.0f, static_cast<float>(h - 26));
 
         // Left: Horizontal Bold Time + PM Â· SUNDAY + Full Date
-        Gdiplus::Font bigClock(L"Segoe UI", 33.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font subFont(L"Segoe UI", 9.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font dateFont(L"Segoe UI", 11.4f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+        Gdiplus::Font bigClock(L"Segoe UI", PtToPxBase(33.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font subFont(L"Segoe UI", PtToPxBase(9.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font dateFont(L"Segoe UI", PtToPxBase(11.4f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush mintCyan(Gdiplus::Color(255, 31, 224, 200));
         Gdiplus::SolidBrush tealFill(Gdiplus::Color(255, 20, 184, 166));
         Gdiplus::SolidBrush mintGlow(Gdiplus::Color(58, 31, 224, 200));
@@ -2639,10 +2679,10 @@ void UpdateClockCalendarCard(HWND hwnd, int centerX, int anchorTop, const Teleme
         // Right: Monthly Calendar (Mint-Cyan Accent + Ice-Cyan Fri/Sat Weekend)
         Gdiplus::SolidBrush weekendTxt(Gdiplus::Color(235, 165, 243, 252));
         Gdiplus::SolidBrush weekendTint(Gdiplus::Color(16, 56, 189, 248));
-        Gdiplus::Font monthFont(L"Segoe UI", 12.6f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font yearFont(L"Segoe UI", 10.2f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font calHeadFont(L"Segoe UI", 9.2f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font calDayFont(L"Segoe UI", 9.6f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+        Gdiplus::Font monthFont(L"Segoe UI", PtToPxBase(12.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font yearFont(L"Segoe UI", PtToPxBase(10.2f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font calHeadFont(L"Segoe UI", PtToPxBase(9.2f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font calDayFont(L"Segoe UI", PtToPxBase(9.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
 
         const float calX = 192.0f;
         const float cellW = 29.8f;
@@ -2706,7 +2746,7 @@ void UpdateClockCalendarCard(HWND hwnd, int centerX, int anchorTop, const Teleme
 
     POINT ptSrc{0, 0};
     POINT ptDst{x, y};
-    SIZE sz{w, h};
+    SIZE sz{bw, bh};
     const BYTE cardAlpha = static_cast<BYTE>(std::clamp(anim * 255.0f, 0.0f, 255.0f));
     BLENDFUNCTION bf{AC_SRC_OVER, 0, cardAlpha, AC_SRC_ALPHA};
     UpdateLayeredWindow(hwnd, screenDC, &ptDst, &sz, memDC, &ptSrc, 0, &bf, ULW_ALPHA);
@@ -2726,19 +2766,20 @@ void UpdateNetworkCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
     const int appRows = static_cast<int>(tel.netApps.size());
     const int h = 266 + (appRows > 0 ? appRows * 32 + 12 : 30);
     const int slideX = static_cast<int>(slideDir * (1.0f - anim) * 28.0f);
-    int x = centerX - w / 2 + slideX;
-    const int slideY = static_cast<int>((1.0f - anim) * 14.0f);
-    const int y = anchorTop - h - 10 + slideY;
+    const int bw = DpiPx(w), bh = DpiPx(h);
+    int x = centerX - bw / 2 + DpiPx(static_cast<float>(slideX));
+    const int slideY = DpiPx((1.0f - anim) * 14.0f);
+    const int y = anchorTop - bh - DpiPx(10) + slideY;
     const int scrW = GetSystemMetrics(SM_CXSCREEN);
-    if (x + w > scrW - 10) x = scrW - w - 10;
-    if (x < 10) x = 10;
+    if (x + bw > scrW - DpiPx(10)) x = scrW - bw - DpiPx(10);
+    if (x < DpiPx(10)) x = DpiPx(10);
 
     HDC screenDC = GetDC(nullptr);
     HDC memDC = CreateCompatibleDC(screenDC);
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biWidth = bw;
+    bi.bmiHeader.biHeight = -bh;
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
@@ -2751,6 +2792,7 @@ void UpdateNetworkCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
         g.Clear(Gdiplus::Color(0, 0, 0, 0));
+        g.ScaleTransform(g_dpiScale, g_dpiScale);
 
         // Style 5 Exact Match: Full-Card Continuous Teal-Slate to Plum-Violet Frosted Gradient (no hard circles!)
         Gdiplus::GraphicsPath card;
@@ -2785,11 +2827,11 @@ void UpdateNetworkCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
 
         DrawGlassyRim(g, card, static_cast<float>(h));
 
-        Gdiplus::Font lblFont(L"Segoe UI", 9.4f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font valFont(L"Segoe UI", 16.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font rowFont(L"Segoe UI", 9.8f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font spdFont(L"Segoe UI", 9.2f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font badgeFont(L"Segoe UI", 8.2f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+        Gdiplus::Font lblFont(L"Segoe UI", PtToPxBase(9.4f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font valFont(L"Segoe UI", PtToPxBase(16.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font rowFont(L"Segoe UI", PtToPxBase(9.8f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font spdFont(L"Segoe UI", PtToPxBase(9.2f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font badgeFont(L"Segoe UI", PtToPxBase(8.2f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
 
         Gdiplus::SolidBrush downGold(Gdiplus::Color(255, 250, 204, 21));  // Same yellow as Weather card!
         Gdiplus::SolidBrush cyan(Gdiplus::Color(255, 92, 216, 255));       // Upload in crisp Cyan
@@ -2934,7 +2976,7 @@ void UpdateNetworkCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
 
     POINT ptSrc{0, 0};
     POINT ptDst{x, y};
-    SIZE sz{w, h};
+    SIZE sz{bw, bh};
     const BYTE cardAlpha = static_cast<BYTE>(std::clamp(anim * 255.0f, 0.0f, 255.0f));
     BLENDFUNCTION bf{AC_SRC_OVER, 0, cardAlpha, AC_SRC_ALPHA};
     UpdateLayeredWindow(hwnd, screenDC, &ptDst, &sz, memDC, &ptSrc, 0, &bf, ULW_ALPHA);
@@ -2979,11 +3021,12 @@ void UpdateLeftControlCard(HWND hwnd, int centerX, int anchorTop, const Telemetr
     if (!hwnd) return;
     const int w = 348;
     const int h = 248;
-    int x = centerX - w / 2;
-    const int y = anchorTop - h - 8;
+    const int bw = DpiPx(w), bh = DpiPx(h);
+    int x = centerX - bw / 2;
+    const int y = anchorTop - bh - DpiPx(8);
     const int scrW = GetSystemMetrics(SM_CXSCREEN);
-    if (x + w > scrW - 10) x = scrW - w - 10;
-    if (x < 10) x = 10;
+    if (x + bw > scrW - DpiPx(10)) x = scrW - bw - DpiPx(10);
+    if (x < DpiPx(10)) x = DpiPx(10);
 
     MediaInfo mi = FindActiveMediaInfo();
     {
@@ -3024,8 +3067,8 @@ void UpdateLeftControlCard(HWND hwnd, int centerX, int anchorTop, const Telemetr
     HDC memDC = CreateCompatibleDC(screenDC);
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biWidth = bw;
+    bi.bmiHeader.biHeight = -bh;
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
@@ -3039,6 +3082,7 @@ void UpdateLeftControlCard(HWND hwnd, int centerX, int anchorTop, const Telemetr
         g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
         g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
         g.Clear(Gdiplus::Color(0, 0, 0, 0));
+        g.ScaleTransform(g_dpiScale, g_dpiScale);
 
         // Modern frosted dark glass outer shell
         Gdiplus::GraphicsPath outer;
@@ -3107,8 +3151,8 @@ void UpdateLeftControlCard(HWND hwnd, int centerX, int anchorTop, const Telemetr
         Gdiplus::SolidBrush discDot(Gdiplus::Color(255, 251, 146, 60));
         g.FillEllipse(&discDot, 36.0f, 36.0f, 8.0f, 8.0f);
 
-        Gdiplus::Font titleFont(L"Segoe UI", 9.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
-        Gdiplus::Font subFont(L"Segoe UI", 7.6f, Gdiplus::FontStyleRegular, Gdiplus::UnitPoint);
+        Gdiplus::Font titleFont(L"Segoe UI", PtToPxBase(9.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font subFont(L"Segoe UI", PtToPxBase(7.6f), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::StringFormat ell;
         ell.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
         ell.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
@@ -3124,7 +3168,7 @@ void UpdateLeftControlCard(HWND hwnd, int centerX, int anchorTop, const Telemetr
         Gdiplus::StringFormat cfmt;
         cfmt.SetAlignment(Gdiplus::StringAlignmentCenter);
         cfmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-        Gdiplus::Font spkFont(L"Segoe UI Symbol", 11.5f, Gdiplus::FontStyleRegular, Gdiplus::UnitPoint);
+        Gdiplus::Font spkFont(L"Segoe UI Symbol", PtToPxBase(11.5f), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
 
         if (g_volExpanded) {
             // Expanded pill containing draggable slider line (x=186..288) + speaker icon (right)
@@ -3169,7 +3213,7 @@ void UpdateLeftControlCard(HWND hwnd, int centerX, int anchorTop, const Telemetr
         g.FillPath(&white, &fill);
 
         // Bottom 3 centered frosted circular controls: Prev | Play/Pause | Next
-        Gdiplus::Font btnFont(L"Segoe UI Symbol", 14.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+        Gdiplus::Font btnFont(L"Segoe UI Symbol", PtToPxBase(14.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush ctrlBg(Gdiplus::Color(145, 20, 22, 28));
         Gdiplus::SolidBrush playBg(Gdiplus::Color(175, 28, 30, 38));
 
@@ -3192,7 +3236,7 @@ void UpdateLeftControlCard(HWND hwnd, int centerX, int anchorTop, const Telemetr
 
     POINT ptSrc{0, 0};
     POINT ptDst{x, y};
-    SIZE sz{w, h};
+    SIZE sz{bw, bh};
     BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     UpdateLayeredWindow(hwnd, screenDC, &ptDst, &sz, memDC, &ptSrc, 0, &bf, ULW_ALPHA);
     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
@@ -3206,7 +3250,7 @@ void UpdateLeftControlCard(HWND hwnd, int centerX, int anchorTop, const Telemetr
 int MeasureEventPillWidth(const std::wstring& s) {
     HDC screenDC = GetDC(nullptr);
     Gdiplus::Graphics g(screenDC);
-    Gdiplus::Font font(L"Segoe UI", 9.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+    Gdiplus::Font font(L"Segoe UI", PtToPx(9.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::StringFormat fmt;
     fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
     Gdiplus::RectF bound;
@@ -3263,7 +3307,7 @@ void UpdateEventPill(HWND hwnd, int centerX, int y, int curW, int h, float alpha
 
             const float textFade = std::clamp((curW - 46.0f) / 48.0f, 0.0f, 1.0f) * alpha;
             if (textFade > 0.04f) {
-                Gdiplus::Font tf(L"Segoe UI", 9.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPoint);
+                Gdiplus::Font tf(L"Segoe UI", PtToPx(9.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
                 Gdiplus::SolidBrush tw(Gdiplus::Color(static_cast<BYTE>(255.0f * textFade), 248, 250, 252));
                 Gdiplus::StringFormat ell;
                 ell.SetLineAlignment(Gdiplus::StringAlignmentCenter);
@@ -3365,7 +3409,8 @@ void WorkerLoop() {
 
         RECT tbRc{};
         int trayLeft = 0, cLeft = 0, cRight = 0;
-        GetTaskbarZones(tbRc, trayLeft, cLeft, cRight);
+        bool leftAligned = false, widgetsEnabled = false;
+        GetTaskbarZones(tbRc, trayLeft, cLeft, cRight, leftAligned, widgetsEnabled);
 
         const bool hide = IsRectEmpty(&tbRc) || (s.hideInFullscreen && IsFullscreenOnPrimary());
         if (hide) {
@@ -3384,8 +3429,8 @@ void WorkerLoop() {
             continue;
         }
 
-        const int inset = s.verticalInset;
-        const int pillH = std::max(24, static_cast<int>(tbRc.bottom - tbRc.top) - inset * 2);
+        const int inset = DpiPx(static_cast<float>(s.verticalInset));
+        const int pillH = std::max(DpiPx(24), static_cast<int>(tbRc.bottom - tbRc.top) - inset * 2);
         const int pillY = tbRc.top + inset;
 
         Telemetry tel;
@@ -3393,6 +3438,8 @@ void WorkerLoop() {
             std::lock_guard<std::mutex> lock(g_telMtx);
             tel = g_tel;
         }
+
+        int rightPillLeft = trayLeft - DpiPx(static_cast<float>(s.trayGap));
 
         // Right Info Pill with Progressive Auto-Compact
         if (s.rightEnabled) {
@@ -3421,7 +3468,7 @@ void WorkerLoop() {
             std::vector<std::wstring> netClockOnlySegs{netMini, timeBuf};
             std::vector<std::wstring> clockOnlySegs{clockFull};
 
-            const int availRight = (trayLeft - s.trayGap) - (cRight + 8);
+            const int availRight = (trayLeft - DpiPx(static_cast<float>(s.trayGap))) - (cRight + DpiPx(8));
             const int wFull = MeasureSegmentsPillWidth(fullSegs);
             const int wNoTempFull = MeasureSegmentsPillWidth(noTempFullSegs);
             const int wNoTempMini = MeasureSegmentsPillWidth(noTempMiniNetSegs);
@@ -3458,7 +3505,8 @@ void WorkerLoop() {
             }
 
             if (!chosen.empty()) {
-                const int px = trayLeft - s.trayGap - w;
+                const int px = trayLeft - DpiPx(static_cast<float>(s.trayGap)) - w;
+                rightPillLeft = px;
                 UpdatePillSurface(g_rightHwnd, px, pillY, w, pillH, chosen, netIdx, tempIdx, clockIdx, false, false, false, 0.0f, L"", false, tick, s);
             } else {
                 g_netLeft.store(0);
@@ -3588,17 +3636,23 @@ void WorkerLoop() {
             ShowWindow(g_clockHwnd, SW_HIDE);
         }
 
-        // Left Reactive Pill (Music Visualizer + Mic/Cam â€” stays separate from Events)
-        int musicEnd = tbRc.left + s.leftMargin;
+        // Left Reactive Pill (Music Visualizer + Mic/Cam - avoids Widgets & taskbar buttons)
+        const int leftZoneStart = leftAligned
+            ? (cRight + DpiPx(12))
+            : (tbRc.left + (widgetsEnabled ? DpiPx(164) : DpiPx(static_cast<float>(s.leftMargin))));
+        const int leftZoneEnd = leftAligned
+            ? (rightPillLeft - DpiPx(12))
+            : (cLeft - DpiPx(8));
+        int musicEnd = leftZoneStart;
         if (s.leftEnabled && (tel.micActive || tel.camActive || tel.audioPeak > 0.015f || IsWindowVisible(g_leftCardHwnd))) {
-            int contentW = 20;
-            if (tel.micActive) contentW += 36;
-            if (tel.camActive) contentW += 38;
-            if (tel.audioPeak > 0.015f || IsWindowVisible(g_leftCardHwnd)) contentW += 172;
-            const int availLeft = (cLeft - 8) - (tbRc.left + s.leftMargin);
+            int contentW = DpiPx(20);
+            if (tel.micActive) contentW += DpiPx(36);
+            if (tel.camActive) contentW += DpiPx(38);
+            if (tel.audioPeak > 0.015f || IsWindowVisible(g_leftCardHwnd)) contentW += DpiPx(172);
+            const int availLeft = leftZoneEnd - leftZoneStart;
             const int finalW = (std::min)(contentW, availLeft);
-            if (finalW >= 34) {
-                const int lx = tbRc.left + s.leftMargin;
+            if (finalW >= DpiPx(34)) {
+                const int lx = leftZoneStart;
                 musicEnd = lx + finalW;
                 g_leftPillLeft.store(lx);
                 g_leftPillRight.store(lx + finalW);
@@ -3666,12 +3720,12 @@ void WorkerLoop() {
                     animatingEvent = true;
                 }
 
-                const int slotLeft = (musicEnd > tbRc.left + s.leftMargin) ? (musicEnd + 10) : (tbRc.left + s.leftMargin);
-                const int availGap = (cLeft - 10) - slotLeft;
+                const int slotLeft = (musicEnd > leftZoneStart) ? (musicEnd + DpiPx(10)) : leftZoneStart;
+                const int availGap = leftZoneEnd - slotLeft;
                 const int neededW = MeasureEventPillWidth(g_eventText);
                 const int targetW = (std::min)(neededW, availGap);
-                if (targetW >= 54) {
-                    const int curW = (std::max)(22, static_cast<int>(22.0f + (targetW - 22.0f) * progress));
+                if (targetW >= DpiPx(54)) {
+                    const int curW = (std::max)(DpiPx(22), static_cast<int>(DpiF(22.0f) + (targetW - DpiF(22.0f)) * progress));
                     const int centerSlotX = slotLeft + targetW / 2;
                     UpdateEventPill(g_eventHwnd, centerSlotX, pillY, curW, pillH, alpha, g_eventText, g_eventDotColor, s);
                 } else {
