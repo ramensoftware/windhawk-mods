@@ -1672,7 +1672,7 @@ size_t FindLockOffset(BYTE* manager) {
 // MSVC x64 passes (this, holder) in (rcx, rdx); ARM64 uses x0 (this) and x8
 // (indirect result).
 void AcquireExclusive(void* lock, void** holder) {
-#if defined(__aarch64__)
+#if defined(_M_ARM64)
   register void* x0 asm("x0") = lock;
   register void** x8 asm("x8") = holder;
   asm volatile("blr %2" : "+r"(x0), "+r"(x8) : "r"(g_acquireExclusive)
@@ -1706,7 +1706,7 @@ HRESULT STDMETHODCALLTYPE MoveDesktop_Hook(void* self, void* a, void* b, void* c
 
 // Finds MoveDesktop and the lock once; false if this build doesn't have them.
 bool Find() {
-#if defined(__x86_64__) || defined(__aarch64__)
+#if defined(_WIN64)
   static int found = 0;  // 1 found, -1 not
   if (found) return found > 0;
   HMODULE module = GetModuleHandleW(L"twinui.pcshell.dll");
