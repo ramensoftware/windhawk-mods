@@ -5,6 +5,7 @@
 // @version         1.0.0
 // @author          r4ndomico
 // @github          https://github.com/r4ndomico
+// @donateUrl       https://ko-fi.com/r4ndomico
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -O3 -lgdi32 -luser32 -lshell32 -lcomctl32 -luxtheme -lole32 -loleaut32 -luuid -lmsimg32 -lshlwapi -lwindowscodecs -ldwmapi -lgdiplus -lwinmm -lmfplat -lmfreadwrite -lmfuuid
@@ -72,6 +73,8 @@ the focus:
 ---
 
 *Feito com carinho no Brasil/RJ* 🇧🇷
+
+If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/r4ndomico) ☕
 */
 // ==/WindhawkModReadme==
 
