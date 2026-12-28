@@ -17,7 +17,7 @@
 
 Shows real Windows notifications on the Windows 11 lock screen (LockApp) as a scrollable iPhone-style glass stack.
 
-![Preview](https://raw.githubusercontent.com/yxxxxs5/windhawk-mods/main/preview.png)
+![Preview](https://raw.githubusercontent.com/yxxxxs5/assets/main/preview.png)
 
 ## Features
 - Real Windows app notifications
