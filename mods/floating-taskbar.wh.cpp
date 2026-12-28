@@ -10,7 +10,7 @@
 // @include         explorer.exe
 // @include         ShellHost.exe
 // @architecture    x86-64
-// @compilerOptions -ladvapi32 -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -luser32 -lwindowsapp
+// @compilerOptions -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -luser32 -lwindowsapp
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -29,7 +29,7 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
 
 ### Features
 
-- **Floating Layout & Dimensions**: Customize the floating bar width (fixed pixel width or auto-fit to content), taskbar area height, bottom floating gap, and bar corner radius. Taskbar icons and system tray items are automatically vertically centered inside the bar.
+- **Floating Layout & Dimensions**: Customize the floating bar width (fixed pixel width or auto-fit to content), taskbar area height, bottom floating gap, and bar corner radius. Taskbar icons and system tray items are automatically vertically centered inside the bar, and taskbar icons can optionally be left-aligned while the mod is enabled without changing Windows settings.
 - **Hover & Visual Polish**: Customize the corner radius of tray and (when enabled) taskbar app hover highlights, optionally hide all taskbar app button highlights while preserving system tray highlights, apply rounded corners to taskbar tooltips, hide the Start button focus rectangle, and clean up stacked multi-window taskbar highlights.
 - **Flexible Background Styles**: Choose from 7 background modes:
   - **Follow system**: Keeps the default Windows taskbar background.
@@ -63,7 +63,7 @@ Contact email: chaochenzhudian@gmail.com
 
 ### 核心功能
 
-- **悬浮布局与尺寸定制**：可自定义悬浮条长度（固定像素宽度或按内容自动适应）、任务栏区域高度、底部悬浮间距以及任务栏圆角半径；任务栏图标与系统托盘内容会在悬浮条内自动垂直居中。
+- **悬浮布局与尺寸定制**：可自定义悬浮条长度（固定像素宽度或按内容自动适应）、任务栏区域高度、底部悬浮间距以及任务栏圆角半径；任务栏图标与系统托盘内容会在悬浮条内自动垂直居中，并支持在启用期间将任务栏图标设为左对齐而不改动 Windows 系统设置。
 - **悬停与视觉细节优化**：可自定义托盘及（未隐藏时）任务栏应用待选框的圆角半径；可选隐藏任务栏应用按钮待选框并保留系统托盘待选框；自动将任务栏悬停提示（ToolTip）调整为圆角；隐藏开始按钮焦点外框，并清理多窗口任务的叠加高亮效果。
 - **多样化背景画刷**：内置 7 种背景模式：
   - **跟随系统**：沿用 Windows 原生任务栏背景。
@@ -144,6 +144,16 @@ Contact email: chaochenzhudian@gmail.com
     $description:zh-CN: >-
       隐藏任务栏应用按钮的悬停、按下与活动状态待选框，同时保留系统托盘待选框。
       关闭时仅隐藏多窗口叠加高亮。
+  - forceLeftAlignedIcons: true
+    $name: Force left-aligned icons
+    $name:zh-CN: 强制任务栏图标左对齐
+    $description: >-
+      Align taskbar icons to the left while the mod is enabled without changing
+      Windows settings. Turn off to follow your Windows taskbar alignment
+      setting.
+    $description:zh-CN: >-
+      启用本 Mod 期间将任务栏图标保持为左侧对齐，不会修改 Windows 系统设置；
+      关闭后沿用系统自身的任务栏对齐方式，禁用或卸载本 Mod 时自动还原。
   $name: Floating taskbar
   $name:zh-CN: 悬浮任务栏
 - taskbarBackgroundBrush:
@@ -310,6 +320,7 @@ std::atomic<int> g_settingFloatMargin{0};
 std::atomic<int> g_settingCornerRadius{0};
 std::atomic<int> g_settingHoverCornerRadius{15};
 std::atomic<bool> g_settingHideTaskButtonHighlights{true};
+std::atomic<bool> g_settingForceLeftAlignedIcons{true};
 std::atomic<double> g_hoverRadiusDip{8.0};
 std::atomic<double> g_systemTaskbarContentHeightDip{0.0};
 std::mutex g_settingsMutex;
@@ -2045,6 +2056,8 @@ void LoadSettings() {
         std::clamp(Wh_GetIntSetting(L"floatingBar.hoverCornerRadius"), 0, 1000);
     const bool hideTaskButtonHighlights =
         Wh_GetIntSetting(L"floatingBar.hideTaskButtonHighlights") != 0;
+    const bool forceLeftAlignedIcons =
+        Wh_GetIntSetting(L"floatingBar.forceLeftAlignedIcons") != 0;
 
     g_settingTaskbarWidth = taskbarWidth;
     g_settingTaskbarAreaHeight = taskbarAreaHeight;
@@ -2052,6 +2065,7 @@ void LoadSettings() {
     g_settingCornerRadius = cornerRadius;
     g_settingHoverCornerRadius = hoverCornerRadius;
     g_settingHideTaskButtonHighlights = hideTaskButtonHighlights;
+    g_settingForceLeftAlignedIcons = forceLeftAlignedIcons;
 
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -7787,6 +7801,33 @@ void StopLayoutCalibrationTimer() {
     }
 }
 
+using TaskbarSettings_Alignment_t = int(WINAPI*)(void* pThis);
+TaskbarSettings_Alignment_t TaskbarSettings_Alignment_Original = nullptr;
+int WINAPI TaskbarSettings_Alignment_Hook(void* pThis) {
+    HookScope hookScope;
+
+    const int original = TaskbarSettings_Alignment_Original(pThis);
+    if (!g_unloading && g_settingForceLeftAlignedIcons.load()) {
+        return 0;  // TaskbarAlignment::Left
+    }
+    return original;
+}
+
+using TaskbarSettings_get_Alignment_t = HRESULT(WINAPI*)(void* pThis,
+                                                         int* value);
+TaskbarSettings_get_Alignment_t TaskbarSettings_get_Alignment_Original =
+    nullptr;
+HRESULT WINAPI TaskbarSettings_get_Alignment_Hook(void* pThis, int* value) {
+    HookScope hookScope;
+
+    const HRESULT result = TaskbarSettings_get_Alignment_Original(pThis, value);
+    if (SUCCEEDED(result) && value && !g_unloading &&
+        g_settingForceLeftAlignedIcons.load()) {
+        *value = 0;  // TaskbarAlignment::Left
+    }
+    return result;
+}
+
 bool HookTaskbarDllSymbols() {
     HMODULE module = LoadLibraryEx(L"taskbar.dll", nullptr,
                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -7854,6 +7895,18 @@ bool HookTaskbarDllSymbols() {
             {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
             &RefCountDecref_Original,
             nullptr,
+            true,
+        },
+        {
+            {LR"(public: enum winrt::WindowsUdk::UI::Shell::TaskbarAlignment __cdecl winrt::WindowsUdk::UI::Shell::implementation::TaskbarSettings::Alignment(void))"},
+            &TaskbarSettings_Alignment_Original,
+            TaskbarSettings_Alignment_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::WindowsUdk::UI::Shell::implementation::TaskbarSettings,struct winrt::WindowsUdk::UI::Shell::ITaskbarSettings>::get_Alignment(int *))"},
+            &TaskbarSettings_get_Alignment_Original,
+            TaskbarSettings_get_Alignment_Hook,
             true,
         },
     };
@@ -9071,83 +9124,20 @@ void ReleaseAppliedTaskbarStatesOnCurrentThread(PVOID) {
     }
 }
 
-#define FLOATING_TASKBAR_WIDE_STRING_IMPL(x) L##x
-#define FLOATING_TASKBAR_WIDE_STRING(x) FLOATING_TASKBAR_WIDE_STRING_IMPL(x)
-
-bool EnsureLeftTaskbarAlignmentForCurrentBuild() {
-    constexpr PCWSTR kAlignmentBuildStampValueName =
-        L"InitialLeftAlignmentBuildStamp";
-    constexpr PCWSTR kCurrentBuildStamp =
-        FLOATING_TASKBAR_WIDE_STRING(__DATE__) L" "
-        FLOATING_TASKBAR_WIDE_STRING(__TIME__);
-    constexpr PCWSTR kExplorerAdvancedKeyPath =
-        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
-    constexpr PCWSTR kTaskbarAlignmentValueName = L"TaskbarAl";
-
-    WCHAR savedBuildStamp[64]{};
-    Wh_GetStringValue(kAlignmentBuildStampValueName, savedBuildStamp,
-                      ARRAYSIZE(savedBuildStamp));
-    if (wcscmp(savedBuildStamp, kCurrentBuildStamp) == 0) {
-        return false;
-    }
-
-    HKEY advancedKey = nullptr;
-    LSTATUS status = RegCreateKeyExW(
-        HKEY_CURRENT_USER, kExplorerAdvancedKeyPath, 0, nullptr,
-        REG_OPTION_NON_VOLATILE, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr,
-        &advancedKey, nullptr);
-    if (status != ERROR_SUCCESS) {
-        Wh_Log(L"Failed to open Explorer\\Advanced key: %ld", status);
-        return false;
-    }
-
-    DWORD currentAlignment = 1;
-    DWORD valueType = 0;
-    DWORD valueSize = sizeof(currentAlignment);
-    LSTATUS queryStatus = RegQueryValueExW(
-        advancedKey, kTaskbarAlignmentValueName, nullptr, &valueType,
-        reinterpret_cast<LPBYTE>(&currentAlignment), &valueSize);
-
-    bool alignmentChanged = false;
-    if (queryStatus != ERROR_SUCCESS || valueType != REG_DWORD ||
-        currentAlignment != 0) {
-        const DWORD leftAlignment = 0;
-        status = RegSetValueExW(
-            advancedKey, kTaskbarAlignmentValueName, 0, REG_DWORD,
-            reinterpret_cast<const BYTE*>(&leftAlignment),
-            sizeof(leftAlignment));
-        if (status != ERROR_SUCCESS) {
-            RegCloseKey(advancedKey);
-            Wh_Log(L"Failed to set TaskbarAl to left: %ld", status);
-            return false;
-        }
-        alignmentChanged = true;
-    }
-
-    RegCloseKey(advancedKey);
-
-    if (!Wh_SetStringValue(kAlignmentBuildStampValueName, kCurrentBuildStamp)) {
-        Wh_Log(L"Failed to persist InitialLeftAlignmentBuildStamp");
-    }
-
-    if (alignmentChanged) {
-        if (FindFirstTaskbarWindow()) {
-            ForEachTaskbarWindow([](HWND hWnd) {
-                SendMessageTimeoutW(
-                    hWnd, WM_SETTINGCHANGE, 0,
-                    reinterpret_cast<LPARAM>(L"TraySettings"),
-                    SMTO_ABORTIFHUNG | SMTO_NORMAL, 1000, nullptr);
-            });
-        } else if (HWND primaryTaskbarWnd =
-                       FindWindowW(L"Shell_TrayWnd", nullptr)) {
+void KickTaskbarAlignmentRefresh(bool wait = false) {
+    if (wait) {
+        ForEachTaskbarWindow([](HWND hWnd) {
+            SendMessageW(hWnd, WM_SETTINGCHANGE, 0,
+                         reinterpret_cast<LPARAM>(L"TraySettings"));
+        });
+    } else {
+        ForEachTaskbarWindow([](HWND hWnd) {
             SendMessageTimeoutW(
-                primaryTaskbarWnd, WM_SETTINGCHANGE, 0,
+                hWnd, WM_SETTINGCHANGE, 0,
                 reinterpret_cast<LPARAM>(L"TraySettings"),
                 SMTO_ABORTIFHUNG | SMTO_NORMAL, 1000, nullptr);
-        }
+        });
     }
-
-    return alignmentChanged;
 }
 
 BOOL Wh_ModInit() {
@@ -9212,12 +9202,15 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    const bool alignmentChanged = EnsureLeftTaskbarAlignmentForCurrentBuild();
+    const bool forceLeft = g_settingForceLeftAlignedIcons.load();
+    if (forceLeft) {
+        KickTaskbarAlignmentRefresh();
+    }
 
     ApplyToAllTaskbarsNow();
     KickTaskbarRelayout();
     KickTaskbarHeightUpdate();
-    if (alignmentChanged) {
+    if (forceLeft) {
         ScheduleTaskbarLayoutCalibration();
     }
 
@@ -9227,7 +9220,10 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
+    const bool prevForceLeft = g_settingForceLeftAlignedIcons.load();
     LoadSettings();
+    const bool alignmentSettingChanged =
+        g_settingForceLeftAlignedIcons.load() != prevForceLeft;
     g_settingsVersion.fetch_add(1);
     ResetLoggedFlags();
 
@@ -9237,6 +9233,10 @@ void Wh_ModSettingsChanged() {
 
     if (g_unloading) {
         return;
+    }
+
+    if (alignmentSettingChanged) {
+        KickTaskbarAlignmentRefresh();
     }
 
     ForEachTaskbarWindow([](HWND hWnd) {
@@ -9251,7 +9251,7 @@ void Wh_ModSettingsChanged() {
     });
 
     const int areaHeightPx = g_settingTaskbarAreaHeight.load();
-    if (areaHeightPx > 0) {
+    if (areaHeightPx > 0 || alignmentSettingChanged) {
         ScheduleTaskbarLayoutCalibration();
     }
 
@@ -9275,6 +9275,9 @@ void Wh_ModBeforeUninit() {
                             ReleaseAppliedTaskbarStatesOnCurrentThread, nullptr);
     }
 
+    if (g_settingForceLeftAlignedIcons.load()) {
+        KickTaskbarAlignmentRefresh(true);
+    }
     KickTaskbarRelayout();
     KickTaskbarHeightUpdate();
     RemoveControlCenterHook();
