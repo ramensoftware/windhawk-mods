@@ -4,7 +4,7 @@
 // @name:ru-RU      Cinema — Плеер на панели задач
 // @description     Control music and video from the Windows 11 taskbar. Pin an app, adjust its volume or switch Windows audio outputs.
 // @description:ru-RU Управляйте музыкой и видео с панели задач Windows 11. Закрепляйте приложения, меняйте их громкость и выбирайте выход звука Windows.
-// @version         1.0.3
+// @version         1.0.4
 // @author          dek1ch
 // @github          https://github.com/dek1ch
 // @license         MIT
@@ -17,7 +17,7 @@
 /*
 # Cinema
 
-Cinema manages several media apps from one taskbar player. Pin your music app, switch to a browser video, lower its volume and close Cinema to return to the music. You can also send Windows audio to your headphones without changing the pinned app.
+Cinema brings source selection, app volume and Windows playback output into one taskbar player. Pin your music app, select a browser video temporarily, adjust its volume and send Windows audio to your headphones. Close the popup to return the playback controls to your pinned app. Cinema shares its taskbar integration with Island Media Controls and uses this pinned-source workflow for its own player and mixer.
 
 ![Cinema 1.0.0 with the app mixer and output picker](https://raw.githubusercontent.com/dek1ch/Cinema/f8e31cf694a93af91d6955429c883fb49c714f57/media/cinema-en.png)
 
@@ -58,7 +58,7 @@ These three settings are **off by default**.
 
 ## По-русски
 
-Закрепите приложение с музыкой, выберите видео в браузере и убавьте его громкость. Когда закроете Cinema, плеер вернётся к музыке. Здесь же можно переключить звук Windows на наушники, сохранив закрепление.
+Cinema объединяет выбор источника, громкость приложений и аудиовыход Windows. Закрепите приложение с музыкой, временно выберите видео в браузере и убавьте его громкость. В том же окне можно переключить звук Windows на наушники. Когда закроете Cinema, кнопки снова будут управлять закреплённым приложением. Cinema использует интеграцию Island Media Controls с панелью задач, а выбор закреплённого и временного источника связывает плеер с микшером.
 
 На Windows 11 x64 отключите Island Media Controls и другие копии Cinema. Для микшера и выбора устройства оставьте вид **Cinema**. В компактном и боковом режимах сохранены исходные кнопки.
 
@@ -1405,6 +1405,7 @@ std::array<PopupSeekLayerMotion, static_cast<size_t>(PopupSeekLayer::Count)>
     g_popupSeekLayerMotions{};
 
 std::atomic_bool g_unloading = false;
+std::atomic_bool g_cleanupStarted = false;
 std::atomic_bool studioQuiet = false, studioDeferHD = false, studioFull = false;
 bool studioMotion = true;
 std::atomic_bool g_modActive = false;
@@ -1423,20 +1424,52 @@ bool IsModActive() {
     return g_modActive.load() && !g_unloading.load();
 }
 
-constexpr DWORD kWorkerStopTimeoutMs = 2500;
+class ScopedComApartment {
+    HRESULT status_ = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
-bool JoinStoppedWorker(std::optional<std::thread>& thread) noexcept {
-    if (!thread || !thread->joinable())
-        return true;
-    if (WaitForSingleObject(thread->native_handle(), kWorkerStopTimeoutMs) != WAIT_OBJECT_0)
-        return false;
-    try {
-        thread->join();
-        thread.reset();
-        return true;
-    } catch (...) {
-        return false;
+public:
+    ScopedComApartment() = default;
+    ScopedComApartment(const ScopedComApartment&) = delete;
+    ScopedComApartment& operator=(const ScopedComApartment&) = delete;
+    ~ScopedComApartment() {
+        if (SUCCEEDED(status_))
+            CoUninitialize();
     }
+    HRESULT status() const noexcept { return status_; }
+};
+
+// Opt in only at call sites that can use outbound COM cancellation. Do not
+// cancel subscription revocation, since it must finish before unload.
+class ScopedComCancellation {
+    bool enabled_ = SUCCEEDED(CoEnableCallCancellation(nullptr));
+
+public:
+    ScopedComCancellation() = default;
+    ScopedComCancellation(const ScopedComCancellation&) = delete;
+    ScopedComCancellation& operator=(const ScopedComCancellation&) = delete;
+    ~ScopedComCancellation() {
+        if (enabled_)
+            CoDisableCallCancellation(nullptr);
+    }
+};
+
+template <class Thread>
+void JoinWorkerWithComCancellation(Thread& thread) {
+    if (!thread.joinable())
+        return;
+    auto handle = thread.native_handle();
+    const DWORD id = GetThreadId(handle);
+    while (WaitForSingleObject(handle, 100) == WAIT_TIMEOUT) {
+        if (g_unloading && id)
+            CoCancelCall(id, 0);
+    }
+    thread.join();
+}
+
+void JoinWorker(std::optional<std::thread>& thread) {
+    if (thread)
+        JoinWorkerWithComCancellation(*thread);
+    thread.reset();
 }
 
 constexpr auto kMediaPropertiesAsyncTimeout = std::chrono::milliseconds(1500);
@@ -1488,6 +1521,10 @@ auto GetAsyncResultWithTimeout(AsyncOperation const& operation,
 }
 
 std::atomic<HWND> g_taskbarWnd = nullptr;
+// A plain message window keeps the UI owner addressable during layout rebuilds.
+std::atomic<HWND> g_cinemaCleanupAnchor{nullptr};
+std::atomic_bool g_cinemaUiClean{false};
+std::atomic_bool g_cinemaUiCleaning{false};
 [[clang::no_destroy]] Grid g_playerGrid = nullptr;
 // Worker notifications; the envelope itself is advanced only on the UI thread.
 std::atomic<bool> g_trackGlowRequest = false, g_trackGlowReady = true, g_trackGlowWaiting = false;
@@ -2015,6 +2052,7 @@ struct PopupOverlayWgcRenderParameters {
 };
 PopupOverlayWgcRenderParameters g_popupOverlayWgcRenderParameters;
 std::atomic_bool g_popupOverlayWgcRunning = false;
+std::mutex g_popupCaptureCloseMutex;
 bool g_popupOverlayWgcFrameCallbackHooked = false;
 std::atomic<bool> g_popupOverlayWgcDirtyRegionsEnabled{false};
 std::atomic<int> g_popupOverlayWgcBorderlessAccessState{0};
@@ -4432,20 +4470,69 @@ struct Request {
     UINT_PTR ticket;
     Request* next = nullptr;
     bool started = false, finished = false, succeeded = false;
+    bool cleanup = false;
 };
 std::mutex guard;
 std::atomic_uint inFlight{};
-std::atomic_bool hookError{};
+struct HookSlot {
+    bool reserved = false;
+    HHOOK retired = nullptr;
+};
+std::mutex hookSlotsMutex;
+std::array<HookSlot, 16> hookSlots;
 struct CallbackLease {
     CallbackLease() { ++inFlight; }
-    ~CallbackLease() { --inFlight; }
+    ~CallbackLease() {
+        if (inFlight.fetch_sub(1) == 1 && g_unloading)
+            inFlight.notify_all();
+    }
 };
-bool Drain() noexcept {
-    const auto start = GetTickCount64();
-    while (inFlight.load() && GetTickCount64() - start < 300)
-        Sleep(1);
-    return !inFlight.load();
+void Drain() noexcept {
+    while (auto count = inFlight.load())
+        inFlight.wait(count);
 }
+
+bool RemoveHook(HHOOK hook) noexcept {
+    return UnhookWindowsHookEx(hook) || GetLastError() == ERROR_INVALID_HOOK_HANDLE;
+}
+
+std::optional<size_t> ReserveHookSlot() {
+    std::lock_guard lock(hookSlotsMutex);
+    for (size_t i = 0; i < hookSlots.size(); ++i) {
+        if (!hookSlots[i].reserved) {
+            hookSlots[i].reserved = true;
+            return i;
+        }
+    }
+    return {};
+}
+
+void FinishHook(size_t slot, HHOOK hook) {
+    const bool removed = !hook || RemoveHook(hook);
+    std::lock_guard lock(hookSlotsMutex);
+    hookSlots[slot] = { !removed, removed ? nullptr : hook };
+}
+
+bool HasRetiredHooks() {
+    std::lock_guard lock(hookSlotsMutex);
+    return std::any_of(hookSlots.begin(), hookSlots.end(),
+                       [](const auto& slot) { return slot.retired != nullptr; });
+}
+
+bool RetryRetiredHooks() {
+    for (size_t i = 0; i < hookSlots.size(); ++i) {
+        HHOOK handle;
+        {
+            std::lock_guard lock(hookSlotsMutex);
+            handle = std::exchange(hookSlots[i].retired, nullptr);
+        }
+        // A retired handle keeps its slot reserved through the retry.
+        if (handle)
+            FinishHook(i, handle);
+    }
+    return !HasRetiredHooks();
+}
+
 Request* requests = nullptr;
 UINT_PTR serial = 0;
 UINT Message() {
@@ -4465,7 +4552,8 @@ LRESULT CALLBACK Receive(int code, WPARAM wp, LPARAM lp) noexcept {
         if (msg.message == Message() && msg.wParam && msg.lParam == 0) {
             std::lock_guard lock(guard);
             for (auto item = requests; item; item = item->next) {
-                if (item->ticket == msg.wParam && item->window == msg.hwnd && !item->started) {
+                if (item->ticket == msg.wParam && item->window == msg.hwnd && !item->started &&
+                    (!g_unloading || item->cleanup)) {
                     ticket = item->ticket;
                     item->started = true;
                     call = item->proc;
@@ -4508,9 +4596,10 @@ bool RunFromWindowThread(HWND hwnd,
         *callbackInvoked = false;
     }
 
+    const bool cleanup = probeTimeoutMs == 0;
     DWORD owner = 0;
     DWORD tid = GetWindowThreadProcessId(hwnd, &owner);
-    if (!tid || owner != GetCurrentProcessId() || !proc) {
+    if (!tid || owner != GetCurrentProcessId() || !proc || (g_unloading && !cleanup)) {
         return false;
     }
 
@@ -4538,10 +4627,17 @@ bool RunFromWindowThread(HWND hwnd,
     const auto elapsed = GetTickCount64() - start;
     if (elapsed >= limit)
         return false;
-    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, CinemaDispatch::Receive, nullptr, tid);
-    if (!hook)
+    // Reserve room to remember a failed unhook before adding the callback.
+    auto slot = CinemaDispatch::ReserveHookSlot();
+    if (!slot)
         return false;
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, CinemaDispatch::Receive, nullptr, tid);
+    if (!hook) {
+        CinemaDispatch::FinishHook(*slot, nullptr);
+        return false;
+    }
     CinemaDispatch::Request request{hwnd, proc, param, 0};
+    request.cleanup = cleanup;
     {
         std::lock_guard lock(CinemaDispatch::guard);
         do {
@@ -4551,8 +4647,7 @@ bool RunFromWindowThread(HWND hwnd,
         CinemaDispatch::requests = &request;
     }
     SendMessageTimeoutW(hwnd, msg, request.ticket, 0, flags, limit - UINT(elapsed), nullptr);
-    if (!UnhookWindowsHookEx(hook))
-        CinemaDispatch::hookError = true;
+    CinemaDispatch::FinishHook(*slot, hook);
     {
         std::lock_guard lock(CinemaDispatch::guard);
         auto** pos = &CinemaDispatch::requests;
@@ -7622,59 +7717,192 @@ std::wstring CurrentId(const std::wstring& title, std::stop_token cancel = {}) {
     VariantClear(&value);
     return Matches(q.window, title) ? id : L"";
 }
+// BEGIN CINEMA ARTWORK HTTP
 using Bytes = std::vector<uint8_t>;
-struct Http {
-    HINTERNET h;
-    ~Http() {
-        if (h)
-            WinHttpCloseHandle(h);
+
+struct ArtworkHttpHandle {
+    HINTERNET value = nullptr;
+    ArtworkHttpHandle() = default;
+    ArtworkHttpHandle(const ArtworkHttpHandle&) = delete;
+    ArtworkHttpHandle& operator=(const ArtworkHttpHandle&) = delete;
+    ~ArtworkHttpHandle() { close(); }
+    void close() noexcept {
+        if (value) {
+            HINTERNET handle = value;
+            value = nullptr;
+            WinHttpCloseHandle(handle);
+        }
     }
 };
-Bytes Fetch(const std::wstring& id, bool large, std::stop_token token) {
-    if (!cinemaHdAllowed.load() || id.empty() || token.stop_requested())
-        return {};
-    Http session{
-        WinHttpOpen(L"IslandCinema/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0)};
-    if (!session.h || !WinHttpSetTimeouts(session.h, 600, 800, 700, 1000))
-        return {};
-    Http host{WinHttpConnect(session.h, L"i.ytimg.com", INTERNET_DEFAULT_HTTPS_PORT, 0)};
-    if (!host.h)
-        return {};
-    std::wstring path = L"/vi/" + id + (large ? L"/maxresdefault.jpg" : L"/mqdefault.jpg");
-    Http req{WinHttpOpenRequest(host.h, L"GET", path.c_str(), nullptr, nullptr, nullptr,
-                                WINHTTP_FLAG_SECURE)};
-    DWORD deny =
-        WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
-    if (!req.h || !WinHttpSetOption(req.h, WINHTTP_OPTION_DISABLE_FEATURE, &deny, sizeof(deny)))
-        return {};
-    const auto start = GetTickCount64();
-    if (!cinemaHdAllowed.load() || token.stop_requested() ||
-        !WinHttpSendRequest(req.h, nullptr, 0, nullptr, 0, 0, 0) || token.stop_requested() ||
-        !cinemaHdAllowed || !WinHttpReceiveResponse(req.h, nullptr))
-        return {};
-    DWORD status = 0, count = sizeof(status);
-    if (!WinHttpQueryHeaders(req.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr,
-                             &status, &count, nullptr) ||
-        status != 200)
-        return {};
-    Bytes data;
-    for (;;) {
-        if (!cinemaHdAllowed.load() || token.stop_requested() || GetTickCount64() - start > 3500)
-            return {};
-        uint8_t buf[16384];
-        DWORD n = 0;
-        if (!WinHttpReadData(req.h, buf, sizeof(buf), &n))
-            return {};
-        if (!n)
-            break;
-        if (data.size() + n > 2 * 1024 * 1024)
-            return {};
-        data.insert(data.end(), buf, buf + n);
+
+struct ArtworkHttpEvent {
+    HANDLE value;
+    explicit ArtworkHttpEvent(bool manualReset) noexcept
+        : value(CreateEventW(nullptr, manualReset, FALSE, nullptr)) {}
+    ArtworkHttpEvent(const ArtworkHttpEvent&) = delete;
+    ArtworkHttpEvent& operator=(const ArtworkHttpEvent&) = delete;
+    ~ArtworkHttpEvent() {
+        if (value)
+            CloseHandle(value);
     }
-    if (data.size() < 256 || data[0] != 255 || data[1] != 216 || data[2] != 255)
-        return {};
-    return data;
+};
+
+bool ArtworkDownloadAllowed(std::stop_token token) noexcept {
+    return !token.stop_requested() && cinemaHdAllowed.load() && !studioDeferHD.load() &&
+           !g_unloading.load();
 }
+
+class ArtworkHttpRequest {
+    using Clock = std::chrono::steady_clock;
+
+    ArtworkHttpEvent completed_{false};
+    ArtworkHttpEvent cancelled_{true};
+    ArtworkHttpEvent unloaded_{true};
+    ArtworkHttpHandle session_, connection_, request_;
+    std::array<uint8_t, 16 * 1024> buffer_{};
+    std::atomic<uint64_t> completion_{0};
+    bool unloadEventInstalled_ = false;
+    const Clock::time_point deadline_;
+
+    static void CALLBACK OnStatus(HINTERNET, DWORD_PTR context, DWORD status, LPVOID,
+                                  DWORD length) noexcept {
+        auto* self = reinterpret_cast<ArtworkHttpRequest*>(context);
+        if (!self)
+            return;
+        switch (status) {
+            case WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE:
+            case WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE:
+            case WINHTTP_CALLBACK_STATUS_READ_COMPLETE:
+            case WINHTTP_CALLBACK_STATUS_REQUEST_ERROR:
+                self->completion_.store((uint64_t(status) << 32) | length,
+                                        std::memory_order_release);
+                SetEvent(self->completed_.value);
+                break;
+        }
+    }
+
+    bool active(std::stop_token token) const noexcept {
+        return ArtworkDownloadAllowed(token) && Clock::now() < deadline_;
+    }
+
+    bool waitFor(DWORD expected, std::stop_token token, DWORD* length = nullptr) const noexcept {
+        const HANDLE events[]{cancelled_.value, completed_.value};
+        while (active(token)) {
+            const auto timeLeft =
+                std::chrono::ceil<std::chrono::milliseconds>(deadline_ - Clock::now());
+            if (timeLeft.count() <= 0)
+                return false;
+            // Settings and defer state can change without cancelling this stop token.
+            const auto interval = std::min(timeLeft, std::chrono::milliseconds(25));
+            const DWORD result = WaitForMultipleObjects(2, events, FALSE, DWORD(interval.count()));
+            if (result == WAIT_TIMEOUT)
+                continue;
+            if (result != WAIT_OBJECT_0 + 1 || !active(token))
+                return false;
+            const auto status = completion_.load(std::memory_order_acquire);
+            if (DWORD(status >> 32) != expected)
+                return false;
+            if (length)
+                *length = DWORD(status);
+            return true;
+        }
+        return false;
+    }
+
+    bool open(const wchar_t* host, INTERNET_PORT port, const wchar_t* path, DWORD flags,
+              DWORD access, std::stop_token token) noexcept {
+        session_.value =
+            WinHttpOpen(L"IslandCinema/1.0", access, nullptr, nullptr, WINHTTP_FLAG_ASYNC);
+        if (!session_.value ||
+            !WinHttpSetOption(session_.value, WINHTTP_OPTION_UNLOAD_NOTIFY_EVENT,
+                              &unloaded_.value, sizeof(unloaded_.value)))
+            return false;
+        unloadEventInstalled_ = true;
+        if (!WinHttpSetTimeouts(session_.value, 600, 800, 700, 1000) || !active(token))
+            return false;
+        connection_.value = WinHttpConnect(session_.value, host, port, 0);
+        if (!connection_.value || !active(token))
+            return false;
+        request_.value =
+            WinHttpOpenRequest(connection_.value, L"GET", path, nullptr, nullptr, nullptr, flags);
+        DWORD deny =
+            WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
+        if (!request_.value ||
+            !WinHttpSetOption(request_.value, WINHTTP_OPTION_DISABLE_FEATURE, &deny, sizeof(deny)))
+            return false;
+        constexpr DWORD notifications = WINHTTP_CALLBACK_FLAG_SENDREQUEST_COMPLETE |
+                                        WINHTTP_CALLBACK_FLAG_HEADERS_AVAILABLE |
+                                        WINHTTP_CALLBACK_FLAG_READ_COMPLETE |
+                                        WINHTTP_CALLBACK_FLAG_REQUEST_ERROR;
+        return active(token) &&
+               WinHttpSetStatusCallback(request_.value, OnStatus, notifications, 0) !=
+                   WINHTTP_INVALID_STATUS_CALLBACK;
+    }
+
+public:
+    explicit ArtworkHttpRequest(std::chrono::milliseconds deadline) noexcept
+        : deadline_(Clock::now() + deadline) {}
+
+    ~ArtworkHttpRequest() {
+        // Only this worker issues WinHTTP calls. A stop callback merely wakes its wait.
+        request_.close();
+        connection_.close();
+        session_.close();
+        // WinHTTP signals after the final callback has returned, including one
+        // already running during close. Do not unload the DLL or free the buffer
+        // at the transfer deadline while WinHTTP can still access either.
+        if (unloadEventInstalled_)
+            WaitForSingleObject(unloaded_.value, INFINITE);
+    }
+
+    Bytes download(const wchar_t* host, INTERNET_PORT port, const wchar_t* path, DWORD flags,
+                   DWORD access, std::stop_token token) {
+        if (!completed_.value || !cancelled_.value || !unloaded_.value || !active(token))
+            return {};
+        std::stop_callback stop(token, [event = cancelled_.value] { SetEvent(event); });
+        if (!open(host, port, path, flags, access, token) ||
+            !WinHttpSendRequest(request_.value, nullptr, 0, nullptr, 0, 0,
+                                reinterpret_cast<DWORD_PTR>(this)) ||
+            !waitFor(WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE, token) ||
+            !WinHttpReceiveResponse(request_.value, nullptr) ||
+            !waitFor(WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE, token))
+            return {};
+
+        DWORD status = 0, count = sizeof(status);
+        if (!WinHttpQueryHeaders(request_.value,
+                                 WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr,
+                                 &status, &count, nullptr) ||
+            status != 200)
+            return {};
+
+        Bytes data;
+        while (active(token)) {
+            DWORD read = 0;
+            if (!WinHttpReadData(request_.value, buffer_.data(), DWORD(buffer_.size()), nullptr) ||
+                !waitFor(WINHTTP_CALLBACK_STATUS_READ_COMPLETE, token, &read) ||
+                read > buffer_.size() || data.size() + read > 2 * 1024 * 1024)
+                return {};
+            if (!read) {
+                if (data.size() >= 256 && data[0] == 255 && data[1] == 216 && data[2] == 255)
+                    return data;
+                return {};
+            }
+            data.insert(data.end(), buffer_.begin(), buffer_.begin() + read);
+        }
+        return {};
+    }
+};
+
+Bytes Fetch(const std::wstring& id, bool large, std::stop_token token) {
+    if (!ArtworkDownloadAllowed(token) || id.empty())
+        return {};
+    const std::wstring path = L"/vi/" + id + (large ? L"/maxresdefault.jpg" : L"/mqdefault.jpg");
+    ArtworkHttpRequest request(std::chrono::milliseconds(3500));
+    return request.download(L"i.ytimg.com", INTERNET_DEFAULT_HTTPS_PORT, path.c_str(),
+                            WINHTTP_FLAG_SECURE, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, token);
+}
+// END CINEMA ARTWORK HTTP
+
 // One replaceable request. A stale completion is discarded, never displayed on a new track.
 struct Queue {
     std::mutex lock;
@@ -11756,14 +11984,18 @@ bool OpenRegisteredPlayer(std::wstring_view id) {
         if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)))
             return;
         SHELLEXECUTEINFOW info{sizeof(info)};
-        info.fMask = SEE_MASK_ASYNCOK | SEE_MASK_FLAG_NO_UI;
+        // This temporary STA has no message pump after the call returns.
+        info.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
         info.lpVerb = L"open";
         info.lpFile = target.c_str();
         info.nShow = SW_SHOWNORMAL;
-        started = !g_unloading && ShellExecuteExW(&info);
+        {
+            ScopedComCancellation cancelShellCall;
+            started = !g_unloading && ShellExecuteExW(&info);
+        }
         CoUninitialize();
     });
-    sta.join();
+    JoinWorkerWithComCancellation(sta);
     return started;
 }
 namespace MusicBridge {
@@ -12095,6 +12327,9 @@ struct Panel {
         return out;
     }
     Status read(Action action, int expectedLike = -1) {
+        if (cancelled())
+            return {};
+        ScopedComCancellation cancelAutomationCalls;
         if (action != Inspect && secondary)
             player = nullptr;
         if (!connect())
@@ -22145,7 +22380,7 @@ bool CalculatePopupBackdropOverlayRect(RECT& overlayRect,
                                        PopupOverlayWgcRenderParameters* maskParameters = nullptr);
 void HidePopupBackdropOverlayWindowVisualOnly();
 void HidePopupBackdropOverlayWindow();
-void StopPopupOverlayWgcBackdrop();
+bool StopPopupOverlayWgcBackdrop();
 void ReleasePopupOverlayWgcDeviceResources();
 bool StartPopupOverlayWgcBackdrop(RECT const& captureRect,
                                   int widthPx,
@@ -24377,6 +24612,11 @@ void RequestPopupOverlayWgcBorderlessAccessAsync() {
     try {
         g_popupOverlayWgcBorderlessAccessThread.emplace([]() {
             try {
+                ScopedComApartment apartment;
+                winrt::check_hresult(apartment.status());
+                ScopedComCancellation cancelCaptureAccess;
+                if (g_unloading)
+                    return;
                 auto operation = capture::GraphicsCaptureAccess::RequestAccessAsync(
                     capture::GraphicsCaptureAccessKind::Borderless);
                 auto status = GetAsyncResultWithTimeout(
@@ -24386,9 +24626,9 @@ void RequestPopupOverlayWgcBorderlessAccessAsync() {
                                    AppCapabilityAccessStatus::Allowed;
                 g_popupOverlayWgcBorderlessAccessState.store(allowed ? 2 : 3,
                                                              std::memory_order_release);
-                if (allowed) {
+                if (allowed && !g_unloading) {
                     std::lock_guard lock(g_popupOverlayWgcMutex);
-                    if (g_popupOverlayWgcSession) {
+                    if (!g_unloading && g_popupOverlayWgcSession) {
                         try {
                             g_popupOverlayWgcSession.IsBorderRequired(false);
                         } catch (...) {
@@ -24412,13 +24652,13 @@ void RequestPopupOverlayWgcBorderlessAccessAsync() {
     }
 }
 
-bool StopPopupOverlayWgcBorderlessAccessThread() {
+void StopPopupOverlayWgcBorderlessAccessThread() {
     // Synchronize with the launch already in progress. Unload prevents any
     // other launch. The worker observes g_unloading and cancels its own request.
     {
         std::lock_guard lock(g_popupOverlayWgcBorderlessAccessThreadMutex);
     }
-    return JoinStoppedWorker(g_popupOverlayWgcBorderlessAccessThread);
+    JoinWorker(g_popupOverlayWgcBorderlessAccessThread);
 }
 
 bool PopupOverlayWgcDirtyRegionsSupported() {
@@ -24988,7 +25228,14 @@ void ResetPopupOverlayWgcDeviceResourcesLocked() {
     g_popupOverlayWgcMonitorRectPx = {};
 }
 
-void StopPopupOverlayWgcBackdrop() {
+bool StopPopupOverlayWgcBackdropImpl(bool unloading) {
+    std::unique_lock closeLock(g_popupCaptureCloseMutex, std::defer_lock);
+    if (unloading) {
+        closeLock.lock();
+    } else if (g_unloading || !closeLock.try_lock() || g_unloading) {
+        return false;
+    }
+    g_popupOverlayWgcRunning = false;
     capture::GraphicsCaptureSession sessionToClose{nullptr};
     capture::Direct3D11CaptureFramePool framePoolToClose{nullptr};
     winrt::event_token frameArrivedToken{};
@@ -25001,24 +25248,37 @@ void StopPopupOverlayWgcBackdrop() {
         framePoolToClose = g_popupOverlayWgcFramePool;
         frameArrivedToken = g_popupOverlayWgcFrameArrivedToken;
         frameCallbackHooked = g_popupOverlayWgcFrameCallbackHooked;
-        g_popupOverlayWgcFrameCallbackHooked = false;
     }
 
     try {
         if (framePoolToClose && frameCallbackHooked) {
             framePoolToClose.FrameArrived(frameArrivedToken);
+            std::lock_guard lock(g_popupOverlayWgcMutex);
+            g_popupOverlayWgcFrameCallbackHooked = false;
         }
     } catch (...) {
     }
 
-    // Close the pool immediately after revoking the handler. The in-flight
-    // counter increments inside the delegate, so closing first also blocks a
-    // dispatched callback which has not entered the delegate body yet.
-    try {
-        if (framePoolToClose) {
-            framePoolToClose.Close();
+    // Keep ownership if Windows reports an error. The pool must be closed
+    // before we release the callback and its device state.
+    auto closeCapture = [](auto const& object) noexcept {
+        if (!object)
+            return true;
+        try {
+            object.Close();
+            return true;
+        } catch (winrt::hresult_error const& error) {
+            constexpr uint32_t objectClosed = 0x80000013u;  // RO_E_CLOSED
+            return static_cast<uint32_t>(error.code().value) == objectClosed;
+        } catch (...) {
+            return false;
         }
-    } catch (...) {
+    };
+    bool poolClosed = closeCapture(framePoolToClose);
+    bool sessionClosed = closeCapture(sessionToClose);
+    if (!poolClosed || !sessionClosed) {
+        Wh_Log(L"Windows did not close the capture resources");
+        return false;
     }
 
     // FrameArrived is free-threaded. The unbounded drain keeps the mod loaded
@@ -25044,19 +25304,15 @@ void StopPopupOverlayWgcBackdrop() {
     }
 
 
-    try {
-        if (sessionToClose) {
-            sessionToClose.Close();
-        }
-
-    } catch (...) {
-    }
+    return true;
 }
+
+bool StopPopupOverlayWgcBackdrop() {
+    return StopPopupOverlayWgcBackdropImpl(false);
+}
+
 void ReleasePopupOverlayWgcDeviceResources() {
     StopPopupOverlayWgcBackdrop();
-
-    std::lock_guard lock(g_popupOverlayWgcMutex);
-    ResetPopupOverlayWgcDeviceResourcesLocked();
 }
 
 bool StartPopupOverlayWgcBackdrop(RECT const& captureRect,
@@ -25129,7 +25385,8 @@ bool StartPopupOverlayWgcBackdrop(RECT const& captureRect,
         }
     }
 
-    StopPopupOverlayWgcBackdrop();
+    if (!StopPopupOverlayWgcBackdrop())
+        return false;
 
     if (!capture::GraphicsCaptureSession::IsSupported()) {
         Wh_Log(L"overlay WGC state not supported");
@@ -25211,14 +25468,16 @@ bool StartPopupOverlayWgcBackdrop(RECT const& captureRect,
                     capture::Direct3D11CaptureFrame frame{nullptr};
                     bool renderingAcquired = false;
                     try {
-                        frame = sender.TryGetNextFrame();
+                        if (!g_unloading && g_popupOverlayWgcRunning)
+                            frame = sender.TryGetNextFrame();
                         if (frame) {
                             bool expected = false;
                             renderingAcquired = g_popupOverlayWgcRendering.compare_exchange_strong(
                                 expected, true, std::memory_order_acq_rel);
                             if (renderingAcquired) {
-                                std::lock_guard callbackLock(g_popupOverlayWgcMutex);
-                                if (g_popupOverlayWgcRunning) {
+                                std::unique_lock callbackLock(g_popupOverlayWgcMutex, std::try_to_lock);
+                                if (callbackLock.owns_lock() && !g_unloading &&
+                                    g_popupOverlayWgcRunning) {
                                     RenderPopupOverlayWgcFrameLocked(frame);
                                 }
                             }
@@ -29359,15 +29618,14 @@ void MediaThreadProc() {
     }
 
     // Cancel independent waits together. Artwork owns previewThread until joined.
-    clearManagerEvents();
     audioWorker.request_stop();
     musicWorker.request_stop();
     albumWorker.request_stop();
     cinemaQueue.hdWorker.request_stop();
     layoutThread.request_stop();
     artworkThread.request_stop();
-    if (artworkThread.joinable())
-        artworkThread.join();
+    clearManagerEvents();
+    JoinWorkerWithComCancellation(artworkThread);
     if (previewThread.joinable()) {
         previewThread.request_stop();
         previewThread.join();
@@ -29378,9 +29636,7 @@ void MediaThreadProc() {
         audioWorker.join();
     }
     StudioMixer::mixer.attach({});
-    if (musicWorker.joinable()) {
-        musicWorker.join();
-    }
+    JoinWorkerWithComCancellation(musicWorker);
     LocalAlbums::active = nullptr;
     if (albumWorker.joinable()) {
         albumWorker.join();
@@ -29439,16 +29695,19 @@ void StartMediaThread() {
     }
 }
 
-bool StopMediaThread() {
+void RequestMediaStop() noexcept {
     {
         std::lock_guard lock(g_mediaCommandMutex);
         g_mediaThreadRunning = false;
         g_mediaRefreshRequested = false;
     }
     g_mediaCommandCv.notify_all();
+}
+
+void StopMediaThread() {
+    RequestMediaStop();
     // g_unloading prevents StartMediaThread from replacing this worker.
-    if (!JoinStoppedWorker(g_mediaThread))
-        return false;
+    JoinWorker(g_mediaThread);
     {
         std::lock_guard lock(g_mediaCommandMutex);
         g_mediaCommands.clear();
@@ -29461,7 +29720,6 @@ bool StopMediaThread() {
         g_media.preparedArtwork.reset();
         g_media.thumbnailBytes.clear();
     }
-    return true;
 }
 
 TextBlock MakeTextBlock(const wchar_t* name, double fontSize, bool semibold) {
@@ -33705,7 +33963,21 @@ controls::Canvas AttachIslandPlacement(Grid const& parent, Grid const& island) {
     return placement;
 }
 
+bool EnsureCinemaCleanupAnchor() {
+    auto hwnd = g_cinemaCleanupAnchor.load();
+    if (hwnd && IsWindow(hwnd))
+        return GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId();
+    if (g_unloading)
+        return false;
+    hwnd = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                            nullptr, GetModuleHandleW(nullptr), nullptr);
+    g_cinemaCleanupAnchor = hwnd;
+    return hwnd != nullptr;
+}
+
 bool InjectIslandGrid() {
+    if (g_unloading)
+        return false;
     HWND hwnd = g_taskbarWnd ? g_taskbarWnd.load() : FindCurrentProcessTaskbarWnd();
     if (!hwnd) {
         Wh_Log(L"taskbar window not found");
@@ -33726,6 +33998,8 @@ bool InjectIslandGrid() {
             return false;
         }
 
+        if (!EnsureCinemaCleanupAnchor())
+            return false;
         RemoveIslandGrid();
 
         RefreshTaskbarEdge(hwnd);
@@ -33936,8 +34210,6 @@ bool HookTaskbarSymbols() {
 }  // namespace
 
 BOOL Wh_ModInit() {
-    if (g_unloading.load())
-        return FALSE;  // A prior failed teardown kept this instance mapped.
     Wh_Log(L"init");
     g_modActive = false;
     g_mediaRefreshRequested = false;
@@ -33975,110 +34247,90 @@ void Wh_ModAfterInit() {
     }
 }
 
-void RetainCinemaAfterFailedCleanup() noexcept {
-    // A surviving callback must never run out of unmapped code. Only used
-    // when the application did not acknowledge a clean shutdown.
-    HMODULE retained{};
-    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                           reinterpret_cast<LPCWSTR>(&g_unloading), &retained))
-        Wh_Log(L"Cinema remained mapped after incomplete cleanup");
-}
-void Wh_ModUninit() {
-    if (g_unloading.exchange(true)) {
-        return;
-    }
-
+void Wh_ModBeforeUninit() {
+    g_unloading = true;
     g_modActive = false;
-    const bool mediaStopped = StopMediaThread();
-    const bool captureStopped = StopPopupOverlayWgcBorderlessAccessThread();
+    g_popupOverlayWgcRunning = false;
+    RequestMediaStop();
+}
 
-    if (!mediaStopped || !captureStopped) {
-        Wh_Log(L"Cinema worker did not stop before the unload deadline");
-        RetainCinemaAfterFailedCleanup();
+// The UI thread owns both the XAML state and the window/event hooks. It alone
+// checks them and acknowledges teardown. Keep the cleanup anchor until that
+// check succeeds so a layout rebuild cannot strand a retry.
+void CompleteCinemaUiCleanup(void*) {
+    if (g_cinemaUiClean || g_cinemaUiCleaning.exchange(true))
         return;
-    }
-    if (!CinemaDispatch::Drain()) {
-        RetainCinemaAfterFailedCleanup();
+    struct ResetCleaning {
+        ~ResetCleaning() { g_cinemaUiCleaning = false; }
+    } reset;
+    RemoveIslandGrid();
+    if (g_playerGrid || g_islandPlacementHost || dockUI.face || g_expandedPopup ||
+        g_popupBackdropOverlay || g_popupXamlChildSubclassed ||
+        g_taskbarLayoutTimerWindow.load() || g_playerWashHost || g_taskbarForegroundHook ||
+        g_artworkMinimizeEvents || g_fullscreenLocationHook || g_popupXamlRoot)
         return;
-    }
-    auto released = [] {
-        return !g_playerGrid && !g_islandPlacementHost && !dockUI.face && !g_expandedPopup &&
-               !g_popupBackdropOverlay && !g_popupXamlChildSubclassed &&
-               !g_taskbarLayoutTimerWindow.load() && !g_playerWashHost && !g_taskbarForegroundHook &&
-               !g_artworkMinimizeEvents && !g_fullscreenLocationHook && !g_popupXamlRoot;
-    };
-    bool teardownSucceeded = released();
-    for (int attempt = 0; attempt < 3 && !teardownSucceeded; ++attempt) {
-        HWND taskbarWindow = FindCurrentProcessTaskbarWnd();
-        HWND candidates[] = {
-            g_taskbarLayoutTimerWindow.load(),
-            g_taskbarWnd && IsWindow(g_taskbarWnd) ? g_taskbarWnd.load() : nullptr,
-            taskbarWindow && IsWindow(taskbarWindow) ? taskbarWindow : nullptr,
-            g_expandedPopup && IsWindow(g_expandedPopup) ? g_expandedPopup : nullptr,
-            g_popupXamlChild && IsWindow(g_popupXamlChild) ? g_popupXamlChild : nullptr,
-            g_popupBackdropOverlay && IsWindow(g_popupBackdropOverlay) ? g_popupBackdropOverlay
-                                                                       : nullptr,
-            g_playerWashHost,
-        };
-        std::array<HWND, std::size(candidates)> attemptedCandidates{};
-        size_t attemptedCandidateCount = 0;
-        for (HWND candidate : candidates) {
-            bool alreadyAttempted = false;
-            for (size_t i = 0; i < attemptedCandidateCount; ++i) {
-                if (attemptedCandidates[i] == candidate) {
-                    alreadyAttempted = true;
-                    break;
+
+    HWND anchor = g_cinemaCleanupAnchor.load();
+    if (!CinemaLifetime::DestroyOwned(anchor))
+        return;
+    g_cinemaCleanupAnchor = nullptr;
+    g_cinemaUiClean = true;
+}
+
+void Wh_ModUninit() {
+    if (g_cleanupStarted.exchange(true))
+        return;
+    Wh_ModBeforeUninit();
+
+    ScopedComApartment apartment;
+    // Every thread must finish while both its code and the Windhawk API
+    // context are still valid. No waits hold a UI or worker mutex.
+    StopMediaThread();
+    StopPopupOverlayWgcBorderlessAccessThread();
+    while (!CinemaDispatch::RetryRetiredHooks())
+        Sleep(25);
+    CinemaDispatch::Drain();
+
+    // WGC owns free-threaded callbacks. Closing capture here keeps the taskbar
+    // message pump available to Windows and the display driver during cleanup.
+    while (!StopPopupOverlayWgcBackdropImpl(true))
+        Sleep(100);
+
+    if (g_cinemaCleanupAnchor.load() || g_taskbarWnd.load()) {
+        auto nextWarning = GetTickCount64() + 2000;
+        while (!g_cinemaUiClean.load()) {
+            HWND owner = g_cinemaCleanupAnchor.load();
+            if (!owner || !IsWindow(owner))
+                owner = g_taskbarLayoutTimerWindow.load();
+            if (!owner || !IsWindow(owner))
+                owner = g_taskbarWnd.load();
+            if (!owner || !IsWindow(owner))
+                owner = FindCurrentProcessTaskbarWnd();
+            if (owner)
+                RunFromWindowThread(owner, CompleteCinemaUiCleanup, nullptr, nullptr, 0);
+            else if (!g_cinemaCleanupAnchor.load()) {
+                // Initialization can record the shell HWND before creating
+                // any UI. If that HWND is gone there is nothing to detach.
+                g_cinemaUiClean = true;
+            }
+            if (!g_cinemaUiClean.load()) {
+                if (GetTickCount64() >= nextWarning) {
+                    Wh_Log(L"waiting for the taskbar thread to release Cinema UI");
+                    nextWarning = GetTickCount64() + 2000;
                 }
-            }
-            if (!candidate || alreadyAttempted) {
-                continue;
-            }
-            attemptedCandidates[attemptedCandidateCount++] = candidate;
-            bool callbackInvoked = false;
-            if (RunFromWindowThread(
-                    candidate, [](void*) { RemoveIslandGrid(); }, nullptr, &callbackInvoked, 0) &&
-                released()) {
-                teardownSucceeded = true;
-                break;
-            }
-            if (!CinemaDispatch::Drain()) {
-                RetainCinemaAfterFailedCleanup();
-                return;
-            }
-            if (callbackInvoked) {
-                Wh_Log(L"full UI teardown callback failed; dispatching OS-resource fallback");
-                bool fallbackInvoked = false;
-                if (RunFromWindowThread(
-                        candidate, [](void*) { RemoveIslandOsResourcesNoexcept(); }, nullptr,
-                        &fallbackInvoked, 0) && released()) {
-                    teardownSucceeded = true;
-                    break;
-                }
-                if (!CinemaDispatch::Drain()) {
-                    RetainCinemaAfterFailedCleanup();
-                    return;
-                }
-                if (fallbackInvoked)
-                    Wh_Log(L"UI resources still present after fallback");
+                Sleep(25);
             }
         }
-        if (!teardownSucceeded) {
-            Wh_Log(L"UI teardown attempt %d failed; retrying", attempt + 1);
+    }
+
+    while (!CinemaDispatch::RetryRetiredHooks())
+        Sleep(25);
+    CinemaDispatch::Drain();
+    do {
+        UnregisterPopupWindowClass();
+        if (g_popupClassRegistered || g_popupBackdropOverlayClassRegistered)
             Sleep(25);
-        }
-    }
-    if (!teardownSucceeded)
-        Wh_Log(L"critical: taskbar resources still live after bounded retries");
-    // UI-owned affinity and XAML state are handled on the taskbar thread.
-    // Always drain free-threaded capture callbacks before the DLL is unmapped.
-    ReleasePopupOverlayWgcDeviceResources();
-    // UnregisterClassW safely fails while a window of the class still exists.
-    // Always attempt it so a taskbar rebuild without live popup windows can't
-    // leave the class registered and break the next mod load.
-    UnregisterPopupWindowClass();
-    if (!teardownSucceeded || g_popupClassRegistered || g_popupBackdropOverlayClassRegistered ||
-        CinemaDispatch::hookError || !CinemaDispatch::Drain())
-        RetainCinemaAfterFailedCleanup();
+    } while (g_popupClassRegistered || g_popupBackdropOverlayClassRegistered);
 }
 
 void Wh_ModSettingsChanged() {
