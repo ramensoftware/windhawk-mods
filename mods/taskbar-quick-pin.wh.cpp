@@ -3,14 +3,13 @@
 // @name            Left Taskbar Quick Pin Dock
 // @description     A persistent icon dock anchored left of the Start button, plus a screen-edge workspace pill. Pin apps or File Explorer workspaces, reorder or unpin by drag, and capture/restore window layouts.
 // @author          Ashix
-// @version         3.2026.2512
+// @version         3.2026.2812
 // @license         MIT
 // @github          https://github.com/k-ashix
 // @twitter         https://x.com/k_ashix
 // @donateUrl       https://ko-fi.com/kashix
 // @include         windhawk.exe
 // @include         windhawk-mod.exe
-// @include         windhawk-mod-uiaccess.exe
 // @compilerOptions -luser32 -lshell32 -lole32 -loleaut32 -luuid -lshlwapi -lgdi32 -lgdiplus -lmsimg32 -ldwmapi -lwinmm
 // ==/WindhawkMod==
 
@@ -73,6 +72,12 @@ A lightweight, DPI-aware icon dock anchored left of the Start button. Pin apps o
 
 ## Changelog
 
+- **3.2026.2812:**
+  - **Live window thumbnails on hover (enabled by default):** Hovering a running app's pin now shows a live DWM window preview adapted to its aspect ratio, falling back to the name label when the app isn't running or rendering is slow. Controlled by **Live thumbnail preview on hover** (`enableLiveThumbnail`) and **Thumbnail preview size** (`thumbnailSize`).
+  - **Monitor-aware workspace capture & restore:** Added **Auto-group workspaces by monitor** (`autoGroupByMonitor`) to group and restore captured window layouts per display.
+  - **Restyled tooltip & drop-up:** Dark mode tooltips and workspace drop-ups now use a solid black, borderless surface with clean chevron path breadcrumbs (`Users › me › Docs`).
+  - **Expanded Edge Pill hotkeys:** The Edge Pill hotkey parser now supports additional keys (`F1`-`F24`, navigation, numpad, and media keys).
+  - **Cold-boot & reliability fixes:** Bounded cold-boot `PENDING` layout detection to 6 seconds before settling on left-aligned/crowded taskbars, switched Start button UIA probing to a persistent worker-thread COM/UIA instance driven strictly by taskbar events, marshaled DWM thumbnail teardown onto the UI thread, cached hover thumbnail window lookups, added hysteresis to render-cost fallback, and hardened async workspace launches (`SEE_MASK_NOASYNC` + per-item restore deadlines).
 - **3.2026.1811:** Settings were reorganized into nested groups; existing settings from 2.5.4 reset to their defaults on update.
 
 ## Known Limitations
@@ -120,7 +125,7 @@ A lightweight, DPI-aware icon dock anchored left of the Start button. Pin apps o
     $description: Show the compact app or workspace label when hovering an icon.
   - enableLiveThumbnail: true
     $name: Live thumbnail preview on hover
-    $description: On shows a live DWM window preview adapted to each app's aspect ratio (falls back to label when closed or on Low-Tier) | Off shows only the refined hover label.
+    $description: Shows a live preview of the app's window on hover. Falls back to the name label when the app isn't running or rendering is slow.
   - thumbnailSize: default
     $name: Live thumbnail size
     $description: Max preview bounding size for hovered running apps (adapts to each window's layout with zero black bars).
@@ -202,9 +207,9 @@ A lightweight, DPI-aware icon dock anchored left of the Start button. Pin apps o
     $name: Pin/unpin hotkey key
     $description: Key letter (A - Z), function key (F1 - F12), or "none" to disable.
   - enableKeyGestures: false
-    $name: Triple-tap P | U | L gestures (opt-in)
+    $name: Triple-tap P, U, or L gestures (opt-in)
     $description: >-
-      Tap P / U / L three times quickly to pin, unpin, or lock the dock.
+      Tap P, U, or L three times quickly to pin, unpin, or lock the dock.
       Guarded against typing: resets on other keys, Space, Enter, Backspace, Tab, modifiers, or clicks.
   - tripleTapWindowMs: 300
     $name: Triple-tap max gap (ms)
@@ -455,7 +460,10 @@ static std::atomic<bool> g_resetTaskbarPending{false}; // Worker-owned g_cachedT
 static std::atomic<bool> g_fullRecoveryPending{false}; // Worker-owned full boot-state reset
 static std::atomic<bool> g_bootGeomSignal{false};      // Coalesced Shell_TrayWnd boot layout wake
 static std::atomic<bool> g_bootHookActive{false};      // True iff UI thread currently holds a live g_bootTrayHook
-static std::atomic<bool> g_uiaStartCacheDirty{false};  // Bypass 150 ms UIA cache on event-driven boot wake / recovery
+static std::atomic<bool> g_uiaStartCacheDirty{true};   // Event-driven UIA probe trigger (boot, TaskbarCreated, rect change, WinEvent)
+static IUIAutomation*    g_workerUia          = NULL;  // Persistent worker-thread IUIAutomation instance
+static bool              g_workerComInit      = false; // Worker-thread COM init flag
+static std::atomic<DWORD> g_runningStateGen{0};        // Incremented on each 500 ms UpdateRunningState scan
 static HANDLE            g_bootGeomWakeEvent  = NULL;  // Auto-reset event waking WorkerThread on Shell_TrayWnd move
 static HWINEVENTHOOK     g_bootTrayHook       = NULL;  // UI-thread-owned scoped EVENT_OBJECT_LOCATIONCHANGE hook
 static HWND              g_bootHookTrayWnd    = NULL;  // Shell_TrayWnd currently watched by g_bootTrayHook
@@ -479,8 +487,14 @@ static inline void QpRecordRenderCostUs(LONGLONG elapsedUs) {
     LONGLONG prev = g_qpAvgFrameUs.load(std::memory_order_relaxed);
     LONGLONG ema = (prev == 0) ? elapsedUs : ((prev * 7 + elapsedUs) / 8);
     g_qpAvgFrameUs.store(ema, std::memory_order_relaxed);
-    // Low-Tier fallback when smoothed frame time exceeds 12 ms
-    g_qpLowTierMode.store(ema > 12000LL, std::memory_order_relaxed);
+    // Hysteresis stops frame-to-frame toggling near the threshold:
+    // enter Low-Tier above 12 ms, exit once smoothed frame time drops below 8 ms.
+    bool lowTier = g_qpLowTierMode.load(std::memory_order_relaxed);
+    if (!lowTier && ema > 12000LL) {
+        g_qpLowTierMode.store(true, std::memory_order_relaxed);
+    } else if (lowTier && ema < 8000LL) {
+        g_qpLowTierMode.store(false, std::memory_order_relaxed);
+    }
 }
 
 static inline void QpDrawTopEdgeHighlight(Gdiplus::Graphics& g, float x, float y, float w, float radius) {
@@ -1108,6 +1122,7 @@ static const UINT WM_QPD_WSPOPUP_OPEN       = WM_APP + 9;
 static const UINT WM_QPD_WSPOPUP_CLOSE      = WM_APP + 10;
 static const UINT WM_QPD_REASSERT_TOPMOST   = WM_APP + 11;
 static const UINT WM_QPD_SYNC_BOOT_HOOK     = WM_APP + 12;  // wParam: 1=arm Shell_TrayWnd boot hook, 0=disarm
+static const UINT WM_QPD_HIDE_TOOLTIP       = WM_APP + 13;  // Marshal tooltip + DWM thumbnail teardown to UI thread
 static std::atomic<UINT> g_hotkeyMods{MOD_CONTROL | MOD_ALT};  // atomic -- worker LoadSettings writes, UI hotkey re-register reads.
 
 static std::atomic<UINT> g_hotkeyKey{'P'};               // Default: Ctrl+Alt+P (atomic: worker writes, UI reads).
@@ -1455,23 +1470,47 @@ static BOOL CALLBACK FindStartCallback(HWND hwnd, LPARAM lParam) {
     return TRUE;
 }
 
-// Scoped UI Automation fallback anchored strictly to Shell_TrayWnd (never desktop
-// root, avoiding multi-monitor Shell_SecondaryTrayWnd collisions). Only invoked
-// when the Win32 Start child HWND is absent or not yet positioned past tbRect.left.
-// Results are briefly cached (150 ms) so HasTaskbarGeometryChanged + RefreshTaskbarCache
-// in the same poll cycle never run UIA twice back-to-back.
-static bool GetStartButtonLeftEdgeUIA(HWND taskbar, const RECT& tbRect, LONG* outLeft) {
-    static ULONGLONG s_lastProbeMs   = 0;
-    static HWND      s_lastProbeTb   = NULL;
-    static RECT      s_lastProbeRect = {};
-    static bool      s_lastFound     = false;
-    static LONG      s_lastLeft      = 0;
+static void QpInitWorkerUia() {
+    if (!g_workerComInit) {
+        HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+        if (SUCCEEDED(hr)) g_workerComInit = true;
+    }
+    if (!g_workerUia) {
+        IUIAutomation* pAuto = NULL;
+        if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER,
+                                       IID_IUIAutomation, (void**)&pAuto)) && pAuto) {
+            g_workerUia = pAuto;
+        }
+    }
+}
 
-    ULONGLONG now = GetTickCount64();
+static void QpReleaseWorkerUia() {
+    if (g_workerUia) {
+        g_workerUia->Release();
+        g_workerUia = NULL;
+    }
+    if (g_workerComInit) {
+        CoUninitialize();
+        g_workerComInit = false;
+    }
+}
+
+// Fully event-driven scoped UI Automation fallback anchored strictly to
+// Shell_TrayWnd (never desktop root). Uses a single persistent worker-thread
+// IUIAutomation instance and NEVER queries Explorer on a timer: it re-queries
+// only on boot/TaskbarCreated (new taskbar HWND), taskbar rect change, or when
+// the scoped Shell_TrayWnd EVENT_OBJECT_LOCATIONCHANGE hook / recovery signals
+// g_uiaStartCacheDirty.
+static bool GetStartButtonLeftEdgeUIA(HWND taskbar, const RECT& tbRect, LONG* outLeft) {
+    static HWND s_lastProbeTb   = NULL;
+    static RECT s_lastProbeRect = {};
+    static bool s_lastFound     = false;
+    static LONG s_lastLeft      = 0;
+
     bool cacheDirty = g_uiaStartCacheDirty.exchange(false);
     bool rectSame = (tbRect.left == s_lastProbeRect.left && tbRect.top == s_lastProbeRect.top &&
                      tbRect.right == s_lastProbeRect.right && tbRect.bottom == s_lastProbeRect.bottom);
-    if (!cacheDirty && taskbar == s_lastProbeTb && rectSame && (now - s_lastProbeMs) < 150) {
+    if (!cacheDirty && taskbar == s_lastProbeTb && rectSame) {
         if (s_lastFound && s_lastLeft >= tbRect.left && s_lastLeft < tbRect.right) {
             if (outLeft) *outLeft = s_lastLeft;
             return true;
@@ -1479,55 +1518,45 @@ static bool GetStartButtonLeftEdgeUIA(HWND taskbar, const RECT& tbRect, LONG* ou
         return false;
     }
 
-    s_lastProbeMs   = now;
     s_lastProbeTb   = taskbar;
     s_lastProbeRect = tbRect;
     s_lastFound     = false;
     s_lastLeft      = 0;
 
-    HRESULT hrInit = CoInitializeEx(NULL, COINIT_MULTITHREADED);
-    bool didInit = SUCCEEDED(hrInit);
-    if (FAILED(hrInit) && hrInit != RPC_E_CHANGED_MODE) {
-        return false;
-    }
+    if (!g_workerUia) QpInitWorkerUia();
+    IUIAutomation* pAuto = g_workerUia;
+    if (!pAuto) return false;
 
     bool found = false;
     LONG resolvedLeft = 0;
-    IUIAutomation* pAuto = NULL;
-    if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER,
-                                   IID_IUIAutomation, (void**)&pAuto)) && pAuto) {
-        IUIAutomationElement* pTbEl = NULL;
-        if (SUCCEEDED(pAuto->ElementFromHandle(taskbar, &pTbEl)) && pTbEl) {
-            VARIANT vId;
-            VariantInit(&vId);
-            vId.vt = VT_BSTR;
-            vId.bstrVal = SysAllocString(L"StartButton");
-            IUIAutomationCondition* pCond = NULL;
-            if (vId.bstrVal &&
-                SUCCEEDED(pAuto->CreatePropertyCondition(UIA_AutomationIdPropertyId, vId, &pCond)) && pCond) {
-                IUIAutomationElement* pStartEl = NULL;
-                if (SUCCEEDED(pTbEl->FindFirst(TreeScope_Descendants, pCond, &pStartEl)) && pStartEl) {
-                    RECT br = {};
-                    if (SUCCEEDED(pStartEl->get_CurrentBoundingRectangle(&br))) {
-                        LONG tbWidth = tbRect.right - tbRect.left;
-                        LONG btnW    = br.right - br.left;
-                        if (btnW > 0 && btnW < tbWidth / 2 &&
-                            br.left >= tbRect.left && br.left < tbRect.right) {
-                            resolvedLeft = br.left;
-                            found = true;
-                        }
+    IUIAutomationElement* pTbEl = NULL;
+    if (SUCCEEDED(pAuto->ElementFromHandle(taskbar, &pTbEl)) && pTbEl) {
+        VARIANT vId;
+        VariantInit(&vId);
+        vId.vt = VT_BSTR;
+        vId.bstrVal = SysAllocString(L"StartButton");
+        IUIAutomationCondition* pCond = NULL;
+        if (vId.bstrVal &&
+            SUCCEEDED(pAuto->CreatePropertyCondition(UIA_AutomationIdPropertyId, vId, &pCond)) && pCond) {
+            IUIAutomationElement* pStartEl = NULL;
+            if (SUCCEEDED(pTbEl->FindFirst(TreeScope_Descendants, pCond, &pStartEl)) && pStartEl) {
+                RECT br = {};
+                if (SUCCEEDED(pStartEl->get_CurrentBoundingRectangle(&br))) {
+                    LONG tbWidth = tbRect.right - tbRect.left;
+                    LONG btnW    = br.right - br.left;
+                    if (btnW > 0 && btnW < tbWidth / 2 &&
+                        br.left >= tbRect.left && br.left < tbRect.right) {
+                        resolvedLeft = br.left;
+                        found = true;
                     }
-                    pStartEl->Release();
                 }
-                pCond->Release();
+                pStartEl->Release();
             }
-            VariantClear(&vId);
-            pTbEl->Release();
+            pCond->Release();
         }
-        pAuto->Release();
+        VariantClear(&vId);
+        pTbEl->Release();
     }
-
-    if (didInit) CoUninitialize();
 
     s_lastFound = found;
     s_lastLeft  = resolvedLeft;
@@ -1856,9 +1885,15 @@ static void RefreshTaskbarCache() {
                         : g_fixedDockWidth;
 
     bool regCentered = QpIsTaskbarCenteredInRegistry();
+    // Bound PENDING to 6 seconds after g_bootStartTime so setups where Start stays
+    // at the left edge despite TaskbarAl != 0 (styler mods, ExplorerPatcher,
+    // StartAllBack, or crowded taskbars) settle cleanly to UNSUPPORTED / STATE_STABLE.
+    // Late-centering boots still recover automatically via the UNSUPPORTED -> OK path.
+    DWORD bootElapsedMs = (DWORD)(GetTickCount() - g_bootStartTime);
+    bool allowBootPending = (bootElapsedMs < 6000u);
     QpLayoutDecision layout = QpDecideTaskbarLayout(
         tbr.left, tbr.right, startLeft, DOCK_GAP_PX,
-        candidateWidth, MIN_VALID_DOCK_WIDTH, regCentered);
+        candidateWidth, MIN_VALID_DOCK_WIDTH, regCentered && allowBootPending);
 
     // Rate-limited layout diagnostic
     static DWORD s_lastGeomLog = 0;
@@ -6703,7 +6738,26 @@ static void UpdateTooltipWindow(int hoverIdx) {
     if (ENABLE_LIVE_THUMBNAIL.load() && !g_qpLowTierMode.load(std::memory_order_relaxed) &&
         !(g_fullscreenActive.load() && FULLSCREEN_BEHAVIOR == 0) &&
         pinType == PIN_APP && !exePath.empty()) {
-        HWND targetWnd = FindRunningAppWindow(exePath);
+        // Cache resolved HWND per hover index and re-resolve only when the hovered
+        // pin/path changes, the 500 ms running-state scan advances, or the cached
+        // HWND becomes invalid -- avoids EnumWindows + OpenProcess every frame.
+        static int          s_cachedThumbHoverIdx = -1;
+        static std::wstring s_cachedThumbExePath;
+        static DWORD        s_cachedThumbRunGen   = 0;
+        static HWND         s_cachedThumbTarget   = NULL;
+
+        DWORD runGen = g_runningStateGen.load(std::memory_order_relaxed);
+        bool cacheValid = (hoverIdx == s_cachedThumbHoverIdx &&
+                           exePath == s_cachedThumbExePath &&
+                           runGen == s_cachedThumbRunGen &&
+                           (s_cachedThumbTarget == NULL || IsWindow(s_cachedThumbTarget)));
+        HWND targetWnd = cacheValid ? s_cachedThumbTarget : FindRunningAppWindow(exePath);
+        if (!cacheValid) {
+            s_cachedThumbHoverIdx = hoverIdx;
+            s_cachedThumbExePath  = exePath;
+            s_cachedThumbRunGen   = runGen;
+            s_cachedThumbTarget   = targetWnd;
+        }
         DWORD cloaked = 0;
         if (targetWnd && IsWindow(targetWnd) && IsWindowVisible(targetWnd) && !IsIconic(targetWnd) &&
             (FAILED(DwmGetWindowAttribute(targetWnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || cloaked == 0)) {
@@ -7070,11 +7124,20 @@ static void SplitPathForRow(const std::wstring& fullPath,
             size_t start = (clean.size() >= 3 && clean[1] == L':') ? 3 : 0;
             if (pos > start) {
                 std::wstring mid = clean.substr(start, pos - start);
-                for (wchar_t& ch : mid) if (ch == L'\\' || ch == L'/') ch = L'|';
-                if (mid.size() > 18)
-                    outParent = L"... | " + mid.substr(mid.size() - 15) + L" | ";
-                else
-                    outParent = mid + L" | ";
+                std::wstring crumbs;
+                crumbs.reserve(mid.size() + 16);
+                for (wchar_t ch : mid) {
+                    if (ch == L'\\' || ch == L'/') crumbs += L" \u203A ";
+                    else crumbs.push_back(ch);
+                }
+                if (crumbs.size() > 22) {
+                    std::wstring tail = crumbs.substr(crumbs.size() - 18);
+                    while (!tail.empty() && (tail.front() == L' ' || tail.front() == L'\u203A'))
+                        tail.erase(tail.begin());
+                    outParent = L"... \u203A " + tail + L" \u203A ";
+                } else {
+                    outParent = crumbs + L" \u203A ";
+                }
             }
         }
     }
@@ -7855,26 +7918,6 @@ static LRESULT CALLBACK WsPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 CloseWorkspacePopupOnUi(true);
                 return 0;
             }
-            if (wParam == VK_DOWN || wParam == VK_UP) {
-                int delta = (wParam == VK_DOWN) ? 1 : -1;
-                int count = std::max(0, g_wsPopupRowCount);
-                if (count > 0) {
-                    int next = (g_wsPopupHoverRow < 0)
-                                   ? (delta > 0 ? 0 : count - 1)
-                                   : (g_wsPopupHoverRow + delta + count) % count;
-                    g_wsPopupHoverRow = next;
-                    RenderWorkspacePopupULW();
-                }
-                return 0;
-            }
-            if (wParam == VK_DELETE && g_wsPopupHoverRow >= 0 && g_wsPopupHoverRow < g_wsPopupRowCount) {
-                int pinIdx = g_wsPopupPinIdx.load();
-                RemoveWorkspacePath(pinIdx, g_wsPopupHoverRow);
-                if (g_wsPopupHoverRow >= g_wsPopupRowCount - 1)
-                    g_wsPopupHoverRow = std::max(-1, g_wsPopupRowCount - 2);
-                RenderWorkspacePopupULW();
-                return 0;
-            }
         }
         if (g_wsPopupRenaming) {
             bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -8563,6 +8606,10 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         else             QpDisarmBootTrayHookOnUiThread();
         return 0;
 
+    case WM_QPD_HIDE_TOOLTIP:
+        HideTooltipWindow();
+        return 0;
+
     case WM_QPD_REASSERT_TOPMOST:
         if (!(g_fullscreenActive.load() && FULLSCREEN_BEHAVIOR == 0)) {
             if (g_inputWnd && IsWindow(g_inputWnd))
@@ -9055,6 +9102,9 @@ DWORD WINAPI WorkerThread(LPVOID) {
             return 0;
     }
 
+    QpInitWorkerUia();
+    g_uiaStartCacheDirty.store(true);
+
     bool  lastLDown         = false;
     bool  lastRDown         = false;
     bool  lastEscDown       = false;
@@ -9112,15 +9162,15 @@ DWORD WINAPI WorkerThread(LPVOID) {
         GetCursorPos(&cursor);
         DWORD now = GetTickCount();
 
-        // Sync scoped Shell_TrayWnd boot WinEvent hook with actual live hook state:
-        // armed while booting/stabilizing (or recovering zero-width), disarmed once settled.
-        bool wantBootHook = (g_systemState != STATE_STABLE) || (!g_layoutUnsupported && g_dockLocalW <= 0);
+        // Keep the scoped Shell_TrayWnd EVENT_OBJECT_LOCATIONCHANGE hook armed in
+        // both STATE_BOOT and STATE_STABLE so Start-button UIA probing stays strictly
+        // event-driven (zero timer-based UIA queries at rest) and late-centering or
+        // live alignment changes wake immediately.
         if (g_overlayWnd && IsWindow(g_overlayWnd)) {
             static DWORD s_lastBootHookSyncMs = 0;
-            bool hookActive = g_bootHookActive.load();
-            if (wantBootHook != hookActive && (DWORD)(now - s_lastBootHookSyncMs) >= 100u) {
+            if (!g_bootHookActive.load() && (DWORD)(now - s_lastBootHookSyncMs) >= 250u) {
                 s_lastBootHookSyncMs = now;
-                PostMessageW(g_overlayWnd, WM_QPD_SYNC_BOOT_HOOK, wantBootHook ? 1 : 0, 0);
+                PostMessageW(g_overlayWnd, WM_QPD_SYNC_BOOT_HOOK, 1, 0);
             }
         }
 
@@ -9331,7 +9381,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
             // here is thread-consistent.
             if (g_wsPopupState.load() != WS_POPUP_CLOSED && g_overlayWnd)
                 PostMessageW(g_overlayWnd, WM_QPD_WSPOPUP_CLOSE, 1, 0);
-            HideTooltipWindow();
+            if (g_overlayWnd)
+                PostMessageW(g_overlayWnd, WM_QPD_HIDE_TOOLTIP, 0, 0);
             if (g_dragState != DRAG_IDLE || g_dragCandidateWindow ||
                 g_dragGlowHold || g_lockGlowStart != 0) {
                 GhostCleanup();                 // drag fields reset, tether hidden, state -> IDLE
@@ -9349,7 +9400,12 @@ DWORD WINAPI WorkerThread(LPVOID) {
             // inactive states (fullscreen / taskbar gone / booting) poll a little
             // faster so the dock re-arms the instant it returns.
             SetHighResTimer(false);
-            WaitForSingleObject(g_exitEvent, 150);
+            if (g_bootGeomWakeEvent) {
+                HANDLE hs[2] = { g_exitEvent, g_bootGeomWakeEvent };
+                WaitForMultipleObjects(2, hs, FALSE, 150);
+            } else {
+                WaitForSingleObject(g_exitEvent, 150);
+            }
             continue;
         }
 
@@ -10176,6 +10232,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
     // windows); the worker only PRESENTS into it. Its DIB is freed in
     // WhTool_ModUninit. Keeping the window on a message-pumping thread is what stops
     // a broadcast SendMessage / WM_SETTINGCHANGE from hanging on this dock.
+    QpReleaseWorkerUia();
 
     return 0;
 }
@@ -10314,6 +10371,7 @@ static void UpdateRunningState() {
             g_pidPathCache.erase(g_pidPathCache.begin() + (long)i);
         else ++i;
     }
+    g_runningStateGen.fetch_add(1, std::memory_order_relaxed);
 }
 
 // ============================================================
@@ -12417,9 +12475,7 @@ struct EwpAsyncLaunchItem {
 static DWORD WINAPI EwpAsyncLaunchWorker(LPVOID param) {
     auto* items = (std::vector<EwpAsyncLaunchItem>*)param;
     if (!items) return 0;
-    HRESULT hrCom = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    ULONGLONG nowTick = GetTickCount64();
-    ULONGLONG expire = nowTick + 5000ULL;
+    HRESULT hrCom = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     for (const auto& item : *items) {
         if (g_launchWorkspaceStop.load()) break;
         const auto& a = item.entry;
@@ -12428,7 +12484,7 @@ static DWORD WINAPI EwpAsyncLaunchWorker(LPVOID param) {
         if (a.kind == EWP_KIND_UWP && !a.aumid.empty()) {
             std::wstring st = L"shell:AppsFolder\\" + a.aumid;
             SHELLEXECUTEINFOW sei = { sizeof(sei) };
-            sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS;
+            sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
             sei.lpVerb = L"open"; sei.lpFile = st.c_str(); sei.nShow = SW_SHOWNORMAL;
             launched = (ShellExecuteExW(&sei) != FALSE);
             if (sei.hProcess) {
@@ -12442,7 +12498,7 @@ static DWORD WINAPI EwpAsyncLaunchWorker(LPVOID param) {
                 std::wstring args = !safeUrl.empty()
                                         ? (L"--new-window \"" + safeUrl + L"\"") : L"";
                 SHELLEXECUTEINFOW sei = { sizeof(sei) };
-                sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS;
+                sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
                 sei.lpVerb = L"open"; sei.lpFile = launchPath.c_str();
                 sei.lpParameters = args.empty() ? NULL : args.c_str();
                 sei.nShow = SW_SHOWNORMAL;
@@ -12458,8 +12514,10 @@ static DWORD WINAPI EwpAsyncLaunchWorker(LPVOID param) {
             }
         }
         if (launched && g_csInitialized) {
+            ULONGLONG itemStartTick = GetTickCount64();
+            ULONGLONG itemExpire = itemStartTick + 5000ULL;
             EnterCriticalSection(&g_cs);
-            g_ewpPendingRestores.push_back({ a, item.targetWorkRect, nowTick, expire, launchedPid, false });
+            g_ewpPendingRestores.push_back({ a, item.targetWorkRect, itemStartTick, itemExpire, launchedPid, false });
             LeaveCriticalSection(&g_cs);
         }
     }
