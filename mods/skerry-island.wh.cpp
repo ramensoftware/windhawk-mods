@@ -2,7 +2,7 @@
 // @id              skerry-island
 // @name            Skerry Island
 // @description     An island at the top of the screen for your music, notifications, deadlines, files, notes, timers and quick controls. It can also answer your coding agents, and comes in thirteen looks, from plain black to a neon sign
-// @version         1.1
+// @version         1.2
 // @author          DRAGOX7
 // @github          https://github.com/DRAGOX7
 // @homepage        https://skerry-alpha.vercel.app
@@ -268,7 +268,8 @@ screen free for it.
   Firewall about Windhawk, and the connection in your coding agents' settings.
 - Your note, to-dos, timers, shortcuts and the list of files are kept in the
   mod's own folder on this PC, apart for each Windows account, and are gone when
-  you remove the mod. They aren't encrypted, so don't write passwords there. Files
+  you remove the mod. Other accounts can't open them, except administrators. They
+  aren't encrypted, so don't write passwords there. Files
   on the shelf stay where they are: the island only remembers their place.
 - What you copy is only kept in memory, up to 30 things, until the PC or the mod
   restarts. What a password manager marks as secret is left out. You can turn the
@@ -693,6 +694,7 @@ place and listen to the same agents.
 #include <ws2ipdef.h>
 #include <ws2tcpip.h>
 
+#include <aclapi.h>
 #include <appmodel.h>
 #include <audioclient.h>
 #include <audiopolicy.h>
@@ -1376,7 +1378,7 @@ struct Settings {
 
 // Windhawk keeps the values and files of a mod in one place for everyone who
 // uses the PC. Here each account has its own.
-std::wstring AccountId() {
+std::wstring ReadAccountId() {
     winrt::handle token;
     BYTE user[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
     DWORD size;
@@ -1391,6 +1393,11 @@ std::wstring AccountId() {
     }
     std::wstring id = text;
     LocalFree(text);
+    return id;
+}
+
+const std::wstring& AccountId() {
+    static const std::wstring id = ReadAccountId();
     return id;
 }
 
@@ -4127,14 +4134,40 @@ std::wstring FromUtf8(const std::string& bytes) {
     return text;
 }
 
-std::wstring StoragePath(PCWSTR name) {
+// Windhawk's folder is open to everyone who uses the PC. This lets only this
+// account in, and Windows and its administrators, who clean up after the mod.
+void KeepOthersOut(const std::wstring& folder) {
+    std::wstring rules = L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" +
+                         AccountId() + L")";
+    PSECURITY_DESCRIPTOR described = nullptr;
+    PACL list = nullptr;
+    BOOL there = FALSE;
+    BOOL usual = FALSE;
+    DWORD error = ERROR_INVALID_DATA;
+    if (ConvertStringSecurityDescriptorToSecurityDescriptor(
+            rules.c_str(), SDDL_REVISION_1, &described, nullptr) &&
+        GetSecurityDescriptorDacl(described, &there, &list, &usual) && there) {
+        // The files that are already in it follow.
+        std::wstring path = folder;
+        error = SetNamedSecurityInfo(
+            path.data(), SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            nullptr, nullptr, list, nullptr);
+    }
+    LocalFree(described);
+    if (error) {
+        Wh_Log(L"Others may be able to open the notes: %u", error);
+    }
+}
+
+std::wstring MakeStorage() {
     wchar_t folder[MAX_PATH] = L"";
     if (!Wh_GetModStoragePath(folder, ARRAYSIZE(folder))) {
         return L"";
     }
     CreateDirectory(folder, nullptr);
     std::wstring all = std::wstring(folder) + L"\\";
-    std::wstring mine = all + AccountId() + L"\\";
+    std::wstring mine = all + AccountId();
     if (CreateDirectory(mine.c_str(), nullptr)) {
         // From version 1.0, when they had no account.
         WIN32_FIND_DATA file;
@@ -4142,13 +4175,19 @@ std::wstring StoragePath(PCWSTR name) {
         for (BOOL more = find != INVALID_HANDLE_VALUE; more;
              more = FindNextFile(find, &file)) {
             MoveFile((all + file.cFileName).c_str(),
-                     (mine + file.cFileName).c_str());
+                     (mine + L"\\" + file.cFileName).c_str());
         }
         if (find != INVALID_HANDLE_VALUE) {
             FindClose(find);
         }
     }
-    return mine + name + L".txt";
+    KeepOthersOut(mine);
+    return mine + L"\\";
+}
+
+std::wstring StoragePath(PCWSTR name) {
+    static const std::wstring folder = MakeStorage();
+    return folder.empty() ? L"" : folder + name + L".txt";
 }
 
 std::wstring ReadText(PCWSTR name) {
@@ -30461,6 +30500,7 @@ class Island {
                 agents_ = {.use = agents_.use};
                 KillTimer(window_, kAgent);
                 LookAtJobs();
+                RemindOfAgents();
             }
             return;
         }
@@ -30828,7 +30868,13 @@ class Island {
                 ReadConnection(true) == Connected::No) {
                 return nullptr;
             }
-            return [this] { Say(L"Still connected", 6000); };
+            return [this] {
+                Say(L"Still connected", 6000);
+                Tell({.icon = L"\uE7BA",
+                      .text = L"Coding agents",
+                      .detail = L"Still connected"},
+                     6000);
+            };
         });
     }
 
@@ -31125,12 +31171,8 @@ class Island {
             case Do::Flip: {
                 PCWSTR setting = kOptions[index].setting;
                 bool on = choices_.Now(setting) == L"0";
-                if (setting == std::wstring_view(L"agents.on")) {
-                    if (on) {
-                        ShowAgentsTab();
-                    } else {
-                        RemindOfAgents();
-                    }
+                if (setting == std::wstring_view(L"agents.on") && on) {
+                    ShowAgentsTab();
                 }
                 Change(setting, on ? L"1" : L"0");
                 break;
@@ -31208,6 +31250,21 @@ class Island {
         LookAround();
     }
 
+    static std::vector<HKL> Keyboards() {
+        std::vector<HKL> layouts(GetKeyboardLayoutList(0, nullptr));
+        layouts.resize(GetKeyboardLayoutList(static_cast<int>(layouts.size()),
+                                             layouts.data()));
+        return layouts;
+    }
+
+    // Once a minute. A new language may need one of the shortcuts.
+    void LookAtKeyboards() {
+        if (!IsTyping() && Keyboards() != keyboards_) {
+            SetShortcuts(false);
+            SetShortcuts(settings_.shortcuts);
+        }
+    }
+
     void SetShortcuts(bool on) {
         if (!on) {
             for (int page = 0; page < kPages; page++) {
@@ -31217,8 +31274,9 @@ class Island {
             UnregisterHotKey(window_, kFindKey);
             return;
         }
+        keyboards_ = Keyboards();
         auto take = [this](int id, UINT key) {
-            if (TypesWithAltGr(key)) {
+            if (TypesWithAltGr(key, keyboards_)) {
                 return;
             }
             if (!RegisterHotKey(window_, id,
@@ -31236,14 +31294,12 @@ class Island {
 
     // Windows takes AltGr for Ctrl+Alt. On a German keyboard, AltGr+7 is a
     // brace, which a shortcut would take away from every app.
-    static bool TypesWithAltGr(UINT key) {
-        HKL layouts[32];
-        int count = GetKeyboardLayoutList(ARRAYSIZE(layouts), layouts);
+    static bool TypesWithAltGr(UINT key, const std::vector<HKL>& layouts) {
         BYTE pressed[256]{};
         for (int held : {VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU}) {
             pressed[held] = 0x80;
         }
-        return std::any_of(layouts, layouts + count, [&](HKL layout) {
+        return std::ranges::any_of(layouts, [&](HKL layout) {
             constexpr UINT kLeaveStateAlone = 1 << 2;
             WCHAR typed[8];
             int letters = ToUnicodeEx(
@@ -31945,6 +32001,7 @@ class Island {
             case kMinute:
                 WaitForNextMinute();
                 CheckAlarm();
+                LookAtKeyboards();
                 LookAtPrayers();
                 LookAtPlans();
                 LookAtFront();
@@ -32571,6 +32628,7 @@ class Island {
     bool windowBelow_ = false;
     bool passing_ = false;
     bool reserved_ = false;
+    std::vector<HKL> keyboards_;  // when the shortcuts were set
     RECT space_{};  // what it keeps free
     ULONGLONG edgeSince_ = 0;
 
