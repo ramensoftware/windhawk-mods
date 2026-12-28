@@ -5,23 +5,24 @@
 // @version         1.0.0
 // @author          r4ndomico
 // @github          https://github.com/r4ndomico
-// @include         explorer.exe
-// @compilerOptions -lole32 -loleaut32 -lgdi32 -luser32
+// @include         windhawk.exe
+// @compilerOptions -lole32 -lgdi32 -luser32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Universal Gamepad Shortcuts (XInput)
 
-Gamepad shortcuts for Windows, without AutoHotkey. The mod runs in `explorer.exe`
-and reads an XInput controller.
+Gamepad shortcuts for Windows, without AutoHotkey. The mod reads an XInput
+controller from its own `windhawk.exe` process (a tool mod): it injects into no
+other process.
 
 | Gamepad input | Action |
 | :--- | :--- |
 | `R3` + `D-pad Up/Down` | Windows system volume up and down |
 | `L3` + `D-pad Up/Down` | Volume of the foreground application (its audio session) |
 | `Guide` + `Y` | Mute and unmute the foreground application |
-| `Guide` + `X` | `Ctrl` + `Alt` + `P`: open or close a WinScreen live view (picture-in-picture) of the active window |
+| `Guide` + `X` | `Ctrl` + `Alt` + `P`: open or close a live view (picture-in-picture) of the active window in WinScreen, an app of the Microsoft Store. Off by default |
 | `Guide` pressed three times | FPS overlay: NVIDIA (`Alt` + `R`) or AMD (`Ctrl` + `Shift` + `O`), as the setting says |
 
 * `R3` = press the right stick. `L3` = press the left stick.
@@ -36,8 +37,10 @@ and reads an XInput controller.
 * A toast near the cursor shows the application volume and the mute state for 900 ms.
 * Controller: automatic (the first connected) or slot 1 to 4. XInput sees Xbox
   controllers; a PlayStation controller works through Steam Input or DS4Windows.
-* The gamepad control of the desktop icons (D-pad navigation, `Start`, `Guide` + `B`)
-  is part of the *Desktop Icon Enhancer* mod.
+* Windows opens Xbox Game Bar when `Guide` is pressed, unless **Settings > Gaming >
+  Game Bar > Open Xbox Game Bar using this button on a controller** is off. Turn it
+  off, so the `Guide` shortcuts do not open Game Bar as well.
+* The log goes to the Windhawk log (the *Advanced* tab of the mod).
 
 ---
 
@@ -74,7 +77,7 @@ and reads an XInput controller.
 - enable_app_volume: true
   $name: "L3 + D-pad Up/Down: App Volume"
   $description: "Adjust the volume of the audio session of the foreground application"
-- enable_live_view: true
+- enable_live_view: false
   $name: "Guide + X: WinScreen Live View (Ctrl+Alt+P)"
   $description: "Guide + X sends Ctrl + Alt + P, the shortcut of WinScreen that opens or closes a live view (picture-in-picture) of the active window"
 - enable_app_mute: true
@@ -92,95 +95,34 @@ and reads an XInput controller.
 - show_toast: true
   $name: "Show Toast Messages"
   $description: "Show a small message for the app volume and the app mute"
-- log_debug: false
-  $name: "Log Debug Messages"
-  $description: "Write controller and action data to the Windhawk mod log and to debug.log in the storage folder of the mod"
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
-#include <commctrl.h>
+#include <shellapi.h>
 #include <objbase.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
-#include <endpointvolume.h>
-#include <algorithm>
 #include <atomic>
 #include <cwchar>
 #include <cstdarg>
 #include <cmath>
-#include <vector>
 
-// The log of the mod goes to the Windhawk log and, with "Log Debug Messages"
-// on, to debug.log in the storage folder of the mod (moved to debug.old.log
-// past 1 MB).
-static CRITICAL_SECTION g_logLock;
-static bool g_logLockReady = false;
-static wchar_t g_logPath[MAX_PATH] = L"";
-static wchar_t g_logOldPath[MAX_PATH] = L"";
-static std::atomic<bool> g_logToFile{false};
-// The log files go to the storage folder of the mod, which Windhawk removes
-// with the mod.
-static void InitLogPath() {
-    wchar_t dir[MAX_PATH] = L"";
-    size_t n = Wh_GetModStoragePath(dir, ARRAYSIZE(dir));
-    if (n == 0 || n + 20 >= ARRAYSIZE(dir)) return;
-    CreateDirectoryW(dir, NULL);
-    swprintf_s(g_logPath, L"%s\\debug.log", dir);
-    swprintf_s(g_logOldPath, L"%s\\debug.old.log", dir);
-}
-static void GpLog(const wchar_t* fmt, ...) {
-    wchar_t msg[1024];
-    va_list ap;
-    va_start(ap, fmt);
-    _vsnwprintf(msg, ARRAYSIZE(msg) - 1, fmt, ap);
-    va_end(ap);
-    msg[ARRAYSIZE(msg) - 1] = L'\0';
-    Wh_Log(L"%s", msg);
-    if (!g_logLockReady || !g_logToFile.load() || !g_logPath[0]) return;
-    EnterCriticalSection(&g_logLock);
-    const wchar_t* path = g_logPath;
-    WIN32_FILE_ATTRIBUTE_DATA fa;
-    if (GetFileAttributesExW(path, GetFileExInfoStandard, &fa) && fa.nFileSizeLow > 1024 * 1024) {
-        MoveFileExW(path, g_logOldPath, MOVEFILE_REPLACE_EXISTING);
-    }
-    HANDLE h = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL);
-    if (h != INVALID_HANDLE_VALUE) {
-        SYSTEMTIME st;
-        GetLocalTime(&st);
-        wchar_t line[1200];
-        int n = _snwprintf(line, ARRAYSIZE(line) - 1, L"[%02d:%02d:%02d.%03d] [pid %u tid %u] %s\r\n",
-                           st.wHour, st.wMinute, st.wSecond, st.wMilliseconds,
-                           GetCurrentProcessId(), GetCurrentThreadId(), msg);
-        if (n > 0) {
-            char utf8[3600];
-            int bytes = WideCharToMultiByte(CP_UTF8, 0, line, n, utf8, sizeof(utf8), NULL, NULL);
-            DWORD written = 0;
-            if (bytes > 0) WriteFile(h, utf8, (DWORD)bytes, &written, NULL);
-        }
-        CloseHandle(h);
-    }
-    LeaveCriticalSection(&g_logLock);
-}
+// The log goes to the Windhawk log, which has its own switch in the Advanced
+// tab of the mod.
+#define GpLog(...) Wh_Log(__VA_ARGS__)
 
 static constexpr ULONGLONG kToastDurationMs = 900;
-static constexpr ULONGLONG kTimerIntervalMs = 10;
 
-// Guide pressed three times sends Alt + R (the NVIDIA performance overlay).
+// Guide pressed three times sends the FPS overlay hotkey of the setting.
 // Three taps further apart than this many milliseconds are two sequences.
 static constexpr ULONGLONG kGuideTripleWindowMs = 600;
 
 // XInput button flags
 static constexpr WORD kPadDpadUp = 0x0001;
 static constexpr WORD kPadDpadDown = 0x0002;
-static constexpr WORD kPadDpadLeft = 0x0004;
-static constexpr WORD kPadDpadRight = 0x0008;
-static constexpr WORD kPadStart = 0x0010;
-static constexpr WORD kPadBack = 0x0020;          // Select (View) button
 static constexpr WORD kPadLeftThumb = 0x0040;
 static constexpr WORD kPadRightThumb = 0x0080;
-static constexpr WORD kPadLeftShoulder = 0x0100;
-static constexpr WORD kPadRightShoulder = 0x0200;
 static constexpr WORD kPadGuide = 0x0400;
 static constexpr WORD kPadB = 0x2000;
 static constexpr WORD kPadX = 0x4000;
@@ -194,6 +136,7 @@ struct XInputGamepad {
     SHORT thumbLY;
     SHORT thumbRX;
     SHORT thumbRY;
+    DWORD reserved;  // XInputGetStateEx (ordinal 100) writes past XINPUT_GAMEPAD
 };
 
 struct XInputState {
@@ -221,7 +164,6 @@ struct Settings {
     bool enableLiveView = true;
     bool enableGuideOverlay = true;
     bool showToast = true;
-    bool logDebug = false;
 };
 
 static Settings g_settings;
@@ -230,13 +172,9 @@ static HANDLE g_hWorkerThread = NULL;
 static DWORD g_workerThreadId = 0;
 static HANDLE g_initEvent = NULL;
 static std::atomic<bool> g_initOk{false};
-// At sign-in Windhawk loads the mod into explorer.exe before the shell creates
-// its desktop window: the worker then waits for that window to know whether
-// this process is the shell.
-static bool g_waitForShell = false;
 
 // Worker thread state
-static ULONGLONG g_lastPollTick = 0;
+static UINT g_timerPeriodMs = 0;   // the period the poll timer runs at now
 static ULONGLONG g_lastVolumeTick = 0;
 static ULONGLONG g_lastAppVolumeTick = 0;
 static bool g_muteWasActive = false;
@@ -280,13 +218,11 @@ static void LoadSettings() {
     g_settings.enableLiveView = Wh_GetIntSetting(L"enable_live_view") != 0;
     g_settings.enableGuideOverlay = Wh_GetIntSetting(L"enable_guide_overlay") != 0;
     g_settings.showToast = Wh_GetIntSetting(L"show_toast") != 0;
-    g_settings.logDebug = Wh_GetIntSetting(L"log_debug") != 0;
-    g_logToFile = g_settings.logDebug;
 
-    GpLog(L"Settings loaded: controller=%d (-1 = automatic) poll=%u appStep=%d guideOverlay=%d fpsOverlay=%s toast=%d debug=%d",
+    GpLog(L"Settings loaded: controller=%d (-1 = automatic) poll=%u appStep=%d guideOverlay=%d fpsOverlay=%s toast=%d",
            g_settings.controllerIndex, g_settings.pollIntervalMs, g_settings.appVolumeStepPercent,
            (int)g_settings.enableGuideOverlay, g_settings.fpsOverlayAmd ? L"AMD" : L"NVIDIA",
-           (int)g_settings.showToast, (int)g_settings.logDebug);
+           (int)g_settings.showToast);
 }
 
 // ---------------------------------------------------------------------------
@@ -326,33 +262,33 @@ static LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-// The window class must belong to the mod DLL, not to explorer.exe. Windows
-// removes the classes of a DLL when the DLL unloads. A class of explorer.exe
-// would keep the address of ToastWndProc after the mod unloads.
-static HINSTANCE GetModModule() {
-    HINSTANCE hMod = NULL;
-    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           (LPCWSTR)&ToastWndProc, &hMod)) {
-        return hMod;
-    }
-    return GetModuleHandleW(NULL);
-}
+// The window class belongs to the mod DLL. Windows does not unregister the
+// classes of a DLL when the DLL unloads, so UninitToastWindow unregisters it.
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 static bool InitToastWindow() {
-    g_toastClassModule = GetModModule();
+    HINSTANCE module = (HINSTANCE)&__ImageBase;
 
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = ToastWndProc;
-    wc.hInstance = g_toastClassModule;
+    wc.hInstance = module;
     wc.lpszClassName = kToastWindowClass;
-    RegisterClassExW(&wc);  // Fails when the class is already registered. That is safe.
+    if (!RegisterClassExW(&wc)) {
+        GpLog(L"Toast: RegisterClassExW failed (error %lu), no toast", GetLastError());
+        return false;
+    }
+    g_toastClassModule = module;
 
     g_toastHwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
-        kToastWindowClass, L"", WS_POPUP, 0, 0, 10, 10, NULL, NULL, g_toastClassModule, NULL);
-    return g_toastHwnd != NULL;
+        kToastWindowClass, L"", WS_POPUP, 0, 0, 10, 10, NULL, NULL, module, NULL);
+    if (!g_toastHwnd) {
+        UnregisterClassW(kToastWindowClass, module);
+        g_toastClassModule = NULL;
+        return false;
+    }
+    return true;
 }
 
 static void UninitToastWindow() {
@@ -390,8 +326,10 @@ static void ToastShow(const WCHAR* text) {
     GetCursorPos(&pt);
     int x = pt.x + 16;
     int y = pt.y + 16;
-    RECT work = {};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    // The work area of the monitor under the cursor.
+    MONITORINFO mi = {sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi);
+    RECT work = mi.rcWork;
     if (x + w > work.right) x = work.right - w;
     if (y + h > work.bottom) y = work.bottom - h;
     if (x < work.left) x = work.left;
@@ -417,23 +355,27 @@ static void ToastFmt(const WCHAR* fmt, ...) {
 // ---------------------------------------------------------------------------
 // Synthetic Key Input
 // ---------------------------------------------------------------------------
+// The volume keys are extended keys (E0 scan codes). Without the E0 prefix and
+// KEYEVENTF_EXTENDEDKEY, a program that reads scan codes sees B and C.
 static void SendVirtualKey(WORD vk) {
     INPUT inputs[2] = {};
-    WORD scan = (WORD)MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
+    UINT sc = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC_EX);
+    DWORD flags = (sc & 0xFF00) == 0xE000 ? KEYEVENTF_EXTENDEDKEY : 0;
 
     inputs[0].type = INPUT_KEYBOARD;
     inputs[0].ki.wVk = vk;
-    inputs[0].ki.wScan = scan;
+    inputs[0].ki.wScan = (WORD)(sc & 0xFF);
+    inputs[0].ki.dwFlags = flags;
 
     inputs[1] = inputs[0];
-    inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    inputs[1].ki.dwFlags = flags | KEYEVENTF_KEYUP;
 
     UINT sent = SendInput(2, inputs, sizeof(INPUT));
     GpLog(L"Key 0x%02X sent: %u of 2 events (error %lu)", vk, sent, sent == 2 ? 0UL : GetLastError());
 }
 
-// Alt + R toggles the NVIDIA performance overlay. Guide pressed three times
-// sends this combination (see PollGuideTriple).
+// Alt + R toggles the statistics overlay of the NVIDIA app. Guide pressed
+// three times sends it when the FPS overlay setting is NVIDIA.
 static void SendAltR() {
     INPUT inputs[4] = {};
     const WORD keys[2] = {VK_LMENU, (WORD)L'R'};
@@ -494,16 +436,11 @@ static bool g_guidePressIsCombo = false;
 static int g_guideTapCount = 0;
 static ULONGLONG g_guideLastTapTick = 0;
 
-
-
-
-
 // ---------------------------------------------------------------------------
 // Focused Application Volume and Mute (WASAPI / Core Audio)
 // ---------------------------------------------------------------------------
 struct AppSession {
     ISimpleAudioVolume* vol;
-    DWORD pid;
 };
 
 // Core Audio GUIDs. They are declared here, so the mod does not depend on
@@ -565,15 +502,11 @@ static bool ProcessNameMatches(DWORD pid, const WCHAR* expectedName) {
     return match;
 }
 
-// Collects the audio sessions of the foreground application. The caller must
-// call Release on each returned interface.
-static int CollectFocusedAppSessions(AppSession* out, int maxOut, const WCHAR* fgName) {
+// Collects the audio sessions of the foreground application (its process id
+// and image name, read once by the caller). The caller must call Release on
+// each returned interface.
+static int CollectFocusedAppSessions(AppSession* out, int maxOut, DWORD fgPid, const WCHAR* fgName) {
     int found = 0;
-
-    DWORD fgPid = 0;
-    WCHAR localName[MAX_PATH] = L"";
-    GetForegroundAppIdentity(&fgPid, localName, ARRAYSIZE(localName));
-    if (!fgName) fgName = localName;
 
     IMMDeviceEnumerator* pEnum = NULL;
     HRESULT hr = CoCreateInstance(kClsidMMDeviceEnumerator, NULL, CLSCTX_ALL,
@@ -619,7 +552,6 @@ static int CollectFocusedAppSessions(AppSession* out, int maxOut, const WCHAR* f
                 ISimpleAudioVolume* pVol = NULL;
                 if (SUCCEEDED(pSess->QueryInterface(kIIDISimpleAudioVolume, (void**)&pVol)) && pVol) {
                     out[found].vol = pVol;
-                    out[found].pid = pid;
                     ++found;
                 }
             }
@@ -637,10 +569,10 @@ static void AppVolumeAdjust(int deltaPercent) {
     GetForegroundAppIdentity(&fgPid, fgName, ARRAYSIZE(fgName));
 
     AppSession sessions[kMaxAppSessions] = {};
-    int count = CollectFocusedAppSessions(sessions, kMaxAppSessions, fgName);
+    int count = CollectFocusedAppSessions(sessions, kMaxAppSessions, fgPid, fgName);
     if (count == 0) {
         ToastShow(L"No audio session for the foreground application");
-        if (g_settings.logDebug) GpLog(L"App volume: no session for pid=%u name=%s", fgPid, fgName);
+        GpLog(L"App volume: no session for pid=%u name=%s", fgPid, fgName);
         return;
     }
 
@@ -660,7 +592,7 @@ static void AppVolumeAdjust(int deltaPercent) {
 
     if (pct >= 0 && fgName[0]) {
         ToastFmt(L"%s: %d%%", fgName, pct);
-        if (g_settings.logDebug) GpLog(L"App volume: %s -> %d%%", fgName, pct);
+        GpLog(L"App volume: %s -> %d%%", fgName, pct);
     }
 }
 
@@ -670,22 +602,28 @@ static void AppToggleMute() {
     GetForegroundAppIdentity(&fgPid, fgName, ARRAYSIZE(fgName));
 
     AppSession sessions[kMaxAppSessions] = {};
-    int count = CollectFocusedAppSessions(sessions, kMaxAppSessions, fgName);
+    int count = CollectFocusedAppSessions(sessions, kMaxAppSessions, fgPid, fgName);
     if (count == 0) {
         ToastShow(L"No audio session for the foreground application");
-        if (g_settings.logDebug) GpLog(L"App mute: no session for pid=%u name=%s", fgPid, fgName);
+        GpLog(L"App mute: no session for pid=%u name=%s", fgPid, fgName);
         return;
     }
 
+    // The first session decides the new state; every session of the app gets
+    // it (a game or a chat app can have several).
     BOOL muted = FALSE;
     if (SUCCEEDED(sessions[0].vol->GetMute(&muted))) {
         BOOL newMute = muted ? FALSE : TRUE;
-        HRESULT hr = sessions[0].vol->SetMute(newMute, NULL);
+        HRESULT hr = S_OK;
+        for (int i = 0; i < count; ++i) {
+            HRESULT one = sessions[i].vol->SetMute(newMute, NULL);
+            if (FAILED(one)) hr = one;
+        }
         if (SUCCEEDED(hr)) {
             if (fgName[0]) {
                 ToastFmt(L"%s: %s", fgName, newMute ? L"MUTED" : L"SOUND ON");
             }
-            if (g_settings.logDebug) GpLog(L"App mute: %s -> %d", fgName, (int)newMute);
+            GpLog(L"App mute: %s -> %d", fgName, (int)newMute);
         } else {
             ToastShow(L"App mute: the change failed");
         }
@@ -703,7 +641,7 @@ static bool InitXInput() {
     const WCHAR* dllList[] = {L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll"};
 
     for (size_t i = 0; i < ARRAYSIZE(dllList); ++i) {
-        HMODULE hDll = LoadLibraryW(dllList[i]);
+        HMODULE hDll = LoadLibraryExW(dllList[i], NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!hDll) continue;
 
         // XInputGetStateEx (Guide button) is exported by ordinal 100 only.
@@ -731,8 +669,9 @@ static bool InitXInput() {
 
 // Guide pressed three times toggles the FPS overlay of the setting. The
 // count follows the Guide release edge, so each press is one tap. A Guide press
-// that is part of Guide + Y (mute), Guide + B (Win + D) or Guide + X (live view) is a combo: it breaks
-// the sequence and does not count. Taps further apart than kGuideTripleWindowMs
+// that is part of Guide + Y (mute), Guide + X (live view) or Guide + B (a
+// combo of the Desktop Icon Enhancer mod) is a combo: it breaks the sequence
+// and does not count. Taps further apart than kGuideTripleWindowMs
 // start a new sequence. The Guide button needs XInputGetStateEx.
 static void PollGuideTriple(WORD b, ULONGLONG now) {
     bool guide = (b & kPadGuide) != 0;
@@ -805,7 +744,7 @@ static void PollGamepad() {
     if (!ReadPad(&state, GetTickCount64())) {
         if (g_padWasConnected) {
             g_padWasConnected = false;
-            if (g_settings.logDebug) GpLog(L"Controller %d disconnected", g_activeIndex + 1);
+            GpLog(L"Controller %d disconnected", g_activeIndex + 1);
         }
         g_muteWasActive = false;
         g_liveViewWasActive = false;
@@ -881,60 +820,39 @@ static void PollGamepad() {
     PollGuideTriple(b, now);
 }
 
-// The timer runs at 10 ms and polls XInput at the configured interval, so a
-// new poll_interval_ms value applies without a mod reload.
-static VOID CALLBACK PollTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) {
-    ULONGLONG now = GetTickCount64();
-    if (now - g_lastPollTick >= g_settings.pollIntervalMs) {
-        g_lastPollTick = now;
-        PollGamepad();
-        ULONGLONG took = GetTickCount64() - now;
-        if (took >= 200) GpLog(L"Slow poll: %llu ms", took);
+// The timer runs at the poll interval while a controller answers and once a
+// second otherwise. A new poll_interval_ms applies at the next tick.
+static VOID CALLBACK PollTimerProc(HWND, UINT, UINT_PTR idEvent, DWORD) {
+    ULONGLONG start = GetTickCount64();
+    PollGamepad();
+    ULONGLONG took = GetTickCount64() - start;
+    if (took >= 200) GpLog(L"Slow poll: %llu ms", took);
+
+    UINT period = g_padWasConnected ? (UINT)g_settings.pollIntervalMs : 1000;
+    if (period != g_timerPeriodMs) {
+        g_timerPeriodMs = period;
+        SetTimer(NULL, idEvent, period, PollTimerProc);  // re-arms the same thread timer
     }
 }
 
 // ---------------------------------------------------------------------------
 // Worker Thread
 // ---------------------------------------------------------------------------
-static bool IsShellProcess();
-// Waits until the shell window exists (or WM_QUIT arrives). Returns true if
-// this process owns it.
-static bool WaitForShellWindow() {
+// WhTool_ModSettingsChanged posts this thread message, so the settings are read
+// on the worker thread, the only thread that uses them.
+static constexpr UINT kMsgReloadSettings = WM_APP + 1;
+
+static DWORD WINAPI WorkerThreadProc(LPVOID) {
     MSG msg;
-    PeekMessageW(&msg, NULL, 0, 0, PM_NOREMOVE);       // creates the message queue
-    ULONGLONG start = GetTickCount64();
-    while (!GetShellWindow()) {
-        if (GetTickCount64() - start > 300000) {
-            GpLog(L"Worker thread: no shell window after 5 min, the mod stays idle");
-            return false;
-        }
-        MsgWaitForMultipleObjects(0, NULL, FALSE, 250, QS_ALLINPUT);
-        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) return false;
-        }
-    }
-    bool mine = IsShellProcess();
-    GpLog(L"Worker thread: shell window after %llu ms, %s",
-          GetTickCount64() - start, mine ? L"this is the shell process" : L"another process is the shell: the mod stays idle");
-    return mine;
-}
-
-static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
+    PeekMessageW(&msg, NULL, 0, 0, PM_NOREMOVE);  // the message queue exists from here on
     GpLog(L"Worker thread starting");
-
-    if (g_waitForShell) {
-        // Wh_ModInit does not wait for the shell: it goes on at once.
-        g_initOk.store(true);
-        SetEvent(g_initEvent);
-        if (!WaitForShellWindow()) return 0;
-    }
 
     HRESULT hrCo = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
     if (!InitXInput()) {
         GpLog(L"Worker thread: no XInput DLL available (xinput1_4/1_3/9_1_0)");
         if (SUCCEEDED(hrCo)) CoUninitialize();
-        if (!g_waitForShell) SetEvent(g_initEvent);
+        SetEvent(g_initEvent);
         return 1;
     }
     GpLog(L"Worker thread: XInput loaded from %s (GetStateEx=%d)",
@@ -944,13 +862,17 @@ static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
         InitToastWindow();
     }
 
-    UINT_PTR timerId = SetTimer(NULL, 1, (UINT)kTimerIntervalMs, (TIMERPROC)PollTimerProc);
+    g_timerPeriodMs = 1000;
+    UINT_PTR timerId = SetTimer(NULL, 0, g_timerPeriodMs, PollTimerProc);
 
     g_initOk.store(true);
-    if (!g_waitForShell) SetEvent(g_initEvent);
+    SetEvent(g_initEvent);
 
-    MSG msg;
-    while (GetMessageW(&msg, NULL, 0, 0)) {
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        if (msg.hwnd == NULL && msg.message == kMsgReloadSettings) {
+            LoadSettings();
+            continue;
+        }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
@@ -958,9 +880,6 @@ static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
     GpLog(L"Worker thread received WM_QUIT, cleaning up");
 
     if (timerId) KillTimer(NULL, timerId);
-    // The mod does not subclass a window and does not change the cursor shape,
-    // so only the toast window and the state of the worker are left to clean
-    // up here.
     UninitToastWindow();
     if (g_hXInput) {
         FreeLibrary(g_hXInput);
@@ -972,36 +891,14 @@ static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
 }
 
 // ---------------------------------------------------------------------------
-// Windhawk Lifecycle Hooks
+// Tool mod callbacks (the mod runs in its own windhawk.exe process)
 // ---------------------------------------------------------------------------
-// The mod runs in every explorer.exe process. Only the shell process owns the
-// desktop windows, so the other processes (folder windows) stay idle and do
-// not poll the controller a second time.
-static bool IsShellProcess() {
-    HWND shell = GetShellWindow();
-    if (!shell) return false;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(shell, &pid);
-    return pid != 0 && pid == GetCurrentProcessId();
-}
-
-BOOL Wh_ModInit() {
-    if (!g_logLockReady) { InitializeCriticalSection(&g_logLock); g_logLockReady = true; }
-    InitLogPath();
-    GpLog(L"Universal Gamepad Shortcuts (XInput): Wh_ModInit");
+BOOL WhTool_ModInit() {
+    GpLog(L"Universal Gamepad Shortcuts (XInput): init");
     LoadSettings();
 
-    if (!GetShellWindow()) {
-        GpLog(L"Process %u: no shell window yet, the worker waits for it",
-               GetCurrentProcessId());
-        g_waitForShell = true;
-    } else if (!IsShellProcess()) {
-        GpLog(L"Process %u is not the shell process: the mod stays idle",
-               GetCurrentProcessId());
-        return TRUE;
-    }
-
     g_initEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!g_initEvent) return FALSE;
 
     g_hWorkerThread = CreateThread(NULL, 0, WorkerThreadProc, NULL, 0, &g_workerThreadId);
     if (!g_hWorkerThread) {
@@ -1011,12 +908,17 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    WaitForSingleObject(g_initEvent, 3000);
+    // Every path of the worker signals the event.
+    WaitForSingleObject(g_initEvent, INFINITE);
     CloseHandle(g_initEvent);
     g_initEvent = NULL;
 
     if (!g_initOk.load()) {
         GpLog(L"Worker thread failed to complete initialization");
+        WaitForSingleObject(g_hWorkerThread, INFINITE);
+        CloseHandle(g_hWorkerThread);
+        g_hWorkerThread = NULL;
+        g_workerThreadId = 0;
         return FALSE;
     }
 
@@ -1024,32 +926,196 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    GpLog(L"Universal Gamepad Shortcuts (XInput): Wh_ModUninit");
+void WhTool_ModSettingsChanged() {
+    if (g_workerThreadId) PostThreadMessageW(g_workerThreadId, kMsgReloadSettings, 0, 0);
+}
 
-    // The mod does not subclass a window and does not change the cursor shape,
-    // so nothing outside the worker thread (toast window, XInput DLL) stays
-    // changed when the mod stops.
-
-    if (g_hWorkerThread && g_workerThreadId != 0) {
+void WhTool_ModUninit() {
+    GpLog(L"Universal Gamepad Shortcuts (XInput): uninit");
+    if (g_hWorkerThread) {
         PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_hWorkerThread, 2000);
+        WaitForSingleObject(g_hWorkerThread, INFINITE);
         CloseHandle(g_hWorkerThread);
         g_hWorkerThread = NULL;
         g_workerThreadId = 0;
     }
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* bReload) {
-    LoadSettings();
-    *bReload = FALSE;
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
 
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
 
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
 
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
 
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
 
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
 
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
 
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
+}
