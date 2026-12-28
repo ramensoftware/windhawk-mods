@@ -2,12 +2,82 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-27T10:01:54.000Z</updated>
+    <updated>2026-12-28T10:02:24.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Metrology Start Menu 1.0.10]]></title>
+        <id>https://windhawk.net/mods/metrology-start-menu#85652ddb1dd12250ec190eb3fd6f992948a59bd4</id>
+        <link href="https://windhawk.net/mods/metrology-start-menu"/>
+        <updated>2026-12-28T10:02:24.000Z</updated>
+        <content type="html"><![CDATA[<h1>Metrology Start Menu</h1>
+<p><img src="https://raw.githubusercontent.com/Madelena/Metrology-Start-Menu/main/_docs/images/metrology-start-poster.gif" alt="Metrology Start Menu"></p>
+<p>A Windows 10 style Start menu for Windows 11: tile groups in columns, four
+tile sizes, drag and drop, live tiles and RSS tiles.</p>
+<ul>
+<li>The All apps list is shown or hidden with the hamburger button at the top
+left of Start. When it is hidden, Start narrows and the tiles take its
+place.</li>
+<li>Start follows the Start settings in Windows (Settings &gt; Personalization &gt;
+Start), live: the folders next to the power button become rail buttons,
+the account button shows the account picture and name unless they are
+hidden there, and Show recently added apps and Show most used apps add
+those sections at the top of the list, as in Windows 10. The All apps
+option there is not followed: the hamburger button alone shows or hides
+the list. Start policies are ignored.</li>
+<li>Theme, tile style, background, icon style, the live tile animation
+(the Windows 10 slide or the Windows Phone 3D flip), group columns and tiles
+per group are set in Start itself: right-click an empty part of the tile
+area and choose Customize... Right-click a tile and choose Customize...
+for its name, icon, size and live tile content. Any live tile can also
+show RSS feeds, ICS calendars, Markdown notes and pictures, added there.</li>
+<li>This mod's Settings tab has five sections: Live tiles (the flip,
+notification check and refresh intervals, notifications per tile and
+Steam news), Dimensions (the tile grid's sizes and gaps, Start's edge
+padding, and the font sizes and weights of tile names, live faces, group
+names and the All apps list), Start position, Full screen mode, and
+Troubleshooting (a log file to send with a bug report, off by default).</li>
+<li>Start opens at the Start button by default, as in Windows 10. Start
+position on the Settings tab can leave it where Windows 11 puts its own
+Start, or fix it to a side or corner of the screen, with padding from the
+edges set under Dimensions.</li>
+<li>Drag Start's top or side edge to resize it, as in Windows 10. The height
+is free; the width stops at whole group columns.</li>
+<li>Full screen mode, turned on and off with Full screen in the tile area's
+right-click menu, covers the screen above the taskbar, as in Windows 10.</li>
+</ul>
+<h2>What it reads, fetches and saves</h2>
+<ul>
+<li>Reads the Windows notification database, for apps' live tiles, and
+Steam's local library and play times, for Steam tiles. It sends none of
+this anywhere.</li>
+<li>Goes online only for tiles that need it, and sends no credentials. Its
+requests carry the user agent <code>MetrologyStartMenu/&lt;version&gt;</code>.
+<ul>
+<li>Feeds and calendars you add, refreshed on the interval set under Live
+tiles.</li>
+<li>Website tiles: the page, its web app manifest and up to 8 icons, from
+any host the page names; the site's own feed is added to the tile.</li>
+<li>Pictures that feeds, apps' notifications, custom tile icons and the
+background picture point to.</li>
+<li>Steam tiles: news from <code>store.steampowered.com</code> and art missing from
+Steam's local cache from <code>shared.akamai.steamstatic.com</code>.</li>
+</ul>
+</li>
+<li>Network use is turned on and off per tile, under Customize tile.</li>
+<li>Saves your layout, and caches of icons and art, in this mod's folder in
+Windhawk's storage, which only your account can open, and a log file
+there only when Troubleshooting &gt; Write a log file is on.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Madelena</name>
+            <uri>https://github.com/Madelena</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Modern Icon Picker (.dll.mun) 0.1.5]]></title>
         <id>https://windhawk.net/mods/modern-icon-picker#ea7198755ad34bb3cd70e03874bdad55facf2ef0</id>
@@ -1480,46 +1550,6 @@ all Windows users of the PC.</p>
         <author>
             <name>Yusseter</name>
             <uri>https://github.com/Yusseter</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Refresh Without Flash 1.1]]></title>
-        <id>https://windhawk.net/mods/desktop-refresh-no-flash#0434a1aee7c5fd10481b4d1660cb526afe03b4ae</id>
-        <link href="https://windhawk.net/mods/desktop-refresh-no-flash"/>
-        <updated>2026-12-24T18:00:58.000Z</updated>
-        <content type="html"><![CDATA[<h1>Desktop Refresh Without Flash</h1>
-<p>When the desktop refreshes (F5 or right-click &gt; Refresh), Explorer clears the
-icon list and fills it again, and for a few frames the icons disappear or the
-desktop flashes white. Explorer also reloads the icons' images by itself now
-and then (after signing in, or when a program changes file associations) and
-shows them half-loaded on the way.</p>
-<p><img src="https://raw.githubusercontent.com/akilluminati47/desktop-refresh-no-flash/main/demo.gif" alt="F5 on the desktop without the mod, then with it (half speed)"></p>
-<p><strong>Requires Windows 11 version 24H2 or later.</strong> The mod relies on the newer
-desktop layout, where the icons are drawn on a transparent layer of their own.
-On older versions it does nothing.</p>
-<p>This mod turns each of these into a crossfade:</p>
-<ul>
-<li>When a refresh starts, the mod takes a snapshot of the icons only, with
-their transparency, and shows it in place of the live icons. An animated or
-video wallpaper keeps playing behind it.</li>
-<li>Explorer refreshes the icon list out of sight.</li>
-<li>When the new icons are ready and have stopped changing, the snapshot fades
-into them. Icons that didn't change stay exactly as they were; only what
-changed fades.</li>
-<li>A refresh is caught however it starts: F5, the context menu, or another
-program that makes Explorer empty the icon list and fill it again.</li>
-<li>So are the image reloads: a few seconds after signing in (unlocking the
-PC), after a program changes file associations (installers do), after a
-display change, and after waking from sleep or from a turned-off screen.</li>
-<li>The icons stay clickable. Clicking or typing on the desktop during a
-crossfade shows the result as soon as the icons are stable.</li>
-<li>There is always a hard limit (&quot;Maximum hold&quot;), so the live icons always come
-back.</li>
-</ul>
-]]></content>
-        <author>
-            <name>akilluminati47</name>
-            <uri>https://github.com/akilluminati47</uri>
         </author>
     </entry>
 </feed>

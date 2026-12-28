@@ -2,12 +2,82 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-28T06:00:46.000Z</updated>
+    <updated>2026-12-28T10:02:24.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Metrology Start Menu 1.0.10]]></title>
+        <id>https://windhawk.net/mods/metrology-start-menu#85652ddb1dd12250ec190eb3fd6f992948a59bd4</id>
+        <link href="https://windhawk.net/mods/metrology-start-menu"/>
+        <updated>2026-12-28T10:02:24.000Z</updated>
+        <content type="html"><![CDATA[<h1>Metrology Start Menu</h1>
+<p><img src="https://raw.githubusercontent.com/Madelena/Metrology-Start-Menu/main/_docs/images/metrology-start-poster.gif" alt="Metrology Start Menu"></p>
+<p>A Windows 10 style Start menu for Windows 11: tile groups in columns, four
+tile sizes, drag and drop, live tiles and RSS tiles.</p>
+<ul>
+<li>The All apps list is shown or hidden with the hamburger button at the top
+left of Start. When it is hidden, Start narrows and the tiles take its
+place.</li>
+<li>Start follows the Start settings in Windows (Settings &gt; Personalization &gt;
+Start), live: the folders next to the power button become rail buttons,
+the account button shows the account picture and name unless they are
+hidden there, and Show recently added apps and Show most used apps add
+those sections at the top of the list, as in Windows 10. The All apps
+option there is not followed: the hamburger button alone shows or hides
+the list. Start policies are ignored.</li>
+<li>Theme, tile style, background, icon style, the live tile animation
+(the Windows 10 slide or the Windows Phone 3D flip), group columns and tiles
+per group are set in Start itself: right-click an empty part of the tile
+area and choose Customize... Right-click a tile and choose Customize...
+for its name, icon, size and live tile content. Any live tile can also
+show RSS feeds, ICS calendars, Markdown notes and pictures, added there.</li>
+<li>This mod's Settings tab has five sections: Live tiles (the flip,
+notification check and refresh intervals, notifications per tile and
+Steam news), Dimensions (the tile grid's sizes and gaps, Start's edge
+padding, and the font sizes and weights of tile names, live faces, group
+names and the All apps list), Start position, Full screen mode, and
+Troubleshooting (a log file to send with a bug report, off by default).</li>
+<li>Start opens at the Start button by default, as in Windows 10. Start
+position on the Settings tab can leave it where Windows 11 puts its own
+Start, or fix it to a side or corner of the screen, with padding from the
+edges set under Dimensions.</li>
+<li>Drag Start's top or side edge to resize it, as in Windows 10. The height
+is free; the width stops at whole group columns.</li>
+<li>Full screen mode, turned on and off with Full screen in the tile area's
+right-click menu, covers the screen above the taskbar, as in Windows 10.</li>
+</ul>
+<h2>What it reads, fetches and saves</h2>
+<ul>
+<li>Reads the Windows notification database, for apps' live tiles, and
+Steam's local library and play times, for Steam tiles. It sends none of
+this anywhere.</li>
+<li>Goes online only for tiles that need it, and sends no credentials. Its
+requests carry the user agent <code>MetrologyStartMenu/&lt;version&gt;</code>.
+<ul>
+<li>Feeds and calendars you add, refreshed on the interval set under Live
+tiles.</li>
+<li>Website tiles: the page, its web app manifest and up to 8 icons, from
+any host the page names; the site's own feed is added to the tile.</li>
+<li>Pictures that feeds, apps' notifications, custom tile icons and the
+background picture point to.</li>
+<li>Steam tiles: news from <code>store.steampowered.com</code> and art missing from
+Steam's local cache from <code>shared.akamai.steamstatic.com</code>.</li>
+</ul>
+</li>
+<li>Network use is turned on and off per tile, under Customize tile.</li>
+<li>Saves your layout, and caches of icons and art, in this mod's folder in
+Windhawk's storage, which only your account can open, and a log file
+there only when Troubleshooting &gt; Write a log file is on.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Madelena</name>
+            <uri>https://github.com/Madelena</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Borderless Fullscreen 2.0.0]]></title>
         <id>https://windhawk.net/mods/borderless-fullscreen#52726b91edde330edc07c5135115599bb2abc55d</id>
@@ -600,388 +670,6 @@ replaces it: the bar may then cover the taskbar buttons.</li>
         <author>
             <name>Jonathan Poulin</name>
             <uri>https://github.com/jonathanp12</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MacOS Finder Explorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/macos-finder-explorer#f9b5d3e6821207ec15442901fa4f9f7b3b971f4a</id>
-        <link href="https://windhawk.net/mods/macos-finder-explorer"/>
-        <updated>2026-12-26T21:02:38.000Z</updated>
-        <content type="html"><![CDATA[<h1>MacOS Finder Explorer</h1>
-<p>Turns the <strong>Windows 11 File Explorer</strong> into the <strong>macOS Finder</strong>, as close as
-File Explorer allows, without losing any of its tools. It's ready to use, and
-light and dark follow Windows. The few settings turn off the <strong>color tags</strong> and
-<strong>Quick Look</strong> (both on by default) and choose the <strong>language</strong> of the mod's
-text, which follows Windows by default: English, Portuguese, Spanish, French,
-German, Italian, Russian, Turkish, Polish, Japanese, Korean, and Simplified and
-Traditional Chinese (other languages show it in English).</p>
-<blockquote>
-<p>This mod started from
-<strong><a href="https://windhawk.net/mods/explorer-new-look">Explorer New Look</a></strong>, created
-by <strong><a href="https://dan13.me">DanRotaru</a></strong> (MIT license), through <strong>Explorer Finder
-Look</strong> (by Thiago Silva). Quick Look's preview handlers follow the
-<strong>Quick Look</strong> mod by <strong>David Ravelo</strong> (MIT license), and the tags follow
-the <strong>Explorer Tags</strong> mod by <strong>buedgik</strong> (MIT license).</p>
-</blockquote>
-<p>Join the Discord server <strong>Windhawk Mods by Thiago</strong>: https://discord.gg/RVXwxDtMPS</p>
-<h2>What it looks like</h2>
-<p><img src="https://raw.githubusercontent.com/brideinflame-rgb/MacOS-Finder-Explorer/main/previews/list.png" alt="List view"></p>
-<p><img src="https://raw.githubusercontent.com/brideinflame-rgb/MacOS-Finder-Explorer/main/previews/quick-look.png" alt="Quick Look"></p>
-<p><img src="https://raw.githubusercontent.com/brideinflame-rgb/MacOS-Finder-Explorer/main/previews/tags.png" alt="A tag's folder"></p>
-<ul>
-<li><strong>Finder sidebar</strong> - full height, with <strong>Favorites</strong> (Quick access, Recents,
-Applications and your pinned folders), <strong>Cloud Storage</strong> (OneDrive) and
-<strong>Locations</strong> (This PC, your user folder and the drives), then <strong>Tags</strong>.
-Drag a favorite to reorder it, drop files on a favorite to move or copy
-them there; hold them over a favorite and its folder opens (spring-loaded
-folders). Collapse it with the toolbar button or <strong>Ctrl+B</strong>.</li>
-<li><strong>Eject button</strong> - USB drives, SD cards and discs have an eject button next
-to their name in Locations, like in the Finder.</li>
-<li><strong>macOS window buttons</strong> - close, minimize and maximize as red, yellow and
-green circles at the top left.</li>
-<li><strong>Finder toolbar</strong> - the views (<strong>Icons</strong>, <strong>List</strong>, <strong>Columns</strong>,
-<strong>Gallery</strong>), <strong>Group / Sort by</strong>, <strong>Share</strong>, <strong>Tags</strong>, <strong>More</strong> and <strong>Search</strong>.
-<ul>
-<li>File Explorer has no column view or gallery: <strong>Columns</strong> uses its <em>List</em>
-view and <strong>Gallery</strong> its <em>Extra large icons</em>.</li>
-</ul>
-</li>
-<li><strong>One tab, no tab row</strong> - with a single tab, the folder's name is shown in
-its place. Click it for the folder's path, double-click it to maximize, and
-drag the empty part of the row to move the window. The folder's icon shows
-before the name. The path menu also has <strong>Add to Favorites</strong> (or <strong>Remove from
-Favorites</strong>). With two or more tabs, the tabs come back.</li>
-<li><strong>Path bar</strong> - the folder you're in and every folder above it, at the
-bottom of the window. Click a folder to go there, middle-click to open it
-in a new window, right-click for its menu.</li>
-<li><strong>Finder status bar</strong> - <code>18 items, 274.2 GB available</code>, the size of the
-selection (folders included), and an <strong>icon size slider</strong>.</li>
-<li><strong>Quick Look</strong> - select a file and press <strong>Space</strong>: it opens in a window over
-the middle of File Explorer. Pictures show as pictures, PDF and Office files
-through Windows' own preview, text files as text, and anything else (folders
-too) as a card with its icon, kind, size and date. The arrow keys move to the
-next file, <strong>Open with</strong> opens it, double-click the top for full screen, and
-<strong>Space</strong> or <strong>Esc</strong> closes it. If you use the separate Quick Look mod or
-another preview tool on Space, turn one of them off (this one in the mod's
-settings).</li>
-<li><strong>Color tags</strong> - the Finder's seven colors (Red, Orange, Yellow, Green, Blue,
-Purple, Gray). Tag the selected items with the toolbar's <strong>Tags</strong> button, the
-<strong>Tags…</strong> item of the classic right-click menu (Show more options), which
-opens the tags' menu, or by dropping them on a tag in the sidebar's <strong>Tags</strong>
-section. Choosing a tag every item already has takes it off. Click a tag in
-the sidebar to see its items. Windows has no tags of its own, so each tag is
-a folder of shortcuts in the mod's own storage folder, which Windhawk deletes
-with the mod. Each Windows account has its own tags, in a folder that only
-that account and the PC's administrators can open. A tag doesn't follow an
-item that is moved or renamed afterwards. If you use the separate Explorer
-Tags mod, turn one of them off, since both add Tags to that menu. Turning the
-tags off in the mod's settings hides them and keeps the ones you have.</li>
-<li><strong>Plain folders</strong> - folders show as plain folders, like in the Finder,
-without a picture of their contents. The icons are Windows' own (see Mac
-icons below).</li>
-<li><strong>Plain column headers</strong> - the filter arrows of the columns in List view
-aren't shown, as the Finder has none. Clicking a column sorts by it; the
-filter menu still opens at the right end of its title.</li>
-<li><strong>Rounded selections</strong>, Finder row spacing, and two-finger touchpad swipes
-for back and forward.</li>
-</ul>
-<h2>Mac icons</h2>
-<p>The mod doesn't change icons: folders, files and drives keep Windows' own.
-For the Finder's icons everywhere (File Explorer, the desktop, the open and
-save dialogs), install the
-<a href="https://windhawk.net/mods/icon-resource-redirect">Resource Redirect</a> mod
-with a macOS icon theme: it replaces the icons in Windows' own files, so all
-of them change together. Both mods work side by side.</p>
-<h2>How it differs from other mods</h2>
-<p>MacOS Finder Explorer is part of a series of mods by Thiago Silva that
-rebuild macOS tools on Windows, with Mac OS 27 Finder Bar, Siri Plus
-Launchpad and MacOS Widgets. It isn't a theme: it rebuilds the
-Finder's layout and tools inside File Explorer, ready to use. Code
-from other mods was a starting point, adapted to work as part of the Finder
-rather than as those mods do:</p>
-<ul>
-<li><strong>Explorer New Look</strong> (DanRotaru), the base: it restyles File Explorer,
-with settings and themes. This mod replaces the window's layout with the
-Finder's: the traffic-light buttons, the Finder toolbar and its four views,
-the folder's name in place of a single tab, the path bar, the Finder status
-bar with the icon size slider, the Finder sidebar with Cloud Storage and
-Tags, spring-loaded folders, eject buttons and the Finder shortcuts.</li>
-<li><strong>Quick Look</strong> (David Ravelo): the same way of finding Windows' preview
-handlers, in the Finder's Quick Look window, centered over the window,
-following the arrow keys, with text, pictures, a details card and Open
-with.</li>
-<li><strong>Explorer Tags</strong> (buedgik): tags are shortcut folders here too, as the
-Finder's seven colors, in the sidebar, on the toolbar's Tags button and by
-drag and drop.</li>
-<li><strong>Explorer Touchpad Swipe Navigation</strong> (Megz): two-finger swipes for back
-and forward, as on a Mac's trackpad.</li>
-</ul>
-<p>Those two mods and this one would add the same shortcut or menu, so use one of
-each: turn them off, or this mod's Quick Look or tags in its settings.</p>
-<h2>Finder shortcuts</h2>
-<table>
-<thead>
-<tr>
-<th>Shortcut</th>
-<th>Action</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Ctrl+Shift+G</strong>, <strong>Ctrl+L</strong>, <strong>Alt+D</strong>, <strong>F4</strong></td>
-<td>Go to Folder (with path completion, <code>~</code> for your user folder)</td>
-</tr>
-<tr>
-<td><strong>Ctrl+F</strong>, <strong>Ctrl+E</strong>, <strong>F3</strong></td>
-<td>Search</td>
-</tr>
-<tr>
-<td><strong>Ctrl+Shift+.</strong></td>
-<td>Show or hide hidden items</td>
-</tr>
-<tr>
-<td><strong>Ctrl+Shift+H</strong>, <strong>D</strong>, <strong>O</strong>, <strong>L</strong></td>
-<td>Open your user folder, Desktop, Documents, Downloads</td>
-</tr>
-<tr>
-<td><strong>Ctrl+[</strong>, <strong>Ctrl+]</strong></td>
-<td>Back, forward</td>
-</tr>
-<tr>
-<td><strong>Ctrl+I</strong></td>
-<td>Properties (the Finder's Get Info)</td>
-</tr>
-<tr>
-<td><strong>Ctrl+B</strong></td>
-<td>Show or hide the sidebar</td>
-</tr>
-<tr>
-<td><strong>Space</strong></td>
-<td>Quick Look (Space or Esc closes it)</td>
-</tr>
-<tr>
-<td><strong>Alt+Space</strong></td>
-<td>The window menu (move, size, minimize, maximize, close)</td>
-</tr>
-</tbody>
-</table>
-<p>All of File Explorer's own shortcuts, menus and the right-click menu keep
-working.</p>
-<h2>Credits</h2>
-<p>This mod is licensed under the GPL-3.0. It includes code from these mods,
-used under their MIT licenses:</p>
-<ul>
-<li><strong><a href="https://windhawk.net/mods/explorer-new-look">Explorer New Look</a></strong> by
-<strong><a href="https://dan13.me">DanRotaru</a></strong>
-(<a href="https://github.com/DanRotaru">GitHub</a>): the base of this mod,
-through Explorer Finder Look (by Thiago Silva).</li>
-<li><strong>Quick Look</strong> by <strong>David Ravelo</strong> (<a href="https://github.com/DavidRaveloU">GitHub</a>):
-how Quick Look finds and starts Windows' preview handlers.</li>
-<li><strong>Explorer Tags</strong> by <strong>buedgik</strong> (<a href="https://github.com/buedgik">GitHub</a>): the
-tag shortcut folders and Tags in the right-click menu.</li>
-</ul>
-<p>It also includes code from <strong>Explorer Touchpad Swipe Navigation</strong> by <strong>Megz</strong>
-(<a href="https://github.com/mmmmegzzzzz">GitHub</a>), under the same GPL-3.0 license: the
-two-finger swipes, whose touchpad reading comes from <strong>Three Finger Drag</strong> by
-<strong>rodrigothomazi</strong>.</p>
-<p>It also follows, under the same GPL-3.0 license, the
-<strong><a href="https://windhawk.net/mods/icon-resource-redirect">Resource Redirect</a></strong> mod
-by <strong>m417z</strong> (<a href="https://github.com/m417z">GitHub</a>) for showing folders without
-thumbnails of their contents.</p>
-<hr>
-<h1>MacOS Finder Explorer (Português)</h1>
-<p>Transforma o <strong>Explorador de Arquivos do Windows 11</strong> no <strong>Finder do macOS</strong>, o
-mais fiel que o Explorador permite, sem perder nenhuma ferramenta dele. Vem
-pronto para usar, e o claro e o escuro seguem o Windows. As poucas
-configurações desligam as <strong>etiquetas coloridas</strong> e o <strong>Quick Look</strong> (os dois
-vêm ligados) e escolhem o <strong>idioma</strong> dos textos do mod, que por padrão segue o
-Windows: inglês, português, espanhol, francês, alemão, italiano, russo, turco,
-polonês, japonês, coreano e chinês simplificado e tradicional (nos outros
-idiomas, aparecem em inglês).</p>
-<blockquote>
-<p>Este mod começou a partir do
-<strong><a href="https://windhawk.net/mods/explorer-new-look">Explorer New Look</a></strong>, criado
-por <strong><a href="https://dan13.me">DanRotaru</a></strong> (licença MIT), por meio do <strong>Explorer
-Finder Look</strong> (de Thiago Silva). As pré-visualizações do Quick Look seguem o
-mod <strong>Quick Look</strong> de <strong>David Ravelo</strong> (licença MIT), e as etiquetas seguem
-o mod <strong>Explorer Tags</strong> de <strong>buedgik</strong> (licença MIT).</p>
-</blockquote>
-<p>Entre no servidor do Discord <strong>Windhawk Mods by Thiago</strong>: https://discord.gg/RVXwxDtMPS</p>
-<h2>Como ele fica</h2>
-<p><img src="https://raw.githubusercontent.com/brideinflame-rgb/MacOS-Finder-Explorer/main/previews/list.png" alt="Visualização em Lista"></p>
-<p><img src="https://raw.githubusercontent.com/brideinflame-rgb/MacOS-Finder-Explorer/main/previews/quick-look.png" alt="Quick Look"></p>
-<p><img src="https://raw.githubusercontent.com/brideinflame-rgb/MacOS-Finder-Explorer/main/previews/tags.png" alt="Pasta de uma etiqueta"></p>
-<ul>
-<li><strong>Barra lateral do Finder</strong> - de altura inteira, com <strong>Favoritos</strong> (Acesso
-rápido, Recentes, Aplicativos e suas pastas fixadas), <strong>Armazenamento em
-nuvem</strong> (OneDrive) e <strong>Locais</strong> (Este Computador, sua pasta de usuário e as
-unidades), e depois <strong>Etiquetas</strong>. Arraste um favorito para reordenar, solte arquivos em um favorito
-para mover ou copiar para lá; segure os arquivos sobre um favorito e a pasta
-dele abre (pastas de abertura automática). Recolha pelo botão da barra ou
-com <strong>Ctrl+B</strong>.</li>
-<li><strong>Botão de ejetar</strong> - pendrives, cartões SD e discos têm um botão de ejetar
-ao lado do nome em Locais, como no Finder.</li>
-<li><strong>Botões de janela do macOS</strong> - fechar, minimizar e maximizar como círculos
-vermelho, amarelo e verde no canto superior esquerdo.</li>
-<li><strong>Barra de ferramentas do Finder</strong> - as visualizações (<strong>Ícones</strong>,
-<strong>Lista</strong>, <strong>Colunas</strong>, <strong>Galeria</strong>), <strong>Agrupar / Ordenar</strong>,
-<strong>Compartilhar</strong>, <strong>Etiquetas</strong>, <strong>Mais</strong> e <strong>Buscar</strong>.
-<ul>
-<li>O Explorador não tem colunas nem galeria: <strong>Colunas</strong> usa o modo <em>Lista</em>
-e <strong>Galeria</strong> usa <em>Ícones extra grandes</em>.</li>
-</ul>
-</li>
-<li><strong>Uma aba, sem barra de abas</strong> - com uma só aba, o nome da pasta aparece no
-lugar dela. Clique para ver o caminho, clique duas vezes para maximizar e
-arraste a parte vazia da linha para mover a janela. O ícone da pasta aparece
-antes do nome. O menu do caminho também tem <strong>Adicionar aos Favoritos</strong> (ou <strong>Remover dos
-Favoritos</strong>). Com duas abas ou mais, as abas voltam.</li>
-<li><strong>Barra de caminho</strong> - a pasta em que você está e todas as pastas acima
-dela, na parte de baixo da janela. Clique em uma pasta para ir até ela,
-clique com o botão do meio para abrir em uma nova janela, e com o direito
-para ver o menu dela.</li>
-<li><strong>Rodapé do Finder</strong> - <code>18 itens, 274,2 GB disponíveis</code>, o tamanho da
-seleção (pastas incluídas) e um <strong>controle de tamanho dos ícones</strong>.</li>
-<li><strong>Quick Look</strong> - selecione um arquivo e aperte <strong>Espaço</strong>: ele abre numa
-janela no meio do Explorador. Imagens aparecem como imagem, PDF e arquivos do
-Office pela pré-visualização do próprio Windows, arquivos de texto como
-texto, e o resto (pastas também) como um cartão com ícone, tipo, tamanho e
-data. As setas passam para o próximo arquivo, <strong>Abrir com</strong> abre o arquivo,
-clique duas vezes no topo para tela cheia, e <strong>Espaço</strong> ou <strong>Esc</strong> fecham. Se
-você usa o mod Quick Look separado ou outro programa de prévia no Espaço,
-desligue um deles (este, nas configurações do mod).</li>
-<li><strong>Etiquetas coloridas</strong> - as sete cores do Finder (Vermelho, Laranja,
-Amarelo, Verde, Azul, Roxo, Cinza). Marque os itens selecionados pelo botão
-<strong>Etiquetas</strong> da barra, pelo item <strong>Etiquetas…</strong> do menu clássico do botão
-direito (Mostrar mais opções), que abre o menu das etiquetas, ou soltando os
-itens numa etiqueta da seção <strong>Etiquetas</strong> da barra lateral. Escolher uma
-etiqueta que todos os itens já têm tira a etiqueta. Clique numa etiqueta da
-barra lateral para ver os itens dela. O Windows não tem etiquetas próprias,
-então cada etiqueta é uma pasta de atalhos na pasta do próprio mod no
-Windhawk, que o Windhawk apaga junto com o mod. Cada conta do Windows tem as
-suas etiquetas, numa pasta que só ela e os administradores do PC podem
-abrir. A etiqueta não acompanha um item movido ou
-renomeado depois. Se você usa o mod Explorer Tags separado, desligue um dos
-dois, porque ambos põem Etiquetas nesse menu. Desligar as etiquetas nas
-configurações do mod só as esconde: as que você tem ficam guardadas.</li>
-<li><strong>Pastas simples</strong> - as pastas aparecem lisas, como no Finder, sem a
-miniatura do que têm dentro. Os ícones são os do Windows (veja Ícones do Mac
-abaixo).</li>
-<li><strong>Títulos de coluna simples</strong> - as setas de filtro das colunas da
-visualização Lista não aparecem, porque o Finder não as tem. Clicar numa
-coluna ordena por ela; o menu de filtro ainda abre na ponta direita do
-título.</li>
-<li><strong>Seleções arredondadas</strong>, espaçamento de linhas do Finder e gestos de dois
-dedos no touchpad para voltar e avançar.</li>
-</ul>
-<h2>Ícones do Mac</h2>
-<p>O mod não troca ícones: pastas, arquivos e unidades ficam com os do Windows.
-Para ter os ícones do Finder em todo lugar (Explorador, Área de Trabalho e as
-janelas de abrir e salvar), instale o mod
-<a href="https://windhawk.net/mods/icon-resource-redirect">Resource Redirect</a> com um
-tema de ícones do macOS: ele troca os ícones nos próprios arquivos do
-Windows, então todos mudam juntos. Os dois mods funcionam lado a lado.</p>
-<h2>Como ele difere de outros mods</h2>
-<p>O MacOS Finder Explorer faz parte de uma série de mods de Thiago Silva que
-recriam as ferramentas do macOS no Windows, com o Mac OS 27 Finder Bar, o
-Siri Plus Launchpad e o MacOS Widgets. Ele não é um tema: recria o layout e
-as ferramentas do Finder dentro do Explorador, pronto para usar. O
-código de outros mods foi ponto de partida, adaptado para funcionar como
-parte do Finder, e não como nesses mods:</p>
-<ul>
-<li><strong>Explorer New Look</strong> (DanRotaru), a base: ele muda o visual do
-Explorador, com configurações e temas. Este mod troca o layout da janela
-pelo do Finder: os botões coloridos, a barra de ferramentas do Finder e
-suas quatro visualizações, o nome da pasta no lugar de uma aba única, a
-barra de caminho, o rodapé do Finder com o controle de tamanho dos ícones,
-a barra lateral do Finder com Nuvem e Etiquetas, pastas que abrem ao
-segurar um arquivo, botões de ejetar e os atalhos do Finder.</li>
-<li><strong>Quick Look</strong> (David Ravelo): o mesmo jeito de achar as pré-visualizações
-do Windows, na janela do Quick Look do Finder, no centro da janela,
-seguindo as setas, com texto, imagens, um cartão de detalhes e Abrir com.</li>
-<li><strong>Explorer Tags</strong> (buedgik): aqui as etiquetas também são pastas de
-atalhos, nas sete cores do Finder, na barra lateral, no botão Etiquetas da
-barra e arrastando.</li>
-<li><strong>Explorer Touchpad Swipe Navigation</strong> (Megz): gestos de dois dedos para
-voltar e avançar, como no trackpad do Mac.</li>
-</ul>
-<p>Esses dois mods e este poriam o mesmo atalho ou menu, então use um de cada:
-desative-os, ou desligue o Quick Look ou as etiquetas nas configurações deste
-mod.</p>
-<h2>Atalhos do Finder</h2>
-<table>
-<thead>
-<tr>
-<th>Atalho</th>
-<th>Ação</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Ctrl+Shift+G</strong>, <strong>Ctrl+L</strong>, <strong>Alt+D</strong>, <strong>F4</strong></td>
-<td>Ir para a pasta (com autocompletar, <code>~</code> para sua pasta de usuário)</td>
-</tr>
-<tr>
-<td><strong>Ctrl+F</strong>, <strong>Ctrl+E</strong>, <strong>F3</strong></td>
-<td>Buscar</td>
-</tr>
-<tr>
-<td><strong>Ctrl+Shift+.</strong></td>
-<td>Mostrar ou ocultar itens ocultos</td>
-</tr>
-<tr>
-<td><strong>Ctrl+Shift+H</strong>, <strong>D</strong>, <strong>O</strong>, <strong>L</strong></td>
-<td>Abrir sua pasta de usuário, Área de Trabalho, Documentos, Downloads</td>
-</tr>
-<tr>
-<td><strong>Ctrl+[</strong>, <strong>Ctrl+]</strong></td>
-<td>Voltar, avançar</td>
-</tr>
-<tr>
-<td><strong>Ctrl+I</strong></td>
-<td>Propriedades (o &quot;Obter Informações&quot; do Finder)</td>
-</tr>
-<tr>
-<td><strong>Ctrl+B</strong></td>
-<td>Mostrar ou ocultar a barra lateral</td>
-</tr>
-<tr>
-<td><strong>Espaço</strong></td>
-<td>Quick Look (Espaço ou Esc fecham)</td>
-</tr>
-<tr>
-<td><strong>Alt+Espaço</strong></td>
-<td>Menu da janela (mover, tamanho, minimizar, maximizar, fechar)</td>
-</tr>
-</tbody>
-</table>
-<p>Todos os atalhos, menus e o menu do botão direito do Explorador continuam
-funcionando.</p>
-<h2>Créditos</h2>
-<p>Este mod usa a licença GPL-3.0. Ele inclui código destes mods, usado sob as
-licenças MIT deles:</p>
-<ul>
-<li><strong><a href="https://windhawk.net/mods/explorer-new-look">Explorer New Look</a></strong> de
-<strong><a href="https://dan13.me">DanRotaru</a></strong>
-(<a href="https://github.com/DanRotaru">GitHub</a>): a base deste mod,
-por meio do Explorer Finder Look (de Thiago Silva).</li>
-<li><strong>Quick Look</strong> de <strong>David Ravelo</strong> (<a href="https://github.com/DavidRaveloU">GitHub</a>):
-como o Quick Look encontra e inicia as pré-visualizações do Windows.</li>
-<li><strong>Explorer Tags</strong> de <strong>buedgik</strong> (<a href="https://github.com/buedgik">GitHub</a>): as
-pastas de atalhos das etiquetas e Etiquetas no menu do botão direito.</li>
-</ul>
-<p>Ele também inclui código do <strong>Explorer Touchpad Swipe Navigation</strong> de <strong>Megz</strong>
-(<a href="https://github.com/mmmmegzzzzz">GitHub</a>), sob a mesma licença GPL-3.0: os
-gestos de dois dedos, cuja leitura do touchpad vem do <strong>Three Finger Drag</strong> de
-<strong>rodrigothomazi</strong>.</p>
-<p>Ele também segue, sob a mesma licença GPL-3.0, o mod
-<strong><a href="https://windhawk.net/mods/icon-resource-redirect">Resource Redirect</a></strong> de
-<strong>m417z</strong> (<a href="https://github.com/m417z">GitHub</a>) para mostrar as pastas sem a
-miniatura do que têm dentro.</p>
-]]></content>
-        <author>
-            <name>Thiago Silva</name>
-            <uri>https://github.com/brideinflame-rgb</uri>
         </author>
     </entry>
 </feed>

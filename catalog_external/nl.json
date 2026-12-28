@@ -1756,6 +1756,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4814697c153a5cbcad1e45e33e6598a2924555e2/mods/everything-explorer-search.wh.cpp"
       }
     },
+    "explorer-bookmarks-bar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798452437407,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798452437407,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "The-Marker",
+        "compilerOptions": "-lole32 -loleaut32 -lshell32 -lshlwapi -luuid -ladvapi32 -luser32 -lgdi32 -lcomctl32",
+        "description": "Bookmarks bar for File Explorer (Windows 11): folders, menus, drag and drop, tabs, manager, 10 languages. Inspired by Clover.",
+        "github": "https://github.com/The-Marker",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer Bookmarks Bar",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9343",
+      "source": {
+        "sha256": "85bd5900c1306341046a5102210ffd12b0acbf5f47af6160531dbbee998b67df",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/089b73de0b2234d4cec3b340ba03b0783659e9c0/mods/explorer-bookmarks-bar.wh.cpp"
+      }
+    },
     "explorer-dim-chrome": {
       "details": {
         "defaultSorting": 18,
@@ -2459,6 +2491,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064486c1041de1f942b3f62f4f572ca756398435/mods/kde-style-hot-corners.wh.cpp"
       }
     },
+    "keylens": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798452437407,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798452437407,
+        "users": 0
+      },
+      "metadata": {
+        "author": "jaderans",
+        "compilerOptions": "-ld2d1 -ld3d11 -ldwmapi -ldwrite -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -luser32",
+        "description": "Shows your keys, shortcuts and mouse clicks on screen in a glass overlay, for tutorials, recordings and screen sharing",
+        "github": "https://github.com/jaderans",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "KeyLens: A Keyboard Stroke Visualizer",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9391",
+      "source": {
+        "sha256": "50c3c2634c3346804b846adc581fedf7d7c0aff0cb401a6cee70335d6b475dca",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/af4d1ab65b4fe7bf3927c3b71fcc4be2daa32bfe/mods/keylens.wh.cpp"
+      }
+    },
     "lagoon-island-for-windows": {
       "details": {
         "defaultSorting": 0,
@@ -2789,39 +2850,6 @@
       "source": {
         "sha256": "10c0b00f49e731865de1b51288d68898671fb81e6f5102e1312b1f768da7674a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d1b59b70f7b10de90dbb49c750793772d63de31d/mods/macos-tahoe-spotlight.wh.cpp"
-      }
-    },
-    "metrology-start-menu": {
-      "details": {
-        "defaultSorting": 30,
-        "published": 1798276064907,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798362304584,
-        "users": 3
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Madelena",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -lpowrprof -luser32 -lshlwapi -lwinhttp -ldwmapi -lsecur32 -lnetapi32 -lcomctl32",
-        "description": "Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles",
-        "github": "https://github.com/Madelena",
-        "include": [
-          "StartMenuExperienceHost.exe",
-          "SearchHost.exe"
-        ],
-        "license": "MIT",
-        "name": "Metrology Start Menu",
-        "version": "1.0.10"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9244",
-      "source": {
-        "sha256": "76e39450ec73aa634693432f48f70556ab087878082cf91b6bdf827d9ac8aeab",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/15f6a202fbfb7241a94a15bf502644be92fcea43/mods/metrology-start-menu.wh.cpp"
       }
     },
     "mic-volume-setter": {
@@ -5560,6 +5588,39 @@
       "source": {
         "sha256": "753d6463a3b9affceb72efd493364549b2f14857e7290b66992aa35edb2cefda",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bcc811004f91393d6e5473188c06e5b4d1d636c2/mods/winxp-2000-theme-recreation.wh.cpp"
+      }
+    },
+    "yadamusic-taskbar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798452437407,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798452437407,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "IKurokami",
+        "compilerOptions": "-ldcomp -lole32 -lruntimeobject -lwindowsapp -lcomctl32 -luser32 -ladvapi32 -luuid",
+        "description": "Reserve a native taskbar slot for the YadaMusic desktop player",
+        "github": "https://github.com/IKurokami",
+        "homepage": "https://github.com/IKurokami/YadaMusic",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "YadaMusic Taskbar Now Playing",
+        "version": "0.2.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9392",
+      "source": {
+        "sha256": "1818aa561f9591c2304531a125aa1385892ddbdf0a5fd5dc9cf1d83bf5c7b261",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/90997d782794e30bf705f3c89ec1d8ad8543197b/mods/yadamusic-taskbar.wh.cpp"
       }
     }
   }

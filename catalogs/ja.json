@@ -13542,6 +13542,35 @@
         "version": "1.0.1"
       }
     },
+    "metrology-start-menu": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798452144000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798452144000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Madelena",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -lpowrprof -luser32 -lshlwapi -lwinhttp -ldwmapi -lsecur32 -lnetapi32 -lcomctl32",
+        "description": "Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles",
+        "github": "https://github.com/Madelena",
+        "include": [
+          "StartMenuExperienceHost.exe",
+          "SearchHost.exe"
+        ],
+        "license": "MIT",
+        "name": "Metrology Start Menu",
+        "version": "1.0.10"
+      }
+    },
     "mic-mute-hotkey-overlay": {
       "details": {
         "defaultSorting": 1020,
