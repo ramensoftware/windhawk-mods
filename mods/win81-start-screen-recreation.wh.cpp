@@ -2277,11 +2277,13 @@ static bool ReadTextFileUtf8(const std::wstring& path, std::wstring& text) {
     if (!readOk || total != size || !closeOk) return false;
     const size_t off = (size >= 3 && (BYTE)utf8[0] == 0xEF && (BYTE)utf8[1] == 0xBB && (BYTE)utf8[2] == 0xBF) ? 3 : 0;
     const int byteCount = (int)(size - off);
-    const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data() + off,
+    // Tolerate legacy code-page edits: without MB_ERR_INVALID_CHARS, Windows replaces invalid
+    // sequences with U+FFFD and still decodes the valid remainder of the layout.
+    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data() + off,
                                        byteCount, NULL, 0);
     if (n <= 0) return false;
     text.assign((size_t)n, L'\0');
-    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data() + off,
+    if (MultiByteToWideChar(CP_UTF8, 0, utf8.data() + off,
                             byteCount, &text[0], n) != n) {
         text.clear();
         return false;
@@ -19141,14 +19143,16 @@ static void UiRun() {
     DWORD n = 127;
     GetUserNameW(g_userName, &n);
     g_userTextW = -1;
-    UpdateDpi(0, GetSystemMetrics(SM_CYSCREEN));
+    // InitTiles lays out and normalizes groups; GroupRows depends on g_sh, so use the real
+    // screen dimensions before loading any saved tiles or committing their group assignments.
+    g_sw = GetSystemMetrics(SM_CXSCREEN);
+    g_sh = GetSystemMetrics(SM_CYSCREEN);
+    UpdateDpi(0, g_sh);
     InitTiles();
     LoadGroupNames();
 
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
     g_createInBand = (CreateWindowInBand_t)(void*)GetProcAddress(user32, "CreateWindowInBand");
-    g_sw = GetSystemMetrics(SM_CXSCREEN);
-    g_sh = GetSystemMetrics(SM_CYSCREEN);
     Relayout(false);
     g_wnd = CreateTopWindow(g_sw, g_sh);
     if (g_wnd) BuildBuffers();
