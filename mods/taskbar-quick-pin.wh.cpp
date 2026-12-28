@@ -73,10 +73,10 @@ A lightweight, DPI-aware icon dock anchored left of the Start button. Pin apps o
 ## Changelog
 
 - **3.2026.2812:**
-  - **Live window thumbnails on hover (enabled by default):** Hovering a running app's pin now shows a live DWM window preview adapted to its aspect ratio, falling back to the name label when the app isn't running or rendering is slow. Controlled by **Live thumbnail preview on hover** (`enableLiveThumbnail`) and **Thumbnail preview size** (`thumbnailSize`).
-  - **Monitor-aware workspace capture & restore:** Added **Auto-group workspaces by monitor** (`autoGroupByMonitor`) to group and restore captured window layouts per display.
+  - **Live window thumbnails on hover (enabled by default):** Hovering a running app's pin now shows a live DWM window preview adapted to its aspect ratio, falling back to the name label when the app isn't running or rendering is slow. Controlled by **Live thumbnail preview on hover** (`enableLiveThumbnail`) and **Live thumbnail size** (`thumbnailSize`).
+  - **Monitor-aware workspace capture & restore:** Added **Smart auto-group by monitor** (`autoGroupByMonitor`) to group and restore captured window layouts per display.
   - **Restyled tooltip & drop-up:** Dark mode tooltips and workspace drop-ups now use a solid black, borderless surface with clean chevron path breadcrumbs (`Users › me › Docs`).
-  - **Expanded Edge Pill hotkeys:** The Edge Pill hotkey parser now supports additional keys (`F1`-`F24`, navigation, numpad, and media keys).
+  - **Expanded Edge Pill hotkeys:** The Edge Pill hotkey parser now supports additional keys (`F1`-`F24`, `Space`, `Enter`, `Tab`, `Esc`, `Backspace`, navigation keys, `Insert`, `Delete`, `Minus`, `Plus`, and single characters).
   - **Cold-boot & reliability fixes:** Bounded cold-boot `PENDING` layout detection to 6 seconds before settling on left-aligned/crowded taskbars, switched Start button UIA probing to a persistent worker-thread COM/UIA instance driven strictly by taskbar events, marshaled DWM thumbnail teardown onto the UI thread, cached hover thumbnail window lookups, added hysteresis to render-cost fallback, and hardened async workspace launches (`SEE_MASK_NOASYNC` + per-item restore deadlines).
 - **3.2026.1811:** Settings were reorganized into nested groups; existing settings from 2.5.4 reset to their defaults on update.
 
@@ -506,23 +506,6 @@ static inline void QpDrawTopEdgeHighlight(Gdiplus::Graphics& g, float x, float y
     g.DrawLine(&hiPen, x1, y + 0.5f, x2, y + 0.5f);
 }
 
-static void EnsurePerMonitorV2Dpi() {
-    using SetProcDpiCtx_t = BOOL (WINAPI *)(DPI_AWARENESS_CONTEXT);
-    static SetProcDpiCtx_t pSetProc = (SetProcDpiCtx_t)GetProcAddress(
-        GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext");
-    if (pSetProc) {
-        pSetProc(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    }
-}
-
-static void EnsureThreadPerMonitorV2Dpi() {
-    using SetThreadDpiCtx_t = DPI_AWARENESS_CONTEXT (WINAPI *)(DPI_AWARENESS_CONTEXT);
-    static SetThreadDpiCtx_t pSetThread = (SetThreadDpiCtx_t)GetProcAddress(
-        GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext");
-    if (pSetThread) {
-        pSetThread(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    }
-}
 static std::atomic<int>  TRIPLE_TAP_WINDOW_MS{300};    // Gesture Guard max gap (150..350 ms)
 static std::atomic<int>  FULLSCREEN_BEHAVIOR{0};       // 0 = hide (disabled), 1 = allow (visible)
 static std::atomic<int>  CAPTURE_BEHAVIOR{0};          // 0 = exclude (WDA_EXCLUDEFROMCAPTURE), 1 = ignore (WDA_NONE)
@@ -2576,7 +2559,6 @@ static bool AnimateDockPositionStep() {
     }
 
     float timeFactor = std::min((g_frameDeltaMs / 16.0f) * ANIM_LERP_FACTOR, 0.5f);
-    if (timeFactor > 0.5f) timeFactor = 0.5f;
 
     g_dockVelocityX = (g_dockVelocityX + dx * timeFactor) * powf(ANIM_MOMENTUM_DECAY, g_frameDeltaMs / 16.0f);
     g_dockVelocityY = (g_dockVelocityY + dy * timeFactor) * powf(ANIM_MOMENTUM_DECAY, g_frameDeltaMs / 16.0f);
@@ -5994,13 +5976,11 @@ static void RestoreExplorerWindowGroup(const WorkspaceSnapshot::WindowGroup& gro
 }
 
 // Force a window to the foreground even when a DIFFERENT app currently holds
-// the foreground. A bare SetForegroundWindow() from explorer's worker thread is
-// REFUSED by Windows' foreground lock when another thread owns the foreground
-// (SPI_SETFOREGROUNDLOCKTIMEOUT) -- the call silently fails and the taskbar
-// button just flashes. This is why clicks were "skipped" while the real
-// windhawk.exe (or any app) was foreground.
-// Fix: attach our input queue to the current foreground thread's input queue so
-// the OS treats the call as coming from the foreground thread, then set it.
+// the foreground. A bare SetForegroundWindow() is refused by Windows'
+// foreground lock (SPI_SETFOREGROUNDLOCKTIMEOUT) when another process owns the
+// foreground, causing the taskbar button to flash instead of focusing.
+// Fix: send a zeroed empty SendInput event before SetForegroundWindow so
+// Windows permits the foreground switch without attaching thread input queues.
 static void ForceForegroundWindow(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
 
@@ -6773,7 +6753,7 @@ static void UpdateTooltipWindow(int hoverIdx) {
                     wc.hInstance     = GetModHInstance();
                     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
                     wc.lpszClassName = L"QPDockLiveThumb";
-                    if (RegisterClassExW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS)
+                    if (RegisterClassExW(&wc))
                         g_thumbClassRegistered = true;
                 }
                 g_thumbWnd = CreateWindowExW(
@@ -6862,7 +6842,7 @@ static void UpdateTooltipWindow(int hoverIdx) {
             wc.lpfnWndProc   = DefWindowProcW;
             wc.hInstance     = GetModHInstance();
             wc.lpszClassName = L"QPDockTooltip";
-            if (RegisterClassExW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS)
+            if (RegisterClassExW(&wc))
                 g_ttClassRegistered = true;
         }
         g_tooltipWnd = CreateWindowExW(
@@ -8015,7 +7995,7 @@ static void EnsureWsPopupWindow() {
         wc.hInstance     = GetModHInstance();
         wc.lpszClassName = L"QPDockWorkspacePopup";
         wc.style         = CS_DBLCLKS;
-        if (RegisterClassExW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS)
+        if (RegisterClassExW(&wc))
             g_wsClassRegistered = true;
     }
     g_wsPopupWnd = CreateWindowExW(
@@ -8767,7 +8747,6 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         ApplyCaptureBehaviorAll();
         SyncKeyboardGestureHookOnUiThread();
         EwpCreateWindowsOnUiThread();
-        EwpCreateWindowsOnUiThread();
         EwpApplySettingsOnUiThread();
         // re-register the global hotkey after a settings change.
         // Runs on the overlay window's OWNING thread (this proc), which is the
@@ -9086,11 +9065,6 @@ static void UnpinForegroundApp() {
 }
 
 DWORD WINAPI WorkerThread(LPVOID) {
-    // match the UI thread's per-monitor-v2 DPI context
-    // so the worker's geometry polling (GetWindowRect on the taskbar/Start, dock
-    // anchoring, GetDpiForWindow) reads true physical pixels in the tool process.
-    EnsureThreadPerMonitorV2Dpi();
-
     // the optional startup delay now runs HERE, on the worker
     // thread, instead of blocking WhTool_ModInit (which runs on the process main
     // thread at load, or the Windhawk Engine thread on a live reload -- either
@@ -10550,6 +10524,7 @@ struct EwpLayoutWorkspace {
     std::wstring                    id;
     std::wstring                    name;
     std::wstring                    monitorDevice;
+    std::wstring                    monitorDeviceId;
     std::vector<EwpAppLayoutEntry>  apps;
     int                             ratioPresetState = 0;
 };
@@ -11013,7 +10988,8 @@ static void EwpSaveWorkspaces() {
 
         std::wstring meta = EwpEscape(SanitizeSingleLineValue(ws.id, 128)) + L"|" +
                             EwpEscape(SanitizeSingleLineValue(ws.name, 128)) + L"|" +
-                            EwpEscape(SanitizeSingleLineValue(ws.monitorDevice, 64));
+                            EwpEscape(SanitizeSingleLineValue(ws.monitorDevice, 64)) + L"|" +
+                            EwpEscape(SanitizeSingleLineValue(ws.monitorDeviceId, 256));
         if (!Wh_SetStringValue((wsPrefix + L"meta").c_str(), meta.c_str())) {
             allOk = false;
             break;
@@ -11112,6 +11088,7 @@ static void EwpLoadWorkspaces() {
             if (cols.size() >= 1) ws.id = EwpUnescape(cols[0]);
             if (cols.size() >= 2) ws.name = EwpUnescape(cols[1]);
             if (cols.size() >= 3) ws.monitorDevice = EwpUnescape(cols[2]);
+            if (cols.size() >= 4) ws.monitorDeviceId = EwpUnescape(cols[3]);
         }
         if (ws.id.empty()) ws.id = MakeWorkspaceId();
 
@@ -12318,6 +12295,27 @@ struct EwpCaptureParams {
     int                  appendToWsIdx = -1;
 };
 
+#ifndef EDD_GET_DEVICE_INTERFACE_NAME
+#define EDD_GET_DEVICE_INTERFACE_NAME 0x00000001
+#endif
+
+static std::wstring EwpGetMonitorDeviceInterfaceId(const wchar_t* gdiDevice) {
+    if (!gdiDevice || !gdiDevice[0]) return L"";
+    DISPLAY_DEVICEW dd = {};
+    dd.cb = sizeof(dd);
+    for (DWORD idx = 0; EnumDisplayDevicesW(gdiDevice, idx, &dd, EDD_GET_DEVICE_INTERFACE_NAME); ++idx) {
+        if ((dd.StateFlags & DISPLAY_DEVICE_ACTIVE) && dd.DeviceID[0])
+            return std::wstring(dd.DeviceID);
+        dd = {};
+        dd.cb = sizeof(dd);
+    }
+    dd = {};
+    dd.cb = sizeof(dd);
+    if (EnumDisplayDevicesW(gdiDevice, 0, &dd, EDD_GET_DEVICE_INTERFACE_NAME) && dd.DeviceID[0])
+        return std::wstring(dd.DeviceID);
+    return L"";
+}
+
 static DWORD WINAPI EwpCaptureWorkerThread(LPVOID param) {
     EwpCaptureParams* p = (EwpCaptureParams*)param;
     EwpCaptureParams cfg = p ? *p : EwpCaptureParams{};
@@ -12338,7 +12336,8 @@ static DWORD WINAPI EwpCaptureWorkerThread(LPVOID param) {
     if (cfg.captureUrl) CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&uia));
 
     auto* outWs = new EwpLayoutWorkspace();
-    outWs->monitorDevice = mi.szDevice;
+    outWs->monitorDevice   = mi.szDevice;
+    outWs->monitorDeviceId = EwpGetMonitorDeviceInterfaceId(mi.szDevice);
     int workW = std::max<LONG>(1, mi.rcWork.right - mi.rcWork.left);
     int workH = std::max<LONG>(1, mi.rcWork.bottom - mi.rcWork.top);
 
@@ -12529,16 +12528,25 @@ static DWORD WINAPI EwpAsyncLaunchWorker(LPVOID param) {
 
 struct EwpMonFindCtx {
     const wchar_t* dev;
-    HMONITOR       found;
+    const wchar_t* devId;
+    HMONITOR       exactIdMatch;
+    HMONITOR       devNameMatch;
 };
 
 static BOOL CALLBACK EwpFindMonitorByDeviceProc(HMONITOR hMon, HDC, LPRECT, LPARAM lp) {
     auto* c = (EwpMonFindCtx*)lp;
     MONITORINFOEXW mex = {};
     mex.cbSize = sizeof(mex);
-    if (GetMonitorInfoW(hMon, &mex) && _wcsicmp(mex.szDevice, c->dev) == 0) {
-        c->found = hMon;
-        return FALSE;
+    if (!GetMonitorInfoW(hMon, &mex)) return TRUE;
+    if (c->devId && c->devId[0]) {
+        std::wstring liveId = EwpGetMonitorDeviceInterfaceId(mex.szDevice);
+        if (!liveId.empty() && _wcsicmp(liveId.c_str(), c->devId) == 0) {
+            c->exactIdMatch = hMon;
+            return FALSE;
+        }
+    }
+    if (!c->devNameMatch && c->dev && c->dev[0] && _wcsicmp(mex.szDevice, c->dev) == 0) {
+        c->devNameMatch = hMon;
     }
     return TRUE;
 }
@@ -12555,10 +12563,11 @@ static void EwpRestoreWorkspaceSlot(int idx) {
 
     POINT pt = {}; GetCursorPos(&pt);
     HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-    if (g_ewpAutoGroupByMonitor && !ws.monitorDevice.empty()) {
-        EwpMonFindCtx mctx = { ws.monitorDevice.c_str(), NULL };
+    if (g_ewpAutoGroupByMonitor && (!ws.monitorDeviceId.empty() || !ws.monitorDevice.empty())) {
+        EwpMonFindCtx mctx = { ws.monitorDevice.c_str(), ws.monitorDeviceId.c_str(), NULL, NULL };
         EnumDisplayMonitors(NULL, NULL, EwpFindMonitorByDeviceProc, (LPARAM)&mctx);
-        if (mctx.found) mon = mctx.found;
+        if (mctx.exactIdMatch)      mon = mctx.exactIdMatch;
+        else if (mctx.devNameMatch) mon = mctx.devNameMatch;
     }
     MONITORINFO mi = { sizeof(mi) };
     if (!GetMonitorInfoW(mon, &mi)) return;
@@ -13860,7 +13869,6 @@ static void EwpDestroyWindowsOnUiThread() {
 }
 
 static DWORD WINAPI UiThreadProc(LPVOID) {
-    EnsureThreadPerMonitorV2Dpi();
     HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     // Force a message queue to exist before WhTool_ModUninit can PostThreadMessage() us.
@@ -14118,7 +14126,6 @@ BOOL WhTool_ModInit() {
 
     // set per-monitor-v2 DPI before the first RefreshTaskbarCache()
     // geometry probe below, matching the UI/worker threads (tool host isn't Explorer).
-    EnsurePerMonitorV2Dpi();
     g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
     // Windows 11 only. On older builds the mod can never produce
