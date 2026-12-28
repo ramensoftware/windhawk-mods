@@ -2,7 +2,7 @@
 // @id              cursor-flow
 // @name            Cursor Flow
 // @description     Adds motion blur to your cursor with adjustable trails and support for custom cursor images.
-// @version         1.0.2
+// @version         1.0.3
 // @author          The Unnamed
 // @github          https://github.com/NotTheUnnamed
 // @homepage        https://github.com/NotTheUnnamed/Cursor-Flow
@@ -27,12 +27,12 @@ Pick **Motion blur**, **Gaussian blur**, **Box blur** or **Motion + Gaussian**
 in Settings. Adjust **Blur strength** to change how much of the path gets
 filled in or how soft the edges look.
 
-**Hide Windows cursor during fast movement** is off by default. Turn it on
-to hide standard Windows pointers above 1,700 pixels per second. Use
-**Automatic** or **Live Windows cursor only**. The pointer comes back as
-you slow down or stop.
+**Hide Windows cursor during fast movement** is on by default. In **Automatic**
+or **Live Windows cursor only**, the standard Windows pointer hides above
+2,500 pixels per second when the trail is visible. It comes back when you
+slow down or stop.
 
-This reloads your saved Windows pointer scheme. Leave it off if another app
+This reloads your saved Windows pointer scheme. Turn it off if another app
 replaces those pointers. It can't hide a separately drawn cursor. If a crash
 leaves the pointer invisible, restart the mod or press **Win+R**, enter
 `main.cpl` and reapply your scheme under **Pointers**.
@@ -126,10 +126,10 @@ a game or blocks capture, use **Custom image file** with a matching PNG or CUR.
   $name: Minimum speed (pixels/second)
 - fullSpeed: 1800
   $name: Full-strength speed (pixels/second)
-- hideWhenFast: false
+- hideWhenFast: true
   $name: Hide Windows cursor during fast movement
-  $description: For Automatic or Live Windows cursor only. Hides standard Windows pointers and reloads the saved scheme when you slow down. Leave off if another app replaces them.
-- hideSpeed: 1700
+  $description: For Automatic or Live Windows cursor only. Hides standard Windows pointers and reloads the saved scheme when you slow down. Turn off if another app replaces them.
+- hideSpeed: 2500
   $name: Hide above speed (pixels/second)
   $description: 500–30000. Raise this if the pointer hides too often. The pointer returns when you slow down to about half that speed or stop.
 - scale: 100
@@ -380,8 +380,8 @@ struct Bounds {
 struct Settings {
     std::wstring mode, process, file, fallback, style, exclude;
     std::wstring blur = L"combined";
-    int strength = 115, hideSpeed = 1700;
-    bool hideWhenFast = false;
+    int strength = 115, hideSpeed = 2500;
+    bool hideWhenFast = true;
     int fps = 90, captureFps = 45, budget = 350000;
     int duration = 42, samples = 30, opacity = 55, falloff = 170;
     int minSpeed = 180, fullSpeed = 1800, scale = 100, gap = 5;
