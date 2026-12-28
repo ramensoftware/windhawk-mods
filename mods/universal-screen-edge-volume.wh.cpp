@@ -28,6 +28,8 @@ Changes the Windows volume with the mouse wheel when the cursor touches an outer
 * At an edge, the wheel changes the volume instead of scrolling the window under the cursor (for example the scroll bar of a maximized window at the right edge, the tabs of a maximized browser at the top edge, the taskbar at the bottom edge). Turn off the edges that you do not want.
 * `Alt` + wheel works at any position and takes the wheel from the application under the cursor while `Alt` is down. Turn off `Alt + Wheel: Volume` if an application of yours uses `Alt` + wheel.
 * `Volume Rate Limit (ms)` is the minimum time between two volume steps, so a fast wheel does not send a long series of volume keys. Use 0 to disable the limit.
+* One volume step for each wheel notch: a high-resolution wheel that sends several small steps per notch changes the volume once per notch.
+* While an elevated window (Task Manager, an administrator terminal, Windhawk itself) is in front, Windows does not let the mod see or send input, so the edges do nothing there.
 
 ### Wheel device filter
 
@@ -36,7 +38,12 @@ Changes the Windows volume with the mouse wheel when the cursor touches an outer
 * `Wheel Device Blocklist` is empty by default. Example: a Logitech K400 Plus keyboard reports its touchpad through its Unifying receiver; `vid_046d&pid_c52b` blocks that touchpad, and with it every other device on the same receiver.
 * A scroll that the mod cannot confirm within 25 ms goes to the application, so no scroll is lost. A confirmed scroll arrives a few milliseconds late, as injected input.
 * Wheel events that software injects have no device (for example the touchpad scroll of a Logitech K400 Plus, the smooth scrolling of Logitech Options+, X-Mouse Button Control and similar tools). While the filter is on, the mod leaves them alone: they scroll at once and never change the volume.
+* If Windows drops the Raw Input registration and the mod cannot register again, the wheel changes the volume without the filter; the mod tries again every 5 seconds while the wheel turns.
 * The mod runs in its own Windhawk process, not in `explorer.exe`. Turn on the Windhawk mod log to see the device path of each wheel device and its verdict.
+
+### Compared with Taskbar Volume Control
+
+[Taskbar Volume Control](https://windhawk.net/mods/taskbar-volume-control) changes the volume when the wheel turns over the taskbar, or anywhere with a modifier key. This mod adds the top, left and right outer screen edges over any window, and a per-device filter: one mouse works as a volume knob while touchpads and other mice keep scrolling.
 
 ---
 
@@ -106,6 +113,8 @@ static constexpr size_t kDeviceVerdictCacheSize = 8;
 static constexpr int kRawBlindReplayLimit = 2;
 static constexpr ULONGLONG kRawSilentMs = 1000;  // No WM_INPUT for this long: the registration is dead.
 static constexpr UINT kMsgReloadSettings = WM_APP + 1;
+static constexpr UINT kMsgRetryRawInput = WM_APP + 2;
+static constexpr ULONGLONG kRawRetryIntervalMs = 5000;
 
 static constexpr size_t kMaxPatternEntries = 8;
 static constexpr size_t kMaxPatternChars = 96;
@@ -169,6 +178,9 @@ static size_t g_deviceVerdictCacheCount = 0;
 static ULONGLONG g_lastRawInputTick = 0;
 static int g_rawBlindReplays = 0;  // Replays in a row with no WM_INPUT since the wheel was queued.
 static ULONGLONG g_lastVolumeStepTick = 0;
+static ULONGLONG g_lastRawRetryTick = 0;
+static int g_wheelAccum = 0;      // wheel delta not yet turned into a volume step
+static int g_wheelAccumDir = 0;   // volume direction of g_wheelAccum
 
 static int ClampInt(int v, int lo, int hi) {
     if (v < lo) return lo;
@@ -301,6 +313,20 @@ static void VolumeStep(int dir) {
     g_lastVolumeStepTick = now;
     if (SendVolumeStep(dir) == 0) {
         Wh_Log(L"SendInput of the volume key failed (error=%lu)", GetLastError());
+    }
+}
+
+// A high-resolution wheel or a touchpad sends several small deltas per notch:
+// one volume step for each WHEEL_DELTA in the same direction.
+static void VolumeStepForDelta(short hwDelta, int volumeDir) {
+    if (volumeDir != g_wheelAccumDir) {
+        g_wheelAccum = 0;
+        g_wheelAccumDir = volumeDir;
+    }
+    g_wheelAccum += hwDelta < 0 ? -(int)hwDelta : (int)hwDelta;
+    while (g_wheelAccum >= WHEEL_DELTA) {
+        g_wheelAccum -= WHEEL_DELTA;
+        VolumeStep(volumeDir);
     }
 }
 
@@ -531,7 +557,7 @@ static void HandleRawWheel(HANDLE hDevice, short dir) {
         ReplayWheelDelta(pending.hwDelta);
         return;
     }
-    VolumeStep(pending.volumeDir);
+    VolumeStepForDelta(pending.hwDelta, pending.volumeDir);
 }
 
 static void HandleRawInputMessage(HRAWINPUT hRaw) {
@@ -660,7 +686,16 @@ static LRESULT ConsumeWheel(short hwDelta, short dir, short volumeDir) {
     if (g_settings.deviceFilter && g_rawReady && QueuePendingWheel(hwDelta, dir, volumeDir)) {
         return 1;
     }
-    VolumeStep(volumeDir);
+    if (g_settings.deviceFilter && !g_rawReady && g_rawHwnd) {
+        // The registration was lost: ask the worker loop to try again, at
+        // most every kRawRetryIntervalMs (not from inside the hook).
+        ULONGLONG now = GetTickCount64();
+        if (now - g_lastRawRetryTick >= kRawRetryIntervalMs) {
+            g_lastRawRetryTick = now;
+            PostThreadMessageW(GetCurrentThreadId(), kMsgRetryRawInput, 0, 0);
+        }
+    }
+    VolumeStepForDelta(hwDelta, volumeDir);
     return 1;
 }
 
@@ -734,6 +769,10 @@ static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
         if (msg.hwnd == NULL && msg.message == kMsgReloadSettings) {
             LoadSettings();
             if (!g_rawReady) RegisterRawInputTarget(L"settings");
+            continue;
+        }
+        if (msg.hwnd == NULL && msg.message == kMsgRetryRawInput) {
+            if (!g_rawReady) RegisterRawInputTarget(L"retry");
             continue;
         }
         TranslateMessage(&msg);
