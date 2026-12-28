@@ -5,6 +5,7 @@
 // @version         1.0.0
 // @author          r4ndomico
 // @github          https://github.com/r4ndomico
+// @donateUrl       https://ko-fi.com/r4ndomico
 // @include         explorer.exe
 // @compilerOptions -luser32 -ladvapi32
 // ==/WindhawkMod==
@@ -32,6 +33,8 @@ Suspends the computer (sleep) when the Windows key and `Escape` are pressed toge
 ---
 
 *Feito com carinho no Brasil/RJ* 🇧🇷
+
+If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/r4ndomico) ☕
 */
 // ==/WindhawkModReadme==
 
