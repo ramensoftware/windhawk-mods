@@ -29,6 +29,10 @@ Puts the computer to sleep when the Windows key and `Escape` are pressed togethe
 * If another program already owns `Win` + `Esc`, the mod writes the error to the Windhawk mod log and stays inactive. Turn the mod off and on again after that program releases the combination.
 * The mod runs in its own Windhawk process, not in `explorer.exe`.
 
+### Compared with Keyboard Shortcut Actions
+
+[Keyboard Shortcut Actions](https://windhawk.net/mods/keyboard-shortcut-actions) maps hotkeys that you configure to a list of actions, and has no Sleep action today. This mod is one fixed shortcut, `Win` + `Esc` to sleep, with nothing to configure.
+
 ---
 
 *Feito com carinho no Brasil/RJ* 🇧🇷
