@@ -1,12 +1,3 @@
-// Absolute PiP - automatically pin browser Picture-in-Picture video windows
-// on all Windows 11 virtual desktops.
-//
-// The mod is a Windhawk tool mod running in a dedicated windhawk.exe process.
-// It detects Chromium-based Picture-in-Picture windows with system-wide
-// WinEvent hooks and pins them through the shell's IVirtualDesktopPinnedApps
-// COM interface, so they stay visible and keep playing on every virtual
-// desktop. See the mod readme below for architecture details and limitations.
-
 // ==WindhawkMod==
 // @id              absolute-pip
 // @name            Absolute PiP
@@ -1622,7 +1613,7 @@ static void JoinWorkerThreadOrTerminateProcess() {
   // teardown releases all kernel objects safely.
 }
 
-static BOOL WhTool_ModInit() {
+BOOL WhTool_ModInit() {
   Wh_Log(L"Absolute PiP mod initializing...");
   LoadSettings();
 
@@ -1699,7 +1690,7 @@ static BOOL WhTool_ModInit() {
   return FALSE;
 }
 
-static void WhTool_ModUninit() {
+void WhTool_ModUninit() {
   Wh_Log(L"Absolute PiP mod uninitializing...");
 
   // Signal the worker through the manual-reset shutdown event. The event
@@ -1728,7 +1719,7 @@ static void WhTool_ModUninit() {
   Wh_Log(L"Absolute PiP mod uninitialized");
 }
 
-static void WhTool_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
   Wh_Log(L"Settings changed, notifying worker thread...");
   if (HWND hwnd = g_hMsgWnd.load()) {
     PostMessageW(hwnd, kWMAppSettingsChanged, 0, 0);
