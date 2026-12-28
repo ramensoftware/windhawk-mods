@@ -3,7 +3,7 @@
 // @name            Lumen Dock
 // @description     Swap the Windows taskbar for a light, floating dock with your apps, music, quick controls and messages in one place.
 // @description:pt  Troca a barra de tarefas do Windows por uma dock flutuante e leve, com as tuas apps, a música, os controlos rápidos e as mensagens num só sítio.
-// @version         0.1.0
+// @version         0.2.0
 // @author          strikerRx
 // @github          https://github.com/JohnnyCSilva
 // @include         explorer.exe
@@ -21,10 +21,11 @@ Lumen brings widgets to the Windows taskbar: a new look for the bar, organised y
 
 ## Make it yours
 
-- **Choose and arrange the widgets.** Right-click any widget on the dock to open Customize: show or hide each widget and drag them into the order you like. Pick the Command Center's buttons, their order and where the power button goes, and show the battery as its percentage instead of its icon.
+- **Choose and arrange the widgets.** Right-click any widget on the dock to open Customize: the widgets in a grid with their icons, a click to show or hide each. While it is open the widgets on the dock jiggle, and you drag them right there into the order you like. Pick the Command Center's buttons, their order and where the power button goes, and show the battery as its percentage instead of its icon.
 - **Place the bar your way.** A floating dock or a full-width bar. With full width, put the apps and widgets in the centre, on the left, on the right, or the apps on the left and the widgets on the right. Without it, keep one bar, split it into two cards (the apps and the widgets) or give each widget its own card.
+- **Your apps, your way.** Light up the tile, grow the icon or do nothing under the pointer; mark open apps with dots (one per window), a bar or nothing; keep or drop the line between pinned and open apps.
 - **Six themes:** dark, light, glass dark, glass clear, and light or dark without a background. Plus an accent colour, and the size, padding, spacing, distance from the edge and corner radius.
-- **A style for each widget:** a digital or flip clock, with a seconds ring and the day; a normal, compact or mini music player, tinted with the album colour; a large, compact or mini weather tile, with a round or square range on the mini, with or without the sky behind it, in °C or °F.
+- **A style for each widget:** a digital or flip clock, with a seconds ring and the day; a normal, compact or mini music player, tinted with the album colour; a large or mini weather tile, with a round or square range on the mini, with or without the sky behind it, in °C or °F.
 - **Auto-hide** always, always but shown on the desktop, or only behind maximised windows, with a reveal hotkey (Ctrl+Alt+D by default). Every monitor or just one, and the bar's space kept free for windows or not.
 
 ## The widgets
@@ -33,7 +34,8 @@ Lumen brings widgets to the Windows taskbar: a new look for the bar, organised y
 - **The weather (off by default).** Turn it on in Customize and type your city once in the settings. The mini shows today's low to high on a round or square line round the icon, with a dot at the temperature now; a click shows now and the next days.
 - **Stay in control.** Change volume and brightness, switch audio outputs, check Wi-Fi, Bluetooth and battery from the Command Center (Wi-Fi, Bluetooth, Quiet, Screen on, Screenshot, Settings, Task Manager, File Explorer, and the Ethernet cable on PCs with one: with both connected, the Wi-Fi network shows as a backup). Volume and brightness keys show only Lumen's indicator, never two at once.
 - **The time, your way.** A digital or flip clock, with a ring for the seconds.
-- **Today at a glance (off by default).** Turn on the calendar widget in Customize and paste your calendar's iCal link (Google, Outlook or iCloud): it shows the day and the next event of today with a countdown, and a click lists the whole day.
+- **Today at a glance (off by default).** Turn on the calendar widget in Customize and paste your calendar's iCal link (Google, Outlook or iCloud): it shows the day and the next event of today with a countdown, and a click opens the same popup as the clock: the time, one month or two side by side (Calendar › Months in the popup), with a dot on the days with events, and the events to come.
+- **A timer (off by default).** A small watch face: a ring empties round the time left; the panel shows a big dial and when it ends. Click it for quick lengths, a minute more or less, pause and stop; at the end it rings, the dock comes up and the tile pulses red until you click it.
 - **See who's writing.** New messages appear above the dock in Lumen's own banners. Hover to open the app or clear the notification. When you bring an app to the front, its notifications are cleared from the Windows notification center too, as if you had read them.
 - **Switch windows.** Hover over a running app to see live previews of its windows, then click one to bring it forward, even when minimized. Each dot is a window; the active one becomes a short bar.
 - **Right-click, the Lumen way.** App menus match the dock's style and work with the keyboard too. Pin and unpin apps from there.
@@ -198,6 +200,33 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
   $name: Start button
 - showRunning: true
   $name: Show open apps that are not pinned
+- divider: true
+  $name: Line between pinned and open apps
+  $name:pt: Linha entre as fixadas e as abertas
+- hoverEffect: highlight
+  $name: Pointer over an app
+  $name:pt: Rato por cima de uma app
+  $options:
+  - highlight: Light up its tile
+  - grow: The icon grows a little
+  - none: Nothing
+  $options:pt:
+  - highlight: Iluminar o fundo
+  - grow: O ícone cresce um pouco
+  - none: Nada
+- indicator: dots
+  $name: Open app marker
+  $name:pt: Marca de app aberta
+  $description: Dots is one per window, the active one longer. Bar is one short line under the icon.
+  $description:pt: Pontos é um por janela, o da janela ativa mais comprido. Barra é uma linha curta debaixo do ícone.
+  $options:
+  - dots: Dots
+  - bar: Bar
+  - none: None
+  $options:pt:
+  - dots: Pontos
+  - bar: Barra
+  - none: Nenhuma
 - pinnedApps:
   - '%WINDIR%\explorer.exe'
   - MSEdge
@@ -275,12 +304,13 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
   $name: Clock
   $name:pt: Relógio
   $description: >-
-    To show or hide the widgets (clock, controls, music, calendar, weather) and change their order,
-    right-click a widget on the dock: it opens Customize. The calendar and the weather start hidden.
+    To show or hide the widgets (clock, controls, music, calendar, weather, timer) and change their
+    order, right-click a widget on the dock: it opens Customize. The calendar, the weather and the
+    timer start hidden.
   $description:pt: >-
-    Para mostrar ou esconder os widgets (relógio, controlos, música, calendário, tempo) e mudar a
-    ordem, clica com o botão direito num widget da dock: abre o Personalizar. O calendário e o
-    tempo começam escondidos.
+    Para mostrar ou esconder os widgets (relógio, controlos, música, calendário, tempo,
+    temporizador) e mudar a ordem, clica com o botão direito num widget da dock: abre o
+    Personalizar. O calendário, o tempo e o temporizador começam escondidos.
 - music:
   - format: normal
     $name: Format
@@ -294,6 +324,20 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
   - albumAccent: true
     $name: Tint the tile with the album colour
   $name: Music
+- calendar:
+  - months: one
+    $name: Months in the popup
+    $name:pt: Meses no popup
+    $description: The clock's and the calendar's popup show the time, the month and the events to come. Two shows this month and the next side by side.
+    $description:pt: O popup do relógio e do calendário mostra as horas, o mês e os próximos eventos. Dois mostra este mês e o seguinte lado a lado.
+    $options:
+    - one: One month
+    - two: Two months side by side
+    $options:pt:
+    - one: Um mês
+    - two: Dois meses lado a lado
+  $name: Calendar
+  $name:pt: Calendário
 - weather:
   - city: ""
     $name: City
@@ -305,11 +349,9 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
     $name:pt: Formato
     $options:
     - large: Large
-    - compact: Compact
     - mini: Mini
     $options:pt:
     - large: Grande
-    - compact: Compacto
     - mini: Mini
   - gauge: round
     $name: Mini's range
@@ -506,11 +548,11 @@ struct Settings {
         whatsAppPhotos;
     bool albumAccent;
     bool popupAccent;
-    bool hidden[5];  // clock, controls, music, calendar, weather
+    bool hidden[6];  // clock, controls, music, calendar, weather, timer
+    bool twoMonths = false;  // the clock's and calendar's popup: two months
     std::wstring weatherCity;
     enum WeatherFormat {
         WeatherLarge,
-        WeatherCompact,
         WeatherMini
     } weatherFormat = WeatherLarge;
     bool weatherBackground = true, fahrenheit = false;
@@ -524,6 +566,9 @@ struct Settings {
     WCHAR revealHotkey[64];  // as typed in the settings; parsed by the dock
     bool showStart;
     bool showRunning;
+    bool divider = true;  // a thin line between the pinned and the open apps
+    enum Hover { HoverHighlight, HoverGrow, HoverNone } hover = HoverHighlight;
+    enum Marker { MarkerDots, MarkerBar, MarkerNone } marker = MarkerDots;
     std::vector<std::wstring> pinnedApps;  // as typed; resolved by the dock
 };
 
@@ -604,7 +649,8 @@ void LoadSettings() {
     // there before carries over into the editor's record the first time.
     g_settings.widgets = ReadOrder(
         L"widgetOrder",
-        {L"clock", L"controls", L"music", L"calendar", L"weather"}, true);
+        {L"clock", L"controls", L"music", L"calendar", L"weather", L"timer"},
+        true);
     g_settings.controls = ReadOrder(
         L"controlOrder",
         {L"commandCenter", L"volume", L"battery", L"notifications", L"tray"},
@@ -638,6 +684,8 @@ void LoadSettings() {
     g_settings.reserveSpace = Wh_GetIntSetting(L"reserveSpace") != 0;
     g_settings.secondsRing = Wh_GetIntSetting(L"clock.secondsRing") != 0;
     g_settings.showDay = Wh_GetIntSetting(L"clock.showDay") != 0;
+    g_settings.twoMonths = !_wcsicmp(
+        WindhawkUtils::StringSetting::make(L"calendar.months"), L"two");
     g_settings.flipClock =
         !_wcsicmp(WindhawkUtils::StringSetting::make(L"clock.style"), L"flip");
     g_settings.animations = Wh_GetIntSetting(L"animations") != 0;
@@ -647,9 +695,9 @@ void LoadSettings() {
         Wh_GetIntSetting(L"moveWindowsBanners") != 0;
     g_settings.whatsAppPhotos = Wh_GetIntSetting(L"whatsAppPhotos") != 0;
     // Shown or hidden only in the editor (right-click a widget). These are the
-    // defaults it starts from and goes back to: the calendar and the weather
-    // hidden.
-    for (int i = 0; i < 5; ++i)
+    // defaults it starts from and goes back to: the calendar, the weather and
+    // the timer hidden.
+    for (int i = 0; i < 6; ++i)
         g_settings.hidden[i] = i >= 3;
     {
         std::wstring city =
@@ -660,9 +708,8 @@ void LoadSettings() {
             a == std::wstring::npos ? L"" : city.substr(a, b - a + 1);
         const auto look = WindhawkUtils::StringSetting::make(L"weather.format");
         g_settings.weatherFormat =
-            !_wcsicmp(look, L"compact") ? Settings::WeatherCompact
-            : !_wcsicmp(look, L"mini")  ? Settings::WeatherMini
-                                        : Settings::WeatherLarge;
+            !_wcsicmp(look, L"mini") ? Settings::WeatherMini
+                                     : Settings::WeatherLarge;
         g_settings.weatherSquare = !_wcsicmp(
             WindhawkUtils::StringSetting::make(L"weather.gauge"), L"square");
         g_settings.weatherBackground =
@@ -692,6 +739,17 @@ void LoadSettings() {
               _TRUNCATE);
     g_settings.showStart = Wh_GetIntSetting(L"showStart") != 0;
     g_settings.showRunning = Wh_GetIntSetting(L"showRunning") != 0;
+    g_settings.divider = Wh_GetIntSetting(L"divider") != 0;
+    {
+        const auto hover = WindhawkUtils::StringSetting::make(L"hoverEffect");
+        g_settings.hover = !_wcsicmp(hover, L"grow")   ? Settings::HoverGrow
+                           : !_wcsicmp(hover, L"none") ? Settings::HoverNone
+                                                       : Settings::HoverHighlight;
+        const auto marker = WindhawkUtils::StringSetting::make(L"indicator");
+        g_settings.marker = !_wcsicmp(marker, L"bar")    ? Settings::MarkerBar
+                            : !_wcsicmp(marker, L"none") ? Settings::MarkerNone
+                                                         : Settings::MarkerDots;
+    }
     g_settings.pinnedApps.clear();
     for (int i = 0; i < 64; ++i) {
         const auto pin =
@@ -2546,6 +2604,9 @@ void SafeRelease(T*& p) {
 
 namespace cal {
 bool Wide();
+bool Linked();
+bool HasEventOn(int year, int month, int day);
+float PaintPanel(bool draw, float left, float top, float width);
 }
 
 // The clock's "Flip" cards in DIPs for a tile height h: as tall as the control
@@ -2584,11 +2645,8 @@ std::vector<float> TileWidthsDip(float h) {
     float weather =
         g_settings.weatherFormat == Settings::WeatherMini
             ? h
-            : std::round((g_settings.weatherFormat == Settings::WeatherLarge
-                              ? 3.6f
-                              : 2.5f) *
-                         h);
-    return {clock, controls, music, calendar, weather};
+            : std::round(3.6f * h);
+    return {clock, controls, music, calendar, weather, h};  // + the timer
 }
 
 // ---- Apps (part of the bar itself: Start, pinned apps, open apps) ----
@@ -2904,14 +2962,43 @@ std::wstring PackagedAppId(HANDLE process) {
                                                         : std::wstring();
 }
 
-std::wstring WindowAppId(HWND hwnd) {
+// The window's app ID and, when the app gave one, the program the taskbar
+// would open again for it (AppUserModel.RelaunchCommand).
+std::wstring WindowAppId(HWND hwnd, std::wstring* relaunch = nullptr) {
     std::wstring id;
     IPropertyStore* store = nullptr;
     if (SUCCEEDED(SHGetPropertyStoreForWindow(hwnd, IID_PPV_ARGS(&store)))) {
         id = PropString(store, kKeyAppId);
+        if (relaunch) {
+            PROPERTYKEY key = kKeyAppId;
+            key.pid = 2;  // RelaunchCommand
+            *relaunch = PropString(store, key);
+        }
         store->Release();
     }
     return id;
+}
+
+// The program a relaunch command opens, when it is a program that exists:
+// "C:\...\steam.exe" or C:\...\steam.exe -silent. Empty otherwise.
+std::wstring RelaunchProgram(const std::wstring& command) {
+    std::wstring path;
+    if (!command.empty() && command[0] == L'"') {
+        const size_t end = command.find(L'"', 1);
+        if (end == std::wstring::npos)
+            return {};
+        path = command.substr(1, end - 1);
+    } else {
+        const size_t end = Lower(command).find(L".exe");
+        if (end == std::wstring::npos)
+            return {};
+        path = command.substr(0, end + 4);
+    }
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES ||
+        (attributes & FILE_ATTRIBUTE_DIRECTORY) || !EndsWithText(path, L".exe"))
+        return {};
+    return path;
 }
 
 // Store apps live in an ApplicationFrameHost window; the app's own process owns
@@ -2930,7 +3017,8 @@ BOOL CALLBACK FindHostedChild(HWND child, LPARAM param) {
 WindowIdent Identify(HWND hwnd, DWORD pid, bool frame) {
     WindowIdent id;
     id.pid = pid;
-    id.appId = WindowAppId(hwnd);
+    std::wstring relaunch;
+    id.appId = WindowAppId(hwnd, &relaunch);
     DWORD realPid = pid;
     if (frame) {
         DWORD pids[2] = {0, pid};
@@ -2951,6 +3039,21 @@ WindowIdent Identify(HWND hwnd, DWORD pid, bool frame) {
             id.appId = PackagedAppId(process);
         }
         CloseHandle(process);
+    }
+    // Some apps draw their window in a helper (Steam: steamwebhelper.exe) and
+    // tell the taskbar which program opens them again (steam.exe). The window
+    // then counts as that program, so it is pinned and opened as that one: the
+    // helper alone opens nothing. Only for a program in the helper's folder or
+    // one above it.
+    if (!relaunch.empty() && !id.exe.empty()) {
+        std::wstring host = RelaunchProgram(relaunch);
+        const size_t slash = host.find_last_of(L'\\');
+        if (slash != std::wstring::npos && !SameText(host, id.exe) &&
+            Lower(id.exe).rfind(Lower(host.substr(0, slash + 1)), 0) == 0) {
+            Wh_Log(L"Apps: %s shows its window for %s", id.exe.c_str(),
+                   host.c_str());
+            id.exe = std::move(host);
+        }
     }
     return id;
 }
@@ -3300,7 +3403,8 @@ void MeasureDock(Geometry& g) {
         (g_settings.showStart ? 1 : 0) + static_cast<int>(g_apps.size());
     const int firstOpen =
         (g_settings.showStart ? 1 : 0) + static_cast<int>(g_pins.size());
-    const bool divider = !g_pins.empty() && g_apps.size() > g_pins.size();
+    const bool divider = g_settings.divider && !g_pins.empty() &&
+                         g_apps.size() > g_pins.size();
     float appsWDip = 0;
     const int visible = std::count(std::begin(g_settings.hidden),
                                    std::end(g_settings.hidden), false);
@@ -3756,6 +3860,7 @@ struct AppIconCache {
     std::wstring source;
     int px = 0;
     ID2D1Bitmap* bitmap = nullptr;  // belongs to g_rt
+    ULONGLONG retryAt = 0;  // a stand-in icon: read the real one again then
 };
 std::vector<AppIconCache> g_icons;
 constexpr int kIconSourcePx = 256;  // what the shell is asked for
@@ -3971,6 +4076,56 @@ ID2D1Bitmap* BitmapFromBytes(std::vector<BYTE>& bytes, int px) {
     return bitmap;
 }
 
+// True when the shell gives a program only the generic program icon (a plain
+// square window): its file is being replaced (Spotify updating itself) or
+// cannot be read right now.
+bool GenericProgramIcon(const std::wstring& path) {
+    if (!EndsWithText(path, L".exe"))
+        return false;
+    SHFILEINFOW own{}, generic{};
+    if (!SHGetFileInfoW(path.c_str(), 0, &own, sizeof(own),
+                        SHGFI_SYSICONINDEX) ||
+        !SHGetFileInfoW(L"lumen.exe", FILE_ATTRIBUTE_NORMAL, &generic,
+                        sizeof(generic),
+                        SHGFI_SYSICONINDEX | SHGFI_USEFILEATTRIBUTES))
+        return false;
+    return own.iIcon == generic.iIcon;
+}
+
+// The icon an open window shows (what the Windows taskbar draws), as a
+// px x px bitmap. Null if it has none.
+ID2D1Bitmap* WindowIconBitmap(HWND hwnd, int px) {
+    if (!hwnd || !g_wic || !g_rt)
+        return nullptr;
+    DWORD_PTR result = 0;
+    if (!SendMessageTimeoutW(hwnd, WM_GETICON, ICON_BIG, 0,
+                             SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &result) ||
+        !result) {
+        result = GetClassLongPtrW(hwnd, GCLP_HICON);
+    }
+    if (!result)
+        return nullptr;
+    ID2D1Bitmap* bitmap = nullptr;
+    IWICBitmap* wic = nullptr;
+    IWICFormatConverter* converter = nullptr;
+    IWICBitmapScaler* scaler = nullptr;
+    if (SUCCEEDED(g_wic->CreateBitmapFromHICON(reinterpret_cast<HICON>(result),
+                                               &wic)) &&
+        SUCCEEDED(g_wic->CreateFormatConverter(&converter)) &&
+        SUCCEEDED(converter->Initialize(wic, GUID_WICPixelFormat32bppPBGRA,
+                                        WICBitmapDitherTypeNone, nullptr, 0,
+                                        WICBitmapPaletteTypeCustom)) &&
+        SUCCEEDED(g_wic->CreateBitmapScaler(&scaler)) &&
+        SUCCEEDED(scaler->Initialize(converter, px, px,
+                                     WICBitmapInterpolationModeFant))) {
+        g_rt->CreateBitmapFromWicBitmap(scaler, nullptr, &bitmap);
+    }
+    SafeRelease(scaler);
+    SafeRelease(converter);
+    SafeRelease(wic);
+    return bitmap;
+}
+
 // "aumid:<id>" -> the Start menu's app; anything else -> a file.
 ID2D1Bitmap* LoadShellIcon(const std::wstring& source, int px) {
     if (source.empty()) {
@@ -4012,9 +4167,13 @@ ID2D1Bitmap* LoadShellIcon(const std::wstring& source, int px) {
 }
 
 ID2D1Bitmap* IconFor(const DockApp& app, int px) {
-    for (const AppIconCache& icon : g_icons) {
-        if (icon.px == px && icon.source == app.icon) {
-            return icon.bitmap;  // null = this app has no icon we can read
+    for (auto it = g_icons.begin(); it != g_icons.end(); ++it) {
+        if (it->px == px && it->source == app.icon) {
+            if (!it->retryAt || GetTickCount64() < it->retryAt)
+                return it->bitmap;  // null = this app has no icon we can read
+            SafeRelease(it->bitmap);  // a stand-in: try the real icon again
+            g_icons.erase(it);
+            break;
         }
     }
     if (g_icons.size() > 160) {
@@ -4024,7 +4183,18 @@ ID2D1Bitmap* IconFor(const DockApp& app, int px) {
     AppIconCache icon;
     icon.source = app.icon;
     icon.px = px;
-    icon.bitmap = LoadShellIcon(app.icon, px);
+    // The program's file gives only the generic icon (it is being updated):
+    // the open window's icon meanwhile, and the file again in a minute.
+    const std::wstring& file =
+        app.icon.rfind(L"aumid:", 0) == 0 ? app.iconAlt : app.icon;
+    if (GenericProgramIcon(file)) {
+        Wh_Log(L"Apps: %s gives the generic icon for now", file.c_str());
+        icon.retryAt = GetTickCount64() + 60 * 1000;
+        if (!app.windows.empty())
+            icon.bitmap = WindowIconBitmap(app.windows.front(), px);
+    }
+    if (!icon.bitmap)
+        icon.bitmap = LoadShellIcon(app.icon, px);
     if (!icon.bitmap && app.iconAlt != app.icon) {
         icon.bitmap = LoadShellIcon(app.iconAlt, px);
     }
@@ -4257,7 +4427,12 @@ void DrawAppSlots(const Theme& t) {
     for (size_t i = 0; i < Geo().apps.size(); ++i) {
         const D2D1_RECT_F& r = Geo().apps[i];
         const float h = r.bottom - r.top;
-        const bool hovered = static_cast<int>(i) == g_hoverApp;
+        const bool over = static_cast<int>(i) == g_hoverApp;
+        // Under the pointer: the tile lights up, or the icon grows, or nothing.
+        const bool hovered =
+            over && g_settings.hover == Settings::HoverHighlight;
+        const float grow =
+            over && g_settings.hover == Settings::HoverGrow ? 1.14f : 1.0f;
         DrawTileShadow(r, t);
         if (t.glass) {
             DrawIconPlate(r, Geo().tileRadius, t.lightPlates, hovered);
@@ -4276,7 +4451,7 @@ void DrawAppSlots(const Theme& t) {
         const float icon = std::round((t.glass ? 0.56f : 0.5f) * h);
         const int start = StartSlots();
         if (static_cast<int>(i) < start) {
-            DrawStartMark(c, std::round(icon * 0.82f));
+            DrawStartMark(c, std::round(icon * 0.82f * grow));
             continue;
         }
         const size_t index = i - start;
@@ -4285,11 +4460,13 @@ void DrawAppSlots(const Theme& t) {
         }
         const DockApp& app = g_apps[index];
         const bool running = !app.windows.empty();
-        const float lift = running ? std::round(h * 0.035f) : 0.0f;
-        const float x = std::round(c.x - icon / 2);
-        const float y = std::round(c.y - icon / 2 - lift);
-        const D2D1_RECT_F iconRect = D2D1::RectF(x, y, x + icon, y + icon);
-        if (ID2D1Bitmap* bitmap = IconFor(app, static_cast<int>(icon))) {
+        const bool marked = running && g_settings.marker != Settings::MarkerNone;
+        const float lift = marked ? std::round(h * 0.035f) : 0.0f;
+        const float shown = std::round(icon * grow);
+        const float x = std::round(c.x - shown / 2);
+        const float y = std::round(c.y - shown / 2 - lift);
+        const D2D1_RECT_F iconRect = D2D1::RectF(x, y, x + shown, y + shown);
+        if (ID2D1Bitmap* bitmap = IconFor(app, static_cast<int>(shown))) {
             g_rt->DrawBitmap(bitmap, iconRect, 1.0f,
                              D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
         } else {
@@ -4302,7 +4479,16 @@ void DrawAppSlots(const Theme& t) {
                         g_theme.noBar || g_theme.glass ? kCard : t.bar);
             FillRounded({x - d, y - d, x + d, y + d}, d, Rgba(255, 69, 58));
         }
-        if (running) {
+        if (marked && g_settings.marker == Settings::MarkerBar) {
+            // One short line under the icon, in the accent colour while the
+            // app is in front.
+            const float d = std::max(3 * s, std::round(h * .07f));
+            const float bar = std::round(h * .3f);
+            const float bottom =
+                r.bottom - std::max(2 * s, std::round(h * .06f));
+            FillRounded({c.x - bar / 2, bottom - d, c.x + bar / 2, bottom},
+                        d / 2, app.active ? AccentColour() : kDim);
+        } else if (marked) {
             const int count = int(app.display.size());
             const float d = std::max(3 * s, std::round(h * .075f));
             const float bar = std::round(h * .26f);
@@ -4362,7 +4548,8 @@ constexpr int kTileControls = 1;
 constexpr int kTileMusic = 2;
 constexpr int kTileCalendar = 3;
 constexpr int kTileWeather = 4;
-constexpr int kWidgets = 5;
+constexpr int kTileTimer = 5;
+constexpr int kWidgets = 6;
 
 // The few words on screen follow the language of Windows (Portuguese or
 // English).
@@ -5793,7 +5980,8 @@ void HookVolumeKeys(bool on);
 void RedrawTiles(bool clock,
                  bool music,
                  bool controls = false,
-                 bool calendar = false);
+                 bool calendar = false,
+                 bool timer = false);
 void StartControls() {
     g_lastLight = -1;
     g_lightNotify = RegisterPowerSettingNotification(
@@ -6133,10 +6321,11 @@ void DrawTile(const D2D1_RECT_F&);
 namespace wx {
 void DrawTile(const D2D1_RECT_F&);
 }
+namespace tmr {
+void DrawTile(const D2D1_RECT_F&);
+}
 
-void DrawTile(int i, const Theme& t) {
-    if (g_settings.hidden[i])
-        return;
+void DrawTileBody(int i, const Theme& t) {
     const D2D1_RECT_F& tile = Geo().tiles[i];
     D2D1_COLOR_F fill = i == g_hoverTile ? t.tileHover : t.tile;
     D2D1_COLOR_F line = t.tileLine;
@@ -6179,7 +6368,48 @@ void DrawTile(int i, const Theme& t) {
         case kTileWeather:
             wx::DrawTile(tile);
             break;
+        case kTileTimer:
+            tmr::DrawTile(tile);
+            break;
     }
+}
+
+// While Customize is open the widgets jiggle a little, as on an iPhone being
+// arranged: each turns back and forth round its centre (at most about two
+// pixels at its ends), out of step with the others. The one being dragged
+// follows the pointer, a little bigger and raised.
+bool Editing();
+int g_dockDrag = -1;  // the widget dragged on the dock, while editing
+float g_dragX = 0, g_dragGrab = 0;  // the pointer, and where it holds the tile
+void DrawTile(int i, const Theme& t) {
+    if (g_settings.hidden[i])
+        return;
+    if (!Editing()) {
+        DrawTileBody(i, t);
+        return;
+    }
+    const D2D1_RECT_F& r = Geo().tiles[i];
+    const D2D1_POINT_2F c{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+    D2D1_MATRIX_3X2_F old;
+    g_rt->GetTransform(&old);
+    D2D1_MATRIX_3X2_F turn;
+    if (i == g_dockDrag) {
+        turn = D2D1::Matrix3x2F::Scale(1.06f, 1.06f, c) *
+               D2D1::Matrix3x2F::Translation(g_dragX - g_dragGrab - r.left,
+                                             -3 * Geo().scale);
+    } else {
+        const float half = std::max(1.0f, (r.right - r.left) / 2);
+        const float most =
+            std::asin(std::min(1.0f, 2.2f * Geo().scale / half)) * 57.2958f;
+        const float seconds = float(GetTickCount64() % 100000) / 1000.0f;
+        turn = D2D1::Matrix3x2F::Rotation(
+            std::min(1.4f, most) *
+                std::sin(seconds * 2 * 3.14159265f * 2.6f + i * 1.7f),
+            c);
+    }
+    g_rt->SetTransform(turn * old);
+    DrawTileBody(i, t);
+    g_rt->SetTransform(old);
 }
 
 void DrawDock() {
@@ -6187,8 +6417,11 @@ void DrawDock() {
     DrawDockBase(t);
     DrawAppSlots(t);
     for (size_t i = 0; i < Geo().tiles.size(); ++i) {
-        DrawTile(static_cast<int>(i), t);
+        if (static_cast<int>(i) != g_dockDrag)
+            DrawTile(static_cast<int>(i), t);
     }
+    if (g_dockDrag >= 0 && g_dockDrag < static_cast<int>(Geo().tiles.size()))
+        DrawTile(g_dockDrag, t);  // on top of the others
 }
 
 // Crop the layered window itself, including its hit area, at the work-area
@@ -6332,9 +6565,14 @@ void Redraw() {
 
 // Redraw the clock/music on a tick, or just the controls for audio, power and
 // hover events.
-void RedrawTilesOnScreen(bool clock, bool music, bool controls, bool calendar) {
+void RedrawTilesOnScreen(bool clock,
+                         bool music,
+                         bool controls,
+                         bool calendar,
+                         bool timer = false) {
     calendar &=
         !g_settings.hidden[kTileCalendar] && Geo().tiles.size() > kTileCalendar;
+    timer &= !g_settings.hidden[kTileTimer] && Geo().tiles.size() > kTileTimer;
     controls &= !g_settings.hidden[kTileControls];
     clock &= !g_settings.hidden[kTileClock];
     music &= !g_settings.hidden[kTileMusic];
@@ -6343,7 +6581,8 @@ void RedrawTilesOnScreen(bool clock, bool music, bool controls, bool calendar) {
         g_view->dirty = true;
         return;
     }
-    if ((!clock && !music && !controls && !calendar) || !wnd || !g_haveGeo ||
+    if ((!clock && !music && !controls && !calendar && !timer) || !wnd ||
+        !g_haveGeo ||
         Geo().tiles.size() <= kTileMusic) {
         return;
     }
@@ -6362,6 +6601,8 @@ void RedrawTilesOnScreen(bool clock, bool music, bool controls, bool calendar) {
         tiles.push_back(kTileMusic);
     if (calendar)
         tiles.push_back(kTileCalendar);
+    if (timer)
+        tiles.push_back(kTileTimer);
     for (int i : tiles) {
         const D2D1_RECT_F& r = Geo().tiles[i];
         dirty.left =
@@ -6404,10 +6645,14 @@ void RedrawTilesOnScreen(bool clock, bool music, bool controls, bool calendar) {
         RedrawOne();
     }
 }
-void RedrawTiles(bool clock, bool music, bool controls, bool calendar) {
+void RedrawTiles(bool clock,
+                 bool music,
+                 bool controls,
+                 bool calendar,
+                 bool timer) {
     ForScreens([&](DockScreen& screen) {
         DrawingScreen bind(screen);
-        RedrawTilesOnScreen(clock, music, controls, calendar);
+        RedrawTilesOnScreen(clock, music, controls, calendar, timer);
     });
 }
 
@@ -7080,7 +7325,15 @@ void StopMusic() {
 // ---- Panels (one at a time, above its tile; closes when something else comes
 // to the front) ----
 
-enum class PanelKind { None, Clock, Music, Controls, Calendar, Weather };
+enum class PanelKind {
+    None,
+    Clock,
+    Music,
+    Controls,
+    Calendar,
+    Weather,
+    Timer
+};
 
 constexpr wchar_t kPanelClass[] = L"Lumen.Panel";
 constexpr UINT_PTR kTimerTick = 6;
@@ -7173,9 +7426,9 @@ float PaintHeader(bool draw,
     return 14 * s + row + 10 * s;
 }
 
-// The clock's card, in the Command Center's style: the time with seconds and
-// the date, a round button for Windows' date and time settings, then the month
-// in a card of its own.
+// The clock's and the calendar's popup, in the Command Center's style: the
+// time with seconds and the date, a round button for Windows' date and time
+// settings, then one month or two side by side, then the events to come.
 float PaintClockPanel(bool draw, float left, float top, float width) {
     const float s = Geo().scale;
     const D2D1_COLOR_F accent = AccentColour();
@@ -7240,46 +7493,69 @@ float PaintClockPanel(bool draw, float left, float top, float width) {
     }
     y += 38 * s + 12 * s;
 
-    // The month: Monday first, today marked; the round arrows move between
-    // months and a click on its name comes back to this one.
-    int year = g_now.wYear;
-    int month = g_now.wMonth - 1 + g_monthOffset;  // 0-based, may run over
-    year += month >= 0 ? month / 12 : -((11 - month) / 12);
-    month = ((month % 12) + 12) % 12 + 1;
-    const int lead = (WeekdayOf(year, month, 1) + 6) % 7;
-    const int days = DaysInMonth(year, month);
-    const int rows = (lead + days + 6) / 7;
-    const bool thisMonth = year == g_now.wYear && month == g_now.wMonth;
+    // The months: Monday first, today marked, a dot under the days with
+    // events. One card, or two side by side (Calendar › Months); the round
+    // arrows move between months and a click on a month's name comes back to
+    // this one.
     const float pad = 12 * s;
     const float button = 28 * s;
     const float cell = 30 * s;
     const float weekdayRow = 22 * s;
+    const int shown = g_settings.twoMonths ? 2 : 1;
+    const float boxGap = 12 * s;
+    const float boxW = (innerW - (shown - 1) * boxGap) / shown;
+    struct MonthOf {
+        int year, month, lead, days, rows;
+    } months[2];
+    int rows = 0;
+    for (int m = 0; m < shown; ++m) {
+        int year = g_now.wYear;
+        int month = g_now.wMonth - 1 + g_monthOffset + m;  // 0-based, may run
+        year += month >= 0 ? month / 12 : -((11 - month) / 12);
+        month = ((month % 12) + 12) % 12 + 1;
+        const int lead = (WeekdayOf(year, month, 1) + 6) % 7;
+        const int days = DaysInMonth(year, month);
+        months[m] = {year, month, lead, days, (lead + days + 6) / 7};
+        rows = std::max(rows, months[m].rows);
+    }
     const float boxH =
         pad + button + 8 * s + weekdayRow + rows * cell + pad - 4 * s;
-    const D2D1_RECT_F box = D2D1::RectF(x0, y, x0 + innerW, y + boxH);
-    const D2D1_RECT_F next = D2D1::RectF(box.right - pad - button, y + pad,
-                                         box.right - pad, y + pad + button);
-    const D2D1_RECT_F prev = D2D1::RectF(next.left - 6 * s - button, next.top,
-                                         next.left - 6 * s, next.bottom);
-    const D2D1_RECT_F label =
-        D2D1::RectF(box.left + pad, prev.top, prev.left - 8 * s, prev.bottom);
-    AddHit(prev, kHitPrevMonth);
-    AddHit(next, kHitNextMonth);
-    AddHit(label, kHitMonthLabel);
-    if (draw) {
-        FillRounded(box, 14 * s, kInput);
-        for (const auto& [rect, id, glyph] :
-             {std::tuple{prev, static_cast<int>(kHitPrevMonth),
-                         kIconChevronLeft},
-              std::tuple{next, static_cast<int>(kHitNextMonth),
-                         kIconChevronRight}}) {
-            const bool hover = g_panelHover == id;
-            FillRounded(rect, button / 2, Alpha(kFg, hover ? .13f : .06f));
-            DrawGlyph(glyph,
-                      D2D1::Point2F((rect.left + rect.right) / 2,
-                                    (rect.top + rect.bottom) / 2),
-                      14 * s, hover ? kFg : kDim);
+    for (int m = 0; m < shown; ++m) {
+        const auto [year, month, lead, days, ownRows] = months[m];
+        const bool thisMonth = year == g_now.wYear && month == g_now.wMonth;
+        const float bl = x0 + m * (boxW + boxGap);
+        const D2D1_RECT_F box = D2D1::RectF(bl, y, bl + boxW, y + boxH);
+        // The arrows on the last card.
+        const bool arrows = m == shown - 1;
+        const D2D1_RECT_F next = D2D1::RectF(box.right - pad - button, y + pad,
+                                             box.right - pad, y + pad + button);
+        const D2D1_RECT_F prev =
+            D2D1::RectF(next.left - 6 * s - button, next.top, next.left - 6 * s,
+                        next.bottom);
+        const D2D1_RECT_F label = D2D1::RectF(
+            box.left + pad, prev.top, arrows ? prev.left - 8 * s : box.right - pad,
+            prev.bottom);
+        if (arrows) {
+            AddHit(prev, kHitPrevMonth);
+            AddHit(next, kHitNextMonth);
         }
+        AddHit(label, kHitMonthLabel);
+        if (!draw)
+            continue;
+        FillRounded(box, 14 * s, kInput);
+        if (arrows)
+            for (const auto& [rect, id, glyph] :
+                 {std::tuple{prev, static_cast<int>(kHitPrevMonth),
+                             kIconChevronLeft},
+                  std::tuple{next, static_cast<int>(kHitNextMonth),
+                             kIconChevronRight}}) {
+                const bool hover = g_panelHover == id;
+                FillRounded(rect, button / 2, Alpha(kFg, hover ? .13f : .06f));
+                DrawGlyph(glyph,
+                          D2D1::Point2F((rect.left + rect.right) / 2,
+                                        (rect.top + rect.bottom) / 2),
+                          14 * s, hover ? kFg : kDim);
+            }
         SYSTEMTIME first{};
         first.wYear = static_cast<WORD>(year);
         first.wMonth = static_cast<WORD>(month);
@@ -7291,9 +7567,10 @@ float PaintClockPanel(bool draw, float left, float top, float width) {
         MakeText(monthText, name, 13 * s, 600, label.right - label.left);
         PaintText(monthText, label.left + 2 * s,
                   InLine(label.top, button, monthText),
-                  g_panelHover == kHitMonthLabel && !thisMonth ? accent : kFg);
+                  g_panelHover == kHitMonthLabel && g_monthOffset ? accent
+                                                                  : kFg);
 
-        const float colW = (innerW - 2 * pad) / 7;
+        const float colW = (boxW - 2 * pad) / 7;
         float rowTop = y + pad + button + 8 * s;
         for (int i = 0; i < 7; ++i) {
             Text d;
@@ -7324,9 +7601,22 @@ float PaintClockPanel(bool draw, float left, float top, float width) {
                       today            ? kOnAccent
                       : index % 7 >= 5 ? kDim
                                        : kFg);
+            if (cal::HasEventOn(year, month, day)) {
+                g_brush->SetColor(today ? kOnAccent : accent);
+                g_rt->FillEllipse(
+                    D2D1::Ellipse(D2D1::Point2F(cx, cy + 8.5f * s), 1.6f * s,
+                                  1.6f * s),
+                    g_brush);
+            }
         }
     }
     y += boxH + 16 * s;
+    // Under the months, the events still to come, when there is a calendar
+    // (or its widget is on, to paste the link).
+    if (cal::Linked() || !g_settings.hidden[kTileCalendar]) {
+        const float t = y - 16 * s;
+        y = t + cal::PaintPanel(draw, left, t, width);
+    }
     return y - top;
 }
 
@@ -9302,9 +9592,11 @@ struct LayoutRecord {
 // Kept in the mod's storage. The order of the widgets and of the control
 // buttons is chosen only in the editor; Windhawk's settings still say which
 // widgets are hidden, and a change there wins.
-constexpr PCWSTR kLayoutValue = L"Layout.v3";
-// Older records had fewer widgets: three (Layout.v1) and four (Layout.v2). Read
-// once into v3, with the new widgets last, shown or hidden as the settings say.
+constexpr PCWSTR kLayoutValue = L"Layout.v5";
+// Older records: three widgets (Layout.v1), four (Layout.v2), five (Layout.v3)
+// and seven, with the notes that are gone (Layout.v4). Read once into v5: new
+// widgets last, shown or hidden as the settings say; widgets that are gone left
+// out.
 template <int N>
 struct OldLayout {
     struct {
@@ -9319,11 +9611,15 @@ bool ReadOldLayout(PCWSTR key, LayoutRecord& out) {
     Wh_DeleteValue(key);
     auto grow = [](const auto& from) {
         LayoutChoice to{};
-        for (int i = 0; i < kWidgets; ++i)
-            to.order[i] = i < N ? from.order[i] : i;
+        int n = 0;
+        for (int i = 0; i < N; ++i)
+            if (from.order[i] >= 0 && from.order[i] < kWidgets)
+                to.order[n++] = from.order[i];
+        for (int i = N; i < kWidgets; ++i)
+            to.order[n++] = i;
         std::copy(from.buttons, from.buttons + 5, to.buttons);
         to.count = from.count;
-        to.mask = from.mask;
+        to.mask = from.mask & ((1 << kWidgets) - 1);
         for (int i = N; i < kWidgets; ++i)
             if (g_settings.hidden[i])
                 to.mask |= 1 << i;
@@ -9404,8 +9700,12 @@ void RestoreLayout() {
     LayoutRecord record{};
     if (Wh_GetBinaryValue(kLayoutValue, &record, sizeof(record)) !=
         sizeof(record)) {
-        // First run of this version: an older record, else the defaults.
-        if (!ReadOldLayout<4>(L"Layout.v2", record) &&
+        // First run of this version: an older record, else the defaults. The
+        // quick note of the notes widget (gone) goes too.
+        Wh_DeleteValue(L"Notes.text");
+        if (!ReadOldLayout<7>(L"Layout.v4", record) &&
+            !ReadOldLayout<5>(L"Layout.v3", record) &&
+            !ReadOldLayout<4>(L"Layout.v2", record) &&
             !ReadOldLayout<3>(L"Layout.v1", record))
             record = {g_base, g_base};
         if (!LayoutValid(record.chosen) ||
@@ -10106,12 +10406,82 @@ void ToggleEntry(int row) {
     }
     SaveLayout(g_edit);
 }
+// Customize is open: the widgets on the dock jiggle and can be dragged.
+bool Editing() {
+    return g_panel == PanelKind::Controls && g_page == Page::Editor;
+}
+// The jiggle's frames: only while Customize is open (25 a second), then one
+// last drawing at rest.
+constexpr UINT_PTR kTimerJiggle = 33;
+void OnJiggle() {
+    if (!Editing()) {
+        KillTimer(g_wnd.load(), kTimerJiggle);
+        if (g_dockDrag >= 0) {
+            g_dockDrag = -1;
+            if (GetCapture() == g_view->wnd)
+                ReleaseCapture();
+        }
+    }
+    Redraw();
+}
 void ShowEditor() {
     ClosePanel();
     g_edit = CaptureLayout();
     g_control = EditorButton;
     LoadPage(Page::Editor);
     OpenPanel(PanelKind::Controls);
+    if (Editing() && !SetTimer(g_wnd.load(), kTimerJiggle, 40, nullptr))
+        Wh_Log(L"Dock: no jiggle timer (%lu)", GetLastError());
+}
+
+// A widget dragged on the dock: when its middle passes a neighbour's, the two
+// change places (in memory and on screen; kept when it is let go).
+void DragDockTile(int x) {
+    g_dragX = float(x);
+    const int id = g_dockDrag;
+    if (id < 0 || id >= int(Geo().tiles.size())) {
+        Redraw();
+        return;
+    }
+    std::vector<int> shown;
+    for (int w : g_settings.widgets)
+        if (!g_settings.hidden[w])
+            shown.push_back(w);
+    const auto at = std::find(shown.begin(), shown.end(), id);
+    if (at == shown.end()) {
+        Redraw();
+        return;
+    }
+    const D2D1_RECT_F& r = Geo().tiles[id];
+    const float mid = g_dragX - g_dragGrab + (r.right - r.left) / 2;
+    auto middle = [](int w) {
+        return (Geo().tiles[w].left + Geo().tiles[w].right) / 2;
+    };
+    int other = -1;
+    if (at != shown.begin() && mid < middle(*(at - 1)))
+        other = *(at - 1);
+    else if (at + 1 != shown.end() && mid > middle(*(at + 1)))
+        other = *(at + 1);
+    if (other < 0) {
+        Redraw();
+        return;
+    }
+    int* a = std::find(g_edit.order, g_edit.order + kWidgets, id);
+    int* b = std::find(g_edit.order, g_edit.order + kWidgets, other);
+    if (a == g_edit.order + kWidgets || b == g_edit.order + kWidgets)
+        return;
+    std::iter_swap(a, b);
+    g_settings.widgets.assign(g_edit.order, g_edit.order + kWidgets);
+    g_haveGeo = false;
+    Relayout(L"widget dragged");
+    RedrawPanel();
+}
+void DropDockTile() {
+    if (g_dockDrag < 0)
+        return;
+    g_dockDrag = -1;
+    SaveLayout(g_edit);
+    Redraw();
 }
 void RadioChange(int radio) {
     int current = radio ? g_model.bluetooth : g_model.wifi;
@@ -11295,7 +11665,7 @@ void Done(Result& result) {
             g_error = result.error;
         Update(true);
     }
-    if (g_panel == PanelKind::Calendar)
+    if (g_panel == PanelKind::Calendar || g_panel == PanelKind::Clock)
         RedrawPanel();
     if (g_again) {
         g_again = false;
@@ -11456,10 +11826,10 @@ float PaintPanel(bool draw, float left, float top, float width) {
         PaintText(layout, l + (bw - layout.width) / 2,
                   InLine(t, 34 * s, layout), primary ? kOnAccent : kFg);
     };
-    label(Tr(L"Upcoming", L"Próximos eventos"), x + 2 * s, y, w - 44 * s,
-          22 * s, 15, kFg, 600);
-    label(DateText(g_now, DATE_LONGDATE), x + 2 * s, y + 22 * s, w - 44 * s,
-          18 * s, 11.5f, kDim);
+    // Under the clock's months: a heading (the date is above) and the round
+    // button that reads the calendar again.
+    label(Tr(L"Upcoming", L"Próximos eventos"), x + 2 * s, y + 9 * s,
+          w - 44 * s, 22 * s, 13, kFg, 600);
     if (!g_url.empty() && draw) {
         auto rect = D2D1::RectF(x + w - 30 * s, y + 5 * s, x + w, y + 35 * s);
         AddHit(rect, kHitReload);
@@ -11468,7 +11838,7 @@ float PaintPanel(bool draw, float left, float top, float width) {
         Symbol(0xE72C, x + w - 15 * s, y + 20 * s, 14 * s,
                g_loading ? kDim : kFg);
     }
-    y += 52 * s;
+    y += 44 * s;
     auto status = [&](const String& text, D2D1_COLOR_F colour) {
         if (text.empty())
             return;
@@ -11503,7 +11873,7 @@ float PaintPanel(bool draw, float left, float top, float width) {
     for (const Event& e : g_events)
         if (e.end > now || (e.end == e.start && e.start + 60 > now))
             next.push_back(&e);
-    constexpr size_t kShown = 10;
+    constexpr size_t kShown = 5;  // under the months: the popup stays short
     const float rowH = 46 * s;
     if (next.empty()) {
         if (draw)
@@ -11690,6 +12060,25 @@ void OnOpen() {
     Load();
     if (!g_url.empty() && (!g_tried || GetTickCount64() - g_tried > kOpenMs))
         Start(true);
+}
+
+bool Linked() {
+    return !g_url.empty();
+}
+
+// True when an event read from the calendar takes part of that local day.
+bool HasEventOn(int year, int month, int day) {
+    if (g_events.empty())
+        return false;
+    const int64_t target = DaysFromCivil(year, month, day);
+    for (const Event& e : g_events) {
+        const SYSTEMTIME a = ToLocal(e.start);
+        const SYSTEMTIME b = ToLocal(e.end > e.start ? e.end - 1 : e.start);
+        if (target >= DaysFromCivil(a.wYear, a.wMonth, a.wDay) &&
+            target <= DaysFromCivil(b.wYear, b.wMonth, b.wDay))
+            return true;
+    }
+    return false;
 }
 
 bool Wide() {
@@ -12376,12 +12765,10 @@ void SquareGauge(const D2D1_RECT_F& box,
     RangeDot(point(lit), std::fmax(2.5f * Geo().scale, thick * 1.7f), t);
 }
 
-// Three formats, each with or without the sky behind it:
+// Two formats, each with or without the sky behind it:
 // Mini (square, like the music's): the gauge of today's range with the icon and
-// the temperature inside. Compact: that gauge round the icon on the left; the
-// temperature and the city on the right. Large: the city over a big temperature
-// on the left; the icon and today's low, a cool-to-warm bar and the high on the
-// right.
+// the temperature inside. Large: the city over a big temperature on the left;
+// the icon and today's low, a cool-to-warm bar and the high on the right.
 void DrawTile(const D2D1_RECT_F& r) {
     const float h = r.bottom - r.top, w = r.right - r.left;
     const bool have = g_have && g_data.code >= 0;
@@ -12404,16 +12791,6 @@ void DrawTile(const D2D1_RECT_F& r) {
                                  0.0, 1.0))
               : 0;
     const float thick = std::fmax(2.0f, h * .065f);
-    // The left square of Compact and Large: the gauge round the icon, or a
-    // bigger icon alone.
-    auto badge = [&](float cx, float cy) {
-        if (!range) {
-            Icon(code, day, cx, cy, h * .56f, sky);
-            return;
-        }
-        Gauge(cx, cy, h * .37f, thick, at, sky);
-        Icon(code, day, cx, cy - h * .02f, h * .36f, sky);
-    };
     if (g_settings.weatherFormat == Settings::WeatherMini) {
         // Square: a rounded square inside the tile (as wide as the round
         // gauge), open at the bottom where the number sits; the icon in the
@@ -12458,22 +12835,6 @@ void DrawTile(const D2D1_RECT_F& r) {
                  std::fmax(1.0f, radius * 1.6f), kTabular);
         PaintText(degrees, cx - degrees.width / 2,
                   InLine(cy + h * .13f, h * .22f, degrees), ink);
-        return;
-    }
-    if (g_settings.weatherFormat == Settings::WeatherCompact) {
-        // The gauge round the icon on the left; the temperature over the city,
-        // as one block centred on the tile, on the right.
-        const float cy = r.top + h * .5f;
-        badge(r.left + h * .5f, cy);
-        const float x =
-            r.left + h * 1.02f;  // the text starts just past the gauge
-        const float maxW = std::fmax(1.0f, r.right - h * .18f - x);
-        Text degrees, city;
-        MakeText(degrees, temp, std::round(h * .36f), 600, maxW, kTabular);
-        MakeText(city, place, std::round(h * .18f), 500, maxW);
-        const float top = cy - (h * .42f + h * .24f) / 2;
-        PaintText(degrees, x, InLine(top, h * .42f, degrees), ink);
-        PaintText(city, x, InLine(top + h * .42f, h * .24f, city), soft);
         return;
     }
     // Large (after a reference picture, 23 Dec 2026): the city over a big thin
@@ -12666,6 +13027,532 @@ void OnAction(int id) {
 
 }  // namespace wx
 
+void ScheduleTick();
+void Reveal();
+
+// ---- Timer: a countdown on the dock ----
+//
+// One timer of the dock's window for the end (no polling); the tile and the
+// panel count down on the clock's second tick only while they are seen. The
+// end is put half a second off the tick, so each tick shows the next second.
+namespace tmr {
+
+constexpr UINT_PTR kTimerEnd = 30, kTimerBlink = 32;
+enum TimerHit {
+    kHitStart = 1000,
+    kHitStop,
+    kHitMinus,
+    kHitPlus,
+    kHitPreset = 1010  // + index in kPresets
+};
+constexpr int kPresets[] = {1, 3, 5, 10, 15, 25, 45, 60};  // minutes
+constexpr PCWSTR kValue = L"Timer.v1";  // the last length, in minutes
+constexpr int64_t kMinute = 60 * 1000, kMaxMs = 24 * 60 * kMinute - kMinute;
+
+enum State { Idle, Running, Paused, Done };
+State g_state = Idle;
+int64_t g_total = 5 * kMinute;  // what a new countdown counts down
+int64_t g_span = 0;             // the length of the one going on (the ring)
+int64_t g_left = 0;             // left while paused
+ULONGLONG g_end = 0;            // GetTickCount64 at the end, while running
+ULONGLONG g_rangAt = 0;         // when it rang
+bool g_blinkOn = false;         // the alarm's blink: lit now
+bool g_loaded = false;
+
+void Load() {
+    if (g_loaded)
+        return;
+    g_loaded = true;
+    int minutes = 0;
+    if (Wh_GetBinaryValue(kValue, &minutes, sizeof(minutes)) ==
+            sizeof(minutes) &&
+        minutes >= 1 && minutes * kMinute <= kMaxMs)
+        g_total = minutes * kMinute;
+}
+void SaveTotal() {
+    const int minutes = int(g_total / kMinute);
+    if (!Wh_SetBinaryValue(kValue, &minutes, sizeof(minutes)))
+        Wh_Log(L"Timer: could not keep the length");
+}
+
+bool Ticking() {
+    return g_state == Running;
+}
+int64_t Left() {
+    switch (g_state) {
+        case Running: {
+            const ULONGLONG now = GetTickCount64();
+            return g_end > now ? int64_t(g_end - now) : 0;
+        }
+        case Paused:
+            return g_left;
+        case Done:
+            return 0;
+        default:
+            return g_total;
+    }
+}
+
+// 4:05, 12:00 or 1:02:03, rounded up to the second.
+String Clock(int64_t ms) {
+    const int64_t all = (ms + 999) / 1000;
+    WCHAR text[32];
+    if (all >= 3600)
+        swprintf_s(text, L"%d:%02d:%02d", int(all / 3600), int(all / 60 % 60),
+                   int(all % 60));
+    else
+        swprintf_s(text, L"%d:%02d", int(all / 60), int(all % 60));
+    return text;
+}
+String Minutes(int64_t ms) {
+    const int m = int(ms / kMinute);
+    return m >= 60 && m % 60 == 0 ? std::to_wstring(m / 60) + L" h"
+                                  : std::to_wstring(m) + L" min";
+}
+
+void Arm() {
+    HWND wnd = g_wnd.load();
+    if (!wnd)
+        return;
+    if (g_state != Running) {
+        KillTimer(wnd, kTimerEnd);
+        return;
+    }
+    const int64_t ms = Left();
+    if (!SetTimer(wnd, kTimerEnd, UINT(std::min<int64_t>(ms, 0x7FFFFFFF)) + 1,
+                  nullptr))
+        Wh_Log(L"Timer: SetTimer failed (%lu)", GetLastError());
+}
+
+void Changed() {
+    RedrawTiles(false, false, false, false, true);
+    if (g_panel == PanelKind::Timer)
+        RedrawPanel();
+    ScheduleTick();
+}
+
+// Counts ms down from now. The clock ticks just after each second: the end
+// lands half a second away from it (at most half a second more or less).
+void Start(int64_t ms, bool fresh) {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    const int64_t phase = (st.wMilliseconds + ms) % 1000;
+    int64_t shift = (515 - phase + 1000) % 1000;
+    if (shift > 500)
+        shift -= 1000;
+    ms = std::max<int64_t>(1000, ms + shift);
+    if (fresh)
+        g_span = ms;
+    g_end = GetTickCount64() + ms;
+    g_state = Running;
+    Arm();
+    Changed();
+}
+void Pause() {
+    g_left = Left();
+    g_state = Paused;
+    Arm();
+    Changed();
+}
+bool Ringing() {
+    return g_state == Done;
+}
+void Stop() {
+    const bool rang = g_state == Done;
+    g_state = Idle;
+    g_blinkOn = false;
+    Arm();
+    Changed();
+    // The dock was kept up for the alarm: it may go again.
+    HWND wnd = g_wnd.load();
+    if (rang && wnd) {
+        KillTimer(wnd, kTimerBlink);
+        if (g_settings.autoHide && !CursorOverDock())
+            SetTimer(wnd, kTimerHide, kHideDelayMs, nullptr);
+    }
+}
+// A click on the tile while it rings: back to the start.
+bool Dismiss() {
+    if (g_state != Done)
+        return false;
+    Stop();
+    return true;
+}
+
+// While it rings the tile pulses (every 0.7 s), for at most ten minutes
+// (then it stays lit until it is clicked).
+void OnBlink() {
+    HWND wnd = g_wnd.load();
+    if (g_state != Done || GetTickCount64() - g_rangAt > 10 * kMinute) {
+        if (wnd)
+            KillTimer(wnd, kTimerBlink);
+        g_blinkOn = g_state == Done;
+    } else
+        g_blinkOn = !g_blinkOn;
+    RedrawTiles(false, false, false, false, true);
+}
+
+void OnEnd() {
+    HWND wnd = g_wnd.load();
+    if (wnd)
+        KillTimer(wnd, kTimerEnd);
+    if (g_state != Running)
+        return;
+    if (Left() > 0) {  // woke up early
+        Arm();
+        return;
+    }
+    g_state = Done;
+    g_rangAt = GetTickCount64();
+    g_blinkOn = true;
+    Wh_Log(L"Timer: done");
+    MessageBeep(MB_ICONASTERISK);
+    // A hidden dock comes up and stays until the alarm is clicked away
+    // (OnHideTimer); the tile blinks meanwhile.
+    if (wnd && !g_settings.hidden[kTileTimer]) {
+        if (g_settings.autoHide)
+            Reveal();
+        SetTimer(wnd, kTimerBlink, 700, nullptr);
+    }
+    Changed();
+}
+
+void Adjust(int64_t delta) {
+    switch (g_state) {
+        case Running: {
+            const int64_t left = std::clamp<int64_t>(Left() + delta, 1000, kMaxMs);
+            g_end = GetTickCount64() + left;
+            g_span = std::max(g_span, left);
+            Arm();
+            break;
+        }
+        case Paused:
+            g_left = std::clamp<int64_t>(g_left + delta, 1000, kMaxMs);
+            g_span = std::max(g_span, g_left);
+            break;
+        default:
+            g_state = Idle;
+            g_total = std::clamp<int64_t>(g_total + delta, kMinute, kMaxMs);
+            SaveTotal();
+            break;
+    }
+    Changed();
+}
+
+void Arc(float cx, float cy, float r, float frac, float thick,
+         const D2D1_COLOR_F& colour) {
+    g_brush->SetColor(colour);
+    if (frac >= .999f) {
+        g_rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), r, r), g_brush,
+                          thick);
+        return;
+    }
+    if (frac <= 0)
+        return;
+    winrt::com_ptr<ID2D1PathGeometry> path;
+    winrt::com_ptr<ID2D1GeometrySink> sink;
+    if (FAILED(g_d2d->CreatePathGeometry(path.put())) ||
+        FAILED(path->Open(sink.put())))
+        return;
+    const float a = frac * 2 * 3.14159265f;
+    sink->BeginFigure(D2D1::Point2F(cx, cy - r), D2D1_FIGURE_BEGIN_HOLLOW);
+    sink->AddArc(D2D1::ArcSegment(
+        D2D1::Point2F(cx + r * std::sin(a), cy - r * std::cos(a)),
+        D2D1::SizeF(r, r), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE,
+        frac > .5f ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL));
+    sink->EndFigure(D2D1_FIGURE_END_OPEN);
+    if (SUCCEEDED(sink->Close()))
+        g_rt->DrawGeometry(path.get(), g_brush, thick, g_round);
+}
+
+// What is left as a share of the countdown (1 when idle: the dial is full).
+float Share() {
+    if (g_state == Idle)
+        return 1;
+    if (g_state == Done || g_span <= 0)
+        return 0;
+    return std::clamp(float(Left()) / float(g_span), 0.f, 1.f);
+}
+// The clock time it ends at, "14:32" (while it counts down).
+String EndsAt() {
+    SYSTEMTIME now, then;
+    FILETIME ft;
+    GetLocalTime(&now);
+    if (!SystemTimeToFileTime(&now, &ft))
+        return L"";
+    ULARGE_INTEGER t{{ft.dwLowDateTime, ft.dwHighDateTime}};
+    t.QuadPart += ULONGLONG(Left() + 999) / 1000 * 10000000ULL;
+    ft = {t.LowPart, t.HighPart};
+    if (!FileTimeToSystemTime(&ft, &then))
+        return L"";
+    WCHAR text[16];
+    swprintf_s(text, L"%d:%02d", then.wHour, then.wMinute);
+    return text;
+}
+
+// The dial: a faint track, the time left as an arc from the top (round ends)
+// and a small bright dot at its tip, where it is going.
+void Dial(float cx, float cy, float r, float frac, float thick,
+          const D2D1_COLOR_F& colour, bool tip) {
+    Arc(cx, cy, r, 1, thick, Alpha(kFg, .10f));
+    if (frac <= 0)
+        return;
+    Arc(cx, cy, r, frac, thick, colour);
+    if (!tip || frac >= .999f)
+        return;
+    const float a = frac * 2 * 3.14159265f;
+    const D2D1_POINT_2F p{cx + r * std::sin(a), cy - r * std::cos(a)};
+    g_brush->SetColor(Alpha(colour, .28f));
+    g_rt->FillEllipse(D2D1::Ellipse(p, thick * 1.35f, thick * 1.35f), g_brush);
+    g_brush->SetColor(Rgba(255, 255, 255));
+    g_rt->FillEllipse(D2D1::Ellipse(p, thick * .42f, thick * .42f), g_brush);
+}
+
+// Square, like a small watch face. Idle: the length in the middle of a full,
+// quiet ring. Counting: the ring empties round the time left (grey while
+// paused). At the end: a bell that pulses softly in red until it is clicked.
+void DrawTile(const D2D1_RECT_F& r) {
+    Load();
+    const float h = r.bottom - r.top, cx = (r.left + r.right) / 2,
+                cy = (r.top + r.bottom) / 2;
+    const D2D1_COLOR_F accent = AccentColour();
+    const float thick = std::fmax(2.0f, std::round(h * .055f)),
+                radius = h * .36f;
+    if (g_state == Done) {
+        const D2D1_COLOR_F alarm = Rgba(255, 69, 58);
+        // Two steps of the same red, not on and off: it breathes.
+        FillRounded(r, Geo().tileRadius, Alpha(alarm, g_blinkOn ? .9f : .22f));
+        Arc(cx, cy, radius, 1, thick,
+            g_blinkOn ? Alpha(Rgba(255, 255, 255), .45f) : alarm);
+        cal::Symbol(0xEA8F, cx, cy, h * .3f,
+                    g_blinkOn ? Rgba(255, 255, 255) : alarm);
+        return;
+    }
+    if (g_state == Idle) {
+        Dial(cx, cy, radius, 1, thick, Alpha(kFg, .18f), false);
+        // The 12 o'clock mark, in the accent: where it starts.
+        g_brush->SetColor(accent);
+        g_rt->FillEllipse(
+            D2D1::Ellipse(D2D1::Point2F(cx, cy - radius), thick * .75f,
+                          thick * .75f),
+            g_brush);
+        const int m = int(g_total / kMinute);
+        const bool hours = m >= 60 && m % 60 == 0;
+        Text big, unit;
+        MakeText(big, std::to_wstring(hours ? m / 60 : m),
+                 std::round(h * .24f), 600, radius * 1.6f, kTabular);
+        MakeText(unit, hours ? L"H" : L"MIN", std::round(h * .11f), 700,
+                 radius * 1.6f);
+        const float total = big.height + unit.height * .8f,
+                    t = cy - total / 2;
+        PaintText(big, cx - big.width / 2, t, kFg);
+        PaintText(unit, cx - unit.width / 2, t + big.height * .92f, kDim);
+        return;
+    }
+    const bool paused = g_state == Paused;
+    Dial(cx, cy, radius, Share(), thick, paused ? kDim : accent, !paused);
+    const String text = Clock(Left());
+    Text label;
+    MakeText(label, text, std::round(h * (text.size() <= 4 ? .2f : .145f)),
+             600, std::fmax(1.0f, radius * 1.7f), kTabular);
+    PaintText(label, cx - label.width / 2, cy - label.height / 2,
+              paused ? kDim : kFg);
+}
+
+// The panel, like a watch: a big dial with a mark for every minute round the
+// time left (thin and large), when it ends under it; round buttons (a minute
+// less, stop, start or pause, a minute more); then quick lengths as pills.
+float PaintPanel(bool draw, float left, float top, float width) {
+    Load();
+    const float s = Geo().scale;
+    const float x = left + 16 * s, w = width - 32 * s;
+    const D2D1_COLOR_F accent = AccentColour(), alarm = Rgba(255, 69, 58);
+    float y = top + 16 * s;
+    auto label = [&](const String& text, float l, float t, float maxW,
+                     float lineH, float px, const D2D1_COLOR_F& colour,
+                     int weight = 400, bool centred = false) {
+        if (!draw)
+            return;
+        Text layout;
+        MakeText(layout, text, px * s, weight, std::fmax(1.0f, maxW), kTabular);
+        PaintText(layout, centred ? l + (maxW - layout.width) / 2 : l,
+                  InLine(t, lineH, layout), colour);
+    };
+    label(Tr(L"Timer", L"Temporizador"), x + 2 * s, y, w, 30 * s, 15, kFg, 600);
+    // The state, as a small pill on the right with a coloured dot.
+    if (draw) {
+        const String state = g_state == Running  ? Tr(L"Running", L"A contar")
+                             : g_state == Paused ? Tr(L"Paused", L"Em pausa")
+                             : g_state == Done   ? Tr(L"Time's up", L"Terminou")
+                                                 : Tr(L"Ready", L"Pronto");
+        const D2D1_COLOR_F dot = g_state == Running  ? accent
+                                 : g_state == Done   ? alarm
+                                 : g_state == Paused ? kDim
+                                                     : kFaint;
+        Text text;
+        MakeText(text, state, 11 * s, 600, w / 2);
+        const float pw = text.width + 30 * s, pl = x + w - pw;
+        FillRounded({pl, y + 3 * s, pl + pw, y + 27 * s}, 12 * s, kInput);
+        g_brush->SetColor(dot);
+        g_rt->FillEllipse(
+            D2D1::Ellipse(D2D1::Point2F(pl + 13 * s, y + 15 * s), 3.5f * s,
+                          3.5f * s),
+            g_brush);
+        PaintText(text, pl + 22 * s, InLine(y + 3 * s, 24 * s, text), kFg);
+    }
+    y += 44 * s;
+    // The dial.
+    const float R = 92 * s, cx = x + w / 2, cy = y + R + 6 * s;
+    const float frac = Share();
+    if (draw) {
+        const bool paused = g_state == Paused, done = g_state == Done;
+        const D2D1_COLOR_F ink = done ? alarm : paused ? kDim : accent;
+        // A mark for every minute of the hour, longer every five; the ones
+        // still to go are brighter.
+        for (int i = 0; i < 60; ++i) {
+            const float a = i * 6 * 3.14159265f / 180, sn = std::sin(a),
+                        cs = std::cos(a);
+            const bool major = i % 5 == 0;
+            const float r1 = R - 14 * s, r0 = r1 - (major ? 7 : 4) * s;
+            const bool lit = g_state == Idle || float(i) / 60 < frac;
+            g_brush->SetColor(lit ? Alpha(kFg, major ? .55f : .30f)
+                                  : Alpha(kFg, .10f));
+            g_rt->DrawLine({cx + r0 * sn, cy - r0 * cs},
+                           {cx + r1 * sn, cy - r1 * cs}, g_brush,
+                           (major ? 1.6f : 1.1f) * s, g_round);
+        }
+        Dial(cx, cy, R, done ? 1 : frac, 7 * s,
+             g_state == Idle ? Alpha(kFg, .22f) : ink,
+             g_state == Running);
+        // The time, thin and large, and a line under it.
+        label(Clock(Left()), cx - R, cy - 34 * s, 2 * R, 52 * s,
+              Left() >= 3600 * 1000 ? 30.f : 40.f, done ? alarm : kFg, 300,
+              true);
+        const String under =
+            g_state == Running
+                ? String(Tr(L"Ends at ", L"Termina às ")) + EndsAt()
+            : g_state == Paused ? String(Tr(L"Paused", L"Em pausa"))
+            : g_state == Done
+                ? String(Tr(L"Click to stop", L"Clica para parar"))
+                : Minutes(g_total);
+        if (g_state == Running) {  // a small bell before the end time
+            Text text;
+            MakeText(text, under, 12 * s, 500, 2 * R);
+            const float tw = text.width + 18 * s, l = cx - tw / 2;
+            cal::Symbol(0xEA8F, l + 6 * s, cy + 30 * s, 11 * s, kDim);
+            PaintText(text, l + 18 * s, InLine(cy + 20 * s, 20 * s, text),
+                      kDim);
+        } else
+            label(under, cx - R, cy + 20 * s, 2 * R, 20 * s, 12,
+                  done ? alarm : kDim, 500, true);
+        if (done)  // the whole dial stops it, as the tile does
+            AddHit({cx - R, cy - R, cx + R, cy + R}, kHitStop);
+    }
+    y = cy + R + 18 * s;
+    // − 1 · stop · start/pause · + 1: round, the middle two larger.
+    struct Button {
+        int id;
+        float size;
+        WCHAR glyph;
+        PCWSTR text;
+    } buttons[] = {
+        {kHitMinus, 40, 0, L"−1"},
+        {kHitStop, 52, 0xE711, nullptr},
+        {kHitStart, 52, WCHAR(g_state == Running ? 0xE769 : 0xE768), nullptr},
+        {kHitPlus, 40, 0, L"+1"}};
+    const float slot = w / 4, mid = y + 26 * s;
+    for (int i = 0; i < 4; ++i) {
+        const Button& b = buttons[i];
+        const float bx = x + slot * (i + .5f), half = b.size / 2 * s;
+        const D2D1_RECT_F rect{bx - half, mid - half, bx + half, mid + half};
+        if (!draw)
+            continue;
+        AddHit(rect, b.id);
+        const bool hover = g_panelHover == b.id;
+        const bool main = b.id == kHitStart;
+        const bool off = b.id == kHitStop && g_state == Idle;
+        if (main) {
+            if (hover) {  // a soft halo
+                g_brush->SetColor(Alpha(accent, .22f));
+                g_rt->FillEllipse(
+                    D2D1::Ellipse(D2D1::Point2F(bx, mid), half + 4 * s,
+                                  half + 4 * s),
+                    g_brush);
+            }
+            FillRounded(rect, half, accent);
+        } else {
+            FillRounded(rect, half,
+                        hover && !off ? Alpha(kFg, .14f) : kInput);
+        }
+        const D2D1_COLOR_F ink = main ? kOnAccent : off ? kFaint : kFg;
+        if (b.glyph)
+            cal::Symbol(b.glyph, bx, mid, (main ? 17 : 14) * s, ink);
+        else {
+            label(b.text, rect.left, mid - 13 * s, rect.right - rect.left,
+                  18 * s, 13, ink, 600, true);
+            label(L"min", rect.left, mid + 1 * s, rect.right - rect.left,
+                  12 * s, 8.5f, kDim, 600, true);
+        }
+    }
+    y += 52 * s + 18 * s;
+    // Quick lengths: pills, the last one chosen ringed in the accent.
+    label(Tr(L"Quick start", L"Começar já"), x + 2 * s, y, w, 20 * s, 12, kDim,
+          600);
+    y += 26 * s;
+    const float gap = 8 * s, cw = (w - 3 * gap) / 4, ch = 32 * s;
+    for (int i = 0; i < int(std::size(kPresets)); ++i) {
+        const float l = x + (i % 4) * (cw + gap), t = y + (i / 4) * (ch + gap);
+        const D2D1_RECT_F rect{l, t, l + cw, t + ch};
+        if (!draw)
+            continue;
+        const int id = kHitPreset + i;
+        AddHit(rect, id);
+        const bool chosen = g_total == kPresets[i] * kMinute;
+        const bool hover = g_panelHover == id;
+        FillRounded(rect, ch / 2,
+                    chosen  ? Alpha(accent, hover ? .26f : .16f)
+                    : hover ? Alpha(kFg, .13f)
+                            : kInput);
+        if (chosen)
+            StrokeRounded(rect, ch / 2, Alpha(accent, .7f));
+        label(Minutes(kPresets[i] * kMinute), l, t, cw, ch, 12,
+              chosen ? accent : kFg, 600, true);
+    }
+    y += 2 * ch + gap;
+    return y + 16 * s - top;
+}
+
+void OnAction(int id) {
+    if (id >= kHitPreset && id < kHitPreset + int(std::size(kPresets))) {
+        g_total = kPresets[id - kHitPreset] * kMinute;
+        SaveTotal();
+        Start(g_total, true);
+        return;
+    }
+    switch (id) {
+        case kHitStart:
+            if (g_state == Running)
+                Pause();
+            else if (g_state == Paused)
+                Start(g_left, false);
+            else
+                Start(g_total, true);
+            break;
+        case kHitStop:
+            if (g_state != Idle)
+                Stop();
+            break;
+        case kHitMinus:
+            Adjust(-kMinute);
+            break;
+        case kHitPlus:
+            Adjust(kMinute);
+            break;
+    }
+}
+
+}  // namespace tmr
+
 // How long ago a notification came, short: "now", "5 min", "2 h", "3 d".
 String NoticeAge(int64_t created) {
     const int64_t minutes = (FileTimeNow() - created) / 600000000LL;
@@ -12677,6 +13564,10 @@ String NoticeAge(int64_t created) {
         return std::to_wstring(minutes / 60) + L" h";
     return std::to_wstring(minutes / (24 * 60)) + L" d";
 }
+// A panel can be two cards side by side (Customize): its content says how wide
+// the first is (g_splitAt) and the room between them. 0 = one card.
+float g_splitAt = 0, g_splitGap = 0;
+constexpr float kEditorLeftDip = 400, kEditorGapDip = 12, kEditorDip = 700;
 float PaintControls(bool draw, float left, float top, float width) {
     const float s = Geo().scale, x = left + 16 * s, w = width - 32 * s;
     float y = top + 14 * s;
@@ -12921,8 +13812,8 @@ float PaintControls(bool draw, float left, float top, float width) {
                 label(std::to_wstring(g_power.BatteryLifePercent) + L"%",
                       r.left + 31 * s, y, 38 * s, 30 * s, 12, kFg);
         }
-    } else if (editor)
-        round(ResetHit, x + w - 30 * s, 0xE7A7);
+    } else if (editor)  // at the top right of the left card
+        round(ResetHit, left + (kEditorLeftDip - 16 - 30) * s, 0xE7A7);
     else if (notes) {  // Windows' own panel, and clearing every notification
         round(NativeNoticesHit, x + w - 30 * s, 0xE8A7);
         if (!g_model.rows.empty())
@@ -12934,57 +13825,80 @@ float PaintControls(bool draw, float left, float top, float width) {
     }
     y += 42 * s;
     if (editor) {
-        // Click shows or hides, dragging reorders; every change is applied and
-        // saved at once.
+        // Two cards side by side, as tall as each other. On the left the
+        // dock: its widgets (two columns of pills, each with its icon, its name
+        // and a small switch) and the control buttons. On the right the
+        // Command Center: its round buttons, the power button, the battery.
+        // Every change is applied and saved at once.
+        const float leftW = kEditorLeftDip * s, gapW = kEditorGapDip * s;
+        g_splitAt = std::round(leftW);
+        g_splitGap = std::round(gapW);
+        const float wl = leftW - 32 * s;
         PCWSTR widgets[] = {
             Tr(L"Clock", L"Relógio"), Tr(L"Controls", L"Controlos"),
             Tr(L"Music", L"Música"), Tr(L"Calendar", L"Calendário"),
-            Tr(L"Weather", L"Tempo")};
+            Tr(L"Weather", L"Tempo"), Tr(L"Timer", L"Temporizador")};
         PCWSTR controls[] = {Tr(L"Command Center", L"Centro de Controlo"),
                              L"Volume", Tr(L"Battery", L"Bateria"),
                              Tr(L"Notifications", L"Notificações"),
                              Tr(L"Tray icons", L"Ícones ocultos")};
-        label(L"Widgets", x + 2 * s, y, w, 20 * s, 12, kDim, 600);
-        y += 26 * s;
+        auto section = [&](const String& text, float l, float sw, float& at) {
+            label(text, l + 2 * s, at, sw, 18 * s, 11.5f, kDim, 600);
+            at += 24 * s;
+        };
+        // A small switch, the size of the text beside it.
+        auto mini = [&](float right, float mid, bool on) {
+            FillRounded({right - 26 * s, mid - 8 * s, right, mid + 8 * s},
+                        8 * s, on ? accent : kTrack);
+            const float knob = right - (on ? 8 : 18) * s;
+            FillRounded({knob - 6 * s, mid - 6 * s, knob + 6 * s, mid + 6 * s},
+                        6 * s, on ? kOnAccent : kFg);
+        };
+
+        // ---- Left: the dock ----
+        String hint = Tr(L"Drag the widgets on the dock to move them",
+                         L"Arrasta os widgets na dock para os mudar de sítio");
+        if (g_panelHover == ResetHit)
+            hint = Tr(L"Back to the defaults", L"Repor de origem");
+        float yl = y;
+        section(L"Widgets", x, wl, yl);
+        constexpr WCHAR icons[kWidgets] = {0xE121, 0xE9E9, 0xE8D6,
+                                           0xE787, 0xE753, 0xE916};
+        const float gap = 8 * s, cw = (wl - gap) / 2, ch = 42 * s;
         for (int i = 0; i < kWidgets; i++) {
             const int key = g_edit.order[i];
             const bool on = !(g_edit.mask & (1 << key));
-            if (draw) {
-                auto r = D2D1::RectF(x, y, x + w, y + 38 * s);
-                FillRounded(r, 11 * s,
-                            g_dragRow >= 0 && g_insert == i
-                                ? Alpha(accent, .28f)
-                            : g_panelHover == DragBase + i ? kHoverFill
-                                                           : kInput);
-                AddHit(r, DragBase + i);
-                // The grip (two columns of three dots) says the row can be
-                // dragged.
-                const bool held = g_dragRow == i;
-                const auto grip =
-                    held || g_panelHover == DragBase + i ? kDim : kFaint;
-                for (int col = 0; col < 2; ++col)
-                    for (int dot = 0; dot < 3; ++dot) {
-                        const float cx = x + 13 * s + col * 5 * s,
-                                    cy = y + 19 * s + (dot - 1) * 5 * s;
-                        FillRounded({cx - 1.3f * s, cy - 1.3f * s,
-                                     cx + 1.3f * s, cy + 1.3f * s},
-                                    1.3f * s, grip);
-                    }
-                label(widgets[key], x + 30 * s, y, w - 86 * s, 38 * s, 12.5f,
-                      on ? kFg : kDim);
-                toggle(x + w - 12 * s, y + 19 * s, on);
-            }
-            y += 43 * s;
+            const int id = DragBase + i;
+            const bool hover = g_panelHover == id;
+            if (hover)
+                hint = String(widgets[key]) +
+                       (on ? Tr(L" · click to hide", L" · clica para esconder")
+                           : Tr(L" · click to show", L" · clica para mostrar"));
+            if (!draw)
+                continue;
+            const float l = x + (i % 2) * (cw + gap),
+                        t = yl + (i / 2) * (ch + gap);
+            const auto r = D2D1::RectF(l, t, l + cw, t + ch);
+            AddHit(r, id);
+            const bool target = g_dragRow >= 0 && g_insert == i;
+            FillRounded(r, 12 * s,
+                        target  ? Alpha(accent, .28f)
+                        : hover ? kHoverFill
+                                : kInput);
+            if (target)
+                StrokeRounded(r, 12 * s, accent);
+            const float box = 26 * s, bx = l + 8 * s, by = t + (ch - box) / 2;
+            FillRounded({bx, by, bx + box, by + box}, 8 * s,
+                        on ? Alpha(accent, .20f) : Alpha(kFg, .06f));
+            symbol(icons[key], bx + box / 2, by + box / 2, 13,
+                   on ? accent : kFaint);
+            label(widgets[key], bx + box + 9 * s, t, cw - box - 58 * s, ch,
+                  12, on ? kFg : kDim, 600);
+            mini(r.right - 10 * s, t + ch / 2, on);
         }
-        y += 5 * s;
-        label(Tr(L"Control buttons", L"Botões dos controlos"), x + 2 * s, y, w,
-              20 * s, 12, kDim, 600);
-        y += 26 * s;
-        const float cell = (w - 32 * s) / 5;
-        String hint = Tr(L"Click to show or hide · drag to reorder",
-                         L"Clica para mostrar · arrasta para ordenar");
-        if (g_panelHover == ResetHit)
-            hint = Tr(L"Back to the defaults", L"Repor de origem");
+        yl += ((kWidgets + 1) / 2) * (ch + gap) + 8 * s;
+        section(Tr(L"Control buttons", L"Botões dos controlos"), x, wl, yl);
+        const float cell = (wl - 4 * 8 * s) / 5;
         for (int i = 0; i < 5; i++) {
             const int key = g_edit.buttons[i];
             const bool on = i < g_edit.count;
@@ -12994,27 +13908,41 @@ float PaintControls(bool draw, float left, float top, float width) {
             if (!draw)
                 continue;
             const float l = x + i * (cell + 8 * s);
-            auto r = D2D1::RectF(l, y, l + cell, y + 44 * s);
+            auto r = D2D1::RectF(l, yl, l + cell, yl + 40 * s);
             AddHit(r, id);
             if (g_dragRow >= 0 && g_insert == kWidgets + i)
-                FillRounded(r, 12 * s, Alpha(accent, .45f));
+                FillRounded(r, 12 * s, Alpha(accent, .40f));
             else if (on)
                 FillRounded(r, 12 * s,
-                            Alpha(accent, g_panelHover == id ? .34f : .24f));
+                            Alpha(accent, g_panelHover == id ? .28f : .16f));
             else {
-                if (g_panelHover == id)
-                    FillRounded(r, 12 * s, kInput);
+                FillRounded(r, 12 * s,
+                            g_panelHover == id ? kHoverFill : kInput);
                 StrokeRounded(r, 12 * s, kTrack);
             }
-            ControlGlyph(key, {l + cell / 2, y + 22 * s}, 18 * s,
+            ControlGlyph(key, {l + cell / 2, yl + 20 * s}, 15 * s,
                          on ? kFg : kFaint);
         }
-        y += 56 * s;
-        // The Command Center: a click shows or hides a round button; then where
-        // the power button goes.
-        label(Tr(L"Command Center", L"Centro de Controlo"), x + 2 * s, y, w,
-              20 * s, 12, kDim, 600);
-        y += 26 * s;
+        yl += 52 * s;
+        if (!g_model.info.empty())
+            hint = g_model.info;
+        if (draw) {
+            Text text;
+            MakeText(text, hint, 11 * s, 500, wl);
+            PaintText(text, x + (wl - text.width) / 2,
+                      InLine(yl, 20 * s, text), kDim);
+        }
+        yl += 20 * s;
+
+        // ---- Right: the Command Center ----
+        const float x2 = left + leftW + gapW + 16 * s,
+                    w2 = width - leftW - gapW - 32 * s;
+        float yr = top + 14 * s;
+        String hint2 = Tr(L"Click a button to show or hide it",
+                          L"Clica num botão para o mostrar ou esconder");
+        label(Tr(L"Command Center", L"Centro de Controlo"), x2 + 2 * s, yr, w2,
+              30 * s, 15, kFg, 600);
+        yr += 42 * s;
         constexpr WCHAR glyphs[kCenterItems] = {0xE701, 0xE702, 0xE708,
                                                 0xE7F4, 0xE8C6, 0xE713,
                                                 0xE9D9, 0xE8B7, 0xE839};
@@ -13029,89 +13957,88 @@ float PaintControls(bool draw, float left, float top, float width) {
             Tr(L"File Explorer", L"Explorador de Ficheiros"),
             Tr(L"Ethernet cable (only on PCs with one)",
                L"Cabo de rede (só em PCs com cabo)")};
-        const float chip = (w - 24 * s) / 4;
+        constexpr int kPerRow = 5;
+        const float col = w2 / kPerRow;
         for (int i = 0; i < kCenterItems; i++) {
             const int id = CenterBase + i;
             const bool on = (g_center.mask & (1 << i)) != 0;
             if (g_panelHover == id)
-                hint = names[i];
+                hint2 = names[i];
             if (!draw)
                 continue;
-            const float l = x + (i % 4) * (chip + 8 * s),
-                        t = y + (i / 4) * 50 * s;
-            auto r = D2D1::RectF(l, t, l + chip, t + 44 * s);
+            const float cx = x2 + col * (i % kPerRow + .5f),
+                        cy = yr + (i / kPerRow) * 46 * s + 19 * s;
+            const auto r =
+                D2D1::RectF(cx - 19 * s, cy - 19 * s, cx + 19 * s, cy + 19 * s);
             AddHit(r, id);
+            const bool hover = g_panelHover == id;
             if (on)
-                FillRounded(r, 12 * s,
-                            Alpha(accent, g_panelHover == id ? .34f : .24f));
+                FillRounded(r, 19 * s, Alpha(accent, hover ? .85f : 1.f));
             else {
-                if (g_panelHover == id)
-                    FillRounded(r, 12 * s, kInput);
-                StrokeRounded(r, 12 * s, kTrack);
+                FillRounded(r, 19 * s, hover ? kHoverFill : kInput);
+                StrokeRounded(r, 19 * s, kTrack);
             }
-            symbol(glyphs[i], l + chip / 2, t + 22 * s, 16, on ? kFg : kFaint);
+            symbol(glyphs[i], cx, cy, 14, on ? kOnAccent : kFaint);
         }
-        y += ((kCenterItems + 3) / 4) * 50 * s + 6 * s;
-        label(Tr(L"Power button", L"Botão de energia"), x + 2 * s, y, w, 20 * s,
-              12, kDim, 600);
-        y += 26 * s;
+        yr += ((kCenterItems + kPerRow - 1) / kPerRow) * 46 * s + 8 * s;
         // A choice of a few: the chosen one in the accent.
-        auto segments = [&](int base, std::initializer_list<PCWSTR> names,
+        auto segments = [&](int base, std::initializer_list<PCWSTR> options,
                             int chosen) {
-            const float seg = w / names.size();
+            const float seg = w2 / options.size();
             if (draw)
-                FillRounded({x, y, x + w, y + 32 * s}, 16 * s, kInput);
+                FillRounded({x2, yr, x2 + w2, yr + 30 * s}, 15 * s, kInput);
             int m = 0;
-            for (PCWSTR name : names) {
+            for (PCWSTR name : options) {
                 const int id = base + m;
-                const float l = x + m * seg;
+                const float l = x2 + m * seg;
                 if (draw) {
-                    auto r = D2D1::RectF(l + 3 * s, y + 3 * s, l + seg - 3 * s,
-                                         y + 29 * s);
+                    auto r = D2D1::RectF(l + 3 * s, yr + 3 * s,
+                                         l + seg - 3 * s, yr + 27 * s);
                     AddHit(r, id);
                     if (chosen == m)
-                        FillRounded(r, 13 * s, accent);
+                        FillRounded(r, 12 * s, accent);
                     else if (g_panelHover == id)
-                        FillRounded(r, 13 * s, kHoverFill);
+                        FillRounded(r, 12 * s, kHoverFill);
                     Text text;
-                    MakeText(text, name, 11 * s, 600, seg - 10 * s);
+                    MakeText(text, name, 11 * s, 600, seg - 8 * s);
                     PaintText(text, l + (seg - text.width) / 2,
-                              InLine(y, 32 * s, text),
+                              InLine(yr, 30 * s, text),
                               chosen == m ? kOnAccent : kFg);
                 }
                 ++m;
             }
-            y += 42 * s;
+            yr += 40 * s;
         };
+        section(Tr(L"Power button", L"Botão de energia"), x2, w2, yr);
         segments(PowerModeBase,
-                 {Tr(L"Small, at the top", L"Pequeno, no topo"),
-                  Tr(L"Large", L"Grande"), Tr(L"Hidden", L"Escondido")},
+                 {Tr(L"At the top", L"No topo"), Tr(L"Large", L"Grande"),
+                  Tr(L"Hidden", L"Escondido")},
                  g_center.power);
-        label(Tr(L"Battery", L"Bateria"), x + 2 * s, y, w, 20 * s, 12, kDim,
-              600);
-        y += 26 * s;
+        section(Tr(L"Battery", L"Bateria"), x2, w2, yr);
         segments(BatteryLookBase,
                  {Tr(L"Icon", L"Ícone"), Tr(L"Percentage", L"Percentagem")},
                  g_batteryLook);
-        if (!g_model.info.empty())
-            hint = g_model.info;
+        // The hint and the way to the rest of the settings, at the bottom of
+        // both cards alike.
+        const float bottom = std::max(yl, yr + 22 * s);
         if (draw) {
             Text text;
-            MakeText(text, hint, 11.5f * s, 500, w);
-            PaintText(text, x + (w - text.width) / 2, InLine(y, 20 * s, text),
-                      kDim);
+            MakeText(text, hint2, 11 * s, 500, w2);
+            PaintText(text, x2 + (w2 - text.width) / 2,
+                      InLine(bottom - 20 * s, 20 * s, text), kDim);
         }
-        y += 30 * s;
-        // The rest of the settings live in Windhawk: a plain text link,
-        // underlined on hover.
+        y = bottom;
         if (draw) {
+            // The rest of the settings live in Windhawk: a text link at the
+            // top right, underlined on hover.
             const bool hover = g_panelHover == WindhawkHit;
             Text link;
-            MakeText(link, Tr(L"Open Windhawk", L"Abrir Windhawk"), 12 * s, 600,
-                     w);
-            const float l = x + (w - link.width) / 2,
-                        t = InLine(y, 22 * s, link);
-            AddHit({l - 8 * s, y, l + link.width + 8 * s, y + 24 * s},
+            MakeText(link, Tr(L"Open Windhawk", L"Abrir Windhawk"), 11.5f * s,
+                     600, w2);
+            const float l = x2 + w2 - link.width - 2 * s,
+                        t = InLine(top + 14 * s, 30 * s, link);
+            AddHit({l - 6 * s, top + 14 * s, l + link.width + 6 * s,
+                    top + 44 * s},
                    WindhawkHit);
             PaintText(link, l, t, hover ? kFg : kDim);
             if (hover)
@@ -13119,7 +14046,7 @@ float PaintControls(bool draw, float left, float top, float width) {
                              t + link.height + 2 * s},
                             .5f * s, kFg);
         }
-        return y + 34 * s - top;
+        return y + 18 * s - top;
     }
     if ((g_pending && !home && g_model.rows.empty()) || !g_model.info.empty()) {
         label(g_pending ? Tr(L"Updating…", L"A atualizar…") : g_model.info, x,
@@ -13484,12 +14411,15 @@ void DragLevel(int x) {
 
 float PaintPanelContent(bool draw, float left, float top, float width) {
     g_panelHits.clear();
+    g_splitAt = 0;
     if (g_panel == PanelKind::Controls)
         return PaintControls(draw, left, top, width);
-    if (g_panel == PanelKind::Calendar)
-        return cal::PaintPanel(draw, left, top, width);
+    if (g_panel == PanelKind::Calendar)  // the clock's popup, from its tile
+        return PaintClockPanel(draw, left, top, width);
     if (g_panel == PanelKind::Weather)
         return wx::PaintPanel(draw, left, top, width);
+    if (g_panel == PanelKind::Timer)
+        return tmr::PaintPanel(draw, left, top, width);
     return g_panel == PanelKind::Clock
                ? PaintClockPanel(draw, left, top, width)
                : PaintMusicPanel(draw, left, top, width);
@@ -13508,8 +14438,11 @@ struct PanelFrame {
 PanelFrame MeasurePanel() {
     const float s = Geo().scale;
     PanelFrame f;
-    int width = g_panel == PanelKind::Clock || g_panel == PanelKind::Calendar ||
-                        g_panel == PanelKind::Weather
+    const bool datePopup =
+        g_panel == PanelKind::Clock || g_panel == PanelKind::Calendar;
+    int width = datePopup && g_settings.twoMonths ? 560
+                : datePopup || g_panel == PanelKind::Weather ||
+                        g_panel == PanelKind::Timer
                     ? 300
                 : g_panel == PanelKind::Music
                     ? 280
@@ -13517,6 +14450,7 @@ PanelFrame MeasurePanel() {
     if (g_panel == PanelKind::Controls)
         width = g_page == Page::Tray        ? 242
                 : g_page == Page::Notices   ? 360
+                : g_page == Page::Editor    ? kEditorDip
                 : g_control == VolumeButton ? 330
                                             : 320;
     if (g_banner)
@@ -13538,6 +14472,7 @@ PanelFrame MeasurePanel() {
 // Draws the open panel into its DIB. The card's corners follow the dock's
 // radius setting.
 D2D1_RECT_F g_panelCard{};  // the card inside the panel window (for the glass)
+std::vector<RECT> g_panelParts;  // its two cards, when it is two (the glass)
 float g_panelRadius = 0;
 GlassShape g_panelGlass;
 bool PaintPanelSurface(const PanelFrame& f) {
@@ -13548,6 +14483,18 @@ bool PaintPanelSurface(const PanelFrame& f) {
         g_banner
             ? 16 * s
             : std::fmin(16.0f * (g_settings.radius / 18.0f) * s, f.cardW / 2);
+    // One card, or two side by side (g_splitAt: the first one's width), as
+    // tall as each other.
+    std::vector<D2D1_RECT_F> cards{card};
+    if (g_splitAt > 0 && g_splitAt + g_splitGap < f.cardW)
+        cards = {D2D1::RectF(f.side, f.above, f.side + g_splitAt,
+                             f.above + f.cardH),
+                 D2D1::RectF(f.side + g_splitAt + g_splitGap, f.above,
+                             f.side + f.cardW, f.above + f.cardH)};
+    g_panelParts.clear();
+    if (cards.size() > 1)
+        for (const auto& c : cards)
+            g_panelParts.push_back(GlassRect(c));
     for (int attempt = 0; attempt < 2; ++attempt) {
         g_panelCard = card;
         g_panelRadius = radius;
@@ -13568,23 +14515,28 @@ bool PaintPanelSurface(const PanelFrame& f) {
         // A soft shadow round the card, except on Glass dark: there, as on the
         // dock's tiles, nothing darkens the desktop round it.
         if (!g_theme.glass || g_theme.shadowStrength > 0) {
-            OutsideOnly outside(card, radius, false);
-            constexpr int kLayers = 8;
-            for (int i = 0; i < kLayers; ++i) {
-                const float grow = (i + 1) * 2.4f * s;
-                FillRounded(
-                    D2D1::RectF(
-                        card.left - grow * 0.6f, card.top + 6 * s - grow * 0.3f,
-                        card.right + grow * 0.6f, card.bottom + 6 * s + grow),
-                    radius + grow,
-                    Rgba(0, 0, 0,
-                         0.11f * (1.0f - static_cast<float>(i) / kLayers)));
+            for (const auto& c : cards) {
+                OutsideOnly outside(c, radius, false);
+                constexpr int kLayers = 8;
+                for (int i = 0; i < kLayers; ++i) {
+                    const float grow = (i + 1) * 2.4f * s;
+                    FillRounded(
+                        D2D1::RectF(c.left - grow * 0.6f,
+                                    c.top + 6 * s - grow * 0.3f,
+                                    c.right + grow * 0.6f,
+                                    c.bottom + 6 * s + grow),
+                        radius + grow,
+                        Rgba(0, 0, 0,
+                             0.11f * (1.0f - static_cast<float>(i) / kLayers)));
+                }
             }
         }
         D2D1_COLOR_F album{};
         bool tint = g_panel == PanelKind::Music && AlbumColour(&album, true);
-        FillRounded(card, radius, tint ? Mix(album, kCard, .18f) : kCard);
-        StrokeRounded(card, radius, tint ? Alpha(album, .38f) : kCardLine);
+        for (const auto& c : cards) {
+            FillRounded(c, radius, tint ? Mix(album, kCard, .18f) : kCard);
+            StrokeRounded(c, radius, tint ? Alpha(album, .38f) : kCardLine);
+        }
         PaintPanelContent(true, f.side, f.above, f.cardW);
         hr = g_rt->EndDraw();
         if (hr == D2DERR_RECREATE_TARGET) {
@@ -13651,7 +14603,8 @@ void PresentPanel() {
                              g_panelSurface.dc, &src, 0, &blend, ULW_ALPHA))
         Wh_Log(L"Panel: UpdateLayeredWindow failed (%lu)", GetLastError());
     SetGlass(g_panelWnd, g_panelGlass, g_theme.glass, GlassRect(g_panelCard),
-             int(std::lround(g_panelRadius)), &pos, g_fade.opacity);
+             int(std::lround(g_panelRadius)), &pos, g_fade.opacity, INT_MAX,
+             g_panelParts);
 }
 float Ease(float t, bool out, float initial) {
     t = std::clamp(t, 0.f, 1.f);
@@ -13787,7 +14740,7 @@ void ShowFeedback(Feedback kind, int value, const String& device) {
     bool mute = kind == Feedback::Volume && g_muted;
     if (bt) {
         MakeText(title, Tr(L"Connected", L"Ligado"), 13 * s, 600, 100 * s);
-        MakeText(detail, device, 13 * s, 500, 200 * s);
+        MakeText(detail, device, 13 * s, 500, 340 * s);  // every device
     } else
         MakeText(detail,
                  mute ? Tr(L"Muted", L"Mudo") : std::to_wstring(value) + L"%",
@@ -13874,14 +14827,27 @@ void ShowFeedback(Feedback kind, int value, const String& device) {
 bool g_btBusy = false, g_btReady = false, g_btAgain = false;
 unsigned g_btEpoch = 0;
 std::vector<String> g_connected;
-std::deque<String> g_connections;
+std::vector<String> g_connections;  // connected since the last banner
+// One banner for every device connected now: the ones just connected first,
+// then the ones that already were ("AirPods, Keyboard, Mouse").
 void NextConnection() {
     if (g_connections.empty() ||
         (g_feedback.wnd && IsWindowVisible(g_feedback.wnd)))
         return;
-    auto name = std::move(g_connections.front());
-    g_connections.pop_front();
-    ShowFeedback(Feedback::Bluetooth, 0, name);
+    String all;
+    auto add = [&](const String& name) {
+        if (!all.empty())
+            all += L", ";
+        all += name;
+    };
+    for (const auto& name : g_connections)
+        add(name);
+    for (const auto& name : g_connected)
+        if (std::find(g_connections.begin(), g_connections.end(), name) ==
+            g_connections.end())
+            add(name);
+    g_connections.clear();
+    ShowFeedback(Feedback::Bluetooth, 0, all);
 }
 void CheckConnections() {
     if (g_settings.hidden[kTileControls] || !g_settings.showBanners)
@@ -13916,7 +14882,9 @@ void CheckConnections() {
             if (g_btReady && !g_fullscreen)
                 for (auto& name : names) {
                     if (std::find(g_connected.begin(), g_connected.end(),
-                                  name) == g_connected.end())
+                                  name) == g_connected.end() &&
+                        std::find(g_connections.begin(), g_connections.end(),
+                                  name) == g_connections.end())
                         g_connections.push_back(name);
                 }
             std::erase_if(g_connections, [&](auto& n) {
@@ -14028,6 +14996,7 @@ void RedrawPanel() {
     auto tile = Geo().tiles[g_panel == PanelKind::Clock      ? kTileClock
                             : g_panel == PanelKind::Calendar ? kTileCalendar
                             : g_panel == PanelKind::Weather  ? kTileWeather
+                            : g_panel == PanelKind::Timer    ? kTileTimer
                                                              : kTileMusic];
     if (g_panel == PanelKind::Controls && g_page == Page::Editor)
         tile = Geo().bar;
@@ -14069,10 +15038,14 @@ void RedrawPanel() {
 // is open.
 
 bool WantsSeconds() {
-    if (g_panel == PanelKind::Clock) {
+    if (g_panel == PanelKind::Clock || g_panel == PanelKind::Calendar) {
         return true;
     }
     const bool shown = DockShown();
+    // The timer counts down on screen only while it is seen.
+    if (tmr::Ticking() &&
+        ((shown && !g_settings.hidden[kTileTimer]) || g_panel == PanelKind::Timer))
+        return true;
     if (shown && !g_settings.hidden[kTileClock] && g_settings.secondsRing) {
         return true;
     }
@@ -14086,7 +15059,8 @@ void ScheduleTick() {
     if (!wnd) {
         return;
     }
-    if (g_panel != PanelKind::Clock && g_panel != PanelKind::Music &&
+    if (g_panel != PanelKind::Clock && g_panel != PanelKind::Calendar &&
+        g_panel != PanelKind::Music && g_panel != PanelKind::Timer &&
         (!DockShown() ||
          (g_settings.hidden[kTileClock] && g_settings.hidden[kTileCalendar] &&
           g_settings.hidden[kTileWeather] && !WantsSeconds()))) {
@@ -14111,7 +15085,8 @@ void OnTick() {
                         before.wDay != g_now.wDay;
     if (DockShown()) {
         RedrawTiles(g_settings.secondsRing || minute,
-                    ProgressMoving() && g_settings.format != Settings::Compact);
+                    ProgressMoving() && g_settings.format != Settings::Compact,
+                    false, false, tmr::Ticking());
     }
     if (minute)
         cal::OnMinute(before.wDay != g_now.wDay);
@@ -14119,8 +15094,9 @@ void OnTick() {
         wx::OnMinute();
     if (minute && g_panel == PanelKind::Calendar)
         RedrawPanel();
-    if (g_panel == PanelKind::Clock ||
-        (g_panel == PanelKind::Music && (ProgressMoving() || minute))) {
+    if (g_panel == PanelKind::Clock || g_panel == PanelKind::Calendar ||
+        (g_panel == PanelKind::Music && (ProgressMoving() || minute)) ||
+        (g_panel == PanelKind::Timer && tmr::Ticking())) {
         RedrawPanel();
     }
     ScheduleTick();
@@ -14168,12 +15144,19 @@ void ClosePanel() {
 }
 
 void OnPanelAction(int id) {
-    if (g_panel == PanelKind::Calendar) {
+    // The clock and the calendar share their popup: the calendar's own
+    // buttons there, the months' below with the clock's.
+    if ((g_panel == PanelKind::Calendar || g_panel == PanelKind::Clock) &&
+        id >= 900 && id < 950) {
         cal::OnAction(id);
         return;
     }
     if (g_panel == PanelKind::Weather) {
         wx::OnAction(id);
+        return;
+    }
+    if (g_panel == PanelKind::Timer) {
+        tmr::OnAction(id);
         return;
     }
     if (g_panel == PanelKind::Controls) {
@@ -15236,6 +16219,12 @@ void OnTileClick(int tile, int part) {
         TogglePanel(PanelKind::Weather);
         return;
     }
+    if (tile == kTileTimer) {
+        if (tmr::Dismiss())
+            return;  // the click stops the alarm
+        TogglePanel(PanelKind::Timer);
+        return;
+    }
     if (tile == kTileCalendar) {
         if (g_panel != PanelKind::Calendar)
             cal::OnOpen();
@@ -15243,6 +16232,8 @@ void OnTileClick(int tile, int part) {
         return;
     }
     if (tile == kTileClock) {
+        if (g_panel != PanelKind::Clock)
+            cal::OnOpen();  // its popup shows the events too
         TogglePanel(PanelKind::Clock);
     } else if (tile == kTileMusic) {
         if (part == kPartPrev || part == kPartPlay || part == kPartNext) {
@@ -15385,6 +16376,8 @@ void OnHideTimer() {
     }
     if (KeepShown())
         return;  // the auto-hide mode: nothing on this screen to make room for
+    if (tmr::Ringing())
+        return;  // up until the timer's alarm is clicked away (tmr::Stop)
     ULONGLONG now = GetTickCount64();
     if (now < g_heldUntil) {
         // Shown by the shortcut: come back when the hold ends.
@@ -16919,6 +17912,10 @@ LRESULT CALLBACK DockWndProc(HWND hwnd,
             }
             const int x = GET_X_LPARAM(lParam);
             const int y = GET_Y_LPARAM(lParam);
+            if (g_dockDrag >= 0) {
+                DragDockTile(x);
+                return 0;
+            }
             int slot = AppAt(x, y);
             if (slot != g_hoverApp ||
                 (slot >= 0 && picker::slot < 0 && picker::pending < 0))
@@ -16932,6 +17929,18 @@ LRESULT CALLBACK DockWndProc(HWND hwnd,
             const int x = GET_X_LPARAM(lParam);
             const int y = GET_Y_LPARAM(lParam);
             picker::Hide();
+            // Customize open: a widget is picked up to be moved, not clicked.
+            if (msg == WM_LBUTTONDOWN && Editing()) {
+                const int tile = TileAt(x, y);
+                if (tile >= 0) {
+                    g_dockDrag = tile;
+                    g_dragX = float(x);
+                    g_dragGrab = x - Geo().tiles[tile].left;
+                    SetCapture(hwnd);
+                    Redraw();
+                    return 0;
+                }
+            }
             g_pressApp = AppAt(x, y);
             g_pressTile = msg == WM_LBUTTONDOWN ? TileAt(x, y) : -1;
             g_pressPart =
@@ -16943,6 +17952,11 @@ LRESULT CALLBACK DockWndProc(HWND hwnd,
         case WM_RBUTTONUP: {
             const int x = GET_X_LPARAM(lParam);
             const int y = GET_Y_LPARAM(lParam);
+            if (msg == WM_LBUTTONUP && g_dockDrag >= 0) {
+                ReleaseCapture();  // WM_CAPTURECHANGED keeps the new order
+                DropDockTile();
+                return 0;
+            }
             const int app = AppAt(x, y);
             const int pressed = g_pressApp;
             g_pressApp = -1;
@@ -16976,6 +17990,9 @@ LRESULT CALLBACK DockWndProc(HWND hwnd,
             if (g_settings.autoHide) {
                 SetTimer(g_wnd.load(), kTimerHide, kHideDelayMs, nullptr);
             }
+            return 0;
+        case WM_CAPTURECHANGED:
+            DropDockTile();  // the drag ended some other way: keep what it did
             return 0;
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
@@ -17012,6 +18029,15 @@ LRESULT CALLBACK DockWndProc(HWND hwnd,
                     return 0;
                 case kTimerHide:
                     OnHideTimer();
+                    return 0;
+                case tmr::kTimerEnd:
+                    tmr::OnEnd();
+                    return 0;
+                case tmr::kTimerBlink:
+                    tmr::OnBlink();
+                    return 0;
+                case kTimerJiggle:
+                    OnJiggle();
                     return 0;
                 case kTimerKeep:
                     CheckKeepShown();
