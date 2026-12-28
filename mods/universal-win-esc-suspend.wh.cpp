@@ -6,15 +6,15 @@
 // @author          r4ndomico
 // @github          https://github.com/r4ndomico
 // @donateUrl       https://ko-fi.com/r4ndomico
-// @include         explorer.exe
-// @compilerOptions -luser32 -ladvapi32
+// @include         windhawk.exe
+// @compilerOptions -ladvapi32 -lpowrprof
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Win + Esc: Suspend Windows
 
-Suspends the computer (sleep) when the Windows key and `Escape` are pressed together. The mod runs in `explorer.exe`.
+Puts the computer to sleep when the Windows key and `Escape` are pressed together. It replaces a one-line AutoHotkey script: no settings, no other program running.
 
 ### Controls
 
@@ -24,11 +24,10 @@ Suspends the computer (sleep) when the Windows key and `Escape` are pressed toge
 
 ### Notes
 
-* The mod registers a system hotkey with `RegisterHotKey(MOD_WIN | MOD_NOREPEAT, VK_ESCAPE)` on the worker thread. Windows consumes the combination, so the Start menu does not open and the foreground application does not receive the `Escape` key.
-* `MOD_NOREPEAT` gives one action for each press, also when the keys are held.
-* The worker thread enables `SE_SHUTDOWN_NAME` in its own token and calls `SetSuspendState(FALSE, FALSE, FALSE)` from `powrprof.dll`. The function is loaded at run time.
-* If `RegisterHotKey` fails (for example, `ERROR_HOTKEY_ALREADY_REGISTERED`, error 1409, when another application owns the combination), the mod writes the error to the Windhawk mod log and stops.
-* The suspend call blocks the worker thread while the system is suspended. On resume, the worker thread continues.
+* One press gives one sleep, also when the keys are held. Presses made while the computer goes to sleep are dropped, so the computer does not sleep again right after it wakes.
+* Windows uses `Win` + `Esc` to close Magnifier. While this mod is on, `Win` + `Esc` puts the computer to sleep, also when Magnifier is open. Close Magnifier from its window instead.
+* If another program already owns `Win` + `Esc`, the mod writes the error to the Windhawk mod log and stays inactive. Turn the mod off and on again after that program releases the combination.
+* The mod runs in its own Windhawk process, not in `explorer.exe`.
 
 ---
 
@@ -38,22 +37,10 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 */
 // ==/WindhawkModReadme==
 
-// ==WindhawkModSettings==
-/*
-- log_debug: false
-  $name: "Log Debug Messages"
-  $description: "Write the hotkey registration and the suspend request to the Windhawk mod log"
-*/
-// ==/WindhawkModSettings==
+#include <powrprof.h>
+#include <stdio.h>
 
-#include <windows.h>
 #include <atomic>
-
-struct Settings {
-    bool logDebug = false;
-};
-
-static Settings g_settings;
 
 static const int kHotkeyId = 1;
 
@@ -61,55 +48,25 @@ static HANDLE g_hWorkerThread = NULL;
 static DWORD g_workerThreadId = 0;
 static HANDLE g_initEvent = NULL;
 static std::atomic<bool> g_initOk{false};
-static bool g_hotkeyRegistered = false;
-
-static void LoadSettings() {
-    g_settings.logDebug = Wh_GetIntSetting(L"log_debug") != 0;
-    Wh_Log(L"Settings loaded: debug=%d", (int)g_settings.logDebug);
-}
 
 // ---------------------------------------------------------------------------
-// Suspend (powrprof.dll)
+// Suspend
 // ---------------------------------------------------------------------------
-typedef BOOLEAN (WINAPI *pfnSetSuspendState)(BOOLEAN bHibernate, BOOLEAN bForce,
-                                             BOOLEAN bWakeupEventsDisabled);
-
-static HMODULE g_hPowrProf = NULL;
-static pfnSetSuspendState g_setSuspendState = NULL;
-
-static bool LoadPowrProf() {
-    if (g_setSuspendState) return true;
-
-    g_hPowrProf = LoadLibraryW(L"powrprof.dll");
-    if (!g_hPowrProf) {
-        Wh_Log(L"Suspend: powrprof.dll load failed (error=%lu)", GetLastError());
-        return false;
-    }
-
-    g_setSuspendState = (pfnSetSuspendState)GetProcAddress(g_hPowrProf, "SetSuspendState");
-    if (!g_setSuspendState) {
-        Wh_Log(L"Suspend: SetSuspendState not found in powrprof.dll");
-        FreeLibrary(g_hPowrProf);
-        g_hPowrProf = NULL;
-        return false;
-    }
-    return true;
-}
-
-// SetSuspendState needs the SE_SHUTDOWN_NAME privilege in the token of the
-// calling thread. An interactive user has the privilege, but it is disabled.
+// SetSuspendState needs the SE_SHUTDOWN_NAME privilege. An interactive user
+// has it, but it is disabled. The mod enables it in the token of its own
+// process (the Windhawk tool process).
 static bool EnableShutdownPrivilege() {
     HANDLE hToken = NULL;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
                           &hToken)) {
-        Wh_Log(L"Suspend: OpenProcessToken failed (error=%lu)", GetLastError());
+        Wh_Log(L"OpenProcessToken failed (error=%lu)", GetLastError());
         return false;
     }
 
     bool ok = false;
     LUID luid = {};
     if (!LookupPrivilegeValueW(NULL, SE_SHUTDOWN_NAME, &luid)) {
-        Wh_Log(L"Suspend: LookupPrivilegeValue failed (error=%lu)", GetLastError());
+        Wh_Log(L"LookupPrivilegeValue failed (error=%lu)", GetLastError());
     } else {
         TOKEN_PRIVILEGES tp = {};
         tp.PrivilegeCount = 1;
@@ -118,9 +75,9 @@ static bool EnableShutdownPrivilege() {
 
         SetLastError(ERROR_SUCCESS);
         if (!AdjustTokenPrivileges(hToken, FALSE, &tp, sizeof(tp), NULL, NULL)) {
-            Wh_Log(L"Suspend: AdjustTokenPrivileges failed (error=%lu)", GetLastError());
+            Wh_Log(L"AdjustTokenPrivileges failed (error=%lu)", GetLastError());
         } else if (GetLastError() != ERROR_SUCCESS) {
-            Wh_Log(L"Suspend: the SE_SHUTDOWN_NAME privilege is not available (error=%lu)",
+            Wh_Log(L"The SE_SHUTDOWN_NAME privilege is not available (error=%lu)",
                    GetLastError());
         } else {
             ok = true;
@@ -131,26 +88,29 @@ static bool EnableShutdownPrivilege() {
     return ok;
 }
 
-// Runs on the worker thread. The call blocks while the system is suspended.
+// Runs on the worker thread. SetSuspendState blocks until the system resumes.
 static void SuspendNow() {
-    Wh_Log(L"Win + Esc: suspend requested");
-    if (!LoadPowrProf()) return;
+    Wh_Log(L"Suspend requested");
     if (!EnableShutdownPrivilege()) return;
 
-    if (!g_setSuspendState(FALSE, FALSE, FALSE)) {
-        Wh_Log(L"Win + Esc: SetSuspendState failed (error=%lu)", GetLastError());
-    } else if (g_settings.logDebug) {
-        Wh_Log(L"Win + Esc: resumed after suspend");
+    if (!SetSuspendState(FALSE, FALSE, FALSE)) {
+        Wh_Log(L"SetSuspendState failed (error=%lu)", GetLastError());
+    } else {
+        Wh_Log(L"Resumed after suspend");
+    }
+
+    // A press made while the system went to sleep waits in the queue. Without
+    // this, it would suspend the system again right after the resume.
+    MSG msg;
+    while (PeekMessageW(&msg, NULL, WM_HOTKEY, WM_HOTKEY, PM_REMOVE)) {
     }
 }
 
-
 // ---------------------------------------------------------------------------
-// Worker Thread
+// Worker thread
 // ---------------------------------------------------------------------------
 static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
     (void)lpParam;
-    Wh_Log(L"Worker thread starting message pump");
 
     // A thread has no message queue before the first call that creates it.
     // RegisterHotKey posts WM_HOTKEY to that queue.
@@ -158,12 +118,11 @@ static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
     PeekMessageW(&msg, NULL, WM_USER, WM_USER, PM_NOREMOVE);
 
     if (!RegisterHotKey(NULL, kHotkeyId, MOD_WIN | MOD_NOREPEAT, VK_ESCAPE)) {
-        Wh_Log(L"Worker thread: RegisterHotKey(Win + Esc) failed (error=%lu)", GetLastError());
+        Wh_Log(L"RegisterHotKey(Win + Esc) failed (error=%lu)", GetLastError());
         SetEvent(g_initEvent);
         return 1;
     }
-    g_hotkeyRegistered = true;
-    Wh_Log(L"Worker thread: hotkey Win + Esc registered");
+    Wh_Log(L"Hotkey Win + Esc registered");
 
     g_initOk.store(true);
     SetEvent(g_initEvent);
@@ -177,80 +136,233 @@ static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
         DispatchMessageW(&msg);
     }
 
-    Wh_Log(L"Worker thread received WM_QUIT, cleaning up");
-
-    if (g_hotkeyRegistered) {
-        UnregisterHotKey(NULL, kHotkeyId);
-        g_hotkeyRegistered = false;
-    }
-    if (g_hPowrProf) {
-        FreeLibrary(g_hPowrProf);
-        g_hPowrProf = NULL;
-        g_setSuspendState = NULL;
-    }
-
+    UnregisterHotKey(NULL, kHotkeyId);
     return 0;
 }
 
 // ---------------------------------------------------------------------------
-// Windhawk Lifecycle Hooks
+// Tool mod callbacks (the mod runs in its own windhawk.exe process)
 // ---------------------------------------------------------------------------
-// Another explorer.exe process (a folder window process, the /factory COM
-// server, an "explorer.exe shell:..." launcher) can load the mod while the
-// shell runs elsewhere. The mod runs only in the process that owns the shell.
-static bool AnotherProcessOwnsTheShell() {
-    HWND shell = GetShellWindow();
-    DWORD pid = 0;
-    if (shell) GetWindowThreadProcessId(shell, &pid);
-    return pid != 0 && pid != GetCurrentProcessId();
-}
-
-BOOL Wh_ModInit() {
-    if (AnotherProcessOwnsTheShell()) {
-        Wh_Log(L"Win + Esc: Suspend Windows: not the shell process (pid %u), the mod does not load", GetCurrentProcessId());
+BOOL WhTool_ModInit() {
+    g_initEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!g_initEvent) {
+        Wh_Log(L"CreateEvent failed (error=%lu)", GetLastError());
         return FALSE;
     }
-    Wh_Log(L"Win + Esc: Suspend Windows: Wh_ModInit");
-    LoadSettings();
-
-    g_initEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
 
     g_hWorkerThread = CreateThread(NULL, 0, WorkerThreadProc, NULL, 0, &g_workerThreadId);
     if (!g_hWorkerThread) {
-        Wh_Log(L"Failed to create worker thread (error=%lu)", GetLastError());
+        Wh_Log(L"CreateThread failed (error=%lu)", GetLastError());
         CloseHandle(g_initEvent);
         g_initEvent = NULL;
         return FALSE;
     }
 
-    WaitForSingleObject(g_initEvent, 3000);
+    // Every path of the worker signals the event before anything that can block.
+    WaitForSingleObject(g_initEvent, INFINITE);
     CloseHandle(g_initEvent);
     g_initEvent = NULL;
 
     if (!g_initOk.load()) {
-        Wh_Log(L"Worker thread failed to complete initialization");
+        // The worker returns right after it signals; wait until it is gone.
+        WaitForSingleObject(g_hWorkerThread, INFINITE);
+        CloseHandle(g_hWorkerThread);
+        g_hWorkerThread = NULL;
+        g_workerThreadId = 0;
         return FALSE;
     }
 
-    Wh_Log(L"Win + Esc: Suspend Windows initialized successfully");
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    Wh_Log(L"Win + Esc: Suspend Windows: Wh_ModUninit");
+void WhTool_ModSettingsChanged() {}
 
-    if (g_hWorkerThread && g_workerThreadId != 0) {
+void WhTool_ModUninit() {
+    if (g_hWorkerThread) {
         PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_hWorkerThread, 2000);
+        // SetSuspendState returns on resume, so this wait ends.
+        WaitForSingleObject(g_hWorkerThread, INFINITE);
         CloseHandle(g_hWorkerThread);
         g_hWorkerThread = NULL;
         g_workerThreadId = 0;
     }
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* bReload) {
-    LoadSettings();
-    *bReload = FALSE;
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
+}
