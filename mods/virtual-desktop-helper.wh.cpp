@@ -48,7 +48,7 @@ Leave an individual key blank to disable only that shortcut. Existing settings k
 
 ## Explorer crash fix
 
-Windows can crash Explorer when a desktop is reordered, as Create does when it inserts to the right: Explorer rebuilds its desktop list without the lock its other desktop changes take, while its own handlers may still be reading that list. With **Fix Desktop Reorder Crash** on (the default), the mod also loads into Explorer and takes that lock when the mod reorders a desktop. On versions that support reordering, if the lock cannot be installed, Create appends the new desktop at the end instead of inserting it to the right. Turn it off to keep the mod from loading into Explorer.
+Windows can crash Explorer when a desktop is reordered, as Create does when it inserts to the right: Explorer rebuilds its desktop list without the lock its other desktop changes take, while its own handlers may still be reading that list. The mod also loads into Explorer and takes that lock when the mod reorders a desktop. On versions that support reordering, if the lock cannot be installed, Create appends the new desktop at the end instead of inserting it to the right.
 
 ## Credits
 
@@ -139,10 +139,6 @@ Changes by [Meteoni](https://github.com/meteoni) in 2.5.0, 2.7.2 and 2.8.0, and 
 - UnpinKey: ""
   $name: '[Pin Window] Unpin Key'
   $description: 'Key to unpin the active window, using the Previous/Next/Last-used Desktop modifier. Leave blank to keep Pin Key as a toggle.'
-
-- FixDesktopReorderCrash: true
-  $name: Fix Desktop Reorder Crash
-  $description: Load into Explorer to stop a Windows crash when desktops are reordered, as Create does. See the description.
 
 */
 // ==/WindhawkModSettings==
@@ -1764,34 +1760,24 @@ bool Find() {
 }
 
 bool ApplyStateLocked() {
-  const bool enabled = ReadBoolSettingDefaultTrue(L"FixDesktopReorderCrash");
   const bool wasHooked = g_hooked;
-  if (enabled) {
-    if (!g_hooked && Find()) {
-      if (Wh_SetFunctionHook(g_moveDesktop, (void*)MoveDesktop_Hook, (void**)&g_moveDesktopOriginal)) {
-        g_hooked = true;
-      } else {
-        Wh_Log(L"Desktop reorder fix: Wh_SetFunctionHook failed");
-      }
-    }
-    if (g_hooked) {
-      if (Wh_ApplyHookOperations()) {
-        if (!wasHooked) Wh_Log(L"Desktop reorder fix: on");
-        if (g_readyEvent) SetEvent(g_readyEvent);
-        return true;
-      }
-      Wh_Log(L"Desktop reorder fix: Wh_ApplyHookOperations failed");
-      Wh_RemoveFunctionHook(g_moveDesktop);
-      Wh_ApplyHookOperations();
-      g_hooked = false;
-    }
-  } else if (g_hooked) {
-    if (Wh_RemoveFunctionHook(g_moveDesktop) && Wh_ApplyHookOperations()) {
-      g_hooked = false;
-      Wh_Log(L"Desktop reorder fix: off");
+  if (!g_hooked && Find()) {
+    if (Wh_SetFunctionHook(g_moveDesktop, (void*)MoveDesktop_Hook, (void**)&g_moveDesktopOriginal)) {
+      g_hooked = true;
     } else {
-      Wh_Log(L"Desktop reorder fix: remove failed");
+      Wh_Log(L"Desktop reorder fix: Wh_SetFunctionHook failed");
     }
+  }
+  if (g_hooked) {
+    if (Wh_ApplyHookOperations()) {
+      if (!wasHooked) Wh_Log(L"Desktop reorder fix: on");
+      if (g_readyEvent) SetEvent(g_readyEvent);
+      return true;
+    }
+    Wh_Log(L"Desktop reorder fix: Wh_ApplyHookOperations failed");
+    Wh_RemoveFunctionHook(g_moveDesktop);
+    Wh_ApplyHookOperations();
+    g_hooked = false;
   }
   if (g_readyEvent) ResetEvent(g_readyEvent);
   return false;
@@ -1892,9 +1878,6 @@ BOOL Wh_ModInit() {
   name = name ? name + 1 : hostPath;
   g_isExplorer = _wcsicmp(name, L"explorer.exe") == 0;
   if (g_isExplorer) {
-    if (!ReadBoolSettingDefaultTrue(L"FixDesktopReorderCrash")) {
-      return FALSE;
-    }
 #if !defined(_WIN64)
     return FALSE;
 #endif
