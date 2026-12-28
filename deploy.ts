@@ -180,15 +180,14 @@ function gitExec(args: string[]) {
     return result.stdout;
 }
 
-function batchReadBlobs(refs: string[]): Map<string, string> {
-    if (refs.length === 0) {
-        return new Map();
-    }
-
+function batchReadBlobsChunk(refs: string[], map: Map<string, string>) {
     const result = child_process.spawnSync('git', ['cat-file', '--batch'], {
         input: refs.join('\n') + '\n',
         maxBuffer: 512 * 1024 * 1024,
     });
+    if (result.error) {
+        throw new Error('git cat-file --batch failed: ' + result.error.message);
+    }
 
     if (result.status !== 0) {
         throw new Error('git cat-file --batch failed with status ' + result.status +
@@ -196,7 +195,6 @@ function batchReadBlobs(refs: string[]): Map<string, string> {
     }
 
     const output = result.stdout;
-    const map = new Map<string, string>();
     let offset = 0;
 
     for (let i = 0; i < refs.length; i++) {
@@ -215,6 +213,15 @@ function batchReadBlobs(refs: string[]): Map<string, string> {
         const content = output.subarray(contentStart, contentStart + size).toString('utf8');
         map.set(refs[i], content);
         offset = contentStart + size + 1;
+    }
+}
+
+function batchReadBlobs(refs: string[]): Map<string, string> {
+    // Read in chunks, since the output for all refs can exceed maxBuffer.
+    const chunkSize = 200;
+    const map = new Map<string, string>();
+    for (let i = 0; i < refs.length; i += chunkSize) {
+        batchReadBlobsChunk(refs.slice(i, i + chunkSize), map);
     }
 
     return map;

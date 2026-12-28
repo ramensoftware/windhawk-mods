@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              double-tap-caps-lock
 // @name            Double-Tap Caps Lock
-// @description     Stops accidental Caps Lock. A single press does nothing; double-tap Caps Lock to turn it on or off.
-// @version         1.0.0
+// @description     Stops accidental Caps Lock. Double-tap to toggle it. If you use Shift to turn it off, Shift still works.
+// @version         1.1.0
 // @author          Ved Patel
 // @github          https://github.com/knightrider-GH
 // @include         windhawk.exe
@@ -18,47 +18,40 @@
 
 It's easy to hit Caps Lock while reaching for Shift or Tab, and you often don't
 notice until a whole sentence comes out in capitals. With this mod, a single
-press does nothing. Double-tap Caps Lock to turn it on, and double-tap again to
+press does nothing. Double-tap Caps Lock to turn it on and double-tap again to
 turn it off.
+
+If you chose **Press the SHIFT key** under **To turn off Caps Lock** in
+Windows, double-tap Caps Lock to turn it on and press either Shift key once
+to turn it off. The mod leaves this Windows setting alone.
 
 ![Double-Tap Caps Lock: a single press is ignored, a double tap toggles Caps Lock](https://raw.githubusercontent.com/knightrider-GH/double-tap-caps-lock/main/double-tap-caps-lock-demo.gif)
 
-## Features
-
-- **Single press ignored**: an accidental tap no longer turns Caps Lock on.
-- **Double tap to toggle**: two quick presses turn Caps Lock on, two more turn
-  it off.
-- **Holding does nothing**: holding the key, and the keyboard's auto-repeat
-  while it's held, can't trigger a double tap.
-- **Other keys cancel**: pressing any other key between the two taps cancels
-  the pending double tap, so normal typing never toggles Caps Lock.
-- **Adjustable timing**: the double-tap window is 400 ms by default and can be
-  set from 150 to 1000 ms.
-- **Nothing else changes**: Shift and every other key work exactly as before.
-- **State preserved**: turning the mod on or off keeps the current Caps Lock
-  state.
-
 ## Keyboard behavior
+
+With the default Windows setting for turning Caps Lock off, the physical
+keyboard works as follows.
 
 | Action | Without the mod | With Double-Tap Caps Lock |
 | --- | --- | --- |
 | Press Caps Lock once | Caps Lock toggles | Nothing happens |
 | Double-tap Caps Lock within the interval | Toggles twice, ends where it started | Caps Lock toggles |
 | Hold Caps Lock | Caps Lock toggles | Nothing happens |
-| Caps Lock, another key, Caps Lock | Toggles twice | Nothing happens |
+| Caps Lock, another key, Caps Lock | Toggles twice | The other key works and cancels the first tap |
 | Two presses further apart than the interval | Toggles twice | Nothing happens |
-| Shift + letter | Capital letter | Capital letter |
+| Shift + letter | Normal | Normal |
 | Any other key | Normal | Normal |
+
+Holding a key never counts as a second tap. Enabling or disabling the mod
+preserves the current Caps Lock state.
 
 ## Settings
 
 Open Windhawk, select **Double-Tap Caps Lock**, then **Settings**.
 
-- **Double-tap interval (ms)**: the longest time allowed from the first press
-  to the second. Default: 400. Range: 150 to 1000; values below 150 count as
-  150, values above 1000 count as 1000, and 0 or less uses the default.
-  - Double taps not registering? Raise the value.
-  - Still getting accidental toggles? Lower it.
+**Double-tap interval (ms)** sets the longest time between the two presses.
+The default is 400 ms. Choose a value from 150 to 1000 ms. Increase it if
+double taps are missed, or decrease it if you get accidental toggles.
 
 Changes apply when you click **Save settings**.
 
@@ -70,8 +63,11 @@ Changes apply when you click **Save settings**.
   doesn't apply to portable Windhawk started as administrator.)
 - On secure screens such as the sign-in screen, the lock screen and UAC
   prompts, Caps Lock behaves normally.
-- Caps Lock presses sent by software, such as the on-screen keyboard or a
-  script, also need a double tap.
+- Caps Lock events that Windows marks as injected, such as those from
+  scripts or on-screen keyboards, pass through without a double tap. They
+  cancel a pending tap on the physical keyboard.
+- Enable only one copy of this mod. Disable any local forks before
+  installing the catalog version.
 - Other tools that remap Caps Lock (for example AutoHotkey scripts or
   PowerToys Keyboard Manager) may conflict. Use one remapper for Caps Lock at
   a time.
@@ -87,8 +83,8 @@ Changes apply when you click **Save settings**.
 
 ## Feedback
 
-Found a bug or have an idea? Open an issue or discussion at
-[github.com/knightrider-GH](https://github.com/knightrider-GH).
+[Report an issue](https://github.com/knightrider-GH/double-tap-caps-lock/issues)
+with your Windows and Windhawk versions and the steps to reproduce it.
 */
 // ==/WindhawkModReadme==
 
@@ -115,7 +111,7 @@ namespace smartcaps {
 // Only the hook thread owns this state. The key-up must follow the decision
 // taken for its matching key-down, even if a different key intervenes.
 class TapGate {
-    enum class Press { Up, Blocked, Passed };
+    enum class Press { Up, Blocked, Passed, AlreadyDown };
     Press press_ = Press::Up;
     bool pending_ = false;
     DWORD first_ = 0;
@@ -123,9 +119,20 @@ class TapGate {
 
 public:
     explicit TapGate(bool alreadyDown = false)
-        : press_(alreadyDown ? Press::Passed : Press::Up) {}
+        : press_(alreadyDown ? Press::AlreadyDown : Press::Up) {}
 
     void cancel() { pending_ = false; }
+
+    void bypassCaps(bool down) {
+        // The lock state may change independently. An injected pair must
+        // never complete a tap or release a physical key we are tracking.
+        if (down) {
+            cancel();
+        } else if (press_ == Press::AlreadyDown) {
+            // At startup the held key might itself have been injected.
+            press_ = Press::Up;
+        }
+    }
 
     bool allowCaps(bool down, DWORD now, unsigned interval) {
         if (!down) {
@@ -137,7 +144,7 @@ public:
         // Windows may send many downs before one up. Never count repeats.
         if (press_ != Press::Up) return false;
 
-        if (pending_ && now - first_ <= interval_) {
+        if (pending_ && interval_ == interval && now - first_ <= interval_) {
             pending_ = false;
             press_ = Press::Passed;
             return true;
@@ -157,6 +164,12 @@ constexpr unsigned intervalMs(int value) {
            value > 1000 ? 1000u : static_cast<unsigned>(value);
 }
 
+// With the Windows "Press the SHIFT key" option, either Shift key can
+// generate a VK_CAPITAL down/up pair with scan code 0x23A, not the usual
+// 0x3A. Windows does not set LLKHF_INJECTED on that pair. Match the exact
+// observed code only for Caps Lock. Never intercept Shift itself.
+constexpr DWORD kShiftUnlockScanCode = 0x23A;
+
 static TapGate gate;
 static std::atomic<unsigned> interval{400};
 static HANDLE stopEvent, readyEvent, worker;
@@ -169,12 +182,16 @@ LRESULT CALLBACK keyboard(int code, WPARAM message, LPARAM data) {
         if (down || up) {
             const auto* event = reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
             if (event->vkCode == VK_CAPITAL) {
-                // Use the input event's own timestamp, so a delayed callback
-                // can't stretch or shrink the gap. DWORD subtraction handles
-                // the 49.7-day wraparound.
-                if (!gate.allowCaps(down, event->time,
-                                    interval.load(std::memory_order_relaxed))) {
-                    return 1;
+                if ((event->flags & LLKHF_INJECTED) ||
+                    event->scanCode == kShiftUnlockScanCode) {
+                    gate.bypassCaps(down);
+                } else {
+                    // Time the original events, not callback delivery. DWORD
+                    // subtraction also works across a timestamp wraparound.
+                    unsigned ms = interval.load(std::memory_order_relaxed);
+                    if (!gate.allowCaps(down, event->time, ms)) {
+                        return 1;
+                    }
                 }
             } else if (down) {
                 gate.cancel();

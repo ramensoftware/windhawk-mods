@@ -2,13 +2,13 @@
 // @id           better-volume-mixer
 // @name         Better Volume Mixer
 // @description  A customizable volume mixer for master and per-app volume, right from the system tray
-// @version      1.6.8
+// @version      1.7.0
 // @author       0Allu
 // @github       https://github.com/0Allu
 // @homepage     https://github.com/0Allu/better-volume-mixer
 // @donateUrl    https://ko-fi.com/0allu
 // @include      windhawk.exe
-// @compilerOptions -lole32 -lshell32 -lgdi32 -luser32 -ldwmapi -ladvapi32 -lmsimg32 -lgdiplus -ld2d1 -ldwrite -lshlwapi
+// @compilerOptions -lole32 -lshell32 -lgdi32 -luser32 -ldwmapi -ladvapi32 -lmsimg32 -lgdiplus -ld2d1 -ldwrite -lshlwapi -lruntimeobject -loleaut32
 // @license      MIT
 // ==/WindhawkMod==
 
@@ -34,6 +34,7 @@ hidden, open the tray overflow menu and drag the icon onto the taskbar.
 * Muted master-volume indicator in the mixer
 * Tray icon that shows the master volume level
 * Optionally show the volume percentage as the tray icon, with adjustable size
+* Use your own .ico, .svg or image file as the tray icon
 * Middle-click the tray icon to toggle master mute
 * Scroll over the tray icon to change master volume
 * Mouse-wheel volume adjustment
@@ -93,7 +94,7 @@ and enable **Hide volume icon** in its settings.
   - light: Light
 - visualStyle: windows11
   $name: Visual style
-  $description: Windows 11 has rounded corners and its slider. Windows 10 has square corners, gray colors and a flat slider. Both work with any theme.
+  $description: Windows 11 has rounded corners and a round slider. Windows 10 has square corners, gray colors and a flat slider.
   $options:
   - windows11: Windows 11
   - windows10: Windows 10
@@ -110,6 +111,16 @@ and enable **Hide volume icon** in its settings.
   - glass: Frosted glass
   - blur: Blur
   - none: No blur
+- cornerRadius: auto
+  $name: Window corners
+  $description: For the mixer, its popups and highlights, in either visual style. "Match the visual style" is 8 px for Windows 11 and square for Windows 10.
+  $options:
+  - auto: Match the visual style
+  - "0": Square
+  - "4": Small (4 px)
+  - "8": Windows 11 (8 px)
+  - "12": Large (12 px)
+  - "16": Larger (16 px)
 - windowBorder: true
   $name: Window border
   $description: Show the thin outline Windows draws around the mixer.
@@ -122,12 +133,27 @@ and enable **Hide volume icon** in its settings.
 - trayNumberSize: 100
   $name: Tray percentage size
   $description: From 50 to 100 percent of the largest size that fits in the tray.
+- customTrayIcon: ""
+  $name: Custom tray icon
+  $description: Full path to an .ico, .svg or image file to show instead. It doesn't change with the volume. If it's blank or can't be read, the default icon shows.
 - outputSwitchMode: playback
   $name: Output switching mode
   $description: Also make the chosen output the communication device, used for calls. Switching back doesn't restore the previous one.
   $options:
   - playback: Playback only
   - all: Playback and communication
+- maxVisibleOutputs: "6"
+  $name: Output list height
+  $description: Outputs shown before the list scrolls, if they fit on screen.
+  $options:
+  - "3": "3"
+  - "4": "4"
+  - "5": "5"
+  - "6": "6"
+  - "7": "7"
+  - "8": "8"
+  - "9": "9"
+  - "10": "10"
 - volumeStep: 5
   $name: Mouse-wheel volume step
   $description: Percent per wheel step over a row or the tray icon, from 1 to 20.
@@ -139,7 +165,7 @@ and enable **Hide volume icon** in its settings.
   $description: Click a percentage to type a volume from 0 to 100.
 - muteWithIcon: false
   $name: Click icons to mute
-  $description: Click an icon to mute or unmute. Replaces the mute buttons; muted apps show a badge.
+  $description: Click an app's icon to mute it, instead of using mute buttons.
 - volumeSound: off
   $name: Volume change sound
   $description: Play the Windows alert sound after changing master volume or System sounds.
@@ -152,13 +178,13 @@ and enable **Hide volume icon** in its settings.
   $description: Animate opening, closing, hover effects and volume changes. Follows the Windows animation setting.
 - closeWhenFocusIsLost: false
   $name: Close when focus is lost
-  $description: Close when keyboard focus moves elsewhere. Disable this if the mixer closes immediately over fullscreen apps.
+  $description: Close when another window gets focus. Turn off if the mixer closes right away over fullscreen apps.
 - closeOnOutsideClick: true
   $name: Close on outside click
-  $description: Close the mixer when you click outside it, even if it never received focus. The tray icon keeps its usual toggle behavior.
+  $description: Close when you click outside the mixer, even if it never got focus.
 - closeOnAppSwitch: false
   $name: Close on app switch
-  $description: Close when the foreground window changes after opening (for example Alt+Tab or Start). Does not close just because initial activation fails.
+  $description: Close when you switch apps, for example with Alt+Tab or Start.
 - closeButton: true
   $name: Close button
   $description: Show the X button in the mixer's top corner.
@@ -190,7 +216,7 @@ and enable **Hide volume icon** in its settings.
 - customApps:
   - - app: ""
       $name: App name
-      $description: Executable name (for example Spotify.exe), full path, or the name shown in the mixer. Not case-sensitive.
+      $description: Executable (e.g. Spotify.exe), full path, or the name shown in the mixer.
     - displayName: ""
       $name: Custom display name
       $description: Leave blank to keep the original name.
@@ -201,7 +227,7 @@ and enable **Hide volume icon** in its settings.
   $description: The first matching entry wins. Up to 256 entries.
 - hiddenApps: [""]
   $name: Hidden applications
-  $description: Executable names, full paths, or mixer names to hide. Not case-sensitive. Up to 256 entries.
+  $description: Executables, full paths, or names shown in the mixer. Up to 256 entries.
 */
 // ==/WindhawkModSettings==
 
@@ -220,8 +246,14 @@ and enable **Hide volume icon** in its settings.
 #include <objidl.h>
 #include <gdiplus.h>
 #include <d2d1.h>
+#include <d2d1_3.h>
 #include <dwrite.h>
 #include <tlhelp32.h>
+#include <dispatcherqueue.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Composition.Desktop.h>
 
 #include <algorithm>
 #include <atomic>
@@ -305,6 +337,7 @@ constexpr UINT_PTR TIMER_TRAY_WATCH = 6;
 constexpr UINT_PTR TIMER_VOLUME_INDICATOR = 7;
 constexpr UINT_PTR TIMER_VOLUME_SOUND = 8;
 constexpr UINT_PTR TIMER_FOREGROUND_SWITCH = 9;
+constexpr UINT_PTR TIMER_OUTPUT_SCROLL = 10; // On the output list's window.
 constexpr UINT FOREGROUND_SWITCH_INTERVAL = 100;
 constexpr ULONGLONG FOREGROUND_OPEN_GRACE_MS = 350;
 constexpr ULONGLONG FOREGROUND_TRAY_GRACE_MS = 350;
@@ -341,12 +374,14 @@ struct Settings {
     bool showAllSessions = false;
     bool compactMode = false;
     bool windowBorder = true;
+    int cornerRadius = -1; // In pixels at 100% scaling; -1 follows the visual style.
     bool closeWhenFocusIsLost = false;
     bool closeOnOutsideClick = true;
     bool closeOnAppSwitch = false;
     bool closeButton = true;
     bool trayPercent = false;
     int trayNumberSize = 100;
+    std::wstring customTrayIcon; // A cleaned-up path; empty for none.
     bool moveNotifications = true;
     bool animations = true;
     int backgroundOpacity = 85;
@@ -359,6 +394,7 @@ struct Settings {
     bool volumeSound = false;
     bool volumeSoundOnWheel = false;
     bool switchCommunicationsOutput = false;
+    int maxVisibleOutputs = 6;
     std::vector<CustomApp> customApps;
     std::vector<std::wstring> hiddenApps;
 };
@@ -501,6 +537,8 @@ std::atomic<HWND> g_hWnd;
 UINT g_taskbarCreatedMessage;
 
 HICON g_trayIcon;
+HICON g_customTrayIcon;          // The custom tray icon as loaded, or null.
+std::wstring g_customTrayIconKey; // The path and size it was loaded for.
 HICON g_masterIcon;
 std::unordered_map<std::wstring, HICON> g_iconCache;
 HFONT g_titleFont;
@@ -558,6 +596,7 @@ float g_slideOffset;
 float g_fadeOpacity = 1.0f;
 int g_paintMatte = -1; // -1: opaque, 0/1: black/white alpha-recovery pass.
 bool g_transparencyFailed;
+bool g_cornerBackdropFailed; // The blur behind larger corners; see CornerBackdrop.
 float g_masterPaintVolume;
 bool g_masterPaintMuted;
 bool g_frameAnimating;
@@ -572,6 +611,7 @@ int g_trayIconPercent = -1; // The number it shows in percentage mode.
 std::wstring g_trayTip;
 PCWSTR g_symbolFace = L"Segoe MDL2 Assets"; // The icon font in use.
 std::wstring g_endpointName;
+PCWSTR g_endpointGlyph = L"\uE7F5"; // The default output's kind, as in the list.
 // COM interfaces and icons must never be released by a process-exit destructor.
 // Refresh clears the contents; the UI thread resets storage on controlled exit.
 [[clang::no_destroy]] std::optional<std::vector<AppSession>> g_apps{std::in_place};
@@ -694,6 +734,8 @@ std::wstring TrimSetting(const wchar_t* value) {
     return text.substr(first, text.find_last_not_of(L" \t\r\n") - first + 1);
 }
 
+std::wstring CustomTrayIconPath(const std::wstring& setting);
+
 bool HasDefaultVolumeRules() {
     return std::any_of(g_settings.customApps.begin(), g_settings.customApps.end(),
                       [](const CustomApp& rule) { return rule.defaultVolume >= 0; });
@@ -721,6 +763,12 @@ void LoadSettings() {
     WindhawkUtils::StringSetting tray = WindhawkUtils::StringSetting::make(L"trayIcon");
     g_settings.trayPercent = wcscmp(tray.get(), L"percent") == 0;
     g_settings.trayNumberSize = ClampInt(Wh_GetIntSetting(L"trayNumberSize"), 50, 100);
+    WindhawkUtils::StringSetting customIcon =
+        WindhawkUtils::StringSetting::make(L"customTrayIcon");
+    g_settings.customTrayIcon = CustomTrayIconPath(customIcon.get());
+    // Saving the settings loads the file again, so a fixed or replaced file
+    // shows without changing the path.
+    g_customTrayIconKey.clear();
     g_settings.moveNotifications = Wh_GetIntSetting(L"moveNotifications") != 0;
     g_settings.animations = Wh_GetIntSetting(L"animations") != 0;
     g_settings.backgroundOpacity = ClampInt(Wh_GetIntSetting(L"backgroundOpacity"), 0, 100);
@@ -736,6 +784,16 @@ void LoadSettings() {
     g_settings.maxVisibleApps = ClampInt(_wtoi(pageSize.get()), 1, 15);
     g_settings.compactMode = Wh_GetIntSetting(L"compactMode") != 0;
     g_settings.windowBorder = Wh_GetIntSetting(L"windowBorder") != 0;
+    // Windows rounds windows by 4 or 8 pixels; the mod draws larger corners.
+    WindhawkUtils::StringSetting corners =
+        WindhawkUtils::StringSetting::make(L"cornerRadius");
+    if (wcscmp(corners.get(), L"auto") == 0 || !corners.get()[0]) {
+        g_settings.cornerRadius = -1;
+    } else {
+        int radius = _wtoi(corners.get());
+        g_settings.cornerRadius = radius <= 0 ? 0 : radius <= 4 ? 4 : radius <= 8 ? 8
+                                : radius <= 12 ? 12 : 16;
+    }
     g_settings.keyboardControls = Wh_GetIntSetting(L"keyboardControls") != 0;
     g_settings.exactVolumeEntry = Wh_GetIntSetting(L"exactVolumeEntry") != 0;
     g_settings.muteWithIcon = Wh_GetIntSetting(L"muteWithIcon") != 0;
@@ -747,6 +805,9 @@ void LoadSettings() {
     WindhawkUtils::StringSetting outputMode =
         WindhawkUtils::StringSetting::make(L"outputSwitchMode");
     g_settings.switchCommunicationsOutput = wcscmp(outputMode.get(), L"all") == 0;
+    WindhawkUtils::StringSetting outputRows =
+        WindhawkUtils::StringSetting::make(L"maxVisibleOutputs");
+    g_settings.maxVisibleOutputs = ClampInt(_wtoi(outputRows.get()), 3, 10);
     g_settings.volumeStep =
         ClampInt(Wh_GetIntSetting(L"volumeStep"), 1, 20);
 
@@ -791,6 +852,14 @@ struct WindowCompositionAttributeData {
     SIZE_T size;
 };
 
+// Whether Windows blurs what is behind the mixer and its popups.
+bool BackdropBlurred() {
+    return g_settings.backgroundOpacity < 100 && !g_transparencyFailed &&
+           g_settings.backgroundEffect != L"none";
+}
+
+bool UsesCornerBackdrop();
+
 void ApplyBackdropBlur(HWND hWnd) {
     using SetWindowCompositionAttribute_t = BOOL(WINAPI*)(
         HWND, const WindowCompositionAttributeData*);
@@ -804,8 +873,8 @@ void ApplyBackdropBlur(HWND hWnd) {
         return;
     }
 
-    bool transparent = g_settings.backgroundOpacity < 100 && !g_transparencyFailed;
-    bool blur = transparent && g_settings.backgroundEffect != L"none";
+    // A CornerBackdrop blurs the backdrop instead.
+    bool blur = BackdropBlurred() && !UsesCornerBackdrop();
     AccentPolicy policy{};
     WindowCompositionAttributeData data{19, &policy, sizeof(policy)};  // WCA_ACCENT_POLICY.
 
@@ -833,25 +902,348 @@ void ApplyBackdropBlur(HWND hWnd) {
     }
 }
 
+// The radius of the window corners, in pixels at 100% scaling. Windows blurs
+// a window's backdrop in the window's own shape, rounded by at most 8 pixels,
+// so larger corners get their blur from a CornerBackdrop. Without one, the
+// blur would show past them, so they stop at 8 pixels.
+int WindowCornerRadius() {
+    if (g_settings.cornerRadius >= 0) {
+        return BackdropBlurred() && g_cornerBackdropFailed
+            ? std::min(g_settings.cornerRadius, 8) : g_settings.cornerRadius;
+    }
+    return IsWindows10Style() ? 0 : 8;
+}
+
+// Corner size, as a diameter, for the surfaces inside the window that light
+// up: rows, buttons and list items. They are as rounded at 8-pixel window
+// corners as in Windows 11. Smaller window corners shrink them in proportion,
+// down to square; larger ones round them only half as fast, so they don't
+// turn into pills: 1.5 times as round at 16 pixels.
+int SurfaceRadius(int value) {
+    int corners = WindowCornerRadius();
+    return MulDiv(Scale(value), corners <= 8 ? 2 * corners : 8 + corners, 16);
+}
+
+// For DrawSurface and CreateRoundRectRgn, which take the corners' diameter.
+int WindowCornerDiameter() {
+    return Scale(2 * WindowCornerRadius());
+}
+
+// Windows rounds windows by at most 8 pixels. Larger corners are drawn by the
+// mod, smoothed, which needs a window with per-pixel transparency. Windows
+// still rounds the window by 8 pixels, for its shadow, but the mod draws the
+// border, so that it follows the corners.
+bool DrawsOwnCorners() {
+    return WindowCornerRadius() > 8 && g_gdiplusToken && !g_transparencyFailed;
+}
+
+// Whether the mixer is drawn with per-pixel transparency: for a translucent
+// background, or for corners the mod draws.
+bool LayeredMixer() {
+    return (g_settings.backgroundOpacity < 100 || DrawsOwnCorners()) && !g_transparencyFailed;
+}
+
+// Windows blurs the backdrop of a window only in the window's own shape,
+// rounded by at most 8 pixels, and ignores a window region. For larger
+// corners, the blur comes from a separate window just below the flyout
+// instead. It holds a composition visual of the blurred backdrop, clipped to
+// the flyout's corners and smoothed, which Windows draws on the GPU, as it
+// does Acrylic. It lets clicks through, to whatever is behind the flyout's
+// transparent corners.
+bool UsesCornerBackdrop() {
+    return DrawsOwnCorners() && BackdropBlurred() && !g_cornerBackdropFailed;
+}
+
+// Missing from MinGW's headers.
+struct ICompositorDesktopInterop : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE CreateDesktopWindowTarget(
+        HWND window, BOOL topmost, void** target) = 0;
+    virtual HRESULT STDMETHODCALLTYPE EnsureOnThread(DWORD threadId) = 0;
+};
+
+constexpr PCWSTR CORNER_BACKDROP_CLASS = L"WindhawkBetterVolumeMixerBackdrop";
+
+struct CornerBackdrop {
+    HWND window = nullptr;
+    winrt::Windows::UI::Composition::Desktop::DesktopWindowTarget target{nullptr};
+    winrt::Windows::UI::Composition::SpriteVisual visual{nullptr};
+    winrt::Windows::UI::Composition::CompositionRoundedRectangleGeometry shape{nullptr};
+    // Frosted glass: a layer of the theme's background over the blur.
+    winrt::Windows::UI::Composition::SpriteVisual tint{nullptr};
+    winrt::Windows::UI::Composition::CompositionColorBrush tintBrush{nullptr};
+    // What it last showed, so that a frame that changes nothing costs nothing.
+    RECT bounds{};
+    POINT origin{};
+    SIZE size{};
+    float radius = -1.0f;
+    float opacity = -1.0f;
+    COLORREF tintColor = CLR_INVALID;
+    float tintAmount = -1.0f;
+};
+
+// Allocated, and freed by the UI thread when it ends: composition objects must
+// never be released by a process-exit destructor.
+struct CornerBackdrops {
+    ABI::Windows::System::IDispatcherQueueController* queue = nullptr;
+    winrt::Windows::UI::Composition::Compositor compositor{nullptr};
+    CornerBackdrop mixer, list, indicator;
+};
+CornerBackdrops* g_cornerBackdrops;
+
+void HideCornerBackdrop(CornerBackdrop& backdrop) {
+    if (backdrop.window && IsWindowVisible(backdrop.window)) {
+        ShowWindow(backdrop.window, SW_HIDE);
+    }
+}
+
+void DestroyCornerBackdrop(CornerBackdrop& backdrop) {
+    backdrop.target = nullptr;
+    backdrop.tint = nullptr;
+    backdrop.tintBrush = nullptr;
+    backdrop.visual = nullptr;
+    backdrop.shape = nullptr;
+    if (backdrop.window) DestroyWindow(backdrop.window);
+    backdrop = {};
+}
+
+// Composition needs a dispatcher queue on the thread that uses it.
+bool EnsureCompositor() {
+    if (g_cornerBackdropFailed) return false;
+    if (g_cornerBackdrops) return true;
+    using CreateQueue = HRESULT(WINAPI*)(DispatcherQueueOptions,
+                                          ABI::Windows::System::IDispatcherQueueController**);
+    HMODULE messaging = LoadLibraryExW(L"CoreMessaging.dll", nullptr,
+                                       LOAD_LIBRARY_SEARCH_SYSTEM32);
+    auto createQueue = messaging ? reinterpret_cast<CreateQueue>(
+        GetProcAddress(messaging, "CreateDispatcherQueueController")) : nullptr;
+    if (!createQueue) return false;
+    auto backdrops = std::make_unique<CornerBackdrops>();
+    DispatcherQueueOptions options{sizeof(options), DQTYPE_THREAD_CURRENT, DQTAT_COM_NONE};
+    if (FAILED(createQueue(options, &backdrops->queue))) return false;
+    try {
+        backdrops->compositor = winrt::Windows::UI::Composition::Compositor();
+    } catch (...) {
+        backdrops->queue->Release();
+        return false;
+    }
+    WNDCLASSEXW windowClass{};
+    windowClass.cbSize = sizeof(windowClass);
+    windowClass.lpfnWndProc = DefWindowProcW;
+    windowClass.hInstance = GetModuleHandleW(nullptr);
+    windowClass.lpszClassName = CORNER_BACKDROP_CLASS;
+    if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        backdrops->compositor = nullptr;
+        backdrops->queue->Release();
+        return false;
+    }
+    g_cornerBackdrops = backdrops.release();
+    return true;
+}
+
+bool CreateCornerBackdrop(CornerBackdrop& backdrop) {
+    namespace wuc = winrt::Windows::UI::Composition;
+    backdrop.window = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED |
+            WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP,
+        CORNER_BACKDROP_CLASS, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+        GetModuleHandleW(nullptr), nullptr);
+    if (!backdrop.window) return false;
+    SetLayeredWindowAttributes(backdrop.window, 0, 255, LWA_ALPHA);
+    // Square, without a border or a shadow of its own: the flyout has those.
+    DWORD square = 1; // DWMWCP_DONOTROUND
+    DwmSetWindowAttribute(backdrop.window, 33, &square, sizeof(square));
+    COLORREF noBorder = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+    DwmSetWindowAttribute(backdrop.window, 34, &noBorder, sizeof(noBorder));
+    DWMNCRENDERINGPOLICY policy = DWMNCRP_DISABLED;
+    DwmSetWindowAttribute(backdrop.window, DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy));
+    BOOL hostBackdrop = TRUE; // DWMWA_USE_HOSTBACKDROPBRUSH
+    DwmSetWindowAttribute(backdrop.window, 17, &hostBackdrop, sizeof(hostBackdrop));
+    try {
+        wuc::Compositor compositor = g_cornerBackdrops->compositor;
+        static const GUID interopId = {0x29E691FA, 0x4567, 0x4DCA,
+                                       {0xB3, 0x19, 0xD0, 0xF2, 0x07, 0xEB, 0x68, 0x07}};
+        ICompositorDesktopInterop* interop = nullptr;
+        winrt::check_hresult(static_cast<IUnknown*>(winrt::get_abi(compositor))
+                                 ->QueryInterface(interopId, reinterpret_cast<void**>(&interop)));
+        HRESULT result = interop->CreateDesktopWindowTarget(
+            backdrop.window, FALSE, winrt::put_abi(backdrop.target));
+        interop->Release();
+        winrt::check_hresult(result);
+        backdrop.visual = compositor.CreateSpriteVisual();
+        backdrop.visual.Brush(compositor.CreateHostBackdropBrush());
+        backdrop.shape = compositor.CreateRoundedRectangleGeometry();
+        backdrop.visual.Clip(compositor.CreateGeometricClip(backdrop.shape));
+        backdrop.tintBrush = compositor.CreateColorBrush();
+        backdrop.tint = compositor.CreateSpriteVisual();
+        backdrop.tint.RelativeSizeAdjustment({1.0f, 1.0f});
+        backdrop.tint.Brush(backdrop.tintBrush);
+        backdrop.visual.Children().InsertAtTop(backdrop.tint);
+        backdrop.target.Root(backdrop.visual);
+    } catch (...) {
+        DestroyCornerBackdrop(backdrop);
+        return false;
+    }
+    return true;
+}
+
+void ApplyWindowFrame(HWND hWnd);
+void ApplyTransparencyStyle(HWND hWnd);
+
+// Without the blur for larger corners, the corners stop at 8 pixels, and
+// Windows blurs the flyouts again.
+void FailCornerBackdrop(HWND flyout) {
+    Wh_Log(L"Mixer: blur for large corners unavailable; corners stop at 8 pixels");
+    g_cornerBackdropFailed = true;
+    HWND mixer = GetAncestor(flyout, GA_ROOTOWNER);
+    if (flyout != mixer) {
+        ApplyWindowFrame(flyout);
+        ApplyBackdropBlur(flyout);
+    }
+    if (mixer) {
+        ApplyTransparencyStyle(mixer);
+        ApplyWindowFrame(mixer);
+        InvalidateRect(mixer, nullptr, FALSE);
+    }
+}
+
+// Puts the blur right below `flyout`, whose window shows `bounds` on screen.
+// Those are the part of the whole flyout, `size` large, that starts at
+// `origin` within it: a flyout sliding in from the taskbar shows only part.
+void PlaceCornerBackdrop(CornerBackdrop& backdrop, HWND flyout, const RECT& bounds,
+                         POINT origin, SIZE size, float opacity) {
+    if (!UsesCornerBackdrop() || !IsWindowVisible(flyout) || IsRectEmpty(&bounds)) {
+        HideCornerBackdrop(backdrop);
+        return;
+    }
+    if (!backdrop.window && !CreateCornerBackdrop(backdrop)) {
+        FailCornerBackdrop(flyout);
+        return;
+    }
+    float radius = WindowCornerRadius() * g_dpi / 96.0f;
+    try {
+        if (size.cx != backdrop.size.cx || size.cy != backdrop.size.cy ||
+            radius != backdrop.radius) {
+            winrt::Windows::Foundation::Numerics::float2 extent{
+                static_cast<float>(size.cx), static_cast<float>(size.cy)};
+            backdrop.visual.Size(extent);
+            backdrop.shape.Size(extent);
+            backdrop.shape.CornerRadius({radius, radius});
+            backdrop.size = size;
+            backdrop.radius = radius;
+        }
+        if (origin.x != backdrop.origin.x || origin.y != backdrop.origin.y) {
+            backdrop.visual.Offset({static_cast<float>(-origin.x),
+                                    static_cast<float>(-origin.y), 0.0f});
+            backdrop.origin = origin;
+        }
+        if (opacity != backdrop.opacity) {
+            backdrop.visual.Opacity(opacity);
+            backdrop.opacity = opacity;
+        }
+        // Plain blur shows the blurred backdrop as it is. Frosted glass, like
+        // Acrylic, lays the theme's background over it too, which evens out
+        // its brightness, so that a bright or busy background cannot wash out
+        // the text. The mixer paints its own translucent background on top.
+        COLORREF tintColor = g_theme.background;
+        float tintAmount = g_settings.backgroundEffect == L"glass" ? 0.5f : 0.0f;
+        if (tintColor != backdrop.tintColor) {
+            backdrop.tintBrush.Color({255, GetRValue(tintColor), GetGValue(tintColor),
+                                      GetBValue(tintColor)});
+            backdrop.tintColor = tintColor;
+        }
+        if (tintAmount != backdrop.tintAmount) {
+            backdrop.tint.Opacity(tintAmount);
+            backdrop.tintAmount = tintAmount;
+        }
+    } catch (...) {
+    }
+    // Directly below the flyout, so that nothing comes between the two.
+    bool placed = IsWindowVisible(backdrop.window) && EqualRect(&bounds, &backdrop.bounds) &&
+                  GetWindow(flyout, GW_HWNDNEXT) == backdrop.window;
+    if (!placed) {
+        SetWindowPos(backdrop.window, flyout, bounds.left, bounds.top,
+                     bounds.right - bounds.left, bounds.bottom - bounds.top,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+        backdrop.bounds = bounds;
+    }
+}
+
+// For a flyout shown whole, where its window is.
+void SyncCornerBackdrop(CornerBackdrop& backdrop, HWND flyout) {
+    RECT bounds{};
+    if (!GetWindowRect(flyout, &bounds)) {
+        HideCornerBackdrop(backdrop);
+        return;
+    }
+    PlaceCornerBackdrop(backdrop, flyout, bounds, {},
+                        {bounds.right - bounds.left, bounds.bottom - bounds.top}, 1.0f);
+}
+
+enum class Flyout { Mixer, List, Indicator };
+
+// The backdrop of a flyout, made the first time a flyout needs one. Null when
+// there is none, nor should be.
+CornerBackdrop* CornerBackdropFor(Flyout flyout, HWND window) {
+    if (!g_cornerBackdrops) {
+        if (!UsesCornerBackdrop() || !IsWindowVisible(window)) return nullptr;
+        if (!EnsureCompositor()) {
+            FailCornerBackdrop(window);
+            return nullptr;
+        }
+    }
+    return flyout == Flyout::Mixer ? &g_cornerBackdrops->mixer
+         : flyout == Flyout::List ? &g_cornerBackdrops->list
+         : &g_cornerBackdrops->indicator;
+}
+
+// After a flyout moved, showed or hid: the backdrop follows it or hides.
+void SyncCornerBackdrop(Flyout flyout, HWND window) {
+    if (CornerBackdrop* backdrop = CornerBackdropFor(flyout, window)) {
+        SyncCornerBackdrop(*backdrop, window);
+    }
+}
+
+void HideCornerBackdrop(Flyout flyout) {
+    if (!g_cornerBackdrops) return;
+    HideCornerBackdrop(flyout == Flyout::Mixer ? g_cornerBackdrops->mixer
+                       : flyout == Flyout::List ? g_cornerBackdrops->list
+                       : g_cornerBackdrops->indicator);
+}
+
+void FreeCornerBackdrops() {
+    if (!g_cornerBackdrops) return;
+    DestroyCornerBackdrop(g_cornerBackdrops->mixer);
+    DestroyCornerBackdrop(g_cornerBackdrops->list);
+    DestroyCornerBackdrop(g_cornerBackdrops->indicator);
+    g_cornerBackdrops->compositor = nullptr;
+    if (g_cornerBackdrops->queue) g_cornerBackdrops->queue->Release();
+    delete g_cornerBackdrops;
+    g_cornerBackdrops = nullptr;
+    UnregisterClassW(CORNER_BACKDROP_CLASS, GetModuleHandleW(nullptr));
+}
+
 // Windows 11 rounds the window on request and outlines it with a thin border
 // unless told not to.
 void ApplyWindowFrame(HWND hWnd) {
-    // DWMWA_WINDOW_CORNER_PREFERENCE: DWMWCP_DONOTROUND or DWMWCP_ROUND.
-    DWORD corner = IsWindows10Style() ? 1 : 2;
+    // DWMWA_WINDOW_CORNER_PREFERENCE: DWMWCP_DONOTROUND, DWMWCP_ROUNDSMALL or
+    // DWMWCP_ROUND.
+    int radius = WindowCornerRadius();
+    DWORD corner = radius == 0 ? 1 : radius == 4 ? 3 : 2;
     DwmSetWindowAttribute(hWnd, 33, &corner, sizeof(corner));
     // DWMWA_BORDER_COLOR: DWMWA_COLOR_DEFAULT or DWMWA_COLOR_NONE.
-    COLORREF color = g_settings.windowBorder ? 0xFFFFFFFF : 0xFFFFFFFE;
+    COLORREF color = g_settings.windowBorder && !DrawsOwnCorners() ? 0xFFFFFFFF : 0xFFFFFFFE;
     DwmSetWindowAttribute(hWnd, 34, &color, sizeof(color));
 }
 
 void ApplyTransparencyStyle(HWND hWnd) {
     LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-    bool transparent = g_settings.backgroundOpacity < 100 && !g_transparencyFailed;
+    bool transparent = LayeredMixer();
     LONG_PTR next = transparent ? style | WS_EX_LAYERED : style & ~WS_EX_LAYERED;
     if (style != next) {
         SetLastError(0);
         if (!SetWindowLongPtrW(hWnd, GWL_EXSTYLE, next) && GetLastError()) {
             g_transparencyFailed = true;
+            ApplyWindowFrame(hWnd);  // Windows draws the border again.
             Wh_Log(L"Mixer: could not enable background transparency");
         }
         SetWindowPos(hWnd, nullptr, 0, 0, 0, 0,
@@ -1436,10 +1828,13 @@ void ReleaseDefaultEndpointVolume() {
 // Binds the given endpoint, replacing any previous binding. Registers the
 // IAudioEndpointVolumeCallback against the supplied window so that mute and
 // volume changes propagate even when the mixer is hidden.
+PCWSTR ReadEndpointGlyph(IMMDevice* device);
+
 bool BindDefaultEndpointVolumeFromDevice(IMMDevice* device, HWND hWnd) {
     if (!device) return false;
 
     g_endpointName = ReadEndpointName(device);
+    g_endpointGlyph = ReadEndpointGlyph(device);
 
     HRESULT hr = device->Activate(
         __uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
@@ -2460,8 +2855,27 @@ bool IsCompact() {
     return g_settings.compactMode;
 }
 
+// The margin around the picker and the rows. Compact mode keeps it tight.
+int Edge() {
+    return Scale(IsCompact() ? 6 : 12);
+}
+
+// In the Windows 10 style, rows reach the window's sides, so the margin
+// around them is gone, and their contents move this much closer to the
+// sides. Compact mode is tight already.
+int SideTrim() {
+    return IsWindows10Style() && !IsCompact() ? Scale(8) : 0;
+}
+
+// With the side margin trimmed, the header moves up as much, so the title is
+// about as far from the top as from the side.
+int TopTrim() {
+    return SideTrim() ? Scale(6) : 0;
+}
+
 int HeaderHeight() {
-    return Scale(IsCompact() ? 48 : 82);
+    // In compact mode, the picker ends 4 pixels above the master row.
+    return Scale(IsCompact() ? 38 : 82) - TopTrim();
 }
 
 int RowHeight() {
@@ -2477,9 +2891,12 @@ int SectionGap() {
 
 int FooterHeight(bool paged) {
     // Without page buttons, the footer leaves as much room under the last
-    // row as there is beside the rows: its 10 plus the 2 a row ends short.
+    // row as there is beside the rows: the footer plus the 2 a row ends short.
+    // In the Windows 10 style, where rows reach the sides, the last one
+    // reaches the bottom too: the footer takes back those 2.
+    if (!paged && IsWindows10Style()) return -Scale(2);
     if (IsCompact()) {
-        return Scale(paged ? 42 : 10);
+        return Scale(paged ? 36 : 4);
     }
     return Scale(paged ? 48 : 10);
 }
@@ -2494,32 +2911,36 @@ int PopupWidth() {
 }
 
 RECT TitleRect(int width) {
-    return {Scale(24), Scale(11), width - Scale(60), Scale(39)};
+    return {Scale(24) - SideTrim(), Scale(11) - TopTrim(), width - Scale(60) + SideTrim(),
+            Scale(39) - TopTrim()};
 }
 
 // Empty when the close button is turned off.
 RECT CloseButtonRect(int width) {
     if (!g_settings.closeButton) return {};
     if (IsCompact()) {
-        return {width - Scale(44), Scale(12), width - Scale(16), Scale(40)};
+        // A square as tall as the picker, at the same margin from the edge.
+        return {width - Scale(34), Scale(6), width - Scale(6), Scale(34)};
     }
     // Centered over the arrow of the output picker below.
-    return {width - Scale(47), Scale(9), width - Scale(15), Scale(41)};
+    return {width - Scale(47) + SideTrim(), Scale(9) - TopTrim(), width - Scale(15) + SideTrim(),
+            Scale(41) - TopTrim()};
 }
 
 RECT OutputPickerRect(int width) {
     if (IsCompact()) {
         // As far from the top edge as from the side. Without the close
         // button, it takes the button's place too.
-        return {Scale(12), Scale(12), width - Scale(g_settings.closeButton ? 52 : 12),
-                Scale(40)};
+        return {Scale(6), Scale(6), width - Scale(g_settings.closeButton ? 38 : 6),
+                Scale(34)};
     }
-    return {Scale(12), Scale(44), width - Scale(12), Scale(74)};
+    return {Scale(12) - SideTrim(), Scale(44) - TopTrim(), width - Scale(12) + SideTrim(),
+            Scale(74) - TopTrim()};
 }
 
 RECT DeviceNameRect(int width) {
     RECT picker = OutputPickerRect(width);
-    return {picker.left + Scale(38), picker.top,
+    return {picker.left + Scale(34), picker.top,
             picker.right - Scale(34), picker.bottom};
 }
 
@@ -2570,11 +2991,12 @@ int PopupHeight() {
 }
 
 RECT PageButtonRect(bool next, const RECT& client) {
-    int left = next ? client.right - Scale(120) : Scale(20);
     if (IsCompact()) {
-        return {left, client.bottom - Scale(40), left + Scale(100),
-                client.bottom - Scale(12)};
+        int left = next ? client.right - Scale(114) : Scale(14);
+        return {left, client.bottom - Scale(34), left + Scale(100),
+                client.bottom - Scale(6)};
     }
+    int left = next ? client.right - Scale(120) + SideTrim() : Scale(20) - SideTrim();
     return {left, client.bottom - Scale(44), left + Scale(100),
             client.bottom - Scale(12)};
 }
@@ -2583,9 +3005,9 @@ RECT IconTileRectForRow(int visibleRow) {
     int top = RowTop(visibleRow);
     if (IsCompact()) {
         int offset = Scale(IsWindows10Style() ? 12 : 8);
-        return {Scale(22), top + offset, Scale(52), top + offset + Scale(30)};
+        return {Scale(16), top + offset, Scale(46), top + offset + Scale(30)};
     }
-    return {Scale(22), top + Scale(12), Scale(58), top + Scale(48)};
+    return {Scale(22) - SideTrim(), top + Scale(12), Scale(58) - SideTrim(), top + Scale(48)};
 }
 
 RECT PercentRectForRow(int visibleRow, int clientWidth);
@@ -2595,11 +3017,11 @@ RECT NameRectForRow(int visibleRow, int clientWidth) {
     // Without mute buttons the name runs up to the percentage.
     int right = g_settings.muteWithIcon
         ? PercentRectForRow(visibleRow, clientWidth).left - Scale(8)
-        : clientWidth - Scale(132);
+        : clientWidth - Scale(IsCompact() ? 126 : 132) + SideTrim();
     if (IsCompact()) {
-        return {Scale(62), top + Scale(2), right, top + Scale(26)};
+        return {Scale(56), top + Scale(2), right, top + Scale(26)};
     }
-    return {Scale(68), top + Scale(7), right, top + Scale(31)};
+    return {Scale(68) - SideTrim(), top + Scale(7), right, top + Scale(31)};
 }
 
 RECT PercentRectForRow(int visibleRow, int clientWidth) {
@@ -2607,31 +3029,33 @@ RECT PercentRectForRow(int visibleRow, int clientWidth) {
     if (g_settings.muteWithIcon) {
         // Master volume lines up with the end of its slider; apps leave room
         // for the pin.
-        int right = clientWidth - Scale(visibleRow ? (IsCompact() ? 50 : 60) : 28);
+        int right = clientWidth - Scale(IsCompact() ? (visibleRow ? 44 : 22)
+                                                    : (visibleRow ? 60 : 28)) +
+                    SideTrim();
         int offset = Scale(IsCompact() ? 2 : 7);
         return {right - Scale(48), top + offset, right, top + offset + Scale(24)};
     }
     if (IsCompact()) {
         if (visibleRow == 0) {
-            return {clientWidth - Scale(100), top + Scale(2),
-                    clientWidth - Scale(50), top + Scale(26)};
+            return {clientWidth - Scale(94), top + Scale(2),
+                    clientWidth - Scale(44), top + Scale(26)};
         }
-        return {clientWidth - Scale(124), top + Scale(2),
-                clientWidth - Scale(76), top + Scale(26)};
+        return {clientWidth - Scale(118), top + Scale(2),
+                clientWidth - Scale(70), top + Scale(26)};
     }
-    return {clientWidth - Scale(124), top + Scale(7),
-            clientWidth - Scale(78), top + Scale(31)};
+    return {clientWidth - Scale(124) + SideTrim(), top + Scale(7),
+            clientWidth - Scale(78) + SideTrim(), top + Scale(31)};
 }
 
 RECT SliderRectForRow(int visibleRow, int clientWidth) {
     int top = RowTop(visibleRow);
     if (IsCompact()) {
         int offset = Scale(IsWindows10Style() ? 36 : 30);
-        return {Scale(62), top + offset, clientWidth - Scale(28),
+        return {Scale(56), top + offset, clientWidth - Scale(22),
                 top + offset + Scale(8)};
     }
-    return {Scale(68), top + Scale(38),
-            clientWidth - Scale(g_settings.muteWithIcon ? 28 : 78), top + Scale(46)};
+    return {Scale(68) - SideTrim(), top + Scale(38),
+            clientWidth - Scale(g_settings.muteWithIcon ? 28 : 78) + SideTrim(), top + Scale(46)};
 }
 
 // Empty when the icons mute instead.
@@ -2639,11 +3063,11 @@ RECT MuteRectForRow(int visibleRow, int clientWidth) {
     int top = RowTop(visibleRow);
     if (g_settings.muteWithIcon) return {};
     if (IsCompact()) {
-        return {clientWidth - Scale(46), top + Scale(2),
-                clientWidth - Scale(22), top + Scale(26)};
+        return {clientWidth - Scale(40), top + Scale(2),
+                clientWidth - Scale(16), top + Scale(26)};
     }
-    return {clientWidth - Scale(58), top + Scale(visibleRow ? 28 : 12),
-            clientWidth - Scale(22), top + Scale(visibleRow ? 58 : 48)};
+    return {clientWidth - Scale(58) + SideTrim(), top + Scale(visibleRow ? 28 : 12),
+            clientWidth - Scale(22) + SideTrim(), top + Scale(visibleRow ? 58 : 48)};
 }
 
 RECT PinRectForRow(int visibleRow, int clientWidth) {
@@ -2651,18 +3075,18 @@ RECT PinRectForRow(int visibleRow, int clientWidth) {
     if (g_settings.muteWithIcon) {
         // In the mute button's place, level with the name.
         if (IsCompact()) {
-            return {clientWidth - Scale(46), top + Scale(2),
-                    clientWidth - Scale(22), top + Scale(26)};
+            return {clientWidth - Scale(40), top + Scale(2),
+                    clientWidth - Scale(16), top + Scale(26)};
         }
-        return {clientWidth - Scale(56), top + Scale(5),
-                clientWidth - Scale(24), top + Scale(33)};
+        return {clientWidth - Scale(56) + SideTrim(), top + Scale(5),
+                clientWidth - Scale(24) + SideTrim(), top + Scale(33)};
     }
     if (IsCompact()) {
-        return {clientWidth - Scale(72), top + Scale(2),
-                clientWidth - Scale(48), top + Scale(26)};
+        return {clientWidth - Scale(66), top + Scale(2),
+                clientWidth - Scale(42), top + Scale(26)};
     }
-    return {clientWidth - Scale(56), top + Scale(1),
-            clientWidth - Scale(24), top + Scale(28)};
+    return {clientWidth - Scale(56) + SideTrim(), top + Scale(1),
+            clientWidth - Scale(24) + SideTrim(), top + Scale(28)};
 }
 
 // Outer thumb size in pixels: the round Windows 11 thumb, border included, or
@@ -3018,7 +3442,8 @@ bool DrawSmoothLabel(HDC dc, const std::wstring& text, const RECT& rect,
         graphics.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
         Gdiplus::StringFormat layout(Gdiplus::StringFormat::GenericTypographic());
         layout.SetFormatFlags(Gdiplus::StringFormatFlagsNoFitBlackBox |
-            ((format & DT_SINGLELINE) ? Gdiplus::StringFormatFlagsNoWrap : 0));
+            ((format & DT_SINGLELINE) ? Gdiplus::StringFormatFlagsNoWrap
+                                       : Gdiplus::StringFormatFlagsLineLimit));
         layout.SetAlignment((format & DT_CENTER) ? Gdiplus::StringAlignmentCenter :
             (format & DT_RIGHT) ? Gdiplus::StringAlignmentFar : Gdiplus::StringAlignmentNear);
         layout.SetLineAlignment((format & DT_VCENTER) ? Gdiplus::StringAlignmentCenter :
@@ -3259,7 +3684,7 @@ void ApplyNameTooltipWindowStyle() {
     if (GetWindowRect(g_nameTooltip, &bounds)) {
         int width = bounds.right - bounds.left;
         int height = bounds.bottom - bounds.top;
-        int radius = Radius(8);
+        int radius = std::min(WindowCornerDiameter(), Scale(16));
 
         HRGN region = CreateRoundRectRgn(
             0, 0, width + 1, height + 1, radius, radius);
@@ -3419,6 +3844,54 @@ COLORREF SurfaceColor(COLORREF base, float highlight) {
 }
 
 void DrawSurface(HDC dc, const RECT& rect, int radius, COLORREF color,
+                 float highlight);
+
+void AddRoundedRect(Gdiplus::GraphicsPath& path, float x, float y, float width,
+                    float height, float radius) {
+    float diameter = std::min({2.0f * radius, width, height});
+    path.AddArc(x, y, diameter, diameter, 180.0f, 90.0f);
+    path.AddArc(x + width - diameter, y, diameter, diameter, 270.0f, 90.0f);
+    path.AddArc(x + width - diameter, y + height - diameter, diameter, diameter, 0.0f, 90.0f);
+    path.AddArc(x, y + height - diameter, diameter, diameter, 90.0f, 90.0f);
+    path.CloseFigure();
+}
+
+// The background of a window drawn with per-pixel transparency, over the
+// matte, with its corners. Larger corners than Windows draws are smoothed,
+// and get a border like the one Windows draws: Fluent's surface stroke, a
+// 40% overlay of a mid gray. It is as translucent as the background.
+void DrawWindowSurface(HDC dc, const RECT& client) {
+    if (!DrawsOwnCorners()) {
+        DrawSurface(dc, client, WindowCornerDiameter(), g_theme.background, 0.0f);
+        return;
+    }
+    Gdiplus::Graphics graphics(dc);
+    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+    auto brush = [](COLORREF color) {
+        return Gdiplus::SolidBrush(
+            Gdiplus::Color(255, GetRValue(color), GetGValue(color), GetBValue(color)));
+    };
+    float width = static_cast<float>(client.right - client.left);
+    float height = static_cast<float>(client.bottom - client.top);
+    float radius = WindowCornerRadius() * g_dpi / 96.0f;
+    float inset = 0.0f;
+    if (g_settings.windowBorder) {
+        Gdiplus::GraphicsPath outline;
+        AddRoundedRect(outline, 0.0f, 0.0f, width, height, radius);
+        auto stroke = brush(SurfaceColor(MixColor(g_theme.background, RGB(117, 117, 117), 0.4f),
+                                         0.0f));
+        graphics.FillPath(&stroke, &outline);
+        inset = 1.0f;
+    }
+    Gdiplus::GraphicsPath surface;
+    AddRoundedRect(surface, inset, inset, width - 2.0f * inset, height - 2.0f * inset,
+                   radius - inset);
+    auto fill = brush(SurfaceColor(g_theme.background, 0.0f));
+    graphics.FillPath(&fill, &surface);
+}
+
+void DrawSurface(HDC dc, const RECT& rect, int radius, COLORREF color,
                  float highlight = 0.0f) {
     DrawRoundedRect(dc, rect, radius, SurfaceColor(color, highlight));
 }
@@ -3566,7 +4039,7 @@ void DrawMuteButton(HDC dc, int visibleRow, int clientWidth, bool muted,
     RECT button = MuteRectForRow(visibleRow, clientWidth);
     if (IsRectEmpty(&button)) return;
     if (muted) {
-        DrawSurface(dc, button, Radius(8), rowColor, rowHighlight + 1.0f);
+        DrawSurface(dc, button, SurfaceRadius(8), rowColor, rowHighlight + 1.0f);
     }
     DrawLabel(dc, VolumeGlyph(volume, muted), button, g_symbolFont,
               muted ? g_theme.accent : IconColor(),
@@ -3720,19 +4193,21 @@ void DrawAudioRow(HDC dc, int visibleRow, int dataRow, int clientWidth) {
         visual.volume = g_dragRow == dataRow ? volume : EaseTowards(visual.volume, volume, 22.0f);
         visual.peak = EaseTowards(visual.peak, peak, peak > visual.peak ? 35.0f : 8.0f);
     }
-    RECT rowRect = {Scale(12), top, clientWidth - Scale(12), top + RowHeight() - Scale(2)};
+    // In the Windows 10 style, rows reach from edge to edge, as in its lists.
+    int rowInset = IsWindows10Style() ? 0 : Edge();
+    RECT rowRect = {rowInset, top, clientWidth - rowInset, top + RowHeight() - Scale(2)};
     COLORREF base = master ? g_theme.panel : g_theme.background;
-    DrawSurface(dc, rowRect, Radius(16), base, visual.hover);
+    DrawSurface(dc, rowRect, SurfaceRadius(16), base, visual.hover);
 
     if (g_settings.keyboardControls && g_selectedRow == dataRow) {
-        RECT marker{Scale(14), top + Scale(12), Scale(17),
+        RECT marker{rowInset + Scale(2), top + Scale(12), rowInset + Scale(5),
                     top + RowHeight() - Scale(14)};
         DrawRoundedRect(dc, marker, Radius(3), g_theme.accent);
     }
 
     RECT iconTile = IconTileRectForRow(visibleRow);
     bool iconHovered = g_settings.muteWithIcon && g_hoverIcon && g_hoverRow == dataRow;
-    DrawSurface(dc, iconTile, Radius(10),
+    DrawSurface(dc, iconTile, SurfaceRadius(10),
                     master ? g_theme.background : g_theme.panel, iconHovered ? 1.5f : 0.0f);
     // The master icon shows its own mute mark. A muted app's icon turns gray,
     // and gets a badge when there are no mute buttons.
@@ -3785,7 +4260,7 @@ void DrawAudioRow(HDC dc, int visibleRow, int dataRow, int clientWidth) {
 void RenderMixerContents(HDC dc, const RECT& client) {
     if (g_paintMatte >= 0) {
         FillSolidRect(dc, client, g_paintMatte ? RGB(255, 255, 255) : RGB(0, 0, 0));
-        DrawSurface(dc, client, Radius(20), g_theme.background);
+        DrawWindowSurface(dc, client);
     } else {
         FillSolidRect(dc, client, g_theme.background);
     }
@@ -3796,13 +4271,14 @@ void RenderMixerContents(HDC dc, const RECT& client) {
     }
 
     RECT pickerRect = OutputPickerRect(client.right);
-    DrawSurface(dc, pickerRect, Radius(16),
-                MixColor(g_theme.panel, RGB(0, 0, 0), 0.15f),
-                g_outputHovered || g_outputMenuOpen ? 1.0f : 0.0f);
-    RECT deviceIconRect = {pickerRect.left + Scale(8), pickerRect.top,
-                           pickerRect.left + Scale(34), pickerRect.bottom};
-    DrawLabel(dc, L"\uE7F5", deviceIconRect, g_symbolFont, IconColor(),
-              DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    // Drawn like the current output in the list below it, with the same
+    // corners, shading, icon and indent.
+    DrawSurface(dc, pickerRect, SurfaceRadius(8), g_theme.background,
+                g_outputHovered || g_outputMenuOpen ? 1.0f : 0.6f);
+    RECT deviceIconRect = {pickerRect.left + Scale(4), pickerRect.top,
+                           pickerRect.left + Scale(30), pickerRect.bottom};
+    DrawLabel(dc, g_endpointName.empty() ? L"\uE7F5" : g_endpointGlyph, deviceIconRect,
+              g_symbolFont, g_theme.text, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     RECT deviceNameRect = DeviceNameRect(client.right);
     DrawLabel(dc, g_endpointName.empty() ? L"No output device" : g_endpointName,
               deviceNameRect, g_bodyFont, g_theme.text,
@@ -3820,7 +4296,7 @@ void RenderMixerContents(HDC dc, const RECT& client) {
             g_closeHoverAmount =
                 EaseTowards(g_closeHoverAmount, g_closeHovered ? 1.0f : 0.0f, 18.0f);
         }
-        DrawSurface(dc, closeRect, Radius(8), g_theme.background, g_closeHoverAmount);
+        DrawSurface(dc, closeRect, SurfaceRadius(8), g_theme.background, g_closeHoverAmount);
         DrawLabel(dc, L"\uE8BB", closeRect, g_symbolFont, IconColor(),
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
@@ -3839,7 +4315,7 @@ void RenderMixerContents(HDC dc, const RECT& client) {
         // highlight, twice as strong: a shade of the background that is as
         // translucent as the background is.
         int middle = (HeaderHeight() + RowHeight() - Scale(2) + RowTop(1)) / 2;
-        RECT line = {Scale(24), middle, client.right - Scale(24),
+        RECT line = {Edge() + Scale(12) - SideTrim(), middle, client.right - Edge() - Scale(12) + SideTrim(),
                      middle + std::max(1, Scale(1))};
         FillSolidRect(dc, line, SurfaceColor(g_theme.background, 2.0f));
 
@@ -3863,7 +4339,7 @@ void RenderMixerContents(HDC dc, const RECT& client) {
         for (bool next : {false, true}) {
             RECT button = PageButtonRect(next, client);
             bool hovered = g_hoverPageButton == (next ? 1 : 0);
-            DrawRoundedRect(dc, button, Radius(8), hovered
+            DrawRoundedRect(dc, button, SurfaceRadius(8), hovered
                 ? MixColor(g_theme.panel, g_theme.text, HoverStrength())
                 : g_theme.panel);
             DrawLabel(dc, next ? L"Next" : L"Previous", button, g_smallFont,
@@ -3974,8 +4450,10 @@ bool PaintTransparentMixer(HWND window, const RECT& client, ULONGLONG now,
     SIZE size{client.right, client.bottom};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     if (!g_openTime && !g_closeTime) {
-        return UpdateLayeredWindow(window, nullptr, nullptr, &size, g_blackFrame.dc,
-                                   &origin, 0, &blend, ULW_ALPHA) != FALSE;
+        BOOL drawn = UpdateLayeredWindow(window, nullptr, nullptr, &size, g_blackFrame.dc,
+                                         &origin, 0, &blend, ULW_ALPHA);
+        SyncCornerBackdrop(Flyout::Mixer, window);
+        return drawn != FALSE;
     }
     // Opening or closing: the frame also moves the window and fades it.
     FlyoutFrame frame = FlyoutFrameAt(now);
@@ -3987,6 +4465,10 @@ bool PaintTransparentMixer(HWND window, const RECT& client, ULONGLONG now,
         ? 0 : static_cast<BYTE>(255.0f * ClampVolume(frame.opacity));
     BOOL result = UpdateLayeredWindow(window, nullptr, &position, &size, g_blackFrame.dc,
                                      &origin, 0, &blend, ULW_ALPHA);
+    if (CornerBackdrop* backdrop = CornerBackdropFor(Flyout::Mixer, window)) {
+        PlaceCornerBackdrop(*backdrop, window, bounds, origin, {client.right, client.bottom},
+                            blend.SourceConstantAlpha / 255.0f);
+    }
     g_slideOffset = frame.offset;
     g_fadeOpacity = frame.opacity;
     if (g_openTime && frame.finished && !g_openWarmup) SettleFlyout(window);
@@ -4001,7 +4483,7 @@ void PaintMixer(HWND hWnd) {
         CompleteHide(hWnd);
         return;
     }
-    bool transparent = g_settings.backgroundOpacity < 100 && !g_transparencyFailed;
+    bool transparent = LayeredMixer();
     if (transparent) {
         RECT content = MixerContentRect(hWnd);
         if (CanReuseTransparentFrame(content, now) &&
@@ -4043,7 +4525,9 @@ void PaintMixer(HWND hWnd) {
         Wh_Log(L"Mixer: transparent rendering failed, using opaque background, error %lu", GetLastError());
         g_transparencyFailed = true;
         ApplyTransparencyStyle(hWnd);
+        ApplyWindowFrame(hWnd);
     }
+    HideCornerBackdrop(Flyout::Mixer);
     g_paintMatte = -1;
     HDC dc = CreateCompatibleDC(windowDc);
     HBITMAP bitmap = CreateCompatibleBitmap(windowDc, client.right, client.bottom);
@@ -4416,7 +4900,7 @@ void ShowMixer(HWND hWnd) {
         g_slideStart = turning ? g_slideOffset : static_cast<float>(g_slideTravel);
         g_fadeStart = turning ? g_fadeOpacity : IsWindows10Style() ? 0.8f : 1.0f;
     }
-    if (opening && g_settings.backgroundOpacity < 100 && !g_transparencyFailed) {
+    if (opening && LayeredMixer()) {
         // A hidden layered window keeps its last frame, and its backdrop
         // effect appears the moment the window is shown. Present the first
         // frame before showing the window, which is fully transparent when
@@ -4640,7 +5124,7 @@ PixelBuffer g_indicatorBlack, g_indicatorWhite;
 void DrawVolumeIndicator(HDC dc, const RECT& client, float volume, bool muted) {
     if (g_paintMatte >= 0) {
         FillSolidRect(dc, client, g_paintMatte ? RGB(255, 255, 255) : RGB(0, 0, 0));
-        DrawSurface(dc, client, Radius(20), g_theme.background);
+        DrawWindowSurface(dc, client);
     } else {
         FillSolidRect(dc, client, g_theme.background);
     }
@@ -4669,7 +5153,7 @@ void PaintLayeredPopup(HWND window, PixelBuffer& blackBuffer, PixelBuffer& white
                        int width, int height, Draw draw) {
     if (!blackBuffer.Ensure(width, height) || !whiteBuffer.Ensure(width, height)) return;
     RECT client{0, 0, width, height};
-    bool transparent = g_settings.backgroundOpacity < 100 && !g_transparencyFailed;
+    bool transparent = LayeredMixer();
     g_paintMatte = transparent ? 0 : -1;
     draw(blackBuffer.dc, client);
     if (transparent) {
@@ -4690,6 +5174,7 @@ void PaintLayeredPopup(HWND window, PixelBuffer& blackBuffer, PixelBuffer& white
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     UpdateLayeredWindow(window, nullptr, nullptr, &size, blackBuffer.dc, &origin, 0, &blend,
                         ULW_ALPHA);
+    SyncCornerBackdrop(window == g_volumeIndicator ? Flyout::Indicator : Flyout::List, window);
 }
 
 void PaintVolumeIndicator(int width, int height) {
@@ -4744,6 +5229,8 @@ void ShowVolumeIndicator(HWND owner) {
 
 LRESULT CALLBACK VolumeIndicatorProc(HWND window, UINT message, WPARAM wParam,
                                      LPARAM lParam) {
+    if (message == WM_WINDOWPOSCHANGED) SyncCornerBackdrop(Flyout::Indicator, window);
+    if (message == WM_DESTROY) HideCornerBackdrop(Flyout::Indicator);
     if (message == WM_NCHITTEST) return HTTRANSPARENT;
     if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
     return DefWindowProcW(window, message, wParam, lParam);
@@ -5301,11 +5788,224 @@ HICON CreateVolumeIcon(int pixels, COLORREF color, float volume, bool muted) {
     return CreateGlyphIcon(pixels, VolumeGlyph(volume, muted), color);
 }
 
+// Removes the spaces and the one pair of quotes around a pasted path, as
+// "Copy as path" adds, and expands variables such as %USERPROFILE%.
+std::wstring CustomTrayIconPath(const std::wstring& setting) {
+    std::wstring path = TrimSetting(setting.c_str());
+    if (path.size() >= 2 && path.front() == L'"' && path.back() == L'"') {
+        path = TrimSetting(path.substr(1, path.size() - 2).c_str());
+    }
+    if (path.find(L'%') != std::wstring::npos) {
+        DWORD length = ExpandEnvironmentStringsW(path.c_str(), nullptr, 0);
+        std::wstring expanded(length, L'\0');
+        if (length && ExpandEnvironmentStringsW(path.c_str(), expanded.data(), length) == length) {
+            expanded.resize(length - 1);
+            path = std::move(expanded);
+        }
+    }
+    return path;
+}
+
+// A square 32-bit top-down bitmap to draw an icon into, and its pixels.
+HBITMAP CreateIconBitmap(int pixels, DWORD** bits) {
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), pixels, -pixels, 1, 32, BI_RGB};
+    void* memory = nullptr;
+    HBITMAP bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &memory, nullptr, 0);
+    *bits = static_cast<DWORD*>(memory);
+    if (bitmap && !memory) {
+        DeleteObject(bitmap);
+        return nullptr;
+    }
+    return bitmap;
+}
+
+// An icon of a bitmap from CreateIconBitmap, in straight (not premultiplied)
+// alpha as icons take it. Null when every pixel is transparent. The bitmap
+// stays the caller's.
+HICON IconFromColorBitmap(HBITMAP bitmap, const DWORD* bits, int pixels) {
+    GdiFlush();
+    if (std::none_of(bits, bits + static_cast<size_t>(pixels) * pixels,
+                     [](DWORD value) { return (value >> 24) != 0; })) {
+        return nullptr;
+    }
+    std::vector<BYTE> maskBits(((pixels + 15) / 16) * 2 * pixels, 0);
+    HBITMAP mask = CreateBitmap(pixels, pixels, 1, 1, maskBits.data());
+    if (!mask) return nullptr;
+    ICONINFO iconInfo{};
+    iconInfo.fIcon = TRUE;
+    iconInfo.hbmColor = bitmap;
+    iconInfo.hbmMask = mask;
+    HICON icon = CreateIconIndirect(&iconInfo);
+    DeleteObject(mask);
+    return icon;
+}
+
+// Draws an SVG with Direct2D, which Windows 10 1703 and later have, scaled
+// to fit the square and centered. The SVG is laid out at its own size, or
+// the icon's when it gives none, and then scaled: Direct2D does not change
+// the attributes of a loaded SVG reliably, so the file is left as it is.
+HICON LoadSvgIcon(const std::wstring& path, int pixels) {
+    IStream* stream = nullptr;
+    if (FAILED(SHCreateStreamOnFileEx(path.c_str(), STGM_READ | STGM_SHARE_DENY_NONE,
+                                      FILE_ATTRIBUTE_NORMAL, FALSE, nullptr, &stream))) {
+        return nullptr;
+    }
+    DWORD* bits = nullptr;
+    HBITMAP bitmap = CreateIconBitmap(pixels, &bits);
+    HDC dc = CreateCompatibleDC(nullptr);
+    HGDIOBJ previous = dc && bitmap ? SelectObject(dc, bitmap) : nullptr;
+    ID2D1Factory* factory = nullptr;
+    ID2D1DCRenderTarget* target = nullptr;
+    ID2D1DeviceContext5* context = nullptr;
+    ID2D1SvgDocument* document = nullptr;
+    ID2D1SvgElement* root = nullptr;
+    bool drawn = false;
+    float side = static_cast<float>(pixels);
+    D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    RECT area{0, 0, pixels, pixels};
+    if (previous &&
+        SUCCEEDED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &factory)) &&
+        SUCCEEDED(factory->CreateDCRenderTarget(&properties, &target)) &&
+        SUCCEEDED(target->BindDC(dc, &area)) &&
+        SUCCEEDED(target->QueryInterface(__uuidof(ID2D1DeviceContext5),
+                                         reinterpret_cast<void**>(&context))) &&
+        SUCCEEDED(context->CreateSvgDocument(stream, D2D1::SizeF(side, side), &document))) {
+        // The size the SVG asks for, in pixels. A viewBox maps into it.
+        float width = side, height = side;
+        document->GetRoot(&root);
+        D2D1_SVG_LENGTH length{};
+        if (root &&
+            SUCCEEDED(root->GetAttributeValue(L"width", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH,
+                                              &length, sizeof(length))) &&
+            length.units == D2D1_SVG_LENGTH_UNITS_NUMBER && length.value > 0.0f) {
+            width = length.value;
+        }
+        if (root &&
+            SUCCEEDED(root->GetAttributeValue(L"height", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH,
+                                              &length, sizeof(length))) &&
+            length.units == D2D1_SVG_LENGTH_UNITS_NUMBER && length.value > 0.0f) {
+            height = length.value;
+        }
+        float scale = std::min(side / width, side / height);
+        document->SetViewportSize(D2D1::SizeF(width, height));
+        target->BeginDraw();
+        target->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
+        target->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale) *
+                             D2D1::Matrix3x2F::Translation((side - width * scale) / 2.0f,
+                                                           (side - height * scale) / 2.0f));
+        context->DrawSvgDocument(document);
+        drawn = SUCCEEDED(target->EndDraw());
+    }
+    if (root) root->Release();
+    if (document) document->Release();
+    if (context) context->Release();
+    if (target) target->Release();
+    if (factory) factory->Release();
+    stream->Release();
+    if (previous) SelectObject(dc, previous);
+    if (dc) DeleteDC(dc);
+    HICON icon = nullptr;
+    if (drawn) {
+        // Direct2D draws premultiplied colors; icons take straight ones.
+        GdiFlush();
+        for (size_t i = 0; i < static_cast<size_t>(pixels) * pixels; ++i) {
+            DWORD alpha = bits[i] >> 24;
+            if (!alpha || alpha == 255) continue;
+            auto straight = [&](int shift) {
+                return std::min<DWORD>(255, (((bits[i] >> shift) & 255) * 255 + alpha / 2) /
+                                                alpha) << shift;
+            };
+            bits[i] = (alpha << 24) | straight(16) | straight(8) | straight(0);
+        }
+        icon = IconFromColorBitmap(bitmap, bits, pixels);
+    }
+    if (bitmap) DeleteObject(bitmap);
+    return icon;
+}
+
+// Any other image GDI+ reads, such as PNG, JPEG, BMP or GIF, scaled to fit
+// the square and centered.
+HICON LoadPictureIcon(const std::wstring& path, int pixels) {
+    if (!g_gdiplusToken) return nullptr;
+    Gdiplus::Bitmap source(path.c_str());
+    UINT width = source.GetWidth(), height = source.GetHeight();
+    if (source.GetLastStatus() != Gdiplus::Ok || !width || !height) return nullptr;
+    DWORD* bits = nullptr;
+    HBITMAP bitmap = CreateIconBitmap(pixels, &bits);
+    if (!bitmap) return nullptr;
+    bool drawn = false;
+    {
+        // GDI+ draws into the bitmap's own pixels, in straight alpha.
+        Gdiplus::Bitmap square(pixels, pixels, pixels * 4, PixelFormat32bppARGB,
+                               reinterpret_cast<BYTE*>(bits));
+        Gdiplus::Graphics graphics(&square);
+        graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
+        graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+        float scale = std::min(static_cast<float>(pixels) / width,
+                               static_cast<float>(pixels) / height);
+        float drawnWidth = width * scale, drawnHeight = height * scale;
+        // Without this, the scaling fades the picture's edges.
+        Gdiplus::ImageAttributes edges;
+        edges.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+        drawn = graphics.DrawImage(&source,
+                    Gdiplus::RectF((pixels - drawnWidth) / 2.0f, (pixels - drawnHeight) / 2.0f,
+                                   drawnWidth, drawnHeight),
+                    0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height),
+                    Gdiplus::UnitPixel, &edges) == Gdiplus::Ok;
+        graphics.Flush(Gdiplus::FlushIntentionSync);
+    }
+    HICON icon = drawn ? IconFromColorBitmap(bitmap, bits, pixels) : nullptr;
+    DeleteObject(bitmap);
+    return icon;
+}
+
+// The user's own tray icon, `pixels` square, or null when the file can't be
+// used. Icon files hold sizes of their own; Windows picks the closest.
+HICON LoadCustomTrayIcon(const std::wstring& path, int pixels) {
+    if (path.empty()) return nullptr;
+    PCWSTR extension = PathFindExtensionW(path.c_str());
+    if (_wcsicmp(extension, L".ico") == 0) {
+        return static_cast<HICON>(LoadImageW(nullptr, path.c_str(), IMAGE_ICON, pixels, pixels,
+                                             LR_LOADFROMFILE));
+    }
+    if (_wcsicmp(extension, L".svg") == 0) return LoadSvgIcon(path, pixels);
+    return LoadPictureIcon(path, pixels);
+}
+
+// The custom tray icon at this size, loaded again only when the path or the
+// size changed. A file that can't be used is tried once, not on every update.
+HICON CustomTrayIcon(int pixels) {
+    if (g_settings.customTrayIcon.empty()) {
+        if (g_customTrayIcon) DestroyIcon(g_customTrayIcon);
+        g_customTrayIcon = nullptr;
+        g_customTrayIconKey.clear();
+        return nullptr;
+    }
+    std::wstring key = g_settings.customTrayIcon + L"|" + std::to_wstring(pixels);
+    if (key != g_customTrayIconKey) {
+        if (g_customTrayIcon) DestroyIcon(g_customTrayIcon);
+        g_customTrayIcon = LoadCustomTrayIcon(g_settings.customTrayIcon, pixels);
+        g_customTrayIconKey = std::move(key);
+        if (!g_customTrayIcon) {
+            Wh_Log(L"Mixer: custom tray icon '%s' could not be used; showing the volume icon",
+                   g_settings.customTrayIcon.c_str());
+        }
+    }
+    return g_customTrayIcon;
+}
+
 HICON CreateTrayIcon(float volume, bool muted) {
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     UINT trayDpi = taskbar ? GetDpiForWindow(taskbar) : 96;
     if (!trayDpi) trayDpi = 96;
     int pixels = std::max(16, GetSystemMetricsForDpi(SM_CXSMICON, trayDpi));
+    if (HICON custom = CustomTrayIcon(pixels)) {
+        if (HICON copy = CopyIcon(custom)) return copy;
+    }
     DWORD light = 0, size = sizeof(light);
     RegGetValueW(HKEY_CURRENT_USER,
         L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
@@ -5389,8 +6089,10 @@ void RefreshMasterIcons(HWND hWnd, bool force) {
     float volume = GetMasterVolume();
     PCWSTR glyph = VolumeGlyph(volume, muted);
     int percent = VolumePercent(volume);
-    bool changed = !g_trayIconGlyph || wcscmp(glyph, g_trayIconGlyph) != 0 ||
-                   (g_settings.trayPercent && percent != g_trayIconPercent);
+    // A custom tray icon looks the same at any volume.
+    bool changed = !g_customTrayIcon &&
+                   (!g_trayIconGlyph || wcscmp(glyph, g_trayIconGlyph) != 0 ||
+                    (g_settings.trayPercent && percent != g_trayIconPercent));
     SetTrayIcon(hWnd, force || changed ? CreateTrayIcon(volume, muted) : nullptr,
                 TrayTip(volume, muted));
     g_trayIconGlyph = glyph;
@@ -5683,7 +6385,8 @@ struct OutputDevice {
     PCWSTR glyph;
 };
 
-// The icon for the kind of device: headphones, a display, or speakers.
+// The icon for the kind of device, as in the Windows sound output list:
+// headphones, a headset, a phone, a display, or speakers.
 PCWSTR ReadEndpointGlyph(IMMDevice* device) {
     PCWSTR glyph = L"\uE7F5";
     IPropertyStore* store = nullptr;
@@ -5691,8 +6394,12 @@ PCWSTR ReadEndpointGlyph(IMMDevice* device) {
     PROPVARIANT value;
     PropVariantInit(&value);
     if (SUCCEEDED(store->GetValue(kEndpointFormFactor, &value)) && value.vt == VT_UI4) {
-        if (value.ulVal == Headphones || value.ulVal == Headset) {
+        if (value.ulVal == Headphones) {
             glyph = L"\uE7F6";
+        } else if (value.ulVal == Headset) {
+            glyph = L"\uE95B";
+        } else if (value.ulVal == Handset) {
+            glyph = L"\uE717";
         } else if (value.ulVal == DigitalAudioDisplayDevice) {
             glyph = L"\uE7F4";  // Over HDMI or DisplayPort.
         }
@@ -5719,8 +6426,10 @@ HRESULT SetPlaybackOutput(const std::wstring& id) {
     return result;
 }
 
-// The list of outputs under the picker, drawn like the mixer. Its window never
-// takes the focus, so the mixer stays active and keeps the keyboard.
+// The list of outputs under the picker, laid out like the Windows sound
+// output list: long names wrap onto a second line, and the list scrolls by
+// pixels. Its window never takes the focus, so the mixer stays active and
+// keeps the keyboard.
 struct OutputList {
     HWND window = nullptr;
     const std::vector<OutputDevice>* outputs = nullptr;
@@ -5728,18 +6437,30 @@ struct OutputList {
     int current = -1;          // The default output.
     int hover = -1;            // Under the pointer.
     int focus = -1;            // Chosen with the arrow keys.
-    int scroll = 0;            // The first output shown.
-    int visible = 1;           // How many fit.
+    int scroll = 0;            // How far the list is scrolled, in pixels.
+    int scrollTarget = 0;      // Where it is scrolling to.
+    float scrollExact = 0.0f;
+    int drag = -1;             // Where the scroll bar's thumb is held, or -1.
+    bool barHot = false;       // The pointer is over the scroll bar.
+    float barHover = 0.0f;     // How far the thumb has widened.
+    bool animating = false;
+    ULONGLONG lastStep = 0;
+    int viewport = 0;          // Height of the area the items show in.
+    int content = 0;           // Height of all the items together.
+    int lineHeight = 0;        // Of the body font.
+    std::vector<int> tops;     // Where each item starts within the content.
+    std::vector<int> heights;
+    std::vector<int> lines;    // Lines each name needs; over 2 is cut short.
     bool tracking = false;
 };
 OutputList g_outputList;
 PixelBuffer g_outputListBlack, g_outputListWhite;
 
-int OutputItemHeight() {
-    return Scale(IsCompact() ? 36 : 40);
+int OutputListPadding() {
+    return Scale(4);
 }
 
-int OutputListPadding() {
+int OutputItemGap() {
     return Scale(4);
 }
 
@@ -5747,49 +6468,207 @@ int OutputCount() {
     return static_cast<int>(g_outputList.outputs->size());
 }
 
+// One line is 32 pixels tall; a second line adds its own height.
+int OutputItemHeight(int lines) {
+    return std::max(Scale(32), Scale(12) + std::min(lines, 2) * g_outputList.lineHeight);
+}
+
 RECT OutputItemRect(int index, int width) {
-    int top = OutputListPadding() + (index - g_outputList.scroll) * OutputItemHeight();
-    return {OutputListPadding(), top, width - OutputListPadding(), top + OutputItemHeight()};
+    int padding = OutputListPadding();
+    int top = padding + g_outputList.tops[index] - g_outputList.scroll;
+    return {padding, top, width - padding, top + g_outputList.heights[index]};
 }
 
 RECT OutputNameRect(int index, int width) {
     RECT item = OutputItemRect(index, width);
-    return {item.left + Scale(34), item.top, item.right - Scale(12), item.bottom};
+    RECT name{item.left + Scale(34), item.top, item.right - Scale(12), item.bottom};
+    if (g_outputList.lines[index] > 1) {
+        // Exactly two lines tall, so a third never shows in part.
+        int height = 2 * g_outputList.lineHeight + 1;
+        name.top = (item.top + item.bottom - height) / 2;
+        name.bottom = name.top + height;
+    }
+    return name;
+}
+
+int OutputNameWidth(int listWidth) {
+    return listWidth - 2 * OutputListPadding() - Scale(34) - Scale(12);
+}
+
+// How many lines `text` takes in the body font when wrapped to `width`.
+// Measured the way DrawSmoothLabel draws, supersampled. Also gives the
+// height of one line.
+int CountWrappedLines(HWND window, const std::wstring& text, int width, int* lineHeight) {
+    if (g_bodyTypography && g_bodyTypography->GetLastStatus() == Gdiplus::Ok) {
+        Gdiplus::Bitmap bitmap(1, 1, PixelFormat32bppARGB);
+        Gdiplus::Graphics graphics(&bitmap);
+        graphics.SetPageUnit(Gdiplus::UnitPixel);
+        graphics.ScaleTransform(static_cast<float>(TEXT_SUPERSAMPLE),
+                                static_cast<float>(TEXT_SUPERSAMPLE));
+        graphics.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
+        Gdiplus::StringFormat layout(Gdiplus::StringFormat::GenericTypographic());
+        layout.SetFormatFlags(Gdiplus::StringFormatFlagsNoFitBlackBox);
+        layout.SetTrimming(Gdiplus::StringTrimmingNone);
+        Gdiplus::RectF line{};
+        Gdiplus::RectF bounds{};
+        INT fitted = 0, lines = 0;
+        if (graphics.MeasureString(L"Ag", 2, g_bodyTypography, Gdiplus::PointF(0.0f, 0.0f),
+                                   &layout, &line) == Gdiplus::Ok &&
+            graphics.MeasureString(text.c_str(), static_cast<int>(text.size()),
+                                   g_bodyTypography,
+                                   Gdiplus::RectF(0.0f, 0.0f, static_cast<float>(width),
+                                                  100000.0f),
+                                   &layout, &bounds, &fitted, &lines) == Gdiplus::Ok) {
+            *lineHeight = static_cast<int>(std::ceil(line.Height));
+            return std::max(1, static_cast<int>(lines));
+        }
+    }
+    int result = 1;
+    *lineHeight = Scale(19);
+    HDC dc = GetDC(window);
+    if (!dc) return result;
+    HGDIOBJ oldFont = SelectObject(dc, g_bodyFont);
+    TEXTMETRICW metrics{};
+    if (GetTextMetricsW(dc, &metrics) && metrics.tmHeight > 0) {
+        *lineHeight = metrics.tmHeight;
+        RECT measured{0, 0, width, 0};
+        DrawTextW(dc, text.c_str(), -1, &measured, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        result = std::max<int>(1, (measured.bottom + metrics.tmHeight - 1) / metrics.tmHeight);
+    }
+    SelectObject(dc, oldFont);
+    ReleaseDC(window, dc);
+    return result;
+}
+
+// Lays out the items and works out the height of all of them together.
+void LayOutOutputs(HWND owner, int listWidth) {
+    int lineHeight = Scale(19);
+    for (const OutputDevice& output : *g_outputList.outputs) {
+        g_outputList.lines.push_back(
+            CountWrappedLines(owner, output.name, OutputNameWidth(listWidth), &lineHeight));
+    }
+    g_outputList.lineHeight = lineHeight;
+    int top = 0;
+    for (int lines : g_outputList.lines) {
+        g_outputList.tops.push_back(top);
+        g_outputList.heights.push_back(OutputItemHeight(lines));
+        top += g_outputList.heights.back() + OutputItemGap();
+    }
+    g_outputList.content = g_outputList.tops.empty() ? Scale(32) : top - OutputItemGap();
+}
+
+// Tall enough for the setting's number of outputs wherever the list is
+// scrolled to. Two-line names make some outputs taller than others.
+int OutputListWantedHeight() {
+    int count = OutputCount();
+    int shown = g_settings.maxVisibleOutputs;
+    if (count <= shown) return g_outputList.content;
+    int tallest = 0;
+    for (int i = 0; i + shown <= count; ++i) {
+        int last = i + shown - 1;
+        tallest = std::max(tallest, g_outputList.tops[last] + g_outputList.heights[last] -
+                                        g_outputList.tops[i]);
+    }
+    return tallest;
 }
 
 int OutputItemAt(POINT point, int width) {
     int padding = OutputListPadding();
-    if (point.x < padding || point.x >= width - padding || point.y < padding) return -1;
-    int index = g_outputList.scroll + (point.y - padding) / OutputItemHeight();
-    if (index >= g_outputList.scroll + g_outputList.visible || index >= OutputCount()) {
+    if (point.x < padding || point.x >= width - padding || point.y < padding ||
+        point.y >= padding + g_outputList.viewport) {
         return -1;
     }
-    return index;
+    int y = point.y - padding + g_outputList.scroll;
+    for (size_t i = 0; i < g_outputList.tops.size(); ++i) {
+        if (y >= g_outputList.tops[i] && y < g_outputList.tops[i] + g_outputList.heights[i]) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;  // In the gap between two items.
+}
+
+int MaxOutputScroll() {
+    return std::max(0, g_outputList.content - g_outputList.viewport);
+}
+
+// To the right of the items, the width of the widened thumb and its margin.
+// Empty when everything fits.
+RECT OutputScrollTrack(int width) {
+    if (!MaxOutputScroll()) return {};
+    int padding = OutputListPadding();
+    return {width - Scale(11), padding, width, padding + g_outputList.viewport};
+}
+
+RECT OutputScrollThumb(int width) {
+    RECT track = OutputScrollTrack(width);
+    if (IsRectEmpty(&track)) return {};
+    int view = g_outputList.viewport;
+    int thumb = std::max(Scale(24), MulDiv(view, view, g_outputList.content));
+    int top = track.top + MulDiv(view - thumb, g_outputList.scroll, MaxOutputScroll());
+    return {track.left, top, track.right, top + thumb};
+}
+
+void StartOutputAnimation() {
+    if (g_outputList.animating || !g_outputList.window) return;
+    g_outputList.lastStep = AnimationClock();
+    g_outputList.animating =
+        SetTimer(g_outputList.window, TIMER_OUTPUT_SCROLL, 15, nullptr) != 0;
+}
+
+// Scrolls smoothly over several frames, like the Wireless Quick Settings list.
+void ScrollOutputList(int offset) {
+    offset = ClampInt(offset, 0, MaxOutputScroll());
+    if (offset == g_outputList.scrollTarget) return;
+    g_outputList.scrollTarget = offset;
+    StartOutputAnimation();
+}
+
+// Scrolls just far enough to show the whole item: smoothly, or at once when
+// the list opens.
+void RevealOutput(int index, bool smooth) {
+    int target = g_outputList.scrollTarget;
+    int top = g_outputList.tops[index];
+    int bottom = top + g_outputList.heights[index];
+    if (top < target) {
+        target = top;
+    } else if (bottom > target + g_outputList.viewport) {
+        target = bottom - g_outputList.viewport;
+    }
+    target = ClampInt(target, 0, MaxOutputScroll());
+    if (smooth) {
+        ScrollOutputList(target);
+    } else {
+        g_outputList.scroll = g_outputList.scrollTarget = target;
+        g_outputList.scrollExact = static_cast<float>(target);
+    }
 }
 
 // The icons and names line up with those of the picker above.
 void DrawOutputList(HDC dc, const RECT& client) {
     if (g_paintMatte >= 0) {
         FillSolidRect(dc, client, g_paintMatte ? RGB(255, 255, 255) : RGB(0, 0, 0));
-        DrawSurface(dc, client, Radius(20), g_theme.background);
+        DrawWindowSurface(dc, client);
     } else {
         FillSolidRect(dc, client, g_theme.background);
     }
+    int padding = OutputListPadding();
     if (g_outputList.outputs->empty()) {
-        RECT text = OutputItemRect(0, client.right);
-        text.left += Scale(34);
+        RECT text{padding + Scale(34), padding, client.right - padding - Scale(12),
+                  padding + g_outputList.viewport};
         DrawLabel(dc, g_outputList.message, text, g_bodyFont, g_theme.secondaryText,
                   DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         return;
     }
-    int last = std::min(OutputCount(), g_outputList.scroll + g_outputList.visible);
-    for (int i = g_outputList.scroll; i < last; ++i) {
-        const OutputDevice& output = (*g_outputList.outputs)[i];
+    // Items scrolled partly out of view are cut off at the list's padding.
+    IntersectClipRect(dc, 0, padding, client.right, padding + g_outputList.viewport);
+    for (int i = 0; i < OutputCount(); ++i) {
         RECT item = OutputItemRect(i, client.right);
+        if (item.bottom <= padding || item.top >= padding + g_outputList.viewport) continue;
+        const OutputDevice& output = (*g_outputList.outputs)[i];
         bool current = i == g_outputList.current;
         bool lit = i == g_outputList.hover || i == g_outputList.focus;
         if (lit || current) {
-            DrawSurface(dc, item, Radius(8), g_theme.background, lit ? 1.0f : 0.6f);
+            DrawSurface(dc, item, SurfaceRadius(8), g_theme.background, lit ? 1.0f : 0.6f);
         }
         if (current) {
             int middle = (item.top + item.bottom) / 2;
@@ -5797,10 +6676,22 @@ void DrawOutputList(HDC dc, const RECT& client) {
             DrawRoundedRect(dc, bar, Radius(3), g_theme.accent);
         }
         RECT icon{item.left + Scale(4), item.top, item.left + Scale(30), item.bottom};
-        DrawLabel(dc, output.glyph, icon, g_symbolFont, IconColor(),
+        DrawLabel(dc, output.glyph, icon, g_symbolFont, g_theme.text,
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        UINT wrap = g_outputList.lines[i] > 1 ? DT_WORDBREAK : DT_SINGLELINE;
         DrawLabel(dc, output.name, OutputNameRect(i, client.right), g_bodyFont, g_theme.text,
-                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+                  DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS | wrap);
+    }
+    SelectClipRgn(dc, nullptr);
+    RECT thumb = OutputScrollThumb(client.right);
+    if (!IsRectEmpty(&thumb)) {
+        // Thin until the pointer is on it, as in Windows.
+        bool held = g_outputList.drag >= 0;
+        thumb.right -= Scale(3);
+        thumb.left = thumb.right - Scale(2) -
+                     static_cast<int>(Scale(3) * g_outputList.barHover);
+        DrawRoundedRect(dc, thumb, Radius(3), MixColor(g_theme.secondaryText,
+                        g_theme.background, held ? 0.1f : 0.35f));
     }
 }
 
@@ -5811,24 +6702,28 @@ void PaintOutputList() {
                       rect.right - rect.left, rect.bottom - rect.top, DrawOutputList);
 }
 
-// A name cut short by the list shows in full in the mixer's name tooltip,
+// A name too long for two lines shows in full in the mixer's name tooltip,
 // after the same delay.
 void UpdateOutputTooltip() {
     HWND list = g_outputList.window;
     CancelNameTooltip(list);
     int index = g_outputList.hover;
-    if (index < 0) return;
-    RECT client;
-    GetClientRect(list, &client);
-    const std::wstring& name = (*g_outputList.outputs)[index].name;
-    if (!NameIsClipped(list, name, OutputNameRect(index, client.right))) return;
-    g_nameTooltipText = name;
+    if (index < 0 || g_outputList.lines[index] <= 2) return;
+    g_nameTooltipText = (*g_outputList.outputs)[index].name;
     g_nameTooltipClipped = true;
     SetTimer(list, TIMER_NAME_TOOLTIP, NAME_TOOLTIP_DELAY, nullptr);
 }
 
+void StepOutputAnimation();
+
 LRESULT CALLBACK OutputListProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_WINDOWPOSCHANGED) SyncCornerBackdrop(Flyout::List, window);
+    if (message == WM_DESTROY) HideCornerBackdrop(Flyout::List);
     if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    if (message == WM_TIMER && wParam == TIMER_OUTPUT_SCROLL) {
+        if (g_outputList.window == window) StepOutputAnimation();
+        return 0;
+    }
     if (message == WM_TIMER && wParam == TIMER_NAME_TOOLTIP) {
         KillTimer(window, TIMER_NAME_TOOLTIP);
         POINT cursor{};
@@ -5848,18 +6743,81 @@ void SetOutputHover(int index) {
     PaintOutputList();
 }
 
-void ScrollOutputList(int first) {
-    first = ClampInt(first, 0, std::max(0, OutputCount() - g_outputList.visible));
-    if (first == g_outputList.scroll) return;
-    g_outputList.scroll = first;
-    POINT cursor{};
-    GetCursorPos(&cursor);
-    ScreenToClient(g_outputList.window, &cursor);
+// Moves the list one frame towards its scroll target, and the thumb towards
+// its width. Runs on TIMER_OUTPUT_SCROLL until both arrive.
+void StepOutputAnimation() {
+    ULONGLONG now = AnimationClock();
+    float seconds = std::min(0.05f, (now - g_outputList.lastStep) / 1000000.0f);
+    g_outputList.lastStep = now;
+    auto ease = [&](float current, float target, float speed) {
+        if (!g_motionEnabled) return target;
+        return current + (target - current) * (1.0f - std::exp(-speed * seconds));
+    };
+
+    if (g_outputList.scroll != g_outputList.scrollTarget) {
+        if (std::lround(g_outputList.scrollExact) != g_outputList.scroll) {
+            g_outputList.scrollExact = static_cast<float>(g_outputList.scroll);
+        }
+        float target = static_cast<float>(g_outputList.scrollTarget);
+        g_outputList.scrollExact = ease(g_outputList.scrollExact, target, 16.0f);
+        if (std::abs(g_outputList.scrollExact - target) < 0.5f) {
+            g_outputList.scrollExact = target;
+        }
+        g_outputList.scroll = static_cast<int>(std::lround(g_outputList.scrollExact));
+        // A different output is under the pointer now. Arrow keys keep their
+        // own highlight.
+        if (g_outputList.focus < 0 && g_outputList.drag < 0) {
+            POINT cursor{};
+            GetCursorPos(&cursor);
+            ScreenToClient(g_outputList.window, &cursor);
+            RECT client;
+            GetClientRect(g_outputList.window, &client);
+            int hover = g_outputList.barHot ? -1 : OutputItemAt(cursor, client.right);
+            if (hover != g_outputList.hover) {
+                g_outputList.hover = hover;
+                UpdateOutputTooltip();
+            }
+        }
+    }
+
+    float wide = g_outputList.barHot || g_outputList.drag >= 0 ? 1.0f : 0.0f;
+    g_outputList.barHover = ease(g_outputList.barHover, wide, 18.0f);
+    if (std::abs(g_outputList.barHover - wide) < 0.001f) g_outputList.barHover = wide;
+
+    PaintOutputList();
+    if (g_outputList.scroll == g_outputList.scrollTarget && g_outputList.barHover == wide) {
+        KillTimer(g_outputList.window, TIMER_OUTPUT_SCROLL);
+        g_outputList.animating = false;
+    }
+}
+
+// Keeps the same spot of the thumb under the pointer, without animation.
+void DragOutputScrollBar(int pointerY) {
     RECT client;
     GetClientRect(g_outputList.window, &client);
-    g_outputList.hover = OutputItemAt(cursor, client.right);
-    UpdateOutputTooltip();
+    RECT thumb = OutputScrollThumb(client.right);
+    int room = g_outputList.viewport - (thumb.bottom - thumb.top);
+    if (room <= 0) return;
+    int position = MulDiv(pointerY - g_outputList.drag - OutputListPadding(),
+                          MaxOutputScroll(), room);
+    position = ClampInt(position, 0, MaxOutputScroll());
+    g_outputList.scroll = g_outputList.scrollTarget = position;
+    g_outputList.scrollExact = static_cast<float>(position);
     PaintOutputList();
+}
+
+// Starts dragging the thumb. If the press is beside it, the thumb moves to
+// the pointer first.
+void PressOutputScrollBar(int pointerY) {
+    RECT client;
+    GetClientRect(g_outputList.window, &client);
+    RECT thumb = OutputScrollThumb(client.right);
+    bool onThumb = pointerY >= thumb.top && pointerY < thumb.bottom;
+    g_outputList.drag = onThumb ? pointerY - thumb.top : (thumb.bottom - thumb.top) / 2;
+    SetCapture(g_outputList.window);
+    SetOutputHover(-1);
+    DragOutputScrollBar(pointerY);
+    StartOutputAnimation();
 }
 
 void FocusOutput(int index) {
@@ -5868,11 +6826,7 @@ void FocusOutput(int index) {
     g_outputList.focus = index;
     g_outputList.hover = -1;
     UpdateOutputTooltip();
-    if (index < g_outputList.scroll) {
-        g_outputList.scroll = index;
-    } else if (index >= g_outputList.scroll + g_outputList.visible) {
-        g_outputList.scroll = index - g_outputList.visible + 1;
-    }
+    RevealOutput(index, true);
     PaintOutputList();
 }
 
@@ -5882,28 +6836,32 @@ int RunOutputList(HWND owner, const std::vector<OutputDevice>& outputs, int curr
                   PCWSTR message) {
     RECT client;
     GetClientRect(owner, &client);
+    // The items line up with the picker, so the window reaches past it on
+    // both sides by the list's padding.
     RECT picker = OutputPickerRect(client.right);
+    InflateRect(&picker, OutputListPadding(), 0);
     MapWindowPoints(owner, nullptr, reinterpret_cast<POINT*>(&picker), 2);
     MONITORINFO info = {sizeof(info)};
     GetMonitorInfoW(MonitorFromRect(&picker, MONITOR_DEFAULTTONEAREST), &info);
-
-    // Below the picker, or above it when there is more room there.
-    int gap = Scale(4), padding = OutputListPadding(), itemHeight = OutputItemHeight();
-    int count = std::max<int>(1, static_cast<int>(outputs.size()));
-    int below = info.rcWork.bottom - picker.bottom - gap;
-    int above = picker.top - gap - info.rcWork.top;
-    bool down = below >= 2 * padding + count * itemHeight || below >= above;
-    int visible = ClampInt(((down ? below : above) - 2 * padding) / itemHeight, 1, count);
-    int width = picker.right - picker.left;
-    int height = 2 * padding + visible * itemHeight;
-    int y = down ? picker.bottom + gap : picker.top - gap - height;
 
     g_outputList = {};
     g_outputList.outputs = &outputs;
     g_outputList.message = message;
     g_outputList.current = current;
-    g_outputList.visible = visible;
-    if (current >= visible) g_outputList.scroll = current - visible + 1;
+    int width = picker.right - picker.left;
+    LayOutOutputs(owner, width);
+
+    // Below the picker, or above it when there is more room there.
+    int gap = Scale(4), padding = OutputListPadding();
+    int below = info.rcWork.bottom - picker.bottom - gap;
+    int above = picker.top - gap - info.rcWork.top;
+    int wanted = OutputListWantedHeight();
+    bool down = below >= 2 * padding + wanted || below >= above;
+    int room = (down ? below : above) - 2 * padding;
+    g_outputList.viewport = std::min(wanted, std::max(Scale(32), room));
+    int height = 2 * padding + g_outputList.viewport;
+    int y = down ? picker.bottom + gap : picker.top - gap - height;
+    if (current >= 0) RevealOutput(current, false);
     g_outputList.window = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
         OUTPUT_LIST_CLASS, L"", WS_POPUP, picker.left, y, width, height, owner, nullptr,
@@ -5951,19 +6909,43 @@ int RunOutputList(HWND owner, const std::vector<OutputDevice>& outputs, int curr
                     TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, list, 0};
                     g_outputList.tracking = TrackMouseEvent(&track) != FALSE;
                 }
-                g_outputList.focus = -1;
-                SetOutputHover(OutputItemAt(point, width));
+                if (g_outputList.drag >= 0) {
+                    DragOutputScrollBar(point.y);
+                    continue;
+                }
+                {
+                    RECT track = OutputScrollTrack(width);
+                    bool hot = PtInRect(&track, point) != FALSE;
+                    if (hot != g_outputList.barHot) {
+                        g_outputList.barHot = hot;
+                        StartOutputAnimation();
+                    }
+                    g_outputList.focus = -1;
+                    SetOutputHover(hot ? -1 : OutputItemAt(point, width));
+                }
                 continue;
             case WM_MOUSELEAVE:
                 if (msg.hwnd != list) break;
                 g_outputList.tracking = false;
+                if (g_outputList.drag < 0 && g_outputList.barHot) {
+                    g_outputList.barHot = false;
+                    StartOutputAnimation();
+                }
                 SetOutputHover(-1);
                 continue;
             case WM_LBUTTONDOWN:
             case WM_LBUTTONDBLCLK:
             case WM_RBUTTONDOWN:
             case WM_MBUTTONDOWN:
-                if (msg.hwnd == list) continue;  // An output is chosen on release.
+                if (msg.hwnd == list) {
+                    // An output is chosen on release.
+                    RECT track = OutputScrollTrack(width);
+                    if ((msg.message == WM_LBUTTONDOWN || msg.message == WM_LBUTTONDBLCLK) &&
+                        PtInRect(&track, point)) {
+                        PressOutputScrollBar(point.y);
+                    }
+                    continue;
+                }
                 // A click anywhere else closes the list. One on the picker
                 // does only that; any other click on the mixer goes on to it.
                 done = true;
@@ -5976,12 +6958,23 @@ int RunOutputList(HWND owner, const std::vector<OutputDevice>& outputs, int curr
                 continue;
             case WM_LBUTTONUP:
                 if (msg.hwnd != list) break;
+                if (g_outputList.drag >= 0) {
+                    g_outputList.drag = -1;
+                    ReleaseCapture();
+                    RECT track = OutputScrollTrack(width);
+                    g_outputList.barHot = PtInRect(&track, point) != FALSE;
+                    StartOutputAnimation();
+                    continue;
+                }
                 chosen = OutputItemAt(point, width);
                 done = chosen >= 0;
                 continue;
             case WM_MOUSEWHEEL:
-                ScrollOutputList(g_outputList.scroll -
-                                 GET_WHEEL_DELTA_WPARAM(msg.wParam) / WHEEL_DELTA);
+                if (g_outputList.drag < 0) {
+                    ScrollOutputList(g_outputList.scrollTarget -
+                                     MulDiv(GET_WHEEL_DELTA_WPARAM(msg.wParam), Scale(48),
+                                            WHEEL_DELTA));
+                }
                 continue;
             case WM_SYSKEYDOWN:
                 done = true;
@@ -6002,6 +6995,12 @@ int RunOutputList(HWND owner, const std::vector<OutputDevice>& outputs, int curr
                     case VK_END:
                         FocusOutput(OutputCount() - 1);
                         break;
+                    case VK_PRIOR:
+                    case VK_NEXT:
+                        ScrollOutputList(g_outputList.scrollTarget +
+                                         (msg.wParam == VK_NEXT ? 1 : -1) *
+                                             g_outputList.viewport);
+                        break;
                     case VK_RETURN:
                     case VK_SPACE:
                         chosen = at;
@@ -6021,6 +7020,7 @@ int RunOutputList(HWND owner, const std::vector<OutputDevice>& outputs, int curr
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    if (g_outputList.drag >= 0 && GetCapture() == list) ReleaseCapture();
     CancelNameTooltip(list);
     DestroyWindow(list);
     g_outputList = {};
@@ -6183,9 +7183,16 @@ void HandlePointerMove(HWND hWnd, POINT point) {
 
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam,
                             LPARAM lParam) {
+    // While the flyout opens or closes, painting places its backdrop.
+    if (message == WM_WINDOWPOSCHANGED && !g_openTime && !g_closeTime) {
+        SyncCornerBackdrop(Flyout::Mixer, hWnd);
+    }
     if (message == g_taskbarCreatedMessage && g_taskbarCreatedMessage) {
         ForgetTrayIconRect();
         AddTrayIcon(hWnd);
+        // The new taskbar can have another size; a custom icon is loaded again.
+        g_customTrayIconKey.clear();
+        RefreshMasterIcons(hWnd, true);
         return 0;
     }
 
@@ -6791,6 +7798,11 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam,
                 DestroyIcon(g_masterIcon);
                 g_masterIcon = nullptr;
             }
+            if (g_customTrayIcon) {
+                DestroyIcon(g_customTrayIcon);
+                g_customTrayIcon = nullptr;
+            }
+            g_customTrayIconKey.clear();
             DeleteFonts();
             if (g_gdiplusToken) {
                 Gdiplus::GdiplusShutdown(g_gdiplusToken);
@@ -6943,6 +7955,7 @@ DWORD WINAPI ThreadProc(LPVOID) {
 
     if (IsWindow(hWnd)) DestroyWindow(hWnd);
     g_hWnd.store(nullptr);
+    FreeCornerBackdrops();
     StopTrayHookThread();
     g_apps.reset();
     UnregisterClassW(OUTPUT_LIST_CLASS, windowClass.hInstance);

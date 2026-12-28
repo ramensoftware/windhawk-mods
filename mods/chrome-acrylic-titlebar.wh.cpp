@@ -2,7 +2,7 @@
 // @id              chrome-acrylic-titlebar
 // @name            Chrome Acrylic Titlebar
 // @description     Show the Windows Acrylic backdrop behind Chrome's tab strip and toolbar
-// @version         1.2.0
+// @version         1.2.1
 // @author          shiinamachi
 // @github          https://github.com/kentakang
 // @homepage        https://github.com/shiinamachi
@@ -32,7 +32,7 @@ Incognito windows get a darker tint, so you can still tell them apart:
   (Settings > Personalization > Colors).
 - Google Chrome, 64-bit. The symbol cache covers the Stable and Beta
   channels; for other channels, see "If the effect doesn't appear" below.
-  Tested with Chrome 158.
+  Tested with Chrome 158 and 159.
 - [Helium](https://github.com/imputnet/helium-windows), 64-bit, also works:
   the symbol cache covers its releases too.
 
@@ -257,6 +257,7 @@ bardelyne (MIT), which also showed the way for an author-hosted symbol cache.
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
+#include <iterator>
 #include <string_view>
 
 #include <windhawk_utils.h>
@@ -276,7 +277,7 @@ constexpr DWORD kSymbolWaitMs = 4000;
 // ResolveAddresses; a new list gets a new one, so older mod versions keep theirs.
 constexpr wchar_t kSymbolCacheUrl[] =
     L"https://raw.githubusercontent.com/shiinamachi/wh-chrome-acrylic-titlebar/"
-    L"symbol-cache/s4";
+    L"symbol-cache/s5";
 // Chromium's symbol server, used only when the fallback setting is on.
 constexpr wchar_t kChromeSymbolServer[] =
     L"https://chromium-browser-symsrv.commondatastorage.googleapis.com";
@@ -290,7 +291,7 @@ enum Slot : unsigned {
     kDrawColor,
     kShouldPaintTabBackground,
     kGetColor,
-    kChromeColorIdName,
+    kChromeColorIdToCss,
     kGetTabPath,
     kPaintTab,
     kDrawRoundRect,
@@ -873,75 +874,114 @@ bool HasExpectedColorChoiceLayout(HMODULE module, const void* paintPath) {
            contains(kIndexCheck, sizeof(kIndexCheck));
 }
 
-// ChromeColorIdName() binary-searches a sorted {ColorId, const char*} table.
-// Find the table from the function's first instructions (`mov r8d, <count>`
-// and `lea rax, [rip + <table>]`) and validate every entry before using it.
-struct ColorNameEntry {
-    int id;
-    const char* name;
-};
-static_assert(sizeof(ColorNameEntry) == 16);
+// ChromeColorIdToCSSColorId() returns the CSS name of a Chrome color id
+// ("--color-foo-bar" for kColorFooBar), pointing into chrome.dll's read-only
+// data. For any other id it returns an empty name, as a plain result rather
+// than an error, and it allocates nothing (Chromium source of 158 to 161). The
+// mod calls it for ids from 0 until every overridden color is found, and uses
+// the ids only if every name it gets back looks like a color name.
+constexpr size_t kColorCount = sizeof(g_colorOverrides) / sizeof(g_colorOverrides[0]);
+constexpr int kMaxColorIds = 8192;
+constexpr size_t kMaxColorNameLength = 255;
 
-bool ResolveColorIds(HMODULE module, const void* nameFunction) {
+// std::string_view as Chrome's libc++ lays it out.
+struct ChromeStringView {
+    const char* data;
+    size_t size;
+};
+
+// Whether a "kColorFooBarCR" name has the CSS form "--color-foo-bar-c-r".
+bool MatchesCssColorName(const char* name, const char* css, size_t cssLength) {
+    constexpr char kPrefix[] = "kColor";
+    constexpr char kCssPrefix[] = "--color";
+    constexpr size_t kPrefixLength = sizeof(kPrefix) - 1;
+    constexpr size_t kCssPrefixLength = sizeof(kCssPrefix) - 1;
+    if (std::strncmp(name, kPrefix, kPrefixLength) != 0 || cssLength < kCssPrefixLength ||
+        std::memcmp(css, kCssPrefix, kCssPrefixLength) != 0) {
+        return false;
+    }
+    size_t j = kCssPrefixLength;
+    for (const char* p = name + kPrefixLength; *p; ++p) {
+        char c = *p;
+        if (c >= 'A' && c <= 'Z') {
+            if (j >= cssLength || css[j] != '-') {
+                return false;
+            }
+            ++j;
+            c = static_cast<char>(c - 'A' + 'a');
+        }
+        if (j >= cssLength || css[j] != c) {
+            return false;
+        }
+        ++j;
+    }
+    return j == cssLength;
+}
+
+bool IsCssColorName(const char* name, size_t length) {
+    constexpr char kPrefix[] = "--color-";
+    constexpr size_t kPrefixLength = sizeof(kPrefix) - 1;
+    if (length <= kPrefixLength || length > kMaxColorNameLength ||
+        std::memcmp(name, kPrefix, kPrefixLength) != 0) {
+        return false;
+    }
+    for (size_t i = kPrefixLength; i < length; ++i) {
+        const char c = name[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool ResolveColorIds(HMODULE module, void* cssNameFunction) {
     const auto* base = reinterpret_cast<const unsigned char*>(module);
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
     const size_t imageSize = nt->OptionalHeader.SizeOfImage;
-    const auto inImage = [&](const void* p, size_t size) {
-        const auto* bytes = static_cast<const unsigned char*>(p);
+    const auto inImage = [&](const char* p, size_t size) {
+        const auto* bytes = reinterpret_cast<const unsigned char*>(p);
         return bytes >= base && size <= imageSize &&
                static_cast<size_t>(bytes - base) <= imageSize - size;
     };
 
-    constexpr size_t kScanBytes = 0x40;
-    const auto* code = static_cast<const unsigned char*>(nameFunction);
-    if (!inImage(code, kScanBytes)) {
-        return false;
-    }
-    unsigned int count = 0;
-    const ColorNameEntry* table = nullptr;
-    for (size_t i = 0; i + 7 <= kScanBytes; ++i) {
-        if (!count && code[i] == 0x41 && code[i + 1] == 0xB8) {
-            std::memcpy(&count, code + i + 2, sizeof(count));
-        }
-        if (!table && code[i] == 0x48 && code[i + 1] == 0x8D &&
-            (code[i + 2] & 0xC7) == 0x05) {
-            int32_t displacement = 0;
-            std::memcpy(&displacement, code + i + 3, sizeof(displacement));
-            table = reinterpret_cast<const ColorNameEntry*>(code + i + 7 + displacement);
-        }
-    }
-    if (count < 16 || count > 8192 || !table ||
-        !inImage(table, count * sizeof(ColorNameEntry))) {
-        return false;
-    }
+    // In the Windows x64 calling convention, the 16-byte std::string_view is
+    // returned through a buffer that the caller passes before the id.
+    using ColorIdToCssName_t = ChromeStringView* (*)(ChromeStringView* result, int id);
+    const auto colorIdToCssName = reinterpret_cast<ColorIdToCssName_t>(cssNameFunction);
 
-    int previous = INT_MIN;
-    for (unsigned int i = 0; i < count; ++i) {
-        const ColorNameEntry& entry = table[i];
-        if (entry.id <= previous || !inImage(entry.name, 8) ||
-            std::strncmp(entry.name, "kColor", 6) != 0) {
+    int ids[kColorCount];
+    std::fill(std::begin(ids), std::end(ids), -1);
+    size_t missing = kColorCount;
+    for (int id = 0; id < kMaxColorIds && missing > 0; ++id) {
+        ChromeStringView name{};
+        colorIdToCssName(&name, id);
+        if (name.size == 0) {
+            continue;
+        }
+        if (!inImage(name.data, name.size) || !IsCssColorName(name.data, name.size)) {
+            Wh_Log(L"Color names not recognized");
             return false;
         }
-        previous = entry.id;
-        for (ColorOverride& color : g_colorOverrides) {
-            const size_t length = std::strlen(color.name) + 1;
-            if (inImage(entry.name, length) &&
-                std::memcmp(entry.name, color.name, length) == 0) {
-                color.id = entry.id;
+        for (size_t c = 0; c < kColorCount; ++c) {
+            if (ids[c] < 0 && MatchesCssColorName(g_colorOverrides[c].name, name.data, name.size)) {
+                ids[c] = id;
+                --missing;
             }
         }
     }
 
     int minId = INT_MAX;
     int maxId = INT_MIN;
-    for (const ColorOverride& color : g_colorOverrides) {
-        if (color.id >= 0) {
-            minId = std::min(minId, color.id);
-            maxId = std::max(maxId, color.id);
+    for (size_t c = 0; c < kColorCount; ++c) {
+        g_colorOverrides[c].id = ids[c];
+        if (ids[c] >= 0) {
+            minId = std::min(minId, ids[c]);
+            maxId = std::max(maxId, ids[c]);
         }
     }
     if (minId > maxId) {
+        Wh_Log(L"Color names not found");
         return false;
     }
     g_colorMin = minId;
@@ -1256,11 +1296,9 @@ bool ResolveAddresses(HMODULE module, void** result) {
         // public: SkColor ui::ColorProvider::GetColor(ui::ColorId) const
         {{L"?GetColor@ColorProvider@ui@@QEBAIH@Z"},
          &address[kGetColor], nullptr, true},
-        // std::string ChromeColorIdName(ui::ColorId)
-        // Not called: only its sorted {ColorId, name} table is read (see
-        // ResolveColorIds), because it reports an error for unknown ids.
-        {{L"?ChromeColorIdName@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@H@Z"},
-         &address[kChromeColorIdName], nullptr, true},
+        // std::string_view ChromeColorIdToCSSColorId(ui::ColorId)
+        {{L"?ChromeColorIdToCSSColorId@@YA?AV?$basic_string_view@DU?$char_traits@D@__Cr@std@@@__Cr@std@@H@Z"},
+         &address[kChromeColorIdToCss], nullptr, true},
         // protected: virtual SkPath HorizontalTabStyleViews::GetPath(
         //     TabStyle::PathType, float, const TabPathFlags&) const
         {{L"?GetPath@HorizontalTabStyleViews@@MEBA?AVSkPath@@W4PathType@TabStyle@@MAEBUTabPathFlags@@@Z"},
@@ -1432,8 +1470,8 @@ bool InstallChromeHooks() {
         g_isIncognitoProfile =
             reinterpret_cast<IsIncognitoProfile_t>(address[kIsIncognitoProfile]);
     }
-    if (address[kGetColor] && address[kChromeColorIdName]) {
-        if (ResolveColorIds(g_lookup.module, address[kChromeColorIdName]) &&
+    if (address[kGetColor] && address[kChromeColorIdToCss]) {
+        if (ResolveColorIds(g_lookup.module, address[kChromeColorIdToCss]) &&
             WindhawkUtils::SetFunctionHook(reinterpret_cast<GetColor_t>(address[kGetColor]),
                                            GetColor_Hook, &g_origGetColor)) {
             g_colorsReady.store(true, std::memory_order_release);

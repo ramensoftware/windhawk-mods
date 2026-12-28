@@ -2,7 +2,7 @@
 // @id              virtual-desktop-indicators
 // @name            Virtual Desktop Indicators
 // @description     Shows the active virtual desktop as a taskbar badge or markers on Windows 11
-// @version         0.7
+// @version         0.9
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @include         explorer.exe
@@ -19,16 +19,17 @@ Displays the current virtual desktop on the Windows 11 taskbar as a badge,
 markers, or both.
 
 Virtual Desktop Indicators is a maintained continuation of [Taskbar Desktop Indicator](https://windhawk.net/mods/taskbar-desktop-indicator)
-by [Simon Benedict](https://github.com/simon-ami).
+by [Simon Benedict](https://github.com/simon-ami). Custom text on the Task View button was contributed by [Asteski](https://github.com/Asteski).
 
 ## What's new in this fork
 
 * A badge on Task View, Start, or a custom target that shows the current desktop number, total count, or both.
 * Markers beside taskbar buttons, in the system tray, or at either taskbar edge, with support for custom XAML targets.
+* Custom text on the Task View button, such as the desktop name and number, with an adjustable button size and an option to hide its icon.
 * Vertical taskbar support. Workspace markers stay in one column, and desktop numbers and names stay upright.
 * Registry notifications detect desktop changes by default, including desktop renames and deletions.
 
-Markers can show one symbol per desktop, the desktop number in Roman or Arabic numerals, or the desktop name. You can customize symbols, colors, sizes, and the badge position. By default, both indicators are hidden when only one desktop exists.
+Markers can show one symbol per desktop, the desktop number in Roman or Arabic numerals, or the desktop name. You can customize symbols, colors, fonts, sizes, and the badge position. The active and inactive markers can use different symbols, including icon font glyphs such as Segoe Fluent Icons. By default, the badge and markers are hidden when only one desktop exists. Text on the Task View button stays visible.
 
 ## Screenshot
 
@@ -49,8 +50,20 @@ _Number mode_
 * Windows 11 only
 * Some marker presets can fall back to another position when the target is missing.
 * The badge is hidden when its selected control is missing or hidden.
+* To use an icon as a marker symbol, set **Font family** to `Segoe Fluent Icons` and paste the icon's character into **Marker symbol**. The [icon list](https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font) shows each icon's code point.
 * If the indicator doesn't update when you switch desktops, set Change detection under
   Compatibility to COM notifications or Registry polling.
+
+## Task View button text
+
+**Button text** can combine your own text with these patterns:
+
+* `%name%` - the desktop name. An unnamed desktop shows as "Desktop 2" in the Windows display language, or just "Desktop" when the text also includes the number.
+* `%number%` - the desktop number. `%number_roman%` uses Roman numerals.
+* `%total%` - the number of desktops. `%total_roman%` uses Roman numerals.
+* `%newline%` or `%n%` - a new line.
+
+For example, `%name% (%number%/%total%)` shows "Work (2/3)" and `[ %number% ]` shows "[ 2 ]". On a vertical taskbar, the text goes below the icon and wraps to fit. When the button fits its text, very long text is cut off with an ellipsis.
 
 ## Finding a custom target
 
@@ -120,7 +133,7 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - backgroundColor: ""
     $name: Background color
     #! $hideIf: {placementTarget: "off"}
-    $description: "Leave empty to follow the theme-aware Windows accent. Use #RRGGBB or #AARRGGBB to override."
+    $description: 'Leave empty or enter "accent" to follow the theme-aware Windows accent. Use #RRGGBB or #AARRGGBB to override.'
   - borderThickness: 0
     $name: Border thickness
     #! $hideIf: {placementTarget: "off"}
@@ -128,11 +141,11 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - borderColor: "#FFFFFF"
     $name: Border color
     #! $hideIf: {placementTarget: "off"}
-    $description: "Used when Border thickness is above 0. Use #RRGGBB or #AARRGGBB."
+    $description: 'Used when Border thickness is above 0. Use #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color.'
   - textColor: ""
     $name: Text color
     #! $hideIf: {placementTarget: "off"}
-    $description: "Leave empty to pick black or white for contrast with the background. Use #RRGGBB or #AARRGGBB to override."
+    $description: 'Leave empty to pick black or white for contrast with the background. Use #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color to override. "accent" needs a custom background.'
   - fontFamily: "Segoe UI"
     $name: Font family
     #! $hideIf: {placementTarget: "off"}
@@ -193,12 +206,17 @@ Try setting the target if a Windows update causes the indicator to disappear.
     $name: Marker symbol
     #! $showIf: {indicatorMode: markers}
     #! $hideIf: {placementTarget: "off"}
-    $description: Symbol or short text used for each workspace marker in workspace markers mode. E.g. ┃, ⬤, ●, •, ○, ◉, ⎕, ∎, ◆, ♦, ★
+    $description: Symbol or short text used for each workspace marker in workspace markers mode, or only the active one when Separate inactive marker symbol is set. E.g. ┃, ⬤, ●, •, ○, ◉, ⎕, ∎
+  - inactiveMarkerSymbol: ""
+    $name: Separate inactive marker symbol
+    #! $showIf: {indicatorMode: markers}
+    #! $hideIf: {placementTarget: "off"}
+    $description: Symbol or short text used for non-active workspace markers. Leave empty to use Marker symbol for all markers.
   - inactiveMarkerOpacity: 35
     $name: Inactive marker opacity
     #! $showIf: {indicatorMode: markers}
     #! $hideIf: {placementTarget: "off"}
-    $description: Opacity percentage for non-active markers in workspace markers mode. 100 matches the active marker, lower values make inactive markers dimmer. Not used with a custom inactive marker color.
+    $description: 'Opacity percentage for non-active markers in workspace markers mode. 100 matches the active marker, lower values make inactive markers dimmer. Not used when Inactive marker color is a #RRGGBB or #AARRGGBB value.'
     #! $min: 0
     #! $max: 100
   - activeIndicatorColor: ""
@@ -206,14 +224,16 @@ Try setting the target if a Windows update causes the indicator to disappear.
     #! $hideIf: {placementTarget: "off"}
     $description: >-
       Optional custom color for number mode and the active workspace marker. Use
-      #RRGGBB or #AARRGGBB. Leave empty to inherit the taskbar text color.
+      #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color. Leave empty to
+      use the taskbar text color.
   - inactiveMarkerColor: ""
     $name: Inactive marker color
     #! $showIf: {indicatorMode: markers}
     #! $hideIf: {placementTarget: "off"}
     $description: >-
-      Optional custom color for inactive workspace markers. Use #RRGGBB or
-      #AARRGGBB. Leave empty to use the opacity above.
+      Optional custom color for inactive workspace markers. Use #RRGGBB,
+      #AARRGGBB, or "accent" for the Windows accent color. Leave empty to use the
+      taskbar text color, dimmed by Inactive marker opacity.
   - numberingFormat: roman
     $name: Numbering format
     #! $showIf: {indicatorMode: [number, desktopName]}
@@ -222,6 +242,13 @@ Try setting the target if a Windows update causes the indicator to disappear.
     $options:
       - roman: Roman numerals
       - arabic: Arabic numerals
+  - fontFamily: ""
+    $name: Font family
+    #! $hideIf: {placementTarget: "off"}
+    $description: >-
+      Font for the desktop indicator in all modes. Leave empty to use the taskbar
+      font. Icon fonts such as Segoe Fluent Icons or a Nerd Font let the marker
+      symbol use their icon glyphs.
   - indicatorWeight: bold
     $name: Indicator weight
     #! $hideIf: {placementTarget: "off"}
@@ -232,11 +259,21 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - indicatorSize: normal
     $name: Indicator size
     #! $hideIf: {placementTarget: "off"}
-    $description: Relative font size for the desktop indicator in all modes.
+    $description: >-
+      Font size for the desktop indicator in all modes. Smaller, Normal, and
+      Larger scale the taskbar text size. Custom uses Indicator font size.
     $options:
       - smaller: Smaller
       - normal: Normal
       - larger: Larger
+      - custom: Custom
+  - indicatorFontSize: 12
+    $name: Indicator font size
+    #! $showIf: {indicatorSize: custom}
+    #! $hideIf: {placementTarget: "off"}
+    $description: Font size for the desktop indicator.
+    #! $min: 6
+    #! $max: 28
   - indicatorCharacterSpacing: 1
     $name: Indicator character spacing
     #! $hideIf: {placementTarget: "off"}
@@ -255,7 +292,58 @@ Try setting the target if a Windows update causes the indicator to disappear.
     $description: Space in DIPs on the opposite side from the target or taskbar edge. Negative values reduce the reserved space.
     #! $min: -96
     #! $max: 96
+  - verticalOffset: 0
+    $name: Vertical offset
+    #! $hideIf: {placementTarget: "off"}
+    $description: Moves the markers down (positive) or up (negative) in DIPs. On a vertical taskbar, workspace markers move left (positive) or right (negative) instead. Useful for symbols that sit above or below the middle of their font, such as ●.
+    #! $min: -20
+    #! $max: 20
   $name: Taskbar markers
+- TaskView:
+  - text: ""
+    $name: Button text
+    $description: 'Leave empty for no text. Patterns: %name%, %number%, %total%, %number_roman%, %total_roman%, %newline%. For example, "%name% (%number%/%total%)" shows "Work (2/3)".'
+  - textColor: ""
+    $name: Text color
+    #! $hideIf: {text: ""}
+    $description: 'Leave empty to use the taskbar text color. Use #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color.'
+  - fontFamily: ""
+    $name: Font family
+    #! $hideIf: {text: ""}
+    $description: Leave empty to use the default font.
+  - fontSize: 12
+    $name: Font size
+    #! $hideIf: {text: ""}
+    #! $min: 6
+    #! $max: 28
+  - fontWeight: normal
+    $name: Font weight
+    #! $hideIf: {text: ""}
+    $options:
+      - normal: Normal
+      - semiBold: Semibold
+      - bold: Bold
+  - textOffsetX: 0
+    $name: Horizontal text offset
+    #! $hideIf: {text: ""}
+    $description: Moves the text right (positive) or left (negative) in DIPs.
+    #! $min: -96
+    #! $max: 96
+  - textOffsetY: 0
+    $name: Vertical text offset
+    #! $hideIf: {text: ""}
+    $description: Moves the text down (positive) or up (negative) in DIPs.
+    #! $min: -96
+    #! $max: 96
+  - hideIcon: false
+    $name: Hide Task View icon
+    $description: Without button text, this leaves an empty button. If the badge overlaps the text, change its corner or offsets.
+  - size: 0
+    $name: Button size
+    $description: Width in DIPs on a horizontal taskbar, height on a vertical one. 0 fits the button to its text, or keeps the native size without text. A fixed size needs enough room for both the icon and the text.
+    #! $min: 0
+    #! $max: 500
+  $name: Task View button
 - minimumCount: 2
   $name: Minimum number of desktops
   $description: Hide the badge and markers while fewer virtual desktops exist. 1 always shows them.
@@ -323,7 +411,7 @@ using namespace winrt::Windows::UI::Text;
 namespace Documents = winrt::Windows::UI::Xaml::Documents;
 namespace ViewManagement = winrt::Windows::UI::ViewManagement;
 
-enum class MarkerPlacement {
+enum class MarkerPlacement : uint8_t {
     Off, BeforeClockText, AfterClockText, LeadingEdge, TrailingEdge,
     BeforeStart, AfterStart, BeforeSearch, AfterSearch,
     BeforeTaskView, AfterTaskView, BeforeWidgets, AfterWidgets,
@@ -332,16 +420,21 @@ enum class MarkerPlacement {
     BeforeShowDesktop, AfterShowDesktop, BeforeCustom, AfterCustom,
 };
 
-enum class BadgePlacement { Off, TaskView, Start, Custom };
+enum class BadgePlacement : uint8_t { Off, TaskView, Start, Custom };
 
 struct IndicatorPlacement {
     BadgePlacement badge = BadgePlacement::Off;
     MarkerPlacement markers = MarkerPlacement::Off;
+    uint16_t buttonSize = 0;
+    bool hasText = false;
+    bool hideIcon = false;
+    bool UsesButton() const { return buttonSize || hasText || hideIcon; }
+    bool FitsContent() const { return hasText && !buttonSize; }
     bool UsesClockHooks() const {
         return markers == MarkerPlacement::BeforeClockText || markers == MarkerPlacement::AfterClockText;
     }
     bool UsesBadge() const { return badge != BadgePlacement::Off; }
-    bool UsesTaskbarRoot() const { return UsesBadge() || markers != MarkerPlacement::Off; }
+    bool UsesTaskbarRoot() const { return UsesButton() || UsesBadge() || markers != MarkerPlacement::Off; }
     bool operator==(const IndicatorPlacement&) const = default;
 };
 
@@ -377,6 +470,10 @@ IndicatorPlacement ReadIndicatorPlacement() {
         {L"showDesktop", MarkerPlacement::BeforeShowDesktop, MarkerPlacement::AfterShowDesktop},
         {L"custom", MarkerPlacement::BeforeCustom, MarkerPlacement::AfterCustom},
     };
+    const auto buttonSize = static_cast<uint16_t>(std::clamp(Wh_GetIntSetting(L"TaskView.size"), 0, 500));
+    const auto buttonText = StringSetting::make(L"TaskView.text");
+    const bool hideIcon = Wh_GetIntSetting(L"TaskView.hideIcon");
+    const bool hasText = *buttonText.get();
     const auto badgeTarget = StringSetting::make(L"Badge.placementTarget");
     const std::wstring_view badgeName = badgeTarget.get();
     auto badge = BadgePlacement::TaskView;
@@ -384,9 +481,9 @@ IndicatorPlacement ReadIndicatorPlacement() {
     else if (badgeName == L"start") badge = BadgePlacement::Start;
     else if (badgeName == L"custom") badge = BadgePlacement::Custom;
     for (const auto& entry : targets) {
-        if (entry.target == targetName) return {badge, after ? entry.after : entry.before};
+        if (entry.target == targetName) return {badge, after ? entry.after : entry.before, buttonSize, hasText, hideIcon};
     }
-    return {badge, MarkerPlacement::AfterClockText};
+    return {badge, MarkerPlacement::AfterClockText, buttonSize, hasText, hideIcon};
 }
 
 enum class IndicatorMode {
@@ -408,12 +505,10 @@ struct IndicatorSegment {
 struct MarkerContent {
     std::wstring text;
     std::vector<IndicatorSegment> markerSegments;
-    std::vector<std::wstring> alternateLabels;
 };
 
 struct IndicatorLayout {
-    double currentLabelWidth = 0;
-    double widestSuffixWidth = 0;
+    double labelWidth = 0;
     std::vector<IndicatorSegment> suffixSegments;
 };
 
@@ -439,6 +534,7 @@ enum class IndicatorSize {
     Smaller,
     Normal,
     Larger,
+    Custom,
 };
 
 constexpr wchar_t kDefaultMarkerSymbol[] = L"\u2503";
@@ -452,11 +548,23 @@ struct MarkerPadding {
     }
 };
 
+struct TaskViewTextSettings {
+    std::wstring format;
+    std::wstring color;
+    std::wstring fontFamily;
+    int fontSize;
+    FontWeight fontWeight;
+    int offsetX, offsetY;
+};
+
 struct ModSettings {
+    TaskViewTextSettings buttonText;
     IndicatorMode indicatorMode = IndicatorMode::Markers;
     std::wstring markerSymbol = kDefaultMarkerSymbol;
+    std::wstring inactiveMarkerSymbol;
     std::wstring activeIndicatorColor;
     std::wstring inactiveMarkerColor;
+    std::wstring fontFamily;
     int minimumCount = 2;
     NumberingFormat numberingFormat = NumberingFormat::Roman;
     MarkerPadding padding;
@@ -464,6 +572,8 @@ struct ModSettings {
     int inactiveMarkerOpacity = 35;
     IndicatorWeight indicatorWeight = IndicatorWeight::Bold;
     IndicatorSize indicatorSize = IndicatorSize::Normal;
+    int indicatorFontSize = 12;
+    int markerOffsetY = 0;
 };
 
 enum class BadgeDisplayMode {
@@ -479,11 +589,13 @@ struct BadgeSettings {
     int borderThickness;
     std::optional<winrt::Windows::UI::Color> background;
     winrt::Windows::UI::Color border;
+    bool borderAccent;
     HorizontalAlignment numberHorizontal;
     VerticalAlignment numberVertical;
     int numberOffsetX;
     int numberOffsetY;
     std::optional<winrt::Windows::UI::Color> textColor;
+    bool textAccent;
     std::wstring fontFamily;
     int fontSize;
     FontWeight fontWeight;
@@ -498,6 +610,7 @@ struct BadgeVisualState {
     ViewManagement::UISettings systemColors{nullptr};
     winrt::Windows::UI::Color background{};
     winrt::Windows::UI::Color foreground{};
+    winrt::Windows::UI::Color border{};
 };
 
 constexpr wchar_t kClockIndicatorName[] = L"WindhawkVirtualDesktopIndicatorClockTextBlock";
@@ -587,6 +700,7 @@ WinVersion g_winVersion = WinVersion::Unsupported;
 WORD g_explorerBuildNumber = 0;
 WORD g_explorerRevisionNumber = 0;
 std::atomic<bool> g_systemTrayModuleHooked = false;
+std::atomic<bool> g_taskbarViewModuleHooked = false;
 std::atomic<bool> g_unloading = false;
 std::mutex g_desktopSnapshotMutex;
 DesktopSnapshot g_desktopSnapshot;
@@ -768,6 +882,28 @@ bool TryParseColorString(const std::wstring& value,
     return true;
 }
 
+bool IsAccentColorString(std::wstring_view value) {
+    while (!value.empty() && iswspace(value.front())) value.remove_prefix(1);
+    while (!value.empty() && iswspace(value.back())) value.remove_suffix(1);
+    return value.size() == 6 && _wcsnicmp(value.data(), L"accent", 6) == 0;
+}
+
+// The accent shade Windows uses for marks drawn directly on the taskbar.
+bool TryGetTaskbarAccentColor(bool dark, winrt::Windows::UI::Color* color) {
+    try {
+        *color = ViewManagement::UISettings().GetColorValue(
+            dark ? ViewManagement::UIColorType::AccentLight2 : ViewManagement::UIColorType::AccentDark1);
+        return true;
+    } catch (winrt::hresult_error const&) {
+        return false;
+    }
+}
+
+bool TryResolveColorString(const std::wstring& value, bool dark, winrt::Windows::UI::Color* color) {
+    if (IsAccentColorString(value)) return TryGetTaskbarAccentColor(dark, color);
+    return TryParseColorString(value, color);
+}
+
 std::wstring ApplyIndicatorCharacterSpacing(const std::wstring& text, int spacing) {
     spacing = std::max(spacing, 0);
     if (spacing == 0 || text.size() < 2) {
@@ -803,6 +939,85 @@ std::wstring FormatDesktopNumber(int value, ModSettings const& settings) {
     return ApplyIndicatorCharacterSpacing(desktopNumber, settings.indicatorCharacterSpacing);
 }
 
+// The text around the number in the default desktop name, in the Windows display language.
+struct DefaultDesktopName {
+    std::wstring prefix = L"Desktop ";
+    std::wstring suffix;
+};
+
+DefaultDesktopName const& GetDefaultDesktopName() {
+    static const DefaultDesktopName result = [] {
+        DefaultDesktopName name;
+        HMODULE module = LoadLibraryExW(L"twinui.pcshell.dll", nullptr,
+                                        LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE |
+                                            LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!module) return name;
+        // "Desktop %d", the name Task View shows for an unnamed desktop.
+        wchar_t buffer[128];
+        const int length = LoadStringW(module, 13011, buffer, ARRAYSIZE(buffer));
+        FreeLibrary(module);
+        const std::wstring_view format(buffer, std::max(length, 0));
+        const auto number = format.find(L"%d");
+        if (number == format.npos || format.size() == 2) {
+            Wh_Log(L"Localized desktop name unavailable");
+            return name;
+        }
+        name.prefix = format.substr(0, number);
+        name.suffix = format.substr(number + 2);
+        return name;
+    }();
+    return result;
+}
+
+std::wstring FormatTaskViewText(std::wstring_view format, DesktopSnapshot const& snapshot) {
+    // Windows may not store any desktops until a second one is created.
+    const bool noDesktops = snapshot.desktopIds.empty();
+    const int current = noDesktops ? 1 : snapshot.currentDesktopNumber;
+    const int count = noDesktops ? 1 : static_cast<int>(snapshot.desktopIds.size());
+    if (current < 1 || current > count) return {};
+
+    const auto trim = [](std::wstring_view value) {
+        const auto first = value.find_first_not_of(L" \t\r\n");
+        return first == value.npos ? std::wstring()
+            : std::wstring(value.substr(first, value.find_last_not_of(L" \t\r\n") - first + 1));
+    };
+    const auto number = std::to_wstring(current);
+    std::wstring name;
+    if (static_cast<size_t>(current) <= snapshot.desktopNames.size()) name = trim(snapshot.desktopNames[current - 1]);
+    const auto& defaultName = GetDefaultDesktopName();
+    const auto numberedName = defaultName.prefix + number + defaultName.suffix;
+    if (name.empty() || !_wcsicmp(name.c_str(), numberedName.c_str())) {
+        // Don't repeat the number when the text already shows it.
+        const bool showsNumber = format.find(L"%number%") != format.npos ||
+                                 format.find(L"%number_roman%") != format.npos;
+        name = showsNumber ? trim(defaultName.prefix + defaultName.suffix) : numberedName;
+    }
+
+    const std::pair<std::wstring_view, std::wstring> patterns[] = {
+        {L"%name%", name},
+        {L"%number%", number},
+        {L"%number_roman%", ToRomanNumeral(current)},
+        {L"%total%", std::to_wstring(count)},
+        {L"%total_roman%", ToRomanNumeral(count)},
+        {L"%newline%", L"\n"},
+        {L"%n%", L"\n"},
+    };
+    std::wstring text;
+    while (!format.empty()) {
+        const auto match = std::ranges::find_if(patterns, [&](const auto& pattern) {
+            return format.starts_with(pattern.first);
+        });
+        if (match != std::end(patterns)) {
+            text += match->second;
+            format.remove_prefix(match->first.size());
+        } else {
+            text += format.front();
+            format.remove_prefix(1);
+        }
+    }
+    return text;
+}
+
 MarkerContent BuildMarkerContent(ModSettings const& settings, int currentDesktopNumber,
                                  int desktopCount, const std::vector<std::wstring>& desktopNames) {
     MarkerContent content;
@@ -810,6 +1025,8 @@ MarkerContent BuildMarkerContent(ModSettings const& settings, int currentDesktop
         const auto gap = BuildPadding(settings.indicatorCharacterSpacing);
         const std::wstring_view symbol = settings.markerSymbol.empty()
             ? std::wstring_view(kDefaultMarkerSymbol) : std::wstring_view(settings.markerSymbol);
+        const std::wstring_view inactiveSymbol = settings.inactiveMarkerSymbol.empty()
+            ? symbol : std::wstring_view(settings.inactiveMarkerSymbol);
         desktopCount = std::max(desktopCount, 1);
         currentDesktopNumber = std::clamp(currentDesktopNumber, 1, desktopCount);
         for (int i = 1; i <= desktopCount; ++i) {
@@ -817,26 +1034,21 @@ MarkerContent BuildMarkerContent(ModSettings const& settings, int currentDesktop
                 content.text += gap;
                 content.markerSegments.push_back({gap});
             }
-            content.text += symbol;
+            const bool active = i == currentDesktopNumber;
+            const auto markerSymbol = active ? symbol : inactiveSymbol;
+            content.text += markerSymbol;
             content.markerSegments.push_back({
-                std::wstring(symbol), i == currentDesktopNumber
+                std::wstring(markerSymbol), active
                     ? IndicatorSegmentStyle::Normal : IndicatorSegmentStyle::Dimmed});
         }
         return content;
     }
 
-    const auto label = [&](int number) {
-        if (settings.indicatorMode == IndicatorMode::DesktopName &&
-            number > 0 && static_cast<size_t>(number) <= desktopNames.size() &&
-            !desktopNames[number - 1].empty()) {
-            return desktopNames[number - 1];
-        }
-        return FormatDesktopNumber(number, settings);
-    };
-    content.text = label(currentDesktopNumber);
-    for (int i = 1; i <= desktopCount; ++i) {
-        if (i != currentDesktopNumber) content.alternateLabels.push_back(label(i));
+    if (settings.indicatorMode == IndicatorMode::DesktopName && currentDesktopNumber > 0 &&
+        static_cast<size_t>(currentDesktopNumber) <= desktopNames.size()) {
+        content.text = desktopNames[currentDesktopNumber - 1];
     }
+    if (content.text.empty()) content.text = FormatDesktopNumber(currentDesktopNumber, settings);
     return content;
 }
 
@@ -856,9 +1068,18 @@ double GetConfiguredIndicatorFontSize(double baseFontSize) {
             return baseFontSize * 0.9;
         case IndicatorSize::Larger:
             return baseFontSize * 1.15;
+        case IndicatorSize::Custom:
+            return g_settings.indicatorFontSize;
         case IndicatorSize::Normal:
         default:
             return baseFontSize;
+    }
+}
+
+// An empty setting keeps the font inherited from the taskbar text.
+void ApplyConfiguredIndicatorFontFamily(Documents::Run const& run) {
+    if (!g_settings.fontFamily.empty()) {
+        run.FontFamily(Media::FontFamily(winrt::hstring(g_settings.fontFamily)));
     }
 }
 
@@ -1341,12 +1562,14 @@ void LoadBadgeSettings() {
         .borderThickness = std::clamp(Wh_GetIntSetting(L"Badge.borderThickness"), 0, 6),
         .background = readColor(L"Badge.backgroundColor"),
         .border = readColor(L"Badge.borderColor").value_or(winrt::Windows::UI::Color{255, 255, 255, 255}),
+        .borderAccent = IsAccentColorString(readString(L"Badge.borderColor")),
         .numberHorizontal = position.ends_with(L"Right") ? HorizontalAlignment::Right
                                                          : HorizontalAlignment::Left,
         .numberVertical = position.starts_with(L"bottom") ? VerticalAlignment::Bottom : VerticalAlignment::Top,
         .numberOffsetX = Wh_GetIntSetting(L"Badge.offsetX"),
         .numberOffsetY = Wh_GetIntSetting(L"Badge.offsetY"),
         .textColor = readColor(L"Badge.textColor"),
+        .textAccent = IsAccentColorString(readString(L"Badge.textColor")),
         .fontFamily = fontFamily.empty() ? L"Segoe UI" : std::move(fontFamily),
         .fontSize = std::clamp(Wh_GetIntSetting(L"Badge.fontSize"), 6, 40),
         .fontWeight = fontWeight == L"normal" ? FontWeights::Normal()
@@ -1359,6 +1582,17 @@ void LoadBadgeSettings() {
 void LoadSettings() {
     std::lock_guard lock(g_settingsMutex);
     LoadBadgeSettings();
+    const auto buttonWeight = StringSetting::make(L"TaskView.fontWeight");
+    g_settings.buttonText = {
+        StringSetting::make(L"TaskView.text").get(),
+        StringSetting::make(L"TaskView.textColor").get(),
+        StringSetting::make(L"TaskView.fontFamily").get(),
+        std::clamp(Wh_GetIntSetting(L"TaskView.fontSize"), 6, 28),
+        wcscmp(buttonWeight.get(), L"bold") == 0 ? FontWeights::Bold()
+            : wcscmp(buttonWeight.get(), L"semiBold") == 0 ? FontWeights::SemiBold() : FontWeights::Normal(),
+        std::clamp(Wh_GetIntSetting(L"TaskView.textOffsetX"), -96, 96),
+        std::clamp(Wh_GetIntSetting(L"TaskView.textOffsetY"), -96, 96),
+    };
     StringSetting indicatorMode = StringSetting::make(L"Markers.indicatorMode");
     if (wcscmp(indicatorMode.get(), L"number") == 0) {
         g_settings.indicatorMode = IndicatorMode::Number;
@@ -1374,11 +1608,17 @@ void LoadSettings() {
         g_settings.markerSymbol = kDefaultMarkerSymbol;
     }
 
+    StringSetting inactiveMarkerSymbol = StringSetting::make(L"Markers.inactiveMarkerSymbol");
+    g_settings.inactiveMarkerSymbol = inactiveMarkerSymbol.get();
+
     StringSetting activeIndicatorColor = StringSetting::make(L"Markers.activeIndicatorColor");
     g_settings.activeIndicatorColor = activeIndicatorColor.get();
 
     StringSetting inactiveMarkerColor = StringSetting::make(L"Markers.inactiveMarkerColor");
     g_settings.inactiveMarkerColor = inactiveMarkerColor.get();
+
+    StringSetting fontFamily = StringSetting::make(L"Markers.fontFamily");
+    g_settings.fontFamily = fontFamily.get();
 
     g_settings.minimumCount = std::max(1, Wh_GetIntSetting(L"minimumCount"));
 
@@ -1401,14 +1641,18 @@ void LoadSettings() {
         g_settings.indicatorSize = IndicatorSize::Smaller;
     } else if (wcscmp(indicatorSize.get(), L"larger") == 0) {
         g_settings.indicatorSize = IndicatorSize::Larger;
+    } else if (wcscmp(indicatorSize.get(), L"custom") == 0) {
+        g_settings.indicatorSize = IndicatorSize::Custom;
     } else {
         g_settings.indicatorSize = IndicatorSize::Normal;
     }
+    g_settings.indicatorFontSize = std::clamp(Wh_GetIntSetting(L"Markers.indicatorFontSize"), 6, 28);
 
     g_settings.padding = {
         std::clamp(Wh_GetIntSetting(L"Markers.nearPadding"), -96, 96),
         std::clamp(Wh_GetIntSetting(L"Markers.farPadding"), -96, 96),
     };
+    g_settings.markerOffsetY = std::clamp(Wh_GetIntSetting(L"Markers.verticalOffset"), -20, 20);
     g_settings.indicatorCharacterSpacing =
         std::max(0, Wh_GetIntSetting(L"Markers.indicatorCharacterSpacing"));
     g_settings.inactiveMarkerOpacity =
@@ -2011,6 +2255,7 @@ double MeasureSingleRunTextWidth(const Controls::TextBlock& source,
     run.Text(winrt::hstring(text));
     run.FontWeight(fontWeight);
     run.FontSize(GetConfiguredIndicatorFontSize(source.FontSize()));
+    ApplyConfiguredIndicatorFontFamily(run);
     if (UseTabularNumeralsForIndicator()) {
         Documents::Typography::SetNumeralAlignment(
             run, FontNumeralAlignment::Tabular);
@@ -2027,13 +2272,7 @@ double MeasureSingleRunTextWidth(const Controls::TextBlock& source,
 IndicatorLayout BuildIndicatorLayout(const Controls::TextBlock& source,
                                       MarkerContent const& content) {
     IndicatorLayout layout;
-    const auto weight = GetConfiguredIndicatorFontWeight();
-    layout.currentLabelWidth = MeasureSingleRunTextWidth(source, content.text, weight);
-    layout.widestSuffixWidth = layout.currentLabelWidth;
-    for (const auto& label : content.alternateLabels) {
-        layout.widestSuffixWidth = std::max(layout.widestSuffixWidth,
-            MeasureSingleRunTextWidth(source, label, weight));
-    }
+    layout.labelWidth = MeasureSingleRunTextWidth(source, content.text, GetConfiguredIndicatorFontWeight());
     layout.suffixSegments = content.markerSegments;
     if (layout.suffixSegments.empty() && !content.text.empty()) {
         layout.suffixSegments.push_back({content.text});
@@ -2041,9 +2280,9 @@ IndicatorLayout BuildIndicatorLayout(const Controls::TextBlock& source,
     return layout;
 }
 
-Media::Brush CreateConfiguredIndicatorBrush(const std::wstring& colorValue) {
+Media::Brush CreateConfiguredIndicatorBrush(const std::wstring& colorValue, bool dark) {
     winrt::Windows::UI::Color color{};
-    if (!TryParseColorString(colorValue, &color)) {
+    if (!TryResolveColorString(colorValue, dark, &color)) {
         return nullptr;
     }
 
@@ -2053,13 +2292,18 @@ Media::Brush CreateConfiguredIndicatorBrush(const std::wstring& colorValue) {
 Media::Brush CreateDimmedIndicatorBrush(Controls::TextBlock targetTextBlock) {
     winrt::Windows::UI::Color color{255, 255, 255, 255};
 
-    if (TryParseColorString(g_settings.inactiveMarkerColor, &color)) {
-        return Media::SolidColorBrush(color);
-    }
+    // An accent inactive color is dimmed like the inherited text color; hex colors are used as typed.
+    const bool accent = IsAccentColorString(g_settings.inactiveMarkerColor) &&
+        TryGetTaskbarAccentColor(targetTextBlock.ActualTheme() == ElementTheme::Dark, &color);
+    if (!accent) {
+        if (TryParseColorString(g_settings.inactiveMarkerColor, &color)) {
+            return Media::SolidColorBrush(color);
+        }
 
-    auto solidBrush = targetTextBlock.Foreground().try_as<Media::SolidColorBrush>();
-    if (solidBrush) {
-        color = solidBrush.Color();
+        auto solidBrush = targetTextBlock.Foreground().try_as<Media::SolidColorBrush>();
+        if (solidBrush) {
+            color = solidBrush.Color();
+        }
     }
 
     color.A = static_cast<BYTE>((color.A * std::clamp(
@@ -2073,7 +2317,8 @@ void SetIndicatorTextBlockContent(Controls::TextBlock targetTextBlock,
     auto inlines = targetTextBlock.Inlines();
     inlines.Clear();
 
-    const auto indicatorBrush = CreateConfiguredIndicatorBrush(g_settings.activeIndicatorColor);
+    const auto indicatorBrush = CreateConfiguredIndicatorBrush(
+        g_settings.activeIndicatorColor, targetTextBlock.ActualTheme() == ElementTheme::Dark);
     const auto dimmedBrush = CreateDimmedIndicatorBrush(targetTextBlock);
     const auto fontWeight = GetConfiguredIndicatorFontWeight();
     const auto fontSize = GetConfiguredIndicatorFontSize(targetTextBlock.FontSize()) * fontScale;
@@ -2085,6 +2330,7 @@ void SetIndicatorTextBlockContent(Controls::TextBlock targetTextBlock,
         run.Text(winrt::hstring(segment.text));
         run.FontWeight(fontWeight);
         run.FontSize(fontSize);
+        ApplyConfiguredIndicatorFontFamily(run);
         if (useTabularNumerals) {
             Documents::Typography::SetNumeralAlignment(run, FontNumeralAlignment::Tabular);
         }
@@ -2103,9 +2349,9 @@ winrt::Windows::Foundation::Size LayoutVerticalMarkerText(Controls::TextBlock co
     const double fontSize = GetConfiguredIndicatorFontSize(text.FontSize());
     const double inset = hasWidth ? std::min(availableWidth / 8, fontSize / 3) : 0;
     const double innerWidth = hasWidth ? availableWidth - 2 * inset : unconstrained;
-    const double naturalWidth = std::max(1.0, std::ceil(layout.widestSuffixWidth));
+    const double naturalWidth = std::max(1.0, std::ceil(layout.labelWidth));
     const double textWidth = rotate ? naturalWidth : std::min(naturalWidth, innerWidth);
-    const double fit = std::min(1.0, textWidth / std::max(1.0, std::ceil(layout.currentLabelWidth)));
+    const double fit = textWidth / naturalWidth;
     // Keep longer labels at the configured size and let them wrap inside the inset.
     const double fontScale = fit >= 0.85 ? fit : 1;
 
@@ -2176,7 +2422,7 @@ void RenderDesktopBadge(const Controls::Border& badge,
         badge.MinWidth(settings.size);
         badge.Padding(Thickness{2, 0, 2, 0});
         badge.CornerRadius(CornerRadius{radius, radius, radius, radius});
-        badge.BorderBrush(thickness > 0 ? Media::SolidColorBrush(settings.border) : nullptr);
+        if (thickness <= 0) badge.BorderBrush(nullptr);
         badge.BorderThickness(Thickness{thickness, thickness, thickness, thickness});
 
         Controls::TextBlock text;
@@ -2193,7 +2439,7 @@ void RenderDesktopBadge(const Controls::Border& badge,
     }
 
     auto text = badge.Child().as<Controls::TextBlock>();
-    if (settingsChanged || !settings.background || !settings.textColor) {
+    if (settingsChanged || !settings.background || !settings.textColor || settings.borderAccent) {
         using winrt::Windows::UI::Color;
         const bool dark = badge.ActualTheme() == ElementTheme::Dark;
         auto background = settings.background.value_or(Color{255, 2, 83, 160});
@@ -2208,7 +2454,10 @@ void RenderDesktopBadge(const Controls::Border& badge,
         }
 
         auto foreground = settings.textColor.value_or(Color{255, 255, 255, 255});
-        if (!settings.textColor) {
+        // Accent text on the accent background would be two neighbouring shades, so keep the contrast pick there.
+        const bool accentText = settings.textAccent && settings.background &&
+                                TryGetTaskbarAccentColor(dark, &foreground);
+        if (!settings.textColor && !accentText) {
             const double alpha = background.A / 255.0;
             // For translucent overrides, estimate the surface behind the badge
             // using the taskbar theme before comparing black and white contrast.
@@ -2231,6 +2480,14 @@ void RenderDesktopBadge(const Controls::Border& badge,
         if (settingsChanged || foreground != state.foreground) {
             text.Foreground(Media::SolidColorBrush(foreground));
             state.foreground = foreground;
+        }
+        if (settings.borderThickness > 0) {
+            auto border = settings.border;
+            if (settings.borderAccent) TryGetTaskbarAccentColor(dark, &border);
+            if (settingsChanged || border != state.border) {
+                badge.BorderBrush(Media::SolidColorBrush(border));
+                state.border = border;
+            }
         }
     }
     auto formatNumber = [&](int number) {
@@ -2365,6 +2622,22 @@ void RestoreClockIndicator(const ClockEntryPtr& entry) {
     entry->verticalIndicator = false;
 }
 
+// Markers.verticalOffset. A render transform moves the marker without changing the layout.
+void ApplyMarkerOffset(UIElement const& marker, bool vertical) {
+    if (!g_settings.markerOffsetY) {
+        marker.ClearValue(UIElement::RenderTransformProperty());
+        return;
+    }
+    Media::TranslateTransform transform;
+    if (vertical && g_settings.indicatorMode == IndicatorMode::Markers) {
+        // These markers are rotated by 90 degrees, so down in the font is left on screen.
+        transform.X(-g_settings.markerOffsetY);
+    } else {
+        transform.Y(g_settings.markerOffsetY);
+    }
+    marker.RenderTransform(transform);
+}
+
 void ApplyHorizontalClockIndicator(const ClockEntryPtr& entry, Controls::TextBlock const& source,
                                    MarkerContent const& content, bool after) {
     auto containerGrid = entry->containerGrid.get();
@@ -2418,10 +2691,11 @@ void ApplyHorizontalClockIndicator(const ClockEntryPtr& entry, Controls::TextBlo
     indicator.Foreground(source.Foreground());
 
     const auto layout = BuildIndicatorLayout(indicator, content);
-    indicator.MinWidth(layout.widestSuffixWidth);
+    indicator.MinWidth(layout.labelWidth);
     const auto [leadingPadding, trailingPadding] = g_settings.padding.InLayoutOrder(after);
     indicator.Margin(Thickness{static_cast<double>(leadingPadding), 0, static_cast<double>(trailingPadding), 0});
     SetIndicatorTextBlockContent(indicator, layout);
+    ApplyMarkerOffset(indicator, false);
 }
 
 void ApplyVerticalClockIndicator(const ClockEntryPtr& entry,
@@ -2481,6 +2755,7 @@ void ApplyVerticalClockIndicator(const ClockEntryPtr& entry,
     const auto markerSize = LayoutVerticalMarkerText(text, BuildIndicatorLayout(text, content), availableWidth);
     indicator.Width(markerSize.Width);
     indicator.Height(markerSize.Height);
+    ApplyMarkerOffset(indicator, true);
 
     const auto measureWidth = width > 0 ? static_cast<float>(width)
                                        : std::numeric_limits<float>::infinity();
@@ -2765,7 +3040,28 @@ HMODULE GetSystemTrayModuleHandle() {
     return module;
 }
 
-bool HookSystemTraySymbols(HMODULE module) {
+HMODULE GetTaskbarViewModuleHandle() {
+    HMODULE module = GetModuleHandleW(L"Taskbar.View.dll");
+    return module ? module : GetModuleHandleW(L"ExplorerExtensions.dll");
+}
+
+using UpdateButtonPaddingFn = void(WINAPI*)(void*);
+UpdateButtonPaddingFn g_originalUpdateButtonPadding;
+void WINAPI UpdateButtonPaddingHook(void* self);
+
+// Older builds keep the clock and Task View symbols in the same module. Resolve
+// them in one HookSymbols call, since a second call would replace its symbol cache.
+// Each set is tried once.
+bool HookTaskbarModuleSymbols(HMODULE module) {
+    if (!module) return false;
+    const bool hookSystemTray = g_placement.UsesClockHooks() && !g_systemTrayModuleHooked &&
+                                module == GetSystemTrayModuleHandle() &&
+                                !g_systemTrayModuleHooked.exchange(true);
+    const bool hookTaskbarView = g_placement.UsesButton() && !g_taskbarViewModuleHooked &&
+                                 module == GetTaskbarViewModuleHandle() &&
+                                 !g_taskbarViewModuleHooked.exchange(true);
+    if (!hookSystemTray && !hookTaskbarView) return false;
+
     // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK systemTrayHooks[] = {
         {
@@ -2793,21 +3089,29 @@ bool HookSystemTraySymbols(HMODULE module) {
         },
     };
 
-    if (!HookSymbols(module, systemTrayHooks, ARRAYSIZE(systemTrayHooks))) {
+    // Taskbar.View.dll, ExplorerExtensions.dll
+    WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
+        {
+            {LR"(protected: virtual void __cdecl winrt::Taskbar::implementation::ExperienceToggleButton::UpdateButtonPadding(void))"},
+            &g_originalUpdateButtonPadding,
+            UpdateButtonPaddingHook,
+            true,  // The button works without it.
+        },
+    };
+
+    // Alias for the extract_mod_symbols.py script.
+    using COMBINED_SH = WindhawkUtils::SYMBOL_HOOK;
+    COMBINED_SH hooks[ARRAYSIZE(systemTrayHooks) + ARRAYSIZE(taskbarViewHooks)];
+    size_t count = 0;
+    if (hookSystemTray) {
+        for (auto& hook : systemTrayHooks) hooks[count++] = std::move(hook);
+    }
+    if (hookTaskbarView) {
+        for (auto& hook : taskbarViewHooks) hooks[count++] = std::move(hook);
+    }
+
+    if (!HookSymbols(module, hooks, count)) {
         Wh_Log(L"HookSymbols failed");
-        return false;
-    }
-
-    return true;
-}
-
-bool TryHookSystemTrayModule(HMODULE module) {
-    if (!module || g_systemTrayModuleHooked.exchange(true)) {
-        return false;
-    }
-
-    if (!HookSystemTraySymbols(module)) {
-        g_systemTrayModuleHooked = false;
         return false;
     }
 
@@ -2877,21 +3181,6 @@ void RefreshLiveTaskbarClock(HWND window) {
     RefreshClockButtonWindow(window);
 }
 
-void HandleLoadedModuleIfSystemTray(HMODULE module, LPCWSTR moduleName) {
-    if (g_unloading || g_winVersion < WinVersion::Win11 || g_systemTrayModuleHooked) {
-        return;
-    }
-
-    if (GetSystemTrayModuleHandle() != module) {
-        return;
-    }
-
-    Wh_Log(L"Loaded %s", moduleName);
-
-    if (TryHookSystemTrayModule(module)) {
-        Wh_ApplyHookOperations();
-    }
-}
 
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 LoadLibraryExW_t LoadLibraryExW_Original;
@@ -2900,8 +3189,9 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR libFileName,
                                    HANDLE file,
                                    DWORD flags) {
     HMODULE module = LoadLibraryExW_Original(libFileName, file, flags);
-    if (module) {
-        HandleLoadedModuleIfSystemTray(module, libFileName);
+    if (module && !g_unloading && HookTaskbarModuleSymbols(module)) {
+        Wh_Log(L"Loaded %s", libFileName);
+        Wh_ApplyHookOperations();
     }
 
     return module;
@@ -3868,6 +4158,7 @@ void TaskbarMarkerSlot::RenderContent(DesktopSnapshot const& snapshot, int count
                                             count, snapshot.desktopNames);
     const auto layout = BuildIndicatorLayout(slot.text, content);
     slot.padding = g_settings.padding;
+    ApplyMarkerOffset(slot.indicator, slot.vertical);
     slot.settleRetries = 4;
     slot.canAcceptMargin = true;
 
@@ -3886,7 +4177,7 @@ void TaskbarMarkerSlot::RenderContent(DesktopSnapshot const& snapshot, int count
         textLength = size.Height;
         textThickness = size.Width;
     } else {
-        const double width = std::max(1.0, std::ceil(layout.widestSuffixWidth));
+        const double width = std::max(1.0, std::ceil(layout.labelWidth));
         SetIndicatorTextBlockContent(slot.text, layout);
         if (g_settings.indicatorMode == IndicatorMode::DesktopName) {
             slot.preferredNameWidth = std::min(width, 240.0);
@@ -3976,7 +4267,8 @@ void TaskbarMarkerSlot::LayoutContent(double textLength, double textThickness, d
     slot.indicator.Width(slot.vertical ? thickness : slot.extent);
     slot.indicator.Height(slot.vertical ? slot.extent : thickness);
     if (!slot.vertical) Controls::Canvas::SetLeft(slot.text, slot.textStart);
-    Controls::Canvas::SetTop(slot.text, slot.vertical ? slot.textStart : 0);
+    // On a taskbar thinner than the text, center the text in the clipped box.
+    Controls::Canvas::SetTop(slot.text, slot.vertical ? slot.textStart : (thickness - textThickness) / 2);
     // The clip limits the cross axis and leaves room for the signed padding
     // on the axis along the taskbar.
     const auto clipStart = static_cast<float>(std::min(0.0, slot.textStart));
@@ -4210,6 +4502,9 @@ public:
     bool HandleTimer(UINT_PTR timer);
     void Restore();
     void Request(TaskbarUpdate update) const { PostTaskbarUpdate(window, update); }
+    bool TracksTaskViewButton(FrameworkElement const& button) const { return button == taskViewButton; }
+    // Returns true if the button changed and its content must be rebuilt.
+    bool UpdateTaskViewSize(FrameworkElement const& button, unsigned size);
     XamlRoot ClockRoot() const { return clockRoot; }
 
     const HWND window;
@@ -4222,6 +4517,84 @@ private:
     bool DiscoverSlots(IndicatorPlacement placement, bool vertical);
 
     static constexpr int kDiscoveryRetries = 4;
+    static constexpr double kLabelGap = 6;
+    static constexpr double kVerticalLabelGap = 2;
+    static constexpr double kMaxFittedLabel = 240;
+    // Task View button. Sizes run along the taskbar: widths, or heights when vertical.
+    bool buttonVertical = false;
+    FrameworkElement taskViewButton{nullptr};
+    FrameworkElement buttonPanel{nullptr};
+    TaskbarLayoutValue originalSize;
+    FrameworkElement taskIcon{nullptr};
+    TaskbarLayoutValue originalIconMargin;
+    TaskbarLayoutValue originalIconOpacity;
+    bool iconHidden = false;
+    Thickness nativeIconMargin{};
+    bool iconMarginAdjusted = false;
+    double nativeSize = 0;
+    unsigned contentSize = 0;
+    double contentPadding = 0;
+    winrt::event_token buttonLabelLayout{};
+    winrt::event_token buttonLabelTheme{};
+    Controls::TextBlock buttonLabel{nullptr};
+    double appliedSize = 0;
+
+    DependencyProperty ButtonSizeProperty() const {
+        return buttonVertical ? FrameworkElement::HeightProperty() : FrameworkElement::WidthProperty();
+    }
+    double ButtonPanelSize(FrameworkElement const& panel) const {
+        return buttonVertical ? panel.Height() : panel.Width();
+    }
+    double ButtonArrangedSize(FrameworkElement const& element) const {
+        return buttonVertical ? element.ActualHeight() : element.ActualWidth();
+    }
+    double& TrailingEdge(Thickness& margin) const { return buttonVertical ? margin.Bottom : margin.Right; }
+
+    void RestoreTaskViewSize() noexcept {
+        // Each step runs even if an earlier one fails on a detached element.
+        auto restore = [](auto&& action) {
+            try {
+                action();
+            } catch (...) {
+                Wh_Log(L"Task View button cleanup failed: 0x%08X",
+                       static_cast<unsigned>(winrt::to_hresult().value));
+            }
+        };
+        if (buttonLabel) {
+            restore([&] { if (buttonLabelLayout.value) buttonLabel.LayoutUpdated(buttonLabelLayout); });
+            restore([&] { if (buttonLabelTheme.value) buttonLabel.ActualThemeChanged(buttonLabelTheme); });
+            restore([&] {
+                auto host = Media::VisualTreeHelper::GetParent(buttonLabel).try_as<Controls::Panel>();
+                uint32_t index;
+                if (host && host.Children().IndexOf(buttonLabel, index)) host.Children().RemoveAt(index);
+            });
+        }
+        if (taskIcon) {
+            restore([&] { if (iconHidden) originalIconOpacity.Restore(taskIcon, UIElement::OpacityProperty()); });
+            restore([&] { if (iconMarginAdjusted) originalIconMargin.Restore(taskIcon, FrameworkElement::MarginProperty()); });
+        }
+        if (buttonPanel) {
+            restore([&] {
+                if (appliedSize && ButtonPanelSize(buttonPanel) == appliedSize)
+                    originalSize.Restore(buttonPanel, ButtonSizeProperty());
+            });
+        }
+        buttonLabel = nullptr;
+        buttonLabelLayout = {};
+        buttonLabelTheme = {};
+        taskIcon = nullptr;
+        iconHidden = false;
+        originalIconOpacity = {};
+        iconMarginAdjusted = false;
+        originalIconMargin = {};
+        buttonPanel = nullptr;
+        originalSize = {};
+        appliedSize = 0;
+        nativeSize = 0;
+        contentSize = 0;
+        taskViewButton = nullptr;
+    }
+
     TaskbarBadgeSlot badge;
     TaskbarMarkerSlot marker;
     XamlRoot clockRoot{nullptr};
@@ -4258,7 +4631,109 @@ bool IsVerticalClock(XamlRoot const& root) {
     return size.Height > size.Width;
 }
 
+bool TaskbarPlacement::UpdateTaskViewSize(FrameworkElement const& button, unsigned size) {
+    if (!button || button != taskViewButton) return false;
+    const auto placement = g_requestedPlacement.load();
+    if (!placement.UsesButton()) {
+        RestoreTaskViewSize();
+        return false;
+    }
+    bool rebuild = false;
+    if (const bool vertical = IsVerticalTaskbar(window); vertical != buttonVertical) {
+        rebuild = !!buttonPanel;
+        RestoreTaskViewSize();
+        taskViewButton = button;
+        buttonVertical = vertical;
+    }
+    auto panel = FindTaskbarVisual(button, [](FrameworkElement const& element) {
+        return element.Name() == L"ExperienceToggleButtonRootPanel";
+    }, 3);
+    if (!panel) return rebuild;
+    const double current = ButtonPanelSize(panel);
+    if (placement.FitsContent()) size = panel == buttonPanel ? contentSize : 0;
+    if (panel != buttonPanel || current != appliedSize) {
+        if (panel != buttonPanel) {
+            rebuild = rebuild || buttonPanel;
+            RestoreTaskViewSize();
+            taskViewButton = button;
+        }
+        const double arranged = ButtonArrangedSize(panel);
+        if (!buttonPanel) Wh_Log(L"Task View native size %.1f (NaN = auto), arranged %.1f, vertical %d", current, arranged, buttonVertical);
+        if (std::isfinite(current) && current > 0) {
+            rebuild = rebuild || (nativeSize > 0 && nativeSize != current);
+            nativeSize = current;
+        } else if (!appliedSize && arranged > 0) {
+            nativeSize = arranged;
+        }
+        if (size) originalSize.Capture(panel, ButtonSizeProperty());
+        buttonPanel = panel;
+    }
+    if (!taskIcon) {
+        taskIcon = FindTaskbarVisual(panel, [](FrameworkElement const& element) {
+            return element.Name() == L"Icon";
+        }, 4);
+    }
+    if (size && nativeSize <= 0) return rebuild;
+    if (!size && appliedSize && current == appliedSize)
+        originalSize.Restore(panel, ButtonSizeProperty());
+    if (taskIcon) {
+        const double extra = std::max(0.0, size - nativeSize);
+        if (nativeSize > 0 && extra > 0) {
+            if (!iconMarginAdjusted) {
+                originalIconMargin.Capture(taskIcon, FrameworkElement::MarginProperty());
+                nativeIconMargin = taskIcon.Margin();
+                iconMarginAdjusted = true;
+            }
+            // Reserve the added size after the icon so the native icon layout
+            // still centers within its original slot, preserving its leading inset.
+            auto margin = nativeIconMargin;
+            TrailingEdge(margin) += extra;
+            if (taskIcon.Margin() != margin) taskIcon.Margin(margin);
+        } else if (iconMarginAdjusted) {
+            originalIconMargin.Restore(taskIcon, FrameworkElement::MarginProperty());
+            iconMarginAdjusted = false;
+        }
+    }
+    appliedSize = size;
+    if (appliedSize && current != appliedSize) {
+        panel.SetValue(ButtonSizeProperty(), winrt::box_value(appliedSize));
+        Wh_Log(L"Task View panel size: %.1f -> %.1f", current, appliedSize);
+    }
+    return rebuild;
+}
+
+void WINAPI UpdateButtonPaddingHook(void* self) {
+    g_originalUpdateButtonPadding(self);
+    const auto requested = g_requestedPlacement.load();
+    if (!requested.UsesButton() || g_unloading) return;
+    try {
+        FrameworkElement button{nullptr};
+        // ExperienceToggleButton exposes its XAML interface through the second
+        // interface pointer, as in the taskbar-icon-size padding hook.
+        if (FAILED(reinterpret_cast<IUnknown**>(self)[1]->QueryInterface(
+                winrt::guid_of<FrameworkElement>(), winrt::put_abi(button))) ||
+            Automation::AutomationProperties::GetAutomationId(button) != L"TaskViewButton") return;
+        const auto placements = GetTaskbarPlacements();
+        bool tracked = false;
+        for (const auto& placement : placements) {
+            if (placement->threadId != GetCurrentThreadId() || !placement->TracksTaskViewButton(button)) continue;
+            tracked = true;
+            if (placement->UpdateTaskViewSize(button, requested.buttonSize)) placement->Request(TaskbarUpdate::Discover);
+        }
+        if (!tracked) {
+            // The button was created after discovery ended, or replaced.
+            for (const auto& placement : placements) {
+                if (placement->threadId == GetCurrentThreadId()) placement->Request(TaskbarUpdate::Discover);
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Task View padding update failed: 0x%08X", static_cast<unsigned>(winrt::to_hresult().value));
+    }
+}
+
+
 bool TaskbarPlacement::DiscoverSlots(IndicatorPlacement placement, bool vertical) {
+    if (!placement.UsesButton()) RestoreTaskViewSize();
     if (!g_taskbarRootAvailable || !placement.UsesTaskbarRoot()) {
         return true;
     }
@@ -4269,7 +4744,7 @@ bool TaskbarPlacement::DiscoverSlots(IndicatorPlacement placement, bool vertical
         Wh_Log(L"Taskbar placement: no XAML root");
         return false;
     }
-    if (placement.UsesClockHooks() && !placement.UsesBadge()) return !!clockRoot;
+    if (placement.UsesClockHooks() && !placement.UsesBadge() && !placement.UsesButton()) return !!clockRoot;
 
     auto frame = FindTaskbarVisual(root, [](FrameworkElement const& element) {
         return winrt::get_class_name(element) == L"Taskbar.TaskbarFrame";
@@ -4280,6 +4755,19 @@ bool TaskbarPlacement::DiscoverSlots(IndicatorPlacement placement, bool vertical
     auto repeater = rootGrid ? FindTaskbarVisual(rootGrid, [](FrameworkElement const& element) {
         return element.Name() == L"TaskbarFrameRepeater";
     }, 4) : nullptr;
+    const bool buttonReady = !placement.UsesButton() ||
+        TryTaskbarSlotUpdate(L"Task View button", [&] {
+            auto button = FindTaskbarVisual(repeater, [](FrameworkElement const& element) {
+                return element.Name() == L"TaskViewButton" ||
+                       Automation::AutomationProperties::GetAutomationId(element) == L"TaskViewButton";
+            }, 2);
+            if (button != taskViewButton) RestoreTaskViewSize();
+            taskViewButton = button;
+            UpdateTaskViewSize(button, placement.buttonSize);
+            return buttonPanel && taskIcon && (placement.FitsContent()
+                ? nativeSize > 0 && taskIcon.ActualWidth() > 0
+                : !placement.buttonSize || appliedSize);
+        }, [&] { RestoreTaskViewSize(); });
     const bool badgeReady = !placement.UsesBadge() ||
         TryTaskbarSlotUpdate(L"badge", [&] {
             return AttachBadgeSlot(window, badge, root, rootGrid, repeater, placement.badge);
@@ -4288,7 +4776,7 @@ bool TaskbarPlacement::DiscoverSlots(IndicatorPlacement placement, bool vertical
         TryTaskbarSlotUpdate(L"marker", [&] {
             return marker.Attach(root, rootGrid, repeater, placement.markers, vertical);
         }, [&] { marker.Remove(); });
-    return badgeReady && markerReady && (!placement.UsesClockHooks() || clockRoot);
+    return buttonReady && badgeReady && markerReady && (!placement.UsesClockHooks() || clockRoot);
 }
 
 void TaskbarPlacement::RefreshSlots(TaskbarUpdate update) {
@@ -4338,13 +4826,151 @@ void TaskbarPlacement::RefreshSlots(TaskbarUpdate update) {
         }
     }
 
-    if (badge.indicator || marker.IsAttached()) {
+    bool labelReady = true;
+    if (buttonPanel || badge.indicator || marker.IsAttached()) {
         DesktopSnapshot snapshot;
         {
             std::lock_guard lock(g_desktopSnapshotMutex);
             snapshot = g_desktopSnapshot;
         }
         const auto count = static_cast<int>(snapshot.desktopIds.size());
+        if (taskIcon) {
+            labelReady = TryTaskbarSlotUpdate(L"Task View label", [&] {
+                auto host = Media::VisualTreeHelper::GetParent(taskIcon).try_as<Controls::Panel>();
+                if (!host) {
+                    RestoreTaskViewSize();
+                    return false;
+                }
+                if (placement.hideIcon != iconHidden) {
+                    if (placement.hideIcon) {
+                        originalIconOpacity.Capture(taskIcon, UIElement::OpacityProperty());
+                        taskIcon.Opacity(0);
+                    } else {
+                        originalIconOpacity.Restore(taskIcon, UIElement::OpacityProperty());
+                    }
+                    iconHidden = placement.hideIcon;
+                }
+                std::wstring label;
+                TaskViewTextSettings textSettings{};
+                int offsetX = 0, offsetY = 0;
+                if (placement.hasText) {
+                    std::lock_guard lock(g_settingsMutex);
+                    textSettings = g_settings.buttonText;
+                    label = FormatTaskViewText(textSettings.format, snapshot);
+                    offsetX = g_settings.buttonText.offsetX;
+                    offsetY = g_settings.buttonText.offsetY;
+                }
+                if (!buttonLabel && !label.empty()) {
+                    buttonLabel = Controls::TextBlock();
+                    buttonLabel.FontSize(textSettings.fontSize);
+                    if (buttonVertical) {
+                        buttonLabel.HorizontalAlignment(HorizontalAlignment::Center);
+                        buttonLabel.TextAlignment(TextAlignment::Center);
+                        buttonLabel.TextWrapping(TextWrapping::Wrap);
+                    }
+                    buttonLabel.RenderTransform(Media::TranslateTransform());
+                    buttonLabel.VerticalAlignment(VerticalAlignment::Center);
+                    buttonLabel.TextTrimming(TextTrimming::CharacterEllipsis);
+                    buttonLabel.IsHitTestVisible(false);
+                    host.Children().Append(buttonLabel);
+                    // The accent shade depends on the theme.
+                    buttonLabelTheme = buttonLabel.ActualThemeChanged([this](auto const&, auto const&) {
+                        Request(TaskbarUpdate::Render);
+                    });
+                    buttonLabelLayout = buttonLabel.LayoutUpdated([this](auto const&, auto const&) {
+                        if (!taskIcon || !buttonLabel || !taskIcon.IsLoaded() || !buttonLabel.IsLoaded()) return;
+                        try {
+                            // Icon and label share a parent. Use the icon's arranged
+                            // position so its press animation cannot shift the label.
+                            const auto icon = taskIcon.ActualOffset();
+                            Thickness target{};
+                            if (buttonVertical) {
+                                if (!iconHidden) target.Top = std::ceil(icon.y + taskIcon.ActualHeight()) + kVerticalLabelGap;
+                            } else {
+                                const bool fit = g_requestedPlacement.load().FitsContent();
+                                const double edge = icon.x + (iconHidden ? 0.0 : taskIcon.ActualWidth());
+                                target.Left = fit && iconHidden ? contentPadding
+                                    : std::ceil(edge) + (iconHidden ? 0 : kLabelGap);
+                                target.Right = fit ? 0 : 4;
+                            }
+                            if (std::isfinite(target.Left) && std::isfinite(target.Top) && buttonLabel.Margin() != target)
+                                buttonLabel.Margin(target);
+                        } catch (winrt::hresult_error const&) {
+                            // The template can detach during a layout pass.
+                        }
+                    });
+                }
+                if (buttonLabel) {
+                    auto offset = buttonLabel.RenderTransform().as<Media::TranslateTransform>();
+                    if (offset.X() != offsetX) offset.X(offsetX);
+                    if (offset.Y() != offsetY) offset.Y(offsetY);
+                    buttonLabel.Visibility(label.empty() ? Visibility::Collapsed : Visibility::Visible);
+                    if (buttonLabel.Text() != label) buttonLabel.Text(label);
+                }
+                if (!label.empty()) {
+                    if (textSettings.fontFamily.empty()) buttonLabel.ClearValue(Controls::TextBlock::FontFamilyProperty());
+                    else buttonLabel.FontFamily(Media::FontFamily(textSettings.fontFamily));
+                    buttonLabel.FontWeight(textSettings.fontWeight);
+                    const auto brush = CreateConfiguredIndicatorBrush(
+                        textSettings.color, buttonLabel.ActualTheme() == ElementTheme::Dark);
+                    if (brush) buttonLabel.Foreground(brush);
+                    else buttonLabel.ClearValue(Controls::TextBlock::ForegroundProperty());
+                }
+                const double iconSize = ButtonArrangedSize(taskIcon);
+                if (!label.empty() && nativeSize > 0 && iconSize > 0) {
+                    const auto unlimited = std::numeric_limits<float>::infinity();
+                    // A vertical taskbar limits the text width, so the text wraps there.
+                    const float textWidth = buttonVertical
+                        ? static_cast<float>(std::max(1.0, buttonPanel.ActualWidth() - 4)) : unlimited;
+                    Controls::TextBlock measure;
+                    measure.FontFamily(buttonLabel.FontFamily());
+                    measure.FontWeight(buttonLabel.FontWeight());
+                    measure.CharacterSpacing(buttonLabel.CharacterSpacing());
+                    auto measureText = [&](std::wstring_view value, double fontSize, float width) {
+                        measure.FontSize(fontSize);
+                        measure.TextWrapping(std::isfinite(width) ? TextWrapping::Wrap : TextWrapping::NoWrap);
+                        measure.Text(winrt::hstring(value));
+                        measure.Measure({width, unlimited});
+                        return measure.DesiredSize();
+                    };
+                    // Shrink slightly when that keeps the longest word on one line.
+                    const double labelFontSize = textSettings.fontSize;
+                    auto fontSizeFor = [&](std::wstring_view value) {
+                        if (!buttonVertical) return labelFontSize;
+                        float widest = 1;
+                        while (!value.empty()) {
+                            const auto end = std::min(value.find_first_of(L" \n"), value.size());
+                            if (end) widest = std::max(widest, measureText(value.substr(0, end), labelFontSize, unlimited).Width);
+                            value.remove_prefix(std::min(end + 1, value.size()));
+                        }
+                        return labelFontSize * std::clamp<double>(textWidth / widest, 0.75, 1);
+                    };
+                    const double fontSize = fontSizeFor(label);
+                    if (buttonLabel.FontSize() != fontSize) buttonLabel.FontSize(fontSize);
+                    const double limit = placement.FitsContent() ? kMaxFittedLabel : unlimited;
+                    buttonLabel.MaxWidth(buttonVertical ? textWidth : limit);
+                    buttonLabel.MaxHeight(buttonVertical ? limit : unlimited);
+                    if (buttonVertical) {
+                        buttonLabel.VerticalAlignment(iconHidden ? VerticalAlignment::Center : VerticalAlignment::Top);
+                    }
+
+                    if (placement.FitsContent()) {
+                        contentPadding = std::max(0.0, (nativeSize - iconSize) / 2);
+                        // The offset doesn't change the layout, so a negative one can't free any space.
+                        const double offset = std::max(0, buttonVertical ? offsetY : offsetX);
+                        const double gap = buttonVertical ? kVerticalLabelGap : kLabelGap;
+                        const auto measured = measureText(label, fontSize, textWidth);
+                        const double textSize = std::min<double>(buttonVertical ? measured.Height : measured.Width, kMaxFittedLabel);
+                        const double extent = iconHidden ? textSize + 2.0 * offset
+                            : iconSize + gap + offset + textSize;
+                        contentSize = static_cast<unsigned>(std::max(1.0, std::ceil(2 * contentPadding + extent)));
+                    }
+                } else if (label.empty()) {
+                    contentSize = 0;
+                }
+                return !placement.FitsContent() || !UpdateTaskViewSize(taskViewButton, contentSize);
+            }, [&] { RestoreTaskViewSize(); });
+        }
         if (badgeReady && badge.target) {
             badgeReady = TryTaskbarSlotUpdate(L"badge", [&] {
                 std::lock_guard lock(g_settingsMutex);
@@ -4360,7 +4986,7 @@ void TaskbarPlacement::RefreshSlots(TaskbarUpdate update) {
             }, [&] { marker.Remove(); });
         }
     }
-    if (!badgeReady || !markerReady || !discoveryReady) {
+    if (!labelReady || !badgeReady || !markerReady || !discoveryReady) {
         if (discoveryRetries == 0 && update != TaskbarUpdate::RetryDiscovery) {
             discoveryRetries = kDiscoveryRetries;
         }
@@ -4411,6 +5037,7 @@ void TaskbarPlacement::Restore() {
     KillTimer(window, reinterpret_cast<UINT_PTR>(this));
     discoveryRetries = 0;
     needsDiscovery = true;
+    RestoreTaskViewSize();
     appliedPlacement = {};
     clockRoot = nullptr;
     marker.Remove();
@@ -4583,14 +5210,21 @@ BOOL Wh_ModInit() {
         HookExplorerExeSymbols();
 
         if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
-            if (!TryHookSystemTrayModule(systemTrayModule)) {
+            if (!HookTaskbarModuleSymbols(systemTrayModule)) {
                 Wh_Log(L"System tray symbols not found in initial module");
                 return FALSE;
             }
         } else {
             Wh_Log(L"System tray module not loaded yet");
         }
+    }
 
+    if (g_placement.UsesButton()) {
+        // The button still works without this hook, so a failure isn't fatal.
+        HookTaskbarModuleSymbols(GetTaskbarViewModuleHandle());
+    }
+
+    if (g_placement.UsesClockHooks() || g_placement.UsesButton()) {
         HMODULE kernelBaseModule = GetModuleHandleW(L"kernelbase.dll");
         auto loadLibraryExW = (decltype(&LoadLibraryExW))GetProcAddress(
             kernelBaseModule, "LoadLibraryExW");
@@ -4610,9 +5244,10 @@ BOOL Wh_ModInit() {
 }
 
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
-    // The clock hooks and taskbar frame symbols are only set up at load.
+    // The clock hooks, Task View hook and taskbar frame symbols are only set up at load.
     const auto placement = ReadIndicatorPlacement();
     if (placement.UsesClockHooks() != g_placement.UsesClockHooks() ||
+        placement.UsesButton() != g_placement.UsesButton() ||
         placement.UsesTaskbarRoot() != g_placement.UsesTaskbarRoot() ||
         (placement.UsesBadge() && !g_requestedPlacement.load().UsesBadge() && !g_taskbarRootAvailable)) {
         *reload = TRUE;
@@ -4632,13 +5267,11 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
 }
 
 void Wh_ModAfterInit() {
-    if (g_placement.UsesClockHooks() && g_winVersion >= WinVersion::Win11 &&
-        !g_systemTrayModuleHooked) {
-        if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
-            if (TryHookSystemTrayModule(systemTrayModule)) {
-                Wh_ApplyHookOperations();
-            }
-        }
+    // Covers a module loaded during init.
+    const bool hookedSystemTray = HookTaskbarModuleSymbols(GetSystemTrayModuleHandle());
+    const bool hookedTaskbarView = HookTaskbarModuleSymbols(GetTaskbarViewModuleHandle());
+    if (hookedSystemTray || hookedTaskbarView) {
+        Wh_ApplyHookOperations();
     }
 
     EnumWindows([](HWND window, LPARAM) -> BOOL {
