@@ -40,9 +40,22 @@ Backspace combinations that include Shift are left untouched.
   apps where you want the original behavior.
 - Windows running as administrator are not affected unless Windhawk itself
   runs elevated (a Windows security restriction).
-- Ctrl+Backspace relies on Shift+Home selecting text. Terminals usually don't
-  support that, so programs in the "Terminal programs" setting get Ctrl+U
-  instead. At the start of a line it deletes the preceding line break.
+- Ctrl+Backspace works by selecting with Shift+Home and then pressing Backspace.
+  At the start of a line it deletes the preceding line break. If text is already
+  selected, the selection can change before the deletion, so use plain Backspace
+  to delete a selection.
+- Outside text fields, Ctrl+Backspace can trigger what Shift+Home and Backspace
+  do in that app, such as deleting the selected object or going back. Use the
+  "Excluded programs" setting where that's a problem.
+- In programs listed in the "Terminal programs" setting, Ctrl+Backspace sends
+  Ctrl+U and Alt+Backspace sends Ctrl+W, which work in shells such as bash and
+  zsh. PowerShell supports Ctrl+W, but needs this line in its profile for Ctrl+U:
+  `Set-PSReadLineKeyHandler -Chord Ctrl+u -Function BackwardDeleteLine`.
+  The Command Prompt (cmd.exe) supports neither.
+  The mod can't tell the terminal itself from other text fields in the same
+  program, such as a settings search box, where these shortcuts may not work.
+- Some classic text fields don't support Ctrl+Backspace and insert a box
+  character instead, so Alt+Backspace does the same there.
 - Alt+Backspace no longer triggers the legacy Undo shortcut.
 - Ctrl+Alt combinations (including AltGr) and combinations with the Win key
   are left untouched.
@@ -74,8 +87,9 @@ Backspace combinations that include Shift are left untouched.
   - wezterm-gui.exe
   $name: Terminal programs
   $description: >-
-    Executable names where Ctrl + Backspace sends Ctrl + U, the usual terminal
-    shortcut for deleting to the start of the line.
+    Executable names where Ctrl + Backspace sends Ctrl + U and Alt + Backspace
+    sends Ctrl + W, the usual terminal shortcuts for deleting to the start of
+    the line and deleting the previous word.
 - excludedPrograms:
   - ""
   $name: Excluded programs
@@ -211,25 +225,19 @@ void Send(std::vector<INPUT>& inputs) {
     }
 }
 
-// `programs` must be one of the lists in g_settings.
-bool IsForegroundProgramIn(const std::vector<std::wstring>& programs) {
-    AcquireSRWLockShared(&g_settingsLock);
-    bool isEmpty = programs.empty();
-    ReleaseSRWLockShared(&g_settingsLock);
-    if (isEmpty) {
-        return false;
-    }
-
+// Returns the executable name of the foreground window's process, or an empty
+// string on failure.
+std::wstring GetForegroundProgramName() {
     HWND hWnd = GetForegroundWindow();
     DWORD pid = 0;
     if (!hWnd || !GetWindowThreadProcessId(hWnd, &pid) || !pid) {
-        return false;
+        return {};
     }
 
     HANDLE process =
         OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!process) {
-        return false;
+        return {};
     }
 
     WCHAR path[MAX_PATH];
@@ -237,23 +245,21 @@ bool IsForegroundProgramIn(const std::vector<std::wstring>& programs) {
     bool ok = QueryFullProcessImageNameW(process, 0, path, &size);
     CloseHandle(process);
     if (!ok) {
-        return false;
+        return {};
     }
 
     PCWSTR name = wcsrchr(path, L'\\');
-    name = name ? name + 1 : path;
+    return name ? name + 1 : path;
+}
 
-    bool found = false;
-    AcquireSRWLockShared(&g_settingsLock);
+bool IsProgramInList(const std::wstring& name,
+                     const std::vector<std::wstring>& programs) {
     for (const auto& program : programs) {
-        if (_wcsicmp(program.c_str(), name) == 0) {
-            found = true;
-            break;
+        if (_wcsicmp(program.c_str(), name.c_str()) == 0) {
+            return true;
         }
     }
-    ReleaseSRWLockShared(&g_settingsLock);
-
-    return found;
+    return false;
 }
 
 // Ctrl + Left/Right -> Home/End (Shift, if held, stays held).
@@ -274,8 +280,8 @@ void SendLineNavigation(WORD arrowVk) {
 
 // Ctrl + Backspace -> Shift + Home, Backspace, or Ctrl + U in terminals. Only
 // used while Shift isn't held.
-void SendLineDeletion() {
-    if (IsForegroundProgramIn(g_settings.terminalPrograms)) {
+void SendLineDeletion(bool isTerminal) {
+    if (isTerminal) {
         // Ctrl is already held.
         std::vector<INPUT> inputs;
         AddKey(inputs, 'U', true);
@@ -300,8 +306,7 @@ void SendLineDeletion() {
     Send(inputs);
 }
 
-// Alt + Left/Right/Backspace -> Ctrl + the same key (Shift, if held, stays
-// held).
+// Alt -> Ctrl, together with the given key (Shift, if held, stays held).
 void SendWordAction(WORD vk) {
     std::vector<INPUT> inputs;
     AddMask(inputs);
@@ -366,6 +371,7 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
             bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
             bool remap = false;
+            bool isTerminal = false;
 
             // Leave Win combos, Ctrl+Alt (incl. AltGr) and Shift+Backspace combos
             // untouched.
@@ -380,8 +386,14 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
                 }
                 ReleaseSRWLockShared(&g_settingsLock);
 
-                if (remap && IsForegroundProgramIn(g_settings.excludedPrograms)) {
-                    remap = false;
+                if (remap) {
+                    std::wstring program = GetForegroundProgramName();
+                    AcquireSRWLockShared(&g_settingsLock);
+                    remap =
+                        !IsProgramInList(program, g_settings.excludedPrograms);
+                    isTerminal =
+                        IsProgramInList(program, g_settings.terminalPrograms);
+                    ReleaseSRWLockShared(&g_settingsLock);
                 }
             }
 
@@ -391,9 +403,10 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
             }
 
             if (!ctrl) {
-                SendWordAction((WORD)vk);
+                // Shells such as bash treat Ctrl + Backspace as a plain Backspace.
+                SendWordAction(isBackspace && isTerminal ? 'W' : (WORD)vk);
             } else if (isBackspace) {
-                SendLineDeletion();
+                SendLineDeletion(isTerminal);
             } else {
                 SendLineNavigation((WORD)vk);
             }
