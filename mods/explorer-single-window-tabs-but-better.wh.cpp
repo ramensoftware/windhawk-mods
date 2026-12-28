@@ -66,6 +66,9 @@ Keeps File Explorer in a single window on Windows 11 22H2 or later.
 - deduplicateHomeTab: false
   $name: Deduplicate Home tab
   $description: Focus an already-open Home tab on Win+E or open-Home requests instead of opening a new Home tab.
+- clearSavedTabsCache: false
+  $name: Clear saved tabs cache
+  $description: Toggle on to delete tabs_session.txt and clear the in-memory session cache (Windhawk has no button control; toggle back off to trigger again).
 */
 // ==/WindhawkModSettings==
 
@@ -107,11 +110,15 @@ static thread_local bool g_creatingExplorerWindow = false;
 static std::atomic<bool> g_rememberOpenTabs{false};
 static std::atomic<bool> g_deduplicateHomeTab{false};
 
+static std::atomic<bool> g_clearSavedTabsCache{false};
+
 static void LoadSettings() {
     g_rememberOpenTabs.store(Wh_GetIntSetting(L"rememberOpenTabs") != 0,
                              std::memory_order_relaxed);
     g_deduplicateHomeTab.store(Wh_GetIntSetting(L"deduplicateHomeTab") != 0,
                                std::memory_order_relaxed);
+    g_clearSavedTabsCache.store(Wh_GetIntSetting(L"clearSavedTabsCache") != 0,
+                                std::memory_order_relaxed);
 }
 
 static bool IsPrimaryShellProcess() {
@@ -1313,6 +1320,48 @@ static bool SaveSnapshot(const SessionSnapshot& snap) {
     return written;
 }
 
+static bool Clear() {
+    g_savePending.store(false, std::memory_order_release);
+    g_saveFlushNow.store(false, std::memory_order_release);
+    g_lastWindowClosingFlush.store(false, std::memory_order_release);
+
+    std::wstring dir, targetFile;
+    bool deletedOrMissing = false;
+    DWORD deleteErr = 0;
+    if (GetSessionPaths(dir, targetFile)) {
+        SrwLockGuard fileLock(&g_fileWriteLock);
+        g_lastWrittenGen = g_snapshotGenSeq.fetch_add(1, std::memory_order_acq_rel) + 1;
+        if (DeleteFileW(targetFile.c_str())) {
+            deletedOrMissing = true;
+        } else {
+            deleteErr = GetLastError();
+            if (deleteErr == ERROR_FILE_NOT_FOUND ||
+                deleteErr == ERROR_PATH_NOT_FOUND) {
+                deletedOrMissing = true;
+            }
+        }
+    }
+
+    {
+        SrwLockGuard sessionLock(&g_sessionLock);
+        if (g_lastSavedPayload)
+            g_lastSavedPayload->clear();
+        g_lastSavedPayloadGen = 0;
+        if (g_cachedSnapshot) {
+            g_cachedSnapshot->tabs.clear();
+            g_cachedSnapshot->activeIndex = 0;
+            g_cachedSnapshot->gen = 0;
+        }
+    }
+
+    if (deletedOrMissing) {
+        Wh_Log(L"[SESSION] Cleared saved tabs cache");
+    } else {
+        Wh_Log(L"[SESSION] Clear saved tabs cache failed: err=%lu", deleteErr);
+    }
+    return deletedOrMissing;
+}
+
 }  // namespace SessionStore
 
 static SessionSnapshot CaptureCurrentSession(ComPtr<IShellWindows>& sw) {
@@ -1683,6 +1732,36 @@ struct RestoreActiveGuard {
     RestoreActiveGuard& operator=(const RestoreActiveGuard&) = delete;
 };
 
+struct RestoreRedrawGuard {
+    HWND hwnd = nullptr;
+    bool active = false;
+
+    void Begin(HWND h) {
+        if (active || !h || !IsWindow(h))
+            return;
+        hwnd = h;
+        SendMessageW(h, WM_SETREDRAW, FALSE, 0);
+        active = true;
+    }
+
+    void End() {
+        if (!active)
+            return;
+        active = false;
+        if (hwnd && IsWindow(hwnd)) {
+            SendMessageW(hwnd, WM_SETREDRAW, TRUE, 0);
+            RedrawWindow(hwnd, nullptr, nullptr,
+                         RDW_ERASE | RDW_FRAME | RDW_INVALIDATE |
+                             RDW_ALLCHILDREN | RDW_UPDATENOW);
+        }
+    }
+
+    ~RestoreRedrawGuard() { End(); }
+    RestoreRedrawGuard() = default;
+    RestoreRedrawGuard(const RestoreRedrawGuard&) = delete;
+    RestoreRedrawGuard& operator=(const RestoreRedrawGuard&) = delete;
+};
+
 struct RestoreInfo {
     HWND     firstFrame;
     uint64_t tHookEnter;
@@ -1758,6 +1837,17 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
     }
 
     const std::wstring initialNorm = NormalizeFolderPath(initialPath);
+    bool hasTabToRestore = false;
+    for (const auto& p : savedTabs) {
+        if (_wcsicmp(NormalizeFolderPath(p).c_str(), initialNorm.c_str()) != 0) {
+            hasTabToRestore = true;
+            break;
+        }
+    }
+    RestoreRedrawGuard redrawGuard;
+    if (hasTabToRestore)
+        redrawGuard.Begin(firstFrame);
+
     HWND activeTargetTab = nullptr;
     size_t skippedCount = 0;
     size_t restoredCount = 0;
@@ -1876,6 +1966,7 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
         }
     }
     double actMs = QpcDeltaMs(tActStart, NowQpc());
+    redrawGuard.End();
     double totalMs = QpcDeltaMs(tHookEnter, NowQpc());
 
     restoreGuard.callSaveAfterClear = true;
@@ -2800,6 +2891,8 @@ BOOL Wh_ModInit() {
     // explorer.exe process. Start before InstallTabActivationHooks so Win+E
     // works immediately even while Windhawk fetches ExplorerFrame.dll PDB symbols.
     if (IsPrimaryShellProcess()) {
+        if (g_clearSavedTabsCache.load(std::memory_order_relaxed))
+            SessionStore::Clear();
         g_hookThread = CreateThread(nullptr, 0, KeyboardHookThread,
                                     nullptr, 0, &g_hookThreadId);
         if (g_rememberOpenTabs.load(std::memory_order_relaxed)) {
@@ -2815,8 +2908,12 @@ BOOL Wh_ModInit() {
 
 void Wh_ModSettingsChanged() {
     const bool prevRemember = g_rememberOpenTabs.load(std::memory_order_relaxed);
+    const bool prevClear = g_clearSavedTabsCache.load(std::memory_order_relaxed);
     LoadSettings();
     const bool nowRemember = g_rememberOpenTabs.load(std::memory_order_relaxed);
+    const bool nowClear = g_clearSavedTabsCache.load(std::memory_order_relaxed);
+    if (!prevClear && nowClear && IsPrimaryShellProcess())
+        SessionStore::Clear();
     if (!prevRemember && nowRemember && IsPrimaryShellProcess()) {
         {
             SrwLockGuard lock(&g_sessionLock);
