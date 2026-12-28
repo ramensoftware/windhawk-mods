@@ -100,7 +100,7 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
 - **Notifications.** Sender photos and banners require notification access, which you grant from the dock. Lumen reads the picture reference for displayed notifications from the local Windows notification database in read-only mode. Pictures load locally; if none is available, Lumen shows the app icon or initial.
 - **WhatsApp photos (off by default).** With "Load WhatsApp contact photos from the internet" on, the photo of a notification from the official WhatsApp app is requested over HTTPS from *.whatsapp.net (the address WhatsApp put in the notification), through your system proxy, each time that notification is drawn.
 - **Moving Windows banners off the screen (on by default).** With "Move Windows' banners off the screen" on, while Lumen shows a banner, the Windows banner for the same notification is moved off the screen. No setting is changed, so nothing stays behind if Lumen stops. If you prefer, turn off "Show notification banners" for each app in Settings > System > Notifications: the notifications still reach Lumen, which shows its own.
-- **Calendar (off by default).** The iCal link you paste is kept in the mod's storage and never written to the log. With the calendar widget on, Lumen reads that link over HTTPS (or HTTP if the link says so), through your system proxy, following the redirects the server sends, when the dock starts, when you open the calendar and about every 30 minutes (every 5 minutes while a read keeps failing). Remove the link from the calendar panel.
+- **Calendar (off by default).** The iCal link you paste is kept in the mod's storage and never written to the log. With the calendar widget on, Lumen reads that link over HTTPS (or HTTP if the link says so), through your system proxy, following the redirects the server sends, when the dock starts, when you open the calendar or the clock's popup (they share it) and about every 30 minutes (every 5 minutes while a read keeps failing). Remove the link from the calendar panel.
 - **Weather (off by default).** With the weather widget on, the city you type is sent to geocoding-api.open-meteo.com once to find its coordinates (kept in the mod's storage), and those coordinates are sent to api.open-meteo.com over HTTPS, through your system proxy, when the dock starts, when you open the weather and about every 30 minutes (every 5 minutes while a read keeps failing).
 */
 // ==/WindhawkModReadme==
@@ -2296,7 +2296,8 @@ bool EnsureCompositor() {
         if (!winrt::Windows::System::DispatcherQueue::GetForCurrentThread()) {
             using Create = HRESULT(WINAPI*)(DispatcherQueueOptions,
                                             PDISPATCHERQUEUECONTROLLER*);
-            HMODULE messaging = LoadLibraryW(L"CoreMessaging.dll");
+            HMODULE messaging = LoadLibraryExW(L"CoreMessaging.dll", nullptr,
+                                               LOAD_LIBRARY_SEARCH_SYSTEM32);
             auto create =
                 messaging ? reinterpret_cast<Create>(GetProcAddress(
                                 messaging, "CreateDispatcherQueueController"))
@@ -7613,7 +7614,7 @@ float PaintClockPanel(bool draw, float left, float top, float width) {
     y += boxH + 16 * s;
     // Under the months, the events still to come, when there is a calendar
     // (or its widget is on, to paste the link).
-    if (cal::Linked() || !g_settings.hidden[kTileCalendar]) {
+    if (!g_settings.hidden[kTileCalendar]) {  // only with the calendar widget on
         const float t = y - 16 * s;
         y = t + cal::PaintPanel(draw, left, t, width);
     }
@@ -9589,9 +9590,8 @@ struct LayoutChoice {
 struct LayoutRecord {
     LayoutChoice base, chosen;
 };
-// Kept in the mod's storage. The order of the widgets and of the control
-// buttons is chosen only in the editor; Windhawk's settings still say which
-// widgets are hidden, and a change there wins.
+// Kept in the mod's storage. Which widgets are shown, their order and the
+// control buttons are chosen only in the editor (Customize).
 constexpr PCWSTR kLayoutValue = L"Layout.v5";
 // Older records: three widgets (Layout.v1), four (Layout.v2), five (Layout.v3)
 // and seven, with the notes that are gone (Layout.v4). Read once into v5: new
@@ -9718,9 +9718,8 @@ void RestoreLayout() {
         Wh_DeleteValue(kLayoutValue);
         return;
     }
-    // What is shown is chosen only in the editor now: the record's choice
-    // stands as it is (the "Hide ..." settings that could override it are
-    // gone).
+    // What is shown is chosen only in the editor: the record's choice stands
+    // as it is.
     auto& c = record.chosen;
     g_settings.widgets.assign(c.order, c.order + kWidgets);
     g_settings.controls.assign(c.buttons, c.buttons + c.count);
@@ -12068,7 +12067,7 @@ bool Linked() {
 
 // True when an event read from the calendar takes part of that local day.
 bool HasEventOn(int year, int month, int day) {
-    if (g_events.empty())
+    if (g_events.empty() || g_settings.hidden[kTileCalendar])
         return false;
     const int64_t target = DaysFromCivil(year, month, day);
     for (const Event& e : g_events) {
@@ -13170,6 +13169,11 @@ void Stop() {
         if (g_settings.autoHide && !CursorOverDock())
             SetTimer(wnd, kTimerHide, kHideDelayMs, nullptr);
     }
+}
+// Its widget was hidden: whatever it was doing stops, quietly.
+void Cancel() {
+    if (g_state != Idle)
+        Stop();
 }
 // A click on the tile while it rings: back to the start.
 bool Dismiss() {
@@ -15194,18 +15198,34 @@ void OnPanelAction(int id) {
                 Wh_Log(L"Controls: mute failed");
             return;
         }
-        if (id == WindhawkHit) {  // the dock runs inside windhawk.exe: start it
-                                  // again to show its window
-            WCHAR path[MAX_PATH]{};
-            const DWORD n = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+        if (id == WindhawkHit) {
+            // Start windhawk.exe again to show its window. On 1.x the dock runs
+            // inside it; on 2.0 in a helper (windhawk-mod.exe), so look for
+            // windhawk.exe beside the host and in the folders above it.
+            WCHAR host[MAX_PATH]{};
+            const DWORD n = GetModuleFileNameW(nullptr, host, ARRAYSIZE(host));
             ClosePanel();
-            if (!n || n >= ARRAYSIZE(path)) {
+            if (!n || n >= ARRAYSIZE(host)) {
                 Wh_Log(L"Editor: Windhawk's path unavailable (%lu)",
                        GetLastError());
                 return;
             }
+            String path, dir = host;
+            for (int up = 0; up < 3 && path.empty(); ++up) {
+                const size_t cut = dir.find_last_of(L"\\/");
+                if (cut == String::npos)
+                    break;
+                dir.resize(cut);  // one folder up
+                const String exe = dir + L"\\windhawk.exe";
+                if (GetFileAttributesW(exe.c_str()) != INVALID_FILE_ATTRIBUTES)
+                    path = exe;
+            }
+            if (path.empty()) {
+                Wh_Log(L"Editor: windhawk.exe not found near %s", host);
+                return;
+            }
             auto done = reinterpret_cast<INT_PTR>(ShellExecuteW(
-                nullptr, L"open", path, nullptr, nullptr, SW_SHOWNORMAL));
+                nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
             if (done <= 32)
                 Wh_Log(L"Editor: could not open Windhawk (%ld)", long(done));
             return;
@@ -16233,7 +16253,8 @@ void OnTileClick(int tile, int part) {
     }
     if (tile == kTileClock) {
         if (g_panel != PanelKind::Clock)
-            cal::OnOpen();  // its popup shows the events too
+            if (!g_settings.hidden[kTileCalendar])
+                cal::OnOpen();  // its popup shows the events too
         TogglePanel(PanelKind::Clock);
     } else if (tile == kTileMusic) {
         if (part == kPartPrev || part == kPartPlay || part == kPartNext) {
@@ -16376,7 +16397,7 @@ void OnHideTimer() {
     }
     if (KeepShown())
         return;  // the auto-hide mode: nothing on this screen to make room for
-    if (tmr::Ringing())
+    if (tmr::Ringing() && !g_settings.hidden[kTileTimer])
         return;  // up until the timer's alarm is clicked away (tmr::Stop)
     ULONGLONG now = GetTickCount64();
     if (now < g_heldUntil) {
@@ -17767,6 +17788,9 @@ void ApplySettings(bool keepPanel) {
     LoadSettings();
     ApplyTheme();
     RestoreLayout();
+    // A hidden timer can't be seen nor clicked away: it stops.
+    if (g_settings.hidden[kTileTimer])
+        tmr::Cancel();
     cal::OnSettings();
     wx::OnSettings();
     g_wheel = 0;
