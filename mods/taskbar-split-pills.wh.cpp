@@ -1662,47 +1662,36 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
             if (tempSegIdx < 0) { g_tempLeft.store(0); g_tempRight.store(0); }
             if (clockSegIdx < 0) { g_clockLeft.store(0); g_clockRight.store(0); }
         } else {
-            // Wide Left Reactive Pill: Toast/Clipboard preview OR Mic/Cam labels + colorful visualizer
-            float cx = 14.0f;
+            // Wide Left Reactive Pill: Mic/Cam labels + audio spectrum visualizer
+            float cx = DpiF(14.0f);
             const float cy = h * 0.5f;
-            if (!toastText.empty()) {
-                Gdiplus::SolidBrush dotB(toastIsClip ? Gdiplus::Color(255, 251, 191, 36) : Gdiplus::Color(255, 167, 139, 250));
-                g.FillEllipse(&dotB, cx - 3.5f, cy - 3.5f, 7.0f, 7.0f);
-                Gdiplus::Font tf(L"Segoe UI", PtToPx(8.8f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-                Gdiplus::SolidBrush tw(Gdiplus::Color(255, 248, 250, 252));
-                Gdiplus::StringFormat ell;
-                ell.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-                ell.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-                ell.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-                g.DrawString(toastText.c_str(), -1, &tf, Gdiplus::RectF(cx + 9.0f, 0.0f, static_cast<float>(w) - cx - 18.0f, static_cast<float>(h)), &ell, &tw);
-            } else {
-                Gdiplus::Font lblFont(L"Segoe UI", PtToPx(7.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-                Gdiplus::StringFormat lfmt;
-                lfmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-                if (mic) {
-                    Gdiplus::SolidBrush micGlow(Gdiplus::Color(90, 255, 149, 0));
-                    g.FillEllipse(&micGlow, cx - 6.0f, cy - 6.0f, 12.0f, 12.0f);
-                    Gdiplus::SolidBrush micB(Gdiplus::Color(255, 255, 149, 0));
-                    g.FillEllipse(&micB, cx - 3.8f, cy - 3.8f, 7.6f, 7.6f);
-                    g.DrawString(L"MIC", -1, &lblFont, Gdiplus::RectF(cx + 6.0f, 0.0f, 26.0f, static_cast<float>(h)), &lfmt, &micB);
-                    cx += 36.0f;
-                }
-                if (cam) {
-                    Gdiplus::SolidBrush camGlow(Gdiplus::Color(90, 52, 199, 89));
-                    g.FillEllipse(&camGlow, cx - 6.0f, cy - 6.0f, 12.0f, 12.0f);
-                    Gdiplus::SolidBrush camB(Gdiplus::Color(255, 52, 199, 89));
-                    g.FillEllipse(&camB, cx - 3.8f, cy - 3.8f, 7.6f, 7.6f);
-                    g.DrawString(L"CAM", -1, &lblFont, Gdiplus::RectF(cx + 6.0f, 0.0f, 28.0f, static_cast<float>(h)), &lfmt, &camB);
-                    cx += 38.0f;
-                }
-                if (audioPeak > 0.015f) {
-                    const float startX = (mic || cam) ? (cx + 2.0f) : 4.0f;
-                    const float availW = static_cast<float>(w) - startX - 4.0f;
-                    const int barCount = kSpecBands;
-                    const float step = availW / static_cast<float>(barCount);
-                    const float bw = (std::max)(1.8f, step - 2.4f);  // Crisp thin white lines
-                    const float baseY = static_cast<float>(h) - 1.0f;
-                    const float maxH = static_cast<float>(h) - 4.0f;
+            Gdiplus::Font lblFont(L"Segoe UI", PtToPx(7.6f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            Gdiplus::StringFormat lfmt;
+            lfmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+            if (mic) {
+                Gdiplus::SolidBrush micGlow(Gdiplus::Color(90, 255, 149, 0));
+                g.FillEllipse(&micGlow, cx - DpiF(6.0f), cy - DpiF(6.0f), DpiF(12.0f), DpiF(12.0f));
+                Gdiplus::SolidBrush micB(Gdiplus::Color(255, 255, 149, 0));
+                g.FillEllipse(&micB, cx - DpiF(3.8f), cy - DpiF(3.8f), DpiF(7.6f), DpiF(7.6f));
+                g.DrawString(L"MIC", -1, &lblFont, Gdiplus::RectF(cx + DpiF(6.0f), 0.0f, DpiF(26.0f), static_cast<float>(h)), &lfmt, &micB);
+                cx += DpiF(36.0f);
+            }
+            if (cam) {
+                Gdiplus::SolidBrush camGlow(Gdiplus::Color(90, 52, 199, 89));
+                g.FillEllipse(&camGlow, cx - DpiF(6.0f), cy - DpiF(6.0f), DpiF(12.0f), DpiF(12.0f));
+                Gdiplus::SolidBrush camB(Gdiplus::Color(255, 52, 199, 89));
+                g.FillEllipse(&camB, cx - DpiF(3.8f), cy - DpiF(3.8f), DpiF(7.6f), DpiF(7.6f));
+                g.DrawString(L"CAM", -1, &lblFont, Gdiplus::RectF(cx + DpiF(6.0f), 0.0f, DpiF(28.0f), static_cast<float>(h)), &lfmt, &camB);
+                cx += DpiF(38.0f);
+            }
+            if (audioPeak > 0.015f) {
+                const float startX = (mic || cam) ? (cx + DpiF(2.0f)) : DpiF(4.0f);
+                const float availW = static_cast<float>(w) - startX - DpiF(4.0f);
+                const int barCount = kSpecBands;
+                const float step = availW / static_cast<float>(barCount);
+                const float bw = (std::max)(DpiF(1.8f), step - DpiF(2.4f));
+                const float baseY = static_cast<float>(h) - 1.0f;
+                const float maxH = static_cast<float>(h) - DpiF(4.0f);
 
                     std::array<float, kSpecBands> bands{};
                     {
@@ -2112,7 +2101,7 @@ DWORD ReadExplorerAdvancedDword(PCWSTR name, DWORD fallback) {
 bool IsWindowCloaked(HWND hw) {
     using DwmGetWindowAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
     static DwmGetWindowAttributeFn fn = []() -> DwmGetWindowAttributeFn {
-        HMODULE mod = LoadLibraryW(L"dwmapi.dll");
+        HMODULE mod = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         return mod ? reinterpret_cast<DwmGetWindowAttributeFn>(GetProcAddress(mod, "DwmGetWindowAttribute")) : nullptr;
     }();
     if (!fn) return false;
@@ -2965,12 +2954,15 @@ void UpdateNetworkCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
     // Draw crisp 18Ã-18 native app icons aligned with each 32px row
     if (!tel.netApps.empty()) {
         GdiFlush();
-        int iy = 216;
+        const int ix = DpiPx(30);
+        const int iconSz = DpiPx(18);
+        const int rowStep = DpiPx(32);
+        int iy = DpiPx(216);
         for (const auto& app : tel.netApps) {
             if (HICON hIcon = GetCachedAppIcon(app.exePath)) {
-                DrawIconEx(memDC, 30, iy, hIcon, 18, 18, 0, nullptr, DI_NORMAL);
+                DrawIconEx(memDC, ix, iy, hIcon, iconSz, iconSz, 0, nullptr, DI_NORMAL);
             }
-            iy += 32;
+            iy += rowStep;
         }
     }
 
@@ -3054,8 +3046,8 @@ void UpdateLeftControlCard(HWND hwnd, int centerX, int anchorTop, const Telemetr
     GetCursorPos(&cur);
     const int lx = cur.x - x;
     const int ly = cur.y - y;
-    const bool overVolTrigger = (ly >= 18 && ly <= 62 && lx >= 286 && lx <= 334);
-    const bool overVolExpanded = g_volExpanded && (ly >= 18 && ly <= 62 && lx >= 174 && lx <= 334);
+    const bool overVolTrigger = (ly >= DpiPx(18) && ly <= DpiPx(62) && lx >= DpiPx(286) && lx <= DpiPx(334));
+    const bool overVolExpanded = g_volExpanded && (ly >= DpiPx(18) && ly <= DpiPx(62) && lx >= DpiPx(174) && lx <= DpiPx(334));
     if (g_volDragging || overVolTrigger || overVolExpanded) {
         g_volExpanded = true;
         g_volExpandGraceUntil = nowMs + 400;
@@ -3256,11 +3248,11 @@ int MeasureEventPillWidth(const std::wstring& s) {
     Gdiplus::RectF bound;
     g.MeasureString(s.c_str(), static_cast<INT>(s.size()), &font, Gdiplus::PointF(0, 0), &fmt, &bound);
     ReleaseDC(nullptr, screenDC);
-    return static_cast<int>(std::ceil(bound.Width)) + 36;  // dot + horizontal padding
+    return static_cast<int>(std::ceil(bound.Width)) + DpiPx(36);  // dot + horizontal padding
 }
 
 void UpdateEventPill(HWND hwnd, int centerX, int y, int curW, int h, float alpha, const std::wstring& text, COLORREF dotColor, const ModSettings& s) {
-    if (!hwnd || curW < 18 || alpha <= 0.02f) {
+    if (!hwnd || curW < DpiPx(18) || alpha <= 0.02f) {
         if (hwnd) ShowWindow(hwnd, SW_HIDE);
         return;
     }
@@ -3296,16 +3288,16 @@ void UpdateEventPill(HWND hwnd, int centerX, int y, int curW, int h, float alpha
         Gdiplus::Pen border(Gdiplus::Color(bdA, GetRValue(s.borderColor), GetGValue(s.borderColor), GetBValue(s.borderColor)), 1.25f);
         g.DrawPath(&border, &path);
 
-        if (curW >= 46) {
+        if (curW >= DpiPx(46)) {
             g.SetClip(&path);
             const BYTE dA = static_cast<BYTE>(std::clamp(255.0f * alpha, 0.0f, 255.0f));
             const float cy = h * 0.5f;
             Gdiplus::SolidBrush dotGlow(Gdiplus::Color(static_cast<BYTE>(dA * 0.35f), GetRValue(dotColor), GetGValue(dotColor), GetBValue(dotColor)));
-            g.FillEllipse(&dotGlow, 9.0f, cy - 6.0f, 12.0f, 12.0f);
+            g.FillEllipse(&dotGlow, DpiF(9.0f), cy - DpiF(6.0f), DpiF(12.0f), DpiF(12.0f));
             Gdiplus::SolidBrush dotB(Gdiplus::Color(dA, GetRValue(dotColor), GetGValue(dotColor), GetBValue(dotColor)));
-            g.FillEllipse(&dotB, 11.2f, cy - 3.8f, 7.6f, 7.6f);
+            g.FillEllipse(&dotB, DpiF(11.2f), cy - DpiF(3.8f), DpiF(7.6f), DpiF(7.6f));
 
-            const float textFade = std::clamp((curW - 46.0f) / 48.0f, 0.0f, 1.0f) * alpha;
+            const float textFade = std::clamp((static_cast<float>(curW) - DpiF(46.0f)) / DpiF(48.0f), 0.0f, 1.0f) * alpha;
             if (textFade > 0.04f) {
                 Gdiplus::Font tf(L"Segoe UI", PtToPx(9.0f), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
                 Gdiplus::SolidBrush tw(Gdiplus::Color(static_cast<BYTE>(255.0f * textFade), 248, 250, 252));
@@ -3313,7 +3305,7 @@ void UpdateEventPill(HWND hwnd, int centerX, int y, int curW, int h, float alpha
                 ell.SetLineAlignment(Gdiplus::StringAlignmentCenter);
                 ell.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
                 ell.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-                g.DrawString(text.c_str(), -1, &tf, Gdiplus::RectF(25.0f, 0.0f, static_cast<float>(curW - 36), static_cast<float>(h)), &ell, &tw);
+                g.DrawString(text.c_str(), -1, &tf, Gdiplus::RectF(DpiF(25.0f), 0.0f, static_cast<float>(curW - DpiPx(36)), static_cast<float>(h)), &ell, &tw);
             }
             g.ResetClip();
         }
@@ -3639,7 +3631,7 @@ void WorkerLoop() {
         // Left Reactive Pill (Music Visualizer + Mic/Cam - avoids Widgets & taskbar buttons)
         const int leftZoneStart = leftAligned
             ? (cRight + DpiPx(12))
-            : (tbRc.left + (widgetsEnabled ? DpiPx(164) : DpiPx(static_cast<float>(s.leftMargin))));
+            : (tbRc.left + (widgetsEnabled ? (DpiPx(152) + DpiPx(static_cast<float>(s.leftMargin))) : DpiPx(static_cast<float>(s.leftMargin))));
         const int leftZoneEnd = leftAligned
             ? (rightPillLeft - DpiPx(12))
             : (cLeft - DpiPx(8));
