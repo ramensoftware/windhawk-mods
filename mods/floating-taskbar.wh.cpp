@@ -4,13 +4,13 @@
 // @name:zh-CN      悬浮任务栏
 // @description     Turns the Windows 11 taskbar into a floating rounded bar with configurable width, height, spacing, corners, colors and gradients. Blank areas click through; tray menus and Quick Settings follow the bar.
 // @description:zh-CN 将 Windows 11 任务栏变为独立的悬浮圆角条，可调整长度、区域高度、悬浮间距、圆角与背景颜色/渐变；空白区域点击穿透，托盘菜单和快速设置面板对齐悬浮条右端。
-// @version         2.3.0
+// @version         2.3.1
 // @author          chaochenzhudian
 // @github          https://github.com/chaochenzhudian
 // @include         explorer.exe
 // @include         ShellHost.exe
 // @architecture    x86-64
-// @compilerOptions -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -luser32 -lwindowsapp
+// @compilerOptions -ladvapi32 -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -luser32 -lwindowsapp
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -610,6 +610,13 @@ using CTaskBand_HandleGetMinRect_t = void(WINAPI*)(
     POINTS* pts);
 CTaskBand_HandleGetMinRect_t CTaskBand_HandleGetMinRect_Original;
 
+using CTaskBand_HandleGetTaskbarIconRect_t = __int64(WINAPI*)(
+    void* pThis,
+    HWND hWnd,
+    RECT* pRect);
+CTaskBand_HandleGetTaskbarIconRect_t
+    CTaskBand_HandleGetTaskbarIconRect_Original;
+
 using CTaskListWnd_ComputeJumpViewPosition_t = HRESULT(WINAPI*)(
     void* pThis,
     void* taskBtnGroup,
@@ -791,10 +798,13 @@ void GetWindowMatchIdentifiers(HWND targetWindow,
                        : nullptr;
     }();
 
-    if (pSHGetPropertyStoreForWindow) {
+    auto tryReadWindowAppId = [&](HWND window) {
+        if (!pSHGetPropertyStoreForWindow || !window || !IsWindow(window)) {
+            return;
+        }
         IPropertyStore* store = nullptr;
         if (SUCCEEDED(pSHGetPropertyStoreForWindow(
-                targetWindow, __uuidof(IPropertyStore),
+                window, __uuidof(IPropertyStore),
                 reinterpret_cast<void**>(&store))) &&
             store) {
             PROPVARIANT pv;
@@ -805,6 +815,14 @@ void GetWindowMatchIdentifiers(HWND targetWindow,
             }
             PropVariantClear(&pv);
             store->Release();
+        }
+    };
+
+    tryReadWindowAppId(targetWindow);
+    if (appId.empty()) {
+        HWND rootOwner = GetAncestor(targetWindow, GA_ROOTOWNER);
+        if (rootOwner && rootOwner != targetWindow) {
+            tryReadWindowAppId(rootOwner);
         }
     }
 
@@ -818,6 +836,7 @@ void GetWindowMatchIdentifiers(HWND targetWindow,
 
     DWORD pid = 0;
     GetWindowThreadProcessId(targetWindow, &pid);
+    bool isDetachedAppFrame = false;
     if (hasClass && EqualsIgnoreCase(className, L"ApplicationFrameWindow") &&
         pid != 0) {
         struct CoreWindowSearch {
@@ -846,10 +865,15 @@ void GetWindowMatchIdentifiers(HWND targetWindow,
             reinterpret_cast<LPARAM>(&search));
         if (search.corePid != 0) {
             pid = search.corePid;
+        } else {
+            // Minimized UWP windows detach their CoreWindow from
+            // ApplicationFrameWindow; avoid treating ApplicationFrameHost.exe
+            // as the target app executable.
+            isDetachedAppFrame = true;
         }
     }
 
-    if (pid == 0) {
+    if (pid == 0 || isDetachedAppFrame) {
         return;
     }
 
@@ -1136,8 +1160,18 @@ bool FindCurrentTaskButtonRect(
                                         buttonAppId, exeFileName))) {
                             matchScore = 25000;
                         } else if (exeStem.size() >= 2) {
+                            std::wstring idForSegment = buttonAppId;
+                            if (idForSegment.size() > 4 &&
+                                EqualsIgnoreCase(
+                                    idForSegment.c_str() +
+                                        idForSegment.size() - 4,
+                                    L".exe")) {
+                                idForSegment.resize(idForSegment.size() - 4);
+                            }
                             const std::wstring lastSeg =
-                                ExtractLastIdSegment(buttonAppId);
+                                ExtractLastIdSegment(idForSegment);
+                            const std::wstring strippedLastSeg =
+                                StripInvisibleForMatch(lastSeg);
                             if (EqualsIgnoreCase(lastSeg.c_str(),
                                                  exeStem.c_str()) ||
                                 ContainsWholeMatchPhrase(
@@ -1148,17 +1182,33 @@ bool FindCurrentTaskButtonRect(
                                     static_cast<int>(std::min(
                                         exeStem.size(),
                                         static_cast<size_t>(1000)));
+                            } else if (strippedLastSeg.size() >= 3 &&
+                                       ContainsWholeMatchPhrase(
+                                           strippedExeStem, strippedLastSeg)) {
+                                matchScore =
+                                    18000 +
+                                    static_cast<int>(std::min(
+                                        strippedLastSeg.size(),
+                                        static_cast<size_t>(1000)));
                             }
                         }
                     }
 
                     if (matchScore == 0 && exeStem.size() >= 2 &&
-                        !normalizedExeStem.empty() &&
-                        normalizedExeStem == normalizedGroupName) {
-                        matchScore =
-                            20000 + static_cast<int>(std::min(
-                                        normalizedExeStem.size(),
-                                        static_cast<size_t>(1000)));
+                        !normalizedExeStem.empty()) {
+                        if (normalizedExeStem == normalizedGroupName) {
+                            matchScore =
+                                20000 + static_cast<int>(std::min(
+                                            normalizedExeStem.size(),
+                                            static_cast<size_t>(1000)));
+                        } else if (groupName.size() >= 3 &&
+                                   ContainsWholeMatchPhrase(strippedExeStem,
+                                                            groupName)) {
+                            matchScore =
+                                15000 + static_cast<int>(std::min(
+                                            groupName.size(),
+                                            static_cast<size_t>(1000)));
+                        }
                     }
 
                     if (matchScore == 0 && !title.empty()) {
@@ -1202,41 +1252,40 @@ bool TryResolveTaskbarButtonRectForWindow(HWND targetWindow,
         return false;
     }
 
-    HWND taskbarWnd = nullptr;
+    HWND triedTaskbarWnd = nullptr;
+    auto tryMonitor = [&](HMONITOR monitor) {
+        if (!monitor) {
+            return false;
+        }
+        HWND taskbarWnd = FindTaskbarWindowOnMonitor(monitor);
+        if (!taskbarWnd || taskbarWnd == triedTaskbarWnd) {
+            return false;
+        }
+        triedTaskbarWnd = taskbarWnd;
+        return FindCurrentTaskButtonRect(taskbarWnd, targetWindow,
+                                         currentButtonRect);
+    };
+
     if (hintRect && hintRect->right > hintRect->left &&
         hintRect->bottom > hintRect->top) {
-        HMONITOR monitor =
-            MonitorFromRect(hintRect, MONITOR_DEFAULTTONEAREST);
-        if (monitor) {
-            taskbarWnd = FindTaskbarWindowOnMonitor(monitor);
+        if (tryMonitor(MonitorFromRect(hintRect, MONITOR_DEFAULTTONEAREST))) {
+            return true;
         }
     }
 
-    if (!taskbarWnd) {
-        WINDOWPLACEMENT wp{};
-        wp.length = sizeof(wp);
-        if (GetWindowPlacement(targetWindow, &wp) &&
-            wp.rcNormalPosition.right > wp.rcNormalPosition.left &&
-            wp.rcNormalPosition.bottom > wp.rcNormalPosition.top) {
-            HMONITOR normalMonitor = MonitorFromRect(
-                &wp.rcNormalPosition, MONITOR_DEFAULTTONEAREST);
-            if (normalMonitor) {
-                taskbarWnd = FindTaskbarWindowOnMonitor(normalMonitor);
-            }
+    WINDOWPLACEMENT wp{};
+    wp.length = sizeof(wp);
+    if (GetWindowPlacement(targetWindow, &wp) &&
+        wp.rcNormalPosition.right > wp.rcNormalPosition.left &&
+        wp.rcNormalPosition.bottom > wp.rcNormalPosition.top) {
+        if (tryMonitor(MonitorFromRect(&wp.rcNormalPosition,
+                                       MONITOR_DEFAULTTONEAREST))) {
+            return true;
         }
     }
 
-    if (!taskbarWnd) {
-        HMONITOR monitor =
-            MonitorFromWindow(targetWindow, MONITOR_DEFAULTTONEAREST);
-        if (monitor) {
-            taskbarWnd = FindTaskbarWindowOnMonitor(monitor);
-        }
-    }
-
-    return taskbarWnd &&
-           FindCurrentTaskButtonRect(taskbarWnd, targetWindow,
-                                     currentButtonRect);
+    return tryMonitor(
+        MonitorFromWindow(targetWindow, MONITOR_DEFAULTTONEAREST));
 }
 
 void WINAPI CTaskBand_HandleGetMinRect_Hook(void* pThis,
@@ -1262,6 +1311,32 @@ void WINAPI CTaskBand_HandleGetMinRect_Hook(void* pThis,
         }
     } catch (...) {
     }
+}
+
+__int64 WINAPI CTaskBand_HandleGetTaskbarIconRect_Hook(void* pThis,
+                                                       HWND hWnd,
+                                                       RECT* pRect) {
+    HookScope hookScope;
+
+    const __int64 result =
+        CTaskBand_HandleGetTaskbarIconRect_Original(pThis, hWnd, pRect);
+
+    if (g_unloading || !hWnd || !pRect || !IsWindow(hWnd) ||
+        FAILED(static_cast<HRESULT>(result))) {
+        return result;
+    }
+
+    try {
+        RECT hintRect = *pRect;
+        RECT currentButtonRect{};
+        if (TryResolveTaskbarButtonRectForWindow(hWnd, &hintRect,
+                                                 currentButtonRect)) {
+            *pRect = currentButtonRect;
+        }
+    } catch (...) {
+    }
+
+    return result;
 }
 
 void CorrectShellHookMinRect(
@@ -2744,7 +2819,7 @@ void EnsureTaskButtonNameCallback(AppliedTaskbarState& record,
             AutomationProperties::NameProperty(),
             [](DependencyObject const& sender, DependencyProperty const&) {
                 HookScope hookScope;
-                if (g_unloading || g_settingHideTaskButtonHighlights.load()) {
+                if (g_unloading) {
                     return;
                 }
                 try {
@@ -7764,6 +7839,12 @@ bool HookTaskbarDllSymbols() {
             true,
         },
         {
+            {LR"(protected: __int64 __cdecl CTaskBand::_HandleGetTaskbarIconRect(struct HWND__ *,struct tagRECT *))"},
+            &CTaskBand_HandleGetTaskbarIconRect_Original,
+            CTaskBand_HandleGetTaskbarIconRect_Hook,
+            true,
+        },
+        {
             {LR"(protected: long __cdecl CTaskListWnd::_ComputeJumpViewPosition(struct ITaskBtnGroup *,int,struct Windows::Foundation::Point &,enum Windows::UI::Xaml::HorizontalAlignment &,enum Windows::UI::Xaml::VerticalAlignment &)const )"},
             &CTaskListWnd_ComputeJumpViewPosition_Original,
             CTaskListWnd_ComputeJumpViewPosition_Hook,
@@ -8159,6 +8240,49 @@ int WINAPI TaskListButton_OnPointerEntered_Hook(void* pThis, void* args) {
     return ret;
 }
 
+using TaskListButton_put_IsMultiWindow_t = int(WINAPI*)(void* pThis,
+                                                        bool value);
+TaskListButton_put_IsMultiWindow_t TaskListButton_put_IsMultiWindow_Original;
+int WINAPI TaskListButton_put_IsMultiWindow_Hook(void* pThis, bool value) {
+    HookScope hookScope;
+
+    int ret = TaskListButton_put_IsMultiWindow_Original(pThis, value);
+    if (!g_unloading && pThis) {
+        try {
+            FrameworkElement button = nullptr;
+            static_cast<IUnknown*>(pThis)
+                ->QueryInterface(winrt::guid_of<FrameworkElement>(),
+                                 winrt::put_abi(button));
+            if (button) {
+                RefreshTaskButtonVisuals(button);
+            }
+        } catch (...) {
+        }
+    }
+    return ret;
+}
+
+using TaskListButton_put_IsRunning_t = int(WINAPI*)(void* pThis, bool value);
+TaskListButton_put_IsRunning_t TaskListButton_put_IsRunning_Original;
+int WINAPI TaskListButton_put_IsRunning_Hook(void* pThis, bool value) {
+    HookScope hookScope;
+
+    int ret = TaskListButton_put_IsRunning_Original(pThis, value);
+    if (!g_unloading && pThis) {
+        try {
+            FrameworkElement button = nullptr;
+            static_cast<IUnknown*>(pThis)
+                ->QueryInterface(winrt::guid_of<FrameworkElement>(),
+                                 winrt::put_abi(button));
+            if (button) {
+                RefreshTaskButtonVisuals(button);
+            }
+        } catch (...) {
+        }
+    }
+    return ret;
+}
+
 bool HookTaskbarViewDllSymbols(HMODULE module) {
     // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
@@ -8232,6 +8356,22 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             },
             &TaskListButton_OnPointerEntered_Original,
             TaskListButton_OnPointerEntered_Hook,
+            true,
+        },
+        {
+            {
+                LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::put_IsMultiWindow(bool))",
+            },
+            &TaskListButton_put_IsMultiWindow_Original,
+            TaskListButton_put_IsMultiWindow_Hook,
+            true,
+        },
+        {
+            {
+                LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::put_IsRunning(bool))",
+            },
+            &TaskListButton_put_IsRunning_Original,
+            TaskListButton_put_IsRunning_Hook,
             true,
         },
     };
@@ -8931,6 +9071,85 @@ void ReleaseAppliedTaskbarStatesOnCurrentThread(PVOID) {
     }
 }
 
+#define FLOATING_TASKBAR_WIDE_STRING_IMPL(x) L##x
+#define FLOATING_TASKBAR_WIDE_STRING(x) FLOATING_TASKBAR_WIDE_STRING_IMPL(x)
+
+bool EnsureLeftTaskbarAlignmentForCurrentBuild() {
+    constexpr PCWSTR kAlignmentBuildStampValueName =
+        L"InitialLeftAlignmentBuildStamp";
+    constexpr PCWSTR kCurrentBuildStamp =
+        FLOATING_TASKBAR_WIDE_STRING(__DATE__) L" "
+        FLOATING_TASKBAR_WIDE_STRING(__TIME__);
+    constexpr PCWSTR kExplorerAdvancedKeyPath =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
+    constexpr PCWSTR kTaskbarAlignmentValueName = L"TaskbarAl";
+
+    WCHAR savedBuildStamp[64]{};
+    Wh_GetStringValue(kAlignmentBuildStampValueName, savedBuildStamp,
+                      ARRAYSIZE(savedBuildStamp));
+    if (wcscmp(savedBuildStamp, kCurrentBuildStamp) == 0) {
+        return false;
+    }
+
+    HKEY advancedKey = nullptr;
+    LSTATUS status = RegCreateKeyExW(
+        HKEY_CURRENT_USER, kExplorerAdvancedKeyPath, 0, nullptr,
+        REG_OPTION_NON_VOLATILE, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr,
+        &advancedKey, nullptr);
+    if (status != ERROR_SUCCESS) {
+        Wh_Log(L"Failed to open Explorer\\Advanced key: %ld", status);
+        return false;
+    }
+
+    DWORD currentAlignment = 1;
+    DWORD valueType = 0;
+    DWORD valueSize = sizeof(currentAlignment);
+    LSTATUS queryStatus = RegQueryValueExW(
+        advancedKey, kTaskbarAlignmentValueName, nullptr, &valueType,
+        reinterpret_cast<LPBYTE>(&currentAlignment), &valueSize);
+
+    bool alignmentChanged = false;
+    if (queryStatus != ERROR_SUCCESS || valueType != REG_DWORD ||
+        currentAlignment != 0) {
+        const DWORD leftAlignment = 0;
+        status = RegSetValueExW(
+            advancedKey, kTaskbarAlignmentValueName, 0, REG_DWORD,
+            reinterpret_cast<const BYTE*>(&leftAlignment),
+            sizeof(leftAlignment));
+        if (status != ERROR_SUCCESS) {
+            RegCloseKey(advancedKey);
+            Wh_Log(L"Failed to set TaskbarAl to left: %ld", status);
+            return false;
+        }
+        alignmentChanged = true;
+    }
+
+    RegCloseKey(advancedKey);
+
+    if (!Wh_SetStringValue(kAlignmentBuildStampValueName, kCurrentBuildStamp)) {
+        Wh_Log(L"Failed to persist InitialLeftAlignmentBuildStamp");
+    }
+
+    if (alignmentChanged) {
+        if (FindFirstTaskbarWindow()) {
+            ForEachTaskbarWindow([](HWND hWnd) {
+                SendMessageTimeoutW(
+                    hWnd, WM_SETTINGCHANGE, 0,
+                    reinterpret_cast<LPARAM>(L"TraySettings"),
+                    SMTO_ABORTIFHUNG | SMTO_NORMAL, 1000, nullptr);
+            });
+        } else if (HWND primaryTaskbarWnd =
+                       FindWindowW(L"Shell_TrayWnd", nullptr)) {
+            SendMessageTimeoutW(
+                primaryTaskbarWnd, WM_SETTINGCHANGE, 0,
+                reinterpret_cast<LPARAM>(L"TraySettings"),
+                SMTO_ABORTIFHUNG | SMTO_NORMAL, 1000, nullptr);
+        }
+    }
+
+    return alignmentChanged;
+}
+
 BOOL Wh_ModInit() {
     LoadSettings();
 
@@ -8993,9 +9212,14 @@ void Wh_ModAfterInit() {
         return;
     }
 
+    const bool alignmentChanged = EnsureLeftTaskbarAlignmentForCurrentBuild();
+
     ApplyToAllTaskbarsNow();
     KickTaskbarRelayout();
     KickTaskbarHeightUpdate();
+    if (alignmentChanged) {
+        ScheduleTaskbarLayoutCalibration();
+    }
 
     InstallControlCenterHook();
 
