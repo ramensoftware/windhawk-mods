@@ -1650,8 +1650,6 @@ void WhTool_ModSettingsChanged() {
     PostMessage(hwnd, WM_APP_SETTINGS_CHANGED, 0, 0);
   }
 }
-// Windhawk tool mod callbacks: the mod runs in a dedicated windhawk.exe process.
-// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 // Explorer: lock for desktop reordering
 // Explorer's MoveDesktop rebuilds its desktop list without its desktop lock
 // (CVirtualDesktopLock), which CreateDesktop and RemoveDesktop take
@@ -1818,8 +1816,13 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dw
 void Stop() {
   g_stopping = true;
   AcquireSRWLockExclusive(&g_stateLock);
+  if (g_readyEvent) ResetEvent(g_readyEvent);
+  ReleaseSRWLockExclusive(&g_stateLock);
+}
+
+void Uninit() {
+  AcquireSRWLockExclusive(&g_stateLock);
   if (g_readyEvent) {
-    ResetEvent(g_readyEvent);
     CloseHandle(g_readyEvent);
     g_readyEvent = nullptr;
   }
@@ -1845,6 +1848,7 @@ bool Init() {
       !WindhawkUtils::SetFunctionHook(loadLibraryExW, LoadLibraryExW_Hook, &g_loadLibraryExWOriginal)) {
     Wh_Log(L"Desktop reorder fix: failed to hook LoadLibraryExW");
     Stop();
+    Uninit();
     return false;
   }
   return true;
@@ -2055,6 +2059,7 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
   if (g_isExplorer) {
+    movelock::Uninit();
     return;
   }
 
