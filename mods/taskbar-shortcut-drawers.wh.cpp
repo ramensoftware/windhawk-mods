@@ -2501,8 +2501,110 @@ ImageSource IconFromAppxPackage(std::wstring const& path) {
     return IconFromFile(logoFile);
 }
 
+std::wstring ResolveLnkIconLocation(std::wstring const& path) {
+    if (path.size() < 4 || _wcsicmp(path.c_str() + path.size() - 4, L".lnk") != 0) {
+        return L"";
+    }
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool uninit = SUCCEEDED(com);
+    std::wstring iconFile;
+    IShellLinkW* link = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_IShellLinkW, reinterpret_cast<void**>(&link))) &&
+        link) {
+        IPersistFile* file = nullptr;
+        if (SUCCEEDED(link->QueryInterface(IID_IPersistFile,
+                                           reinterpret_cast<void**>(&file))) &&
+            file) {
+            if (SUCCEEDED(file->Load(path.c_str(), STGM_READ))) {
+                wchar_t iconBuf[MAX_PATH]{};
+                int idx = 0;
+                if (SUCCEEDED(link->GetIconLocation(iconBuf, MAX_PATH, &idx)) &&
+                    iconBuf[0]) {
+                    std::wstring expanded = ExpandPath(iconBuf);
+                    if (GetFileAttributesW(expanded.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                        iconFile = expanded;
+                    }
+                }
+            }
+            file->Release();
+        }
+        link->Release();
+    }
+    if (uninit) CoUninitialize();
+    return iconFile;
+}
+
+std::wstring FindBrowserPwaShortcut(std::wstring const& label,
+                                    std::wstring const& appId) {
+    static constexpr const wchar_t* kPwaDirs[] = {
+        L"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Chrome Apps",
+        L"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Edge Apps",
+        L"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Brave Apps",
+    };
+    std::wstring crxPrefix;
+    std::wstring crxSuffix;
+    size_t crxPos = appId.find(L"_crx_");
+    if (crxPos != std::wstring::npos) {
+        std::wstring rest = appId.substr(crxPos + 5);
+        if (rest.size() >= 10) crxPrefix = rest.substr(0, 10);
+        if (rest.size() >= 10) crxSuffix = rest.substr(rest.size() - 10);
+    }
+
+    for (auto const* rawDir : kPwaDirs) {
+        std::wstring dir = ExpandPath(rawDir);
+        WIN32_FIND_DATAW fd{};
+        HANDLE hFind = FindFirstFileW((dir + L"\\*.lnk").c_str(), &fd);
+        if (hFind == INVALID_HANDLE_VALUE) continue;
+        std::wstring matched;
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            std::wstring full = dir + L"\\" + fd.cFileName;
+            if (!label.empty() &&
+                CollapseSpaces(ShortcutLabel(full)) == CollapseSpaces(label)) {
+                matched = full;
+                break;
+            }
+            if (!crxPrefix.empty()) {
+                HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+                bool uninit = SUCCEEDED(com);
+                IShellLinkW* link = nullptr;
+                if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                                               IID_IShellLinkW, reinterpret_cast<void**>(&link))) &&
+                    link) {
+                    IPersistFile* file = nullptr;
+                    if (SUCCEEDED(link->QueryInterface(IID_IPersistFile,
+                                                       reinterpret_cast<void**>(&file))) &&
+                        file) {
+                        if (SUCCEEDED(file->Load(full.c_str(), STGM_READ))) {
+                            wchar_t argBuf[1024]{};
+                            if (SUCCEEDED(link->GetArguments(argBuf, ARRAYSIZE(argBuf))) &&
+                                argBuf[0]) {
+                                std::wstring argsLower = ToLowerCopy(argBuf);
+                                if (argsLower.find(crxPrefix) != std::wstring::npos &&
+                                    (crxSuffix.empty() ||
+                                     argsLower.find(crxSuffix) != std::wstring::npos)) {
+                                    matched = full;
+                                }
+                            }
+                        }
+                        file->Release();
+                    }
+                    link->Release();
+                }
+                if (uninit) CoUninitialize();
+                if (!matched.empty()) break;
+            }
+        } while (FindNextFileW(hFind, &fd));
+        FindClose(hFind);
+        if (!matched.empty()) return matched;
+    }
+    return L"";
+}
+
 ImageSource LoadIcon(std::wstring const& customIcon,
-                     std::wstring const& fallbackShortcut) {
+                     std::wstring const& fallbackShortcut,
+                     std::wstring const& fallbackLabel = L"") {
     if (!customIcon.empty()) {
         std::string builtin = BuiltinSvgXml(customIcon);
         if (!builtin.empty()) {
@@ -2511,8 +2613,20 @@ ImageSource LoadIcon(std::wstring const& customIcon,
         if (auto custom = IconFromFile(customIcon)) return custom;
     }
     if (auto appx = IconFromAppxPackage(fallbackShortcut)) return appx;
+    if (auto lnkIcon = ResolveLnkIconLocation(fallbackShortcut); !lnkIcon.empty()) {
+        if (auto fromIco = IconFromFile(lnkIcon)) return fromIco;
+    }
     if (auto shellItem = IconFromShellItem(fallbackShortcut)) return shellItem;
     if (auto shell = IconFromShell(fallbackShortcut)) return shell;
+    std::wstring appId = ExtractAppsFolderAppId(fallbackShortcut);
+    if (!appId.empty() || !fallbackLabel.empty()) {
+        if (auto pwaLnk = FindBrowserPwaShortcut(fallbackLabel, appId); !pwaLnk.empty()) {
+            if (auto lnkIcon = ResolveLnkIconLocation(pwaLnk); !lnkIcon.empty()) {
+                if (auto fromIco = IconFromFile(lnkIcon)) return fromIco;
+            }
+            if (auto shellItem = IconFromShellItem(pwaLnk)) return shellItem;
+        }
+    }
     if (auto file = IconFromFile(fallbackShortcut)) return file;
     return IconFromSvgBytes(BuiltinSvgXml(L"builtin:folder"), 128);
 }
@@ -4317,7 +4431,7 @@ bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
              shortcutIndex++) {
             auto const& shortcut = group.shortcuts[shortcutIndex];
             ShortcutUi sui;
-            auto iconSrc = LoadIcon(L"", shortcut.path);
+            auto iconSrc = LoadIcon(L"", shortcut.path, shortcut.label);
             auto button = MakeIconButton(iconSrc, shortcut.label,
                                          shortcutGlyphSize, true, sui.badge);
             ShortcutItem itemCopy = shortcut;
