@@ -455,7 +455,7 @@ static void AbortRedirect(HWND hwnd) {
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
                  SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    ShowWindow_Original(hwnd, SW_SHOW);
+    ShowWindow(hwnd, SW_SHOW);
 }
 
 // ---------------------------------------------------------------------------
@@ -1048,6 +1048,7 @@ static constexpr size_t kMaxTrackedTabs = 128;
 
 struct SessionSnapshot {
     std::vector<std::wstring> tabs;
+    std::vector<HWND> tabHwnds;
     size_t activeIndex = 0;
     uint64_t gen = 0;
 };
@@ -1497,6 +1498,7 @@ static bool Clear() {
         g_lastSavedPayloadGen = 0;
         if (g_cachedSnapshot) {
             g_cachedSnapshot->tabs.clear();
+            g_cachedSnapshot->tabHwnds.clear();
             g_cachedSnapshot->activeIndex = 0;
             g_cachedSnapshot->gen = 0;
         }
@@ -1514,11 +1516,13 @@ static bool Clear() {
 
 static HWND FindRedirectableExplorer(ComPtr<IShellWindows>& sw,
                                      HWND exclude,
-                                     HWND* outTabHwnd = nullptr) {
+                                     HWND* outTabHwnd = nullptr,
+                                     bool markEmpty = false) {
     if (outTabHwnd)
         *outTabHwnd = nullptr;
     std::vector<HWND> candidates;
     CollectExplorerCandidates(exclude, candidates);
+    std::vector<HWND> emptyCandidates;
     for (HWND hwnd : candidates) {
         if (!IsWindow(hwnd))
             continue;
@@ -1533,9 +1537,78 @@ static HWND FindRedirectableExplorer(ComPtr<IShellWindows>& sw,
                 return hwnd;
             }
             MarkNonRedirectableFrame(hwnd);
+            Wh_Log(L"[NON-REDIR] mark frame=%p reason=path path=%s",
+                   hwnd, loc.c_str());
+        } else if (markEmpty) {
+            emptyCandidates.push_back(hwnd);
+        }
+    }
+    if (markEmpty) {
+        for (HWND hwnd : emptyCandidates) {
+            MarkNonRedirectableFrame(hwnd);
+            Wh_Log(L"[NON-REDIR] mark frame=%p reason=empty_loc", hwnd);
         }
     }
     return nullptr;
+}
+
+static bool QueryFrameTabOrder(HWND frame,
+                               std::vector<HWND>& outTabs,
+                               HWND& outActiveTab);
+
+static bool ReorderSnapshotByVisualOrder(SessionSnapshot& snap,
+                                         const std::vector<HWND>& orderedTabs,
+                                         HWND activeTab) {
+    if (snap.tabs.empty() || snap.tabs.size() != snap.tabHwnds.size() ||
+        orderedTabs.empty()) {
+        return false;
+    }
+
+    const size_t n = snap.tabs.size();
+    std::vector<bool> used(n, false);
+    std::vector<std::wstring> newTabs;
+    std::vector<HWND> newHwnds;
+    newTabs.reserve(n);
+    newHwnds.reserve(n);
+
+    for (HWND target : orderedTabs) {
+        for (size_t i = 0; i < n; ++i) {
+            if (!used[i] && snap.tabHwnds[i] == target) {
+                used[i] = true;
+                newTabs.push_back(snap.tabs[i]);
+                newHwnds.push_back(snap.tabHwnds[i]);
+                break;
+            }
+        }
+    }
+    for (size_t i = 0; i < n; ++i) {
+        if (!used[i]) {
+            newTabs.push_back(snap.tabs[i]);
+            newHwnds.push_back(snap.tabHwnds[i]);
+        }
+    }
+
+    size_t newActive = snap.activeIndex;
+    if (activeTab) {
+        for (size_t i = 0; i < newHwnds.size(); ++i) {
+            if (newHwnds[i] == activeTab) {
+                newActive = i;
+                break;
+            }
+        }
+    }
+    if (newActive >= newTabs.size())
+        newActive = 0;
+
+    const bool changed = (newActive != snap.activeIndex) ||
+                         (newHwnds != snap.tabHwnds) ||
+                         (newTabs != snap.tabs);
+    if (changed) {
+        snap.tabs = std::move(newTabs);
+        snap.tabHwnds = std::move(newHwnds);
+        snap.activeIndex = newActive;
+    }
+    return changed;
 }
 
 static SessionSnapshot CaptureCurrentSession(ComPtr<IShellWindows>& sw) {
@@ -1567,10 +1640,10 @@ static SessionSnapshot CaptureCurrentSession(ComPtr<IShellWindows>& sw) {
     if (FAILED(ShellWindowsApi::GetCountWithRetry(sw, &count)))
         return snap;
 
-    std::vector<HWND> tabHwnds;
-    tabHwnds.reserve(std::min(static_cast<size_t>(std::max(0L, count)),
-                              kMaxSavedTabs));
-    snap.tabs.reserve(tabHwnds.capacity());
+    const size_t reserveCount =
+        std::min(static_cast<size_t>(std::max(0L, count)), kMaxSavedTabs);
+    snap.tabHwnds.reserve(reserveCount);
+    snap.tabs.reserve(reserveCount);
 
     for (long i = 0; i < count && snap.tabs.size() < kMaxSavedTabs; ++i) {
         ComPtr<IDispatch> disp;
@@ -1597,12 +1670,23 @@ static SessionSnapshot CaptureCurrentSession(ComPtr<IShellWindows>& sw) {
 
         if (activeTab && tabHwnd == activeTab)
             snap.activeIndex = snap.tabs.size();
-        tabHwnds.push_back(tabHwnd);
+        snap.tabHwnds.push_back(tabHwnd);
         snap.tabs.push_back(std::move(tabPath));
     }
 
     if (snap.activeIndex >= snap.tabs.size())
         snap.activeIndex = 0;
+
+    if (primaryFrame && !snap.tabs.empty()) {
+        std::vector<HWND> orderedTabs;
+        HWND visualActive = nullptr;
+        bool qOk = QueryFrameTabOrder(primaryFrame, orderedTabs, visualActive);
+        bool changed = qOk && ReorderSnapshotByVisualOrder(snap, orderedTabs,
+                                                           visualActive);
+        Wh_Log(L"[TAB-ORDER] src=capture frame=%p ok=%d n=%zu active=%p activeIdx=%zu changed=%d tabs=%zu",
+               primaryFrame, qOk ? 1 : 0, orderedTabs.size(), visualActive,
+               snap.activeIndex, changed ? 1 : 0, snap.tabs.size());
+    }
     return snap;
 }
 
@@ -1831,12 +1915,38 @@ static LRESULT CALLBACK FrameSubclassProc(HWND hWnd,
                IsPrimaryShellProcess() &&
                g_rememberOpenTabs.load(std::memory_order_relaxed)) {
         if (!IsHiddenRedirectWindow(hWnd)) {
+            std::vector<HWND> orderedTabs;
+            HWND visualActive = nullptr;
+            HWND otherFrame = FindExistingExplorer(hWnd);
+            const bool isLastFrame = (otherFrame == nullptr);
+            bool qOk = false;
+            if (isLastFrame && !g_sessionRestoreActive.load(std::memory_order_relaxed))
+                qOk = QueryFrameTabOrder(hWnd, orderedTabs, visualActive);
+
+            bool changed = false;
+            size_t cachedTabs = 0;
+            size_t activeIdx = 0;
             {
                 SrwLockGuard lock(&g_sessionLock);
                 AddTrackedHwnd(g_closingFrames, g_closingFrameCount,
                                kMaxTrackedFrames, hWnd);
+                if (g_cachedSnapshot) {
+                    cachedTabs = g_cachedSnapshot->tabs.size();
+                    if (isLastFrame && !orderedTabs.empty() &&
+                        ReorderSnapshotByVisualOrder(*g_cachedSnapshot, orderedTabs,
+                                                     visualActive)) {
+                        changed = true;
+                        g_cachedSnapshot->gen =
+                            g_snapshotGenSeq.fetch_add(1, std::memory_order_acq_rel) + 1;
+                    }
+                    activeIdx = g_cachedSnapshot->activeIndex;
+                }
             }
-            if (FindExistingExplorer(hWnd) == nullptr) {
+            Wh_Log(L"[CLOSE] frame=%p isLast=%d other=%p qOk=%d n=%zu active=%p cachedTabs=%zu activeIdx=%zu changed=%d",
+                   hWnd, isLastFrame ? 1 : 0, otherFrame, qOk ? 1 : 0,
+                   orderedTabs.size(), visualActive, cachedTabs, activeIdx,
+                   changed ? 1 : 0);
+            if (isLastFrame) {
                 g_sessionRestoredThisLaunch.store(false,
                                                   std::memory_order_seq_cst);
                 g_lastWindowClosingFlush.store(true, std::memory_order_release);
@@ -2189,7 +2299,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
         }
     }
     if (!primaryValid)
-        primary = FindRedirectableExplorer(sw, newWnd);
+        primary = FindRedirectableExplorer(sw, newWnd, nullptr, true);
 
     if (!primary || !IsWindow(primary) || newWnd == primary) {
         // Only non-redirectable frames (e.g. Control Panel) were open; promote
@@ -2624,7 +2734,7 @@ static DWORD WINAPI WinEWorker(LPVOID param) {
         return 1;
 
     ComPtr<IShellWindows> sw = ShellWindowsApi::Connect();
-    HWND primary = FindRedirectableExplorer(sw, nullptr);
+    HWND primary = FindRedirectableExplorer(sw, nullptr, nullptr, true);
     if (g_unloading.load(std::memory_order_seq_cst))
         return 0;
 
@@ -2777,8 +2887,19 @@ static FrameTabOrder_t FrameTabOrder_Original = nullptr;
 static FrameBrowserTab_t FrameBrowserTab_Original = nullptr;
 static FindWindowSW_t FindWindowSW_Original = nullptr;
 static std::atomic<UINT> g_activateTabCommand{0};
+static std::atomic<UINT> g_getTabOrderCommand{0};
 static std::atomic<bool> g_tabActivationReady{false};
 static std::atomic<bool> g_directActivationBroken{false};
+
+// Zero-pointer cross-thread tab-order slot (safe across SendMessageTimeoutW)
+static SRWLOCK g_tabOrderResultLock = SRWLOCK_INIT;
+static std::atomic<uint64_t> g_tabOrderTokenSeq{0};
+static uint64_t g_tabOrderRequestToken = 0;
+static HWND g_tabOrderRequestFrame = nullptr;
+static uint64_t g_tabOrderResultToken = 0;
+static HWND g_tabOrderResultActive = nullptr;
+static HWND g_tabOrderResultHwnds[kMaxSavedTabs] = {};
+static size_t g_tabOrderResultCount = 0;
 
 static int CountShellTabs(HWND frame) {
     int count = 0;
@@ -2787,6 +2908,185 @@ static int CountShellTabs(HWND frame) {
         ++count;
     }
     return count;
+}
+
+static bool ReadTabRecordAtIndex(void* frameObject,
+                                 ExplorerTabOrder* order,
+                                 UINT index,
+                                 GUID* outId,
+                                 HWND* outHwnd) {
+    if (outId)
+        *outId = {};
+    if (outHwnd)
+        *outHwnd = nullptr;
+
+    GUID id{};
+    if (FAILED(order->GetTabIdAtIndex(index, &id)))
+        return false;
+
+    alignas(16) std::array<BYTE, 256> record{};
+    if (FAILED(FrameBrowserTab_Original(frameObject, id, record.data())))
+        return false;
+
+    ExplorerTabPrefix prefix{};
+    memcpy(&prefix, record.data(), sizeof(prefix));
+    if (!IsEqualGUID(prefix.id, id)) {
+        if (!g_directActivationBroken.exchange(true)) {
+            Wh_Log(L"[ACTIVATE-TAB] Unexpected tab-record layout; disabling");
+        }
+        return false;
+    }
+
+    ComPtr<IUnknown> host, state;
+    host.Attach(prefix.host);
+    state.Attach(prefix.state);
+    if (!host)
+        return false;
+
+    ComPtr<IOleWindow> window;
+    HWND handle = nullptr;
+    if (FAILED(host.As(&window)) || FAILED(window->GetWindow(&handle)))
+        return false;
+
+    if (outId)
+        *outId = id;
+    if (outHwnd)
+        *outHwnd = handle;
+    return handle != nullptr;
+}
+
+static ComPtr<ExplorerTabOrder> QueryTabOrderInterface(void* frameObject) {
+    ComPtr<IUnknown> unverifiedOrder;
+    if (FAILED(FrameTabOrder_Original(frameObject, CMD_SELECT_TAB,
+                                      &unverifiedOrder)) ||
+        !unverifiedOrder) {
+        return nullptr;
+    }
+    ComPtr<ExplorerTabOrder> order;
+    if (FAILED(unverifiedOrder->QueryInterface(
+            kExplorerTabOrderIID,
+            reinterpret_cast<void**>(order.GetAddressOf()))) ||
+        !order) {
+        if (!g_directActivationBroken.exchange(true)) {
+            Wh_Log(L"[ACTIVATE-TAB] Unsupported tab-order interface; disabling");
+        }
+        return nullptr;
+    }
+    return order;
+}
+
+static void CollectTabOrderOnFrameThread(void* frameObject, uint64_t token) {
+    if (g_directActivationBroken || !FrameTabOrder_Original ||
+        !FrameBrowserTab_Original || !token) {
+        return;
+    }
+
+    HWND targetFrame = nullptr;
+    {
+        SrwLockGuard lock(&g_tabOrderResultLock);
+        if (g_tabOrderRequestToken == token)
+            targetFrame = g_tabOrderRequestFrame;
+    }
+    if (!targetFrame || !IsWindow(targetFrame) ||
+        !HasWindowClass(targetFrame, WC_CABINET)) {
+        return;
+    }
+
+    DWORD process = 0;
+    const DWORD thread = GetWindowThreadProcessId(targetFrame, &process);
+    if (process != GetCurrentProcessId() || thread != GetCurrentThreadId())
+        return;
+
+    const int rawCount = CountShellTabs(targetFrame);
+    if (rawCount <= 0)
+        return;
+    const UINT limit = std::min(static_cast<UINT>(rawCount),
+                                static_cast<UINT>(kMaxSavedTabs));
+
+    ComPtr<ExplorerTabOrder> order = QueryTabOrderInterface(frameObject);
+    if (!order)
+        return;
+
+    HWND activeTab = FindWindowExW(targetFrame, nullptr, WC_SHELLTAB, nullptr);
+    HWND buf[kMaxSavedTabs] = {};
+    size_t count = 0;
+    for (UINT index = 0; index < limit; ++index) {
+        HWND handle = nullptr;
+        if (!ReadTabRecordAtIndex(frameObject, order.Get(), index, nullptr,
+                                  &handle)) {
+            return;
+        }
+        buf[count++] = handle;
+    }
+
+    if (count == 0)
+        return;
+
+    Wh_Log(L"[TAB-ORDER-FRAME] frame=%p rawCount=%d collected=%zu active=%p",
+           targetFrame, rawCount, count, activeTab);
+
+    SrwLockGuard lock(&g_tabOrderResultLock);
+    g_tabOrderResultToken = token;
+    g_tabOrderResultActive = activeTab;
+    g_tabOrderResultCount = count;
+    memcpy(g_tabOrderResultHwnds, buf, count * sizeof(HWND));
+}
+
+static bool QueryFrameTabOrder(HWND frame,
+                               std::vector<HWND>& outTabs,
+                               HWND& outActiveTab) {
+    outTabs.clear();
+    outActiveTab = nullptr;
+    if (!frame || !IsWindow(frame) ||
+        !g_tabActivationReady.load(std::memory_order_acquire) ||
+        g_directActivationBroken.load() ||
+        g_unloading.load(std::memory_order_seq_cst)) {
+        return false;
+    }
+
+    DWORD pid = 0;
+    const DWORD tid = GetWindowThreadProcessId(frame, &pid);
+    if (pid != GetCurrentProcessId()) {
+        Wh_Log(L"[TAB-ORDER-FAIL] frame=%p reason=other_pid pid=%lu",
+               frame, pid);
+        return false;
+    }
+
+    const UINT cmd = g_getTabOrderCommand.load(std::memory_order_relaxed);
+    if (!cmd)
+        return false;
+
+    const uint64_t token =
+        g_tabOrderTokenSeq.fetch_add(1, std::memory_order_acq_rel) + 1;
+    {
+        SrwLockGuard lock(&g_tabOrderResultLock);
+        g_tabOrderRequestToken = token;
+        g_tabOrderRequestFrame = frame;
+    }
+    if (tid == GetCurrentThreadId()) {
+        SendMessageW(frame, WM_COMMAND, cmd, static_cast<LPARAM>(token));
+    } else {
+        DWORD_PTR ignored = 0;
+        if (!SendMessageTimeoutW(frame, WM_COMMAND, cmd,
+                                 static_cast<LPARAM>(token),
+                                 SMTO_ABORTIFHUNG, 500, &ignored)) {
+            Wh_Log(L"[TAB-ORDER-FAIL] frame=%p reason=send_timeout err=%lu",
+                   frame, GetLastError());
+            return false;
+        }
+    }
+
+    SrwLockGuard lock(&g_tabOrderResultLock);
+    if (g_tabOrderResultToken != token || g_tabOrderResultCount == 0) {
+        Wh_Log(L"[TAB-ORDER-FAIL] frame=%p reason=token_mismatch got=%llu want=%llu count=%zu",
+               frame, static_cast<unsigned long long>(g_tabOrderResultToken),
+               static_cast<unsigned long long>(token), g_tabOrderResultCount);
+        return false;
+    }
+    outActiveTab = g_tabOrderResultActive;
+    outTabs.assign(g_tabOrderResultHwnds,
+                   g_tabOrderResultHwnds + g_tabOrderResultCount);
+    return true;
 }
 
 static bool SelectTabOnFrameThread(void* frameObject, HWND wanted) {
@@ -2807,23 +3107,9 @@ static bool SelectTabOnFrameThread(void* frameObject, HWND wanted) {
     }
 
     const int count = CountShellTabs(frame);
-    ComPtr<IUnknown> unverifiedOrder;
-    if (FAILED(FrameTabOrder_Original(frameObject, CMD_SELECT_TAB,
-                                      &unverifiedOrder)) ||
-        !unverifiedOrder) {
+    ComPtr<ExplorerTabOrder> order = QueryTabOrderInterface(frameObject);
+    if (!order)
         return false;
-    }
-
-    ComPtr<ExplorerTabOrder> order;
-    if (FAILED(unverifiedOrder->QueryInterface(
-            kExplorerTabOrderIID,
-            reinterpret_cast<void**>(order.GetAddressOf()))) ||
-        !order) {
-        if (!g_directActivationBroken.exchange(true)) {
-            Wh_Log(L"[ACTIVATE-TAB] Unsupported tab-order interface; disabling");
-        }
-        return false;
-    }
 
     const ULONGLONG deadline = GetTickCount64() + 1000;
     for (int index = 0; index < count; ++index) {
@@ -2831,32 +3117,11 @@ static bool SelectTabOnFrameThread(void* frameObject, HWND wanted) {
             return false;
 
         GUID id{};
-        if (FAILED(order->GetTabIdAtIndex(static_cast<UINT>(index), &id)))
-            return false;
-
-        alignas(16) std::array<BYTE, 256> record{};
-        if (FAILED(FrameBrowserTab_Original(frameObject, id, record.data())))
-            return false;
-
-        ExplorerTabPrefix prefix{};
-        memcpy(&prefix, record.data(), sizeof(prefix));
-        if (!IsEqualGUID(prefix.id, id)) {
-            if (!g_directActivationBroken.exchange(true)) {
-                Wh_Log(L"[ACTIVATE-TAB] Unexpected tab-record layout; disabling");
-            }
+        HWND handle = nullptr;
+        if (!ReadTabRecordAtIndex(frameObject, order.Get(),
+                                  static_cast<UINT>(index), &id, &handle)) {
             return false;
         }
-
-        ComPtr<IUnknown> host, state;
-        host.Attach(prefix.host);
-        state.Attach(prefix.state);
-        if (!host)
-            return false;
-
-        ComPtr<IOleWindow> window;
-        HWND handle = nullptr;
-        if (FAILED(host.As(&window)) || FAILED(window->GetWindow(&handle)))
-            return false;
 
         if (handle != wanted)
             continue;
@@ -2880,6 +3145,11 @@ static void FrameCommand_Hook(void* self, WPARAM command, LPARAM parameter) {
     const UINT activateCmd = g_activateTabCommand.load(std::memory_order_relaxed);
     if (activateCmd && command == activateCmd) {
         (void)SelectTabOnFrameThread(self, reinterpret_cast<HWND>(parameter));
+        return;
+    }
+    const UINT getOrderCmd = g_getTabOrderCommand.load(std::memory_order_relaxed);
+    if (getOrderCmd && command == getOrderCmd) {
+        CollectTabOrderOnFrameThread(self, static_cast<uint64_t>(parameter));
         return;
     }
     FrameCommand_Original(self, command, parameter);
@@ -2970,6 +3240,9 @@ static void InstallTabActivationHooks() {
     g_activateTabCommand.store(cmd, std::memory_order_relaxed);
     if (!cmd)
         return;
+    UINT getOrderCmd = RegisterWindowMessageW(
+        L"ExplorerSingleWindowTabsButBetter.GetTabOrder.v1");
+    g_getTabOrderCommand.store(getOrderCmd, std::memory_order_relaxed);
 
     HMODULE ef = LoadLibraryExW(L"ExplorerFrame.dll", nullptr,
                                 LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -3092,10 +3365,7 @@ void Wh_ModUninit() {
     // 1. Signal unloading before touching threads or handles
     g_unloading.store(true, std::memory_order_seq_cst);
 
-    // 2. Remove window subclasses with zero locks held
-    RemoveAllFrameSubclasses();
-
-    // 3. Snapshot hook thread and save worker handles under g_sessionLock
+    // 2. Snapshot hook thread and save worker handles under g_sessionLock
     HANDLE hookThread = nullptr;
     DWORD hookThreadId = 0;
     HANDLE saveWorker = nullptr;
@@ -3110,7 +3380,7 @@ void Wh_ModUninit() {
         saveEv = g_saveWakeEvent.load(std::memory_order_acquire);
     }
 
-    // 4. Signal and wait for the keyboard hook thread to exit completely
+    // 3. Signal and wait for the keyboard hook thread to exit completely
     if (hookThread) {
         for (;;) {
             if (hookThreadId)
@@ -3121,7 +3391,7 @@ void Wh_ModUninit() {
         CloseHandle(hookThread);
     }
 
-    // 5. Wake save worker early and drain all tracked worker threads
+    // 4. Wake save worker early and drain all tracked worker threads
     if (saveEv)
         SetEvent(saveEv);
 
@@ -3139,6 +3409,10 @@ void Wh_ModUninit() {
             CloseHandle(h);
         }
     }
+
+    // 5. Remove window subclasses after workers exit (zero locks held) so no
+    //    RedirectThread promote path can re-install a subclass after removal.
+    RemoveAllFrameSubclasses();
 
     // 6. Wait for the save worker thread to exit completely before closing its event
     if (saveWorker) {
