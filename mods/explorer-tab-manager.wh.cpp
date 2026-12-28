@@ -2,7 +2,7 @@
 // @id              explorer-tab-manager
 // @name            Explorer Tab Manager
 // @description     Find, pin and reopen File Explorer tabs. Keep each project in its own workspace.
-// @version         1.1.0
+// @version         1.1.1
 // @author          Maxxwell Quinn
 // @github          https://github.com/MXXQN
 // @license         MIT
@@ -2164,8 +2164,15 @@ struct RestoreProbe {
         const DWORD drives = GetLogicalDrives();
         Locations local;
         for (const auto& path : saved) {
-            if (!isFolderPath(path) || std::any_of(live.begin(), live.end(),
+            if (std::any_of(live.begin(), live.end(),
                     [&](const auto& current) { return equalPath(current, path); })) continue;
+            if (!isFolderPath(path)) {
+                // A search view may return just its localized title. Don't
+                // retry it as a folder, or probe a real shell URI here.
+                if (!prepare && path.find_first_of(L":\\/")==path.npos &&
+                    !resolveFolder(path,false)) missing.push_back(path);
+                continue;
+            }
             if (path[1] == L':') {
                 unsigned letter = (path[0] | 32) - L'a';
                 if (letter >= 26) continue;
@@ -2343,6 +2350,7 @@ struct Session {
     }
     DWORD activeIndex = 0, savedIndex = 0;
     bool restoreOnOpen;
+    bool partialRestore = false;
     Session(std::wstring storage, bool startEmpty)
         : filePath(std::move(storage)), restoreOnOpen(startEmpty) {
         bool named=false;
@@ -2408,6 +2416,7 @@ struct Session {
     }
 
     void clearWindow() {
+        partialRestore = false;
         pinnedHandles.clear();
         lastFrame = nullptr;
         snapshot.clear();
@@ -2423,7 +2432,20 @@ struct Session {
         readyAt = retryAt = shrinkAt = attempts = 0;
     }
 
-    void closeWindow(bool final=false) {
+    // After an incomplete restore the window is usable again. Until something
+    // actually changes, keep the original order and selection on disk, even
+    // if the only live tab is a temporary Home page.
+    bool saveLive(const Locations& paths, DWORD selected) const {
+        if (partialRestore && paths==snapshot && selected==activeIndex)
+            return saveCurrent(pending,savedIndex);
+        return saveCurrent(deferred.complete(paths),selected);
+    }
+
+    void collectWindow() {
+        if (partialRestore) {
+            deferred = {};
+            return;
+        }
         if (snapshot.empty() && !deferred.sleeping.empty()) {
             // A close before the first complete observation must not strand
             // the sleeping list, even if the next launch uses another mode.
@@ -2456,6 +2478,10 @@ struct Session {
             savedHistory = std::move(history);
             deferred = {};
         }
+    }
+
+    void closeWindow(bool final=false) {
+        collectWindow();
         // Commit once, including the last-closed workspace marker. A final
         // close with no snapshot can still have a complete pending session.
         if ((final || !snapshot.empty()) && !pending.empty() &&
@@ -2583,10 +2609,23 @@ struct Session {
                     return;
                 }
                 if (attempts < 3) return;
-                // Keep the original snapshot even after retries run out.
-                // The user can continue to work or open the missing folders.
+                // Keep a newly opened folder even on close during the final
+                // settle interval. Do not checkpoint an incomplete strip.
                 snapshot = observed;
                 activeIndex = selected;
+                if (now < retryAt) return;
+                // Explorer can save a display label (e.g. Search Results)
+                // that it cannot navigate back to. Stop blocking commands,
+                // pins and autosave. Keep missing tabs for late arrivals.
+                collectWindow();
+                activeIndex = selected;
+                deferred.begin(pending,observed);
+                deferred.update(strip,observed);
+                savedHistory.clear();
+                expected.clear();
+                firstRead.clear();
+                restoreOnOpen = false;
+                partialRestore = true;
                 return;
             }
             // Only commit a complete, stable snapshot. Preserve the launch
@@ -2627,6 +2666,10 @@ struct Session {
         }
         smaller.clear();
         shrinkAt = 0;
+        if (partialRestore && (snapshot!=observed || activeIndex!=selected)) {
+            pending.clear();
+            partialRestore = false;
+        }
         restoreOnOpen = false;
         deferred.update(strip, observed);
         snapshot = std::move(observed);
@@ -2771,7 +2814,7 @@ struct TabJournal {
         observe(session.lastFrame, session.strip, session.snapshot, session.activeIndex, now);
         if (saveAt && now >= saveAt) {
             if (autoSave && (paths != session.snapshot || activeTab(frame) != handles[selected] ||
-                !session.saveCurrent(session.deferred.complete(paths), selected))) {
+                !session.saveLive(paths, selected))) {
                 saveAt = now + 1500;
                 return;
             }
@@ -8487,8 +8530,7 @@ static bool switchWorkspace(const Choice& choice, Session& session, TabJournal&,
         SetForegroundWindow(target);
         return true;
     }
-    auto full=session.deferred.complete(paths);
-    if (!session.saveCurrent(full,selected)) return false;
+    if (!session.saveLive(paths,selected)) return false;
     auto targetFile=workspaceFile(file,next);
     DWORD slot{};
     auto wanted=loadSession(targetFile.c_str(),slot);
@@ -8502,7 +8544,7 @@ static bool switchWorkspace(const Choice& choice, Session& session, TabJournal&,
     std::wstring launch=wanted[slot];
     FolderId id;
     if (unavailableFolders({launch},paths).empty()) id=resolveFolder(launch,true);
-    if (!id && tabShortcuts && isFolderPath(launch)) {
+    if (!id && tabShortcuts) {
         launch=L"::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}";
         id=resolveFolder(launch,true);
     }
