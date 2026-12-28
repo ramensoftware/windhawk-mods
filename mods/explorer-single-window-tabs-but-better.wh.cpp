@@ -3,7 +3,7 @@
 // @name            Explorer Single Window Tabs But Better
 // @description     Opens File Explorer folders as tabs in one window, handles Win+E directly, reuses matching tabs, and keeps file selection
 // @version         1.2.0
-// @author          loerei
+// @author          Loerei
 // @github          https://github.com/loerei
 // @homepage        https://github.com/loerei/windhawk-mods
 // @include         explorer.exe
@@ -2819,7 +2819,7 @@ static void InstallTabActivationHooks() {
         return;
     }
 
-    WindhawkUtils::SYMBOL_HOOK efHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
         {{L"public: virtual long __cdecl CSDWindows::FindWindowSW(struct "
           L"tagVARIANT *,struct tagVARIANT *,int,long *,int,struct IDispatch * "
           L"*)"},
@@ -2851,7 +2851,8 @@ static void InstallTabActivationHooks() {
          true},
     };
 
-    if (!WindhawkUtils::HookSymbols(ef, efHooks, ARRAYSIZE(efHooks))) {
+    if (!WindhawkUtils::HookSymbols(ef, explorerFrameDllHooks,
+                                    ARRAYSIZE(explorerFrameDllHooks))) {
         Wh_Log(L"[ACTIVATE-TAB] HookSymbols failed");
         return;
     }
