@@ -83,7 +83,7 @@ Control Per-App** by [m417z](https://github.com/m417z), published under GPL-3.0.
     When enabled, scrolling over an app icon changes that app's volume only
     while the configured Modifier is held (still never changes system volume).
     Turn this off to allow plain scrolling over app icons.
-- ctrlClickToMute: true
+- enableAppMuteShortcut: true
   $name: Enable app mute shortcut
   $description: >-
     Use the configured mouse button and modifier on an app's taskbar icon to
@@ -109,7 +109,9 @@ Control Per-App** by [m417z](https://github.com/m417z), published under GPL-3.0.
   - CUSTOM: Custom virtual-key code
   $description: >-
     Modifier held while clicking to mute an app, or while scrolling over an app
-    icon when "Require modifier for per-app scrolling" is enabled.
+    icon when "Require modifier for per-app scrolling" is enabled. "No modifier"
+    only applies to Middle, Mouse 4, or Mouse 5 click (never blocks plain left
+    or right click).
 - controlModifierKey: 17
   $name: Custom modifier virtual-key code
   $description: >-
@@ -140,10 +142,13 @@ Control Per-App** by [m417z](https://github.com/m417z), published under GPL-3.0.
   - none: None
 - scrollArea: taskbar
   $name: System volume scroll area
+  $description: >-
+    Region where scrolling changes the system volume. On Windows 11, taskbar app
+    icons are always excluded and handled by per-app volume control.
   $options:
-  - taskbar: The taskbar (excluding app icons)
+  - taskbar: The taskbar
   - notification_area: The tray area
-  - taskbarWithoutNotificationArea: The taskbar without the tray area (excluding app icons)
+  - taskbarWithoutNotificationArea: The taskbar without the tray area
   - none: None (only additional scroll regions)
 - additionalScrollRegions: ""
   $name: Additional scroll regions
@@ -201,6 +206,7 @@ Control Per-App** by [m417z](https://github.com/m417z), published under GPL-3.0.
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -263,7 +269,7 @@ struct {
     // Per-app settings.
     int appVolumeChangeStep;
     bool appScrollRequireModifier;
-    bool ctrlClickToMute;
+    bool enableAppMuteShortcut;
     UINT muteButton;
     int controlModifier;
     bool terseFormat;
@@ -299,6 +305,8 @@ std::atomic<bool> g_taskbarViewDllLoaded;
 std::atomic<bool> g_systemTrayModuleHooked;
 std::atomic<bool> g_initialized;
 bool g_inputSiteProcHooked;
+std::mutex g_additionalScrollRegionsMutex;
+std::mutex g_secondaryTaskbarWindowsMutex;
 std::unordered_set<HWND> g_secondaryTaskbarWindows;
 
 UINT g_scrollAnywhereMsg =
@@ -351,8 +359,9 @@ struct TaskbarFrameEntry {
     winrt::weak_ref<FrameworkElement> frame;
     HWND hBridgeWnd = nullptr;
 };
-std::unordered_map<HWND, TaskbarFrameEntry> g_taskbarFrames;
-std::unordered_map<void*, HWND> g_knownFramePtrs;
+// Released on the taskbar UI thread in Wh_ModUninit.
+[[clang::no_destroy]] std::unordered_map<HWND, TaskbarFrameEntry> g_taskbarFrames;
+[[clang::no_destroy]] std::unordered_map<void*, HWND> g_knownFramePtrs;
 
 // Synchronous fallback flags when InputSite receives WM_POINTERWHEEL before
 // any TaskbarFrame pointer event has registered the frame.
@@ -770,10 +779,6 @@ std::optional<Region> ParseRegion(std::wstring_view regionStr) {
 }
 
 bool IsPointInsideAdditionalRegion(HWND hMMTaskbarWnd, POINT pt) {
-    if (g_settings.additionalScrollRegions.empty()) {
-        return false;
-    }
-
     RECT rc;
     if (!GetWindowRect(hMMTaskbarWnd, &rc) || !PtInRect(&rc, pt)) {
         return false;
@@ -795,6 +800,11 @@ bool IsPointInsideAdditionalRegion(HWND hMMTaskbarWnd, POINT pt) {
     }
 
     UINT dpi = GetDpiForWindowWithFallback(hMMTaskbarWnd);
+
+    std::lock_guard<std::mutex> lock(g_additionalScrollRegionsMutex);
+    if (g_settings.additionalScrollRegions.empty()) {
+        return false;
+    }
 
     for (const auto& region : g_settings.additionalScrollRegions) {
         int start, end;
@@ -1579,6 +1589,17 @@ void RecordTaskbarProcessCandidate(DWORD candidate, DWORD& processId,
     processId = candidate;
 }
 
+struct AppIdPidCacheEntry {
+    DWORD processId;
+    ULONGLONG timestamp;
+};
+constexpr ULONGLONG kAppIdCacheTTL = 1000;
+
+// Released/cleared on the taskbar UI thread in Wh_ModUninit.
+[[clang::no_destroy]] winrt::com_ptr<TaskbarAppResolver> g_taskbarAppResolver;
+[[clang::no_destroy]] std::unordered_map<std::wstring, AppIdPidCacheEntry>
+    g_appIdPidCache;
+
 DWORD ProcessIdFromTaskbarAutomationId(std::wstring_view id) {
     if (HWND window = WindowFromTaskbarAutomationId(id)) {
         DWORD processId = 0;
@@ -1588,34 +1609,61 @@ DWORD ProcessIdFromTaskbarAutomationId(std::wstring_view id) {
     constexpr std::wstring_view prefix = L"Appid: ";
     if (!id.starts_with(prefix) || id.size() == prefix.size()) return 0;
 
-    winrt::com_ptr<TaskbarAppResolver> resolver;
-    if (FAILED(CoCreateInstance(kTaskbarAppResolverClass, nullptr,
-                               CLSCTX_INPROC_SERVER,
-                               kTaskbarAppResolverInterface,
-                               resolver.put_void()))) return 0;
+    std::wstring_view appId = id.substr(prefix.size());
+    std::wstring cacheKey(appId);
+    ULONGLONG now = GetTickCount64();
+
+    if (auto it = g_appIdPidCache.find(cacheKey);
+        it != g_appIdPidCache.end()) {
+        if (now - it->second.timestamp < kAppIdCacheTTL) {
+            return it->second.processId;
+        }
+    }
+
+    if (!g_taskbarAppResolver) {
+        if (FAILED(CoCreateInstance(kTaskbarAppResolverClass, nullptr,
+                                    CLSCTX_INPROC_SERVER,
+                                    kTaskbarAppResolverInterface,
+                                    g_taskbarAppResolver.put_void()))) {
+            return 0;
+        }
+    }
+
     struct Search {
         TaskbarAppResolver* resolver;
         std::wstring_view appId;
         DWORD processId = 0;
         bool ambiguous = false;
-    } search{resolver.get(), id.substr(prefix.size())};
+    } search{g_taskbarAppResolver.get(), appId};
     EnumWindows([](HWND window, LPARAM data) -> BOOL {
         auto& search = *reinterpret_cast<Search*>(data);
         if (!IsWindowVisible(window) ||
-            (GetWindowLongPtr(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) return TRUE;
-        PWSTR appId = nullptr;
+            (GetWindowLongPtr(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) {
+            return TRUE;
+        }
+        PWSTR windowAppId = nullptr;
         HRESULT hr = search.resolver->GetAppIDForWindow(
-            window, &appId, nullptr, nullptr, nullptr);
-        if (SUCCEEDED(hr) && appId && search.appId == appId) {
+            window, &windowAppId, nullptr, nullptr, nullptr);
+        if (SUCCEEDED(hr) && windowAppId && search.appId == windowAppId) {
             DWORD candidate = 0;
             GetWindowThreadProcessId(window, &candidate);
             RecordTaskbarProcessCandidate(candidate, search.processId,
-                                         search.ambiguous);
+                                          search.ambiguous);
         }
-        CoTaskMemFree(appId);
+        CoTaskMemFree(windowAppId);
         return !search.ambiguous;
     }, reinterpret_cast<LPARAM>(&search));
-    return search.ambiguous ? 0 : search.processId;
+
+    DWORD resultPid = search.ambiguous ? 0 : search.processId;
+    for (auto it = g_appIdPidCache.begin(); it != g_appIdPidCache.end();) {
+        if (now - it->second.timestamp >= kAppIdCacheTTL) {
+            it = g_appIdPidCache.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    g_appIdPidCache[std::move(cacheKey)] = {resultPid, now};
+    return resultPid;
 }
 // Identity fallback: end.
 
@@ -1672,14 +1720,19 @@ DWORD GetProcessIdFromTaskListButton(UIElement element) {
     return GetProcessIdFromTaskbarAutomationPeer(element);
 }
 
-struct {
+struct VolumeTooltipState {
     Controls::Primitives::Popup popup = nullptr;
     winrt::weak_ref<FrameworkElement> taskbarFrame;
-    double rotationAngle = 0.0;
+    bool vertical = false;
+    // The cursor's monitor in root coordinates.
+    winrt::Windows::Foundation::Rect monitorRect{};
     double cursorX = 0.0;
     double cursorY = 0.0;
     UINT_PTR hideTimer = 0;
-} g_volumeTooltipState;
+};
+
+// Released on the UI thread by HideVolumeTooltip.
+[[clang::no_destroy]] VolumeTooltipState g_volumeTooltipState;
 
 struct TaskbarFrameAncestorResult {
     FrameworkElement element = nullptr;
@@ -1716,14 +1769,8 @@ void CALLBACK HideVolumeTooltipTimerProc(HWND hwnd,
 constexpr int kTooltipOffset = 12;
 constexpr int kTooltipOffsetTaskbarEdge = 4;
 
-double GetParentRotationAngle(FrameworkElement element) {
-    auto parent =
-        Media::VisualTreeHelper::GetParent(element).try_as<UIElement>();
-    if (!parent) {
-        return 0.0;
-    }
-
-    auto transform = parent.RenderTransform();
+double GetRotationAngle(UIElement element) {
+    auto transform = element.RenderTransform();
     if (!transform) {
         return 0.0;
     }
@@ -1743,6 +1790,28 @@ double GetParentRotationAngle(FrameworkElement element) {
     return 0.0;
 }
 
+winrt::Windows::Foundation::Rect GetCursorMonitorRect(
+    double cursorX,
+    double cursorY,
+    double rasterizationScale) {
+    POINT pt;
+    GetCursorPos(&pt);
+
+    MONITORINFO monitorInfo{
+        .cbSize = sizeof(MONITORINFO),
+    };
+    GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST),
+                   &monitorInfo);
+    const RECT& rc = monitorInfo.rcMonitor;
+
+    return {
+        static_cast<float>(cursorX + (rc.left - pt.x) / rasterizationScale),
+        static_cast<float>(cursorY + (rc.top - pt.y) / rasterizationScale),
+        static_cast<float>((rc.right - rc.left) / rasterizationScale),
+        static_cast<float>((rc.bottom - rc.top) / rasterizationScale),
+    };
+}
+
 void UpdateTooltipPosition() {
     if (!g_volumeTooltipState.popup) {
         return;
@@ -1750,30 +1819,41 @@ void UpdateTooltipPosition() {
 
     auto popup = g_volumeTooltipState.popup;
     auto border = popup.Child().try_as<FrameworkElement>();
+    double tooltipWidth = border ? border.ActualWidth() : 0;
     double tooltipHeight = border ? border.ActualHeight() : 0;
+
+    double cursorX = g_volumeTooltipState.cursorX;
+    double cursorY = g_volumeTooltipState.cursorY;
+    const auto& monitorRect = g_volumeTooltipState.monitorRect;
+    double monitorRight = monitorRect.X + monitorRect.Width;
 
     auto taskbarFrame = g_volumeTooltipState.taskbarFrame.get();
     if (!taskbarFrame) {
-        popup.HorizontalOffset(g_volumeTooltipState.cursorX + kTooltipOffset);
-        popup.VerticalOffset(g_volumeTooltipState.cursorY - tooltipHeight / 2);
-    } else {
-        double cursorX = g_volumeTooltipState.cursorX;
-        double cursorY = g_volumeTooltipState.cursorY;
+        double x = cursorX + kTooltipOffset;
+        if (x + tooltipWidth > monitorRight) {
+            x = cursorX - kTooltipOffset - tooltipWidth;
+        }
+        popup.HorizontalOffset(x);
+        popup.VerticalOffset(cursorY - tooltipHeight / 2);
+        return;
+    }
 
+    if (!g_volumeTooltipState.vertical) {
         auto transform = taskbarFrame.TransformToVisual(nullptr);
         auto frameOrigin = transform.TransformPoint({0, 0});
 
-        if (g_volumeTooltipState.rotationAngle == 0.0) {
-            double taskbarHeight = taskbarFrame.ActualHeight();
-            popup.HorizontalOffset(cursorX + kTooltipOffset);
-            popup.VerticalOffset(
-                frameOrigin.Y +
-                std::fmax((taskbarHeight - tooltipHeight) / 2,
-                          static_cast<double>(kTooltipOffsetTaskbarEdge)));
-        } else {
-            popup.HorizontalOffset(kTooltipOffsetTaskbarEdge);
-            popup.VerticalOffset(cursorY + kTooltipOffset);
-        }
+        double taskbarHeight = taskbarFrame.ActualHeight();
+        popup.HorizontalOffset(cursorX + kTooltipOffset);
+        popup.VerticalOffset(
+            frameOrigin.Y +
+            std::fmax((taskbarHeight - tooltipHeight) / 2,
+                      static_cast<double>(kTooltipOffsetTaskbarEdge)));
+    } else {
+        bool dockedRight = cursorX > monitorRect.X + monitorRect.Width / 2;
+        popup.HorizontalOffset(
+            dockedRight ? monitorRight - kTooltipOffsetTaskbarEdge - tooltipWidth
+                        : monitorRect.X + kTooltipOffsetTaskbarEdge);
+        popup.VerticalOffset(cursorY + kTooltipOffset);
     }
 }
 
@@ -1782,8 +1862,18 @@ void ShowVolumeTooltip(FrameworkElement taskbarFrame,
                        double cursorY,
                        bool isOverflowPopup,
                        PCWSTR text) {
-    if (!taskbarFrame) {
+    auto xamlRoot = taskbarFrame ? taskbarFrame.XamlRoot() : nullptr;
+    if (!xamlRoot) {
         return;
+    }
+
+    bool vertical = false;
+    if (!isOverflowPopup) {
+        auto xamlRootSize = xamlRoot.Size();
+        auto xamlRootContent = xamlRoot.Content();
+        vertical = xamlRootSize.Height > xamlRootSize.Width ||
+                   (xamlRootContent &&
+                    GetRotationAngle(xamlRootContent) != 0.0);
     }
 
     if (!g_volumeTooltipState.popup) {
@@ -1798,7 +1888,7 @@ void ShowVolumeTooltip(FrameworkElement taskbarFrame,
 
         Controls::Primitives::Popup popup;
         popup.IsHitTestVisible(false);
-        if (isOverflowPopup) {
+        if (isOverflowPopup || vertical) {
             popup.ShouldConstrainToRootBounds(false);
         }
         popup.Child(border);
@@ -1810,6 +1900,9 @@ void ShowVolumeTooltip(FrameworkElement taskbarFrame,
 
     g_volumeTooltipState.taskbarFrame =
         isOverflowPopup ? nullptr : taskbarFrame;
+    g_volumeTooltipState.vertical = vertical;
+    g_volumeTooltipState.monitorRect = GetCursorMonitorRect(
+        cursorX, cursorY, xamlRoot.RasterizationScale());
     g_volumeTooltipState.cursorX = cursorX;
     g_volumeTooltipState.cursorY = cursorY;
 
@@ -1830,9 +1923,7 @@ void ShowVolumeTooltip(FrameworkElement taskbarFrame,
             Media::SolidColorBrush(winrt::Windows::UI::Colors::White()));
     }
 
-    popup.XamlRoot(taskbarFrame.XamlRoot());
-
-    g_volumeTooltipState.rotationAngle = GetParentRotationAngle(taskbarFrame);
+    popup.XamlRoot(xamlRoot);
 
     UpdateTooltipPosition();
 
@@ -1857,7 +1948,8 @@ void HideVolumeTooltip() {
 
     g_volumeTooltipState.popup = nullptr;
     g_volumeTooltipState.taskbarFrame = nullptr;
-    g_volumeTooltipState.rotationAngle = 0.0;
+    g_volumeTooltipState.vertical = false;
+    g_volumeTooltipState.monitorRect = {};
     g_volumeTooltipState.cursorX = 0.0;
 }
 
@@ -2005,14 +2097,14 @@ std::optional<bool> IsPointOverTaskListButton(HWND hInputSiteWnd,
             scale = GetDpiForWindowWithFallback(hRootWnd) / 96.0;
         }
 
-        POINT clientPt = screenPt;
-        if (!ScreenToClient(hBridgeWnd, &clientPt)) {
+        RECT rcBridge;
+        if (!GetWindowRect(hBridgeWnd, &rcBridge)) {
             return std::nullopt;
         }
 
         winrt::Windows::Foundation::Point dipPt{
-            static_cast<float>(clientPt.x / scale),
-            static_cast<float>(clientPt.y / scale)};
+            static_cast<float>((screenPt.x - rcBridge.left) / scale),
+            static_cast<float>((screenPt.y - rcBridge.top) / scale)};
 
         auto elements = Media::VisualTreeHelper::FindElementsInHostCoordinates(
             dipPt, rootContent);
@@ -2095,19 +2187,32 @@ bool ControlModifierIsDown(
     }
 }
 
+bool IsMouseButtonModifier(int modifier) {
+    return modifier == VK_LBUTTON || modifier == VK_RBUTTON ||
+           modifier == VK_MBUTTON || modifier == VK_XBUTTON1 ||
+           modifier == VK_XBUTTON2;
+}
+
 bool MatchesPerAppVolumeScroll(bool modifierDown) {
     return !g_settings.appScrollRequireModifier || modifierDown;
 }
 
 bool MatchesMuteGesture(winrt::Windows::UI::Input::PointerUpdateKind kind,
                         bool modifierDown) {
+    if (!g_settings.enableAppMuteShortcut || !modifierDown) {
+        return false;
+    }
+    if (g_settings.controlModifier == 0 &&
+        (g_settings.muteButton == VK_LBUTTON ||
+         g_settings.muteButton == VK_RBUTTON)) {
+        return false;
+    }
     UINT pressed = PressedMouseButton(kind);
-    return g_settings.ctrlClickToMute && pressed != 0 &&
-           pressed == g_settings.muteButton && modifierDown;
+    return pressed != 0 && pressed == g_settings.muteButton;
 }
 
 bool TryHandleMuteInput(UIElement element, Input::PointerRoutedEventArgs args) {
-    if (!g_settings.ctrlClickToMute) {
+    if (!g_settings.enableAppMuteShortcut) {
         return false;
     }
 
@@ -2160,69 +2265,78 @@ int WINAPI TaskListButton_OnPointerWheelChanged_Hook(void* pThis, void* pArgs) {
         return TaskListButton_OnPointerWheelChanged_Original(pThis, pArgs);
     };
 
-    UIElement element = nullptr;
-    ((IUnknown*)pThis)
-        ->QueryInterface(winrt::guid_of<UIElement>(), winrt::put_abi(element));
-    if (!element) {
-        return original();
-    }
+    try {
+        UIElement element = nullptr;
+        ((IUnknown*)pThis)
+            ->QueryInterface(winrt::guid_of<UIElement>(),
+                             winrt::put_abi(element));
+        if (!element) {
+            return original();
+        }
 
-    auto className = winrt::get_class_name(element);
-    if (className != L"Taskbar.TaskListButton") {
-        return original();
-    }
+        auto className = winrt::get_class_name(element);
+        if (className != L"Taskbar.TaskListButton") {
+            return original();
+        }
 
-    if (g_inInputSitePointerWheel) {
-        g_wheelTargetedTaskListButton = true;
-    }
+        if (g_inInputSitePointerWheel) {
+            g_wheelTargetedTaskListButton = true;
+        }
 
-    auto [taskbarFrame, isOverflowPopup] = FindTaskbarFrameAncestor(element);
-    if (!isOverflowPopup && taskbarFrame) {
-        RegisterTaskbarFrameIfNeeded(taskbarFrame);
-    }
+        auto [taskbarFrame, isOverflowPopup] =
+            FindTaskbarFrameAncestor(element);
+        if (!isOverflowPopup && taskbarFrame) {
+            RegisterTaskbarFrameIfNeeded(taskbarFrame);
+        }
 
-    Input::PointerRoutedEventArgs args = nullptr;
-    ((IUnknown*)pArgs)
-        ->QueryInterface(winrt::guid_of<Input::PointerRoutedEventArgs>(),
-                         winrt::put_abi(args));
-    if (!args) {
-        return original();
-    }
+        Input::PointerRoutedEventArgs args = nullptr;
+        ((IUnknown*)pArgs)
+            ->QueryInterface(winrt::guid_of<Input::PointerRoutedEventArgs>(),
+                             winrt::put_abi(args));
+        if (!args) {
+            return original();
+        }
 
-    auto properties = args.GetCurrentPoint(element).Properties();
-    if (!MatchesPerAppVolumeScroll(ControlModifierIsDown(properties))) {
+        auto properties = args.GetCurrentPoint(element).Properties();
+        if (!MatchesPerAppVolumeScroll(ControlModifierIsDown(properties))) {
+            args.Handled(true);
+            return 0;
+        }
+
+        double delta = properties.MouseWheelDelta();
+        if (!delta) {
+            return original();
+        }
+
+        DWORD processId = GetProcessIdFromTaskListButton(element);
+        if (!processId) {
+            // Pinned non-running app: stay silent and do not change system
+            // volume.
+            Wh_Log(L"Taskbar button has no running PID; ignoring scroll");
+            args.Handled(true);
+            return 0;
+        }
+
+        Wh_Log(L"Per-app volume: PID=%u, delta=%f", processId, delta);
+
+        int step = g_settings.appVolumeChangeStep;
+        if (step <= 0) {
+            step = 5;
+        }
+        float volumeChange = (float)delta * step * (0.01f / WHEEL_DELTA);
+
+        auto volumeResult = AdjustAppVolume(processId, volumeChange);
+        if (volumeResult || g_settings.showNoAudioSessionTooltip) {
+            ShowVolumeResultTooltip(element, args, volumeResult);
+        }
+
         args.Handled(true);
         return 0;
-    }
-
-    double delta = properties.MouseWheelDelta();
-    if (!delta) {
+    } catch (winrt::hresult_error const& err) {
+        Wh_Log(L"TaskListButton_OnPointerWheelChanged failed: 0x%08X",
+               err.code().value);
         return original();
     }
-
-    DWORD processId = GetProcessIdFromTaskListButton(element);
-    if (!processId) {
-        // Pinned non-running app: stay silent and do not change system volume.
-        Wh_Log(L"Taskbar button has no running PID; ignoring scroll");
-        args.Handled(true);
-        return 0;
-    }
-
-    Wh_Log(L"Per-app volume: PID=%u, delta=%f", processId, delta);
-
-    int step = g_settings.appVolumeChangeStep;
-    if (step <= 0) {
-        step = 5;
-    }
-    float volumeChange = (float)delta * step * (0.01f / WHEEL_DELTA);
-
-    auto volumeResult = AdjustAppVolume(processId, volumeChange);
-    if (volumeResult || g_settings.showNoAudioSessionTooltip) {
-        ShowVolumeResultTooltip(element, args, volumeResult);
-    }
-
-    args.Handled(true);
-    return 0;
 }
 
 using TaskListButton_OnPointerExited_t = int(WINAPI*)(void* pThis, void* pArgs);
@@ -2234,19 +2348,25 @@ int WINAPI TaskListButton_OnPointerExited_Hook(void* pThis, void* pArgs) {
         return TaskListButton_OnPointerExited_Original(pThis, pArgs);
     };
 
-    UIElement element = nullptr;
-    ((IUnknown*)pThis)
-        ->QueryInterface(winrt::guid_of<UIElement>(), winrt::put_abi(element));
-    if (!element) {
-        return original();
-    }
+    try {
+        UIElement element = nullptr;
+        ((IUnknown*)pThis)
+            ->QueryInterface(winrt::guid_of<UIElement>(),
+                             winrt::put_abi(element));
+        if (!element) {
+            return original();
+        }
 
-    auto className = winrt::get_class_name(element);
-    if (className != L"Taskbar.TaskListButton") {
-        return original();
-    }
+        auto className = winrt::get_class_name(element);
+        if (className != L"Taskbar.TaskListButton") {
+            return original();
+        }
 
-    HideVolumeTooltip();
+        HideVolumeTooltip();
+    } catch (winrt::hresult_error const& err) {
+        Wh_Log(L"TaskListButton_OnPointerExited failed: 0x%08X",
+               err.code().value);
+    }
 
     return original();
 }
@@ -2258,65 +2378,74 @@ int WINAPI TaskListButton_OnPointerMoved_Hook(void* pThis, void* pArgs) {
         return TaskListButton_OnPointerMoved_Original(pThis, pArgs);
     };
 
-    bool needFrameRegistration = g_taskbarFrames.empty();
-    if (!needFrameRegistration && !g_settings.ctrlClickToMute &&
-        (!g_volumeTooltipState.popup || !g_volumeTooltipState.popup.IsOpen())) {
-        return original();
-    }
-
-    UIElement element = nullptr;
-    ((IUnknown*)pThis)
-        ->QueryInterface(winrt::guid_of<UIElement>(), winrt::put_abi(element));
-    if (!element) {
-        return original();
-    }
-
-    auto className = winrt::get_class_name(element);
-    if (className != L"Taskbar.TaskListButton") {
-        return original();
-    }
-
-    if (needFrameRegistration) {
-        auto [taskbarFrame, isOverflowPopup] =
-            FindTaskbarFrameAncestor(element);
-        if (!isOverflowPopup && taskbarFrame) {
-            RegisterTaskbarFrameIfNeeded(taskbarFrame);
+    try {
+        bool needFrameRegistration = g_taskbarFrames.empty();
+        bool needChordMuteCheck =
+            g_settings.enableAppMuteShortcut &&
+            IsMouseButtonModifier(g_settings.controlModifier);
+        bool tooltipOpen =
+            g_volumeTooltipState.popup && g_volumeTooltipState.popup.IsOpen();
+        if (!needFrameRegistration && !needChordMuteCheck && !tooltipOpen) {
+            return original();
         }
-    }
 
-    if (!g_settings.ctrlClickToMute &&
-        (!g_volumeTooltipState.popup || !g_volumeTooltipState.popup.IsOpen())) {
-        return original();
-    }
+        UIElement element = nullptr;
+        ((IUnknown*)pThis)
+            ->QueryInterface(winrt::guid_of<UIElement>(),
+                             winrt::put_abi(element));
+        if (!element) {
+            return original();
+        }
 
-    Input::PointerRoutedEventArgs args = nullptr;
-    ((IUnknown*)pArgs)
-        ->QueryInterface(winrt::guid_of<Input::PointerRoutedEventArgs>(),
-                         winrt::put_abi(args));
-    if (!args) {
-        return original();
-    }
+        auto className = winrt::get_class_name(element);
+        if (className != L"Taskbar.TaskListButton") {
+            return original();
+        }
 
-    if (TryHandleMuteInput(element, args)) {
-        return 0;
-    }
+        if (needFrameRegistration) {
+            auto [taskbarFrame, isOverflowPopup] =
+                FindTaskbarFrameAncestor(element);
+            if (!isOverflowPopup && taskbarFrame) {
+                RegisterTaskbarFrameIfNeeded(taskbarFrame);
+            }
+        }
 
-    if (!g_volumeTooltipState.popup || !g_volumeTooltipState.popup.IsOpen()) {
-        return original();
-    }
+        if (!needChordMuteCheck && !tooltipOpen) {
+            return original();
+        }
 
-    auto ancestorFrame = FindTaskbarFrameAncestor(element).element;
-    if (ancestorFrame) {
-        auto point = args.GetCurrentPoint(ancestorFrame);
-        auto transform = ancestorFrame.TransformToVisual(nullptr);
-        auto rootPoint =
-            transform.TransformPoint({static_cast<float>(point.Position().X),
-                                      static_cast<float>(point.Position().Y)});
-        g_volumeTooltipState.cursorX = rootPoint.X;
-        g_volumeTooltipState.cursorY = rootPoint.Y;
-    }
+        Input::PointerRoutedEventArgs args = nullptr;
+        ((IUnknown*)pArgs)
+            ->QueryInterface(winrt::guid_of<Input::PointerRoutedEventArgs>(),
+                             winrt::put_abi(args));
+        if (!args) {
+            return original();
+        }
 
-    UpdateTooltipPosition();
+        if (needChordMuteCheck && TryHandleMuteInput(element, args)) {
+            return 0;
+        }
+
+        if (!tooltipOpen) {
+            return original();
+        }
+
+        auto ancestorFrame = FindTaskbarFrameAncestor(element).element;
+        if (ancestorFrame) {
+            auto point = args.GetCurrentPoint(ancestorFrame);
+            auto transform = ancestorFrame.TransformToVisual(nullptr);
+            auto rootPoint = transform.TransformPoint(
+                {static_cast<float>(point.Position().X),
+                 static_cast<float>(point.Position().Y)});
+            g_volumeTooltipState.cursorX = rootPoint.X;
+            g_volumeTooltipState.cursorY = rootPoint.Y;
+        }
+
+        UpdateTooltipPosition();
+    } catch (winrt::hresult_error const& err) {
+        Wh_Log(L"TaskListButton_OnPointerMoved failed: 0x%08X",
+               err.code().value);
+    }
 
     return original();
 }
@@ -2331,31 +2460,38 @@ int WINAPI TaskListButton_OnPointerPressed_Hook(void* pThis, void* pArgs) {
         return TaskListButton_OnPointerPressed_Original(pThis, pArgs);
     };
 
-    if (!g_settings.ctrlClickToMute) {
+    if (!g_settings.enableAppMuteShortcut) {
         return original();
     }
 
-    UIElement element = nullptr;
-    ((IUnknown*)pThis)
-        ->QueryInterface(winrt::guid_of<UIElement>(), winrt::put_abi(element));
-    if (!element) {
+    try {
+        UIElement element = nullptr;
+        ((IUnknown*)pThis)
+            ->QueryInterface(winrt::guid_of<UIElement>(),
+                             winrt::put_abi(element));
+        if (!element) {
+            return original();
+        }
+
+        auto className = winrt::get_class_name(element);
+        if (className != L"Taskbar.TaskListButton") {
+            return original();
+        }
+
+        Input::PointerRoutedEventArgs args = nullptr;
+        ((IUnknown*)pArgs)
+            ->QueryInterface(winrt::guid_of<Input::PointerRoutedEventArgs>(),
+                             winrt::put_abi(args));
+        if (!args) {
+            return original();
+        }
+
+        return TryHandleMuteInput(element, args) ? 0 : original();
+    } catch (winrt::hresult_error const& err) {
+        Wh_Log(L"TaskListButton_OnPointerPressed failed: 0x%08X",
+               err.code().value);
         return original();
     }
-
-    auto className = winrt::get_class_name(element);
-    if (className != L"Taskbar.TaskListButton") {
-        return original();
-    }
-
-    Input::PointerRoutedEventArgs args = nullptr;
-    ((IUnknown*)pArgs)
-        ->QueryInterface(winrt::guid_of<Input::PointerRoutedEventArgs>(),
-                         winrt::put_abi(args));
-    if (!args) {
-        return original();
-    }
-
-    return TryHandleMuteInput(element, args) ? 0 : original();
 }
 
 #pragma endregion  // per_app_hooks
@@ -3116,6 +3252,8 @@ LRESULT CALLBACK TaskbarWindowSubclassProc(_In_ HWND hWnd,
 
             RemoveTrackedTaskbarFrame(hWnd);
             if (hWnd != g_hTaskbarWnd) {
+                std::lock_guard<std::mutex> lock(
+                    g_secondaryTaskbarWindowsMutex);
                 g_secondaryTaskbarWindows.erase(hWnd);
             }
             break;
@@ -3231,7 +3369,13 @@ void HandleIdentifiedTaskbarWindow(HWND hWnd) {
     g_hTaskbarWnd = hWnd;
     g_dwTaskbarThreadId = GetWindowThreadProcessId(hWnd, nullptr);
     SubclassTaskbarWindow(hWnd);
-    for (HWND hSecondaryWnd : g_secondaryTaskbarWindows) {
+    std::vector<HWND> secondaryWindows;
+    {
+        std::lock_guard<std::mutex> lock(g_secondaryTaskbarWindowsMutex);
+        secondaryWindows.assign(g_secondaryTaskbarWindows.begin(),
+                                g_secondaryTaskbarWindows.end());
+    }
+    for (HWND hSecondaryWnd : secondaryWindows) {
         SubclassTaskbarWindow(hSecondaryWnd);
     }
 
@@ -3256,7 +3400,10 @@ void HandleIdentifiedSecondaryTaskbarWindow(HWND hWnd) {
         return;
     }
 
-    g_secondaryTaskbarWindows.insert(hWnd);
+    {
+        std::lock_guard<std::mutex> lock(g_secondaryTaskbarWindowsMutex);
+        g_secondaryTaskbarWindows.insert(hWnd);
+    }
     SubclassTaskbarWindow(hWnd);
 
     if (g_nExplorerVersion >= WIN_VERSION_11_21H2 && !g_inputSiteProcHooked) {
@@ -3422,7 +3569,7 @@ int WINAPI VolumeSystemTrayIconDataModel_OnIconClicked_Hook(void* pThis,
 
 #pragma region symbol_hooking
 
-bool HookTaskbarViewDllSymbols(HMODULE module) {
+bool HookTaskbarViewDllSymbols(HMODULE module, bool includeSystemTray) {
     // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
@@ -3472,9 +3619,16 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             TaskbarFrame_OnPointerMoved_Hook,
             true,
         },
+        {
+            {LR"(public: void __cdecl winrt::SystemTray::implementation::VolumeSystemTrayIconDataModel::OnIconClicked(struct winrt::SystemTray::IconClickedEventArgs const &))"},
+            &VolumeSystemTrayIconDataModel_OnIconClicked_Original,
+            VolumeSystemTrayIconDataModel_OnIconClicked_Hook,
+            true,
+        },
     };
 
-    return HookSymbols(module, symbolHooks, ARRAYSIZE(symbolHooks));
+    size_t hookCount = ARRAYSIZE(symbolHooks) - (includeSystemTray ? 0 : 1);
+    return HookSymbols(module, symbolHooks, hookCount);
 }
 
 bool HookTaskbarDllSymbols() {
@@ -3525,14 +3679,10 @@ bool HookTaskbarDllSymbols() {
 }
 
 bool HookSystemTraySymbols(HMODULE module) {
-    bool isSystemTrayDll = module == GetModuleHandle(L"SystemTray.dll");
-
-    // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
+    // SystemTray.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
-            {isSystemTrayDll
-                 ? LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::VolumeSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"
-                 : LR"(public: void __cdecl winrt::SystemTray::implementation::VolumeSystemTrayIconDataModel::OnIconClicked(struct winrt::SystemTray::IconClickedEventArgs const &))"},
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::VolumeSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"},
             &VolumeSystemTrayIconDataModel_OnIconClicked_Original,
             VolumeSystemTrayIconDataModel_OnIconClicked_Hook,
             true,
@@ -3583,7 +3733,8 @@ bool ShouldHookTaskbarViewSymbols() {
 }
 
 bool ShouldHookSystemTraySymbols() {
-    return g_nWinVersion >= WIN_VERSION_11_22H2 && g_settings.middleClickToMute;
+    return g_nExplorerVersion >= WIN_VERSION_11_22H2 &&
+           g_settings.middleClickToMute;
 }
 
 void HandleLoadedModuleIfTaskbarView(HMODULE module, LPCWSTR lpLibFileName) {
@@ -3592,7 +3743,10 @@ void HandleLoadedModuleIfTaskbarView(HMODULE module, LPCWSTR lpLibFileName) {
         !g_taskbarViewDllLoaded.exchange(true)) {
         Wh_Log(L"Loaded %s", lpLibFileName);
 
-        if (HookTaskbarViewDllSymbols(module)) {
+        bool includeSystemTray = ShouldHookSystemTraySymbols() &&
+                                 GetSystemTrayModuleHandle() == module &&
+                                 !g_systemTrayModuleHooked.exchange(true);
+        if (HookTaskbarViewDllSymbols(module, includeSystemTray)) {
             Wh_ApplyHookOperations();
         }
     }
@@ -3600,6 +3754,7 @@ void HandleLoadedModuleIfTaskbarView(HMODULE module, LPCWSTR lpLibFileName) {
 
 void HandleLoadedModuleIfSystemTray(HMODULE module, LPCWSTR lpLibFileName) {
     if (ShouldHookSystemTraySymbols() && !g_systemTrayModuleHooked &&
+        module == GetModuleHandle(L"SystemTray.dll") &&
         GetSystemTrayModuleHandle() == module &&
         !g_systemTrayModuleHooked.exchange(true)) {
         Wh_Log(L"Loaded %s", lpLibFileName);
@@ -3669,8 +3824,8 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
     HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
     if (module) {
         HandleLoadedModuleIfExplorerPatcher(module);
-        HandleLoadedModuleIfSystemTray(module, lpLibFileName);
         HandleLoadedModuleIfTaskbarView(module, lpLibFileName);
+        HandleLoadedModuleIfSystemTray(module, lpLibFileName);
     }
 
     return module;
@@ -3948,15 +4103,14 @@ void LoadSettings() {
     }
     g_settings.appScrollRequireModifier =
         Wh_GetIntSetting(L"appScrollRequireModifier");
-    g_settings.ctrlClickToMute = Wh_GetIntSetting(L"ctrlClickToMute");
-    PCWSTR muteButton = Wh_GetStringSetting(L"muteButton");
-    g_settings.muteButton = ParseMuteButton(muteButton ? muteButton : L"");
-    Wh_FreeStringSetting(muteButton);
-    PCWSTR controlModifier = Wh_GetStringSetting(L"controlModifier");
-    g_settings.controlModifier =
-        ParseControlModifier(controlModifier ? controlModifier : L"",
-                             Wh_GetIntSetting(L"controlModifierKey"));
-    Wh_FreeStringSetting(controlModifier);
+    g_settings.enableAppMuteShortcut =
+        Wh_GetIntSetting(L"enableAppMuteShortcut");
+    auto muteButton = WindhawkUtils::StringSetting::make(L"muteButton");
+    g_settings.muteButton = ParseMuteButton(muteButton.get());
+    auto controlModifier =
+        WindhawkUtils::StringSetting::make(L"controlModifier");
+    g_settings.controlModifier = ParseControlModifier(
+        controlModifier.get(), Wh_GetIntSetting(L"controlModifierKey"));
     g_settings.terseFormat = Wh_GetIntSetting(L"terseFormat");
     g_settings.showNoAudioSessionTooltip =
         Wh_GetIntSetting(L"showNoAudioSessionTooltip");
@@ -3968,33 +4122,28 @@ void LoadSettings() {
         g_settings.systemVolumeChangeStep = 2;
     }
 
-    PCWSTR volumeIndicator = Wh_GetStringSetting(L"volumeIndicator");
+    auto volumeIndicator =
+        WindhawkUtils::StringSetting::make(L"volumeIndicator");
     g_settings.volumeIndicator = VolumeIndicator::Win11;
-    if (volumeIndicator) {
-        if (wcscmp(volumeIndicator, L"modern") == 0) {
-            g_settings.volumeIndicator = VolumeIndicator::Modern;
-        } else if (wcscmp(volumeIndicator, L"classic") == 0) {
-            g_settings.volumeIndicator = VolumeIndicator::Classic;
-        } else if (wcscmp(volumeIndicator, L"none") == 0 ||
-                   wcscmp(volumeIndicator, L"tooltip") == 0) {
-            g_settings.volumeIndicator = VolumeIndicator::None;
-        }
+    if (wcscmp(volumeIndicator.get(), L"modern") == 0) {
+        g_settings.volumeIndicator = VolumeIndicator::Modern;
+    } else if (wcscmp(volumeIndicator.get(), L"classic") == 0) {
+        g_settings.volumeIndicator = VolumeIndicator::Classic;
+    } else if (wcscmp(volumeIndicator.get(), L"none") == 0 ||
+               wcscmp(volumeIndicator.get(), L"tooltip") == 0) {
+        g_settings.volumeIndicator = VolumeIndicator::None;
     }
-    Wh_FreeStringSetting(volumeIndicator);
 
-    PCWSTR scrollArea = Wh_GetStringSetting(L"scrollArea");
+    auto scrollArea = WindhawkUtils::StringSetting::make(L"scrollArea");
     g_settings.scrollArea = ScrollArea::taskbar;
-    if (scrollArea) {
-        if (wcscmp(scrollArea, L"notification_area") == 0) {
-            g_settings.scrollArea = ScrollArea::notificationArea;
-        } else if (wcscmp(scrollArea, L"taskbarWithoutNotificationArea") ==
-                   0) {
-            g_settings.scrollArea = ScrollArea::taskbarWithoutNotificationArea;
-        } else if (wcscmp(scrollArea, L"none") == 0) {
-            g_settings.scrollArea = ScrollArea::none;
-        }
+    if (wcscmp(scrollArea.get(), L"notification_area") == 0) {
+        g_settings.scrollArea = ScrollArea::notificationArea;
+    } else if (wcscmp(scrollArea.get(), L"taskbarWithoutNotificationArea") ==
+               0) {
+        g_settings.scrollArea = ScrollArea::taskbarWithoutNotificationArea;
+    } else if (wcscmp(scrollArea.get(), L"none") == 0) {
+        g_settings.scrollArea = ScrollArea::none;
     }
-    Wh_FreeStringSetting(scrollArea);
 
     g_settings.middleClickToMute = Wh_GetIntSetting(L"middleClickToMute");
     g_settings.systemScrollRequireCtrl =
@@ -4008,38 +4157,36 @@ void LoadSettings() {
     g_settings.scrollAnywhereKeys.win =
         Wh_GetIntSetting(L"scrollAnywhereKeys.win");
 
-    PCWSTR fullScreenScrolling = Wh_GetStringSetting(L"fullScreenScrolling");
+    auto fullScreenScrolling =
+        WindhawkUtils::StringSetting::make(L"fullScreenScrolling");
     g_settings.fullScreenScrolling = FullScreenScrolling::disabled;
-    if (fullScreenScrolling) {
-        if (wcscmp(fullScreenScrolling, L"withIndicator") == 0) {
-            g_settings.fullScreenScrolling = FullScreenScrolling::withIndicator;
-        } else if (wcscmp(fullScreenScrolling, L"withoutIndicator") == 0) {
-            g_settings.fullScreenScrolling =
-                FullScreenScrolling::withoutIndicator;
-        }
+    if (wcscmp(fullScreenScrolling.get(), L"withIndicator") == 0) {
+        g_settings.fullScreenScrolling = FullScreenScrolling::withIndicator;
+    } else if (wcscmp(fullScreenScrolling.get(), L"withoutIndicator") == 0) {
+        g_settings.fullScreenScrolling = FullScreenScrolling::withoutIndicator;
     }
-    Wh_FreeStringSetting(fullScreenScrolling);
 
     g_settings.noAutomaticMuteToggle =
         Wh_GetIntSetting(L"noAutomaticMuteToggle");
     g_settings.oldTaskbarOnWin11 = Wh_GetIntSetting(L"oldTaskbarOnWin11");
 
-    g_settings.additionalScrollRegions.clear();
-    PCWSTR additionalScrollRegions =
-        Wh_GetStringSetting(L"additionalScrollRegions");
-    if (additionalScrollRegions) {
-        for (auto regionStr :
-             SplitStringView(additionalScrollRegions, L",")) {
-            regionStr = TrimStringView(regionStr);
-            if (regionStr.empty()) {
-                continue;
-            }
-            if (auto region = ParseRegion(regionStr)) {
-                g_settings.additionalScrollRegions.push_back(*region);
-            }
+    std::vector<Region> newRegions;
+    auto additionalScrollRegions =
+        WindhawkUtils::StringSetting::make(L"additionalScrollRegions");
+    for (auto regionStr :
+         SplitStringView(additionalScrollRegions.get(), L",")) {
+        regionStr = TrimStringView(regionStr);
+        if (regionStr.empty()) {
+            continue;
+        }
+        if (auto region = ParseRegion(regionStr)) {
+            newRegions.push_back(*region);
         }
     }
-    Wh_FreeStringSetting(additionalScrollRegions);
+    {
+        std::lock_guard<std::mutex> lock(g_additionalScrollRegionsMutex);
+        g_settings.additionalScrollRegions.swap(newRegions);
+    }
 }
 
 BOOL Wh_ModInit() {
@@ -4127,7 +4274,14 @@ BOOL Wh_ModInit() {
 
         if (HMODULE taskbarViewModule = GetTaskbarViewModuleHandle()) {
             g_taskbarViewDllLoaded = true;
-            if (!HookTaskbarViewDllSymbols(taskbarViewModule)) {
+            bool includeSystemTray =
+                ShouldHookSystemTraySymbols() && !g_systemTrayModuleHooked &&
+                GetSystemTrayModuleHandle() == taskbarViewModule;
+            if (includeSystemTray) {
+                g_systemTrayModuleHooked = true;
+            }
+            if (!HookTaskbarViewDllSymbols(taskbarViewModule,
+                                           includeSystemTray)) {
                 return FALSE;
             }
         } else {
@@ -4135,8 +4289,10 @@ BOOL Wh_ModInit() {
         }
     }
 
-    if (ShouldHookSystemTraySymbols()) {
-        if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
+    if (ShouldHookSystemTraySymbols() && !g_systemTrayModuleHooked) {
+        if (HMODULE systemTrayModule = GetSystemTrayModuleHandle();
+            systemTrayModule &&
+            systemTrayModule == GetModuleHandle(L"SystemTray.dll")) {
             g_systemTrayModuleHooked = true;
             if (!HookSystemTraySymbols(systemTrayModule)) {
                 return FALSE;
@@ -4187,7 +4343,12 @@ void Wh_ModAfterInit() {
             if (!g_taskbarViewDllLoaded.exchange(true)) {
                 Wh_Log(L"Got Taskbar.View.dll");
 
-                if (HookTaskbarViewDllSymbols(taskbarViewModule)) {
+                bool includeSystemTray =
+                    ShouldHookSystemTraySymbols() &&
+                    GetSystemTrayModuleHandle() == taskbarViewModule &&
+                    !g_systemTrayModuleHooked.exchange(true);
+                if (HookTaskbarViewDllSymbols(taskbarViewModule,
+                                              includeSystemTray)) {
                     Wh_ApplyHookOperations();
                 }
             }
@@ -4195,9 +4356,11 @@ void Wh_ModAfterInit() {
     }
 
     if (ShouldHookSystemTraySymbols() && !g_systemTrayModuleHooked) {
-        if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
+        if (HMODULE systemTrayModule = GetSystemTrayModuleHandle();
+            systemTrayModule &&
+            systemTrayModule == GetModuleHandle(L"SystemTray.dll")) {
             if (!g_systemTrayModuleHooked.exchange(true)) {
-                Wh_Log(L"Got system tray module");
+                Wh_Log(L"Got SystemTray.dll");
 
                 if (HookSystemTraySymbols(systemTrayModule)) {
                     Wh_ApplyHookOperations();
@@ -4210,9 +4373,15 @@ void Wh_ModAfterInit() {
 
     WNDCLASS wndclass;
     if (GetClassInfo(GetModuleHandle(NULL), L"Shell_TrayWnd", &wndclass)) {
-        HWND hWnd =
-            FindCurrentProcessTaskbarWindows(&g_secondaryTaskbarWindows);
+        std::unordered_set<HWND> foundSecondary;
+        HWND hWnd = FindCurrentProcessTaskbarWindows(&foundSecondary);
         if (hWnd) {
+            {
+                std::lock_guard<std::mutex> lock(
+                    g_secondaryTaskbarWindowsMutex);
+                g_secondaryTaskbarWindows.insert(foundSecondary.begin(),
+                                                 foundSecondary.end());
+            }
             HandleIdentifiedTaskbarWindow(hWnd);
         }
     }
@@ -4234,7 +4403,13 @@ void Wh_ModUninit() {
     if (g_hTaskbarWnd) {
         UnsubclassTaskbarWindow(g_hTaskbarWnd);
 
-        for (HWND hSecondaryWnd : g_secondaryTaskbarWindows) {
+        std::vector<HWND> secondaryWindows;
+        {
+            std::lock_guard<std::mutex> lock(g_secondaryTaskbarWindowsMutex);
+            secondaryWindows.assign(g_secondaryTaskbarWindows.begin(),
+                                    g_secondaryTaskbarWindows.end());
+        }
+        for (HWND hSecondaryWnd : secondaryWindows) {
             UnsubclassTaskbarWindow(hSecondaryWnd);
         }
     }
@@ -4248,6 +4423,8 @@ void Wh_ModUninit() {
                 HideVolumeTooltip();
                 g_taskbarFrames.clear();
                 g_knownFramePtrs.clear();
+                g_appIdPidCache.clear();
+                g_taskbarAppResolver = nullptr;
                 CleanupSndVol();
                 SndVolUninit();
             },
