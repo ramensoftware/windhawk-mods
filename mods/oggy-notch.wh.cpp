@@ -1,4 +1,4 @@
-﻿// ==WindhawkMod==
+// ==WindhawkMod==
 // @id              oggy-notch
 // @name            Oggy Notch
 // @description     Smooth dynamic notch with animated vector icons, music, side-by-side lyrics, real visualizer, downloads, USB drives, per-app volume, file converter, focus timer, app/URL dock and 15 themes
