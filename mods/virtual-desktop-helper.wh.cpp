@@ -48,7 +48,7 @@ Leave an individual key blank to disable only that shortcut. Existing settings k
 
 ## Explorer crash fix
 
-Windows can crash Explorer when a desktop is reordered, as Create does when it inserts to the right: Explorer rebuilds its desktop list without the lock its other desktop changes take, while its own handlers may still be reading that list. With **Fix Desktop Reorder Crash** on (the default), the mod also loads into Explorer and makes reordering take that lock. On versions that support reordering, if the lock cannot be installed, Create appends the new desktop at the end instead of inserting it to the right. Turn it off to keep the mod from loading into Explorer.
+Windows can crash Explorer when a desktop is reordered, as Create does when it inserts to the right: Explorer rebuilds its desktop list without the lock its other desktop changes take, while its own handlers may still be reading that list. With **Fix Desktop Reorder Crash** on (the default), the mod also loads into Explorer and takes that lock when the mod reorders a desktop. On versions that support reordering, if the lock cannot be installed, Create appends the new desktop at the end instead of inserting it to the right. Turn it off to keep the mod from loading into Explorer.
 
 ## Credits
 
@@ -1239,10 +1239,27 @@ void FormatReorderEventName(DWORD pid, wchar_t* name, size_t cch) {
   swprintf_s(name, cch, L"Local\\WindhawkVDHReorderReady-%lu", pid);
 }
 
-bool IsReorderLockReady() {
+void FormatReorderActiveEventName(DWORD pid, wchar_t* name, size_t cch) {
+  swprintf_s(name, cch, L"Local\\WindhawkVDHReorderActive-%lu", pid);
+}
+
+DWORD GetShellProcessId() {
   HWND shell = GetShellWindow();
   DWORD pid = 0;
   if (shell) GetWindowThreadProcessId(shell, &pid);
+  return pid;
+}
+
+HANDLE OpenReorderActiveEvent() {
+  DWORD pid = GetShellProcessId();
+  if (!pid) return nullptr;
+  wchar_t name[64];
+  FormatReorderActiveEventName(pid, name, ARRAYSIZE(name));
+  return OpenEventW(EVENT_MODIFY_STATE, FALSE, name);
+}
+
+bool IsReorderLockReady() {
+  DWORD pid = GetShellProcessId();
   if (!pid) return false;
   wchar_t name[64];
   FormatReorderEventName(pid, name, ARRAYSIZE(name));
@@ -1250,7 +1267,11 @@ bool IsReorderLockReady() {
   if (!event) return false;
   bool ready = WaitForSingleObject(event, 0) == WAIT_OBJECT_0;
   CloseHandle(event);
-  return ready;
+  if (!ready) return false;
+  HANDLE activeEvent = OpenReorderActiveEvent();
+  if (!activeEvent) return false;
+  CloseHandle(activeEvent);
+  return true;
 }
 
 void CreateOrRemoveDesktop(bool create, bool takeWindow) {
@@ -1309,9 +1330,17 @@ void CreateOrRemoveDesktop(bool create, bool takeWindow) {
     GUID newDesktopId;
     if (FAILED(newDesktop->GetId(&newDesktopId))) return;
     if (needsReorder && canReorder) {
-      hr = layout.usesHMonitor
-               ? CallManagerRaw(layout.reorderDesktopIndex, newDesktop.get(), (HMONITOR)nullptr, finalIndex)
-               : CallManagerRaw(layout.reorderDesktopIndex, newDesktop.get(), finalIndex);
+      HANDLE activeEvent = OpenReorderActiveEvent();
+      if (!activeEvent) {
+        hr = E_FAIL;
+      } else {
+        SetEvent(activeEvent);
+        hr = layout.usesHMonitor
+                 ? CallManagerRaw(layout.reorderDesktopIndex, newDesktop.get(), (HMONITOR)nullptr, finalIndex)
+                 : CallManagerRaw(layout.reorderDesktopIndex, newDesktop.get(), finalIndex);
+        ResetEvent(activeEvent);
+        CloseHandle(activeEvent);
+      }
       if (FAILED(hr)) {
         Wh_Log(L"MoveDesktop failed: 0x%08X", hr);
         removeEmptyDesktop(newDesktop.get(), newDesktopId, currentDesktop.get());
@@ -1646,6 +1675,7 @@ std::atomic<size_t> g_lockOffset;  // the manager's field holding its lock; 0 un
 bool g_hooked;
 SRWLOCK g_stateLock = SRWLOCK_INIT;
 HANDLE g_readyEvent;
+HANDLE g_activeEvent;
 LoadLibraryExW_t g_loadLibraryExWOriginal;
 std::atomic_bool g_twinuiLoaded;
 std::atomic_bool g_stopping;
@@ -1678,6 +1708,10 @@ void AcquireExclusive(void* lock, void** holder) {
 
 // All four argument registers pass through, whatever the build's signature.
 HRESULT STDMETHODCALLTYPE MoveDesktop_Hook(void* self, void* a, void* b, void* c) {
+  // Only take the lock for the mod's own reorder; other callers pass through.
+  if (!g_activeEvent || WaitForSingleObject(g_activeEvent, 0) != WAIT_OBJECT_0) {
+    return g_moveDesktopOriginal(self, a, b, c);
+  }
   size_t offset = g_lockOffset;
   if (!offset) {
     offset = FindLockOffset((BYTE*)self);
@@ -1789,6 +1823,10 @@ void Stop() {
     CloseHandle(g_readyEvent);
     g_readyEvent = nullptr;
   }
+  if (g_activeEvent) {
+    CloseHandle(g_activeEvent);
+    g_activeEvent = nullptr;
+  }
   ReleaseSRWLockExclusive(&g_stateLock);
 }
 
@@ -1797,6 +1835,9 @@ bool Init() {
   FormatReorderEventName(GetCurrentProcessId(), name, ARRAYSIZE(name));
   g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, name);
   if (!g_readyEvent) Wh_Log(L"Desktop reorder fix: CreateEvent failed: %lu", GetLastError());
+  FormatReorderActiveEventName(GetCurrentProcessId(), name, ARRAYSIZE(name));
+  g_activeEvent = CreateEventW(nullptr, TRUE, FALSE, name);
+  if (!g_activeEvent) Wh_Log(L"Desktop reorder fix: CreateEvent failed: %lu", GetLastError());
   if (GetModuleHandleW(L"twinui.pcshell.dll")) return true;
   HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
   auto loadLibraryExW = kernelBase ? (LoadLibraryExW_t)GetProcAddress(kernelBase, "LoadLibraryExW") : nullptr;
