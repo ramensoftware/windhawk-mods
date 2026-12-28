@@ -48,7 +48,7 @@ Leave an individual key blank to disable only that shortcut. Existing settings k
 
 ## Explorer crash fix
 
-Windows can crash Explorer when a desktop is reordered, as Create does when it inserts to the right: Explorer rebuilds its desktop list without the lock its other desktop changes take, while its own handlers may still be reading that list. With **Fix Desktop Reorder Crash** on (the default), the mod also loads into Explorer and makes reordering take that lock. On versions that support reordering, if the lock cannot be installed, Create appends the new desktop at the end instead of inserting it to the right. Turn it off to keep the mod out of Explorer's desktop code.
+Windows can crash Explorer when a desktop is reordered, as Create does when it inserts to the right: Explorer rebuilds its desktop list without the lock its other desktop changes take, while its own handlers may still be reading that list. With **Fix Desktop Reorder Crash** on (the default), the mod also loads into Explorer and makes reordering take that lock. On versions that support reordering, if the lock cannot be installed, Create appends the new desktop at the end instead of inserting it to the right. Turn it off to keep the mod from loading into Explorer.
 
 ## Credits
 
@@ -255,11 +255,11 @@ IVirtualDesktopPinnedApps : public IUnknown {
 };
 
 // Global State
-static winrt::com_ptr<IServiceProvider> g_pServiceProvider;
-static winrt::com_ptr<IVirtualDesktopManagerInternal> g_pDesktopManagerInternal;
-static winrt::com_ptr<IApplicationViewCollection> g_pViewCollection;
-static winrt::com_ptr<IVirtualDesktopManager> g_pDesktopManager;
-static winrt::com_ptr<IVirtualDesktopPinnedApps> g_pPinnedApps;
+[[clang::no_destroy]] static winrt::com_ptr<IServiceProvider> g_pServiceProvider;
+[[clang::no_destroy]] static winrt::com_ptr<IVirtualDesktopManagerInternal> g_pDesktopManagerInternal;
+[[clang::no_destroy]] static winrt::com_ptr<IApplicationViewCollection> g_pViewCollection;
+[[clang::no_destroy]] static winrt::com_ptr<IVirtualDesktopManager> g_pDesktopManager;
+[[clang::no_destroy]] static winrt::com_ptr<IVirtualDesktopPinnedApps> g_pPinnedApps;
 static bool g_bInitialized = false;
 // Incremented whenever the COM objects are dropped, so callers can tell that
 // objects obtained before a reconnect belong to the old Explorer.
@@ -1636,6 +1636,7 @@ bool g_isExplorer;
 namespace movelock {
 
 using MoveDesktop_t = HRESULT(STDMETHODCALLTYPE*)(void*, void*, void*, void*);
+using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 
 void* g_moveDesktop;
 MoveDesktop_t g_moveDesktopOriginal;
@@ -1645,9 +1646,9 @@ std::atomic<size_t> g_lockOffset;  // the manager's field holding its lock; 0 un
 bool g_hooked;
 SRWLOCK g_stateLock = SRWLOCK_INIT;
 HANDLE g_readyEvent;
-HANDLE g_waitThread;
-HANDLE g_stopEvent;
-std::atomic_bool g_stopWait;
+LoadLibraryExW_t g_loadLibraryExWOriginal;
+std::atomic_bool g_twinuiLoaded;
+std::atomic_bool g_stopping;
 
 bool IsReadable(const void* address) {
   MEMORY_BASIC_INFORMATION info;
@@ -1669,18 +1670,10 @@ size_t FindLockOffset(BYTE* manager) {
 }
 
 // CVirtualDesktopLock::AcquireExclusive returns its lock holder by value.
-// MSVC x64 passes (this, holder) in (rcx, rdx); ARM64 uses x0 (this) and x8
-// (indirect result).
+// x64 passes (this, holder) in (rcx, rdx); ARM64 passes (x0, x1) because the
+// return type is non-trivial.
 void AcquireExclusive(void* lock, void** holder) {
-#if defined(_M_ARM64)
-  register void* x0 asm("x0") = lock;
-  register void** x8 asm("x8") = holder;
-  asm volatile("blr %2" : "+r"(x0), "+r"(x8) : "r"(g_acquireExclusive)
-               : "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16",
-                 "x17", "x30", "memory", "cc");
-#else
   reinterpret_cast<void* (*)(void*, void**)>(g_acquireExclusive)(lock, holder);
-#endif
 }
 
 // All four argument registers pass through, whatever the build's signature.
@@ -1693,6 +1686,9 @@ HRESULT STDMETHODCALLTYPE MoveDesktop_Hook(void* self, void* a, void* b, void* c
       Wh_Log(L"Desktop reorder fix: lock at +0x%zx", offset);
     } else {
       Wh_Log(L"Desktop reorder fix: lock not found; reordering without it");
+      AcquireSRWLockExclusive(&g_stateLock);
+      if (g_readyEvent) ResetEvent(g_readyEvent);
+      ReleaseSRWLockExclusive(&g_stateLock);
     }
   }
   void* lock = offset ? *(void**)((BYTE*)self + offset) : nullptr;
@@ -1775,54 +1771,63 @@ void UpdateAndApply() {
   ReleaseSRWLockExclusive(&g_stateLock);
 }
 
-DWORD WINAPI WaitThreadProc(LPVOID) {
-  const ULONGLONG deadline = GetTickCount64() + 120000;
-  while (!g_stopWait.load()) {
-    if (GetModuleHandleW(L"twinui.pcshell.dll")) {
-      UpdateAndApply();
-      break;
-    }
-    if (GetTickCount64() >= deadline) break;
-    if (WaitForSingleObject(g_stopEvent, 50) == WAIT_OBJECT_0) break;
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
+  HMODULE module = g_loadLibraryExWOriginal(lpLibFileName, hFile, dwFlags);
+  if (module && !g_stopping && GetModuleHandleW(L"twinui.pcshell.dll") == module &&
+      !g_twinuiLoaded.exchange(true)) {
+    Wh_Log(L"Desktop reorder fix: twinui.pcshell.dll loaded");
+    UpdateAndApply();
   }
-  return 0;
+  return module;
 }
 
-void CloseAndNull(HANDLE& handle) {
-  if (handle) {
-    CloseHandle(handle);
-    handle = nullptr;
+void Stop() {
+  g_stopping = true;
+  AcquireSRWLockExclusive(&g_stateLock);
+  if (g_readyEvent) {
+    ResetEvent(g_readyEvent);
+    CloseHandle(g_readyEvent);
+    g_readyEvent = nullptr;
   }
+  ReleaseSRWLockExclusive(&g_stateLock);
 }
 
-void Start() {
+bool Init() {
   wchar_t name[64];
   FormatReorderEventName(GetCurrentProcessId(), name, ARRAYSIZE(name));
   g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, name);
   if (!g_readyEvent) Wh_Log(L"Desktop reorder fix: CreateEvent failed: %lu", GetLastError());
-  bool loaded = GetModuleHandleW(L"twinui.pcshell.dll") != nullptr;
-  UpdateAndApply();
-  if (loaded) return;
-  g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-  if (!g_stopEvent) return;
-  g_stopWait = false;
-  g_waitThread = CreateThread(nullptr, 0, WaitThreadProc, nullptr, 0, nullptr);
-  if (!g_waitThread) CloseAndNull(g_stopEvent);
+  if (GetModuleHandleW(L"twinui.pcshell.dll")) return true;
+  HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
+  auto loadLibraryExW = kernelBase ? (LoadLibraryExW_t)GetProcAddress(kernelBase, "LoadLibraryExW") : nullptr;
+  if (!loadLibraryExW ||
+      !WindhawkUtils::SetFunctionHook(loadLibraryExW, LoadLibraryExW_Hook, &g_loadLibraryExWOriginal)) {
+    Wh_Log(L"Desktop reorder fix: failed to hook LoadLibraryExW");
+    Stop();
+    return false;
+  }
+  return true;
 }
 
-void Stop() {
-  g_stopWait = true;
-  if (g_stopEvent) SetEvent(g_stopEvent);
-  if (g_waitThread) WaitForSingleObject(g_waitThread, 2000);
-  CloseAndNull(g_waitThread);
-  CloseAndNull(g_stopEvent);
-  AcquireSRWLockExclusive(&g_stateLock);
-  if (g_readyEvent) ResetEvent(g_readyEvent);
-  CloseAndNull(g_readyEvent);
-  ReleaseSRWLockExclusive(&g_stateLock);
+void AfterInit() {
+  if (GetModuleHandleW(L"twinui.pcshell.dll") && !g_twinuiLoaded.exchange(true)) UpdateAndApply();
 }
 
 }  // namespace movelock
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
@@ -1833,89 +1838,157 @@ void WINAPI EntryPoint_Hook() {
 }
 
 BOOL Wh_ModInit() {
-  DWORD sessionId;
-  if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) return FALSE;
-  WCHAR modulePath[MAX_PATH];
-  DWORD pathLength = GetModuleFileName(nullptr, modulePath, ARRAYSIZE(modulePath));
-  if (pathLength && pathLength < ARRAYSIZE(modulePath)) {
-    const WCHAR* fileName = wcsrchr(modulePath, L'\\');
-    if (_wcsicmp(fileName ? fileName + 1 : modulePath, L"explorer.exe") == 0) {
-      g_isExplorer = true;
-      return TRUE;
-    }
+  WCHAR hostPath[MAX_PATH];
+  DWORD length = GetModuleFileNameW(nullptr, hostPath, ARRAYSIZE(hostPath));
+  if (!length || length >= ARRAYSIZE(hostPath)) {
+    return FALSE;
   }
+  const WCHAR* name = wcsrchr(hostPath, L'\\');
+  name = name ? name + 1 : hostPath;
+  g_isExplorer = _wcsicmp(name, L"explorer.exe") == 0;
+  if (g_isExplorer) {
+    if (!ReadBoolSettingDefaultTrue(L"FixDesktopReorderCrash")) {
+      return FALSE;
+    }
+#if !defined(_WIN64)
+    return FALSE;
+#endif
+    LoadSettings();
+    if (!g_desktopManagementHotkeysAvailable || CurrentLayout().reorderDesktopIndex < 0) {
+      return FALSE;
+    }
+    return movelock::Init();
+  }
+
+  DWORD sessionId;
+  if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+      sessionId == 0) {
+    return FALSE;
+  }
+
+  bool isExcluded = false;
+  bool isToolModProcess = false;
+  bool isCurrentToolModProcess = false;
   int argc;
   LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
   if (!argv) {
     Wh_Log(L"CommandLineToArgvW failed");
     return FALSE;
   }
-  bool isExcluded = false;
-  bool isToolModProcess = false;
-  bool isCurrentToolModProcess = false;
-  for (int i = 1; i < argc; ++i) {
-    isExcluded = isExcluded || !wcscmp(argv[i], L"-service") || !wcscmp(argv[i], L"-service-start") ||
-                 !wcscmp(argv[i], L"-service-stop");
-  }
-  for (int i = 1; !isExcluded && i < argc - 1; ++i) {
-    if (!wcscmp(argv[i], L"-tool-mod")) {
-      isToolModProcess = true;
-      isCurrentToolModProcess = !wcscmp(argv[i + 1], WH_MOD_ID);
+
+  for (int i = 1; i < argc; i++) {
+    if (wcscmp(argv[i], L"-service") == 0 ||
+        wcscmp(argv[i], L"-service-start") == 0 ||
+        wcscmp(argv[i], L"-service-stop") == 0) {
+      isExcluded = true;
       break;
     }
   }
+
+  for (int i = 1; i < argc - 1; i++) {
+    if (wcscmp(argv[i], L"-tool-mod") == 0) {
+      isToolModProcess = true;
+      if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+        isCurrentToolModProcess = true;
+      }
+      break;
+    }
+  }
+
   LocalFree(argv);
-  if (isExcluded) return FALSE;
+
+  if (isExcluded) {
+    return FALSE;
+  }
+
   if (isCurrentToolModProcess) {
     g_toolModProcessMutex = CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-    if (!g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
-      Wh_Log(L"Tool mod already running or CreateMutex failed (%s)", WH_MOD_ID);
+    if (!g_toolModProcessMutex) {
+      Wh_Log(L"CreateMutex failed");
       ExitProcess(1);
     }
-    if (!WhTool_ModInit()) ExitProcess(1);
-    auto* dosHeader = (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
-    auto* ntHeaders = (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
-    Wh_SetFunctionHook((BYTE*)dosHeader + ntHeaders->OptionalHeader.AddressOfEntryPoint, (void*)EntryPoint_Hook, nullptr);
+
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+      Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+      ExitProcess(1);
+    }
+
+    if (!WhTool_ModInit()) {
+      ExitProcess(1);
+    }
+
+    IMAGE_DOS_HEADER* dosHeader = (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+    IMAGE_NT_HEADERS* ntHeaders = (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+    DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+    void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+    Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
     return TRUE;
   }
-  if (isToolModProcess) return FALSE;
+
+  if (isToolModProcess) {
+    return FALSE;
+  }
+
   g_isToolModProcessLauncher = true;
   return TRUE;
 }
 
 void Wh_ModAfterInit() {
   if (g_isExplorer) {
-    movelock::Start();
+    movelock::AfterInit();
     return;
   }
-  if (!g_isToolModProcessLauncher) return;
+
+  if (!g_isToolModProcessLauncher) {
+    return;
+  }
+
   WCHAR currentProcessPath[MAX_PATH];
-  DWORD pathLength = GetModuleFileName(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath));
-  if (!pathLength || pathLength == ARRAYSIZE(currentProcessPath)) {
-    Wh_Log(L"GetModuleFileName failed");
-    return;
+  switch (GetModuleFileName(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath))) {
+    case 0:
+    case ARRAYSIZE(currentProcessPath):
+      Wh_Log(L"GetModuleFileName failed");
+      return;
   }
-  WCHAR commandLine[MAX_PATH + 64];
+
+  WCHAR
+  commandLine[MAX_PATH + 2 + (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
   swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID);
+
   HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
-  if (!kernelModule) kernelModule = GetModuleHandle(L"kernel32.dll");
+  if (!kernelModule) {
+    kernelModule = GetModuleHandle(L"kernel32.dll");
+    if (!kernelModule) {
+      Wh_Log(L"No kernelbase.dll/kernel32.dll");
+      return;
+    }
+  }
+
   using CreateProcessInternalW_t = BOOL(WINAPI*)(
-      HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, WINBOOL, DWORD, LPVOID, LPCWSTR,
-      LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-  auto createProcess = kernelModule
-                           ? (CreateProcessInternalW_t)GetProcAddress(kernelModule, "CreateProcessInternalW")
-                           : nullptr;
-  if (!createProcess) {
+      HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine, LPSECURITY_ATTRIBUTES lpProcessAttributes,
+      LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles, DWORD dwCreationFlags, LPVOID lpEnvironment,
+      LPCWSTR lpCurrentDirectory, LPSTARTUPINFOW lpStartupInfo, LPPROCESS_INFORMATION lpProcessInformation,
+      PHANDLE hRestrictedUserToken);
+  CreateProcessInternalW_t pCreateProcessInternalW =
+      (CreateProcessInternalW_t)GetProcAddress(kernelModule, "CreateProcessInternalW");
+  if (!pCreateProcessInternalW) {
     Wh_Log(L"No CreateProcessInternalW");
     return;
   }
-  STARTUPINFO si{.cb = sizeof(STARTUPINFO), .dwFlags = STARTF_FORCEOFFFEEDBACK};
+
+  STARTUPINFO si{
+      .cb = sizeof(STARTUPINFO),
+      .dwFlags = STARTF_FORCEOFFFEEDBACK,
+  };
   PROCESS_INFORMATION pi;
-  if (!createProcess(nullptr, currentProcessPath, commandLine, nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS, nullptr,
-                     nullptr, &si, &pi, nullptr)) {
+  if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine, nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                               nullptr, nullptr, &si, &pi, nullptr)) {
     Wh_Log(L"CreateProcess failed");
     return;
   }
+
   CloseHandle(pi.hProcess);
   CloseHandle(pi.hThread);
 }
@@ -1925,9 +1998,11 @@ void Wh_ModSettingsChanged() {
     movelock::UpdateAndApply();
     return;
   }
+
   if (g_isToolModProcessLauncher) {
     return;
   }
+
   WhTool_ModSettingsChanged();
 }
 
@@ -1938,9 +2013,14 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-  if (g_isToolModProcessLauncher || g_isExplorer) {
+  if (g_isExplorer) {
     return;
   }
+
+  if (g_isToolModProcessLauncher) {
+    return;
+  }
+
   WhTool_ModUninit();
   ExitProcess(0);
 }
