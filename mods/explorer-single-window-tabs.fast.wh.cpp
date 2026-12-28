@@ -202,6 +202,13 @@ struct RedirectInfo {
     uint64_t tHookEnter;
     double findExistingMs;
     double createWndMs;
+    bool ctrlHeld;
+};
+
+struct SelectionSnapshot {
+    OwnedPidl parent;
+    // Child-relative PIDLs yielded by IEnumIDList::Next (freed via CoTaskMemFree)
+    std::vector<OwnedChildPidl> children;
 };
 
 // ---------------------------------------------------------------------------
@@ -560,6 +567,36 @@ static std::vector<HWND> SnapshotWindowTabs(HWND primaryHwnd) {
     return tabs;
 }
 
+static bool FindTabViewByHwnd(ComPtr<IShellWindows>& sw,
+                              HWND targetTab,
+                              ComPtr<IShellView>& outView) {
+    outView.Reset();
+    if (!targetTab || !IsWindow(targetTab) ||
+        !HasWindowClass(targetTab, WC_SHELLTAB)) {
+        return false;
+    }
+
+    long count = 0;
+    if (FAILED(GetCountWithRetry(sw, &count)))
+        return false;
+
+    for (long i = 0; i < count; i++) {
+        ComPtr<IDispatch> disp;
+        if (FAILED(GetItemWithRetry(sw, i, disp)) || !disp)
+            continue;
+
+        HWND tabHwnd = nullptr;
+        ComPtr<IShellView> view;
+        if (ReadTabLocation(disp.Get(), nullptr, nullptr, &tabHwnd, nullptr,
+                            &view) &&
+            tabHwnd == targetTab && view) {
+            outView = std::move(view);
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool NavigateNewTab(ComPtr<IShellWindows>& sw,
                            HWND primaryHwnd,
                            const std::wstring& path,
@@ -644,7 +681,114 @@ static bool NavigateNewTab(ComPtr<IShellWindows>& sw,
 }  // namespace ShellWindowsApi
 
 // ---------------------------------------------------------------------------
-// Redirect thread: close new window → create tab → navigate
+// Selection preservation helpers (adapted from Explorer Tab Router)
+// ---------------------------------------------------------------------------
+static std::optional<SelectionSnapshot>
+CaptureSelection(ComPtr<IShellWindows>& sw,
+                 HWND targetFrame,
+                 PCIDLIST_ABSOLUTE expectedPidl) {
+    if (!targetFrame)
+        return std::nullopt;
+
+    long count = 0;
+    if (FAILED(ShellWindowsApi::GetCountWithRetry(sw, &count)))
+        return std::nullopt;
+
+    for (long i = 0; i < count; i++) {
+        ComPtr<IDispatch> disp;
+        if (FAILED(ShellWindowsApi::GetItemWithRetry(sw, i, disp)) || !disp)
+            continue;
+
+        HWND frameHwnd = nullptr;
+        OwnedPidl actualPidl;
+        ComPtr<IShellView> view;
+        if (!ShellWindowsApi::ReadTabLocation(disp.Get(), nullptr, &frameHwnd,
+                                              nullptr, &actualPidl, &view) ||
+            frameHwnd != targetFrame) {
+            continue;
+        }
+
+        if (!actualPidl || !view)
+            return std::nullopt;
+
+        if (expectedPidl && !ILIsEqual(actualPidl.get(), expectedPidl))
+            return std::nullopt;
+
+        ComPtr<IFolderView> folderView;
+        if (FAILED(view.As(&folderView)) || !folderView)
+            return std::nullopt;
+
+        SelectionSnapshot result;
+        result.parent = std::move(actualPidl);
+        PCIDLIST_ABSOLUTE verifyPidl = result.parent.get();
+
+        int selected = -1;
+        if (folderView->ItemCount(SVGIO_SELECTION, &selected) == S_OK &&
+            selected == 0) {
+            // Explorer returns ERROR_NOT_FOUND from Items for an empty selection.
+            return SameFolder(view.Get(), verifyPidl)
+                       ? std::optional<SelectionSnapshot>(std::move(result))
+                       : std::nullopt;
+        }
+
+        ComPtr<IEnumIDList> items;
+        if (FAILED(folderView->Items(SVGIO_SELECTION, IID_PPV_ARGS(&items))) ||
+            !items) {
+            return std::nullopt;
+        }
+
+        for (;;) {
+            PITEMID_CHILD raw = nullptr;
+            ULONG fetched = 0;
+            const HRESULT hr = items->Next(1, &raw, &fetched);
+            OwnedChildPidl child(raw);
+            if (hr == S_FALSE && !fetched)
+                break;
+            if (FAILED(hr) || fetched != 1 || !child)
+                return std::nullopt;
+            result.children.push_back(std::move(child));
+        }
+
+        if (!SameFolder(view.Get(), verifyPidl))
+            return std::nullopt;
+        return result;
+    }
+    return std::nullopt;
+}
+
+static bool ApplySelection(IShellView* view,
+                           PCIDLIST_ABSOLUTE expected,
+                           const SelectionSnapshot& selection) {
+    if (!view || !expected || !selection.parent ||
+        !ILIsEqual(selection.parent.get(), expected) ||
+        !SameFolder(view, expected)) {
+        return false;
+    }
+    for (size_t i = 0; i < selection.children.size(); ++i) {
+        if (!selection.children[i])
+            return false;
+        UINT select = SVSI_SELECT | SVSI_ENSUREVISIBLE;
+        if (i == 0)
+            select |= SVSI_DESELECTOTHERS | SVSI_FOCUSED;
+        if (FAILED(view->SelectItem(selection.children[i].get(), select)))
+            return false;
+    }
+    return SameFolder(view, expected);
+}
+
+static bool ApplySelectionToTab(ComPtr<IShellWindows>& sw,
+                                HWND targetTab,
+                                const SelectionSnapshot& selection) {
+    if (!selection.parent)
+        return false;
+    ComPtr<IShellView> view;
+    if (!ShellWindowsApi::FindTabViewByHwnd(sw, targetTab, view) || !view)
+        return false;
+    return ApplySelection(view.Get(), selection.parent.get(), selection);
+}
+
+// ---------------------------------------------------------------------------
+// Redirect thread: close new window → dedup or create tab → navigate
 // ---------------------------------------------------------------------------
 static DWORD WINAPI RedirectThread(LPVOID param) {
     WorkerGuard workerGuard(g_activeWorkers);
@@ -656,6 +800,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     uint64_t tHookEnter = info->tHookEnter;
     double   findMs     = info->findExistingMs;
     double   createMs   = info->createWndMs;
+    bool     ctrlHeld   = info->ctrlHeld;
     delete info;
 
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
@@ -669,6 +814,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     uint64_t tWaitPathStart = NowQpc();
     int pathAttempts = 0;
     std::wstring path;
+    OwnedPidl targetPidl;
     for (int attempt = 0; attempt < 40 && IsWindow(newWnd); attempt++) {
         if (g_unloading.load(std::memory_order_seq_cst)) {
             AbortRedirect(newWnd);
@@ -677,7 +823,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
         }
         Sleep(50);
         pathAttempts++;
-        path = ShellWindowsApi::FindWindowPath(sw, newWnd);
+        path = ShellWindowsApi::FindWindowPath(sw, newWnd, &targetPidl);
         if (!path.empty()) break;
     }
     double waitPathMs = QpcDeltaMs(tWaitPathStart, NowQpc());
@@ -710,6 +856,74 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
         AbortRedirect(newWnd);
         CoUninitialize();
         return 0;
+    }
+
+    // Capture selection from newWnd before closing it (non-Home folders only)
+    std::optional<SelectionSnapshot> selection;
+    if (!IsHomePath(path)) {
+        selection = CaptureSelection(sw, newWnd, targetPidl.get());
+        // One bounded late re-capture for delayed "Show in folder" selections
+        if (!selection || selection->children.empty()) {
+            if (g_unloading.load(std::memory_order_seq_cst)) {
+                AbortRedirect(newWnd);
+                CoUninitialize();
+                return 0;
+            }
+            Sleep(50);
+            if (g_unloading.load(std::memory_order_seq_cst)) {
+                AbortRedirect(newWnd);
+                CoUninitialize();
+                return 0;
+            }
+            auto late = CaptureSelection(sw, newWnd, targetPidl.get());
+            if (late && !late->children.empty())
+                selection = std::move(late);
+            else if (!selection)
+                selection = std::move(late);
+        }
+
+        // B.1: Dedup into an existing matching tab unless Ctrl is held
+        if (!ctrlHeld) {
+            HWND existingTab = ShellWindowsApi::FindTabByPath(
+                sw, path, targetPidl.get(), newWnd);
+            if (existingTab) {
+                HWND targetFrame = GetAncestor(existingTab, GA_ROOT);
+                if (targetFrame && targetFrame != newWnd &&
+                    IsWindow(targetFrame)) {
+                    if (g_unloading.load(std::memory_order_seq_cst)) {
+                        AbortRedirect(newWnd);
+                        CoUninitialize();
+                        return 0;
+                    }
+                    if (ActivateShellTab(existingTab)) {
+                        if (g_unloading.load(std::memory_order_seq_cst)) {
+                            AbortRedirect(newWnd);
+                            CoUninitialize();
+                            return 0;
+                        }
+                        PostMessageW(newWnd, WM_CLOSE, 0, 0);
+                        InterlockedCompareExchangePointer(
+                            &g_lastPrimaryWindow, nullptr, newWnd);
+                        FocusExplorerFrame(targetFrame, true);
+
+                        bool selApplied = false;
+                        if (selection && !selection->children.empty()) {
+                            selApplied = ApplySelectionToTab(
+                                sw, existingTab, *selection);
+                        }
+                        Wh_Log(L"[FALLBACK #%llu] dedup_activated=1 total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) sel=%d | path=%s",
+                               static_cast<unsigned long long>(seq),
+                               QpcDeltaMs(tHookEnter, NowQpc()),
+                               findMs, createMs, waitPathMs, pathAttempts,
+                               selApplied ? 1 : 0,
+                               path.c_str());
+                        CoUninitialize();
+                        return 0;
+                    }
+                    // Activation failed: re-check unload/primary below and fall through to new tab
+                }
+            }
+        }
     }
 
     // Serialize SnapshotWindowTabs -> CMD_NEW_TAB -> wait_tab -> NavigateNewTab
@@ -797,11 +1011,31 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
 
     tabLock.Unlock();
 
-    Wh_Log(L"[FALLBACK #%llu] total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) wait_tab=%.1fms(%d) nav=%.1fms(ok=%d) | path=%s",
+    // B.3: Apply captured selection outside g_tabCreateLock with bounded retry
+    bool selApplied = false;
+    if (navigated && navigatedTabHwnd && selection &&
+        !selection->children.empty()) {
+        const ULONGLONG selDeadline = GetTickCount64() + 1500;
+        while (GetTickCount64() < selDeadline) {
+            if (g_unloading.load(std::memory_order_seq_cst) ||
+                !IsWindow(primary) || !IsWindow(navigatedTabHwnd) ||
+                !HasWindowClass(navigatedTabHwnd, WC_SHELLTAB)) {
+                break;
+            }
+            if (ApplySelectionToTab(sw, navigatedTabHwnd, *selection)) {
+                selApplied = true;
+                break;
+            }
+            Sleep(60);
+        }
+    }
+
+    Wh_Log(L"[FALLBACK #%llu] total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) wait_tab=%.1fms(%d) nav=%.1fms(ok=%d) sel=%d | path=%s",
            static_cast<unsigned long long>(seq),
            QpcDeltaMs(tHookEnter, NowQpc()),
            findMs, createMs, waitPathMs, pathAttempts,
            waitTabMs, tabWaits, navMs, navigated ? 1 : 0,
+           selApplied ? 1 : 0,
            path.c_str());
 
     CoUninitialize();
@@ -835,6 +1069,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
     if (GetAsyncKeyState(VK_SHIFT) & 0x8000) {
         return original();
     }
+    const bool ctrlHeld = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
 
     uint64_t tHookEnter = NowQpc();
     HWND existing = FindExistingExplorerFast(nullptr);
@@ -880,7 +1115,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
         InterlockedExchangePointer(&g_lastPrimaryWindow, hwnd);
 
         // Redirect — window is transparent, thread will close it
-        auto* ri = new RedirectInfo{hwnd, existing, seq, tHookEnter, findMs, createMs};
+        auto* ri = new RedirectInfo{hwnd, existing, seq, tHookEnter, findMs, createMs, ctrlHeld};
         HANDLE hThread =
             CreateThread(nullptr, 0, RedirectThread, ri, 0, nullptr);
         if (hThread) {
@@ -1212,7 +1447,8 @@ static HRESULT STDMETHODCALLTYPE FindWindowSW_Hook(void* self,
         FindWindowSW_Original(self, loc, root, cls, frame, options, out);
     if (SUCCEEDED(hr) && hr != S_FALSE && out && *out &&
         cls != SWC_DESKTOP && (options & SWFO_NEEDDISPATCH) &&
-        !(GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
+        !(GetAsyncKeyState(VK_SHIFT) & 0x8000) &&
+        !(GetAsyncKeyState(VK_CONTROL) & 0x8000)) {
         g_activeWorkers.fetch_add(1, std::memory_order_seq_cst);
         WorkerGuard workerGuard(g_activeWorkers);
         if (g_unloading.load(std::memory_order_seq_cst))
