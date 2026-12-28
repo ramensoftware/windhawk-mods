@@ -2,7 +2,7 @@
 // @id              timetrack
 // @name            TimeTrack
 // @description     Finally see which apps eat your day. A lightweight, private screen time tracker with 7-day trends
-// @version         1.1
+// @version         1.2
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/TimeTrack
@@ -53,6 +53,7 @@ to yesterday, and which apps pull the most focus.
 | **Pin icon to taskbar** | `On` | Auto-pins TimeTrack onto the Windows 11 taskbar independently of Windhawk's own icon (cleanly reverts on toggle-off, sign-out, or unload). |
 | **Save frequency (seconds)** | `30` | How often usage stats flush atomically to disk (`5-3600`). |
 | **Taskbar icon style** | `Clean White` | Choose `Clean White`, `Jade Horizon`, or `Monochrome Silver` for the tray icon (dashboard header keeps the Jade Horizon emblem). |
+| **Timezone** | `System` | Time zone used for midnight rollover, 7-day history dates, and timestamps (`System` follows Windows). |
 
 > **Windows 11 Tray Tip:** **Pin icon to taskbar** is enabled by default. If your
 > Windows build keeps it in the overflow chevron (`^`), drag it onto the taskbar
@@ -125,6 +126,24 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
     - white: 'Clean White (Default)'
     - jade: 'Jade Horizon'
     - monochrome: 'Monochrome Silver'
+- timezone: system
+  $name: 'Timezone'
+  $description: 'Time zone used for daily rollover, 7-day dates, and timestamps (System follows Windows).'
+  $options:
+    - system: 'System Timezone (Default)'
+    - UTC: 'UTC (UTC+00:00)'
+    - Pacific Standard Time: 'US Pacific - Los Angeles (UTC-08:00 / -07:00)'
+    - Mountain Standard Time: 'US Mountain - Denver (UTC-07:00 / -06:00)'
+    - Central Standard Time: 'US Central - Chicago (UTC-06:00 / -05:00)'
+    - Eastern Standard Time: 'US Eastern - New York (UTC-05:00 / -04:00)'
+    - GMT Standard Time: 'London, UK (GMT / BST)'
+    - W. Europe Standard Time: 'Central Europe - Berlin, Paris (CET / CEST)'
+    - Arabian Standard Time: 'Dubai, UAE (UTC+04:00)'
+    - India Standard Time: 'India - IST (UTC+05:30)'
+    - Singapore Standard Time: 'Singapore (UTC+08:00)'
+    - China Standard Time: 'Beijing, Shanghai (UTC+08:00)'
+    - Tokyo Standard Time: 'Tokyo, Japan (UTC+09:00)'
+    - AUS Eastern Standard Time: 'Sydney, Australia (AEST / AEDT)'
 */
 // ==/WindhawkModSettings==
 
@@ -380,6 +399,7 @@ struct ModSettings {
     IconStyle iconStyle = IconStyle::White;
     bool showTrayIcon = true;
     bool pinToTaskbar = true;
+    std::wstring timezone = L"system";
 };
 
 struct AppUsageRecord {
@@ -475,6 +495,8 @@ bool g_trayHasGuid = false;
 bool g_trayPinSyncDone = false;
 int g_trayPinAttempts = 0;
 bool g_settingsLoaded = false;
+bool g_hasCustomTz = false;
+DYNAMIC_TIME_ZONE_INFORMATION g_customDtzi = {};
 bool g_wtsRegistered = false;
 bool g_trayClassRegistered = false;
 bool g_flyoutClassRegistered = false;
@@ -582,15 +604,45 @@ std::wstring FormatDateString(const SYSTEMTIME& st) {
     return std::wstring(buffer);
 }
 
+void ResolveCustomTimeZone(PCWSTR tzKey) {
+    g_hasCustomTz = false;
+    g_customDtzi = {};
+    if (!tzKey || *tzKey == L'\0' || _wcsicmp(tzKey, L"system") == 0) {
+        return;
+    }
+    DYNAMIC_TIME_ZONE_INFORMATION dtzi{};
+    for (DWORD idx = 0;
+         EnumDynamicTimeZoneInformation(idx, &dtzi) == ERROR_SUCCESS; ++idx) {
+        if (_wcsicmp(dtzi.TimeZoneKeyName, tzKey) == 0) {
+            g_customDtzi = dtzi;
+            g_hasCustomTz = true;
+            return;
+        }
+    }
+}
+
+void GetConfiguredLocalTime(SYSTEMTIME* outSt) {
+    if (g_hasCustomTz) {
+        SYSTEMTIME utc{};
+        GetSystemTime(&utc);
+        TIME_ZONE_INFORMATION tzi{};
+        if (GetTimeZoneInformationForYear(utc.wYear, &g_customDtzi, &tzi) &&
+            SystemTimeToTzSpecificLocalTime(&tzi, &utc, outSt)) {
+            return;
+        }
+    }
+    GetLocalTime(outSt);
+}
+
 std::wstring GetCurrentDateString() {
     SYSTEMTIME st{};
-    GetLocalTime(&st);
+    GetConfiguredLocalTime(&st);
     return FormatDateString(st);
 }
 
 std::wstring GetCurrentTimestampString() {
     SYSTEMTIME st{};
-    GetLocalTime(&st);
+    GetConfiguredLocalTime(&st);
     WCHAR buffer[64];
     StringCchPrintfW(buffer, ARRAYSIZE(buffer),
                      L"%04u-%02u-%02u %02u:%02u:%02u",
@@ -1199,7 +1251,7 @@ void LoadRecentHistoryTotals() {
                                                   L"Thu", L"Fri", L"Sat"};
 
     SYSTEMTIME nowLocal{};
-    GetLocalTime(&nowLocal);
+    GetConfiguredLocalTime(&nowLocal);
     FILETIME nowFt{};
     SystemTimeToFileTime(&nowLocal, &nowFt);
 
@@ -3733,6 +3785,7 @@ void LoadModSettings() {
 
     bool oldPin = g_settings.pinToTaskbar;
     IconStyle oldIconStyle = g_settings.iconStyle;
+    std::wstring oldTimezone = g_settings.timezone;
 
     IconStyle iconStyle = IconStyle::White;
     WindhawkUtils::StringSetting iconStyleSetting =
@@ -3743,6 +3796,11 @@ void LoadModSettings() {
         iconStyle = IconStyle::Monochrome;
     }
 
+    WindhawkUtils::StringSetting tzSetting =
+        WindhawkUtils::StringSetting::make(L"timezone");
+    std::wstring newTimezone =
+        (*tzSetting != L'\0') ? tzSetting.get() : L"system";
+
     bool wasLoaded = g_settingsLoaded;
     g_settingsLoaded = true;
     g_settings.idleThresholdSeconds = idleThreshold;
@@ -3752,6 +3810,14 @@ void LoadModSettings() {
     g_settings.iconStyle = iconStyle;
     g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
     g_settings.pinToTaskbar = Wh_GetIntSetting(L"pinToTaskbar") != 0;
+    g_settings.timezone = newTimezone;
+    if (!wasLoaded ||
+        _wcsicmp(oldTimezone.c_str(), g_settings.timezone.c_str()) != 0) {
+        ResolveCustomTimeZone(g_settings.timezone.c_str());
+        if (wasLoaded) {
+            LoadRecentHistoryTotals();
+        }
+    }
     if (wasLoaded && oldPin != g_settings.pinToTaskbar) {
         if (!g_settings.pinToTaskbar) {
             RemoveOwnedPromotion();
