@@ -10973,6 +10973,13 @@ void PopulateClockPanel() {
         wuxc::ColumnDefinition wkCol;
         wkCol.Width(GridLength{26, GridUnitType::Pixel});
         weekdayRow.ColumnDefinitions().Append(wkCol);
+        auto wkHeader = MakeText(nullptr, L"W#", winui ? 12.5 : 14, true, winui ? 0.65 : 0.75);
+        if (!winui) {
+            try { wkHeader.FontWeight(winrt::Windows::UI::Text::FontWeights::ExtraBold()); } catch (...) {}
+        }
+        wkHeader.HorizontalAlignment(HorizontalAlignment::Center);
+        wuxc::Grid::SetColumn(wkHeader, 0);
+        weekdayRow.Children().Append(wkHeader);
     }
     for (int col = 0; col < 7; ++col) {
         wuxc::ColumnDefinition column;
