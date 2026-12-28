@@ -6,31 +6,41 @@
 // @author          tashrif
 // @github          https://github.com/tashrifakon
 // @license         MIT
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -lgdiplus -liphlpapi -lwinhttp -lole32 -loleaut32 -luuid -lgdi32 -luser32
+// @include         windhawk.exe
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lgdiplus -liphlpapi -lwinhttp -lole32 -luuid -lgdi32 -luser32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Taskbar Split Pills
 
-A modern, glassy Windows 11 taskbar enhancement that adds rich live telemetry, interactive hover cards, and a real-time audio/notification zone without touching other taskbar mods.
+A modern, glassy Windows 11 taskbar enhancement running safely in a dedicated Windhawk tool process (`windhawk.exe`) without hooking `explorer.exe`.
+
+### Why a separate mod?
+While individual mods exist for clock formatting, network speed, media controls, or weather, **Taskbar Split Pills** unifies them into a single cohesive dual-capsule design with interactive, animated hover cards (per-app live network traffic + 30-day totals, 24-hour weather forecast curve, scrollable calendar, and mic/camera privacy indicators).
 
 ### Features
-- **Right Info Capsule:** Displays live Download (`↓` Gold) & Upload (`↑` Cyan) speed, Temperature, Date, and a **Pill-in-Pill highlighted Clock** (`Clock > Internet > Date > Temp` visual hierarchy) inside a warm dark gradient capsule.
-- **Interactive Hover Cards (smooth directional transitions):**
+- **Right Info Capsule:** Displays live Download (`↓` Gold) & Upload (`↑` Cyan) speed, Temperature, Date, and a **Pill-in-Pill highlighted Clock** (`Clock > Internet > Date > Temp` visual hierarchy).
+- **Interactive Hover Cards:**
   - **Network Card:** Real-time smoothed speed graph, per-app active traffic list with icons, and persistent 30-day total usage (`Today` / `30d`).
   - **Weather Card:** Automatic location detection (or custom city), dynamic weather illustration, and scrollable 24-hour temperature forecast curve.
   - **Clock + Calendar Card:** Bold digital clock with a mouse-wheel scrollable monthly calendar.
 - **Left Reactive Zone:**
-  - **32-Band Real-Time Audio Spectrum:** WASAPI Loopback FFT equalizer anchored cleanly to the bottom of the taskbar with dynamic peak coloring.
+  - **32-Band Real-Time Audio Spectrum:** WASAPI Loopback FFT equalizer anchored to the taskbar bottom with dynamic peak coloring.
   - **Media Controller Hover Card:** Playing app thumbnail, Play/Pause/Prev/Next controls, and per-app volume slider.
-  - **Live Event Pills:** Smooth center-expanding preview for **new Windows notifications**, **clipboard copies**, and **Mic / Camera privacy indicators**.
+  - **Live Event Pills:** Smooth center-expanding preview for **new Windows notifications**, **clipboard copies** (automatically skips sensitive password-manager entries), and **Mic / Camera privacy indicators**.
+
+### Network Access & Local Storage Disclosure
+- **Network requests (only when "Show Temperature in Right Pill" is enabled):**
+  - `ipwho.is`: receives your IP address to auto-detect city/coordinates when *Weather City* is blank (or if city lookup fails).
+  - `geocoding-api.open-meteo.com`: receives your configured *Weather City* name.
+  - `api.open-meteo.com`: receives latitude/longitude to fetch weather and 24-hour forecast.
+  - Runs once at startup (retrying every 30 s until first success) and then every 10 minutes. Turning off **Show Temperature in Right Pill** disables all network requests.
+- **Local storage:** Saves daily network totals in `net_usage.txt` inside Windhawk's dedicated mod storage folder (`Wh_GetModStoragePath`), which is automatically removed when the mod is uninstalled.
 
 ### Recommended Setup
 1. Optionally hide the default Windows corner clock: *Right-click clock -> Adjust date and time -> Show time and date in the system tray -> Off*.
-2. Works cleanly alongside **Windows 11 Taskbar Styler** and **Taskbar height and icon size**.
+2. Works alongside **Windows 11 Taskbar Styler** and **Taskbar height and icon size**.
 */
 // ==/WindhawkModReadme==
 
@@ -41,25 +51,34 @@ A modern, glassy Windows 11 taskbar enhancement that adds rich live telemetry, i
   $description: Always show live network speed, temperature, date, and clock between taskbar icons and the system tray.
 - LeftZoneEnabled: true
   $name: Enable Left Reactive Pill
-  $description: Show mic/camera privacy dots and live audio visualizer bars on the left side of the taskbar.
+  $description: Show mic/camera privacy dots, media controller card, and live audio visualizer bars on the left side of the taskbar.
+- ClipboardPreviewEnabled: true
+  $name: Show Clipboard Copy Preview
+  $description: Briefly preview copied text on the taskbar (automatically ignores password-manager/sensitive entries).
+- NotificationPreviewEnabled: true
+  $name: Show Notification Preview
+  $description: Briefly preview incoming Windows toast notifications on the taskbar.
 - WeatherCity: ""
   $name: Weather City (optional)
-  $description: Leave blank to auto-detect location, or enter a city name (e.g. Dhaka).
+  $description: Leave blank to auto-detect location via ipwho.is, or enter a city name (e.g. Dhaka).
 - WeatherFahrenheit: false
   $name: Use Fahrenheit
 - ShowDate: true
   $name: Show Date in Right Pill
 - ShowTemp: true
   $name: Show Temperature in Right Pill
+  $description: Also controls weather fetching; turn off to disable all external weather/location requests.
 - ShowSeconds: false
   $name: Show Seconds in Clock
-- PillBgHex: "#0B0B0E"
-  $name: Pill Background Color
-- BorderHex: "#555866"
-  $name: Pill Border Color
+- PillBgHex: ""
+  $name: Custom Pill Background Color (optional hex, e.g. #161822)
+  $description: Leave blank for the default Warm Amber-Plum-Slate gradient, or enter a 6-digit hex color.
+- BorderHex: ""
+  $name: Custom Pill Border Color (optional hex, e.g. #FACC15)
+  $description: Leave blank for the default Gold-Lavender rim, or enter a 6-digit hex color.
 - PillOpacity: 235
   $name: Pill Opacity (0-255)
-- VerticalInset: 5
+- VerticalInset: 3
   $name: Vertical Margin Inside Taskbar (px)
 - TrayGap: 10
   $name: Gap Between Right Pill and System Tray (px)
@@ -70,19 +89,16 @@ A modern, glassy Windows 11 taskbar enhancement that adds rich live telemetry, i
 */
 // ==/WindhawkModSettings==
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-W#warnings"
 #include <winsock2.h>
-#pragma GCC diagnostic pop
 #include <ws2ipdef.h>
 #include <windows.h>
 #include <objidl.h>
 #include <gdiplus.h>
 #include <iphlpapi.h>
 #include <netioapi.h>
-#include <psapi.h>
 #include <winhttp.h>
 #include <mmdeviceapi.h>
+#include <mmreg.h>
 #include <audioclient.h>
 #include <audiopolicy.h>
 #include <endpointvolume.h>
@@ -97,9 +113,14 @@ A modern, glassy Windows 11 taskbar enhancement that adds rich live telemetry, i
 #include <cwchar>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
+
+BOOL WhTool_ModInit();
+void WhTool_ModSettingsChanged();
+void WhTool_ModUninit();
 
 namespace {
 
@@ -107,15 +128,19 @@ namespace {
 struct ModSettings {
     bool rightEnabled = true;
     bool leftEnabled = true;
+    bool clipboardEnabled = true;
+    bool notificationEnabled = true;
     std::wstring weatherCity;
     bool fahrenheit = false;
     bool showDate = true;
     bool showTemp = true;
     bool showSeconds = false;
+    bool hasCustomBg = false;
+    bool hasCustomBorder = false;
     COLORREF bgColor = RGB(11, 11, 14);
     COLORREF borderColor = RGB(85, 88, 102);
     int opacity = 235;
-    int verticalInset = 5;
+    int verticalInset = 3;
     int trayGap = 10;
     int leftMargin = 12;
     bool hideInFullscreen = true;
@@ -125,7 +150,11 @@ std::mutex g_settingsMtx;
 ModSettings g_settings;
 
 std::atomic<bool> g_running{false};
-std::thread g_worker;
+[[clang::no_destroy]] std::optional<std::thread> g_worker;
+[[clang::no_destroy]] std::optional<std::thread> g_weatherThread;
+[[clang::no_destroy]] std::optional<std::thread> g_thumbThread;
+std::atomic<HINTERNET> g_weatherSession{nullptr};
+HMODULE g_modInstance = nullptr;
 HWND g_rightHwnd = nullptr;
 HWND g_leftHwnd = nullptr;
 HWND g_weatherHwnd = nullptr;
@@ -215,9 +244,7 @@ struct ForecastSlot {
 
 int g_weatherScroll = 0;  // 0..18 horizontal scroll offset for 24-hour forecast
 int g_calMonthOffset = 0; // -120..120 month offset when scrolling calendar part of Clock card
-bool g_weatherIsDay = true;
-DWORD g_lastWeatherTry = 0;
-bool g_weatherFetching = false;
+std::atomic<bool> g_weatherFetching{false};
 
 struct Telemetry {
     double downBps = 0.0;
@@ -238,22 +265,14 @@ struct Telemetry {
     std::vector<ActiveNetApp> netApps;
     ULONG64 todayBytes = 0;
     ULONG64 month30Bytes = 0;
-    int cpuTempC = -1;
-    int gpuTempC = -1;
-    int cpuLoadPct = 0;
-    int ramLoadPct = 0;
+    bool weatherIsDay = true;
     bool hasTemp = false;
     bool micActive = false;
     bool camActive = false;
     float audioPeak = 0.0f;
-    std::wstring toastText;
-    DWORD toastUntil = 0;
-    bool toastIsClip = false;
 };
 
 DWORD g_lastClipSeq = 0;
-DWORD g_lastToastCheck = 0;
-HWND g_lastToastHwnd = nullptr;
 
 std::mutex g_telMtx;
 Telemetry g_tel;
@@ -287,13 +306,19 @@ void LoadSettings() {
     ModSettings s;
     s.rightEnabled = Wh_GetIntSetting(L"RightZoneEnabled") != 0;
     s.leftEnabled = Wh_GetIntSetting(L"LeftZoneEnabled") != 0;
+    s.clipboardEnabled = Wh_GetIntSetting(L"ClipboardPreviewEnabled") != 0;
+    s.notificationEnabled = Wh_GetIntSetting(L"NotificationPreviewEnabled") != 0;
     s.weatherCity = GetStringSetting(L"WeatherCity");
     s.fahrenheit = Wh_GetIntSetting(L"WeatherFahrenheit") != 0;
     s.showDate = Wh_GetIntSetting(L"ShowDate") != 0;
     s.showTemp = Wh_GetIntSetting(L"ShowTemp") != 0;
     s.showSeconds = Wh_GetIntSetting(L"ShowSeconds") != 0;
-    s.bgColor = ParseHexColor(GetStringSetting(L"PillBgHex"), RGB(11, 11, 14));
-    s.borderColor = ParseHexColor(GetStringSetting(L"BorderHex"), RGB(85, 88, 102));
+    const std::wstring bgHex = GetStringSetting(L"PillBgHex");
+    const std::wstring bdHex = GetStringSetting(L"BorderHex");
+    s.hasCustomBg = !bgHex.empty() && ParseHexColor(bgHex, RGB(0, 0, 0)) != RGB(0, 0, 0) || (bgHex == L"#000000" || bgHex == L"000000");
+    s.bgColor = ParseHexColor(bgHex, RGB(11, 11, 14));
+    s.hasCustomBorder = !bdHex.empty() && (ParseHexColor(bdHex, RGB(0, 0, 0)) != RGB(0, 0, 0) || bdHex == L"#000000" || bdHex == L"000000");
+    s.borderColor = ParseHexColor(bdHex, RGB(85, 88, 102));
     s.opacity = std::clamp(Wh_GetIntSetting(L"PillOpacity"), 40, 255);
     s.verticalInset = std::clamp(Wh_GetIntSetting(L"VerticalInset"), 2, 16);
     s.trayGap = std::clamp(Wh_GetIntSetting(L"TrayGap"), 2, 60);
@@ -333,11 +358,11 @@ DWORD g_lastUsageSave = 0;
 bool g_usageLoaded = false;
 
 std::wstring GetUsageFilePath() {
-    wchar_t base[MAX_PATH] = {};
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, ARRAYSIZE(base));
-    std::wstring dir = (n > 0 && n < ARRAYSIZE(base)) ? (std::wstring(base) + L"\\TaskbarSplitPills") : L"C:\\Users\\Public";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    return dir + L"\\net_usage.txt";
+    wchar_t dirBuf[MAX_PATH] = {};
+    const size_t n = Wh_GetModStoragePath(dirBuf, ARRAYSIZE(dirBuf));
+    if (n == 0 || n >= ARRAYSIZE(dirBuf)) return L"";
+    CreateDirectoryW(dirBuf, nullptr);
+    return std::wstring(dirBuf) + L"\\net_usage.txt";
 }
 
 std::string TodayDateKey() {
@@ -364,6 +389,7 @@ void PruneAndSumUsage(ULONG64& outToday, ULONG64& out30d) {
 
 void SaveDailyNetUsage() {
     std::wstring path = GetUsageFilePath();
+    if (path.empty()) return;
     FILE* fp = nullptr;
     if (_wfopen_s(&fp, path.c_str(), L"w") != 0 || !fp) return;
     for (const auto& [dt, u] : g_dailyUsage) {
@@ -376,6 +402,7 @@ void LoadDailyNetUsage() {
     if (g_usageLoaded) return;
     g_usageLoaded = true;
     std::wstring path = GetUsageFilePath();
+    if (path.empty()) return;
     FILE* fp = nullptr;
     if (_wfopen_s(&fp, path.c_str(), L"r") != 0 || !fp) return;
     char dstr[32] = {};
@@ -647,8 +674,10 @@ void TriggerEventPill(const std::wstring& text, COLORREF dotColor) {
 void SamplePrivacy() {
     const bool mic = CheckSubkeyInUse(HKEY_CURRENT_USER, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone");
     const bool cam = CheckSubkeyInUse(HKEY_CURRENT_USER, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam");
-    if (mic && !g_prevMicState) TriggerEventPill(L"Mic Active", RGB(255, 149, 0));
-    if (cam && !g_prevCamState) TriggerEventPill(L"Cam Active", RGB(52, 199, 89));
+    if (CopySettings().leftEnabled) {
+        if (mic && !g_prevMicState) TriggerEventPill(L"Mic Active", RGB(255, 149, 0));
+        if (cam && !g_prevCamState) TriggerEventPill(L"Cam Active", RGB(52, 199, 89));
+    }
     g_prevMicState = mic;
     g_prevCamState = cam;
     std::lock_guard<std::mutex> lock(g_telMtx);
@@ -657,7 +686,7 @@ void SamplePrivacy() {
 }
 
 // Live Clipboard Copy Preview
-void SampleClipboard() {
+void SampleClipboard(bool enabled) {
     const DWORD seq = GetClipboardSequenceNumber();
     if (g_lastClipSeq == 0) {
         g_lastClipSeq = seq;
@@ -665,26 +694,50 @@ void SampleClipboard() {
     }
     if (seq == g_lastClipSeq) return;
     g_lastClipSeq = seq;
+    if (!enabled) return;
+
+    static const UINT fmtExclude = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+    static const UINT fmtHistory = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
 
     std::wstring preview;
+    bool skipSensitive = false;
+    bool truncated = false;
     if (OpenClipboard(nullptr)) {
-        HANDLE hData = GetClipboardData(CF_UNICODETEXT);
-        if (hData) {
-            const wchar_t* txt = static_cast<const wchar_t*>(GlobalLock(hData));
-            if (txt) {
-                for (const wchar_t* p = txt; *p && preview.size() < 120; ++p) {
-                    if (*p == L'\r' || *p == L'\n' || *p == L'\t') {
-                        if (!preview.empty() && preview.back() != L' ') preview += L' ';
-                    } else {
-                        preview += *p;
+        if (fmtExclude && IsClipboardFormatAvailable(fmtExclude)) {
+            skipSensitive = true;
+        } else if (fmtHistory && IsClipboardFormatAvailable(fmtHistory)) {
+            HANDLE hHist = GetClipboardData(fmtHistory);
+            if (hHist && GlobalSize(hHist) >= sizeof(DWORD)) {
+                const DWORD* allow = static_cast<const DWORD*>(GlobalLock(hHist));
+                if (allow && *allow == 0) skipSensitive = true;
+                if (allow) GlobalUnlock(hHist);
+            }
+        }
+
+        if (!skipSensitive) {
+            HANDLE hData = GetClipboardData(CF_UNICODETEXT);
+            if (hData) {
+                const SIZE_T maxChars = GlobalSize(hData) / sizeof(wchar_t);
+                const wchar_t* txt = static_cast<const wchar_t*>(GlobalLock(hData));
+                if (txt && maxChars > 0) {
+                    size_t i = 0;
+                    for (; i < maxChars && txt[i] != L'\0' && preview.size() < 120; ++i) {
+                        const wchar_t ch = txt[i];
+                        if (ch == L'\r' || ch == L'\n' || ch == L'\t') {
+                            if (!preview.empty() && preview.back() != L' ') preview += L' ';
+                        } else {
+                            preview += ch;
+                        }
                     }
+                    if (i < maxChars && txt[i] != L'\0') truncated = true;
+                    GlobalUnlock(hData);
                 }
-                if (wcslen(txt) > 120) preview += L"\x2026";
-                GlobalUnlock(hData);
             }
         }
         CloseClipboard();
     }
+    if (skipSensitive) return;
+    if (truncated) preview += L"\x2026";
     while (!preview.empty() && preview.front() == L' ') preview.erase(preview.begin());
     if (preview.empty()) preview = L"Copied item";
 
@@ -772,7 +825,7 @@ std::wstring ExtractLatestToastFromWal(const std::wstring& path) {
     return DecodeXmlEntities(std::move(wres));
 }
 
-void SampleToastNotification() {
+void SampleToastNotification(bool enabled) {
     static bool s_inited = false;
     static ULONGLONG s_lastWalTime = 0;
     static DWORD s_lastWalSize = 0;
@@ -813,6 +866,7 @@ void SampleToastNotification() {
     s_lastWalTime = walTime;
     s_lastWalSize = walSize;
     s_lastDbTime = dbTime;
+    if (!enabled) return;
 
     const DWORD now = GetTickCount();
     if (now - s_lastTick < 1200) return;
@@ -1034,20 +1088,6 @@ void SampleAudioPeak() {
     g_tel.audioPeak = peak;
 }
 
-// Lightweight rich weather fetch (cached 30m)
-std::wstring CleanAsciiUtf8(const std::string& s) {
-    std::wstring out;
-    for (unsigned char c : s) {
-        if (c == '+' || c == '\r' || c == '\n') continue;
-        if (c == 0xC2) continue;
-        if (c == 0xB0) { out += L"\x00B0"; continue; }
-        if (c >= 32 && c < 127) out += static_cast<wchar_t>(c);
-    }
-    while (!out.empty() && out.front() == L' ') out.erase(out.begin());
-    while (!out.empty() && out.back() == L' ') out.pop_back();
-    return out;
-}
-
 // Minimal targeted JSON string helper (avoids external JSON dependency)
 std::string JsonFindString(const std::string& obj, const char* key, size_t startPos = 0) {
     std::string pat = std::string("\"") + key + "\"";
@@ -1070,29 +1110,30 @@ std::wstring ToWideAscii(const std::string& s) {
     return out;
 }
 
-std::wstring FormatHour12(int hour24) {
-    int h = ((hour24 % 24) + 24) % 24;
-    const wchar_t* ap = (h >= 12) ? L"PM" : L"AM";
-    int h12 = h % 12;
-    if (h12 == 0) h12 = 12;
-    wchar_t buf[16] = {};
-    swprintf_s(buf, L"%d %s", h12, ap);
-    return buf;
-}
-
 std::string HttpGetSimple(const wchar_t* host, const std::wstring& path, bool https = true, size_t maxBytes = 90000) {
     std::string body;
+    if (!g_running.load()) return body;
     HINTERNET hSession = WinHttpOpen(L"TaskbarSplitPills/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
     if (!hSession) return body;
+    g_weatherSession.store(hSession);
     HINTERNET hConnect = WinHttpConnect(hSession, host, https ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT, 0);
-    if (!hConnect) { WinHttpCloseHandle(hSession); return body; }
+    if (!hConnect) {
+        HINTERNET prev = g_weatherSession.exchange(nullptr);
+        if (prev) WinHttpCloseHandle(prev);
+        return body;
+    }
     HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, https ? WINHTTP_FLAG_SECURE : 0);
-    if (!hRequest) { WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession); return body; }
+    if (!hRequest) {
+        WinHttpCloseHandle(hConnect);
+        HINTERNET prev = g_weatherSession.exchange(nullptr);
+        if (prev) WinHttpCloseHandle(prev);
+        return body;
+    }
 
-    WinHttpSetTimeouts(hRequest, 4500, 4500, 4500, 4500);
-    if (WinHttpSendRequest(hRequest, nullptr, 0, nullptr, 0, 0, 0) && WinHttpReceiveResponse(hRequest, nullptr)) {
+    WinHttpSetTimeouts(hRequest, 3000, 3000, 3000, 3000);
+    if (g_running.load() && WinHttpSendRequest(hRequest, nullptr, 0, nullptr, 0, 0, 0) && WinHttpReceiveResponse(hRequest, nullptr)) {
         DWORD avail = 0;
-        while (WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0 && body.size() < maxBytes) {
+        while (g_running.load() && WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0 && body.size() < maxBytes) {
             std::string chunk(avail, '\0');
             DWORD read = 0;
             if (WinHttpReadData(hRequest, chunk.data(), avail, &read) && read > 0) {
@@ -1104,7 +1145,8 @@ std::string HttpGetSimple(const wchar_t* host, const std::wstring& path, bool ht
     }
     WinHttpCloseHandle(hRequest);
     WinHttpCloseHandle(hConnect);
-    WinHttpCloseHandle(hSession);
+    HINTERNET prev = g_weatherSession.exchange(nullptr);
+    if (prev) WinHttpCloseHandle(prev);
     return body;
 }
 
@@ -1223,8 +1265,8 @@ void FetchWeatherThread(std::wstring city, bool fahrenheit) {
                         (fahrenheit ? L"&temperature_unit=fahrenheit&wind_speed_unit=mph" : L"");
 
     std::string body = HttpGetSimple(L"api.open-meteo.com", path, true, 120000);
-    g_weatherFetching = false;
-    if (body.size() < 120) return;
+    g_weatherFetching.store(false);
+    if (!g_running.load() || body.size() < 120) return;
 
     size_t curPos = body.find("\"current\"");
     if (curPos == std::string::npos) return;
@@ -1313,7 +1355,7 @@ void FetchWeatherThread(std::wstring city, bool fahrenheit) {
     g_tel.weatherLow = loBuf;
     g_tel.weatherWind = wBuf;
     g_tel.weatherHumidity = hBuf;
-    g_weatherIsDay = isDay;
+    g_tel.weatherIsDay = isDay;
     if (!slots.empty()) g_tel.forecast = std::move(slots);
     g_tel.hasTemp = true;
 }
@@ -1413,18 +1455,30 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
             Gdiplus::GraphicsPath path;
             AddRoundRect(path, 1.0f, 1.0f, static_cast<float>(w - 2), static_cast<float>(h - 2), r);
 
-            Gdiplus::LinearGradientBrush bg(
-                Gdiplus::PointF(0, 0), Gdiplus::PointF(static_cast<float>(w), static_cast<float>(h)),
-                Gdiplus::Color(static_cast<BYTE>(s.opacity), 61, 40, 20),
-                Gdiplus::Color(static_cast<BYTE>(s.opacity), 22, 36, 59));
-            Gdiplus::Color bgCols[3] = {
-                Gdiplus::Color(static_cast<BYTE>(s.opacity), 61, 40, 20),
-                Gdiplus::Color(static_cast<BYTE>(s.opacity), 42, 31, 61),
-                Gdiplus::Color(static_cast<BYTE>(s.opacity), 22, 36, 59)
-            };
-            Gdiplus::REAL bgPos[3] = { 0.0f, 0.5f, 1.0f };
-            bg.SetInterpolationColors(bgCols, bgPos, 3);
-            g.FillPath(&bg, &path);
+            if (s.hasCustomBg) {
+                const BYTE r0 = GetRValue(s.bgColor), g0 = GetGValue(s.bgColor), b0 = GetBValue(s.bgColor);
+                const BYTE r1 = static_cast<BYTE>((std::max)(0, static_cast<int>(r0) - 16));
+                const BYTE g1 = static_cast<BYTE>((std::max)(0, static_cast<int>(g0) - 16));
+                const BYTE b1 = static_cast<BYTE>((std::max)(0, static_cast<int>(b0) - 16));
+                Gdiplus::LinearGradientBrush bg(
+                    Gdiplus::PointF(0, 0), Gdiplus::PointF(static_cast<float>(w), static_cast<float>(h)),
+                    Gdiplus::Color(static_cast<BYTE>(s.opacity), r0, g0, b0),
+                    Gdiplus::Color(static_cast<BYTE>(s.opacity), r1, g1, b1));
+                g.FillPath(&bg, &path);
+            } else {
+                Gdiplus::LinearGradientBrush bg(
+                    Gdiplus::PointF(0, 0), Gdiplus::PointF(static_cast<float>(w), static_cast<float>(h)),
+                    Gdiplus::Color(static_cast<BYTE>(s.opacity), 61, 40, 20),
+                    Gdiplus::Color(static_cast<BYTE>(s.opacity), 22, 36, 59));
+                Gdiplus::Color bgCols[3] = {
+                    Gdiplus::Color(static_cast<BYTE>(s.opacity), 61, 40, 20),
+                    Gdiplus::Color(static_cast<BYTE>(s.opacity), 42, 31, 61),
+                    Gdiplus::Color(static_cast<BYTE>(s.opacity), 22, 36, 59)
+                };
+                Gdiplus::REAL bgPos[3] = { 0.0f, 0.5f, 1.0f };
+                bg.SetInterpolationColors(bgCols, bgPos, 3);
+                g.FillPath(&bg, &path);
+            }
 
             // Subtle top glass sheen
             g.SetClip(&path);
@@ -1434,12 +1488,17 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
             g.FillRectangle(&sheen, 0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h) * 0.5f);
             g.ResetClip();
 
-            // Warm Amber -> Lavender gradient outer border
-            Gdiplus::LinearGradientBrush borderGrad(
-                Gdiplus::PointF(0, 0), Gdiplus::PointF(static_cast<float>(w), static_cast<float>(h)),
-                Gdiplus::Color(225, 250, 204, 21), Gdiplus::Color(200, 167, 139, 250));
-            Gdiplus::Pen border(&borderGrad, 1.5f);
-            g.DrawPath(&border, &path);
+            if (s.hasCustomBorder) {
+                Gdiplus::Pen border(Gdiplus::Color(220, GetRValue(s.borderColor), GetGValue(s.borderColor), GetBValue(s.borderColor)), 1.5f);
+                g.DrawPath(&border, &path);
+            } else {
+                // Warm Amber -> Lavender gradient outer border
+                Gdiplus::LinearGradientBrush borderGrad(
+                    Gdiplus::PointF(0, 0), Gdiplus::PointF(static_cast<float>(w), static_cast<float>(h)),
+                    Gdiplus::Color(225, 250, 204, 21), Gdiplus::Color(200, 167, 139, 250));
+                Gdiplus::Pen border(&borderGrad, 1.5f);
+                g.DrawPath(&border, &path);
+            }
         }
 
         if (!isLeft) {
@@ -1884,7 +1943,7 @@ void CaptureMediaWindowThumb(HWND srcHwnd, bool isYouTube) {
     DeleteDC(mdc);
     ReleaseDC(srcHwnd, wdc);
 
-    if (ok) {
+    if (ok && g_running.load()) {
         Gdiplus::Bitmap* raw = Gdiplus::Bitmap::FromHBITMAP(bmp, nullptr);
         if (raw && raw->GetLastStatus() == Gdiplus::Ok) {
             Gdiplus::Bitmap* nextBmp = raw;
@@ -1899,9 +1958,13 @@ void CaptureMediaWindowThumb(HWND srcHwnd, bool isYouTube) {
                 delete raw;
                 nextBmp = cropped;
             }
-            std::lock_guard<std::mutex> lock(g_thumbMtx);
-            if (g_cachedThumb) delete g_cachedThumb;
-            g_cachedThumb = nextBmp;
+            if (g_running.load()) {
+                std::lock_guard<std::mutex> lock(g_thumbMtx);
+                if (g_cachedThumb) delete g_cachedThumb;
+                g_cachedThumb = nextBmp;
+            } else {
+                delete nextBmp;
+            }
         } else if (raw) {
             delete raw;
         }
@@ -1910,11 +1973,15 @@ void CaptureMediaWindowThumb(HWND srcHwnd, bool isYouTube) {
 }
 
 void QueueMediaThumbCapture(HWND srcHwnd, bool isYouTube) {
-    if (!srcHwnd || g_thumbCapturing.exchange(true)) return;
-    std::thread([srcHwnd, isYouTube]() {
+    if (!srcHwnd || !g_running.load() || g_thumbCapturing.exchange(true)) return;
+    if (g_thumbThread && g_thumbThread->joinable()) {
+        g_thumbThread->join();
+        g_thumbThread.reset();
+    }
+    g_thumbThread.emplace([srcHwnd, isYouTube]() {
         CaptureMediaWindowThumb(srcHwnd, isYouTube);
         g_thumbCapturing.store(false);
-    }).detach();
+    });
 }
 
 // Window proc
@@ -1927,15 +1994,6 @@ void SendMediaKey(WORD vk) {
     inputs[1].ki.wVk = vk;
     inputs[1].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
     SendInput(2, inputs, sizeof(INPUT));
-
-    // Also broadcast WM_APPCOMMAND fallback for browsers/players ignoring raw keys
-    LPARAM cmd = 0;
-    if (vk == VK_MEDIA_PLAY_PAUSE) cmd = MAKELPARAM(0, APPCOMMAND_MEDIA_PLAY_PAUSE);
-    else if (vk == VK_MEDIA_NEXT_TRACK) cmd = MAKELPARAM(0, APPCOMMAND_MEDIA_NEXTTRACK);
-    else if (vk == VK_MEDIA_PREV_TRACK) cmd = MAKELPARAM(0, APPCOMMAND_MEDIA_PREVIOUSTRACK);
-    if (cmd) {
-        PostMessageW(HWND_BROADCAST, WM_APPCOMMAND, reinterpret_cast<WPARAM>(g_leftCardHwnd), cmd);
-    }
 }
 
 LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -2006,13 +2064,33 @@ LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
     }
     if (msg == WM_LBUTTONUP && hwnd == g_rightHwnd) {
-        ShellExecuteW(nullptr, L"open", L"ms-settings:dateandtime", nullptr, nullptr, SW_SHOWNORMAL);
+        POINT pt{};
+        GetCursorPos(&pt);
+        if (pt.x >= g_clockLeft.load() && pt.x <= g_clockRight.load()) {
+            ShellExecuteW(nullptr, L"open", L"ms-settings:dateandtime", nullptr, nullptr, SW_SHOWNORMAL);
+        }
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-// Estimate center taskbar gap safely from Shell_TrayWnd and TrayNotifyWnd
+float GetTaskbarDpiScale(HWND taskbar) {
+    UINT dpi = taskbar ? GetDpiForWindow(taskbar) : 96;
+    if (dpi == 0) dpi = 96;
+    return static_cast<float>(dpi) / 96.0f;
+}
+
+bool IsTaskbarLeftAligned() {
+    HKEY hk = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", 0, KEY_READ, &hk) == ERROR_SUCCESS) {
+        DWORD val = 1, sz = sizeof(val);
+        const LONG r = RegQueryValueExW(hk, L"TaskbarAl", nullptr, nullptr, reinterpret_cast<BYTE*>(&val), &sz);
+        RegCloseKey(hk);
+        if (r == ERROR_SUCCESS) return val == 0;
+    }
+    return false;
+}
+
 void GetTaskbarZones(RECT& taskbarRc, int& trayLeft, int& estimatedCenterLeft, int& estimatedCenterRight) {
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (!taskbar) {
@@ -2020,15 +2098,15 @@ void GetTaskbarZones(RECT& taskbarRc, int& trayLeft, int& estimatedCenterLeft, i
         return;
     }
     GetWindowRect(taskbar, &taskbarRc);
+    const float dpiScale = GetTaskbarDpiScale(taskbar);
     HWND tray = FindWindowExW(taskbar, nullptr, L"TrayNotifyWnd", nullptr);
     RECT trayRc{};
     if (tray && GetWindowRect(tray, &trayRc)) {
         trayLeft = trayRc.left;
     } else {
-        trayLeft = taskbarRc.right - 160;
+        trayLeft = taskbarRc.right - static_cast<int>(160.0f * dpiScale);
     }
 
-    // Approximate safe center cluster based on visible top-level taskbar windows
     int appCount = 0;
     EnumWindows([](HWND hw, LPARAM lp) -> BOOL {
         if (!IsWindowVisible(hw)) return TRUE;
@@ -2043,11 +2121,17 @@ void GetTaskbarZones(RECT& taskbarRc, int& trayLeft, int& estimatedCenterLeft, i
         return TRUE;
     }, reinterpret_cast<LPARAM>(&appCount));
 
-    const int approxIcons = std::clamp(appCount + 2, 4, 14);
-    const int clusterHalf = approxIcons * 14;
-    const int centerX = (taskbarRc.left + taskbarRc.right) / 2;
-    estimatedCenterLeft = centerX - clusterHalf;
-    estimatedCenterRight = centerX + clusterHalf;
+    const int approxIcons = std::clamp(appCount + 4, 5, 16);
+    if (IsTaskbarLeftAligned()) {
+        // Left-aligned taskbar: Start + Search + pinned/open buttons occupy the left side
+        estimatedCenterLeft = taskbarRc.left + static_cast<int>(44.0f * dpiScale);
+        estimatedCenterRight = taskbarRc.left + static_cast<int>((approxIcons + 3) * 44.0f * dpiScale);
+    } else {
+        const int clusterHalf = static_cast<int>(approxIcons * 22.0f * dpiScale);
+        const int centerX = (taskbarRc.left + taskbarRc.right) / 2;
+        estimatedCenterLeft = centerX - clusterHalf;
+        estimatedCenterRight = centerX + clusterHalf;
+    }
 }
 
 // Shared Minimal Glassy Chrome Helper (top sheen + dual-tone glass rim)
@@ -2262,7 +2346,7 @@ void UpdateWeatherCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
     const bool isThunder = ContainsNoCase(tel.weatherCond, L"thunder");
     const bool isRain = !isThunder && (ContainsNoCase(tel.weatherCond, L"rain") || ContainsNoCase(tel.weatherCond, L"drizzle") || ContainsNoCase(tel.weatherCond, L"shower"));
     const bool isCloud = ContainsNoCase(tel.weatherCond, L"cloud") || ContainsNoCase(tel.weatherCond, L"overcast") || ContainsNoCase(tel.weatherCond, L"fog") || ContainsNoCase(tel.weatherCond, L"haze");
-    const bool isNight = !g_weatherIsDay;
+    const bool isNight = !tel.weatherIsDay;
 
     HDC screenDC = GetDC(nullptr);
     HDC memDC = CreateCompatibleDC(screenDC);
@@ -3223,10 +3307,14 @@ void WorkerLoop() {
 
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = PillWndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = g_modInstance ? g_modInstance : GetModuleHandleW(nullptr);
     wc.lpszClassName = L"TaskbarSplitPillsWnd";
     wc.hCursor = LoadCursorW(nullptr, IDC_HAND);
-    RegisterClassExW(&wc);
+    if (!RegisterClassExW(&wc)) {
+        if (g_gdipToken) { Gdiplus::GdiplusShutdown(g_gdipToken); g_gdipToken = 0; }
+        CoUninitialize();
+        return;
+    }
 
     const DWORD exStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED;
     g_rightHwnd = CreateWindowExW(exStyle, wc.lpszClassName, L"SplitPillRight", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, wc.hInstance, nullptr);
@@ -3251,10 +3339,14 @@ void WorkerLoop() {
             needWeather = !g_tel.hasTemp;
         }
         const DWORD interval = needWeather ? 30 * 1000 : 10 * 60 * 1000;
-        if (s.showTemp && !g_weatherFetching && (lastWeather == 0 || nowTick - lastWeather > interval)) {
+        if (s.showTemp && !g_weatherFetching.load() && (lastWeather == 0 || nowTick - lastWeather > interval)) {
+            if (g_weatherThread && g_weatherThread->joinable()) {
+                g_weatherThread->join();
+                g_weatherThread.reset();
+            }
             lastWeather = nowTick;
-            g_weatherFetching = true;
-            std::thread(FetchWeatherThread, s.weatherCity, s.fahrenheit).detach();
+            g_weatherFetching.store(true);
+            g_weatherThread.emplace(FetchWeatherThread, s.weatherCity, s.fahrenheit);
         }
 
         // Sample network + privacy every ~1s, clipboard & toast every tick (~160ms)
@@ -3263,8 +3355,8 @@ void WorkerLoop() {
             SamplePrivacy();
             SampleActiveNetApps();
         }
-        SampleClipboard();
-        SampleToastNotification();
+        SampleClipboard(s.clipboardEnabled);
+        SampleToastNotification(s.notificationEnabled);
         SampleAudioPeak();
 
         RECT tbRc{};
@@ -3288,8 +3380,8 @@ void WorkerLoop() {
             continue;
         }
 
-        const int inset = (std::min)(s.verticalInset, 3);
-        const int pillH = std::max(30, static_cast<int>(tbRc.bottom - tbRc.top) - inset * 2);
+        const int inset = s.verticalInset;
+        const int pillH = std::max(24, static_cast<int>(tbRc.bottom - tbRc.top) - inset * 2);
         const int pillY = tbRc.top + inset;
 
         Telemetry tel;
@@ -3591,6 +3683,20 @@ void WorkerLoop() {
         PumpMessagesFor((animatingEvent || animatingCards || audioAnimating) ? 24 : 160);
     }
 
+    // Join background threads before GdiplusShutdown
+    {
+        HINTERNET hSess = g_weatherSession.exchange(nullptr);
+        if (hSess) WinHttpCloseHandle(hSess);
+    }
+    if (g_weatherThread && g_weatherThread->joinable()) {
+        g_weatherThread->join();
+        g_weatherThread.reset();
+    }
+    if (g_thumbThread && g_thumbThread->joinable()) {
+        g_thumbThread->join();
+        g_thumbThread.reset();
+    }
+
     for (auto& [p, hi] : g_appIconCache) {
         if (hi) DestroyIcon(hi);
     }
@@ -3616,18 +3722,206 @@ void WorkerLoop() {
 
 }  // namespace
 
-BOOL Wh_ModInit() {
+BOOL WhTool_ModInit() {
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&WhTool_ModInit), &g_modInstance);
     LoadSettings();
     g_running.store(true);
-    g_worker = std::thread(WorkerLoop);
+    g_worker.emplace(WorkerLoop);
     return TRUE;
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     g_running.store(false);
-    if (g_worker.joinable()) g_worker.join();
+    {
+        HINTERNET hSess = g_weatherSession.exchange(nullptr);
+        if (hSess) WinHttpCloseHandle(hSess);
+    }
+    if (g_worker && g_worker->joinable()) {
+        g_worker->join();
+        g_worker.reset();
+    }
+}
+
+void WhTool_ModSettingsChanged() {
+    LoadSettings();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    LoadSettings();
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
