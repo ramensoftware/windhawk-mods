@@ -15,7 +15,7 @@
 
 // Copyright (c) 2026 Arkadiusz (original Taskbar Split)
 // Modifications (c) 2026 Luiz Bizzio: fixed zones, cross-zone drag, multi-monitor support.
-// Original: https://github.com/Artllex/taskbar-split @ 6920019b64f6ce1c64ace3ee0b5d4c5897958413
+// Original: https://github.com/artllex/taskbar-split @ 6920019b64f6ce1c64ace3ee0b5d4c5897958413
 //
 // This program is free software: you can redistribute it and/or modify it
 // under the terms of the GNU General Public License version 3 as published
@@ -110,7 +110,7 @@ A named widget must be visible inside the taskbar's `RootGrid`, outside the app 
 
 ## Credits
 
-**Taskbar Zones** is maintained by **Luiz Bizzio**. It is a separate, modified version of [Taskbar Split by Arkadiusz (Artllex)](https://github.com/Artllex/taskbar-split), with saved app zones, cross-zone dragging, and multi-monitor support.
+**Taskbar Zones** is maintained by **Luiz Bizzio**. It is a separate, modified version of [Taskbar Split by Arkadiusz (artllex)](https://github.com/artllex/taskbar-split), with saved app zones, cross-zone dragging, and multi-monitor support.
 
 Licensed under **GPL-3.0**. Full source attribution and copyright notices are retained in the code.
 */
