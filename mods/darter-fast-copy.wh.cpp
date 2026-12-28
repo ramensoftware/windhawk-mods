@@ -317,6 +317,8 @@ Darter, the command-line and right-click tool:
 #include <shobjidl.h>
 #include <winioctl.h>
 
+#include <windhawk_utils.h>
+
 // These have constants that are defined where they are included.
 #include <initguid.h>
 #include <portabledeviceapi.h>
@@ -1531,6 +1533,47 @@ bool SameTime(const FILETIME& copy, const FILETIME& source) {
     return apart == 0;
 }
 
+// Reads a file from the disk itself, not from what Windows still has in memory, and compares
+// it with data that comes in pieces of any size.
+class DiskReader {
+   public:
+    uint64_t size = 0;
+    ~DiskReader() {
+        if (buf_) VirtualFree(buf_, 0, MEM_RELEASE);
+    }
+    DWORD Open(const std::wstring& path) {
+        file_.h = CreateFileW(Verbatim(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                              OPEN_EXISTING, FILE_FLAG_NO_BUFFERING | FILE_FLAG_SEQUENTIAL_SCAN,
+                              nullptr);
+        LARGE_INTEGER n;
+        if (!file_.Ok() || !GetFileSizeEx(file_.h, &n)) return GetLastError();
+        size = (uint64_t)n.QuadPart;
+        buf_ = (BYTE*)VirtualAlloc(nullptr, kBlock, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        return buf_ ? 0 : ERROR_NOT_ENOUGH_MEMORY;
+    }
+    // Compares the next `n` bytes. ERROR_CRC when they differ or the file ends before.
+    DWORD Same(const BYTE* p, size_t n) {
+        while (n) {
+            if (at_ == have_) {
+                if (have_ != kBlock) return ERROR_CRC;  // the last block was the end
+                if (!ReadFile(file_.h, buf_, kBlock, &have_, nullptr)) return GetLastError();
+                at_ = 0;
+                if (!have_) return ERROR_CRC;
+            }
+            const size_t k = std::min<size_t>(n, have_ - at_);
+            if (memcmp(p, buf_ + at_, k)) return ERROR_CRC;
+            at_ += (DWORD)k, p += k, n -= k;
+        }
+        return 0;
+    }
+
+   private:
+    static constexpr DWORD kBlock = 1 << 20;
+    Handle file_;
+    BYTE* buf_ = nullptr;
+    DWORD at_ = kBlock, have_ = kBlock;  // as if a full block had been used up
+};
+
 // Reads two files at the same time and compares them. ERROR_CRC when they differ. The
 // copy is read from the disk itself, not from what Windows still has in memory.
 DWORD Compare(Shared* sh, const Job& job, uint64_t* compared) {
@@ -2701,6 +2744,14 @@ std::unordered_map<IFileOperation*, OpState> g_ops;
 std::atomic<size_t> g_opCount{0};
 Settings g_settings;
 std::atomic<bool> g_unloading{false};
+
+// For hooks that are found after Wh_ModInit, on any thread. None is set any more once the
+// mod is being turned off.
+SRWLOCK g_hookLock = SRWLOCK_INIT;
+bool HookLate(void* target, void* hook, void** orig) {
+    SrwGuard g(&g_hookLock);
+    return !g_unloading && Wh_SetFunctionHook(target, hook, orig) && Wh_ApplyHookOperations();
+}
 // Calls of the hooks that have not returned, the ones left to Windows too: the mod is
 // not unloaded under them.
 std::atomic<int> g_inHook{0};
@@ -4717,9 +4768,10 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
 //
 // A phone's folders are not in the file system, and what is pasted there or comes from
 // there does not go through IFileOperation: the drop target of the folder that is pasted
-// into takes it. So these are looked at too: wpdshext's for a phone folder, shell32's for a
-// normal one. The copy itself goes over WPD, the interface Explorer uses, one file after
-// another as MTP wants it, but without what Explorer does around each file.
+// into takes it. So these are looked at too: wpdshext's for a phone folder, and that of
+// windows.storage for a normal one. The copy itself goes over WPD, the interface Explorer
+// uses, one file after another as MTP wants it, but without what Explorer does around each
+// file.
 //
 // Only a paste of a copy (not a cut), and only when none of the names is taken yet.
 // Everything else goes to Windows, before anything has been copied.
@@ -4884,15 +4936,20 @@ class Phone {
         if (SUCCEEDED(hr))
             hr = CoCreateInstance(CLSID_PortableDeviceKeyCollection, nullptr, CLSCTX_INPROC_SERVER,
                                   IID_PPV_ARGS(keys_.Out()));
+        if (SUCCEEDED(hr))
+            hr = CoCreateInstance(CLSID_PortableDeviceKeyCollection, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_PPV_ARGS(nameKeys_.Out()));
         if (FAILED(hr)) return hr;
         for (const PROPERTYKEY& k :
              {WPD_OBJECT_ID, WPD_OBJECT_NAME, WPD_OBJECT_ORIGINAL_FILE_NAME,
               WPD_OBJECT_CONTENT_TYPE, WPD_OBJECT_SIZE, WPD_OBJECT_DATE_MODIFIED})
             keys_->Add(k);
+        for (const PROPERTYKEY& k : {WPD_OBJECT_ID, WPD_OBJECT_NAME, WPD_OBJECT_ORIGINAL_FILE_NAME})
+            nameKeys_->Add(k);
         return S_OK;
     }
     ~Phone() {
-        content_.Reset(), props_.Reset(), res_.Reset(), keys_.Reset();
+        content_.Reset(), props_.Reset(), res_.Reset(), keys_.Reset(), nameKeys_.Reset();
         if (dev_) dev_->Close();
     }
 
@@ -4923,17 +4980,18 @@ class Phone {
         return ids->size() == n ? S_OK : HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
     }
 
-    HRESULT Get(const std::wstring& id, PhoneEntry* e) {
+    HRESULT Get(const std::wstring& id, PhoneEntry* e, bool namesOnly = false) {
         Com<IPortableDeviceValues> v;
-        const HRESULT hr = props_->GetValues(id.c_str(), keys_, v.Out());
+        const HRESULT hr = props_->GetValues(id.c_str(), namesOnly ? nameKeys_ : keys_, v.Out());
         if (FAILED(hr)) return hr;
         e->id = id;
         Fill(v, e);
         return e->name.empty() ? E_FAIL : S_OK;
     }
 
+    // `namesOnly`: the phone has less to tell, for a folder with thousands of files.
     HRESULT List(const std::wstring& folder, std::vector<PhoneEntry>* out,
-                 const std::atomic<bool>& stop) {
+                 const std::atomic<bool>& stop, bool namesOnly = false) {
         std::vector<std::wstring> ids;
         {
             Com<IEnumPortableDeviceObjectIDs> e;
@@ -4953,13 +5011,13 @@ class Phone {
             }
         }
         std::map<std::wstring, PhoneEntry> known;
-        if (ids.size() > 4) Bulk(ids, &known, stop);
+        if (ids.size() > 4) Bulk(ids, &known, stop, namesOnly);
         for (const std::wstring& id : ids) {
             if (stop) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
             auto it = known.find(id);
             PhoneEntry one;
             if (it != known.end()) one = it->second;
-            else if (const HRESULT hr = Get(id, &one); FAILED(hr)) return hr;
+            else if (const HRESULT hr = Get(id, &one, namesOnly); FAILED(hr)) return hr;
             out->push_back(std::move(one));
         }
         return S_OK;
@@ -5117,7 +5175,7 @@ class Phone {
     }
     // Many at once, where the driver can. What is missing is asked for one by one.
     void Bulk(const std::vector<std::wstring>& ids, std::map<std::wstring, PhoneEntry>* out,
-              const std::atomic<bool>& stop) {
+              const std::atomic<bool>& stop, bool namesOnly) {
         Com<IPortableDevicePropertiesBulk> bulk;
         Com<IPortableDevicePropVariantCollection> list;
         if (FAILED(props_->QueryInterface(IID_PPV_ARGS(bulk.Out()))) ||
@@ -5127,7 +5185,8 @@ class Phone {
         answer.p = new BulkAnswer;
         GUID context = {};
         if (!answer->done ||
-            FAILED(bulk->QueueGetValuesByObjectList(list, keys_, answer, &context)))
+            FAILED(bulk->QueueGetValuesByObjectList(list, namesOnly ? nameKeys_ : keys_, answer,
+                                                    &context)))
             return;
         if (FAILED(bulk->Start(context))) return;
         // The answer can come as a call to this thread, so calls are let through meanwhile.
@@ -5156,7 +5215,7 @@ class Phone {
     Com<IPortableDeviceContent> content_;
     Com<IPortableDeviceProperties> props_;
     Com<IPortableDeviceResources> res_;
-    Com<IPortableDeviceKeyCollection> keys_;
+    Com<IPortableDeviceKeyCollection> keys_, nameKeys_;
 };
 
 // One paste. Made by the hook, then its own thread's.
@@ -5205,7 +5264,8 @@ struct PhonePaste {
             if (FAILED(phone.Find({puid}, &ids))) return L"phone folder not found";
             folderId = ids[0];
             std::vector<PhoneEntry> there;
-            if (FAILED(phone.List(folderId, &there, sh->stop))) return L"phone folder not readable";
+            if (FAILED(phone.List(folderId, &there, sh->stop, true)))
+                return L"phone folder not readable";
             for (size_t i = 0; i < sources.size(); i++) {
                 const std::wstring name = FileNameOf(sources[i]);
                 for (const PhoneEntry& e : there)
@@ -5361,23 +5421,17 @@ struct PhonePaste {
     }
     // Reads the file of the phone once more and compares it with the one here.
     HRESULT Verify(const std::wstring& id, const std::wstring& path) {
-        Handle f(CreateFileW(Verbatim(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                             OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
-        LARGE_INTEGER size;
-        if (!f.Ok() || !GetFileSizeEx(f.h, &size)) return HRESULT_FROM_WIN32(GetLastError());
-        if (!size.QuadPart) return S_OK;
-        std::vector<BYTE> buf;
+        DiskReader copy;
+        if (const DWORD err = copy.Open(path)) return HRESULT_FROM_WIN32(err);
+        if (!copy.size) return S_OK;
         uint64_t seen = 0;
         HRESULT hr = phone.Read(sh.get(), id, [&](const BYTE* p, DWORD n) -> DWORD {
-            buf.resize(n);
-            DWORD got = 0;
-            if (!ReadFile(f.h, buf.data(), n, &got, nullptr)) return GetLastError();
-            if (got != n || memcmp(p, buf.data(), n)) return ERROR_CRC;
+            if (const DWORD err = copy.Same(p, n)) return err;
             seen += n;
             sh->bytesVerified += n;
             return 0;
         });
-        if (SUCCEEDED(hr) && seen != (uint64_t)size.QuadPart) hr = HRESULT_FROM_WIN32(ERROR_CRC);
+        if (SUCCEEDED(hr) && seen != copy.size) hr = HRESULT_FROM_WIN32(ERROR_CRC);
         if (FAILED(hr)) sh->bytesVerified -= seen;
         return hr;
     }
@@ -5530,6 +5584,28 @@ DWORD WINAPI PhoneThread(void* p) {
     return 0;
 }
 
+// Phone folders whose names took too long to read: Explorer does not wait for them again on
+// each paste. Not for good, as the phone may just have been busy.
+class SlowFolders {
+   public:
+    void Add(const std::wstring& folder) {
+        SrwGuard g(&lock_);
+        until_[folder] = GetTickCount64() + 10 * 60000;
+    }
+    bool Has(const std::wstring& folder) {
+        SrwGuard g(&lock_);
+        auto it = until_.find(folder);
+        if (it == until_.end()) return false;
+        if (GetTickCount64() < it->second) return true;
+        until_.erase(it);
+        return false;
+    }
+
+   private:
+    SRWLOCK lock_ = SRWLOCK_INIT;
+    std::map<std::wstring, ULONGLONG> until_;
+};
+
 // True when the mod does this paste.
 bool TakePaste(PCIDLIST_ABSOLUTE folder, IDataObject* data, bool toPhone) {
     auto paste = std::make_shared<PhonePaste>();
@@ -5578,16 +5654,23 @@ bool TakePaste(PCIDLIST_ABSOLUTE folder, IDataObject* data, bool toPhone) {
         }
     }
     if (toPhone) paste->from = ParentOf(paste->sources.front());
+    static SlowFolders slow;
+    if (slow.Has(paste->device + paste->puid)) {
+        Wh_Log(L"Left to Windows: the phone took too long a moment ago");
+        return false;
+    }
 
     auto arg = std::make_unique<std::shared_ptr<PhonePaste>>(paste);
     HANDLE t = CreateThread(nullptr, 0, PhoneThread, arg.get(), 0, nullptr);
     if (!t) return false;
     arg.release();
     KeepThread(t);
+    // Without messages: what they start could need the drop to be over.
     WaitForSingleObject(paste->decided, kPhoneDecideMs);
     int open = PhonePaste::kOpen;
     if (paste->state.compare_exchange_strong(open, PhonePaste::kLeft)) {
         paste->sh->stop = true;
+        slow.Add(paste->device + paste->puid);
         Wh_Log(L"Left to Windows: the phone takes too long to answer");
         return false;
     }
@@ -5598,7 +5681,8 @@ bool TakePaste(PCIDLIST_ABSOLUTE folder, IDataObject* data, bool toPhone) {
 
 using CreateViewObject_t = HRESULT(STDMETHODCALLTYPE*)(IShellFolder*, HWND, REFIID, void**);
 using Drop_t = HRESULT(STDMETHODCALLTYPE*)(IDropTarget*, IDataObject*, DWORD, POINTL, DWORD*);
-CreateViewObject_t g_CreateView[2];  // 0: shell32's, 1: wpdshext's
+// 0: of a normal folder (windows.storage), 1: of one on a phone (wpdshext).
+CreateViewObject_t g_CreateView[2];
 Drop_t g_Drop[2];
 std::atomic<bool> g_dropHooked[2];
 
@@ -5671,9 +5755,8 @@ HRESULT STDMETHODCALLTYPE CreateView_Hook(IShellFolder* f, HWND w, REFIID riid, 
     auto* target = static_cast<IDropTarget*>(*out);
     if (!g_unloading && !g_dropHooked[kPhone].exchange(true)) {
         // Known only now for a phone.
-        if (!Wh_SetFunctionHook((*reinterpret_cast<void***>(target))[6], (void*)Drop_Hook<kPhone>,
-                                (void**)&g_Drop[kPhone]) ||
-            !Wh_ApplyHookOperations())
+        if (!HookLate((*reinterpret_cast<void***>(target))[6], (void*)Drop_Hook<kPhone>,
+                      (void**)&g_Drop[kPhone]))
             Wh_Log(L"Pasting is not seen (%d)", kPhone);
     }
     Com<IPersistFolder2> folder;
@@ -5710,10 +5793,10 @@ HRESULT STDMETHODCALLTYPE Bind_Hook(IShellFolder* f, PCUIDLIST_RELATIVE id, IBin
     if (!its || its != g_phoneModule || g_nextHooked[kLevel].exchange(true)) return hr;
     bool ok;
     if constexpr (kLevel == 0)
-        ok = Wh_SetFunctionHook(table[5], (void*)Bind_Hook<1>, (void**)&g_Bind[1]);
+        ok = HookLate(table[5], (void*)Bind_Hook<1>, (void**)&g_Bind[1]);
     else
-        ok = Wh_SetFunctionHook(table[8], (void*)CreateView_Hook<1>, (void**)&g_CreateView[1]);
-    if (!ok || !Wh_ApplyHookOperations()) Wh_Log(L"Folders for phones not hooked (%d)", kLevel);
+        ok = HookLate(table[8], (void*)CreateView_Hook<1>, (void**)&g_CreateView[1]);
+    if (!ok) Wh_Log(L"Folders for phones not hooked (%d)", kLevel);
     return hr;
 }
 
@@ -5742,7 +5825,7 @@ DWORD WINAPI FindFolders(void* param) {
 }
 
 // Once, when the setting is on: no process gets the phone module for nothing.
-bool HookPhones() {
+bool HookPhones(bool late) {
     static std::atomic<bool> done{false};
     if (done.exchange(true)) return false;
     void* fn[2] = {};
@@ -5754,8 +5837,12 @@ bool HookPhones() {
         Wh_Log(L"Folders for phones not found");
         return false;
     }
-    return Wh_SetFunctionHook(fn[0], (void*)CreateView_Hook<0>, (void**)&g_CreateView[0]) &&
-           Wh_SetFunctionHook(fn[1], (void*)Bind_Hook<0>, (void**)&g_Bind[0]);
+    // In Wh_ModInit, Windhawk puts them in place itself.
+    auto hook = [&](void* target, void* mine, void** orig) {
+        return late ? HookLate(target, mine, orig) : !!Wh_SetFunctionHook(target, mine, orig);
+    };
+    return hook(fn[0], (void*)CreateView_Hook<0>, (void**)&g_CreateView[0]) &&
+           hook(fn[1], (void*)Bind_Hook<0>, (void**)&g_Bind[0]);
 }
 
 // Explorer keeps the folders of a phone that is connected already, and does not ask for
@@ -5828,9 +5915,8 @@ DWORD WINAPI ResolveThread(void* param) {
 void LoadSettings() {
     Settings s;
     s.workers = std::clamp(Wh_GetIntSetting(L"workers"), 0, kMaxWorkers);
-    PCWSTR engine = Wh_GetStringSetting(L"largeEngine");
-    s.darterLarge = wcscmp(engine, L"windows") != 0;
-    Wh_FreeStringSetting(engine);
+    s.darterLarge =
+        wcscmp(WindhawkUtils::StringSetting::make(L"largeEngine"), L"windows") != 0;
     s.network = Wh_GetIntSetting(L"networkDrives") != 0;
     s.undo = Wh_GetIntSetting(L"undo") != 0;
     s.moves = Wh_GetIntSetting(L"moves") != 0;
@@ -5904,7 +5990,7 @@ BOOL Wh_ModInit() {
             return FALSE;
         }
     }
-    if (g_settings.phones) HookPhones();
+    if (g_settings.phones) HookPhones(false);
     g_moved.Open();  // last: nothing closes these when loading fails
     g_places.Open();
     Wh_Log(L"Darter Fast Copy ready");
@@ -5913,7 +5999,7 @@ BOOL Wh_ModInit() {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    if (g_settings.phones && HookPhones() && Wh_ApplyHookOperations()) FindOpenPhones();
+    if (g_settings.phones && HookPhones(true)) FindOpenPhones();
 }
 
 void Wh_ModAfterInit() {
@@ -5921,6 +6007,7 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModBeforeUninit() {
+    SrwGuard g(&g_hookLock);
     g_unloading = true;  // new operations go to Windows
 }
 
