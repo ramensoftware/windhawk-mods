@@ -362,6 +362,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/daa72c41a37abef749653ad49ca74da49751b96a/mods/app-groups.wh.cpp"
       }
     },
+    "ardia-glass": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798495668465,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798495668465,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "s-rosen",
+        "compilerOptions": "-ld3d11 -ldxguid -ldwmapi -lcomctl32 -lole32 -loleaut32 -lruntimeobject",
+        "description": "Frosted, clear or liquid glass for the Ardia browser's sidebar and window border, with a smooth (band-free) gradient. Web pages stay opaque.",
+        "github": "https://github.com/s-rosen",
+        "include": [
+          "Ardia.exe"
+        ],
+        "name": "Ardia Glass",
+        "version": "0.5"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9430",
+      "source": {
+        "sha256": "ea4da2f149a264b1e9cb459755a3dc3bfb9acaff648c2cb1210d5ffe0e979dea",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/82afec4c5509eccd7afb0d25cbccab58abdbff75/mods/ardia-glass.wh.cpp"
+      }
+    },
     "attack-shark-x11-battery": {
       "details": {
         "defaultSorting": 0,
@@ -403,13 +434,13 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798024141869,
+        "updated": 1798495668465,
         "users": 1
       },
       "metadata": {
         "author": "amix4all",
-        "compilerOptions": "-lgdi32 -lshell32",
-        "description": "Añade rastros personalizables, efectos de clic y un puntero de neón animado original.",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lgdi32 -lshell32 -lole32 -loleaut32 -ldwmapi -liphlpapi",
+        "description": "Rastros personalizables, efectos de clic y un puntero de neón animado original, más extras opcionales (desactivados por defecto): reacción a la música, tipo de archivo, insignias de información, temas estacionales.",
         "github": "https://github.com/amix4all",
         "homepage": "https://www.instagram.com/bitsyflicks/",
         "include": [
@@ -418,16 +449,16 @@
         ],
         "license": "MIT",
         "name": "Aura Cursor - Rastros y efectos de clic",
-        "version": "2.15"
+        "version": "2.16"
       },
       "metadataEnglish": {
-        "description": "Adds customizable cursor trails, click effects, and an original animated neon pointer.",
+        "description": "Customizable cursor trails, click effects and an original animated neon pointer, plus optional extras (all off by default): music reaction, file type label, info badges, seasonal themes.",
         "name": "Aura Cursor - Trails & Click FX"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8130",
       "source": {
-        "sha256": "d0ce81c74802985b69b5b949eb2f4d0103f3660ccb00a114dad022b565de110c",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/21facad037748b4a1d7aa8892a6619d07ad5edbc/mods/aura-cursor-fluid-trail.wh.cpp"
+        "sha256": "8d48f67281a869a5409ae26be7f4911cde4ce6217c74587e9d6d58a906c44665",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c0e5c5bfee4db5d83a08312f67ef3d2727abb3c5/mods/aura-cursor-fluid-trail.wh.cpp"
       }
     },
     "batteryhub-custom-taskbar-integration": {
@@ -2246,6 +2277,41 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4421fcb1caa8c4fd94504a5af047354b7b97fb3e/mods/game-notices-cn.wh.cpp"
       }
     },
+    "gnome-like-windows": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798495668465,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798495668465,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "wdhairyaa",
+        "compilerOptions": "-ld2d1 -ldwmapi -lgdi32 -lgdiplus -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -lshlwapi -luser32 -lwinmm",
+        "description": "Brings a GNOME-style desktop to Windows 11 with a black top bar (activities indicator, centered clock, tray), intellihide Dash-to-Dock, bottom Start menu, and Activities overview",
+        "github": "https://github.com/wdhairyaa",
+        "include": [
+          "explorer.exe",
+          "StartMenuExperienceHost.exe",
+          "ShellExperienceHost.exe",
+          "ShellHost.exe"
+        ],
+        "license": "MIT",
+        "name": "GNOME-like Windows",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9321",
+      "source": {
+        "sha256": "14b9f4a0fd6eb92b5f9d9cee58f41c1d4fc4c30bad478bebcc6b8ada7e28cde5",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f5864e2db01a648e83724861cd008aaff1d9b3ca/mods/gnome-like-windows.wh.cpp"
+      }
+    },
     "halo-island": {
       "details": {
         "defaultSorting": 0,
@@ -2472,6 +2538,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9b096f31c19a508f89e151a9868cea02d12613d6/mods/intel-dsa-skip-reboot-check.wh.cpp"
       }
     },
+    "island-cinema-studio": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798495668465,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798495668465,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "dek1ch",
+        "compilerOptions": "-lole32 -loleaut32 -loleacc -lruntimeobject -lwindowsapp -luuid -luser32 -lgdi32 -lmsimg32 -lshlwapi -lwindowscodecs -ldwmapi -ld3d11 -ld2d1 -ldcomp -lcomctl32 -lshell32 -ladvapi32 -lwinhttp",
+        "description": "Control music and video from the Windows 11 taskbar. Pin an app, adjust its volume or switch Windows audio outputs.",
+        "github": "https://github.com/dek1ch",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Cinema — Taskbar Media Player",
+        "version": "1.0.4"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9296",
+      "source": {
+        "sha256": "ff723c9376bb67a11d5ed8037d8830004de8c03884c0b1e871732844157d7a1e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f0a8500c14e2bc039e90e7a6ceaa1fda50e7bbbf/mods/island-cinema-studio.wh.cpp"
+      }
+    },
     "kde-style-hot-corners": {
       "details": {
         "defaultSorting": 27,
@@ -2695,7 +2793,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1798128449300,
+        "updated": 1798495668465,
         "users": 0
       },
       "metadata": {
@@ -2708,12 +2806,12 @@
           "windhawk.exe"
         ],
         "name": "Lumen Dock",
-        "version": "0.1.0"
+        "version": "0.2.0"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9016",
       "source": {
-        "sha256": "876a8cdaaf5512ddaae5d38629dcfe4c094611e0f1732ad7c6a5f4469aeb3c73",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8993e5bab39e0ef91bceb40ec9af256bf3de43da/mods/lumen-dock.wh.cpp"
+        "sha256": "8b7d4619cfedbcb9ce2f62863e3b7ac7621ced5b1c53b96fa526267bbd6b4083",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9246eadf61f947f163abd1e89298b83b2e0eacb1/mods/lumen-dock.wh.cpp"
       }
     },
     "mac-volume-brightness-pill": {
@@ -3555,6 +3653,34 @@
       "source": {
         "sha256": "bb4937c24f22d95787c12a5ed4340ad34effea458c83dcdf412d3c6461d4a2a8",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b34f2a042734c9d2c597728df13326344e342f41/mods/prism-dock.wh.cpp"
+      }
+    },
+    "progman-hall-of-mirrors-effect": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798495668465,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798495668465,
+        "users": 0
+      },
+      "metadata": {
+        "author": "gloomy",
+        "compilerOptions": "-luser32",
+        "description": "Changes the transparency of the Program Manager (progman for short) which in return, makes a hall of mirrors effect.",
+        "github": "https://github.com/0gloomy",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Progman hall of mirrors effect",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9412",
+      "source": {
+        "sha256": "fd38be53dcfa3964a898d438eb8cf2ffe9632ca3bd4e96ef37ea4cd6680458bb",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e8bee87999107e16c2fdef6396de2c2365c075ac/mods/progman-hall-of-mirrors-effect.wh.cpp"
       }
     },
     "psychons-hyprland-windows": {
@@ -5150,7 +5276,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798394866923,
+        "updated": 1798495668465,
         "users": 2
       },
       "metadata": {
@@ -5167,12 +5293,12 @@
         ],
         "license": "MIT",
         "name": "Window Afterimage Trail",
-        "version": "0.1.1"
+        "version": "0.1.3"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9273",
       "source": {
-        "sha256": "912e1521bb53daf012ebd2798afb9b852fde0de467de2f6149a439e507cedc68",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3fe70c4218324521059a5743e0f1ccadbc3adef7/mods/window-afterimage-trail.wh.cpp"
+        "sha256": "b92216d9455a49756b32bbde708ce1eefae0c8a3b379f4b184a26334442c800e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/039f9a328321a022de5423cab49ef71b41f9cd62/mods/window-afterimage-trail.wh.cpp"
       }
     },
     "window-echo": {

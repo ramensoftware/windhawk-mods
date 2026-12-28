@@ -1,3 +1,10 @@
+## 1.4.0 ([Dec 28, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6074f0d378a83620f098a40b1a9e379e4ecda568/mods/taskbar-mini-folders.wh.cpp))
+
+* Added drag and drop: hold an item over a mini folder until its panel opens, then drop it inside. Hold it over a folder or the back button in the panel to go there. As in Explorer, items from the same drive are moved and items from another drive are copied. Ctrl copies, Alt creates a shortcut.
+* Added **Type** and **Name** sort buttons to the panel. **Type** is the new default: folders first, then files, then shortcuts and programs. The choice is remembered and also decides which four icons the tile shows.
+* Added support for the **Automatic Folder Icons** mod: a `folder.ico` or `favicon.ico` inside a folder is shown on the tile, in the 2x2 preview and in the panel.
+* Fixed the mini folders missing on some monitors after the mod was enabled.
+
 ## 1.2.1 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7dd1c2cfc371dd921740ebe56d573a6dc38d57b3/mods/taskbar-mini-folders.wh.cpp))
 
 * "After a chosen number of taskbar icons" with 0 icons now works the same as "Next to the Start button" (it's the same place). Before, the mod gave the first taskbar icon a leading margin, which could make the taskbar lay out forever and crash explorer.exe. If the gap keeps moving between icons, the mod now stops moving it for a while and keeps the mini folders next to the icon that has the gap.

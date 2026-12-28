@@ -926,13 +926,13 @@
         "ratingUsers": 58,
         "reviews": 3,
         "trendingSorting": 43.94033784749255,
-        "updated": 1797710498000,
+        "updated": 1798495350000,
         "users": 797
       },
       "metadata": {
         "author": "Deepma1ya",
-        "compilerOptions": "-ldwmapi -lgdi32 -luser32 -lshell32",
-        "description": "Replaces the static mouse cursor with a physically simulated, animated cursor that swings, wobbles, squashes, bounces, shakes-to-find and cross-fades around its hotspot.",
+        "compilerOptions": "-ldwmapi -lgdi32 -luser32 -lshell32 -lshcore -lwtsapi32",
+        "description": "Replaces the static mouse cursor with a lively, physically simulated animated cursor that swings, wobbles, squashes, and bounces around its locked hotspot while moving, and plays idle antics when left alone (toggleable)",
         "github": "https://github.com/Deepma1ya",
         "include": [
           "windhawk.exe",
@@ -940,7 +940,7 @@
         ],
         "license": "MIT",
         "name": "Animated Dynamic Cursor",
-        "version": "1.9.1"
+        "version": "2.1.0"
       }
     },
     "antigravity-portable": {
@@ -11437,7 +11437,7 @@
         "ratingUsers": 102,
         "reviews": 0,
         "trendingSorting": -0.1628080505940337,
-        "updated": 1774088836000,
+        "updated": 1798495363000,
         "users": 7954
       },
       "metadata": {
@@ -11453,7 +11453,7 @@
           "explorer.exe"
         ],
         "name": "Hide Start Button",
-        "version": "1.0"
+        "version": "1.0.1"
       }
     },
     "hide-taskbar-only-on-desktop": {
@@ -16526,7 +16526,7 @@
         "ratingUsers": 7,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1798023871000,
+        "updated": 1798495369000,
         "users": 46
       },
       "metadata": {
@@ -16534,7 +16534,7 @@
           "x86-64"
         ],
         "author": "TomberWolf",
-        "compilerOptions": "-luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid",
+        "compilerOptions": "-luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -lgdiplus",
         "description": "Individual look for every app: corner radius, light or dark theme, title bar with its own color, and a matching taskbar while the app is focused",
         "github": "https://github.com/TomberWolf",
         "include": [
@@ -16542,7 +16542,7 @@
         ],
         "license": "MIT",
         "name": "Per-App Themes",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "per-app-titlebar-buttons": {
@@ -22928,7 +22928,7 @@
         "ratingUsers": 17,
         "reviews": 1,
         "trendingSorting": 1.0610153644214508,
-        "updated": 1796911490000,
+        "updated": 1798495357000,
         "users": 143
       },
       "metadata": {
@@ -22943,7 +22943,7 @@
           "explorer.exe"
         ],
         "name": "Taskbar Mini Folders",
-        "version": "1.2.1"
+        "version": "1.4.0"
       }
     },
     "taskbar-multi-tray": {
