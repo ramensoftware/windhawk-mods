@@ -29,7 +29,6 @@ Brings GNOME Shell's clean layout and Activities overview to Windows 11 (26H2 / 
 ## Features
 
 - **Top bar:** Black small top bar with an Activities virtual desktop indicator, active window label, single-line GNOME clock (`Centered` or `Left`), and native system tray.
-- **Notification Center:** Optional toggle (on by default) to open `Win+N` top-center right below the top bar.
 - **Dash-to-Dock:** Floating intellihide dock with pinned and running apps, running indicator dots, GTK-style context menu (`New window`, `Pin`/`Unpin`, `Close`, `End task`), and configurable Show Apps button (`Right`, `Left`, or `Off`).
 - **Bottom Start menu:** Clicking Show Apps or pressing `Win` opens the native Windows 11 Start menu centered above the dock.
 - **Activities overview (optional):** Click the Activities pill or press `Win+Tab` for live window previews, peeking desktops, workspace strip, drag-and-drop between desktops, arrow-key navigation, and `Enter`/`Esc` to dismiss. Turn off to keep native Task View.
@@ -38,10 +37,11 @@ Brings GNOME Shell's clean layout and Activities overview to Windows 11 (26H2 / 
 ## Notes
 
 - **Taskbar Clock Customization:** Disable **Enable GNOME clock format** to use *Taskbar Clock Customization* alongside the top bar.
-- **Recommended companion:** Best paired with *GNOME-like dynamic virtual desktops* (`gnome-dynamic-desktops`) to match GNOME's dynamic workspace workflow alongside the top bar indicator and Activities overview.
+- **Recommended companions:**
+  - *GNOME-like dynamic virtual desktops* (`gnome-dynamic-desktops`) for GNOME's dynamic workspace workflow alongside the top bar indicator and Activities overview.
+  - *Notification Center Follows Taskbar* (set **Repair right-edge position** to Off) + *Shell Flyout Positions* (set **Notification center horizontal alignment** to Center) to open `Win+N` top-center right below the top bar.
 - **Primary monitor:** The custom top bar, dock, and overview target the primary monitor. Secondary taskbars move to the top via the native layout setting.
 - **Compatibility:** Does not use XAML Diagnostics, so it stays compatible with *Taskbar Styler* and similar mods.
-- **Notification Center conflicts:** Disable **Center Notification Center at top** if you use *Notification Center Follows Taskbar* or *Shell Flyout Positions*, as they hook the same flyout positioning APIs in `explorer.exe`.
 - **System changes:** Overrides `TaskbarLocation` in memory (via a `RegGetValueW` hook in `explorer.exe`, `ShellExperienceHost.exe`, and `ShellHost.exe`) and `TaskbarSize` in memory (in `explorer.exe` only) without writing to the registry. `Pin`/`Unpin` in the dock syncs directly with the Windows taskbar via `IPinnedList3::Modify`.
 - **Elevated windows:** Windows UIPI blocks `Win+Tab` interception while an elevated window (e.g. Task Manager, Windhawk editor) is focused; click the Activities pill instead.
 */
@@ -65,9 +65,6 @@ Brings GNOME Shell's clean layout and Activities overview to Windows 11 (26H2 / 
   - enableGnomeClockFormat: true
     $name: Enable GNOME clock format
     $description: Displays date and time on one line in GNOME format (e.g. "Dec 26 02:00 PM"). Disable if using Taskbar Clock Customization.
-  - centerNotificationCenter: true
-    $name: Center Notification Center at top
-    $description: Opens the Notification Center (Win+N) top-center below the top bar. Disable if using Notification Center Follows Taskbar or Shell Flyout Positions to avoid conflicts.
   $name: Top bar
 - dock:
   - startButtonPosition: right
@@ -193,7 +190,6 @@ struct ModSettings {
     bool enableActivitiesOverview = true;
     bool showActiveWindowLabel = true;
     bool enableGnomeClockFormat = true;
-    bool centerNotificationCenter = true;
     bool enableBlurMyShell = false;
     bool blurTopBar = true;
     bool blurDock = true;
@@ -208,7 +204,6 @@ std::atomic<bool> g_overviewEnabledAtomic{true};
 std::atomic<bool> g_blurTopBarAtomic{false};
 std::atomic<bool> g_blurDockAtomic{false};
 std::atomic<bool> g_blurOverviewAtomic{false};
-std::atomic<bool> g_centerNotifAtomic{true};
 std::atomic<bool> g_overviewOpen{false};
 std::atomic<float> g_overviewBlurFade{0.0f};  // 0.0 = desktop, 1.0 = fully in overview
 
@@ -276,9 +271,6 @@ void LoadSettings() {
     g_overviewEnabledAtomic.store(g_settings.enableActivitiesOverview, std::memory_order_relaxed);
     g_settings.showActiveWindowLabel = Wh_GetIntSetting(L"topBar.showActiveWindowLabel") != 0;
     g_settings.enableGnomeClockFormat = Wh_GetIntSetting(L"topBar.enableGnomeClockFormat") != 0;
-    g_settings.centerNotificationCenter =
-        Wh_GetIntSetting(L"topBar.centerNotificationCenter") != 0;
-    g_centerNotifAtomic.store(g_settings.centerNotificationCenter, std::memory_order_relaxed);
     g_settings.enableBlurMyShell = Wh_GetIntSetting(L"blurMyShell.enable") != 0;
     g_settings.blurTopBar = Wh_GetIntSetting(L"blurMyShell.blurTopBar") != 0;
     g_settings.blurDock = Wh_GetIntSetting(L"blurMyShell.blurDock") != 0;
@@ -3529,28 +3521,30 @@ std::wstring GetTranscodedWallpaperPath() {
 }
 
 std::optional<WallpaperSource> ResolveWallpaperSource() {
-    // Prefer Windows' cached TranscodedWallpaper first: it stays valid even if the user
-    // moves/renames/deletes the original image, and already matches desktop orientation.
-    std::wstring transcoded = GetTranscodedWallpaperPath();
-    if (!transcoded.empty()) {
-        WIN32_FILE_ATTRIBUTE_DATA fad{};
-        if (GetFileAttributesExW(transcoded.c_str(), GetFileExInfoStandard, &fad) &&
-            !(fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-            (fad.nFileSizeHigh > 0 || fad.nFileSizeLow > 0)) {
-            return WallpaperSource{transcoded, BuildWallpaperCacheKey(transcoded, fad)};
-        }
-    }
-
+    // Check SPI_GETDESKWALLPAPER first so an empty path (solid-color background) never shows
+    // a stale TranscodedWallpaper, and valid source files always win. Fall back to Windows'
+    // cached TranscodedWallpaper only when SPI_GETDESKWALLPAPER is non-empty but missing
+    // (e.g. the user moved, renamed, or deleted the original image after setting it).
     WCHAR spiPath[MAX_PATH]{};
     SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(spiPath), spiPath, 0);
-    if (spiPath[0] != L'\0') {
-        WIN32_FILE_ATTRIBUTE_DATA fad{};
-        if (GetFileAttributesExW(spiPath, GetFileExInfoStandard, &fad) &&
-            !(fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-            (fad.nFileSizeHigh > 0 || fad.nFileSizeLow > 0)) {
-            std::wstring p(spiPath);
-            return WallpaperSource{p, BuildWallpaperCacheKey(p, fad)};
-        }
+    if (spiPath[0] == L'\0') {
+        return std::nullopt;
+    }
+
+    WIN32_FILE_ATTRIBUTE_DATA fad{};
+    if (GetFileAttributesExW(spiPath, GetFileExInfoStandard, &fad) &&
+        !(fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+        (fad.nFileSizeHigh > 0 || fad.nFileSizeLow > 0)) {
+        std::wstring p(spiPath);
+        return WallpaperSource{p, BuildWallpaperCacheKey(p, fad)};
+    }
+
+    std::wstring transcoded = GetTranscodedWallpaperPath();
+    if (!transcoded.empty() &&
+        GetFileAttributesExW(transcoded.c_str(), GetFileExInfoStandard, &fad) &&
+        !(fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+        (fad.nFileSizeHigh > 0 || fad.nFileSizeLow > 0)) {
+        return WallpaperSource{transcoded, BuildWallpaperCacheKey(transcoded, fad)};
     }
     return std::nullopt;
 }
@@ -3600,11 +3594,10 @@ std::unique_ptr<Gdiplus::Bitmap> LoadOrientedWallpaperBitmap(const std::wstring&
     if (auto bmp = tryLoad(primaryPath)) {
         return bmp;
     }
-    // If primary (e.g. TranscodedWallpaper) was mid-write, fall back to SPI_GETDESKWALLPAPER.
-    WCHAR spiPath[MAX_PATH]{};
-    SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(spiPath), spiPath, 0);
-    if (spiPath[0] != L'\0' && _wcsicmp(spiPath, primaryPath.c_str()) != 0) {
-        return tryLoad(std::wstring(spiPath));
+    // If primary (e.g. an unsupported format or mid-write file) fails, try TranscodedWallpaper.
+    std::wstring transcoded = GetTranscodedWallpaperPath();
+    if (!transcoded.empty() && _wcsicmp(transcoded.c_str(), primaryPath.c_str()) != 0) {
+        return tryLoad(transcoded);
     }
     return nullptr;
 }
@@ -7754,305 +7747,6 @@ void Stop() {
 }  // namespace BottomDock
 
 // ============================================================================
-// Notification Center Top-Center Alignment (independent shell explorer.exe impl)
-// ============================================================================
-// Controlled by `topBar.centerNotificationCenter`. Anchors the Win+N flyout
-// horizontally centered and 12 DIPs below the top work-area edge. Uses
-// SWP_ASYNCWINDOWPOS when restoring so unload never blocks on a suspended host.
-
-namespace NotificationCenterPositioner {
-
-struct ScopedKernelHandle {
-    HANDLE handle = nullptr;
-    explicit ScopedKernelHandle(HANDLE h) : handle(h) {}
-    ~ScopedKernelHandle() {
-        if (handle) {
-            CloseHandle(handle);
-        }
-    }
-    ScopedKernelHandle(const ScopedKernelHandle&) = delete;
-    ScopedKernelHandle& operator=(const ScopedKernelHandle&) = delete;
-    explicit operator bool() const { return handle != nullptr; }
-};
-
-struct FlyoutAnchor {
-    HWND hwnd = nullptr;
-    DWORD pid = 0;
-    POINT nativeOrigin{};
-    bool active = false;
-};
-
-using DwmAttrFn = decltype(&DwmSetWindowAttribute);
-using WinPosFn = decltype(&SetWindowPos);
-using WinRgnFn = decltype(&SetWindowRgn);
-
-DwmAttrFn g_origDwmSetAttr = nullptr;
-WinPosFn g_origSetWinPos = nullptr;
-WinRgnFn g_origSetWinRgn = nullptr;
-
-std::mutex g_anchorLock;
-FlyoutAnchor g_anchor;
-std::atomic<HWND> g_awaitingLayout{nullptr};
-std::atomic<HWND> g_activeFlyout{nullptr};
-thread_local bool t_reentrant = false;
-
-bool Enabled() {
-    return !g_unloading && TopBar::g_isShellProcess.load(std::memory_order_relaxed) &&
-           g_centerNotifAtomic.load(std::memory_order_relaxed);
-}
-
-bool MatchesActionCenterCoreWindow(HWND hwnd) {
-    WCHAR cls[32]{};
-    if (!hwnd || GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) == 0 ||
-        wcscmp(cls, L"Windows.UI.Core.CoreWindow") != 0) {
-        return false;
-    }
-
-    DWORD pid = 0;
-    DWORD tid = GetWindowThreadProcessId(hwnd, &pid);
-    if (!tid || !pid) {
-        return false;
-    }
-
-    ScopedKernelHandle proc(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
-    if (!proc) {
-        return false;
-    }
-    WCHAR exePath[MAX_PATH]{};
-    DWORD exeLen = ARRAYSIZE(exePath);
-    if (!QueryFullProcessImageNameW(proc.handle, 0, exePath, &exeLen)) {
-        return false;
-    }
-    if (_wcsicmp(PathFindFileNameW(exePath), L"ShellExperienceHost.exe") != 0) {
-        return false;
-    }
-
-    using GetThreadDescriptionFn = HRESULT(WINAPI*)(HANDLE, PWSTR*);
-    static auto pGetThreadDesc = reinterpret_cast<GetThreadDescriptionFn>(
-        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription"));
-    if (!pGetThreadDesc) {
-        return false;
-    }
-    ScopedKernelHandle thread(OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid));
-    if (!thread) {
-        return false;
-    }
-    PWSTR label = nullptr;
-    bool isActionCenter =
-        SUCCEEDED(pGetThreadDesc(thread.handle, &label)) && label &&
-        wcscmp(label, L"ActionCenter") == 0;
-    if (label) {
-        LocalFree(label);
-    }
-    return isActionCenter;
-}
-
-std::optional<RECT> QueryVisibleClipBox(HWND hwnd) {
-    HRGN rgn = CreateRectRgn(0, 0, 0, 0);
-    if (!rgn) {
-        return std::nullopt;
-    }
-    std::optional<RECT> result;
-    int rgnType = GetWindowRgn(hwnd, rgn);
-    if (rgnType != ERROR && rgnType != NULLREGION) {
-        RECT box{};
-        int boxType = GetRgnBox(rgn, &box);
-        if (boxType != ERROR && boxType != NULLREGION && box.right - box.left > 1 &&
-            box.bottom - box.top > 1) {
-            result = box;
-        }
-    }
-    DeleteObject(rgn);
-    return result;
-}
-
-std::optional<POINT> TargetOriginForFlyout(HWND hwnd,
-                                           int x,
-                                           int y,
-                                           int w,
-                                           int h,
-                                           std::optional<RECT> clip) {
-    if (w <= 1 || h <= 1) {
-        return std::nullopt;
-    }
-
-    RECT probe{x, y, x + w, y + h};
-    if (clip) {
-        probe = {x + clip->left, y + clip->top, x + clip->right, y + clip->bottom};
-    }
-
-    HMONITOR mon = MonitorFromRect(&probe, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{};
-    mi.cbSize = sizeof(mi);
-    if (!GetMonitorInfoW(mon, &mi)) {
-        return std::nullopt;
-    }
-
-    constexpr int kTopGapDip = 12;
-    UINT dpi = GetDpiForWindow(hwnd);
-    LONG gapPx = MulDiv(kTopGapDip, dpi ? dpi : 96, 96);
-    LONG workW = mi.rcWork.right - mi.rcWork.left;
-    LONG topPx = std::max(mi.rcWork.top, mi.rcMonitor.top) + gapPx;
-
-    if (clip) {
-        LONG clipW = clip->right - clip->left;
-        return POINT{
-            mi.rcWork.left + (workW - clipW) / 2 - clip->left,
-            topPx - clip->top,
-        };
-    }
-    return POINT{
-        mi.rcWork.left + (workW - w) / 2,
-        topPx,
-    };
-}
-
-void SnapshotNativeOrigin(HWND hwnd, LONG curX, LONG curY) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    std::lock_guard<std::mutex> lock(g_anchorLock);
-    if (!g_anchor.active || g_anchor.hwnd != hwnd || g_anchor.pid != pid) {
-        g_anchor = {hwnd, pid, {curX, curY}, true};
-    }
-    g_activeFlyout.store(hwnd, std::memory_order_relaxed);
-}
-
-void AlignFlyoutToTopCenter(HWND hwnd, std::optional<RECT> clip) {
-    RECT winRect{};
-    if (!GetWindowRect(hwnd, &winRect)) {
-        return;
-    }
-    int w = winRect.right - winRect.left;
-    int h = winRect.bottom - winRect.top;
-    auto target = TargetOriginForFlyout(hwnd, winRect.left, winRect.top, w, h, clip);
-    if (!target || (target->x == winRect.left && target->y == winRect.top)) {
-        return;
-    }
-
-    SnapshotNativeOrigin(hwnd, winRect.left, winRect.top);
-    t_reentrant = true;
-    BOOL ok = g_origSetWinPos(hwnd, nullptr, target->x, target->y, 0, 0,
-                              SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    t_reentrant = false;
-    if (!ok) {
-        std::lock_guard<std::mutex> lock(g_anchorLock);
-        if (g_anchor.hwnd == hwnd) {
-            g_anchor = {};
-            g_activeFlyout.store(nullptr, std::memory_order_relaxed);
-        }
-    }
-}
-
-void RestoreAsync() {
-    FlyoutAnchor saved{};
-    {
-        std::lock_guard<std::mutex> lock(g_anchorLock);
-        saved = g_anchor;
-        g_anchor = {};
-    }
-    g_awaitingLayout.store(nullptr, std::memory_order_relaxed);
-    g_activeFlyout.store(nullptr, std::memory_order_relaxed);
-
-    if (!saved.active || !saved.hwnd || !IsWindow(saved.hwnd)) {
-        return;
-    }
-    DWORD pid = 0;
-    GetWindowThreadProcessId(saved.hwnd, &pid);
-    if (pid != saved.pid) {
-        return;
-    }
-
-    // Queue asynchronously so unload/toggle never blocks when ShellExperienceHost is suspended.
-    constexpr UINT kRestoreFlags =
-        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
-    t_reentrant = true;
-    if (g_origSetWinPos) {
-        g_origSetWinPos(saved.hwnd, nullptr, saved.nativeOrigin.x, saved.nativeOrigin.y, 0, 0,
-                        kRestoreFlags);
-    } else {
-        SetWindowPos(saved.hwnd, nullptr, saved.nativeOrigin.x, saved.nativeOrigin.y, 0, 0,
-                     kRestoreFlags);
-    }
-    t_reentrant = false;
-}
-
-BOOL WINAPI HookSetWindowPos(HWND hwnd,
-                             HWND insertAfter,
-                             int x,
-                             int y,
-                             int cx,
-                             int cy,
-                             UINT flags) {
-    if (!t_reentrant && Enabled() && hwnd &&
-        (hwnd == g_awaitingLayout.load(std::memory_order_relaxed) ||
-         hwnd == g_activeFlyout.load(std::memory_order_relaxed)) &&
-        ((flags & (SWP_NOSIZE | SWP_NOMOVE)) != (SWP_NOSIZE | SWP_NOMOVE))) {
-        RECT cur{};
-        bool haveCur = GetWindowRect(hwnd, &cur) != FALSE;
-        int effX = (flags & SWP_NOMOVE) ? (haveCur ? cur.left : x) : x;
-        int effY = (flags & SWP_NOMOVE) ? (haveCur ? cur.top : y) : y;
-        int effW = ((flags & SWP_NOSIZE) && cx <= 0) ? (haveCur ? cur.right - cur.left : 0) : cx;
-        int effH = ((flags & SWP_NOSIZE) && cy <= 0) ? (haveCur ? cur.bottom - cur.top : 0) : cy;
-
-        if (effW > 1 && effH > 1 && MatchesActionCenterCoreWindow(hwnd)) {
-            g_awaitingLayout.store(nullptr, std::memory_order_relaxed);
-            auto clip = QueryVisibleClipBox(hwnd);
-            if (auto target = TargetOriginForFlyout(hwnd, effX, effY, effW, effH, clip)) {
-                SnapshotNativeOrigin(hwnd, effX, effY);
-                flags &= ~SWP_NOMOVE;
-                x = target->x;
-                y = target->y;
-            }
-        }
-    }
-    return g_origSetWinPos(hwnd, insertAfter, x, y, cx, cy, flags);
-}
-
-int WINAPI HookSetWindowRgn(HWND hwnd, HRGN hrgn, BOOL redraw) {
-    // Windows assumes ownership of hrgn after a successful call, so read bounds beforehand.
-    if (!t_reentrant && Enabled() && hrgn && MatchesActionCenterCoreWindow(hwnd)) {
-        RECT box{};
-        int boxType = GetRgnBox(hrgn, &box);
-        if (boxType != ERROR && boxType != NULLREGION && box.right - box.left > 1 &&
-            box.bottom - box.top > 1) {
-            AlignFlyoutToTopCenter(hwnd, box);
-        }
-    }
-    return g_origSetWinRgn(hwnd, hrgn, redraw);
-}
-
-HRESULT WINAPI HookDwmSetWindowAttribute(HWND hwnd,
-                                         DWORD attr,
-                                         LPCVOID data,
-                                         DWORD size) {
-    if (!t_reentrant && Enabled() && attr == DWMWA_CLOAK && data && size == sizeof(BOOL) &&
-        !*static_cast<const BOOL*>(data) && MatchesActionCenterCoreWindow(hwnd)) {
-        RECT wr{};
-        if (GetWindowRect(hwnd, &wr)) {
-            if (wr.right - wr.left <= 1 || wr.bottom - wr.top <= 1) {
-                g_awaitingLayout.store(hwnd, std::memory_order_relaxed);
-            } else {
-                g_awaitingLayout.store(nullptr, std::memory_order_relaxed);
-                AlignFlyoutToTopCenter(hwnd, QueryVisibleClipBox(hwnd));
-            }
-        }
-    }
-    return g_origDwmSetAttr(hwnd, attr, data, size);
-}
-
-void InstallHooks() {
-    if (HMODULE dwmapi = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        if (auto pFn = reinterpret_cast<DwmAttrFn>(GetProcAddress(dwmapi, "DwmSetWindowAttribute"))) {
-            WindhawkUtils::SetFunctionHook(pFn, HookDwmSetWindowAttribute, &g_origDwmSetAttr);
-        }
-    }
-    WindhawkUtils::SetFunctionHook(SetWindowPos, HookSetWindowPos, &g_origSetWinPos);
-    WindhawkUtils::SetFunctionHook(SetWindowRgn, HookSetWindowRgn, &g_origSetWinRgn);
-}
-
-}  // namespace NotificationCenterPositioner
-
-// ============================================================================
 // Windhawk Entry Points
 // ============================================================================
 
@@ -8133,7 +7827,6 @@ BOOL Wh_ModInit() {
     TopBar::TryHookSmallTaskbarSizeModules(false);
     TopBar::HookLoadLibraryExWForSizeModules();
     TopBar::HookRegGetValueW();
-    NotificationCenterPositioner::InstallHooks();
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                    &CreateWindowExW_Original);
     if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
@@ -8178,7 +7871,6 @@ void Wh_ModBeforeUninit() {
         }
     } else if (g_target == ProcessTarget::Explorer) {
         BottomDock::Stop();
-        NotificationCenterPositioner::RestoreAsync();
         if (HWND hTray = FindCurrentProcessTaskbarWnd()) {
             RunFromWindowThread(hTray, TopBar::RestoreTopBarOnUiThread, nullptr);
         }
@@ -8194,9 +7886,6 @@ void Wh_ModSettingsChanged() {
     LoadSettings();
     if (g_target == ProcessTarget::Explorer &&
         TopBar::g_isShellProcess.load(std::memory_order_relaxed)) {
-        if (!g_centerNotifAtomic.load(std::memory_order_relaxed)) {
-            NotificationCenterPositioner::RestoreAsync();
-        }
         if (HWND hDock = BottomDock::g_dockHwndAtomic.load(std::memory_order_acquire)) {
             PostMessageW(hDock, BottomDock::kMsgSettingsChanged, 0, 0);
         } else {
