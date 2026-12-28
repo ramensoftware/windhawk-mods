@@ -2,10 +2,10 @@
 // @id              taskbar-split
 // @name            Taskbar Split: Running Left, Pinned Right
 // @description     Places running apps on the left and closed pinned apps on the right, with flexible empty space between them (Windows 11).
-// @version         0.3.22
+// @version         0.3.23
 // @author          Arkadiusz
-// @github          https://github.com/Artllex
-// @homepage        https://github.com/Artllex/taskbar-split
+// @github          https://github.com/artllex
+// @homepage        https://github.com/artllex/TaskbarSplit
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lcomctl32 -lole32 -loleaut32 -lruntimeobject
@@ -30,6 +30,7 @@
 // https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-centered-start-split-icons.wh.cpp
 // Pointer-handler ABI and symbol names follow m417z's GPL-3.0 mod:
 // https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-reorder-right-drag.wh.cpp
+// Windows build 26300 frame and tray detection: mgamerszone (TaskbarSplit PR #1).
 // Jump-list position hook adapted from m417z's GPL-3.0 mod:
 // https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-jump-list-on-cursor-pos.wh.cpp
 //
@@ -62,7 +63,7 @@
 
 Creates two dynamic application zones on the Windows 11 taskbar:
 
-![Taskbar Split: running applications on the left and closed pinned applications on the right](https://raw.githubusercontent.com/Artllex/taskbar-split/main/assets/taskbar-split.png)
+![Taskbar Split: running applications on the left and closed pinned applications on the right](https://raw.githubusercontent.com/artllex/TaskbarSplit/main/assets/taskbar-split.png)
 
 `[Start/System] [Running apps]  <flexible empty space>  [Closed pinned apps] [Tray/Clock]`
 
@@ -161,6 +162,7 @@ easy to configure; enable only one positioning mod at a time.
 #include <winrt/Windows.Devices.Input.h>
 #include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Media.Animation.h>
 #include <winrt/Windows.UI.Xaml.Hosting.h>
@@ -389,8 +391,15 @@ XamlRoot TaskbarXamlRoot(HWND taskbarWindow) {
     return hostedElement ? hostedElement.XamlRoot() : nullptr;
 }
 
+FrameworkElement ResolveTaskbarFrame(FrameworkElement const& root) {
+    // On build 26300 the frame itself is the XamlRoot content.
+    return winrt::get_class_name(root) == L"Taskbar.TaskbarFrame"
+               ? root
+               : FindDirectChildByClass(root, L"Taskbar.TaskbarFrame");
+}
+
 FrameworkElement FindTaskbarRepeater(FrameworkElement const& root) {
-    auto frame = FindDirectChildByClass(root, L"Taskbar.TaskbarFrame");
+    auto frame = ResolveTaskbarFrame(root);
     auto grid = frame ? FindDirectChildByName(frame, L"RootGrid") : nullptr;
     return grid ? FindDirectChildByName(grid, L"TaskbarFrameRepeater")
                 : nullptr;
@@ -496,7 +505,7 @@ FrameworkElement FindWidgets(FrameworkElement const& node, int depth = 0) {
 
 void ReserveNativeWidgets(FrameworkElement const& content,
                           double& leftEdge, double& rightEdge) {
-    auto frame = FindDirectChildByClass(content, L"Taskbar.TaskbarFrame");
+    auto frame = ResolveTaskbarFrame(content);
     if (!frame) return;
     if (g_widgetsInvalidated.exchange(false) || g_widgetsFrame.get() != frame) {
         g_widgetsCache = nullptr;
@@ -850,6 +859,7 @@ bool BuildLayoutPlan() {
         LoadAppOrders();
         auto children = RepeaterElements(repeater);
         PruneVisualStates(children);
+        auto tray = FindDirectChildByClass(content, L"SystemTray.SystemTrayFrame");
         std::vector<ButtonInfo> buttons;
         std::vector<FrameworkElement> systemButtons;
         FrameworkElement overflow{nullptr};
@@ -857,6 +867,18 @@ bool BuildLayoutPlan() {
         for (auto const& child : children) {
             if (child.Visibility() != Visibility::Visible) {
                 continue;
+            }
+            // Build 26300 hosts the tray in a repeater slot, the same
+            // element class used for Search. Keep the tray in its native slot.
+            if (winrt::get_class_name(child) == L"Taskbar.TaskbarExtensionElement") {
+                auto slot = child.try_as<Controls::ContentControl>();
+                auto hosted = slot ? slot.Content().try_as<FrameworkElement>()
+                                   : nullptr;
+                if (hosted && winrt::get_class_name(hosted) ==
+                                  L"SystemTray.SystemTrayFrame") {
+                    if (!tray) tray = hosted;
+                    continue;
+                }
             }
             if (IsTaskButton(child) && ElementWidth(child) > 0) {
                 buttons.push_back({child, ElementWidth(child),
@@ -903,8 +925,6 @@ bool BuildLayoutPlan() {
             }
         }
 
-        auto tray = FindDirectChildByClass(content,
-                                            L"SystemTray.SystemTrayFrame");
         double rightEdge = tray ? ElementX(tray, content)
                                 : static_cast<double>(content.ActualWidth());
         if (!g_settings.systemButtonsLeft.load()) {
