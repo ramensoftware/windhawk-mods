@@ -16,8 +16,7 @@
 
 Gives the built-in Windows 11 tabbed Notepad a modern translucent look:
 
-![Acrylic, 25%
-tint](https://raw.githubusercontent.com/masonherrick/windhawk-mods/assets/notepad-acrylic/final_acrylic_25.png)
+![Acrylic, 25% tint](https://raw.githubusercontent.com/masonherrick/windhawk-mods/assets/notepad-acrylic/final_acrylic_25.png)
 
 - **Full-window backdrop**: Applies native Windows 11 Acrylic (or Mica, Mica
   Alt, or Blur) behind the entire Notepad window — title bar, tab strip, menu
@@ -33,8 +32,7 @@ tint](https://raw.githubusercontent.com/masonherrick/windhawk-mods/assets/notepa
 
 A more transparent editor (0% tint):
 
-![Acrylic, 0%
-tint](https://raw.githubusercontent.com/masonherrick/windhawk-mods/assets/notepad-acrylic/final_acrylic_0.png)
+![Acrylic, 0% tint](https://raw.githubusercontent.com/masonherrick/windhawk-mods/assets/notepad-acrylic/final_acrylic_0.png)
 
 ## Requirements
 
