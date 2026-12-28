@@ -4,7 +4,7 @@
 // @name:uk-UA      Системний монітор панелі завдань
 // @description     CPU, GPU, RAM and VRAM on the Windows 11 taskbar, with temperatures, history graphs, adaptive layouts and live dragging.
 // @description:uk-UA CPU, GPU, RAM і VRAM на панелі завдань Windows 11: температури, графіки історії, адаптивні макети та перетягування живого віджета.
-// @version         1.12.1
+// @version         1.12.2
 // @author          Yevhenii Starychenko
 // @github          https://github.com/starychenko
 // @homepage        https://github.com/starychenko/windhawk-taskbar-system-info
@@ -99,9 +99,10 @@ place. A red frame means the position cannot be saved. **Enter** saves it,
 1. Install and enable the mod. CPU, GPU, RAM and VRAM usually work without
    additional software. See [Install](#install) for the current source.
 2. Leave **Temperature source** on **Automatic**. If a temperature stays at
-   `--°C`, set up [HWiNFO](#setting-up-hwinfo-temperatures),
-   [LibreHardwareMonitor](#setting-up-librehardwaremonitor-temperatures) or
-   [Core Temp](#setting-up-core-temp-temperatures).
+   `--°C`, set up [HWiNFO](#setting-up-hwinfo-temperatures) or
+   [Core Temp](#setting-up-core-temp-temperatures). You can also use
+   [LibreHardwareMonitor](#setting-up-librehardwaremonitor-temperatures), but
+   select it as the source yourself: **Automatic** does not ask it.
 3. Set **Move widget hotkey** to an unused combination, press it, drag the widget
    along the taskbar, then press **Enter**.
    You can drag onto another monitor's taskbar too. **Esc** keeps the old position.
@@ -447,13 +448,10 @@ and running apps are read only for the details panel when you turn it on. The mo
 does not send telemetry or make internet requests.
 
 LibreHardwareMonitor publishes its readings through a web server on your
-computer. When the mod uses it, it asks `127.0.0.1` for the sensor list. That
-request stays on the computer, carries no user name or password and never follows
-a redirect. With **Automatic**, the mod sends it only while a temperature is
-missing from the sources that come first. Without HWiNFO that is so on almost
-every PC, also when LibreHardwareMonitor is not installed: the mod then asks
-again every 30 seconds. To stop these requests, set **Temperature source** to
-anything other than **Automatic** and **LibreHardwareMonitor**.
+computer. The mod asks it only if you set **Temperature source** to
+**LibreHardwareMonitor**. By default it does not. The request goes to
+`127.0.0.1`, stays on the computer, carries no user name or password and never
+follows a redirect.
 
 ## Temperature providers
 
@@ -464,9 +462,8 @@ the first source that has it:
 | ---: | --- | --- |
 | 1 | HWiNFO Shared Memory | HWiNFO Shared Memory |
 | 2 | HWiNFO Gadget Registry | HWiNFO Gadget Registry |
-| 3 | LibreHardwareMonitor | Windows display driver (D3DKMT) |
-| 4 | Core Temp | LibreHardwareMonitor |
-| 5 | Windows ACPI thermal zones | |
+| 3 | Core Temp | Windows display driver (D3DKMT) |
+| 4 | Windows ACPI thermal zones | |
 
 Every other choice reads only the source it names:
 
@@ -476,7 +473,7 @@ Every other choice reads only the source it names:
 | **HWiNFO automatic** | Shared Memory, then Gadget Registry. |
 | **HWiNFO Shared Memory** | `Global\HWiNFO_SENS_SM2` only. The shared-memory interface targets HWiNFO 7.0 or newer. |
 | **HWiNFO Gadget Registry** | `HKCU\Software\HWiNFO64\VSB` only. HWiNFO and Explorer must use the same Windows user. |
-| **LibreHardwareMonitor** | CPU and GPU temperatures from its web server on this computer. |
+| **LibreHardwareMonitor** | CPU and GPU temperatures from its web server on this computer. Only this choice asks it. |
 | **Core Temp** | CPU temperature from its shared memory. Core Temp has no GPU temperature, so that field shows `--°C`. |
 | **Windows native** | GPU temperature from the selected display driver through D3DKMT; CPU fallback from Windows ACPI thermal zones through PDH. |
 | **Disabled** | Skips temperature collection and removes both temperature fields and their width. Usage, memory and enabled graphs keep working. |
@@ -560,8 +557,8 @@ and can block.
 1. Run LibreHardwareMonitor. If it offers to install the PawnIO driver, accept:
    CPU temperatures need it.
 2. Turn on **Options > Remote Web Server > Run**.
-3. Keep the mod on **Automatic**, or select **LibreHardwareMonitor** to use only
-   that program.
+3. Set **Temperature source** in the mod to **LibreHardwareMonitor**.
+   **Automatic** does not ask this program.
 4. To start it with Windows, turn on **Run On Windows Startup**, **Start
    Minimized** and **Minimize To Tray** under **Options**.
 
@@ -660,8 +657,8 @@ threshold is kept above its warning threshold. Alerts only change the display.
 
 | What you see | What to check |
 | --- | --- |
-| Temperature stays at `--°C` | Windows may not expose that sensor. Set up HWiNFO, LibreHardwareMonitor or Core Temp and confirm it is running. Leave Automatic mode on. |
-| LibreHardwareMonitor is running, but its temperatures are missing | Turn on Options > Remote Web Server > Run and open `http://127.0.0.1:8085/data.json`. Check the port and network address, and turn authentication off. If only the CPU temperature is missing, restart the program and accept the PawnIO driver. The Windhawk log names the reason. |
+| Temperature stays at `--°C` | Windows may not expose that sensor. Set up HWiNFO or Core Temp, confirm it is running and leave Automatic mode on. Or set up LibreHardwareMonitor and select it as the temperature source. |
+| LibreHardwareMonitor is running, but its temperatures are missing | Set Temperature source to LibreHardwareMonitor. Turn on Options > Remote Web Server > Run and open `http://127.0.0.1:8085/data.json`. Check the port and network address, and turn authentication off. If only the CPU temperature is missing, restart the program and accept the PawnIO driver. The Windhawk log names the reason. |
 | HWiNFO stops after about 12 hours | Re-enable Shared Memory, use Gadget Registry, switch to LibreHardwareMonitor or Core Temp, or let Automatic use Windows readings. |
 | GPU temperature belongs to another card | Set GPU adapter filter, then GPU temperature sensor filter if needed. |
 | GPU or VRAM stays at `--` after a driver update | Allow up to one minute for adapter refresh or a fresh-counter probe, plus a few samples to establish a baseline. Check the Windhawk log; reload the mod if Windows still supplies no valid readings. |
@@ -952,8 +949,8 @@ Released under [GPL-3.0](https://github.com/starychenko/windhawk-taskbar-system-
 - temperatureSource: auto
   $name: Temperature source
   $name:uk-UA: Джерело температури
-  $description: "Automatic is recommended. It reads HWiNFO first. A missing GPU temperature then comes from Windows or LibreHardwareMonitor, a missing CPU temperature from LibreHardwareMonitor, Core Temp or Windows thermal zones. Every other choice reads only the source it names. Core Temp has no GPU temperature, so that field shows --°C. Disabled hides both temperature fields and frees their space. The Details page explains how to set up each program."
-  $description:uk-UA: "Рекомендовано Автоматично. Спочатку мод читає HWiNFO. Якщо немає температури GPU, він бере її з Windows або LibreHardwareMonitor, а температуру CPU - з LibreHardwareMonitor, Core Temp або термозон Windows. Кожен інший варіант читає лише вказане джерело. Core Temp не має температури GPU, тому в її полі буде --°C. Вимкнено приховує обидва поля температури та звільняє їхнє місце. Як налаштувати кожну програму, описано на сторінці Деталі."
+  $description: "Automatic is recommended. It reads HWiNFO first. A missing GPU temperature then comes from Windows, a missing CPU temperature from Core Temp or Windows thermal zones. Every other choice reads only the source it names. LibreHardwareMonitor is asked only if you select it here. Core Temp has no GPU temperature, so that field shows --°C. Disabled hides both temperature fields and frees their space. The Details page explains how to set up each program."
+  $description:uk-UA: "Рекомендовано Автоматично. Спочатку мод читає HWiNFO. Якщо немає температури GPU, він бере її з Windows, а температуру CPU - з Core Temp або термозон Windows. Кожен інший варіант читає лише вказане джерело. До LibreHardwareMonitor мод звертається, лише якщо вибрати її тут. Core Temp не має температури GPU, тому в її полі буде --°C. Вимкнено приховує обидва поля температури та звільняє їхнє місце. Як налаштувати кожну програму, описано на сторінці Деталі."
   $options:
   - auto: Automatic
   - hwinfoAuto: HWiNFO automatic
@@ -976,8 +973,8 @@ Released under [GPL-3.0](https://github.com/starychenko/windhawk-taskbar-system-
 - libreHardwareMonitorPort: 8085
   $name: LibreHardwareMonitor port
   $name:uk-UA: Порт LibreHardwareMonitor
-  $description: "Port of the web server in LibreHardwareMonitor, from 1 to 65535. Change it only if you changed it there. The mod connects only to this computer. An invalid number means 8085."
-  $description:uk-UA: "Порт вебсервера LibreHardwareMonitor, від 1 до 65535. Змінюйте його, лише якщо змінили порт у самій програмі. Мод підключається тільки до цього комп'ютера. Якщо число некоректне, використовується 8085."
+  $description: "Used only when Temperature source is LibreHardwareMonitor. Port of its web server, from 1 to 65535. Change it only if you changed it there. The mod connects only to this computer. An invalid number means 8085."
+  $description:uk-UA: "Діє, лише якщо джерело температури - LibreHardwareMonitor. Порт її вебсервера, від 1 до 65535. Змінюйте його, лише якщо змінили порт у самій програмі. Мод підключається тільки до цього комп'ютера. Якщо число некоректне, використовується 8085."
 
 - windowsThermalZoneFilter: ""
   $name: Windows thermal zone filter
@@ -3805,9 +3802,9 @@ struct LhmLogState {
     bool operator==(const LhmLogState&) const = default;
 };
 
-// The thread exists only while LibreHardwareMonitor is needed. The metrics
-// thread starts it and removes it; the mutex covers the remaining fields and is
-// never held during a wait. No destructor may run at process exit.
+// The thread exists only while LibreHardwareMonitor is the chosen source. The
+// metrics thread starts it and removes it; the mutex covers the remaining fields
+// and is never held during a wait. No destructor may run at process exit.
 struct LhmWorker {
     std::optional<std::thread> thread;
     HANDLE wakeEvent = nullptr;
@@ -3817,8 +3814,6 @@ struct LhmWorker {
     uint64_t revision = 0;
     std::chrono::seconds interval{1};
     SampleTime lastDemand{};
-    bool cpuNeeded = false;
-    bool gpuNeeded = false;
     std::optional<LhmReading> reading;
     std::optional<LhmLogState> logged;
 };
@@ -4026,11 +4021,9 @@ void RunLhmWorker() {
                                  SampleTime::clock::now()};
             }
             if (attempt.status == LhmStatus::Connected) {
-                state.cpuMissing = g_lhm.cpuNeeded && !selection.cpu;
-                state.gpuAmbiguous =
-                    g_lhm.gpuNeeded && selection.gpuAmbiguous;
-                state.gpuMissing = g_lhm.gpuNeeded && !selection.gpu &&
-                                   !selection.gpuAmbiguous;
+                state.cpuMissing = !selection.cpu;
+                state.gpuAmbiguous = selection.gpuAmbiguous;
+                state.gpuMissing = !selection.gpu && !selection.gpuAmbiguous;
             }
         }
         LogLhmState(state, request);
@@ -4130,8 +4123,6 @@ void ReadLibreHardwareMonitor(
         std::lock_guard lock(g_lhm.mutex);
         g_lhm.lastDemand = now;
         g_lhm.interval = interval;
-        g_lhm.cpuNeeded = !snapshot.cpuTemp;
-        g_lhm.gpuNeeded = !snapshot.gpuTemp;
         if (g_lhm.request != request) {
             // Keep the half of the reading that the change does not concern.
             if (g_lhm.reading &&
@@ -4162,11 +4153,11 @@ void ReadLibreHardwareMonitor(
     if (!reading) {
         return;
     }
-    if (!snapshot.cpuTemp && reading->cpu) {
+    if (reading->cpu) {
         snapshot.cpuTemp = reading->cpu;
         snapshot.cpuTempProvider = TemperatureProvider::LibreHardwareMonitor;
     }
-    if (!snapshot.gpuTemp && reading->gpu) {
+    if (reading->gpu) {
         snapshot.gpuTemp = reading->gpu;
         snapshot.gpuTempProvider = TemperatureProvider::LibreHardwareMonitor;
     }
@@ -4260,9 +4251,7 @@ void ReadTemperatures(MetricsSnapshot& snapshot,
             if (!snapshot.gpuTemp) {
                 ReadWindowsGpuTemperature(snapshot, settings);
             }
-            if (!snapshot.cpuTemp || !snapshot.gpuTemp) {
-                ReadLibreHardwareMonitor(snapshot, settings, gpuAdapterName);
-            }
+            // LibreHardwareMonitor is asked only when it is the chosen source.
             if (!snapshot.cpuTemp) {
                 ReadCoreTempSharedMemory(snapshot);
             }
@@ -4852,11 +4841,10 @@ bool MatchesGpuAdapter(const std::wstring& instance,
     return !adapter || Contains(ToLower(instance), adapter->luid);
 }
 
-// Lets LibreHardwareMonitor's thread, if these settings need it, start before
+// Lets LibreHardwareMonitor's thread, if it is the chosen source, start before
 // the next sample instead of during it.
 void PrepareTemperatures(const ModSettings& settings) {
-    if (settings.temperatureSource == TemperatureSource::Auto ||
-        settings.temperatureSource == TemperatureSource::LibreHardwareMonitor) {
+    if (settings.temperatureSource == TemperatureSource::LibreHardwareMonitor) {
         MetricsSnapshot unused;
         ReadTemperatures(unused, settings);
     }
