@@ -2,7 +2,7 @@
 // @id              faster-explorer
 // @name            FasterExplorer
 // @description     Removes the hover and selection lag on desktops with many icons (Windows 10 x64)
-// @version         1.0.2
+// @version         1.0.3
 // @author          soshin1337
 // @github          https://github.com/soshin1337
 // @homepage        https://github.com/soshin1337/FasterExplorer
@@ -657,10 +657,13 @@ void __cdecl DragSelect_Hook(void* self, int x, int y) {
 HWND g_paintWindow;                // the list that handles WM_PAINT now, on the desktop thread
 
 LRESULT __cdecl WndProc_Hook(void* self, HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
-    Running running;
-    if (message != WM_PAINT || !IsDesktopThread()) {
-        return WndProc_Original(self, hwnd, message, wParam, lParam);
+    // Menus, dialogs and dragging icons run inside of messages. The tail call leaves nothing of the mod
+    // on the stack, so they do not have to end before it can be unloaded.
+    if (message != WM_PAINT) {
+        [[clang::musttail]] return WndProc_Original(self, hwnd, message, wParam, lParam);
     }
+    Running running;
+    if (!IsDesktopThread()) return WndProc_Original(self, hwnd, message, wParam, lParam);
     const HWND previous = g_paintWindow;
     g_paintWindow = hwnd;
     const LRESULT result = WndProc_Original(self, hwnd, message, wParam, lParam);
