@@ -6,17 +6,53 @@
 // @author          Loerei
 // @github          https://github.com/loerei
 // @homepage        https://github.com/loerei/windhawk-mods
+// @license         MIT
+// @architecture    x86-64
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -lshlwapi -lshell32 -luuid -lcomctl32
 // ==/WindhawkMod==
+
+/*
+MIT License
+
+Copyright (c) ALMAS CP
+Copyright (c) Explorer Tab Router contributors
+Copyright (c) 2026 AFuatK
+Copyright (c) 2026 zcfchina
+Copyright (c) 2026 Loerei
+
+Routing refinements adapted from Explorer Smart Tabs 2.0.4 (AFuatK).
+Initial visibility and taskbar handling adapted from zcfchina's PR #1.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
 
 // ==WindhawkModReadme==
 /*
 # Explorer Single Window Tabs But Better
 
-Keeps File Explorer in a single window on Windows 11 22H2 or later.
+Keeps File Explorer in a single window on Windows 11 22H2 or later (x64).
 
 **Note:** Close any open File Explorer windows before installing or enabling this mod.
+Do not enable alongside **Explorer Single Window Tabs**, **Explorer Tab Router**, or
+`explorer-tabs-session-saver`, as they redirect the same windows or manage the same
+session file.
 
 - **Win+E:** intercepts the hotkey directly via `WH_KEYBOARD_LL` inside the shell
   process and posts `CMD_NEW_TAB` to the existing window (no throwaway window).
@@ -28,9 +64,23 @@ Keeps File Explorer in a single window on Windows 11 22H2 or later.
   requests when redirecting or reusing a tab.
 - **Remember open tabs (opt-in):** saves open File Explorer tabs to disk
   (`tabs_session.txt` in mod storage) and reopens them the next time File
-  Explorer starts. Do not enable alongside `explorer-tabs-session-saver`.
+  Explorer starts.
 - **Deduplicate Home tab (opt-in):** focuses an already-open Home tab on
   `Win+E` or open-Home requests instead of opening a duplicate Home tab.
+
+## Comparison with Existing Mods
+
+- **Explorer Single Window Tabs** (ALMAS CP): adds direct `WH_KEYBOARD_LL` `Win+E`
+  dispatch (avoiding throwaway-window creation), direct tab activation on
+  `FindWindowSW` lookups, file selection preservation, and opt-in
+  `deduplicateHomeTab` and `rememberOpenTabs`.
+- **Explorer Tab Router** (afate123): adds direct `WH_KEYBOARD_LL` `Win+E`
+  dispatch without spawning a throwaway window and integrates opt-in
+  `rememberOpenTabs` session persistence into the same mod with a minimal
+  settings surface.
+- **Explorer Tabs Session Saver / Revamped / Explorer Tab Memory Saver**:
+  combines opt-in `rememberOpenTabs` directly with single-window routing,
+  direct `Win+E`, and tab reuse/activation so users only need one mod.
 
 ## Modifiers
 
@@ -40,6 +90,13 @@ Keeps File Explorer in a single window on Windows 11 22H2 or later.
 ## Known Limitations
 
 - Control Panel and special `shell:::` locations always open in their own windows.
+- Dragging a tab out of the window creates a new `CabinetWClass` window, which is
+  redirected back into the primary window as a tab.
+- Multi-window sessions (such as Shift-opened windows) are captured into one list
+  and restored into a single window.
+- `CMD_NEW_TAB` opens whichever page is configured in Windows under "Open File
+  Explorer to". If set to **This PC** instead of **Home**, Home redirect skip,
+  saved Home restore, and Home deduplication assume Home is the new-tab page.
 - Direct tab activation uses internal `ExplorerFrame.dll` x64 symbols. If a
   Windows update changes them, tab switching disables itself safely while window
   redirection and `Win+E` continue working.
@@ -54,7 +111,8 @@ Keeps File Explorer in a single window on Windows 11 22H2 or later.
 - Based on **Explorer Single Window Tabs** by [ALMAS CP](https://github.com/almas-cp/windhawk-mods).
 - Direct tab activation and selection snapshot logic adapted from
   **Explorer Tab Router** contributors (with routing refinements originally
-  adapted from Explorer Smart Tabs 2.0.4 by AFuatK).
+  adapted from Explorer Smart Tabs 2.0.4 by AFuatK and initial visibility/taskbar
+  handling by zcfchina).
 */
 // ==/WindhawkModReadme==
 
@@ -94,6 +152,7 @@ using Microsoft::WRL::ComPtr;
 // ---------------------------------------------------------------------------
 #define WC_CABINET      L"CabinetWClass"
 #define WC_SHELLTAB     L"ShellTabWindowClass"
+#define WC_TRAYWND      L"Shell_TrayWnd"
 #define CMD_NEW_TAB     0xA21B  // Internal Explorer "new tab" command
 #define MASK_VK         0xE8    // Unassigned VK to prevent Start Menu on Win release
 #define MASK_EXTRA_INFO 0x57485431UL
@@ -121,7 +180,10 @@ static void LoadSettings() {
                                 std::memory_order_relaxed);
 }
 
-static bool IsPrimaryShellProcess() {
+static std::atomic<bool> g_isPrimaryShellProcess{false};
+static std::atomic<bool> g_primaryServicesStarted{false};
+
+static bool QueryIsPrimaryShellProcess() {
     HWND shellWnd = GetShellWindow();
     if (!shellWnd)
         return false;
@@ -130,15 +192,8 @@ static bool IsPrimaryShellProcess() {
     return shellPid == GetCurrentProcessId();
 }
 
-static bool IsControlPanelFrame(HWND hwnd) {
-    WCHAR title[128] = {};
-    if (InternalGetWindowText(hwnd, title, ARRAYSIZE(title)) > 0) {
-        if (wcscmp(title, L"Control Panel") == 0 ||
-            wcscmp(title, L"All Control Panel Items") == 0) {
-            return true;
-        }
-    }
-    return false;
+static bool IsPrimaryShellProcess() {
+    return g_isPrimaryShellProcess.load(std::memory_order_acquire);
 }
 
 static HHOOK  g_kbHook = nullptr;
@@ -168,27 +223,19 @@ static double QpcDeltaMs(uint64_t start, uint64_t end) {
 }
 
 static std::atomic<bool> g_unloading{false};
-static std::atomic<LONG> g_activeWorkers{0};
 static SRWLOCK g_tabCreateLock = SRWLOCK_INIT;
+static SRWLOCK g_workersLock = SRWLOCK_INIT;
+static std::vector<HANDLE>* g_workerHandles = nullptr;
+static constexpr size_t kMaxNonRedirectableFrames = 32;
+static SRWLOCK g_nonRedirectableLock = SRWLOCK_INIT;
+static HWND g_nonRedirectableFrames[kMaxNonRedirectableFrames] = {};
+static size_t g_nonRedirectableFrameCount = 0;
 
 struct CoTaskMemDeleter {
     void operator()(void* p) const noexcept { CoTaskMemFree(p); }
 };
 using OwnedPidl = std::unique_ptr<ITEMIDLIST_ABSOLUTE, CoTaskMemDeleter>;
 using OwnedChildPidl = std::unique_ptr<ITEMID_CHILD, CoTaskMemDeleter>;
-
-struct WorkerGuard {
-    std::atomic<LONG>& count;
-    bool active = true;
-    explicit WorkerGuard(std::atomic<LONG>& c) noexcept : count(c) {}
-    void Dismiss() noexcept { active = false; }
-    ~WorkerGuard() {
-        if (active)
-            count.fetch_sub(1, std::memory_order_seq_cst);
-    }
-    WorkerGuard(const WorkerGuard&) = delete;
-    WorkerGuard& operator=(const WorkerGuard&) = delete;
-};
 
 struct ComInitGuard {
     HRESULT hr;
@@ -222,6 +269,81 @@ struct SrwLockGuard {
     SrwLockGuard(const SrwLockGuard&) = delete;
     SrwLockGuard& operator=(const SrwLockGuard&) = delete;
 };
+
+static void PruneExitedWorkersLocked() {
+    if (!g_workerHandles)
+        return;
+    size_t dst = 0;
+    for (size_t i = 0; i < g_workerHandles->size(); ++i) {
+        HANDLE h = (*g_workerHandles)[i];
+        if (WaitForSingleObject(h, 0) == WAIT_OBJECT_0) {
+            CloseHandle(h);
+        } else {
+            (*g_workerHandles)[dst++] = h;
+        }
+    }
+    g_workerHandles->resize(dst);
+}
+
+static bool SpawnTrackedWorker(LPTHREAD_START_ROUTINE startAddr,
+                               LPVOID param) {
+    SrwLockGuard lock(&g_workersLock);
+    if (g_unloading.load(std::memory_order_seq_cst))
+        return false;
+    PruneExitedWorkersLocked();
+    HANDLE hThread = CreateThread(nullptr, 0, startAddr, param, 0, nullptr);
+    if (!hThread)
+        return false;
+    if (!g_workerHandles)
+        g_workerHandles = new std::vector<HANDLE>();
+    g_workerHandles->push_back(hThread);
+    return true;
+}
+
+static bool IsKnownNonRedirectableFrame(HWND hwnd) {
+    if (!hwnd)
+        return false;
+    AcquireSRWLockShared(&g_nonRedirectableLock);
+    bool found = false;
+    for (size_t i = 0; i < g_nonRedirectableFrameCount; ++i) {
+        if (g_nonRedirectableFrames[i] == hwnd) {
+            found = true;
+            break;
+        }
+    }
+    ReleaseSRWLockShared(&g_nonRedirectableLock);
+    return found;
+}
+
+static void MarkNonRedirectableFrame(HWND hwnd) {
+    if (!hwnd)
+        return;
+    SrwLockGuard lock(&g_nonRedirectableLock);
+    size_t dst = 0;
+    bool exists = false;
+    for (size_t i = 0; i < g_nonRedirectableFrameCount; ++i) {
+        if (IsWindow(g_nonRedirectableFrames[i])) {
+            if (g_nonRedirectableFrames[i] == hwnd)
+                exists = true;
+            g_nonRedirectableFrames[dst++] = g_nonRedirectableFrames[i];
+        }
+    }
+    g_nonRedirectableFrameCount = dst;
+    if (!exists && g_nonRedirectableFrameCount < kMaxNonRedirectableFrames)
+        g_nonRedirectableFrames[g_nonRedirectableFrameCount++] = hwnd;
+}
+
+static void UnmarkNonRedirectableFrame(HWND hwnd) {
+    if (!hwnd)
+        return;
+    SrwLockGuard lock(&g_nonRedirectableLock);
+    size_t dst = 0;
+    for (size_t i = 0; i < g_nonRedirectableFrameCount; ++i) {
+        if (g_nonRedirectableFrames[i] != hwnd)
+            g_nonRedirectableFrames[dst++] = g_nonRedirectableFrames[i];
+    }
+    g_nonRedirectableFrameCount = dst;
+}
 
 static bool IsHomePath(const std::wstring& path) {
     return _wcsicmp(path.c_str(), kHomeCLSID) == 0;
@@ -367,6 +489,10 @@ static BOOL CALLBACK EnumExplorerProc(HWND hwnd, LPARAM lParam) {
     if (IsHiddenRedirectWindow(hwnd))
         return TRUE;
 
+    // Skip frames previously identified via IShellWindows as non-redirectable
+    if (IsKnownNonRedirectableFrame(hwnd))
+        return TRUE;
+
     WCHAR className[64];
     if (!GetClassNameW(hwnd, className, ARRAYSIZE(className)) ||
         wcscmp(className, WC_CABINET) != 0) {
@@ -378,12 +504,6 @@ static BOOL CALLBACK EnumExplorerProc(HWND hwnd, LPARAM lParam) {
     if (!shellTab)
         return TRUE;
 
-    // Read kernel-cached title without sending synchronous WM_GETTEXT
-    // (GetWindowTextW across threads blocks when Explorer UI thread is busy).
-    if (IsControlPanelFrame(hwnd)) {
-        return TRUE;
-    }
-
     ctx->result = hwnd;
     return FALSE;
 }
@@ -392,6 +512,29 @@ static HWND FindExistingExplorer(HWND exclude) {
     EnumExplorerCtx ctx{exclude, nullptr};
     EnumWindows(EnumExplorerProc, reinterpret_cast<LPARAM>(&ctx));
     return ctx.result;
+}
+
+static void CollectExplorerCandidates(HWND exclude, std::vector<HWND>& out) {
+    out.clear();
+    struct Ctx {
+        HWND exclude;
+        std::vector<HWND>* out;
+    } ctx{exclude, &out};
+    EnumWindows(
+        [](HWND hwnd, LPARAM lParam) -> BOOL {
+            auto* c = reinterpret_cast<Ctx*>(lParam);
+            if (hwnd == c->exclude || !IsWindowVisible(hwnd))
+                return TRUE;
+            if (IsHiddenRedirectWindow(hwnd))
+                return TRUE;
+            if (!HasWindowClass(hwnd, WC_CABINET))
+                return TRUE;
+            if (!FindWindowExW(hwnd, nullptr, WC_SHELLTAB, nullptr))
+                return TRUE;
+            c->out->push_back(hwnd);
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
 }
 
 // ---------------------------------------------------------------------------
@@ -751,23 +894,28 @@ static bool NavigateNewTab(ComPtr<IShellWindows>& sw,
                 SAFEARRAY* sa = SafeArrayCreateVector(VT_UI1, 0, pidlSize);
                 if (sa) {
                     void* data = nullptr;
-                    SafeArrayAccessData(sa, &data);
-                    memcpy(data, pidl.get(), pidlSize);
-                    SafeArrayUnaccessData(sa);
+                    if (SUCCEEDED(SafeArrayAccessData(sa, &data)) && data) {
+                        memcpy(data, pidl.get(), pidlSize);
+                        SafeArrayUnaccessData(sa);
 
-                    target.vt = VT_ARRAY | VT_UI1;
-                    target.parray = sa;
-                    hr = browser->Navigate2(&target, &empty, &empty, &empty,
-                                            &empty);
+                        target.vt = VT_ARRAY | VT_UI1;
+                        target.parray = sa;
+                        hr = browser->Navigate2(&target, &empty, &empty,
+                                                &empty, &empty);
+                    }
                     SafeArrayDestroy(sa);
                 }
             }
         } else {
             // Regular filesystem path — BSTR works fine
-            target.vt = VT_BSTR;
-            target.bstrVal = SysAllocString(path.c_str());
-            hr = browser->Navigate2(&target, &empty, &empty, &empty, &empty);
-            SysFreeString(target.bstrVal);
+            BSTR bstr = SysAllocString(path.c_str());
+            if (bstr) {
+                target.vt = VT_BSTR;
+                target.bstrVal = bstr;
+                hr = browser->Navigate2(&target, &empty, &empty, &empty,
+                                        &empty);
+                SysFreeString(bstr);
+            }
         }
 
         Wh_Log(L"Navigate2 [%d] hr=0x%08X", static_cast<int>(i), hr);
@@ -1364,6 +1512,32 @@ static bool Clear() {
 
 }  // namespace SessionStore
 
+static HWND FindRedirectableExplorer(ComPtr<IShellWindows>& sw,
+                                     HWND exclude,
+                                     HWND* outTabHwnd = nullptr) {
+    if (outTabHwnd)
+        *outTabHwnd = nullptr;
+    std::vector<HWND> candidates;
+    CollectExplorerCandidates(exclude, candidates);
+    for (HWND hwnd : candidates) {
+        if (!IsWindow(hwnd))
+            continue;
+        HWND tabHwnd = nullptr;
+        std::wstring loc = ShellWindowsApi::FindWindowPath(
+            sw, hwnd, nullptr, outTabHwnd ? &tabHwnd : nullptr);
+        if (!loc.empty()) {
+            if (IsRedirectablePath(loc)) {
+                UnmarkNonRedirectableFrame(hwnd);
+                if (outTabHwnd)
+                    *outTabHwnd = tabHwnd;
+                return hwnd;
+            }
+            MarkNonRedirectableFrame(hwnd);
+        }
+    }
+    return nullptr;
+}
+
 static SessionSnapshot CaptureCurrentSession(ComPtr<IShellWindows>& sw) {
     SessionSnapshot snap;
     // Assign generation BEFORE COM enumeration so a stalled worker snapshot
@@ -1384,7 +1558,7 @@ static SessionSnapshot CaptureCurrentSession(ComPtr<IShellWindows>& sw) {
             memcpy(destroyedCopy, g_destroyedTabs, destroyedCount * sizeof(HWND));
     }
 
-    const HWND primaryFrame = FindExistingExplorer(nullptr);
+    const HWND primaryFrame = FindRedirectableExplorer(sw, nullptr);
     const HWND activeTab =
         primaryFrame ? FindWindowExW(primaryFrame, nullptr, WC_SHELLTAB, nullptr)
                      : nullptr;
@@ -1413,8 +1587,6 @@ static SessionSnapshot CaptureCurrentSession(ComPtr<IShellWindows>& sw) {
         if (!frameHwnd || !tabHwnd)
             continue;
         if (!IsWindowVisible(frameHwnd) || IsHiddenRedirectWindow(frameHwnd))
-            continue;
-        if (IsControlPanelFrame(frameHwnd))
             continue;
         if (ContainsHwnd(closingCopy, closingCount, frameHwnd))
             continue;
@@ -1569,6 +1741,7 @@ static DWORD WINAPI SaveWorkerThread(LPVOID) {
                     }
                     pending |= g_savePending.exchange(false, std::memory_order_acq_rel);
                     flushNow |= g_saveFlushNow.exchange(false, std::memory_order_acq_rel);
+                    lastWinFlush |= g_lastWindowClosingFlush.exchange(false, std::memory_order_acq_rel);
                     if (flushNow || pending) {
                         reenterStep3 = true;
                         break;
@@ -1590,9 +1763,11 @@ static DWORD WINAPI SaveWorkerThread(LPVOID) {
 }
 
 static void EnsureSaveWorkerStarted() {
-    if (!IsPrimaryShellProcess() || g_unloading.load(std::memory_order_seq_cst))
+    if (!IsPrimaryShellProcess())
         return;
     SrwLockGuard lock(&g_sessionLock);
+    if (g_unloading.load(std::memory_order_seq_cst))
+        return;
     if (g_saveWorkerThread != nullptr)
         return;
     HANDLE ev = g_saveWakeEvent.load(std::memory_order_relaxed);
@@ -1619,6 +1794,7 @@ static LRESULT CALLBACK FrameSubclassProc(HWND hWnd,
                                           LPARAM lParam,
                                           DWORD_PTR) {
     if (uMsg == WM_NCDESTROY) {
+        UnmarkNonRedirectableFrame(hWnd);
         SrwLockGuard lock(&g_sessionLock);
         RemoveTrackedHwnd(g_closingFrames, g_closingFrameCount, hWnd);
     } else if (uMsg == WM_PARENTNOTIFY &&
@@ -1654,7 +1830,7 @@ static LRESULT CALLBACK FrameSubclassProc(HWND hWnd,
     } else if (uMsg == WM_CLOSE &&
                IsPrimaryShellProcess() &&
                g_rememberOpenTabs.load(std::memory_order_relaxed)) {
-        if (!IsHiddenRedirectWindow(hWnd) && !IsControlPanelFrame(hWnd)) {
+        if (!IsHiddenRedirectWindow(hWnd)) {
             {
                 SrwLockGuard lock(&g_sessionLock);
                 AddTrackedHwnd(g_closingFrames, g_closingFrameCount,
@@ -1732,36 +1908,6 @@ struct RestoreActiveGuard {
     RestoreActiveGuard& operator=(const RestoreActiveGuard&) = delete;
 };
 
-struct RestoreRedrawGuard {
-    HWND hwnd = nullptr;
-    bool active = false;
-
-    void Begin(HWND h) {
-        if (active || !h || !IsWindow(h))
-            return;
-        hwnd = h;
-        SendMessageW(h, WM_SETREDRAW, FALSE, 0);
-        active = true;
-    }
-
-    void End() {
-        if (!active)
-            return;
-        active = false;
-        if (hwnd && IsWindow(hwnd)) {
-            SendMessageW(hwnd, WM_SETREDRAW, TRUE, 0);
-            RedrawWindow(hwnd, nullptr, nullptr,
-                         RDW_ERASE | RDW_FRAME | RDW_INVALIDATE |
-                             RDW_ALLCHILDREN | RDW_UPDATENOW);
-        }
-    }
-
-    ~RestoreRedrawGuard() { End(); }
-    RestoreRedrawGuard() = default;
-    RestoreRedrawGuard(const RestoreRedrawGuard&) = delete;
-    RestoreRedrawGuard& operator=(const RestoreRedrawGuard&) = delete;
-};
-
 struct RestoreInfo {
     HWND     firstFrame;
     uint64_t tHookEnter;
@@ -1771,7 +1917,6 @@ struct RestoreInfo {
 };
 
 static DWORD WINAPI RestoreSessionThread(LPVOID param) {
-    WorkerGuard workerGuard(g_activeWorkers);
     RestoreActiveGuard restoreGuard;
     auto* info = static_cast<RestoreInfo*>(param);
     HWND firstFrame = info->firstFrame;
@@ -1837,17 +1982,6 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
     }
 
     const std::wstring initialNorm = NormalizeFolderPath(initialPath);
-    bool hasTabToRestore = false;
-    for (const auto& p : savedTabs) {
-        if (_wcsicmp(NormalizeFolderPath(p).c_str(), initialNorm.c_str()) != 0) {
-            hasTabToRestore = true;
-            break;
-        }
-    }
-    RestoreRedrawGuard redrawGuard;
-    if (hasTabToRestore)
-        redrawGuard.Begin(firstFrame);
-
     HWND activeTargetTab = nullptr;
     size_t skippedCount = 0;
     size_t restoredCount = 0;
@@ -1966,7 +2100,6 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
         }
     }
     double actMs = QpcDeltaMs(tActStart, NowQpc());
-    redrawGuard.End();
     double totalMs = QpcDeltaMs(tHookEnter, NowQpc());
 
     restoreGuard.callSaveAfterClear = true;
@@ -1982,8 +2115,6 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
 // Redirect thread: close new window → dedup or create tab → navigate
 // ---------------------------------------------------------------------------
 static DWORD WINAPI RedirectThread(LPVOID param) {
-    WorkerGuard workerGuard(g_activeWorkers);
-
     auto* info          = static_cast<RedirectInfo*>(param);
     HWND     newWnd     = info->newWindow;
     HWND     primary    = info->primaryWindow;
@@ -1994,7 +2125,9 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     bool     ctrlHeld   = info->ctrlHeld;
     delete info;
 
-    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+    // ComInitGuard must be declared before sw so the proxy releases before CoUninitialize.
+    ComInitGuard com;
+    if (!com.usable()) {
         AbortRedirect(newWnd);
         return 1;
     }
@@ -2009,7 +2142,6 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     for (int attempt = 0; attempt < 40 && IsWindow(newWnd); attempt++) {
         if (g_unloading.load(std::memory_order_seq_cst)) {
             AbortRedirect(newWnd);
-            CoUninitialize();
             return 0;
         }
         Sleep(50);
@@ -2021,31 +2153,69 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
 
     if (g_unloading.load(std::memory_order_seq_cst)) {
         AbortRedirect(newWnd);
-        CoUninitialize();
         return 0;
     }
 
-    // Re-verify primary is still alive
-    if (!IsWindow(primary))
-        primary = FindExistingExplorer(newWnd);
-
-    if (path.empty() || !primary || !IsWindow(primary) ||
-        newWnd == primary) {
-        Wh_Log(L"[REDIRECT #%llu] ABORT(no_path_or_primary) total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d)",
+    if (path.empty()) {
+        Wh_Log(L"[REDIRECT #%llu] ABORT(no_path) total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d)",
                static_cast<unsigned long long>(seq),
                QpcDeltaMs(tHookEnter, NowQpc()),
                findMs, createMs, waitPathMs, pathAttempts);
         AbortRedirect(newWnd);
-        CoUninitialize();
         return 0;
     }
 
     // Don't redirect Control Panel or other special shell windows
     if (!IsRedirectablePath(path)) {
+        MarkNonRedirectableFrame(newWnd);
         Wh_Log(L"[REDIRECT #%llu] Non-redirectable path: %s",
                static_cast<unsigned long long>(seq), path.c_str());
         AbortRedirect(newWnd);
-        CoUninitialize();
+        return 0;
+    }
+    UnmarkNonRedirectableFrame(newWnd);
+
+    // Verify primary is alive and redirectable (not Control Panel / special shell window).
+    bool primaryValid = false;
+    if (primary && IsWindow(primary) && primary != newWnd) {
+        std::wstring primaryPath = ShellWindowsApi::FindWindowPath(sw, primary);
+        if (!primaryPath.empty()) {
+            if (IsRedirectablePath(primaryPath)) {
+                UnmarkNonRedirectableFrame(primary);
+                primaryValid = true;
+            } else {
+                MarkNonRedirectableFrame(primary);
+            }
+        }
+    }
+    if (!primaryValid)
+        primary = FindRedirectableExplorer(sw, newWnd);
+
+    if (!primary || !IsWindow(primary) || newWnd == primary) {
+        // Only non-redirectable frames (e.g. Control Panel) were open; promote
+        // newWnd as the first redirectable Explorer window.
+        EnsureFrameSubclassed(newWnd);
+        AbortRedirect(newWnd);
+        if (IsPrimaryShellProcess() &&
+            g_rememberOpenTabs.load(std::memory_order_relaxed) &&
+            !g_unloading.load(std::memory_order_seq_cst)) {
+            if (g_sessionRestoredThisLaunch.exchange(
+                    true, std::memory_order_seq_cst) == false) {
+                g_sessionRestoreActive.store(true, std::memory_order_seq_cst);
+                auto* rinfo = new RestoreInfo{newWnd, tHookEnter, findMs,
+                                              createMs, NowQpc()};
+                if (!SpawnTrackedWorker(RestoreSessionThread, rinfo)) {
+                    delete rinfo;
+                    g_sessionRestoreActive.store(false, std::memory_order_seq_cst);
+                    g_sessionRestoredThisLaunch.store(false, std::memory_order_seq_cst);
+                }
+            }
+        }
+        Wh_Log(L"[REDIRECT #%llu] promoted_first_window=1 total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) | path=%s",
+               static_cast<unsigned long long>(seq),
+               QpcDeltaMs(tHookEnter, NowQpc()),
+               findMs, createMs, waitPathMs, pathAttempts,
+               path.c_str());
         return 0;
     }
 
@@ -2061,13 +2231,11 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
                     IsWindow(targetFrame)) {
                     if (g_unloading.load(std::memory_order_seq_cst)) {
                         AbortRedirect(newWnd);
-                        CoUninitialize();
                         return 0;
                     }
                     if (ActivateShellTab(homeTab)) {
                         if (g_unloading.load(std::memory_order_seq_cst)) {
                             AbortRedirect(newWnd);
-                            CoUninitialize();
                             return 0;
                         }
                         PostMessageW(newWnd, WM_CLOSE, 0, 0);
@@ -2078,7 +2246,6 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
                                static_cast<unsigned long long>(seq),
                                QpcDeltaMs(tHookEnter, NowQpc()),
                                findMs, createMs, waitPathMs, pathAttempts);
-                        CoUninitialize();
                         return 0;
                     }
                 }
@@ -2090,13 +2257,11 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
         if (!selection || selection->children.empty()) {
             if (g_unloading.load(std::memory_order_seq_cst)) {
                 AbortRedirect(newWnd);
-                CoUninitialize();
                 return 0;
             }
             Sleep(50);
             if (g_unloading.load(std::memory_order_seq_cst)) {
                 AbortRedirect(newWnd);
-                CoUninitialize();
                 return 0;
             }
             auto late = CaptureSelection(sw, newWnd, targetPidl.get());
@@ -2116,13 +2281,11 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
                     IsWindow(targetFrame)) {
                     if (g_unloading.load(std::memory_order_seq_cst)) {
                         AbortRedirect(newWnd);
-                        CoUninitialize();
                         return 0;
                     }
                     if (ActivateShellTab(existingTab)) {
                         if (g_unloading.load(std::memory_order_seq_cst)) {
                             AbortRedirect(newWnd);
-                            CoUninitialize();
                             return 0;
                         }
                         PostMessageW(newWnd, WM_CLOSE, 0, 0);
@@ -2141,7 +2304,6 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
                                findMs, createMs, waitPathMs, pathAttempts,
                                selApplied ? 1 : 0,
                                path.c_str());
-                        CoUninitialize();
                         return 0;
                     }
                     // Activation failed: re-check unload/primary below and fall through to new tab
@@ -2153,20 +2315,17 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     // Serialize SnapshotWindowTabs -> CMD_NEW_TAB -> wait_tab -> NavigateNewTab
     if (g_unloading.load(std::memory_order_seq_cst)) {
         AbortRedirect(newWnd);
-        CoUninitialize();
         return 0;
     }
     SrwLockGuard tabLock(&g_tabCreateLock);
     if (g_unloading.load(std::memory_order_seq_cst)) {
         AbortRedirect(newWnd);
-        CoUninitialize();
         return 0;
     }
     if (!IsWindow(primary))
-        primary = FindExistingExplorer(newWnd);
+        primary = FindRedirectableExplorer(sw, newWnd);
     if (!primary || !IsWindow(primary) || newWnd == primary) {
         AbortRedirect(newWnd);
-        CoUninitialize();
         return 0;
     }
 
@@ -2176,7 +2335,6 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
         Wh_Log(L"[REDIRECT #%llu] ShellTabWindowClass not found on %p",
                static_cast<unsigned long long>(seq), primary);
         AbortRedirect(newWnd);
-        CoUninitialize();
         return 0;
     }
 
@@ -2186,7 +2344,6 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     // Final unload check right before closing newWnd
     if (g_unloading.load(std::memory_order_seq_cst)) {
         AbortRedirect(newWnd);
-        CoUninitialize();
         return 0;
     }
 
@@ -2208,7 +2365,6 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
                static_cast<unsigned long long>(seq),
                QpcDeltaMs(tHookEnter, NowQpc()),
                findMs, createMs, waitPathMs, pathAttempts);
-        CoUninitialize();
         return 0;
     }
 
@@ -2266,8 +2422,33 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
            selApplied ? 1 : 0,
            path.c_str());
 
-    CoUninitialize();
     return 0;
+}
+
+static DWORD WINAPI KeyboardHookThread(LPVOID);
+
+static void EnsurePrimaryShellServicesStarted() {
+    if (!IsPrimaryShellProcess() || g_unloading.load(std::memory_order_seq_cst))
+        return;
+    if (g_primaryServicesStarted.exchange(true, std::memory_order_seq_cst))
+        return;
+
+    if (g_clearSavedTabsCache.load(std::memory_order_relaxed))
+        SessionStore::Clear();
+
+    {
+        SrwLockGuard lock(&g_sessionLock);
+        if (!g_unloading.load(std::memory_order_seq_cst) && !g_hookThread) {
+            g_hookThread = CreateThread(nullptr, 0, KeyboardHookThread,
+                                        nullptr, 0, &g_hookThreadId);
+        }
+    }
+
+    if (g_rememberOpenTabs.load(std::memory_order_relaxed)) {
+        SubclassExistingExplorerFrames();
+        EnsureSaveWorkerStarted();
+        RequestSessionSave(false);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2287,10 +2468,25 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
                                         hWndParent, hMenu, hInstance, lpParam);
     };
 
+    if (lpClassName && !IS_INTRESOURCE(lpClassName) &&
+        wcscmp(lpClassName, WC_TRAYWND) == 0) {
+        HWND hwnd = original();
+        if (hwnd && !IsPrimaryShellProcess()) {
+            g_isPrimaryShellProcess.store(true, std::memory_order_release);
+            EnsurePrimaryShellServicesStarted();
+        }
+        return hwnd;
+    }
+
     bool isCabinet = lpClassName && !IS_INTRESOURCE(lpClassName) &&
                      wcscmp(lpClassName, WC_CABINET) == 0;
     if (!isCabinet) {
         return original();
+    }
+
+    if (!IsPrimaryShellProcess() && QueryIsPrimaryShellProcess()) {
+        g_isPrimaryShellProcess.store(true, std::memory_order_release);
+        EnsurePrimaryShellServicesStarted();
     }
 
     // Bypass if Shift is held
@@ -2322,32 +2518,17 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
             if (g_sessionRestoredThisLaunch.exchange(
                     true, std::memory_order_seq_cst) == false) {
                 g_sessionRestoreActive.store(true, std::memory_order_seq_cst);
-                g_activeWorkers.fetch_add(1, std::memory_order_seq_cst);
-                WorkerGuard workerGuard(g_activeWorkers);
-                if (g_unloading.load(std::memory_order_seq_cst)) {
+                auto* rinfo = new RestoreInfo{hwnd, tHookEnter, findMs, createMs, NowQpc()};
+                if (!SpawnTrackedWorker(RestoreSessionThread, rinfo)) {
+                    delete rinfo;
                     g_sessionRestoreActive.store(false, std::memory_order_seq_cst);
                     g_sessionRestoredThisLaunch.store(false, std::memory_order_seq_cst);
-                } else {
-                    auto* rinfo = new RestoreInfo{hwnd, tHookEnter, findMs, createMs, NowQpc()};
-                    HANDLE hThread = CreateThread(
-                        nullptr, 0, RestoreSessionThread, rinfo, 0, nullptr);
-                    if (hThread) {
-                        workerGuard.Dismiss();
-                        CloseHandle(hThread);
-                    } else {
-                        delete rinfo;
-                        g_sessionRestoreActive.store(false, std::memory_order_seq_cst);
-                        g_sessionRestoredThisLaunch.store(false, std::memory_order_seq_cst);
-                    }
                 }
             }
         }
         return hwnd;
     }
 
-    // Increment worker count BEFORE checking g_unloading to avoid TOCTOU
-    g_activeWorkers.fetch_add(1, std::memory_order_seq_cst);
-    WorkerGuard workerGuard(g_activeWorkers);
     if (g_unloading.load(std::memory_order_seq_cst)) {
         return original();
     }
@@ -2381,12 +2562,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
 
         // Redirect — window is transparent, thread will close it
         auto* ri = new RedirectInfo{hwnd, existing, seq, tHookEnter, findMs, createMs, ctrlHeld};
-        HANDLE hThread =
-            CreateThread(nullptr, 0, RedirectThread, ri, 0, nullptr);
-        if (hThread) {
-            workerGuard.Dismiss();
-            CloseHandle(hThread);
-        } else {
+        if (!SpawnTrackedWorker(RedirectThread, ri)) {
             delete ri;
             AbortRedirect(hwnd);
         }
@@ -2428,23 +2604,40 @@ static void SendWinMenuMaskKey() {
     SendInput(2, inputs, sizeof(INPUT));
 }
 
-struct WinEHomeCtx {
-    HWND primary;
+struct WinEWorkerCtx {
     uint64_t tStart;
     uint64_t tFindEnd;
+    bool dedupHome;
+    bool ctrlHeld;
 };
 
-static DWORD WINAPI WinEHomeWorker(LPVOID param) {
-    WorkerGuard workerGuard(g_activeWorkers);
-    auto* ctx = static_cast<WinEHomeCtx*>(param);
-    HWND primary = ctx->primary;
-    uint64_t tStart = ctx->tStart;
-    uint64_t tFindEnd = ctx->tFindEnd;
+static DWORD WINAPI WinEWorker(LPVOID param) {
+    auto* ctx = static_cast<WinEWorkerCtx*>(param);
+    const uint64_t tStart = ctx->tStart;
+    const uint64_t tFindEnd = ctx->tFindEnd;
+    const bool dedupHome = ctx->dedupHome;
+    const bool ctrlHeld = ctx->ctrlHeld;
     delete ctx;
 
     ComInitGuard com;
-    if (com.usable() && !g_unloading.load(std::memory_order_seq_cst)) {
-        ComPtr<IShellWindows> sw = ShellWindowsApi::Connect();
+    if (!com.usable() || g_unloading.load(std::memory_order_seq_cst))
+        return 1;
+
+    ComPtr<IShellWindows> sw = ShellWindowsApi::Connect();
+    HWND primary = FindRedirectableExplorer(sw, nullptr);
+    if (g_unloading.load(std::memory_order_seq_cst))
+        return 0;
+
+    if (!primary) {
+        // Only non-redirectable frames (e.g. Control Panel) are open.
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", nullptr, nullptr,
+                      SW_SHOWNORMAL);
+        Wh_Log(L"[WIN+E] no_redirectable_frame=1 total=%.2fms",
+               QpcDeltaMs(tStart, NowQpc()));
+        return 0;
+    }
+
+    if (dedupHome && !ctrlHeld) {
         HWND homeTab = ShellWindowsApi::FindTabByPath(
             sw, kHomeCLSID, nullptr, nullptr);
         if (homeTab && !g_unloading.load(std::memory_order_seq_cst) &&
@@ -2462,11 +2655,12 @@ static DWORD WINAPI WinEHomeWorker(LPVOID param) {
     if (!g_unloading.load(std::memory_order_seq_cst) && IsWindow(primary)) {
         HWND freshTab = FindWindowExW(primary, nullptr, WC_SHELLTAB, nullptr);
         if (freshTab) {
+            FocusExplorerFrame(primary, false);
             PostMessageW(freshTab, WM_COMMAND, CMD_NEW_TAB, 0);
             RequestSessionSave(false);
-            FocusExplorerFrame(primary, true);
-            Wh_Log(L"[WIN+E] dedup_home=0 fallback_new_tab=1 total=%.2fms | hwnd=%p tab=%p",
+            Wh_Log(L"[WIN+E] total=%.2fms | find=%.2fms | hwnd=%p tab=%p",
                    QpcDeltaMs(tStart, NowQpc()),
+                   QpcDeltaMs(tStart, tFindEnd),
                    primary, freshTab);
         }
     }
@@ -2498,39 +2692,14 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam,
                     HWND primary = FindExistingExplorer(nullptr);
                     uint64_t tFindEnd = NowQpc();
                     if (primary) {
-                        HWND shellTab =
-                            FindWindowExW(primary, nullptr, WC_SHELLTAB, nullptr);
-                        if (shellTab) {
+                        auto* ctx = new WinEWorkerCtx{tStart, tFindEnd,
+                                                      dedupHome, ctrlHeld};
+                        if (SpawnTrackedWorker(WinEWorker, ctx)) {
                             SendWinMenuMaskKey();
                             g_swallowEKeyUp = true;
-                            if (dedupHome && !ctrlHeld) {
-                                g_activeWorkers.fetch_add(1, std::memory_order_seq_cst);
-                                WorkerGuard workerGuard(g_activeWorkers);
-                                if (!g_unloading.load(std::memory_order_seq_cst)) {
-                                    auto* ctx = new WinEHomeCtx{primary, tStart, tFindEnd};
-                                    HANDLE hThread = CreateThread(
-                                        nullptr, 0, WinEHomeWorker, ctx, 0, nullptr);
-                                    if (hThread) {
-                                        workerGuard.Dismiss();
-                                        CloseHandle(hThread);
-                                        return 1;
-                                    }
-                                    delete ctx;
-                                }
-                            }
-                            uint64_t tFgStart = NowQpc();
-                            FocusExplorerFrame(primary, false);
-                            uint64_t tFgEnd = NowQpc();
-                            PostMessageW(shellTab, WM_COMMAND, CMD_NEW_TAB, 0);
-                            RequestSessionSave(false);
-                            uint64_t tEnd = NowQpc();
-                            Wh_Log(L"[WIN+E] total=%.2fms | find=%.2fms fg=%.2fms | hwnd=%p tab=%p",
-                                   QpcDeltaMs(tStart, tEnd),
-                                   QpcDeltaMs(tStart, tFindEnd),
-                                   QpcDeltaMs(tFgStart, tFgEnd),
-                                   primary, shellTab);
                             return 1;
                         }
+                        delete ctx;
                     }
                 }
             }
@@ -2573,7 +2742,6 @@ static DWORD WINAPI KeyboardHookThread(LPVOID) {
 // the previously active tab (e.g. Home) selected instead of switching to the
 // matching tab.
 // ---------------------------------------------------------------------------
-#ifdef _WIN64
 #define CMD_SELECT_TAB 0xA221
 
 struct ExplorerTabOrder : IUnknown {
@@ -2745,8 +2913,6 @@ static bool ActivateShellTab(HWND tab) {
 }
 
 static DWORD WINAPI ActivateTabThread(LPVOID param) {
-    WorkerGuard workerGuard(g_activeWorkers);
-
     HWND tab = static_cast<HWND>(param);
     // Allow ShellWindows RPC caller to finish restoring/foregrounding first
     Sleep(30);
@@ -2778,8 +2944,6 @@ static HRESULT STDMETHODCALLTYPE FindWindowSW_Hook(void* self,
         cls != SWC_DESKTOP && (options & SWFO_NEEDDISPATCH) &&
         !(GetAsyncKeyState(VK_SHIFT) & 0x8000) &&
         !(GetAsyncKeyState(VK_CONTROL) & 0x8000)) {
-        g_activeWorkers.fetch_add(1, std::memory_order_seq_cst);
-        WorkerGuard workerGuard(g_activeWorkers);
         if (g_unloading.load(std::memory_order_seq_cst))
             return hr;
 
@@ -2792,12 +2956,7 @@ static HRESULT STDMETHODCALLTYPE FindWindowSW_Hook(void* self,
                 HWND tab = nullptr;
                 if (SUCCEEDED(browser->GetWindow(&tab)) && tab &&
                     HasWindowClass(tab, WC_SHELLTAB)) {
-                    HANDLE hThread = CreateThread(
-                        nullptr, 0, ActivateTabThread, tab, 0, nullptr);
-                    if (hThread) {
-                        workerGuard.Dismiss();
-                        CloseHandle(hThread);
-                    }
+                    (void)SpawnTrackedWorker(ActivateTabThread, tab);
                 }
             }
         }
@@ -2869,10 +3028,6 @@ static void InstallTabActivationHooks() {
            FrameBrowserTab_Original ? 1 : 0,
            g_tabActivationReady.load(std::memory_order_acquire) ? 1 : 0);
 }
-#else
-static bool ActivateShellTab(HWND) { return false; }
-static void InstallTabActivationHooks() {}
-#endif
 
 // ---------------------------------------------------------------------------
 // Mod lifecycle
@@ -2881,26 +3036,17 @@ BOOL Wh_ModInit() {
     g_unloading.store(false, std::memory_order_seq_cst);
     LoadSettings();
 
-    Wh_SetFunctionHook(reinterpret_cast<void*>(CreateWindowExW),
-                        reinterpret_cast<void*>(CreateWindowExW_Hook),
-                        reinterpret_cast<void**>(&CreateWindowExW_Original));
-    Wh_SetFunctionHook(reinterpret_cast<void*>(ShowWindow),
-                        reinterpret_cast<void*>(ShowWindow_Hook),
-                        reinterpret_cast<void**>(&ShowWindow_Original));
+    WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
+                                   &CreateWindowExW_Original);
+    WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook,
+                                   &ShowWindow_Original);
 
-    // Only install WH_KEYBOARD_LL and session tracking in the primary shell
-    // explorer.exe process. Start before InstallTabActivationHooks so Win+E
-    // works immediately even while Windhawk fetches ExplorerFrame.dll PDB symbols.
-    if (IsPrimaryShellProcess()) {
-        if (g_clearSavedTabsCache.load(std::memory_order_relaxed))
-            SessionStore::Clear();
-        g_hookThread = CreateThread(nullptr, 0, KeyboardHookThread,
-                                    nullptr, 0, &g_hookThreadId);
-        if (g_rememberOpenTabs.load(std::memory_order_relaxed)) {
-            SubclassExistingExplorerFrames();
-            EnsureSaveWorkerStarted();
-            RequestSessionSave(false);
-        }
+    // If Explorer is already running, initialize primary shell services now.
+    // Otherwise CreateWindowExW_Hook detects Shell_TrayWnd (or CabinetWClass
+    // fallback) and starts them once the desktop process finishes initializing.
+    if (QueryIsPrimaryShellProcess()) {
+        g_isPrimaryShellProcess.store(true, std::memory_order_release);
+        EnsurePrimaryShellServicesStarted();
     }
 
     InstallTabActivationHooks();
@@ -2943,69 +3089,88 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    const ULONGLONG deadline = GetTickCount64() + 2000;
-    auto remainingMs = [deadline]() -> DWORD {
-        const ULONGLONG now = GetTickCount64();
-        return (now < deadline) ? static_cast<DWORD>(deadline - now) : 0;
-    };
-
-    // 1. Signal unloading
+    // 1. Signal unloading before touching threads or handles
     g_unloading.store(true, std::memory_order_seq_cst);
 
     // 2. Remove window subclasses with zero locks held
     RemoveAllFrameSubclasses();
 
-    // 3. Signal hook thread and save worker
-    if (g_hookThread && g_hookThreadId)
-        PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
-    if (HANDLE ev = g_saveWakeEvent.load(std::memory_order_acquire))
-        SetEvent(ev);
-
-    // 4. Wait on hook thread, save worker, and active workers within shared deadline
-    if (g_hookThread) {
-        WaitForSingleObject(g_hookThread, remainingMs());
-        CloseHandle(g_hookThread);
+    // 3. Snapshot hook thread and save worker handles under g_sessionLock
+    HANDLE hookThread = nullptr;
+    DWORD hookThreadId = 0;
+    HANDLE saveWorker = nullptr;
+    HANDLE saveEv = nullptr;
+    {
+        SrwLockGuard lock(&g_sessionLock);
+        hookThread = g_hookThread;
+        hookThreadId = g_hookThreadId;
         g_hookThread = nullptr;
         g_hookThreadId = 0;
+        saveWorker = g_saveWorkerThread;
+        saveEv = g_saveWakeEvent.load(std::memory_order_acquire);
     }
 
-    DWORD workerWaitResult = WAIT_OBJECT_0;
-    if (g_saveWorkerThread)
-        workerWaitResult = WaitForSingleObject(g_saveWorkerThread, remainingMs());
-
-    while (g_activeWorkers.load(std::memory_order_seq_cst) > 0 &&
-           GetTickCount64() < deadline) {
-        Sleep(10);
-    }
-    const LONG remaining = g_activeWorkers.load(std::memory_order_seq_cst);
-    if (remaining > 0) {
-        Wh_Log(L"[UNINIT] Worker drain timed out with %ld active worker(s)",
-               remaining);
+    // 4. Signal and wait for the keyboard hook thread to exit completely
+    if (hookThread) {
+        for (;;) {
+            if (hookThreadId)
+                PostThreadMessageW(hookThreadId, WM_QUIT, 0, 0);
+            if (WaitForSingleObject(hookThread, 50) == WAIT_OBJECT_0)
+                break;
+        }
+        CloseHandle(hookThread);
     }
 
-    // 5. Release session resources only when save worker and all active workers exited
-    if ((g_saveWorkerThread == nullptr || workerWaitResult == WAIT_OBJECT_0) &&
-        remaining == 0) {
+    // 5. Wake save worker early and drain all tracked worker threads
+    if (saveEv)
+        SetEvent(saveEv);
+
+    for (;;) {
+        std::vector<HANDLE> pending;
+        {
+            SrwLockGuard lock(&g_workersLock);
+            if (g_workerHandles && !g_workerHandles->empty())
+                pending.swap(*g_workerHandles);
+        }
+        if (pending.empty())
+            break;
+        for (HANDLE h : pending) {
+            WaitForSingleObject(h, INFINITE);
+            CloseHandle(h);
+        }
+    }
+
+    // 6. Wait for the save worker thread to exit completely before closing its event
+    if (saveWorker) {
+        WaitForSingleObject(saveWorker, INFINITE);
+        CloseHandle(saveWorker);
+    }
+
+    // 7. Release event and session state only after all threads have exited
+    {
+        SrwLockGuard lock(&g_sessionLock);
+        g_saveWorkerThread = nullptr;
         HANDLE ev = g_saveWakeEvent.exchange(nullptr, std::memory_order_seq_cst);
         if (ev)
             CloseHandle(ev);
-        if (g_saveWorkerThread) {
-            CloseHandle(g_saveWorkerThread);
-            g_saveWorkerThread = nullptr;
-        }
-        SessionSnapshot cached = CopyCachedSnapshot();
-        if (!cached.tabs.empty() &&
-            g_rememberOpenTabs.load(std::memory_order_relaxed)) {
-            SessionStore::SaveSnapshot(cached);
-        }
+    }
+
+    SessionSnapshot cached = CopyCachedSnapshot();
+    if (!cached.tabs.empty() &&
+        g_rememberOpenTabs.load(std::memory_order_relaxed)) {
+        SessionStore::SaveSnapshot(cached);
+    }
+
+    {
         SrwLockGuard lock(&g_sessionLock);
         delete g_lastSavedPayload;
         g_lastSavedPayload = nullptr;
         delete g_cachedSnapshot;
         g_cachedSnapshot = nullptr;
-    } else if (g_saveWorkerThread != nullptr &&
-               workerWaitResult != WAIT_OBJECT_0) {
-        Wh_Log(L"[UNINIT] Save worker wait timed out (result=%lu); keeping handles/state",
-               workerWaitResult);
+    }
+    {
+        SrwLockGuard lock(&g_workersLock);
+        delete g_workerHandles;
+        g_workerHandles = nullptr;
     }
 }
