@@ -1642,13 +1642,13 @@
     $name:de-DE: Standardcursor bei Taskleisten-Vorschauen
     $name:it-IT: Cursore nativo sulle anteprime della barra delle applicazioni
     $name:es-ES: Cursor nativo en las vistas previas de la barra de tareas
-    $description: Shows the regular Windows cursor while hovering taskbar and Alt+Tab previews, so the pointer never disappears there. The animated pointer returns as soon as you leave the preview. It also shows it over UAC prompts and over windows of apps running as administrator.
-    $description:pt-PT: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização. Também o mostra nos pedidos do UAC e em janelas de apps executadas como administrador.
-    $description:pt-BR: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização. Também o mostra nos pedidos do UAC e em janelas de apps executados como administrador.
-    $description:fr-FR: Affiche le curseur Windows normal au survol des aperçus de la barre des tâches et d'Alt+Tab, pour que le pointeur ne disparaisse jamais. Le pointeur animé revient dès que vous quittez l'aperçu. Il l'affiche aussi sur les invites UAC et sur les fenêtres d'applications exécutées en administrateur.
-    $description:de-DE: Zeigt den normalen Windows-Cursor über Vorschauen der Taskleiste und von Alt+Tab, damit der Zeiger dort nie verschwindet. Der animierte Zeiger kehrt zurück, sobald die Vorschau verlassen wird. Er erscheint auch bei UAC-Abfragen und über Fenstern von Apps mit Administratorrechten.
-    $description:it-IT: Mostra il cursore normale di Windows sopra le anteprime della barra delle applicazioni e di Alt+Tab, così il puntatore non scompare mai. Il puntatore animato torna appena esci dall'anteprima. Lo mostra anche sulle richieste UAC e sulle finestre delle app eseguite come amministratore.
-    $description:es-ES: Muestra el cursor normal de Windows sobre las vistas previas de la barra de tareas y de Alt+Tab, para que el puntero nunca desaparezca. El puntero animado vuelve al salir de la vista previa. También lo muestra en las solicitudes de UAC y sobre ventanas de apps ejecutadas como administrador.
+    $description: Shows the regular Windows cursor while hovering taskbar and Alt+Tab previews, so the pointer never disappears there. The animated pointer returns as soon as you leave the preview. It also shows it over windows of apps running as administrator. (UAC prompts always show the regular cursor.)
+    $description:pt-PT: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização. Também o mostra em janelas de apps executadas como administrador. (Os pedidos do UAC mostram sempre o cursor normal.)
+    $description:pt-BR: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização. Também o mostra em janelas de apps executados como administrador. (Os pedidos do UAC mostram sempre o cursor normal.)
+    $description:fr-FR: Affiche le curseur Windows normal au survol des aperçus de la barre des tâches et d'Alt+Tab, pour que le pointeur ne disparaisse jamais. Le pointeur animé revient dès que vous quittez l'aperçu. Il l'affiche aussi sur les fenêtres d'applications exécutées en administrateur. (Les invites UAC affichent toujours le curseur normal.)
+    $description:de-DE: Zeigt den normalen Windows-Cursor über Vorschauen der Taskleiste und von Alt+Tab, damit der Zeiger dort nie verschwindet. Der animierte Zeiger kehrt zurück, sobald die Vorschau verlassen wird. Er erscheint auch über Fenstern von Apps mit Administratorrechten. (UAC-Abfragen zeigen immer den normalen Cursor.)
+    $description:it-IT: Mostra il cursore normale di Windows sopra le anteprime della barra delle applicazioni e di Alt+Tab, così il puntatore non scompare mai. Il puntatore animato torna appena esci dall'anteprima. Lo mostra anche sulle finestre delle app eseguite come amministratore. (Le richieste UAC mostrano sempre il cursore normale.)
+    $description:es-ES: Muestra el cursor normal de Windows sobre las vistas previas de la barra de tareas y de Alt+Tab, para que el puntero nunca desaparezca. El puntero animado vuelve al salir de la vista previa. También lo muestra sobre ventanas de apps ejecutadas como administrador. (Las solicitudes de UAC muestran siempre el cursor normal.)
   - PauseInFullscreen: true
     $name: Pause in Fullscreen Apps and Games
     $name:pt-PT: Pausar em jogos e aplicações em ecrã inteiro
@@ -4394,7 +4394,6 @@ void UpdateMusic(const Settings& settings, float elapsed) {
     // The meter also tells when something is playing, so the loopback capture
     // only runs while there is sound (it would otherwise keep the PC awake).
     static DWORD lastAudibleTick = 0;
-    bool audibleNow = false;
     if (wantPulse || wantViz) {
         const DWORD now = GetTickCount();
         // The default output device can change: look it up again now and then.
@@ -4409,7 +4408,7 @@ void UpdateMusic(const Settings& settings, float elapsed) {
             peak = 0.0f;
         }
         peak = std::clamp(peak, 0.0f, 1.0f);
-        if (peak >= 0.004f) { lastAudibleTick = now; audibleNow = true; }
+        if (peak >= 0.004f) lastAudibleTick = now;
         // Auto gain so quiet and loud listening levels both look alive.
         g_musicReference = std::max(0.12f, g_musicReference - elapsed * 0.05f);
         g_musicReference = std::max(g_musicReference, peak);
@@ -4422,7 +4421,6 @@ void UpdateMusic(const Settings& settings, float elapsed) {
     }
     const bool captureNow = wantViz && lastAudibleTick &&
                             GetTickCount() - lastAudibleTick < 4000;
-    (void)audibleNow;
     UpdateVisualizer(captureNow, settings.musicStrength / 100.0f, elapsed);
     const float rate = target > g_musicEnvelope ? 38.0f : 5.5f;
     g_musicEnvelope += (target - g_musicEnvelope) *
@@ -6589,11 +6587,13 @@ void UpdateNativeCursorMode(const Settings& settings, POINT point) {
         g_enabled && settings.pauseInFullscreen && IsFullscreenAppRunning();
     const bool overPreview = g_enabled && settings.useAnimatedCursors &&
         settings.nativeCursorOnPreviews && IsPreviewContextAtPoint(point);
-    const bool overUnreachable = g_enabled && settings.useAnimatedCursors &&
-        settings.nativeCursorOnPreviews &&
-        (IsConsentProcessRunning() || IsSecureDesktopActive() ||
-         IsElevatedWindowAtPoint(point));
-    const bool wantNative = overPreview || overUnreachable ||
+    // UAC / secure desktop: always needed, otherwise the pointer is invisible.
+    const bool overSecure = g_enabled && settings.useAnimatedCursors &&
+        (IsConsentProcessRunning() || IsSecureDesktopActive());
+    const bool overElevated = g_enabled && settings.useAnimatedCursors &&
+        settings.nativeCursorOnPreviews && IsElevatedWindowAtPoint(point);
+    const bool overUnreachable = overSecure || overElevated;
+    const bool wantNative = overPreview || overSecure || overElevated ||
         (g_fullscreenPaused && settings.useAnimatedCursors);
 
     const DWORD now = GetTickCount();
