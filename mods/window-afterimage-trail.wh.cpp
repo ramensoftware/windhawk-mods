@@ -2,7 +2,7 @@
 // @id              window-afterimage-trail
 // @name            Window Afterimage Trail
 // @description     Leaves a fading afterimage trail behind windows while they are dragged, matching the pointer and drag afterimage trails
-// @version         0.1.1
+// @version         0.1.3
 // @author          NovaTweaking
 // @github          https://github.com/Nova31k
 // @homepage        https://linktr.ee/NovaTweaking
@@ -190,10 +190,18 @@ https://github.com/sidlikesgrapess/CursorMotionBlur
 #define BLUR_START_SPEED    100.0
 #define BLUR_FULL_SPEED     2000.0
 #define BLUR_SPEED_WINDOW_MS 20.0
+// Direction is estimated from the net displacement over a short timestamped
+// position window, independent of the scalar path-speed intensity. The line
+// orientation (symmetric blur, period 180 degrees) is then low-passed with a
+// short time constant so reversals and diagonal corrections rotate smoothly
+// instead of snapping.
+#define BLUR_DIR_WINDOW_MS  12.0
+#define BLUR_DIR_MIN_DISP_PX 0.50
+#define BLUR_DIR_SMOOTH_MS  9.0
 // Velocity-vector smoothing and prompt stop decay. Samples arrive in OS move
 // bursts (one per displayed frame while dragging); the hold covers one 60 Hz
 // interval so a normal gap between updates does not make the blur breathe,
-// and once motion really stops the vector decays to zero in a few ms.
+// and once motion really stops the speed decays to zero in a few ms.
 #define BLUR_VEL_TAU_MS     26.0
 #define BLUR_VEL_HOLD_MS    17.5
 #define BLUR_VEL_DECAY_MS   4.5
@@ -236,13 +244,21 @@ https://github.com/sidlikesgrapess/CursorMotionBlur
 #define DWMWA_USE_IMMERSIVE_DARK_MODE_OLD_ 19
 #define DWMWCP_DONOTROUND_ 1
 
-struct Sample { int x, y, w, h; LONGLONG t; };
+// td is the sub-millisecond QPC timestamp (ms) used for velocity/direction
+// estimation and trail path spacing; t remains the integer-ms timestamp for
+// existing timing/keep logic.
+struct Sample { int x, y, w, h; LONGLONG t; double td; };
 // Trail copies sampled along the live path; sub-millisecond timestamps keep
 // dense copies individually graded by age. On release/stop this list is
 // snapshotted in place (fade0) so the fade never re-spaces or jumps copies.
 struct TrailCopy { int x, y; double t; float fade0; };
 static TrailCopy g_copies[MAX_TRAIL_COPIES];
 static int g_copyN;
+// Current signed movement heading for the trail geometry (unit vector from the
+// newest path step). Used only to keep trail copies behind the live window and
+// to discard retraced pre-turnaround history; blur/strength use their own path.
+static double g_trailGeomHX = 1.0, g_trailGeomHY = 0.0;
+static bool g_trailGeomValid;
 
 static bool g_topmostTrail;
 static bool g_overlayExcluded;
@@ -636,13 +652,21 @@ static bool g_sessionWasTopmost;
 
 static Sample g_hist[MAX_SAMPLES];
 static int g_histN;
-// Smoothed window velocity vector (px/s), updated on every changed position
-// sample under g_histLock. Direction comes directly from the vector
-// (atan2(vy, vx)), so diagonal drags blur along their true angle and heading
-// changes rotate smoothly instead of snapping between horizontal/vertical.
+// Smoothed window velocity vector (px/s), kept for diagnostics/reset state.
+// Blur speed and direction are computed separately from the short timestamped
+// position history so reversals cannot cancel the scalar speed.
 static double g_velX, g_velY;
 static float g_dbgVelSpeed, g_dbgVelX, g_dbgVelY, g_dbgVelAge;
 static LONGLONG g_velLastT;
+// Sub-millisecond timestamp of the last distinct position change (guarded by
+// g_histLock). Used for the prompt stop hold/decay of the scalar path speed.
+static double g_velLastTd;
+// Last valid blur direction target (line unit vector) and scalar speed, kept
+// across tiny net-displacement moments and DPI crossings so the direction and
+// intensity do not collapse when a single short window is ambiguous.
+static float g_blurDirCacheX, g_blurDirCacheY;
+static double g_blurSpeedCache;
+static bool g_blurDirCacheValid;
 // Last distinct position change observed by TrackThread (duplicate history
 // samples appended by the RenderThread fallback must not shrink the dt used
 // for velocity steps).
@@ -5014,9 +5038,10 @@ static void UpdateVelocityLocked(int px, int py, LONGLONG pt, int x, int y, LONG
     g_velLastT = now;
 }
 
-static void AppendHistorySample(int x, int y, int w, int h, LONGLONG now) {
+static void AppendHistorySample(int x, int y, int w, int h, LONGLONG now, double nowD) {
     if (g_histTransitionGuard.load(std::memory_order_relaxed)) return;
     AcquireSRWLockExclusive(&g_histLock);
+    if (g_histN > 0 && nowD < g_hist[g_histN - 1].td) nowD = g_hist[g_histN - 1].td;
     bool had = g_histN > 0;
     bool changed = !had || g_hist[g_histN - 1].x != x || g_hist[g_histN - 1].y != y ||
                    g_hist[g_histN - 1].w != w || g_hist[g_histN - 1].h != h;
@@ -5027,10 +5052,9 @@ static void AppendHistorySample(int x, int y, int w, int h, LONGLONG now) {
     if (changed) g_lastMove = now;
     if (changed && !g_crossGuard.load(std::memory_order_relaxed)) {
         // Update velocity on every distinct position change using the last
-        // distinct change timestamp, independent of duplicate history rows
-        // (which may be appended/overwritten at the same millisecond). After a
-        // DPI-crossing guard, re-seed the reference position without feeding
-        // the reshape pause into the velocity average.
+        // distinct change timestamp, independent of duplicate history rows.
+        // After a DPI-crossing guard, re-seed the reference position without
+        // feeding the reshape pause into the velocity average.
         bool reseed = g_velReseed.exchange(false, std::memory_order_relaxed);
         if (!reseed && g_velHavePos) {
             UpdateVelocityLocked(g_velPosX, g_velPosY, g_velPosT, x, y, now);
@@ -5039,36 +5063,38 @@ static void AppendHistorySample(int x, int y, int w, int h, LONGLONG now) {
         g_velPosY = y;
         g_velPosT = now;
         g_velHavePos = true;
+        g_velLastT = now;
+        g_velLastTd = nowD;
     }
-    if (changed && g_histN && g_hist[g_histN - 1].t == now) {
-        g_hist[g_histN - 1].x = x;
-        g_hist[g_histN - 1].y = y;
-        g_hist[g_histN - 1].w = w;
-        g_hist[g_histN - 1].h = h;
-    } else if (changed || !had || now - g_hist[g_histN - 1].t >= 2) {
+    // Append every distinct position change, even when two changes land in the
+    // same integer millisecond, so rapid back-and-forth micro-movements are
+    // preserved as separate path turns. Sub-ms td keeps their durations exact.
+    bool append = !had || changed || (nowD - g_hist[g_histN - 1].td >= 2.0);
+    if (append) {
 #ifdef WAT_DIAG
         if (changed && had) {
-            Sample ns = {x, y, w, h, now};
+            Sample ns = {x, y, w, h, (LONGLONG)nowD, nowD};
             double jump = EdgeStepDist(g_hist[g_histN - 1], ns);
-            if (jump > 400.0 || now < g_hist[g_histN - 1].t) {
-                DIAG("hist_jump,src=append,jump=%.1f,prev=%d,%d,%d,%d,%lld,new=%d,%d,%d,%d,%lld,t=%.3f",
-                     jump, g_hist[g_histN - 1].x, g_hist[g_histN - 1].y, g_hist[g_histN - 1].w, g_hist[g_histN - 1].h, g_hist[g_histN - 1].t,
-                     x, y, w, h, now, (double)now);
+            if (jump > 400.0 || nowD < g_hist[g_histN - 1].td) {
+                DIAG("hist_jump,src=append,jump=%.1f,prev=%d,%d,%d,%d,%.3f,new=%d,%d,%d,%d,%.3f,t=%.3f",
+                     jump, g_hist[g_histN - 1].x, g_hist[g_histN - 1].y, g_hist[g_histN - 1].w, g_hist[g_histN - 1].h, g_hist[g_histN - 1].td,
+                     x, y, w, h, nowD, (double)now);
             }
         }
 #endif
-        if (now < g_hist[g_histN - 1].t) now = g_hist[g_histN - 1].t;
+        LONGLONG sampleT = (LONGLONG)nowD;
+        if (had && sampleT < g_hist[g_histN - 1].t) sampleT = g_hist[g_histN - 1].t;
         if (g_histN == MAX_SAMPLES) {
             memmove(g_hist, g_hist + 1, (MAX_SAMPLES - 1) * sizeof(Sample));
             g_histN--;
         }
-        g_hist[g_histN++] = {x, y, w, h, now};
+        g_hist[g_histN++] = {x, y, w, h, sampleT, nowD};
     }
     int trailMs = g_trailMs.load(std::memory_order_relaxed);
-    LONGLONG keep = (LONGLONG)(trailMs * 2.8) + 16;
-    if (keep < SHOW_WINDOW_MS + 8) keep = SHOW_WINDOW_MS + 8;
+    double keep = (double)trailMs * 2.8 + 16.0;
+    if (keep < SHOW_WINDOW_MS + 8.0) keep = SHOW_WINDOW_MS + 8.0;
     int drop = 0;
-    while (g_histN - drop > 1 && now - g_hist[drop].t > keep) drop++;
+    while (g_histN - drop > 1 && nowD - g_hist[drop].td > keep) drop++;
     if (drop) {
         memmove(g_hist, g_hist + drop, (size_t)(g_histN - drop) * sizeof(Sample));
         g_histN -= drop;
@@ -5144,10 +5170,11 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
 
     // Speed over the trail window and over the last few ms, like the pointer/drag trail.
     int trailMs = g_trailMs.load(std::memory_order_relaxed);
+    double histNow = QpcMs();
     int j = g_histN - 1;
-    while (j > 0 && now - g_hist[j - 1].t <= SHOW_WINDOW_MS) j--;
+    while (j > 0 && histNow - g_hist[j - 1].td <= SHOW_WINDOW_MS) j--;
     int first = g_histN - 1;
-    while (first > 0 && now - g_hist[first - 1].t <= trailMs) first--;
+    while (first > 0 && histNow - g_hist[first - 1].td <= trailMs) first--;
     double path = 0, recentPath = 0;
     for (int i = first + 1; i < g_histN; i++) {
         path += EdgeStepDist(g_hist[i - 1], g_hist[i]);
@@ -5155,19 +5182,19 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
     for (int i = j + 1; i < g_histN; i++) {
         recentPath += EdgeStepDist(g_hist[i - 1], g_hist[i]);
     }
-    LONGLONG dt = g_histN > 1 ? g_hist[g_histN - 1].t - g_hist[first].t : 0;
-    double speed = dt >= 4 ? path * 1000.0 / dt : 0;
-    LONGLONG recentDt = now - g_hist[j].t;
-    double recentSpeed = recentDt >= 4 ? recentPath * 1000.0 / recentDt : 0;
+    double dt = g_histN > 1 ? g_hist[g_histN - 1].td - g_hist[first].td : 0.0;
+    double speed = dt >= 4.0 ? path * 1000.0 / dt : 0.0;
+    double recentDt = histNow - g_hist[j].td;
+    double recentSpeed = recentDt >= 4.0 ? recentPath * 1000.0 / recentDt : 0.0;
     // Hide-when-fast uses a shorter path window than the visual trail so a
     // stop is noticed promptly instead of staying hidden on stale 75 ms motion
     // history (which caused 200-467 ms restore latency and rest-state blinks).
     int hf = g_histN - 1;
-    while (hf > 0 && now - g_hist[hf - 1].t <= 36) hf--;
+    while (hf > 0 && histNow - g_hist[hf - 1].td <= 36.0) hf--;
     double hidePath = 0;
     for (int i = hf + 1; i < g_histN; i++) hidePath += EdgeStepDist(g_hist[i - 1], g_hist[i]);
-    LONGLONG hideDt = g_histN > 1 ? g_hist[g_histN - 1].t - g_hist[hf].t : 0;
-    double hideSpeedCur = hideDt >= 4 ? hidePath * 1000.0 / (double)hideDt : speed;
+    double hideDt = g_histN > 1 ? g_hist[g_histN - 1].td - g_hist[hf].td : 0.0;
+    double hideSpeedCur = hideDt >= 4.0 ? hidePath * 1000.0 / hideDt : speed;
 
     bool hideWhenFast = g_hideWhenFast.load(std::memory_order_relaxed) != 0;
     int hideSpeed = g_hideSpeed.load(std::memory_order_relaxed);
@@ -6561,31 +6588,116 @@ static inline double BlurStrengthFromSpeed(double speed) {
 }
 
 static void ComputeBlurTarget(float* outRadius, float* outDirX, float* outDirY) {
-    LONGLONG nowMs = Now();
+    double nowD = QpcMs();
+    double rawSpeed = 0.0;
+    double dirDx = 0.0, dirDy = 0.0;
+    bool haveDir = false;
+    bool crossGuard = g_crossGuard.load(std::memory_order_relaxed);
+
     AcquireSRWLockShared(&g_histLock);
-    double vx = g_velX, vy = g_velY;
-    LONGLONG lastT = g_velLastT;
-    ReleaseSRWLockShared(&g_histLock);
-    if (lastT <= 0) { vx = 0.0; vy = 0.0; }
-    LONGLONG graceT = g_velGraceT.load(std::memory_order_relaxed);
-    if (graceT > lastT) lastT = graceT;
-    double age = lastT > 0 ? (double)(nowMs - lastT) : 1e9;
-    if (age < 0.0) age = 0.0;
-    if (g_crossGuard.load(std::memory_order_relaxed)) age = 0.0;
-    if (age > BLUR_VEL_HOLD_MS) {
-        double decay = exp(-(age - BLUR_VEL_HOLD_MS) / BLUR_VEL_DECAY_MS);
-        vx *= decay;
-        vy *= decay;
+    int hn = g_histN;
+    // Scalar intensity speed: path length over the short timestamped window.
+    // Using path speed instead of net-vector magnitude means a reversal cannot
+    // cancel the speed and collapse the blur radius while the window is still
+    // moving quickly.
+    double speedCut = nowD - BLUR_SPEED_WINDOW_MS;
+    int firstSpeed = -1, lastSpeed = -1;
+    double path = 0.0;
+    for (int i = 0; i < hn; i++) {
+        if (g_hist[i].td < speedCut) continue;
+        if (firstSpeed < 0) {
+            firstSpeed = i;
+            lastSpeed = i;
+            continue;
+        }
+        path += EdgeStepDist(g_hist[i - 1], g_hist[i]);
+        lastSpeed = i;
     }
-    double speed = sqrt(vx * vx + vy * vy);
+    if (firstSpeed >= 0 && lastSpeed > firstSpeed) {
+        double dt = g_hist[lastSpeed].td - g_hist[firstSpeed].td;
+        if (dt > 0.001) rawSpeed = path * 1000.0 / dt;
+    }
+
+    // Direction target: net displacement over a short timestamped window gives
+    // a stable heading without per-sample differentiation noise or a long lag.
+    // If the net displacement is tiny at a turnaround, fall back to the most
+    // recent nonzero step within the same short history; line orientation is
+    // symmetric modulo 180 degrees, so a pure reversal keeps its line.
+    double dirCut = nowD - BLUR_DIR_WINDOW_MS;
+    int firstDir = -1;
+    for (int i = 0; i < hn; i++) {
+        if (g_hist[i].td >= dirCut) {
+            firstDir = i;
+            break;
+        }
+    }
+    if (firstDir >= 0 && hn - 1 > firstDir) {
+        double dx = (double)g_hist[hn - 1].x - g_hist[firstDir].x;
+        double dy = (double)g_hist[hn - 1].y - g_hist[firstDir].y;
+        double mag = sqrt(dx * dx + dy * dy);
+        if (mag >= BLUR_DIR_MIN_DISP_PX) {
+            dirDx = dx / mag;
+            dirDy = dy / mag;
+            haveDir = true;
+        }
+    }
+    if (!haveDir && hn > 1) {
+        for (int i = hn - 2; i >= 0 && i >= hn - 40; i--) {
+            if (g_hist[i].td < nowD - 24.0) break;
+            double dx = (double)g_hist[hn - 1].x - g_hist[i].x;
+            double dy = (double)g_hist[hn - 1].y - g_hist[i].y;
+            double mag = sqrt(dx * dx + dy * dy);
+            if (mag >= 0.25) {
+                dirDx = dx / mag;
+                dirDy = dy / mag;
+                haveDir = true;
+                break;
+            }
+        }
+    }
+    double lastMoveD = g_velLastTd;
+    ReleaseSRWLockShared(&g_histLock);
+
+    LONGLONG graceT = g_velGraceT.load(std::memory_order_relaxed);
+    if ((double)graceT > lastMoveD) lastMoveD = (double)graceT;
+    double age = lastMoveD > 0.0 ? nowD - lastMoveD : 1e9;
+    if (age < 0.0) age = 0.0;
+    if (crossGuard) {
+        rawSpeed = g_blurSpeedCache;
+        if (g_blurDirCacheValid) {
+            dirDx = g_blurDirCacheX;
+            dirDy = g_blurDirCacheY;
+            haveDir = true;
+        }
+        age = 0.0;
+    } else {
+        if (age > BLUR_VEL_HOLD_MS) {
+            rawSpeed *= exp(-(age - BLUR_VEL_HOLD_MS) / BLUR_VEL_DECAY_MS);
+        }
+        g_blurSpeedCache = rawSpeed;
+        if (haveDir) {
+            g_blurDirCacheX = (float)dirDx;
+            g_blurDirCacheY = (float)dirDy;
+            g_blurDirCacheValid = true;
+        } else if (g_blurDirCacheValid) {
+            dirDx = g_blurDirCacheX;
+            dirDy = g_blurDirCacheY;
+            haveDir = true;
+        }
+    }
+
+    double speed = rawSpeed > 0.0 ? rawSpeed : 0.0;
     g_dbgVelSpeed = (float)speed;
-    g_dbgVelX = (float)vx;
-    g_dbgVelY = (float)vy;
+    g_dbgVelX = haveDir ? (float)(dirDx * speed) : 0.0f;
+    g_dbgVelY = haveDir ? (float)(dirDy * speed) : 0.0f;
     g_dbgVelAge = (float)age;
     float dirX = 0.0f, dirY = 0.0f;
-    if (speed > 1.0) {
-        dirX = (float)(vx / speed);
-        dirY = (float)(vy / speed);
+    if (haveDir) {
+        dirX = (float)dirDx;
+        dirY = (float)dirDy;
+    } else if (speed > 1.0) {
+        dirX = 0.0f;
+        dirY = -1.0f;
     }
     int amount = g_blurAmount.load(std::memory_order_relaxed);
     if (amount < BLUR_AMOUNT_MIN) amount = BLUR_AMOUNT_MIN;
@@ -7288,9 +7400,11 @@ static void UpdateTrailBlur() {
     if (maxR < 0) maxR = 0;
     g_blurTargetDbg = targetR;
     if (targetR > (float)(maxR / 2.0)) targetR = (float)(maxR / 2.0);
-    // Direction comes from the smoothed velocity vector. g_liveDir is only
-    // gently low-passed here so the blur line rotates continuously (diagonal
-    // intermediate angles) through heading changes.
+    // Direction comes from the short-history target in ComputeBlurTarget.
+    // Motion blur is symmetric, so the line orientation has period 180 degrees;
+    // wrap the shortest signed line-angle change and low-pass that angle. This
+    // rotates diagonal/obtuse changes smoothly instead of snapping the vector,
+    // while a pure reversal keeps the same line orientation.
     if (mdx != 0.0f || mdy != 0.0f) {
         if (g_liveDirX == 0.0f && g_liveDirY == 0.0f) {
             g_liveDirX = mdx;
@@ -7298,37 +7412,17 @@ static void UpdateTrailBlur() {
         } else {
             double dmag = sqrt((double)mdx * mdx + (double)mdy * mdy);
             double ix = mdx / dmag, iy = mdy / dmag;
-            double dot = (double)g_liveDirX * ix + (double)g_liveDirY * iy;
-            // Reversal (180 deg) is the same line for a symmetric motion blur;
-            // snapping the vector sign avoids sweeping through perpendicular.
-            if (dot < 0.0) {
-                if (dot < -0.70) {
-                    g_liveDirX = (float)ix;
-                    g_liveDirY = (float)iy;
-                } else {
-                    const double kPi = 3.14159265358979323846;
-                    double curAng = atan2((double)g_liveDirY, (double)g_liveDirX);
-                    double tgtAng = atan2(iy, ix);
-                    double diff = tgtAng - curAng;
-                    while (diff > kPi) diff -= 2.0 * kPi;
-                    while (diff < -kPi) diff += 2.0 * kPi;
-                    double kd = 1.0 - exp(-dt / 0.012);
-                    double ang = curAng + diff * kd;
-                    g_liveDirX = (float)cos(ang);
-                    g_liveDirY = (float)sin(ang);
-                }
-            } else {
-                const double kPi = 3.14159265358979323846;
-                double curAng = atan2((double)g_liveDirY, (double)g_liveDirX);
-                double tgtAng = atan2(iy, ix);
-                double diff = tgtAng - curAng;
-                while (diff > kPi) diff -= 2.0 * kPi;
-                while (diff < -kPi) diff += 2.0 * kPi;
-                double kd = 1.0 - exp(-dt / 0.012);
-                double ang = curAng + diff * kd;
-                g_liveDirX = (float)cos(ang);
-                g_liveDirY = (float)sin(ang);
-            }
+            const double kPi = 3.14159265358979323846;
+            const double kHalfPi = 1.5707963267948966;
+            double curAng = atan2((double)g_liveDirY, (double)g_liveDirX);
+            double tgtAng = atan2(iy, ix);
+            double diff = tgtAng - curAng;
+            while (diff > kHalfPi) diff -= kPi;
+            while (diff <= -kHalfPi) diff += kPi;
+            double kd = 1.0 - exp(-dt / (BLUR_DIR_SMOOTH_MS / 1000.0));
+            double ang = curAng + diff * kd;
+            g_liveDirX = (float)cos(ang);
+            g_liveDirY = (float)sin(ang);
         }
     }
     bool rising = targetR > g_liveBlur;
@@ -7353,25 +7447,30 @@ static void UpdateTrailBlur() {
         return;
     }
     bool dirChanged = true;
+    double dirDotLine = 1.0;
     if (g_crispValid) {
         // Symmetric blur: opposite headings are the same line orientation.
-        double dotLine = fabs((double)g_liveDirX * g_crispBlurDirX +
-                              (double)g_liveDirY * g_crispBlurDirY);
-        dirChanged = dotLine < 0.9997; // > ~1.4 degrees
+        dirDotLine = fabs((double)g_liveDirX * g_crispBlurDirX +
+                          (double)g_liveDirY * g_crispBlurDirY);
+        dirChanged = dirDotLine < 0.9997; // > ~1.4 degrees
     }
+    // A larger orientation change must not sit behind the small-change
+    // deferral/throttle and appear as a discrete angular snap later; rebuild
+    // it on the current frame so the smoothed line rotation is actually shown.
+    bool bigDirChange = g_crispValid && dirDotLine < 0.9970; // > ~4.4 degrees
     bool spriteChanged = g_crispBlurSpriteVer != g_spriteVersion;
     bool radiusChanged = !g_crispValid || fabs(effR - (double)g_crispBlurRadius) > 0.006;
     bool needBitmap = !g_crispValid || radiusChanged || dirChanged || spriteChanged;
     if (needBitmap) {
         double sinceBlurMs = g_lastCrispBitmapMs > 0 ? QpcMs() - g_lastCrispBitmapMs : 1e9;
-        if (!spriteChanged && g_crispValid && sinceBlurMs < 7.0) {
+        if (!spriteChanged && g_crispValid && sinceBlurMs < 7.0 && !bigDirChange) {
             needBitmap = false;
         }
     }
     if (needBitmap) {
         bool haveOldBlur = g_crispValid && g_blurOut != nullptr;
         bool deferBuild = false;
-        if (haveOldBlur) {
+        if (haveOldBlur && !bigDirChange) {
             if (g_blurDeferredThisFrame) {
                 deferBuild = true;
             } else if (g_inPaceWait) {
@@ -7518,7 +7617,9 @@ static DWORD WINAPI TrackThread(void* arg) {
                 targetValid = true;
             }
             if (sample && targetValid) {
-                AppendHistorySample(x, y, wr.right - wr.left, wr.bottom - wr.top, Now());
+                double nowD = QpcMs();
+                AppendHistorySample(x, y, wr.right - wr.left, wr.bottom - wr.top,
+                                    (LONGLONG)nowD, nowD);
             }
             if (want && targetValid) {
                 unsigned ver = g_crispContentVer.load(std::memory_order_acquire);
@@ -8176,6 +8277,9 @@ static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, L
     AcquireSRWLockExclusive(&g_histLock);
     g_histN = 0;
     ReleaseSRWLockExclusive(&g_histLock);
+    g_trailGeomHX = 1.0;
+    g_trailGeomHY = 0.0;
+    g_trailGeomValid = false;
     g_hideWanted = false;
     g_hideRestoreSlow = false;
     g_hideDefocusActive = false;
@@ -8218,6 +8322,10 @@ static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, L
     g_liveDirX = g_liveDirY = 0;
     g_velX = g_velY = 0.0;
     g_velLastT = 0;
+    g_velLastTd = 0.0;
+    g_blurDirCacheX = g_blurDirCacheY = 0.0f;
+    g_blurSpeedCache = 0.0;
+    g_blurDirCacheValid = false;
     g_velPrevT = 0;
     g_headBlendLastMs = 0;
     g_headBlendActive = false;
@@ -8277,12 +8385,15 @@ static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, L
     g_lastStampX = sx;
     g_lastStampY = sy;
     g_lastStampTime = startTime;
-    g_hist[g_histN++] = {sx, sy, startWr->right - startWr->left, startWr->bottom - startWr->top, startTime};
+    double nowD = QpcMs();
+    double startD = nowD - (double)(now - startTime);
+    if (startD < 0.0) startD = 0.0;
+    g_hist[g_histN++] = {sx, sy, startWr->right - startWr->left, startWr->bottom - startWr->top, startTime, startD};
     g_velPosX = sx;
     g_velPosY = sy;
     g_velPosT = startTime;
     g_velHavePos = true;
-    AppendHistorySample(cx, cy, curWr->right - curWr->left, curWr->bottom - curWr->top, now);
+    AppendHistorySample(cx, cy, curWr->right - curWr->left, curWr->bottom - curWr->top, now, nowD);
     RecordSample(cx, cy, curWr->right - curWr->left, curWr->bottom - curWr->top, now);
     // If the first movement already happened before the session was created,
     // seed the speed/wiggle ramp from that real displacement. Previously the
@@ -8491,6 +8602,9 @@ static void EndSession() {
     AcquireSRWLockExclusive(&g_histLock);
     g_histN = 0;
     ReleaseSRWLockExclusive(&g_histLock);
+    g_trailGeomHX = 1.0;
+    g_trailGeomHY = 0.0;
+    g_trailGeomValid = false;
     g_hideWanted = false;
     g_hideRestoreSlow = false;
     g_hideDefocusActive = false;
@@ -8535,6 +8649,10 @@ static void EndSession() {
     g_liveDirX = g_liveDirY = 0;
     g_velX = g_velY = 0.0;
     g_velLastT = 0;
+    g_velLastTd = 0.0;
+    g_blurDirCacheX = g_blurDirCacheY = 0.0f;
+    g_blurSpeedCache = 0.0;
+    g_blurDirCacheValid = false;
     g_velPrevT = 0;
     g_velHavePos = false;
     g_headBlendLastMs = 0;
@@ -8685,12 +8803,13 @@ static inline double TrailStrengthFromSpeed(double speed) {
 // naturally; the longer window averages OS movement bursts so moderate speed
 // does not momentarily look fast).
 static double MeasureTrailPathSpeed(LONGLONG now, double* outStraight) {
+    double nowD = (double)now;
     AcquireSRWLockShared(&g_histLock);
-    LONGLONG cutoff = now - (LONGLONG)TRAIL_SPEED_WINDOW_MS;
+    double cutoff = nowD - TRAIL_SPEED_WINDOW_MS;
     int first = -1, last = -1;
     double path = 0.0;
     for (int i = 0; i < g_histN; i++) {
-        if (g_hist[i].t < cutoff) continue;
+        if (g_hist[i].td < cutoff) continue;
         if (first < 0) {
             first = i;
             last = i;
@@ -8699,19 +8818,19 @@ static double MeasureTrailPathSpeed(LONGLONG now, double* outStraight) {
         path += EdgeStepDist(g_hist[i - 1], g_hist[i]);
         last = i;
     }
-    double dt = (first >= 0 && last > first) ? (double)(g_hist[last].t - g_hist[first].t) : 0.0;
+    double dt = (first >= 0 && last > first) ? (g_hist[last].td - g_hist[first].td) : 0.0;
     double straight = 1.0;
     {
-        LONGLONG sCut = now - (LONGLONG)TRAIL_STRAIGHT_WINDOW_MS;
+        double sCut = nowD - TRAIL_STRAIGHT_WINDOW_MS;
         int sf = -1;
         double sPath = 0.0;
         for (int i = 0; i < g_histN; i++) {
-            if (g_hist[i].t < sCut) continue;
+            if (g_hist[i].td < sCut) continue;
             if (sf < 0) { sf = i; continue; }
             sPath += EdgeStepDist(g_hist[i - 1], g_hist[i]);
         }
         if (sf >= 0 && g_histN - 1 > sf) {
-            double sSpan = (double)(g_hist[g_histN - 1].t - g_hist[sf].t);
+            double sSpan = g_hist[g_histN - 1].td - g_hist[sf].td;
             if (sSpan >= 60.0) {
                 double net = EdgeStepDist(g_hist[sf], g_hist[g_histN - 1]);
                 straight = sPath > 0.5 ? net / sPath : 1.0;
@@ -8771,10 +8890,9 @@ static int BuildActiveTrailCopies(double nowD, int trailMs, double trailStrength
     // sampled g_curX/Y, adopt that newest position as the frame head instead
     // of appending an older snapshot after it (which produced a one-frame
     // backward/leading ghost copy during quick reversals).
-    LONGLONG nowFloor = (LONGLONG)floor(nowD);
     if (hn > 0) {
         const Sample& newest = hist[hn - 1];
-        if ((newest.x != g_curX || newest.y != g_curY) && newest.t >= nowFloor) {
+        if ((newest.x != g_curX || newest.y != g_curY) && newest.td >= nowD - 1.0) {
             g_curX = newest.x;
             g_curY = newest.y;
         }
@@ -8786,14 +8904,14 @@ static int BuildActiveTrailCopies(double nowD, int trailMs, double trailStrength
     int evN = 0;
     for (int i = 0; i < hn; i++) {
         if (evN > 0 && hist[i].x == ev[evN - 1].x && hist[i].y == ev[evN - 1].y) continue;
-        LONGLONG t = hist[i].t;
-        if (evN > 0 && t < ev[evN - 1].t) t = ev[evN - 1].t;
-        ev[evN++] = {hist[i].x, hist[i].y, hist[i].w, hist[i].h, t};
+        double td = hist[i].td;
+        if (evN > 0 && td < ev[evN - 1].td) td = ev[evN - 1].td;
+        ev[evN++] = {hist[i].x, hist[i].y, hist[i].w, hist[i].h, (LONGLONG)td, td};
     }
     if (evN == 0 || ev[evN - 1].x != g_curX || ev[evN - 1].y != g_curY) {
-        LONGLONG t = nowFloor;
-        if (evN > 0 && t < ev[evN - 1].t) t = ev[evN - 1].t;
-        ev[evN++] = {g_curX, g_curY, g_spriteW, g_spriteH, t};
+        double td = nowD;
+        if (evN > 0 && td < ev[evN - 1].td) td = ev[evN - 1].td;
+        ev[evN++] = {g_curX, g_curY, g_spriteW, g_spriteH, (LONGLONG)td, td};
     }
     if (evN < 2) return 0;
 
@@ -8806,8 +8924,8 @@ static int BuildActiveTrailCopies(double nowD, int trailMs, double trailStrength
         double dx = (double)ev[i].x - x0, dy = (double)ev[i].y - y0;
         double d = sqrt(dx * dx + dy * dy);
         if (d < 0.25) continue;
-        double endT = (double)ev[i].t;
-        double segStart = (double)ev[i - 1].t;
+        double endT = ev[i].td;
+        double segStart = ev[i - 1].td;
         double minStart = endT - TRAIL_BLEND_MAX_MS;
         if (segStart < minStart) segStart = minStart;
         if (segStart > endT) segStart = endT;
@@ -8882,9 +9000,68 @@ static int BuildActiveTrailCopies(double nowD, int trailMs, double trailStrength
         }
         g_copies[n++] = {px, py, ct, 0.0f};
     }
+
+    // Directional trail geometry. The newest path step gives the live movement
+    // heading immediately (no smoothing delay). Walking the uniformly sampled
+    // path backwards from the current window, keep only the contiguous suffix
+    // that stays behind the window and whose behind-distance does not start
+    // shrinking again (a retraced pre-turnaround leg). Copies slightly ahead
+    // of the live head from a render/tracker timing gap are dropped from the
+    // newest end too. Sustained straight/curved motion is only trimmed at the
+    // invisible leading overlap; a reversal keeps the new-direction run from
+    // the turnaround point while old-direction history is cut immediately.
+    int rawN = n;
+    int rawAhead = 0;
+    double rawAheadPx = 0.0;
+    if (n > 1) {
+        double dx = (double)ev[evN - 1].x - (double)ev[evN - 2].x;
+        double dy = (double)ev[evN - 1].y - (double)ev[evN - 2].y;
+        double mag = sqrt(dx * dx + dy * dy);
+        if (mag >= 0.5) {
+            g_trailGeomHX = dx / mag;
+            g_trailGeomHY = dy / mag;
+            g_trailGeomValid = true;
+        }
+        if (g_trailGeomValid) {
+            const double aheadTol = -0.25;
+            const double retraceTol = 0.75;
+            double maxBehind = -1e9;
+            bool started = false;
+            int keepStart = -1, keepEnd = -1;
+            for (int i = n - 1; i >= 0; i--) {
+                double behind = -(((double)g_copies[i].x - g_curX) * g_trailGeomHX +
+                                  ((double)g_copies[i].y - g_curY) * g_trailGeomHY);
 #ifdef WAT_DIAG
-    DIAG("trail_build,trailMs=%d,total=%.1f,tailLen=%.1f,budget=%d,step=%.2f,intervals=%d,firstS=%.1f,n=%d,segN=%d,evN=%d",
-         trailMs, total, tailLen, budget, step, intervals, firstS, n, segN, evN);
+                if (behind < -1.0) {
+                    rawAhead++;
+                    if (-behind > rawAheadPx) rawAheadPx = -behind;
+                }
+#endif
+                if (!started) {
+                    if (behind < aheadTol) continue;
+                    started = true;
+                    maxBehind = behind;
+                    keepStart = i;
+                    keepEnd = i;
+                } else {
+                    if (behind < aheadTol || behind < maxBehind - retraceTol) break;
+                    if (behind > maxBehind) maxBehind = behind;
+                    keepStart = i;
+                }
+            }
+            if (!started) {
+                n = 0;
+            } else if (keepStart > 0 || keepEnd < n - 1) {
+                int kn = keepEnd - keepStart + 1;
+                memmove(g_copies, g_copies + keepStart, (size_t)kn * sizeof(TrailCopy));
+                n = kn;
+            }
+        }
+    }
+#ifdef WAT_DIAG
+    DIAG("trail_build,trailMs=%d,total=%.1f,tailLen=%.1f,budget=%d,step=%.2f,intervals=%d,firstS=%.1f,n=%d,segN=%d,evN=%d,rawN=%d,trim=%d,rawAhead=%d,rawAheadPx=%.1f,hx=%.3f,hy=%.3f",
+         trailMs, total, tailLen, budget, step, intervals, firstS, n, segN, evN,
+         rawN, rawN - n, rawAhead, rawAheadPx, g_trailGeomHX, g_trailGeomHY);
 #endif
     return n;
 }
@@ -9004,6 +9181,8 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
     double prevTarget = 0.0;  // target opacity of the previous (older) copy
 #ifdef WAT_DIAG
     int diagAgeSkip = 0, diagTargetSkip = 0, diagAlphaSkip = 0, diagTimeBack = 0;
+    int diagAheadN = 0;
+    double diagAheadMax = 0.0;
     double diagMinAge = 9.0, diagMaxAge = -1.0;
     LONGLONG diagPrevT = LLONG_MIN;
 #endif
@@ -9046,6 +9225,16 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
             double activeAlpha = life * taper * trailStrength;
             g_copies[i].fade0 = (float)activeAlpha;
             target = peak * activeAlpha;
+#ifdef WAT_DIAG
+            if (g_trailGeomValid && target > 0.02) {
+                double ahead = ((double)g_copies[i].x - g_curX) * g_trailGeomHX +
+                               ((double)g_copies[i].y - g_curY) * g_trailGeomHY;
+                if (ahead > 1.0) {
+                    diagAheadN++;
+                    if (target > diagAheadMax) diagAheadMax = target;
+                }
+            }
+#endif
         }
         if (target <= prevTarget) {
 #ifdef WAT_DIAG
@@ -9075,6 +9264,9 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
     DIAG("trail_frame,t=%.3f,fade=%d,aging=%d,copies=%d,spawn=%d,stamps=%d,fadeMul=%.3f,minAge=%.3f,maxAge=%.3f,ageSkip=%d,targetSkip=%d,alphaSkip=%d,timeBack=%d",
          (double)now, g_fadingOut ? 1 : 0, g_trailAging ? 1 : 0, g_copyN, spawnedThisFrame, g_stampN, fadeMul,
          diagMinAge, diagMaxAge, diagAgeSkip, diagTargetSkip, diagAlphaSkip, diagTimeBack);
+    DIAG("trail_ahead,t=%.3f,valid=%d,hx=%.3f,hy=%.3f,aheadN=%d,aheadMax=%.3f",
+         (double)now, g_trailGeomValid ? 1 : 0, g_trailGeomHX, g_trailGeomHY,
+         diagAheadN, diagAheadMax);
     if (g_stampN > 0) {
         int cminX = g_stampList[0].x, cmaxX = g_stampList[0].x;
         int cminY = g_stampList[0].y, cmaxY = g_stampList[0].y;
@@ -9266,6 +9458,11 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool 
         // once. Head-only frames are paced by the main loop's head-only path.
         RECT oldLive = g_liveRect;
         if (!IsEmpty(oldLive)) {
+            // Do not clear the overlay before the head with the carried tail
+            // has actually committed on screen; otherwise one or more frames
+            // show the real window without the trail during hide takeover.
+            unsigned hv = g_headShareVer.load(std::memory_order_acquire);
+            WaitHeadReady(hv, 0, 8.0);
             ZeroTrailRect(oldLive);
             if (g_shown) {
                 RECT d;
