@@ -223,6 +223,7 @@ static bool g_desktopManagementHotkeysAvailable = false;
 const VersionLayout& CurrentLayout() { return g_versionLayouts[g_windowsVersionIndex]; }
 const IID& CurrentManagerIid() { return kManagerIids[CurrentLayout().managerIid]; }
 const IID& CurrentVirtualDesktopIid() { return kVirtualDesktopIids[CurrentLayout().virtualDesktopIid]; }
+bool IsAlternateLayout(int index) { return index == 3 || index == 6; }
 
 // COM Interface Definitions (undocumented, reverse-engineered)
 // Note: VTable layouts vary by Windows version; IIDs selected at runtime
@@ -403,14 +404,13 @@ DWORD GetWindowsUpdateBuildRevision() {
   // Windhawk 1.7.3's tool-mod host is 32-bit, so HKLM\SOFTWARE is redirected
   // to WOW6432Node by default. Ask for the native 64-bit view first; fall back
   // to the default view on 32-bit Windows, where the flag is not applicable.
-  LSTATUS status =
-      RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", L"UBR",
-                   RRF_RT_REG_DWORD | RRF_SUBKEY_WOW6464KEY, nullptr, &ubr, &size);
-  if (status != ERROR_SUCCESS) {
+  auto readUbr = [&](DWORD flags) {
     size = sizeof(ubr);
-    status = RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", L"UBR",
-                          RRF_RT_REG_DWORD, nullptr, &ubr, &size);
-  }
+    return RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", L"UBR",
+                        RRF_RT_REG_DWORD | flags, nullptr, &ubr, &size);
+  };
+  LSTATUS status = readUbr(RRF_SUBKEY_WOW6464KEY);
+  if (status != ERROR_SUCCESS) status = readUbr(0);
   return status == ERROR_SUCCESS ? ubr : 0;
 }
 
@@ -439,8 +439,7 @@ void UpdateDesktopManagementHotkeysAvailability(DWORD build, DWORD revision) {
   const auto& layout = CurrentLayout();
   const int recommendedVersionIndex = GetRecommendedWindowsVersionIndex(build, revision);
   const bool alternateInterface =
-      (g_windowsVersionIndex == 3 || g_windowsVersionIndex == 6) &&
-      (recommendedVersionIndex == 3 || recommendedVersionIndex == 6);
+      IsAlternateLayout(g_windowsVersionIndex) && IsAlternateLayout(recommendedVersionIndex);
   g_desktopManagementHotkeysAvailable =
       build >= 10240 && build < 27000 && LayoutSupportsDesktopManagement() &&
       (g_windowsVersionIndex == recommendedVersionIndex || alternateInterface);
@@ -475,31 +474,19 @@ UINT ParseHotkeyKey(PCWSTR str) {
   if (c >= L'a' && c <= L'z') return c - L'a' + L'A';
   if (c >= L'0' && c <= L'9') return c;
   // Number-row symbols alias their physical keys; Shift is set by the modifier.
-  switch (c) {
-    case L'!': return '1';
-    case L'@': return '2';
-    case L'#': return '3';
-    case L'$': return '4';
-    case L'%': return '5';
-    case L'^': return '6';
-    case L'&': return '7';
-    case L'*': return '8';
-    case L'(': return '9';
-    case L')': return '0';
-    case L'`': case L'~': return VK_OEM_3;
-    case L'-': case L'_': return VK_OEM_MINUS;
-    case L'=': case L'+': return VK_OEM_PLUS;
-    case L'[': case L'{': return VK_OEM_4;
-    case L']': case L'}': return VK_OEM_6;
-    case L'\\': case L'|': return VK_OEM_5;
-    case L';': case L':': return VK_OEM_1;
-    case L'\'': case L'"': return VK_OEM_7;
-    case L',': case L'<': return VK_OEM_COMMA;
-    case L'.': case L'>': return VK_OEM_PERIOD;
-    case L'/': case L'?': return VK_OEM_2;
-    case L' ': return VK_SPACE;
-    default: return 0;
+  static const std::pair<wchar_t, UINT> kSymbolKeys[] = {
+      {L'!', '1'}, {L'@', '2'}, {L'#', '3'}, {L'$', '4'}, {L'%', '5'},
+      {L'^', '6'}, {L'&', '7'}, {L'*', '8'}, {L'(', '9'}, {L')', '0'},
+      {L'`', VK_OEM_3}, {L'~', VK_OEM_3}, {L'-', VK_OEM_MINUS}, {L'_', VK_OEM_MINUS},
+      {L'=', VK_OEM_PLUS}, {L'+', VK_OEM_PLUS}, {L'[', VK_OEM_4}, {L'{', VK_OEM_4},
+      {L']', VK_OEM_6}, {L'}', VK_OEM_6}, {L'\\', VK_OEM_5}, {L'|', VK_OEM_5},
+      {L';', VK_OEM_1}, {L':', VK_OEM_1}, {L'\'', VK_OEM_7}, {L'"', VK_OEM_7},
+      {L',', VK_OEM_COMMA}, {L'<', VK_OEM_COMMA}, {L'.', VK_OEM_PERIOD}, {L'>', VK_OEM_PERIOD},
+      {L'/', VK_OEM_2}, {L'?', VK_OEM_2}, {L' ', VK_SPACE}};
+  for (const auto& [symbol, key] : kSymbolKeys) {
+    if (c == symbol) return key;
   }
+  return 0;
 }
 
 UINT ReadHotkeySetting(PCWSTR name) {
@@ -515,10 +502,10 @@ UINT ReadHotkeySetting(PCWSTR name) {
   return key;
 }
 
-bool ReadAnimateDesktopSwitchSetting(PCWSTR name) {
-  // Keep animation on by default if the setting is missing.
-  WindhawkUtils::StringSetting animateSetting(Wh_GetStringSetting(name));
-  return !animateSetting.get()[0] || wcscmp(animateSetting, L"0") != 0;
+bool ReadBoolSettingDefaultTrue(PCWSTR name) {
+  // Keep the setting on if it is missing or blank; only "0" turns it off.
+  WindhawkUtils::StringSetting setting(Wh_GetStringSetting(name));
+  return !setting.get()[0] || wcscmp(setting, L"0") != 0;
 }
 
 void LoadSettings() {
@@ -531,8 +518,7 @@ void LoadSettings() {
   UpdateDesktopManagementHotkeysAvailability(build, revision);
   Wh_Log(L"LoadSettings: windowsBuild=%lu, selectedVersionIndex=%d, recommendedVersionIndex=%d, versionSetting=\"%s\"",
          build, g_windowsVersionIndex, recommended, versionSetting.c_str());
-  const bool alternate = (g_windowsVersionIndex == 3 || g_windowsVersionIndex == 6) &&
-                         (recommended == 3 || recommended == 6);
+  const bool alternate = IsAlternateLayout(g_windowsVersionIndex) && IsAlternateLayout(recommended);
   if (build && recommended != g_windowsVersionIndex && !alternate) {
     Wh_Log(L"Windows version setting index %d does not match build %lu; recommended index is %d",
            g_windowsVersionIndex, build, recommended);
@@ -548,7 +534,7 @@ void LoadSettings() {
   g_switchModifiers = ReadModifierSetting(L"SwitchDesktopModifier", MOD_ALT);
   g_utilityModifiers = ReadModifierSetting(L"UtilityModifier", MOD_ALT);
   g_followMovedWindow = Wh_GetIntSetting(L"FollowMovedWindow") != 0;
-  g_animateDesktopSwitch = ReadAnimateDesktopSwitchSetting(L"AnimateDesktopSwitch");
+  g_animateDesktopSwitch = ReadBoolSettingDefaultTrue(L"AnimateDesktopSwitch");
   g_numberedDesktopShortcuts = Wh_GetIntSetting(L"MaxDesktops");
   if (g_numberedDesktopShortcuts < 1 || g_numberedDesktopShortcuts > 9) g_numberedDesktopShortcuts = 9;
   g_prevDesktopKey = ReadHotkeySetting(L"PrevDesktopKey");
@@ -563,14 +549,18 @@ void LoadSettings() {
 
 // Virtual Desktop API Initialization
 
+template <typename T>
+bool CheckCom(HRESULT hr, const winrt::com_ptr<T>& ptr, PCWSTR failure) {
+  if (SUCCEEDED(hr) && ptr) return true;
+  Wh_Log(L"%s: 0x%08X", failure, hr);
+  return false;
+}
+
 bool InitializeVirtualDesktopAPIOnce() {
   winrt::com_ptr<IServiceProvider> sp;
   HRESULT hr = CoCreateInstance(CLSID_ImmersiveShell, nullptr, CLSCTX_LOCAL_SERVER, IID_IServiceProvider,
                                 sp.put_void());
-  if (FAILED(hr) || !sp) {
-    Wh_Log(L"Failed to create ImmersiveShell: 0x%08X", hr);
-    return false;
-  }
+  if (!CheckCom(hr, sp, L"Failed to create ImmersiveShell")) return false;
   winrt::com_ptr<IVirtualDesktopManagerInternal> manager;
   auto queryManager = [&](int versionIndex) {
     manager = nullptr;
@@ -578,30 +568,21 @@ bool InitializeVirtualDesktopAPIOnce() {
                             kManagerIids[g_versionLayouts[versionIndex].managerIid], manager.put_void());
   };
   hr = queryManager(g_windowsVersionIndex);
-  if ((FAILED(hr) || !manager) && (g_windowsVersionIndex == 3 || g_windowsVersionIndex == 6)) {
+  if ((FAILED(hr) || !manager) && IsAlternateLayout(g_windowsVersionIndex)) {
     int alternateVersionIndex = g_windowsVersionIndex == 3 ? 6 : 3;
     if (SUCCEEDED(queryManager(alternateVersionIndex)) && manager) {
       g_windowsVersionIndex = alternateVersionIndex;
       UpdateDesktopManagementHotkeysAvailability(GetWindowsBuild(), GetWindowsUpdateBuildRevision());
     }
   }
-  if (FAILED(hr) || !manager) {
-    Wh_Log(L"Failed to get VirtualDesktopManagerInternal: 0x%08X", hr);
-    return false;
-  }
+  if (!CheckCom(hr, manager, L"Failed to get VirtualDesktopManagerInternal")) return false;
   winrt::com_ptr<IApplicationViewCollection> views;
   hr = sp->QueryService(IID_IApplicationViewCollection, IID_IApplicationViewCollection, views.put_void());
-  if (FAILED(hr) || !views) {
-    Wh_Log(L"Failed to get ApplicationViewCollection: 0x%08X", hr);
-    return false;
-  }
+  if (!CheckCom(hr, views, L"Failed to get ApplicationViewCollection")) return false;
   winrt::com_ptr<IVirtualDesktopManager> desktopManager;
   hr = CoCreateInstance(CLSID_VirtualDesktopManager, nullptr, CLSCTX_INPROC_SERVER, IID_IVirtualDesktopManager,
                         desktopManager.put_void());
-  if (FAILED(hr) || !desktopManager) {
-    Wh_Log(L"Failed to create VirtualDesktopManager: 0x%08X", hr);
-    return false;
-  }
+  if (!CheckCom(hr, desktopManager, L"Failed to create VirtualDesktopManager")) return false;
   // PinnedApps is optional - don't fail if unavailable.
   winrt::com_ptr<IVirtualDesktopPinnedApps> pinnedApps;
   hr = sp->QueryService(CLSID_VirtualDesktopPinnedApps, IID_IVirtualDesktopPinnedApps, pinnedApps.put_void());
@@ -637,20 +618,14 @@ void CleanupVirtualDesktopAPI() {
   g_bInitialized = false;
   // Check if Explorer is still running - if not, skip Release calls to avoid hangs.
   HWND shell = GetShellWindow();
-  if (!shell || !IsWindow(shell)) {
-    Wh_Log(L"Explorer not available, skipping COM cleanup to avoid hang");
-    g_pPinnedApps.detach();
-    g_pDesktopManager.detach();
-    g_pViewCollection.detach();
-    g_pDesktopManagerInternal.detach();
-    g_pServiceProvider.detach();
-    return;
-  }
-  g_pPinnedApps = nullptr;
-  g_pDesktopManager = nullptr;
-  g_pViewCollection = nullptr;
-  g_pDesktopManagerInternal = nullptr;
-  g_pServiceProvider = nullptr;
+  const bool explorerAlive = shell && IsWindow(shell);
+  if (!explorerAlive) Wh_Log(L"Explorer not available, skipping COM cleanup to avoid hang");
+  auto drop = [explorerAlive](auto& ptr) {
+    if (explorerAlive) ptr = nullptr;
+    else ptr.detach();
+  };
+  drop(g_pPinnedApps); drop(g_pDesktopManager); drop(g_pViewCollection);
+  drop(g_pDesktopManagerInternal); drop(g_pServiceProvider);
 }
 
 // The COM proxies point at the old explorer.exe after it restarts.
@@ -672,6 +647,14 @@ HRESULT GetViewForHwnd(HWND hwnd, IApplicationView** view) {
   return hr;
 }
 
+template <typename... Args>
+HRESULT CallManagerRaw(int vtableIndex, Args... args) {
+  if (!g_pDesktopManagerInternal) return E_POINTER;
+  auto pfn = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(void*, Args...)>(
+      g_pDesktopManagerInternal.get(), vtableIndex);
+  return pfn(g_pDesktopManagerInternal.get(), args...);
+}
+
 // Unified VTable call for methods with optional HMONITOR parameter (varies by Windows version).
 template <typename... Args>
 HRESULT CallManagerInternalImpl(bool retry, int vtableIndex, Args... args) {
@@ -683,9 +666,7 @@ HRESULT CallManagerInternalImpl(bool retry, int vtableIndex, Args... args) {
           g_pDesktopManagerInternal.get(), vtableIndex);
       hr = pfn(g_pDesktopManagerInternal.get(), nullptr, args...);
     } else {
-      auto pfn = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(void*, Args...)>(
-          g_pDesktopManagerInternal.get(), vtableIndex);
-      hr = pfn(g_pDesktopManagerInternal.get(), args...);
+      hr = CallManagerRaw(vtableIndex, args...);
     }
     if (SUCCEEDED(hr) || !retry || attempt || !ReinitializeVirtualDesktopAPI()) return hr;
   }
@@ -701,14 +682,6 @@ template <typename TArg>
 HRESULT CallManagerInternalWithArg(int vtableIndex, TArg arg) {
   // Never retry an object argument after reconnecting: it belongs to the old server.
   return CallManagerInternalImpl(false, vtableIndex, arg);
-}
-
-template <typename... Args>
-HRESULT CallManagerRaw(int vtableIndex, Args... args) {
-  if (!g_pDesktopManagerInternal) return E_POINTER;
-  auto pfn = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(void*, Args...)>(
-      g_pDesktopManagerInternal.get(), vtableIndex);
-  return pfn(g_pDesktopManagerInternal.get(), args...);
 }
 
 // Virtual Desktop Operations
@@ -765,12 +738,8 @@ int GetSwitchDesktopVTableIndex() {
 // otherwise cut the animation short or record the old desktop as current.
 void WaitForSwitchAnimationToComplete() {
   if (!g_pDesktopManagerInternal) return;
-  auto pfn = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(void*)>(
-      g_pDesktopManagerInternal.get(), VTABLE_WAIT_FOR_ANIMATION_TO_COMPLETE_24H2);
-  HRESULT hr = pfn(g_pDesktopManagerInternal.get());
-  if (FAILED(hr)) {
-    Wh_Log(L"WaitForAnimationToComplete failed: 0x%08X", hr);
-  }
+  HRESULT hr = CallManagerRaw(VTABLE_WAIT_FOR_ANIMATION_TO_COMPLETE_24H2);
+  if (FAILED(hr)) Wh_Log(L"WaitForAnimationToComplete failed: 0x%08X", hr);
 }
 
 winrt::com_ptr<IObjectArray> GetDesktops() {
@@ -882,10 +851,8 @@ bool SwitchToDesktop(IVirtualDesktop* desktop) {
 }
 
 HRESULT MoveViewToDesktop(IApplicationView* view, IVirtualDesktop* desktop) {
-  if (!g_pDesktopManagerInternal || !view || !desktop) return E_POINTER;
-  auto pfn = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(void*, IApplicationView*, IVirtualDesktop*)>(
-      g_pDesktopManagerInternal.get(), VTABLE_MOVE_VIEW_TO_DESKTOP);
-  HRESULT hr = pfn(g_pDesktopManagerInternal.get(), view, desktop);
+  if (!view || !desktop) return E_POINTER;
+  HRESULT hr = CallManagerRaw(VTABLE_MOVE_VIEW_TO_DESKTOP, view, desktop);
   if (FAILED(hr)) Wh_Log(L"MoveViewToDesktop failed: 0x%08X", hr);
   return hr;
 }
@@ -964,6 +931,11 @@ bool SyncCurrentDesktopTracking(bool updatePreviousDesktop) {
   if (!GetCurrentDesktopId(&currentDesktopId)) return false;
   UpdateCurrentDesktopTracking(currentDesktopId, updatePreviousDesktop);
   return true;
+}
+
+void InitializeAPIAndSyncTracking() {
+  if (InitializeVirtualDesktopAPI()) SyncCurrentDesktopTracking(false);
+  else Wh_Log(L"Virtual Desktop API failed to initialize; hotkeys will retry on use");
 }
 
 void HandleForegroundWindowChanged(HWND hwnd) {
@@ -1183,24 +1155,32 @@ bool RefreshSnapshotIfReconnected(DesktopSnapshot* snapshot, HWND hwnd) {
   return TakeDesktopSnapshot(snapshot) && IsWindowOnCurrentDesktop(hwnd, &snapshot->currentId);
 }
 
-bool MoveActiveWindowToDesktopNum(int desktopNum, HWND hwnd = nullptr) {
-  DesktopSnapshot snapshot;
-  if (!TakeDesktopSnapshot(&snapshot)) return false;
-  if (!hwnd) hwnd = GetForegroundWindow();
-  if (!hwnd || !IsWindowOnCurrentDesktop(hwnd, &snapshot.currentId) ||
-      !RefreshSnapshotIfReconnected(&snapshot, hwnd)) {
+bool TakeActiveWindowSnapshot(DesktopSnapshot* snapshot, HWND* hwnd) {
+  if (!TakeDesktopSnapshot(snapshot)) return false;
+  if (!*hwnd) *hwnd = GetForegroundWindow();
+  if (!*hwnd || !IsWindowOnCurrentDesktop(*hwnd, &snapshot->currentId) ||
+      !RefreshSnapshotIfReconnected(snapshot, *hwnd)) {
     Wh_Log(L"No active window to move");
     return false;
   }
-  int index = desktopNum - 1;
+  return true;
+}
+
+bool MoveActiveWindowToDesktopIndex(const DesktopSnapshot& snapshot, HWND hwnd, int index) {
   auto target = DesktopAt(snapshot.desktops.get(), index);
   if (!target) {
     Wh_Log(L"Target desktop index %d not found", index);
     return false;
   }
   if (!MoveWindowToDesktop(hwnd, index, nullptr, nullptr, target.get())) return false;
-  Wh_Log(L"Moved window to desktop %d", desktopNum);
+  Wh_Log(L"Moved window to desktop %d", index + 1);
   return true;
+}
+
+bool MoveActiveWindowToDesktopNum(int desktopNum, HWND hwnd = nullptr) {
+  DesktopSnapshot snapshot;
+  if (!TakeActiveWindowSnapshot(&snapshot, &hwnd)) return false;
+  return MoveActiveWindowToDesktopIndex(snapshot, hwnd, desktopNum - 1);
 }
 
 // Move the active window to the previous (direction = -1) or next (+1) desktop,
@@ -1208,13 +1188,7 @@ bool MoveActiveWindowToDesktopNum(int desktopNum, HWND hwnd = nullptr) {
 bool MoveActiveWindowByOffset(int direction, int* targetDesktopNumOut = nullptr, HWND hwnd = nullptr) {
   if (targetDesktopNumOut) *targetDesktopNumOut = 0;
   DesktopSnapshot snapshot;
-  if (!TakeDesktopSnapshot(&snapshot)) return false;
-  if (!hwnd) hwnd = GetForegroundWindow();
-  if (!hwnd || !IsWindowOnCurrentDesktop(hwnd, &snapshot.currentId) ||
-      !RefreshSnapshotIfReconnected(&snapshot, hwnd)) {
-    Wh_Log(L"No active window to move");
-    return false;
-  }
+  if (!TakeActiveWindowSnapshot(&snapshot, &hwnd)) return false;
   if (snapshot.count < 2) {
     Wh_Log(L"Not enough desktops to move the window");
     return false;
@@ -1224,12 +1198,10 @@ bool MoveActiveWindowByOffset(int direction, int* targetDesktopNumOut = nullptr,
     Wh_Log(L"Could not determine the target desktop");
     return false;
   }
-  auto target = DesktopAt(snapshot.desktops.get(), targetIndex);
-  if (!target || !MoveWindowToDesktop(hwnd, targetIndex, nullptr, nullptr, target.get())) {
+  if (!MoveActiveWindowToDesktopIndex(snapshot, hwnd, targetIndex)) {
     Wh_Log(L"Could not move the active window");
     return false;
   }
-  Wh_Log(L"Moved window to desktop %d", targetIndex + 1);
   if (targetDesktopNumOut) *targetDesktopNumOut = targetIndex + 1;
   return true;
 }
@@ -1300,6 +1272,11 @@ void CreateOrRemoveDesktop(bool create, bool takeWindow) {
     if (FAILED(hr)) Wh_Log(L"RemoveDesktop failed: 0x%08X", hr);
     return SUCCEEDED(hr);
   };
+  auto isStillCurrent = [&] {
+    GUID activeDesktopId;
+    return generation == g_apiGeneration && GetCurrentDesktopId(&activeDesktopId) &&
+           IsEqualGUID(activeDesktopId, currentDesktopId);
+  };
   if (create) {
     const int insertIndex = currentIndex + 1;
     const bool needsReorder = insertIndex < static_cast<int>(desktopCount);
@@ -1319,11 +1296,7 @@ void CreateOrRemoveDesktop(bool create, bool takeWindow) {
       Wh_Log(L"Create desktop ignored: no movable active window on this desktop");
       return;
     }
-    GUID activeDesktopId;
-    if (!GetCurrentDesktopId(&activeDesktopId) || !IsEqualGUID(activeDesktopId, currentDesktopId) ||
-        generation != g_apiGeneration) {
-      return;
-    }
+    if (!isStillCurrent()) return;
     // Create only once. An RPC failure can happen after Explorer created the desktop.
     winrt::com_ptr<IVirtualDesktop> newDesktop;
     HRESULT hr = layout.usesHMonitor
@@ -1366,11 +1339,7 @@ void CreateOrRemoveDesktop(bool create, bool takeWindow) {
   auto fallback = DesktopAt(snapshot.desktops.get(), fallbackIndex);
   GUID fallbackId;
   if (!fallback || FAILED(fallback->GetId(&fallbackId))) return;
-  GUID activeDesktopId;
-  if (!GetCurrentDesktopId(&activeDesktopId) || !IsEqualGUID(activeDesktopId, currentDesktopId) ||
-      generation != g_apiGeneration) {
-    return;
-  }
+  if (!isStillCurrent()) return;
   if (takeWindow) {
     GUID windowDesktopId;
     if (!TryGetWindowDesktopId(window, &windowDesktopId) || !IsEqualGUID(windowDesktopId, currentDesktopId) ||
@@ -1388,6 +1357,7 @@ void CreateOrRemoveDesktop(bool create, bool takeWindow) {
     return;
   }
   SyncCurrentDesktopTracking(false);
+  GUID activeDesktopId;
   if (takeWindow && GetCurrentDesktopId(&activeDesktopId) && IsEqualGUID(activeDesktopId, fallbackId) &&
       IsEligibleWindow(window)) {
     if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
@@ -1453,16 +1423,14 @@ bool RegisterHotkey(HWND hwnd, UINT id, UINT modifiers, UINT key) {
 }
 
 void RegisterHotkeys(HWND hwnd) {
-  if (g_enableMoveWindow && g_moveModifiers) {
+  auto registerNumbered = [&](UINT base, UINT modifiers) {
+    if (!modifiers) return;
     for (int i = 1; i <= g_numberedDesktopShortcuts; ++i) {
-      RegisterHotkey(hwnd, HK_MOVE_BASE + i - 1, g_moveModifiers, '0' + i);
+      RegisterHotkey(hwnd, base + i - 1, modifiers, '0' + i);
     }
-  }
-  if (g_enableSwitchDesktop && g_switchModifiers) {
-    for (int i = 1; i <= g_numberedDesktopShortcuts; ++i) {
-      RegisterHotkey(hwnd, HK_SWITCH_BASE + i - 1, g_switchModifiers, '0' + i);
-    }
-  }
+  };
+  if (g_enableMoveWindow) registerNumbered(HK_MOVE_BASE, g_moveModifiers);
+  if (g_enableSwitchDesktop) registerNumbered(HK_SWITCH_BASE, g_switchModifiers);
   if (g_enablePrevNextDesktop) {
     RegisterHotkey(hwnd, HK_PREV, g_utilityModifiers, g_prevDesktopKey);
     RegisterHotkey(hwnd, HK_NEXT, g_utilityModifiers, g_nextDesktopKey);
@@ -1529,8 +1497,7 @@ void HandleHotkey(UINT hotkeyId) {
     SwitchToNextDesktop();
   } else if (hotkeyId == HK_LAST) {
     SwitchToLastDesktop();
-  } else if (hotkeyId == HK_CREATE || hotkeyId == HK_CREATE_AND_MOVE || hotkeyId == HK_REMOVE ||
-             hotkeyId == HK_REMOVE_AND_MOVE) {
+  } else if (hotkeyId >= HK_CREATE && hotkeyId <= HK_REMOVE_AND_MOVE) {
     CreateOrRemoveDesktop(hotkeyId == HK_CREATE || hotkeyId == HK_CREATE_AND_MOVE,
                           hotkeyId == HK_CREATE_AND_MOVE || hotkeyId == HK_REMOVE_AND_MOVE);
   } else if (hotkeyId == HK_PIN) {
@@ -1554,11 +1521,7 @@ LRESULT CALLBACK HotkeyWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM
     LoadSettings();
     if (previousWindowsVersionIndex != g_windowsVersionIndex) {
       CleanupVirtualDesktopAPI();
-      if (InitializeVirtualDesktopAPI()) {
-        SyncCurrentDesktopTracking(false);
-      } else {
-        Wh_Log(L"Virtual Desktop API failed to initialize after settings change; hotkeys will retry on use");
-      }
+      InitializeAPIAndSyncTracking();
     }
     RegisterHotkeys(hwnd);
     return 0;
@@ -1598,11 +1561,7 @@ DWORD WINAPI HotkeyThreadProc(LPVOID) {
     if (g_settingsReloadPending.exchange(false)) LoadSettings();
     RegisterHotkeys(hwnd);
     Wh_Log(L"Hotkey thread ready");
-    if (InitializeVirtualDesktopAPI()) {
-      SyncCurrentDesktopTracking(false);
-    } else {
-      Wh_Log(L"Virtual Desktop API failed to initialize on startup; hotkeys will retry on use");
-    }
+    InitializeAPIAndSyncTracking();
   }
   MSG msg;
   while (g_hotkeyThreadRunning && GetMessage(&msg, nullptr, 0, 0) > 0) {
@@ -1657,10 +1616,6 @@ void WhTool_ModUninit() {
 
 void WhTool_ModSettingsChanged() {
   Wh_Log(L"Settings changed, notifying hotkey thread...");
-  if (HWND hwnd = g_hMsgWnd.load()) {
-    PostMessage(hwnd, WM_APP_SETTINGS_CHANGED, 0, 0);
-    return;
-  }
   g_settingsReloadPending = true;
   if (HWND hwnd = g_hMsgWnd.load(); hwnd && g_settingsReloadPending.exchange(false)) {
     PostMessage(hwnd, WM_APP_SETTINGS_CHANGED, 0, 0);
@@ -1779,13 +1734,8 @@ bool Find() {
 #endif
 }
 
-bool ReadEnabledSetting() {
-  WindhawkUtils::StringSetting setting(Wh_GetStringSetting(L"FixDesktopReorderCrash"));
-  return !setting.get()[0] || wcscmp(setting, L"0") != 0;
-}
-
 bool ApplyStateLocked() {
-  const bool enabled = ReadEnabledSetting();
+  const bool enabled = ReadBoolSettingDefaultTrue(L"FixDesktopReorderCrash");
   const bool wasHooked = g_hooked;
   if (enabled) {
     if (!g_hooked && Find()) {
@@ -1837,6 +1787,13 @@ DWORD WINAPI WaitThreadProc(LPVOID) {
   return 0;
 }
 
+void CloseAndNull(HANDLE& handle) {
+  if (handle) {
+    CloseHandle(handle);
+    handle = nullptr;
+  }
+}
+
 void Start() {
   wchar_t name[64];
   FormatReorderEventName(GetCurrentProcessId(), name, ARRAYSIZE(name));
@@ -1849,30 +1806,18 @@ void Start() {
   if (!g_stopEvent) return;
   g_stopWait = false;
   g_waitThread = CreateThread(nullptr, 0, WaitThreadProc, nullptr, 0, nullptr);
-  if (!g_waitThread) {
-    CloseHandle(g_stopEvent);
-    g_stopEvent = nullptr;
-  }
+  if (!g_waitThread) CloseAndNull(g_stopEvent);
 }
 
 void Stop() {
   g_stopWait = true;
   if (g_stopEvent) SetEvent(g_stopEvent);
-  if (g_waitThread) {
-    WaitForSingleObject(g_waitThread, 2000);
-    CloseHandle(g_waitThread);
-    g_waitThread = nullptr;
-  }
-  if (g_stopEvent) {
-    CloseHandle(g_stopEvent);
-    g_stopEvent = nullptr;
-  }
+  if (g_waitThread) WaitForSingleObject(g_waitThread, 2000);
+  CloseAndNull(g_waitThread);
+  CloseAndNull(g_stopEvent);
   AcquireSRWLockExclusive(&g_stateLock);
-  if (g_readyEvent) {
-    ResetEvent(g_readyEvent);
-    CloseHandle(g_readyEvent);
-    g_readyEvent = nullptr;
-  }
+  if (g_readyEvent) ResetEvent(g_readyEvent);
+  CloseAndNull(g_readyEvent);
   ReleaseSRWLockExclusive(&g_stateLock);
 }
 
