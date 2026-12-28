@@ -2522,7 +2522,15 @@ std::wstring ResolveLnkIconLocation(std::wstring const& path) {
                 if (SUCCEEDED(link->GetIconLocation(iconBuf, MAX_PATH, &idx)) &&
                     iconBuf[0]) {
                     std::wstring expanded = ExpandPath(iconBuf);
-                    if (GetFileAttributesW(expanded.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    std::wstring extLower = ToLowerCopy(expanded);
+                    bool isImageFile =
+                        (extLower.size() > 4 &&
+                         (extLower.ends_with(L".ico") || extLower.ends_with(L".png") ||
+                          extLower.ends_with(L".svg") || extLower.ends_with(L".jpg") ||
+                          extLower.ends_with(L".bmp"))) ||
+                        (extLower.size() > 5 && extLower.ends_with(L".jpeg"));
+                    if (isImageFile &&
+                        GetFileAttributesW(expanded.c_str()) != INVALID_FILE_ATTRIBUTES) {
                         iconFile = expanded;
                     }
                 }
