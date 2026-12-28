@@ -2091,6 +2091,19 @@ bool IsTaskbarLeftAligned() {
     return false;
 }
 
+BOOL CALLBACK CountVisibleTaskbarAppsProc(HWND hw, LPARAM lp) {
+    if (!IsWindowVisible(hw)) return TRUE;
+    if (GetWindow(hw, GW_OWNER) != nullptr) return TRUE;
+    const LONG_PTR ex = GetWindowLongPtrW(hw, GWL_EXSTYLE);
+    if (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) return TRUE;
+    RECT wrc{};
+    if (!GetWindowRect(hw, &wrc) || (wrc.right - wrc.left) < 40 || (wrc.bottom - wrc.top) < 40) return TRUE;
+    wchar_t title[4] = {};
+    if (GetWindowTextW(hw, title, ARRAYSIZE(title)) <= 0) return TRUE;
+    (*reinterpret_cast<int*>(lp))++;
+    return TRUE;
+}
+
 void GetTaskbarZones(RECT& taskbarRc, int& trayLeft, int& estimatedCenterLeft, int& estimatedCenterRight) {
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (!taskbar) {
@@ -2108,18 +2121,7 @@ void GetTaskbarZones(RECT& taskbarRc, int& trayLeft, int& estimatedCenterLeft, i
     }
 
     int appCount = 0;
-    EnumWindows([](HWND hw, LPARAM lp) -> BOOL {
-        if (!IsWindowVisible(hw)) return TRUE;
-        if (GetWindow(hw, GW_OWNER) != nullptr) return TRUE;
-        const LONG_PTR ex = GetWindowLongPtrW(hw, GWL_EXSTYLE);
-        if (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) return TRUE;
-        RECT wrc{};
-        if (!GetWindowRect(hw, &wrc) || (wrc.right - wrc.left) < 40 || (wrc.bottom - wrc.top) < 40) return TRUE;
-        wchar_t title[4] = {};
-        if (GetWindowTextW(hw, title, ARRAYSIZE(title)) <= 0) return TRUE;
-        (*reinterpret_cast<int*>(lp))++;
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&appCount));
+    EnumWindows(CountVisibleTaskbarAppsProc, reinterpret_cast<LPARAM>(&appCount));
 
     const int approxIcons = std::clamp(appCount + 4, 5, 16);
     if (IsTaskbarLeftAligned()) {
@@ -2945,28 +2947,30 @@ void UpdateNetworkCard(HWND hwnd, int centerX, int anchorTop, const Telemetry& t
 }
 
 // Modern Frosted Glass Media Card with Full-Bleed Thumbnail & App Volume
+BOOL CALLBACK FindMediaWindowProc(HWND hw, LPARAM lp) {
+    if (!IsWindowVisible(hw)) return TRUE;
+    wchar_t t[256] = {};
+    if (GetWindowTextW(hw, t, ARRAYSIZE(t)) <= 0) return TRUE;
+    std::wstring s = t;
+    std::wstring low = s;
+    std::transform(low.begin(), low.end(), low.begin(), ::towlower);
+    if (low.find(L"youtube") != std::wstring::npos ||
+        low.find(L"spotify") != std::wstring::npos ||
+        low.find(L"soundcloud") != std::wstring::npos ||
+        low.find(L"vlc") != std::wstring::npos ||
+        low.find(L"music") != std::wstring::npos) {
+        auto* out = reinterpret_cast<MediaInfo*>(lp);
+        out->hwnd = hw;
+        out->title = s;
+        GetWindowThreadProcessId(hw, &out->pid);
+        return FALSE;
+    }
+    return TRUE;
+}
+
 MediaInfo FindActiveMediaInfo() {
     MediaInfo info;
-    EnumWindows([](HWND hw, LPARAM lp) -> BOOL {
-        if (!IsWindowVisible(hw)) return TRUE;
-        wchar_t t[256] = {};
-        if (GetWindowTextW(hw, t, ARRAYSIZE(t)) <= 0) return TRUE;
-        std::wstring s = t;
-        std::wstring low = s;
-        std::transform(low.begin(), low.end(), low.begin(), ::towlower);
-        if (low.find(L"youtube") != std::wstring::npos ||
-            low.find(L"spotify") != std::wstring::npos ||
-            low.find(L"soundcloud") != std::wstring::npos ||
-            low.find(L"vlc") != std::wstring::npos ||
-            low.find(L"music") != std::wstring::npos) {
-            auto* out = reinterpret_cast<MediaInfo*>(lp);
-            out->hwnd = hw;
-            out->title = s;
-            GetWindowThreadProcessId(hw, &out->pid);
-            return FALSE;
-        }
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&info));
+    EnumWindows(FindMediaWindowProc, reinterpret_cast<LPARAM>(&info));
     if (info.title.size() > 26) info.title = info.title.substr(0, 25) + L"\x2026";
     return info;
 }
