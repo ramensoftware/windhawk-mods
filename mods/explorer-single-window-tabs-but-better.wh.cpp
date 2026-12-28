@@ -1,33 +1,50 @@
 // ==WindhawkMod==
-// @id              explorer-single-window-tabs-fast
-// @name            Explorer Single Window Tabs (Fast Win+E)
-// @description     Redirects new File Explorer windows to tabs; intercepts Win+E directly for near-instant tab creation
-// @version         0.8-fast
-// @author          ALMAS CP
-// @github          https://github.com/almas-cp
-// @homepage        https://github.com/almas-cp
+// @id              explorer-single-window-tabs-but-better
+// @name            Explorer Single Window Tabs But Better
+// @description     Opens File Explorer folders as tabs in one window, handles Win+E directly, reuses matching tabs, and keeps file selection
+// @version         1.0.0
+// @author          loerei
+// @github          https://github.com/loerei
+// @homepage        https://github.com/loerei/windhawk-mods
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -lshlwapi -lshell32 -luuid -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# Explorer Single Window Tabs
+# Explorer Single Window Tabs But Better
 
-Prevents File Explorer from opening multiple windows. Every new folder is
-redirected into a **new tab** inside the first (primary) Explorer window.
+Keeps File Explorer in a single window on Windows 11 22H2 or later.
 
-**Requires Windows 11 22H2 or later** (tabbed File Explorer).
+- **Win+E:** intercepts the hotkey directly via `WH_KEYBOARD_LL` inside the shell
+  process and posts `CMD_NEW_TAB` to the existing window (no throwaway window).
+- **External folder requests:** redirects new folder windows into tabs in the
+  existing window and skips redundant navigation for Home.
+- **Tab reuse and activation:** switches to an existing matching tab instead of
+  staying on Home when reopening a folder (including from Run dialog).
+- **File selection:** preserves selection for "Show in folder" / file reveal
+  requests when redirecting or reusing a tab.
 
-## Bypass
+## Modifiers
 
-Hold **Shift** while opening a folder to force a separate window.
+- Hold **Shift** to force a separate window.
+- Hold **Ctrl** to skip tab reuse and open a duplicate tab in the same window.
 
 ## Known Limitations
 
-- Control Panel always opens in its own window (by design).
-- Dragging a tab out to detach it will be re-merged. Use **Shift** to
-  open a separate window instead.
+- Control Panel and special `shell:::` locations always open in their own windows.
+- Direct tab activation uses internal `ExplorerFrame.dll` x64 symbols. If a
+  Windows update changes them, tab switching disables itself safely while window
+  redirection and `Win+E` continue working.
+- `CSDWindows::FindWindowSW` does not distinguish folder-open callers from
+  read-only queries, so a matching lookup can switch the active tab.
+
+## Credits
+
+- Based on **Explorer Single Window Tabs** by [ALMAS CP](https://github.com/almas-cp/windhawk-mods).
+- Direct tab activation and selection snapshot logic adapted from
+  **Explorer Tab Router** contributors (with routing refinements originally
+  adapted from Explorer Smart Tabs 2.0.4 by AFuatK).
 */
 // ==/WindhawkModReadme==
 
@@ -70,7 +87,7 @@ static HHOOK  g_kbHook = nullptr;
 static HANDLE g_hookThread = nullptr;
 static DWORD  g_hookThreadId = 0;
 static bool   g_swallowEKeyUp = false;
-static volatile LONG g_perfSeq = 0;
+static volatile LONG g_redirectSeq = 0;
 
 static LARGE_INTEGER GetQpcFreq() {
     static LARGE_INTEGER freq = []() {
@@ -247,7 +264,7 @@ static void AbortRedirect(HWND hwnd) {
 }
 
 // ---------------------------------------------------------------------------
-// Fast pure-Win32 lookup for an existing tabbed File Explorer window.
+// Pure-Win32 lookup for an existing tabbed File Explorer window.
 // Zero COM / zero UI-thread blocking. Walks Z-order so topmost/MRU wins.
 // ---------------------------------------------------------------------------
 struct EnumExplorerCtx {
@@ -302,7 +319,7 @@ static BOOL CALLBACK EnumExplorerProc(HWND hwnd, LPARAM lParam) {
     return FALSE;
 }
 
-static HWND FindExistingExplorerFast(HWND exclude) {
+static HWND FindExistingExplorer(HWND exclude) {
     EnumExplorerCtx ctx{exclude, nullptr};
     EnumWindows(EnumExplorerProc, reinterpret_cast<LPARAM>(&ctx));
     return ctx.result;
@@ -836,11 +853,11 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
 
     // Re-verify primary is still alive
     if (!IsWindow(primary))
-        primary = FindExistingExplorerFast(newWnd);
+        primary = FindExistingExplorer(newWnd);
 
     if (path.empty() || !primary || !IsWindow(primary) ||
         newWnd == primary) {
-        Wh_Log(L"[FALLBACK #%llu] ABORT(no_path_or_primary) total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d)",
+        Wh_Log(L"[REDIRECT #%llu] ABORT(no_path_or_primary) total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d)",
                static_cast<unsigned long long>(seq),
                QpcDeltaMs(tHookEnter, NowQpc()),
                findMs, createMs, waitPathMs, pathAttempts);
@@ -851,7 +868,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
 
     // Don't redirect Control Panel or other special shell windows
     if (!IsRedirectablePath(path)) {
-        Wh_Log(L"[FALLBACK #%llu] Non-redirectable path: %s",
+        Wh_Log(L"[REDIRECT #%llu] Non-redirectable path: %s",
                static_cast<unsigned long long>(seq), path.c_str());
         AbortRedirect(newWnd);
         CoUninitialize();
@@ -911,7 +928,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
                             selApplied = ApplySelectionToTab(
                                 sw, existingTab, *selection);
                         }
-                        Wh_Log(L"[FALLBACK #%llu] dedup_activated=1 total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) sel=%d | path=%s",
+                        Wh_Log(L"[REDIRECT #%llu] dedup_activated=1 total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) sel=%d | path=%s",
                                static_cast<unsigned long long>(seq),
                                QpcDeltaMs(tHookEnter, NowQpc()),
                                findMs, createMs, waitPathMs, pathAttempts,
@@ -939,7 +956,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
         return 0;
     }
     if (!IsWindow(primary))
-        primary = FindExistingExplorerFast(newWnd);
+        primary = FindExistingExplorer(newWnd);
     if (!primary || !IsWindow(primary) || newWnd == primary) {
         AbortRedirect(newWnd);
         CoUninitialize();
@@ -949,7 +966,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     // Resolve shellTab BEFORE posting WM_CLOSE to newWnd so a request is never dropped
     HWND shellTab = FindWindowExW(primary, nullptr, WC_SHELLTAB, nullptr);
     if (!shellTab) {
-        Wh_Log(L"[FALLBACK #%llu] ShellTabWindowClass not found on %p",
+        Wh_Log(L"[REDIRECT #%llu] ShellTabWindowClass not found on %p",
                static_cast<unsigned long long>(seq), primary);
         AbortRedirect(newWnd);
         CoUninitialize();
@@ -979,7 +996,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
     // Home is already what CMD_NEW_TAB opens; skip wait_tab + Navigate2
     if (IsHomePath(path)) {
         tabLock.Unlock();
-        Wh_Log(L"[FALLBACK #%llu] total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) skip_nav=1 | path=HOME",
+        Wh_Log(L"[REDIRECT #%llu] total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) skip_nav=1 | path=HOME",
                static_cast<unsigned long long>(seq),
                QpcDeltaMs(tHookEnter, NowQpc()),
                findMs, createMs, waitPathMs, pathAttempts);
@@ -1030,7 +1047,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
         }
     }
 
-    Wh_Log(L"[FALLBACK #%llu] total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) wait_tab=%.1fms(%d) nav=%.1fms(ok=%d) sel=%d | path=%s",
+    Wh_Log(L"[REDIRECT #%llu] total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) wait_tab=%.1fms(%d) nav=%.1fms(ok=%d) sel=%d | path=%s",
            static_cast<unsigned long long>(seq),
            QpcDeltaMs(tHookEnter, NowQpc()),
            findMs, createMs, waitPathMs, pathAttempts,
@@ -1072,7 +1089,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
     const bool ctrlHeld = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
 
     uint64_t tHookEnter = NowQpc();
-    HWND existing = FindExistingExplorerFast(nullptr);
+    HWND existing = FindExistingExplorer(nullptr);
     double findMs = QpcDeltaMs(tHookEnter, NowQpc());
 
     // First window
@@ -1087,7 +1104,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
         return original();
     }
 
-    uint64_t seq = static_cast<uint64_t>(InterlockedIncrement(&g_perfSeq));
+    uint64_t seq = static_cast<uint64_t>(InterlockedIncrement(&g_redirectSeq));
     g_creatingExplorerWindow = true;
 
     uint64_t tCreateStart = NowQpc();
@@ -1148,7 +1165,7 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
 }
 
 // ---------------------------------------------------------------------------
-// Fast path: intercept Win+E directly via WH_KEYBOARD_LL inside shell process
+// Intercept Win+E directly via WH_KEYBOARD_LL inside the shell process
 // so Explorer never creates a throwaway CabinetWClass window at all.
 // ---------------------------------------------------------------------------
 static void SendWinMenuMaskKey() {
@@ -1182,7 +1199,7 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam,
                                 (GetAsyncKeyState(VK_MENU) & 0x8000);
                 if (winDown && !otherMod) {
                     uint64_t tStart = NowQpc();
-                    HWND primary = FindExistingExplorerFast(nullptr);
+                    HWND primary = FindExistingExplorer(nullptr);
                     uint64_t tFindEnd = NowQpc();
                     if (primary) {
                         HWND shellTab =
@@ -1195,7 +1212,7 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam,
                             PostMessageW(shellTab, WM_COMMAND, CMD_NEW_TAB, 0);
                             uint64_t tEnd = NowQpc();
                             g_swallowEKeyUp = true;
-                            Wh_Log(L"[FAST-WIN+E] total=%.2fms | find=%.2fms fg=%.2fms | hwnd=%p tab=%p",
+                            Wh_Log(L"[WIN+E] total=%.2fms | find=%.2fms fg=%.2fms | hwnd=%p tab=%p",
                                    QpcDeltaMs(tStart, tEnd),
                                    QpcDeltaMs(tStart, tFindEnd),
                                    QpcDeltaMs(tFgStart, tFgEnd),
@@ -1225,7 +1242,7 @@ static DWORD WINAPI KeyboardHookThread(LPVOID) {
         return 1;
     }
 
-    Wh_Log(L"Fast Win+E keyboard hook installed");
+    Wh_Log(L"Win+E keyboard hook installed");
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
@@ -1478,7 +1495,7 @@ static HRESULT STDMETHODCALLTYPE FindWindowSW_Hook(void* self,
 
 static void InstallTabActivationHooks() {
     UINT cmd = RegisterWindowMessageW(
-        L"ExplorerSingleWindowTabsFast.ActivateTab.v1");
+        L"ExplorerSingleWindowTabsButBetter.ActivateTab.v1");
     g_activateTabCommand.store(cmd, std::memory_order_relaxed);
     if (!cmd)
         return;
