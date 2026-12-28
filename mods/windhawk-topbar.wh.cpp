@@ -10552,7 +10552,7 @@ static int DaysInCalendarMonth(int year, int month) {
     return normalized.wDay;
 }
 
-// Sunday == 0, matching the visual order of the weekday header row.
+// Monday == 0, matching the ISO 8601 week order of the weekday header row.
 static int FirstWeekdayOfCalendarMonth(int year, int month) {
     if (month < 1) month = 1;
     if (month > 12) month = 12;
@@ -10566,14 +10566,14 @@ static int FirstWeekdayOfCalendarMonth(int year, int month) {
         !FileTimeToSystemTime(&ft, &normalized)) {
         return 0;
     }
-    return normalized.wDayOfWeek;
+    return (normalized.wDayOfWeek + 6) % 7;
 }
 
 void FillCalendarGridCells(wuxc::Grid const& grid, int year, int month) {
     if (!grid) return;
     auto children = grid.Children();
 
-    if (children.Size() < 42) {
+    if (children.Size() < 48) {
         children.Clear();
         for (int cell = 0; cell < 42; ++cell) {
             auto btn = MakeGhostButton(L"ClockCalendarDay", 20);
@@ -10586,7 +10586,7 @@ void FillCalendarGridCells(wuxc::Grid const& grid, int year, int month) {
             auto txt = MakeText(nullptr, L"", 14, false);
             btn.Content(txt);
             wuxc::Grid::SetRow(btn, cell / 7);
-            wuxc::Grid::SetColumn(btn, cell % 7);
+            wuxc::Grid::SetColumn(btn, 1 + (cell % 7));
             winrt::weak_ref<wuxc::Grid> weakGrid = winrt::make_weak(grid);
             btn.Click([weakGrid](auto&& sender, auto&&) {
                 auto b = sender.template as<wuxc::Button>();
@@ -10601,6 +10601,15 @@ void FillCalendarGridCells(wuxc::Grid const& grid, int year, int month) {
             });
             children.Append(btn);
         }
+        // Children 42..47: ISO 8601 week number of each row.
+        for (int row = 0; row < 6; ++row) {
+            auto weekText = MakeText(L"ClockCalendarWeek", L"", 12, false, 0.55);
+            weekText.HorizontalAlignment(HorizontalAlignment::Center);
+            weekText.VerticalAlignment(VerticalAlignment::Center);
+            wuxc::Grid::SetRow(weekText, row);
+            wuxc::Grid::SetColumn(weekText, 0);
+            children.Append(weekText);
+        }
     }
 
     SYSTEMTIME now{};
@@ -10608,6 +10617,23 @@ void FillCalendarGridCells(wuxc::Grid const& grid, int year, int month) {
 
     int daysInMonth = DaysInCalendarMonth(year, month);
     const int firstCol = FirstWeekdayOfCalendarMonth(year, month);
+    for (int row = 0; row < 6; ++row) {
+        auto weekText = children.GetAt(42 + row).try_as<wuxc::TextBlock>();
+        if (!weekText) continue;
+        const int day = std::max(1, row * 7 - firstCol + 1);
+        if (day > daysInMonth) {
+            weekText.Visibility(Visibility::Collapsed);
+            continue;
+        }
+        SYSTEMTIME date{};
+        date.wYear = static_cast<WORD>(year);
+        date.wMonth = static_cast<WORD>(month);
+        date.wDay = static_cast<WORD>(day);
+        // Column 0 is Monday, while wDayOfWeek counts from Sunday.
+        date.wDayOfWeek = static_cast<WORD>((firstCol + day) % 7);
+        weekText.Text(winrt::hstring(std::to_wstring(IsoWeekNumber(date))));
+        weekText.Visibility(Visibility::Visible);
+    }
     const wui::Color accent = GetSystemAccentColor();
     const double lum = 0.2126 * (accent.R / 255.0) +
                        0.7152 * (accent.G / 255.0) +
@@ -10747,6 +10773,7 @@ void PerformCalendarScroll(int direction, int steps) {
 
     double travel = activeGrid.ActualWidth();
     if (!std::isfinite(travel) || travel < 1.0) travel = 380.0;
+    travel += 32.0;
     const double enterFrom = direction > 0 ? travel : -travel;
 
     bool animated = false;
@@ -10938,10 +10965,15 @@ void PopulateClockPanel() {
     }
 
     static const wchar_t* weekdays[] = {
-        L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat"};
+        L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat", L"Sun"};
     auto weekdayRow = wuxc::Grid();
     weekdayRow.Margin(winui ? Thickness{0, 4, 0, 6} : Thickness{0, 12, 0, 4});
     weekdayRow.ColumnSpacing(2);
+    {
+        wuxc::ColumnDefinition wkCol;
+        wkCol.Width(GridLength{26, GridUnitType::Pixel});
+        weekdayRow.ColumnDefinitions().Append(wkCol);
+    }
     for (int col = 0; col < 7; ++col) {
         wuxc::ColumnDefinition column;
         column.Width(GridLength{1, GridUnitType::Star});
@@ -10951,7 +10983,7 @@ void PopulateClockPanel() {
             try { label.FontWeight(winrt::Windows::UI::Text::FontWeights::ExtraBold()); } catch (...) {}
         }
         label.HorizontalAlignment(HorizontalAlignment::Center);
-        wuxc::Grid::SetColumn(label, col);
+        wuxc::Grid::SetColumn(label, col + 1);
         weekdayRow.Children().Append(label);
     }
     if (!winui) {
@@ -10969,6 +11001,11 @@ void PopulateClockPanel() {
     gridA.HorizontalAlignment(HorizontalAlignment::Stretch);
     gridA.ColumnSpacing(2);
     gridA.RowSpacing(5);
+    {
+        wuxc::ColumnDefinition wkCol;
+        wkCol.Width(GridLength{26, GridUnitType::Pixel});
+        gridA.ColumnDefinitions().Append(wkCol);
+    }
     for (int c = 0; c < 7; ++c) {
         wuxc::ColumnDefinition cd;
         cd.Width(GridLength{1, GridUnitType::Star});
@@ -10988,6 +11025,11 @@ void PopulateClockPanel() {
     gridB.HorizontalAlignment(HorizontalAlignment::Stretch);
     gridB.ColumnSpacing(2);
     gridB.RowSpacing(5);
+    {
+        wuxc::ColumnDefinition wkCol;
+        wkCol.Width(GridLength{26, GridUnitType::Pixel});
+        gridB.ColumnDefinitions().Append(wkCol);
+    }
     for (int c = 0; c < 7; ++c) {
         wuxc::ColumnDefinition cd;
         cd.Width(GridLength{1, GridUnitType::Star});
@@ -10999,7 +11041,7 @@ void PopulateClockPanel() {
         gridB.RowDefinitions().Append(rd);
     }
     wuxm::TranslateTransform ttB;
-    ttB.X(380);
+    ttB.X(412);
     gridB.RenderTransform(ttB);
 
     FillCalendarGridCells(gridA, g_clockCalendarYear, g_clockCalendarMonth);
@@ -50502,7 +50544,7 @@ void PopulateSettingsPanel() {
         {L"Bluetooth",      {L"BluetoothButton"}},
         {L"Battery",        {L"BatteryButton"}},
         {L"System tray",    {L"TrayIconButton"}},
-        {L"Clock",          {L"ClockButton"}},
+        {L"Clock & Date",   {L"ClockButton"}},
         {L"Media Player",   {L"MediaButton"}},
     };
 
@@ -56959,11 +57001,14 @@ void BuildTilingManagerPage(wuxc::StackPanel& p) {
                 wuxc::Slider sl;
                 sl.Minimum(static_cast<double>(lo));
                 sl.Maximum(static_cast<double>(hi));
-                sl.Width(140);
+                sl.Width(170);
                 sl.Value(static_cast<double>(curVal));
                 sl.VerticalAlignment(VerticalAlignment::Center);
                 std::wstring kStr(key);
                 std::wstring suf(suffix);
+                ApplyWinUI3SliderStyle(sl, false, [suf](double val) {
+                    return std::to_wstring(static_cast<int>(std::lround(val))) + suf;
+                });
                 sl.ValueChanged([kStr, suf, valLbl](auto&&, auto&& args) {
                     int v = static_cast<int>(std::lround(args.NewValue()));
                     valLbl.Text(std::to_wstring(v) + suf);
@@ -76972,29 +77017,12 @@ void PopulateTilingPanel() {
         g_tilingPanel.Children().Append(hdr);
 
         if (!allReady) {
-            wuxc::Border warnCard;
-            warnCard.Background(cardBg);
-            warnCard.BorderBrush(cardBd);
-            warnCard.BorderThickness(Thickness{ 1, 1, 1, 1 });
-            warnCard.CornerRadius(MakeCorner(cardRad));
-            warnCard.Padding(Thickness{ 9, 8, 9, 8 });
-            wuxc::StackPanel wsp;
-            wsp.Spacing(6);
-            wuxc::TextBlock wt;
-            wt.Text(L"Install and enable all 3 required MultiWM mods in Windhawk to activate controls.");
-            wt.FontSize(11.5);
-            applyFlyoutFont(wt);
-            wt.Foreground(fgPrimary);
-            wt.TextWrapping(TextWrapping::Wrap);
-            wsp.Children().Append(wt);
-            auto openPop = makePillBtn(L"Manage Requirements", false, 11.5, 8.0, 5.5, L"Open MultiWM mod manager");
-            openPop.Click([](auto&&, auto&&) {
+            g_tilingPanel.Children().Clear();
+            RunOnUiThread([] {
                 if (g_tilingFlyout) try { g_tilingFlyout.Hide(); } catch (...) {}
                 OpenWmInstallWindow(L"multiwm");
             });
-            wsp.Children().Append(openPop);
-            warnCard.Child(wsp);
-            g_tilingPanel.Children().Append(warnCard);
+            return;
         } else {
             // 2. SLIDES CARD: Exact same TopBar Slides as Built-in (Add Slide, Switch Slide, Delete x, window count)
             tiling_manager::SyncSlidesForMultiWm();
@@ -80586,7 +80614,7 @@ g_centerPanel.Children().Append(resourceButton);
         clockText.IsColorFontEnabled(false);
         ApplyClockInlines(clockText, FormatClockText());
         clockButton.Content(clockText);
-        g_clockFlyout = MakeControlFlyout(L"ClockFlyoutRoot", g_clockFlyoutPanel, 380.0);
+        g_clockFlyout = MakeControlFlyout(L"ClockFlyoutRoot", g_clockFlyoutPanel, 412.0);
         g_clockFlyout.Opening([](auto&&, auto&&) {
             g_clockCalendarYear = 0;
             g_clockCalendarMonth = 0;
