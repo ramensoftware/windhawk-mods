@@ -2,7 +2,7 @@
 // @id              dyko-hud
 // @name            DYKO HUD
 // @description     FPS, CPU, RAM, temperatures and battery overlay
-// @version         3.2
+// @version         3.3
 // @author          DYKO
 // @github          https://github.com/dyar-2912
 // @include         windhawk.exe
@@ -12,7 +12,7 @@
 // ==WindhawkModReadme==
 /*
 # DYKO HUD
-A compact game overlay. English / کوردی.
+A compact game overlay.
 
 ![Preview](https://i.imgur.com/UPfckPu.png)
 
@@ -23,6 +23,9 @@ A compact game overlay. English / کوردی.
 
 FPS, temperatures and GPU usage need MSI Afterburner + RivaTuner running,
 with those sensors enabled in Monitoring. Run games in borderless mode.
+
+## About
+Made in Kurdistan.
 */
 // ==/WindhawkModReadme==
 
@@ -33,21 +36,12 @@ with those sensors enabled in Monitoring. Run games in borderless mode.
   $options:
   - en: English
   - ku: Kurdish
-  $name:ckb-IQ: زمان
-  $options:ckb-IQ:
-  - en: ئینگلیزی
-  - ku: کوردی
 - theme: glass
   $name: Style
   $options:
   - glass: Glass
   - dark: Dark
   - light: Light
-  $name:ckb-IQ: ستایل
-  $options:ckb-IQ:
-  - glass: شووشەیی
-  - dark: تاریک
-  - light: ڕووناک
 - shape: pill
   $name: Shape
   $options:
@@ -55,49 +49,30 @@ with those sensors enabled in Monitoring. Run games in borderless mode.
   - round: Rounded
   - square: Square
   - cut: Cut corners
-  $name:ckb-IQ: شێوە
-  $options:ckb-IQ:
-  - pill: کەپسوولی
-  - round: گۆشە خڕ
-  - square: چوارگۆشە
-  - cut: گۆشە بڕاو
 - shade: 25
   $name: Background shade
   $description: 0 = black, 100 = white. Used by the Glass and Dark styles
-  $name:ckb-IQ: تۆخی باگراوند
-  $description:ckb-IQ: 0 ڕەش - 100 سپی، بۆ شووشەیی و تاریک
 - opacity: 75
   $name: Background opacity
   $description: Fill opacity from 10 to 100
-  $name:ckb-IQ: پڕی باگراوند
-  $description:ckb-IQ: ڕێژەی پڕی لە 10 بۆ 100
 - rgb: true
   $name: RGB border
-  $name:ckb-IQ: چوارچێوەی RGB
 - logo: true
   $name: Show logo
-  $name:ckb-IQ: پیشاندانی لۆگۆ
 - text: ""
   $name: Custom text
-  $name:ckb-IQ: نووسینی تایبەتی خۆت
 - showFps: true
   $name: FPS
-  $name:ckb-IQ: FPS
 - showCpu: true
   $name: CPU
-  $name:ckb-IQ: پرۆسێسەر
 - showRam: true
   $name: RAM
-  $name:ckb-IQ: ڕام
 - showCpuTemp: true
   $name: CPU temperature
-  $name:ckb-IQ: گەرمی CPU
 - showGpuTemp: true
   $name: GPU temperature
-  $name:ckb-IQ: گەرمی GPU
 - showBattery: true
   $name: Battery
-  $name:ckb-IQ: پاتری
 - position: topRight
   $name: Position
   $options:
@@ -106,38 +81,22 @@ with those sensors enabled in Monitoring. Run games in borderless mode.
   - topRight: Top right
   - bottomLeft: Bottom left
   - bottomRight: Bottom right
-  $name:ckb-IQ: شوێن
-  $options:ckb-IQ:
-  - topLeft: سەرەوە چەپ
-  - topCenter: سەرەوە ناوەڕاست
-  - topRight: سەرەوە ڕاست
-  - bottomLeft: خوارەوە چەپ
-  - bottomRight: خوارەوە ڕاست
 - fontSize: 15
   $name: Size
   $description: Font size from 10 to 30
-  $name:ckb-IQ: قەبارە
-  $description:ckb-IQ: قەبارەی فۆنت لە 10 بۆ 30
 - logoPath: ""
   $name: Custom logo PNG path
-  $name:ckb-IQ: ڕێڕەوی لۆگۆی خۆت
 - showGpu: true
   $name: GPU usage
-  $name:ckb-IQ: بەکارهێنانی GPU
 - showNet: false
   $name: Download speed
-  $name:ckb-IQ: خێرایی داگرتن
 - showClock: true
   $name: Clock
-  $name:ckb-IQ: کاتژمێر
 - alertTemp: 90
   $name: Overheat alert °C
   $description: 0 = off
-  $name:ckb-IQ: ئاگادارکردنەوەی گەرمی °C
-  $description:ckb-IQ: 0 = ناچالاک
 - onlyFullscreen: false
   $name: Show only in fullscreen
-  $name:ckb-IQ: تەنها لە شاشەی پڕ
 */
 // ==/WindhawkModSettings==
 
