@@ -1,7 +1,7 @@
-﻿// ==WindhawkMod==
+// ==WindhawkMod==
 // @id              taskbar-split-pills
 // @name            Taskbar Split Pills (Dynamic Info, Audio & Cards)
-// @description     Adds a gradient info capsule on the right (live upload/download speed, weather, date, and highlighted clock with rich hover cards) and a reactive audio spectrum, media controller, privacy indicator, and live notification/clipboard preview on the left of the Windows 11 taskbar.
+// @description     Adds a gradient taskbar info capsule (network speed, weather, date, highlighted clock with hover cards) and a reactive audio spectrum, media controller, and notification preview.
 // @version         1.0.0
 // @author          tashrif
 // @github          https://github.com/tashrifakon
@@ -70,7 +70,10 @@ A modern, glassy Windows 11 taskbar enhancement that adds rich live telemetry, i
 */
 // ==/WindhawkModSettings==
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-W#warnings"
 #include <winsock2.h>
+#pragma GCC diagnostic pop
 #include <ws2ipdef.h>
 #include <windows.h>
 #include <objidl.h>
