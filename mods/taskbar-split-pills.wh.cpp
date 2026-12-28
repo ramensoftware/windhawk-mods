@@ -1747,7 +1747,6 @@ void UpdatePillSurface(HWND hwnd, int x, int y, int w, int h, const std::vector<
                     }
                 }
             }
-        }
     }
 
     POINT ptSrc{0, 0};
