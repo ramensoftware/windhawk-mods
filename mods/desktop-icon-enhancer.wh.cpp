@@ -7063,6 +7063,7 @@ struct XInputGamepad {
     SHORT thumbLY;
     SHORT thumbRX;
     SHORT thumbRY;
+    DWORD reserved;  // XInputGetStateEx (ordinal 100) writes past XINPUT_GAMEPAD
 };
 struct XInputState {
     DWORD packetNumber;
@@ -7162,33 +7163,35 @@ static LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-// The window class must belong to the mod DLL, not to explorer.exe. Windows
-// removes the classes of a DLL when the DLL unloads. A class of explorer.exe
-// would keep the address of ToastWndProc after the mod unloads.
-static HINSTANCE GetModModule() {
-    HINSTANCE hMod = NULL;
-    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           (LPCWSTR)&ToastWndProc, &hMod)) {
-        return hMod;
-    }
-    return GetModuleHandleW(NULL);
-}
+// The window class belongs to the mod DLL. Windows does not unregister the
+// classes of a DLL when the DLL unloads, so UninitToastWindow unregisters it;
+// a class left by an earlier load would point into a freed image, so a failed
+// registration means no toast.
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 static bool InitToastWindow() {
-    g_toastClassModule = GetModModule();
+    HINSTANCE module = (HINSTANCE)&__ImageBase;
 
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = ToastWndProc;
-    wc.hInstance = g_toastClassModule;
+    wc.hInstance = module;
     wc.lpszClassName = kToastWindowClass;
-    RegisterClassExW(&wc);  // Fails when the class is already registered. That is safe.
+    if (!RegisterClassExW(&wc)) {
+        PadLog(L"Toast: RegisterClassExW failed (error %lu), no toast", GetLastError());
+        return false;
+    }
+    g_toastClassModule = module;
 
     g_toastHwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
-        kToastWindowClass, L"", WS_POPUP, 0, 0, 10, 10, NULL, NULL, g_toastClassModule, NULL);
-    return g_toastHwnd != NULL;
+        kToastWindowClass, L"", WS_POPUP, 0, 0, 10, 10, NULL, NULL, module, NULL);
+    if (!g_toastHwnd) {
+        UnregisterClassW(kToastWindowClass, module);
+        g_toastClassModule = NULL;
+        return false;
+    }
+    return true;
 }
 
 static void UninitToastWindow() {
@@ -7258,14 +7261,17 @@ static void SendShowDesktop() {
     INPUT inputs[4] = {};
     const WORD keys[2] = {VK_LWIN, (WORD)L'D'};
 
+    // The Windows key is an extended key (E0 scan code).
     for (int i = 0; i < 2; ++i) {
+        UINT sc = MapVirtualKeyW(keys[i], MAPVK_VK_TO_VSC_EX);
         inputs[i].type = INPUT_KEYBOARD;
         inputs[i].ki.wVk = keys[i];
-        inputs[i].ki.wScan = (WORD)MapVirtualKeyW(keys[i], MAPVK_VK_TO_VSC);
+        inputs[i].ki.wScan = (WORD)(sc & 0xFF);
+        inputs[i].ki.dwFlags = (sc & 0xFF00) == 0xE000 ? KEYEVENTF_EXTENDEDKEY : 0;
     }
     for (int i = 0; i < 2; ++i) {
         inputs[3 - i] = inputs[i];
-        inputs[3 - i].ki.dwFlags = KEYEVENTF_KEYUP;
+        inputs[3 - i].ki.dwFlags |= KEYEVENTF_KEYUP;
     }
 
     SendInput(4, inputs, sizeof(INPUT));
@@ -8073,7 +8079,7 @@ static bool InitXInput() {
     const WCHAR* dllList[] = {L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll"};
 
     for (size_t i = 0; i < ARRAYSIZE(dllList); ++i) {
-        HMODULE hDll = LoadLibraryW(dllList[i]);
+        HMODULE hDll = LoadLibraryExW(dllList[i], NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!hDll) continue;
 
         // XInputGetStateEx (Guide button) is exported by ordinal 100 only.
@@ -9229,7 +9235,10 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     }
     PadLog(L"XInput loaded from %s (GetStateEx=%d)", g_xinputDllName, (int)g_usingGetStateEx);
     for (;;) {
-        DWORD w = MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, kTimerIntervalMs, QS_ALLINPUT);
+        // Without a controller (or with the gamepad off) the loop wakes 4 times a
+        // second, not every 10 ms, so the CPU can idle.
+        DWORD waitMs = (g_padWasConnected && g_pad.enabled) ? (DWORD)kTimerIntervalMs : 250;
+        DWORD w = MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, waitMs, QS_ALLINPUT);
         if (w == WAIT_OBJECT_0) break;
         while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
             TranslateMessage(&msg);
@@ -9270,7 +9279,8 @@ static void Start() {
 static void Stop() {
     if (!g_hWorker) return;
     SetEvent(g_stopEvent);
-    if (WaitForSingleObject(g_hWorker, 3000) != WAIT_OBJECT_0) PadLog(L"Worker did not stop in 3 s");
+    // The image is unmapped after Wh_ModUninit: the worker must be gone first.
+    WaitForSingleObject(g_hWorker, INFINITE);
     CloseHandle(g_hWorker);
     CloseHandle(g_stopEvent);
     g_hWorker = NULL;
