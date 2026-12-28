@@ -16,6 +16,8 @@
 
 Keeps File Explorer in a single window on Windows 11 22H2 or later.
 
+**Note:** Close any open File Explorer windows before installing or enabling this mod.
+
 - **Win+E:** intercepts the hotkey directly via `WH_KEYBOARD_LL` inside the shell
   process and posts `CMD_NEW_TAB` to the existing window (no throwaway window).
 - **External folder requests:** redirects new folder windows into tabs in the
