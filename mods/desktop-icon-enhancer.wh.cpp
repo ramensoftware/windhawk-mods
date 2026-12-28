@@ -24,9 +24,10 @@
    with the icon corners, and it never reaches the halo of the next icon.
 3. **Single-line labels without ellipsis** (`single_line_label`, `remove_ellipsis`).
 4. **Dim Lights**: the icons fade after `dim_inactivity_seconds` without activity.
-5. **Zoom clamp**: Ctrl + wheel never pushes icons off the screen.
-6. **Layout memory**: the cell of each icon is saved in
-   `%LOCALAPPDATA%\desktop-icon-enhancer\layout.txt` and put back after the shell arranges the grid.
+5. **Zoom clamp**: Ctrl + wheel never pushes icons off the screen. When a setting change makes the
+   grid overflow the screen, the icons get smaller until they fit; the mod never makes them larger.
+6. **Layout memory**: the cell of each icon is saved in `layout.txt` in the storage folder of the mod
+   and put back after the shell arranges the grid.
 7. **Drag** (the desktop is in auto-arrange: a drop inserts the icon between two others):
    - `block_drag_open_with`: during a drag that starts on the desktop, a shortcut or a program
      is never a drop target, so the shell never runs it with the dragged icon ("Open with...").
@@ -54,8 +55,8 @@ On by default.
 
 ### Gamepad (XInput)
 On by default (`Gamepad` group). The mod reads the controller itself; the
-*Universal Gamepad Shortcuts* mod adds the volume, mute, live view and FPS
-overlay shortcuts. Everything works while the desktop or one of its icons has
+*Universal Gamepad Shortcuts* mod (a separate submission) adds the volume,
+mute, live view and FPS overlay shortcuts. Everything works while the desktop or one of its icons has
 the focus:
 * D-pad or left stick: move the selection along the grid (the first press
   selects the icon nearest to the mouse cursor). Never wraps at the borders.
@@ -66,9 +67,29 @@ the focus:
 * Guide + B: Win + D (show the desktop, or the windows again). The Guide
   button needs a driver that reports it (XInputGetStateEx).
 * While L3, R3 or Guide is held the D-pad and the sticks do nothing here: those
-  combos belong to the gamepad mod.
+  combos belong to Universal Gamepad Shortcuts.
+* Secret sequence (off by default, `Secret sequence` setting): Up, Up, Down,
+  Down, Left, Right, Left, Right, B, A plays a short chime and spins the first
+  three columns of icons in a wave (with fewer icons, back and forth).
 * Controller: automatic (the first connected) or slot 1 to 4. XInput sees Xbox
   controllers; a PlayStation controller works through Steam Input or DS4Windows.
+
+### Compared with other desktop icon mods
+* [Force Desktop Icon Spacing](https://windhawk.net/mods/force-desktop-icon-spacing) sets the grid
+  spacing; here the gap stays the same at every zoom level and the halo is sized to it.
+* [Desktop & Explorer Selection Style](https://windhawk.net/mods/desktop-icon-selection-style)
+  restyles the theme highlight; here the mod draws the icon itself (resampled, rounded corners) and
+  the halo follows the icon corners, with the card tilt, spin and press animations on top.
+* [Hide Desktop Icon Text and Shortcut Arrows](https://windhawk.net/mods/hide-desktop-icon-text) and
+  [Remove Shortcut Arrow Icons](https://windhawk.net/mods/remove-shortcut-arrows) hide the names or
+  the arrow; here the arrow and the UAC shield are replaced by smaller badges (or your own PNG). The
+  badges replace the system image list slots, so they show in File Explorer windows too.
+* [Flashlight Desktop Icons](https://windhawk.net/mods/flashlight-desktop-icons),
+  [Desktop Icons Transparency](https://windhawk.net/mods/desktop-icons-transparency) and
+  [Desktop Icon Section Auto-Hide](https://windhawk.net/mods/desktop-icon-section-autohide) fade the
+  icons; Dim Lights here is drawn by the mod, so HDR screens do not wash it out.
+* [Desktop Icon Arrangement](https://windhawk.net/mods/desktop-icon-arrangement) keeps the icon
+  positions; here the layout memory works with the constant grid and the live drag push preview.
 
 ---
 
@@ -351,6 +372,9 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
   - toast: true
     $name: "Show toast messages"
     $description: "A small message for the icon size and for Guide + B"
+  - easter_egg: false
+    $name: "Secret sequence"
+    $description: "Up, Up, Down, Down, Left, Right, Left, Right, B, A plays a short chime and spins the first columns of icons in a wave"
   $name: "Gamepad"
 */
 // ==/WindhawkModSettings==
@@ -369,13 +393,11 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 #include <cmath>
 #include <string>
 #include <dwmapi.h>
-#include <atomic>
 #include <unordered_map>
 #include <vector>
 #include <fstream>
 #include <mutex>
 #include <algorithm>
-#include <exdisp.h>
 #include <shlwapi.h>
 #include <wincodec.h>
 #include <gdiplus.h>
@@ -590,11 +612,7 @@ DrawTextExW_t Real_DrawTextExW = nullptr;
 using DrawTextW_t = int(WINAPI*)(HDC, LPCWSTR, int, LPRECT, UINT);
 DrawTextW_t Real_DrawTextW = nullptr;
 
-using FillRect_t = int(WINAPI*)(HDC, const RECT*, HBRUSH);
-FillRect_t Real_FillRect = nullptr;
 
-using ExtTextOutW_t = BOOL(WINAPI*)(HDC, int, int, UINT, const RECT*, LPCWSTR, UINT, const INT*);
-ExtTextOutW_t Real_ExtTextOutW = nullptr;
 
 using DoDragDrop_t = HRESULT(WINAPI*)(IDataObject*, IDropSource*, DWORD, DWORD*);
 DoDragDrop_t Real_DoDragDrop = nullptr;
@@ -756,7 +774,6 @@ static int GetCurrentDesktopIconSize(HWND hwndLV) {
 // is lost. The mod saves the grid cell (column, row) of each icon by name and
 // puts the icons back in these cells after the shell or the mod arranged the
 // grid.
-static const wchar_t* kLayoutFileDir  = L"desktop-icon-enhancer";
 static const wchar_t* kLayoutFileName = L"layout.txt";
 
 struct SavedIconCell {
@@ -770,16 +787,16 @@ static bool  g_layoutLoaded = false;
 static int   g_layoutRestorePasses = 0;
 static DWORD g_lastLayoutSaveTick = 0;
 
+// True while the zoom clamp of this mod sends its own Ctrl + wheel.
+static std::atomic<bool> g_selfZoom{false};
+
 static bool BuildLayoutPath(WCHAR* outPath, size_t outChars) {
     if (!outPath || outChars == 0) return false;
-    WCHAR base[MAX_PATH] = {};
-    DWORD len = GetEnvironmentVariableW(L"LOCALAPPDATA", base, ARRAYSIZE(base));
-    if (len == 0 || len >= ARRAYSIZE(base)) return false;
     WCHAR dir[MAX_PATH] = {};
-    swprintf_s(dir, _countof(dir), L"%s\\%s", base, kLayoutFileDir);
+    size_t n = Wh_GetModStoragePath(dir, ARRAYSIZE(dir));
+    if (n == 0 || n >= ARRAYSIZE(dir)) return false;
     CreateDirectoryW(dir, NULL);
-    swprintf_s(outPath, outChars, L"%s\\%s", dir, kLayoutFileName);
-    return true;
+    return swprintf_s(outPath, outChars, L"%s\\%s", dir, kLayoutFileName) > 0;
 }
 
 static bool GetDesktopItemName(HWND hwndLV, int index, std::wstring* outName) {
@@ -1050,24 +1067,17 @@ static void ClampInitialZoomIfOverflow(HWND hwndLV) {
     int count = (int)SendMessageW(hwndLV, LVM_GETITEMCOUNT, 0, 0);
     if (count <= 0) return; // Never zoom an empty / still-initializing ListView!
 
-    // 1. Step down if currently overflowing
+    // Only smaller: when the grid overflows the screen (a larger gap, fewer
+    // rows), one size down until it fits. The mod never makes icons larger.
     for (int step = 0; step < 15; step++) {
         if (!WouldCurrentZoomOverflow(hwndLV)) break;
         int prevSize = GetCurrentDesktopIconSize(hwndLV);
-        FileLog(L"[DesktopEnhancer] Initial/current zoom overflows screen (curSize=%d), stepping down...", prevSize);
+        FileLog(L"[DesktopEnhancer] The grid overflows the screen (size %d): one size down", prevSize);
+        g_selfZoom.store(true);
         SendMessageW(hwndLV, WM_MOUSEWHEEL, MAKEWPARAM(MK_CONTROL, (WORD)(short)-WHEEL_DELTA), 0);
+        g_selfZoom.store(false);
         int newSize = GetCurrentDesktopIconSize(hwndLV);
         if (newSize >= prevSize) break;
-    }
-
-    // 2. Step up to maximum safe size that still fits all icons on screen
-    for (int step = 0; step < 15; step++) {
-        if (WouldNextZoomOverflow(hwndLV)) break;
-        int prevSize = GetCurrentDesktopIconSize(hwndLV);
-        SendMessageW(hwndLV, WM_MOUSEWHEEL, MAKEWPARAM(MK_CONTROL, (WORD)(short)WHEEL_DELTA), 0);
-        int newSize = GetCurrentDesktopIconSize(hwndLV);
-        if (newSize <= prevSize) break;
-        FileLog(L"[DesktopEnhancer] Initial zoom stepped up to %d", newSize);
     }
 }
 
@@ -1112,11 +1122,6 @@ static bool IsFullscreenWindowActive() {
 static void ApplyListViewAlpha(int alpha) {
     (void)alpha;                            // the paint reads g_currentAlpha
     if (!g_hwndListView || !IsWindow(g_hwndListView)) return;
-    LONG_PTR exStyle = GetWindowLongPtrW(g_hwndListView, GWL_EXSTYLE);
-    if (exStyle & WS_EX_LAYERED) {          // left by an older version
-        SetLayeredWindowAttributes(g_hwndListView, 0, 255, LWA_ALPHA);
-        SetWindowLongPtrW(g_hwndListView, GWL_EXSTYLE, exStyle & ~WS_EX_LAYERED);
-    }
     RedrawWindow(g_hwndListView, NULL, NULL, RDW_INVALIDATE | RDW_ERASE);
 }
 
@@ -1551,9 +1556,10 @@ static const size_t kIconCacheMax = 400;
 
 // A Ctrl + wheel posted to the desktop while the Ctrl key is up: another
 // program made it (Wallpaper Engine posts bursts of them). A wheel sent by a
-// thread of Explorer (this mod, the gamepad mod) is kept.
+// thread of Explorer, and the zoom clamp of this mod (g_selfZoom), are kept.
 static bool IsFakeZoomWheel(WPARAM wParam, const wchar_t* where) {
     if (!(wParam & MK_CONTROL)) return false;
+    if (g_selfZoom.load()) return false;
     DWORD ism = InSendMessageEx(NULL);
     bool sent = (ism & ISMEX_SEND) != 0;
     bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -2384,7 +2390,7 @@ static void StopFrameThread() {
     if (!g_frameThread) return;
     g_frameStop.store(true);
     SetEvent(g_frameEvent);
-    WaitForSingleObject(g_frameThread, 2000);
+    WaitForSingleObject(g_frameThread, INFINITE);   // it only posts messages
     CloseHandle(g_frameThread);
     CloseHandle(g_frameEvent);
     g_frameThread = NULL;
@@ -2533,7 +2539,7 @@ static void DrawTazoShine(HDC hdc, const RECT& rc, int side, HBITMAP iconBmp, fl
 static float g_tiltAx = 0.0f, g_tiltAy = 0.0f;
 static int g_tiltItem = -1;
 static double g_tiltMs = 0;
-// The gamepad mod tilts the selected icon with the right stick
+// The gamepad code tilts the selected icon with the right stick
 // ("DesktopIconEnhancer.Tilt"): the stick takes the place of the cursor over
 // that icon. Released (0, 0) or silent for 600 ms, the icon goes back flat and
 // the stick lets the icon go.
@@ -2746,7 +2752,7 @@ static HBITMAP WarpTilt(HBITMAP srcBmp, int side, float ax, float ay, float fixe
     return ob;
 }
 
-// Press: the icon that is opened (the gamepad mod posts
+// Press: the icon that is opened (the gamepad code posts
 // "DesktopIconEnhancer.Press" on Start) goes away and comes back, like a card
 // pushed into the table: smaller and a little darker, then its size again.
 static int g_pressItem = -1;
@@ -3534,28 +3540,6 @@ BOOL WINAPI Hook_GdiAlphaBlend(HDC d, int xd, int yd, int wd, int hd, HDC s, int
     return Real_GdiAlphaBlend(d, xd, yd, wd, hd, s, xs, ys, ws, hs, bf);
 }
 
-int WINAPI Hook_FillRect(HDC hdc, const RECT* lprc, HBRUSH hbr) {
-    if (g_settings.live_drag_push && g_isDragging.load() && t_isDrawingDesktopListView && hbr) {
-        if (GetDCBrushColor(hdc) == RGB(1, 2, 3)) {
-            return 1;
-        }
-        LOGBRUSH lb = {};
-        if (GetObjectW(hbr, sizeof(lb), &lb) == sizeof(lb) && lb.lbStyle == BS_SOLID && lb.lbColor == RGB(1, 2, 3)) {
-            return 1; // Suppress Windows' drag insertion mark line cleanly!
-        }
-    }
-    return Real_FillRect(hdc, lprc, hbr);
-}
-
-BOOL WINAPI Hook_ExtTextOutW(HDC hdc, int x, int y, UINT options, const RECT* lprect, LPCWSTR lpString, UINT c, const INT* lpDx) {
-    if (g_settings.live_drag_push && g_isDragging.load() && t_isDrawingDesktopListView) {
-        if ((options & ETO_OPAQUE) && c == 0 && GetBkColor(hdc) == RGB(1, 2, 3)) {
-            return TRUE; // Suppress CListView insertion mark drawn via ExtTextOutW
-        }
-    }
-    return Real_ExtTextOutW(hdc, x, y, options, lprect, lpString, c, lpDx);
-}
-
 // ---------------------------------------------------------------------------
 // Live drag push ("Bejeweled" preview)
 // ---------------------------------------------------------------------------
@@ -3653,75 +3637,7 @@ static void CaptureDropPlan(HWND hwndLV) {
     plan.valid = true;
     g_dropPlan = std::move(plan);
 }
-// Puts the icons where the plan says; false when the desktop changed (an icon
-// dropped into a folder, a new file): then nothing is moved.
-// The order of the desktop now (by position, column by column) against the
-// plan: logged, nothing is moved.
-static void CheckDropPlan(HWND hwndLV) {
-    if (!g_dropPlan.valid || !hwndLV || !IsWindow(hwndLV)) return;
-    int count = (int)SendMessageW(hwndLV, LVM_GETITEMCOUNT, 0, 0);
-    if (count != g_dropPlan.count) return;
-    LRESULT spacing = SendMessageW(hwndLV, LVM_GETITEMSPACING, FALSE, 0);
-    int cellCx = LOWORD(spacing) > 20 ? LOWORD(spacing) : 120;
-    std::vector<POINT> pos((size_t)count);
-    std::vector<int> order((size_t)count);
-    for (int i = 0; i < count; i++) { SendMessageW(hwndLV, LVM_GETITEMPOSITION, i, (LPARAM)&pos[(size_t)i]); order[(size_t)i] = i; }
-    std::sort(order.begin(), order.end(), [&](int a, int b) {
-        int ca = (pos[(size_t)a].x + cellCx / 2) / cellCx, cb = (pos[(size_t)b].x + cellCx / 2) / cellCx;
-        return ca != cb ? ca < cb : pos[(size_t)a].y < pos[(size_t)b].y;
-    });
-    int diff = 0, draggedAt = -1;
-    std::wstring name;
-    const std::wstring& dragged = g_dropPlan.names[(size_t)g_dropPlan.to];
-    for (int k = 0; k < count; k++) {
-        if (!GetDesktopItemName(hwndLV, order[(size_t)k], &name)) return;
-        if (name != g_dropPlan.names[(size_t)k]) diff++;
-        if (name == dragged) draggedAt = k;
-    }
-    FileLog(L"[DesktopEnhancer] Drop check: preview slot %d, the icon is in slot %d; %d slot(s) differ from the preview",
-            g_dropPlan.to, draggedAt, diff);
-}
 static void DispCacheClear();
-static int ApplyDropPlan(HWND hwndLV, const wchar_t* when) {
-    DispCacheClear();
-    if (!g_dropPlan.valid || !hwndLV || !IsWindow(hwndLV)) return 0;
-    if ((int)SendMessageW(hwndLV, LVM_GETITEMCOUNT, 0, 0) != g_dropPlan.count) {
-        FileLog(L"[DesktopEnhancer] Drop (%s): the icon count changed, the shell placement is kept", when);
-        g_dropPlan.valid = false;
-        return 0;
-    }
-    // The shell changes the item indexes when it places the drop: the icons
-    // are found by name.
-    std::unordered_map<std::wstring, int> byName;
-    byName.reserve((size_t)g_dropPlan.count * 2);
-    std::wstring name;
-    for (int i = 0; i < g_dropPlan.count; i++) {
-        if (!GetDesktopItemName(hwndLV, i, &name)) { g_dropPlan.valid = false; return 0; }
-        byName[name] = i;
-    }
-    std::vector<int> idxOf((size_t)g_dropPlan.count, -1);
-    for (int k = 0; k < g_dropPlan.count; k++) {
-        auto it = byName.find(g_dropPlan.names[(size_t)k]);
-        if (it == byName.end()) {
-            FileLog(L"[DesktopEnhancer] Drop (%s): an icon is gone, the shell placement is kept", when);
-            g_dropPlan.valid = false;
-            return 0;
-        }
-        idxOf[(size_t)k] = it->second;
-    }
-    int moved = 0;
-    for (int k = 0; k < g_dropPlan.count; k++) {
-        int idx = idxOf[(size_t)k];
-        POINT cur = {};
-        const POINT& want = g_dropPlan.pos[(size_t)k];
-        if (SendMessageW(hwndLV, LVM_GETITEMPOSITION, idx, (LPARAM)&cur) && cur.x == want.x && cur.y == want.y) continue;
-        SendMessageW(hwndLV, LVM_SETITEMPOSITION, (WPARAM)idx, MAKELPARAM(want.x, want.y));
-        moved++;
-    }
-    FileLog(L"[DesktopEnhancer] Drop (%s): slot %d -> %d, %d icon(s) put where the preview showed them",
-            when, g_dropPlan.from, g_dropPlan.to, moved);
-    return moved;
-}
 
 // The drop of a drag on the desktop itself is done by the mod: the drop target
 // of the desktop (IDropTarget::Drop) is not called, so the shell does not
@@ -4268,7 +4184,7 @@ static LPARAM RemapHiddenNamePoint(HWND lv, LPARAM lParam) {
 static LRESULT DesktopListViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         // The dotted focus rectangle of the keyboard: a key on the desktop (an
-        // arrow, Alt, the Win + D or Alt + R of the gamepad mod) asks Windows to
+        // arrow, Alt, the Win + D of the gamepad code) asks Windows to
         // show the focus cues. The halo shows the selection, so the cues of the
         // focus stay hidden.
         case WM_UPDATEUISTATE:
@@ -4299,7 +4215,7 @@ static LRESULT DesktopListViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam,
     return DesktopListViewSubclassInner2(hWnd, uMsg, wParam, lParam);
 }
 static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    // "DesktopIconEnhancer.Spin" (wParam = +1 / -1), posted by the gamepad mod
+    // "DesktopIconEnhancer.Spin" (wParam = +1 / -1), posted by the gamepad code
     // (LT / RT): spins the icon under the cursor, else the focused icon.
     if (g_frameMsg && uMsg == g_frameMsg) { FrameTick(hWnd); return 0; }
     // The drag image of the shell (IDragSourceHelper::InitializeFromWindow):
@@ -4332,7 +4248,7 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
         return res;
     }
     // "DesktopIconEnhancer.Tilt" (wParam = MAKEWPARAM(x, y), each -1000..1000,
-    // y positive is up), posted by the gamepad mod (right stick): tilts the
+    // y positive is up), posted by the gamepad code (right stick): tilts the
     // selected icon; 0, 0 lets it go back flat.
     static const UINT kTiltMsg = RegisterWindowMessageW(L"DesktopIconEnhancer.Tilt");
     if (uMsg == kTiltMsg && kTiltMsg) {
@@ -4368,7 +4284,7 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
         return 1;
     }
     // "DesktopIconEnhancer.ImagesChanged", posted by a mod that changed what
-    // the image list draws (the overlay mod's badges): the finished icons are
+    // the image list draws (the badges): the finished icons are
     // made again, without an F5 that would make the shell reorder the items.
     static const UINT kImagesChangedMsg = RegisterWindowMessageW(L"DesktopIconEnhancer.ImagesChanged");
     if (uMsg == kImagesChangedMsg && kImagesChangedMsg) {
@@ -4378,7 +4294,7 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
         return 1;
     }
     // "DesktopIconEnhancer.Press" (wParam = the item, or -1 for the focused
-    // one), posted by the gamepad mod on Start: the icon goes away and back.
+    // one), posted by the gamepad code on Start: the icon goes away and back.
     static const UINT kPressMsg = RegisterWindowMessageW(L"DesktopIconEnhancer.Press");
     if (uMsg == kPressMsg && kPressMsg) {
         int item = (int)(INT_PTR)wParam;
@@ -4513,7 +4429,7 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
             // change: put the arrangement of the user back (see RestoreLayout).
             if (g_hwndListView && IsWindow(g_hwndListView)) {
                 g_layoutRestorePasses = 2;
-                SetTimer(g_hwndListView, TIMER_LAYOUT_RESTORE, 900, NULL);
+                if (g_hwndShellView) SetTimer(g_hwndShellView, TIMER_LAYOUT_RESTORE, 900, NULL);
             }
             break;
         }
@@ -4784,8 +4700,6 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
                 // The shell finishes the reorder after the drop: save the
                 // arrangement that the user made.
                 if (g_hwndListView && IsWindow(g_hwndListView)) {
-                    // The shell finishes its own placement a moment after the drop.
-                    CheckDropPlan(g_hwndListView);
                     g_dropPlan.valid = false;
                     SaveLayoutToDisk(g_hwndListView);
                 }
@@ -5022,6 +4936,7 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
 // ---------------------------------------------------------------------------
 // Window Enumeration & Dynamic Attachment
 // ---------------------------------------------------------------------------
+static bool g_turnedOnDoubleBuffer = false;
 static bool IsDesktopShellView(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) return false;
     // Only a window of this process: messages with pointers to a list view of
@@ -5060,8 +4975,10 @@ BOOL CALLBACK EnumDesktopWindowsProc(HWND hWnd, LPARAM) {
                 // the halo, the icon and its layers never show half drawn.
                 {
                     DWORD ex = (DWORD)SendMessageW(hwndListView, LVM_GETEXTENDEDLISTVIEWSTYLE, 0, 0);
-                    if (!(ex & LVS_EX_DOUBLEBUFFER))
+                    if (!(ex & LVS_EX_DOUBLEBUFFER)) {
                         SendMessageW(hwndListView, LVM_SETEXTENDEDLISTVIEWSTYLE, LVS_EX_DOUBLEBUFFER, LVS_EX_DOUBLEBUFFER);
+                        g_turnedOnDoubleBuffer = true;   // turned off again at unload
+                    }
                     DWORD ex2 = (DWORD)SendMessageW(hwndListView, LVM_GETEXTENDEDLISTVIEWSTYLE, 0, 0);
                     FileLog(L"[DesktopEnhancer] ListView extended style 0x%08X -> 0x%08X (double buffer %s)", ex, ex2,
                             (ex & LVS_EX_DOUBLEBUFFER) ? L"was on" : ((ex2 & LVS_EX_DOUBLEBUFFER) ? L"turned on" : L"refused"));
@@ -5131,11 +5048,10 @@ namespace badges {
 static const UINT   kDebounceMs          = 400;
 static const UINT   kShellWaitMs         = 1000;
 static const int    kShellWaitMaxTries   = 120;   // give up after about 2 minutes
-static const DWORD  kWorkerJoinTimeoutMs = 5000;
 static const size_t kMaxCacheEntries     = 16;
 static const int    kMaxOverlaySize      = 1024;
 static const int    kMaxSharedIcons      = 8;
-static const WCHAR  kWorkerClassName[]   = L"CustomShortcutOverlayWorker_190";
+static const WCHAR  kWorkerClassName[]   = L"DesktopIconEnhancerBadgeWorker";
 
 // ---------------------------------------------------------------------------
 // Settings and State
@@ -6788,13 +6704,8 @@ static void StopWorker() {
         if (PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0)) break;
         if (WaitForSingleObject(g_workerThread, 20) == WAIT_OBJECT_0) break;  // queue not created yet / already gone
     }
-    if (WaitForSingleObject(g_workerThread, kWorkerJoinTimeoutMs) != WAIT_OBJECT_0) {
-        // Should not happen. Keep the module's code mapped so the thread can never run freed code.
-        HMODULE hSelf = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           (LPCWSTR)&WorkerThreadProc, &hSelf);
-        LOG_LIFECYCLE(L"Badges: worker thread did not stop in time; module pinned");
-    }
+    // The worker only uses SendMessageTimeout and SHChangeNotify(SHCNF_FLUSHNOWAIT).
+    WaitForSingleObject(g_workerThread, INFINITE);
     CloseHandle(g_workerThread);
     g_workerThread = nullptr;
     g_workerThreadId = 0;
@@ -7033,7 +6944,7 @@ static void Start() {
 static void Stop() {
     if (!g_thread) return;
     SetEvent(g_stop);
-    WaitForSingleObject(g_thread, 2000);
+    WaitForSingleObject(g_thread, INFINITE);   // it only waits and posts
     CloseHandle(g_thread);
     CloseHandle(g_stop);
     g_thread = NULL;
@@ -7047,7 +6958,7 @@ static void Stop() {
 // The gamepad on the desktop (XInput): D-pad / left stick navigation, Start opens, right stick tilts,
 // LT / RT spin, Select + LB / RB zoom, Guide + B (Win + D). A worker thread of
 // this mod reads the controller, so the desktop controls work without the
-// gamepad mod; the drawing parts go to the ListView as the registered messages
+// gamepad code; the drawing parts go to the ListView as the registered messages
 // DesktopIconEnhancer.Tilt / .Press / .Spin (handled in the ListView subclass).
 // ---------------------------------------------------------------------------
 namespace pad {
@@ -7111,12 +7022,13 @@ struct PadSettings {
     DWORD repeatMs = 150;
     bool stickTilt = true;
     bool toast = true;
-    bool logDebug = false;
+    bool easterEgg = false;
 };
 static PadSettings g_pad;
 
 static void LoadSettings() {
     g_pad.enabled = Wh_GetIntSetting(L"gamepad.enabled") != 0;
+    g_pad.easterEgg = Wh_GetIntSetting(L"gamepad.easter_egg") != 0;
     int idx = -1;
     PCWSTR c = Wh_GetStringSetting(L"gamepad.controller");
     if (c && wcsncmp(c, L"slot", 4) == 0 && c[4] >= L'1' && c[4] <= L'4' && c[5] == L'\0') idx = c[4] - L'1';
@@ -7308,7 +7220,7 @@ static void SendShowDesktop() {
 // ---------------------------------------------------------------------------
 // Desktop: D-pad / Left Stick Icon Navigation, Right Stick Tilt, Guide + B (Win + D)
 //
-// The block below mirrors DesktopControls in tests/gamepad/gamepad_engine.py. The mod reads
+// The block below mirrors the DesktopControls test model. The mod reads
 // and changes the desktop SysListView32 through LVM_* messages, so it does not
 // depend on the keyboard focus. A wallpaper tool that recreates WorkerW is
 // supported: the window handles are found again when they are not valid any
@@ -7383,7 +7295,14 @@ struct DesktopSearch {
     HWND listView = NULL;
 };
 
+static bool IsWindowOfThisProcess(HWND hWnd) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    return pid == GetCurrentProcessId();
+}
+
 static BOOL CALLBACK EnumDesktopTopLevelProc(HWND hWnd, LPARAM lParam) {
+    if (!IsWindowOfThisProcess(hWnd)) return TRUE;
     HWND shellView = FindWindowExW(hWnd, NULL, L"SHELLDLL_DefView", NULL);
     if (!shellView || !IsDesktopShellViewWindow(shellView)) return TRUE;
 
@@ -7416,11 +7335,9 @@ static bool EnsureDesktopWindows() {
     g_desktop.topLevel = search.topLevel;
     g_desktop.shellView = search.shellView;
     g_desktop.listView = search.listView;
-    if (g_pad.logDebug) {
-        PadLog(L"Desktop windows: top=%p (pid=%u) shellView=%p listView=%p",
-               g_desktop.topLevel, GetCurrentProcessId(),
-               g_desktop.shellView, g_desktop.listView);
-    }
+    PadLog(L"Desktop windows: top=%p (pid=%u) shellView=%p listView=%p",
+           g_desktop.topLevel, GetCurrentProcessId(),
+           g_desktop.shellView, g_desktop.listView);
     return true;
 }
 
@@ -7647,6 +7564,7 @@ static bool IsDesktopTooltipWindow(HWND hWnd) {
 }
 
 static BOOL CALLBACK EnumDesktopTooltipProc(HWND hWnd, LPARAM lParam) {
+    if (!IsWindowOfThisProcess(hWnd)) return TRUE;
     if (!IsWindowVisible(hWnd) || !IsDesktopTooltipWindow(hWnd)) return TRUE;
     ShowWindowAsync(hWnd, SW_HIDE);
     int* hidden = (int*)lParam;
@@ -7869,7 +7787,7 @@ static void NavigateDesktop(HWND hwndLV, NavDirection dir) {
     if (!g_desktopNavArmed) {
         // The first D-pad press only selects the icon nearest to the cursor.
         g_desktopNavArmed = true;
-        if (g_pad.logDebug) {
+        {
             // The icon rectangles and the grid cells show the layout of the
             // desktop. Use these lines when the selection moves in a
             // direction that the user does not expect.
@@ -7990,7 +7908,7 @@ static void PollDesktopControls(WORD b, ULONGLONG now) {
     }
     EnterDesktopIcons();
     HWND hwndLV = g_desktop.listView;
-    PollSequence(b, now, hwndLV);
+    if (g_pad.easterEgg) PollSequence(b, now, hwndLV);
 
     // LT / RT: spin an icon (Desktop Icon Enhancer), one turn for each pull.
     static const UINT kSpinMsg = RegisterWindowMessageW(L"DesktopIconEnhancer.Spin");
@@ -8066,13 +7984,13 @@ static void PollDesktopControls(WORD b, ULONGLONG now) {
         if (target >= 0 && OpenDesktopItem(hwndLV, target)) {
             ClearDesktopTooltip(hwndLV, L"start");
             PadLog(L"Desktop icons: opened index=%d", target);
-        } else if (g_pad.logDebug) {
+        } else {
             PadLog(L"Desktop icons: Start with no icon under the cursor or selected");
         }
     }
     g_desktopStartWasActive = startActive;
 
-    // The L3 and R3 combos belong to the volume shortcuts of the gamepad mod,
+    // The L3 and R3 combos belong to the volume shortcuts of Universal Gamepad Shortcuts,
     // Guide to its own combos: the D-pad and the sticks stay out of them.
     if (b & (kPadLeftThumb | kPadRightThumb | kPadGuide)) {
         ReleaseStickTilt(now);
@@ -9345,7 +9263,7 @@ BOOL Wh_ModInit() {
 
     // Hook uxtheme.dll for modern Windows 11 icon labels
     HMODULE hUxTheme = GetModuleHandleW(L"uxtheme.dll");
-    if (!hUxTheme) hUxTheme = LoadLibraryW(L"uxtheme.dll");
+    if (!hUxTheme) hUxTheme = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (hUxTheme) {
         if (auto pFunc = (DrawThemeTextEx_t)GetProcAddress(hUxTheme, "DrawThemeTextEx")) {
             Wh_SetFunctionHook((void*)pFunc, (void*)Hook_DrawThemeTextEx, (void**)&Real_DrawThemeTextEx);
@@ -9355,14 +9273,6 @@ BOOL Wh_ModInit() {
         }
         if (auto pFunc = (DrawThemeBackground_t)GetProcAddress(hUxTheme, "DrawThemeBackground")) {
             Wh_SetFunctionHook((void*)pFunc, (void*)Hook_DrawThemeBackground, (void**)&Real_DrawThemeBackground);
-        }
-    }
-
-    // Hook gdi32.dll for ExtTextOutW (insertion mark suppression during drag)
-    HMODULE hGdi32 = GetModuleHandleW(L"gdi32.dll");
-    if (hGdi32) {
-        if (auto pFunc = (ExtTextOutW_t)GetProcAddress(hGdi32, "ExtTextOutW")) {
-            Wh_SetFunctionHook((void*)pFunc, (void*)Hook_ExtTextOutW, (void**)&Real_ExtTextOutW);
         }
     }
 
@@ -9387,9 +9297,6 @@ BOOL Wh_ModInit() {
         if (auto pFunc = (DrawTextW_t)GetProcAddress(hUser32, "DrawTextW")) {
             Wh_SetFunctionHook((void*)pFunc, (void*)Hook_DrawTextW, (void**)&Real_DrawTextW);
         }
-        if (auto pFunc = (FillRect_t)GetProcAddress(hUser32, "FillRect")) {
-            Wh_SetFunctionHook((void*)pFunc, (void*)Hook_FillRect, (void**)&Real_FillRect);
-        }
         if (HMODULE hGdi = GetModuleHandleW(L"gdi32.dll")) {
             if (auto pFunc = (GdiAlphaBlend_t)GetProcAddress(hGdi, "GdiAlphaBlend")) {
                 Wh_SetFunctionHook((void*)pFunc, (void*)Hook_GdiAlphaBlend, (void**)&Real_GdiAlphaBlend);
@@ -9404,16 +9311,6 @@ BOOL Wh_ModInit() {
     // Attach to active running desktop windows
     EnumWindows(EnumDesktopWindowsProc, 0);
     EnsureImageListDrawHook(g_hwndListView);
-    // The hooks are applied after Wh_ModInit returns: one more paint a moment
-    // later draws the icons through them.
-    if (HANDLE th = CreateThread(NULL, 0, [](LPVOID) -> DWORD {
-            Sleep(700);
-            g_hooksLive.store(true);
-            if (g_hwndListView && IsWindow(g_hwndListView)) InvalidateRect(g_hwndListView, NULL, TRUE);
-            return 0;
-        }, NULL, 0, NULL)) {
-        CloseHandle(th);
-    }
 
     // The badges (shortcut arrow, UAC shield): their hooks are set here too.
     if (!badges::Init()) FileLog(L"[DesktopEnhancer] Badges: not started (GDI+)");
@@ -9424,6 +9321,9 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
+    // The hooks are live now: one more paint draws the icons through them.
+    g_hooksLive.store(true);
+    if (g_hwndListView && IsWindow(g_hwndListView)) InvalidateRect(g_hwndListView, NULL, TRUE);
     badges::AfterInit();
     pad::Start();
     colorwatch::Start();
@@ -9435,31 +9335,96 @@ void Wh_ModBeforeUninit() {
     badges::BeforeUninit();
 }
 
+// Runs proc on the thread of hWnd (the RunFromWindowThread of taskbar-labels).
+using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
+static bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc, PVOID procParam) {
+    static const UINT runFromWindowThreadRegisteredMsg =
+        RegisterWindowMessage(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+
+    struct RUN_FROM_WINDOW_THREAD_PARAM {
+        RunFromWindowThreadProc_t proc;
+        PVOID procParam;
+    };
+
+    DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (dwThreadId == 0) {
+        return false;
+    }
+
+    if (dwThreadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
+    }
+
+    HHOOK hook = SetWindowsHookEx(
+        WH_CALLWNDPROC,
+        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (nCode == HC_ACTION) {
+                const CWPSTRUCT* cwp = (const CWPSTRUCT*)lParam;
+                if (cwp->message == runFromWindowThreadRegisteredMsg) {
+                    RUN_FROM_WINDOW_THREAD_PARAM* param =
+                        (RUN_FROM_WINDOW_THREAD_PARAM*)cwp->lParam;
+                    param->proc(param->procParam);
+                }
+            }
+
+            return CallNextHookEx(nullptr, nCode, wParam, lParam);
+        },
+        nullptr, dwThreadId);
+    if (!hook) {
+        return false;
+    }
+
+    RUN_FROM_WINDOW_THREAD_PARAM param;
+    param.proc = proc;
+    param.procParam = procParam;
+    SendMessage(hWnd, runFromWindowThreadRegisteredMsg, 0, (LPARAM)&param);
+
+    UnhookWindowsHookEx(hook);
+
+    return true;
+}
+
+// Undoes everything on the desktop windows from their own thread: nothing
+// else runs there in between, so no timer of the mod is armed again after
+// it is killed, and no subclass procedure runs after it is removed.
+static void WINAPI TeardownDesktopWindows(PVOID param) {
+    HWND hwndShell = (HWND)param;
+    static const UINT_PTR kShellTimers[] = {
+        TIMER_INACTIVITY_POLL, TIMER_DIM_FADE, TIMER_INIT_DEFER, TIMER_DRAG_VISUAL,
+        TIMER_LAYOUT_WATCH, TIMER_LAYOUT_SAVE, TIMER_LAYOUT_RESTORE, TIMER_DRAG_ANIM,
+    };
+    for (UINT_PTR id : kShellTimers) KillTimer(hwndShell, id);
+    HWND lv = FindWindowExW(hwndShell, NULL, L"SysListView32", NULL);
+    if (lv) {
+        static const UINT_PTR kListViewTimers[] = {
+            kBlankRetryTimer, kZoomSettleTimer, kZoomRefreshTimer, kFrameTimer, TIMER_LAYOUT_RESTORE,
+        };
+        for (UINT_PTR id : kListViewTimers) KillTimer(lv, id);
+        // The arrangement of the user is the memory for the next start.
+        SaveLayoutToDisk(lv);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(lv, DesktopListViewSubclassProc);
+        if (g_turnedOnDoubleBuffer) {
+            SendMessageW(lv, LVM_SETEXTENDEDLISTVIEWSTYLE, LVS_EX_DOUBLEBUFFER, 0);
+            g_turnedOnDoubleBuffer = false;
+        }
+        SendMessageW(lv, LVM_SETICONSPACING, 0, MAKELPARAM(-1, -1));
+        SendMessageW(lv, LVM_ARRANGE, LVA_SNAPTOGRID, 0);
+        InvalidateRect(lv, NULL, TRUE);
+    }
+    WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwndShell, DesktopShellViewSubclassProc);
+}
+
 void Wh_ModUninit() {
     FileLog(L"[DesktopEnhancer] Wh_ModUninit");
     colorwatch::Stop();
     pad::Stop();           // normally already stopped in Wh_ModBeforeUninit
     badges::Uninit();      // the original badges back, while the ListView is still ours
-    StopFrameThread();
 
     SetDesktopDimmed(false);
 
     auto CleanupWindow = [](HWND hwndShell) {
-        if (!hwndShell) return;
-        KillTimer(hwndShell, TIMER_INACTIVITY_POLL);
-        KillTimer(hwndShell, TIMER_LAYOUT_WATCH);
-        KillTimer(hwndShell, TIMER_LAYOUT_SAVE);
-        KillTimer(hwndShell, TIMER_LAYOUT_RESTORE);
-        HWND lv = FindWindowExW(hwndShell, NULL, L"SysListView32", NULL);
-        if (lv) {
-            // The arrangement of the user is the memory for the next start.
-            SaveLayoutToDisk(lv);
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(lv, DesktopListViewSubclassProc);
-            SendMessageW(lv, LVM_SETICONSPACING, 0, MAKELPARAM(-1, -1));
-            SendMessageW(lv, LVM_ARRANGE, LVA_SNAPTOGRID, 0);
-            InvalidateRect(lv, NULL, TRUE);
-        }
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwndShell, DesktopShellViewSubclassProc);
+        if (hwndShell) RunFromWindowThread(hwndShell, TeardownDesktopWindows, hwndShell);
     };
 
     HWND hwndProgman = FindWindowW(L"Progman", L"Program Manager");
@@ -9472,6 +9437,7 @@ void Wh_ModUninit() {
 
     g_hwndShellView = NULL;
     g_hwndListView  = NULL;
+    StopFrameThread();     // after the subclasses are gone: no frame is asked for any more
     ClearIconCache();
 }
 
