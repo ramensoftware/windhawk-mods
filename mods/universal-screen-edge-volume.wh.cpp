@@ -35,7 +35,7 @@ Changes the Windows volume with the mouse wheel when the cursor touches an outer
 
 * The mod uses Raw Input to find the device that sent each wheel event. Only a device in `Wheel Device Whitelist` changes the volume. The whitelist is a list of case-insensitive device path fragments separated by `;`. The default `*` accepts every mouse that is not a touchpad; `vid_32c2&pid_0066` accepts only that mouse.
 * A touchpad (a device path with `touchpad`, `synaptics`, `elan`, `alps`, ...) and a device in `Wheel Device Blocklist` never change the volume. Their scroll goes to the application, as usual.
-* `Wheel Device Blocklist` is empty by default. Example: a Logitech K400 Plus keyboard reports its touchpad through its Unifying receiver; `vid_046d&pid_c52b` blocks that touchpad, and with it every other device on the same receiver.
+* `Wheel Device Blocklist` is empty by default. It is for a device whose scroll reaches the mod as a real wheel. Example: when a touchpad keyboard sends its scroll through a receiver that also serves a mouse (some Logitech Unifying setups without Logitech's software), `vid_046d&pid_c52b` blocks that receiver, and with it every device on it.
 * A scroll that the mod cannot confirm within 25 ms goes to the application, so no scroll is lost. A confirmed scroll arrives a few milliseconds late, as injected input.
 * Wheel events that software injects have no device (for example the touchpad scroll of a Logitech K400 Plus, the smooth scrolling of Logitech Options+, X-Mouse Button Control and similar tools). While the filter is on, the mod leaves them alone: they scroll at once and never change the volume.
 * If Windows drops the Raw Input registration and the mod cannot register again, the wheel changes the volume without the filter; the mod tries again every 5 seconds while the wheel turns.
@@ -181,6 +181,8 @@ static ULONGLONG g_lastVolumeStepTick = 0;
 static ULONGLONG g_lastRawRetryTick = 0;
 static int g_wheelAccum = 0;      // wheel delta not yet turned into a volume step
 static int g_wheelAccumDir = 0;   // volume direction of g_wheelAccum
+static ULONGLONG g_wheelAccumTick = 0;   // when g_wheelAccum last grew
+static const ULONGLONG kWheelAccumExpireMs = 400;
 
 static int ClampInt(int v, int lo, int hi) {
     if (v < lo) return lo;
@@ -317,12 +319,15 @@ static void VolumeStep(int dir) {
 }
 
 // A high-resolution wheel or a touchpad sends several small deltas per notch:
-// one volume step for each WHEEL_DELTA in the same direction.
+// one volume step for each WHEEL_DELTA in the same direction. A part of a
+// notch older than 400 ms is dropped, so each gesture counts on its own.
 static void VolumeStepForDelta(short hwDelta, int volumeDir) {
-    if (volumeDir != g_wheelAccumDir) {
+    ULONGLONG now = GetTickCount64();
+    if (volumeDir != g_wheelAccumDir || now - g_wheelAccumTick > kWheelAccumExpireMs) {
         g_wheelAccum = 0;
         g_wheelAccumDir = volumeDir;
     }
+    g_wheelAccumTick = now;
     g_wheelAccum += hwDelta < 0 ? -(int)hwDelta : (int)hwDelta;
     while (g_wheelAccum >= WHEEL_DELTA) {
         g_wheelAccum -= WHEEL_DELTA;
@@ -537,7 +542,8 @@ static void FlushStalePendingWheels() {
 
     if (registerAgain && !RegisterRawInputTarget(L"watchdog")) {
         // As at the start: without Raw Input, the wheel changes the volume
-        // without the device filter. A settings change tries again.
+        // without the device filter. A settings change, or the wheel itself
+        // (at most every 5 s, from ConsumeWheel), tries again.
         g_rawReady = false;
         while (g_pendingCount > 0) ReplayHeadWheel();
     }
