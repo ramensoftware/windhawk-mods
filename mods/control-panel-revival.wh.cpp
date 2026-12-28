@@ -2,7 +2,7 @@
 // @id              control-panel-revival
 // @name            Control Panel Revival
 // @description     Stops Windows 11 from redirecting Control Panel pages (System, Troubleshooting, Fonts, ...) to the Settings app
-// @version         5.0.0
+// @version         5.2.0
 // @author          AdmXP8
 // @github          https://github.com/AdmXP8
 // @include         explorer.exe
@@ -15,25 +15,21 @@
 /*
 # Control Panel Revival
 
-Windows redirects several classic Control Panel pages to the Settings app.
-This mod lets the classic pages open again.
+Windows redirects several Control Panel pages to the Settings app
+This mod lets the pages open again
 
 ## What it restores
 
 * System, including the This PC > Properties link
 * Troubleshooting, Installed Updates, Default Programs, Fonts, Devices and Printers
 * Network and Sharing Center > advanced sharing settings
-* Control Panel task links that lead to those pages
 * Commands run through `control.exe`, such as `control /name Microsoft.System`
   or `control fonts`
-* Any other classic applet that is installed again (for example Display,
-  brought back with a Control Panel pack) but that Windows still sends to
-  Settings
+* Desktop Background and Color links in Personalization
+* Unhides hidden control panel applets
 
-## What it does not do
-
-It does not unhide Control Panel items that Windows hides on purpose. For
-that, see the separate `restore-classic-cpls` mod, which covers some of them.
+## Mod compalibility
+[Old This PC Commands](https://windhawk.net/mods/old-this-pc-commands)
 
 ### Tested on:
 
@@ -45,6 +41,17 @@ that, see the separate `restore-classic-cpls` mod, which covers some of them.
 
 // ==WindhawkModSettings==
 /*
+- ClassicPersonalizationLinks: true
+  $name: "Personalization links"
+  $description: >-
+    Desktop Background, Color, Display and Ease of Access Center open in Control
+    Panel instead of Settings
+- UnhidePersonalization: false
+  $name: "Unhide Personalization"
+- UnhideLanguage: false
+  $name: "Unhide Language"
+- UnhideFamilySafety: false
+  $name: "Unhide Family Safety (Parental Controls)"
 - EnableSystem: true
   $name: "System"
 - EnableTroubleshooting: true
@@ -63,18 +70,14 @@ that, see the separate `restore-classic-cpls` mod, which covers some of them.
     Only used when the Display applet is installed
 - EnableNetworkAdvancedSharing: true
   $name: "  Advanced sharing settings"
-  $description: >-
-    The link in Network and Sharing Center that opens the advanced sharing settings instead of Settings.
 - CustomApplets: [""]
   $name: Custom applets
   $description: >-
-    Extra applets to restore, one per row: canonical names (Microsoft.Display)
-    or GUIDs (with or without braces and the "::" prefix). They are restored
-    whenever Windows maps them to Settings, without the installed-applet
-    check. Used for the Settings mapping only. An empty row ends the list.
+    Extra applets to restore (GUIDs)
 */
 // ==/WindhawkModSettings==
-/*display applet exist until 1607*/
+/*display applet exist until 1607
+*/
 #include <windows.h>
 #include <shlwapi.h>
 #include <stdio.h>
@@ -84,7 +87,6 @@ that, see the separate `restore-classic-cpls` mod, which covers some of them.
 #if defined(__GNUC__) || defined(__clang__)
 #define CPR_NOINLINE __attribute__((noinline))
 #else
-#define CPR_NOINLINE __declspec(noinline)
 #endif
 
 static const WCHAR kNetAdvancedSuffix[] =
@@ -111,7 +113,6 @@ static BuiltInApplet g_builtIn[] = {
      L"EnableDefaultPrograms", SCOPE_EF, 1},
     {L"::{BD84B380-8CA2-1069-AB1D-08000948F534}", L"Microsoft.Fonts",
      L"EnableFonts", SCOPE_EF, 1},
-    /*on some builds the decision for this one is made inside shell32*/
     {L"::{A8A91A66-3A7D-4424-8D24-04E180695C7A}", L"Microsoft.DevicesAndPrinters",
      L"EnableDevicesAndPrinters", SCOPE_EF | SCOPE_SHELL32, 1},
 };
@@ -193,10 +194,8 @@ static void LoadList(const WCHAR* key, WCHAR (*dst)[kMaxIdLen],
         if (has) {
             WCHAR norm[kMaxIdLen];
             if (!NormalizeAppletId(s, norm, kMaxIdLen)) {
-                Wh_Log(L"%s[%d]: ignoring unusable entry (\"%s\")", key, i, s);
             } else {
                 if (_wcsicmp(norm, s) != 0) {
-                    Wh_Log(L"%s[%d]: \"%s\" -> \"%s\"", key, i, s, norm);
                 }
                 wcscpy(dst[n], norm);
                 n++;
@@ -208,7 +207,38 @@ static void LoadList(const WCHAR* key, WCHAR (*dst)[kMaxIdLen],
     InterlockedExchange(count, n);
 }
 
+struct HiddenApplet {
+    const WCHAR* guid;
+    const WCHAR* setting;
+    volatile LONG enabled;
+};
+static HiddenApplet g_hidden[] = {
+    {L"::{ED834ED6-4B5A-4BFE-8F11-A626DCB6A921}", L"UnhidePersonalization", 0},
+    {L"::{BF782CC9-5A52-4A17-806C-2A894FFEEAC5}", L"UnhideLanguage", 0},
+    {L"::{96AE8D84-A250-4520-95A5-A47A7E3C548B}", L"UnhideFamilySafety", 0},
+};
+
+static bool IsUnhidden(const WCHAR* guid) {
+    for (auto& h : g_hidden) {
+        if (h.enabled && _wcsicmp(h.guid, guid) == 0) return true;
+    }
+    return false;
+}
+
+static volatile LONG g_classicLinks = 1;
+static volatile LONG64 g_unhideLogTick = 0;
+static volatile LONG64 g_themeLogTick = 0;
+static void LogBurst(volatile LONG64* tick, const WCHAR* text) {
+    LONG64 now = (LONG64)GetTickCount64();
+    if (now - InterlockedExchange64(tick, now) > 5000) Wh_Log(L"%s", text);
+}
+
 static void LoadSettings() {
+    for (auto& h : g_hidden) {
+        InterlockedExchange(&h.enabled, Wh_GetIntSetting(h.setting) ? 1 : 0);
+    }
+    InterlockedExchange(&g_classicLinks,
+                        Wh_GetIntSetting(L"ClassicPersonalizationLinks") ? 1 : 0);
     for (auto& a : g_builtIn) {
         InterlockedExchange(&a.enabled, Wh_GetIntSetting(a.setting) ? 1 : 0);
     }
@@ -217,7 +247,7 @@ static void LoadSettings() {
     InterlockedExchange(&g_displayEnabled,
                         Wh_GetIntSetting(L"EnableDisplay") ? 1 : 0);
     LoadList(L"CustomApplets", g_customApplets, &g_customCount);
-    Wh_Log(L"settings: builtin=%d%d%d%d%d%d display=%d netadv=%d custom=%d",
+    Wh_Log(L"settings: builtin=%d%d%d%d%d%d%d%d%d",
            (int)g_builtIn[0].enabled, (int)g_builtIn[1].enabled,
            (int)g_builtIn[2].enabled, (int)g_builtIn[3].enabled,
            (int)g_builtIn[4].enabled, (int)g_builtIn[5].enabled,
@@ -376,6 +406,16 @@ int WINAPI CompareStringOrdinal_hook(LPCWCH a, int ca, LPCWCH b, int cb,
     if (r != CSTR_EQUAL || g_inLog) return r;
 
     void* ret = __builtin_return_address(0);
+
+        if (b && cb < 0 && IsUnhidden(b)) {
+        const WCHAR* from = nullptr;
+        if (ResolveCallerScope(ret, &from) & SCOPE_SHELL32) {
+            g_inLog = true;
+            LogBurst(&g_unhideLogTick, L"Unhide applets");
+            g_inLog = false;
+            return CSTR_GREATER_THAN;
+        }
+    }
 
     DWORD needScope = 0;
     const WCHAR* hit = nullptr;
@@ -654,8 +694,27 @@ bool MapLegacyName_hook(void* pThis, LPCWSTR legacy, LPWSTR out, UINT u, bool* c
     }
     return r;
 }
+HRESULT (*OpenPanel_orig)(void*, LPCWSTR, LPCWSTR, IUnknown*);
+HRESULT OpenPanel_hook(void* pThis, LPCWSTR name, LPCWSTR page,
+                       IUnknown* site) {
+    if (name && _wcsicmp(name, L"Microsoft.DevicesAndPrinters") == 0) {
+        for (auto& a : g_builtIn) {
+            if (a.enabled && _wcsicmp(a.canonical, name) == 0) {
+                name = L"Microsoft.AddHardware";
+                break;
+            }
+        }
+    }
+    return OpenPanel_orig(pThis, name, page, site);
+}
 
 const WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
+    {
+        {L"public: virtual long __cdecl COpenControlPanel::Open(unsigned short const *,unsigned short const *,struct IUnknown *)"},
+        &OpenPanel_orig,
+        OpenPanel_hook,
+        true,
+    },
     {
         {L"private: bool __cdecl COpenControlPanel::_MapLegacyName(unsigned short const *,unsigned short *,unsigned int,bool *)"},
         &MapLegacyName_orig,
@@ -679,10 +738,134 @@ static void LogOsBuild() {
     }
 }
 
+/*theme cpl color and bg*/
+static SRWLOCK g_uiLock = SRWLOCK_INIT;
+static const void* g_uiSource = nullptr;
+static char* g_uiCopy = nullptr;
+
+static char* FindBytes(char* data, size_t size, const char* text) {
+    size_t n = strlen(text);
+    for (size_t i = 0; i + n <= size; i++) {
+        if (memcmp(data + i, text, n) == 0) return data + i;
+    }
+    return nullptr;
+}
+
+static void ReplacePadded(char* data, size_t size, const char* from,
+                          const char* to) {
+    size_t n = strlen(from), m = strlen(to);
+    char* hit = m <= n ? FindBytes(data, size, from) : nullptr;
+    if (!hit) return;
+    memcpy(hit, to, m);
+    memset(hit + m, ' ', n - m);
+}
+
+using LoadResource_t = HGLOBAL(WINAPI*)(HMODULE, HRSRC);
+static LoadResource_t LoadResource_orig;
+static HGLOBAL WINAPI LoadResource_hook(HMODULE module, HRSRC res) {
+    HGLOBAL data = LoadResource_orig(module, res);
+    if (!data || !module || !g_classicLinks ||
+        module != GetModuleHandleW(L"themecpl.dll")) {
+        return data;
+    }
+    DWORD size = SizeofResource(module, res);
+    if (!FindBytes((char*)data, size, "ms-settings:personalization-")) {
+        return data;
+    }
+
+    AcquireSRWLockExclusive(&g_uiLock);
+    if (g_uiSource != data) {
+        char* copy = (char*)HeapAlloc(GetProcessHeap(), 0, size);
+        if (copy) {
+            memcpy(copy, data, size);
+            ReplacePadded(
+                copy, size,
+                "shellexecute=\"ms-settings:personalization-background\"",
+                "navigationtargetrelative=\"pageWallpaper\"");
+            ReplacePadded(copy, size,
+                          "shellexecute=\"ms-settings:personalization-colors\"",
+                          "navigationtargetrelative=\"pageColorization\"");
+            g_uiCopy = copy;
+            g_uiSource = data;
+            
+        }
+    }
+    HGLOBAL result = g_uiSource == data ? (HGLOBAL)g_uiCopy : data;
+    ReleaseSRWLockExclusive(&g_uiLock);
+        if (result != data) {
+        LogBurst(&g_themeLogTick, L"Personalization CPL ordinary changed");
+    }
+    return result;
+}
+
+static void HookPersonalizationLinks() {
+    HMODULE h = GetModuleHandleW(L"kernelbase.dll");
+    void* p = h ? (void*)GetProcAddress(h, "LoadResource") : nullptr;
+    bool ok = p && Wh_SetFunctionHook(p, (void*)LoadResource_hook,
+                                      (void**)&LoadResource_orig);
+    Wh_Log(L"LoadResource hook: %d", (int)ok);
+}
+
+using AddNavLink_t = HRESULT (*)(void* self, int section, void* instance,
+                                 UINT nameId, PCWSTR target, PCWSTR extra);
+static AddNavLink_t AddLinkShellEx_orig;
+static AddNavLink_t AddLinkControlPanel_fn;
+
+static HRESULT AddLinkShellEx_hook(void* self, int section, void* instance,
+                                   UINT nameId, PCWSTR file, PCWSTR params) {
+    PCWSTR applet = nullptr;
+    if (g_classicLinks && file) {
+        if (_wcsicmp(file, L"ms-settings:display") == 0) {
+            applet = L"Microsoft.Display";
+        } else if (_wcsicmp(file, L"ms-settings:easeofaccess-narrator") == 0) {
+            applet = L"Microsoft.EaseOfAccessCenter";
+        }
+    }
+    if (applet) {
+        LogBurst(&g_themeLogTick, L"Personalization CPL ordinal changed");
+        return AddLinkControlPanel_fn(self, section, instance, nameId, applet,
+                                      nullptr);
+    }
+    return AddLinkShellEx_orig(self, section, instance, nameId, file, params);
+}
+
+static void HookThemeNavLinks() {
+    if (!GetModuleHandleW(L"explorer.exe")) return;
+    HMODULE theme = LoadLibraryExW(L"themecpl.dll", nullptr,
+                                   LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!theme) return;
+
+    void* shellEx = nullptr;
+    void* panel = nullptr;
+    WH_FIND_SYMBOL sym;
+    HANDLE find = Wh_FindFirstSymbol(theme, nullptr, &sym);
+    if (find) {
+        do {
+            if (wcsstr(sym.symbol, L"CControlPanelNavLinks::AddLinkShellEx(")) {
+                shellEx = sym.address;
+            } else if (wcsstr(sym.symbol,
+                              L"CControlPanelNavLinks::AddLinkControlPanel(")) {
+                panel = sym.address;
+            }
+        } while ((!shellEx || !panel) && Wh_FindNextSymbol(find, &sym));
+        Wh_FindCloseSymbol(find);
+    }
+
+    bool ok = false;
+    if (shellEx && panel) {
+        AddLinkControlPanel_fn = (AddNavLink_t)panel;
+        ok = Wh_SetFunctionHook(shellEx, (void*)AddLinkShellEx_hook,
+                                (void**)&AddLinkShellEx_orig);
+    }
+    Wh_Log(L"See also links hook: %d", (int)ok);
+}
+
 BOOL Wh_ModInit() {
     g_selfModule = ModuleOf((void*)&Wh_ModInit);
     LogOsBuild();
     LoadSettings();
+    HookPersonalizationLinks();
+    HookThemeNavLinks();
 
     HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
 
@@ -708,6 +891,8 @@ BOOL Wh_ModInit() {
                                                       ARRAYSIZE(shell32DllHooks));
     bool mapHooked = okSym && MapLegacyName_orig != nullptr;
     Wh_Log(L"cpr loaded correct (_MapLegacyName hook: %d)", (int)mapHooked);
+    Wh_Log(L"COpenControlPanel::Open hook: %d",
+           (int)(okSym && OpenPanel_orig != nullptr));
 
     if (!csoOk && !fsoOk && !mapHooked) {
         Wh_Log(L"All hooks failed disabling the mod in this process");
