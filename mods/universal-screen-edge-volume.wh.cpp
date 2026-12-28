@@ -988,7 +988,21 @@ static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
 // ---------------------------------------------------------------------------
 // Windhawk Lifecycle Hooks
 // ---------------------------------------------------------------------------
+// Another explorer.exe process (a folder window process, the /factory COM
+// server, an "explorer.exe shell:..." launcher) can load the mod while the
+// shell runs elsewhere. The mod runs only in the process that owns the shell.
+static bool AnotherProcessOwnsTheShell() {
+    HWND shell = GetShellWindow();
+    DWORD pid = 0;
+    if (shell) GetWindowThreadProcessId(shell, &pid);
+    return pid != 0 && pid != GetCurrentProcessId();
+}
+
 BOOL Wh_ModInit() {
+    if (AnotherProcessOwnsTheShell()) {
+        Wh_Log(L"Screen Edge Volume Scroll: not the shell process (pid %u), the mod does not load", GetCurrentProcessId());
+        return FALSE;
+    }
     Wh_Log(L"Screen Edge Volume Scroll: Wh_ModInit");
     InitTracePath();  // Builds the path only. Trace() writes when log_debug is on.
     LoadSettings();
