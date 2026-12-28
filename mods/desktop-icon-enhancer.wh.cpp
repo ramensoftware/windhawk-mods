@@ -2835,21 +2835,26 @@ static void SpinTick(HWND hwnd) {
 // down, the third to the right and ripples up; each icon starts a moment after
 // its neighbor. The time comes with DesktopIconEnhancer.Wave (wParam: low 16
 // bits = the time, next 16 bits = a delay before the first icon, both in
-// milliseconds).
-struct WaveIcon { int item; double delay; int dir; bool done; };
+// milliseconds). With few icons, the turn passes along them and back again
+// for the whole time.
+struct WaveIcon { int item; double delay; int dir; bool done; int next; };  // next: the item's next turn, -1 = none
+static constexpr size_t kWaveFewIcons = 6;
 static std::vector<WaveIcon> g_wave;
 static std::vector<int> g_waveSlot;                  // index in g_wave of each item, -1 = none
 static double g_waveStart = 0, g_waveItemMs = 0, g_waveEnd = 0, g_waveDrawMs = 0;
 static int g_waveFrames = 0;
 static double QpcMs();
 static bool WavePhase(int item, float* t, int* dir) {
-    if (g_wave.empty() || item < 0 || item >= (int)g_waveSlot.size() || g_waveSlot[item] < 0) return false;
-    const WaveIcon& w = g_wave[(size_t)g_waveSlot[item]];
-    double local = NowMs() - g_waveStart - w.delay;
-    if (local <= 0.0 || local >= g_waveItemMs) return false;
-    *t = (float)(local / g_waveItemMs);
-    *dir = w.dir;
-    return true;
+    if (g_wave.empty() || item < 0 || item >= (int)g_waveSlot.size()) return false;
+    for (int i = g_waveSlot[item]; i >= 0; i = g_wave[(size_t)i].next) {
+        const WaveIcon& w = g_wave[(size_t)i];
+        double local = NowMs() - g_waveStart - w.delay;
+        if (local <= 0.0 || local >= g_waveItemMs) continue;
+        *t = (float)(local / g_waveItemMs);
+        *dir = w.dir;
+        return true;
+    }
+    return false;
 }
 static void StartWave(HWND hwnd, int totalMs, int leadMs) {
     if (!g_wave.empty()) return;                     // one at a time
@@ -2896,8 +2901,28 @@ static void StartWave(HWND hwnd, int totalMs, int leadMs) {
         std::sort(col.begin(), col.end(), [up](const Pos& p, const Pos& q) { return up ? p.y > q.y : p.y < q.y; });
         for (size_t j = 0; j < col.size(); j++) {
             g_waveSlot[col[j].item] = (int)g_wave.size();
-            g_wave.push_back({ col[j].item, k * step + (double)j * stagger, kDir[k], false });
+            g_wave.push_back({ col[j].item, k * step + (double)j * stagger, kDir[k], false, -1 });
         }
+    }
+    if (g_wave.size() < kWaveFewIcons) {
+        // Few icons: the same order, forward and back, until the time ends;
+        // each turn starts halfway through the previous one.
+        std::vector<int> seq;
+        for (const WaveIcon& w : g_wave) seq.push_back(w.item);
+        g_wave.clear();
+        g_waveSlot.assign(count, -1);
+        int m = (int)seq.size();
+        itemMs = std::min(total, 600.0);
+        double stepMs = m > 1 ? itemMs / 2.0 : itemMs;
+        int cycle = m > 1 ? 2 * m - 2 : 1;
+        for (int p = 0; (double)p * stepMs + itemMs <= total; p++) {
+            int q = p % cycle;
+            int idx = q < m ? q : cycle - q;
+            int item = seq[(size_t)idx];
+            g_wave.push_back({ item, (double)p * stepMs, (m == 1 || q < m - 1) ? 1 : -1, false, g_waveSlot[item] });
+            g_waveSlot[item] = (int)g_wave.size() - 1;
+        }
+        stagger = stepMs;
     }
     g_waveItemMs = itemMs;
     g_waveEnd = 0;
