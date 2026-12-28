@@ -2,7 +2,7 @@
 // @id              dyko-hud
 // @name            DYKO HUD
 // @description     FPS, CPU, RAM, temperatures and battery overlay
-// @version         3.1
+// @version         3.2
 // @author          DYKO
 // @github          https://github.com/dyar-2912
 // @include         windhawk.exe
@@ -29,67 +29,115 @@ with those sensors enabled in Monitoring. Run games in borderless mode.
 // ==WindhawkModSettings==
 /*
 - language: en
-  $name: زمان / Language
+  $name: Language
   $options:
   - en: English
+  - ku: Kurdish
+  $name:ckb-IQ: زمان
+  $options:ckb-IQ:
+  - en: ئینگلیزی
   - ku: کوردی
 - theme: glass
-  $name: Style / ستایل
+  $name: Style
   $options:
-  - glass: Glass / شووشەیی
-  - dark: Dark / تاریک
-  - light: Light / ڕووناک
+  - glass: Glass
+  - dark: Dark
+  - light: Light
+  $name:ckb-IQ: ستایل
+  $options:ckb-IQ:
+  - glass: شووشەیی
+  - dark: تاریک
+  - light: ڕووناک
 - shape: pill
-  $name: Shape / شێوە
+  $name: Shape
   $options:
-  - pill: Pill / کەپسوولی
-  - round: Rounded / گۆشە خڕ
-  - square: Square / چوارگۆشە
-  - cut: Cut corners / گۆشە بڕاو
+  - pill: Pill
+  - round: Rounded
+  - square: Square
+  - cut: Cut corners
+  $name:ckb-IQ: شێوە
+  $options:ckb-IQ:
+  - pill: کەپسوولی
+  - round: گۆشە خڕ
+  - square: چوارگۆشە
+  - cut: گۆشە بڕاو
 - shade: 25
-  $name: Background shade 0-100 / تۆخی باگراوند (0 ڕەش - 100 سپی، بۆ شووشەیی و تاریک)
+  $name: Background shade
+  $description: 0 = black, 100 = white. Used by the Glass and Dark styles
+  $name:ckb-IQ: تۆخی باگراوند
+  $description:ckb-IQ: 0 ڕەش - 100 سپی، بۆ شووشەیی و تاریک
 - opacity: 75
-  $name: Background opacity 10-100 / پڕی باگراوند (10-100)
+  $name: Background opacity
+  $description: Fill opacity from 10 to 100
+  $name:ckb-IQ: پڕی باگراوند
+  $description:ckb-IQ: ڕێژەی پڕی لە 10 بۆ 100
 - rgb: true
-  $name: RGB border / چوارچێوەی RGB
+  $name: RGB border
+  $name:ckb-IQ: چوارچێوەی RGB
 - logo: true
-  $name: Show logo / لۆگۆ
+  $name: Show logo
+  $name:ckb-IQ: پیشاندانی لۆگۆ
 - text: ""
-  $name: Your own text / نووسینی تایبەتی خۆت
+  $name: Custom text
+  $name:ckb-IQ: نووسینی تایبەتی خۆت
 - showFps: true
   $name: FPS
+  $name:ckb-IQ: FPS
 - showCpu: true
-  $name: CPU / پرۆسێسەر
+  $name: CPU
+  $name:ckb-IQ: پرۆسێسەر
 - showRam: true
-  $name: RAM / ڕام
+  $name: RAM
+  $name:ckb-IQ: ڕام
 - showCpuTemp: true
-  $name: CPU temperature / گەرمی CPU
+  $name: CPU temperature
+  $name:ckb-IQ: گەرمی CPU
 - showGpuTemp: true
-  $name: GPU temperature / گەرمی GPU
+  $name: GPU temperature
+  $name:ckb-IQ: گەرمی GPU
 - showBattery: true
-  $name: Battery / پاتری
+  $name: Battery
+  $name:ckb-IQ: پاتری
 - position: topRight
-  $name: Position / شوێن
+  $name: Position
   $options:
-  - topLeft: Top left / سەرەوە چەپ
-  - topCenter: Top center / سەرەوە ناوەڕاست
-  - topRight: Top right / سەرەوە ڕاست
-  - bottomLeft: Bottom left / خوارەوە چەپ
-  - bottomRight: Bottom right / خوارەوە ڕاست
+  - topLeft: Top left
+  - topCenter: Top center
+  - topRight: Top right
+  - bottomLeft: Bottom left
+  - bottomRight: Bottom right
+  $name:ckb-IQ: شوێن
+  $options:ckb-IQ:
+  - topLeft: سەرەوە چەپ
+  - topCenter: سەرەوە ناوەڕاست
+  - topRight: سەرەوە ڕاست
+  - bottomLeft: خوارەوە چەپ
+  - bottomRight: خوارەوە ڕاست
 - fontSize: 15
-  $name: Size 10-30 / قەبارە (10-30)
+  $name: Size
+  $description: Font size from 10 to 30
+  $name:ckb-IQ: قەبارە
+  $description:ckb-IQ: قەبارەی فۆنت لە 10 بۆ 30
 - logoPath: ""
-  $name: Custom logo PNG path / ڕێڕەوی لۆگۆی خۆت
+  $name: Custom logo PNG path
+  $name:ckb-IQ: ڕێڕەوی لۆگۆی خۆت
 - showGpu: true
-  $name: GPU usage / بەکارهێنانی GPU
+  $name: GPU usage
+  $name:ckb-IQ: بەکارهێنانی GPU
 - showNet: false
-  $name: Download speed / خێرایی داگرتن
+  $name: Download speed
+  $name:ckb-IQ: خێرایی داگرتن
 - showClock: true
-  $name: Clock / کاتژمێر
+  $name: Clock
+  $name:ckb-IQ: کاتژمێر
 - alertTemp: 90
-  $name: Overheat alert °C (0 = off) / ئاگادارکردنەوەی گەرمی
+  $name: Overheat alert °C
+  $description: 0 = off
+  $name:ckb-IQ: ئاگادارکردنەوەی گەرمی °C
+  $description:ckb-IQ: 0 = ناچالاک
 - onlyFullscreen: false
-  $name: Show only in fullscreen / تەنها لە شاشەی پڕ
+  $name: Show only in fullscreen
+  $name:ckb-IQ: تەنها لە شاشەی پڕ
 */
 // ==/WindhawkModSettings==
 
@@ -603,7 +651,9 @@ static void LoadConfig() {
 }
 
 static int Scale(int v) {
-    return MulDiv(v, GetDpiForSystem(), 96);
+    UINT dpi = g_wnd ? GetDpiForWindow(g_wnd) : GetDpiForSystem();
+    if (!dpi) dpi = 96;
+    return MulDiv(v, dpi, 96);
 }
 
 static int CpuUsage() {
@@ -901,6 +951,11 @@ static void Render(int x, int y, int w, int h) {
 }
 
 static void Layout() {
+    if (!g_visible || (g_cfg.onlyFull && !IsFullscreen())) {
+        if (g_wnd) ShowWindow(g_wnd, SW_HIDE);
+        return;
+    }
+
     int h = Height(), m = Scale(12), pad = h / 3;
     int w = pad * 2 + CellWidth() * (g_count + (g_cfg.text[0] ? 2 : 0));
     if (LogoWidth(h)) w += LogoWidth(h) + pad / 2;
@@ -914,7 +969,7 @@ static void Layout() {
 
     Render(x, y, w, h);
     SetWindowPos(g_wnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    ShowWindow(g_wnd, g_visible && (!g_cfg.onlyFull || IsFullscreen()) ? SW_SHOWNOACTIVATE : SW_HIDE);
+    ShowWindow(g_wnd, SW_SHOWNOACTIVATE);
 }
 
 static LRESULT CALLBACK WndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -1013,6 +1068,23 @@ void WhTool_ModSettingsChanged() {
     if (g_wnd && IsWindow(g_wnd)) PostMessageW(g_wnd, WM_RELOAD, 0, 0);
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to
+// target processes.
+//
+// Мод-инструмент Windhawk для модов, которым не требуется внедрение в целевые
+// процессы.
+//
+// The mod code must be defined before this snippet.
+//
+// Impl: https://github.com/ramensoftware/windhawk-mods/wiki/Creating-a-new-mod#tool-mods
+//
+// Still modifying this file? Please don't - keep the snippet as is!
+//
+// WhTool_ModInit
+// WhTool_ModAfterInit
+// WhTool_ModUninit
+// WhTool_ModSettingsChanged
 ////////////////////////////////////////////////////////////////////////////////
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
