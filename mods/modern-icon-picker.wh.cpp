@@ -1704,7 +1704,19 @@ static void LayoutControls(PickerState* st) {
     MoveWindow(st->hOkBtn, w - pad - btnW - gap - btnW, btnY, btnW, btnH, TRUE);
 
     st->UpdateGridScrollbar();
-    InvalidateRect(st->hDlg, &st->rcBottomBar, TRUE);
+
+    // Force clean repaints of owner-drawn / themed controls after resize (prevents smeared badges & buttons)
+    if (st->hLibList) InvalidateRect(st->hLibList, nullptr, FALSE);
+    if (st->hIconGrid) InvalidateRect(st->hIconGrid, nullptr, FALSE);
+    HWND movedCtrls[] = {
+        st->hBrowseBtn, st->hLibSortCombo, st->hBgToggleBtn,
+        st->hOkBtn, st->hCancelBtn
+    };
+    for (HWND c : movedCtrls) {
+        if (c) InvalidateRect(c, nullptr, TRUE);
+    }
+    InvalidateRect(st->hDlg, &st->rcBottomBar, FALSE);
+    RedrawWindow(st->hDlg, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
 static void DrawLibListItem(PickerState* st, DRAWITEMSTRUCT* dis) {
