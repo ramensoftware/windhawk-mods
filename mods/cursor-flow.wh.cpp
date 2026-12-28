@@ -18,6 +18,11 @@
 Move your mouse and the blur follows the path you took. Turn off other cursor
 blur mods first so you don't end up with two trails.
 
+If you're happy with the pointer Windows shows, [Pointer Afterimage Motion Blur](https://windhawk.net/mods/pointer-afterimage-motion-blur)
+already follows it. Cursor Flow is for when your cursor app draws something
+else. You can use the app's overlay or a matching image as the trail itself.
+Unlike a ribbon or a decorative mouse trail, the blur keeps your cursor's shape.
+
 Pick **Motion blur**, **Gaussian blur**, **Box blur** or **Motion + Gaussian**
 in Settings. Adjust **Blur strength** to change how much of the path gets
 filled in or how soft the edges look.
@@ -34,13 +39,14 @@ leaves the pointer invisible, restart the mod or press **Win+R**, enter
 
 ## Using a custom cursor?
 
-Start with **Automatic**. If you see the Windows arrow behind your custom cursor,
-try **External overlay only** and enter the cursor app's exact executable name
-from **Task Manager → Details**.
+**Automatic** uses the Windows pointer by default. To try a cursor app, enter
+its exact executable name from **Task Manager → Details**. Automatic will try
+that app first and fall back to Windows. Pick **External overlay only** to
+skip the Windows pointer.
 
-Overlay capture is experimental. Windows may show a border around the captured
-window. If your app keeps its cursor hidden from capture, select **Custom image
-file** and pick a matching transparent PNG or CUR file.
+Overlay capture is experimental. If Windows won't allow borderless capture,
+you can allow the capture border in Settings. If the app draws directly into
+a game or blocks capture, use **Custom image file** with a matching PNG or CUR.
 
 [Cursor Flow](https://windhawk.net/mods/cursor-flow) ·
 [Report a bug](https://github.com/NotTheUnnamed/Cursor-Flow/issues) ·
@@ -59,13 +65,13 @@ file** and pick a matching transparent PNG or CUR file.
   - file: Custom image file
 - overlayProcess: ""
   $name: External cursor executable (optional)
-  $description: Use the exact .exe name from Task Manager → Details. Leave blank to look for small windows that follow the pointer.
+  $description: Automatic only tries overlay capture if you enter an exact .exe name. In External overlay only, leave blank to look for small windows that follow the pointer.
 - allowLargeOverlay: false
   $name: Allow large / full-screen external overlays
   $description: Enter the app’s .exe name first. Capturing a large window uses more GPU memory.
 - allowCaptureBorder: false
   $name: Allow Windows capture border if required
-  $description: If disabled, capture is attempted only when Windows accepts the borderless session setting. OS policy may still display a border.
+  $description: If off, capture starts only when Windows grants borderless access and accepts the session setting.
 - captureFps: 45
   $name: Overlay sampling FPS
   $description: 10–60. The cursor image can update more slowly than the trail.
@@ -147,8 +153,6 @@ file** and pick a matching transparent PNG or CUR file.
   $description: Semicolon-separated executable names, e.g. game.exe;editor.exe.
 - excludeFromCapture: false
   $name: Hide trail from supported screen capture tools
-- debugLog: false
-  $name: Log source transitions and capture failures
 */
 // ==/WindhawkModSettings==
 
@@ -223,6 +227,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Graphics.Capture.h>
+#include <winrt/Windows.Security.Authorization.AppCapabilityAccess.h>
 #include <winrt/Windows.Graphics.DirectX.h>
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 #else
@@ -383,7 +388,7 @@ struct Settings {
     int crop = 192, hx = 0, hy = 0, tintStrength = 0;
     unsigned tint = 0xffffff, key = 0;
     bool hasKey = false, large = false, border = false, reload = false, pause = true,
-         excludeCapture = false, debug = false;
+         excludeCapture = false;
 };
 
 std::wstring StringSetting(PCWSTR key) {
@@ -480,7 +485,6 @@ Settings LoadSettings() {
     s.reload = BoolSetting(L"reloadImage");
     s.pause = BoolSetting(L"pauseFullscreen");
     s.excludeCapture = BoolSetting(L"excludeFromCapture");
-    s.debug = BoolSetting(L"debugLog");
     return s;
 }
 
@@ -998,34 +1002,29 @@ constexpr GUID kCaptureInterop = {
 constexpr GUID kSurfaceInterop = {
     0xa9b3d012, 0x3df2, 0x4ee3, {0xb8, 0xd1, 0x86, 0x95, 0xf4, 0x57, 0xd3, 0xc1}};
 
-template <class T> bool DisableBorder(T& session) {
-    if constexpr (requires(T v) { v.IsBorderRequired(false); }) {
-        try {
-            session.IsBorderRequired(false);
-            return true;
-        } catch (...) {
-            return false;
-        }
-    } else {
+bool RequestBorderlessAccess() {
+    using winrt::Windows::Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus;
+    try {
+        return cap::GraphicsCaptureAccess::RequestAccessAsync(
+                   cap::GraphicsCaptureAccessKind::Borderless).get() ==
+               AppCapabilityAccessStatus::Allowed;
+    } catch (...) {
         return false;
     }
 }
 
-template <class T> bool DisableCaptureCursor(T& session) {
-    if constexpr (requires(T v) { v.IsCursorCaptureEnabled(false); }) {
-        try {
-            session.IsCursorCaptureEnabled(false);
-            return true;
-        } catch (...) {
-            return false;
-        }
-    } else {
+bool DisableBorder(const cap::GraphicsCaptureSession& session) {
+    try {
+        session.IsBorderRequired(false);
+        return !session.IsBorderRequired();
+    } catch (...) {
         return false;
     }
 }
 
 struct OverlayCapture {
     HWND target = nullptr;
+    bool accessChecked = false, borderlessAllowed = false;
     cap::GraphicsCaptureItem item{nullptr};
     cap::Direct3D11CaptureFramePool pool{nullptr};
     cap::GraphicsCaptureSession session{nullptr};
@@ -1100,7 +1099,20 @@ struct OverlayCapture {
     bool Start(HWND w, const Settings& s) {
         Stop(false);
         try {
-            if (!cap::GraphicsCaptureSession::IsSupported() || !InitDevice()) {
+            if (!cap::GraphicsCaptureSession::IsSupported()) {
+                return false;
+            }
+            if (!accessChecked) {
+                accessChecked = true;
+                borderlessAllowed = RequestBorderlessAccess();
+                if (!borderlessAllowed) {
+                    Wh_Log(L"Borderless capture unavailable");
+                }
+            }
+            if (!borderlessAllowed && !s.border) {
+                return false;
+            }
+            if (!InitDevice()) {
                 Stop();
                 return false;
             }
@@ -1121,23 +1133,18 @@ struct OverlayCapture {
             pool = cap::Direct3D11CaptureFramePool::CreateFreeThreaded(
                 rtDevice, wgdx::DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, sz);
             session = pool.CreateCaptureSession(item);
-            if (!DisableCaptureCursor(session) || (!DisableBorder(session) && !s.border)) {
-                if (s.debug) {
-                    Wh_Log(L"Cursor Flow: capture cursor/border control unavailable");
-                }
+            session.IsCursorCaptureEnabled(false);
+            if (borderlessAllowed && !DisableBorder(session) && !s.border) {
+                Wh_Log(L"Windows requires a capture border");
                 Stop();
                 return false;
             }
             session.StartCapture();
             target = w;
-            if (s.debug) {
-                Wh_Log(L"Cursor Flow: capturing overlay %p (%d x %d)", w, poolW, poolH);
-            }
+            Wh_Log(L"capturing overlay %p (%d x %d)", w, poolW, poolH);
             return true;
         } catch (const winrt::hresult_error& e) {
-            if (s.debug) {
-                Wh_Log(L"Cursor Flow: overlay capture failed: 0x%08X", (unsigned)e.code());
-            }
+            Wh_Log(L"overlay capture failed: 0x%08X", (unsigned)e.code());
             Stop();
             return false;
         } catch (...) {
@@ -1314,9 +1321,7 @@ struct OverlayCapture {
             ReadPending(s);
             return current;
         } catch (...) {
-            if (s.debug) {
-                Wh_Log(L"Cursor Flow: overlay sampling failed");
-            }
+            Wh_Log(L"overlay sampling failed");
             Stop();
             return {};
         }
@@ -1332,10 +1337,8 @@ struct OverlayCapture {
         current.reset();
     }
 
-    bool Start(HWND, const Settings& s) {
-        if (s.debug) {
-            Wh_Log(L"Cursor Flow: WinRT capture headers unavailable in this compiler");
-        }
+    bool Start(HWND, const Settings&) {
+        Wh_Log(L"WinRT capture headers unavailable in this compiler");
         return false;
     }
 
@@ -1460,7 +1463,7 @@ class CursorCache {
             try {
                 image = ReadCursorImage(job.handle, cfg);
             } catch (...) {
-                Wh_Log(L"Cursor Flow: could not prepare the cursor image");
+                Wh_Log(L"could not prepare the cursor image");
             }
 
             guard.lock();
@@ -1598,7 +1601,7 @@ class CursorVisibility {
 
     bool ReplacePointers(bool& cancelled) {
         if (!Wh_SetIntValue(recoveryKey, 1)) {
-            Wh_Log(L"Cursor Flow: can't save recovery state, leaving pointers visible");
+            Wh_Log(L"can't save recovery state, leaving pointers visible");
             return false;
         }
 
@@ -1607,7 +1610,7 @@ class CursorVisibility {
             cancelled = stopping || !requested || Clock::now() >= expires;
         }
         if (cancelled) {
-            Wh_SetIntValue(recoveryKey, 0);
+            Wh_DeleteValue(recoveryKey);
             return false;
         }
 
@@ -1628,8 +1631,8 @@ class CursorVisibility {
             }
         }
         if (!changed) {
-            Wh_SetIntValue(recoveryKey, 0);
-            Wh_Log(L"Cursor Flow: Windows refused cursor replacement");
+            Wh_DeleteValue(recoveryKey);
+            Wh_Log(L"Windows refused cursor replacement");
         }
         return changed;
     }
@@ -1638,7 +1641,7 @@ class CursorVisibility {
         if (!SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0)) {
             return false;
         }
-        Wh_SetIntValue(recoveryKey, 0);
+        Wh_DeleteValue(recoveryKey);
         return true;
     }
 
@@ -1687,7 +1690,7 @@ class CursorVisibility {
         }
         guard.unlock();
         if (busy && !ReloadPointers()) {
-            Wh_Log(L"Cursor Flow: cursor restore failed, will retry at next start");
+            Wh_Log(L"cursor restore failed, will retry at next start");
         }
     }
 
@@ -1697,7 +1700,7 @@ class CursorVisibility {
         DWORD size = 0;
         if (!GetTokenInformation(GetCurrentProcessToken(), TokenStatistics, &stats,
                                  sizeof(stats), &size)) {
-            Wh_Log(L"Cursor Flow: can't identify the session, hiding disabled");
+            Wh_Log(L"can't identify the session, hiding disabled");
             return;
         }
         std::swprintf(recoveryKey, std::size(recoveryKey), L"cursorSwap_%08lx_%08lx",
@@ -1854,7 +1857,7 @@ struct Renderer {
         RAWINPUTDEVICE rid{0x01, 0x02, RIDEV_INPUTSINK, window};
         raw = RegisterRawInputDevices(&rid, 1, sizeof(rid)) != FALSE;
         if (!raw) {
-            Wh_Log(L"Cursor Flow: raw input unavailable, using cursor polling");
+            Wh_Log(L"raw input unavailable, using cursor polling");
         }
         return true;
     }
@@ -1910,8 +1913,8 @@ struct Renderer {
             if (GetFileAttributesExW(s.file.c_str(), GetFileExInfoStandard, &d)) {
                 fileTime = d.ftLastWriteTime;
             }
-            if (!file && s.debug) {
-                Wh_Log(L"Cursor Flow: custom image unavailable");
+            if (!file) {
+                Wh_Log(L"custom image unavailable");
             }
         }
         if (window) {
@@ -1963,7 +1966,8 @@ struct Renderer {
         Image im;
         int src = -1;
         ReloadIfChanged(now);
-        if (s.mode == L"auto" || s.mode == L"overlay" || s.mode.empty()) {
+        if (s.mode == L"overlay" ||
+            ((s.mode == L"auto" || s.mode.empty()) && !s.process.empty())) {
             im = overlay.Tick(window, p, now, s);
             if (im) {
                 src = 2;
@@ -1987,11 +1991,7 @@ struct Renderer {
             pointer.Restore();
             history.clear();
             lastImage.reset();
-            if (s.debug) {
-                Wh_Log(L"Cursor Flow: source %d (-1 none, 1 native, 2 external window, 3 file, "
-                       L"4 dot)",
-                       src);
-            }
+            Wh_Log(L"Source %d (-1 none, 1 native, 2 external window, 3 file, 4 dot)", src);
             previousSource = src;
         }
         return im;
@@ -2246,7 +2246,7 @@ struct Renderer {
             lastImage = im;
             lastMotion = now;
         }
-        if (now - lastStrong > .45 && (overlay.capture.target || overlay.prior.hwnd)) {
+        if (now - lastStrong > 2.0 && (overlay.capture.target || overlay.prior.hwnd)) {
             overlay.Reset();
         }
         if (!moved && now - lastMotion > .45) {
@@ -2337,7 +2337,7 @@ bool PumpMessages() {
 void RunRenderer() {
     Renderer renderer;
     if (!renderer.Init()) {
-        Wh_Log(L"Cursor Flow: window creation failed (%u)", GetLastError());
+        Wh_Log(L"window creation failed (%u)", GetLastError());
         return;
     }
     renderer.Apply(CurrentSettings());
@@ -2358,7 +2358,7 @@ void RunRenderer() {
         case WAIT_OBJECT_0:
             return;
         case WAIT_FAILED:
-            Wh_Log(L"Cursor Flow: wait failed (%u)", GetLastError());
+            Wh_Log(L"wait failed (%u)", GetLastError());
             return;
         case WAIT_OBJECT_0 + 1:
             renderer.Apply(CurrentSettings());
@@ -2386,9 +2386,9 @@ DWORD WINAPI Worker(void*) {
     try {
         RunRenderer();
     } catch (const std::exception& error) {
-        Wh_Log(L"Cursor Flow: %S", error.what());
+        Wh_Log(L"%S", error.what());
     } catch (...) {
-        Wh_Log(L"Cursor Flow: unexpected renderer error");
+        Wh_Log(L"unexpected renderer error");
     }
     if (SUCCEEDED(apartment)) {
 #if CURSOR_FLOW_WGC
@@ -2455,58 +2455,105 @@ void WhTool_ModUninit() {
     g_stop = g_changed = nullptr;
 }
 
-// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 #if !CURSOR_FLOW_BUILTIN_TOOL
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
 void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
     ExitThread(0);
 }
 
 BOOL Wh_ModInit() {
     DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
     }
-    bool excluded = false, tool = false, current = false;
-    for (int i = 1; i < argc; ++i) {
-        if (!wcscmp(argv[i], L"-service") || !wcscmp(argv[i], L"-service-start") ||
-            !wcscmp(argv[i], L"-service-stop")) {
-            excluded = true;
-        }
-        if (!wcscmp(argv[i], L"-tool-mod") && i + 1 < argc) {
-            tool = true;
-            current = !wcscmp(argv[i + 1], WH_MOD_ID);
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
         }
     }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
     LocalFree(argv);
-    if (excluded) {
+
+    if (isExcluded) {
         return FALSE;
     }
-    if (current) {
-        g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-        if (!g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
-        auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
-        auto* nt =
-            reinterpret_cast<IMAGE_NT_HEADERS*>(reinterpret_cast<BYTE*>(dos) + dos->e_lfanew);
-        void* entry = reinterpret_cast<BYTE*>(dos) + nt->OptionalHeader.AddressOfEntryPoint;
-        if (!Wh_SetFunctionHook(entry, reinterpret_cast<void*>(EntryPoint_Hook), nullptr) ||
-            !WhTool_ModInit()) {
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
-    if (tool) {
+
+    if (isToolModProcess) {
         return FALSE;
     }
+
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
@@ -2515,47 +2562,78 @@ void Wh_ModAfterInit() {
     if (!g_isToolModProcessLauncher) {
         return;
     }
-    WCHAR path[MAX_PATH];
-    DWORD len = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    if (!len || len >= MAX_PATH) {
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
         return;
     }
-    std::wstring cmd = L"\"" + std::wstring(path) + L"\" -tool-mod \"" WH_MOD_ID L"\"";
-    auto k = GetModuleHandleW(L"kernelbase.dll");
-    if (!k) {
-        k = GetModuleHandleW(L"kernel32.dll");
-    }
-    using Fn = BOOL(WINAPI*)(HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES,
-                             LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID, LPCWSTR,
-                             LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-    auto create = k ? std::bit_cast<Fn>(GetProcAddress(k, "CreateProcessInternalW")) : nullptr;
-    if (!create) {
-        Wh_Log(L"Cursor Flow: tool launcher API unavailable");
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
         return;
     }
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION pi{};
-    if (create(nullptr, path, cmd.data(), nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
-               nullptr, nullptr, &si, &pi, nullptr)) {
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-    } else {
-        Wh_Log(L"Cursor Flow: dedicated process launch failed (%u)", GetLastError());
-    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    if (!g_isToolModProcessLauncher) {
-        WhTool_ModSettingsChanged();
+    if (g_isToolModProcessLauncher) {
+        return;
     }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (!g_isToolModProcessLauncher) {
-        WhTool_ModUninit();
-        ExitProcess(0);
+    if (g_isToolModProcessLauncher) {
+        return;
     }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
+
 #endif
