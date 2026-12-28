@@ -5,6 +5,7 @@
 // @version         1.0.0
 // @author          r4ndomico
 // @github          https://github.com/r4ndomico
+// @donateUrl       https://ko-fi.com/r4ndomico
 // @include         explorer.exe
 // @compilerOptions -luser32
 // ==/WindhawkMod==
@@ -51,6 +52,8 @@ Changes the Windows volume when the mouse wheel turns while the cursor touches a
 ---
 
 *Feito com carinho no Brasil/RJ* 🇧🇷
+
+If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/r4ndomico) ☕
 */
 // ==/WindhawkModReadme==
 
