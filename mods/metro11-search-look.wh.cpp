@@ -9,7 +9,7 @@
 // @license         MIT
 // @include         SearchHost.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdi32 -luser32 -ldwmapi
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdi32 -luser32 -ldwmapi -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -40,12 +40,18 @@ charms. **Without metro11 it changes nothing.**
 #define WINRT_LEAN_AND_MEAN
 #include <windows.h>
 #include <inspectable.h>
+#include <commctrl.h>
 #include <dwmapi.h>
 #undef GetCurrentTime
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 #include <winrt/Windows.ApplicationModel.Core.h>
 #include <winrt/Windows.Foundation.h>
@@ -215,12 +221,17 @@ bool g_known, g_strange;   // the page has the parts the look needs; the results
 bool g_entered, g_ours;    // Search began to slide in; the look is on
 RECT g_windows{};          // where Windows had the window
 HRGN g_region;             // what Windows cuts the window to: its own, while the look is off
-std::vector<std::function<void()>> g_undo;
-std::vector<std::pair<winrt::weak_ref<wux::DependencyObject>, size_t>> g_done;   // element, index in kRules or kClip
+// What holds parts of the page isn't released as the process ends: that would be on another thread, after XAML has gone. End does it.
+[[clang::no_destroy]] std::optional<std::vector<std::function<void()>>> g_undo{std::in_place};
+[[clang::no_destroy]] std::vector<std::pair<winrt::weak_ref<wux::DependencyObject>, size_t>> g_done;   // element, index in kRules or kClip
 constexpr size_t kClip = size_t(-1);
-wux::DispatcherTimer g_timer{nullptr};   // only runs while Search shows
-winrt::weak_ref<wux::FrameworkElement> g_web;
+[[clang::no_destroy]] wux::DispatcherTimer g_timer{nullptr};   // only runs while Search shows
+winrt::event_token g_tick;
+[[clang::no_destroy]] winrt::weak_ref<wux::FrameworkElement> g_web;
+[[clang::no_destroy]] wf::IAsyncOperation<winrt::hstring> g_styled{nullptr};   // the last StylePage: Tick asks for its answer, so that nothing of ours is called later
 int g_ticks, g_strangeTicks;
+DWORD g_uiThread;                        // the one of the view with the timer
+std::atomic<bool> g_started, g_stopping;   // there is a timer; the mod is on its way out
 HANDLE g_stop, g_thread;
 
 void Note(const std::wstring& text) {
@@ -289,6 +300,14 @@ bool Showing() {
     return !cloaked && IsWindowVisible(w) && wux::Window::Current().Visible();
 }
 
+bool Wanted(HWND w, RECT& want) {   // the pane's place: the right edge of the screen the window is on
+    MONITORINFO m{sizeof m};
+    if (!GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &m)) return false;
+    want = m.rcMonitor;
+    want.left = want.right - std::lround(kWidth * g_look.scale * GetDpiForWindow(w) / 96);
+    return true;
+}
+
 void Place() {   // Windows puts the panel in its own place, and cuts it to its own size, each time it opens
     const HWND w = Hwnd();
     if (const HRGN now = CreateRectRgn(0, 0, 0, 0); GetWindowRgn(w, now) == ERROR) {   // not cut
@@ -298,12 +317,27 @@ void Place() {   // Windows puts the panel in its own place, and cuts it to its 
         g_region = now;
         SetWindowRgn(w, nullptr, TRUE);
     }
-    MONITORINFO m{sizeof m};
-    RECT r{};
-    if (!GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &m) || !GetWindowRect(w, &r)) return;
-    const long width = std::lround(kWidth * g_look.scale * GetDpiForWindow(w) / 96);
-    const RECT want{m.rcMonitor.right - width, m.rcMonitor.top, m.rcMonitor.right, m.rcMonitor.bottom};
-    if (!EqualRect(&r, &want)) SetWindowPos(w, nullptr, want.left, want.top, width, want.bottom - want.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    RECT r{}, want{};
+    if (!Wanted(w, want) || !GetWindowRect(w, &r)) return;
+    if (!EqualRect(&r, &want)) SetWindowPos(w, nullptr, want.left, want.top, want.right - want.left, want.bottom - want.top, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// Windows does so again as the touch keyboard comes or goes. Tick alone would be late: the pane would be seen in the middle.
+LRESULT CALLBACK Keep(HWND w, UINT message, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
+    static bool placing;   // Place makes these messages itself
+    if (RECT want; message == WM_WINDOWPOSCHANGING && g_ours && Wanted(w, want)) {
+        auto& p = *reinterpret_cast<WINDOWPOS*>(lp);
+        p.x = want.left;   // these four count only if it is moved or sized
+        p.y = want.top;
+        p.cx = want.right - want.left;
+        p.cy = want.bottom - want.top;
+    }
+    const LRESULT result = DefSubclassProc(w, message, wp, lp);
+    if (message == WM_WINDOWPOSCHANGED && g_ours && !std::exchange(placing, true)) {
+        try { Place(); } catch (...) {}
+        placing = false;
+    }
+    return result;
 }
 
 // A page exactly as large as the window lays its content out in the size Windows chose (800x750); any other size is used as it is.
@@ -325,28 +359,31 @@ bool Same(const wf::IInspectable& a, const wf::IInspectable& b) {   // boxed val
     return false;
 }
 
-void Script(const std::wstring& js, void (*answer)(bool) = nullptr) {   // answer: whether it gave true
+wf::IAsyncOperation<winrt::hstring> Script(const std::wstring& js) {   // null: there is no page
     const auto e = g_web.get();
     winrt::com_ptr<WebView2> web;
-    if (!e || FAILED(reinterpret_cast<::IUnknown*>(winrt::get_abi(e))->QueryInterface(reinterpret_cast<const GUID&>(kWebView2), web.put_void()))) return;
+    if (!e || FAILED(reinterpret_cast<::IUnknown*>(winrt::get_abi(e))->QueryInterface(reinterpret_cast<const GUID&>(kWebView2), web.put_void()))) return nullptr;
     const winrt::hstring code{js};
     void* operation = nullptr;
-    if (FAILED(web->ExecuteScriptAsync(winrt::get_abi(code), &operation)) || !operation) return;
-    const wf::IAsyncOperation<winrt::hstring> running{operation, winrt::take_ownership_from_abi};
-    if (answer) running.Completed([answer](auto&& o, wf::AsyncStatus s) {   // not finished: the page is still loading
-        if (s == wf::AsyncStatus::Completed) try { answer(o.GetResults() == L"true"); } catch (...) {}
-    });
+    if (FAILED(web->ExecuteScriptAsync(winrt::get_abi(code), &operation)) || !operation) return nullptr;
+    return {operation, winrt::take_ownership_from_abi};
 }
 
 void StylePage() {
     std::wstring css;
     for (const wchar_t c : Fill(kCss)) if (c == L'@') css += L"#root#root#root"; else css += c;
-    Script(kPage + (L"(`" + css + L"`)"), [](bool known) {
-        g_strangeTicks = known ? 0 : g_strangeTicks + 1;
-        if (known || g_strangeTicks < 6 || g_strange) return;   // 3 s: it isn't just loading
-        g_strange = true;
-        Note(L"these results aren't the ones this mod knows: Search stays as Windows made it");
-    });
+    g_styled = Script(kPage + (L"(`" + css + L"`)"));
+}
+
+void PageAnswer() {   // to StylePage: whether it is the page the look is for
+    if (!g_styled || g_styled.Status() == wf::AsyncStatus::Started) return;   // the latter: the page is still loading
+    const auto styled = std::exchange(g_styled, nullptr);
+    if (styled.Status() != wf::AsyncStatus::Completed) return;
+    const bool known = styled.GetResults() == L"true";
+    g_strangeTicks = known ? 0 : g_strangeTicks + 1;
+    if (known || g_strangeTicks < 6 || g_strange) return;   // 3 s: it isn't just loading
+    g_strange = true;   // until SearchHost starts anew: else the look would come for 3 s each time Search opens
+    Note(L"these results aren't the ones this mod knows: Search stays as Windows made it");
 }
 
 bool Marked(const wux::DependencyObject& e, size_t what) {   // done already; else it is now
@@ -355,15 +392,22 @@ bool Marked(const wux::DependencyObject& e, size_t what) {   // done already; el
     return false;
 }
 
+void PutBack(const wux::DependencyObject& o, const wux::DependencyProperty& property, const wf::IInspectable& old) {   // old: from ReadLocalValue
+    if (old == wux::DependencyProperty::UnsetValue()) o.ClearValue(property); else o.SetValue(property, old);
+}
+
 void Apply(const wux::FrameworkElement& e, const Rule& r) {
     const std::wstring value = Fill(r.value);
     if (!wcscmp(r.property, L"Children")) {
         const auto child = wux::Markup::XamlReader::Load(value).as<wux::Controls::Grid>();
         const auto magnifier = child.Children().GetAt(1).as<wux::Controls::Border>().Child();
-        magnifier.Tapped([](auto&&, auto&&) { Script(kOpen, [](bool one) { Note(one ? L"magnifier" : L"magnifier: nothing is selected"); }); });   // as Enter
+        const auto tapped = magnifier.Tapped([](auto&&, auto&&) { Script(kOpen); });   // as Enter
         const auto all = e.as<wux::Controls::Panel>().Children();
         all.Append(child);
-        g_undo.push_back([all, child] { if (uint32_t k; all.IndexOf(child, k)) all.RemoveAt(k); });
+        g_undo->push_back([all, child, magnifier, tapped] {
+            magnifier.Tapped(tapped);
+            if (uint32_t k; all.IndexOf(child, k)) all.RemoveAt(k);
+        });
         return;
     }
     const auto style = wux::Markup::XamlReader::Load(
@@ -377,11 +421,11 @@ void Apply(const wux::FrameworkElement& e, const Rule& r) {
     const auto token = e.RegisterPropertyChangedCallback(property, [wanted](const wux::DependencyObject& o, const wux::DependencyProperty& p) {
         try { if (!Same(o.GetValue(p), wanted)) o.SetValue(p, wanted); } catch (...) {}   // Search's own code set it again
     });
-    g_undo.push_back([element = winrt::make_weak(e.as<wux::DependencyObject>()), property, old, token] {
+    g_undo->push_back([element = winrt::make_weak(e.as<wux::DependencyObject>()), property, old, token] {
         const auto o = element.get();
         if (!o) return;
         o.UnregisterPropertyChangedCallback(property, token);
-        if (old == wux::DependencyProperty::UnsetValue()) o.ClearValue(property); else o.SetValue(property, old);
+        PutBack(o, property, old);
     });
 }
 
@@ -389,9 +433,13 @@ void Unclip(const wux::FrameworkElement& e) {   // Search's page cuts its parts 
     if (Marked(e, kClip)) return;
     const auto clear = [](const wux::DependencyObject& o, const wux::DependencyProperty& p) { try { if (o.GetValue(p)) o.ClearValue(p); } catch (...) {} };
     const auto property = wux::UIElement::ClipProperty();
+    const auto old = e.ReadLocalValue(property);   // for the size Windows gives the window, which it gets back too
     clear(e, property);
-    g_undo.push_back([element = winrt::make_weak(e.as<wux::DependencyObject>()), property, token = e.RegisterPropertyChangedCallback(property, clear)] {
-        if (const auto o = element.get()) o.UnregisterPropertyChangedCallback(property, token);
+    g_undo->push_back([element = winrt::make_weak(e.as<wux::DependencyObject>()), property, old, token = e.RegisterPropertyChangedCallback(property, clear)] {
+        const auto o = element.get();
+        if (!o) return;
+        o.UnregisterPropertyChangedCallback(property, token);
+        PutBack(o, property, old);
     });
 }
 
@@ -419,14 +467,11 @@ bool Known() {   // the parts without which the look would be a mess
 
 void Leave() {
     if (!std::exchange(g_ours, false)) return;
-    for (size_t i = g_undo.size(); i--;) try { g_undo[i](); } catch (...) {}
-    g_undo.clear();
+    for (size_t i = g_undo->size(); i--;) try { (*g_undo)[i](); } catch (...) {}
+    g_undo->clear();
     g_done.clear();
-    if (const auto page = wux::Window::Current().Content().try_as<wux::FrameworkElement>()) {
-        page.Width(NAN);
-        page.Height(NAN);
-    }
     const HWND w = Hwnd();
+    RemoveWindowSubclass(w, Keep, 0);
     SetWindowPos(w, nullptr, g_windows.left, g_windows.top, g_windows.right - g_windows.left, g_windows.bottom - g_windows.top, SWP_NOZORDER | SWP_NOACTIVATE);
     if (g_region) SetWindowRgn(w, std::exchange(g_region, nullptr), TRUE);   // the window owns it now
     Note(L"off");
@@ -434,6 +479,7 @@ void Leave() {
 
 void Tick() try {
     static bool showed;
+    PageAnswer();
     const bool showing = Showing(), went = std::exchange(showed, showing) && !showing;
     if (went || (!showing && ++g_ticks > 50)) {   // or it doesn't show within 5 s
         g_entered = false;
@@ -446,6 +492,9 @@ void Tick() try {
         GetWindowRect(Hwnd(), &g_windows);
         g_ours = true;
         g_ticks = 0;
+        for (const auto& size : {wux::FrameworkElement::WidthProperty(), wux::FrameworkElement::HeightProperty()})   // Fit changes them
+            g_undo->push_back([page = winrt::make_weak(root), size, old = root.ReadLocalValue(size)] { if (const auto p = page.get()) PutBack(p, size, old); });
+        SetWindowSubclass(Hwnd(), Keep, 0, 0);
         Note(L"on");
     }
     if (!ours) Leave();
@@ -473,6 +522,7 @@ PutTarget_t g_putTarget;
 // Search's page slides by formulas it has for each edge a taskbar can be at. For ours it makes the ones of the bottom edge:
 // here they become its own ones of the right edge. They are made anew each time it opens or closes, which tells when.
 int32_t __stdcall CreateExpressionHook(void* self, void* text, void** result) {
+    if (GetCurrentThreadId() != g_uiThread) return g_createExpression(self, text, result);
     winrt::hstring t;
     winrt::copy_from_abi(t, text);
     const wchar_t* to = t == L"AnimationProps.Height * (1 - AnimationProps.VisibilityProgress)" ? L"AnimationProps.Width * (1 - AnimationProps.VisibilityProgress)"
@@ -492,6 +542,7 @@ int32_t __stdcall CreateExpressionHook(void* self, void* text, void** result) {
 }
 
 int32_t __stdcall PutTargetHook(void* self, void* text) {
+    if (GetCurrentThreadId() != g_uiThread || !g_timer) return g_putTarget(self, text);
     winrt::hstring t;
     winrt::copy_from_abi(t, text);
     if (g_look.on && !g_strange && g_known && t == L"Translation.Y") try {
@@ -518,24 +569,30 @@ void HookSlide() {
 
 void Begin() try {   // on the UI thread of a view
     const auto window = wux::Window::Current();
-    if (g_timer || !window || !window.Content()) return;
+    if (g_started || g_stopping || !window || !window.Content()) return;
+    g_uiThread = GetCurrentThreadId();
     g_timer = wux::DispatcherTimer();
     g_timer.Interval(std::chrono::milliseconds(100));
-    g_timer.Tick([](auto&&, auto&&) { Tick(); });
+    g_tick = g_timer.Tick([](auto&&, auto&&) { Tick(); });
+    g_started = true;
     HookSlide();
 } catch (const winrt::hresult_error& x) { Note(L"begin: " + std::wstring(x.message())); }
 
 void End() try {
-    if (!g_timer) return;
+    if (!g_timer || GetCurrentThreadId() != g_uiThread) return;
     g_timer.Stop();
+    g_timer.Tick(g_tick);
     g_timer = nullptr;
+    g_styled = nullptr;
     Leave();
+    g_undo.reset();
     Script(kPlain);
 } catch (...) {}
 
-void OnViews(void (*f)()) {   // on the UI thread of every view
-    for (const auto& view : winrt::Windows::ApplicationModel::Core::CoreApplication::Views())
-        if (const auto d = view.Dispatcher()) d.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, f).wait_for(std::chrono::seconds(3));
+void OnViews(void (*f)()) {   // on the UI thread of every view. Waits as long as it takes: nothing of ours may be left in a queue
+    for (const auto& view : winrt::Windows::ApplicationModel::Core::CoreApplication::Views()) try {
+        if (const auto d = view.Dispatcher()) d.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, f).get();
+    } catch (...) {}
 }
 
 DWORD WINAPI Wait(void*) {   // SearchHost makes its view some time after it started
@@ -545,9 +602,10 @@ DWORD WINAPI Wait(void*) {   // SearchHost makes its view some time after it sta
             if (g_dir.empty()) g_dir = std::wstring(winrt::Windows::Storage::ApplicationData::Current().TemporaryFolder().Path()) + L"\\";
             OnViews(Begin);
         } catch (...) {}
-    } while (!g_timer && WaitForSingleObject(g_stop, 500) == WAIT_TIMEOUT);
+    } while (!g_started && WaitForSingleObject(g_stop, 500) == WAIT_TIMEOUT);
     WaitForSingleObject(g_stop, INFINITE);
     try { OnViews(End); } catch (...) {}
+    winrt::uninit_apartment();
     return 0;
 }
 
@@ -556,9 +614,12 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 void Wh_ModAfterInit() { g_thread = CreateThread(nullptr, 0, Wait, nullptr, 0, nullptr); }
-void Wh_ModUninit() {
+void Wh_ModBeforeUninit() {   // no hook may be set after this: so all of it ends here
+    g_stopping = true;
     SetEvent(g_stop);
-    WaitForSingleObject(g_thread, 10000);
+    WaitForSingleObject(g_thread, INFINITE);
+}
+void Wh_ModUninit() {
     CloseHandle(g_thread);
     CloseHandle(g_stop);
 }
