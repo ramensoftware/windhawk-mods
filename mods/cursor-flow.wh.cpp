@@ -27,26 +27,36 @@ Pick **Motion blur**, **Gaussian blur**, **Box blur** or **Motion + Gaussian**
 in Settings. Adjust **Blur strength** to change how much of the path gets
 filled in or how soft the edges look.
 
-**Hide Windows cursor during fast movement** is on by default. In **Automatic**
-or **Live Windows cursor only**, the standard Windows pointer hides above
-2,500 pixels per second when the trail is visible. It comes back when you
-slow down or stop.
+**Hide Windows cursor during fast movement** is off by default. If you turn
+it on, the Windows pointer hides above 2,500 pixels per second while the trail
+is visible. This works with the Windows pointer in **Automatic** or
+**Live Windows cursor only**. It can't hide a separate overlay.
 
-This reloads your saved Windows pointer scheme. Turn it off if another app
-replaces those pointers. It can't hide a separately drawn cursor. If a crash
-leaves the pointer invisible, restart the mod or press **Win+R**, enter
-`main.cpl` and reapply your scheme under **Pointers**.
+Leave hiding off if you use **Mouse Cursor Themes**, **Cursor Theme Sync**,
+**Language Cursor** or another app that replaces Windows pointers. When you
+slow down, Windows reloads your saved scheme and can undo those changes.
+If that happens, turn hiding off and reapply your cursor theme.
+
+If a crash leaves the pointer invisible, restart the mod or press **Win+R**,
+enter `main.cpl` and reapply your scheme under **Pointers**.
 
 ## Using a custom cursor?
 
-**Automatic** uses the Windows pointer by default. To try a cursor app, enter
-its exact executable name from **Task Manager → Details**. Automatic will try
-that app first and fall back to Windows. Pick **External overlay only** to
-skip the Windows pointer.
+**Automatic** uses the Windows pointer unless you enter the cursor app's
+exact `.exe` name from **Task Manager → Details**. With a name set, it tries
+the app first and falls back to Windows.
 
-Overlay capture is experimental. If Windows won't allow borderless capture,
-you can allow the capture border in Settings. If the app draws directly into
-a game or blocks capture, use **Custom image file** with a matching PNG or CUR.
+To check which cursor you're getting, choose **External overlay only**, keep
+the app's name filled in and leave the custom file path blank. Set the
+fallback to **No trail**. Move the mouse and check that the trail matches
+your custom cursor. In Windhawk's debug log, `Source 2` means Cursor Flow
+picked up an image from the external window.
+
+Overlay capture is experimental. On Windows 11, leave **Allow Windows capture
+border if required** off to skip capture when Windows requires a border.
+On Windows 10, you'll need to allow the border to try capture. If your app
+draws directly into a game or blocks capture, choose **Custom image file**
+and use a matching transparent PNG or CUR.
 
 [Cursor Flow](https://windhawk.net/mods/cursor-flow) ·
 [Report a bug](https://github.com/NotTheUnnamed/Cursor-Flow/issues) ·
@@ -126,9 +136,9 @@ a game or blocks capture, use **Custom image file** with a matching PNG or CUR.
   $name: Minimum speed (pixels/second)
 - fullSpeed: 1800
   $name: Full-strength speed (pixels/second)
-- hideWhenFast: true
+- hideWhenFast: false
   $name: Hide Windows cursor during fast movement
-  $description: For Automatic or Live Windows cursor only. Hides standard Windows pointers and reloads the saved scheme when you slow down. Turn off if another app replaces them.
+  $description: Reloads your saved Windows scheme when you slow down. Leave off with Mouse Cursor Themes, Cursor Theme Sync, Language Cursor or other apps that replace Windows pointers.
 - hideSpeed: 2500
   $name: Hide above speed (pixels/second)
   $description: 500–30000. Raise this if the pointer hides too often. The pointer returns when you slow down to about half that speed or stop.
@@ -177,9 +187,6 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTI
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 */
 
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
 #include <algorithm>
 #include <utility>
 #include <array>
@@ -192,9 +199,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <cstring>
 #include <exception>
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
 #include <windows.h>
 #ifdef min
 #undef min
@@ -212,6 +216,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <cwchar>
 #include <cwctype>
 #include <wrl/client.h>
+#include <windhawk_utils.h>
 #if __has_include(<windhawk_tool_mod.h>)
 #define CURSOR_FLOW_BUILTIN_TOOL 1
 #include <windhawk_tool_mod.h>
@@ -224,6 +229,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <roapi.h>
 #include <d3d11.h>
 #include <dxgi.h>
+#include <windows.graphics.capture.interop.h>
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Graphics.Capture.h>
@@ -381,7 +387,7 @@ struct Settings {
     std::wstring mode, process, file, fallback, style, exclude;
     std::wstring blur = L"combined";
     int strength = 115, hideSpeed = 2500;
-    bool hideWhenFast = true;
+    bool hideWhenFast = false;
     int fps = 90, captureFps = 45, budget = 350000;
     int duration = 42, samples = 30, opacity = 55, falloff = 170;
     int minSpeed = 180, fullSpeed = 1800, scale = 100, gap = 5;
@@ -392,12 +398,7 @@ struct Settings {
 };
 
 std::wstring StringSetting(PCWSTR key) {
-    PCWSTR s = Wh_GetStringSetting(key);
-    std::wstring result = s ? s : L"";
-    if (s) {
-        Wh_FreeStringSetting(s);
-    }
-    return result;
+    return WindhawkUtils::StringSetting::make(key).get();
 }
 
 int IntSetting(PCWSTR n, int lo, int hi) {
@@ -987,12 +988,6 @@ namespace cap = winrt::Windows::Graphics::Capture;
 namespace wgdx = winrt::Windows::Graphics::DirectX;
 namespace wgd3d = winrt::Windows::Graphics::DirectX::Direct3D11;
 
-// Public WinRT interop ABI, declared locally for SDKs without the interop headers.
-struct CaptureInterop : IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE CreateForWindow(HWND, REFIID, void**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE CreateForMonitor(HMONITOR, REFIID, void**) = 0;
-};
-
 struct SurfaceInterop : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetInterface(REFIID, void**) = 0;
 };
@@ -1117,7 +1112,7 @@ struct OverlayCapture {
                 return false;
             }
             auto factory = winrt::get_activation_factory<cap::GraphicsCaptureItem>();
-            winrt::com_ptr<CaptureInterop> interop;
+            winrt::com_ptr<IGraphicsCaptureItemInterop> interop;
             winrt::check_hresult(winrt::get_unknown(factory)->QueryInterface(
                 kCaptureInterop, interop.put_void()));
             winrt::check_hresult(interop->CreateForWindow(
@@ -1918,8 +1913,7 @@ struct Renderer {
             }
         }
         if (window) {
-            constexpr DWORD kExclude = 0x11;
-            SetWindowDisplayAffinity(window, s.excludeCapture ? kExclude : 0);
+            SetWindowDisplayAffinity(window, s.excludeCapture ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
         }
         surface.reset();
     }
@@ -2275,7 +2269,8 @@ class FrameTimer {
 
   public:
     FrameTimer() {
-        timer = CreateWaitableTimerExW(nullptr, nullptr, 0x2, TIMER_MODIFY_STATE | SYNCHRONIZE);
+        timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                       TIMER_MODIFY_STATE | SYNCHRONIZE);
         if (!timer) {
             timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
         }
