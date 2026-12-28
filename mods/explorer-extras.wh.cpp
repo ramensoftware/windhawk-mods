@@ -2,7 +2,7 @@
 // @id              explorer-extras
 // @name            Explorer Extras
 // @description     Additions for File Explorer, one switch per feature: Columns (Miller columns), a details and preview pane (PDF, text, Markdown, images, video, sound), colour labels (tags) on files and folders, and a sidebar of favorites, locations and tags.
-// @version         1.1.10
+// @version         1.1.11
 // @author          AristideBH
 // @github          https://github.com/AristideBH
 // @donateUrl       https://ko-fi.com/aristidebh
@@ -61,7 +61,7 @@ A sidebar in place of Explorer's navigation pane, off until you turn on **Replac
 - **Pin by drop, reorder by drag.** Drop a folder to pin it, drop files on a tag to label them, drag rows to reorder.
 - **Tag lists.** A tag opens every file that has it, across your local drives. Rename, recolour or delete a tag everywhere at once.
 - **Favorites are Quick access.** Sidebar Favorites are Explorer's own Quick access pins: a pin added or removed in the sidebar stays that way after the mod is disabled or removed.
-- **Background indexing.** With the sidebar on and **Show labels** enabled, the local fixed drives are indexed in the background to list the files of each tag.
+- **Background indexing.** With the sidebar on and **Show labels** enabled, the local fixed drives are indexed in the background (at most once a day) to list the files of each tag.
 
 ## Good to know
 
@@ -232,7 +232,7 @@ If you like it, you can support the work on Ko-fi: https://ko-fi.com/aristidebh
     $description: Covers Explorer’s navigation pane with a sidebar of Favorites, Locations and Tags. Off leaves the navigation pane as it is.
   - sidebarShortcut: false
     $name: Ctrl+B shows and hides the navigation pane
-    $description: Ctrl+B in a File Explorer window shows or hides the navigation pane, and with it the sidebar, as View, Show, Navigation pane does.
+    $description: Ctrl+B in a File Explorer window shows or hides the navigation pane, and with it the sidebar, as View, Show, Navigation pane does. It needs the Details pane turned on.
   - sidebarBackground: same
     $name: Sidebar background
     $description: Same follows the Columns panel's background. Acrylic, Mica and Mica Alt let the desktop show through, for a translucent Explorer.
@@ -2638,32 +2638,43 @@ std::wstring const& ModStorageDir() {
     return dir;
 }
 
-// <storage>\<stem>-<user><extension>: the storage folder is shared by every user of the computer.
-std::wstring ModStorageFile(const wchar_t* stem, const wchar_t* extension) {
+// The user's SID (see ModUserId), read once.
+std::wstring const& ModUser() {
     [[clang::no_destroy]] static const std::wstring user = ModUserId();
-    std::wstring const& dir = ModStorageDir();
-    return dir.empty() ? std::wstring() : dir + L"\\" + stem + L"-" + user + extension;
+    return user;
 }
 
-// A list of strings kept as <name>.count and <name>.0, <name>.1... A portable Windhawk keeps values in an INI file, which
-// has no room for line breaks. The single newline-joined value of earlier versions is read while there is no count.
-std::vector<std::wstring> ModListLoad(const wchar_t* name) {
-    std::vector<std::wstring> items;
-    std::wstring base = name;
+// <storage>\<stem>-<user><extension>: the storage folder is shared by every user of the computer.
+std::wstring ModStorageFile(const wchar_t* stem, const wchar_t* extension) {
+    std::wstring const& dir = ModStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\" + stem + L"-" + ModUser() + extension;
+}
+
+// The name of a value of this user's: Windhawk's values are shared by every user of the computer. What earlier versions
+// wrote under the plain name is still read while this user has no value of their own.
+std::wstring ModUserValue(std::wstring const& name) {
+    return name + L"." + ModUser();
+}
+
+namespace {
+
+// False when there is nothing under the name. A list is <name>.count and <name>.0, <name>.1... (a portable Windhawk keeps
+// values in an INI file, which has no room for line breaks), or the single newline-joined value of earlier versions.
+bool ModListRead(std::wstring const& name, std::vector<std::wstring>* items) {
     std::vector<wchar_t> buffer(32768);
-    int count = Wh_GetIntValue((base + L".count").c_str(), -1);
+    int count = Wh_GetIntValue((name + L".count").c_str(), -1);
     if (count >= 0) {
         for (int i = 0; i < std::min(count, 10000); i++) {
-            size_t length = Wh_GetStringValue((base + L"." + std::to_wstring(i)).c_str(), buffer.data(), buffer.size());
+            size_t length = Wh_GetStringValue((name + L"." + std::to_wstring(i)).c_str(), buffer.data(), buffer.size());
             if (length && length < buffer.size()) {
-                items.emplace_back(buffer.data(), length);
+                items->emplace_back(buffer.data(), length);
             }
         }
-        return items;
+        return true;
     }
-    size_t length = Wh_GetStringValue(name, buffer.data(), buffer.size());
+    size_t length = Wh_GetStringValue(name.c_str(), buffer.data(), buffer.size());
     if (!length || length >= buffer.size()) {
-        return items;
+        return false;
     }
     std::wstring all(buffer.data(), length);
     size_t start = 0;
@@ -2673,15 +2684,36 @@ std::vector<std::wstring> ModListLoad(const wchar_t* name) {
             end = all.size();
         }
         if (end > start) {
-            items.push_back(all.substr(start, end - start));
+            items->push_back(all.substr(start, end - start));
         }
         start = end + 1;
     }
+    return true;
+}
+
+// The lists already read, by name: the sidebar asks for them again and again.
+std::mutex g_modListMutex;
+[[clang::no_destroy]] std::map<std::wstring, std::vector<std::wstring>> g_modLists;
+
+}  // namespace
+
+std::vector<std::wstring> ModListLoad(const wchar_t* name) {
+    std::lock_guard<std::mutex> lock(g_modListMutex);
+    auto found = g_modLists.find(name);
+    if (found != g_modLists.end()) {
+        return found->second;
+    }
+    std::vector<std::wstring> items;
+    if (!ModListRead(ModUserValue(name), &items)) {
+        ModListRead(name, &items);
+    }
+    g_modLists[name] = items;
     return items;
 }
 
 void ModListSave(const wchar_t* name, std::vector<std::wstring> const& items) {
-    std::wstring base = name;
+    std::lock_guard<std::mutex> lock(g_modListMutex);
+    std::wstring base = ModUserValue(name);
     int before = Wh_GetIntValue((base + L".count").c_str(), 0);
     for (size_t i = 0; i < items.size(); i++) {
         Wh_SetStringValue((base + L"." + std::to_wstring(i)).c_str(), items[i].c_str());
@@ -2690,7 +2722,7 @@ void ModListSave(const wchar_t* name, std::vector<std::wstring> const& items) {
     for (int i = (int)items.size(); i < std::min(before, 10000); i++) {
         Wh_DeleteValue((base + L"." + std::to_wstring(i)).c_str());
     }
-    Wh_DeleteValue(name);
+    g_modLists[name] = items;
 }
 
 namespace {
@@ -2698,6 +2730,7 @@ namespace {
 std::mutex g_tagListMutex;
 std::vector<TagDef> g_tagList;
 bool g_tagListLoaded = false;
+ULONGLONG g_tagListStamp = 0;  // The write time of the file as it was last read or written; 0: read it.
 
 std::wstring TagTrim(std::wstring const& name) {
     size_t first = name.find_first_not_of(L' ');
@@ -2922,6 +2955,15 @@ namespace {
 
 bool g_tagListWritable = false;  // False when the file is there but could not be read: do not write over it.
 
+// The write time of a file; 0 when it cannot be read.
+ULONGLONG TagListFileStamp(std::wstring const& path) {
+    WIN32_FILE_ATTRIBUTE_DATA info;
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info)) {
+        return 0;
+    }
+    return ((ULONGLONG)info.ftLastWriteTime.dwHighDateTime << 32) | info.ftLastWriteTime.dwLowDateTime;
+}
+
 // Writes the list to a file of its own, then puts it in the place of the saved one. The temporary file carries the process
 // id: several Explorer processes may save at the same moment.
 bool TagListSaveLocked() {
@@ -2941,13 +2983,16 @@ bool TagListSaveLocked() {
     DWORD written = 0;
     bool ok = WriteFile(file, utf8.data(), (DWORD)utf8.size(), &written, nullptr) && written == utf8.size();
     CloseHandle(file);
+    ULONGLONG stamp = TagListFileStamp(temp);  // Before the move: after it, another process may already have written.
     for (int attempt = 0; ok && attempt < 5; attempt++) {
         if (MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            g_tagListStamp = stamp;
             return true;
         }
         Sleep(5);  // Another process is reading the file.
     }
     DeleteFileW(temp.c_str());
+    g_tagListStamp = 0;  // The list held is not what the file has: read it again.
     return false;
 }
 
@@ -2987,7 +3032,8 @@ ULONGLONG TagListNow() {
     return value.QuadPart;
 }
 
-// The file is read at every call, not once: several Explorer processes load the mod, each one writes the whole list, and a copy
+// The file is read again whenever its write time changed: several Explorer processes load the mod, each one writes the whole list,
+// and a copy
 // that was read once would write over what another process changed since (and its sidebar would never show a new tag).
 void TagListLoadLocked() {
     g_tagListWritable = false;
@@ -2995,10 +3041,16 @@ void TagListLoadLocked() {
     std::wstring text;
     bool missing = false;
     std::vector<TagDef> loaded;
+    ULONGLONG stamp = path.empty() ? 0 : TagListFileStamp(path);
+    if (g_tagListLoaded && stamp && stamp == g_tagListStamp) {
+        g_tagListWritable = true;
+        return;
+    }
     if (!path.empty() && TagListReadFile(path, &text, &missing)) {
         g_tagListWritable = true;
         if (TagListParse(text, &loaded)) {
             g_tagList = std::move(loaded);
+            g_tagListStamp = stamp;
         }
     } else if (missing) {
         // The list of earlier versions was a Windhawk value: it moves to the file, then the value goes.
@@ -26848,7 +26900,7 @@ struct SidebarPanel {
     };
     std::vector<DriveBar> driveBars;
     unsigned settingsVersion = 0;  // g_sidebarSettingsVersion when this sidebar was made.
-    bool suppressClick = false;  // A row was dragged to a new place: the release is not a click.
+    ULONGLONG suppressClickUntil = 0;  // A row is being dragged to a new place, or just was: a click until then is not one.
 };
 
 // 10j2 (Locations), used by the shell below.
@@ -26904,11 +26956,15 @@ HWND SidebarWindow() {
 }
 
 bool SidebarSectionCollapsed(std::wstring const& key) {
-    return Wh_GetIntValue(SidebarCollapsedValue(key).c_str(), 0) != 0;
+    int value = Wh_GetIntValue(ModUserValue(SidebarCollapsedValue(key)).c_str(), -1);
+    if (value < 0) {
+        value = Wh_GetIntValue(SidebarCollapsedValue(key).c_str(), 0);  // As earlier versions named it.
+    }
+    return value != 0;
 }
 
 void SidebarSetSectionCollapsed(std::wstring const& key, bool collapsed) {
-    Wh_SetIntValue(SidebarCollapsedValue(key).c_str(), collapsed ? 1 : 0);
+    Wh_SetIntValue(ModUserValue(SidebarCollapsedValue(key)).c_str(), collapsed ? 1 : 0);
 }
 
 namespace {
@@ -27230,6 +27286,9 @@ void SidebarAttachReorder(WindowState* state, muxc::Button const& button,
         if (!was) {
             return;
         }
+        if (state->sidebar) {
+            state->sidebar->suppressClickUntil = GetTickCount64() + 250;  // The release's own click may still come.
+        }
         showLine(-1);
         if (auto b = weak.get()) {
             b.Opacity(drag->opacity);
@@ -27244,7 +27303,7 @@ void SidebarAttachReorder(WindowState* state, muxc::Button const& button,
             return;
         }
         if (state->sidebar) {
-            state->sidebar->suppressClick = false;
+            state->sidebar->suppressClickUntil = 0;
         }
         drag->down = true;
         drag->active = false;
@@ -27265,7 +27324,7 @@ void SidebarAttachReorder(WindowState* state, muxc::Button const& button,
             }
             drag->active = true;
             if (state->sidebar) {
-                state->sidebar->suppressClick = true;
+                state->sidebar->suppressClickUntil = MAXULONGLONG;  // Until the drag ends.
             }
             if (auto b = weak.get()) {
                 b.CapturePointer(args.Pointer());
@@ -27676,9 +27735,11 @@ bool SidebarPaneRect(WindowState* state, SidebarPanel* panel, RECT* rect) {
         return false;
     }
     panel->passWidth = 0;
+    UINT dpi = GetDpiForWindow(state->topLevel);
+    LONG gap = MulDiv(24, dpi ? (int)dpi : 96, 96);  // How far apart two edges can be and still be neighbours.
     RECT view;
     HWND fileArea = FindVisibleChild(state->topLevel, L"SHELLDLL_DefView");
-    if (fileArea && GetWindowRect(fileArea, &view) && view.left > rect->right && view.left - rect->right <= 24 &&
+    if (fileArea && GetWindowRect(fileArea, &view) && view.left > rect->right && view.left - rect->right <= gap &&
         view.top < rect->bottom && view.bottom > rect->top) {
         panel->passWidth = view.left - rect->right;
         rect->right = view.left;
@@ -27686,7 +27747,7 @@ bool SidebarPaneRect(WindowState* state, SidebarPanel* panel, RECT* rect) {
     // The same on the left: Explorer leaves a margin between the tab's edge and the tree.
     RECT tab;
     HWND tabWindow = FindVisibleChild(state->topLevel, L"ShellTabWindowClass");
-    if (tabWindow && GetWindowRect(tabWindow, &tab) && tab.left < rect->left && rect->left - tab.left <= 24) {
+    if (tabWindow && GetWindowRect(tabWindow, &tab) && tab.left < rect->left && rect->left - tab.left <= gap) {
         // Said once for a width, not on every tick (it ran sixteen times a second and slowed the window).
         if (panel->coverLogged != rect->left - tab.left) {
             panel->coverLogged = rect->left - tab.left;
@@ -27760,7 +27821,13 @@ void SidebarPlace(SidebarPanel* panel, RECT const& r) {
     panel->bridge.Show();
     SetWindowPos((HWND)panel->bridge.WindowId().Value, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     if (panel->grip) {
-        double scale = GetDpiForWindow((HWND)panel->bridge.WindowId().Value) / 96.0;
+        double scale = 0;  // The island's own scale: the window's DPI can read 96 while it draws at 150 %.
+        if (panel->host && panel->host.XamlRoot()) {
+            scale = panel->host.XamlRoot().RasterizationScale();
+        }
+        if (scale <= 0) {
+            scale = GetDpiForWindow((HWND)panel->bridge.WindowId().Value) / 96.0;
+        }
         panel->grip.Width(panel->passWidth > 0 && !panel->uncovered ? panel->passWidth / (scale > 0 ? scale : 1.0) + 2 : 0.0);
     }
     panel->rect = r;
@@ -28109,9 +28176,9 @@ void FavoritesEach(Each each) {
         ULONG got = 0;
         while (list->Next(1, &child, &got) == S_OK && got == 1) {
             SFGAOF attributes = 0;
-            child->GetAttributes(SFGAO_FOLDER, &attributes);
+            child->GetAttributes(SFGAO_FOLDER | SFGAO_STREAM, &attributes);
             bool goOn = true;
-            if (attributes & SFGAO_FOLDER) {
+            if ((attributes & SFGAO_FOLDER) && !(attributes & SFGAO_STREAM)) {  // A zip archive is both.
                 goOn = each(child);
             }
             child->Release();
@@ -28457,8 +28524,8 @@ void SidebarFillFavorites(WindowState* state, SidebarPanel* panel) {
             muxc::ToolTipService::SetToolTip(row.button, winrt::box_value(winrt::hstring(Str(L"sidebar.missing"))));
         }
         Keep(row.button, row.button.Click(winrt::auto_revoke, [state, pidl](Inspectable const&, mux::RoutedEventArgs const&) {
-            if (state->sidebar && state->sidebar->suppressClick) {
-                state->sidebar->suppressClick = false;  // The release of a drag that moved the row.
+            if (state->sidebar && GetTickCount64() < state->sidebar->suppressClickUntil) {
+                state->sidebar->suppressClickUntil = 0;  // The release of a drag that moved the row.
                 return;
             }
             if (pidl) {
@@ -28701,6 +28768,9 @@ struct SidebarDropTarget : IDropTarget {
     }
 
     void HelperLeave() {
+        if (!described.empty()) {
+            Describe(L"reset", DROPIMAGE_INVALID, L"", L"");  // Our hint must not stay over the next target.
+        }
         if (helper && helperActive) {
             helper->DragLeave();
         }
@@ -29221,12 +29291,24 @@ void LocationAddKnown(std::vector<LocationEntry>& list, const wchar_t* key, REFK
     LocationAdd(list, key, pidl, path, false);
 }
 
-// The cloud folders the sync clients registered (OneDrive and the like): HKCU\...\SyncRootManager\<id>\UserSyncRoots holds
-// one value per user, whose data is the folder.
-void LocationAddCloudRoots(std::vector<LocationEntry>& list) {
+// One registered cloud folder, unless it is gone or already listed.
+void LocationAddCloudRoot(std::vector<LocationEntry>& list, const wchar_t* id, std::wstring const& path) {
+    for (auto const& entry : list) {
+        if (!entry.path.empty() && _wcsicmp(entry.path.c_str(), path.c_str()) == 0) {
+            return;
+        }
+    }
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        LocationAdd(list, L"cloud." + std::wstring(id), LocationParse(path.c_str()), path, false);
+    }
+}
+
+// The cloud folders the sync clients registered (OneDrive and the like): <hive>\...\SyncRootManager\<id>\UserSyncRoots holds
+// one value per user, whose data is the folder. Under HKCU it is the first value; under HKLM, the one named by the user's SID.
+void LocationAddCloudRootsOf(std::vector<LocationEntry>& list, HKEY hive) {
     HKEY root = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\SyncRootManager", 0,
-                      KEY_READ, &root) != ERROR_SUCCESS) {
+    if (RegOpenKeyExW(hive, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\SyncRootManager", 0, KEY_READ, &root) !=
+        ERROR_SUCCESS) {
         return;
     }
     wchar_t id[256];
@@ -29236,32 +29318,36 @@ void LocationAddCloudRoots(std::vector<LocationEntry>& list) {
             break;
         }
         std::wstring sub = std::wstring(id) + L"\\UserSyncRoots";
-        HKEY roots = nullptr;
-        if (RegOpenKeyExW(root, sub.c_str(), 0, KEY_READ, &roots) != ERROR_SUCCESS) {
-            continue;
-        }
-        wchar_t valueName[128];
         wchar_t data[MAX_PATH * 2];
-        DWORD nameLength = ARRAYSIZE(valueName);
         DWORD dataBytes = sizeof(data) - sizeof(wchar_t);
         DWORD type = 0;
-        if (RegEnumValueW(roots, 0, valueName, &nameLength, nullptr, &type, (BYTE*)data, &dataBytes) == ERROR_SUCCESS &&
-            type == REG_SZ) {
-            data[dataBytes / sizeof(wchar_t)] = 0;
-            std::wstring path = data;
-            bool known = false;
-            for (auto const& entry : list) {
-                if (!entry.path.empty() && _wcsicmp(entry.path.c_str(), path.c_str()) == 0) {
-                    known = true;
-                }
+        bool found = false;
+        if (hive == HKEY_LOCAL_MACHINE) {
+            found = RegGetValueW(root, sub.c_str(), ModUser().c_str(), RRF_RT_REG_SZ, nullptr, data, &dataBytes) == ERROR_SUCCESS;
+        } else {
+            HKEY roots = nullptr;
+            if (RegOpenKeyExW(root, sub.c_str(), 0, KEY_READ, &roots) != ERROR_SUCCESS) {
+                continue;
             }
-            if (!known && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
-                LocationAdd(list, L"cloud." + std::wstring(id), LocationParse(path.c_str()), path, false);
+            wchar_t valueName[128];
+            DWORD nameLength = ARRAYSIZE(valueName);
+            found = RegEnumValueW(roots, 0, valueName, &nameLength, nullptr, &type, (BYTE*)data, &dataBytes) == ERROR_SUCCESS &&
+                    type == REG_SZ;
+            if (found) {
+                data[dataBytes / sizeof(wchar_t)] = 0;
             }
+            RegCloseKey(roots);
         }
-        RegCloseKey(roots);
+        if (found) {
+            LocationAddCloudRoot(list, id, data);
+        }
     }
     RegCloseKey(root);
+}
+
+void LocationAddCloudRoots(std::vector<LocationEntry>& list) {
+    LocationAddCloudRootsOf(list, HKEY_CURRENT_USER);
+    LocationAddCloudRootsOf(list, HKEY_LOCAL_MACHINE);
 }
 
 void LocationAddFolder(std::vector<LocationEntry>& list, std::wstring key, std::wstring const& path) {
@@ -29372,7 +29458,10 @@ void LocationRefreshRemote() {
 }  // namespace
 
 bool LocationVisible(std::wstring const& key) {
-    int value = Wh_GetIntValue(LocationValueName(key).c_str(), -1);
+    int value = Wh_GetIntValue(ModUserValue(LocationValueName(key)).c_str(), -1);
+    if (value < 0) {
+        value = Wh_GetIntValue(LocationValueName(key).c_str(), -1);  // Before the values were per user.
+    }
     if (value < 0) {
         value = Wh_GetIntValue((L"sidebar.loc." + key).c_str(), 1);  // As earlier versions named it.
     }
@@ -29380,7 +29469,7 @@ bool LocationVisible(std::wstring const& key) {
 }
 
 void LocationSetVisible(std::wstring const& key, bool visible) {
-    Wh_SetIntValue(LocationValueName(key).c_str(), visible ? 1 : 0);
+    Wh_SetIntValue(ModUserValue(LocationValueName(key)).c_str(), visible ? 1 : 0);
 }
 
 // The key of the entry whose folder holds `folder`, the closest one when several do; empty when none does.
@@ -29801,7 +29890,7 @@ void SidebarAddDriveGroup(WindowState* state, SidebarPanel* panel, muxc::StackPa
         row.button.Content().as<muxc::Grid>().Children().Append(elbow.as<mux::UIElement>());
         list.Children().Append(row.button);
     }
-    bool open = !collapsible || Wh_GetIntValue(L"sidebar.collapsed.drives", 0) == 0;
+    bool open = !collapsible || !SidebarSectionCollapsed(L"drives");
     list.Visibility(open ? mux::Visibility::Visible : mux::Visibility::Collapsed);
     if (chevron) {
         chevron.Glyph(open ? L"\uE70E" : L"\uE70D");
@@ -29825,7 +29914,7 @@ void SidebarAddDriveGroup(WindowState* state, SidebarPanel* panel, muxc::StackPa
         }
         bool nowOpen = p->driveChildren.Visibility() != mux::Visibility::Visible;
         p->driveChildren.Visibility(nowOpen ? mux::Visibility::Visible : mux::Visibility::Collapsed);
-        Wh_SetIntValue(L"sidebar.collapsed.drives", nowOpen ? 0 : 1);
+        SidebarSetSectionCollapsed(L"drives", !nowOpen);
         if (auto glyph = weakChevron.get()) {
             glyph.Glyph(nowOpen ? L"\uE70E" : L"\uE70D");
         }
@@ -30464,14 +30553,7 @@ void TagsFillManageMenu(WindowState* state, muxc::MenuFlyout const& menu, mux::F
         if (!weakAnchor.get()) {
             return;
         }
-        TagsStartEdit(state, std::wstring(), 0, std::wstring(), [state](std::wstring const& name) {
-            std::wstring wrong = TagsProblemOf(name, std::wstring());
-            if (wrong.empty()) {
-                TagListAdd(name, 0);
-                TagListTouch(name);
-            }
-            return wrong;
-        });
+        TagsStartEdit(state, std::wstring(), 0, std::wstring(), TagsNewAccept());
     }));
     menu.Items().Append(add);
     auto all = TagListSnapshot();
@@ -30725,8 +30807,8 @@ void SidebarFillTags(WindowState* state, SidebarPanel* panel) {
         row.button.ContextFlyout(flyout);
         std::wstring tagName = tag.name;
         Keep(row.button, row.button.Click(winrt::auto_revoke, [state, tagName](Inspectable const&, mux::RoutedEventArgs const&) {
-            if (state->sidebar && state->sidebar->suppressClick) {
-                state->sidebar->suppressClick = false;  // The release of a drag that moved the row.
+            if (state->sidebar && GetTickCount64() < state->sidebar->suppressClickUntil) {
+                state->sidebar->suppressClickUntil = 0;  // The release of a drag that moved the row.
                 return;
             }
             TagResultsShow(state, tagName);
@@ -30856,6 +30938,9 @@ void SidebarKeyDown(WindowState* state, mux::Input::KeyRoutedEventArgs const& ar
 
 // Every few ticks: the rows when the tags changed, and the progress of a running change.
 void TagsTick(WindowState* state, SidebarPanel* panel) {
+    if (!g_labels) {
+        return;  // No Tags section on show.
+    }
     if (!panel->tagEditing && TagsSignature(TagsShown()) != panel->tagSig) {
         SidebarFillTags(state, panel);
     }
@@ -31057,6 +31142,7 @@ struct TagViewPanel {
     std::vector<TagLine> tagLines;
     bool tagsByCount = false;  // The list of tags in the order of their number of files, most first (else by name).
     muxc::Grid editRow{nullptr};  // The name box of a tag being renamed or made, over the list of tags.
+    std::shared_ptr<bool> editFinished;  // Set to true to drop that box without keeping what was typed.
     mud::DispatcherQueueTimer editTimer{nullptr};  // Opens that box once the menu has closed; held, or it would be dropped.
     bool fromTagsList = false;  // This tag's list was opened from the list of tags: Back goes there.
     bool ready = false;      // The index has had its first walk.
@@ -31483,6 +31569,7 @@ void TagViewStartEdit(WindowState* state, std::wstring const& renaming, std::fun
     g_renaming = true;
 
     auto finished = std::make_shared<bool>(false);
+    view->editFinished = finished;
     winrt::weak_ref<muxc::TextBox> weakBox = box;
     auto finish = [state, finished, weakBox, accept](int mode) {  // 0 Enter, 1 the box lost the keyboard, 2 Escape.
         if (*finished) {
@@ -31731,6 +31818,9 @@ void TagViewMakeRow(WindowState* state, TagViewPanel* view, size_t index) {
         auto location = TagViewCell(row.folder, 1, true);
         std::wstring folder = row.folder;
         Keep(location, location.PointerPressed(winrt::auto_revoke, [state, folder](Inspectable const&, mux::Input::PointerRoutedEventArgs const& args) {
+            if (!args.GetCurrentPoint(nullptr).Properties().IsLeftButtonPressed()) {
+                return;  // A right-click is the row's menu.
+            }
             args.Handled(true);
             TagViewLater(state, [state, folder]() { TagViewOpenFolder(state, folder); });
         }));
@@ -32460,6 +32550,10 @@ void TagViewCloseEdit(TagViewPanel* view) {
         }
         if (!view->editRow) {
             return;
+        }
+        if (view->editFinished) {
+            *view->editFinished = true;  // Before the box goes: its LostFocus would keep a half-typed name.
+            view->editFinished = nullptr;
         }
         auto row = view->editRow;
         view->editRow = nullptr;
