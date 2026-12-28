@@ -28,7 +28,8 @@ other process.
 
 * `R3` = press the right stick. `L3` = press the left stick.
 * The three `Guide` taps must be at most 600 ms apart. A `Guide` press that is part of
-  `Guide` + `Y`, `Guide` + `X` or `Guide` + `B` is not a tap.
+  `Guide` + `Y`, `Guide` + `X` or `Guide` + `B` is not a tap. `Guide` + `B` is left
+  free for the Show desktop shortcut of another mod (Desktop Icon Enhancer).
 * FPS overlay: **NVIDIA** sends `Alt` + `R`, the statistics overlay of the NVIDIA app
   (NVIDIA graphics cards; the overlay must be on in the NVIDIA app). **AMD** sends
   `Ctrl` + `Shift` + `O`, the metrics overlay of AMD Software: Adrenalin Edition (AMD
@@ -103,6 +104,7 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 
 #include <windows.h>
 #include <shellapi.h>
+#include <windhawk_utils.h>
 #include <objbase.h>
 #include <mmdeviceapi.h>
 #include <audiopolicy.h>
@@ -111,9 +113,6 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 #include <cstdarg>
 #include <cmath>
 
-// The log goes to the Windhawk log, which has its own switch in the Advanced
-// tab of the mod.
-#define GpLog(...) Wh_Log(__VA_ARGS__)
 
 static constexpr ULONGLONG kToastDurationMs = 900;
 
@@ -201,16 +200,14 @@ static int ClampInt(int v, int lo, int hi) {
 
 static void LoadSettings() {
     int idx = -1;
-    PCWSTR controller = Wh_GetStringSetting(L"controller");
-    if (controller && wcsncmp(controller, L"slot", 4) == 0 && controller[4] >= L'1' &&
-        controller[4] <= L'4' && controller[5] == L'\0') {
-        idx = controller[4] - L'1';
+    WindhawkUtils::StringSetting controller(Wh_GetStringSetting(L"controller"));
+    PCWSTR c = controller;
+    if (wcsncmp(c, L"slot", 4) == 0 && c[4] >= L'1' && c[4] <= L'4' && c[5] == L'\0') {
+        idx = c[4] - L'1';
     }
-    if (controller) Wh_FreeStringSetting(controller);
     g_settings.controllerIndex = idx;
-    PCWSTR overlay = Wh_GetStringSetting(L"fps_overlay");
-    g_settings.fpsOverlayAmd = overlay && wcscmp(overlay, L"amd") == 0;
-    if (overlay) Wh_FreeStringSetting(overlay);
+    WindhawkUtils::StringSetting overlay(Wh_GetStringSetting(L"fps_overlay"));
+    g_settings.fpsOverlayAmd = wcscmp(overlay, L"amd") == 0;
     g_settings.pollIntervalMs = (DWORD)ClampInt(Wh_GetIntSetting(L"poll_interval_ms"), 10, 500);
     g_settings.volumeRepeatMs = (DWORD)ClampInt(Wh_GetIntSetting(L"volume_repeat_ms"), 30, 2000);
     g_settings.appVolumeRepeatMs = (DWORD)ClampInt(Wh_GetIntSetting(L"app_volume_repeat_ms"), 30, 2000);
@@ -222,7 +219,7 @@ static void LoadSettings() {
     g_settings.enableGuideOverlay = Wh_GetIntSetting(L"enable_guide_overlay") != 0;
     g_settings.showToast = Wh_GetIntSetting(L"show_toast") != 0;
 
-    GpLog(L"Settings loaded: controller=%d (-1 = automatic) poll=%u appStep=%d guideOverlay=%d fpsOverlay=%s toast=%d",
+    Wh_Log(L"Settings loaded: controller=%d (-1 = automatic) poll=%u appStep=%d guideOverlay=%d fpsOverlay=%s toast=%d",
            g_settings.controllerIndex, g_settings.pollIntervalMs, g_settings.appVolumeStepPercent,
            (int)g_settings.enableGuideOverlay, g_settings.fpsOverlayAmd ? L"AMD" : L"NVIDIA",
            (int)g_settings.showToast);
@@ -278,7 +275,7 @@ static bool InitToastWindow() {
     wc.hInstance = module;
     wc.lpszClassName = kToastWindowClass;
     if (!RegisterClassExW(&wc)) {
-        GpLog(L"Toast: RegisterClassExW failed (error %lu), no toast", GetLastError());
+        Wh_Log(L"Toast: RegisterClassExW failed (error %lu), no toast", GetLastError());
         return false;
     }
     g_toastClassModule = module;
@@ -374,7 +371,7 @@ static void SendVirtualKey(WORD vk) {
     inputs[1].ki.dwFlags = flags | KEYEVENTF_KEYUP;
 
     UINT sent = SendInput(2, inputs, sizeof(INPUT));
-    GpLog(L"Key 0x%02X sent: %u of 2 events (error %lu)", vk, sent, sent == 2 ? 0UL : GetLastError());
+    Wh_Log(L"Key 0x%02X sent: %u of 2 events (error %lu)", vk, sent, sent == 2 ? 0UL : GetLastError());
 }
 
 // Alt + R toggles the statistics overlay of the NVIDIA app. Guide pressed
@@ -575,7 +572,7 @@ static void AppVolumeAdjust(int deltaPercent) {
     int count = CollectFocusedAppSessions(sessions, kMaxAppSessions, fgPid, fgName);
     if (count == 0) {
         ToastShow(L"No audio session for the foreground application");
-        GpLog(L"App volume: no session for pid=%u name=%s", fgPid, fgName);
+        Wh_Log(L"App volume: no session for pid=%u name=%s", fgPid, fgName);
         return;
     }
 
@@ -595,7 +592,7 @@ static void AppVolumeAdjust(int deltaPercent) {
 
     if (pct >= 0 && fgName[0]) {
         ToastFmt(L"%s: %d%%", fgName, pct);
-        GpLog(L"App volume: %s -> %d%%", fgName, pct);
+        Wh_Log(L"App volume: %s -> %d%%", fgName, pct);
     }
 }
 
@@ -608,7 +605,7 @@ static void AppToggleMute() {
     int count = CollectFocusedAppSessions(sessions, kMaxAppSessions, fgPid, fgName);
     if (count == 0) {
         ToastShow(L"No audio session for the foreground application");
-        GpLog(L"App mute: no session for pid=%u name=%s", fgPid, fgName);
+        Wh_Log(L"App mute: no session for pid=%u name=%s", fgPid, fgName);
         return;
     }
 
@@ -626,7 +623,7 @@ static void AppToggleMute() {
             if (fgName[0]) {
                 ToastFmt(L"%s: %s", fgName, newMute ? L"MUTED" : L"SOUND ON");
             }
-            GpLog(L"App mute: %s -> %d", fgName, (int)newMute);
+            Wh_Log(L"App mute: %s -> %d", fgName, (int)newMute);
         } else {
             ToastShow(L"App mute: the change failed");
         }
@@ -706,10 +703,10 @@ static void PollGuideTriple(WORD b, ULONGLONG now) {
                 g_guideTapCount = 0;
                 if (g_settings.fpsOverlayAmd) {
                     SendCtrlShiftO();
-                    GpLog(L"Guide x3: Ctrl + Shift + O (AMD metrics overlay)");
+                    Wh_Log(L"Guide x3: Ctrl + Shift + O (AMD metrics overlay)");
                 } else {
                     SendAltR();
-                    GpLog(L"Guide x3: Alt + R (NVIDIA statistics overlay)");
+                    Wh_Log(L"Guide x3: Alt + R (NVIDIA statistics overlay)");
                 }
             }
         }
@@ -720,9 +717,8 @@ static void PollGuideTriple(WORD b, ULONGLONG now) {
 
 // The slot of the setting, or (automatic) the slot that answered last and,
 // when it does not answer, the first connected one. Without a controller the
-// slots are read once a second, not at every poll.
+// poll timer itself runs once a second.
 static bool ReadPad(XInputState* st, ULONGLONG now) {
-    if (!g_padWasConnected && now - g_lastScanTick < 1000) return false;
     if (g_settings.controllerIndex >= 0) {
         g_activeIndex = g_settings.controllerIndex;
         bool ok = g_xinputRead((DWORD)g_activeIndex, st) == ERROR_SUCCESS;
@@ -747,7 +743,7 @@ static void PollGamepad() {
     if (!ReadPad(&state, GetTickCount64())) {
         if (g_padWasConnected) {
             g_padWasConnected = false;
-            GpLog(L"Controller %d disconnected", g_activeIndex + 1);
+            Wh_Log(L"Controller %d disconnected", g_activeIndex + 1);
         }
         g_muteWasActive = false;
         g_liveViewWasActive = false;
@@ -759,7 +755,7 @@ static void PollGamepad() {
 
     if (!g_padWasConnected) {
         g_padWasConnected = true;
-        GpLog(L"Controller %d connected (dll=%s GetStateEx=%d)",
+        Wh_Log(L"Controller %d connected (dll=%s GetStateEx=%d)",
                g_activeIndex + 1, g_xinputDllName, (int)g_usingGetStateEx);
     }
 
@@ -770,12 +766,12 @@ static void PollGamepad() {
     static unsigned long s_polls = 0;
     ++s_polls;
     if (b != s_lastButtons) {
-        GpLog(L"Buttons 0x%04X (was 0x%04X)", b, s_lastButtons);
+        Wh_Log(L"Buttons 0x%04X (was 0x%04X)", b, s_lastButtons);
         s_lastButtons = b;
     }
     if (now - s_lastBeat >= 60000) {
         s_lastBeat = now;
-        GpLog(L"Alive: %lu polls, packet %lu", s_polls, (unsigned long)state.packetNumber);
+        Wh_Log(L"Alive: %lu polls, packet %lu", s_polls, (unsigned long)state.packetNumber);
     }
 
     // R3 + D-pad Up/Down: system volume
@@ -814,7 +810,7 @@ static void PollGamepad() {
         bool liveActive = (b & kPadGuide) && (b & kPadX);
         if (liveActive && !g_liveViewWasActive) {
             SendCtrlAltP();
-            GpLog(L"Guide + X: Ctrl + Alt + P (WinScreen live view)");
+            Wh_Log(L"Guide + X: Ctrl + Alt + P (WinScreen live view)");
         }
         g_liveViewWasActive = liveActive;
     }
@@ -829,7 +825,7 @@ static VOID CALLBACK PollTimerProc(HWND, UINT, UINT_PTR idEvent, DWORD) {
     ULONGLONG start = GetTickCount64();
     PollGamepad();
     ULONGLONG took = GetTickCount64() - start;
-    if (took >= 200) GpLog(L"Slow poll: %llu ms", took);
+    if (took >= 200) Wh_Log(L"Slow poll: %llu ms", took);
 
     UINT period = g_padWasConnected ? (UINT)g_settings.pollIntervalMs : 1000;
     if (period != g_timerPeriodMs) {
@@ -848,17 +844,17 @@ static constexpr UINT kMsgReloadSettings = WM_APP + 1;
 static DWORD WINAPI WorkerThreadProc(LPVOID) {
     MSG msg;
     PeekMessageW(&msg, NULL, 0, 0, PM_NOREMOVE);  // the message queue exists from here on
-    GpLog(L"Worker thread starting");
+    Wh_Log(L"Worker thread starting");
 
     HRESULT hrCo = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
     if (!InitXInput()) {
-        GpLog(L"Worker thread: no XInput DLL available (xinput1_4/1_3/9_1_0)");
+        Wh_Log(L"Worker thread: no XInput DLL available (xinput1_4/1_3/9_1_0)");
         if (SUCCEEDED(hrCo)) CoUninitialize();
         SetEvent(g_initEvent);
         return 1;
     }
-    GpLog(L"Worker thread: XInput loaded from %s (GetStateEx=%d)",
+    Wh_Log(L"Worker thread: XInput loaded from %s (GetStateEx=%d)",
            g_xinputDllName, (int)g_usingGetStateEx);
 
     if (g_settings.showToast) {
@@ -880,7 +876,7 @@ static DWORD WINAPI WorkerThreadProc(LPVOID) {
         DispatchMessageW(&msg);
     }
 
-    GpLog(L"Worker thread received WM_QUIT, cleaning up");
+    Wh_Log(L"Worker thread received WM_QUIT, cleaning up");
 
     if (timerId) KillTimer(NULL, timerId);
     UninitToastWindow();
@@ -897,7 +893,7 @@ static DWORD WINAPI WorkerThreadProc(LPVOID) {
 // Tool mod callbacks (the mod runs in its own windhawk.exe process)
 // ---------------------------------------------------------------------------
 BOOL WhTool_ModInit() {
-    GpLog(L"Universal Gamepad Shortcuts (XInput): init");
+    Wh_Log(L"Universal Gamepad Shortcuts (XInput): init");
     LoadSettings();
 
     g_initEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
@@ -905,7 +901,7 @@ BOOL WhTool_ModInit() {
 
     g_hWorkerThread = CreateThread(NULL, 0, WorkerThreadProc, NULL, 0, &g_workerThreadId);
     if (!g_hWorkerThread) {
-        GpLog(L"Failed to create worker thread");
+        Wh_Log(L"Failed to create worker thread");
         CloseHandle(g_initEvent);
         g_initEvent = NULL;
         return FALSE;
@@ -917,7 +913,7 @@ BOOL WhTool_ModInit() {
     g_initEvent = NULL;
 
     if (!g_initOk.load()) {
-        GpLog(L"Worker thread failed to complete initialization");
+        Wh_Log(L"Worker thread failed to complete initialization");
         WaitForSingleObject(g_hWorkerThread, INFINITE);
         CloseHandle(g_hWorkerThread);
         g_hWorkerThread = NULL;
@@ -925,7 +921,7 @@ BOOL WhTool_ModInit() {
         return FALSE;
     }
 
-    GpLog(L"Universal Gamepad Shortcuts (XInput) initialized successfully");
+    Wh_Log(L"Universal Gamepad Shortcuts (XInput) initialized successfully");
     return TRUE;
 }
 
@@ -934,7 +930,7 @@ void WhTool_ModSettingsChanged() {
 }
 
 void WhTool_ModUninit() {
-    GpLog(L"Universal Gamepad Shortcuts (XInput): uninit");
+    Wh_Log(L"Universal Gamepad Shortcuts (XInput): uninit");
     if (g_hWorkerThread) {
         PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
         WaitForSingleObject(g_hWorkerThread, INFINITE);
