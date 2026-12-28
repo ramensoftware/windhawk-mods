@@ -7,7 +7,7 @@
 // @github          https://github.com/masonherrick
 // @include         notepad.exe
 // @architecture    x86-64
-// @compilerOptions -ldwmapi -ld2d1 -lgdi32 -lcomctl32 -luxtheme -luuid -ladvapi32
+// @compilerOptions -ldwmapi -ld2d1 -lgdi32 -lcomctl32 -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -15,6 +15,9 @@
 # Notepad Acrylic
 
 Gives the built-in Windows 11 tabbed Notepad a modern translucent look:
+
+![Notepad with Acrylic and 25% editor
+tint](https://raw.githubusercontent.com/masonherrick/windhawk-mods/assets/notepad-acrylic/final_acrylic_25.png)
 
 - **Full-window backdrop**: Applies native Windows 11 Acrylic (or Mica, Mica
   Alt, or Blur) behind the entire Notepad window — title bar, tab strip, menu
@@ -27,6 +30,11 @@ Gives the built-in Windows 11 tabbed Notepad a modern translucent look:
   on the alpha surface.
 - **Light and dark mode**: Automatically follows the Notepad/Windows theme, or
   can be forced to Dark or Light.
+
+A more transparent editor (0% tint):
+
+![Notepad with Acrylic and 0% editor
+tint](https://raw.githubusercontent.com/masonherrick/windhawk-mods/assets/notepad-acrylic/final_acrylic_0.png)
 
 ## Requirements
 
@@ -42,7 +50,8 @@ Gives the built-in Windows 11 tabbed Notepad a modern translucent look:
   editor. `0` is the purest see-through look, matching the title bar. `100`
   is a solid editor background. This tint applies to the editor area.
 - **Theme**: Color theme for the backdrop and editor tint. Follow Windows /
-  Notepad, or force Dark or Light.
+  Notepad, or force Dark or Light. The editor background is detected in both
+  palettes, so forcing a theme does not leave the editor opaque.
 
 ## Known limitations
 
@@ -51,8 +60,19 @@ Gives the built-in Windows 11 tabbed Notepad a modern translucent look:
   window becomes opaque when another window has focus.
 - Tint opacity applies to the editor area. The title bar, tab strip, menu
   bar, and status bar use the system backdrop without that extra editor tint.
-- Classic Windows 10-style Notepad is not supported. The mod targets the
-  Windows 11 tabbed Notepad.
+- Classic Windows 10-style Notepad is not supported. The mod loads only in
+  the packaged Windows 11 Notepad.
+- If the mod is enabled while Notepad is already open, open a new tab or
+  restart Notepad so the editor can recreate its render target with
+  transparency.
+
+## Translucent Windows
+
+[Translucent Windows](https://windhawk.net/mods/translucent-windows) can apply
+a similar backdrop to many apps, but it leaves the Windows 11 Notepad editor
+opaque and excludes Notepad by default. This mod is the Notepad-specific
+option that also makes the editor translucent. Don't target Notepad with both
+mods at the same time.
 */
 // ==/WindhawkModReadme==
 
@@ -79,10 +99,13 @@ Gives the built-in Windows 11 tabbed Notepad a modern translucent look:
 */
 // ==/WindhawkModSettings==
 
+#include <cstddef>
+
 #include <windhawk_utils.h>
 
 #include <windows.h>
 
+#include <appmodel.h>
 #include <commctrl.h>
 #include <d2d1.h>
 #include <dwmapi.h>
@@ -91,6 +114,9 @@ Gives the built-in Windows 11 tabbed Notepad a modern translucent look:
 #include <cmath>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -115,17 +141,14 @@ enum class ThemeMode {
     Light,
 };
 
-struct Settings {
-    BackdropType backdrop = BackdropType::Acrylic;
-    int tintOpacity = 25;
-    ThemeMode theme = ThemeMode::Auto;
-};
-
-Settings g_settings;
+std::atomic<BackdropType> g_backdrop{BackdropType::Acrylic};
+std::atomic<int> g_tintOpacity{25};
+std::atomic<ThemeMode> g_theme{ThemeMode::Auto};
 std::atomic<bool> g_unloading{false};
-thread_local bool g_inOurDwmCall = false;
+
 thread_local bool g_inEditorPaint = false;
 thread_local HWND g_paintingEditorHwnd = nullptr;
+thread_local D2D1_COLOR_F g_paintTint = {};
 
 enum ACCENT_STATE {
     ACCENT_DISABLED = 0,
@@ -205,21 +228,30 @@ using Clear_t = void(STDMETHODCALLTYPE*)(ID2D1RenderTarget*,
 Clear_t Clear_Hwnd_Original = nullptr;
 Clear_t Clear_DC_Original = nullptr;
 
+struct MainWindowState {
+    DWORD backdropType = kDwmSbtAuto;
+    BOOL immersiveDarkMode = FALSE;
+    MARGINS margins = {};
+    bool capturedBackdrop = false;
+    bool capturedDarkMode = false;
+    bool capturedMargins = false;
+    bool subclassed = false;
+};
+
 std::mutex g_mutex;
-std::unordered_map<HWND, bool> g_mainWindows;
-std::unordered_map<HWND, bool> g_subclassedChildren;
-std::atomic<bool> g_d2dHooked{false};
+std::unordered_map<HWND, MainWindowState> g_mainWindows;
+std::unordered_set<HWND> g_subclassedChildren;
 
 void LoadSettings() {
     auto backdropStr = WindhawkUtils::StringSetting::make(L"backdrop");
     if (wcscmp(backdropStr.get(), L"mica") == 0) {
-        g_settings.backdrop = BackdropType::Mica;
+        g_backdrop = BackdropType::Mica;
     } else if (wcscmp(backdropStr.get(), L"micaAlt") == 0) {
-        g_settings.backdrop = BackdropType::MicaAlt;
+        g_backdrop = BackdropType::MicaAlt;
     } else if (wcscmp(backdropStr.get(), L"blur") == 0) {
-        g_settings.backdrop = BackdropType::Blur;
+        g_backdrop = BackdropType::Blur;
     } else {
-        g_settings.backdrop = BackdropType::Acrylic;
+        g_backdrop = BackdropType::Acrylic;
     }
 
     int opacity = Wh_GetIntSetting(L"tintOpacity");
@@ -229,44 +261,29 @@ void LoadSettings() {
     if (opacity > 100) {
         opacity = 100;
     }
-    g_settings.tintOpacity = opacity;
+    g_tintOpacity = opacity;
 
     auto themeStr = WindhawkUtils::StringSetting::make(L"theme");
     if (wcscmp(themeStr.get(), L"dark") == 0) {
-        g_settings.theme = ThemeMode::Dark;
+        g_theme = ThemeMode::Dark;
     } else if (wcscmp(themeStr.get(), L"light") == 0) {
-        g_settings.theme = ThemeMode::Light;
+        g_theme = ThemeMode::Light;
     } else {
-        g_settings.theme = ThemeMode::Auto;
+        g_theme = ThemeMode::Auto;
     }
 }
 
 bool IsSystemDarkMode() {
     DWORD val = 0;
     DWORD sz = sizeof(val);
-    if (RegGetValueW(
-            HKEY_CURRENT_USER,
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-            L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &val,
-            &sz) == ERROR_SUCCESS) {
+    if (RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Pe"
+                     L"rsonalize",
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &val,
+                     &sz) == ERROR_SUCCESS) {
         return val == 0;
     }
     return true;
-}
-
-bool IsDarkForWindow(HWND hwnd) {
-    if (g_settings.theme == ThemeMode::Dark) {
-        return true;
-    }
-    if (g_settings.theme == ThemeMode::Light) {
-        return false;
-    }
-    BOOL darkAttr = FALSE;
-    if (hwnd && SUCCEEDED(DwmGetWindowAttribute(hwnd, kDwmUseImmersiveDarkMode,
-                                                &darkAttr, sizeof(darkAttr)))) {
-        return darkAttr != FALSE;
-    }
-    return IsSystemDarkMode();
 }
 
 bool IsWindowClass(HWND hwnd, const wchar_t* name) {
@@ -277,6 +294,99 @@ bool IsWindowClass(HWND hwnd, const wchar_t* name) {
     return _wcsicmp(cls, name) == 0;
 }
 
+MainWindowState& EnsureMainWindowStateLocked(HWND hwnd) {
+    return g_mainWindows[hwnd];
+}
+
+void CaptureOriginalState(HWND hwnd) {
+    DWORD backdropType = kDwmSbtAuto;
+    BOOL darkMode = FALSE;
+    bool haveBackdrop = SUCCEEDED(DwmGetWindowAttribute(
+        hwnd, kDwmSystemBackdropType, &backdropType, sizeof(backdropType)));
+    bool haveDarkMode = SUCCEEDED(DwmGetWindowAttribute(
+        hwnd, kDwmUseImmersiveDarkMode, &darkMode, sizeof(darkMode)));
+
+    std::lock_guard<std::mutex> lock(g_mutex);
+    MainWindowState& state = EnsureMainWindowStateLocked(hwnd);
+    if (!state.capturedBackdrop) {
+        state.backdropType = haveBackdrop ? backdropType : kDwmSbtAuto;
+        state.capturedBackdrop = true;
+    }
+    if (!state.capturedDarkMode) {
+        state.immersiveDarkMode =
+            haveDarkMode ? darkMode : (IsSystemDarkMode() ? TRUE : FALSE);
+        state.capturedDarkMode = true;
+    }
+    if (!state.capturedMargins) {
+        state.margins = {};
+        state.capturedMargins = true;
+    }
+}
+
+void StoreNotepadBackdrop(HWND hwnd, DWORD backdropType) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    MainWindowState& state = EnsureMainWindowStateLocked(hwnd);
+    state.backdropType = backdropType;
+    state.capturedBackdrop = true;
+}
+
+void StoreNotepadDarkMode(HWND hwnd, BOOL darkMode) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    MainWindowState& state = EnsureMainWindowStateLocked(hwnd);
+    state.immersiveDarkMode = darkMode;
+    state.capturedDarkMode = true;
+}
+
+void StoreNotepadMargins(HWND hwnd, const MARGINS& margins) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    MainWindowState& state = EnsureMainWindowStateLocked(hwnd);
+    state.margins = margins;
+    state.capturedMargins = true;
+}
+
+bool GetStoredNotepadDarkMode(HWND hwnd, BOOL* darkMode) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    auto it = g_mainWindows.find(hwnd);
+    if (it == g_mainWindows.end() || !it->second.capturedDarkMode) {
+        return false;
+    }
+    *darkMode = it->second.immersiveDarkMode;
+    return true;
+}
+
+bool IsDarkForWindow(HWND hwnd) {
+    ThemeMode theme = g_theme.load();
+    if (theme == ThemeMode::Dark) {
+        return true;
+    }
+    if (theme == ThemeMode::Light) {
+        return false;
+    }
+
+    BOOL storedDark = FALSE;
+    if (hwnd && GetStoredNotepadDarkMode(hwnd, &storedDark)) {
+        return storedDark != FALSE;
+    }
+
+    BOOL darkAttr = FALSE;
+    if (hwnd && SUCCEEDED(DwmGetWindowAttribute(hwnd, kDwmUseImmersiveDarkMode,
+                                                &darkAttr, sizeof(darkAttr)))) {
+        return darkAttr != FALSE;
+    }
+    return IsSystemDarkMode();
+}
+
+D2D1_COLOR_F MakeEditorTintColor(bool dark) {
+    float a = g_tintOpacity.load() / 100.0f;
+    if (a <= 0.001f) {
+        return D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+    if (dark) {
+        return D2D1::ColorF(0.10f, 0.10f, 0.10f, a);
+    }
+    return D2D1::ColorF(0.97f, 0.97f, 0.97f, a);
+}
+
 void ApplyBackdrop(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) {
         return;
@@ -284,8 +394,6 @@ void ApplyBackdrop(HWND hwnd) {
 
     bool dark = IsDarkForWindow(hwnd);
     BOOL darkVal = dark ? TRUE : FALSE;
-
-    g_inOurDwmCall = true;
 
     if (DwmSetWindowAttribute_Original) {
         DwmSetWindowAttribute_Original(hwnd, kDwmUseImmersiveDarkMode, &darkVal,
@@ -297,7 +405,8 @@ void ApplyBackdrop(HWND hwnd) {
         DwmExtendFrameIntoClientArea_Original(hwnd, &margins);
     }
 
-    if (g_settings.backdrop == BackdropType::Blur) {
+    BackdropType backdrop = g_backdrop.load();
+    if (backdrop == BackdropType::Blur) {
         DWORD sbt = kDwmSbtAuto;
         if (DwmSetWindowAttribute_Original) {
             DwmSetWindowAttribute_Original(hwnd, kDwmSystemBackdropType, &sbt,
@@ -321,12 +430,10 @@ void ApplyBackdrop(HWND hwnd) {
         }
 
         DWORD sbt = kDwmSbtTransientWindow;
-        if (g_settings.backdrop == BackdropType::Mica) {
+        if (backdrop == BackdropType::Mica) {
             sbt = kDwmSbtMainWindow;
-        } else if (g_settings.backdrop == BackdropType::MicaAlt) {
+        } else if (backdrop == BackdropType::MicaAlt) {
             sbt = kDwmSbtTabbedWindow;
-        } else {
-            sbt = kDwmSbtTransientWindow;
         }
 
         if (DwmSetWindowAttribute_Original) {
@@ -335,38 +442,32 @@ void ApplyBackdrop(HWND hwnd) {
         }
     }
 
-    g_inOurDwmCall = false;
-
     RedrawWindow(hwnd, nullptr, nullptr,
                  RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
 
-D2D1_COLOR_F GetEditorTintColor(HWND editorHwnd) {
-    HWND root = GetAncestor(editorHwnd, GA_ROOT);
-    bool dark = IsDarkForWindow(root);
-
-    float a = g_settings.tintOpacity / 100.0f;
-    if (a <= 0.001f) {
-        return D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f);
-    }
-    if (dark) {
-        return D2D1::ColorF(0.10f, 0.10f, 0.10f, a);
-    } else {
-        return D2D1::ColorF(0.97f, 0.97f, 0.97f, a);
-    }
-}
-
-bool IsLikelyEditorBackgroundColor(const D2D1_COLOR_F& c, bool dark) {
+bool IsLikelyEditorBackgroundColor(const D2D1_COLOR_F& c) {
     if (c.a < 0.99f) {
         return false;
     }
-    if (dark) {
-        bool nearGray = (fabsf(c.r - c.g) < 0.05f && fabsf(c.g - c.b) < 0.05f);
-        return nearGray && c.r >= 0.08f && c.r <= 0.25f;
-    } else {
-        bool nearWhite = (fabsf(c.r - c.g) < 0.05f && fabsf(c.g - c.b) < 0.05f);
-        return nearWhite && c.r >= 0.90f;
+    bool nearGray = (fabsf(c.r - c.g) < 0.05f && fabsf(c.g - c.b) < 0.05f);
+    if (!nearGray) {
+        return false;
     }
+    bool darkBackground = c.r >= 0.08f && c.r <= 0.25f;
+    bool lightBackground = c.r >= 0.90f;
+    return darkBackground || lightBackground;
+}
+
+bool FillCoversMostOfTarget(ID2D1RenderTarget* target,
+                            const D2D1_RECT_F& rect) {
+    D2D1_SIZE_F size = target->GetSize();
+    if (size.width <= 0.0f || size.height <= 0.0f) {
+        return false;
+    }
+    float fillWidth = rect.right - rect.left;
+    float fillHeight = rect.bottom - rect.top;
+    return fillWidth >= size.width * 0.8f && fillHeight >= size.height * 0.8f;
 }
 
 void ReplaceFill(ID2D1RenderTarget* target,
@@ -387,17 +488,15 @@ void HandleFillRectangle(ID2D1RenderTarget* self,
                          ID2D1Brush* brush,
                          FillRectangle_t origFill,
                          Clear_t origClear) {
-    if (!g_unloading && g_inEditorPaint && rect && brush) {
+    if (!g_unloading && g_inEditorPaint && rect && brush &&
+        FillCoversMostOfTarget(self, *rect)) {
         ID2D1SolidColorBrush* solid = nullptr;
         if (SUCCEEDED(brush->QueryInterface(__uuidof(ID2D1SolidColorBrush),
                                             (void**)&solid))) {
             D2D1_COLOR_F col = solid->GetColor();
             solid->Release();
-            HWND root = GetAncestor(g_paintingEditorHwnd, GA_ROOT);
-            bool dark = IsDarkForWindow(root);
-            if (IsLikelyEditorBackgroundColor(col, dark)) {
-                D2D1_COLOR_F tint = GetEditorTintColor(g_paintingEditorHwnd);
-                ReplaceFill(self, *rect, tint, origClear);
+            if (IsLikelyEditorBackgroundColor(col)) {
+                ReplaceFill(self, *rect, g_paintTint, origClear);
                 return;
             }
         }
@@ -421,28 +520,20 @@ void STDMETHODCALLTYPE FillRectangle_DC_Hook(ID2D1RenderTarget* self,
 
 void STDMETHODCALLTYPE Clear_Hwnd_Hook(ID2D1RenderTarget* self,
                                        const D2D1_COLOR_F* color) {
-    if (!g_unloading && g_inEditorPaint && color) {
-        HWND root = GetAncestor(g_paintingEditorHwnd, GA_ROOT);
-        bool dark = IsDarkForWindow(root);
-        if (IsLikelyEditorBackgroundColor(*color, dark)) {
-            D2D1_COLOR_F tint = GetEditorTintColor(g_paintingEditorHwnd);
-            Clear_Hwnd_Original(self, &tint);
-            return;
-        }
+    if (!g_unloading && g_inEditorPaint && color &&
+        IsLikelyEditorBackgroundColor(*color)) {
+        Clear_Hwnd_Original(self, &g_paintTint);
+        return;
     }
     Clear_Hwnd_Original(self, color);
 }
 
 void STDMETHODCALLTYPE Clear_DC_Hook(ID2D1RenderTarget* self,
                                      const D2D1_COLOR_F* color) {
-    if (!g_unloading && g_inEditorPaint && color) {
-        HWND root = GetAncestor(g_paintingEditorHwnd, GA_ROOT);
-        bool dark = IsDarkForWindow(root);
-        if (IsLikelyEditorBackgroundColor(*color, dark)) {
-            D2D1_COLOR_F tint = GetEditorTintColor(g_paintingEditorHwnd);
-            Clear_DC_Original(self, &tint);
-            return;
-        }
+    if (!g_unloading && g_inEditorPaint && color &&
+        IsLikelyEditorBackgroundColor(*color)) {
+        Clear_DC_Original(self, &g_paintTint);
+        return;
     }
     Clear_DC_Original(self, color);
 }
@@ -494,7 +585,7 @@ HRESULT STDMETHODCALLTYPE
 CreateDCRenderTarget_Hook(ID2D1Factory* self,
                           const D2D1_RENDER_TARGET_PROPERTIES* properties,
                           ID2D1DCRenderTarget** result) {
-    if (!g_unloading && properties) {
+    if (!g_unloading && g_inEditorPaint && properties) {
         D2D1_RENDER_TARGET_PROPERTIES alphaProps = *properties;
         alphaProps.pixelFormat = {DXGI_FORMAT_B8G8R8A8_UNORM,
                                   D2D1_ALPHA_MODE_PREMULTIPLIED};
@@ -528,10 +619,6 @@ CreateCompatible_Hook(ID2D1RenderTarget* self,
 }
 
 void HookD2D() {
-    if (g_d2dHooked.exchange(true)) {
-        return;
-    }
-
     ID2D1Factory* factory = nullptr;
     if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED,
                                  __uuidof(ID2D1Factory), nullptr,
@@ -584,44 +671,59 @@ void HookD2D() {
     }
 
     void** factoryVtbl = *(void***)factory;
-    Wh_SetFunctionHook(factoryVtbl[kVtblFactoryCreateHwndRenderTarget],
-                       (void*)CreateHwndRenderTarget_Hook,
-                       (void**)&CreateHwndRenderTarget_Original);
-    Wh_SetFunctionHook(factoryVtbl[kVtblFactoryCreateDCRenderTarget],
-                       (void*)CreateDCRenderTarget_Hook,
-                       (void**)&CreateDCRenderTarget_Original);
+    WindhawkUtils::SetFunctionHook(
+        reinterpret_cast<CreateHwndRenderTarget_t>(
+            factoryVtbl[kVtblFactoryCreateHwndRenderTarget]),
+        CreateHwndRenderTarget_Hook, &CreateHwndRenderTarget_Original);
+    WindhawkUtils::SetFunctionHook(
+        reinterpret_cast<CreateDCRenderTarget_t>(
+            factoryVtbl[kVtblFactoryCreateDCRenderTarget]),
+        CreateDCRenderTarget_Hook, &CreateDCRenderTarget_Original);
 
     if (dcFillPtr) {
-        Wh_SetFunctionHook(dcFillPtr, (void*)FillRectangle_DC_Hook,
-                           (void**)&FillRectangle_DC_Original);
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<FillRectangle_t>(dcFillPtr), FillRectangle_DC_Hook,
+            &FillRectangle_DC_Original);
     }
     if (dcClearPtr) {
-        Wh_SetFunctionHook(dcClearPtr, (void*)Clear_DC_Hook,
-                           (void**)&Clear_DC_Original);
+        WindhawkUtils::SetFunctionHook(reinterpret_cast<Clear_t>(dcClearPtr),
+                                       Clear_DC_Hook, &Clear_DC_Original);
     }
     if (dcAaPtr) {
-        Wh_SetFunctionHook(dcAaPtr, (void*)SetTextAntialiasMode_DC_Hook,
-                           (void**)&SetTextAntialiasMode_DC_Original);
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<SetTextAntialiasMode_t>(dcAaPtr),
+            SetTextAntialiasMode_DC_Hook, &SetTextAntialiasMode_DC_Original);
     }
     if (dcCompatPtr) {
-        Wh_SetFunctionHook(dcCompatPtr, (void*)CreateCompatible_Hook,
-                           (void**)&CreateCompatible_Original);
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<CreateCompatible_t>(dcCompatPtr),
+            CreateCompatible_Hook, &CreateCompatible_Original);
     }
 
     if (hwndFillPtr && hwndFillPtr != dcFillPtr) {
-        Wh_SetFunctionHook(hwndFillPtr, (void*)FillRectangle_Hwnd_Hook,
-                           (void**)&FillRectangle_Hwnd_Original);
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<FillRectangle_t>(hwndFillPtr),
+            FillRectangle_Hwnd_Hook, &FillRectangle_Hwnd_Original);
     }
     if (hwndClearPtr && hwndClearPtr != dcClearPtr) {
-        Wh_SetFunctionHook(hwndClearPtr, (void*)Clear_Hwnd_Hook,
-                           (void**)&Clear_Hwnd_Original);
+        WindhawkUtils::SetFunctionHook(reinterpret_cast<Clear_t>(hwndClearPtr),
+                                       Clear_Hwnd_Hook, &Clear_Hwnd_Original);
     }
     if (hwndAaPtr && hwndAaPtr != dcAaPtr) {
-        Wh_SetFunctionHook(hwndAaPtr, (void*)SetTextAntialiasMode_Hwnd_Hook,
-                           (void**)&SetTextAntialiasMode_Hwnd_Original);
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<SetTextAntialiasMode_t>(hwndAaPtr),
+            SetTextAntialiasMode_Hwnd_Hook,
+            &SetTextAntialiasMode_Hwnd_Original);
     }
 
     factory->Release();
+}
+
+void BeginEditorPaint(HWND hwnd) {
+    g_inEditorPaint = true;
+    g_paintingEditorHwnd = hwnd;
+    HWND root = GetAncestor(hwnd, GA_ROOT);
+    g_paintTint = MakeEditorTintColor(IsDarkForWindow(root));
 }
 
 LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
@@ -644,11 +746,12 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
     if (msg == WM_PAINT && dwRefData == 1) {
         bool prevIn = g_inEditorPaint;
         HWND prevHwnd = g_paintingEditorHwnd;
-        g_inEditorPaint = true;
-        g_paintingEditorHwnd = hwnd;
+        D2D1_COLOR_F prevTint = g_paintTint;
+        BeginEditorPaint(hwnd);
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
         g_inEditorPaint = prevIn;
         g_paintingEditorHwnd = prevHwnd;
+        g_paintTint = prevTint;
         return r;
     }
 
@@ -667,13 +770,17 @@ void SubclassChildIfRelevant(HWND hwnd) {
         return;
     }
 
-    std::lock_guard<std::mutex> lock(g_mutex);
-    if (g_subclassedChildren.count(hwnd)) {
-        return;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (!g_subclassedChildren.insert(hwnd).second) {
+            return;
+        }
     }
-    if (WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, ChildSubclassProc,
-                                                      isRichEdit ? 1 : 0)) {
-        g_subclassedChildren[hwnd] = true;
+
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, ChildSubclassProc,
+                                                       isRichEdit ? 1 : 0)) {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_subclassedChildren.erase(hwnd);
     }
 }
 
@@ -700,10 +807,18 @@ LRESULT CALLBACK MainSubclassProc(HWND hwnd,
         return r;
     }
 
-    if (msg == WM_DWMCOMPOSITIONCHANGED || msg == WM_THEMECHANGED ||
-        msg == WM_SETTINGCHANGE) {
+    if (msg == WM_DWMCOMPOSITIONCHANGED || msg == WM_THEMECHANGED) {
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
         ApplyBackdrop(hwnd);
+        return r;
+    }
+
+    if (msg == WM_SETTINGCHANGE) {
+        LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
+        if (lParam && wcscmp(reinterpret_cast<LPCWSTR>(lParam),
+                             L"ImmersiveColorSet") == 0) {
+            ApplyBackdrop(hwnd);
+        }
         return r;
     }
 
@@ -721,15 +836,26 @@ BOOL CALLBACK EnumChildProc(HWND hwnd, LPARAM lParam) {
 }
 
 void AttachToMainWindow(HWND hwnd) {
+    bool shouldSubclass = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        if (!g_mainWindows.count(hwnd)) {
-            if (WindhawkUtils::SetWindowSubclassFromAnyThread(
-                    hwnd, MainSubclassProc, 0)) {
-                g_mainWindows[hwnd] = true;
-            }
+        MainWindowState& state = EnsureMainWindowStateLocked(hwnd);
+        if (!state.subclassed) {
+            state.subclassed = true;
+            shouldSubclass = true;
         }
     }
+
+    if (shouldSubclass && !WindhawkUtils::SetWindowSubclassFromAnyThread(
+                              hwnd, MainSubclassProc, 0)) {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto it = g_mainWindows.find(hwnd);
+        if (it != g_mainWindows.end()) {
+            it->second.subclassed = false;
+        }
+    }
+
+    CaptureOriginalState(hwnd);
     EnumChildWindows(hwnd, EnumChildProc, 0);
     ApplyBackdrop(hwnd);
 }
@@ -738,12 +864,20 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd,
                                           DWORD dwAttribute,
                                           LPCVOID pvAttribute,
                                           DWORD cbAttribute) {
-    if (!g_unloading && !g_inOurDwmCall && IsWindowClass(hwnd, L"Notepad")) {
+    if (!g_unloading && IsWindowClass(hwnd, L"Notepad")) {
         if (dwAttribute == kDwmSystemBackdropType) {
+            if (pvAttribute && cbAttribute >= sizeof(DWORD)) {
+                StoreNotepadBackdrop(hwnd,
+                                     *static_cast<const DWORD*>(pvAttribute));
+            }
             ApplyBackdrop(hwnd);
             return S_OK;
         }
         if (dwAttribute == kDwmUseImmersiveDarkMode) {
+            if (pvAttribute && cbAttribute >= sizeof(BOOL)) {
+                StoreNotepadDarkMode(hwnd,
+                                     *static_cast<const BOOL*>(pvAttribute));
+            }
             HRESULT hr = DwmSetWindowAttribute_Original(
                 hwnd, dwAttribute, pvAttribute, cbAttribute);
             ApplyBackdrop(hwnd);
@@ -756,7 +890,10 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd,
 
 HRESULT WINAPI DwmExtendFrameIntoClientArea_Hook(HWND hWnd,
                                                  const MARGINS* pMarInset) {
-    if (!g_unloading && !g_inOurDwmCall && IsWindowClass(hWnd, L"Notepad")) {
+    if (!g_unloading && IsWindowClass(hWnd, L"Notepad")) {
+        if (pMarInset) {
+            StoreNotepadMargins(hWnd, *pMarInset);
+        }
         MARGINS full = {-1, -1, -1, -1};
         return DwmExtendFrameIntoClientArea_Original(hWnd, &full);
     }
@@ -797,9 +934,58 @@ BOOL CALLBACK EnumExistingWindowsProc(HWND hwnd, LPARAM lParam) {
     return TRUE;
 }
 
+void RestoreMainWindow(HWND hwnd, const MainWindowState& state) {
+    if (!IsWindow(hwnd)) {
+        return;
+    }
+
+    WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, MainSubclassProc);
+
+    if (g_SetWindowCompositionAttribute) {
+        ACCENT_POLICY policy = {};
+        policy.AccentState = ACCENT_DISABLED;
+        WINDOWCOMPOSITIONATTRIBDATA data = {kWcaAccentPolicy, &policy,
+                                            sizeof(policy)};
+        g_SetWindowCompositionAttribute(hwnd, &data);
+    }
+
+    BOOL darkMode = state.capturedDarkMode ? state.immersiveDarkMode : FALSE;
+    DWORD backdropType =
+        state.capturedBackdrop ? state.backdropType : kDwmSbtAuto;
+    MARGINS margins = state.capturedMargins ? state.margins : MARGINS{};
+
+    if (DwmSetWindowAttribute_Original) {
+        DwmSetWindowAttribute_Original(hwnd, kDwmUseImmersiveDarkMode,
+                                       &darkMode, sizeof(darkMode));
+        DwmSetWindowAttribute_Original(hwnd, kDwmSystemBackdropType,
+                                       &backdropType, sizeof(backdropType));
+    } else {
+        DwmSetWindowAttribute(hwnd, kDwmUseImmersiveDarkMode, &darkMode,
+                              sizeof(darkMode));
+        DwmSetWindowAttribute(hwnd, kDwmSystemBackdropType, &backdropType,
+                              sizeof(backdropType));
+    }
+
+    if (DwmExtendFrameIntoClientArea_Original) {
+        DwmExtendFrameIntoClientArea_Original(hwnd, &margins);
+    } else {
+        DwmExtendFrameIntoClientArea(hwnd, &margins);
+    }
+
+    RedrawWindow(hwnd, nullptr, nullptr,
+                 RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+}
+
 }  // namespace
 
 BOOL Wh_ModInit() {
+    UINT32 packageNameLength = 0;
+    if (GetCurrentPackageFullName(&packageNameLength, nullptr) ==
+        APPMODEL_ERROR_NO_PACKAGE) {
+        Wh_Log(L"Not the packaged Windows 11 Notepad, skipping");
+        return FALSE;
+    }
+
     LoadSettings();
 
     HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
@@ -809,14 +995,14 @@ BOOL Wh_ModInit() {
                 hUser32, "SetWindowCompositionAttribute");
     }
 
-    Wh_SetFunctionHook((void*)DwmSetWindowAttribute,
-                       (void*)DwmSetWindowAttribute_Hook,
-                       (void**)&DwmSetWindowAttribute_Original);
-    Wh_SetFunctionHook((void*)DwmExtendFrameIntoClientArea,
-                       (void*)DwmExtendFrameIntoClientArea_Hook,
-                       (void**)&DwmExtendFrameIntoClientArea_Original);
-    Wh_SetFunctionHook((void*)CreateWindowExW, (void*)CreateWindowExW_Hook,
-                       (void**)&CreateWindowExW_Original);
+    WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute,
+                                   DwmSetWindowAttribute_Hook,
+                                   &DwmSetWindowAttribute_Original);
+    WindhawkUtils::SetFunctionHook(DwmExtendFrameIntoClientArea,
+                                   DwmExtendFrameIntoClientArea_Hook,
+                                   &DwmExtendFrameIntoClientArea_Original);
+    WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
+                                   &CreateWindowExW_Original);
 
     HookD2D();
 
@@ -829,10 +1015,19 @@ void Wh_ModAfterInit() {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    std::lock_guard<std::mutex> lock(g_mutex);
-    for (auto& kv : g_mainWindows) {
-        if (IsWindow(kv.first)) {
-            ApplyBackdrop(kv.first);
+
+    std::vector<HWND> windows;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        windows.reserve(g_mainWindows.size());
+        for (const auto& kv : g_mainWindows) {
+            windows.push_back(kv.first);
+        }
+    }
+
+    for (HWND hwnd : windows) {
+        if (IsWindow(hwnd)) {
+            ApplyBackdrop(hwnd);
         }
     }
 }
@@ -842,32 +1037,28 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    for (auto& kv : g_subclassedChildren) {
-        if (IsWindow(kv.first)) {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(kv.first,
+    std::vector<HWND> children;
+    std::vector<std::pair<HWND, MainWindowState>> mains;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        children.assign(g_subclassedChildren.begin(),
+                        g_subclassedChildren.end());
+        mains.reserve(g_mainWindows.size());
+        for (const auto& kv : g_mainWindows) {
+            mains.push_back(kv);
+        }
+        g_subclassedChildren.clear();
+        g_mainWindows.clear();
+    }
+
+    for (HWND hwnd : children) {
+        if (IsWindow(hwnd)) {
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd,
                                                              ChildSubclassProc);
         }
     }
-    g_subclassedChildren.clear();
-    for (auto& kv : g_mainWindows) {
-        if (IsWindow(kv.first)) {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(kv.first,
-                                                             MainSubclassProc);
-            if (g_SetWindowCompositionAttribute) {
-                ACCENT_POLICY policy = {};
-                policy.AccentState = ACCENT_DISABLED;
-                WINDOWCOMPOSITIONATTRIBDATA data = {kWcaAccentPolicy, &policy,
-                                                    sizeof(policy)};
-                g_SetWindowCompositionAttribute(kv.first, &data);
-            }
-            DWORD sbt = kDwmSbtTabbedWindow;
-            DwmSetWindowAttribute(kv.first, kDwmSystemBackdropType, &sbt,
-                                  sizeof(sbt));
-            RedrawWindow(
-                kv.first, nullptr, nullptr,
-                RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
-        }
+
+    for (const auto& kv : mains) {
+        RestoreMainWindow(kv.first, kv.second);
     }
-    g_mainWindows.clear();
 }
