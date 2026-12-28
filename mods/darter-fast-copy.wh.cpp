@@ -2,13 +2,13 @@
 // @id              darter-fast-copy
 // @name            Darter Fast Copy
 // @description     Faster Explorer copies and moves to another drive: many files at once and a pipelined engine for big files, ported from the Darter copy tool
-// @version         1.0.4
+// @version         1.0.5
 // @author          Cukkoo
 // @github          https://github.com/Cukkoo12
 // @donateUrl       https://buymeacoffee.com/Cukkoo
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -luuid -lshell32
+// @compilerOptions -lole32 -luuid -lshell32 -ladvapi32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -22,7 +22,8 @@ ported to C++. Nothing else needs to be installed.
 
 Explorer copies one file at a time. This mod works like Darter does:
 
-- **Many files at once.** Up to 16 workers on SSDs (1 or 2 on hard disks), and
+- **Many files at once.** Up to 16 workers on SSDs (1 or 2 on hard disks, 4 when a
+  disk does not tell which it is, like some USB adapters), and
   copying starts while the folders are still being scanned. Folders with
   thousands of small files gain the most.
   On SSDs the workers spread over the folders, as Windows makes the files of one
@@ -45,23 +46,24 @@ Explorer copies one file at a time. This mod works like Darter does:
 
 | From one SSD to another | Windows | With this mod | robocopy | Gain over Windows |
 |---|---|---|---|---|
-| Copy 10,000 small files in 100 folders | 78 s | 1.9 s | 3.7 s | 14x to 45x |
-| Copy 10,000 small files in one folder | 70 s | 4.2 s | 3.9 s | 6x to 20x |
-| Move 2,000 small files in 20 folders | 21 s | 0.6 s | 0.75 s | 15x to 39x |
-| Move 2,000 small files in one folder | 20 s | 1.0 s | 0.8 s | 9x to 22x |
-| Copy 18 GB (6 files of 3 GB) | 63 s | 55 s | 50 s | about 1.15x |
+| Copy 10,000 small files in 100 folders | 16.7 s | 1.0 s | 2.3 s | 16x to 19x |
+| Copy 10,000 small files in one folder | 15.4 s | 1.3 s | 2.5 s | 9x to 12x |
+| Move 2,000 small files in 20 folders | 6.2 s | 0.44 s | 0.56 s | 11x to 15x |
+| Move 2,000 small files in one folder | 6.3 s | 0.52 s | 0.64 s | 9x to 13x |
+| Copy 4 GB (4 files of 1 GB) | 40 s | 16 s | 23 s | varies, see below |
+| Copy 12 GB (6 files of 2 GB) | 204 s | 218 s | 208 s | none |
 
 Two NVMe SSDs on Windows 11, lower is better. Medians of 5 rounds, the tools in
-turns. Measured outside Explorer, with a test program that runs the mod's code,
-Windows' own copy, and robocopy with 16 threads.
+random order. Measured outside Explorer, with a test program that runs the mod's
+code, Windows' own copy, and robocopy with 16 threads.
 
-- Small files (1 to 16 KB): Windows' times differed a lot from one round to the
-  next, 23 to 98 s for the copies and 8 to 27 s for the moves, so the gain is
-  given as the range over the rounds.
-- Big files: until the data was on the disk. The times differed a lot here too:
-  Windows took 56 to 74 s, robocopy 38 to 67 s, and the mod 32 to 60 s, and
-  173 s in one round. The target SSD was 95% full, and slowed down in long
-  writes without any copy tool running too.
+- Small files (1 to 16 KB): all files were read once before each run, so that
+  the antivirus had already seen them for every tool. The gain is given as the
+  range over the rounds.
+- Big files: until the data was on the disk. Here the target SSD sets the pace.
+  It was 96% full, and such a drive slows down a lot in long writes. The times
+  overlap: for 4 GB, Windows took 27 to 53 s, robocopy 13 to 30 s, and the mod
+  7 to 35 s. For 12 GB, they took 162 to 240 s, 200 to 228 s, and 192 to 233 s.
 
 Results depend on the disks and on antivirus settings.
 
@@ -73,15 +75,20 @@ NTFS, exFAT or FAT drives.
 
 If a copy finds files of the same name at the destination, the mod copies the
 new files, and Windows then asks about the others with its usual Replace or Skip
-window. When most of the files are there already, Windows does the whole copy.
+window. When most of the files are there already, Windows does the whole copy, unless
+the mod is set to skip the ones that are the same.
 
 Everything else is left to Windows exactly as before:
 
 - moves within one drive (instant already), moves with a name conflict, moves of
   Documents, Downloads and the like, deletes, renames
 - a copy into the same folder ("- Copy" names)
-- a single file under 256 MB (nothing to gain)
-- zip folders, phones, libraries that are not folders, ReFS and Dev Drive
+- a single file under 256 MB (nothing to gain), unless it is to be verified or to keep
+  its permissions
+- encrypted folders, and files whose extra data (named streams) or size the
+  destination cannot hold, as on FAT drives
+- one operation with several destinations, or with a folder and something inside it
+- zip folders, phones unless turned on, libraries that are not folders, ReFS and Dev Drive
   (block cloning there is already instant), network shares unless turned on
 
 ## Queue
@@ -96,16 +103,55 @@ While it waits, a small window says so, and Cancel there drops it.
 - A waiting copy is looked at again when its turn comes. If its files or its
   destination changed so that the mod would not take it, Windows does it.
 
+## Options, all off by default
+
+- **Verify:** each copy is read back from the disk and compared with its source, byte
+  by byte. One that differs is made again, twice at most. If it still differs, it is
+  removed and reported, and a move keeps the source. Files that Windows copies are not
+  compared.
+- **Skip files that are there already:** those with the same name, size and modified
+  time are left out without asking. Handy for updating a copy of a folder. It does not
+  look at the content, and deletes nothing.
+- **Continue interrupted big files:** what was copied of a file of 256 MB or more stays
+  at the destination after Cancel or an error, as two hidden files, `.name.darter-tmp`
+  and `.name.darter-part`. Copying the same file there again goes on from there, if its
+  size and time are still the same. If you don't copy it again, delete the two files
+  yourself.
+- **Phones:** pasting onto and from a phone connected by USB, see below.
+- **Copy permissions:** copies keep the permissions of the source, and its owner where
+  Windows allows it. On NTFS only.
+
+Skipping, continuing and permissions are for copies, not moves.
+
+## Phones
+
+With the setting on, the mod also does pastes onto a phone and from a phone to a
+folder on the PC. The phone has to be unlocked and connected as "File transfer".
+
+- Copy and Paste only. Cut, and dragging with the mouse, are left to Windows.
+- If one of the pasted names is taken already, Windows does the whole paste.
+- A file from the phone has a temporary name until it is complete, and keeps its
+  modified time. Most phones give the files they receive a new time.
+- Many small files get onto the phone about 6 times as fast as with Windows (204 files,
+  122 MB: 10 s instead of 64 s). From the phone it takes as long as with Windows.
+- With "Verify", each file is read from the phone once more and compared.
+- Characters that Windows does not allow in names become `_`.
+- There is no Undo for these, and the queue does not count them.
+
 ## Safety
 
 - The mod never overwrites a file. Only Windows does, after asking.
 - Big files are written under a temporary name and renamed when complete, so a
-  half copy never has the real name. Cancel removes the temporary file.
-- A move removes nothing before everything has been copied. After Cancel, or
-  when the destination is full, the source is still complete, and what was
-  copied so far stays at the destination too.
+  half copy never has the real name. Cancel removes the temporary file, unless
+  interrupted files are to be continued.
+- When there is not enough space for all of it, the copy stops as soon as the files
+  are counted.
+- A move removes nothing before everything has been copied, by Windows too if some of
+  it was left to it. After Cancel, or when the destination is full, the source files
+  the mod copied are all still there, and what was copied so far stays at the
+  destination too. Cancel while the sources are being removed keeps the rest of them.
 - Then each source file is removed only if it did not change meanwhile and its
-  copy has the full size. Unless the destination is a hard disk, all copies are
+  copy has the full size and the right time. Unless the destination is a hard disk, all copies are
   written out to the disk first. Folders are removed only when empty.
 - A source file that turns out to be in use or protected is given to Windows,
   which moves it with its usual questions.
@@ -129,7 +175,10 @@ While it waits, a small window says so, and Cancel there drops it.
 - Files that Windows replaced get an Undo entry of their own.
 - If Explorer ends while the entry is being recorded, items can be left with a
   `.~dfc-undo` name; the mod renames them back the next time it loads.
-- Folder attributes and times are copied too, after the files.
+- Folder attributes and times are copied too, after the files, and so are named
+  streams of folders. As with Windows, a copy gets a new creation date and a moved
+  file or folder keeps its own.
+- The PC does not go to sleep during a copy, unless it is paused.
 
 ## Source
 
@@ -145,10 +194,12 @@ Darter, the command-line and right-click tool:
   $name:tr-TR: Aynı anda kopyalanan dosya sayısı
   $description: >-
     How many files are copied at the same time. 0 picks it from the disks:
-    16 on SSDs, 2 with a hard disk, 1 when both sides are on one hard disk.
+    16 on SSDs, 2 with a hard disk, 1 when both sides are on one hard disk, 4
+    when a disk does not tell its kind.
   $description:tr-TR: >-
     Aynı anda kaç dosyanın kopyalanacağı. 0 sayıyı disklere göre seçer: SSD'de
-    16, hard disk varsa 2, iki taraf da aynı hard diskteyse 1.
+    16, hard disk varsa 2, iki taraf da aynı hard diskteyse 1, türünü bildirmeyen
+    bir disk varsa 4.
 - largeEngine: darter
   $name: Engine for files of 256 MB and more
   $name:tr-TR: 256 MB ve üzeri dosyaların motoru
@@ -178,6 +229,62 @@ Darter, the command-line and right-click tool:
   $description:tr-TR: >-
     Aynı diski kullanan kopyalama ve taşımalar hep birden çalışmak yerine
     birbirini bekler, sırayla yapılır. Başka disklerdekiler beklemez.
+- skipSame: false
+  $name: Skip files that are there already
+  $name:tr-TR: Zaten var olan dosyaları atla
+  $description: >-
+    When copying into a folder that has files of the same name, those with the
+    same size and modified time are skipped without asking. Windows still asks
+    about the others. Not for moves.
+  $description:tr-TR: >-
+    Aynı adlı dosyaların olduğu bir klasöre kopyalarken, boyutu ve değiştirilme
+    zamanı aynı olanlar sorulmadan atlanır. Diğerlerini Windows yine sorar.
+    Taşımalarda geçerli değildir.
+- verify: false
+  $name: Verify after copying
+  $name:tr-TR: Kopyaladıktan sonra doğrula
+  $description: >-
+    Reads each copy back from the disk and compares it with its source. A copy
+    that differs is made again, and reported when it still does. A move keeps the
+    source then. Takes longer. Files that Windows copies are not compared.
+  $description:tr-TR: >-
+    Her kopyayı diskten geri okuyup kaynağıyla karşılaştırır. Farklı çıkan kopya
+    yeniden yapılır, yine farklıysa bildirilir ve taşımada kaynak silinmez. Daha
+    uzun sürer. Windows'un kopyaladığı dosyalar karşılaştırılmaz.
+- resume: false
+  $name: Continue interrupted big files
+  $name:tr-TR: Yarım kalan büyük dosyalara devam et
+  $description: >-
+    When the copy of a file of 256 MB or more is cancelled or fails, what is there
+    of it stays at the destination, in a hidden file. Copying the same file there
+    again goes on from that point. Not for moves, and only with Darter's engine.
+  $description:tr-TR: >-
+    256 MB ve üzeri bir dosyanın kopyası iptal edilir ya da hata verirse,
+    kopyalanan kısım hedefte gizli bir dosyada kalır. Aynı dosya oraya yeniden
+    kopyalanınca kaldığı yerden devam eder. Taşımalarda geçerli değildir ve
+    yalnızca Darter'ın motoruyla çalışır.
+- permissions: false
+  $name: Copy permissions too
+  $name:tr-TR: İzinleri de kopyala
+  $description: >-
+    Copies keep the permissions of their source, and the owner where Windows
+    allows it, instead of taking on those of the destination folder. Not for
+    moves, nor for files that Windows copies.
+  $description:tr-TR: >-
+    Kopyalar hedef klasörün izinlerini almak yerine kaynağın izinlerini, Windows
+    izin verirse sahibini de korur. Taşımalarda ve Windows'un kopyaladığı
+    dosyalarda geçerli değildir.
+- phones: false
+  $name: Also speed up pasting onto and from phones
+  $name:tr-TR: Telefona ve telefondan yapıştırmayı da hızlandır
+  $description: >-
+    For phones and other devices connected by USB as "File transfer". Works for
+    Copy and Paste, not for Cut or for dragging with the mouse. When a name is
+    taken already, Windows does the whole paste.
+  $description:tr-TR: >-
+    USB ile "Dosya aktarımı" olarak bağlanan telefonlar ve diğer aygıtlar için.
+    Kopyala ve Yapıştır'da çalışır, Kes'te ve fareyle sürüklemede çalışmaz. Aynı
+    adlı bir dosya zaten varsa yapıştırmanın tamamını Windows yapar.
 - networkDrives: false
   $name: Also speed up copies to and from network shares
   $name:tr-TR: Ağ paylaşımlarıyla kopyalamayı da hızlandır
@@ -210,9 +317,15 @@ Darter, the command-line and right-click tool:
 #include <shobjidl.h>
 #include <winioctl.h>
 
+// These have constants that are defined where they are included.
+#include <initguid.h>
+#include <portabledeviceapi.h>
+#include <portabledevice.h>
+
 #include <algorithm>
 #include <atomic>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -235,6 +348,11 @@ struct Settings {
     bool undo = true;         // add copies to Explorer's Undo history
     bool moves = true;        // also handle moves to another drive
     bool queue = false;       // one after another on the same disk
+    bool skipSame = false;    // files that are there already, copies only
+    bool verify = false;      // compare each copy with its source
+    bool resume = false;      // go on with interrupted large files, copies only
+    bool permissions = false; // copy these too, copies only
+    bool phones = false;      // pastes onto and from phones
 };
 
 constexpr uint64_t kLargeLimit = 256ull << 20;  // Darter's --large-limit default
@@ -332,17 +450,50 @@ wchar_t DriveLetter(const std::wstring& p) {
     return 0;
 }
 
-HANDLE OpenVolumeDevice(wchar_t letter) {
-    wchar_t name[] = L"\\\\.\\X:";
-    name[4] = letter;
-    return CreateFileW(name, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                       OPEN_EXISTING, 0, nullptr);
+// Where something that exists really is: behind junctions, subst drives and mapped
+// network drives. The path itself when Windows does not tell.
+std::wstring RealPath(const std::wstring& p) {
+    Handle h(CreateFileW(Verbatim(p).c_str(), 0,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                         OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+    if (!h.Ok()) return p;
+    std::wstring out(MAX_PATH, 0);
+    for (int i = 0; i < 2; i++) {
+        const DWORD n = GetFinalPathNameByHandleW(h.h, out.data(), (DWORD)out.size(),
+                                                  FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+        if (!n) return p;
+        const bool fits = n < out.size();
+        out.resize(n);
+        if (!fits) continue;  // now it does
+        if (StartsWith(out, L"\\\\?\\UNC\\")) return L"\\\\" + out.substr(8);
+        return StartsWith(out, L"\\\\?\\") ? out.substr(4) : out;
+    }
+    return p;
+}
+
+// The root of the volume that holds something, with a backslash at the end: a drive,
+// a share, or the folder a volume is mounted in. Empty when Windows does not tell.
+std::wstring VolumeRoot(const std::wstring& p) {
+    const std::wstring v = Verbatim(RealPath(p));
+    std::wstring root(v.size() + MAX_PATH, 0);
+    if (!GetVolumePathNameW(v.c_str(), root.data(), (DWORD)root.size())) return std::wstring();
+    root.resize(wcslen(root.c_str()));
+    if (!root.empty() && root.back() != L'\\') root += L'\\';
+    return root;
+}
+
+HANDLE OpenVolumeDevice(const std::wstring& path) {
+    wchar_t name[64] = {};
+    const std::wstring root = VolumeRoot(path);
+    if (root.empty() || !GetVolumeNameForVolumeMountPointW(root.c_str(), name, ARRAYSIZE(name)))
+        return INVALID_HANDLE_VALUE;
+    name[wcslen(name) - 1] = 0;  // with the backslash it would be the root folder
+    return CreateFileW(name, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0,
+                       nullptr);
 }
 
 DiskKind KindOf(const std::wstring& p) {
-    wchar_t letter = DriveLetter(p);
-    if (!letter) return DiskKind::Unknown;
-    Handle h(OpenVolumeDevice(letter));
+    Handle h(OpenVolumeDevice(p));
     if (!h.Ok()) return DiskKind::Unknown;
     STORAGE_PROPERTY_QUERY q = {};
     q.PropertyId = StorageDeviceSeekPenaltyProperty;
@@ -355,8 +506,8 @@ DiskKind KindOf(const std::wstring& p) {
     return out.IncursSeekPenalty ? DiskKind::Hdd : DiskKind::Ssd;
 }
 
-bool DiskNumber(wchar_t letter, DWORD* type, DWORD* number) {
-    Handle h(OpenVolumeDevice(letter));
+bool DiskNumber(const std::wstring& path, DWORD* type, DWORD* number) {
+    Handle h(OpenVolumeDevice(path));
     if (!h.Ok()) return false;
     STORAGE_DEVICE_NUMBER n = {};
     DWORD got = 0;
@@ -370,42 +521,60 @@ bool DiskNumber(wchar_t letter, DWORD* type, DWORD* number) {
 
 // Both paths on one physical disk (also two partitions of one disk).
 bool SameDisk(const std::wstring& a, const std::wstring& b) {
-    wchar_t la = DriveLetter(a), lb = DriveLetter(b);
-    if (!la || !lb) return false;
-    if (la == lb) return true;
     DWORD ta, na, tb, nb;
-    if (!DiskNumber(la, &ta, &na) || !DiskNumber(lb, &tb, &nb)) return false;
-    return ta == tb && na == nb;
+    if (DiskNumber(a, &ta, &na) && DiskNumber(b, &tb, &nb)) return ta == tb && na == nb;
+    const std::wstring ra = VolumeRoot(a), rb = VolumeRoot(b);
+    return !ra.empty() && !_wcsicmp(ra.c_str(), rb.c_str());
 }
 
 enum class VolumeClass { Plain, Network, Other };
 
-// Plain: a local NTFS, exFAT or FAT volume. ReFS / Dev Drive (block cloning)
-// and anything unusual are left to Windows, as in Darter.
-VolumeClass ClassifyVolume(const std::wstring& path) {
-    wchar_t root[MAX_PATH + 1] = {};
-    std::wstring v = Verbatim(path);
-    if (!GetVolumePathNameW(v.c_str(), root, MAX_PATH)) return VolumeClass::Other;
-    UINT t = GetDriveTypeW(root);
-    if (t == DRIVE_REMOTE || StartsWith(path, L"\\\\")) return VolumeClass::Network;
-    if (t != DRIVE_FIXED && t != DRIVE_REMOVABLE) return VolumeClass::Other;
+// The file system's name, empty when the volume does not tell.
+std::wstring FileSystemOf(const std::wstring& root) {
     wchar_t fs[64] = {};
-    if (!GetVolumeInformationW(root, nullptr, 0, nullptr, nullptr, nullptr, fs, 64))
-        return VolumeClass::Other;
-    if (!_wcsicmp(fs, L"NTFS") || !_wcsicmp(fs, L"exFAT") ||
-        !_wcsicmp(fs, L"FAT32") || !_wcsicmp(fs, L"FAT"))
+    if (root.empty() ||
+        !GetVolumeInformationW(root.c_str(), nullptr, 0, nullptr, nullptr, nullptr, fs, 64))
+        return std::wstring();
+    return fs;
+}
+bool IsFat(const std::wstring& fs) {
+    return !_wcsicmp(fs.c_str(), L"FAT32") || !_wcsicmp(fs.c_str(), L"FAT");
+}
+
+// Plain: a local NTFS, exFAT or FAT volume. ReFS / Dev Drive (block cloning)
+// and anything unusual are left to Windows, as in Darter. `path` has to exist.
+VolumeClass ClassifyVolume(const std::wstring& path) {
+    const std::wstring root = VolumeRoot(path);
+    if (StartsWith(root, L"\\\\?\\UNC\\") ||
+        (StartsWith(path, L"\\\\") && !StartsWith(path, L"\\\\?\\")))
+        return VolumeClass::Network;
+    if (root.empty()) return VolumeClass::Other;
+    const UINT t = GetDriveTypeW(root.c_str());
+    if (t == DRIVE_REMOTE) return VolumeClass::Network;
+    if (t != DRIVE_FIXED && t != DRIVE_REMOVABLE) return VolumeClass::Other;
+    const std::wstring fs = FileSystemOf(root);
+    if (!_wcsicmp(fs.c_str(), L"NTFS") || !_wcsicmp(fs.c_str(), L"exFAT") || IsFat(fs))
         return VolumeClass::Plain;
     return VolumeClass::Other;
 }
 
 // `unknown`: the answer when the volume does not tell.
 bool HoldsStreams(const std::wstring& path, bool unknown) {
-    wchar_t root[MAX_PATH + 1] = {};
+    const std::wstring root = VolumeRoot(path);
     DWORD flags = 0;
-    if (!GetVolumePathNameW(Verbatim(path).c_str(), root, MAX_PATH) ||
-        !GetVolumeInformationW(root, nullptr, 0, nullptr, nullptr, &flags, nullptr, 0))
+    if (root.empty() || !GetVolumeInformationW(root.c_str(), nullptr, 0, nullptr, nullptr, &flags,
+                                               nullptr, 0))
         return unknown;
     return (flags & FILE_NAMED_STREAMS) != 0;
+}
+
+// FAT and exFAT have no permissions.
+bool HoldsPermissions(const std::wstring& path) {
+    const std::wstring root = VolumeRoot(path);
+    DWORD flags = 0;
+    return !root.empty() &&
+           GetVolumeInformationW(root.c_str(), nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) &&
+           (flags & FILE_PERSISTENT_ACLS);
 }
 
 // True only when both are known and differ: a move between them has to copy.
@@ -413,9 +582,10 @@ bool OnDifferentVolumes(const std::wstring& a, const std::wstring& b) {
     wchar_t name[2][64] = {};
     const std::wstring* path[] = {&a, &b};
     for (int i = 0; i < 2; i++) {
-        wchar_t root[MAX_PATH + 2] = {};
-        if (!GetVolumePathNameW(Verbatim(*path[i]).c_str(), root, MAX_PATH)) return false;
-        if (!GetVolumeNameForVolumeMountPointW(root, name[i], ARRAYSIZE(name[i]))) return false;
+        const std::wstring root = VolumeRoot(*path[i]);
+        if (root.empty() ||
+            !GetVolumeNameForVolumeMountPointW(root.c_str(), name[i], ARRAYSIZE(name[i])))
+            return false;
     }
     return _wcsicmp(name[0], name[1]) != 0;
 }
@@ -553,6 +723,11 @@ class JobQueue {
         if (!count_) return false;
         auto it = folders_.upper_bound(last_);
         if (it == folders_.end()) it = folders_.begin();
+        // Now and then from the fullest one, so that a folder much bigger than the
+        // others is not left for the end, with all the workers in it.
+        if (++pops_ % 4 == 0)
+            for (auto f = folders_.begin(); f != folders_.end(); ++f)
+                if (f->second.size() > it->second.size()) it = f;
         last_ = it->first;
         *out = std::move(it->second.front());
         it->second.pop_front();
@@ -574,7 +749,7 @@ class JobQueue {
     const bool spread_;
     bool closed_ = false;
     std::map<size_t, std::deque<Job>> folders_;  // none of them empty
-    size_t count_ = 0, last_ = 0;
+    size_t count_ = 0, last_ = 0, pops_ = 0;
     SRWLOCK lock_ = SRWLOCK_INIT;
     CONDITION_VARIABLE notEmpty_ = CONDITION_VARIABLE_INIT;
     CONDITION_VARIABLE notFull_ = CONDITION_VARIABLE_INIT;
@@ -582,6 +757,7 @@ class JobQueue {
 
 struct DirTimes {
     std::wstring src, dst;
+    bool keep = false;  // a move leaves the source folder: not all of it was copied
     bool made = false;  // by this copy; a folder that was there keeps its times
     DWORD attrs = 0;
     FILETIME created = {}, accessed = {}, written = {};
@@ -600,6 +776,12 @@ struct Shared {
     Settings settings;
     bool move = false;
     bool noStreams = false;  // named streams of the source would be lost
+    bool srcStreams = true;  // the source may have some
+    uint64_t maxFile = ~0ull;  // the biggest file the destination can hold
+    uint64_t freeSpace = ~0ull;  // at the destination, at the start
+    std::atomic<uint64_t> needed{0};  // set when that is less than what is to be copied
+    std::atomic<bool> incomplete{false};  // a folder could not be listed to its end
+    std::atomic<uint32_t> folderFailures{0};  // times or attributes not set
     bool flush = false;      // write copies out before their sources are removed
     // Moves: whether a file can be removed is asked before its copy only for some
     // files, until one cannot be. See HandleJob.
@@ -616,6 +798,8 @@ struct Shared {
 
     std::atomic<uint64_t> filesTotal{0}, bytesTotal{0};
     std::atomic<uint64_t> filesDone{0}, bytesDone{0};
+    std::atomic<uint64_t> bytesVerified{0}, skipped{0}, resumed{0};
+    std::atomic<uint32_t> problems{0};  // copies that differ, permissions not copied
     // The scan waits for the workers, so its totals are complete only shortly
     // before the end. These are counted ahead, for the copy window.
     std::atomic<uint64_t> filesCounted{0}, bytesCounted{0};
@@ -692,13 +876,36 @@ struct Shared {
         SrwGuard g(&lock);
         fallback.push_back({src, ParentOf(dst), FileNameOf(dst), isFresh});
     }
+    // Keeps the PC awake while copying, not while paused.
+    void KeepAwake(bool on) {
+        if (on == awake_) return;
+        if (!power_.Ok()) {
+            REASON_CONTEXT why = {};
+            why.Version = POWER_REQUEST_CONTEXT_VERSION;
+            why.Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING;
+            why.Reason.SimpleReasonString = const_cast<wchar_t*>(L"Copying files");
+            power_.h = PowerCreateRequest(&why);
+            if (!power_.Ok()) return;
+        }
+        if (on) PowerSetRequest(power_.h, PowerRequestSystemRequired);
+        else PowerClearRequest(power_.h, PowerRequestSystemRequired);
+        awake_ = on;
+    }
     void Note(std::wstring s) {
         SrwGuard g(&lock);
         notes.push_back(std::move(s));
     }
+    // One of possibly very many: only the first ones are listed.
+    void Problem(const wchar_t* what, const std::wstring& path) {
+        if (problems++ < 20) Note(what + path);
+    }
     void WaitWhilePaused() {
         while (paused && !stop) Sleep(50);
     }
+
+   private:
+    Handle power_;  // closing it ends the request
+    bool awake_ = false;
 };
 
 // Attributes copied with the data (Darter's meta.rs).
@@ -706,6 +913,7 @@ constexpr DWORD kKeepAttrs = FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_HIDDEN |
                              FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_ARCHIVE |
                              FILE_ATTRIBUTE_NOT_CONTENT_INDEXED;
 
+// A creation time of 0 leaves it as it is.
 bool ApplyBasicInfo(HANDLE h, const FILETIME& c, const FILETIME& a,
                     const FILETIME& w, DWORD attrs) {
     FILE_BASIC_INFO info = {};
@@ -761,7 +969,7 @@ bool WriteAllAt(HANDLE h, const BYTE* buf, size_t len, uint64_t off) {
 
 struct Pipeline {
     Shared* sh;
-    uint64_t len;
+    uint64_t start, len;
     size_t block;
     uint64_t nblocks;
     std::atomic<uint64_t> next{0};
@@ -769,8 +977,8 @@ struct Pipeline {
     std::atomic<int> liveReaders{0};
     Queue<BYTE*> freeBufs;
     Queue<Block> full;
-    Pipeline(Shared* s, uint64_t l, size_t b, uint64_t nb, size_t nbuf)
-        : sh(s), len(l), block(b), nblocks(nb), freeBufs(nbuf), full(nbuf) {}
+    Pipeline(Shared* s, uint64_t from, uint64_t l, size_t b, uint64_t nb, size_t nbuf)
+        : sh(s), start(from), len(l), block(b), nblocks(nb), freeBufs(nbuf), full(nbuf) {}
 };
 
 struct ReaderArg {
@@ -788,7 +996,7 @@ DWORD WINAPI ReaderThread(void* param) {
         if (p->abort || p->sh->stop) break;
         uint64_t i = p->next.fetch_add(1);
         if (i >= p->nblocks) break;
-        uint64_t off = i * p->block;
+        uint64_t off = p->start + i * p->block;
         size_t want = (size_t)std::min<uint64_t>(p->len - off, p->block);
         size_t ask = RoundUp(want);
         size_t got = 0;
@@ -810,13 +1018,15 @@ DWORD WINAPI ReaderThread(void* param) {
     return 0;
 }
 
-// Copies `len` bytes from the inputs to `out`. The last block is written
-// padded to the sector size; the caller sets the real length afterwards.
+// Copies the bytes from `start` (a multiple of kAlign) to `len` from the inputs to
+// `out`. The last block is written padded to the sector size; the caller sets the
+// real length afterwards. Blocks are written in order, so `added` also tells how far
+// the target is complete.
 DWORD RunPipeline(Shared* sh, const std::vector<HANDLE>& inputs, HANDLE out,
-                  uint64_t len, const Plan& plan, uint64_t* added) {
-    if (len == 0) return 0;
+                  uint64_t len, const Plan& plan, uint64_t* added, uint64_t start = 0) {
+    if (len <= start) return 0;
     size_t block = RoundUp(std::max(plan.block, kAlign));
-    uint64_t nblocks = (len + block - 1) / block;
+    uint64_t nblocks = (len - start + block - 1) / block;
     size_t nbuf = (size_t)std::min<uint64_t>(std::max(plan.buffers, 1), nblocks);
     size_t readers = std::min(inputs.size(), nbuf);
     if (!readers) return ERROR_INVALID_PARAMETER;
@@ -832,7 +1042,7 @@ DWORD RunPipeline(Shared* sh, const std::vector<HANDLE>& inputs, HANDLE out,
         bufs.push_back(b);
     }
 
-    Pipeline p(sh, len, block, nblocks, nbuf);
+    Pipeline p(sh, start, len, block, nblocks, nbuf);
     for (BYTE* b : bufs) p.freeBufs.Push(b);
     p.liveReaders = (int)readers;
     std::vector<ReaderArg> args(readers);
@@ -872,7 +1082,7 @@ DWORD RunPipeline(Shared* sh, const std::vector<HANDLE>& inputs, HANDLE out,
             pending.erase(it);
             size_t w = RoundUp(cur.len);
             memset(cur.buf + cur.len, 0, w - cur.len);
-            if (!WriteAllAt(out, cur.buf, w, next * block)) {
+            if (!WriteAllAt(out, cur.buf, w, start + next * block)) {
                 err = GetLastError();
                 break;
             }
@@ -893,28 +1103,40 @@ DWORD RunPipeline(Shared* sh, const std::vector<HANDLE>& inputs, HANDLE out,
     return err;
 }
 
-// Named data streams, like ":Zone.Identifier" (the "downloaded from the
-// internet" mark). Any failure lets the system engine do the whole file.
-DWORD CopyStreams(const std::wstring& src, const std::wstring& dst) {
+// The named data streams of a file or folder, like ":Zone.Identifier" (the
+// "downloaded from the internet" mark). An error when they are not all known.
+DWORD ListStreams(const std::wstring& path, std::vector<std::wstring>* names) {
     WIN32_FIND_STREAM_DATA d;
-    HANDLE f = FindFirstStreamW(Verbatim(src).c_str(), FindStreamInfoStandard, &d, 0);
-    if (f == INVALID_HANDLE_VALUE) return 0;
-    std::vector<std::wstring> names;
+    HANDLE f = FindFirstStreamW(Verbatim(path).c_str(), FindStreamInfoStandard, &d, 0);
+    if (f == INVALID_HANDLE_VALUE) {
+        const DWORD err = GetLastError();
+        // A folder without any, or a file system that has none.
+        return err == ERROR_HANDLE_EOF || !HoldsStreams(ParentOf(path), true) ? 0 : err;
+    }
     do {
         std::wstring s = d.cStreamName;
         if (s == L"::$DATA") continue;
         if (s.size() > 6 && s.compare(s.size() - 6, 6, L":$DATA") == 0)
             s.resize(s.size() - 6);
-        names.push_back(s);
+        names->push_back(s);
     } while (FindNextStreamW(f, &d));
+    const DWORD err = GetLastError();
     FindClose(f);
+    return err == ERROR_HANDLE_EOF ? 0 : err;
+}
 
+// Copies all of them. Any failure lets the system engine do the whole file.
+DWORD CopyStreams(const std::wstring& src, const std::wstring& dst) {
+    std::vector<std::wstring> names;
+    if (const DWORD err = ListStreams(src, &names)) return err;
     std::vector<BYTE> buf(64 << 10);
     for (const auto& n : names) {
         Handle r(CreateFileW(Verbatim(src + n).c_str(), GENERIC_READ, FILE_SHARE_READ,
                              nullptr, OPEN_EXISTING, 0, nullptr));
         if (!r.Ok()) return GetLastError();
-        Handle w(CreateFileW(Verbatim(dst + n).c_str(), GENERIC_WRITE, 0, nullptr,
+        // Shared, as the file itself is held open by the caller, to be renamed.
+        Handle w(CreateFileW(Verbatim(dst + n).c_str(), GENERIC_WRITE,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                              CREATE_ALWAYS, 0, nullptr));
         if (!w.Ok()) return GetLastError();
         for (;;) {
@@ -941,53 +1163,253 @@ bool DarterCanDo(const Job& job) {
     return (folder & (FILE_ATTRIBUTE_COMPRESSED | FILE_ATTRIBUTE_ENCRYPTED)) == 0;
 }
 
-DWORD DarterEngine(Shared* sh, const Job& job, const std::wstring& tmp,
-                   uint64_t* added, bool* made) {
+// Renames without replacing. Waits a little for a scanner to let go of a file, not
+// after Cancel.
+bool RenameWait(const std::wstring& from, const std::wstring& to, ULONGLONG deadline,
+                const std::atomic<bool>* stop = nullptr) {
+    for (;;) {
+        if (MoveFileExW(Verbatim(from).c_str(), Verbatim(to).c_str(), 0)) return true;
+        const DWORD err = GetLastError();
+        if ((err != ERROR_ACCESS_DENIED && err != ERROR_SHARING_VIOLATION) ||
+            GetTickCount64() >= deadline || (stop && *stop)) {
+            SetLastError(err);
+            return false;
+        }
+        Sleep(50);
+    }
+}
+
+// The same for the file behind a handle, whatever its name is by now.
+bool RenameOpen(HANDLE h, const std::wstring& to, ULONGLONG deadline,
+                const std::atomic<bool>& stop) {
+    const std::wstring p = Verbatim(to);
+    const size_t bytes = p.size() * sizeof(wchar_t);
+    std::vector<BYTE> buf(sizeof(FILE_RENAME_INFO) + bytes);
+    auto* info = reinterpret_cast<FILE_RENAME_INFO*>(buf.data());
+    info->FileNameLength = (DWORD)bytes;
+    memcpy(info->FileName, p.data(), bytes);
+    for (;;) {
+        if (SetFileInformationByHandle(h, FileRenameInfo, info, (DWORD)buf.size())) return true;
+        const DWORD err = GetLastError();
+        if ((err != ERROR_ACCESS_DENIED && err != ERROR_SHARING_VIOLATION) ||
+            GetTickCount64() >= deadline || stop) {
+            SetLastError(err);
+            return false;
+        }
+        Sleep(50);
+    }
+}
+
+// Removes what the handle is open on. Fails on a folder that is not empty.
+bool RemoveOpen(HANDLE h, DWORD attrs) {
+    FILE_DISPOSITION_INFO_EX ex = {};
+    ex.Flags = FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS |
+               FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE;
+    if (SetFileInformationByHandle(h, FileDispositionInfoEx, &ex, sizeof(ex))) return true;
+    const DWORD err = GetLastError();
+    // FAT and exFAT do not know the call above.
+    if (err != ERROR_INVALID_PARAMETER && err != ERROR_INVALID_FUNCTION &&
+        err != ERROR_NOT_SUPPORTED)
+        return false;
+    FILE_DISPOSITION_INFO plain = {TRUE};
+    if (attrs & FILE_ATTRIBUTE_READONLY) {
+        SetLastError(ERROR_ACCESS_DENIED);  // see RemoveFile
+        return false;
+    }
+    return SetFileInformationByHandle(h, FileDispositionInfo, &plain, sizeof(plain)) != 0;
+}
+
+// The same with the read-only attribute out of the way, for FAT and exFAT.
+bool RemoveFile(HANDLE h, const std::wstring& path, DWORD attrs) {
+    if (RemoveOpen(h, attrs)) return true;
+    if (!(attrs & FILE_ATTRIBUTE_READONLY)) return false;
+    const std::wstring p = Verbatim(path);
+    SetFileAttributesW(p.c_str(), attrs & ~FILE_ATTRIBUTE_READONLY);
+    if (RemoveOpen(h, 0)) return true;
+    SetFileAttributesW(p.c_str(), attrs);
+    return false;
+}
+
+bool Fatal(DWORD e) {
+    return e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL;
+}
+
+bool Retryable(DWORD e) {
+    switch (e) {
+        case ERROR_SHARING_VIOLATION:
+        case ERROR_LOCK_VIOLATION:
+        case ERROR_NETNAME_DELETED:
+        case ERROR_UNEXP_NET_ERR:
+        case ERROR_SEM_TIMEOUT:
+        case ERROR_NOT_READY:
+        case ERROR_IO_DEVICE:
+        case ERROR_GEN_FAILURE:
+            return true;
+    }
+    return false;
+}
+
+constexpr ULONGLONG kRenameWaitMs = 5000;
+
+// --- Interrupted large files (resume.rs) -----------------------------------
+//
+// With the setting on, a large file that was not finished stays under a name that the
+// next copy finds, with a small note next to it: how far it is complete, and the size
+// and time of the source. Both are named and written as Darter does it.
+
+// Goes on this far before the noted point: a disk may not have kept the last writes.
+constexpr uint64_t kStepBack = 8 << 20;
+
+std::wstring PartName(const std::wstring& dst) {
+    return Join(ParentOf(dst), L"." + FileNameOf(dst).substr(0, 200) + L".darter-tmp");
+}
+std::wstring NoteName(const std::wstring& part) {
+    return part.substr(0, part.size() - 3) + L"part";  // ".darter-part"
+}
+// Nanoseconds since 1970, 0 for anything before.
+std::string NoteTime(const FILETIME& w) {
+    const uint64_t t = ((uint64_t)w.dwHighDateTime << 32) | w.dwLowDateTime;
+    constexpr uint64_t k1970 = 116444736000000000ull;
+    return t > k1970 ? std::to_string(t - k1970) + "00" : "0";
+}
+std::string NoteHead(const Job& job) {
+    return "darter-part 1\nlen=" + std::to_string(job.size) + "\nmtime=" + NoteTime(job.written) +
+           "\ndone=";
+}
+bool SaveNote(const std::wstring& part, const Job& job, uint64_t done) {
+    const std::string text = NoteHead(job) + std::to_string(done) + "\n";
+    const std::wstring p = Verbatim(NoteName(part));
+    Handle h(CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_HIDDEN,
+                         nullptr));
+    DWORD n = 0;
+    return h.Ok() && WriteFile(h.h, text.data(), (DWORD)text.size(), &n, nullptr) &&
+           n == text.size();
+}
+// Where to go on, 0 when what is there is from another source. False without a note:
+// the file is not one that was left for this.
+bool ResumePoint(const std::wstring& part, const Job& job, uint64_t there, uint64_t* from) {
+    *from = 0;
+    Handle h(CreateFileW(Verbatim(NoteName(part)).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                         OPEN_EXISTING, 0, nullptr));
+    char buf[256];
+    DWORD n = 0;
+    if (!h.Ok() || !ReadFile(h.h, buf, sizeof(buf) - 1, &n, nullptr)) return false;
+    buf[n] = 0;
+    if (strncmp(buf, "darter-part 1\n", 14)) return false;
+    const std::string head = NoteHead(job);
+    if (strncmp(buf, head.c_str(), head.size())) return true;
+    const uint64_t done = strtoull(buf + head.size(), nullptr, 10);
+    if (done > job.size || done <= kStepBack) return true;
+    const uint64_t at = (done - kStepBack) / kAlign * kAlign;
+    if (at < job.size && at <= there) *from = at;
+    return true;
+}
+void RemoveNote(const std::wstring& part) {
+    DeleteFileW(Verbatim(NoteName(part)).c_str());
+}
+void RemovePart(const std::wstring& part) {
+    uint64_t from;
+    if (!ResumePoint(part, Job(), 0, &from)) return;
+    // Not one that another copy is writing: that is open and does not let it go.
+    if (DeleteFileW(Verbatim(part).c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND)
+        RemoveNote(part);
+}
+
+// Copies to `tmp`, a new file, and gives it its real name when it is complete. The
+// file is held open until then, so no other one can take its place.
+// The size and times are asked for again here: a file can have grown since the
+// folder was listed, and a listing can be out of date. From then on nobody can write
+// to it.
+// With `part`, `tmp` may be there from an interrupted copy, and stays when this one is.
+DWORD DarterEngine(Shared* sh, Job& job, const std::wstring& tmp, bool part, uint64_t* added) {
     int readers = std::clamp(sh->plan.readers, 1, 8);
     DWORD flags = FILE_FLAG_SEQUENTIAL_SCAN |
                   (sh->plan.cachedRead ? 0 : FILE_FLAG_NO_BUFFERING);
     std::vector<HANDLE> inputs;
-    DWORD err = 0;
+    struct CloseAll {
+        std::vector<HANDLE>& v;
+        ~CloseAll() {
+            for (HANDLE h : v) CloseHandle(h);
+        }
+    } closeAll{inputs};
     for (int i = 0; i < readers; i++) {
         HANDLE h = CreateFileW(Verbatim(job.src).c_str(), GENERIC_READ,
                                FILE_SHARE_READ, nullptr, OPEN_EXISTING, flags,
                                nullptr);
-        if (h == INVALID_HANDLE_VALUE) {
-            err = GetLastError();
-            break;
-        }
+        if (h == INVALID_HANDLE_VALUE) return GetLastError();
         inputs.push_back(h);
     }
-    if (!err) {
-        Handle out(CreateFileW(Verbatim(tmp).c_str(), GENERIC_READ | GENERIC_WRITE,
-                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                               nullptr, CREATE_NEW, FILE_FLAG_NO_BUFFERING,
-                               nullptr));
-        if (!out.Ok()) {
-            err = GetLastError();
-        } else {
-            *made = true;
-            // Reserve the whole size up front (best effort).
-            FILE_ALLOCATION_INFO alloc = {};
-            alloc.AllocationSize.QuadPart = (LONGLONG)job.size;
-            SetFileInformationByHandle(out.h, FileAllocationInfo, &alloc, sizeof(alloc));
+    BY_HANDLE_FILE_INFORMATION now;
+    if (!GetFileInformationByHandle(inputs[0], &now)) return GetLastError();
+    const uint64_t size = ((uint64_t)now.nFileSizeHigh << 32) | now.nFileSizeLow;
+    sh->bytesTotal += size - job.size;
+    job.size = size;
+    job.attrs = now.dwFileAttributes;
+    job.created = now.ftCreationTime;
+    job.accessed = now.ftLastAccessTime;
+    job.written = now.ftLastWriteTime;
+    if (!DarterCanDo(job)) return ERROR_NOT_SUPPORTED;
 
-            err = RunPipeline(sh, inputs, out.h, job.size, sh->plan, added);
-            for (HANDLE h : inputs) CloseHandle(h);
-            inputs.clear();
-            if (!err) {
-                FILE_END_OF_FILE_INFO eof = {};
-                eof.EndOfFile.QuadPart = (LONGLONG)job.size;
-                if (!SetFileInformationByHandle(out.h, FileEndOfFileInfo, &eof, sizeof(eof)))
-                    err = GetLastError();
-            }
-            if (!err) err = CopyStreams(job.src, tmp);
-            if (!err && !ApplyBasicInfo(out.h, job.created, job.accessed,
-                                        job.written, job.attrs))
-                err = GetLastError();
+    Handle out(CreateFileW(Verbatim(tmp).c_str(), FILE_READ_ATTRIBUTES | GENERIC_WRITE | DELETE,
+                           FILE_SHARE_READ, nullptr, part ? OPEN_ALWAYS : CREATE_NEW,
+                           FILE_FLAG_NO_BUFFERING | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    const bool there = GetLastError() == ERROR_ALREADY_EXISTS;
+    if (!out.Ok()) return GetLastError();
+    uint64_t from = 0;
+    if (part) {
+        BY_HANDLE_FILE_INFORMATION old;
+        if (!GetFileInformationByHandle(out.h, &old)) return GetLastError();
+        if ((old.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || old.nNumberOfLinks > 1)
+            return ERROR_NOT_SUPPORTED;  // not a file this mod left
+        const uint64_t size = ((uint64_t)old.nFileSizeHigh << 32) | old.nFileSizeLow;
+        if (there && !ResumePoint(tmp, job, size, &from)) return ERROR_NOT_SUPPORTED;
+        RemoveNote(tmp);  // written again when this copy does not finish either
+        FILE_BASIC_INFO plain = {};
+        plain.FileAttributes = FILE_ATTRIBUTE_NORMAL;  // no longer hidden
+        SetFileInformationByHandle(out.h, FileBasicInfo, &plain, sizeof(plain));
+        FILE_END_OF_FILE_INFO none = {};
+        if (!from && !SetFileInformationByHandle(out.h, FileEndOfFileInfo, &none, sizeof(none)))
+            return GetLastError();
+        if (from) {
+            sh->resumed++;
+            sh->bytesDone += from;
+            *added = from;
         }
     }
-    for (HANDLE h : inputs) CloseHandle(h);
+    const DWORD err = [&]() -> DWORD {
+        // Reserve the whole size up front. Tells at once when it does not fit.
+        FILE_ALLOCATION_INFO alloc = {};
+        alloc.AllocationSize.QuadPart = (LONGLONG)job.size;
+        if (!SetFileInformationByHandle(out.h, FileAllocationInfo, &alloc, sizeof(alloc))) {
+            const DWORD e = GetLastError();
+            if (Fatal(e) || e == ERROR_FILE_TOO_LARGE) return e;
+        }
+        // Before the data, so that a failure costs nothing. A destination that holds
+        // no streams only loses the "downloaded" mark, see HandleJob.
+        if (sh->srcStreams && !sh->noStreams)
+            if (const DWORD e = CopyStreams(job.src, tmp)) return e;
+        if (const DWORD e = RunPipeline(sh, inputs, out.h, job.size, sh->plan, added, from)) return e;
+        FILE_END_OF_FILE_INFO eof = {};
+        eof.EndOfFile.QuadPart = (LONGLONG)job.size;
+        // Windows gives a copy a new creation time, and leaves a moved file its own.
+        if (!SetFileInformationByHandle(out.h, FileEndOfFileInfo, &eof, sizeof(eof)) ||
+            !ApplyBasicInfo(out.h, sh->move ? job.created : FILETIME{}, job.accessed,
+                            job.written, job.attrs) ||
+            !RenameOpen(out.h, job.dst, GetTickCount64() + kRenameWaitMs, sh->stop))
+            return GetLastError();
+        return 0;
+    }();
+    if (!err) return 0;
+    // Kept after Cancel and after errors that may pass. Not on a full disk, which it
+    // would keep full.
+    if (part && *added > kStepBack && !sh->fatalError &&
+        (sh->stop ? !Fatal(err) : Retryable(err)) && SaveNote(tmp, job, *added)) {
+        FILE_BASIC_INFO hide = {};
+        hide.FileAttributes = FILE_ATTRIBUTE_HIDDEN;
+        SetFileInformationByHandle(out.h, FileBasicInfo, &hide, sizeof(hide));
+    } else {
+        RemoveOpen(out.h, 0);
+    }
     return err;
 }
 
@@ -1017,57 +1439,73 @@ struct Showing {
     ~Showing() { sh->RemoveActive(job.src); }
 };
 
+// The name a big file has until it is complete: next to the target, and of this copy
+// only. Short enough for a target with the longest possible name.
+std::wstring TempName(const std::wstring& dst) {
+    static std::atomic<uint32_t> count{0};
+    wchar_t own[48];
+    swprintf(own, ARRAYSIZE(own), L".%lx-%llx-%x.darter-tmp", GetCurrentProcessId(),
+             GetTickCount64(), ++count);
+    return Join(ParentOf(dst), L"." + FileNameOf(dst).substr(0, 200) + own);
+}
+
 // Large file: copied to a temp name next to the target, then renamed, so a
 // half copy never has the real name.
-DWORD CopyLarge(Shared* sh, const Job& job) {
-    WaitForSingleObject(sh->largeGate, INFINITE);
+DWORD CopyLarge(Shared* sh, Job& job) {
+    struct Gate {
+        HANDLE h;
+        explicit Gate(HANDLE g) : h(g) { WaitForSingleObject(h, INFINITE); }
+        ~Gate() { ReleaseSemaphore(h, 1, nullptr); }
+    } gate(sh->largeGate);
+    if (sh->stop) return ERROR_CANCELLED;
     Showing showing(sh, job);  // not while it waits for its turn
-    std::wstring tmp = Join(ParentOf(job.dst), L"." + FileNameOf(job.dst) + L".darter-tmp");
+    // The real name is taken: Windows asks what to do.
+    if (Exists(job.dst)) return ERROR_FILE_EXISTS;
+    const std::wstring tmp = TempName(job.dst);
     uint64_t added = 0;
-    // A file that already has the temp name is someone's data, or what an
-    // interrupted copy left: never written over. Windows' copy takes this one.
-    // The same when the real name is taken: Windows asks what to do.
-    DWORD err = Exists(tmp) || Exists(job.dst) ? ERROR_FILE_EXISTS : ERROR_NOT_SUPPORTED;
-    if (err == ERROR_NOT_SUPPORTED && sh->plan.darter && DarterCanDo(job)) {
-        bool made = false;
-        err = DarterEngine(sh, job, tmp, &added, &made);
-        if (!err) {
-            if (MoveFileExW(Verbatim(tmp).c_str(), Verbatim(job.dst).c_str(), 0))
-                sh->largeDarter++;
-            else
-                err = GetLastError();
+    DWORD err = ERROR_NOT_SUPPORTED;
+    if (sh->plan.darter && DarterCanDo(job)) {
+        const bool resume = sh->settings.resume && !sh->move;
+        const std::wstring part = resume ? PartName(job.dst) : std::wstring();
+        if (resume) err = DarterEngine(sh, job, part, true, &added);
+        // Kept for the next try.
+        if (resume && err && added && Exists(NoteName(part))) {
+            sh->bytesDone -= added;
+            return err;
         }
-        if (err) {
+        // Without the setting, or when that name could not be used.
+        if (err && !sh->stop && !Fatal(err) && !added)
+            err = DarterEngine(sh, job, tmp, false, &added);
+        if (!err) {
+            sh->largeDarter++;
+        } else {
             sh->bytesDone -= added;
             added = 0;
-            if (made) {
-                SetFileAttributesW(Verbatim(tmp).c_str(), FILE_ATTRIBUTE_NORMAL);
-                DeleteFileW(Verbatim(tmp).c_str());
-            }
         }
     }
-    if (err && !sh->stop && err != ERROR_ALREADY_EXISTS && err != ERROR_FILE_EXISTS) {
+    if (err && !sh->stop && !Fatal(err) && err != ERROR_FILE_TOO_LARGE &&
+        err != ERROR_ALREADY_EXISTS && err != ERROR_FILE_EXISTS) {
         // Something Darter's engine cannot do here: the system engine.
         SysProgress p{sh, 0};
         DWORD flags = COPY_FILE_FAIL_IF_EXISTS |
                       (sh->plan.cachedRead ? 0 : COPY_FILE_NO_BUFFERING);
-        if (CopyFileExW(Verbatim(job.src).c_str(), Verbatim(tmp).c_str(), OnSysProgress,
-                        &p, (LPBOOL)&sh->cancelFlag, flags) &&
-            MoveFileExW(Verbatim(tmp).c_str(), Verbatim(job.dst).c_str(), 0)) {
+        const bool copied = CopyFileExW(Verbatim(job.src).c_str(), Verbatim(tmp).c_str(),
+                                        OnSysProgress, &p, (LPBOOL)&sh->cancelFlag, flags) != 0;
+        if (copied &&
+            RenameWait(tmp, job.dst, GetTickCount64() + kRenameWaitMs, &sh->stop)) {
             err = 0;
             added = p.added;
             sh->largeSystem++;
         } else {
             err = GetLastError();
             sh->bytesDone -= p.added;
-            if (err != ERROR_FILE_EXISTS) {  // otherwise it is not ours
+            if (copied) {  // a failed copy is removed by Windows
                 SetFileAttributesW(Verbatim(tmp).c_str(), FILE_ATTRIBUTE_NORMAL);
                 DeleteFileW(Verbatim(tmp).c_str());
             }
         }
     }
     if (!err && added < job.size) sh->bytesDone += job.size - added;
-    ReleaseSemaphore(sh->largeGate, 1, nullptr);
     return err;
 }
 
@@ -1081,23 +1519,109 @@ DWORD CopyMid(Shared* sh, const Job& job) {
     return 0;
 }
 
-bool Retryable(DWORD e) {
-    switch (e) {
-        case ERROR_SHARING_VIOLATION:
-        case ERROR_LOCK_VIOLATION:
-        case ERROR_NETNAME_DELETED:
-        case ERROR_UNEXP_NET_ERR:
-        case ERROR_SEM_TIMEOUT:
-        case ERROR_NOT_READY:
-        case ERROR_IO_DEVICE:
-        case ERROR_GEN_FAILURE:
-            return true;
-    }
-    return false;
+// Whether a copy has the write time of its source, as far as its file system can
+// tell: FAT keeps times in steps of 2 s and exFAT of 10 ms. A time that is not on
+// such a step has to be the same exactly.
+bool SameTime(const FILETIME& copy, const FILETIME& source) {
+    const uint64_t c = ((uint64_t)copy.dwHighDateTime << 32) | copy.dwLowDateTime;
+    const uint64_t w = ((uint64_t)source.dwHighDateTime << 32) | source.dwLowDateTime;
+    const uint64_t apart = c > w ? c - w : w - c;
+    for (uint64_t step : {20000000ull, 100000ull})
+        if (c % step == 0 && apart < step) return true;
+    return apart == 0;
 }
 
-bool Fatal(DWORD e) {
-    return e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL;
+// Reads two files at the same time and compares them. ERROR_CRC when they differ. The
+// copy is read from the disk itself, not from what Windows still has in memory.
+DWORD Compare(Shared* sh, const Job& job, uint64_t* compared) {
+    const bool large = job.size >= kLargeLimit;
+    struct Side {
+        Handle file, event;
+        BYTE* buf = nullptr;
+        OVERLAPPED o = {};
+        DWORD got = 0;
+        ~Side() {
+            if (buf) VirtualFree(buf, 0, MEM_RELEASE);
+        }
+    } side[2];
+    const size_t block = large ? 8 << 20 : RoundUp((size_t)std::min<uint64_t>(job.size + 1, 1 << 20));
+    uint64_t size[2];
+    for (int i = 0; i < 2; i++) {
+        Side& x = side[i];
+        const bool direct = i == 1 || (large && !sh->plan.cachedRead);
+        x.file.h = CreateFileW(Verbatim(i ? job.dst : job.src).c_str(), GENERIC_READ,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                               OPEN_EXISTING,
+                               FILE_FLAG_OVERLAPPED | FILE_FLAG_SEQUENTIAL_SCAN |
+                                   (direct ? FILE_FLAG_NO_BUFFERING : 0),
+                               nullptr);
+        if (!x.file.Ok()) return GetLastError();
+        LARGE_INTEGER n;
+        if (!GetFileSizeEx(x.file.h, &n)) return GetLastError();
+        size[i] = (uint64_t)n.QuadPart;
+        x.event.h = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        x.buf = (BYTE*)VirtualAlloc(nullptr, block, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!x.event.Ok() || !x.buf) return ERROR_NOT_ENOUGH_MEMORY;
+    }
+    if (size[0] != size[1]) return ERROR_CRC;
+    for (uint64_t off = 0; off < size[0]; off += block) {
+        sh->WaitWhilePaused();
+        if (sh->stop) return ERROR_CANCELLED;
+        const DWORD want = (DWORD)std::min<uint64_t>(size[0] - off, block);
+        DWORD err = 0;
+        bool started[2] = {};
+        for (int i = 0; i < 2; i++) {
+            Side& x = side[i];
+            x.o = {};
+            x.o.Offset = (DWORD)off;
+            x.o.OffsetHigh = (DWORD)(off >> 32);
+            x.o.hEvent = x.event.h;
+            started[i] = ReadFile(x.file.h, x.buf, (DWORD)RoundUp(want), nullptr, &x.o) ||
+                         GetLastError() == ERROR_IO_PENDING;
+            if (!started[i]) err = GetLastError();
+        }
+        // Both are waited for before anything is left: they write into the buffers.
+        for (int i = 0; i < 2; i++)
+            if (started[i] && !GetOverlappedResult(side[i].file.h, &side[i].o, &side[i].got, TRUE))
+                err = GetLastError();
+        if (err == ERROR_HANDLE_EOF) return ERROR_CRC;  // cut short meanwhile
+        if (err) return err;
+        if (side[0].got < want || side[1].got < want || memcmp(side[0].buf, side[1].buf, want))
+            return ERROR_CRC;
+        *compared += want;
+        sh->bytesVerified += want;
+    }
+    return 0;
+}
+
+// Gives a copy the permissions of its source as they are, and the owner and group when
+// this user may set them. Only this file or folder: nothing is passed on to what is in it.
+DWORD CopyPermissions(const std::wstring& src, const std::wstring& dst) {
+    constexpr SECURITY_INFORMATION kOwner = OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION;
+    const std::wstring from = Verbatim(src), to = Verbatim(dst);
+    std::vector<BYTE> sd(1024);
+    DWORD need = 0;
+    while (!GetFileSecurityW(from.c_str(), kOwner | DACL_SECURITY_INFORMATION, sd.data(),
+                             (DWORD)sd.size(), &need)) {
+        if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || need <= sd.size()) return GetLastError();
+        sd.resize(need);
+    }
+    // Protected: otherwise a later change to the destination folder replaces them.
+    if (!SetSecurityDescriptorControl(sd.data(), SE_DACL_PROTECTED, SE_DACL_PROTECTED))
+        return GetLastError();
+    if (SetFileSecurityW(to.c_str(), kOwner | DACL_SECURITY_INFORMATION, sd.data()) ||
+        SetFileSecurityW(to.c_str(), DACL_SECURITY_INFORMATION, sd.data()))
+        return 0;
+    return GetLastError();
+}
+
+// The file is at the destination already, with the size and time of the source.
+bool SameThere(const Job& job) {
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    return GetFileAttributesExW(Verbatim(job.dst).c_str(), GetFileExInfoStandard, &d) &&
+           !(d.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+           (((uint64_t)d.nFileSizeHigh << 32) | d.nFileSizeLow) == job.size &&
+           SameTime(d.ftLastWriteTime, job.written);
 }
 
 // Opens a file or folder to remove it later on. Nobody may be writing to it.
@@ -1107,45 +1631,78 @@ HANDLE OpenToRemove(const std::wstring& path) {
                        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
 }
 
-// Named streams, other than the "downloaded from the internet" mark.
+// Named streams, other than the "downloaded from the internet" mark. Also true when
+// they cannot be listed.
 bool HasStreams(const std::wstring& path) {
-    WIN32_FIND_STREAM_DATA d;
-    HANDLE f = FindFirstStreamW(Verbatim(path).c_str(), FindStreamInfoStandard, &d, 0);
-    if (f == INVALID_HANDLE_VALUE) return GetLastError() != ERROR_HANDLE_EOF;
-    bool found = false;
-    do {
-        if (wcscmp(d.cStreamName, L"::$DATA") && wcscmp(d.cStreamName, L":Zone.Identifier:$DATA"))
-            found = true;
-    } while (!found && FindNextStreamW(f, &d));
-    FindClose(f);
-    return found;
+    std::vector<std::wstring> names;
+    if (ListStreams(path, &names)) return true;
+    return std::any_of(names.begin(), names.end(),
+                       [](const std::wstring& n) { return n != L":Zone.Identifier"; });
 }
 
-// False: Windows moves this file, with its own questions. That is one that
-// could not be removed afterwards, or would lose data on the way.
-bool CanMove(Shared* sh, const Job& job) {
-    Handle h(OpenToRemove(job.src));
-    return h.Ok() && !(sh->noStreams && HasStreams(job.src));
+// False: Windows moves this file, with its own questions, as it could not be
+// removed afterwards.
+bool CanMove(const Job& job) {
+    return Handle(OpenToRemove(job.src)).Ok();
 }
 
 constexpr uint64_t kAskFirst = 1 << 20;
 constexpr int kAskCount = 16;
 
-void HandleJob(Shared* sh, const Job& job) {
+void HandleJob(Shared* sh, Job& job) {
+    // Only a folder that was there before can have it.
+    if (sh->settings.skipSame && !sh->move && job.fresh && SameThere(job)) {
+        sh->skipped++;
+        sh->bytesDone += job.size;
+        sh->bytesVerified += job.size;
+        sh->filesDone++;
+        return;
+    }
     // Opening each small source once more while others are copied takes about as
     // long as copying it. So only the first ones and bigger files are asked about
     // here, all of them once one could not be removed. CheckSource finds the rest.
-    if (sh->move &&
-        (sh->noStreams || sh->askAll || job.size >= kAskFirst || sh->asked++ < kAskCount) &&
-        !CanMove(sh, job)) {
-        sh->askAll = true;
+    const bool stays =
+        sh->move && (sh->askAll || job.size >= kAskFirst || sh->asked++ < kAskCount) && !CanMove(job);
+    if (stays) sh->askAll = true;
+    // Windows also asks before it leaves out named streams, and tells that a file is
+    // too big for FAT.
+    if (stays || job.size > sh->maxFile || (sh->noStreams && HasStreams(job.src))) {
         sh->AddFallback(job.src, job.dst, job.fresh);
         sh->filesDone++;
         return;
     }
     for (int attempt = 0;; attempt++) {
         DWORD err = job.size >= kLargeLimit ? CopyLarge(sh, job) : CopyMid(sh, job);
+        if (!err && sh->settings.verify) {
+            Showing showing(sh, job);
+            uint64_t compared = 0;
+            const DWORD bad = Compare(sh, job, &compared);
+            if (bad) sh->bytesVerified -= compared;
+            if (bad == ERROR_CRC) {
+                // Not a copy: it goes, and is made again.
+                Handle h(OpenToRemove(job.dst));
+                if (h.Ok()) RemoveFile(h.h, job.dst, job.attrs);
+                h.Close();
+                sh->bytesDone -= job.size;
+                if (attempt < kRetries && !Exists(job.dst)) {
+                    sh->retried++;
+                    continue;
+                }
+                sh->Problem(L"The copy was not the same as the source: ", job.src);
+                sh->filesDone++;
+                return;
+            }
+            if (bad && !sh->stop) {
+                sh->Problem(L"Could not compare the copy with the source: ", job.src);
+                if (sh->move) {  // the source stays
+                    sh->filesDone++;
+                    return;
+                }
+            }
+        }
         if (!err) {
+            if (sh->settings.permissions && CopyPermissions(job.src, job.dst))
+                sh->Problem(L"Could not copy the permissions of ", job.src);
             if (job.fresh) sh->AddFresh(job.src, job.dst, job.attrs);
             if (sh->move) {
                 Arrived a;
@@ -1163,8 +1720,6 @@ void HandleJob(Shared* sh, const Job& job) {
         if (sh->stop) return;
         if (Fatal(err)) {
             sh->fatalError = err;
-            // Windows shows its own message.
-            sh->AddFallback(job.src, job.dst, job.fresh);
             sh->Stop();
             return;
         }
@@ -1173,6 +1728,8 @@ void HandleJob(Shared* sh, const Job& job) {
             for (DWORD w = 0; w < kRetryWaitMs && !sh->stop; w += 50) Sleep(50);
             continue;
         }
+        // Windows starts from the beginning.
+        if (sh->settings.resume && !sh->move && job.size >= kLargeLimit) RemovePart(PartName(job.dst));
         // Locked, protected, already there, ...: Windows asks the user.
         sh->AddFallback(job.src, job.dst, job.fresh);
         sh->filesDone++;
@@ -1250,8 +1807,23 @@ void ScanFolder(Shared* sh, const std::wstring& srcRoot, const std::wstring& dst
             sh->AddFallback(e.src, e.dst, e.fresh);
             continue;
         }
-        // A folder that could not be removed afterwards: Windows moves it.
-        if (sh->move && !Handle(OpenToRemove(e.src)).Ok()) {
+        // Looked at again: it may have become a link since its parent was listed, and a
+        // listing can show an outdated time for a folder.
+        Handle dir(CreateFileW(Verbatim(e.src).c_str(), FILE_READ_ATTRIBUTES,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                               OPEN_EXISTING,
+                               FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        BY_HANDLE_FILE_INFORMATION now;
+        const bool known = dir.Ok() && GetFileInformationByHandle(dir.h, &now);
+        dir.Close();
+        // To Windows: a link, an encrypted folder (new files in it are encrypted too), one
+        // whose streams would be lost, and one that could not be removed afterwards.
+        std::vector<std::wstring> streams;
+        if (!known ||
+            (now.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_ENCRYPTED)) ||
+            (sh->srcStreams && ListStreams(e.src, &streams)) ||
+            (sh->noStreams && !streams.empty()) ||
+            (sh->move && !Handle(OpenToRemove(e.src)).Ok())) {
             FindClose(f);
             sh->AddFallback(e.src, e.dst, e.fresh);
             continue;
@@ -1273,13 +1845,14 @@ void ScanFolder(Shared* sh, const std::wstring& srcRoot, const std::wstring& dst
         } else if (e.fresh) {
             sh->AddFresh(e.src, e.dst, FILE_ATTRIBUTE_DIRECTORY);
         }
-        // Asked for again: a listing can show an outdated time for a folder.
-        WIN32_FILE_ATTRIBUTE_DATA now;
-        if (GetFileAttributesExW(Verbatim(e.src).c_str(), GetFileExInfoStandard, &now)) {
-            e.times.created = now.ftCreationTime;
-            e.times.accessed = now.ftLastAccessTime;
-            e.times.written = now.ftLastWriteTime;
+        // Windows' own copy leaves these behind.
+        if (made && !streams.empty() && CopyStreams(e.src, e.dst)) {
+            sh->Note(L"Could not copy the named streams of " + e.src);
+            e.times.keep = true;
         }
+        e.times.created = now.ftCreationTime;
+        e.times.accessed = now.ftLastAccessTime;
+        e.times.written = now.ftLastWriteTime;
         e.times.src = e.src;
         e.times.dst = e.dst;
         e.times.made = made;
@@ -1316,8 +1889,10 @@ void ScanFolder(Shared* sh, const std::wstring& srcRoot, const std::wstring& dst
         } while (FindNextFileW(f, &fd));
         DWORD last = ok ? GetLastError() : ERROR_NO_MORE_FILES;
         FindClose(f);
-        if (last != ERROR_NO_MORE_FILES && !sh->stop)
+        if (last != ERROR_NO_MORE_FILES && !sh->stop) {
+            sh->incomplete = true;
             sh->Note(L"Could not list all of " + e.src);
+        }
     }
 }
 
@@ -1352,14 +1927,19 @@ DWORD WINAPI ScanThread(void* param) {
 DWORD WINAPI CountThread(void* param) {
     auto* a = static_cast<ScanArg*>(param);
     Shared* sh = a->sh;
-    auto add = [&](DWORD high, DWORD low) {
+    // Some take less space than their size, or are partly there.
+    bool smaller = sh->settings.resume || sh->settings.skipSame;
+    auto add = [&](DWORD high, DWORD low, DWORD attrs) {
+        if (attrs & (FILE_ATTRIBUTE_COMPRESSED | FILE_ATTRIBUTE_SPARSE_FILE | kNotOnDisk))
+            smaller = true;
         sh->filesCounted++;
         sh->bytesCounted += ((uint64_t)high << 32) | low;
     };
     std::vector<std::wstring> stack;
     for (const TopItem& it : *a->items) {
         if (it.IsDir()) stack.push_back(it.src);
-        else add(it.data.nFileSizeHigh, it.data.nFileSizeLow);
+        else add(it.data.nFileSizeHigh, it.data.nFileSizeLow, it.data.dwFileAttributes);
+        if (it.existed) smaller = true;
     }
     while (!stack.empty() && !sh->stopCount && !sh->stop) {
         std::wstring dir = std::move(stack.back());
@@ -1372,13 +1952,20 @@ DWORD WINAPI CountThread(void* param) {
             const wchar_t* n = fd.cFileName;
             if (n[0] == L'.' && (!n[1] || (n[1] == L'.' && !n[2]))) continue;
             if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-                add(fd.nFileSizeHigh, fd.nFileSizeLow);
+                add(fd.nFileSizeHigh, fd.nFileSizeLow, fd.dwFileAttributes);
             else if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
                 stack.push_back(Join(dir, n));
         } while (!sh->stopCount && FindNextFileW(f, &fd));
         FindClose(f);
     }
-    if (stack.empty() && !sh->stopCount) sh->counted = true;
+    if (!stack.empty() || sh->stopCount) return 0;
+    sh->counted = true;
+    // Told at once, as Windows does, and not after the disk has been filled.
+    if (!smaller && sh->bytesCounted > sh->freeSpace) {
+        sh->needed = sh->bytesCounted.load();
+        sh->fatalError = ERROR_DISK_FULL;
+        sh->Stop();
+    }
     return 0;
 }
 
@@ -1389,7 +1976,11 @@ void ApplyDirTimes(Shared* sh) {
         Handle h(CreateFileW(Verbatim(it->dst).c_str(), FILE_WRITE_ATTRIBUTES,
                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                              nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
-        if (h.Ok()) ApplyBasicInfo(h.h, it->created, it->accessed, it->written, it->attrs);
+        if (!h.Ok() || !ApplyBasicInfo(h.h, sh->move ? it->created : FILETIME{}, it->accessed,
+                                       it->written, it->attrs))
+            sh->folderFailures++;
+        // Last, as they may not let anything be added.
+        if (sh->settings.permissions && CopyPermissions(it->src, it->dst)) sh->folderFailures++;
     }
 }
 
@@ -1448,22 +2039,36 @@ struct Result {
     bool cancelled = false;
     DWORD fatalError = 0;
     uint64_t files = 0, bytes = 0, largeDarter = 0, largeSystem = 0, retried = 0;
+    uint64_t needed = 0, freeSpace = 0;  // when it was clear that it would not fit
     int workers = 0;
     DWORD ms = 0;
     std::vector<Fallback> fallback;
     std::vector<std::wstring> notes;
 };
 
+// A request to end this thread's message loop that came while the mod handled the
+// messages. It is for the loop below, see QuitGuard.
+thread_local bool t_quit = false;
+thread_local int t_quitCode = 0;
+
 void PumpMessages() {
     MSG msg;
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+        if (msg.message == WM_QUIT) {
+            t_quit = true;
+            t_quitCode = (int)msg.wParam;
+            continue;
+        }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
 }
 
 // Waits for one thread while keeping the UI and the message queue alive.
-void WaitAlive(HANDLE t, Shared* sh, Ui* ui) {
+// `stuck` is called once when the thread goes on for 2 s after a Cancel.
+void WaitAlive(HANDLE t, Shared* sh, Ui* ui, const std::function<void()>& stuck = {}) {
+    ULONGLONG stopped = 0;
+    bool told = false;
     for (;;) {
         // Every 50 ms: Cancel and Pause take effect at once, even on a fast
         // SSD where a big file is done in a few hundred milliseconds.
@@ -1474,6 +2079,12 @@ void WaitAlive(HANDLE t, Shared* sh, Ui* ui) {
             ui->Update(*sh);
             if (ui->Cancelled() && !sh->stop) sh->Stop();
             sh->paused = ui->Paused();
+            sh->KeepAwake(!sh->paused);
+        }
+        if (stuck && sh->stop && !told) {
+            if (!stopped) stopped = GetTickCount64();
+            told = GetTickCount64() - stopped > 2000;
+            if (told) stuck();
         }
     }
 }
@@ -1485,43 +2096,59 @@ Result Run(const std::vector<TopItem>& items, const Settings& s, Ui* ui,
            std::unique_ptr<Shared>* keep, bool move = false) {
     DWORD start = GetTickCount();
     Result res;
-    const std::wstring& src = items.front().src;
-    const std::wstring dst = items.front().Dst();
-    DiskKind ks = KindOf(src), kd = KindOf(dst);
-    bool hdd = ks == DiskKind::Hdd || kd == DiskKind::Hdd;
-    bool same = SameDisk(src, dst);
-    int workers = s.workers > 0 ? s.workers : (hdd ? (same ? 1 : 2) : 16);
+    // The items have one destination folder (see Check), but can come from several disks.
+    // The most careful answer counts for all of them.
+    const std::wstring& dst = items.front().destFolder;
+    const DiskKind kd = KindOf(dst);
+    const std::wstring dstRoot = VolumeRoot(dst);
+    bool network = ClassifyVolume(dst) == VolumeClass::Network;
+    bool hdd = kd == DiskKind::Hdd, same = false, srcStreams = false;
+    bool permissions = s.permissions && !move && HoldsPermissions(dst);
+    bool unknown = kd == DiskKind::Unknown && !network;
+    std::set<std::wstring> folders, roots;
+    for (const TopItem& t : items) {
+        const std::wstring folder = ParentOf(t.src);
+        if (!folders.insert(folder).second || !roots.insert(VolumeRoot(folder)).second) continue;
+        const bool remote = ClassifyVolume(folder) == VolumeClass::Network;
+        const DiskKind k = KindOf(folder);
+        network = network || remote;
+        hdd = hdd || k == DiskKind::Hdd;
+        unknown = unknown || (k == DiskKind::Unknown && !remote);
+        same = same || SameDisk(folder, dst);
+        srcStreams = srcStreams || HoldsStreams(folder, true);
+        permissions = permissions && HoldsPermissions(folder);
+    }
+    // A USB adapter may not tell what is behind it: not as many as for an SSD then.
+    int workers = s.workers > 0 ? s.workers : hdd ? (same ? 1 : 2) : unknown ? 4 : 16;
     workers = std::clamp(workers, 1, kMaxWorkers);
 
     // Enough waiting files to have several folders to choose from.
     const bool spread = !hdd && workers > 1;
     auto sh = std::make_unique<Shared>(spread ? 16384 : (size_t)workers * 64, spread);
     sh->settings = s;
+    sh->settings.permissions = permissions;
     sh->workers = workers;
     sh->move = move;
-    // Not asked about between FAT drives: a source there has no named streams, and
-    // listing them fails, which would send every file to Windows.
-    if (move && !HoldsStreams(dst, false)) {
-        std::wstring folder;
-        for (const TopItem& t : items) {
-            if (sh->noStreams) break;
-            if (ParentOf(t.src) == folder) continue;
-            folder = ParentOf(t.src);
-            sh->noStreams = HoldsStreams(t.src, true);
-        }
-    }
+    sh->srcStreams = srcStreams;
+    sh->noStreams = srcStreams && !HoldsStreams(dst, false);
+    if (IsFat(FileSystemOf(dstRoot))) sh->maxFile = 0xFFFFFFFF;
+    ULARGE_INTEGER space;
+    const DWORD into = GetFileAttributesW(Verbatim(dst).c_str());
+    if (!(into & FILE_ATTRIBUTE_COMPRESSED) &&
+        GetDiskFreeSpaceExW(Verbatim(Join(dst, L"")).c_str(), &space, nullptr, nullptr))
+        sh->freeSpace = space.QuadPart;
     sh->flush = kd != DiskKind::Hdd;  // far too slow there, one file at a time
     sh->plan = PlanFor(hdd, same);
-    bool network = ClassifyVolume(src) == VolumeClass::Network ||
-                   ClassifyVolume(dst) == VolumeClass::Network;
+    if (unknown) sh->plan.oneAtATime = true;
     sh->plan.darter = s.darterLarge && !network;
     // Darter runs several large files at once on SSDs; inside Explorer that
     // is capped at 4 to keep memory use modest (4 x 32 MB of buffers).
     LONG gate = sh->plan.oneAtATime ? 1 : 4;
     sh->largeGate = CreateSemaphoreW(nullptr, gate, gate, nullptr);
 
+    sh->KeepAwake(true);
     std::vector<HANDLE> threads;
-    for (int i = 0; i < workers; i++) {
+    for (int i = 0; sh->largeGate && i < workers; i++) {
         HANDLE t = CreateThread(nullptr, 0, WorkerThread, sh.get(), 0, nullptr);
         if (t) threads.push_back(t);
     }
@@ -1551,11 +2178,18 @@ Result Run(const std::vector<TopItem>& items, const Settings& s, Ui* ui,
         WaitForSingleObject(counter, INFINITE);
         CloseHandle(counter);
     }
-    if (ui) ui->Update(*sh);
-    CloseHandle(sh->largeGate);
+    if (ui) {
+        ui->Update(*sh);
+        // Pressed while the last file was finished.
+        if (ui->Cancelled() && !sh->stop) sh->Stop();
+    }
+    if (sh->largeGate) CloseHandle(sh->largeGate);
+    sh->KeepAwake(false);
 
     res.cancelled = sh->stop && !sh->fatalError;
     res.fatalError = sh->fatalError;
+    res.needed = sh->needed;
+    res.freeSpace = sh->freeSpace;
     res.files = sh->filesDone;
     res.bytes = sh->bytesDone;
     res.largeDarter = sh->largeDarter;
@@ -1580,34 +2214,17 @@ void FinishDirs(Shared* sh) {
 //
 // Runs only after everything has been copied, and never after Cancel or a full
 // disk, so an interrupted move leaves every source file where it was. A file is
-// removed only if it is still the one that was copied and its copy is complete,
+// removed only if it is still the one that was copied and its copy is complete (and
+// held open, so that it stays that way),
 // and a folder only when it is empty: whatever was added to it meanwhile, or was
 // not copied, stays.
-
-// Removes what the handle is open on. Fails on a folder that is not empty.
-bool RemoveOpen(HANDLE h, DWORD attrs) {
-    FILE_DISPOSITION_INFO_EX ex = {};
-    ex.Flags = FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS |
-               FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE;
-    if (SetFileInformationByHandle(h, FileDispositionInfoEx, &ex, sizeof(ex))) return true;
-    const DWORD err = GetLastError();
-    // FAT and exFAT do not know the call above.
-    if (err != ERROR_INVALID_PARAMETER && err != ERROR_INVALID_FUNCTION &&
-        err != ERROR_NOT_SUPPORTED)
-        return false;
-    FILE_DISPOSITION_INFO plain = {TRUE};
-    if (attrs & FILE_ATTRIBUTE_READONLY) {
-        SetLastError(ERROR_ACCESS_DENIED);  // see RemoveThread
-        return false;
-    }
-    return SetFileInformationByHandle(h, FileDispositionInfo, &plain, sizeof(plain)) != 0;
-}
 
 struct Sources {
     Shared* sh;
     size_t from = 0, to = 0;  // the part of Shared::arrived being worked on
     std::atomic<size_t> next{0};
-    std::vector<HANDLE> open;  // sources that can go, held so that nobody changes them
+    std::vector<HANDLE> open;    // sources that can go, held so that nobody changes them
+    std::vector<HANDLE> copies;  // and their copies
     std::vector<DWORD> attrs;
     std::atomic<uint64_t> removed{0}, kept{0};
     void Keep(const std::wstring& src, const wchar_t* why) {
@@ -1622,14 +2239,17 @@ std::wstring DstOf(const Shared* sh, const Arrived& a) {
     return a.folder == kNoFolder ? a.dst : Join(sh->dirs[a.folder].dst, a.name);
 }
 
-HANDLE OpenToWriteOut(const std::wstring& path) {
+// Opens a finished copy so that nobody can change or remove it, and with `write` so that
+// it can be written out. Not for reading: an antivirus program then looks through each
+// file first, which took ten times as long as the rest.
+HANDLE OpenCopy(const std::wstring& path, bool write) {
     auto open = [&] {
-        return CreateFileW(path.c_str(), GENERIC_WRITE,
-                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                           OPEN_EXISTING, 0, nullptr);
+        return CreateFileW(path.c_str(), write ? GENERIC_WRITE : DELETE | FILE_WRITE_ATTRIBUTES,
+                           FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT,
+                           nullptr);
     };
     HANDLE h = open();
-    if (h != INVALID_HANDLE_VALUE || GetLastError() != ERROR_ACCESS_DENIED) return h;
+    if (h != INVALID_HANDLE_VALUE || GetLastError() != ERROR_ACCESS_DENIED || !write) return h;
     // A read-only file does not open for writing.
     const DWORD attrs = GetFileAttributesW(path.c_str());
     if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_READONLY)) return h;
@@ -1639,18 +2259,6 @@ HANDLE OpenToWriteOut(const std::wstring& path) {
     SetFileAttributesW(path.c_str(), attrs);
     SetLastError(err);
     return h;
-}
-
-// Whether a copy has the write time of its source, as far as its file system can
-// tell: FAT keeps times in steps of 2 s and exFAT of 10 ms. A time that is not on
-// such a step has to be the same exactly.
-bool SameTime(const FILETIME& copy, const FILETIME& source) {
-    const uint64_t c = ((uint64_t)copy.dwHighDateTime << 32) | copy.dwLowDateTime;
-    const uint64_t w = ((uint64_t)source.dwHighDateTime << 32) | source.dwLowDateTime;
-    const uint64_t apart = c > w ? c - w : w - c;
-    for (uint64_t step : {20000000ull, 100000ull})
-        if (c % step == 0 && apart < step) return true;
-    return apart == 0;
 }
 
 // Windows writes small files to the disk a while after they were copied. Not
@@ -1668,9 +2276,17 @@ bool HandToDisk(HANDLE h) {
     return FlushFileBuffers(h) != FALSE;
 }
 
+// Whether a file is still the copy made here.
+bool IsCopy(HANDLE h, const Arrived& a, BY_HANDLE_FILE_INFORMATION* f) {
+    return GetFileInformationByHandle(h, f) &&
+           !(f->dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+           (((uint64_t)f->nFileSizeHigh << 32) | f->nFileSizeLow) == a.size &&
+           SameTime(f->ftLastWriteTime, a.written);
+}
+
 // The source as a handle to remove it by, if everything is right with it and its
-// copy. Removes nothing yet.
-HANDLE CheckSource(Sources* s, const Arrived& a, DWORD* attrs) {
+// copy. Removes nothing yet. `copy` gets the copy's.
+HANDLE CheckSource(Sources* s, const Arrived& a, DWORD* attrs, HANDLE* copy) {
     const std::wstring src = SrcOf(s->sh, a), dst = DstOf(s->sh, a);
     Handle h(OpenToRemove(src));
     for (int i = 0; i < 10 && !h.Ok() && Retryable(GetLastError()); i++) {
@@ -1682,17 +2298,13 @@ HANDLE CheckSource(Sources* s, const Arrived& a, DWORD* attrs) {
         if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) return nullptr;
         // In use, protected, ...: Windows moves it, with its own questions. For
         // that the copy goes again, if it is still the one made here.
-        WIN32_FILE_ATTRIBUTE_DATA f;
-        if (Exists(src) && GetFileAttributesExW(Verbatim(dst).c_str(), GetFileExInfoStandard, &f) &&
-            !(f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-            (((uint64_t)f.nFileSizeHigh << 32) | f.nFileSizeLow) == a.size &&
-            SameTime(f.ftLastWriteTime, a.written)) {
-            Handle c(OpenToRemove(dst));
-            if (c.Ok() && RemoveOpen(c.h, f.dwFileAttributes)) {
-                // Not "fresh": it is in that list already.
-                s->sh->AddFallback(src, dst, false);
-                return nullptr;
-            }
+        BY_HANDLE_FILE_INFORMATION f;
+        Handle c(OpenToRemove(dst));
+        if (Exists(src) && c.Ok() && IsCopy(c.h, a, &f) &&
+            RemoveFile(c.h, dst, f.dwFileAttributes)) {
+            // Not "fresh": it is in that list already.
+            s->sh->AddFallback(src, dst, false);
+            return nullptr;
         }
         s->Keep(src, L"Copied, but could not be removed from the source: ");
         return nullptr;
@@ -1705,29 +2317,33 @@ HANDLE CheckSource(Sources* s, const Arrived& a, DWORD* attrs) {
         return nullptr;
     }
     const std::wstring path = Verbatim(dst);
-    Handle c(s->sh->flush ? OpenToWriteOut(path) : INVALID_HANDLE_VALUE);
+    Handle c(OpenCopy(path, s->sh->flush));
     // Others look into new files too, like an indexer.
-    for (int i = 0; s->sh->flush && i < 10 && !c.Ok() && Retryable(GetLastError()); i++) {
+    for (int i = 0; i < 10 && !c.Ok() && Retryable(GetLastError()); i++) {
         Sleep(50);
-        c.h = OpenToWriteOut(path);
+        c.h = OpenCopy(path, s->sh->flush);
     }
-    uint64_t size = ~0ull;
-    LARGE_INTEGER n;
-    WIN32_FILE_ATTRIBUTE_DATA f;
-    if (c.Ok()) {
-        if (GetFileSizeEx(c.h, &n)) size = (uint64_t)n.QuadPart;
-    } else if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &f) &&
-               !(f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-        size = ((uint64_t)f.nFileSizeHigh << 32) | f.nFileSizeLow;
-    }
-    if (size != a.size) {
-        s->Keep(src, L"The copy is not complete, so the source was kept: ");
+    BY_HANDLE_FILE_INFORMATION f;
+    if (!c.Ok()) {
+        const DWORD err = GetLastError();
+        s->Keep(src, err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND
+                         ? L"The copy is gone, so the source was kept: "
+                         : L"The copy could not be checked, so the source was kept: ");
         return nullptr;
     }
-    if (s->sh->flush && !(c.Ok() && HandToDisk(c.h))) {
+    if (!IsCopy(c.h, a, &f)) {
+        s->Keep(src, L"The copy was changed or is not complete, so the source was kept: ");
+        return nullptr;
+    }
+    // A moved file keeps its creation time; Windows' engine gives copies a new one.
+    if (CompareFileTime(&f.ftCreationTime, &now.ftCreationTime) &&
+        !SetFileTime(c.h, &now.ftCreationTime, nullptr, nullptr))
+        s->sh->folderFailures++;  // only worth a line in the log
+    if (s->sh->flush && !HandToDisk(c.h)) {
         s->Keep(src, L"The copy could not be written out, so the source was kept: ");
         return nullptr;
     }
+    *copy = std::exchange(c.h, INVALID_HANDLE_VALUE);
     *attrs = now.dwFileAttributes;
     HANDLE out = h.h;
     h.h = INVALID_HANDLE_VALUE;  // the caller closes it
@@ -1736,68 +2352,74 @@ HANDLE CheckSource(Sources* s, const Arrived& a, DWORD* attrs) {
 
 DWORD WINAPI CheckThread(void* param) {
     auto* s = static_cast<Sources*>(param);
-    for (size_t i; (i = s->next++) < s->to;)
-        s->open[i - s->from] = CheckSource(s, s->sh->arrived[i], &s->attrs[i - s->from]);
+    for (size_t i; (i = s->next++) < s->to;) {
+        s->sh->WaitWhilePaused();
+        if (s->sh->stop) break;
+        const size_t k = i - s->from;
+        s->open[k] = CheckSource(s, s->sh->arrived[i], &s->attrs[k], &s->copies[k]);
+    }
     return 0;
 }
 
+// Also closes the handles, after Cancel too.
 DWORD WINAPI RemoveThread(void* param) {
     auto* s = static_cast<Sources*>(param);
     for (size_t i; (i = s->next++) < s->to;) {
-        Handle h(s->open[i - s->from]);
-        if (!h.h) continue;
-        const DWORD attrs = s->attrs[i - s->from];
-        bool gone = RemoveOpen(h.h, attrs);
-        if (!gone && (attrs & FILE_ATTRIBUTE_READONLY)) {
-            const std::wstring path = Verbatim(SrcOf(s->sh, s->sh->arrived[i]));
-            SetFileAttributesW(path.c_str(), attrs & ~FILE_ATTRIBUTE_READONLY);
-            gone = RemoveOpen(h.h, 0);
-            if (!gone) SetFileAttributesW(path.c_str(), attrs);
-        }
-        if (gone)
+        Handle copy(s->copies[i - s->from]), h(s->open[i - s->from]);
+        s->sh->WaitWhilePaused();
+        if (!h.Ok() || s->sh->stop) continue;
+        const std::wstring path = SrcOf(s->sh, s->sh->arrived[i]);
+        if (RemoveFile(h.h, path, s->attrs[i - s->from]))
             s->removed++;
         else
-            s->Keep(SrcOf(s->sh, s->sh->arrived[i]),
-                    L"Copied, but could not be removed from the source: ");
+            s->Keep(path, L"Copied, but could not be removed from the source: ");
     }
     return 0;
 }
 
 // Runs `thread` a few times at once, until this part's files are through.
-void ForPart(Sources* s, LPTHREAD_START_ROUTINE thread) {
+void ForPart(Sources* s, LPTHREAD_START_ROUTINE thread, Ui* ui) {
     s->next = s->from;
     std::vector<HANDLE> threads;
-    const size_t want = std::min<size_t>({(size_t)s->sh->workers, 8, (s->to - s->from) / 64});
+    // Also for a few files, which can be big: this thread is Explorer's window.
+    const size_t files = s->to - s->from;
+    const size_t want = std::min<size_t>(
+        {(size_t)s->sh->workers, 8, std::max(files / 64, std::min<size_t>(files, 4))});
     for (size_t i = 0; i < want; i++)
         if (HANDLE t = CreateThread(nullptr, 0, thread, s, 0, nullptr)) threads.push_back(t);
     if (threads.empty()) thread(s);
     for (HANDLE t : threads) {
-        WaitAlive(t, s->sh, nullptr);
+        WaitAlive(t, s->sh, ui);
         CloseHandle(t);
     }
 }
 
 // Returns how many files were removed. The caller has checked that the copy ran
 // to its end. Files that Windows has to move after all are added to `fallback`.
-uint64_t RemoveSources(Shared* sh, std::vector<Fallback>* fallback) {
+// Cancel still works: the sources that are there then stay.
+uint64_t RemoveSources(Shared* sh, std::vector<Fallback>* fallback, Ui* ui = nullptr) {
     if (!sh || !sh->move || sh->stop || sh->fatalError) return 0;
+    if (sh->incomplete) {
+        sh->Note(L"So nothing was removed from the source.");
+        return 0;
+    }
+    sh->KeepAwake(true);
     constexpr size_t kPart = 10000;  // files held open at the same time
     Sources s{sh};
     const size_t before = sh->fallback.size();
-    for (; s.from < sh->arrived.size(); s.from = s.to) {
+    for (; s.from < sh->arrived.size() && !sh->stop; s.from = s.to) {
         s.to = std::min(s.from + kPart, sh->arrived.size());
         s.open.assign(s.to - s.from, nullptr);
+        s.copies.assign(s.to - s.from, nullptr);
         s.attrs.assign(s.to - s.from, 0);
-        ForPart(&s, CheckThread);
+        ForPart(&s, CheckThread, ui);
         // The disk empties its own cache, with all that was handed to it before.
-        // Asked for through a copy that is there.
-        bool safe = !sh->flush, tried = false;
-        for (size_t i = s.from; i < s.to && !safe && !tried; i++) {
-            if (!s.open[i - s.from]) continue;
-            Handle c(OpenToWriteOut(Verbatim(DstOf(sh, sh->arrived[i]))));
-            if (!c.Ok()) continue;
-            tried = true;
-            safe = FlushFileBuffers(c.h) != FALSE;
+        // Asked for through one of the copies, as they are all on one volume.
+        bool safe = !sh->flush || sh->stop;
+        for (size_t i = 0; i < s.copies.size() && !safe; i++) {
+            if (!s.copies[i]) continue;
+            safe = FlushFileBuffers(s.copies[i]) != FALSE;
+            break;
         }
         for (size_t i = s.from; i < s.to && !safe; i++) {
             HANDLE& h = s.open[i - s.from];
@@ -1807,17 +2429,19 @@ uint64_t RemoveSources(Shared* sh, std::vector<Fallback>* fallback) {
             s.Keep(SrcOf(sh, sh->arrived[i]),
                    L"The copy could not be written out, so the source was kept: ");
         }
-        ForPart(&s, RemoveThread);
+        ForPart(&s, RemoveThread, ui);
     }
+    sh->KeepAwake(false);
     fallback->insert(fallback->end(), sh->fallback.begin() + before, sh->fallback.end());
     return s.removed;
 }
 
 // After Windows has moved what was left to it.
 void RemoveSourceFolders(Shared* sh) {
-    if (!sh || !sh->move || sh->stop || sh->fatalError) return;
+    if (!sh || !sh->move || sh->stop || sh->fatalError || sh->incomplete) return;
     // The folders, inner ones first.
     for (auto it = sh->dirs.rbegin(); it != sh->dirs.rend(); ++it) {
+        if (it->keep) continue;
         const std::wstring path = Verbatim(it->src);
         const DWORD attrs = GetFileAttributesW(path.c_str());
         if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) continue;
@@ -1835,43 +2459,54 @@ void RemoveSourceFolders(Shared* sh) {
 // that was cut short (Explorer ended, a rename back failed) is put right the
 // next time the mod loads.
 
-// Renames without replacing. Waits a little for a scanner to let go of a file.
-bool RenameWait(const std::wstring& from, const std::wstring& to, ULONGLONG deadline) {
-    for (;;) {
-        if (MoveFileExW(Verbatim(from).c_str(), Verbatim(to).c_str(), 0)) return true;
-        DWORD err = GetLastError();
-        if ((err != ERROR_ACCESS_DENIED && err != ERROR_SHARING_VIOLATION) ||
-            GetTickCount64() >= deadline)
-            return false;
-        Sleep(50);
-    }
-}
-
-// Deletes a stand-in: an empty folder, or a file of 0 bytes. Anything else stays.
+// Deletes a stand-in: an empty folder, or a file of 0 bytes, neither with named
+// streams. Anything else stays.
 void RemoveStandIn(const std::wstring& path) {
     WIN32_FILE_ATTRIBUTE_DATA d;
-    if (!GetFileAttributesExW(Verbatim(path).c_str(), GetFileExInfoStandard, &d)) return;
+    std::vector<std::wstring> streams;
+    if (!GetFileAttributesExW(Verbatim(path).c_str(), GetFileExInfoStandard, &d) ||
+        ListStreams(path, &streams) || !streams.empty())
+        return;
     if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
         RemoveDirectoryW(Verbatim(path).c_str());
     else if (!d.nFileSizeHigh && !d.nFileSizeLow)
         DeleteFileW(Verbatim(path).c_str());
 }
 
+// Tells this very file or folder from another one that has its name later. Starts with
+// a character no path has; empty when Windows does not tell.
+std::wstring IdOf(const std::wstring& path) {
+    Handle h(CreateFileW(Verbatim(path).c_str(), 0,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                         OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                         nullptr));
+    BY_HANDLE_FILE_INFORMATION f;
+    if (!h.Ok() || !GetFileInformationByHandle(h.h, &f)) return std::wstring();
+    wchar_t id[80];
+    swprintf(id, ARRAYSIZE(id), L"|%lx-%lx-%lx-%lx-%lx", f.dwVolumeSerialNumber, f.nFileIndexHigh,
+             f.nFileIndexLow, f.ftCreationTime.dwHighDateTime, f.ftCreationTime.dwLowDateTime);
+    return id;
+}
+
 struct Swap {
     std::wstring real, aside;
 };
 
-// One "aside<TAB>real" line per item; without an aside name, `real` is only a
-// stand-in to remove (where a moved item came from). The handle stays open without sharing
-// while the renaming runs, so another Explorer process leaves the journal alone.
-HANDLE WriteUndoJournal(const std::wstring& path, const std::vector<Swap>& swaps) {
+// One "aside<TAB>real" line per item. A line with the ID of a stand-in instead of an
+// aside name says that it is to be removed (where a moved item came from); it is added
+// once the stand-in is there. The handle stays open without sharing while the renaming
+// runs, so another Explorer process leaves the journal alone.
+bool AddToJournal(HANDLE h, const std::vector<Swap>& swaps) {
     std::wstring text;
     for (const Swap& w : swaps) text += w.aside + L'\t' + w.real + L'\n';
+    DWORD size = (DWORD)(text.size() * sizeof(wchar_t)), put = 0;
+    return WriteFile(h, text.data(), size, &put, nullptr) && put == size && FlushFileBuffers(h);
+}
+HANDLE WriteUndoJournal(const std::wstring& path, const std::vector<Swap>& swaps) {
     HANDLE h = CreateFileW(Verbatim(path).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
                            FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) return h;
-    DWORD size = (DWORD)(text.size() * sizeof(wchar_t)), put = 0;
-    if (!WriteFile(h, text.data(), size, &put, nullptr) || put != size || !FlushFileBuffers(h)) {
+    if (!AddToJournal(h, swaps)) {
         CloseHandle(h);
         DeleteFileW(Verbatim(path).c_str());
         return INVALID_HANDLE_VALUE;
@@ -1882,8 +2517,9 @@ HANDLE WriteUndoJournal(const std::wstring& path, const std::vector<Swap>& swaps
 // Gives one item its name back, if it still has the temporary one. Only a
 // stand-in is removed to make room; anything else under the name stays.
 bool RestoreSwap(const Swap& w) {
-    if (w.aside.empty()) {
-        RemoveStandIn(w.real);
+    if (w.aside.empty()) return true;  // from 1.0.4 and before: no telling whose it is
+    if (w.aside[0] == L'|') {
+        if (IdOf(w.real) == w.aside) RemoveStandIn(w.real);
         return true;
     }
     if (GetFileAttributesW(Verbatim(w.aside).c_str()) == INVALID_FILE_ATTRIBUTES) {
@@ -1920,14 +2556,27 @@ void RecoverScratch(const std::wstring& root) {
     if (h == INVALID_HANDLE_VALUE) {
         // In use: the recording is running in another Explorer process.
         if (GetLastError() != ERROR_FILE_NOT_FOUND) return;
+        // One that is starting there now has not written it yet.
+        WIN32_FILE_ATTRIBUTE_DATA d;
+        FILETIME now;
+        GetSystemTimeAsFileTime(&now);
+        auto number = [](const FILETIME& t) {
+            return ((uint64_t)t.dwHighDateTime << 32) | t.dwLowDateTime;
+        };
+        if (!GetFileAttributesExW(Verbatim(root).c_str(), GetFileExInfoStandard, &d) ||
+            number(now) - number(d.ftCreationTime) < 60 * 10000000ull)
+            return;
     } else {
         LARGE_INTEGER size = {};
         std::wstring text;
         DWORD got = 0;
-        if (GetFileSizeEx(h, &size) && size.QuadPart < (16 << 20)) {
+        // One that cannot be read stays, for the next time.
+        restored = GetFileSizeEx(h, &size) && size.QuadPart < (16 << 20);
+        if (restored) {
             text.resize((size_t)size.QuadPart / sizeof(wchar_t));
-            if (!ReadFile(h, text.data(), (DWORD)(text.size() * sizeof(wchar_t)), &got, nullptr))
-                got = 0;
+            const DWORD want = (DWORD)(text.size() * sizeof(wchar_t));
+            if (!ReadFile(h, text.data(), want, &got, nullptr)) got = 0;
+            restored = got == want;
             text.resize(got / sizeof(wchar_t));
         }
         // A line cut off by a crash has no end: no rename had happened then.
@@ -1989,6 +2638,7 @@ enum : size_t {
     kDeleteItems = 19,
     kNewItem = 20,
     kPerformOperations = 21,
+    kGetAnyOperationsAborted = 22,
 };
 
 using Release_t = ULONG(STDMETHODCALLTYPE*)(IFileOperation*);
@@ -2006,6 +2656,7 @@ using DeleteItem_t = HRESULT(STDMETHODCALLTYPE*)(IFileOperation*, IShellItem*, I
 using DeleteItems_t = HRESULT(STDMETHODCALLTYPE*)(IFileOperation*, IUnknown*);
 using NewItem_t = HRESULT(STDMETHODCALLTYPE*)(IFileOperation*, IShellItem*, DWORD, LPCWSTR, LPCWSTR, IFileOperationProgressSink*);
 using Perform_t = HRESULT(STDMETHODCALLTYPE*)(IFileOperation*);
+using GetAborted_t = HRESULT(STDMETHODCALLTYPE*)(IFileOperation*, BOOL*);
 
 Release_t g_Release;
 Advise_t g_Advise;
@@ -2025,6 +2676,7 @@ DeleteItem_t g_DeleteItem;
 DeleteItems_t g_DeleteItems;
 NewItem_t g_NewItem;
 Perform_t g_Perform;
+GetAborted_t g_GetAborted;
 
 // What was queued on one IFileOperation object.
 struct OpState {
@@ -2034,7 +2686,14 @@ struct OpState {
     const wchar_t* why = nullptr;  // first reason, for the log
     bool move = false;             // of all items; a mix is left to Windows
     std::vector<TopItem> items;
-    std::vector<std::pair<DWORD, IFileOperationProgressSink*>> sinks;  // AddRef'd
+    // The operation holds them itself until Unadvise or its end, so there is no AddRef
+    // here: the mod could be unloaded on another thread than theirs.
+    std::vector<std::pair<DWORD, IFileOperationProgressSink*>> sinks;
+    // Windows' object still has the items of an earlier run the mod did: it empties its
+    // list only when it runs itself, and must not do them again.
+    bool stale = false;
+    bool ours = false;     // the last run was the mod's, and
+    bool aborted = false;  // whether something was cancelled in it
 };
 
 SRWLOCK g_lock = SRWLOCK_INIT;
@@ -2042,14 +2701,29 @@ std::unordered_map<IFileOperation*, OpState> g_ops;
 std::atomic<size_t> g_opCount{0};
 Settings g_settings;
 std::atomic<bool> g_unloading{false};
-// Calls of Perform_Hook that have not returned, the ones left to Windows too:
-// the mod is not unloaded under them.
+// Calls of the hooks that have not returned, the ones left to Windows too: the mod is
+// not unloaded under them.
 std::atomic<int> g_inHook{0};
 struct InHook {
     InHook() { g_inHook++; }
     ~InHook() { g_inHook--; }
 };
 thread_local bool t_bypass = false;
+// The operation this thread makes for the mod itself. Nothing is recorded for it.
+thread_local IFileOperation* t_own = nullptr;
+struct OwnOperation {
+    const bool bypass = t_bypass;
+    IFileOperation* const own = t_own;
+    explicit OwnOperation(IFileOperation* op) { t_bypass = true, t_own = op; }
+    ~OwnOperation() { t_bypass = bypass, t_own = own; }
+};
+// Passes on a request to end the thread that came during an operation, see
+// PumpMessages.
+struct QuitGuard {
+    ~QuitGuard() {
+        if (std::exchange(t_quit, false)) PostQuitMessage(t_quitCode);
+    }
+};
 
 OpState& StateLocked(IFileOperation* op) {
     auto [it, inserted] = g_ops.try_emplace(op);
@@ -2057,20 +2731,8 @@ OpState& StateLocked(IFileOperation* op) {
     return it->second;
 }
 
-void ReleaseSinks(OpState& s) {
-    for (auto& p : s.sinks) p.second->Release();
-    s.sinks.clear();
-}
-
-void EraseLocked(IFileOperation* op) {
-    auto it = g_ops.find(op);
-    if (it == g_ops.end()) return;
-    ReleaseSinks(it->second);
-    g_ops.erase(it);
-    g_opCount--;
-}
-
 void MarkUnsupported(IFileOperation* op, const wchar_t* why) {
+    if (op == t_own) return;
     SrwGuard g(&g_lock);
     OpState& s = StateLocked(op);
     if (!s.unsupported) s.why = why;
@@ -2087,9 +2749,8 @@ std::wstring FsPath(IShellItem* item) {
 }
 
 // Records one queued copy or move. False: not a plain one in the file system.
-bool AddItem(OpState& s, IShellItem* item, const std::wstring& destFolder, LPCWSTR name,
+bool AddItem(OpState& s, const std::wstring& src, const std::wstring& destFolder, LPCWSTR name,
              bool move) {
-    std::wstring src = FsPath(item);
     if (src.empty() || destFolder.empty()) return false;
     if (!s.items.empty() && s.move != move) return false;
     s.move = move;
@@ -2101,8 +2762,8 @@ bool AddItem(OpState& s, IShellItem* item, const std::wstring& destFolder, LPCWS
     return true;
 }
 
-// The items behind CopyItems' IUnknown: IShellItemArray, IDataObject,
-// IEnumShellItems, IPersistIDList or one IShellItem.
+// The items behind CopyItems' IUnknown: IShellItemArray, IDataObject, IPersistIDList or
+// one IShellItem. Not IEnumShellItems: it can be gone through only once, by Windows.
 bool CollectItems(IUnknown* items, std::vector<IShellItem*>& out) {
     IShellItemArray* arr = nullptr;
     if (FAILED(items->QueryInterface(IID_PPV_ARGS(&arr)))) {
@@ -2123,22 +2784,6 @@ bool CollectItems(IUnknown* items, std::vector<IShellItem*>& out) {
         }
         arr->Release();
         return ok;
-    }
-    IEnumShellItems* en = nullptr;
-    if (SUCCEEDED(items->QueryInterface(IID_PPV_ARGS(&en)))) {
-        for (;;) {
-            IShellItem* it = nullptr;
-            ULONG got = 0;
-            HRESULT hr = en->Next(1, &it, &got);
-            if (FAILED(hr)) {
-                en->Release();
-                return false;
-            }
-            if (hr != S_OK || !got) break;
-            out.push_back(it);
-        }
-        en->Release();
-        return true;
     }
     IPersistIDList* pid = nullptr;
     if (SUCCEEDED(items->QueryInterface(IID_PPV_ARGS(&pid)))) {
@@ -2164,24 +2809,29 @@ bool CollectItems(IUnknown* items, std::vector<IShellItem*>& out) {
 // --- Hooks: recording -------------------------------------------------------
 
 ULONG STDMETHODCALLTYPE Release_Hook(IFileOperation* op) {
-    ULONG refs = g_Release(op);
-    if (refs == 0 && g_opCount.load(std::memory_order_relaxed)) {
+    InHook inHook;
+    if (g_opCount.load(std::memory_order_relaxed)) {
+        // Forgotten before the last release and not after it: another operation can
+        // have the address by then.
         AcquireSRWLockShared(&g_lock);
-        bool known = g_ops.find(op) != g_ops.end();
+        const bool known = g_ops.find(op) != g_ops.end();
         ReleaseSRWLockShared(&g_lock);
         if (known) {
-            SrwGuard g(&g_lock);
-            EraseLocked(op);
+            op->AddRef();
+            if (g_Release(op) == 1) {
+                SrwGuard g(&g_lock);
+                if (g_ops.erase(op)) g_opCount--;
+            }
         }
     }
-    return refs;
+    return g_Release(op);
 }
 
 HRESULT STDMETHODCALLTYPE Advise_Hook(IFileOperation* op, IFileOperationProgressSink* sink,
                                       DWORD* cookie) {
+    InHook inHook;
     HRESULT hr = g_Advise(op, sink, cookie);
-    if (SUCCEEDED(hr) && sink && cookie) {
-        sink->AddRef();
+    if (SUCCEEDED(hr) && sink && cookie && op != t_own) {
         SrwGuard g(&g_lock);
         StateLocked(op).sinks.push_back({*cookie, sink});
     }
@@ -2189,29 +2839,20 @@ HRESULT STDMETHODCALLTYPE Advise_Hook(IFileOperation* op, IFileOperationProgress
 }
 
 HRESULT STDMETHODCALLTYPE Unadvise_Hook(IFileOperation* op, DWORD cookie) {
-    HRESULT hr = g_Unadvise(op, cookie);
-    IFileOperationProgressSink* drop = nullptr;
+    InHook inHook;
     {
         SrwGuard g(&g_lock);
         auto it = g_ops.find(op);
-        if (it != g_ops.end()) {
-            auto& v = it->second.sinks;
-            for (size_t i = 0; i < v.size(); i++) {
-                if (v[i].first == cookie) {
-                    drop = v[i].second;
-                    v.erase(v.begin() + i);
-                    break;
-                }
-            }
-        }
+        if (it != g_ops.end())
+            std::erase_if(it->second.sinks, [&](const auto& s) { return s.first == cookie; });
     }
-    if (drop) drop->Release();
-    return hr;
+    return g_Unadvise(op, cookie);
 }
 
 HRESULT STDMETHODCALLTYPE SetFlags_Hook(IFileOperation* op, DWORD flags) {
+    InHook inHook;
     HRESULT hr = g_SetFlags(op, flags);
-    if (SUCCEEDED(hr)) {
+    if (SUCCEEDED(hr) && op != t_own) {
         SrwGuard g(&g_lock);
         StateLocked(op).flags = flags;
     }
@@ -2219,47 +2860,70 @@ HRESULT STDMETHODCALLTYPE SetFlags_Hook(IFileOperation* op, DWORD flags) {
 }
 
 HRESULT STDMETHODCALLTYPE SetOwner_Hook(IFileOperation* op, HWND owner) {
+    InHook inHook;
     HRESULT hr = g_SetOwner(op, owner);
-    if (SUCCEEDED(hr)) {
+    if (SUCCEEDED(hr) && op != t_own) {
         SrwGuard g(&g_lock);
         StateLocked(op).owner = owner;
     }
     return hr;
 }
 
+// Windows' object knows nothing of what the mod did.
+HRESULT STDMETHODCALLTYPE GetAborted_Hook(IFileOperation* op, BOOL* aborted) {
+    InHook inHook;
+    if (aborted) {
+        SrwGuard g(&g_lock);
+        auto it = g_ops.find(op);
+        if (it != g_ops.end() && it->second.ours) {
+            *aborted = it->second.aborted;
+            return S_OK;
+        }
+    }
+    return g_GetAborted(op, aborted);
+}
+
 HRESULT STDMETHODCALLTYPE SetProgressDialog_Hook(IFileOperation* op, IOperationsProgressDialog* d) {
+    InHook inHook;
     MarkUnsupported(op, L"caller's own progress dialog");
     return g_SetProgressDialog(op, d);
 }
 
 HRESULT STDMETHODCALLTYPE ApplyPropertiesToItem_Hook(IFileOperation* op, IUnknown* i) {
+    InHook inHook;
     MarkUnsupported(op, L"property change");
     return g_ApplyPropertiesToItem(op, i);
 }
 HRESULT STDMETHODCALLTYPE ApplyPropertiesToItems_Hook(IFileOperation* op, IUnknown* i) {
+    InHook inHook;
     MarkUnsupported(op, L"property change");
     return g_ApplyPropertiesToItems(op, i);
 }
 HRESULT STDMETHODCALLTYPE RenameItem_Hook(IFileOperation* op, IShellItem* i, LPCWSTR n,
                                           IFileOperationProgressSink* s) {
+    InHook inHook;
     MarkUnsupported(op, L"rename");
     return g_RenameItem(op, i, n, s);
 }
 HRESULT STDMETHODCALLTYPE RenameItems_Hook(IFileOperation* op, IUnknown* i, LPCWSTR n) {
+    InHook inHook;
     MarkUnsupported(op, L"rename");
     return g_RenameItems(op, i, n);
 }
 HRESULT STDMETHODCALLTYPE DeleteItem_Hook(IFileOperation* op, IShellItem* i,
                                           IFileOperationProgressSink* s) {
+    InHook inHook;
     MarkUnsupported(op, L"delete");
     return g_DeleteItem(op, i, s);
 }
 HRESULT STDMETHODCALLTYPE DeleteItems_Hook(IFileOperation* op, IUnknown* i) {
+    InHook inHook;
     MarkUnsupported(op, L"delete");
     return g_DeleteItems(op, i);
 }
 HRESULT STDMETHODCALLTYPE NewItem_Hook(IFileOperation* op, IShellItem* d, DWORD a, LPCWSTR n,
                                        LPCWSTR t, IFileOperationProgressSink* s) {
+    InHook inHook;
     MarkUnsupported(op, L"new item");
     return g_NewItem(op, d, a, n, t, s);
 }
@@ -2270,10 +2934,11 @@ void QueueItem(IFileOperation* op, IShellItem* item, IShellItem* dest, LPCWSTR n
         MarkUnsupported(op, L"per-item progress sink");
         return;
     }
-    std::wstring folder = FsPath(dest);
+    // Not under the lock: these are other people's objects.
+    const std::wstring src = FsPath(item), folder = FsPath(dest);
     SrwGuard g(&g_lock);
     OpState& s = StateLocked(op);
-    if (!s.unsupported && !AddItem(s, item, folder, name, move)) {
+    if (!s.unsupported && !AddItem(s, src, folder, name, move)) {
         s.unsupported = true;
         s.why = L"not a file system item";
     }
@@ -2282,42 +2947,48 @@ void QueueItem(IFileOperation* op, IShellItem* item, IShellItem* dest, LPCWSTR n
 void QueueItems(IFileOperation* op, IUnknown* items, IShellItem* dest, bool move) {
     std::vector<IShellItem*> list;
     bool ok = items && CollectItems(items, list);
-    std::wstring folder = FsPath(dest);
-    {
-        SrwGuard g(&g_lock);
-        OpState& s = StateLocked(op);
-        for (IShellItem* it : list) {
-            if (!ok || s.unsupported) break;
-            if (!AddItem(s, it, folder, nullptr, move)) ok = false;
-        }
-        if (!ok && !s.unsupported) {
-            s.unsupported = true;
-            s.why = L"not a file system item";
-        }
+    const std::wstring folder = FsPath(dest);
+    std::vector<std::wstring> paths;
+    for (IShellItem* it : list) {
+        paths.push_back(FsPath(it));
+        it->Release();
     }
-    for (IShellItem* it : list) it->Release();
+    SrwGuard g(&g_lock);
+    OpState& s = StateLocked(op);
+    for (const std::wstring& p : paths) {
+        if (!ok || s.unsupported) break;
+        if (!AddItem(s, p, folder, nullptr, move)) ok = false;
+    }
+    if (!ok && !s.unsupported) {
+        s.unsupported = true;
+        s.why = L"not a file system item";
+    }
 }
 
 HRESULT STDMETHODCALLTYPE CopyItem_Hook(IFileOperation* op, IShellItem* item, IShellItem* dest,
                                         LPCWSTR name, IFileOperationProgressSink* sink) {
+    InHook inHook;
     HRESULT hr = g_CopyItem(op, item, dest, name, sink);
-    if (SUCCEEDED(hr) && !t_bypass) QueueItem(op, item, dest, name, sink, false);
+    if (SUCCEEDED(hr) && op != t_own) QueueItem(op, item, dest, name, sink, false);
     return hr;
 }
 HRESULT STDMETHODCALLTYPE CopyItems_Hook(IFileOperation* op, IUnknown* items, IShellItem* dest) {
+    InHook inHook;
     HRESULT hr = g_CopyItems(op, items, dest);
-    if (SUCCEEDED(hr) && !t_bypass) QueueItems(op, items, dest, false);
+    if (SUCCEEDED(hr) && op != t_own) QueueItems(op, items, dest, false);
     return hr;
 }
 HRESULT STDMETHODCALLTYPE MoveItem_Hook(IFileOperation* op, IShellItem* item, IShellItem* dest,
                                         LPCWSTR name, IFileOperationProgressSink* sink) {
+    InHook inHook;
     HRESULT hr = g_MoveItem(op, item, dest, name, sink);
-    if (SUCCEEDED(hr) && !t_bypass) QueueItem(op, item, dest, name, sink, true);
+    if (SUCCEEDED(hr) && op != t_own) QueueItem(op, item, dest, name, sink, true);
     return hr;
 }
 HRESULT STDMETHODCALLTYPE MoveItems_Hook(IFileOperation* op, IUnknown* items, IShellItem* dest) {
+    InHook inHook;
     HRESULT hr = g_MoveItems(op, items, dest);
-    if (SUCCEEDED(hr) && !t_bypass) QueueItems(op, items, dest, true);
+    if (SUCCEEDED(hr) && op != t_own) QueueItems(op, items, dest, true);
     return hr;
 }
 
@@ -2352,23 +3023,33 @@ std::vector<std::wstring> KnownFolders() {
     return out;
 }
 
-// A saved web page: Windows keeps "page.htm" and its "page_files" folder together.
+// A saved web page: Windows keeps "page.htm" and its "page_files" folder together,
+// whichever of the two is selected. "_files" is translated ("-Dateien", "_dosyalar"), so
+// any such folder counts.
+constexpr wchar_t kPageSeparators[] = L"_-. ";
 bool HasConnectedFolder(const std::wstring& file) {
-    const size_t dot = file.find_last_of(L'.');
-    if (dot == std::wstring::npos || _wcsnicmp(file.c_str() + dot, L".htm", 4)) return false;
+    const std::wstring name = FileNameOf(file);
+    const size_t dot = name.find_last_of(L'.');
+    if (dot == std::wstring::npos || _wcsnicmp(name.c_str() + dot, L".htm", 4)) return false;
     WIN32_FIND_DATAW fd;
-    HANDLE f = FindFirstFileW(Verbatim(file.substr(0, dot) + L"?*").c_str(), &fd);
+    const std::wstring stem = name.substr(0, dot);
+    HANDLE f = FindFirstFileW(Verbatim(Join(ParentOf(file), stem + L"?*")).c_str(), &fd);
     if (f == INVALID_HANDLE_VALUE) return false;
-    const size_t stem = FileNameOf(file.substr(0, dot)).size();
     bool found = false;
     do {
-        // "_files" is translated ("-Dateien", "_dosyalar"); any such folder counts.
-        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && wcslen(fd.cFileName) > stem &&
-            wcschr(L"_-.", fd.cFileName[stem]))
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+            wcslen(fd.cFileName) > stem.size() && wcschr(kPageSeparators, fd.cFileName[stem.size()]))
             found = true;
     } while (!found && FindNextFileW(f, &fd));
     FindClose(f);
     return found;
+}
+bool HasConnectedPage(const std::wstring& folder) {
+    const std::wstring name = FileNameOf(folder);
+    const size_t at = name.find_last_of(kPageSeparators);
+    if (at == std::wstring::npos || !at) return false;
+    const std::wstring page = Join(ParentOf(folder), name.substr(0, at));
+    return Exists(page + L".htm") || Exists(page + L".html");
 }
 
 // Explorer's option to ask before two folders are merged.
@@ -2402,14 +3083,14 @@ bool MostlyThere(const std::vector<TopItem>& items) {
     auto less = [](const std::wstring& a, const std::wstring& b) {
         return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
     };
-    auto list = [](const std::wstring& dir, auto&& each) {
+    auto list = [&](const std::wstring& dir, auto&& each) {
         WIN32_FIND_DATAW fd;
         HANDLE f = FindFirstFileExW(Join(Verbatim(dir), L"*").c_str(), FindExInfoBasic, &fd,
                                     FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
         if (f == INVALID_HANDLE_VALUE) return;
         do {
             if (wcscmp(fd.cFileName, L".") && wcscmp(fd.cFileName, L"..")) each(fd);
-        } while (FindNextFileW(f, &fd));
+        } while (GetTickCount64() < limit && FindNextFileW(f, &fd));
         FindClose(f);
     };
     while (!stack.empty() && GetTickCount64() < limit) {
@@ -2454,11 +3135,23 @@ const wchar_t* Check(std::vector<TopItem>& items, const Settings& s, bool move, 
     // files these queries took seconds before the copy window could show.
     std::map<std::wstring, VolumeClass> volumes;
     std::map<std::pair<std::wstring, std::wstring>, bool> differ;
-    auto volumeOf = [&](const std::wstring& path, const std::wstring& folder) {
+    auto volumeOf = [&](const std::wstring& folder) {
         auto it = volumes.find(folder);
-        if (it == volumes.end()) it = volumes.emplace(folder, ClassifyVolume(path)).first;
+        if (it == volumes.end()) it = volumes.emplace(folder, ClassifyVolume(folder)).first;
         return it->second;
     };
+    // Compared by where they really are: a junction or a subst drive can lead from the
+    // destination back into the source.
+    std::map<std::wstring, std::wstring> reals;
+    auto realOf = [&](const std::wstring& folder) {
+        auto it = reals.find(folder);
+        if (it == reals.end()) it = reals.emplace(folder, RealPath(folder)).first;
+        return it->second;
+    };
+    auto less = [](const std::wstring& a, const std::wstring& b) {
+        return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+    };
+    std::set<std::wstring, decltype(less)> dirs(less);
     for (TopItem& t : items) {
         if (t.name.empty() || t.name.find_first_of(L"\\/:") != std::wstring::npos)
             return L"unusual name";
@@ -2467,8 +3160,13 @@ const wchar_t* Check(std::vector<TopItem>& items, const Settings& s, bool move, 
         DWORD fa = GetFileAttributesW(Verbatim(t.destFolder).c_str());
         if (fa == INVALID_FILE_ATTRIBUTES || !(fa & FILE_ATTRIBUTE_DIRECTORY))
             return L"destination is not a folder";
+        // Many things are decided for the destination as a whole.
+        if (_wcsicmp(t.destFolder.c_str(), items.front().destFolder.c_str()))
+            return L"several destinations";
         const std::wstring dst = t.Dst();
-        if (SameOrInside(dst, t.src)) return L"into itself";
+        const std::wstring realDst = Join(realOf(t.destFolder), t.name);
+        const std::wstring realSrc = Join(realOf(ParentOf(t.src)), FileNameOf(t.src));
+        if (SameOrInside(dst, t.src) || SameOrInside(realDst, realSrc)) return L"into itself";
         const DWORD there = GetFileAttributesW(Verbatim(dst).c_str());
         t.existed = there != INVALID_FILE_ATTRIBUTES;
         if (t.existed) {
@@ -2476,7 +3174,7 @@ const wchar_t* Check(std::vector<TopItem>& items, const Settings& s, bool move, 
             // ones that are there already. Anything less plain is all Windows'.
             if (move) return L"name conflict in a move";
             if (flags & FOF_RENAMEONCOLLISION) return L"copy under a new name";
-            if (SameOrInside(t.src, dst)) return L"into a parent folder";
+            if (SameOrInside(t.src, dst) || SameOrInside(realSrc, realDst)) return L"into a parent folder";
             if (((there & FILE_ATTRIBUTE_DIRECTORY) != 0) != t.IsDir())
                 return L"a file and a folder with one name";
             if (there & FILE_ATTRIBUTE_REPARSE_POINT) return L"destination is a link";
@@ -2487,9 +3185,14 @@ const wchar_t* Check(std::vector<TopItem>& items, const Settings& s, bool move, 
         if (t.IsDir()) {
             if (t.data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) return L"folder link";
             worthIt = true;
+            dirs.insert(realSrc);
+            if (!(flags & FOF_NO_CONNECTED_ELEMENTS) && HasConnectedPage(t.src))
+                return L"folder of a web page";
         } else {
             uint64_t size = ((uint64_t)t.data.nFileSizeHigh << 32) | t.data.nFileSizeLow;
             if (size >= kLargeLimit && s.darterLarge && !t.existed) worthIt = true;
+            // Windows does not do any of this.
+            if (s.verify || (s.permissions && !move) || (s.skipSame && t.existed)) worthIt = true;
             if (!(flags & FOF_NO_CONNECTED_ELEMENTS) && HasConnectedFolder(t.src))
                 return L"web page with its folder";
         }
@@ -2499,30 +3202,31 @@ const wchar_t* Check(std::vector<TopItem>& items, const Settings& s, bool move, 
             const auto pair = std::make_pair(ParentOf(t.src), t.destFolder);
             auto it = differ.find(pair);
             if (it == differ.end())
-                it = differ.emplace(pair, OnDifferentVolumes(t.src, t.destFolder)).first;
+                it = differ.emplace(pair, OnDifferentVolumes(pair.first, pair.second)).first;
             if (!it->second) return L"move on one drive";
         }
-        for (VolumeClass c : {volumeOf(t.src, ParentOf(t.src)),
-                              volumeOf(t.destFolder, t.destFolder)}) {
+        for (VolumeClass c : {volumeOf(ParentOf(t.src)), volumeOf(t.destFolder)}) {
             if (c == VolumeClass::Other) return L"not a plain local volume";
             if (c == VolumeClass::Network && !s.network) return L"network share";
         }
     }
+    // A folder and something inside it, as search results can have.
+    for (const TopItem& t : items)
+        for (std::wstring up = realOf(ParentOf(t.src)); up.size() > 3 && !dirs.empty();) {
+            if (dirs.count(up)) return L"an item inside another one";
+            std::wstring next = ParentOf(up);
+            if (next.size() >= up.size()) break;
+            up = std::move(next);
+        }
     // Two items with the same target name: Windows decides.
     std::vector<std::wstring> targets;
     targets.reserve(items.size());
     for (const TopItem& t : items) targets.push_back(t.Dst());
-    auto order = [](const std::wstring& a, const std::wstring& b) {
-        return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE);
-    };
-    std::sort(targets.begin(), targets.end(),
-              [&](const std::wstring& a, const std::wstring& b) {
-                  return order(a, b) == CSTR_LESS_THAN;
-              });
+    std::sort(targets.begin(), targets.end(), less);
     for (size_t i = 1; i < targets.size(); i++)
-        if (order(targets[i - 1], targets[i]) == CSTR_EQUAL) return L"two items with one name";
+        if (!less(targets[i - 1], targets[i])) return L"two items with one name";
     if (!worthIt && fresh < 2) return L"nothing to gain";
-    if (fresh < items.size() && MostlyThere(items)) return L"most files are there already";
+    if (fresh < items.size() && !s.skipSame && MostlyThere(items)) return L"most files are there already";
     return nullptr;
 }
 
@@ -2565,7 +3269,13 @@ class CopyWindow : public Ui {
         n.bytes = std::min(n.bytes, n.bytesAll);
         n.files = std::min(n.files, n.filesAll);
         n.pointsAll = (n.bytesAll >> 10) + n.filesAll * 64;
-        n.points = steady_.Step((n.bytes >> 10) + n.files * 64, n.pointsAll, step, !counted);
+        uint64_t work = (n.bytes >> 10) + n.files * 64;
+        if (sh.settings.verify) {
+            // Reading it all again is the other half of the work.
+            n.pointsAll += n.bytesAll >> 10;
+            work += std::min(sh.bytesVerified.load(), n.bytesAll) >> 10;
+        }
+        n.points = steady_.Step(work, n.pointsAll, step, !counted);
         // The bar never goes back: without the real total it stays at the start.
         if (!counted) n.points = 0;
         if (done) n.points = n.pointsAll;
@@ -2745,10 +3455,21 @@ class StatusSink : public IUnknown {
 
 using CreateDataProvider_t = HRESULT(STDMETHODCALLTYPE*)(REFIID, void**);
 
-// The threads of the copy windows, which close a little after their copies.
+// The threads of the copy windows, which close a little after their copies, and those
+// of the pastes onto and from phones.
 // Wh_ModUninit waits for them: they run this module's code.
 SRWLOCK g_windowThreadsLock = SRWLOCK_INIT;
 std::vector<HANDLE> g_windowThreads;
+
+void KeepThread(HANDLE t) {
+    SrwGuard g(&g_windowThreadsLock);
+    std::erase_if(g_windowThreads, [](HANDLE h) {
+        if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(h);  // ended
+        return true;
+    });
+    g_windowThreads.push_back(t);
+}
 
 void WaitForWindowThreads() {
     std::vector<HANDLE> threads;
@@ -2851,19 +3572,12 @@ class ModernWindow : public CopyWindow {
     // whatever the copying thread is busy with.
     static bool StartWindow(const std::shared_ptr<Link>& link) {
         auto arg = std::make_unique<std::shared_ptr<Link>>(link);
-        HANDLE t = CreateThread(nullptr, 0, Thread, arg.get(), CREATE_SUSPENDED, nullptr);
+        HANDLE t = CreateThread(nullptr, 0, Thread, arg.get(), 0, nullptr);
         if (!t) return false;
         arg.release();  // the thread's now
         // Ahead of the workers, or it opens late and stutters on a busy machine.
         SetThreadPriority(t, THREAD_PRIORITY_ABOVE_NORMAL);
-        ResumeThread(t);
-        SrwGuard g(&g_windowThreadsLock);
-        std::erase_if(g_windowThreads, [](HANDLE h) {
-            if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
-            CloseHandle(h);  // ended
-            return true;
-        });
-        g_windowThreads.push_back(t);
+        KeepThread(t);
         return true;
     }
     static DWORD WINAPI Thread(void* p) {
@@ -2966,7 +3680,15 @@ class ModernWindow : public CopyWindow {
             }
             IShellItem* it = nullptr;
             if (!item.empty() &&
-                SUCCEEDED(SHCreateItemFromParsingName(item.c_str(), nullptr, IID_PPV_ARGS(&it)))) {
+                FAILED(SHCreateItemFromParsingName(item.c_str(), nullptr, IID_PPV_ARGS(&it)))) {
+                // Not there yet, as with a file from a phone: just by its name.
+                it = nullptr;
+                if (PIDLIST_ABSOLUTE id = SHSimpleIDListFromPath(item.c_str())) {
+                    SHCreateItemFromIDList(id, IID_PPV_ARGS(&it));
+                    CoTaskMemFree(id);
+                }
+            }
+            if (it) {
                 writer_->WriteCurrentItem(it);
                 it->Release();
             }
@@ -3031,19 +3753,31 @@ IShellItem* ItemFor(const std::wstring& path) {
 }
 
 // Hands items to Windows' own copy or move, with its usual messages and prompts.
-// Returns the items that could not even be handed over.
-std::vector<std::wstring> HandToWindows(const std::vector<Fallback>& list, HWND owner,
-                                        DWORD flags, bool move) {
-    std::vector<std::wstring> lost;
-    if (list.empty()) return lost;
+struct Handed {
+    std::vector<std::wstring> lost;  // could not even be handed over
+    HRESULT hr = S_OK;
+    bool aborted = false;    // something was cancelled or skipped
+    bool cancelled = false;  // all of it was
+};
+using Sinks = std::vector<std::pair<DWORD, IFileOperationProgressSink*>>;
+Handed HandToWindows(const std::vector<Fallback>& list, HWND owner, DWORD flags, bool move,
+                     const Sinks& sinks = {}) {
+    Handed out;
+    std::vector<std::wstring>& lost = out.lost;
+    if (list.empty()) return out;
     IFileOperation* op = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&op)))) {
         for (const auto& f : list) lost.push_back(f.src);
-        return lost;
+        return out;
     }
-    t_bypass = true;
+    auto own = std::make_unique<OwnOperation>(op);
     if (owner) op->SetOwnerWindow(owner);
     op->SetOperationFlags(flags);
+    std::vector<DWORD> cookies;
+    for (const auto& s : sinks) {
+        DWORD cookie = 0;
+        if (SUCCEEDED(op->Advise(s.second, &cookie))) cookies.push_back(cookie);
+    }
     int queued = 0;
     // The files of one folder one after another, so that its item is made once.
     std::vector<const Fallback*> sorted;
@@ -3069,12 +3803,18 @@ std::vector<std::wstring> HandToWindows(const std::vector<Fallback>& list, HWND 
     }
     if (dest) dest->Release();
     if (queued) {
-        HRESULT hr = op->PerformOperations();
-        Wh_Log(L"Handed %d items to Windows: 0x%08X", queued, (unsigned)hr);
+        BOOL aborted = FALSE;
+        out.hr = op->PerformOperations();
+        out.aborted = SUCCEEDED(op->GetAnyOperationsAborted(&aborted)) && aborted;
+        constexpr HRESULT kUserCancelled = (HRESULT)0x80270000;  // COPYENGINE_E_USER_CANCELLED
+        out.cancelled = out.hr == kUserCancelled || out.hr == E_ABORT ||
+                        out.hr == HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        Wh_Log(L"Handed %d items to Windows: 0x%08X, aborted=%d", queued, (unsigned)out.hr,
+               (int)out.aborted);
     }
+    for (DWORD cookie : cookies) op->Unadvise(cookie);
     op->Release();
-    t_bypass = false;
-    return lost;
+    return out;
 }
 
 void ShowProblems(HWND owner, const Result& r, const std::vector<std::wstring>& lost,
@@ -3086,6 +3826,9 @@ void ShowProblems(HWND owner, const Result& r, const std::vector<std::wstring>& 
                        L"from the source.\n\n"
                      : L"The copy stopped because the destination is full. Some files were not "
                        L"copied.\n\n";
+    if (r.needed)
+        text += L"Needed: " + std::to_wstring((r.needed >> 20) + 1) + L" MB, free: " +
+                std::to_wstring(r.freeSpace >> 20) + L" MB\n\n";
     if (!lost.empty()) {
         text += move ? L"These items were not moved:\n" : L"These items were not copied:\n";
         for (size_t i = 0; i < lost.size() && i < 10; i++) text += L"  " + lost[i] + L"\n";
@@ -3125,6 +3868,13 @@ class MovedFolders {
         Use([&](std::wstring& text) {
             text += line;
             while (text.size() > kMax) text.erase(0, text.find(L'\n') + 1);  // the oldest
+        });
+    }
+    void Remove(const std::wstring& a, const std::wstring& b) {
+        const std::wstring line = a + L'\t' + b + L'\n';
+        Use([&](std::wstring& text) {
+            const size_t at = (L'\n' + text).rfind(L'\n' + line);
+            if (at != std::wstring::npos) text.erase(at, line.size());
         });
     }
     std::vector<Pair> All() {
@@ -3198,8 +3948,10 @@ void RecordUndo(const std::vector<TopItem>& items, bool move, HWND owner, DWORD 
         return;
     }
     SHCreateDirectoryExW(nullptr, storage, nullptr);
+    static std::atomic<unsigned> count{0};  // two can end in the same tick
     const std::wstring root = Join(storage, L"undo-" + std::to_wstring(GetCurrentProcessId()) +
-                                                L"-" + std::to_wstring(GetTickCount64()));
+                                                L"-" + std::to_wstring(GetTickCount64()) + L"-" +
+                                                std::to_wstring(++count));
     if (!CreateDirectoryW(Verbatim(root).c_str(), nullptr)) {
         Wh_Log(L"No undo entry: cannot create %s: %u", root.c_str(), GetLastError());
         return;
@@ -3222,18 +3974,15 @@ void RecordUndo(const std::vector<TopItem>& items, bool move, HWND owner, DWORD 
         plan.push_back(w);
     }
     const std::wstring journalPath = Join(root, L"journal");
-    std::vector<Swap> written = plan;
-    if (move)
-        for (size_t i : which) written.push_back({items[i].src, std::wstring()});
-    HANDLE journal = WriteUndoJournal(journalPath, written);
+    HANDLE journal = WriteUndoJournal(journalPath, plan);
 
     IFileOperation* op = nullptr;
-    bool allBack = true;
+    std::vector<Swap> notBack;  // for the next load
     if (journal != INVALID_HANDLE_VALUE &&
         SUCCEEDED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&op)))) {
         std::vector<Swap> swapped;
-        std::vector<std::wstring> sources;  // stand-ins where moved items were
-        t_bypass = true;
+        std::vector<Swap> sources;  // stand-ins where moved items were
+        auto own = std::make_unique<OwnOperation>(op);
         if (owner) op->SetOwnerWindow(owner);
         op->SetOperationFlags(undo | FOF_SILENT | FOF_NOERRORUI | FOF_NOCONFIRMMKDIR);
         const ULONGLONG deadline = GetTickCount64() + 3000;
@@ -3241,13 +3990,15 @@ void RecordUndo(const std::vector<TopItem>& items, bool move, HWND owner, DWORD 
             if (RenameWait(w.aside, w.real, GetTickCount64() + 10000)) return;
             Wh_Log(L"Could not rename %s back: %u", w.aside.c_str(), GetLastError());
             notes.push_back(L"Could not rename back: " + w.aside);
-            allBack = false;  // the journal stays, for the next load
+            notBack.push_back(w);
         };
         for (size_t k = 0; k < plan.size(); k++) {
             const TopItem& t = items[which[k]];
             const Swap& w = plan[k];
             const std::wstring sub = Join(root, std::to_wstring(which[k]));
-            const std::wstring holder = move ? t.src : Join(sub, t.name);
+            // The shell takes no longer paths; the copy then gets its name from the call.
+            const bool shorter = !move && Join(sub, t.name).size() >= MAX_PATH;
+            const std::wstring holder = move ? t.src : Join(sub, shorter ? L"x" : t.name);
             if (!move && !CreateDirectoryW(Verbatim(sub).c_str(), nullptr)) continue;
             bool made = false;
             if (t.IsDir()) {
@@ -3258,11 +4009,15 @@ void RecordUndo(const std::vector<TopItem>& items, bool move, HWND owner, DWORD 
                 made = h != INVALID_HANDLE_VALUE;
                 if (made) CloseHandle(h);
             }
+            if (made && move) {
+                sources.push_back({holder, IdOf(holder)});
+                AddToJournal(journal, {sources.back()});
+            }
             IShellItem* item = made ? ItemFor(holder) : nullptr;
             IShellItem* dest = made ? ItemFor(t.destFolder) : nullptr;
             if (item && dest && RenameWait(w.real, w.aside, deadline)) {
                 if (SUCCEEDED(move ? op->MoveItem(item, dest, t.name.c_str(), nullptr)
-                                   : op->CopyItem(item, dest, nullptr, nullptr)))
+                                   : op->CopyItem(item, dest, shorter ? t.name.c_str() : nullptr, nullptr)))
                     swapped.push_back(w);
                 else
                     back(w);
@@ -3271,31 +4026,40 @@ void RecordUndo(const std::vector<TopItem>& items, bool move, HWND owner, DWORD 
             }
             if (item) item->Release();
             if (dest) dest->Release();
-            if (made && move) sources.push_back(holder);
         }
+        bool recorded = false;
         if (!swapped.empty()) {
+            BOOL aborted = FALSE;
             HRESULT hr = op->PerformOperations();
-            if (FAILED(hr)) Wh_Log(L"Undo entry: 0x%08X", (unsigned)hr);
+            recorded = SUCCEEDED(hr) && !(SUCCEEDED(op->GetAnyOperationsAborted(&aborted)) && aborted);
+            if (!recorded) Wh_Log(L"Undo entry: 0x%08X, aborted=%d", (unsigned)hr, (int)aborted);
         }
         for (const Swap& w : swapped) {
             RemoveStandIn(w.real);
             back(w);
-            for (size_t k = 0; move && k < plan.size(); k++)
+            for (size_t k = 0; move && recorded && k < plan.size(); k++)
                 if (plan[k].real == w.real && items[which[k]].IsDir())
                     g_moved.Add(items[which[k]].src, w.real);
         }
-        for (const std::wstring& src : sources) RemoveStandIn(src);
+        for (const Swap& w : sources) RestoreSwap(w);  // removes it, if it is still that one
         op->Release();
-        t_bypass = false;
     }
 
     for (size_t i = 0; i < items.size(); i++) {
         const std::wstring sub = Join(root, std::to_wstring(i));
         RemoveStandIn(Join(sub, items[i].name));
+        RemoveStandIn(Join(sub, L"x"));
         RemoveDirectoryW(Verbatim(sub).c_str());
     }
-    if (journal != INVALID_HANDLE_VALUE) CloseHandle(journal);
-    if (allBack) {
+    if (journal != INVALID_HANDLE_VALUE) {
+        // Only what is still to be done: the other names can be someone else's by then.
+        if (!notBack.empty() && SetFilePointer(journal, 0, nullptr, FILE_BEGIN) == 0) {
+            AddToJournal(journal, notBack);
+            SetEndOfFile(journal);
+        }
+        CloseHandle(journal);
+    }
+    if (notBack.empty()) {
         DeleteFileW(Verbatim(journalPath).c_str());
         RemoveDirectoryW(Verbatim(root).c_str());
     }
@@ -3304,11 +4068,13 @@ void RecordUndo(const std::vector<TopItem>& items, bool move, HWND owner, DWORD 
 // The moves back that Undo may be about to make: `from` is where this mod moved a
 // folder, `to` is where it was, free now. Renames come here too, so a drive that
 // cannot be reached is asked once and not for every folder, and `from` is left
-// for FinishUndo to look at.
+// for FinishUndo to look at. The latest first, as Undo goes back in that order.
 std::vector<MovedFolders::Pair> PossibleUndo() {
     std::vector<MovedFolders::Pair> out;
     std::vector<std::wstring> away;  // places that cannot be reached
-    for (const auto& [a, b] : g_moved.All()) {
+    const auto all = g_moved.All();
+    for (auto it = all.rbegin(); it != all.rend(); ++it) {
+        const auto& [a, b] = *it;
         MovedFolders::Pair p{b, a};
         if (std::find(out.begin(), out.end(), p) != out.end()) continue;
         // "C:" or "\\server\share"
@@ -3326,96 +4092,32 @@ std::vector<MovedFolders::Pair> PossibleUndo() {
     return out;
 }
 
-// Moves the contents where Windows' Undo only made the folder. That is one that
-// was not there before, is empty, and got the time of the folder it stands for,
-// while that one still exists.
-void FinishUndo(const std::vector<MovedFolders::Pair>& possible, HWND owner, DWORD flags) {
-    std::vector<TopItem> items;
-    for (const auto& [from, to] : possible) {
-        TopItem t;
-        WIN32_FILE_ATTRIBUTE_DATA made;
-        t.src = from;
-        t.destFolder = ParentOf(to);
-        t.name = FileNameOf(to);
-        // `to` first: it is seldom there, and `from` may be on a slow network.
-        if (!GetFileAttributesExW(Verbatim(to).c_str(), GetFileExInfoStandard, &made) ||
-            !GetFileAttributesExW(Verbatim(from).c_str(), GetFileExInfoStandard, &t.data))
-            continue;
-        const DWORD kind = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT;
-        if ((t.data.dwFileAttributes & kind) != FILE_ATTRIBUTE_DIRECTORY ||
-            (made.dwFileAttributes & kind) != FILE_ATTRIBUTE_DIRECTORY ||
-            CompareFileTime(&t.data.ftLastWriteTime, &made.ftLastWriteTime) != 0 ||
-            Children(from).empty())
-            continue;
-        // Works on an empty folder only. The move makes it again.
-        SetFileAttributesW(Verbatim(to).c_str(), FILE_ATTRIBUTE_NORMAL);
-        if (!RemoveDirectoryW(Verbatim(to).c_str())) {
-            SetFileAttributesW(Verbatim(to).c_str(), made.dwFileAttributes);
-            continue;
-        }
-        items.push_back(std::move(t));
-    }
-    if (items.empty()) return;
-    Settings s;
-    {
-        SrwGuard g(&g_lock);
-        s = g_settings;
-    }
-    Wh_Log(L"Undo: moves the contents of %d folder(s)", (int)items.size());
-    std::unique_ptr<Ui> ui;
-    if (!(flags & FOF_SILENT)) ui = OpenCopyWindow(owner, items, true);
-    std::unique_ptr<Shared> sh;
-    Result r = Run(items, s, ui.get(), &sh, true);
-    ui.reset();
-    std::vector<std::wstring> lost;
-    if (!r.cancelled && !r.fatalError) {
-        const uint64_t gone = RemoveSources(sh.get(), &r.fallback);
-        lost = HandToWindows(r.fallback, owner, flags & ~(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD), true);
-        FinishDirs(sh.get());
-        RemoveSourceFolders(sh.get());
-        Wh_Log(L"Undo: %llu files moved, %d to Windows", gone, (int)r.fallback.size());
-        r.notes = sh->notes;
-    } else {
-        FinishDirs(sh.get());
-        Wh_Log(L"Undo stopped: cancelled=%d, error %u", (int)r.cancelled, r.fatalError);
-    }
-    for (const TopItem& t : items) {
-        const DWORD paths = SHCNF_PATHW | SHCNF_FLUSHNOWAIT;
-        if (Exists(t.Dst())) SHChangeNotify(SHCNE_MKDIR, paths, t.Dst().c_str(), nullptr);
-        if (!Exists(t.src)) SHChangeNotify(SHCNE_RMDIR, paths, t.src.c_str(), nullptr);
-    }
-    if (!(flags & FOF_NOERRORUI)) ShowProblems(owner, r, lost, true);
-}
-
 // --- Queue ---------------------------------------------------------------------
 //
 // Every copy and move the mod runs has a place here, in the order they came, with
 // the disks it uses. Only with the "Queue" setting does it wait, until nobody
 // before it and nobody running uses one of its disks.
 
-// The physical disks of the items, or drive letters and servers where Windows does
-// not tell.
+// The physical disks of the items, or volumes and servers where Windows does not tell.
 std::set<std::wstring> DisksOf(const std::vector<TopItem>& items) {
-    std::set<std::wstring> places, disks;
-    auto add = [&](const std::wstring& path) {
-        if (wchar_t letter = DriveLetter(path)) {
-            places.insert(std::wstring(1, letter));
-            return;
-        }
-        std::wstring p = StartsWith(path, L"\\\\?\\UNC\\") ? path.substr(8)
-                         : StartsWith(path, L"\\\\")       ? path.substr(2)
-                                                       : path;
-        p = p.substr(0, p.find(L'\\'));
-        CharLowerBuffW(p.data(), (DWORD)p.size());
-        places.insert(L"\\\\" + p);
-    };
-    for (const TopItem& t : items) add(t.src), add(t.destFolder);
-    for (const std::wstring& p : places) {
+    std::set<std::wstring> folders, disks;
+    for (const TopItem& t : items) folders.insert(ParentOf(t.src)), folders.insert(t.destFolder);
+    for (const std::wstring& folder : folders) {
+        // A mapped drive and the share behind it are one place.
+        std::wstring p = StartsWith(folder, L"\\\\?\\UNC\\") ? L"\\\\" + folder.substr(8) : folder;
+        if (!StartsWith(p, L"\\\\")) p = RealPath(p);
         DWORD type, number;
-        if (p.size() == 1 && DiskNumber(p[0], &type, &number))
+        if (StartsWith(p, L"\\\\") && !StartsWith(p, L"\\\\?\\")) {
+            p = p.substr(0, p.find(L'\\', 2));
+        } else if (DiskNumber(p, &type, &number)) {
             disks.insert(std::to_wstring(type) + L":" + std::to_wstring(number));
-        else
-            disks.insert(p);
+            continue;
+        } else {
+            const std::wstring root = VolumeRoot(p);
+            if (!root.empty()) p = root;
+        }
+        CharLowerBuffW(p.data(), (DWORD)p.size());
+        disks.insert(p);
     }
     return disks;
 }
@@ -3430,7 +4132,7 @@ class Places {
         uint64_t started;  // of the process, as its ID can be used again
         DWORD pid;
         BOOL running;
-        DWORD count;
+        DWORD count;  // more than kMaxDisks: any disk
         uint64_t disks[kMaxDisks];  // hashes of the names
     };
     struct Data {
@@ -3452,7 +4154,8 @@ class Places {
         data_ = nullptr;
         map_ = mutex_ = nullptr;
     }
-    // 0 when there is no place: then nobody waits for it, nor it for others.
+    bool Works() const { return data_ && mutex_; }
+    // 0 when there is no place free.
     uint64_t Add(const std::set<std::wstring>& disks) {
         uint64_t id = 0;
         Use(2000, [&](Data& d) {
@@ -3462,7 +4165,7 @@ class Places {
                 p.started = started_;
                 p.pid = GetCurrentProcessId();
                 for (const std::wstring& disk : disks)
-                    if (p.count < kMaxDisks) p.disks[p.count++] = Hash(disk);
+                    if (p.count++ < kMaxDisks) p.disks[p.count - 1] = Hash(disk);
                 p.id = id = ++d.last;
                 return;
             }
@@ -3517,13 +4220,15 @@ class Places {
         return h;
     }
     static bool Meet(const Place& a, const Place& b) {
+        if (a.count > kMaxDisks || b.count > kMaxDisks) return true;
         for (DWORD i = 0; i < a.count && i < kMaxDisks; i++)
             for (DWORD k = 0; k < b.count && k < kMaxDisks; k++)
                 if (a.disks[i] == b.disks[k]) return true;
         return false;
     }
-    static bool Gone(const Place& p) {
-        if (p.pid == GetCurrentProcessId()) return false;
+    bool Gone(const Place& p) const {
+        // This process, unless its ID was that of one that ended.
+        if (p.pid == GetCurrentProcessId()) return started_ && p.started && p.started != started_;
         Handle h(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, p.pid));
         // Anything but "no such process": it may well be there.
         if (!h.Ok()) return GetLastError() == ERROR_INVALID_PARAMETER;
@@ -3545,19 +4250,128 @@ thread_local int t_places = 0;
 // An operation's place, given up at the latest when this goes.
 class Turn {
    public:
-    explicit Turn(const std::set<std::wstring>& disks) : id_(g_places.Add(disks)) { t_places++; }
+    explicit Turn(const std::set<std::wstring>& disks) : disks_(disks), id_(g_places.Add(disks)) {
+        t_places++;
+    }
     ~Turn() {
         End();
         t_places--;
     }
     Turn(const Turn&) = delete;
     Turn& operator=(const Turn&) = delete;
-    bool Start(bool anyway) { return g_places.Start(id_, anyway); }
+    bool Start(bool anyway) {
+        // All places were taken: it waits for one of those too.
+        if (!id_) id_ = g_places.Add(disks_);
+        if (!id_) return anyway || !g_places.Works();
+        return g_places.Start(id_, anyway);
+    }
     void End() { g_places.Remove(std::exchange(id_, 0)); }
 
    private:
+    const std::set<std::wstring> disks_;
     uint64_t id_;
 };
+
+void Merge(Handed& all, Handed one) {
+    for (std::wstring& p : one.lost) all.lost.push_back(std::move(p));
+    if (SUCCEEDED(all.hr)) all.hr = one.hr;
+    all.aborted = all.aborted || one.aborted;
+    all.cancelled = all.cancelled || one.cancelled;
+}
+
+// After the mod's part of a move has been copied: first Windows moves what was left to
+// it, then the sources are removed. When that is cancelled they stay, all of them.
+// Returns how many files were removed.
+uint64_t FinishMove(Shared* sh, Result& r, const std::vector<Fallback>& toWindows, HWND owner,
+                    DWORD flags, std::unique_ptr<Ui>& ui, Handed& handed) {
+    Merge(handed, HandToWindows(toWindows, owner, flags, true));
+    uint64_t gone = 0;
+    if (!handed.cancelled) {
+        std::vector<Fallback> late;  // turned out to be in use
+        gone = RemoveSources(sh, &late, ui.get());
+        if (!late.empty() && !sh->stop) {
+            ui.reset();
+            Merge(handed, HandToWindows(late, owner, flags, true));
+        }
+        r.fallback.insert(r.fallback.end(), late.begin(), late.end());
+    }
+    r.cancelled = r.cancelled || handed.cancelled || sh->stop;
+    FinishDirs(sh);
+    if (!r.cancelled) RemoveSourceFolders(sh);
+    r.notes = sh->notes;
+    return gone;
+}
+
+// Moves the contents where Windows' Undo only made the folder. That is one that
+// was not there before, is empty, and got the time of the folder it stands for,
+// while that one still exists.
+void FinishUndo(const std::vector<MovedFolders::Pair>& possible, HWND owner, DWORD flags) {
+    std::vector<TopItem> items;
+    for (const auto& [from, to] : possible) {
+        TopItem t;
+        WIN32_FILE_ATTRIBUTE_DATA made;
+        t.src = from;
+        t.destFolder = ParentOf(to);
+        t.name = FileNameOf(to);
+        // `to` first: it is seldom there, and `from` may be on a slow network.
+        if (!GetFileAttributesExW(Verbatim(to).c_str(), GetFileExInfoStandard, &made) ||
+            !GetFileAttributesExW(Verbatim(from).c_str(), GetFileExInfoStandard, &t.data))
+            continue;
+        const DWORD kind = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT;
+        if ((t.data.dwFileAttributes & kind) != FILE_ATTRIBUTE_DIRECTORY ||
+            (made.dwFileAttributes & kind) != FILE_ATTRIBUTE_DIRECTORY ||
+            !SameTime(made.ftLastWriteTime, t.data.ftLastWriteTime) ||
+            Children(from).empty())
+            continue;
+        // Works on an empty folder only. The move makes it again.
+        SetFileAttributesW(Verbatim(to).c_str(), FILE_ATTRIBUTE_NORMAL);
+        if (!RemoveDirectoryW(Verbatim(to).c_str())) {
+            SetFileAttributesW(Verbatim(to).c_str(), made.dwFileAttributes);
+            continue;
+        }
+        g_moved.Remove(to, from);
+        items.push_back(std::move(t));
+    }
+    if (items.empty()) return;
+    Settings s;
+    {
+        SrwGuard g(&g_lock);
+        s = g_settings;
+    }
+    Wh_Log(L"Undo: moves the contents of %d folder(s)", (int)items.size());
+    // The others in the queue wait for this one. It does not wait itself: what Windows'
+    // Undo did would stay half done.
+    Turn turn(DisksOf(items));
+    turn.Start(true);
+    // Run takes one destination at a time.
+    std::map<std::wstring, std::vector<TopItem>> byFolder;
+    for (TopItem& t : items) byFolder[t.destFolder].push_back(t);
+    for (const auto& [folder, part] : byFolder) {
+        std::unique_ptr<Ui> ui;
+        if (!(flags & FOF_SILENT)) ui = OpenCopyWindow(owner, part, true);
+        std::unique_ptr<Shared> sh;
+        Result r = Run(part, s, ui.get(), &sh, true);
+        Handed handed;
+        if (!r.cancelled && !r.fatalError) {
+            if (!r.fallback.empty()) ui.reset();
+            const uint64_t gone =
+                FinishMove(sh.get(), r, r.fallback, owner,
+                           flags & ~(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD), ui, handed);
+            Wh_Log(L"Undo: %llu files moved, %d to Windows", gone, (int)r.fallback.size());
+        } else {
+            FinishDirs(sh.get());
+            Wh_Log(L"Undo stopped: cancelled=%d, error %u", (int)r.cancelled, r.fatalError);
+        }
+        ui.reset();
+        for (const TopItem& t : part) {
+            const DWORD paths = SHCNF_PATHW | SHCNF_FLUSHNOWAIT;
+            if (Exists(t.Dst())) SHChangeNotify(SHCNE_MKDIR, paths, t.Dst().c_str(), nullptr);
+            if (!Exists(t.src)) SHChangeNotify(SHCNE_RMDIR, paths, t.src.c_str(), nullptr);
+        }
+        if (!(flags & FOF_NOERRORUI)) ShowProblems(owner, r, handed.lost, true);
+        if (r.cancelled || r.fatalError) break;
+    }
+}
 
 // Says that a copy waits, with a Cancel button.
 class WaitWindow {
@@ -3608,7 +4422,12 @@ Waited WaitForTurn(Turn& turn, HWND owner, const std::vector<TopItem>& items, bo
     Wh_Log(L"Waits for its turn");
     const ULONGLONG from = GetTickCount64();
     std::unique_ptr<WaitWindow> window;
-    while (!turn.Start(!wanted())) {
+    for (ULONGLONG asked = from;;) {
+        // Not for every message: each time all processes have to share the list.
+        if (const ULONGLONG now = GetTickCount64(); now - asked >= 50) {
+            asked = now;
+            if (turn.Start(!wanted())) break;
+        }
         // No window for a wait that is over in a moment.
         if (!window && GetTickCount64() - from >= 300)
             window = std::make_unique<WaitWindow>(owner, items, move);
@@ -3616,37 +4435,67 @@ Waited WaitForTurn(Turn& turn, HWND owner, const std::vector<TopItem>& items, bo
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 50, QS_ALLINPUT);
         PumpMessages();
     }
+    if (window && window->Cancelled()) return Waited::Cancelled;  // pressed just now
     Wh_Log(L"Waited %llu ms", GetTickCount64() - from);
     return Waited::Yes;
 }
 
 HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
     InHook inHook;  // the first local, so destroyed last
+    QuitGuard quitGuard;
     OpState state;
     bool have = false;
     {
+        // The flags, the owner and the listeners stay for a next run of the same object.
         SrwGuard g(&g_lock);
         auto it = g_ops.find(op);
         if (it != g_ops.end()) {
-            state = std::move(it->second);
-            it->second.sinks.clear();  // moved
-            g_ops.erase(it);
-            g_opCount--;
+            OpState& kept = it->second;
+            state = kept;
+            kept.items.clear();
+            kept.unsupported = kept.ours = kept.aborted = false;
+            kept.why = nullptr;
             have = true;
         }
     }
-    struct SinkGuard {
-        OpState* s;
-        ~SinkGuard() { ReleaseSinks(*s); }
-    } sinkGuard{&state};
+    struct Listeners {
+        OpState& s;
+        explicit Listeners(OpState& st) : s(st) {
+            for (auto& p : s.sinks) p.second->AddRef();
+        }
+        ~Listeners() {
+            for (auto& p : s.sinks) p.second->Release();
+        }
+    } listeners{state};
 
-    if (t_bypass || g_unloading) return g_Perform(op);
+    if (t_bypass) return g_Perform(op);
+    // Everything that is left to Windows as a whole goes through here.
+    const auto windows = [&]() -> HRESULT {
+        if (!state.stale) return g_Perform(op);
+        Wh_Log(L"Used again after a run of the mod: a new operation for Windows");
+        if (state.unsupported) return E_FAIL;  // not all of it is known here
+        if (state.items.empty()) return E_UNEXPECTED;  // as Windows says without items
+        std::vector<Fallback> all;
+        for (const TopItem& t : state.items) {
+            Fallback f;
+            f.src = t.src;
+            f.destFolder = t.destFolder;
+            f.name = t.name;
+            all.push_back(std::move(f));
+        }
+        const Handed h = HandToWindows(all, state.owner, state.flags, state.move, state.sinks);
+        SrwGuard g(&g_lock);
+        auto it = g_ops.find(op);
+        if (it != g_ops.end()) it->second.ours = true, it->second.aborted = h.aborted;
+        return !h.lost.empty() && SUCCEEDED(h.hr) ? E_FAIL : h.hr;
+    };
+    if (g_unloading) return windows();
     if (!have || (state.items.empty() && !state.unsupported)) {
         // Something queued in another way than through the interface: Undo and
         // Redo are. Windows does it, as before.
         const std::vector<MovedFolders::Pair> possible = PossibleUndo();
         Wh_Log(L"Left to Windows: no queued copy seen");
-        HRESULT hr = g_Perform(op);
+        HRESULT hr = windows();
         if (SUCCEEDED(hr) && !possible.empty()) FinishUndo(possible, state.owner, state.flags);
         return hr;
     }
@@ -3661,7 +4510,7 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         state.unsupported ? state.why : Check(state.items, s, move, state.flags);
     if (why) {
         Wh_Log(L"Left to Windows: %s", why);
-        return g_Perform(op);
+        return windows();
     }
 
     Result r;
@@ -3686,7 +4535,7 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
             if (why) {
                 Wh_Log(L"Left to Windows after waiting: %s", why);
                 turn.End();
-                return g_Perform(op);
+                return windows();
             }
         }
     }
@@ -3694,22 +4543,24 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
     Wh_Log(L"Darter %s %d item(s) to %s", move ? L"moves" : L"copies", (int)state.items.size(),
            state.items.front().destFolder.c_str());
 
-    // Tell Explorer's listeners what happens, as the real operation would.
+    // Tell Explorer's listeners what happens, as the real operation would. An error from
+    // one of them ends the operation: the items before that one are still done.
     std::vector<IShellItem*> srcItems(state.items.size(), nullptr);
-    IShellItem* destItem = ItemFor(state.items.front().destFolder);
-    for (auto& p : state.sinks) p.second->StartOperations();
+    IShellItem* destItem =
+        state.sinks.empty() ? nullptr : ItemFor(state.items.front().destFolder);
+    HRESULT refused = S_OK;
+    for (auto& p : state.sinks)
+        if (SUCCEEDED(refused)) refused = p.second->StartOperations();
     std::vector<TopItem> run;
     std::vector<bool> ran(state.items.size(), false);
-    for (size_t i = 0; i < state.items.size(); i++) {
+    for (size_t i = 0; i < state.items.size() && !r.cancelled && SUCCEEDED(refused); i++) {
         const wchar_t* name = state.items[i].name.c_str();
-        srcItems[i] = ItemFor(state.items[i].src);
-        bool go = !r.cancelled;
+        if (!state.sinks.empty()) srcItems[i] = ItemFor(state.items[i].src);
         for (auto& p : state.sinks)
-            if (go && srcItems[i] && destItem &&
-                FAILED(move ? p.second->PreMoveItem(TSF_NORMAL, srcItems[i], destItem, name)
-                            : p.second->PreCopyItem(TSF_NORMAL, srcItems[i], destItem, name)))
-                go = false;
-        if (go) {
+            if (SUCCEEDED(refused) && srcItems[i] && destItem)
+                refused = move ? p.second->PreMoveItem(TSF_NORMAL, srcItems[i], destItem, name)
+                               : p.second->PreCopyItem(TSF_NORMAL, srcItems[i], destItem, name);
+        if (SUCCEEDED(refused)) {
             run.push_back(state.items[i]);
             ran[i] = true;
         }
@@ -3721,24 +4572,13 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         if (!(state.flags & FOF_SILENT)) ui = OpenCopyWindow(state.owner, run, move);
         r = Run(run, s, ui.get(), &sh, move);
     }
-    if (sh && move && !r.cancelled && !r.fatalError) {
-        const ULONGLONG from = GetTickCount64();
-        const uint64_t gone = RemoveSources(sh.get(), &r.fallback);
-        Wh_Log(L"Removed %llu of %llu source files in %u ms", gone,
-               (unsigned long long)sh->arrived.size(), (unsigned)(GetTickCount64() - from));
-        r.notes = sh->notes;
-    }
-
-    // The next one need not wait for an answer to what Windows asks from here on.
-    turn.End();
-
     // What Windows gets: names that are taken, which it asks about, and what
     // Darter could not copy.
     std::vector<Fallback> taken, failed;
     for (Fallback& f : r.fallback)
         (Exists(Join(f.destFolder, f.name)) ? taken : failed).push_back(std::move(f));
-    // A move that did not get to its end removes nothing from the source.
-    if (r.cancelled || (move && r.fatalError)) {
+    // Nothing more after Cancel or on a full disk.
+    if (r.cancelled || r.fatalError) {
         taken.clear();
         failed.clear();
     }
@@ -3758,25 +4598,41 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
     const bool record = s.undo && !added.empty() && added.size() <= kUndoMaxItems;
     // With an undo entry to record, the copy window stays until that is done, so
     // no item still has its temporary name when the window closes. Not behind
-    // Windows' question about names, though. A move keeps it until its sources
-    // are removed, which can take a while.
-    if ((!record && !move) || !taken.empty()) ui.reset();
-    std::vector<std::wstring> lost;
-    if (!failed.empty()) {
-        Wh_Log(L"%d item(s) go to Windows", (int)failed.size());
-        // Without its own undo entry: the one below covers these items too.
-        DWORD flags = state.flags;
-        if (record) flags &= ~(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD);
-        lost = HandToWindows(failed, state.owner, flags, move);
-    }
-    if (!taken.empty()) {
+    // Windows' own window, though. A move keeps it until its sources are removed,
+    // which can take a while.
+    const bool windowsToo = !failed.empty() || !taken.empty();
+    if ((!record && !move) || windowsToo) ui.reset();
+    // The next one need not wait for an answer to what Windows asks.
+    if (windowsToo) turn.End();
+    Handed handed;
+    // Without its own undo entry: the one below covers these items too.
+    const DWORD quietly =
+        record ? state.flags & ~(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD) : state.flags;
+    if (windowsToo)
+        Wh_Log(L"To Windows: %d item(s), and %d whose name is taken", (int)failed.size(),
+               (int)taken.size());
+    if (move) {
+        // A name taken meanwhile: Windows asks, before anything is removed.
+        Merge(handed, HandToWindows(taken, state.owner, state.flags, true));
+        if (handed.cancelled) r.cancelled = true;
+        if (sh && !r.cancelled && !r.fatalError) {
+            const ULONGLONG from = GetTickCount64();
+            const uint64_t gone =
+                FinishMove(sh.get(), r, failed, state.owner, quietly, ui, handed);
+            Wh_Log(L"Removed %llu of %llu source files in %u ms", gone,
+                   (unsigned long long)sh->arrived.size(), (unsigned)(GetTickCount64() - from));
+        } else {
+            FinishDirs(sh.get());
+        }
+    } else {
+        Merge(handed, HandToWindows(failed, state.owner, quietly, false));
         // These get Windows' own undo entry: a replaced file is not a new one.
-        Wh_Log(L"%d name(s) are taken, Windows asks", (int)taken.size());
-        for (std::wstring& p : HandToWindows(taken, state.owner, state.flags, move))
-            lost.push_back(std::move(p));
+        if (!handed.cancelled)
+            Merge(handed, HandToWindows(taken, state.owner, state.flags, false));
+        FinishDirs(sh.get());
     }
-    FinishDirs(sh.get());
-    if (move && !r.cancelled && !r.fatalError) RemoveSourceFolders(sh.get());
+    if (sh && sh->folderFailures)
+        Wh_Log(L"Times or attributes of %u item(s) not set", sh->folderFailures.load());
     if (!record) ui.reset();
 
     // Also after Cancel: what was copied so far can be undone, as with Windows.
@@ -3784,11 +4640,14 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         std::vector<TopItem> done;
         for (const TopItem& t : added)
             if (Exists(t.Dst()) && !(move && Exists(t.src))) done.push_back(t);
+        Turn again(DisksOf(windowsToo ? done : std::vector<TopItem>()));
+        if (windowsToo) again.Start(true);  // so that none starts under the renaming
         RecordUndo(done, move, state.owner, state.flags, r.notes);
         ui.reset();
     } else if (s.undo && !added.empty()) {
         Wh_Log(L"No undo entry: more than %d items", (int)kUndoMaxItems);
     }
+    turn.End();
 
     for (size_t i = 0; i < state.items.size(); i++) {
         const TopItem& t = state.items[i];
@@ -3805,8 +4664,16 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
             SHChangeNotify(t.IsDir() ? SHCNE_MKDIR : SHCNE_CREATE, paths, t.Dst().c_str(), nullptr);
         if (move && !Exists(t.src))
             SHChangeNotify(t.IsDir() ? SHCNE_RMDIR : SHCNE_DELETE, paths, t.src.c_str(), nullptr);
+        if (state.sinks.empty()) continue;
         IShellItem* made = there ? ItemFor(t.Dst()) : nullptr;
-        HRESULT hr = there ? S_OK : (r.cancelled ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : E_FAIL);
+        // Not done: nothing there, a source that is still there after a move, or a folder
+        // that may be cut short.
+        const bool cut = r.cancelled || r.fatalError;
+        const bool done = there && !(move && Exists(t.src)) && !(cut && t.IsDir());
+        HRESULT hr = done           ? S_OK
+                     : r.cancelled  ? HRESULT_FROM_WIN32(ERROR_CANCELLED)
+                     : r.fatalError ? HRESULT_FROM_WIN32(r.fatalError)
+                                    : E_FAIL;
         for (auto& p : state.sinks) {
             if (!srcItems[i] || !destItem) continue;
             if (move)
@@ -3818,8 +4685,17 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         if (srcItems[i]) srcItems[i]->Release();
     }
     HRESULT result = r.cancelled    ? HRESULT_FROM_WIN32(ERROR_CANCELLED)
-                     : r.fatalError ? HRESULT_FROM_WIN32(r.fatalError)
-                                    : S_OK;
+                     : r.fatalError    ? HRESULT_FROM_WIN32(r.fatalError)
+                     : FAILED(refused) ? refused
+                                       : handed.hr;
+    {
+        SrwGuard g(&g_lock);
+        auto it = g_ops.find(op);
+        if (it != g_ops.end()) {
+            it->second.ours = it->second.stale = true;
+            it->second.aborted = r.cancelled || r.fatalError || handed.aborted;
+        }
+    }
     for (auto& p : state.sinks) p.second->FinishOperations(result);
     if (destItem) destItem->Release();
 
@@ -3829,8 +4705,1098 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
            r.ms, r.files, r.bytes >> 20, secs > 0 ? (r.bytes / 1048576.0) / secs : 0.0,
            r.workers, r.largeDarter, r.largeSystem, r.retried, (int)r.fallback.size(),
            (int)r.cancelled);
-    if (!(state.flags & FOF_NOERRORUI)) ShowProblems(state.owner, r, lost, move);
+    if (sh && (sh->skipped || sh->resumed || sh->problems || s.verify))
+        Wh_Log(L"%llu skipped, %llu resumed, %llu MB verified, %u problem(s)",
+               sh->skipped.load(), sh->resumed.load(), sh->bytesVerified.load() >> 20,
+               sh->problems.load());
+    if (!(state.flags & FOF_NOERRORUI)) ShowProblems(state.owner, r, handed.lost, move);
     return result;
+}
+
+// --- Phones ----------------------------------------------------------------------
+//
+// A phone's folders are not in the file system, and what is pasted there or comes from
+// there does not go through IFileOperation: the drop target of the folder that is pasted
+// into takes it. So these are looked at too: wpdshext's for a phone folder, shell32's for a
+// normal one. The copy itself goes over WPD, the interface Explorer uses, one file after
+// another as MTP wants it, but without what Explorer does around each file.
+//
+// Only a paste of a copy (not a cut), and only when none of the names is taken yet.
+// Everything else goes to Windows, before anything has been copied.
+
+constexpr wchar_t kWpdGuid[] = L"{6ac27878-a6fa-4155-ba85-f98f491d4f33}";
+constexpr CLSID kPhoneFolder = {
+    0x35786D3C, 0xB075, 0x49B9, {0x88, 0xDD, 0x02, 0x98, 0x76, 0xE1, 0x1C, 0x01}};
+constexpr DWORD kPhoneDecideMs = 3000;  // Explorer waits this long for the decision
+
+template <class T>
+struct Com {
+    T* p = nullptr;
+    Com() = default;
+    ~Com() { Reset(); }
+    Com(const Com&) = delete;
+    Com& operator=(const Com&) = delete;
+    T* operator->() const { return p; }
+    operator T*() const { return p; }
+    T** Out() {
+        Reset();
+        return &p;
+    }
+    void Reset() {
+        if (p) p->Release();
+        p = nullptr;
+    }
+};
+
+struct PhoneEntry {
+    std::wstring id, name;
+    bool folder = false;
+    uint64_t size = 0;
+    FILETIME written = {};  // 0 when the phone does not tell
+};
+
+// "...\\?\usb#...{6ac27878-...}\SID-{...}\{...}": the device, and the last part, which
+// is the lasting ID of the item.
+bool ParsePhonePath(const std::wstring& parsing, std::wstring* device, std::wstring* puid) {
+    std::wstring low = parsing;
+    CharLowerBuffW(low.data(), (DWORD)low.size());
+    const size_t from = low.find(L"\\\\?\\"), guid = low.find(kWpdGuid);
+    if (from == std::wstring::npos || guid == std::wstring::npos || guid < from) return false;
+    const size_t end = guid + ARRAYSIZE(kWpdGuid) - 1, last = parsing.rfind(L'\\');
+    if (last < end || last + 1 >= parsing.size()) return false;  // the device itself
+    *device = parsing.substr(from, end - from);
+    *puid = parsing.substr(last + 1);
+    return true;
+}
+
+// Android's shared storage takes "a.jpg" and "A.JPG" for the same name.
+bool SameName(const std::wstring& a, const std::wstring& b) {
+    return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_EQUAL;
+}
+
+// A name from the phone as Windows can have it. It never leads out of the folder.
+std::wstring SafeName(std::wstring n) {
+    for (wchar_t& c : n)
+        if (c < 32 || wcschr(L"<>:\"/\\|?*", c)) c = L'_';
+    while (!n.empty() && (n.back() == L'.' || n.back() == L' ')) n.pop_back();
+    if (n.empty()) return L"_";
+    const std::wstring stem = n.substr(0, n.find(L'.'));
+    bool device = false;
+    for (const wchar_t* d : {L"CON", L"PRN", L"AUX", L"NUL"}) device = device || SameName(stem, d);
+    if (stem.size() == 4 && stem[3] >= L'1' && stem[3] <= L'9' &&
+        (!_wcsnicmp(stem.c_str(), L"COM", 3) || !_wcsnicmp(stem.c_str(), L"LPT", 3)))
+        device = true;
+    return device ? L"_" + n : n;
+}
+
+// Automation dates are days since 1899-12-30, here in local time.
+FILETIME FromDate(double d) {
+    FILETIME ft = {};
+    if (!(d > 0) || d > 2958465) return ft;
+    SYSTEMTIME base = {1899, 12, 0, 30, 0, 0, 0, 0}, local, utc;
+    FILETIME b;
+    SystemTimeToFileTime(&base, &b);
+    uint64_t t = (((uint64_t)b.dwHighDateTime << 32) | b.dwLowDateTime) +
+                 (uint64_t)(d * 86400.0 + 0.5) * 10000000ull;
+    b = {(DWORD)t, (DWORD)(t >> 32)};
+    if (!FileTimeToSystemTime(&b, &local) ||
+        !TzSpecificLocalTimeToSystemTime(nullptr, &local, &utc) || !SystemTimeToFileTime(&utc, &ft))
+        return FILETIME{};
+    return ft;
+}
+double ToDate(const FILETIME& ft) {
+    SYSTEMTIME base = {1899, 12, 0, 30, 0, 0, 0, 0}, utc, local;
+    FILETIME b, l;
+    if (!SystemTimeToFileTime(&base, &b) || !FileTimeToSystemTime(&ft, &utc) ||
+        !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local) || !SystemTimeToFileTime(&local, &l))
+        return 0;
+    auto n = [](const FILETIME& f) { return ((uint64_t)f.dwHighDateTime << 32) | f.dwLowDateTime; };
+    return n(l) > n(b) ? (double)((n(l) - n(b)) / 10000000) / 86400.0 : 0;
+}
+
+// The answers to one question about many objects.
+class BulkAnswer : public IPortableDevicePropertiesBulkCallback {
+   public:
+    std::vector<Com<IPortableDeviceValues>*> values;
+    HRESULT status = E_PENDING;
+    HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
+        if (riid == IID_IUnknown || riid == __uuidof(IPortableDevicePropertiesBulkCallback)) {
+            *out = this;
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs_; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG n = --refs_;
+        if (!n) delete this;
+        return n;
+    }
+    HRESULT STDMETHODCALLTYPE OnStart(REFGUID) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnProgress(REFGUID, IPortableDeviceValuesCollection* c) override {
+        DWORD n = 0;
+        if (!c || FAILED(c->GetCount(&n))) return S_OK;
+        for (DWORD i = 0; i < n; i++) {
+            auto* v = new Com<IPortableDeviceValues>;
+            if (SUCCEEDED(c->GetAt(i, v->Out()))) values.push_back(v);
+            else delete v;
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnEnd(REFGUID, HRESULT hr) override {
+        status = hr;
+        SetEvent(done);
+        return S_OK;
+    }
+
+   private:
+    virtual ~BulkAnswer() {
+        for (auto* v : values) delete v;
+        if (done) CloseHandle(done);
+    }
+    std::atomic<ULONG> refs_{1};
+};
+
+class Phone {
+   public:
+    HRESULT Open(const std::wstring& device) {
+        Com<IPortableDeviceValues> client;
+        HRESULT hr = CoCreateInstance(CLSID_PortableDeviceValues, nullptr, CLSCTX_INPROC_SERVER,
+                                      IID_PPV_ARGS(client.Out()));
+        if (FAILED(hr)) return hr;
+        client->SetStringValue(WPD_CLIENT_NAME, L"Darter Fast Copy");
+        client->SetUnsignedIntegerValue(WPD_CLIENT_MAJOR_VERSION, 1);
+        client->SetUnsignedIntegerValue(WPD_CLIENT_MINOR_VERSION, 0);
+        client->SetUnsignedIntegerValue(WPD_CLIENT_REVISION, 5);
+        client->SetUnsignedIntegerValue(WPD_CLIENT_SECURITY_QUALITY_OF_SERVICE,
+                                        SECURITY_IMPERSONATION);
+        // The free-threaded one: it is opened on one thread and used on another.
+        hr = CoCreateInstance(CLSID_PortableDeviceFTM, nullptr, CLSCTX_INPROC_SERVER,
+                              IID_PPV_ARGS(dev_.Out()));
+        if (SUCCEEDED(hr)) hr = dev_->Open(device.c_str(), client);
+        if (SUCCEEDED(hr)) hr = dev_->Content(content_.Out());
+        if (SUCCEEDED(hr)) hr = content_->Properties(props_.Out());
+        if (SUCCEEDED(hr)) hr = content_->Transfer(res_.Out());
+        if (SUCCEEDED(hr))
+            hr = CoCreateInstance(CLSID_PortableDeviceKeyCollection, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_PPV_ARGS(keys_.Out()));
+        if (FAILED(hr)) return hr;
+        for (const PROPERTYKEY& k :
+             {WPD_OBJECT_ID, WPD_OBJECT_NAME, WPD_OBJECT_ORIGINAL_FILE_NAME,
+              WPD_OBJECT_CONTENT_TYPE, WPD_OBJECT_SIZE, WPD_OBJECT_DATE_MODIFIED})
+            keys_->Add(k);
+        return S_OK;
+    }
+    ~Phone() {
+        content_.Reset(), props_.Reset(), res_.Reset(), keys_.Reset();
+        if (dev_) dev_->Close();
+    }
+
+    // Ends the calls that are running, from another thread.
+    void Abort() {
+        if (dev_) dev_->Cancel();
+        if (content_) content_->Cancel();
+        if (props_) props_->Cancel();
+        if (res_) res_->Cancel();
+    }
+
+    // From the lasting IDs that Explorer's names have to the ones used here.
+    HRESULT Find(const std::vector<std::wstring>& puids, std::vector<std::wstring>* ids) {
+        Com<IPortableDevicePropVariantCollection> in, out;
+        HRESULT hr = Collection(puids, in.Out());
+        if (SUCCEEDED(hr)) hr = content_->GetObjectIDsFromPersistentUniqueIDs(in, out.Out());
+        if (hr != S_OK) return FAILED(hr) ? hr : HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+        DWORD n = 0;
+        out->GetCount(&n);
+        if (n != puids.size()) return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+        for (DWORD i = 0; i < n; i++) {
+            PROPVARIANT v;
+            PropVariantInit(&v);
+            if (SUCCEEDED(out->GetAt(i, &v)) && v.vt == VT_LPWSTR && v.pwszVal && *v.pwszVal)
+                ids->push_back(v.pwszVal);
+            PropVariantClear(&v);
+        }
+        return ids->size() == n ? S_OK : HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+    }
+
+    HRESULT Get(const std::wstring& id, PhoneEntry* e) {
+        Com<IPortableDeviceValues> v;
+        const HRESULT hr = props_->GetValues(id.c_str(), keys_, v.Out());
+        if (FAILED(hr)) return hr;
+        e->id = id;
+        Fill(v, e);
+        return e->name.empty() ? E_FAIL : S_OK;
+    }
+
+    HRESULT List(const std::wstring& folder, std::vector<PhoneEntry>* out,
+                 const std::atomic<bool>& stop) {
+        std::vector<std::wstring> ids;
+        {
+            Com<IEnumPortableDeviceObjectIDs> e;
+            HRESULT hr = content_->EnumObjects(0, folder.c_str(), nullptr, e.Out());
+            if (FAILED(hr)) return hr;
+            for (;;) {
+                PWSTR some[128] = {};
+                DWORD n = 0;
+                hr = e->Next(ARRAYSIZE(some), some, &n);
+                for (DWORD i = 0; i < n; i++) {
+                    if (some[i]) ids.push_back(some[i]);
+                    CoTaskMemFree(some[i]);
+                }
+                if (FAILED(hr)) return hr;
+                if (stop) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+                if (hr != S_OK || !n) break;
+            }
+        }
+        std::map<std::wstring, PhoneEntry> known;
+        if (ids.size() > 4) Bulk(ids, &known, stop);
+        for (const std::wstring& id : ids) {
+            if (stop) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            auto it = known.find(id);
+            PhoneEntry one;
+            if (it != known.end()) one = it->second;
+            else if (const HRESULT hr = Get(id, &one); FAILED(hr)) return hr;
+            out->push_back(std::move(one));
+        }
+        return S_OK;
+    }
+
+    HRESULT MakeFolder(const std::wstring& parent, const std::wstring& name, std::wstring* id) {
+        Com<IPortableDeviceValues> v;
+        HRESULT hr = NewValues(parent, name, v.Out());
+        if (FAILED(hr)) return hr;
+        v->SetGuidValue(WPD_OBJECT_CONTENT_TYPE, WPD_CONTENT_TYPE_FOLDER);
+        PWSTR made = nullptr;
+        hr = content_->CreateObjectWithPropertiesOnly(v, &made);
+        if (SUCCEEDED(hr) && made) *id = made;
+        CoTaskMemFree(made);
+        return SUCCEEDED(hr) && id->empty() ? E_FAIL : hr;
+    }
+
+    // Sends a file under a name that is not there yet. Nothing stays of one that failed.
+    HRESULT Send(Shared* sh, const std::wstring& parent, const std::wstring& name,
+                 const std::wstring& src, uint64_t* added, std::wstring* id) {
+        Handle f(CreateFileW(Verbatim(src).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                             OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+        LARGE_INTEGER size;
+        FILETIME written;
+        if (!f.Ok() || !GetFileSizeEx(f.h, &size) || !GetFileTime(f.h, nullptr, nullptr, &written))
+            return HRESULT_FROM_WIN32(GetLastError());
+        Com<IPortableDeviceValues> v;
+        HRESULT hr = NewValues(parent, name, v.Out());
+        if (FAILED(hr)) return hr;
+        v->SetGuidValue(WPD_OBJECT_CONTENT_TYPE, WPD_CONTENT_TYPE_GENERIC_FILE);
+        v->SetGuidValue(WPD_OBJECT_FORMAT, WPD_OBJECT_FORMAT_UNSPECIFIED);
+        v->SetUnsignedLargeIntegerValue(WPD_OBJECT_SIZE, (ULONGLONG)size.QuadPart);
+        PROPVARIANT date;
+        PropVariantInit(&date);
+        date.vt = VT_DATE;
+        date.date = ToDate(written);
+        if (date.date > 0) v->SetValue(WPD_OBJECT_DATE_MODIFIED, &date);
+        Com<IStream> s;
+        DWORD best = 0;
+        hr = content_->CreateObjectWithPropertiesAndData(v, s.Out(), &best, nullptr);
+        if (FAILED(hr)) return hr;
+        Com<IPortableDeviceDataStream> data;
+        s->QueryInterface(IID_PPV_ARGS(data.Out()));
+        std::vector<BYTE> buf(Chunk(best));
+        uint64_t left = (uint64_t)size.QuadPart;
+        while (SUCCEEDED(hr) && left) {
+            sh->WaitWhilePaused();
+            if (sh->stop) {
+                hr = HRESULT_FROM_WIN32(ERROR_CANCELLED);
+                break;
+            }
+            const DWORD want = (DWORD)std::min<uint64_t>(left, buf.size());
+            DWORD got = 0, at = 0;
+            if (!ReadFile(f.h, buf.data(), want, &got, nullptr)) hr = HRESULT_FROM_WIN32(GetLastError());
+            else if (!got) hr = HRESULT_FROM_WIN32(ERROR_HANDLE_EOF);  // cut short meanwhile
+            while (SUCCEEDED(hr) && at < got) {
+                ULONG put = 0;
+                hr = s->Write(buf.data() + at, got - at, &put);
+                if (SUCCEEDED(hr) && !put) hr = STG_E_WRITEFAULT;
+                at += put;
+            }
+            if (FAILED(hr)) break;
+            left -= got;
+            *added += got;
+            sh->bytesDone += got;
+        }
+        if (SUCCEEDED(hr)) hr = s->Commit(STGC_DEFAULT);
+        PWSTR made = nullptr;
+        if (SUCCEEDED(hr) && data && SUCCEEDED(data->GetObjectID(&made)) && made) *id = made;
+        CoTaskMemFree(made);
+        if (SUCCEEDED(hr)) return S_OK;
+        // The phone drops the half file on this. Not deleted here as well: Windows' driver
+        // for phones can hang for minutes when asked about something that is gone.
+        if (data) data->Cancel();
+        return hr;
+    }
+
+    // Reads a file of the phone, handing on its data.
+    template <class F>
+    HRESULT Read(Shared* sh, const std::wstring& id, F&& take) {
+        Com<IStream> s;
+        DWORD best = 0;
+        HRESULT hr = res_->GetStream(id.c_str(), WPD_RESOURCE_DEFAULT, STGM_READ, &best, s.Out());
+        if (FAILED(hr)) return hr;
+        std::vector<BYTE> buf(Chunk(best));
+        for (;;) {
+            sh->WaitWhilePaused();
+            if (sh->stop) {
+                Com<IPortableDeviceDataStream> data;
+                if (SUCCEEDED(s->QueryInterface(IID_PPV_ARGS(data.Out())))) data->Cancel();
+                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            }
+            ULONG got = 0;
+            hr = s->Read(buf.data(), (ULONG)buf.size(), &got);
+            if (FAILED(hr)) return hr;
+            if (!got) return S_OK;
+            if (const DWORD err = take(buf.data(), got)) return HRESULT_FROM_WIN32(err);
+        }
+    }
+
+    void Remove(const std::wstring& id) {
+        Com<IPortableDevicePropVariantCollection> ids;
+        if (SUCCEEDED(Collection({id}, ids.Out())))
+            content_->Delete(PORTABLE_DEVICE_DELETE_NO_RECURSION, ids, nullptr);
+    }
+
+   private:
+    static size_t Chunk(DWORD best) {
+        // Whole pieces of what the driver likes, not so big that Cancel has to wait.
+        best = std::clamp<DWORD>(best, 4096, 1 << 20);
+        return (size_t)best * std::max<DWORD>(1, (1 << 20) / best);
+    }
+    static HRESULT Collection(const std::vector<std::wstring>& list,
+                              IPortableDevicePropVariantCollection** out) {
+        HRESULT hr = CoCreateInstance(CLSID_PortableDevicePropVariantCollection, nullptr,
+                                      CLSCTX_INPROC_SERVER, IID_PPV_ARGS(out));
+        for (size_t i = 0; SUCCEEDED(hr) && i < list.size(); i++) {
+            PROPVARIANT v;
+            PropVariantInit(&v);
+            v.vt = VT_LPWSTR;
+            v.pwszVal = const_cast<PWSTR>(list[i].c_str());
+            hr = (*out)->Add(&v);  // makes its own copy
+        }
+        return hr;
+    }
+    static HRESULT NewValues(const std::wstring& parent, const std::wstring& name,
+                             IPortableDeviceValues** out) {
+        const HRESULT hr = CoCreateInstance(CLSID_PortableDeviceValues, nullptr,
+                                            CLSCTX_INPROC_SERVER, IID_PPV_ARGS(out));
+        if (FAILED(hr)) return hr;
+        (*out)->SetStringValue(WPD_OBJECT_PARENT_ID, parent.c_str());
+        (*out)->SetStringValue(WPD_OBJECT_NAME, name.c_str());
+        (*out)->SetStringValue(WPD_OBJECT_ORIGINAL_FILE_NAME, name.c_str());
+        return S_OK;
+    }
+    static void Fill(IPortableDeviceValues* v, PhoneEntry* e) {
+        PWSTR s = nullptr;
+        if (FAILED(v->GetStringValue(WPD_OBJECT_ORIGINAL_FILE_NAME, &s)) || !s || !*s) {
+            CoTaskMemFree(s);
+            s = nullptr;
+            v->GetStringValue(WPD_OBJECT_NAME, &s);
+        }
+        if (s) e->name = s;
+        CoTaskMemFree(s);
+        GUID type = {};
+        v->GetGuidValue(WPD_OBJECT_CONTENT_TYPE, &type);
+        e->folder = type == WPD_CONTENT_TYPE_FOLDER || type == WPD_CONTENT_TYPE_FUNCTIONAL_OBJECT;
+        ULONGLONG n = 0;
+        if (SUCCEEDED(v->GetUnsignedLargeIntegerValue(WPD_OBJECT_SIZE, &n))) e->size = n;
+        PROPVARIANT d;
+        PropVariantInit(&d);
+        if (SUCCEEDED(v->GetValue(WPD_OBJECT_DATE_MODIFIED, &d)) && d.vt == VT_DATE)
+            e->written = FromDate(d.date);
+        PropVariantClear(&d);
+    }
+    // Many at once, where the driver can. What is missing is asked for one by one.
+    void Bulk(const std::vector<std::wstring>& ids, std::map<std::wstring, PhoneEntry>* out,
+              const std::atomic<bool>& stop) {
+        Com<IPortableDevicePropertiesBulk> bulk;
+        Com<IPortableDevicePropVariantCollection> list;
+        if (FAILED(props_->QueryInterface(IID_PPV_ARGS(bulk.Out()))) ||
+            FAILED(Collection(ids, list.Out())))
+            return;
+        Com<BulkAnswer> answer;
+        answer.p = new BulkAnswer;
+        GUID context = {};
+        if (!answer->done ||
+            FAILED(bulk->QueueGetValuesByObjectList(list, keys_, answer, &context)))
+            return;
+        if (FAILED(bulk->Start(context))) return;
+        // The answer can come as a call to this thread, so calls are let through meanwhile.
+        auto wait = [&](DWORD ms) {
+            DWORD which;
+            return CoWaitForMultipleHandles(0, ms, 1, &answer->done, &which) == S_OK;
+        };
+        const ULONGLONG limit = GetTickCount64() + 60000;
+        while (!wait(100))
+            if (stop || GetTickCount64() > limit) {
+                bulk->Cancel(context);
+                if (!wait(5000)) return;
+                break;
+            }
+        for (auto* v : answer->values) {
+            PWSTR id = nullptr;
+            PhoneEntry e;
+            if (SUCCEEDED((*v)->GetStringValue(WPD_OBJECT_ID, &id)) && id) e.id = id;
+            CoTaskMemFree(id);
+            Fill(*v, &e);
+            if (!e.id.empty() && !e.name.empty()) (*out)[e.id] = std::move(e);
+        }
+    }
+
+    Com<IPortableDevice> dev_;
+    Com<IPortableDeviceContent> content_;
+    Com<IPortableDeviceProperties> props_;
+    Com<IPortableDeviceResources> res_;
+    Com<IPortableDeviceKeyCollection> keys_;
+};
+
+// One paste. Made by the hook, then its own thread's.
+struct PhonePaste {
+    bool toPhone = false;
+    std::wstring device, puid;           // the phone, and the folder on it that is pasted into
+    std::wstring from, to;               // folders, as the copy window takes them
+    std::vector<std::wstring> sources;   // paths on the PC, or lasting IDs on the phone
+    Settings settings;
+
+    // Who goes on: decided once, by the thread or by a hook that waited too long.
+    enum { kOpen, kTaken, kLeft };
+    std::atomic<int> state{kOpen};
+    HANDLE decided = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    std::wstring why;
+
+    Phone phone;
+    std::wstring folderId;
+    std::vector<PhoneEntry> items;
+    std::unique_ptr<Shared> sh = std::make_unique<Shared>(1);
+    std::vector<std::wstring> lost;
+    HRESULT gone = S_OK;  // the phone does not answer any more
+    ~PhonePaste() {
+        if (decided) CloseHandle(decided);
+    }
+
+    // Something to copy, in the order in which it is made.
+    struct Step {
+        std::wstring src;   // path or ID
+        std::wstring name;
+        std::wstring show;  // for the user
+        size_t parent;      // index of its folder's step
+        bool folder;
+        uint64_t size;
+        FILETIME written;
+        std::wstring made;  // where it is now: ID or path
+    };
+    std::vector<Step> steps;
+    static constexpr size_t kTop = ~(size_t)0;
+
+    // Null when this can be done here.
+    const wchar_t* Look() {
+        if (FAILED(phone.Open(device))) return L"the phone does not open";
+        if (toPhone) {
+            std::vector<std::wstring> ids;
+            if (FAILED(phone.Find({puid}, &ids))) return L"phone folder not found";
+            folderId = ids[0];
+            std::vector<PhoneEntry> there;
+            if (FAILED(phone.List(folderId, &there, sh->stop))) return L"phone folder not readable";
+            for (size_t i = 0; i < sources.size(); i++) {
+                const std::wstring name = FileNameOf(sources[i]);
+                for (const PhoneEntry& e : there)
+                    if (SameName(e.name, name)) return L"name conflict on the phone";
+                for (size_t k = 0; k < i; k++)
+                    if (SameName(FileNameOf(sources[k]), name)) return L"two items with one name";
+            }
+            return nullptr;
+        }
+        std::vector<std::wstring> ids;
+        if (FAILED(phone.Find(sources, &ids))) return L"phone items not found";
+        for (const std::wstring& id : ids) {
+            PhoneEntry e;
+            if (FAILED(phone.Get(id, &e))) return L"phone items not readable";
+            const std::wstring name = SafeName(e.name);
+            if (Exists(Join(to, name))) return L"name conflict";
+            for (const PhoneEntry& o : items)
+                if (SameName(SafeName(o.name), name)) return L"two items with one name";
+            items.push_back(std::move(e));
+        }
+        return nullptr;
+    }
+
+    void Lose(const std::wstring& what) {
+        lost.push_back(what);
+        sh->filesDone++;
+    }
+
+    void PlanLocal(const std::wstring& path, size_t parent) {
+        WIN32_FILE_ATTRIBUTE_DATA d;
+        if (!GetFileAttributesExW(Verbatim(path).c_str(), GetFileExInfoStandard, &d)) {
+            lost.push_back(path);
+            return;
+        }
+        const bool dir = d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY;
+        if (d.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+            // A link would lead somewhere else, maybe in a circle. A cloud file is no link.
+            WIN32_FIND_DATAW fd;
+            HANDLE f = FindFirstFileW(Verbatim(path).c_str(), &fd);
+            if (f != INVALID_HANDLE_VALUE) FindClose(f);
+            if (f == INVALID_HANDLE_VALUE || IsReparseTagNameSurrogate(fd.dwReserved0)) {
+                lost.push_back(path);
+                return;
+            }
+        }
+        const uint64_t size = dir ? 0 : ((uint64_t)d.nFileSizeHigh << 32) | d.nFileSizeLow;
+        Add({path, FileNameOf(path), path, parent, dir, size, d.ftLastWriteTime, L""});
+        if (!dir) return;
+        const size_t me = steps.size() - 1;
+        WIN32_FIND_DATAW fd;
+        HANDLE f = FindFirstFileExW(Join(Verbatim(path), L"*").c_str(), FindExInfoBasic, &fd,
+                                    FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+        if (f == INVALID_HANDLE_VALUE) {
+            lost.push_back(path);
+            return;
+        }
+        do {
+            if (wcscmp(fd.cFileName, L".") && wcscmp(fd.cFileName, L".."))
+                PlanLocal(Join(path, fd.cFileName), me);
+        } while (!sh->stop && FindNextFileW(f, &fd));
+        const DWORD last = sh->stop ? ERROR_NO_MORE_FILES : GetLastError();
+        FindClose(f);
+        if (last != ERROR_NO_MORE_FILES) sh->Note(L"Could not list all of " + path);
+    }
+    void PlanPhone(const PhoneEntry& e, const std::wstring& name, const std::wstring& folder,
+                   size_t parent) {
+        const std::wstring show = Join(folder, name);
+        Add({e.id, name, show, parent, e.folder, e.folder ? 0 : e.size, e.written, L""});
+        if (!e.folder) return;
+        const size_t me = steps.size() - 1;
+        std::vector<PhoneEntry> in;
+        if (FAILED(phone.List(e.id, &in, sh->stop))) {
+            if (!sh->stop) lost.push_back(show);
+            return;
+        }
+        auto less = [](const std::wstring& a, const std::wstring& b) {
+            return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+        };
+        std::set<std::wstring, decltype(less)> used(less);
+        for (const PhoneEntry& c : in) {
+            if (sh->stop) return;
+            // Two names of the phone can be one name here.
+            const std::wstring safe = SafeName(c.name);
+            std::wstring n = safe;
+            const size_t dot = safe.rfind(L'.');
+            for (int k = 2; !used.insert(n).second; k++) {
+                const std::wstring no = L" (" + std::to_wstring(k) + L")";
+                n = dot == std::wstring::npos || !dot ? safe + no
+                                                      : safe.substr(0, dot) + no + safe.substr(dot);
+            }
+            PlanPhone(c, n, show, me);
+        }
+    }
+    void Add(Step s) {
+        if (!s.folder) {
+            sh->filesTotal++;
+            sh->bytesTotal += s.size;
+        }
+        steps.push_back(std::move(s));
+    }
+
+    // The two directions of one file.
+    HRESULT ToPhone(Step& s, const std::wstring& parent, uint64_t* added) {
+        HRESULT hr = phone.Send(sh.get(), parent, s.name, s.src, added, &s.made);
+        if (FAILED(hr) || !settings.verify) return hr;
+        if (s.made.empty()) return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+        hr = Verify(s.made, s.src);
+        if (FAILED(hr) && !sh->stop) phone.Remove(s.made);
+        return hr;
+    }
+    HRESULT ToPc(Step& s, const std::wstring& parent, uint64_t* added) {
+        const std::wstring dst = Join(parent, s.name);
+        Handle out(CreateFileW(Verbatim(TempName(dst)).c_str(),
+                               FILE_READ_ATTRIBUTES | GENERIC_WRITE | DELETE, FILE_SHARE_READ,
+                               nullptr, CREATE_NEW, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+        if (!out.Ok()) return HRESULT_FROM_WIN32(GetLastError());
+        FILE_ALLOCATION_INFO alloc = {};
+        alloc.AllocationSize.QuadPart = (LONGLONG)s.size;
+        HRESULT hr = S_OK;
+        if (!SetFileInformationByHandle(out.h, FileAllocationInfo, &alloc, sizeof(alloc)) &&
+            Fatal(GetLastError()))
+            hr = HRESULT_FROM_WIN32(GetLastError());
+        uint64_t got = 0;
+        if (SUCCEEDED(hr) && s.size)
+            hr = phone.Read(sh.get(), s.src, [&](const BYTE* p, DWORD n) -> DWORD {
+                DWORD put = 0;
+                if (!WriteFile(out.h, p, n, &put, nullptr)) return GetLastError();
+                if (put != n) return ERROR_WRITE_FAULT;
+                got += n;
+                *added += n;
+                sh->bytesDone += n;
+                return 0;
+            });
+        // MTP tells sizes in 32 bits: from 4 GB on it only says "at least that".
+        if (SUCCEEDED(hr) && (s.size >= 0xFFFFFFFF ? got < 0xFFFFFFFF : got != s.size))
+            hr = HRESULT_FROM_WIN32(ERROR_HANDLE_EOF);
+        if (SUCCEEDED(hr) && (s.written.dwLowDateTime || s.written.dwHighDateTime))
+            SetFileTime(out.h, nullptr, nullptr, &s.written);
+        if (SUCCEEDED(hr) &&
+            !RenameOpen(out.h, dst, GetTickCount64() + kRenameWaitMs, sh->stop))
+            hr = HRESULT_FROM_WIN32(GetLastError());
+        if (FAILED(hr)) {
+            RemoveOpen(out.h, 0);
+            return hr;
+        }
+        s.made = dst;
+        if (settings.verify) {
+            out.Close();
+            hr = Verify(s.src, dst);
+            if (FAILED(hr) && !sh->stop) DeleteFileW(Verbatim(dst).c_str());
+        }
+        return hr;
+    }
+    // Reads the file of the phone once more and compares it with the one here.
+    HRESULT Verify(const std::wstring& id, const std::wstring& path) {
+        Handle f(CreateFileW(Verbatim(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                             OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+        LARGE_INTEGER size;
+        if (!f.Ok() || !GetFileSizeEx(f.h, &size)) return HRESULT_FROM_WIN32(GetLastError());
+        if (!size.QuadPart) return S_OK;
+        std::vector<BYTE> buf;
+        uint64_t seen = 0;
+        HRESULT hr = phone.Read(sh.get(), id, [&](const BYTE* p, DWORD n) -> DWORD {
+            buf.resize(n);
+            DWORD got = 0;
+            if (!ReadFile(f.h, buf.data(), n, &got, nullptr)) return GetLastError();
+            if (got != n || memcmp(p, buf.data(), n)) return ERROR_CRC;
+            seen += n;
+            sh->bytesVerified += n;
+            return 0;
+        });
+        if (SUCCEEDED(hr) && seen != (uint64_t)size.QuadPart) hr = HRESULT_FROM_WIN32(ERROR_CRC);
+        if (FAILED(hr)) sh->bytesVerified -= seen;
+        return hr;
+    }
+
+    bool Answers() {
+        PhoneEntry e;
+        return SUCCEEDED(phone.Get(toPhone ? folderId : items.front().id, &e));
+    }
+
+    // The copy, on a thread of its own.
+    void Work() {
+        for (const std::wstring& s : sources)
+            if (toPhone) PlanLocal(s, kTop);
+        for (const PhoneEntry& e : items) PlanPhone(e, SafeName(e.name), to, kTop);
+        sh->counted = true;
+        sh->scanDone = true;
+        if (!toPhone) {
+            ULARGE_INTEGER space;
+            if (GetDiskFreeSpaceExW(Verbatim(Join(to, L"")).c_str(), &space, nullptr, nullptr) &&
+                sh->bytesTotal > space.QuadPart) {
+                sh->freeSpace = space.QuadPart;
+                sh->needed = sh->bytesTotal.load();
+                sh->fatalError = ERROR_DISK_FULL;
+                return;
+            }
+        }
+        for (Step& s : steps) {
+            sh->WaitWhilePaused();
+            if (sh->stop) return;
+            const std::wstring parent = s.parent != kTop ? steps[s.parent].made
+                                        : toPhone        ? folderId
+                                                         : to;
+            if (parent.empty()) {  // its folder could not be made
+                if (!s.folder) sh->filesDone++;
+                continue;
+            }
+            if (s.folder) {
+                HRESULT hr = S_OK;
+                if (toPhone) {
+                    hr = phone.MakeFolder(parent, s.name, &s.made);
+                } else if (CreateDirectoryW(Verbatim(Join(parent, s.name)).c_str(), nullptr)) {
+                    s.made = Join(parent, s.name);
+                } else {
+                    hr = HRESULT_FROM_WIN32(GetLastError());
+                }
+                if (FAILED(hr)) {
+                    Wh_Log(L"Phone: folder not made, 0x%08X", (unsigned)hr);
+                    lost.push_back(s.show);
+                    if (!Answers()) return Gone(hr);
+                }
+                continue;
+            }
+            sh->AddActive(s.show, s.size);
+            for (int attempt = 0;; attempt++) {
+                uint64_t added = 0;
+                const HRESULT hr = toPhone ? ToPhone(s, parent, &added) : ToPc(s, parent, &added);
+                if (SUCCEEDED(hr)) {
+                    copied++;
+                    sh->filesDone++;
+                    break;
+                }
+                sh->bytesDone -= added;
+                if (sh->stop) break;
+                Wh_Log(L"Phone: file not copied, 0x%08X, attempt %d", (unsigned)hr, attempt + 1);
+                if (HRESULT_CODE(hr) == ERROR_DISK_FULL || HRESULT_CODE(hr) == ERROR_HANDLE_DISK_FULL ||
+                    hr == STG_E_MEDIUMFULL) {
+                    sh->fatalError = ERROR_DISK_FULL;
+                    sh->RemoveActive(s.show);
+                    return;
+                }
+                if (!Answers()) {
+                    sh->RemoveActive(s.show);
+                    return Gone(hr);
+                }
+                if (attempt >= kRetries) {
+                    Lose(s.show);
+                    break;
+                }
+                sh->retried++;
+                for (DWORD w = 0; w < kRetryWaitMs && !sh->stop; w += 50) Sleep(50);
+            }
+            sh->RemoveActive(s.show);
+        }
+    }
+    void Gone(HRESULT hr) { gone = FAILED(hr) ? hr : E_FAIL; }
+    uint64_t copied = 0;
+
+    void Main() {
+        const wchar_t* no = Look();
+        if (no) why = no;
+        int open = kOpen;
+        const bool mine = state.compare_exchange_strong(open, no ? kLeft : kTaken);
+        SetEvent(decided);
+        if (no || !mine) return;
+
+        const ULONGLONG start = GetTickCount64();
+        Wh_Log(L"Darter copies %d item(s) %s a phone", (int)sources.size(), toPhone ? L"to" : L"from");
+        std::vector<TopItem> shown(1);
+        shown[0].src = Join(from, L"x");
+        shown[0].destFolder = to;
+        std::unique_ptr<Ui> ui = OpenCopyWindow(nullptr, shown, false);
+        sh->settings = settings;
+        sh->KeepAwake(true);
+        HANDLE t = CreateThread(nullptr, 0, [](void* p) -> DWORD {
+            const HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            static_cast<PhonePaste*>(p)->Work();
+            if (SUCCEEDED(hr)) CoUninitialize();
+            return 0;
+        }, this, 0, nullptr);
+        if (!t) {
+            lost = sources;
+        } else {
+            // A phone that does not answer can hold a call for minutes.
+            WaitAlive(t, sh.get(), ui.get(), [this] { phone.Abort(); });
+            CloseHandle(t);
+            ui->Update(*sh);
+        }
+        sh->KeepAwake(false);
+        ui.reset();
+        if (!toPhone)
+            for (const Step& s : steps)
+                if (s.parent == kTop && !s.made.empty())
+                    SHChangeNotify(s.folder ? SHCNE_MKDIR : SHCNE_CREATE, SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+                                   s.made.c_str(), nullptr);
+        Result r;
+        r.cancelled = sh->stop;
+        r.fatalError = sh->fatalError;
+        r.needed = sh->needed;
+        r.freeSpace = sh->freeSpace;
+        r.notes = sh->notes;
+        if (FAILED(gone)) r.notes.insert(r.notes.begin(), L"The phone was disconnected or does not answer. Not everything was copied.");
+        Wh_Log(L"Phone: done in %u ms: %llu of %llu files, %llu MB, %llu retried, %d not copied, "
+               L"%llu MB verified, cancelled=%d",
+               (unsigned)(GetTickCount64() - start), copied, sh->filesTotal.load(),
+               sh->bytesDone.load() >> 20, sh->retried.load(), (int)lost.size(),
+               sh->bytesVerified.load() >> 20, (int)r.cancelled);
+        if (!r.cancelled) ShowProblems(nullptr, r, lost, false);
+    }
+};
+
+DWORD WINAPI PhoneThread(void* p) {
+    InHook inHook;  // the mod is not unloaded before it ends
+    std::shared_ptr<PhonePaste> paste = std::move(*static_cast<std::shared_ptr<PhonePaste>*>(p));
+    delete static_cast<std::shared_ptr<PhonePaste>*>(p);
+    if (SUCCEEDED(OleInitialize(nullptr))) {
+        paste->Main();
+        paste.reset();
+        OleUninitialize();
+    }
+    return 0;
+}
+
+// True when the mod does this paste.
+bool TakePaste(PCIDLIST_ABSOLUTE folder, IDataObject* data, bool toPhone) {
+    auto paste = std::make_shared<PhonePaste>();
+    {
+        SrwGuard g(&g_lock);
+        paste->settings = g_settings;
+    }
+    if (!paste->settings.phones || g_unloading || !paste->decided) return false;
+    auto nameOf = [](PCIDLIST_ABSOLUTE id, SIGDN kind) {
+        PWSTR s = nullptr;
+        std::wstring out;
+        if (SUCCEEDED(SHGetNameFromIDList(id, kind, &s)) && s) out = s;
+        CoTaskMemFree(s);
+        return out;
+    };
+    paste->toPhone = toPhone;
+    paste->to = nameOf(folder, toPhone ? SIGDN_DESKTOPABSOLUTEPARSING : SIGDN_FILESYSPATH);
+    if (paste->to.empty() ||
+        (toPhone && !ParsePhonePath(paste->to, &paste->device, &paste->puid)))
+        return false;
+    Com<IShellItemArray> array;
+    DWORD n = 0;
+    if (FAILED(SHCreateShellItemArrayFromDataObject(data, IID_PPV_ARGS(array.Out()))) ||
+        FAILED(array->GetCount(&n)) || !n)
+        return false;
+    for (DWORD i = 0; i < n; i++) {
+        Com<IShellItem> item;
+        if (FAILED(array->GetItemAt(i, item.Out()))) return false;
+        if (toPhone) {
+            const std::wstring p = FsPath(item);
+            if (p.empty() || FileNameOf(p).empty()) return false;
+            paste->sources.push_back(p);
+        } else {
+            PWSTR s = nullptr;
+            if (FAILED(item->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &s)) || !s) return false;
+            const std::wstring p = s;
+            CoTaskMemFree(s);
+            std::wstring device, puid;
+            if (!ParsePhonePath(p, &device, &puid)) return false;
+            if (i && device != paste->device) return false;
+            // A whole storage is not something to copy.
+            if (!wcsncmp(puid.c_str(), L"SID-", 4)) return false;
+            paste->device = device;
+            paste->from = ParentOf(p);
+            paste->sources.push_back(puid);
+        }
+    }
+    if (toPhone) paste->from = ParentOf(paste->sources.front());
+
+    auto arg = std::make_unique<std::shared_ptr<PhonePaste>>(paste);
+    HANDLE t = CreateThread(nullptr, 0, PhoneThread, arg.get(), 0, nullptr);
+    if (!t) return false;
+    arg.release();
+    KeepThread(t);
+    WaitForSingleObject(paste->decided, kPhoneDecideMs);
+    int open = PhonePaste::kOpen;
+    if (paste->state.compare_exchange_strong(open, PhonePaste::kLeft)) {
+        paste->sh->stop = true;
+        Wh_Log(L"Left to Windows: the phone takes too long to answer");
+        return false;
+    }
+    if (open == PhonePaste::kTaken) return true;
+    Wh_Log(L"Left to Windows: %s", paste->why.c_str());
+    return false;
+}
+
+using CreateViewObject_t = HRESULT(STDMETHODCALLTYPE*)(IShellFolder*, HWND, REFIID, void**);
+using Drop_t = HRESULT(STDMETHODCALLTYPE*)(IDropTarget*, IDataObject*, DWORD, POINTL, DWORD*);
+CreateViewObject_t g_CreateView[2];  // 0: shell32's, 1: wpdshext's
+Drop_t g_Drop[2];
+std::atomic<bool> g_dropHooked[2];
+
+// A paste makes the drop target of the folder and drops on it at once, on the same thread.
+struct LastTarget {
+    IDropTarget* target = nullptr;  // only compared
+    ULONGLONG at = 0;
+    PIDLIST_ABSOLUTE folder = nullptr;
+    void Set(IDropTarget* t, PIDLIST_ABSOLUTE f) {
+        CoTaskMemFree(folder);
+        target = t;
+        folder = f;
+        at = GetTickCount64();
+    }
+};
+// Not a thread_local with a destructor: those of a module that is unloaded are trouble.
+SRWLOCK g_targetsLock = SRWLOCK_INIT;
+std::map<DWORD, LastTarget> g_targets;  // by thread
+
+void ForgetTargets() {
+    SrwGuard g(&g_targetsLock);
+    for (auto& t : g_targets) CoTaskMemFree(t.second.folder);
+    g_targets.clear();
+}
+
+template <int kPhone>
+HRESULT STDMETHODCALLTYPE Drop_Hook(IDropTarget* t, IDataObject* data, DWORD keys, POINTL at,
+                                    DWORD* effect) {
+    InHook inHook;
+    PIDLIST_ABSOLUTE folder = nullptr;
+    {
+        SrwGuard g(&g_targetsLock);
+        auto it = g_targets.find(GetCurrentThreadId());
+        if (it != g_targets.end()) {
+            if (it->second.target == t && GetTickCount64() - it->second.at < 2000)
+                folder = std::exchange(it->second.folder, nullptr);
+            CoTaskMemFree(it->second.folder);
+            g_targets.erase(it);
+        }
+    }
+    // With the mouse the button is up by now. A paste says it is down.
+    bool mine = folder && data && effect && *effect == DROPEFFECT_COPY && (keys & MK_LBUTTON);
+    if (mine && !kPhone) {
+        static const CLIPFORMAT wpd = (CLIPFORMAT)RegisterClipboardFormatW(L"WPD NSE");
+        FORMATETC f = {wpd, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL | TYMED_ISTREAM};
+        // Asked in the way that works with any medium.
+        Com<IEnumFORMATETC> e;
+        mine = false;
+        if (SUCCEEDED(data->EnumFormatEtc(DATADIR_GET, e.Out())) && e)
+            while (!mine && e->Next(1, &f, nullptr) == S_OK) {
+                mine = f.cfFormat == wpd;
+                CoTaskMemFree(f.ptd);
+            }
+    }
+    if (mine) mine = TakePaste(folder, data, kPhone);
+    CoTaskMemFree(folder);
+    if (mine) return S_OK;  // the effect stays "copy"
+    return g_Drop[kPhone](t, data, keys, at, effect);
+}
+
+template <int kPhone>
+HRESULT STDMETHODCALLTYPE CreateView_Hook(IShellFolder* f, HWND w, REFIID riid, void** out) {
+    InHook inHook;
+    const HRESULT hr = g_CreateView[kPhone](f, w, riid, out);
+    if (FAILED(hr) || riid != IID_IDropTarget || !out || !*out) return hr;
+    {
+        SrwGuard g(&g_lock);
+        if (!g_settings.phones) return hr;
+    }
+    auto* target = static_cast<IDropTarget*>(*out);
+    if (!g_unloading && !g_dropHooked[kPhone].exchange(true)) {
+        // Known only now for a phone.
+        if (!Wh_SetFunctionHook((*reinterpret_cast<void***>(target))[6], (void*)Drop_Hook<kPhone>,
+                                (void**)&g_Drop[kPhone]) ||
+            !Wh_ApplyHookOperations())
+            Wh_Log(L"Pasting is not seen (%d)", kPhone);
+    }
+    Com<IPersistFolder2> folder;
+    PIDLIST_ABSOLUTE id = nullptr;
+    if (SUCCEEDED(f->QueryInterface(IID_PPV_ARGS(folder.Out()))))
+        folder->GetCurFolder(&id);
+    SrwGuard g(&g_targetsLock);
+    g_targets[GetCurrentThreadId()].Set(target, id);
+    return hr;
+}
+
+// The class of a phone's folders cannot be made directly. The root of wpdshext gives the
+// folder of a device, and that one the folders on it: followed on the first use of each.
+using BindToObject_t = HRESULT(STDMETHODCALLTYPE*)(IShellFolder*, PCUIDLIST_RELATIVE, IBindCtx*,
+                                                   REFIID, void**);
+BindToObject_t g_Bind[2];  // 0: the root's, 1: a device's
+std::atomic<bool> g_nextHooked[2];
+HMODULE g_phoneModule = nullptr;
+
+template <int kLevel>
+HRESULT STDMETHODCALLTYPE Bind_Hook(IShellFolder* f, PCUIDLIST_RELATIVE id, IBindCtx* ctx,
+                                    REFIID riid, void** out) {
+    InHook inHook;
+    const HRESULT hr = g_Bind[kLevel](f, id, ctx, riid, out);
+    if (FAILED(hr) || !out || !*out || g_unloading || g_nextHooked[kLevel]) return hr;
+    Com<IShellFolder> next;
+    if (FAILED(static_cast<IUnknown*>(*out)->QueryInterface(IID_PPV_ARGS(next.Out())))) return hr;
+    void** table = *reinterpret_cast<void***>(next.p);
+    HMODULE its = nullptr;
+    constexpr DWORD kHow = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    GetModuleHandleExW(kHow, (LPCWSTR)table, &its);
+    // Not a proxy or another module's folder.
+    if (!its || its != g_phoneModule || g_nextHooked[kLevel].exchange(true)) return hr;
+    bool ok;
+    if constexpr (kLevel == 0)
+        ok = Wh_SetFunctionHook(table[5], (void*)Bind_Hook<1>, (void**)&g_Bind[1]);
+    else
+        ok = Wh_SetFunctionHook(table[8], (void*)CreateView_Hook<1>, (void**)&g_CreateView[1]);
+    if (!ok || !Wh_ApplyHookOperations()) Wh_Log(L"Folders for phones not hooked (%d)", kLevel);
+    return hr;
+}
+
+// Finds the functions of both kinds of folders. Their modules are there for as long as
+// Explorer runs: the one for phones is kept loaded.
+DWORD WINAPI FindFolders(void* param) {
+    void** fn = static_cast<void**>(param);
+    if (FAILED(OleInitialize(nullptr))) return 0;
+    {
+        wchar_t windows[MAX_PATH];
+        Com<IShellItem> item;
+        Com<IShellFolder> normal, phone;
+        if (GetWindowsDirectoryW(windows, ARRAYSIZE(windows)) &&
+            SUCCEEDED(SHCreateItemFromParsingName(windows, nullptr, IID_PPV_ARGS(item.Out()))) &&
+            SUCCEEDED(item->BindToHandler(nullptr, BHID_SFObject, IID_PPV_ARGS(normal.Out()))))
+            fn[0] = (*reinterpret_cast<void***>(normal.p))[8];
+        if (SUCCEEDED(CoCreateInstance(kPhoneFolder, nullptr, CLSCTX_INPROC_SERVER,
+                                       IID_PPV_ARGS(phone.Out())))) {
+            fn[1] = (*reinterpret_cast<void***>(phone.p))[5];
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                               (LPCWSTR)fn[1], &g_phoneModule);
+        }
+    }
+    OleUninitialize();
+    return 0;
+}
+
+// Once, when the setting is on: no process gets the phone module for nothing.
+bool HookPhones() {
+    static std::atomic<bool> done{false};
+    if (done.exchange(true)) return false;
+    void* fn[2] = {};
+    HANDLE t = CreateThread(nullptr, 0, FindFolders, fn, 0, nullptr);
+    if (!t) return false;
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+    if (!fn[0] || !fn[1]) {
+        Wh_Log(L"Folders for phones not found");
+        return false;
+    }
+    return Wh_SetFunctionHook(fn[0], (void*)CreateView_Hook<0>, (void**)&g_CreateView[0]) &&
+           Wh_SetFunctionHook(fn[1], (void*)Bind_Hook<0>, (void**)&g_Bind[0]);
+}
+
+// Explorer keeps the folders of a phone that is connected already, and does not ask for
+// them again. So these are opened here once, which leads through the hooks.
+DWORD WINAPI OpenPhones(void*) {
+    InHook inHook;
+    if (FAILED(OleInitialize(nullptr))) return 0;
+    {
+        Com<IPortableDeviceManager> all;
+        DWORD n = 0;
+        std::vector<PWSTR> ids;
+        if (SUCCEEDED(CoCreateInstance(CLSID_PortableDeviceManager, nullptr, CLSCTX_INPROC_SERVER,
+                                       IID_PPV_ARGS(all.Out()))) &&
+            SUCCEEDED(all->GetDevices(nullptr, &n)) && n) {
+            ids.resize(n);
+            if (FAILED(all->GetDevices(ids.data(), &n))) n = 0;
+        }
+        for (DWORD i = 0; i < n && !g_nextHooked[1] && !g_unloading; i++) {
+            const std::wstring name = L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\" +
+                                      std::wstring(ids[i] ? ids[i] : L"");
+            Com<IShellItem> device, first;
+            Com<IEnumShellItems> in;
+            Com<IShellFolder> folder;
+            HRESULT hr = SHCreateItemFromParsingName(name.c_str(), nullptr,
+                                                     IID_PPV_ARGS(device.Out()));
+            if (SUCCEEDED(hr))
+                hr = device->BindToHandler(nullptr, BHID_EnumItems, IID_PPV_ARGS(in.Out()));
+            if (SUCCEEDED(hr)) hr = in->Next(1, first.Out(), nullptr);
+            if (hr == S_OK) first->BindToHandler(nullptr, BHID_SFObject, IID_PPV_ARGS(folder.Out()));
+        }
+        for (PWSTR id : ids) CoTaskMemFree(id);
+        Wh_Log(L"Phones connected: %u, folders %s", (unsigned)n,
+               g_nextHooked[1] ? L"found" : L"not seen yet");
+    }
+    OleUninitialize();
+    return 0;
+}
+
+// After the hooks of HookPhones are in place.
+void FindOpenPhones() {
+    if (HANDLE t = CreateThread(nullptr, 0, OpenPhones, nullptr, 0, nullptr)) KeepThread(t);
 }
 
 // --- Setup ---------------------------------------------------------------------
@@ -3869,6 +5835,11 @@ void LoadSettings() {
     s.undo = Wh_GetIntSetting(L"undo") != 0;
     s.moves = Wh_GetIntSetting(L"moves") != 0;
     s.queue = Wh_GetIntSetting(L"queue") != 0;
+    s.skipSame = Wh_GetIntSetting(L"skipSame") != 0;
+    s.verify = Wh_GetIntSetting(L"verify") != 0;
+    s.resume = Wh_GetIntSetting(L"resume") != 0;
+    s.permissions = Wh_GetIntSetting(L"permissions") != 0;
+    s.phones = Wh_GetIntSetting(L"phones") != 0;
     SrwGuard g(&g_lock);
     g_settings = s;
 }
@@ -3915,6 +5886,7 @@ BOOL Wh_ModInit() {
         {kDeleteItems, (void*)DeleteItems_Hook, (void**)&g_DeleteItems},
         {kNewItem, (void*)NewItem_Hook, (void**)&g_NewItem},
         {kPerformOperations, (void*)Perform_Hook, (void**)&g_Perform},
+        {kGetAnyOperationsAborted, (void*)GetAborted_Hook, (void**)&g_GetAborted},
     };
     // Identical code folding could make two slots one function; hooking it
     // twice would send calls to the wrong hook. Refuse to load then.
@@ -3932,15 +5904,20 @@ BOOL Wh_ModInit() {
             return FALSE;
         }
     }
+    if (g_settings.phones) HookPhones();
     g_moved.Open();  // last: nothing closes these when loading fails
     g_places.Open();
-    // Only IFileOperation is hooked; copies made any other way stay with Windows.
     Wh_Log(L"Darter Fast Copy ready");
     return TRUE;
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    if (g_settings.phones && HookPhones() && Wh_ApplyHookOperations()) FindOpenPhones();
+}
+
+void Wh_ModAfterInit() {
+    if (g_settings.phones) FindOpenPhones();
 }
 
 void Wh_ModBeforeUninit() {
@@ -3952,10 +5929,10 @@ void Wh_ModUninit() {
     while (g_inHook > 0) Sleep(100);
     // Every copy has ended, so each copy window has been told to close.
     WaitForWindowThreads();
+    ForgetTargets();
     g_moved.Close();
     g_places.Close();
     SrwGuard g(&g_lock);
-    for (auto& p : g_ops) ReleaseSinks(p.second);
     g_ops.clear();
     g_opCount = 0;
 }
