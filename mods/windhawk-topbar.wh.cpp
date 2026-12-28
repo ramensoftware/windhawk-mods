@@ -10423,14 +10423,50 @@ std::wstring ForceTextPresentation(std::wstring s) {
     return out;
 }
 
+static int IsoWeekNumber(const SYSTEMTIME& st) {
+    if (st.wMonth < 1 || st.wMonth > 12) return 1;
+    static const int kDaysBefore[] = {0,   31,  59,  90,  120, 151,
+                                      181, 212, 243, 273, 304, 334};
+    auto isLeap = [](int y) {
+        return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    };
+    // A year has 53 ISO weeks if Dec 31 falls on Thursday, or if the
+    // previous year's Dec 31 falls on Wednesday.
+    auto dec31 = [](int y) { return (y + y / 4 - y / 100 + y / 400) % 7; };
+    auto weeksIn = [&](int y) {
+        return (dec31(y) == 4 || dec31(y - 1) == 3) ? 53 : 52;
+    };
+    int year = st.wYear;
+    int yday = kDaysBefore[st.wMonth - 1] + st.wDay +
+               ((st.wMonth > 2 && isLeap(year)) ? 1 : 0);
+    int wday = st.wDayOfWeek == 0 ? 7 : st.wDayOfWeek;
+    int week = (yday - wday + 10) / 7;
+    if (week < 1) return weeksIn(year - 1);
+    if (week > weeksIn(year)) return 1;
+    return week;
+}
+
+static std::wstring ExpandWeekToken(std::wstring format, const SYSTEMTIME& st) {
+    constexpr std::wstring_view kToken = L"{week}";
+    if (format.find(kToken) == std::wstring::npos) return format;
+    const std::wstring week = std::to_wstring(IsoWeekNumber(st));
+    size_t pos = 0;
+    while ((pos = format.find(kToken, pos)) != std::wstring::npos) {
+        format.replace(pos, kToken.size(), week);
+        pos += week.size();
+    }
+    return format;
+}
+
 std::wstring FormatClockText() {
     SYSTEMTIME st;
     GetLocalTime(&st);
     std::wstring result;
 
     if (g_settings.showDate && !g_settings.dateFormat.empty()) {
+        const std::wstring dateFormat = ExpandWeekToken(g_settings.dateFormat, st);
         wchar_t buf[128]{};
-        if (GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &st, g_settings.dateFormat.c_str(), buf,
+        if (GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &st, dateFormat.c_str(), buf,
                             ARRAYSIZE(buf), nullptr)) {
             result += buf;
         }
