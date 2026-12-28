@@ -392,7 +392,7 @@ void ApplyToAllTaskbars();
 void HideFlyout();
 void HideContextMenu();
 void DestroyContextMenuWindow();
-void LaunchShortcut(std::wstring const& path);
+void LaunchShortcut(std::wstring const& path, std::wstring const& label = L"");
 void CommitShortcutUngroup(int srcGroup, int srcShortcut);
 void CancelDrag(TaskbarDrawerInstance& inst);
 
@@ -2785,8 +2785,15 @@ void ApplyRunningUi(BadgeUi& ui, RunningState const& st) {
                                    : Windows::UI::Color{185, 255, 255, 255})));
 }
 
-void LaunchShortcut(std::wstring const& path) {
-    ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+void LaunchShortcut(std::wstring const& path, std::wstring const& label) {
+    std::wstring target = path;
+    std::wstring appId = ExtractAppsFolderAppId(path);
+    if (!appId.empty() && appId.find(L"_crx_") != std::wstring::npos) {
+        if (auto pwaLnk = FindBrowserPwaShortcut(label, appId); !pwaLnk.empty()) {
+            target = pwaLnk;
+        }
+    }
+    ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 void ActivateShortcutItem(TaskbarDrawerInstance const& inst,
@@ -2795,7 +2802,7 @@ void ActivateShortcutItem(TaskbarDrawerInstance const& inst,
     // Shift+Click always launches a new instance (native Windows taskbar behavior)
     if (GetKeyState(VK_SHIFT) & 0x8000) {
         HideFlyout();
-        LaunchShortcut(shortcut.path);
+        LaunchShortcut(shortcut.path, shortcut.label);
         return;
     }
 
@@ -2804,7 +2811,7 @@ void ActivateShortcutItem(TaskbarDrawerInstance const& inst,
 
     if (matched.empty()) {
         HideFlyout();
-        LaunchShortcut(shortcut.path);
+        LaunchShortcut(shortcut.path, shortcut.label);
         return;
     }
     if (matched.size() == 1) {
@@ -4471,7 +4478,7 @@ bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
                             args.Handled(true);
                             HideFlyout();
                             HideContextMenu();
-                            LaunchShortcut(itemCopy.path);
+                            LaunchShortcut(itemCopy.path, itemCopy.label);
                             return;
                         }
                         if (props.IsLeftButtonPressed()) {
