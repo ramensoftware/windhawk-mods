@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              lock-screen-notifications
 // @name            Lock Screen Notifications
-// @description     ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Shows Windows notifications on the Windows 11 lock screen as a scrollable iPhone-style glass stack. Styles, accent colors, dismiss/clear, and real app icons.
+// @description     🔔 Shows Windows notifications on the Windows 11 lock screen as a scrollable iPhone-style glass stack. Styles, accent colors, dismiss/clear, and real app icons.
 // @version         1.1
 // @author          yxxxxs5
 // @github          https://github.com/yxxxxs5
