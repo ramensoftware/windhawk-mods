@@ -2,12 +2,32 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-27T21:01:54.000Z</updated>
+    <updated>2026-12-28T06:00:46.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Borderless Fullscreen 2.0.0]]></title>
+        <id>https://windhawk.net/mods/borderless-fullscreen#52726b91edde330edc07c5135115599bb2abc55d</id>
+        <link href="https://windhawk.net/mods/borderless-fullscreen"/>
+        <updated>2026-12-28T06:00:46.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>[New] All rules can now be configured conveniently in a dedicated settings window</li>
+<li>[New] More ways to add apps and games: pick them from a list of running apps, click a window, use the active window, or enter the executable name manually</li>
+<li>[New] Focus feature: the area around the active app or game can be dimmed or covered, with an optional blur effect</li>
+<li>[New] Rules can be switched off temporarily in the app list, without removing them</li>
+<li>[Fixed] Apps that adapt their resolution to the window size (e.g. Hyper-V enhanced sessions, Windows Sandbox and other (K)VM software) now update correctly when resized</li>
+<li>[Changed] The mod now runs in a separate explorer.exe process</li>
+<li>[Changed] Apps listed in the version 1.x settings are imported once</li>
+</ul>
+]]></content>
+        <author>
+            <name>TomberWolf</name>
+            <uri>https://github.com/TomberWolf</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Lock Screen Clock Styler 3.2.0]]></title>
         <id>https://windhawk.net/mods/lock-screen-clock-styler#6de38d9b6c6a96d9d82e23a04c574786348dc0d0</id>
@@ -962,73 +982,6 @@ miniatura do que têm dentro.</p>
         <author>
             <name>Thiago Silva</name>
             <uri>https://github.com/brideinflame-rgb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Clean Start Menu 1.0.0]]></title>
-        <id>https://windhawk.net/mods/clean-start-menu#3d86da60dd0bd5586315733cf916443de56eaca2</id>
-        <link href="https://windhawk.net/mods/clean-start-menu"/>
-        <updated>2026-12-26T20:00:45.000Z</updated>
-        <content type="html"><![CDATA[<h1>Clean Start Menu</h1>
-<p>A Start menu with two columns like in Windows 7, but made to fit Windows 11. Your apps are
-on the left, your folders on the right. No ads, no recommended files, no web results.</p>
-<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/hero.jpg" alt="Clean Start Menu on a Windows 11 desktop"></p>
-<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/demo.webp" alt="Short video of the menu, the designs and the backgrounds"></p>
-<h2>Designs</h2>
-<p>There are six: Standard, Round, Split, Slim, Header and Grid. You can switch between them
-on the Settings tab.</p>
-<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/designs.jpg" alt="Standard, Round, Split, Slim, Header and Grid"></p>
-<h2>Backgrounds</h2>
-<p>If there's a bright window behind the menu, the glass gets a bit darker so you can still
-read the text.</p>
-<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/backgrounds.jpg" alt="Acrylic, Blur, Liquid Glass, Aero, Clear and Solid"></p>
-<p>The menu follows the light or dark mode of Windows, or you pick your own color.</p>
-<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/colors.jpg" alt="Light mode, dark mode and a custom color"></p>
-<h2>Search</h2>
-<p>Open the menu and start typing. It finds programs, Windows settings and files, and small
-typos are okay. Enter opens the first result, or you pick another one with the arrow keys.
-Ctrl+Shift+Enter starts a program as administrator.</p>
-<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/search.jpg" alt="Searching for &quot;sound&quot;, &quot;blutooth&quot; and &quot;wallpaper&quot;"></p>
-<h2>Effects</h2>
-<p>They're off by default and work with every design.</p>
-<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/effects.webp" alt="Short video of the effects and the colors"></p>
-<ul>
-<li>Glow: the menu lights up in the color of the app you're pointing at.</li>
-<li>Light edge: a light follows your mouse along the edge of the menu.</li>
-<li>Mono: app icons stay grey until you point at them.</li>
-</ul>
-<h2>Changing what's in the menu</h2>
-<ul>
-<li>Right-click a program and choose <em>Add to Start menu</em>. You can drag your apps to sort them.
-By default, the rest of the list is filled with the apps you use most.</li>
-<li>Right-click the right side to add a folder, or to move or remove entries. If you removed
-one of the built-in entries, you can get it back there too.</li>
-<li>Click your picture to open your user folder.</li>
-</ul>
-<h2>Compared to other Start menu mods</h2>
-<p>This is its own menu, not a restyled version of the Windows one. It's a small window with two
-columns, so there's no fullscreen launcher, no tiles and no extra dock or bar.</p>
-<h2>Notes</h2>
-<ul>
-<li>It opens with the Windows key and the Start button. You can turn off either one if you
-want to keep the normal menu there.</li>
-<li>Win+X, right-clicking the Start button and Win+S work as before.</li>
-<li>The Windows 11 taskbar stays as it is. The one in the pictures is Clean Taskbar, another
-mod of mine.</li>
-<li>No Windows files are changed. If you turn the mod off, the normal Start menu is back.</li>
-<li>The mod doesn't go online. Windhawk itself downloads symbols from Microsoft on the first
-start and after some Windows updates, which can take a minute.</li>
-<li>It's for 64-bit Windows 11. Don't use it together with another mod that replaces the
-Start menu.</li>
-<li>The menu is in English or German.</li>
-</ul>
-<p>Photos in the pictures: <a href="https://unsplash.com/photos/uwbajDCODj4">Anders Jildén</a>,
-<a href="https://unsplash.com/photos/jWM64nraN_Y">Dave Hoefler</a> and
-<a href="https://unsplash.com/photos/K2s_YE031CA">Mark Harpur</a> on Unsplash.</p>
-]]></content>
-        <author>
-            <name>Pouyan</name>
-            <uri>https://github.com/Pouyand2</uri>
         </author>
     </entry>
 </feed>

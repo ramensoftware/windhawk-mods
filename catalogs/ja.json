@@ -1861,19 +1861,22 @@
         "ratingUsers": 21,
         "reviews": 0,
         "trendingSorting": -0.10922687556097611,
-        "updated": 1796022096000,
+        "updated": 1798437646000,
         "users": 641
       },
       "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
         "author": "TomberWolf",
-        "compilerOptions": "-lgdi32 -ladvapi32 -ldwmapi",
-        "description": "Removes the window border of selected apps/games and resizes them to fill the monitor they're running on (or a fixed size)",
+        "compilerOptions": "-luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -lgdiplus",
+        "description": "Per-app / -game window rules: Borderless, target monitor, size and position",
         "github": "https://github.com/TomberWolf",
         "include": [
-          "windhawk.exe"
+          "explorer.exe"
         ],
         "name": "Borderless Fullscreen",
-        "version": "1.3.0"
+        "version": "2.0.0"
       }
     },
     "brave-acrylic": {

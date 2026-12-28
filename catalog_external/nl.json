@@ -1692,37 +1692,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7683242e4a476a5d4dd7834a023080f8c7a848fb/mods/edge-volume-brightness-control.wh.cpp"
       }
     },
-    "enhanced-alt-f4": {
-      "details": {
-        "defaultSorting": 90,
-        "published": 1796729781875,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798110545911,
-        "users": 9
-      },
-      "metadata": {
-        "author": "Ashix",
-        "compilerOptions": "-lole32 -luuid -lshell32 -ldwmapi -ladvapi32 -lgdi32",
-        "description": "Hold Alt+F4 (or optionally multi-tap) to safely close all open apps and open the Shut Down Windows dialog.",
-        "donateUrl": "https://ko-fi.com/kashix",
-        "github": "https://github.com/k-ashix",
-        "include": [
-          "windhawk.exe",
-          "windhawk-mod.exe"
-        ],
-        "name": "Enhanced Alt+F4",
-        "twitter": "https://x.com/k_ashix",
-        "version": "1.2026.0812"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8021",
-      "source": {
-        "sha256": "27e80096483363c73777acb7e33753622d9b125a9540db5751b09b19b955725d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ec8fc5b540fe5e1bab368b1d2c26750ac9b76e69/mods/enhanced-alt-f4.wh.cpp"
-      }
-    },
     "ep-taskbar-soft-shadow": {
       "details": {
         "defaultSorting": 0,
@@ -2527,7 +2496,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798432048025,
+        "updated": 1798437863598,
         "users": 0
       },
       "metadata": {
@@ -2542,12 +2511,12 @@
         ],
         "license": "GPL-3.0",
         "name": "Liquid Deck",
-        "version": "1.15.6"
+        "version": "1.17.0"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9290",
       "source": {
-        "sha256": "f32c1389268def1d2439eb920a3cb42959fa89303d0ca238010b05ab7b38c92d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7c693e4154eb3119b0247b03ac9b0641da8d8852/mods/liquid-deck.wh.cpp"
+        "sha256": "3fe82f2171ed979c541e58ba5d72e27d51421526704acd59bb45e4ee346b30a9",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/10b9099a73ec221319e8e3522b8d6d42a2eb5280/mods/liquid-deck.wh.cpp"
       }
     },
     "liquid-glass-cursor": {
