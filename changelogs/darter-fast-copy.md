@@ -1,3 +1,7 @@
+## 1.0.4 ([Dec 28, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ba132c89576388aea72fd6c3e6edb1a798f82f7a/mods/darter-fast-copy.wh.cpp))
+
+* New "Queue" setting: copies and moves that use the same disk run one after another instead of all at once. Off by default.
+
 ## 1.0.3 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e3d1dacf1d49e4e88656259bbc2f0d44e532d03b/mods/darter-fast-copy.wh.cpp))
 
 * Copies and moves of many small files in several folders are faster on SSDs.

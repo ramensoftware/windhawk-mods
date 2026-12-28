@@ -2,12 +2,43 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-28T22:02:49.000Z</updated>
+    <updated>2026-12-28T23:05:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Darter Fast Copy 1.0.4]]></title>
+        <id>https://windhawk.net/mods/darter-fast-copy#ba132c89576388aea72fd6c3e6edb1a798f82f7a</id>
+        <link href="https://windhawk.net/mods/darter-fast-copy"/>
+        <updated>2026-12-28T23:05:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New &quot;Queue&quot; setting: copies and moves that use the same disk run one after another instead of all at once. Off by default.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Cukkoo</name>
+            <uri>https://github.com/Cukkoo12</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Better Volume Mixer 1.7.1]]></title>
+        <id>https://windhawk.net/mods/better-volume-mixer#71427418c1720e4d510a4aa50fd14970dd544cb2</id>
+        <link href="https://windhawk.net/mods/better-volume-mixer"/>
+        <updated>2026-12-28T23:04:58.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The custom tray icon can now be a folder with an icon for each volume level: <code>muted</code>, <code>zero</code>, <code>low</code>, <code>medium</code> and <code>high</code></li>
+<li>Added a thin volume icon option for the tray, loaded from Windows (<code>SndVolSSO.dll</code>)</li>
+<li>Reduced the memory used to draw the tray icon</li>
+<li>SVG tray icons load faster</li>
+</ul>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Per-App Themes 1.1.0]]></title>
         <id>https://windhawk.net/mods/per-app-themes#4ceebad5f7feb2faaad580c86ac19b82b0245316</id>
@@ -441,48 +472,6 @@ and a one-click white/dark grid background toggle.</p>
         <author>
             <name>gilnett</name>
             <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Siri Plus Launchpad 2.2.0]]></title>
-        <id>https://windhawk.net/mods/siri-plus-launchpad#a66473f67f2ee8b02f63416342466b291d8ee58a</id>
-        <link href="https://windhawk.net/mods/siri-plus-launchpad"/>
-        <updated>2026-12-27T09:00:27.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>New Siri theme</strong>, now the default: two glasses measured on the macOS 27 Siri, with living colors, a hairline of light and a soft shadow. Glass buttons are off and the menu selection is blue by default. What you already set stays.</li>
-<li><strong>Siri's sphere, sounds and cards:</strong> a lens of light that follows your voice, a ring of dots while it thinks, sounds for listening, thinking and answering (with their own volume), a compact weather card, and a redesigned conversation, Apps and Files.</li>
-<li><strong>Menus that glide:</strong> one highlight moves smoothly from row to row with the mouse, in menus, results and power options.</li>
-<li><strong>Clipboard as on macOS 27:</strong> each copy shows its app, type and time, with a copy button; <em>Clear History</em> in <strong>⋯</strong>. Copies stay 8 hours by default.</li>
-<li><strong>Preview what you copied:</strong> right-click → <em>Preview</em> shows the whole text or the larger picture. It can open with a click instead (<em>Preview with</em>), and each kind can be turned off.</li>
-<li><strong>Drop:</strong> a copy button on every item, files included, to paste them in a folder or a chat. With the Mac OS 27 Finder Bar, the shelf opens from its desktops pill.</li>
-<li><strong>Weather:</strong> the right city (São Paulo is São Paulo), and as many days as you ask for, up to 7: <em>weather in São Paulo for the next 5 days</em>.</li>
-<li><strong>Hey Siri:</strong> answers from the first call, without clicking the microphone first, and with the settings open.</li>
-<li><strong>Last conversation in the categories menu:</strong> optional, off by default.</li>
-<li><strong>Spoken replies</strong> are now on by default: what you ask by voice is answered aloud, with a Windows voice. <em>Spoken replies → Off</em> turns them off.</li>
-<li><strong>AI voice:</strong> long answers are no longer cut short.</li>
-<li><strong>Privacy and safety:</strong> each AI key is only used with the service it was given for; the Drop's list and pictures and the phone's files are kept in your own user folder; backup, reminders and keys survive a failed write.</li>
-<li><strong>Other fixes:</strong> reminders for other days show their date and keep the hour across daylight saving; <code>-2^2</code> is <code>-4</code>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Thiago Silva</name>
-            <uri>https://github.com/brideinflame-rgb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Live HUD 1.2.6]]></title>
-        <id>https://windhawk.net/mods/taskbar-live-hud-radar#94273278a2dd4d10fc028741ec5a39e951302d74</id>
-        <link href="https://windhawk.net/mods/taskbar-live-hud-radar"/>
-        <updated>2026-12-27T09:00:21.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The widget now stays visible while the Start menu or Search is open. The tool helper runs as <code>explorer.exe</code> and creates the HUD and graph windows in the <code>ZBID_IMMERSIVE_NOTIFICATION</code> z-band via <code>CreateWindowInBand</code>, falling back to a normal topmost window if that call is unavailable or refused.</li>
-<li>Start and Search are no longer mistaken for a fullscreen app, so the widget no longer hides when they open.</li>
-<li>Only the real shell <code>explorer.exe</code> launches the helper process. README documents the helper consequences: a second &quot;Windows Explorer&quot; entry in Task Manager, and other mods with <code>@include explorer.exe</code> loading into the helper on Windhawk 1.x.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lemon</name>
-            <uri>https://github.com/its-lemon</uri>
         </author>
     </entry>
 </feed>

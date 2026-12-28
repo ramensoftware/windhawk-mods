@@ -1,3 +1,10 @@
+## 1.7.1 ([Dec 28, 2026](https://github.com/ramensoftware/windhawk-mods/blob/71427418c1720e4d510a4aa50fd14970dd544cb2/mods/better-volume-mixer.wh.cpp))
+
+* The custom tray icon can now be a folder with an icon for each volume level: `muted`, `zero`, `low`, `medium` and `high`
+* Added a thin volume icon option for the tray, loaded from Windows (`SndVolSSO.dll`)
+* Reduced the memory used to draw the tray icon
+* SVG tray icons load faster
+
 ## 1.7.0 ([Dec 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/dfa84fba1a80c37c01a981a06a2425b43e67a784/mods/better-volume-mixer.wh.cpp))
 
 * Added a custom tray icon setting (.ico, .svg or image file)

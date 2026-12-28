@@ -1624,7 +1624,7 @@
         "ratingUsers": 128,
         "reviews": 0,
         "trendingSorting": 2.614906428892781,
-        "updated": 1798110168000,
+        "updated": 1798499098000,
         "users": 5588
       },
       "metadata": {
@@ -1639,7 +1639,7 @@
         ],
         "license": "MIT",
         "name": "Better Volume Mixer",
-        "version": "1.7.0"
+        "version": "1.7.1"
       }
     },
     "block-smb-quick-access": {
@@ -5314,7 +5314,7 @@
         "ratingUsers": 14,
         "reviews": 0,
         "trendingSorting": 30.5,
-        "updated": 1798398249000,
+        "updated": 1798499104000,
         "users": 305
       },
       "metadata": {
@@ -5331,7 +5331,7 @@
         ],
         "license": "MIT",
         "name": "Darter Fast Copy",
-        "version": "1.0.3"
+        "version": "1.0.4"
       }
     },
     "deepseek-balance-tray": {

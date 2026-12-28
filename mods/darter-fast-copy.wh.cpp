@@ -2,7 +2,7 @@
 // @id              darter-fast-copy
 // @name            Darter Fast Copy
 // @description     Faster Explorer copies and moves to another drive: many files at once and a pipelined engine for big files, ported from the Darter copy tool
-// @version         1.0.3
+// @version         1.0.4
 // @author          Cukkoo
 // @github          https://github.com/Cukkoo12
 // @donateUrl       https://buymeacoffee.com/Cukkoo
@@ -33,6 +33,9 @@ Explorer copies one file at a time. This mod works like Darter does:
   number of readers follow the disks (SSD or hard disk, one disk or two).
 - **Moves to another drive** are copied the same way, and the source is removed
   at the end.
+- **One after another, if you like.** With the "Queue" setting, copies and moves
+  that use the same disk wait for each other instead of running all at once. Off
+  by default.
 - Explorer's normal copy window is used, with the speed graph, Pause and Cancel.
   On Windows 10 it is the simpler progress window, without the graph.
   Pause takes effect within a block (8 to 64 MB) on big files, and when the
@@ -81,6 +84,18 @@ Everything else is left to Windows exactly as before:
 - zip folders, phones, libraries that are not folders, ReFS and Dev Drive
   (block cloning there is already instant), network shares unless turned on
 
+## Queue
+
+With the "Queue" setting on, a copy or move starts when the ones before it that
+use one of the same disks are done. Those on other disks run at the same time.
+While it waits, a small window says so, and Cancel there drops it.
+
+- Only what the mod copies or moves waits. What is left to Windows starts at once,
+  and so does the part of a copy that Windows asks about.
+- A paused copy keeps its place, so the ones behind it wait too.
+- A waiting copy is looked at again when its turn comes. If its files or its
+  destination changed so that the mod would not take it, Windows does it.
+
 ## Safety
 
 - The mod never overwrites a file. Only Windows does, after asking.
@@ -99,7 +114,7 @@ Everything else is left to Windows exactly as before:
   handed to Windows at the end, with its usual messages and administrator
   prompt.
 - Turning the mod off or updating it waits for running file operations to
-  finish.
+  finish. Copies that wait in the queue are then done by Windows at once.
 
 ## Differences from Windows' copy
 
@@ -154,6 +169,15 @@ Darter, the command-line and right-click tool:
     Başka sürücüye taşıma, kopyalayıp sonra kaynağı silmektir. Kaynak ancak her
     şey kopyalandıktan sonra silinir. Aynı sürücü içindeki taşımalar zaten
     anında biter, onları Windows yapar.
+- queue: false
+  $name: Queue
+  $name:tr-TR: Kuyruk
+  $description: >-
+    Copies and moves that use the same disk wait for each other and run one after
+    another, instead of all at once. Those on other disks do not wait.
+  $description:tr-TR: >-
+    Aynı diski kullanan kopyalama ve taşımalar hep birden çalışmak yerine
+    birbirini bekler, sırayla yapılır. Başka disklerdekiler beklemez.
 - networkDrives: false
   $name: Also speed up copies to and from network shares
   $name:tr-TR: Ağ paylaşımlarıyla kopyalamayı da hızlandır
@@ -210,6 +234,7 @@ struct Settings {
     bool network = false;     // also handle network shares
     bool undo = true;         // add copies to Explorer's Undo history
     bool moves = true;        // also handle moves to another drive
+    bool queue = false;       // one after another on the same disk
 };
 
 constexpr uint64_t kLargeLimit = 256ull << 20;  // Darter's --large-limit default
@@ -3362,6 +3387,239 @@ void FinishUndo(const std::vector<MovedFolders::Pair>& possible, HWND owner, DWO
     if (!(flags & FOF_NOERRORUI)) ShowProblems(owner, r, lost, true);
 }
 
+// --- Queue ---------------------------------------------------------------------
+//
+// Every copy and move the mod runs has a place here, in the order they came, with
+// the disks it uses. Only with the "Queue" setting does it wait, until nobody
+// before it and nobody running uses one of its disks.
+
+// The physical disks of the items, or drive letters and servers where Windows does
+// not tell.
+std::set<std::wstring> DisksOf(const std::vector<TopItem>& items) {
+    std::set<std::wstring> places, disks;
+    auto add = [&](const std::wstring& path) {
+        if (wchar_t letter = DriveLetter(path)) {
+            places.insert(std::wstring(1, letter));
+            return;
+        }
+        std::wstring p = StartsWith(path, L"\\\\?\\UNC\\") ? path.substr(8)
+                         : StartsWith(path, L"\\\\")       ? path.substr(2)
+                                                       : path;
+        p = p.substr(0, p.find(L'\\'));
+        CharLowerBuffW(p.data(), (DWORD)p.size());
+        places.insert(L"\\\\" + p);
+    };
+    for (const TopItem& t : items) add(t.src), add(t.destFolder);
+    for (const std::wstring& p : places) {
+        DWORD type, number;
+        if (p.size() == 1 && DiskNumber(p[0], &type, &number))
+            disks.insert(std::to_wstring(type) + L":" + std::to_wstring(number));
+        else
+            disks.insert(p);
+    }
+    return disks;
+}
+
+// The places, shared by the Explorer processes of the session: folder windows can
+// run in processes of their own. Another layout needs another name.
+class Places {
+   public:
+    static constexpr size_t kMax = 64, kMaxDisks = 16;
+    struct Place {
+        uint64_t id;  // in the order they came; 0: free
+        uint64_t started;  // of the process, as its ID can be used again
+        DWORD pid;
+        BOOL running;
+        DWORD count;
+        uint64_t disks[kMaxDisks];  // hashes of the names
+    };
+    struct Data {
+        uint64_t last;
+        Place places[kMax];
+    };
+    void Open() {
+        map_ = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Data),
+                                  L"Local\\darter-fast-copy-queue-v1");
+        mutex_ = CreateMutexW(nullptr, FALSE, L"Local\\darter-fast-copy-queue-lock-v1");
+        if (map_) data_ = (Data*)MapViewOfFile(map_, FILE_MAP_WRITE, 0, 0, sizeof(Data));
+        FILETIME made, x;
+        if (GetProcessTimes(GetCurrentProcess(), &made, &x, &x, &x)) started_ = Number(made);
+    }
+    void Close() {
+        if (data_) UnmapViewOfFile(data_);
+        if (map_) CloseHandle(map_);
+        if (mutex_) CloseHandle(mutex_);
+        data_ = nullptr;
+        map_ = mutex_ = nullptr;
+    }
+    // 0 when there is no place: then nobody waits for it, nor it for others.
+    uint64_t Add(const std::set<std::wstring>& disks) {
+        uint64_t id = 0;
+        Use(2000, [&](Data& d) {
+            for (Place& p : d.places) {
+                if (p.id && !Gone(p)) continue;
+                p = {};
+                p.started = started_;
+                p.pid = GetCurrentProcessId();
+                for (const std::wstring& disk : disks)
+                    if (p.count < kMaxDisks) p.disks[p.count++] = Hash(disk);
+                p.id = id = ++d.last;
+                return;
+            }
+        });
+        return id;
+    }
+    // True once it runs: when nothing is in the way, or in any case with `anyway`.
+    bool Start(uint64_t id, bool anyway) {
+        if (!id) return true;
+        bool started = false;
+        const bool asked = Use(2000, [&](Data& d) {
+            Place* own = nullptr;
+            for (Place& p : d.places)
+                if (p.id == id) own = &p;
+            if (own && !anyway)
+                for (Place& p : d.places) {
+                    if (!p.id || p.id == id || (p.id > id && !p.running) || !Meet(p, *own))
+                        continue;
+                    if (!Gone(p)) return;
+                    p = {};  // left behind by a process that ended
+                }
+            if (own) own->running = TRUE;
+            started = true;
+        });
+        return started || (!asked && anyway);
+    }
+    void Remove(uint64_t id) {
+        if (!id) return;
+        // However long it takes: a place that stays would hold up the others.
+        Use(INFINITE, [&](Data& d) {
+            for (Place& p : d.places)
+                if (p.id == id) p = {};
+        });
+    }
+    template <class F>
+    bool Use(DWORD ms, F f) {
+        if (!data_ || !mutex_) return false;
+        const DWORD got = WaitForSingleObject(mutex_, ms);
+        if (got != WAIT_OBJECT_0 && got != WAIT_ABANDONED) return false;
+        f(*data_);
+        ReleaseMutex(mutex_);
+        return true;
+    }
+
+   private:
+    static uint64_t Number(const FILETIME& t) {
+        return ((uint64_t)t.dwHighDateTime << 32) | t.dwLowDateTime;
+    }
+    static uint64_t Hash(const std::wstring& name) {
+        uint64_t h = 14695981039346656037ull;
+        for (wchar_t c : name) h = (h ^ c) * 1099511628211ull;
+        return h;
+    }
+    static bool Meet(const Place& a, const Place& b) {
+        for (DWORD i = 0; i < a.count && i < kMaxDisks; i++)
+            for (DWORD k = 0; k < b.count && k < kMaxDisks; k++)
+                if (a.disks[i] == b.disks[k]) return true;
+        return false;
+    }
+    static bool Gone(const Place& p) {
+        if (p.pid == GetCurrentProcessId()) return false;
+        Handle h(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, p.pid));
+        // Anything but "no such process": it may well be there.
+        if (!h.Ok()) return GetLastError() == ERROR_INVALID_PARAMETER;
+        FILETIME made, x;
+        return WaitForSingleObject(h.h, 0) == WAIT_OBJECT_0 ||
+               (GetProcessTimes(h.h, &made, &x, &x, &x) && Number(made) != p.started);
+    }
+    HANDLE map_ = nullptr, mutex_ = nullptr;
+    Data* data_ = nullptr;
+    uint64_t started_ = 0;
+};
+Places g_places;
+
+// Places held by operations on this thread. While one waits or runs it handles
+// messages, and those can start another operation on top of it. That one must not
+// wait: the one below could not go on before it returns.
+thread_local int t_places = 0;
+
+// An operation's place, given up at the latest when this goes.
+class Turn {
+   public:
+    explicit Turn(const std::set<std::wstring>& disks) : id_(g_places.Add(disks)) { t_places++; }
+    ~Turn() {
+        End();
+        t_places--;
+    }
+    Turn(const Turn&) = delete;
+    Turn& operator=(const Turn&) = delete;
+    bool Start(bool anyway) { return g_places.Start(id_, anyway); }
+    void End() { g_places.Remove(std::exchange(id_, 0)); }
+
+   private:
+    uint64_t id_;
+};
+
+// Says that a copy waits, with a Cancel button.
+class WaitWindow {
+   public:
+    WaitWindow(HWND owner, const std::vector<TopItem>& items, bool move) {
+        if (FAILED(CoCreateInstance(CLSID_ProgressDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                    IID_IProgressDialog, (void**)&d_)))
+            return;
+        const bool tr = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_TURKISH;
+        d_->SetTitle(move ? (tr ? L"Taşıma sırada" : L"Move in the queue")
+                          : (tr ? L"Kopyalama sırada" : L"Copy in the queue"));
+        d_->SetLine(1, tr ? L"Aynı diski kullanan başka bir işlem bekleniyor"
+                          : L"Waiting for another operation on the same disk", FALSE, nullptr);
+        std::wstring what = items.front().name;
+        if (items.size() > 1)
+            what += (tr ? L" ve " : L" and ") + std::to_wstring(items.size() - 1) +
+                    (tr ? L" öğe daha" : L" more");
+        d_->SetLine(2, what.c_str(), TRUE, nullptr);
+        d_->SetLine(3, ((tr ? L"Hedef: " : L"To: ") + items.front().destFolder).c_str(), TRUE,
+                    nullptr);
+        if (FAILED(d_->StartProgressDialog(owner, nullptr, PROGDLG_MARQUEEPROGRESS | PROGDLG_NOTIME,
+                                           nullptr))) {
+            d_->Release();
+            d_ = nullptr;
+        }
+    }
+    ~WaitWindow() {
+        if (!d_) return;
+        d_->StopProgressDialog();
+        d_->Release();
+    }
+    bool Cancelled() { return d_ && d_->HasUserCancelled(); }
+
+   private:
+    IProgressDialog* d_ = nullptr;
+};
+
+enum class Waited { No, Yes, Cancelled };
+
+// Waits for the operation's turn. Ends at once when the setting is turned off or
+// the mod is unloaded.
+Waited WaitForTurn(Turn& turn, HWND owner, const std::vector<TopItem>& items, bool move) {
+    auto wanted = [] {
+        SrwGuard g(&g_lock);
+        return g_settings.queue && !g_unloading;
+    };
+    if (turn.Start(t_places > 1 || !wanted())) return Waited::No;
+    Wh_Log(L"Waits for its turn");
+    const ULONGLONG from = GetTickCount64();
+    std::unique_ptr<WaitWindow> window;
+    while (!turn.Start(!wanted())) {
+        // No window for a wait that is over in a moment.
+        if (!window && GetTickCount64() - from >= 300)
+            window = std::make_unique<WaitWindow>(owner, items, move);
+        if (window && window->Cancelled()) return Waited::Cancelled;
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, 50, QS_ALLINPUT);
+        PumpMessages();
+    }
+    Wh_Log(L"Waited %llu ms", GetTickCount64() - from);
+    return Waited::Yes;
+}
+
 HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
     InHook inHook;  // the first local, so destroyed last
     OpState state;
@@ -3406,6 +3664,33 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         return g_Perform(op);
     }
 
+    Result r;
+    Turn turn(DisksOf(state.items));
+    // Without a window nobody could see why nothing happens, so that never waits.
+    if (state.flags & FOF_SILENT) {
+        turn.Start(true);
+    } else {
+        const Waited waited = WaitForTurn(turn, state.owner, state.items, move);
+        if (waited == Waited::Cancelled) {
+            Wh_Log(L"Cancelled in the queue");
+            turn.End();
+            r.cancelled = true;
+        } else if (waited == Waited::Yes) {
+            // The files and the settings may be others by now.
+            {
+                SrwGuard g(&g_lock);
+                s = g_settings;
+            }
+            why = g_unloading ? L"the mod is being turned off"
+                              : Check(state.items, s, move, state.flags);
+            if (why) {
+                Wh_Log(L"Left to Windows after waiting: %s", why);
+                turn.End();
+                return g_Perform(op);
+            }
+        }
+    }
+
     Wh_Log(L"Darter %s %d item(s) to %s", move ? L"moves" : L"copies", (int)state.items.size(),
            state.items.front().destFolder.c_str());
 
@@ -3418,9 +3703,9 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
     for (size_t i = 0; i < state.items.size(); i++) {
         const wchar_t* name = state.items[i].name.c_str();
         srcItems[i] = ItemFor(state.items[i].src);
-        bool go = true;
+        bool go = !r.cancelled;
         for (auto& p : state.sinks)
-            if (srcItems[i] && destItem &&
+            if (go && srcItems[i] && destItem &&
                 FAILED(move ? p.second->PreMoveItem(TSF_NORMAL, srcItems[i], destItem, name)
                             : p.second->PreCopyItem(TSF_NORMAL, srcItems[i], destItem, name)))
                 go = false;
@@ -3430,7 +3715,6 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         }
     }
 
-    Result r;
     std::unique_ptr<Shared> sh;
     std::unique_ptr<Ui> ui;
     if (!run.empty()) {
@@ -3444,6 +3728,9 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
                (unsigned long long)sh->arrived.size(), (unsigned)(GetTickCount64() - from));
         r.notes = sh->notes;
     }
+
+    // The next one need not wait for an answer to what Windows asks from here on.
+    turn.End();
 
     // What Windows gets: names that are taken, which it asks about, and what
     // Darter could not copy.
@@ -3581,6 +3868,7 @@ void LoadSettings() {
     s.network = Wh_GetIntSetting(L"networkDrives") != 0;
     s.undo = Wh_GetIntSetting(L"undo") != 0;
     s.moves = Wh_GetIntSetting(L"moves") != 0;
+    s.queue = Wh_GetIntSetting(L"queue") != 0;
     SrwGuard g(&g_lock);
     g_settings = s;
 }
@@ -3644,7 +3932,8 @@ BOOL Wh_ModInit() {
             return FALSE;
         }
     }
-    g_moved.Open();  // last: nothing closes it when loading fails
+    g_moved.Open();  // last: nothing closes these when loading fails
+    g_places.Open();
     // Only IFileOperation is hooked; copies made any other way stay with Windows.
     Wh_Log(L"Darter Fast Copy ready");
     return TRUE;
@@ -3664,6 +3953,7 @@ void Wh_ModUninit() {
     // Every copy has ended, so each copy window has been told to close.
     WaitForWindowThreads();
     g_moved.Close();
+    g_places.Close();
     SrwGuard g(&g_lock);
     for (auto& p : g_ops) ReleaseSinks(p.second);
     g_ops.clear();
