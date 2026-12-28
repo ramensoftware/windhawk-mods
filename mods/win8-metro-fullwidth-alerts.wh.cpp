@@ -3,8 +3,8 @@
 // @name            Windows 8 Metro Full-Width Alerts
 // @description     Brings back all Windows 8/8.1 edge-to-edge Metro alert bars (Battery, Sign Out, Update, Activation, SmartScreen)
 // @version         2.0.0
-// @author          YourName
-// @github          https://github.com
+// @author          JuneOfWalk
+// @github          https://github.com/HGARTYGit
 // @include         explorer.exe
 // @compilerOptions -lgdiplus -lgdi32 -lwinmm
 // ==/WindhawkMod==
