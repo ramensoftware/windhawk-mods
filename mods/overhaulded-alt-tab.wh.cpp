@@ -2,7 +2,7 @@
 // @id              overhaulded-alt-tab
 // @name            OverhauldedWin Alt+Tab
 // @description     Replaces the boring Windows Alt+Tab with a modern and elegant window switcher.
-// @version         1.3.3
+// @version         1.4.0
 // @author          IMiloDev
 // @github          https://github.com/IMiloDev
 // @homepage        https://github.com/IMiloDev/OverhauldedWin
@@ -19,11 +19,11 @@ A modern, fluid and highly visual replacement for the native Windows Alt+Tab exp
 Built from scratch in native C++ as a project to explore Windows APIs, graphics, animation systems and desktop customization. You can also see the original [GITHUB REPOSITORY](https://github.com/IMiloDev/OverhauldedWin) to send me issues.
 
 ## Screenshot 
-![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/task_switcher.png)
+![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/reallayout.png)
 
 Overhaulded also aims to remain visually distinct from other Windows task-switcher projects while exploring its own interaction and visual language.
 
-## Design
+## Design 
 
 Overhaulded focuses on a dark, minimal interface inspired by modern desktop UI design while keeping the selector feeling native to Windows.
 
@@ -38,23 +38,6 @@ The visual system uses a Black Obsidian surface with:
 
 The central visualizer remains fixed while the cards move through the carousel, creating the impression of navigating through a physical stack of windows rather than moving the entire interface.
 
-## Smooth Animations
-
-### Open / Close
-
-![OverhauldedWin Open Animation](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/open.webp)
-
-### Navigation
-
-![OverhauldedWin](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/desplacement.webp)
-
-### Window Close
-
-![OverhauldedWin](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/close_window.webp)
-
----
-
-
 ## Controls
 
 | Shortcut                                     | Action                        |
@@ -66,15 +49,17 @@ The central visualizer remains fixed while the cards move through the carousel, 
 | `Alt + Tab` + arrows                         | Navigate through the selector |
 | `AltGr + Tab` + arrows                       | Navigate through the selector |
 
-## What's New in 1.3.3
+You can also see [how the animations work](documentation/ANIMATIONS.MD).
 
-- **Frosted Glass:** New live desktop backdrop with GPU-accelerated Gaussian blur.
-- **Customizable backgrounds:** Adjust blur intensity, tint, opacity and corner radius.
-- **Four background modes:** Frosted Glass, Transparent - DWM, Fullscreen and None.
-- **Improved window activation:** Better handling of minimized and elevated applications.
-- **Refined animations:** Smoother window expansion and better synchronization with DWM transitions.
-- **Multi-monitor improvements:** More accurate positioning and DPI-aware scaling.
-- **Animation settings:** Independent controls for card navigation and selector transitions.
+## What's New in 1.4.0
+
+- **New Grid design:** the panel resizes to its content, with narrower cards that fit the previews.
+- **Selection frame:** it moves between cards with its own animation, instead of enlarging the card.
+- **Mouse hover:** pointing at a card in Grid selects it.
+- **Smoother closing:** a closed window fades out and the other cards rearrange.
+- **Performance:** cached shadows, layered window presentation and adaptive frame rate under load.
+- **Smaller Carousel:** 89% of its previous size.
+- **Cleaner settings:** only the options for the chosen layout are shown (Windhawk 2.0).
 
 
 ## Compatibility
@@ -99,12 +84,33 @@ This project is licensed under the [MIT License](https://github.com/IMiloDev/Ove
 
 THANKS FOR EVERYONE.
 
-![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/preview.gif)
+![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/animations/preview.gif)
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
+- Layout:
+    - Style: "Carousel"
+      $name: Selector style
+      $description: Choose between the original Carousel and the adaptive Grid.
+      $options:
+      - "Carousel": Carousel (default)
+      - "Grid": Grid
+  $name: Layout
+- Grid:
+    - CardWidth: 340
+      $name: Card width
+      $description: Preferred width of each Grid card in logical pixels.
+    - CardHeight: 205
+      $name: Card height
+      $description: Preferred height of each Grid card in logical pixels.
+    - Gap: 18
+      $name: Card spacing
+      $description: Space between Grid cards in logical pixels.
+  $name: Grid
+  #! $showIf:
+  #!   Layout.Style: Grid
 - Appearance:
     - Theme: "System"
       $name: Theme
@@ -181,6 +187,8 @@ THANKS FOR EVERYONE.
           - "175": 175%
           - "200": 200% (fastest)
       $name: Card navigation
+      #! $showIf:
+      #!   Layout.Style: Carousel
   $name: Animation
 - Background:
     - Mode: "frosted"
@@ -189,19 +197,18 @@ THANKS FOR EVERYONE.
       $options:
       - "frosted": Frosted Glass
       - "dwm": Transparent - DWM
-      - "blurred": Fullscreen
       - "none": None
     - FrostedGlass:
-        - BlurAmount: 22
+        - BlurAmount: 10
           $name: Blur amount
           $description: Gaussian blur standard deviation in logical pixels (0-60).
         - TintColor: "#141A22"
           $name: Tint color
           $description: Color blended over the live backdrop.
-        - TintOpacity: 18
+        - TintOpacity: 35
           $name: Tint opacity
           $description: Tint opacity (0-100).
-        - CornerRadius: 23
+        - CornerRadius: 28
           $name: Corner radius
           $description: Independent outer surface corner radius (0-64).
       $name: Frosted Glass settings
@@ -257,7 +264,7 @@ SOFTWARE.
 #include <d2d1_1.h>
 #include <d2d1effects.h>
 #include <d3d11.h>
-#include <dxgi.h>
+#include <dxgi1_2.h>
 #include <d2d1helper.h>
 #include <dwrite.h>
 #include <dwmapi.h>
@@ -367,6 +374,33 @@ inline constexpr winrt::guid winrt::impl::guid_v<
     ABI::Windows::UI::Composition::ICompositorDesktopInterop>{
     0x29E691FA, 0x4567, 0x4DCA, {0xB3, 0x19, 0xD0, 0xF2, 0x07, 0xEB, 0x68, 0x07}};
 
+namespace ABI {
+namespace Windows {
+namespace UI {
+namespace Composition {
+
+#undef INTERFACE
+#define INTERFACE ICompositorInterop
+DECLARE_INTERFACE_IID_(ICompositorInterop, IUnknown,
+                       "25297D5C-3AD4-4C9C-B5CF-E36A38512330")
+{
+    STDMETHOD(CreateCompositionSurfaceForHandle)(HANDLE handle, void** result) PURE;
+    STDMETHOD(CreateCompositionSurfaceForSwapChain)(IUnknown* swapChain,
+                                                    void** result) PURE;
+    STDMETHOD(CreateGraphicsDevice)(IUnknown* device, void** result) PURE;
+};
+#undef INTERFACE
+
+} // namespace Composition
+} // namespace UI
+} // namespace Windows
+} // namespace ABI
+
+template <>
+inline constexpr winrt::guid winrt::impl::guid_v<
+    ABI::Windows::UI::Composition::ICompositorInterop>{
+    0x25297D5C, 0x3AD4, 0x4C9C, {0xB5, 0xCF, 0xE3, 0x6A, 0x38, 0x51, 0x23, 0x30}};
+
 static const GUID kGaussianBlurEffectClsid = {
     0x1feb6d69, 0x2fe6, 0x4ac9, { 0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5 }
 };
@@ -465,6 +499,16 @@ static const int kSelectorWidth = 1220;
 static const int kSelectorHeight = 430;
 static const int kMaxCarouselSlots = 32;
 static const int kCarouselMaxCards = 7;
+static const int kMaxGridCards = kMaxCarouselSlots;
+enum class SelectorLayoutStyle { Carousel, Grid };
+static SelectorLayoutStyle g_selectorLayoutStyle = SelectorLayoutStyle::Carousel;
+static int g_gridCardWidth = 340;
+static int g_gridCardHeight = 205;
+static int g_gridGap = 18;
+static bool IsGridLayout()
+{
+    return g_selectorLayoutStyle == SelectorLayoutStyle::Grid;
+}
 enum class MonitorFilterMode { All, Cursor, Foreground };
 static MonitorFilterMode g_monitorFilterMode = MonitorFilterMode::All;
 static int g_uiScalePercent = 100;
@@ -477,20 +521,8 @@ enum class BaseBackgroundMode
 {
     None,
     Dwm,
-    Fullscreen,
     Frosted
 };
-
-static bool g_blurredBackgroundReady = false;
-static RECT g_blurredMonitorRect = {};
-static RECT g_blurredInitialRect = {};
-static POINT g_selectorSceneOffset = {};
-static std::vector<DWORD> g_capturedDesktopPixels;
-static std::vector<DWORD> g_blurredDesktopPixels;
-
-static ID2D1Bitmap* g_fsSharpD2D = nullptr;
-static ID2D1Bitmap* g_fsBlurD2D = nullptr;
-static float g_lastBackdropPresence = -1.0f;
 
 struct ShadowSprite
 {
@@ -506,20 +538,11 @@ typedef BOOL (WINAPI* AlphaBlendProc)(HDC, int, int, int, int, HDC, int, int,
                                       int, int, BLENDFUNCTION);
 static HMODULE g_msimg32Module = nullptr;
 static AlphaBlendProc g_pAlphaBlend = nullptr;
-static const float kFullscreenBackdropBrightness = 0.58f;
-static const float kFullscreenBlurStandardDeviation = 46.0f;
-static const int kFullscreenBlurDownsample = 4;
-static void GetFullscreenBlurDimensions(int width, int height, int& blurWidth, int& blurHeight)
-{
-    blurWidth = std::max(1, (width + kFullscreenBlurDownsample - 1) / kFullscreenBlurDownsample);
-    blurHeight = std::max(1, (height + kFullscreenBlurDownsample - 1) / kFullscreenBlurDownsample);
-}
-
 static BaseBackgroundMode g_baseBackgroundMode = BaseBackgroundMode::Frosted;
-static float g_frostedBlurAmount = 22.0f;
+static float g_frostedBlurAmount = 10.0f;
 static COLORREF g_frostedTintColor = RGB(20, 26, 34);
-static float g_frostedTintOpacity = 0.18f;
-static int g_frostedCornerRadius = 23;
+static float g_frostedTintOpacity = 0.35f;
+static int g_frostedCornerRadius = 28;
 
 static bool IsFrostedBackgroundActive()
 {
@@ -530,9 +553,7 @@ static bool IsFrostedBackgroundActive()
 static bool IsBackgroundSpotlightAllowed()
 {
     return g_baseBackgroundMode == BaseBackgroundMode::Dwm ||
-           g_baseBackgroundMode == BaseBackgroundMode::Frosted ||
-           (g_baseBackgroundMode == BaseBackgroundMode::Fullscreen &&
-            !g_blurredBackgroundReady);
+           g_baseBackgroundMode == BaseBackgroundMode::Frosted;
 }
 
 static COLORREF g_dwmBackgroundColor = RGB(20, 26, 34);
@@ -562,8 +583,8 @@ static const UINT_PTR kActivityTimerId = 77;
 static const UINT_PTR kTabRepeatTimerId = 89;
 static const UINT_PTR kSelectorMotionTimerId = 90;
 static const UINT_PTR kWindowListRefreshTimerId = 92;
-static const float kNavigationDuration = 150.0f;
-static const float kBouncyNavigationDuration = 180.0f;
+static const float kNavigationDuration = 170.0f;
+static const float kBouncyNavigationDuration = 200.0f;
 static const int kDefaultAnimationFps = 120;
 enum class AnimationStyle { Linear, Bouncy, Rct, Cinematic };
 static AnimationStyle g_animationStyle = AnimationStyle::Linear;
@@ -572,10 +593,28 @@ static CardMotionStyle g_cardMotionStyle = CardMotionStyle::Smooth;
 static int g_cardMotionSpeedPercent = 100;
 static bool g_expandSelectedWindow = true;
 static int g_animationFps = kDefaultAnimationFps;
+// Effective frame rate actually served by the pump. Starts at the configured
+// target and steps down under sustained load (120 -> 60 -> 40) so a busy GPU
+// (e.g. an HD video on older hardware) yields steady frames instead of
+// judder; it recovers upward once frames fit the budget again.
+static int g_effectiveFps = kDefaultAnimationFps;
+// The adaptive pump never serves below 60 fps (or below the configured
+// target when that is lower): on old hardware a steady 60 is the goal,
+// not a slide to 40 with uneven frames.
+static const int kMinEffectiveFps = 60;
+// Set while paints overrun even a 60 fps budget; painters then shed
+// optional work (gradient surfaces, layered shadows) until paints recover.
+static bool g_perfDegraded = false;
+static double g_perfDegradedUntilMs = 0.0;
+static double g_paintCostEmaMs = 2.0; // typical paint cost, learned per frame
+static double g_frameWorkEmaMs = 3.0; // typical total RunFrame cost (motion+thumbs+paint)
+static int g_overBudgetStreak = 0;
+static int g_underBudgetStreak = 0;
 
 static int GetCarouselCenterSlot();
 static int GetCarouselSlotCount();
 static void RequestFrame();
+static bool PerfDegraded();
 static int GetSelectorCornerRadiusPx(int width, int height);
 static float AnimationDuration(float baseMs)
 {
@@ -598,6 +637,18 @@ static void LoadTaskSwitcherSettings()
         auto setting = WindhawkUtils::StringSetting::make(key);
         return std::wstring(setting.get());
     };
+    auto readNumber = [](PCWSTR key, int low, int high) {
+        const int value = Wh_GetIntSetting(key);
+        return std::max(low, std::min(high, value));
+    };
+
+    std::wstring layoutStyle = read(L"Layout.Style");
+    g_selectorLayoutStyle = layoutStyle == L"Grid"
+        ? SelectorLayoutStyle::Grid : SelectorLayoutStyle::Carousel;
+
+    g_gridCardWidth = readNumber(L"Grid.CardWidth", 180, 560);
+    g_gridCardHeight = readNumber(L"Grid.CardHeight", 110, 360);
+    g_gridGap = readNumber(L"Grid.Gap", 4, 64);
 
     std::wstring appearanceTheme = read(L"Appearance.Theme");
     g_appearanceTheme = appearanceTheme == L"Dark" ? AppearanceTheme::Dark
@@ -611,11 +662,6 @@ static void LoadTaskSwitcherSettings()
     g_monitorFilterMode = monitorFilter == L"Cursor" ? MonitorFilterMode::Cursor
         : monitorFilter == L"Foreground" ? MonitorFilterMode::Foreground
         : MonitorFilterMode::All;
-
-    auto readNumber = [](PCWSTR key, int low, int high) {
-        const int value = Wh_GetIntSetting(key);
-        return std::max(low, std::min(high, value));
-    };
 
     std::wstring scale = read(L"Appearance.Scale");
     g_uiScalePercent = 100;
@@ -631,6 +677,7 @@ static void LoadTaskSwitcherSettings()
     g_animationSpeedPercent = (speed == L"75" ? 75 : speed == L"125" ? 125 : speed == L"150" ? 150 : 100);
     std::wstring mode = read(L"Animation.PerformanceMode");
     g_animationFps = mode == L"balanced" ? 90 : kDefaultAnimationFps;
+    g_effectiveFps = g_animationFps;
 
     std::wstring style = read(L"Animation.Style");
     g_animationStyle = style == L"Bouncy" ? AnimationStyle::Bouncy
@@ -655,13 +702,9 @@ static void LoadTaskSwitcherSettings()
 
     std::wstring background = read(L"Background.Mode");
     Wh_Log(L"[FS] Background read = '%s'", background.c_str());
-    g_baseBackgroundMode = background == L"none"
-        ? BaseBackgroundMode::None
-        : background == L"blurred"
-            ? BaseBackgroundMode::Fullscreen
-            : background == L"frosted"
-                ? BaseBackgroundMode::Frosted
-                : BaseBackgroundMode::Dwm;
+    g_baseBackgroundMode = background == L"none" ? BaseBackgroundMode::None
+        : background == L"dwm" ? BaseBackgroundMode::Dwm
+        : BaseBackgroundMode::Frosted;
 
     auto parseColor = [](const std::wstring& raw, COLORREF fallback) {
         size_t first = raw.find_first_not_of(L" \t");
@@ -727,9 +770,17 @@ static double QpcNowMs()
 
 static double g_frameTimeMs = 0.0;
 static bool g_inFrame = false;
+// Animation time is always real QPC time. The vblank sample computed by the
+// pump is used only to schedule the next wake; freezing animation progress
+// at that theoretical vblank made every motion jump whenever the UI thread
+// woke late (busy CPU/GPU), which reads as judder even at a high fps count.
+// g_inFrame/g_frameTimeMs are kept for the call sites that snapshot a frame
+// timestamp, but they no longer feed ElapsedFraction.
 static double FrameClockNow()
 {
-    return g_inFrame ? g_frameTimeMs : QpcNowMs();
+    (void)g_inFrame;
+    (void)g_frameTimeMs;
+    return QpcNowMs();
 }
 
 static float Clamp01(float v)
@@ -808,6 +859,30 @@ static float g_closeStartPresence = 1.0f;
 static float g_carouselSpread = 1.0f;
 static float g_cardSnapScale = 1.0f;
 static int g_staticPreviousSelected = -1;
+// Grid selection frame (closes on one card, opens on the next).
+static int g_frameSlot = -1;          // slot the frame is heading to
+static bool g_frameAnimating = false;
+static double g_frameStartMs = 0.0;
+static D2D1_RECT_F g_frameFrom = {};
+static D2D1_RECT_F g_frameDrawn = {}; // last rect on screen
+static float g_frameStartSides = 1.0f;
+static float g_frameSides = 1.0f;     // 0 = only the travelling edges, 1 = closed
+// Straight moves (same row or column): the frame retracts its sides, stretches
+// towards the next card (leading edge first) and closes again on arrival.
+// Diagonal moves close on the old card and open on the new one instead.
+static bool g_frameTravel = false;
+static float g_frameTravelSign = 1.0f; // +1 right/down, -1 left/up
+static bool g_frameTravelVertical = false;
+static POINT g_hoverMousePt = {};     // hover selects only if the mouse moved
+// Paint timing, logged when the selector closes.
+struct FrameStats
+{
+    int frames = 0, slow = 0;
+    double totalMs = 0.0, maxMs = 0.0;
+    double presentMs = 0.0; // part of totalMs spent in Present
+    double endDrawMs = 0.0; // GPU flush and copy back to the bitmap
+};
+static FrameStats g_frameStats;
 static double g_staticSelectionStartTime = 0.0;
 static bool g_staticSelectionAnimating = false;
 static float g_staticScaleFrom[3] = { 1.0f, 1.0f, 1.0f };
@@ -827,6 +902,17 @@ static float DpiPx(float value)
     return value * g_uiScale.dpiScale;
 }
 
+struct GridMetrics
+{
+    int columns;
+    int rows;
+    float cardWidth;
+    float cardHeight;
+    float panelWidth;
+    float panelHeight;
+};
+static GridMetrics ComputeGridMetrics();
+
 static void UpdateUIScaleForWorkArea(const RECT& work, float dpiScale)
 {
     dpiScale = std::max(0.5f, std::min(8.0f, dpiScale));
@@ -839,9 +925,19 @@ static void UpdateUIScaleForWorkArea(const RECT& work, float dpiScale)
     float scaleY = dipHeight / kReferenceScreenHeight;
     float fit = std::max(kMinimumUiScale, std::min(1.0f, std::min(scaleX, scaleY)));
     const float userScale = static_cast<float>(g_uiScalePercent) / 100.0f;
-    g_uiScale.value = fit * dpiScale * userScale;
+    // The Carousel is 1220 wide by design; draw it at 89% so it leaves some
+    // screen around it. The Grid sizes itself from its cards.
+    const float layoutScale = IsGridLayout() ? 1.0f : 0.89f;
+    g_uiScale.value = fit * dpiScale * userScale * layoutScale;
     g_runtimeSelectorWidth = ScaleLayoutPx(static_cast<float>(kSelectorWidth));
-    g_runtimeSelectorHeight = ScaleLayoutPx(static_cast<float>(kSelectorHeight));
+    g_runtimeSelectorHeight = ScaleLayoutPx(
+        static_cast<float>(kSelectorHeight));
+    if (IsGridLayout())
+    {
+        const GridMetrics metrics = ComputeGridMetrics();
+        g_runtimeSelectorWidth = ScaleLayoutPx(metrics.panelWidth);
+        g_runtimeSelectorHeight = ScaleLayoutPx(metrics.panelHeight);
+    }
 }
 
 static void GetSceneScale(float& scaleX, float& scaleY)
@@ -858,10 +954,8 @@ static D2D1::Matrix3x2F GetSceneTransform()
         D2D1::SizeF(sx, sy),
         D2D1::Point2F(static_cast<float>(g_runtimeSelectorWidth) * 0.5f,
                       static_cast<float>(g_runtimeSelectorHeight) * 0.5f));
-    transform.dx += static_cast<float>(g_selectorSceneOffset.x +
-                                      g_selectionExpansionSceneOffset.x);
-    transform.dy += static_cast<float>(g_selectorSceneOffset.y +
-                                      g_selectionExpansionSceneOffset.y);
+    transform.dx += static_cast<float>(g_selectionExpansionSceneOffset.x);
+    transform.dy += static_cast<float>(g_selectionExpansionSceneOffset.y);
     return transform;
 }
 
@@ -876,7 +970,6 @@ static RECT TransformSceneRect(const RECT& source)
     result.right = static_cast<int>(roundf(cx + (source.right - cx) * sx));
     result.top = static_cast<int>(roundf(cy + (source.top - cy) * sy));
     result.bottom = static_cast<int>(roundf(cy + (source.bottom - cy) * sy));
-    OffsetRect(&result, g_selectorSceneOffset.x, g_selectorSceneOffset.y);
     return result;
 }
 
@@ -1053,17 +1146,22 @@ static LRESULT CALLBACK FrostedHostWndProc(HWND hwnd, UINT message,
 static bool IsUiThreadCommand(const MSG& msg);
 static void ReleaseUiThreadCommand(const MSG& msg);
 
+// Visible panel inside the window (smaller than it while the Grid resizes).
+static D2D1_RECT_F GetPanelRect();
+
 class FrostedBackdropHost
 {
 public:
-    bool Prepare(HWND selector, float blurAmount)
+    bool Prepare(HWND selector, float blurAmount, bool blurVisible)
     {
         if (!selector || !IsWindow(selector) || !EnsureInit(selector))
             return false;
 
         blurAmount = std::max(0.0f, std::min(60.0f, blurAmount));
-        if (std::fabs(blurAmount - builtBlur_) > 0.01f)
+        if (blurVisible && std::fabs(blurAmount - builtBlur_) > 0.01f)
             RebuildBrush(blurAmount);
+        try { visual_.IsVisible(blurVisible && builtBlur_ >= 0.0f); }
+        catch (...) {}
 
         return IsReady();
     }
@@ -1089,10 +1187,11 @@ public:
 
         try
         {
-            clip_.Left(0.0f);
-            clip_.Top(0.0f);
-            clip_.Right(static_cast<float>(width) * pixelToDip);
-            clip_.Bottom(static_cast<float>(height) * pixelToDip);
+            const D2D1_RECT_F panel = GetPanelRect();
+            clip_.Left(panel.left * pixelToDip);
+            clip_.Top(panel.top * pixelToDip);
+            clip_.Right(panel.right * pixelToDip);
+            clip_.Bottom(panel.bottom * pixelToDip);
             const winrt::Windows::Foundation::Numerics::float2 r{
                 static_cast<float>(radius) * pixelToDip,
                 static_cast<float>(radius) * pixelToDip};
@@ -1106,18 +1205,16 @@ public:
             float scaleX = 1.0f;
             float scaleY = 1.0f;
             GetSceneScale(scaleX, scaleY);
-            visual_.CenterPoint({
+            root_.CenterPoint({
                 static_cast<float>(width) * pixelToDip * 0.5f,
                 static_cast<float>(height) * pixelToDip * 0.5f,
                 0.0f});
-            visual_.Scale({scaleX, scaleY, 1.0f});
-            visual_.Offset({
-                static_cast<float>(g_selectorSceneOffset.x +
-                                   g_selectionExpansionSceneOffset.x) * pixelToDip,
-                static_cast<float>(g_selectorSceneOffset.y +
-                                   g_selectionExpansionSceneOffset.y) * pixelToDip,
+            root_.Scale({scaleX, scaleY, 1.0f});
+            root_.Offset({
+                static_cast<float>(g_selectionExpansionSceneOffset.x) * pixelToDip,
+                static_cast<float>(g_selectionExpansionSceneOffset.y) * pixelToDip,
                 0.0f});
-            visual_.Opacity(opacity_);
+            root_.Opacity(opacity_);
         }
         catch (...)
         {
@@ -1140,11 +1237,57 @@ public:
     void SetOpacity(float opacity)
     {
         opacity_ = std::max(0.0f, std::min(1.0f, opacity));
-        if (visual_)
+        if (root_)
         {
-            try { visual_.Opacity(opacity_); }
+            try { root_.Opacity(opacity_); }
             catch (...) {}
         }
+    }
+
+    HWND HostWindow() const { return host_; }
+
+    // Shows the cards' swap chain on top of the blur, in the same tree.
+    bool SetContent(IUnknown* swapChain)
+    {
+        if (!content_)
+            return false;
+        try
+        {
+            if (!swapChain)
+            {
+                content_.Brush(nullptr);
+                return true;
+            }
+            auto interop = compositor_.as<
+                ABI::Windows::UI::Composition::ICompositorInterop>();
+            wuc::ICompositionSurface surface{nullptr};
+            if (FAILED(interop->CreateCompositionSurfaceForSwapChain(
+                    swapChain, reinterpret_cast<void**>(winrt::put_abi(surface)))))
+                return false;
+            auto brush = compositor_.CreateSurfaceBrush(surface);
+            brush.Stretch(wuc::CompositionStretch::Fill);
+            content_.Brush(brush);
+            return true;
+        }
+        catch (...) { return false; }
+    }
+
+    // Hides the backdrop and the selector in the same window update.
+    void HideWith(HWND selector)
+    {
+        const UINT flags = SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE |
+                           SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        HDWP batch = BeginDeferWindowPos(2);
+        if (batch)
+            batch = DeferWindowPos(batch, selector, nullptr, 0, 0, 0, 0, flags);
+        if (batch && host_ && shown_)
+            batch = DeferWindowPos(batch, host_, nullptr, 0, 0, 0, 0, flags);
+        if (!batch || !EndDeferWindowPos(batch))
+        {
+            ShowWindow(selector, SW_HIDE);
+            Hide();
+        }
+        shown_ = false;
     }
 
     void Hide()
@@ -1240,8 +1383,14 @@ private:
             visual_ = compositor_.CreateSpriteVisual();
             visual_.RelativeSizeAdjustment({1.0f, 1.0f});
             clip_ = compositor_.CreateRectangleClip();
-            visual_.Clip(clip_);
-            target_.Root(visual_);
+            root_ = compositor_.CreateContainerVisual();
+            root_.RelativeSizeAdjustment({1.0f, 1.0f});
+            root_.Clip(clip_);
+            content_ = compositor_.CreateSpriteVisual();
+            content_.RelativeSizeAdjustment({1.0f, 1.0f});
+            root_.Children().InsertAtBottom(visual_);
+            root_.Children().InsertAtTop(content_);
+            target_.Root(root_);
         }
         catch (const winrt::hresult_error& e)
         {
@@ -1296,14 +1445,12 @@ private:
         {
             Wh_Log(L"Frosted backdrop brush creation failed: 0x%08X",
                    static_cast<unsigned>(e.code()));
-            failed_ = true;
-            Hide();
+            builtBlur_ = -1.0f;
         }
         catch (...)
         {
             Wh_Log(L"Frosted backdrop brush creation failed with an unknown exception");
-            failed_ = true;
-            Hide();
+            builtBlur_ = -1.0f;
         }
     }
 
@@ -1313,6 +1460,9 @@ private:
         Hide();
         try { if (visual_) visual_.Brush(nullptr); } catch (...) {}
         clip_ = nullptr;
+        try { if (content_) content_.Brush(nullptr); } catch (...) {}
+        content_ = nullptr;
+        root_ = nullptr;
         visual_ = nullptr;
         try { if (target_) target_.Root(nullptr); } catch (...) {}
         target_ = nullptr;
@@ -1391,6 +1541,8 @@ private:
     wuc::Compositor compositor_{nullptr};
     wucd::DesktopWindowTarget target_{nullptr};
     wuc::SpriteVisual visual_{nullptr};
+    wuc::ContainerVisual root_{nullptr};
+    wuc::SpriteVisual content_{nullptr};
     wuc::RectangleClip clip_{nullptr};
 };
 
@@ -1408,6 +1560,18 @@ static volatile DWORD g_uiThreadId = 0;
 static volatile LONG g_inputInitOk = 0;
 static volatile LONG g_uiInitOk = 0;
 static volatile LONG g_shutdownRequested = 0;
+// MMCSS scheduling boost for the UI thread while the selector is open, so
+// the frame pump is not preempted mid-paint by a busy system (e.g. HD video
+// decode on older hardware). Registered on the UI thread itself, released
+// when the session closes; the previous priority is always restored.
+static HANDLE g_mmcssHandle = nullptr;
+static int g_mmcssPrevPriority = 0;
+static bool g_mmcssActive = false;
+typedef HANDLE(WINAPI* AvSetMmThreadCharacteristicsFn)(LPCWSTR, LPDWORD);
+typedef BOOL(WINAPI* AvRevertMmThreadCharacteristicsFn)(HANDLE);
+static AvSetMmThreadCharacteristicsFn g_pAvSetMmThreadCharacteristics = nullptr;
+static AvRevertMmThreadCharacteristicsFn g_pAvRevertMmThreadCharacteristics = nullptr;
+static bool g_mmcssResolved = false;
 
 static HHOOK g_mouseHook = nullptr;
 static HWND volatile g_inputControlWnd = nullptr;
@@ -1476,7 +1640,6 @@ static HWND g_restoreTransitionTarget = nullptr;
 static BOOL g_restoreTransitionPreviousValue = FALSE;
 static bool g_restoreTransitionOverrideActive = false;
 
-static HWND g_selector = nullptr;
 static bool g_classesRegistered = false;
 static LONG g_uiSessionId = 0;
 static bool g_uiTabDown = false;
@@ -1501,6 +1664,20 @@ struct ThumbnailSlot
 };
 
 static ThumbnailSlot g_thumbnailSlots[kMaxCarouselSlots] = {};
+// Frame-budgeted thumbnail work: registering a DWM thumbnail or querying its
+// source size is an IPC to DWM and must not happen for every slot inside a
+// 120 fps frame. Registrations are spread over frames (a few per frame) and
+// property updates already no-op when unchanged, so steady-state frames do
+// no thumbnail IPC at all. All of this stays on the UI/window thread, which
+// owns the selector HWND the thumbnails are registered against.
+static int g_thumbnailRegisterBudget = 0;
+static int g_thumbnailSlotCursor = 0;
+// Last time DWM thumbnail properties were pushed; during a Carousel slide
+// destinations change every frame, so pushes are throttled to the display
+// refresh (see UpdateThumbnailSlots) instead of every 120 fps frame.
+static double g_lastThumbnailPropsMs = 0.0;
+static double g_cachedRefreshPeriodMs = 16.666;
+static double g_refreshPeriodNextCheckMs = 0.0;
 static HMODULE g_dwmApi = nullptr;
 static DwmRegisterThumbnailFn g_dwmRegisterThumbnail = nullptr;
 static DwmUnregisterThumbnailFn g_dwmUnregisterThumbnail = nullptr;
@@ -1542,6 +1719,19 @@ static bool g_cardExitShouldCloseTarget = false;
 static float g_cardExitDirection = 1.0f;
 static double g_cardExitStart = 0.0;
 static float g_cardExitProgress = 0.0f;
+// Grid card removal: fade in place, then the remaining cards slide smoothly
+// to their new cells (the layout transition) and the panel resizes with them.
+static bool g_cardExitGridFade = false;
+static bool g_panelTransitionActive = false;
+static double g_panelTransitionStart = 0.0;
+static int g_panelTransitionFromW = 0;
+static int g_panelTransitionFromH = 0;
+// While resizing, the window keeps the larger of both sizes and the panel is
+// animated inside it, centred: target size and its margin in that window.
+static int g_panelTransitionToW = 0;
+static int g_panelTransitionToH = 0;
+static int g_panelInsetX = 0;
+static int g_panelInsetY = 0;
 
 // DIRECT2D AND DIRECTWRITE
 
@@ -1570,15 +1760,33 @@ static HMODULE g_d2dApi = nullptr;
 static HMODULE g_dwriteApi = nullptr;
 
 static ID2D1Factory* g_d2dFactory = nullptr;
-static ID2D1DCRenderTarget* g_d2dDCRenderTarget = nullptr;
+// DirectComposition presentation: D2D draws straight into a swap chain that
+// DWM composites, with no copy back to system memory.
+static HWND g_selector = nullptr;
+static ID3D11Device* g_d3dDevice = nullptr;
+static ID2D1Device* g_d2dDevice = nullptr;
+static ID2D1DeviceContext* g_d2dContext = nullptr;
+static IDXGISwapChain1* g_swapChain = nullptr;
+static ID2D1Bitmap1* g_swapTarget = nullptr;
+static HWND g_dcompHwnd = nullptr;
+static int g_swapWidth = 0;
+static int g_swapHeight = 0;
+static HMODULE g_d3d11Api = nullptr;
 static ID2D1RenderTarget* g_d2dRenderTarget = nullptr;
-static ID2D1HwndRenderTarget* g_fsHwndRenderTarget = nullptr;
 static ID2D1SolidColorBrush* g_d2dBrush = nullptr;
 static ID2D1RadialGradientBrush* g_closeAccentBrush = nullptr;
 static ID2D1PathGeometry* g_closeButtonGeometry = nullptr;
 static ID2D1Layer* g_sceneLayer = nullptr;
 static ID2D1Layer* g_cardExitLayer = nullptr;
 static ID2D1Layer* g_closeLayer = nullptr;
+// One shadow sprite per corner radius and scale (see GetShadowBitmap).
+struct ShadowBitmap
+{
+    float pad = 0.0f, radius = 0.0f;
+    ID2D1Bitmap* bitmap = nullptr;
+};
+static ShadowBitmap g_shadowBitmaps[8];
+static int g_shadowBitmapNext = 0;
 static ID2D1RoundedRectangleGeometry* g_cardMaskGeometry = nullptr;
 static D2D1_ROUNDED_RECT g_cardMaskKey = {};
 static RECT g_closeButtonGeometryRect = {};
@@ -1627,13 +1835,80 @@ static std::vector<std::pair<DWORD, size_t>> g_groupWindowCursors;
 static int g_selected = 0;
 static SelectorState g_state = SelectorState::Idle;
 
+
+static const float kGridMargin = 24.0f;
+static const float kGridCounterSpace = 22.0f;
+
+// Single source of truth for the Grid: the cards and the window size use it.
+static GridMetrics ComputeGridMetrics()
+{
+    GridMetrics m = {};
+    const int count = std::max(1,
+        std::min(static_cast<int>(g_groups.size()), kMaxGridCards));
+    int columns = count;
+    if (count >= 17)
+        columns = 6;
+    else if (count >= 9)
+        columns = 5;
+    else if (count >= 7)
+        columns = 4;
+    else if (count >= 5)
+        columns = 3;
+    m.columns = std::max(1, std::min(columns, count));
+    m.rows = (count + m.columns - 1) / m.columns;
+
+    const float scale = std::max(0.01f, g_uiScale.value);
+    const float gap = static_cast<float>(g_gridGap);
+    // Leave desktop visible around the panel, as the native switcher does.
+    const float maxWidth = g_uiScale.screenWidth / scale * 0.85f;
+    const float maxHeight = g_uiScale.screenHeight / scale * 0.70f;
+    // Narrow the card to its 16:9 preview so no empty bands are left at the sides.
+    // 10 = side padding, 8 = gap between header and preview.
+    const float header = std::min(34.0f, g_gridCardHeight * 0.23f);
+    const float previewHeight = g_gridCardHeight - header - 8.0f - 10.0f * 2.0f;
+    const float baseWidth = std::min(static_cast<float>(g_gridCardWidth),
+        previewHeight * 16.0f / 9.0f + 10.0f * 2.0f);
+    const float cellWidth =
+        (maxWidth - kGridMargin * 2.0f - gap * (m.columns - 1)) / m.columns;
+    const float cellHeight =
+        (maxHeight - kGridMargin * 2.0f - kGridCounterSpace - gap * (m.rows - 1)) / m.rows;
+    // Shrink both sides together so the cards keep their proportions.
+    const float fit = std::max(0.01f, std::min(1.0f, std::min(
+        cellWidth / baseWidth, cellHeight / g_gridCardHeight)));
+    m.cardWidth = baseWidth * fit;
+    m.cardHeight = g_gridCardHeight * fit;
+    m.panelWidth = m.columns * m.cardWidth + (m.columns - 1) * gap + kGridMargin * 2.0f;
+    m.panelHeight = m.rows * m.cardHeight + (m.rows - 1) * gap + kGridMargin * 2.0f + kGridCounterSpace;
+    return m;
+}
+
 static bool IsCompactAutomaticMode()
 {
-    return g_groups.size() >= 2 && g_groups.size() <= 3;
+    return IsGridLayout() || (g_groups.size() >= 2 && g_groups.size() <= 3);
+}
+
+// Holding Tab repeats through the windows. Pace the repeat by the selection
+// animation that is actually running, so each step finishes before the next
+// one starts instead of interrupting it mid-flight.
+static UINT TabRepeatIntervalMs()
+{
+    float duration = 0.0f;
+    if (IsGridLayout())
+        duration = AnimationDuration(280.0f); // selection frame travel
+    else if (IsCompactAutomaticMode())
+        duration = kStaticSelectionDurationMs; // compact card scale
+    else
+        duration = CardNavigationDuration(); // carousel slide
+    // A small breath between steps; never slower than the old 125 ms floor
+    // for fast settings, never faster than ~3 steps per second.
+    const float interval = std::max(125.0f, std::min(320.0f, duration * 1.12f));
+    return static_cast<UINT>(interval);
 }
 
 static int GetCarouselCenterSlot()
 {
+    if (IsGridLayout())
+        return std::max(0, std::min(GetCarouselSlotCount() - 1, g_selected));
     return IsCompactAutomaticMode()
         ? (GetCarouselSlotCount() - 1) / 2
         : GetCarouselSlotCount() / 2;
@@ -1641,8 +1916,12 @@ static int GetCarouselCenterSlot()
 static int GetCarouselSlotCount()
 {
     const int count = static_cast<int>(g_groups.size());
-    if (count >= kCarouselMaxCards)
-        return kCarouselMaxCards;
+    if (IsGridLayout())
+        return std::min(count, kMaxGridCards);
+    // Carousel always shows a 5-card window (centre, +-1, +-2) regardless
+    // of how many windows exist. Showing 7 at once squeezed every preview
+    // together (overlapping cards, touching thumbnails); windows beyond
+    // the visible five simply slide in as the selection moves.
     return count >= 4 ? 5 : count;
 }
 static int GetSelectedSlot()
@@ -1668,6 +1947,8 @@ static bool IsSingleCardMode()
 
 
 static bool LoadDwmFunctions();
+static void BeginUiThreadBoost();
+static void EndUiThreadBoost();
 static HICON GetApplicationIcon(HWND hwnd, const std::wstring& processPath, bool* outOwnIcon);
 static void ReleaseGroupResources();
 static void CancelSelection();
@@ -1697,6 +1978,7 @@ static void SelectPrevious();
 static void StopCarouselAnimation();
 static void UpdateSelectorControls();
 static void UpdateThumbnailSlots();
+static bool QueryVBlank(double& vblankMs, double& periodMs);
 static void RequestFrame();
 static void InvalidateSelectorForFrame();
 static void ArmFramePump();
@@ -1704,10 +1986,6 @@ static void DisarmFramePump();
 static void RunFrame();
 static void ReleaseD2DDeviceResources();
 static void ApplyScenePresence(float presence);
-static bool PrepareFullscreenBackdrop(const RECT& monitorRect, const RECT& selectorRect);
-static void HideFullscreenBackdrop(bool releasePixels);
-static void UpdateFullscreenBackdrop();
-static bool IsFullscreenBackdropActive();
 struct CardSlotGeometry
 {
     float left;
@@ -1746,9 +2024,9 @@ static CardSlotGeometry GetCanonicalSlotKeyframe(int slot)
     }
     else if (slot == 1)
     {
-        g.left = 45.0f;
+        g.left = 50.0f;
         g.top = 160.0f;
-        g.right = 155.0f;
+        g.right = 150.0f;
         g.bottom = 280.0f;
         g.cornerRadius = 12.0f;
         g.headerHeight = 24.0f;
@@ -1758,7 +2036,7 @@ static CardSlotGeometry GetCanonicalSlotKeyframe(int slot)
     {
         g.left = 165.0f;
         g.top = 125.0f;
-        g.right = 405.0f;
+        g.right = 400.0f;
         g.bottom = 315.0f;
         g.cornerRadius = 12.0f;
         g.headerHeight = 28.0f;
@@ -1766,9 +2044,9 @@ static CardSlotGeometry GetCanonicalSlotKeyframe(int slot)
     }
     else if (slot == 3)
     {
-        g.left = 390.0f;
+        g.left = 410.0f;
         g.top = 55.0f;
-        g.right = 830.0f;
+        g.right = 810.0f;
         g.bottom = 355.0f;
         g.cornerRadius = 14.0f;
         g.headerHeight = 34.0f;
@@ -1776,7 +2054,7 @@ static CardSlotGeometry GetCanonicalSlotKeyframe(int slot)
     }
     else if (slot == 4)
     {
-        g.left = 815.0f;
+        g.left = 820.0f;
         g.top = 125.0f;
         g.right = 1055.0f;
         g.bottom = 315.0f;
@@ -1786,9 +2064,9 @@ static CardSlotGeometry GetCanonicalSlotKeyframe(int slot)
     }
     else if (slot == 5)
     {
-        g.left = 1065.0f;
+        g.left = 1070.0f;
         g.top = 160.0f;
-        g.right = 1175.0f;
+        g.right = 1170.0f;
         g.bottom = 280.0f;
         g.cornerRadius = 12.0f;
         g.headerHeight = 24.0f;
@@ -1898,11 +2176,7 @@ static CardSlotGeometry GetSlotKeyframe(int slot)
 {
     CardSlotGeometry g = {};
     const int carouselSlots = GetCarouselSlotCount();
-    if (carouselSlots == kCarouselMaxCards)
-    {
-        g = GetCanonicalSlotKeyframe(slot);
-    }
-    else if (carouselSlots == 5)
+    if (carouselSlots == 5)
     {
         g = GetFiveCardSlotKeyframe(slot);
     }
@@ -1924,6 +2198,40 @@ static inline float LerpFloat(float a, float b, float t)
 
 static CardSlotGeometry GetInterpolatedSlotGeometry(float virtualSlot)
 {
+    if (IsGridLayout())
+    {
+        const int count = std::max(1, GetCarouselSlotCount());
+        const int slot = std::max(0, std::min(count - 1,
+            static_cast<int>(roundf(virtualSlot))));
+        const float scale = std::max(0.01f, g_uiScale.value);
+        const GridMetrics metrics = ComputeGridMetrics();
+        const int columns = metrics.columns;
+        const float gap = static_cast<float>(g_gridGap);
+        const float cardWidth = metrics.cardWidth;
+        const float cardHeight = metrics.cardHeight;
+        const float startX = kGridMargin;
+        const float startY = kGridMargin;
+        const int column = slot % columns;
+        const int row = slot / columns;
+        const int rowStart = row * columns;
+        const int rowCount = std::min(columns, count - rowStart);
+        const float rowOffset = (columns - rowCount) * (cardWidth + gap) * 0.5f;
+        CardSlotGeometry grid = {};
+        grid.left = (startX + rowOffset + column * (cardWidth + gap)) * scale;
+        grid.top = (startY + row * (cardHeight + gap)) * scale;
+        grid.right = grid.left + cardWidth * scale;
+        grid.bottom = grid.top + cardHeight * scale;
+        grid.cornerRadius = 14.0f * scale;
+        grid.headerHeight = std::min(34.0f, cardHeight * 0.23f) * scale;
+        grid.padding = 10.0f * scale;
+        grid.left += g_panelInsetX;
+        grid.right += g_panelInsetX;
+        grid.top += g_panelInsetY;
+        grid.bottom += g_panelInsetY;
+        ApplyLayoutTransitionToGeometry(virtualSlot, grid);
+        return grid;
+    }
+
     if (IsCompactAutomaticMode())
     {
         const int slot = std::max(0, std::min(
@@ -2066,12 +2374,11 @@ static ID2D1RadialGradientBrush* EnsureBackgroundSpotlightBrush()
 
 static ID2D1RadialGradientBrush* EnsureCloseAccentBrush();
 static ID2D1RadialGradientBrush* EnsureBackgroundSpotlightBrush();
+
 static void PaintSelectorScene(HWND hwnd, HDC hdc);
 static void UpdateSelectorSurfaceTransform();
 static void ApplySelectorRoundedRegion(HWND hwnd);
 
-static void PaintBottomShadowD2D(const RECT& objectRect, float radius,
-                                 float strength);
 static MediaAccent ExtractMediaAccentFromImage(HICON icon);
 static D2D1_COLOR_F AddMediaAccent(const D2D1_COLOR_F& base,
                                    const MediaAccent& accent, float influence);
@@ -3130,17 +3437,63 @@ static void UpdateSelectorLayoutForMonitor()
         return;
 
     UpdateUIScaleForWorkArea(monitorInfo.rcWork, GetMonitorDpiScale(monitor));
-    if (g_selector && IsWindow(g_selector) && !IsFullscreenBackdropActive())
+    if (g_selector && IsWindow(g_selector))
     {
         const RECT& work = monitorInfo.rcWork;
-        const int x = work.left +
-            ((work.right - work.left) - g_runtimeSelectorWidth) / 2;
-        const int y = work.top +
-            ((work.bottom - work.top) - g_runtimeSelectorHeight) / 2;
-        SetWindowPos(g_selector, HWND_TOPMOST, x, y,
-                     g_runtimeSelectorWidth, g_runtimeSelectorHeight,
+        g_panelInsetX = 0;
+        g_panelInsetY = 0;
+        if (g_panelTransitionActive && g_panelTransitionFromW > 0 &&
+            g_panelTransitionFromH > 0)
+        {
+            g_panelTransitionToW = g_runtimeSelectorWidth;
+            g_panelTransitionToH = g_runtimeSelectorHeight;
+            g_runtimeSelectorWidth =
+                std::max(g_runtimeSelectorWidth, g_panelTransitionFromW);
+            g_runtimeSelectorHeight =
+                std::max(g_runtimeSelectorHeight, g_panelTransitionFromH);
+            g_panelInsetX = (g_runtimeSelectorWidth - g_panelTransitionToW) / 2;
+            g_panelInsetY = (g_runtimeSelectorHeight - g_panelTransitionToH) / 2;
+        }
+        const int panelW = g_runtimeSelectorWidth;
+        const int panelH = g_runtimeSelectorHeight;
+        const int x = work.left + ((work.right - work.left) - panelW) / 2;
+        const int y = work.top + ((work.bottom - work.top) - panelH) / 2;
+        SetWindowPos(g_selector, HWND_TOPMOST, x, y, panelW, panelH,
                      SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSENDCHANGING);
     }
+}
+
+static D2D1_RECT_F GetPanelRect()
+{
+    const float canvasW = static_cast<float>(g_runtimeSelectorWidth);
+    const float canvasH = static_cast<float>(g_runtimeSelectorHeight);
+    float width = canvasW - g_panelInsetX * 2.0f;
+    float height = canvasH - g_panelInsetY * 2.0f;
+    if (g_panelTransitionActive && g_panelTransitionFromW > 0 &&
+        g_panelTransitionFromH > 0)
+    {
+        // Same curve and duration as the cards, so they move as one.
+        const float progress = EaseOutCubic(ElapsedFraction(
+            g_panelTransitionStart, AnimationDuration(kLayoutTransitionDurationMs)));
+        width = LerpFloat(static_cast<float>(g_panelTransitionFromW),
+                          static_cast<float>(g_panelTransitionToW), progress);
+        height = LerpFloat(static_cast<float>(g_panelTransitionFromH),
+                           static_cast<float>(g_panelTransitionToH), progress);
+    }
+    const float left = (canvasW - width) * 0.5f;
+    const float top = (canvasH - height) * 0.5f;
+    return D2D1::RectF(left, top, left + width, top + height);
+}
+
+// Call before the window list is relaid out; the old size is the start.
+static void BeginPanelTransition(int fromW, int fromH)
+{
+    if (!IsGridLayout() || fromW <= 0 || fromH <= 0 || g_groups.empty())
+        return;
+    g_panelTransitionFromW = fromW;
+    g_panelTransitionFromH = fromH;
+    g_panelTransitionStart = FrameClockNow();
+    g_panelTransitionActive = true;
 }
 
 static void UpdateUIScaleForMonitor(HMONITOR monitor)
@@ -3262,9 +3615,8 @@ static void ApplySelectorVisuals(HWND hwnd)
     if (!LoadDwmFunctions() || !g_dwmSetWindowAttribute)
         return;
 
-    const bool useTransparentDwmBackground = !IsFullscreenBackdropActive();
-    MARGINS margins = useTransparentDwmBackground
-        ? MARGINS{ -1, -1, -1, -1 } : MARGINS{ 0, 0, 0, 0 };
+    // Transparency comes from the composition surface; no glass frame needed.
+    MARGINS margins = { 0, 0, 0, 0 };
     typedef HRESULT (WINAPI* DwmExtendFrameIntoClientAreaFn)(HWND, const MARGINS*);
     DwmExtendFrameIntoClientAreaFn pDwmExtendFrameIntoClientArea =
         reinterpret_cast<DwmExtendFrameIntoClientAreaFn>(
@@ -3272,8 +3624,17 @@ static void ApplySelectorVisuals(HWND hwnd)
     if (pDwmExtendFrameIntoClientArea)
     {
         HRESULT frameResult = pDwmExtendFrameIntoClientArea(hwnd, &margins);
-        g_dwmGlassEnabled = useTransparentDwmBackground && SUCCEEDED(frameResult);
+        g_dwmGlassEnabled = SUCCEEDED(frameResult);
     }
+
+    // A DWM show/hide fade on only one of the two layers would desync them.
+    BOOL noTransitions = TRUE;
+    g_dwmSetWindowAttribute(hwnd, kDwmTransitionsForcedDisabled,
+                            &noTransitions, sizeof(noTransitions));
+    if (g_frostedBackdrop && g_frostedBackdrop->HostWindow())
+        g_dwmSetWindowAttribute(g_frostedBackdrop->HostWindow(),
+                                kDwmTransitionsForcedDisabled,
+                                &noTransitions, sizeof(noTransitions));
 
     DWORD backdrop = kDwmSbtNone;
     g_dwmSetWindowAttribute(hwnd, kDwmWaSystemBackdropType,
@@ -3349,6 +3710,7 @@ static HICON GetApplicationIcon(HWND hwnd, const std::wstring& processPath, bool
     return LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
 }
 
+
 static const IID kIidD2D1Factory1 = {
     0xbb12d362, 0xdaee, 0x4b9a, { 0xaa, 0x1d, 0x14, 0xba, 0x40, 0x1c, 0xfa, 0x1f }
 };
@@ -3365,17 +3727,6 @@ typedef HRESULT (WINAPI* D3D11CreateDeviceFn)(
     IDXGIAdapter*, D3D_DRIVER_TYPE, HMODULE, UINT, const D3D_FEATURE_LEVEL*, UINT,
     UINT, ID3D11Device**, D3D_FEATURE_LEVEL*, ID3D11DeviceContext**);
 
-static bool IsFullscreenBackdropActive()
-{
-    return g_blurredBackgroundReady;
-}
-
-static void ReleaseFullscreenD2DBitmaps()
-{
-    ReleaseComObject(g_fsSharpD2D);
-    ReleaseComObject(g_fsBlurD2D);
-}
-
 static void ReleaseShadowSprite()
 {
     if (g_shadowSprite.dc && g_shadowSprite.oldBitmap)
@@ -3385,424 +3736,6 @@ static void ReleaseShadowSprite()
     if (g_shadowSprite.bitmap)
         DeleteObject(g_shadowSprite.bitmap);
     g_shadowSprite = ShadowSprite();
-}
-
-static void HideFullscreenBackdrop(bool releasePixels)
-{
-    g_blurredBackgroundReady = false;
-    g_selectorSceneOffset = POINT{};
-    g_lastBackdropPresence = -1.0f;
-    if (releasePixels)
-    {
-        ReleaseFullscreenD2DBitmaps();
-        ReleaseShadowSprite();
-        std::vector<DWORD>().swap(g_capturedDesktopPixels);
-        std::vector<DWORD>().swap(g_blurredDesktopPixels);
-        g_blurredMonitorRect = {};
-        g_blurredInitialRect = {};
-    }
-}
-
-static bool CaptureAndBlurMonitor(const RECT& monitorRect)
-{
-    const int width = monitorRect.right - monitorRect.left;
-    const int height = monitorRect.bottom - monitorRect.top;
-    if (width <= 0 || height <= 0 || width > 16384 || height > 16384 ||
-        static_cast<unsigned long long>(width) * height > 20000000ULL)
-    {
-        Wh_Log(L"[FS] Invalid monitor size: %d x %d", width, height);
-        return false;
-    }
-
-    HDC screenDc = GetDC(nullptr);
-    HDC captureDc = screenDc ? CreateCompatibleDC(screenDc) : nullptr;
-    if (!screenDc || !captureDc)
-    {
-        Wh_Log(L"[FS] GetDC/CreateCompatibleDC failed (%lu)", GetLastError());
-        if (captureDc) DeleteDC(captureDc);
-        if (screenDc) ReleaseDC(nullptr, screenDc);
-        return false;
-    }
-    BITMAPINFO captureInfo = {};
-    captureInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    captureInfo.bmiHeader.biWidth = width;
-    captureInfo.bmiHeader.biHeight = -height;
-    captureInfo.bmiHeader.biPlanes = 1;
-    captureInfo.bmiHeader.biBitCount = 32;
-    captureInfo.bmiHeader.biCompression = BI_RGB;
-    void* captureBits = nullptr;
-    HBITMAP captureBitmap = CreateDIBSection(screenDc, &captureInfo, DIB_RGB_COLORS,
-                                              &captureBits, nullptr, 0);
-    HGDIOBJ oldBitmap = captureBitmap ? SelectObject(captureDc, captureBitmap) : nullptr;
-    const bool captured = captureBitmap && captureBits &&
-        BitBlt(captureDc, 0, 0, width, height, screenDc,
-               monitorRect.left, monitorRect.top, SRCCOPY | CAPTUREBLT);
-    std::vector<DWORD> input;
-    if (captured)
-    {
-        try
-        {
-            input.resize(static_cast<size_t>(width) * height);
-            const DWORD* pixels = static_cast<const DWORD*>(captureBits);
-            for (size_t i = 0; i < input.size(); ++i)
-                input[i] = pixels[i] | 0xff000000u;
-        }
-        catch (...)
-        {
-            input.clear();
-        }
-    }
-    if (oldBitmap) SelectObject(captureDc, oldBitmap);
-    if (captureBitmap) DeleteObject(captureBitmap);
-    DeleteDC(captureDc);
-    ReleaseDC(nullptr, screenDc);
-    if (input.empty())
-    {
-        Wh_Log(L"[FS] BitBlt/capture failed (%d x %d)", width, height);
-        return false;
-    }
-    g_capturedDesktopPixels.swap(input);
-
-    HMODULE d3d11 = LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    HMODULE d2d1 = LoadLibraryExW(L"d2d1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    D3D11CreateDeviceFn createD3D = d3d11 ? reinterpret_cast<D3D11CreateDeviceFn>(
-        GetProcAddress(d3d11, "D3D11CreateDevice")) : nullptr;
-    D2D1CreateFactoryFn createD2D = d2d1 ? reinterpret_cast<D2D1CreateFactoryFn>(
-        GetProcAddress(d2d1, "D2D1CreateFactory")) : nullptr;
-
-    ID3D11Device* d3dDevice = nullptr;
-    ID3D11DeviceContext* d3dContext = nullptr;
-    IDXGIDevice* dxgiDevice = nullptr;
-    ID2D1Factory1* factory1 = nullptr;
-    ID2D1Device* d2dDevice = nullptr;
-    ID2D1DeviceContext* d2dContext = nullptr;
-    ID2D1Bitmap1* inputBitmap = nullptr;
-    ID2D1Bitmap1* outputBitmap = nullptr;
-    ID2D1Effect* blurEffect = nullptr;
-    ID2D1Bitmap1* cpuBitmap = nullptr;
-    std::vector<DWORD> blurInput;
-    int blurWidth = 0, blurHeight = 0;
-    GetFullscreenBlurDimensions(width, height, blurWidth, blurHeight);
-    bool success = false;
-
-    if (!createD3D || !createD2D)
-    {
-        Wh_Log(L"CaptureAndBlurMonitor: D3D11/D2D1 entry points not found");
-        goto cleanup;
-    }
-    {
-        const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-        HRESULT hr = createD3D(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
-                               nullptr, 0, D3D11_SDK_VERSION,
-                               &d3dDevice, nullptr, &d3dContext);
-        if (FAILED(hr))
-        {
-            ReleaseComObject(d3dContext);
-            ReleaseComObject(d3dDevice);
-            hr = createD3D(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags,
-                           nullptr, 0, D3D11_SDK_VERSION,
-                           &d3dDevice, nullptr, &d3dContext);
-        }
-        if (FAILED(hr) || !d3dDevice || !d3dContext)
-        {
-            Wh_Log(L"CaptureAndBlurMonitor: D3D11CreateDevice failed: 0x%08X", static_cast<unsigned>(hr));
-            goto cleanup;
-        }
-    }
-    if (FAILED(d3dDevice->QueryInterface(kIidDxgiDevice,
-                                         reinterpret_cast<void**>(&dxgiDevice))))
-    {
-        Wh_Log(L"CaptureAndBlurMonitor: QueryInterface(IDXGIDevice) failed");
-        goto cleanup;
-    }
-    if (FAILED(createD2D(D2D1_FACTORY_TYPE_SINGLE_THREADED, kIidD2D1Factory1,
-                         nullptr, reinterpret_cast<void**>(&factory1))) || !factory1)
-    {
-        Wh_Log(L"CaptureAndBlurMonitor: D2D1CreateFactory failed");
-        goto cleanup;
-    }
-    if (FAILED(factory1->CreateDevice(dxgiDevice, &d2dDevice)) || !d2dDevice ||
-        FAILED(d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE,
-                                               &d2dContext)) || !d2dContext)
-    {
-        Wh_Log(L"CaptureAndBlurMonitor: creating the D2D device/context failed");
-        goto cleanup;
-    }
-
-    {
-        try
-        {
-            blurInput.resize(static_cast<size_t>(blurWidth) * blurHeight);
-            for (int y = 0; y < blurHeight; ++y)
-            {
-                const int sourceY = std::min(height - 1, y * kFullscreenBlurDownsample);
-                const DWORD* sourceRow = g_capturedDesktopPixels.data() +
-                                         static_cast<size_t>(sourceY) * width;
-                DWORD* targetRow = blurInput.data() + static_cast<size_t>(y) * blurWidth;
-                for (int x = 0; x < blurWidth; ++x)
-                {
-                    const int sourceX = std::min(width - 1, x * kFullscreenBlurDownsample);
-                    targetRow[x] = sourceRow[sourceX];
-                }
-            }
-        }
-        catch (...)
-        {
-            blurInput.clear();
-            Wh_Log(L"CaptureAndBlurMonitor: allocating the blur input failed");
-            goto cleanup;
-        }
-
-        const D2D1_BITMAP_PROPERTIES1 inputProps = D2D1::BitmapProperties1(
-            D2D1_BITMAP_OPTIONS_NONE,
-            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
-                              D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f, 96.0f);
-        if (FAILED(d2dContext->CreateBitmap(D2D1::SizeU(blurWidth, blurHeight),
-                blurInput.data(),
-                static_cast<UINT32>(blurWidth * sizeof(DWORD)), &inputProps, &inputBitmap)) ||
-            !inputBitmap)
-        {
-            Wh_Log(L"CaptureAndBlurMonitor: creating the input bitmap failed");
-            goto cleanup;
-        }
-    }
-    if (FAILED(d2dContext->CreateEffect(kGaussianBlurEffectClsid, &blurEffect)) ||
-        !blurEffect)
-    {
-        Wh_Log(L"CaptureAndBlurMonitor: creating the Gaussian blur effect failed");
-        goto cleanup;
-    }
-    blurEffect->SetInput(0, inputBitmap);
-    blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION,
-                         kFullscreenBlurStandardDeviation /
-                             static_cast<float>(kFullscreenBlurDownsample));
-    blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE,
-                         D2D1_BORDER_MODE_HARD);
-
-    {
-        const D2D1_SIZE_U bitmapSize = D2D1::SizeU(blurWidth, blurHeight);
-        const D2D1_PIXEL_FORMAT bitmapFormat = D2D1::PixelFormat(
-            DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED);
-
-        HRESULT hr = d2dContext->CreateBitmap(
-            bitmapSize, nullptr, 0,
-            D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET, bitmapFormat,
-                                    96.0f, 96.0f),
-            &outputBitmap);
-        if (FAILED(hr) || !outputBitmap)
-        {
-            Wh_Log(L"CaptureAndBlurMonitor: creating the output bitmap failed: 0x%08X", static_cast<unsigned>(hr));
-            goto cleanup;
-        }
-
-        d2dContext->SetTarget(outputBitmap);
-        d2dContext->BeginDraw();
-        d2dContext->Clear(D2D1::ColorF(0, 0, 0, 0));
-        d2dContext->DrawImage(blurEffect);
-        hr = d2dContext->EndDraw();
-        d2dContext->SetTarget(nullptr);
-        if (FAILED(hr))
-        {
-            Wh_Log(L"CaptureAndBlurMonitor: EndDraw failed: 0x%08X", static_cast<unsigned>(hr));
-            goto cleanup;
-        }
-
-        hr = d2dContext->CreateBitmap(
-            bitmapSize, nullptr, 0,
-            D2D1::BitmapProperties1(
-                static_cast<D2D1_BITMAP_OPTIONS>(
-                    static_cast<UINT>(D2D1_BITMAP_OPTIONS_CPU_READ) |
-                    static_cast<UINT>(D2D1_BITMAP_OPTIONS_CANNOT_DRAW)),
-                bitmapFormat, 96.0f, 96.0f),
-            &cpuBitmap);
-        if (FAILED(hr) || !cpuBitmap)
-        {
-            Wh_Log(L"CaptureAndBlurMonitor: creating the CPU bitmap failed: 0x%08X", static_cast<unsigned>(hr));
-            goto cleanup;
-        }
-        hr = cpuBitmap->CopyFromBitmap(nullptr, outputBitmap, nullptr);
-        if (FAILED(hr))
-        {
-            Wh_Log(L"CaptureAndBlurMonitor: CopyFromBitmap failed: 0x%08X", static_cast<unsigned>(hr));
-            goto cleanup;
-        }
-        D2D1_MAPPED_RECT mapped = {};
-        hr = cpuBitmap->Map(D2D1_MAP_OPTIONS_READ, &mapped);
-        if (FAILED(hr) || !mapped.bits)
-        {
-            Wh_Log(L"CaptureAndBlurMonitor: mapping the CPU bitmap failed: 0x%08X", static_cast<unsigned>(hr));
-            goto cleanup;
-        }
-        try
-        {
-            g_blurredDesktopPixels.resize(static_cast<size_t>(blurWidth) * blurHeight);
-            for (int y = 0; y < blurHeight; ++y)
-            {
-                const BYTE* src = mapped.bits + static_cast<size_t>(y) * mapped.pitch;
-                DWORD* dst = g_blurredDesktopPixels.data() +
-                             static_cast<size_t>(y) * blurWidth;
-                for (int x = 0; x < blurWidth; ++x)
-                {
-                    const BYTE b = static_cast<BYTE>(src[x * 4 + 0] * kFullscreenBackdropBrightness);
-                    const BYTE g = static_cast<BYTE>(src[x * 4 + 1] * kFullscreenBackdropBrightness);
-                    const BYTE r = static_cast<BYTE>(src[x * 4 + 2] * kFullscreenBackdropBrightness);
-                    dst[x] = 0xff000000u | (static_cast<DWORD>(r) << 16) |
-                             (static_cast<DWORD>(g) << 8) | b;
-                }
-            }
-        }
-        catch (...)
-        {
-            Wh_Log(L"CaptureAndBlurMonitor: copying the blurred pixels failed");
-            g_blurredDesktopPixels.clear();
-        }
-        cpuBitmap->Unmap();
-        if (g_blurredDesktopPixels.size() == static_cast<size_t>(blurWidth) * blurHeight)
-            success = true;
-    }
-
-cleanup:
-    if (d2dContext) d2dContext->SetTarget(nullptr);
-    ReleaseComObject(cpuBitmap);
-    ReleaseComObject(blurEffect);
-    ReleaseComObject(outputBitmap);
-    ReleaseComObject(inputBitmap);
-    ReleaseComObject(d2dContext);
-    ReleaseComObject(d2dDevice);
-    ReleaseComObject(factory1);
-    ReleaseComObject(dxgiDevice);
-    ReleaseComObject(d3dContext);
-    ReleaseComObject(d3dDevice);
-    if (d2d1) FreeLibrary(d2d1);
-    if (d3d11) FreeLibrary(d3d11);
-    if (!success)
-    {
-        g_capturedDesktopPixels.clear();
-        g_blurredDesktopPixels.clear();
-    }
-    return success;
-}
-
-static bool EnsureFullscreenD2DBitmaps()
-{
-    if (g_fsSharpD2D && g_fsBlurD2D)
-        return true;
-    if (!g_d2dRenderTarget)
-        return false;
-    const int width = g_blurredMonitorRect.right - g_blurredMonitorRect.left;
-    const int height = g_blurredMonitorRect.bottom - g_blurredMonitorRect.top;
-    int blurWidth = 0, blurHeight = 0;
-    GetFullscreenBlurDimensions(width, height, blurWidth, blurHeight);
-    const size_t expectedSharp = static_cast<size_t>(width) * height;
-    const size_t expectedBlur = static_cast<size_t>(blurWidth) * blurHeight;
-    if (width <= 0 || height <= 0 ||
-        g_capturedDesktopPixels.size() != expectedSharp ||
-        g_blurredDesktopPixels.size() != expectedBlur)
-        return false;
-
-    ReleaseFullscreenD2DBitmaps();
-    const D2D1_BITMAP_PROPERTIES props = D2D1::BitmapProperties(
-        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE));
-    HRESULT hr = g_d2dRenderTarget->CreateBitmap(
-        D2D1::SizeU(width, height), g_capturedDesktopPixels.data(),
-        static_cast<UINT32>(width * sizeof(DWORD)), &props, &g_fsSharpD2D);
-    if (SUCCEEDED(hr) && g_fsSharpD2D)
-        hr = g_d2dRenderTarget->CreateBitmap(
-            D2D1::SizeU(blurWidth, blurHeight), g_blurredDesktopPixels.data(),
-            static_cast<UINT32>(blurWidth * sizeof(DWORD)), &props, &g_fsBlurD2D);
-    if (FAILED(hr) || !g_fsSharpD2D || !g_fsBlurD2D)
-    {
-        Wh_Log(L"[FS] CreateBitmap D2D hr=0x%08X", static_cast<unsigned>(hr));
-        ReleaseFullscreenD2DBitmaps();
-        return false;
-    }
-    return true;
-}
-
-static void DrawFullscreenBackgroundD2D()
-{
-    if (!g_d2dRenderTarget || !g_fsSharpD2D || !g_fsBlurD2D)
-        return;
-    const float width = static_cast<float>(g_blurredMonitorRect.right - g_blurredMonitorRect.left);
-    const float height = static_cast<float>(g_blurredMonitorRect.bottom - g_blurredMonitorRect.top);
-
-    g_d2dRenderTarget->DrawBitmap(
-        g_fsSharpD2D, D2D1::RectF(0.0f, 0.0f, width, height), 1.0f,
-        D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
-
-    const float progress = Clamp01(g_scenePresence);
-    const float cx = width * 0.5f;
-    const float cy = height * 0.5f;
-    float left = 0.0f;
-    float top = 0.0f;
-    float right = width;
-    float bottom = height;
-    if (g_animationStyle == AnimationStyle::Rct)
-    {
-        const float halfHeight = std::max(1.0f, cy * progress);
-        top = cy - halfHeight;
-        bottom = cy + halfHeight;
-    }
-    else
-    {
-        left = cx - cx * progress;
-        top = cy - cy * progress;
-        right = cx + (width - cx) * progress;
-        bottom = cy + (height - cy) * progress;
-    }
-    if (right <= left || bottom <= top)
-        return;
-
-    const float zoom = 1.0f + std::min(0.02f,
-        std::max(0.0f, g_scenePresence - 1.0f) * 0.10f);
-    const float dw = width * zoom;
-    const float dh = height * zoom;
-    g_d2dRenderTarget->PushAxisAlignedClip(
-        D2D1::RectF(left, top, right, bottom), D2D1_ANTIALIAS_MODE_ALIASED);
-    g_d2dRenderTarget->DrawBitmap(
-        g_fsBlurD2D,
-        D2D1::RectF((width - dw) * 0.5f, (height - dh) * 0.5f,
-                    (width + dw) * 0.5f, (height + dh) * 0.5f),
-        1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-    g_d2dRenderTarget->PopAxisAlignedClip();
-}
-
-static bool PrepareFullscreenBackdrop(const RECT& monitorRect, const RECT& selectorRect)
-{
-    HideFullscreenBackdrop(true);
-    if (g_baseBackgroundMode != BaseBackgroundMode::Fullscreen)
-    {
-        Wh_Log(L"[FS] Background mode is not Fullscreen (mode=%d)", static_cast<int>(g_baseBackgroundMode));
-        return false;
-    }
-    if (!CaptureAndBlurMonitor(monitorRect))
-    {
-        Wh_Log(L"Fullscreen background capture/blur failed; falling back to DWM");
-        return false;
-    }
-
-    const int width = monitorRect.right - monitorRect.left;
-    const int height = monitorRect.bottom - monitorRect.top;
-    g_blurredMonitorRect = monitorRect;
-    g_blurredInitialRect = RECT{
-        selectorRect.left - monitorRect.left,
-        selectorRect.top - monitorRect.top,
-        selectorRect.right - monitorRect.left,
-        selectorRect.bottom - monitorRect.top
-    };
-    g_blurredBackgroundReady = true;
-    Wh_Log(L"Fullscreen background ready (%d x %d)", width, height);
-    return true;
-}
-
-static void UpdateFullscreenBackdrop()
-{
-    if (g_blurredBackgroundReady && g_selector && IsWindow(g_selector) &&
-        g_scenePresence != g_lastBackdropPresence)
-    {
-        g_lastBackdropPresence = g_scenePresence;
-        InvalidateRect(g_selector, nullptr, FALSE);
-    }
 }
 
 // DIRECT2D AND DIRECTWRITE MANAGEMENT
@@ -3819,6 +3752,166 @@ static void ReleaseDWriteFormats()
         g_dwriteScaledHeaderPx[i] = 0;
     }
     g_dwriteFormatsScale = 0.0f;
+}
+
+// Releases everything tied to the window (swap chain and composition tree).
+static void ReleaseCompositionSurface()
+{
+    if (g_d2dContext)
+        g_d2dContext->SetTarget(nullptr);
+    ReleaseComObject(g_swapTarget);
+    if (g_frostedBackdrop)
+        g_frostedBackdrop->SetContent(nullptr);
+    ReleaseComObject(g_swapChain);
+    g_dcompHwnd = nullptr;
+    g_swapWidth = 0;
+    g_swapHeight = 0;
+}
+
+static void ReleaseCompositionDevice()
+{
+    ReleaseCompositionSurface();
+    ReleaseComObject(g_d2dContext);
+    ReleaseComObject(g_d2dDevice);
+    ReleaseComObject(g_d3dDevice);
+}
+
+static bool EnsureCompositionDevice()
+{
+    if (g_d2dContext)
+        return true;
+    if (!g_d2dFactory)
+        return false;
+    ReleaseCompositionDevice();
+
+    if (!g_d3d11Api)
+        g_d3d11Api = LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    D3D11CreateDeviceFn createD3D = g_d3d11Api ? reinterpret_cast<D3D11CreateDeviceFn>(
+        GetProcAddress(g_d3d11Api, "D3D11CreateDevice")) : nullptr;
+    if (!createD3D)
+        return false;
+
+    const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+    HRESULT hr = createD3D(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
+                           nullptr, 0, D3D11_SDK_VERSION, &g_d3dDevice, nullptr, nullptr);
+    if (FAILED(hr))
+        hr = createD3D(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags,
+                       nullptr, 0, D3D11_SDK_VERSION, &g_d3dDevice, nullptr, nullptr);
+
+    IDXGIDevice* dxgiDevice = nullptr;
+    if (SUCCEEDED(hr))
+        hr = g_d3dDevice->QueryInterface(IID_PPV_ARGS(&dxgiDevice));
+    // The factory is created as ID2D1Factory1 in LoadD2DAndDWrite.
+    if (SUCCEEDED(hr))
+        hr = static_cast<ID2D1Factory1*>(g_d2dFactory)->CreateDevice(dxgiDevice, &g_d2dDevice);
+    if (SUCCEEDED(hr))
+        hr = g_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE,
+                                              &g_d2dContext);
+    ReleaseComObject(dxgiDevice);
+    if (FAILED(hr))
+    {
+        Wh_Log(L"[DComp] device creation failed: 0x%08X", static_cast<unsigned>(hr));
+        ReleaseCompositionDevice();
+        return false;
+    }
+
+    g_d2dContext->SetDpi(96.0f, 96.0f);
+    // ClearType needs an opaque background; this surface is transparent.
+    g_d2dContext->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    return true;
+}
+
+static bool EnsureCompositionSurface(HWND hwnd)
+{
+    if (!EnsureCompositionDevice())
+        return false;
+    RECT rc = {};
+    if (!GetClientRect(hwnd, &rc) || rc.right <= 0 || rc.bottom <= 0)
+        return false;
+    const int width = rc.right;
+    const int height = rc.bottom;
+    if (g_swapTarget && g_dcompHwnd == hwnd &&
+        width == g_swapWidth && height == g_swapHeight)
+        return true;
+
+    HRESULT hr = S_OK;
+    g_d2dContext->SetTarget(nullptr);
+    ReleaseComObject(g_swapTarget);
+    if (g_swapChain && g_dcompHwnd == hwnd)
+    {
+        hr = g_swapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
+    }
+    else
+    {
+        ReleaseCompositionSurface();
+        IDXGIDevice* dxgiDevice = nullptr;
+        IDXGIAdapter* adapter = nullptr;
+        IDXGIFactory2* factory = nullptr;
+        hr = g_d3dDevice->QueryInterface(IID_PPV_ARGS(&dxgiDevice));
+        if (SUCCEEDED(hr))
+            hr = dxgiDevice->GetAdapter(&adapter);
+        if (SUCCEEDED(hr))
+            hr = adapter->GetParent(IID_PPV_ARGS(&factory));
+        if (SUCCEEDED(hr))
+        {
+            DXGI_SWAP_CHAIN_DESC1 desc = {};
+            desc.Width = width;
+            desc.Height = height;
+            desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            desc.SampleDesc.Count = 1;
+            desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+            desc.BufferCount = 2;
+            desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+            desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+            hr = factory->CreateSwapChainForComposition(g_d3dDevice, &desc,
+                                                        nullptr, &g_swapChain);
+        }
+        ReleaseComObject(factory);
+        ReleaseComObject(adapter);
+        ReleaseComObject(dxgiDevice);
+        // The cards live in the backdrop window, below this one, so the DWM
+        // thumbnails of the selector window always stay on top of them.
+        if (SUCCEEDED(hr) && (!g_frostedBackdrop ||
+                              !g_frostedBackdrop->SetContent(g_swapChain)))
+            hr = E_FAIL;
+    }
+
+    IDXGISurface* surface = nullptr;
+    if (SUCCEEDED(hr))
+        hr = g_swapChain->GetBuffer(0, IID_PPV_ARGS(&surface));
+    if (SUCCEEDED(hr))
+    {
+        const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(
+            static_cast<D2D1_BITMAP_OPTIONS>(D2D1_BITMAP_OPTIONS_TARGET |
+                                             D2D1_BITMAP_OPTIONS_CANNOT_DRAW),
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+            96.0f, 96.0f);
+        hr = g_d2dContext->CreateBitmapFromDxgiSurface(surface, &properties,
+                                                       &g_swapTarget);
+    }
+    ReleaseComObject(surface);
+    if (FAILED(hr))
+    {
+        Wh_Log(L"[DComp] surface creation failed: 0x%08X", static_cast<unsigned>(hr));
+        ReleaseCompositionSurface();
+        return false;
+    }
+    g_d2dContext->SetTarget(g_swapTarget);
+    g_dcompHwnd = hwnd;
+    g_swapWidth = width;
+    g_swapHeight = height;
+    return true;
+}
+
+// Leaves an empty frame behind, so reopening never flashes the previous one.
+static void ClearCompositionSurface()
+{
+    if (!g_d2dContext || !g_swapTarget || !g_swapChain)
+        return;
+    g_d2dContext->BeginDraw();
+    g_d2dContext->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
+    if (SUCCEEDED(g_d2dContext->EndDraw()))
+        g_swapChain->Present(0, 0);
 }
 
 static bool LoadD2DAndDWrite()
@@ -3844,24 +3937,16 @@ static bool LoadD2DAndDWrite()
         if (pD2D1CreateFactory)
         {
             D2D1_FACTORY_OPTIONS options = { D2D1_DEBUG_LEVEL_NONE };
-            pD2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, kIidD2D1Factory, &options,
+            pD2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, kIidD2D1Factory1, &options,
                                reinterpret_cast<void**>(&g_d2dFactory));
         }
     }
 
-    if (g_d2dFactory && !g_d2dDCRenderTarget)
+    if (g_d2dFactory && !g_d2dRenderTarget && EnsureCompositionDevice())
     {
-        D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
-            D2D1_RENDER_TARGET_TYPE_HARDWARE,
-            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-            96.0f, 96.0f, D2D1_RENDER_TARGET_USAGE_NONE, D2D1_FEATURE_LEVEL_DEFAULT
-        );
-        if (SUCCEEDED(g_d2dFactory->CreateDCRenderTarget(&props, &g_d2dDCRenderTarget)))
-        {
-            g_d2dRenderTarget = g_d2dDCRenderTarget;
-            g_d2dRenderTarget->CreateSolidColorBrush(
-                D2D1::ColorF(D2D1::ColorF::White), &g_d2dBrush);
-        }
+        g_d2dRenderTarget = g_d2dContext;
+        g_d2dRenderTarget->CreateSolidColorBrush(
+            D2D1::ColorF(D2D1::ColorF::White), &g_d2dBrush);
     }
 
     if (g_dwriteApi && !g_dwriteFactory)
@@ -3941,7 +4026,7 @@ static bool LoadD2DAndDWrite()
         g_dwriteFormatsScale = g_uiScale.value;
     }
 
-    return (g_d2dFactory != nullptr && g_d2dDCRenderTarget != nullptr);
+    return (g_d2dFactory != nullptr && g_d2dRenderTarget != nullptr);
 }
 
 static ID2D1Bitmap* CreateD2DBitmapFromHIcon(ID2D1RenderTarget* renderTarget, HICON hIcon)
@@ -4124,6 +4209,11 @@ static void ReleaseCachedD2DObjects()
     if (g_sceneLayer) { g_sceneLayer->Release(); g_sceneLayer = nullptr; }
     if (g_cardExitLayer) { g_cardExitLayer->Release(); g_cardExitLayer = nullptr; }
     if (g_closeLayer) { g_closeLayer->Release(); g_closeLayer = nullptr; }
+    for (ShadowBitmap& entry : g_shadowBitmaps)
+    {
+        if (entry.bitmap) entry.bitmap->Release();
+        entry = ShadowBitmap{};
+    }
     if (g_cardMaskGeometry) { g_cardMaskGeometry->Release(); g_cardMaskGeometry = nullptr; }
     g_cardMaskKey = D2D1_ROUNDED_RECT();
 }
@@ -4144,12 +4234,12 @@ static void UnloadD2DAndDWrite()
     g_closeButtonGeometryRect = {};
     if (g_d2dBrush) { g_d2dBrush->Release(); g_d2dBrush = nullptr; }
     g_d2dRenderTarget = nullptr;
-    if (g_fsHwndRenderTarget) { g_fsHwndRenderTarget->Release(); g_fsHwndRenderTarget = nullptr; }
-    if (g_d2dDCRenderTarget) { g_d2dDCRenderTarget->Release(); g_d2dDCRenderTarget = nullptr; }
+    ReleaseCompositionDevice();
     if (g_d2dFactory) { g_d2dFactory->Release(); g_d2dFactory = nullptr; }
 
     if (g_dwriteApi) { FreeLibrary(g_dwriteApi); g_dwriteApi = nullptr; }
     if (g_d2dApi) { FreeLibrary(g_d2dApi); g_d2dApi = nullptr; }
+    if (g_d3d11Api) { FreeLibrary(g_d3d11Api); g_d3d11Api = nullptr; }
 }
 
 static void ReleaseD2DDeviceResources()
@@ -4173,20 +4263,12 @@ static void ReleaseD2DDeviceResources()
         }
     }
     ReleaseCachedD2DObjects();
-    ReleaseFullscreenD2DBitmaps();
     if (g_closeAccentBrush) { g_closeAccentBrush->Release(); g_closeAccentBrush = nullptr; }
     if (g_backgroundSpotlightBrush) { g_backgroundSpotlightBrush->Release(); g_backgroundSpotlightBrush = nullptr; }
     if (g_ambientShadowBrush) { g_ambientShadowBrush->Release(); g_ambientShadowBrush = nullptr; }
     g_backgroundSpotlightBrushColor = CLR_INVALID;
     if (g_d2dBrush) { g_d2dBrush->Release(); g_d2dBrush = nullptr; }
-    if (g_d2dRenderTarget == g_fsHwndRenderTarget)
-    {
-        if (g_fsHwndRenderTarget) { g_fsHwndRenderTarget->Release(); g_fsHwndRenderTarget = nullptr; }
-    }
-    else if (g_d2dRenderTarget == g_d2dDCRenderTarget)
-    {
-        if (g_d2dDCRenderTarget) { g_d2dDCRenderTarget->Release(); g_d2dDCRenderTarget = nullptr; }
-    }
+    ReleaseCompositionDevice();
     g_d2dRenderTarget = nullptr;
     RequestFrame();
 }
@@ -4450,6 +4532,8 @@ static RECT ScaleRectAroundPoint(const RECT& rect, float scale,
 
 static float GetSlotVisualScale(int slot)
 {
+    if (IsGridLayout())
+        return 1.0f;
     if (!IsCompactAutomaticMode())
         return slot == GetCarouselCenterSlot()
             ? g_cardSnapScale * kCarouselSelectedScale : 1.0f;
@@ -4464,7 +4548,7 @@ static float GetSlotVisualScale(int slot)
 static RECT GetSlotCardRect(int slot)
 {
     CardSlotGeometry g = GetInterpolatedSlotGeometry(static_cast<float>(slot) +
-        (IsCompactAutomaticMode() ? 0.0f : g_animOffset));
+        ((IsGridLayout() || IsCompactAutomaticMode()) ? 0.0f : g_animOffset));
     RECT rc = {};
     rc.left = static_cast<int>(roundf(g.left));
     rc.top = static_cast<int>(roundf(g.top));
@@ -4473,7 +4557,7 @@ static RECT GetSlotCardRect(int slot)
     const float visualScale = GetSlotVisualScale(slot);
     if (fabsf(visualScale - 1.0f) > 0.0001f)
         rc = ScaleRectAroundCenter(rc, visualScale);
-    if (g_cardExitActive && slot == g_cardExitSlot)
+    if (g_cardExitActive && slot == g_cardExitSlot && !g_cardExitGridFade)
     {
         int offset = static_cast<int>(roundf(GetCardExitOffsetY()));
         rc.top += offset;
@@ -4485,7 +4569,7 @@ static RECT GetSlotCardRect(int slot)
 static RECT GetSlotHeaderRect(int slot)
 {
     CardSlotGeometry g = GetInterpolatedSlotGeometry(static_cast<float>(slot) +
-        (IsCompactAutomaticMode() ? 0.0f : g_animOffset));
+        ((IsGridLayout() || IsCompactAutomaticMode()) ? 0.0f : g_animOffset));
     int pad = static_cast<int>(roundf(g.padding));
     RECT header = {};
     header.left = static_cast<int>(roundf(g.left)) + pad;
@@ -4515,7 +4599,7 @@ static RECT GetSlotHeaderRect(int slot)
         }
         header = ScaleRectAroundPoint(header, visualScale, pivotX, pivotY);
     }
-    if (g_cardExitActive && slot == g_cardExitSlot)
+    if (g_cardExitActive && slot == g_cardExitSlot && !g_cardExitGridFade)
     {
         int offset = static_cast<int>(roundf(GetCardExitOffsetY()));
         header.top += offset;
@@ -4536,8 +4620,8 @@ struct SlotHeaderLayout
 static SlotHeaderLayout ComputeSlotHeaderLayout(int slot, bool selected, float distFromCenter)
 {
     const RECT rc = GetSlotHeaderRect(slot);
-    const int iconBase = ScaleLayoutPx(static_cast<float>(selected ? 20 : (distFromCenter < 1.5f ? 18 : 16)));
-    const int paddingBase = ScaleLayoutPx(static_cast<float>(selected ? 10 : (distFromCenter < 1.5f ? 8 : 6)));
+    const int iconBase = ScaleLayoutPx(static_cast<float>(IsGridLayout() ? 20 : (selected ? 20 : (distFromCenter < 1.5f ? 18 : 16))));
+    const int paddingBase = ScaleLayoutPx(static_cast<float>(IsGridLayout() ? 10 : (selected ? 10 : (distFromCenter < 1.5f ? 8 : 6))));
     const int gapBase = ScaleLayoutPx(8.0f);
 
     SlotHeaderLayout layout = {};
@@ -4581,11 +4665,11 @@ static SlotHeaderLayout ComputeSlotHeaderLayout(int slot, bool selected, float d
 static RECT GetSlotPreviewRect(int slot)
 {
     CardSlotGeometry g = GetInterpolatedSlotGeometry(static_cast<float>(slot) +
-        (IsCompactAutomaticMode() ? 0.0f : g_animOffset));
+        ((IsGridLayout() || IsCompactAutomaticMode()) ? 0.0f : g_animOffset));
     int pad = static_cast<int>(roundf(g.padding));
     int hHeight = static_cast<int>(roundf(g.headerHeight));
     float dist = GetSlotSelectionDistance(slot);
-    int gap = ScaleLayoutPx(static_cast<float>((dist < 0.5f) ? 8 : (dist < 1.5f ? 6 : 4)));
+    int gap = ScaleLayoutPx(static_cast<float>((IsGridLayout() || dist < 0.5f) ? 8 : (dist < 1.5f ? 6 : 4)));
 
     RECT preview = {};
     preview.left = static_cast<int>(roundf(g.left)) + pad;
@@ -4607,7 +4691,46 @@ static RECT GetSlotPreviewRect(int slot)
     {
         preview = ScaleRectAroundCenter(preview, GetSlotVisualScale(slot));
     }
-    if (g_cardExitActive && slot == g_cardExitSlot)
+    if (!IsGridLayout() && !IsCompactAutomaticMode())
+    {
+        // With 7 slots the centre preview sits only ~2 px from its
+        // neighbours, and the centre card's visual/snap scale pushes it
+        // into them: the DWM thumbnails then overlap the adjacent cards.
+        // Clamp every preview to its own band between the neighbouring
+        // previews (evaluated at the same animation phase, centre scale
+        // included) so a thumbnail can never spill into the next card.
+        const float virtualSlot = static_cast<float>(slot) + g_animOffset;
+        auto neighborPreview = [&](int neighborSlot, RECT& out) {
+            CardSlotGeometry ng = GetInterpolatedSlotGeometry(
+                virtualSlot + static_cast<float>(neighborSlot - slot));
+            const int npad = static_cast<int>(roundf(ng.padding));
+            const float ndist = GetSlotSelectionDistance(neighborSlot);
+            const int ngap = ScaleLayoutPx(static_cast<float>(
+                ndist < 0.5f ? 8 : (ndist < 1.5f ? 6 : 4)));
+            out.left = static_cast<int>(roundf(ng.left)) + npad;
+            out.right = static_cast<int>(roundf(ng.right)) - npad;
+            out.top = static_cast<int>(roundf(ng.top)) + npad +
+                      static_cast<int>(roundf(ng.headerHeight)) + ngap;
+            out.bottom = static_cast<int>(roundf(ng.bottom)) - npad;
+            if (neighborSlot == GetCarouselCenterSlot())
+                out = ScaleRectAroundCenter(out, GetSlotVisualScale(neighborSlot));
+        };
+        // Keep a visible gap between neighbouring previews: inset this
+        // preview when the neighbour's band encroaches, instead of merely
+        // stopping at its edge (which still left previews touching).
+        const int minGap = ScaleLayoutPx(10.0f);
+        RECT leftNeighbor = {}, rightNeighbor = {};
+        neighborPreview(slot - 1, leftNeighbor);
+        neighborPreview(slot + 1, rightNeighbor);
+        preview.left = std::max(preview.left, leftNeighbor.right + minGap);
+        preview.right = std::min(preview.right, rightNeighbor.left - minGap);
+        if (preview.left > preview.right)
+        {
+            const LONG mid = (preview.left + preview.right) / 2;
+            preview.left = preview.right = mid;
+        }
+    }
+    if (g_cardExitActive && slot == g_cardExitSlot && !g_cardExitGridFade)
     {
         int offset = static_cast<int>(roundf(GetCardExitOffsetY()));
         preview.top += offset;
@@ -4622,7 +4745,9 @@ static RECT GetCounterRect()
     int width = ScaleLayoutPx(static_cast<float>(kCounterWidth));
     int height = ScaleLayoutPx(static_cast<float>(kCounterHeight));
     rc.left = (g_runtimeSelectorWidth - width) / 2;
-    rc.top = ScaleLayoutPx(static_cast<float>(kCounterTop));
+    rc.top = IsGridLayout()
+        ? static_cast<int>(GetPanelRect().bottom) - height - ScaleLayoutPx(8.0f)
+        : ScaleLayoutPx(static_cast<float>(kCounterTop));
     rc.right = rc.left + width;
     rc.bottom = rc.top + height;
     return rc;
@@ -4717,7 +4842,7 @@ static int ResolveGroupIndex(int slot)
     if (count <= 0)
         return -1;
 
-    if (IsCompactAutomaticMode())
+    if (IsGridLayout() || IsCompactAutomaticMode())
         return slot >= 0 && slot < count ? slot : -1;
 
     if (IsSingleCardMode())
@@ -4772,11 +4897,16 @@ static std::vector<LayoutSnapshotEntry> CaptureVisibleLayout()
     std::vector<LayoutSnapshotEntry> snapshot;
     if (g_animActive || g_staticSelectionAnimating)
         return snapshot;
+    // In Grid the exiting card fades in place, so its cell belongs to the
+    // snapshot the remaining cards slide away from.
+    const bool includeExit = IsGridLayout() && g_cardExitGridFade && g_cardExitActive;
 
     for (int slot = 0; slot < GetCarouselSlotCount(); ++slot)
     {
         const int groupIndex = ResolveGroupIndex(slot);
         if (groupIndex < 0 || groupIndex >= static_cast<int>(g_groups.size()))
+            continue;
+        if (!includeExit && g_cardExitActive && slot == g_cardExitSlot)
             continue;
 
         CardSlotGeometry geometry = GetInterpolatedSlotGeometry(static_cast<float>(slot));
@@ -4789,6 +4919,16 @@ static std::vector<LayoutSnapshotEntry> CaptureVisibleLayout()
         snapshot.push_back(entry);
     }
     return snapshot;
+}
+
+static void ShiftSnapshot(std::vector<LayoutSnapshotEntry>& snapshot,
+                          int oldW, int oldH)
+{
+    if (!IsGridLayout() || oldW <= 0 || oldH <= 0)
+        return;
+    for (LayoutSnapshotEntry& entry : snapshot)
+        OffsetRect(&entry.rect, (g_runtimeSelectorWidth - oldW) / 2,
+                   (g_runtimeSelectorHeight - oldH) / 2);
 }
 
 static void StartLayoutTransition(const std::vector<LayoutSnapshotEntry>& snapshot)
@@ -4895,6 +5035,12 @@ static void StartCardExitForSlot(int slot, HWND target, bool closeTarget)
     g_cardExitStart = FrameClockNow();
     g_cardExitProgress = 0.0f;
     g_cardExitDirection = (static_cast<ULONGLONG>(g_cardExitStart) & 1ULL) ? 1.0f : -1.0f;
+    g_cardExitGridFade = IsGridLayout();
+    if (g_cardExitGridFade)
+    {
+        g_panelTransitionFromW = g_runtimeSelectorWidth;
+        g_panelTransitionFromH = g_runtimeSelectorHeight;
+    }
     g_selectorAnimation = SelectorAnimationState::CardExit;
     g_selectorAnimationStart = g_cardExitStart;
     ApplyScenePresence(1.0f);
@@ -4962,9 +5108,12 @@ static void PollSelectorWindowList()
 
         HWND selectedWindow = g_selected >= 0 && g_selected < static_cast<int>(g_groups.size())
             ? g_groups[g_selected].representativeWindow : nullptr;
-        const std::vector<LayoutSnapshotEntry> layoutSnapshot = CaptureVisibleLayout();
+        std::vector<LayoutSnapshotEntry> layoutSnapshot = CaptureVisibleLayout();
+        const int oldW = g_runtimeSelectorWidth, oldH = g_runtimeSelectorHeight;
         RefreshWindowList();
+        BeginPanelTransition(oldW, oldH);
         UpdateSelectorLayoutForMonitor();
+        ShiftSnapshot(layoutSnapshot, oldW, oldH);
         for (int i = 0; i < static_cast<int>(g_groups.size()); ++i)
         {
             if (g_groups[i].representativeWindow == selectedWindow)
@@ -5008,9 +5157,12 @@ static void PollSelectorWindowList()
 
     HWND selectedWindow = g_selected >= 0 && g_selected < static_cast<int>(g_groups.size())
         ? g_groups[g_selected].representativeWindow : nullptr;
-    const std::vector<LayoutSnapshotEntry> layoutSnapshot = CaptureVisibleLayout();
+    std::vector<LayoutSnapshotEntry> layoutSnapshot = CaptureVisibleLayout();
+    const int oldW = g_runtimeSelectorWidth, oldH = g_runtimeSelectorHeight;
     RefreshWindowList();
+    BeginPanelTransition(oldW, oldH);
     UpdateSelectorLayoutForMonitor();
+    ShiftSnapshot(layoutSnapshot, oldW, oldH);
     for (int i = 0; i < static_cast<int>(g_groups.size()); ++i)
     {
         if (g_groups[i].representativeWindow == selectedWindow)
@@ -5055,35 +5207,6 @@ static void DrawCardGlowAndBorderGDI(HDC hdc, const RECT& rect, int radius,
         DeleteObject(borderPen);
 }
 
-static void PaintBottomShadowD2D(const RECT& objectRect, float radius,
-                                 float strength)
-{
-    if (!g_d2dRenderTarget || !g_d2dBrush)
-        return;
-    const int layers = 3;
-    for (int i = 0; i < layers; ++i)
-    {
-        int spread = ScaleLayoutPx(static_cast<float>(1 + i * 2));
-        int offset = ScaleLayoutPx(static_cast<float>(1 + i * 2));
-        int depth = ScaleLayoutPx(static_cast<float>(4 + i * 3));
-        RECT shadow = {
-            objectRect.left - spread,
-            objectRect.bottom - ScaleLayoutPx(1.0f) + offset,
-            objectRect.right + spread,
-            objectRect.bottom + offset + depth
-        };
-        float alpha = strength * (i == 0 ? 0.42f : (i == 1 ? 0.22f : 0.09f));
-        g_d2dBrush->SetColor(D2D1::ColorF(0.0f, 0.0f, 0.0f, alpha));
-        D2D1_ROUNDED_RECT shadowRect = D2D1::RoundedRect(
-            D2D1::RectF(static_cast<float>(shadow.left),
-                        static_cast<float>(shadow.top),
-                        static_cast<float>(shadow.right),
-                        static_cast<float>(shadow.bottom)),
-            radius + static_cast<float>(spread), radius + static_cast<float>(spread));
-        g_d2dRenderTarget->FillRoundedRectangle(&shadowRect, g_d2dBrush);
-    }
-}
-
 static void PaintBottomShadowGDI(HDC hdc, const RECT& objectRect, int radius)
 {
     if (!hdc)
@@ -5122,7 +5245,7 @@ static void PaintBottomShadowGDI(HDC hdc, const RECT& objectRect, int radius)
 
 // SOFT CARD SHADOWS
 
-static float ShadowSigmaPx() { return static_cast<float>(ScaleLayoutPx(9.0f)); }
+static float ShadowSigmaPx() { return static_cast<float>(ScaleLayoutPx(11.0f)); }
 static float ShadowOffsetPx() { return static_cast<float>(ScaleLayoutPx(7.0f)); }
 static float ShadowProfile(float distance, float sigma, float strength)
 {
@@ -5260,98 +5383,119 @@ static void PaintCardShadowGDI(HDC hdc, const RECT& cardRect, int radius,
          corner, corner, mid, mid);
 }
 
-static void PaintCardShadowD2D(const RECT& cardRect, float radius, float strength)
-{
-    if (!g_d2dRenderTarget || !g_d2dBrush || !g_d2dFactory || strength <= 0.0f)
-        return;
+static ID2D1Layer* AcquireD2DLayer(ID2D1Layer*& slot);
 
-    // Avoid per-frame geometry/layer allocation and the multi-pass soft-shadow
-    // rasterization while the scene is moving. Restore the full shadow at rest.
-    const bool animationInProgress =
-        g_animActive || g_staticSelectionAnimating ||
-        g_layoutTransitionActive || g_cardExitActive ||
-        g_selectorAnimation == SelectorAnimationState::Opening ||
-        g_selectorAnimation == SelectorAnimationState::SelectionChange ||
-        g_selectorAnimation == SelectorAnimationState::CardExit ||
-        g_selectorAnimation == SelectorAnimationState::SelectionExpansion ||
-        g_selectorAnimation == SelectorAnimationState::Closing;
-    if (animationInProgress)
+// Soft shadow sprite: a smooth Gaussian falloff computed per pixel around a
+// minimal rounded card. It is drawn as a nine-slice, so one bitmap serves every
+// card size and nothing is rebuilt while cards move or resize.
+static float ShadowReachPx()
+{
+    return ceilf(2.6f * ShadowSigmaPx() + ShadowOffsetPx() + 2.0f);
+}
+
+static int ShadowCornerPx(float radius)
+{
+    return static_cast<int>(ceilf(ShadowReachPx() + radius + ShadowOffsetPx())) + 2;
+}
+
+// Signed distance from a point to a rounded rectangle (negative inside).
+static float RoundedRectDistance(float x, float y, float left, float top,
+                                 float right, float bottom, float radius)
+{
+    const float qx = fabsf(x - (left + right) * 0.5f) - (right - left) * 0.5f + radius;
+    const float qy = fabsf(y - (top + bottom) * 0.5f) - (bottom - top) * 0.5f + radius;
+    const float ox = std::max(qx, 0.0f);
+    const float oy = std::max(qy, 0.0f);
+    return sqrtf(ox * ox + oy * oy) + std::min(std::max(qx, qy), 0.0f) - radius;
+}
+
+static ID2D1Bitmap* GetShadowBitmap(float radius)
+{
+    const float pad = ShadowReachPx();
+    for (const ShadowBitmap& entry : g_shadowBitmaps)
     {
-        PaintBottomShadowD2D(cardRect, radius, strength);
-        return;
+        if (entry.bitmap && entry.pad == pad && entry.radius == radius)
+            return entry.bitmap;
     }
 
+    const int size = 2 * ShadowCornerPx(radius) + 2;
     const float sigma = ShadowSigmaPx();
     const float offsetY = ShadowOffsetPx();
-    const int kLayers = 12;
-    const float spreadMin = -0.6f * sigma;
-    const float spreadMax = 2.6f * sigma;
-    const float step = (spreadMax - spreadMin) / static_cast<float>(kLayers - 1);
-
-    float alphas[kLayers];
-    for (int k = 0; k < kLayers; ++k)
+    const float edge = static_cast<float>(size) - pad;
+    std::vector<UINT32> pixels(static_cast<size_t>(size) * size, 0);
+    for (int y = 0; y < size; ++y)
     {
-        const float here = ShadowProfile(spreadMin + step * k, sigma, strength);
-        const float outer = (k + 1 < kLayers)
-            ? ShadowProfile(spreadMin + step * (k + 1), sigma, strength) : 0.0f;
-        alphas[k] = std::max(0.0f, 1.0f - (1.0f - here) / (1.0f - outer));
-    }
-
-    const float left = static_cast<float>(cardRect.left);
-    const float top = static_cast<float>(cardRect.top);
-    const float right = static_cast<float>(cardRect.right);
-    const float bottom = static_cast<float>(cardRect.bottom);
-
-    ID2D1RectangleGeometry* outerGeometry = nullptr;
-    ID2D1RoundedRectangleGeometry* cardGeometry = nullptr;
-    ID2D1GeometryGroup* maskGroup = nullptr;
-    ID2D1Layer* layer = nullptr;
-    const float reach = spreadMax + offsetY + 2.0f;
-    if (SUCCEEDED(g_d2dFactory->CreateRectangleGeometry(
-            D2D1::RectF(left - reach, top - reach, right + reach, bottom + reach),
-            &outerGeometry)) && outerGeometry &&
-        SUCCEEDED(g_d2dFactory->CreateRoundedRectangleGeometry(
-            D2D1::RoundedRect(D2D1::RectF(left + 0.5f, top + 0.5f,
-                                          right - 0.5f, bottom - 0.5f),
-                              radius, radius), &cardGeometry)) && cardGeometry)
-    {
-        ID2D1Geometry* geometries[2] = { outerGeometry, cardGeometry };
-        if (SUCCEEDED(g_d2dFactory->CreateGeometryGroup(
-                D2D1_FILL_MODE_ALTERNATE, geometries, 2, &maskGroup)) && maskGroup &&
-            SUCCEEDED(g_d2dRenderTarget->CreateLayer(nullptr, &layer)) && layer)
+        for (int x = 0; x < size; ++x)
         {
-            D2D1_LAYER_PARAMETERS parameters = D2D1::LayerParameters(
-                D2D1::InfiniteRect(), maskGroup,
-                D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::Matrix3x2F::Identity(),
-                1.0f, nullptr, D2D1_LAYER_OPTIONS_NONE);
-            g_d2dRenderTarget->PushLayer(&parameters, layer);
-        }
-        else
-        {
-            if (maskGroup) { maskGroup->Release(); maskGroup = nullptr; }
-            if (layer) { layer->Release(); layer = nullptr; }
+            const float px = x + 0.5f, py = y + 0.5f;
+            // Nothing under the card: it is translucent.
+            const float inCard = RoundedRectDistance(px, py, pad, pad, edge, edge, radius);
+            const float outside = Clamp01(inCard + 0.5f);
+            if (outside <= 0.0f)
+                continue;
+            const float d = RoundedRectDistance(px, py, pad, pad + offsetY,
+                                                edge, edge + offsetY, radius);
+            // Half-step noise hides the 8-bit bands in the long tail.
+            const float noise = ((x * 7 + y * 13) % 16) / 16.0f - 0.5f;
+            const float value = ShadowProfile(d, sigma, 1.0f) * outside * 255.0f + noise;
+            const int alpha = std::max(0, std::min(255, static_cast<int>(value + 0.5f)));
+            pixels[static_cast<size_t>(y) * size + x] = static_cast<UINT32>(alpha) << 24;
         }
     }
 
-    for (int k = kLayers - 1; k >= 0; --k)
-    {
-        if (alphas[k] < 0.002f)
-            continue;
-        const float spread = spreadMin + step * k;
-        const float rr = std::max(0.0f, radius + spread);
-        g_d2dBrush->SetColor(D2D1::ColorF(0.0f, 0.0f, 0.0f, alphas[k]));
-        D2D1_ROUNDED_RECT shape = D2D1::RoundedRect(
-            D2D1::RectF(left - spread, top + offsetY - spread,
-                        right + spread, bottom + offsetY + spread), rr, rr);
-        g_d2dRenderTarget->FillRoundedRectangle(&shape, g_d2dBrush);
-    }
+    ID2D1Bitmap* bitmap = nullptr;
+    if (FAILED(g_d2dRenderTarget->CreateBitmap(
+            D2D1::SizeU(size, size), pixels.data(), size * sizeof(UINT32),
+            D2D1::BitmapProperties(D2D1::PixelFormat(
+                DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)),
+            &bitmap)))
+        return nullptr;
 
-    if (layer)
-        g_d2dRenderTarget->PopLayer();
-    if (layer) layer->Release();
-    if (maskGroup) maskGroup->Release();
-    if (cardGeometry) cardGeometry->Release();
-    if (outerGeometry) outerGeometry->Release();
+    ShadowBitmap& slot = g_shadowBitmaps[g_shadowBitmapNext];
+    g_shadowBitmapNext = (g_shadowBitmapNext + 1) % 8;
+    if (slot.bitmap) slot.bitmap->Release();
+    slot = ShadowBitmap{ pad, radius, bitmap };
+    return bitmap;
+}
+
+static void PaintCardShadowD2D(const RECT& cardRect, float radius, float strength)
+{
+    if (!g_d2dRenderTarget || strength <= 0.0f)
+        return;
+    ID2D1Bitmap* bitmap = GetShadowBitmap(radius);
+    if (!bitmap)
+        return;
+
+    const float pad = ShadowReachPx();
+    const float corner = static_cast<float>(ShadowCornerPx(radius));
+    const float size = corner * 2.0f + 2.0f;
+    const float left = cardRect.left - pad, top = cardRect.top - pad;
+    const float right = cardRect.right + pad, bottom = cardRect.bottom + pad;
+    const float cx = std::min(corner, (right - left) * 0.5f);
+    const float cy = std::min(corner, (bottom - top) * 0.5f);
+    const float dx[4] = { left, left + cx, right - cx, right };
+    const float dy[4] = { top, top + cy, bottom - cy, bottom };
+    const float sx[4] = { 0.0f, cx, size - cx, size };
+    const float sy[4] = { 0.0f, cy, size - cy, size };
+
+    // Aliased edges keep the slices from showing seams where they meet.
+    const D2D1_ANTIALIAS_MODE previous = g_d2dRenderTarget->GetAntialiasMode();
+    g_d2dRenderTarget->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+    for (int row = 0; row < 3; ++row)
+    {
+        for (int column = 0; column < 3; ++column)
+        {
+            if (row == 1 && column == 1)
+                continue;
+            const D2D1_RECT_F dest = D2D1::RectF(dx[column], dy[row],
+                                                 dx[column + 1], dy[row + 1]);
+            const D2D1_RECT_F source = D2D1::RectF(sx[column], sy[row],
+                                                   sx[column + 1], sy[row + 1]);
+            g_d2dRenderTarget->DrawBitmap(bitmap, &dest, std::min(1.0f, strength),
+                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &source);
+        }
+    }
+    g_d2dRenderTarget->SetAntialiasMode(previous);
 }
 
 static void UnregisterThumbnailSlot(int slot)
@@ -5437,7 +5581,7 @@ static void UpdateThumbnailProperties(int slot, const RECT& area, HWND source)
     RECT destination = g_selectionExpansionActive
         ? area : ContainedRect(area, sourceWidth, sourceHeight);
     RECT viewport = { 0, 0, g_runtimeSelectorWidth, g_runtimeSelectorHeight };
-    if ((g_selectionExpansionActive || IsFullscreenBackdropActive()) &&
+    if (g_selectionExpansionActive &&
         g_selector && IsWindow(g_selector))
         GetClientRect(g_selector, &viewport);
     RECT clipped = {
@@ -5501,6 +5645,72 @@ static void UpdateThumbnailProperties(int slot, const RECT& area, HWND source)
     slotState.hasProperties = true;
 }
 
+static double GetCachedRefreshPeriodMs()
+{
+    const double now = QpcNowMs();
+    if (now >= g_refreshPeriodNextCheckMs)
+    {
+        double vblank = 0.0, period = 0.0;
+        if (QueryVBlank(vblank, period))
+            g_cachedRefreshPeriodMs = period;
+        g_refreshPeriodNextCheckMs = now + 1000.0;
+    }
+    return g_cachedRefreshPeriodMs;
+}
+
+// When the Carousel moves, the same windows change slot. Move their live DWM
+// thumbnails along instead of registering them again, which left a gap with
+// only the icon showing. Returns true if any thumbnail changed slot.
+static bool ReassignThumbnails(int slotCount)
+{
+    ThumbnailSlot previous[kMaxCarouselSlots];
+    HWND wanted[kMaxCarouselSlots] = {};
+    for (int i = 0; i < kMaxCarouselSlots; ++i)
+    {
+        previous[i] = g_thumbnailSlots[i];
+        g_thumbnailSlots[i] = ThumbnailSlot{};
+    }
+
+    bool changed = false;
+    // First keep the ones already in place, then move the rest.
+    for (int slot = 0; slot < slotCount; ++slot)
+    {
+        const int index = ResolveGroupIndex(slot);
+        wanted[slot] = index >= 0 ? g_groups[index].representativeWindow : nullptr;
+        if (wanted[slot] && previous[slot].thumbnail &&
+            previous[slot].source == wanted[slot])
+        {
+            g_thumbnailSlots[slot] = previous[slot];
+            previous[slot] = ThumbnailSlot{};
+        }
+    }
+    for (int slot = 0; slot < slotCount; ++slot)
+    {
+        if (!wanted[slot] || g_thumbnailSlots[slot].thumbnail)
+            continue;
+        for (int from = 0; from < kMaxCarouselSlots; ++from)
+        {
+            if (previous[from].thumbnail && previous[from].source == wanted[slot])
+            {
+                g_thumbnailSlots[slot] = previous[from];
+                previous[from] = ThumbnailSlot{};
+                changed = true;
+                break;
+            }
+        }
+    }
+    // Windows that left the visible range.
+    for (int i = 0; i < kMaxCarouselSlots; ++i)
+    {
+        if (previous[i].thumbnail && g_dwmUnregisterThumbnail)
+        {
+            g_dwmUnregisterThumbnail(previous[i].thumbnail);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 static void UpdateThumbnailSlots()
 {
     if (!g_selector || !LoadDwmFunctions())
@@ -5510,22 +5720,48 @@ static void UpdateThumbnailSlots()
     if (count <= 0)
     {
         UnregisterAllThumbnails();
+        g_thumbnailSlotCursor = 0;
         return;
     }
 
-    for (int drawIndex = 0; drawIndex < GetCarouselSlotCount(); ++drawIndex)
+    const int slotCount = GetCarouselSlotCount();
+    // Registration (DWM IPC) is budgeted per call, selected first, then
+    // round-robin from a rotating cursor. Budget is generous enough to
+    // repopulate a full carousel in ~2 frames; the important invariant is
+    // below: a slot whose source window changed is unregistered IMMEDIATELY,
+    // even if its re-registration is deferred. Leaving the old thumbnail
+    // alive made DWM keep drawing the previous window at the old slot rect
+    // (stale, overlapping previews in Carousel).
+    // Property updates for already-registered slots run every frame but
+    // no-op without IPC when destination/source/opacity are unchanged.
+    bool slotsChanged = ReassignThumbnails(slotCount);
+    int registersLeft = 4;
+    const int selectedSlot = GetSelectedSlot();
+    // Pass 0 visits only the selected slot; pass 1 sweeps round-robin from
+    // the cursor. This guarantees the selected card registers first and
+    // that deferred slots are not starved by the priority pass.
+    for (int pass = 0; pass < 2 && registersLeft > 0; ++pass)
     {
-        const int slot = drawIndex;
-        int index = ResolveGroupIndex(slot);
-        HWND source = (index >= 0) ? g_groups[index].representativeWindow : nullptr;
-        if (!source || !IsWindow(source))
+        const int passCount = (pass == 0) ? 1 : slotCount;
+        for (int drawIndex = 0; drawIndex < passCount && registersLeft > 0;
+             ++drawIndex)
         {
-            UnregisterThumbnailSlot(slot);
-            continue;
-        }
+            const int slot = (pass == 0)
+                ? selectedSlot
+                : (g_thumbnailSlotCursor + drawIndex) % slotCount;
+            if (slot < 0 || slot >= slotCount)
+                continue;
+            int index = ResolveGroupIndex(slot);
+            HWND source = (index >= 0) ? g_groups[index].representativeWindow : nullptr;
+            if (!source || !IsWindow(source))
+            {
+                UnregisterThumbnailSlot(slot);
+                continue;
+            }
+            if (g_thumbnailSlots[slot].source == source &&
+                g_thumbnailSlots[slot].thumbnail)
+                continue;
 
-        if (g_thumbnailSlots[slot].source != source)
-        {
             UnregisterThumbnailSlot(slot);
             HTHUMBNAIL thumbnail = nullptr;
             if (SUCCEEDED(g_dwmRegisterThumbnail(g_selector, source, &thumbnail)))
@@ -5543,8 +5779,53 @@ static void UpdateThumbnailSlots()
                         g_thumbnailSlots[slot].sourceHeight = thumbnailSize.cy;
                     }
                 }
+                --registersLeft;
+                slotsChanged = true;
+                if (pass == 1)
+                    g_thumbnailSlotCursor = (slot + 1) % slotCount;
             }
         }
+    }
+
+    // While the Carousel slides, every destination changes each frame.
+    // Pushing 7 DWM property updates at 120 fps onto a 60 Hz compositor
+    // wastes IPC and makes DWM drop/coalesce updates irregularly, which
+    // reads as judder. Throttle pushes to the refresh period; stale-slot
+    // cleanup above still runs every call, and the final position is
+    // pushed immediately once the slide ends (g_animActive goes false).
+    const bool carouselAnimating = g_animActive && !IsGridLayout() &&
+        !IsCompactAutomaticMode();
+    const double propsNow = QpcNowMs();
+    bool updateProperties = true;
+    // A moved or new thumbnail must be placed now, or it shows on the wrong card.
+    if (carouselAnimating && !slotsChanged && g_lastThumbnailPropsMs > 0.0)
+    {
+        const double interval = GetCachedRefreshPeriodMs() * 0.92;
+        if (propsNow - g_lastThumbnailPropsMs < interval)
+            updateProperties = false;
+    }
+    if (updateProperties)
+        g_lastThumbnailPropsMs = propsNow;
+
+    for (int slot = 0; slot < slotCount; ++slot)
+    {
+        int index = ResolveGroupIndex(slot);
+        HWND source = (index >= 0) ? g_groups[index].representativeWindow : nullptr;
+        if (!source || !IsWindow(source))
+        {
+            UnregisterThumbnailSlot(slot);
+            continue;
+        }
+        if (!g_thumbnailSlots[slot].thumbnail ||
+            g_thumbnailSlots[slot].source != source)
+        {
+            // Deferred re-registration must not leave a stale thumbnail
+            // drawing the previous window: drop it now, register next frame.
+            UnregisterThumbnailSlot(slot);
+            continue;
+        }
+        if (!updateProperties)
+            continue;
 
         RECT area = TransformSceneRect(GetSlotPreviewRect(slot));
         if (g_selectionExpansionActive)
@@ -5557,7 +5838,7 @@ static void UpdateThumbnailSlots()
         UpdateThumbnailProperties(slot, area, source);
     }
 
-    for (int slot = GetCarouselSlotCount(); slot < kMaxCarouselSlots; ++slot)
+    for (int slot = slotCount; slot < kMaxCarouselSlots; ++slot)
         UnregisterThumbnailSlot(slot);
 }
 
@@ -5587,6 +5868,10 @@ static void StopCarouselAnimation()
     g_cardExitTarget = nullptr;
     g_cardExitIdentity = {};
     g_cardExitShouldCloseTarget = false;
+    g_cardExitGridFade = false;
+    g_panelTransitionActive = false;
+    g_panelTransitionFromW = 0;
+    g_panelTransitionFromH = 0;
     g_layoutTransitions.clear();
     g_layoutTransitionActive = false;
 }
@@ -5603,6 +5888,10 @@ static void StartSelectorClose(HWND target)
     g_cardExitTarget = nullptr;
     g_cardExitIdentity = {};
     g_cardExitShouldCloseTarget = false;
+    g_cardExitGridFade = false;
+    g_panelTransitionActive = false;
+    g_panelTransitionFromW = 0;
+    g_panelTransitionFromH = 0;
     g_pendingActivationTarget = target;
     g_closeStartPresence = g_scenePresence;
     g_selectorAnimation = SelectorAnimationState::Closing;
@@ -5616,7 +5905,6 @@ static void ApplyScenePresence(float presence)
     {
         presence = Clamp01(presence);
         g_scenePresence = presence;
-        UpdateFullscreenBackdrop();
         const float c = 1.0f - presence;
         const float vertical = std::min(1.0f, c / 0.72f);
         const float horizontal = std::max(0.0f, (c - 0.72f) / 0.28f);
@@ -5632,7 +5920,6 @@ static void ApplyScenePresence(float presence)
     const bool cinematic = g_animationStyle == AnimationStyle::Cinematic;
     presence = (bouncy || cinematic) ? std::max(0.0f, presence) : Clamp01(presence);
     g_scenePresence = presence;
-    UpdateFullscreenBackdrop();
     const float startScale = bouncy ? 0.88f : (cinematic ? 0.86f : 0.92f);
     const float scale = startScale + (1.0f - startScale) * presence;
     g_sceneScaleX = scale;
@@ -5641,9 +5928,7 @@ static void ApplyScenePresence(float presence)
         ? EaseSmooth(std::min(1.0f, presence) / 0.38f)
         : EaseSmooth(std::min(1.0f, presence) / 0.45f);
     g_frostedBackdrop->SetOpacity(g_sceneOpacity);
-    g_carouselSpread = cinematic
-        ? 0.93f + 0.07f * presence
-        : 0.96f + 0.04f * presence;
+    g_carouselSpread = 1.0f;
 }
 
 static float SpringResponseRaw(float t)
@@ -5668,16 +5953,6 @@ static float SpringOvershoot(float t)
 
 static float OpenDurationMs()
 {
-    if (g_baseBackgroundMode == BaseBackgroundMode::Fullscreen)
-    {
-        switch (g_animationStyle)
-        {
-        case AnimationStyle::Bouncy: return 380.0f;
-        case AnimationStyle::Rct: return 120.0f;
-        case AnimationStyle::Cinematic: return 180.0f;
-        default: return 120.0f;
-        }
-    }
 
     switch (g_animationStyle)
     {
@@ -5690,16 +5965,6 @@ static float OpenDurationMs()
 
 static float CloseDurationMs()
 {
-    if (g_baseBackgroundMode == BaseBackgroundMode::Fullscreen)
-    {
-        switch (g_animationStyle)
-        {
-        case AnimationStyle::Bouncy: return 150.0f;
-        case AnimationStyle::Rct: return 120.0f;
-        case AnimationStyle::Cinematic: return 180.0f;
-        default: return 120.0f;
-        }
-    }
     if (g_animationStyle == AnimationStyle::Rct) return 320.0f;
     if (g_animationStyle == AnimationStyle::Cinematic) return 220.0f;
     return 150.0f;
@@ -5735,6 +6000,8 @@ static float GetCardExitProgress()
 static float GetCardExitOpacity()
 {
     float t = GetCardExitProgress();
+    if (IsGridLayout() && g_cardExitGridFade)
+        return 1.0f - EaseSmooth(t); // gradual fade in place, no flight
     float fadeT = std::min(1.0f, t / 0.72f);
     float eased = fadeT * fadeT * (3.0f - 2.0f * fadeT);
     return 1.0f - eased;
@@ -5881,7 +6148,7 @@ static void StartSelectionExpansion(HWND target)
     g_uiTabDown = false;
     g_tabRepeatStarted = false;
     KillTimer(g_selector, kTabRepeatTimerId);
-    HideFullscreenBackdrop(true);
+    ClearCompositionSurface();
     g_frostedBackdrop->Hide();
     // Keep DWM glass enabled so the selector remains transparent during expansion.
     g_backgroundSpotlightActive = false;
@@ -6019,8 +6286,19 @@ static void UpdateSelectorMotion()
             g_layoutTransitionActive = false;
         }
     }
+    if (g_panelTransitionActive &&
+        ElapsedFraction(g_panelTransitionStart,
+                        AnimationDuration(kLayoutTransitionDurationMs)) >= 1.0f)
+    {
+        g_panelTransitionActive = false;
+        g_panelTransitionFromW = 0;
+        g_panelTransitionFromH = 0;
+        UpdateSelectorLayoutForMonitor(); // settle at the exact new size
+        InvalidateRect(g_selector, nullptr, FALSE);
+        UpdateSelectorControls();
+    }
     if (g_selectorAnimation == SelectorAnimationState::Open && !g_animActive &&
-        !g_layoutTransitionActive)
+        !g_layoutTransitionActive && !g_panelTransitionActive)
         return;
     if (g_selectorAnimation == SelectorAnimationState::SelectionExpansion)
     {
@@ -6060,9 +6338,20 @@ static void UpdateSelectorMotion()
                     break;
                 }
             }
-            const std::vector<LayoutSnapshotEntry> layoutSnapshot = CaptureVisibleLayout();
+            // Grid: capture the layout (including the faded card's cell)
+            // before the list changes, so the rest can slide from there.
+            std::vector<LayoutSnapshotEntry> layoutSnapshot =
+                CaptureVisibleLayout();
+            const bool wasGridFade = IsGridLayout() && g_cardExitGridFade;
+            const int panelOldW = g_panelTransitionFromW;
+            const int panelOldH = g_panelTransitionFromH;
+            g_cardExitGridFade = false;
             RefreshWindowList();
+            if (wasGridFade)
+                BeginPanelTransition(panelOldW, panelOldH);
             UpdateSelectorLayoutForMonitor();
+            if (wasGridFade)
+                ShiftSnapshot(layoutSnapshot, panelOldW, panelOldH);
             if (g_groups.empty())
             {
                 LeaveActiveState(SelectorState::Canceling);
@@ -6153,6 +6442,11 @@ static bool g_framePumpArmed = false;
 static bool g_frameDirty = false;
 static double g_lastSampleMs = 0.0;
 static double g_lastWakeMs = 0.0;
+// Cached vblank phase: DwmGetCompositionTimingInfo is an IPC and was being
+// issued every frame just to schedule the next wake.
+static double g_vblankBaseMs = 0.0;
+static double g_vblankPeriodMs = 0.0;
+static double g_vblankNextCheckMs = 0.0;
 
 static bool InitFramePump()
 {
@@ -6178,24 +6472,120 @@ static void ShutdownFramePump()
 
 static bool QueryVBlank(double& vblankMs, double& periodMs)
 {
-    if (!g_dwmTimingResolved)
+    // Sample DWM timing at most once a second and extrapolate the vblank
+    // phase in between. Querying on every frame cost an IPC per frame and
+    // let its latency jitter the wake schedule on busy systems.
+    const double now = QpcNowMs();
+    if (now >= g_vblankNextCheckMs || g_vblankPeriodMs <= 0.0)
     {
-        g_dwmTimingResolved = true;
-        if (LoadDwmFunctions() && g_dwmApi)
-            g_dwmGetCompositionTimingInfo =
-                reinterpret_cast<DwmGetCompositionTimingInfoFn>(
-                    GetProcAddress(g_dwmApi, "DwmGetCompositionTimingInfo"));
+        g_vblankNextCheckMs = now + 1000.0;
+        if (!g_dwmTimingResolved)
+        {
+            g_dwmTimingResolved = true;
+            if (LoadDwmFunctions() && g_dwmApi)
+                g_dwmGetCompositionTimingInfo =
+                    reinterpret_cast<DwmGetCompositionTimingInfoFn>(
+                        GetProcAddress(g_dwmApi, "DwmGetCompositionTimingInfo"));
+        }
+        if (g_dwmGetCompositionTimingInfo)
+        {
+            DWM_TIMING_INFO info = {};
+            info.cbSize = sizeof(info);
+            if (SUCCEEDED(g_dwmGetCompositionTimingInfo(nullptr, &info)) &&
+                info.qpcVBlank != 0)
+            {
+                const double toMs = 1000.0 / static_cast<double>(
+                    g_qpcFrequency > 0 ? g_qpcFrequency : 1);
+                const double period =
+                    static_cast<double>(info.qpcRefreshPeriod) * toMs;
+                if (period > 3.0 && period < 40.0)
+                {
+                    g_vblankPeriodMs = period;
+                    g_vblankBaseMs = static_cast<double>(info.qpcVBlank) * toMs;
+                }
+            }
+        }
     }
-    if (!g_dwmGetCompositionTimingInfo)
+    if (g_vblankPeriodMs <= 0.0)
         return false;
-    DWM_TIMING_INFO info = {};
-    info.cbSize = sizeof(info);
-    if (FAILED(g_dwmGetCompositionTimingInfo(nullptr, &info)))
-        return false;
-    const double toMs = 1000.0 / static_cast<double>(g_qpcFrequency > 0 ? g_qpcFrequency : 1);
-    periodMs = static_cast<double>(info.qpcRefreshPeriod) * toMs;
-    vblankMs = static_cast<double>(info.qpcVBlank) * toMs;
-    return info.qpcVBlank != 0 && periodMs > 3.0 && periodMs < 40.0;
+    periodMs = g_vblankPeriodMs;
+    const double periods = floor((now - g_vblankBaseMs) / periodMs);
+    vblankMs = g_vblankBaseMs + periods * periodMs;
+    return true;
+}
+
+static int EffectiveFps()
+{
+    return std::max(1, g_effectiveFps);
+}
+
+static bool SceneIsAnimating();
+
+static bool PerfDegraded()
+{
+    // Only while something moves, so a resting frame is always full quality.
+    return g_perfDegraded && QpcNowMs() < g_perfDegradedUntilMs &&
+           SceneIsAnimating();
+}
+
+// Feed one measured paint duration into the load estimate. Three consecutive
+// over-budget paints step the served rate down (never below 40, never above
+// the configured target); forty consecutive comfortable paints step it back
+// up. The paint-cost EMA also drives how early the pump wakes before vblank.
+static void NotePaintDuration(double paintMs)
+{
+    if (!(paintMs >= 0.0) || paintMs > 1000.0)
+        return;
+    // Learn typical cost quickly at first, then smooth out spikes.
+    const double alpha = g_frameStats.frames < 8 ? 0.35 : 0.12;
+    g_paintCostEmaMs = g_paintCostEmaMs * (1.0 - alpha) + paintMs * alpha;
+
+    // Even a 60 fps budget is being overrun: shed optional paint work
+    // for a short window instead of dropping the frame rate further.
+    if (paintMs > 1000.0 / 60.0)
+    {
+        g_perfDegraded = true;
+        g_perfDegradedUntilMs = QpcNowMs() + 1500.0;
+    }
+
+    const double budgetMs = 1000.0 / static_cast<double>(EffectiveFps());
+    if (paintMs > budgetMs)
+    {
+        ++g_overBudgetStreak;
+        g_underBudgetStreak = 0;
+    }
+    else
+    {
+        ++g_underBudgetStreak;
+        g_overBudgetStreak = 0;
+    }
+
+    const int floorFps = std::min(g_animationFps, kMinEffectiveFps);
+    if (g_overBudgetStreak >= 3 && g_effectiveFps > floorFps)
+    {
+        g_effectiveFps = std::max(floorFps, g_effectiveFps / 2);
+        g_overBudgetStreak = 0;
+        g_underBudgetStreak = 0;
+    }
+    else if (g_underBudgetStreak >= 24 && g_effectiveFps < g_animationFps)
+    {
+        // Step back up one rung at a time toward the configured target.
+        const int doubled = g_effectiveFps * 2;
+        g_effectiveFps = std::min(g_animationFps, std::max(g_effectiveFps + 1, doubled));
+        g_underBudgetStreak = 0;
+    }
+}
+
+// Learn the total cost of a RunFrame (motion, thumbnails, controls, paint).
+// The wake lead in NextSampleTimeMs uses this, not paint alone: waking only
+// one paint-duration early still delivered frames after the vblank whenever
+// thumbnail IPC or motion pushed the total past the lead.
+static void NoteFrameWorkDuration(double workMs)
+{
+    if (!(workMs >= 0.0) || workMs > 1000.0)
+        return;
+    const double alpha = g_frameStats.frames < 8 ? 0.35 : 0.12;
+    g_frameWorkEmaMs = g_frameWorkEmaMs * (1.0 - alpha) + workMs * alpha;
 }
 
 static double NextSampleTimeMs(double now, double* wakeMs)
@@ -6205,15 +6595,26 @@ static double NextSampleTimeMs(double now, double* wakeMs)
     {
         const double refreshHz = 1000.0 / period;
         const int step = std::max(1, static_cast<int>(
-            floor(refreshHz / static_cast<double>(g_animationFps) + 0.5)));
+            floor(refreshHz / static_cast<double>(EffectiveFps()) + 0.5)));
         const double minimum = std::max(now + 1.0,
             g_lastSampleMs + (static_cast<double>(step) - 0.5) * period);
         const double sample = vblank + ceil((minimum - vblank) / period) * period;
         if (wakeMs)
-            *wakeMs = std::max(now, sample - period + 1.0);
+        {
+            // Wake early enough to finish the whole frame before the target
+            // vblank. Lead time follows the learned total frame work
+            // (motion + thumbnails + paint), clamped to [1, 8] ms and never
+            // more than half the refresh period. Waking by paint cost alone
+            // delivered late whenever thumbnail IPC pushed the total past
+            // the lead, which showed as judder under video playback.
+            const double workMs = std::max(g_frameWorkEmaMs, g_paintCostEmaMs);
+            double leadMs = std::max(1.0, std::min(12.0, workMs + 1.0));
+            leadMs = std::min(leadMs, period * 0.75);
+            *wakeMs = std::max(now, sample - leadMs);
+        }
         return sample;
     }
-    const double interval = 1000.0 / static_cast<double>(g_animationFps);
+    const double interval = 1000.0 / static_cast<double>(EffectiveFps());
     if (wakeMs)
         *wakeMs = std::max(now, g_lastWakeMs + interval);
     return now;
@@ -6221,25 +6622,6 @@ static double NextSampleTimeMs(double now, double* wakeMs)
 
 static void InvalidateSelectorForFrame()
 {
-    if (IsFullscreenBackdropActive() && g_fsSharpD2D && g_fsBlurD2D &&
-        !g_selectionExpansionActive &&
-        g_scenePresence >= 1.0f && g_scenePresence <= 1.0001f)
-    {
-        RECT client = {};
-        GetClientRect(g_selector, &client);
-        const int m = ScaleLayoutPx(64.0f);
-        RECT dirty = {
-            g_selectorSceneOffset.x - m,
-            g_selectorSceneOffset.y - m,
-            g_selectorSceneOffset.x + g_runtimeSelectorWidth + m,
-            g_selectorSceneOffset.y + g_runtimeSelectorHeight + m
-        };
-        if (IntersectRect(&dirty, &dirty, &client))
-        {
-            InvalidateRect(g_selector, &dirty, FALSE);
-            return;
-        }
-    }
     InvalidateRect(g_selector, nullptr, FALSE);
 }
 
@@ -6285,12 +6667,32 @@ static void RequestFrame()
 
 static bool SceneIsAnimating()
 {
-    return g_animActive || g_staticSelectionAnimating || g_layoutTransitionActive ||
+    return g_panelTransitionActive || g_animActive || g_staticSelectionAnimating || g_layoutTransitionActive ||
+           g_frameAnimating ||
            g_selectorAnimation == SelectorAnimationState::Opening ||
            g_selectorAnimation == SelectorAnimationState::SelectionChange ||
            g_selectorAnimation == SelectorAnimationState::CardExit ||
            g_selectorAnimation == SelectorAnimationState::SelectionExpansion ||
            g_selectorAnimation == SelectorAnimationState::Closing;
+}
+
+// While opening or closing, the compositor scales and fades the drawn panel,
+// so there is nothing to draw again unless the content itself changed.
+static bool OnlyScenePresenceChanged()
+{
+    static int lastSelected = -1, lastHovered = -1, lastCount = -1;
+    static bool lastClose = false;
+    const int count = static_cast<int>(g_groups.size());
+    const bool same = lastSelected == g_selected && lastHovered == g_hoveredSlot &&
+        lastClose == g_hoveredCloseButton && lastCount == count;
+    lastSelected = g_selected;
+    lastHovered = g_hoveredSlot;
+    lastClose = g_hoveredCloseButton;
+    lastCount = count;
+    return same && !g_animActive && !g_staticSelectionAnimating &&
+        !g_layoutTransitionActive && !g_frameAnimating && !g_cardExitActive &&
+        (g_selectorAnimation == SelectorAnimationState::Opening ||
+         g_selectorAnimation == SelectorAnimationState::Closing);
 }
 
 static void RunFrame()
@@ -6304,8 +6706,12 @@ static void RunFrame()
         return;
     }
 
-    const double now = QpcNowMs();
+    const double frameStartMs = QpcNowMs();
+    const double now = frameStartMs;
     g_lastWakeMs = now;
+    // The vblank sample only schedules the *next* wake (via g_lastSampleMs
+    // inside NextSampleTimeMs). Animation progress below reads real QPC
+    // time through FrameClockNow(), never this theoretical sample.
     g_frameTimeMs = NextSampleTimeMs(now, nullptr);
     g_lastSampleMs = g_frameTimeMs;
 
@@ -6325,15 +6731,20 @@ static void RunFrame()
     {
         g_frameDirty = false;
         UpdateThumbnailSlots();
-        InvalidateSelectorForFrame();
-        UpdateWindow(g_selector);
+        if (!OnlyScenePresenceChanged())
+        {
+            InvalidateSelectorForFrame();
+            UpdateWindow(g_selector);
+        }
     }
+
+    NoteFrameWorkDuration(QpcNowMs() - frameStartMs);
 
     if (IsSelectionExpansionActive())
     {
         g_frostedBackdrop->Hide();
     }
-    else if (IsFrostedBackgroundActive() && g_frostedBackdrop->IsReady())
+    else if (g_frostedBackdrop->IsReady())
     {
         g_frostedBackdrop->SetOpacity(g_sceneOpacity);
         g_frostedBackdrop->SyncGeometry(
@@ -6495,7 +6906,7 @@ static void PaintSlotHeaderD2D(int slot, int groupIndex, bool selected, float di
             group.iconBitmap, &iconDest, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     }
 
-    IDWriteTextFormat* format = GetHeaderTextFormatD2D(selected, layout.fontPx);
+    IDWriteTextFormat* format = GetHeaderTextFormatD2D(selected && !IsGridLayout(), layout.fontPx);
     if (format)
     {
         D2D1_RECT_F textRectD2D = D2D1::RectF(
@@ -6511,6 +6922,154 @@ static void PaintSlotHeaderD2D(int slot, int groupIndex, bool selected, float di
         g_d2dBrush->SetColor(textColor);
         g_d2dRenderTarget->DrawText(text.c_str(), static_cast<UINT32>(text.length()),
                                       format, &textRectD2D, g_d2dBrush);
+    }
+}
+
+static void PaintSelectionFrameD2D()
+{
+    // While a Grid card fades out and the rest slide into place, the frame
+    // would hover over the gap; hide it until the reflow settles.
+    if (IsGridLayout() && ((g_cardExitActive && g_cardExitGridFade) ||
+        g_layoutTransitionActive || g_panelTransitionActive))
+        return;
+    const int slot = g_selected;
+    if (slot < 0 || slot >= GetCarouselSlotCount())
+        return;
+
+    const RECT card = GetSlotCardRect(slot);
+    const float margin = static_cast<float>(ScaleLayoutPx(5.0f));
+    const float radius = static_cast<float>(g_cardStyle.selectedCornerRadius) *
+                         g_uiScale.value + margin;
+    const D2D1_RECT_F target = D2D1::RectF(
+        card.left - margin, card.top - margin,
+        card.right + margin, card.bottom + margin);
+
+    if (slot != g_frameSlot)
+    {
+        if (g_frameSlot >= 0)
+        {
+            // Start from what is on screen, so quick Tab presses don't jump.
+            g_frameFrom = g_frameDrawn;
+            g_frameStartSides = g_frameSides;
+            g_frameStartMs = FrameClockNow();
+            g_frameAnimating = true;
+            const RECT previousCard = GetSlotCardRect(g_frameSlot);
+            const bool sameRow = card.top == previousCard.top;
+            const bool sameColumn = card.left == previousCard.left;
+            g_frameTravel = sameRow || sameColumn;
+            g_frameTravelVertical = !sameRow && sameColumn;
+            g_frameTravelSign = slot < g_frameSlot ? -1.0f : 1.0f;
+        }
+        g_frameSlot = slot;
+    }
+
+    D2D1_RECT_F r = target;
+    float sides = 1.0f;
+    float alpha = 1.0f;
+    if (g_frameAnimating)
+    {
+        const float p = ElapsedFraction(g_frameStartMs, AnimationDuration(280.0f));
+        if (g_frameTravel)
+        {
+            // 1) Sides retract towards the top/bottom edges.
+            // 2) Top/bottom edges stretch to the next card: the leading edge
+            //    arrives first, the trailing edge catches up after.
+            // 3) Sides grow back out of the top/bottom edges on arrival.
+            const float retract = Clamp01(p / 0.22f);
+            const float stretch = Clamp01((p - 0.14f) / 0.56f);
+            const float grow = Clamp01((p - 0.68f) / 0.32f);
+            const float lead = EaseOutCubic(stretch);
+            const float trail = EaseOutCubic(
+                Clamp01((stretch - 0.28f) / 0.72f));
+            const bool forward = g_frameTravelSign > 0.0f;
+            const float nearSide = forward ? trail : lead;
+            const float farSide = forward ? lead : trail;
+            const D2D1_RECT_F& from = g_frameFrom;
+            if (g_frameTravelVertical)
+            {
+                r.top = LerpFloat(from.top, target.top, nearSide);
+                r.bottom = LerpFloat(from.bottom, target.bottom, farSide);
+                r.left = LerpFloat(from.left, target.left, lead);
+                r.right = LerpFloat(from.right, target.right, lead);
+            }
+            else
+            {
+                r.left = LerpFloat(from.left, target.left, nearSide);
+                r.right = LerpFloat(from.right, target.right, farSide);
+                r.top = LerpFloat(from.top, target.top, lead);
+                r.bottom = LerpFloat(from.bottom, target.bottom, lead);
+            }
+            sides = p < 0.68f
+                ? g_frameStartSides * (1.0f - retract)
+                : EaseOutCubic(grow);
+        }
+        else
+        {
+            // First half closes at the old card, second half opens at the new one.
+            const bool leaving = p < 0.45f;
+            const float q = Clamp01((p - 0.45f) / 0.55f);
+            r = leaving ? g_frameFrom : target;
+            const float width = leaving
+                ? 1.0f - 0.8f * EaseInCubic(Clamp01(p / 0.45f))
+                : 0.2f + 0.8f * EaseOutCubic(Clamp01(q / 0.65f));
+            const float centerX = (r.left + r.right) * 0.5f;
+            const float half = (r.right - r.left) * 0.5f * width;
+            r.left = centerX - half;
+            r.right = centerX + half;
+            alpha = leaving ? 1.0f - Clamp01(p / 0.45f) : Clamp01(q / 0.4f);
+            // Old sides retract, then new ones grow out of the top and bottom edges.
+            sides = p < 0.65f
+                ? g_frameStartSides * (1.0f - Clamp01(p / 0.20f))
+                : EaseOutCubic(Clamp01((p - 0.65f) / 0.35f));
+        }
+        if (p >= 1.0f)
+        {
+            g_frameAnimating = false;
+            g_frameTravel = false;
+            sides = 1.0f;
+            r = target;
+            alpha = 1.0f;
+        }
+        else
+        {
+            RequestFrame();
+        }
+    }
+    g_frameDrawn = r;
+    g_frameSides = sides;
+
+    g_d2dBrush->SetColor(D2D1::ColorF(0.38f, 0.66f, 0.90f, 0.95f * alpha));
+    const float stroke = DpiPx(2.0f);
+    const D2D1_ROUNDED_RECT shape = D2D1::RoundedRect(r, radius, radius);
+    if (sides >= 1.0f)
+    {
+        g_d2dRenderTarget->DrawRoundedRectangle(&shape, g_d2dBrush, stroke);
+        return;
+    }
+
+    // Open frame: clip the outline to two bands, one per travelling edge
+    // (top/bottom, or left/right when moving vertically).
+    const bool vertical = g_frameAnimating && g_frameTravel && g_frameTravelVertical;
+    const float length = vertical ? r.right - r.left : r.bottom - r.top;
+    const float corner = std::min(radius, length * 0.5f);
+    const float depth = corner + (length * 0.5f - corner) * sides;
+    for (int edge = 0; edge < 2; ++edge)
+    {
+        D2D1_RECT_F clip = D2D1::RectF(r.left - stroke, r.top - stroke,
+                                       r.right + stroke, r.bottom + stroke);
+        if (vertical)
+        {
+            if (edge == 0) clip.right = r.left + depth;
+            else clip.left = r.right - depth;
+        }
+        else
+        {
+            if (edge == 0) clip.bottom = r.top + depth;
+            else clip.top = r.bottom - depth;
+        }
+        g_d2dRenderTarget->PushAxisAlignedClip(clip, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        g_d2dRenderTarget->DrawRoundedRectangle(&shape, g_d2dBrush, stroke);
+        g_d2dRenderTarget->PopAxisAlignedClip();
     }
 }
 
@@ -6661,109 +7220,23 @@ static ID2D1RoundedRectangleGeometry* GetCachedCardMask(const D2D1_ROUNDED_RECT&
 
 static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc);
 
-static void ReleaseD2DResourcesForTargetSwitch()
-{
-    for (auto& group : g_groups)
-    {
-        if (group.iconBitmap) { group.iconBitmap->Release(); group.iconBitmap = nullptr; }
-        if (group.surfaceBrushNormal) { group.surfaceBrushNormal->Release(); group.surfaceBrushNormal = nullptr; }
-        if (group.surfaceBrushSelected) { group.surfaceBrushSelected->Release(); group.surfaceBrushSelected = nullptr; }
-    }
-    ReleaseCachedD2DObjects();
-    ReleaseFullscreenD2DBitmaps();
-    if (g_closeAccentBrush) { g_closeAccentBrush->Release(); g_closeAccentBrush = nullptr; }
-    if (g_backgroundSpotlightBrush) { g_backgroundSpotlightBrush->Release(); g_backgroundSpotlightBrush = nullptr; }
-    if (g_ambientShadowBrush) { g_ambientShadowBrush->Release(); g_ambientShadowBrush = nullptr; }
-    g_backgroundSpotlightBrushColor = CLR_INVALID;
-    if (g_d2dBrush) { g_d2dBrush->Release(); g_d2dBrush = nullptr; }
-}
-
-static bool SetActiveD2DTarget(ID2D1RenderTarget* target)
-{
-    if (!target)
-        return false;
-    if (g_d2dRenderTarget != target)
-    {
-        ReleaseD2DResourcesForTargetSwitch();
-        g_d2dRenderTarget = target;
-    }
-    return true;
-}
-
-static bool EnsureFullscreenGpuTarget(HWND hwnd)
-{
-    if (!g_d2dFactory || !hwnd || !IsWindow(hwnd))
-        return false;
-    RECT rc = {};
-    if (!GetClientRect(hwnd, &rc))
-        return false;
-    const UINT width = static_cast<UINT>(std::max<LONG>(1, rc.right - rc.left));
-    const UINT height = static_cast<UINT>(std::max<LONG>(1, rc.bottom - rc.top));
-    if (!g_fsHwndRenderTarget)
-    {
-        const D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
-            D2D1_RENDER_TARGET_TYPE_HARDWARE,
-            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
-                              D2D1_ALPHA_MODE_IGNORE),
-            96.0f, 96.0f, D2D1_RENDER_TARGET_USAGE_NONE,
-            D2D1_FEATURE_LEVEL_DEFAULT);
-        const D2D1_HWND_RENDER_TARGET_PROPERTIES hwndProps =
-            D2D1::HwndRenderTargetProperties(hwnd, D2D1::SizeU(width, height));
-        const HRESULT hr = g_d2dFactory->CreateHwndRenderTarget(
-            props, hwndProps, &g_fsHwndRenderTarget);
-        if (FAILED(hr) || !g_fsHwndRenderTarget)
-        {
-            Wh_Log(L"EnsureFullscreenGpuTarget: CreateHwndRenderTarget failed: 0x%08X",
-                   static_cast<unsigned>(hr));
-            if (g_fsHwndRenderTarget) { g_fsHwndRenderTarget->Release(); g_fsHwndRenderTarget = nullptr; }
-            return false;
-        }
-    }
-    else
-    {
-        const D2D1_SIZE_U current = g_fsHwndRenderTarget->GetPixelSize();
-        if (current.width != width || current.height != height)
-        {
-            const HRESULT hr = g_fsHwndRenderTarget->Resize(D2D1::SizeU(width, height));
-            if (FAILED(hr))
-            {
-                Wh_Log(L"EnsureFullscreenGpuTarget: Resize failed: 0x%08X",
-                       static_cast<unsigned>(hr));
-                if (g_d2dRenderTarget == g_fsHwndRenderTarget)
-                    g_d2dRenderTarget = nullptr;
-                g_fsHwndRenderTarget->Release();
-                g_fsHwndRenderTarget = nullptr;
-                return false;
-            }
-        }
-    }
-    return SetActiveD2DTarget(g_fsHwndRenderTarget);
-}
-
 static void PaintSelectorScene(HWND hwnd, HDC hdc)
 {
-    if (IsFullscreenBackdropActive())
+    // Paints are frequent, so log a failure once until a paint succeeds.
+    static bool failureLogged = false;
+    if (!LoadD2DAndDWrite() || !g_d2dBrush || !EnsureCompositionSurface(hwnd))
     {
-        // Paints are frequent, so log the failure once until a paint succeeds.
-        static bool fullscreenPaintFailureLogged = false;
-        if (!LoadD2DAndDWrite() || !EnsureFullscreenGpuTarget(hwnd) ||
-            !LoadD2DAndDWrite() || !g_d2dRenderTarget || !g_d2dBrush ||
-            !EnsureFullscreenD2DBitmaps())
+        if (!failureLogged)
         {
-            if (!fullscreenPaintFailureLogged)
-            {
-                Wh_Log(L"PaintSelectorScene: fullscreen GPU target unavailable; skipping paint");
-                fullscreenPaintFailureLogged = true;
-            }
-            return;
+            Wh_Log(L"[DComp] surface unavailable; skipping paint");
+            failureLogged = true;
         }
-        fullscreenPaintFailureLogged = false;
-        PaintSelectorSceneImpl(hwnd, hdc);
+        // A removed GPU device (driver reset) is rebuilt on the next paint.
+        if (g_d3dDevice && FAILED(g_d3dDevice->GetDeviceRemovedReason()))
+            ReleaseD2DDeviceResources();
         return;
     }
-
-    if (g_d2dDCRenderTarget)
-        SetActiveD2DTarget(g_d2dDCRenderTarget);
+    failureLogged = false;
     PaintSelectorSceneImpl(hwnd, hdc);
 }
 
@@ -6776,77 +7249,37 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
     if (count <= 0)
         return;
 
-    const bool fullscreenBackdrop = IsFullscreenBackdropActive();
     const bool frostedMode = IsFrostedBackgroundActive();
-    const bool d2dLoaded = LoadD2DAndDWrite() && g_d2dRenderTarget && g_d2dBrush;
-
-    const bool usingFullscreenGpu = fullscreenBackdrop &&
-        g_fsHwndRenderTarget && g_d2dRenderTarget == g_fsHwndRenderTarget;
-    bool d2dActive = d2dLoaded && (usingFullscreenGpu ||
-        (!fullscreenBackdrop && g_d2dDCRenderTarget &&
-         SUCCEEDED(g_d2dDCRenderTarget->BindDC(hdc, &clientRect))));
-
-    if (fullscreenBackdrop && !usingFullscreenGpu)
-        return;
-
-    if (d2dActive)
     {
         g_d2dRenderTarget->BeginDraw();
         g_d2dRenderTarget->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         g_d2dRenderTarget->SetTransform(D2D1::Matrix3x2F::Identity());
         g_d2dRenderTarget->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
-        if (fullscreenBackdrop)
-            DrawFullscreenBackgroundD2D();
         if (g_selectionExpansionActive)
         {
             const HRESULT drawResult = g_d2dRenderTarget->EndDraw();
             if (drawResult == static_cast<HRESULT>(0x8899000C))
                 ReleaseD2DDeviceResources();
+            else
+                g_swapChain->Present(0, 0);
             return;
         }
         RECT sceneRect = { 0, 0, g_runtimeSelectorWidth, g_runtimeSelectorHeight };
-        D2D1_RECT_F sceneClip = fullscreenBackdrop
-            ? D2D1::RectF(0.0f, 0.0f,
-                          static_cast<float>(clientRect.right),
-                          static_cast<float>(clientRect.bottom))
-            : D2D1::RectF(0.0f, 0.0f,
-                          static_cast<float>(sceneRect.right),
-                          static_cast<float>(sceneRect.bottom));
+        D2D1_RECT_F sceneClip = D2D1::RectF(0.0f, 0.0f,
+            static_cast<float>(sceneRect.right),
+            static_cast<float>(sceneRect.bottom));
         g_d2dRenderTarget->PushAxisAlignedClip(
             sceneClip, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-        float sceneScaleX = 1.0f;
-        float sceneScaleY = 1.0f;
-        GetSceneScale(sceneScaleX, sceneScaleY);
-        ID2D1Layer* sceneOpacityLayer = nullptr;
-        if (g_sceneOpacity < 0.999f)
-            sceneOpacityLayer = AcquireD2DLayer(g_sceneLayer);
-        if (sceneOpacityLayer)
+        if (g_baseBackgroundMode != BaseBackgroundMode::None)
         {
-            D2D1_LAYER_PARAMETERS opacityParameters = D2D1::LayerParameters(
-                D2D1::InfiniteRect(), nullptr,
-                D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                D2D1::Matrix3x2F::Identity(), g_sceneOpacity, nullptr,
-                D2D1_LAYER_OPTIONS_NONE);
-            g_d2dRenderTarget->PushLayer(&opacityParameters, sceneOpacityLayer);
-        }
-
-        if (sceneScaleX != 1.0f || sceneScaleY != 1.0f ||
-            fullscreenBackdrop)
-        {
-            g_d2dRenderTarget->SetTransform(GetSceneTransform());
-        }
-
-        if (!fullscreenBackdrop && g_baseBackgroundMode != BaseBackgroundMode::None)
-        {
-            const float width = static_cast<float>(sceneRect.right);
-            const float height = static_cast<float>(sceneRect.bottom);
+            const D2D1_RECT_F panel = GetPanelRect();
             const float radius = static_cast<float>(
                 frostedMode ? GetSelectorCornerRadiusPx(
                     g_runtimeSelectorWidth, g_runtimeSelectorHeight)
                 : ScaleLayoutPx(27.0f));
                 D2D1_ROUNDED_RECT backgroundSurface = D2D1::RoundedRect(
-                D2D1::RectF(DpiPx(0.75f), 0.0f,
-                            width - DpiPx(0.75f), height),
+                D2D1::RectF(panel.left + DpiPx(0.75f), panel.top,
+                            panel.right - DpiPx(0.75f), panel.bottom),
                 radius, radius);
 
             const COLORREF surfaceColor = frostedMode
@@ -6860,6 +7293,12 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
                 r, g, b, surfaceOpacity));
             g_d2dRenderTarget->FillRoundedRectangle(
                 &backgroundSurface, g_d2dBrush);
+            if (IsGridLayout())
+            {
+                g_d2dBrush->SetColor(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.10f));
+                g_d2dRenderTarget->DrawRoundedRectangle(
+                    &backgroundSurface, g_d2dBrush, DpiPx(1.5f));
+            }
         }
 
     for (int slot = 0; slot < GetCarouselSlotCount(); ++slot)
@@ -6871,7 +7310,7 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
             const float shadowRadius = shadowSelected
                 ? static_cast<float>(g_cardStyle.selectedCornerRadius) * g_uiScale.value
                 : static_cast<float>(g_cardStyle.cornerRadius) * g_uiScale.value;
-            float shadowStrength = shadowSelected ? 0.55f : 0.42f;
+            float shadowStrength = shadowSelected ? 0.68f : 0.52f;
             if (g_cardExitActive && slot == g_cardExitSlot)
                 shadowStrength *= GetCardExitOpacity();
             PaintCardShadowD2D(shadowCard, shadowRadius, shadowStrength);
@@ -6915,7 +7354,10 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
                 D2D1::RectF(static_cast<float>(cardRect.left) + 0.5f, static_cast<float>(cardRect.top) + 0.5f,
                             static_cast<float>(cardRect.right) - 0.5f, static_cast<float>(cardRect.bottom) - 0.5f),
                 radius, radius);
-            ID2D1LinearGradientBrush* surfaceBrush = EnsureSurfaceGradientBrush(index, selected);
+            // The app colour is never shed: the brush is cached and cheap, and
+            // a plain fill would stay on screen until the next repaint.
+            ID2D1LinearGradientBrush* surfaceBrush =
+                EnsureSurfaceGradientBrush(index, selected);
             if (surfaceBrush)
             {
                 float cardHeight = static_cast<float>(cardRect.bottom - cardRect.top);
@@ -6997,7 +7439,8 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
                 g_d2dBrush->SetColor(D2D1::ColorF(
                     GetRValue(hoverColor) / 255.0f, GetGValue(hoverColor) / 255.0f,
                     GetBValue(hoverColor) / 255.0f, 0.42f));
-                g_d2dRenderTarget->DrawRoundedRectangle(&hoverRect, g_d2dBrush, DpiPx(1.25f));
+                if (!(IsGridLayout() && selected))
+                    g_d2dRenderTarget->DrawRoundedRectangle(&hoverRect, g_d2dBrush, DpiPx(1.25f));
 
                 if (g_hoveredCloseButton)
                 {
@@ -7068,131 +7511,26 @@ static void PaintSelectorSceneImpl(HWND hwnd, HDC hdc)
             }
         }
 
+        if (IsGridLayout())
+            PaintSelectionFrameD2D();
         PaintCounterD2D();
-        if (sceneOpacityLayer)
-        {
-            g_d2dRenderTarget->PopLayer();
-        }
         g_d2dRenderTarget->SetTransform(D2D1::Matrix3x2F::Identity());
         g_d2dRenderTarget->PopAxisAlignedClip();
+        const double endDrawStart = QpcNowMs();
         const HRESULT drawResult = g_d2dRenderTarget->EndDraw();
+        g_frameStats.endDrawMs += QpcNowMs() - endDrawStart;
         if (drawResult == static_cast<HRESULT>(0x8899000C))
+        {
             ReleaseD2DDeviceResources();
-        return;
-    }
-
-    if (fullscreenBackdrop)
-    {
-        return;
-    }
-
-    static bool frostedGpuUnavailableLogged = false;
-    if (frostedMode && !d2dActive)
-    {
-        if (!frostedGpuUnavailableLogged)
-        {
-            Wh_Log(L"Frosted background: GPU render target unavailable; skipping paint");
-            frostedGpuUnavailableLogged = true;
+            return;
         }
-        return;
+        const double presentStart = QpcNowMs();
+        const HRESULT presented = g_swapChain->Present(0, 0);
+        g_frameStats.presentMs += QpcNowMs() - presentStart;
+        if (presented == DXGI_ERROR_DEVICE_REMOVED ||
+            presented == DXGI_ERROR_DEVICE_RESET)
+            ReleaseD2DDeviceResources();
     }
-    frostedGpuUnavailableLogged = false;
-
-    if (g_selectionExpansionActive)
-    {
-        HBRUSH glassClearBrush = reinterpret_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
-        if (glassClearBrush)
-            FillRect(hdc, &clientRect, glassClearBrush);
-        return;
-    }
-
-    for (int slot = 0; slot < GetCarouselSlotCount(); ++slot)
-    {
-        if (ResolveGroupIndex(slot) < 0)
-            continue;
-        bool shadowSelected = IsSlotSelected(slot);
-        int shadowRadius = shadowSelected
-            ? ScaleLayoutPx(static_cast<float>(g_cardStyle.selectedCornerRadius))
-            : ScaleLayoutPx(static_cast<float>(g_cardStyle.cornerRadius));
-        PaintCardShadowGDI(hdc, GetSlotCardRect(slot), shadowRadius,
-                           shadowSelected ? 0.65f : 0.50f);
-    }
-
-    for (int drawIndex = 0; drawIndex < GetCarouselSlotCount(); ++drawIndex)
-    {
-        const int slot = drawIndex;
-        int index = ResolveGroupIndex(slot);
-        if (index < 0)
-            continue;
-        float dist = GetSlotSelectionDistance(slot);
-        bool selected = IsSlotSelected(slot);
-        RECT cardRect = GetSlotCardRect(slot);
-        int radius = selected ? ScaleLayoutPx(static_cast<float>(g_cardStyle.selectedCornerRadius))
-                              : ScaleLayoutPx(static_cast<float>(g_cardStyle.cornerRadius));
-        DrawCardGlowAndBorderGDI(hdc, cardRect, radius, selected);
-        PaintSlotHeaderGDI(hdc, slot, index, selected, dist);
-        if (g_hoveredSlot == slot)
-        {
-            HPEN hoverPen = CreatePen(PS_SOLID, 1, RGB(110, 116, 130));
-            if (hoverPen)
-            {
-                RECT hoverRect = cardRect;
-                hoverRect.left -= 3; hoverRect.top -= 3;
-                hoverRect.right += 3; hoverRect.bottom += 3;
-                HGDIOBJ oldPen = SelectObject(hdc, hoverPen);
-                if (oldPen && oldPen != HGDI_ERROR)
-                {
-                    HGDIOBJ nullBrush = GetStockObject(NULL_BRUSH);
-                    HGDIOBJ oldBrush = nullBrush ? SelectObject(hdc, nullBrush) : nullptr;
-                    if (oldBrush && oldBrush != HGDI_ERROR)
-                    {
-                        RoundRect(hdc, hoverRect.left, hoverRect.top,
-                                  hoverRect.right, hoverRect.bottom,
-                                  radius + 2, radius + 2);
-                        SelectObject(hdc, oldBrush);
-                    }
-                    SelectObject(hdc, oldPen);
-                }
-                DeleteObject(hoverPen);
-            }
-            RECT closeRect = GetCloseHoverButtonRect(slot);
-            if (g_hoveredCloseButton)
-            {
-                RECT buttonRect = closeRect;
-                int buttonPad = ScaleLayoutPx(2.0f);
-                buttonRect.left -= buttonPad; buttonRect.top -= buttonPad;
-                buttonRect.right += buttonPad; buttonRect.bottom += buttonPad;
-                HBRUSH buttonBrush = CreateSolidBrush(RGB(24, 8, 10));
-                HPEN buttonPen = CreatePen(PS_SOLID, 1, RGB(122, 36, 42));
-                if (buttonBrush && buttonPen)
-                {
-                    HGDIOBJ oldBrush = SelectObject(hdc, buttonBrush);
-                    if (oldBrush && oldBrush != HGDI_ERROR)
-                    {
-                        HGDIOBJ oldPen = SelectObject(hdc, buttonPen);
-                        if (oldPen && oldPen != HGDI_ERROR)
-                        {
-                            RoundRect(hdc, buttonRect.left, buttonRect.top,
-                                        buttonRect.right, buttonRect.bottom,
-                                        ScaleLayoutPx(12.0f), ScaleLayoutPx(6.0f));
-                            SelectObject(hdc, oldPen);
-                        }
-                        SelectObject(hdc, oldBrush);
-                    }
-                }
-                if (buttonBrush)
-                    DeleteObject(buttonBrush);
-                if (buttonPen)
-                    DeleteObject(buttonPen);
-            }
-            SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, g_hoveredCloseButton ? RGB(220, 100, 104) : RGB(158, 61, 64));
-            HGDIOBJ oldFont = g_selectedNameFont ? SelectObject(hdc, g_selectedNameFont) : nullptr;
-            DrawTextW(hdc, L"\x00D7", -1, &closeRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-            if (oldFont && oldFont != HGDI_ERROR) SelectObject(hdc, oldFont);
-        }
-    }
-    PaintCounterGDI(hdc);
 }
 
 static void UiHandleSettingsChanged();
@@ -7256,10 +7594,28 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
             }
             return 0;
         case VK_LEFT:
-            SelectPrevious();
+            if (IsGridLayout()) StartSlide(-1);
+            else SelectPrevious();
             return 0;
         case VK_RIGHT:
-            SelectNext();
+            if (IsGridLayout()) StartSlide(1);
+            else SelectNext();
+            return 0;
+        case VK_UP:
+            if (IsGridLayout())
+            {
+                const int count = GetCarouselSlotCount();
+                const int columns = ComputeGridMetrics().columns;
+                StartSlide(-std::max(1, columns));
+            }
+            return 0;
+        case VK_DOWN:
+            if (IsGridLayout())
+            {
+                const int count = GetCarouselSlotCount();
+                const int columns = ComputeGridMetrics().columns;
+                StartSlide(std::max(1, columns));
+            }
             return 0;
         case VK_RETURN:
             ConfirmSelection();
@@ -7310,7 +7666,7 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
                 g_tabRepeatStarted = true;
             if (shiftDown) SelectPrevious();
             else SelectNext();
-            SetTimer(hwnd, kTabRepeatTimerId, kTabRepeatIntervalMs, nullptr);
+            SetTimer(hwnd, kTabRepeatTimerId, TabRepeatIntervalMs(), nullptr);
             return 0;
         }
 
@@ -7355,8 +7711,16 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
     {
         PAINTSTRUCT ps;
         HDC hdc = BeginPaint(hwnd, &ps);
+        const double paintStart = QpcNowMs();
         PaintSelectorScene(hwnd, hdc);
         EndPaint(hwnd, &ps);
+        const double paintMs = QpcNowMs() - paintStart;
+        ++g_frameStats.frames;
+        g_frameStats.totalMs += paintMs;
+        g_frameStats.maxMs = std::max(g_frameStats.maxMs, paintMs);
+        if (paintMs > 1000.0 / static_cast<double>(EffectiveFps()))
+            ++g_frameStats.slow;
+        NotePaintDuration(paintMs);
         return 0;
     }
 
@@ -7386,11 +7750,6 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
             UpdateUIScaleForWorkArea(monitorInfo.rcWork, dpiScale);
 
             RECT targetRect = suggestedRect;
-            if (IsFullscreenBackdropActive())
-            {
-                targetRect = monitorInfo.rcMonitor;
-            }
-            else
             {
                 const LONG width = static_cast<LONG>(g_runtimeSelectorWidth);
                 const LONG height = static_cast<LONG>(g_runtimeSelectorHeight);
@@ -7440,6 +7799,7 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
         UnregisterAllThumbnails();
         if (g_selector == hwnd)
             g_selector = nullptr;
+        ReleaseCompositionSurface();
         return 0;
     }
 
@@ -7485,7 +7845,7 @@ static void UpdateSelectorSurfaceTransform()
 {
     if (!g_selector || !IsWindow(g_selector))
         return;
-    if (g_selectionExpansionActive || IsFullscreenBackdropActive())
+    if (g_selectionExpansionActive)
     {
         if (g_selectorRegionClearedWindow != g_selector &&
             SetWindowRgn(g_selector, nullptr, TRUE))
@@ -7549,7 +7909,8 @@ static bool InitializePersistentSelector()
         return false;
 
     HWND selector = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+            WS_EX_NOREDIRECTIONBITMAP,
         kWindowClassName, L"",
         WS_POPUP,
         0, 0, 1, 1,
@@ -7582,6 +7943,7 @@ static bool CreateSelector(bool shiftHeld)
         return false;
 
     g_selectorOpening = true;
+    GetCursorPos(&g_hoverMousePt);
     g_selectorOriginWindow = GetForegroundWindow();
     MarkSelectorActivity();
 
@@ -7620,30 +7982,11 @@ static bool CreateSelector(bool shiftHeld)
     SetWindowPos(g_selector, HWND_TOPMOST, x, y,
                  g_runtimeSelectorWidth, g_runtimeSelectorHeight,
                  SWP_NOACTIVATE | SWP_HIDEWINDOW);
-    const RECT selectorScreenRect = { x, y, x + g_runtimeSelectorWidth,
-                                      y + g_runtimeSelectorHeight };
-    const bool fullscreenBackdropReady = PrepareFullscreenBackdrop(
-        monitorInfo.rcMonitor, selectorScreenRect);
-    const bool frostedBackdropReady = IsFrostedBackgroundActive() &&
-        g_frostedBackdrop->Prepare(g_selector, g_frostedBlurAmount);
-    if (IsFrostedBackgroundActive() && !frostedBackdropReady)
-        Wh_Log(L"Frosted backdrop preparation failed; selector will continue without it");
-    if (fullscreenBackdropReady)
-    {
-        g_selectorSceneOffset = POINT{ g_blurredInitialRect.left,
-                                       g_blurredInitialRect.top };
-        SetWindowPos(g_selector, HWND_TOPMOST, monitorInfo.rcMonitor.left,
-                     monitorInfo.rcMonitor.top,
-                     monitorInfo.rcMonitor.right - monitorInfo.rcMonitor.left,
-                     monitorInfo.rcMonitor.bottom - monitorInfo.rcMonitor.top,
-                     SWP_NOACTIVATE | SWP_HIDEWINDOW);
-    }
-    else
-    {
-        HideFullscreenBackdrop(true);
-        g_selectorSceneOffset = POINT{};
-        ApplySelectorRoundedRegion(g_selector);
-    }
+    const bool frostedBackdropReady = g_frostedBackdrop->Prepare(
+        g_selector, g_frostedBlurAmount, IsFrostedBackgroundActive());
+    if (!frostedBackdropReady)
+        Wh_Log(L"Composition host preparation failed; the cards cannot be shown");
+    ApplySelectorRoundedRegion(g_selector);
     ApplySelectorVisuals(g_selector);
     if (g_groups.size() > 1)
     {
@@ -7672,9 +8015,6 @@ static bool CreateSelector(bool shiftHeld)
     ZeroMemory(&input, sizeof(INPUT));
     SendInput(1, &input, sizeof(INPUT));
 
-    ShowWindow(g_selector, SW_SHOWNOACTIVATE);
-    UpdateWindow(g_selector);
-    UpdateSelectorSurfaceTransform();
     if (frostedBackdropReady)
     {
         g_frostedBackdrop->SetOpacity(g_sceneOpacity);
@@ -7683,8 +8023,13 @@ static bool CreateSelector(bool shiftHeld)
             GetSelectorCornerRadiusPx(g_runtimeSelectorWidth,
                                       g_runtimeSelectorHeight));
     }
+    ShowWindow(g_selector, SW_SHOWNOACTIVATE);
+    InvalidateRect(g_selector, nullptr, FALSE);
+    UpdateWindow(g_selector);
+    UpdateSelectorSurfaceTransform();
 
     g_selectorOpening = false;
+    BeginUiThreadBoost();
     ArmFramePump();
     if (!SetTimer(g_selector, kActivityTimerId, 250, nullptr))
         Wh_Log(L"SetTimer activity failed: %lu", GetLastError());
@@ -7697,6 +8042,7 @@ static void HideSelectorForSession()
 {
     if (!g_selector || !IsWindow(g_selector))
         return;
+    EndUiThreadBoost();
     InterlockedExchange(&g_selectionTransitionActive, 0);
     KillTimer(g_selector, kTabRepeatTimerId);
     DisarmFramePump();
@@ -7708,29 +8054,28 @@ static void HideSelectorForSession()
     g_tabRepeatStarted = false;
     g_uiTabDown = false;
     g_backgroundSpotlightActive = false;
-    const bool wasFullscreen = IsFullscreenBackdropActive();
-    RECT restoreRect = {};
-    if (wasFullscreen)
+    if (g_frameStats.frames > 0)
     {
-        restoreRect = RECT{
-            g_blurredMonitorRect.left + g_blurredInitialRect.left,
-            g_blurredMonitorRect.top + g_blurredInitialRect.top,
-            g_blurredMonitorRect.left + g_blurredInitialRect.right,
-            g_blurredMonitorRect.top + g_blurredInitialRect.bottom
-        };
+        Wh_Log(L"[PERF] windows=%d layout=%s frames=%d avg=%.2fms enddraw=%.2fms present=%.2fms max=%.2fms slow=%d (budget %.2fms)",
+               static_cast<int>(g_groups.size()),
+               IsGridLayout() ? L"Grid" : L"Carousel",
+               g_frameStats.frames,
+               g_frameStats.totalMs / g_frameStats.frames,
+               g_frameStats.endDrawMs / g_frameStats.frames,
+               g_frameStats.presentMs / g_frameStats.frames, g_frameStats.maxMs,
+               g_frameStats.slow, 1000.0 / static_cast<double>(EffectiveFps()));
+        g_frameStats = FrameStats{};
+        g_effectiveFps = g_animationFps;
+        g_overBudgetStreak = 0;
+        g_underBudgetStreak = 0;
     }
-    HideFullscreenBackdrop(true);
-    g_frostedBackdrop->Hide();
+    g_frameSlot = -1;
+    g_frameAnimating = false;
+    g_frameTravel = false;
+    g_frostedBackdrop->HideWith(g_selector);
 
     UnregisterAllThumbnails();
-    ShowWindow(g_selector, SW_HIDE);
-    if (wasFullscreen)
-    {
-        SetWindowPos(g_selector, HWND_TOPMOST, restoreRect.left, restoreRect.top,
-                     g_runtimeSelectorWidth, g_runtimeSelectorHeight,
-                     SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOREDRAW);
-        UnregisterAllThumbnails();
-    }
+    ClearCompositionSurface();
     if (g_selectorFocusTaken)
     {
         SetWindowLongPtrW(g_selector, GWL_EXSTYLE,
@@ -7755,6 +8100,10 @@ static void HideSelectorForSession()
     g_cardExitTarget = nullptr;
     g_cardExitIdentity = {};
     g_cardExitShouldCloseTarget = false;
+    g_cardExitGridFade = false;
+    g_panelTransitionActive = false;
+    g_panelTransitionFromW = 0;
+    g_panelTransitionFromH = 0;
     g_selectionExpansionActive = false;
     g_selectionExpansionFinishPending = false;
     g_selectionActivationRequested = false;
@@ -7794,7 +8143,6 @@ static void ShutdownPersistentSelector()
         DestroyWindow(selector);
     }
 
-    HideFullscreenBackdrop(true);
     if (g_frostedBackdrop)
     {
         g_frostedBackdrop->Shutdown();
@@ -8467,8 +8815,6 @@ static void UiHandleMouseMove()
     const bool pointerInsideSelector =
         GetClientRect(g_selector, &selectorClientRect) &&
         PtInRect(&selectorClientRect, pt) != FALSE;
-    pt.x -= g_selectorSceneOffset.x;
-    pt.y -= g_selectorSceneOffset.y;
     g_backgroundSpotlightPoint = pt;
     if (g_mousePressActive && (GetAsyncKeyState(VK_LBUTTON) & 0x8000))
     {
@@ -8495,6 +8841,21 @@ static void UiHandleMouseMove()
     g_backgroundSpotlightActive = PtInRect(&clientRect, pt) &&
                                    IsBackgroundSpotlightAllowed();
     UpdateHoveredSlot(pt);
+    const POINT mouseScreen = {
+        static_cast<LONG>(static_cast<ULONG>(static_cast<ULONG64>(packed) & 0xFFFFFFFFULL)),
+        static_cast<LONG>(static_cast<ULONG>((static_cast<ULONG64>(packed) >> 32) & 0xFFFFFFFFULL))
+    };
+    if (mouseScreen.x != g_hoverMousePt.x || mouseScreen.y != g_hoverMousePt.y)
+    {
+        g_hoverMousePt = mouseScreen;
+        if (IsGridLayout() && g_hoveredSlot >= 0 && g_hoveredSlot != g_selected &&
+            !g_mousePressActive && !g_cardExitActive &&
+            g_selectorAnimation != SelectorAnimationState::Closing &&
+            g_selectorAnimation != SelectorAnimationState::SelectionExpansion)
+        {
+            StartSlide(g_hoveredSlot - g_selected);
+        }
+    }
     if (g_backgroundSpotlightActive)
         RequestFrame();
     if (pointerInsideSelector)
@@ -8585,8 +8946,6 @@ static void UiHandleMouseButton(UINT message, POINT screenPt)
 
     POINT scenePt = screenPt;
     ScreenToClient(g_selector, &scenePt);
-    scenePt.x -= g_selectorSceneOffset.x;
-    scenePt.y -= g_selectorSceneOffset.y;
 
     if (message == WM_LBUTTONUP)
     {
@@ -8644,6 +9003,8 @@ static void UiHandleMouseButton(UINT message, POINT screenPt)
 static void UiHandleSettingsChanged()
 {
     LoadTaskSwitcherSettings();
+    g_selected = g_groups.empty() ? 0 : std::max(0, std::min(
+        static_cast<int>(g_groups.size()) - 1, g_selected));
     UpdateSelectorLayoutForMonitor();
 
     for (auto& group : g_groups)
@@ -8661,10 +9022,10 @@ static void UiHandleSettingsChanged()
     }
     if (g_selector && IsWindow(g_selector))
     {
-        if (IsSelectorActive() && IsFrostedBackgroundActive() &&
-            !IsSelectionExpansionActive())
+        if (IsSelectorActive() && !IsSelectionExpansionActive())
         {
-            if (g_frostedBackdrop->Prepare(g_selector, g_frostedBlurAmount))
+            if (g_frostedBackdrop->Prepare(g_selector, g_frostedBlurAmount,
+                                           IsFrostedBackgroundActive()))
             {
                 g_frostedBackdrop->SetOpacity(g_sceneOpacity);
                 g_frostedBackdrop->SyncGeometry(
@@ -9129,6 +9490,53 @@ static DWORD WINAPI InputThreadProc(LPVOID)
     return 0;
 }
 
+static void ResolveMmcssFunctions()
+{
+    if (g_mmcssResolved)
+        return;
+    g_mmcssResolved = true;
+    HMODULE avrt = GetModuleHandleW(L"avrt.dll");
+    if (!avrt)
+        avrt = LoadLibraryW(L"avrt.dll");
+    if (!avrt)
+        return;
+    g_pAvSetMmThreadCharacteristics =
+        reinterpret_cast<AvSetMmThreadCharacteristicsFn>(
+            GetProcAddress(avrt, "AvSetMmThreadCharacteristicsW"));
+    g_pAvRevertMmThreadCharacteristics =
+        reinterpret_cast<AvRevertMmThreadCharacteristicsFn>(
+            GetProcAddress(avrt, "AvRevertMmThreadCharacteristics"));
+}
+
+static void BeginUiThreadBoost()
+{
+    if (g_mmcssActive)
+        return;
+    ResolveMmcssFunctions();
+    if (!g_pAvSetMmThreadCharacteristics ||
+        !g_pAvRevertMmThreadCharacteristics)
+        return;
+    DWORD taskIndex = 0;
+    HANDLE handle = g_pAvSetMmThreadCharacteristics(L"Pro Audio", &taskIndex);
+    if (!handle)
+        return;
+    g_mmcssHandle = handle;
+    g_mmcssPrevPriority = GetThreadPriority(GetCurrentThread());
+    g_mmcssActive = true;
+}
+
+static void EndUiThreadBoost()
+{
+    if (!g_mmcssActive)
+        return;
+    if (g_pAvRevertMmThreadCharacteristics && g_mmcssHandle)
+        g_pAvRevertMmThreadCharacteristics(g_mmcssHandle);
+    g_mmcssHandle = nullptr;
+    // Restore the priority the thread had before MMCSS raised it.
+    SetThreadPriority(GetCurrentThread(), g_mmcssPrevPriority);
+    g_mmcssActive = false;
+}
+
 static bool InitializeUiThreadState()
 {
     g_frostedBackdrop.emplace();
@@ -9172,6 +9580,7 @@ static void ShutdownUiThreadState()
     else
         CleanupKeyboardState();
 
+    EndUiThreadBoost();
     ShutdownPersistentSelector();
     ShutdownFramePump();
     UnregisterSelectorClasses();
