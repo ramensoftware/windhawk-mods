@@ -20,7 +20,7 @@
 // @description:pl  Odtwarza pasek zadań w stylu Windows 7/8/8.1 w Windows 10 i 11
 // @description:sv  Återskapar aktivitetsfält i Windows 7/8/8.1-stil på Windows 10 och 11
 // @description:ro  Recreează bare de activități în stil Windows 7/8/8.1 pe Windows 10 și 11
-// @version         1.5.0
+// @version         1.6.0
 // @license         GPL-3.0-or-later
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
@@ -71,7 +71,7 @@ the C++ source editor.
 
 - Automatic height and 100% content scale preserve the skin/row layout.
 - Work-area reservation stays enabled to reduce overlap with maximized windows.
-- Experimental SPI alignment, live blur and DWMBlurGlass compatibility are OFF.
+- Broad experimental SPI alignment, live blur and DWMBlurGlass compatibility are OFF; the exact primary 40/48-DIP mismatch is corrected automatically.
 - Standard recovery controls stay enabled. Advanced Windows-key recovery stays
   OFF because it is experimental; enable it only if needed.
 - Technical Preview spacing and Windows 10 flyout controls are enabled for the
@@ -99,6 +99,7 @@ win10SearchStyle: 22h2
 buttonWidthMode: native
 customTaskButtonWidth: 72
 secondaryVisualMirror: 1
+secondaryTasksLocalOnly: 1
 showJumpShowWindow: 1
 forceWinKeyRecovery: 0
 enablePrivateTray: 1
@@ -153,8 +154,10 @@ not forcibly steal a larger work area from another component. For a larger custo
 bar, first enlarge the native taskbar, or disable reservation accepting overlap.
 App-button/icon scale is separate (100-150%); it does not enlarge Start, tray or
 flyouts. No global DPI or system setting is changed by these sizing controls.
-Experimental same-edge work-area adjustment is now OFF by default, including for
-users with no saved value. Explicit height modes never invoke that correction.
+The broad experimental same-edge work-area adjustment remains OFF by default.
+In Auto height mode, an exact 40/48-DIP mismatch on the primary monitor is
+corrected automatically, including for users with no saved value. Explicit
+height modes do not invoke this correction.
 The input-language indicator polls the active input queue every 200ms, including
 legacy layout transitions, without installing a global keyboard hook. Windows
 Ctrl+Shift hotkey behavior still requires real Windows validation.
@@ -464,8 +467,8 @@ The Technical Preview skin shares the Windows 8.1 preview renderer and layout: f
 - taskbarWorkAreaAlignment: false
   $name: "Adjust native work area (experimental)"
   $name:it: "Correggi area di lavoro nativa (sperimentale)"
-  $description: "This setting enables the experimental same-edge SPI correction. OFF is conservative and does not apply it. Try Native height first for an 8-pixel gap. ON enables the previous geometry-based correction with its existing recovery guards; conflicts remain possible."
-  $description:it: "Questa impostazione abilita la correzione SPI sperimentale sullo stesso bordo. OFF è conservativo e non la applica. Per un gap di 8 pixel prova prima l'altezza Nativa. ON riattiva la correzione geometrica precedente con le protezioni esistenti; restano possibili conflitti."
+  $description: "This setting enables the broader experimental same-edge SPI correction. The exact primary-monitor 40/48-DIP height mismatch is corrected automatically when its geometry and recovery state match. Native height remains an alternative; other work-area conflicts are not overridden."
+  $description:it: "Questa impostazione abilita la correzione SPI sperimentale generale sullo stesso bordo. Il mismatch esatto 40/48 DIP sul monitor principale viene corretto automaticamente quando geometria e stato di ripristino corrispondono. In alternativa, l’altezza Nativa evita il mismatch; gli altri conflitti dell’area di lavoro non vengono sovrascritti."
 - experimentalLiveBlur: false
   $name: "Enable background blur (experimental)"
   $name:it: "Attiva sfocatura dello sfondo (sperimentale)"
@@ -670,6 +673,17 @@ The Technical Preview skin shares the Windows 8.1 preview renderer and layout: f
   $description:es: "Esta configuración activa barras secundarias adicionales con botones de aplicaciones y área de notificación compartida. Algunos paneles pueden abrirse en el monitor principal; se solicita reservar el área de trabajo secundaria cuando sea necesario."
   $description:fr: "Ce paramètre active des barres secondaires supplémentaires avec boutons d’applications et zone de notification partagée. Certains volets peuvent s’ouvrir sur l’écran principal ; la réservation de la zone de travail secondaire est demandée si nécessaire."
   $description:pt: "Esta configuração ativa barras secundárias adicionais com botões de aplicativos e área de notificação compartilhada. Alguns painéis podem abrir no monitor principal; a reserva da área de trabalho secundária é solicitada quando necessário."
+- secondaryTasksLocalOnly: true
+  $name: "Secondary taskbars: show running apps only on their monitor"
+  $name:it: "Barre secondarie: mostra le app aperte solo sul rispettivo monitor"
+  $name:es: "Barras secundarias: mostrar las aplicaciones abiertas solo en su monitor"
+  $name:fr: "Barres secondaires : afficher les applications ouvertes uniquement sur leur écran"
+  $name:pt: "Barras secundárias: mostrar aplicativos abertos apenas no respetivo monitor"
+  $description: "When enabled, running task buttons appear only on the monitor containing their window. Inactive pinned apps remain available on every taskbar. Turn off to mirror running groups across secondary taskbars."
+  $description:it: "Se attiva, i pulsanti delle app in esecuzione compaiono solo sul monitor che contiene la finestra. Le app fissate ma inattive restano disponibili su tutte le barre. Disattivala per duplicare i gruppi in esecuzione sulle barre secondarie."
+  $description:es: "Si está activada, los botones de aplicaciones en ejecución solo aparecen en el monitor de su ventana. Las aplicaciones ancladas inactivas siguen disponibles en todas las barras. Desactívela para duplicar los grupos en ejecución."
+  $description:fr: "Si activé, les boutons des applications en cours n’apparaissent que sur l’écran contenant leur fenêtre. Les applications épinglées inactives restent disponibles partout. Désactivez pour dupliquer les groupes en cours."
+  $description:pt: "Quando ativada, os botões de aplicativos em execução aparecem apenas no monitor da respetiva janela. Aplicativos fixados e inativos continuam disponíveis em todas as barras. Desative para espelhar grupos em execução."
 - showJumpShowWindow: true
   $name: "Show the Show window action in Jump Lists"
   $name:it: "Mostra l’azione Mostra finestra nelle Jump List"
@@ -3942,6 +3956,7 @@ std::atomic<bool> enablePrivateTray{true}, reserveWorkArea{true};
 std::atomic<bool> makeNativeTaskbarTransparent{false};
 std::atomic<bool> autoHideIntegratedBar{false};
 std::atomic<bool> secondaryVisualMirror{true};
+std::atomic<bool> secondaryTasksLocalOnly{true};
 // 0 original width, 1 custom width.
 std::atomic<int> buttonWidthMode{0}, customTaskButtonWidth{72};
 std::atomic<int> taskbarPlacementMode{3};
@@ -4049,6 +4064,8 @@ void LoadSettings() {
     t81ForceWinRecovery.store(Wh_GetIntSetting(L"forceWinKeyRecovery") != 0);
     secondaryVisualMirror.store(Wh_GetIntSetting(L"secondaryVisualMirror") !=
                                 0);
+    secondaryTasksLocalOnly.store(
+        Wh_GetIntSetting(L"secondaryTasksLocalOnly") != 0);
     {
         PCWSTR value = Wh_GetStringSetting(L"buttonWidthMode");
         int mode = value && !_wcsicmp(value, L"custom") ? 1 : 0;
@@ -10328,6 +10345,44 @@ static bool IsExplorerImplicitWindow(const Task& task) {
 static bool IsCanonicalExplorerPin(const Pin& pin) {
     return !_wcsicmp(pin.key.c_str(), L"app:microsoft.windows.explorer");
 }
+// Discord's updater launches the client from a versioned app-* directory.
+// Match that client to the stable per-install shortcut identity.
+static std::wstring T81DiscordInstallIdentity(const std::wstring& rawPath) {
+    if (rawPath.empty())
+        return {};
+    std::wstring path = rawPath;
+    std::replace(path.begin(), path.end(), L'/', L'\\');
+    std::transform(path.begin(), path.end(), path.begin(),
+                   [](wchar_t c) { return (wchar_t)towlower(c); });
+    const size_t marker = path.rfind(L"\\discord\\");
+    if (marker == std::wstring::npos)
+        return {};
+    const std::wstring tail = path.substr(marker + 9);
+    if (tail == L"update.exe" || tail == L"discord.exe")
+        return path.substr(0, marker) + L"\\discord\\discord.exe";
+    if (tail.rfind(L"app-", 0) == 0) {
+        const size_t slash = tail.find(L'\\');
+        if (slash == std::wstring::npos || tail.substr(slash + 1) != L"discord.exe")
+            return {};
+        const std::wstring version = tail.substr(4, slash - 4);
+        if (version.empty() ||
+            !std::all_of(version.begin(), version.end(), [](wchar_t c) {
+                return (c >= L'0' && c <= L'9') || c == L'.' || c == L'-';
+            }))
+            return {};
+        return path.substr(0, marker) + L"\\discord\\discord.exe";
+    }
+    return {};
+}
+static bool T81SameDiscordInstall(const std::wstring& taskPath,
+                                  const std::wstring& relaunchPath,
+                                  const std::wstring& pinTarget) {
+    const std::wstring pin = T81DiscordInstallIdentity(pinTarget);
+    if (pin.empty())
+        return false;
+    return T81DiscordInstallIdentity(taskPath) == pin ||
+           T81DiscordInstallIdentity(relaunchPath) == pin;
+}
 static int CurrentTaskAreaWidth();
 void HidePreview();
 static void CloseJumpPopup(bool animate);
@@ -10449,12 +10504,16 @@ void BuildGroups() {
                 const Pin& p = s->pins[pin];
                 if (p.target.empty())
                     continue;
-                // Distinct explicit IDs (e.g. browser profiles) must stay
-                // distinct even when they happen to share an executable.
+                const bool sameDiscord = T81SameDiscordInstall(
+                    task.processPath, task.relaunchPath, p.target);
+                // Distinct explicit IDs (e.g. browser profiles) stay distinct.
+                // Discord's versioned client path is the one known updater alias.
                 if (task.key.rfind(L"app:", 0) == 0 &&
-                    p.key.rfind(L"app:", 0) == 0 && p.key != task.key)
+                    p.key.rfind(L"app:", 0) == 0 && p.key != task.key &&
+                    !sameDiscord)
                     continue;
-                bool same = (!task.relaunchPath.empty() &&
+                bool same = sameDiscord ||
+                            (!task.relaunchPath.empty() &&
                              task.relaunchPath == p.target) ||
                             (!task.processPath.empty() &&
                              task.processPath == p.target) ||
@@ -37845,6 +37904,20 @@ static void ClipWin7RoundedCorners(BYTE* bits, int w, int h, int radius) {
 static void ClipWin7PreviewCorners(BYTE* bits, int w, int h) {
     ClipWin7RoundedCorners(bits, w, h, Px(4));
 }
+// Keep the 14-pixel source sprite at the reference close-button size shown
+// in the classic thumbnail preview. DPI-scaled destinations already have the
+// requested dimensions and are not scaled a second time.
+static REAL T81Win7PreviewCloseSpriteScale(int assetWidth,
+                                           int assetHeight,
+                                           REAL dstWidth,
+                                           REAL dstHeight,
+                                           bool applyHoverLift) {
+    return !applyHoverLift && assetWidth == 14 && assetHeight == 14 &&
+                   std::abs(dstWidth - 14.f) < 0.01f &&
+                   std::abs(dstHeight - 14.f) < 0.01f
+               ? 1.25f
+               : 1.f;
+}
 // Shared Win7 texture renderer for normal, hover fade and pressed states.
 static void T81DrawWin7PreviewCloseTexture(Graphics& g,
                                            const RectF& dst,
@@ -37858,19 +37931,17 @@ static void T81DrawWin7PreviewCloseTexture(Graphics& g,
     Image* normal = s->betaTexture[8];
     Image* pressed = s->betaTexture[10] ? s->betaTexture[10] : normal;
     RectF renderDst = dst;
-    const bool native14 =
-        !applyHoverLift && normal && normal->GetWidth() == 14 &&
-        normal->GetHeight() == 14 && std::abs(dst.Width - 14.f) < 0.01f &&
-        std::abs(dst.Height - 14.f) < 0.01f;
-    if (native14) {
-        constexpr REAL upscale = 1.25f;
-        renderDst.Width *= upscale;
-        renderDst.Height *= upscale;
+    const REAL spriteScale = T81Win7PreviewCloseSpriteScale(
+        normal ? normal->GetWidth() : 0, normal ? normal->GetHeight() : 0,
+        dst.Width, dst.Height, applyHoverLift);
+    if (spriteScale != 1.f) {
+        renderDst.Width *= spriteScale;
+        renderDst.Height *= spriteScale;
         renderDst.X -= (renderDst.Width - dst.Width) / 2.f;
         renderDst.Y -= (renderDst.Height - dst.Height) / 2.f;
     }
     const bool exactNative =
-        !native14 && !applyHoverLift && normal &&
+        spriteScale == 1.f && !applyHoverLift && normal &&
         (int)normal->GetWidth() == (int)std::lround(renderDst.Width) &&
         (int)normal->GetHeight() == (int)std::lround(renderDst.Height);
     g.SetInterpolationMode(exactNative ? InterpolationModeNearestNeighbor
@@ -41387,6 +41458,19 @@ struct NativeWorkAreaAdjustment {
 };
 static NativeWorkAreaAdjustment t81WorkAreaAdjustment;
 static bool t81ChangingWorkArea = false;
+class T81WorkAreaChangeGuard {
+    bool previous_;
+
+public:
+    T81WorkAreaChangeGuard() noexcept : previous_(t81ChangingWorkArea) {
+        t81ChangingWorkArea = true;
+    }
+    ~T81WorkAreaChangeGuard() noexcept {
+        t81ChangingWorkArea = previous_;
+    }
+    T81WorkAreaChangeGuard(const T81WorkAreaChangeGuard&) = delete;
+    T81WorkAreaChangeGuard& operator=(const T81WorkAreaChangeGuard&) = delete;
+};
 static void RestoreNativeWorkArea() {
     if (!t81WorkAreaAdjustment.active || t81ChangingWorkArea)
         return;
@@ -41400,10 +41484,12 @@ static void RestoreNativeWorkArea() {
     if (mon && GetMonitorInfoW(mon, &mi) &&
         EqualRect(&mi.rcMonitor, &old.monitor) &&
         EqualRect(&mi.rcWork, &old.applied)) {
-        t81ChangingWorkArea = true;
-        BOOL ok = SystemParametersInfoW(SPI_SETWORKAREA, 0, &old.before,
-                                        SPIF_SENDCHANGE);
-        t81ChangingWorkArea = false;
+        BOOL ok;
+        {
+            T81WorkAreaChangeGuard guard;
+            ok = SystemParametersInfoW(SPI_SETWORKAREA, 0, &old.before,
+                                      SPIF_SENDCHANGE);
+        }
         Wh_Log(L"[T81-APPBAR] restored native work area=%d", ok ? 1 : 0);
     }
 }
@@ -41470,9 +41556,11 @@ static void ReleaseHiddenNativeWorkArea(const MONITORINFO& mi) {
         g_t81Recovery->workApplied = work;
         InterlockedExchange(&g_t81Recovery->workActive, 1);
     }
-    t81ChangingWorkArea = true;
-    BOOL ok = SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
-    t81ChangingWorkArea = false;
+    BOOL ok;
+    {
+        T81WorkAreaChangeGuard guard;
+        ok = SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
+    }
     if (!ok) {
         t81WorkAreaAdjustment.active = false;
         if (g_t81Recovery)
@@ -41536,11 +41624,23 @@ static bool T81ResolveNativeAlignmentGeometry(const MONITORINFO& mi, RECT& nativ
     native=saved.native;
     return true;
 }
-// Narrow primary-monitor fallback for a 48-DIP reservation over a 40-DIP bar.
-// This is a geometry heuristic, not proof of which component owns a reservation.
+// Narrow primary-monitor correction for an exact 48-DIP reservation over a 40-DIP bar.
+static bool T81ExactPrimary40Over48Gap(const RECT& monitor,
+                                        const RECT& work,
+                                        const RECT& bar,
+                                        bool isPrimary) {
+    const int nativeHeight = Px(48);
+    const int visualHeight = Px(40);
+    return isPrimary && monitor.left < monitor.right &&
+           monitor.top < monitor.bottom && work.left == monitor.left &&
+           work.right == monitor.right && work.top == monitor.top &&
+           work.bottom == monitor.bottom - nativeHeight &&
+           bar.left == monitor.left && bar.right == monitor.right &&
+           bar.bottom == monitor.bottom && bar.bottom - bar.top == visualHeight;
+}
 static bool T81PrimaryDirectAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
     if (!s || !s->privateActive || !reserveWorkArea.load() ||
-        !taskbarWorkAreaAlignment.load() || taskbarHeightMode.load()!=0 ||
+        taskbarHeightMode.load()!=0 ||
         autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
         s->appbarRegistered || s->appbarArranging || s->appbarFullScreen ||
         t81ChangingWorkArea || !T81RecoveryReady() || !s->autoHideLiveKnown ||
@@ -41550,8 +41650,18 @@ static bool T81PrimaryDirectAlignmentAllowed(const MONITORINFO& mi, const RECT& 
         !T81RetroAeroSkin(taskbarSkin.load()) ||
         bar.left!=mi.rcMonitor.left || bar.right!=mi.rcMonitor.right ||
         bar.bottom!=mi.rcMonitor.bottom || bar.bottom-bar.top!=Px(40)) return false;
-    return MonitorFromRect(&mi.rcMonitor,MONITOR_DEFAULTTONULL)==
-        MonitorFromPoint(POINT{0,0},MONITOR_DEFAULTTOPRIMARY);
+    const bool primary =
+        MonitorFromRect(&mi.rcMonitor, MONITOR_DEFAULTTONULL) ==
+        MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    const bool initialGap = T81ExactPrimary40Over48Gap(
+        mi.rcMonitor, mi.rcWork, bar, primary);
+    const bool retainedAdjustment =
+        t81WorkAreaAdjustment.active && t81WorkAreaAdjustment.sameEdge &&
+        EqualRect(&t81WorkAreaAdjustment.monitor, &mi.rcMonitor) &&
+        EqualRect(&t81WorkAreaAdjustment.applied, &mi.rcWork) &&
+        t81WorkAreaAdjustment.before.bottom == mi.rcMonitor.bottom - Px(48) &&
+        t81WorkAreaAdjustment.applied.bottom == bar.top;
+    return initialGap || retainedAdjustment;
 }
 struct T81DirectAlignmentBudget {
     RECT monitor{},bar{};
@@ -41560,19 +41670,21 @@ struct T81DirectAlignmentBudget {
 static T81DirectAlignmentBudget t81DirectAlignmentBudget;
 static bool T81SameEdgeAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
     if (!s || !s->privateActive || !reserveWorkArea.load() ||
-        !taskbarWorkAreaAlignment.load() || taskbarHeightMode.load()!=0 ||
-        autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
+        taskbarHeightMode.load()!=0 || autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
         s->appbarRegistered || t81ChangingWorkArea || !T81RecoveryReady() ||
         !s->autoHideLiveKnown || !s->nativeHiddenByUs ||
         !IsExpectedNativeTray(s->native) || IsWindowVisible(s->native)) return false;
     RECT native{};
-    if (!T81ResolveNativeAlignmentGeometry(mi,native))
-        return T81PrimaryDirectAlignmentAllowed(mi,bar);
-    return (native.left == mi.rcMonitor.left && native.right == mi.rcMonitor.right &&
+    const bool direct = T81PrimaryDirectAlignmentAllowed(mi, bar);
+    if (!T81ResolveNativeAlignmentGeometry(mi, native))
+        return direct;
+    const bool sameEdge =
+        native.left == mi.rcMonitor.left && native.right == mi.rcMonitor.right &&
         bar.left == mi.rcMonitor.left && bar.right == mi.rcMonitor.right &&
         bar.top < bar.bottom &&
         ((native.top == mi.rcMonitor.top && bar.top == mi.rcMonitor.top) ||
-         (native.bottom == mi.rcMonitor.bottom && bar.bottom == mi.rcMonitor.bottom))) || T81PrimaryDirectAlignmentAllowed(mi,bar);
+         (native.bottom == mi.rcMonitor.bottom && bar.bottom == mi.rcMonitor.bottom));
+    return (taskbarWorkAreaAlignment.load() && sameEdge) || direct;
 }
 static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
     if (!T81SameEdgeAlignmentAllowed(mi, bar)) return;
@@ -41613,9 +41725,11 @@ static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
     g_t81Recovery->workBefore = before;
     g_t81Recovery->workApplied = work;
     InterlockedExchange(&g_t81Recovery->workActive, 1);
-    t81ChangingWorkArea = true;
-    BOOL ok = SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
-    t81ChangingWorkArea = false;
+    BOOL ok;
+    {
+        T81WorkAreaChangeGuard guard;
+        ok = SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
+    }
     if (ok) t81WorkAreaAdjustment = {true, true, current.rcMonitor, before, work};
     else InterlockedExchange(&g_t81Recovery->workActive, 0);
     Wh_Log(L"[T81-8656] same-edge work alignment applied=%d direct=%d work-bottom=%ld bar-top=%ld",
@@ -48216,6 +48330,14 @@ struct T81SecondaryButton {
     std::vector<HWND> windows;
     RECT rect{};
 };
+static bool T81ShouldShowSecondaryGroup(bool localOnly,
+                                       bool hasRunningWindow,
+                                       bool hasLocalWindow,
+                                       bool hasPinnedShortcut) {
+    if (localOnly && hasRunningWindow && !hasLocalWindow)
+        return false;
+    return hasLocalWindow || hasRunningWindow || hasPinnedShortcut;
+}
 
 struct T81SecondaryTrayCell {
     int entry;
@@ -48322,17 +48444,24 @@ static std::vector<T81SecondaryButton> T81SecondaryButtons(HWND window,
         const Group& group = s->groups[index];
         T81SecondaryButton button{};
         button.group = index;
+        const bool localOnly = secondaryTasksLocalOnly.load();
+        bool hasRunningWindow = false;
         for (size_t ti : group.tasks)
             if (ti < s->tasks.size()) {
                 const Task& task = s->tasks[ti];
-                // The secondary mirrors the primary's running groups, including
-                // windows on other monitors, rather than making pinned running
-                // apps look closed and launching a duplicate instance on click.
-                if (IsWindow(task.hwnd))
+                if (!IsWindow(task.hwnd))
+                    continue;
+                hasRunningWindow = true;
+                if (!localOnly || T81WindowMonitor(task) == monitor)
                     button.windows.push_back(task.hwnd);
             }
-        if (button.windows.empty() &&
-            (group.pin < 0 || (size_t)group.pin >= s->pins.size()))
+        // Keep idle pinned shortcuts on each bar, but don't create a button for
+        // a running app whose windows all belong to another display.
+        const bool hasPinnedShortcut =
+            group.pin >= 0 && (size_t)group.pin < s->pins.size();
+        if (!T81ShouldShowSecondaryGroup(localOnly, hasRunningWindow,
+                                         !button.windows.empty(),
+                                         hasPinnedShortcut))
             continue;
         int slot = (int)result.size();
         int pos = first + (vertical ? slot : slot % columns) * step;
