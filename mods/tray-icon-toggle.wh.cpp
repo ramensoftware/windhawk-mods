@@ -16,7 +16,7 @@
 // @description:zh-TW 從隱藏圖示功能表中移除你從不使用的系統匣圖示：以滑鼠右鍵按一下箭頭 (^)，將其關閉即可
 // @description:ja   隠れているアイコンのメニューから、使わないトレイ アイコンを消せます。矢印 (^) を右クリックしてオフにするだけです
 // @description:ko   숨겨진 아이콘 메뉴에서 쓰지 않는 트레이 아이콘을 없애세요. 화살표(^)를 마우스 오른쪽 버튼으로 클릭하고 끄면 됩니다
-// @version         1.2
+// @version         1.3
 // @author          Leandro Ribeiro
 // @homepage        https://leandroribeiro.dev/
 // @github          https://github.com/leandroribeir0
@@ -67,7 +67,10 @@ in the tray. You can hide one of these before it even starts.
   are, and you can still drag icons between the two.
 - If you disable or uninstall the mod, every icon comes back right away.
 - The list follows your Windows theme, accent color, language and animation
+  settings. You can also choose the theme and the language yourself in the mod's
   settings. It comes in 15 languages and uses English for the rest.
+- If the list opens when you don't mean it to, the settings can make the
+  right-click work only while you hold Ctrl, Shift or Alt.
 - It works with the taskbar on any side of the screen.
 
 ## Compatibility
@@ -84,6 +87,12 @@ it.
 [Report it with this form](https://github.com/LeandroRibeir0/tray-icon-toggle/issues/new?template=problem.yml).
 It asks for your Windows version and shows how to get the log, which usually
 points to the cause. You need a GitHub account to send it.
+
+## Have an idea?
+
+[Share it with this form](https://github.com/LeandroRibeir0/tray-icon-toggle/issues/new?template=suggestion.yml).
+You can suggest a feature or just tell me what you think of the mod. You need a
+GitHub account for this one too.
 
 ## Why I made it
 
@@ -105,9 +114,472 @@ icons in the same menu into folders.
 you drag onto its arrow into a second drawer.
 
 The last two keep every icon within reach. This one is for the icons you never
-want to see. Those two change the same menu as this one, so use one at a time.
+want to see.
+
+I tested this mod together with Nested Tray Drawer 0.1.14. If you have a problem
+using both,
+[report it](https://github.com/LeandroRibeir0/tray-icon-toggle/issues/new?template=problem.yml).
+With System Tray Folders, use one at a time.
 */
 // ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- theme: auto
+  $name: Theme
+  $name:es: Tema
+  $name:pt-BR: Tema
+  $name:fr: Thème
+  $name:de: Design
+  $name:it: Tema
+  $name:nl: Thema
+  $name:pl: Motyw
+  $name:ru: Тема
+  $name:uk: Тема
+  $name:tr: Tema
+  $name:zh-CN: 主题
+  $name:zh-TW: 佈景主題
+  $name:ja: テーマ
+  $name:ko: 테마
+  $options:
+  - auto: Follow Windows
+  - light: Light
+  - dark: Dark
+  $options:es:
+  - auto: Según Windows
+  - light: Claro
+  - dark: Oscuro
+  $options:pt-BR:
+  - auto: Seguir o Windows
+  - light: Claro
+  - dark: Escuro
+  $options:fr:
+  - auto: Suivre Windows
+  - light: Clair
+  - dark: Sombre
+  $options:de:
+  - auto: Wie Windows
+  - light: Hell
+  - dark: Dunkel
+  $options:it:
+  - auto: Come Windows
+  - light: Chiaro
+  - dark: Scuro
+  $options:nl:
+  - auto: Windows volgen
+  - light: Licht
+  - dark: Donker
+  $options:pl:
+  - auto: Zgodnie z Windows
+  - light: Jasny
+  - dark: Ciemny
+  $options:ru:
+  - auto: Как в Windows
+  - light: Светлая
+  - dark: Тёмная
+  $options:uk:
+  - auto: Як у Windows
+  - light: Світла
+  - dark: Темна
+  $options:tr:
+  - auto: Windows ile aynı
+  - light: Açık
+  - dark: Koyu
+  $options:zh-CN:
+  - auto: 跟随 Windows
+  - light: 浅色
+  - dark: 深色
+  $options:zh-TW:
+  - auto: 跟隨 Windows
+  - light: 淺色
+  - dark: 深色
+  $options:ja:
+  - auto: Windows に合わせる
+  - light: ライト
+  - dark: ダーク
+  $options:ko:
+  - auto: Windows 설정 따르기
+  - light: 밝게
+  - dark: 어둡게
+- language: auto
+  $name: Language
+  $name:es: Idioma
+  $name:pt-BR: Idioma
+  $name:fr: Langue
+  $name:de: Sprache
+  $name:it: Lingua
+  $name:nl: Taal
+  $name:pl: Język
+  $name:ru: Язык
+  $name:uk: Мова
+  $name:tr: Dil
+  $name:zh-CN: 语言
+  $name:zh-TW: 語言
+  $name:ja: 言語
+  $name:ko: 언어
+  $options:
+  - auto: Follow Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:es:
+  - auto: Según Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:pt-BR:
+  - auto: Seguir o Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:fr:
+  - auto: Suivre Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:de:
+  - auto: Wie Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:it:
+  - auto: Come Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:nl:
+  - auto: Windows volgen
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:pl:
+  - auto: Zgodnie z Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:ru:
+  - auto: Как в Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:uk:
+  - auto: Як у Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:tr:
+  - auto: Windows ile aynı
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:zh-CN:
+  - auto: 跟随 Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:zh-TW:
+  - auto: 跟隨 Windows
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:ja:
+  - auto: Windows に合わせる
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+  $options:ko:
+  - auto: Windows 설정 따르기
+  - en: English
+  - es: Español
+  - pt-BR: Português (Brasil)
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - nl: Nederlands
+  - pl: Polski
+  - ru: Русский
+  - uk: Українська
+  - tr: Türkçe
+  - zh-CN: 简体中文
+  - zh-TW: 繁體中文
+  - ja: 日本語
+  - ko: 한국어
+- key: none
+  $name: Key to hold
+  $name:es: Tecla que mantener pulsada
+  $name:pt-BR: Tecla para segurar
+  $name:fr: Touche à maintenir
+  $name:de: Zu haltende Taste
+  $name:it: Tasto da tenere premuto
+  $name:nl: Toets om ingedrukt te houden
+  $name:pl: Klawisz do przytrzymania
+  $name:ru: Удерживаемая клавиша
+  $name:uk: Клавіша для утримання
+  $name:tr: Basılı tutulacak tuş
+  $name:zh-CN: 需按住的键
+  $name:zh-TW: 需按住的按鍵
+  $name:ja: 押し続けるキー
+  $name:ko: 누르고 있을 키
+  $description: The right-click opens the list only while this key is held
+  $description:es: El clic derecho solo abre la lista mientras se mantiene pulsada esta tecla
+  $description:pt-BR: O clique com o botão direito só abre a lista com esta tecla pressionada
+  $description:fr: Le clic droit n’ouvre la liste que si cette touche est maintenue
+  $description:de: Der Rechtsklick öffnet die Liste nur, solange diese Taste gedrückt ist
+  $description:it: Il clic destro apre l’elenco solo mentre si tiene premuto questo tasto
+  $description:nl: Rechtsklikken opent de lijst alleen als je deze toets ingedrukt houdt
+  $description:pl: Kliknięcie prawym przyciskiem otwiera listę tylko przy wciśniętym tym klawiszu
+  $description:ru: Щелчок правой кнопкой открывает список, только пока удерживается эта клавиша
+  $description:uk: Клацання правою кнопкою відкриває список, лише поки утримується ця клавіша
+  $description:tr: Sağ tıklama, listeyi yalnızca bu tuş basılıyken açar
+  $description:zh-CN: 仅在按住此键时，右键单击才会打开列表
+  $description:zh-TW: 只有按住此按鍵時，按一下滑鼠右鍵才會開啟清單
+  $description:ja: このキーを押している間だけ、右クリックで一覧が開きます
+  $description:ko: 이 키를 누르고 있을 때만 오른쪽 클릭으로 목록이 열립니다
+  $options:
+  - none: None
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:es:
+  - none: Ninguna
+  - ctrl: Ctrl
+  - shift: Mayús
+  - alt: Alt
+  $options:pt-BR:
+  - none: Nenhuma
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:fr:
+  - none: Aucune
+  - ctrl: Ctrl
+  - shift: Maj
+  - alt: Alt
+  $options:de:
+  - none: Keine
+  - ctrl: Strg
+  - shift: Umschalt
+  - alt: Alt
+  $options:it:
+  - none: Nessuno
+  - ctrl: Ctrl
+  - shift: Maiusc
+  - alt: Alt
+  $options:nl:
+  - none: Geen
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:pl:
+  - none: Brak
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:ru:
+  - none: Нет
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:uk:
+  - none: Немає
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:tr:
+  - none: Yok
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:zh-CN:
+  - none: 无
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:zh-TW:
+  - none: 無
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:ja:
+  - none: なし
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+  $options:ko:
+  - none: 없음
+  - ctrl: Ctrl
+  - shift: Shift
+  - alt: Alt
+*/
+// ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
 
@@ -153,6 +625,36 @@ namespace wf = winrt::Windows::Foundation;
 namespace wfc = winrt::Windows::Foundation::Collections;
 
 std::atomic<bool> g_unloading;
+
+enum class Theme { Windows, Light, Dark };
+
+struct {
+    std::atomic<Theme> theme;
+    std::atomic<LANGID> language;  // 0 for the one of Windows
+    std::atomic<int> key;          // to hold for the right-click, 0 for none
+} g_settings;
+
+void LoadSettings() {
+    using WindhawkUtils::StringSetting;
+    auto theme = StringSetting::make(L"theme");
+    g_settings.theme = !wcscmp(theme, L"light")  ? Theme::Light
+                       : !wcscmp(theme, L"dark") ? Theme::Dark
+                                                 : Theme::Windows;
+    // 0 for "auto", which isn't a language. An empty name would be the neutral one.
+    auto language = StringSetting::make(L"language");
+    g_settings.language =
+        *language ? LANGIDFROMLCID(LocaleNameToLCID(language, 0)) : 0;
+    auto key = StringSetting::make(L"key");
+    g_settings.key = !wcscmp(key, L"ctrl")    ? VK_CONTROL
+                     : !wcscmp(key, L"shift") ? VK_SHIFT
+                     : !wcscmp(key, L"alt")   ? VK_MENU
+                                              : 0;
+}
+
+bool IsKeyHeld() {
+    int key = g_settings.key;
+    return !key || GetAsyncKeyState(key) < 0;
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Strings
@@ -933,6 +1435,7 @@ struct IconIdentity {
     std::wstring slot;
     std::wstring appName;  // the name Windows keeps for the icon's app
     std::wstring labels;   // accessible names and tooltips: "|Discord|tip:..."
+    bool retried = false;  // looked for its labels again, as they came up empty
 
     bool empty() const { return path.empty() && appName.empty() && labels.empty(); }
 };
@@ -1147,6 +1650,11 @@ bool IsHidden(std::wstring const& key) {
     return IsHiddenLocked(key);
 }
 
+bool AnyHidden() {
+    SharedLock lock(g_lock);
+    return !g_hidden.empty();
+}
+
 bool ShouldHideIcon(IconIdentity const& icon) {
     SharedLock lock(g_lock);
     std::wstring key = AppForIconLocked(icon);
@@ -1272,9 +1780,10 @@ bool IsIconView(DependencyObject const& obj) {
     return cls == L"SystemTray.NotifyIconView" || cls == L"SystemTray.IconView";
 }
 
-bool HasIconViewAncestor(DependencyObject obj) {
+// Icons have a right-click of their own, and so may a button that another mod adds.
+bool HasOwnRightClick(DependencyObject obj) {
     for (; obj; obj = Media::VisualTreeHelper::GetParent(obj)) {
-        if (IsIconView(obj)) {
+        if (IsIconView(obj) || obj.try_as<Controls::Button>()) {
             return true;
         }
     }
@@ -1563,6 +2072,9 @@ struct Filter {
     Data::Binding binding{nullptr};  // of the grid to the original, if any
     winrt::event_token vectorChangedToken{};
     int64_t sourceChangedToken = 0;
+    bool shown = false;
+    bool opening = false;
+    ULONGLONG deadline = 0;  // for the list of another mod to follow this one
     bool settingSource = false;
     bool minSizeSet = false;
     // Identity per item. Labels come from the item's view, so they're kept
@@ -1583,26 +2095,41 @@ IconIdentity const* CachedIcon(wf::IInspectable const& item) {
     return nullptr;
 }
 
+// Labels only matter for icons matched by name, when the app name isn't enough.
+bool LacksLabels(IconIdentity const& icon) {
+    if (!icon.labels.empty() || !(icon.path.empty() || g_adoptGuesses)) {
+        return false;
+    }
+    SharedLock lock(g_lock);
+    return AppForNamesLocked(icon).empty();
+}
+
 void RefreshIcons() {
     auto ic = g_filter->itemsControl.get();
     if (!ic) {
         return;
     }
+    // Another mod may have moved icons out of this grid, where their labels are read:
+    // show them all again for that, for a new icon and once more as the flyout opens.
+    bool canShowAll = ic.ItemsSource() != g_filter->filtered && AnyHidden();
+    bool opening = std::exchange(g_filter->opening, false);
     std::vector<std::pair<wf::IInspectable, IconIdentity>> next;
     std::vector<IconIdentity> current;
     for (auto const& item : g_filter->original) {
         IconIdentity icon = ReadIconIdentity(item);
-        // The labels only matter for icons matched by name.
-        bool needsLabels = icon.path.empty() || g_adoptGuesses;
-        if (auto container = needsLabels ? ic.ContainerFromItem(item) : nullptr) {
+        if (auto container = LacksLabels(icon) ? ic.ContainerFromItem(item) : nullptr) {
             ForEachIconView(container, [&icon](FrameworkElement const& view) {
                 icon.labels = IconLabels(view);
             });
         }
-        if (icon.labels.empty()) {
-            if (auto cached = CachedIcon(item)) {
-                icon.labels = cached->labels;
-            }
+        auto cached = CachedIcon(item);
+        if (icon.labels.empty() && cached) {
+            icon.labels = cached->labels;
+        }
+        icon.retried = cached && cached->retried;
+        if (canShowAll && LacksLabels(icon) && (!cached || (opening && !icon.retried))) {
+            icon.retried = cached;
+            g_filter->shown = false;
         }
         if (!icon.empty()) {
             current.push_back(icon);
@@ -1616,18 +2143,22 @@ void RefreshIcons() {
 }
 
 // Makes the list equal to desired touching only the items that differ, so the
-// icons that stay aren't built again (which makes them all blink).
-void SyncItems(ItemVector const& list, std::vector<wf::IInspectable> const& desired) {
+// icons that stay aren't built again (which makes them all blink). Returns whether
+// any did.
+bool SyncItems(ItemVector const& list, std::vector<wf::IInspectable> const& desired) {
     if (!list.Size() || desired.empty()) {
-        if (list.Size() != desired.size()) {
-            list.ReplaceAll(desired);
+        if (list.Size() == desired.size()) {
+            return false;
         }
-        return;
+        list.ReplaceAll(desired);
+        return true;
     }
+    bool changed = false;
     for (uint32_t i = list.Size(); i-- > 0;) {
         if (std::find(desired.begin(), desired.end(), list.GetAt(i)) ==
             desired.end()) {
             list.RemoveAt(i);
+            changed = true;
         }
     }
     for (uint32_t i = 0; i < desired.size(); i++) {
@@ -1638,7 +2169,9 @@ void SyncItems(ItemVector const& list, std::vector<wf::IInspectable> const& desi
             list.RemoveAt(from);
         }
         list.InsertAt(i, desired[i]);
+        changed = true;
     }
+    return changed;
 }
 
 // With every icon hidden, the flyout would shrink to nothing, leaving no spot
@@ -1657,26 +2190,73 @@ void KeepClickable(Controls::ItemsControl const& ic, bool isEmpty) {
     }
 }
 
+void Refilter();
+void RefilterIn(UINT ms);
+bool AnyMouseButtonDown();
+bool TakeOriginal(Controls::ItemsControl const& ic, bool gridIsWindows = false);
+
+// Another mod may put off its update until these are over.
+bool IsMenuOrDragOn() {
+    GUITHREADINFO info{sizeof(info)};
+    return AnyMouseButtonDown() || (GetGUIThreadInfo(0, &info) &&
+                                    info.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE));
+}
+
 void RebuildFilter() {
     std::vector<wf::IInspectable> desired;
+    bool lacksLabels = false;
     for (auto const& item : g_filter->original) {
         auto icon = CachedIcon(item);
         if (!icon || icon->empty() || !ShouldHideIcon(*icon)) {
             desired.push_back(item);
         }
+        lacksLabels |= icon && LacksLabels(*icon);
     }
 
     auto filtered = g_filter->filtered;
-    SyncItems(filtered, desired);
+    bool changed = SyncItems(filtered, desired);
 
     auto ic = g_filter->itemsControl.get();
-    if (ic) {
-        KeepClickable(ic, desired.empty() && g_filter->original.Size() > 0);
+    if (!ic) {
+        return;
     }
-    if (ic && ic.ItemsSource() != filtered) {
-        g_filter->settingSource = true;
-        ic.ItemsSource(filtered);
-        g_filter->settingSource = false;
+    KeepClickable(ic, desired.empty() && g_filter->original.Size() > 0);
+
+    auto source = ic.ItemsSource();
+    if (g_filter->shown && source != g_filter->original) {
+        // Another mod may show a list of its own, made from this one. It can stay for as
+        // long as it follows this one: with no other icons, and replaced on a change.
+        bool behind = source != filtered &&
+                      (g_filter->deadline || changed || !source ||
+                       !std::ranges::all_of(ic.Items(), [&desired](auto const& item) {
+                           return std::ranges::find(desired, item) != desired.end();
+                       }));
+        if (!behind) {
+            g_filter->deadline = 0;
+            return;
+        }
+        if (!g_filter->deadline || IsMenuOrDragOn()) {
+            constexpr UINT kTimeToFollow = 1500;
+            g_filter->deadline = GetTickCount64() + kTimeToFollow;
+            RefilterIn(kTimeToFollow + 50);
+        }
+        if (GetTickCount64() < g_filter->deadline) {
+            return;
+        }
+        g_filter->shown = false;
+        TakeOriginal(ic, true);
+        Refilter();
+        return;
+    }
+    g_filter->settingSource = true;
+    ic.ItemsSource(filtered);
+    g_filter->settingSource = false;
+    g_filter->shown = true;
+    g_filter->deadline = 0;
+    if (lacksLabels) {
+        // Read them now: another mod may be about to move some icons out of this grid.
+        ic.UpdateLayout();
+        Refilter();
     }
 }
 
@@ -1689,6 +2269,7 @@ void Refilter() {
         RebuildFilter();
     } catch (...) {
         Wh_Log(L"Refilter failed");
+        g_filter->settingSource = false;
     }
 }
 
@@ -1701,7 +2282,8 @@ void UnhookOriginal() {
 
 // The icons as Windows lists them. Not what the grid shows: that may be the list of
 // another mod, which goes away along with it.
-ItemVector WindowsList(UIElement const& overflow, Controls::ItemsControl const& ic) {
+ItemVector WindowsList(UIElement const& overflow, Controls::ItemsControl const& ic,
+                       bool gridIsWindows) {
     ItemVector list{nullptr};
     try {
         list = GetProperty(g_overflowIconsMember,
@@ -1711,12 +2293,24 @@ ItemVector WindowsList(UIElement const& overflow, Controls::ItemsControl const& 
     } catch (...) {
         Wh_Log(L"Reading the flyout's icons failed");
     }
-    return list ? list : ic.ItemsSource().try_as<ItemVector>();
+    if (list) {
+        return list;
+    }
+    // Then it's the grid's, unless another mod seems to have made that one from the list
+    // there was: fewer icons, and none of them new.
+    auto known = g_filter->original;
+    list = ic.ItemsSource().try_as<ItemVector>();
+    uint32_t index;
+    bool isPart = known && (!list || (!gridIsWindows && list.Size() < known.Size() &&
+                                      std::ranges::all_of(list, [&](auto const& item) {
+                                          return known.IndexOf(item, index);
+                                      })));
+    return isPart ? known : list;
 }
 
-bool TakeOriginal(Controls::ItemsControl const& ic) {
+bool TakeOriginal(Controls::ItemsControl const& ic, bool gridIsWindows) {
     auto overflow = g_flyoutRoot.get();
-    auto original = overflow ? WindowsList(overflow, ic) : nullptr;
+    auto original = overflow ? WindowsList(overflow, ic, gridIsWindows) : nullptr;
     if (!original) {
         Wh_Log(L"Unexpected flyout item list");
         return false;
@@ -1731,11 +2325,27 @@ bool TakeOriginal(Controls::ItemsControl const& ic) {
     return true;
 }
 
+Controls::ItemsControl FindIconGrid(UIElement const& overflow) {
+    if (auto named = FindElement(overflow, L"OverflowItemsControl")) {
+        return named.try_as<Controls::ItemsControl>();
+    }
+    // Windows 11 23H2 doesn't name it.
+    if (auto root =
+            FindElement(overflow, L"OverflowRootGrid").try_as<Controls::Panel>()) {
+        for (auto const& child : root.Children()) {
+            if (winrt::get_class_name(child) ==
+                winrt::name_of<Controls::ItemsControl>()) {
+                return child.as<Controls::ItemsControl>();
+            }
+        }
+    }
+    return nullptr;
+}
+
 void DetachFilter();
 
 void EnsureFilter(UIElement const& overflow) {
-    auto ic = FindElement(overflow, L"OverflowItemsControl")
-                  .try_as<Controls::ItemsControl>();
+    auto ic = FindIconGrid(overflow);
     if (!ic || (g_filter && g_filter->itemsControl.get() == ic)) {
         return;
     }
@@ -1760,6 +2370,7 @@ void EnsureFilter(UIElement const& overflow) {
             // Windows replaced the list: filter the new one.
             auto ic = sender.as<Controls::ItemsControl>();
             if (ic.ItemsSource() != g_filter->filtered && TakeOriginal(ic)) {
+                g_filter->deadline = 0;
                 Refilter();
             }
         });
@@ -1781,6 +2392,12 @@ void DetachFilter() {
             } else {
                 ic.ItemsSource(g_filter->original);
             }
+            // A mod that unloads next may put the filtered list back: from here on, it's
+            // the same as Windows' own.
+            ic.Resources()
+                .Lookup(winrt::box_value(WH_MOD_ID))
+                .as<Controls::ItemsControl>()
+                .ItemsSource(g_filter->original);
         }
     } catch (...) {
         Wh_Log(L"Restoring the flyout failed");
@@ -1993,6 +2610,11 @@ constexpr int kOnTab = -5;  // the first one; -4 is the other
 constexpr PCWSTR kName = L"Tray Icon Toggle";
 
 // Window text in the Windows display language, English when it isn't listed.
+LANGID ListLanguage() {
+    LANGID language = g_settings.language;
+    return language ? language : GetUserDefaultUILanguage();
+}
+
 struct Strings {
     PCWSTR hint, running, others, reset;
 };
@@ -2032,7 +2654,7 @@ Strings const& Text() {
     static const Strings ko{L"끄면 숨겨집니다", L"실행 중", L"기타 앱",
                             L"기본값으로 초기화"};
 
-    LANGID lang = GetUserDefaultUILanguage();
+    LANGID lang = ListLanguage();
     switch (PRIMARYLANGID(lang)) {
         case LANG_SPANISH: return es;
         case LANG_PORTUGUESE: return pt;
@@ -2061,6 +2683,7 @@ Strings const& Text() {
 struct Row {
     TrayApp app;
     std::unique_ptr<Gdiplus::Bitmap> icon;
+    bool oneColor = false;               // drawn in the color of the text
     winrt::com_ptr<ID2D1Bitmap> bitmap;  // the icon as it was last drawn,
     float bitmapShown = 0;               // with its app this much shown
     // From hidden, 0, to shown, 1: where the toggle's knob is, the toggle's
@@ -2275,6 +2898,24 @@ bool HistoryChanged() {
     return true;
 }
 
+// Whether it's all white or all black, made for the theme of the taskbar, which
+// may not be the list's.
+bool IsWhiteOrBlack(Gdiplus::Bitmap& icon) {
+    bool white = true, black = true;
+    for (UINT y = 0; y < icon.GetHeight(); y++) {
+        for (UINT x = 0; x < icon.GetWidth(); x++) {
+            Gdiplus::Color c;
+            icon.GetPixel(x, y, &c);
+            if (c.GetA() >= 40) {
+                auto [low, high] = std::minmax({c.GetR(), c.GetG(), c.GetB()});
+                white &= low > 200;
+                black &= high < 55;
+            }
+        }
+    }
+    return white || black;
+}
+
 void ReloadRows() {
     auto apps = ScanTrayApps(true);
     UpdateApps(apps);
@@ -2289,6 +2930,7 @@ void ReloadRows() {
         }
         if (IsBlank(row.icon.get())) {
             row.icon = DecodePng(apps[i].png);
+            row.oneColor = row.icon && IsWhiteOrBlack(*row.icon);
         }
         apps[i].png = {};
         row.app = std::move(apps[i]);
@@ -2385,6 +3027,9 @@ Thumb GetThumb(int tab) {
 // Window: drawing
 
 bool IsDarkTheme() {
+    if (Theme theme = g_settings.theme; theme != Theme::Windows) {
+        return theme == Theme::Dark;
+    }
     DWORD value = 0, size = sizeof(value);
     return RegGetValue(
                HKEY_CURRENT_USER,
@@ -2584,12 +3229,12 @@ void StrokeBox(Color c, Box box, float radius) {
 using TextFont = winrt::com_ptr<IDWriteTextFormat>;
 
 // Text that doesn't fit is cut at its end or, given a character, before the last one.
-TextFont MakeFont(PCWSTR family, float size, DWRITE_FONT_WEIGHT weight,
-                  WCHAR cutBefore = 0) {
+TextFont MakeFont(LANGID language, PCWSTR family, float size,
+                  DWRITE_FONT_WEIGHT weight, WCHAR cutBefore = 0) {
     TextFont font;
     // Tells Chinese characters from Japanese ones, which share their codes.
     WCHAR locale[LOCALE_NAME_MAX_LENGTH] = L"";
-    LCIDToLocaleName(GetUserDefaultUILanguage(), locale, ARRAYSIZE(locale), 0);
+    LCIDToLocaleName(language, locale, ARRAYSIZE(locale), 0);
     if (FAILED(g_draw.write->CreateTextFormat(
             family, nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
             DWRITE_FONT_STRETCH_NORMAL, size, locale, font.put()))) {
@@ -2675,7 +3320,8 @@ winrt::com_ptr<ID2D1PathGeometry> MakeTabShape() {
 // it's open.
 struct ListStyle {
     Palette palette;
-    TextFont name, tab, row, rowWithEnding, small;
+    TextFont name, tab, otherTab, small;    // in the language of the list
+    TextFont row, rowWithEnding, smallRow;  // in the one of Windows, for app names
     winrt::com_ptr<ID2D1PathGeometry> tabShape;
 };
 
@@ -2684,11 +3330,15 @@ struct ListStyle {
 void PrepareStyle() {
     g_style.palette = GetPalette();
     PCWSTR text = L"Segoe UI Variable Text", small = L"Segoe UI Variable Small";
-    g_style.name = MakeFont(small, 12, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    g_style.tab = MakeFont(text, 14, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    g_style.row = MakeFont(text, 14, DWRITE_FONT_WEIGHT_NORMAL);
-    g_style.rowWithEnding = MakeFont(text, 14, DWRITE_FONT_WEIGHT_NORMAL, L'(');
-    g_style.small = MakeFont(small, 12, DWRITE_FONT_WEIGHT_NORMAL);
+    LANGID list = ListLanguage(), windows = GetUserDefaultUILanguage();
+    g_style.name = MakeFont(list, small, 12, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    g_style.tab = MakeFont(list, text, 14, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    g_style.otherTab = MakeFont(list, text, 14, DWRITE_FONT_WEIGHT_NORMAL);
+    g_style.small = MakeFont(list, small, 12, DWRITE_FONT_WEIGHT_NORMAL);
+    g_style.row = MakeFont(windows, text, 14, DWRITE_FONT_WEIGHT_NORMAL);
+    g_style.rowWithEnding =
+        MakeFont(windows, text, 14, DWRITE_FONT_WEIGHT_NORMAL, L'(');
+    g_style.smallRow = MakeFont(windows, small, 12, DWRITE_FONT_WEIGHT_NORMAL);
     g_style.tabShape = MakeTabShape();
 }
 
@@ -2717,7 +3367,7 @@ std::vector<DWORD> FadeIcon(std::vector<DWORD> pixels, float shown) {
     return pixels;
 }
 
-void DrawAppIcon(Row& row, float x, float y) {
+void DrawAppIcon(Palette const& p, Row& row, float x, float y) {
     if (!row.icon) {
         return;
     }
@@ -2732,10 +3382,18 @@ void DrawAppIcon(Row& row, float x, float y) {
                                     row.bitmap.put());
         row.bitmapShown = shown;
     }
-    if (row.bitmap) {
-        g_draw.target->DrawBitmap(
-            row.bitmap.get(),
-            Box{Snap(x), Snap(y), size / g_w.scale, size / g_w.scale}.Edges());
+    if (!row.bitmap) {
+        return;
+    }
+    auto edges = Box{Snap(x), Snap(y), size / g_w.scale, size / g_w.scale}.Edges();
+    if (row.oneColor) {
+        // Direct2D only fills a mask without antialiasing.
+        g_draw.target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+        g_draw.target->FillOpacityMask(row.bitmap.get(), Ink(p.text),
+                                       D2D1_OPACITY_MASK_CONTENT_GRAPHICS, &edges);
+        g_draw.target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    } else {
+        g_draw.target->DrawBitmap(row.bitmap.get(), edges);
     }
 }
 
@@ -2764,7 +3422,7 @@ TextFont const& FontForName(std::wstring const& name) {
 
 void DrawRow(Palette const& p, int index, float y) {
     auto& row = g_w.rows[index];
-    DrawAppIcon(row, kIconX, y + (kRowH - kIcon) / 2);
+    DrawAppIcon(p, row, kIconX, y + (kRowH - kIcon) / 2);
     DrawString(FontForName(row.app.name),
                WithAlpha(p.text, 0.6f + 0.4f * row.shown.value), row.app.name,
                {kNameX, y, kNameW, kRowH});
@@ -2855,7 +3513,7 @@ void DrawTabs(Palette const& p) {
     drawShape(page, p.bg);
     for (int tab : {0, 1}) {
         float on = tab == 0 ? 1 - page : page;
-        DrawString(tab == g_w.tab ? g_style.tab : g_style.row,
+        DrawString(tab == g_w.tab ? g_style.tab : g_style.otherTab,
                    Mix(p.muted, p.text, std::max(on, g_w.tabGlow[tab].value)),
                    tab == 0 ? Text().running : Text().others, TabBox(tab), true);
     }
@@ -2910,6 +3568,10 @@ void HideTooltip() {
     g_w.tooltipFor = kOnNothing;
 }
 
+TextFont const& TooltipFont() {
+    return g_w.tooltipFor == kOnButton ? g_style.small : g_style.smallRow;
+}
+
 void ShowTooltip() {
     int target = g_w.tooltipFor;
     if (target == kOnNothing || g_w.closing) {
@@ -2917,7 +3579,7 @@ void ShowTooltip() {
     }
     bool onButton = target == kOnButton;
     g_w.tooltipText = onButton ? Text().reset : g_w.rows[target].app.name;
-    int w = Px(std::ceil(TextWidth(g_style.small, g_w.tooltipText)) + 2 * 10);
+    int w = Px(std::ceil(TextWidth(TooltipFont(), g_w.tooltipText)) + 2 * 10);
     int h = Px(30);
 
     // Above what it describes, or below when there's no room.
@@ -2966,7 +3628,7 @@ void PaintTooltip(HWND hWnd, HDC hdc) {
     RECT rc;
     GetClientRect(hWnd, &rc);
     if (BeginDraw(hdc, rc, g_style.palette.tooltip)) {
-        DrawString(g_style.small, g_style.palette.text, g_w.tooltipText,
+        DrawString(TooltipFont(), g_style.palette.text, g_w.tooltipText,
                    {0, 0, rc.right / g_w.scale, rc.bottom / g_w.scale}, true);
         g_draw.target->EndDraw();
     }
@@ -3602,7 +4264,8 @@ void AttachFlyout(UIElement const& overflow) {
         g_rightTappedHandler = winrt::box_value(Input::RightTappedEventHandler(
             [](auto const&, Input::RightTappedRoutedEventArgs const& e) {
                 auto source = e.OriginalSource().try_as<DependencyObject>();
-                if (!g_unloading && source && !HasIconViewAncestor(source)) {
+                if (!g_unloading && source && !HasOwnRightClick(source) &&
+                    IsKeyHeld()) {
                     e.Handled(true);
                     OpenWindow();
                 }
@@ -3660,6 +4323,12 @@ void CALLBACK RefilterTimerProc(HWND, UINT, UINT_PTR id, DWORD) {
     }
 }
 
+void RefilterIn(UINT ms) {
+    if (UINT_PTR id = SetTimer(nullptr, 0, ms, RefilterTimerProc)) {
+        g_refilterTimers.push_back(id);
+    }
+}
+
 // While Show positions the flyout, it measures the overflow control: filter
 // right before that, so the flyout opens at the right size.
 using NotificationAreaOverflow_Measure_t =
@@ -3672,6 +4341,9 @@ void WINAPI NotificationAreaOverflow_Measure_Hook(void* pThis,
             if (auto overflow = reinterpret_cast<wf::IInspectable const*>(pThis)
                                     ->try_as<UIElement>()) {
                 AttachFlyout(overflow);
+                if (g_filter) {
+                    g_filter->opening = true;
+                }
                 Refilter();
             }
         } catch (...) {
@@ -3704,11 +4376,8 @@ void WINAPI OverflowXamlIslandManager_Show_Hook(void* pThis,
     }
     if (!g_unloading) {
         // New icons get their labels only once laid out: check again then.
-        for (UINT ms : {60u, 400u}) {
-            if (UINT_PTR id = SetTimer(nullptr, 0, ms, RefilterTimerProc)) {
-                g_refilterTimers.push_back(id);
-            }
-        }
+        RefilterIn(60);
+        RefilterIn(400);
     }
 }
 
@@ -3760,7 +4429,7 @@ HRESULT WINAPI ChevronDataModel_OnIconClicked_Hook(void* pThis, void* args) {
         !IconClickedEventArgs_get_IsSecondaryAction ||
         !IconClickedEventArgs_put_IsSecondaryAction ||
         FAILED(IconClickedEventArgs_get_IsSecondaryAction(args, &secondary)) ||
-        !secondary) {
+        !secondary || !IsKeyHeld()) {
         return ChevronDataModel_OnIconClicked_Original(pThis, args);
     }
 
@@ -3982,6 +4651,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    LoadSettings();
     LoadHidden();
 
     if (HMODULE module = GetSystemTrayModule()) {
@@ -4018,6 +4688,10 @@ void Wh_ModAfterInit() {
     if (module && !g_systemTrayHooked.exchange(true) && HookSystemTray(module)) {
         Wh_ApplyHookOperations();
     }
+}
+
+void Wh_ModSettingsChanged() {
+    LoadSettings();
 }
 
 void Wh_ModBeforeUninit() {
