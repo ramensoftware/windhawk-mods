@@ -2,7 +2,7 @@
 // @id              pbid-tweaks
 // @name            Skins & Tools for Power BI
 // @description     Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs
-// @version         1.9.2
+// @version         1.10.0
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -249,15 +249,21 @@ setting turns both off.
     leaves the originals.
   - With -Replace, on a page that already has a scrims image, the old image moves into the
     backups (unless something else in the report uses it).
-- **Browser storage:** choices made inside Power BI (skin, Classic's style, switches, tool
-  settings, the views set to Power BI's own look, Stencil blocks, templates and removed pages' blocks) are kept in the Power BI page's
-  localStorage under `pbid-skins`; viewer conveniences (folded menu sections, last help tab, dock
-  tab, the one-time menu hint, Color vision's last simulated type, where the Bookmarks list sits
-  and whether it is folded) under `pbid-skins-ui`; Model view notes kept on this PC, and edits
-  not yet saved to the notes file, under `pbid-model-notes`. All three are per Windows user, in
-  Power BI's WebView2 profile. Changing one of this mod's settings applies only that setting; the other
-  choices, the pinned tools and Stencil blocks are kept.
-  Disabling the mod leaves all three keys for next time.
+- **Where your settings live:** choices made inside Power BI (skin, Classic's style, switches,
+  tool settings, the views set to Power BI's own look, Stencil blocks, templates and removed
+  pages' blocks) are kept in `cfg.json`; viewer conveniences (folded menu sections, last help tab,
+  dock tab, the one-time menu hint, Color vision's last simulated type, where the Bookmarks list
+  sits and whether it is folded) in `ui.json`; Model view notes kept on this PC, and edits not yet
+  saved to the notes file, in `notes.json`. All three are in the mod's storage folder, under
+  `state\<your Windows user's SID>`, readable only by you, SYSTEM and Administrators, so a reset
+  of Power BI's browser profile no longer loses them. Versions before 1.10 kept them in Power BI's
+  localStorage (`pbid-skins`, `pbid-skins-ui`, `pbid-model-notes`); the first start moves them
+  over, and deletes each old key only after its file was written and read back. Changing one of
+  this mod's settings applies only that setting; the other choices, the pinned tools and Stencil
+  blocks are kept. Disabling the mod leaves the files for next time. **Uninstalling the mod (or
+  resetting Windhawk) deletes its storage folder, and these files with it:** first use **Export
+  my data** at the bottom of the help panel, which saves all three as one JSON file in your
+  Documents folder.
 
 **Analytic Endeavors** (after Skins on the View ribbon): **Our website** and **More free tools**
 open analyticendeavors.com in your default browser. Nothing is sent before you click one.
@@ -348,6 +354,9 @@ mod's settings.
 // stylesheet and the help panel; scripts/build-mod.mjs refuses a build that loses any of them.
 
 #include <windows.h>
+#include <aclapi.h>
+#include <sddl.h>
+#include <shlobj.h>
 #include <unknwn.h>
 #include <windhawk_utils.h>
 #include <algorithm>
@@ -355,6 +364,7 @@ mod's settings.
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 #include <cstdio>
@@ -398,41 +408,74 @@ function settingsMerge(cfg, was, now, fresh) {
   walk(cfg, was, now, fresh);
   return cfg;
 }
-let __stored = null, __was = null, __stencil = null, __templates = null, __trash = null, __copied = null;
-try {
-  const s = JSON.parse(localStorage.getItem('pbid-skins') || 'null');
-  const st = s && s.cfg && s.cfg.stencil;
-  if (st && typeof st === 'object' && !Array.isArray(st)) {
-    __stencil = {};
-    for (const [rk, pages] of Object.entries(st)) {
-      if (!pages || typeof pages !== 'object' || Array.isArray(pages)) continue;
-      const keep = {};
-      for (const [pk, list] of Object.entries(pages)) if (Array.isArray(list)) keep[pk] = list.filter(b => b && typeof b === 'object');
-      if (Object.keys(keep).length) __stencil[rk] = keep;
-    }
+function storeModes(state, texts) {
+  const holds = (key, text) => {
+    if (typeof text !== 'string') return false;
+    try {
+      const v = JSON.parse(text);
+      const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+      return key === 'cfg' ? obj(v) && obj(v.cfg) : obj(v);
+    } catch { return false; }
+  };
+  const out = {};
+  for (const key of ['cfg', 'ui', 'notes']) {
+    const s = state && state.v === 1 ? state[key] : null;
+    const held = holds(key, texts && texts[key]);
+    if (s && s.mode === 'refused') out[key] = held ? 'legacy' : 'store';
+    else if (!s || (s.mode !== 'store' && s.mode !== 'loading')) out[key] = 'legacy';
+    else out[key] = held ? 'migrate' : 'store';
   }
-  // Saved Stencil templates are the user's work too: a list of { id, name, blocks } objects.
-  const tp = s && s.cfg && s.cfg.stencilTemplates;
-  if (Array.isArray(tp)) __templates = tp.filter(t => t && typeof t === 'object' && Array.isArray(t.blocks));
-  // So are the blocks of removed pages, kept for Restore: a list of { report, page, time, blocks }.
-  const tr = s && s.cfg && s.cfg.stencilTrash;
-  if (Array.isArray(tr)) __trash = tr.filter(t => t && typeof t === 'object' && Array.isArray(t.blocks)).slice(-20);
-  // And the report copies that took blocks once (page/38-stencil.js adoptBlocks), so an emptied copy stays empty.
-)PBT"
-LR"PBT(  const cp = s && s.cfg && s.cfg.stencilCopied;
-  if (Array.isArray(cp)) __copied = cp.filter(r => typeof r === 'string').slice(-100);
-  if (s && s.cfg && typeof s.cfg === 'object' && !Array.isArray(s.cfg)) {
-    if (s.settings === PBT_SETTINGS_KEY) __stored = s.cfg;
-    else {
-      // Made under other settings: kept, with only what changed applied (settingsMerge).
-      let w = null;
-      try { w = JSON.parse(s.settings); } catch {}
-      if (w && typeof w === 'object' && !Array.isArray(w)) { __was = w; __stored = s.cfg; }
+  return out;
+}
+// Where each key lives this session (page/03-store.js): the mod's state (__PBT_STATE__, set by
+// the mod before this runs) and the old localStorage keys, read once here.
+// @legacy-start
+const __texts = (() => { const t = {}; for (const [k, n] of [['cfg', 'pbid-skins'], ['ui', 'pbid-skins-ui'], ['notes', 'pbid-model-notes']]) { try { t[k] = localStorage.getItem(n); } catch { t[k] = null; } } return t; })();
+// @legacy-end
+const __state = typeof __PBT_STATE__ !== 'undefined' && __PBT_STATE__ && __PBT_STATE__.v === 1 ? __PBT_STATE__ : null;
+const PBT_STORE_START = { state: __state, modes: storeModes(__state, __texts), texts: __texts };
+// The config from a stored { settings, cfg } (the old key's shape; the mod's file keeps the
+// settings tag as the member "@settings"), or the settings alone when there is none.
+const PBT_CFG_FROM = s => {
+  let __stored = null, __was = null, __stencil = null, __templates = null, __trash = null, __copied = null;
+  try {
+    const st = s && s.cfg && s.cfg.stencil;
+    if (st && typeof st === 'object' && !Array.isArray(st)) {
+      __stencil = {};
+      for (const [rk, pages] of Object.entries(st)) {
+        if (!pages || typeof pages !== 'object' || Array.isArray(pages)) continue;
+        const keep = {};
+        for (const [pk, list] of Object.entries(pages)) if (Array.isArray(list)) keep[pk] = list.filter(b => b && typeof b === 'object');
+        if (Object.keys(keep).length) __stencil[rk] = keep;
+      }
     }
-  }
-} catch {}
-const __fresh = { ...__defaults, ...__settings, features: { ...__defaults.features, ...(__settings.features || {}) }, qa: { ...__defaults.qa, ...(__settings.qa || {}) }, lint: { ...__defaults.lint, ...(__settings.lint || {}) }, ...(__stencil ? { stencil: __stencil } : {}), ...(__templates && __templates.length ? { stencilTemplates: __templates } : {}), ...(__trash && __trash.length ? { stencilTrash: __trash } : {}), ...(__copied && __copied.length ? { stencilCopied: __copied } : {}) };
-const PBT_CONFIG = !__stored ? __fresh : __was ? settingsMerge(__stored, __was, __settings, __fresh) : __stored;
+    // Saved Stencil templates are the user's work too: a list of { id, name, blocks } objects.
+    const tp = s && s.cfg && s.cfg.stencilTemplates;
+    if (Array.isArray(tp)) __templates = tp.filter(t => t && typeof t === 'object' && Array.isArray(t.blocks));
+    // So are the blocks of removed pages, kept for Restore: a list of { report, page, time, blocks }.
+    const tr = s && s.cfg && s.cfg.stencilTrash;
+    if (Array.isArray(tr)) __trash = tr.filter(t => t && typeof t === 'object' && Array.isArray(t.blocks)).slice(-20);
+    // And the report copies that took blocks once (page/38-stencil.js adoptBlocks), so an emptied copy stays empty.
+    const cp = s && s.cfg && s.cfg.stencilCopied;
+    if (Array.isArray(cp)) __copied = cp.filter(r => typeof r === 'string').slice(-100);
+    if (s && s.cfg && typeof s.cfg === 'object' && !Array.isArray(s.cfg)) {
+      if (s.settings === PBT_SETTINGS_KEY) __stored = s.cfg;
+      else {
+        // Made under other settings: kept, with only what changed applied (settingsMerge).
+        let w = null;
+        try { w = JSON.parse(s.settings); } catch {}
+        if (w && typeof w === 'object' && !Array.isArray(w)) { __was = w; __stored = s.cfg; }
+      }
+    }
+  } catch {}
+  const __fresh = { ...__defaults, ...__settings, features: { ...__defaults.features, ...(__settings.features || {}) }, qa: { ...__defaults.qa, ...(__settings.qa || {}) }, lint: { ...__defaults.lint, ...(__settings.lint || {}) }, ...(__stencil ? { stencil: __stencil } : {}), ...(__templates && __templates.length ? { stencilTemplates: __templates } : {}), ...(__trash && __trash.length ? { stencilTrash: __trash } : {}), ...(__copied && __copied.length ? { stencilCopied: __copied } : {}) };
+  return !__stored ? __fresh : __was ? settingsMerge(__stored, __was, __settings, __fresh) : __stored;
+};
+// cfg from the mod's file in store mode (its "@settings" member taken out), else from the old key
+// as 1.9 read it; a key still loading in the mod starts from the settings.
+const PBT_CONFIG = PBT_CFG_FROM(PBT_STORE_START.modes.cfg === 'store'
+  ? (__state.cfg.mode === 'store' && __state.cfg.data && typeof __state.cfg.data === 'object' ? (({ '@settings': settings, ...cfg }) => ({ settings, cfg }))(__state.cfg.data) : null)
+  : (() => { try { return JSON.parse(__texts.cfg || 'null'); } catch { return null; } })());
 const PBT_SKINS = {"luna":{"short":"Blue","name":"Blue Hills","order":1,"splash":["Welcome","Blue sky, green hills."],"confetti":{"shapes":["square"],"colors":["#f25022","#7fba00","#00a4ef","#ffb900"]},"sound":{"wave":"sine","notes":[659,784,988,1319],"step":0.12,"len":0.5},"palette":{"ramp":[["#000000","#ece9d8"],["#141414","#f1efe2"],["#292929","#ffffff"],["#3d3d3d","#d6d2c2"],["#5c5c5c","#aca899"],["#8f8f8f","#716f64"],["#d6d6d6","#1f1f1f"],["#ffffff","#000000"]],"accent":"#316ac5","vars":{"font":"Tahoma, \"Segoe UI\", sans-serif","title-font":"\"Trebuchet MS\", Tahoma, sans-serif","titlebar-bg":"linear-gradient(180deg, #0997ff 0%, #0053ee 9%, #0050ee 40%, #0066ff 86%, #005bff 94%, #003dd7 100%)","titlebar-fg":"#ffffff","titlebar-hover":"rgba(255, 255, 255, .25)","icon":"#ffffff","icon-alt":"#cfe0ff","search-bg":"rgba(255, 255, 255, .92)","icon-fill":"#ffffff","tabs-bg":"#ece9d8","tab-fg":"#000000","tab-active-bg":"#fcfcfe","tab-active-fg":"#000000","tab-hover-bg":"#fff4d1","tab-radius":"3px","file-bg":"linear-gradient(180deg, #3c9a3c, #2d7d2d)","file-fg":"#ffffff","ribbon-bg":"linear-gradient(180deg, #fcfcfe 0%, #f4f3ee 100%)","ribbon-border":"1px solid #919b9c","group-fg":"#215dc6","nav-bg":"linear-gradient(180deg, #5f8ee0, #4a5fc8)","icon-nav":"#ffffff","icon-active":"#ffffff","nav-active-bg":"rgba(0, 20, 90, .35)","pagetabs-bg":"#ece9d8","pagetab-bg":"linear-gradient(180deg, #ffffff, #ecebe5)","pagetab-active-bg":"#fcfcfe","panehead-bg":"linear-gradient(90deg, #ffffff 0%, #c6d3f7 100%)","panehead-fg":"#215dc6","status-bg":"linear-gradient(180deg, #f0eee3, #e3dfcd)","status-fg":"#000000","gutter":"radial-gradient(120% 60% at 30% 108%, #5fa83a 0 40%, transparent 41%), radial-gradient(90% 50% at 85% 112%, #4c9a2a 0 45%, transparent 46%), linear-gradient(180deg, #2f6fd8 0%, #6aa5ee 55%, #bcd9f7 80%, #5fa83a 81%)","ui-bg":"#ffffff","ui-fg":"#000000","ui-border":"#7f9db9","ui-font":"Tahoma, sans-serif","ui-radius":"4px","hover-bg":"#fff4d1","hover-ring":"#ffc83c","hover-radius":"3px","avatar-bg":"rgba(255, 255, 255, .2)","nav-hover-bg":"rgba(255, 255, 255, .2)","wc-glyph":"14px","search-fg":"#3a4a6b"}},"css":"/* Luna: glossy blue title bar, beige chrome, white tabs with the orange hover line. */\n)PBT"
 LR"PBT(html[data-pbt-skin=\"luna\"] div.titlebar .title { font: bold 13px \"Trebuchet MS\", Tahoma, sans-serif !important; text-shadow: 1px 1px #0a1f8a; }\nhtml[data-pbt-skin=\"luna\"] div.titlebar .timestamp { text-shadow: 1px 1px #0a1f8a; }\n\n\n/* XP tabs: raised white tab, orange line along the top when hovered or selected. */\nhtml[data-pbt-skin=\"luna\"] #tablist button[role=\"tab\"] { border: 1px solid transparent !important; }\nhtml[data-pbt-skin=\"luna\"] #tablist button[role=\"tab\"]:hover { box-shadow: inset 0 3px 0 #ffc83c; border-color: #919b9c !important; }\nhtml[data-pbt-skin=\"luna\"] #tablist button[role=\"tab\"][aria-selected=\"true\"] {\n  border-color: #919b9c !important; border-bottom-color: #fcfcfe !important; box-shadow: inset 0 3px 0 #e68b2c;\n}\nhtml[data-pbt-skin=\"luna\"] #tablist button[role=\"tab\"]::after { display: none !important; }\nhtml[data-pbt-skin=\"luna\"] [id=\"Ribbon-file\"] { border-radius: 0 8px 8px 0 !important; font-style: italic; font-weight: bold; }\n)PBT"
 LR"PBT(\n/* Ribbon: rounded panel; buttons get the XP hover. */\nhtml[data-pbt-skin=\"luna\"] .ribbonContainer .bottomBarContainer { border-radius: 0 0 4px 4px !important; }\n\n/* Explorer style task panes. */\nhtml[data-pbt-skin=\"luna\"] .sidePane, html[data-pbt-skin=\"luna\"] .outspacePane { border-left: 1px solid #7f9db9 !important; }\nhtml[data-pbt-skin=\"luna\"] :is(.pane-header, .outspacePane .paneHeader) { border-radius: 4px 4px 0 0; font-weight: bold; }\n\n/* Page tabs */\nhtml[data-pbt-skin=\"luna\"] .carouselScrollPane li.section, html[data-pbt-skin=\"luna\"] button.section.static.create .thumbnail-container { border: 1px solid #919b9c !important; border-bottom: 0 !important; }\nhtml[data-pbt-skin=\"luna\"] .carouselScrollPane li.section.selected { box-shadow: inset 0 3px 0 #e68b2c; }\n\n/* Scrollbars */\nhtml[data-pbt-skin=\"luna\"] ::-webkit-scrollbar { width: 16px; height: 16px; background: #f4f3ee; }\nhtml[data-pbt-skin=\"luna\"] ::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #c8d6fb, #b2c8f8); border: 1px solid #fff; border-radius: 3px; box-shadow: inset 0 0 0 1px #7f9db9; }\n\n/* Office icons draw their outlines light grey for dark ribbons; darken them on this light one. */\n)PBT"
@@ -693,13 +736,14 @@ LR"PBT(pbt.every = (ms, fn) => {
 };
 
 // Two hosts, named by PBT_HOST:
-//   'mod'       the Windhawk mod inside Power BI. Choices live in this origin's localStorage,
-//               which every Power BI view shares and which survives restarts; views follow
-//               each other through the storage event. Never WebView2's message channel:
-//               Power BI's own bridge parses every message there as one of its commands.
+//   'mod'       the Windhawk mod inside Power BI. Choices live in the mod's own storage since
+//               1.10 (pbt.store, page/03-store.js), which every Power BI view and window
+//               follows; a key the mod cannot keep stays in this origin's localStorage as in
+//               1.9, and views follow each other there through the storage event. Never
+//               WebView2's message channel: Power BI's own bridge parses every message there as
+//               one of its commands.
 //   'devtools'  the development injector: DevTools bindings pbtSave and pbtLog.
 const HOST = typeof PBT_HOST !== 'undefined' ? PBT_HOST : 'devtools';
-const STORE_KEY = 'pbid-skins';
 pbt.log = msg => {
   try {
     if (HOST === 'devtools' && window.pbtLog) window.pbtLog(String(msg));
@@ -728,7 +772,7 @@ pbt.save = () => {
   if (HOST === 'devtools' && pbt.cfg.skin !== was) pbt.log(`skin saved as ${pbt.cfg.skin} (was ${was}) by ${(new Error().stack || '').split('\n').slice(2, 7).map(s => s.trim()).join(' < ')}`);
   pbt.savedSkin = pbt.cfg.skin;
   try {
-    if (HOST === 'mod') localStorage.setItem(STORE_KEY, JSON.stringify({ settings: typeof PBT_SETTINGS_KEY !== 'undefined' ? PBT_SETTINGS_KEY : '', cfg: pbt.cfg }));
+    if (HOST === 'mod') pbt.store.saveCfg();
     else if (window.pbtSave) window.pbtSave(JSON.stringify(pbt.cfg));
   } catch (e) {
     // A full or blocked store (QuotaExceededError) would otherwise look saved and be gone at the
@@ -741,7 +785,8 @@ pbt.save = () => {
   }
 };
 
-// A choice made in another view (Report, Table, DAX query, ...) arrives as a storage event.
+// A choice made in another view (Report, Table, DAX query, ...) or another Power BI window: from
+// pbt.store, or while cfg is kept in localStorage, as a storage event.
 pbt.receive = cfg => {
   if (!cfg || typeof cfg.skin !== 'string' || typeof cfg.features !== 'object') return;
   pbt.cfg = cfg;
@@ -750,24 +795,23 @@ pbt.receive = cfg => {
 };
 if (HOST === 'mod') {
   pbt.on(window, 'storage', e => {
-    if (e.key !== STORE_KEY || !e.newValue) return;
-    try { pbt.receive(JSON.parse(e.newValue).cfg); } catch {}
-)PBT"
-LR"PBT(  });
+    const cfg = pbt.store && pbt.store.cfgOfEvent(e);
+    if (cfg) pbt.receive(cfg);
+  });
 }
 
-// Per-viewer conveniences (collapsed menu sections, the last help tab) live in the page's own
-// localStorage under one key; never the choices themselves, which have their store above.
-const UI_KEY = 'pbid-skins-ui';
+// Per-viewer conveniences (collapsed menu sections, the last help tab) live under a key of their
+// own in pbt.store (ui); never the choices themselves, which have their key above.
 pbt.ui = {
-  read() { try { return JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch { return {}; } },
+  read() { try { return (pbt.store && pbt.store.get('ui')) || {}; } catch { return {}; } },
   get(key, dflt) { const v = this.read()[key]; return v === undefined ? dflt : v; },
-  set(key, value) { try { const s = this.read(); s[key] = value; localStorage.setItem(UI_KEY, JSON.stringify(s)); } catch {} },
-  reset() { try { localStorage.removeItem(UI_KEY); } catch {} },
+  set(key, value) { try { const s = this.read(); s[key] = value; pbt.store.set('ui', s); } catch {} },
+  reset() { try { pbt.store.set('ui', null); } catch {} },
 };
 
 pbt.feature = name => !!(pbt.cfg.features || {})[name];
-pbt.setFeature = (name, on) => {
+)PBT"
+LR"PBT(pbt.setFeature = (name, on) => {
   pbt.cfg.features[name] = on;
   pbt.save();
   pbt.modules.forEach(m => m.onConfig && m.onConfig());
@@ -808,8 +852,7 @@ pbt.typingIn = typingIn;
 pbt.on(window, 'keydown', e => {
   if (!e.ctrlKey || !e.altKey || e.metaKey) return;
   const inField = typingIn((e.composedPath && e.composedPath()[0]) || e.target);
-)PBT"
-LR"PBT(  const altGraph = !!(e.getModifierState && e.getModifierState('AltGraph'));
+  const altGraph = !!(e.getModifierState && e.getModifierState('AltGraph'));
   const k = (e.key || '').toLowerCase();
   const letter = /^[a-z]$/.test(k) ? k : !inField && /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : '';
   const hk = letter ? pbt.hotkeys.find(h => h.key === letter)
@@ -1672,20 +1715,816 @@ pbt.start = () => {
 };
 
 )PBT"
+LR"PBT(// ---- 03-store.js ----
+// pbt.store: where the page keeps its three values: cfg (the choices, Stencil blocks, templates and
+// trash, saved by pbt.save), ui (the viewer conveniences of pbt.ui) and notes (the PC copy of Model
+// view notes, page/42-notes.js).
+//
+// In the mod since 1.10 each lives in a file of the mod's own storage (windhawk/pbid-skins.template.cpp,
+// the state store), which survives a reset of Power BI's browser profile; in 1.9 they lived in this
+// origin's localStorage under the old keys. Each key is in one mode for the session:
+//   store    the mod's file holds it. The page keeps base, the value as the mod last confirmed it,
+//            and sends only the members that differ from it (a patch), 300 ms after a change.
+//   migrate  the old key still holds it: the page reads and writes the old key exactly as 1.9 did,
+//            and sends the whole value once (an import). Only after the mod confirmed the file
+//            (written, renamed and read back) is the old key deleted and the key in store mode.
+//   legacy   the old key, as 1.9 did, for the whole session: the mod refused (no folder, over the
+//            cap) or is not there while the old key holds a value, or a change waited 30 s for its
+//            answer. Never deleted here.
+//   off      the development injector's cfg (its pbtSave binding); ui and notes are legacy there.
+//
+// The mod asks each view about once a second (pbt.io.take, which adds take() below to its answer)
+// and calls ack, nack and receive here. Every change waiting is also kept, at once, in a journal of
+// this view, localStorage pbid-store-pending-<viewId> with a heartbeat the mod's ask refreshes, so a
+// view that dies before the answer loses nothing: another view replays a journal whose heartbeat is
+// 30 s old. A key that went back to the old key keeps a mark beside it (pbid-store-fallback-<key>:
+// the file's epoch, the rev the page had all of and the id of a request still in flight), so the
+// next start's merge knows which values are newer than the file's. A key whose value never comes
+// (the mod refused its folder) keeps its changes in the journal alone, for the next start.
+const STORE_KEYS = ['cfg', 'ui', 'notes'];
+const STORE_DEL = Object.freeze({ $del: true });
+const STORE_JOURNAL = 'pbid-store-pending-';
+const STORE_MARK = 'pbid-store-fallback-';
+// The longest member name the mod takes, at either level (kNameMax in the mod): notes members are
+// named by the report folder's full path.
+const STORE_NAME_MAX = 4096;
+// Member paths below the top level: per member for these objects, per element by these fields for
+// these arrays (the mod finds the element whose fields equal the ones named).
+const STORE_DEEP = {
+  cfg: { features: 'o', qa: 'o', lint: 'o', stencilWriteOk: 'o', stencil: 'o', stencilTemplates: ['id'], stencilTrash: ['report', 'page', 'time'] },
+  ui: {},
+  notes: {},
+};
+
+// @legacy-start
+// The old localStorage keys, the only code that names them (scripts/build-mod.mjs checks that),
+// with the payload's own first read in build-mod.mjs.
+const storeLegacy = {
+  names: { cfg: 'pbid-skins', ui: 'pbid-skins-ui', notes: 'pbid-model-notes' },
+  read(key) { try { return localStorage.getItem(this.names[key]); } catch { return null; } },
+  // Throws when the browser refuses (QuotaExceededError); the caller says so.
+  write(key, text) { localStorage.setItem(this.names[key], text); },
+  remove(key) { try { localStorage.removeItem(this.names[key]); } catch {} },
+  // A storage event for the old cfg key (another view in legacy mode saved): its cfg, else null.
+  cfgOfEvent(e) {
+    if (!e || e.key !== this.names.cfg || !e.newValue) return null;
+    try { return JSON.parse(e.newValue).cfg || null; } catch { return null; }
+  },
+};
+// @legacy-end
+
+pbt.store = {
+  keys: {},
+  viewId: '',
+  seq: 0,
+  exports: [],
+)PBT"
+LR"PBT(  warned: {},
+  // ---- pure helpers (tested in scripts/tool-check.mjs) ----
+  isObj: v => !!v && typeof v === 'object' && !Array.isArray(v),
+  nameOk: s => typeof s === 'string' && s.length > 0 && s.length <= STORE_NAME_MAX && !s.includes('\x1f'),
+  isDel: v => !!v && typeof v === 'object' && !Array.isArray(v) && v.$del === true && Object.keys(v).length === 1,
+  clone: v => v === undefined ? undefined : JSON.parse(JSON.stringify(v)),
+  // The value a key's old localStorage text holds, as the mod's file keeps it, or null when it is
+  // not one (then it is never imported and never deleted). cfg's text is { settings, cfg }: the
+  // file keeps the cfg members with the settings tag as the member "@settings".
+  dataOf(key, text) {
+    if (typeof text !== 'string') return null;
+    let v;
+    try { v = JSON.parse(text); } catch { return null; }
+    if (key !== 'cfg') return this.isObj(v) ? v : null;
+    if (!this.isObj(v) || !this.isObj(v.cfg)) return null;
+    return { ...v.cfg, '@settings': typeof v.settings === 'string' ? v.settings : '' };
+  },
+  // The old key's text for a value (legacy mode writes it).
+  textOf(key, data) {
+    if (key !== 'cfg') return JSON.stringify(data || {});
+    const { '@settings': settings, ...cfg } = data || {};
+    return JSON.stringify({ settings: typeof settings === 'string' ? settings : '', cfg });
+  },
+  // The selector of an array element by its identifying fields (JSON text), or null when it has none.
+  selector(el, fields) {
+    if (!this.isObj(el)) return null;
+    const s = {};
+    for (const f of fields) {
+      const v = el[f];
+      if (v === undefined || v === null || typeof v === 'object') return null;
+      s[f] = v;
+    }
+    return JSON.stringify(s);
+  },
+  // Entries [path, value] that turn base into cur: per member, one level deeper where STORE_DEEP
+  // says, { $del: true } for a removal (pure).
+  diff(key, base, cur) {
+    const J = JSON.stringify, own = Object.prototype.hasOwnProperty;
+    base = this.isObj(base) ? base : {};
+    cur = this.isObj(cur) ? cur : {};
+    const deep = STORE_DEEP[key] || {}, out = [], top = [];
+    for (const m of Object.keys(base)) if (cur[m] === undefined && base[m] !== undefined) { out.push([[m], STORE_DEL]); top.push([[m], STORE_DEL]); }
+    for (const m of Object.keys(cur)) {
+      const c = cur[m], b = base[m];
+      if (c === undefined || (b !== undefined && J(b) === J(c))) continue;
+      top.push([[m], c]);
+      const kind = deep[m];
+      let sub = null;
+      if (kind === 'o' && this.isObj(b) && this.isObj(c)) {
+        sub = [];
+        for (const k of Object.keys(b)) if (!own.call(c, k) || c[k] === undefined) sub.push([[m, k], STORE_DEL]);
+        for (const k of Object.keys(c)) if (c[k] !== undefined && (!own.call(b, k) || J(b[k]) !== J(c[k]))) sub.push([[m, k], c[k]]);
+      } else if (Array.isArray(kind) && Array.isArray(b) && Array.isArray(c)) sub = this.arrayDiff(m, kind, b, c);
+      if (sub && sub.every(([p]) => this.nameOk(p[1]))) out.push(...sub);
+      else out.push([[m], c]);
+    }
+    // The mod takes at most 4096 entries a request: past that, whole members.
+)PBT"
+LR"PBT(    return out.length > 4000 ? top : out;
+  },
+  // An array diffed per element, or null when it cannot be (an element without its fields, two
+  // with the same, kept elements reordered, or a new one before a kept one): then it goes whole.
+  arrayDiff(m, fields, b, c) {
+    const J = JSON.stringify;
+    const sels = list => {
+      const out = [], seen = new Set();
+      for (const el of list) { const s = this.selector(el, fields); if (s === null || seen.has(s)) return null; seen.add(s); out.push(s); }
+      return out;
+    };
+    const bs = sels(b), cs = sels(c);
+    if (!bs || !cs) return null;
+    const inB = new Map(bs.map((s, i) => [s, b[i]])), inC = new Set(cs);
+    if (J(bs.filter(s => inC.has(s))) !== J(cs.filter(s => inB.has(s)))) return null;
+    let lastKept = -1;
+    cs.forEach((s, i) => { if (inB.has(s)) lastKept = i; });
+    if (cs.some((s, i) => !inB.has(s) && i < lastKept)) return null;
+    const out = [];
+    for (const s of bs) if (!inC.has(s)) out.push([[m, s], STORE_DEL]);
+    cs.forEach((s, i) => { if (!inB.has(s) || J(inB.get(s)) !== J(c[i])) out.push([[m, s], c[i]]); });
+    return out;
+  },
+  // Entries applied to obj the way the mod applies them (ApplyEntry): [] the whole value, [m] a
+  // member, [m, sub] a member of an object or the array element sub names; returns the result.
+  apply(obj, entries) {
+    const J = JSON.stringify;
+    if (!this.isObj(obj)) obj = {};
+    for (const [path, value] of entries) {
+      const del = this.isDel(value);
+      if (!path.length) { obj = this.isObj(value) ? this.clone(value) : {}; continue; }
+      const [m, sub] = path;
+      if (path.length === 1) { if (del) delete obj[m]; else obj[m] = this.clone(value); continue; }
+      let top = obj[m];
+      if (top === undefined) { if (del) continue; top = obj[m] = {}; }
+      if (Array.isArray(top) && sub[0] === '{') {
+        let sel;
+        try { sel = JSON.parse(sub); } catch { continue; }
+        const i = top.findIndex(el => this.isObj(el) && Object.keys(sel).every(f => J(el[f]) === J(sel[f])));
+        if (i >= 0) { if (del) top.splice(i, 1); else top[i] = this.clone(value); }
+        else if (!del) top.push(this.clone(value));
+        continue;
+      }
+      if (!this.isObj(top)) { if (del) continue; top = obj[m] = {}; }
+      if (del) delete top[sub]; else top[sub] = this.clone(value);
+    }
+    return obj;
+  },
+  // The member revs as a map (path joined by U+001F), from the mod's [[path, rev], ...] (pure).
+  revMap(list) {
+    const r = {};
+    for (const x of Array.isArray(list) ? list : []) if (Array.isArray(x) && Array.isArray(x[0]) && Number.isFinite(x[1])) r[x[0].join('\x1f')] = x[1];
+    return r;
+  },
+  // The newest rev a path changed at, as the mod reckons it (EffectiveRev): its own, its parent's,
+  // or for a top-level path any member's below it (pure).
+  revOf(revs, path) {
+    const own = path.join('\x1f'), below = `${path[0]}\x1f`;
+    let r = 0;
+    for (const [k, v] of Object.entries(revs || {})) if ((k === own || k === path[0] || (path.length === 1 && k.startsWith(below))) && v > r) r = v;
+    return r;
+  },
+  // The value at a member path in obj, as apply() finds it (undefined: none) (pure).
+  valueAt(obj, path) {
+    const J = JSON.stringify;
+    if (!this.isObj(obj) || !path.length) return undefined;
+    const top = obj[path[0]];
+    if (path.length === 1) return top;
+    const sub = path[1];
+    if (Array.isArray(top) && sub[0] === '{') {
+      let sel;
+      try { sel = JSON.parse(sub); } catch { return undefined; }
+      return top.find(el => this.isObj(el) && Object.keys(sel).every(f => J(el[f]) === J(sel[f])));
+    }
+    return this.isObj(top) ? top[sub] : undefined;
+  },
+  // The three-way merge when the old key changed after it was imported (a downgrade round trip, or
+  // a 1.9 document still open after a live update). base is what was imported (null: never), ours
+  // the old key's value now, file the file's value with its member revs and importRev. Every member
+  // where ours differs from the file: when the file has not changed it since upTo, ours is applied
+  // (removals too); else the file keeps its value, and ours goes to conflicts (Help counts them;
+  // Export my data saves them) unless ours is still what was imported (the old key never changed
+  // it). The old key's mark (this page code put the value back there) says more:
+  //   sure     the file rev the page had every change of, when the file's epoch is still the same
+  //   landed   the rev the page's last request in flight went in at (the file's seqs): its members
+  //            are the page's own too (pure).
+  // The old key only ever holds a whole value: this page code writes it only on top of a value it
+  // read there, or with the mod's whole value (a key whose value never came writes nothing there).
+  // Without that mark, the old key may have been written by 1.9 starting from its defaults (after a
+  // downgrade the old key was already gone): a member it lacks, or holds at its default (defaults,
+  // the value the page starts from with nothing stored), is not known to be a change, so it never
+  // replaces the file's and goes to conflicts instead. A whole object (a member not diffed per
+  // member) is taken apart the same way: the file keeps what in it ours lacks or holds at the
+  // default, and takes ours' real edits (pure).
+  merge(key, base, ours, file, revs, importRev, at, sure = 0, { landed = 0, defaults = {} } = {}) {
+    const J = JSON.stringify, m = [], conflicts = [], upTo = Math.max(importRev, Number(sure) || 0);
+    const r = landed > 0 ? Object.fromEntries(Object.entries(revs || {}).map(([k, v]) => [k, v === landed ? 0 : v])) : revs;
+    // Without a mark past the import, ours still as imported is never newer (the file's member revs
+    // may have dropped the member's: it keeps at most 4096).
+)PBT"
+LR"PBT(    const marked = upTo > importRev;
+    // A mark at all (its rev at or past the import): the page had the file's whole value, so ours
+    // is the page's own, removals and defaults too.
+    const hasMark = (Number(sure) || 0) > 0 && Number(sure) >= importRev;
+    const at0 = (o, k) => (this.isObj(o) ? o[k] : undefined);
+    for (const [path, value] of this.diff(key, file || {}, ours)) {
+      const v = this.isDel(value) ? undefined : value, asImported = J(this.valueAt(base || {}, path)) === J(v);
+      if (asImported && !marked) continue;
+      const fv = this.valueAt(file || {}, path);
+      if (!hasMark && this.isObj(v) && this.isObj(fv) && this.revOf(r, path) <= upTo) {
+        const bv = this.valueAt(base || {}, path), dv = this.valueAt(defaults || {}, path), out = this.clone(fv);
+        for (const k of new Set([...Object.keys(fv), ...Object.keys(v)])) {
+          const o = v[k];
+          if (J(o) === J(fv[k]) || J(o) === J(at0(bv, k))) continue;
+          if (o !== undefined && J(o) !== J(at0(dv, k))) out[k] = o;
+          else conflicts.push({ at, from: 'localstorage', path: [...path, k], value: o === undefined ? STORE_DEL : o });
+        }
+        if (J(out) !== J(fv)) m.push([path, 0, out]);
+        continue;
+      }
+      const known = hasMark || (v !== undefined && J(this.valueAt(defaults || {}, path)) !== J(v));
+      if (this.revOf(r, path) <= upTo && known) { m.push([path, 0, value]); continue; }
+      if (asImported) continue;
+      conflicts.push({ at, from: 'localstorage', path, value });
+    }
+    return { m, conflicts };
+  },
+  // The value the page starts from with nothing stored (cfg: the defaults with the mod's settings).
+  defaultsOf(key) {
+    try { return key === 'cfg' && this.owners && this.owners.cfg.defaults ? this.owners.cfg.defaults() || {} : {}; } catch { return {}; }
+  },
+
+  // ---- the keys ----
+  // Called once below. start: PBT_STORE_START from scripts/build-mod.mjs (state, modes, texts), or
+  // none in the development injector.
+  init(start, owners) {
+    this.viewId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`.replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
+    this.owners = owners;
+    for (const key of STORE_KEYS) {
+      const mode = start ? start.modes[key] : key === 'cfg' ? 'off' : 'legacy';
+      const st = start && start.state && start.state[key];
+      // sure: the rev up to which base holds every change of the file (0: not known); pendingId: the
+      // id the changes after the request in flight were journaled under, sent with them.
+      // refused: why the mod's value will never come this session (its folder refused); drop:
+      // entries the mod kept out (newer members there), taken back when its whole value comes.
+      const S = this.keys[key] = { key, mode, loaded: false, epoch: '', rev: 0, sure: 0, stale: false, base: {}, live: {}, revs: {}, conflicts: 0,
+        queue: [], inflight: null, ready: false, since: 0, retryAt: 0, fails: 0, settleText: null, debounce: 0, pendingId: null, fell: false,
+        refused: '', drop: null };
+      if (mode === 'store') {
+        if (st && st.mode === 'store') {
+          Object.assign(S, { loaded: true, epoch: String(st.epoch || ''), rev: Number(st.rev) || 0, sure: Number(st.rev) || 0, base: this.isObj(st.data) ? this.clone(st.data) : {}, revs: this.revMap(st.mrev), conflicts: Number(st.conflicts) || 0 });
+          this.notice(key, st.note);
+        }
+        // Not loaded yet: the defaults, changes kept and sent once the mod's value arrives.
+        if (key !== 'cfg') S.live = this.clone(S.base);
+        if (!S.loaded) S.base = this.clone(this.value(key));
+        if (st && st.mode === 'refused') S.refused = String(st.reason || 'refused');
+      }
+      if (mode === 'migrate') S.queue.push({ kind: 'import' });
+    }
+  },
+  mode(key) { return (this.keys[key] || {}).mode || 'legacy'; },
+  // Whether the key's value is here: false while the mod's file is still loading (a change made then
+  // would be made to defaults). pbt-store-loaded (detail { key }) fires on window when it arrives.
+  ready(key) { const S = this.keys[key]; return !S || S.mode !== 'store' || S.loaded; },
+  // Why the key's value will not come this session ('' while it may).
+  refusedOf(key) { const S = this.keys[key]; return S && S.mode === 'store' && !S.loaded ? S.refused : ''; },
+  legacy(key) { const m = this.mode(key); return m === 'legacy' || m === 'migrate'; },
+  // The value as this page has it now.
+  value(key) {
+    const S = this.keys[key];
+    if (key === 'cfg') return this.owners.cfg.get();
+    if (S && S.mode === 'store') return S.live;
+    return this.dataOf(key, storeLegacy.read(key)) || {};
+  },
+  // ui and notes: the value (a fresh object read from the old key in legacy mode; the kept one,
+  // which callers change and hand back to set, in store mode).
+)PBT"
+LR"PBT(  get(key) { return this.value(key); },
+  // ui and notes: a new value (null: empty). false when it could not be kept (the browser storage
+  // refused, in legacy mode).
+  set(key, data) {
+    const S = this.keys[key];
+    if (S.mode === 'store') { S.live = this.isObj(data) ? data : {}; this.changed(key); return true; }
+    try {
+      if (data === null) { storeLegacy.remove(key); this.unmark(key); }
+      else this.legacyWrite(S, this.textOf(key, data));
+      return true;
+    } catch (e) { pbt.log(`${key} not kept: ${e && e.message}`); return false; }
+  },
+  // cfg (pbt.save): throws when the browser storage refuses, in legacy mode.
+  saveCfg() {
+    const S = this.keys.cfg;
+    if (S.mode === 'off') return;
+    if (S.mode === 'store') return void this.changed('cfg');
+    this.legacyWrite(S, this.textOf('cfg', this.value('cfg')));
+  },
+  // The old key written (throws when the browser refuses). Its mark follows the text, so the next
+  // start's merge still knows it: this page's own (it went back to the old key), or the one the text
+  // it replaces had (another view went back; this one writes on top of that value).
+  legacyWrite(S, text) {
+    const prev = storeLegacy.read(S.key), mark = S.fell || (prev === null ? null : this.markOf(S.key, prev));
+    storeLegacy.write(S.key, text);
+    if (mark) try { localStorage.setItem(STORE_MARK + S.key, JSON.stringify({ ...mark, hash: pbt.io.hash(text) })); } catch {}
+  },
+  // The mark of a key's old key: { epoch, rev, pend } when it still holds the text it was made for.
+  markOf(key, text) {
+    try {
+      const m = JSON.parse(localStorage.getItem(STORE_MARK + key));
+      return m && typeof m.epoch === 'string' && Number.isFinite(m.rev) && m.hash === pbt.io.hash(text) ? m : null;
+    } catch { return null; }
+  },
+  unmark(key) { try { localStorage.removeItem(STORE_MARK + key); } catch {} },
+  cfgOfEvent(e) { return this.legacy('cfg') ? storeLegacy.cfgOfEvent(e) : null; },
+  // A change in store mode: kept in the journal at once (as 1.9 wrote localStorage at once), sent
+  // 300 ms after the last one.
+  changed(key) {
+    const S = this.keys[key];
+    if (!S.since) S.since = Date.now();
+    if (!S.loaded && S.refused) this.warnRefused();
+    this.journalWrite();
+    clearTimeout(S.debounce);
+    S.debounce = setTimeout(() => { S.ready = true; }, 300);
+  },
+  // Kept for the demo recorder (scripts/record-demos.mjs): the value as text, and back.
+  snapshot(key) { return this.legacy(key) || this.mode(key) === 'off' ? storeLegacy.read(key) : JSON.stringify(this.value(key)); },
+  restore(key, text) {
+    if (this.legacy(key) || this.mode(key) === 'off') { if (text === null) storeLegacy.remove(key); else storeLegacy.write(key, text); return; }
+    const d = text === null ? {} : this.dataOf(key, text) || {};
+    if (key === 'cfg') this.owners.cfg.set(d); else this.set(key, d);
+  },
+  conflictCount() { return STORE_KEYS.reduce((n, k) => n + (this.keys[k].mode === 'store' ? this.keys[k].conflicts : 0), 0); },
+  // A key the mod restored from its backup or had to start empty: said once.
+  notice(key, note) {
+    if ((note !== 'restored' && note !== 'reset') || this.warned[`note-${key}`]) return;
+    this.warned[`note-${key}`] = true;
+    const what = { cfg: 'Settings and Stencil blocks', ui: 'Viewer choices', notes: 'Model view notes kept on this PC' }[key];
+    setTimeout(() => { try { pbt.toast(note === 'restored' ? `${what} were read from the mod's backup copy: the saved file could not be read (it is kept beside it).` : `${what} start empty: neither the saved file nor its backup could be read (the file is kept).`, { title: 'Skins & Tools', tone: 'warn', ms: 10000 }); } catch {} }, 1500);
+  },
+  warnOnce(id, text) {
+    if (this.warned[id]) return;
+    this.warned[id] = true;
+    try { pbt.toast(text, { title: 'Skins & Tools', tone: 'warn', ms: 10000 }); } catch {}
+  },
+
+  // ---- the mod's ask (pbt.io.take) ----
+  // The versions per key (epoch "-": this page does not follow the key) and up to 3 requests, as
+  // the strings the poll answer carries.
+  take(now = Date.now()) {
+    const versions = [], reqs = [];
+    // The journal's heartbeat, from the mod's ask: a page timer is throttled in a hidden view, and
+    // a live view's journal must never look like that of a view gone.
+    if (this.journaled && now - (this.beatAt || 0) >= 10000) { this.beatAt = now; this.journalWrite(now); }
+    for (const key of STORE_KEYS) {
+      const S = this.keys[key];
+      if (S.mode === 'store') {
+        // -1 when the page is not sure it has everything: the mod then sends the whole value.
+        versions.push(S.loaded ? S.epoch : '', S.loaded && !S.stale ? String(S.rev) : '-1');
+      } else versions.push('-', '0');
+      const r = S.mode === 'store' || S.mode === 'migrate' ? this.next(S, now) : null;
+      if (r) reqs.push(r);
+    }
+    const ex = this.exports.find(x => !x.taken);
+    if (ex && reqs.length < 3) {
+      const key = STORE_KEYS.find(k => this.keys[k].mode === 'store' && this.keys[k].loaded);
+      if (key) { ex.taken = now; ex.key = key; reqs.push(['pbt-store-1', key, ex.id, 'export', '{}']); }
+    }
+    return { versions, reqs };
+  },
+  newId(view = this.viewId) { return `${view}.${++this.seq}`; },
+  // The next request of a key, handed over once: one at a time per key.
+  next(S, now) {
+    if (S.inflight || now < S.retryAt) return null;
+    const q = S.queue[0];
+    if (q) {
+      let body;
+      if (q.kind === 'import') {
+        const text = storeLegacy.read(S.key), value = this.dataOf(S.key, text);
+        S.queue.shift();
+        // Gone (another view finished the import) or not a value: follow the mod's file.
+        if (!value) { this.join(S); return null; }
+        Object.assign(q, { text, value });
+        body = JSON.stringify({ hash: pbt.io.hash(text), value });
+      } else {
+        if (q.kind === 'replay' && (S.mode !== 'store' || !S.loaded)) return null;
+        S.queue.shift();
+        body = q.body;
+)PBT"
+LR"PBT(      }
+      q.id = q.id || this.newId();
+      q.taken = now;
+      S.inflight = q;
+      return ['pbt-store-1', S.key, q.id, q.kind, body];
+    }
+    if (S.mode !== 'store' || !S.loaded || !S.ready) return null;
+    S.ready = false;
+    const entries = this.unsent(S);
+    if (!entries.length) { S.since = 0; this.settle(S); this.journalWrite(); return null; }
+    // A member name the mod cannot take (a report folder path past 4096 characters): the whole key
+    // stays in the old localStorage key for the session, as a refusal would put it.
+    if (entries.some(([path]) => !this.nameOk(path[0]))) { this.fallBack(S, 'name'); return null; }
+    const id = S.pendingId || this.newId();
+    S.pendingId = null;
+    const m = entries.map(([path, value]) => [path, this.revOf(S.revs, path), value]);
+    S.inflight = { kind: 'patch', id, entries: this.clone(entries), m, taken: now };
+    this.journalWrite();
+    return ['pbt-store-1', S.key, id, 'patch', JSON.stringify({ m })];
+  },
+  // The changes to send: what differs from base, less the entries the mod kept out for newer
+  // members (S.drop) while the page still holds them as they were, and less any whole member that
+  // holds one of those (it would carry the kept-out value): it waits for the mod's whole value.
+  unsent(S) {
+    const J = JSON.stringify, all = this.diff(S.key, S.base, this.value(S.key));
+    if (!S.drop) return all;
+    const out = new Set(S.drop.map(([p, v]) => J([p, v]))), tops = new Set(S.drop.map(([p]) => p[0]));
+    return all.filter(e => !out.has(J(e)) && !(e[0].length === 1 && tops.has(e[0][0])));
+  },
+  // Into store mode following the mod's file, with nothing of the old key to bring (it is gone,
+  // or never held a value): the whole value comes with the next ask.
+  join(S) {
+    const v = this.clone(this.value(S.key));
+    Object.assign(S, { mode: 'store', loaded: false, stale: true, sure: 0, base: this.clone(v) });
+    if (S.key !== 'cfg') S.live = v;
+  },
+  // The request an answer is for.
+  answerFor(S, id) {
+    if (S && S.inflight && S.inflight.id === id) { const r = S.inflight; S.inflight = null; return r; }
+    return null;
+  },
+
+  // ---- answers from the mod ----
+  ack(id, key, epoch, rev, info = {}) {
+    const ex = this.exports.find(x => x.id === id);
+    if (ex) { this.exports = this.exports.filter(x => x !== ex); ex.resolve(info && info.export ? { ok: true, path: info.export } : { ok: false, reason: 'answer' }); return; }
+    const S = this.keys[key], r = this.answerFor(S, id);
+    if (!r) return;
+    S.fails = 0;
+    if (r.kind === 'import' || r.kind === 'reimport') return this.imported(S, r, epoch, rev, info);
+    // A closed view's changes went in at a rev this page has not seen (the mod pushes them to the
+    // other views only): the whole value is asked for.
+    if (r.kind === 'replay') { S.stale = true; r.done && r.done(true); return; }
+    const J = JSON.stringify, dup = !!(info && info.dup);
+    const skip = new Set((info && Array.isArray(info.skipped) ? info.skipped : []).map(p => J(p)));
+    // A patch: the mod's file now holds it. A duplicate (its id was taken by a replay of this
+    // view's journal, which another view thought gone) went in as the mod checked it: each entry
+    // whose member nobody else changed since is held (applied, or already the same); one another
+    // view changed since is kept out (skipped, in the file's conflicts). The kept-out ones are not
+    // sent again, and the whole value, asked for now, puts the newer members in their place.
+    const held = r.entries.filter(([p]) => !skip.has(J(p)));
+    S.base = this.apply(S.base, held);
+    if (!dup) for (const [path] of held) S.revs[path.join('\x1f')] = rev;
+    if (skip.size) S.drop = [...(S.drop || []), ...r.entries.filter(([p]) => skip.has(J(p)))];
+    // The next rev of the same file (or the first write): nothing missed; else the whole value is
+    // asked for with the next ask.
+    const next = (epoch === S.epoch && rev === S.rev + 1) || (S.rev === 0 && rev === 1);
+    if (!next || dup || skip.size) S.stale = true;
+    S.sure = next && !dup && S.sure === S.rev ? rev : epoch === S.epoch ? S.sure : 0;
+    S.epoch = epoch;
+    S.rev = rev;
+    // Still more to send: the 30 s count starts again, since the mod answers.
+    if (this.unsent(S).length) { S.ready = true; S.since = Date.now(); }
+    else S.since = 0;
+    this.journalWrite();
+    this.settle(S);
+  },
+  // An import (or the merge after one) confirmed: the key follows the mod's file. done: the file
+  // holds exactly what was sent; same and merged: the file may hold more, so the whole value is
+  // asked for (stale). The old key goes once nothing waits and it still holds what was sent.
+  imported(S, r, epoch, rev, info) {
+    S.mode = 'store';
+    S.loaded = true;
+    S.epoch = epoch;
+    S.rev = rev;
+    S.revs = {};
+    S.stale = !(info && info.import === 'done');
+    S.sure = S.stale ? 0 : rev;
+    S.base = this.clone(r.value);
+    if (S.key !== 'cfg') S.live = this.dataOf(S.key, storeLegacy.read(S.key)) || this.clone(r.value);
+    S.settleText = r.text;
+    S.ready = true;
+    if (!S.since) S.since = Date.now();
+  },
+  // After an import: the old key is deleted when nothing of this key waits and it still holds the
+  // text taken in; changed since (a legacy view saved meanwhile), the change is taken in first.
+  settle(S) {
+    if (S.settleText === null || S.mode !== 'store' || S.inflight || S.ready) return;
+    if (this.unsent(S).length) { S.ready = true; return; }
+    const now = storeLegacy.read(S.key);
+    if (now === null) { S.settleText = null; this.unmark(S.key); return; }
+    if (now === S.settleText) { storeLegacy.remove(S.key); this.unmark(S.key); S.settleText = null; pbt.log(`store: ${S.key} moved to the mod's storage`); return; }
+    const was = this.dataOf(S.key, S.settleText), is = this.dataOf(S.key, now);
+    S.settleText = now;
+    if (!is) return this.settle(S);
+    this.setValue(S, this.apply(this.clone(this.value(S.key)), this.diff(S.key, was, is)));
+    S.ready = true;
+    if (!S.since) S.since = Date.now();
+  },
+  setValue(S, data) {
+    if (S.key === 'cfg') this.owners.cfg.set(data);
+    else S.live = data;
+  },
+  nack(id, key, info = {}) {
+    const ex = this.exports.find(x => x.id === id);
+    if (ex) { this.exports = this.exports.filter(x => x !== ex); ex.resolve({ ok: false, reason: (info && info.reason) || 'refused' }); return; }
+    const S = this.keys[key], r = this.answerFor(S, id);
+    if (!r) return;
+    const reason = (info && info.reason) || '', retry = info && Number.isFinite(info.retryAfter) ? info.retryAfter : null;
+    if (r.kind === 'import' || r.kind === 'reimport') {
+      if (reason === 'differs' && r.kind === 'import') {
+        // The file was written since without this text (older page code): merge against what was
+        // imported, then send the merge.
+        const text = storeLegacy.read(key), value = this.dataOf(key, text);
+        if (!value) return this.join(S);
+        const mark = this.markOf(key, text);
+        let sure = 0, landed = 0;
+        if (mark && mark.epoch === info.epoch) {
+          sure = mark.rev;
+          // The request in flight when the page went back (it may have gone in after): the rev it
+          // went in at, when the file's seqs still name it as that view's last.
+          const [view, seq] = typeof mark.pend === 'string' ? mark.pend.split('.') : [];
+          const at = Array.isArray(info.seqs) ? info.seqs.find(x => Array.isArray(x) && x[0] === view && x[1] === Number(seq)) : null;
+          if (at && Number.isFinite(at[2])) landed = at[2];
+        }
+        const { m, conflicts } = this.merge(key, info.base, value, this.isObj(info.data) ? info.data : {}, this.revMap(info.mrev), Number(info.importRev) || 0, new Date().toISOString(), sure, { landed, defaults: this.defaultsOf(key) });
+        S.queue.unshift({ kind: 'reimport', text, value, body: JSON.stringify({ hash: pbt.io.hash(text), value, at: { epoch: info.epoch, rev: info.rev }, m, conflicts }) });
+        return;
+      }
+      if (reason === 'moved' || retry !== null) { S.queue.unshift({ kind: 'import' }); S.retryAt = Date.now() + this.backoff(S, retry); return; }
+      // Not worth sending again (refused, over the cap): the old key stays the store this session.
+      S.mode = 'legacy';
+      if (reason === 'cap') this.warnOnce(`cap-${key}`, 'Some of your Skins & Tools data is too large for the mod\'s storage, so it stays in Power BI\'s own storage for now.');
+      return;
+    }
+    if (r.kind === 'replay') {
+      if (retry !== null) { S.queue.unshift(r); S.retryAt = Date.now() + this.backoff(S, retry); }
+      else if (r.done) { pbt.log(`store: a closed view's ${key} changes refused (${reason}); kept in its journal`); r.done(false); }
+      return;
+    }
+    if (retry === null) return this.fallBack(S, reason);
+    S.ready = true;
+    S.retryAt = Date.now() + this.backoff(S, retry);
+    if (S.since && Date.now() - S.since > 30000) this.fallBack(S, 'timeout');
+  },
+  // 1, 2, 4, 8 s, or the mod's own time when longer.
+  backoff(S, retry) { S.fails++; return Math.max(retry || 0, [1000, 2000, 4000, 8000][Math.min(S.fails, 4) - 1]); },
+  // The mod could not keep a change: this key goes back to the old localStorage key, as 1.9 kept
+  // it, for the rest of the session. The value is written there first, with its mark (the file's
+  // epoch and the rev base holds all of); the journal goes only then. Never before the mod's value
+  // arrived: the page holds only defaults and its own changes then, and the next start's merge
+  // would take every member missing from them as removed. Those changes stay in the journal.
+  fallBack(S, why) {
+    if (S.mode !== 'store' || !S.loaded) return;
+    pbt.log(`store: ${S.key} back in localStorage (${why})`);
+    let kept = true;
+    // pend: a patch still unanswered may go in after this; the next start's merge finds the rev it
+    // went in at by its id.
+    S.fell = { epoch: S.epoch, rev: S.sure, pend: S.inflight && S.inflight.kind === 'patch' ? S.inflight.id : null };
+    try { this.legacyWrite(S, this.textOf(S.key, this.value(S.key))); } catch { kept = false; S.fell = false; }
+    if (!kept) {
+      // Kept in the journal and tried again in 30 s.
+      this.warnOnce(`lost-${S.key}`, 'Skins & Tools could not save your latest changes, neither in the mod\'s storage nor in Power BI\'s. They stay until Power BI closes.');
+      S.since = Date.now();
+      return;
+    }
+    S.mode = 'legacy';
+    S.inflight = null;
+    S.queue = [];
+    S.since = 0;
+)PBT"
+LR"PBT(    this.journalWrite();
+    this.warnOnce('fallback', 'The mod\'s storage did not answer, so Skins & Tools keeps your changes in Power BI\'s own storage for this session.');
+  },
+  // The mod's call when it refused its folder after this page started: every key still waiting for
+  // its value never gets it this session. Its changes stay in this view's journal (never in the old
+  // key: the page holds only defaults and its own changes, and the next start's merge would take
+  // every default as a change); the next start that has the mod's storage replays them, checked as
+  // a closed view's are (a member changed in the file goes to its conflicts).
+  refused(reason) {
+    for (const key of STORE_KEYS) { const S = this.keys[key]; if (S.mode === 'store' && !S.loaded) { S.refused = String(reason || 'refused').slice(0, 200); if (S.since) this.warnRefused(); } }
+  },
+  warnRefused() { this.warnOnce('refused', 'Skins & Tools could not open the mod\'s storage. Changes you make in this window are kept and saved the next time it opens.'); },
+  // The mod's value for a key: the whole value (path []), or members changed elsewhere. Taken when
+  // the epoch differs or the rev is newer; this page's own changes not confirmed yet go back on top.
+  receive(key, entries, epoch, rev, info = {}) {
+    const S = this.keys[key];
+    if (!S || S.mode !== 'store' || !Array.isArray(entries)) return;
+    if (info && Number.isFinite(info.conflicts)) S.conflicts = info.conflicts;
+    if (info) this.notice(key, info.note);
+    const whole = entries.length === 1 && Array.isArray(entries[0][0]) && entries[0][0].length === 0;
+    if (!whole) {
+      if (!S.loaded || epoch !== S.epoch) { S.stale = true; return; }
+      if (rev <= S.rev) return;
+    } else if (S.loaded && epoch === S.epoch && rev < S.rev) return;
+    let cur = this.value(key);
+    // A whole value: the entries the mod kept out give way to its members now (its values at those
+    // paths), where this page has not changed them again since.
+    if (whole && S.drop) {
+      const J = JSON.stringify, back = [];
+      for (const [p, v] of S.drop) if (J(this.valueAt(cur, p)) === J(this.isDel(v) ? undefined : v)) { const now = this.valueAt(entries[0][1], p); back.push([p, now === undefined ? STORE_DEL : now]); }
+      cur = this.apply(this.clone(cur), back);
+      S.drop = null;
+    }
+    const J = JSON.stringify;
+    // A member base lacks and this page holds at its default (the value it starts from with nothing
+    // stored, as before the file's first write) is not this page's change: what came wins there.
+    // Except a member a patch still unanswered holds: this page changed it, so a default there now
+    // was set back by hand.
+    const dflt = this.defaultsOf(key), came = entries.map(([p]) => p);
+    const meets = (a, b) => (a.length <= b.length ? a : b).every((x, i) => x === (a.length <= b.length ? b : a)[i]);
+    const sent = S.inflight && S.inflight.kind === 'patch' ? S.inflight.entries.map(([q]) => q) : [];
+    const unchanged = ([p, v]) => !this.isDel(v) && this.valueAt(S.base, p) === undefined && J(this.valueAt(dflt, p)) === J(v) && came.some(c => meets(c, p)) && !sent.some(q => meets(q, p));
+    // This page's changes not confirmed yet (none where it already holds the mod's value).
+    const own = this.diff(key, S.base, cur).filter(([p, v]) => (!whole || J(this.valueAt(entries[0][1], p)) !== J(this.isDel(v) ? undefined : v)) && !unchanged([p, v]));
+    // Whole, or the members of the rev right after the one base holds (info.from: the rev they
+    // were made on, the one before them when the mod does not say): base holds everything up to
+    // rev. Any other is taken, and the whole value asked for.
+    const from = info && Number.isFinite(info.from) ? info.from : rev - 1, next = whole || from === S.rev;
+    S.sure = whole ? rev : next && S.sure === S.rev ? rev : S.sure;
+    S.base = this.apply(whole ? {} : S.base, entries);
+    // The member revs when the mod sends them (a whole value, or another process's change found by
+    // its folder watch, which comes as whole top-level members while the file keeps a rev per
+    // member below); else the members just applied changed at rev.
+    if (whole || (info && Array.isArray(info.mrev))) S.revs = this.revMap(info && info.mrev);
+    else for (const [path] of entries) S.revs[path.join('\x1f')] = rev;
+    const wasLoaded = S.loaded;
+)PBT"
+LR"PBT(    Object.assign(S, { epoch, rev, stale: whole ? false : S.stale || !next, loaded: true });
+    this.setValue(S, this.apply(this.clone(S.base), own));
+    // Changes made while the value was loading: their 30 s start now (none left: nothing waits).
+    if (own.length) { S.ready = true; if (!S.since || !wasLoaded) S.since = Date.now(); }
+    else if (!wasLoaded) S.since = 0;
+    if (!wasLoaded) {
+      this.replayScan();
+      try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pbt-store-loaded', { detail: { key } })); } catch {}
+    }
+  },
+
+  // ---- Export my data (Help) ----
+  // The mod writes its three files as one JSON file in the user's Documents folder; the answer is
+  // { ok, path } or { ok: false, reason }.
+  exportData() {
+    if (!STORE_KEYS.some(k => this.keys[k].mode === 'store' && this.keys[k].loaded)) return Promise.resolve({ ok: false, reason: STORE_KEYS.some(k => this.refusedOf(k)) ? 'refused' : 'legacy' });
+    return new Promise(resolve => this.exports.push({ id: this.newId(), resolve, taken: 0 }));
+  },
+
+  // ---- the journal: this view's changes not confirmed yet ----
+  journalKey(view = this.viewId) { return STORE_JOURNAL + view; },
+  // Per key, the request in flight and the changes after it, each with its seq and the revs it was
+  // made against; removed when nothing waits.
+  journalWrite(now = Date.now()) {
+    const keys = {};
+    for (const key of STORE_KEYS) {
+      const S = this.keys[key];
+      // Only changes made here (since is set from the first one until nothing waits).
+      if (S.mode !== 'store' || (!S.since && !S.inflight)) continue;
+      const list = [];
+      let base = S.base;
+      if (S.inflight && S.inflight.kind === 'patch') { list.push({ seq: Number(S.inflight.id.split('.')[1]), m: S.inflight.m }); base = this.apply(this.clone(S.base), S.inflight.entries); }
+      const rest = this.diff(key, base, this.value(key));
+      // Under the id they will be sent with (next() takes pendingId), never a guess.
+      if (rest.length) {
+        if (!S.pendingId) S.pendingId = this.newId();
+        // A key whose value never came: the revs are not known (0), so the batch carries when its
+        // first change was made, and the mod applies it only if the file was not written since.
+        const one = { seq: Number(S.pendingId.split('.')[1]), m: rest.map(([path, value]) => [path, this.revOf(S.revs, path), value]) };
+        if (!S.loaded) one.t = S.since || now;
+        list.push(one);
+      }
+      if (list.length) keys[key] = list;
+    }
+    try {
+      if (!Object.keys(keys).length) localStorage.removeItem(this.journalKey());
+      else localStorage.setItem(this.journalKey(), JSON.stringify({ at: now, keys }));
+      this.journaled = Object.keys(keys).length > 0;
+    } catch {
+      this.warnOnce('journal', 'Skins & Tools could not keep a safety copy of your latest changes; they are still being saved.');
+    }
+  },
+  // The journals of views gone (heartbeat over 30 s old): each request replayed under that view's
+  // id and seq, so the mod drops what it already applied and skips a member changed since (it goes
+  // to the file's conflicts); the journal goes once all of it is answered. A request the mod refused
+// for good (refused, cap, bad) stays in the journal, tried again next session, never dropped.
+  replayScan(now = Date.now()) {
+    let names = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith(STORE_JOURNAL) && n !== this.journalKey()) names.push(n); } } catch { return; }
+    this.replaying = this.replaying || new Set();
+    for (const name of names) {
+      if (this.replaying.has(name)) continue;
+      let j;
+      try { j = JSON.parse(localStorage.getItem(name)); } catch { j = null; }
+      if (!j || !this.isObj(j.keys)) continue;
+      if (Number.isFinite(j.at) && now - j.at <= 30000) continue;
+      const view = name.slice(STORE_JOURNAL.length);
+      if (!/^[A-Za-z0-9_-]{1,32}$/.test(view)) continue;
+)PBT"
+LR"PBT(      const work = [];
+      for (const key of STORE_KEYS) {
+        const S = this.keys[key], list = j.keys[key];
+        if (!Array.isArray(list) || !list.length) continue;
+        if (S.mode !== 'store' || !S.loaded) { work.length = 0; break; }
+        for (const one of list) if (one && Number.isInteger(one.seq) && one.seq > 0 && Array.isArray(one.m) && one.m.length) work.push({ S, one });
+      }
+      if (!work.length) continue;
+      this.replaying.add(name);
+      let left = work.length;
+      const kept = {};
+      const finish = () => {
+        try {
+          if (!Object.keys(kept).length) localStorage.removeItem(name);
+          else localStorage.setItem(name, JSON.stringify({ at: j.at, keys: kept }));
+        } catch {}
+        // Refused entries wait for the next session (the name stays in replaying until then).
+        if (!Object.keys(kept).length) this.replaying.delete(name);
+      };
+      for (const { S, one } of work) {
+        const done = ok => { if (!ok) (kept[S.key] = kept[S.key] || []).push(one); if (--left === 0) finish(); };
+        S.queue.push({ kind: 'replay', id: `${view}.${one.seq}`, body: JSON.stringify(Number.isFinite(one.t) && one.t > 0 ? { m: one.m, t: one.t } : { m: one.m }), done });
+      }
+    }
+  },
+  // Every second: a change unanswered for 30 s sends the key back to localStorage; a request taken
+  // and never answered is asked again; every 10 s a look for journals of views gone (the heartbeat
+  // is take()'s).
+  tick(now = Date.now()) {
+    for (const key of STORE_KEYS) {
+      const S = this.keys[key];
+      if (S.mode === 'store' && S.since && now - S.since > 30000) {
+        // Still loading in the mod (or refused): the changes wait in the journal for its value, or
+        // for the next start (fallBack never writes defaults over the old key).
+        if (!S.loaded) { if (!S.waitLogged) { S.waitLogged = true; pbt.log(`store: ${S.key} has no value from the mod yet; changes kept in the journal`); } continue; }
+        this.fallBack(S, 'timeout');
+        continue;
+      }
+      if (S.inflight && S.inflight.kind !== 'patch' && now - S.inflight.taken > 30000) { const r = S.inflight; S.inflight = null; r.id = r.kind === 'import' ? undefined : r.id; S.queue.unshift(r.kind === 'import' ? { kind: 'import' } : r); }
+    }
+    for (const ex of this.exports.filter(x => x.taken && now - x.taken > 30000)) { this.exports = this.exports.filter(x => x !== ex); ex.resolve({ ok: false, reason: 'timeout' }); }
+    if (now - (this.scanAt || 0) >= 10000) {
+      this.scanAt = now;
+      if (STORE_KEYS.some(k => this.keys[k].mode === 'store' && this.keys[k].loaded)) this.replayScan(now);
+    }
+  },
+};
+
+{
+  const store = pbt.store;
+  store.init(typeof PBT_STORE_START !== 'undefined' ? PBT_STORE_START : null, {
+    cfg: {
+      get: () => ({ ...pbt.cfg, '@settings': typeof PBT_SETTINGS_KEY !== 'undefined' ? PBT_SETTINGS_KEY : '' }),
+      // What 1.9 starts from with no old key (the merge's defaults).
+      defaults: () => ({ ...(typeof PBT_CFG_FROM === 'function' ? PBT_CFG_FROM(null) : {}), '@settings': typeof PBT_SETTINGS_KEY !== 'undefined' ? PBT_SETTINGS_KEY : '' }),
+      // A value from the mod's file: made into the config the way the page starts
+      // (scripts/build-mod.mjs: settings changed since apply over it), then taken like a change
+      // made in another view.
+      set: d => {
+        const { '@settings': settings, ...c } = d || {};
+        const cfg = typeof PBT_CFG_FROM === 'function' ? PBT_CFG_FROM({ settings, cfg: c }) : c;
+        if (pbt.receive) pbt.receive(cfg);
+      },
+    },
+  });
+  if (STORE_KEYS.some(k => store.mode(k) !== 'legacy' && store.mode(k) !== 'off')) {
+    const t = setInterval(() => { try { store.tick(); } catch (e) { pbt.log(`store tick: ${e && e.stack}`); } }, 1000);
+    pbt.cleanups.push(() => { clearInterval(t); for (const k of STORE_KEYS) clearTimeout(store.keys[k].debounce); try { store.journalWrite(); } catch {} });
+    // A view closing: the journal as it stands (the 300 ms send may never come).
+    if (pbt.on && typeof window !== 'undefined') pbt.on(window, 'pagehide', () => { try { store.journalWrite(); } catch {} });
+    if (STORE_KEYS.some(k => store.keys[k].loaded)) setTimeout(() => store.replayScan(), 0);
+)PBT"
+LR"PBT(  }
+}
+
+)PBT"
 LR"PBT(// ---- 04-io.js ----
 // pbt.io: the page's one way to have files written into the open report's project folder (today
 // Stencil's Add to report). pbt.io.write(root, files) returns a promise of the answer; nothing on
 // the page touches a file.
 //
-// In the mod the request waits here until the mod picks it up. Only while its "Let Stencil write
-// report files" setting is on (off by default) does the mod ask each Power BI view about once a
-// second, with ExecuteScript of pbt.io.take(), and it answers with pbt.io.done(result). The page
+// In the mod the request waits here until the mod picks it up. The mod asks each Power BI view
+// about once a second, with ExecuteScript of pbt.io.take() (which also carries pbt.store's
+// requests), and sets pbt.io.writesOn from its "Let Stencil write report files" setting (off by
+// default); a write is handed over only while it is on, and answered with pbt.io.done(result). The page
 // never posts a web message: Power BI's own bridge parses every message there as one of its
 // commands. In development the injector's pbtWrite binding takes the request and answers the same
 // way, with the same checks.
 //
-// A request is a flat array of strings, so the mod's reader stays small:
-//   ['pbt-write-1', id, root, then per file: kind ('new' or 'edit'), path, base, text]
+// The answer to an ask is a flat array of strings, so the mod's reader stays small:
+//   ['pbt-poll-2', epoch and rev per store key, store requests (page/03-store.js), then the write
+//    request if one waits: 'pbt-write-1', id, root, then per file: kind ('new' or 'edit'), path,
+//    base, text]
 // path is relative to the .Report folder, with forward slashes; base is the FNV-1a 64 hash (16 hex
 // digits) of an edited file's UTF-8 text as the page last read it (empty for a new file), so the
 // writer refuses a file Power BI saved since; text is the whole new file. The writer decides
@@ -1693,15 +2532,16 @@ LR"PBT(// ---- 04-io.js ----
 const IO_MAGIC = 'pbt-write-1';
 pbt.io = {
   pending: null,
-  // Whether this window can write: the mod with its setting on, or the injector. The mod's asks
-  // stamp polledAt about once a second while the setting is on, so turning it on works at once;
-  // __PBT_WRITES__ (set in the page's script when Power BI started with it on) covers the first
-  // second, before the first ask.
+  // Whether this window can write: the mod with its setting on, or the injector. Every ask sets
+  // writesOn from the setting, and while it is on also stamps polledAt, so turning it on or off
+  // works at once; __PBT_WRITES__ (set in the page's script when Power BI started with it on)
+  // covers the first second, before the first ask.
   polledAt: 0,
+  writesOn: undefined,
   available() {
     if (HOST !== 'mod') return typeof window.pbtWrite === 'function';
-    // Once the mod has asked at all, only its asks count: a setting turned off stops them, and
-    // writes are then off within 5 s, without a restart.
+    if (this.writesOn === false) return false;
+    // On, while the mod keeps asking: disabled, or stopped, writes are off within 5 s.
     if (this.polledAt) return Date.now() - this.polledAt < 5000;
     return typeof __PBT_WRITES__ !== 'undefined' && __PBT_WRITES__ === true;
   },
@@ -1731,7 +2571,7 @@ pbt.io = {
       // been started again since it was turned on). Picked up but no answer in 30 s: the writer
       // may have stopped part way, so the report folder is worth a look before trying again.
       p.timer = setTimeout(() => this.fail(p, 'The mod did not pick up the request. Turn on "Let Stencil write report files" in the mod\'s settings in Windhawk, then start Power BI again.'), 8000);
-      if (HOST !== 'mod') { this.take(); window.pbtWrite(JSON.stringify(req)); }
+      if (HOST !== 'mod') { this.takeWrite(); window.pbtWrite(JSON.stringify(req)); }
     });
   },
   fail(p, error) {
@@ -1740,9 +2580,16 @@ pbt.io = {
     this.pending = null;
     p.resolve({ id: p.id, ok: false, error });
   },
-  // The mod's poll (ExecuteScript, about once a second while writes are on): the request waiting,
-  // handed over once; null otherwise.
-  take() {
+  // The mod's ask (ExecuteScript, about once a second): the poll answer, with pbt.store's versions
+  // and requests, then the write request waiting, handed over once (the mod refuses it when writes
+  // were turned off meanwhile).
+)PBT"
+LR"PBT(  take() {
+    const s = pbt.store && pbt.store.keys.cfg ? pbt.store.take() : { versions: ['-', '0', '-', '0', '-', '0'], reqs: [] };
+    const w = this.takeWrite();
+    return ['pbt-poll-2', ...s.versions, ...s.reqs.flat(), ...(w || [])];
+  },
+  takeWrite() {
     const p = this.pending;
     if (!p || p.taken) return null;
     p.taken = true;
@@ -2008,6 +2855,21 @@ LR"PBT(    };
     for (const v of visuals) abs(v);
     for (const v of visuals) { v.rx = v.x; v.ry = v.y; [v.x, v.y] = at.get(v.name); }
     return visuals;
+  },
+
+  // The style preset a visual draws with, as a theme's visualStyles[type] key: the name in its
+  // container objects ('stylePreset.name', flat), else the default the theme names for the type
+  // (visualStyles[type]["*"].stylePreset[0].name), else '' (Base). A name the theme has no style
+  // for is Base too; Power BI shows its own notice for that (pure).
+  preset(co, type, t) {
+    const styles = (t && t.visualStyles && t.visualStyles[type]) || {};
+    let name = co ? co['stylePreset.name'] : undefined;
+    if (name === undefined) {
+      const d = styles['*'] && [].concat(styles['*'].stylePreset || [])[0];
+      name = d && d.name;
+    }
+    if (typeof name !== 'string' || !name || name === '*') return '';
+    return styles[name] && typeof styles[name] === 'object' && !Array.isArray(styles[name]) ? name : '';
   },
 
   // A theme over another: objects merge key by key, the visual style arrays entry by entry, and
@@ -10721,8 +11583,9 @@ LR"PBT(    for (const g of document.querySelectorAll('div.dvc-content g.relation
 
   // Where the notes are kept.
   // Two places: the notes file beside the report (when chosen and writes are on) and this PC. The
-  // PC copy lives under its own localStorage key, apart from the settings, so a change to the mod's
-  // settings never drops it and large notes never crowd out the settings. Every change is written
+  // PC copy lives under its own key of pbt.store (notes, in the mod's storage since 1.10), apart
+  // from the settings, so a change to the mod's settings never drops it and large notes never
+  // crowd out the settings. Every change is written
   // to the PC copy at once, marked "not in the file yet" until a file save lands, so a reload, a
   // refused save or closing Power BI never loses an edit.
   root() { const p = pbt.project && pbt.project.get(); return p ? p.root : ''; },
@@ -10738,16 +11601,26 @@ LR"PBT(    for (const g of document.querySelectorAll('div.dvc-content g.relation
     if (text == null) return null;
     try { return { data: this.normalize(JSON.parse(String(text).replace(/^\uFEFF/, ''))) }; } catch { return { broken: true }; }
   },
-  store() { try { return JSON.parse(localStorage.getItem('pbid-model-notes') || '{}') || {}; } catch { return {}; } },
+  store() { try { return pbt.store.get('notes') || {}; } catch { return {}; } },
   entry() { return this.store()[this.rootKey()] || null; },
+  // Whether the PC copy is here: false for the moment the mod's storage is still reading it. Until
+  // then nothing is changed or kept (a change would be made to notes shown without it, and keeping
+  // it would write over this report's entry); pbt-store-loaded reads the notes again.
+  pcReady() {
+    let ok = true;
+    try { ok = pbt.store.ready('notes'); } catch {}
+    let refused = '';
+    try { refused = pbt.store.refusedOf('notes'); } catch {}
+    if (!ok && !this.waitToast) { this.waitToast = true; pbt.toast(refused ? 'Model view notes kept on this PC are not available in this window: the mod\'s storage could not be opened.' : 'Model view notes are still being read from the mod\'s storage. Try again in a moment.', { title: 'Model view notes', tone: 'warn', ms: 5000 }); }
+    return ok;
+  },
   // The PC copy of this report's notes: { data, where, unsynced, baseText }.
   keep(patch) {
     const key = this.rootKey();
-    if (!key) return;
+    if (!key || !this.pcReady()) return;
     const all = this.store();
     all[key] = { ...(all[key] || {}), ...patch, at: Date.now() };
-    try { localStorage.setItem('pbid-model-notes', JSON.stringify(all)); }
-    catch { if (!this.warnedFull) { this.warnedFull = true; pbt.toast('Model view notes could not be kept on this PC (the browser storage is full).', { title: 'Model view notes', tone: 'warn', ms: 8000 }); } }
+    if (!pbt.store.set('notes', all) && !this.warnedFull) { this.warnedFull = true; pbt.toast('Model view notes could not be kept on this PC: Power BI\'s storage is full. They stay until Power BI closes.', { title: 'Model view notes', tone: 'warn', ms: 8000 }); }
   },
   // 'file' (the report folder), 'pc' (this PC only) or '' (not chosen yet).
   where() { const e = this.entry(); return (e && e.where) || ''; },
@@ -10778,7 +11651,7 @@ LR"PBT(    for (const g of document.querySelectorAll('div.dvc-content g.relation
   },
   // Every change: the undo step, the PC copy at once, and a file save shortly after.
   change(fn) {
-    if (!this.rootKey()) return;
+    if (!this.rootKey() || !this.pcReady()) return;
     this.undo.push(JSON.stringify(this.data));
     this.nudged = null;
     if (this.undo.length > 100) this.undo.shift();
@@ -10787,6 +11660,8 @@ LR"PBT(    for (const g of document.querySelectorAll('div.dvc-content g.relation
   },
   // keepOurs: show or hide of a trace is not a drawing edit, so Ctrl+Z and Delete stay with Power BI.
   changed(quiet, keepOurs) {
+    // Not kept while the PC copy is still being read: the notes are read again when it arrives.
+    if (!this.pcReady()) { this.sig = ''; if (!quiet) this.draw(); return; }
     this.rev = (this.rev || 0) + 1;
     this.dirty = true;
     if (!keepOurs) this.ours = true;
@@ -11685,6 +12560,8 @@ LR"PBT(        return b;
     if (!this.isModel) return;
     this.load();
     pbt.on(window, 'pbt-project', () => { this.load(); this.draw(); });
+    // The PC copy arrived from the mod's storage: read again (nothing was changed meanwhile).
+    pbt.on(window, 'pbt-store-loaded', e => { if (!e.detail || e.detail.key !== 'notes' || this.dirty) return; this.waitToast = false; this.base = undefined; this.load(); this.draw(); });
     pbt.on(document, 'pointerdown', e => this.onDown(e), true);
     pbt.on(document, 'pointermove', e => this.onMove(e), true);
     pbt.on(document, 'pointerup', () => this.onUp(), true);
@@ -13842,8 +14719,10 @@ LR"PBT(// ---- 45-theme.js ----
 // theme's, and what differs.
 //
 // With the report's project files (page/05-project.js), each visual's saved formatting (its
-// objects and container objects) is compared with the theme: the visual style for its type, then
-// for every visual ("*"), then the title text class for title font, size and color. Three kinds
+// objects and container objects) is compared with the theme: the style preset the visual draws
+// with (its own choice, else the type's default preset; pbt.project.preset), then the visual style
+// for its type, then for every visual ("*"), then the title text class for title font, size and
+// color. The preset choice itself is not a setting here: never a finding, never counted. Three kinds
 // of finding:
 // - theme: the visual sets a property the theme sets, to a different value;
 // - palette: the visual sets a color that is not one of the theme's colors;
@@ -13865,6 +14744,7 @@ const LABELS = {
   'dropShadow.show': 'Shadow shown', 'visualHeader.show': 'Header shown', 'subTitle.show': 'Subtitle shown',
   'labels.fontSize': 'Data label size', 'labels.color': 'Data label color', 'labels.fontFamily': 'Data label font',
   'dataPoint.fill': 'Data color', 'legend.show': 'Legend shown',
+  'labels.show': 'Data labels shown', 'valueAxis.show': 'Y-axis shown', 'categoryAxis.show': 'X-axis shown',
 };
 const label = key => LABELS[key] || key.replace(/\[[^\]]*\]/, '').replace(/\./, ' \u203a ');
 
@@ -13886,26 +14766,34 @@ const theme = {
     return v;
   },
   same(a, b) { return JSON.stringify(this.norm(a)) === JSON.stringify(this.norm(b)); },
-  // The theme's value for one object.property on a visual type, or undefined.
+  // The theme's scopes for a visual type drawn with a style preset ('' for Base), most specific
+  // first, each as flat keys with the preset it is (or ''); cached per theme, type and preset.
   flatCache: new WeakMap(),
-  flatScopes(t, type) {
+  flatScopes(t, type, preset = '') {
     let byType = this.flatCache.get(t);
     if (!byType) { byType = new Map(); this.flatCache.set(t, byType); }
-    if (!byType.has(type)) {
+    const key = `${type}\u0000${preset}`;
+    if (!byType.has(key)) {
       const vs = t.visualStyles || {};
-      byType.set(type, [vs[type] && vs[type]['*'], vs['*'] && vs['*']['*']].filter(Boolean).map(scope => pbt.project.flat(scope, true)));
+      const presets = !!vs[type] && Object.keys(vs[type]).some(k => k !== '*');
+      byType.set(key, [[vs[type] && preset ? vs[type][preset] : null, preset, `the "${preset}" preset`], [vs[type] && vs[type]['*'], '', `the theme's ${presets ? 'Base style' : 'style'} for this visual type`], [vs['*'] && vs['*']['*'], '', 'the theme\'s style for all visuals']]
+        .filter(([scope]) => scope && typeof scope === 'object').map(([scope, from, src]) => ({ flat: pbt.project.flat(scope, true), from, src })));
     }
-    return byType.get(type);
+    return byType.get(key);
   },
-  themeValue(t, type, key) {
+  // The theme's value for one object.property on a visual type, the preset it came from ('' for
+  // the type's or every visual's style, or the title text class) and that source in words, or
+  // undefined.
+  themeFrom(t, type, key, preset = '') {
     if (!t) return undefined;
     const plain = key.replace(/\[[^\]]*\]/, '');
-    for (const flat of this.flatScopes(t, type)) if (flat[plain] !== undefined) return flat[plain];
+    for (const { flat, from, src } of this.flatScopes(t, type, preset)) if (flat[plain] !== undefined) return { value: flat[plain], preset: from, src };
     const tc = t.textClasses || {};
     const title = { 'title.fontSize': 'fontSize', 'title.fontFamily': 'fontFace', 'title.fontColor': 'color' }[plain];
-    if (title && tc.title && tc.title[title] !== undefined) return tc.title[title];
+    if (title && tc.title && tc.title[title] !== undefined) return { value: tc.title[title], preset: '', src: 'the theme\'s title text' };
     return undefined;
   },
+  themeValue(t, type, key, preset = '') { const r = this.themeFrom(t, type, key, preset); return r ? r.value : undefined; },
   themeColors(t) {
     if (!t) return [];
     const keys = ['good', 'neutral', 'bad', 'maximum', 'center', 'minimum', 'foreground', 'foregroundNeutralSecondary', 'foregroundNeutralDark', 'background', 'backgroundLight', 'backgroundNeutral', 'backgroundDark', 'tableAccent', 'hyperlink', 'visitedHyperlink'];
@@ -13922,11 +14810,13 @@ const theme = {
 )PBT"
 LR"PBT(  compare(files, t) {
     const colors = this.themeColors(t);
-    const props = f => Object.entries({ ...f.containerObjects, ...f.objects }).filter(([k]) => !CONTENT.test(k));
+    // The style preset choice is which theme style applies, not a setting of its own.
+    const props = f => Object.entries({ ...f.containerObjects, ...f.objects }).filter(([k]) => !CONTENT.test(k) && !/^stylePreset[.[]/.test(k));
+    const presets = new Map(files.map(f => [f, pbt.project.preset(f.containerObjects, f.type, t)]));
     // For properties the theme leaves open: what most visuals on the page that set them use.
     const tally = new Map();
     for (const f of files) for (const [k, v] of props(f)) {
-      if (this.themeValue(t, f.type, k) !== undefined) continue;
+      if (this.themeValue(t, f.type, k, presets.get(f)) !== undefined) continue;
       const m = tally.get(k) || new Map();
       const n = JSON.stringify(this.norm(v));
       m.set(n, (m.get(n) || 0) + 1);
@@ -13936,11 +14826,12 @@ LR"PBT(  compare(files, t) {
     for (const f of files) {
       const rows = [];
       for (const [k, v] of props(f)) {
-        const want = this.themeValue(t, f.type, k);
+        const from = this.themeFrom(t, f.type, k, presets.get(f)), want = from && from.value;
         const isColor = typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim());
-        if (want !== undefined) {
-          if (!this.same(v, want)) rows.push({ kind: 'theme', key: k, label: label(k), value: v, want });
-          else rows.push({ kind: 'info', key: k, label: label(k), value: v, note: 'repeats the theme' });
+        if (from) {
+          const preset = { src: from.src, ...(from.preset ? { preset: from.preset } : {}) };
+          if (!this.same(v, want)) rows.push({ kind: 'theme', key: k, label: label(k), value: v, want, ...preset });
+          else rows.push({ kind: 'info', key: k, label: label(k), value: v, note: `repeats ${from.src}`, ...preset });
         } else {
           const m = tally.get(k);
           const setters = m ? [...m.values()].reduce((a, b) => a + b, 0) : 0;
@@ -14005,16 +14896,28 @@ LR"PBT(      if (have.length < 3) continue;
         const m = pbt.project.match(v, page, Math.max(0.5, 1 / g.scale + 0.01));
         return { v, file: m.file, stale: !!m.reason && !!m.file, missing: !m.file, items: m.file ? found.get(m.file.name) || [] : [] };
       });
-      return { mode: 'file', source: t ? (proj.themeName || 'the report theme').replace(/\.json$/i, '') : 'none in the project files', hasTheme: !!t, rows };
+      return { mode: 'file', source: t ? (proj.themeName || 'the report theme').replace(/\.json$/i, '') : 'none in the project files', hasTheme: !!t, theme: t, rows };
     }
     const list = vs.map(v => ({ v, d: this.drawn(v) }));
     const found = this.majority(list);
     return { mode: 'drawn', source: 'the page majority', hasTheme: false, rows: list.map(x => ({ v: x.v, items: found.get(x.v) || [] })) };
   },
 
+  // The style preset a saved visual is compared with, in words for the card ('' when its type has
+  // no presets in the theme): its own choice, the type's default, Base, or a name the theme lacks.
+  presetWords(row, res) {
+    const f = row && row.file, t = res && res.theme;
+    const styles = f && t && t.visualStyles && t.visualStyles[f.type];
+    if (!styles || !Object.keys(styles).some(k => k !== '*')) return '';
+    const named = f.containerObjects ? f.containerObjects['stylePreset.name'] : undefined;
+    const used = pbt.project.preset(f.containerObjects, f.type, t);
+    if (typeof named === 'string' && named && !used) return `, Base style ("${named}" is not a preset in the theme)`;
+    if (!used) return ', Base style (no style preset)';
+    return `, style preset "${used}"${named === undefined ? ' (the default for this visual type)' : ''}`;
+  },
   // What the visuals were compared with, in words.
   against(res, long) {
-    if (res.mode === 'file' && res.hasTheme) return `the theme ${res.source}${long ? ', from the saved files' : ''}`;
+    if (res.mode === 'file' && res.hasTheme) return `the theme ${res.source}`;
     if (res.mode === 'file') return `the rest of the page${long ? ' (the report uses Power BI\'s built-in theme)' : ''}`;
     return long ? 'what most visuals on the page draw' : 'the page majority (no project folder set)';
   },
@@ -14077,7 +14980,7 @@ LR"PBT(      if (have.length < 3) continue;
 LR"PBT(    };
     const line0 = (i, n) => el('div', { class: 'pbt-card-row' },
       n ? pbt.pinNum(n) : el('span', { class: `pbt-card-dot pbt-dot-${dot[i.kind]}` }),
-      el('span', { text: i.kind === 'palette' ? `${i.label} ${this.fmt(i.value)}: ${i.note}.` : i.kind === 'info' ? `${i.label}: ${this.fmt(i.value)} (${i.note})` : `${i.label}: ${this.fmt(i.value)} here, ${i.kind === 'theme' ? 'theme' : 'most'} ${this.fmt(i.want)}${i.kind === 'page' ? ` (${i.note})` : ''}` }),
+      el('span', { text: i.kind === 'palette' ? `${i.label} ${this.fmt(i.value)}: ${i.note}.` : i.kind === 'info' ? `${i.label}: ${this.fmt(i.value)} (${i.note})` : `${i.label}: ${this.fmt(i.value)} here, ${i.kind === 'theme' ? 'theme' : 'most'} ${this.fmt(i.want)}${i.kind === 'page' ? ` (${i.note})` : i.src ? ` (${i.src})` : ''}` }),
       i.kind === 'theme' || i.kind === 'page' ? el('span', { class: 'pbt-card-fix', text: `\u2192 ${this.fmt(i.want)}`, 'aria-label': `${i.kind === 'theme' ? 'Theme value' : 'Most of the page'}: ${this.fmt(i.want)}` }) : el('span', { class: 'pbt-card-fix' }));
     const rows = off.map((i, n) => line(i, n + 1));
     // The blue values are named in the heading, not in tooltips of their own: the card shows while
@@ -14086,7 +14989,7 @@ LR"PBT(    };
     if (off.length) rows.unshift(el('div', { class: 'pbt-card-sub', dataset: { cat: [...new Set(off.map(i => i.kind)), 'set'].join(' ') } }, el('span', { text: 'Differences (numbered on the page)' }), valueIs(off)));
     if (!off.length) rows.push(el('div', { class: 'pbt-card-row' }, el('span', { class: 'pbt-card-dot pbt-dot-ok' }), el('span', { text: res.hasTheme ? 'Matches the theme.' : 'Matches most visuals on the page.' }), el('span')));
     if (row.missing) rows.push(el('div', { class: 'pbt-card-row' }, el('span', { class: 'pbt-card-dot pbt-dot-grid' }), el('span', { text: 'Not in the saved files yet; save to check it.' }), el('span')));
-    if (row.stale) rows.push(el('div', { class: 'pbt-card-row' }, el('span', { class: 'pbt-card-dot pbt-dot-grid' }), el('span', { text: 'Moved since the last save; showing the saved formatting.' }), el('span')));
+    if (row.stale) rows.push(el('div', { class: 'pbt-card-row' }, el('span', { class: 'pbt-card-dot pbt-dot-grid' }), el('span', { text: 'Moved or resized since the last save; showing the saved formatting.' }), el('span')));
     const infoShown = info.slice(0, 4).map(i => line(i, 0));
     if (info.length > 4) infoShown.push(el('div', { class: 'pbt-card-row', dataset: { cat: 'info set' } }, el('span'), el('span', { text: `and ${info.length - 4} more with no finding` }), el('span')));
     const n = { theme: 0, palette: 0, page: quiet.length, info: info.length };
@@ -14104,7 +15007,7 @@ LR"PBT(    };
       el('div', { class: 'pbt-card-rows' }, ...rows,
         ...(quiet.length ? [el('div', { class: 'pbt-card-sub', dataset: { cat: 'page set' }, text: 'Differs from most of the page (information)' }), ...quiet.map(i => line(i, 0))] : []),
         ...(infoShown.length ? [el('div', { class: 'pbt-card-sub', dataset: { cat: 'info set' }, text: 'Also set on this visual' }), ...infoShown] : [])),
-      el('footer', {}, el('span', {}, el('b', { text: 'Compared with' }), ` ${this.against(res, true)}`)));
+      el('footer', {}, el('span', {}, el('b', { text: 'Compared with' }), ` ${this.against(res, true)}${this.presetWords(row, res)}${res.mode === 'file' ? ', as of the last save. Save to check newer changes.' : ''}`)));
   },
   draw(announce) {
     const g = pbt.page.geometry();
@@ -15970,24 +16873,29 @@ const reading = {
   pending: new Map(),
 
   // ---- the pure core ----
-  // One theme scope's settings as flat keys ('visualHeader.show'), or {}; cached per theme and type.
+  // One theme scope's settings as flat keys ('visualHeader.show'), or {}: the type's style, or with
+  // a preset ('' for Base) that style preset's; cached per theme, type and preset.
   scopeCache: new WeakMap(),
-  scope(t, type) {
+  scope(t, type, preset = '') {
     if (!t) return {};
     let byType = this.scopeCache.get(t);
     if (!byType) { byType = new Map(); this.scopeCache.set(t, byType); }
-    if (!byType.has(type)) {
-      const vs = t.visualStyles || {};
-      byType.set(type, vs[type] && vs[type]['*'] ? pbt.project.flat(vs[type]['*'], true) : {});
+    const key = `${type}\u0000${preset}`;
+    if (!byType.has(key)) {
+      const vs = t.visualStyles || {}, style = vs[type] && vs[type][preset || '*'];
+      byType.set(key, style && typeof style === 'object' ? pbt.project.flat(style, true) : {});
     }
-    return byType.get(type);
+    return byType.get(key);
   },
-  // Where one setting comes from: the visual, the theme's style for its type, the theme's "*",
-  // else Power BI's default. { value, from: 'visual' | 'theme' | 'theme *' | 'default' }. Only the
-  // plain entry counts: entries scoped by a selector (a state, a series) are left out, as Power BI
-  // reads the unscoped value for the visual as a whole.
-  pick(key, co, t, type, dflt) {
+  // Where one setting comes from: the visual, the style preset it draws with (pbt.project.preset),
+  // the theme's style for its type, the theme's "*", else Power BI's default. { value, from:
+  // 'visual' | 'theme' | 'theme *' | 'default' } (a preset is the theme's too). Only the plain entry
+  // counts: entries scoped by a selector (a state, a series) are left out, as Power BI reads the
+  // unscoped value for the visual as a whole.
+  pick(key, co, t, type, dflt, preset = pbt.project.preset(co, type, t)) {
     if (co && typeof co[key] === 'boolean') return { value: co[key], from: 'visual' };
+    const ps = preset ? this.scope(t, type, preset) : {};
+    if (typeof ps[key] === 'boolean') return { value: ps[key], from: 'theme', preset };
     const ts = this.scope(t, type);
     if (typeof ts[key] === 'boolean') return { value: ts[key], from: 'theme' };
     const star = this.scope(t, '*');
@@ -15996,14 +16904,16 @@ const reading = {
   },
   // The header a reader gets: { show, icons: [{ key, label, value, from, dflt }], off: [labels of
   // icons off that are on by default], state: 'On' | 'Partly' | 'Off' }.
-  header(type, co, t) {
-    const show = this.pick('visualHeader.show', co, t, type, !RC_BUILTIN.headerOff.includes(type));
-    const icons = RC_ICONS.map(([key, label, dflt]) => ({ key, label, dflt, ...this.pick(`visualHeader.${key}`, co, t, type, dflt) }));
+  // preset: the style preset it draws with (by default the one its container objects name).
+  header(type, co, t, preset = pbt.project.preset(co, type, t)) {
+    const show = this.pick('visualHeader.show', co, t, type, !RC_BUILTIN.headerOff.includes(type), preset);
+    const icons = RC_ICONS.map(([key, label, dflt]) => ({ key, label, dflt, ...this.pick(`visualHeader.${key}`, co, t, type, dflt, preset) }));
     const off = icons.filter(i => i.dflt && !i.value).map(i => i.label);
     const state = !show.value ? 'Off' : off.length ? 'Partly' : 'On';
-    return { show, icons, off, state };
-  },
-  keep(type, co, t) { return this.pick('general.keepLayerOrder', co, t, type, RC_BUILTIN.keep.includes(type)); },
+    return { show, icons, off, state, preset };
+)PBT"
+LR"PBT(  },
+  keep(type, co, t) { return this.pick('general.keepLayerOrder', co, t, type, RC_BUILTIN.keep.includes(type), pbt.project.preset(co, type, t)); },
   // What AE defaults give a type, once per type.
   aeCache: new Map(),
   aeHeader(type) { if (!this.aeCache.has(type)) this.aeCache.set(type, this.header(type, {}, RC_AE_THEME)); return this.aeCache.get(type); },
@@ -16012,15 +16922,14 @@ const reading = {
     const name = RC_TYPE[type] || type;
     if (mode === 'theme') {
       // What the theme (or Power BI, where the theme says nothing) gives this type.
-      const want = this.header(type, {}, t);
+      const want = this.header(type, {}, t, h.preset || '');
       const diff = h.show.value !== want.show.value || (h.show.value && h.icons.some((i, n) => i.from === 'visual' && i.value !== want.icons[n].value));
       if (diff) return { sev: 'warn', why: `Header ${h.state.toLowerCase()}; the report's theme has it ${want.state.toLowerCase()}.` };
       return { sev: 'ok', why: `Header ${h.state.toLowerCase()}, matching the report's theme.` };
     }
     // AE defaults: what the AE themes give this type. Off there, a header on is a warning; on there
     // (charts, tables, matrices), it matches and shows as information, with the Pin icon on as a
-)PBT"
-LR"PBT(    // note (AE turns Pin visual off).
+    // note (AE turns Pin visual off).
     const want = this.aeHeader(type);
     if (h.state === 'Off') return { sev: 'ok', why: 'Header off, matching AE defaults.' };
     if (want.state === 'Off') return { sev: 'warn', why: `Header ${h.state.toLowerCase()} on a ${name}; AE defaults turn it off.` };
@@ -16055,7 +16964,8 @@ LR"PBT(    // note (AE turns Pin visual off).
         if (!(cb.z !== ca.z ? cb.z > ca.z : b.order > a.order)) continue;
         over.push(b.id);
         if (!ca.keep) { warn = true; if (!ca.own) via.add(ca.id); }
-      }
+)PBT"
+LR"PBT(      }
       out.set(a.id, { over, keep: !!a.keep, warn, via: [...via] });
     }
     return out;
@@ -16067,8 +16977,7 @@ LR"PBT(    // note (AE turns Pin visual off).
   // its layer (Power BI marks one that does not with bringToFront).
   chain(el, ids) {
     const out = [];
-)PBT"
-LR"PBT(    for (let n = el; n && !(n.classList && n.classList.contains('displayArea')); n = n.parentElement) {
+    for (let n = el; n && !(n.classList && n.classList.contains('displayArea')); n = n.parentElement) {
       if (n.tagName === 'TRANSFORM') {
         if (!ids.has(n)) ids.set(n, `t${ids.size}`);
         out.unshift({ id: ids.get(n), z: parseInt(n.style.zIndex, 10) || 0, keep: !n.classList.contains('bringToFront'), el: n });
@@ -16150,7 +17059,7 @@ LR"PBT(    if (row.missing) return { sev: 'info', text: 'Not saved' };
   },
   reportable(row) { return this.verdict(row).sev !== 'ok'; },
   label(v) { return (v.title || v.kind || 'visual').split('\n')[0].slice(0, 60); },
-  from(i) { return { visual: 'set on the visual', theme: 'theme, this visual type', 'theme *': 'theme, every visual', default: 'Power BI default' }[i.from] || i.from; },
+  from(i) { return i.from === 'theme' && i.preset ? `theme, the "${i.preset}" preset` : { visual: 'set on the visual', theme: 'theme, this visual type', 'theme *': 'theme, every visual', default: 'Power BI default' }[i.from] || i.from; },
   noHeader(row, res) {
     if (row.missing) return 'Not in the saved files yet; save to check its header.';
     if (res.hasFiles && !res.hasPage) return 'Save to check this page\'s headers.';
@@ -18346,7 +19255,16 @@ LR"PBT(        ['AltGr keyboards', 'where [ and ] need AltGr, switch skins from 
     // muted (pbt.fingerprint, page/00-core.js).
     // Copy pop-up log: what opened and closed the tips, cards and menus lately, and why (pbt.diag).
     const diag = pbt.tip(el('button', { class: 'pbt-btn pbt-help-diag', text: 'Copy pop-up log', onclick: e => { e.stopPropagation(); pbt.copy(pbt.diag.text(), 'Copied the pop-up log. Paste it where you report the problem.'); } }), 'Copy pop-up log\nThe last 120 times a tip, card or menu opened or closed, and why. Kept in memory only.');
-    const footer = el('footer', { class: 'pbt-help-foot' }, el('span', { text: pbt.fingerprint.credit }), diag, el('span', { class: 'pbt-help-fp', text: pbt.fingerprint.code }));
+    // Export my data: the mod writes the settings, Stencil blocks, templates and trash, viewer
+    // choices and PC notes it keeps as one file in Documents (uninstalling the mod removes its
+    // storage; README "Where your settings live"). Shows how many conflicting values a merge kept.
+    const conflicts = pbt.store ? pbt.store.conflictCount() : 0;
+    const exportTip = `Export my data\nSaves your settings, Stencil blocks, templates, removed pages and notes kept on this PC as one JSON file in your Documents folder. Do this before you uninstall the mod: uninstalling removes them.${conflicts ? `\n${conflicts} value${conflicts === 1 ? '' : 's'} from an older version did not replace newer ones; the file includes ${conflicts === 1 ? 'it' : 'them'} under "conflicts".` : ''}`;
+    const exportBtn = pbt.store && HOST === 'mod' ? pbt.tip(el('button', { class: 'pbt-btn pbt-help-export', text: conflicts ? `Export my data (${conflicts} conflict${conflicts === 1 ? '' : 's'})` : 'Export my data', onclick: e => {
+      e.stopPropagation();
+      pbt.store.exportData().then(r => pbt.toast(r.ok ? `Saved ${r.path}` : r.reason === 'legacy' ? 'Your data is still kept in Power BI\'s own storage this session, so there is nothing in the mod\'s storage to export.' : r.reason === 'refused' ? 'The mod\'s storage could not be opened in this window, so there is nothing to export now. Try again after Power BI restarts.' : `The export did not finish (${r.reason}). Try again in a moment.`, { title: 'Export my data', tone: r.ok ? 'info' : 'warn', ms: r.ok ? 10000 : 8000 }));
+    } }), exportTip) : null;
+    const footer = el('footer', { class: 'pbt-help-foot' }, el('span', { text: pbt.fingerprint.credit }), diag, exportBtn, el('span', { class: 'pbt-help-fp', text: pbt.fingerprint.code }));
 
     this.backdrop = el('div', { class: 'pbt-help-backdrop', 'data-pbt': '', 'data-ae-fp': pbt.fingerprint.code, onpointerdown: e => { if (e.target === this.backdrop) this.close(); } });
     this.panel = el('div', { class: 'pbt-help', 'data-pbt': '', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Help and keys', tabindex: '-1',
@@ -22432,6 +23350,7 @@ static const GUID IID_Environment10 = {0xee0eb9df, 0x6f12, 0x46ce, {0xb5, 0x3f, 
 
 constexpr int kEnvCreateController = 3;                 // ICoreWebView2Environment
 constexpr int kEnv10CreateControllerWithOptions = 21;   // ICoreWebView2Environment10
+constexpr int kCtrlClose = 24;                          // ICoreWebView2Controller
 constexpr int kCtrlGetCoreWebView2 = 25;                // ICoreWebView2Controller
 constexpr int kWebViewAddScriptOnDocumentCreated = 27;  // ICoreWebView2
 constexpr int kWebViewRemoveScriptOnDocumentCreated = 28;
@@ -22443,8 +23362,9 @@ static T Slot(IUnknown* obj, int index) {
 }
 
 // ---- settings ----
-// The choice made inside Power BI lives in the page's own localStorage, which every Power BI
-// view shares. The mod never uses WebView2's message channel: Power BI's own bridge parses
+// The choices made inside Power BI live in the mod's state store since 1.10 (below; before, in the
+// page's own localStorage, which a key the store cannot keep still uses). The mod never uses
+// WebView2's message channel: Power BI's own bridge parses
 // every message there as one of its commands and reports an error for anything else.
 static std::mutex g_lock;
 static std::wstring g_settingsJson;  // the mod's settings, as the page's config overrides
@@ -22457,11 +23377,13 @@ static std::wstring g_modelFolder;   // the .SemanticModel folder g_modelObject 
 static std::atomic<bool> g_modelRead{false};  // the "Read the semantic model files" setting: read the model at all
 static std::atomic<bool> g_fileWrites{false};  // "Let Stencil write report files": the pages' write requests are picked up
 static std::wstring g_writesJs;      // "var __PBT_WRITES__ = true;" while that setting is on (under g_lock)
+static std::wstring g_stateJs;       // "var __PBT_STATE__ = {...};", the state store's keys for documents to come (under g_lock)
 // Stencil's Add to report (see WriteReport): each hand-over window's poll timer, the writer's
 // answer posted back to it, and the message that starts or stops its timer.
 constexpr UINT_PTR kPollTimer = 0x5A2;
 constexpr UINT kWriteDoneMsg = WM_APP + 0x5A2;
 constexpr UINT kPollCtlMsg = WM_APP + 0x5A3;
+constexpr UINT kRunMsg = WM_APP + 0x5A4;  // a script for the open page (a store answer or change), posted by the reader
 
 // ---- the report Power BI has open, found without a setting ----
 // The tools that compare the page with the saved report (Theme check, Filter map's own, hidden and
@@ -22538,13 +23460,18 @@ static std::wstring CheerScript() {
 
 // A JSON string literal (quotes included) for UTF-16 text: quotes, backslashes, control
 // characters and U+2028/U+2029 escaped, so the result is safe inside a script.
+// A lone UTF-16 surrogate (text cut through an emoji) is written as its \u escape, as the page's
+// JSON.stringify writes it, so the text always converts to UTF-8.
 static void AppendJsonString(std::wstring& out, const std::wstring& text) {
     out += L'"';
     wchar_t buf[8];
-    for (wchar_t ch : text) {
-        if (ch == L'"') out += L"\\\"";
+    for (size_t i = 0; i < text.size(); i++) {
+        wchar_t ch = text[i];
+        bool high = ch >= 0xD800 && ch <= 0xDBFF, low = ch >= 0xDC00 && ch <= 0xDFFF;
+        if (high && i + 1 < text.size() && text[i + 1] >= 0xDC00 && text[i + 1] <= 0xDFFF) { out += ch; out += text[++i]; }
+        else if (ch == L'"') out += L"\\\"";
         else if (ch == L'\\') out += L"\\\\";
-        else if (ch < 0x20 || ch == 0x2028 || ch == 0x2029) { swprintf(buf, 8, L"\\u%04x", (unsigned)ch); out += buf; }
+        else if (ch < 0x20 || ch == 0x2028 || ch == 0x2029 || high || low) { swprintf(buf, 8, L"\\u%04x", (unsigned)ch); out += buf; }
         else out += ch;
     }
     out += L'"';
@@ -23115,10 +24042,11 @@ static void LoadSettings() {
 static const wchar_t kPowerBiOrigin[] = L"https://ms-pbi.pbi.microsoft.com";
 
 static std::wstring ScriptForNewPage() {
-    std::wstring settings, cheer, project, model, writes;
+    std::wstring settings, cheer, project, model, writes, state;
     {
         std::lock_guard<std::mutex> lock(g_lock);
         writes = g_writesJs;
+        state = g_stateJs;
         settings = g_settingsJson;
         cheer = g_cheerJs;
         project = g_projectJs;
@@ -23127,8 +24055,12 @@ static std::wstring ScriptForNewPage() {
     std::wstring s = L"(function () {\nif (window.top !== window || location.origin !== '";
     s += kPowerBiOrigin;
     s += L"') return;\n";
+    // Once per document: a new registration is added before the old one is removed, so for a
+    // moment a document starting then gets both.
+    s += L"if (window.__pbtModDoc) return;\nwindow.__pbtModDoc = true;\n";
     s += L"var __PBT_SETTINGS__ = " + settings + L";\n";
     s += writes;
+    s += state;
     s += cheer;
     s += project;
     s += model;
@@ -23205,9 +24137,11 @@ struct Tracked {
     HWND window;
     DWORD thread;
     std::wstring scriptId;
+    std::wstring oldScriptId; // the registration a pending one replaces, removed once the new one is in
     bool settled = false;     // OnScriptAdded has run (the id, or a failure, is known)
     bool handedOver = false;  // TakeBack ran first and left the rest to OnScriptAdded
     HWND push = nullptr;      // a message-only window of this thread: the reader posts new report files to it
+    void* controller = nullptr;  // the ICoreWebView2Controller it was made from, only compared, never called
 };
 static std::vector<Tracked*> g_tracked;  // under g_lock
 
@@ -23259,16 +24193,60 @@ static HRESULT OnScriptAdded(Handler* self, void* hr, void* id) {
     auto* t = static_cast<Tracked*>(self->ctx);
     if (FAILED((HRESULT)(INT_PTR)hr)) Wh_Log(L"AddScriptToExecuteOnDocumentCreated failed: 0x%08X", (unsigned)(INT_PTR)hr);
     bool release;
+    std::wstring old;
     {
         std::lock_guard<std::mutex> lock(g_lock);
-        if (SUCCEEDED((HRESULT)(INT_PTR)hr) && id) t->scriptId = static_cast<LPCWSTR>(id);
+        // In: the registration it replaces goes. Failed: the old one stays, as the record's.
+        if (SUCCEEDED((HRESULT)(INT_PTR)hr) && id) { old.swap(t->oldScriptId); t->scriptId = static_cast<LPCWSTR>(id); }
+        t->oldScriptId.clear();
         t->settled = true;
         release = t->handedOver;
     }
+    if (!old.empty()) Slot<RemoveScript_t>(t->webview, kWebViewRemoveScriptOnDocumentCreated)(t->webview, old.c_str());
     // The mod was disabled while this registration was pending: TakeBack has run the page's
     // teardown and left the script and the record to this moment.
     if (release) Retire(t);
     return S_OK;
+}
+
+// ---- a controller closes: its record goes with it ----
+// Controllers share one vtable, so one hook on Close covers every window and dialog. Without it a
+// closed web view would keep its reference, its hand-over window and its 1-second timer until the
+// mod is disabled. Close runs on the web view's own thread.
+static void DropPushWindow(Tracked* t);
+using ControllerClose_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*);
+static ControllerClose_t ControllerClose_Original;
+static HRESULT STDMETHODCALLTYPE ControllerClose_Hook(IUnknown* controller) {
+    Tracked* t = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        // A disable has taken the list already (TakeBack owns every record then); a controller with
+        // no record, or one closed a second time, finds nothing here.
+        if (!g_unloading) {
+            for (auto it = g_tracked.begin(); it != g_tracked.end(); ++it) {
+                if ((*it)->controller == controller) { t = *it; g_tracked.erase(it); break; }
+            }
+        }
+    }
+    if (t) {
+        DropPushWindow(t);
+        bool release;
+        {
+            std::lock_guard<std::mutex> lock(g_lock);
+            // A registration still pending leaves the script and the record to OnScriptAdded.
+            release = t->settled;
+            if (!release) t->handedOver = true;
+        }
+        if (release) Retire(t);
+    }
+    return ControllerClose_Original(controller);
+}
+
+static std::atomic<bool> g_closeHooked{false};
+static void HookControllerClose(IUnknown* controller) {
+    if (g_unloading || g_closeHooked.exchange(true)) return;
+    WindhawkUtils::SetFunctionHook(Slot<ControllerClose_t>(controller, kCtrlClose), ControllerClose_Hook, &ControllerClose_Original);
+    Wh_ApplyHookOperations();
 }
 
 // ---- a controller exists: give its web view the skins ----
@@ -23281,9 +24259,11 @@ static void Attach(IUnknown* controller, HWND window) {
     std::wstring script = ScriptForNewPage();
     // The record keeps the reference GetCoreWebView2 returned; TakeBack or OnScriptAdded releases it.
     auto* t = new Tracked{webview, window, GetCurrentThreadId(), L""};
+    t->controller = controller;
     // Made before the record joins the list, so the reader never finds it without its window.
     t->push = MakePushWindow();
-    if (t->push && g_fileWrites) SetTimer(t->push, kPollTimer, 1000, nullptr);
+    if (t->push) SetTimer(t->push, kPollTimer, 1000, nullptr);
+    HookControllerClose(controller);
     bool unloading;
     {
         // Tested under the lock: a disable that started after OnControllerCreated looked has either
@@ -23384,6 +24364,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
 }
 
 static DWORD WINAPI ProjectWorker(void*);
+static void StoreReset();
 
 BOOL Wh_ModInit() {
     // A fresh image starts with these false; they are set here all the same, so a start never
@@ -23415,6 +24396,7 @@ BOOL Wh_ModInit() {
         g_modelRoot.clear();
     }
     LoadSettings();
+    StoreReset();
     // Read here, before any web view exists and before the hooks are on, so the first page has it.
     std::wstring modelFolder;
     std::wstring object = CurrentProjectObject(nullptr, nullptr, &modelFolder);
@@ -23545,12 +24527,14 @@ static HWND WindowOf(Tracked* t) {
     return window;
 }
 
-// ---- Stencil's Add to report: the one place the mod writes files ----
+// ---- Stencil's Add to report: the one place the mod writes report files ----
 // Only while "Let Stencil write report files" is on (off by default). The page never sends
 // anything: each web view's hand-over window asks its page about once a second (a timer on the web
 // view's own thread, ExecuteScript of pbt.io.take() with a completion handler), and the page hands
-// over a write request it holds, once, or null. Each ask also stamps io.polledAt, which tells the
-// page that writes are on (so turning the setting on works without restarting Power BI). The request goes to the reader thread, which checks
+// over a write request it holds, once, or null. Since 1.10 the ask runs in every view whatever the
+// setting (the state store's requests come the same way, see below); it sets io.writesOn from the
+// setting and, only while writes are on, stamps io.polledAt, which tells older page code that
+// writes are on (so turning the setting on works without restarting Power BI). The request goes to the reader thread, which checks
 // it and writes it (never on Power BI's threads), and the answer goes back the way the report
 // files go: posted to the same window, run there with ExecuteScript. Nothing here posts or reads a
 // web message.
@@ -23580,8 +24564,20 @@ static HWND WindowOf(Tracked* t) {
 //   way (its new files and folders go, its edited files come back from their copies);
 // - the copies live in the mod's storage folder, one backups\<UTC stamp>-<id> folder per write,
 //   and PruneBackups (below) deletes old ones: only folders of that name, never through a link.
+// Where Export my data (Help) writes: the user's Documents folder, with a trailing backslash, or
+// empty when Windows does not say. Chosen here, never by the page.
+static std::wstring ExportFolder() {
+    wchar_t buf[MAX_PATH] = {};
+    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL | CSIDL_FLAG_CREATE, nullptr, SHGFP_TYPE_CURRENT, buf)) || !buf[0]) return L"";
+    std::wstring d = buf;
+    if (d.back() != L'\\') d += L'\\';
+    return d;
+}
 static const GUID IID_ExecuteScriptCompleted = {0x49511172, 0xcc67, 0x4bca, {0x99, 0x23, 0x13, 0x71, 0x12, 0xf4, 0xc4, 0xcc}};
-static const wchar_t kTakeScript[] = L"(function () { if (window.top !== window || location.origin !== 'https://ms-pbi.pbi.microsoft.com') return null; var io = window.__pbt && window.__pbt.io; if (!io || typeof io.take !== 'function') return null; io.polledAt = Date.now(); return io.take(); })();";
+// The ask, with the writes setting on and off. io.writesOn says which; io.polledAt is stamped only
+// while it is on, as before 1.10, so a page that reads polledAt still sees writes on and off.
+static const wchar_t kTakeScriptOn[] = L"(function () { if (window.top !== window || location.origin !== 'https://ms-pbi.pbi.microsoft.com') return null; var io = window.__pbt && window.__pbt.io; if (!io || typeof io.take !== 'function') return null; io.writesOn = true; io.polledAt = Date.now(); return io.take(); })();";
+static const wchar_t kTakeScriptOff[] = L"(function () { if (window.top !== window || location.origin !== 'https://ms-pbi.pbi.microsoft.com') return null; var io = window.__pbt && window.__pbt.io; if (!io || typeof io.take !== 'function') return null; io.writesOn = false; return io.take(); })();";
 static const size_t kWriteMaxFile = 1024 * 1024, kWriteMaxTotal = 4 * 1024 * 1024, kWriteMaxFiles = 210;
 
 struct WriteJob {
@@ -23594,6 +24590,37 @@ static std::vector<WriteJob> g_writeJobs;   // under g_writeLock; for the reader
 struct PollMark { HWND window; ULONGLONG at; };
 static std::vector<PollMark> g_polling;     // under g_writeLock: windows whose take() is in flight, and since when
 
+// Reads one JSON string at s[i] (its opening quote), decoded; i ends after the closing quote.
+static bool JsonString(const wchar_t* s, size_t& i, std::wstring& v) {
+    if (s[i] != L'"') return false;
+    i++;
+    v.clear();
+    for (;;) {
+        wchar_t c = s[i++];
+        if (c == 0 || c < 0x20) return false;
+        if (c == L'"') return true;
+        if (c != L'\\') { v += c; continue; }
+        wchar_t e = s[i++];
+        if (e == L'"' || e == L'\\' || e == L'/') v += e;
+        else if (e == L'b') v += L'\b';
+        else if (e == L'f') v += L'\f';
+        else if (e == L'n') v += L'\n';
+        else if (e == L'r') v += L'\r';
+        else if (e == L't') v += L'\t';
+        else if (e == L'u') {
+            unsigned code = 0;
+            for (int k = 0; k < 4; k++) {
+                wchar_t h = s[i++];
+                code <<= 4;
+                if (h >= L'0' && h <= L'9') code |= h - L'0';
+                else if (h >= L'a' && h <= L'f') code |= h - L'a' + 10;
+                else if (h >= L'A' && h <= L'F') code |= h - L'A' + 10;
+                else return false;
+            }
+            v += static_cast<wchar_t>(code);  // a UTF-16 unit; a surrogate pair comes as two escapes
+        } else return false;
+    }
+}
 // Reads a JSON array of strings, the only shape a request has; false for anything else.
 static bool ParseStringArray(const wchar_t* s, std::vector<std::wstring>& out) {
     size_t i = 0;
@@ -23604,33 +24631,8 @@ static bool ParseStringArray(const wchar_t* s, std::vector<std::wstring>& out) {
     if (s[i] == L']') { i++; ws(); return s[i] == 0; }
     for (;;) {
         ws();
-        if (s[i++] != L'"') return false;
         std::wstring v;
-        for (;;) {
-            wchar_t c = s[i++];
-            if (c == 0 || c < 0x20) return false;
-            if (c == L'"') break;
-            if (c != L'\\') { v += c; continue; }
-            wchar_t e = s[i++];
-            if (e == L'"' || e == L'\\' || e == L'/') v += e;
-            else if (e == L'b') v += L'\b';
-            else if (e == L'f') v += L'\f';
-            else if (e == L'n') v += L'\n';
-            else if (e == L'r') v += L'\r';
-            else if (e == L't') v += L'\t';
-            else if (e == L'u') {
-                unsigned code = 0;
-                for (int k = 0; k < 4; k++) {
-                    wchar_t h = s[i++];
-                    code <<= 4;
-                    if (h >= L'0' && h <= L'9') code |= h - L'0';
-                    else if (h >= L'a' && h <= L'f') code |= h - L'a' + 10;
-                    else if (h >= L'A' && h <= L'F') code |= h - L'A' + 10;
-                    else return false;
-                }
-                v += static_cast<wchar_t>(code);  // a UTF-16 unit; a surrogate pair comes as two escapes
-            } else return false;
-        }
+        if (!JsonString(s, i, v)) return false;
         out.push_back(std::move(v));
         ws();
         wchar_t c = s[i++];
@@ -24355,6 +25357,1196 @@ static std::wstring WriteReport(const std::wstring& request, std::wstring* folde
     return WriteAnswer(id, true, L"", (int)files.size(), backup);
 }
 
+// ---- the state store: the page's settings, viewer choices and notes, in the mod's storage folder ----
+// Three keys, each in its own file under <storage>\state\<SID>\ (the SID of the user Power BI runs
+// as): cfg.json (was localStorage pbid-skins), ui.json (pbid-skins-ui) and notes.json
+// (pbid-model-notes). The page never names a path: it names a key, and every path is built here
+// from the storage path, the SID and that fixed key.
+//
+// A file: {"v":1,"epoch":"<random>","rev":N,"savedAt":"<UTC>","mrev":{<member path>:rev},
+// "seqs":{<viewId>:[seq, the rev it went in at], the last 50},"import":{"hash","base","rev"} or null,"conflicts":[...],
+// "data":<the key's value, an object>}. epoch is new whenever rev starts again (the first write,
+// or a .bak loaded after a corrupt file), so pages compare (epoch, rev). A member path is one
+// name, or two joined by U+001F (a name may never hold that character): "skin", "stencil" U+001F
+// "<report>". On an array member the second part is a JSON object that names the element by the
+// members it lists ({"id":"t1"}, or {"report":..,"page":..,"time":..}).
+//
+// All of it runs on the reader thread (g_workerId): its CreateFileW and moves are skipped by the
+// mod's own file hooks. A change is made under LockFileEx on .lock (every Power BI process of this
+// user, any session, elevated or not), on the file as read fresh under that lock, written to
+// <file>.tmp and flushed, put in place by ReplaceFileW (the old file becomes <file>.bak) or, with
+// no file in place, MoveFileExW with write-through, then read back and compared byte for byte.
+// Only then is it acknowledged; anything else is a refusal with a reason and, when worth it, a
+// time to try again, and the page keeps its change (and its localStorage) meanwhile.
+enum StoreKeyId { kKeyCfg, kKeyUi, kKeyNotes, kKeyCount };
+static const wchar_t* const kStoreKeys[kKeyCount] = {L"cfg", L"ui", L"notes"};
+// Caps in UTF-8 bytes on a key's data (cfg and notes cover the old 5M-character localStorage quota).
+static const size_t kStoreCaps[kKeyCount] = {6u << 20, 256u << 10, 6u << 20};
+static const size_t kConflictsCap = 1u << 20, kRequestSlack = 64u << 10, kMrevBytes = 512u << 10;
+static const int kStoreDepth = 32;                 // a request's JSON, at most this deep
+static const size_t kSeqsKept = 50, kMrevKept = 4096, kStoreEntries = 4096, kSnapshotsKept = 3;
+static const int kStoreLockMs = 3000;
+static const wchar_t kSep = L'\x1f';
+// The longest member name, at either level, in UTF-16 units (pbt.store's STORE_NAME_MAX): notes
+// members are named by the report folder's full path.
+static const size_t kNameMax = 4096;
+static int StoreKeyOf(const std::wstring& k) {
+    for (int i = 0; i < kKeyCount; i++) if (k == kStoreKeys[i]) return i;
+    return -1;
+}
+// The largest file of a key read into memory: its data and its import base at the cap, the
+// conflicts and member revs at theirs, and 10% over; a larger file is treated as corrupt (renamed,
+// never deleted), and a write that would make one is refused (cap).
+static size_t StoreFileCap(int key) { return (kStoreCaps[key] * 2 + kConflictsCap + kMrevBytes + kRequestSlack) / 10 * 11; }
+
+// UTF-8 bytes of UTF-16 text (a lone surrogate counts as 3, as a replacement character would).
+static size_t Utf8Size(const std::wstring& t) {
+    size_t n = 0;
+    for (size_t i = 0; i < t.size(); i++) {
+        unsigned c = t[i];
+        if (c < 0x80) n += 1;
+        else if (c < 0x800) n += 2;
+        else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < t.size() && t[i + 1] >= 0xDC00 && t[i + 1] <= 0xDFFF) { n += 4; i++; }
+        else n += 3;
+    }
+    return n;
+}
+static bool FromUtf8(const std::string& b, std::wstring& out) {
+    out.clear();
+    if (b.empty()) return true;
+    int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, b.data(), (int)b.size(), nullptr, 0);
+    if (n <= 0) return false;
+    out.assign(n, L'\0');
+    return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, b.data(), (int)b.size(), out.data(), n) == n;
+}
+
+// The JSON a page may send: JsonCheck's syntax, at most maxDepth deep, and in every object no
+// member named twice (JSON.parse keeps the last, a splice the first) and none named __proto__,
+// constructor or prototype (they break the page's c[k] = v merges).
+struct JsonStrict : JsonCheck {
+    int maxDepth = kStoreDepth;
+    bool value() {
+        ws();
+        wchar_t c = s[i];
+        if (c != L'{' && c != L'[') return JsonCheck::value();
+        if (++depth > maxDepth) return false;
+        i++;
+        ws();
+        wchar_t close = c == L'{' ? L'}' : L']';
+        if (s[i] == close) { i++; depth--; return true; }
+        std::set<std::wstring> names;
+        for (;;) {
+            if (close == L'}') {
+                ws();
+                std::wstring k;
+                if (!JsonString(s, i, k)) return false;
+                if (k == L"__proto__" || k == L"constructor" || k == L"prototype" || !names.insert(k).second) return false;
+                ws();
+                if (s[i++] != L':') return false;
+            }
+            if (!value()) return false;
+            ws();
+            wchar_t d = s[i++];
+            if (d == close) break;
+            if (d != L',') return false;
+        }
+        depth--;
+        return true;
+    }
+    bool all() { if (!value()) return false; ws(); return s[i] == 0; }
+};
+static bool JsonStrictOk(const std::wstring& text, int maxDepth) { JsonStrict c; c.s = text.c_str(); c.maxDepth = maxDepth; return c.all(); }
+
+// An object's members (names decoded, values as their JSON text) or an array's elements, from
+// text already checked; false when it is not that shape.
+struct JMember { std::wstring key, raw; };
+static bool Members(const std::wstring& text, std::vector<JMember>& out) {
+    out.clear();
+    JsonCheck c{text.c_str()};
+    c.ws();
+    if (c.s[c.i] != L'{') return false;
+    c.i++;
+    c.ws();
+    if (c.s[c.i] == L'}') return true;
+    for (;;) {
+        c.ws();
+        JMember m;
+        if (!JsonString(c.s, c.i, m.key)) return false;
+        c.ws();
+        if (c.s[c.i++] != L':') return false;
+        c.ws();
+        size_t a = c.i;
+        if (!c.value()) return false;
+        m.raw = text.substr(a, c.i - a);
+        out.push_back(std::move(m));
+        c.ws();
+        wchar_t d = c.s[c.i++];
+        if (d == L'}') return true;
+        if (d != L',') return false;
+    }
+}
+static bool Elements(const std::wstring& text, std::vector<std::wstring>& out) {
+    out.clear();
+    JsonCheck c{text.c_str()};
+    c.ws();
+    if (c.s[c.i] != L'[') return false;
+    c.i++;
+    c.ws();
+    if (c.s[c.i] == L']') return true;
+    for (;;) {
+        c.ws();
+        size_t a = c.i;
+        if (!c.value()) return false;
+        out.push_back(text.substr(a, c.i - a));
+        c.ws();
+        wchar_t d = c.s[c.i++];
+        if (d == L']') return true;
+        if (d != L',') return false;
+    }
+}
+static const std::wstring* Member(const std::vector<JMember>& m, const wchar_t* key) {
+    for (const JMember& x : m) if (x.key == key) return &x.raw;
+    return nullptr;
+}
+static std::wstring ObjectText(const std::vector<JMember>& m) {
+    std::wstring s = L"{";
+    for (size_t i = 0; i < m.size(); i++) {
+        if (i) s += L",";
+        AppendJsonString(s, m[i].key);
+        s += L":";
+        s += m[i].raw;
+    }
+    return s + L"}";
+}
+static bool StringOf(const std::wstring* raw, std::wstring& out) {
+    if (!raw || raw->empty() || (*raw)[0] != L'"') return false;
+    size_t i = 0;
+    out.clear();
+    return JsonString(raw->c_str(), i, out) && i == raw->size();
+}
+// A whole number of 1 to 15 digits, no sign, no leading zero.
+static bool IntOf(const std::wstring* raw, long long& out) {
+    if (!raw || raw->empty() || raw->size() > 15 || ((*raw)[0] == L'0' && raw->size() > 1)) return false;
+    long long v = 0;
+    for (wchar_t c : *raw) { if (c < L'0' || c > L'9') return false; v = v * 10 + (c - L'0'); }
+    out = v;
+    return true;
+}
+static bool IsDel(const std::wstring& raw) {
+    std::vector<JMember> m;
+    return !raw.empty() && raw[0] == L'{' && Members(raw, m) && m.size() == 1 && m[0].key == L"$del" && m[0].raw == L"true";
+}
+
+struct StoreDoc {
+    bool exists = false;     // read from the file in place (false: none, or loaded from .bak)
+    std::wstring epoch, savedAt;
+    long long rev = 0;
+    std::map<std::wstring, long long> mrev;
+    struct Seq { std::wstring view; long long seq = 0, rev = 0; };
+    std::vector<Seq> seqs;  // oldest first: each view's last request and the rev it went in at
+    std::wstring importHash, importBase;                    // base empty when no import yet
+    long long importRev = 0;
+    std::vector<std::wstring> conflicts;
+    std::wstring data = L"{}";
+};
+static std::wstring StoreStamp() {
+    SYSTEMTIME st;
+    GetSystemTime(&st);
+    wchar_t b[40];
+    swprintf(b, 40, L"%04u%02u%02u-%02u%02u%02u-%03u", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+    return b;
+}
+// A StoreStamp as ms since 1970 (UTC), 0 when empty or not one.
+static long long StampMs(const std::wstring& t) {
+    SYSTEMTIME st{};
+    unsigned y, mo, da, h, mi, se, ms;
+    if (t.size() != 19 || swscanf(t.c_str(), L"%4u%2u%2u-%2u%2u%2u-%3u", &y, &mo, &da, &h, &mi, &se, &ms) != 7) return 0;
+    st.wYear = (WORD)y;
+    st.wMonth = (WORD)mo;
+    st.wDay = (WORD)da;
+    st.wHour = (WORD)h;
+    st.wMinute = (WORD)mi;
+    st.wSecond = (WORD)se;
+    st.wMilliseconds = (WORD)ms;
+    FILETIME ft;
+    if (!SystemTimeToFileTime(&st, &ft)) return 0;
+    ULARGE_INTEGER u;
+    u.LowPart = ft.dwLowDateTime;
+    u.HighPart = ft.dwHighDateTime;
+    return (long long)(u.QuadPart / 10000ULL) - 11644473600000LL;
+}
+static std::wstring NewEpoch() {
+    static std::atomic<unsigned> n{0};
+    LARGE_INTEGER q = {};
+    QueryPerformanceCounter(&q);
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    unsigned long long v[5] = {(unsigned long long)q.QuadPart, GetTickCount64(), ((unsigned long long)GetCurrentProcessId() << 32) | GetCurrentThreadId(), ((unsigned long long)ft.dwHighDateTime << 32) | ft.dwLowDateTime, ++n};
+    return Fnv64(std::string(reinterpret_cast<const char*>(v), sizeof v), 0);
+}
+static std::wstring DocText(const StoreDoc& d) {
+    std::wstring s = L"{\"v\":1,\"epoch\":";
+    AppendJsonString(s, d.epoch);
+    s += L",\"rev\":" + std::to_wstring(d.rev) + L",\"savedAt\":";
+    AppendJsonString(s, d.savedAt);
+    s += L",\"mrev\":{";
+    bool first = true;
+    for (const auto& m : d.mrev) {
+        if (!first) s += L",";
+        first = false;
+        AppendJsonString(s, m.first);
+        s += L":" + std::to_wstring(m.second);
+    }
+    s += L"},\"seqs\":{";
+    for (size_t i = 0; i < d.seqs.size(); i++) {
+        if (i) s += L",";
+        AppendJsonString(s, d.seqs[i].view);
+        s += L":[" + std::to_wstring(d.seqs[i].seq) + L"," + std::to_wstring(d.seqs[i].rev) + L"]";
+    }
+    s += L"},\"import\":";
+    if (d.importBase.empty()) s += L"null";
+    else {
+        s += L"{\"hash\":";
+        AppendJsonString(s, d.importHash);
+        s += L",\"rev\":" + std::to_wstring(d.importRev) + L",\"base\":" + d.importBase + L"}";
+    }
+    s += L",\"conflicts\":[";
+    for (size_t i = 0; i < d.conflicts.size(); i++) { if (i) s += L","; s += d.conflicts[i]; }
+    s += L"],\"data\":" + d.data + L"}";
+    return s;
+}
+// A file's text as a document; false for anything that is not one (then it is corrupt).
+static bool DocParse(const std::wstring& text, StoreDoc& d) {
+    if (!JsonStrictOk(text, kStoreDepth + 8)) return false;
+    std::vector<JMember> top, sub;
+    if (!Members(text, top)) return false;
+    long long v = 0;
+    const std::wstring* data = Member(top, L"data");
+    if (!IntOf(Member(top, L"v"), v) || v != 1 || !StringOf(Member(top, L"epoch"), d.epoch) || d.epoch.empty() || !IntOf(Member(top, L"rev"), d.rev) || !data || (*data)[0] != L'{') return false;
+    d.data = *data;
+    StringOf(Member(top, L"savedAt"), d.savedAt);
+    d.mrev.clear();
+    if (const std::wstring* m = Member(top, L"mrev")) {
+        if (!Members(*m, sub)) return false;
+        for (const JMember& x : sub) { long long r; if (!IntOf(&x.raw, r)) return false; d.mrev[x.key] = r; }
+    }
+    d.seqs.clear();
+    if (const std::wstring* m = Member(top, L"seqs")) {
+        if (!Members(*m, sub)) return false;
+        std::vector<std::wstring> pair;
+        for (const JMember& x : sub) {
+            StoreDoc::Seq q;
+            q.view = x.key;
+            if (!Elements(x.raw, pair) || pair.size() != 2 || !IntOf(&pair[0], q.seq) || !IntOf(&pair[1], q.rev)) return false;
+            d.seqs.push_back(q);
+        }
+    }
+    d.importHash.clear();
+    d.importBase.clear();
+    d.importRev = 0;
+    const std::wstring* im = Member(top, L"import");
+    if (im && *im != L"null") {
+        const std::wstring* base;
+        if (!Members(*im, sub) || !StringOf(Member(sub, L"hash"), d.importHash) || !IntOf(Member(sub, L"rev"), d.importRev) || !(base = Member(sub, L"base"))) return false;
+        d.importBase = *base;
+    }
+    d.conflicts.clear();
+    if (const std::wstring* c = Member(top, L"conflicts")) { if (!Elements(*c, d.conflicts)) return false; }
+    d.exists = true;
+    return true;
+}
+
+// ---- one change to a key's data ----
+struct StoreEntry {
+    std::wstring seg0, seg1;  // seg1 empty: the whole top-level member
+    bool deep = false;
+    long long baseRev = 0;
+    std::wstring value;       // JSON text, or {"$del":true}
+    std::wstring Path() const { return deep ? seg0 + kSep + seg1 : seg0; }
+    // The path as the page writes it: ["seg0"] or ["seg0","seg1"].
+    std::wstring PathJson() const {
+        std::wstring s = L"[";
+        AppendJsonString(s, seg0);
+        if (deep) { s += L","; AppendJsonString(s, seg1); }
+        return s + L"]";
+    }
+};
+// The m list of a request: [[path, baseRev, value], ...], no path twice.
+static bool EntriesOf(const std::wstring* raw, std::vector<StoreEntry>& out) {
+    std::vector<std::wstring> list, e, path;
+    if (!raw || !Elements(*raw, list) || list.size() > kStoreEntries) return false;
+    std::set<std::wstring> seen;
+    for (const std::wstring& one : list) {
+        StoreEntry x;
+        if (!Elements(one, e) || e.size() != 3 || !Elements(e[0], path) || path.empty() || path.size() > 2 || !IntOf(&e[1], x.baseRev)) return false;
+        if (!StringOf(&path[0], x.seg0) || x.seg0.empty() || x.seg0.size() > kNameMax) return false;
+        if (path.size() == 2) {
+            x.deep = true;
+            if (!StringOf(&path[1], x.seg1) || x.seg1.empty() || x.seg1.size() > kNameMax) return false;
+        }
+        if (x.seg0.find(kSep) != std::wstring::npos || x.seg1.find(kSep) != std::wstring::npos) return false;
+        x.value = e[2];
+        if (!seen.insert(x.Path()).second) return false;
+        out.push_back(std::move(x));
+    }
+    return true;
+}
+// Whether array element raw is the one sel (an object's members, as JSON text) names.
+static bool ElementIs(const std::wstring& raw, const std::vector<JMember>& sel) {
+    std::vector<JMember> m;
+    if (raw.empty() || raw[0] != L'{' || !Members(raw, m)) return false;
+    for (const JMember& s : sel) {
+        const std::wstring* v = Member(m, s.key.c_str());
+        if (!v || *v != s.raw) return false;
+    }
+    return true;
+}
+// Applies one entry to data (an object's members): set, replace or ($del) remove a top-level
+// member, or one member below it (an object's member, or an array element named by seg1).
+static bool ApplyEntry(std::vector<JMember>& data, const StoreEntry& x) {
+    bool del = IsDel(x.value);
+    auto set = [&](std::vector<JMember>& obj, const std::wstring& k, const std::wstring& v) {
+        for (auto it = obj.begin(); it != obj.end(); ++it) {
+            if (it->key != k) continue;
+            if (del) obj.erase(it);
+            else it->raw = v;
+            return;
+        }
+        if (!del) obj.push_back({k, v});
+    };
+    if (!x.deep) { set(data, x.seg0, x.value); return true; }
+    JMember* top = nullptr;
+    for (JMember& m : data) if (m.key == x.seg0) top = &m;
+    if (!top) {
+        if (del) return true;
+        data.push_back({x.seg0, L"{}"});
+        top = &data.back();
+    }
+    if (!top->raw.empty() && top->raw[0] == L'[' && !x.seg1.empty() && x.seg1[0] == L'{') {
+        std::vector<std::wstring> el;
+        std::vector<JMember> sel;
+        if (!Elements(top->raw, el) || !JsonStrictOk(x.seg1, 4) || !Members(x.seg1, sel) || sel.empty()) return false;
+        bool found = false;
+        for (auto it = el.begin(); it != el.end(); ++it) {
+            if (!ElementIs(*it, sel)) continue;
+            found = true;
+            if (del) el.erase(it);
+            else *it = x.value;
+            break;
+        }
+        if (!found && !del) el.push_back(x.value);
+        std::wstring s = L"[";
+        for (size_t i = 0; i < el.size(); i++) { if (i) s += L","; s += el[i]; }
+        top->raw = s + L"]";
+        return true;
+    }
+    std::vector<JMember> obj;
+    if (!top->raw.empty() && top->raw[0] == L'{' && !Members(top->raw, obj)) return false;
+    set(obj, x.seg1, x.value);
+    top->raw = ObjectText(obj);
+    return true;
+}
+// Whether data already holds an entry's value at its path (for $del: holds nothing there), as
+// the page wrote it.
+static bool SameValue(const std::vector<JMember>& data, const StoreEntry& x) {
+    bool del = IsDel(x.value);
+    const JMember* top = nullptr;
+    for (const JMember& m : data) if (m.key == x.seg0) top = &m;
+    if (!x.deep) return top ? top->raw == x.value : del;
+    if (!top) return del;
+    if (!top->raw.empty() && top->raw[0] == L'[' && !x.seg1.empty() && x.seg1[0] == L'{') {
+        std::vector<std::wstring> el;
+        std::vector<JMember> sel;
+        if (!Elements(top->raw, el) || !JsonStrictOk(x.seg1, 4) || !Members(x.seg1, sel) || sel.empty()) return false;
+        for (const std::wstring& e : el) if (ElementIs(e, sel)) return e == x.value;
+        return del;
+    }
+    std::vector<JMember> obj;
+    if (top->raw.empty() || top->raw[0] != L'{' || !Members(top->raw, obj)) return false;
+    const std::wstring* v = Member(obj, x.seg1.c_str());
+    return v ? *v == x.value : del;
+}
+// The newest rev a path changed at: its own, a member above it, or any member below it.
+static long long EffectiveRev(const StoreDoc& d, const StoreEntry& x) {
+    long long r = 0;
+    std::wstring below = x.seg0 + kSep;
+    for (const auto& m : d.mrev) {
+        bool hit = m.first == x.Path() || m.first == x.seg0 || (!x.deep && m.first.compare(0, below.size(), below) == 0);
+        if (hit && m.second > r) r = m.second;
+    }
+    return r;
+}
+
+// ---- files ----
+enum ReadResult { kReadOk, kReadMissing, kReadError, kReadTooBig };
+static ReadResult ReadOnce(const std::wstring& path, size_t cap, std::string& out) {
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD e = GetLastError();
+        return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? kReadMissing : kReadError;
+    }
+    LARGE_INTEGER size = {};
+    ReadResult r = kReadOk;
+    if (!GetFileSizeEx(h, &size) || size.QuadPart < 0) r = kReadError;
+    else if ((unsigned long long)size.QuadPart > cap) r = kReadTooBig;
+    else {
+        out.assign((size_t)size.QuadPart, '\0');
+        DWORD got = 0;
+        if (!out.empty() && !(ReadFile(h, out.data(), (DWORD)out.size(), &got, nullptr) && got == out.size())) r = kReadError;
+    }
+    CloseHandle(h);
+    return r;
+}
+// Read errors (a sharing violation, a file mid-replace) are tried 3 times, 50 ms apart.
+static ReadResult ReadRetried(const std::wstring& path, size_t cap, std::string& out) {
+    ReadResult r = kReadError;
+    for (int i = 0; i < 3; i++) {
+        if (i) Sleep(50);
+        r = ReadOnce(path, cap, out);
+        if (r == kReadOk || r == kReadTooBig) return r;
+    }
+    return r;
+}
+
+struct StoreSlot {
+    StoreDoc doc;              // as last read or written
+    bool loaded = false;
+    std::wstring note;         // "restored" (from .bak after a corrupt file) or "reset" (both bad), for one toast
+    WIN32_FILE_ATTRIBUTE_DATA seen = {};  // the file as last read or written (the change watch compares it)
+};
+struct Store {
+    std::wstring dir;          // <storage>\state\<SID>\ ; empty until set up, or when refused
+    std::wstring refused;      // why the folder was refused (then every key stays in localStorage)
+    HANDLE held = INVALID_HANDLE_VALUE, heldState = INVALID_HANDLE_VALUE, lockFile = INVALID_HANDLE_VALUE;
+    StoreSlot slots[kKeyCount];
+};
+static std::wstring StorePath(const Store& s, int key, const wchar_t* suffix) { return s.dir + kStoreKeys[key] + L".json" + suffix; }
+static bool StoreLock(Store& s, int ms) {
+    ULONGLONG until = GetTickCount64() + ms;
+    for (;;) {
+        OVERLAPPED o = {};
+        if (LockFileEx(s.lockFile, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &o)) return true;
+        if (GetTickCount64() >= until) return false;
+        Sleep(50);
+    }
+}
+static void StoreUnlock(Store& s) { OVERLAPPED o = {}; UnlockFileEx(s.lockFile, 0, 1, 0, &o); }
+static void StoreSeen(Store& s, int key) {
+    if (!GetFileAttributesExW(StorePath(s, key, L"").c_str(), GetFileExInfoStandard, &s.slots[key].seen)) s.slots[key].seen = {};
+}
+// Keeps the newest kSnapshotsKept files named <key>.<kind>-<stamp>... (plain files only).
+static void PruneSnapshots(Store& s, int key, const wchar_t* kind) {
+    std::wstring prefix = std::wstring(kStoreKeys[key]) + L"." + kind + L"-";
+    std::vector<std::wstring> names;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((s.dir + prefix + L"*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!(fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) names.push_back(fd.cFileName);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    std::sort(names.begin(), names.end());
+    for (size_t i = 0; i + kSnapshotsKept < names.size(); i++) DeleteFileW((s.dir + names[i]).c_str());
+}
+// <key>.corrupt-<stamp>, <key>.from-localstorage-<stamp>.json, <key>.pre-reimport-<stamp>.bak,
+// <key>.conflicts-<stamp>.json (the oldest conflicts, moved out past their cap)
+static std::wstring SnapshotName(Store& s, int key, const wchar_t* kind, const wchar_t* ext) { return s.dir + kStoreKeys[key] + L"." + kind + L"-" + StoreStamp() + ext; }
+
+// A key's document read fresh. A file read in full that is not a document (or is over its cap)
+// is renamed to .corrupt-<stamp> only with renameBad (under the lock), and the .bak is loaded with
+// a new epoch; both bad: the key starts empty, the corrupt copy kept. Missing: none yet, or the
+// .bak alone (ReplaceFileW stopped half way). false: the file could not be read (try again later).
+static bool StoreRead(Store& s, int key, bool renameBad, StoreDoc& d, std::wstring* note) {
+    const std::wstring main = StorePath(s, key, L""), bak = StorePath(s, key, L".bak");
+    std::string bytes;
+    std::wstring text;
+    ReadResult r = ReadRetried(main, StoreFileCap(key), bytes);
+    if (r == kReadError) return false;
+    d = StoreDoc();
+    if (r == kReadOk && FromUtf8(bytes, text) && DocParse(text, d)) return true;
+    bool bad = r != kReadMissing;
+    if (bad) {
+        if (!renameBad) return false;
+        std::wstring to = SnapshotName(s, key, L"corrupt", L"");
+        if (!MoveFileExW(main.c_str(), to.c_str(), MOVEFILE_WRITE_THROUGH)) return false;
+        PruneSnapshots(s, key, L"corrupt");
+        Wh_Log(L"store: %s.json could not be read as a state file; kept as %s", kStoreKeys[key], to.c_str());
+    }
+    d = StoreDoc();
+    ReadResult rb = ReadRetried(bak, StoreFileCap(key), bytes);
+    if (rb == kReadError) return false;
+    StoreDoc b;
+    if (rb == kReadOk && FromUtf8(bytes, text) && DocParse(text, b)) {
+        d = b;
+        d.exists = false;
+        d.epoch = NewEpoch();
+        if (bad && note) *note = L"restored";
+        return true;
+    }
+    if (bad && note) *note = L"reset";
+    return true;
+}
+// The test seam for the store's replace (the harness gives it faults); ReplaceFileW in the mod.
+static BOOL StoreReplaceFile(const std::wstring& main, const std::wstring& tmp, const std::wstring& bak) {
+    return ReplaceFileW(main.c_str(), tmp.c_str(), bak.c_str(), REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr);
+}
+// Puts bytes in place as a key's file and reads them back; the reason when anything failed.
+static std::wstring StoreWrite(Store& s, int key, const std::string& bytes) {
+    const std::wstring main = StorePath(s, key, L""), tmp = StorePath(s, key, L".tmp"), bak = StorePath(s, key, L".bak");
+    DeleteFileW(tmp.c_str());  // one left by a write that stopped part way
+    if (!WriteTemp(tmp, bytes)) return L"io";
+    bool ok;
+    if (Exists(main)) {
+        ok = StoreReplaceFile(main, tmp, bak) != 0;
+        // ERROR_UNABLE_TO_MOVE_REPLACEMENT_2: the old file is the .bak now and none is in place.
+        if (!ok && GetLastError() == ERROR_UNABLE_TO_MOVE_REPLACEMENT_2 && !Exists(main)) ok = MoveFileExW(tmp.c_str(), main.c_str(), MOVEFILE_WRITE_THROUGH) != 0;
+    } else ok = MoveFileExW(tmp.c_str(), main.c_str(), MOVEFILE_WRITE_THROUGH) != 0;
+    if (!ok) { DeleteFileW(tmp.c_str()); return L"io"; }
+    std::string back;
+    if (ReadRetried(main, StoreFileCap(key), back) != kReadOk || back != bytes) return L"readback";
+    StoreSeen(s, key);
+    return L"";
+}
+
+// ---- the folder: <storage>\state\<SID>, the user's own ----
+// Made with a protected DACL (the user, SYSTEM and Administrators, inherited by files and
+// folders), at creation, so it never has the permissive one of the storage folder. An existing
+// folder is refused when it is a reparse point, or owned by anyone but the user, SYSTEM or
+// Administrators; one the user owns with another DACL gets this one again. Held open without
+// delete sharing for the reader's life, so it cannot be swapped for a junction meanwhile.
+static bool SidTextOk(const std::wstring& s) {
+    if (s.size() < 3 || s.size() > 184 || s.compare(0, 2, L"S-") != 0) return false;
+    for (size_t i = 2; i < s.size(); i++) if (!((s[i] >= L'0' && s[i] <= L'9') || s[i] == L'-')) return false;
+    return true;
+}
+static bool UserSid(std::vector<unsigned char>& sid) {
+    HANDLE tok = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) return false;
+    DWORD n = 0;
+    GetTokenInformation(tok, TokenUser, nullptr, 0, &n);
+    std::vector<unsigned char> buf(n ? n : 1);
+    bool ok = n && GetTokenInformation(tok, TokenUser, buf.data(), n, &n);
+    CloseHandle(tok);
+    if (!ok) return false;
+    PSID p = reinterpret_cast<TOKEN_USER*>(buf.data())->User.Sid;
+    sid.assign(reinterpret_cast<unsigned char*>(p), reinterpret_cast<unsigned char*>(p) + GetLengthSid(p));
+    return true;
+}
+static std::vector<unsigned char> WellKnown(WELL_KNOWN_SID_TYPE t) {
+    std::vector<unsigned char> b(SECURITY_MAX_SID_SIZE);
+    DWORD n = (DWORD)b.size();
+    if (!CreateWellKnownSid(t, nullptr, b.data(), &n)) return {};
+    b.resize(n);
+    return b;
+}
+static bool StateAcl(PSID user, std::vector<unsigned char>& acl) {
+    std::vector<unsigned char> sys = WellKnown(WinLocalSystemSid), adm = WellKnown(WinBuiltinAdministratorsSid);
+    if (sys.empty() || adm.empty()) return false;
+    PSID sids[3] = {user, sys.data(), adm.data()};
+    DWORD size = sizeof(ACL);
+    for (PSID p : sids) size += sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(p);
+    acl.assign(size, 0);
+    PACL a = reinterpret_cast<PACL>(acl.data());
+    if (!InitializeAcl(a, size, ACL_REVISION)) return false;
+    for (PSID p : sids) if (!AddAccessAllowedAceEx(a, ACL_REVISION, OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE, FILE_ALL_ACCESS, p)) return false;
+    return true;
+}
+static bool OwnerOk(PSID owner, PSID user) {
+    if (!owner || !IsValidSid(owner)) return false;
+    std::vector<unsigned char> sys = WellKnown(WinLocalSystemSid), adm = WellKnown(WinBuiltinAdministratorsSid);
+    return EqualSid(owner, user) || (!sys.empty() && EqualSid(owner, sys.data())) || (!adm.empty() && EqualSid(owner, adm.data()));
+}
+static bool AclSame(PACL a, PACL b) {
+    if (!a || !b || a->AceCount != b->AceCount) return false;
+    for (WORD i = 0; i < a->AceCount; i++) {
+        void *x, *y;
+        if (!GetAce(a, i, &x) || !GetAce(b, i, &y)) return false;
+        WORD n = static_cast<ACE_HEADER*>(x)->AceSize;
+        if (n != static_cast<ACE_HEADER*>(y)->AceSize || memcmp(x, y, n) != 0) return false;
+    }
+    return true;
+}
+static void StoreClose(Store& s) {
+    for (HANDLE* h : {&s.lockFile, &s.held, &s.heldState}) if (*h != INVALID_HANDLE_VALUE) { CloseHandle(*h); *h = INVALID_HANDLE_VALUE; }
+}
+static bool StoreRefuse(Store& s, const wchar_t* why) {
+    StoreClose(s);
+    s.dir.clear();
+    s.refused = why;
+    Wh_Log(L"store: %s; the pages keep their state in localStorage", why);
+    return false;
+}
+static bool StoreSetup(Store& s, const std::wstring& storage, PSID user) {
+    StoreClose(s);
+    s.dir.clear();
+    s.refused.clear();
+    LPWSTR text = nullptr;
+    std::wstring sid;
+    if (user && ConvertSidToStringSidW(user, &text)) { sid = text; LocalFree(text); }
+    if (!SidTextOk(sid)) return StoreRefuse(s, L"the user's SID could not be read");
+    std::wstring base = storage;
+    while (!base.empty() && base.back() == L'\\') base.pop_back();
+    if (base.empty()) return StoreRefuse(s, L"no storage folder");
+    std::vector<std::wstring> unused;
+    if (!MakeFolders(L"", base + L"\\state", unused) && !Exists(base + L"\\state")) return StoreRefuse(s, L"the state folder could not be made");
+    std::wstring stateReal, real;
+    s.heldState = OpenHeld(base + L"\\state", L"", &stateReal);
+    if (s.heldState == INVALID_HANDLE_VALUE) return StoreRefuse(s, L"the state folder is not a plain folder");
+    std::vector<unsigned char> acl;
+    if (!StateAcl(user, acl)) return StoreRefuse(s, L"the folder's permissions could not be built");
+    SECURITY_DESCRIPTOR sd;
+    InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION);
+    SetSecurityDescriptorDacl(&sd, TRUE, reinterpret_cast<PACL>(acl.data()), FALSE);
+    SetSecurityDescriptorControl(&sd, SE_DACL_PROTECTED, SE_DACL_PROTECTED);
+    SECURITY_ATTRIBUTES sa = {sizeof sa, &sd, FALSE};
+    const std::wstring dir = base + L"\\state\\" + sid;
+    if (!CreateDirectoryW(dir.c_str(), &sa) && GetLastError() != ERROR_ALREADY_EXISTS) return StoreRefuse(s, L"the user's state folder could not be made");
+    s.held = OpenHeld(dir, stateReal, &real);
+    if (s.held == INVALID_HANDLE_VALUE) return StoreRefuse(s, L"the user's state folder is a junction, a link or not a folder");
+    HANDLE h = CreateFileW(dir.c_str(), READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (h == INVALID_HANDLE_VALUE) h = CreateFileW(dir.c_str(), READ_CONTROL, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return StoreRefuse(s, L"the user's state folder's owner could not be read");
+    PSID owner = nullptr;
+    PACL dacl = nullptr;
+    PSECURITY_DESCRIPTOR have = nullptr;
+    bool ok = GetSecurityInfo(h, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner, nullptr, &dacl, nullptr, &have) == ERROR_SUCCESS;
+    bool ownerOk = ok && OwnerOk(owner, user), mine = ownerOk && EqualSid(owner, user);
+    SECURITY_DESCRIPTOR_CONTROL ctl = 0;
+    DWORD rev = 0;
+    bool same = ok && GetSecurityDescriptorControl(have, &ctl, &rev) && (ctl & SE_DACL_PROTECTED) && AclSame(dacl, reinterpret_cast<PACL>(acl.data()));
+    bool reapplied = true;
+    if (ownerOk && mine && !same) reapplied = SetSecurityInfo(h, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, reinterpret_cast<PACL>(acl.data()), nullptr) == ERROR_SUCCESS;
+    if (have) LocalFree(have);
+    CloseHandle(h);
+    if (!ownerOk) return StoreRefuse(s, L"the user's state folder is owned by someone else");
+    if (!reapplied) return StoreRefuse(s, L"the user's state folder's permissions could not be set");
+    s.lockFile = CreateFileW((dir + L"\\.lock").c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (s.lockFile == INVALID_HANDLE_VALUE) return StoreRefuse(s, L"the lock file could not be opened");
+    s.dir = dir + L"\\";
+    if (!(mine && !same)) return true;
+    Wh_Log(L"store: the permissions of %s were set again", dir.c_str());
+    return true;
+}
+
+// Loads every key not loaded yet, under the lock (true when all are loaded).
+static bool StoreLoad(Store& s, int lockMs) {
+    if (s.dir.empty()) return false;
+    bool all = true;
+    for (int k = 0; k < kKeyCount; k++) {
+        if (s.slots[k].loaded) continue;
+        bool locked = StoreLock(s, lockMs);
+        StoreDoc d;
+        std::wstring note;
+        bool ok = StoreRead(s, k, locked, d, &note);
+        if (ok) StoreSeen(s, k);
+        if (locked) StoreUnlock(s);
+        if (!ok) { all = false; continue; }
+        s.slots[k].doc = d;
+        s.slots[k].note = note;
+        s.slots[k].loaded = true;
+    }
+    return all;
+}
+
+// A document's member revs as the page reads them: [[path, rev], ...], path ["a"] or ["a","b"].
+static std::wstring MrevJson(const StoreDoc& d) {
+    std::wstring s = L"[";
+    for (const auto& m : d.mrev) {
+        if (s.size() > 1) s += L",";
+        size_t cut = m.first.find(kSep);
+        s += L"[[";
+        AppendJsonString(s, m.first.substr(0, cut));
+        if (cut != std::wstring::npos) { s += L","; AppendJsonString(s, m.first.substr(cut + 1)); }
+        s += L"]," + std::to_wstring(m.second) + L"]";
+    }
+    return s + L"]";
+}
+// Each view's last request and the rev it went in at, as the page reads them: [[view, seq, rev], ...].
+static std::wstring SeqsJson(const StoreDoc& d) {
+    std::wstring s = L"[";
+    for (const auto& q : d.seqs) {
+        if (s.size() > 1) s += L",";
+        s += L"[";
+        AppendJsonString(s, q.view);
+        s += L"," + std::to_wstring(q.seq) + L"," + std::to_wstring(q.rev) + L"]";
+    }
+    return s + L"]";
+}
+
+// ---- requests ----
+// What the page hands over, in its poll answer, per request: "pbt-store-1", key, id, kind, body.
+// The id is <viewId>.<seq>: the view's random id, and a number that only grows in that view.
+static bool StoreIdOk(const std::wstring& id, std::wstring* view, long long* seq) {
+    size_t dot = id.find(L'.');
+    if (dot == std::wstring::npos || !IdOk(id, 0, dot, 32)) return false;
+    std::wstring n = id.substr(dot + 1);
+    long long v;
+    if (!IntOf(&n, v)) return false;
+    if (view) *view = id.substr(0, dot);
+    if (seq) *seq = v;
+    return true;
+}
+static bool StoreKindOk(const std::wstring& k) { return k == L"patch" || k == L"replay" || k == L"import" || k == L"reimport" || k == L"export"; }
+// The largest body a request of this kind may have, in UTF-8 bytes.
+static size_t StoreBodyCap(int key, const std::wstring& kind) { return (kind == L"reimport" ? kStoreCaps[key] * 2 + kConflictsCap : kStoreCaps[key]) + kRequestSlack; }
+// The checks made before a request is queued (on the web view's thread, so the cheap ones): an
+// empty reason when it may wait for the reader, which checks its JSON.
+static std::wstring StorePrecheck(const std::wstring& key, const std::wstring& id, const std::wstring& kind, const std::wstring& body) {
+    int k = StoreKeyOf(key);
+    if (k < 0 || !StoreIdOk(id, nullptr, nullptr) || !StoreKindOk(kind)) return L"bad";
+    if (Utf8Size(body) > StoreBodyCap(k, kind)) return L"cap";
+    return L"";
+}
+
+// The answer to one request. ok: pbt.store.ack(id, key, epoch, rev, info); else
+// pbt.store.nack(id, key, {reason, retryAfter, ...}) where retryAfter is the milliseconds to
+// wait before sending it again, or null when it is not worth sending again (then the page keeps
+// that key in localStorage for the session). Reasons: busy, queue, io, readback, loading and
+// moved are worth a retry; refused, cap, bad and differs are not. push lists the entries applied
+// ([path, value], ...) for the other views.
+struct StoreAnswer {
+    bool ok = false;
+    std::wstring id, key, epoch, info = L"{}", reason;
+    long long rev = 0;
+    int retryAfter = -1;
+    std::wstring extra;  // more members of a nack's object (",\"base\":..."), or empty
+    std::wstring push;   // JSON array of [path, value] applied, empty when nothing changed
+    bool moved = false;  // the fresh read found a change made elsewhere: every page gets the whole value
+};
+static StoreAnswer StoreNack(const std::wstring& id, const std::wstring& key, const wchar_t* reason, int retryAfter) {
+    StoreAnswer a;
+    a.id = id;
+    a.key = key;
+    a.reason = reason;
+    a.retryAfter = retryAfter;
+    return a;
+}
+static std::wstring StoreCall(const StoreAnswer& a) {
+    std::wstring s = a.ok ? L"ack(" : L"nack(";
+    AppendJsonString(s, a.id);
+    s += L",";
+    AppendJsonString(s, a.key);
+    if (a.ok) {
+        s += L",";
+        AppendJsonString(s, a.epoch);
+        s += L"," + std::to_wstring(a.rev) + L"," + a.info + L")";
+        return s;
+    }
+    s += L",{\"reason\":";
+    AppendJsonString(s, a.reason);
+    s += L",\"retryAfter\":" + (a.retryAfter < 0 ? std::wstring(L"null") : std::to_wstring(a.retryAfter)) + a.extra + L"})";
+    return s;
+}
+// What pbt.store.receive(key, entries, epoch, rev, info) is given for a whole value: one entry
+// with the empty path.
+static std::wstring StoreWhole(const StoreDoc& d) { return L"[[[]," + d.data + L"]]"; }
+// revs: the member revs go with it (a whole value, or the folder watch's whole top-level members),
+// so the page's journal replay sends the baseRevs the file has. from: the rev the members changed
+// were made on (a page that does not hold that rev asks for the whole value).
+static std::wstring StoreInfo(const StoreSlot& slot, bool revs = false, long long from = -1) {
+    std::wstring s = L"{\"conflicts\":" + std::to_wstring(slot.doc.conflicts.size()) + L",\"note\":";
+    AppendJsonString(s, slot.note);
+    if (revs) s += L",\"mrev\":" + MrevJson(slot.doc);
+    if (from >= 0) s += L",\"from\":" + std::to_wstring(from);
+    return s + L"}";
+}
+static std::wstring ReceiveCall(int key, const std::wstring& entries, const StoreDoc& d, const std::wstring& info) {
+    std::wstring s = L"receive(";
+    AppendJsonString(s, kStoreKeys[key]);
+    s += L"," + entries + L",";
+    AppendJsonString(s, d.epoch);
+    s += L"," + std::to_wstring(d.rev) + L"," + info + L")";
+    return s;
+}
+// (epoch, rev) of a key as the poll compares it: "<epoch>:<rev>", empty while it is not in the store.
+static std::wstring StoreVersion(const Store& s, int key) {
+    if (s.dir.empty() || !s.slots[key].loaded) return L"";
+    return s.slots[key].doc.epoch + L":" + std::to_wstring(s.slots[key].doc.rev);
+}
+// __PBT_STATE__: per key {"mode":"store", epoch, rev, data, mrev, conflicts, note}, {"mode":"loading"}
+// (read not finished: the page starts from localStorage and sends nothing until a receive), or
+// {"mode":"refused","reason"} (the page keeps that key in localStorage).
+static std::wstring StoreStateJson(const Store& s) {
+    std::wstring j = L"{\"v\":1,\"loaded\":";
+    bool all = true;
+    for (int k = 0; k < kKeyCount; k++) if (s.dir.empty() ? s.refused.empty() : !s.slots[k].loaded) all = false;
+    j += all ? L"true" : L"false";
+    for (int k = 0; k < kKeyCount; k++) {
+        j += L",";
+        AppendJsonString(j, kStoreKeys[k]);
+        const StoreSlot& slot = s.slots[k];
+        if (!s.refused.empty()) { j += L":{\"mode\":\"refused\",\"reason\":"; AppendJsonString(j, s.refused); j += L"}"; continue; }
+        if (s.dir.empty() || !slot.loaded) { j += L":{\"mode\":\"loading\"}"; continue; }
+        j += L":{\"mode\":\"store\",\"epoch\":";
+        AppendJsonString(j, slot.doc.epoch);
+        j += L",\"rev\":" + std::to_wstring(slot.doc.rev) + L",\"data\":" + slot.doc.data + L",\"mrev\":" + MrevJson(slot.doc) + L",\"conflicts\":" + std::to_wstring(slot.doc.conflicts.size()) + L",\"note\":";
+        AppendJsonString(j, slot.note);
+        j += L"}";
+    }
+    return j + L"}";
+}
+
+// Writes a copy beside the files (from-localstorage), the newest 3 kept: "" when written, else the
+// refusal ("bad": text that never converts, not worth a retry; "io").
+static const wchar_t* StoreSnapshot(Store& s, int key, const wchar_t* kind, const std::wstring& text) {
+    std::string bytes;
+    if (!Utf8(text, bytes)) return L"bad";
+    if (!WriteTemp(SnapshotName(s, key, kind, L".json"), bytes)) return L"io";
+    PruneSnapshots(s, key, kind);
+    return L"";
+}
+
+// Export my data (Help): the three files as they are, data, member revs, import base and conflicts
+// included, as one JSON file named by the host in the folder ExportFolder gives, never a path from
+// the page. Acknowledged with {"export":"<the file's full path>"}. Nothing in the store changes.
+static StoreAnswer StoreExport(Store& s, int key, const std::wstring& id, int lockMs) {
+    const std::wstring keyName = kStoreKeys[key];
+    std::wstring dir = ExportFolder();
+    if (dir.empty()) return StoreNack(id, keyName, L"io", -1);
+    if (!StoreLock(s, lockMs)) return StoreNack(id, keyName, L"busy", 1000);
+    std::wstring text = L"{\"v\":1,\"what\":\"Skins & Tools for Power BI: settings, Stencil blocks, templates and trash, viewer choices, notes kept on this PC\",\"exportedAt\":";
+    AppendJsonString(text, StoreStamp());
+    for (int k = 0; k < kKeyCount; k++) {
+        StoreDoc d;
+        if (!StoreRead(s, k, false, d, nullptr)) { StoreUnlock(s); return StoreNack(id, keyName, L"io", 1000); }
+        text += L",";
+        AppendJsonString(text, kStoreKeys[k]);
+        text += L":" + (d.rev > 0 ? DocText(d) : std::wstring(L"null"));
+    }
+    // The conflicts moved out past their cap (<key>.conflicts-<hash>.json), per key.
+    text += L",\"movedConflicts\":{";
+    for (int k = 0; k < kKeyCount; k++) {
+        if (k) text += L",";
+        AppendJsonString(text, kStoreKeys[k]);
+        text += L":[";
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileW((s.dir + kStoreKeys[k] + L".conflicts-*.json").c_str(), &fd);
+        bool first = true;
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                if (fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+                std::string bytes;
+                std::wstring one;
+                if (ReadRetried(s.dir + fd.cFileName, StoreFileCap(k), bytes) != kReadOk || !FromUtf8(bytes, one) || !JsonStrictOk(one, kStoreDepth + 8) || one.empty() || one[0] != L'[') continue;
+                if (!first) text += L",";
+                first = false;
+                text += one;
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+        text += L"]";
+    }
+    text += L"}";
+    StoreUnlock(s);
+    text += L"}";
+    std::string bytes;
+    const std::wstring path = dir + L"Skins and Tools export " + StoreStamp() + L".json";
+    if (!Utf8(text, bytes) || !WriteTemp(path, bytes)) return StoreNack(id, keyName, L"io", 1000);
+    StoreAnswer a;
+    a.ok = true;
+    a.id = id;
+    a.key = keyName;
+    a.epoch = s.slots[key].doc.epoch;
+    a.rev = s.slots[key].doc.rev;
+    a.info = L"{\"export\":";
+    AppendJsonString(a.info, path);
+    a.info += L"}";
+    return a;
+}
+
+// One request, start to answer, on the reader thread. Bodies:
+//   patch    {"m":[[path, baseRev, value], ...]}          applied in order, last writer wins
+//   replay   the same; an entry applies only while its path's rev still equals its baseRev (a
+//            journal entry of a view that is gone), else it goes to conflicts; one equal to the
+//            file's value is held (nothing written). {"m":[...],"t":<ms>}: made by a view the
+//            file's value never reached (its revs unknown) at t, applied whole when the file was
+//            not written since t, else checked as above
+//   import   {"hash":"<fnv64 of the localStorage text>","value":{...}}
+//   reimport {"hash","value" (the new import base),"at":{"epoch","rev"},"m":[...],"conflicts":[...]}
+//   export   {} (see StoreExport)
+// A value of {"$del":true} removes the member.
+static StoreAnswer StoreRun(Store& s, int key, const std::wstring& id, const std::wstring& kind, const std::wstring& body, int lockMs) {
+    const std::wstring keyName = key >= 0 && key < kKeyCount ? kStoreKeys[key] : L"";
+    std::wstring view;
+    long long seq = 0;
+    if (keyName.empty() || !StoreIdOk(id, &view, &seq) || !StoreKindOk(kind)) return StoreNack(id, keyName, L"bad", -1);
+    if (GetCurrentThreadId() != g_workerId) return StoreNack(id, keyName, L"io", 1000);  // only the reader writes here
+    if (!s.refused.empty()) return StoreNack(id, keyName, L"refused", -1);
+    if (s.dir.empty() || !s.slots[key].loaded) return StoreNack(id, keyName, L"loading", 1000);
+    if (Utf8Size(body) > StoreBodyCap(key, kind)) return StoreNack(id, keyName, L"cap", -1);
+    std::vector<JMember> b;
+    if (!JsonStrictOk(body, kStoreDepth) || !Members(body, b)) return StoreNack(id, keyName, L"bad", -1);
+    if (kind == L"export") return b.empty() ? StoreExport(s, key, id, lockMs) : StoreNack(id, keyName, L"bad", -1);
+    auto only = [&](std::initializer_list<const wchar_t*> names) {
+        for (const JMember& m : b) {
+            bool known = false;
+            for (const wchar_t* n : names) if (m.key == n) known = true;
+            if (!known) return false;
+        }
+        return b.size() == names.size();
+    };
+    std::vector<StoreEntry> entries;
+    std::wstring hash, value, atEpoch;
+    long long atRev = 0;
+    std::vector<std::wstring> conflicts;
+    long long blindAt = 0;
+    bool patch = kind == L"patch" || kind == L"replay";
+    if (patch) {
+        bool timed = kind == L"replay" && Member(b, L"t");
+        if (!(timed ? only({L"m", L"t"}) : only({L"m"})) || !EntriesOf(Member(b, L"m"), entries)) return StoreNack(id, keyName, L"bad", -1);
+        if (timed && (!IntOf(Member(b, L"t"), blindAt) || blindAt <= 0)) return StoreNack(id, keyName, L"bad", -1);
+    } else {
+        const std::wstring* v = Member(b, L"value");
+        bool shape = kind == L"import" ? only({L"hash", L"value"}) : only({L"hash", L"value", L"at", L"m", L"conflicts"});
+        if (!shape || !StringOf(Member(b, L"hash"), hash) || hash.size() != 16 || !IdOk(hash, 0, 16, 16) || !v || (*v)[0] != L'{') return StoreNack(id, keyName, L"bad", -1);
+        value = *v;
+        if (kind == L"reimport") {
+            std::vector<JMember> at;
+            const std::wstring* c = Member(b, L"conflicts");
+            if (!Members(*Member(b, L"at"), at) || !StringOf(Member(at, L"epoch"), atEpoch) || !IntOf(Member(at, L"rev"), atRev) || !EntriesOf(Member(b, L"m"), entries) || !c || !Elements(*c, conflicts)) return StoreNack(id, keyName, L"bad", -1);
+            for (const std::wstring& x : conflicts) if (x[0] != L'{') return StoreNack(id, keyName, L"bad", -1);
+        }
+    }
+    if (!StoreLock(s, lockMs)) return StoreNack(id, keyName, L"busy", 1000);
+    StoreAnswer a;
+    a.id = id;
+    a.key = keyName;
+    StoreDoc d;
+    std::wstring note;
+    bool moved = false;
+    auto done = [&](StoreAnswer r) { StoreUnlock(s); r.moved = moved; return r; };
+    if (!StoreRead(s, key, true, d, &note)) return done(StoreNack(id, keyName, L"io", 1000));
+    if (!note.empty()) s.slots[key].note = note;
+    moved = d.epoch != s.slots[key].doc.epoch || d.rev != s.slots[key].doc.rev;
+    if (moved) { s.slots[key].doc = d; StoreSeen(s, key); }
+    auto current = [&]() { a.ok = true; a.epoch = d.epoch; a.rev = d.rev; };
+    // Sent before. A replay or an import: acknowledged again, nothing applied. A patch whose id a
+    // replay of the view's journal took (another view thought it gone, but it was only hidden):
+    // it may hold more, or newer values, than the journal did, so it goes in checked as a replay
+    // is, where a member still at its baseRev, or at the rev that view's last request went in at
+    // (the replay of this same id), is the view's own to change; another member goes to conflicts.
+    bool dup = false;
+    long long ownRev = -1;
+    for (const auto& q : d.seqs) {
+        if (q.view != view || seq > q.seq) continue;
+        if (kind != L"patch") {
+            s.slots[key].doc = d;
+            current();
+            a.info = L"{\"dup\":true}";
+            return done(a);
+        }
+        dup = true;
+        if (seq == q.seq) ownRev = q.rev;
+    }
+    long long rev = d.rev + 1;
+    std::vector<JMember> data;
+    if (!Members(d.data, data)) return done(StoreNack(id, keyName, L"bad", -1));
+    std::wstring push = L"[", skipped = L"[";
+    size_t heldSame = 0;
+    // A replay from a view that never had the file's value: its own when the file was not written
+    // after its first change (a file written without a readable time counts as written since).
+    const long long savedMs = StampMs(d.savedAt);
+    const bool blindOk = blindAt > 0 && (d.rev == 0 || (savedMs > 0 && savedMs <= blindAt));
+    // Such a view diffed against the defaults, so a whole object or array member it sends over one
+    // the file holds would replace entries it never saw: that one always goes to conflicts (the
+    // rev guard alone would pass it, since an import leaves every member at rev 0).
+    auto blindWhole = [&](const StoreEntry& x) {
+        if (blindAt <= 0 || x.deep) return false;
+        const std::wstring* m = Member(data, x.seg0.c_str());
+        size_t i = m ? m->find_first_not_of(L" \t\r\n") : std::wstring::npos;
+        return i != std::wstring::npos && ((*m)[i] == L'{' || (*m)[i] == L'[');
+    };
+    auto applyAll = [&](bool guarded) {
+        for (const StoreEntry& x : entries) {
+            long long at = guarded ? EffectiveRev(d, x) : 0;
+            // A replayed or duplicate member already holding this value: held, nothing to write.
+            if (guarded && SameValue(data, x)) { heldSame++; continue; }
+            if (guarded && (blindWhole(x) || (!blindOk && at != x.baseRev && at != ownRev))) {
+                std::wstring c = L"{\"at\":";
+                AppendJsonString(c, StoreStamp());
+                c += L",\"from\":\"replay\",\"path\":" + x.PathJson() + L",\"value\":" + x.value + L"}";
+                d.conflicts.push_back(c);
+                if (skipped.size() > 1) skipped += L",";
+                skipped += x.PathJson();
+                continue;
+            }
+            if (!ApplyEntry(data, x)) return false;
+            d.mrev[x.Path()] = rev;
+            if (push.size() > 1) push += L",";
+            push += L"[" + x.PathJson() + L"," + x.value + L"]";
+        }
+        return true;
+    };
+    if (kind == L"import") {
+        if (!d.importBase.empty() && d.importHash == hash) { s.slots[key].doc = d; current(); a.info = L"{\"import\":\"same\"}"; return done(a); }
+        // Any write before it (even one): merged, never replaced.
+        if (d.rev != 0) {
+            // Written since by older page code (a downgrade, or a 1.9 document still open): the
+            // page merges against the base it imported and sends a reimport.
+            StoreAnswer n = StoreNack(id, keyName, L"differs", -1);
+            n.extra = L",\"epoch\":";
+            AppendJsonString(n.extra, d.epoch);
+            n.extra += L",\"rev\":" + std::to_wstring(d.rev) + L",\"importRev\":" + std::to_wstring(d.importRev) + L",\"base\":" + (d.importBase.empty() ? std::wstring(L"null") : d.importBase) + L",\"mrev\":" + MrevJson(d) + L",\"data\":" + d.data + L",\"seqs\":" + SeqsJson(d);
+            s.slots[key].doc = d;
+            return done(n);
+        }
+        if (const wchar_t* why = StoreSnapshot(s, key, L"from-localstorage", value); *why) return done(StoreNack(id, keyName, why, *why == L'b' ? -1 : 1000));
+        if (!Members(value, data)) return done(StoreNack(id, keyName, L"bad", -1));
+        d.mrev.clear();
+        d.importHash = hash;
+        d.importBase = value;
+        d.importRev = rev;
+        push = L"[[[]," + value + L"]";
+        a.info = L"{\"import\":\"done\"}";
+    } else if (kind == L"reimport") {
+        if (d.epoch != atEpoch || d.rev != atRev) return done(StoreNack(id, keyName, L"moved", 0));
+        if (d.exists && !CopyFileW(StorePath(s, key, L"").c_str(), SnapshotName(s, key, L"pre-reimport", L".bak").c_str(), TRUE)) return done(StoreNack(id, keyName, L"io", 1000));
+        PruneSnapshots(s, key, L"pre-reimport");
+        if (const wchar_t* why = StoreSnapshot(s, key, L"from-localstorage", value); *why) return done(StoreNack(id, keyName, why, *why == L'b' ? -1 : 1000));
+        if (!applyAll(false)) return done(StoreNack(id, keyName, L"bad", -1));
+        for (std::wstring& c : conflicts) d.conflicts.push_back(c);
+        d.importHash = hash;
+        d.importBase = value;
+        d.importRev = rev;
+        a.info = L"{\"import\":\"merged\"}";
+    } else {
+        size_t conflictsBefore = d.conflicts.size();
+        if (!applyAll(kind == L"replay" || dup)) return done(StoreNack(id, keyName, L"bad", -1));
+        if (kind == L"replay") a.info = L"{\"skipped\":" + skipped + L"]}";
+        if (dup) a.info = L"{\"dup\":true,\"skipped\":" + skipped + L"]}";
+        // A duplicate whose every member is already held: nothing to write. A replay is written even
+        // then, so its id is in the seqs and a late patch under it is checked as a duplicate.
+        if (dup && push.size() == 1 && d.conflicts.size() == conflictsBefore) { s.slots[key].doc = d; current(); return done(a); }
+    }
+    // When the data last changed: a write of seqs or conflicts alone (a replay already held) leaves
+    // it, so a blind replay made after it still finds the file unchanged.
+    const bool changed = push.size() > 1;
+    push += L"]";
+    d.data = ObjectText(data);
+    if (d.epoch.empty()) d.epoch = NewEpoch();
+    d.rev = rev;
+    if (changed || d.savedAt.empty()) d.savedAt = StoreStamp();
+    // The view's last seq and the rev it went in at: an older seq written now (a duplicate) leaves
+    // both as they were.
+    StoreDoc::Seq mark{view, seq, rev};
+    for (auto it = d.seqs.begin(); it != d.seqs.end(); ++it) if (it->view == view) { if (it->seq > seq) mark = *it; d.seqs.erase(it); break; }
+    d.seqs.push_back(mark);
+    if (d.seqs.size() > kSeqsKept) d.seqs.erase(d.seqs.begin(), d.seqs.end() - kSeqsKept);
+    // The member revs: at most kMrevKept, and kMrevBytes as written; the oldest go first.
+    size_t mrevBytes = 0;
+    for (const auto& m : d.mrev) mrevBytes += Utf8Size(m.first) + 24;
+    while (d.mrev.size() > kMrevKept || mrevBytes > kMrevBytes) {
+        auto low = d.mrev.begin();
+        for (auto it = d.mrev.begin(); it != d.mrev.end(); ++it) if (it->second < low->second) low = it;
+        mrevBytes -= Utf8Size(low->first) + 24;
+        d.mrev.erase(low);
+    }
+    if (Utf8Size(d.data) > kStoreCaps[key] || Utf8Size(d.importBase) > kStoreCaps[key]) return done(StoreNack(id, keyName, L"cap", -1));
+    // Conflicts past their cap: the oldest move to a file beside the files (<key>.conflicts-<hash
+    // of what it holds>.json, so a retry of the same write reuses it; never deleted here, and
+    // Export my data includes them) so the write still goes in; only data and the import base
+    // refuse a write for size (checked above, before anything is written).
+    size_t conflictBytes = 0, moveOut = 0;
+    for (const std::wstring& c : d.conflicts) conflictBytes += Utf8Size(c);
+    while (conflictBytes > kConflictsCap && moveOut < d.conflicts.size()) conflictBytes -= Utf8Size(d.conflicts[moveOut++]);
+    if (moveOut) {
+        std::wstring old = L"[";
+        for (size_t i = 0; i < moveOut; i++) { if (i) old += L","; old += d.conflicts[i]; }
+        std::string oldBytes;
+        if (!Utf8(old + L"]", oldBytes)) return done(StoreNack(id, keyName, L"bad", -1));
+        // Written beside and moved in, so the name only ever holds the whole of it (a write cut
+        // off leaves the .tmp alone).
+        const std::wstring path = s.dir + kStoreKeys[key] + L".conflicts-" + Fnv64(oldBytes, 0) + L".json", tmp = path + L".tmp";
+        DeleteFileW(tmp.c_str());
+        if (!WriteTemp(tmp, oldBytes) || !MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileW(tmp.c_str()); return done(StoreNack(id, keyName, L"io", 1000)); }
+        d.conflicts.erase(d.conflicts.begin(), d.conflicts.begin() + moveOut);
+    }
+    std::wstring text = DocText(d);
+    std::string bytes;
+    // The same checks on the result as on what came in, so a splice can never lay down a file
+    // the next read would call corrupt (one over the read cap included).
+    StoreDoc check;
+    if (!DocParse(text, check) || !Utf8(text, bytes)) return done(StoreNack(id, keyName, L"bad", -1));
+    if (bytes.size() > StoreFileCap(key)) return done(StoreNack(id, keyName, L"cap", -1));
+    std::wstring failed = StoreWrite(s, key, bytes);
+    if (!failed.empty()) return done(StoreNack(id, keyName, failed.c_str(), 1000));
+    d.exists = true;
+    s.slots[key].doc = d;
+    a.ok = true;
+    a.epoch = d.epoch;
+    a.rev = d.rev;
+    a.push = push;
+    return done(a);
+}
+
+// The change watch: a key's file changed on disk (another Power BI process wrote it). Read without
+// the lock and never renamed here; the members that changed are returned as receive entries
+// (top-level members), empty when nothing moved. false: unreadable now (look again shortly).
+static bool StoreReload(Store& s, int key, std::wstring& entries, long long* from = nullptr) {
+    entries.clear();
+    StoreSlot& slot = s.slots[key];
+    if (s.dir.empty() || !slot.loaded) return true;
+    WIN32_FILE_ATTRIBUTE_DATA now = {};
+    // Gone: never written yet, or mid-replace in another process (look again shortly).
+    if (!GetFileAttributesExW(StorePath(s, key, L"").c_str(), GetFileExInfoStandard, &now)) return !slot.doc.exists;
+    if (now.nFileSizeLow == slot.seen.nFileSizeLow && now.nFileSizeHigh == slot.seen.nFileSizeHigh && CompareFileTime(&now.ftLastWriteTime, &slot.seen.ftLastWriteTime) == 0) return true;
+    StoreDoc d;
+    if (!StoreRead(s, key, false, d, nullptr) || !d.exists) return false;
+    slot.seen = now;
+    if (d.epoch == slot.doc.epoch && d.rev == slot.doc.rev) return true;
+    if (from) *from = slot.doc.rev;
+    std::vector<JMember> was, is;
+    Members(slot.doc.data, was);
+    Members(d.data, is);
+    if (d.epoch != slot.doc.epoch) {
+        entries = StoreWhole(d);
+        slot.doc = d;
+        return true;
+    }
+    std::wstring e = L"[";
+    auto add = [&](const std::wstring& k, const std::wstring& v) {
+        if (e.size() > 1) e += L",";
+        e += L"[[";
+        AppendJsonString(e, k);
+        e += L"]," + v + L"]";
+    };
+    for (const JMember& m : is) { const std::wstring* o = Member(was, m.key.c_str()); if (!o || *o != m.raw) add(m.key, m.raw); }
+    for (const JMember& m : was) if (!Member(is, m.key.c_str())) add(m.key, L"{\"$del\":true}");
+    entries = e + L"]";
+    slot.doc = d;
+    return true;
+}
+
+// The page's poll answer since 1.10: ["pbt-poll-2", then epoch and rev per key (cfg, ui, notes;
+// epoch "-" when the page does not follow that key), then up to 3 store requests of five strings
+// each ("pbt-store-1", key, id, kind, body), then a write request's own strings ("pbt-write-1",
+// ...) when one waits]. Older page code answers with the write request alone.
+struct StoreRequest { std::wstring key, id, kind, body; };
+struct PollParts {
+    std::wstring versions[kKeyCount];  // "<epoch>:<rev>", or "-"
+    std::vector<StoreRequest> stores;
+    std::vector<std::wstring> write;
+};
+static bool PollSplit(const std::vector<std::wstring>& a, PollParts& p) {
+    if (a.size() < 1 + 2 * kKeyCount || a[0] != L"pbt-poll-2") return false;
+    for (int k = 0; k < kKeyCount; k++) p.versions[k] = a[1 + 2 * k] == L"-" ? std::wstring(L"-") : a[1 + 2 * k] + L":" + a[2 + 2 * k];
+    size_t i = 1 + 2 * kKeyCount;
+    while (i < a.size() && a[i] == L"pbt-store-1") {
+        if (i + 5 > a.size()) return false;
+        p.stores.push_back(StoreRequest{a[i + 1], a[i + 2], a[i + 3], a[i + 4]});
+        i += 5;
+    }
+    if (i < a.size()) {
+        if (a[i] != L"pbt-write-1") return false;
+        p.write.assign(a.begin() + i, a.end());
+    }
+    return true;
+}
+// The receive call for what the folder watch found (StoreReload's entries): always with the member
+// revs, since the entries are whole top-level members while the file keeps a rev per member below.
+static std::wstring WatchReceive(const Store& s, int key, const std::wstring& entries, long long from = -1) { return ReceiveCall(key, entries, s.slots[key].doc, StoreInfo(s.slots[key], true, from)); }
+// ---- end of the state store ----
+
 // The web view whose hand-over window this is (on that window's thread, so the record stays).
 static IUnknown* WebViewOfWindow(HWND w) {
     std::lock_guard<std::mutex> lock(g_lock);
@@ -24378,16 +26570,105 @@ static bool Polling(HWND w, bool set, bool on) {
     return false;
 }
 static void AnswerView(HWND w, const std::wstring& answer);
-// The page's answer to take(): a request, or null. The window is the handler's context, so no
-// record of this module is held across the call. A request the page has handed over is always
-// answered: one that cannot be queued (writes just turned off, too many waiting, far too large)
-// gets its refusal at once, so the page never waits out its 30 s for nothing.
+// On the web view's thread: a script run in its open page, with no answer looked for.
+static void RunScript(HWND w, const std::wstring& script) {
+    using ExecuteScript_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR, IUnknown*);
+    IUnknown* webview = WebViewOfWindow(w);
+    if (webview) Slot<ExecuteScript_t>(webview, kWebViewExecuteScript)(webview, script.c_str(), nullptr);
+}
+
+// ---- the state store's requests and answers ----
+// The reader holds the store (g_store); the poll compares a page's (epoch, rev) per key with
+// g_storeVer and, when they differ, the reader sends that page the key's whole value. Answers and
+// changes reach a page through its hand-over window (kRunMsg) as calls of pbt.store's ack, nack
+// and receive (page/03-store.js); a page without pbt.store ignores them.
+static Store g_store;                       // reader thread only
+static std::wstring g_storeVer[kKeyCount];  // StoreVersion per key (under g_lock)
+struct StoreJob { HWND reply; DWORD thread; int key; std::wstring id, kind, body; };
+static std::vector<StoreJob> g_storeJobs;   // under g_writeLock: at most 8 waiting
+struct SyncJob { HWND reply; DWORD thread; int key; ULONGLONG at; };
+static std::vector<SyncJob> g_syncJobs;     // under g_writeLock: pages to send a key's whole value
+static std::vector<SyncJob> g_syncMarks;    // under g_writeLock: such sends asked in the last 3 s
+static const size_t kStoreQueue = 8, kPollMaxChars = 64u << 20;
+static std::wstring StoreScript(const std::wstring& call) {
+    std::wstring s = L"(function () { if (window.top !== window || location.origin !== '";
+    s += kPowerBiOrigin;
+    s += L"') return; var st = window.__pbt && window.__pbt.store; if (!st || typeof st.";
+    s += call.substr(0, call.find(L'('));
+    s += L" !== 'function') return; try { st.";
+    s += call;
+    s += L"; } catch (e) {} })();";
+    return s;
+}
+// On the web view's thread: a page that is behind on a key gets its whole value (once per 3 s).
+static void StoreFollow(HWND w, const std::wstring* versions) {
+    std::wstring host[kKeyCount];
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        for (int k = 0; k < kKeyCount; k++) host[k] = g_storeVer[k];
+    }
+    ULONGLONG now = GetTickCount64();
+    bool queued = false;
+    {
+        std::lock_guard<std::mutex> lock(g_writeLock);
+        g_syncMarks.erase(std::remove_if(g_syncMarks.begin(), g_syncMarks.end(), [&](const SyncJob& m) { return now - m.at > 3000; }), g_syncMarks.end());
+        for (int k = 0; k < kKeyCount; k++) {
+            if (versions[k] == L"-" || host[k].empty() || versions[k] == host[k]) continue;
+            bool marked = false;
+            for (const SyncJob& m : g_syncMarks) if (m.reply == w && m.key == k) marked = true;
+            if (marked || g_syncJobs.size() >= 32) continue;
+            SyncJob j{w, GetCurrentThreadId(), k, now};
+            g_syncMarks.push_back(j);
+            g_syncJobs.push_back(j);
+            queued = true;
+        }
+    }
+    if (queued && g_wake) SetEvent(g_wake);
+}
+// On the web view's thread: a store request, checked cheaply and queued for the reader, or
+// refused at once (the reader checks its JSON).
+static void StoreQueue(HWND w, const StoreRequest& r, bool tooMany) {
+    std::wstring reason = tooMany ? L"queue" : StorePrecheck(r.key, r.id, r.kind, r.body);
+    if (reason.empty()) {
+        std::lock_guard<std::mutex> lock(g_writeLock);
+        if (g_storeJobs.size() >= kStoreQueue) reason = L"queue";
+        else g_storeJobs.push_back(StoreJob{w, GetCurrentThreadId(), StoreKeyOf(r.key), r.id, r.kind, r.body});
+    }
+    if (reason.empty()) {
+        if (g_wake) SetEvent(g_wake);
+        return;
+    }
+    Wh_Log(L"store: a %s request refused before queueing: %s", r.kind.size() <= 16 ? r.kind.c_str() : L"?", reason.c_str());
+    if (StoreIdOk(r.id, nullptr, nullptr)) RunScript(w, StoreScript(StoreCall(StoreNack(r.id, r.key.size() <= 16 ? r.key : L"", reason.c_str(), reason == L"queue" ? 1000 : -1))));
+}
+
+// The page's answer to take(): a poll answer (store requests, then a write request), an older
+// page's write request alone, or null. The window is the handler's context, so no record of this
+// module is held across the call. A request the page has handed over is always answered: one that
+// cannot be queued (writes just turned off, too many waiting, far too large) gets its refusal at
+// once, so the page never waits out its 30 s for nothing.
 static HRESULT OnTaken(Handler* self, void* hr, void* json) {
     HWND w = static_cast<HWND>(self->ctx);
     Polling(w, true, false);
     if (FAILED((HRESULT)(INT_PTR)hr) || !json || g_unloading) return S_OK;
     const wchar_t* text = static_cast<const wchar_t*>(json);
     if (text[0] != L'[') return S_OK;  // "null", nothing waiting
+    std::wstring writeText;
+    if (wcsncmp(text, L"[\"pbt-poll-2\"", 13) == 0) {
+        std::vector<std::wstring> a;
+        PollParts p;
+        if (wcslen(text) > kPollMaxChars || !ParseStringArray(text, a) || !PollSplit(a, p)) {
+            Wh_Log(L"store: a poll answer that does not read was dropped");
+            return S_OK;
+        }
+        StoreFollow(w, p.versions);
+        for (size_t i = 0; i < p.stores.size(); i++) StoreQueue(w, p.stores[i], i >= 3);
+        if (p.write.empty()) return S_OK;
+        writeText = L"[";
+        for (size_t i = 0; i < p.write.size(); i++) { if (i) writeText += L","; AppendJsonString(writeText, p.write[i]); }
+        writeText += L"]";
+        text = writeText.c_str();
+    }
     std::wstring refusal;
     if (!g_fileWrites) refusal = L"\"Let Stencil write report files\" was turned off in the mod's settings.";
     else if (wcslen(text) > kWriteMaxTotal * 8) refusal = L"The request is far over 4 MB.";
@@ -24411,26 +26692,23 @@ static HRESULT OnTaken(Handler* self, void* hr, void* json) {
 // the last ask has not been answered yet.
 static void PollView(HWND w) {
     using ExecuteScript_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR, IUnknown*);
-    if (!g_fileWrites || g_unloading) { KillTimer(w, kPollTimer); return; }
+    if (g_unloading) { KillTimer(w, kPollTimer); return; }
     IUnknown* webview = WebViewOfWindow(w);
     if (!webview || Polling(w, false, false)) return;
     Polling(w, true, true);
     IUnknown* done = MakeHandler(IID_ExecuteScriptCompleted, nullptr, OnTaken, w);
-    HRESULT hr = Slot<ExecuteScript_t>(webview, kWebViewExecuteScript)(webview, kTakeScript, done);
+    HRESULT hr = Slot<ExecuteScript_t>(webview, kWebViewExecuteScript)(webview, g_fileWrites ? kTakeScriptOn : kTakeScriptOff, done);
     done->Release();
     if (FAILED(hr)) Polling(w, true, false);
 }
 // On the web view's thread: the writer's answer, run in the open page.
 static void AnswerView(HWND w, const std::wstring& answer) {
-    using ExecuteScript_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR, IUnknown*);
-    IUnknown* webview = WebViewOfWindow(w);
-    if (!webview) return;
     std::wstring s = L"(function () { if (window.top !== window || location.origin !== '";
     s += kPowerBiOrigin;
     s += L"') return; var io = window.__pbt && window.__pbt.io; if (io && typeof io.done === 'function') io.done(";
     s += answer;
     s += L"); })();";
-    Slot<ExecuteScript_t>(webview, kWebViewExecuteScript)(webview, s.c_str(), nullptr);
+    RunScript(w, s);
 }
 // On the reader thread: every request waiting, checked and written one at a time, each answer
 // posted back to the window that asked. A write asks for the report's files again, so the pages
@@ -24454,8 +26732,8 @@ static void RunWriteJobs() {
         }
     }
 }
-// Starts or stops each hand-over window's poll after a settings change (a timer belongs to the
-// window's own thread, so each window is told to set or kill its own).
+// Each hand-over window's poll after a settings change (a timer belongs to the window's own
+// thread, so each window is told to set its own). It runs whatever the settings since 1.10.
 static void PostPollControl() {
     std::lock_guard<std::mutex> lock(g_pushLock);
     for (HWND h : g_pushList) PostMessageW(h, kPollCtlMsg, 0, 0);
@@ -24485,23 +26763,24 @@ struct ProjectPush {
     const std::wstring* script;  // the whole script for documents to come
     const std::wstring* push;    // the files for the document open now
 };
-// On the web view's own thread: the documents to come get the new files (the registration is
-// replaced once the last one has settled), and the open document gets them at once.
+// On the web view's own thread: the documents to come get the new script (the registration is
+// replaced once the last one has settled), and the open document gets the new files at once (when
+// there are any: a state re-registration has none).
 static void PushOnThread(void* arg) {
     using AddScript_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR, IUnknown*);
     using ExecuteScript_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR, IUnknown*);
     auto* p = static_cast<ProjectPush*>(arg);
     Tracked* t = p->t;
-    std::wstring old;
     bool again;
     {
         std::lock_guard<std::mutex> lock(g_lock);
         if (g_unloading) return;
+        // The old registration stays until the new one is in (OnScriptAdded removes it), so no
+        // document starts between the two without the mod.
         again = t->settled;
-        if (again) { old.swap(t->scriptId); t->settled = false; }
+        if (again) { t->oldScriptId = t->scriptId; t->settled = false; }
     }
     if (again) {
-        if (!old.empty()) Slot<RemoveScript_t>(t->webview, kWebViewRemoveScriptOnDocumentCreated)(t->webview, old.c_str());
         IUnknown* done = MakeHandler(IID_AddScriptCompleted, nullptr, OnScriptAdded, t);
         HRESULT hr = Slot<AddScript_t>(t->webview, kWebViewAddScriptOnDocumentCreated)(t->webview, p->script->c_str(), done);
         done->Release();
@@ -24509,9 +26788,10 @@ static void PushOnThread(void* arg) {
             // No callback is coming: the record is settled with no script to take back.
             std::lock_guard<std::mutex> lock(g_lock);
             t->settled = true;
+            t->oldScriptId.clear();
         }
     }
-    Slot<ExecuteScript_t>(t->webview, kWebViewExecuteScript)(t->webview, p->push->c_str(), nullptr);
+    if (!p->push->empty()) Slot<ExecuteScript_t>(t->webview, kWebViewExecuteScript)(t->webview, p->push->c_str(), nullptr);
 }
 
 // One web view's hand-over, posted to its window; the strings are shared by every web view.
@@ -24531,8 +26811,15 @@ static LRESULT CALLBACK PushWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     if (msg == kPollCtlMsg) {
-        if (g_fileWrites && !g_unloading) SetTimer(w, kPollTimer, 1000, nullptr);
+        if (!g_unloading) SetTimer(w, kPollTimer, 1000, nullptr);
         else KillTimer(w, kPollTimer);
+        return 0;
+    }
+    if (msg == kRunMsg) {
+        HookCall in;
+        auto* script = reinterpret_cast<std::wstring*>(lp);
+        RunScript(w, *script);
+        delete script;
         return 0;
     }
     if (msg == kWriteDoneMsg) {
@@ -24559,8 +26846,143 @@ static void DropPushWindow(Tracked* t) {
     MSG m;
     while (PeekMessageW(&m, t->push, kPushMsg, kPushMsg, PM_REMOVE)) delete reinterpret_cast<ProjectWork*>(m.lParam);
     while (PeekMessageW(&m, t->push, kWriteDoneMsg, kWriteDoneMsg, PM_REMOVE)) delete reinterpret_cast<std::wstring*>(m.lParam);
+    while (PeekMessageW(&m, t->push, kRunMsg, kRunMsg, PM_REMOVE)) delete reinterpret_cast<std::wstring*>(m.lParam);
     DestroyWindow(t->push);  // its WM_NCDESTROY takes it off the list
     t->push = nullptr;
+}
+
+// On the reader's thread: the new script (and files) to each web view, posted to its own thread.
+static int PostToViews(const std::vector<Tracked*>& views, std::shared_ptr<const std::wstring> script, std::shared_ptr<const std::wstring> push) {
+    int done = 0;
+    for (Tracked* t : views) {
+        if (g_stopWorker) break;
+        auto* work = new ProjectWork{t, script, push};
+        // Under the lock, and only for a record still listed: a closed web view's record is freed on
+        // its own thread right after it leaves the list.
+        bool posted = false;
+        {
+            std::lock_guard<std::mutex> lock(g_lock);
+            if (std::find(g_tracked.begin(), g_tracked.end(), t) != g_tracked.end())
+                posted = t->push && PostMessageW(t->push, kPushMsg, 0, reinterpret_cast<LPARAM>(work));
+        }
+        if (posted) done++;
+        else delete work;
+    }
+    return done;
+}
+
+// ---- the state store on the reader thread ----
+// A script for one page: posted to its hand-over window, run there (dropped with the window).
+static void PostScript(HWND w, DWORD thread, const std::wstring& script) {
+    auto* text = new std::wstring(script);
+    if (!(IsPushWindowOf(w, thread) && PostMessageW(w, kRunMsg, 0, reinterpret_cast<LPARAM>(text)))) delete text;
+}
+// The same to every web view's page but one (nullptr: all).
+static void PostScriptAll(const std::wstring& script, HWND except) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_unloading) return;
+    for (Tracked* t : g_tracked) {
+        if (!t->push || t->push == except) continue;
+        auto* text = new std::wstring(script);
+        if (!PostMessageW(t->push, kRunMsg, 0, reinterpret_cast<LPARAM>(text))) delete text;
+    }
+}
+static ULONGLONG g_regDue = 0, g_regLast = 0;  // the next and the last state re-registration (reader thread only)
+static ULONGLONG g_storeRetryAt = 0;           // a load or a reload to try again (reader thread only)
+static int g_storeRetries = 0;
+// The versions the poll compares, from the reader's store.
+static void StatePublish() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    for (int k = 0; k < kKeyCount; k++) g_storeVer[k] = StoreVersion(g_store, k);
+}
+// The documents to come get the new state, at most once per 10 s (up to 12 MB of script each).
+static void StateDirty() {
+    if (!g_regDue) g_regDue = (std::max)(GetTickCount64(), g_regLast + 10000);
+}
+static void StateReregister() {
+    g_regDue = 0;
+    g_regLast = GetTickCount64();
+    std::wstring js = L"var __PBT_STATE__ = " + StoreStateJson(g_store) + L";\n";
+    std::vector<Tracked*> views;
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        if (g_unloading) return;
+        g_stateJs = js;
+        views = g_tracked;
+    }
+    PostToViews(views, std::make_shared<const std::wstring>(ScriptForNewPage()), std::make_shared<const std::wstring>());
+}
+static std::wstring ReceiveWhole(int k) { return StoreScript(ReceiveCall(k, StoreWhole(g_store.slots[k].doc), g_store.slots[k].doc, StoreInfo(g_store.slots[k], true))); }
+// Loads the keys not loaded yet; the ones that just loaded go to every open page.
+static void StoreLoadStep() {
+    bool before[kKeyCount];
+    for (int k = 0; k < kKeyCount; k++) before[k] = g_store.slots[k].loaded;
+    bool all = StoreLoad(g_store, kStoreLockMs);
+    StatePublish();
+    for (int k = 0; k < kKeyCount; k++) if (!before[k] && g_store.slots[k].loaded) PostScriptAll(ReceiveWhole(k), nullptr);
+    StateDirty();
+    if (!all && !g_store.dir.empty()) g_storeRetryAt = GetTickCount64() + 2000;
+}
+// Wh_ModInit, before the reader starts: nothing loaded, and documents told so.
+static void StoreReset() {
+    g_regDue = g_regLast = g_storeRetryAt = 0;
+    g_storeRetries = 0;
+    g_store = Store();
+    std::lock_guard<std::mutex> lock(g_lock);
+    g_stateJs = L"var __PBT_STATE__ = " + StoreStateJson(g_store) + L";\n";
+    for (std::wstring& v : g_storeVer) v.clear();
+}
+static void StoreStart() {
+    wchar_t store[MAX_PATH * 2] = {};
+    std::vector<unsigned char> user;
+    if (!Wh_GetModStoragePath(store, ARRAYSIZE(store)) || !store[0]) StoreRefuse(g_store, L"no storage folder");
+    else if (!UserSid(user)) StoreRefuse(g_store, L"the user's SID could not be read");
+    else StoreSetup(g_store, store, user.data());
+    StoreLoadStep();
+    // Pages that started before this, told the keys were loading: they go back to localStorage now.
+    if (!g_store.refused.empty()) {
+        std::wstring call = L"refused(";
+        AppendJsonString(call, g_store.refused);
+        PostScriptAll(StoreScript(call + L")"), nullptr);
+    }
+}
+// The folder changed (another Power BI process wrote a key, or this one did): changed keys go to
+// every open page. An unreadable file is looked at again shortly, up to five times.
+static void StoreWatch() {
+    bool changed = false, again = false;
+    for (int k = 0; k < kKeyCount; k++) {
+        std::wstring e;
+        long long from = -1;
+        if (!StoreReload(g_store, k, e, &from)) again = true;
+        else if (!e.empty()) { PostScriptAll(StoreScript(WatchReceive(g_store, k, e, from)), nullptr); changed = true; }
+    }
+    if (changed) { StatePublish(); StateDirty(); }
+    if (again && ++g_storeRetries <= 5) g_storeRetryAt = GetTickCount64() + 500;
+    if (!again) g_storeRetries = 0;
+}
+// Every store request waiting, then the pages that are behind. Each answer goes to the page that
+// asked, each change to every other page; a change another process made first (found by the
+// fresh read) goes to every page whole.
+static void RunStoreJobs(int lockMs) {
+    std::vector<StoreJob> jobs;
+    std::vector<SyncJob> syncs;
+    {
+        std::lock_guard<std::mutex> lock(g_writeLock);
+        jobs.swap(g_storeJobs);
+        syncs.swap(g_syncJobs);
+    }
+    if (jobs.empty() && syncs.empty()) return;
+    bool changed = false;
+    for (const StoreJob& job : jobs) {
+        StoreAnswer a = StoreRun(g_store, job.key, job.id, job.kind, job.body, lockMs);
+        if (!a.ok) Wh_Log(L"store: %s %s refused: %s", a.key.c_str(), job.kind.c_str(), a.reason.c_str());
+        PostScript(job.reply, job.thread, StoreScript(StoreCall(a)));
+        if (a.moved) { PostScriptAll(ReceiveWhole(job.key), nullptr); changed = true; }
+        else if (a.ok && a.push.size() > 2) { PostScriptAll(StoreScript(ReceiveCall(job.key, a.push, g_store.slots[job.key].doc, StoreInfo(g_store.slots[job.key], false, g_store.slots[job.key].doc.rev - 1))), job.reply); changed = true; }
+    }
+    if (changed || !jobs.empty()) StatePublish();
+    if (changed) StateDirty();
+    for (const SyncJob& sync : syncs) if (!StoreVersion(g_store, sync.key).empty()) PostScript(sync.reply, sync.thread, ReceiveWhole(sync.key));
 }
 
 // On the reader's thread. The files are read here, never in the hook; each web view's work is
@@ -24604,15 +27026,7 @@ static void RefreshProject() {
         g_modelJs = ModelScriptFrom(model);
         views = g_tracked;
     }
-    auto script = std::make_shared<const std::wstring>(ScriptForNewPage());
-    auto push = std::make_shared<const std::wstring>(PushScript(object, model, seen));
-    int done = 0;
-    for (Tracked* t : views) {
-        if (g_stopWorker) break;
-        auto* work = new ProjectWork{t, script, push};
-        if (t->push && PostMessageW(t->push, kPushMsg, 0, reinterpret_cast<LPARAM>(work))) done++;
-        else delete work;
-    }
+    int done = PostToViews(views, std::make_shared<const std::wstring>(ScriptForNewPage()), std::make_shared<const std::wstring>(PushScript(object, model, seen)));
     std::wstring root;
     {
         std::lock_guard<std::mutex> lock(g_reportLock);
@@ -24622,24 +27036,51 @@ static void RefreshProject() {
 }
 
 // Waits for a .pbip, a save or a settings change, then reads once things are quiet. Tracked
-// records are only freed during a disable, and Wh_ModBeforeUninit stops this thread before it
-// takes the list, so the records it works on stay valid.
+// records are freed at a disable or when their controller closes; the reader checks the list
+// under g_lock before it touches a record, and Wh_ModBeforeUninit stops this thread before it
+// takes the list.
 static DWORD WINAPI ProjectWorker(void*) {
+    // The state store first: its folder, then its three files, read here and not in Wh_ModInit.
+    // Pages that start before this ends are told {"mode":"loading"} and get each key once it is read.
+    StoreStart();
+    // Another Power BI process of this user writes the same files: their changes reach this one's
+    // pages through a watch on the folder (this process's own writes come back here too, and the
+    // reload finds them unchanged).
+    HANDLE change = g_store.dir.empty() ? INVALID_HANDLE_VALUE : FindFirstChangeNotificationW(g_store.dir.c_str(), FALSE, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE);
     // The copies older writes left in the mod's storage folder: once, after this thread's first
     // read of the project, so many old folders never hold up the page's first project files.
     bool pruned = false;
     for (;;) {
-        ULONGLONG due = g_dueAt.load(), now = GetTickCount64();
-        DWORD wait = !due ? INFINITE : due > now ? (DWORD)(due - now) : 0;
-        WaitForSingleObject(g_wake, wait);
-        if (g_stopWorker) return 0;
+        ULONGLONG due = g_dueAt.load(), now = GetTickCount64(), next = due;
+        for (ULONGLONG at : {g_regDue, g_storeRetryAt}) if (at && (!next || at < next)) next = at;
+        DWORD wait = !next ? INFINITE : next > now ? (DWORD)(next - now) : 0;
+        HANDLE waits[2] = {g_wake, change};
+        DWORD got = WaitForMultipleObjects(change != INVALID_HANDLE_VALUE ? 2 : 1, waits, FALSE, wait);
+        if (g_stopWorker) break;
+        if (got == WAIT_OBJECT_0 + 1) {
+            FindNextChangeNotification(change);
+            StoreWatch();
+        }
+        if (g_storeRetryAt && GetTickCount64() >= g_storeRetryAt) {
+            g_storeRetryAt = 0;
+            StoreLoadStep();
+            StoreWatch();
+        }
         RunWriteJobs();
+        RunStoreJobs(kStoreLockMs);
+        if (g_regDue && GetTickCount64() >= g_regDue) StateReregister();
         due = g_dueAt.load();
         if (!due || GetTickCount64() < due) continue;
         if (!g_dueAt.compare_exchange_strong(due, 0)) continue;
         RefreshProject();
         if (!pruned) { pruned = true; PruneBackups(L"", kKeepNewest, kKeepDays, kKeepCap); }
     }
+    // A disable: store changes still queued are written before the thread ends, with a shorter
+    // wait for the lock; their answers are dropped with the hand-over windows.
+    RunStoreJobs(500);
+    if (change != INVALID_HANDLE_VALUE) FindCloseChangeNotification(change);
+    StoreClose(g_store);
+    return 0;
 }
 
 void Wh_ModBeforeUninit() {
