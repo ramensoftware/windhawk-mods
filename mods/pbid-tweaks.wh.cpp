@@ -2,7 +2,7 @@
 // @id              pbid-tweaks
 // @name            Skins & Tools for Power BI
 // @description     Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs
-// @version         1.10.0
+// @version         1.10.1
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -207,8 +207,9 @@ setting turns both off.
   folder" setting's). When the report may hold changes not saved yet, Refit's and Save
   background's card says so and its button reads Save and continue: it saves the whole report
   (every change, not only this one), then writes. Cancel saves and writes nothing. Convert instead
-  waits until you save the report yourself. The page never sends anything: while the setting is on, the mod
-  asks each Power BI view about once a second whether a request is waiting, and writes it on its
+  waits until you save the report yourself. The page never sends anything: the mod asks each
+  Power BI view about once a second whether a request is waiting (the same ask carries the
+  settings saves below), takes a write request only while this setting is on, and writes it on its
   own thread. It may add new visual.json files, a new page's page.json and one
   StencilFrames_*.svg background image, and change definition\report.json, definition\pages\
   pages.json (only to add a new page) and one page.json; a new file never replaces one, a changed
@@ -262,8 +263,22 @@ setting turns both off.
   this mod's settings applies only that setting; the other choices, the pinned tools and Stencil
   blocks are kept. Disabling the mod leaves the files for next time. **Uninstalling the mod (or
   resetting Windhawk) deletes its storage folder, and these files with it:** first use **Export
-  my data** at the bottom of the help panel, which saves all three as one JSON file in your
-  Documents folder.
+  my data** at the bottom of the help panel, which saves all three as one JSON file where you
+  choose in a Save dialog (Documents the first time).
+- **What can stay in Power BI's browser storage:** the page still writes three kinds of keys to
+  Power BI's localStorage, each for as long as it needs:
+  - `pbid-store-pending-<view>`: every change, written at once and removed as soon as the mod
+    confirms it, so a change survives Power BI closing or crashing first. It stays when Power BI
+    closes before the answer, when the mod is turned off with changes waiting, or when the mod's
+    storage folder cannot be opened; the next start that has the folder saves those changes and
+    removes the key.
+  - `pbid-skins`, `pbid-skins-ui`, `pbid-model-notes` (1.9's keys): only when the mod's storage
+    cannot take a value this session (no storage folder, a value over the size cap, or no answer
+    for 30 s). That value is then kept in the old key for the session, with a mark beside it,
+    `pbid-store-fallback-<key>`; the next start that has the folder moves it over and removes both.
+  - None of them is written while everything is saved in the mod's storage. Keys left at the
+    moment the mod is uninstalled stay in Power BI's browser profile (each is a copy of your own
+    settings, Stencil blocks or notes; a reset of that profile removes them).
 
 **Analytic Endeavors** (after Skins on the View ribbon): **Our website** and **More free tools**
 open analyticendeavors.com in your default browser. Nothing is sent before you click one.
@@ -2375,7 +2390,7 @@ LR"PBT(    Object.assign(S, { epoch, rev, stale: whole ? false : S.stale || !nex
   },
 
   // ---- Export my data (Help) ----
-  // The mod writes its three files as one JSON file in the user's Documents folder; the answer is
+  // The mod writes its three files as one JSON file where the user picks in a Save dialog; the answer is
   // { ok, path } or { ok: false, reason }.
   exportData() {
     if (!STORE_KEYS.some(k => this.keys[k].mode === 'store' && this.keys[k].loaded)) return Promise.resolve({ ok: false, reason: STORE_KEYS.some(k => this.refusedOf(k)) ? 'refused' : 'legacy' });
@@ -2472,7 +2487,8 @@ LR"PBT(      const work = [];
       }
       if (S.inflight && S.inflight.kind !== 'patch' && now - S.inflight.taken > 30000) { const r = S.inflight; S.inflight = null; r.id = r.kind === 'import' ? undefined : r.id; S.queue.unshift(r.kind === 'import' ? { kind: 'import' } : r); }
     }
-    for (const ex of this.exports.filter(x => x.taken && now - x.taken > 30000)) { this.exports = this.exports.filter(x => x !== ex); ex.resolve({ ok: false, reason: 'timeout' }); }
+    // An export waits on the user's Save dialog, so it gives up only after 10 minutes.
+    for (const ex of this.exports.filter(x => x.taken && now - x.taken > 600000)) { this.exports = this.exports.filter(x => x !== ex); ex.resolve({ ok: false, reason: 'timeout' }); }
     if (now - (this.scanAt || 0) >= 10000) {
       this.scanAt = now;
       if (STORE_KEYS.some(k => this.keys[k].mode === 'store' && this.keys[k].loaded)) this.replayScan(now);
@@ -19256,13 +19272,16 @@ LR"PBT(        ['AltGr keyboards', 'where [ and ] need AltGr, switch skins from 
     // Copy pop-up log: what opened and closed the tips, cards and menus lately, and why (pbt.diag).
     const diag = pbt.tip(el('button', { class: 'pbt-btn pbt-help-diag', text: 'Copy pop-up log', onclick: e => { e.stopPropagation(); pbt.copy(pbt.diag.text(), 'Copied the pop-up log. Paste it where you report the problem.'); } }), 'Copy pop-up log\nThe last 120 times a tip, card or menu opened or closed, and why. Kept in memory only.');
     // Export my data: the mod writes the settings, Stencil blocks, templates and trash, viewer
-    // choices and PC notes it keeps as one file in Documents (uninstalling the mod removes its
-    // storage; README "Where your settings live"). Shows how many conflicting values a merge kept.
-    const conflicts = pbt.store ? pbt.store.conflictCount() : 0;
-    const exportTip = `Export my data\nSaves your settings, Stencil blocks, templates, removed pages and notes kept on this PC as one JSON file in your Documents folder. Do this before you uninstall the mod: uninstalling removes them.${conflicts ? `\n${conflicts} value${conflicts === 1 ? '' : 's'} from an older version did not replace newer ones; the file includes ${conflicts === 1 ? 'it' : 'them'} under "conflicts".` : ''}`;
+    // choices and PC notes it keeps as one file where the user picks in a Save dialog (uninstalling
+    // the mod removes its storage; README "Where your settings live"). Shows how many conflicting
+    // values a merge kept.
+)PBT"
+LR"PBT(    const conflicts = pbt.store ? pbt.store.conflictCount() : 0;
+    const exportTip = `Export my data\nSaves your settings, Stencil blocks, templates, removed pages and notes kept on this PC as one JSON file, in a place you choose. Do this before you uninstall the mod: uninstalling removes them.${conflicts ? `\n${conflicts} value${conflicts === 1 ? '' : 's'} from an older version did not replace newer ones; the file includes ${conflicts === 1 ? 'it' : 'them'} under "conflicts".` : ''}`;
     const exportBtn = pbt.store && HOST === 'mod' ? pbt.tip(el('button', { class: 'pbt-btn pbt-help-export', text: conflicts ? `Export my data (${conflicts} conflict${conflicts === 1 ? '' : 's'})` : 'Export my data', onclick: e => {
       e.stopPropagation();
-      pbt.store.exportData().then(r => pbt.toast(r.ok ? `Saved ${r.path}` : r.reason === 'legacy' ? 'Your data is still kept in Power BI\'s own storage this session, so there is nothing in the mod\'s storage to export.' : r.reason === 'refused' ? 'The mod\'s storage could not be opened in this window, so there is nothing to export now. Try again after Power BI restarts.' : `The export did not finish (${r.reason}). Try again in a moment.`, { title: 'Export my data', tone: r.ok ? 'info' : 'warn', ms: r.ok ? 10000 : 8000 }));
+      // Cancel in the Save dialog says nothing.
+      pbt.store.exportData().then(r => r.reason === 'cancelled' ? null : pbt.toast(r.ok ? `Saved ${r.path}` : r.reason === 'open' ? 'The Save dialog for your export is open already. It may be behind this window.' : r.reason === 'legacy' ? 'Your data is still kept in Power BI\'s own storage this session, so there is nothing in the mod\'s storage to export.' : r.reason === 'refused' ? 'The mod\'s storage could not be opened in this window, so there is nothing to export now. Try again after Power BI restarts.' : `The export did not finish (${r.reason}). Try again in a moment.`, { title: 'Export my data', tone: r.ok ? 'info' : 'warn', ms: r.ok ? 10000 : 8000 }));
     } }), exportTip) : null;
     const footer = el('footer', { class: 'pbt-help-foot' }, el('span', { text: pbt.fingerprint.credit }), diag, exportBtn, el('span', { class: 'pbt-help-fp', text: pbt.fingerprint.code }));
 
@@ -24217,6 +24236,7 @@ static void DropPushWindow(Tracked* t);
 using ControllerClose_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*);
 static ControllerClose_t ControllerClose_Original;
 static HRESULT STDMETHODCALLTYPE ControllerClose_Hook(IUnknown* controller) {
+    HookCall in;
     Tracked* t = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_lock);
@@ -24372,6 +24392,7 @@ BOOL Wh_ModInit() {
     g_unloading = false;
     g_loaderHooked = false;
     g_envHooked = false;
+    g_closeHooked = false;
     g_stopWorker = false;
     g_dueAt = 0;
     {
@@ -24564,8 +24585,8 @@ static HWND WindowOf(Tracked* t) {
 //   way (its new files and folders go, its edited files come back from their copies);
 // - the copies live in the mod's storage folder, one backups\<UTC stamp>-<id> folder per write,
 //   and PruneBackups (below) deletes old ones: only folders of that name, never through a link.
-// Where Export my data (Help) writes: the user's Documents folder, with a trailing backslash, or
-// empty when Windows does not say. Chosen here, never by the page.
+// Where the Save dialog of Export my data (Help) starts the first time: the user's Documents
+// folder, with a trailing backslash, or empty when Windows does not say. Never from the page.
 static std::wstring ExportFolder() {
     wchar_t buf[MAX_PATH] = {};
     if (FAILED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL | CSIDL_FLAG_CREATE, nullptr, SHGFP_TYPE_CURRENT, buf)) || !buf[0]) return L"";
@@ -26112,6 +26133,7 @@ struct StoreAnswer {
     std::wstring extra;  // more members of a nack's object (",\"base\":..."), or empty
     std::wstring push;   // JSON array of [path, value] applied, empty when nothing changed
     bool moved = false;  // the fresh read found a change made elsewhere: every page gets the whole value
+    std::wstring exportText;  // Export my data: the file's text, for the Save dialog (SaveExport) to write
 };
 static StoreAnswer StoreNack(const std::wstring& id, const std::wstring& key, const wchar_t* reason, int retryAfter) {
     StoreAnswer a;
@@ -26197,12 +26219,11 @@ static const wchar_t* StoreSnapshot(Store& s, int key, const wchar_t* kind, cons
 }
 
 // Export my data (Help): the three files as they are, data, member revs, import base and conflicts
-// included, as one JSON file named by the host in the folder ExportFolder gives, never a path from
-// the page. Acknowledged with {"export":"<the file's full path>"}. Nothing in the store changes.
+// included, as the text of one JSON file. Nothing is written here: SaveExport asks the user where,
+// with a Save dialog, and answers the page {"export":"<the file's full path>"} once it is written.
+// Never a path from the page. Nothing in the store changes.
 static StoreAnswer StoreExport(Store& s, int key, const std::wstring& id, int lockMs) {
     const std::wstring keyName = kStoreKeys[key];
-    std::wstring dir = ExportFolder();
-    if (dir.empty()) return StoreNack(id, keyName, L"io", -1);
     if (!StoreLock(s, lockMs)) return StoreNack(id, keyName, L"busy", 1000);
     std::wstring text = L"{\"v\":1,\"what\":\"Skins & Tools for Power BI: settings, Stencil blocks, templates and trash, viewer choices, notes kept on this PC\",\"exportedAt\":";
     AppendJsonString(text, StoreStamp());
@@ -26239,18 +26260,13 @@ static StoreAnswer StoreExport(Store& s, int key, const std::wstring& id, int lo
     text += L"}";
     StoreUnlock(s);
     text += L"}";
-    std::string bytes;
-    const std::wstring path = dir + L"Skins and Tools export " + StoreStamp() + L".json";
-    if (!Utf8(text, bytes) || !WriteTemp(path, bytes)) return StoreNack(id, keyName, L"io", 1000);
     StoreAnswer a;
     a.ok = true;
     a.id = id;
     a.key = keyName;
     a.epoch = s.slots[key].doc.epoch;
     a.rev = s.slots[key].doc.rev;
-    a.info = L"{\"export\":";
-    AppendJsonString(a.info, path);
-    a.info += L"}";
+    a.exportText = std::move(text);
     return a;
 }
 
@@ -26877,15 +26893,16 @@ static void PostScript(HWND w, DWORD thread, const std::wstring& script) {
     auto* text = new std::wstring(script);
     if (!(IsPushWindowOf(w, thread) && PostMessageW(w, kRunMsg, 0, reinterpret_cast<LPARAM>(text)))) delete text;
 }
-// The same to every web view's page but one (nullptr: all).
+// The same to every web view's page but one (nullptr: all). The windows are listed under g_lock and
+// the copies made after it, so the web view threads never wait on a copy of a large value.
 static void PostScriptAll(const std::wstring& script, HWND except) {
-    std::lock_guard<std::mutex> lock(g_lock);
-    if (g_unloading) return;
-    for (Tracked* t : g_tracked) {
-        if (!t->push || t->push == except) continue;
-        auto* text = new std::wstring(script);
-        if (!PostMessageW(t->push, kRunMsg, 0, reinterpret_cast<LPARAM>(text))) delete text;
+    std::vector<std::pair<HWND, DWORD>> to;
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        if (g_unloading) return;
+        for (Tracked* t : g_tracked) if (t->push && t->push != except) to.emplace_back(t->push, t->thread);
     }
+    for (const auto& [w, thread] : to) PostScript(w, thread, script);
 }
 static ULONGLONG g_regDue = 0, g_regLast = 0;  // the next and the last state re-registration (reader thread only)
 static ULONGLONG g_storeRetryAt = 0;           // a load or a reload to try again (reader thread only)
@@ -26960,6 +26977,166 @@ static void StoreWatch() {
     if (again && ++g_storeRetries <= 5) g_storeRetryAt = GetTickCount64() + 500;
     if (!again) g_storeRetries = 0;
 }
+// ---- Export my data: the Save dialog ----
+// The reader builds the file's text (StoreExport); a thread of its own asks the user where it goes,
+// with Windows' Save dialog over Power BI's window, writes it there and answers the page. The
+// reader never waits on the dialog, so every view's saves go on while it is open. One dialog at a
+// time. A disable closes it (CloseSaveDialog, from Wh_ModBeforeUninit) and waits for the thread.
+// ole32 is loaded by name: Power BI has it loaded already, and the mod links nothing beyond the
+// defaults.
+static const GUID kClsidFileSaveDialog = {0xc0b4e2f3, 0xba21, 0x4773, {0x8d, 0xba, 0x33, 0x5e, 0xc9, 0x46, 0xeb, 0x8b}};
+static const GUID kIidFileSaveDialog = {0x84bccd23, 0x5fde, 0x4cdb, {0xae, 0xa4, 0xaf, 0x64, 0xb8, 0x3d, 0x78, 0xab}};
+// Its own folder memory, apart from Power BI's own Open and Save dialogs (SetClientGuid).
+static const GUID kExportDialogId = {0x6b0e7c52, 0x3d1a, 0x4f8e, {0x9b, 0x27, 0x5c, 0x4a, 0x1e, 0x2d, 0x9f, 0x30}};
+static const GUID kIidShellItem = {0x43826d1e, 0xe718, 0x42ee, {0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe}};
+struct SaveJob { HWND reply; DWORD thread; HWND owner; StoreAnswer answer; };
+static std::mutex g_saveLock;                 // guards g_saveThread
+static HANDLE g_saveThread = nullptr;         // the Save dialog's thread while one was started
+static std::atomic<DWORD> g_saveThreadId{0};
+
+// Where the user chose, or empty; reason says why not ("cancelled", else "io").
+static std::wstring AskSavePath(HWND owner, std::wstring& reason) {
+    reason = L"io";
+    std::wstring path;
+    HMODULE ole = LoadLibraryW(L"ole32.dll");
+    if (!ole) return path;
+    auto coInit = reinterpret_cast<HRESULT(WINAPI*)(void*, DWORD)>(GetProcAddress(ole, "CoInitializeEx"));
+    auto coUninit = reinterpret_cast<void(WINAPI*)()>(GetProcAddress(ole, "CoUninitialize"));
+    auto coCreate = reinterpret_cast<HRESULT(WINAPI*)(REFCLSID, IUnknown*, DWORD, REFIID, void**)>(GetProcAddress(ole, "CoCreateInstance"));
+    auto coFree = reinterpret_cast<void(WINAPI*)(void*)>(GetProcAddress(ole, "CoTaskMemFree"));
+    if (coInit && coUninit && coCreate && coFree && SUCCEEDED(coInit(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) {
+        IFileSaveDialog* dialog = nullptr;
+        if (SUCCEEDED(coCreate(kClsidFileSaveDialog, nullptr, CLSCTX_INPROC_SERVER, kIidFileSaveDialog, reinterpret_cast<void**>(&dialog))) && dialog) {
+            COMDLG_FILTERSPEC types[] = {{L"JSON file", L"*.json"}};
+            dialog->SetFileTypes(1, types);
+            dialog->SetDefaultExtension(L"json");
+            dialog->SetTitle(L"Export my data");
+            dialog->SetClientGuid(kExportDialogId);
+            const std::wstring name = L"Skins and Tools export " + StoreStamp() + L".json";
+            dialog->SetFileName(name.c_str());
+            FILEOPENDIALOGOPTIONS options = 0;
+            if (SUCCEEDED(dialog->GetOptions(&options))) dialog->SetOptions(options | FOS_OVERWRITEPROMPT | FOS_FORCEFILESYSTEM | FOS_NOREADONLYRETURN | FOS_PATHMUSTEXIST);
+            // Documents the first time; after that Windows starts where the user saved an export last
+            // (the client GUID keeps that apart from the folder Power BI's own dialogs used last).
+            const std::wstring docs = ExportFolder();
+            IShellItem* folder = nullptr;
+            if (!docs.empty() && SUCCEEDED(SHCreateItemFromParsingName(docs.c_str(), nullptr, kIidShellItem, reinterpret_cast<void**>(&folder))) && folder) {
+                dialog->SetDefaultFolder(folder);
+                folder->Release();
+            }
+            const HRESULT shown = dialog->Show(owner);
+            if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) reason = L"cancelled";
+            else if (SUCCEEDED(shown)) {
+                IShellItem* item = nullptr;
+                if (SUCCEEDED(dialog->GetResult(&item)) && item) {
+                    PWSTR chosen = nullptr;
+                    if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &chosen)) && chosen) {
+                        path = chosen;
+                        coFree(chosen);
+                    }
+                    item->Release();
+                }
+            }
+            dialog->Release();
+        }
+        coUninit();
+    }
+    FreeLibrary(ole);
+    return path;
+}
+static DWORD WINAPI SaveExportThread(void* p) {
+    std::unique_ptr<SaveJob> job(static_cast<SaveJob*>(p));
+    std::wstring reason;
+    const std::wstring path = AskSavePath(job->owner, reason);
+    // Written to a short temporary name in the same folder first, then put in place: a file the
+    // user chose to replace holds either what it held or the whole export, never part of it, and
+    // keeps its own permissions (ReplaceFileW); a new file takes the folder's.
+    bool ok = false;
+    const size_t slash = path.find_last_of(L'\\');
+    if (!path.empty() && slash != std::wstring::npos) {
+        std::string bytes;
+        wchar_t suffix[32];
+        swprintf(suffix, 32, L"~pbt%08lx.tmp", (unsigned long)(GetTickCount64() ^ GetCurrentThreadId()));
+        const std::wstring tmp = path.substr(0, slash + 1) + suffix;
+        ok = Utf8(job->answer.exportText, bytes) && WriteTemp(tmp, bytes);
+        if (ok) {
+            const DWORD had = GetFileAttributesW(path.c_str());
+            bool keepTmp = false;
+            if (had != INVALID_FILE_ATTRIBUTES && !(had & FILE_ATTRIBUTE_DIRECTORY)) {
+                ok = ReplaceFileW(path.c_str(), tmp.c_str(), nullptr, REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr) != 0;
+                // 1176: the old file is gone already and the export is only at the temporary
+                // name. Try once more to put it in place; if that fails too, keep it there.
+                if (!ok && GetLastError() == ERROR_UNABLE_TO_MOVE_REPLACEMENT) {
+                    ok = MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_WRITE_THROUGH) != 0;
+                    keepTmp = !ok;
+                }
+            } else ok = MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_WRITE_THROUGH) != 0;
+            if (!ok && !keepTmp) DeleteFileW(tmp.c_str());
+        }
+    }
+    StoreAnswer a = std::move(job->answer);
+    a.exportText.clear();
+    if (ok) {
+        a.info = L"{\"export\":";
+        AppendJsonString(a.info, path);
+        a.info += L"}";
+    } else a = StoreNack(a.id, a.key, reason.c_str(), -1);
+    PostScript(job->reply, job->thread, StoreScript(StoreCall(a)));
+    return 0;
+}
+// On the reader thread, for an export the store built. True: the dialog's thread answers the page
+// later. False: answered here (a dialog is open already, or the thread could not start).
+static bool StartSaveExport(const StoreJob& job, StoreAnswer& a) {
+    std::lock_guard<std::mutex> lock(g_saveLock);
+    if (g_saveThread) {
+        if (WaitForSingleObject(g_saveThread, 0) == WAIT_TIMEOUT) {
+            a = StoreNack(a.id, a.key, L"open", -1);
+            return false;
+        }
+        CloseHandle(g_saveThread);
+        g_saveThread = nullptr;
+    }
+    HWND owner = nullptr;
+    {
+        std::lock_guard<std::mutex> tracked(g_lock);
+        for (Tracked* t : g_tracked) if (t->push == job.reply) { owner = IsWindow(t->window) ? GetAncestor(t->window, GA_ROOT) : nullptr; break; }
+    }
+    auto* save = new SaveJob{job.reply, job.thread, owner, std::move(a)};
+    DWORD id = 0;
+    g_saveThread = CreateThread(nullptr, 0, SaveExportThread, save, 0, &id);
+    if (!g_saveThread) {
+        a = StoreNack(save->answer.id, save->answer.key, L"io", -1);
+        delete save;
+        return false;
+    }
+    g_saveThreadId = id;
+    return true;
+}
+// Wh_ModBeforeUninit, after the reader has stopped (no new dialog can start): an open dialog is
+// closed, its export answering "cancelled", and its thread waited for until it ends, as the
+// reader's is, since its code is in this module (a write to a slow folder finishes first). WM_CLOSE
+// cancels the Save dialog and the replace question it may show; it is sent again until the thread
+// is gone.
+static BOOL CALLBACK CloseSaveWindow(HWND w, LPARAM) {
+    PostMessageW(w, WM_CLOSE, 0, 0);
+    return TRUE;
+}
+static void CloseSaveDialog() {
+    HANDLE h;
+    {
+        std::lock_guard<std::mutex> lock(g_saveLock);
+        h = g_saveThread;
+        g_saveThread = nullptr;
+    }
+    if (!h) return;
+    for (int i = 0; WaitForSingleObject(h, 0) == WAIT_TIMEOUT; i++) {
+        EnumThreadWindows(g_saveThreadId, CloseSaveWindow, 0);
+        WaitForSingleObject(h, 500);
+        if (i == 240) Wh_Log(L"before uninit: still waiting for Export my data's Save dialog to close");
+    }
+    CloseHandle(h);
+}
+
 // Every store request waiting, then the pages that are behind. Each answer goes to the page that
 // asked, each change to every other page; a change another process made first (found by the
 // fresh read) goes to every page whole.
@@ -26975,6 +27152,11 @@ static void RunStoreJobs(int lockMs) {
     bool changed = false;
     for (const StoreJob& job : jobs) {
         StoreAnswer a = StoreRun(g_store, job.key, job.id, job.kind, job.body, lockMs);
+        // An export waiting when the mod is turned off opens no dialog.
+        if (a.ok && job.kind == L"export") {
+            if (g_stopWorker) a = StoreNack(a.id, a.key, L"io", -1);
+            else if (StartSaveExport(job, a)) continue;
+        }
         if (!a.ok) Wh_Log(L"store: %s %s refused: %s", a.key.c_str(), job.kind.c_str(), a.reason.c_str());
         PostScript(job.reply, job.thread, StoreScript(StoreCall(a)));
         if (a.moved) { PostScriptAll(ReceiveWhole(job.key), nullptr); changed = true; }
@@ -27094,6 +27276,7 @@ void Wh_ModBeforeUninit() {
         CloseHandle(g_worker);
         g_worker = nullptr;
     }
+    CloseSaveDialog();
     std::vector<Tracked*> tracked;
     {
         std::lock_guard<std::mutex> lock(g_lock);
