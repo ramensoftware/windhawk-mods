@@ -86,12 +86,15 @@ one next to the Start button, another one at the end.
 * **Pin it to keep its place**: right-click the button and choose **Pin to
   taskbar**. Buttons that are not pinned go to the end when Explorer restarts,
   and may change their order when you switch the virtual desktop.
-* A pinned button stays on the taskbar while the mod is off. A click then opens
-  the folder in Explorer. Unpin it if you no longer need it, also after you
-  rename or move the folder.
+* A pinned button is a taskbar pin of Windows, so it stays when you turn the mod
+  off, choose another position or remove the mod. A click then opens the folder
+  in Explorer. The mod can't unpin it: do that yourself if you no longer need
+  it, also after you rename or move the folder.
 * The taskbar draws these buttons, so they have a line below the icon like a
   running app, and the folders are in Alt+Tab too. **Close window** does
-  nothing: use **Hide this mini folder** in the settings.
+  nothing: use **Hide this mini folder** in the settings. Don't use **End task**
+  (only there if you turned it on in the Windows settings): the buttons belong
+  to Explorer, so it restarts Explorer.
 
 ## Using it
 
@@ -149,7 +152,8 @@ opens beside the taskbar.
 * The items you drop into the panel.
 * The shortcuts that **+ Add...** puts into that folder.
 * The icons of real taskbar buttons, in the mod's own storage folder. Windhawk
-  deletes them when you remove the mod.
+  deletes them when you remove the mod. A button that is still pinned then loses
+  its icon, so unpin the buttons first.
 * `%USERPROFILE%\TaskbarFolders` itself, if it doesn't exist yet when you turn
   on **Add every folder from TaskbarFolders automatically**.
 
@@ -3117,7 +3121,7 @@ class PopupDropSource : public IDropSource {
     STDMETHODIMP GiveFeedback(DWORD) override { return DRAGDROP_S_USEDEFAULTCURSORS; }
 };
 
-[[clang::no_destroy]] PopupDropSource g_dropSource;
+PopupDropSource g_dropSource;
 
 // Drags an item out of the panel; returns when it is dropped or cancelled. The
 // data comes from the shell, as when dragging from Explorer. The target moves
@@ -3207,8 +3211,9 @@ void SetButtonIdentity(const FolderButton& b, bool clear) {
     if (FAILED(SHGetPropertyStoreForWindow(b.wnd, IID_PPV_ARGS(store.put())))) {
         return;
     }
+    // System.AppUserModel.*
+    constexpr DWORD kRelaunchCommand = 2, kRelaunchIcon = 3, kRelaunchName = 4, kAppId = 5;
     auto put = [&](DWORD pid, std::wstring value) {
-        // System.AppUserModel.*
         PROPERTYKEY key{{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}},
                         pid};
         PROPVARIANT v{};
@@ -3222,10 +3227,10 @@ void SetButtonIdentity(const FolderButton& b, bool clear) {
     if (dir.back() == L'\\') {
         dir.push_back(L'\\');  // "D:\": the backslash must not escape the quote
     }
-    put(5, clear ? L"" : kButtonAppIdPrefix + b.id);
-    put(2, clear ? L"" : ExpandEnv(L"%SystemRoot%\\explorer.exe") + L" \"" + dir + L"\"");
-    put(3, clear || b.iconFile.empty() ? L"" : b.iconFile + L",0");
-    put(4, clear ? L"" : b.folder.name);
+    put(kAppId, clear ? L"" : kButtonAppIdPrefix + b.id);
+    put(kRelaunchCommand, clear ? L"" : ExpandEnv(L"%SystemRoot%\\explorer.exe") + L" \"" + dir + L"\"");
+    put(kRelaunchIcon, clear || b.iconFile.empty() ? L"" : b.iconFile + L",0");
+    put(kRelaunchName, clear ? L"" : b.folder.name);
     store->Commit();
 }
 
@@ -3414,8 +3419,9 @@ void ButtonsFollowDesktop(HWND foreground) {
     }
     GUID id{};
     DWORD size = sizeof(id);
-    if (FAILED(desktops->GetWindowDesktopId(foreground, &id)) || id == GUID{}) {
-        // An empty desktop has no window to ask.
+    if (FAILED(desktops->IsWindowOnCurrentVirtualDesktop(foreground, &here)) || !here ||
+        FAILED(desktops->GetWindowDesktopId(foreground, &id)) || id == GUID{}) {
+        // No window to ask, as on an empty desktop.
         if (RegGetValueW(HKEY_CURRENT_USER,
                          L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VirtualDesktops",
                          L"CurrentVirtualDesktop", RRF_RT_REG_BINARY, nullptr, &id, &size) != ERROR_SUCCESS) {
@@ -3847,7 +3853,7 @@ DWORD WINAPI PopupThreadProc(LPVOID) {
     wcButton.lpfnWndProc = ButtonWndProc;
     wcButton.hInstance = modModule;
     wcButton.lpszClassName = kButtonClass;
-    registered = registered && RegisterClassExW(&wcButton);
+    bool buttonRegistered = registered && RegisterClassExW(&wcButton);
     if (registered) {
         g_popupWnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, wc.lpszClassName,
                                      L"Mini folder", WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
@@ -3926,6 +3932,8 @@ DWORD WINAPI PopupThreadProc(LPVOID) {
     g_popupWnd = nullptr;
     if (registered) {
         UnregisterClassW(wc.lpszClassName, wc.hInstance);
+    }
+    if (buttonRegistered) {
         UnregisterClassW(wcButton.lpszClassName, wcButton.hInstance);
     }
     if (SUCCEEDED(hrOle)) {
