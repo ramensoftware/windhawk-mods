@@ -9,7 +9,7 @@
 // @include         LockApp.exe
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -ld2d1 -ldwrite -lgdi32 -luser32 -lole32 -loleaut32 -lruntimeobject -lpowrprof -lshell32 -lpdh -liphlpapi -lws2_32
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -ld2d1 -ldwrite -lgdi32 -luser32 -lole32 -loleaut32 -lruntimeobject -lpowrprof -lshell32 -lpdh -liphlpapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -1264,7 +1264,7 @@ UINT g_runOnUiThreadMsg = 0;
 [[clang::no_destroy]] wuxd::Run g_highlightRun{nullptr};
 [[clang::no_destroy]] wuxd::Run g_suffixRun{nullptr};
 [[clang::no_destroy]] wuxc::TextBlock g_netText{nullptr};
-[[clang::no_destroy]] std::vector<CircleGaugeUi> g_gauges;
+[[clang::no_destroy]] std::optional<std::vector<CircleGaugeUi>> g_gauges;
 [[clang::no_destroy]] wux::DispatcherTimer g_timer{nullptr};
 winrt::event_token g_timerToken{};
 std::wstring g_lastGreetingKey;
@@ -1702,8 +1702,8 @@ static wux::UIElement BuildClockGroup(ModSettings const& cfg) {
 
 static wux::UIElement BuildStatsGroup(ModSettings const& cfg, std::vector<ActiveGaugeSpec> const& specs) {
     const double s = cfg.scale;
-    g_gauges.clear();
-    g_gauges.reserve(specs.size());
+    auto& gauges = g_gauges.emplace();
+    gauges.reserve(specs.size());
 
     wuxc::StackPanel container;
     container.Orientation(wuxc::Orientation::Vertical);
@@ -1726,7 +1726,7 @@ static wux::UIElement BuildStatsGroup(ModSettings const& cfg, std::vector<Active
             wuxc::Grid::SetColumn(el, static_cast<int>(i) % cols);
             wuxc::Grid::SetRow(el, static_cast<int>(i) / cols);
             grid.Children().Append(el);
-            g_gauges.push_back(std::move(ui));
+            gauges.push_back(std::move(ui));
         }
         container.Children().Append(grid);
     }
@@ -1804,7 +1804,7 @@ static void ResetUiRefs() {
     g_timeText = nullptr; g_ampmText = nullptr; g_dayText = nullptr;
     g_prefixRun = nullptr; g_highlightRun = nullptr; g_suffixRun = nullptr;
     g_netText = nullptr;
-    g_gauges.clear();
+    g_gauges.reset();
     g_lastTimeKey.clear(); g_lastDateKey.clear();
     g_lastGreetingKey.clear();
     g_cpuSampler.Reset(); g_gpuSampler.Close(); g_diskSampler.Reset(); g_netSampler.Reset();
@@ -1858,8 +1858,11 @@ static void UpdateContent() {
     }
 
     auto specs = BuildActiveGauges(g_uiCfg, snap);
-    for (size_t i = 0; i < specs.size() && i < g_gauges.size(); i++) {
-        UpdateCircleGauge(g_gauges[i], specs[i], g_uiCfg);
+    if (g_gauges) {
+        auto& gauges = *g_gauges;
+        for (size_t i = 0; i < specs.size() && i < gauges.size(); i++) {
+            UpdateCircleGauge(gauges[i], specs[i], g_uiCfg);
+        }
     }
     if (g_uiCfg.enableNetwork && g_netText) {
         g_netText.Text(snap.netLine);
@@ -2557,21 +2560,23 @@ static void RenderDesktop(bool forceRedraw = false) {
     auto ft = FormatCurrentTime(st, g_cfg);
     auto fd = FormatCurrentDate(st, g_cfg);
 
-    wchar_t keyBuf[768]{};
-    swprintf_s(keyBuf, L"%u|%d|%d|%d|%d|%d|%s|%s|%s|%s|%s|%d|%d|%d|%d|%d|%d|%s",
+    wchar_t numBuf[160]{};
+    swprintf_s(numBuf, L"%u|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|",
                g_cfg.generation, dpi, g_workArea.left, g_workArea.top, areaW, areaH,
-               greetingStr.c_str(),
-               ft.main.c_str(), ft.ampm.c_str(), fd.primaryLine.c_str(),
-               (fd.prefix + fd.highlight + fd.suffix).c_str(),
                static_cast<int>(std::lround(g_stats.cpu)),
                static_cast<int>(std::lround(g_stats.ram)),
                static_cast<int>(std::lround(g_stats.gpu)),
                g_stats.bat.present ? static_cast<int>(std::lround(g_stats.bat.percent)) : -2,
                g_stats.bat.charging ? 1 : 0,
-               static_cast<int>(std::lround(g_stats.disk)),
-               g_stats.netLine.c_str());
+               static_cast<int>(std::lround(g_stats.disk)));
+    std::wstring key = numBuf;
+    for (std::wstring const* part : {&greetingStr, &ft.main, &ft.ampm, &fd.primaryLine,
+                                     &fd.prefix, &fd.highlight, &fd.suffix, &g_stats.netLine}) {
+        key += *part;
+        key += L'|';
+    }
 
-    if (!forceRedraw && g_lastRenderKey == keyBuf) {
+    if (!forceRedraw && g_lastRenderKey == key) {
         EnsureZOrderAboveProgman(hwnd, g_lastPlacedRect);
         return;
     }
@@ -2694,7 +2699,7 @@ static void RenderDesktop(bool forceRedraw = false) {
     if (winR <= winL || winB <= winT) {
         SafeRelease(dayLayout);
         ShowWindow(hwnd, SW_HIDE);
-        g_lastRenderKey = keyBuf;
+        g_lastRenderKey = key;
         return;
     }
     int winW = winR - winL, winH = winB - winT;
@@ -2877,7 +2882,7 @@ static void RenderDesktop(bool forceRedraw = false) {
     BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     UpdateLayeredWindow(hwnd, nullptr, &dstPt, &dstSz, g_memDC, &srcPt, 0, &bf, ULW_ALPHA);
     EnsureZOrderAboveProgman(hwnd, targetRect);
-    g_lastRenderKey = keyBuf;
+    g_lastRenderKey = key;
 }
 
 static void CleanupResourcesAndClass() {
