@@ -2,9 +2,9 @@
 // @id              explorer-photo-status
 // @name            Photo Settings in Explorer's Status Bar
 // @name:es         Datos de disparo en la barra del Explorador
-// @description     Show ISO, shutter speed, aperture and optional shooting data beside the selected photo's size, including RAW, JPEG and PNG
-// @description:es  Muestra ISO, velocidad, apertura y otros datos opcionales junto al tamaño de la foto seleccionada, incluidos RAW, JPEG y PNG
-// @version         1.1.0
+// @description     Show ISO, shutter speed, aperture and focal length beside the selected photo's size, including RAW, JPEG and PNG
+// @description:es  Muestra ISO, velocidad, apertura y distancia focal junto al tamaño de la foto seleccionada, incluidos RAW, JPEG y PNG
+// @version         1.1.1
 // @author          Radiotbo3d
 // @github          https://github.com/Radiotbo3d
 // @include         explorer.exe
@@ -20,17 +20,21 @@
 Select one local photo in Windows 11 File Explorer. The capture settings
 appear next to the file size in the native status bar.
 
-    1 item selected  28.1 MB  |  ISO 800  |  1/250 s  |  f/2.8
+    1 item selected  28.1 MB  |  ISO 800  |  1/250 s  |  f/2.8  |  35 mm
 
-Only ISO, shutter speed and aperture are shown by default. Choose each
-field under Settings, then reselect a photo. Keep the list short in narrow
+ISO, shutter speed, aperture and focal length are shown by default. Choose
+each field under Settings, then reselect a photo. Keep the list short in narrow
 windows. RAW, JPEG, PNG, TIFF, WebP and other images are enabled by default.
 Missing fields are skipped. Some exports strip all shooting data.
 The mod reads EXIF directly from JPEG, PNG, WebP and TIFF-based images
 including many RAW formats. It asks Windows for missing fields and other
 formats. Support varies by camera and codec.
-For RAW, try Microsoft's Raw Image Extension. Network
-shares, online-only placeholders and multiple selections are skipped.
+For RAW, try Microsoft's Raw Image Extension. Network shares, multiple
+selections and reparse points (including some synced files) are skipped.
+If a window opens in the background, reselect the photo or press F5.
+Date taken uses the camera's original clock when available. The color
+space field only shows recognized EXIF codes and does not infer a profile
+from an uncalibrated tag.
 
 [Explorer Info Bar+](https://windhawk.net/mods/explorer-info-bar) offers a
 replacement layout with grouped photo details. This mod keeps the original
@@ -44,15 +48,18 @@ Use one status bar mod at a time if their output overlaps.
 Selecciona una sola foto local en el Explorador de Windows 11. Los datos
 de disparo aparecen junto al tamaño del archivo, separados por barras.
 Elige cada campo en Configuración y cambia de selección para ver el resultado.
-Por defecto solo se muestran ISO, velocidad y apertura. En ventanas estrechas
+Por defecto se muestran ISO, velocidad, apertura y distancia focal. En ventanas estrechas
 conviene elegir pocos campos. Se admiten RAW, JPEG, PNG, TIFF, WebP y otros
 formatos. Algunas exportaciones eliminan los datos de disparo.
 
 El mod lee los datos EXIF en JPEG, PNG, WebP, TIFF y muchos RAW. Consulta
 a Windows para otros formatos y campos ausentes. Si faltan datos RAW, prueba la
 extensión de imágenes RAW de Microsoft. El resultado depende de la cámara
-y del códec. Se omiten los campos desconocidos, las rutas de red, los archivos
-solo en la nube y las selecciones múltiples.
+y del códec. Se omiten los campos desconocidos, las rutas de red, las
+selecciones múltiples y los puntos de análisis, incluidos algunos archivos
+sincronizados. Si la ventana se abrió en segundo plano, vuelve a seleccionar
+la foto o pulsa F5. La fecha respeta la hora original de la cámara si existe.
+El espacio de color solo aparece si se reconoce el código EXIF.
 */
 // ==/WindhawkModReadme==
 
@@ -67,7 +74,7 @@ solo en la nube y las selecciones múltiples.
 - aperture: true
   $name: Aperture
   $name:es: Apertura del diafragma
-- focal: false
+- focal: true
   $name: Focal length
   $name:es: Distancia focal
 - equivalent: false
@@ -403,6 +410,46 @@ ExifData ReadExif(PCWSTR path, ULONGLONG fileSize) {
     return {};
 }
 
+// Preserve the camera clock, even when viewing photos in another time zone.
+wstring CameraTime(wstring stamp) {
+    if (stamp.size() < 19) return {};
+    stamp.resize(19);
+    constexpr PCWSTR pattern = L"####:##:## ##:##:##";
+    for (size_t i = 0; i < stamp.size(); ++i) {
+        if (pattern[i] == L'#') {
+            if (stamp[i] < L'0' || stamp[i] > L'9') return {};
+        } else if (stamp[i] != pattern[i]) {
+            return {};
+        }
+    }
+    if (stamp.starts_with(L"0000")) return {};
+    stamp[4] = stamp[7] = L'-';
+    return stamp;
+}
+
+wstring LocalTimeTaken(const FILETIME& time) {
+    SYSTEMTIME utc{}, local{};
+    if (!FileTimeToSystemTime(&time, &utc) ||
+        !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local)) return {};
+    WCHAR stamp[32]{};
+    swprintf_s(stamp, L"%04d-%02d-%02d %02d:%02d:%02d", local.wYear,
+               local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond);
+    return stamp;
+}
+
+wstring ShutterTime(double seconds) {
+    if (seconds < 1) {
+        double d = 1 / seconds;
+        if (d >= 2 && std::abs(d - std::round(d)) < 0.02) {
+            return L"1/" + Decimal(d, 0) + L" s";
+        }
+        if (d < 10 && std::abs(d * 10 - std::round(d * 10)) < 0.001) {
+            return L"1/" + Decimal(d) + L" s";
+        }
+    }
+    return Decimal(seconds, seconds < 0.01 ? 7 : 3) + L" s";
+}
+
 wstring Format(unsigned mask, PCWSTR path, ULONGLONG size) {
     // Avoid starting a RAW codec if the requested fields are already in EXIF.
     auto exif = ReadExif(path, size);
@@ -437,11 +484,7 @@ wstring Format(unsigned mask, PCWSTR path, ULONGLONG size) {
     }
     if ((mask & Shutter) && (n = number(PKEY_Photo_ExposureTime, exif.seconds, 1e-7)) >= 1e-7 &&
         n < 1000000) {
-        if (n <= 0.5 && std::abs(1/n - std::round(1/n)) < 0.02) {
-            add(L"1/" + Decimal(1/n, 0) + L" s");
-        } else {
-            add(Decimal(n, 7) + L" s");
-        }
+        add(ShutterTime(n));
     }
     if ((mask & Aperture) && (n = number(PKEY_Photo_FNumber, exif.aperture, 0.1)) >= 0.1 &&
         n < 1000) {
@@ -485,23 +528,12 @@ wstring Format(unsigned mask, PCWSTR path, ULONGLONG size) {
         if (n >= 0 && n < 128) add((int(n) & 1) ? L"Flash" : L"No flash");
     }
     if (mask & Taken) {
-        Value time(props(), PKEY_Photo_DateTaken);
-        FILETIME local{};
-        SYSTEMTIME t{};
-        if (time.data.vt == VT_FILETIME &&
-            FileTimeToLocalFileTime(&time.data.filetime, &local) &&
-            FileTimeToSystemTime(&local, &t)) {
-            WCHAR stamp[32]{};
-            swprintf_s(stamp, L"%04d-%02d-%02d %02d:%02d:%02d", t.wYear,
-                       t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-            add(stamp);
-        } else {
-            auto s = exif.date;
-            if (s.size() >= 19 && s[4] == L':' && s[7] == L':') {
-                s[4] = s[7] = L'-';
-                add(s.substr(0, 19));
-            }
+        auto stamp = CameraTime(exif.date);
+        if (stamp.empty()) {
+            Value time(props(), PKEY_Photo_DateTaken);
+            if (time.data.vt == VT_FILETIME) stamp = LocalTimeTaken(time.data.filetime);
         }
+        add(stamp);
     }
     if (mask & Dimensions) {
         double w, h;
