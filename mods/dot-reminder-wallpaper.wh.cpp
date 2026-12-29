@@ -130,11 +130,11 @@ vector icons, tabular numerals, and dynamic system font pairing.
 - captionDisplayFontFamily: ""
   $name: Display Font Family
   $description: Preinstalled font for titles and hero numbers. Blank auto-selects Segoe UI Variable Display or Caption Font Family.
-  $dynamicSelect: true
+  #! $dynamicSelect: true
 - captionFontFamily: "Segoe UI Variable Text"
   $name: Caption Font Family
   $description: Preinstalled system font family for labels, dates, and classic captions.
-  $dynamicSelect: true
+  #! $dynamicSelect: true
 - captionEmphasisWeight: extrabold
   $name: Display / Number Weight
   $description: Font weight for emphasized countdown numerals and titles.
@@ -1127,16 +1127,46 @@ bool PopulateInstalledFontOptions() {
                     }),
         families.end());
 
-    Wh_ClearDynamicSelectOptions(kFontSettingPath);
-    Wh_ClearDynamicSelectOptions(kDisplayFontSettingPath);
-    Wh_SetDynamicSelectOption(kDisplayFontSettingPath, L"",
-                              L"Auto (Match System Display / Body Font)");
-    for (const auto& familyName : families) {
-        Wh_SetDynamicSelectOption(kFontSettingPath, familyName.c_str(),
-                                  familyName.c_str());
-        Wh_SetDynamicSelectOption(kDisplayFontSettingPath, familyName.c_str(),
-                                  familyName.c_str());
+    auto makeOptionStorageName = [](PCWSTR settingPath, PCWSTR value) {
+        std::wstring optionName = L"::wh_select_option::";
+        optionName.append(settingPath);
+        optionName.append(L"::");
+        optionName.append(value);
+        return optionName;
+    };
+
+    constexpr PCWSTR kFontOptCountKey = L"cachedFontOptionCount";
+    int prevCount = Wh_GetIntValue(kFontOptCountKey, 0);
+    wchar_t prevKey[48]{};
+    wchar_t prevVal[256]{};
+    for (int i = 0; i < prevCount; ++i) {
+        swprintf_s(prevKey, L"cachedFontOption_%d", i);
+        size_t len = Wh_GetStringValue(prevKey, prevVal, ARRAYSIZE(prevVal));
+        if (len > 0) {
+            Wh_DeleteValue(
+                makeOptionStorageName(kFontSettingPath, prevVal).c_str());
+            Wh_DeleteValue(
+                makeOptionStorageName(kDisplayFontSettingPath, prevVal).c_str());
+        }
+        Wh_DeleteValue(prevKey);
     }
+
+    Wh_SetStringValue(makeOptionStorageName(kDisplayFontSettingPath, L"").c_str(),
+                      L"Auto (Match System Display / Body Font)");
+    int savedCount = 0;
+    for (const auto& familyName : families) {
+        Wh_SetStringValue(
+            makeOptionStorageName(kFontSettingPath, familyName.c_str()).c_str(),
+            familyName.c_str());
+        Wh_SetStringValue(
+            makeOptionStorageName(kDisplayFontSettingPath, familyName.c_str())
+                .c_str(),
+            familyName.c_str());
+        swprintf_s(prevKey, L"cachedFontOption_%d", savedCount);
+        Wh_SetStringValue(prevKey, familyName.c_str());
+        ++savedCount;
+    }
+    Wh_SetIntValue(kFontOptCountKey, savedCount);
     return true;
 }
 
