@@ -2,7 +2,7 @@
 // @id              taskbar-folder-menus
 // @name            Taskbar Folder Menus
 // @description     Adds compact Windows 11 taskbar buttons that open configured Shell targets as popup menus, similar to classic taskbar toolbars.
-// @version         2.1
+// @version         2.2
 // @author          sb4ssman
 // @github          https://github.com/sb4ssman
 // @include         explorer.exe
@@ -67,9 +67,17 @@ Emoji labels are a natural fit for narrow buttons. Label ideas: 📁 folder,
 ## Reordering folder buttons
 
 For several existing records, open the mod's Settings page and switch to
-**Textual mode**, then move each complete `Label` + `Target` + `UseDefaultIcon` record as a block.
+**Textual mode**, then move each complete `Label` + `Target` + `UseDefaultIcon` + `Width` record as a block.
 The regular form currently provides add/remove controls but no direct
 drag-to-reorder control.
+
+## Button width
+
+**Size → Button width** applies to every button. Set it to 0 to fit each button
+to its own label; a button showing a native icon becomes square. To size a
+single button, set **Width** on its entry under **Content → Folders**, which
+overrides the shared width. For example, keep a shared width of 90 for text
+labels and give an emoji button a width of 40.
 
 ## Native folder icons
 
@@ -138,13 +146,13 @@ Dimensions use device-independent pixels (DIP) and scale with Windows display sc
 | Group / setting | Default | Description |
 |---|---|---|
 | Placement.Position | `beforeIcons` | Position of the single toolbar |
-| Content.Folders | Desktop, Control Panel | Each entry has Label, Target and UseDefaultIcon (off) |
+| Content.Folders | Desktop, Control Panel | Each entry has Label, Target, UseDefaultIcon (off) and Width (0 = use Size.ItemWidth) |
 | Content.DefaultLabel | 📁 | Used for empty labels |
 | Layout.Arrangement | `auto` | Expression described above |
 | Layout.FillOrder | `rows` | Automatic rows-first or columns-first filling |
 | Layout.Justify | `center` | Align items along the cross axis: start, center, end |
 | Layout.NewItems | `append` | Append unlisted entries or hide them |
-| Size.ItemWidth / ItemHeight | 24 / 22 | Button dimensions, 10–256 DIP |
+| Size.ItemWidth / ItemHeight | 24 / 22 | Button dimensions, 10–256 DIP. ItemWidth 0 fits each button to its label or icon |
 | Size.ItemSpacing | 4 | Gap, 0–80 DIP |
 | Adjust.PadX / PadY | 0 / 0 | Symmetric reserved padding, 0–80 DIP |
 | Adjust.OffsetX / OffsetY | 0 / 0 | Cosmetic group translation, −80–80 DIP |
@@ -219,9 +227,13 @@ caching, a tray-edge limit, and shared layout, settings, surface and tray-column
       - UseDefaultIcon: false
         $name: Use native Shell icon
         $description: Show the target icon instead of the label; fall back to the label if unavailable.
+      - Width: 0
+        $name: Width (DIP)
+        $description: Width of this button only, 10-256. 0 uses Size > Button width.
     - - Label: "⚙"
       - Target: "shell:ControlPanelFolder"
       - UseDefaultIcon: false
+      - Width: 0
     $name: Folders
     $description: >-
       Folder buttons to show. Add one record per button. Targets can be normal
@@ -258,6 +270,7 @@ caching, a tray-edge limit, and shared layout, settings, surface and tray-column
 - Size:
   - ItemWidth: 24
     $name: Button width (DIP)
+    $description: "10-256, or 0 to fit each button to its own label or icon. A folder's own Width overrides this."
   - ItemHeight: 22
     $name: Button height (DIP)
   - ItemSpacing: 4
@@ -356,6 +369,7 @@ caching, a tray-edge limit, and shared layout, settings, surface and tray-column
 #include <cstring>
 #include <cwctype>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -1838,9 +1852,8 @@ struct Metrics {
     double constrainedDip = 0.0;
 };
 
-// The direct child of `parent` with this name, searching at most `levels`
-// generations. The taskbar's top is shallow and fixed:
-//   XamlRoot.Content() Grid > TaskbarFrame#TaskbarFrame > Grid#RootGrid
+// The nearest descendant of `parent` with this name, searching at most
+// `levels` generations.
 inline FrameworkElement FindTaskbarChild(FrameworkElement const& parent,
                                          wchar_t const* name, int levels) {
     if (!parent || levels <= 0) return nullptr;
@@ -1858,6 +1871,16 @@ inline FrameworkElement FindTaskbarChild(FrameworkElement const& parent,
     return nullptr;
 }
 
+// Taskbar.TaskbarFrame, given the taskbar XamlRoot's Content(). Older builds
+// wrap it in a Grid; since about 26300.10075 it IS the content, so a search
+// of descendants alone never finds it.
+inline FrameworkElement FindTaskbarFrame(FrameworkElement const& taskbarRoot) {
+    if (taskbarRoot &&
+        winrt::get_class_name(taskbarRoot) == L"Taskbar.TaskbarFrame")
+        return taskbarRoot;
+    return FindTaskbarChild(taskbarRoot, L"TaskbarFrame", 2);
+}
+
 // Windows' own statement of the edge. UI thread only. `taskbarRoot` is the
 // taskbar XamlRoot's Content(). Unknown on builds without the native position
 // setting, or if the tree has changed shape.
@@ -1866,7 +1889,7 @@ inline FrameworkElement FindTaskbarChild(FrameworkElement const& parent,
 // down (task-button IconPanels) were observed stale after a move back to the
 // bottom; RootGrid's state was right on every edge.
 inline Edge ReadDockedEdge(FrameworkElement const& taskbarRoot) {
-    auto frame = FindTaskbarChild(taskbarRoot, L"TaskbarFrame", 2);
+    auto frame = FindTaskbarFrame(taskbarRoot);
     auto rootGrid = FindTaskbarChild(frame, L"RootGrid", 2);
     if (!rootGrid) return Edge::Unknown;
     for (auto const& group : VisualStateManager::GetVisualStateGroups(rootGrid)) {
@@ -1987,7 +2010,7 @@ inline void StopEdgeWatch(EdgeWatch& watch) {
 // taskbar's new frame replaces the old subscriptions. UI thread only.
 inline bool StartEdgeWatch(EdgeWatch& watch, FrameworkElement const& taskbarRoot,
                            void (*onChange)()) {
-    auto frame = FindTaskbarChild(taskbarRoot, L"TaskbarFrame", 2);
+    auto frame = FindTaskbarFrame(taskbarRoot);
     if (!frame) return false;
     if (watch.token && watch.frame.get() == frame) return true;
     StopEdgeWatch(watch);
@@ -2305,6 +2328,7 @@ struct FolderEntry {
     std::wstring label;
     std::wstring target;
     bool useDefaultIcon = false;
+    int width = 0;  // 0 = Size.ItemWidth
 };
 
 // Placement.Position, parsed once at load. Every other value is a tray anchor;
@@ -2340,7 +2364,7 @@ struct ModSettings {
     int padY = 0;
     std::wstring buttonText = L"📁";
     std::vector<FolderEntry> folders;
-    int buttonWidth = 24;
+    int buttonWidth = 24;  // 0 = fit each button to its content
     int buttonHeight = 22;
     int buttonSpacing = 4;
     int maxMenuItems = 150;
@@ -2416,6 +2440,16 @@ static std::wstring GetStringSetting(PCWSTR name, Args... args) {
     return std::wstring(value.get());
 }
 
+static constexpr int kMinButtonExtent = 10;
+static constexpr int kMaxButtonExtent = 256;
+
+// A width setting: 0 (or less) keeps its "automatic" meaning, anything else is
+// held to the usable range.
+static int NormalizeWidth(int width) {
+    return width <= 0 ? 0
+                      : std::clamp(width, kMinButtonExtent, kMaxButtonExtent);
+}
+
 static std::vector<FolderEntry> LoadFolders() {
     std::vector<FolderEntry> folders;
     for (int i = 0;; i++) {
@@ -2427,7 +2461,10 @@ static std::vector<FolderEntry> LoadFolders() {
             Trim(GetStringSetting(L"Content.Folders[%d].Label", i));
         bool useDefaultIcon = Wh_GetIntSetting(
             L"Content.Folders[%d].UseDefaultIcon", i) != 0;
-        folders.push_back({std::move(label), std::move(target), useDefaultIcon});
+        int width = NormalizeWidth(
+            Wh_GetIntSetting(L"Content.Folders[%d].Width", i));
+        folders.push_back(
+            {std::move(label), std::move(target), useDefaultIcon, width});
     }
 
     if (folders.empty()) {
@@ -2500,8 +2537,10 @@ static void LoadSettings() {
     g_settings.buttonText = GetStringSetting(L"Content.DefaultLabel");
     g_settings.folders = LoadFolders();
 
-    g_settings.buttonWidth = sio::LoadInt(L"Size.ItemWidth", 10, 256);
-    g_settings.buttonHeight = sio::LoadInt(L"Size.ItemHeight", 10, 256);
+    g_settings.buttonWidth =
+        NormalizeWidth(Wh_GetIntSetting(L"Size.ItemWidth"));
+    g_settings.buttonHeight = sio::LoadInt(L"Size.ItemHeight", kMinButtonExtent,
+                                           kMaxButtonExtent);
     g_settings.buttonSpacing = sio::LoadInt(L"Size.ItemSpacing", 0, 80);
 
     g_settings.maxMenuItems = sio::LoadInt(L"Behavior.MaxMenuItems", 0, 2000);
@@ -3515,6 +3554,14 @@ static std::vector<FolderIconPixels> g_folderIcons; // exit-time-safe: heap-only
 // Remember every failed target until settings reload, so retries and taskbar
 // rebuilds do not repeatedly probe unavailable Shell targets.
 static std::vector<std::wstring> g_failedIconTargets; // exit-time-safe: heap-only
+// The width an entry's native icon is sized for: its own, else the shared one,
+// else - fit to content - a square button of the shared height.
+static int IconButtonWidth(FolderEntry const& entry, int buttonWidth,
+                           int buttonHeight) {
+    if (entry.width) return entry.width;
+    return buttonWidth ? buttonWidth : buttonHeight;
+}
+
 // The one icon-size rule, so the worker's cached size and the UI thread's
 // lookup cannot drift apart. Each caller passes its own copy of the inputs.
 static int FolderIconSize(HWND taskbar, int buttonWidth, int buttonHeight) {
@@ -3603,9 +3650,7 @@ static void PrepareFolderIcons() {
             height = g_iconHeight;
             generation = g_iconGeneration;
         }
-        int size = FolderIconSize(
-            taskbar_window::ResolveTaskbarWnd(g_taskbarWnd.load()), width,
-            height);
+        HWND taskbar = taskbar_window::ResolveTaskbarWnd(g_taskbarWnd.load());
         for (auto const& entry : entries) {
             // Each of these is a Shell round trip that can block for as long
             // as an unreachable network target takes. Unload and a settings
@@ -3613,7 +3658,10 @@ static void PrepareFolderIcons() {
             // instead of making them wait out the whole list.
             if (g_unloading || retry_loop::RetryLoop::StopRequested())
                 break;
-            if (entry.useDefaultIcon) CacheFolderIcon(entry.target, size, generation);
+            if (!entry.useDefaultIcon) continue;
+            int size = FolderIconSize(
+                taskbar, IconButtonWidth(entry, width, height), height);
+            CacheFolderIcon(entry.target, size, generation);
         }
     } catch (...) { Wh_Log(L"[Icons] Shell icon extraction failed; using labels"); }
     if (SUCCEEDED(hr)) CoUninitialize();
@@ -3622,8 +3670,10 @@ static void PrepareFolderIcons() {
 static Image NativeFolderIcon(FolderEntry const& entry) {
     std::lock_guard lock(g_folderIconsMutex);
     FolderIconPixels const* cached = nullptr;
+    int buttonWidth = IconButtonWidth(entry, g_settings.buttonWidth,
+                                      g_settings.buttonHeight);
     int size = FolderIconSize(taskbar_window::ResolveTaskbarWnd(g_taskbarWnd),
-                              g_settings.buttonWidth, g_settings.buttonHeight);
+                              buttonWidth, g_settings.buttonHeight);
     for (auto const& item : g_folderIcons) {
         if (item.target != entry.target) continue;
         if (!cached || abs(item.requested - size) < abs(cached->requested - size)) cached = &item;
@@ -3638,21 +3688,76 @@ static Image NativeFolderIcon(FolderEntry const& entry) {
     bitmap.Invalidate();
     Image image;
     image.Source(bitmap);
-    image.Width(std::max(1, std::min(g_settings.buttonWidth, g_settings.buttonHeight) - 4));
+    image.Width(std::max(1, std::min(buttonWidth, g_settings.buttonHeight) - 4));
     image.Height(image.Width());
     image.Stretch(Stretch::Uniform);
     return image;
+}
+
+// What one button shows and how wide it is, settled before the arrangement is
+// computed because the arrangement is what reserves the width.
+struct FolderFace {
+    std::wstring caption;
+    winrt::Windows::Foundation::IInspectable content{nullptr};
+    double width = 0;
+};
+
+// The width a caption needs, measured in the font its button will use.
+static double FitCaptionWidth(std::wstring const& caption) {
+    static constexpr double kSidePadding = 4.0;
+    TextBlock text;
+    text.Text(caption);
+    text.FontSize((double)g_settings.fontSize);
+    text.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+    text.Measure({std::numeric_limits<float>::infinity(),
+                  std::numeric_limits<float>::infinity()});
+    double border = std::max(1, g_settings.borderThickness);
+    double width = std::ceil((double)text.DesiredSize().Width) +
+                   2.0 * (kSidePadding + border);
+    return std::clamp(width, (double)kMinButtonExtent,
+                      (double)kMaxButtonExtent);
+}
+
+static FolderFace MakeFolderFace(FolderEntry const& entry) {
+    FolderFace face;
+    face.caption = !entry.label.empty() ? entry.label
+                   : !g_settings.buttonText.empty() ? g_settings.buttonText
+                                                    : L"📁";
+    bool icon = false;
+    if (entry.useDefaultIcon) {
+        try {
+            if (auto image = NativeFolderIcon(entry)) {
+                face.content = image;
+                icon = true;
+            }
+        } catch (...) {
+            Wh_Log(L"[Icons] Using label for %s", entry.target.c_str());
+        }
+    }
+    if (!icon) face.content = winrt::box_value(winrt::hstring(face.caption));
+
+    int fixed = entry.width ? entry.width : g_settings.buttonWidth;
+    face.width = fixed  ? (double)fixed
+                 : icon ? (double)g_settings.buttonHeight
+                        : FitCaptionWidth(face.caption);
+    return face;
 }
 
 // `trayHeight` is the tray's THICKNESS: its height across a bottom or top
 // taskbar, its width down a side one, where buttons line up across the width.
 static Grid BuildFolderButtonGrid(double trayHeight) {
     int count = (int)g_settings.folders.size();
+    std::vector<FolderFace> faces;
+    double widest = 0;
+    for (auto const& entry : g_settings.folders) {
+        faces.push_back(MakeFolderFace(entry));
+        widest = std::max(widest, faces.back().width);
+    }
     // Padding is screen padding: across a side taskbar the horizontal
     // padding is the part reserved.
     int maxRows = ngl::RowsInHeight(
         trayHeight - 2.0 * (g_side ? g_settings.padX : g_settings.padY),
-        (double)(g_side ? g_settings.buttonWidth : g_settings.buttonHeight),
+        g_side ? widest : (double)g_settings.buttonHeight,
         (double)g_settings.buttonSpacing);
     auto fill = g_settings.layoutFill;
     auto arrangement = ngl::ResolveArrangement(g_settings.arrangement, count,
@@ -3675,9 +3780,12 @@ static Grid BuildFolderButtonGrid(double trayHeight) {
         return number > 0 ? number - 1 : -1;
     };
     auto resolve = [&](std::wstring const& token) -> ngl::Size {
-        if (indexOf(token) < 0 && !ngl::TokenIs(token, L"pad")) return {};
-        return {static_cast<double>(g_settings.buttonWidth),
-                static_cast<double>(g_settings.buttonHeight)};
+        double height = g_settings.buttonHeight;
+        if (int index = indexOf(token); index >= 0)
+            return {faces[index].width, height};
+        if (!ngl::TokenIs(token, L"pad")) return {};
+        return {g_settings.buttonWidth ? (double)g_settings.buttonWidth : height,
+                height};
     };
     std::vector<ngl::Placement> placements;
     ngl::Size total;
@@ -3723,20 +3831,14 @@ static Grid BuildFolderButtonGrid(double trayHeight) {
         if (i < 0 || shown[i]) continue;
         shown[i] = true;
         auto entry = g_settings.folders[i];
-        std::wstring caption = entry.label;
-        if (caption.empty())
-            caption = g_settings.buttonText.empty() ? L"📁" : g_settings.buttonText;
+        auto const& face = faces[i];
 
         Button btn;
         btn.Name(L"FolderMenuButton_" + std::to_wstring(i));
-        winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetName(btn, caption);
+        winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetName(btn, face.caption);
         winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetHelpText(btn, entry.target);
-        btn.Content(winrt::box_value(winrt::hstring(caption)));
-        if (entry.useDefaultIcon) {
-            try { if (auto icon = NativeFolderIcon(entry)) btn.Content(icon); }
-            catch (...) { Wh_Log(L"[Icons] Using label for %s", entry.target.c_str()); }
-        }
-        btn.Width((double)g_settings.buttonWidth);
+        btn.Content(face.content);
+        btn.Width(face.width);
         btn.Height((double)g_settings.buttonHeight);
         btn.Padding({ 0.0, 0.0, 0.0, 1.0 });
         btn.FontSize((double)g_settings.fontSize);
@@ -3790,6 +3892,12 @@ struct AppIconPlacement {
     Grid group{nullptr};
     FrameworkElement repeater{nullptr};
     FrameworkElement tray{nullptr};
+    // The repeater's own item holding the tray, on builds that host the tray
+    // among the app buttons (since about 26300.10075); null on older ones.
+    FrameworkElement trayItem{nullptr};
+    // Whose margin reserves the toolbar's room: the tray item's leading side
+    // where there is one, otherwise the repeater's trailing side.
+    FrameworkElement reserved{nullptr};
     Thickness originalMargin{};
     Thickness appliedMargin{};
     winrt::event_token layoutToken{};
@@ -3822,7 +3930,7 @@ static bool PositionAfterAppIcons() noexcept {
         for (int i = 0; i < count; ++i) {
             auto child = VisualTreeHelper::GetChild(p.repeater, i).try_as<FrameworkElement>();
             // Virtualized/recycled elements can exist with no rendered box.
-            if (!child || child.Visibility() != Visibility::Visible ||
+            if (!child || child == p.trayItem || child.Visibility() != Visibility::Visible ||
                 child.ActualWidth() <= 0 || child.ActualHeight() <= 0) continue;
             auto bounds = child.TransformToVisual(p.root).TransformBounds(
                 {0, 0, static_cast<float>(child.ActualWidth()), static_cast<float>(child.ActualHeight())});
@@ -3900,12 +4008,14 @@ static void ReleaseAppIconPlacement() {
     if (!p.root) return;
     try { p.root.LayoutUpdated(p.layoutToken); } catch (...) {}
     try {
-        if (p.repeater) {
-            auto current = p.repeater.Margin();
+        if (p.reserved) {
+            auto current = p.reserved.Margin();
             // Restore only our contribution if another mod changed this margin.
+            current.Left -= p.appliedMargin.Left - p.originalMargin.Left;
+            current.Top -= p.appliedMargin.Top - p.originalMargin.Top;
             current.Right -= p.appliedMargin.Right - p.originalMargin.Right;
             current.Bottom -= p.appliedMargin.Bottom - p.originalMargin.Bottom;
-            p.repeater.Margin(current);
+            p.reserved.Margin(current);
         }
         uint32_t index;
         if (p.group && p.root.Children().IndexOf(p.group, index))
@@ -3914,14 +4024,23 @@ static void ReleaseAppIconPlacement() {
     p = {};
 }
 
+// The direct child of `repeater` that contains `tray`, or null when the tray
+// lives outside it.
+static FrameworkElement FindTrayItem(FrameworkElement const& repeater,
+                                     FrameworkElement const& tray) {
+    DependencyObject node = tray;
+    while (node) {
+        auto parent = VisualTreeHelper::GetParent(node);
+        if (parent && parent == repeater.as<DependencyObject>())
+            return node.try_as<FrameworkElement>();
+        node = parent;
+    }
+    return nullptr;
+}
+
 static bool InjectAfterAppIcons(FrameworkElement root, double trayHeight) {
-    auto frame = FindChildRecursive(root, [](FrameworkElement const& item) {
-        return winrt::get_class_name(item) == L"Taskbar.TaskbarFrame";
-    });
-    if (!frame) return false;
-    auto rootGrid = FindChildRecursive(frame, [](FrameworkElement const& item) {
-        return item.Name() == L"RootGrid";
-    }).try_as<Grid>();
+    auto rootGrid = taskbar_metrics::FindTaskbarChild(
+        taskbar_metrics::FindTaskbarFrame(root), L"RootGrid", 2).try_as<Grid>();
     if (!rootGrid) return false;
     if (g_appPlacement && g_appPlacement->root == rootGrid &&
         g_appPlacement->group)
@@ -3940,16 +4059,20 @@ static bool InjectAfterAppIcons(FrameworkElement root, double trayHeight) {
     group.HorizontalAlignment(HorizontalAlignment::Left);
     group.VerticalAlignment(VerticalAlignment::Top);
     Grid::SetColumnSpan(group, std::max(1, static_cast<int>(rootGrid.ColumnDefinitions().Size())));
-    auto original = repeater.Margin();
+    auto trayItem = FindTrayItem(repeater, tray);
+    auto reserved = trayItem ? trayItem : repeater;
+    auto original = reserved.Margin();
     auto applied = original;
-    if (g_side)
-        applied.Bottom += group.Height() + g_settings.buttonSpacing;
-    else
-        applied.Right += group.Width() + g_settings.buttonSpacing;
+    double room = (g_side ? group.Height() : group.Width()) +
+                  g_settings.buttonSpacing;
+    double& side = trayItem ? (g_side ? applied.Top : applied.Left)
+                            : (g_side ? applied.Bottom : applied.Right);
+    side += room;
     g_appPlacement.emplace(AppIconPlacement{rootGrid, group, repeater, tray,
-                                            original, applied, {}, g_side});
+                                            trayItem, reserved, original,
+                                            applied, {}, g_side});
     try {
-        repeater.Margin(applied);
+        reserved.Margin(applied);
         rootGrid.Children().Append(group);
         g_appPlacement->layoutToken = rootGrid.LayoutUpdated([](auto const&, auto const&) {
             if (!g_unloading && !g_updatingSettings && AppIconLayoutChanged())
