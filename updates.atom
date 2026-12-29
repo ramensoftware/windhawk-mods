@@ -2,12 +2,57 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T08:01:00.000Z</updated>
+    <updated>2026-12-29T09:02:31.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[TimeTrack 1.2]]></title>
+        <id>https://windhawk.net/mods/timetrack#4498a38dfe9c9067b86e6bbacf2c79917736b195</id>
+        <link href="https://windhawk.net/mods/timetrack"/>
+        <updated>2026-12-29T09:02:31.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a lightweight <strong>Timezone</strong> selector at the bottom of Settings (defaulting to the Windows system timezone) using dynamic Windows timezone and DST rules</li>
+<li>Aligned midnight rollover, 7-day history chart dates, and saved timestamps with the selected timezone, updating immediately on settings changes</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Left Taskbar Quick Pin Dock 3.2026.2812]]></title>
+        <id>https://windhawk.net/mods/taskbar-quick-pin#c425af3c268b6b1f3848fda1053e4b84a0c8ebd2</id>
+        <link href="https://windhawk.net/mods/taskbar-quick-pin"/>
+        <updated>2026-12-29T09:02:26.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Start button detection &amp; alignment: Removed the false-positive InputSite
+match in FindStartCallback, added HKCU...\Explorer\Advanced\TaskbarAl
+alignment detection (treats early boot startLeft &lt;= tbr.left as PENDING
+when centered), and added a Shell_TrayWnd-anchored UIA StartButton fallback
+with event-invalidated caching (skipped on confirmed left-aligned taskbars).</li>
+<li>Validation-first layout &amp; state machine: Moved QpDecideTaskbarLayout ahead
+of g_fixedDockWidth and g_dockPositionLocked commits, changed width gates
+from &gt; to &gt;= MIN_VALID_DOCK_WIDTH, and added full STATE_BOOT resets when
+recovering from QP_LAYOUT_UNSUPPORTED or QpScheduleFullRecovery.</li>
+<li>Single geometry State Owner: Called RefreshDpiScale() and LoadPinnedApps()
+before thread startup in WhTool_ModInit, removed the synchronous init-thread
+RefreshTaskbarCache() call, marshaled recovery resets onto WorkerThread,
+and added bounded cache-invalidating backoff to the boot watchdog.</li>
+<li>Event-driven boot wake: Added a UI-thread-owned scoped SetWinEventHook
+(EVENT_OBJECT_LOCATIONCHANGE) on Shell_TrayWnd during STATE_BOOT /
+STATE_STABILIZING that wakes WorkerThread via g_bootGeomWakeEvent and
+disarms automatically in STATE_STABLE.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ashix</name>
+            <uri>https://github.com/k-ashix</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar System Info 1.12.2]]></title>
         <id>https://windhawk.net/mods/taskbar-system-info#886cd6f608e274b7da2e43d6c91586dbba46c468</id>
@@ -499,47 +544,6 @@ there only when Troubleshooting &gt; Write a log file is on.</li>
         <author>
             <name>Madelena</name>
             <uri>https://github.com/Madelena</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Borderless Fullscreen 2.0.0]]></title>
-        <id>https://windhawk.net/mods/borderless-fullscreen#52726b91edde330edc07c5135115599bb2abc55d</id>
-        <link href="https://windhawk.net/mods/borderless-fullscreen"/>
-        <updated>2026-12-28T06:00:46.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>[New] All rules can now be configured conveniently in a dedicated settings window</li>
-<li>[New] More ways to add apps and games: pick them from a list of running apps, click a window, use the active window, or enter the executable name manually</li>
-<li>[New] Focus feature: the area around the active app or game can be dimmed or covered, with an optional blur effect</li>
-<li>[New] Rules can be switched off temporarily in the app list, without removing them</li>
-<li>[Fixed] Apps that adapt their resolution to the window size (e.g. Hyper-V enhanced sessions, Windows Sandbox and other (K)VM software) now update correctly when resized</li>
-<li>[Changed] The mod now runs in a separate explorer.exe process</li>
-<li>[Changed] Apps listed in the version 1.x settings are imported once</li>
-</ul>
-]]></content>
-        <author>
-            <name>TomberWolf</name>
-            <uri>https://github.com/TomberWolf</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Lock Screen Clock Styler 3.2.0]]></title>
-        <id>https://windhawk.net/mods/lock-screen-clock-styler#6de38d9b6c6a96d9d82e23a04c574786348dc0d0</id>
-        <link href="https://windhawk.net/mods/lock-screen-clock-styler"/>
-        <updated>2026-12-27T21:01:54.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>2 New Minimalist Clock Styles (14 Styles Total):</strong> Expanded <strong>Minimalist Clocks</strong> into its own dedicated settings group (with seamless backward compatibility for existing settings) and added <strong>Outline Split</strong> (solid hour / hollow minute) and <strong>Dual-Weight Horizontal</strong> (bold/light split with divider) alongside <strong>Minimalist Sonoma</strong>.</li>
-<li><strong>Default Windows 11 Clock Resize &amp; Reposition:</strong> Updated <code>Default Windows 11 Clock (Resize &amp; Reposition)</code> mode so users can scale (<code>Clock Size</code>), align (<code>Clock Position &amp; Alignment</code> 3×3 grid), and nudge (<code>Vertical</code> / <code>Horizontal Offset</code>) the native Windows 11 clock without replacing its design, with clean lossless restoration on unload or style switch.</li>
-<li><strong>Flexible Date Formatting (<code>🗓️ Date Format</code>):</strong> Added built-in presets for Western (<code>Saturday, Dec 12</code> / <code>Saturday, December 12</code>), European (<code>Saturday, 12 Dec</code> / <code>Saturday, 12 December</code>), Compact, and Windows system formats — plus custom <code>GetDateFormatW</code> patterns via Windhawk's Advanced raw settings.</li>
-<li><strong>Horizontal Offset (<code>↔️ Horizontal Offset (px)</code>):</strong> Added horizontal offset control alongside vertical offset for fine-grained positioning across all clock styles and native clock mode.</li>
-<li><strong>Dedicated macOS Liquid Glass Group &amp; Stroke Control:</strong> Separated <code>🫧 macOS Liquid Glass</code> into its own settings section and added <code>🔤 Stroke Weight (Tall)</code> for fine-tuning the Tall / Stretch style.</li>
-<li><strong>Liquid Glass &amp; Frosted Capsule Refinements:</strong> Unified Composition backdrop/clip host handling and frosted date/battery capsules for smoother transitions and cleaner teardown.</li>
-<li><strong>Improved Lifecycle &amp; Power Handling:</strong> Added dynamic tick cadence switching, <code>CoreDispatcher</code> dispatch fallback, and clean revocation of app lifecycle subscriptions, power notifications, and sync events on unload/reload.</li>
-<li><strong>Updated Localizations &amp; Previews:</strong> Updated translations across all 14 supported locales and refreshed preview screenshots (all losslessly optimized under 2 MB).</li>
-</ul>
-]]></content>
-        <author>
-            <name>ali0zdas</name>
-            <uri>https://github.com/ali0zdas</uri>
         </author>
     </entry>
 </feed>

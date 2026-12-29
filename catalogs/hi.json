@@ -23403,7 +23403,7 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795129473000,
+        "updated": 1798534946000,
         "users": 61
       },
       "metadata": {
@@ -23413,11 +23413,13 @@
         "donateUrl": "https://ko-fi.com/kashix",
         "github": "https://github.com/k-ashix",
         "include": [
-          "windhawk.exe"
+          "windhawk.exe",
+          "windhawk-mod.exe"
         ],
+        "license": "MIT",
         "name": "Left Taskbar Quick Pin Dock",
         "twitter": "https://x.com/k_ashix",
-        "version": "3.2026.1811"
+        "version": "3.2026.2812"
       }
     },
     "taskbar-rdp-launcher": {
@@ -24945,7 +24947,7 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1798398239000,
+        "updated": 1798534951000,
         "users": 99
       },
       "metadata": {
@@ -24959,7 +24961,7 @@
         ],
         "license": "MIT",
         "name": "TimeTrack",
-        "version": "1.1"
+        "version": "1.2"
       }
     },
     "titlebar-for-everyone": {

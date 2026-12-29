@@ -1,3 +1,8 @@
+## 1.2 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4498a38dfe9c9067b86e6bbacf2c79917736b195/mods/timetrack.wh.cpp))
+
+* Added a lightweight **Timezone** selector at the bottom of Settings (defaulting to the Windows system timezone) using dynamic Windows timezone and DST rules
+* Aligned midnight rollover, 7-day history chart dates, and saved timestamps with the selected timezone, updating immediately on settings changes
+
 ## 1.1 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f739a4568b1e900705f17b4c7085c9888e281067/mods/timetrack.wh.cpp))
 
 * Added reversible automatic Windows 11 taskbar pinning (`Pin icon to taskbar`) that records its owned `IsPromoted` write per user SID and removes it when disabled or unloaded without overwriting user placement choices
