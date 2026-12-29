@@ -2105,13 +2105,15 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
     uint64_t tWaitRegStart = NowQpc();
     int waitRegAttempts = 0;
     std::wstring initialPath;
+    OwnedPidl initialPidl;
     HWND initialTabHwnd = nullptr;
     const ULONGLONG waitRegDeadline = GetTickCount64() + 3000;
     while (GetTickCount64() < waitRegDeadline && IsWindow(firstFrame)) {
         if (g_unloading.load(std::memory_order_seq_cst))
             return 0;
         waitRegAttempts++;
-        initialPath = ShellWindowsApi::FindWindowPath(sw, firstFrame, nullptr,
+        initialPath = ShellWindowsApi::FindWindowPath(sw, firstFrame,
+                                                      &initialPidl,
                                                       &initialTabHwnd);
         if (!initialPath.empty())
             break;
@@ -2147,6 +2149,7 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
 
     HWND activeTargetTab = nullptr;
     HWND initialMatchTab = nullptr;
+    std::optional<SelectionSnapshot> initialSelection;
     bool reusedInitialAsFirst = false;
     size_t skippedCount = 0;
     size_t restoredCount = 0;
@@ -2155,6 +2158,20 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
 
     if (initialInSavedAfterFirst && initialTabHwnd != nullptr &&
         !g_unloading.load(std::memory_order_seq_cst) && IsWindow(firstFrame)) {
+        if (!IsHomePath(initialPath)) {
+            initialSelection = CaptureSelection(sw, firstFrame, initialPidl.get());
+            if (!initialSelection || initialSelection->children.empty()) {
+                Sleep(50);
+                if (!g_unloading.load(std::memory_order_seq_cst) &&
+                    IsWindow(firstFrame)) {
+                    auto late = CaptureSelection(sw, firstFrame, initialPidl.get());
+                    if (late && !late->children.empty())
+                        initialSelection = std::move(late);
+                    else if (!initialSelection)
+                        initialSelection = std::move(late);
+                }
+            }
+        }
         uint64_t tNav0 = NowQpc();
         if (ShellWindowsApi::NavigateTabByHwnd(sw, initialTabHwnd,
                                                savedTabs[0])) {
@@ -2294,14 +2311,31 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
         }
     }
     double actMs = QpcDeltaMs(tActStart, NowQpc());
+    bool selApplied = false;
+    if (reusedInitialAsFirst && initialMatchTab != nullptr &&
+        initialSelection && !initialSelection->children.empty()) {
+        const ULONGLONG selDeadline = GetTickCount64() + 1500;
+        while (GetTickCount64() < selDeadline) {
+            if (g_unloading.load(std::memory_order_seq_cst) ||
+                !IsWindow(firstFrame) || !IsWindow(initialMatchTab) ||
+                !HasWindowClass(initialMatchTab, WC_SHELLTAB)) {
+                break;
+            }
+            if (ApplySelectionToTab(sw, initialMatchTab, *initialSelection)) {
+                selApplied = true;
+                break;
+            }
+            Sleep(60);
+        }
+    }
     double totalMs = QpcDeltaMs(tHookEnter, NowQpc());
 
     restoreGuard.callSaveAfterClear = true;
-    Wh_Log(L"[RESTORE-PERF] total=%.2fms | find=%.2fms create=%.2fms tspawn=%.2fms coinit=%.2fms load=%.2fms conn=%.2fms wait_reg=%.2fms(n=%d) loop=%.2fms activate=%.2fms(ok=%d) | saved=%zu restored=%zu skipped=%zu failed=%zu activeIdx=%zu | initial=%s",
+    Wh_Log(L"[RESTORE-PERF] total=%.2fms | find=%.2fms create=%.2fms tspawn=%.2fms coinit=%.2fms load=%.2fms conn=%.2fms wait_reg=%.2fms(n=%d) loop=%.2fms activate=%.2fms(ok=%d) sel=%d | saved=%zu restored=%zu skipped=%zu failed=%zu activeIdx=%zu | initial=%s",
            totalMs, findMs, createMs, tSpawnMs, coinitMs, loadMs, connMs,
            waitRegMs, waitRegAttempts, loopMs, actMs, actOk ? 1 : 0,
-           savedTabs.size(), restoredCount, skippedCount, failedCount,
-           savedActiveIndex, initialPath.c_str());
+           selApplied ? 1 : 0, savedTabs.size(), restoredCount, skippedCount,
+           failedCount, savedActiveIndex, initialPath.c_str());
     return 0;
 }
 
