@@ -3,7 +3,7 @@
 // @name            Clean Start Menu
 // @description     A Start menu with two columns like in Windows 7, made for Windows 11. With your own apps and folders, a search and six designs
 // @description:de-DE Ein Startmenü mit zwei Spalten wie in Windows 7, gemacht für Windows 11. Mit eigenen Apps und Ordnern, Suche und sechs Designs
-// @version         1.0.0
+// @version         1.1.0
 // @author          Pouyan
 // @github          https://github.com/Pouyand2
 // @include         explorer.exe
@@ -26,6 +26,10 @@ on the left, your folders on the right. No ads, no recommended files, no web res
 
 There are six: Standard, Round, Split, Slim, Header and Grid. You can switch between them
 on the Settings tab.
+
+The menu opens on the left or in the middle, depending on the taskbar alignment you picked in
+Windows. It sits right at the taskbar. If you'd rather have a little space around it, like
+other Windows 11 flyouts, there's a setting for that too.
 
 ![Standard, Round, Split, Slim, Header and Grid](https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/designs.jpg)
 
@@ -64,6 +68,9 @@ They're off by default and work with every design.
   By default, the rest of the list is filled with the apps you use most.
 * Right-click the right side to add a folder, or to move or remove entries. If you removed
   one of the built-in entries, you can get it back there too.
+* Folders you added can have their own icon: right-click the folder and choose *Change icon*.
+* Lots of folders? In the settings you can put them all into one entry, *My folders*, that opens
+  to the side. Then the menu doesn't get taller with every folder.
 * Click your picture to open your user folder.
 
 ## Compared to other Start menu mods
@@ -146,6 +153,15 @@ Photos in the pictures: [Anders Jildén](https://unsplash.com/photos/uwbajDCODj4
     $options:de-DE:
     - small: Normal
     - large: Groß
+  - spacing: none
+    $name: Space around the menu
+    $name:de-DE: Abstand zum Rand
+    $options:
+    - none: "None: right at the taskbar"
+    - small: "A little, like other Windows 11 flyouts"
+    $options:de-DE:
+    - none: "Keiner: direkt an der Taskleiste"
+    - small: "Etwas, wie andere Fenster von Windows 11"
   $name: Look
   $name:de-DE: Aussehen
 - content:
@@ -175,6 +191,17 @@ Photos in the pictures: [Anders Jildén](https://unsplash.com/photos/uwbajDCODj4
     $options:de-DE:
     - windows: Windows-Profilbild
     - none: Keins
+  - folders: menu
+    $name: Folders you added
+    $name:de-DE: Eigene Ordner
+    $description: "Add a folder in the menu: right-click the right side."
+    $description:de-DE: "Einen Ordner fügst du im Menü per Rechtsklick auf die rechte Seite hinzu."
+    $options:
+    - menu: In the menu
+    - flyout: "In a flyout: one entry for all of them, so the menu stays small"
+    $options:de-DE:
+    - menu: Direkt im Menü
+    - flyout: "Als Flyout: ein Eintrag für alle, so bleibt das Menü klein"
   $name: Content
   $name:de-DE: Inhalt
 - effects:
@@ -399,7 +426,7 @@ enum StartMethod { BY_KEY = 1, BY_BUTTON = 11 };
 
 static HINSTANCE g_hInst;
 static std::atomic<bool> g_stopping{false};
-static HWND g_msgWnd;
+static std::atomic<HWND> g_msgWnd{nullptr};
 static float g_scale = 1.0f;
 
 enum BackdropStyle {
@@ -431,9 +458,11 @@ struct Settings {
     uint32_t color = kAutoColor;  // 0xRRGGBB or kAutoColor
     int opacity = 0;              // tint opacity in percent
     int userPicture = PIC_WINDOWS;
+    bool folderFlyout = false;  // the added folders share one entry
     int design = DS_MODERN;
     bool largeText = false;
-    int effects = 0;  // Effect flags
+    bool spacing = false;  // some space to the taskbar and the screen edges
+    int effects = 0;       // Effect flags
 };
 static Settings g_set;
 
@@ -499,6 +528,10 @@ static void LoadSettings() {
     g_set.userPicture = (p && wcscmp(p, L"none") == 0) ? PIC_NONE : PIC_WINDOWS;
     if (p)
         Wh_FreeStringSetting(p);
+    PCWSTR f = Wh_GetStringSetting(L"content.folders");
+    g_set.folderFlyout = f && !wcscmp(f, L"flyout");
+    if (f)
+        Wh_FreeStringSetting(f);
     PCWSTR d = Wh_GetStringSetting(L"look.design");
     g_set.design = ParseDesign(d);
     if (d)
@@ -507,6 +540,10 @@ static void LoadSettings() {
     g_set.largeText = t && !wcscmp(t, L"large");
     if (t)
         Wh_FreeStringSetting(t);
+    PCWSTR e = Wh_GetStringSetting(L"look.spacing");
+    g_set.spacing = e && !wcscmp(e, L"small");
+    if (e)
+        Wh_FreeStringSetting(e);
     g_set.effects = (Wh_GetIntSetting(L"effects.glow") ? FX_GLOW : 0) |
                     (Wh_GetIntSetting(L"effects.edge") ? FX_EDGE : 0) |
                     (Wh_GetIntSetting(L"effects.mono") ? FX_MONO : 0);
@@ -520,8 +557,8 @@ struct Strings {
         *controlPanel, *settings, *run, *shutdown, *switchUser, *logoff, *lock,
         *restart, *sleep, *hibernate, *pin, *unpin, *removeFromList, *noResults,
         *settingsSection, *files, *moveUp, *moveDown, *listEmpty, *listHint,
-        *searchHint, *open, *addFolder, *bringBack, *pickFolder, *notSaved,
-        *notDone;
+        *searchHint, *open, *folders, *addFolder, *changeIcon, *bringBack,
+        *pickFolder, *notSaved, *notDone;
 };
 static const Strings kDE = {L"Alle Programme",
                             L"Zurück",
@@ -551,7 +588,9 @@ static const Strings kDE = {L"Alle Programme",
                             L"Rechtsklick auf eine App → hinzufügen",
                             L"Suchen",
                             L"Öffnen",
+                            L"Meine Ordner",
                             L"Ordner hinzufügen...",
+                            L"Symbol ändern",
                             L"Zurückholen",
                             L"Ordner für das Startmenü auswählen",
                             L"Die Änderung konnte nicht gespeichert werden. "
@@ -586,7 +625,9 @@ static const Strings kEN = {L"All Programs",
                             L"Right-click an app → Add",
                             L"Search",
                             L"Open",
+                            L"My folders",
                             L"Add folder...",
+                            L"Change icon",
                             L"Bring back",
                             L"Choose a folder for the Start menu",
                             L"The change could not be saved. The disk may be "
@@ -663,7 +704,7 @@ static std::wstring FileDisplayName(const std::wstring& path) {
 // neither read nor written. The next call asks for the folder again.
 static std::wstring DataFile(const wchar_t* name) {
     static std::mutex mx;
-    [[clang::no_destroy]] static std::wstring dir;
+    static std::wstring dir;
     std::lock_guard<std::mutex> lk(mx);
     if (dir.empty()) {
         wchar_t path[MAX_PATH] = L"";
@@ -681,7 +722,7 @@ static std::wstring DataFile(const wchar_t* name) {
 // Lists that may be there, but could not be read, by their file name. They must
 // not be replaced by a list that was made without knowing what is in them.
 static std::mutex g_unreadMx;
-[[clang::no_destroy]] static std::unordered_set<std::wstring> g_unread;
+static std::unordered_set<std::wstring> g_unread;
 
 static void NoteUnread(const std::wstring& file, bool unread) {
     std::lock_guard<std::mutex> lk(g_unreadMx);
@@ -1003,7 +1044,8 @@ static void StoreIcon(const std::wstring& key, IconPtr img) {
 
 static void NotifyIconReady() {
     if (!g_iconNotifyPosted.exchange(true))
-        PostMessageW(g_msgWnd, WM_CSM_ICONREADY, 0, 0);
+        if (HWND w = g_msgWnd)
+            PostMessageW(w, WM_CSM_ICONREADY, 0, 0);
 }
 
 // Returns the icon if loaded; otherwise schedules a load and returns null.
@@ -1054,7 +1096,7 @@ struct Node {
     std::vector<std::shared_ptr<Node>> kids;
 };
 
-enum RightKind { RK_OPEN, RK_RECENT };
+enum RightKind { RK_OPEN, RK_RECENT, RK_FOLDERS };
 
 struct RightDef {
     std::wstring text, target, iconParsing;
@@ -1771,7 +1813,8 @@ static void BuildData(bool opening) {
         (int)(tApps - t0), (int)(tMfu - tApps), (int)(tTree - tMfu),
         (int)(GetTickCount64() - tTree), (int)d->apps.size(),
         (int)d->mfu.size(), (int)d->recent.size());
-    PostMessageW(g_msgWnd, WM_CSM_DATAREADY, 0, 0);
+    if (HWND w = g_msgWnd)
+        PostMessageW(w, WM_CSM_DATAREADY, 0, 0);
 }
 
 static void BuildTree(Data& data) {
@@ -2571,7 +2614,7 @@ static bool QueryFiles(CP<IDBCreateCommand>& session,
 }
 
 static DWORD WINAPI FileSearchThread(void*) {
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     {
         CP<IDBCreateCommand> session;
@@ -2960,7 +3003,7 @@ struct Surface {
             ReleaseDC(hwnd, dc);
     }
     void Release() {
-        bmps.clear();
+        bmps = {};
         br.reset();
         rt.reset();
         FreeDib();
@@ -4066,6 +4109,14 @@ static MONITORINFO MenuScreen() {
     return mi;
 }
 
+// The part of it the menu may cover.
+static RECT MenuArea() {
+    RECT area = MenuScreen().rcWork;
+    const int space = g_set.spacing ? (int)std::lround(12 * g_scale) : 0;
+    InflateRect(&area, -space, -space);
+    return area;
+}
+
 static float AppsRight() {
     return g_longList ? lay.treeX1 : lay.listX1;  // room for the scroll bar
 }
@@ -4089,9 +4140,51 @@ static Box ItemBox(int k, int own, bool others) {
 // The right column: the built-in entries and the folders the user added, in the
 // user's order. folders.txt exists once something was changed. A line is the id
 // of a built-in entry, "-" for the gap between two groups, or "<path>\t<name>"
-// of an added folder.
+// of an added folder, with "\t<icon>" behind it if the user chose an icon.
 // ---------------------------------------------------------------------------
-static std::vector<RightDef> g_right;  // as shown
+static std::vector<RightDef> g_right;    // as shown
+static std::vector<RightDef> g_folders;  // the added ones, if they are in a
+                                         // flyout instead of the column
+
+// The icons to choose from for an added folder; the first one is the normal
+// one.
+static const struct FolderIcon {
+    const wchar_t* id;  // in folders.txt
+    wchar_t glyph;
+    const wchar_t *de, *en;
+} kFolderIcons[] = {{L"", 0xE8B7, L"Ordner", L"Folder"},
+                    {L"games", 0xE7FC, L"Spiele", L"Games"},
+                    {L"movies", 0xE8B2, L"Filme", L"Movies"},
+                    {L"music", 0xEC4F, L"Musik", L"Music"},
+                    {L"photos", 0xE722, L"Fotos", L"Photos"},
+                    {L"work", 0xE821, L"Arbeit", L"Work"},
+                    {L"school", 0xE7BE, L"Schule", L"School"},
+                    {L"books", 0xE82D, L"Bücher", L"Books"},
+                    {L"code", 0xE943, L"Code", L"Code"},
+                    {L"desktop", 0xE7F4, L"Desktop", L"Desktop"},
+                    {L"drive", 0xEDA2, L"Laufwerk", L"Drive"},
+                    {L"cloud", 0xE753, L"Cloud", L"Cloud"},
+                    {L"star", 0xE734, L"Stern", L"Star"},
+                    {L"heart", 0xEB51, L"Herz", L"Heart"}};
+
+// The place in kFolderIcons for the line of an added folder
+static int FolderIconOf(const std::wstring& line) {
+    size_t tab = line.find(L'\t', line.find(L'\t') + 1);
+    if (tab != std::wstring::npos)
+        for (int i = 1; i < (int)std::size(kFolderIcons); i++)
+            if (line.compare(tab + 1, std::wstring::npos, kFolderIcons[i].id) ==
+                0)
+                return i;
+    return 0;
+}
+
+static void SetFolderIcon(std::wstring& line, int icon) {
+    size_t tab = line.find(L'\t', line.find(L'\t') + 1);
+    if (tab != std::wstring::npos)
+        line.resize(tab);
+    if (icon > 0)
+        line += std::wstring(L"\t") + kFolderIcons[icon].id;
+}
 
 static std::wstring FolderFile() {
     return DataFile(L"folders.txt");
@@ -4110,14 +4203,50 @@ static std::vector<std::wstring> FolderLines() {
     return lines;
 }
 
-static bool SaveFolders(const std::vector<std::wstring>& lines) {
-    std::vector<std::wstring> out;  // no gap at the ends, no two in a row
+// No gap at the ends, no two in a row
+static std::vector<std::wstring> TidyGaps(
+    const std::vector<std::wstring>& lines) {
+    std::vector<std::wstring> out;
     for (auto& l : lines)
         if (l != L"-" || (!out.empty() && out.back() != L"-"))
             out.push_back(l);
     if (!out.empty() && out.back() == L"-")
         out.pop_back();
-    return WriteLines(FolderFile(), out);
+    return out;
+}
+
+static bool SaveFolders(const std::vector<std::wstring>& lines) {
+    return WriteLines(FolderFile(), TidyGaps(lines));
+}
+
+// With the flyout, the added folders are a single entry of the column. It
+// stands where the first of them is; the file stays the same, so switching back
+// loses nothing.
+static const wchar_t kFlyoutLine[] = L"folders";
+
+// Takes the added folders out of the lines and leaves that entry instead.
+static std::vector<std::wstring> TakeFolders(std::vector<std::wstring>& lines) {
+    std::vector<std::wstring> own, rest;
+    if (!g_set.folderFlyout)
+        return own;
+    for (auto& l : lines) {
+        if (l.find(L'\t') == std::wstring::npos) {
+            rest.push_back(l);
+            continue;
+        }
+        if (own.empty())
+            rest.push_back(kFlyoutLine);
+        own.push_back(l);
+    }
+    lines = TidyGaps(rest);
+    return own;
+}
+
+static void PutFoldersBack(std::vector<std::wstring>& lines,
+                           const std::vector<std::wstring>& own) {
+    auto it = std::find(lines.begin(), lines.end(), kFlyoutLine);
+    if (it != lines.end())
+        lines.insert(lines.erase(it), own.begin(), own.end());
 }
 
 // The picture opens the user's folder, so it needs no entry of its own.
@@ -4125,11 +4254,24 @@ static bool FolderShown(const std::wstring& line) {
     return line != L"user" || g_set.userPicture == PIC_NONE;
 }
 
+static RightDef AddedFolder(const std::wstring& line, int at) {
+    const size_t tab = line.find(L'\t');
+    RightDef d;
+    d.target = d.iconParsing = line.substr(0, tab);
+    d.text = line.substr(tab + 1, line.find(L'\t', tab + 1) - tab - 1);
+    d.glyph = kFolderIcons[FolderIconOf(line)].glyph;
+    d.line = at;
+    return d;
+}
+
 static void BuildFolders() {
     g_right.clear();
+    g_folders.clear();
     if (!g_ui || g_ui->right.empty())
         return;
     auto lines = FolderLines();
+    for (auto& l : TakeFolders(lines))
+        g_folders.push_back(AddedFolder(l, (int)g_folders.size()));
     bool gap = false;
     for (int i = 0; i < (int)lines.size(); i++) {
         auto& l = lines[i];
@@ -4138,17 +4280,20 @@ static void BuildFolders() {
             continue;
         }
         RightDef d;
-        size_t tab = l.find(L'\t');
-        if (tab == std::wstring::npos) {
+        if (l.find(L'\t') != std::wstring::npos) {
+            d = AddedFolder(l, i);
+        } else if (l == kFlyoutLine && !g_folders.empty()) {
+            d.id = l;
+            d.kind = RK_FOLDERS;
+            d.text = S->folders;
+            d.glyph = kFolderIcons[0].glyph;
+            d.iconParsing = g_folders[0].iconParsing;
+        } else {
             auto it = std::find_if(g_ui->right.begin(), g_ui->right.end(),
                                    [&](auto& x) { return x.id == l; });
             if (it == g_ui->right.end() || !FolderShown(l))
                 continue;
             d = *it;
-        } else {
-            d.target = d.iconParsing = l.substr(0, tab);
-            d.text = l.substr(tab + 1);
-            d.glyph = 0xE8B7;
         }
         d.sepBefore = gap;
         d.line = i;
@@ -4233,10 +4378,12 @@ static void ComputeLayout() {
                             // the apps beside
     float folderStep = 38;  // them, only the lines separate their groups
     float folderGap = 0;
+    float searchH = 30;  // also of the shutdown button beside it
     switch (design) {
         case DS_REFINED:
             l.softLines = false;
             folderGap = 10;  // without lines the groups need a gap
+            searchH = 32;
             l.radius = 8;
             l.searchR = 16;
             break;
@@ -4286,7 +4433,7 @@ static void ComputeLayout() {
         overhang = 8;
     }
 
-    const RECT work = MenuScreen().rcWork;
+    const RECT work = MenuArea();
     const float workH = (work.bottom - work.top) / g_scale;
     float cy = folderTop;
     const float lowest =
@@ -4334,7 +4481,7 @@ static void ComputeLayout() {
         float y = columns + pad;
         if (split)
             y += 8 + pad;  // the gap between the panes
-        l.search = {l.listX0, y, l.listX1, y + (round ? 32 : 30)};
+        l.search = {l.listX0, y, l.listX1, y + searchH};
         l.power = {l.rightX0, y, l.rightX1, l.search.y1};
         l.h = l.search.y1 + pad;
         if (round) {
@@ -4820,9 +4967,10 @@ static void BuildSearchRows() {
         std::unordered_set<std::wstring> seen;
         auto folders = g_ui->right;  // also what was removed from the menu, and
                                      // what was added
-        for (auto& rd : g_right)
-            if (rd.id.empty())
-                folders.push_back(rd);
+        for (auto* shown : {&g_right, &g_folders})
+            for (auto& rd : *shown)
+                if (rd.id.empty())
+                    folders.push_back(rd);
         for (auto& rd : folders) {
             int sc = rd.kind == RK_OPEN ? MatchScore(rd.text, query) : -1;
             if (sc < 0 || (sc > 1 && q.size() < 3))
@@ -5021,7 +5169,7 @@ static bool RowSelectable(int i) {
 }
 
 // ---------------------------------------------------------------------------
-// Popup (shutdown menu, recent items)
+// Popup (shutdown menu, recent items, added folders)
 // ---------------------------------------------------------------------------
 struct PopItem {
     std::wstring text;
@@ -5031,7 +5179,19 @@ struct PopItem {
     int id = 0;
     float top = 0, h = 0;
 };
-enum PopKind { POP_NONE, POP_POWER, POP_RECENT };
+enum PopKind { POP_NONE, POP_POWER, POP_RECENT, POP_FOLDERS };
+
+// The small menu that an entry of the right column opens
+static int PopOf(const RightDef& d) {
+    return d.kind == RK_RECENT    ? POP_RECENT
+           : d.kind == RK_FOLDERS ? POP_FOLDERS
+                                  : POP_NONE;
+}
+static int PopOfRow(int row) {
+    return row >= 0 && row < (int)g_right.size() ? PopOf(g_right[row])
+                                                 : POP_NONE;
+}
+
 static std::vector<PopItem> g_pop;
 static int g_popKind = POP_NONE;
 static int g_popHot = -1;
@@ -5040,9 +5200,13 @@ static bool g_popByKeys = false;  // g_popHot was chosen with the keyboard
 // Only OpenPopup sets this, so it always belongs to the menu that is open now.
 static bool g_popOnPurpose = false;
 static LPARAM g_popMouseAt = -1;  // last position of the mouse there
-static int g_popRow =
-    -1;  // "Recent": the row on the right this menu belongs to
+static int g_popRow = -1;         // the row on the right this menu belongs to
 static float g_popW = 150, g_popH = 100;
+static const float kPopPad = 6, kPopRow = 26;
+
+static float FlyoutHeight(size_t rows) {
+    return 2 * kPopPad + kPopRow * rows;
+}
 
 static void ClosePopup() {
     if (g_popKind == POP_NONE)
@@ -5072,12 +5236,12 @@ static void OpenPopup(int kind,
     g_popOnPurpose = onPurpose;
     g_popMouseAt = -1;
     // The small menus have the margins and lines of the big one. The last row
-    // is level with "Shut down", the first one with "Recent".
-    const float pad = kind == POP_POWER ? 10 : 6;
+    // is level with "Shut down", the first one with the entry it belongs to.
+    const float pad = kind == POP_POWER ? 10 : kPopPad;
     float y = pad, maxText = 0;
     for (auto& it : g_pop) {
         it.top = y;
-        it.h = it.sep ? 9.0f : 26.0f;
+        it.h = it.sep ? 9.0f : kPopRow;
         y += it.h;
         if (!it.sep)
             maxText = std::max(maxText, TextWidth(it.text, TextFmt()));
@@ -5566,11 +5730,11 @@ static void PaintEffects(Surface& s) {
         const float x = g_lightX, y = g_lightY, px = 1 / g_scale;
         fill(radial(x, y, 240, 240,
                     {{0, light(g_dark ? 0.12f : 0.4f)}, {1, light(0)}}));
-        auto near_ = radial(x, y, 230, 230,
-                            {{0, light(1)},
-                             {0.42f, light(0.45f)},
-                             {0.78f, light(0)},
-                             {1, light(0)}});
+        auto margin = radial(x, y, 230, 230,
+                             {{0, light(1)},
+                              {0.42f, light(0.45f)},
+                              {0.78f, light(0)},
+                              {1, light(0)}});
         auto far_ =
             radial(lay.w - x, lay.h - y, 200, 200,
                    {{0, light(0.62f)}, {0.8f, light(0)}, {1, light(0)}});
@@ -5583,8 +5747,8 @@ static void PaintEffects(Surface& s) {
                                         7.25f, 7.25f);
             if (far_)
                 s.rt->DrawRoundedRectangle(rr, far_.get(), 1.5f);
-            if (near_)
-                s.rt->DrawRoundedRectangle(rr, near_.get(), 1.5f);
+            if (margin)
+                s.rt->DrawRoundedRectangle(rr, margin.get(), 1.5f);
         }
     }
 }
@@ -5719,11 +5883,11 @@ static void PaintRows(Surface& s) {
 // "All Programs" / "Back" / "See more results"
 static void PaintAllRow(Surface& s) {
     const Box& b = lay.all;
-    if (lay.softLines)
-        s.SoftLine(b.x0, b.x1, (lay.listBottom + b.y0) / 2, SoftSep());
     bool hot = g_hotZone == Z_LEFTBOTTOM;
-    if (hot)
+    if (hot)  // the line would sit right on the upper edge
         s.Fill(b.x0, b.y0, b.x1, b.y1, T.hover, lay.radius);
+    else if (lay.softLines)
+        s.SoftLine(b.x0, b.x1, (lay.listBottom + b.y0) / 2, SoftSep());
     float cy = b.CY(), gx = b.x0 + 25, tx = b.x0 + 52;
     auto color =
         hot ? T.text : Col(g_dark ? 0xFFFFFF : 0x000000, g_dark ? 0.78f : 0.7f);
@@ -5756,9 +5920,9 @@ static void PaintFolders(Surface& s) {
             if (below - above < 70)
                 s.SoftLine(x0, x1, (above + below) / 2, SoftSep());
         }
-        bool recent = rd.kind == RK_RECENT;
+        const bool more = PopOf(rd) != POP_NONE;
         bool hot = (g_hotZone == Z_RIGHT && g_hotIdx == (int)i) ||
-                   (g_popKind == POP_RECENT && recent);
+                   (more && g_popKind == PopOf(rd));
         if (hot) {
             s.Fill(x0, cy - half, x1, cy + half, T.hover, lay.radius);
         }
@@ -5768,8 +5932,8 @@ static void PaintFolders(Surface& s) {
         }
         s.Glyph(rd.glyph, g_fmtGlyph16.get(), x0 + 18, cy, T.glyph);
         s.Text(rd.text, TextFmt(), x0 + 37, cy - 16 - kTextUp,
-               x1 - (recent ? 18 : 4), cy + 16 - kTextUp, T.text);
-        if (recent)
+               x1 - (more ? 18 : 4), cy + 16 - kTextUp, T.text);
+        if (more)
             s.Glyph(0xE76C, g_fmtGlyph10.get(), x1 - 12, cy, T.glyph);
     }
 }
@@ -5985,37 +6149,63 @@ static void OpenPowerMenu(bool onPurpose) {
     OpenPopup(POP_POWER, std::move(it), a, up, onPurpose);
 }
 
-static void OpenRecentMenu(int rightIdx, bool onPurpose) {
-    if (!g_ui || g_ui->recent.empty()) {
+// The small menu of an entry in the right column
+static void OpenRowMenu(int rightIdx, bool onPurpose) {
+    const int kind = PopOfRow(rightIdx);
+    std::vector<PopItem> it;
+    if (kind == POP_FOLDERS) {
+        for (auto& d : g_folders) {
+            PopItem p;
+            p.text = d.text;
+            p.glyph = d.glyph;
+            p.id = (int)it.size();
+            it.push_back(p);
+        }
+    } else if (kind == POP_RECENT && g_ui) {
+        const size_t most = 10;
+        for (size_t i = 0; i < g_ui->recent.size() && i < most; i++) {
+            PopItem p;
+            p.text = g_ui->recent[i].name;
+            p.iconParsing = g_ui->recent[i].parsing;
+            p.id = (int)i;
+            it.push_back(p);
+        }
+    }
+    if (it.empty() || rightIdx >= (int)lay.rightCY.size()) {
         ClosePopup();  // another one may still be open
         return;
-    }
-    std::vector<PopItem> it;
-    const size_t most = 10;
-    for (size_t i = 0; i < g_ui->recent.size() && i < most; i++) {
-        PopItem p;
-        p.text = g_ui->recent[i].name;
-        p.iconParsing = g_ui->recent[i].parsing;
-        p.id = (int)i;
-        it.push_back(p);
     }
     float cy = lay.rightCY[rightIdx];
     Box at = {lay.rightX0, cy - 19, lay.w + 4, cy + 16};
     RECT a = at.OnScreen();
     g_popRow = rightIdx;
-    OpenPopup(POP_RECENT, std::move(it), a, false, onPurpose);
+    OpenPopup(kind, std::move(it), a, false, onPurpose);
+}
+
+// Shows the added folders, if they are in a flyout.
+static bool OpenFolderFlyout() {
+    for (int i = 0; i < (int)g_right.size(); i++)
+        if (g_right[i].kind == RK_FOLDERS) {
+            OpenRowMenu(i, true);
+            return g_popKind == POP_FOLDERS;
+        }
+    return false;
 }
 
 static void PopupPick(int i) {
     if (i < 0 || i >= (int)g_pop.size() || g_pop[i].sep)
         return;
     int kind = g_popKind, id = g_pop[i].id;
-    std::wstring recentPath = (kind == POP_RECENT) ? g_pop[i].iconParsing : L"";
+    std::wstring path;
+    if (kind == POP_RECENT)
+        path = g_pop[i].iconParsing;
+    else if (kind == POP_FOLDERS && id < (int)g_folders.size())
+        path = g_folders[id].target;
     HideMenu();
     if (kind == POP_POWER)
         DoPower(id);
-    else if (kind == POP_RECENT)
-        LaunchAsync(recentPath);
+    else if (!path.empty())
+        LaunchAsync(path);
 }
 
 static const Entry* HotEntry() {
@@ -6085,11 +6275,11 @@ static void ActivateHot(bool elevated = false) {
             if (!g_ui || g_hotIdx < 0 || g_hotIdx >= (int)g_right.size())
                 return;
             auto& rd = g_right[g_hotIdx];
-            if (rd.kind == RK_RECENT) {
-                if (g_popKind == POP_RECENT)
+            if (const int pop = PopOf(rd); pop != POP_NONE) {
+                if (g_popKind == pop)
                     ClosePopup();
                 else
-                    OpenRecentMenu(g_hotIdx, true);
+                    OpenRowMenu(g_hotIdx, true);
                 return;
             }
             std::wstring t = rd.target;
@@ -6159,16 +6349,34 @@ static void OnSearchChanged() {
 
 static bool TaskbarCentered();
 
+// Left edge of the menu: in the middle or at the left, as set in Windows. Other
+// mods move the icons away from the left without changing that setting, so then
+// the menu opens at the Start button. The main taskbar keeps an invisible
+// window at its place. On other screens only the setting counts.
+static int MenuLeft(const RECT& work, int width) {
+    if (TaskbarCentered())
+        return (work.left + work.right - width) / 2;
+    HWND bar = IsWindow(g_clickedTaskbar) ? g_clickedTaskbar : MainTaskbar();
+    HWND start = IsTaskbar(bar, true)
+                     ? FindWindowExW(bar, nullptr, L"Start", nullptr)
+                     : nullptr;
+    RECT rc;
+    if (!start || !GetWindowRect(start, &rc) || rc.right <= rc.left ||
+        rc.left - work.left <= 60 * g_scale || rc.right > work.right)
+        return work.left;
+    return std::max(work.left, std::min(rc.left, work.right - width));
+}
+
 static void PlaceMenu() {
     const MONITORINFO mi = MenuScreen();
     int w = (int)std::ceil(lay.w * g_scale),
         hgt = (int)std::ceil(lay.h * g_scale);
-    int x = TaskbarCentered() ? (mi.rcWork.left + mi.rcWork.right - w) / 2
-                              : mi.rcWork.left;
-    int y = mi.rcWork.bottom - hgt;
+    const RECT area = MenuArea();
+    int x = MenuLeft(area, w);
+    int y = area.bottom - hgt;
     // taskbar at the top?
     if (mi.rcWork.top > mi.rcMonitor.top)
-        y = mi.rcWork.top + (lay.picInside ? 0 : (int)std::ceil(30 * g_scale));
+        y = area.top + (lay.picInside ? 0 : (int)std::ceil(30 * g_scale));
     SetWindowPos(g_main, HWND_TOPMOST, x, y, w, hgt, SWP_NOACTIVATE);
     for (int k = 0; k < (int)lay.panes.size() && k < kPanes; k++) {
         RECT r = lay.panes[k].OnScreen();
@@ -6435,37 +6643,125 @@ static void PickFolder() {
 }
 
 static void UpdateHot(int zone, int idx, int part);
+static void HotToPopup();
 
-// idx: the entry under the mouse, or -1 for a place without one
-static void ShowFolderMenu(int idx, int x, int y) {
+// A symbol as a picture for a context menu, in the color of the menu's text.
+// Explorer's menus are dark when apps are, whatever the taskbar looks like.
+static HBITMAP MenuGlyph(wchar_t glyph) {
+    COLORREF color = GetSysColor(COLOR_MENUTEXT);
+    HIGHCONTRASTW hc{sizeof(hc)};
+    if (!SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) ||
+        !(hc.dwFlags & HCF_HIGHCONTRASTON)) {
+        DWORD light = 1, size = sizeof(light);
+        RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\"
+                     L"Personalize",
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light,
+                     &size);
+        if (!light)
+            color = RGB(255, 255, 255);
+    }
+    const int px = (int)std::lround(16 * g_scale);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = px;
+    bi.bmiHeader.biHeight = -px;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HBITMAP dib =
+        CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!dib)
+        return nullptr;
+    HDC dc = CreateCompatibleDC(nullptr);
+    HFONT font =
+        CreateFontW(-px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                    DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                    ANTIALIASED_QUALITY, DEFAULT_PITCH, g_glyphFont.c_str());
+    HGDIOBJ oldDib = SelectObject(dc, dib), oldFont = SelectObject(dc, font);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(255, 255, 255));
+    RECT all{0, 0, px, px};
+    DrawTextW(dc, &glyph, 1, &all,
+              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
+    GdiFlush();
+    // white on black: the brightness is how much of the color belongs there
+    for (uint32_t *p = (uint32_t*)bits, *end = p + px * px; p < end; p++) {
+        const uint32_t a = *p & 255;
+        *p = a << 24 | GetRValue(color) * a / 255 << 16 |
+             GetGValue(color) * a / 255 << 8 | GetBValue(color) * a / 255;
+    }
+    SelectObject(dc, oldFont);
+    SelectObject(dc, oldDib);
+    DeleteObject(font);
+    DeleteDC(dc);
+    return dib;
+}
+
+// idx: the entry under the mouse, or -1 for a place without one. In the flyout
+// it counts the folders there.
+static void ShowFolderMenu(int idx, int x, int y, bool flyout = false) {
     if (!g_ui || g_ui->right.empty())
         return;
     auto lines = FolderLines();
-    const bool entry = idx >= 0 && idx < (int)g_right.size() &&
-                       g_right[idx].line < (int)lines.size();
-    const int at = entry ? g_right[idx].line : -1;
-    const std::wstring target = entry ? g_right[idx].target : L"";
+    auto own = TakeFolders(lines);
+    auto& list = flyout ? own : lines;
+    const auto& shown = flyout ? g_folders : g_right;
+    const bool entry = idx >= 0 && idx < (int)shown.size() &&
+                       shown[idx].line < (int)list.size();
+    const RightDef def = entry ? shown[idx] : RightDef{};
+    const int at = entry ? def.line : -1;
+    int to = at;
     auto neighbour = [&](int step) {
         int j = at + step;
-        while (j >= 0 && j < (int)lines.size() && !FolderShown(lines[j]))
+        while (j >= 0 && j < (int)list.size() && !FolderShown(list[j]))
             j += step;
-        return j >= 0 && j < (int)lines.size() ? j : -1;
+        return j >= 0 && j < (int)list.size() ? j : -1;
     };
+    // A folder more needs room in the column, or in the flyout.
+    const RECT work = MenuScreen().rcWork;
+    const bool full = own.empty() ? lay.full
+                                  : FlyoutHeight(own.size() + 1) * g_scale >
+                                        work.bottom - work.top;
     enum {
         ID_OPEN = 1,
         ID_REMOVE,
         ID_UP,
         ID_DOWN,
         ID_ADD,
-        ID_BACK
-    };  // ID_BACK + k: missing entry k
+        ID_ICON,  // + k: icon k
+        ID_BACK =
+            ID_ICON + (int)std::size(kFolderIcons)  // + k: missing entry k
+    };
     HMENU menu = CreatePopupMenu(), back = CreatePopupMenu();
+    std::vector<HBITMAP> pictures;
     if (entry) {
-        if (g_right[idx].kind == RK_OPEN) {
+        if (def.kind == RK_OPEN) {
             AppendMenuW(menu, MF_STRING, ID_OPEN, S->open);
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         }
-        AppendMenuW(menu, MF_STRING, ID_REMOVE, S->unpin);
+        if (def.id.empty()) {  // a folder the user added
+            HMENU icons = CreatePopupMenu();
+            for (int i = 0; i < (int)std::size(kFolderIcons); i++) {
+                auto& k = kFolderIcons[i];
+                AppendMenuW(icons, MF_STRING, ID_ICON + i,
+                            S == &kDE ? k.de : k.en);
+                if (HBITMAP picture = MenuGlyph(k.glyph)) {
+                    pictures.push_back(picture);
+                    MENUITEMINFOW info{sizeof(info), MIIM_BITMAP};
+                    info.hbmpItem = picture;
+                    SetMenuItemInfoW(icons, i, TRUE, &info);
+                }
+            }
+            // the current one: checked, and bold as the picture covers the mark
+            const int now = FolderIconOf(list[at]);
+            CheckMenuRadioItem(icons, 0, (int)std::size(kFolderIcons) - 1, now,
+                               MF_BYPOSITION);
+            SetMenuDefaultItem(icons, now, TRUE);
+            AppendMenuW(menu, MF_POPUP, (UINT_PTR)icons, S->changeIcon);
+        }
+        if (def.kind != RK_FOLDERS)  // that would be all of them at once
+            AppendMenuW(menu, MF_STRING, ID_REMOVE, S->unpin);
         AppendMenuW(menu, MF_STRING | (neighbour(-1) < 0 ? MF_GRAYED : 0),
                     ID_UP, S->moveUp);
         AppendMenuW(menu, MF_STRING | (neighbour(1) < 0 ? MF_GRAYED : 0),
@@ -6474,20 +6770,24 @@ static void ShowFolderMenu(int idx, int x, int y) {
     }
     std::vector<std::wstring> gone;
     for (auto& d : g_ui->right)
-        if (FolderShown(d.id) &&
+        if (!flyout && FolderShown(d.id) &&
             std::find(lines.begin(), lines.end(), d.id) == lines.end()) {
             AppendMenuW(back, MF_STRING, ID_BACK + gone.size(), d.text.c_str());
             gone.push_back(d.id);
         }
-    AppendMenuW(menu, MF_STRING | (lay.full ? MF_GRAYED : 0), ID_ADD,
-                S->addFolder);
-    AppendMenuW(menu, MF_POPUP | (gone.empty() || lay.full ? MF_GRAYED : 0),
-                (UINT_PTR)back, S->bringBack);
+    AppendMenuW(menu, MF_STRING | (full ? MF_GRAYED : 0), ID_ADD, S->addFolder);
+    if (flyout)
+        DestroyMenu(back);
+    else
+        AppendMenuW(menu, MF_POPUP | (gone.empty() || lay.full ? MF_GRAYED : 0),
+                    (UINT_PTR)back, S->bringBack);
     int cmd = RunMenu(menu, x, y);
-    DestroyMenu(menu);  // together with its submenu
+    DestroyMenu(menu);  // together with its submenus
+    for (HBITMAP picture : pictures)
+        DeleteObject(picture);
     if (cmd == ID_OPEN) {
         HideMenu();
-        LaunchAsync(target);
+        LaunchAsync(def.target);
         return;
     }
     if (cmd == ID_ADD) {
@@ -6496,21 +6796,37 @@ static void ShowFolderMenu(int idx, int x, int y) {
         return;
     }
     if (cmd == ID_REMOVE) {
-        lines.erase(lines.begin() + at);
+        list.erase(list.begin() + at);
     } else if (cmd == ID_UP || cmd == ID_DOWN) {
-        int to = neighbour(cmd == ID_UP ? -1 : 1);
+        to = neighbour(cmd == ID_UP ? -1 : 1);
         if (to < 0)
             return;
-        std::wstring l = lines[at];
-        lines.erase(lines.begin() + at);
-        lines.insert(lines.begin() + to, l);
+        std::wstring l = list[at];
+        list.erase(list.begin() + at);
+        list.insert(list.begin() + to, l);
+    } else if (cmd >= ID_ICON && cmd < ID_BACK) {
+        SetFolderIcon(list[at], cmd - ID_ICON);
     } else if (cmd >= ID_BACK && cmd < ID_BACK + (int)gone.size()) {
         InsertBuiltIn(lines, gone[cmd - ID_BACK]);
     } else {
         return;
     }
+    PutFoldersBack(lines, own);
     if (!SavedOrTold(SaveFolders(lines)))
         return;
+    if (flyout) {  // it stays open and shows the change
+        const bool keys = g_popByKeys;
+        Relayout();
+        if (OpenFolderFlyout()) {
+            HotToPopup();
+            if (keys) {
+                g_popHot = std::min(to, (int)g_pop.size() - 1);
+                g_popByKeys = true;
+            }
+            return;
+        }
+    }
+    ClosePopup();
     UpdateHot(Z_NONE, -1, 0);
     Relayout();
 }
@@ -6534,8 +6850,9 @@ static void UpdateHot(int zone, int idx, int part) {
     }
     if (pic)
         RenderPic();
-    if (zone == Z_RIGHT && g_popKind != POP_RECENT && idx >= 0 && g_ui &&
-        idx < (int)g_right.size() && idx < (int)lay.rightCY.size())
+    if (zone == Z_RIGHT && (g_popKind == POP_NONE || g_popKind == POP_POWER) &&
+        idx >= 0 && g_ui && idx < (int)g_right.size() &&
+        idx < (int)lay.rightCY.size())
         ShowTip(g_right[idx].text, lay.rightCY[idx]);
     else if (zone == Z_PIC && g_ui && !g_ui->right.empty() &&
              g_ui->right[0].id == L"user")
@@ -6545,14 +6862,12 @@ static void UpdateHot(int zone, int idx, int part) {
     // submenus open on hover
     KillTimer(g_main, 2);
     KillTimer(g_main, 3);
-    bool wantsRecent = zone == Z_RIGHT && g_ui && idx >= 0 &&
-                       idx < (int)g_right.size() &&
-                       g_right[idx].kind == RK_RECENT;
-    bool wantsPower = zone == Z_POWER && part == 1;
-    if ((wantsRecent && g_popKind != POP_RECENT) ||
-        (wantsPower && g_popKind != POP_POWER))
+    const int wanted = zone == Z_POWER && part == 1 ? POP_POWER
+                       : zone == Z_RIGHT            ? PopOfRow(idx)
+                                                    : POP_NONE;
+    if (wanted != POP_NONE && g_popKind != wanted)
         SetTimer(g_main, 2, 350, nullptr);
-    else if (g_popKind != POP_NONE && !wantsRecent && !wantsPower)
+    else if (g_popKind != POP_NONE && wanted == POP_NONE)
         SetTimer(g_main, 3, 400,
                  nullptr);  // on another entry or an empty place
 }
@@ -6563,7 +6878,7 @@ static void UpdateHot(int zone, int idx, int part) {
 static bool PopupHasKeys() {
     return g_popKind != POP_NONE &&
            (g_popOnPurpose ||
-            (g_popKind == POP_RECENT && g_mode != MODE_SEARCH));
+            (g_popKind != POP_POWER && g_mode != MODE_SEARCH));
 }
 
 // The mouse is in the small menu or on its way there: its entry stays marked,
@@ -6571,7 +6886,7 @@ static bool PopupHasKeys() {
 static void HotToPopup() {
     if (g_popKind == POP_POWER)
         UpdateHot(Z_POWER, -1, 1);
-    else if (g_popKind == POP_RECENT)
+    else if (g_popKind != POP_NONE)
         UpdateHot(Z_RIGHT, g_popRow, 0);
 }
 
@@ -6911,11 +7226,10 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 if (g_hotZone == Z_POWER && g_hotPart == 1 &&
                     g_popKind != POP_POWER)
                     OpenPowerMenu(false);
-                else if (g_hotZone == Z_RIGHT && g_ui && g_hotIdx >= 0 &&
-                         g_hotIdx < (int)g_right.size() &&
-                         g_right[g_hotIdx].kind == RK_RECENT &&
-                         g_popKind != POP_RECENT)
-                    OpenRecentMenu(g_hotIdx, false);
+                else if (g_hotZone == Z_RIGHT &&
+                         PopOfRow(g_hotIdx) != POP_NONE &&
+                         PopOfRow(g_hotIdx) != g_popKind)
+                    OpenRowMenu(g_hotIdx, false);
             } else if (wp == 3) {  // close submenu
                 KillTimer(h, 3);
                 POINT pt;
@@ -7014,11 +7328,9 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                         else if (g_set.userPicture != PIC_NONE)
                             UpdateHot(Z_PIC, -1, 0);
                     } else if (g_mode == MODE_MAIN && g_hotZone == Z_RIGHT &&
-                               g_hotIdx >= 0 &&
-                               g_hotIdx < (int)g_right.size() &&
-                               g_right[g_hotIdx].kind == RK_RECENT) {
-                        OpenRecentMenu(g_hotIdx, true);
-                        if (g_popKind == POP_RECENT) {
+                               PopOfRow(g_hotIdx) != POP_NONE) {
+                        OpenRowMenu(g_hotIdx, true);
+                        if (g_popKind != POP_NONE) {
                             g_popHot = 0;
                             g_popByKeys = true;
                             InvalidateRect(g_popup, nullptr, FALSE);
@@ -7096,6 +7408,14 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     if (g_mode == MODE_SEARCH && RowSelectable(g_pick))
                         UpdateHot(Z_LEFT, g_pick, 0);
                     RECT r;
+                    if (g_popKind == POP_FOLDERS && g_popHot >= 0) {
+                        const PopItem p = g_pop[g_popHot];
+                        GetWindowRect(g_popup, &r);
+                        ShowFolderMenu(p.id, r.left + (int)(45 * g_scale),
+                                       r.top + (int)((p.top + p.h) * g_scale),
+                                       true);
+                        return 0;
+                    }
                     GetWindowRect(h, &r);
                     float x = lay.listX0 + 52, y = lay.listTop + 52;
                     if (g_mode == MODE_MAIN && g_hotZone == Z_LEFT &&
@@ -7183,6 +7503,14 @@ static LRESULT CALLBACK PopupProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (g_popHot != -1) {
                 g_popHot = -1;
                 InvalidateRect(h, nullptr, FALSE);
+            }
+            return 0;
+        case WM_RBUTTONUP:
+            if (g_popKind == POP_FOLDERS) {
+                const int i = PopupItemAt(lp);
+                POINT pt = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+                ClientToScreen(h, &pt);
+                ShowFolderMenu(i < 0 ? -1 : g_pop[i].id, pt.x, pt.y, true);
             }
             return 0;
         case WM_CANCELMODE:
@@ -7649,6 +7977,8 @@ static LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 Relayout();
             else
                 ShowMenu();  // the user sees the new entry
+            if (IsWindowVisible(g_main) && OpenFolderFlyout())
+                HotToPopup();
             return 0;
         }
         case WM_CSM_MOREFOUND:
@@ -7820,7 +8150,8 @@ static DWORD WINAPI UiThread(void* ready) {
     DestroyWindow(g_popup);
     DestroyWindow(g_main);
     DestroyWindow(g_msgWnd);
-    g_pic = g_popup = g_main = g_msgWnd = nullptr;
+    g_pic = g_popup = g_main = nullptr;
+    g_msgWnd = nullptr;
     UnregisterClassW(kMsgClass, g_hInst);
     UnregisterClassW(kMainClass, g_hInst);
     UnregisterClassW(kPopupClass, g_hInst);
