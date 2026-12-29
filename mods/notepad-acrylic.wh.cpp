@@ -47,6 +47,13 @@ A more transparent editor (0% tint):
 - **Editor tint opacity (0-100)**: Extra dark or light tint over the text
   editor. `0` is the purest see-through look, matching the title bar. `100`
   is a solid editor background. This tint applies to the editor area.
+- **Current line highlight (0-100)**: Opacity of a faint band behind the line
+  with the cursor. 0 turns it off.
+- **Caret width (1-6)**: Width of the text caret in pixels. The default is 3.
+- **Caret color**: Auto uses a high-contrast caret, white in dark mode and
+  black in light mode. Accent uses the Windows accent color.
+- **Caret outline**: Draws a thin contrasting outline around the cursor so it
+  stays visible on any background. Enabled by default.
 - **Theme**: Color theme for the backdrop and editor tint. Follow Windows /
   Notepad, or force Dark or Light. The editor background is detected in both
   palettes, so forcing a theme does not leave the editor opaque.
@@ -94,6 +101,21 @@ mods at the same time.
   - auto: Follow Windows / Notepad
   - dark: Dark
   - light: Light
+- currentLineHighlight: 5
+  $name: Current line highlight
+  $description: Opacity of a faint band behind the line with the cursor. 0 turns it off.
+- caretWidth: 3
+  $name: Caret width
+  $description: Width of the text caret in pixels (1-6).
+- caretColor: auto
+  $name: Caret color
+  $description: Auto is white in dark mode and black in light mode. Accent uses the Windows accent color.
+  $options:
+  - auto: Auto (high contrast)
+  - accent: Accent color
+- caretOutline: true
+  $name: Caret outline
+  $description: Draw a thin contrasting outline around the cursor so it stays visible on any background
 */
 // ==/WindhawkModSettings==
 
@@ -141,6 +163,10 @@ enum class ThemeMode {
 
 std::atomic<BackdropType> g_backdrop{BackdropType::Acrylic};
 std::atomic<int> g_tintOpacity{25};
+std::atomic<int> g_currentLineHighlight{5};
+std::atomic<int> g_caretWidth{3};
+std::atomic<bool> g_caretAccent{false};
+std::atomic<bool> g_caretOutline{true};
 std::atomic<ThemeMode> g_theme{ThemeMode::Auto};
 std::atomic<bool> g_unloading{false};
 
@@ -149,6 +175,17 @@ thread_local HWND g_paintingEditorHwnd = nullptr;
 thread_local D2D1_COLOR_F g_paintTint = {};
 thread_local bool g_havePaintedBackground = false;
 thread_local D2D1_COLOR_F g_paintedBackground = {};
+thread_local bool g_paintDark = true;
+thread_local bool g_haveCaret = false;
+thread_local RECT g_caretRect = {};
+thread_local float g_paintDpiScale = 1.0f;
+thread_local bool g_paintHasSelection = false;
+
+struct BandState {
+    RECT line = {};
+    bool valid = false;
+};
+std::unordered_map<HWND, BandState> g_lastBands;
 
 enum ACCENT_STATE {
     ACCENT_DISABLED = 0,
@@ -188,6 +225,8 @@ constexpr int kVtblFactoryCreateDCRenderTarget = 16;
 constexpr int kVtblTargetCreateCompatible = 12;
 constexpr int kVtblTargetFillRectangle = 17;
 constexpr int kVtblTargetSetTextAntialiasMode = 34;
+constexpr int kVtblTargetPushAxisAlignedClip = 45;
+constexpr int kVtblTargetPopAxisAlignedClip = 46;
 constexpr int kVtblTargetClear = 47;
 
 using CreateHwndRenderTarget_t =
@@ -262,6 +301,28 @@ void LoadSettings() {
         opacity = 100;
     }
     g_tintOpacity = opacity;
+
+    int lineHighlight = Wh_GetIntSetting(L"currentLineHighlight");
+    if (lineHighlight < 0) {
+        lineHighlight = 0;
+    }
+    if (lineHighlight > 100) {
+        lineHighlight = 100;
+    }
+    g_currentLineHighlight = lineHighlight;
+
+    int caretWidth = Wh_GetIntSetting(L"caretWidth");
+    if (caretWidth < 1) {
+        caretWidth = 1;
+    }
+    if (caretWidth > 6) {
+        caretWidth = 6;
+    }
+    g_caretWidth = caretWidth;
+
+    auto caretColor = WindhawkUtils::StringSetting::make(L"caretColor");
+    g_caretAccent = wcscmp(caretColor.get(), L"accent") == 0;
+    g_caretOutline = Wh_GetIntSetting(L"caretOutline") != 0;
 
     auto themeStr = WindhawkUtils::StringSetting::make(L"theme");
     if (wcscmp(themeStr.get(), L"dark") == 0) {
@@ -387,6 +448,354 @@ D2D1_COLOR_F MakeEditorTintColor(bool dark) {
     return D2D1::ColorF(0.97f, 0.97f, 0.97f, a);
 }
 
+D2D1_COLOR_F MakeCurrentLineColor(bool dark) {
+    int pct = g_currentLineHighlight.load();
+    if (pct <= 0) {
+        return g_paintTint;
+    }
+
+    float h = pct / 100.0f;
+    float band = dark ? 1.0f : 0.0f;
+    const D2D1_COLOR_F& tint = g_paintTint;
+    float outA = h + tint.a * (1.0f - h);
+    if (outA <= 0.0001f) {
+        return D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+
+    float keep = tint.a * (1.0f - h);
+    return D2D1::ColorF((band * h + tint.r * keep) / outA,
+                        (band * h + tint.g * keep) / outA,
+                        (band * h + tint.b * keep) / outA, outA);
+}
+
+int CurrentCaretOutline(HWND hwnd);
+
+bool GetCaretRectInEditor(HWND editor, RECT* out) {
+    GUITHREADINFO info = {};
+    info.cbSize = sizeof(info);
+    if (!GetGUIThreadInfo(GetCurrentThreadId(), &info) || !info.hwndCaret) {
+        return false;
+    }
+    if (info.hwndCaret != editor && !IsChild(editor, info.hwndCaret)) {
+        return false;
+    }
+    RECT rc = info.rcCaret;
+    // The band uses the original caret core, without the outline.
+    int outline = CurrentCaretOutline(info.hwndCaret);
+    if (outline > 0) {
+        InflateRect(&rc, -outline, -outline);
+    }
+    if (rc.bottom <= rc.top) {
+        return false;
+    }
+    if (info.hwndCaret != editor) {
+        MapWindowPoints(info.hwndCaret, editor, reinterpret_cast<POINT*>(&rc),
+                        2);
+    }
+    *out = rc;
+    return true;
+}
+
+
+constexpr UINT kRefreshCaretMsg = WM_APP + 0x4E41;
+
+using CreateCaret_t = BOOL(WINAPI*)(HWND, HBITMAP, int, int);
+CreateCaret_t CreateCaret_Original = nullptr;
+
+struct CaretState {
+    HBITMAP originalBitmap = nullptr;
+    int originalWidth = 1;
+    int originalHeight = 1;
+    HBITMAP ourBitmap = nullptr;
+    bool seen = false;
+    int outline = 0;
+};
+
+std::unordered_map<HWND, CaretState> g_carets;
+
+int CurrentCaretOutline(HWND hwnd) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    auto it = g_carets.find(hwnd);
+    return it != g_carets.end() ? it->second.outline : 0;
+}
+
+bool IsEditorWindow(HWND hwnd) {
+    return IsWindowClass(hwnd, L"RichEditD2DPT") ||
+           IsWindowClass(hwnd, L"NotepadTextBox");
+}
+
+COLORREF GetAccentColorRef() {
+    DWORD color = 0;
+    BOOL opaque = FALSE;
+    if (SUCCEEDED(DwmGetColorizationColor(&color, &opaque))) {
+        return RGB((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF);
+    }
+    return RGB(0, 120, 212);
+}
+
+HBITMAP MakeSolidCaretBitmap(int width, int height, COLORREF color) {
+    if (width < 1) {
+        width = 1;
+    }
+    if (height < 1) {
+        height = 1;
+    }
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = width;
+    bi.bmiHeader.biHeight = -height;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp || !bits) {
+        if (bmp) {
+            DeleteObject(bmp);
+        }
+        return nullptr;
+    }
+    DWORD pixel = (GetRValue(color) << 16) | (GetGValue(color) << 8) | GetBValue(color);
+    DWORD* px = static_cast<DWORD*>(bits);
+    for (int i = 0; i < width * height; i++) {
+        px[i] = pixel;
+    }
+    return bmp;
+}
+
+int ScaledCaretWidth(HWND hwnd) {
+    int width = g_caretWidth.load();
+    UINT dpi = GetDpiForWindow(hwnd);
+    if (dpi > 96) {
+        width = MulDiv(width, dpi, 96);
+    }
+    if (width < 1) {
+        width = 1;
+    }
+    return width;
+}
+
+using SetCaretPos_t = BOOL(WINAPI*)(int, int);
+SetCaretPos_t SetCaretPos_Original = nullptr;
+
+BOOL WINAPI CreateCaret_Hook(HWND hwnd, HBITMAP bitmap, int width, int height) {
+    if (g_unloading || !hwnd || !IsEditorWindow(hwnd)) {
+        return CreateCaret_Original(hwnd, bitmap, width, height);
+    }
+
+    HBITMAP oldOurs = nullptr;
+    HBITMAP useBitmap = bitmap;
+    int useWidth = ScaledCaretWidth(hwnd);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        CaretState& state = g_carets[hwnd];
+        oldOurs = state.ourBitmap;
+        state.ourBitmap = nullptr;
+        state.originalBitmap = bitmap;
+        state.originalWidth = width > 0 ? width : 1;
+        state.originalHeight = height > 0 ? height : 1;
+        state.seen = true;
+    }
+
+    GUITHREADINFO previous = {};
+    previous.cbSize = sizeof(previous);
+    bool hadCaret = GetGUIThreadInfo(GetCurrentThreadId(), &previous) &&
+                    previous.hwndCaret == hwnd;
+    int previousOutline = CurrentCaretOutline(hwnd);
+
+    bool dark = IsDarkForWindow(GetAncestor(hwnd, GA_ROOT));
+    bool outlined = g_caretOutline.load();
+    COLORREF color = g_caretAccent.load()
+                         ? GetAccentColorRef()
+                         : (dark ? RGB(255, 255, 255)
+                                 : (outlined ? RGB(20, 20, 20) : RGB(0, 0, 0)));
+    int coreHeight = height > 0 ? height : 1;
+    int outline = 0;
+    if (outlined) {
+        UINT dpi = GetDpiForWindow(hwnd);
+        outline = dpi ? MulDiv(1, dpi, 96) : 1;
+        if (outline < 1) {
+            outline = 1;
+        }
+    }
+
+    HBITMAP solid = MakeSolidCaretBitmap(useWidth + 2 * outline,
+                                         coreHeight + 2 * outline, color);
+    if (solid && outline > 0) {
+        DIBSECTION ds = {};
+        if (GetObjectW(solid, sizeof(ds), &ds) == sizeof(ds) && ds.dsBm.bmBits) {
+            // Relative luminance decides which outline contrasts with the core.
+            auto linear = [](BYTE c) -> double {
+                double v = c / 255.0;
+                return v <= 0.04045 ? v / 12.92
+                                    : pow((v + 0.055) / 1.055, 2.4);
+            };
+            double lum = 0.2126 * linear(GetRValue(color)) +
+                         0.7152 * linear(GetGValue(color)) +
+                         0.0722 * linear(GetBValue(color));
+            // Use opaque pixels; zero-valued caret bitmap pixels were not drawn.
+            DWORD core = 0xFF000000 | (GetRValue(color) << 16) |
+                         (GetGValue(color) << 8) | GetBValue(color);
+            DWORD border = lum > 0.179 ? 0xFF0A0A0A : 0xFFFFFFFF;
+            int bw = useWidth + 2 * outline;
+            int bh = coreHeight + 2 * outline;
+            for (int y = 0; y < bh; y++) {
+                DWORD* row = reinterpret_cast<DWORD*>(
+                    static_cast<BYTE*>(ds.dsBm.bmBits) + y * ds.dsBm.bmWidthBytes);
+                for (int x = 0; x < bw; x++) {
+                    if (x < outline || x >= bw - outline ||
+                        y < outline || y >= bh - outline) {
+                        row[x] = border;
+                    } else {
+                        row[x] = core;
+                    }
+                }
+            }
+        } else {
+            outline = 0;
+        }
+    }
+    if (!solid) {
+        outline = 0;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_carets[hwnd].outline = outline;
+        if (solid) {
+            useBitmap = solid;
+            g_carets[hwnd].ourBitmap = solid;
+        }
+    }
+
+    BOOL ok = CreateCaret_Original(
+        hwnd, useBitmap, useWidth + 2 * outline,
+        outline > 0 ? coreHeight + 2 * outline : height);
+    if (!ok && outline > 0) {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_carets[hwnd].outline = 0;
+    }
+
+    if (ok && hadCaret && previousOutline != outline) {
+        // Keep the core at the same position if the editor recreates its caret
+        // and does not immediately set the position again.
+        if (SetCaretPos_Original) {
+            SetCaretPos_Original(
+                previous.rcCaret.left + previousOutline - outline,
+                previous.rcCaret.top + previousOutline - outline);
+        }
+        RECT old = previous.rcCaret;
+        InvalidateRect(hwnd, &old, FALSE);
+        InvalidateRect(hwnd, nullptr, FALSE);
+    }
+
+    if (oldOurs) {
+        DeleteObject(oldOurs);
+    }
+    return ok;
+}
+
+BOOL WINAPI SetCaretPos_Hook(int x, int y);
+
+void RestoreCaretOnUiThread(HWND hwnd);
+
+void RefreshCaretOnUiThread(HWND hwnd) {
+    if (!IsWindow(hwnd) || !IsEditorWindow(hwnd)) {
+        return;
+    }
+
+    GUITHREADINFO info = {};
+    info.cbSize = sizeof(info);
+    if (!GetGUIThreadInfo(GetCurrentThreadId(), &info) || info.hwndCaret != hwnd) {
+        return;
+    }
+
+    int outline = CurrentCaretOutline(hwnd);
+    POINT pos = {info.rcCaret.left + outline, info.rcCaret.top + outline};
+    int height = info.rcCaret.bottom - info.rcCaret.top - 2 * outline;
+    HBITMAP bitmap = nullptr;
+    int originalWidth = 1;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto it = g_carets.find(hwnd);
+        if (it != g_carets.end() && it->second.seen) {
+            bitmap = it->second.originalBitmap;
+            originalWidth = it->second.originalWidth;
+            if (height <= 0) {
+                height = it->second.originalHeight;
+            }
+        }
+    }
+    if (height <= 0) {
+        height = 1;
+    }
+
+    CreateCaret_Hook(hwnd, bitmap, originalWidth, height);
+    SetCaretPos(pos.x, pos.y);
+    ShowCaret(hwnd);
+}
+
+void RestoreCaretOnUiThread(HWND hwnd) {
+    if (!IsWindow(hwnd) || !IsEditorWindow(hwnd)) {
+        return;
+    }
+    GUITHREADINFO info = {};
+    info.cbSize = sizeof(info);
+    if (!GetGUIThreadInfo(GetCurrentThreadId(), &info) || info.hwndCaret != hwnd) {
+        return;
+    }
+    int outline = CurrentCaretOutline(hwnd);
+    POINT pos = {info.rcCaret.left + outline, info.rcCaret.top + outline};
+    HBITMAP bitmap = nullptr;
+    HBITMAP ours = nullptr;
+    int width = 1;
+    int height = info.rcCaret.bottom - info.rcCaret.top - 2 * outline;
+    bool seen = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto it = g_carets.find(hwnd);
+        if (it != g_carets.end() && it->second.seen) {
+            seen = true;
+            bitmap = it->second.originalBitmap;
+            width = it->second.originalWidth;
+            if (height <= 0) {
+                height = it->second.originalHeight;
+            }
+            ours = it->second.ourBitmap;
+            it->second.ourBitmap = nullptr;
+            it->second.outline = 0;
+        }
+    }
+    if (!seen || !CreateCaret_Original) {
+        return;
+    }
+    CreateCaret_Original(hwnd, bitmap, width, height > 0 ? height : 1);
+    SetCaretPos(pos.x, pos.y);
+    ShowCaret(hwnd);
+    if (outline > 0) {
+        InvalidateRect(hwnd, nullptr, FALSE);
+    }
+    if (ours) {
+        DeleteObject(ours);
+    }
+}
+
+void RequestCaretRefresh() {
+    std::vector<HWND> editors;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        editors.reserve(g_subclassedChildren.size());
+        for (HWND hwnd : g_subclassedChildren) {
+            editors.push_back(hwnd);
+        }
+    }
+    for (HWND hwnd : editors) {
+        if (IsWindow(hwnd)) {
+            PostMessageW(hwnd, kRefreshCaretMsg, 0, 0);
+        }
+    }
+}
+
 void ApplyBackdrop(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) {
         return;
@@ -470,17 +879,141 @@ bool FillCoversMostOfTarget(ID2D1RenderTarget* target,
     return fillWidth >= size.width * 0.8f && fillHeight >= size.height * 0.8f;
 }
 
+using PushAxisAlignedClip_t =
+    void(STDMETHODCALLTYPE*)(ID2D1RenderTarget*, const D2D1_RECT_F*,
+                             D2D1_ANTIALIAS_MODE);
+using PopAxisAlignedClip_t = void(STDMETHODCALLTYPE*)(ID2D1RenderTarget*);
+
+PushAxisAlignedClip_t PushAxisAlignedClip_Hwnd_Original = nullptr;
+PushAxisAlignedClip_t PushAxisAlignedClip_DC_Original = nullptr;
+PopAxisAlignedClip_t PopAxisAlignedClip_Hwnd_Original = nullptr;
+PopAxisAlignedClip_t PopAxisAlignedClip_DC_Original = nullptr;
+
+struct ClipEntry {
+    ID2D1RenderTarget* target = nullptr;
+    D2D1_RECT_F rect = {};
+    D2D1_ANTIALIAS_MODE mode = D2D1_ANTIALIAS_MODE_ALIASED;
+    bool dc = false;
+};
+
+constexpr int kMaxClips = 16;
+thread_local ClipEntry g_clips[kMaxClips];
+thread_local int g_clipCount = 0;
+thread_local bool g_clipTargetIsDC = false;
+
+void NotePushClip(ID2D1RenderTarget* target,
+                  const D2D1_RECT_F* rect,
+                  D2D1_ANTIALIAS_MODE mode) {
+    if (g_clipCount < kMaxClips && rect) {
+        g_clips[g_clipCount].target = target;
+        g_clips[g_clipCount].rect = *rect;
+        g_clips[g_clipCount].mode = mode;
+        g_clips[g_clipCount].dc = g_clipTargetIsDC;
+        g_clipCount++;
+    }
+}
+
+void NotePopClip() {
+    if (g_clipCount > 0) {
+        g_clipCount--;
+    }
+}
+
+void STDMETHODCALLTYPE
+PushAxisAlignedClip_Hwnd_Hook(ID2D1RenderTarget* self,
+                              const D2D1_RECT_F* rect,
+                              D2D1_ANTIALIAS_MODE mode) {
+    g_clipTargetIsDC = false;
+    NotePushClip(self, rect, mode);
+    PushAxisAlignedClip_Hwnd_Original(self, rect, mode);
+}
+
+void STDMETHODCALLTYPE
+PushAxisAlignedClip_DC_Hook(ID2D1RenderTarget* self,
+                            const D2D1_RECT_F* rect,
+                            D2D1_ANTIALIAS_MODE mode) {
+    g_clipTargetIsDC = true;
+    NotePushClip(self, rect, mode);
+    PushAxisAlignedClip_DC_Original(self, rect, mode);
+}
+
+void STDMETHODCALLTYPE PopAxisAlignedClip_Hwnd_Hook(ID2D1RenderTarget* self) {
+    NotePopClip();
+    PopAxisAlignedClip_Hwnd_Original(self);
+}
+
+void STDMETHODCALLTYPE PopAxisAlignedClip_DC_Hook(ID2D1RenderTarget* self) {
+    NotePopClip();
+    PopAxisAlignedClip_DC_Original(self);
+}
+
+void PushClipRaw(ID2D1RenderTarget* target,
+                 const D2D1_RECT_F& rect,
+                 D2D1_ANTIALIAS_MODE mode,
+                 bool dc) {
+    if (dc && PushAxisAlignedClip_DC_Original) {
+        PushAxisAlignedClip_DC_Original(target, &rect, mode);
+    } else if (!dc && PushAxisAlignedClip_Hwnd_Original) {
+        PushAxisAlignedClip_Hwnd_Original(target, &rect, mode);
+    } else {
+        target->PushAxisAlignedClip(&rect, mode);
+    }
+}
+
+void PopClipRaw(ID2D1RenderTarget* target, bool dc) {
+    if (dc && PopAxisAlignedClip_DC_Original) {
+        PopAxisAlignedClip_DC_Original(target);
+    } else if (!dc && PopAxisAlignedClip_Hwnd_Original) {
+        PopAxisAlignedClip_Hwnd_Original(target);
+    } else {
+        target->PopAxisAlignedClip();
+    }
+}
+
 void ReplaceFill(ID2D1RenderTarget* target,
                  const D2D1_RECT_F& rect,
                  const D2D1_COLOR_F& color,
                  Clear_t clearOrig) {
-    target->PushAxisAlignedClip(rect, D2D1_ANTIALIAS_MODE_ALIASED);
+    bool dc = clearOrig && clearOrig == Clear_DC_Original;
+    PushClipRaw(target, rect, D2D1_ANTIALIAS_MODE_ALIASED, dc);
     if (clearOrig) {
         clearOrig(target, &color);
     } else {
         target->Clear(color);
     }
-    target->PopAxisAlignedClip();
+    PopClipRaw(target, dc);
+}
+
+// Draw the current-line band even if Notepad has clipped this paint to a
+// short slice (empty lines can be clipped to a few pixels). Temporarily
+// lift axis-aligned clips, paint the full line box, then restore them.
+void ReplaceFillIgnoringClips(ID2D1RenderTarget* target,
+                              const D2D1_RECT_F& rect,
+                              const D2D1_COLOR_F& color,
+                              Clear_t clearOrig) {
+    bool dc = clearOrig && clearOrig == Clear_DC_Original;
+    int saved = g_clipCount;
+    ClipEntry local[kMaxClips];
+    for (int i = 0; i < saved; i++) {
+        local[i] = g_clips[i];
+    }
+    for (int i = saved - 1; i >= 0; i--) {
+        if (local[i].target == target) {
+            PopClipRaw(target, local[i].dc);
+        }
+    }
+    PushClipRaw(target, rect, D2D1_ANTIALIAS_MODE_ALIASED, dc);
+    if (clearOrig) {
+        clearOrig(target, &color);
+    } else {
+        target->Clear(color);
+    }
+    PopClipRaw(target, dc);
+    for (int i = 0; i < saved; i++) {
+        if (local[i].target == target) {
+            PushClipRaw(target, local[i].rect, local[i].mode, local[i].dc);
+        }
+    }
 }
 
 bool SameColor(const D2D1_COLOR_F& a, const D2D1_COLOR_F& b) {
@@ -498,6 +1031,98 @@ bool FillSpansTargetWidth(ID2D1RenderTarget* target,
            rect.right - rect.left >= size.width * 0.95f;
 }
 
+// The current-line band is full width and hugs the caret: Notepad draws it a
+// little taller than the caret, with a small margin above and below. Partial
+// background repaints use the same color, but they either miss the caret or
+// extend well past it (for example down to the bottom of the editor).
+bool IsCurrentLineFill(ID2D1RenderTarget* target, const D2D1_RECT_F& rect) {
+    if (!g_haveCaret || !FillSpansTargetWidth(target, rect) ||
+        FillCoversMostOfTarget(target, rect)) {
+        return false;
+    }
+
+    float scale = g_paintDpiScale;
+    float caretTop = g_caretRect.top * scale;
+    float caretBottom = g_caretRect.bottom * scale;
+    float caretHeight = caretBottom - caretTop;
+    if (caretHeight <= 0.0f) {
+        return false;
+    }
+
+    float caretMiddle = (caretTop + caretBottom) * 0.5f;
+    if (caretMiddle < rect.top || caretMiddle > rect.bottom) {
+        return false;
+    }
+
+    float margin = caretHeight * 1.25f;
+    if (rect.top < caretTop - margin || rect.bottom > caretBottom + margin) {
+        return false;
+    }
+
+    float fillHeight = rect.bottom - rect.top;
+    return fillHeight <= caretHeight * 3.0f;
+}
+
+
+int FontLineHeightPx(HWND hwnd) {
+    if (!hwnd) {
+        return 0;
+    }
+    HFONT font = reinterpret_cast<HFONT>(SendMessageW(hwnd, WM_GETFONT, 0, 0));
+    HDC hdc = GetDC(hwnd);
+    if (!hdc) {
+        return 0;
+    }
+    HGDIOBJ old = nullptr;
+    if (font) {
+        old = SelectObject(hdc, font);
+    }
+    TEXTMETRICW tm = {};
+    int height = 0;
+    if (GetTextMetricsW(hdc, &tm)) {
+        height = tm.tmHeight + tm.tmExternalLeading;
+        if (height < tm.tmHeight) {
+            height = tm.tmHeight;
+        }
+    }
+    if (old) {
+        SelectObject(hdc, old);
+    }
+    ReleaseDC(hwnd, hdc);
+    return height;
+}
+
+// One line high, aligned to the top of the system caret. On an empty line the
+// caret can be only a few pixels tall, so use the larger of the caret height
+// and the font's line height.
+bool GetCaretLineRect(ID2D1RenderTarget* target, D2D1_RECT_F* out) {
+    if (!g_haveCaret) {
+        return false;
+    }
+    float scale = g_paintDpiScale;
+    float top = g_caretRect.top * scale;
+    float bottom = g_caretRect.bottom * scale;
+    int caretPx = g_caretRect.bottom - g_caretRect.top;
+    int fontPx = FontLineHeightPx(g_paintingEditorHwnd);
+    if (fontPx > caretPx) {
+        bottom = top + fontPx * scale;
+    }
+    if (bottom - top <= 0.5f) {
+        return false;
+    }
+    top = floorf(top + 0.5f);
+    bottom = floorf(bottom + 0.5f);
+    if (bottom <= top) {
+        return false;
+    }
+    D2D1_SIZE_F size = target->GetSize();
+    out->left = 0.0f;
+    out->top = top;
+    out->right = size.width;
+    out->bottom = bottom;
+    return true;
+}
+
 void HandleFillRectangle(ID2D1RenderTarget* self,
                          const D2D1_RECT_F* rect,
                          ID2D1Brush* brush,
@@ -509,6 +1134,19 @@ void HandleFillRectangle(ID2D1RenderTarget* self,
                                             (void**)&solid))) {
             D2D1_COLOR_F col = solid->GetColor();
             solid->Release();
+            bool grayish = fabsf(col.r - col.g) < 0.05f &&
+                           fabsf(col.g - col.b) < 0.05f;
+            if (!grayish && rect->right - rect->left > 2.0f &&
+                rect->bottom - rect->top > 2.0f) {
+                // Selection and find highlights are colored, unlike the
+                // editor background. Hide the current-line band while one
+                // of those is visible.
+                g_paintHasSelection = true;
+                D2D1_RECT_F line = {};
+                if (GetCaretLineRect(self, &line)) {
+                    ReplaceFillIgnoringClips(self, line, g_paintTint, origClear);
+                }
+            }
             if (IsLikelyEditorBackgroundColor(col)) {
                 bool replace = false;
                 if (FillCoversMostOfTarget(self, *rect)) {
@@ -526,7 +1164,28 @@ void HandleFillRectangle(ID2D1RenderTarget* self,
                         FillSpansTargetWidth(self, *rect);
                 }
                 if (replace) {
+                    // Paint the background fill with the editor tint first.
+                    // Notepad's current-line fill is taller than one line
+                    // (about 35px for a 19px line), so recoloring that whole
+                    // rect would bleed into the lines above and below.
                     ReplaceFill(self, *rect, g_paintTint, origClear);
+                    if (g_currentLineHighlight.load() > 0 && !g_paintHasSelection) {
+                        D2D1_RECT_F line = {};
+                        if (GetCaretLineRect(self, &line)) {
+                            bool overlaps = rect->right > line.left &&
+                                            rect->left < line.right &&
+                                            rect->bottom > line.top &&
+                                            rect->top < line.bottom;
+                            if (overlaps) {
+                                // The fill Notepad uses on an empty line can be
+                                // only a few pixels tall. Paint the whole line
+                                // box, one line high, rather than the overlap.
+                                ReplaceFillIgnoringClips(
+                                    self, line, MakeCurrentLineColor(g_paintDark),
+                                    origClear);
+                            }
+                        }
+                    }
                     return;
                 }
             }
@@ -549,6 +1208,19 @@ void STDMETHODCALLTYPE FillRectangle_DC_Hook(ID2D1RenderTarget* self,
                         Clear_DC_Original);
 }
 
+
+void PaintCurrentLineBand(ID2D1RenderTarget* self, Clear_t origClear) {
+    if (g_currentLineHighlight.load() <= 0 || g_paintHasSelection) {
+        return;
+    }
+    D2D1_RECT_F line = {};
+    if (!GetCaretLineRect(self, &line)) {
+        return;
+    }
+    ReplaceFillIgnoringClips(self, line, MakeCurrentLineColor(g_paintDark),
+                                 origClear);
+}
+
 void STDMETHODCALLTYPE Clear_Hwnd_Hook(ID2D1RenderTarget* self,
                                        const D2D1_COLOR_F* color) {
     if (!g_unloading && g_inEditorPaint && color &&
@@ -556,6 +1228,7 @@ void STDMETHODCALLTYPE Clear_Hwnd_Hook(ID2D1RenderTarget* self,
         g_paintedBackground = *color;
         g_havePaintedBackground = true;
         Clear_Hwnd_Original(self, &g_paintTint);
+        PaintCurrentLineBand(self, Clear_Hwnd_Original);
         return;
     }
     Clear_Hwnd_Original(self, color);
@@ -568,6 +1241,7 @@ void STDMETHODCALLTYPE Clear_DC_Hook(ID2D1RenderTarget* self,
         g_paintedBackground = *color;
         g_havePaintedBackground = true;
         Clear_DC_Original(self, &g_paintTint);
+        PaintCurrentLineBand(self, Clear_DC_Original);
         return;
     }
     Clear_DC_Original(self, color);
@@ -671,6 +1345,8 @@ void HookD2D() {
     void* dcClearPtr = nullptr;
     void* dcAaPtr = nullptr;
     void* dcCompatPtr = nullptr;
+    void* dcPushPtr = nullptr;
+    void* dcPopPtr = nullptr;
 
     ID2D1DCRenderTarget* dcTarget = nullptr;
     if (SUCCEEDED(factory->CreateDCRenderTarget(&props, &dcTarget)) &&
@@ -680,12 +1356,16 @@ void HookD2D() {
         dcClearPtr = vtbl[kVtblTargetClear];
         dcAaPtr = vtbl[kVtblTargetSetTextAntialiasMode];
         dcCompatPtr = vtbl[kVtblTargetCreateCompatible];
+        dcPushPtr = vtbl[kVtblTargetPushAxisAlignedClip];
+        dcPopPtr = vtbl[kVtblTargetPopAxisAlignedClip];
         dcTarget->Release();
     }
 
     void* hwndFillPtr = nullptr;
     void* hwndClearPtr = nullptr;
     void* hwndAaPtr = nullptr;
+    void* hwndPushPtr = nullptr;
+    void* hwndPopPtr = nullptr;
 
     HWND dummyHwnd = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 1, 1,
                                      nullptr, nullptr, nullptr, nullptr);
@@ -700,6 +1380,8 @@ void HookD2D() {
             hwndFillPtr = vtbl[kVtblTargetFillRectangle];
             hwndClearPtr = vtbl[kVtblTargetClear];
             hwndAaPtr = vtbl[kVtblTargetSetTextAntialiasMode];
+            hwndPushPtr = vtbl[kVtblTargetPushAxisAlignedClip];
+            hwndPopPtr = vtbl[kVtblTargetPopAxisAlignedClip];
             hwndTarget->Release();
         }
         DestroyWindow(dummyHwnd);
@@ -751,14 +1433,195 @@ void HookD2D() {
             &SetTextAntialiasMode_Hwnd_Original);
     }
 
+    if (dcPushPtr) {
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<PushAxisAlignedClip_t>(dcPushPtr),
+            PushAxisAlignedClip_DC_Hook, &PushAxisAlignedClip_DC_Original);
+    }
+    if (dcPopPtr) {
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<PopAxisAlignedClip_t>(dcPopPtr),
+            PopAxisAlignedClip_DC_Hook, &PopAxisAlignedClip_DC_Original);
+    }
+    if (hwndPushPtr && hwndPushPtr != dcPushPtr) {
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<PushAxisAlignedClip_t>(hwndPushPtr),
+            PushAxisAlignedClip_Hwnd_Hook, &PushAxisAlignedClip_Hwnd_Original);
+    } else if (hwndPushPtr && hwndPushPtr == dcPushPtr) {
+        PushAxisAlignedClip_Hwnd_Original = PushAxisAlignedClip_DC_Original;
+    }
+    if (hwndPopPtr && hwndPopPtr != dcPopPtr) {
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<PopAxisAlignedClip_t>(hwndPopPtr),
+            PopAxisAlignedClip_Hwnd_Hook, &PopAxisAlignedClip_Hwnd_Original);
+    } else if (hwndPopPtr && hwndPopPtr == dcPopPtr) {
+        PopAxisAlignedClip_Hwnd_Original = PopAxisAlignedClip_DC_Original;
+    }
+
     factory->Release();
+}
+
+bool EditorHasSelection(HWND hwnd) {
+    struct LocalCharRange {
+        LONG cpMin;
+        LONG cpMax;
+    } range = {};
+    range.cpMin = -1;
+    range.cpMax = -1;
+    SendMessageW(hwnd, 0x0434, 0, reinterpret_cast<LPARAM>(&range));
+    if (range.cpMin >= 0 && range.cpMax >= 0) {
+        return range.cpMin != range.cpMax;
+    }
+    DWORD start = 0;
+    DWORD end = 0;
+    LRESULT packed = SendMessageW(hwnd, EM_GETSEL,
+                                  reinterpret_cast<WPARAM>(&start),
+                                  reinterpret_cast<LPARAM>(&end));
+    if (start != end) {
+        return true;
+    }
+    DWORD packedStart = LOWORD(packed);
+    DWORD packedEnd = HIWORD(packed);
+    return packedStart != packedEnd;
+}
+
+void RememberAndInvalidateStaleBand(HWND hwnd) {
+    RECT client = {};
+    GetClientRect(hwnd, &client);
+
+    RECT current = {};
+    bool haveCurrent = g_haveCaret && !g_paintHasSelection &&
+                       g_currentLineHighlight.load() > 0;
+    if (haveCurrent) {
+        current = g_caretRect;
+        int fontPx = FontLineHeightPx(hwnd);
+        if (fontPx > current.bottom - current.top) {
+            current.bottom = current.top + fontPx;
+        }
+        current.left = client.left;
+        current.right = client.right;
+        if (current.bottom <= current.top) {
+            haveCurrent = false;
+        }
+    }
+
+    RECT stale = {};
+    bool haveStale = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        BandState& state = g_lastBands[hwnd];
+        if (state.valid) {
+            bool same = haveCurrent && state.line.top == current.top &&
+                        state.line.bottom == current.bottom;
+            if (!same) {
+                stale = state.line;
+                stale.left = client.left;
+                stale.right = client.right;
+                haveStale = stale.bottom > stale.top;
+            }
+        }
+        if (haveCurrent) {
+            state.line = current;
+            state.valid = true;
+        } else {
+            state.valid = false;
+        }
+    }
+
+    if (haveStale) {
+        // The previous band may sit outside this paint's update region,
+        // especially to the right of a partial selection repaint. Force that
+        // row to be redrawn so the background replace clears the old band.
+        InvalidateRect(hwnd, &stale, FALSE);
+    }
+}
+
+BOOL WINAPI SetCaretPos_Hook(int x, int y) {
+    HWND caretHwnd = nullptr;
+    RECT before = {};
+    int outline = 0;
+    GUITHREADINFO info = {};
+    info.cbSize = sizeof(info);
+    if (GetGUIThreadInfo(GetCurrentThreadId(), &info) && info.hwndCaret &&
+        IsEditorWindow(info.hwndCaret)) {
+        outline = CurrentCaretOutline(info.hwndCaret);
+        if (!g_unloading) {
+            caretHwnd = info.hwndCaret;
+            before = info.rcCaret;
+            if (outline > 0) {
+                InflateRect(&before, -outline, -outline);
+            }
+        }
+    }
+
+    BOOL ok = SetCaretPos_Original(x - outline, y - outline);
+
+    if (caretHwnd && before.top != y) {
+        RECT client = {};
+        GetClientRect(caretHwnd, &client);
+        RECT stale = before;
+        int fontPx = FontLineHeightPx(caretHwnd);
+        if (fontPx > stale.bottom - stale.top) {
+            stale.bottom = stale.top + fontPx;
+        }
+        stale.left = client.left;
+        stale.right = client.right;
+        if (stale.bottom > stale.top) {
+            InvalidateRect(caretHwnd, &stale, FALSE);
+        }
+
+        RECT stored = {};
+        bool haveStored = false;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            auto it = g_lastBands.find(caretHwnd);
+            if (it != g_lastBands.end() && it->second.valid) {
+                stored = it->second.line;
+                haveStored = true;
+            }
+        }
+        if (haveStored) {
+            stored.left = client.left;
+            stored.right = client.right;
+            if (stored.bottom > stored.top &&
+                (stored.top != stale.top || stored.bottom != stale.bottom)) {
+                InvalidateRect(caretHwnd, &stored, FALSE);
+            }
+        }
+    }
+    return ok;
 }
 
 void BeginEditorPaint(HWND hwnd) {
     g_inEditorPaint = true;
+    g_clipCount = 0;
     g_paintingEditorHwnd = hwnd;
     HWND root = GetAncestor(hwnd, GA_ROOT);
-    g_paintTint = MakeEditorTintColor(IsDarkForWindow(root));
+    g_paintDark = IsDarkForWindow(root);
+    g_paintTint = MakeEditorTintColor(g_paintDark);
+
+    g_haveCaret = GetCaretRectInEditor(hwnd, &g_caretRect);
+    g_paintHasSelection = EditorHasSelection(hwnd);
+    UINT dpi = GetDpiForWindow(hwnd);
+    g_paintDpiScale = dpi ? 96.0f / static_cast<float>(dpi) : 1.0f;
+    // stale invalidation moved after paint
+}
+
+using GetCaretPos_t = BOOL(WINAPI*)(LPPOINT);
+GetCaretPos_t GetCaretPos_Original = nullptr;
+
+BOOL WINAPI GetCaretPos_Hook(LPPOINT point) {
+    BOOL ok = GetCaretPos_Original(point);
+    if (ok && point) {
+        GUITHREADINFO info = {};
+        info.cbSize = sizeof(info);
+        if (GetGUIThreadInfo(GetCurrentThreadId(), &info) && info.hwndCaret) {
+            int outline = CurrentCaretOutline(info.hwndCaret);
+            point->x += outline;
+            point->y += outline;
+        }
+    }
+    return ok;
 }
 
 LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
@@ -782,17 +1645,63 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
         bool prevIn = g_inEditorPaint;
         HWND prevHwnd = g_paintingEditorHwnd;
         D2D1_COLOR_F prevTint = g_paintTint;
+        bool prevDark = g_paintDark;
+        bool prevHaveCaret = g_haveCaret;
+        RECT prevCaret = g_caretRect;
+        float prevScale = g_paintDpiScale;
+        bool prevSelection = g_paintHasSelection;
         BeginEditorPaint(hwnd);
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
         g_inEditorPaint = prevIn;
         g_paintingEditorHwnd = prevHwnd;
         g_paintTint = prevTint;
+        g_paintDark = prevDark;
+        g_haveCaret = prevHaveCaret;
+        g_caretRect = prevCaret;
+        g_paintDpiScale = prevScale;
+        g_paintHasSelection = prevSelection;
+        return r;
+    }
+
+    if (msg == kRefreshCaretMsg) {
+        if (wParam == 1) {
+            RestoreCaretOnUiThread(hwnd);
+        } else {
+            RefreshCaretOnUiThread(hwnd);
+        }
+        return 0;
+    }
+
+    if ((msg == WM_DPICHANGED || msg == WM_DPICHANGED_AFTERPARENT) &&
+        dwRefData == 1) {
+        LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
+        PostMessageW(hwnd, kRefreshCaretMsg, 0, 0);
+        return r;
+    }
+
+    if (msg == WM_KEYUP || msg == WM_LBUTTONUP || msg == WM_CHAR) {
+        LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
+        if (dwRefData == 1 && !g_unloading) {
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
         return r;
     }
 
     if (msg == WM_NCDESTROY) {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        g_subclassedChildren.erase(hwnd);
+        HBITMAP ours = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_subclassedChildren.erase(hwnd);
+            auto it = g_carets.find(hwnd);
+            if (it != g_carets.end()) {
+                ours = it->second.ourBitmap;
+                g_carets.erase(it);
+            }
+            g_lastBands.erase(hwnd);
+        }
+        if (ours) {
+            DeleteObject(ours);
+        }
     }
 
     return DefSubclassProc(hwnd, msg, wParam, lParam);
@@ -1038,6 +1947,12 @@ BOOL Wh_ModInit() {
                                    &DwmExtendFrameIntoClientArea_Original);
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                    &CreateWindowExW_Original);
+    WindhawkUtils::SetFunctionHook(CreateCaret, CreateCaret_Hook,
+                                   &CreateCaret_Original);
+    WindhawkUtils::SetFunctionHook(SetCaretPos, SetCaretPos_Hook,
+                                   &SetCaretPos_Original);
+    WindhawkUtils::SetFunctionHook(GetCaretPos, GetCaretPos_Hook,
+                                   &GetCaretPos_Original);
 
     HookD2D();
 
@@ -1046,6 +1961,7 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     EnumWindows(EnumExistingWindowsProc, 0);
+    RequestCaretRefresh();
 }
 
 void Wh_ModSettingsChanged() {
@@ -1065,6 +1981,8 @@ void Wh_ModSettingsChanged() {
             ApplyBackdrop(hwnd);
         }
     }
+
+    RequestCaretRefresh();
 }
 
 void Wh_ModBeforeUninit() {
@@ -1088,6 +2006,7 @@ void Wh_ModUninit() {
 
     for (HWND hwnd : children) {
         if (IsWindow(hwnd)) {
+            SendMessageW(hwnd, kRefreshCaretMsg, 1, 0);
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd,
                                                              ChildSubclassProc);
         }
