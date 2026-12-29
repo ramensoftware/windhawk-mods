@@ -663,6 +663,7 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <winioctl.h>
 #include <ctime>
 #include <winreg.h>
 #include <sddl.h>
@@ -8093,6 +8094,73 @@ std::vector<std::wstring> WallpaperScanRoots() {
     return roots;
 }
 
+// Only retain directory notifications on positively identified internal storage.
+// DRIVE_FIXED alone also covers many USB enclosures. Unknown storage remains
+// usable via the normal scan-on-open fallback.
+static bool IsWatchableStorageBus(STORAGE_BUS_TYPE bus) {
+    switch (bus) {
+        case BusTypeAta:
+        case BusTypeSata:
+        case BusTypeNvme:
+        case BusTypeScsi:
+        case BusTypeSas:
+        case BusTypeRAID:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool IsWatchableVolumeStorage(const wchar_t* mountPoint) {
+    wchar_t volumeName[MAX_PATH]{};
+    if (!GetVolumeNameForVolumeMountPointW(mountPoint, volumeName, ARRAYSIZE(volumeName)))
+        return false;
+    const size_t length = wcslen(volumeName);
+    if (!length || volumeName[length - 1] != L'\\') return false;
+    volumeName[length - 1] = L'\0';
+
+    // Query metadata only. The handle is closed on every return (also if
+    // allocating the descriptor throws) before a directory watch is opened.
+    struct VolumeProbe {
+        HANDLE handle;
+        ~VolumeProbe() { if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle); }
+    } volume{CreateFileW(volumeName, 0,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, 0, nullptr)};
+    if (volume.handle == INVALID_HANDLE_VALUE) return false;
+
+    STORAGE_PROPERTY_QUERY query{};
+    query.PropertyId = StorageDeviceProperty;
+    query.QueryType = PropertyStandardQuery;
+    STORAGE_DESCRIPTOR_HEADER header{};
+    DWORD returned = 0;
+    if (!DeviceIoControl(volume.handle, IOCTL_STORAGE_QUERY_PROPERTY,
+            &query, sizeof(query), &header, sizeof(header), &returned, nullptr) ||
+        returned < sizeof(header) || header.Size < sizeof(STORAGE_DEVICE_DESCRIPTOR) ||
+        header.Size > 65536) return false;
+
+    // Storage descriptors have variable-length trailing fields.
+    std::vector<BYTE> bytes(header.Size);
+    if (!DeviceIoControl(volume.handle, IOCTL_STORAGE_QUERY_PROPERTY,
+            &query, sizeof(query), bytes.data(), static_cast<DWORD>(bytes.size()),
+            &returned, nullptr) || returned < sizeof(STORAGE_DEVICE_DESCRIPTOR) ||
+        returned > bytes.size()) return false;
+    STORAGE_DEVICE_DESCRIPTOR descriptor{};
+    memcpy(&descriptor, bytes.data(), sizeof(descriptor));
+    if (descriptor.Version < sizeof(descriptor) || descriptor.Size < sizeof(descriptor) ||
+        descriptor.Size > returned || descriptor.RemovableMedia ||
+        !IsWatchableStorageBus(descriptor.BusType)) return false;
+
+    // Also cover hot-removable devices using an otherwise internal bus,
+    // such as an eSATA disk or an externally attached PCIe/NVMe enclosure.
+    STORAGE_HOTPLUG_INFO hotplug{};
+    hotplug.Size = sizeof(hotplug);
+    if (!DeviceIoControl(volume.handle, IOCTL_STORAGE_GET_HOTPLUG_INFO,
+            nullptr, 0, &hotplug, sizeof(hotplug), &returned, nullptr) ||
+        returned < sizeof(hotplug) || hotplug.Size < sizeof(hotplug)) return false;
+    return !hotplug.MediaRemovable && !hotplug.MediaHotplug && !hotplug.DeviceHotplug;
+}
+
 // Avoid retained handles on removable volumes and shares, including mounted
 // volumes. All probing happens on the worker, not the picker UI.
 bool CanWatchWallpaperSource(const std::wstring& root) {
@@ -8105,7 +8173,8 @@ bool CanWatchWallpaperSource(const std::wstring& root) {
     std::wstring volume(32768, L'\0');
     return GetVolumePathNameW(root.c_str(), volume.data(),
                               static_cast<DWORD>(volume.size())) &&
-           GetDriveTypeW(volume.c_str()) == DRIVE_FIXED;
+           GetDriveTypeW(volume.c_str()) == DRIVE_FIXED &&
+           IsWatchableVolumeStorage(volume.c_str());
 }
 
 DWORD WINAPI SourceWatchThreadProc(void* parameter) {
@@ -8118,6 +8187,8 @@ DWORD WINAPI SourceWatchThreadProc(void* parameter) {
             if (CanWatchWallpaperSource(root)) {
                 auto candidate = std::make_unique<WallpaperSourceWatch>(job->owner, root);
                 if (candidate->active.load()) watch = std::move(candidate);
+            } else {
+                Wh_Log(L"[Sources] Using scan-on-open for source: %ls", root.c_str());
             }
         } catch (...) {
             Wh_Log(L"[Sources] Could not initialize source watch");
@@ -33364,7 +33435,7 @@ DWORD WINAPI UiThreadProc(void*) {
     return 0;
 }
 
-// Native settings shell ported from windhawk-mawaqit v0.9.1.
+// Native settings shell ported from windhawk-mawaqit.
 // XAML hosting, page structure and cards in that implementation were adapted
 // from Taskbar Fluent Media Player by Salyts & GR0UD (MIT).
 namespace native_settings {
@@ -33934,7 +34005,7 @@ static UINT GlobalShortcutId(std::wstring_view key) {
 }
 static bool s_light{};
 
-// EMBERVEIL_SETTINGS_UI_BEGIN brush_card (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN brush_card
 static wuxm::SolidColorBrush Brush(uint8_t a,uint8_t r,uint8_t g,uint8_t b)
 {
     return wuxm::SolidColorBrush(winrt::Windows::UI::Color{a,r,g,b});
@@ -33957,7 +34028,7 @@ static std::wstring EmberveilTranslateLabel(std::wstring_view value){
     return std::wstring(value);
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN text (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN text
 static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
 {
     wuxc::TextBlock t;
@@ -33972,7 +34043,7 @@ static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
 }
 // EMBERVEIL_SETTINGS_UI_END text
 
-// EMBERVEIL_SETTINGS_UI_BEGIN clipboard (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN clipboard
 static std::wstring Quote(const std::wstring& s)
 {
     std::wstring out=L"\"";
@@ -34010,7 +34081,7 @@ static bool CopyText(const std::wstring& json)
 }
 // EMBERVEIL_SETTINGS_UI_END clipboard
 
-// EMBERVEIL_SETTINGS_UI_BEGIN motion (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN motion
 static bool MotionOn()
 {
     BOOL enabled=TRUE;
@@ -34094,7 +34165,7 @@ static wma::TransitionCollection EntranceTransitions(double fromY) {
 }
 // EMBERVEIL_SETTINGS_UI_END motion
 
-// EMBERVEIL_SETTINGS_UI_BEGIN controls (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN controls
 // Host-independent templates for ordinary controls. These use the same
 // Windows.UI.Xaml controls, but no host-provided default control template.
 static wuxc::ControlTemplate EmberveilTemplate(std::wstring xaml) {
@@ -34348,7 +34419,7 @@ static wux::UIElement EmberveilDropdownPreview(const std::vector<std::wstring>& 
     return nullptr;
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN dropdown (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN dropdown
 struct DropdownState {
     std::vector<std::wstring> labels, themes;
     int sel = 0;
@@ -35311,7 +35382,7 @@ static std::wstring FinishSettingsSave(SettingsDraft& initial, SettingsDraft& dr
                             : L"Saved to Windhawk. Newer changes are still unsaved.";
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN settings_view (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN settings_view
 struct SettingsView {
     HWND owner = nullptr;
     std::map<std::wstring, std::wstring> initial, draft;
@@ -36505,7 +36576,7 @@ static thread_local HWND settingsIsland{};
 static thread_local wuxc::Grid* settingsRoot{};
 static thread_local SettingsView* settingsView{};
 
-// EMBERVEIL_SETTINGS_UI_BEGIN resize (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN resize
 static void ResizeSettingsIsland(HWND host)
 {
     if(!settingsIsland||IsIconic(host))return;
@@ -36607,7 +36678,7 @@ static std::atomic<bool> compatibilitySettingsRequired{false};
 // Native settings presentation primitives. No dependency on the SWS field
 // catalog or XAML. Keep instances on their owning window thread, and keep
 // native control input/keyboard/accessibility behaviour in DefSubclassProc.
-// EMBERVEIL_SETTINGS_UI_BEGIN native_skin (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN native_skin
 struct NativeSettingsSkin {
     COLORREF background{}, surface{}, field{}, hover{}, ink{}, muted{}, edge{}, accent{}, accentInk{};
     bool light=true, highContrast=false;
@@ -38007,7 +38078,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
     PCWSTR stage = L"Initializing WinRT apartment";
     const auto instance=GetModuleHandleW(nullptr);
     constexpr PCWSTR name=L"Windhawk.SimpleWallpaperSwitcher.XamlSettings";
-// EMBERVEIL_SETTINGS_UI_BEGIN host_thread_setup (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_thread_setup
     MSG msg{};
     PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE);
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -38057,7 +38128,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
             SetWindowPos(host,nullptr,mi.rcWork.left+(mi.rcWork.right-mi.rcWork.left-w)/2,
                          mi.rcWork.top+(mi.rcWork.bottom-mi.rcWork.top-h)/2,w,h,SWP_NOZORDER|SWP_NOACTIVATE);
 
-// EMBERVEIL_SETTINGS_UI_BEGIN host_theme (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_theme
             DWORD light=1,bytes=sizeof(light);
             RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                          L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes);
@@ -38086,7 +38157,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
             view.ReadDraft();
             wuxc::Grid root{nullptr};
             try {
-// EMBERVEIL_SETTINGS_UI_BEGIN host_attach (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_attach
                 auto native=source.as<IDesktopWindowXamlSourceNative>();
                 winrt::check_hresult(native->AttachToWindow(host));
                 HWND island{};
@@ -38108,7 +38179,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
                     ShowWindow(host,SW_SHOW);
                     shown = true;
                     SetForegroundWindow(host);
-// EMBERVEIL_SETTINGS_UI_BEGIN host_message_loop (1.0.0)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_message_loop
                     auto native2=source.try_as<IDesktopWindowXamlSourceNative2>();
                     while(GetMessageW(&msg,nullptr,0,0)>0){
                         BOOL handled=FALSE;
