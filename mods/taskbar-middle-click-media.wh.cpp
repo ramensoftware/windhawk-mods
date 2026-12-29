@@ -41,7 +41,6 @@ El navegador puede ofrecer una sola sesión para varias pestañas.
 // ==/WindhawkModReadme==
 
 #include <roapi.h>
-#include <windowsx.h>
 #include <initguid.h>
 #include <uiautomation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -119,6 +118,26 @@ bool IsEmpty(IUIAutomation* automation, HWND taskbar, POINT point) {
     return insideFrame;
 }
 
+HANDLE stopEvent;
+
+// Keep the worker interruptible, including when a player stops responding.
+// No completion delegate may outlive this DLL.
+auto AwaitMedia(auto const& operation) {
+    using winrt::Windows::Foundation::AsyncStatus;
+    if (!operation) {
+        throw winrt::hresult_error(E_POINTER);
+    }
+    ULONGLONG start = GetTickCount64();
+    while (operation.Status() == AsyncStatus::Started) {
+        if (GetTickCount64() - start >= 3000 ||
+            WaitForSingleObject(stopEvent, 15) != WAIT_TIMEOUT) {
+            operation.Cancel();
+            throw winrt::hresult_error(E_ABORT);
+        }
+    }
+    return operation.GetResults();
+}
+
 void PlayPauseKey(HWND taskbar) {
     PostMessageW(taskbar, WM_APPCOMMAND, reinterpret_cast<WPARAM>(taskbar),
                  MAKELPARAM(0, APPCOMMAND_MEDIA_PLAY_PAUSE));
@@ -129,42 +148,48 @@ void PlayPauseKey(HWND taskbar) {
 template <typename Player, typename Range>
 void ToggleGroup(const Range& sessions, std::vector<Player>& paused,
                  auto&& fallback) {
-    std::vector<Player> playing;
+    bool playing = false;
+    std::vector<Player> newlyPaused;
     for (auto const& session : sessions) {
+        if (WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) {
+            return;
+        }
         try {
-            if (session.GetPlaybackInfo().PlaybackStatus() == Status::Playing) {
-                playing.push_back(session);
+            if (!session) {
+                continue;
+            }
+            auto info = session.GetPlaybackInfo();
+            if (info && info.PlaybackStatus() == Status::Playing) {
+                playing = true;
+                if (AwaitMedia(session.TryPauseAsync())) {
+                    newlyPaused.push_back(session);
+                }
             }
         } catch (const winrt::hresult_error&) {
-            // A session can disappear between enumeration and inspection.
+            Wh_Log(L"Session unavailable or pause failed");
         }
     }
-    if (!playing.empty()) {
-        paused.clear();
-        for (auto const& player : playing) {
-            try {
-                if (player.TryPauseAsync().get()) {
-                    paused.push_back(player);
-                }
-            } catch (const winrt::hresult_error&) {
-                Wh_Log(L"Pause unavailable");
-            }
-        }
-        if (paused.empty()) {
-            fallback();
-        }
+
+    // A non-pausable stream can keep reporting Playing on the second click.
+    // Don't lose the saved group or wake up an unrelated player in that case.
+    if (!newlyPaused.empty()) {
+        paused = std::move(newlyPaused);
     } else if (!paused.empty()) {
         for (auto const& player : paused) {
+            if (WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) {
+                return;
+            }
             try {
-                if (player.GetPlaybackInfo().PlaybackStatus() == Status::Paused) {
-                    player.TryPlayAsync().get();
+                auto info = player.GetPlaybackInfo();
+                if (info && info.PlaybackStatus() == Status::Paused) {
+                    AwaitMedia(player.TryPlayAsync());
                 }
             } catch (const winrt::hresult_error&) {
                 Wh_Log(L"Session no longer available");
             }
         }
         paused.clear();
-    } else {
+    } else if (!playing && WaitForSingleObject(stopEvent, 0) == WAIT_TIMEOUT) {
         fallback();
     }
 }
@@ -177,35 +202,73 @@ public:
     void Toggle(HWND taskbar) {
         try {
             if (!manager) {
-                manager = Manager::RequestAsync().get();
+                manager = AwaitMedia(Manager::RequestAsync());
             }
             if (manager) {
                 auto sessions = manager.GetSessions();
+                if (!sessions) {
+                    return;
+                }
                 ToggleGroup(sessions, paused, [&] {
-                    auto current = manager.GetCurrentSession();
-                    if (current && current.GetPlaybackInfo().PlaybackStatus() ==
-                                       Status::Paused) {
-                        if (current.TryPlayAsync().get()) {
-                            return;
+                    if (sessions.Size() == 0) {
+                        PlayPauseKey(taskbar);
+                        return;
+                    }
+                    if (auto current = manager.GetCurrentSession()) {
+                        auto info = current.GetPlaybackInfo();
+                        if (info && info.PlaybackStatus() == Status::Paused) {
+                            AwaitMedia(current.TryPlayAsync());
                         }
                     }
-                    PlayPauseKey(taskbar);
                 });
                 return;
             }
         } catch (const winrt::hresult_error&) {
             manager = nullptr;
         }
-        PlayPauseKey(taskbar);
+        // A failed command might already have taken effect. Don't toggle again.
+        Wh_Log(L"Media controls unavailable");
     }
 };
 
 // Only enqueue middle clicks. UI Automation may call back into Explorer,
 // so all hit tests and media operations run off the taskbar thread.
 HANDLE worker;
-DWORD workerId;
-constexpr UINT kClick = WM_APP + 1;
+HANDLE clickEvent;
+struct Click {
+    HWND taskbar;
+    POINT point;
+};
+SRWLOCK clickLock = SRWLOCK_INIT;
+Click clicks[8];
+size_t firstClick, clickCount;
 decltype(&DispatchMessageW) dispatchOriginal;
+
+void QueueClick(Click click) {
+    AcquireSRWLockExclusive(&clickLock);
+    if (clickCount < ARRAYSIZE(clicks)) {
+        clicks[(firstClick + clickCount) % ARRAYSIZE(clicks)] = click;
+        ++clickCount;
+        SetEvent(clickEvent);
+    }
+    ReleaseSRWLockExclusive(&clickLock);
+}
+
+bool NextClick(Click& click) {
+    HANDLE events[]{stopEvent, clickEvent};
+    if (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, INFINITE) !=
+        WAIT_OBJECT_0 + 1) {
+        return false;
+    }
+    AcquireSRWLockExclusive(&clickLock);
+    click = clicks[firstClick];
+    firstClick = (firstClick + 1) % ARRAYSIZE(clicks);
+    if (--clickCount == 0) {
+        ResetEvent(clickEvent);
+    }
+    ReleaseSRWLockExclusive(&clickLock);
+    return true;
+}
 
 bool MiddleDown(const MSG& msg) {
     if (msg.message == WM_POINTERDOWN && IS_POINTER_THIRDBUTTON_WPARAM(msg.wParam)) {
@@ -229,34 +292,27 @@ LRESULT WINAPI DispatchHook(const MSG* msg) {
             } else if (pointerRoot == root && msg->time == pointerTime) {
                 return dispatchOriginal(msg);
             }
-            PostThreadMessageW(workerId, kClick, reinterpret_cast<WPARAM>(root),
-                               MAKELPARAM(msg->pt.x, msg->pt.y));
+            QueueClick({root, msg->pt});
         }
     }
     return dispatchOriginal(msg);
 }
 
 void RunWorker() {
-    MSG msg{};
+    Click click;
     winrt::com_ptr<IUIAutomation> automation;
     Media media;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.hwnd || msg.message != kClick) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-            continue;
-        }
+    while (NextClick(click)) {
         if (!automation &&
             FAILED(CoCreateInstance(CLSID_CUIAutomation, nullptr,
                                     CLSCTX_INPROC_SERVER,
                                     IID_PPV_ARGS(automation.put())))) {
             continue;
         }
-        HWND taskbar = reinterpret_cast<HWND>(msg.wParam);
-        POINT pt{GET_X_LPARAM(msg.lParam), GET_Y_LPARAM(msg.lParam)};
-        if (IsEmpty(automation.get(), taskbar, pt)) {
+        if (automation && IsEmpty(automation.get(), click.taskbar, click.point) &&
+            WaitForSingleObject(stopEvent, 0) == WAIT_TIMEOUT) {
             Wh_Log(L"Middle click on empty taskbar");
-            media.Toggle(taskbar);
+            media.Toggle(click.taskbar);
         }
     }
 }
@@ -272,25 +328,45 @@ DWORD WINAPI WorkerMain(void*) {
     }
     return 0;
 }
+
+void StopWorker() {
+    if (worker) {
+        SetEvent(stopEvent);
+        WaitForSingleObject(worker, INFINITE);
+        CloseHandle(worker);
+        worker = nullptr;
+    }
+    if (clickEvent) {
+        CloseHandle(clickEvent);
+        clickEvent = nullptr;
+    }
+    if (stopEvent) {
+        CloseHandle(stopEvent);
+        stopEvent = nullptr;
+    }
+}
 }  // namespace
 
 BOOL Wh_ModInit() {
-    if (!Wh_SetFunctionHook(reinterpret_cast<void*>(DispatchMessageW),
-                            reinterpret_cast<void*>(DispatchHook),
-                            reinterpret_cast<void**>(&dispatchOriginal))) {
+    firstClick = clickCount = 0;
+    stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    clickEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (stopEvent && clickEvent) {
+        worker = CreateThread(nullptr, 0, WorkerMain, nullptr, 0, nullptr);
+    }
+    if (!worker || !Wh_SetFunctionHook(reinterpret_cast<void*>(DispatchMessageW),
+                                        reinterpret_cast<void*>(DispatchHook),
+                                        reinterpret_cast<void**>(&dispatchOriginal))) {
+        StopWorker();
         return FALSE;
     }
-    worker = CreateThread(nullptr, 0, WorkerMain, nullptr, 0, &workerId);
-    return worker != nullptr;
+    return TRUE;
+}
+
+void Wh_ModBeforeUninit() {
+    SetEvent(stopEvent);
 }
 
 void Wh_ModUninit() {
-    if (worker) {
-        // The message queue might not exist yet if unloaded during startup.
-        while (!PostThreadMessageW(workerId, WM_QUIT, 0, 0) &&
-               WaitForSingleObject(worker, 10) == WAIT_TIMEOUT) {
-        }
-        WaitForSingleObject(worker, INFINITE);
-        CloseHandle(worker);
-    }
+    StopWorker();
 }
