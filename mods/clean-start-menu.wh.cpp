@@ -265,6 +265,7 @@ Photos in the pictures: [Anders Jildén](https://unsplash.com/photos/uwbajDCODj4
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -1158,7 +1159,7 @@ struct RightDef {
 
 struct Data {
     std::vector<Entry> apps;  // every app from the Apps folder, sorted by name
-    std::vector<Entry> mfu;   // frequently used (already filtered)
+    std::vector<Entry> mfu;   // frequently used, see ComputeMfu
     std::shared_ptr<Node> root;
     std::vector<Entry> recent;
     std::vector<RightDef> right;
@@ -4370,8 +4371,8 @@ static int NextPlace(const std::vector<std::wstring>& lines, int at, int step) {
     for (int i = at + step; i >= 0 && i < (int)lines.size(); i += step) {
         if (lines[i] == L"-")
             gap = i;
-        else if (g_folderFlyout && IsAdded(lines[i]) ? i == FirstAdded(lines)
-                                                     : FolderShown(lines[i]))
+        else if ((g_folderFlyout && IsAdded(lines[i])) ? i == FirstAdded(lines)
+                                                       : FolderShown(lines[i]))
             return gap < 0 ? i : gap;
     }
     return -1;
@@ -6626,7 +6627,7 @@ static void ShowPanes(bool show) {
 // The effect "Slide". On its way the menu ends at the taskbar and gets taller
 // with every picture of the screen, so nothing is ever drawn over the taskbar.
 // Between two pictures all messages are handled as usual. A key or a click ends
-// it at once (see UiThread).
+// it at once, the click does nothing else (see UiThread).
 // ----------------------------------------------------------------------------
 static const float kSlideMs = 200;
 
@@ -6742,12 +6743,17 @@ static void MoveListItem(int from, int to) {
 }
 
 // The address the most used apps have. An app added from All Programs has the
-// one of its shortcut.
+// one of its shortcut. Many shortcuts do not say which app they are, the Apps
+// folder then has the app under the same name.
 static std::wstring AppAddress(const Entry& e) {
     if (Lower(e.parsing).ends_with(L".lnk")) {
         const std::wstring id = LinkAppId(e.parsing);
         if (!id.empty())
             return L"shell:AppsFolder\\" + id;
+        if (g_ui)
+            for (auto& a : g_ui->apps)
+                if (Lower(a.name) == Lower(e.name))
+                    return a.parsing;
     }
     return e.parsing;
 }
@@ -7067,10 +7073,14 @@ static void ShowFolderMenu(int idx, int x, int y, bool flyout = false) {
         return flyout ? idx + step >= 0 && idx + step < (int)shown.size()
                       : NextPlace(lines, at, step) >= 0;
     };
-    // A folder more needs room in the column, or in the flyout.
+    // A folder more needs room in the column, or in the flyout. A full column
+    // has room again as soon as the added folders share an entry there.
     const RECT work = MenuScreen().rcWork;
+    const auto added = g_folders.empty()
+                           ? std::count_if(lines.begin(), lines.end(), IsAdded)
+                           : 0;
     const bool full = g_folders.empty()
-                          ? lay.full
+                          ? lay.full && added < 1
                           : FlyoutHeight(g_folders.size() + 1) * g_scale >
                                 work.bottom - work.top;
     enum {
@@ -7129,8 +7139,11 @@ static void ShowFolderMenu(int idx, int x, int y, bool flyout = false) {
     if (flyout)
         DestroyMenu(back);
     else
-        AppendMenuW(menu, MF_POPUP | (gone.empty() || lay.full ? MF_GRAYED : 0),
-                    (UINT_PTR)back, S->bringBack);
+        AppendMenuW(
+            menu,
+            MF_POPUP |
+                (gone.empty() || (lay.full && added < 3) ? MF_GRAYED : 0),
+            (UINT_PTR)back, S->bringBack);
     int cmd = RunMenu(menu, x, y);
     DestroyMenu(menu);  // together with its submenus
     for (HBITMAP picture : pictures)
@@ -8502,6 +8515,7 @@ static DWORD WINAPI UiThread(void* ready) {
     SetEvent((HANDLE)ready);
 
     MSG m;
+    UINT dropUp = 0;  // the button-up of a click that ended the slide
     while (ok) {
         if (g_slide.on && !PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE)) {
             StepSlide();
@@ -8509,12 +8523,26 @@ static DWORD WINAPI UiThread(void* ready) {
         }
         if (GetMessageW(&m, nullptr, 0, 0) <= 0)
             break;
+        if (m.message == WM_LBUTTONDOWN || m.message == WM_RBUTTONDOWN) {
+            dropUp = 0;
+        } else if (dropUp && m.message == dropUp) {
+            dropUp = 0;
+            continue;
+        }
         if (g_slide.on) {
             // the menu moves, not the mouse
             if (m.message == WM_MOUSEMOVE)
                 continue;
-            if (m.message == WM_KEYDOWN || m.message == WM_LBUTTONDOWN ||
-                m.message == WM_RBUTTONDOWN || m.message == WM_MOUSEWHEEL)
+            if (m.message == WM_LBUTTONDOWN || m.message == WM_RBUTTONDOWN) {
+                // The menu jumps to its place, so another entry than the
+                // clicked one may be under the mouse now. The click does
+                // nothing else.
+                EndSlide();
+                dropUp =
+                    m.message == WM_LBUTTONDOWN ? WM_LBUTTONUP : WM_RBUTTONUP;
+                continue;
+            }
+            if (m.message == WM_KEYDOWN || m.message == WM_MOUSEWHEEL)
                 EndSlide();
         }
         TranslateMessage(&m);
