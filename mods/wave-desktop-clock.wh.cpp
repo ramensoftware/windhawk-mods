@@ -924,6 +924,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <atomic>
+#include <climits>
 #include <cmath>
 #include <cctype>
 #include <fstream>
@@ -4155,7 +4156,7 @@ constexpr ULONGLONG kEggCabinDurationMs = 4500;
 
 bool IsEasterEggNight(const SYSTEMTIME& st) {
     if (g_settings.skyAtmosphere == SkyAtmosphere::Night) return true;
-    if (g_settings.skyAtmosphere == SkyAtmosphere::Day) return false;
+    if (g_settings.skyAtmosphere == SkyAtmosphere::Day || g_settings.skyAtmosphere == SkyAtmosphere::Sunset) return false;
     return (st.wHour >= 18 || st.wHour < 6);
 }
 
@@ -6353,10 +6354,18 @@ class Parser {
                 auto e = std::make_shared<Expr>();
                 e->kind = Expr::Call; e->name = std::move(id);
                 if (Peek().kind != TokKind::RParen) {
-                    do { e->args.push_back(ParseExpr()); } while (Match(TokKind::Comma) && !failed);
+                    do {
+                        auto a = ParseExpr();
+                        e->depth = std::max(e->depth, 1 + (a ? a->depth : 0));
+                        e->args.push_back(std::move(a));
+                    } while (Match(TokKind::Comma) && !failed);
                 }
                 Match(TokKind::RParen);
                 LeaveDepth();
+                if (e->depth > kMaxDepth) {
+                    failed = true;
+                    return std::make_shared<Expr>();
+                }
                 return e;
             }
             auto e = std::make_shared<Expr>();
@@ -10917,6 +10926,9 @@ void RenderInstance(ClockInstance& inst, const SYSTEMTIME& st, double nowSec, fl
                     dayMix = 0.0f;
                 } else if (g_settings.skyAtmosphere == SkyAtmosphere::Day) {
                     dayMix = 1.0f;
+                } else if (g_settings.skyAtmosphere == SkyAtmosphere::Sunset) {
+                    dayMix = 0.55f;
+                    goldenMix = 1.0f;
                 } else {
                     GetDaylightAndGoldenMix(st, dayMix, goldenMix);
                 }
@@ -16749,6 +16761,34 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 HANDLE g_readyEvent = nullptr;
 bool g_threadStartOk = false;
 
+LRESULT CALLBACK BcastWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    static const UINT s_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    HWND ctrl = g_controllerHwnd.load();
+    if (s_msgTaskbarCreated != 0 && msg == s_msgTaskbarCreated && g_settings.pinBehindIcons) {
+        if (ctrl) PostMessageW(ctrl, kMsgRebuildWindows, 0, 0);
+        return 0;
+    }
+    if (msg == WM_DISPLAYCHANGE) {
+        if (ctrl) PostMessageW(ctrl, kMsgRebuildWindows, 0, 0);
+        return 0;
+    }
+    if (msg == WM_SETTINGCHANGE && wp == SPI_SETDESKWALLPAPER) {
+        g_wpCache.lastCheckTick = 0;
+        RenderAllClocks();
+        return 0;
+    }
+    if (msg == WM_QUERYENDSESSION) {
+        return TRUE;
+    }
+    if (msg == WM_ENDSESSION && wp && g_fluentHasUnsavedDraft.exchange(false)) {
+        Settings sv;
+        { std::lock_guard<std::mutex> lk(g_fluentMtx); sv = g_fluentDraftPending; g_fluentSavedSnap = sv; }
+        SaveAllSettingsToOverrides(sv);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
 DWORD WINAPI ClockThreadProc(LPVOID) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
@@ -16769,11 +16809,20 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
     wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
     RegisterClassExW(&wc);
 
+    static const wchar_t* kBcastClassName = L"WaveDesktopClockBcastClass";
+    WNDCLASSEXW bc = {};
+    bc.cbSize = sizeof(bc);
+    bc.lpfnWndProc = BcastWndProc;
+    bc.hInstance = wc.hInstance;
+    bc.lpszClassName = kBcastClassName;
+    RegisterClassExW(&bc);
+
     HWND ctrl = CreateWindowExW(0, kWndClassName, L"WaveClockCtrl", 0,
                                 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
-    // Hidden top-level listener so Explorer's TaskbarCreated broadcast is still
-    // received when clock windows are attached as WS_CHILD of WorkerW.
-    HWND bcastHwnd = CreateWindowExW(0, kWndClassName, L"WaveClockBcast", 0,
+    // Dedicated hidden top-level listener so Explorer's TaskbarCreated,
+    // WM_DISPLAYCHANGE, WM_SETTINGCHANGE, and WM_ENDSESSION broadcasts are
+    // received cleanly once even when clock windows are WS_CHILD of WorkerW.
+    HWND bcastHwnd = CreateWindowExW(0, kBcastClassName, L"WaveClockBcast", 0,
                                      0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
     g_controllerHwnd.store(ctrl);
     {
@@ -16800,6 +16849,7 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
     DestroyAllInstances();
     g_noiseTile.reset();
     ReleaseAudioMeter();
+    UnregisterClassW(kBcastClassName, wc.hInstance);
     UnregisterClassW(kWndClassName, wc.hInstance);
     GdiplusShutdown(g_gdiplusToken);
     g_gdiplusToken = 0;
