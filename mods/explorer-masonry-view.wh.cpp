@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              explorer-masonry-view
 // @name            Explorer Masonry View
-// @description     Customizable masonry photo and video galleries in File Explorer, with a media viewer and Likes.
-// @version         1.0.4
+// @description     Customizable masonry photo/video galleries, viewer and Likes in File Explorer (English/German Windows UI).
+// @version         1.0.6
 // @author          nami
 // @github          https://github.com/nakunakumanami-design
 // @include         explorer.exe
@@ -42,10 +42,11 @@ Browse images and videos directly in File Explorer.
 ![Explorer Masonry View screenshot 4](https://i.imgur.com/cWhbbYG.jpeg)
 
 ## Notes
-- Requires Explorer's modern Windows 11 View menu. Menu detection supports English and German; other display languages have not been verified. Local fixed and removable drives only (up to 50,000 media files per folder).
+- Requires Explorer's modern Windows 11 View menu. Only English and German Windows UI languages are supported; the Masonry menu entry does not appear in other display languages. Local fixed and removable drives only (up to 50,000 media files per folder).
 - Preview and playback formats depend on Windows codecs. Parallel playback can be resource-intensive. Oversized animated GIFs may remain static.
 - Uses classic Shell menus. Selection is gallery-local; inline renaming, native accessibility integration and full Explorer command parity are not implemented.
 - Likes and folder preferences are stored per user in Windhawk-managed mod storage. Likes reference original files rather than copying media. Disabling preserves these records; uninstalling the mod removes its stored data.
+- Momentum scrolling is adapted from Browsing Tools 0.1.80 (modules/grab-scroll.js).
 - For troubleshooting, use Windhawk's log output for this mod. No separate diagnostic files are created.
 */
 // ==/WindhawkModReadme==
@@ -256,25 +257,20 @@ Browse images and videos directly in File Explorer.
 #include <deque>
 #include <set>
 #include <unordered_map>
-#ifdef _WIN32
+#include <optional>
 #include <ole2.h>
 #include <bcrypt.h>
 #include <sddl.h>
 #include <propsys.h>
+#include <propkey.h>
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-W#warnings"
 #include <mfplay.h>
 #pragma clang diagnostic pop
-#endif
 #include <initializer_list>
-#ifdef _WIN32
 #include <gdiplus.h>
-#endif
-#ifdef _WIN32
 #include <shlguid.h>
 #include <servprov.h>
-#endif
-#if defined(_WIN32) || defined(TEST_WINUI)
 // Winbase.h defines a zero-argument macro that collides with WinUI animation methods.
 #ifdef GetCurrentTime
 #undef GetCurrentTime
@@ -289,7 +285,6 @@ Browse images and videos directly in File Explorer.
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
-#endif
 namespace mg9 {
 using U = unsigned long long;
 // BEGIN portable
@@ -391,7 +386,14 @@ struct Layout {
     // Closed bands share an exact baseline. The last band has no baseline.
     void build(const std::vector<Shape>& sizes, int w, int h, int target, int spacing, int caption, int bar,
                int vertical, int ml, int mr, int mt, int mb, int offset, int depth,
-               U seed, const RollHistory & past, const std::vector<int>& originals, int columns = 4, int strength = 60, bool retainGeometry = false) {
+               U seed, const RollHistory & past, const std::vector<int>& originals, int columns = 4, int strength = 60, bool retainGeometry = false,
+               const std::atomic<U>* generation = nullptr, U expected = 0,
+               const std::atomic<bool>* retired = nullptr, const std::atomic<bool>* inactive = nullptr) {
+        auto canceled = [&] {
+            return (generation && generation->load() != expected) ||
+                   (retired && retired->load()) || (inactive && inactive->load());
+        };
+        if (canceled()) return;
         int keep = anchor(), relative = keep < 0 ? 0:tiles[keep].y - scroll;
         bool atEnd = maximum() > 0 && scroll == maximum();
         width = std::clamp(w, 1, 32768);
@@ -507,6 +509,7 @@ struct Layout {
         bool replayOnly = replay;
         U searchSeed = seed;
         for (int i = n - 1; i >= 0; --i) {
+            if (canceled()) return;
             if (replayOnly && !oldRecipes[i].count) continue;
             int remain = n - i, bound = std::min(capacity, remain);
             Band best;
@@ -919,6 +922,7 @@ struct Layout {
             std::copy_n(best.t, best.count, choice.data() + size_t(i) * capacity);
         }
         for (int i = 0; i < n;) {
+            if (canceled()) return;
             auto best = plans[i];
             recipes[i] = best.recipe;
             auto block = choice.data() + size_t(i) * capacity;
@@ -1017,22 +1021,18 @@ struct Layout {
         else if (t.y + t.h + label > scroll + height) seek(t.y + t.h + label - height + bottomMargin);
     }
 };
-bool selfTest() {
-    Layout l;
-    std::vector<Shape> shapes(12, {1200, 800});
-    l.build(shapes, 694, 240, 220, 6, 0, 12, 6, 6, 6, 6, 6, 75, 50, 123, {}, std::vector<int>(12, 1200));
-    if (l.maximum() <= 0 || l.unfilled) return false;
-    for (int i = 0; i < 12; ++i) {
-        l.reveal(i);
-        auto t = l.tiles[i];
-        if (l.hit(t.x, t.y - l.scroll + 2) != i || l.hit(t.x - 1, t.y - l.scroll + 2) != -1) return false;
-    }
-    l.drag(l.height - l.thumb());
-    return l.scroll == l.maximum();
-}
 // END portable
 HANDLE stopEvent = nullptr, monitor = nullptr, loader = nullptr, moveWorker = nullptr;
-#ifdef _WIN32
+HANDLE monitorWake = nullptr, loaderWake = nullptr, trackerWake = nullptr;
+std::atomic<U> navigationRevision{1};
+void signalMonitor() { if (monitorWake) SetEvent(monitorWake); }
+void signalLoader() { if (loaderWake) SetEvent(loaderWake); }
+void signalTracker() { if (trackerWake) SetEvent(trackerWake); }
+void signalNavigation() { ++navigationRevision; signalMonitor(); }
+void waitMonitor(DWORD timeout) {
+    HANDLE handles[] = {stopEvent, monitorWake};
+    MsgWaitForMultipleObjectsEx(2, handles, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+}
 constexpr auto shellApartment = COINIT_APARTMENTTHREADED;
 void pumpShell() {
     MSG message{};
@@ -1041,10 +1041,6 @@ void pumpShell() {
         DispatchMessageW(&message);
     }
 }
-#else
-constexpr auto shellApartment = COINIT_MULTITHREADED;
-void pumpShell() {}
-#endif
 bool stopped() {
     return WaitForSingleObject(stopEvent, 0) != WAIT_TIMEOUT;
 }
@@ -1113,10 +1109,30 @@ struct Value {
         return d->Invoke(id, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYGET, &args, &value, nullptr, nullptr);
     }
 };
+// A native sibling can be raised above our surface without changing its
+// geometry or WS_VISIBLE. Test the branch containing the native pane, not
+// unrelated siblings (e.g. toolbars or popups).
+template<class Parent, class Previous>
+bool nativeBranchAbove(HWND owner, HWND surface, HWND content, Parent parent, Previous previous) {
+    if (!owner || !surface || !content || parent(surface) != owner) return false;
+    HWND branch = content;
+    for (int n = 0; n < 64 && branch && branch != owner; ++n) {
+        HWND p = parent(branch);
+        if (p == owner) {
+            for (HWND h = previous(surface); h && h != surface; h = previous(h))
+                if (h == branch) return true;
+            return false;
+        }
+        if (p == branch) return false;
+        branch = p;
+    }
+    return false;
+}
 struct Folder {
     HWND frame{}, content{}, tab{};
     UINT dpi{}, mode{};
     int iconSize = -1;
+    bool nameOrderOnly = false;
     std::wstring sortKey;
     std::wstring path;
 };
@@ -1140,7 +1156,6 @@ BOOL CALLBACK findTab(HWND h, LPARAM data) {
     }
     return TRUE;
 }
-#ifdef _WIN32
 constexpr wchar_t galleryPaneProperty[] = L"MG9.Gallery.NativePane.0179";
 bool galleryOverPane(HWND hit, HWND pane, HWND frame) {
     for (auto h = hit; h && h != frame; h = GetAncestor(h, GA_PARENT))
@@ -1168,7 +1183,6 @@ BOOL CALLBACK hitPane(HWND h, LPARAM data) {
     }
     return TRUE;
 }
-#endif
 HWND activeTab(HWND frame) {
     Tabs t{};
     EnumChildWindows(frame, findTab, reinterpret_cast<LPARAM>(&t));
@@ -1177,7 +1191,6 @@ HWND activeTab(HWND frame) {
     Panes p{};
     EnumChildWindows(frame, findPane, reinterpret_cast<LPARAM>(&p));
     if (p.count == 1) if (auto tab = tabAncestor(p.pane, frame)) return tab;
-#ifdef _WIN32
     HitTabs hit{frame};
     EnumChildWindows(frame, hitPane, reinterpret_cast<LPARAM>(&hit));
     if (hit.hit && !hit.conflict) return hit.hit;
@@ -1185,7 +1198,6 @@ HWND activeTab(HWND frame) {
     info.cbSize = sizeof(info);
     if (GetGUIThreadInfo(GetWindowThreadProcessId(frame, nullptr), &info))
         if (auto tab = tabAncestor(info.hwndFocus, frame); tab && IsWindowVisible(tab)) return tab;
-#endif
     return nullptr;
 }
 Panes panesFor(HWND frame, HWND tab) {
@@ -1226,7 +1238,6 @@ std::wstring addressPath(const std::wstring & label) {
             return normalize(label.substr(i));
     return {};
 }
-#ifdef _WIN32
 struct Address {
     std::wstring path;
     bool conflict = false;
@@ -1245,7 +1256,6 @@ BOOL CALLBACK readAddress(HWND h, LPARAM data) {
     }
     return TRUE;
 }
-#endif
 const wchar_t * folderOf(HWND frame, Folder & f, Ref<IDispatch>* document = nullptr, Ref<IShellView>* resolvedView = nullptr) {
     f = Folder{};
     if (!valid(frame)) return L"focus";
@@ -1265,13 +1275,11 @@ const wchar_t * folderOf(HWND frame, Folder & f, Ref<IDispatch>* document = null
     Tabs inventory{};
     EnumChildWindows(frame, findTab, reinterpret_cast<LPARAM>(&inventory));
     std::wstring address;
-#ifdef _WIN32
     if (inventory.total > 1) {
         Address a;
         EnumChildWindows(frame, readAddress, reinterpret_cast<LPARAM>(&a));
         if (!a.conflict) address = a.path;
     }
-#endif
     Ref<IDispatch> winning;
     Ref<IShellView> winningView;
     std::wstring bestPath;
@@ -1321,7 +1329,6 @@ const wchar_t * folderOf(HWND frame, Folder & f, Ref<IDispatch>* document = null
             inspect(SID_STopLevelBrowser);
             if (bestService < 4) inspect(SID_SShellBrowser);
         }
-#ifdef _WIN32
         if (vh != visible.pane) {
             Ref<IDispatch> docView;
             Ref<IShellView> direct;
@@ -1339,7 +1346,6 @@ const wchar_t * folderOf(HWND frame, Folder & f, Ref<IDispatch>* document = null
                 }
             }
         }
-#endif
         HWND bt = tabAncestor(bh, frame), vt = tabAncestor(vh, frame), ht = tabAncestor(h, frame);
         bool tabMatch = bt == f.tab || ht == f.tab;
         bool viewMatch = vh == visible.pane;
@@ -1356,12 +1362,12 @@ const wchar_t * folderOf(HWND frame, Folder & f, Ref<IDispatch>* document = null
         UINT mode = 0;
         int iconSize = -1;
         bool locationKnown = false;
+        [[maybe_unused]] bool nameOrderOnly = false;
         std::wstring sortKey;
         if (SUCCEEDED(web->get_Document(&doc.p)) && doc.p &&
            SUCCEEDED(dir.get(doc.p, L"Folder")) && SUCCEEDED(self.get(dir.object(), L"Self")) &&
            SUCCEEDED(path.get(self.object(), L"Path")) && path.value.vt == VT_BSTR &&
            filesystem(path.value.bstrVal)) documentPath = normalize(path.value.bstrVal);
-#ifdef _WIN32
         bool addressMatch = !address.empty() && !_wcsicmp(documentPath.c_str(), address.c_str());
         if (!rank && !addressMatch) continue;
         if (addressMatch && rank < 3) rank = 3;
@@ -1380,14 +1386,19 @@ const wchar_t * folderOf(HWND frame, Folder & f, Ref<IDispatch>* document = null
                         StringFromGUID2(k.fmtid, id, 48);
                         return std::wstring(id) + L"/" + std::to_wstring(k.pid);
                     };
-                    if (SUCCEEDED(fv2->GetSortColumnCount(&columns)) && columns > 0 && columns <= 16 &&
-                       SUCCEEDED(fv2->GetSortColumns(sort, columns))) {
+                    bool sorted = SUCCEEDED(fv2->GetSortColumnCount(&columns)) && columns > 0 && columns <= 16 &&
+                                  SUCCEEDED(fv2->GetSortColumns(sort, columns));
+                    if (sorted) {
                         for (int j = 0; j < columns; ++j)
                             sortKey += keyText(sort[j].propkey) + L"/" + std::to_wstring(int(sort[j].direction)) + L";";
                     }
                     PROPERTYKEY group{};
                     BOOL ascending = FALSE;
-                    if (SUCCEEDED(fv2->GetGroupBy(&group, &ascending))) sortKey += keyText(group) + std::to_wstring(ascending);
+                    HRESULT grouping = fv2->GetGroupBy(&group, &ascending);
+                    if (grouping == S_OK) sortKey += keyText(group) + std::to_wstring(ascending);
+                    nameOrderOnly = sorted && columns == 1 && grouping == S_FALSE &&
+                        (IsEqualPropertyKey(sort[0].propkey, PKEY_ItemNameDisplay) ||
+                         IsEqualPropertyKey(sort[0].propkey, PKEY_FileName));
                     int rows = 0;
                     if (SUCCEEDED(fv2->ItemCount(SVGIO_ALLVIEW, &rows)) && rows > 0) {
                         for (int index:{0, rows / 2, rows - 1}) {
@@ -1414,7 +1425,6 @@ const wchar_t * folderOf(HWND frame, Folder & f, Ref<IDispatch>* document = null
                 }
             }
         }
-#endif
         if ((bt && bt != f.tab) || (ht && ht != f.tab)) {
             if (!viewMatch || !locationKnown || vt != f.tab) continue;
             documentPath.clear();
@@ -1436,6 +1446,7 @@ const wchar_t * folderOf(HWND frame, Folder & f, Ref<IDispatch>* document = null
             conflicts = 0;
             bestPath = location;
             f.sortKey = sortKey;
+            f.nameOrderOnly = nameOrderOnly;
             f.mode = mode;
             f.iconSize = iconSize;
             if (winningView.p) {
@@ -1507,19 +1518,13 @@ opt;
 std::mutex settingsLock;
 Options requestedSettings;
 int choice(const wchar_t * key, std::initializer_list<const wchar_t*> choices, int fallback) {
-    auto value = Wh_GetStringSetting(key);
-    int index = 0, result = fallback;
-    if (value) {
-        for (auto c:choices) {
-            if (!_wcsicmp(c, value)) {
-                result = index;
-                break;
-            }
-            ++index;
-        }
-        Wh_FreeStringSetting(value);
+    auto value = WindhawkUtils::StringSetting::make(key);
+    int index = 0;
+    for (auto c : choices) {
+        if (!_wcsicmp(c, value.get())) return index;
+        ++index;
     }
-    return result;
+    return fallback;
 }
 Options readSettings() {
     Options o;
@@ -1552,13 +1557,13 @@ Options readSettings() {
     o.muted = Wh_GetIntSetting(L"playback.muted") != 0;
     o.captions = Wh_GetIntSetting(L"appearance.captions") != 0;
     o.background = choice(L"appearance.background", {L"system", L"light", L"dark", L"custom"}, 1);
-    auto color = Wh_GetStringSetting(L"appearance.customColor");
-    if (color && wcslen(color) == 7 && color[0] == L'#') {
+    auto colorSetting = WindhawkUtils::StringSetting::make(L"appearance.customColor");
+    const auto* color = colorSetting.get();
+    if (wcslen(color) == 7 && color[0] == L'#') {
         wchar_t * end = nullptr;
         auto n = wcstoul(color + 1, &end, 16);
         if (end == color + 7) o.custom = RGB((n >> 16) & 255, (n >> 8) & 255, n & 255);
     }
-    if (color) Wh_FreeStringSetting(color);
     o.quality = choice(L"render.quality", {L"fast", L"standard", L"high", L"ultra"}, 2);
     o.adaptive = Wh_GetIntSetting(L"render.adaptive") != 0;
     o.interpolation = choice(L"render.interpolation", {L"bilinear", L"bicubic", L"highQuality"}, 2);
@@ -1638,7 +1643,6 @@ int moveMatch(const LikeRows & missing, const LikeRows & arrivals, int i) {
     }
     return match;
 }
-#ifdef _WIN32
 struct LikeFile {
     HANDLE value;
     ~LikeFile() {
@@ -1815,6 +1819,21 @@ struct StorageFile {
 };
 constexpr wchar_t likesFile[] = L"Likes.bin";
 constexpr wchar_t modesFile[] = L"MasonryFolders.bin";
+struct LikesStamp {
+    U modified = 0, bytes = 0;
+    bool known = false;
+    bool operator==(const LikesStamp&) const = default;
+};
+LikesStamp likesStamp() {
+    auto root = storageDirectory();
+    if (root.empty()) return {};
+    WIN32_FILE_ATTRIBUTE_DATA attrs{};
+    if (!GetFileAttributesExW(ioName(root + L"\\" + likesFile).c_str(), GetFileExInfoStandard, &attrs)) {
+        return {0, 0, GetLastError() == ERROR_FILE_NOT_FOUND};
+    }
+    return {(U(attrs.ftLastWriteTime.dwHighDateTime) << 32) | attrs.ftLastWriteTime.dwLowDateTime,
+            (U(attrs.nFileSizeHigh) << 32) | attrs.nFileSizeLow, true};
+}
 struct FolderModes {
     std::set<std::wstring, LikeLess> paths;
     bool load() {
@@ -1944,7 +1963,7 @@ RepairResult repairLike(const std::wstring & old, const LikeRecord & saved, cons
     if (!remove) records[dest] = next;
     if (remove || rename) records.erase(old);
     if (!file.save(records)) return RepairResult::Failed;
-    ++likesVersion;
+    ++likesVersion; signalTracker(); signalLoader();
     return RepairResult::Done;
 }
 bool loadLikeRows(LikeRows & rows) {
@@ -2070,19 +2089,6 @@ bool storeLike(const std::wstring & path, bool add, U & when) {
     records[path] = row;
     return file.save(records);
 }
-#else
-Likes mockLikes;
-bool readLikes(Likes & out, bool = true, std::set<U>* = nullptr) {
-    out = mockLikes;
-    return true;
-}
-bool storeLike(const std::wstring & path, bool add, U & when) {
-    static U counter = 0;
-    if (!absoluteMedia(path)) return false;
-    if (add) mockLikes[path] = when = ++counter; else mockLikes.erase(path);
-    return true;
-}
-#endif
 struct Photo {
     std::wstring name;
     std::shared_ptr<Bitmap> image;
@@ -2136,7 +2142,6 @@ struct Selection {
 enum class Gesture {
     None, Thumb, Middle, Item, Marquee, Pan
 };
-#ifdef _WIN32
 struct RenderTile {
     HBITMAP bitmap = nullptr;
     std::weak_ptr<Bitmap> image;
@@ -2150,7 +2155,6 @@ struct RenderTile {
         if (bitmap) DeleteObject(bitmap);
     }
 };
-#endif
 // Vertical port of Browsing Tools 0.1.80 modules/grab-scroll.js.
 // Mouse samples retain both axes for the original radial threshold and speed cap.
 struct GrabPhysics {
@@ -2267,12 +2271,10 @@ struct GrabPhysics {
     }
 };
 double grabTime() {
-#ifdef _WIN32
     LARGE_INTEGER t{}, freq{};
     QueryPerformanceCounter(&t);
     QueryPerformanceFrequency(&freq);
     if (freq.QuadPart) return 1000. * t.QuadPart / freq.QuadPart;
-#endif
     return double(clockMs());
 }
 // All player and child HWND operations run on the gallery's UI thread.
@@ -2288,11 +2290,8 @@ bool onBadge(Tile t, int scroll, int diameter, int x, int y) {
     int left = t.x + d / 3, top = t.y - scroll + d / 3;
     return d >= 9 && x >= left - 2 && x < left + d + 2 && y >= top - 2 && y < top + d + 2;
 }
-#if defined(_WIN32) || defined(TEST_PLAYER)
 constexpr UINT videoTimer = 0x154, previewTimer = 0x155, rewindBase = 0x200;
-#ifdef _WIN32
 constexpr UINT gifTimer = 0x159;
-#endif
 // Frame durations in milliseconds; the playback clock is independent of paint frequency.
 struct GifClock {
     std::vector<U> ends;
@@ -2323,7 +2322,6 @@ struct GifClock {
         return total / duration();
     }
 };
-#ifdef _WIN32
 // GDI+ handles GIF compositing on the existing private media child.
 std::atomic<U> gifReserved{0};
 constexpr U gifBudget = 256ULL * 1024 * 1024;
@@ -2402,7 +2400,6 @@ struct GifPlayer {
         BitBlt(dc, dirty.left, dirty.top, bw, bh, back, 0, 0, SRCCOPY);
     }
 };
-#endif
 struct PreviewIntent {
     int mode = 0, scroll = -1, eligible = 0;
     U since = 0;
@@ -2422,18 +2419,12 @@ HMODULE acquireMediaModule() {
 }
 struct InlineVideo {
     HWND child = nullptr;
-#ifdef _WIN32
     std::vector<std::array<int, 4>> regionCuts;
     int regionWidth = 0, regionHeight = 0, regionDiameter = -1;
-#endif
     IMFPMediaPlayer * player = nullptr;
-#ifdef _WIN32
     std::shared_ptr<GifPlayer> gif;
-#endif
     bool active() const {
-#ifdef _WIN32
         if (gif) return true;
-#endif
         return player != nullptr;
     }
     VideoTarget target;
@@ -2447,16 +2438,13 @@ struct InlineVideo {
     RECT button{}, track{};
     HWND bar = nullptr, tip = nullptr;
     bool soundShown = false, tipShown = false;
-#ifdef _WIN32
     bool soundReady = false;
-#endif
     int tipX = -1, tipWidth = 0, unit = 24, viewportTop = 0;
     wchar_t timestamp[32] {};
     U duration = 0, position = 0, lastSeek = 0;
     bool scrubbing = false, barShown = false;
     int thickness = 3;
 };
-#ifdef _WIN32
 bool renderSound(HWND child, int d, bool muted);
 void refreshSound(InlineVideo & v) {
     if (!v.sound) return;
@@ -2470,22 +2458,15 @@ void refreshSound(InlineVideo & v) {
         v.soundShown = false;
     }
 }
-#else
-void refreshSound(InlineVideo & v) {
-    if (v.sound) InvalidateRect(v.sound, nullptr, FALSE);
-}
-#endif
 void positionSound(InlineVideo & v, int size, int height, int top) {
     auto r = v.target.rect;
     v.viewportTop = top;
     int visibleTop = std::max(top, int(r.top)), bottom = std::min(height, int(r.bottom));
     int d = std::min({size, int(r.right - r.left), bottom - visibleTop});
     v.button = {};
-#ifdef _WIN32
     if (v.sound) ShowWindow(v.sound, SW_HIDE);
     if (v.tip) ShowWindow(v.tip, SW_HIDE);
     if (v.bar) ShowWindow(v.bar, SW_HIDE);
-#endif
     if (d > 0) {
         int x = r.right - d - std::min(5, int(r.right - r.left) - d);
         if (r.right - r.left >= 2 * d + 16) x -= d + 8;
@@ -2493,9 +2474,7 @@ void positionSound(InlineVideo & v, int size, int height, int top) {
         v.button = {x, y, x + d, y + d};
         if (v.sound) {
             SetWindowPos(v.sound, HWND_TOP, x, y, d, d, SWP_NOACTIVATE);
-#ifdef _WIN32
             refreshSound(v);
-#endif
         }
     }
     v.unit = size;
@@ -2505,7 +2484,6 @@ void positionSound(InlineVideo & v, int size, int height, int top) {
     v.thickness = std::max(2, size / 8);
     v.barShown = false;
 }
-#ifdef _WIN32
 LRESULT CALLBACK progressProc(HWND h, UINT m, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
     auto & video = *reinterpret_cast<InlineVideo*>(data);
     if (m == WM_NCHITTEST) return HTTRANSPARENT;
@@ -2568,12 +2546,10 @@ LRESULT CALLBACK roundButtonProc(HWND h, UINT m, WPARAM wp, LPARAM lp, UINT_PTR,
     }
     return DefSubclassProc(h, m, wp, lp);
 }
-#endif
 LRESULT CALLBACK movieProc(HWND h, UINT m, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
     auto & video = *reinterpret_cast<InlineVideo*>(data);
     if (m == WM_NCHITTEST) return HTTRANSPARENT;
     if (m == WM_ERASEBKGND) return 1;
-#ifdef _WIN32
     // Hold independently across paint dispatch, just as for MFPlay.
     if (auto gif = video.gif; gif && (m == WM_PAINT || m == WM_SIZE)) {
         if (m == WM_SIZE) {
@@ -2587,7 +2563,6 @@ LRESULT CALLBACK movieProc(HWND h, UINT m, WPARAM wp, LPARAM lp, UINT_PTR, DWORD
         EndPaint(h, &ps);
         return 0;
     }
-#endif
     if (m == WM_PAINT || m == WM_SIZE) {
         // BeginPaint and UpdateVideo may pump a focus change and retire this slot.
         // Hold the COM object independently. Never read the slot after dispatch.
@@ -2622,9 +2597,7 @@ void closeMovie(InlineVideo & v, HWND parent) {
     v.busy = true;
     if (v.origin < 3) KillTimer(parent, videoTimer);
     auto player = std::exchange(v.player, nullptr);
-#ifdef _WIN32
     v.gif.reset();
-#endif
     if (std::exchange(v.scrubbing, false) && GetCapture() == parent) ReleaseCapture();
     v.barShown = false;
     v.duration = v.position = v.lastSeek = 0;
@@ -2637,34 +2610,49 @@ void closeMovie(InlineVideo & v, HWND parent) {
     auto sound = std::exchange(v.sound, nullptr);
     if (sound && IsWindow(sound)) DestroyWindow(sound);
     auto child = std::exchange(v.child, nullptr);
-#ifdef _WIN32
     v.regionCuts.clear();
     v.regionWidth = v.regionHeight = 0;
     v.regionDiameter = -1;
     v.soundReady = false;
-#endif
     v.target = {};
     v.started = false;
-#ifdef _WIN32
     if (child && IsWindow(child)) RemoveWindowSubclass(child, movieProc, 1);
-#endif
     if (player) {
         player->Shutdown();
         player->Release();
     }
     if (child && IsWindow(child)
-#ifdef _WIN32
        && GetParent(child) == parent
-#endif
     ) DestroyWindow(child);
     v.busy = wasBusy;
     if (IsWindow(parent)) InvalidateRect(parent, nullptr, FALSE);
 }
-#endif
-struct View {
+struct View;
+struct LikeWrite {
+    std::weak_ptr<View> owner;
+    std::wstring path;
+    U sequence = 0;
+    bool add = false;
+    std::optional<U> previous;
+};
+std::mutex likeWriteLock;
+std::deque<LikeWrite> likeWrites;
+bool acceptLikeWrites = false;
+struct View : std::enable_shared_from_this<View> {
     int previewError = -1;
     Likes likes;
+    struct PendingLike { U sequence; bool add; };
+    std::map<std::wstring, PendingLike, LikeLess> pendingLikes;
+    U likeSequence = 0;
     U likesSeen = likesVersion.load();
+    LikesStamp savedLikesStamp;
+    std::set<U> savedMissingSizes;
+    void overlayPendingLikes(Likes& snapshot) const {
+        for (const auto& [path, pending] : pendingLikes) {
+            if (pending.add) snapshot.try_emplace(path, 0);
+            else snapshot.erase(path);
+        }
+    }
     bool library = false, wantLibrary = false, toolsEnabled = false, likesError = false;
     int folderScroll = 0, toolsX = -1, toolsY = -1;
     struct FolderShape {
@@ -2689,7 +2677,6 @@ struct View {
         return h;
     }
     std::vector<std::wstring> folderSelection;
-#ifdef _WIN32
     HWND heartWindow = nullptr, likesTip = nullptr;
     bool tipArmed = false;
     wchar_t tipText[192] {};
@@ -2697,8 +2684,6 @@ struct View {
     RECT shownBar{}, shownHeart{};
     int lastBar = -1, lastHeart = -1;
     std::atomic<int> shownProgress{0};
-#endif
-#if defined(_WIN32) || defined(TEST_PLAYER)
     InlineVideo movie;
     // Child subclasses point into these nodes, so their addresses must stay stable.
     std::map<int, InlineVideo> parallel;
@@ -2708,7 +2693,6 @@ struct View {
     int groupFocus = -1;
     PreviewIntent intent;
     bool foregroundReady = false;
-#endif
     unsigned opening = 0, reshuffle = 0;
     GrabPhysics motion;
     std::atomic<bool> parked{false};
@@ -2717,15 +2701,13 @@ struct View {
         size_t full = size_t(options.mb) * 1024 * 1024;
         return full - std::min(reserved, full / 2);
     }
-#ifdef _WIN32
     // The single loader owns these. A signal while inactive stays pending.
     HANDLE notification = INVALID_HANDLE_VALUE;
-    U rescanAt = 0;
+    U rescanAt = 0, rescanFirst = 0;
     std::atomic<bool> needsWatchCheck{false};
     ~View() {
         if (notification != INVALID_HANDLE_VALUE) FindCloseChangeNotification(notification);
     }
-#endif
     Folder host;
     std::mutex lock;
     Layout grid;
@@ -2733,14 +2715,13 @@ struct View {
     std::vector<Shape> sizes;
     std::atomic<bool> forgetMode{false};
     std::atomic<bool> closing{false}, dead{false}, reload{false}, rescan{false}, modal{false};
+    // Accessed only from the surface UI thread, including nested modal pumps.
+    U surfaceInvalidSince = 0, surfaceRaiseAt = 0; // surface UI thread only
+    IFileDialog* activePicker = nullptr;
+    bool activeMessageBox = false;
     std::atomic<HWND> surface{nullptr};
     HWND input() const {
-#ifdef _WIN32
         return surface.load(); // never fall back to the native view
-#else
-        auto h = surface.load();
-        return h ? h:host.content;
-#endif
     }
     std::atomic<bool> sortChanged{false};
     Selection selection;
@@ -2942,7 +2923,7 @@ struct View {
         }
         auto shape = photoShape();
         auto full = containPhoto(shape, photoWidth(), photoHeight());
-        auto tile = grid.tiles[id];
+        auto tile = id < int(grid.tiles.size()) ? grid.tiles[id] : Tile{0, 0, px(target), px(target)};
         auto thumb = containPhoto(shape, tile.w, tile.h);
         zoom = std::clamp(.5 + .5 * std::max(thumb.w, thumb.h) / std::max(full.w, full.h), .70, .96);
     }
@@ -2998,7 +2979,6 @@ struct View {
     int marqueeX = 0, marqueeEndY = 0;
     std::set<int> marqueeBase;
     U lastInput = 0;
-#ifdef _WIN32
     bool oleReady = false, dropReady = false; // owner UI thread only
     bool surfaceDestroying = false; // own window lifecycle, owner UI thread only
     HWND overlayOwner = nullptr, nativePane = nullptr; // immutable after creation on owner UI thread
@@ -3009,13 +2989,15 @@ struct View {
     HBITMAP buffer = nullptr;
     HGDIOBJ oldBuffer = nullptr;
     int bufferW = 0, bufferH = 0;
-#endif
     Options options;
     int restoreIndex = -1, restoreOffset = 0, restoreScroll = 0;
     bool restoring = false;
     int target = options.thumbnail, grab = -1, action = 0;
     bool geometryPending = false;
     U geometrySince = 0;
+    U geometryInterval() const {
+        return files.size() > 6000 ? 1500 : files.size() >= 3000 ? 750 : 220;
+    }
     int headers = 0, errors = 0, loaded = 0, cached = 0, drawn = 0, wheels = 0, paints = 0, clicks = 0;
     int hoverX = -1, hoverY = -1;
     U tick = 0;
@@ -3122,6 +3104,7 @@ struct View {
         wantLibrary = !wantLibrary;
         motion.stop();
         rescan = true;
+        signalLoader();
         action = 0;
         toolsX = toolsY = -1;
         if (!library && wantLibrary) {
@@ -3142,59 +3125,191 @@ struct View {
         if (id < 0 || id >= int(files.size()) || library != wantLibrary) return false;
         auto path = mediaPath(host.path, files[id].name);
         bool add = !likes.contains(path);
-        U when = 0;
-        if (!storeLike(path, add, when)) {
-            likesError = true;
-            return false;
+        if (asynchronous) {
+            std::lock_guard guard(likeWriteLock);
+            if (!acceptLikeWrites || likeWrites.size() >= 4096) {
+                likesError = true;
+                return false;
+            }
+            auto owner = weak_from_this();
+            if (owner.expired()) { likesError = true; return false; }
+            U sequence = ++likeSequence;
+            auto existing = likes.find(path);
+            std::optional<U> previous;
+            if (existing != likes.end()) previous = existing->second;
+            likeWrites.push_back({owner, path, sequence, add, previous});
+            pendingLikes[path] = {sequence, add};
+            if (add) likes[path] = 0;
+            else likes.erase(path);
+            likesError = false;
+            signalLoader();
+            return true;
         }
-        likesError = false;
-        if (add) likes[path] = when; else likes.erase(path);
-        ++likesVersion;
-        return true;
+        return false; // production always uses the queued branch above
     }
-    void layout(int w, int h) {
-        if (w <= 0 || h <= 0) return;
-        bool resized = grid.width != w || grid.height != h;
-        // Reserve the strip before solving the grid. Keep the scrollbar at the far right.
-        const int paneWidth = w;
-        if (library) w -= filmWidthFor(w, h);
-        geometryPending = false;
-        std::vector<int> original(sizes.size());
-        for (size_t i = 0; i < sizes.size(); ++i)
-            if (i >= files.size() || files[i].originalSize) original[i] = sizes[i].w;
-        U seed = (U(opening) << 32) | reshuffle;
-        for (auto c:host.path) seed = seed * 1099511628211ULL + unsigned(c);
-        // Preserve the chosen geometry across window changes and subsequent
-        // rebuilds, but never across a reroll or a different layout setting.
-        U layoutKey = seed ^ fileOrder();
-        for (int v:{int(library), px(target), px(options.hgap), px(options.vgap), px(options.left), px(options.right),
-                   px(options.top), px(options.bottom), barHeight(), int(options.captions),
-                   options.offset, options.history, options.columns, options.strength})
-            layoutKey = (layoutKey ^ U(v)) * 1099511628211ULL;
-        auto fitGrid = [&](Layout & layoutGrid, int gutter) {
-            bool retain = layoutGrid.recipeKey == layoutKey;
-            layoutGrid.build(sizes, w, h, px(target), px(options.hgap), options.captions ? px(23):0, gutter,
-                px(options.vgap), px(options.left), px(options.right), px(options.top) + barHeight(), px(options.bottom),
-                options.offset, options.history, seed, library ? likedWidths:folderWidths, original, options.columns, options.strength, retain);
-            layoutGrid.recipeKey = layoutKey;
-        };
-        bool withoutRail = grid.recipeKey == layoutKey && !grid.rail && !sizes.empty();
-        fitGrid(grid, withoutRail ? 0:px(16));
-        if (withoutRail && grid.maximum()) fitGrid(grid, px(16));
-        // Reclaim the inactive scrollbar area. A wider column may grow tall
-        // enough to require scrolling, so keep the original fit in that case.
-        if (!grid.maximum() && grid.rail && !sizes.empty()) {
-            Layout full = grid;
-            fitGrid(full, 0);
-            if (!full.maximum()) grid = std::move(full);
+    // Geometry requests are serialized by View::lock. Only the loader solves
+    // real galleries; the synchronous path serves the portable unit tests.
+    static constexpr bool asynchronous = true;
+    bool layoutPending = false;
+    int requestedWidth = 0, requestedHeight = 0;
+    std::atomic<U> layoutEpoch{0};
+    bool deferredSeek = false, deferredBottom = false;
+    int deferredIndex = -1, deferredOffset = 0, deferredScroll = 0;
+    struct LayoutJob {
+        Layout result;
+        std::vector<Shape> sizes;
+        std::vector<int> original;
+        RollHistory history;
+        U epoch = 0, seed = 0, key = 0;
+        int paneWidth = 0, width = 0, height = 0;
+        int target = 0, gap = 0, caption = 0, scrollbar = 0, vertical = 0;
+        int left = 0, right = 0, top = 0, bottom = 0, offset = 0;
+        int depth = 0, columns = 0, strength = 0;
+        bool solve(const std::atomic<U>* generation = nullptr,
+                   const std::atomic<bool>* closing = nullptr,
+                   const std::atomic<bool>* parked = nullptr) {
+            auto canceled = [&] {
+                return (generation && generation->load() != epoch) ||
+                    (closing && closing->load()) || (parked && parked->load());
+            };
+            auto fit = [&](Layout& g, int gutter) {
+                if (canceled()) return false;
+                g.build(sizes, width, height, target, gap, caption, gutter,
+                        vertical, left, right, top, bottom, offset, depth,
+                        seed, history, original, columns, strength, g.recipeKey == key,
+                        generation, epoch, closing, parked);
+                if (canceled()) return false;
+                g.recipeKey = key;
+                return true;
+            };
+            bool withoutRail = result.recipeKey == key && !result.rail && !sizes.empty();
+            if (!fit(result, withoutRail ? 0 : scrollbar)) return false;
+            if (withoutRail && result.maximum() && !fit(result, scrollbar)) return false;
+            if (!result.maximum() && result.rail && !sizes.empty()) {
+                Layout full = result;
+                if (!fit(full, 0)) return false;
+                if (!full.maximum()) result = std::move(full);
+            }
+            result.width = paneWidth;
+            return !canceled();
         }
-        grid.width = paneWidth;
+    };
+    LayoutJob snapshotLayout(int w, int h) const {
+        LayoutJob job;
+        job.result = grid;
+        job.sizes = sizes;
+        job.original.resize(sizes.size());
+        for (size_t i = 0; i < sizes.size(); ++i)
+            if (i >= files.size() || files[i].originalSize) job.original[i] = sizes[i].w;
+        job.history = library ? likedWidths : folderWidths;
+        job.epoch = layoutEpoch.load();
+        job.seed = (U(opening) << 32) | reshuffle;
+        for (auto c : host.path) job.seed = job.seed * 1099511628211ULL + unsigned(c);
+        job.key = job.seed ^ fileOrder();
+        for (int v : {int(library), px(target), px(options.hgap), px(options.vgap), px(options.left), px(options.right),
+                     px(options.top), px(options.bottom), barHeight(), int(options.captions),
+                     options.offset, options.history, options.columns, options.strength})
+            job.key = (job.key ^ U(v)) * 1099511628211ULL;
+        job.paneWidth = w;
+        job.width = w - (library ? filmWidthFor(w, h) : 0);
+        job.height = h;
+        job.target = px(target);
+        job.gap = px(options.hgap);
+        job.caption = options.captions ? px(23) : 0;
+        job.scrollbar = px(16);
+        job.vertical = px(options.vgap);
+        job.left = px(options.left);
+        job.right = px(options.right);
+        job.top = px(options.top) + barHeight();
+        job.bottom = px(options.bottom);
+        job.offset = options.offset;
+        job.depth = options.history;
+        job.columns = options.columns;
+        job.strength = options.strength;
+        return job;
+    }
+    void installLayout(LayoutJob&& job, bool latestScroll) {
+        bool resized = grid.width != job.paneWidth || grid.height != job.height;
+        int keep = grid.anchor();
+        int oldScroll = grid.scroll;
+        int relative = keep < 0 ? 0 : grid.tiles[keep].y - oldScroll;
+        bool atEnd = grid.maximum() > 0 && oldScroll == grid.maximum();
+        grid = std::move(job.result);
+        if (latestScroll && !deferredSeek && !grid.tiles.empty()) {
+            grid.seek(atEnd ? grid.maximum() : oldScroll == 0 ? 0 :
+                keep >= 0 && keep < int(grid.tiles.size()) ? grid.tiles[keep].y - relative : oldScroll);
+        }
+        if (deferredSeek) {
+            grid.seek(deferredBottom ? grid.maximum() :
+                deferredIndex >= 0 && deferredIndex < int(grid.tiles.size()) ?
+                    grid.tiles[deferredIndex].y - deferredOffset : deferredScroll);
+            deferredSeek = false;
+        }
         if (restoring && restoreIndex >= 0 && restoreIndex < int(grid.tiles.size()))
             grid.seek(grid.tiles[restoreIndex].y - restoreOffset);
         if (hasFilm()) buildFilm(resized);
+        if (asynchronous && restoring && headers == int(files.size())) {
+            if (restoreIndex < 0 || restoreIndex >= int(grid.tiles.size())) grid.seek(restoreScroll);
+            restoring = false;
+        }
+        layoutPending = false;
+    }
+    void layout(int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        requestedWidth = w;
+        requestedHeight = h;
+        geometryPending = false;
+        ++layoutEpoch;
+        if (asynchronous) {
+            layoutPending = true;
+            signalLoader();
+            // Initial dimensions are needed before the first roster arrives.
+            if (grid.tiles.empty()) {
+                grid.width = w;
+                grid.height = h;
+            }
+            return;
+        }
     }
     void rebuild() {
-        layout(grid.width, grid.height);
+        layout(requestedWidth ? requestedWidth : grid.width,
+               requestedHeight ? requestedHeight : grid.height);
+    }
+    // A changed file roster must never be indexed with old tiles. A same-roster
+    // resize, reflow or reroll keeps painting the published geometry.
+    void retireRosterLayout() {
+        if (!asynchronous) return;
+        grid = {};
+        grid.width = requestedWidth;
+        grid.height = requestedHeight;
+        filmEdges.clear();
+        ++layoutEpoch;
+    }
+    void deferViewport(int index, int offset, int scroll, bool bottom = false) {
+        if (!asynchronous) return;
+        deferredSeek = true;
+        deferredBottom = bottom;
+        deferredIndex = index;
+        deferredOffset = offset;
+        deferredScroll = scroll;
+    }
+    bool processLayout() {
+        std::optional<LayoutJob> job;
+        {
+            std::lock_guard guard(lock);
+            if (!asynchronous || !layoutPending || closing || parked ||
+                modal || gesture != Gesture::None) return false;
+            job.emplace(snapshotLayout(requestedWidth, requestedHeight));
+        }
+        // No gallery mutex or Explorer API is held/called during the search.
+        bool solved = job->solve(&layoutEpoch, &closing, &parked);
+        {
+            std::lock_guard guard(lock);
+            if (!solved || job->epoch != layoutEpoch.load() || closing || parked ||
+                modal || gesture != Gesture::None) return false;
+            installLayout(std::move(*job), true);
+        }
+        return true;
     }
     void trim(size_t budget) {
         if (bytes <= budget && cached <= 512) return;
@@ -3257,6 +3372,7 @@ struct View {
         if (i >= 0 && i < int(files.size())) {
             action = what;
             requestName = files[i].name;
+            signalMonitor();
         }
     }
     std::wstring requestName;
@@ -3293,6 +3409,48 @@ struct View {
     }
 };
 using Session = std::shared_ptr<View>;
+bool processLikeWrite() {
+    LikeWrite write;
+    {
+        std::lock_guard guard(likeWriteLock);
+        if (likeWrites.empty()) return false;
+        write = std::move(likeWrites.front());
+        likeWrites.pop_front();
+    }
+    U when = 0;
+    bool ok = false;
+    try {
+        ok = storeLike(write.path, write.add, when);
+    } catch (...) {
+        Wh_Log(L"Likes write interrupted by an exception");
+    }
+    if (ok) {
+        ++likesVersion;
+        signalTracker();
+    }
+    if (auto owner = write.owner.lock()) {
+        {
+            std::lock_guard guard(owner->lock);
+            auto it = owner->pendingLikes.find(write.path);
+            if (it != owner->pendingLikes.end() && it->second.sequence == write.sequence) {
+                owner->pendingLikes.erase(it);
+                if (ok) {
+                    if (write.add) owner->likes[write.path] = when;
+                    else owner->likes.erase(write.path);
+                } else {
+                    if (write.previous) owner->likes[write.path] = *write.previous;
+                    else owner->likes.erase(write.path);
+                    owner->likesSeen = 0; // Reconcile from the actual store.
+                }
+                owner->likesError = !ok;
+            }
+        }
+        if (!owner->closing && !owner->parked)
+            if (auto h = owner->input()) InvalidateRect(h, nullptr, FALSE);
+    }
+    if (!ok) Wh_Log(L"Likes write failed; persisted data was retained");
+    return true;
+}
 std::mutex sessionLock;
 Session current;
 // Only the monitor changes this list. Subclass callbacks look up their own
@@ -3302,11 +3460,7 @@ Session windowSession(HWND h) {
     if (!h) return {};
     std::lock_guard guard(sessionLock);
     auto matches = [&](Session const & v) {
-#ifdef _WIN32
         return v && v->surface.load() == h;
-#else
-        return v && (v->host.content == h || v->surface.load() == h);
-#endif
     };
     if (matches(current)) return current;
     for (auto & v:recent) if (matches(v)) return v;
@@ -3333,10 +3487,9 @@ void reactivate(Session const & s) {
     std::lock_guard guard(sessionLock);
     std::erase(recent, s);
     current = s;
-#ifdef _WIN32
     s->needsWatchCheck = true;
-#endif
     s->parked = false;
+    signalLoader();
 }
 void withdraw(Session const & s) {
     std::lock_guard guard(sessionLock);
@@ -3350,6 +3503,7 @@ Session session() {
 void publish(Session s) {
     std::lock_guard guard(sessionLock);
     current = std::move(s);
+    signalLoader();
 }
 bool permitted(DWORD attr) {
     return attr != INVALID_FILE_ATTRIBUTES && !(attr & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM |
@@ -3388,18 +3542,15 @@ std::wstring ioName(const std::wstring & path) {
     return name;
 }
 struct ImageInput {
-#ifdef _WIN32
     HANDLE file = INVALID_HANDLE_VALUE;
     ~ImageInput() {
         if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
     }
-#endif
     bool open(IWICImagingFactory * wic, const std::wstring & path, Ref<IWICBitmapDecoder>& decoder) {
         if (!wic) return false;
         auto native = ioName(path);
         if (SUCCEEDED(wic->CreateDecoderFromFilename(native.c_str(), nullptr, GENERIC_READ,
             WICDecodeMetadataCacheOnDemand, &decoder.p)) && decoder.p) return true;
-#ifdef _WIN32
         if (decoder.p) {
             decoder.p->Release();
             decoder.p = nullptr;
@@ -3413,7 +3564,6 @@ struct ImageInput {
                 return SUCCEEDED(wic->CreateDecoderFromFileHandle(reinterpret_cast<ULONG_PTR>(file),
                         nullptr, WICDecodeMetadataCacheOnDemand, &decoder.p)) && decoder.p;
         }
-#endif
         return false;
     }
 };
@@ -3434,6 +3584,16 @@ bool hasMedia(const std::wstring & path, bool showVideos) {
     return false;
 }
 using Order = std::unordered_map<std::wstring, size_t>;
+bool reuseNameOrder(const std::vector<Photo>& prior, const std::vector<Photo>& fresh, Order& order) {
+    if (prior.size() != fresh.size()) return false;
+    Order found;
+    found.reserve(prior.size());
+    for (size_t i = 0; i < prior.size(); ++i)
+        if (!found.emplace(prior[i].name, i).second) return false;
+    if (std::any_of(fresh.begin(), fresh.end(), [&](const Photo& file) { return !found.contains(file.name); })) return false;
+    order.swap(found);
+    return true;
+}
 void orderImages(std::vector<Photo>& files, const Order & order) {
     auto rank = [&](const std::wstring & name) {
         auto it = order.find(name);
@@ -3444,7 +3604,6 @@ void orderImages(std::vector<Photo>& files, const Order & order) {
         return x == y ? StrCmpLogicalW(a.name.c_str(), b.name.c_str()) < 0:x < y;
     });
 }
-#ifdef _WIN32
 // Read view order on the loader's COM apartment, only on initial load,
 // directory refresh or a changed native sort/group specification.
 bool explorerOrder(const Folder & host, Order & out) {
@@ -3496,7 +3655,6 @@ bool explorerOrder(const Folder & host, Order & out) {
     }
     return !stopped() && !out.empty() && activeTab(host.frame) == host.tab;
 }
-#endif
 bool fallbackOrder(std::vector<Photo>& files, std::wstring key) {
     if (key.starts_with(L"prop:")) key.erase(0, 5);
     key = key.substr(0, key.find_first_of(L";|"));
@@ -3514,7 +3672,6 @@ bool fallbackOrder(std::vector<Photo>& files, std::wstring key) {
 }
 Shape dimensions(IWICImagingFactory*, const std::wstring&, UINT * gifFrames = nullptr);
 Shape videoSize(const std::wstring&);
-#ifdef _WIN32
 // No directory traversal. The only possible destinations are Shell events
 // and same-size media already enumerated by a normal gallery folder visit.
 using CandidateMap = std::map<std::wstring, U, LikeLess>;
@@ -3623,7 +3780,11 @@ void recoverMoves(const LikeRows & records, const CandidateMap & candidates) {
         LikeRecord checked;
         if (!absentOriginal(old, row) || !fingerprint(dest, checked, &next) || !next.sameContent(checked)) continue;
         next.stamp = row.stamp;
-        if (migrateLike(old, dest, next)) ++likesVersion;
+        if (migrateLike(old, dest, next)) {
+            ++likesVersion;
+            signalTracker();
+            signalLoader();
+        }
     }
 }
 // No directory recursion on the stack. Only an explicit folder request enters this path.
@@ -3756,12 +3917,17 @@ struct ShellMoves {
     ULONG subscription = 0;
     std::map<std::wstring, U, LikeLess> recent;
     U due = 0;
-    ~ShellMoves() {
+    ~ShellMoves() { stop(); }
+    void stop() {
         if (subscription) SHChangeNotifyDeregister(subscription);
         if (window) {
             RemoveWindowSubclass(window, receive, 1);
             DestroyWindow(window);
         }
+        subscription = 0;
+        window = nullptr;
+        recent.clear();
+        due = 0;
     }
     static LRESULT CALLBACK receive(HWND h, UINT m, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
         if (m != mediaChange) return DefSubclassProc(h, m, wp, lp);
@@ -3783,6 +3949,7 @@ struct ShellMoves {
         return 0;
     }
     void start() {
+        if (window) return;
         window = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
         if (!window || !SetWindowSubclass(window, receive, 1, reinterpret_cast<DWORD_PTR>(this))) return;
         PIDLIST_ABSOLUTE desktop = nullptr;
@@ -3796,9 +3963,7 @@ struct ShellMoves {
 };
 void runTracking() {
     ShellMoves events;
-    Wh_Log(L"MG9 TRACK starting Shell notifications");
-    events.start();
-    Wh_Log(L"MG9 TRACK Shell subscription=%lu", events.subscription);
+    Wh_Log(L"TRACK awaiting Likes work");
     searchJob.online = true;
     U version = 0;
     LikeRows records;
@@ -3810,6 +3975,8 @@ void runTracking() {
             version = current;
             records.clear();
             if (loadLikeRows(records)) {
+                if (records.empty()) events.stop();
+                else events.start();
                 U prepared = 0;
                 std::vector<size_t> pending;
                 for (size_t index = 0; index < records.size(); ++index) {
@@ -3866,23 +4033,31 @@ void runTracking() {
             LikeRows latest;
             if (loadLikeRows(latest)) recoverMoves(latest, batch);
         }
-        MsgWaitForMultipleObjects(1, &stopEvent, FALSE, 300, QS_ALLINPUT);
+        if (likesVersion.load() != version) continue;
+        U settle = clockMs();
+        DWORD timeout = events.due ? DWORD(std::min<U>(INFINITE - 1ULL, events.due > settle ? events.due - settle : 0)) : INFINITE;
+        HANDLE handles[] = {stopEvent, trackerWake};
+        MsgWaitForMultipleObjectsEx(2, handles, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     }
 }
 DWORD WINAPI trackMoves(void*) {
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-    if (FAILED(CoInitializeEx(nullptr, shellApartment))) return 0;
+    bool backgroundPriority = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) != FALSE;
+    if (!backgroundPriority) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    if (FAILED(CoInitializeEx(nullptr, shellApartment))) {
+        if (backgroundPriority) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+        return 0;
+    }
     try {
         runTracking();
     } catch (...) {
-        Wh_Log(L"MG9 cross-drive tracking stopped");
+        Wh_Log(L"cross-drive tracking stopped");
     }
     searchJob.online = false;
     if (searchJob.running) searchJob.finish(L"Folder search stopped.");
     CoUninitialize();
+    if (backgroundPriority) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
     return 0;
 }
-#endif
 
 void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
     bool showVideos, library;
@@ -3892,7 +4067,22 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
     library = v.wantLibrary;}
     std::set<U> missingSizes;
     Likes saved;
-    bool likesOK = readLikes(saved, true, &missingSizes);
+    bool likesOK = true;
+    LikesStamp stamp = likesStamp();
+    bool resolve = true;
+    {
+        std::lock_guard guard(v.lock);
+        if (!library && v.listed && !v.library && v.likesSeen == version && !v.likesError &&
+            stamp.known && stamp == v.savedLikesStamp && !refreshSummary.load()) {
+            resolve = false;
+            saved = v.likes;
+            missingSizes = v.savedMissingSizes;
+        }
+    }
+    if (resolve) {
+        likesOK = readLikes(saved, true, &missingSizes);
+        // Stamp the version read, not a possibly newer concurrent replacement.
+    }
     std::vector<Photo> files;
     bool error = false, cap = false;
     if (library) {
@@ -3907,22 +4097,16 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
                 break;
             }
             auto & path = item.second;
-#ifdef _WIN32
             auto root = path.substr(0, 3);
             auto drive = GetDriveTypeW(root.c_str());
             if (drive != DRIVE_FIXED && drive != DRIVE_REMOVABLE && drive != DRIVE_RAMDISK) continue;
             WIN32_FILE_ATTRIBUTE_DATA attrs{};
             if (!GetFileAttributesExW(ioName(path).c_str(), GetFileExInfoStandard, &attrs) || !permitted(attrs.dwFileAttributes)) continue;
-#else
-            if (!permitted(GetFileAttributesW(path.c_str()))) continue;
-#endif
             auto & f = files.emplace_back();
             f.name = path;
             f.video = videoName(path.c_str());
-#ifdef _WIN32
             f.modified = (U(attrs.ftLastWriteTime.dwHighDateTime) << 32) | attrs.ftLastWriteTime.dwLowDateTime;
             f.fileSize = (U(attrs.nFileSizeHigh) << 32) | attrs.nFileSizeLow;
-#endif
         }
     } else {
     WIN32_FIND_DATAW data{};
@@ -3939,37 +4123,48 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
                 files.emplace_back();
                 files.back().name = data.cFileName;
                 files.back().video = videoName(data.cFileName);
-#ifdef _WIN32
                 files.back().modified = (U(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
                 files.back().fileSize = (U(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
-#endif
             }
         } while (FindNextFileW(q.h, &data));
         if (!cap) error = GetLastError() != ERROR_NO_MORE_FILES;
     }
     Order order;
     bool fallback = false;
-#ifdef _WIN32
     Folder snapshot;
-    {std::lock_guard guard(v.lock);
-    snapshot = v.host;}
-    if (!explorerOrder(snapshot, order) || std::none_of(files.begin(), files.end(), [&](auto & file) {
+    bool reusedOrder = false, sameNames = false;
+    {
+        std::lock_guard guard(v.lock);
+        snapshot = v.host;
+        if (v.listed && !v.library && !library) {
+            sameNames = reuseNameOrder(v.files, files, order);
+            reusedOrder = sameNames && snapshot.nameOrderOnly && !v.sortChanged;
+        }
+    }
+    if (!resolve && !sameNames) {
+        resolve = true;
+        saved.clear();
+        missingSizes.clear();
+        likesOK = readLikes(saved, true, &missingSizes);
+    }
+    if (!reusedOrder) {
+        order.clear();
+    }
+    if (!reusedOrder && (!explorerOrder(snapshot, order) || std::none_of(files.begin(), files.end(), [&](auto & file) {
         return order.contains(file.name);
-    })) {
+    }))) {
         order.clear();
         fallback = fallbackOrder(files, snapshot.sortKey);
-        Wh_Log(L"MG9 SORT native rows unavailable, property fallback=%d", int(fallback));
+        Wh_Log(L"SORT native rows unavailable, property fallback=%d", int(fallback));
     }
-    else Wh_Log(L"MG9 SORT native rows=%llu", static_cast<U>(order.size()));
-#endif
+    else if (!reusedOrder) Wh_Log(L"SORT native rows=%llu", static_cast<U>(order.size()));
     if (!fallback) orderImages(files, order);
-#ifdef _WIN32
     if (!missingSizes.empty()) {
         std::lock_guard guard(candidateLock);
         for (auto & f:files) if (missingSizes.contains(f.fileSize) && folderCandidates.size() < limit)
             folderCandidates.emplace(mediaPath(v.host.path, f.name), f.fileSize);
+        signalTracker();
     }
-#endif
     }
     // Warm up the first view on the worker, before publishing provisional
     // square tiles. Stop at a short time budget between metadata requests.
@@ -3999,7 +4194,14 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
     }
     v.likesSeen = version;
     v.likesError = !likesOK;
-    if (likesOK) v.likes.swap(saved);
+    if (likesOK) {
+        v.overlayPendingLikes(saved);
+        v.likes.swap(saved);
+        if (resolve) {
+            v.savedLikesStamp = stamp;
+            v.savedMissingSizes = missingSizes;
+        }
+    }
     // A revalidated Shell order can be identical after window activation.
     // Keep the decoded thumbnails, anchor, header progress and selection.
     if (!switching && v.listed && !error && !v.scanError && cap == v.capped &&
@@ -4039,6 +4241,7 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
     }
     std::wstring anchorName, focusName, pivotName;
     int anchor = v.grid.anchor(), offset = anchor < 0 ? 0:v.grid.tiles[anchor].y - v.grid.scroll;
+    int previousScroll = v.grid.scroll;
     if (v.listed && anchor >= 0 && anchor < int(v.files.size())) anchorName = v.files[anchor].name;
     if (v.selection.focus >= 0 && v.selection.focus < int(v.files.size())) focusName = v.files[v.selection.focus].name;
     if (v.selection.pivot >= 0 && v.selection.pivot < int(v.files.size())) pivotName = v.files[v.selection.pivot].name;
@@ -4079,9 +4282,7 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
         } else if (found != previous.end()) {
             int j = found->second;
             auto & old = v.files[j];
-#ifdef _WIN32
             if (next.modified == old.modified && next.fileSize == old.fileSize)
-#endif
             {
                 sizes[i] = v.sizes[j];
                 next.originalSize = old.originalSize;
@@ -4108,6 +4309,11 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
     if (switching) v.filmOffset = 0;
     if (!initial) v.restoring = false;
     v.previewError = -1;
+    bool sameRoster = !switching && files.size() == v.files.size() &&
+        std::equal(files.begin(), files.end(), v.files.begin(), [](const Photo& a, const Photo& b) {
+            return a.name == b.name;
+        });
+    if (!sameRoster) v.retireRosterLayout();
     v.files.swap(files);
     v.sizes.swap(sizes);
     auto & history = library ? v.likedWidths:v.folderWidths;
@@ -4118,6 +4324,33 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
     v.scanError = error;
     v.restoreSelection.clear();
     v.cancelGesture();
+    if (v.asynchronous) {
+        if (switching) {
+            v.sortChanged = false;
+            v.deferViewport(-1, 0, library ? 0 : v.folderScroll, !library && v.folderBottom);
+            if (!library) {
+                if (!v.folderBottom && v.folderScroll > 0) for (auto& [name, y] : v.folderAnchors) {
+                    auto it = previous.find(name);
+                    if (it == previous.end()) continue;
+                    v.restoreIndex = it->second;
+                    v.restoreOffset = y;
+                    v.restoreScroll = v.folderScroll;
+                    v.restoring = true;
+                    break;
+                }
+                v.folderShapes.clear();
+                v.folderAnchors.clear();
+            }
+        } else if (v.sortChanged.exchange(false)) {
+            v.deferViewport(-1, 0, 0);
+            v.restoring = false;
+        } else if (newAnchor >= 0) {
+            v.deferViewport(newAnchor, offset, previousScroll);
+        } else if (!initial && !sameRoster) {
+            v.deferViewport(-1, 0, previousScroll);
+        }
+        return;
+    }
     if (switching) {
         v.sortChanged = false;
         v.grid.seek(library ? 0:v.folderScroll);
@@ -4169,7 +4402,6 @@ Shape dimensions(IWICImagingFactory * wic, const std::wstring & path, UINT * gif
     if (!input.open(wic, path, decoder) ||
         FAILED(decoder->GetFrame(0, &frame.p)) || !frame.p || FAILED(frame->GetSize(&w, &h)) ||
         !w || !h || w > 1000000 || h > 1000000) return {0, 0};
-#ifdef _WIN32
     if (gif) {
         UINT count = 0;
         if (SUCCEEDED(decoder->GetFrameCount(&count)) && count > 1) {
@@ -4189,10 +4421,8 @@ Shape dimensions(IWICImagingFactory * wic, const std::wstring & path, UINT * gif
             }
         }
     }
-#endif
     return orientedSize(w, h, sourceOrientation(frame.p));
 }
-#ifdef _WIN32
 std::shared_ptr<Bitmap> directThumbnail(IWICImagingFactory * wic, const std::wstring & path, int side, int quality) {
     ImageInput input;
     Ref<IWICBitmapDecoder> decoder;
@@ -4243,11 +4473,9 @@ std::shared_ptr<Bitmap> directThumbnail(IWICImagingFactory * wic, const std::wst
     b->h = int(sh);
     return b;
 }
-#endif
 // Read inexpensive Shell properties only. Do not start a player or
 // decode offscreen frames. A visible poster can correct a rotated clip.
 Shape videoSize(const std::wstring & path) {
-#ifdef _WIN32
     Ref<IShellItem2> item;
     Ref<IPropertyStore> store;
     if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item.p))) || !item.p ||
@@ -4262,19 +4490,9 @@ Shape videoSize(const std::wstring & path) {
         return n;
     };
     return {read(3), read(4)};
-#else
-    (void)path;
-    return {0, 0};
-#endif
 }
 std::shared_ptr<Bitmap> thumbnail(const std::wstring & path, int side, IWICImagingFactory * wic, int quality, bool video) {
-#ifdef _WIN32
     if (!video && (quality >= 1 || path.size() >= 248)) if (auto b = directThumbnail(wic, path, side, quality)) return b;
-#else
-    (void)wic;
-    (void)quality;
-    (void)video;
-#endif
     Ref<IShellItemImageFactory> factory;
     auto b = std::make_shared<Bitmap>();
     BITMAP info{};
@@ -4282,9 +4500,7 @@ std::shared_ptr<Bitmap> thumbnail(const std::wstring & path, int side, IWICImagi
        !factory.p || FAILED(factory->GetImage(SIZE{side, side}, SIIGBF_THUMBNAILONLY, &b->handle)) ||
        !b->handle || !GetObjectW(b->handle, sizeof(info), &info) || info.bmWidth < 1 || info.bmHeight < 1 ||
        info.bmWidth > side || info.bmHeight > side) {
-#ifdef _WIN32
         if (!video && quality == 0 && path.size() < 248) return directThumbnail(wic, path, side, quality);
-#endif
         return {};
     }
     b->w = info.bmWidth;
@@ -4298,12 +4514,10 @@ bool work(View & v, IWICImagingFactory * wic) {
         enumerate(v, wic);
         return true;
     }
-#ifdef _WIN32
     if (!v.modal && !v.rescan && v.likesSeen == likesVersion.load() && refreshSummary.exchange(false)) {
         Likes snapshot;
         readLikes(snapshot);
     }
-#endif
     if (!v.modal && v.likesSeen != likesVersion.load()) {
         if (!v.library) {
             Likes saved;
@@ -4311,7 +4525,10 @@ bool work(View & v, IWICImagingFactory * wic) {
             bool ok = readLikes(saved);
             std::lock_guard guard(v.lock);
             if (revision == likesVersion.load()) {
-                if (ok) v.likes.swap(saved);
+                if (ok) {
+                    v.overlayPendingLikes(saved);
+                    v.likes.swap(saved);
+                }
                 v.likesError = !ok;
                 v.likesSeen = revision;
             }
@@ -4382,14 +4599,14 @@ bool work(View & v, IWICImagingFactory * wic) {
         }
         // Include the nearby posters that could enter the viewport after
         // reflow. Reuse normal thumbnail work and stay within its budget.
-        if (v.fitted < 0 && v.geometryPending && pick < 0 && clockMs() - v.geometrySince < 220 &&
+        if (v.fitted < 0 && v.geometryPending && pick < 0 && clockMs() - v.geometrySince < v.geometryInterval() &&
            v.cached < 480 && v.bytes + size_t(maxSide) * maxSide * 4 < budget) {
             inspected = 0;
             g.visit(g.height, [&](int i, Tile t) {
                 if (v.files[i].video && !v.files[i].originalSize) inspect(i, t);
             });
         }
-        if (v.geometryPending && ((pick < 0 && (v.headers == 0 || v.headers == int(v.files.size()))) || clockMs() - v.geometrySince >= 220)) {
+        if (v.geometryPending && ((pick < 0 && (v.headers == 0 || v.headers == int(v.files.size()))) || clockMs() - v.geometrySince >= v.geometryInterval())) {
             v.rebuild();
             return true;
         }
@@ -4402,24 +4619,20 @@ bool work(View & v, IWICImagingFactory * wic) {
     if (pick >= 0) {
         auto path = mediaPath(v.host.path, v.files[pick].name);
         auto attrs = GetFileAttributesW(ioName(path).c_str());
-#ifdef _WIN32
         DWORD fileError = attrs == INVALID_FILE_ATTRIBUTES ? GetLastError():0;
-#endif
         UINT gifFrames = 0;
         Shape gifSize{0, 0};
         if (permitted(attrs) && !v.files[pick].gifFrames && gifName(path.c_str()))
             gifSize = dimensions(wic, path, &gifFrames);
         auto b = permitted(attrs) ? thumbnail(path, side, wic, quality, v.files[pick].video):nullptr;
-#ifdef _WIN32
         if (!b) {
             bool log = false;
             {std::lock_guard guard(v.lock);
             log = v.errors < 20;}
-            if (log) Wh_Log(L"MG9 PREVIEW failed index=%d pathChars=%llu nameChars=%llu stage=%ls error=%lu",
+            if (log) Wh_Log(L"PREVIEW failed index=%d pathChars=%llu nameChars=%llu stage=%ls error=%lu",
                 pick, static_cast<U>(path.size()), static_cast<U>(v.files[pick].name.size()),
                 fileError ? L"attributes":!permitted(attrs) ? L"filtered":L"decoder-or-shell", fileError);
         }
-#endif
         std::lock_guard guard(v.lock);
         if (v.closing || v.parked || v.options.quality != quality || v.options.adaptive != adaptive) return false;
         auto & p = v.files[pick];
@@ -4521,8 +4734,8 @@ bool work(View & v, IWICImagingFactory * wic) {
         v.geometrySince = clockMs();
     }
     if (v.geometryPending &&
-       (v.headers == int(v.files.size()) || clockMs() - v.geometrySince >= 220)) v.rebuild();
-    if (v.restoring && v.headers == int(v.files.size())) {
+       (v.headers == int(v.files.size()) || clockMs() - v.geometrySince >= v.geometryInterval())) v.rebuild();
+    if (v.restoring && !v.layoutPending && v.headers == int(v.files.size())) {
         if (v.restoreIndex >= 0 && v.restoreIndex < int(v.grid.tiles.size()))
             v.grid.seek(v.grid.tiles[v.restoreIndex].y - v.restoreOffset);
         else v.grid.seek(v.restoreScroll);
@@ -4532,7 +4745,7 @@ bool work(View & v, IWICImagingFactory * wic) {
 }
 DWORD WINAPI loadLoop(void*) {
     if (FAILED(CoInitializeEx(nullptr, shellApartment))) {
-        Wh_Log(L"MG9 loader COM failed");
+        Wh_Log(L"loader COM failed");
         SetEvent(stopEvent);
         return 1;
     }
@@ -4541,14 +4754,12 @@ DWORD WINAPI loadLoop(void*) {
         CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic.p));
         U last = 0;
         bool dirty = false;
-#ifdef _WIN32
         U sentAt = 0;
-#endif
         while (!stopped()) {
             pumpShell();
+            if (processLikeWrite()) continue;
             auto s = session();
             bool busy = false;
-#ifdef _WIN32
             if (s && !s->closing && !s->parked) {
                 HWND pane = s->surface.load();
                 int progress = fingerprintBar.load();
@@ -4564,17 +4775,19 @@ DWORD WINAPI loadLoop(void*) {
                         FindCloseChangeNotification(handle);
                         handle = INVALID_HANDLE_VALUE;
                     }
-                    s->rescanAt = clockMs() + 200;
+                    U now = clockMs();
+                    if (!s->rescanFirst) s->rescanFirst = now;
+                    s->rescanAt = std::min(now + 1000, s->rescanFirst + 5000);
                 }
                 if (s->rescanAt && clockMs() >= s->rescanAt && !s->modal) {
                     s->rescan = true;
-                    s->rescanAt = 0;
+                    s->rescanAt = s->rescanFirst = 0;
                 }
             }
-#endif
             if (s && !s->closing && !s->parked) {
                 try {
-                    busy = work(*s, wic.p);
+                    busy = s->processLayout();
+                    if (!busy) busy = work(*s, wic.p);
                 }
                 catch (...) {
                     s->closing = true;
@@ -4586,13 +4799,25 @@ DWORD WINAPI loadLoop(void*) {
                     dirty = false;
                 }
             }
-            if (!busy) WaitForSingleObject(stopEvent, 45);
+            if (!busy) {
+                HANDLE handles[] = {stopEvent, loaderWake, nullptr};
+                DWORD count = 2, timeout = INFINITE;
+                if (s && !s->closing && !s->parked) {
+                    timeout = 250; // Active-only fallback for scroll/gesture and paint demand.
+                    if (s->notification != INVALID_HANDLE_VALUE) handles[count++] = s->notification;
+                    if (s->rescanAt && !s->modal) {
+                        U now = clockMs();
+                        timeout = DWORD(std::min<U>(timeout, s->rescanAt > now ? s->rescanAt - now : 0));
+                    }
+                }
+                MsgWaitForMultipleObjectsEx(count, handles, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            }
         }
     }
+    while (processLikeWrite()) {}
     CoUninitialize();
     return 0;
 }
-#ifdef _WIN32
 // Bind to the real folder and ask Shell for its own data object, context menu and drop target.
 struct ShellItems {
     Ref<IShellFolder> folder;
@@ -4663,7 +4888,7 @@ struct ModalScope {
     bool acquired;
     explicit ModalScope(View & a):v(a), acquired(!v.modal.exchange(true)) {}
     ~ModalScope() {
-        if (acquired) v.modal = false;
+        if (acquired) { v.modal = false; signalMonitor(); signalLoader(); }
     }
 };
 bool menuMessage(UINT m, WPARAM wp, LPARAM lp, LRESULT & result) {
@@ -4709,7 +4934,7 @@ void nativeMenu(View & v, HWND h, POINT screen, const char * verb = nullptr) {
     ShellItems items;
     Ref<IContextMenu> menu;
     if (!items.bind(parent, h, names) || !items.menu(h, menu)) {
-        Wh_Log(L"MG9 Shell context unavailable");
+        Wh_Log(L"Shell context unavailable");
         return;
     }
     struct Popup {
@@ -4762,7 +4987,7 @@ void nativeMenu(View & v, HWND h, POINT screen, const char * verb = nullptr) {
     info.nShow = SW_SHOWNORMAL;
     info.ptInvoke = screen;
     HRESULT hr = menu->InvokeCommand(reinterpret_cast<LPCMINVOKECOMMANDINFO>(&info));
-    Wh_Log(L"MG9 Shell command hr=%08lx", long(hr));
+    Wh_Log(L"Shell command hr=%08lx", long(hr));
     if (SUCCEEDED(hr) && (!verb || (strcmp(verb, "copy") && strcmp(verb, "cut")))) v.rescan = true;
 }
 struct DragSource final:IDropSource {
@@ -4810,13 +5035,9 @@ void nativeDrag(View & v, HWND h) {
     source.p = new DragSource(v);
     DWORD effect = 0;
     HRESULT hr = SHDoDragDrop(h, data.p, source.p, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK, &effect);
-    Wh_Log(L"MG9 Shell drag hr=%08lx effect=%lu", long(hr), effect);
+    Wh_Log(L"Shell drag hr=%08lx effect=%lu", long(hr), effect);
     v.rescan = true;
 }
-#else
-void nativeMenu(View&, HWND, POINT, const char* = nullptr) {}
-void nativeDrag(View&, HWND) {}
-#endif
 struct Brush {
     HBRUSH b;
     explicit Brush(COLORREF c):b(CreateSolidBrush(c)) {}
@@ -4827,17 +5048,14 @@ struct Brush {
 COLORREF background(const Options & o) {
     if (o.background == 3) return o.custom;
     bool dark = o.background == 2;
-#ifdef _WIN32
     if (o.background == 0) {
         DWORD light = 1, size = sizeof(light);
         RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                      L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
         dark = !light;
     }
-#endif
     return dark ? RGB(22, 23, 26):RGB(255, 255, 255);
 }
-#ifdef _WIN32
 ULONG_PTR gdipToken = 0;
 void roundPath(Gdiplus::GraphicsPath & path, const RECT & r, int radius) {
     using namespace Gdiplus;
@@ -4944,7 +5162,6 @@ void releasePaint(View & v) {
     v.renderCache.clear();
     v.renderBytes = 0;
 }
-#endif
 // Measure in the selected font. Prefer natural filename breaks, but split
 // long tokens as well. Keep both halves of a UTF-16 surrogate pair together.
 template<class Measure>
@@ -4972,7 +5189,6 @@ int nameRows(const std::wstring & name, int width, Measure fit, int * ends) {
 void hoverLabel(HDC dc, const std::wstring & name, Tile t, int scroll, int width, int height) {
     if (name.empty() || width < 18 || height < 12) return;
     int line = 12;
-#ifdef _WIN32
     LOGFONTW spec{};
     HFONT smaller = nullptr;
     HGDIOBJ original = nullptr;
@@ -4989,11 +5205,6 @@ void hoverLabel(HDC dc, const std::wstring & name, Tile t, int scroll, int width
         if (GetTextExtentExPointW(dc, text, length, available, &n, nullptr, &sz)) return n;
         return std::min(length, std::max(1, available / 8));
     };
-#else
-    auto fit = [](const wchar_t*, int length, int available) {
-        return std::min(length, available / 6);
-    };
-#endif
     // A filename is one directory component, never an entire path.
     std::vector<int> ends(name.size());
     int w = std::min(width - 4, std::max(24, t.w - 8));
@@ -5007,7 +5218,6 @@ void hoverLabel(HDC dc, const std::wstring & name, Tile t, int scroll, int width
     int left = std::clamp(t.x + (t.w - w) / 2, 2, width - w - 2);
     int top = std::clamp(t.y + t.h - scroll - 4 - block, 0, std::max(0, height - block));
     RECT badge{left, top, left + w, top + block};
-#ifdef _WIN32
     if (gdipToken) {
         Gdiplus::Graphics graphics(dc);
         graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -5016,7 +5226,6 @@ void hoverLabel(HDC dc, const std::wstring & name, Tile t, int scroll, int width
         Gdiplus::SolidBrush tint(Gdiplus::Color(218, 66, 69, 74));
         graphics.FillPath(&tint, &path);
     } else
-#endif
     {Brush shade(RGB(76, 79, 84));
     FillRect(dc, &badge, shade.b);}
     SetTextColor(dc, RGB(255, 255, 255));
@@ -5025,10 +5234,8 @@ void hoverLabel(HDC dc, const std::wstring & name, Tile t, int scroll, int width
         RECT text{left + 5, y, left + w - 5, y + line};
         DrawTextW(dc, name.c_str() + start, ends[row] - start, &text, DT_NOPREFIX | DT_SINGLELINE | DT_CENTER | DT_VCENTER);
     }
-#ifdef _WIN32
     if (original) SelectObject(dc, original);
     if (smaller) DeleteObject(smaller);
-#endif
 }
 bool videoRect(View & v, const VideoTarget & target, RECT & r) {
     std::lock_guard guard(v.lock);
@@ -5049,7 +5256,6 @@ bool videoRect(View & v, const VideoTarget & target, RECT & r) {
     r = {t.x, y, t.x + t.w, y + t.h};
     return r.bottom > v.viewportTop() && y < v.grid.height;
 }
-#if defined(_WIN32) || defined(TEST_PLAYER)
 bool requestPlay(InlineVideo & video) {
     if (video.requested) return true;
     MFP_MEDIAPLAYER_STATE state = MFP_MEDIAPLAYER_STATE_EMPTY;
@@ -5060,7 +5266,6 @@ bool requestPlay(InlineVideo & video) {
     video.requested = true;
     return !FAILED(video.player->Play());
 }
-#ifdef _WIN32
 void applyMovieRegion(View & v, InlineVideo & video);
 std::shared_ptr<GifPlayer> openGif(View & v, const VideoTarget & target, const std::wstring & path) {
     if (!gdipToken) return {};
@@ -5123,7 +5328,6 @@ std::shared_ptr<GifPlayer> openGif(View & v, const VideoTarget & target, const s
     gif->clock.last = clockMs();
     return gif;
 }
-#endif
 void startMovie(View & v, HWND parent, VideoTarget target, int origin = 0, InlineVideo * slot = nullptr, bool forceMute = false) {
     auto & video = slot ?*slot:v.movie;
     if (video.busy || video.active()) return;
@@ -5142,14 +5346,12 @@ void startMovie(View & v, HWND parent, VideoTarget target, int origin = 0, Inlin
     // Resolve only when requested. A missing Media Feature Pack must not
     // prevent Explorer or the image gallery from loading.
     bool animated = false;
-#ifdef _WIN32
     {
         std::lock_guard guard(v.lock);
         int i = video.target.index;
         animated = i >= 0 && i < int(v.files.size()) && v.files[i].gifFrames > 1 && !v.files[i].video;
     }
     if (animated) video.gif = openGif(v, video.target, path);
-#endif
     auto library = animated ? nullptr:acquireMediaModule();
     using CreatePlayer = HRESULT (WINAPI*)(LPCWSTR, BOOL, DWORD, IMFPMediaPlayerCallback*, HWND, IMFPMediaPlayer * *);
     auto create = library ? reinterpret_cast<CreatePlayer>(GetProcAddress(library, "MFPCreateMediaPlayer")):nullptr;
@@ -5168,7 +5370,6 @@ void startMovie(View & v, HWND parent, VideoTarget target, int origin = 0, Inlin
     bool live = subclassed && video.active() && IsWindow(video.child) && !v.closing && !v.parked &&
         IsWindowVisible(v.host.tab) && GetForegroundWindow() == v.host.frame;
     bool ready = false;
-#ifdef _WIN32
     if (animated) {
         ready = live && SetTimer(parent, gifTimer, 15, nullptr);
         if (ready) {
@@ -5177,18 +5378,14 @@ void startMovie(View & v, HWND parent, VideoTarget target, int origin = 0, Inlin
             video.gif->clock.last = clockMs();
         }
     }
-#endif
     if (!animated) {
         ready = live && player && requestPlay(video) && (slot || SetTimer(parent, videoTimer, 100, nullptr));
     }
     if (ready) {
         video.began = clockMs();
-#ifdef _WIN32
         applyMovieRegion(v, video);
-#endif
         SetWindowPos(video.child, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top,
                      SWP_NOACTIVATE | SWP_SHOWWINDOW);
-#ifdef _WIN32
         video.bar = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_DISABLED | WS_CLIPSIBLINGS,
             0, 0, 1, 1, parent, nullptr, GetModuleHandleW(nullptr), nullptr);
         if (video.bar && !SetWindowSubclass(video.bar, progressProc, 1, reinterpret_cast<DWORD_PTR>(&video))) {
@@ -5207,7 +5404,6 @@ void startMovie(View & v, HWND parent, VideoTarget target, int origin = 0, Inlin
             DestroyWindow(video.sound);
             video.sound = nullptr;
         }
-#endif
         positionSound(video, v.px(24), v.grid.height, v.viewportTop());
     } else {
         {std::lock_guard guard(v.lock);
@@ -5229,7 +5425,6 @@ U mediaTime(IMFPMediaPlayer * p, bool duration) {
     return n <= 0x7fffffffffffffffULL ? n:0;
 }
 bool seekMovie(InlineVideo & video, U time) {
-#ifdef _WIN32
     if (auto gif = video.gif) {
         gif->clock.seek(time / 10000, clockMs());
         if (!gif->select()) return false;
@@ -5238,7 +5433,6 @@ bool seekMovie(InlineVideo & video, U time) {
         if (video.child) InvalidateRect(video.child, nullptr, FALSE);
         return true;
     }
-#endif
     PROPVARIANT value{};
     value.vt = VT_I8;
     value.hVal.QuadPart = static_cast<long long>(time);
@@ -5260,29 +5454,22 @@ void showProgress(InlineVideo & video, bool hover, POINT pt = {-1, -1}) {
     hover = hover && pt.y >= video.viewportTop;
     bool visible = (hover || video.scrubbing) && video.duration && r.right - r.left >= 12 &&
         r.bottom - r.top >= video.thickness;
-#ifdef _WIN32
     if (video.bar && visible != video.barShown) {
         if (visible) SetWindowPos(video.bar, HWND_TOP, r.left, (r.top + r.bottom - video.thickness) / 2,
             r.right - r.left, video.thickness, SWP_SHOWWINDOW | SWP_NOACTIVATE);
         else ShowWindow(video.bar, SW_HIDE);
     }
-#endif
     video.barShown = visible;
     bool tip = visible && (video.scrubbing || PtInRect(&r, pt));
-#ifdef _WIN32
     bool soundHover = hover && video.sound && video.soundReady;
     if (video.sound && video.soundShown != soundHover) ShowWindow(video.sound, soundHover ? SW_SHOWNOACTIVATE:SW_HIDE);
     if (video.tip && !tip && video.tipShown) ShowWindow(video.tip, SW_HIDE);
     video.soundShown = soundHover;
-#else
-    video.soundShown = hover;
-#endif
     if (tip && (!video.tipShown || video.tipX != pt.x)) {
         video.tipX = pt.x;
         U sec = timeAt(video, pt.x) / 10000000;
         if (sec >= 3600) swprintf(video.timestamp, 32, L"%llu:%02llu:%02llu", sec / 3600, sec / 60 % 60, sec % 60);
         else swprintf(video.timestamp, 32, L"%llu:%02llu", sec / 60, sec % 60);
-#ifdef _WIN32
         if (video.tip) {
             int d = video.unit;
             int w = std::min(int(r.right - r.left), int(wcslen(video.timestamp) + 2) * d / 3);
@@ -5297,7 +5484,6 @@ void showProgress(InlineVideo & video, bool hover, POINT pt = {-1, -1}) {
             SetWindowPos(video.tip, HWND_TOP, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             InvalidateRect(video.tip, nullptr, FALSE);
         }
-#endif
     }
     video.tipShown = tip;
 }
@@ -5331,7 +5517,6 @@ void updateMovie(View & v, HWND parent, bool pause, InlineVideo * slot = nullptr
         closeMovie(video, parent);
         return;
     }
-#ifdef _WIN32
     if (auto gif = video.gif) {
         bool loop, cycle;
         int plays;
@@ -5367,7 +5552,6 @@ void updateMovie(View & v, HWND parent, bool pause, InlineVideo * slot = nullptr
         if (old != gif->shown) InvalidateRect(video.child, nullptr, FALSE);
         if (!video.scrubbing) video.position = gif->clock.position * 10000;
     } else
-#endif
     {
     MFP_MEDIAPLAYER_STATE state = MFP_MEDIAPLAYER_STATE_EMPTY;
     bool valid = requestPlay(video) && !FAILED(video.player->GetState(&state));
@@ -5463,7 +5647,6 @@ void updateMovie(View & v, HWND parent, bool pause, InlineVideo * slot = nullptr
         SetWindowPos(video.child, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
         positionSound(video, v.px(24), v.grid.height, v.viewportTop());
     }
-#ifdef _WIN32
     applyMovieRegion(v, video);
     POINT pt{};
     bool hover = GetCursorPos(&pt) != 0;
@@ -5473,7 +5656,6 @@ void updateMovie(View & v, HWND parent, bool pause, InlineVideo * slot = nullptr
             PtInRect(&video.target.rect, pt);
     }
     showProgress(video, hover, pt);
-#endif
     if (video.barShown && !video.scrubbing && (!video.lastSeek || clockMs() - video.lastSeek > 180)) {
         if (video.player) video.position = std::min(video.duration, mediaTime(video.player, false));
         if (video.bar) InvalidateRect(video.bar, nullptr, FALSE);
@@ -5697,10 +5879,7 @@ void previewTick(View & v, HWND h, U now, POINT cursor) {
         if (a.cycling && !video.active()) a.seen.insert(a.candidate.index);
     }
 }
-#endif
-#ifdef _WIN32
 void drawHeader(View & v, HDC dc, COLORREF color, bool dark);
-#endif
 struct DrawItem {
     Tile tile;
     int index = 0;
@@ -5713,9 +5892,7 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
     std::vector<DrawItem> items;
     int badgeSize = 0;
     bool photo = false, library = false;
-#ifdef _WIN32
     int contentTop = 0;
-#endif
     int filmWidth = 0, filmThumb = 0, filmPos = 0, filmRight = w;
     size_t filmBegin = 0;
     int scroll = 0, label = 0, rail = 0, thumbY = 0, thumbHeight = 0, radius = 0, hover = -1;
@@ -5723,11 +5900,9 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
     RECT selectionRect{};
     {
         std::lock_guard guard(v.lock);
-        if (v.grid.width != w || v.grid.height != h) v.layout(w, h);
+        // WM_SIZE requests geometry. Painting consumes only published geometry.
         library = v.wantLibrary;
-#ifdef _WIN32
         contentTop = v.viewportTop();
-#endif
         auto & g = v.grid;
         o = v.options;
         if (v.themeOverride) o.background = v.themeOverride;
@@ -5739,7 +5914,7 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
         canScroll = g.maximum() > 0;
         thumbY = g.thumbY();
         thumbHeight = g.thumb();
-        listed = v.listed;
+        listed = v.listed && !(v.layoutPending && v.grid.tiles.empty() && !v.files.empty());
         scanError = v.scanError;
         marquee = v.gesture == Gesture::Marquee;
         if (marquee) selectionRect = {std::min(v.startX, v.marqueeX), std::min(v.marqueeY, v.marqueeEndY) - scroll,
@@ -5797,10 +5972,8 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
     SetStretchBltMode(dc, HALFTONE);
     SetBrushOrgEx(dc, 0, 0, nullptr);
     auto font = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
-#ifdef _WIN32
     int contentClip = contentTop > 0 ? SaveDC(dc):0;
     if (contentClip) IntersectClipRect(dc, 0, contentTop, w, h);
-#endif
     if (items.empty()) {
         auto msg = !listed ? L"Reading folder...":scanError ? L"Could not read this folder.":
             library ? L"No available likes. Hover a photo or video and click its heart.":L"No media found.";
@@ -5821,7 +5994,6 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
         int y = t.y - (strip ? 0:scroll);
         RECT r{t.x, y, t.x + t.w, y + t.h};
         bool copied = false;
-#ifdef _WIN32
         // A zoomed photo is drawn straight into the pane-sized buffer. Never
         // allocate a scaled bitmap for the potentially much larger offscreen area.
         if (mainPhoto) copied = false;
@@ -5830,7 +6002,6 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
         else if (p.image && v.parked) copied = smoothTile(dc, r, p.image, radius, o.interpolation, placeholder);
         else if (p.image) copied = cachedTile(v, dc, src, p.index, r, p.image, radius, o.interpolation, color, placeholder);
         else if (radius) copied = smoothTile(dc, r, {}, radius, o.interpolation, placeholder);
-#endif
         if (copied) {
             if (p.image) ++drawn;
         }
@@ -5856,7 +6027,6 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
                 std::min({badgeSize, t.w / 3, t.h / 3});
             if (d >= 9) {
                 int bx = t.x + d / 3, by = y + d / 3;
-#ifdef _WIN32
                 if (gdipToken) {
                     Gdiplus::Graphics graphics(dc);
                     graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -5866,7 +6036,6 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
                     Gdiplus::Point triangle[] = {{bx + d * 39 / 100, by + d / 4}, {bx + d * 39 / 100, by + 3 * d / 4}, {bx + 3 * d / 4, by + d / 2}};
                     graphics.FillPolygon(&ink, triangle, 3);
                 } else
-#endif
                 {
                     RECT box{bx, by, bx + d, by + d};
                     Brush shade(RGB(44, 45, 48));
@@ -5890,7 +6059,6 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
             DrawTextW(dc, p.name.c_str(), -1, &text, DT_END_ELLIPSIS | DT_NOPREFIX | DT_SINGLELINE | DT_CENTER | DT_VCENTER);
         }
         if (p.selected) {
-#ifdef _WIN32
             if (radius && gdipToken) {
                 Gdiplus::Graphics graphics(dc);
                 graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -5900,7 +6068,6 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
                 pen.SetAlignment(Gdiplus::PenAlignmentInset);
                 graphics.DrawPath(&pen, &path);
             } else
-#endif
             for (int j = 0; j < 3; ++j) {
                 FrameRect(dc, &r, accent.b);
                 InflateRect(&r, -1, -1);
@@ -5921,15 +6088,12 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
         break;
     }
     if (marquee) FrameRect(dc, &selectionRect, accent.b);
-#ifdef _WIN32
     if (contentClip) RestoreDC(dc, contentClip);
-#endif
     if (canScroll) {
         RECT groove{w - rail, 0, w, h};
         FillRect(dc, &groove, track.b);
         int half = std::max(1, (rail * 3 + 8) / 16), cx = w - rail / 2;
         RECT r{cx - half, thumbY, cx + half, thumbY + thumbHeight};
-#ifdef _WIN32
         if (gdipToken) {
             using namespace Gdiplus;
             Graphics graphics(dc);
@@ -5947,22 +6111,15 @@ void draw(View & v, HDC dc, int w, int h, int dirtyLeft = 0) {
                 graphics.FillPolygon(&ink, dn, 3);
             }
         } else
-#endif
         FillRect(dc, &r, thumb.b);
     }
-#ifdef _WIN32
     // Paint the fixed header last, in the same back buffer as the gallery.
     // The scrollbar remains independently usable at the far right.
     drawHeader(v, dc, color, dark);
-#endif
     if (font) SelectObject(dc, font);
     {std::lock_guard guard(v.lock);
     v.drawn = drawn;}
-#ifndef _WIN32
-    (void)radius;
-#endif
 }
-#ifdef _WIN32
 // A movie is a native child surface. Use the same corner radius as
 // the gallery thumbnail, and preserve the separate enlarged-film cutouts.
 // The OS owns a successfully installed region. Cache by size, radius and
@@ -6018,16 +6175,12 @@ void applyMovieRegion(View & v, InlineVideo & video) {
     } else if (visible) DeleteObject(visible);
     video.busy = wasBusy;
 }
-#endif
 void paint(View & v, HWND h) {
-#ifdef _WIN32
     if (v.movie.target.enlarged && !v.movie.busy) applyMovieRegion(v, v.movie);
-#endif
     PAINTSTRUCT ps{};
     HDC dc = BeginPaint(h, &ps);
     RECT r{};
     if (dc && GetClientRect(h, &r) && r.right > 0 && r.bottom > 0) {
-#ifdef _WIN32
         if (v.parked) {
             try {
                 draw(v, dc, r.right, r.bottom);
@@ -6063,24 +6216,9 @@ void paint(View & v, HWND h) {
         } catch (...) {
             v.closing = true;
         }
-#else
-        HDC back = CreateCompatibleDC(dc);
-        HBITMAP buffer = back ? CreateCompatibleBitmap(dc, r.right, r.bottom):nullptr;
-        auto old = buffer ? SelectObject(back, buffer):nullptr;
-        try {
-            draw(v, old ? back:dc, r.right, r.bottom);
-            if (old) BitBlt(dc, 0, 0, r.right, r.bottom, back, 0, 0, SRCCOPY);
-        } catch (...) {
-            v.closing = true;
-        }
-        if (old) SelectObject(back, old);
-        if (buffer) DeleteObject(buffer);
-        if (back) DeleteDC(back);
-#endif
     }
     EndPaint(h, &ps);
 }
-#ifdef _WIN32
 void installFolderDrop(View & v, HWND h) {
     if (v.oleReady && exactFolder(v)) {
         ShellItems folder;
@@ -6324,24 +6462,52 @@ std::wstring missingLabel(const std::wstring & path) {
     }
     return label;
 }
+HRESULT showPicker(View& v, IFileDialog* picker, HWND h) {
+    if (v.closing || v.parked) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    struct Guard {
+        View& v;
+        ~Guard() { v.activePicker = nullptr; }
+    } guard{v};
+    v.activePicker = picker;
+    return picker->Show(h);
+}
+int likesMessage(View& v, HWND h, PCWSTR message, PCWSTR title, UINT flags) {
+    if (v.closing || v.parked) return IDCANCEL;
+    struct Guard {
+        View& v;
+        ~Guard() { v.activeMessageBox = false; }
+    } guard{v};
+    v.activeMessageBox = true;
+    return MessageBoxW(h, message, title, flags);
+}
+void closeLikesDialogs(View& v, HWND owner) {
+    if (v.activePicker) v.activePicker->Close(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+    if (v.activeMessageBox) {
+        EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM data) -> BOOL {
+            if (GetWindow(w, GW_OWNER) == reinterpret_cast<HWND>(data) && cls(w, L"#32770"))
+                EndDialog(w, IDCANCEL);
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(owner));
+    }
+}
 void chooseSearchFolder(View & v, HWND h, const LikeRows & rows) {
     Ref<IFileOpenDialog> picker;
     if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&picker.p)))) {
-        MessageBoxW(h, L"Could not open the folder picker.", L"Likes", MB_ICONWARNING);
+        likesMessage(v, h, L"Could not open the folder picker.", L"Likes", MB_ICONWARNING);
         return;
     }
     FILEOPENDIALOGOPTIONS flags{};
     if (FAILED(picker->GetOptions(&flags)) || FAILED(picker->SetOptions(flags | FOS_PICKFOLDERS |
        FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR | FOS_DONTADDTORECENT))) return;
     picker->SetTitle(L"Locate missing likes in this folder and its subfolders");
-    if (FAILED(picker->Show(h)) || v.closing || v.parked || v.surface.load() != h) return;
+    if (FAILED(showPicker(v, picker.p, h)) || v.closing || v.parked || v.surface.load() != h) return;
     Ref<IShellItem> item;
     PWSTR path = nullptr;
     if (FAILED(picker->GetResult(&item.p)) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path) return;
     std::wstring root(path);
     CoTaskMemFree(path);
     if (!localLike(root) || !searchDirectory(GetFileAttributesW(ioName(root).c_str()))) {
-        MessageBoxW(h, L"Choose a local folder below the drive root. Linked folders are skipped.", L"Likes", MB_ICONWARNING);
+        likesMessage(v, h, L"Choose a local folder below the drive root. Linked folders are skipped.", L"Likes", MB_ICONWARNING);
         return;
     }
     std::lock_guard guard(searchJob.lock);
@@ -6352,6 +6518,7 @@ void chooseSearchFolder(View & v, HWND h, const LikeRows & rows) {
     searchJob.visited = 0;
     searchJob.checked = 0;
     searchJob.running = true;
+    signalTracker();
 }
 struct LikesPopup {
     HMENU menu = CreatePopupMenu();
@@ -6433,11 +6600,11 @@ void missingMenu(View & v, HWND h, POINT screen) {
         std::wstring dest;
         if (cmd & 1) {
             auto question = L"Remove this entry from Likes?\n\n" + old + L"\n\nThe file will stay on disk.";
-            if (MessageBoxW(h, question.c_str(), L"Remove from Likes", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return;
+            if (likesMessage(v, h, question.c_str(), L"Remove from Likes", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return;
         } else {
             Ref<IFileOpenDialog> picker;
             if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&picker.p)))) {
-                MessageBoxW(h, L"Could not open the file picker.", L"Likes", MB_ICONWARNING);
+                likesMessage(v, h, L"Could not open the file picker.", L"Likes", MB_ICONWARNING);
                 return;
             }
             FILEOPENDIALOGOPTIONS flags{};
@@ -6445,19 +6612,19 @@ void missingMenu(View & v, HWND h, POINT screen) {
                 FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR | FOS_DONTADDTORECENT))) return;
             picker->SetTitle((L"Locate " + leafName(old)).c_str());
             picker->SetFileName(leafName(old).c_str());
-            if (FAILED(picker->Show(h)) || !alive()) return;
+            if (FAILED(showPicker(v, picker.p, h)) || !alive()) return;
             Ref<IShellItem> item;
             PWSTR path = nullptr;
             if (FAILED(picker->GetResult(&item.p)) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path) return;
             dest = path;
             CoTaskMemFree(path);
             if (!mediaName(dest.c_str(), true) || !localLike(dest)) {
-                MessageBoxW(h, L"Select a supported local image or video.", L"Likes", MB_ICONWARNING);
+                likesMessage(v, h, L"Select a supported local image or video.", L"Likes", MB_ICONWARNING);
                 return;
             }
             auto question = L"Link this like to the selected file?\n\n" + old + L"\n\n" + dest +
                 L"\n\nThe selected file will be fingerprinted again.";
-            if (MessageBoxW(h, question.c_str(), L"Locate manually", MB_YESNO | MB_ICONQUESTION) != IDYES) return;
+            if (likesMessage(v, h, question.c_str(), L"Locate manually", MB_YESNO | MB_ICONQUESTION) != IDYES) return;
         }
         if (!alive()) return;
         auto result = repairLike(old, row, dest);
@@ -6467,7 +6634,7 @@ void missingMenu(View & v, HWND h, POINT screen) {
                 result == RepairResult::Invalid ? L"The selected file is unavailable or has no usable file ID.":
                 result == RepairResult::Changed ? L"This like has changed. Reopen the menu to see the updated list.":
                 L"Could not update Likes. The original entry was kept.";
-            MessageBoxW(h, msg, L"Likes", MB_ICONWARNING);
+            likesMessage(v, h, msg, L"Likes", MB_ICONWARNING);
         }
         return;
     }
@@ -6562,13 +6729,9 @@ void refreshTools(View & v, HWND h) {
     if (!v.closing && v.surface.load() == h && IsWindow(h)) placeHeart(h, v.heartWindow, v.shownHeart, v.lastHeart, heart, badge);
     v.movingTools = false;
 }
-#else
-void refreshTools(View&, HWND) {}
-#endif
 bool down(int key) {
     return (GetAsyncKeyState(key) & 0x8000) != 0;
 }
-#ifdef _WIN32
 constexpr UINT surfaceTimer = 0x158;
 UINT surfaceMessage() {
     static UINT m = RegisterWindowMessageW(L"MG9.Gallery.0179.Surface");
@@ -6593,7 +6756,6 @@ void destroySurfaceResources(View & v, HWND h) {
         v.oleReady = false;
     }
 }
-#endif
 LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     auto s = windowSession(h);
     // DefWindowProc forwards an unhandled wheel message to the parent.
@@ -6602,10 +6764,22 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
        !IsWindowVisible(s->host.tab))) return 0;
     if (!s || h != s->input()) return DefSubclassProc(h, m, wp, lp);
     auto & v = *s;
-#ifdef _WIN32
+    if (m == WM_LBUTTONDOWN || m == WM_LBUTTONUP || m == WM_RBUTTONUP ||
+        m == WM_MOUSEWHEEL || m == WM_KEYDOWN || m == WM_SIZE ||
+        m == WM_SHOWWINDOW || m == WM_NCDESTROY) {
+        signalLoader();
+        signalMonitor();
+    }
+    if (v.asynchronous && (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK ||
+        m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN || m == WM_CONTEXTMENU ||
+        (m == WM_KEYDOWN && wp != VK_ESCAPE))) {
+        std::lock_guard guard(v.lock);
+        if (v.layoutPending && v.grid.tiles.size() != v.files.size()) return 0;
+    }
     // Only the gallery's own window receives geometry and retirement requests.
     if (surfaceMessage() && m == surfaceMessage()) {
         if (wp == 1) destroySurface(v, h);
+        else if (wp == 2) updateSurface(v, h);
         return TRUE;
     }
     if (m == WM_TIMER && wp == surfaceTimer) {
@@ -6623,11 +6797,9 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     if (m == WM_DESTROY) {
         v.surfaceDestroying = true;
         if (!v.closing.exchange(true)) v.dead = true;
+        signalMonitor();
         KillTimer(h, surfaceTimer);
     }
-#endif
-#if defined(_WIN32) || defined(TEST_PLAYER)
-#ifdef _WIN32
     if (m == WM_TIMER && wp == likesTipTimer) {
         tickLikesTip(v, h);
         return 0;
@@ -6639,7 +6811,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         refreshTools(v, h);
         return 0;
     }
-#endif
     if (v.toolsEnabled && !v.closing && !v.parked) {
         bool move = m == WM_MOUSEMOVE, press = m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK;
         bool shortcut = m == WM_KEYDOWN && wp == 'L' && !down(VK_CONTROL) && !down(VK_MENU) && !down(VK_SHIFT);
@@ -6685,7 +6856,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
                 if (tool && (m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN)) consumed = true;
                 if (v.wantLibrary != v.library && (press || shortcut)) consumed = true;
             }
-#ifdef _WIN32
             if (move) {
                 bool hot = false;
                 {std::lock_guard guard(v.lock);
@@ -6693,7 +6863,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
                 if (hot && !v.tipArmed) v.tipArmed = SetTimer(h, likesTipTimer, 400, nullptr) != 0;
                 else if (!hot && v.tipArmed) dismissLikesTip(v, h);
             }
-#endif
             if (track) {
                 TRACKMOUSEEVENT event{sizeof(TRACKMOUSEEVENT), TME_LEAVE, h, 0};
                 TrackMouseEvent(&event);
@@ -6703,13 +6872,11 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
                 if (!v.parallel.empty()) stopParallel(v, h, false);
                 v.intent.attempted = false;
                 v.intent.seen.clear();
-#ifdef _WIN32
                 if (switched && v.dropReady) {
                     RevokeDragDrop(h);
                     v.dropReady = false;
                     v.restoreDrop = true;
                 }
-#endif
             }
             if (consumed && press) SetFocus(h);
             refreshTools(v, h);
@@ -6758,8 +6925,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             }
         }
     }
-#endif
-#ifdef _WIN32
     if (m == WM_RBUTTONUP && !v.modal && !v.closing && !v.parked) {
         POINT pt{short(LOWORD(lp)), short(HIWORD(lp))};
         bool show = false;
@@ -6784,13 +6949,10 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             return 0;
         }
     }
-#endif
     [[maybe_unused]] bool viewerControl = false, overStrip = false;
     bool cancelPan = m == WM_CAPTURECHANGED || m == WM_KILLFOCUS || m == WM_NCDESTROY ||
                    m == WM_SIZE || (m == WM_SHOWWINDOW && !wp);
-#if defined(_WIN32) || defined(TEST_PLAYER)
     cancelPan = cancelPan || m == WM_CANCELMODE || m == WM_DESTROY;
-#endif
     if (cancelPan) {
         bool release = false;
         {
@@ -6806,10 +6968,8 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
        m == WM_KEYDOWN || m == WM_MOUSEWHEEL || m == WM_VSCROLL || m == WM_CONTEXTMENU ||
        m == WM_RBUTTONDOWN || m == WM_RBUTTONUP || m == WM_MBUTTONDOWN || m == WM_MBUTTONUP)) {
         POINT pt{short(LOWORD(lp)), short(HIWORD(lp))};
-#ifdef _WIN32
         // Wheel messages carry screen coordinates, including on monitors left of the primary.
         if (m == WM_MOUSEWHEEL && !ScreenToClient(h, &pt)) return 0;
-#endif
         bool handled = false, capture = false, release = false;
         [[maybe_unused]] bool replacePlayer = false;
         VideoTarget enlarged;
@@ -6818,9 +6978,7 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             if (v.library && v.wantLibrary && v.fitted < 0 && v.gesture == Gesture::None &&
                (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK || m == WM_MOUSEWHEEL ||
                 m == WM_RBUTTONDOWN || m == WM_RBUTTONUP) && v.overFilm(pt.x, pt.y)
-#if defined(_WIN32) || defined(TEST_PLAYER)
                && !v.movie.scrubbing && !v.movie.busy && !v.updatingGroup
-#endif
             ) {
                 int index = v.filmHit(pt.y);
                 if (m == WM_MOUSEWHEEL) v.scrollFilm(short(HIWORD(wp)));
@@ -6846,7 +7004,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
                 bool press = m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK;
                 auto main = v.fittedTile();
                 bool inside = pt.x >= main.x && pt.x < main.x + main.w && pt.y >= main.y && pt.y < main.y + main.h;
-#if defined(_WIN32) || defined(TEST_PLAYER)
                 // Let the same gallery handler own every player gesture, including
                 // a captured seek that extends across the strip or outside the pane.
                 if (v.movie.busy || v.updatingGroup) return 0;
@@ -6859,13 +7016,10 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
                 else if (clip && m == WM_KEYDOWN && wp == VK_SPACE) {
                     playAgain = !(lp & (1LL << 30));
                 } else
-#endif
                 if (!panning && inFilm && press) {
                     int index = v.filmHit(pt.y);
                     if (index == previous && clip) {
-#if defined(_WIN32) || defined(TEST_PLAYER)
                         playAgain = !v.movie.active();
-#endif
                     } else v.browsePhoto(index, false);
                 } else if (!panning && inFilm && m == WM_MOUSEWHEEL) {
                     v.scrollFilm(short(HIWORD(wp)));
@@ -6924,13 +7078,11 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         // Capture changes dispatch synchronously, so never hold the view lock here.
         if (handled) {
             if (m == WM_LBUTTONDOWN && !capture && replacePlayer) SetFocus(h);
-#if defined(_WIN32) || defined(TEST_PLAYER)
             if (replacePlayer) {
                 if (!v.parallel.empty()) stopParallel(v, h, false);
                 if (v.movie.active()) closeMovie(v.movie, h);
                 if (enlarged.index >= 0) startMovie(v, h, std::move(enlarged));
             }
-#endif
             if (capture) {
                 SetCapture(h);
                 if (GetCapture() != h) {
@@ -6943,7 +7095,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             return 0;
         }
     }
-#if defined(_WIN32) || defined(TEST_PLAYER)
     auto & intent = v.intent;
     // A folder replacement may retire the viewer between two timer ticks.
     if (m == WM_PAINT && v.movie.active() && v.movie.target.enlarged && !v.movie.busy) {
@@ -6963,7 +7114,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     }
     if (m == WM_TIMER && wp == previewTimer) {
         POINT pt{-1, -1};
-#ifdef _WIN32
         POINT screen{};
         if (GetCursorPos(&screen)) {
             auto under = WindowFromPoint(screen);
@@ -6972,7 +7122,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
                 if (!ScreenToClient(h, &pt)) pt = {-1, -1};
             }
         }
-#endif
         if (intent.armed) previewTick(v, h, clockMs(), pt);
         return 0;
     }
@@ -6995,7 +7144,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         }
         return 0;
     }
-#ifdef _WIN32
     if (m == WM_TIMER && wp == gifTimer) {
         if (v.updatingGroup || v.movie.busy) return 0;
         if (v.movie.gif) updateMovie(v, h, false);
@@ -7014,7 +7162,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         return 0;
     }
     if (m == WM_DESTROY || m == WM_NCDESTROY) KillTimer(h, gifTimer);
-#endif
     if (m == WM_TIMER && wp == videoTimer) {
         updateMovie(v, h, false);
         return 0;
@@ -7140,15 +7287,13 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     }
     }
     if (viewerControl) return 0;
-#endif
-#ifdef _WIN32
     LRESULT menuResult = 0;
     if (menuMessage(m, wp, lp, menuResult)) return menuResult;
     if (m == WM_DESTROY) {
-        Wh_Log(L"MG9 DETACH child resources begin");
+        Wh_Log(L"DETACH child resources begin");
         KillTimer(h, 0x153);
         destroySurfaceResources(v, h);
-        Wh_Log(L"MG9 DETACH child resources end");
+        Wh_Log(L"DETACH child resources end");
         return DefSubclassProc(h, m, wp, lp);
     }
     if (m == WM_NCDESTROY) {
@@ -7165,7 +7310,10 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         {std::lock_guard guard(v.lock);
         v.motion.stop();}
         if (v.parked) releasePaint(v);
-        if (v.modal) EndMenu();
+        if (v.modal) {
+            EndMenu();
+            if (v.closing) closeLikesDialogs(v, h);
+        }
         if (GetCapture() == h) ReleaseCapture();
         {std::lock_guard guard(v.lock);
         v.cancelGesture();}
@@ -7178,12 +7326,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         SetCursor(LoadCursorW(nullptr, cursor));
         return TRUE;
     }
-#else
-    if (m == WM_NCDESTROY) {
-        v.dead = true;
-        v.closing = true;
-    }
-#endif
     if (v.parked) {
         // Do not bubble a wheel packet back to the forwarding parent.
         if (m == WM_MOUSEWHEEL || m == WM_MOUSEHWHEEL) return 0;
@@ -7215,9 +7357,7 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
              releaseGrab = true;
          }}
         if (releaseGrab && GetCapture() == h) ReleaseCapture();
-#ifdef _WIN32
         if (!keepWheel) KillTimer(h, 0x153);
-#endif
     }
     VideoTarget play;
     [[maybe_unused]] bool zoomStarted = false;
@@ -7235,15 +7375,12 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             v.restoring = false;
         }
         else repaint = false;
-#ifdef _WIN32
         if (!v.motion.running()) KillTimer(h, 0x153);
-#endif
         break;
     }
     case WM_PAINT:{
         paint(v, h);
         refreshTools(v, h);
-#ifdef _WIN32
         if (v.restoreDrop && !v.dropReady) {
             bool ready = false;
             {std::lock_guard guard(v.lock);
@@ -7253,7 +7390,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
                 installFolderDrop(v, h);
             }
         }
-#endif
         return 0;
     }
     case WM_ERASEBKGND:return 1;
@@ -7261,6 +7397,15 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         return DefSubclassProc(h, m, wp, lp);
     case WM_SIZE:case WM_SHOWWINDOW:{
         auto result = DefSubclassProc(h, m, wp, lp);
+        if (m == WM_SIZE && v.asynchronous) {
+            RECT bounds{};
+            if (GetClientRect(h, &bounds)) {
+                std::lock_guard guard(v.lock);
+                if (bounds.right > 0 && bounds.bottom > 0 &&
+                    (bounds.right != v.requestedWidth || bounds.bottom != v.requestedHeight))
+                    v.layout(bounds.right, bounds.bottom);
+            }
+        }
         InvalidateRect(h, nullptr, FALSE);
         return result;
     }
@@ -7278,15 +7423,11 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             bool alreadyRolling = v.motion.wheel;
             repaint = false;
             v.motion.roll(g, -double(delta) * v.px(140) / 120., grabTime(), v.options, v.host.dpi);
-#ifdef _WIN32
             if (!alreadyRolling && v.motion.running() && !SetTimer(h, 0x153, 10, nullptr)) {
                 g.seek(g.scroll - 1LL * delta * v.px(140) / 120);
                 v.motion.stop();
                 repaint = true;
             }
-#else
-            (void)alreadyRolling;
-#endif
         } else g.seek(g.scroll - 1LL * delta * v.px(140) / 120);
         ++v.wheels;
         v.restoring = false;
@@ -7377,12 +7518,10 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         std::lock_guard guard(v.lock);
         if (v.options.hoverNames && !v.options.captions) {
             int previous = v.galleryHit(v.hoverX, v.hoverY);
-#ifdef _WIN32
             if (v.hoverX < 0) {
                 TRACKMOUSEEVENT track{sizeof(TRACKMOUSEEVENT), TME_LEAVE, h, 0};
                 TrackMouseEvent(&track);
             }
-#endif
             v.hoverX = x;
             v.hoverY = y;
             if (v.gesture == Gesture::None) {
@@ -7399,21 +7538,13 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             bool wasRunning = v.motion.running();
             v.motion.move(x, y, grabTime(), v.options);
             repaint = false;
-#ifdef _WIN32
             if (!wasRunning && v.motion.running()) SetTimer(h, 0x153, 10, nullptr);
-#else
-            (void)wasRunning;
-#endif
         }
         else if (v.gesture == Gesture::Marquee) {
             v.marquee(x, y);
         }
         else if (v.gesture == Gesture::Item) {
-#ifdef _WIN32
             int dx = std::max(4, GetSystemMetrics(SM_CXDRAG)), dy = std::max(4, GetSystemMetrics(SM_CYDRAG));
-#else
-            int dx = 4, dy = 4;
-#endif
             if ((std::abs(x - v.startX) >= dx || std::abs(y - v.startY) >= dy) && !v.selection.items.empty()) {
                 v.cancelGesture();
                 drag = true;
@@ -7455,7 +7586,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     case WM_RBUTTONUP:menu = true;
     break;
     case WM_CONTEXTMENU:{
-#ifdef _WIN32
         if (x == -1 && y == -1) {
             std::lock_guard guard(v.lock);
             int id = v.selection.focus;
@@ -7469,12 +7599,10 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         nativeMenu(v, h, menuPoint);
         InvalidateRect(h, nullptr, FALSE);
         return 0;
-#else
-        return 0;
-#endif
     }
     case WM_KEYDOWN:{
         std::lock_guard guard(v.lock);
+        if (v.layoutPending && v.grid.tiles.size() != v.files.size() && wp != VK_ESCAPE) return 0;
         v.restoring = false;
         bool ctrl = down(VK_CONTROL), shift = down(VK_SHIFT);
         if (wp == VK_ESCAPE) {
@@ -7485,6 +7613,7 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             else {
                 v.forgetMode = true;
                 v.closing = true;
+                signalMonitor();
             }
         } else if (wp == VK_F5) v.rescan = true;
         else if (ctrl && shift && wp == 'R' && !(lp & (1LL << 30)) && v.gesture == Gesture::None) {
@@ -7554,7 +7683,6 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     case WM_MOUSEHWHEEL:case WM_HSCROLL:return 0;
     default:return DefSubclassProc(h, m, wp, lp);
     }
-#if defined(_WIN32) || defined(TEST_PLAYER)
     if (zoomStarted) {
         if (v.movie.active() && !v.movie.busy) closeMovie(v.movie, h);
         if (!v.parallel.empty()) stopParallel(v, h, false);
@@ -7563,18 +7691,13 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         if (intent.mode >= 3) stopParallel(v, h, true);
         startMovie(v, h, std::move(play));
     }
-#endif
     if (capture) SetCapture(h);
     if (release && GetCapture() == h) ReleaseCapture();
-#ifdef _WIN32
     if (m == WM_MBUTTONDOWN && capture) SetCursor(LoadCursorW(nullptr, IDC_HAND));
     if (m == WM_MBUTTONUP) SetCursor(LoadCursorW(nullptr, IDC_ARROW));
-#endif
     if (drag) nativeDrag(v, h);
     if (menu || verb) {
-#ifdef _WIN32
         if (verb) GetCursorPos(&menuPoint); else ClientToScreen(h, &menuPoint);
-#endif
         nativeMenu(v, h, menuPoint, verb);
     }
     if (repaint) InvalidateRect(h, nullptr, FALSE);
@@ -7590,7 +7713,6 @@ LRESULT CALLBACK paneProc(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR data) 
         return DefSubclassProc(h, m, wp, lp);
     }
 }
-#ifdef _WIN32
 constexpr wchar_t surfaceClass[] = L"MG9.Gallery.PrivateSurface.0179";
 std::atomic<bool> surfaceClassReady{false};
 bool ensureSurfaceClass() {
@@ -7642,15 +7764,33 @@ bool surfaceVisible(const View & v) {
 }
 bool updateSurface(View & v, HWND h) {
     if (v.surface.load() != h || v.surfaceDestroying || v.closing) return false;
+    // A parked tab can temporarily have no usable native pane. Do not
+    // retire its cached gallery solely because Explorer hid that tab.
+    if (v.parked && v.host.tab != v.host.frame &&
+        IsWindow(v.host.tab) && !IsWindowVisible(v.host.tab)) {
+        if (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) ShowWindow(h, SW_HIDE);
+        v.surfaceInvalidSince = 0;
+        return true;
+    }
     if (!surfaceIdentity(v) || GetParent(h) != v.overlayOwner) {
-        // Native navigation has invalidated our reference. Do not send it
-        // messages, invalidate it, or destroy it. Only hide our own window.
+        // Never paint over an unverified native location. A transient native
+        // pane replacement can settle without destroying our own surface.
+        if (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) ShowWindow(h, SW_HIDE);
+        U now = clockMs();
+        if (!v.surfaceInvalidSince) {
+            v.surfaceInvalidSince = now;
+            signalNavigation();
+            Wh_Log(L"OVERLAY native reference awaiting revalidation");
+        }
+        if (now - v.surfaceInvalidSince < 350 && IsWindow(v.host.tab) &&
+            GetParent(h) == v.overlayOwner) return true;
         v.dead = true;
         v.closing = true;
-        ShowWindow(h, SW_HIDE);
-        Wh_Log(L"MG9 OVERLAY native reference retired");
+        signalMonitor();
+        Wh_Log(L"OVERLAY native reference retired");
         return false;
     }
+    v.surfaceInvalidSince = 0;
     RECT desired{}, current{};
     if (!surfaceVisible(v) || !nativeSurfaceBounds(v, desired)) {
         // WS_VISIBLE can remain set while an ancestor is hidden.
@@ -7659,13 +7799,21 @@ bool updateSurface(View & v, HWND h) {
     }
     bool exact = GetWindowRect(h, &current) && mapSurfaceRect(nullptr, v.overlayOwner, current) &&
         EqualRect(&current, &desired);
-    if (!exact || !IsWindowVisible(h)) {
+    bool nativeAbove = nativeBranchAbove(v.overlayOwner, h, v.host.content,
+        [](HWND w) { return GetParent(w); },
+        [](HWND w) { return GetWindow(w, GW_HWNDPREV); });
+    if (!exact || !IsWindowVisible(h) || nativeAbove) {
         if (!SetWindowPos(h, HWND_TOP, desired.left, desired.top, desired.right - desired.left,
                         desired.bottom - desired.top, SWP_NOACTIVATE | SWP_SHOWWINDOW)) {
             v.dead = true;
             v.closing = true;
             ShowWindow(h, SW_HIDE);
+            signalMonitor();
             return false;
+        }
+        if (nativeAbove && clockMs() - v.surfaceRaiseAt >= 1000) {
+            v.surfaceRaiseAt = clockMs();
+            Wh_Log(L"OVERLAY restored above native pane tab=%p", v.host.tab);
         }
     }
     return true;
@@ -7674,15 +7822,15 @@ void destroySurface(View & v, HWND h) {
     if (v.surface.load() != h || v.surfaceDestroying || !IsWindow(h) ||
        GetWindowThreadProcessId(h, nullptr) != GetCurrentThreadId()) return;
     v.surfaceDestroying = true;
-    Wh_Log(L"MG9 OVERLAY own surface destroy begin");
+    Wh_Log(L"OVERLAY own surface destroy begin");
     if (GetCapture() == h) ReleaseCapture();
     if (v.surface.load() == h && IsWindow(h)) {
         if (!DestroyWindow(h)) {
             v.surfaceDestroying = false;
-            Wh_Log(L"MG9 OVERLAY own surface destroy failed error=%lu", GetLastError());
+            Wh_Log(L"OVERLAY own surface destroy failed error=%lu", GetLastError());
         }
     }
-    Wh_Log(L"MG9 OVERLAY own surface destroy end");
+    Wh_Log(L"OVERLAY own surface destroy end");
 }
 bool createSurface(View & v) {
     if (v.closing || v.surface.load() || !surfaceClassReady) return false;
@@ -7691,7 +7839,7 @@ bool createSurface(View & v) {
     v.overlayOwner = chooseSurfaceOwner(v.host);
     RECT r{};
     if (!surfaceIdentity(v) || !surfaceVisible(v) || !nativeSurfaceBounds(v, r)) {
-        Wh_Log(L"MG9 OVERLAY hold unverified UI owner or native bounds frame=%p tab=%p native=%p owner=%p",
+        Wh_Log(L"OVERLAY hold unverified UI owner or native bounds frame=%p tab=%p native=%p owner=%p",
                v.host.frame, v.host.tab, v.host.content, v.overlayOwner);
         return false;
     }
@@ -7699,19 +7847,19 @@ bool createSurface(View & v) {
         WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_TABSTOP,
         r.left, r.top, r.right - r.left, r.bottom - r.top, v.overlayOwner, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!h) {
-        Wh_Log(L"MG9 OVERLAY private window creation failed error=%lu", GetLastError());
+        Wh_Log(L"OVERLAY private window creation failed error=%lu", GetLastError());
         return false;
     }
     // The marker is on our own window, not the native pane. It allows native
     // tab detection to account for the overlay being above the folder view.
     if (!SetPropW(h, galleryPaneProperty, reinterpret_cast<HANDLE>(v.nativePane))) {
-        Wh_Log(L"MG9 OVERLAY private marker failed error=%lu", GetLastError());
+        Wh_Log(L"OVERLAY private marker failed error=%lu", GetLastError());
         DestroyWindow(h);
         return false;
     }
     v.surface = h;
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(h, paneProc, 0)) {
-        Wh_Log(L"MG9 OVERLAY private input subclass failed");
+        Wh_Log(L"OVERLAY private input subclass failed");
         v.surface = nullptr;
         RemovePropW(h, galleryPaneProperty);
         DestroyWindow(h);
@@ -7719,13 +7867,14 @@ bool createSurface(View & v) {
     }
     v.oleReady = SUCCEEDED(OleInitialize(nullptr));
     installFolderDrop(v, h);
-    if (!SetTimer(h, surfaceTimer, 75, nullptr) || !updateSurface(v, h)) {
-        Wh_Log(L"MG9 OVERLAY private timer or initial positioning failed");
+    if (!SetTimer(h, surfaceTimer, 75, nullptr) || !updateSurface(v, h) ||
+        v.surfaceInvalidSince || !surfaceIdentity(v)) {
+        Wh_Log(L"OVERLAY private timer or initial positioning failed");
         v.closing = true;
         destroySurface(v, h);
         return false;
     }
-    Wh_Log(L"MG9 OVERLAY surface=%p owner=%p native=%p native drop=%d", h, v.overlayOwner, v.host.content, int(v.dropReady));
+    Wh_Log(L"OVERLAY surface=%p owner=%p native=%p native drop=%d", h, v.overlayOwner, v.host.content, int(v.dropReady));
     return v.surface.load() == h && !v.closing;
 }
 // Only a temporary dispatcher on the stable frame is needed to create our
@@ -7781,14 +7930,6 @@ void detachSurface(Session const & s) {
         }
     }
 }
-#else
-bool attachSurface(Session const & s) {
-    return WindhawkUtils::SetWindowSubclassFromAnyThread(s->host.content, paneProc, 0);
-}
-void detachSurface(Session const & s) {
-    WindhawkUtils::RemoveWindowSubclassFromAnyThread(s->host.content, paneProc);
-}
-#endif
 void stats(View & v, const wchar_t * stage) {
     int n, headers, cols, extent, scroll, loaded, errors, cached, drawn, frames, clicks, wheels, cap, issue, selectedCount = 0, stagger = 0;
     U bytes;
@@ -7826,7 +7967,6 @@ std::atomic<bool> menuReady{false};
 std::atomic<HWND> pendingPoll{nullptr};
 std::atomic<HWND> checkedTab{nullptr};
 namespace toolbar {
-#if defined(_WIN32) || defined(TEST_WINUI)
 namespace X = winrt::Microsoft::UI::Xaml;
 namespace C = winrt::Microsoft::UI::Xaml::Controls;
 using Object = winrt::Windows::Foundation::IInspectable;
@@ -7890,7 +8030,7 @@ bool imageAddress(const void * ptr, bool code) {
 }
 template<class T> void * readMethod(T const & sample, Method m, PCWSTR name) {
     if (m.index < 6 || m.index >= 134) {
-        Wh_Log(L"MG9 %ls invalid method index %u", name, m.index);
+        Wh_Log(L"%ls invalid method index %u", name, m.index);
         return nullptr;
     }
     auto unknown = reinterpret_cast<::IUnknown*>(winrt::get_abi(sample));
@@ -7900,7 +8040,7 @@ template<class T> void * readMethod(T const & sample, Method m, PCWSTR name) {
     void * raw = nullptr;
     HRESULT hr = unknown->QueryInterface(id, &raw);
     if (FAILED(hr) || !raw) {
-        Wh_Log(L"MG9 %ls interface hr=%08lx", name, hr);
+        Wh_Log(L"%ls interface hr=%08lx", name, hr);
         return nullptr;
     }
     void * * table = *reinterpret_cast<void * **>(raw);
@@ -7909,7 +8049,7 @@ template<class T> void * readMethod(T const & sample, Method m, PCWSTR name) {
         addr = table[m.index];
     reinterpret_cast<::IUnknown*>(raw)->Release();
     if (!imageAddress(addr, true)) {
-        Wh_Log(L"MG9 %ls slot=%u unavailable image", name, m.index);
+        Wh_Log(L"%ls slot=%u unavailable image", name, m.index);
         return nullptr;
     }
     return addr;
@@ -7918,27 +8058,27 @@ template<class T> void * resolveAddress(T const & a, T const & b, Method m, PCWS
     auto first = readMethod(a, m, name);
     if (!first) return nullptr;
     if (first != readMethod(b, m, name)) {
-        Wh_Log(L"MG9 %ls inconsistent implementation", name);
+        Wh_Log(L"%ls inconsistent implementation", name);
         return nullptr;
     }
     MEMORY_BASIC_INFORMATION info{};
     VirtualQuery(first, &info, sizeof(info));
     wchar_t file[MAX_PATH] {};
     DWORD n = GetModuleFileNameW(static_cast<HMODULE>(info.AllocationBase), file, MAX_PATH);
-    Wh_Log(L"MG9 %ls slot=%u image=%ls", name, m.index,
+    Wh_Log(L"%ls slot=%u image=%ls", name, m.index,
            n && n < MAX_PATH ? PathFindFileNameW(file) : L"(package)");
     return first;
 }
 template<class F> bool registerMethod(void * addr, F hook, F & original, PCWSTR name) {
     if (!addr || !menuReady.load()) return false;
-    BOOL ok = Wh_SetFunctionHook(addr, reinterpret_cast<void*>(hook),
-                              reinterpret_cast<void * *>(&original));
-    if (!ok) Wh_Log(L"MG9 %ls registration declined", name);
+    BOOL ok = WindhawkUtils::SetFunctionHook(reinterpret_cast<F>(addr), hook, &original);
+    if (!ok) Wh_Log(L"%ls registration declined", name);
     return ok != FALSE;
 }
 using Getter = HRESULT(STDMETHODCALLTYPE*)(void*, void * *);
 Getter itemsOriginal = nullptr, buttonOriginal = nullptr;
 std::atomic<int> stage{0};
+std::atomic<bool> showHooksComplete{false};
 bool isViewMode(const std::wstring & name) {
     for (auto label:{L"Extra large icons", L"Large icons", L"Medium icons", L"Small icons", L"List", L"Details", L"Tiles", L"Content",
                     L"Extra große Symbole", L"Extragroße Symbole", L"Große Symbole", L"Mittelgroße Symbole", L"Kleine Symbole", L"Liste", L"Kacheln", L"Inhalt"})
@@ -7952,6 +8092,7 @@ void nativeViewChosen(HWND owner) {
         s->forgetMode = true;
         s->reload = false;
         s->closing = true;
+        signalMonitor();
     }
 }
 struct Watch {
@@ -8055,7 +8196,7 @@ void scan(Watch & w, bool remove = false) {
     }
     if (index == 0) return;
     if (!large || !small || !details) {
-        if (--w.ttl <= 0) w = {};
+        w = {};
         return;
     }
     if (!w.item) {
@@ -8070,13 +8211,13 @@ void scan(Watch & w, bool remove = false) {
             if (menuReady.load() && valid(frame) && GetForegroundWindow() == frame) {
                 pendingTab.store(activeTab(frame));
                 pendingToggle.store(frame);
-                Wh_Log(L"MG9 VIEW click=1");
+                signalMonitor();
+                Wh_Log(L"VIEW click=1");
             }
         });
         w.masonry = listener;
         w.item = radio;
         syncDot();
-#ifdef _WIN32
         try {
             auto icon = X::Markup::XamlReader::Load(LR"(<PathIcon xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Data="F0 M0,0 H7 V9 H0 Z M1,1 H6 V8 H1 Z M0,11 H7 V16 H0 Z M1,12 H6 V15 H1 Z M9,0 H16 V5 H9 Z M10,1 H15 V4 H10 Z M9,7 H16 V16 H9 Z M10,8 H15 V15 H10 Z"/>)").as<C::PathIcon>();
             w.item.Icon(icon);
@@ -8087,15 +8228,15 @@ void scan(Watch & w, bool remove = false) {
                 w.item.Icon(icon);
             } catch (...) {}
         }
-#endif
     }
     list.InsertAt(0, w.item.as<C::MenuFlyoutItemBase>());
-    Wh_Log(L"MG9 VIEW inserted items=%u", count);
+    Wh_Log(L"VIEW inserted items=%u", count);
 }
 void remember(C::MenuFlyout const & m, bool now) {
     if (!m || !watching || !valid(watching)) return;
     Watch * empty = nullptr;
     for (auto & w:watches) {
+        if (w.owner && !w.menu.get()) w = {};
         if (!w.owner) {
             if (!empty) empty = &w;
             continue;
@@ -8110,11 +8251,11 @@ void remember(C::MenuFlyout const & m, bool now) {
     empty->menu = winrt::make_weak(m);
     empty->owner = watching;
     empty->ttl = 16;
-    if (++seen <= 4) Wh_Log(L"MG9 VIEW observed WinUI flyout %d", seen);
+    if (++seen <= 4) Wh_Log(L"VIEW observed WinUI flyout %d", seen);
     if (now) scan(*empty);
 }
 void observe(void * ptr, bool now) noexcept {
-    if (!ptr || busy || !watching || !menuReady.load()) return;
+    if (!ptr || busy || !watching || !menuReady.load() || GetForegroundWindow() != watching) return;
     Guard guard;
     try {
         Object obj{nullptr};
@@ -8132,12 +8273,12 @@ HRESULT STDMETHODCALLTYPE twoHook(void * self, void * target, void * options) {
 }
 HRESULT STDMETHODCALLTYPE itemsHook(void * self, void * * out) {
     HRESULT hr = itemsOriginal(self, out);
-    if (SUCCEEDED(hr) && out && *out) observe(self, false);
+    if (SUCCEEDED(hr) && out && *out && !showHooksComplete.load()) observe(self, true);
     return hr;
 }
 HRESULT STDMETHODCALLTYPE buttonHook(void * self, void * * out) {
     HRESULT hr = buttonOriginal(self, out);
-    if (SUCCEEDED(hr) && out && *out) observe(*out, false);
+    if (SUCCEEDED(hr) && out && *out) observe(*out, true);
     return hr;
 }
 void install() {
@@ -8169,11 +8310,12 @@ void install() {
         bool v = d != a && d != b && d != c && registerMethod(d, buttonHook, buttonOriginal, L"ButtonFlyout");
         queued = x || y || z || v;
         bool ok = queued && menuReady.load() && Wh_ApplyHookOperations();
+        showHooksComplete = ok && x && y;
         stage = ok ? 2:3;
-        Wh_Log(L"MG9 VIEW ShowAt=%d options=%d Items=%d button=%d applied=%d", x, y, z, v, ok);
+        Wh_Log(L"VIEW ShowAt=%d options=%d Items=%d button=%d applied=%d", x, y, z, v, ok);
     } catch (...) {
         stage = queued ? 3:0;
-        Wh_Log(L"MG9 VIEW WinUI initialization unavailable");
+        Wh_Log(L"VIEW WinUI initialization unavailable");
     }
 }
 UINT message() {
@@ -8186,12 +8328,7 @@ bool msg(UINT m) {
 void post(HWND h, bool cleanup) {
     if (!message()) return;
     if (cleanup) {
-#ifdef _WIN32
         SendMessageW(h, message(), 1, 0);
-#else
-        DWORD_PTR ignored{};
-        SendMessageTimeoutW(h, message(), 1, 0, SMTO_ABORTIFHUNG, 500, &ignored);
-#endif
     }
     else if (!PostMessageW(h, message(), 0, 0)) pendingPoll = nullptr;
 }
@@ -8208,28 +8345,21 @@ void tick(HWND h, bool cleanup) noexcept {
         static thread_local U retry = 0;
         if (stage == 0 && GetTickCount64() >= retry) {
             retry = GetTickCount64() + 4000;
-            Wh_Log(L"MG9 VIEW entering WinUI installation");
+            Wh_Log(L"VIEW entering WinUI installation");
             install();
         }
     } else watching = nullptr;
-    for (auto & w:watches) if (w.owner == h) {
+    if (cleanup) for (auto & w:watches) if (w.owner == h) {
         try {
-            scan(w, cleanup);
+            scan(w, true);
         } catch (...) {
             if (cleanup) w = {};
         }
     }
 }
-#else
-void tick(HWND, bool) {}
-void post(HWND, bool) {}
-bool msg(UINT) {
-    return false;
-}
-#endif
 }
 LRESULT CALLBACK frameProc(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
-    #ifdef _WIN32
+    if (m == WM_ACTIVATE || m == WM_NCDESTROY) signalNavigation();
     if (m == WM_NCDESTROY) {
         toolbar::tick(h, true);
         HWND expected = h;
@@ -8246,7 +8376,6 @@ LRESULT CALLBACK frameProc(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
             }
         }
     }
-#endif
     if (toolbar::msg(m)) {
         toolbar::tick(h, wp != 0);
         HWND expected = h;
@@ -8268,10 +8397,11 @@ struct FrameWatch {
         warned = false;
         h = nullptr;
     }
-    void poll(HWND fg) {
+    void poll(HWND fg, [[maybe_unused]] bool activated = false) {
         if (!valid(fg) || !menuReady.load() || stopped() ||
            fg != GetForegroundWindow() || !IsWindowVisible(fg) || IsIconic(fg)) return;
-        if (h != fg) {
+        bool attached = h != fg;
+        if (attached) {
             reset();
             if (!menuReady.load() || stopped() || fg != GetForegroundWindow() || !valid(fg)) return;
             Wh_Log(L"VIEW attaching frame=%p", fg);
@@ -8279,9 +8409,9 @@ struct FrameWatch {
             Wh_Log(L"VIEW frame attached=%d", h != nullptr);
         }
         if (!h) return;
-#if defined(_WIN32) || defined(TEST_WINUI)
         HWND expected = nullptr;
         U now = clockMs();
+        if (!attached && !activated && toolbar::stage.load() != 0) return;
         if (pendingPoll.compare_exchange_strong(expected, h)) {
             if (warned) Wh_Log(L"UI poll resumed frame=%p", h);
             sentAt = now;
@@ -8291,7 +8421,6 @@ struct FrameWatch {
             warned = true;
             Wh_Log(L"UI poll delayed frame=%p elapsedMs=%llu", h, now - sentAt);
         }
-#endif
     }
     ~FrameWatch() {
         menuReady = false;
@@ -8301,21 +8430,11 @@ struct FrameWatch {
 void detach(Session s) {
     if (checkedTab.load() == s->host.tab) checkedTab = nullptr;
     s->closing = true;
-#ifdef _WIN32
     if (s->modal) {
         if (auto child = s->surface.load()) PostMessageW(child, WM_CANCELMODE, 0, 0);
-        while (s->modal) Sleep(15);
+        while (s->modal) Sleep(100);
     }
-#endif
-#ifdef _WIN32
     detachSurface(s);
-#else
-    HWND h = s->host.content;
-    if (IsWindow(h)) {
-        detachSurface(s);
-        InvalidateRect(h, nullptr, TRUE);
-    }
-#endif
     withdraw(s);
     stats(*s, L"DETACH");
 }
@@ -8327,6 +8446,7 @@ struct TabState {
     HWND frame{};
     std::wstring path;
     int target = Options{}.thumbnail, scroll = 0, anchor = -1, offset = 0;
+    unsigned attachFailures = 0;
     std::vector<std::wstring> selection;
 };
 // Only a fresh attachment consumes a new pattern. A suspended gallery
@@ -8339,14 +8459,21 @@ void restorePattern(View & v, const TabState * saved) {
         static std::atomic<unsigned> sequence{0};
         unsigned next = sequence.fetch_add(1, std::memory_order_relaxed) + 1;
         unsigned noise = unsigned(clockMs());
-#ifdef _WIN32
         LARGE_INTEGER ticks{};
         QueryPerformanceCounter(&ticks);
         noise ^= unsigned(ticks.QuadPart) ^ unsigned(GetCurrentProcessId());
-#endif
         U state = (U(next) << 32) | noise;
         v.opening = unsigned(nextNumber(state)) | 1u;
     }
+}
+bool keepAfterSurfaceLoss(bool explicitExit, bool dead, bool tabExists) {
+    // Surface death is not a request to change view mode. A live tab must
+    // be re-resolved by folder path before another surface is installed.
+    return !explicitExit && dead && tabExists;
+}
+bool sameFolderPaneReplacement(const Folder& previous, const Folder& fresh) {
+    return previous.frame == fresh.frame && previous.tab == fresh.tab &&
+           previous.content != fresh.content && !fresh.path.empty() && same(previous.path, fresh.path);
 }
 void rememberState(std::map<HWND, TabState>& states, Session const & s) {
     std::lock_guard guard(s->lock);
@@ -8354,11 +8481,16 @@ void rememberState(std::map<HWND, TabState>& states, Session const & s) {
     auto & t = states[s->host.tab];
     t.opening = s->opening;
     t.reshuffle = s->reshuffle;
+    t.attachFailures = 0;
     t.frame = s->host.frame;
     t.path = s->host.path;
     t.target = s->target;
     t.selection = s->listed ? s->selectedNames():s->restoreSelection;
-    if (!s->restoring) {
+    if (s->deferredSeek && !s->restoring) {
+        t.scroll = s->deferredScroll;
+        t.anchor = s->deferredIndex;
+        t.offset = s->deferredOffset;
+    } else if (!s->restoring) {
         t.scroll = s->grid.scroll;
         t.anchor = s->grid.anchor();
         t.offset = t.anchor < 0 ? 0:s->grid.tiles[t.anchor].y - t.scroll;
@@ -8401,9 +8533,7 @@ void limitRecent(int mb) {
 }
 void parkGallery(Session const & s) {
     s->parked = true;
-#ifdef _WIN32
     if (auto h = s->surface.load(); h && IsWindow(h)) SendMessageW(h, WM_CANCELMODE, 0, 0);
-#endif
     {
         std::lock_guard guard(s->lock);
         s->motion.stop();
@@ -8448,20 +8578,41 @@ struct RestoreProbe {
         return true;
     }
 };
+struct ExplorerEvents {
+    std::array<HWINEVENTHOOK, 4> hooks{};
+    static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND h, LONG object, LONG child, DWORD, DWORD) {
+        if (event == EVENT_SYSTEM_FOREGROUND) {
+            signalNavigation();
+            return;
+        }
+        if (!h || object != OBJID_WINDOW || child != 0) return;
+        if (cls(h, L"CabinetWClass") || cls(h, L"ShellTabWindowClass") ||
+            cls(h, L"SHELLDLL_DefView") || cls(h, L"DirectUIHWND")) signalNavigation();
+    }
+    ExplorerEvents() {
+        hooks[0] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT);
+        DWORD pid = GetCurrentProcessId();
+        hooks[1] = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, nullptr, changed, pid, 0, WINEVENT_OUTOFCONTEXT);
+        hooks[2] = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, pid, 0, WINEVENT_OUTOFCONTEXT);
+        hooks[3] = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_DESTROY, nullptr, changed, pid, 0, WINEVENT_OUTOFCONTEXT);
+    }
+    ~ExplorerEvents() { for (auto hook : hooks) if (hook) UnhookWinEvent(hook); }
+    bool ready() const { return hooks[0] && hooks[1] && hooks[2]; }
+};
 void run() {
-    bool pass = selfTest();
-    Wh_Log(L"MG9 Gallery 1.0.3 SELFTEST masonry=%d", pass);
     logSettings();
-    if (!pass || stopped()) return;
+    if (stopped()) return;
     FrameWatch watch;
+    ExplorerEvents events;
+    U navigationSeen = 0;
+    bool modesRead = false;
     menuReady = true;
     std::map<HWND, TabState> states;
     RestoreProbe probe;
     bool haveModes = false;
     U idleProbeAt = 0;
-#ifdef _WIN32
     FolderModes modes;
-    U modesAt = 0, probeAt = 0;
+    U probeAt = 0;
     std::wstring suppressed;
     HWND suppressedTab = nullptr;
     auto persist = [&](const std::wstring & path, bool enabled) {
@@ -8469,11 +8620,7 @@ void run() {
         haveModes = !modes.paths.empty();
         Wh_Log(L"FOLDER mode=%d saved=%d count=%llu", int(enabled), int(ok), U(modes.paths.size()));
     };
-#else
-    (void)probe;
-    auto persist = [](const std::wstring&, bool) {};
-#endif
-    U checkAt = 0, pollAt = clockMs() + 900, statsAt = 0;
+    U checkAt = 0, pollAt = 0, statsAt = 0;
     U sortCheck = 0;
     HWND sortTab = nullptr;
     int lastLoaded = -1, lastScroll = -1, lastPaints = -1, lastHeaders = -1, lastErrors = -1;
@@ -8487,8 +8634,22 @@ void run() {
         HWND foreground = GetForegroundWindow();
         bool explorer = valid(foreground);
         U now = clockMs();
-        if (foreground != observedFrame) {
+        bool activated = foreground != observedFrame;
+        bool navigated = activated;
+        U navigation = navigationRevision.load();
+        navigated |= navigationSeen != navigation;
+        navigationSeen = navigation;
+        if (activated) {
+            checkAt = 0;
+            probe = {};
+            probeAt = 0;
+        } else if (navigated) {
+            checkAt = std::min(checkAt, now + 150);
+            probeAt = std::min(probeAt, now + 150);
+        }
+        if (activated) {
             observedFrame = foreground;
+            pollAt = now;
             settleUntil = explorer ? now + 350:0;
             if (explorer && (s || !states.empty())) Wh_Log(L"FOCUS settling frame=%p", foreground);
         }
@@ -8514,29 +8675,27 @@ void run() {
         }
         // Native popup menus and outgoing OLE drag are modal. Do not remove their window underneath them.
         if (s && s->modal && !s->closing) {
-            WaitForSingleObject(stopEvent, 35);
+            waitMonitor(250);
             continue;
         }
-        if (now >= pollAt && now >= settleUntil) {
-            watch.poll(foreground);
-            pollAt = now + 250;
+        if ((activated || now >= pollAt) && now >= settleUntil) {
+            watch.poll(foreground, activated);
+            pollAt = now + 4000; // Retry initialization only, not a menu rescan.
         }
         HWND request = pendingToggle.exchange(nullptr);
         HWND clickedTab = request ? pendingTab.exchange(nullptr):nullptr;
         bool toggle = request && request == foreground && explorer;
-#ifdef _WIN32
-        if (explorer && now >= modesAt && now >= settleUntil) {
-            modesAt = now + 10000;
+        if (explorer && (!modesRead || activated || toggle)) {
+            modesRead = true;
             if (modes.load()) haveModes = !modes.paths.empty();
         }
-#endif
         // Avoid enumerating native child windows on every idle monitor tick.
         if (explorer && haveModes && !s && !toggle && states.empty() && now >= settleUntil) {
             if (now < idleProbeAt) {
-                WaitForSingleObject(stopEvent, 35);
+                waitMonitor(500);
                 continue;
             }
-            idleProbeAt = now + 200;
+            idleProbeAt = now + 500;
         }
         HWND tab = explorer && (s || toggle || !states.empty() || (haveModes && now >= settleUntil)) ? activeTab(foreground):nullptr;
         if (toggle && !clickedTab && !tab) {
@@ -8551,7 +8710,7 @@ void run() {
             toggle = false;
         }
         if (!toggle && now < settleUntil) {
-            WaitForSingleObject(stopEvent, 30);
+            waitMonitor(DWORD(std::max<U>(1, settleUntil - now)));
             continue;
         }
         for (auto it = states.begin(); it != states.end();) {
@@ -8571,14 +8730,15 @@ void run() {
         if (s && s->closing) {
             bool explicitExit = s->forgetMode.exchange(false);
             if (explicitExit) persist(s->host.path, false);
-#ifdef _WIN32
             else if (!s->dead && !s->reload) {
                 suppressed = s->host.path;
                 suppressedTab = s->host.tab;
             }
-#endif
             bool reload = s->reload && !s->dead;
-            bool replaced = !explicitExit && s->dead && IsWindow(s->host.tab) && activeTab(s->host.frame) != s->host.tab;
+            bool tabExists = valid(s->host.frame) && IsWindow(s->host.tab) &&
+                (s->host.tab == s->host.frame || (cls(s->host.tab, L"ShellTabWindowClass") &&
+                 GetAncestor(s->host.tab, GA_ROOT) == s->host.frame));
+            bool replaced = keepAfterSurfaceLoss(explicitExit, s->dead, tabExists);
             if (reload || replaced) rememberState(states, s);
             else states.erase(s->host.tab);
             detach(s);
@@ -8593,7 +8753,6 @@ void run() {
             checkAt = 0;
         }
         bool autoOpen = false;
-#ifdef _WIN32
         bool possible = haveModes && !toggle && explorer && tab && !states.contains(tab) &&
             (!s || s->host.tab != tab) && IsWindowVisible(foreground) && !IsIconic(foreground);
         if (!possible) {
@@ -8618,7 +8777,6 @@ void run() {
                 } else if (reason) probe.due = now + 950;
             }
         }
-#endif
         if (s && explorer && switchGallery(s->host.frame, s->host.tab, foreground, tab, toggle, states.contains(tab) || autoOpen)) {
             rememberState(states, s);
             parkGallery(s);
@@ -8656,7 +8814,7 @@ void run() {
         }
         bool restore = explorer && tab && !s && states.contains(tab);
         if (action || toggle || autoOpen || (now >= checkAt && ((s && foreground == s->host.frame && IsWindowVisible(s->host.frame) && !IsIconic(s->host.frame)) || restore))) {
-            checkAt = now + 350;
+            checkAt = now + 1500;
             HWND frame = s ? s->host.frame:foreground;
             Folder f;
             Ref<IDispatch> doc;
@@ -8692,6 +8850,7 @@ void run() {
                     // A transition can temporarily hide the old tab before the next one is visible.
                     HWND actual = activeTab(frame);
                     if (!actual || actual != s->host.tab ||
+                       (!reason && sameFolderPaneReplacement(s->host, f)) ||
                        (reason && wcscmp(reason, L"non-filesystem or unavailable location") && wcscmp(reason, L"local drives only")))
                         rememberState(states, s);
                     else states.erase(s->host.tab);
@@ -8708,7 +8867,8 @@ void run() {
                 } else {
                     if (!f.sortKey.empty() && f.sortKey != s->host.sortKey) {
                         {std::lock_guard guard(s->lock);
-                        s->host.sortKey = f.sortKey;}s->sortChanged = true;
+                        s->host.sortKey = f.sortKey;
+                        s->host.nameOrderOnly = f.nameOrderOnly;}s->sortChanged = true;
                         s->rescan = true;
                         sortCheck = now + 800;
                         sortTab = f.tab;
@@ -8735,9 +8895,7 @@ void run() {
                 // Keep state through temporary native tab transitions; clear once a
                 // different valid location is known.
             } else if ((toggle || restore || autoOpen) && GetForegroundWindow() == frame && activeTab(frame) == f.tab) {
-#ifdef _WIN32
                 if (autoOpen && (!probe.matches(f) || !modes.paths.contains(normalize(f.path)))) continue;
-#endif
                 auto saved = states.find(f.tab);
                 if (saved != states.end() && !same(saved->second.path, f.path)) {
                     states.erase(saved);
@@ -8750,12 +8908,8 @@ void run() {
                     idle.reset();
                 }
                 if (idle && (!idle->surface.load() || !IsWindow(idle->surface.load()) ||
-#ifdef _WIN32
                    GetParent(idle->surface.load()) != idle->overlayOwner ||
                    chooseSurfaceOwner(f) != idle->overlayOwner
-#else
-                   GetParent(idle->surface.load()) != f.content
-#endif
                    )) {
                     detach(idle);
                     idle.reset();
@@ -8777,6 +8931,7 @@ void run() {
                         if (redraw) idle->layout(bounds.right, bounds.bottom);
                         if (!f.sortKey.empty() && f.sortKey != idle->host.sortKey) {
                             idle->host.sortKey = f.sortKey;
+                            idle->host.nameOrderOnly = f.nameOrderOnly;
                             idle->sortChanged = true;
                             idle->rescan = true;
                         }
@@ -8784,9 +8939,14 @@ void run() {
                     reactivate(idle);
                     limitRecent(opt.mb);
                     checkedTab = f.tab;
-                    checkAt = now + 350;
+                    checkAt = now + 1500;
                     statsAt = now + 1000;
-                    if (auto h = idle->input()) InvalidateRect(h, nullptr, FALSE);
+                    if (auto h = idle->input()) {
+                        // Restore z-order and visibility immediately on the UI
+                        // thread, rather than waiting for its surface timer.
+                        PostMessageW(h, surfaceMessage(), 2, 0);
+                        InvalidateRect(h, nullptr, FALSE);
+                    }
                     Wh_Log(L"RESUME tab=%p redraw=%d", f.tab, int(redraw));
                     continue;
                 }
@@ -8823,10 +8983,8 @@ void run() {
                         if (attachSurface(v)) {
                             if (toggle) persist(f.path, true);
                             if (autoOpen) Wh_Log(L"FOLDER auto-restored tab=%p", f.tab);
-#ifdef _WIN32
                             suppressed.clear();
                             suppressedTab = nullptr;
-#endif
                             if (!loader) {
                                 Wh_Log(L"START first attached gallery, initializing decoder");
                                 loader = CreateThread(nullptr, 0, loadLoop, nullptr, 0, nullptr);
@@ -8835,15 +8993,16 @@ void run() {
                                     v->closing = true;
                                     break;
                                 }
+                                std::lock_guard guard(likeWriteLock);
+                                acceptLikeWrites = !stopped();
                             }
-#ifdef _WIN32
                             if (!moveWorker) {
                                 Wh_Log(L"START initializing Likes tracking");
                                 moveWorker = CreateThread(nullptr, 0, trackMoves, nullptr, 0, nullptr);
                                 if (!moveWorker) Wh_Log(L"TRACK creation failed");
                             }
-#endif
                             if (saved == states.end()) rememberState(states, v);
+                            else saved->second.attachFailures = 0;
                             checkedTab = f.tab;
                             statsAt = now + 1000;
                             lastLoaded = lastScroll = lastPaints = lastHeaders = lastErrors = -1;
@@ -8851,14 +9010,20 @@ void run() {
                             Wh_Log(L"ATTACH tab=%p width=%ld height=%ld dpi=%u restored=%d", f.tab, long(r.right), long(r.bottom), f.dpi, restore);
                             logSettings();
                         } else {
-#ifdef _WIN32
-                            suppressed = f.path;
-                            suppressedTab = f.tab;
-#endif
                             v->closing = true;
                             detach(v);
-                            states.erase(f.tab);
-                            Wh_Log(L"HOLD overlay attachment failed");
+                            // A tab may still be settling when Explorer
+                            // recreates its native pane. Retry a remembered
+                            // location a bounded number of times.
+                            if (saved != states.end() && ++saved->second.attachFailures < 3) {
+                                checkAt = clockMs() + 750;
+                                Wh_Log(L"HOLD overlay attachment retry tab=%p attempt=%u", f.tab, saved->second.attachFailures);
+                            } else {
+                                suppressed = f.path;
+                                suppressedTab = f.tab;
+                                states.erase(f.tab);
+                                Wh_Log(L"HOLD overlay attachment failed");
+                            }
                         }
                     }
                 }
@@ -8878,7 +9043,19 @@ void run() {
             if (changed) stats(*s, L"LIVE");
             statsAt = now + 1000;
         }
-        WaitForSingleObject(stopEvent, 35);
+        // No work and no visible gallery: block until a real event. A bounded
+        // bootstrap retry covers late WinUI loading; remembered-folder probing
+        // uses a slow fallback because some Explorer versions omit tab events.
+        DWORD delay = INFINITE;
+        if (s || !states.empty()) delay = 500;
+        else if (explorer && haveModes) delay = 5000;
+        else if (!events.ready()) delay = 1000;
+        if (explorer && (!watch.h || toolbar::stage.load() == 0)) {
+            U next = clockMs();
+            delay = DWORD(std::min<U>(delay, pollAt > next ? pollAt - next : 0));
+        }
+        if (settleUntil > now) delay = DWORD(std::min<U>(delay, settleUntil - now));
+        waitMonitor(delay);
     }
 }
 DWORD WINAPI watch(void*) {
@@ -8898,7 +9075,11 @@ DWORD WINAPI watch(void*) {
 }
 void finish() {
     if (!stopEvent) return;
-    SetEvent(stopEvent);
+    {
+        std::lock_guard guard(likeWriteLock);
+        acceptLikeWrites = false;
+        SetEvent(stopEvent);
+    }
     // Join the producer before reading handles it may still be publishing.
     if (monitor) {
         WaitForSingleObject(monitor, INFINITE);
@@ -8908,35 +9089,38 @@ void finish() {
         WaitForSingleObject(h, INFINITE);
         CloseHandle(h);
     }
+    for (auto h : {monitorWake, loaderWake, trackerWake}) if (h) CloseHandle(h);
+    monitorWake = loaderWake = trackerWake = nullptr;
     CloseHandle(stopEvent);
     stopEvent = loader = monitor = moveWorker = nullptr;
-#ifdef _WIN32
     if (surfaceClassReady.exchange(false)) UnregisterClassW(surfaceClass, GetModuleHandleW(nullptr));
-#endif
 }
 } // namespace mg9
 BOOL Wh_ModInit() {
     using namespace mg9;
     opt = readSettings();
     requestedSettings = opt;
-#ifdef _WIN32
     Gdiplus::GdiplusStartupInput input;
     if (Gdiplus::GdiplusStartup(&gdipToken, &input, nullptr) != Gdiplus::Ok) gdipToken = 0;
-#endif
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-#ifdef _WIN32
+    monitorWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    loaderWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    trackerWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!stopEvent || !monitorWake || !loaderWake || !trackerWake) {
+        for (auto h : {stopEvent, monitorWake, loaderWake, trackerWake}) if (h) CloseHandle(h);
+        stopEvent = monitorWake = loaderWake = trackerWake = nullptr;
+    }
     if (!stopEvent && gdipToken) {
         Gdiplus::GdiplusShutdown(gdipToken);
         gdipToken = 0;
     }
-#endif
     return stopEvent != nullptr;
 }
 void Wh_ModAfterInit() {
     using namespace mg9;
     monitor = CreateThread(nullptr, 0, watch, nullptr, 0, nullptr);
     if (!monitor) {
-        Wh_Log(L"MG9 worker startup failed");
+        Wh_Log(L"worker startup failed");
         finish();
     }
 
@@ -8945,6 +9129,7 @@ void Wh_ModSettingsChanged() {
     auto next = mg9::readSettings();
     std::lock_guard guard(mg9::settingsLock);
     mg9::requestedSettings = next;
+    mg9::signalMonitor();
 }
 void Wh_ModBeforeUninit() {
     mg9::menuReady = false;
@@ -8952,11 +9137,9 @@ void Wh_ModBeforeUninit() {
 }
 void Wh_ModUninit() {
     mg9::finish();
-#ifdef _WIN32
     if (auto module = mg9::mediaModule.exchange(nullptr)) FreeLibrary(module);
     if (mg9::gdipToken) {
         Gdiplus::GdiplusShutdown(mg9::gdipToken);
         mg9::gdipToken = 0;
     }
-#endif
 }
