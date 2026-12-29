@@ -242,6 +242,7 @@ constexpr UINT_PTR kTimerMaterial = 4;
 constexpr UINT_PTR kTimerDock = 5;
 constexpr UINT_PTR kTimerWindows = 6;
 constexpr UINT_PTR kTimerTopBar = 7;
+constexpr UINT_PTR kTimerPanel = 8;
 constexpr UINT_PTR kTimerSetup = 9;
 constexpr UINT_PTR kTimerSettled = 10;
 // At sign-in the taskbar window exists long before its content, and right after
@@ -264,6 +265,9 @@ constexpr ULONGLONG kDockShrinkHoldMs = 350;
 // After a change, how long the mouse region also covers where the background
 // was.
 constexpr ULONGLONG kDockSettleMs = 1000;
+// A panel may still be settling when its events arrive: look at it again.
+constexpr UINT kPanelCheckMs = 100;
+constexpr int kPanelChecks = 15;
 // While the mouse or a menu keeps the auto-hidden bar shown.
 constexpr UINT kTopBarWatchMs = 250;
 // Rows left of the hidden bar, at the screen edge, to receive the mouse.
@@ -1151,6 +1155,7 @@ void AttachToSlot(BarState& state) {
 // while the mouse is over it.
 
 bool IsNotificationCenterWindow(HWND hWnd);
+void AdjustNotificationCenter(HWND hWnd, HRGN region);
 
 // Taskbar thread only.
 void* g_viewCoordinator = nullptr;
@@ -3972,6 +3977,68 @@ void RequestWindowSync() {
     }
 }
 
+// The auto-hidden bar takes no work area, so Windows opens the panels at the top
+// of the screen, over it. Moves them below. Only the foreground window is
+// looked at, and it is only moved while out of place.
+void PlaceTopPanel(HWND hWnd) {
+    HWND barWnd = g_barWnd;
+    if (!g_trayOnTop || g_unloading || !barWnd || hWnd != GetForegroundWindow() ||
+        !IsWindowVisible(hWnd) ||
+        MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST) !=
+            MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY)) {
+        return;
+    }
+
+    WCHAR className[64]{};
+    GetClassNameW(hWnd, className, ARRAYSIZE(className));
+    bool quickSettings = !wcscmp(className, L"ControlCenterWindow");
+    bool widgets = !wcscmp(className, L"WindowsDashboard");
+    if (!quickSettings && !widgets) {
+        // Its visible part is a region that changes size: adjusted both ways.
+        if (IsNotificationCenterWindow(hWnd)) {
+            if (HRGN region = CreateRectRgn(0, 0, 0, 0)) {
+                if (GetWindowRgn(hWnd, region) != ERROR) {
+                    AdjustNotificationCenter(hWnd, region);
+                }
+                DeleteObject(region);
+            }
+        }
+        return;
+    }
+
+    RECT window{}, bar{};
+    if (!GetWindowRect(hWnd, &window) || !GetWindowRect(barWnd, &bar)) {
+        return;
+    }
+    LONG top = bar.bottom;
+    LONG bottom = window.bottom;
+    if (widgets) {
+        MONITORINFO info{.cbSize = sizeof(info)};
+        if (!GetMonitorInfoW(MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST),
+                             &info)) {
+            return;
+        }
+        // The widgets board has an invisible border around it. It may also
+        // resize itself after being moved, leaving its end off screen.
+        LONG border = std::max(info.rcMonitor.left - window.left, 0L);
+        top = std::max(window.top, bar.bottom - border);
+        bottom = std::min(window.bottom, info.rcWork.bottom + border);
+        if (top == window.top && bottom == window.bottom) {
+            return;
+        }
+    } else if (window.top >= top) {
+        return;
+    }
+    // Asynchronous: the owning process may be suspended.
+    SetWindowPos(hWnd, nullptr, window.left, top, window.right - window.left,
+                 bottom - top,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS |
+                     (widgets ? 0 : SWP_NOSIZE));
+}
+
+// Checks left after the last change of the foreground window.
+int g_panelChecks = 0;
+
 void CALLBACK WindowEventProc(HWINEVENTHOOK,
                               DWORD event,
                               HWND hWnd,
@@ -3986,6 +4053,19 @@ void CALLBACK WindowEventProc(HWINEVENTHOOK,
     }
 
     RequestWindowSync();
+
+    if (g_autoHideTopBar && g_watchingWindows &&
+        (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_OBJECT_SHOW ||
+         event == EVENT_OBJECT_LOCATIONCHANGE ||
+         event == EVENT_OBJECT_UNCLOAKED)) {
+        PlaceTopPanel(hWnd);
+    }
+    if (g_autoHideTopBar && g_watchingWindows && g_barWnd &&
+        (event == EVENT_SYSTEM_FOREGROUND ||
+         (event == EVENT_OBJECT_UNCLOAKED && hWnd == GetForegroundWindow()))) {
+        g_panelChecks = kPanelChecks;
+        SetTimer(g_barWnd, kTimerPanel, kPanelCheckMs, nullptr);
+    }
 
     // A panel opening or closing should move the top bar without the delay.
     HWND barWnd = g_barWnd;
@@ -4252,6 +4332,13 @@ LRESULT CALLBACK BarWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                         SyncTopBar(hWnd, *g_state);
                     }
                 }
+                return 0;
+            }
+            if (wParam == kTimerPanel) {
+                if (g_unloading || !g_state || --g_panelChecks <= 0) {
+                    KillTimer(hWnd, kTimerPanel);
+                }
+                PlaceTopPanel(GetForegroundWindow());
                 return 0;
             }
             if (wParam == kTimerTopBar) {
