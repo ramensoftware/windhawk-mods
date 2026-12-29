@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              volume-limit
 // @name            Volume Limit
-// @description     Sets a maximum Windows volume
+// @description     Sets a maximum Windows volume for speakers and headphones
 // @version         1.0
 // @author          Baxfanbexi
 // @github          https://github.com/Baxfanbexi
