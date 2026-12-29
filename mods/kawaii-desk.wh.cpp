@@ -2,13 +2,12 @@
 // @id              kawaii-desk
 // @name            Kawaii Desk
 // @description     An animated anime girl companion for your desktop: she floats gently, cycles through cute pictures, and is fully customizable - motion, effects, size and picture filters. https://kiraieee.github.io/
-// @version         1.2.0
+// @version         1.3.0
 // @author          KiraiEEE
 // @github          https://github.com/KiraiEEE
 // @license         MIT
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -lgdiplus -lgdi32 -lshell32 -lurlmon
+// @include         windhawk.exe
+// @compilerOptions -lgdiplus -lgdi32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -16,10 +15,11 @@
 # Kawaii Desk
 
 A floating animated anime girl that hovers over your desktop, gently bobbing
-while animating. Pictures are pre-composed sprite sheets harvested from booru
-imageboards (safebooru, konachan, yande.re, tbib), filtered to girls only.
+while animating. She cycles through animated pictures from anime imageboards.
 
 Website: https://kiraieee.github.io/
+
+![Screenshot](https://raw.githubusercontent.com/KiraiEEE/kawaii-desk/main/screenshot.png)
 
 ## Interactions
 
@@ -28,15 +28,30 @@ Website: https://kiraieee.github.io/
   booru page, or exit.
 * Clicks pass through transparent pixels of the sprite.
 
+## Daily new pictures
+
+On by default, the mod downloads a few new pictures once per local day so the
+pool keeps growing. This can be turned off with the **Daily new pictures**
+setting; **Pictures per day** controls how many (1-20).
+
+When it runs, the mod contacts these hosts over HTTPS:
+
+* `yande.re`, `konachan.net`, `safebooru.org` - one search query each
+  (your Preferred tags plus "animated", or `catgirl`/`neko`/`cat_ears` when
+  empty), then downloads the selected GIF files.
+
+Nothing but the search query is sent; images and JSON responses are received.
+Downloads are filtered for SFW content and stored in mod storage. No other
+data leaves your computer.
+
 ## Filtering
 
 Preferred and negative booru tags narrow the picture pool. The pool is
 SFW-only: pictures marked NSFW are always excluded.
 Transparent-background pictures are preferred when that option is on.
 
-Sprite sheets live in `mod-storage\kawaii-desk\frames\` and are produced
-by the harvest scripts shipped with this project. A few default pictures
-are embedded so the mod works out of the box.
+Sprite sheets live in `mod-storage\kawaii-desk\frames\`. A few default
+pictures are embedded so the mod works out of the box.
 */
 // ==/WindhawkModReadme==
 
@@ -71,11 +86,11 @@ are embedded so the mod works out of the box.
 - SwitchSeconds: 15
   $name: Switch interval
   $description: Seconds before switching to the next picture (5-300).
-- TransparentOnly: true
+- TransparentOnly: false
   $name: Transparent backgrounds only
   $description: >-
-    Prefer pictures with a transparent background so the desktop shows
-    through. Falls back to all pictures when none match.
+    Show only pictures whose background is transparent, so the desktop shows
+    through. When nothing in the pool matches, all pictures are shown instead.
 - PreferredTags: ''
   $name: Preferred booru tags
   $description: >-
@@ -160,7 +175,7 @@ are embedded so the mod works out of the box.
 #include <windowsx.h>
 #include <gdiplus.h>
 #include <shlobj.h>
-#include <urlmon.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -188,7 +203,6 @@ constexpr int kDefaultMarginX = 20;
 constexpr int kDefaultMarginY = 40;
 constexpr BYTE kHitAlphaThreshold = 16;
 constexpr wchar_t kWindowClassName[] = L"KawaiiDeskWindowClass";
-constexpr wchar_t kInstanceMutexName[] = L"KawaiiDeskInstanceMutex";
 constexpr wchar_t kPlacementFileName[] = L"placement.txt";
 constexpr UINT kMsgSettingsChanged = WM_APP + 1;
 constexpr UINT kMsgFetchDone = WM_APP + 2;
@@ -203,7 +217,7 @@ struct Settings {
     int floatSpeed = 50;
     bool autoSwitch = true;
     int switchSeconds = 15;
-    bool transparentOnly = true;
+    bool transparentOnly = false;
     std::wstring preferredTags;
     std::wstring negativeTags;
     bool fadeIn = true;
@@ -260,14 +274,16 @@ std::vector<int> g_visible;
 std::wstring g_storageDir;
 
 std::atomic<bool> g_fetchRunning{false};
+std::atomic<bool> g_stopping{false};
+HANDLE g_fetchThread = nullptr;
 std::vector<std::wstring> g_fetchTags;
 int g_fetchCount = 5;
+UINT g_dpi = 96;
 
-HWND g_hwnd = nullptr;
+std::atomic<HWND> g_hwnd{nullptr};
 HANDLE g_thread = nullptr;
 DWORD g_tid = 0;
 HANDLE g_readyEvent = nullptr;
-HANDLE g_instanceMutex = nullptr;
 ULONG_PTR g_gdiplusToken = 0;
 
 std::vector<Gdiplus::Bitmap*> g_frames;
@@ -294,7 +310,9 @@ bool g_dragging = false;
 int g_grabDX = 0;
 int g_grabDY = 0;
 bool g_userPlaced = false;
+bool g_windowReady = false;
 ULONGLONG g_lastTick = 0;
+ULONGLONG g_lastFetchCheck = 0;
 
 Heart g_hearts[kMaxHearts];
 int g_heartCount = 0;
@@ -307,12 +325,14 @@ int ClampInt(int v, int lo, int hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
+// Reads an integer setting and keeps it inside the documented range. An
+// out-of-range value (a hand-edited settings file, a changed range) is
+// clamped rather than replaced by the default, so the user's intent is kept
+// as closely as the range allows. A missing setting returns the default from
+// the settings block, which is always inside the range.
 int SettingInt(const wchar_t* name, int def, int lo, int hi) {
-    int v = Wh_GetIntSetting(name);
-    if (v < lo || v > hi) {
-        return def;
-    }
-    return v;
+    (void)def;
+    return ClampInt(Wh_GetIntSetting(name), lo, hi);
 }
 
 bool SettingBool(const wchar_t* name, bool def) {
@@ -331,6 +351,23 @@ std::wstring SettingString(const wchar_t* name) {
     std::wstring copy = value;
     Wh_FreeStringSetting(value);
     return copy;
+}
+
+// Scales a design-time pixel value to the current DPI. All padding, margins
+// and font sizes are authored at 96 DPI so the pet keeps its proportions on
+// 150-200 % displays.
+int DpiScale(int v) {
+    return MulDiv(v, (int)g_dpi, 96);
+}
+
+// GetDpiForWindow only exists from Windows 10 1607, so it is resolved at
+// runtime and 96 DPI is assumed where it is missing.
+UINT WindowDpi(HWND hwnd) {
+    using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
+    static GetDpiForWindowFn fn = reinterpret_cast<GetDpiForWindowFn>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+    UINT dpi = fn ? fn(hwnd) : 0;
+    return dpi ? dpi : 96;
 }
 
 int HexDigit(wchar_t c) {
@@ -413,7 +450,7 @@ void LoadSettings() {
     g_settings.floatSpeed = SettingInt(L"FloatSpeed", 50, 10, 200);
     g_settings.autoSwitch = SettingBool(L"AutoSwitch", true);
     g_settings.switchSeconds = SettingInt(L"SwitchSeconds", 15, 5, 300);
-    g_settings.transparentOnly = SettingBool(L"TransparentOnly", true);
+    g_settings.transparentOnly = SettingBool(L"TransparentOnly", false);
     g_settings.preferredTags = SettingString(L"PreferredTags");
     g_settings.negativeTags = SettingString(L"NegativeTags");
     g_settings.fadeIn = SettingBool(L"FadeInEffect", true);
@@ -2134,12 +2171,20 @@ std::string UrlEncode(const std::string& s) {
 }
 
 std::string JsonGetString(const std::string& obj, const char* key) {
-    std::string needle = std::string("\"") + key + "\":\"";
+    std::string needle = std::string("\"") + key + "\":";
     size_t p = obj.find(needle);
     if (p == std::string::npos) {
         return std::string();
     }
     p += needle.size();
+    // Tolerate whitespace after the colon, as JsonGetInt does.
+    while (p < obj.size() && (obj[p] == ' ' || obj[p] == '\t')) {
+        p++;
+    }
+    if (p >= obj.size() || obj[p] != '"') {
+        return std::string();
+    }
+    p++;
     std::string out;
     while (p < obj.size() && obj[p] != '"') {
         if (obj[p] == '\\' && p + 1 < obj.size()) {
@@ -2258,25 +2303,26 @@ bool TagLooksNsfw(const std::string& tags) {
     return false;
 }
 
-bool DownloadRaw(const std::wstring& url, const std::wstring& dest,
-                 unsigned long long maxBytes) {
-    DeleteFileW(dest.c_str());
-    HRESULT hr = URLDownloadToFileW(nullptr, url.c_str(), dest.c_str(), 0,
-                                    nullptr);
-    if (FAILED(hr)) {
+// Downloads a URL into memory through Windhawk's own HTTPS helper. Nothing
+// is written to the shared %TEMP% folder and URLMon's cache is not used, so
+// the transfer leaves no traces outside mod storage.
+bool HttpGet(const std::wstring& url, std::vector<char>& out,
+             unsigned long long maxBytes) {
+    const WH_URL_CONTENT* content = Wh_GetUrlContent(url.c_str(), nullptr);
+    if (!content) {
+        Wh_Log(L"no content for %s", url.c_str());
         return false;
     }
-    WIN32_FILE_ATTRIBUTE_DATA fad{};
-    if (!GetFileAttributesExW(dest.c_str(), GetFileExInfoStandard, &fad)) {
-        return false;
+    bool ok = content->statusCode == 200 && content->data && content->length &&
+              content->length <= maxBytes;
+    if (!ok && content->statusCode != 200) {
+        Wh_Log(L"HTTP %d for %s", content->statusCode, url.c_str());
     }
-    unsigned long long sz =
-        ((unsigned long long)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
-    if (sz == 0 || sz > maxBytes) {
-        DeleteFileW(dest.c_str());
-        return false;
+    if (ok) {
+        out.assign(content->data, content->data + content->length);
     }
-    return true;
+    Wh_FreeUrlContent(content);
+    return ok;
 }
 
 CLSID PngClsid() {
@@ -2423,11 +2469,13 @@ bool PostIsUsable(const FetchPost& p, const std::string& existingBlob) {
     if (TagLooksNsfw(p.tags)) {
         return false;
     }
-    if (!p.rating.empty()) {
-        char r = (char)tolower((unsigned char)p.rating[0]);
-        if (r == 'e' || r == 'q') {
-            return false;
-        }
+    // Fail closed: a post whose rating cannot be read is not provably safe.
+    // The three sources spell this as "s"/"q"/"e", "safe"/"questionable"/
+    // "explicit" or "g"/"s"/"q"/"e", so the first letter is enough.
+    char r = p.rating.empty() ? '\0'
+                              : (char)tolower((unsigned char)p.rating[0]);
+    if (r != 's' && r != 'g') {
+        return false;
     }
     char key[64];
     snprintf(key, sizeof(key), "|%s_%lld|", p.src.c_str(), p.id);
@@ -2497,22 +2545,43 @@ void CollectPosts(const std::string& src, const std::string& json,
 }
 
 bool FetchJson(const std::wstring& url, std::string& out) {
-    wchar_t tmpDir[MAX_PATH] = {};
-    GetTempPathW(MAX_PATH, tmpDir);
-    std::wstring tmp = std::wstring(tmpDir) + L"kawaii_df.json";
-    if (!DownloadRaw(url, tmp, 4ull * 1024 * 1024)) {
+    std::vector<char> body;
+    if (!HttpGet(url, body, 4ull * 1024 * 1024)) {
         return false;
     }
-    std::ifstream f(tmp.c_str(), std::ios::binary);
-    if (!f) {
-        DeleteFileW(tmp.c_str());
-        return false;
-    }
-    out.assign(std::istreambuf_iterator<char>(f),
-               std::istreambuf_iterator<char>());
-    f.close();
-    DeleteFileW(tmp.c_str());
+    out.assign(body.begin(), body.end());
     return !out.empty();
+}
+
+// Writes a downloaded body to a file inside mod storage.
+bool WriteFileBytes(const std::wstring& path, const std::vector<char>& data) {
+    std::ofstream f(path.c_str(), std::ios::binary | std::ios::trunc);
+    if (!f) {
+        return false;
+    }
+    f.write(data.data(), static_cast<std::streamsize>(data.size()));
+    return f.good();
+}
+
+// Index entry file names are turned into paths, and part of the index comes
+// from the network. Only "<source>_<id>.png" is ever accepted, which rules
+// out path separators and dot sequences.
+bool IsSheetFileName(const std::string& name) {
+    const std::string suffix = ".png";
+    if (name.size() <= suffix.size() ||
+        name.compare(name.size() - suffix.size(), suffix.size(), suffix) !=
+            0) {
+        return false;
+    }
+    for (size_t i = 0; i < name.size() - suffix.size(); i++) {
+        char c = name[i];
+        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_' || c == '-';
+        if (!ok) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void TrimIndexPool() {
@@ -2560,13 +2629,46 @@ void TrimIndexPool() {
     }
     out.close();
     for (const auto& name : removed) {
-        std::wstring path = g_storageDir + L"\\frames\\" + FromUtf8(name);
-        DeleteFileW(path.c_str());
+        if (!IsSheetFileName(name)) {
+            // The line is dropped from the index either way; only the file
+            // removal is skipped, so a crafted line cannot delete a file.
+            Wh_Log(L"skipping suspicious index entry during trim");
+            continue;
+        }
+        std::string stem = name.substr(0, name.size() - 4);
+        DeleteFileW((g_storageDir + L"\\frames\\" + FromUtf8(name)).c_str());
+        // The original GIF is kept only while its sheet is in the pool.
+        DeleteFileW(
+            (g_storageDir + L"\\gifs\\" + FromUtf8(stem + ".gif")).c_str());
     }
     if (!removed.empty()) {
         Wh_Log(L"trimmed %u old pictures from pool",
                (unsigned)removed.size());
     }
+}
+
+// Server strings end up in a line-based index file. Only the characters the
+// index format allows are kept, so a hostile response cannot inject an extra
+// line or a path separator. Booru tags arrive space separated and the index
+// splits the field on commas, so blanks become commas here as well.
+std::string SanitizeTagField(const std::string& in) {
+    std::string out;
+    out.reserve(in.size());
+    for (unsigned char c : in) {
+        if (c == ' ' || c == '\t') {
+            if (!out.empty() && out.back() != ',') {
+                out.push_back(',');
+            }
+        } else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                   (c >= '0' && c <= '9') || c == '_' || c == '(' ||
+                   c == ')' || c == '!' || c == '\'' || c == '.' || c == '-') {
+            out.push_back(static_cast<char>(c));
+        }
+    }
+    while (!out.empty() && out.back() == ',') {
+        out.pop_back();
+    }
+    return out;
 }
 
 void AppendIndexLine(const std::string& line) {
@@ -2577,21 +2679,20 @@ void AppendIndexLine(const std::string& line) {
     }
 }
 
-bool SaveGifCopy(const std::wstring& srcPath, const std::wstring& name) {
-    std::wstring gifsDir = g_storageDir + L"\\gifs";
-    CreateDirectoryW(gifsDir.c_str(), nullptr);
-    std::wstring dest = gifsDir + L"\\" + name;
-    return CopyFileW(srcPath.c_str(), dest.c_str(), FALSE) != 0;
+// The fetch runs on its own thread while the UI thread may be closing, so
+// the window handle is copied once here instead of being used directly.
+void PostFetchDone() {
+    HWND hwnd = g_hwnd;
+    if (hwnd) {
+        PostMessageW(hwnd, kMsgFetchDone, 0, 0);
+    }
 }
 
 void FetchWorker() {
     Wh_Log(L"daily fetch starting (count=%d)", g_fetchCount);
-    std::wstring tempDir;
-    {
-        wchar_t buf[MAX_PATH] = {};
-        GetTempPathW(MAX_PATH, buf);
-        tempDir = buf;
-    }
+    // The UI thread draws from g_rng on every tick; shuffling must not
+    // share it with that thread.
+    std::mt19937 rng{std::random_device{}()};
 
     std::string existing = BuildExistingBlob();
     std::vector<FetchPost> candidates;
@@ -2610,8 +2711,14 @@ void FetchWorker() {
     };
 
     for (const auto& q : queries) {
+        if (g_stopping) {
+            break;
+        }
         std::string enc = UrlEncode(q);
         for (const auto& src : kSources) {
+            if (g_stopping) {
+                break;
+            }
             char url[512];
             snprintf(url, sizeof(url), src.fmt, enc.c_str());
             std::string json;
@@ -2625,6 +2732,12 @@ void FetchWorker() {
         }
     }
 
+    if (g_stopping) {
+        // No fetch date is written, so the next start tries again.
+        g_fetchRunning = false;
+        return;
+    }
+
     std::vector<FetchPost> usable;
     for (const auto& p : candidates) {
         if (PostIsUsable(p, existing)) {
@@ -2635,53 +2748,62 @@ void FetchWorker() {
         Wh_Log(L"daily fetch: no usable posts");
         WriteFetchDate(TodayDateString());
         g_fetchRunning = false;
-        if (g_hwnd) {
-            PostMessageW(g_hwnd, kMsgFetchDone, 0, 0);
-        }
+        PostFetchDone();
         return;
     }
 
-    std::shuffle(usable.begin(), usable.end(), g_rng);
+    std::shuffle(usable.begin(), usable.end(), rng);
+    if (g_settings.transparentOnly) {
+        // Pictures the transparent-only filter would hide are picked last,
+        // so as many downloads as possible actually show up.
+        std::stable_partition(
+            usable.begin(), usable.end(), [](const FetchPost& p) {
+                return p.tags.find("transparent_background") !=
+                       std::string::npos;
+            });
+    }
+
     int target = g_fetchCount;
     int added = 0;
-    CreateDirectoryW((g_storageDir + L"\\frames").c_str(), nullptr);
+    std::wstring framesDir = g_storageDir + L"\\frames";
+    std::wstring gifsDir = g_storageDir + L"\\gifs";
+    CreateDirectoryW(framesDir.c_str(), nullptr);
+    CreateDirectoryW(gifsDir.c_str(), nullptr);
 
     for (const auto& p : usable) {
-        if (added >= target) {
+        if (g_stopping || added >= target) {
             break;
         }
         char nameA[80];
         snprintf(nameA, sizeof(nameA), "%s_%lld", p.src.c_str(), p.id);
         std::string base = nameA;
-        std::wstring gifTmp = tempDir + L"kawaii_dl.gif";
-        std::wstring gifUrl = FromUtf8(p.fileUrl);
-        if (!DownloadRaw(gifUrl, gifTmp, 6ull * 1024 * 1024)) {
+
+        std::vector<char> gifData;
+        if (!HttpGet(FromUtf8(p.fileUrl), gifData, 6ull * 1024 * 1024)) {
             continue;
         }
-        {
-            std::ifstream chk(gifTmp.c_str(), std::ios::binary);
-            char magic[4] = {};
-            chk.read(magic, 4);
-            if (std::string(magic, magic + 4) != "GIF8") {
-                DeleteFileW(gifTmp.c_str());
-                continue;
-            }
+        if (gifData.size() < 4 || memcmp(gifData.data(), "GIF8", 4) != 0) {
+            Wh_Log(L"not a GIF: %hs", p.fileUrl.c_str());
+            continue;
         }
 
-        std::wstring gifName = FromUtf8(base + ".gif");
-        SaveGifCopy(gifTmp, gifName);
+        // The GIF is kept in mod storage: it is the source for "Save
+        // picture", and it is deleted together with its sheet later.
+        std::wstring gifPath = gifsDir + L"\\" + FromUtf8(base + ".gif");
+        if (!WriteFileBytes(gifPath, gifData)) {
+            Wh_Log(L"cannot write %hs.gif", base.c_str());
+            continue;
+        }
 
-        std::wstring pngPath =
-            g_storageDir + L"\\frames\\" + FromUtf8(base + ".png");
+        std::wstring pngPath = framesDir + L"\\" + FromUtf8(base + ".png");
         std::vector<int> delays;
         int cols = 1, rows = 1, fw = 0, fh = 0, n = 0;
-        if (!ConvertGifToSheet(gifTmp, pngPath, delays, cols, rows, fw, fh,
+        if (!ConvertGifToSheet(gifPath, pngPath, delays, cols, rows, fw, fh,
                                n)) {
-            DeleteFileW(gifTmp.c_str());
+            DeleteFileW(gifPath.c_str());
             DeleteFileW(pngPath.c_str());
             continue;
         }
-        DeleteFileW(gifTmp.c_str());
 
         std::string delaysField;
         for (size_t i = 0; i < delays.size(); i++) {
@@ -2690,14 +2812,13 @@ void FetchWorker() {
             }
             delaysField += std::to_string(delays[i]);
         }
-        std::string tags = p.tags;
-        if (tags.size() > 120) {
-            tags = tags.substr(0, 120);
-        }
-        for (auto& c : tags) {
-            if (c == '|') {
-                c = ',';
-            }
+        // Whole tags only: a half tag would never match a filter, and the
+        // cut must not break the line format.
+        std::string tags = SanitizeTagField(p.tags);
+        const size_t kMaxTagField = 400;
+        if (tags.size() > kMaxTagField) {
+            size_t cut = tags.find_last_of(',', kMaxTagField);
+            tags.resize(cut == std::string::npos ? kMaxTagField : cut);
         }
         std::string srcUrl;
         if (p.src == "yandere") {
@@ -2720,12 +2841,12 @@ void FetchWorker() {
     }
 
     TrimIndexPool();
-    WriteFetchDate(TodayDateString());
+    if (!g_stopping) {
+        WriteFetchDate(TodayDateString());
+    }
     Wh_Log(L"daily fetch done: +%d pictures", added);
     g_fetchRunning = false;
-    if (g_hwnd) {
-        PostMessageW(g_hwnd, kMsgFetchDone, 0, 0);
-    }
+    PostFetchDone();
 }
 
 DWORD WINAPI FetchThreadProc(LPVOID) {
@@ -2733,8 +2854,11 @@ DWORD WINAPI FetchThreadProc(LPVOID) {
     return 0;
 }
 
+// Starts the daily fetch at most once per local date. The thread handle is
+// kept so mod uninit can wait for the worker instead of letting it outlive
+// the mod.
 void MaybeStartDailyFetch() {
-    if (!g_settings.dailyFetch || g_storageDir.empty()) {
+    if (g_stopping || !g_settings.dailyFetch || g_storageDir.empty()) {
         return;
     }
     bool expected = false;
@@ -2748,13 +2872,18 @@ void MaybeStartDailyFetch() {
     }
     g_fetchTags = g_preferredTags;
     g_fetchCount = g_settings.dailyFetchCount;
-    HANDLE h = CreateThread(nullptr, 0, FetchThreadProc, nullptr, 0, nullptr);
-    if (!h) {
+    // g_fetchRunning was false, so a previous worker has finished and its
+    // handle can be replaced.
+    if (g_fetchThread) {
+        CloseHandle(g_fetchThread);
+        g_fetchThread = nullptr;
+    }
+    g_fetchThread =
+        CreateThread(nullptr, 0, FetchThreadProc, nullptr, 0, nullptr);
+    if (!g_fetchThread) {
         Wh_Log(L"fetch thread create failed: %d", GetLastError());
         g_fetchRunning = false;
-        return;
     }
-    CloseHandle(h);
 }
 
 bool AnimHasTag(const Anim& anim, const std::wstring& tag) {
@@ -2945,12 +3074,44 @@ bool EnsureSurface(int w, int h) {
     return true;
 }
 
+// Work area of the monitor the pet is on, so a second monitor behaves like
+// the primary one. Falls back to the primary work area while the position is
+// still unknown.
+RECT GetWorkArea() {
+    POINT center = {g_x + g_sw / 2, g_y + g_sh / 2};
+    HMONITOR monitor = MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    if (GetMonitorInfo(monitor, &info)) {
+        return info.rcWork;
+    }
+    RECT rc = {};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &rc, 0);
+    return rc;
+}
+
+// Bounds the pet is clamped to. With "Keep on screen" on that is the work
+// area of its monitor, so it never hides under the taskbar; with it off the
+// pet may leave the work area but never the virtual desktop, so it always
+// stays reachable.
+RECT GetBounds() {
+    if (g_settings.keepOnScreen) {
+        return GetWorkArea();
+    }
+    RECT rc = {};
+    rc.left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    rc.top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    rc.right = rc.left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    rc.bottom = rc.top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    return rc;
+}
+
 float CurrentScale() {
     float scale = g_settings.sizePercent / 100.0f;
-    RECT workArea = {};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0);
-    int availW = workArea.right - workArea.left - 2 * kPadX;
-    int availH = workArea.bottom - workArea.top - kPadTopHearts - kPadBottom;
+    RECT workArea = GetWorkArea();
+    int availW = workArea.right - workArea.left - 2 * DpiScale(kPadX);
+    int availH = workArea.bottom - workArea.top - DpiScale(kPadTopHearts) -
+                 DpiScale(kPadBottom);
     const Anim& anim = g_anims[g_curAnim];
     if (anim.fw > 0 && availW * 100 / anim.fw < kScreenUsageCapPercent) {
         scale = (float)(availW * kScreenUsageCapPercent) / (anim.fw * 100);
@@ -2969,9 +3130,9 @@ void LayoutSurface() {
     float scale = CurrentScale();
     g_contentW = std::max(1, (int)std::lround(anim.fw * scale));
     g_contentH = std::max(1, (int)std::lround(anim.fh * scale));
-    g_padTop = g_settings.hearts ? kPadTopHearts : kPadTop;
-    int w = g_contentW + 2 * kPadX;
-    int h = g_padTop + g_contentH + kPadBottom;
+    g_padTop = g_settings.hearts ? DpiScale(kPadTopHearts) : DpiScale(kPadTop);
+    int w = g_contentW + 2 * DpiScale(kPadX);
+    int h = g_padTop + g_contentH + DpiScale(kPadBottom);
     EnsureSurface(w, h);
 }
 
@@ -3011,8 +3172,8 @@ void RenderFrame(int fi) {
                             : 1.0f;
     int w = std::max(1, (int)std::lround(g_contentW * breathScale));
     int h = std::max(1, (int)std::lround(g_contentH * breathScale));
-    int cx = kPadX + (g_sw - 2 * kPadX - w) / 2;
-    int cy = g_padTop + (g_sh - g_padTop - kPadBottom - h) / 2;
+    int cx = DpiScale(kPadX) + (g_sw - 2 * DpiScale(kPadX) - w) / 2;
+    int cy = g_padTop + (g_sh - g_padTop - DpiScale(kPadBottom) - h) / 2;
 
     if (g_settings.shadow) {
         Gdiplus::ColorMatrix matrix = {};
@@ -3044,15 +3205,14 @@ void RenderFrame(int fi) {
 }
 
 void Reposition() {
-    RECT workArea = {};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0);
+    RECT workArea = GetWorkArea();
     bool right = g_settings.defaultCorner.find(L"right") != std::wstring::npos;
     bool bottom =
         g_settings.defaultCorner.find(L"bottom") != std::wstring::npos;
-    g_x = right ? workArea.right - g_sw - kDefaultMarginX
-                : workArea.left + kDefaultMarginX;
-    g_y = bottom ? workArea.bottom - g_sh - kDefaultMarginY
-                 : workArea.top + kDefaultMarginY;
+    g_x = right ? workArea.right - g_sw - DpiScale(kDefaultMarginX)
+                : workArea.left + DpiScale(kDefaultMarginX);
+    g_y = bottom ? workArea.bottom - g_sh - DpiScale(kDefaultMarginY)
+                 : workArea.top + DpiScale(kDefaultMarginY);
 }
 
 int BobAmplitude() {
@@ -3060,8 +3220,7 @@ int BobAmplitude() {
 }
 
 void ClampToWorkArea() {
-    RECT workArea = {};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0);
+    RECT workArea = GetBounds();
     int amp = BobAmplitude();
     int loX = workArea.left;
     int hiX = workArea.right - g_sw;
@@ -3080,8 +3239,7 @@ void ClampToWorkArea() {
 }
 
 void RestoreAnchor(int oldX, int oldY, int oldW, int oldH) {
-    RECT workArea = {};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0);
+    RECT workArea = GetBounds();
     int amp = BobAmplitude();
     int lGap = oldX - workArea.left;
     int rGap = workArea.right - (oldX + oldW);
@@ -3107,8 +3265,7 @@ void SnapToDock() {
         ClampToWorkArea();
         return;
     }
-    RECT workArea = {};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0);
+    RECT workArea = GetBounds();
     int amp = BobAmplitude();
     int snap = g_settings.snapDistance;
     int lGap = g_x - workArea.left;
@@ -3147,14 +3304,12 @@ void Present() {
     if (!g_hwnd || !g_memDC || g_sw <= 0) {
         return;
     }
-    ClampToWorkArea();
-    POINT pos = {g_x, g_y + FloatOffsetPx()};
-    if (g_settings.keepOnScreen) {
-        RECT workArea = {};
-        SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0);
-        pos.x = ClampInt(pos.x, workArea.left, std::max(workArea.left, workArea.right - g_sw));
-        pos.y = ClampInt(pos.y, workArea.top, std::max(workArea.top, workArea.bottom - g_sh));
+    // While the pet is being dragged it must be free to cross onto another
+    // monitor; clamping resumes on release, against the monitor it landed on.
+    if (!g_dragging) {
+        ClampToWorkArea();
     }
+    POINT pos = {g_x, g_y + FloatOffsetPx()};
     SIZE size = {g_sw, g_sh};
     POINT origin = {0, 0};
     BLENDFUNCTION blend = {};
@@ -3347,7 +3502,7 @@ bool UpdateHearts(int dt) {
             std::uniform_int_distribution<int> lifeDist(1800, 2400);
             for (int i = 0; i < spawn; i++) {
                 Heart& h = g_hearts[g_heartCount++];
-                h.x = (float)(kPadX + xDist(g_rng));
+                h.x = (float)(DpiScale(kPadX) + xDist(g_rng));
                 h.y = (float)(g_padTop + yDist(g_rng));
                 h.vx = (float)vxDist(g_rng);
                 h.vy = (float)vyDist(g_rng);
@@ -3372,11 +3527,54 @@ bool UpdateHearts(int dt) {
     return changed;
 }
 
-void OnTick() {
-    if (g_paused) {
+// (Re)creates the heart font at the current DPI. Safe to call again whenever
+// the DPI or the heart size changes.
+void CreateHeartFont() {
+    delete g_heartFont;
+    g_heartFont = nullptr;
+    if (!g_settings.hearts) {
         return;
     }
+    g_heartFont = new Gdiplus::Font(
+        L"Arial", (float)DpiScale(g_settings.heartSize), Gdiplus::FontStyleBold,
+        Gdiplus::UnitPixel);
+    if (g_heartFont->GetLastStatus() != Gdiplus::Ok) {
+        Wh_Log(L"heart font unavailable, hearts disabled");
+        delete g_heartFont;
+        g_heartFont = nullptr;
+    }
+}
+
+void OnTick() {
     ULONGLONG now = GetTickCount64();
+
+    // The date is also checked at start-up and on settings changes, but a
+    // shell session can run for days, so re-check once an hour.
+    if (now - g_lastFetchCheck >= 60ull * 60 * 1000) {
+        g_lastFetchCheck = now;
+        MaybeStartDailyFetch();
+    }
+
+    // Follow the DPI of the display the pet is on; it changes when the pet
+    // is dragged to a monitor with a different scale factor.
+    bool dpiChanged = false;
+    if (g_hwnd && g_curAnim >= 0 && !g_frames.empty()) {
+        UINT dpi = WindowDpi(g_hwnd);
+        if (dpi != g_dpi) {
+            g_dpi = dpi;
+            CreateHeartFont();
+            LayoutSurface();
+            RenderFrame(g_frame);
+            dpiChanged = true;
+        }
+    }
+
+    if (g_paused) {
+        if (dpiChanged) {
+            Present();
+        }
+        return;
+    }
     int dt = (int)(now - g_lastTick);
     g_lastTick = now;
     if (dt <= 0 || dt > 500) {
@@ -3405,34 +3603,31 @@ void OnTick() {
             }
             g_frameAge -= delay;
             g_frame++;
-                if (g_frame >= (int)g_frames.size()) {
-                    g_frame = 0;
-                    bool hoverBlocked = g_settings.pauseOnHover && g_hovering;
-                    if (g_settings.autoSwitch && !hoverBlocked &&
-                        g_dwellMs >= g_settings.switchSeconds * 1000) {
-                        int idx = PickNextVisible();
-                        if (idx != g_curAnim) {
-                            int oldX = g_x;
-                            int oldY = g_y;
-                            int oldW = g_sw;
-                            int oldH = g_sh;
-                            if (LoadAnim(idx)) {
-                                if (oldW > 0 && oldH > 0) {
-                                    RestoreAnchor(oldX, oldY, oldW, oldH);
-                                }
-                                frameChanged = true;
+            if (g_frame >= (int)g_frames.size()) {
+                g_frame = 0;
+                bool hoverBlocked = g_settings.pauseOnHover && g_hovering;
+                if (g_settings.autoSwitch && !hoverBlocked &&
+                    g_dwellMs >= g_settings.switchSeconds * 1000) {
+                    int idx = PickNextVisible();
+                    if (idx != g_curAnim) {
+                        int oldX = g_x;
+                        int oldY = g_y;
+                        int oldW = g_sw;
+                        int oldH = g_sh;
+                        if (LoadAnim(idx)) {
+                            if (oldW > 0 && oldH > 0) {
+                                RestoreAnchor(oldX, oldY, oldW, oldH);
                             }
+                            frameChanged = true;
                         }
-                        break;
                     }
+                    break;
                 }
+            }
             frameChanged = true;
         }
         if (g_frame >= (int)g_frames.size()) {
             g_frame = 0;
-        }
-        if (frameChanged) {
-            RenderFrame(g_frame);
         }
     }
 
@@ -3461,9 +3656,13 @@ void ShowMenu() {
     AppendMenuW(menu, booruFlags, 4, L"View on booru");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, 5, L"Exit");
+    // The window is WS_EX_NOACTIVATE, so without claiming the foreground the
+    // menu does not close when the user clicks somewhere else.
+    SetForegroundWindow(g_hwnd);
     UINT cmd = TrackPopupMenu(menu,
                               TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
                               cur.x, cur.y, 0, g_hwnd, nullptr);
+    PostMessageW(g_hwnd, WM_NULL, 0, 0);
     DestroyMenu(menu);
     switch (cmd) {
         case 1: {
@@ -3496,17 +3695,7 @@ void ApplyAlwaysOnTop() {
 
 void OnSettingsChanged() {
     LoadSettings();
-    delete g_heartFont;
-    g_heartFont = nullptr;
-    if (g_settings.hearts) {
-        g_heartFont = new Gdiplus::Font(
-            L"Arial", (float)g_settings.heartSize, Gdiplus::FontStyleBold,
-            Gdiplus::UnitPixel);
-        if (g_heartFont->GetLastStatus() != Gdiplus::Ok) {
-            delete g_heartFont;
-            g_heartFont = nullptr;
-        }
-    }
+    CreateHeartFont();
     BuildVisibleList();
     ApplyAlwaysOnTop();
     if (g_curAnim >= 0 && IsCurrentVisible()) {
@@ -3619,6 +3808,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (g_dragging) {
                 g_dragging = false;
                 ReleaseCapture();
+                // Settle on the monitor the pet was dropped on before
+                // snapping to its edges.
+                ClampToWorkArea();
                 SnapToDock();
                 Present();
                 SavePlacement();
@@ -3645,12 +3837,71 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
         case WM_DESTROY:
             KillTimer(hwnd, kTimerId);
-            SavePlacement();
+            // A window that never showed a picture has no valid position;
+            // writing one would overwrite the saved placement with zeros.
+            if (g_windowReady) {
+                SavePlacement();
+            }
             g_hwnd = nullptr;
             PostQuitMessage(0);
             return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+// Creates the layered window, picks a picture and shows it. Returns false
+// when the pet cannot start; whatever was acquired is released by the
+// caller's teardown in CatThreadProc.
+bool StartPetWindow(HMODULE module) {
+    if (!LoadIndex()) {
+        Wh_Log(L"no pictures available");
+        return false;
+    }
+    BuildVisibleList();
+    if (g_visible.empty()) {
+        Wh_Log(L"no picture matches the current filters");
+        return false;
+    }
+
+    DWORD exStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED;
+    if (g_settings.alwaysOnTop) {
+        exStyle |= WS_EX_TOPMOST;
+    }
+    g_hwnd = CreateWindowExW(exStyle, kWindowClassName, L"", WS_POPUP, 0, 0, 0,
+                             0, nullptr, nullptr, module, nullptr);
+    if (!g_hwnd) {
+        Wh_Log(L"CreateWindowEx failed: %d", GetLastError());
+        return false;
+    }
+
+    // Everything sized in pixels is scaled from here on.
+    g_dpi = WindowDpi(g_hwnd);
+    CreateHeartFont();
+
+    int start = g_visible[std::uniform_int_distribution<size_t>(
+        0, g_visible.size() - 1)(g_rng)];
+    if (!LoadAnim(start)) {
+        for (size_t i = 0; i < g_visible.size() && g_curAnim < 0; i++) {
+            LoadAnim(g_visible[i]);
+        }
+    }
+    if (g_curAnim < 0) {
+        Wh_Log(L"no animation could be loaded");
+        return false;
+    }
+
+    LoadPlacement();
+    if (!g_userPlaced) {
+        Reposition();
+    }
+    ClampToWorkArea();
+    Present();
+    ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
+    g_lastTick = GetTickCount64();
+    g_lastFetchCheck = g_lastTick;
+    SetTimer(g_hwnd, kTimerId, kTimerIntervalMs, nullptr);
+    g_windowReady = true;
+    return true;
 }
 
 DWORD WINAPI CatThreadProc(LPVOID) {
@@ -3668,70 +3919,34 @@ DWORD WINAPI CatThreadProc(LPVOID) {
     wc.hInstance = module;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kWindowClassName;
-    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    // Any failure is fatal. Treating ERROR_CLASS_ALREADY_EXISTS as success
+    // would reuse a class whose WndProc belongs to an earlier copy of this
+    // mod, and every failure path below must be able to unregister again.
+    if (!RegisterClassExW(&wc)) {
         Wh_Log(L"RegisterClassEx failed: %d", GetLastError());
         SetEvent(g_readyEvent);
         return 1;
     }
 
-    if (!LoadIndex()) {
-        SetEvent(g_readyEvent);
-        return 1;
-    }
-    BuildVisibleList();
+    bool started = StartPetWindow(module);
+    // Manual-reset event: set on every path, because WhTool_ModInit waits
+    // for it whatever the outcome is.
+    SetEvent(g_readyEvent);
 
-    g_heartFont = new Gdiplus::Font(L"Arial", (float)g_settings.heartSize,
-                                    Gdiplus::FontStyleBold,
-                                    Gdiplus::UnitPixel);
-    if (g_heartFont->GetLastStatus() != Gdiplus::Ok) {
-        Wh_Log(L"heart font unavailable, hearts disabled");
-        delete g_heartFont;
-        g_heartFont = nullptr;
-    }
-
-    DWORD exStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED;
-    if (g_settings.alwaysOnTop) {
-        exStyle |= WS_EX_TOPMOST;
-    }
-    g_hwnd = CreateWindowExW(exStyle, kWindowClassName, L"", WS_POPUP, 0, 0, 0,
-                             0, nullptr, nullptr, module, nullptr);
-    if (!g_hwnd) {
-        Wh_Log(L"CreateWindowEx failed: %d", GetLastError());
-        SetEvent(g_readyEvent);
-        return 1;
-    }
-
-    int start = g_visible[std::uniform_int_distribution<size_t>(
-        0, g_visible.size() - 1)(g_rng)];
-    if (!LoadAnim(start)) {
-        for (size_t i = 0; i < g_visible.size() && g_curAnim < 0; i++) {
-            LoadAnim(g_visible[i]);
+    if (started) {
+        MaybeStartDailyFetch();
+        while (GetMessageW(&dummy, nullptr, 0, 0) > 0) {
+            TranslateMessage(&dummy);
+            DispatchMessageW(&dummy);
         }
     }
-    if (g_curAnim < 0) {
-        Wh_Log(L"no animation could be loaded");
+
+    // One teardown for every path, run only after the message loop is done,
+    // so the class is unregistered while nothing can dispatch into WndProc.
+    if (g_hwnd) {
         DestroyWindow(g_hwnd);
-        SetEvent(g_readyEvent);
-        return 1;
+        g_hwnd = nullptr;
     }
-
-    LoadPlacement();
-    if (!g_userPlaced) {
-        Reposition();
-    }
-    ClampToWorkArea();
-    Present();
-    ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
-    g_lastTick = GetTickCount64();
-    SetTimer(g_hwnd, kTimerId, kTimerIntervalMs, nullptr);
-    SetEvent(g_readyEvent);
-    MaybeStartDailyFetch();
-
-    while (GetMessageW(&dummy, nullptr, 0, 0) > 0) {
-        TranslateMessage(&dummy);
-        DispatchMessageW(&dummy);
-    }
-
     FreeFrames();
     FreeSurface();
     delete g_heartFont;
@@ -3742,16 +3957,15 @@ DWORD WINAPI CatThreadProc(LPVOID) {
 
 }  // namespace
 
-BOOL Wh_ModInit() {
-    Wh_Log(L"kawaii-desk init");
+// === Mods as tools =========================================================
+// The mod installs no hooks: it only runs its own window, timer, downloads
+// and GIF decoding. It therefore runs in a dedicated windhawk.exe process
+// instead of inside explorer.exe, which keeps a crash or a bad download out
+// of the shell.
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 
-    g_instanceMutex = CreateMutexW(nullptr, TRUE, kInstanceMutexName);
-    if (g_instanceMutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        Wh_Log(L"another instance already running, skipping");
-        CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
-        return TRUE;
-    }
+BOOL WhTool_ModInit() {
+    Wh_Log(L"kawaii-desk init");
 
     LoadSettings();
 
@@ -3759,7 +3973,7 @@ BOOL Wh_ModInit() {
     if (Gdiplus::GdiplusStartup(&g_gdiplusToken, &input, nullptr) !=
         Gdiplus::Ok) {
         Wh_Log(L"GdiplusStartup failed");
-        return TRUE;
+        return FALSE;
     }
 
     g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -3768,17 +3982,31 @@ BOOL Wh_ModInit() {
         Wh_Log(L"CreateThread failed: %d", GetLastError());
         Gdiplus::GdiplusShutdown(g_gdiplusToken);
         g_gdiplusToken = 0;
-        return TRUE;
+        return FALSE;
     }
     WaitForSingleObject(g_readyEvent, 15000);
     return TRUE;
 }
 
-void Wh_ModBeforeUninit() {
+void WhTool_ModSettingsChanged() {
+    HWND hwnd = g_hwnd;
+    if (hwnd) {
+        PostMessageW(hwnd, kMsgSettingsChanged, 0, 0);
+    }
+}
+
+// The fetch worker and the UI thread are both stopped and waited for before
+// GDI+ is shut down: ConvertGifToSheet decodes GIFs through GDI+, so
+// shutting GDI+ down under a running worker would unmount the image it is
+// reading and crash the process.
+void WhTool_ModUninit() {
     Wh_Log(L"kawaii-desk uninit");
+    g_stopping = true;
+
     if (g_thread) {
-        if (g_hwnd) {
-            PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
+        HWND hwnd = g_hwnd;
+        if (hwnd) {
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
         } else {
             PostThreadMessageW(g_tid, WM_QUIT, 0, 0);
         }
@@ -3789,6 +4017,16 @@ void Wh_ModBeforeUninit() {
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
+
+    // The worker checks g_stopping between requests and before every
+    // conversion, so this wait ends with the current request or GIF. The
+    // HTTP layer has its own timeouts, so it cannot block forever.
+    if (g_fetchThread) {
+        WaitForSingleObject(g_fetchThread, INFINITE);
+        CloseHandle(g_fetchThread);
+        g_fetchThread = nullptr;
+    }
+
     if (g_readyEvent) {
         CloseHandle(g_readyEvent);
         g_readyEvent = nullptr;
@@ -3797,18 +4035,179 @@ void Wh_ModBeforeUninit() {
         Gdiplus::GdiplusShutdown(g_gdiplusToken);
         g_gdiplusToken = 0;
     }
-    if (g_instanceMutex) {
-        ReleaseMutex(g_instanceMutex);
-        CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
-    }
 }
 
-void Wh_ModUninit() {
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Callbacks used:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR commandLine[MAX_PATH + 2 +
+                      (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") /
+                           sizeof(WCHAR)) -
+                      1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{};
+    si.cb = sizeof(STARTUPINFO);
+    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    PROCESS_INFORMATION pi{};
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    if (g_hwnd) {
-        PostMessageW(g_hwnd, kMsgSettingsChanged, 0, 0);
+    if (g_isToolModProcessLauncher) {
+        return;
     }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
