@@ -91,6 +91,8 @@ one next to the Start button, another one at the end.
   in Explorer. The mod can't unpin it: do that yourself if you no longer need
   it, also after you rename or move the folder.
 * You can also drop an item right on the button, without waiting for the panel.
+  To pin a shortcut to the taskbar next to a mini folder, drop it beside the
+  button.
 * The taskbar draws these buttons, so they have a line below the icon like a
   running app, and the folders are in Alt+Tab too. **Close window** does
   nothing: use **Hide this mini folder** in the settings. Don't use **End task**
@@ -195,6 +197,9 @@ you no longer need it.
 * The mini folders stay together as one group, and they can't be dragged
   between the taskbar icons, unless you choose the position **Between the apps,
   as real taskbar buttons**.
+* With that position, and two monitors of the same size whose taskbars have
+  different buttons, the first drag over a mini folder can take 1 to 2 seconds
+  to open it. After that the mod knows which taskbar is which.
 * Pictures show the icon of their file type, not a preview of the picture.
 * If another mod or a Windows 11 Taskbar Styler theme already moves the
   taskbar buttons (with a render transform), the mini folders don't move the
@@ -1368,9 +1373,10 @@ bool IsTaskbarWnd(HWND hWnd) {
 }
 
 bool FitsTaskbar(FrameworkElement const& frame, HWND bar) {
+    auto root = frame.XamlRoot();  // null while its taskbar is being removed
     RECT rc;
-    return IsWindow(bar) && GetWindowRect(bar, &rc) &&
-           std::abs(frame.ActualWidth() * frame.XamlRoot().RasterizationScale() - (rc.right - rc.left)) < 3;
+    return root && IsWindow(bar) && GetWindowRect(bar, &rc) &&
+           std::abs(frame.ActualWidth() * root.RasterizationScale() - (rc.right - rc.left)) < 3;
 }
 
 // Something is dragged over the frame: remembers which taskbar window it belongs to.
@@ -1390,7 +1396,11 @@ void LearnTaskbar(FrameworkElement const& frame) {
 std::vector<ButtonPlace> FindButtonsInFrame(FrameworkElement const& frame,
                                             FrameworkElement const& repeater) {
     std::vector<ButtonPlace> places;
-    double scale = frame.XamlRoot().RasterizationScale();
+    auto root = frame.XamlRoot();
+    if (!root) {
+        return places;
+    }
+    double scale = root.RasterizationScale();
     EnumChildElements(repeater, [&](FrameworkElement child) {
         // The taskbar puts the app ID of a button in its automation ID.
         std::wstring id{Automation::AutomationProperties::GetAutomationId(child)};
@@ -3649,6 +3659,8 @@ struct ButtonCover {
 
 std::vector<ButtonCover> g_buttonCovers;
 HWND g_coverUnderDrag;
+bool g_coverDragEnded;   // the item was dropped on a cover, or the drag was cancelled there
+int g_coverTicksLeft;    // how long the covers wait for the drop, see ButtonCoversTick
 HWINEVENTHOOK g_captureHook;
 
 class ButtonDropTarget : public FolderDropTarget {
@@ -3684,6 +3696,7 @@ class ButtonDropTarget : public FolderDropTarget {
     void Left() override {
         if (g_coverUnderDrag) {
             g_coverUnderDrag = nullptr;
+            g_coverDragEnded = !MouseButtonDown();
             g_popup.dragFolder = -1;
             KillTimer(g_popupWnd, kTimerDragOpen);
         }
@@ -3733,11 +3746,43 @@ void RemoveButtonCovers() {
     g_buttonDropTarget.Reset();
 }
 
-// Runs from the start of a drag until the mouse button is released.
-void ButtonCoversTick() {
-    if (g_unloading || !MouseButtonDown()) {
+// On a taskbar, or so close that a quick drop can reach it before the next tick.
+bool IsCursorNearTaskbar() {
+    POINT pt;
+    GetCursorPos(&pt);
+    for (PCWSTR cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+        for (HWND bar = nullptr; (bar = FindWindowExW(nullptr, bar, cls, nullptr)) != nullptr;) {
+            RECT rc;
+            if (GetWindowRect(bar, &rc)) {
+                int margin = 6 * (int)std::min(rc.right - rc.left, rc.bottom - rc.top);
+                InflateRect(&rc, margin, margin);
+                if (PtInRect(&rc, pt)) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool IsCursorOnCover() {
+    POINT pt;
+    GetCursorPos(&pt);
+    return std::any_of(g_buttonCovers.begin(), g_buttonCovers.end(),
+                       [&](const ButtonCover& c) { return c.shown && PtInRect(&c.rc, pt); });
+}
+
+// Runs from the start of a drag until the mouse button is released. A busy
+// program notices the release later than we do, and only then drops the item on
+// what is under the cursor: wait for that up to a second, or the taskbar gets it.
+void ButtonCoversTick(bool start = false) {
+    if (g_unloading) {
         HideButtonCovers();
-    } else {
+    } else if (!MouseButtonDown()) {
+        if (g_coverDragEnded || g_coverTicksLeft-- <= 0 || !IsCursorOnCover()) {
+            HideButtonCovers();
+        }
+    } else if (start || IsCursorNearTaskbar()) {
         RequestButtonPlaces();
     }
 }
@@ -3780,6 +3825,14 @@ void PlaceButtonCovers() {
         SetWindowPos(c.wnd, HWND_TOPMOST, c.rc.left, c.rc.top, c.rc.right - c.rc.left,
                      c.rc.bottom - c.rc.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
+    // Fewer buttons than before: something else may be at the old place now.
+    for (size_t i = places.size(); i < g_buttonCovers.size(); i++) {
+        ButtonCover& c = g_buttonCovers[i];
+        if (c.shown && c.wnd != g_coverUnderDrag) {
+            c.shown = false;
+            ShowWindow(c.wnd, SW_HIDE);
+        }
+    }
 }
 
 // Every drag of files, in any program, gives the mouse to a window of OLE. The
@@ -3787,8 +3840,10 @@ void PlaceButtonCovers() {
 void CALLBACK OnCaptureStart(HWINEVENTHOOK, DWORD, HWND hWnd, LONG, LONG, DWORD, DWORD) {
     WCHAR cls[32] = L"";
     if (hWnd && GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) && wcscmp(cls, L"CLIPBRDWNDCLASS") == 0) {
+        g_coverDragEnded = false;
+        g_coverTicksLeft = 10;
         SetTimer(g_popupWnd, kTimerButtonCovers, 100, nullptr);
-        ButtonCoversTick();
+        ButtonCoversTick(true);
     }
 }
 
