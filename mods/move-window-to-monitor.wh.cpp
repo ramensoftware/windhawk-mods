@@ -2,11 +2,11 @@
 // @id              move-window-to-monitor
 // @name            Move Window to Monitor
 // @description     Moves the active window to a specific monitor using configurable hotkeys (default: Ctrl+Alt+Arrows)
-// @version         1.1.1
+// @version         1.2.0
 // @author          TomberWolf
 // @github          https://github.com/TomberWolf
 // @include         windhawk.exe
-// @compilerOptions -luser32 -lgdi32 -lshcore
+// @compilerOptions -luser32 -lgdi32 -lshcore -ldwmapi
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -45,6 +45,10 @@ monitor.
 
 The **Center window** option centers the window on the target monitor instead
 of preserving its relative position. Works independently of **Keep window size**.
+
+With **Animate window movement**, windows glide to the target monitor. If the
+size has to change (scaling or a different DPI), it is applied on arrival.
+Minimized and borderless full-screen windows are moved instantly.
 */
 // ==/WindhawkModReadme==
 
@@ -75,11 +79,18 @@ of preserving its relative position. Works independently of **Keep window size**
 - centerOnMove: false
   $name: Center window on target monitor
   $description: If enabled, the window is centered on the target monitor instead of keeping its relative position
+- animate: true
+  $name: Animate window movement
+  $description: Windows glide to the target monitor instead of jumping
+- animationDuration: 250
+  $name: Animation duration (ms)
+  $description: Between 50 and 1000
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <shellscalingapi.h>
+#include <dwmapi.h>
 #include <vector>
 #include <atomic>
 #include <algorithm>
@@ -101,6 +112,8 @@ struct ModSettings {
     int  targetRight  = -1;
     bool keepSize     = true;
     bool centerOnMove = false;
+    bool animate      = true;
+    int  durationMs   = 250;
 };
 
 static ModSettings       g_settings;
@@ -127,6 +140,9 @@ static void LoadSettings() {
     g_settings.targetRight  = Wh_GetIntSetting(L"targetRight");
     g_settings.keepSize     = Wh_GetIntSetting(L"keepSize") != 0;
     g_settings.centerOnMove = Wh_GetIntSetting(L"centerOnMove") != 0;
+    g_settings.animate      = Wh_GetIntSetting(L"animate") != 0;
+    g_settings.durationMs   =
+        std::clamp((int)Wh_GetIntSetting(L"animationDuration"), 50, 1000);
 }
 
 // ── monitor enumeration ───────────────────────────────────────────────────────
@@ -183,7 +199,7 @@ static int FindMonitorIndex(const std::vector<MonitorInfo>& monitors, HMONITOR h
 }
 
 static void LogAllMonitors(const std::vector<MonitorInfo>& monitors) {
-    Wh_Log(L"=== Move Window to Monitor v1.1.1: %d monitor(s) detected ===",
+    Wh_Log(L"=== Move Window to Monitor v1.2.0: %d monitor(s) detected ===",
            (int)monitors.size());
     Wh_Log(L"Sorted left-to-right, then top-to-bottom:");
     for (int i = 0; i < (int)monitors.size(); i++) {
@@ -210,6 +226,48 @@ static POINT WorkspaceOffset(HWND hwnd, const MonitorInfo& mon) {
     if (GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return { 0, 0 };
     return { mon.rcWork.left - mon.rcMonitor.left,
              mon.rcWork.top  - mon.rcMonitor.top };
+}
+
+// Glides the window from its current position to (x, y) without resizing it.
+// Returns false if the user grabbed the mouse or the window is gone.
+static bool GlideWindow(HWND hwnd, int x, int y) {
+    RECT start = {};
+    if (!GetWindowRect(hwnd, &start)) return false;
+
+    LARGE_INTEGER freq, begin, now;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&begin);
+
+    for (;;) {
+        if (!g_running || !IsWindow(hwnd) ||
+            (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
+            return false;
+        }
+
+        QueryPerformanceCounter(&now);
+        double t = (now.QuadPart - begin.QuadPart) * 1000.0 /
+                   freq.QuadPart / g_settings.durationMs;
+        if (t >= 1.0) return true;
+
+        // Cubic ease-out: fast start, gentle stop.
+        double r = 1.0 - t;
+        double e = 1.0 - r * r * r;
+        SetWindowPos(hwnd, nullptr,
+                     start.left + (int)((x - start.left) * e),
+                     start.top + (int)((y - start.top) * e), 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                         SWP_ASYNCWINDOWPOS);
+
+        // Wait for the next composed frame.
+        if (FAILED(DwmFlush())) Sleep(10);
+    }
+}
+
+// Restores a maximized window and waits (up to 500 ms) until that has happened.
+static bool RestoreAndWait(HWND hwnd) {
+    ShowWindowAsync(hwnd, SW_RESTORE);
+    for (int i = 0; i < 50 && IsZoomed(hwnd); i++) Sleep(10);
+    return !IsZoomed(hwnd);
 }
 
 // Handling of maximized/minimized windows, borderless full-screen windows and
@@ -276,9 +334,24 @@ static void MoveWindowToMonitor(HWND hwnd, const MonitorInfo& src, const Monitor
     if (newX < dst.rcWork.left)          newX = dst.rcWork.left;
     if (newY < dst.rcWork.top)           newY = dst.rcWork.top;
 
+    bool animate = g_settings.animate && !IsIconic(hwnd) &&
+                   !IsHungAppWindow(hwnd);
+
     if (!usePlacement) {
+        // Don't fight the user if they grab the window during the animation.
+        if (animate && !GlideWindow(hwnd, newX, newY)) return;
         SetWindowPos(hwnd, nullptr, newX, newY, newW, newH,
                      SWP_NOZORDER | SWP_NOACTIVATE);
+        return;
+    }
+
+    // Maximized: restore, glide over, then maximize on the target monitor.
+    if (animate && RestoreAndWait(hwnd)) {
+        if (GlideWindow(hwnd, newX, newY)) {
+            SetWindowPos(hwnd, nullptr, newX, newY, newW, newH,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            ShowWindowAsync(hwnd, SW_MAXIMIZE);
+        }
         return;
     }
 
@@ -299,9 +372,19 @@ static void MoveWindowToMonitor(HWND hwnd, const MonitorInfo& src, const Monitor
     }
 }
 
+// The desktop and the taskbars must never be moved.
+static bool IsShellSurface(HWND hwnd) {
+    if (hwnd == GetShellWindow()) return true;
+    WCHAR cls[64] = {};
+    GetClassName(hwnd, cls, ARRAYSIZE(cls));
+    return wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
+           wcscmp(cls, L"Shell_TrayWnd") == 0 ||
+           wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0;
+}
+
 static void MoveActiveWindowInDirection(Direction dir) {
     HWND hwnd = GetForegroundWindow();
-    if (!hwnd) return;
+    if (!hwnd || IsShellSurface(hwnd)) return;
 
     HMONITOR hCurrent = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
     MONITORINFO miCurrent = { sizeof(miCurrent) };
@@ -440,7 +523,7 @@ static DWORD WINAPI HotkeyThreadEntry(LPVOID) {
 // ── Tool mod callbacks (renamed as required by the tool mod pattern) ──────────
 
 BOOL WhTool_ModInit() {
-    Wh_Log(L"MoveWindowToMonitor v1.1.1: Init");
+    Wh_Log(L"MoveWindowToMonitor v1.2.0: Init");
     LoadSettings();
     auto monitors = GetAllMonitors();
     LogAllMonitors(monitors);
