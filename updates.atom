@@ -2,12 +2,62 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T01:04:21.000Z</updated>
+    <updated>2026-12-29T06:02:45.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Move Window to Monitor 1.2.0]]></title>
+        <id>https://windhawk.net/mods/move-window-to-monitor#b3e572b7d3bc882e3066eaaf24c11411065c4565</id>
+        <link href="https://windhawk.net/mods/move-window-to-monitor"/>
+        <updated>2026-12-29T06:02:45.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a smooth glide animation when moving windows (can be disabled)</li>
+<li>Added a setting for the animation duration (50–1000 ms)</li>
+<li>Grabbing with the left mouse button cancels the animation</li>
+<li>Fixed: The desktop and taskbars can no longer be moved by the hotkeys</li>
+</ul>
+]]></content>
+        <author>
+            <name>TomberWolf</name>
+            <uri>https://github.com/TomberWolf</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Quick Settings Tall Pages 1.1]]></title>
+        <id>https://windhawk.net/mods/quick-settings-tall-pages#cffc937e1c1bdf63da7afb647eda5baa1c38a21a</id>
+        <link href="https://windhawk.net/mods/quick-settings-tall-pages"/>
+        <updated>2026-12-29T06:02:38.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Reduced the work done when a sub-page opens: the mod now watches the page itself instead of every named element inside it.</li>
+</ul>
+]]></content>
+        <author>
+            <name>ceeprus</name>
+            <uri>https://github.com/ceeprus</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Notepad Pro 1.6.0]]></title>
+        <id>https://windhawk.net/mods/notepad-pro#0e9c7ce35452d020ef4ca2db0b191f0a89dd55eb</id>
+        <link href="https://windhawk.net/mods/notepad-pro"/>
+        <updated>2026-12-29T06:02:32.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Optimized typing, cut, paste and backspace in large files</li>
+<li>Fixed the freeze when opening large files</li>
+<li>Fixed syntax highlighting that turned plain for a moment while typing, erasing or undoing</li>
+<li>Fixed mod shortcuts that did not work on larger files</li>
+<li>Fixed line numbers that did not match the editor on very long lines with word wrap off</li>
+<li>Fixed the gutter width and minimap drawing in large files (<a href="https://github.com/armaninyow/Notepad-Pro/issues/21">#21</a>)</li>
+</ul>
+]]></content>
+        <author>
+            <name>Armaninyow</name>
+            <uri>https://github.com/armaninyow</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[File Operation Styler 1.6.0]]></title>
         <id>https://windhawk.net/mods/file-operation-styler#c62b84a44f456f88f8f15457ee0988d0084b701f</id>
@@ -431,58 +481,6 @@ appears. Off by default.</li>
         <author>
             <name>IMiloDev</name>
             <uri>https://github.com/IMiloDev</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[TimeTrack 1.1]]></title>
-        <id>https://windhawk.net/mods/timetrack#f739a4568b1e900705f17b4c7085c9888e281067</id>
-        <link href="https://windhawk.net/mods/timetrack"/>
-        <updated>2026-12-27T19:03:59.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added reversible automatic Windows 11 taskbar pinning (<code>Pin icon to taskbar</code>) that records its owned <code>IsPromoted</code> write per user SID and removes it when disabled or unloaded without overwriting user placement choices</li>
-<li>Isolated TimeTrack's process AppUserModelID and tray icon ID (<code>0x5454</code> + dedicated tray GUID) so pinning or dragging stays independent from Windhawk's own tray icon, and pre-cleaned stale GUID entries before adding</li>
-<li>Set the Clean White logo as the default taskbar icon with a <strong>Taskbar icon style</strong> setting (<code>Clean White</code>, <code>Jade Horizon</code>, or <code>Monochrome Silver</code>) while keeping Jade Horizon in the dashboard header</li>
-<li>Added a <strong>More Mods by Dev-StudioCode</strong> links section to the mod README</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Tab Router 1.1.6]]></title>
-        <id>https://windhawk.net/mods/explorer-tab-router#741a0fbd508864bb7b369fd7e4a6f07c1737c9b0</id>
-        <link href="https://windhawk.net/mods/explorer-tab-router"/>
-        <updated>2026-12-27T18:01:49.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Preserve explicit new-window requests from external apps on supported Windows builds.</li>
-<li>Reduce temporary window flashes and keep pending windows out of target selection during rapid folder opens.</li>
-<li>Improve recovery for preloaded windows and retry folder lookup when selection information is temporarily unavailable.</li>
-<li>Support quoted paths, Shell aliases, environment variables and paths containing .. in folder filters.</li>
-<li>Add optional routing controls for window selection, tab reuse, path filters, keyboard modifiers, focus and per-window tab limits. Existing defaults are unchanged.</li>
-</ul>
-]]></content>
-        <author>
-            <name>afate123</name>
-            <uri>https://github.com/afate123</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Floating Taskbar 2.3.0]]></title>
-        <id>https://windhawk.net/mods/floating-taskbar#8b3d4baf1982f2d46d2a29ff134ef7ba4f61b06f</id>
-        <link href="https://windhawk.net/mods/floating-taskbar"/>
-        <updated>2026-12-27T18:01:44.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix the left half of taskbar right-click context menus being unresponsive/unclickable by letting XAML position <code>Xaml_WindowedPopupClass</code> menus natively instead of shifting them at the Win32 level.</li>
-<li>Fix system tray icon drag-and-drop between the overflow flyout and the visible system tray showing a prohibited icon by aligning <code>DragDropManager</code> screen coordinate calculations with the XAML island root visual.</li>
-<li>Add a new &quot;Frosted blur&quot; background style with real-time backdrop blur and customizable tint color and opacity.</li>
-<li>Change the default background opacity from <code>75</code> to <code>55</code>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>chaochenzhudian</name>
-            <uri>https://github.com/chaochenzhudian</uri>
         </author>
     </entry>
 </feed>

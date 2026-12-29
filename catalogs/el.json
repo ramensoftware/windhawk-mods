@@ -14226,12 +14226,12 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 0.0672003917864115,
-        "updated": 1795493051000,
+        "updated": 1798524165000,
         "users": 195
       },
       "metadata": {
         "author": "TomberWolf",
-        "compilerOptions": "-luser32 -lgdi32 -lshcore",
+        "compilerOptions": "-luser32 -lgdi32 -lshcore -ldwmapi",
         "description": "Moves the active window to a specific monitor using configurable hotkeys (default: Ctrl+Alt+Arrows)",
         "github": "https://github.com/TomberWolf",
         "include": [
@@ -14239,7 +14239,7 @@
         ],
         "license": "MIT",
         "name": "Move Window to Monitor",
-        "version": "1.1.1"
+        "version": "1.2.0"
       }
     },
     "msg-box-font-fix": {
@@ -15411,7 +15411,7 @@
         "ratingUsers": 50,
         "reviews": 0,
         "trendingSorting": 2.8483430595636303,
-        "updated": 1797242704000,
+        "updated": 1798524152000,
         "users": 1224
       },
       "metadata": {
@@ -15426,7 +15426,7 @@
           "notepad.exe"
         ],
         "name": "Notepad Pro",
-        "version": "1.5.1"
+        "version": "1.6.0"
       }
     },
     "notepad-remove-launch-new-app-banner": {
@@ -17590,7 +17590,7 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 0.4046469390835439,
-        "updated": 1796123077000,
+        "updated": 1798524158000,
         "users": 133
       },
       "metadata": {
@@ -17605,7 +17605,7 @@
           "ShellHost.exe"
         ],
         "name": "Quick Settings Tall Pages",
-        "version": "1.0"
+        "version": "1.1"
       }
     },
     "quick-share-flyout": {

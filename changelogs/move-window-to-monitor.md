@@ -1,3 +1,10 @@
+## 1.2.0 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b3e572b7d3bc882e3066eaaf24c11411065c4565/mods/move-window-to-monitor.wh.cpp))
+
+* Added a smooth glide animation when moving windows (can be disabled)
+* Added a setting for the animation duration (50–1000 ms)
+* Grabbing with the left mouse button cancels the animation
+* Fixed: The desktop and taskbars can no longer be moved by the hotkeys
+
 ## 1.1.1 ([Nov 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8e9155da316053d27d39d343a54e2b0bd12be00a/mods/move-window-to-monitor.wh.cpp))
 
 * Fixed maximized windows ending up on the old monitor or flickering when moved

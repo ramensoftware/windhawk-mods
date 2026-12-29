@@ -1,3 +1,12 @@
+## 1.6.0 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0e9c7ce35452d020ef4ca2db0b191f0a89dd55eb/mods/notepad-pro.wh.cpp))
+
+* Optimized typing, cut, paste and backspace in large files
+* Fixed the freeze when opening large files
+* Fixed syntax highlighting that turned plain for a moment while typing, erasing or undoing
+* Fixed mod shortcuts that did not work on larger files
+* Fixed line numbers that did not match the editor on very long lines with word wrap off
+* Fixed the gutter width and minimap drawing in large files ([#21](https://github.com/armaninyow/Notepad-Pro/issues/21))
+
 ## 1.5.1 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a409bc8fe062fe692e5fbaf2b7a3090e14d78604/mods/notepad-pro.wh.cpp))
 
 * Fixed the Pro and Shortcuts menus not showing on Notepad's menu bar (thanks to [allelimo](https://github.com/allelimo))
