@@ -3,7 +3,7 @@
 // @name            Clean Start Menu
 // @description     A Start menu with two columns like in Windows 7, made for Windows 11. With your own apps and folders, a search and six designs
 // @description:de-DE Ein Startmenü mit zwei Spalten wie in Windows 7, gemacht für Windows 11. Mit eigenen Apps und Ordnern, Suche und sechs Designs
-// @version         1.1.0
+// @version         1.2.0
 // @author          Pouyan
 // @github          https://github.com/Pouyand2
 // @include         explorer.exe
@@ -61,11 +61,13 @@ They're off by default and work with every design.
 * Glow: the menu lights up in the color of the app you're pointing at.
 * Light edge: a light follows your mouse along the edge of the menu.
 * Mono: app icons stay grey until you point at them.
+* Slide: the menu slides up from the taskbar when it opens.
 
 ## Changing what's in the menu
 
 * Right-click a program and choose *Add to Start menu*. You can drag your apps to sort them.
-  By default, the rest of the list is filled with the apps you use most.
+  By default, the rest of the list is filled with the apps you use most. You can remove them
+  with a right-click, and *Bring back* gets them back.
 * Right-click the right side to add a folder, or to move or remove entries. If you removed
   one of the built-in entries, you can get it back there too.
 * Folders you added can have their own icon: right-click the folder and choose *Change icon*.
@@ -214,6 +216,9 @@ Photos in the pictures: [Anders Jildén](https://unsplash.com/photos/uwbajDCODj4
   - mono: false
     $name: "Mono: app icons are gray until the mouse is on them"
     $name:de-DE: "Mono: App-Symbole sind grau, bis die Maus darauf steht"
+  - slide: false
+    $name: "Slide: the menu slides up from the taskbar when it opens"
+    $name:de-DE: "Gleiten: das Menü gleitet beim Öffnen hinter der Taskleiste hervor"
   $name: Effects
   $name:de-DE: Effekte
   $description: They work with every design and can be combined.
@@ -463,6 +468,7 @@ struct Settings {
     bool largeText = false;
     bool spacing = false;  // some space to the taskbar and the screen edges
     int effects = 0;       // Effect flags
+    bool slide = false;    // comes up from behind the taskbar
 };
 static Settings g_set;
 
@@ -547,6 +553,7 @@ static void LoadSettings() {
     g_set.effects = (Wh_GetIntSetting(L"effects.glow") ? FX_GLOW : 0) |
                     (Wh_GetIntSetting(L"effects.edge") ? FX_EDGE : 0) |
                     (Wh_GetIntSetting(L"effects.mono") ? FX_MONO : 0);
+    g_set.slide = Wh_GetIntSetting(L"effects.slide") != 0;
 }
 
 // ----------------------------------------------------------------------------
@@ -634,6 +641,7 @@ static const Strings kEN = {L"All Programs",
                             L"full, or another program is using the list.",
                             L"Windows did not do this."};
 static const Strings* S = &kEN;
+static bool g_englishUi = true;  // S is also English for all other languages
 
 // ----------------------------------------------------------------------------
 // Small helpers
@@ -644,25 +652,45 @@ static std::wstring Lower(std::wstring s) {
     return s;
 }
 
-// For comparing names in the search: lower case, dashes and dots as spaces,
-// umlauts spelled out. So "task manager" finds "Task-Manager" and "geraete"
-// finds "Geräte".
-static std::wstring Fold(const std::wstring& s) {
+// For comparing names in the search: lower case, without accents, dashes and
+// dots as spaces, umlauts spelled out. So "task manager" finds "Task-Manager",
+// "cafe" finds "Café" and "geraete" finds "Geräte". With plain, an umlaut only
+// loses its dots, for those who type "gerate".
+static std::wstring Fold(const std::wstring& s, bool plain = false) {
     std::wstring r;
     r.reserve(s.size() + 4);
     for (wchar_t c : Lower(s)) {
         switch (c) {
             case L'ä':
-                r += L"ae";
+                r += plain ? L"a" : L"ae";
                 break;
             case L'ö':
-                r += L"oe";
+                r += plain ? L"o" : L"oe";
                 break;
             case L'ü':
-                r += L"ue";
+                r += plain ? L"u" : L"ue";
                 break;
             case L'ß':
                 r += L"ss";
+                break;
+            case L'æ':
+                r += L"ae";
+                break;
+            case L'œ':
+                r += L"oe";
+                break;
+            case L'ø':
+                r += L'o';
+                break;
+            case L'ł':
+                r += L'l';
+                break;
+            case L'đ':
+                r += L'd';
+                break;
+            case L'ı':
+            case L'İ':
+                r += L'i';
                 break;
             case L'-':
             case L'_':
@@ -674,11 +702,25 @@ static std::wstring Fold(const std::wstring& s) {
             case L'\u00A0':
                 r += L' ';
                 break;
-            default:
-                r += c;
+            default: {
+                if (c < 0xC0 || c >= 0x2000) {  // no letters with accents
+                    r += c;
+                    break;
+                }
+                // the letter, followed by its accents
+                wchar_t parts[8];
+                const int n = FoldStringW(MAP_COMPOSITE, &c, 1, parts, 8);
+                for (int i = 0; i < n; i++)
+                    if (parts[i] < 0x300 || parts[i] > 0x36F)
+                        r += parts[i];
+            }
         }
     }
     return r;
+}
+
+static bool HasUmlaut(const std::wstring& s) {
+    return s.find_first_of(L"äöüÄÖÜ") != std::wstring::npos;
 }
 
 static std::wstring KnownFolderPath(const GUID& id) {
@@ -839,8 +881,15 @@ static bool WriteLines(const std::wstring& file,
         ok = WriteFile(f, s.data(), (DWORD)s.size(), &wr, nullptr) &&
              wr == s.size();
         CloseHandle(f);
-        ok = ok && MoveFileExW(fresh.c_str(), file.c_str(),
-                               MOVEFILE_REPLACE_EXISTING);
+        // A virus scanner or a backup may have the file open for a moment.
+        for (int i = 0; ok && !MoveFileExW(fresh.c_str(), file.c_str(),
+                                           MOVEFILE_REPLACE_EXISTING);
+             i++) {
+            if (i < 10)
+                Sleep(20);
+            else
+                ok = false;
+        }
         if (!ok)
             DeleteFileW(fresh.c_str());
     }
@@ -1339,6 +1388,18 @@ static std::wstring HiddenFile() {
     return DataFile(L"hidden.txt");
 }
 
+// The apps the user removed from the automatic part of the list.
+static std::unordered_set<std::wstring> HiddenApps() {
+    std::unordered_set<std::wstring> out;
+    for (auto& l : ReadLines(HiddenFile()))
+        out.insert(Lower(l));
+    return out;
+}
+static bool IsHidden(const std::unordered_set<std::wstring>& hidden,
+                     const Entry& e) {
+    return hidden.count(Lower(e.parsing)) || hidden.count(Lower(e.appId));
+}
+
 // lines: "<parsing>\t<name>"
 static std::vector<Entry> LoadPinned() {
     std::vector<Entry> out;
@@ -1451,11 +1512,37 @@ static std::vector<RightDef> BuildRight(std::wstring& userName) {
     return r;
 }
 
-static bool LooksLikeInstaller(const std::wstring& lowerName) {
-    for (const wchar_t* w : {L"uninstall", L"deinstall", L"setup", L"installer",
-                             L"readme", L"help", L"hilfe"})
-        if (lowerName.find(w) != std::wstring::npos)
+// Installers, uninstallers and help files. Only whole words count, or
+// "HelpDesk" would be missing, too. In the middle of a name, "setup" and the
+// like belong to real programs like "Inno Setup Compiler". At the end they do
+// if the program is used often, like "Revo Uninstaller". The other words always
+// count: nobody misses "Uninstall Foo" or "Foo Help".
+static bool LooksLikeInstaller(const std::wstring& name,
+                               bool usedOften = false) {
+    std::vector<std::wstring> words;
+    for (wchar_t c : L' ' + Fold(name)) {
+        if (c != L' ')
+            words.back() += c;
+        else if (words.empty() || !words.back().empty())
+            words.emplace_back();
+    }
+    while (words.size() > 1 &&  // "Foo Setup 1.2 (64-bit)" ends with "Setup"
+           (words.back().empty() || words.back() == L"bit" ||
+            words.back().find_first_of(L"0123456789") != std::wstring::npos))
+        words.pop_back();
+    for (auto& w : words) {
+        if (w == L"setup" || w == L"installer" || w == L"uninstaller") {
+            if (!usedOften && (&w == &words.front() || &w == &words.back()))
+                return true;
+            continue;
+        }
+        if (w == L"readme" || w == L"help" || w == L"hilfe")
             return true;
+        for (const wchar_t* start :
+             {L"uninstall", L"deinstall", L"desinstal", L"disinstalla"})
+            if (w.starts_with(start))
+                return true;
+    }
     return false;
 }
 
@@ -1542,7 +1629,8 @@ static std::vector<std::wstring> NewestPrograms(
 // The automatic part of the left list: the most used apps, then those that are
 // on the taskbar anyway, then new programs, then the apps of Windows. The last
 // two are for PCs where Windows has not counted enough yet; without them the
-// list would be too short.
+// list would be too short. Apps the user removed are in it, too, so that they
+// can be brought back; FrequentApps leaves them out.
 static std::vector<Entry> ComputeMfu(const std::vector<Entry>& apps) {
     std::unordered_map<std::wstring, const Entry*> byId;
     for (auto& a : apps)
@@ -1560,13 +1648,12 @@ static std::vector<Entry> ComputeMfu(const std::vector<Entry>& apps) {
                 excludedIds.insert(Lower(id));
         }
     }
-    for (auto& l : ReadLines(HiddenFile()))
-        excludedIds.insert(Lower(l));
-    auto unwanted = [&](const Entry& e) {
+    const auto hidden = HiddenApps();
+    auto unwanted = [&](const Entry& e, bool usedOften = false) {
         std::wstring name = Lower(e.name);
         return excludedIds.count(Lower(e.appId)) ||
                excludedIds.count(Lower(e.parsing)) ||
-               excludedNames.count(name) || LooksLikeInstaller(name);
+               excludedNames.count(name) || LooksLikeInstaller(name, usedOften);
     };
 
     FILETIME ftNow;
@@ -1588,14 +1675,14 @@ static std::vector<Entry> ComputeMfu(const std::vector<Entry>& apps) {
         const Entry* e = it->second;
         if (seen.count(e))
             continue;
-        if (unwanted(*e))
+        double usage =
+            u.count +
+            u.activeMs / 120000.0;  // two minutes in front count like one start
+        if (unwanted(*e, usage >= 3))
             continue;
         double ageDays = u.last && u.last < now
                              ? (double)(now - u.last) / 864000000000.0
                              : 365.0;
-        double usage =
-            u.count +
-            u.activeMs / 120000.0;  // two minutes in front count like one start
         double score = usage * (std::pow(0.5, ageDays / 10.0) + 0.0001);
         cands.push_back({e, score,
                          taskbarIds.count(Lower(e->appId)) ||
@@ -1617,20 +1704,25 @@ static std::vector<Entry> ComputeMfu(const std::vector<Entry>& apps) {
     const size_t enough =
         g_set.fillTo + 10;  // a few spare ones, see FrequentApps
     std::vector<Entry> out;
-    std::unordered_set<std::wstring> names;
+    std::unordered_set<std::wstring> names, hiddenNames;
     auto take = [&](const Entry& e) {
-        if (out.size() < enough && names.insert(Lower(e.name)).second)
+        auto& known = IsHidden(hidden, e) ? hiddenNames : names;
+        if (names.size() < enough && known.insert(Lower(e.name)).second)
             out.push_back(e);
     };
     for (auto& c : cands)
         take(*c.e);
-    if (out.size() < enough) {
+    if (names.size() < enough) {
         std::unordered_map<std::wstring, const Entry*> byName;
         std::unordered_set<std::wstring> usable;
-        for (auto& a : apps)
-            if (!unwanted(a) && !LooksLikeDocument(a) &&
-                usable.insert(Lower(a.name)).second)
-                byName[Lower(a.name)] = &a;
+        for (auto& a : apps) {
+            if (unwanted(a) || LooksLikeDocument(a))
+                continue;
+            const Entry*& known = byName[Lower(a.name)];
+            if (!known || IsHidden(hidden, *known))
+                known = &a;
+            usable.insert(Lower(a.name));
+        }
         for (auto& n : NewestPrograms(usable))
             take(*byName[n]);
         for (auto& a : apps)  // sorted by name
@@ -1880,9 +1972,8 @@ static void PreloadIcons(std::shared_ptr<Data> d) {
     int app = (int)std::lround(AppIconSize() * g_scale);
     for (auto& e : LoadPinned())
         GetIcon(e.parsing, app);
-    for (size_t i = 0; i < d->mfu.size() && (int)i < std::max(g_set.fillTo, 10);
-         i++)
-        GetIcon(d->mfu[i].parsing, app);
+    for (auto& e : d->mfu)
+        GetIcon(e.parsing, app);
     for (auto& r : d->right)
         GetIcon(r.iconParsing, s64);
     PostWork(LoadSettingsOnce);
@@ -1913,6 +2004,7 @@ static void PreloadIcons(std::shared_ptr<Data> d) {
 struct SettingItem {
     std::wstring name, lname, keys, target;
     wchar_t glyph = 0;
+    bool page = false;  // a whole page, not a detail on one
 };
 static std::mutex g_settingsMx;
 static std::shared_ptr<const std::vector<SettingItem>> g_settingsIdx;
@@ -2180,7 +2272,10 @@ static void AddSettingWords(std::vector<SettingItem>& items) {
         for (auto& m : kMore)
             if (it.target == m.page)
                 it.keys += m.words;
-        it.keys = Fold(it.keys);
+        std::wstring plain;
+        if (HasUmlaut(it.name + it.keys))
+            plain = L";" + Fold(it.name + L";" + it.keys, true);
+        it.keys = Fold(it.keys) + plain;
     }
 }
 
@@ -2217,7 +2312,7 @@ static void LoadSettingsIndex() {
         return std::wstring(b);
     };
     std::wstring key =
-        L"v2|" + best + L"|" + stamp(best) + L"|" +
+        L"v3|" + best + L"|" + stamp(best) + L"|" +
         stamp(WinDir() + L"\\ImmersiveControlPanel\\SystemSettings.dll") +
         L"|" + std::to_wstring(GetUserDefaultUILanguage());
     std::wstring cacheFile = DataFile(L"settings-index.txt");
@@ -2228,8 +2323,9 @@ static void LoadSettingsIndex() {
                 auto& l = lines[i];
                 size_t a = l.find(L'\t'),
                        b = a == std::wstring::npos ? a : l.find(L'\t', a + 1),
-                       c = b == std::wstring::npos ? b : l.find(L'\t', b + 1);
-                if (c == std::wstring::npos)
+                       c = b == std::wstring::npos ? b : l.find(L'\t', b + 1),
+                       d = c == std::wstring::npos ? c : l.find(L'\t', c + 1);
+                if (d == std::wstring::npos)
                     continue;
                 SettingItem it;
                 it.target = l.substr(0, a);
@@ -2237,7 +2333,8 @@ static void LoadSettingsIndex() {
                                             nullptr, 16);
                 it.name = l.substr(b + 1, c - b - 1);
                 it.lname = Fold(it.name);
-                it.keys = l.substr(c + 1);
+                it.page = l[c + 1] == L'p';
+                it.keys = l.substr(d + 1);
                 items->push_back(std::move(it));
             }
             Wh_Log(L"Settings index: %d entries from the cache in %d ms",
@@ -2269,6 +2366,7 @@ static void LoadSettingsIndex() {
         if (end == std::wstring::npos)
             break;
         std::wstring target;
+        bool page = false;
         std::wstring link = XmlTag(x, pos, end, L"DeepLink");
         if (!link.empty()) {
             std::wstring host = Lower(XmlTag(x, pos, end, L"HostID"));
@@ -2292,6 +2390,9 @@ static void LoadSettingsIndex() {
                 auto it = pages.find(x.substr(p, q - p));
                 if (it != pages.end())
                     target = it->second;
+                const size_t group = std::min(x.find(L"\"Group\"", p),
+                                              x.find(L"\"Setting\"", p));
+                page = group > end;
             }
         }
         if (!target.empty()) {
@@ -2311,6 +2412,7 @@ static void LoadSettingsIndex() {
                                    ? g[0]
                                    : 0xE713;
                     it.target = target;
+                    it.page = page;
                     items->push_back(std::move(it));
                 }
             }
@@ -2331,7 +2433,8 @@ static void LoadSettingsIndex() {
             wchar_t g[8];
             swprintf(g, 8, L"%X", (unsigned)it.glyph);
             lines.push_back(clean(it.target) + L"\t" + g + L"\t" +
-                            clean(it.name) + L"\t" + clean(it.keys));
+                            clean(it.name) + (it.page ? L"\tp\t" : L"\t-\t") +
+                            clean(it.keys));
         }
         WriteLines(cacheFile, lines);
     }
@@ -2888,6 +2991,7 @@ static void LoadTheme() {
 // want it.
 struct Surface {
     HWND hwnd = nullptr;
+    RECT place{};           // where the window belongs (see PlaceMenu)
     HDC paintDC = nullptr;  // set by WM_PAINT
     CP<ID2D1DCRenderTarget> rt;
     CP<ID2D1SolidColorBrush> br;
@@ -3003,7 +3107,7 @@ struct Surface {
             ReleaseDC(hwnd, dc);
     }
     void Release() {
-        bmps = {};
+        decltype(bmps)().swap(bmps);  // clear() would keep some of the memory
         br.reset();
         rt.reset();
         FreeDib();
@@ -3154,6 +3258,14 @@ struct Surface {
 // and the main window lies transparent above them.
 static const int kPanes = 4;
 [[clang::no_destroy]] static Surface g_sMain, g_sPopup, g_sTip, g_sPane[kPanes];
+
+// The menu is on its way from behind the taskbar (see StartSlide).
+static struct {
+    bool on = false;
+    std::chrono::steady_clock::time_point start;
+    int edge = 0;  // of the taskbar
+    int frames = 0;
+} g_slide;
 
 // Applies Windows 11 window styling (rounded corners, border) and the
 // background effect. The DWM "system backdrop" only works for windows with a
@@ -3586,10 +3698,12 @@ static void PaintBackground(Surface& s) {
         return;
     }
     s.rt->Clear(ContentBackground(s));
-    float w = s.w / g_scale, h = s.h / g_scale;
-    if (g_set.backdrop == BD_LIQUID) {
-        RECT rc;
+    RECT rc = s.place;
+    if (!g_slide.on)
         GetWindowRect(s.hwnd, &rc);
+    float w = (rc.right - rc.left) / g_scale,
+          h = (rc.bottom - rc.top) / g_scale;
+    if (g_set.backdrop == BD_LIQUID) {
         if (!s.glass || !EqualRect(&rc, &s.glassRc)) {
             s.Forget(s.glass);
             s.glass = BuildGlass(rc);
@@ -3917,6 +4031,7 @@ static std::vector<ListRow> g_rows;
 static int g_mode = MODE_MAIN;
 static float g_scroll = 0;
 static std::wstring g_search;
+static bool g_allMarked = false;  // Ctrl+A: the next letter replaces the text
 static int g_hotZone = Z_NONE, g_hotIdx = -1, g_hotPart = 0;
 // The search result that Enter starts. The mouse on something that is not a
 // result, like the button for shutting down, does not change it.
@@ -4022,9 +4137,13 @@ RECT Box::OnScreen() const {
 
 // The automatic part of the left list. The snapshot may be older than the
 // user's last change, so what was added or removed since is left out here.
-static std::vector<Entry> FrequentApps(const std::vector<Entry>& own) {
+// removed: the apps that would be among the first ones, had the user not
+// removed them.
+static std::vector<Entry> FrequentApps(const std::vector<Entry>& own,
+                                       std::vector<Entry>* removed = nullptr,
+                                       int most = INT_MAX) {
     std::vector<Entry> out;
-    int count = g_set.fillTo - (int)own.size();
+    int count = std::min(g_set.fillTo - (int)own.size(), most);
     if (!g_ui || count <= 0)
         return out;
     std::unordered_set<std::wstring> skip, names;
@@ -4032,13 +4151,18 @@ static std::vector<Entry> FrequentApps(const std::vector<Entry>& own) {
         skip.insert(Lower(e.parsing));
         names.insert(Lower(e.name));
     }
-    for (auto& l : ReadLines(HiddenFile()))
-        skip.insert(Lower(l));
+    const auto hidden = HiddenApps();
     for (auto& m : g_ui->mfu) {
         if ((int)out.size() >= count)
             break;
-        if (!skip.count(Lower(m.parsing)) && !names.count(Lower(m.name)))
+        if (skip.count(Lower(m.parsing)) || names.count(Lower(m.name)))
+            continue;
+        if (!IsHidden(hidden, m)) {
+            names.insert(Lower(m.name));
             out.push_back(m);
+        } else if (removed) {
+            removed->push_back(m);
+        }
     }
     return out;
 }
@@ -4219,39 +4343,69 @@ static bool SaveFolders(const std::vector<std::wstring>& lines) {
     return WriteLines(FolderFile(), TidyGaps(lines));
 }
 
-// With the flyout, the added folders are a single entry of the column. It
-// stands where the first of them is; the file stays the same, so switching back
-// loses nothing.
-static const wchar_t kFlyoutLine[] = L"folders";
+// The added folders share one entry of the column, which opens a flyout:
+// because the user wants it, or because the column has no room for all of them.
+// The entry stands where the first of them is. The file stays the same, so
+// nothing is lost when they are in the column again.
+static bool g_folderFlyout;
 
-// Takes the added folders out of the lines and leaves that entry instead.
-static std::vector<std::wstring> TakeFolders(std::vector<std::wstring>& lines) {
-    std::vector<std::wstring> own, rest;
-    if (!g_set.folderFlyout)
-        return own;
-    for (auto& l : lines) {
-        if (l.find(L'\t') == std::wstring::npos) {
-            rest.push_back(l);
-            continue;
-        }
-        if (own.empty())
-            rest.push_back(kFlyoutLine);
-        own.push_back(l);
-    }
-    lines = TidyGaps(rest);
-    return own;
-}
-
-static void PutFoldersBack(std::vector<std::wstring>& lines,
-                           const std::vector<std::wstring>& own) {
-    auto it = std::find(lines.begin(), lines.end(), kFlyoutLine);
-    if (it != lines.end())
-        lines.insert(lines.erase(it), own.begin(), own.end());
+static bool IsAdded(const std::wstring& line) {
+    return line.find(L'\t') != std::wstring::npos;
 }
 
 // The picture opens the user's folder, so it needs no entry of its own.
 static bool FolderShown(const std::wstring& line) {
     return line != L"user" || g_set.userPicture == PIC_NONE;
+}
+
+static int FirstAdded(const std::vector<std::wstring>& lines) {
+    return (int)(std::find_if(lines.begin(), lines.end(), IsAdded) -
+                 lines.begin());
+}
+
+// Where an entry of the column goes when it moves one step up or down: to the
+// next entry, or across the gap before that. -1 = it is the last one.
+static int NextPlace(const std::vector<std::wstring>& lines, int at, int step) {
+    int gap = -1;
+    for (int i = at + step; i >= 0 && i < (int)lines.size(); i += step) {
+        if (lines[i] == L"-")
+            gap = i;
+        else if (g_folderFlyout && IsAdded(lines[i]) ? i == FirstAdded(lines)
+                                                     : FolderShown(lines[i]))
+            return gap < 0 ? i : gap;
+    }
+    return -1;
+}
+
+static void MoveEntry(std::vector<std::wstring>& lines, int at, int step) {
+    int to = NextPlace(lines, at, step), end = at + 1;
+    if (to < 0)
+        return;
+    if (!g_folderFlyout) {
+        std::rotate(lines.begin() + std::min(at, to),
+                    lines.begin() + (step < 0 ? at : at + 1),
+                    lines.begin() + std::max(at, to) + 1);
+        return;
+    }
+    // The folders of the flyout stay together, those further down are picked up
+    // on the way.
+    if (IsAdded(lines[at]))
+        while (end < (int)lines.size() && IsAdded(lines[end]))
+            end++;
+    if (step > 0) {
+        while (IsAdded(lines[to]) && to + 1 < (int)lines.size() &&
+               IsAdded(lines[to + 1]))
+            to++;
+        auto from = lines.begin() + at;
+        if (IsAdded(lines[at]))
+            std::stable_partition(from, lines.begin() + to + 1,
+                                  [](auto& l) { return !IsAdded(l); });
+        else
+            std::rotate(from, from + 1, lines.begin() + to + 1);
+    } else {
+        std::rotate(lines.begin() + to, lines.begin() + at,
+                    lines.begin() + end);
+    }
 }
 
 static RightDef AddedFolder(const std::wstring& line, int at) {
@@ -4264,14 +4418,10 @@ static RightDef AddedFolder(const std::wstring& line, int at) {
     return d;
 }
 
-static void BuildFolders() {
+static void BuildFolders(const std::vector<std::wstring>& lines, bool flyout) {
+    g_folderFlyout = flyout;
     g_right.clear();
     g_folders.clear();
-    if (!g_ui || g_ui->right.empty())
-        return;
-    auto lines = FolderLines();
-    for (auto& l : TakeFolders(lines))
-        g_folders.push_back(AddedFolder(l, (int)g_folders.size()));
     bool gap = false;
     for (int i = 0; i < (int)lines.size(); i++) {
         auto& l = lines[i];
@@ -4280,14 +4430,18 @@ static void BuildFolders() {
             continue;
         }
         RightDef d;
-        if (l.find(L'\t') != std::wstring::npos) {
+        if (IsAdded(l)) {
             d = AddedFolder(l, i);
-        } else if (l == kFlyoutLine && !g_folders.empty()) {
-            d.id = l;
-            d.kind = RK_FOLDERS;
-            d.text = S->folders;
-            d.glyph = kFolderIcons[0].glyph;
-            d.iconParsing = g_folders[0].iconParsing;
+            if (flyout) {
+                g_folders.push_back(d);
+                if (g_folders.size() > 1)
+                    continue;
+                d.id = L"folders";
+                d.target.clear();
+                d.kind = RK_FOLDERS;
+                d.text = S->folders;
+                d.glyph = kFolderIcons[0].glyph;
+            }
         } else {
             auto it = std::find_if(g_ui->right.begin(), g_ui->right.end(),
                                    [&](auto& x) { return x.id == l; });
@@ -4366,7 +4520,6 @@ static void ComputeLayout() {
     const bool slim = design == DS_SLIM, header = design == DS_HEADER,
                split = design == DS_SPLIT, round = design == DS_REFINED;
     const bool picture = g_set.userPicture != PIC_NONE;
-    BuildFolders();
     Layout l;
     // The common frame: 8 around everything, symbols and texts in the same
     // columns everywhere. The standard design is just this, the others only say
@@ -4435,18 +4588,31 @@ static void ComputeLayout() {
 
     const RECT work = MenuArea();
     const float workH = (work.bottom - work.top) / g_scale;
-    float cy = folderTop;
+    float cy = 0;
     const float lowest =
         workH - overhang - foot - l.rightHalf;  // for the last folder
     size_t groups = 0;                          // after the first one
-    for (size_t i = 0; i < g_right.size() && cy <= lowest; i++) {
-        if (g_right[i].sepBefore) {
-            cy += folderGap;
-            if (i > 0)
-                groups++;
+    std::vector<std::wstring> lines;
+    if (g_ui && !g_ui->right.empty())
+        lines = FolderLines();
+    for (bool flyout = g_set.folderFlyout;; flyout = true) {
+        BuildFolders(lines, flyout);
+        l.rightCY.clear();
+        cy = folderTop;
+        groups = 0;
+        for (size_t i = 0; i < g_right.size() && cy <= lowest; i++) {
+            if (g_right[i].sepBefore) {
+                cy += folderGap;
+                if (i > 0)
+                    groups++;
+            }
+            l.rightCY.push_back(cy);
+            cy += folderStep;
         }
-        l.rightCY.push_back(cy);
-        cy += folderStep;
+        // No room for all of them? Then the added folders share an entry.
+        if (flyout || l.rightCY.size() == g_right.size() ||
+            std::count_if(lines.begin(), lines.end(), IsAdded) < 2)
+            break;
     }
     l.full = cy + folderGap > lowest;
     float rightBottom = l.rightCY.empty() ? 0 : l.rightCY.back() + l.rightHalf;
@@ -4576,10 +4742,11 @@ static void BuildLeft() {
         std::unordered_set<std::wstring> have;
         for (auto& e : list)
             have.insert(Lower(e.parsing));
+        const auto hidden = HiddenApps();
         for (auto& m : g_ui->mfu) {
             if (list.size() >= 10)
                 break;
-            if (have.insert(Lower(m.parsing)).second)
+            if (!IsHidden(hidden, m) && have.insert(Lower(m.parsing)).second)
                 list.push_back(m);
         }
         if (SavePinned(list))
@@ -4670,11 +4837,10 @@ static int PlaceInName(const std::wstring& name, const std::wstring& q) {
 }
 
 // 0 to 2 as above, 2 also for all words in any order, 3 = only without the
-// spaces, -1 = no match.
-static int MatchScore(const std::wstring& name, const Query& q) {
+// spaces, -1 = no match. The name went through Fold() already.
+static int FoldedScore(const std::wstring& n, const Query& q) {
     if (q.words.empty())
         return -1;
-    const std::wstring n = Fold(name);
     int place = PlaceInName(n, q.folded);
     if (place >= 0)
         return place;
@@ -4690,6 +4856,12 @@ static int MatchScore(const std::wstring& name, const Query& q) {
         if (c != L' ')
             joined += c;
     return joined.find(q.joined) != std::wstring::npos ? 3 : -1;
+}
+
+static int MatchScore(const std::wstring& name, const Query& q) {
+    const int score = FoldedScore(Fold(name), q);
+    return score < 0 && HasUmlaut(name) ? FoldedScore(Fold(name, true), q)
+                                        : score;
 }
 
 // The technical name of an app: "cmd" is "Eingabeaufforderung", "notepad" is
@@ -4810,6 +4982,13 @@ static std::wstring SystemTool(std::wstring q) {
     return L"";
 }
 
+// An emoji is made of two units that only make sense together.
+static void DropLastLetter(std::wstring& s) {
+    const size_t n = s.size();
+    const bool pair = n > 1 && IS_SURROGATE_PAIR(s[n - 2], s[n - 1]);
+    s.resize(n - (pair ? 2 : 1));
+}
+
 static std::wstring TrimmedQuery() {
     std::wstring q = Lower(g_search);
     while (!q.empty() && q.back() == L' ')
@@ -4839,14 +5018,23 @@ static int SettingScore(const SettingItem& it, const Query& q) {
         return end >= s.size() || s[end] == L' ' || s[end] == L';' ||
                s.compare(end, 13, L"einstellungen") == 0;
     };
-    const bool page = ends(L"einstellungen") || ends(L" settings") ||
-                      n.rfind(L"einstellungen fuer", 0) == 0;
+    // In other languages the word for "settings" can stand anywhere: there only
+    // Windows' own list tells what a page is.
+    const bool byName = S == &kDE || g_englishUi;
+    const bool page = byName ? ends(L"einstellungen") || ends(L" settings") ||
+                                   n.rfind(L"einstellungen fuer", 0) == 0
+                             : it.page;
     const size_t len = q.folded.size();
     int place = PlaceInName(n, q.folded);
-    if (len < 3)
+    if (len < 3 && q.folded[0] < 0x2E80)  // Chinese words are that short
         return place == 0 ? 4 : place == 1 ? 5 : -1;
     if (page && place == 0 && alone(n, len))
         return 0;
+    if (page && !byName && place == 1) {  // "Configurações de som"
+        if (ends((L' ' + q.folded).c_str()))
+            return 0;
+        place = 0;
+    }
 
     // the keywords are "one;two three;four"
     bool exact = false, whole = false, start = false;
@@ -5220,12 +5408,14 @@ static void ClosePopup() {
 }
 
 static void ShowTip(const std::wstring& text, float cy);
+static void EndSlide();
 
 static void OpenPopup(int kind,
                       std::vector<PopItem> items,
                       RECT anchor,
                       bool rightOf,
                       bool onPurpose) {
+    EndSlide();
     ShowTip(L"", 0);
     if (g_press.window == g_popup)  // its rows are others now
         g_press = {};
@@ -5284,6 +5474,13 @@ static const float kPicWin = 76;
 static float PicSize() {
     return lay.picD + (g_hotZone == Z_PIC ? 4 : 0);
 }  // a little larger under the mouse
+
+static RECT PicPlace(const RECT& menu) {
+    const int size = (int)std::ceil(kPicWin * g_scale);
+    const LONG x = menu.left + (LONG)std::lround(lay.picX * g_scale) - size / 2,
+               y = menu.top + (LONG)std::lround(lay.picY * g_scale) - size / 2;
+    return {x, y, x + size, y + size};
+}
 
 static void RenderPic() {
     if (!g_pic || !IsWindowVisible(g_main) || lay.picInside)
@@ -5392,10 +5589,10 @@ static void RenderPic() {
         }
         rt->EndDraw();
     }
-    RECT mr;
-    GetWindowRect(g_main, &mr);
-    POINT pos = {mr.left + (LONG)std::lround(lay.picX * g_scale) - sz / 2,
-                 mr.top + (LONG)std::lround(lay.picY * g_scale) - sz / 2};
+    RECT rc;
+    GetWindowRect(g_main, &rc);
+    rc = PicPlace(rc);
+    POINT pos = {rc.left, rc.top};
     SIZE size = {sz, sz};
     POINT src = {0, 0};
     BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
@@ -5624,6 +5821,12 @@ struct Glow {
 static Glow g_glow;
 static float g_lightX = 120, g_lightY = 0;  // where the mouse lights the edge
 
+static bool WindowsAnimates() {
+    BOOL on = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0);
+    return on;
+}
+
 // Which app glows, and how far the glide has come.
 static void StepGlow() {
     std::wstring app;
@@ -5658,10 +5861,8 @@ static void StepGlow() {
         }
         std::array<float, 5> to = {rgb[0], rgb[1], rgb[2], x, y};
         if (!g_glow.on || to != g_glow.to) {
-            BOOL animate = TRUE;
-            SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0);
             g_glow.from = g_glow.on ? g_glow.now : to;
-            g_glow.moving = g_glow.on && animate;
+            g_glow.moving = g_glow.on && WindowsAnimates();
             g_glow.to = g_glow.now = to;
             g_glow.on = true;
             g_glow.start = std::chrono::steady_clock::now();
@@ -5938,6 +6139,11 @@ static void PaintFolders(Surface& s) {
     }
 }
 
+static D2D1_COLOR_F SysCol(int index) {
+    const COLORREF c = GetSysColor(index);
+    return Col(GetRValue(c) << 16 | GetGValue(c) << 8 | GetBValue(c));
+}
+
 static void PaintSearch(Surface& s) {
     const Box& b = lay.search;
     const bool beside = b.x0 > lay.listX0;  // the picture is to its left
@@ -5958,7 +6164,10 @@ static void PaintSearch(Surface& s) {
         D2D1::RectF(textX - 3, b.y0 + 1, boxRight, b.y1 - 1),
         D2D1_ANTIALIAS_MODE_ALIASED);
     if (!g_search.empty()) {
-        s.br->SetColor(T.text);
+        if (g_allMarked)
+            s.Fill(textX - shift - 1, b.y0 + caret - 1, textX + tw - shift + 1,
+                   b.y1 - caret + 1, SysCol(COLOR_HIGHLIGHT));
+        s.br->SetColor(g_allMarked ? SysCol(COLOR_HIGHLIGHTTEXT) : T.text);
         CP<IDWriteTextLayout> l;
         g_dw->CreateTextLayout(g_search.c_str(), (UINT32)g_search.size(), fmt,
                                4000, b.y1 - b.y0, l.put());
@@ -5968,7 +6177,7 @@ static void PaintSearch(Surface& s) {
                                  l.get(), s.br.get());
         }
     }
-    if (g_caretOn) {
+    if (g_caretOn && !g_allMarked) {
         const float before =
             g_search.empty() ? 2.0f : 0.0f;  // not right at the hint
         float cx =
@@ -6310,6 +6519,7 @@ static void ActivateHot(bool elevated = false) {
 
 static void SetMode(int m) {
     g_mode = m;
+    g_allMarked = false;
     g_scroll = 0;
     g_hotZone = Z_NONE;
     g_hotIdx = -1;
@@ -6325,7 +6535,18 @@ static void SetMode(int m) {
     Invalidate();
 }
 
+static void DropMarked() {
+    if (g_allMarked)
+        g_search.clear();
+}
+
+static void Unmark() {
+    if (std::exchange(g_allMarked, false))
+        Invalidate();
+}
+
 static void OnSearchChanged() {
+    g_allMarked = false;
     if (g_search.empty()) {
         SetMode(MODE_MAIN);
         return;
@@ -6378,8 +6599,9 @@ static void PlaceMenu() {
     if (mi.rcWork.top > mi.rcMonitor.top)
         y = area.top + (lay.picInside ? 0 : (int)std::ceil(30 * g_scale));
     SetWindowPos(g_main, HWND_TOPMOST, x, y, w, hgt, SWP_NOACTIVATE);
+    g_sMain.place = {x, y, x + w, y + hgt};
     for (int k = 0; k < (int)lay.panes.size() && k < kPanes; k++) {
-        RECT r = lay.panes[k].OnScreen();
+        RECT r = g_sPane[k].place = lay.panes[k].OnScreen();
         SetWindowPos(g_pane[k], g_main, r.left, r.top, r.right - r.left,
                      r.bottom - r.top, SWP_NOACTIVATE);
         InvalidateRect(g_pane[k], nullptr, FALSE);
@@ -6400,8 +6622,94 @@ static void ShowPanes(bool show) {
     }
 }
 
+// ----------------------------------------------------------------------------
+// The effect "Slide". On its way the menu ends at the taskbar and gets taller
+// with every picture of the screen, so nothing is ever drawn over the taskbar.
+// Between two pictures all messages are handled as usual. A key or a click ends
+// it at once (see UiThread).
+// ----------------------------------------------------------------------------
+static const float kSlideMs = 200;
+
+static void SlideTo(float done) {
+    const int down =
+        (int)std::lround((1 - done) * (g_slide.edge - g_sMain.place.top));
+    // All windows move at the same moment, or the panes of the design "split"
+    // would fall behind.
+    HDWP all = BeginDeferWindowPos(kPanes + 2);
+    auto move = [&](HWND h, HWND above, RECT r, bool whole) {
+        OffsetRect(&r, 0, down);
+        const bool show = (whole ? r.bottom : r.top + 1) <= g_slide.edge;
+        const LONG end = std::min(r.bottom, (LONG)g_slide.edge);
+        if (all)
+            all = DeferWindowPos(all, h, above, r.left, r.top, r.right - r.left,
+                                 std::max(1L, end - r.top),
+                                 SWP_NOACTIVATE |
+                                     (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW) |
+                                     (whole ? SWP_NOSIZE : 0));
+    };
+    move(g_main, HWND_TOPMOST, g_sMain.place, false);
+    for (int k = 0; k < (int)lay.panes.size() && k < kPanes; k++)
+        move(g_pane[k], g_main, g_sPane[k].place, false);
+    if (!lay.picInside)
+        move(g_pic, HWND_TOPMOST, PicPlace(g_sMain.place), true);
+    if (all)
+        EndDeferWindowPos(all);
+    InvalidateRect(g_main, nullptr, FALSE);
+    UpdateWindow(g_main);
+    for (int k = 0; k < (int)lay.panes.size() && k < kPanes; k++) {
+        InvalidateRect(g_pane[k], nullptr, FALSE);
+        UpdateWindow(g_pane[k]);
+    }
+}
+
+static void ShowPic() {
+    const int size = (int)std::ceil(kPicWin * g_scale);
+    if (!lay.picInside)
+        SetWindowPos(g_pic, HWND_TOPMOST, 0, 0, size, size,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOMOVE);
+    RenderPic();
+}
+
+static bool StartSlide() {
+    const MONITORINFO mi = MenuScreen();
+    if (!g_set.slide || !WindowsAnimates() ||
+        mi.rcWork.top > mi.rcMonitor.top)  // the taskbar is at the top
+        return false;
+    g_slide = {true, std::chrono::steady_clock::now(), mi.rcWork.bottom, 0};
+    SlideTo(0.1f);
+    return true;
+}
+
+static void EndSlide() {
+    if (!std::exchange(g_slide.on, false))
+        return;
+    PlaceMenu();
+    ShowPanes(true);
+    ShowPic();
+    Invalidate();
+    UpdateWindow(g_main);
+}
+
+static void StepSlide() {
+    if (FAILED(DwmFlush()))  // waits for the next picture of the screen
+        Sleep(10);
+    if (!g_slide.frames++)
+        g_slide.start = std::chrono::steady_clock::now();
+    const float t = std::chrono::duration<float, std::milli>(
+                        std::chrono::steady_clock::now() - g_slide.start)
+                        .count() /
+                    kSlideMs;
+    if (t < 1) {
+        SlideTo(1 - 0.9f * (1 - t) * (1 - t) * (1 - t));
+        return;
+    }
+    EndSlide();
+    Wh_Log(L"Slide: %d pictures", g_slide.frames);
+}
+
 // The list changed while the menu is open: it may need more or less room.
 static void Relayout() {
+    EndSlide();
     float oldH = lay.h;
     ComputeLayout();
     BuildLeft();
@@ -6433,14 +6741,35 @@ static void MoveListItem(int from, int to) {
     Invalidate();
 }
 
+// The address the most used apps have. An app added from All Programs has the
+// one of its shortcut.
+static std::wstring AppAddress(const Entry& e) {
+    if (Lower(e.parsing).ends_with(L".lnk")) {
+        const std::wstring id = LinkAppId(e.parsing);
+        if (!id.empty())
+            return L"shell:AppsFolder\\" + id;
+    }
+    return e.parsing;
+}
+
 // The user does not want to see this app among the most used ones.
 static bool HideFrequent(const Entry& e) {
+    const std::wstring address = AppAddress(e);
     auto hidden = ReadLines(HiddenFile());
     for (auto& l : hidden)
-        if (Lower(l) == Lower(e.parsing))
+        if (Lower(l) == Lower(address))
             return true;
-    hidden.push_back(e.parsing);
+    hidden.push_back(address);
     return SavedOrTold(WriteLines(HiddenFile(), hidden));
+}
+
+static bool Unhide(const Entry& e) {
+    const std::unordered_set<std::wstring> ids = {
+        Lower(e.parsing), Lower(e.appId), Lower(AppAddress(e))};
+    auto hidden = ReadLines(HiddenFile());
+    return !std::erase_if(hidden, [&](const std::wstring& l) {
+        return ids.count(Lower(l)) > 0;
+    }) || WriteLines(HiddenFile(), hidden);
 }
 
 // An app the user adds is wanted, even if it was once removed from the most
@@ -6450,11 +6779,7 @@ static void AddListItem(const Entry& e, int at) {
     list.insert(list.begin() + std::clamp(at, 0, (int)list.size()), e);
     if (!SavedOrTold(SavePinned(list)))
         return;
-    auto hidden = ReadLines(HiddenFile());
-    if (std::erase_if(hidden, [&](const std::wstring& l) {
-            return Lower(l) == Lower(e.parsing);
-        }))
-        WriteLines(HiddenFile(), hidden);
+    Unhide(e);
     if (g_mode == MODE_MAIN) {  // the rows move
         g_hotZone = Z_NONE;
         g_hotIdx = -1;
@@ -6479,17 +6804,26 @@ static int RunMenu(HMENU menu, int x, int y) {
 [[clang::no_destroy]] static CP<IContextMenu3> g_cm3;
 [[clang::no_destroy]] static CP<IContextMenu2> g_cm2;
 
+// On an app, or on an empty place of the list.
 static void ShowContextMenu(int x, int y) {
     const Entry* hot = HotEntry();
-    if (!hot)
+    auto pinned = LoadPinned();
+    std::vector<Entry> removed;
+    if (g_mode == MODE_MAIN) {
+        // On a small screen not all rows fit. An app that would stay out of
+        // sight is not offered.
+        const int rows = (int)g_left.size() - OwnRows();
+        const bool all = (int)FrequentApps(pinned).size() <= rows;
+        FrequentApps(pinned, &removed, all ? INT_MAX : rows);
+    }
+    if (!hot && (removed.empty() || g_hotZone != Z_NONE))
         return;
     if (g_mode == MODE_SEARCH && RowSelectable(g_hotIdx) &&
         g_rows[g_hotIdx].glyph)
         return;  // a setting
-    Entry e = *hot;
+    Entry e = hot ? *hot : Entry{};
     bool inList =
         g_mode == MODE_MAIN && g_hotIdx >= 0 && g_hotIdx < (int)g_left.size();
-    auto pinned = LoadPinned();
     int pos = -1;
     for (int k = 0; k < (int)pinned.size() && pos < 0; k++)
         if (Lower(pinned[k].parsing) == Lower(e.parsing))
@@ -6497,8 +6831,8 @@ static void ShowContextMenu(int x, int y) {
 
     CP<IShellItem> si;
     CP<IContextMenu> cm;
-    if (SUCCEEDED(SHCreateItemFromParsingName(e.parsing.c_str(), nullptr,
-                                              IID_PPV_ARGS(si.put()))))
+    if (hot && SUCCEEDED(SHCreateItemFromParsingName(e.parsing.c_str(), nullptr,
+                                                     IID_PPV_ARGS(si.put()))))
         si->BindToHandler(nullptr, kBHID_SFUIObject, IID_PPV_ARGS(cm.put()));
     HMENU menu = CreatePopupMenu();
     enum {
@@ -6507,6 +6841,7 @@ static void ShowContextMenu(int x, int y) {
         ID_UP,
         ID_DOWN,
         ID_HIDE,
+        ID_BACK,  // + k: removed app k
         ID_FIRST = 1,
         ID_LAST = 0x7EFF
     };
@@ -6520,11 +6855,21 @@ static void ShowContextMenu(int x, int y) {
                 MF_STRING | (pos + 1 >= (int)pinned.size() ? MF_GRAYED : 0),
                 ID_DOWN, S->moveDown);
         }
-    } else {
+    } else if (hot) {
         AppendMenuW(menu, MF_STRING, ID_PIN, S->pin);
         if (inList)
             AppendMenuW(menu, MF_STRING, ID_HIDE,
                         S->removeFromList);  // a most used app
+    }
+    if (!removed.empty()) {
+        HMENU back = CreatePopupMenu();
+        for (int k = 0; k < (int)removed.size(); k++) {
+            std::wstring name;
+            for (wchar_t c : removed[k].name)
+                name += c == L'&' ? L"&&" : std::wstring(1, c);
+            AppendMenuW(back, MF_STRING, ID_BACK + k, name.c_str());
+        }
+        AppendMenuW(menu, MF_POPUP, (UINT_PTR)back, S->bringBack);
     }
     if (cm) {
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -6556,6 +6901,11 @@ static void ShowContextMenu(int x, int y) {
         AddListItem(e, (int)pinned.size());
     } else if (cmd == ID_HIDE) {
         if (HideFrequent(e)) {
+            g_hotIdx = -1;
+            Relayout();
+        }
+    } else if (cmd >= ID_BACK && cmd < ID_BACK + (int)removed.size()) {
+        if (SavedOrTold(Unhide(removed[cmd - ID_BACK]))) {
             g_hotIdx = -1;
             Relayout();
         }
@@ -6704,25 +7054,25 @@ static void ShowFolderMenu(int idx, int x, int y, bool flyout = false) {
     if (!g_ui || g_ui->right.empty())
         return;
     auto lines = FolderLines();
-    auto own = TakeFolders(lines);
-    auto& list = flyout ? own : lines;
     const auto& shown = flyout ? g_folders : g_right;
     const bool entry = idx >= 0 && idx < (int)shown.size() &&
-                       shown[idx].line < (int)list.size();
+                       shown[idx].line < (int)lines.size();
     const RightDef def = entry ? shown[idx] : RightDef{};
     const int at = entry ? def.line : -1;
-    int to = at;
-    auto neighbour = [&](int step) {
-        int j = at + step;
-        while (j >= 0 && j < (int)list.size() && !FolderShown(list[j]))
-            j += step;
-        return j >= 0 && j < (int)list.size() ? j : -1;
+    int to = idx;             // the place in the flyout after the change
+    std::vector<int> places;  // of the folders there, in the file
+    for (auto& f : g_folders)
+        places.push_back(f.line);
+    auto canMove = [&](int step) {
+        return flyout ? idx + step >= 0 && idx + step < (int)shown.size()
+                      : NextPlace(lines, at, step) >= 0;
     };
     // A folder more needs room in the column, or in the flyout.
     const RECT work = MenuScreen().rcWork;
-    const bool full = own.empty() ? lay.full
-                                  : FlyoutHeight(own.size() + 1) * g_scale >
-                                        work.bottom - work.top;
+    const bool full = g_folders.empty()
+                          ? lay.full
+                          : FlyoutHeight(g_folders.size() + 1) * g_scale >
+                                work.bottom - work.top;
     enum {
         ID_OPEN = 1,
         ID_REMOVE,
@@ -6754,7 +7104,7 @@ static void ShowFolderMenu(int idx, int x, int y, bool flyout = false) {
                 }
             }
             // the current one: checked, and bold as the picture covers the mark
-            const int now = FolderIconOf(list[at]);
+            const int now = FolderIconOf(lines[at]);
             CheckMenuRadioItem(icons, 0, (int)std::size(kFolderIcons) - 1, now,
                                MF_BYPOSITION);
             SetMenuDefaultItem(icons, now, TRUE);
@@ -6762,10 +7112,10 @@ static void ShowFolderMenu(int idx, int x, int y, bool flyout = false) {
         }
         if (def.kind != RK_FOLDERS)  // that would be all of them at once
             AppendMenuW(menu, MF_STRING, ID_REMOVE, S->unpin);
-        AppendMenuW(menu, MF_STRING | (neighbour(-1) < 0 ? MF_GRAYED : 0),
-                    ID_UP, S->moveUp);
-        AppendMenuW(menu, MF_STRING | (neighbour(1) < 0 ? MF_GRAYED : 0),
-                    ID_DOWN, S->moveDown);
+        AppendMenuW(menu, MF_STRING | (canMove(-1) ? 0 : MF_GRAYED), ID_UP,
+                    S->moveUp);
+        AppendMenuW(menu, MF_STRING | (canMove(1) ? 0 : MF_GRAYED), ID_DOWN,
+                    S->moveDown);
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     }
     std::vector<std::wstring> gone;
@@ -6795,26 +7145,29 @@ static void ShowFolderMenu(int idx, int x, int y, bool flyout = false) {
         PickFolder();
         return;
     }
+    const int step = cmd == ID_UP ? -1 : 1;
     if (cmd == ID_REMOVE) {
-        list.erase(list.begin() + at);
-    } else if (cmd == ID_UP || cmd == ID_DOWN) {
-        to = neighbour(cmd == ID_UP ? -1 : 1);
-        if (to < 0)
+        lines.erase(lines.begin() + at);
+    } else if ((cmd == ID_UP || cmd == ID_DOWN) && flyout) {
+        // in the file, other entries may lie between the two
+        to += step;
+        if (to < 0 || to >= (int)places.size() ||
+            places[to] >= (int)lines.size())
             return;
-        std::wstring l = list[at];
-        list.erase(list.begin() + at);
-        list.insert(list.begin() + to, l);
+        std::swap(lines[at], lines[places[to]]);
+    } else if (cmd == ID_UP || cmd == ID_DOWN) {
+        MoveEntry(lines, at, step);
     } else if (cmd >= ID_ICON && cmd < ID_BACK) {
-        SetFolderIcon(list[at], cmd - ID_ICON);
+        SetFolderIcon(lines[at], cmd - ID_ICON);
     } else if (cmd >= ID_BACK && cmd < ID_BACK + (int)gone.size()) {
         InsertBuiltIn(lines, gone[cmd - ID_BACK]);
     } else {
         return;
     }
-    PutFoldersBack(lines, own);
     if (!SavedOrTold(SaveFolders(lines)))
         return;
-    if (flyout) {  // it stays open and shows the change
+    // It stays open and shows the change, unless the menu was closed meanwhile.
+    if (flyout && IsWindowVisible(g_main)) {
         const bool keys = g_popByKeys;
         Relayout();
         if (OpenFolderFlyout()) {
@@ -7112,6 +7465,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             int z, i, p;
             HitTest(x, y, z, i, p);
             g_press = {h, z, i, p};
+            Unmark();
             if (z == Z_SCROLL) {
                 float top = ListAreaTop(), vis = ListAreaBottom() - top,
                       total = ContentHeight();
@@ -7193,7 +7547,8 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 (z == Z_NONE && x >= lay.rightX0 && x <= lay.rightX1 &&
                  y < lay.all.y1))
                 ShowFolderMenu(z == Z_RIGHT ? i : -1, pt.x, pt.y);
-            else
+            else if (z == Z_LEFT || (x >= lay.listX0 && x <= lay.listX1 &&
+                                     y >= lay.listTop && y < lay.listBottom))
                 ShowContextMenu(pt.x, pt.y);
             return 0;
         }
@@ -7252,6 +7607,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             g_byKeys = true;
             wchar_t c = (wchar_t)wp;
             if (c >= 32 && c != 127) {
+                DropMarked();
                 g_search += c;
                 OnSearchChanged();
             }
@@ -7286,6 +7642,8 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 InvalidateRect(g_popup, nullptr, FALSE);
                 return 0;
             }
+            if (wp >= VK_END && wp <= VK_DOWN)  // End, Home and the arrows
+                Unmark();
             switch (wp) {
                 case VK_ESCAPE:
                     if (!g_search.empty())
@@ -7297,17 +7655,33 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     return 0;
                 case VK_BACK:
                     if (!g_search.empty()) {
-                        if (ctrl) {
+                        if (g_allMarked) {
+                            g_search.clear();
+                        } else if (ctrl) {
                             while (!g_search.empty() && g_search.back() == L' ')
                                 g_search.pop_back();
                             while (!g_search.empty() && g_search.back() != L' ')
                                 g_search.pop_back();
                         } else {
-                            g_search.pop_back();
+                            DropLastLetter(g_search);
                         }
                         OnSearchChanged();
                     } else if (g_mode == MODE_ALL) {
                         SetMode(MODE_MAIN);
+                    }
+                    return 0;
+                case VK_DELETE:
+                    if (g_allMarked) {
+                        g_search.clear();
+                        OnSearchChanged();
+                    }
+                    return 0;
+                case 'A':
+                    // Not with Alt: AltGr+A is a letter in some languages.
+                    if (ctrl && GetKeyState(VK_MENU) >= 0 &&
+                        !g_search.empty()) {
+                        g_allMarked = true;
+                        Invalidate();
                     }
                     return 0;
                 case VK_UP:
@@ -7395,6 +7769,7 @@ static LRESULT CALLBACK MainProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                         if (d) {
                             const wchar_t* t = (const wchar_t*)GlobalLock(d);
                             if (t) {
+                                DropMarked();
                                 for (; *t && *t != L'\r' && *t != L'\n'; t++)
                                     g_search += *t;
                                 GlobalUnlock(d);
@@ -7696,6 +8071,7 @@ static void ShowMenu() {
     g_lightY = 0;
     g_mode = MODE_MAIN;
     g_search.clear();
+    g_allMarked = false;
     g_scroll = 0;
     g_hotZone = Z_NONE;
     g_hotIdx = g_pick = -1;
@@ -7723,17 +8099,19 @@ static void ShowMenu() {
     g_caretOn = true;
     SetTimer(g_main, 1, GetCaretBlinkTime() > 0 ? GetCaretBlinkTime() : 530,
              nullptr);
-    ShowPanes(true);
+    const bool slides = StartSlide();
+    if (!slides)
+        ShowPanes(true);
     ShowWindow(g_main, SW_SHOW);
     UpdateWindow(g_main);
     TakeForeground(g_main);
     SetFocus(g_main);
-    ShowPanes(true);  // taking the foreground has moved the main window up
-    int ps = (int)std::ceil(kPicWin * g_scale);
-    if (!lay.picInside)
-        SetWindowPos(g_pic, HWND_TOPMOST, 0, 0, ps, ps,
-                     SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOMOVE);
-    RenderPic();
+    if (slides) {
+        RenderPic();
+    } else {
+        ShowPanes(true);  // taking the foreground has moved the main window up
+        ShowPic();
+    }
     Wh_Log(L"Menu shown (%.0fx%.0f) scale %.2f", lay.w, lay.h, g_scale);
 }
 
@@ -7823,6 +8201,7 @@ static void HideMenu() {
     if (GetCapture() == g_main)
         ReleaseCapture();
     g_lastHideTick = GetTickCount64();
+    g_slide.on = false;
     ClosePopup();
     KillTimer(g_main, 1);
     KillTimer(g_main, 2);
@@ -8123,7 +8502,21 @@ static DWORD WINAPI UiThread(void* ready) {
     SetEvent((HANDLE)ready);
 
     MSG m;
-    while (ok && GetMessageW(&m, nullptr, 0, 0) > 0) {
+    while (ok) {
+        if (g_slide.on && !PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE)) {
+            StepSlide();
+            continue;
+        }
+        if (GetMessageW(&m, nullptr, 0, 0) <= 0)
+            break;
+        if (g_slide.on) {
+            // the menu moves, not the mouse
+            if (m.message == WM_MOUSEMOVE)
+                continue;
+            if (m.message == WM_KEYDOWN || m.message == WM_LBUTTONDOWN ||
+                m.message == WM_RBUTTONDOWN || m.message == WM_MOUSEWHEEL)
+                EndSlide();
+        }
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }
@@ -8180,6 +8573,7 @@ static void Stop();
 static bool Start() {
     LANGID lang = GetUserDefaultUILanguage();
     S = PRIMARYLANGID(lang) == LANG_GERMAN ? &kDE : &kEN;
+    g_englishUi = PRIMARYLANGID(lang) == LANG_ENGLISH;
     g_scale = MonitorScale(MenuMonitor());
     g_uiReady = false;
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
