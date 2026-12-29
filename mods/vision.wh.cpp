@@ -3,7 +3,7 @@
 // @name            Vision
 // @description     Per-window opacity, pinning, relative soft dimming, and Warm Tint blue light filter via title-bar gestures with an Acrylic HUD
 // @author          Ashix
-// @version         1.2026.2412
+// @version         2.2026.2412
 // @license         MIT
 // @github          https://github.com/k-ashix
 // @twitter         https://x.com/k_ashix
