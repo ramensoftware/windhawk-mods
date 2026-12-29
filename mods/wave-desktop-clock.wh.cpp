@@ -2,7 +2,7 @@
 // @id              wave-desktop-clock
 // @name            Wave Desktop Clock
 // @description     Minimalist layered wave analog desktop clock for Windows 11 with Frosted Acrylic, Wallpaper-Adaptive Colors, Animations, Multi-Monitor/DPI, and 3D shadows.
-// @version         3.7.0
+// @version         3.7.4
 // @author          rockinggreninja-bot
 // @github          https://github.com/rockinggreninja-bot
 // @include         windhawk.exe
@@ -38,7 +38,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 
 ## Interactive Scenes, Weather & Reflections
 - **Shoreline Prop 1:** **Animated Beach & People** — unique daytime (umbrella, volleyball, sandcastle, crab, jogger, kite flyer) vs. nighttime (tiki torches, bonfire with marshmallow-toasting friends, bioluminescent foam) scenes that react to Rain, Storm, Snow, and Sunny/Moonlit weather.
-- **Shoreline Prop 2:** **Coastal Forest** (daytime wood-chopping cabin man & forest animals vs. nighttime bonfire & perched owl; reacts to rain/storm/snow). Move extra sceneries (**Harbor**, **City**, **Bridge**, **Desert**, **Mansion**, **Carnival**, and more) into `Documents\WaveDesktopClock\Sceneries\` or browse them via **Theme Gallery**.
+- **Shoreline Prop 2:** **Coastal Forest** (daytime wood-chopping cabin man & forest animals vs. nighttime bonfire & perched owl; reacts to rain/storm/snow). Import extra sceneries (`.wdcscene`) or clock faces (`.wdcface`) via the **Settings** window (stored inside Windhawk's mod storage folder, reachable with the **Folder** button).
 - **Coastal Lighthouse:** Anchored behind Wave 1 (left or right cliff) with a 6 PM–6 AM rotating beam.
 - **Sky & Water Props:** Clouds, Kite, Flock of Birds, Propeller Airplane, Hot Air Balloon, Flying Seagull, Sailboat, Cruise Ship, Paper Boat, Surfer, Message Bottle, Jumping Fish, Pirate Ship, Whale, Underwater Submarine, Buoy, Rubber Duck, and Swimmer.
 - **Day / Night Sky Atmosphere:** Auto, Always Day, Always Night, or Off (Sun, Crescent Moon, Stars, Golden Hour). Props, shoreline scenes, waves, and reflections follow this setting.
@@ -49,13 +49,13 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 - **Native Windows 11 Settings Window:** Right-click the clock and choose **Settings…** (or **Sceneries & Gallery…**) for a Mica/Acrylic Fluent window with search, 10 pages, live preview, Save/Revert, and a merged thumbnail gallery.
 - **Drag / Double-Click:** Move anywhere (unless **Lock Position** is on) or trigger **Peek Clock**.
 - **Mouse Wheel:** `Ctrl + Scroll` (Width), `Shift + Scroll` (Opacity), `Alt + Scroll` (Acrylic Blur).
-- **Display & Utility:** Multi-monitor & per-DPI scaling, Click-Through Ghost Mode, Pin to Desktop, and Fullscreen Auto-Pause.
+- **Display & Utility:** Multi-monitor & per-DPI scaling, Click-Through Ghost Mode, Pin to Desktop, Fullscreen Auto-Pause, and optional **Pin Behind Desktop Icons** (sends private message `0x052C` to Explorer's `Progman` and attaches the clock window to Explorer's desktop `WorkerW`; reattaches on Explorer restart).
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- styleMode: acrylic
+- styleMode: solid
   $name: "Style: Visual Mode"
   $description: Choose how the clock integrates with your desktop wallpaper (Wallpaper Blend removes the card, shadow, and bezel for a seamless look).
   $options:
@@ -76,7 +76,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 
 - pinBehindIcons: false
   $name: "Wallpaper: Pin Behind Desktop Icons"
-  $description: Embeds the widget into the desktop wallpaper layer behind your desktop icons (falls back to Pin to Desktop if unavailable).
+  $description: Sends private message 0x052C to Explorer's Progman and attaches the widget to Explorer's desktop WorkerW behind icons (may couple input with Explorer; falls back to Pin to Desktop if unavailable).
 
 - wallpaperQuietMode: false
   $name: "Wallpaper: Quiet Mode (Hold Ctrl to Interact)"
@@ -165,6 +165,54 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 #!   $min: -25
 #!   $max: 25
 
+- clockScaleAnalogPct: 100
+  $name: "Clock Face Size: Analog (%)"
+  $description: Scale the Analog clock face around its center (50 to 180%).
+#!   $min: 50
+#!   $max: 180
+
+- clockScaleDigitalPct: 100
+  $name: "Clock Face Size: Digital (%)"
+  $description: Scale the Digital clock face around its center (50 to 180%).
+#!   $min: 50
+#!   $max: 180
+
+- clockScaleFlipPct: 100
+  $name: "Clock Face Size: Retro Flip (%)"
+  $description: Scale the Retro Flip clock face around its center (50 to 180%).
+#!   $min: 50
+#!   $max: 180
+
+- clockScaleOrbitalPct: 100
+  $name: "Clock Face Size: Orbital Ring (%)"
+  $description: Scale the Orbital Ring clock face around its center (50 to 180%).
+#!   $min: 50
+#!   $max: 180
+
+- clockScaleDotMatrixPct: 100
+  $name: "Clock Face Size: Dot-Matrix LED (%)"
+  $description: Scale the Dot-Matrix LED clock face around its center (50 to 180%).
+#!   $min: 50
+#!   $max: 180
+
+- clockScaleRomanPct: 100
+  $name: "Clock Face Size: Roman Numeral (%)"
+  $description: Scale the Roman Numeral clock face around its center (50 to 180%).
+#!   $min: 50
+#!   $max: 180
+
+- clockScaleWordPct: 100
+  $name: "Clock Face Size: Word Clock (%)"
+  $description: Scale the Word Clock face around its center (50 to 180%).
+#!   $min: 50
+#!   $max: 180
+
+- clockScaleHorizonPct: 100
+  $name: "Clock Face Size: 24h Horizon (%)"
+  $description: Scale the 24h Horizon clock face around its center (50 to 180%).
+#!   $min: 50
+#!   $max: 180
+
 - bottomContent: wave_date
   $name: Lower Section Layout
   $description: Choose what appears in the lower half of the clock.
@@ -221,7 +269,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
     - sakura: Sakura Twilight
     - golden: Golden Champagne
 
-- waveOpacityPct: 100
+- waveOpacityPct: 40
   $name: "Waves: Overall Opacity (%)"
   $description: Adjust opacity of all waves together (10 to 100%).
 #!   $min: 10
@@ -285,13 +333,13 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
   $name: Dual-Tone Contrast Bezel
   $description: Adds a crisp inner/outer rim so the clock stays distinct on any bright or dark wallpaper.
 
-- blurStrength: 65
+- blurStrength: 100
   $name: Acrylic Blur & Frost (%)
   $description: Controls frosted glass blur and tint strength in Acrylic and Translucent Dial modes (0 to 100).
 #!   $min: 0
 #!   $max: 100
 
-- clockWidth: 250
+- clockWidth: 280
   $name: Clock Width (DIPs)
   $description: Base width of the clock body in device-independent pixels (scaled automatically per monitor DPI).
 #!   $min: 140
@@ -456,7 +504,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
     - short: 2-Digit (26)
     - hidden: Hidden
 
-- peekDurationMs: 3500
+- peekDurationMs: 2000
   $name: Double-Click Peek Duration (ms)
   $description: How long double-clicking shows the opposite clock mode (1000 to 10000 ms).
 #!   $min: 1000
@@ -486,7 +534,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 #!   $min: 25
 #!   $max: 300
 
-- propScalePct: 100
+- propScalePct: 113
   $name: Props Size (%)
   $description: Overall size of cartoon wave and sky props (60 to 160).
 #!   $min: 60
@@ -502,19 +550,19 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
   $name: Interactive Props (Click & Hover)
   $description: Clicking or hovering triggers unique reactions on every water and sky prop.
 
-- propsOverText: true
+- propsOverText: false
   $name: Show Props Over Clock & Texts
   $description: Draw props in front of clock and date texts (uncheck to place props behind clock & texts).
 
-- propsAvoidClock: false
+- propsAvoidClock: true
   $name: Keep Clock Face Clear of Props
   $description: Masks out props over the clock dial area so flying/shoreline props never obscure clock hands or digits.
 
-- shorelineInCleanDate: false
+- shorelineInCleanDate: true
   $name: Keep Shoreline Props in Clean Date Mode
   $description: Show Shoreline sceneries and Lighthouse in Clean Frosted Day & Date mode with a grounded horizon line (default off to keep Clean Date minimalist).
 
-- propWaveOcclusion: false
+- propWaveOcclusion: true
   $name: Water Prop Wave Occlusion
   $description: Clip water props strictly behind the wave in front of them even when Acrylic blur is 0% (default off).
 
@@ -556,7 +604,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
     - day: Always Day (Sun)
     - night: Always Night (Moon & Stars)
 
-- propSailboat: false
+- propSailboat: true
   $name: "Water Prop: Sailboat"
 - propSailboatWave: 2
   $name: "Sailboat Wave Layer (1-6)"
@@ -598,7 +646,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 #!   $min: 1
 #!   $max: 6
 
-- propPirateShip: true
+- propPirateShip: false
   $name: "Water Prop: Pirate Ship"
 - propPirateShipWave: 2
   $name: "Pirate Ship Wave Layer (1-6)"
@@ -607,7 +655,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 
 - propWhale: true
   $name: "Water Prop: Whale"
-- propWhaleWave: 3
+- propWhaleWave: 6
   $name: "Whale Wave Layer (1-6)"
 #!   $min: 1
 #!   $max: 6
@@ -634,7 +682,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
     - off: Off
     - forest: Animated Coastal Forest
 
-- propSubmarine: true
+- propSubmarine: false
   $name: "Water Prop: Submarine"
 - propSubmarineWave: 3
   $name: "Submarine Wave Layer (1-6)"
@@ -676,7 +724,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 #!   $min: 8
 #!   $max: 52
 
-- propBirds: false
+- propBirds: true
   $name: "Sky Prop: Flock of Birds"
 - propBirdsHeight: 16
   $name: "Birds Sky Height (%)"
@@ -692,7 +740,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 
 - propBalloon: true
   $name: "Sky Prop: Hot Air Balloon"
-- propBalloonHeight: 10
+- propBalloonHeight: 22
   $name: "Hot Air Balloon Sky Height (%)"
 #!   $min: 8
 #!   $max: 52
@@ -712,11 +760,11 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
   $name: "Sky Prop: Daytime Parasailer"
   $description: Colorful parasailer towed above Wave 1 during the day (dips on click).
 
-- weatherMode: random
+- weatherMode: clear
   $name: "Atmospheric Weather Layer"
-  $description: Adds Sunny / Moonlit beams (adapts to Day / Night Sky Atmosphere), Rain with wave splashes, Snow, Storm lightning, or Random cycling weather.
+  $description: Choose Clear, Sunny / Moonlit beams (adapts to Day / Night Sky Atmosphere), Rain with wave splashes, Snow, Storm lightning, or Random cycling weather (includes Clear).
   $options:
-    - off: Off
+    - clear: Clear
     - rain: Rain
     - snow: Snow
     - storm: Storm (Rain + Lightning)
@@ -769,7 +817,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 #!   $min: 40
 #!   $max: 100
 
-- weatherOpacityPct: 100
+- weatherOpacityPct: 50
   $name: "Weather Opacity (%)"
   $description: Opacity for rain, snow, and storm effects (40-100).
 #!   $min: 40
@@ -796,7 +844,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
 - propPirateShipDir: rtl
   $name: "Pirate Ship Direction"
   $options: [ { auto: Auto (Global) }, { ltr: Left to Right }, { rtl: Right to Left } ]
-- propWhaleDir: auto
+- propWhaleDir: rtl
   $name: "Whale Direction"
   $options: [ { auto: Auto (Global) }, { ltr: Left to Right }, { rtl: Right to Left } ]
 - propSubmarineDir: auto
@@ -846,7 +894,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
   $name: Position Offset Y (px)
   $description: Vertical offset from the monitor's top edge.
 
-- lockPosition: true
+- lockPosition: false
   $name: Lock Position
   $description: Prevent dragging the clock accidentally.
 
@@ -929,6 +977,8 @@ constexpr UINT kMsgResetAll = WM_USER + 12;
 constexpr UINT kMsgRefreshGallery = WM_USER + 13;
 constexpr UINT kMsgImportScenery = WM_USER + 14;
 constexpr UINT kMsgBuildModes = WM_USER + 15;
+constexpr UINT kMsgRefreshFaces = WM_USER + 16;
+constexpr UINT kMsgImportFace = WM_USER + 17;
 std::atomic<HWND> g_controllerHwnd{nullptr};
 constexpr double kPi = 3.14159265358979323846;
 
@@ -1375,8 +1425,13 @@ struct Settings {
     MainClockMode mainClock = MainClockMode::Analog;
     int peekClockIdx = 2; // 0 = Off, 1..8 = MainClockMode + 1
     int clockHeightPct[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    int clockScalePct[8] = {100, 100, 100, 100, 100, 100, 100, 100};
+    std::wstring customMainFace;
+    std::wstring customPeekFace;
+    int customFaceScalePct = 100;
+    int customFaceHeightPct = 0;
     bool timeFormat24 = false;
-    StyleMode styleMode = StyleMode::Acrylic;
+    StyleMode styleMode = StyleMode::Solid;
     int edgeFeatherPct = 0;
     bool localWallpaperMatch = true;
     bool pinBehindIcons = false;
@@ -1391,8 +1446,8 @@ struct Settings {
     ColorPalette colorPalette = ColorPalette::Adaptive;
     std::wstring customAccentHex = L"#4A90E2";
     bool contrastBezel = true;
-    int blurStrength = 65;
-    int clockWidth = 250;
+    int blurStrength = 100;
+    int clockWidth = 280;
     int opacity = 255;
     int shadowIntensity = 100;
     SecondHandMode secondHand = SecondHandMode::Sweep;
@@ -1418,18 +1473,18 @@ struct Settings {
     WeekdayFormat weekdayFormat = WeekdayFormat::Full;
     MonthFormat monthFormat = MonthFormat::Short;
     YearFormat yearFormat = YearFormat::Full;
-    int peekDurationMs = 3500;
+    int peekDurationMs = 2000;
     int aspectRatioPct = 192;
     int cornerRadiusPct = 11;
     int waveAmplitudePct = 100;
     int waveSpeedPct = 100;
-    int propScalePct = 100;
+    int propScalePct = 113;
     int propSpeedPct = 100;
     bool interactiveProps = true;
-    bool propsOverText = true;
-    bool propsAvoidClock = false;
-    bool shorelineInCleanDate = false;
-    bool propWaveOcclusion = false;
+    bool propsOverText = false;
+    bool propsAvoidClock = true;
+    bool shorelineInCleanDate = true;
+    bool propWaveOcclusion = true;
     bool propFlipWater = false;
     bool propFlipSky = false;
     int propWaterCount = 1;
@@ -1437,16 +1492,16 @@ struct Settings {
     int propBirdsCount = 3;
     int propCloudsCount = 3;
     SkyAtmosphere skyAtmosphere = SkyAtmosphere::Auto;
-    bool propSailboat = false;   int propSailboatWave = 2;
+    bool propSailboat = true;    int propSailboatWave = 2;
     bool propCruise = false;     int propCruiseWave = 2;
     bool propPaperBoat = false;  int propPaperBoatWave = 1;
     bool propSurfer = true;      int propSurferWave = 1;
     bool propBottle = false;     int propBottleWave = 2;
     bool propFish = false;       int propFishWave = 1;
-    bool propPirateShip = true;  int propPirateShipWave = 2;
-    bool propWhale = true;       int propWhaleWave = 3;
+    bool propPirateShip = false; int propPirateShipWave = 2;
+    bool propWhale = true;       int propWhaleWave = 6;
     bool propLighthouse = false; bool propLighthouseLeft = false;
-    bool propSubmarine = true;   int propSubmarineWave = 3;
+    bool propSubmarine = false;  int propSubmarineWave = 3;
     bool propBuoy = false;       int propBuoyWave = 1;
     bool propDuck = false;       int propDuckWave = 1;
     bool propSeagull = false;    int propSeagullWave = 1;
@@ -1457,32 +1512,32 @@ struct Settings {
     std::wstring customShore2;
     std::wstring customShore3;
     bool propKite = false;       int propKiteHeight = 22;
-    bool propBirds = false;      int propBirdsHeight = 16;
+    bool propBirds = true;       int propBirdsHeight = 16;
     bool propPlane = false;      int propPlaneHeight = 14;
-    bool propBalloon = true;     int propBalloonHeight = 10;
+    bool propBalloon = true;     int propBalloonHeight = 22;
     bool propClouds = true;      int propCloudsHeight = 15;
     bool propLanterns = false;
     bool propParasailer = false;
-    WeatherMode weatherMode = WeatherMode::Random;
+    WeatherMode weatherMode = WeatherMode::Off;
     int weatherDurationSec = 60;
     bool weatherRandomTime = true;
     bool weatherAffectsProps = true;
     bool propWaterReflections = false;
     bool propSunMoonReflections = false;
     int waveColorTheme = 0; // 0=Off, 1=Blue, 2=Teal, 3=Coral, 4=Emerald, 5=Arctic, 6=Obsidian, 7=Sakura, 8=Golden
-    int waveOpacityPct = 100;
+    int waveOpacityPct = 40;
     int waveLayerOpacityPct[6] = {100, 100, 100, 100, 100, 100};
     int skyPropOpacityPct = 90;
     int skyAtmosOpacityPct = 100;
     int shorePropOpacityPct = 90;
     int waterPropOpacityPct = 90;
-    int weatherOpacityPct = 100;
-    int propDir[16] = {0,0,0,0,0,0,2,0,0,0,2,0,0,0,0,0}; // 0 = auto, 1 = L->R, 2 = R->L
+    int weatherOpacityPct = 50;
+    int propDir[16] = {0,0,0,0,0,0,2,2,0,0,2,0,0,0,0,0}; // 0 = auto, 1 = L->R, 2 = R->L
     MonitorMode monitorMode = MonitorMode::Primary;
     int monitorNumber = 1;
     int posX = 120;
     int posY = 100;
-    bool lockPosition = true;
+    bool lockPosition = false;
     bool clickThrough = false;
     bool pinToDesktop = true;
     bool pauseInFullscreen = true;
@@ -1568,7 +1623,7 @@ struct ClockInstance {
     struct BgCacheKey {
         int winW = 0, winH = 0, posX = 0, posY = 0;
         REAL W = 0.0f, H = 0.0f, cornerR = 0.0f;
-        StyleMode styleMode = StyleMode::Acrylic;
+        StyleMode styleMode = StyleMode::Solid;
         BottomContent bottomContent = BottomContent::WaveDate;
         int blurStrength = 0, shadowIntensity = 0, wave1HeightPct = 0, waveAmplitudePct = 0;
         bool transparentTopRegion = false, localWallpaperMatch = false, contrastBezel = false;
@@ -1595,7 +1650,7 @@ struct ClockInstance {
         REAL W = 0.0f, H = 0.0f;
         WORD wDay = 0, wDayOfWeek = 0, wMonth = 0, wYear = 0, wHour = 0, wMinBucket = 0;
         BottomContent bottomContent = BottomContent::WaveDate;
-        StyleMode styleMode = StyleMode::Acrylic;
+        StyleMode styleMode = StyleMode::Solid;
         int blurStrength = 0, wave1H = 0, wave2H = 0, wave3H = 0, waveAmp = 0;
         int waveColorTheme = 0, waveOpac = 0, wlOp0 = 0, wlOp1 = 0, wlOp2 = 0;
         WeekdayFormat wdFmt = WeekdayFormat::Full;
@@ -1709,7 +1764,6 @@ int LoadIntWithOverride(PCWSTR settingName, PCWSTR overrideKey, PCWSTR lastKey, 
         Wh_SetIntValue(overrideKey, sVal);
         return sVal;
     }
-    Wh_SetIntValue(lastKey, sVal);
     return ClampInt(Wh_GetIntValue(overrideKey, sVal), minV, maxV);
 }
 
@@ -1717,27 +1771,31 @@ void SaveIntOverride(PCWSTR overrideKey, int val) {
     Wh_SetIntValue(overrideKey, val);
 }
 
-static const wchar_t* kStrOvRegPath = L"Software\\WaveDesktopClock\\StrOverrides";
+static const wchar_t* kStrOvKeys[] = {
+    L"ov_customAccentHex", L"ov_labelText", L"ov_fontFamily",
+    L"ov_customTextHex", L"ov_customTextBorderHex", L"ov_customFaceHex",
+    L"ov_customHandsHex", L"ov_customSecondHandHex", L"ov_customGradientHex2"
+};
 void SaveStrOverride(PCWSTR keyName, const std::wstring& val) {
-    HKEY hk = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kStrOvRegPath, 0, nullptr, 0, KEY_WRITE, nullptr, &hk, nullptr) == ERROR_SUCCESS) {
-        RegSetValueExW(hk, keyName, 0, REG_SZ, reinterpret_cast<const BYTE*>(val.c_str()),
-                       static_cast<DWORD>((val.size() + 1) * sizeof(wchar_t)));
-        RegFlushKey(hk);
-        RegCloseKey(hk);
+    if (val.empty()) {
+        Wh_DeleteValue(keyName);
+    } else {
+        Wh_SetStringValue(keyName, val.c_str());
     }
 }
 bool LoadStrOverride(PCWSTR keyName, std::wstring& out) {
-    HKEY hk = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kStrOvRegPath, 0, KEY_READ, &hk) != ERROR_SUCCESS) return false;
-    wchar_t buf[512]{}; DWORD sz = sizeof(buf), type = 0;
-    LONG rc = RegQueryValueExW(hk, keyName, nullptr, &type, reinterpret_cast<BYTE*>(buf), &sz);
-    RegCloseKey(hk);
-    if (rc == ERROR_SUCCESS && type == REG_SZ) { out = buf; return true; }
+    wchar_t buf[512] = {};
+    size_t len = Wh_GetStringValue(keyName, buf, _countof(buf));
+    if (len > 0) {
+        out.assign(buf, len);
+        return true;
+    }
     return false;
 }
 void ClearAllStrOverrides() {
-    RegDeleteKeyW(HKEY_CURRENT_USER, kStrOvRegPath);
+    for (PCWSTR k : kStrOvKeys) {
+        Wh_DeleteValue(k);
+    }
 }
 
 int LoadEnumWithOverride(PCWSTR settingName, PCWSTR overrideKey, PCWSTR lastKey,
@@ -1759,7 +1817,6 @@ int LoadEnumWithOverride(PCWSTR settingName, PCWSTR overrideKey, PCWSTR lastKey,
         Wh_SetIntValue(overrideKey, sIdx);
         return sIdx;
     }
-    Wh_SetIntValue(lastKey, sIdx);
     int ov = Wh_GetIntValue(overrideKey, sIdx);
     return (ov >= 0 && ov < static_cast<int>(names.size())) ? ov : sIdx;
 }
@@ -1767,6 +1824,7 @@ int LoadEnumWithOverride(PCWSTR settingName, PCWSTR overrideKey, PCWSTR lastKey,
 void SaveCustomShoreReg(const wchar_t* keyName, const std::wstring& val);
 std::wstring LoadCustomShoreReg(const wchar_t* keyName);
 void ScanCustomSceneries();
+void ScanCustomFaces();
 
 void ResetAllOverrides() {
     const wchar_t* keys[] = {
@@ -1831,6 +1889,12 @@ void ResetAllOverrides() {
     SaveCustomShoreReg(L"customShore1", L"");
     SaveCustomShoreReg(L"customShore2", L"");
     SaveCustomShoreReg(L"customShore3", L"");
+    SaveCustomShoreReg(L"customMainFace", L"");
+    SaveCustomShoreReg(L"customPeekFace", L"");
+    Wh_SetIntValue(L"ov_customFaceScalePct", -999999);
+    Wh_SetIntValue(L"ls_customFaceScalePct", -999999);
+    Wh_SetIntValue(L"ov_customFaceHeightPct", -999999);
+    Wh_SetIntValue(L"ls_customFaceHeightPct", -999999);
     ClearAllStrOverrides();
     for (int i = 0; i < 6; ++i) {
         wchar_t ovk[32], lsk[32];
@@ -1843,6 +1907,10 @@ void ResetAllOverrides() {
         wchar_t ovk[32], lsk[32];
         swprintf_s(ovk, L"ov_clockHeight%d", i);
         swprintf_s(lsk, L"ls_clockHeight%d", i);
+        Wh_SetIntValue(ovk, -999999);
+        Wh_SetIntValue(lsk, -999999);
+        swprintf_s(ovk, L"ov_clockScale%d", i);
+        swprintf_s(lsk, L"ls_clockScale%d", i);
         Wh_SetIntValue(ovk, -999999);
         Wh_SetIntValue(lsk, -999999);
     }
@@ -2520,7 +2588,7 @@ void LoadSettings() {
     g_settings.yearFormat = static_cast<YearFormat>(lEnum(L"yearFormat", L"ov_yearFormat", L"ls_yearFormat", {L"full",L"short",L"hidden"}, 0));
     g_settings.skyAtmosphere = static_cast<SkyAtmosphere>(lEnum(L"skyAtmosphere", L"ov_skyAtmosphere", L"ls_skyAtmosphere", {L"off",L"auto",L"day",L"night"}, 0));
     g_settings.propLighthouseLeft = (lEnum(L"propLighthouseSide", L"ov_propLighthouseLeft", L"ls_propLighthouseLeft", {L"right",L"left"}, 0) == 1);
-    g_settings.weatherMode = static_cast<WeatherMode>(lEnum(L"weatherMode", L"ov_weatherMode", L"ls_weatherMode", {L"off",L"rain",L"snow",L"storm",L"sunny",L"random"}, 0));
+    g_settings.weatherMode = static_cast<WeatherMode>(lEnum(L"weatherMode", L"ov_weatherMode", L"ls_weatherMode", {L"clear",L"rain",L"snow",L"storm",L"sunny",L"random"}, 0));
     g_settings.waveColorTheme = lEnum(L"waveColorTheme", L"ov_waveColorTheme", L"ls_waveColorTheme", {L"off",L"blue",L"teal",L"coral",L"emerald",L"arctic",L"obsidian",L"sakura",L"golden"}, 0);
     if (g_settings.waveColorTheme == 0 && Wh_GetIntValue(L"ov_waveColorTheme", -1) == -1 && Wh_GetIntSetting(L"blueWaves") != 0) g_settings.waveColorTheme = 1;
     g_settings.monitorMode = static_cast<MonitorMode>(lEnum(L"monitorMode", L"ov_monitorMode", L"ls_monitorMode", {L"primary",L"all",L"specific"}, 0));
@@ -2549,6 +2617,17 @@ void LoadSettings() {
         wchar_t ovk[32], lsk[32]; swprintf_s(ovk, L"ov_clockHeight%d", i); swprintf_s(lsk, L"ls_clockHeight%d", i);
         g_settings.clockHeightPct[i] = LoadIntWithOverride(kHNames[i], ovk, lsk, -25, 25);
     }
+    static const wchar_t* kSNames[8] = {
+        L"clockScaleAnalogPct", L"clockScaleDigitalPct", L"clockScaleFlipPct", L"clockScaleOrbitalPct",
+        L"clockScaleDotMatrixPct", L"clockScaleRomanPct", L"clockScaleWordPct", L"clockScaleHorizonPct"
+    };
+    for (int i = 0; i < 8; ++i) {
+        wchar_t ovk[32];
+        wchar_t lsk[32];
+        swprintf_s(ovk, L"ov_clockScale%d", i);
+        swprintf_s(lsk, L"ls_clockScale%d", i);
+        g_settings.clockScalePct[i] = LoadIntWithOverride(kSNames[i], ovk, lsk, 50, 180);
+    }
     for (int i = 0; i < 6; ++i) {
         wchar_t sn[32], ovk[32], lsk[32]; swprintf_s(sn, L"wave%dOpacityPct", i + 1);
         swprintf_s(ovk, L"ov_waveLayerOpacityPct%d", i); swprintf_s(lsk, L"ls_waveLayerOpacityPct%d", i);
@@ -2575,6 +2654,11 @@ void LoadSettings() {
         g_settings.shorelineProp1 = ShorelineProp1::Off; g_settings.shorelineProp2 = ShorelineProp2::Off;
         g_settings.customShore1.clear(); g_settings.customShore2.clear();
     }
+    ScanCustomFaces();
+    g_settings.customMainFace = LoadCustomShoreReg(L"customMainFace");
+    g_settings.customPeekFace = LoadCustomShoreReg(L"customPeekFace");
+    g_settings.customFaceScalePct = ClampInt(Wh_GetIntValue(L"ov_customFaceScalePct", 100), 50, 180);
+    g_settings.customFaceHeightPct = ClampInt(Wh_GetIntValue(L"ov_customFaceHeightPct", 0), -25, 25);
     g_settings.posX = Wh_GetIntSetting(L"posX");
     g_settings.posY = Wh_GetIntSetting(L"posY");
 }
@@ -3895,6 +3979,17 @@ void DrawClockFaceByMode(Graphics& g, MainClockMode mode, REAL ox, REAL oy, REAL
                          float darkMix, float hue, float adaptSat, bool useColor,
                          float alphaScale, const FontFamily& ff,
                          const ClockInstance& inst) {
+    int modeIdx = static_cast<int>(mode);
+    float faceScale = 1.0f;
+    if (modeIdx >= 0 && modeIdx < 8) {
+        faceScale = ClampFloat(static_cast<float>(g_settings.clockScalePct[modeIdx]) / 100.0f, 0.50f, 1.80f);
+    }
+    GraphicsState scaleState = g.Save();
+    if (std::fabs(faceScale - 1.0f) > 0.001f) {
+        g.TranslateTransform(center.X, center.Y);
+        g.ScaleTransform(faceScale, faceScale);
+        g.TranslateTransform(-center.X, -center.Y);
+    }
     switch (mode) {
         case MainClockMode::Digital:
             DrawDigitalDial(g, ox, oy, W, H, center, st, darkMix, hue, adaptSat, useColor, alphaScale, ff);
@@ -3924,6 +4019,7 @@ void DrawClockFaceByMode(Graphics& g, MainClockMode mode, REAL ox, REAL oy, REAL
             DrawAnalogDial(g, ox, W, center, dialRadius, st, darkMix, hue, adaptSat, useColor, alphaScale, ff);
             break;
     }
+    g.Restore(scaleState);
 }
 
 bool AnyPropEnabled();
@@ -3959,7 +4055,7 @@ void UpdateWeatherState(ULONGLONG nowTick) {
         return;
     }
 
-    const WeatherMode pool[4] = { WeatherMode::Sunny, WeatherMode::Rain, WeatherMode::Snow, WeatherMode::Storm };
+    const WeatherMode pool[5] = { WeatherMode::Off, WeatherMode::Sunny, WeatherMode::Rain, WeatherMode::Snow, WeatherMode::Storm };
     auto NextDurationMs = [&]() -> ULONGLONG {
         if (g_settings.weatherRandomTime) {
             return static_cast<ULONGLONG>(10 + (NextWeatherRand() % 3591)) * 1000ULL;
@@ -3969,7 +4065,7 @@ void UpdateWeatherState(ULONGLONG nowTick) {
 
     if (g_randWeatherNextTick == 0) {
         g_weatherRngState ^= static_cast<unsigned int>(nowTick & 0xFFFFFFFFu);
-        g_randWeatherCur = pool[NextWeatherRand() % 4];
+        g_randWeatherCur = pool[NextWeatherRand() % 5];
         g_randWeatherPrev = g_randWeatherCur;
         g_randWeatherMix = 1.0f;
         g_randWeatherNextTick = nowTick + NextDurationMs();
@@ -3981,9 +4077,10 @@ void UpdateWeatherState(ULONGLONG nowTick) {
     g_randWeatherLastTick = nowTick;
 
     if (nowTick >= g_randWeatherNextTick) {
-        WeatherMode nextW = pool[NextWeatherRand() % 4];
+        int nextIdx = static_cast<int>(NextWeatherRand() % 5);
+        WeatherMode nextW = pool[nextIdx];
         if (nextW == g_randWeatherCur) {
-            nextW = pool[(static_cast<int>(nextW) + 1) % 4];
+            nextW = pool[(nextIdx + 1) % 5];
         }
         g_randWeatherPrev = g_randWeatherCur;
         g_randWeatherCur = nextW;
@@ -6205,11 +6302,29 @@ struct Stmt {
 class Parser {
     const std::vector<Token>& toks_;
     size_t pos_ = 0;
+    int depth_ = 0;
+    static constexpr int kMaxDepth = 200;
     const Token& Peek() const { return toks_[std::min(pos_, toks_.size() - 1)]; }
     const Token& Next() { const Token& t = Peek(); if (pos_ + 1 < toks_.size()) ++pos_; return t; }
     bool Match(TokKind k) { if (Peek().kind == k) { Next(); return true; } return false; }
+    bool EnterDepth() {
+        if (depth_ >= kMaxDepth) {
+            failed = true;
+            return false;
+        }
+        ++depth_;
+        return true;
+    }
+    void LeaveDepth() {
+        if (depth_ > 0) {
+            --depth_;
+        }
+    }
 
     std::shared_ptr<Expr> ParsePrimary() {
+        if (failed) {
+            return std::make_shared<Expr>();
+        }
         const Token& t = Peek();
         if (t.kind == TokKind::Num) {
             Next();
@@ -6226,12 +6341,16 @@ class Parser {
                 return e;
             }
             if (Match(TokKind::LParen)) {
+                if (!EnterDepth()) {
+                    return std::make_shared<Expr>();
+                }
                 auto e = std::make_shared<Expr>();
                 e->kind = Expr::Call; e->name = std::move(id);
                 if (Peek().kind != TokKind::RParen) {
-                    do { e->args.push_back(ParseExpr()); } while (Match(TokKind::Comma));
+                    do { e->args.push_back(ParseExpr()); } while (Match(TokKind::Comma) && !failed);
                 }
                 Match(TokKind::RParen);
+                LeaveDepth();
                 return e;
             }
             auto e = std::make_shared<Expr>();
@@ -6239,8 +6358,12 @@ class Parser {
             return e;
         }
         if (Match(TokKind::LParen)) {
+            if (!EnterDepth()) {
+                return std::make_shared<Expr>();
+            }
             auto e = ParseExpr();
             Match(TokKind::RParen);
+            LeaveDepth();
             return e;
         }
         Next();
@@ -6248,14 +6371,25 @@ class Parser {
     }
 
     std::shared_ptr<Expr> ParseUnary() {
+        if (failed) {
+            return std::make_shared<Expr>();
+        }
         if (Match(TokKind::Minus)) {
+            if (!EnterDepth()) {
+                return std::make_shared<Expr>();
+            }
             auto e = std::make_shared<Expr>();
             e->kind = Expr::Unary; e->op = TokKind::Minus; e->lhs = ParseUnary();
+            LeaveDepth();
             return e;
         }
         if (Match(TokKind::Bang)) {
+            if (!EnterDepth()) {
+                return std::make_shared<Expr>();
+            }
             auto e = std::make_shared<Expr>();
             e->kind = Expr::Unary; e->op = TokKind::Bang; e->lhs = ParseUnary();
+            LeaveDepth();
             return e;
         }
         return ParsePrimary();
@@ -6263,7 +6397,12 @@ class Parser {
 
     std::shared_ptr<Expr> ParseMul() {
         auto l = ParseUnary();
-        while (Peek().kind == TokKind::Star || Peek().kind == TokKind::Slash || Peek().kind == TokKind::Percent) {
+        int chain = 0;
+        while (!failed && (Peek().kind == TokKind::Star || Peek().kind == TokKind::Slash || Peek().kind == TokKind::Percent)) {
+            if (++chain > kMaxDepth || depth_ + chain > kMaxDepth) {
+                failed = true;
+                break;
+            }
             TokKind op = Next().kind;
             auto e = std::make_shared<Expr>();
             e->kind = Expr::Binary; e->op = op; e->lhs = std::move(l); e->rhs = ParseUnary();
@@ -6274,7 +6413,12 @@ class Parser {
 
     std::shared_ptr<Expr> ParseAdd() {
         auto l = ParseMul();
-        while (Peek().kind == TokKind::Plus || Peek().kind == TokKind::Minus) {
+        int chain = 0;
+        while (!failed && (Peek().kind == TokKind::Plus || Peek().kind == TokKind::Minus)) {
+            if (++chain > kMaxDepth || depth_ + chain > kMaxDepth) {
+                failed = true;
+                break;
+            }
             TokKind op = Next().kind;
             auto e = std::make_shared<Expr>();
             e->kind = Expr::Binary; e->op = op; e->lhs = std::move(l); e->rhs = ParseMul();
@@ -6285,9 +6429,14 @@ class Parser {
 
     std::shared_ptr<Expr> ParseCmp() {
         auto l = ParseAdd();
-        while (Peek().kind == TokKind::Lt || Peek().kind == TokKind::Le ||
+        int chain = 0;
+        while (!failed && (Peek().kind == TokKind::Lt || Peek().kind == TokKind::Le ||
                Peek().kind == TokKind::Gt || Peek().kind == TokKind::Ge ||
-               Peek().kind == TokKind::Eq || Peek().kind == TokKind::Ne) {
+               Peek().kind == TokKind::Eq || Peek().kind == TokKind::Ne)) {
+            if (++chain > kMaxDepth || depth_ + chain > kMaxDepth) {
+                failed = true;
+                break;
+            }
             TokKind op = Next().kind;
             auto e = std::make_shared<Expr>();
             e->kind = Expr::Binary; e->op = op; e->lhs = std::move(l); e->rhs = ParseAdd();
@@ -6298,7 +6447,12 @@ class Parser {
 
     std::shared_ptr<Expr> ParseAnd() {
         auto l = ParseCmp();
-        while (Match(TokKind::And)) {
+        int chain = 0;
+        while (!failed && Match(TokKind::And)) {
+            if (++chain > kMaxDepth || depth_ + chain > kMaxDepth) {
+                failed = true;
+                break;
+            }
             auto e = std::make_shared<Expr>();
             e->kind = Expr::Binary; e->op = TokKind::And; e->lhs = std::move(l); e->rhs = ParseCmp();
             l = std::move(e);
@@ -6308,7 +6462,12 @@ class Parser {
 
     std::shared_ptr<Expr> ParseExpr() {
         auto l = ParseAnd();
-        while (Match(TokKind::Or)) {
+        int chain = 0;
+        while (!failed && Match(TokKind::Or)) {
+            if (++chain > kMaxDepth || depth_ + chain > kMaxDepth) {
+                failed = true;
+                break;
+            }
             auto e = std::make_shared<Expr>();
             e->kind = Expr::Binary; e->op = TokKind::Or; e->lhs = std::move(l); e->rhs = ParseAnd();
             l = std::move(e);
@@ -6318,18 +6477,26 @@ class Parser {
 
     std::vector<std::shared_ptr<Stmt>> ParseBlock() {
         std::vector<std::shared_ptr<Stmt>> out;
+        if (!EnterDepth()) {
+            return out;
+        }
         Match(TokKind::LBrace);
-        while (Peek().kind != TokKind::RBrace && Peek().kind != TokKind::Eof) {
+        while (!failed && Peek().kind != TokKind::RBrace && Peek().kind != TokKind::Eof) {
             out.push_back(ParseStmt());
         }
         Match(TokKind::RBrace);
+        LeaveDepth();
         return out;
     }
 
 public:
+    bool failed = false;
     explicit Parser(const std::vector<Token>& toks) : toks_(toks) {}
 
     std::shared_ptr<Stmt> ParseStmt() {
+        if (failed) {
+            return std::make_shared<Stmt>();
+        }
         if (Match(TokKind::Let)) {
             auto s = std::make_shared<Stmt>();
             s->kind = Stmt::Let;
@@ -6347,16 +6514,20 @@ public:
             return s;
         }
         if (Match(TokKind::If)) {
+            if (!EnterDepth()) {
+                return std::make_shared<Stmt>();
+            }
             auto s = std::make_shared<Stmt>();
             s->kind = Stmt::If;
             Match(TokKind::LParen);
             s->expr = ParseExpr();
             Match(TokKind::RParen);
             s->body = ParseBlock();
-            if (Match(TokKind::Else)) {
+            if (!failed && Match(TokKind::Else)) {
                 if (Peek().kind == TokKind::If) s->elseBody.push_back(ParseStmt());
                 else s->elseBody = ParseBlock();
             }
+            LeaveDepth();
             return s;
         }
         if (Match(TokKind::For)) {
@@ -6421,8 +6592,11 @@ public:
 
     std::vector<std::shared_ptr<Stmt>> ParseProgram() {
         std::vector<std::shared_ptr<Stmt>> prog;
-        while (Peek().kind != TokKind::Eof) {
+        while (!failed && Peek().kind != TokKind::Eof) {
             prog.push_back(ParseStmt());
+        }
+        if (failed) {
+            prog.clear();
         }
         return prog;
     }
@@ -6436,6 +6610,9 @@ struct ReflectionSpec {
 
 struct ScriptVM {
     Graphics* g = nullptr;
+    const FontFamily* ff = nullptr;
+    const SYSTEMTIME* st = nullptr;
+    bool time24 = false;
     std::unordered_map<std::string, double>* stateVars = nullptr;
     std::vector<std::unordered_map<std::string, double>> scopes;
     std::unordered_map<std::string, std::shared_ptr<Stmt>> funcs;
@@ -6445,6 +6622,7 @@ struct ScriptVM {
     REAL pathX = 0.0f, pathY = 0.0f;
     REAL ox = 0.0f, oy = 0.0f, W = 250.0f, baseY = 100.0f, amp = 5.0f, phase = 0.0f;
     int stepsLeft = 80000;
+    int evalDepth = 0;
     bool returning = false;
     double retVal = 0.0;
 
@@ -6503,7 +6681,12 @@ struct ScriptVM {
     }
 
     double Eval(const std::shared_ptr<Expr>& e) {
-        if (!e || stepsLeft <= 0) return 0.0;
+        if (!e || stepsLeft <= 0 || evalDepth >= 200) return 0.0;
+        struct DepthGuard {
+            int& d;
+            explicit DepthGuard(int& ref) : d(ref) { ++d; }
+            ~DepthGuard() { --d; }
+        } guard(evalDepth);
         switch (e->kind) {
             case Expr::Num: return e->num;
             case Expr::Var: return GetVar(e->name);
@@ -6804,6 +6987,76 @@ struct ScriptVM {
                         }
                         return 0.0;
                     }
+                    // Clock face typography helpers (zero parser changes; supports Hollow Digital & labels)
+                    if (fn == "drawNum" || fn == "drawNumOutline") {
+                        bool isOutline = (fn == "drawNumOutline");
+                        int idxOff = isOutline ? 1 : 0;
+                        Color col = UnpackColor(arg(0));
+                        REAL penW = isOutline ? argF(1, 1.4) : 1.0f;
+                        REAL x = argF(1 + idxOff);
+                        REAL y = argF(2 + idxOff);
+                        REAL fSize = std::max(4.0f, argF(3 + idxOff, 24.0));
+                        int val = static_cast<int>(std::llround(arg(4 + idxOff, 0.0)));
+                        int padW = ClampInt(static_cast<int>(arg(5 + idxOff, 0.0)), 0, 6);
+                        int style = (arg(6 + idxOff, 1.0) > 0.5) ? FontStyleBold : FontStyleRegular;
+                        wchar_t buf[32] = {};
+                        if (padW > 0) {
+                            swprintf_s(buf, L"%0*d", padW, val);
+                        } else {
+                            swprintf_s(buf, L"%d", val);
+                        }
+                        FontFamily fallback(L"Segoe UI");
+                        const FontFamily* useFf = (ff && ff->GetLastStatus() == Ok) ? ff : &fallback;
+                        StringFormat sf;
+                        sf.SetAlignment(StringAlignmentCenter);
+                        sf.SetLineAlignment(StringAlignmentCenter);
+                        GraphicsPath tp;
+                        tp.AddString(buf, -1, useFf, style, fSize, PointF(x, y), &sf);
+                        if (isOutline) {
+                            Pen p(col, penW);
+                            p.SetLineJoin(LineJoinRound);
+                            g->DrawPath(&p, &tp);
+                        } else {
+                            SolidBrush b(col);
+                            g->FillPath(&b, &tp);
+                        }
+                        return 0.0;
+                    }
+                    if (fn == "drawTimeTag") {
+                        Color col = UnpackColor(arg(0));
+                        REAL x = argF(1);
+                        REAL y = argF(2);
+                        REAL fSize = std::max(4.0f, argF(3, 12.0));
+                        int kind = static_cast<int>(arg(4, 0.0));
+                        static const wchar_t* kWk[7] = {
+                            L"SUN", L"MON", L"TUE", L"WED", L"THU", L"FRI", L"SAT"
+                        };
+                        static const wchar_t* kMo[12] = {
+                            L"JAN", L"FEB", L"MAR", L"APR", L"MAY", L"JUN",
+                            L"JUL", L"AUG", L"SEP", L"OCT", L"NOV", L"DEC"
+                        };
+                        const wchar_t* txt = L"";
+                        if (kind == 0 && st) {
+                            txt = (st->wHour >= 12) ? L"PM" : L"AM";
+                        } else if (kind == 1 && st) {
+                            txt = kWk[st->wDayOfWeek % 7];
+                        } else if (kind == 2 && st) {
+                            int mi = ClampInt(static_cast<int>(st->wMonth) - 1, 0, 11);
+                            txt = kMo[mi];
+                        } else if (kind == 3) {
+                            txt = L":";
+                        }
+                        FontFamily fallback(L"Segoe UI");
+                        const FontFamily* useFf = (ff && ff->GetLastStatus() == Ok) ? ff : &fallback;
+                        StringFormat sf;
+                        sf.SetAlignment(StringAlignmentCenter);
+                        sf.SetLineAlignment(StringAlignmentCenter);
+                        GraphicsPath tp;
+                        tp.AddString(txt, -1, useFf, FontStyleBold, fSize, PointF(x, y), &sf);
+                        SolidBrush b(col);
+                        g->FillPath(&b, &tp);
+                        return 0.0;
+                    }
                 }
                 auto fit = funcs.find(fn);
                 if (fit != funcs.end() && scopes.size() < 24) {
@@ -6886,83 +7139,119 @@ struct CustomScenery {
 static std::vector<CustomScenery> g_customSceneries;
 static bool g_customSceneriesScanned = false;
 
-std::wstring GetCustomSceneriesDir() {
-    wchar_t docs[MAX_PATH] = {};
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_MYDOCUMENTS, nullptr, SHGFP_TYPE_CURRENT, docs))) {
-        std::wstring base = std::wstring(docs) + L"\\WaveDesktopClock";
-        CreateDirectoryW(base.c_str(), nullptr);
-        std::wstring dir = base + L"\\Sceneries";
-        CreateDirectoryW(dir.c_str(), nullptr);
-        return dir;
+static std::wstring GetModSubStorageDir(const wchar_t* subDir, bool createIfMissing) {
+    wchar_t base[MAX_PATH] = {};
+    size_t n = Wh_GetModStoragePath(base, _countof(base));
+    if (n == 0 || n >= _countof(base)) {
+        return L"";
     }
-    return L"";
+    std::wstring dir = std::wstring(base) + L"\\" + subDir;
+    if (createIfMissing) {
+        CreateDirectoryW(base, nullptr);
+        CreateDirectoryW(dir.c_str(), nullptr);
+    }
+    return dir;
 }
 
-void EnsureDefaultSampleScenery(const std::wstring& dir) {
-    if (dir.empty()) return;
-    WIN32_FIND_DATAW fd{};
-    HANDLE hFind = FindFirstFileW((dir + L"\\*.wdcscene").c_str(), &fd);
-    if (hFind != INVALID_HANDLE_VALUE) { FindClose(hFind); return; }
-    std::ofstream out((dir + L"\\SakuraShrine.wdcscene").c_str(), std::ios::binary);
-    if (!out.is_open()) return;
-    out << "// @name Sakura Shrine\n// @author rockinggreninja-bot\n// @slot shore3\n"
-           "let hc = blend(rgb(62,108,86), rgb(18,36,42), nightMix);\n"
-           "fillEllipse(hc, ox-20*s, wy-36*s, W*0.65, 52*s);\nfillEllipse(hc, ox+W*0.42, wy-42*s, W*0.72, 58*s);\n"
-           "fillGradRect(blend(rgb(198,192,182),rgb(64,66,78),nightMix), blend(rgb(154,148,140),rgb(44,46,56),nightMix), ox, wy-9*s, W, 11*s);\n"
-           "let tx = ox+W*0.5; let rp = blend(rgb(212,58,52),rgb(124,34,36),nightMix);\n"
-           "fillRect(rp, tx-18*s, wy-44*s, 4.5*s, 36*s); fillRect(rp, tx+13.5*s, wy-44*s, 4.5*s, 36*s);\n"
-           "fillRect(rp, tx-24*s, wy-37*s, 48*s, 3.6*s); fillRect(rp, tx-27*s, wy-46*s, 54*s, 4.2*s);\n"
-           "fillRect(blend(rgb(42,42,48),rgb(20,22,30),nightMix), tx-29*s, wy-49*s, 58*s, 3.2*s);\n";
+std::wstring GetCustomSceneriesDir(bool createIfMissing = false) {
+    return GetModSubStorageDir(L"Sceneries", createIfMissing);
 }
+
+static const char* kEmbeddedSampleScenery =
+    "// @name Sakura Shrine\n// @author rockinggreninja-bot\n// @slot shore3\n"
+    "let hc = blend(rgb(62,108,86), rgb(18,36,42), nightMix);\n"
+    "fillEllipse(hc, ox-20*s, wy-36*s, W*0.65, 52*s);\n"
+    "fillEllipse(hc, ox+W*0.42, wy-42*s, W*0.72, 58*s);\n"
+    "fillGradRect(blend(rgb(198,192,182),rgb(64,66,78),nightMix), blend(rgb(154,148,140),rgb(44,46,56),nightMix), ox, wy-9*s, W, 11*s);\n"
+    "let tx = ox+W*0.5; let rp = blend(rgb(212,58,52),rgb(124,34,36),nightMix);\n"
+    "fillRect(rp, tx-18*s, wy-44*s, 4.5*s, 36*s);\n"
+    "fillRect(rp, tx+13.5*s, wy-44*s, 4.5*s, 36*s);\n"
+    "fillRect(rp, tx-24*s, wy-37*s, 48*s, 3.6*s);\n"
+    "fillRect(rp, tx-27*s, wy-46*s, 54*s, 4.2*s);\n"
+    "fillRect(blend(rgb(42,42,48),rgb(20,22,30),nightMix), tx-29*s, wy-49*s, 58*s, 3.2*s);\n";
 
 void ScanCustomSceneries() {
     g_customSceneries.clear();
     g_customSceneriesScanned = true;
-    std::wstring dir = GetCustomSceneriesDir();
-    if (dir.empty()) return;
-    EnsureDefaultSampleScenery(dir);
+    std::wstring dir = GetCustomSceneriesDir(false);
+    bool hasSakuraFile = false;
 
-    WIN32_FIND_DATAW fd{};
-    HANDLE hFind = FindFirstFileW((dir + L"\\*.wdcscene").c_str(), &fd);
-    if (hFind == INVALID_HANDLE_VALUE) return;
-    do {
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-        std::wstring fname = fd.cFileName, full = dir + L"\\" + fname;
-        std::ifstream in(full.c_str(), std::ios::binary);
-        if (!in.is_open()) continue;
-        std::stringstream ss; ss << in.rdbuf();
-        std::string src = ss.str();
+    if (!dir.empty()) {
+        WIN32_FIND_DATAW fd{};
+        HANDLE hFind = FindFirstFileW((dir + L"\\*.wdcscene").c_str(), &fd);
+        if (hFind != INVALID_HANDLE_VALUE) {
+            do {
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+                if (fd.nFileSizeHigh > 0 || fd.nFileSizeLow > 262144) continue;
+                std::wstring fname = fd.cFileName;
+                std::wstring full = dir + L"\\" + fname;
+                std::ifstream in(full.c_str(), std::ios::binary);
+                if (!in.is_open()) continue;
+                std::stringstream ss;
+                ss << in.rdbuf();
+                std::string src = ss.str();
 
-        CustomScenery cs;
-        cs.fileName = fname; cs.fullPath = full;
-        size_t dotPos = fname.rfind(L'.');
-        cs.displayName = (dotPos != std::wstring::npos) ? fname.substr(0, dotPos) : fname;
+                auto toks = WdcScript::Tokenize(src);
+                WdcScript::Parser parser(toks);
+                auto prog = parser.ParseProgram();
+                if (parser.failed) continue;
 
-        std::istringstream ls(src); std::string line;
-        while (std::getline(ls, line)) {
-            auto parseMeta = [&](const char* tag, std::wstring& outW) {
-                size_t p = line.find(tag);
-                if (p == std::string::npos) return;
-                std::string val = line.substr(p + std::strlen(tag));
-                while (!val.empty() && (val.front() == ' ' || val.front() == '\t' || val.front() == ':')) val.erase(val.begin());
-                while (!val.empty() && (val.back() == '\r' || val.back() == '\n' || val.back() == ' ')) val.pop_back();
-                if (!val.empty()) {
-                    int wn = MultiByteToWideChar(CP_UTF8, 0, val.c_str(), static_cast<int>(val.size()), nullptr, 0);
-                    if (wn > 0) { outW.resize(wn); MultiByteToWideChar(CP_UTF8, 0, val.c_str(), static_cast<int>(val.size()), &outW[0], wn); }
+                CustomScenery cs;
+                cs.fileName = fname;
+                cs.fullPath = full;
+                size_t dotPos = fname.rfind(L'.');
+                cs.displayName = (dotPos != std::wstring::npos) ? fname.substr(0, dotPos) : fname;
+
+                std::istringstream ls(src);
+                std::string line;
+                while (std::getline(ls, line)) {
+                    auto parseMeta = [&](const char* tag, std::wstring& outW) {
+                        size_t p = line.find(tag);
+                        if (p == std::string::npos) return;
+                        std::string val = line.substr(p + std::strlen(tag));
+                        while (!val.empty() && (val.front() == ' ' || val.front() == '\t' || val.front() == ':')) val.erase(val.begin());
+                        while (!val.empty() && (val.back() == '\r' || val.back() == '\n' || val.back() == ' ')) val.pop_back();
+                        if (!val.empty()) {
+                            int wn = MultiByteToWideChar(CP_UTF8, 0, val.c_str(), static_cast<int>(val.size()), nullptr, 0);
+                            if (wn > 0) {
+                                outW.resize(wn);
+                                MultiByteToWideChar(CP_UTF8, 0, val.c_str(), static_cast<int>(val.size()), &outW[0], wn);
+                            }
+                        }
+                    };
+                    parseMeta("@name", cs.displayName);
+                    parseMeta("@author", cs.author);
+                    std::wstring slotW;
+                    parseMeta("@slot", slotW);
+                    if (!slotW.empty()) {
+                        cs.slot = (slotW == L"shore1" || slotW == L"1") ? 1 : ((slotW == L"shore2" || slotW == L"2") ? 2 : 3);
+                    }
                 }
-            };
-            parseMeta("@name", cs.displayName);
-            parseMeta("@author", cs.author);
-            std::wstring slotW; parseMeta("@slot", slotW);
-            if (!slotW.empty()) cs.slot = (slotW == L"shore1" || slotW == L"1") ? 1 : ((slotW == L"shore2" || slotW == L"2") ? 2 : 3);
+                if (_wcsicmp(fname.c_str(), L"SakuraShrine.wdcscene") == 0) {
+                    hasSakuraFile = true;
+                }
+                cs.program = std::move(prog);
+                g_customSceneries.push_back(std::move(cs));
+                if (g_customSceneries.size() >= 64) break;
+            } while (FindNextFileW(hFind, &fd));
+            FindClose(hFind);
         }
-        auto toks = WdcScript::Tokenize(src);
+    }
+
+    if (!hasSakuraFile && g_customSceneries.size() < 64) {
+        auto toks = WdcScript::Tokenize(kEmbeddedSampleScenery);
         WdcScript::Parser parser(toks);
-        cs.program = parser.ParseProgram();
-        g_customSceneries.push_back(std::move(cs));
-        if (g_customSceneries.size() >= 64) break;
-    } while (FindNextFileW(hFind, &fd));
-    FindClose(hFind);
+        auto prog = parser.ParseProgram();
+        if (!parser.failed) {
+            CustomScenery sample;
+            sample.fileName = L"SakuraShrine.wdcscene";
+            sample.displayName = L"Sakura Shrine";
+            sample.author = L"rockinggreninja-bot";
+            sample.slot = 3;
+            sample.program = std::move(prog);
+            g_customSceneries.insert(g_customSceneries.begin(), std::move(sample));
+        }
+    }
 }
 
 CustomScenery* FindCustomSceneryByName(const std::wstring& fileName) {
@@ -6975,23 +7264,20 @@ CustomScenery* FindCustomSceneryByName(const std::wstring& fileName) {
 }
 
 void SaveCustomShoreReg(const wchar_t* keyName, const std::wstring& val) {
-    HKEY hKey = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\WaveDesktopClock", 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
-        RegSetValueExW(hKey, keyName, 0, REG_SZ, reinterpret_cast<const BYTE*>(val.c_str()),
-                       static_cast<DWORD>((val.size() + 1) * sizeof(wchar_t)));
-        RegFlushKey(hKey);
-        RegCloseKey(hKey);
+    if (val.empty()) {
+        Wh_DeleteValue(keyName);
+    } else {
+        Wh_SetStringValue(keyName, val.c_str());
     }
 }
 
 std::wstring LoadCustomShoreReg(const wchar_t* keyName) {
-    HKEY hKey = nullptr; std::wstring res;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\WaveDesktopClock", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        wchar_t buf[MAX_PATH] = {}; DWORD sz = sizeof(buf), type = 0;
-        if (RegQueryValueExW(hKey, keyName, nullptr, &type, reinterpret_cast<BYTE*>(buf), &sz) == ERROR_SUCCESS && type == REG_SZ) res = buf;
-        RegCloseKey(hKey);
+    wchar_t buf[MAX_PATH] = {};
+    size_t len = Wh_GetStringValue(keyName, buf, _countof(buf));
+    if (len > 0) {
+        return std::wstring(buf, len);
     }
-    return res;
+    return L"";
 }
 
 void DrawCustomScenery(CustomScenery& cs, Graphics& g, REAL ox, REAL oy, REAL W, REAL H, REAL baseY,
@@ -7078,6 +7364,262 @@ void DrawCustomScenery(CustomScenery& cs, Graphics& g, REAL ox, REAL oy, REAL W,
         if (vm.stepsLeft <= 0) break;
     }
     vm.RestoreAll();
+}
+
+// ============================================================================
+// Importable Custom Clock Faces (.wdcface) — reuses WdcScript engine
+// ============================================================================
+struct CustomClockFace {
+    std::wstring fileName;
+    std::wstring fullPath;
+    std::wstring displayName;
+    std::wstring author;
+    std::vector<std::shared_ptr<WdcScript::Stmt>> program;
+    std::unordered_map<std::string, double> stateVars;
+    ULONGLONG lastTick = 0;
+    float hoverMix = 0.0f;
+};
+
+static std::vector<CustomClockFace> g_customFaces;
+static bool g_customFacesScanned = false;
+
+std::wstring GetCustomFacesDir(bool createIfMissing = false) {
+    return GetModSubStorageDir(L"Faces", createIfMissing);
+}
+
+void ScanCustomFaces() {
+    g_customFaces.clear();
+    g_customFacesScanned = true;
+    std::wstring dir = GetCustomFacesDir(false);
+    if (dir.empty()) {
+        return;
+    }
+    WIN32_FIND_DATAW fd{};
+    HANDLE hFind = FindFirstFileW((dir + L"\\*.wdcface").c_str(), &fd);
+    if (hFind == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            continue;
+        }
+        if (fd.nFileSizeHigh > 0 || fd.nFileSizeLow > 262144) {
+            continue;
+        }
+        std::wstring fname = fd.cFileName;
+        std::wstring full = dir + L"\\" + fname;
+        std::ifstream in(full.c_str(), std::ios::binary);
+        if (!in.is_open()) {
+            continue;
+        }
+        std::stringstream ss;
+        ss << in.rdbuf();
+        std::string src = ss.str();
+
+        auto toks = WdcScript::Tokenize(src);
+        WdcScript::Parser parser(toks);
+        auto prog = parser.ParseProgram();
+        if (parser.failed) {
+            continue;
+        }
+
+        CustomClockFace cf;
+        cf.fileName = fname;
+        cf.fullPath = full;
+        size_t dotPos = fname.rfind(L'.');
+        cf.displayName = (dotPos != std::wstring::npos) ? fname.substr(0, dotPos) : fname;
+
+        std::istringstream ls(src);
+        std::string line;
+        while (std::getline(ls, line)) {
+            auto parseMeta = [&](const char* tag, std::wstring& outW) {
+                size_t p = line.find(tag);
+                if (p == std::string::npos) {
+                    return;
+                }
+                std::string val = line.substr(p + std::strlen(tag));
+                while (!val.empty() && (val.front() == ' ' || val.front() == '\t' || val.front() == ':')) {
+                    val.erase(val.begin());
+                }
+                while (!val.empty() && (val.back() == '\r' || val.back() == '\n' || val.back() == ' ')) {
+                    val.pop_back();
+                }
+                if (!val.empty()) {
+                    int wn = MultiByteToWideChar(CP_UTF8, 0, val.c_str(), static_cast<int>(val.size()), nullptr, 0);
+                    if (wn > 0) {
+                        outW.resize(wn);
+                        MultiByteToWideChar(CP_UTF8, 0, val.c_str(), static_cast<int>(val.size()), &outW[0], wn);
+                    }
+                }
+            };
+            parseMeta("@name", cf.displayName);
+            parseMeta("@author", cf.author);
+        }
+        cf.program = std::move(prog);
+        g_customFaces.push_back(std::move(cf));
+        if (g_customFaces.size() >= 64) {
+            break;
+        }
+    } while (FindNextFileW(hFind, &fd));
+    FindClose(hFind);
+}
+
+CustomClockFace* FindCustomFaceByName(const std::wstring& fileName) {
+    if (fileName.empty()) {
+        return nullptr;
+    }
+    if (!g_customFacesScanned) {
+        ScanCustomFaces();
+    }
+    for (auto& cf : g_customFaces) {
+        if (_wcsicmp(cf.fileName.c_str(), fileName.c_str()) == 0) {
+            return &cf;
+        }
+    }
+    return nullptr;
+}
+
+void DrawCustomFace(CustomClockFace& cf, Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
+                    PointF center, REAL dialRadius, const SYSTEMTIME& st,
+                    float darkMix, float hue, float adaptSat, bool useColor,
+                    float alphaScale, const FontFamily& ff, bool isPreview = false) {
+    if (alphaScale <= 0.01f) {
+        return;
+    }
+    ULONGLONG nowTick = GetTickCount64();
+    float dt = (!isPreview && cf.lastTick != 0)
+        ? ClampFloat(static_cast<float>(nowTick - cf.lastTick) / 1000.0f, 0.0f, 0.1f)
+        : 0.033f;
+    if (!isPreview) {
+        cf.lastTick = nowTick;
+        cf.hoverMix = LerpFloat(cf.hoverMix, IsPropHover() ? 1.0f : 0.0f, ClampFloat(dt * 5.0f, 0.0f, 1.0f));
+    }
+
+    Color mainC = LerpColor(Color(255, 24, 25, 28), Color(255, 236, 235, 231), darkMix);
+    BYTE hr = 0;
+    BYTE hg = 0;
+    BYTE hb = 0;
+    if (!g_settings.customHandsHex.empty() && ParseHexRgb(g_settings.customHandsHex, hr, hg, hb)) {
+        mainC = Color(255, hr, hg, hb);
+    }
+    Color subC = ResolveTextFillColor(darkMix, hue, adaptSat, useColor, true, 205);
+    Color borderC = ResolveTextBorderColor(darkMix, hue, adaptSat, useColor, true, 215);
+    Color accentC = HslToColor(255, hue, useColor ? adaptSat : 0.55f, darkMix > 0.5f ? 0.64f : 0.46f);
+    Color secC = Color(255, 224, 58, 52);
+    if (!g_settings.customSecondHandHex.empty() && ParseHexRgb(g_settings.customSecondHandHex, hr, hg, hb)) {
+        secC = Color(255, hr, hg, hb);
+    }
+    Color pinC = LerpColor(Color(255, 190, 189, 185), Color(255, 40, 42, 45), darkMix);
+
+    auto ScalePack = [&](Color c) {
+        BYTE a = static_cast<BYTE>(ClampInt(static_cast<int>(c.GetA() * alphaScale), 0, 255));
+        return WdcScript::ScriptVM::PackColor(a, c.GetR(), c.GetG(), c.GetB());
+    };
+
+    bool isNight = IsEasterEggNight(st);
+    float dayMix = 1.0f;
+    float goldenMix = 0.0f;
+    if (g_settings.skyAtmosphere == SkyAtmosphere::Night) {
+        dayMix = 0.0f;
+    } else if (g_settings.skyAtmosphere == SkyAtmosphere::Day) {
+        dayMix = 1.0f;
+    } else {
+        GetDaylightAndGoldenMix(st, dayMix, goldenMix);
+    }
+    float nightMix = 1.0f - dayMix;
+
+    WeatherMode wMode = g_settings.weatherMode;
+    float wRain = (wMode == WeatherMode::Rain) ? 1.0f : 0.0f;
+    float wSnow = (wMode == WeatherMode::Snow) ? 1.0f : 0.0f;
+    float wStorm = (wMode == WeatherMode::Storm) ? 1.0f : 0.0f;
+    float wSunny = (wMode == WeatherMode::Sunny) ? 1.0f : 0.0f;
+
+    int secMode = static_cast<int>(g_settings.secondHand);
+    double secSmooth = static_cast<double>(st.wSecond);
+    if (secMode == 2) {
+        secSmooth += static_cast<double>(st.wMilliseconds) / 1000.0;
+    }
+    double minSmooth = static_cast<double>(st.wMinute) + secSmooth / 60.0;
+    int h24 = static_cast<int>(st.wHour);
+    int h12 = h24 % 12;
+    if (h12 == 0) {
+        h12 = 12;
+    }
+
+    std::unordered_map<std::string, double> previewState;
+    WdcScript::ScriptVM vm;
+    vm.g = &g;
+    vm.ff = &ff;
+    vm.st = &st;
+    vm.time24 = g_settings.timeFormat24;
+    vm.stateVars = isPreview ? &previewState : &cf.stateVars;
+    vm.ox = ox;
+    vm.oy = oy;
+    vm.W = W;
+    vm.baseY = H * 0.5f;
+    vm.scopes.emplace_back();
+    auto& env = vm.scopes.back();
+    env["ox"] = ox;
+    env["oy"] = oy;
+    env["W"] = W;
+    env["H"] = H;
+    env["cx"] = center.X;
+    env["cy"] = center.Y;
+    env["r"] = dialRadius;
+    env["s"] = W / 250.0;
+    env["dt"] = dt;
+    env["time"] = static_cast<double>(nowTick) / 1000.0;
+    env["alpha"] = alphaScale;
+    env["darkMix"] = darkMix;
+    env["tScale"] = static_cast<double>(g_settings.textScale) / 100.0;
+    env["faceScale"] = static_cast<double>(g_settings.customFaceScalePct) / 100.0;
+    env["hour"] = h24;
+    env["hour24"] = h24;
+    env["hour12"] = h12;
+    env["isPM"] = (h24 >= 12) ? 1.0 : 0.0;
+    env["min"] = st.wMinute;
+    env["minSmooth"] = minSmooth;
+    env["sec"] = st.wSecond;
+    env["ms"] = st.wMilliseconds;
+    env["secSmooth"] = secSmooth;
+    env["time24"] = g_settings.timeFormat24 ? 1.0 : 0.0;
+    env["secondMode"] = secMode;
+    env["day"] = st.wDay;
+    env["month"] = st.wMonth;
+    env["year"] = st.wYear;
+    env["weekday"] = st.wDayOfWeek;
+    env["dayMix"] = dayMix;
+    env["nightMix"] = nightMix;
+    env["goldenMix"] = goldenMix;
+    env["isNight"] = isNight ? 1.0 : 0.0;
+    env["hoverMix"] = isPreview ? 0.0 : cf.hoverMix;
+    env["rain"] = wRain;
+    env["snow"] = wSnow;
+    env["storm"] = wStorm;
+    env["sunny"] = wSunny;
+    env["audio"] = g_propAudioLevel;
+    env["mainCol"] = ScalePack(mainC);
+    env["subCol"] = ScalePack(subC);
+    env["accentCol"] = ScalePack(accentC);
+    env["secCol"] = ScalePack(secC);
+    env["borderCol"] = ScalePack(borderC);
+    env["pinCol"] = ScalePack(pinC);
+
+    REAL faceScale = ClampFloat(static_cast<float>(g_settings.customFaceScalePct) / 100.0f, 0.50f, 1.80f);
+    GraphicsState scSt = g.Save();
+    if (std::fabs(faceScale - 1.0f) > 0.001f) {
+        g.TranslateTransform(center.X, center.Y);
+        g.ScaleTransform(faceScale, faceScale);
+        g.TranslateTransform(-center.X, -center.Y);
+    }
+    for (const auto& stmt : cf.program) {
+        vm.Exec(stmt);
+        if (vm.stepsLeft <= 0) {
+            break;
+        }
+    }
+    vm.RestoreAll();
+    g.Restore(scSt);
 }
 
 void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
@@ -10102,9 +10644,14 @@ void RenderInstance(ClockInstance& inst, const SYSTEMTIME& st, double nowSec, fl
 
         REAL baseCenterYFrac = (g_settings.shorelineProp2 != ShorelineProp2::Off ||
                                 !g_settings.customShore2.empty() || !g_settings.customShore3.empty()) ? 0.245f : 0.285f;
-        float hOffCur = static_cast<float>(g_settings.clockHeightPct[static_cast<int>(inst.curFace)]) / 100.0f;
+        bool isPeekingCustom = (inst.peekUntilTick != 0 && nowTick < inst.peekUntilTick);
+        const std::wstring& activeCustomFace = isPeekingCustom ? g_settings.customPeekFace : g_settings.customMainFace;
+        CustomClockFace* customFacePtr = activeCustomFace.empty() ? nullptr : FindCustomFaceByName(activeCustomFace);
+        float hOffCur = customFacePtr
+            ? (static_cast<float>(g_settings.customFaceHeightPct) / 100.0f)
+            : (static_cast<float>(g_settings.clockHeightPct[static_cast<int>(inst.curFace)]) / 100.0f);
         float hOffPrev = static_cast<float>(g_settings.clockHeightPct[static_cast<int>(inst.prevFace)]) / 100.0f;
-        REAL clockCenterYFrac = ClampFloat(baseCenterYFrac + LerpFloat(hOffPrev, hOffCur, inst.faceMix), 0.10f, 0.44f);
+        REAL clockCenterYFrac = ClampFloat(baseCenterYFrac + LerpFloat(hOffPrev, hOffCur, customFacePtr ? 1.0f : inst.faceMix), 0.10f, 0.44f);
         auto ApplyClockAvoidClip = [&](Graphics&) {
             // Disabled: never punch a circular background hole behind any clock face.
         };
@@ -10455,12 +11002,17 @@ void RenderInstance(ClockInstance& inst, const SYSTEMTIME& st, double nowSec, fl
             }
         }
 
-        if (inst.faceMix < 0.99f && inst.prevFace != inst.curFace) {
-            DrawClockFaceByMode(g, inst.prevFace, ox, oy, W, H, center, dialRadius, st,
-                                darkMix, hue, adaptSat, useColor, 1.0f - inst.faceMix, ff, inst);
+        if (customFacePtr) {
+            DrawCustomFace(*customFacePtr, g, ox, oy, W, H, center, dialRadius, st,
+                           darkMix, hue, adaptSat, useColor, 1.0f, ff, false);
+        } else {
+            if (inst.faceMix < 0.99f && inst.prevFace != inst.curFace) {
+                DrawClockFaceByMode(g, inst.prevFace, ox, oy, W, H, center, dialRadius, st,
+                                    darkMix, hue, adaptSat, useColor, 1.0f - inst.faceMix, ff, inst);
+            }
+            DrawClockFaceByMode(g, inst.curFace, ox, oy, W, H, center, dialRadius, st,
+                                darkMix, hue, adaptSat, useColor, inst.faceMix, ff, inst);
         }
-        DrawClockFaceByMode(g, inst.curFace, ox, oy, W, H, center, dialRadius, st,
-                            darkMix, hue, adaptSat, useColor, inst.faceMix, ff, inst);
 
         g.Restore(dialClipState);
 
@@ -11034,12 +11586,6 @@ void ApplyCustomScenery(const CustomScenery& cs) {
 }
 
 bool ImportCustomSceneryWithDialog(HWND owner) {
-    HMODULE hComDlg = LoadLibraryW(L"comdlg32.dll");
-    if (!hComDlg) return false;
-    using GetOpenFileNameW_t = BOOL(WINAPI*)(OPENFILENAMEW*);
-    auto pGetOpenFileNameW = reinterpret_cast<GetOpenFileNameW_t>(GetProcAddress(hComDlg, "GetOpenFileNameW"));
-    if (!pGetOpenFileNameW) { FreeLibrary(hComDlg); return false; }
-
     wchar_t fileBuf[MAX_PATH] = {};
     OPENFILENAMEW ofn{};
     ofn.lStructSize = sizeof(ofn);
@@ -11049,16 +11595,20 @@ bool ImportCustomSceneryWithDialog(HWND owner) {
     ofn.nMaxFile = MAX_PATH;
     ofn.lpstrTitle = L"Import Custom Scenery (.wdcscene)";
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-    BOOL ok = pGetOpenFileNameW(&ofn);
-    FreeLibrary(hComDlg);
-    if (!ok || !fileBuf[0]) return false;
+    if (!GetOpenFileNameW(&ofn) || !fileBuf[0]) {
+        return false;
+    }
 
     std::wstring srcPath = fileBuf;
     size_t sl = srcPath.find_last_of(L"\\/");
     std::wstring fname = (sl != std::wstring::npos) ? srcPath.substr(sl + 1) : srcPath;
-    if (fname.find(L'.') == std::wstring::npos) fname += L".wdcscene";
-    std::wstring dir = GetCustomSceneriesDir();
-    if (dir.empty()) return false;
+    if (fname.find(L'.') == std::wstring::npos) {
+        fname += L".wdcscene";
+    }
+    std::wstring dir = GetCustomSceneriesDir(true);
+    if (dir.empty()) {
+        return false;
+    }
     std::wstring dstPath = dir + L"\\" + fname;
     if (_wcsicmp(srcPath.c_str(), dstPath.c_str()) != 0) {
         CopyFileW(srcPath.c_str(), dstPath.c_str(), FALSE);
@@ -11081,18 +11631,76 @@ struct ThumbItem {
     int w = 0, h = 0;
     std::vector<BYTE> bgra;
 };
+struct FaceListItem {
+    std::wstring fileName;
+    std::wstring displayName;
+    std::wstring author;
+};
 static std::mutex g_fluentMtx;
 static Settings g_fluentSavedSnap;
 static Settings g_fluentDraftPending;
 static Settings g_fluentSavePending;
 static std::wstring g_fluentPresetName;
 static std::vector<ThumbItem> g_fluentThumbs;
+static std::vector<ThumbItem> g_fluentFaceThumbs;
 static ThumbItem g_fluentModesReq;
 static std::vector<ThumbItem> g_fluentModesThumbs;
 static std::vector<std::wstring> g_fluentCustomPresets;
+static std::vector<FaceListItem> g_fluentCustomFaces;
 static std::atomic<bool> g_fluentUnloading{false};
 static std::atomic<bool> g_fluentHasUnsavedDraft{false};
 static std::atomic<int> g_fluentPendingPage{-1};
+
+static void RefreshCustomFacesMailbox() {
+    ScanCustomFaces();
+    std::vector<FaceListItem> list;
+    list.reserve(g_customFaces.size());
+    for (const auto& cf : g_customFaces) {
+        FaceListItem fi;
+        fi.fileName = cf.fileName;
+        fi.displayName = cf.displayName;
+        fi.author = cf.author;
+        list.push_back(std::move(fi));
+    }
+    std::lock_guard<std::mutex> lk(g_fluentMtx);
+    g_fluentCustomFaces = std::move(list);
+}
+
+static bool ImportCustomFaceWithDialog(HWND owner) {
+    wchar_t fileBuf[MAX_PATH] = {};
+    OPENFILENAMEW ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = L"Wave Clock Face (*.wdcface)\0*.wdcface\0All Files (*.*)\0*.*\0";
+    ofn.lpstrFile = fileBuf;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrTitle = L"Import Custom Clock Face (.wdcface)";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    if (!GetOpenFileNameW(&ofn) || !fileBuf[0]) {
+        return false;
+    }
+    std::wstring srcPath = fileBuf;
+    size_t sl = srcPath.find_last_of(L"\\/");
+    std::wstring fname = (sl != std::wstring::npos) ? srcPath.substr(sl + 1) : srcPath;
+    if (fname.find(L'.') == std::wstring::npos) {
+        fname += L".wdcface";
+    }
+    std::wstring dir = GetCustomFacesDir(true);
+    if (dir.empty()) {
+        return false;
+    }
+    std::wstring dstPath = dir + L"\\" + fname;
+    if (_wcsicmp(srcPath.c_str(), dstPath.c_str()) != 0) {
+        CopyFileW(srcPath.c_str(), dstPath.c_str(), FALSE);
+    }
+    RefreshCustomFacesMailbox();
+    if (FindCustomFaceByName(fname)) {
+        g_settings.customMainFace = fname;
+        SaveCustomShoreReg(L"customMainFace", fname);
+        RenderAllClocks();
+    }
+    return true;
+}
 
 static void SaveAllSettingsToOverrides(const Settings& s) {
     SaveIntOverride(L"ov_mainClock", static_cast<int>(s.mainClock));
@@ -11170,6 +11778,10 @@ static void SaveAllSettingsToOverrides(const Settings& s) {
     SaveCustomShoreReg(L"customShore1", s.customShore1);
     SaveCustomShoreReg(L"customShore2", s.customShore2);
     SaveCustomShoreReg(L"customShore3", s.customShore3);
+    SaveCustomShoreReg(L"customMainFace", s.customMainFace);
+    SaveCustomShoreReg(L"customPeekFace", s.customPeekFace);
+    SaveIntOverride(L"ov_customFaceScalePct", s.customFaceScalePct);
+    SaveIntOverride(L"ov_customFaceHeightPct", s.customFaceHeightPct);
     SaveIntOverride(L"ov_propKite", s.propKite ? 1 : 0);         SaveIntOverride(L"ov_propKiteHeight", s.propKiteHeight);
     SaveIntOverride(L"ov_propBirds", s.propBirds ? 1 : 0);       SaveIntOverride(L"ov_propBirdsHeight", s.propBirdsHeight);
     SaveIntOverride(L"ov_propPlane", s.propPlane ? 1 : 0);       SaveIntOverride(L"ov_propPlaneHeight", s.propPlaneHeight);
@@ -11197,6 +11809,11 @@ static void SaveAllSettingsToOverrides(const Settings& s) {
     SaveIntOverride(L"ov_pinToDesktop", s.pinToDesktop ? 1 : 0);
     SaveIntOverride(L"ov_pauseFullscreen", s.pauseInFullscreen ? 1 : 0);
     for (int i = 0; i < 8; ++i) { wchar_t k[32]; swprintf_s(k, L"ov_clockHeight%d", i); SaveIntOverride(k, s.clockHeightPct[i]); }
+    for (int i = 0; i < 8; ++i) {
+        wchar_t k[32];
+        swprintf_s(k, L"ov_clockScale%d", i);
+        SaveIntOverride(k, s.clockScalePct[i]);
+    }
     for (int i = 0; i < 6; ++i) { wchar_t k[32]; swprintf_s(k, L"ov_waveLayerOpacityPct%d", i); SaveIntOverride(k, s.waveLayerOpacityPct[i]); }
     for (int i = 0; i < 16; ++i) { wchar_t k[32]; swprintf_s(k, L"ov_propDir%d", i); SaveIntOverride(k, s.propDir[i]); }
     SaveStrOverride(L"ov_customAccentHex", s.customAccentHex);
@@ -11249,6 +11866,126 @@ static void BuildFluentGalleryThumbs() {
     }
     std::lock_guard<std::mutex> lk(g_fluentMtx);
     g_fluentThumbs = std::move(out);
+}
+
+static void BuildFluentFaceThumbs() {
+    ScanCustomFaces();
+    SYSTEMTIME st{};
+    st.wYear = 2026;
+    st.wMonth = 12;
+    st.wDay = 28;
+    st.wDayOfWeek = 1;
+    st.wHour = 10;
+    st.wMinute = 9;
+    st.wSecond = 30;
+    st.wMilliseconds = 0;
+
+    FontFamily ff(g_settings.fontFamily.c_str());
+    if (ff.GetLastStatus() != Ok) {
+        // Fallback inside draw helpers
+    }
+    FontFamily fallbackFf(L"Segoe UI");
+    const FontFamily& useFf = (ff.GetLastStatus() == Ok) ? ff : fallbackFf;
+
+    std::vector<ThumbItem> out;
+    auto renderFace = [&](const std::wstring& title, const std::wstring& sub, bool isCust, int bVal, const std::wstring& cFile, auto&& drawFn) {
+        const int tw = 180;
+        const int th = 112;
+        Bitmap bmp(tw, th, PixelFormat32bppPARGB);
+        Graphics tg(&bmp);
+        tg.SetSmoothingMode(SmoothingModeAntiAlias);
+        tg.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+        tg.SetPixelOffsetMode(PixelOffsetModeHalf);
+
+        LinearGradientBrush skyB(
+            PointF(0, 0), PointF(0, static_cast<REAL>(th)),
+            Color(255, 22, 28, 48), Color(255, 40, 52, 80));
+        tg.FillRectangle(&skyB, 0, 0, tw, th);
+
+        GraphicsPath wp;
+        REAL wy = static_cast<REAL>(th) * 0.84f;
+        wp.AddLine(0.0f, static_cast<REAL>(th), 0.0f, wy);
+        wp.AddBezier(0.0f, wy, tw * 0.32f, wy - 7.0f, tw * 0.68f, wy + 7.0f, static_cast<REAL>(tw), wy - 2.0f);
+        wp.AddLine(static_cast<REAL>(tw), static_cast<REAL>(th), 0.0f, static_cast<REAL>(th));
+        wp.CloseFigure();
+        SolidBrush waveB(Color(180, 32, 54, 88));
+        tg.FillPath(&waveB, &wp);
+
+        drawFn(tg, static_cast<REAL>(tw), static_cast<REAL>(th));
+
+        ThumbItem item;
+        item.title = title;
+        item.subtitle = sub;
+        item.isCustom = isCust;
+        item.builtInVal = bVal;
+        item.customFile = cFile;
+        item.w = tw;
+        item.h = th;
+        item.bgra.resize(static_cast<size_t>(tw * th * 4));
+        Rect r(0, 0, tw, th);
+        BitmapData bd{};
+        if (bmp.LockBits(&r, ImageLockModeRead, PixelFormat32bppPARGB, &bd) == Ok) {
+            for (int y = 0; y < th; ++y) {
+                memcpy(item.bgra.data() + y * tw * 4,
+                       static_cast<const BYTE*>(bd.Scan0) + y * bd.Stride,
+                       static_cast<size_t>(tw * 4));
+            }
+            bmp.UnlockBits(&bd);
+        }
+        out.push_back(std::move(item));
+    };
+
+    static const wchar_t* kBuiltInNames[8] = {
+        L"Analog", L"Digital", L"Retro Flip", L"Orbital Ring",
+        L"Dot-Matrix LED", L"Roman Numeral", L"Word Clock", L"24h Horizon"
+    };
+    ClockInstance dummyInst{};
+    dummyInst.flipInit = true;
+    dummyInst.lastFlipHour = st.wHour;
+    dummyInst.prevFlipHour = st.wHour;
+    dummyInst.lastFlipMin = st.wMinute;
+    dummyInst.prevFlipMin = st.wMinute;
+    dummyInst.hourFlipProg = 1.0f;
+    dummyInst.minFlipProg = 1.0f;
+
+    int savedScale[8];
+    for (int i = 0; i < 8; ++i) {
+        savedScale[i] = g_settings.clockScalePct[i];
+        g_settings.clockScalePct[i] = 100;
+    }
+    int savedCustScale = g_settings.customFaceScalePct;
+    g_settings.customFaceScalePct = 100;
+
+    for (int i = 0; i < 8; ++i) {
+        MainClockMode mode = static_cast<MainClockMode>(i);
+        renderFace(kBuiltInNames[i], L"Built-In", false, i, L"",
+                   [&](Graphics& tg, REAL tw, REAL th) {
+                       REAL fW = tw * 0.72f;
+                       REAL fOx = (tw - fW) * 0.5f;
+                       PointF ctr(tw * 0.5f, th * 0.45f);
+                       DrawClockFaceByMode(tg, mode, fOx, 0, fW, th * 1.45f,
+                                           ctr, th * 0.33f, st, 1.0f, 0.58f, 0.6f, true, 1.0f, useFf, dummyInst);
+                   });
+    }
+    for (auto& cf : g_customFaces) {
+        std::wstring sub = cf.author.empty() ? L"Custom .wdcface" : (L"By " + cf.author);
+        renderFace(cf.displayName, sub, true, 0, cf.fileName,
+                   [&](Graphics& tg, REAL tw, REAL th) {
+                       REAL fW = tw * 0.72f;
+                       REAL fOx = (tw - fW) * 0.5f;
+                       PointF ctr(tw * 0.5f, th * 0.45f);
+                       DrawCustomFace(cf, tg, fOx, 0, fW, th * 1.45f,
+                                      ctr, th * 0.32f, st, 1.0f, 0.58f, 0.6f, true, 1.0f, useFf, true);
+                   });
+    }
+
+    for (int i = 0; i < 8; ++i) {
+        g_settings.clockScalePct[i] = savedScale[i];
+    }
+    g_settings.customFaceScalePct = savedCustScale;
+
+    std::lock_guard<std::mutex> lk(g_fluentMtx);
+    g_fluentFaceThumbs = std::move(out);
 }
 
 static void BuildFluentSceneryModes(const ThumbItem& req) {
@@ -11396,7 +12133,6 @@ static void BuildFluentSceneryModes(const ThumbItem& req) {
     g_fluentModesThumbs = std::move(out);
 }
 
-static const wchar_t* kCustomPresetRegPath = L"Software\\WaveDesktopClock\\CustomPresets";
 
 struct BoolField { const wchar_t* ser; const wchar_t* ov; bool* ptr; };
 struct IntField  { const wchar_t* ser; const wchar_t* ov; int* ptr; int lo; int hi; };
@@ -11529,60 +12265,119 @@ void ApplySerializedPreset(const std::wstring& data) {
     RenderAllClocks();
 }
 
+static bool LoadPresetEntry(int idx, std::wstring& outName, std::wstring& outData) {
+    wchar_t nk[32];
+    wchar_t dk[32];
+    swprintf_s(nk, L"preset%dName", idx);
+    swprintf_s(dk, L"preset%dData", idx);
+    wchar_t nBuf[256] = {};
+    size_t nLen = Wh_GetStringValue(nk, nBuf, _countof(nBuf));
+    if (nLen == 0) {
+        return false;
+    }
+    wchar_t dBuf[4096] = {};
+    size_t dLen = Wh_GetStringValue(dk, dBuf, _countof(dBuf));
+    if (dLen == 0) {
+        return false;
+    }
+    outName.assign(nBuf, nLen);
+    outData.assign(dBuf, dLen);
+    return true;
+}
+
+static void SavePresetEntries(const std::vector<std::pair<std::wstring, std::wstring>>& entries) {
+    int oldCount = ClampInt(Wh_GetIntValue(L"presetCount", 0), 0, 50);
+    int newCount = static_cast<int>(std::min<size_t>(entries.size(), 50));
+    for (int i = 0; i < newCount; ++i) {
+        wchar_t nk[32];
+        wchar_t dk[32];
+        swprintf_s(nk, L"preset%dName", i + 1);
+        swprintf_s(dk, L"preset%dData", i + 1);
+        Wh_SetStringValue(nk, entries[i].first.c_str());
+        Wh_SetStringValue(dk, entries[i].second.c_str());
+    }
+    for (int i = newCount; i < oldCount; ++i) {
+        wchar_t nk[32];
+        wchar_t dk[32];
+        swprintf_s(nk, L"preset%dName", i + 1);
+        swprintf_s(dk, L"preset%dData", i + 1);
+        Wh_DeleteValue(nk);
+        Wh_DeleteValue(dk);
+    }
+    Wh_SetIntValue(L"presetCount", newCount);
+}
+
 std::vector<std::wstring> ListCustomPresetNames() {
     std::vector<std::wstring> names;
-    HKEY hk = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kCustomPresetRegPath, 0, KEY_READ, &hk) == ERROR_SUCCESS) {
-        wchar_t valName[128];
-        for (DWORD idx = 0; idx < 50; ++idx) {
-            DWORD len = 128;
-            DWORD type = 0;
-            LONG rc = RegEnumValueW(hk, idx, valName, &len, nullptr, &type, nullptr, nullptr);
-            if (rc == ERROR_NO_MORE_ITEMS) break;
-            if (rc == ERROR_SUCCESS && type == REG_SZ && len > 0) {
-                names.emplace_back(valName, len);
-            }
+    int count = ClampInt(Wh_GetIntValue(L"presetCount", 0), 0, 50);
+    for (int i = 1; i <= count; ++i) {
+        std::wstring nm;
+        std::wstring dt;
+        if (LoadPresetEntry(i, nm, dt)) {
+            names.push_back(std::move(nm));
         }
-        RegCloseKey(hk);
     }
     std::sort(names.begin(), names.end());
     return names;
 }
 
 bool SaveCustomPresetToReg(const std::wstring& name, const std::wstring& data) {
-    HKEY hk = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kCustomPresetRegPath, 0, nullptr, 0, KEY_WRITE, nullptr, &hk, nullptr) != ERROR_SUCCESS)
-        return false;
-    DWORD bytes = static_cast<DWORD>((data.size() + 1) * sizeof(wchar_t));
-    LONG rc = RegSetValueExW(hk, name.c_str(), 0, REG_SZ, reinterpret_cast<const BYTE*>(data.c_str()), bytes);
-    if (rc == ERROR_SUCCESS) RegFlushKey(hk);
-    RegCloseKey(hk);
-    return rc == ERROR_SUCCESS;
+    std::vector<std::pair<std::wstring, std::wstring>> entries;
+    int count = ClampInt(Wh_GetIntValue(L"presetCount", 0), 0, 50);
+    bool updated = false;
+    for (int i = 1; i <= count; ++i) {
+        std::wstring nm;
+        std::wstring dt;
+        if (!LoadPresetEntry(i, nm, dt)) {
+            continue;
+        }
+        if (nm == name) {
+            entries.emplace_back(name, data);
+            updated = true;
+        } else {
+            entries.emplace_back(std::move(nm), std::move(dt));
+        }
+    }
+    if (!updated && entries.size() < 50) {
+        entries.emplace_back(name, data);
+    }
+    SavePresetEntries(entries);
+    return true;
 }
 
 bool LoadCustomPresetFromReg(const std::wstring& name, std::wstring& outData) {
-    HKEY hk = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kCustomPresetRegPath, 0, KEY_READ, &hk) != ERROR_SUCCESS)
-        return false;
-    wchar_t buf[2048]{};
-    DWORD bytes = sizeof(buf);
-    DWORD type = 0;
-    LONG rc = RegQueryValueExW(hk, name.c_str(), nullptr, &type, reinterpret_cast<BYTE*>(buf), &bytes);
-    RegCloseKey(hk);
-    if (rc == ERROR_SUCCESS && type == REG_SZ) {
-        outData = buf;
-        return true;
+    int count = ClampInt(Wh_GetIntValue(L"presetCount", 0), 0, 50);
+    for (int i = 1; i <= count; ++i) {
+        std::wstring nm;
+        std::wstring dt;
+        if (LoadPresetEntry(i, nm, dt) && nm == name) {
+            outData = std::move(dt);
+            return true;
+        }
     }
     return false;
 }
 
 bool DeleteCustomPresetFromReg(const std::wstring& name) {
-    HKEY hk = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kCustomPresetRegPath, 0, KEY_WRITE, &hk) != ERROR_SUCCESS)
-        return false;
-    LONG rc = RegDeleteValueW(hk, name.c_str());
-    RegCloseKey(hk);
-    return rc == ERROR_SUCCESS;
+    std::vector<std::pair<std::wstring, std::wstring>> entries;
+    int count = ClampInt(Wh_GetIntValue(L"presetCount", 0), 0, 50);
+    bool removed = false;
+    for (int i = 1; i <= count; ++i) {
+        std::wstring nm;
+        std::wstring dt;
+        if (!LoadPresetEntry(i, nm, dt)) {
+            continue;
+        }
+        if (nm == name) {
+            removed = true;
+        } else {
+            entries.emplace_back(std::move(nm), std::move(dt));
+        }
+    }
+    if (removed) {
+        SavePresetEntries(entries);
+    }
+    return removed;
 }
 
 void ApplyScenePreset(int presetId) {
@@ -11681,7 +12476,6 @@ static constexpr UINT_PTR kTimerFlash    = 902;
 static constexpr UINT_PTR kTimerCaret    = 903;
 static constexpr UINT_PTR kTimerTypeJump = 904;
 
-static const wchar_t* kIslandRegPath = L"Software\\WaveDesktopClock";
 
 enum MaterialKind { MAT_SOLID = 0, MAT_MICA = 1, MAT_MICA_ALT = 2, MAT_ACRYLIC = 3 };
 enum ThemeKind    { THM_AUTO = 0, THM_LIGHT = 1, THM_DARK = 2 };
@@ -11713,6 +12507,11 @@ static inline D2D1_ELLIPSE D2El(float cx, float cy, float rx, float ry) {
 static bool SettingsEqual(const Settings& a, const Settings& b) {
     if (a.mainClock != b.mainClock || a.peekClockIdx != b.peekClockIdx) return false;
     for (int i = 0; i < 8; ++i) if (a.clockHeightPct[i] != b.clockHeightPct[i]) return false;
+    for (int i = 0; i < 8; ++i) {
+        if (a.clockScalePct[i] != b.clockScalePct[i]) {
+            return false;
+        }
+    }
     for (int i = 0; i < 6; ++i) if (a.waveLayerOpacityPct[i] != b.waveLayerOpacityPct[i]) return false;
     for (int i = 0; i < 16; ++i) if (a.propDir[i] != b.propDir[i]) return false;
     return a.timeFormat24 == b.timeFormat24 &&
@@ -11796,6 +12595,10 @@ static bool SettingsEqual(const Settings& a, const Settings& b) {
         a.customShore1 == b.customShore1 &&
         a.customShore2 == b.customShore2 &&
         a.customShore3 == b.customShore3 &&
+        a.customMainFace == b.customMainFace &&
+        a.customPeekFace == b.customPeekFace &&
+        a.customFaceScalePct == b.customFaceScalePct &&
+        a.customFaceHeightPct == b.customFaceHeightPct &&
         a.propKite == b.propKite && a.propKiteHeight == b.propKiteHeight &&
         a.propBirds == b.propBirds && a.propBirdsHeight == b.propBirdsHeight &&
         a.propPlane == b.propPlane && a.propPlaneHeight == b.propPlaneHeight &&
@@ -11861,7 +12664,8 @@ struct HitZone {
     enum Type {
         NavItem, SearchBox, SearchClear, RevertBtn, SaveBtn, IconBtn,
         RowToggle, RowSlider, RowSliderDec, RowSliderInc, RowSliderReset, RowCombo, RowText, RowSwatch, RowBtn,
-        GalTab, GalAct, GalClear, GalCard, GalModes, ModeNoop, ModeClose, ModePick, ScrollThumb
+        GalTab, GalAct, GalClear, GalCard, GalModes, ModeNoop, ModeClose, ModePick, ScrollThumb,
+        FaceGalTab, FaceGalAct, FaceGalCard, FaceGalPeek
     } type = NavItem;
     D2D1_RECT_F rc{};
     int idx = 0;
@@ -11932,6 +12736,7 @@ static bool s_dirty = false;
 static bool s_saveFlashed = false;
 static int s_curPage = 0;
 static int s_galleryTab = 0;
+static int s_faceGalTab = 0;
 static bool s_modesOpen = false;
 static bool s_modesLoading = false;
 static ThumbItem s_modesTarget;
@@ -11956,6 +12761,7 @@ static std::wstring s_uiFont;     // empty == Default (Segoe UI Variable on Win1
 static bool s_boldTmp = true;
 static int s_lhSideTmp = 0;
 static bool s_showAllHeights = false;
+static bool s_showAllSizes = false;
 static bool s_showPerWaveOp = false;
 static bool s_hasSegoeVarText = false;
 static bool s_hasSegoeVarDisp = false;
@@ -12041,21 +12847,19 @@ static void SyncDirty() {
 }
 
 static bool ReadRegStr(PCWSTR name, std::wstring& out) {
-    HKEY hk = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kIslandRegPath, 0, KEY_READ, &hk) != ERROR_SUCCESS) return false;
-    wchar_t buf[256]{}; DWORD sz = sizeof(buf), type = 0;
-    LONG rc = RegQueryValueExW(hk, name, nullptr, &type, reinterpret_cast<BYTE*>(buf), &sz);
-    RegCloseKey(hk);
-    if (rc == ERROR_SUCCESS && type == REG_SZ) { out = buf; return true; }
+    wchar_t buf[256] = {};
+    size_t len = Wh_GetStringValue(name, buf, _countof(buf));
+    if (len > 0) {
+        out.assign(buf, len);
+        return true;
+    }
     return false;
 }
 static void WriteRegStr(PCWSTR name, const std::wstring& val) {
-    HKEY hk = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kIslandRegPath, 0, nullptr, 0, KEY_WRITE, nullptr, &hk, nullptr) == ERROR_SUCCESS) {
-        RegSetValueExW(hk, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(val.c_str()),
-                       static_cast<DWORD>((val.size() + 1) * sizeof(wchar_t)));
-        RegFlushKey(hk);
-        RegCloseKey(hk);
+    if (val.empty()) {
+        Wh_DeleteValue(name);
+    } else {
+        Wh_SetStringValue(name, val.c_str());
     }
 }
 
@@ -12307,12 +13111,12 @@ static void ReleaseD2D() {
 }
 
 static void LoadUiPrefs() {
-    s_mat = ClampInt(Wh_GetIntValue(L"fluent_material", MAT_MICA), 0, 3);
+    s_mat = ClampInt(Wh_GetIntValue(L"fluent_material", 2), 0, 3);
     s_thm = ClampInt(Wh_GetIntValue(L"fluent_theme", THM_AUTO), 0, 2);
     s_acTransp = ClampInt(Wh_GetIntValue(L"fluent_acTransp", 35), 0, 90);
-    s_accentR = ClampInt(Wh_GetIntValue(L"fluent_accR", 74), 0, 255);
-    s_accentG = ClampInt(Wh_GetIntValue(L"fluent_accG", 144), 0, 255);
-    s_accentB = ClampInt(Wh_GetIntValue(L"fluent_accB", 226), 0, 255);
+    s_accentR = ClampInt(Wh_GetIntValue(L"fluent_accR", 62), 0, 255);
+    s_accentG = ClampInt(Wh_GetIntValue(L"fluent_accG", 178), 0, 255);
+    s_accentB = ClampInt(Wh_GetIntValue(L"fluent_accB", 118), 0, 255);
     s_accHex = FormatHex(s_accentR, s_accentG, s_accentB);
     s_anims = Wh_GetIntValue(L"fluent_anim", 1) != 0;
     s_uiTextScale = ClampInt(Wh_GetIntValue(L"fluent_textScale", 100), 85, 130);
@@ -12596,7 +13400,7 @@ static std::vector<Card> BuildPageCards(int page, bool showAll = false) {
             cs.push_back(std::move(cCombo));
 
             Card c2; c2.section = L"Your Saved Presets";
-            c2.rows.push_back(mkTxt(L"New Preset Name", L"Stored in HKCU\\Software\\WaveDesktopClock\\CustomPresets", &s_newPresetName));
+            c2.rows.push_back(mkTxt(L"New Preset Name", L"Stored in Windhawk mod storage", &s_newPresetName));
             c2.rows.push_back(mkBtn(L"Save Current Setup", L"Stores active props, waves, weather & shoreline", L"Save Preset", []() {
                 std::wstring nm = s_newPresetName;
                 while (!nm.empty() && nm.front() == L' ') nm.erase(nm.begin());
@@ -12635,7 +13439,11 @@ static std::vector<Card> BuildPageCards(int page, bool showAll = false) {
             bool peekDig = (pk == 2);
 
             Card c1; c1.section = L"Primary Clock Face";
-            c1.rows.push_back(mkCmb(L"Main Clock Face", L"Primary dial style shown in the upper area", reinterpret_cast<int*>(&s_draft.mainClock), kFaces));
+            Row rMain = mkCmb(L"Main Clock Face", L"Primary dial style shown in the upper area", reinterpret_cast<int*>(&s_draft.mainClock), kFaces);
+            rMain.onChanged = []() {
+                s_draft.customMainFace.clear();
+            };
+            c1.rows.push_back(std::move(rMain));
             if (showAll || main24h)
                 c1.rows.push_back(mkTog(L"24-Hour Digital Format", L"Use 24-hour time instead of 12-hour AM/PM", &s_draft.timeFormat24, true));
             if (showAll || mainDig)
@@ -12645,7 +13453,11 @@ static std::vector<Card> BuildPageCards(int page, bool showAll = false) {
             cs.push_back(std::move(c1));
 
             Card c2; c2.section = L"Double-Click Peek";
-            c2.rows.push_back(mkCmb(L"Peek Clock Face", L"Temporary alternate face shown on double-click", &s_draft.peekClockIdx, kPeeks));
+            Row rPeek = mkCmb(L"Peek Clock Face", L"Temporary alternate face shown on double-click", &s_draft.peekClockIdx, kPeeks);
+            rPeek.onChanged = []() {
+                s_draft.customPeekFace.clear();
+            };
+            c2.rows.push_back(std::move(rPeek));
             if (showAll || pk != 0)
                 c2.rows.push_back(mkSld(L"Peek Duration", L"How long the peek face stays visible", &s_draft.peekDurationMs, 1000, 10000, L" ms", 3500, 250, true));
             if (!showAll && !main24h && peek24h)
@@ -12654,8 +13466,28 @@ static std::vector<Card> BuildPageCards(int page, bool showAll = false) {
                 c2.rows.push_back(mkCmb(L"Digital Layout", L"Applies to your active Digital Peek face", reinterpret_cast<int*>(&s_draft.digitalLayout), {{L"Stacked (HH / MM)",0},{L"Inline (HH:MM)",1}}, true));
             cs.push_back(std::move(c2));
 
-            Card c3; c3.section = L"Vertical Position (Height Offset)";
             static const wchar_t* hLbl[8] = {L"Analog",L"Digital",L"Retro Flip",L"Orbital Ring",L"Dot-Matrix LED",L"Roman Numeral",L"Word Clock",L"24h Horizon"};
+
+            Card cSz;
+            cSz.section = L"Clock Face Size";
+            for (int i = 0; i < 8; ++i) {
+                bool isActive = (i == mc) || (pk > 0 && i == pk - 1);
+                if (showAll || s_showAllSizes || isActive) {
+                    const wchar_t* dsc = (i == mc) ? L"Active main face \u2014 scale smaller or larger around center"
+                                       : ((pk > 0 && i == pk - 1) ? L"Active peek face \u2014 scale smaller or larger around center" : L"Scale smaller or larger around center");
+                    cSz.rows.push_back(mkSld(hLbl[i], dsc, &s_draft.clockScalePct[i], 50, 180, L"%", 100, 5));
+                }
+            }
+            if (!showAll) {
+                cSz.rows.push_back(mkBtn(s_showAllSizes ? L"Hide Inactive Faces" : L"Show All 8 Faces",
+                                         s_showAllSizes ? L"Show only the active main & peek face sizes" : L"Resize every clock face style independently",
+                                         s_showAllSizes ? L"Collapse" : L"Show All", []() {
+                                             s_showAllSizes = !s_showAllSizes;
+                                         }));
+            }
+            cs.push_back(std::move(cSz));
+
+            Card c3; c3.section = L"Vertical Position (Height Offset)";
             for (int i = 0; i < 8; ++i) {
                 bool isActive = (i == mc) || (pk > 0 && i == pk - 1);
                 if (showAll || s_showAllHeights || isActive) {
@@ -12672,6 +13504,16 @@ static std::vector<Card> BuildPageCards(int page, bool showAll = false) {
                                         }));
             }
             cs.push_back(std::move(c3));
+
+            Card cCf;
+            cCf.section = L"Custom Clock Faces (.wdcface)";
+            if (showAll || !s_draft.customMainFace.empty() || !s_draft.customPeekFace.empty()) {
+                cCf.rows.push_back(mkSld(L"Custom Face Size", L"Scale active .wdcface clock face around its center", &s_draft.customFaceScalePct, 50, 180, L"%", 100, 5));
+                cCf.rows.push_back(mkSld(L"Custom Face Height", L"Shift active .wdcface clock face upward (\u2212) or downward (+)", &s_draft.customFaceHeightPct, -25, 25, L"%", 0));
+            }
+            if (!cCf.rows.empty()) {
+                cs.push_back(std::move(cCf));
+            }
             break;
         }
         case 2: {
@@ -12828,7 +13670,7 @@ static std::vector<Card> BuildPageCards(int page, bool showAll = false) {
 
             Card cW; cW.section = L"Atmospheric Weather";
             cW.rows.push_back(mkCmb(L"Weather Mode", L"Weather effects across sky, waves & sceneries", reinterpret_cast<int*>(&s_draft.weatherMode),
-                                    {{L"Off",0},{L"Rain",1},{L"Snow",2},{L"Storm (Rain + Lightning)",3},{L"Sunny / Moonlit",4},{L"Random (Auto Cycle)",5}}));
+                                    {{L"Clear",0},{L"Rain",1},{L"Snow",2},{L"Storm (Rain + Lightning)",3},{L"Sunny / Moonlit",4},{L"Random (Auto Cycle)",5}}));
             if (showAll || wm == 5) {
                 cW.rows.push_back(mkTog(L"Randomize Duration (10\u20133600 s)", L"Pick a fresh random interval for each weather change", &s_draft.weatherRandomTime, true));
                 if (showAll || !s_draft.weatherRandomTime)
@@ -12836,7 +13678,7 @@ static std::vector<Card> BuildPageCards(int page, bool showAll = false) {
             }
             if (showAll || wm != 0) {
                 cW.rows.push_back(mkTog(L"Weather Interacts with Props", L"Clouds, boats, people & sceneries adapt to weather", &s_draft.weatherAffectsProps, true));
-                cW.rows.push_back(mkSld(L"Weather Layer Opacity", L"Transparency for rain, snow & storm overlays", &s_draft.weatherOpacityPct, 40, 100, L"%", 100, 1, true));
+                cW.rows.push_back(mkSld(L"Weather Layer Opacity", L"Transparency for rain, snow & storm overlays", &s_draft.weatherOpacityPct, 40, 100, L"%", 50, 1, true));
             }
             cs.push_back(std::move(cW));
             break;
@@ -13440,7 +14282,7 @@ static void PaintWindow(HWND hwnd, HDC hdc, int W, int H) {
         DrawTextStr(s_d2dRT, s_br, mainFg, fIcons[i], fIcon, ir);
         HitZone hz; hz.type = HitZone::IconBtn; hz.rc = ir; hz.idx = i; hz.hint = fHints[i]; s_hits.push_back(hz);
     }
-    DrawTextStr(s_d2dRT, s_br, hovHint.empty() ? mutedFg : acc, hovHint.empty() ? L"v3.4.0  \u00B7  rockinggreninja-bot" : hovHint, fTinyC, D2R(10 * sc, footTop + 80 * sc, sideW - 20 * sc, 20 * sc));
+    DrawTextStr(s_d2dRT, s_br, hovHint.empty() ? mutedFg : acc, hovHint.empty() ? L"v3.7.4  \u00B7  rockinggreninja-bot" : hovHint, fTinyC, D2R(10 * sc, footTop + 80 * sc, sideW - 20 * sc, 20 * sc));
 
     // ================= MAIN CONTENT =================
     float mainX = sideW + 30 * sc;
@@ -13603,6 +14445,149 @@ static void PaintWindow(HWND hwnd, HDC hdc, int W, int H) {
         y += rows * (ch + gap) + 12 * sc;
     };
 
+    auto DrawFaceGallery = [&]() {
+        static const wchar_t* kFTabs[3] = { L"All Faces", L"Built-In", L"Custom" };
+        static const float kFTabW[3] = { 76.0f, 70.0f, 68.0f };
+        static const wchar_t* kFActs[3] = { L"Import", L"Folder", L"Refresh" };
+        static const float kFActW[3] = { 74.0f, 62.0f, 66.0f };
+        float tabsTotal = (76.0f + 70.0f + 68.0f + 12.0f) * sc;
+        float actsTotal = (74.0f + 62.0f + 66.0f + 12.0f) * sc;
+        bool wrapActs = (tabsTotal + actsTotal + 14.0f * sc > mainW);
+
+        float tx = mainX;
+        for (int t = 0; t < 3; ++t) {
+            float tw = kFTabW[t] * sc;
+            D2D1_RECT_F tr = D2R(tx, y, tw, 30 * sc);
+            bool sel = (s_faceGalTab == t);
+            int hi = static_cast<int>(s_hits.size());
+            bool hov = (s_hoverHit == hi);
+            bool prs = (s_pressHit == hi);
+            FillRR(s_d2dRT, s_br, sel ? (prs ? accPrs : acc) : (prs ? ctrlPrs : (hov ? ctrlHov : ctrlBg)),
+                   tr.left, tr.top, tr.right - tr.left, tr.bottom - tr.top, 6 * sc);
+            if (!sel) {
+                DrawRR(s_d2dRT, s_br, ctrlRim, 1.0f, tr.left, tr.top, tr.right - tr.left, tr.bottom - tr.top, 6 * sc);
+            }
+            DrawTextStr(s_d2dRT, s_br, sel ? accFg : mainFg, kFTabs[t], fBtn, tr);
+            HitZone hz;
+            hz.type = HitZone::FaceGalTab;
+            hz.rc = tr;
+            hz.idx = t;
+            s_hits.push_back(hz);
+            tx += tw + 6 * sc;
+        }
+        float ay = wrapActs ? (y + 38 * sc) : y;
+        float ax = wrapActs ? mainX : (mainX + mainW - actsTotal);
+        for (int a = 0; a < 3; ++a) {
+            float aw = kFActW[a] * sc;
+            D2D1_RECT_F ar = D2R(ax, ay, aw, 30 * sc);
+            int hi = static_cast<int>(s_hits.size());
+            bool hov = (s_hoverHit == hi);
+            bool prs = (s_pressHit == hi);
+            FillRR(s_d2dRT, s_br, a == 0 ? (prs ? accPrs : (hov ? accHov : acc)) : (prs ? ctrlPrs : (hov ? ctrlHov : ctrlBg)),
+                   ar.left, ar.top, ar.right - ar.left, ar.bottom - ar.top, 6 * sc);
+            if (a != 0) {
+                DrawRR(s_d2dRT, s_br, ctrlRim, 1.0f, ar.left, ar.top, ar.right - ar.left, ar.bottom - ar.top, 6 * sc);
+            }
+            DrawTextStr(s_d2dRT, s_br, a == 0 ? accFg : mainFg, kFActs[a], fBtn, ar);
+            HitZone hz;
+            hz.type = HitZone::FaceGalAct;
+            hz.rc = ar;
+            hz.idx = a;
+            s_hits.push_back(hz);
+            ax += aw + 6 * sc;
+        }
+        y = ay + 40 * sc;
+
+        std::vector<ThumbItem> items;
+        {
+            std::lock_guard<std::mutex> lk(g_fluentMtx);
+            items = g_fluentFaceThumbs;
+        }
+        std::vector<ThumbItem> vis;
+        for (auto& it : items) {
+            if (s_faceGalTab == 1 && it.isCustom) continue;
+            if (s_faceGalTab == 2 && !it.isCustom) continue;
+            if (!ToLowerContains(it.title + L" " + it.subtitle, s_searchQuery)) continue;
+            vis.push_back(std::move(it));
+        }
+
+        if (vis.empty()) {
+            FillRR(s_d2dRT, s_br, cardFill, mainX, y, mainW, 60 * sc, 8 * sc);
+            DrawRR(s_d2dRT, s_br, cardRim, 1.0f, mainX, y, mainW, 60 * sc, 8 * sc);
+            DrawTextStr(s_d2dRT, s_br, mutedFg, L"No clock faces match this filter. Import a .wdcface file or switch tabs.", fSub, D2R(mainX + 18 * sc, y, mainW - 36 * sc, 60 * sc));
+            y += 72 * sc;
+            return;
+        }
+
+        int cols = (mainW >= 540 * sc) ? 3 : 2;
+        float gap = 12 * sc;
+        float cw = (mainW - gap * (cols - 1)) / cols;
+        float imgH = cw * 0.56f;
+        float ch = imgH + 54 * sc;
+        for (size_t i = 0; i < vis.size(); ++i) {
+            const auto& it = vis[i];
+            int col = static_cast<int>(i % cols);
+            int row = static_cast<int>(i / cols);
+            D2D1_RECT_F cr = D2R(mainX + col * (cw + gap), y + row * (ch + gap), cw, ch);
+            D2D1_RECT_F pBtn = D2R(cr.right - 60 * sc, cr.top + 7 * sc + imgH + 15 * sc, 52 * sc, 24 * sc);
+
+            bool isMain = it.isCustom
+                ? (_wcsicmp(s_draft.customMainFace.c_str(), it.customFile.c_str()) == 0)
+                : (s_draft.customMainFace.empty() && static_cast<int>(s_draft.mainClock) == it.builtInVal);
+            bool isPeek = it.isCustom
+                ? (_wcsicmp(s_draft.customPeekFace.c_str(), it.customFile.c_str()) == 0)
+                : (s_draft.customPeekFace.empty() && s_draft.peekClockIdx == it.builtInVal + 1);
+
+            int hi = static_cast<int>(s_hits.size());
+            int pHi = hi + 1;
+            bool hov = (s_hoverHit == hi);
+            bool pHov = (s_hoverHit == pHi);
+            bool pPrs = (s_pressHit == pHi);
+            if (cr.bottom >= -20 && cr.top <= H + 20) {
+                FillRR(s_d2dRT, s_br, hov ? cardHov : cardFill, cr.left, cr.top, cw, ch, 8 * sc);
+                DrawRR(s_d2dRT, s_br, isMain ? acc : (hov ? ctrlRim : cardRim), isMain ? 2.0f * sc : 1.0f, cr.left, cr.top, cw, ch, 8 * sc);
+                float ix = cr.left + 7 * sc;
+                float iy = cr.top + 7 * sc;
+                float iw2 = cw - 14 * sc;
+                if (ID2D1Bitmap* tex = GetOrMakeThumbTex(it)) {
+                    s_d2dRT->PushAxisAlignedClip(D2R(ix, iy, iw2, imgH), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                    s_d2dRT->DrawBitmap(tex, D2R(ix, iy, iw2, imgH));
+                    s_d2dRT->PopAxisAlignedClip();
+                } else {
+                    FillRR(s_d2dRT, s_br, D2C(22, 28, 48, 1.0f), ix, iy, iw2, imgH, 5 * sc);
+                }
+                const wchar_t* tag = it.isCustom ? L"Custom" : L"Built-In";
+                FillRR(s_d2dRT, s_br, D2C(16, 20, 28, 0.72f), ix + 6 * sc, iy + 6 * sc, 56 * sc, 18 * sc, 4 * sc);
+                DrawTextStr(s_d2dRT, s_br, D2C(245, 248, 255, 0.96f), tag, fTinyC, D2R(ix + 6 * sc, iy + 6 * sc, 56 * sc, 18 * sc));
+                if (isMain) {
+                    FillRR(s_d2dRT, s_br, acc, ix + iw2 - 52 * sc, iy + 6 * sc, 46 * sc, 18 * sc, 4 * sc);
+                    DrawTextStr(s_d2dRT, s_br, accFg, L"\u2713 Main", fTinyC, D2R(ix + iw2 - 52 * sc, iy + 6 * sc, 46 * sc, 18 * sc));
+                }
+                DrawTextStr(s_d2dRT, s_br, mainFg, it.title, fLblSB, D2R(cr.left + 10 * sc, iy + imgH + 6 * sc, cw - 74 * sc, 20 * sc));
+                DrawTextStr(s_d2dRT, s_br, isMain ? acc : mutedFg, it.subtitle, fTiny, D2R(cr.left + 10 * sc, iy + imgH + 26 * sc, cw - 74 * sc, 16 * sc));
+                FillRR(s_d2dRT, s_br, isPeek ? (pPrs ? accPrs : acc) : (pPrs ? accPrs : (pHov ? accHov : ctrlBg)),
+                       pBtn.left, pBtn.top, pBtn.right - pBtn.left, pBtn.bottom - pBtn.top, 5 * sc);
+                if (!isPeek) {
+                    DrawRR(s_d2dRT, s_br, pHov ? acc : ctrlRim, 1.0f, pBtn.left, pBtn.top, pBtn.right - pBtn.left, pBtn.bottom - pBtn.top, 5 * sc);
+                }
+                DrawTextStr(s_d2dRT, s_br, (isPeek || pHov) ? accFg : mainFg, isPeek ? L"\u2713 Peek" : L"Peek", fTinyC, pBtn);
+            }
+            HitZone hz;
+            hz.type = HitZone::FaceGalCard;
+            hz.rc = cr;
+            hz.thumbMeta = it;
+            s_hits.push_back(hz);
+            HitZone pz;
+            pz.type = HitZone::FaceGalPeek;
+            pz.rc = pBtn;
+            pz.thumbMeta = it;
+            s_hits.push_back(pz);
+        }
+        int rows = static_cast<int>((vis.size() + cols - 1) / cols);
+        y += rows * (ch + gap) + 14 * sc;
+    };
+
+    if (!searching && s_curPage == 1) DrawFaceGallery();
     if (!searching && s_curPage == 5) DrawGallery();
 
     int totalMatches = 0;
@@ -14552,7 +15537,7 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         if (MessageBoxW(hwnd, L"Reset all saved clock overrides back to Windhawk settings?\n\n(Your Island Settings stay unchanged.)", L"Wave Desktop Clock", MB_YESNO | MB_ICONQUESTION) == IDYES)
                             if (HWND ctrl = g_controllerHwnd.load()) PostMessageW(ctrl, kMsgResetAll, 0, 0);
                     } else if (hz.idx == 2) {
-                        std::wstring d = GetCustomSceneriesDir(); if (!d.empty()) ShellExecuteW(hwnd, L"open", d.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                        std::wstring d = GetCustomSceneriesDir(true); if (!d.empty()) ShellExecuteW(hwnd, L"open", d.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                     } else if (hz.idx == 3) {
                         ShellExecuteW(hwnd, L"open", L"https://github.com/rockinggreninja-bot/wave-desktop-clock-sceneries", nullptr, nullptr, SW_SHOWNORMAL);
                     }
@@ -14594,11 +15579,63 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case HitZone::RowBtn:
                     if (hz.fn) hz.fn();
                     InvalidateRect(hwnd, nullptr, FALSE); break;
+                case HitZone::FaceGalTab:
+                    CloseComboPopup();
+                    s_faceGalTab = hz.idx;
+                    s_scrollY = 0;
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                    break;
+                case HitZone::FaceGalAct:
+                    if (hz.idx == 0) {
+                        if (HWND ctrl = g_controllerHwnd.load()) {
+                            PostMessageW(ctrl, kMsgImportFace, 0, 0);
+                        }
+                    } else if (hz.idx == 1) {
+                        std::wstring d = GetCustomFacesDir(true);
+                        if (!d.empty()) {
+                            ShellExecuteW(hwnd, L"open", d.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                        }
+                    } else if (hz.idx == 2) {
+                        if (HWND ctrl = g_controllerHwnd.load()) {
+                            PostMessageW(ctrl, kMsgRefreshFaces, 0, 0);
+                        }
+                    }
+                    break;
+                case HitZone::FaceGalCard: {
+                    const auto& it = hz.thumbMeta;
+                    if (it.isCustom) {
+                        s_draft.customMainFace = it.customFile;
+                    } else {
+                        s_draft.customMainFace.clear();
+                        s_draft.mainClock = static_cast<MainClockMode>(it.builtInVal);
+                    }
+                    PushDraftLive();
+                    break;
+                }
+                case HitZone::FaceGalPeek: {
+                    const auto& it = hz.thumbMeta;
+                    if (it.isCustom) {
+                        if (_wcsicmp(s_draft.customPeekFace.c_str(), it.customFile.c_str()) == 0) {
+                            s_draft.customPeekFace.clear();
+                        } else {
+                            s_draft.customPeekFace = it.customFile;
+                        }
+                    } else {
+                        s_draft.customPeekFace.clear();
+                        if (s_draft.peekClockIdx == it.builtInVal + 1) {
+                            s_draft.peekClockIdx = 0;
+                        } else {
+                            s_draft.peekClockIdx = it.builtInVal + 1;
+                        }
+                    }
+                    PushDraftLive();
+                    break;
+                }
                 case HitZone::GalTab:
                     CloseComboPopup(); s_galleryTab = hz.idx; s_scrollY = 0; InvalidateRect(hwnd, nullptr, FALSE); break;
                 case HitZone::GalAct:
                     if (hz.idx == 0) { if (HWND ctrl = g_controllerHwnd.load()) PostMessageW(ctrl, kMsgImportScenery, 0, 0); }
-                    else if (hz.idx == 1) { std::wstring d = GetCustomSceneriesDir(); if (!d.empty()) ShellExecuteW(hwnd, L"open", d.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
+                    else if (hz.idx == 1) { std::wstring d = GetCustomSceneriesDir(true); if (!d.empty()) ShellExecuteW(hwnd, L"open", d.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
                     else if (hz.idx == 2) { if (HWND ctrl = g_controllerHwnd.load()) PostMessageW(ctrl, kMsgRefreshGallery, 0, 0); }
                     else if (hz.idx == 3) { ShellExecuteW(hwnd, L"open", L"https://github.com/rockinggreninja-bot/wave-desktop-clock-sceneries", nullptr, nullptr, SW_SHOWNORMAL); }
                     break;
@@ -15015,9 +16052,12 @@ void ShowContextMenu(HWND hwnd, POINT pt) {
     if (cmd == 0) return;
 
     if (cmd == IDM_SETTINGS_OPEN) {
+        RefreshCustomFacesMailbox();
+        BuildFluentFaceThumbs();
         { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; g_fluentCustomPresets = ListCustomPresetNames(); }
         WdcFluent::Show(0);
     } else if (cmd == IDM_GALLERY_OPEN) {
+        RefreshCustomFacesMailbox();
         { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; g_fluentCustomPresets = ListCustomPresetNames(); }
         WdcFluent::Show(5);
     } else if (cmd >= IDM_PRESET_MINIMAL && cmd <= IDM_PRESET_BC_MOON) {
@@ -15067,18 +16107,27 @@ void DestroyAllInstances() {
 }
 
 void ApplyDesktopParenting(HWND hwnd) {
-    if (!hwnd) return;
+    if (!hwnd) {
+        return;
+    }
+    LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     if (g_settings.pinBehindIcons) {
         HWND worker = FindDesktopIconWorkerW();
         if (worker) {
+            style &= ~static_cast<LONG_PTR>(WS_POPUP);
+            style |= static_cast<LONG_PTR>(WS_CHILD);
+            SetWindowLongPtrW(hwnd, GWL_STYLE, style);
             SetParent(hwnd, worker);
-            SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
             return;
         }
     }
     SetParent(hwnd, nullptr);
+    style &= ~static_cast<LONG_PTR>(WS_CHILD);
+    style |= static_cast<LONG_PTR>(WS_POPUP);
+    SetWindowLongPtrW(hwnd, GWL_STYLE, style);
     SetWindowPos(hwnd, g_settings.pinToDesktop ? HWND_BOTTOM : HWND_TOP,
-                 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
 void CreateClockInstances() {
@@ -15227,6 +16276,15 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_DISPLAYCHANGE:
             PostMessageW(hwnd, kMsgRebuildWindows, 0, 0);
             return 0;
+
+        default: {
+            static const UINT s_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+            if (s_msgTaskbarCreated != 0 && msg == s_msgTaskbarCreated && g_settings.pinBehindIcons) {
+                PostMessageW(hwnd, kMsgRebuildWindows, 0, 0);
+                return 0;
+            }
+            break;
+        }
 
         case WM_NCHITTEST:
             return HTCLIENT;
@@ -15452,6 +16510,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
             }
 
+            RefreshCustomFacesMailbox();
             { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; g_fluentCustomPresets = ListCustomPresetNames(); }
             if (g_settings.monitorMode != prevMonMode ||
                 g_settings.monitorNumber != prevMonNum ||
@@ -15502,6 +16561,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         case kMsgApplyPreset:
             ApplyScenePreset(static_cast<int>(wp));
+            RefreshCustomFacesMailbox();
             { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; g_fluentCustomPresets = ListCustomPresetNames(); }
             WdcFluent::NotifyRefresh();
             return 0;
@@ -15517,6 +16577,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case kMsgLoadPreset: {
             std::wstring nm, data; { std::lock_guard<std::mutex> lk(g_fluentMtx); nm = g_fluentPresetName; }
             if (LoadCustomPresetFromReg(nm, data)) ApplySerializedPreset(data);
+            RefreshCustomFacesMailbox();
             { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; g_fluentCustomPresets = ListCustomPresetNames(); }
             WdcFluent::NotifyRefresh();
             return 0;
@@ -15554,6 +16615,23 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (ImportCustomSceneryWithDialog(hwnd)) {
                 BuildFluentGalleryThumbs();
                 { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; }
+                WdcFluent::NotifyRefresh();
+                WdcFluent::NotifyThumbsReady();
+            }
+            return 0;
+        case kMsgRefreshFaces:
+            RefreshCustomFacesMailbox();
+            BuildFluentFaceThumbs();
+            WdcFluent::NotifyRefresh();
+            WdcFluent::NotifyThumbsReady();
+            return 0;
+        case kMsgImportFace:
+            if (ImportCustomFaceWithDialog(hwnd)) {
+                BuildFluentFaceThumbs();
+                {
+                    std::lock_guard<std::mutex> lk(g_fluentMtx);
+                    g_fluentSavedSnap = g_settings;
+                }
                 WdcFluent::NotifyRefresh();
                 WdcFluent::NotifyThumbsReady();
             }
@@ -15604,16 +16682,20 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
     HWND ctrl = CreateWindowExW(0, kWndClassName, L"WaveClockCtrl", 0,
                                 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
     g_controllerHwnd.store(ctrl);
+    RefreshCustomFacesMailbox();
+    BuildFluentFaceThumbs();
     { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; g_fluentCustomPresets = ListCustomPresetNames(); }
     CreateClockInstances();
     g_threadStartOk = (ctrl != nullptr);
     if (g_readyEvent) SetEvent(g_readyEvent);
 
-    MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == WM_QUIT) break;
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+    if (ctrl) {
+        MSG msg;
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            if (msg.message == WM_QUIT) break;
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
     }
 
     g_controllerHwnd.store(nullptr);
