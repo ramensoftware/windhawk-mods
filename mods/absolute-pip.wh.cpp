@@ -6,9 +6,7 @@
 // @author          domainmaster909-coder
 // @github          https://github.com/domainmaster909-coder
 // @include         windhawk.exe
-// @include         windhawk-mod.exe
-// @include         windhawk-mod-uiaccess.exe
-// @compilerOptions -lole32 -loleaut32 -luuid -ldwmapi -lshell32
+// @compilerOptions -lole32 -luuid -ldwmapi -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -39,6 +37,8 @@ every virtual desktop and keeps playing while you switch desktops with
   `IsViewPinned` is checked first, and only windows that `IsViewPinned`
   confirms are not yet pinned are pinned with `PinView`. The COM objects are
   cached and transparently re-created if explorer.exe restarts.
+* When the mod is disabled or unloaded, it unpins the windows it pinned
+  itself. Windows that were already pinned are left as they are.
 * The worker thread owns a message queue, the WinEvent hooks, the retry timer,
   and the COM interfaces. Startup is **verified**: the worker reports its
   initialization result (COM initialization, window class registration,
@@ -61,16 +61,15 @@ and `widget_hwnd_utils.cc`):
 
 * Window class: `Chrome_WidgetWin_1`
 * Styles: `WS_CAPTION | WS_THICKFRAME | WS_SYSMENU` (custom resizable frame)
-  and **no** `WS_MAXIMIZEBOX` / `WS_MINIMIZEBOX` (the PiP window cannot be
-  maximized or minimized)
+  and **no** `WS_MAXIMIZEBOX` (the PiP window cannot be maximized)
 * Extended style: `WS_EX_TOPMOST` (PiP windows are always-on-top by default)
   and no `WS_EX_APPWINDOW` (no taskbar button)
 * Size between 284x160 and 80% of the work area
 * Native window title: "Picture in Picture" (localized by the browser)
 
-The mod requires the class, the process, the style signature, and the size
-envelope, and then scores the remaining signals (topmost, non-maximizable,
-size, no owner window, no taskbar button, title). The window title and the
+The mod requires the class, the process, and the style signature, and then
+scores the remaining signals (topmost, size, no owner window, no taskbar
+button, title). The window title and the
 owner window are only **weighted** signals - neither is required, so localized
 browsers and PiP windows with unusual ownership still reach the pin threshold
 through the style-based detection. Ordinary browser windows, popups, DevTools,
@@ -79,12 +78,9 @@ menus, and tooltips never reach the pin threshold.
 Windows that pass detection are pinned with a short retry cycle (up to 3
 seconds) which absorbs PiP initialization delays and re-validates the window
 and its process before every attempt, so stale or reused HWND values are never
-pinned blindly. Tracked windows also carry a window property that dies with
-the window, so if Windows reuses an HWND value for a new window after the
-tracked one was destroyed, the stale tracking entries are detected and cleared
-instead of suppressing the new window. Pre-existing PiP windows are detected
-with an `EnumWindows` scan when the mod loads, whenever automatic pinning is
-re-enabled, and whenever the browser process filter changes.
+pinned blindly. Pre-existing PiP windows are detected
+with an `EnumWindows` scan when the mod loads and whenever the browser process
+filter changes.
 
 ## Browser support
 
@@ -95,14 +91,8 @@ re-enabled, and whenever the browser process filter changes.
 
 ## Settings
 
-* **Enable automatic pinning** - turn the whole feature on or off. Disabling
-  clears the pending pin queue; existing windows keep their pinned state.
-  Re-enabling rescans all open windows, so PiP windows that were opened while
-  the mod was disabled are detected again.
-* **Browser process names** - the list of browser executables to watch.
+* **Extra browser process names** - additional browser executables to watch.
   Changing the list rescans all open windows under the new filters.
-* **Diagnostic logging** - log detection, scoring, and pinning details to the
-  Windhawk log for troubleshooting.
 
 ## Compatibility
 
@@ -113,9 +103,6 @@ re-enabled, and whenever the browser process filter changes.
 
 ## Known limitations
 
-* Windows that were pinned stay pinned after the mod is disabled or unloaded.
-  A window can be unpinned from the taskbar context menu ("Show this window on
-  all desktops") or with a pin/unpin mod such as Virtual Desktop Helper.
 * Within one mod session, a window that was pinned by the mod is not pinned
   again if you unpin it manually; the mod respects that choice. It pins the
   window again on the next scan after a mod reload or Windows relogin.
@@ -123,11 +110,6 @@ re-enabled, and whenever the browser process filter changes.
   moments after the window is created (before the mod evaluates it) and the
   browser language is not English, the window may not be detected until its
   title or visibility changes again.
-* If the browser runs at a higher integrity level than the Windhawk tool
-  process (e.g. an elevated browser), the window property used for HWND reuse
-  detection cannot be set on its windows (UIPI). Reuse handling then falls
-  back to the destruction-event cleanup and the per-attempt window and
-  process revalidation.
 * Firefox-based detection needs an English browser UI.
 * Chromium's Document Picture-in-Picture (the `documentPictureInPicture` web
   API popup) uses a frameless `TYPE_POPUP` window and is not pinned.
@@ -135,13 +117,14 @@ re-enabled, and whenever the browser process filter changes.
   for PiP windows) is a documented no-op on Windows; this mod provides the
   missing shell integration. If a future Chromium version pins PiP windows
   natively, the mod detects that via `IsViewPinned` and stays passive.
+* Avoid running it together with another mod that pins windows, such as
+  Secondary Monitor Pin. When that mod unpins a PiP window, this mod does not
+  pin it again.
 
 ## Troubleshooting
 
-Enable **Diagnostic logging** in the mod settings and open the mod details in
-Windhawk (Advanced > Show mod logs). Every class-matching window is logged with
-its process, title, size, style, and score, and every pin attempt is logged
-with the COM result code.
+Turn on logging for the mod in Windhawk (Advanced > Show mod logs). Detected
+windows and every pin attempt are logged.
 
 ## Credits
 
@@ -154,30 +137,15 @@ with the COM result code.
 
 // ==WindhawkModSettings==
 /*
-- EnableAutoPin: true
-  $name: Enable automatic pinning
-  $description: >-
-    Automatically pin detected browser Picture-in-Picture windows on all
-    virtual desktops as soon as they are created. Already pinned windows are
-    left untouched. When disabled, new windows are not pinned and the pending
-    pin queue is cleared; windows that are already pinned stay pinned.
-    Re-enabling rescans all open windows.
-
 - ProcessNames: [""]
   $name: Extra browser process names
   $description: >-
-    Executable names of Chromium-based browsers whose Picture-in-Picture
-    windows should be pinned, one entry per line. Matching is
-    case-insensitive. A full image path (C:\Path\To\browser.exe) can also be
-    used to restrict pinning to a specific installation. Examples for other
-    browsers: chrome.exe, msedge.exe, chromium.exe, vivaldi.exe, opera.exe.
-    Brave, Helium, Thorium, Chrome, Edge, Firefox and Mullvad are always on.
-
-- DiagnosticLogging: false
-  $name: Diagnostic logging
-  $description: >-
-    Log detailed window detection, scoring, and pinning activity to the
-    Windhawk log for troubleshooting.
+    Executable names of additional browsers whose Picture-in-Picture windows
+    should be pinned, one entry per line. Matching is case-insensitive. A full
+    image path (C:\Path\To\browser.exe) can also be used to restrict pinning
+    to a specific installation. Examples: vivaldi.exe, opera.exe,
+    librewolf.exe. Brave, Helium, Thorium, Chrome, Edge, Firefox and Mullvad
+    are always on.
 */
 // ==/WindhawkModSettings==
 
@@ -186,6 +154,7 @@ with the COM result code.
 #include <objbase.h>
 #include <shellapi.h>
 #include <shobjidl.h>
+#include <windhawk_utils.h>
 
 #include <atomic>
 #include <cwctype>
@@ -204,10 +173,6 @@ with the COM result code.
 // uncloak detection, so the correct value is defined explicitly.
 #ifndef EVENT_OBJECT_UNCLOAKED
 #define EVENT_OBJECT_UNCLOAKED 0x8018
-#endif
-
-#ifndef DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
-#define DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 ((DPI_AWARENESS_CONTEXT)-4)
 #endif
 
 #ifndef MIDL_INTERFACE
@@ -293,16 +258,12 @@ IVirtualDesktopPinnedApps : public IUnknown {
 // Constants
 //=============================================================================
 
-// Detection score threshold. A real Chromium PiP window scores 8 or more
-// (topmost 3 + non-maximizable 2 + size 1 + no owner 1 + no taskbar button 1,
-// plus 4 when the title matches). Ordinary browser windows, popups, DevTools,
-// menus, and tooltips stay below the threshold - see the mod readme for the
-// per-window-class score analysis.
-static constexpr int kPipScoreThreshold = 6;
+// Detection score threshold for windows that pass the hard checks in
+// EvaluateWindow.
+static constexpr int kPipScoreThreshold = 4;
 
 // Window signals.
 static constexpr int kScoreTopmost = 3;        // WS_EX_TOPMOST (PiP default)
-static constexpr int kScoreNonMaximizable = 2; // no WS_MAXIMIZEBOX
 static constexpr int kScoreSizeInRange = 1;    // within PiP size envelope
 static constexpr int kScoreTitleMatch = 4;     // "picture in picture" title
 static constexpr int kScoreNoOwner = 1;        // no owner window (weighted, not required)
@@ -336,17 +297,7 @@ static constexpr wchar_t kWorkerWindowClassName[] = L"AbsolutePipWorkerWindow";
 static constexpr DWORD kWorkerStartupTimeoutMs = 15000;
 static constexpr DWORD kWorkerShutdownTimeoutMs = 10000;
 
-// Property name that marks a tracked window instance (see
-// IsTrackedWindowInstance below).
-static constexpr PCWSTR kTrackedWindowPropName = L"AbsolutePip.Tracked";
-
-// Marker value written into the tracking property. The exact value is
-// checked before the property is removed during shutdown, so a property
-// belonging to another component is never removed.
-static constexpr INT_PTR kTrackedWindowPropValue = 1;
-
-// Fallback when the configured process list is empty, so an accidentally
-// emptied list cannot silently disable the mod.
+// Browsers that are always watched, in addition to the configured ones.
 static constexpr PCWSTR kDefaultProcessNames[] = {
     L"brave.exe",  L"helium.exe", L"thorium.exe", L"chrome.exe",
     L"msedge.exe", L"firefox.exe", L"mullvadbrowser.exe"};
@@ -356,8 +307,6 @@ static constexpr PCWSTR kDefaultProcessNames[] = {
 // worker starts; there is no concurrent access)
 //=============================================================================
 
-static bool g_enableAutoPin = true;
-static bool g_diagnosticLogging = false;
 static std::vector<std::wstring> g_processNames;  // lowercase entries
 
 //=============================================================================
@@ -368,9 +317,6 @@ static IServiceProvider* g_pServiceProvider = nullptr;
 static IApplicationViewCollection* g_pViewCollection = nullptr;
 static IVirtualDesktopPinnedApps* g_pPinnedApps = nullptr;
 static bool g_comInitialized = false;
-// Incremented whenever the COM objects are dropped, so callers can tell that
-// objects obtained before a reconnect belong to the old explorer instance.
-static unsigned g_apiGeneration = 0;
 
 //=============================================================================
 // Worker thread state (worker thread only, no locking required)
@@ -391,21 +337,14 @@ static std::unordered_map<HWND, int> g_pendingPins;
 // pinned window, and makes the mod respect a manual unpin within a session.
 static std::unordered_set<HWND> g_pinnedViews;
 
+// Windows this mod pinned itself. They are unpinned when the mod unloads.
+// Kept across Explorer restarts.
+static std::unordered_set<HWND> g_pinnedByMod;
+
 // Windows whose pin attempt budget was exhausted (e.g. the shell service was
 // temporarily unavailable). Cleared on window destruction and on rescans so
 // windows get fresh chances after settings or service changes.
 static std::unordered_set<HWND> g_abandoned;
-
-// Windows for which the tracking property (kTrackedWindowPropName) was set
-// successfully. The missing-property HWND-reuse check is only conclusive for
-// these windows: when SetPropW() failed (e.g. a higher-integrity window under
-// UIPI), the property was never present on the live tracked window, so its
-// absence proves nothing about HWND reuse. Unmarked windows keep their
-// tracking entries and rely on the destruction-event cleanup instead. Entries
-// are removed together with the other tracking entries (destruction events,
-// stale-entry cleanup), and the properties themselves are removed during
-// worker shutdown.
-static std::unordered_set<HWND> g_propertyMarkedWindows;
 
 // Per-process image path cache (PID -> lowercase image path + creation time).
 // The creation time makes PID reuse detectable: if the process was restarted,
@@ -484,14 +423,10 @@ static std::wstring TrimString(std::wstring s) {
 //=============================================================================
 
 static void LoadSettings() {
-  g_enableAutoPin = Wh_GetIntSetting(L"EnableAutoPin") != 0;
-  g_diagnosticLogging = Wh_GetIntSetting(L"DiagnosticLogging") != 0;
-
   g_processNames.clear();
   for (int i = 0;; i++) {
-    PCWSTR rawEntry = Wh_GetStringSetting(L"ProcessNames[%d]", i);
-    std::wstring entry = rawEntry ? rawEntry : L"";
-    Wh_FreeStringSetting(rawEntry);
+    std::wstring entry =
+        WindhawkUtils::StringSetting::make(L"ProcessNames[%d]", i).get();
 
     entry = TrimString(std::move(entry));
     if (entry.empty()) {
@@ -516,8 +451,7 @@ static void LoadSettings() {
     g_processNames.emplace_back(defaultName);
   }
 
-  Wh_Log(L"LoadSettings: enableAutoPin=%d, diagnosticLogging=%d, processNames=%u",
-         g_enableAutoPin ? 1 : 0, g_diagnosticLogging ? 1 : 0,
+  Wh_Log(L"LoadSettings: processNames=%u",
          static_cast<unsigned>(g_processNames.size()));
 }
 
@@ -532,8 +466,6 @@ static bool IsServerGone(HRESULT hr) {
 }
 
 static void CleanupVirtualDesktopAPI() {
-  ++g_apiGeneration;
-
   // Check if Explorer is still running - if not, skip Release calls to avoid
   // hangs (pattern from Virtual Desktop Helper).
   HWND hShell = GetShellWindow();
@@ -613,19 +545,13 @@ static PinResult PinWindow(HWND hwnd, bool* outAlreadyPinned, HRESULT* outHr) {
     return PinResult::kRetry;
   }
 
-  unsigned generation = g_apiGeneration;
-
   IApplicationView* view = nullptr;
   HRESULT hr = g_pViewCollection->GetViewForHwnd(hwnd, &view);
   if (FAILED(hr) || !view) {
     *outHr = hr;
-    if (g_diagnosticLogging) {
-      Wh_Log(L"GetViewForHwnd failed (hwnd=%p): 0x%08X", (void*)hwnd, hr);
-    }
-    if (IsServerGone(hr) && ReinitializeVirtualDesktopAPI() &&
-        generation != g_apiGeneration) {
-      // Reconnected to a restarted explorer; the next retry will use the
-      // fresh objects.
+    Wh_Log(L"GetViewForHwnd failed (hwnd=%p): 0x%08X", (void*)hwnd, hr);
+    if (IsServerGone(hr)) {
+      ReinitializeVirtualDesktopAPI();
     }
     return PinResult::kRetry;
   }
@@ -649,13 +575,36 @@ static PinResult PinWindow(HWND hwnd, bool* outAlreadyPinned, HRESULT* outHr) {
     return PinResult::kPinned;
   }
 
-  if (g_diagnosticLogging) {
-    Wh_Log(L"IsViewPinned/PinView failed (hwnd=%p): 0x%08X", (void*)hwnd, hr);
-  }
+  Wh_Log(L"IsViewPinned/PinView failed (hwnd=%p): 0x%08X", (void*)hwnd, hr);
   if (IsServerGone(hr)) {
     ReinitializeVirtualDesktopAPI();
   }
   return PinResult::kRetry;
+}
+
+// Unpins the windows this mod pinned, so that disabling the mod undoes its
+// effect. Windows that were already pinned are not in the set.
+static void UnpinWindowsPinnedByMod() {
+  if (!g_pinnedByMod.empty() && GetShellWindow() &&
+      InitializeVirtualDesktopAPI()) {
+    for (HWND hwnd : g_pinnedByMod) {
+      if (!IsWindow(hwnd)) {
+        continue;
+      }
+
+      IApplicationView* view = nullptr;
+      HRESULT hr = g_pViewCollection->GetViewForHwnd(hwnd, &view);
+      if (IsServerGone(hr) && ReinitializeVirtualDesktopAPI()) {
+        hr = g_pViewCollection->GetViewForHwnd(hwnd, &view);
+      }
+      if (SUCCEEDED(hr) && view) {
+        hr = g_pPinnedApps->UnpinView(view);
+        view->Release();
+      }
+      Wh_Log(L"Unpin (hwnd=%p): 0x%08X", (void*)hwnd, hr);
+    }
+  }
+  g_pinnedByMod.clear();
 }
 
 //=============================================================================
@@ -664,10 +613,8 @@ static PinResult PinWindow(HWND hwnd, bool* outAlreadyPinned, HRESULT* outHr) {
 
 struct PipEvaluation {
   bool isPip = false;
-  bool classMatched = false;
   int score = 0;
   bool topmost = false;
-  bool nonMaximizable = false;
   bool sizeOk = false;
   bool titleOk = false;
   bool noOwner = false;
@@ -742,12 +689,9 @@ static bool GetWindowProcessImagePath(HWND hwnd, DWORD* outPid,
   HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
   if (!process) {
     // Missing or inaccessible process (e.g. elevated browser while the tool
-    // process is not). The window is not a candidate; the failure is logged
-    // when diagnostic logging is enabled.
-    if (g_diagnosticLogging) {
-      Wh_Log(L"OpenProcess failed for PID %lu (hwnd=%p): %lu", pid,
-             (void*)hwnd, GetLastError());
-    }
+    // process is not). The window is not a candidate.
+    Wh_Log(L"OpenProcess failed for PID %lu (hwnd=%p): %lu", pid,
+           (void*)hwnd, GetLastError());
     return false;
   }
 
@@ -809,6 +753,7 @@ static bool IsConfiguredBrowserProcess(const std::wstring& imagePathLower) {
 //   * WS_CAPTION | WS_THICKFRAME present (PiP has a custom resizable frame;
 //     menus, tooltips, and frameless popups fail this gate)
 //   * not cloaked
+//   * no WS_MAXIMIZEBOX (Firefox instead: topmost and PiP title)
 //   * process image matches the configured browser list
 // The remaining signals are weighted; owner window state and the taskbar
 // button are weighted instead of required, so unusual ownership does not
@@ -829,7 +774,6 @@ static PipEvaluation EvaluateWindow(HWND hwnd) {
   if (!mozilla && wcscmp(className, L"Chrome_WidgetWin_1") != 0) {
     return evaluation;
   }
-  evaluation.classMatched = true;
 
   if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || IsZoomed(hwnd)) {
     return evaluation;
@@ -859,36 +803,35 @@ static PipEvaluation EvaluateWindow(HWND hwnd) {
     return evaluation;
   }
 
+  // Cheap checks before opening the process. PiP can't be maximized; without
+  // this gate, a normal browser window whose tab title says "picture in
+  // picture" would reach the pin threshold.
+  if (!mozilla && (style & WS_MAXIMIZEBOX)) {
+    return evaluation;
+  }
+
+  WCHAR title[256] = {};
+  GetWindowTextW(hwnd, title, ARRAYSIZE(title));
+  if (mozilla &&
+      (!(exStyle & WS_EX_TOPMOST) || !TitleIndicatesPip(title))) {
+    return evaluation;
+  }
+
   // Process filter.
   DWORD pid = 0;
   std::wstring imagePathLower;
   if (!GetWindowProcessImagePath(hwnd, &pid, &imagePathLower) ||
       !IsConfiguredBrowserProcess(imagePathLower)) {
-    if (g_diagnosticLogging) {
-      Wh_Log(L"Class-matched window rejected (hwnd=%p, class=%s): process not in filter",
-             (void*)hwnd, className);
-    }
     return evaluation;
   }
 
   evaluation.pid = pid;
   evaluation.processImagePath = std::move(imagePathLower);
 
-  // Hard gate: PiP can't be maximized. Without this, a normal browser window
-  // whose tab title says "picture in picture" reaches the pin threshold.
-  if (!mozilla && (style & WS_MAXIMIZEBOX)) {
-    return evaluation;
-  }
-
   // Score the remaining PiP signals.
   evaluation.topmost = (exStyle & WS_EX_TOPMOST) != 0;
   if (evaluation.topmost) {
     evaluation.score += kScoreTopmost;
-  }
-
-  evaluation.nonMaximizable = (style & WS_MAXIMIZEBOX) == 0;
-  if (evaluation.nonMaximizable) {
-    evaluation.score += kScoreNonMaximizable;
   }
 
   evaluation.noOwner = GetWindow(hwnd, GW_OWNER) == nullptr;
@@ -925,16 +868,14 @@ static PipEvaluation EvaluateWindow(HWND hwnd) {
     }
   }
 
-  WCHAR title[256] = {};
-  GetWindowTextW(hwnd, title, ARRAYSIZE(title));
   evaluation.title = title;
   evaluation.titleOk = TitleIndicatesPip(evaluation.title);
   if (evaluation.titleOk) {
     evaluation.score += kScoreTitleMatch;
   }
 
-  evaluation.isPip = mozilla ? evaluation.topmost && evaluation.titleOk
-                             : evaluation.score >= kPipScoreThreshold;
+  // Firefox windows already passed the topmost and title checks above.
+  evaluation.isPip = mozilla || evaluation.score >= kPipScoreThreshold;
   return evaluation;
 }
 
@@ -960,94 +901,7 @@ static void EnsurePinTimer() {
   }
 }
 
-// A tracked window (pending, pinned, or abandoned) carries a property that
-// identifies the exact window instance the tracking entries were created
-// for. The property list dies with the window, so if Windows reuses an HWND
-// value for a different window after the tracked window was destroyed, the
-// property is gone and the stale entries are detected and cleared instead of
-// silently suppressing the new window.
-//
-// The property is only conclusive for windows whose SetPropW() call actually
-// succeeded (those are recorded in g_propertyMarkedWindows). For unmarked
-// windows the property was never present, so a missing property proves
-// nothing about HWND reuse: a live unmarked window is always treated as
-// still being the tracked instance, and its lifecycle is handled by the
-// destruction-event cleanup. Callers that run the missing-property reuse
-// check must only invoke this for HWNDs recorded in g_propertyMarkedWindows
-// (see TryEnqueueCandidate).
-static bool IsTrackedWindowInstance(HWND hwnd) {
-  if (!hwnd || !IsWindow(hwnd)) {
-    return false;
-  }
-  if (g_propertyMarkedWindows.count(hwnd) == 0) {
-    // SetPropW() never succeeded for this window: the property cannot be
-    // used to decide anything here, and a live window stays the tracked
-    // instance.
-    return true;
-  }
-  return GetPropW(hwnd, kTrackedWindowPropName) ==
-         (HANDLE)kTrackedWindowPropValue;
-}
-
-static void ForgetStaleTrackingEntries(HWND hwnd) {
-  const bool pendingErased = g_pendingPins.erase(hwnd) > 0;
-  const bool pinnedErased = g_pinnedViews.erase(hwnd) > 0;
-  const bool abandonedErased = g_abandoned.erase(hwnd) > 0;
-  const bool propertyMarkedErased = g_propertyMarkedWindows.erase(hwnd) > 0;
-  if (pendingErased && g_pendingPins.empty()) {
-    StopPinTimer();
-  }
-  if (pendingErased || pinnedErased || abandonedErased || propertyMarkedErased) {
-    Wh_Log(L"Stale tracking entries cleared for reused HWND %p", (void*)hwnd);
-  }
-}
-
-// Best-effort worker-shutdown cleanup: removes the tracking properties this
-// mod created on windows that are still alive. A property is removed only
-// when it still holds this mod's marker value, so a property that belongs to
-// another component is never removed. Properties on destroyed windows died
-// with the window and need no cleanup.
-static void CleanupTrackedWindowProperties() {
-  unsigned removedCount = 0;
-  for (HWND hwnd : g_propertyMarkedWindows) {
-    if (!IsWindow(hwnd)) {
-      continue;  // The property died with the window.
-    }
-    if (GetPropW(hwnd, kTrackedWindowPropName) !=
-        (HANDLE)kTrackedWindowPropValue) {
-      continue;  // Not this mod's marker value - never remove it.
-    }
-    if (RemovePropW(hwnd, kTrackedWindowPropName)) {
-      ++removedCount;
-    }
-  }
-  if (removedCount) {
-    Wh_Log(L"Removed %u tracking window property value(s) during shutdown",
-           removedCount);
-  }
-}
-
 static void TryEnqueueCandidate(HWND hwnd) {
-  // HWND reuse guard: if this HWND is still tracked but no longer carries the
-  // tracking property, the tracked window instance was destroyed and Windows
-  // reused the HWND value for a different window. Clear the stale entries so
-  // the new window is evaluated on its own merits instead of being
-  // suppressed by them.
-  //
-  // The missing-property check is only conclusive for windows whose
-  // SetPropW() actually succeeded (g_propertyMarkedWindows). When SetPropW()
-  // failed, the property was never present on the - still live - tracked
-  // window, so a missing property must not be treated as evidence of HWND
-  // reuse: those windows keep their tracking entries (a manual unpin of an
-  // unmarked window is never undone here) and rely on the destruction-event
-  // cleanup instead.
-  if ((g_pendingPins.count(hwnd) || g_pinnedViews.count(hwnd) ||
-       g_abandoned.count(hwnd)) &&
-      g_propertyMarkedWindows.count(hwnd) &&
-      !IsTrackedWindowInstance(hwnd)) {
-    ForgetStaleTrackingEntries(hwnd);
-  }
-
   // Already handled windows are never re-queued: pinned windows stay pinned
   // (a manual unpin is respected within the session), and abandoned windows
   // only get new chances after a rescan or destruction.
@@ -1061,43 +915,12 @@ static void TryEnqueueCandidate(HWND hwnd) {
 
   PipEvaluation evaluation = EvaluateWindow(hwnd);
   if (!evaluation.isPip) {
-    if (g_diagnosticLogging && evaluation.classMatched) {
-      Wh_Log(L"Window rejected (hwnd=%p, pid=%lu, title=\"%s\", score=%d, "
-             L"topmost=%d, nonMaximizable=%d, sizeOk=%d, titleOk=%d, "
-             L"noOwner=%d, noAppWindow=%d)",
-             (void*)hwnd, evaluation.pid, evaluation.title.c_str(),
-             evaluation.score, evaluation.topmost ? 1 : 0,
-             evaluation.nonMaximizable ? 1 : 0, evaluation.sizeOk ? 1 : 0,
-             evaluation.titleOk ? 1 : 0, evaluation.noOwner ? 1 : 0,
-             evaluation.noAppWindow ? 1 : 0);
-    }
     return;
   }
 
-  // Mark the tracked window instance so that a later reuse of this HWND value
-  // can be detected. Best-effort: on failure (e.g. a higher-integrity window
-  // under UIPI), the window is still tracked normally, the failure is logged,
-  // and the missing property is never treated as evidence of HWND reuse -
-  // unmarked windows rely on the destruction-event cleanup. Windows whose
-  // mark actually succeeded are recorded in g_propertyMarkedWindows so the
-  // missing-property reuse check only ever runs for them.
-  if (SetPropW(hwnd, kTrackedWindowPropName, (HANDLE)kTrackedWindowPropValue)) {
-    g_propertyMarkedWindows.insert(hwnd);
-  } else if (g_diagnosticLogging) {
-    Wh_Log(L"SetPropW failed (hwnd=%p): %lu", (void*)hwnd, GetLastError());
-  }
   g_pendingPins[hwnd] = 0;
   Wh_Log(L"PiP window detected (hwnd=%p, pid=%lu, title=\"%s\", score=%d) - queued for pinning",
          (void*)hwnd, evaluation.pid, evaluation.title.c_str(), evaluation.score);
-  if (g_diagnosticLogging) {
-    Wh_Log(L"Detection details (hwnd=%p): process=%s, rect=(%ld,%ld)-(%ld,%ld), "
-           L"topmost=%d, nonMaximizable=%d, sizeOk=%d, titleOk=%d, noOwner=%d, noAppWindow=%d",
-           (void*)hwnd, evaluation.processImagePath.c_str(), evaluation.rect.left,
-           evaluation.rect.top, evaluation.rect.right, evaluation.rect.bottom,
-           evaluation.topmost ? 1 : 0, evaluation.nonMaximizable ? 1 : 0,
-           evaluation.sizeOk ? 1 : 0, evaluation.titleOk ? 1 : 0,
-           evaluation.noOwner ? 1 : 0, evaluation.noAppWindow ? 1 : 0);
-  }
   EnsurePinTimer();
 }
 
@@ -1108,12 +931,6 @@ static void ProcessPendingPins() {
   if (g_pendingPins.empty()) {
     // Nothing left to retry (e.g. the queue was emptied by a stale-entry
     // cleanup); stop the timer so nothing runs while idle.
-    StopPinTimer();
-    return;
-  }
-
-  if (!g_enableAutoPin) {
-    g_pendingPins.clear();
     StopPinTimer();
     return;
   }
@@ -1135,10 +952,8 @@ static void ProcessPendingPins() {
     // must pass the full detection pipeline (class, styles, process) again.
     PipEvaluation evaluation = EvaluateWindow(hwnd);
     if (!evaluation.isPip) {
-      if (g_diagnosticLogging) {
-        Wh_Log(L"Dropped candidate (hwnd=%p): no longer matches the PiP signature",
-               (void*)hwnd);
-      }
+      Wh_Log(L"Dropped candidate (hwnd=%p): no longer matches the PiP signature",
+             (void*)hwnd);
       g_pendingPins.erase(it);
       continue;
     }
@@ -1149,11 +964,10 @@ static void ProcessPendingPins() {
     if (result == PinResult::kPinned) {
       g_pinnedViews.insert(hwnd);
       if (alreadyPinned) {
-        if (g_diagnosticLogging) {
-          Wh_Log(L"PiP window is already pinned (hwnd=%p, pid=%lu)", (void*)hwnd,
-                 evaluation.pid);
-        }
+        Wh_Log(L"PiP window is already pinned (hwnd=%p, pid=%lu)", (void*)hwnd,
+               evaluation.pid);
       } else {
+        g_pinnedByMod.insert(hwnd);
         Wh_Log(L"PiP window pinned on all desktops (hwnd=%p, pid=%lu, process=%s)",
                (void*)hwnd, evaluation.pid, evaluation.processImagePath.c_str());
       }
@@ -1163,13 +977,11 @@ static void ProcessPendingPins() {
 
     ++it->second;
     if (it->second >= kMaxPinAttempts) {
-      if (g_diagnosticLogging) {
-        Wh_Log(L"Giving up pinning (hwnd=%p, pid=%lu) after %d attempts (last hr=0x%08X)",
-               (void*)hwnd, evaluation.pid, it->second, hr);
-      }
+      Wh_Log(L"Giving up pinning (hwnd=%p, pid=%lu) after %d attempts (last hr=0x%08X)",
+             (void*)hwnd, evaluation.pid, it->second, hr);
       g_abandoned.insert(hwnd);
       g_pendingPins.erase(it);
-    } else if (g_diagnosticLogging) {
+    } else {
       Wh_Log(L"Pin attempt %d/%d failed (hwnd=%p): 0x%08X - retrying",
              it->second, kMaxPinAttempts, (void*)hwnd, hr);
     }
@@ -1224,7 +1036,7 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook,
       g_pendingPins.erase(hwnd);
       g_pinnedViews.erase(hwnd);
       g_abandoned.erase(hwnd);
-      g_propertyMarkedWindows.erase(hwnd);
+      g_pinnedByMod.erase(hwnd);
       if (g_pendingPins.empty()) {
         StopPinTimer();
       }
@@ -1275,35 +1087,18 @@ static void RescanExistingWindows(PCWSTR reason) {
 // Settings changes (worker thread)
 //=============================================================================
 
-// Runs on the worker thread (kWMAppSettingsChanged). Reloading is also safe
-// when the enabling state or the filters did not change; a rescan happens
-// only when automatic pinning was re-enabled or the filters changed.
+// Runs on the worker thread (kWMAppSettingsChanged). A rescan happens only
+// when the browser list changed.
 static void HandleSettingsChanged() {
-  const bool wasEnabled = g_enableAutoPin;
   const std::vector<std::wstring> previousProcessNames = g_processNames;
 
   LoadSettings();
 
-  if (!g_enableAutoPin) {
-    // Pending queue cleanup when disabled. Existing windows keep their pinned
-    // state; windows that are already pinned are not re-evaluated until the
-    // feature is enabled again.
-    g_pendingPins.clear();
+  if (previousProcessNames != g_processNames) {
+    // Give every open window a fresh chance under the new list. Already
+    // pinned windows are skipped through g_pinnedViews.
     g_abandoned.clear();
-    StopPinTimer();
-    Wh_Log(L"Automatic pinning disabled; pending pin queue cleared");
-    return;
-  }
-
-  const bool reEnabled = !wasEnabled;
-  const bool filtersChanged = previousProcessNames != g_processNames;
-  if (reEnabled || filtersChanged) {
-    // Existing PiP windows must be detected again: clear the abandoned set so
-    // every window gets a fresh chance under the new settings, then scan all
-    // open windows (already pinned windows are skipped by g_pinnedViews).
-    g_abandoned.clear();
-    RescanExistingWindows(reEnabled ? L"automatic pinning re-enabled"
-                                    : L"browser process filters changed");
+    RescanExistingWindows(L"browser process filters changed");
   }
 }
 
@@ -1315,49 +1110,23 @@ static LRESULT CALLBACK WorkerWindowProc(HWND hwnd, UINT message, WPARAM wParam,
                                          LPARAM lParam) {
   switch (message) {
     case WM_TIMER:
-      if (wParam == kPinTimerId && g_workerThreadRunning) {
+      if (wParam == kPinTimerId) {
         ProcessPendingPins();
-      } else if (wParam == kShellTimerId && g_workerThreadRunning) {
+      } else if (wParam == kShellTimerId) {
         KillTimer(hwnd, kShellTimerId);
         CleanupVirtualDesktopAPI();
         g_pinnedViews.clear();
         g_abandoned.clear();
-        if (g_enableAutoPin) {
-          RescanExistingWindows(L"Explorer restarted");
-        }
+        RescanExistingWindows(L"Explorer restarted");
       }
       return 0;
 
     case kWMAppSettingsChanged:
-      if (g_workerThreadRunning) {
-        HandleSettingsChanged();
-      }
+      HandleSettingsChanged();
       return 0;
   }
 
   return DefWindowProc(hwnd, message, wParam, lParam);
-}
-
-static void EnablePerMonitorDpiAwareness() {
-  // The dedicated tool-mod process hosts only this mod, so process-wide DPI
-  // awareness is safe here and keeps GetWindowRect/MonitorFromWindow values
-  // physical on scaled and mixed-DPI monitor setups.
-  HMODULE user32 = GetModuleHandleW(L"user32.dll");
-  if (!user32) {
-    return;
-  }
-
-  using SetProcessDpiAwarenessContext_t = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
-  auto setProcessDpiAwarenessContext =
-      reinterpret_cast<SetProcessDpiAwarenessContext_t>(
-          GetProcAddress(user32, "SetProcessDpiAwarenessContext"));
-  if (setProcessDpiAwarenessContext) {
-    if (setProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) {
-      return;
-    }
-  }
-
-  SetProcessDPIAware();
 }
 
 static DWORD WINAPI WorkerThreadProc(LPVOID) {
@@ -1375,8 +1144,6 @@ static DWORD WINAPI WorkerThreadProc(LPVOID) {
     g_workerThreadRunning = false;
     return 1;
   }
-
-  EnablePerMonitorDpiAwareness();
 
   HINSTANCE module = GetModuleHandle(nullptr);
   WNDCLASSEXW windowClass = {};
@@ -1478,65 +1245,21 @@ static DWORD WINAPI WorkerThreadProc(LPVOID) {
   }
 
   // Authoritative settings load: captures any change made while the thread
-  // was starting. Then pin PiP windows that already exist (mod loaded while a
-  // PiP was open, or automatic pinning was just enabled).
+  // was starting. Then pin PiP windows that already exist.
   LoadSettings();
-  if (g_enableAutoPin) {
-    RescanExistingWindows(L"initial scan");
-  } else {
-    Wh_Log(L"Automatic pinning is disabled by settings");
-  }
+  RescanExistingWindows(L"initial scan");
 
   Wh_Log(L"Absolute PiP worker ready");
 
-  // Main loop: wakes for the shutdown event or for messages (WinEvent
-  // callbacks, WM_TIMER, settings changes). The shutdown event is checked
-  // before and after every wait, so a shutdown request is never lost, even
-  // while a burst of window events is being processed. WM_QUIT is not used
-  // for shutdown; it is only handled defensively.
-  bool quitReceived = false;
-  for (;;) {
-    if (WaitForSingleObject(g_workerShutdownEvent, 0) == WAIT_OBJECT_0) {
-      break;
-    }
-
-    DWORD waitResult = MsgWaitForMultipleObjectsEx(1, &g_workerShutdownEvent,
-                                                   INFINITE, QS_ALLINPUT,
-                                                   MWMO_INPUTAVAILABLE);
-    if (waitResult == WAIT_OBJECT_0) {
-      break;  // Shutdown event signaled.
-    }
-    if (waitResult == WAIT_OBJECT_0 + 1) {
-      MSG msg;
-      while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-        if (msg.message == WM_QUIT) {
-          quitReceived = true;
-          break;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-      }
-      if (quitReceived) {
-        break;
-      }
-      continue;
-    }
-
-    // WAIT_FAILED or an unexpected result: fall back to a manual pump plus a
-    // short sleep so the shutdown event is still noticed promptly.
+  // Main loop: the shutdown event is the only way out.
+  while (MsgWaitForMultipleObjects(1, &g_workerShutdownEvent, FALSE, INFINITE,
+                                   QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
     MSG msg;
-    while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-      if (msg.message == WM_QUIT) {
-        quitReceived = true;
-        break;
-      }
+    while (WaitForSingleObject(g_workerShutdownEvent, 0) != WAIT_OBJECT_0 &&
+           PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
       TranslateMessage(&msg);
       DispatchMessageW(&msg);
     }
-    if (quitReceived) {
-      break;
-    }
-    Sleep(50);
   }
 
   // Full cleanup, on the same thread that acquired everything: hooks, timer,
@@ -1557,16 +1280,11 @@ static DWORD WINAPI WorkerThreadProc(LPVOID) {
 
   StopPinTimer();
 
-  // Best-effort cleanup of the tracking properties this mod created. Runs
-  // while the worker is still fully alive and before the tracking sets are
-  // cleared; only still-valid windows whose property still holds this mod's
-  // marker value are touched.
-  CleanupTrackedWindowProperties();
+  UnpinWindowsPinnedByMod();
 
   g_pendingPins.clear();
   g_pinnedViews.clear();
   g_abandoned.clear();
-  g_propertyMarkedWindows.clear();
   g_processInfoCache.clear();
 
   CleanupVirtualDesktopAPI();
