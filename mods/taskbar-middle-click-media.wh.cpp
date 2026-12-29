@@ -23,24 +23,45 @@ Click again to resume the sessions paused by this mod. Sessions that were
 already paused stay paused. If another player starts first, the next click
 pauses the currently playing group instead.
 
-With no remembered group, a click resumes the current Windows media session.
-If Windows exposes no sessions, the mod sends the standard Play/Pause command.
+With no remembered group and nothing playing, a click tries to resume the
+current Windows media session. If Windows exposes no sessions, the mod sends
+the Play/Pause command to the taskbar. Apps that only listen for physical
+media keys may ignore it.
 Browsers can group tabs or omit them. Enable media key support in your player.
+
+The Play/Pause action in [Click on empty taskbar space](https://windhawk.net/mods/taskbar-empty-space-clicks)
+sends a media key for Windows to route to one player. This mod remembers
+which players accepted Pause so it can resume them together.
 
 Scrolling, taskbar buttons and system tray controls retain their usual actions.
 Avoid assigning the same gesture in another mod.
 
 ## Español
 
-Pulsa la rueda sin girarla en un hueco de la barra de tareas de Windows 11.
-Otra pulsación reanuda las sesiones que el mod ha pausado. Si empieza a
-sonar otra aplicación, la siguiente pulsación pausa el nuevo grupo activo.
-Sin un grupo anterior, se intenta reanudar la sesión elegida por Windows.
-El navegador puede ofrecer una sola sesión para varias pestañas.
+Pulsa la rueda en un hueco de la barra de tareas de Windows 11 en cualquier
+monitor. Se pausan todas las sesiones en reproducción que acepten la orden
+de Windows. Otra pulsación reanuda solo las que pausó el mod. Las que ya
+estaban en pausa siguen en pausa. Si empieza a sonar otra aplicación antes
+del siguiente clic, se pausa el nuevo grupo activo.
+
+Si no hay un grupo anterior ni nada en reproducción, se intenta reanudar
+la sesión elegida por Windows. Si Windows no muestra ninguna sesión, el mod
+envía la orden de reproducción o pausa a la barra de tareas. Las aplicaciones
+que solo responden a teclas multimedia físicas pueden ignorarla.
+Los navegadores pueden agrupar u omitir pestañas. Activa la compatibilidad
+con teclas multimedia en el reproductor.
+
+La acción de reproducción o pausa de [Click on empty taskbar space](https://windhawk.net/mods/taskbar-empty-space-clicks)
+envía una tecla multimedia y Windows elige un reproductor. Este mod recuerda
+qué reproductores aceptaron la pausa para reanudarlos juntos.
+
+El giro de la rueda, los botones de la barra y el área de notificación
+conservan sus funciones. Evita asignar el mismo gesto en otro mod.
 */
 // ==/WindhawkModReadme==
 
 #include <roapi.h>
+#include <windhawk_utils.h>
 #include <initguid.h>
 #include <uiautomation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -138,11 +159,12 @@ auto AwaitMedia(auto const& operation) {
     return operation.GetResults();
 }
 
-void PlayPauseKey(HWND taskbar) {
+void SendTaskbarCommand(HWND taskbar) {
     PostMessageW(taskbar, WM_APPCOMMAND, reinterpret_cast<WPARAM>(taskbar),
                  MAKELPARAM(0, APPCOMMAND_MEDIA_PLAY_PAUSE));
 }
 
+// The template lets tests exercise this exact logic with simulated players.
 // Keep the actual session objects. An app id can refer to multiple players.
 // Never resume a different tab by matching a title or a process name.
 template <typename Player, typename Range>
@@ -211,7 +233,7 @@ public:
                 }
                 ToggleGroup(sessions, paused, [&] {
                     if (sessions.Size() == 0) {
-                        PlayPauseKey(taskbar);
+                        SendTaskbarCommand(taskbar);
                         return;
                     }
                     if (auto current = manager.GetCurrentSession()) {
@@ -354,9 +376,8 @@ BOOL Wh_ModInit() {
     if (stopEvent && clickEvent) {
         worker = CreateThread(nullptr, 0, WorkerMain, nullptr, 0, nullptr);
     }
-    if (!worker || !Wh_SetFunctionHook(reinterpret_cast<void*>(DispatchMessageW),
-                                        reinterpret_cast<void*>(DispatchHook),
-                                        reinterpret_cast<void**>(&dispatchOriginal))) {
+    if (!worker || !WindhawkUtils::SetFunctionHook(DispatchMessageW, DispatchHook,
+                                                   &dispatchOriginal)) {
         StopWorker();
         return FALSE;
     }
