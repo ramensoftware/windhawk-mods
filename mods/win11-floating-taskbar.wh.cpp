@@ -6,7 +6,9 @@
 // @author          Daniel
 // @github          https://github.com/dpnnl
 // @include         explorer.exe
-// @architecture    x86-64
+// @include         windhawk.exe
+// @include         windhawk-mod.exe
+// @include         windhawk-mod-uiaccess.exe
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -ldwmapi -lshcore -lshell32 -lgdi32 -ladvapi32
 // ==/WindhawkMod==
 
@@ -111,6 +113,15 @@ When the mouse leaves the bar, it only hides after "Hide delay" (1 second by
 default). If the mouse comes back before that, the bar stays shown, and a click
 outside it hides it right away.
 
+Explorer can't see clicks on apps running as administrator. With Windhawk 2.0, a
+small process of the mod with UIAccess, without administrator rights, watches
+for them: it only tells Explorer where each click landed. With older versions,
+on those apps the bar hides after the delay.
+
+With "Show and hide animation" set to "Elastic bounce", the bar jumps in and out
+with a springy motion of its own instead of the Windows slide. It only goes a few
+pixels past its place, as that is what fits in the taskbar window.
+
 With "Show the taskbar on the empty desktop", a monitor without visible app
 windows keeps its taskbar shown.
 
@@ -138,10 +149,23 @@ To try again, disable and enable the mod, or change one of its settings.
   $description: >-
     Time the taskbar stays shown after the mouse leaves it, in milliseconds
     (0-10000). 1000 is 1 second; 0 hides it right away.
+- animation: windows
+  $name: Show and hide animation
+  $description: How the taskbar comes in and goes away.
+  $options:
+  - windows: Windows slide
+  - bounce: Elastic bounce
 */
 // ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
+
+// Windhawk 2.0: the mod also runs in a process of its own (see "Clicks on
+// elevated apps").
+#if __has_include(<windhawk_tool_mod.h>)
+#define WH_TOOL_MOD_HYBRID
+#include <windhawk_tool_mod.h>
+#endif
 
 #include <dwmapi.h>
 #include <shellapi.h>
@@ -193,6 +217,7 @@ constexpr UINT WM_HOST_SETUP = WM_APP + 1;
 constexpr UINT WM_HOST_TEARDOWN = WM_APP + 2;
 constexpr UINT WM_HOST_AUTOHIDE = WM_APP + 3;
 constexpr UINT WM_HOST_WINDOWS = WM_APP + 4;
+constexpr UINT WM_HOST_CLICK = WM_APP + 5;
 
 // AppBar window message (its own thread).
 constexpr UINT WM_APPBAR_CALLBACK = WM_APP + 1;
@@ -232,6 +257,8 @@ constexpr UINT kPanelCheckMs = 100;
 constexpr int kPanelChecks = 15;
 // TaskbarExpandCollapseReason: pointer-over state changed.
 constexpr int kReasonPointerOverChanged = 7;
+// Right after a click elsewhere, Windows asks for a moment to keep the taskbar.
+constexpr ULONGLONG kClickHideMs = 500;
 // Window events are gathered for this long before the windows are looked at.
 constexpr UINT kWindowSyncDelayMs = 200;
 constexpr UINT kDockSyncMs = 1000;
@@ -271,6 +298,16 @@ constexpr double kDockTaskbarHeight =
     2 * kDockGap + kDockHighlight + 2 * (kDockPadding + kDockItemInset);
 constexpr int kDockMaxResizeAttempts = 4;
 constexpr double kDockRadius = 8;
+// The "Elastic bounce" animation. The bar goes past its place by 1 DIP less than
+// the gap around the background, as the window clips whatever leaves it.
+constexpr UINT kBounceShowMs = 433;
+constexpr UINT kBounceHideMs = 173;
+// Once hidden, the bar holds still until the Windows slide is over, so that
+// removing our offset changes nothing.
+constexpr UINT kBounceHideTotalMs = 550;
+constexpr double kBounceOvershoot = kDockGap - 1;
+// Each swing back when showing, as a share of the one before.
+constexpr float kBounceRebound = 0.4f;
 
 struct SavedValue {
     wux::DependencyObject object{nullptr};
@@ -312,6 +349,20 @@ struct DockShape {
     ULONGLONG changed = 0;
 };
 
+// The mod's own show or hide motion, while it runs.
+struct DockBounce {
+    // The translated element, an ancestor of everything on the bar.
+    wux::UIElement element{nullptr};
+    // Scalar "y", the offset from the shown position.
+    wuc::CompositionPropertySet offset{nullptr};
+    wuc::CompositionScopedBatch batch{nullptr};
+    // Revoked by token: the batch has no weak references, which auto_revoke
+    // needs.
+    winrt::event_token completed{};
+    // Explorer's collapsed rows wait until the bar is out of view.
+    bool hiding = false;
+};
+
 struct Dock {
     HWND window = nullptr;
     bool primary = false;
@@ -343,6 +394,7 @@ struct Dock {
     int regionLeft = 0;
     int regionRight = 0;
     DockShape shape;
+    DockBounce bounce;
     // Explorer's own region, to clip and later to give back.
     bool hasNativeRegion = false;
     RECT nativeRegion{};
@@ -356,6 +408,8 @@ struct HideState {
     bool expanded = false;
     // When the pending hide takes effect; 0 if none is pending.
     ULONGLONG deadline = 0;
+    // After a click outside, stays hidden until then.
+    ULONGLONG clickedUntil = 0;
 };
 
 struct ModState {
@@ -375,6 +429,8 @@ struct ModState {
     std::vector<HWND> desktopTaskbars;
     std::vector<std::pair<HWND, void*>> coordinators;
     std::vector<HideState> hideStates;
+    // The last decision for each taskbar, to bounce only when it changes.
+    std::vector<std::pair<HWND, bool>> expansions;
     // The taskbar is vertical: everything is undone until it isn't.
     bool suspended = false;
 };
@@ -392,6 +448,8 @@ int g_width = 0;
 bool g_showTaskbarOnDesktop = false;
 // How long the taskbar stays shown after the mouse leaves it.
 int g_hideDelayMs = 0;
+// Show and hide with the mod's animation instead of the Windows slide.
+bool g_bounceAnimation = false;
 // Internal SystemTrayFrame objects whose collapse animations are stopped.
 // Taskbar thread only.
 std::vector<void*> g_dockTrayImpls;
@@ -501,7 +559,9 @@ wux::XamlRoot GetTaskbarXamlRoot(HWND taskbarWnd) {
         return nullptr;
     }
 #else
-#error "Unsupported architecture"
+    // 32-bit builds only run in Windhawk's own processes, without a taskbar.
+    size_t elementOffset = 0;
+    return nullptr;
 #endif
 
     void** site = reinterpret_cast<void**>(GetWindowLongPtrW(taskSwWnd, 0));
@@ -945,8 +1005,10 @@ HRGN CreateDockRegion(Dock const& dock) {
         RECT native = dock.nativeRegion;
         rect.left = std::max(rect.left, native.left);
         rect.right = std::min(rect.right, native.right);
-        rect.top = native.top;
-        rect.bottom = native.bottom;
+        if (!dock.bounce.hiding) {
+            rect.top = native.top;
+            rect.bottom = native.bottom;
+        }
     }
     return CreateRectRgnIndirect(&rect);
 }
@@ -993,7 +1055,12 @@ int WINAPI SetWindowRgn_Hook(HWND hWnd, HRGN hRgn, BOOL bRedraw) {
             if (!hRgn) {
                 return SetWindowRgn_Original(hWnd, clipped, bRedraw);
             }
-            CombineRgn(hRgn, hRgn, clipped, RGN_AND);
+            if (dock->bounce.hiding) {
+                // Its rows are applied when the bounce ends.
+                CombineRgn(hRgn, clipped, nullptr, RGN_COPY);
+            } else {
+                CombineRgn(hRgn, hRgn, clipped, RGN_AND);
+            }
             DeleteObject(clipped);
             break;
         }
@@ -1075,6 +1142,33 @@ void PlaceOnDock(Dock& dock,
     SetShift(dock, element, std::round(x - position.X), y);
 }
 
+// The tray is in the repeater, but Windows keeps it still while the buttons
+// slide, and above them when the taskbar is taller than native. It goes on the
+// tray's content, as Windows rewrites the SystemTrayFrame's Visual. What holds
+// it still also cancels the offset of its ancestors, so during a bounce it takes
+// that offset itself.
+void SetTraySlide(Dock& dock, wuc::CompositionPropertySet const& bounce) {
+    auto visual =
+        wuxh::ElementCompositionPreview::GetElementVisual(dock.tray);
+    auto slide = visual.Compositor().CreateExpressionAnimation(
+        bounce ? L"bounce.y + ends.lift"
+               : L"icons.TransformMatrix._42 + ends.lift");
+    if (bounce) {
+        slide.SetReferenceParameter(L"bounce", bounce);
+    } else {
+        slide.SetReferenceParameter(
+            L"icons",
+            wuxh::ElementCompositionPreview::GetElementVisual(dock.repeater));
+    }
+    slide.SetReferenceParameter(L"ends", dock.shape.ends);
+    visual.StartAnimation(L"Translation.Y", slide);
+}
+
+bool IsTrayFollowing(Dock const& dock) {
+    return dock.tray && std::find(dock.followers.begin(), dock.followers.end(),
+                                  dock.tray) != dock.followers.end();
+}
+
 // While Windows animates the buttons, moves an element with its end of the
 // background. The left one, a child of the repeater, also cancels the animation
 // Windows runs on its own position. Only the drawing moves: the mouse reaches the
@@ -1094,17 +1188,8 @@ void FollowDockEnd(Dock& dock, wux::UIElement const& element, bool left) {
     dock.followers.push_back(element);
     visual.StartAnimation(L"Translation.X", animation);
 
-    // The tray is in the repeater, but Windows keeps it still while the buttons
-    // slide, and above them when the taskbar is taller than native. It goes on
-    // the tray's content, as Windows rewrites the SystemTrayFrame's Visual.
     if (element == dock.tray) {
-        auto slide = visual.Compositor().CreateExpressionAnimation(
-            L"icons.TransformMatrix._42 + ends.lift");
-        slide.SetReferenceParameter(
-            L"icons",
-            wuxh::ElementCompositionPreview::GetElementVisual(dock.repeater));
-        slide.SetReferenceParameter(L"ends", dock.shape.ends);
-        visual.StartAnimation(L"Translation.Y", slide);
+        SetTraySlide(dock, nullptr);
     }
 }
 
@@ -1272,6 +1357,125 @@ void RestoreDockSlide(Dock& dock) noexcept {
         dock.clips.clear();
     } catch (...) {
     }
+}
+
+// Ends our motion: the bar is where Windows puts it again, and gets the rows
+// Explorer asked for meanwhile.
+void RestoreDockBounce(Dock& dock) noexcept {
+    DockBounce bounce = std::exchange(dock.bounce, {});
+    if (!bounce.element) {
+        return;
+    }
+    try {
+        if (bounce.batch) {
+            bounce.batch.Completed(bounce.completed);
+        }
+        auto visual = wuxh::ElementCompositionPreview::GetElementVisual(
+            bounce.element);
+        visual.StopAnimation(L"Translation.Y");
+        visual.Properties().InsertVector3(L"Translation", {});
+        wuxh::ElementCompositionPreview::SetIsTranslationEnabled(bounce.element,
+                                                                 false);
+        if (IsTrayFollowing(dock)) {
+            SetTraySlide(dock, nullptr);
+        }
+    } catch (...) {
+    }
+    if (bounce.hiding && dock.regionRight != 0) {
+        SetWindowRgn_Original(dock.window, CreateDockRegion(dock), TRUE);
+    }
+}
+
+void OnBounceEnd(HWND window) noexcept {
+    if (!g_state || g_unloading) {
+        return;
+    }
+    for (auto& dock : g_state->docks) {
+        if (dock->window == window) {
+            RestoreDockBounce(*dock);
+        }
+    }
+}
+
+// Shows or hides the bar with a springy motion, in place of the Windows slide.
+// The slide still runs on the repeater, and the background and the tray follow
+// it: it is subtracted from their common ancestor, which gets our offset. At the
+// end the translation is removed, so both resting states are Windows' own.
+void BounceDock(Dock& dock, bool show) {
+    DockBounce& bounce = dock.bounce;
+    float height = static_cast<float>(dock.frame.ActualHeight());
+    // Down to the screen edge, or up with the taskbar at the top.
+    float hidden = IsTaskbarAtTop() ? -height : height;
+
+    // A bounce that is still running is turned around from where it is.
+    if (!bounce.element) {
+        wux::UIElement element = dock.root;
+        if (dock.tray && !IsDescendantOf(dock.tray, dock.root)) {
+            element = dock.content;
+        }
+        wuxh::ElementCompositionPreview::SetIsTranslationEnabled(element, true);
+        bounce.element = element;
+        auto visual =
+            wuxh::ElementCompositionPreview::GetElementVisual(element);
+        bounce.offset = visual.Compositor().CreatePropertySet();
+        bounce.offset.InsertScalar(L"y", show ? hidden : 0);
+        auto animation = visual.Compositor().CreateExpressionAnimation(
+            L"bounce.y - icons.TransformMatrix._42");
+        animation.SetReferenceParameter(L"bounce", bounce.offset);
+        animation.SetReferenceParameter(
+            L"icons",
+            wuxh::ElementCompositionPreview::GetElementVisual(dock.repeater));
+        visual.StartAnimation(L"Translation.Y", animation);
+    }
+    // Every time: the tray may have been set up again since the bounce began.
+    if (IsTrayFollowing(dock)) {
+        SetTraySlide(dock, bounce.offset);
+    }
+
+    auto compositor = bounce.offset.Compositor();
+    double gap = g_tallTaskbar ? kDockGap : kDockNativeGap;
+    // Past the shown position, away from the screen edge.
+    float overshoot =
+        static_cast<float>(std::min(kBounceOvershoot, gap - 1)) *
+        (hidden > 0 ? -1 : 1);
+    auto smooth = compositor.CreateCubicBezierEasingFunction({0.37f, 0.0f},
+                                                             {0.63f, 1.0f});
+    auto slide = compositor.CreateScalarKeyFrameAnimation();
+    UINT duration = kBounceShowMs;
+    if (show) {
+        slide.InsertKeyFrame(
+            0.46f, overshoot,
+            compositor.CreateCubicBezierEasingFunction({0.25f, 0.6f},
+                                                       {0.45f, 1.0f}));
+        slide.InsertKeyFrame(0.68f, -overshoot * kBounceRebound, smooth);
+        slide.InsertKeyFrame(0.86f, overshoot * kBounceRebound * kBounceRebound,
+                             smooth);
+        slide.InsertKeyFrame(1, 0, smooth);
+    } else {
+        duration = kBounceHideTotalMs;
+        // The part of the animation in which the bar moves.
+        float motion = static_cast<float>(kBounceHideMs) / duration;
+        // A small jump before leaving.
+        slide.InsertKeyFrame(0.3f * motion, overshoot, smooth);
+        slide.InsertKeyFrame(
+            motion, hidden,
+            compositor.CreateCubicBezierEasingFunction({0.5f, 0.0f},
+                                                       {0.75f, 0.5f}));
+        slide.InsertKeyFrame(1, hidden);
+    }
+    slide.Duration(std::chrono::milliseconds(duration));
+
+    if (bounce.batch) {
+        bounce.batch.Completed(std::exchange(bounce.completed, {}));
+    }
+    bounce.batch =
+        compositor.CreateScopedBatch(wuc::CompositionBatchTypes::Animation);
+    bounce.offset.StartAnimation(L"y", slide);
+    bounce.batch.End();
+    HWND window = dock.window;
+    bounce.completed = bounce.batch.Completed(
+        [window](auto&&, auto&&) { OnBounceEnd(window); });
+    bounce.hiding = !show;
 }
 
 // Leftmost and rightmost edges of the buttons, which must not be empty.
@@ -1733,6 +1937,7 @@ void UpdateDock(Dock& dock) {
 void RestoreDock(Dock& dock) noexcept {
     dock.layout.revoke();
     RestoreDockRegion(dock);
+    RestoreDockBounce(dock);
     RestoreDockFollowers(dock);
     ResumeDockTrayCollapse(dock);
     RestoreDockShape(dock);
@@ -1944,6 +2149,9 @@ void SyncDocks() noexcept {
         std::erase_if(state.coordinators, [](auto const& entry) {
             return !IsWindow(entry.first);
         });
+        std::erase_if(state.expansions, [](auto const& entry) {
+            return !IsWindow(entry.first);
+        });
 
         for (HWND taskbar : FindTaskbarWindows()) {
             bool exists = std::any_of(
@@ -2066,20 +2274,21 @@ bool IsCursorOver(HWND window) {
            GetAncestor(WindowFromPoint(point), GA_ROOT) == window;
 }
 
-// Clicks anywhere are watched while a hide is pending. A low-level mouse hook
+// Clicks anywhere are watched while a taskbar is shown. A low-level mouse hook
 // delays the mouse of the whole system while its thread is busy, so it has a
 // thread that does nothing else.
 constexpr UINT WM_MOUSE_WATCH = WM_APP + 1;
-std::atomic<bool> g_clicked{false};
 // Only accessed on the taskbar thread.
 HANDLE g_mouseThread = nullptr;
 DWORD g_mouseThreadId = 0;
+bool g_watchingClicks = false;
 
 LRESULT CALLBACK MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION &&
         (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN ||
          wParam == WM_MBUTTONDOWN)) {
-        g_clicked = true;
+        POINT point = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam)->pt;
+        PostMessageW(g_hostWnd, WM_HOST_CLICK, point.x, point.y);
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
@@ -2112,8 +2321,9 @@ DWORD WINAPI MouseThreadProc(void* readyEvent) {
 }
 
 void WatchClicks() {
-    // Forget earlier clicks.
-    g_clicked = false;
+    if (g_watchingClicks) {
+        return;
+    }
     if (!g_mouseThread) {
         HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (!ready) {
@@ -2127,11 +2337,13 @@ void WatchClicks() {
         CloseHandle(ready);
     }
     if (g_mouseThread) {
-        PostThreadMessageW(g_mouseThreadId, WM_MOUSE_WATCH, TRUE, 0);
+        g_watchingClicks =
+            PostThreadMessageW(g_mouseThreadId, WM_MOUSE_WATCH, TRUE, 0);
     }
 }
 
 void StopWatchingClicks() {
+    g_watchingClicks = false;
     if (g_mouseThread) {
         PostThreadMessageW(g_mouseThreadId, WM_MOUSE_WATCH, FALSE, 0);
     }
@@ -2139,6 +2351,7 @@ void StopWatchingClicks() {
 
 // Before the mod unloads.
 void StopMouseThread() {
+    g_watchingClicks = false;
     if (g_mouseThread) {
         PostThreadMessageW(g_mouseThreadId, WM_QUIT, 0, 0);
         WaitForSingleObject(g_mouseThread, INFINITE);
@@ -2146,18 +2359,35 @@ void StopMouseThread() {
     }
 }
 
-// Returns true if the taskbar must stay expanded for now. A hide caused by the
-// mouse leaving is held until the mouse has been away for the delay, when the
-// decision is made again.
-bool DelayHide(HWND taskbar, void* coordinator, bool expand) {
+bool IsKeptOnDesktop(HWND taskbar) {
+    auto const& kept = g_state->desktopTaskbars;
+    return std::find(kept.begin(), kept.end(), taskbar) != kept.end();
+}
+
+void SyncClickWatch() {
+    auto const& states = g_state->hideStates;
+    if (std::any_of(states.begin(), states.end(), [](HideState const& item) {
+            return item.expanded && !IsKeptOnDesktop(item.taskbar);
+        })) {
+        WatchClicks();
+    } else {
+        StopWatchingClicks();
+    }
+}
+
+// Returns whether the taskbar is to be expanded. A hide caused by the mouse
+// leaving is held until the mouse has been away for the delay, when the decision
+// is made again. A click elsewhere ends it at once. `keep` is set on the empty
+// desktop, where the taskbar stays anyway.
+bool DelayHide(HWND taskbar, void* coordinator, bool expand, bool keep) {
     HWND hostWnd = g_hostWnd;
     // g_state belongs to the taskbar thread.
-    if (g_hideDelayMs <= 0 || g_unloading || !g_state || !hostWnd ||
+    if (g_unloading || !g_state || !hostWnd ||
         !ViewCoordinator_UpdateIsExpanded_Original ||
         GetWindowThreadProcessId(g_taskbarWnd, nullptr) !=
             GetCurrentThreadId() ||
         g_state->suspended) {
-        return false;
+        return expand;
     }
 
     auto& states = g_state->hideStates;
@@ -2168,21 +2398,27 @@ bool DelayHide(HWND taskbar, void* coordinator, bool expand) {
         entry = states.insert(states.end(), HideState{taskbar});
     }
     entry->coordinator = coordinator;
+    ULONGLONG now = GetTickCount64();
+    if (!keep && now < entry->clickedUntil && !IsCursorOver(taskbar)) {
+        entry->expanded = false;
+        entry->deadline = 0;
+        SyncClickWatch();
+        return false;
+    }
 
     if (expand) {
         entry->expanded = true;
         entry->deadline = 0;
-        return false;
+        SyncClickWatch();
+        return true;
     }
 
-    ULONGLONG now = GetTickCount64();
-    if (!entry->deadline && entry->expanded &&
+    if (g_hideDelayMs > 0 && !entry->deadline && entry->expanded &&
         g_expandReason == kReasonPointerOverChanged &&
         SetTimer(hostWnd, kTimerHide,
                  std::min(kHidePollMs, static_cast<UINT>(g_hideDelayMs)),
                  nullptr)) {
         entry->deadline = now + g_hideDelayMs;
-        WatchClicks();
     }
     if (entry->deadline &&
         (now < entry->deadline || IsCursorOver(taskbar))) {
@@ -2190,6 +2426,7 @@ bool DelayHide(HWND taskbar, void* coordinator, bool expand) {
     }
     entry->expanded = false;
     entry->deadline = 0;
+    SyncClickWatch();
     return false;
 }
 
@@ -2204,7 +2441,6 @@ void ApplyPendingHides(HWND hostWnd) {
     ULONGLONG now = GetTickCount64();
     std::vector<std::pair<HWND, void*>> due;
     bool pending = false;
-    bool clicked = g_clicked.exchange(false);
     for (auto& item : g_state->hideStates) {
         if (!item.deadline || !IsWindow(item.taskbar)) {
             continue;
@@ -2212,9 +2448,7 @@ void ApplyPendingHides(HWND hostWnd) {
         if (IsCursorOver(item.taskbar)) {
             item.deadline = now + g_hideDelayMs;
             pending = true;
-        } else if (clicked || item.deadline <= now) {
-            // A click elsewhere ends the delay: nothing holds it anymore.
-            item.deadline = now;
+        } else if (item.deadline <= now) {
             due.emplace_back(item.taskbar, item.coordinator);
         } else {
             pending = true;
@@ -2222,12 +2456,49 @@ void ApplyPendingHides(HWND hostWnd) {
     }
     if (!pending) {
         KillTimer(hostWnd, kTimerHide);
-        StopWatchingClicks();
     }
     // Last, as the hook changes the list.
     for (auto const& [taskbar, coordinator] : due) {
         ViewCoordinator_UpdateIsExpanded_Original(coordinator, taskbar,
                                                   kReasonPointerOverChanged);
+    }
+}
+
+// The decision is made over and over: the bar bounces only when it changes.
+void FollowExpansion(HWND taskbar, bool expand) {
+    // g_state belongs to the taskbar thread.
+    if (!g_bounceAnimation || g_unloading || !g_state ||
+        GetWindowThreadProcessId(g_taskbarWnd, nullptr) !=
+            GetCurrentThreadId() ||
+        g_state->suspended) {
+        return;
+    }
+
+    auto& expansions = g_state->expansions;
+    auto entry = std::find_if(
+        expansions.begin(), expansions.end(),
+        [&](auto const& item) { return item.first == taskbar; });
+    if (entry == expansions.end()) {
+        // Nothing known to move from.
+        expansions.emplace_back(taskbar, expand);
+        return;
+    }
+    if (entry->second == expand) {
+        return;
+    }
+    entry->second = expand;
+
+    for (auto& dock : g_state->docks) {
+        // Only once the bar is set up.
+        if (dock->window != taskbar || !dock->slide) {
+            continue;
+        }
+        try {
+            BounceDock(*dock, expand);
+        } catch (...) {
+            RestoreDockBounce(*dock);
+            Wh_Log(L"Bounce animation failed");
+        }
     }
 }
 
@@ -2240,8 +2511,9 @@ bool WINAPI ViewCoordinator_ShouldTaskbarBeExpanded_Hook(void* pThis,
     if (hWnd == g_taskbarWnd) {
         g_viewCoordinator = pThis;
     }
-    bool expand = result || onDesktop;
-    return DelayHide(hWnd, pThis, expand) || expand;
+    bool expand = DelayHide(hWnd, pThis, result || onDesktop, onDesktop);
+    FollowExpansion(hWnd, expand);
+    return expand;
 }
 
 std::wstring GetWindowProcessName(HWND hWnd) {
@@ -2288,11 +2560,43 @@ bool IsShellSurface(HWND hWnd) {
     return false;
 }
 
+// A click outside the taskbar hides it at once, whether or not a delayed hide
+// is pending. Clicks on menus and panels of the shell are left to Windows.
+void OnClickElsewhere(POINT point) {
+    if (g_unloading || !g_state || g_state->suspended) {
+        return;
+    }
+    HWND window = GetAncestor(WindowFromPoint(point), GA_ROOT);
+    WCHAR className[64]{};
+    GetClassNameW(window, className, ARRAYSIZE(className));
+    bool desktop = !wcscmp(className, L"Progman") ||
+                   !wcscmp(className, L"WorkerW");
+    bool shell = !desktop && IsShellSurface(window);
+    if (shell) {
+        return;
+    }
+
+    std::vector<std::pair<HWND, void*>> hide;
+    ULONGLONG now = GetTickCount64();
+    for (auto& item : g_state->hideStates) {
+        if (item.expanded && item.taskbar != window && item.coordinator &&
+            !IsKeptOnDesktop(item.taskbar)) {
+            item.clickedUntil = now + kClickHideMs;
+            hide.emplace_back(item.taskbar, item.coordinator);
+        }
+    }
+    // Last, as the hook changes the list.
+    for (auto const& [taskbar, coordinator] : hide) {
+        ViewCoordinator_UpdateIsExpanded_Original(coordinator, taskbar,
+                                                  kReasonPointerOverChanged);
+    }
+}
+
 // Monitors with at least one visible app window.
 std::vector<HMONITOR> FindOccupiedMonitors() {
     std::vector<HMONITOR> monitors;
     EnumWindows(
-        [](HWND hWnd, LPARAM lParam) -> BOOL {
+        [](HWND hWnd, LPARAM lParam) CALLBACK -> BOOL {
             auto& found = *reinterpret_cast<std::vector<HMONITOR>*>(lParam);
             if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) {
                 return TRUE;
@@ -2920,6 +3224,8 @@ void SyncPosition(ModState& state) noexcept {
     state.suspended = vertical;
     try {
         state.hideStates.clear();
+        StopWatchingClicks();
+        state.expansions.clear();
         state.dockAttempts.clear();
         state.resizeAttempts = 0;
         state.resizeFailed = false;
@@ -3035,6 +3341,11 @@ LRESULT CALLBACK HostWndProc(HWND hWnd,
             }
             return 0;
 
+        case WM_HOST_CLICK:
+            OnClickElsewhere({static_cast<LONG>(wParam),
+                              static_cast<LONG>(lParam)});
+            return 0;
+
         // The auto-hide state changed.
         case WM_HOST_WINDOWS:
             RequestWindowSync();
@@ -3087,7 +3398,7 @@ bool RunFromWindowThread(HWND hWnd,
 
     HHOOK hook = SetWindowsHookExW(
         WH_CALLWNDPROC,
-        [](int code, WPARAM wParam, LPARAM lParam) -> LRESULT {
+        [](int code, WPARAM wParam, LPARAM lParam) CALLBACK -> LRESULT {
             if (code == HC_ACTION) {
                 auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
                 if (cwp->message == runMsg) {
@@ -3271,8 +3582,8 @@ HMODULE GetTaskbarViewModule() {
     return module ? module : GetModuleHandleW(L"ExplorerExtensions.dll");
 }
 
-// Optional: without it, the taskbar stays at the native height and is not kept
-// shown on the empty desktop.
+// Optional: without it, the taskbar stays at the native height, is not kept
+// shown on the empty desktop and slides the Windows way.
 bool HookTaskbarViewSymbols(HMODULE module) {
     // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
@@ -3434,6 +3745,76 @@ void HookLoadLibrary() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Clicks on elevated apps
+//
+// Explorer's mouse hook gets no clicks on windows of a higher integrity level.
+// A process with UIAccess does, without running elevated. It forwards them to
+// the host window, where a click seen twice changes nothing the second time.
+
+#ifdef WH_TOOL_MOD_HYBRID
+
+HANDLE g_forwardThread = nullptr;
+DWORD g_forwardThreadId = 0;
+
+LRESULT CALLBACK ForwardClickProc(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION &&
+        (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN ||
+         wParam == WM_MBUTTONDOWN)) {
+        POINT point = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam)->pt;
+        PostThreadMessageW(g_forwardThreadId, WM_MOUSE_WATCH, point.x, point.y);
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+// The hook only posts to this thread, which does the rest outside of it.
+DWORD WINAPI ForwardThreadProc(void* readyEvent) {
+    MSG msg;
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    SetEvent(readyEvent);
+    HHOOK hook =
+        SetWindowsHookExW(WH_MOUSE_LL, ForwardClickProc, ThisModule(), 0);
+    if (!hook) {
+        Wh_Log(L"Failed to watch clicks: %u", GetLastError());
+    }
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message != WM_MOUSE_WATCH) {
+            continue;
+        }
+        HWND hostWnd = nullptr;
+        while ((hostWnd = FindWindowExW(nullptr, hostWnd, kHostClassName,
+                                        nullptr))) {
+            PostMessageW(hostWnd, WM_HOST_CLICK, msg.wParam, msg.lParam);
+        }
+    }
+    if (hook) {
+        UnhookWindowsHookEx(hook);
+    }
+    return 0;
+}
+
+BOOL WhTool_ModInit() {
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) {
+        return FALSE;
+    }
+    g_forwardThread = CreateThread(nullptr, 0, ForwardThreadProc, ready, 0,
+                                   &g_forwardThreadId);
+    if (g_forwardThread) {
+        WaitForSingleObject(ready, INFINITE);
+    }
+    CloseHandle(ready);
+    return g_forwardThread != nullptr;
+}
+
+void WhTool_ModUninit() {
+    PostThreadMessageW(g_forwardThreadId, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_forwardThread, INFINITE);
+    CloseHandle(std::exchange(g_forwardThread, nullptr));
+}
+
+#endif  // WH_TOOL_MOD_HYBRID
+
+////////////////////////////////////////////////////////////////////////////////
 // Windhawk
 
 // Settings are applied when the mod loads, so reloading it is simplest.
@@ -3446,6 +3827,9 @@ BOOL Wh_ModInit() {
     g_width = std::clamp(Wh_GetIntSetting(L"width"), 0, 100);
     g_showTaskbarOnDesktop = Wh_GetIntSetting(L"showTaskbarOnDesktop");
     g_hideDelayMs = std::clamp(Wh_GetIntSetting(L"hideDelayMs"), 0, 10000);
+    PCWSTR animation = Wh_GetStringSetting(L"animation");
+    g_bounceAnimation = std::wstring_view(animation) == L"bounce";
+    Wh_FreeStringSetting(animation);
 
     if (!FindCurrentProcessTaskbarWnd() && IsAnotherExplorerTheShell()) {
         Wh_Log(L"This process is not the shell");
