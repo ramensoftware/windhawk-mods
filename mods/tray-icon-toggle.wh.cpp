@@ -640,10 +640,11 @@ void LoadSettings() {
     g_settings.theme = !wcscmp(theme, L"light")  ? Theme::Light
                        : !wcscmp(theme, L"dark") ? Theme::Dark
                                                  : Theme::Windows;
-    // 0 for "auto", which isn't a language. An empty name would be the neutral one.
+    // An empty name would be the neutral language.
     auto language = StringSetting::make(L"language");
-    g_settings.language =
-        *language ? LANGIDFROMLCID(LocaleNameToLCID(language, 0)) : 0;
+    g_settings.language = *language && wcscmp(language, L"auto")
+                              ? LANGIDFROMLCID(LocaleNameToLCID(language, 0))
+                              : 0;
     auto key = StringSetting::make(L"key");
     g_settings.key = !wcscmp(key, L"ctrl")    ? VK_CONTROL
                      : !wcscmp(key, L"shift") ? VK_SHIFT
@@ -2128,7 +2129,7 @@ void RefreshIcons() {
         }
         icon.retried = cached && cached->retried;
         if (canShowAll && LacksLabels(icon) && (!cached || (opening && !icon.retried))) {
-            icon.retried = cached;
+            icon.retried = cached != nullptr;
             g_filter->shown = false;
         }
         if (!icon.empty()) {
@@ -2817,26 +2818,27 @@ std::unique_ptr<Gdiplus::Bitmap> DecodePng(std::vector<BYTE> const& data) {
     return result;
 }
 
-// Nearly invisible: no pixel more than faintly opaque.
-bool IsBlank(Gdiplus::Bitmap* bitmap) {
-    if (!bitmap) {
-        return true;
-    }
+template <typename Check>
+bool AllPixels(Gdiplus::Bitmap& bitmap, Check check) {
     Gdiplus::BitmapData data;
-    Gdiplus::Rect rect(0, 0, bitmap->GetWidth(), bitmap->GetHeight());
-    if (bitmap->LockBits(&rect, Gdiplus::ImageLockModeRead,
-                         PixelFormat32bppARGB, &data) != Gdiplus::Ok) {
+    Gdiplus::Rect rect(0, 0, bitmap.GetWidth(), bitmap.GetHeight());
+    if (bitmap.LockBits(&rect, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB,
+                        &data) != Gdiplus::Ok) {
         return false;
     }
-    bool blank = true;
-    for (UINT y = 0; blank && y < data.Height; y++) {
+    bool all = true;
+    for (UINT y = 0; all && y < data.Height; y++) {
         auto line = (DWORD*)((BYTE*)data.Scan0 + y * data.Stride);
-        for (UINT x = 0; blank && x < data.Width; x++) {
-            blank = (line[x] >> 24) < 40;
-        }
+        all = std::all_of(line, line + data.Width, check);
     }
-    bitmap->UnlockBits(&data);
-    return blank;
+    bitmap.UnlockBits(&data);
+    return all;
+}
+
+// Nearly invisible: no pixel more than faintly opaque.
+bool IsBlank(Gdiplus::Bitmap* bitmap) {
+    return !bitmap ||
+           AllPixels(*bitmap, [](Gdiplus::Color c) { return c.GetA() < 40; });
 }
 
 // The executable's own icon, large enough to scale down sharply.
@@ -2901,19 +2903,13 @@ bool HistoryChanged() {
 // Whether it's all white or all black, made for the theme of the taskbar, which
 // may not be the list's.
 bool IsWhiteOrBlack(Gdiplus::Bitmap& icon) {
-    bool white = true, black = true;
-    for (UINT y = 0; y < icon.GetHeight(); y++) {
-        for (UINT x = 0; x < icon.GetWidth(); x++) {
-            Gdiplus::Color c;
-            icon.GetPixel(x, y, &c);
-            if (c.GetA() >= 40) {
-                auto [low, high] = std::minmax({c.GetR(), c.GetG(), c.GetB()});
-                white &= low > 200;
-                black &= high < 55;
-            }
-        }
-    }
-    return white || black;
+    auto isWhite = [](Gdiplus::Color c) {
+        return c.GetA() < 40 || std::min({c.GetR(), c.GetG(), c.GetB()}) > 200;
+    };
+    auto isBlack = [](Gdiplus::Color c) {
+        return c.GetA() < 40 || std::max({c.GetR(), c.GetG(), c.GetB()}) < 55;
+    };
+    return AllPixels(icon, isWhite) || AllPixels(icon, isBlack);
 }
 
 void ReloadRows() {
