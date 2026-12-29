@@ -2164,8 +2164,13 @@ void ShowIslandLayoutModalOnUiThread(
     int wsIndex = mon.focusedWorkspaceIndex;
 
     // Toggle behavior (like Windows 11 Start Menu): extract any open flyout under the
-    // lock and call Hide() AFTER releasing g_widgetsMutex (Hide() fires Closing synchronously)
+    // lock and call Hide() AFTER releasing g_widgetsMutex (Hide() fires Closing synchronously).
+    // Keep activeFlyout + tokens tracked until Closed (or RemoveWidgetInstanceOnUiThread)
+    // so an unload during the close animation can still revoke handlers cleanly.
     Flyout toHide = nullptr;
+    Flyout staleClosing = nullptr;
+    winrt::event_token staleClosingTok{};
+    winrt::event_token staleClosedTok{};
     bool closeOnly = false;
     {
         std::lock_guard lock(g_widgetsMutex);
@@ -2175,12 +2180,19 @@ void ShowIslandLayoutModalOnUiThread(
                     w.flyoutOpen = false;
                     w.lastFlyoutClosedTick = GetTickCount64();
                     toHide = w.activeFlyout.get();
-                    w.activeFlyout = nullptr;
                     closeOnly = true;
                 } else if (w.lastFlyoutClosedTick != 0 &&
                            (GetTickCount64() - w.lastFlyoutClosedTick) < 350) {
                     w.lastFlyoutClosedTick = 0;
                     closeOnly = true;
+                } else if (auto prev = w.activeFlyout.get()) {
+                    // Detach any previous flyout still finishing its close animation
+                    staleClosing = prev;
+                    staleClosingTok = w.flyoutClosingToken;
+                    staleClosedTok = w.flyoutClosedToken;
+                    w.activeFlyout = nullptr;
+                    w.flyoutClosingToken = {};
+                    w.flyoutClosedToken = {};
                 }
                 break;
             }
@@ -2194,6 +2206,20 @@ void ShowIslandLayoutModalOnUiThread(
     }
     if (closeOnly) {
         return;
+    }
+    if (staleClosing) {
+        try {
+            if (staleClosingTok.value != 0) {
+                staleClosing.Closing(staleClosingTok);
+            }
+            if (staleClosedTok.value != 0) {
+                staleClosing.Closed(staleClosedTok);
+            }
+            staleClosing.AreOpenCloseAnimationsEnabled(false);
+            staleClosing.Hide();
+            staleClosing.Content(nullptr);
+        } catch (...) {
+        }
     }
 
     Flyout flyout;
@@ -2466,27 +2492,33 @@ void ShowIslandLayoutModalOnUiThread(
     islandCard.Child(rootStack);
     flyout.Content(islandCard);
 
-    auto markFlyoutClosed = [frameIdentity]() {
-        std::lock_guard lock(g_widgetsMutex);
-        for (auto& w : g_widgets) {
-            if (w.frameIdentity == frameIdentity) {
-                w.flyoutOpen = false;
-                w.activeFlyout = nullptr;
-                w.flyoutClosingToken = {};
-                w.flyoutClosedToken = {};
-                w.lastFlyoutClosedTick = GetTickCount64();
-                break;
-            }
-        }
-    };
-
     winrt::event_token closingTok = flyout.Closing(
-        [markFlyoutClosed](const FlyoutBase&, const FlyoutBaseClosingEventArgs&) {
-            markFlyoutClosed();
+        [frameIdentity](const FlyoutBase&, const FlyoutBaseClosingEventArgs&) {
+            std::lock_guard lock(g_widgetsMutex);
+            for (auto& w : g_widgets) {
+                if (w.frameIdentity == frameIdentity) {
+                    w.flyoutOpen = false;
+                    w.lastFlyoutClosedTick = GetTickCount64();
+                    break;
+                }
+            }
         });
     winrt::event_token closedTok = flyout.Closed(
-        [markFlyoutClosed](const IInspectable&, const IInspectable&) {
-            markFlyoutClosed();
+        [frameIdentity](const IInspectable& sender, const IInspectable&) {
+            std::lock_guard lock(g_widgetsMutex);
+            for (auto& w : g_widgets) {
+                if (w.frameIdentity == frameIdentity) {
+                    // A newer picker may already be open; only forget this one.
+                    auto current = w.activeFlyout.get();
+                    if (current && current == sender) {
+                        w.activeFlyout = nullptr;
+                        w.flyoutClosingToken = {};
+                        w.flyoutClosedToken = {};
+                        w.lastFlyoutClosedTick = GetTickCount64();
+                    }
+                    break;
+                }
+            }
         });
 
     {
@@ -3006,6 +3038,13 @@ void RemoveWidgetInstanceOnUiThread(TaskbarWidgetInstance& inst) {
     }
 
     try {
+        if (auto panel = inst.contentPanel.get()) {
+            panel.Children().Clear();
+        }
+    } catch (...) {
+    }
+
+    try {
         if (auto pill = inst.pillBorder.get()) {
             if (inst.wheelToken.value != 0) {
                 pill.PointerWheelChanged(inst.wheelToken);
@@ -3019,6 +3058,7 @@ void RemoveWidgetInstanceOnUiThread(TaskbarWidgetInstance& inst) {
                 pill.Loaded(inst.loadedToken);
                 inst.loadedToken = {};
             }
+            pill.Child(nullptr);
         }
     } catch (...) {
     }
@@ -3836,6 +3876,7 @@ void Wh_ModBeforeUninit() {
     Wh_Log(L"Wh_ModBeforeUninit");
     g_unloading.store(true);
     StopPipeThread();
+    CleanupAllWidgets();
 
     if (g_tpInitialized.exchange(false, std::memory_order_acq_rel)) {
         CloseThreadpoolCleanupGroupMembers(g_tpCleanupGroup, FALSE, nullptr);
@@ -3843,8 +3884,6 @@ void Wh_ModBeforeUninit() {
         DestroyThreadpoolEnvironment(&g_tpEnv);
         g_tpCleanupGroup = nullptr;
     }
-
-    CleanupAllWidgets();
 }
 
 void Wh_ModUninit() {
