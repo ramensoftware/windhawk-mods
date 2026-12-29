@@ -3,7 +3,7 @@
 // @name            Vision
 // @description     Per-window opacity, pinning, relative soft dimming, and Warm Tint blue light filter via title-bar gestures with an Acrylic HUD
 // @author          Ashix
-// @version         2.2026.2412
+// @version         1.2026.2912
 // @license         MIT
 // @github          https://github.com/k-ashix
 // @twitter         https://x.com/k_ashix
@@ -19,28 +19,34 @@
 
 ![Vision Screenshot](https://raw.githubusercontent.com/k-ashix/ashix-windhawk-mods/main/Vision/Vision.png)
 
-Control any window's **opacity**, **always-on-top** state, and **per-window dimming overlay** directly from its title bar.
+Control any window's **opacity**, **always-on-top** state, **per-window dimming overlay**, and **Warm Tint blue light filter** directly from its title bar.
 
-| Action | Default Trigger | Notes |
-|---|---|---|
-| Adjust Opacity | `Alt + Shift + Wheel` over title bar | 25%–100%, 5% step |
-| Toggle Saved App Opacity | `Alt + Shift + Double-Click` over title bar | Toggles ON | OFF without erasing saved app opacity |
-| Toggle Pin (Always on Top) | `Alt + Shift + Middle-Click` over title bar | Pins or unpins the window |
-| Adjust Dim | `Ctrl + Wheel` over title bar | Soft per-window overlay, never 100% pitch black |
-| Toggle Saved App Dim | `Ctrl + Double-Click` over title bar | Toggles ON | OFF without erasing saved app dim |
+### Gestures & Controls
+
+| Action | Default Trigger | Gesture Area | Notes |
+|---|---|---|---|
+| Adjust Opacity | `Alt + Shift + Wheel` | Over title bar | 25%–100%, 5% step |
+| Toggle Saved App Opacity | `Alt + Shift + Double-Click` | Over title bar | Toggles ON \| OFF without erasing saved app opacity |
+| Toggle Pin (Always on Top) | `Alt + Shift + Middle-Click` | Over title bar | Pins or unpins the window |
+| Adjust Dim | `Ctrl + Wheel` | Over title bar | Soft per-window overlay, never 100% pitch black |
+| Toggle Saved App Dim | `Ctrl + Double-Click` | Over title bar | Toggles ON \| OFF without erasing saved app dim |
+| Adjust Warm Tint | `Ctrl + Shift + Alt + Wheel` | Over title bar | Per-window blue light filter (0%–100%, 5% step) |
+| Toggle Saved App Warm Tint | `Ctrl + Shift + Alt + Double-Click` | Over title bar | Toggles ON \| OFF without erasing saved app Warm Tint |
 
 ### Highlights
-- **Relative Per-Window Dimming (Respects Active Monitor Brightness):** Dim any individual window below your monitor's current hardware brightness without ever touching DDC/CI, WMI, gamma ramps, or OSD brightness. If your monitor is at 30%, `Dim | Off (Monitor)` stays at your exact 30% ceiling and never pushes hardware brightness higher.
-- **Saved Per-App Dim & Opacity Levels:** Each app remembers your last dim and opacity levels per Windows user, so you can toggle them back on with a quick title-bar click.
-- **Near-Header Acrylic Toast HUD:** Subtle frosted Acrylic feedback appears near the active window's header when adjusting dim, opacity, or pin state, then fades out smoothly.
-- **Screenshot & Recording Control:** Choose whether dim overlays, reduced opacity, and the HUD toast are hidden from or included in screenshots and screen recordings (`exclude_all`, `show_dim`, `show_controls`, `show_all`).
-- **Responsive Resize & Window Tracking:** Dim overlays track live moves and resizes smoothly with cached DWM border insets and zero idle polling.
+- **Relative Per-Window Dimming (Respects Active Monitor Brightness):** Dim any individual window below your monitor's current hardware brightness without touching DDC/CI, WMI, gamma ramps, or OSD brightness.
+- **Per-Window Warm Tint (Blue Light Filter):** Apply an amber tint per window (`Ctrl + Shift + Alt + Wheel`). Alpha blending is meant for light content and lifts blacks on dark themes.
+- **Saved Per-App Levels:** Each app remembers your last dim, Warm Tint, and opacity per Windows user for instant title-bar toggling.
+- **Near-Header Acrylic Toast HUD:** Subtle frosted Acrylic feedback appears near the window's header when adjusting dim, Warm Tint, opacity, or pin state, then fades out smoothly.
+- **Screenshot & Recording Control:** Choose whether dim overlays, Warm Tint, reduced opacity, and the HUD toast are hidden from or included in screenshots and recordings (`exclude_all`, `show_dim`, `show_controls`, `show_all`).
+- **Responsive Resize & Window Tracking:** Overlays track live moves and resizes smoothly with cached DWM border insets and zero idle polling.
 - **Standalone Tool Mod:** Runs in its own dedicated Windhawk tool process (compatible with both Windhawk 1.7.3 and 2.0) and restores all modified windows when disabled or unloaded.
 
 ### How Vision Differs from Similar Mods
-- **Background Dimmer** dims all *inactive* windows behind the active one using a global backdrop. Vision instead lets you manually dim *any specific window* (including the active one you are reading) to its own level with `Ctrl + Wheel` over the header, and remembers that dim level per app.
-- **Scroll Window Opacity** adjusts window transparency with a modifier + scroll wheel, but does not offer a per-window relative dimming overlay or saved per-app dim/opacity quick-toggles.
-- **Middle Click Minimize** and **Always On Top Windows** focus on window state actions (minimize/close/pin via click or hotkey) without per-window dimming or opacity controls.
+- **Extra Dim** and **Windows Night light** tint whole displays; Vision applies dim and Warm Tint per window and remembers each per app.
+- **Background Dimmer** dims all *inactive* windows with a global backdrop; Vision lets you dim *any individual window* (even the active one) via `Ctrl + Wheel`.
+- **Scroll Window Opacity** adjusts window transparency with a modifier + scroll wheel, without per-window relative dimming, Warm Tint, or saved per-app quick-toggles.
+- **Middle Click Minimize** and **Always On Top Windows** handle window actions (minimize, close, or pin) without per-window dimming, Warm Tint, or opacity controls.
 - **Window Rules** applies static rules automatically when matching windows open, whereas Vision is designed for instant, interactive on-the-fly adjustments directly from any title bar.
 */
 // ==/WindhawkModReadme==
@@ -193,7 +199,6 @@ Control any window's **opacity**, **always-on-top** state, and **per-window dimm
 #include <windhawk_utils.h>
 
 #include <windows.h>
-#include <windowsx.h>
 #include <dwmapi.h>
 #include <gdiplus.h>
 #include <sddl.h>
@@ -239,6 +244,10 @@ Control any window's **opacity**, **always-on-top** state, and **per-window dimm
 
 #ifndef EVENT_OBJECT_UNCLOAKED
 #define EVENT_OBJECT_UNCLOAKED 0x8018
+#endif
+
+#ifndef SM_CXPADDEDBORDER
+#define SM_CXPADDEDBORDER 92
 #endif
 
 namespace {
@@ -319,12 +328,29 @@ struct Settings {
     COLORREF warmthColor = RGB(0x9A, 0x5B, 0x28);
 };
 
+struct OverlayLayer {
+    HWND hwnd = nullptr;
+    RECT lastRect{};
+    bool painted = false;
+    DWORD lastCornerPref = 0;
+    BYTE lastAppliedAlpha = 0;
+    bool alphaApplied = false;
+    float animStartAlpha = 0.0f;
+    float animCurrentAlpha = 0.0f;
+    float animTargetAlpha = 0.0f;
+    LARGE_INTEGER animStartTick{};
+    float animDurationMs = 110.0f;
+    bool alphaAnimActive = false;
+    bool destroyWhenZero = false;
+};
+
 struct WindowState {
     HWND target = nullptr;
     std::wstring exeName;
     bool addedLayered = false;
     bool hadLayered = false;
     bool isPerPixelLayered = false;
+    bool opacityModified = false;
     BYTE origAlpha = 255;
     COLORREF origColorKey = 0;
     DWORD origLayeredFlags = 0;
@@ -335,42 +361,18 @@ struct WindowState {
 
     bool dimActive = false;
     int dimBrightness = 100;
-    BYTE lastAppliedAlpha = 255;
-    bool alphaApplied = false;
-    float animStartAlpha = 0.0f;
-    float animCurrentAlpha = 0.0f;
-    float animTargetAlpha = 0.0f;
-    LARGE_INTEGER animStartTick{};
-    float animDurationMs = 110.0f;
-    bool alphaAnimActive = false;
-    bool destroyWhenAlphaZero = false;
     bool desiredTopmost = false;
     bool pendingTopmostSync = false;
     ULONGLONG pendingTopmostExpireTick = 0;
-    HWND overlayHwnd = nullptr;
-    RECT lastOverlayRect{};
     RECT dragInsets{};
     bool hasDragInsets = false;
-    bool overlayPainted = false;
-    DWORD lastCornerPref = 0;
     bool isMoveSizing = false;
+    OverlayLayer dimOverlay;
 
     // Independent Warmth (Blue Light Filter) state — zero coupling with Dim or Opacity.
     bool warmthActive = false;
     int warmthPct = 0;
-    BYTE warmthLastAppliedAlpha = 0;
-    bool warmthAlphaApplied = false;
-    float warmthAnimStartAlpha = 0.0f;
-    float warmthAnimCurrentAlpha = 0.0f;
-    float warmthAnimTargetAlpha = 0.0f;
-    LARGE_INTEGER warmthAnimStartTick{};
-    float warmthAnimDurationMs = 220.0f;
-    bool warmthAlphaAnimActive = false;
-    bool warmthDestroyWhenZero = false;
-    HWND warmthOverlayHwnd = nullptr;
-    RECT warmthLastRect{};
-    bool warmthPainted = false;
-    DWORD warmthLastCornerPref = 0;
+    OverlayLayer warmthOverlay;
 };
 
 struct CachedDIB {
@@ -498,6 +500,7 @@ struct ToastState {
     float startAlpha = 0.0f;
     LARGE_INTEGER phaseTick{};
     HWND target = nullptr;
+    bool targetWasForeground = false;
     wchar_t glyph = L'\xE706';
     std::wstring text;
     int pct = 100;
@@ -801,7 +804,7 @@ bool IsOwnOverlayWindow(HWND hwnd) {
     if (!hwnd) return false;
     if (hwnd == g_ctrlWnd || hwnd == g_toastWnd) return true;
     for (const auto& [_, st] : g_ledger) {
-        if (st.overlayHwnd == hwnd || st.warmthOverlayHwnd == hwnd) return true;
+        if (st.dimOverlay.hwnd == hwnd || st.warmthOverlay.hwnd == hwnd) return true;
     }
     return false;
 }
@@ -885,6 +888,7 @@ bool IsProtectedWindow(HWND hwnd) {
     wchar_t cls[128]{};
     if (GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) > 0) {
         if (wcscmp(cls, kDimClass) == 0 ||
+            wcscmp(cls, kWarmthClass) == 0 ||
             wcscmp(cls, L"Shell_TrayWnd") == 0 ||
             wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
             wcscmp(cls, L"Progman") == 0 ||
@@ -1099,41 +1103,21 @@ struct ZOrderProbe {
     HWND insertAfter = nullptr;
 };
 
-// Single-pass Z-order check directly above target.
-// When isForegroundNormal is true, target is the active non-topmost foreground window:
-// Windows' foreground lock blocks non-foreground SetWindowPos(HWND_TOP) from rising above it,
-// so we place overlay at the bottom of the topmost band (below Taskbar/menus/toast/pinned apps, above target).
-ZOrderProbe InspectZOrderAboveTarget(HWND overlay, HWND target, bool targetTop, bool isForegroundNormal) {
+// Single-pass Z-order check directly above anchor in the target's own Z-order band
+// (normal band for non-topmost windows so owned tool palettes, find bars, and popups stay above).
+ZOrderProbe InspectZOrderAboveTarget(HWND overlay, HWND anchor, bool targetTop) {
     ZOrderProbe out{};
-    bool wantTopBand = targetTop || isForegroundNormal;
-    out.insertAfter = wantTopBand ? HWND_TOPMOST : HWND_TOP;
-    HWND prev = GetWindow(target, GW_HWNDPREV);
+    out.insertAfter = targetTop ? HWND_TOPMOST : HWND_TOP;
+    HWND prev = GetWindow(anchor, GW_HWNDPREV);
     while (prev) {
         if (prev == overlay) {
             out.alreadyAbove = true;
             return out;
         }
         bool prevTop = (GetWindowLongPtrW(prev, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
-        if (isForegroundNormal) {
-            if (prevTop) {
-                // First topmost window above the normal band: insert overlay right beneath it
-                // so menus, Taskbar, Toast HUD, and pinned windows always stay above the dim overlay.
-                if (IsWindowVisible(prev) && !IsIconic(prev) && !IsWindowCloaked(prev)) {
-                    out.insertAfter = prev;
-                    return out;
-                }
-            }
-            prev = GetWindow(prev, GW_HWNDPREV);
-            continue;
-        }
         if (!targetTop && prevTop) {
-            // Reached the topmost band boundary: only use HWND_TOP if target itself is foreground.
-            HWND fg = GetForegroundWindow();
-            if (fg && fg != target && fg != overlay && !IsOwnOverlayWindow(fg)) {
-                out.insertAfter = fg;
-            } else {
-                out.insertAfter = HWND_TOP;
-            }
+            // Reached the topmost band boundary: anchor is at the top of the normal band.
+            out.insertAfter = HWND_TOP;
             return out;
         }
         if (IsSkippableZOrderWindow(prev)) {
@@ -1151,12 +1135,10 @@ ZOrderProbe InspectZOrderAboveTarget(HWND overlay, HWND target, bool targetTop, 
 }
 
 // Retry walking up Z-order if SetWindowPos rejects an elevated/higher-ZBID/closed insertAfter handle.
-// For unfocused background targets (wantTopBand == false), NEVER fall back to HWND_TOP so the
-// background window's overlay can never float on top of the active foreground app.
+// For unfocused background targets (wantTopBand == false), avoid leaking above a non-topmost foreground app.
 bool SetOverlayPosWithFallback(HWND overlay, HWND target, HWND initialInsertAfter, bool wantTopBand,
                                int x, int y, int w, int h, UINT flags) {
-    if (initialInsertAfter && initialInsertAfter != HWND_TOP &&
-        SetWindowPos(overlay, initialInsertAfter, x, y, w, h, flags)) {
+    if (initialInsertAfter != HWND_TOP && SetWindowPos(overlay, initialInsertAfter, x, y, w, h, flags)) {
         return true;
     }
     if (initialInsertAfter && initialInsertAfter != HWND_TOP &&
@@ -1175,9 +1157,10 @@ bool SetOverlayPosWithFallback(HWND overlay, HWND target, HWND initialInsertAfte
     if (wantTopBand) {
         return SetWindowPos(overlay, HWND_TOPMOST, x, y, w, h, flags) != FALSE;
     }
-    // Background target fallback: try anchoring strictly behind the active foreground window.
+    // Background target fallback: anchor strictly behind a non-topmost active foreground window.
     HWND fg = GetForegroundWindow();
-    if (fg && fg != target && fg != overlay && !IsOwnOverlayWindow(fg)) {
+    if (fg && fg != target && fg != overlay && !IsOwnOverlayWindow(fg) &&
+        (GetWindowLongPtrW(fg, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0) {
         if (SetWindowPos(overlay, fg, x, y, w, h, flags)) {
             return true;
         }
@@ -1192,15 +1175,15 @@ void UpdateActiveOverlayCount() {
     int activeOverlays = 0;
     bool needWatchdog = false;
     for (const auto& [tHwnd, st] : g_ledger) {
-        if (st.overlayHwnd && IsWindow(st.overlayHwnd)) {
+        if (st.dimOverlay.hwnd && IsWindow(st.dimOverlay.hwnd)) {
             ++activeOverlays;
             needWatchdog = true;
         }
-        if (st.warmthOverlayHwnd && IsWindow(st.warmthOverlayHwnd)) {
+        if (st.warmthOverlay.hwnd && IsWindow(st.warmthOverlay.hwnd)) {
             ++activeOverlays;
             needWatchdog = true;
         }
-        if (!needWatchdog && (st.dimActive || st.warmthActive || st.opacityPct < 100 || st.pendingTopmostSync)) {
+        if (!needWatchdog && (st.dimActive || st.warmthActive || (st.opacityModified && st.opacityPct < 100) || st.pendingTopmostSync)) {
             needWatchdog = true;
         }
     }
@@ -1243,7 +1226,7 @@ bool ShouldExcludeOpacityDuringCapture() {
 bool NeedsCaptureSessionTracking() {
     if (!ShouldExcludeOpacityDuringCapture()) return false;
     for (const auto& [_, st] : g_ledger) {
-        if (st.opacityPct < 100) return true;
+        if (st.opacityModified && st.opacityPct < 100) return true;
     }
     return false;
 }
@@ -1309,10 +1292,67 @@ bool ResolveTargetTopmost(WindowState& st, bool& outInAsyncBand) {
     return st.pendingTopmostSync ? st.desiredTopmost : actualTop;
 }
 
-void PositionOverlayAboveTarget(WindowState& st, bool forceZOrder) {
-    HWND overlay = st.overlayHwnd;
+inline bool ShouldShowWarmthOverlay(const WindowState& st) {
+    return st.warmthActive && st.warmthPct > 0;
+}
+
+inline BYTE ComputeWarmthAlpha(const WindowState& st) {
+    if (!st.warmthActive || st.warmthPct <= 0) return 0;
+    double ratio = std::clamp(st.warmthPct, 0, 100) / 100.0;
+    // Perceptual curve (pow 1.35) matching Dim for smooth low-step control.
+    double curved = std::pow(ratio, 1.35);
+    double maxAlpha = (std::clamp(g_settings.warmthMaxAlphaPercent, 10, 80) / 100.0) * 255.0;
+    int alpha = static_cast<int>(std::lround(curved * maxAlpha));
+    return static_cast<BYTE>(std::clamp(alpha, 0, 204));
+}
+
+inline HWND GetWarmthAnchorHwnd(const WindowState& st) {
+    // Deterministic stack order: target < dimOverlay (if visible) < warmthOverlay < g_toastWnd.
+    return (st.dimOverlay.hwnd && IsWindow(st.dimOverlay.hwnd) && IsWindowVisible(st.dimOverlay.hwnd))
+        ? st.dimOverlay.hwnd
+        : st.target;
+}
+
+void DestroyOverlayLayer(OverlayLayer& layer) {
+    if (layer.hwnd && IsWindow(layer.hwnd)) {
+        DestroyWindow(layer.hwnd);
+    }
+    layer.hwnd = nullptr;
+    layer.alphaApplied = false;
+    layer.lastAppliedAlpha = 0;
+    layer.animStartAlpha = 0.0f;
+    layer.animCurrentAlpha = 0.0f;
+    layer.animTargetAlpha = 0.0f;
+    layer.alphaAnimActive = false;
+    layer.destroyWhenZero = false;
+    layer.painted = false;
+    SetRectEmpty(&layer.lastRect);
+    layer.lastCornerPref = 0;
+}
+
+void DestroyOverlays(WindowState& st) {
+    DestroyOverlayLayer(st.dimOverlay);
+    DestroyOverlayLayer(st.warmthOverlay);
+}
+
+void ApplyLayerAlphaIfChanged(OverlayLayer& layer, BYTE alpha) {
+    if (!layer.hwnd || !IsWindow(layer.hwnd)) return;
+    if (!layer.alphaApplied || layer.lastAppliedAlpha != alpha) {
+        SetLayeredWindowAttributes(layer.hwnd, 0, alpha, LWA_ALPHA);
+        layer.lastAppliedAlpha = alpha;
+        layer.alphaApplied = true;
+    }
+}
+
+void PositionOverlayLayerAboveTarget(WindowState& st, OverlayLayer& layer, HWND anchorHwnd, bool forceZOrder) {
+    HWND overlay = layer.hwnd;
     HWND target = st.target;
-    if (!overlay || !IsWindow(overlay) || !target || !IsWindow(target)) return;
+    if (!overlay || !IsWindow(overlay)) return;
+    if (!target || !IsWindow(target)) {
+        if (IsWindowVisible(overlay)) ShowWindow(overlay, SW_HIDE);
+        SetRectEmpty(&layer.lastRect);
+        return;
+    }
 
     bool hideForFocus = false;
     if (!g_settings.persistWhenUnfocused) {
@@ -1321,7 +1361,7 @@ void PositionOverlayAboveTarget(WindowState& st, bool forceZOrder) {
     }
     if (IsIconic(target) || !IsWindowVisible(target) || IsWindowCloaked(target) || hideForFocus) {
         if (IsWindowVisible(overlay)) ShowWindow(overlay, SW_HIDE);
-        SetRectEmpty(&st.lastOverlayRect);
+        SetRectEmpty(&layer.lastRect);
         return;
     }
 
@@ -1340,29 +1380,29 @@ void PositionOverlayAboveTarget(WindowState& st, bool forceZOrder) {
     if (w <= 0 || h <= 0) return;
 
     bool visible = IsWindowVisible(overlay) != 0;
-    bool prevValid = !IsRectEmpty(&st.lastOverlayRect);
-    int oldW = prevValid ? (st.lastOverlayRect.right - st.lastOverlayRect.left) : 0;
-    int oldH = prevValid ? (st.lastOverlayRect.bottom - st.lastOverlayRect.top) : 0;
-    bool posChanged = !prevValid || rc.left != st.lastOverlayRect.left || rc.top != st.lastOverlayRect.top;
+    bool prevValid = !IsRectEmpty(&layer.lastRect);
+    int oldW = prevValid ? (layer.lastRect.right - layer.lastRect.left) : 0;
+    int oldH = prevValid ? (layer.lastRect.bottom - layer.lastRect.top) : 0;
+    bool posChanged = !prevValid || rc.left != layer.lastRect.left || rc.top != layer.lastRect.top;
     bool sizeChanged = !prevValid || w != oldW || h != oldH;
     bool rectChanged = posChanged || sizeChanged;
 
-    // Live drag/resize fast-path: skip Z-order walk and DWM corner calls for instant ~120Hz tracking.
+    // Live drag/resize fast-path: skip Z-order walk and DWM corner calls for instant tracking.
     if (st.isMoveSizing && visible && !forceZOrder) {
         if (!rectChanged) return;
         UINT fastFlags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER;
         if (!posChanged) fastFlags |= SWP_NOMOVE;
-        if (!sizeChanged && st.overlayPainted) {
+        if (!sizeChanged && layer.painted) {
             fastFlags |= SWP_NOSIZE | SWP_NOREDRAW;
         } else if (!sizeChanged) {
             fastFlags |= SWP_NOSIZE;
         }
         if (SetWindowPos(overlay, nullptr, rc.left, rc.top, w, h, fastFlags)) {
-            st.lastOverlayRect = rc;
-            if (sizeChanged || !st.overlayPainted) {
-                if (!st.overlayPainted) InvalidateRect(overlay, nullptr, FALSE);
+            layer.lastRect = rc;
+            if (sizeChanged || !layer.painted) {
+                if (!layer.painted) InvalidateRect(overlay, nullptr, FALSE);
                 UpdateWindow(overlay);
-                st.overlayPainted = true;
+                layer.painted = true;
             }
         }
         return;
@@ -1370,17 +1410,13 @@ void PositionOverlayAboveTarget(WindowState& st, bool forceZOrder) {
 
     bool inAsyncBandTransition = false;
     bool targetTop = ResolveTargetTopmost(st, inAsyncBandTransition);
-    // Active non-topmost foreground targets use bottom-of-topmost lock so Windows' foreground lock
-    // never pushes the dim overlay behind the active window (and clicks never cause bright flashes).
-    bool isForegroundNormal = (!targetTop && !inAsyncBandTransition && target == GetForegroundWindow());
-    bool desiredOverlayTop = targetTop || isForegroundNormal;
     bool overlayTop = (GetWindowLongPtrW(overlay, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
-    bool bandMismatch = (desiredOverlayTop != overlayTop);
+    bool bandMismatch = (targetTop != overlayTop);
 
     ZOrderProbe probe{};
     bool zOrderOk = false;
     if (!bandMismatch && !inAsyncBandTransition && (forceZOrder || rectChanged || !visible)) {
-        probe = InspectZOrderAboveTarget(overlay, target, targetTop, isForegroundNormal);
+        probe = InspectZOrderAboveTarget(overlay, anchorHwnd, targetTop);
         zOrderOk = probe.alreadyAbove;
     }
 
@@ -1390,16 +1426,16 @@ void PositionOverlayAboveTarget(WindowState& st, bool forceZOrder) {
 
     // Only switch to square corners when maximized (avoid corner-pop flicker during moves/resizes).
     DWORD cornerPref = IsZoomed(target) ? 1 /*DWMWCP_DONOTROUND*/ : 2 /*DWMWCP_ROUND*/;
-    if (cornerPref != st.lastCornerPref) {
-        st.lastCornerPref = cornerPref;
+    if (cornerPref != layer.lastCornerPref) {
+        layer.lastCornerPref = cornerPref;
         DwmSetWindowAttribute(overlay, DWMWA_WINDOW_CORNER_PREFERENCE, &cornerPref, sizeof(cornerPref));
     }
 
     if (bandMismatch) {
-        SetWindowPos(overlay, desiredOverlayTop ? HWND_TOPMOST : HWND_NOTOPMOST,
+        SetWindowPos(overlay, targetTop ? HWND_TOPMOST : HWND_NOTOPMOST,
                      0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOREDRAW);
         if (!inAsyncBandTransition) {
-            probe = InspectZOrderAboveTarget(overlay, target, targetTop, isForegroundNormal);
+            probe = InspectZOrderAboveTarget(overlay, anchorHwnd, targetTop);
             zOrderOk = probe.alreadyAbove;
         }
     }
@@ -1407,7 +1443,7 @@ void PositionOverlayAboveTarget(WindowState& st, bool forceZOrder) {
     UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
     if (!visible) flags |= SWP_SHOWWINDOW;
     if (!posChanged) flags |= SWP_NOMOVE;
-    if (!sizeChanged && visible && st.overlayPainted) {
+    if (!sizeChanged && visible && layer.painted) {
         flags |= SWP_NOSIZE | SWP_NOREDRAW;
     } else if (!sizeChanged) {
         flags |= SWP_NOSIZE;
@@ -1419,346 +1455,156 @@ void PositionOverlayAboveTarget(WindowState& st, bool forceZOrder) {
         moved = SetWindowPos(overlay, nullptr, rc.left, rc.top, w, h, flags) != FALSE;
     } else if (inAsyncBandTransition) {
         // Target has not yet completed SWP_ASYNCWINDOWPOS; keep overlay in desired band without walking stale Z-order.
-        moved = SetWindowPos(overlay, desiredOverlayTop ? HWND_TOPMOST : HWND_NOTOPMOST, rc.left, rc.top, w, h, flags) != FALSE;
+        moved = SetWindowPos(overlay, targetTop ? HWND_TOPMOST : HWND_NOTOPMOST, rc.left, rc.top, w, h, flags) != FALSE;
     } else {
-        // Place directly above target (bottom of topmost band for foreground normal target, or strictly behind active window).
-        moved = SetOverlayPosWithFallback(overlay, target, probe.insertAfter, desiredOverlayTop, rc.left, rc.top, w, h, flags);
+        moved = SetOverlayPosWithFallback(overlay, target, probe.insertAfter, targetTop, rc.left, rc.top, w, h, flags);
     }
 
     if (moved) {
-        st.lastOverlayRect = rc;
-        if (sizeChanged || !visible || !st.overlayPainted) {
-            // Guarantee full paint on frame 0 and synchronous dirty-strip paint during resize floods.
-            if (!st.overlayPainted) {
+        layer.lastRect = rc;
+        if (sizeChanged || !visible || !layer.painted) {
+            if (!layer.painted) {
                 InvalidateRect(overlay, nullptr, FALSE);
             }
             UpdateWindow(overlay);
-            st.overlayPainted = true;
+            layer.painted = true;
         }
     }
 }
 
-void ApplyOverlayAlphaIfChanged(WindowState& st, BYTE alpha) {
-    if (!st.overlayHwnd || !IsWindow(st.overlayHwnd)) return;
-    if (!st.alphaApplied || st.lastAppliedAlpha != alpha) {
-        SetLayeredWindowAttributes(st.overlayHwnd, 0, alpha, LWA_ALPHA);
-        st.lastAppliedAlpha = alpha;
-        st.alphaApplied = true;
+void SyncOverlayLayer(WindowState& st, OverlayLayer& layer, PCWSTR className, HWND anchorHwnd,
+                      bool shouldShow, BYTE targetAlpha, bool smoothAlpha, float durationMs) {
+    if (!shouldShow) {
+        if (smoothAlpha && layer.hwnd && IsWindow(layer.hwnd) &&
+            IsWindowVisible(layer.hwnd) && layer.animCurrentAlpha > 0.5f) {
+            layer.animStartAlpha = layer.animCurrentAlpha;
+            layer.animTargetAlpha = 0.0f;
+            layer.animDurationMs = durationMs;
+            QueryPerformanceCounter(&layer.animStartTick);
+            layer.alphaAnimActive = true;
+            layer.destroyWhenZero = true;
+            if (g_ctrlWnd) SetTimer(g_ctrlWnd, TIMER_DIM_ANIM, 8, nullptr);
+            return;
+        }
+        DestroyOverlayLayer(layer);
+        UpdateActiveOverlayCount();
+        return;
+    }
+
+    layer.destroyWhenZero = false;
+    bool newlyCreated = false;
+    if (!layer.hwnd || !IsWindow(layer.hwnd)) {
+        RECT rc = GetVisualWindowRect(st.target);
+        // Unowned overlay avoids cross-thread input attachment and hung-app deadlocks.
+        layer.hwnd = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+            className, L"", WS_POPUP,
+            rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
+            nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!layer.hwnd) return;
+        SetWindowDisplayAffinity(layer.hwnd, GetDimOverlayAffinity());
+        DWORD cornerPref = IsZoomed(st.target) ? 1 /*DWMWCP_DONOTROUND*/ : 2 /*DWMWCP_ROUND*/;
+        layer.lastCornerPref = cornerPref;
+        DwmSetWindowAttribute(layer.hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &cornerPref, sizeof(cornerPref));
+        SetRectEmpty(&layer.lastRect);
+        layer.alphaApplied = false;
+        layer.animCurrentAlpha = 0.0f;
+        layer.painted = false;
+        newlyCreated = true;
+        UpdateActiveOverlayCount();
+    }
+
+    if (smoothAlpha) {
+        if (newlyCreated) {
+            ApplyLayerAlphaIfChanged(layer, 0);
+            PositionOverlayLayerAboveTarget(st, layer, anchorHwnd, true);
+        } else if (!IsWindowVisible(layer.hwnd)) {
+            PositionOverlayLayerAboveTarget(st, layer, anchorHwnd, true);
+        }
+        float targetF = static_cast<float>(targetAlpha);
+        if (std::fabs(layer.animCurrentAlpha - targetF) < 0.5f) {
+            layer.animCurrentAlpha = targetF;
+            layer.animTargetAlpha = targetF;
+            layer.alphaAnimActive = false;
+            ApplyLayerAlphaIfChanged(layer, targetAlpha);
+        } else {
+            layer.animStartAlpha = layer.animCurrentAlpha;
+            layer.animTargetAlpha = targetF;
+            layer.animDurationMs = durationMs;
+            QueryPerformanceCounter(&layer.animStartTick);
+            layer.alphaAnimActive = true;
+            if (g_ctrlWnd) SetTimer(g_ctrlWnd, TIMER_DIM_ANIM, 8, nullptr);
+        }
+    } else {
+        layer.alphaAnimActive = false;
+        layer.animCurrentAlpha = static_cast<float>(targetAlpha);
+        layer.animTargetAlpha = static_cast<float>(targetAlpha);
+        ApplyLayerAlphaIfChanged(layer, targetAlpha);
+        PositionOverlayLayerAboveTarget(st, layer, anchorHwnd, true);
     }
 }
 
 void SyncDimOverlay(WindowState& st, bool smoothAlpha = false, float durationMs = 110.0f) {
-    if (!ShouldShowDimOverlay(st)) {
-        if (smoothAlpha && st.overlayHwnd && IsWindow(st.overlayHwnd) &&
-            IsWindowVisible(st.overlayHwnd) && st.animCurrentAlpha > 0.5f) {
-            st.animStartAlpha = st.animCurrentAlpha;
-            st.animTargetAlpha = 0.0f;
-            st.animDurationMs = durationMs;
-            QueryPerformanceCounter(&st.animStartTick);
-            st.alphaAnimActive = true;
-            st.destroyWhenAlphaZero = true;
-            if (g_ctrlWnd) SetTimer(g_ctrlWnd, TIMER_DIM_ANIM, 8, nullptr);
-            return;
-        }
-        if (st.overlayHwnd && IsWindow(st.overlayHwnd)) {
-            DestroyWindow(st.overlayHwnd);
-        }
-        st.overlayHwnd = nullptr;
-        st.alphaApplied = false;
-        st.animStartAlpha = 0.0f;
-        st.animCurrentAlpha = 0.0f;
-        st.animTargetAlpha = 0.0f;
-        st.alphaAnimActive = false;
-        st.destroyWhenAlphaZero = false;
-        st.overlayPainted = false;
-        SetRectEmpty(&st.lastOverlayRect);
-        st.lastCornerPref = 0;
-        UpdateActiveOverlayCount();
-        return;
-    }
-
-    st.destroyWhenAlphaZero = false;
-    bool newlyCreated = false;
-    if (!st.overlayHwnd || !IsWindow(st.overlayHwnd)) {
-        RECT rc = GetVisualWindowRect(st.target);
-        // Unowned overlay avoids cross-thread input attachment and hung-app deadlocks.
-        st.overlayHwnd = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-            kDimClass, L"", WS_POPUP,
-            rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
-            nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (!st.overlayHwnd) return;
-        SetWindowDisplayAffinity(st.overlayHwnd, GetDimOverlayAffinity());
-        DWORD cornerPref = IsZoomed(st.target) ? 1 /*DWMWCP_DONOTROUND*/ : 2 /*DWMWCP_ROUND*/;
-        st.lastCornerPref = cornerPref;
-        DwmSetWindowAttribute(st.overlayHwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &cornerPref, sizeof(cornerPref));
-        SetRectEmpty(&st.lastOverlayRect);
-        st.alphaApplied = false;
-        st.animCurrentAlpha = 0.0f;
-        st.overlayPainted = false;
-        newlyCreated = true;
-        UpdateActiveOverlayCount();
-    }
-
-    BYTE targetAlpha = ComputeOverlayAlpha(st);
-    if (smoothAlpha) {
-        if (newlyCreated) {
-            // Start at alpha 0 on frame 0 so the overlay fades in cleanly with zero dark flash.
-            ApplyOverlayAlphaIfChanged(st, 0);
-            PositionOverlayAboveTarget(st, true);
-        } else if (!IsWindowVisible(st.overlayHwnd)) {
-            PositionOverlayAboveTarget(st, true);
-        }
-        float targetF = static_cast<float>(targetAlpha);
-        if (std::fabs(st.animCurrentAlpha - targetF) < 0.5f) {
-            st.animCurrentAlpha = targetF;
-            st.animTargetAlpha = targetF;
-            st.alphaAnimActive = false;
-            ApplyOverlayAlphaIfChanged(st, targetAlpha);
-        } else {
-            st.animStartAlpha = st.animCurrentAlpha;
-            st.animTargetAlpha = targetF;
-            st.animDurationMs = durationMs;
-            QueryPerformanceCounter(&st.animStartTick);
-            st.alphaAnimActive = true;
-            if (g_ctrlWnd) SetTimer(g_ctrlWnd, TIMER_DIM_ANIM, 8, nullptr);
-        }
-    } else {
-        st.alphaAnimActive = false;
-        st.animCurrentAlpha = static_cast<float>(targetAlpha);
-        st.animTargetAlpha = static_cast<float>(targetAlpha);
-        ApplyOverlayAlphaIfChanged(st, targetAlpha);
-        PositionOverlayAboveTarget(st, true);
-    }
-}
-
-inline bool ShouldShowWarmthOverlay(const WindowState& st) {
-    return st.warmthActive && st.warmthPct > 0;
-}
-
-inline BYTE ComputeWarmthAlpha(const WindowState& st) {
-    if (!st.warmthActive || st.warmthPct <= 0) return 0;
-    double ratio = std::clamp(st.warmthPct, 0, 100) / 100.0;
-    // Unified perceptual curve (pow 1.35) matching Dim & Opacity for silky low-step control.
-    double curved = std::pow(ratio, 1.35);
-    double maxAlpha = (std::clamp(g_settings.warmthMaxAlphaPercent, 10, 80) / 100.0) * 255.0;
-    int alpha = static_cast<int>(std::lround(curved * maxAlpha));
-    return static_cast<BYTE>(std::clamp(alpha, 0, 204));
-}
-
-void ApplyWarmthAlphaIfChanged(WindowState& st, BYTE alpha) {
-    if (!st.warmthOverlayHwnd || !IsWindow(st.warmthOverlayHwnd)) return;
-    if (!st.warmthAlphaApplied || st.warmthLastAppliedAlpha != alpha) {
-        SetLayeredWindowAttributes(st.warmthOverlayHwnd, 0, alpha, LWA_ALPHA);
-        st.warmthLastAppliedAlpha = alpha;
-        st.warmthAlphaApplied = true;
-    }
-}
-
-void PositionWarmthOverlayAboveTarget(WindowState& st, bool forceZOrder) {
-    HWND overlay = st.warmthOverlayHwnd;
-    HWND target = st.target;
-    if (!overlay || !IsWindow(overlay) || !target || !IsWindow(target)) return;
-
-    bool hideForFocus = false;
-    if (!g_settings.persistWhenUnfocused) {
-        HWND effFg = GetEffectiveForegroundTarget();
-        hideForFocus = (target != effFg);
-    }
-    if (IsIconic(target) || !IsWindowVisible(target) || IsWindowCloaked(target) || hideForFocus) {
-        if (IsWindowVisible(overlay)) ShowWindow(overlay, SW_HIDE);
-        SetRectEmpty(&st.warmthLastRect);
-        return;
-    }
-
-    RECT rc{};
-    if (st.isMoveSizing && st.hasDragInsets && GetWindowRect(target, &rc)) {
-        rc.left += st.dragInsets.left;
-        rc.top += st.dragInsets.top;
-        rc.right += st.dragInsets.right;
-        rc.bottom += st.dragInsets.bottom;
-    } else {
-        rc = GetVisualWindowRect(target);
-    }
-    int w = rc.right - rc.left;
-    int h = rc.bottom - rc.top;
-    if (w <= 0 || h <= 0) return;
-
-    bool visible = IsWindowVisible(overlay) != 0;
-    bool prevValid = !IsRectEmpty(&st.warmthLastRect);
-    int oldW = prevValid ? (st.warmthLastRect.right - st.warmthLastRect.left) : 0;
-    int oldH = prevValid ? (st.warmthLastRect.bottom - st.warmthLastRect.top) : 0;
-    bool posChanged = !prevValid || rc.left != st.warmthLastRect.left || rc.top != st.warmthLastRect.top;
-    bool sizeChanged = !prevValid || w != oldW || h != oldH;
-    bool rectChanged = posChanged || sizeChanged;
-
-    if (st.isMoveSizing && visible && !forceZOrder) {
-        if (!rectChanged) return;
-        UINT fastFlags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER;
-        if (!posChanged) fastFlags |= SWP_NOMOVE;
-        if (!sizeChanged && st.warmthPainted) {
-            fastFlags |= SWP_NOSIZE | SWP_NOREDRAW;
-        } else if (!sizeChanged) {
-            fastFlags |= SWP_NOSIZE;
-        }
-        if (SetWindowPos(overlay, nullptr, rc.left, rc.top, w, h, fastFlags)) {
-            st.warmthLastRect = rc;
-            if (sizeChanged || !st.warmthPainted) {
-                if (!st.warmthPainted) InvalidateRect(overlay, nullptr, FALSE);
-                UpdateWindow(overlay);
-                st.warmthPainted = true;
-            }
-        }
-        return;
-    }
-
-    // Deterministic stack order: target < overlayHwnd (Dim, if visible) < warmthOverlayHwnd (Warmth) < g_toastWnd.
-    HWND anchorHwnd = (st.overlayHwnd && IsWindow(st.overlayHwnd) && IsWindowVisible(st.overlayHwnd))
-        ? st.overlayHwnd
-        : target;
-
-    bool inAsyncBandTransition = false;
-    bool targetTop = ResolveTargetTopmost(st, inAsyncBandTransition);
-    bool isForegroundNormal = (!targetTop && !inAsyncBandTransition && target == GetForegroundWindow());
-    bool desiredOverlayTop = targetTop || isForegroundNormal;
-    bool overlayTop = (GetWindowLongPtrW(overlay, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
-    bool bandMismatch = (desiredOverlayTop != overlayTop);
-
-    ZOrderProbe probe{};
-    bool zOrderOk = false;
-    if (!bandMismatch && !inAsyncBandTransition && (forceZOrder || rectChanged || !visible)) {
-        probe = InspectZOrderAboveTarget(overlay, anchorHwnd, targetTop, isForegroundNormal);
-        zOrderOk = probe.alreadyAbove;
-    }
-
-    if (!rectChanged && visible && (zOrderOk || (!forceZOrder && !bandMismatch))) {
-        return;
-    }
-
-    DWORD cornerPref = IsZoomed(target) ? 1 /*DWMWCP_DONOTROUND*/ : 2 /*DWMWCP_ROUND*/;
-    if (cornerPref != st.warmthLastCornerPref) {
-        st.warmthLastCornerPref = cornerPref;
-        DwmSetWindowAttribute(overlay, DWMWA_WINDOW_CORNER_PREFERENCE, &cornerPref, sizeof(cornerPref));
-    }
-
-    if (bandMismatch) {
-        SetWindowPos(overlay, desiredOverlayTop ? HWND_TOPMOST : HWND_NOTOPMOST,
-                     0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOREDRAW);
-        if (!inAsyncBandTransition) {
-            probe = InspectZOrderAboveTarget(overlay, anchorHwnd, targetTop, isForegroundNormal);
-            zOrderOk = probe.alreadyAbove;
-        }
-    }
-
-    UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
-    if (!visible) flags |= SWP_SHOWWINDOW;
-    if (!posChanged) flags |= SWP_NOMOVE;
-    if (!sizeChanged && visible && st.warmthPainted) {
-        flags |= SWP_NOSIZE | SWP_NOREDRAW;
-    } else if (!sizeChanged) {
-        flags |= SWP_NOSIZE;
-    }
-
-    bool moved = false;
-    if (zOrderOk) {
-        flags |= SWP_NOZORDER;
-        moved = SetWindowPos(overlay, nullptr, rc.left, rc.top, w, h, flags) != FALSE;
-    } else if (inAsyncBandTransition) {
-        moved = SetWindowPos(overlay, desiredOverlayTop ? HWND_TOPMOST : HWND_NOTOPMOST, rc.left, rc.top, w, h, flags) != FALSE;
-    } else {
-        moved = SetOverlayPosWithFallback(overlay, target, probe.insertAfter, desiredOverlayTop, rc.left, rc.top, w, h, flags);
-    }
-
-    if (moved) {
-        st.warmthLastRect = rc;
-        if (sizeChanged || !visible || !st.warmthPainted) {
-            if (!st.warmthPainted) InvalidateRect(overlay, nullptr, FALSE);
-            UpdateWindow(overlay);
-            st.warmthPainted = true;
-        }
-    }
+    SyncOverlayLayer(st, st.dimOverlay, kDimClass, st.target,
+                     ShouldShowDimOverlay(st), ComputeOverlayAlpha(st), smoothAlpha, durationMs);
 }
 
 void SyncWarmthOverlay(WindowState& st, bool smoothAlpha = false, float durationMs = 220.0f) {
-    if (!ShouldShowWarmthOverlay(st)) {
-        if (smoothAlpha && st.warmthOverlayHwnd && IsWindow(st.warmthOverlayHwnd) &&
-            IsWindowVisible(st.warmthOverlayHwnd) && st.warmthAnimCurrentAlpha > 0.5f) {
-            st.warmthAnimStartAlpha = st.warmthAnimCurrentAlpha;
-            st.warmthAnimTargetAlpha = 0.0f;
-            st.warmthAnimDurationMs = durationMs;
-            QueryPerformanceCounter(&st.warmthAnimStartTick);
-            st.warmthAlphaAnimActive = true;
-            st.warmthDestroyWhenZero = true;
-            if (g_ctrlWnd) SetTimer(g_ctrlWnd, TIMER_DIM_ANIM, 8, nullptr);
-            return;
+    SyncOverlayLayer(st, st.warmthOverlay, kWarmthClass, GetWarmthAnchorHwnd(st),
+                     ShouldShowWarmthOverlay(st), ComputeWarmthAlpha(st), smoothAlpha, durationMs);
+}
+
+bool EnsureWindowOverlaysSynced(WindowState& st, bool forceZOrder, bool updateAlpha = true) {
+    bool anyActive = false;
+    if (ShouldShowDimOverlay(st)) {
+        if (!st.dimOverlay.hwnd || !IsWindow(st.dimOverlay.hwnd)) {
+            SyncDimOverlay(st);
+        } else {
+            if (updateAlpha && !st.dimOverlay.alphaAnimActive) {
+                ApplyLayerAlphaIfChanged(st.dimOverlay, ComputeOverlayAlpha(st));
+            }
+            PositionOverlayLayerAboveTarget(st, st.dimOverlay, st.target, forceZOrder);
         }
-        if (st.warmthOverlayHwnd && IsWindow(st.warmthOverlayHwnd)) {
-            DestroyWindow(st.warmthOverlayHwnd);
+        anyActive = true;
+    }
+    if (ShouldShowWarmthOverlay(st)) {
+        if (!st.warmthOverlay.hwnd || !IsWindow(st.warmthOverlay.hwnd)) {
+            SyncWarmthOverlay(st);
+        } else {
+            if (updateAlpha && !st.warmthOverlay.alphaAnimActive) {
+                ApplyLayerAlphaIfChanged(st.warmthOverlay, ComputeWarmthAlpha(st));
+            }
+            PositionOverlayLayerAboveTarget(st, st.warmthOverlay, GetWarmthAnchorHwnd(st), forceZOrder);
         }
-        st.warmthOverlayHwnd = nullptr;
-        st.warmthAlphaApplied = false;
-        st.warmthAnimStartAlpha = 0.0f;
-        st.warmthAnimCurrentAlpha = 0.0f;
-        st.warmthAnimTargetAlpha = 0.0f;
-        st.warmthAlphaAnimActive = false;
-        st.warmthDestroyWhenZero = false;
-        st.warmthPainted = false;
-        SetRectEmpty(&st.warmthLastRect);
-        st.warmthLastCornerPref = 0;
-        UpdateActiveOverlayCount();
+        anyActive = true;
+    }
+    return anyActive;
+}
+
+void TickOverlayLayerAnimation(OverlayLayer& layer, bool shouldShow, int maxAlpha,
+                               const LARGE_INTEGER& now, bool& anyActive, bool& reapedOverlay) {
+    if (!layer.alphaAnimActive) return;
+    if (!layer.hwnd || !IsWindow(layer.hwnd)) {
+        layer.alphaAnimActive = false;
+        layer.destroyWhenZero = false;
         return;
     }
+    float elapsedMs = static_cast<float>((now.QuadPart - layer.animStartTick.QuadPart) * 1000.0 / g_qpcFreq.QuadPart);
+    float t = std::clamp(elapsedMs / std::max(1.0f, layer.animDurationMs), 0.0f, 1.0f);
+    float s = CinematicSCurve(t);
+    layer.animCurrentAlpha = layer.animStartAlpha + (layer.animTargetAlpha - layer.animStartAlpha) * s;
+    BYTE nextAlpha = static_cast<BYTE>(std::clamp(static_cast<int>(std::lround(layer.animCurrentAlpha)), 0, maxAlpha));
+    ApplyLayerAlphaIfChanged(layer, nextAlpha);
 
-    st.warmthDestroyWhenZero = false;
-    bool newlyCreated = false;
-    if (!st.warmthOverlayHwnd || !IsWindow(st.warmthOverlayHwnd)) {
-        RECT rc = GetVisualWindowRect(st.target);
-        st.warmthOverlayHwnd = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-            kWarmthClass, L"", WS_POPUP,
-            rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
-            nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (!st.warmthOverlayHwnd) return;
-        SetWindowDisplayAffinity(st.warmthOverlayHwnd, GetDimOverlayAffinity());
-        DWORD cornerPref = IsZoomed(st.target) ? 1 /*DWMWCP_DONOTROUND*/ : 2 /*DWMWCP_ROUND*/;
-        st.warmthLastCornerPref = cornerPref;
-        DwmSetWindowAttribute(st.warmthOverlayHwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &cornerPref, sizeof(cornerPref));
-        SetRectEmpty(&st.warmthLastRect);
-        st.warmthAlphaApplied = false;
-        st.warmthAnimCurrentAlpha = 0.0f;
-        st.warmthPainted = false;
-        newlyCreated = true;
-        UpdateActiveOverlayCount();
-    }
-
-    BYTE targetAlpha = ComputeWarmthAlpha(st);
-    if (smoothAlpha) {
-        if (newlyCreated) {
-            ApplyWarmthAlphaIfChanged(st, 0);
-            PositionWarmthOverlayAboveTarget(st, true);
-        } else if (!IsWindowVisible(st.warmthOverlayHwnd)) {
-            PositionWarmthOverlayAboveTarget(st, true);
-        }
-        float targetF = static_cast<float>(targetAlpha);
-        if (std::fabs(st.warmthAnimCurrentAlpha - targetF) < 0.5f) {
-            st.warmthAnimCurrentAlpha = targetF;
-            st.warmthAnimTargetAlpha = targetF;
-            st.warmthAlphaAnimActive = false;
-            ApplyWarmthAlphaIfChanged(st, targetAlpha);
-        } else {
-            st.warmthAnimStartAlpha = st.warmthAnimCurrentAlpha;
-            st.warmthAnimTargetAlpha = targetF;
-            st.warmthAnimDurationMs = durationMs;
-            QueryPerformanceCounter(&st.warmthAnimStartTick);
-            st.warmthAlphaAnimActive = true;
-            if (g_ctrlWnd) SetTimer(g_ctrlWnd, TIMER_DIM_ANIM, 8, nullptr);
+    if (t >= 1.0f) {
+        layer.animCurrentAlpha = layer.animTargetAlpha;
+        layer.alphaAnimActive = false;
+        if (layer.destroyWhenZero && !shouldShow) {
+            DestroyOverlayLayer(layer);
+            reapedOverlay = true;
         }
     } else {
-        st.warmthAlphaAnimActive = false;
-        st.warmthAnimCurrentAlpha = static_cast<float>(targetAlpha);
-        st.warmthAnimTargetAlpha = static_cast<float>(targetAlpha);
-        ApplyWarmthAlphaIfChanged(st, targetAlpha);
-        PositionWarmthOverlayAboveTarget(st, true);
+        anyActive = true;
     }
 }
 
@@ -1769,67 +1615,8 @@ void TickDimOverlayAnimations() {
     bool reapedOverlay = false;
 
     for (auto& [_, st] : g_ledger) {
-        if (st.alphaAnimActive) {
-            if (!st.overlayHwnd || !IsWindow(st.overlayHwnd)) {
-                st.alphaAnimActive = false;
-                st.destroyWhenAlphaZero = false;
-            } else {
-                float elapsedMs = static_cast<float>((now.QuadPart - st.animStartTick.QuadPart) * 1000.0 / g_qpcFreq.QuadPart);
-                float t = std::clamp(elapsedMs / std::max(1.0f, st.animDurationMs), 0.0f, 1.0f);
-                float s = CinematicSCurve(t);
-                st.animCurrentAlpha = st.animStartAlpha + (st.animTargetAlpha - st.animStartAlpha) * s;
-                BYTE nextAlpha = static_cast<BYTE>(std::clamp(static_cast<int>(std::lround(st.animCurrentAlpha)), 0, 242));
-                ApplyOverlayAlphaIfChanged(st, nextAlpha);
-
-                if (t >= 1.0f) {
-                    st.animCurrentAlpha = st.animTargetAlpha;
-                    st.alphaAnimActive = false;
-                    if (st.destroyWhenAlphaZero && !ShouldShowDimOverlay(st)) {
-                        DestroyWindow(st.overlayHwnd);
-                        st.overlayHwnd = nullptr;
-                        st.alphaApplied = false;
-                        st.overlayPainted = false;
-                        st.destroyWhenAlphaZero = false;
-                        SetRectEmpty(&st.lastOverlayRect);
-                        st.lastCornerPref = 0;
-                        reapedOverlay = true;
-                    }
-                } else {
-                    anyActive = true;
-                }
-            }
-        }
-
-        if (st.warmthAlphaAnimActive) {
-            if (!st.warmthOverlayHwnd || !IsWindow(st.warmthOverlayHwnd)) {
-                st.warmthAlphaAnimActive = false;
-                st.warmthDestroyWhenZero = false;
-            } else {
-                float elapsedMs = static_cast<float>((now.QuadPart - st.warmthAnimStartTick.QuadPart) * 1000.0 / g_qpcFreq.QuadPart);
-                float t = std::clamp(elapsedMs / std::max(1.0f, st.warmthAnimDurationMs), 0.0f, 1.0f);
-                float s = CinematicSCurve(t);
-                st.warmthAnimCurrentAlpha = st.warmthAnimStartAlpha + (st.warmthAnimTargetAlpha - st.warmthAnimStartAlpha) * s;
-                BYTE nextAlpha = static_cast<BYTE>(std::clamp(static_cast<int>(std::lround(st.warmthAnimCurrentAlpha)), 0, 217));
-                ApplyWarmthAlphaIfChanged(st, nextAlpha);
-
-                if (t >= 1.0f) {
-                    st.warmthAnimCurrentAlpha = st.warmthAnimTargetAlpha;
-                    st.warmthAlphaAnimActive = false;
-                    if (st.warmthDestroyWhenZero && !ShouldShowWarmthOverlay(st)) {
-                        DestroyWindow(st.warmthOverlayHwnd);
-                        st.warmthOverlayHwnd = nullptr;
-                        st.warmthAlphaApplied = false;
-                        st.warmthPainted = false;
-                        st.warmthDestroyWhenZero = false;
-                        SetRectEmpty(&st.warmthLastRect);
-                        st.warmthLastCornerPref = 0;
-                        reapedOverlay = true;
-                    }
-                } else {
-                    anyActive = true;
-                }
-            }
-        }
+        TickOverlayLayerAnimation(st.dimOverlay, ShouldShowDimOverlay(st), 242, now, anyActive, reapedOverlay);
+        TickOverlayLayerAnimation(st.warmthOverlay, ShouldShowWarmthOverlay(st), 204, now, anyActive, reapedOverlay);
     }
 
     if (reapedOverlay) {
@@ -1877,19 +1664,12 @@ WindowState& GetOrCreateLedgerEntry(HWND target) {
 }
 
 void RestoreWindowState(WindowState& st) {
-    if (st.overlayHwnd && IsWindow(st.overlayHwnd)) {
-        DestroyWindow(st.overlayHwnd);
-    }
-    st.overlayHwnd = nullptr;
+    DestroyOverlays(st);
     st.dimActive = false;
-    if (st.warmthOverlayHwnd && IsWindow(st.warmthOverlayHwnd)) {
-        DestroyWindow(st.warmthOverlayHwnd);
-    }
-    st.warmthOverlayHwnd = nullptr;
     st.warmthActive = false;
 
     if (st.target && IsWindow(st.target) && !IsHungAppWindow(st.target)) {
-        if (!st.isPerPixelLayered) {
+        if (st.opacityModified && !st.isPerPixelLayered) {
             if (st.addedLayered) {
                 LONG_PTR ex = GetWindowLongPtrW(st.target, GWL_EXSTYLE);
                 if ((ex & WS_EX_LAYERED) != 0) {
@@ -2094,6 +1874,15 @@ void PaintToastSurface(HDC hdc, int w, int h) {
 }
 
 LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_DISPLAYCHANGE) {
+        for (auto& [_, st] : g_ledger) {
+            SetRectEmpty(&st.dimOverlay.lastRect);
+            SetRectEmpty(&st.warmthOverlay.lastRect);
+            st.hasDragInsets = false;
+        }
+        if (g_ctrlWnd) SetTimer(g_ctrlWnd, TIMER_ZORDER_SYNC, 60, nullptr);
+        return 0;
+    }
     if (msg == WM_ERASEBKGND) return 1;
     if (msg == WM_PAINT) {
         PAINTSTRUCT ps{};
@@ -2204,6 +1993,7 @@ void ShowActionToast(HWND target, wchar_t glyph, const std::wstring& label, int 
                           g_toast.text != label || g_toast.showBar != showBar || g_toast.pct != pct;
     g_toast.dpi = dpi;
     g_toast.target = target;
+    g_toast.targetWasForeground = (target != nullptr && target == GetForegroundWindow());
     g_toast.glyph = glyph;
     g_toast.text = label;
     g_toast.pct = pct;
@@ -2291,6 +2081,7 @@ void HideToastImmediately() {
     g_toast.pulseActive = false;
     g_toast.thumbPulse = 0.0f;
     g_toast.target = nullptr;
+    g_toast.targetWasForeground = false;
 }
 
 void TickToastAnimation() {
@@ -2298,11 +2089,11 @@ void TickToastAnimation() {
         if (g_ctrlWnd) KillTimer(g_ctrlWnd, TIMER_TOAST_ANIM);
         return;
     }
-    // Keep Toast strictly bound to its parent app window: hide if target closed, minimized, or unfocused.
+    // Keep Toast bound to its parent window: hide if closed/minimized/hidden, or if a foreground target lost focus.
     if (g_toast.target &&
         (!IsWindow(g_toast.target) || IsIconic(g_toast.target) ||
          !IsWindowVisible(g_toast.target) || IsWindowCloaked(g_toast.target) ||
-         g_toast.target != GetForegroundWindow())) {
+         (g_toast.targetWasForeground && g_toast.target != GetForegroundWindow()))) {
         HideToastImmediately();
         return;
     }
@@ -2420,15 +2211,14 @@ int ComputeEffectiveOpacityPct(const WindowState& st) {
 }
 
 bool EnsureTargetOpacityApplied(WindowState& st) {
+    if (!st.opacityModified) return true;
     if (!st.target || !IsWindow(st.target) || st.isPerPixelLayered || IsHungAppWindow(st.target)) {
         return false;
     }
     st.opacityPct = std::clamp(st.opacityPct, g_settings.opacityMin, 100);
     int effPct = ComputeEffectiveOpacityPct(st);
-    // Unified perceptual curve (pow 1.35) matching Dim & Warm Tint for gentle early notches.
-    double opLoss = std::clamp((100.0 - effPct) / 100.0, 0.0, 1.0);
-    double curvedLoss = std::pow(opLoss, 1.35);
-    BYTE nextAlpha = static_cast<BYTE>(std::lround((1.0 - curvedLoss) * 255.0));
+    // Linear mapping so displayed opacity % matches actual layered alpha 1:1.
+    BYTE nextAlpha = static_cast<BYTE>(std::lround((effPct / 100.0) * 255.0));
 
     if (effPct >= 100) {
         if (st.opacityPct >= 100) {
@@ -2506,6 +2296,7 @@ void ApplyOpacityStep(HWND target, int wheelDelta) {
     WindowState& st = GetOrCreateLedgerEntry(target);
     int nextPct = std::clamp(st.opacityPct + steps * g_settings.opacityStep, g_settings.opacityMin, 100);
     st.opacityPct = nextPct;
+    st.opacityModified = true;
     if (EnsureTargetOpacityApplied(st)) {
         if (g_settings.keepTextCrisp && g_settings.crispMode == CrispTextMode::ContrastAnchor) {
             SyncDimOverlay(st);
@@ -2532,6 +2323,7 @@ void ToggleSavedAppOpacity(HWND target) {
         }
         st.opacityPct = std::clamp(preset, g_settings.opacityMin, 100);
     }
+    st.opacityModified = true;
     if (EnsureTargetOpacityApplied(st)) {
         if (g_settings.keepTextCrisp && g_settings.crispMode == CrispTextMode::ContrastAnchor) {
             SyncDimOverlay(st);
@@ -2552,11 +2344,11 @@ void TogglePinWindow(HWND target) {
         st.desiredTopmost = newTop;
         st.pendingTopmostSync = true;
         st.pendingTopmostExpireTick = GetTickCount64() + 500;
-        if (ShouldShowDimOverlay(st) && st.overlayHwnd) {
-            PositionOverlayAboveTarget(st, true);
+        if (ShouldShowDimOverlay(st) && st.dimOverlay.hwnd) {
+            PositionOverlayLayerAboveTarget(st, st.dimOverlay, st.target, true);
         }
-        if (ShouldShowWarmthOverlay(st) && st.warmthOverlayHwnd) {
-            PositionWarmthOverlayAboveTarget(st, true);
+        if (ShouldShowWarmthOverlay(st) && st.warmthOverlay.hwnd) {
+            PositionOverlayLayerAboveTarget(st, st.warmthOverlay, GetWarmthAnchorHwnd(st), true);
         }
         // Two-stage settle after async topmost transition completes on target thread.
         if (g_ctrlWnd) {
@@ -2736,15 +2528,12 @@ LRESULT CALLBACK ControlWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             if (g_toastWnd) SetWindowDisplayAffinity(g_toastWnd, hudAffinity);
             for (auto& [tHwnd, st] : g_ledger) {
                 EnsureTargetOpacityApplied(st);
-                if (st.overlayHwnd && IsWindow(st.overlayHwnd)) {
-                    SetWindowDisplayAffinity(st.overlayHwnd, dimAffinity);
-                    InvalidateRect(st.overlayHwnd, nullptr, FALSE);
-                    UpdateWindow(st.overlayHwnd);
-                }
-                if (st.warmthOverlayHwnd && IsWindow(st.warmthOverlayHwnd)) {
-                    SetWindowDisplayAffinity(st.warmthOverlayHwnd, dimAffinity);
-                    InvalidateRect(st.warmthOverlayHwnd, nullptr, FALSE);
-                    UpdateWindow(st.warmthOverlayHwnd);
+                for (OverlayLayer* layer : {&st.dimOverlay, &st.warmthOverlay}) {
+                    if (layer->hwnd && IsWindow(layer->hwnd)) {
+                        SetWindowDisplayAffinity(layer->hwnd, dimAffinity);
+                        InvalidateRect(layer->hwnd, nullptr, FALSE);
+                        UpdateWindow(layer->hwnd);
+                    }
                 }
                 SyncDimOverlay(st);
                 SyncWarmthOverlay(st);
@@ -2803,11 +2592,11 @@ LRESULT CALLBACK ControlWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     KillTimer(hwnd, TIMER_MOVESIZE_TRACK);
                 } else {
                     auto it = g_ledger.find(g_moveSizeTarget);
-                    bool hasDim = (it != g_ledger.end() && it->second.overlayHwnd && IsWindow(it->second.overlayHwnd));
-                    bool hasWarm = (it != g_ledger.end() && it->second.warmthOverlayHwnd && IsWindow(it->second.warmthOverlayHwnd));
+                    bool hasDim = (it != g_ledger.end() && it->second.dimOverlay.hwnd && IsWindow(it->second.dimOverlay.hwnd));
+                    bool hasWarm = (it != g_ledger.end() && it->second.warmthOverlay.hwnd && IsWindow(it->second.warmthOverlay.hwnd));
                     if (it != g_ledger.end() && it->second.isMoveSizing && (hasDim || hasWarm)) {
-                        if (hasDim) PositionOverlayAboveTarget(it->second, false);
-                        if (hasWarm) PositionWarmthOverlayAboveTarget(it->second, false);
+                        if (hasDim) PositionOverlayLayerAboveTarget(it->second, it->second.dimOverlay, it->second.target, false);
+                        if (hasWarm) PositionOverlayLayerAboveTarget(it->second, it->second.warmthOverlay, GetWarmthAnchorHwnd(it->second), false);
                     } else {
                         g_moveSizeTarget = nullptr;
                         KillTimer(hwnd, TIMER_MOVESIZE_TRACK);
@@ -2833,15 +2622,6 @@ LRESULT CALLBACK ControlWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 }
                 ReapAndReconcileLedger(true);
             }
-            return 0;
-        }
-        case WM_DISPLAYCHANGE: {
-            for (auto& [_, st] : g_ledger) {
-                SetRectEmpty(&st.lastOverlayRect);
-                SetRectEmpty(&st.warmthLastRect);
-                st.hasDragInsets = false;
-            }
-            SetTimer(hwnd, TIMER_ZORDER_SYNC, 60, nullptr);
             return 0;
         }
     }
@@ -2920,11 +2700,12 @@ HWND FastTopBandTargetFromHook(POINT pt, bool isWheel = false) {
             topEdge = mi.rcMonitor.top;
         }
     }
-    int captionH = std::max<int>(
-        GetSystemMetricsForDpi(SM_CYCAPTION, effDpi) +
-        GetSystemMetricsForDpi(SM_CYFRAME, effDpi) +
-        MulDiv(16, effDpi, 96),
-        MulDiv(48, effDpi, 96));
+    bool hasCaption = (style & WS_CAPTION) == WS_CAPTION;
+    int captionH = hasCaption
+        ? (GetSystemMetricsForDpi(SM_CYCAPTION, effDpi) +
+           GetSystemMetricsForDpi(SM_CYFRAME, effDpi) +
+           GetSystemMetricsForDpi(SM_CXPADDEDBORDER, effDpi))
+        : MulDiv(48, effDpi, 96);
     if (pt.x < rc.left || pt.x > rc.right || pt.y < topEdge || pt.y > topEdge + captionH) {
         return nullptr;
     }
@@ -3086,7 +2867,6 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
 }
 
 DWORD WINAPI MouseHookThreadProc(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     MSG msg{};
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
     g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouseProc, nullptr, 0);
@@ -3133,14 +2913,7 @@ void ReapAndReconcileLedger(bool forceZOrder) {
         HWND tHwnd = it->first;
         WindowState& st = it->second;
         if (!tHwnd || !IsWindow(tHwnd)) {
-            if (st.overlayHwnd && IsWindow(st.overlayHwnd)) {
-                DestroyWindow(st.overlayHwnd);
-            }
-            st.overlayHwnd = nullptr;
-            if (st.warmthOverlayHwnd && IsWindow(st.warmthOverlayHwnd)) {
-                DestroyWindow(st.warmthOverlayHwnd);
-            }
-            st.warmthOverlayHwnd = nullptr;
+            DestroyOverlays(st);
             it = g_ledger.erase(it);
             reapedAny = true;
             continue;
@@ -3151,22 +2924,7 @@ void ReapAndReconcileLedger(bool forceZOrder) {
                 st.pendingTopmostSync = false;
             }
         }
-        if (ShouldShowDimOverlay(st)) {
-            if (!st.overlayHwnd || !IsWindow(st.overlayHwnd)) {
-                SyncDimOverlay(st);
-            } else {
-                ApplyOverlayAlphaIfChanged(st, ComputeOverlayAlpha(st));
-                PositionOverlayAboveTarget(st, forceZOrder);
-            }
-        }
-        if (ShouldShowWarmthOverlay(st)) {
-            if (!st.warmthOverlayHwnd || !IsWindow(st.warmthOverlayHwnd)) {
-                SyncWarmthOverlay(st);
-            } else {
-                ApplyWarmthAlphaIfChanged(st, ComputeWarmthAlpha(st));
-                PositionWarmthOverlayAboveTarget(st, forceZOrder);
-            }
-        }
+        EnsureWindowOverlaysSynced(st, forceZOrder, true);
         ++it;
     }
     if (reapedAny) {
@@ -3174,33 +2932,14 @@ void ReapAndReconcileLedger(bool forceZOrder) {
     }
 }
 
-// Fast, zero-EnumWindows, zero-IPC dim overlay Z-order & alpha sync; priorityTarget is repaired first.
+// Fast, zero-EnumWindows, zero-IPC overlay Z-order & alpha sync; priorityTarget is repaired first.
 void SyncDimOverlaysFast(HWND priorityTarget, bool forceZOrder) {
     if (g_ledger.empty()) return;
-
-    auto syncOne = [&](WindowState& st) {
-        if (ShouldShowDimOverlay(st)) {
-            if (!st.overlayHwnd || !IsWindow(st.overlayHwnd)) {
-                SyncDimOverlay(st);
-            } else {
-                ApplyOverlayAlphaIfChanged(st, ComputeOverlayAlpha(st));
-                PositionOverlayAboveTarget(st, forceZOrder);
-            }
-        }
-        if (ShouldShowWarmthOverlay(st)) {
-            if (!st.warmthOverlayHwnd || !IsWindow(st.warmthOverlayHwnd)) {
-                SyncWarmthOverlay(st);
-            } else {
-                ApplyWarmthAlphaIfChanged(st, ComputeWarmthAlpha(st));
-                PositionWarmthOverlayAboveTarget(st, forceZOrder);
-            }
-        }
-    };
 
     if (priorityTarget) {
         auto pit = g_ledger.find(priorityTarget);
         if (pit != g_ledger.end() && IsWindow(priorityTarget)) {
-            syncOne(pit->second);
+            EnsureWindowOverlaysSynced(pit->second, forceZOrder, true);
         }
     }
 
@@ -3209,16 +2948,13 @@ void SyncDimOverlaysFast(HWND priorityTarget, bool forceZOrder) {
         HWND tHwnd = it->first;
         WindowState& st = it->second;
         if (!tHwnd || !IsWindow(tHwnd)) {
-            if (st.overlayHwnd && IsWindow(st.overlayHwnd)) {
-                DestroyWindow(st.overlayHwnd);
-            }
-            st.overlayHwnd = nullptr;
+            DestroyOverlays(st);
             it = g_ledger.erase(it);
             reapedAny = true;
             continue;
         }
         if (tHwnd != priorityTarget) {
-            syncOne(st);
+            EnsureWindowOverlaysSynced(st, forceZOrder, true);
         }
         ++it;
     }
@@ -3254,7 +2990,7 @@ void SyncCaptureAndOpacity(HWND activeFg) {
     }
 
     for (auto& [tHwnd, st] : g_ledger) {
-        if (!tHwnd || !IsWindow(tHwnd)) continue;
+        if (!tHwnd || !IsWindow(tHwnd) || !st.opacityModified) continue;
         if (st.opacityPct < 100 || captureChanged ||
             (g_settings.keepTextCrisp && g_settings.crispMode == CrispTextMode::HoverFocusCrisp)) {
             EnsureTargetOpacityApplied(st);
@@ -3276,14 +3012,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         }
         auto it = g_ledger.find(hwnd);
         if (it != g_ledger.end()) {
-            if (it->second.overlayHwnd && IsWindow(it->second.overlayHwnd)) {
-                DestroyWindow(it->second.overlayHwnd);
-            }
-            it->second.overlayHwnd = nullptr;
-            if (it->second.warmthOverlayHwnd && IsWindow(it->second.warmthOverlayHwnd)) {
-                DestroyWindow(it->second.warmthOverlayHwnd);
-            }
-            it->second.warmthOverlayHwnd = nullptr;
+            DestroyOverlays(it->second);
             g_ledger.erase(it);
             UpdateActiveOverlayCount();
         }
@@ -3323,10 +3052,10 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             } else {
                 it->second.hasDragInsets = false;
             }
-            bool hasDim = (it->second.overlayHwnd && IsWindow(it->second.overlayHwnd));
-            bool hasWarm = (it->second.warmthOverlayHwnd && IsWindow(it->second.warmthOverlayHwnd));
-            if (hasDim) PositionOverlayAboveTarget(it->second, true);
-            if (hasWarm) PositionWarmthOverlayAboveTarget(it->second, true);
+            bool hasDim = (it->second.dimOverlay.hwnd && IsWindow(it->second.dimOverlay.hwnd));
+            bool hasWarm = (it->second.warmthOverlay.hwnd && IsWindow(it->second.warmthOverlay.hwnd));
+            if (hasDim) PositionOverlayLayerAboveTarget(it->second, it->second.dimOverlay, it->second.target, true);
+            if (hasWarm) PositionOverlayLayerAboveTarget(it->second, it->second.warmthOverlay, GetWarmthAnchorHwnd(it->second), true);
             if (hasDim || hasWarm) {
                 g_moveSizeTarget = hwnd;
                 if (g_ctrlWnd) SetTimer(g_ctrlWnd, TIMER_MOVESIZE_TRACK, 8, nullptr);
@@ -3344,23 +3073,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         if (it != g_ledger.end()) {
             it->second.isMoveSizing = false;
             it->second.hasDragInsets = false;
-            bool anyMoved = false;
-            if (ShouldShowDimOverlay(it->second)) {
-                if (!it->second.overlayHwnd || !IsWindow(it->second.overlayHwnd)) {
-                    SyncDimOverlay(it->second);
-                } else {
-                    PositionOverlayAboveTarget(it->second, true);
-                }
-                anyMoved = true;
-            }
-            if (ShouldShowWarmthOverlay(it->second)) {
-                if (!it->second.warmthOverlayHwnd || !IsWindow(it->second.warmthOverlayHwnd)) {
-                    SyncWarmthOverlay(it->second);
-                } else {
-                    PositionWarmthOverlayAboveTarget(it->second, true);
-                }
-                anyMoved = true;
-            }
+            bool anyMoved = EnsureWindowOverlaysSynced(it->second, true, false);
             if (anyMoved && g_ctrlWnd) {
                 SetTimer(g_ctrlWnd, TIMER_ZORDER_SYNC, 80, nullptr);
             }
@@ -3400,28 +3113,12 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
 
         auto it = g_ledger.find(hwnd);
         if (it != g_ledger.end()) {
-            if (it->second.opacityPct < 100 &&
+            if (it->second.opacityModified && it->second.opacityPct < 100 &&
                 (event == EVENT_SYSTEM_MINIMIZEEND || event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_UNCLOAKED)) {
                 EnsureTargetOpacityApplied(it->second);
             }
-            bool anyActive = false;
             bool forceZ = (event != EVENT_OBJECT_LOCATIONCHANGE);
-            if (ShouldShowDimOverlay(it->second)) {
-                if (!it->second.overlayHwnd || !IsWindow(it->second.overlayHwnd)) {
-                    SyncDimOverlay(it->second);
-                } else {
-                    PositionOverlayAboveTarget(it->second, forceZ);
-                }
-                anyActive = true;
-            }
-            if (ShouldShowWarmthOverlay(it->second)) {
-                if (!it->second.warmthOverlayHwnd || !IsWindow(it->second.warmthOverlayHwnd)) {
-                    SyncWarmthOverlay(it->second);
-                } else {
-                    PositionWarmthOverlayAboveTarget(it->second, forceZ);
-                }
-                anyActive = true;
-            }
+            bool anyActive = EnsureWindowOverlaysSynced(it->second, forceZ, false);
             if (anyActive && (event == EVENT_SYSTEM_MINIMIZEEND || event == EVENT_OBJECT_UNCLOAKED ||
                 event == EVENT_OBJECT_SHOW)) {
                 // Two-stage settle catches both fast restores and ~250ms Win11 DWM animations.
@@ -3467,10 +3164,6 @@ void UnregisterNarrowWinEventHooks() {
 // -----------------------------------------------------------------------------
 
 DWORD WINAPI WorkerThreadProc(LPVOID) {
-    // Ensure physical-pixel parity with DwmGetWindowAttribute on mixed-DPI multi-monitor setups.
-    if (!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) {
-        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    }
     QueryPerformanceFrequency(&g_qpcFreq);
     g_userSidSuffix = InitUserSidSuffix();
     LoadSettings();
@@ -3533,6 +3226,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         KillTimer(g_ctrlWnd, TIMER_TOAST_ANIM);
         KillTimer(g_ctrlWnd, TIMER_DIM_ANIM);
         KillTimer(g_ctrlWnd, TIMER_LEDGER_WATCHDOG);
+        KillTimer(g_ctrlWnd, TIMER_SAVE_PRESETS);
     }
     g_watchdogActive = false;
     g_moveSizeTarget = nullptr;
