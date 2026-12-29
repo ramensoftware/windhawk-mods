@@ -344,6 +344,7 @@ struct TaskbarWidgetInstance {
     void* rawThis = nullptr;
     HMONITOR hMonitor = nullptr;
     bool isPrimary = true;
+    bool monitorResolved = false;
     bool paletteValid = false;
     TaskbarThemePalette cachedPalette;
     bool hasRendered = false;
@@ -360,6 +361,8 @@ struct TaskbarWidgetInstance {
     winrt::weak_ref<Flyout> activeFlyout;
     bool flyoutOpen = false;
     ULONGLONG lastFlyoutClosedTick = 0;
+    winrt::event_token flyoutClosingToken{};
+    winrt::event_token flyoutClosedToken{};
     winrt::event_token wheelToken{};
     winrt::event_token enteredToken{};
     winrt::event_token loadedToken{};
@@ -396,7 +399,7 @@ HANDLE g_settingsChangedEvent = nullptr;
 // Win32 thread pool cleanup group for guaranteed callback drain on unload
 TP_CALLBACK_ENVIRON g_tpEnv{};
 PTP_CLEANUP_GROUP g_tpCleanupGroup = nullptr;
-bool g_tpInitialized = false;
+std::atomic<bool> g_tpInitialized{false};
 
 // taskbar.dll symbols for deterministic HWND -> XamlRoot mapping
 void* CTaskBand_ITaskListWndSite_vftable = nullptr;
@@ -682,29 +685,30 @@ bool LaunchKomorebicProcess(
         // Restrict inheritance strictly to hStdOutWrite so no other explorer.exe handles leak
         SIZE_T attrSize = 0;
         InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
-        if (attrSize > 0) {
-            attrBuf.resize(attrSize);
-            siEx.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
-            if (InitializeProcThreadAttributeList(siEx.lpAttributeList, 1, 0, &attrSize) &&
-                UpdateProcThreadAttribute(
-                    siEx.lpAttributeList,
-                    0,
-                    PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                    &handleToInherit,
-                    sizeof(HANDLE),
-                    nullptr,
-                    nullptr)) {
-                attrListInitialized = true;
-                creationFlags |= EXTENDED_STARTUPINFO_PRESENT;
-                inheritHandles = TRUE;
-            } else {
-                DeleteProcThreadAttributeList(siEx.lpAttributeList);
-                siEx.lpAttributeList = nullptr;
-                return false;
-            }
-        } else {
+        if (attrSize == 0) {
             return false;
         }
+        attrBuf.resize(attrSize);
+        siEx.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
+        if (!InitializeProcThreadAttributeList(siEx.lpAttributeList, 1, 0, &attrSize)) {
+            siEx.lpAttributeList = nullptr;
+            return false;
+        }
+        attrListInitialized = true;
+        if (!UpdateProcThreadAttribute(
+                siEx.lpAttributeList,
+                0,
+                PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                &handleToInherit,
+                sizeof(HANDLE),
+                nullptr,
+                nullptr)) {
+            DeleteProcThreadAttributeList(siEx.lpAttributeList);
+            siEx.lpAttributeList = nullptr;
+            return false;
+        }
+        creationFlags |= EXTENDED_STARTUPINFO_PRESENT;
+        inheritHandles = TRUE;
     }
 
     BOOL ok = CreateProcessW(
@@ -766,6 +770,13 @@ bool RunKomorebicCommand(const std::wstring& args, bool waitForExit, DWORD timeo
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     return succeeded;
+}
+
+void CancelOverlappedAndWait(HANDLE hFile, OVERLAPPED& ov) {
+    if (CancelIoEx(hFile, &ov) || GetLastError() != ERROR_NOT_FOUND) {
+        DWORD ignored = 0;
+        GetOverlappedResult(hFile, &ov, &ignored, TRUE);
+    }
 }
 
 // Overlapped named pipe + PROC_THREAD_ATTRIBUTE_HANDLE_LIST so unloading never hangs
@@ -853,7 +864,7 @@ bool FetchInitialKomorebiState(KomorebiState& outState) {
                 DWORD count = g_stopEvent ? 2 : 1;
                 DWORD waitRes = WaitForMultipleObjects(count, waitHandles, FALSE, remainingMs);
                 if (waitRes != WAIT_OBJECT_0) {
-                    CancelIoEx(hReadPipe, &ov);
+                    CancelOverlappedAndWait(hReadPipe, ov);
                     aborted = true;
                     break;
                 }
@@ -898,7 +909,7 @@ bool FetchInitialKomorebiState(KomorebiState& outState) {
 }
 
 void RunKomorebicAsync(std::wstring args) {
-    if (g_unloading.load() || !g_tpInitialized) {
+    if (g_unloading.load() || !g_tpInitialized.load(std::memory_order_acquire)) {
         return;
     }
     auto* payload = new std::wstring(std::move(args));
@@ -916,7 +927,7 @@ void RunKomorebicAsync(std::wstring args) {
 }
 
 void RunMonitorScopedToggleAsync(int monIndex, int focusedMonitorIndex, std::wstring toggleCmd) {
-    if (g_unloading.load() || !g_tpInitialized) {
+    if (g_unloading.load() || !g_tpInitialized.load(std::memory_order_acquire)) {
         return;
     }
     struct TogglePayload {
@@ -944,7 +955,7 @@ void RunMonitorScopedToggleAsync(int monIndex, int focusedMonitorIndex, std::wst
 }
 
 void RunLayoutSwitchAsync(int monIndex, int wsIndex, int focusedMonitorIndex, std::wstring cliVal, bool wasFloating) {
-    if (g_unloading.load() || !g_tpInitialized) {
+    if (g_unloading.load() || !g_tpInitialized.load(std::memory_order_acquire)) {
         return;
     }
     struct LayoutPayload {
@@ -1369,7 +1380,9 @@ void PipeThreadProc() {
             offline.connected = false;
             UpdateKomorebiState(std::move(offline));
 
-            CancelIoEx(hPipe, &ov);
+            if (pendingConnect) {
+                CancelOverlappedAndWait(hPipe, ov);
+            }
             CloseHandle(hPipe);
 
             if (!WaitInterruptible(retryDelayMs)) {
@@ -1384,13 +1397,13 @@ void PipeThreadProc() {
             HANDLE waitHandles[2] = {ioEvent, g_stopEvent};
             DWORD waitRes = WaitForMultipleObjects(2, waitHandles, FALSE, 5000);
             if (waitRes == WAIT_OBJECT_0 + 1) {
-                CancelIoEx(hPipe, &ov);
+                CancelOverlappedAndWait(hPipe, ov);
                 CloseHandle(hPipe);
                 break;
             }
             if (waitRes != WAIT_OBJECT_0) {
                 Wh_Log(L"Timed out waiting for Komorebi pipe connection");
-                CancelIoEx(hPipe, &ov);
+                CancelOverlappedAndWait(hPipe, ov);
                 CloseHandle(hPipe);
                 if (!WaitInterruptible(retryDelayMs)) {
                     break;
@@ -1446,7 +1459,7 @@ void PipeThreadProc() {
                             break;
                         }
                         if (waitRes == WAIT_OBJECT_0 + 1) {
-                            CancelIoEx(hPipe, &readOv);
+                            CancelOverlappedAndWait(hPipe, readOv);
                             stopLoop = true;
                             break;
                         }
@@ -1454,7 +1467,7 @@ void PipeThreadProc() {
                             PollMonitorFocusFollowsMouse(lastCursorPt, lastCursorMonitor, cursorTrackerInit);
                             continue;
                         }
-                        CancelIoEx(hPipe, &readOv);
+                        CancelOverlappedAndWait(hPipe, readOv);
                         stopLoop = true;
                         break;
                     }
@@ -2150,9 +2163,10 @@ void ShowIslandLayoutModalOnUiThread(
     const MonitorState& mon = state.monitors[monIndex];
     int wsIndex = mon.focusedWorkspaceIndex;
 
-    // Toggle behavior (like Windows 11 Start Menu): if the modal is currently open or
-    // just started light-dismissing because the user clicked the layout badge, close it
-    // and do not immediately re-open it.
+    // Toggle behavior (like Windows 11 Start Menu): extract any open flyout under the
+    // lock and call Hide() AFTER releasing g_widgetsMutex (Hide() fires Closing synchronously)
+    Flyout toHide = nullptr;
+    bool closeOnly = false;
     {
         std::lock_guard lock(g_widgetsMutex);
         for (auto& w : g_widgets) {
@@ -2160,23 +2174,26 @@ void ShowIslandLayoutModalOnUiThread(
                 if (w.flyoutOpen) {
                     w.flyoutOpen = false;
                     w.lastFlyoutClosedTick = GetTickCount64();
-                    if (auto prev = w.activeFlyout.get()) {
-                        try {
-                            prev.Hide();
-                        } catch (...) {
-                        }
-                    }
+                    toHide = w.activeFlyout.get();
                     w.activeFlyout = nullptr;
-                    return;
-                }
-                if (w.lastFlyoutClosedTick != 0 &&
-                    (GetTickCount64() - w.lastFlyoutClosedTick) < 350) {
+                    closeOnly = true;
+                } else if (w.lastFlyoutClosedTick != 0 &&
+                           (GetTickCount64() - w.lastFlyoutClosedTick) < 350) {
                     w.lastFlyoutClosedTick = 0;
-                    return;
+                    closeOnly = true;
                 }
                 break;
             }
         }
+    }
+    if (toHide) {
+        try {
+            toHide.Hide();
+        } catch (...) {
+        }
+    }
+    if (closeOnly) {
+        return;
     }
 
     Flyout flyout;
@@ -2455,18 +2472,22 @@ void ShowIslandLayoutModalOnUiThread(
             if (w.frameIdentity == frameIdentity) {
                 w.flyoutOpen = false;
                 w.activeFlyout = nullptr;
+                w.flyoutClosingToken = {};
+                w.flyoutClosedToken = {};
                 w.lastFlyoutClosedTick = GetTickCount64();
                 break;
             }
         }
     };
 
-    flyout.Closing([markFlyoutClosed](const FlyoutBase&, const FlyoutBaseClosingEventArgs&) {
-        markFlyoutClosed();
-    });
-    flyout.Closed([markFlyoutClosed](const IInspectable&, const IInspectable&) {
-        markFlyoutClosed();
-    });
+    winrt::event_token closingTok = flyout.Closing(
+        [markFlyoutClosed](const FlyoutBase&, const FlyoutBaseClosingEventArgs&) {
+            markFlyoutClosed();
+        });
+    winrt::event_token closedTok = flyout.Closed(
+        [markFlyoutClosed](const IInspectable&, const IInspectable&) {
+            markFlyoutClosed();
+        });
 
     {
         std::lock_guard lock(g_widgetsMutex);
@@ -2474,6 +2495,8 @@ void ShowIslandLayoutModalOnUiThread(
             if (w.frameIdentity == frameIdentity) {
                 w.flyoutOpen = true;
                 w.activeFlyout = winrt::make_weak(flyout);
+                w.flyoutClosingToken = closingTok;
+                w.flyoutClosedToken = closedTok;
                 break;
             }
         }
@@ -2965,7 +2988,17 @@ void RemoveWidgetInstanceOnUiThread(TaskbarWidgetInstance& inst) {
 
     try {
         if (auto flyout = inst.activeFlyout.get()) {
+            if (inst.flyoutClosingToken.value != 0) {
+                flyout.Closing(inst.flyoutClosingToken);
+                inst.flyoutClosingToken = {};
+            }
+            if (inst.flyoutClosedToken.value != 0) {
+                flyout.Closed(inst.flyoutClosedToken);
+                inst.flyoutClosedToken = {};
+            }
+            flyout.AreOpenCloseAnimationsEnabled(false);
             flyout.Hide();
+            flyout.Content(nullptr);
         }
         inst.flyoutOpen = false;
         inst.activeFlyout = nullptr;
@@ -3026,12 +3059,14 @@ void UpdateWidgetInstanceOnUiThread(void* frameIdentity, bool forceRebuild, bool
         return;
     }
 
+    FrameworkElement taskbarFrame = nullptr;
     Grid rootGrid = nullptr;
     FrameworkElement systemTrayFrame = nullptr;
     Border pill = nullptr;
     StackPanel panel = nullptr;
     HMONITOR hMonitor = nullptr;
     bool isPrimary = true;
+    bool monitorResolved = false;
     bool paletteValid = false;
     TaskbarThemePalette pal;
     bool hasRendered = false;
@@ -3045,12 +3080,14 @@ void UpdateWidgetInstanceOnUiThread(void* frameIdentity, bool forceRebuild, bool
         std::lock_guard lock(g_widgetsMutex);
         for (auto it = g_widgets.begin(); it != g_widgets.end(); ++it) {
             if (it->frameIdentity == frameIdentity) {
+                taskbarFrame = it->taskbarFrame.get();
                 rootGrid = it->rootGrid.get();
                 systemTrayFrame = it->systemTrayFrame.get();
                 pill = it->pillBorder.get();
                 panel = it->contentPanel.get();
                 hMonitor = it->hMonitor;
                 isPrimary = it->isPrimary;
+                monitorResolved = it->monitorResolved;
                 paletteValid = it->paletteValid;
                 pal = it->cachedPalette;
                 hasRendered = it->hasRendered;
@@ -3074,6 +3111,31 @@ void UpdateWidgetInstanceOnUiThread(void* frameIdentity, bool forceRebuild, bool
 
     if (!rootGrid || !pill || !panel) {
         return;
+    }
+
+    // Retry XamlRoot -> HMONITOR resolution if initial attach happened before host registration
+    if (!monitorResolved && taskbarFrame) {
+        try {
+            HMONITOR resolvedMon = nullptr;
+            bool resolvedPrimary = true;
+            if (ResolveMonitorForXamlRootOnTaskbarThread(
+                    taskbarFrame.XamlRoot(), resolvedMon, resolvedPrimary)) {
+                hMonitor = resolvedMon;
+                isPrimary = resolvedPrimary;
+                monitorResolved = true;
+                forceRebuild = true;
+                std::lock_guard lock(g_widgetsMutex);
+                for (auto& w : g_widgets) {
+                    if (w.frameIdentity == frameIdentity) {
+                        w.hMonitor = hMonitor;
+                        w.isPrimary = isPrimary;
+                        w.monitorResolved = true;
+                        break;
+                    }
+                }
+            }
+        } catch (...) {
+        }
     }
 
     try {
@@ -3243,7 +3305,8 @@ void EnsureWidgetAttachedOnUiThread(
     // Determine exact HMONITOR and primary status via taskbar.dll XamlRoot matching
     HMONITOR hMonitor = knownMonitor;
     bool isPrimary = knownIsPrimary.value_or(true);
-    if (!hMonitor || !knownIsPrimary.has_value()) {
+    bool monitorResolved = (knownMonitor != nullptr && knownIsPrimary.has_value());
+    if (!monitorResolved) {
         try {
             HMONITOR resolvedMon = nullptr;
             bool resolvedPrimary = true;
@@ -3251,6 +3314,7 @@ void EnsureWidgetAttachedOnUiThread(
                     taskbarFrame.XamlRoot(), resolvedMon, resolvedPrimary)) {
                 hMonitor = resolvedMon;
                 isPrimary = resolvedPrimary;
+                monitorResolved = true;
             }
         } catch (...) {
         }
@@ -3283,6 +3347,7 @@ void EnsureWidgetAttachedOnUiThread(
     inst.rawThis = rawThis;
     inst.hMonitor = hMonitor;
     inst.isPrimary = isPrimary;
+    inst.monitorResolved = monitorResolved;
     inst.taskbarFrame = winrt::make_weak(taskbarFrame);
     inst.rootGrid = winrt::make_weak(rootGrid);
     inst.pillBorder = winrt::make_weak(pill);
@@ -3330,12 +3395,15 @@ void EnsureWidgetAttachedOnUiThread(
                                 changed = true;
                             }
                         }
-                        if (resolved && (w.isPrimary != nowPrimary || (nowMon && w.hMonitor != nowMon))) {
-                            w.isPrimary = nowPrimary;
-                            if (nowMon) {
-                                w.hMonitor = nowMon;
+                        if (resolved) {
+                            w.monitorResolved = true;
+                            if (w.isPrimary != nowPrimary || (nowMon && w.hMonitor != nowMon)) {
+                                w.isPrimary = nowPrimary;
+                                if (nowMon) {
+                                    w.hMonitor = nowMon;
+                                }
+                                changed = true;
                             }
-                            changed = true;
                         }
                         break;
                     }
@@ -3691,6 +3759,14 @@ void CleanupAllWidgets() {
     }
 }
 
+bool IsShellProcess() {
+    HWND shellWindow = GetShellWindow();
+    DWORD pid = 0;
+    // No shell window yet: this is the shell itself starting up.
+    return !shellWindow ||
+           (GetWindowThreadProcessId(shellWindow, &pid) && pid == GetCurrentProcessId());
+}
+
 } // namespace
 
 // -----------------------------------------------------------------------------
@@ -3698,6 +3774,10 @@ void CleanupAllWidgets() {
 // -----------------------------------------------------------------------------
 
 BOOL Wh_ModInit() {
+    if (!IsShellProcess()) {
+        return FALSE;
+    }
+
     Wh_Log(L"Initializing Komorebi Taskbar Status v" WH_MOD_VERSION);
     g_unloading.store(false);
     ClearAllKnownFrameThis();
@@ -3710,7 +3790,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     SetThreadpoolCallbackCleanupGroup(&g_tpEnv, g_tpCleanupGroup, nullptr);
-    g_tpInitialized = true;
+    g_tpInitialized.store(true, std::memory_order_release);
 
     LoadSettings();
 
@@ -3719,10 +3799,10 @@ BOOL Wh_ModInit() {
 
     if (HMODULE taskbarViewModule = GetModuleHandleW(L"Taskbar.View.dll")) {
         if (!HookTaskbarViewDllSymbols(taskbarViewModule)) {
+            g_tpInitialized.store(false, std::memory_order_release);
             CloseThreadpoolCleanupGroup(g_tpCleanupGroup);
             DestroyThreadpoolEnvironment(&g_tpEnv);
             g_tpCleanupGroup = nullptr;
-            g_tpInitialized = false;
             return FALSE;
         }
     } else {
@@ -3757,12 +3837,11 @@ void Wh_ModBeforeUninit() {
     g_unloading.store(true);
     StopPipeThread();
 
-    if (g_tpInitialized) {
+    if (g_tpInitialized.exchange(false, std::memory_order_acq_rel)) {
         CloseThreadpoolCleanupGroupMembers(g_tpCleanupGroup, FALSE, nullptr);
         CloseThreadpoolCleanupGroup(g_tpCleanupGroup);
         DestroyThreadpoolEnvironment(&g_tpEnv);
         g_tpCleanupGroup = nullptr;
-        g_tpInitialized = false;
     }
 
     CleanupAllWidgets();
