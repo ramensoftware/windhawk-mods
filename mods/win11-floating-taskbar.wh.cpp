@@ -68,6 +68,17 @@ doesn't hide it, the mod does nothing until it is horizontal again.
 
 ![Screenshot](https://raw.githubusercontent.com/dpnnl/win11-floating-taskbar/main/screenshot.png)
 
+## How it differs from similar mods
+
+[Floating Taskbar](https://windhawk.net/mods/floating-taskbar) also makes the
+taskbar a floating rounded bar, and offers colors, gradient, blur and corner
+radius. This mod has none of those appearance options. It is about an
+auto-hiding bar: it always hides without changing the Windows option, waits
+before hiding and hides at once on a click outside, can stay shown on the empty
+desktop, takes its width as a percentage of the screen, also works with the
+taskbar at the top, and places the Widgets board and the calendar next to the
+bar.
+
 ## Details
 
 The "Width" setting is the width of the bar, as a percentage of the width of its
@@ -87,7 +98,11 @@ size; restored when the mod is disabled). This also applies to secondary
 monitors, each with the percentage of its own screen.
 
 Quick Settings, the calendar/notifications, the hidden icons menu and the Widgets
-board open next to the bar, with the same 6 px margin as the bar.
+board open next to the bar, with the same 6 px margin as the bar. Except for the
+hidden icons menu, this applies to the primary monitor only.
+
+A hidden bar is revealed by pushing the mouse against the screen edge right under
+(or over) the bar, not along the whole edge.
 
 The Windows auto-hide option is not changed: it keeps your choice, which applies
 again when the mod is disabled.
@@ -243,6 +258,9 @@ constexpr int kBoardInset = 17;
 // its top and bottom.
 constexpr double kDockWidgetsTrim = 10;
 constexpr double kDockTrayTrim = 10;
+// Without the show desktop strip, as on secondary monitors, the tray ends
+// closer to its last button.
+constexpr double kDockTrayTrimNoStrip = 2;
 // Button highlight and the native inset between it and the item's side edge.
 constexpr double kDockHighlight = 40;
 constexpr double kDockItemInset = 2;
@@ -328,8 +346,6 @@ struct Dock {
     RECT nativeRegion{};
 };
 
-// Only accessed on the taskbar thread. A raw pointer so that no global
-// destructor runs on DLL unload or at process exit.
 // Expansion of one taskbar, to delay hiding it.
 struct HideState {
     HWND taskbar = nullptr;
@@ -361,6 +377,8 @@ struct ModState {
     bool suspended = false;
 };
 
+// Only accessed on the taskbar thread. A raw pointer so that no global
+// destructor runs on DLL unload or at process exit.
 ModState* g_state = nullptr;
 
 std::atomic<HWND> g_taskbarWnd{nullptr};
@@ -1607,7 +1625,13 @@ void UpdateDock(Dock& dock) {
     if (IsShown(dock.tray)) {
         tray = dock.tray;
     }
-    double trayWidth = tray ? tray.ActualWidth() - kDockTrayTrim : 0;
+    double trayWidth = 0;
+    if (tray) {
+        bool strip = IsShown(
+            FindDescendantByClass(tray, L"SystemTray.ShowDesktopButton"));
+        trayWidth = tray.ActualWidth() -
+                    (strip ? kDockTrayTrim : kDockTrayTrimNoStrip);
+    }
     auto [itemsLeft, itemsRight] = DockExtent(items);
     double left = itemsLeft - widgetsWidth - kDockPadding;
     double right = itemsRight + trayWidth + kDockPadding;
@@ -2034,10 +2058,14 @@ bool IsCursorOver(HWND window) {
            GetAncestor(WindowFromPoint(point), GA_ROOT) == window;
 }
 
-// Set while a hide is pending, to know about clicks anywhere. Taskbar thread
-// only, which is where the hook is called.
-HHOOK g_mouseHook = nullptr;
-bool g_clicked = false;
+// Clicks anywhere are watched while a hide is pending. A low-level mouse hook
+// delays the mouse of the whole system while its thread is busy, so it has a
+// thread that does nothing else.
+constexpr UINT WM_MOUSE_WATCH = WM_APP + 1;
+std::atomic<bool> g_clicked{false};
+// Only accessed on the taskbar thread.
+HANDLE g_mouseThread = nullptr;
+DWORD g_mouseThreadId = 0;
 
 LRESULT CALLBACK MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION &&
@@ -2048,21 +2076,65 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
+// The hook is called while this thread waits for messages.
+DWORD WINAPI MouseThreadProc(void* readyEvent) {
+    MSG msg;
+    // Creates the message queue before anything is posted to it.
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    SetEvent(readyEvent);
+    HHOOK hook = nullptr;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message != WM_MOUSE_WATCH) {
+            continue;
+        }
+        if (msg.wParam && !hook) {
+            hook = SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc, ThisModule(),
+                                     0);
+            if (!hook) {
+                Wh_Log(L"Failed to watch clicks: %u", GetLastError());
+            }
+        } else if (!msg.wParam && hook) {
+            UnhookWindowsHookEx(std::exchange(hook, nullptr));
+        }
+    }
+    if (hook) {
+        UnhookWindowsHookEx(hook);
+    }
+    return 0;
+}
+
 void WatchClicks() {
     // Forget earlier clicks.
     g_clicked = false;
-    if (!g_mouseHook) {
-        g_mouseHook =
-            SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc, ThisModule(), 0);
-        if (!g_mouseHook) {
-            Wh_Log(L"Failed to watch clicks: %u", GetLastError());
+    if (!g_mouseThread) {
+        HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!ready) {
+            return;
         }
+        g_mouseThread = CreateThread(nullptr, 0, MouseThreadProc, ready, 0,
+                                     &g_mouseThreadId);
+        if (g_mouseThread) {
+            WaitForSingleObject(ready, INFINITE);
+        }
+        CloseHandle(ready);
+    }
+    if (g_mouseThread) {
+        PostThreadMessageW(g_mouseThreadId, WM_MOUSE_WATCH, TRUE, 0);
     }
 }
 
 void StopWatchingClicks() {
-    if (g_mouseHook) {
-        UnhookWindowsHookEx(std::exchange(g_mouseHook, nullptr));
+    if (g_mouseThread) {
+        PostThreadMessageW(g_mouseThreadId, WM_MOUSE_WATCH, FALSE, 0);
+    }
+}
+
+// Before the mod unloads.
+void StopMouseThread() {
+    if (g_mouseThread) {
+        PostThreadMessageW(g_mouseThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_mouseThread, INFINITE);
+        CloseHandle(std::exchange(g_mouseThread, nullptr));
     }
 }
 
@@ -2124,7 +2196,7 @@ void ApplyPendingHides(HWND hostWnd) {
     ULONGLONG now = GetTickCount64();
     std::vector<std::pair<HWND, void*>> due;
     bool pending = false;
-    bool clicked = std::exchange(g_clicked, false);
+    bool clicked = g_clicked.exchange(false);
     for (auto& item : g_state->hideStates) {
         if (!item.deadline || !IsWindow(item.taskbar)) {
             continue;
@@ -2354,6 +2426,9 @@ void ClipPanelAboveDock(HWND hWnd, RECT const& target) {
         return;
     }
 
+    // A closed window's handle may be reused by another one.
+    std::erase_if(g_clippedPanels,
+                  [](HWND panel) { return !IsWindow(panel); });
     RECT box{};
     int kind = GetWindowRgnBox(hWnd, &box);
     bool ours = std::find(g_clippedPanels.begin(), g_clippedPanels.end(),
@@ -2394,7 +2469,12 @@ void RestoreClippedPanels() {
 void WINAPI ShowAndPositionOverflow_Hook(void* pThis, POINT point) {
     ShowAndPositionOverflow_Original(pThis, point);
 
-    if (g_unloading || IsTaskbarVertical()) {
+    // Only while the floating bar is in place. g_state belongs to the taskbar
+    // thread.
+    if (g_unloading || IsTaskbarVertical() ||
+        GetWindowThreadProcessId(g_taskbarWnd, nullptr) !=
+            GetCurrentThreadId() ||
+        !g_state || g_state->docks.empty()) {
         return;
     }
 
@@ -2536,6 +2616,14 @@ void PlaceFlyoutByDock(HWND hWnd) {
     UINT dpi = GetDpiForWindow(g_taskbarWnd);
     LONG width = window.right - window.left;
     LONG height = window.bottom - window.top;
+    // Notification toasts use this thread too, and before its first layout the
+    // window is tiny: only the panel, as tall as the screen, is moved. Moving
+    // the others sent toasts to the top and left the panel unable to open.
+    if (!quickSettings &&
+        (height < (info.rcMonitor.bottom - info.rcMonitor.top) * 3 / 4 ||
+         width < MulDiv(300, dpi, 96))) {
+        return;
+    }
     // How far the window reaches past the screen for its content to sit at the
     // margin of the bar.
     LONG overhang =
@@ -2754,7 +2842,7 @@ void Abort(HWND hWnd) noexcept {
     KillTimer(hWnd, kTimerDock);
     KillTimer(hWnd, kTimerWindows);
     KillTimer(hWnd, kTimerSettled);
-    StopWatchingClicks();
+    StopMouseThread();
     StopWindowWatch();
     DestroyState();
     ReleaseAutoHide();
@@ -2922,7 +3010,7 @@ LRESULT CALLBACK HostWndProc(HWND hWnd,
             KillTimer(hWnd, kTimerDock);
             KillTimer(hWnd, kTimerWindows);
             KillTimer(hWnd, kTimerSettled);
-            StopWatchingClicks();
+            StopMouseThread();
             StopWindowWatch();
             DestroyState();
             ReleaseAutoHide();
