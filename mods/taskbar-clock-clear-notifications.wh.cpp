@@ -14,7 +14,8 @@
 # Clear notifications on middle click
 
 Middle-click the clock or notification bell in the Windows 11 taskbar to clear
-all notifications immediately (cannot be undone).
+all notifications immediately (cannot be undone). By default, the Notification
+Center stays closed when closed and closes when open (configurable in settings).
 
 Requires Windows notification access to be enabled under **Settings → Privacy &
 security → Notifications → Let apps access your notifications**.
@@ -47,17 +48,24 @@ security → Notifications → Let apps access your notifications**.
 
 #undef GetCurrentTime
 
+#include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.Notifications.Management.h>
 #include <winrt/Windows.UI.Notifications.h>
 #include <winrt/base.h>
+
+#ifndef EVENT_OBJECT_CLOAKED
+#define EVENT_OBJECT_CLOAKED 0x8017
+#endif
+#ifndef EVENT_OBJECT_UNCLOAKED
+#define EVENT_OBJECT_UNCLOAKED 0x8018
+#endif
 
 namespace {
 
 constexpr UINT WM_APP_MIDDLE_CLICK_FALLBACK = WM_APP + 1;
 constexpr UINT WM_APP_CLEAR_NOTIFICATIONS = WM_APP + 2;
 constexpr UINT WM_APP_REFRESH_RECTS = WM_APP + 3;
-constexpr UINT_PTR TIMER_ID_POST_CLEAR_REFRESH = 1;
 
 struct CachedTaskbarInfo {
     HWND hWnd = nullptr;
@@ -67,6 +75,7 @@ struct CachedTaskbarInfo {
 std::atomic<bool> g_stopping{false};
 std::atomic<bool> g_openFlyoutWhenClosed{false};
 std::atomic<bool> g_closeFlyoutWhenOpen{true};
+std::atomic<HWND> g_openNotifCenterHwnd{nullptr};
 
 HANDLE g_hookThread = nullptr;
 HANDLE g_workerThread = nullptr;
@@ -85,8 +94,6 @@ POINT g_middleDownPt{};
 SRWLOCK g_cacheLock = SRWLOCK_INIT;
 std::vector<RECT> g_cachedButtonRects;
 std::vector<CachedTaskbarInfo> g_cachedTaskbars;
-
-UINT g_wmTaskbarCreated = 0;
 
 void LoadSettings() {
     g_openFlyoutWhenClosed.store(
@@ -121,27 +128,29 @@ HWND GetTaskbarRootAtPoint(POINT pt) {
     return nullptr;
 }
 
-bool IsNotificationCenterOpen() {
-    HWND fg = GetForegroundWindow();
-    if (!fg || !IsWindowVisible(fg)) {
+// Runs ONLY on the worker thread (never inside WH_MOUSE_LL, because
+// DwmGetWindowAttribute performs synchronous IPC to dwm.exe and can deadlock
+// the compositor if called while the kernel raw-input hook lock is held).
+bool IsNotificationCenterWindow(HWND hWnd) {
+    if (!hWnd || !IsWindowVisible(hWnd)) {
         return false;
     }
 
     DWORD cloaked = 0;
-    if (SUCCEEDED(DwmGetWindowAttribute(fg, DWMWA_CLOAKED, &cloaked,
+    if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked,
                                         sizeof(cloaked))) &&
         cloaked != 0) {
         return false;
     }
 
     RECT rc{};
-    if (!GetWindowRect(fg, &rc) || (rc.right - rc.left) < 100 ||
+    if (!GetWindowRect(hWnd, &rc) || (rc.right - rc.left) < 100 ||
         (rc.bottom - rc.top) < 100) {
         return false;
     }
 
     WCHAR cls[64]{};
-    if (!GetClassNameW(fg, cls, ARRAYSIZE(cls))) {
+    if (!GetClassNameW(hWnd, cls, ARRAYSIZE(cls))) {
         return false;
     }
 
@@ -151,7 +160,7 @@ bool IsNotificationCenterOpen() {
     }
 
     DWORD pid = 0;
-    GetWindowThreadProcessId(fg, &pid);
+    GetWindowThreadProcessId(hWnd, &pid);
     if (!pid) {
         return false;
     }
@@ -173,6 +182,35 @@ bool IsNotificationCenterOpen() {
     }
     CloseHandle(hProc);
     return isShellHost;
+}
+
+void UpdateOpenNotificationCenterState() {
+    HWND fg = GetForegroundWindow();
+    if (IsNotificationCenterWindow(fg)) {
+        g_openNotifCenterHwnd.store(fg, std::memory_order_relaxed);
+    } else {
+        g_openNotifCenterHwnd.store(nullptr, std::memory_order_relaxed);
+    }
+}
+
+void CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook,
+                           DWORD event,
+                           HWND hwnd,
+                           LONG idObject,
+                           LONG idChild,
+                           DWORD idEventThread,
+                           DWORD dwmsEventTime) {
+    (void)hWinEventHook;
+    (void)event;
+    (void)hwnd;
+    (void)idEventThread;
+    (void)dwmsEventTime;
+
+    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF) {
+        return;
+    }
+
+    UpdateOpenNotificationCenterState();
 }
 
 enum class CacheHitResult {
@@ -303,15 +341,11 @@ BOOL CALLBACK EnumTaskbarWindowsProc(HWND hWnd, LPARAM lParam) {
 }
 
 // Finds the Clock + Notification Bell rect on each taskbar without matching
-// Quick Settings (ControlCenterButton) segments:
-//  1. Prefer an element with AutomationId "NotificationCenterButton" if exposed
-//     by the Windows build.
-//  2. Otherwise, pick only the last non-ControlCenterButton
-//     "SystemTray.OmniButtonLeft" in each taskbar (the Clock) and union it with
-//     its immediately following "SystemTray.OmniButtonRight" (the Bell).
-void RefreshCachedButtonRects(IUIAutomation* automation) {
+// Quick Settings (ControlCenterButton) segments. Returns true if at least one
+// button rect was cached.
+bool RefreshCachedButtonRects(IUIAutomation* automation) {
     if (!automation) {
-        return;
+        return false;
     }
 
     std::vector<CachedTaskbarInfo> taskbars;
@@ -319,7 +353,7 @@ void RefreshCachedButtonRects(IUIAutomation* automation) {
 
     winrt::com_ptr<IUIAutomationTreeWalker> walker;
     if (FAILED(automation->get_RawViewWalker(walker.put())) || !walker) {
-        return;
+        return false;
     }
 
     VARIANT vNotifId{};
@@ -332,47 +366,64 @@ void RefreshCachedButtonRects(IUIAutomation* automation) {
 
     winrt::com_ptr<IUIAutomationCondition> cNotifId;
     winrt::com_ptr<IUIAutomationCondition> cOmniLeft;
+    winrt::com_ptr<IUIAutomationCondition> cOr;
     automation->CreatePropertyCondition(UIA_AutomationIdPropertyId, vNotifId,
                                         cNotifId.put());
     automation->CreatePropertyCondition(UIA_ClassNamePropertyId, vOmniLeft,
                                         cOmniLeft.put());
+    if (cNotifId && cOmniLeft) {
+        automation->CreateOrCondition(cNotifId.get(), cOmniLeft.get(),
+                                      cOr.put());
+    }
 
     std::vector<RECT> rects;
 
-    for (const auto& tb : taskbars) {
-        winrt::com_ptr<IUIAutomationElement> trayEl;
-        if (FAILED(automation->ElementFromHandle(tb.hWnd, trayEl.put())) ||
-            !trayEl) {
-            continue;
-        }
+    if (cOr) {
+        for (const auto& tb : taskbars) {
+            winrt::com_ptr<IUIAutomationElement> trayEl;
+            if (FAILED(automation->ElementFromHandle(tb.hWnd, trayEl.put())) ||
+                !trayEl) {
+                continue;
+            }
 
-        // Strategy 1: Direct NotificationCenterButton group by AutomationId.
-        bool foundForTaskbar = false;
-        if (cNotifId) {
-            winrt::com_ptr<IUIAutomationElement> notifEl;
-            if (SUCCEEDED(trayEl->FindFirst(TreeScope_Descendants,
-                                            cNotifId.get(), notifEl.put())) &&
-                notifEl) {
-                RECT rc{};
-                if (GetElementRect(notifEl.get(), &rc)) {
-                    rects.push_back(rc);
-                    foundForTaskbar = true;
+            winrt::com_ptr<IUIAutomationElementArray> found;
+            if (FAILED(trayEl->FindAll(TreeScope_Descendants, cOr.get(),
+                                       found.put())) ||
+                !found) {
+                continue;
+            }
+
+            int count = 0;
+            found->get_Length(&count);
+
+            // Strategy 1: Direct NotificationCenterButton group by AutomationId.
+            bool foundForTaskbar = false;
+            for (int i = 0; i < count; i++) {
+                winrt::com_ptr<IUIAutomationElement> el;
+                if (FAILED(found->GetElement(i, el.put())) || !el) {
+                    continue;
+                }
+                if (GetElementAutomationId(el.get()) ==
+                    L"NotificationCenterButton") {
+                    RECT rc{};
+                    if (GetElementRect(el.get(), &rc)) {
+                        rects.push_back(rc);
+                        foundForTaskbar = true;
+                        break;
+                    }
                 }
             }
-        }
 
-        // Strategy 2: Last OmniButtonLeft (+ adjacent OmniButtonRight) in this
-        // taskbar, skipping any segment inside ControlCenterButton.
-        if (!foundForTaskbar && cOmniLeft) {
-            winrt::com_ptr<IUIAutomationElementArray> found;
-            if (SUCCEEDED(trayEl->FindAll(TreeScope_Descendants,
-                                          cOmniLeft.get(), found.put())) &&
-                found) {
-                int count = 0;
-                found->get_Length(&count);
+            // Strategy 2: Last OmniButtonLeft (+ adjacent OmniButtonRight) in
+            // this taskbar, skipping any segment inside ControlCenterButton.
+            if (!foundForTaskbar) {
                 for (int i = count - 1; i >= 0; i--) {
                     winrt::com_ptr<IUIAutomationElement> el;
                     if (FAILED(found->GetElement(i, el.put())) || !el) {
+                        continue;
+                    }
+                    if (GetElementClassName(el.get()) !=
+                        L"SystemTray.OmniButtonLeft") {
                         continue;
                     }
                     if (HasAncestorAutomationId(walker.get(), el.get(),
@@ -392,6 +443,8 @@ void RefreshCachedButtonRects(IUIAutomation* automation) {
                                 UnionRect(&rc, &rc, &rcNext);
                             }
                         }
+                        InflateRect(&rc, 4, 2);
+                        IntersectRect(&rc, &rc, &tb.taskbarRect);
                         rects.push_back(rc);
                         break;
                     }
@@ -403,13 +456,20 @@ void RefreshCachedButtonRects(IUIAutomation* automation) {
     VariantClear(&vNotifId);
     VariantClear(&vOmniLeft);
 
+    bool hasRects = !rects.empty();
+    Wh_Log(L"RefreshCachedButtonRects: taskbars=%zu rects=%zu",
+           taskbars.size(), rects.size());
+
     AcquireSRWLockExclusive(&g_cacheLock);
     g_cachedTaskbars = std::move(taskbars);
     g_cachedButtonRects = std::move(rects);
     ReleaseSRWLockExclusive(&g_cacheLock);
+
+    return hasRects;
 }
 
 void ClearAllWindowsNotifications() {
+    using namespace winrt::Windows::UI::Notifications;
     using namespace winrt::Windows::UI::Notifications::Management;
 
     try {
@@ -421,6 +481,14 @@ void ClearAllWindowsNotifications() {
             return;
         }
 
+        auto notifications =
+            listener.GetNotificationsAsync(NotificationKinds::Toast).get();
+        for (auto const& n : notifications) {
+            try {
+                listener.RemoveNotification(n.Id());
+            } catch (...) {
+            }
+        }
         listener.ClearNotifications();
     } catch (winrt::hresult_error const& e) {
         Wh_Log(L"ClearAllWindowsNotifications failed: 0x%08X",
@@ -429,6 +497,8 @@ void ClearAllWindowsNotifications() {
     }
 }
 
+// Strict WH_MOUSE_LL rule: NO DwmGetWindowAttribute, NO OpenProcess, NO Wh_Log,
+// NO COM/UIA, and NO blocking locks here.
 LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && !g_stopping.load(std::memory_order_relaxed)) {
         const auto* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
@@ -445,7 +515,11 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
                     CacheHitResult hit = CheckCachedButtonRect(hTaskbar, ms->pt);
                     if (hit == CacheHitResult::Hit) {
                         g_middleDownOnCachedButton = true;
-                        bool flyoutOpen = IsNotificationCenterOpen();
+                        HWND notifHwnd = g_openNotifCenterHwnd.load(
+                            std::memory_order_relaxed);
+                        bool flyoutOpen = notifHwnd != nullptr &&
+                                          GetForegroundWindow() == notifHwnd &&
+                                          IsWindowVisible(notifHwnd);
                         bool allowToggle =
                             flyoutOpen
                                 ? g_closeFlyoutWhenOpen.load(
@@ -475,15 +549,14 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
                 if (wasTaskbar && g_workerThreadId != 0) {
                     HWND hTaskbar = GetTaskbarRootAtPoint(ms->pt);
                     if (hTaskbar) {
-                        if (wasCachedButton &&
-                            CheckCachedButtonRect(hTaskbar, ms->pt) ==
-                                CacheHitResult::Hit) {
+                        CacheHitResult upHit =
+                            CheckCachedButtonRect(hTaskbar, ms->pt);
+                        if (wasCachedButton && upHit == CacheHitResult::Hit) {
                             PostThreadMessageW(g_workerThreadId,
                                                WM_APP_CLEAR_NOTIFICATIONS, 0,
                                                0);
                         } else if (!wasCachedButton &&
-                                   CheckCachedButtonRect(hTaskbar, ms->pt) ==
-                                       CacheHitResult::Stale) {
+                                   upHit != CacheHitResult::Miss) {
                             PostThreadMessageW(
                                 g_workerThreadId, WM_APP_MIDDLE_CLICK_FALLBACK,
                                 MAKEWPARAM(downPt.x, downPt.y),
@@ -502,70 +575,75 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
 }
 
-LRESULT CALLBACK WorkerWndProc(HWND hWnd,
-                               UINT msg,
-                               WPARAM wParam,
-                               LPARAM lParam) {
-    if (msg == WM_DISPLAYCHANGE || msg == WM_SETTINGCHANGE ||
-        (g_wmTaskbarCreated != 0 && msg == g_wmTaskbarCreated)) {
-        if (g_workerThreadId != 0) {
-            PostThreadMessageW(g_workerThreadId, WM_APP_REFRESH_RECTS, 0, 0);
-        }
-        return 0;
-    }
-
-    if (msg == WM_TIMER && wParam == TIMER_ID_POST_CLEAR_REFRESH) {
-        KillTimer(hWnd, TIMER_ID_POST_CLEAR_REFRESH);
-        if (g_workerThreadId != 0) {
-            PostThreadMessageW(g_workerThreadId, WM_APP_REFRESH_RECTS, 0, 0);
-        }
-        return 0;
-    }
-
-    return DefWindowProcW(hWnd, msg, wParam, lParam);
-}
-
 DWORD WINAPI WorkerThreadProc(LPVOID) {
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
 
-    g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    MSG msg{};
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
 
-    WNDCLASSW wc{};
-    wc.lpfnWndProc = WorkerWndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"WH_ClearNotif_HelperWnd";
-    RegisterClassW(&wc);
+    UpdateOpenNotificationCenterState();
 
-    HWND helperWnd = CreateWindowExW(
-        0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, nullptr, nullptr,
-        wc.hInstance, nullptr);
+    HWINEVENTHOOK fgHook = SetWinEventHook(
+        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, WinEventProc,
+        0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    HWINEVENTHOOK cloakHook = SetWinEventHook(
+        EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, nullptr, WinEventProc, 0,
+        0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 
     winrt::com_ptr<IUIAutomation> automation;
     HRESULT hrUia = CoCreateInstance(CLSID_CUIAutomation, nullptr,
                                      CLSCTX_INPROC_SERVER,
                                      IID_PPV_ARGS(automation.put()));
+
+    UINT_PTR postClearTimer = 0;
+    UINT_PTR retryInitTimer = 0;
+    int retryCount = 0;
+
     if (FAILED(hrUia)) {
         Wh_Log(L"CoCreateInstance(CUIAutomation) failed: 0x%08X",
                static_cast<unsigned>(hrUia));
-    } else {
-        RefreshCachedButtonRects(automation.get());
+    } else if (!RefreshCachedButtonRects(automation.get())) {
+        // At boot or right after an explorer restart, the XAML taskbar repeater
+        // can take a few seconds to populate; retry until the clock/bell rect
+        // appears.
+        retryInitTimer = SetTimer(nullptr, 0, 1000, nullptr);
     }
 
-    MSG msg{};
-    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    auto schedulePostClearRefresh = [&postClearTimer]() {
+        if (postClearTimer) {
+            KillTimer(nullptr, postClearTimer);
+        }
+        postClearTimer = SetTimer(nullptr, 0, 300, nullptr);
+    };
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.hwnd) {
+        if (msg.hwnd != nullptr) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
             continue;
         }
 
-        if (msg.message == WM_APP_CLEAR_NOTIFICATIONS) {
-            ClearAllWindowsNotifications();
-            if (helperWnd) {
-                SetTimer(helperWnd, TIMER_ID_POST_CLEAR_REFRESH, 300, nullptr);
+        if (msg.message == WM_TIMER) {
+            if (postClearTimer && msg.wParam == postClearTimer) {
+                KillTimer(nullptr, postClearTimer);
+                postClearTimer = 0;
+                if (automation) {
+                    RefreshCachedButtonRects(automation.get());
+                }
+            } else if (retryInitTimer && msg.wParam == retryInitTimer) {
+                retryCount++;
+                bool ok = automation &&
+                          RefreshCachedButtonRects(automation.get());
+                if (ok || retryCount >= 15) {
+                    KillTimer(nullptr, retryInitTimer);
+                    retryInitTimer = 0;
+                }
+            } else {
+                DispatchMessageW(&msg);
             }
+        } else if (msg.message == WM_APP_CLEAR_NOTIFICATIONS) {
+            ClearAllWindowsNotifications();
+            schedulePostClearRefresh();
         } else if (msg.message == WM_APP_MIDDLE_CLICK_FALLBACK && automation) {
             RefreshCachedButtonRects(automation.get());
             POINT downPt{static_cast<short>(LOWORD(msg.wParam)),
@@ -579,20 +657,35 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
 
             if (bothInButton) {
                 ClearAllWindowsNotifications();
-                if (helperWnd) {
-                    SetTimer(helperWnd, TIMER_ID_POST_CLEAR_REFRESH, 300,
-                             nullptr);
-                }
+                schedulePostClearRefresh();
             }
         } else if (msg.message == WM_APP_REFRESH_RECTS && automation) {
-            RefreshCachedButtonRects(automation.get());
+            MSG dup{};
+            while (PeekMessageW(&dup, nullptr, WM_APP_REFRESH_RECTS,
+                                WM_APP_REFRESH_RECTS, PM_REMOVE)) {
+            }
+            if (!RefreshCachedButtonRects(automation.get()) &&
+                !retryInitTimer) {
+                retryCount = 0;
+                retryInitTimer = SetTimer(nullptr, 0, 1000, nullptr);
+            }
+        } else {
+            DispatchMessageW(&msg);
         }
     }
 
-    if (helperWnd) {
-        DestroyWindow(helperWnd);
+    if (postClearTimer) {
+        KillTimer(nullptr, postClearTimer);
     }
-    UnregisterClassW(wc.lpszClassName, wc.hInstance);
+    if (retryInitTimer) {
+        KillTimer(nullptr, retryInitTimer);
+    }
+    if (cloakHook) {
+        UnhookWinEvent(cloakHook);
+    }
+    if (fgHook) {
+        UnhookWinEvent(fgHook);
+    }
 
     automation = nullptr;
     winrt::uninit_apartment();
@@ -638,6 +731,7 @@ BOOL WhTool_ModInit() {
     Wh_Log(L">");
 
     g_stopping = false;
+    g_openNotifCenterHwnd = nullptr;
     g_middleDownOnTaskbar = false;
     g_middleDownOnCachedButton = false;
     g_swallowMiddleUp = false;
@@ -674,6 +768,7 @@ void WhTool_ModUninit() {
     g_stopping = true;
     StopThread(g_hookThread, g_hookThreadId);
     StopThread(g_workerThread, g_workerThreadId);
+    g_openNotifCenterHwnd = nullptr;
 
     AcquireSRWLockExclusive(&g_cacheLock);
     g_cachedButtonRects.clear();
