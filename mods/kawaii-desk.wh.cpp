@@ -8,7 +8,7 @@
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lgdiplus -lshell32
+// @compilerOptions -lgdiplus -lgdi32 -lshell32 -lurlmon
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -144,6 +144,14 @@ are embedded so the mod works out of the box.
 - HeartSpawnMs: 600
   $name: Heart spawn rate
   $description: Milliseconds between heart spawns (200-5000).
+- DailyFetch: true
+  $name: Daily new pictures
+  $description: >-
+    Download fresh pictures from anime imageboards once a day so the pet
+    always has new content. Turn off to keep using only the current pool.
+- DailyFetchCount: 5
+  $name: Pictures per day
+  $description: How many new pictures to download each day (1-20).
 */
 // ==/WindhawkModSettings==
 
@@ -152,9 +160,12 @@ are embedded so the mod works out of the box.
 #include <windowsx.h>
 #include <gdiplus.h>
 #include <shlobj.h>
+#include <urlmon.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <random>
@@ -180,6 +191,7 @@ constexpr wchar_t kWindowClassName[] = L"KawaiiDeskWindowClass";
 constexpr wchar_t kInstanceMutexName[] = L"KawaiiDeskInstanceMutex";
 constexpr wchar_t kPlacementFileName[] = L"placement.txt";
 constexpr UINT kMsgSettingsChanged = WM_APP + 1;
+constexpr UINT kMsgFetchDone = WM_APP + 2;
 
 struct Settings {
     int sizePercent = 55;
@@ -210,6 +222,8 @@ struct Settings {
     int shadowOpacity = 45;
     int heartSize = 14;
     int heartSpawnMs = 600;
+    bool dailyFetch = true;
+    int dailyFetchCount = 5;
 };
 
 struct Anim {
@@ -244,6 +258,10 @@ bool g_hovering = false;
 std::vector<Anim> g_anims;
 std::vector<int> g_visible;
 std::wstring g_storageDir;
+
+std::atomic<bool> g_fetchRunning{false};
+std::vector<std::wstring> g_fetchTags;
+int g_fetchCount = 5;
 
 HWND g_hwnd = nullptr;
 HANDLE g_thread = nullptr;
@@ -422,6 +440,8 @@ void LoadSettings() {
     g_settings.shadowOpacity = SettingInt(L"ShadowOpacity", 45, 0, 100);
     g_settings.heartSize = SettingInt(L"HeartSize", 14, 8, 40);
     g_settings.heartSpawnMs = SettingInt(L"HeartSpawnMs", 600, 200, 5000);
+    g_settings.dailyFetch = SettingBool(L"DailyFetch", true);
+    g_settings.dailyFetchCount = SettingInt(L"DailyFetchCount", 5, 1, 20);
     ParseHeartColor(g_settings.heartColor);
 
     g_preferredTags = ParseTagList(g_settings.preferredTags);
@@ -2040,6 +2060,702 @@ void WriteEmbeddedDefaults() {
     idx.close();
 }
 
+std::wstring TodayDateString() {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    wchar_t buf[16];
+    swprintf(buf, 16, L"%04d-%02d-%02d", (int)st.wYear, (int)st.wMonth,
+             (int)st.wDay);
+    return buf;
+}
+
+std::wstring FetchDatePath() {
+    return g_storageDir + L"\\last_fetch.txt";
+}
+
+std::string ToUtf8(const std::wstring& w) {
+    if (w.empty()) {
+        return std::string();
+    }
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr,
+                                0, nullptr, nullptr);
+    std::string s(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), s.data(), n,
+                        nullptr, nullptr);
+    return s;
+}
+
+std::wstring FromUtf8(const std::string& s) {
+    if (s.empty()) {
+        return std::wstring();
+    }
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr,
+                                0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), w.data(), n);
+    return w;
+}
+
+bool ReadFetchDate(std::wstring& out) {
+    std::wstring path = FetchDatePath();
+    std::ifstream f(path.c_str());
+    if (!f) {
+        return false;
+    }
+    std::string line;
+    std::getline(f, line);
+    out = FromUtf8(line);
+    return !out.empty();
+}
+
+void WriteFetchDate(const std::wstring& date) {
+    std::wstring path = FetchDatePath();
+    std::ofstream f(path.c_str(), std::ios::trunc);
+    if (f) {
+        f << ToUtf8(date);
+    }
+}
+
+std::string UrlEncode(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (unsigned char c : s) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' ||
+            c == '~') {
+            out.push_back((char)c);
+        } else {
+            char buf[4];
+            snprintf(buf, sizeof(buf), "%%%02X", c);
+            out += buf;
+        }
+    }
+    return out;
+}
+
+std::string JsonGetString(const std::string& obj, const char* key) {
+    std::string needle = std::string("\"") + key + "\":\"";
+    size_t p = obj.find(needle);
+    if (p == std::string::npos) {
+        return std::string();
+    }
+    p += needle.size();
+    std::string out;
+    while (p < obj.size() && obj[p] != '"') {
+        if (obj[p] == '\\' && p + 1 < obj.size()) {
+            p++;
+            char c = obj[p];
+            if (c == 'n') {
+                out += '\n';
+            } else if (c == 't') {
+                out += '\t';
+            } else if (c == 'u' && p + 4 < obj.size()) {
+                p += 4;
+                out += '?';
+            } else {
+                out += c;
+            }
+        } else {
+            out += obj[p];
+        }
+        p++;
+    }
+    return out;
+}
+
+long long JsonGetInt(const std::string& obj, const char* key) {
+    std::string needle = std::string("\"") + key + "\":";
+    size_t p = obj.find(needle);
+    if (p == std::string::npos) {
+        return 0;
+    }
+    p += needle.size();
+    while (p < obj.size() && (obj[p] == ' ' || obj[p] == '\t')) {
+        p++;
+    }
+    bool neg = false;
+    if (p < obj.size() && obj[p] == '-') {
+        neg = true;
+        p++;
+    }
+    long long v = 0;
+    bool any = false;
+    while (p < obj.size() && obj[p] >= '0' && obj[p] <= '9') {
+        v = v * 10 + (obj[p] - '0');
+        p++;
+        any = true;
+    }
+    if (!any) {
+        return 0;
+    }
+    return neg ? -v : v;
+}
+
+std::vector<std::string> SplitJsonObjects(const std::string& json) {
+    std::vector<std::string> out;
+    size_t i = json.find('[');
+    if (i == std::string::npos) {
+        return out;
+    }
+    i++;
+    while (i < json.size()) {
+        while (i < json.size() &&
+               (json[i] == ' ' || json[i] == '\n' || json[i] == '\r' ||
+                json[i] == '\t' || json[i] == ',')) {
+            i++;
+        }
+        if (i >= json.size() || json[i] == ']') {
+            break;
+        }
+        if (json[i] != '{') {
+            i++;
+            continue;
+        }
+        int depth = 0;
+        size_t start = i;
+        for (; i < json.size(); i++) {
+            if (json[i] == '{') {
+                depth++;
+            } else if (json[i] == '}') {
+                depth--;
+                if (depth == 0) {
+                    i++;
+                    break;
+                }
+            } else if (json[i] == '"') {
+                i++;
+                while (i < json.size() && json[i] != '"') {
+                    if (json[i] == '\\') {
+                        i++;
+                    }
+                    i++;
+                }
+            }
+        }
+        out.push_back(json.substr(start, i - start));
+    }
+    return out;
+}
+
+bool TagLooksNsfw(const std::string& tags) {
+    static const char* kBad[] = {
+        "nsfw",        "hentai",   "explicit", "sex",       "porn",
+        "nude",        "nipples",  "pussy",    "penis",     "vagina",
+        "rape",        "loli",     "shota",    "ecchi",     "lingerie",
+        "topless",     "underwear", "spread",  "paizuri",   "fellatio"};
+    std::string t = " " + tags + " ";
+    for (const char* b : kBad) {
+        std::string pad = std::string(" ") + b;
+        size_t p = t.find(pad);
+        while (p != std::string::npos) {
+            char next = t[p + pad.size()];
+            if (next == ' ' || next == ',') {
+                return true;
+            }
+            p = t.find(pad, p + 1);
+        }
+    }
+    return false;
+}
+
+bool DownloadRaw(const std::wstring& url, const std::wstring& dest,
+                 unsigned long long maxBytes) {
+    DeleteFileW(dest.c_str());
+    HRESULT hr = URLDownloadToFileW(nullptr, url.c_str(), dest.c_str(), 0,
+                                    nullptr);
+    if (FAILED(hr)) {
+        return false;
+    }
+    WIN32_FILE_ATTRIBUTE_DATA fad{};
+    if (!GetFileAttributesExW(dest.c_str(), GetFileExInfoStandard, &fad)) {
+        return false;
+    }
+    unsigned long long sz =
+        ((unsigned long long)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
+    if (sz == 0 || sz > maxBytes) {
+        DeleteFileW(dest.c_str());
+        return false;
+    }
+    return true;
+}
+
+CLSID PngClsid() {
+    CLSID clsid{};
+    UINT num = 0, size = 0;
+    Gdiplus::GetImageEncodersSize(&num, &size);
+    if (size == 0) {
+        return clsid;
+    }
+    std::vector<BYTE> buf(size);
+    auto* info = reinterpret_cast<Gdiplus::ImageCodecInfo*>(buf.data());
+    if (Gdiplus::GetImageEncoders(num, size, info) != Gdiplus::Ok) {
+        return clsid;
+    }
+    for (UINT i = 0; i < num; i++) {
+        if (wcscmp(info[i].MimeType, L"image/png") == 0) {
+            clsid = info[i].Clsid;
+            break;
+        }
+    }
+    return clsid;
+}
+
+bool ConvertGifToSheet(const std::wstring& gifPath, const std::wstring& pngPath,
+                       std::vector<int>& delaysOut, int& cols, int& rows,
+                       int& fw, int& fh, int& nOut) {
+    Gdiplus::Image img(gifPath.c_str());
+    if (img.GetLastStatus() != Gdiplus::Ok) {
+        return false;
+    }
+    GUID dim = Gdiplus::FrameDimensionTime;
+    UINT count = img.GetFrameCount(&dim);
+    if (count == 0) {
+        return false;
+    }
+    if (count > 80) {
+        count = 80;
+    }
+    UINT w = img.GetWidth();
+    UINT h = img.GetHeight();
+    if (w < 10 || h < 10 || w > 4000 || h > 4000) {
+        return false;
+    }
+    double scale = 1.0;
+    if (w > 300 || h > 300) {
+        scale = 300.0 / (double)(w > h ? w : h);
+    }
+    int tw = (int)(w * scale + 0.5);
+    int th = (int)(h * scale + 0.5);
+    if (tw < 1) {
+        tw = 1;
+    }
+    if (th < 1) {
+        th = 1;
+    }
+
+    delaysOut.clear();
+    UINT propSize = img.GetPropertyItemSize(PropertyTagFrameDelay);
+    std::vector<char> propBuf;
+    Gdiplus::PropertyItem* prop = nullptr;
+    if (propSize > 0) {
+        propBuf.resize(propSize);
+        if (img.GetPropertyItem(PropertyTagFrameDelay, propSize,
+                                reinterpret_cast<Gdiplus::PropertyItem*>(
+                                    propBuf.data())) == Gdiplus::Ok) {
+            prop = reinterpret_cast<Gdiplus::PropertyItem*>(propBuf.data());
+        }
+    }
+    for (UINT i = 0; i < count; i++) {
+        int d = 100;
+        if (prop && prop->type == 4 && prop->length >= (i + 1) * 4 &&
+            prop->value) {
+            d = reinterpret_cast<int*>(prop->value)[i] * 10;
+        }
+        if (d < 20) {
+            d = 100;
+        }
+        if (d > 2000) {
+            d = 2000;
+        }
+        delaysOut.push_back(d);
+    }
+
+    int n = (int)count;
+    cols = (int)ceil(sqrt((double)n));
+    if (cols < 1) {
+        cols = 1;
+    }
+    rows = (n + cols - 1) / cols;
+
+    Gdiplus::Bitmap sheet(cols * tw, rows * th, PixelFormat32bppARGB);
+    if (sheet.GetLastStatus() != Gdiplus::Ok) {
+        return false;
+    }
+    Gdiplus::Graphics g(&sheet);
+    g.SetCompositingMode(Gdiplus::CompositingModeSourceOver);
+    g.Clear(Gdiplus::Color(0, 0, 0, 0));
+    g.SetInterpolationMode(Gdiplus::InterpolationModeNearestNeighbor);
+    for (int i = 0; i < n; i++) {
+        if (img.SelectActiveFrame(&dim, (UINT)i) != Gdiplus::Ok) {
+            continue;
+        }
+        Gdiplus::Rect dest((i % cols) * tw, (i / cols) * th, tw, th);
+        g.DrawImage(&img, dest, 0, 0, w, h, Gdiplus::UnitPixel);
+    }
+    CLSID pngClsid = PngClsid();
+    if (pngClsid == CLSID_NULL) {
+        return false;
+    }
+    if (sheet.Save(pngPath.c_str(), &pngClsid, nullptr) != Gdiplus::Ok) {
+        return false;
+    }
+    fw = tw;
+    fh = th;
+    nOut = n;
+    return true;
+}
+
+struct FetchPost {
+    std::string src;
+    long long id = 0;
+    std::string fileUrl;
+    std::string tags;
+    std::string rating;
+    int w = 0;
+    int h = 0;
+};
+
+bool PostIsUsable(const FetchPost& p, const std::string& existingBlob) {
+    if (p.id <= 0 || p.fileUrl.empty()) {
+        return false;
+    }
+    std::string lower = p.fileUrl;
+    for (auto& c : lower) {
+        c = (char)tolower((unsigned char)c);
+    }
+    if (lower.find(".gif") == std::string::npos) {
+        return false;
+    }
+    if (p.w < 32 || p.h < 32 || p.w > 1600 || p.h > 1600) {
+        return false;
+    }
+    if (TagLooksNsfw(p.tags)) {
+        return false;
+    }
+    if (!p.rating.empty()) {
+        char r = (char)tolower((unsigned char)p.rating[0]);
+        if (r == 'e' || r == 'q') {
+            return false;
+        }
+    }
+    char key[64];
+    snprintf(key, sizeof(key), "|%s_%lld|", p.src.c_str(), p.id);
+    if (existingBlob.find(key) != std::string::npos) {
+        return false;
+    }
+    return true;
+}
+
+std::string BuildExistingBlob() {
+    std::string blob;
+    std::wstring indexPath = g_storageDir + L"\\frames\\index.txt";
+    std::ifstream f(indexPath.c_str());
+    std::string line;
+    while (std::getline(f, line)) {
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        size_t bar = line.find('|');
+        std::string name =
+            bar == std::string::npos ? line : line.substr(0, bar);
+        size_t dot = name.find('.');
+        if (dot != std::string::npos) {
+            name = name.substr(0, dot);
+        }
+        blob += "|";
+        blob += name;
+        blob += "|";
+    }
+    return blob;
+}
+
+std::vector<std::string> BuildQueries() {
+    std::vector<std::string> queries;
+    if (!g_fetchTags.empty()) {
+        for (const auto& t : g_fetchTags) {
+            queries.push_back(ToUtf8(t) + " animated");
+        }
+    } else {
+        queries.push_back("catgirl animated");
+        queries.push_back("neko animated");
+        queries.push_back("cat_ears animated");
+    }
+    return queries;
+}
+
+void CollectPosts(const std::string& src, const std::string& json,
+                  std::vector<FetchPost>& out) {
+    for (const auto& obj : SplitJsonObjects(json)) {
+        FetchPost p;
+        p.src = src;
+        p.id = JsonGetInt(obj, "id");
+        p.fileUrl = JsonGetString(obj, "file_url");
+        p.tags = JsonGetString(obj, "tags");
+        p.rating = JsonGetString(obj, "rating");
+        p.w = (int)JsonGetInt(obj, "width");
+        p.h = (int)JsonGetInt(obj, "height");
+        if (p.fileUrl.empty()) {
+            std::string dir = JsonGetString(obj, "directory");
+            std::string image = JsonGetString(obj, "image");
+            if (!dir.empty() && !image.empty()) {
+                p.fileUrl = "https://safebooru.org/images/" + dir + "/" + image;
+            }
+        }
+        out.push_back(std::move(p));
+    }
+}
+
+bool FetchJson(const std::wstring& url, std::string& out) {
+    wchar_t tmpDir[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, tmpDir);
+    std::wstring tmp = std::wstring(tmpDir) + L"kawaii_df.json";
+    if (!DownloadRaw(url, tmp, 4ull * 1024 * 1024)) {
+        return false;
+    }
+    std::ifstream f(tmp.c_str(), std::ios::binary);
+    if (!f) {
+        DeleteFileW(tmp.c_str());
+        return false;
+    }
+    out.assign(std::istreambuf_iterator<char>(f),
+               std::istreambuf_iterator<char>());
+    f.close();
+    DeleteFileW(tmp.c_str());
+    return !out.empty();
+}
+
+void TrimIndexPool() {
+    std::wstring indexPath = g_storageDir + L"\\frames\\index.txt";
+    std::ifstream in(indexPath.c_str());
+    if (!in) {
+        return;
+    }
+    std::vector<std::string> lines;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty()) {
+            lines.push_back(line);
+        }
+    }
+    in.close();
+    const size_t kMax = 300;
+    if (lines.size() <= kMax) {
+        return;
+    }
+    static const char* kKeep[] = {"konachan_133989.png", "safebooru_7378541.png"};
+    size_t excess = lines.size() - kMax;
+    std::vector<std::string> kept;
+    std::vector<std::string> removed;
+    for (const auto& l : lines) {
+        size_t bar = l.find('|');
+        std::string name = bar == std::string::npos ? l : l.substr(0, bar);
+        bool protect = false;
+        for (const char* k : kKeep) {
+            if (name == k) {
+                protect = true;
+                break;
+            }
+        }
+        if (excess > 0 && !protect) {
+            removed.push_back(name);
+            excess--;
+        } else {
+            kept.push_back(l);
+        }
+    }
+    std::ofstream out(indexPath.c_str(), std::ios::trunc);
+    for (const auto& l : kept) {
+        out << l << '\n';
+    }
+    out.close();
+    for (const auto& name : removed) {
+        std::wstring path = g_storageDir + L"\\frames\\" + FromUtf8(name);
+        DeleteFileW(path.c_str());
+    }
+    if (!removed.empty()) {
+        Wh_Log(L"trimmed %u old pictures from pool",
+               (unsigned)removed.size());
+    }
+}
+
+void AppendIndexLine(const std::string& line) {
+    std::wstring indexPath = g_storageDir + L"\\frames\\index.txt";
+    std::ofstream f(indexPath.c_str(), std::ios::app);
+    if (f) {
+        f << line << '\n';
+    }
+}
+
+bool SaveGifCopy(const std::wstring& srcPath, const std::wstring& name) {
+    std::wstring gifsDir = g_storageDir + L"\\gifs";
+    CreateDirectoryW(gifsDir.c_str(), nullptr);
+    std::wstring dest = gifsDir + L"\\" + name;
+    return CopyFileW(srcPath.c_str(), dest.c_str(), FALSE) != 0;
+}
+
+void FetchWorker() {
+    Wh_Log(L"daily fetch starting (count=%d)", g_fetchCount);
+    std::wstring tempDir;
+    {
+        wchar_t buf[MAX_PATH] = {};
+        GetTempPathW(MAX_PATH, buf);
+        tempDir = buf;
+    }
+
+    std::string existing = BuildExistingBlob();
+    std::vector<FetchPost> candidates;
+    auto queries = BuildQueries();
+
+    struct Source {
+        const char* src;
+        const char* fmt;
+    };
+    const Source kSources[] = {
+        {"yandere", "https://yande.re/post.json?tags=%s&limit=100&pid=0"},
+        {"konachan", "https://konachan.net/post.json?tags=%s&limit=100&pid=0"},
+        {"safebooru",
+         "https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1"
+         "&tags=%s&limit=100&pid=0"},
+    };
+
+    for (const auto& q : queries) {
+        std::string enc = UrlEncode(q);
+        for (const auto& src : kSources) {
+            char url[512];
+            snprintf(url, sizeof(url), src.fmt, enc.c_str());
+            std::string json;
+            if (!FetchJson(FromUtf8(url), json)) {
+                continue;
+            }
+            size_t before = candidates.size();
+            CollectPosts(src.src, json, candidates);
+            Wh_Log(L"fetch %hs [%hs]: +%u", src.src, q.c_str(),
+                   (unsigned)(candidates.size() - before));
+        }
+    }
+
+    std::vector<FetchPost> usable;
+    for (const auto& p : candidates) {
+        if (PostIsUsable(p, existing)) {
+            usable.push_back(p);
+        }
+    }
+    if (usable.empty()) {
+        Wh_Log(L"daily fetch: no usable posts");
+        WriteFetchDate(TodayDateString());
+        g_fetchRunning = false;
+        if (g_hwnd) {
+            PostMessageW(g_hwnd, kMsgFetchDone, 0, 0);
+        }
+        return;
+    }
+
+    std::shuffle(usable.begin(), usable.end(), g_rng);
+    int target = g_fetchCount;
+    int added = 0;
+    CreateDirectoryW((g_storageDir + L"\\frames").c_str(), nullptr);
+
+    for (const auto& p : usable) {
+        if (added >= target) {
+            break;
+        }
+        char nameA[80];
+        snprintf(nameA, sizeof(nameA), "%s_%lld", p.src.c_str(), p.id);
+        std::string base = nameA;
+        std::wstring gifTmp = tempDir + L"kawaii_dl.gif";
+        std::wstring gifUrl = FromUtf8(p.fileUrl);
+        if (!DownloadRaw(gifUrl, gifTmp, 6ull * 1024 * 1024)) {
+            continue;
+        }
+        {
+            std::ifstream chk(gifTmp.c_str(), std::ios::binary);
+            char magic[4] = {};
+            chk.read(magic, 4);
+            if (std::string(magic, magic + 4) != "GIF8") {
+                DeleteFileW(gifTmp.c_str());
+                continue;
+            }
+        }
+
+        std::wstring gifName = FromUtf8(base + ".gif");
+        SaveGifCopy(gifTmp, gifName);
+
+        std::wstring pngPath =
+            g_storageDir + L"\\frames\\" + FromUtf8(base + ".png");
+        std::vector<int> delays;
+        int cols = 1, rows = 1, fw = 0, fh = 0, n = 0;
+        if (!ConvertGifToSheet(gifTmp, pngPath, delays, cols, rows, fw, fh,
+                               n)) {
+            DeleteFileW(gifTmp.c_str());
+            DeleteFileW(pngPath.c_str());
+            continue;
+        }
+        DeleteFileW(gifTmp.c_str());
+
+        std::string delaysField;
+        for (size_t i = 0; i < delays.size(); i++) {
+            if (i) {
+                delaysField += ",";
+            }
+            delaysField += std::to_string(delays[i]);
+        }
+        std::string tags = p.tags;
+        if (tags.size() > 120) {
+            tags = tags.substr(0, 120);
+        }
+        for (auto& c : tags) {
+            if (c == '|') {
+                c = ',';
+            }
+        }
+        std::string srcUrl;
+        if (p.src == "yandere") {
+            srcUrl = "https://yande.re/post/show/" + std::to_string(p.id);
+        } else if (p.src == "konachan") {
+            srcUrl = "https://konachan.net/post/show/" + std::to_string(p.id);
+        } else if (p.src == "safebooru") {
+            srcUrl =
+                "https://safebooru.org/index.php?page=post&s=view&id=" +
+                std::to_string(p.id);
+        }
+        std::string line = base + ".png|" + std::to_string(cols) + "|" +
+                           std::to_string(rows) + "|" + std::to_string(fw) +
+                           "|" + std::to_string(fh) + "|" +
+                           std::to_string(n) + "|" + delaysField + "|" +
+                           tags + "|" + srcUrl;
+        AppendIndexLine(line);
+        added++;
+        Wh_Log(L"daily fetch added %hs (%d frames)", base.c_str(), n);
+    }
+
+    TrimIndexPool();
+    WriteFetchDate(TodayDateString());
+    Wh_Log(L"daily fetch done: +%d pictures", added);
+    g_fetchRunning = false;
+    if (g_hwnd) {
+        PostMessageW(g_hwnd, kMsgFetchDone, 0, 0);
+    }
+}
+
+DWORD WINAPI FetchThreadProc(LPVOID) {
+    FetchWorker();
+    return 0;
+}
+
+void MaybeStartDailyFetch() {
+    if (!g_settings.dailyFetch || g_storageDir.empty()) {
+        return;
+    }
+    bool expected = false;
+    if (!g_fetchRunning.compare_exchange_strong(expected, true)) {
+        return;
+    }
+    std::wstring last;
+    if (ReadFetchDate(last) && last == TodayDateString()) {
+        g_fetchRunning = false;
+        return;
+    }
+    g_fetchTags = g_preferredTags;
+    g_fetchCount = g_settings.dailyFetchCount;
+    HANDLE h = CreateThread(nullptr, 0, FetchThreadProc, nullptr, 0, nullptr);
+    if (!h) {
+        Wh_Log(L"fetch thread create failed: %d", GetLastError());
+        g_fetchRunning = false;
+        return;
+    }
+    CloseHandle(h);
+}
+
 bool AnimHasTag(const Anim& anim, const std::wstring& tag) {
     for (const auto& t : anim.tags) {
         if (t == tag) {
@@ -2798,7 +3514,50 @@ void OnSettingsChanged() {
         RenderFrame(g_frame);
     } else if (!g_visible.empty()) {
         SwitchToAnim(g_visible[0]);
+        Present();
+        MaybeStartDailyFetch();
         return;
+    }
+    Present();
+    MaybeStartDailyFetch();
+}
+
+void OnFetchDone() {
+    std::wstring curSheet;
+    if (g_curAnim >= 0 && g_curAnim < (int)g_anims.size()) {
+        curSheet = g_anims[g_curAnim].sheetFile;
+    }
+    g_anims.clear();
+    g_visible.clear();
+    g_curAnim = -1;
+    if (!LoadIndex()) {
+        Wh_Log(L"reload after fetch failed");
+        return;
+    }
+    BuildVisibleList();
+    int restore = -1;
+    if (!curSheet.empty()) {
+        for (int i = 0; i < (int)g_anims.size(); i++) {
+            if (g_anims[i].sheetFile == curSheet) {
+                restore = i;
+                break;
+            }
+        }
+    }
+    if (restore < 0 && !g_visible.empty()) {
+        restore = g_visible[std::uniform_int_distribution<size_t>(
+            0, g_visible.size() - 1)(g_rng)];
+    }
+    if (restore >= 0) {
+        int oldX = g_x;
+        int oldY = g_y;
+        int oldW = g_sw;
+        int oldH = g_sh;
+        if (LoadAnim(restore)) {
+            if (oldW > 0 && oldH > 0) {
+                RestoreAnchor(oldX, oldY, oldW, oldH);
+            }
+        }
     }
     Present();
 }
@@ -2871,6 +3630,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
         case kMsgSettingsChanged:
             OnSettingsChanged();
+            return 0;
+
+        case kMsgFetchDone:
+            OnFetchDone();
             return 0;
 
         case WM_TIMER:
@@ -2961,6 +3724,7 @@ DWORD WINAPI CatThreadProc(LPVOID) {
     g_lastTick = GetTickCount64();
     SetTimer(g_hwnd, kTimerId, kTimerIntervalMs, nullptr);
     SetEvent(g_readyEvent);
+    MaybeStartDailyFetch();
 
     while (GetMessageW(&dummy, nullptr, 0, 0) > 0) {
         TranslateMessage(&dummy);
@@ -2978,7 +3742,7 @@ DWORD WINAPI CatThreadProc(LPVOID) {
 }  // namespace
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"kawaii-desk-pet init");
+    Wh_Log(L"kawaii-desk init");
 
     g_instanceMutex = CreateMutexW(nullptr, TRUE, kInstanceMutexName);
     if (g_instanceMutex && GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -3010,7 +3774,7 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModBeforeUninit() {
-    Wh_Log(L"kawaii-desk-pet uninit");
+    Wh_Log(L"kawaii-desk uninit");
     if (g_thread) {
         if (g_hwnd) {
             PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
