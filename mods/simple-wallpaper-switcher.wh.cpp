@@ -913,6 +913,7 @@ int g_pressedGalleryTarget = kNoGalleryTarget;
 constexpr UINT kReloadSettings = WM_APP + 10;
 constexpr UINT kTerminalSourcesSaved = WM_APP + 24;
 constexpr UINT kWallpaperSourcesChanged = WM_APP + 25;
+constexpr UINT kWallpaperSourceWatchesReady = WM_APP + 35;
 constexpr UINT kColorProfilesReady = WM_APP + 26;
 constexpr UINT kLiveMediaEvent = WM_APP + 27;
 constexpr UINT kMixedWallpaperCommit = WM_APP + 28;
@@ -921,6 +922,7 @@ constexpr UINT kMixedWallpaperFreeze = WM_APP + 30;
 constexpr UINT_PTR kLiveWallpaperTimer = 0xB761;
 constexpr UINT_PTR kLiveFrameTimer = 0xB762;
 constexpr UINT_PTR kWallpaperSourceRefreshTimer = 0xB75F;
+constexpr UINT_PTR kColorCacheSaveTimer = 0xB76F;
 constexpr UINT kWallpaperSourceQuietMs = 400;
 constexpr UINT kWallpaperChangeDone = WM_APP + 11;
 constexpr UINT kWallpaperTransitionVisible = WM_APP + 20;
@@ -1769,6 +1771,8 @@ bool g_searchMagnifierHovered = false;
 bool g_searchButtonClickHandled = false;
 bool g_folderUnavailable;
 bool g_imageScanInProgress;
+// Refresh scans keep the published thumbnail generation.
+bool g_imageScanReplacesCollection = false;
 std::atomic<std::uint64_t> g_folderGeneration{0};
 
 // Hit targets use actual rendered canvas coordinates, including animated
@@ -2090,7 +2094,7 @@ enum class WallpaperFit {
 WallpaperTarget g_wallpaperTarget = WallpaperTarget::MonitorUnderCursor;
 WallpaperFit g_wallpaperFit = WallpaperFit::Keep;
 // Owned by the host UI thread after initialization; zero means uncapped.
-unsigned g_liveWallpaperMaxFps = 0;
+std::atomic<unsigned> g_liveWallpaperMaxFps{0};
 static unsigned ParseLiveFrameRate(std::wstring_view value) {
     if (value == L"60") return 60;
     if (value == L"30") return 30;
@@ -2560,38 +2564,9 @@ static void Load() {
         return;
     }
 
-    // One-time dev.3 compatibility import, only when no Windhawk file exists.
-    // Read the old file without touching it. It remains a recovery copy; the
-    // authoritative metadata is now written exclusively to Windhawk storage.
-    PWSTR localAppData = nullptr;
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT,
-                                  nullptr, &localAppData)) || !localAppData) {
-        if (localAppData) CoTaskMemFree(localAppData);
-        Wh_Log(L"[Collection] Legacy location unavailable; deferring migration");
-        return;
-    }
-    const std::wstring legacyPath = std::wstring(localAppData) +
-        L"\\SimpleWallpaperSwitcher\\collection-metadata-v1.tsv";
-    CoTaskMemFree(localAppData);
-    State migrated;
-    const auto legacy = ReadFileState(legacyPath, migrated, true);
-    if (legacy == ReadResult::Invalid) {
-        Wh_Log(L"[Collection] Legacy favorites unreadable; preserving the existing file");
-        return;
-    }
+    // Catalog versions never wrote the pre-release LocalAppData file.
+    // Do not probe or modify anything outside Windhawk storage.
     storageReady = true;
-    if (legacy == ReadResult::Valid) {
-        if (Save(migrated)) {
-            state = std::move(migrated);
-            Wh_Log(L"[Collection] Imported %zu favorites into Windhawk storage", state.entries.size());
-        } else {
-            // Let users see old favorites even if the new storage is not writable.
-            // Keep mutation disabled so a failed import cannot become a data loss.
-            state = std::move(migrated);
-            storageReady = false;
-            Wh_Log(L"[Collection] Could not migrate favorites to Windhawk storage");
-        }
-    }
 }
 
 // Mark newly discovered paths once, in one transactional write per scan.
@@ -2787,29 +2762,108 @@ static void Load() {
     }
 }
 
-static void Save() {
-    if (storagePath.empty()) return;
-    const auto data = Encode(profiles);
+static bool Save(const Profiles& snapshot, const std::wstring& path) {
+    if (path.empty()) return false;
+    const auto data = Encode(snapshot);
     if (data.size() > kMaxBytes / sizeof(wchar_t)) {
         Wh_Log(L"[Color] Cache exceeds storage limit; using in-memory profiles");
-        return;
+        return false;
     }
     const DWORD bytes = static_cast<DWORD>(data.size() * sizeof(wchar_t));
-    const auto temporary = storagePath + L".tmp." + std::to_wstring(GetCurrentProcessId());
+    const auto temporary = path + L".tmp." + std::to_wstring(GetCurrentProcessId());
     HANDLE file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr,
                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
         Wh_Log(L"[Color] Could not create cache file");
-        return;
+        return false;
     }
     DWORD written = 0;
     const bool ok = WriteFile(file, data.data(), bytes, &written, nullptr) &&
                     written == bytes && FlushFileBuffers(file);
     CloseHandle(file);
-    if (ok && MoveFileExW(temporary.c_str(), storagePath.c_str(),
-                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return;
+    if (ok && MoveFileExW(temporary.c_str(), path.c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
     DeleteFileW(temporary.c_str());
     Wh_Log(L"[Color] Could not save cache; using in-memory profiles");
+    return false;
+}
+
+// Single serial writer owns an immutable snapshot, never the UI's map.
+struct SaveJob {
+    Profiles snapshot;
+    std::wstring path;
+};
+static HANDLE saveThread = nullptr;
+static bool dirty = false;
+static constexpr UINT kSaveIntervalMs = 5000;
+static constexpr UINT kSaveRetryMs = 30000;
+
+static DWORD WINAPI SaveThreadProc(void* parameter) {
+    std::unique_ptr<SaveJob> job(static_cast<SaveJob*>(parameter));
+    try {
+        return Save(job->snapshot, job->path) ? 0 : 1;
+    } catch (...) {
+        Wh_Log(L"[Color] Cache save failed");
+        return 1;
+    }
+}
+
+static bool ReapSave(bool wait) {
+    if (!saveThread) return true;
+    if (WaitForSingleObject(saveThread, wait ? INFINITE : 0) != WAIT_OBJECT_0)
+        return false;
+    DWORD result = 1;
+    GetExitCodeThread(saveThread, &result);
+    CloseHandle(saveThread);
+    saveThread = nullptr;
+    if (result) dirty = true;
+    return true;
+}
+
+static void SavePending(HWND host) {
+    KillTimer(host, kColorCacheSaveTimer);
+    if (!ReapSave(false)) {
+        SetTimer(host, kColorCacheSaveTimer, kSaveIntervalMs, nullptr);
+        return;
+    }
+    if (!dirty || storagePath.empty() || g_shuttingDown.load()) return;
+    try {
+        auto job = std::make_unique<SaveJob>(SaveJob{profiles, storagePath});
+        saveThread = CreateThread(nullptr, 0, SaveThreadProc, job.get(), 0, nullptr);
+        if (saveThread) {
+            job.release();
+            dirty = false;
+            SetTimer(host, kColorCacheSaveTimer, kSaveIntervalMs, nullptr);
+            return;
+        }
+    } catch (...) {
+        Wh_Log(L"[Color] Could not snapshot cache for saving");
+    }
+    SetTimer(host, kColorCacheSaveTimer, kSaveRetryMs, nullptr);
+}
+
+static void ScheduleSave(HWND host, bool changed, bool finished) {
+    const bool wasDirty = dirty;
+    dirty |= changed;
+    if (storagePath.empty()) return;
+    if (finished && dirty) {
+        SavePending(host);
+    } else if (dirty && !wasDirty && !saveThread) {
+        // Checkpoint at a bounded interval, rather than once per batch.
+        SetTimer(host, kColorCacheSaveTimer, kSaveIntervalMs, nullptr);
+    }
+}
+
+static void FinishSaving() {
+    // At shutdown there are no more UI batches. Join the serial writer
+    // and flush newer published profiles even if its timer never fired.
+    ReapSave(true);
+    if (!dirty || storagePath.empty()) return;
+    try {
+        if (Save(profiles, storagePath)) dirty = false;
+    } catch (...) {
+        Wh_Log(L"[Color] Final cache save failed");
+    }
 }
 
 static void NewScan() {
@@ -4388,6 +4442,104 @@ bool MatchesWallpaperFilenameRule(std::wstring_view filename, std::wstring_view 
     return false;
 }
 
+// Source enumeration stays on the scan worker. UNC and mapped drives use
+// the compatibility call rather than assuming SMB supports the local fast path.
+static bool IsNetworkScanRoot(const std::wstring& path) {
+    if (PathIsUNCW(path.c_str())) return true;
+    if (path.size() < 3 || path[1] != L':' ||
+        (path[2] != L'\\' && path[2] != L'/')) return false;
+    wchar_t drive[] = L"X:\\";
+    drive[0] = path[0];
+    return GetDriveTypeW(drive) == DRIVE_REMOTE;
+}
+
+static bool RetryDirectoryEnumeration(DWORD error) {
+    return error == ERROR_INVALID_PARAMETER || error == ERROR_NOT_SUPPORTED ||
+           error == ERROR_INVALID_FUNCTION;
+}
+
+static HANDLE OpenScanDirectory(const std::wstring& pattern, bool network,
+                                WIN32_FIND_DATAW& data, size_t& fallbacks) {
+    if (network) return FindFirstFileW(pattern.c_str(), &data);
+    HANDLE find = FindFirstFileExW(pattern.c_str(), FindExInfoBasic, &data,
+        FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (find == INVALID_HANDLE_VALUE && RetryDirectoryEnumeration(GetLastError())) {
+        ++fallbacks;
+        find = FindFirstFileW(pattern.c_str(), &data);
+    }
+    return find;
+}
+
+// An SMB provider can report a reparse attribute for a directory which is
+// traversable. Never follow explicit name-surrogate links; for other flagged
+// remote directories, require an identity and compare against every ancestor.
+// Identities exist only during this scan, not in persistent collection data.
+struct ScanDirectoryIdentity {
+    DWORD volume;
+    UINT64 file;
+    bool operator==(const ScanDirectoryIdentity&) const = default;
+};
+
+static std::optional<ScanDirectoryIdentity> ReadScanDirectoryIdentity(const std::wstring& path) {
+    HANDLE directory = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (directory == INVALID_HANDLE_VALUE) return {};
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool success = GetFileInformationByHandle(directory, &info) != FALSE;
+    CloseHandle(directory);
+    if (!success || !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return {};
+    const UINT64 file = (static_cast<UINT64>(info.nFileIndexHigh) << 32) | info.nFileIndexLow;
+    if (!file) return {}; // Provider did not return a useful directory ID.
+    return ScanDirectoryIdentity{info.dwVolumeSerialNumber, file};
+}
+
+struct ScanDirectoryNode {
+    std::wstring path;
+    std::shared_ptr<ScanDirectoryNode> parent;
+    bool network = false;
+    bool reparse = false;
+    size_t depth = 0;
+    bool identityRead = false;
+    std::optional<ScanDirectoryIdentity> identity;
+
+    const std::optional<ScanDirectoryIdentity>& Identity() {
+        if (!identityRead) {
+            identity = ReadScanDirectoryIdentity(path);
+            identityRead = true;
+        }
+        return identity;
+    }
+};
+
+enum class ScanDirectoryGuard { Allow, Link, IdentityUnavailable, Cycle, Depth };
+static constexpr size_t kMaxNetworkScanDepth = 128;
+// Bit 29 indicates that the tag represents another named entity. Keep the
+// existing rule against following symbolic links and mount-point junctions.
+static bool IsNameSurrogateTag(DWORD tag) {
+    return (tag & 0x20000000u) != 0;
+}
+
+static ScanDirectoryGuard ChildScanDirectoryGuard(bool network, DWORD attributes,
+                                                   DWORD tag, size_t depth) {
+    if (network && depth > kMaxNetworkScanDepth) return ScanDirectoryGuard::Depth;
+    if (!(attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return ScanDirectoryGuard::Allow;
+    if (!network || IsNameSurrogateTag(tag)) return ScanDirectoryGuard::Link;
+    return ScanDirectoryGuard::Allow;
+}
+
+static ScanDirectoryGuard CheckRemoteReparseDirectory(ScanDirectoryNode& directory) {
+    if (!directory.reparse) return ScanDirectoryGuard::Allow;
+    const auto& identity = directory.Identity();
+    if (!identity) return ScanDirectoryGuard::IdentityUnavailable;
+    for (auto ancestor = directory.parent; ancestor; ancestor = ancestor->parent) {
+        const auto& previous = ancestor->Identity();
+        if (!previous) return ScanDirectoryGuard::IdentityUnavailable;
+        if (*previous == *identity) return ScanDirectoryGuard::Cycle;
+    }
+    return ScanDirectoryGuard::Allow;
+}
+
 DWORD WINAPI ImageListThreadProc(void* parameter) {
     std::unique_ptr<ImageScanJob> job((ImageScanJob*)parameter);
     std::unique_ptr<ImageScanResult> result(new ImageScanResult{
@@ -4407,7 +4559,19 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
         return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
     };
     std::set<std::wstring, decltype(less)> visited(less);
-    std::vector<std::wstring> pendingFolders = std::move(job->roots);
+    std::vector<std::shared_ptr<ScanDirectoryNode>> pendingFolders;
+    size_t networkRoots = 0, directories = 0, fallbacks = 0, errors = 0;
+    size_t remoteReparse = 0, skippedLinks = 0, skippedIdentity = 0, skippedCycles = 0, skippedDepth = 0;
+    DWORD firstError = ERROR_SUCCESS;
+    for (auto& root : job->roots) {
+        if (root.empty()) continue;
+        const bool remote = IsNetworkScanRoot(root);
+        if (remote) ++networkRoots;
+        auto node = std::make_shared<ScanDirectoryNode>();
+        node->path = std::move(root);
+        node->network = remote;
+        pendingFolders.push_back(std::move(node));
+    }
     bool readable = false;
     bool excludedSource = false;
     const auto cancelled = [&] {
@@ -4415,27 +4579,39 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
     };
     while (!pendingFolders.empty()) {
         if (cancelled()) return 0;
-        auto folder = std::move(pendingFolders.back());
+        auto node = std::move(pendingFolders.back());
         pendingFolders.pop_back();
+        const auto& folder = node->path;
         if (excludedFolder(folder)) {
             excludedSource = true;
             continue;
         }
-        if (!visited.insert(folder).second) continue;
+        if (visited.contains(folder)) continue;
+        if (node->reparse) {
+            const auto guard = CheckRemoteReparseDirectory(*node);
+            if (guard == ScanDirectoryGuard::IdentityUnavailable) { ++skippedIdentity; continue; }
+            if (guard == ScanDirectoryGuard::Cycle) { ++skippedCycles; continue; }
+            ++remoteReparse;
+        }
+        visited.insert(folder);
         std::wstring prefix = folder;
         if (prefix.back() != L'\\') prefix += L'\\';
         WIN32_FIND_DATAW data{};
-        HANDLE find = FindFirstFileExW((prefix + L"*").c_str(), FindExInfoBasic, &data,
-            FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+        HANDLE find = OpenScanDirectory(prefix + L"*", node->network, data, fallbacks);
         if (find == INVALID_HANDLE_VALUE) {
-            if (GetLastError() == ERROR_FILE_NOT_FOUND) {
+            const DWORD error = GetLastError();
+            if (error == ERROR_FILE_NOT_FOUND) {
                 const DWORD attributes = GetFileAttributesW(folder.c_str());
                 readable |= attributes != INVALID_FILE_ATTRIBUTES &&
                             (attributes & FILE_ATTRIBUTE_DIRECTORY);
+            } else {
+                if (!errors) firstError = error;
+                ++errors;
             }
             continue;
         }
         readable = true;
+        ++directories;
         do {
             if (cancelled()) {
                 FindClose(find);
@@ -4444,9 +4620,19 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
             const std::wstring filename = data.cFileName;
             if (filename == L"." || filename == L"..") continue;
             if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-                if (!(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
-                    pendingFolders.push_back(prefix + filename);
-                }
+                const auto guard = ChildScanDirectoryGuard(node->network, data.dwFileAttributes,
+                                                           data.dwReserved0, node->depth + 1);
+                if (guard == ScanDirectoryGuard::Link) { ++skippedLinks; continue; }
+                if (guard == ScanDirectoryGuard::Depth) { ++skippedDepth; continue; }
+                auto child = std::make_shared<ScanDirectoryNode>();
+                child->path = prefix + filename;
+                child->network = node->network;
+                child->reparse = (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+                child->depth = node->depth + 1;
+                // Local reparse directories are still excluded. Only network
+                // traversal needs the ancestry chain for identity checking.
+                if (node->network) child->parent = node;
+                pendingFolders.push_back(std::move(child));
             } else if (IsImageFile(filename.c_str()) &&
                        std::none_of(job->rules.excludedFilenames.begin(),
                                     job->rules.excludedFilenames.end(),
@@ -4457,7 +4643,17 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
                 result->images.push_back(std::move(path));
             }
         } while (FindNextFileW(find, &data));
+        const DWORD endError = GetLastError();
         FindClose(find);
+        if (endError != ERROR_NO_MORE_FILES) {
+            if (!errors) firstError = endError;
+            ++errors;
+        }
+    }
+    if (!cancelled() && (networkRoots || fallbacks || errors)) {
+        Wh_Log(L"[Sources scan] network=%zu dirs=%zu images=%zu fallback=%zu errors=%zu first-error=%lu remote-reparse=%zu skipped-links=%zu skipped-id=%zu skipped-cycles=%zu skipped-depth=%zu",
+            networkRoots, directories, result->images.size(), fallbacks, errors, firstError,
+            remoteReparse, skippedLinks, skippedIdentity, skippedCycles, skippedDepth);
     }
     result->folderUnavailable = !readable && !excludedSource;
     std::sort(result->images.begin(), result->images.end(), ImagePathLess);
@@ -7722,7 +7918,8 @@ void ScheduleThumbnailWindow() {
         if (g_pickerWindow) KillTimer(g_pickerWindow, kGridScrollAnimationTimer);
         g_mosaicTarget = g_mosaicScroll;
     }
-    if (g_imageScanInProgress || g_visibleImageIndices.empty() || !g_hostWindow ||
+    if ((g_imageScanInProgress && g_imageScanReplacesCollection) ||
+        g_visibleImageIndices.empty() || !g_hostWindow ||
         g_shuttingDown.load()) return;
     static int previousView = -1, previousLayout = -100;
     if (previousView != static_cast<int>(g_pickerView) || previousLayout != ActivePickerLayoutValue()) {
@@ -7874,7 +8071,21 @@ struct WallpaperSourceWatch {
     }
 };
 
-std::map<std::wstring, std::unique_ptr<WallpaperSourceWatch>> g_sourceWatches;
+// UI owns active watches; a worker owns uncommitted watches until accepted.
+struct SourceWatchEntry {
+    std::unique_ptr<WallpaperSourceWatch> watch;
+    ULONGLONG retryAfter = 0;
+};
+struct SourceWatchJob {
+    HWND owner;
+    std::vector<std::wstring> roots;
+};
+struct SourceWatchResult {
+    std::map<std::wstring, std::unique_ptr<WallpaperSourceWatch>> watches;
+};
+std::map<std::wstring, SourceWatchEntry> g_sourceWatches;
+bool g_sourceWatchJobActive = false;
+constexpr ULONGLONG kSourceWatchRetryMs = 30000;
 
 std::vector<std::wstring> WallpaperScanRoots() {
     auto roots = g_wallpaperSources.additionalFolders;
@@ -7882,23 +8093,87 @@ std::vector<std::wstring> WallpaperScanRoots() {
     return roots;
 }
 
-bool UpdateWallpaperSourceWatches(const std::vector<std::wstring>& roots) {
-    for (auto it = g_sourceWatches.begin(); it != g_sourceWatches.end();) {
-        if (std::find(roots.begin(), roots.end(), it->first) == roots.end()) {
-            it = g_sourceWatches.erase(it);
-        } else {
-            ++it;
+// Avoid retained handles on removable volumes and shares, including mounted
+// volumes. All probing happens on the worker, not the picker UI.
+bool CanWatchWallpaperSource(const std::wstring& root) {
+    if (PathIsUNCW(root.c_str())) return false;
+    wchar_t driveRoot[] = L"X:\\";
+    if (root.size() < 3 || root[1] != L':' ||
+        (root[2] != L'\\' && root[2] != L'/')) return false;
+    driveRoot[0] = root[0];
+    if (GetDriveTypeW(driveRoot) != DRIVE_FIXED) return false;
+    std::wstring volume(32768, L'\0');
+    return GetVolumePathNameW(root.c_str(), volume.data(),
+                              static_cast<DWORD>(volume.size())) &&
+           GetDriveTypeW(volume.c_str()) == DRIVE_FIXED;
+}
+
+DWORD WINAPI SourceWatchThreadProc(void* parameter) {
+    std::unique_ptr<SourceWatchJob> job(static_cast<SourceWatchJob*>(parameter));
+    auto result = std::make_unique<SourceWatchResult>();
+    for (const auto& root : job->roots) {
+        if (g_shuttingDown.load()) break;
+        try {
+            auto& watch = result->watches[root];
+            if (CanWatchWallpaperSource(root)) {
+                auto candidate = std::make_unique<WallpaperSourceWatch>(job->owner, root);
+                if (candidate->active.load()) watch = std::move(candidate);
+            }
+        } catch (...) {
+            Wh_Log(L"[Sources] Could not initialize source watch");
         }
     }
+    if (PostBackgroundMessage(job->owner, kWallpaperSourceWatchesReady, 0,
+                              reinterpret_cast<LPARAM>(result.get()))) result.release();
+    return 0;
+}
+
+bool UpdateWallpaperSourceWatches(const std::vector<std::wstring>& roots) {
+    for (auto it = g_sourceWatches.begin(); it != g_sourceWatches.end();) {
+        if (std::find(roots.begin(), roots.end(), it->first) == roots.end())
+            it = g_sourceWatches.erase(it);
+        else ++it;
+    }
     bool needsFallback = false;
+    const auto now = GetTickCount64();
+    auto job = std::make_unique<SourceWatchJob>();
+    job->owner = g_hostWindow;
     for (const auto& root : roots) {
-        auto& watch = g_sourceWatches[root];
-        if (watch && watch->active.load()) continue;
-        // A missing or unwatched source may have changed since the last scan.
+        auto& entry = g_sourceWatches[root];
+        if (entry.watch && entry.watch->active.load()) continue;
         needsFallback = true;
-        watch = std::make_unique<WallpaperSourceWatch>(g_hostWindow, root);
+        entry.watch.reset();
+        if (!g_sourceWatchJobActive && now >= entry.retryAfter) {
+            entry.retryAfter = now + kSourceWatchRetryMs;
+            if (std::find(job->roots.begin(), job->roots.end(), root) == job->roots.end())
+                job->roots.push_back(root);
+        }
+    }
+    if (!job->roots.empty() && !g_shuttingDown.load() && g_hostWindow) {
+        if (StartBackgroundThread(SourceWatchThreadProc, job.get())) {
+            job.release();
+            g_sourceWatchJobActive = true;
+        }
     }
     return needsFallback;
+}
+
+void AcceptWallpaperSourceWatches(SourceWatchResult& result) {
+    g_sourceWatchJobActive = false;
+    const auto now = GetTickCount64();
+    for (auto& [root, watch] : result.watches) {
+        auto it = g_sourceWatches.find(root);
+        if (it == g_sourceWatches.end()) continue; // removed during setup
+        auto& entry = it->second;
+        if (watch && watch->active.load()) {
+            entry.watch = std::move(watch);
+            entry.retryAfter = 0;
+            // Close the scan/watch installation gap with one catch-up scan.
+            g_sourceRefreshNeeded = true;
+        } else entry.retryAfter = now + kSourceWatchRetryMs;
+    }
+    // A settings change may have added roots during the previous job.
+    UpdateWallpaperSourceWatches(WallpaperScanRoots());
 }
 
 void QueueImageScan(std::vector<std::wstring> roots, bool keepPickerState) {
@@ -7907,6 +8182,7 @@ void QueueImageScan(std::vector<std::wstring> roots, bool keepPickerState) {
         ImageScanJob{g_hostWindow, std::move(roots), g_wallpaperSources,
                      generation, keepPickerState});
     g_imageScanInProgress = StartBackgroundThread(ImageListThreadProc, job.get());
+    g_imageScanReplacesCollection = g_imageScanInProgress && !keepPickerState;
     if (g_imageScanInProgress) {
         job.release();
         // An automatic refresh can start while an empty collection is
@@ -7979,6 +8255,7 @@ void StartImageScan() {
     g_currentImage = -1;
     g_folderUnavailable = false;
     g_imageScanInProgress = false;
+    g_imageScanReplacesCollection = false;
     ClearThumbnailCache();
     if ((hadTemporaryControls || committedVisibility) &&
         g_pickerWindow && IsWindowVisible(g_pickerWindow))
@@ -8903,9 +9180,10 @@ struct LiveTransitionSnapshot {
     std::shared_ptr<const LiveFramePixels> frame;
 };
 
-// One mixed transaction at a time. UI owns all HWNDs/MediaEngine instances;
+// One mixed transaction at a time. The playback thread owns desktop video HWNDs and engines;
 // the animation worker owns the still images and the temporary overlay.
 struct MixedWallpaperChange {
+    HWND playbackWindow = nullptr;
     WallpaperChange request;
     UINT_PTR id = 0;
     std::vector<RECT> monitors;
@@ -11413,6 +11691,19 @@ class ScopedDpiAwarenessContext {
 // retain the earlier HWND backend as a compatibility fallback. Both use a
 // desktop child window, never an opaque top-level window above the icon host.
 namespace live_wallpaper {
+constexpr UINT kStatusChanged = WM_APP + 51;
+constexpr UINT kTopology = WM_APP + 52;
+constexpr UINT kPower = WM_APP + 53;
+constexpr UINT kFinish = WM_APP + 54;
+static HWND playbackHost = nullptr; // Playback owner only.
+static HWND pickerHostCopy = nullptr; // Immutable from launch through join.
+static std::atomic<HWND> endpoint{nullptr};
+static HANDLE playbackThread = nullptr, initialized = nullptr, stopEvent = nullptr;
+static HANDLE finishEvent = nullptr;
+static std::atomic<UINT_PTR> deferredFinish{0};
+static std::mutex inboxMutex;
+static std::shared_ptr<MixedWallpaperChange> inbox, transaction;
+
 constexpr WCHAR kClass[] = L"SWS.LiveWallpaper";
 struct GpuSurface {
     UINT width = 0, height = 0;
@@ -11427,7 +11718,7 @@ struct GpuSurface {
     unsigned failures = 0;
 };
 // Own the frame-server engine independently of any one desktop surface.
-// All calls and membership changes take place on the host window thread.
+// All calls and membership changes take place on the desktop playback thread.
 // Frame polling is a scheduling optimization, not a playback/FPS limit.
 // Only slow down after a stable sequence of actual PTS deltas. Known source
 // rates guard against interpreting dropped high-FPS frames as a slow video.
@@ -11903,7 +12194,7 @@ static bool VideoAvailable(const std::wstring& path) {
 }
 // The serialized state contains no HWNDs, rectangles, or other transient data.
 // Only assignments that reached CANPLAY (or were restored from storage) count.
-static std::wstring EncodeAssignments(const std::vector<Slot>& assignments) {
+static std::wstring EncodeAssignmentRecords(const std::vector<Slot>& assignments) {
     std::wstring data(kAssignmentHeader);
     for (const auto& slot : assignments) {
         if (!slot.confirmed) continue;
@@ -11917,7 +12208,7 @@ static std::wstring EncodeAssignments(const std::vector<Slot>& assignments) {
     }
     return data;
 }
-static bool DecodeAssignments(std::wstring_view data, std::vector<Slot>& output) {
+static bool DecodeAssignmentRecords(std::wstring_view data, std::vector<Slot>& output) {
     if (data.size() > kMaxAssignmentChars ||
         data.substr(0, kAssignmentHeader.size()) != kAssignmentHeader) return false;
     data.remove_prefix(kAssignmentHeader.size());
@@ -11951,6 +12242,50 @@ static bool DecodeAssignments(std::wstring_view data, std::vector<Slot>& output)
     output = std::move(decoded);
     return true;
 }
+// Portable Windhawk uses INI-backed storage. Escape separators and the
+// escape character itself, while preserving the original per-user key.
+static constexpr std::wstring_view kAssignmentWireHeader = L"SWS-LIVE-2:";
+static std::wstring EncodeAssignments(const std::vector<Slot>& assignments) {
+    const auto records = EncodeAssignmentRecords(assignments);
+    std::wstring wire(kAssignmentWireHeader);
+    for (wchar_t ch : records) {
+        switch (ch) {
+            case L'%': wire += L"%%"; break;
+            case L'\r': wire += L"%r"; break;
+            case L'\n': wire += L"%n"; break;
+            case L'\t': wire += L"%t"; break;
+            default: wire += ch; break;
+        }
+    }
+    return wire;
+}
+
+static bool DecodeAssignments(std::wstring_view wire, std::vector<Slot>& output) {
+    if (wire.size() > kMaxAssignmentChars) return false;
+    if (!wire.starts_with(kAssignmentWireHeader))
+        return DecodeAssignmentRecords(wire, output); // installed dev builds
+    wire.remove_prefix(kAssignmentWireHeader.size());
+    std::wstring records;
+    records.reserve(wire.size());
+    for (size_t i = 0; i < wire.size(); ++i) {
+        wchar_t ch = wire[i];
+        if (ch == L'%') {
+            if (++i == wire.size()) return false;
+            switch (wire[i]) {
+                case L'%': ch = L'%'; break;
+                case L'r': ch = L'\r'; break;
+                case L'n': ch = L'\n'; break;
+                case L't': ch = L'\t'; break;
+                default: return false;
+            }
+        } else if (ch == L'\r' || ch == L'\n' || ch == L'\t' || ch == L'\0') {
+            return false;
+        }
+        records += ch;
+    }
+    return DecodeAssignmentRecords(records, output);
+}
+
 static void SaveAssignments() {
     if (!assignmentsLoaded) return;
     const auto key = UserStorageName(L"liveWallpaperAssignmentsV1");
@@ -11970,7 +12305,7 @@ static void LoadAssignments(HWND host) {
     if (key.empty() || !media_runtime::ready) return;
     auto data = ReadStringSetting(key.c_str(), kMaxAssignmentChars + 2);
     if (data.empty()) {
-        lastSavedAssignments = std::wstring(kAssignmentHeader);
+        lastSavedAssignments = EncodeAssignments({});
         return;
     }
     if (!DecodeAssignments(data, slots)) {
@@ -11978,6 +12313,8 @@ static void LoadAssignments(HWND host) {
         return;
     }
     lastSavedAssignments = std::move(data);
+    // Rewrite valid legacy records only after completely decoding them.
+    if (!lastSavedAssignments.starts_with(kAssignmentWireHeader)) SaveAssignments();
     if (!slots.empty()) {
         Wh_Log(L"[Live] Restoring %u saved wallpaper assignment(s)", static_cast<unsigned>(slots.size()));
         // Start after the message loop; Explorer may not be ready yet.
@@ -12224,7 +12561,7 @@ static VideoPlacement CalculateVideoPlacement(DWORD videoWidth, DWORD videoHeigh
     }
     return p;
 }
-// GPU resources are owned exclusively by the existing wallpaper/UI thread.
+// GPU resources are owned exclusively by the desktop playback thread.
 // Media Foundation may use the D3D device internally on a decoder thread;
 // enable runtime multithread protection before binding the device manager.
 static winrt::com_ptr<ID3D11Device> gpuDevice;
@@ -12391,22 +12728,22 @@ static bool EnsureGpuFanout() {
 static bool StartGpuTimer(UINT interval = kGpuBasePollMs) {
     if (gpuAdaptiveTimerUnavailable) interval = kGpuBasePollMs;
     if (gpuTimerRunning && gpuTimerInterval == interval) return true;
-    if (!g_hostWindow) return false;
+    if (!playbackHost) return false;
     gpuHostTiming.Reset();
     // Replace the existing host timer only when its requested interval
     // changes. No background thread, global timer-resolution change or
     // high-priority message stream is needed.
-    if (!SetTimer(g_hostWindow, kLiveFrameTimer, interval, nullptr)) {
+    if (!SetTimer(playbackHost, kLiveFrameTimer, interval, nullptr)) {
         if (interval == kGpuBasePollMs) {
-            KillTimer(g_hostWindow, kLiveFrameTimer);
+            KillTimer(playbackHost, kLiveFrameTimer);
             gpuTimerRunning = false;
             gpuTimerInterval = 0;
             return false;
         }
         gpuAdaptiveTimerUnavailable = true;
         Wh_Log(L"[Live GPU] Adaptive timer unavailable; using baseline polling");
-        if (!SetTimer(g_hostWindow, kLiveFrameTimer, kGpuBasePollMs, nullptr)) {
-            KillTimer(g_hostWindow, kLiveFrameTimer);
+        if (!SetTimer(playbackHost, kLiveFrameTimer, kGpuBasePollMs, nullptr)) {
+            KillTimer(playbackHost, kLiveFrameTimer);
             gpuTimerRunning = false;
             gpuTimerInterval = 0;
             return false;
@@ -12418,7 +12755,7 @@ static bool StartGpuTimer(UINT interval = kGpuBasePollMs) {
     return true;
 }
 static void StopGpuTimer() {
-    if (gpuTimerRunning && g_hostWindow) KillTimer(g_hostWindow, kLiveFrameTimer);
+    if (gpuTimerRunning && playbackHost) KillTimer(playbackHost, kLiveFrameTimer);
     gpuTimerRunning = false;
     gpuTimerInterval = 0;
     gpuHostTiming.Reset();
@@ -12567,10 +12904,11 @@ static HRESULT PollGpuDecoder(Slot& slot, UINT64 serial, LONGLONG* pts, bool pri
     auto& decoder = *slot.decoder;
     if (decoder.pollSerial != serial) {
         decoder.pollSerial = serial;
+        const unsigned frameLimit = g_liveWallpaperMaxFps.load();
         LogGpuFrameStats(decoder);
         decoder.frameLimited = false;
         decoder.frameRepeated = false;
-        if (!prime && decoder.capPolling.Configure(g_liveWallpaperMaxFps, decoder.cadence.nominalMs,
+        if (!prime && decoder.capPolling.Configure(frameLimit, decoder.cadence.nominalMs,
                                                    !gpuAdaptiveTimerUnavailable)) {
             decoder.cadence.ResetLearning();
             Wh_Log(L"[Live GPU] Decoder #%llu cap polling: %ls (%ums, nominal=%.2ffps)",
@@ -12632,12 +12970,12 @@ static HRESULT PollGpuDecoder(Slot& slot, UINT64 serial, LONGLONG* pts, bool pri
                     // Priming the hidden transition frame is never limited.
                     decoder.lastObservedSelected = true;
                     if (!prime) {
-                        if (decoder.limiter.limit != g_liveWallpaperMaxFps)
+                        if (decoder.limiter.limit != frameLimit)
                             Wh_Log(L"[Live GPU] Decoder #%llu frame rate limit: %ls",
                                 static_cast<unsigned long long>(decoder.token),
-                                LiveFrameRateLabel(g_liveWallpaperMaxFps));
+                                LiveFrameRateLabel(frameLimit));
                         decoder.lastObservedSelected = decoder.limiter.ShouldPresent(
-                            decoder.pts, g_liveWallpaperMaxFps);
+                            decoder.pts, frameLimit);
                         decoder.frameLimited = !decoder.lastObservedSelected;
                         if (decoder.frameLimited) ++decoder.stats.limitedFrames;
                     }
@@ -12960,7 +13298,7 @@ static bool StartSlotBackend(Slot& slot, HWND parent, bool useGpu,
     }
     slot.token = ++nextToken;
     winrt::com_ptr<IMFMediaEngineNotify> notify;
-    notify.attach(new Notify(g_hostWindow, slot.token));
+    notify.attach(new Notify(playbackHost, slot.token));
     winrt::com_ptr<IMFAttributes> attrs;
     winrt::com_ptr<IMFMediaEngineClassFactory> mediaFactory;
     HRESULT hr = media_runtime::createAttributes(attrs.put(), 3);
@@ -13047,22 +13385,59 @@ static bool ForegroundFullscreen(const RECT& bounds, const std::vector<RECT>& mo
     }
     return false;
 }
+// Only values cross back to the picker. Never hold this lock across Win32,
+// storage, COM, GPU calls or notifications.
+struct Status {
+    std::wstring path;
+    RECT bounds;
+    bool span, ready, visible;
+};
+static std::mutex statusMutex;
+static std::vector<Status> published;
+static void PublishStatus() {
+    std::vector<Status> next;
+    next.reserve(slots.size());
+    for (const auto& slot : slots) {
+        const bool ready = slot.ready && OwnLiveWindow(slot.window);
+        next.push_back({slot.path, slot.bounds, slot.span, ready,
+                        ready && slot.engine && IsWindowVisible(slot.window)});
+    }
+    {
+        std::lock_guard lock(statusMutex);
+        if (std::equal(next.begin(), next.end(), published.begin(), published.end(),
+            [](const Status& x, const Status& y) {
+                return x.path == y.path && EqualRect(&x.bounds, &y.bounds) &&
+                    x.span == y.span && x.ready == y.ready && x.visible == y.visible;
+            })) return;
+        published.swap(next);
+    }
+    PostBackgroundMessage(pickerHostCopy, kStatusChanged, 0, 0);
+}
 static bool IsActive(const std::wstring& path) {
-    for (const auto& slot : slots)
-        if (slot.ready && OwnLiveWindow(slot.window) && _wcsicmp(slot.path.c_str(), path.c_str()) == 0) return true;
+    std::lock_guard lock(statusMutex);
+    for (const auto& slot : published)
+        if (slot.ready && SameId(slot.path, path)) return true;
     return false;
 }
 static std::wstring ActivePath(const RECT& rect) {
-    for (const auto& slot : slots)
-        if (slot.ready && OwnLiveWindow(slot.window) && Overlaps(slot.bounds, rect)) return slot.path;
+    std::lock_guard lock(statusMutex);
+    for (const auto& slot : published)
+        if (slot.ready && Overlaps(slot.bounds, rect)) return slot.path;
     return {};
 }
-static void RefreshAppliedBadge() {
-    if (g_currentImage >= 0 && static_cast<size_t>(g_currentImage) < g_images.size() &&
-        IsVideoFile(g_images[g_currentImage].c_str()) && !IsActive(g_images[g_currentImage])) {
+// Picker thread only. Actual apply and persistence still use kWallpaperChangeDone.
+static void SyncBadge() {
+    if (g_currentImage >= 0 && static_cast<size_t>(g_currentImage) < g_images.size()) {
+        const auto& path = g_images[g_currentImage];
+        if (!IsVideoFile(path.c_str()) || IsActive(path)) return;
         g_currentImage = -1;
-        if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
     }
+    if (!g_lastSelectedPath.empty() && IsActive(g_lastSelectedPath)) {
+        auto image = std::find_if(g_images.begin(), g_images.end(),
+            [](const std::wstring& item) { return SameId(item, g_lastSelectedPath); });
+        if (image != g_images.end()) g_currentImage = static_cast<int>(image - g_images.begin());
+    }
+    if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
 }
 static bool MatchesTarget(const Slot& slot, const RECT& bounds, WallpaperTarget target) {
     if (target != WallpaperTarget::MonitorUnderCursor || slot.span) return true;
@@ -13078,10 +13453,10 @@ static void UpdateTargetIdentities(WallpaperTarget target) {
     if (GetWallpaperMonitorRects(&physical)) RefreshMonitorIdentities(physical, true);
 }
 static bool HasOverlap(const RECT& bounds, WallpaperTarget target) {
-    if (slots.empty()) return false;
-    UpdateTargetIdentities(target);
-    for (const auto& slot : slots)
-        if (MatchesTarget(slot, bounds, target)) return true;
+    std::lock_guard lock(statusMutex);
+    for (const auto& slot : published)
+        if (target != WallpaperTarget::MonitorUnderCursor || slot.span ||
+            IsRectEmpty(&slot.bounds) || Overlaps(slot.bounds, bounds)) return true;
     return false;
 }
 static void RemoveOverlap(const RECT& bounds, WallpaperTarget target, bool persist = true) {
@@ -13092,8 +13467,7 @@ static void RemoveOverlap(const RECT& bounds, WallpaperTarget target, bool persi
         } else ++it;
     }
     if (persist) SaveAssignments();
-    RefreshAppliedBadge();
-    if (slots.empty() && stagedSlots.empty()) KillTimer(g_hostWindow, kLiveWallpaperTimer);
+    if (slots.empty() && stagedSlots.empty()) KillTimer(playbackHost, kLiveWallpaperTimer);
 }
 static void CancelStaging() {
     for (auto& slot : stagedSlots) Dispose(slot);
@@ -13103,8 +13477,8 @@ static void CancelStaging() {
         staging->result.compare_exchange_strong(pending, -1);
         staging->stagingClean.store(true);
         staging.reset();
-        if (slots.empty()) KillTimer(g_hostWindow, kLiveWallpaperTimer);
-        else SetTimer(g_hostWindow, kLiveWallpaperTimer, 500, nullptr);
+        if (slots.empty()) KillTimer(playbackHost, kLiveWallpaperTimer);
+        else SetTimer(playbackHost, kLiveWallpaperTimer, 500, nullptr);
     }
 }
 static void Clear(HWND host) {
@@ -13250,7 +13624,6 @@ static void Refresh(HWND host) {
         ++it;
     }
     if (assignmentsChanged) SaveAssignments();
-    RefreshAppliedBadge();
     RefreshGpuTimer();
     if (slots.empty() && stagedSlots.empty()) KillTimer(host, kLiveWallpaperTimer);
 }
@@ -13316,17 +13689,10 @@ static bool HandleGpuDecoderEvent(HWND host, UINT_PTR token, DWORD event) {
             staging->incomingPlayerSize.store((static_cast<UINT64>(w) << 32) | h);
         if (!incoming) {
             if (newlyApplied) SaveAssignments();
-            auto image = std::find_if(g_images.begin(), g_images.end(),
-                [&](const std::wstring& item) { return SameId(item, path); });
-            if (image != g_images.end() && (newlyApplied || SameId(g_lastSelectedPath, path))) {
-                g_currentImage = static_cast<int>(image - g_images.begin());
-                if (newlyApplied) PersistWallpaperPath(g_currentImage);
-            }
         }
         Wh_Log(L"[Live GPU] Decoder #%llu ready for %u output(s): '%ls'",
             static_cast<unsigned long long>(token), static_cast<unsigned>(members), path.c_str());
         Refresh(host);
-        if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
     } else if (event == MF_MEDIA_ENGINE_EVENT_ENDED && decoder->ready && decoder->playing) {
         decoder->cadence.ResetLearning();
         decoder->limiter.Reset();
@@ -13382,7 +13748,6 @@ static void Event(HWND host, UINT_PTR token, DWORD event) {
             slots.erase(it);
             SaveAssignments();
         }
-        RefreshAppliedBadge();
         if (slots.empty() && stagedSlots.empty()) KillTimer(host, kLiveWallpaperTimer);
         return;
     }
@@ -13393,7 +13758,6 @@ static void Event(HWND host, UINT_PTR token, DWORD event) {
         it->engine->SetMuted(TRUE);
         UpdateVideoPlacement(*it);
         const auto path = it->path;
-        const bool newlyApplied = !it->confirmed;
         Refresh(host);
         // Refresh can remove an unsuccessful slot or recreate its window.
         // Confirm this exact generation, not a different monitor with the same MP4.
@@ -13402,20 +13766,12 @@ static void Event(HWND host, UINT_PTR token, DWORD event) {
         if (it != slots.end()) {
             it->confirmed = true;
             SaveAssignments();
-            auto image = std::find_if(g_images.begin(), g_images.end(),
-                [&](const std::wstring& item) { return _wcsicmp(item.c_str(), path.c_str()) == 0; });
-            if (image != g_images.end() &&
-                (newlyApplied || SameId(g_lastSelectedPath, path))) {
-                g_currentImage = static_cast<int>(image - g_images.begin());
-                if (newlyApplied) PersistWallpaperPath(g_currentImage);
-            }
             Wh_Log(L"[Live] Video ready: '%ls'", path.c_str());
         }
     } else if (event == MF_MEDIA_ENGINE_EVENT_ENDED && it->ready && !it->paused) {
         // SetLoop normally handles this without intervention.
         if (SUCCEEDED(it->engine->SetCurrentTime(0.0))) it->engine->Play();
     }
-    if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
 }
 static bool SameTopology(const std::vector<RECT>& expected) {
     std::vector<RECT> actual;
@@ -13426,10 +13782,10 @@ static bool SameTopology(const std::vector<RECT>& expected) {
     return true;
 }
 static bool HasVisibleOutgoing(const RECT& bounds) {
-    return std::any_of(slots.begin(), slots.end(), [&](const Slot& slot) {
-        return slot.ready && slot.engine && OwnLiveWindow(slot.window) &&
-            IsWindowVisible(slot.window) && Overlaps(slot.bounds, bounds);
-    });
+    std::lock_guard lock(statusMutex);
+    for (const auto& slot : published)
+        if (slot.visible && Overlaps(slot.bounds, bounds)) return true;
+    return false;
 }
 static void FreezeOutgoing(MixedWallpaperChange& change) {
     ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -13513,7 +13869,7 @@ static void BeginStaging(const std::shared_ptr<MixedWallpaperChange>& change) {
     // Old confirmed slots remain intact until every new display is primed.
     if (std::none_of(stagedSlots.begin(), stagedSlots.end(), [](const Slot& slot) { return !!slot.gpu; }))
         change->incomingFramesPublished.store(true);
-    if (!SetTimer(g_hostWindow, kLiveWallpaperTimer, 80, nullptr)) CancelStaging();
+    if (!SetTimer(playbackHost, kLiveWallpaperTimer, 80, nullptr)) CancelStaging();
 }
 static void PublishIncomingFrames() {
     if (!staging || staging->incomingFramesPublished.load()) return;
@@ -13645,6 +14001,7 @@ static void RefreshStaging(HWND host) {
     SetTimer(host, kLiveWallpaperTimer, 500, nullptr);
     Wh_Log(L"[Live transition] Incoming playback primed; committing live assignment");
     change->stagingClean.store(true);
+    PublishStatus();
     change->result.store(1);
 }
 // A hidden group must prime and hold every GPU output from the same
@@ -13739,14 +14096,14 @@ static void TickGpuFrames(HWND host) {
     RefreshGpuTimer();
 }
 static void PrepareMixed(UINT_PTR id) {
-    auto change = g_mixedWallpaperChange;
+    auto change = transaction;
     if (!change || change->id != id || !change->incomingVideo ||
         change->result.load() != 0 || g_shuttingDown.load()) return;
     ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (!staging) BeginStaging(change);
 }
 static void CaptureMixedOutgoing(UINT_PTR id) {
-    auto change = g_mixedWallpaperChange;
+    auto change = transaction;
     if (!change || change->id != id || change->outgoingCaptured.load() ||
         change->result.load() != 0 || g_shuttingDown.load()) return;
     try {
@@ -13757,7 +14114,7 @@ static void CaptureMixedOutgoing(UINT_PTR id) {
     }
 }
 static void CommitMixed(HWND host, UINT_PTR id) {
-    auto change = g_mixedWallpaperChange;
+    auto change = transaction;
     if (!change || change->id != id || change->result.load() != 0 || g_shuttingDown.load()) return;
     ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (!SameTopology(change->monitors)) {
@@ -13779,8 +14136,160 @@ static void CommitMixed(HWND host, UINT_PTR id) {
         UpdateTargetIdentities(change->request.target);
         RemoveOverlap(change->request.monitor, change->request.target);
         Wh_Log(L"[Live transition] Static wallpaper settled; removing old video");
+        PublishStatus();
         change->result.store(1);
     }
+}
+
+// Only the picker submits requests. The animation worker posts freeze/commit
+// by id after Begin has queued prepare. No owning pointer travels in a message.
+static bool Post(UINT message, WPARAM value) {
+    HWND window = endpoint.load();
+    return window && !g_shuttingDown.load() && PostMessageW(window, message, value, 0);
+}
+static bool Begin(const std::shared_ptr<MixedWallpaperChange>& change) {
+    change->playbackWindow = endpoint.load();
+    if (!change->playbackWindow || g_shuttingDown.load()) return false;
+    std::lock_guard lock(inboxMutex);
+    if (inbox) return false;
+    inbox = change;
+    if (PostMessageW(change->playbackWindow, kMixedWallpaperPrepare, change->id, 0)) return true;
+    inbox.reset();
+    return false;
+}
+static void Finish(UINT_PTR id) {
+    {
+        std::lock_guard lock(inboxMutex);
+        if (inbox && inbox->id == id) inbox.reset();
+    }
+    if (!Post(kFinish, id) && !g_shuttingDown.load()) {
+        deferredFinish.store(id);
+        SetEvent(finishEvent);
+    }
+}
+static void EndTransaction() {
+    CancelStaging();
+    transaction.reset();
+    ReleaseOutgoing(playbackHost);
+}
+static void HandlePlaybackMessage(const MSG& msg) {
+    const auto value = msg.wParam;
+    switch (msg.message) {
+        case kMixedWallpaperPrepare: {
+            std::shared_ptr<MixedWallpaperChange> next;
+            {
+                std::lock_guard lock(inboxMutex);
+                if (!inbox || inbox->id != value) return;
+                next = std::move(inbox);
+            }
+            if (transaction) EndTransaction();
+            transaction = std::move(next);
+            PrepareMixed(value);
+            break;
+        }
+        case kMixedWallpaperFreeze: CaptureMixedOutgoing(value); return;
+        case kMixedWallpaperCommit: CommitMixed(playbackHost, value); break;
+        case kFinish:
+            if (!transaction || transaction->id != value) return;
+            EndTransaction();
+            break;
+        case kLiveMediaEvent:
+            Event(playbackHost, value, static_cast<DWORD>(msg.lParam));
+            break;
+        case kTopology:
+            if (value) lastShellRequest = 0;
+            nextTopologyCheck = 0;
+            Refresh(playbackHost);
+            break;
+        case kPower:
+            if (value == PBT_APMSUSPEND) suspended = true;
+            else if (value == PBT_APMRESUMEAUTOMATIC || value == PBT_APMRESUMESUSPEND)
+                suspended = false;
+            Refresh(playbackHost);
+            break;
+        case WM_TIMER:
+            if (value == kLiveFrameTimer) { TickGpuFrames(playbackHost); return; }
+            if (value != kLiveWallpaperTimer) return;
+            Refresh(playbackHost);
+            break;
+        default: return;
+    }
+    PublishStatus();
+}
+static DWORD WINAPI PlaybackMain(void*) {
+    ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 1;
+    playbackHost = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0,
+                                    HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (playbackHost) {
+        LoadAssignments(playbackHost);
+        PublishStatus();
+        endpoint.store(playbackHost);
+        SetEvent(initialized);
+        Wh_Log(L"[Live] Desktop playback thread started");
+        // Stop is independent of posted-message quota. Drain one message per
+        // wake so a busy decoder cannot starve the shutdown event.
+        HANDLE events[] = {stopEvent, finishEvent};
+        for (;;) {
+            const DWORD wake = MsgWaitForMultipleObjectsEx(2, events, INFINITE, QS_ALLINPUT,
+                                                           MWMO_INPUTAVAILABLE);
+            if (wake == WAIT_OBJECT_0 + 1) {
+                if (!g_shuttingDown.load() && transaction && transaction->id == deferredFinish.load()) {
+                    EndTransaction();
+                    PublishStatus();
+                }
+                continue;
+            }
+            if (wake != WAIT_OBJECT_0 + 2) break;
+            MSG msg{};
+            if (!PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) continue;
+            if (msg.message == WM_QUIT) break;
+            if (msg.hwnd == playbackHost) {
+                if (!g_shuttingDown.load()) HandlePlaybackMessage(msg);
+            } else {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+        endpoint.store(nullptr);
+        Clear(playbackHost);
+        transaction.reset();
+        DestroyWindow(playbackHost);
+        playbackHost = nullptr;
+        Wh_Log(L"[Live] Desktop playback thread stopped");
+    }
+    CoUninitialize();
+    return 0;
+}
+static void Stop() {
+    if (playbackThread) {
+        SetEvent(stopEvent);
+        WaitForSingleObject(playbackThread, INFINITE);
+        CloseHandle(playbackThread);
+        playbackThread = nullptr;
+    }
+    if (initialized) CloseHandle(initialized);
+    if (stopEvent) CloseHandle(stopEvent);
+    if (finishEvent) CloseHandle(finishEvent);
+    initialized = stopEvent = finishEvent = nullptr;
+    pickerHostCopy = nullptr;
+    inbox.reset();
+    published.clear();
+}
+static void Start(HWND host) {
+    if (!media_runtime::ready || playbackThread || g_shuttingDown.load()) return;
+    pickerHostCopy = host;
+    initialized = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    finishEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (initialized && stopEvent && finishEvent)
+        playbackThread = CreateThread(nullptr, 0, PlaybackMain, nullptr, 0, nullptr);
+    if (playbackThread) {
+        HANDLE waits[] = {initialized, playbackThread};
+        if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) == WAIT_OBJECT_0) return;
+    }
+    Stop();
+    Wh_Log(L"[Live] Could not initialize playback thread");
 }
 } // namespace live_wallpaper
 
@@ -14191,10 +14700,9 @@ static bool JoinStaticApply(HANDLE& thread) {
     return result == 1;
 }
 static bool Commit(const std::shared_ptr<MixedWallpaperChange>& change) {
-    const auto& request = change->request;
     if (g_shuttingDown.load() || !live_wallpaper::SameTopology(change->monitors)) return false;
     if (g_shuttingDown.load() ||
-        !PostMessageW(request.notifyWindow, kMixedWallpaperCommit, change->id, 0)) return false;
+        !PostMessageW(change->playbackWindow, kMixedWallpaperCommit, change->id, 0)) return false;
     const auto started = GetTickCount64();
     while (!g_shuttingDown.load() && GetTickCount64() - started < 15000) {
         const int result = change->result.load();
@@ -14210,7 +14718,7 @@ static bool Commit(const std::shared_ptr<MixedWallpaperChange>& change) {
     int pending = 0;
     change->result.compare_exchange_strong(pending, -1);
     const auto cleanupStart = GetTickCount64();
-    // In a timeout, let the UI discard any partially visible candidate
+    // In a timeout, let the playback owner discard any partially visible candidate
     // while the final still is still covering it.
     while (!g_shuttingDown.load() && !change->stagingClean.load() &&
            GetTickCount64() - cleanupStart < 1000) SleepPumpingMessages(20);
@@ -14256,7 +14764,7 @@ static bool PlaceMixedOverlay(HWND overlay) {
 }
 
 // Uses the same D2D effects as static->static, but keeps all state and commits
-// immutable until the UI thread's live-slot transaction is complete.
+// immutable until the playback thread's live-slot transaction is complete.
 static DWORD WINAPI ThreadProc(void* parameter) {
     std::unique_ptr<std::shared_ptr<MixedWallpaperChange>> argument(
         static_cast<std::shared_ptr<MixedWallpaperChange>*>(parameter));
@@ -14307,7 +14815,7 @@ static DWORD WINAPI ThreadProc(void* parameter) {
                 : winrt::com_ptr<IWICBitmapSource>{};
             bool captured = !change->captureOutgoing;
             if (incoming && request.transition != WallpaperTransition::None && change->captureOutgoing &&
-                PostMessageW(request.notifyWindow, kMixedWallpaperFreeze, change->id, 0)) {
+                PostMessageW(change->playbackWindow, kMixedWallpaperFreeze, change->id, 0)) {
                 const auto freezeStarted = GetTickCount64();
                 while (!g_shuttingDown.load() && change->result.load() == 0 &&
                        !change->outgoingCaptured.load() && GetTickCount64() - freezeStarted < 1000)
@@ -14488,23 +14996,18 @@ void StartMixedWallpaperChange(const WallpaperChange& request) {
         if (!EqualRect(&bounds, &request.monitor)) return;
     }
     if (change->incomingVideo) {
-        if (!media_runtime::ready || !live_wallpaper::ValidVideoPath(request.path) ||
-            !live_wallpaper::VideoAvailable(request.path)) return;
+        if (!media_runtime::ready || !live_wallpaper::ValidVideoPath(request.path)) return;
         change->incomingVideoFit = live_wallpaper::ResolveFit(request.fit);
-        // Resolve the desktop worker before publishing a transition overlay.
-        // Explorer's worker-creation request may alter the desktop z-order.
-        if (request.target == WallpaperTarget::AllMonitors) {
-            for (const auto& monitor : change->monitors)
-                if (!live_wallpaper::FindDesktopHost(monitor, true)) return;
-        } else if (!live_wallpaper::FindDesktopHost(request.monitor, true)) return;
     }
     // Let the old video keep playing while the incoming still is decoded.
     // The animation worker will request its timestamp only when needed.
     change->captureOutgoing = live_wallpaper::HasVisibleOutgoing(request.monitor);
     if (g_wallpaperThread) {
+        WaitForSingleObject(g_wallpaperThread, INFINITE);
         CloseHandle(g_wallpaperThread);
         g_wallpaperThread = nullptr;
     }
+    if (!live_wallpaper::Begin(change)) return;
     PublishWallpaperRequest(request);
     g_transitionPath = request.path;
     g_transitionMonitor = request.monitor;
@@ -14518,10 +15021,8 @@ void StartMixedWallpaperChange(const WallpaperChange& request) {
         g_mixedWallpaperChange.reset();
         g_transitionActive = false;
         g_transitionPath.clear();
-        live_wallpaper::ReleaseOutgoing(g_hostWindow);
+        live_wallpaper::Finish(change->id);
         Wh_Log(L"[Live transition] Could not start animation worker");
-    } else if (change->incomingVideo) {
-        PostMessageW(request.notifyWindow, kMixedWallpaperPrepare, change->id, 0);
     }
 }
 
@@ -14741,6 +15242,7 @@ void DispatchWallpaperChange(WallpaperChange request, bool preservePickerSelecti
     }
 
     if (g_wallpaperThread) {
+        WaitForSingleObject(g_wallpaperThread, INFINITE);
         CloseHandle(g_wallpaperThread);
         g_wallpaperThread = nullptr;
     }
@@ -25439,7 +25941,8 @@ void TickPickerVideoPreview() {
     if (!g_pickerVideoPreviewAttempted &&
         GetTickCount64() >= g_pickerVideoPreviewDue &&
         !g_pickerVideoPreviewWorkerActive.exchange(true)) {
-        const unsigned fps = g_liveWallpaperMaxFps ? std::min(24u, g_liveWallpaperMaxFps) : 24u;
+        const unsigned limitFps = g_liveWallpaperMaxFps.load();
+        const unsigned fps = limitFps ? std::min(24u, limitFps) : 24u;
         auto job = std::make_unique<PickerVideoPreviewJob>(PickerVideoPreviewJob{
             g_pickerVideoPreviewPath, g_pickerVideoPreviewEpoch.load(),
             g_pickerVideoPreviewFolderGeneration, IsFilmFanPicker() ? 1080 : 1440, fps});
@@ -28289,7 +28792,11 @@ void SetPanelLayout(PanelLayout layout) {
 }
 
 void SetStripLayout(CarouselStyle style) {
-    if (g_pickerView != PickerView::Strip || g_carouselStyle == style) return;
+    if (g_pickerView != PickerView::Strip) return;
+    if (g_carouselStyle == style) {
+        if (g_pickerWindow && !IsWindowVisible(g_pickerWindow)) ShowPicker();
+        return;
+    }
     const UINT previousButton = ActiveFloatingFooterButton(false);
     const auto previousStyle = g_carouselStyle;
     const bool visible = g_pickerWindow && IsWindowVisible(g_pickerWindow);
@@ -28384,7 +28891,10 @@ void SetSidebarLayout(SidebarLayout layout) {
         const auto* option = FindPickerLayout(PickerView::Sidebar, static_cast<int>(value));
         return option ? option->command : kTraySidebarGrid;
     };
-    if (g_sidebarLayout == layout) return;
+    if (g_sidebarLayout == layout) {
+        if (g_pickerWindow && !IsWindowVisible(g_pickerWindow)) ShowPicker();
+        return;
+    }
     const UINT previousButton = footerButton(g_sidebarLayout);
     POINT sourceOrigin{};
     if (g_carouselView) ClientToScreen(g_carouselView, &sourceOrigin);
@@ -31393,6 +31903,8 @@ void FreeQueuedBackgroundResults(HWND window) {
         delete reinterpret_cast<SharedPickerPreviewResult*>(queued.lParam);
     while (PeekMessageW(&queued, window, kColorProfilesReady, kColorProfilesReady, PM_REMOVE))
         delete reinterpret_cast<ColorIndexResult*>(queued.lParam);
+    while (PeekMessageW(&queued, window, kWallpaperSourceWatchesReady, kWallpaperSourceWatchesReady, PM_REMOVE))
+        delete reinterpret_cast<SourceWatchResult*>(queued.lParam);
 }
 
 constexpr WCHAR kDesktopFrameClass[] = L"SimpleWallpaperSwitcherDesktopFrame";
@@ -31708,35 +32220,20 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
     if (g_taskbarCreatedMessage && message == g_taskbarCreatedMessage) {
         AddTrayIcon(hwnd);
         RefreshDesktopFrame(hwnd);
-        live_wallpaper::lastShellRequest = 0;
-        live_wallpaper::nextTopologyCheck = 0;
-        live_wallpaper::Refresh(hwnd);
+        live_wallpaper::Post(live_wallpaper::kTopology, 1);
         return 0;
     }
 
     switch (message) {
         case WM_DISPLAYCHANGE:
             RefreshDesktopFrame(hwnd);
-            live_wallpaper::nextTopologyCheck = 0;
-            live_wallpaper::Refresh(hwnd);
+            live_wallpaper::Post(live_wallpaper::kTopology, 0);
             return 0;
         case WM_POWERBROADCAST:
-            if (wParam == PBT_APMSUSPEND) live_wallpaper::suspended = true;
-            else if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND)
-                live_wallpaper::suspended = false;
-            live_wallpaper::Refresh(hwnd);
+            live_wallpaper::Post(live_wallpaper::kPower, wParam);
             return TRUE;
-        case kLiveMediaEvent:
-            live_wallpaper::Event(hwnd, static_cast<UINT_PTR>(wParam), static_cast<DWORD>(lParam));
-            return 0;
-        case kMixedWallpaperPrepare:
-            live_wallpaper::PrepareMixed(static_cast<UINT_PTR>(wParam));
-            return 0;
-        case kMixedWallpaperFreeze:
-            live_wallpaper::CaptureMixedOutgoing(static_cast<UINT_PTR>(wParam));
-            return 0;
-        case kMixedWallpaperCommit:
-            live_wallpaper::CommitMixed(hwnd, static_cast<UINT_PTR>(wParam));
+        case live_wallpaper::kStatusChanged:
+            live_wallpaper::SyncBadge();
             return 0;
         case WM_INITMENUPOPUP:
             // The menu's #32768 window may not exist yet when its owner-draw
@@ -31803,18 +32300,20 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 PostMessageW(hwnd, kRefreshTrayMenuChevron, 0, 0);
             }
             break;
+        case kWallpaperSourceWatchesReady: {
+            std::unique_ptr<SourceWatchResult> result(reinterpret_cast<SourceWatchResult*>(lParam));
+            AcceptWallpaperSourceWatches(*result);
+            ScheduleWallpaperSourceRefresh(hwnd);
+            return 0;
+        }
         case kWallpaperSourcesChanged:
             g_sourceChangePosted = false;
             g_sourceRefreshNeeded = true;
             ScheduleWallpaperSourceRefresh(hwnd);
             return 0;
         case WM_TIMER:
-            if (wParam == kLiveFrameTimer) {
-                live_wallpaper::TickGpuFrames(hwnd);
-                return 0;
-            }
-            if (wParam == kLiveWallpaperTimer) {
-                live_wallpaper::Refresh(hwnd);
+            if (wParam == kColorCacheSaveTimer) {
+                collection_color::SavePending(hwnd);
                 return 0;
             }
             if (wParam == kWallpaperSourceRefreshTimer) {
@@ -31882,9 +32381,11 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 (ImageScanResult*)lParam);
             if (result->generation == g_scanGeneration.load()) {
                 g_imageScanInProgress = false;
+                g_imageScanReplacesCollection = false;
                 if (result->keepPickerState && g_transitionActive) {
                     // In-flight wallpaper changes still refer to the current indices.
                     g_sourceRefreshNeeded = true;
+                    ScheduleThumbnailWindow();
                     return 0;
                 }
                 ScheduleWallpaperSourceRefresh(hwnd);
@@ -31963,10 +32464,8 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 changed |= profile.usable;
                 collection_color::profiles.insert_or_assign(path, std::move(profile));
             }
-            // Persist each batch, so a later rescan or mod restart only needs
-            // to analyze the remaining files. Never reorder the picker every
-            // batch: finish with one coherent ranking.
-            if (changed) collection_color::Save();
+            // Periodic or final checkpoints; encode/write on the serial worker.
+            collection_color::ScheduleSave(hwnd, changed, result->finished);
             g_colorIndexCompleted += result->profiles.size();
             g_colorIndexStatus = L"Analyzing colors (" + std::to_wstring(g_colorIndexCompleted) +
                 L"/" + std::to_wstring(g_colorIndexTotal) + L")…";
@@ -32058,9 +32557,8 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
         case kWallpaperChangeDone: {
             const bool wasMixed = static_cast<bool>(g_mixedWallpaperChange);
             if (wasMixed) {
-                live_wallpaper::CancelStaging();
+                live_wallpaper::Finish(g_mixedWallpaperChange->id);
                 g_mixedWallpaperChange.reset();
-                live_wallpaper::ReleaseOutgoing(hwnd);
             }
             g_transitionActive = false;
             if (g_desktopFrameWindow) PlaceDesktopFrame();
@@ -32549,10 +33047,10 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
             break;
         }
         case WM_DESTROY:
-            live_wallpaper::Clear(hwnd);
             g_queuedWallpaperChange.reset();
             g_mixedWallpaperChange.reset();
             KillTimer(hwnd, kWallpaperSourceRefreshTimer);
+            KillTimer(hwnd, kColorCacheSaveTimer);
             g_sourceWatches.clear();
             KillTimer(hwnd, kDesktopFrameTimer);
             if (g_desktopFrameWindow) {
@@ -32750,16 +33248,13 @@ DWORD WINAPI UiThreadProc(void*) {
             StylePickerWindow(g_pickerWindow);
             ApplyPickerMaterial(g_pickerWindow);
         }
-        if (g_slideshowEnabled && HasWallpaperSources()) {
-            StartImageScan();
-        }
         AddTrayIcon(g_hostWindow);
         if (!RegisterPickerHotkey(g_hostWindow)) {
             Wh_Log(L"RegisterHotKey failed; tray icon remains available");
         }
     }
     if (g_hostWindow && g_pickerWindow) RefreshDesktopFrame(g_hostWindow);
-    if (g_hostWindow) live_wallpaper::LoadAssignments(g_hostWindow);
+    if (g_hostWindow) live_wallpaper::Start(g_hostWindow);
     HANDLE wheelStop = g_pickerWindow
         ? CreateEventW(nullptr, TRUE, FALSE, nullptr) : nullptr;
     g_pickerWheelVisibilityChanged = wheelStop
@@ -32770,6 +33265,9 @@ DWORD WINAPI UiThreadProc(void*) {
         ? CreateThread(nullptr, 0, PickerWheelThreadProc, &wheelArgs, 0, nullptr)
         : nullptr;
     SetEvent(g_readyEvent);
+    if (g_hostWindow && g_pickerWindow && g_slideshowEnabled && HasWallpaperSources()) {
+        StartImageScan();
+    }
     if (native_settings::migrationReviewPending.load())
         PostMessageW(g_hostWindow, kReviewMigratedSettings, 0, 0);
 
@@ -32840,11 +33338,13 @@ DWORD WINAPI UiThreadProc(void*) {
         g_hostWindow = nullptr;
     }
     WaitForBackgroundThreads();
+    collection_color::FinishSaving();
     if (g_wallpaperThread) {
         WaitForSingleObject(g_wallpaperThread, INFINITE);
         CloseHandle(g_wallpaperThread);
         g_wallpaperThread = nullptr;
     }
+    live_wallpaper::Stop();
     media_runtime::Stop();
     if (g_searchFillBrush) {
         DeleteObject(g_searchFillBrush);
@@ -32864,7 +33364,7 @@ DWORD WINAPI UiThreadProc(void*) {
     return 0;
 }
 
-// Native settings shell ported from windhawk-mawaqit v0.9.1-dev.1.
+// Native settings shell ported from windhawk-mawaqit v0.9.1.
 // XAML hosting, page structure and cards in that implementation were adapted
 // from Taskbar Fluent Media Player by Salyts & GR0UD (MIT).
 namespace native_settings {
@@ -33434,7 +33934,7 @@ static UINT GlobalShortcutId(std::wstring_view key) {
 }
 static bool s_light{};
 
-// EMBERVEIL_SETTINGS_UI_BEGIN brush_card (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN brush_card (1.0.0)
 static wuxm::SolidColorBrush Brush(uint8_t a,uint8_t r,uint8_t g,uint8_t b)
 {
     return wuxm::SolidColorBrush(winrt::Windows::UI::Color{a,r,g,b});
@@ -33457,7 +33957,7 @@ static std::wstring EmberveilTranslateLabel(std::wstring_view value){
     return std::wstring(value);
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN text (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN text (1.0.0)
 static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
 {
     wuxc::TextBlock t;
@@ -33472,7 +33972,7 @@ static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
 }
 // EMBERVEIL_SETTINGS_UI_END text
 
-// EMBERVEIL_SETTINGS_UI_BEGIN clipboard (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN clipboard (1.0.0)
 static std::wstring Quote(const std::wstring& s)
 {
     std::wstring out=L"\"";
@@ -33510,7 +34010,7 @@ static bool CopyText(const std::wstring& json)
 }
 // EMBERVEIL_SETTINGS_UI_END clipboard
 
-// EMBERVEIL_SETTINGS_UI_BEGIN motion (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN motion (1.0.0)
 static bool MotionOn()
 {
     BOOL enabled=TRUE;
@@ -33594,7 +34094,7 @@ static wma::TransitionCollection EntranceTransitions(double fromY) {
 }
 // EMBERVEIL_SETTINGS_UI_END motion
 
-// EMBERVEIL_SETTINGS_UI_BEGIN controls (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN controls (1.0.0)
 // Host-independent templates for ordinary controls. These use the same
 // Windows.UI.Xaml controls, but no host-provided default control template.
 static wuxc::ControlTemplate EmberveilTemplate(std::wstring xaml) {
@@ -33848,7 +34348,7 @@ static wux::UIElement EmberveilDropdownPreview(const std::vector<std::wstring>& 
     return nullptr;
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN dropdown (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN dropdown (1.0.0)
 struct DropdownState {
     std::vector<std::wstring> labels, themes;
     int sel = 0;
@@ -34811,7 +35311,7 @@ static std::wstring FinishSettingsSave(SettingsDraft& initial, SettingsDraft& dr
                             : L"Saved to Windhawk. Newer changes are still unsaved.";
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN settings_view (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN settings_view (1.0.0)
 struct SettingsView {
     HWND owner = nullptr;
     std::map<std::wstring, std::wstring> initial, draft;
@@ -36005,7 +36505,7 @@ static thread_local HWND settingsIsland{};
 static thread_local wuxc::Grid* settingsRoot{};
 static thread_local SettingsView* settingsView{};
 
-// EMBERVEIL_SETTINGS_UI_BEGIN resize (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN resize (1.0.0)
 static void ResizeSettingsIsland(HWND host)
 {
     if(!settingsIsland||IsIconic(host))return;
@@ -36107,7 +36607,7 @@ static std::atomic<bool> compatibilitySettingsRequired{false};
 // Native settings presentation primitives. No dependency on the SWS field
 // catalog or XAML. Keep instances on their owning window thread, and keep
 // native control input/keyboard/accessibility behaviour in DefSubclassProc.
-// EMBERVEIL_SETTINGS_UI_BEGIN native_skin (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN native_skin (1.0.0)
 struct NativeSettingsSkin {
     COLORREF background{}, surface{}, field{}, hover{}, ink{}, muted{}, edge{}, accent{}, accentInk{};
     bool light=true, highContrast=false;
@@ -37507,7 +38007,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
     PCWSTR stage = L"Initializing WinRT apartment";
     const auto instance=GetModuleHandleW(nullptr);
     constexpr PCWSTR name=L"Windhawk.SimpleWallpaperSwitcher.XamlSettings";
-// EMBERVEIL_SETTINGS_UI_BEGIN host_thread_setup (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_thread_setup (1.0.0)
     MSG msg{};
     PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE);
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -37557,7 +38057,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
             SetWindowPos(host,nullptr,mi.rcWork.left+(mi.rcWork.right-mi.rcWork.left-w)/2,
                          mi.rcWork.top+(mi.rcWork.bottom-mi.rcWork.top-h)/2,w,h,SWP_NOZORDER|SWP_NOACTIVATE);
 
-// EMBERVEIL_SETTINGS_UI_BEGIN host_theme (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_theme (1.0.0)
             DWORD light=1,bytes=sizeof(light);
             RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                          L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes);
@@ -37586,7 +38086,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
             view.ReadDraft();
             wuxc::Grid root{nullptr};
             try {
-// EMBERVEIL_SETTINGS_UI_BEGIN host_attach (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_attach (1.0.0)
                 auto native=source.as<IDesktopWindowXamlSourceNative>();
                 winrt::check_hresult(native->AttachToWindow(host));
                 HWND island{};
@@ -37608,7 +38108,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
                     ShowWindow(host,SW_SHOW);
                     shown = true;
                     SetForegroundWindow(host);
-// EMBERVEIL_SETTINGS_UI_BEGIN host_message_loop (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_message_loop (1.0.0)
                     auto native2=source.try_as<IDesktopWindowXamlSourceNative2>();
                     while(GetMessageW(&msg,nullptr,0,0)>0){
                         BOOL handled=FALSE;
