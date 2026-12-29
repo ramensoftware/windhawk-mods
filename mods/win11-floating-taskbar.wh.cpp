@@ -61,8 +61,10 @@
 /*
 # Win11 Floating Taskbar
 
-Widgets (weather), Start, apps, tray icons and clock sit on one floating bar at
-the bottom of the screen, and the taskbar always hides automatically.
+Widgets (weather), Start, apps, tray icons and clock sit on one floating bar,
+and the taskbar always hides automatically. It works with the taskbar at the
+bottom or at the top. With the taskbar on the left or right side, where Windows
+doesn't hide it, the mod does nothing until it is horizontal again.
 
 ![Screenshot](https://raw.githubusercontent.com/dpnnl/win11-floating-taskbar/main/screenshot.png)
 
@@ -85,13 +87,14 @@ size; restored when the mod is disabled). This also applies to secondary
 monitors, each with the percentage of its own screen.
 
 Quick Settings, the calendar/notifications, the hidden icons menu and the Widgets
-board open just above the bar, with the same 6 px margin as the bar.
+board open next to the bar, with the same 6 px margin as the bar.
 
 The Windows auto-hide option is not changed: it keeps your choice, which applies
 again when the mod is disabled.
 
 When the mouse leaves the bar, it only hides after "Hide delay" (1 second by
-default). If the mouse comes back before that, the bar stays shown.
+default). If the mouse comes back before that, the bar stays shown, and a click
+outside it hides it right away.
 
 With "Show the taskbar on the empty desktop", a monitor without visible app
 windows keeps its taskbar shown.
@@ -186,6 +189,8 @@ constexpr UINT_PTR kTimerPanel = 4;
 constexpr UINT_PTR kTimerSetup = 5;
 constexpr UINT_PTR kTimerSettled = 6;
 constexpr UINT_PTR kTimerHide = 7;
+// How often the mouse is looked for while a hide is pending.
+constexpr UINT kHidePollMs = 50;
 // At sign-in the taskbar window exists long before its content, and right after
 // a reload it may not be laid out yet. So the first phase waits for it, for up
 // to two minutes. Errors get fewer attempts.
@@ -352,6 +357,8 @@ struct ModState {
     std::vector<HWND> desktopTaskbars;
     std::vector<std::pair<HWND, void*>> coordinators;
     std::vector<HideState> hideStates;
+    // The taskbar is vertical: everything is undone until it isn't.
+    bool suspended = false;
 };
 
 ModState* g_state = nullptr;
@@ -786,13 +793,30 @@ DWORD WINAPI AppBarThreadProc(void*) {
 
 std::atomic<bool> g_tallTaskbar{false};
 
+// Windows doesn't auto-hide a taskbar at the left or right side.
+bool IsTaskbarVertical() {
+    RECT rect{};
+    return GetWindowRect(g_taskbarWnd, &rect) &&
+           rect.bottom - rect.top > rect.right - rect.left;
+}
+
+bool IsTaskbarAtTop() {
+    RECT rect{};
+    MONITORINFO info{.cbSize = sizeof(info)};
+    return !IsTaskbarVertical() && GetWindowRect(g_taskbarWnd, &rect) &&
+           GetMonitorInfoW(
+               MonitorFromWindow(g_taskbarWnd, MONITOR_DEFAULTTONEAREST),
+               &info) &&
+           rect.top + rect.bottom < info.rcMonitor.top + info.rcMonitor.bottom;
+}
+
 int TallDockHeight() {
     return static_cast<int>(g_tallTaskbar ? kDockTaskbarHeight
                                           : kNativeTaskbarHeight);
 }
 
-// Distance from the bottom of the screen to the bottom of a panel window with
-// this inset, in DIPs.
+// Distance from the taskbar's screen edge to the nearest side of a panel window
+// with this inset, in DIPs.
 int FlyoutWindowBottom(int inset) {
     double gap = g_tallTaskbar ? kDockGap : kDockNativeGap;
     return TallDockHeight() + static_cast<int>(kDockSideMargin - gap) - inset;
@@ -2004,30 +2028,55 @@ void WINAPI ViewCoordinator_UpdateIsExpanded_Hook(void* pThis,
     }
 }
 
-// Sets the timer for the earliest pending hide.
-bool ArmHideTimer(HWND hostWnd, ULONGLONG now) {
-    ULONGLONG next = 0;
-    for (auto const& item : g_state->hideStates) {
-        // 1 marks a hide being applied.
-        if (item.deadline > 1 && (!next || item.deadline < next)) {
-            next = item.deadline;
+bool IsCursorOver(HWND window) {
+    POINT point{};
+    return GetCursorPos(&point) &&
+           GetAncestor(WindowFromPoint(point), GA_ROOT) == window;
+}
+
+// Set while a hide is pending, to know about clicks anywhere. Taskbar thread
+// only, which is where the hook is called.
+HHOOK g_mouseHook = nullptr;
+bool g_clicked = false;
+
+LRESULT CALLBACK MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION &&
+        (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN ||
+         wParam == WM_MBUTTONDOWN)) {
+        g_clicked = true;
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+void WatchClicks() {
+    // Forget earlier clicks.
+    g_clicked = false;
+    if (!g_mouseHook) {
+        g_mouseHook =
+            SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc, ThisModule(), 0);
+        if (!g_mouseHook) {
+            Wh_Log(L"Failed to watch clicks: %u", GetLastError());
         }
     }
-    return !next ||
-           SetTimer(hostWnd, kTimerHide,
-                    static_cast<UINT>(next > now ? next - now : 0), nullptr);
+}
+
+void StopWatchingClicks() {
+    if (g_mouseHook) {
+        UnhookWindowsHookEx(std::exchange(g_mouseHook, nullptr));
+    }
 }
 
 // Returns true if the taskbar must stay expanded for now. A hide caused by the
-// mouse leaving is held until its deadline, when the decision is made again; if
-// the mouse came back, Windows then keeps the taskbar shown.
+// mouse leaving is held until the mouse has been away for the delay, when the
+// decision is made again.
 bool DelayHide(HWND taskbar, void* coordinator, bool expand) {
     HWND hostWnd = g_hostWnd;
     // g_state belongs to the taskbar thread.
     if (g_hideDelayMs <= 0 || g_unloading || !g_state || !hostWnd ||
         !ViewCoordinator_UpdateIsExpanded_Original ||
         GetWindowThreadProcessId(g_taskbarWnd, nullptr) !=
-            GetCurrentThreadId()) {
+            GetCurrentThreadId() ||
+        g_state->suspended) {
         return false;
     }
 
@@ -2048,13 +2097,15 @@ bool DelayHide(HWND taskbar, void* coordinator, bool expand) {
 
     ULONGLONG now = GetTickCount64();
     if (!entry->deadline && entry->expanded &&
-        g_expandReason == kReasonPointerOverChanged) {
+        g_expandReason == kReasonPointerOverChanged &&
+        SetTimer(hostWnd, kTimerHide,
+                 std::min(kHidePollMs, static_cast<UINT>(g_hideDelayMs)),
+                 nullptr)) {
         entry->deadline = now + g_hideDelayMs;
-        if (!ArmHideTimer(hostWnd, now)) {
-            entry->deadline = 0;
-        }
+        WatchClicks();
     }
-    if (entry->deadline && now < entry->deadline) {
+    if (entry->deadline &&
+        (now < entry->deadline || IsCursorOver(taskbar))) {
         return true;
     }
     entry->expanded = false;
@@ -2062,29 +2113,41 @@ bool DelayHide(HWND taskbar, void* coordinator, bool expand) {
     return false;
 }
 
-// Makes the decisions whose delay is over.
+// Restarts the delay of the taskbars under the mouse, and makes the decisions
+// whose delay is over.
 void ApplyPendingHides(HWND hostWnd) {
-    KillTimer(hostWnd, kTimerHide);
     if (g_unloading || !g_state) {
+        KillTimer(hostWnd, kTimerHide);
+        StopWatchingClicks();
         return;
     }
-    // Timers may fire slightly ahead of the tick count.
-    ULONGLONG now = GetTickCount64() + USER_TIMER_MINIMUM + 6;
+    ULONGLONG now = GetTickCount64();
     std::vector<std::pair<HWND, void*>> due;
+    bool pending = false;
+    bool clicked = std::exchange(g_clicked, false);
     for (auto& item : g_state->hideStates) {
-        if (item.deadline && item.deadline <= now) {
-            // Any time in the past: no longer held.
-            item.deadline = 1;
+        if (!item.deadline || !IsWindow(item.taskbar)) {
+            continue;
+        }
+        if (IsCursorOver(item.taskbar)) {
+            item.deadline = now + g_hideDelayMs;
+            pending = true;
+        } else if (clicked || item.deadline <= now) {
+            // A click elsewhere ends the delay: nothing holds it anymore.
+            item.deadline = now;
             due.emplace_back(item.taskbar, item.coordinator);
+        } else {
+            pending = true;
         }
     }
-    ArmHideTimer(hostWnd, now);
+    if (!pending) {
+        KillTimer(hostWnd, kTimerHide);
+        StopWatchingClicks();
+    }
     // Last, as the hook changes the list.
     for (auto const& [taskbar, coordinator] : due) {
-        if (IsWindow(taskbar)) {
-            ViewCoordinator_UpdateIsExpanded_Original(coordinator, taskbar,
-                                                      kReasonPointerOverChanged);
-        }
+        ViewCoordinator_UpdateIsExpanded_Original(coordinator, taskbar,
+                                                  kReasonPointerOverChanged);
     }
 }
 
@@ -2242,13 +2305,15 @@ void SyncDesktop(ModState& state) noexcept {
         std::vector<HWND> taskbars;
         // Empty until auto-hide is on, so that turning it on asks again.
         if (g_autoHideActive) {
+            bool atTop = IsTaskbarAtTop();
             for (HWND taskbar : FindTaskbarWindows()) {
                 RECT rect{};
-                // A collapsed taskbar is mostly off screen: its top row still
+                // A collapsed taskbar is mostly off screen: its inner row still
                 // tells the monitor.
                 if (GetWindowRect(taskbar, &rect) &&
                     isEmpty(MonitorFromPoint(
-                        {(rect.left + rect.right) / 2, rect.top},
+                        {(rect.left + rect.right) / 2,
+                         atTop ? rect.bottom - 1 : rect.top},
                         MONITOR_DEFAULTTONEAREST))) {
                     taskbars.push_back(taskbar);
                 }
@@ -2276,11 +2341,16 @@ void ClipPanelAboveDock(HWND hWnd, RECT const& target) {
         return;
     }
     double gap = g_tallTaskbar ? kDockGap : kDockNativeGap;
-    LONG barTop = info.rcMonitor.bottom -
-                  MulDiv(TallDockHeight() - static_cast<int>(gap),
-                         GetDpiForWindow(g_taskbarWnd), 96);
-    RECT clip{0, 0, target.right - target.left, barTop - target.top};
-    if (clip.bottom <= 0) {
+    LONG barSize = MulDiv(TallDockHeight() - static_cast<int>(gap),
+                          GetDpiForWindow(g_taskbarWnd), 96);
+    bool atTop = IsTaskbarAtTop();
+    RECT clip{0, 0, target.right - target.left, target.bottom - target.top};
+    if (atTop) {
+        clip.top = std::max<LONG>(info.rcMonitor.top + barSize - target.top, 0);
+    } else {
+        clip.bottom = info.rcMonitor.bottom - barSize - target.top;
+    }
+    if (clip.bottom <= clip.top) {
         return;
     }
 
@@ -2294,7 +2364,7 @@ void ClipPanelAboveDock(HWND hWnd, RECT const& target) {
     }
     // Ours follows the window, which may grow. One set by Windows is only cut.
     if (ours ? kind != ERROR && EqualRect(&box, &clip)
-             : box.bottom <= clip.bottom) {
+             : (atTop ? box.top >= clip.top : box.bottom <= clip.bottom)) {
         return;
     }
     HRGN region = CreateRectRgnIndirect(&clip);
@@ -2324,7 +2394,7 @@ void RestoreClippedPanels() {
 void WINAPI ShowAndPositionOverflow_Hook(void* pThis, POINT point) {
     ShowAndPositionOverflow_Original(pThis, point);
 
-    if (g_unloading) {
+    if (g_unloading || IsTaskbarVertical()) {
         return;
     }
 
@@ -2348,12 +2418,14 @@ void WINAPI ShowAndPositionOverflow_Hook(void* pThis, POINT point) {
             MonitorFromWindow(overflowWnd, MONITOR_DEFAULTTONEAREST), &info)) {
         return;
     }
-    LONG bottom = info.rcMonitor.bottom -
-                  MulDiv(FlyoutWindowBottom(kFlyoutInset),
-                         GetDpiForWindow(g_taskbarWnd), 96);
+    LONG distance = MulDiv(FlyoutWindowBottom(kFlyoutInset),
+                           GetDpiForWindow(g_taskbarWnd), 96);
+    LONG move = IsTaskbarAtTop()
+                    ? info.rcMonitor.top + distance - overflow.top
+                    : info.rcMonitor.bottom - distance - overflow.bottom;
     RECT target = overflow;
-    OffsetRect(&target, 0, bottom - overflow.bottom);
-    if (overflow.bottom != bottom) {
+    OffsetRect(&target, 0, move);
+    if (move != 0) {
         SetWindowPos(overflowWnd, nullptr, target.left, target.top, 0, 0,
                      SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
@@ -2399,7 +2471,7 @@ void PlaceBoardAboveDock(HWND hWnd, bool relayout = false) {
     HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     RECT window{};
     // The board opened by hovering the button does not take the foreground.
-    if (g_unloading || !IsWindowVisible(hWnd) ||
+    if (g_unloading || IsTaskbarVertical() || !IsWindowVisible(hWnd) ||
         !GetClassNameW(hWnd, className, ARRAYSIZE(className)) ||
         wcscmp(className, L"WindowsDashboard") != 0 ||
         MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST) != primary ||
@@ -2410,9 +2482,10 @@ void PlaceBoardAboveDock(HWND hWnd, bool relayout = false) {
     LONG margin = MulDiv(static_cast<int>(kDockSideMargin) - kBoardInset, dpi,
                          96);
     LONG left = info.rcMonitor.left + margin;
-    LONG top = info.rcMonitor.top + margin;
-    LONG bottom = info.rcMonitor.bottom -
-                  MulDiv(FlyoutWindowBottom(kBoardInset), dpi, 96);
+    LONG distance = MulDiv(FlyoutWindowBottom(kBoardInset), dpi, 96);
+    bool atTop = IsTaskbarAtTop();
+    LONG top = info.rcMonitor.top + (atTop ? distance : margin);
+    LONG bottom = info.rcMonitor.bottom - (atTop ? margin : distance);
     ClipPanelAboveDock(
         hWnd, {left, top, left + window.right - window.left, bottom});
     if (window.left == left && window.top == top && window.bottom == bottom) {
@@ -2427,6 +2500,19 @@ void PlaceBoardAboveDock(HWND hWnd, bool relayout = false) {
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
 }
 
+// While the calendar opens, its region changes on every frame: returns true once
+// it has kept the same top for a moment. Taskbar thread only.
+bool IsCalendarRegionSettled(LONG top) {
+    static LONG lastTop = 0;
+    static ULONGLONG since = 0;
+    ULONGLONG now = GetTickCount64();
+    if (top != lastTop) {
+        lastTop = top;
+        since = now;
+    }
+    return now - since >= kPanelCheckMs / 2;
+}
+
 // The same for Quick Settings and the calendar/notifications, which open at the
 // right. Only the foreground window is looked at. Quick Settings ends at the
 // taskbar; the calendar window spans the screen and keeps the taskbar height
@@ -2436,7 +2522,8 @@ void PlaceFlyoutByDock(HWND hWnd) {
     HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     RECT window{};
     WCHAR className[64]{};
-    if (g_unloading || hWnd != GetForegroundWindow() || !IsWindowVisible(hWnd) ||
+    if (g_unloading || IsTaskbarVertical() || hWnd != GetForegroundWindow() ||
+        !IsWindowVisible(hWnd) ||
         !GetClassNameW(hWnd, className, ARRAYSIZE(className))) {
         return;
     }
@@ -2449,22 +2536,60 @@ void PlaceFlyoutByDock(HWND hWnd) {
     UINT dpi = GetDpiForWindow(g_taskbarWnd);
     LONG width = window.right - window.left;
     LONG height = window.bottom - window.top;
-    LONG x = info.rcMonitor.right - width +
-             MulDiv(kFlyoutInset - static_cast<int>(kDockSideMargin), dpi, 96);
+    // How far the window reaches past the screen for its content to sit at the
+    // margin of the bar.
+    LONG overhang =
+        MulDiv(kFlyoutInset - static_cast<int>(kDockSideMargin), dpi, 96);
+    // With a monitor to the right, the calendar's opening animation would show
+    // there: its window is made narrower instead, which cuts only its empty
+    // right side, as the content is laid out from the left.
+    bool narrow = !quickSettings &&
+                  MonitorFromPoint(
+                      {info.rcMonitor.right, info.rcMonitor.bottom - 1},
+                      MONITOR_DEFAULTTONULL);
+    // The width last given to it, to tell it apart from the full one.
+    static LONG narrowedWidth = 0;
+    if (narrow && width == narrowedWidth) {
+        width += overhang;
+    }
+    LONG x = info.rcMonitor.right - width + overhang;
+    if (narrow) {
+        width -= overhang;
+        narrowedWidth = width;
+    }
     LONG bottom = info.rcMonitor.bottom -
                   MulDiv(FlyoutWindowBottom(kFlyoutInset), dpi, 96);
     LONG y = quickSettings
                  ? bottom - height
                  : info.rcMonitor.top + bottom - info.rcMonitor.bottom +
                        MulDiv(TallDockHeight(), dpi, 96);
-    ClipPanelAboveDock(hWnd, {x, y, x + width, y + height});
-    if (window.left == x && window.top == y) {
+    bool atTop = IsTaskbarAtTop();
+    if (atTop) {
+        LONG distance = info.rcMonitor.bottom - bottom;
+        y = info.rcMonitor.top + distance;
+        if (!quickSettings) {
+            // The calendar stays at the end of its window even with the taskbar
+            // at the top. Its own region tells where it starts: move the window
+            // up by that much. Until there is one, leave the window alone.
+            RECT box{};
+            if (GetWindowRgnBox(hWnd, &box) == ERROR || box.top <= 0 ||
+                !IsCalendarRegionSettled(box.top)) {
+                return;
+            }
+            y += MulDiv(kFlyoutInset, dpi, 96) - box.top;
+        }
+    }
+    // Clipping the calendar at the top would replace the region read above.
+    if (!atTop || quickSettings) {
+        ClipPanelAboveDock(hWnd, {x, y, x + width, y + height});
+    }
+    if (window.left == x && window.top == y &&
+        window.right - window.left == width) {
         return;
     }
     // Asynchronous: the owning process may be suspended.
-    SetWindowPos(
-        hWnd, nullptr, x, y, 0, 0,
-        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    SetWindowPos(hWnd, nullptr, x, y, width, height,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2563,22 +2688,6 @@ void StopWindowWatch() {
 bool CheckTaskbar() {
     HWND taskbarWnd = g_taskbarWnd;
 
-    RECT taskbarRect{};
-    MONITORINFO info{.cbSize = sizeof(info)};
-    if (!GetWindowRect(taskbarWnd, &taskbarRect) ||
-        !GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY),
-                         &info)) {
-        Wh_Log(L"Taskbar or monitor rectangle not available");
-        return false;
-    }
-    if (taskbarRect.right - taskbarRect.left <=
-            taskbarRect.bottom - taskbarRect.top ||
-        taskbarRect.top <
-            (info.rcMonitor.top + info.rcMonitor.bottom) / 2) {
-        Wh_Log(L"Taskbar is not horizontal at the bottom");
-        return false;
-    }
-
     auto xamlRoot = GetTaskbarXamlRoot(taskbarWnd);
     auto content = xamlRoot ? xamlRoot.Content().try_as<wux::FrameworkElement>()
                             : wux::FrameworkElement{nullptr};
@@ -2645,6 +2754,7 @@ void Abort(HWND hWnd) noexcept {
     KillTimer(hWnd, kTimerDock);
     KillTimer(hWnd, kTimerWindows);
     KillTimer(hWnd, kTimerSettled);
+    StopWatchingClicks();
     StopWindowWatch();
     DestroyState();
     ReleaseAutoHide();
@@ -2705,6 +2815,32 @@ void TrySetup(HWND hWnd) noexcept {
     }
 }
 
+// Steps aside while the taskbar is vertical, and comes back afterwards.
+void SyncPosition(ModState& state) noexcept {
+    bool vertical = IsTaskbarVertical();
+    if (vertical == state.suspended) {
+        return;
+    }
+    state.suspended = vertical;
+    try {
+        state.hideStates.clear();
+        state.dockAttempts.clear();
+        state.resizeAttempts = 0;
+        state.resizeFailed = false;
+        if (vertical) {
+            StopWindowWatch();
+            SetDesktopTaskbars(state, {});
+            DestroyDocks(state);
+            ReleaseAutoHide();
+        } else {
+            ForceAutoHide();
+            StartWindowWatch();
+        }
+    } catch (...) {
+        Wh_Log(L"Failed to follow the taskbar position");
+    }
+}
+
 LRESULT CALLBACK HostWndProc(HWND hWnd,
                              UINT msg,
                              WPARAM wParam,
@@ -2752,7 +2888,12 @@ LRESULT CALLBACK HostWndProc(HWND hWnd,
                 return 0;
             }
             if (wParam == kTimerPanel) {
-                if (g_unloading || !g_state || --g_panelChecks <= 0) {
+                // At the top, the calendar is placed by its content, which
+                // changes size while open: keep looking.
+                if (g_unloading || !g_state ||
+                    (--g_panelChecks <= 0 &&
+                     !(IsTaskbarAtTop() &&
+                       IsNotificationCenterWindow(GetForegroundWindow())))) {
                     KillTimer(hWnd, kTimerPanel);
                 }
                 // Every check, so that the content follows as soon as it is
@@ -2766,7 +2907,10 @@ LRESULT CALLBACK HostWndProc(HWND hWnd,
                 if (g_unloading || !g_state) {
                     KillTimer(hWnd, kTimerDock);
                 } else {
-                    SyncDocks();
+                    SyncPosition(*g_state);
+                    if (!g_state->suspended) {
+                        SyncDocks();
+                    }
                 }
                 return 0;
             }
@@ -2778,6 +2922,7 @@ LRESULT CALLBACK HostWndProc(HWND hWnd,
             KillTimer(hWnd, kTimerDock);
             KillTimer(hWnd, kTimerWindows);
             KillTimer(hWnd, kTimerSettled);
+            StopWatchingClicks();
             StopWindowWatch();
             DestroyState();
             ReleaseAutoHide();
@@ -2788,7 +2933,7 @@ LRESULT CALLBACK HostWndProc(HWND hWnd,
             return 0;
 
         case WM_HOST_AUTOHIDE:
-            if (!g_unloading && g_state) {
+            if (!g_unloading && g_state && !IsTaskbarVertical()) {
                 ForceAutoHide();
                 RequestWindowSync();
             }
