@@ -157,6 +157,11 @@ using Microsoft::WRL::ComPtr;
 #define MASK_VK         0xE8    // Unassigned VK to prevent Start Menu on Win release
 #define MASK_EXTRA_INFO 0x57485431UL
 
+// One-shot property marking a newly created first frame awaiting its first
+// non-hide ShowWindow before running session restore (avoids restoring onto
+// Windows 11 preloaded/dormant ExplorerHostWithPrelaunch frames).
+static const WCHAR kAwaitRestoreShowProp[] = L"ESWTBB.AwaitRestoreShow";
+
 // CLSIDs for special windows
 static const WCHAR kControlPanelCLSID[] =
     L"::{26EE0668-A00A-44D7-9371-BEB064C98683}";
@@ -444,8 +449,10 @@ static bool IsRedirectablePath(const std::wstring& path) {
 static void AbortRedirect(HWND hwnd) {
     InterlockedCompareExchangePointer(&g_lastHiddenRedirectWindow, nullptr, hwnd);
 
-    if (!IsWindow(hwnd))
+    if (!IsWindow(hwnd)) {
+        Wh_Log(L"[ABORT-REDIR] hwnd=%p valid=0", hwnd);
         return;
+    }
 
     // Remove transparency and restore the window
     LONG exStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
@@ -455,7 +462,9 @@ static void AbortRedirect(HWND hwnd) {
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
                  SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    ShowWindow(hwnd, SW_SHOW);
+    BOOL shown = ShowWindow(hwnd, SW_SHOW);
+    Wh_Log(L"[ABORT-REDIR] hwnd=%p valid=1 ex=0x%lX shown=%d",
+           hwnd, static_cast<unsigned long>(exStyle), shown ? 1 : 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -2030,8 +2039,10 @@ static void SubclassExistingExplorerFrames() {
 static BOOL CALLBACK RemoveFrameSubclassProc(HWND hwnd, LPARAM) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    if (pid == GetCurrentProcessId() && HasWindowClass(hwnd, WC_CABINET))
+    if (pid == GetCurrentProcessId() && HasWindowClass(hwnd, WC_CABINET)) {
+        RemovePropW(hwnd, kAwaitRestoreShowProp);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, FrameSubclassProc);
+    }
     return TRUE;
 }
 
@@ -2064,6 +2075,30 @@ struct RestoreInfo {
     double   createMs;
     uint64_t tSpawn;
 };
+
+static DWORD WINAPI RestoreSessionThread(LPVOID param);
+
+static void MaybeStartSessionRestore(HWND frame,
+                                     uint64_t tHookEnter,
+                                     double findMs,
+                                     double createMs) {
+    if (!frame || !IsPrimaryShellProcess() ||
+        !g_rememberOpenTabs.load(std::memory_order_relaxed) ||
+        g_unloading.load(std::memory_order_seq_cst)) {
+        return;
+    }
+    if (g_sessionRestoredThisLaunch.exchange(
+            true, std::memory_order_seq_cst) != false) {
+        return;
+    }
+    g_sessionRestoreActive.store(true, std::memory_order_seq_cst);
+    auto* rinfo = new RestoreInfo{frame, tHookEnter, findMs, createMs, NowQpc()};
+    if (!SpawnTrackedWorker(RestoreSessionThread, rinfo)) {
+        delete rinfo;
+        g_sessionRestoreActive.store(false, std::memory_order_seq_cst);
+        g_sessionRestoredThisLaunch.store(false, std::memory_order_seq_cst);
+    }
+}
 
 static DWORD WINAPI RestoreSessionThread(LPVOID param) {
     RestoreActiveGuard restoreGuard;
@@ -2424,21 +2459,7 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
         // newWnd as the first redirectable Explorer window.
         EnsureFrameSubclassed(newWnd);
         AbortRedirect(newWnd);
-        if (IsPrimaryShellProcess() &&
-            g_rememberOpenTabs.load(std::memory_order_relaxed) &&
-            !g_unloading.load(std::memory_order_seq_cst)) {
-            if (g_sessionRestoredThisLaunch.exchange(
-                    true, std::memory_order_seq_cst) == false) {
-                g_sessionRestoreActive.store(true, std::memory_order_seq_cst);
-                auto* rinfo = new RestoreInfo{newWnd, tHookEnter, findMs,
-                                              createMs, NowQpc()};
-                if (!SpawnTrackedWorker(RestoreSessionThread, rinfo)) {
-                    delete rinfo;
-                    g_sessionRestoreActive.store(false, std::memory_order_seq_cst);
-                    g_sessionRestoredThisLaunch.store(false, std::memory_order_seq_cst);
-                }
-            }
-        }
+        MaybeStartSessionRestore(newWnd, tHookEnter, findMs, createMs);
         Wh_Log(L"[REDIRECT #%llu] promoted_first_window=1 total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) | path=%s",
                static_cast<unsigned long long>(seq),
                QpcDeltaMs(tHookEnter, NowQpc()),
@@ -2746,28 +2767,26 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
         uint64_t tCreateStart = NowQpc();
         HWND hwnd = original();
         double createMs = QpcDeltaMs(tCreateStart, NowQpc());
-        Wh_Log(L"[CW-DIAG] branch=first hwnd=%p isPrimary=%d remember=%d restored=%d",
+        Wh_Log(L"[CW-DIAG] branch=first hwnd=%p isPrimary=%d remember=%d restored=%d create=%.1fms style=0x%lX ex=0x%lX vis=%d",
                hwnd, IsPrimaryShellProcess() ? 1 : 0,
                g_rememberOpenTabs.load(std::memory_order_relaxed) ? 1 : 0,
-               g_sessionRestoredThisLaunch.load(std::memory_order_relaxed) ? 1 : 0);
+               g_sessionRestoredThisLaunch.load(std::memory_order_relaxed) ? 1 : 0,
+               createMs,
+               static_cast<unsigned long>(dwStyle),
+               static_cast<unsigned long>(dwExStyle),
+               (hwnd && IsWindowVisible(hwnd)) ? 1 : 0);
         if (!hwnd)
             return nullptr;
 
         EnsureFrameSubclassed(hwnd);
 
+        // Defer session restore until the frame's first non-hide ShowWindow so
+        // Windows 11 preloaded/dormant Explorer frames do not consume restore.
         if (IsPrimaryShellProcess() &&
             g_rememberOpenTabs.load(std::memory_order_relaxed) &&
-            !g_unloading.load(std::memory_order_seq_cst)) {
-            if (g_sessionRestoredThisLaunch.exchange(
-                    true, std::memory_order_seq_cst) == false) {
-                g_sessionRestoreActive.store(true, std::memory_order_seq_cst);
-                auto* rinfo = new RestoreInfo{hwnd, tHookEnter, findMs, createMs, NowQpc()};
-                if (!SpawnTrackedWorker(RestoreSessionThread, rinfo)) {
-                    delete rinfo;
-                    g_sessionRestoreActive.store(false, std::memory_order_seq_cst);
-                    g_sessionRestoredThisLaunch.store(false, std::memory_order_seq_cst);
-                }
-            }
+            !g_unloading.load(std::memory_order_seq_cst) &&
+            !g_sessionRestoredThisLaunch.load(std::memory_order_acquire)) {
+            SetPropW(hwnd, kAwaitRestoreShowProp, reinterpret_cast<HANDLE>(1));
         }
         return hwnd;
     }
@@ -2803,6 +2822,9 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
         SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
 
         InterlockedExchangePointer(&g_lastHiddenRedirectWindow, hwnd);
+        Wh_Log(L"[CW-DIAG] branch=redirect hwnd=%p existing=%p seq=%llu create=%.1fms ctrl=%d",
+               hwnd, existing, static_cast<unsigned long long>(seq), createMs,
+               ctrlHeld ? 1 : 0);
 
         // Redirect — window is transparent, thread will close it
         auto* ri = new RedirectInfo{hwnd, existing, seq, tHookEnter, findMs, createMs, ctrlHeld};
@@ -2826,14 +2848,24 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
         WCHAR className[64];
         if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
             wcscmp(className, WC_CABINET) == 0) {
+            Wh_Log(L"[SW-DIAG] suppress hwnd=%p cmd=%d creating=%d last=%p",
+                   hWnd, nCmdShow, g_creatingExplorerWindow ? 1 : 0,
+                   lastCreated);
             return TRUE;
         }
     } else if (nCmdShow != SW_HIDE) {
         WCHAR className[64];
         if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
             wcscmp(className, WC_CABINET) == 0) {
-            Wh_Log(L"[SW-DIAG] ShowWindow hwnd=%p cmd=%d last=%p",
-                   hWnd, nCmdShow, lastCreated);
+            const bool awaitingRestore =
+                GetPropW(hWnd, kAwaitRestoreShowProp) != nullptr;
+            Wh_Log(L"[SW-DIAG] ShowWindow hwnd=%p cmd=%d last=%p awaitRestore=%d",
+                   hWnd, nCmdShow, lastCreated, awaitingRestore ? 1 : 0);
+            BOOL res = ShowWindow_Original(hWnd, nCmdShow);
+            if (awaitingRestore && RemovePropW(hWnd, kAwaitRestoreShowProp)) {
+                MaybeStartSessionRestore(hWnd, NowQpc(), 0.0, 0.0);
+            }
+            return res;
         }
     }
     return ShowWindow_Original(hWnd, nCmdShow);
