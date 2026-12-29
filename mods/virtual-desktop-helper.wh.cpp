@@ -566,7 +566,8 @@ bool InitializeVirtualDesktopAPIOnce() {
   hr = queryManager(g_windowsVersionIndex);
   if ((FAILED(hr) || !manager) && IsAlternateLayout(g_windowsVersionIndex)) {
     int alternateVersionIndex = g_windowsVersionIndex == 3 ? 6 : 3;
-    if (SUCCEEDED(queryManager(alternateVersionIndex)) && manager) {
+    hr = queryManager(alternateVersionIndex);
+    if (SUCCEEDED(hr) && manager) {
       g_windowsVersionIndex = alternateVersionIndex;
       UpdateDesktopManagementHotkeysAvailability(GetWindowsBuild(), GetWindowsUpdateBuildRevision());
     }
@@ -1239,6 +1240,12 @@ void FormatReorderActiveEventName(DWORD pid, wchar_t* name, size_t cch) {
   swprintf_s(name, cch, L"Local\\WindhawkVDHReorderActive-%lu", pid);
 }
 
+void FormatReorderOwnerName(DWORD pid, wchar_t* name, size_t cch) {
+  swprintf_s(name, cch, L"Local\\WindhawkVDHReorderOwner-%lu", pid);
+}
+
+constexpr HRESULT kReorderLockUnavailable = HRESULT_FROM_WIN32(ERROR_NOT_READY);
+
 DWORD GetShellProcessId() {
   HWND shell = GetShellWindow();
   DWORD pid = 0;
@@ -1252,6 +1259,14 @@ HANDLE OpenReorderActiveEvent() {
   wchar_t name[64];
   FormatReorderActiveEventName(pid, name, ARRAYSIZE(name));
   return OpenEventW(EVENT_MODIFY_STATE, FALSE, name);
+}
+
+HANDLE OpenReorderOwnerMutex() {
+  DWORD pid = GetShellProcessId();
+  if (!pid) return nullptr;
+  wchar_t name[64];
+  FormatReorderOwnerName(pid, name, ARRAYSIZE(name));
+  return OpenMutexW(MUTEX_MODIFY_STATE | SYNCHRONIZE, FALSE, name);
 }
 
 bool IsReorderLockReady() {
@@ -1305,7 +1320,7 @@ void CreateOrRemoveDesktop(bool create, bool takeWindow) {
     if (needsReorder && !canReorder) {
       Wh_Log(L"Desktop reorder lock unavailable; creating at the end instead of the right");
     }
-    const int finalIndex = canReorder ? insertIndex : static_cast<int>(desktopCount);
+    int finalIndex = canReorder ? insertIndex : static_cast<int>(desktopCount);
     HWND window = takeWindow ? GetForegroundWindow() : nullptr;
     GUID windowDesktopId;
     if (takeWindow && (!IsEligibleWindow(window) || !TryGetWindowDesktopId(window, &windowDesktopId) ||
@@ -1327,20 +1342,31 @@ void CreateOrRemoveDesktop(bool create, bool takeWindow) {
     if (FAILED(newDesktop->GetId(&newDesktopId))) return;
     if (needsReorder && canReorder) {
       HANDLE activeEvent = OpenReorderActiveEvent();
-      if (!activeEvent) {
-        hr = E_FAIL;
+      HANDLE ownerMutex = activeEvent ? OpenReorderOwnerMutex() : nullptr;
+      DWORD ownerWait = ownerMutex ? WaitForSingleObject(ownerMutex, 0) : WAIT_FAILED;
+      bool ownerLocked = ownerWait == WAIT_OBJECT_0;
+      if (ownerWait == WAIT_ABANDONED) ReleaseMutex(ownerMutex);
+      if (!activeEvent || !ownerLocked || !SetEvent(activeEvent)) {
+        Wh_Log(L"Desktop reorder lock unavailable at runtime");
+        hr = kReorderLockUnavailable;
       } else {
-        SetEvent(activeEvent);
         hr = layout.usesHMonitor
                  ? CallManagerRaw(layout.reorderDesktopIndex, newDesktop.get(), (HMONITOR)nullptr, finalIndex)
                  : CallManagerRaw(layout.reorderDesktopIndex, newDesktop.get(), finalIndex);
-        ResetEvent(activeEvent);
-        CloseHandle(activeEvent);
+        if (!ResetEvent(activeEvent)) Wh_Log(L"Failed to reset reorder active event: %lu", GetLastError());
       }
+      if (ownerLocked) ReleaseMutex(ownerMutex);
+      if (ownerMutex) CloseHandle(ownerMutex);
+      if (activeEvent) CloseHandle(activeEvent);
       if (FAILED(hr)) {
-        Wh_Log(L"MoveDesktop failed: 0x%08X", hr);
-        removeEmptyDesktop(newDesktop.get(), newDesktopId, currentDesktop.get());
-        return;
+        if (hr == kReorderLockUnavailable) {
+          Wh_Log(L"Desktop reorder lock unavailable; creating at the end instead of the right");
+          finalIndex = static_cast<int>(desktopCount);
+        } else {
+          Wh_Log(L"MoveDesktop failed: 0x%08X", hr);
+          removeEmptyDesktop(newDesktop.get(), newDesktopId, currentDesktop.get());
+          return;
+        }
       }
     }
     if (takeWindow && (!TryGetWindowDesktopId(window, &windowDesktopId) ||
@@ -1670,6 +1696,7 @@ bool g_hooked;
 SRWLOCK g_stateLock = SRWLOCK_INIT;
 HANDLE g_readyEvent;
 HANDLE g_activeEvent;
+HANDLE g_ownerMutex;
 LoadLibraryExW_t g_loadLibraryExWOriginal;
 std::atomic_bool g_twinuiLoaded;
 std::atomic_bool g_stopping;
@@ -1700,10 +1727,25 @@ void AcquireExclusive(void* lock, void** holder) {
   reinterpret_cast<void* (*)(void*, void**)>(g_acquireExclusive)(lock, holder);
 }
 
+bool IsReorderOwnerAlive() {
+  if (!g_ownerMutex) return false;
+  DWORD result = WaitForSingleObject(g_ownerMutex, 0);
+  if (result == WAIT_TIMEOUT) return true;
+  if (result == WAIT_OBJECT_0 || result == WAIT_ABANDONED) ReleaseMutex(g_ownerMutex);
+  return false;
+}
+
 // All four argument registers pass through, whatever the build's signature.
 HRESULT STDMETHODCALLTYPE MoveDesktop_Hook(void* self, void* a, void* b, void* c) {
   // Only take the lock for the mod's own reorder; other callers pass through.
   if (!g_activeEvent || WaitForSingleObject(g_activeEvent, 0) != WAIT_OBJECT_0) {
+    return g_moveDesktopOriginal(self, a, b, c);
+  }
+  if (!IsReorderOwnerAlive()) {
+    Wh_Log(L"Desktop reorder fix: owner gone; clearing active");
+    AcquireSRWLockExclusive(&g_stateLock);
+    if (g_activeEvent) ResetEvent(g_activeEvent);
+    ReleaseSRWLockExclusive(&g_stateLock);
     return g_moveDesktopOriginal(self, a, b, c);
   }
   size_t offset = g_lockOffset;
@@ -1713,14 +1755,22 @@ HRESULT STDMETHODCALLTYPE MoveDesktop_Hook(void* self, void* a, void* b, void* c
       g_lockOffset = offset;
       Wh_Log(L"Desktop reorder fix: lock at +0x%zx", offset);
     } else {
-      Wh_Log(L"Desktop reorder fix: lock not found; reordering without it");
+      Wh_Log(L"Desktop reorder fix: lock not found; reordering aborted");
       AcquireSRWLockExclusive(&g_stateLock);
       if (g_readyEvent) ResetEvent(g_readyEvent);
       ReleaseSRWLockExclusive(&g_stateLock);
+      return kReorderLockUnavailable;
     }
   }
   void* lock = offset ? *(void**)((BYTE*)self + offset) : nullptr;
-  if (!lock || *(void**)lock != g_lockVtable) return g_moveDesktopOriginal(self, a, b, c);
+  if (!lock || *(void**)lock != g_lockVtable) {
+    Wh_Log(L"Desktop reorder fix: lock invalid; reordering aborted");
+    g_lockOffset = 0;
+    AcquireSRWLockExclusive(&g_stateLock);
+    if (g_readyEvent) ResetEvent(g_readyEvent);
+    ReleaseSRWLockExclusive(&g_stateLock);
+    return kReorderLockUnavailable;
+  }
   void* holder[2] = {};  // its first field is the SRWLOCK it holds
   AcquireExclusive(lock, holder);
   HRESULT hr = g_moveDesktopOriginal(self, a, b, c);
@@ -1731,11 +1781,10 @@ HRESULT STDMETHODCALLTYPE MoveDesktop_Hook(void* self, void* a, void* b, void* c
 // Finds MoveDesktop and the lock once; false if this build doesn't have them.
 bool Find() {
 #if defined(_WIN64)
-  static int found = 0;  // 1 found, -1 not
-  if (found) return found > 0;
+  static bool found = false;
+  if (found) return true;
   HMODULE module = GetModuleHandleW(L"twinui.pcshell.dll");
   if (!module) return false;  // wait until Explorer loads the desktop manager
-  found = -1;
   // twinui.pcshell.dll
   WindhawkUtils::SYMBOL_HOOK twinuiPcshellSymbolHooks[] = {
       {{L"public: virtual long __cdecl CVirtualDesktopManager::MoveDesktop(struct IVirtualDesktop *,unsigned int)",
@@ -1752,7 +1801,7 @@ bool Find() {
            g_acquireExclusive, g_lockVtable);
     return false;
   }
-  found = 1;
+  found = true;
   return true;
 #else
   return false;  // 32-bit member functions take `this` differently
@@ -1760,6 +1809,10 @@ bool Find() {
 }
 
 bool ApplyStateLocked() {
+  if (g_stopping) {
+    if (g_readyEvent) ResetEvent(g_readyEvent);
+    return false;
+  }
   const bool wasHooked = g_hooked;
   if (!g_hooked && Find()) {
     if (Wh_SetFunctionHook(g_moveDesktop, (void*)MoveDesktop_Hook, (void**)&g_moveDesktopOriginal)) {
@@ -1816,6 +1869,10 @@ void Uninit() {
     CloseHandle(g_activeEvent);
     g_activeEvent = nullptr;
   }
+  if (g_ownerMutex) {
+    CloseHandle(g_ownerMutex);
+    g_ownerMutex = nullptr;
+  }
   ReleaseSRWLockExclusive(&g_stateLock);
 }
 
@@ -1827,6 +1884,9 @@ bool Init() {
   FormatReorderActiveEventName(GetCurrentProcessId(), name, ARRAYSIZE(name));
   g_activeEvent = CreateEventW(nullptr, TRUE, FALSE, name);
   if (!g_activeEvent) Wh_Log(L"Desktop reorder fix: CreateEvent failed: %lu", GetLastError());
+  FormatReorderOwnerName(GetCurrentProcessId(), name, ARRAYSIZE(name));
+  g_ownerMutex = CreateMutexW(nullptr, FALSE, name);
+  if (!g_ownerMutex) Wh_Log(L"Desktop reorder fix: CreateMutex failed: %lu", GetLastError());
   if (GetModuleHandleW(L"twinui.pcshell.dll")) return true;
   HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
   auto loadLibraryExW = kernelBase ? (LoadLibraryExW_t)GetProcAddress(kernelBase, "LoadLibraryExW") : nullptr;
