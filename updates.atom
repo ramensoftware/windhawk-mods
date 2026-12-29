@@ -2,12 +2,85 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T12:03:02.000Z</updated>
+    <updated>2026-12-29T13:05:16.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Tab Manager 1.1.1]]></title>
+        <id>https://windhawk.net/mods/explorer-tab-manager#b7e9d05a66210ece10dc69d5be89b8efd56555d8</id>
+        <link href="https://windhawk.net/mods/explorer-tab-manager"/>
+        <updated>2026-12-29T13:05:16.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed a bug where a saved search tab could stop a workspace from saving changes and leave pinning and other tab commands unavailable.</li>
+<li>If Explorer can't reopen a tab, you can keep working with the others. Missing tabs stay in On demand for another try.</li>
+<li>Closing Explorer during an incomplete restore now preserves the saved tab order and active tab, even if only Home has loaded.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Maxxwell Quinn</name>
+            <uri>https://github.com/MXXQN</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Tray Icon Toggle 1.2]]></title>
+        <id>https://windhawk.net/mods/tray-icon-toggle#91dfe8d59e6363d976cdc08d53ab655d002c6462</id>
+        <link href="https://windhawk.net/mods/tray-icon-toggle"/>
+        <updated>2026-12-29T13:05:10.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The app list has a new design, with separate tabs for running apps and other apps.</li>
+<li>A reset button at the top brings every hidden icon back at once.</li>
+<li>Hidden apps are shown in gray.</li>
+<li>The list stays lined up with the hidden icons menu when the menu grows or shrinks, and slides into place.</li>
+<li>Smoother animations and scrolling. If you turned off animations in Windows, the list doesn't use them.</li>
+<li>When apps share a name, the part that tells them apart stays visible if the name doesn't fit.</li>
+<li>Fixed right-clicks on the arrow that did nothing or closed the menu when the button was held or clicked again quickly.</li>
+<li>Fixed icons that could go missing, and a possible Explorer crash, when used with System Tray Folders or Nested Tray Drawer.</li>
+<li>Fixed the list being drawn mirrored on Arabic and Hebrew Windows.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Leandro Ribeiro</name>
+            <uri>https://github.com/leandroribeir0</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Extras 1.1.11]]></title>
+        <id>https://windhawk.net/mods/explorer-extras#64f445a0056ed167ea63dd2fe4d9bb31f2887d33</id>
+        <link href="https://windhawk.net/mods/explorer-extras"/>
+        <updated>2026-12-29T13:05:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added an optional Sidebar replacing Explorer's navigation pane (off by default): Favorites (pin to Quick access by drop, reorder by drag), Locations (Home, This PC, cloud roots, drives with free space and eject, devices), and Tags.</li>
+<li>Added cross-drive tag indexing (per-user files in Windhawk's mod storage, full walk at most once a day) and sortable tag lists (click a tag in the sidebar to view every file with that tag; rename, recolour or delete a tag everywhere at once).</li>
+<li>Added Ctrl+B to toggle the navigation pane (and sidebar), keyboard navigation and right-click menus on the sidebar and tag lists, and per-section appearance options.</li>
+<li>Improved unload safety and reliability: fixed a possible hang when waiting on a closed window thread, kept short timers alive until they stop, and ensured routed handlers and thread-local objects are released cleanly.</li>
+<li>Reduced background CPU usage: the sidebar slows its tick when idle or in background windows, Explorer's list colour fallback is applied once instead of retrying every second, and label painting avoids redundant lookups.</li>
+<li>Fixed View menu pane toggles showing without text, fixed Details keeping its radio dot next to Columns, honoured swapped mouse buttons on splitters and preview focus checks, and fixed turning Columns off closing the sidebar.</li>
+</ul>
+]]></content>
+        <author>
+            <name>AristideBH</name>
+            <uri>https://github.com/AristideBH</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.2.2]]></title>
+        <id>https://windhawk.net/mods/skyglass-live-weather#56fb633044f78f95fae93c454fb68ec22a5a8bdc</id>
+        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
+        <updated>2026-12-29T13:04:59.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Several monitors: &quot;Show on all monitors&quot; is now on by default. The sky continues on every taskbar, and the weather capsule stays on the main one. Requested by Andr3WTF.</li>
+<li>New setting: weather capsule on every monitor (off by default).</li>
+<li>The capsule no longer disappears next to Taskbar Stacks – App Folders. Reported by mattzen-hue.</li>
+</ul>
+]]></content>
+        <author>
+            <name>EvZem</name>
+            <uri>https://github.com/EvZem1</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Modern Icon Picker (.dll.mun) 0.1.6]]></title>
         <id>https://windhawk.net/mods/modern-icon-picker#bc904b85e8cebfeab2aea7c780022a71e8afc20b</id>
@@ -424,74 +497,6 @@ bounces back to its old size.</li>
         <author>
             <name>Cukkoo</name>
             <uri>https://github.com/Cukkoo12</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Better Volume Mixer 1.7.1]]></title>
-        <id>https://windhawk.net/mods/better-volume-mixer#71427418c1720e4d510a4aa50fd14970dd544cb2</id>
-        <link href="https://windhawk.net/mods/better-volume-mixer"/>
-        <updated>2026-12-28T23:04:58.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The custom tray icon can now be a folder with an icon for each volume level: <code>muted</code>, <code>zero</code>, <code>low</code>, <code>medium</code> and <code>high</code></li>
-<li>Added a thin volume icon option for the tray, loaded from Windows (<code>SndVolSSO.dll</code>)</li>
-<li>Reduced the memory used to draw the tray icon</li>
-<li>SVG tray icons load faster</li>
-</ul>
-]]></content>
-        <author>
-            <name>0Allu</name>
-            <uri>https://github.com/0Allu</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Per-App Themes 1.1.0]]></title>
-        <id>https://windhawk.net/mods/per-app-themes#4ceebad5f7feb2faaad580c86ac19b82b0245316</id>
-        <link href="https://windhawk.net/mods/per-app-themes"/>
-        <updated>2026-12-28T22:02:49.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>[New] Windows 10 support, with its own settings window that shows only the options available there</li>
-<li>[New] Rules can be switched off temporarily in the app list, without removing them</li>
-<li>[Changed] Apps are now picked by clicking their window instead of holding the mouse button and dragging</li>
-<li>[Changed] &quot;Add app&quot; is now above the app list, so there's no need to scroll down to add a new one</li>
-<li>[Changed] Rules are stored in a new format; rules from version 1.0 are taken over</li>
-<li>[Fixed] The settings window keeps its scroll position</li>
-<li>[Fixed] Typos</li>
-</ul>
-]]></content>
-        <author>
-            <name>TomberWolf</name>
-            <uri>https://github.com/TomberWolf</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Hide Start Button 1.0.1]]></title>
-        <id>https://windhawk.net/mods/hide-start-button#5cdfa817a2872015810b0e64a87ad83fa1d99174</id>
-        <link href="https://windhawk.net/mods/hide-start-button"/>
-        <updated>2026-12-28T22:02:43.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed an Explorer crash on ARM64 when the mod is turned on or off.</li>
-</ul>
-]]></content>
-        <author>
-            <name>ptrkhh</name>
-            <uri>https://github.com/ptrkhh</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Mini Folders 1.4.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-mini-folders#6074f0d378a83620f098a40b1a9e379e4ecda568</id>
-        <link href="https://windhawk.net/mods/taskbar-mini-folders"/>
-        <updated>2026-12-28T22:02:37.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added drag and drop: hold an item over a mini folder until its panel opens, then drop it inside. Hold it over a folder or the back button in the panel to go there. As in Explorer, items from the same drive are moved and items from another drive are copied. Ctrl copies, Alt creates a shortcut.</li>
-<li>Added <strong>Type</strong> and <strong>Name</strong> sort buttons to the panel. <strong>Type</strong> is the new default: folders first, then files, then shortcuts and programs. The choice is remembered and also decides which four icons the tile shows.</li>
-<li>Added support for the <strong>Automatic Folder Icons</strong> mod: a <code>folder.ico</code> or <code>favicon.ico</code> inside a folder is shown on the tile, in the 2x2 preview and in the panel.</li>
-<li>Fixed the mini folders missing on some monitors after the mod was enabled.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sanekx Arcs</name>
-            <uri>https://github.com/SanekxArcs</uri>
         </author>
     </entry>
 </feed>

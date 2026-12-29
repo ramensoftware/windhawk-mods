@@ -7985,7 +7985,7 @@
         "ratingUsers": 23,
         "reviews": 1,
         "trendingSorting": -0.19629356314874208,
-        "updated": 1796310045000,
+        "updated": 1798549504000,
         "users": 449
       },
       "metadata": {
@@ -7994,7 +7994,7 @@
         ],
         "author": "AristideBH",
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -ladvapi32 -lgdi32 -lcomctl32 -lpropsys -lmsimg32 -ldxgi",
-        "description": "Additions for File Explorer, one switch per feature: Columns (Miller columns), a details and preview pane (PDF, text, Markdown, images, video, sound), and colour labels (tags) on files and folders.",
+        "description": "Additions for File Explorer, one switch per feature: Columns (Miller columns), a details and preview pane (PDF, text, Markdown, images, video, sound), colour labels (tags) on files and folders, and a sidebar of favorites, locations and tags.",
         "donateUrl": "https://ko-fi.com/aristidebh",
         "github": "https://github.com/AristideBH",
         "include": [
@@ -8002,7 +8002,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Extras",
-        "version": "1.0.24"
+        "version": "1.1.11"
       }
     },
     "explorer-fast-navigation": {
@@ -8992,7 +8992,7 @@
         "ratingUsers": 7,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1798304655000,
+        "updated": 1798549516000,
         "users": 89
       },
       "metadata": {
@@ -9006,7 +9006,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Tab Manager",
-        "version": "1.1.0"
+        "version": "1.1.1"
       }
     },
     "explorer-tab-memory": {
@@ -19672,7 +19672,7 @@
         "ratingUsers": 49,
         "reviews": 3,
         "trendingSorting": 4.885613589498639,
-        "updated": 1798282940000,
+        "updated": 1798549499000,
         "users": 496
       },
       "metadata": {
@@ -19689,7 +19689,7 @@
         ],
         "license": "MIT",
         "name": "Skyglass — görev çubuğunda canlı hava durumu",
-        "version": "1.2.1"
+        "version": "1.2.2"
       },
       "metadataEnglish": {
         "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
@@ -25579,7 +25579,7 @@
         "ratingUsers": 37,
         "reviews": 0,
         "trendingSorting": 6.2777214179891505,
-        "updated": 1798020269000,
+        "updated": 1798549510000,
         "users": 585
       },
       "metadata": {
@@ -25587,8 +25587,8 @@
           "x86-64"
         ],
         "author": "Leandro Ribeiro",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lgdiplus -ldwmapi -lshlwapi -lshell32 -lcomctl32 -luxtheme -lshcore",
-        "description": "Gizli simgeler okuna (^) sağ tıklayarak menüde hangi bildirim alanı simgelerinin görüneceğini seçin",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lgdiplus -ldwmapi -lshlwapi -lshell32 -ld2d1 -ldwrite -lshcore",
+        "description": "Hiç kullanmadığınız simgeleri gizli simgeler menüsünden kaldırın: oka (^) sağ tıklayıp kapatın",
         "github": "https://github.com/leandroribeir0",
         "homepage": "https://leandroribeiro.dev/",
         "include": [
@@ -25596,10 +25596,10 @@
         ],
         "license": "GPL-3.0-only",
         "name": "Tray Icon Toggle",
-        "version": "1.1"
+        "version": "1.2"
       },
       "metadataEnglish": {
-        "description": "Right-click the hidden icons arrow (^) to choose which tray icons its menu shows"
+        "description": "Hide tray icons you never use from the hidden icons menu: right-click its arrow (^) and turn them off"
       }
     },
     "tray-order-lock": {

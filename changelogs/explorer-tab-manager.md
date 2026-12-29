@@ -1,3 +1,9 @@
+## 1.1.1 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b7e9d05a66210ece10dc69d5be89b8efd56555d8/mods/explorer-tab-manager.wh.cpp))
+
+* Fixed a bug where a saved search tab could stop a workspace from saving changes and leave pinning and other tab commands unavailable.
+* If Explorer can't reopen a tab, you can keep working with the others. Missing tabs stay in On demand for another try.
+* Closing Explorer during an incomplete restore now preserves the saved tab order and active tab, even if only Home has loaded.
+
 ## 1.1.0 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/34b237d75c34d1726570a72ffbc7839c1d14004c/mods/explorer-tab-manager.wh.cpp))
 
 * Keep the first Explorer window when several Home launches arrive during startup. Protect saved folders from temporary Home views.

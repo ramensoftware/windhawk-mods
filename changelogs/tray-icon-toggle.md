@@ -1,3 +1,15 @@
+## 1.2 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/91dfe8d59e6363d976cdc08d53ab655d002c6462/mods/tray-icon-toggle.wh.cpp))
+
+* The app list has a new design, with separate tabs for running apps and other apps.
+* A reset button at the top brings every hidden icon back at once.
+* Hidden apps are shown in gray.
+* The list stays lined up with the hidden icons menu when the menu grows or shrinks, and slides into place.
+* Smoother animations and scrolling. If you turned off animations in Windows, the list doesn't use them.
+* When apps share a name, the part that tells them apart stays visible if the name doesn't fit.
+* Fixed right-clicks on the arrow that did nothing or closed the menu when the button was held or clicked again quickly.
+* Fixed icons that could go missing, and a possible Explorer crash, when used with System Tray Folders or Nested Tray Drawer.
+* Fixed the list being drawn mirrored on Arabic and Hebrew Windows.
+
 ## 1.1 ([Dec 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5b33f5bb0cef5fb1311eb774606da7d56f0c7dd5/mods/tray-icon-toggle.wh.cpp))
 
 * Right-click the hidden icons arrow (`^`) to open the menu and the app list together. Right-clicking an empty spot in the menu still works.

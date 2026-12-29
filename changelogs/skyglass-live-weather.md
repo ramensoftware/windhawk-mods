@@ -1,3 +1,9 @@
+## 1.2.2 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/56fb633044f78f95fae93c454fb68ec22a5a8bdc/mods/skyglass-live-weather.wh.cpp))
+
+* Several monitors: "Show on all monitors" is now on by default. The sky continues on every taskbar, and the weather capsule stays on the main one. Requested by Andr3WTF.
+* New setting: weather capsule on every monitor (off by default).
+* The capsule no longer disappears next to Taskbar Stacks – App Folders. Reported by mattzen-hue.
+
 ## 1.2.1 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/34387833875a6f392e11517dedec267fda422e52/mods/skyglass-live-weather.wh.cpp))
 
 * Lock screen: the card no longer covers the media player. Reported by Reizaru404.
