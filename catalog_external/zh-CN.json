@@ -2330,6 +2330,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4421fcb1caa8c4fd94504a5af047354b7b97fb3e/mods/game-notices-cn.wh.cpp"
       }
     },
+    "ghost-glass": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798560426099,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798560426099,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "mxrfp",
+        "compilerOptions": "-lcomctl32 -lgdi32 -lmsimg32 -luser32 -lole32 -loleaut32 -lshell32 -luuid -ldwmapi -lwindowscodecs",
+        "description": "Turn desktop icons into clear or colored glass with moving reflections, refraction and click ripples.",
+        "github": "https://github.com/mxrfp",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Ghost Glass",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9463",
+      "source": {
+        "sha256": "4fe8c4292e74a531a9e33ce6db3b806b9487dbef6b6bda30d5a1e799728a8e3d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/680c04227aea5649fbdf0e25cf0a2535565c1747/mods/ghost-glass.wh.cpp"
+      }
+    },
     "gnome-like-windows": {
       "details": {
         "defaultSorting": 0,
@@ -4686,6 +4717,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/627cb2b29334a3c3408acaa272cf0d41d6b58104/mods/taskbar-live-skins.wh.cpp"
       }
     },
+    "taskbar-middle-click-media": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798560426099,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798560426099,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Radiotbo3d",
+        "compilerOptions": "-lole32 -loleaut32 -lwindowsapp -luser32",
+        "description": "Middle-click empty taskbar space to pause all playing media sessions and resume them together",
+        "github": "https://github.com/Radiotbo3d",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Middle Click Media",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9464",
+      "source": {
+        "sha256": "f8107edc3d920470d1dc7fee5cee40915589c3a4f9c14dcf9254d975d8217be1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9a736e933d1fb299f706521063a0b9824916a392/mods/taskbar-middle-click-media.wh.cpp"
+      }
+    },
     "taskbar-mini-player-win10": {
       "details": {
         "defaultSorting": 0,
@@ -5304,12 +5367,12 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1796900175407,
+        "updated": 1798560426099,
         "users": 0
       },
       "metadata": {
         "author": "rockinggreninja-bot",
-        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -lole32 -lshell32",
+        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -lole32 -lshell32 -ladvapi32 -ldwmapi -ld2d1 -ldwrite -lcomdlg32",
         "description": "Minimalist layered wave analog desktop clock for Windows 11 with Frosted Acrylic, Wallpaper-Adaptive Colors, Animations, Multi-Monitor/DPI, and 3D shadows.",
         "github": "https://github.com/rockinggreninja-bot",
         "include": [
@@ -5317,12 +5380,12 @@
         ],
         "license": "MIT",
         "name": "Wave Desktop Clock",
-        "version": "3.4.0"
+        "version": "3.7.4"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8540",
       "source": {
-        "sha256": "195dbba1474a3bfc23dcc01b2c98b2656987ec1a0119d90c4762253e15c4ca8b",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f98072f17856a7719260358bd6a3d49c8a32d0a/mods/wave-desktop-clock.wh.cpp"
+        "sha256": "5375f5e1bb7cea37fd6dcfb655fb52ae24bce506cfaae35ec85071a97046191f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/df1a20d0721804f3cb108c9bf51c1d9f2a71a6ce/mods/wave-desktop-clock.wh.cpp"
       }
     },
     "wifi-ethernet": {

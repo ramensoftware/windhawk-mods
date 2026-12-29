@@ -36,6 +36,15 @@
       "parentId": null,
       "timestamp": 1797402436,
       "votes": 2
+    },
+    {
+      "authorName": "Vedant",
+      "content": "The mod makes the taskbar styler broken and removes liquid glass effect from there otherwise its too good",
+      "id": 336,
+      "modVersion": "1.2.2",
+      "parentId": null,
+      "timestamp": 1798554940,
+      "votes": 0
     }
   ]
 }

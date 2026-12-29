@@ -19672,7 +19672,7 @@
         "rating": 9,
         "ratingBreakdown": [3, 1, 0, 4, 41],
         "ratingUsers": 49,
-        "reviews": 3,
+        "reviews": 4,
         "trendingSorting": 4.885613589498639,
         "updated": 1798549499000,
         "users": 496
@@ -26240,7 +26240,7 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 1.2696729018233044,
-        "updated": 1798311801000,
+        "updated": 1798560052000,
         "users": 145
       },
       "metadata": {
@@ -26256,7 +26256,7 @@
         ],
         "license": "MIT",
         "name": "Virtual Desktop Indicators",
-        "version": "0.9"
+        "version": "0.9.1"
       }
     },
     "virtual-desktop-popups-disable": {

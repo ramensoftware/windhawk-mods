@@ -1,3 +1,11 @@
+## 0.9.1 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9a1b8255a1152a21be90a82c948d8c61874577c8/mods/virtual-desktop-indicators.wh.cpp))
+
+**Fixed**
+- The badge number is easier to read in light mode. By default, the badge now
+  uses the same darker accent shade as in dark mode. Before, the lighter shade
+  could end up with black text on a mid-tone blue.
+  An accent border on it also uses the same lighter shade as in dark mode.
+
 ## 0.9 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0b6eeeb478e2e75ae5c2322d4e9a9a212f78c1b5/mods/virtual-desktop-indicators.wh.cpp))
 
 **New**

@@ -2,12 +2,30 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T14:02:23.000Z</updated>
+    <updated>2026-12-29T16:00:52.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Indicators 0.9.1]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-indicators#9a1b8255a1152a21be90a82c948d8c61874577c8</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-indicators"/>
+        <updated>2026-12-29T16:00:52.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>Fixed</strong></p>
+<ul>
+<li>The badge number is easier to read in light mode. By default, the badge now
+uses the same darker accent shade as in dark mode. Before, the lighter shade
+could end up with black text on a mid-tone blue.
+An accent border on it also uses the same lighter shade as in dark mode.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Floating Taskbar 2.3.1]]></title>
         <id>https://windhawk.net/mods/floating-taskbar#84a757db63a11d5502b5a13caabdad640835980f</id>
@@ -463,36 +481,6 @@ of the stack.</li>
 answer.</li>
 <li>The readme says that desktops made by Overflow Action stay after the mod is
 removed.</li>
-<li>Minor bug fixes and improvements.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MultiWM Companion 0.6.0]]></title>
-        <id>https://windhawk.net/mods/multiwm-companion#05b6b9ea059aa8310831797edd9bee40a6f08235</id>
-        <link href="https://windhawk.net/mods/multiwm-companion"/>
-        <updated>2026-12-29T00:02:04.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
-<ul>
-<li><strong>Requires MultiWM 1.18.3.</strong> Update both mods together; Companion 0.5.1 works
-only with MultiWM 1.18.1 and 1.18.2. See the version chart in the mod's readme.</li>
-</ul>
-<p><strong>Changes</strong></p>
-<ul>
-<li>Windows are placed however they are shown, also by another program.</li>
-<li>A window minimized on another desktop restores straight into its tile.</li>
-<li>More floating windows open where they will float.</li>
-</ul>
-<p><strong>Fixes</strong></p>
-<ul>
-<li>Firefox and LibreWolf no longer jump between their tile and their saved
-position when they start.</li>
-<li>An app that moves itself just as MultiWM resizes it, such as Notepad, no longer
-bounces back to its old size.</li>
 <li>Minor bug fixes and improvements.</li>
 </ul>
 ]]></content>
