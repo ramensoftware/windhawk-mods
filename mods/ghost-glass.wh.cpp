@@ -28,9 +28,10 @@ Highlights, fine symbols and rims are more opaque. Set **Glass transparency**
 to zero for the original alpha at rest. Two optical paths bend the icon
 texture and the visible background independently. Both use the same normals.
 Move the pointer across a row of icons and click an icon to send
-a ripple across its surface. **Ctrl+Alt+L** temporarily suspends or resumes
-the effect. Saving settings resets the temporary switch. Use the **Enable Ghost Glass**
-setting for a persistent choice. If the shortcut is taken, pick another one.
+a ripple across its surface. Use **Enable Ghost Glass** to turn the effect
+on or off. For a temporary toggle, assign a **Toggle shortcut**. It is
+system-wide and disabled by default. Ctrl+Alt combinations can interfere
+with AltGr typing. Saving settings resets the temporary toggle.
 
 - **Liquid Glass** keeps full color and a broad transparent-lens highlight.
 - **Mercury Glass** pairs a cool silver studio with 70% color saturation.
@@ -288,9 +289,9 @@ then disabling the mod. No icon files, shortcuts or zone settings are changed.
 - ApplyToThumbnails: true
   $name: "Apply to thumbnails"
   $description: "Include file previews found in the Shell cache. Availability depends on the thumbnail provider."
-- ToggleHotkey: "Ctrl+Alt+L"
+- ToggleHotkey: ""
   $name: "Toggle shortcut"
-  $description: "Combine Ctrl, Alt, Shift or Win with a letter or digit. Leave blank to disable. Invalid or unavailable shortcuts are ignored."
+  $description: "Leave blank to disable this system-wide shortcut. Combine Ctrl, Alt, Shift or Win with a letter or digit. Ctrl+Alt can interfere with AltGr typing and shortcuts in other apps."
 - DebugLogging: false
   $name: "Diagnostic logging"
   $description: "Log attachment, rendering, cache use, timing and errors in Windhawk without recording file names."
@@ -347,8 +348,8 @@ using std::wstring_view;
 enum class Material { Liquid, Mercury, Ice, Obsidian, Chrome, Gel, Custom, Clear };
 enum class Quality { Eco, Balanced, High };
 struct HotKey {
-    UINT mods = MOD_CONTROL | MOD_ALT;
-    UINT key = 'L';
+    UINT mods = 0;
+    UINT key = 0;
 };
 struct Settings {
     bool Enabled = true;
