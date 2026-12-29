@@ -11363,6 +11363,34 @@
         "version": "0.3"
       }
     },
+    "hide-microsoft-account": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798527850000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798527850000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "akilluminati47",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshcore -lshlwapi -lnetapi32 -lsecur32",
+        "description": "Settings and Start look like a local account: your name shows as \"user\", your email is hidden and your picture is the blank default one",
+        "github": "https://github.com/akilluminati47",
+        "include": [
+          "SystemSettings.exe",
+          "StartMenuExperienceHost.exe"
+        ],
+        "name": "Hide Microsoft Account",
+        "version": "1.0"
+      }
+    },
     "hide-scrollbars": {
       "details": {
         "defaultSorting": 1720,
@@ -11965,6 +11993,35 @@
         "license": "MIT",
         "name": "IME Native Mode Lock",
         "version": "0.1"
+      }
+    },
+    "inline-language-switcher": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798527856000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798527856000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Gasased",
+        "compilerOptions": "-ld2d1 -ldwrite -ldwmapi -loleacc -lole32 -loleaut32 -luuid -lshcore -lshlwapi -lgdi32",
+        "description": "Shows the input language switcher right at the text cursor instead of the corner of the screen, like macOS",
+        "github": "https://github.com/Gasased",
+        "homepage": "https://github.com/Gasased/windhawk-language-selector",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Inline Language Switcher",
+        "version": "1.0"
       }
     },
     "instant-taskbar-thumbnail-previews": {

@@ -2,12 +2,113 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T06:02:45.000Z</updated>
+    <updated>2026-12-29T07:04:16.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Inline Language Switcher 1.0]]></title>
+        <id>https://windhawk.net/mods/inline-language-switcher#91a1dc65a5d7eb368411c9243cc49ad8db4231d7</id>
+        <link href="https://windhawk.net/mods/inline-language-switcher"/>
+        <updated>2026-12-29T07:04:16.000Z</updated>
+        <content type="html"><![CDATA[<h1>Inline Language Switcher</h1>
+<p><strong>The language switcher, right where you type.</strong> Press Alt+Shift (or
+Win+Space) and a small panel shows your languages next to the text cursor,
+not in the corner of the screen.</p>
+<p><img src="https://raw.githubusercontent.com/Gasased/windhawk-language-selector/d5e12e8db47660d26b533ab42af71253fecf54ff/assets/demo.gif" alt="Typing in three languages with the panel at the cursor"></p>
+<h2>Why</h2>
+<p>You switch the language and start typing. Which language did you get? Windows
+answers in the corner of the screen, away from the text.</p>
+<p><img src="https://raw.githubusercontent.com/Gasased/windhawk-language-selector/d5e12e8db47660d26b533ab42af71253fecf54ff/assets/why.gif" alt="The same keys without the mod and with it: a list in the corner, then a list at the text cursor"></p>
+<ul>
+<li><strong>At the text cursor</strong> in Notepad, browsers, Electron apps, Telegram,
+the Settings app, taskbar Search, Start and most other apps.</li>
+<li><strong>Never a guess.</strong> After Alt+Shift it shows the new language only once
+Windows has really switched to it.</li>
+<li><strong>Out of the way.</strong> Hides a moment after you let go of the keys, or as
+soon as you type. Clicks go straight through it.</li>
+<li><strong>One panel only.</strong> Windows' own Win+Space switcher is hidden and this
+panel follows it.</li>
+<li><strong>Looks like Windows 11.</strong> Accent color, light and dark theme.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/Gasased/windhawk-language-selector/d5e12e8db47660d26b533ab42af71253fecf54ff/assets/everywhere.gif" alt="One switch each in a browser, Settings, taskbar search, Start and Notepad"></p>
+<h2>Styles</h2>
+<p>List or a single entry, vertical or horizontal, full names or just
+ENG / УКР / 日本語. Change it on the <strong>Settings</strong> tab.</p>
+<p><img src="https://raw.githubusercontent.com/Gasased/windhawk-language-selector/d5e12e8db47660d26b533ab42af71253fecf54ff/assets/styles.png" alt="All display styles in light and dark theme"></p>
+<h2>No text cursor?</h2>
+<p>On the desktop or in an app that doesn't report its cursor, Windows' own
+switcher shows up as usual. To get this panel at the mouse pointer instead,
+turn on <em>If there's no text cursor, show this panel at the mouse pointer</em>.</p>
+<h2>Zed and other apps that draw their own cursor</h2>
+<p>Some apps (Zed, for example) draw the text cursor themselves, and the mod can
+only find it from inside the app. To add such an app (64-bit apps only):</p>
+<ol>
+<li>Open the <strong>Advanced</strong> tab of this mod.</li>
+<li>Under <strong>Custom process inclusion list</strong>, add the app's file name, e.g.
+<code>Zed.exe</code> (one per line).</li>
+<li>Click <strong>Save</strong> and restart the app.</li>
+</ol>
+<h2>Similar mods</h2>
+<ul>
+<li><strong>Language Cursor</strong> adds a badge with the current layout to the mouse
+pointer or the caret. This mod shows the whole language list, and replaces
+Windows' own Win+Space switcher instead of adding to it.</li>
+<li><strong>Language Switcher Position</strong> moves Windows' switcher to a fixed place on
+the screen. This mod follows the text cursor, and also shows up for a quick
+Alt+Shift, when Windows shows nothing.</li>
+</ul>
+<h2>More</h2>
+<p>All settings, with animated examples:
+<a href="https://github.com/Gasased/windhawk-language-selector">github.com/Gasased/windhawk-language-selector</a></p>
+]]></content>
+        <author>
+            <name>Gasased</name>
+            <uri>https://github.com/Gasased</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Hide Microsoft Account 1.0]]></title>
+        <id>https://windhawk.net/mods/hide-microsoft-account#8029cbff698152ca2183ac58000b1b526e6ed63e</id>
+        <link href="https://windhawk.net/mods/hide-microsoft-account"/>
+        <updated>2026-12-29T07:04:10.000Z</updated>
+        <content type="html"><![CDATA[<h1>Hide Microsoft Account</h1>
+<p>When you sign in to Windows with a Microsoft account, the Settings app and the
+Start menu show your name, your email address and your account picture. This
+mod makes them look like a plain local account instead:</p>
+<ul>
+<li>your name shows as <strong>user</strong></li>
+<li>your email shows as <strong>Local Account</strong></li>
+<li>your picture is the blank default Windows user picture</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/akilluminati47/hide-microsoft-account/main/screenshot.png" alt="Settings with the mod on"></p>
+<p>All three can be changed in the mod's settings: type any name, any text for
+the email line (or nothing), and pick any picture file.</p>
+<p>Your Microsoft account name and email are found by the mod itself, so there's
+nothing to fill in. If your real name or your Windows user name shows up
+somewhere too, add it under <strong>Also hide</strong>.</p>
+<p>Nothing about your account changes. The mod only changes what Settings and
+Start draw on screen, and turning it off puts everything back.</p>
+<h2>Where it works</h2>
+<ul>
+<li>Settings (Win+I): the account card at the top of the side bar, the Home
+and Accounts pages, Your info, Email &amp; accounts and any other page that
+shows your name, email or picture.</li>
+<li>Start menu: your name, picture and email in the account button and its
+menu.</li>
+</ul>
+<p>The sign-in screen, the top bar of Windows Search and apps such as Microsoft
+Store or Xbox draw your account themselves and aren't changed. To keep the
+email off the sign-in screen, turn off &quot;Show account details such as my email
+address on the sign-in screen&quot; in Settings &gt; Accounts &gt; Sign-in options.</p>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Move Window to Monitor 1.2.0]]></title>
         <id>https://windhawk.net/mods/move-window-to-monitor#b3e572b7d3bc882e3066eaaf24c11411065c4565</id>
@@ -433,54 +534,6 @@ there only when Troubleshooting &gt; Write a log file is on.</li>
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Darter Fast Copy 1.0.3]]></title>
-        <id>https://windhawk.net/mods/darter-fast-copy#e3d1dacf1d49e4e88656259bbc2f0d44e532d03b</id>
-        <link href="https://windhawk.net/mods/darter-fast-copy"/>
-        <updated>2026-12-27T19:04:09.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Copies and moves of many small files in several folders are faster on SSDs.</li>
-<li>Moves to another drive finish sooner: the disk is waited for once for many files instead of after each one.</li>
-<li>A source file that turns out to be in use at the end of a move is now given to Windows, which asks what to do.</li>
-<li>New benchmarks in the readme, also against robocopy.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Cukkoo</name>
-            <uri>https://github.com/Cukkoo12</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Overhaulded Desktop Grid 1.0.11]]></title>
-        <id>https://windhawk.net/mods/overhaulded-desktop-grid#2da5ffd6635f1990073c3fe4500115af8f61c93a</id>
-        <link href="https://windhawk.net/mods/overhaulded-desktop-grid"/>
-        <updated>2026-12-27T19:04:04.000Z</updated>
-        <content type="html"><![CDATA[<h3>Fixed</h3>
-<ul>
-<li>Desktop blur not showing on Windows 11 when the separate wallpaper layer
-(WorkerW) was missing. The mod now requests it and uses a layered host window.</li>
-<li>Blur fade-in could stop partway if the dragged icon stayed still.</li>
-<li>Blur kept graphics resources from the old device after a renderer restart.</li>
-</ul>
-<h3>Added</h3>
-<ul>
-<li>Darken On Grab option: briefly darkens the desktop before the blur
-appears. Off by default.</li>
-</ul>
-<h3>Changed</h3>
-<ul>
-<li>Picking up an icon no longer darkens the screen by default.</li>
-<li>Smoother fade-out on drop (300 ms, previously 220 ms), without darkening.</li>
-<li>The blur is now prepared before the first drag, avoiding the initial stutter.</li>
-<li>Blur resources stay loaded while the blur and grid are enabled
-(slightly higher memory use).</li>
-</ul>
-]]></content>
-        <author>
-            <name>IMiloDev</name>
-            <uri>https://github.com/IMiloDev</uri>
         </author>
     </entry>
 </feed>
