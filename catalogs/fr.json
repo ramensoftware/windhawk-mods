@@ -7470,7 +7470,7 @@
         "ratingUsers": 51,
         "reviews": 1,
         "trendingSorting": 12.56163379856651,
-        "updated": 1797757440000,
+        "updated": 1798563792000,
         "users": 1555
       },
       "metadata": {
@@ -7478,7 +7478,7 @@
           "x86-64"
         ],
         "author": "gilnett",
-        "compilerOptions": "-lole32 -loleaut32 -lshlwapi -lshell32 -luuid",
+        "compilerOptions": "-lole32 -loleaut32 -lshlwapi -lshell32 -luuid -limm32",
         "description": "Replaces File Explorer search with instant Everything results directly in your folder.",
         "donateUrl": "https://buymeacoffee.com/gilnett",
         "github": "https://github.com/gilnett",
@@ -7487,7 +7487,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Everything in File Explorer",
-        "version": "1.1.1"
+        "version": "1.1.2"
       }
     },
     "excel-wheel-scroll-sheets": {

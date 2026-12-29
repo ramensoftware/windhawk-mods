@@ -2,12 +2,31 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T16:00:52.000Z</updated>
+    <updated>2026-12-29T17:03:12.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Everything in File Explorer 1.1.2]]></title>
+        <id>https://windhawk.net/mods/everything-in-explorer#c1b441634cb127ef3d905fd866e7ad163ef1a8b7</id>
+        <link href="https://windhawk.net/mods/everything-in-explorer"/>
+        <updated>2026-12-29T17:03:12.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Stop search results on wide scopes like C:\ from repeatedly clearing and reloading when unrelated background files change</li>
+<li>Keep auto-refresh working reliably when displayed files are deleted or renamed, delaying updates during cooldown, background loading, or on inactive tabs instead of dropping them</li>
+<li>Prevent search text from being cleared during the first search in newly opened File Explorer tabs</li>
+<li>Preserve accented and non-Latin input (Vietnamese, CJK, European dead keys) while typing in the search box</li>
+<li>Harden communication with Everything and improve unload and multi-tab stability</li>
+<li>Add a README tip on reducing or disabling Windows Search Indexing</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Virtual Desktop Indicators 0.9.1]]></title>
         <id>https://windhawk.net/mods/virtual-desktop-indicators#9a1b8255a1152a21be90a82c948d8c61874577c8</id>
@@ -447,41 +466,6 @@ Windows' accessibility settings.</li>
 mod needs. After turning it off there, restart those apps.</li>
 <li>Moves aren't animated when an app moves another app's window without waiting
 for it (<code>SWP_ASYNCWINDOWPOS</code>).</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MultiWM 1.18.3]]></title>
-        <id>https://windhawk.net/mods/multiwm#887d8729dd3d516022687f4b7c5edac425e156fc</id>
-        <link href="https://windhawk.net/mods/multiwm"/>
-        <updated>2026-12-29T00:02:09.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
-<ul>
-<li><strong>Update MultiWM Companion to 0.6.0 together with this version.</strong> The two mods
-share data in a new format; an older companion gives no placement hints.</li>
-</ul>
-<p><strong>New</strong></p>
-<ul>
-<li><strong>Also Leave Room for Auto-hidden Taskbar</strong> (off by default) keeps tiles clear of
-where the taskbar slides out.</li>
-<li>Works with MultiWM Animations, a separate mod: new windows are tiled while
-they animate in, and the tiles of a layout move together.</li>
-</ul>
-<p><strong>Fixes and improvements</strong></p>
-<ul>
-<li>Switching to BSP for the first time keeps the order of the windows.</li>
-<li>Changing the layout while the master is minimized no longer resets the sizes
-of the stack.</li>
-<li>After Tile Workspace, the next window to open gets a proper share of the space.</li>
-<li>Reset Window Size is no longer undone by an earlier step the app was slow to
-answer.</li>
-<li>The readme says that desktops made by Overflow Action stay after the mod is
-removed.</li>
-<li>Minor bug fixes and improvements.</li>
 </ul>
 ]]></content>
         <author>

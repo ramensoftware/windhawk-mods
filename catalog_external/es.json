@@ -1829,6 +1829,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4814697c153a5cbcad1e45e33e6598a2924555e2/mods/everything-explorer-search.wh.cpp"
       }
     },
+    "explorer-32px-icons-fork": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798564115382,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798564115382,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Anixx",
+        "compilerOptions": "-lgdi32",
+        "description": "Makes the \"Medium icons\" view in Explorer 32px again, compatible with build 26x00.9725 and above",
+        "github": "https://github.com/Anixx",
+        "include": [
+          "*"
+        ],
+        "name": "Explorer 32px Icons Fork",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9472",
+      "source": {
+        "sha256": "f16d239fdb7ffc3214a3775e09f8a5d6f97d8dba80ee72ea72ef43a9eb845dc8",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ac15adcbcc04a19407f4bef7d91076127adedf4e/mods/explorer-32px-icons-fork.wh.cpp"
+      }
+    },
     "explorer-bookmarks-bar": {
       "details": {
         "defaultSorting": 9,
@@ -5408,6 +5436,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/380e3914cae8d18419fb796b96682ef555f702b7/mods/win10vd-in-win11vd.wh.cpp"
       }
     },
+    "win11-floating-taskbar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798564115382,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798564115382,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Daniel",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -ldwmapi -lshcore -lshell32 -lgdi32 -ladvapi32",
+        "description": "Makes the taskbar float and hide automatically, with Widgets, apps, tray and clock on one rounded background",
+        "github": "https://github.com/dpnnl",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Win11 Floating Taskbar",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9469",
+      "source": {
+        "sha256": "dbe2ac6691644906dfd4eb966b3f6b12a9369cb5ac97ea04ec7d895739908df0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/43ca8658f0abca270941e0f96e0c240b38c3c295/mods/win11-floating-taskbar.wh.cpp"
+      }
+    },
     "window-afterimage-trail": {
       "details": {
         "defaultSorting": 130,
@@ -5531,6 +5590,37 @@
       "source": {
         "sha256": "012569f93597643a5f639085f478b85fc0406b1863fa32aa2b8833ff857b3b2a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c2226cdb15a3684219163cfcf0dbeeb4c02ab62a/mods/windows-11-lock-screen-styler.wh.cpp"
+      }
+    },
+    "windows-11-native-custom-snap-layouts": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798564115382,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798564115382,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Hoffelhas",
+        "compilerOptions": "-lruntimeobject -lgdi32 -ldwmapi -ladvapi32 -lole32 -loleaut32 -luxtheme",
+        "description": "Native Custom Snap Layouts with a built-in layout editor (Windhawk 2.0)",
+        "github": "https://github.com/Hoffelhas",
+        "include": [
+          "explorer.exe",
+          "windhawk.exe",
+          "windhawk-mod.exe"
+        ],
+        "license": "MIT",
+        "name": "Windows 11 Native Custom Snap Layouts",
+        "version": "0.1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9454",
+      "source": {
+        "sha256": "4e0d0e8471c135ffcd9c688766fef2f7a7e6f2e6c8eff53b49ea27341ce73728",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/281679b206f29d78f7b8d1cc285e20e78fefa71f/mods/windows-11-native-custom-snap-layouts.wh.cpp"
       }
     },
     "windows-animations-plus": {
