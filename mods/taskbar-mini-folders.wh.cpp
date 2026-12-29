@@ -90,6 +90,7 @@ one next to the Start button, another one at the end.
   off, choose another position or remove the mod. A click then opens the folder
   in Explorer. The mod can't unpin it: do that yourself if you no longer need
   it, also after you rename or move the folder.
+* You can also drop an item right on the button, without waiting for the panel.
 * The taskbar draws these buttons, so they have a line below the icon like a
   running app, and the folders are in Alt+Tab too. **Close window** does
   nothing: use **Hide this mini folder** in the settings. Don't use **End task**
@@ -298,6 +299,7 @@ Tip: unpin the normal taskbar icons and keep everything in mini folders.
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 using namespace winrt::Windows::UI::Xaml;
@@ -963,6 +965,7 @@ struct FrameState {
     bool queued = false;
     bool injected = false;
     int attempts = 0;
+    HWND bar = nullptr;  // see FindButtonPlaces
 };
 
 // The taskbar icon that got extra margin to make a gap for the mini folders
@@ -1340,27 +1343,179 @@ int DraggedOverTile(wuxc::Panel const& panel, DragEventArgs const& e) {
     return -1;
 }
 
-// The mini folder whose taskbar button (kPosButtons) is under the dragged item.
-int DraggedOverButton(FrameworkElement const& repeater, DragEventArgs const& e) {
-    auto element = EnumChildElements(
-        repeater, [&e](FrameworkElement child) { return IsDragOver(child, e); });
-    if (!element) {
-        return -1;
+// Where the taskbar buttons of the mini folders (kPosButtons) are on the screen.
+struct ButtonPlace {
+    std::wstring id;  // see ButtonId
+    RECT rc{};
+
+    // The same button, not farther away than a quarter of it: the positions on
+    // two taskbars may differ by a pixel.
+    bool IsNear(const ButtonPlace& other) const {
+        return id == other.id && std::abs(rc.left - other.rc.left) <= (rc.right - rc.left) / 4 &&
+               std::abs(rc.top - other.rc.top) <= (rc.bottom - rc.top) / 4;
     }
-    // The taskbar puts the app ID of a button in its automation ID.
-    std::wstring id{Automation::AutomationProperties::GetAutomationId(element)};
-    size_t at = id.find(kButtonAppIdPrefix);
-    if (at == std::wstring::npos) {
-        return -1;
+};
+
+const UINT WM_APP_BUTTON_PLACES = WM_APP + 0x59;
+std::mutex g_buttonPlacesMutex;
+std::vector<ButtonPlace> g_buttonPlaces;
+std::atomic<bool> g_buttonPlacesQueued;
+
+bool IsTaskbarWnd(HWND hWnd) {
+    WCHAR cls[32] = L"";
+    GetClassNameW(hWnd, cls, ARRAYSIZE(cls));
+    return wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0;
+}
+
+bool FitsTaskbar(FrameworkElement const& frame, HWND bar) {
+    RECT rc;
+    return IsWindow(bar) && GetWindowRect(bar, &rc) &&
+           std::abs(frame.ActualWidth() * frame.XamlRoot().RasterizationScale() - (rc.right - rc.left)) < 3;
+}
+
+// Something is dragged over the frame: remembers which taskbar window it belongs to.
+void LearnTaskbar(FrameworkElement const& frame) {
+    POINT pt;
+    GetCursorPos(&pt);
+    HWND bar = GetAncestor(WindowFromPoint(pt), GA_ROOT);
+    if (!bar || !IsTaskbarWnd(bar) || !FitsTaskbar(frame, bar)) {
+        return;
     }
-    id.erase(0, at + wcslen(kButtonAppIdPrefix));
-    std::vector<FolderDef> folders = GetSettings().folders;
-    for (size_t i = 0; i < folders.size(); i++) {
-        if (ButtonId(folders[i].dir) == id) {
-            return (int)i;
+    if (FrameState* state = FindFrameState(frame)) {
+        state->bar = bar;
+    }
+}
+
+// The buttons of a frame, in pixels from the corner of its taskbar.
+std::vector<ButtonPlace> FindButtonsInFrame(FrameworkElement const& frame,
+                                            FrameworkElement const& repeater) {
+    std::vector<ButtonPlace> places;
+    double scale = frame.XamlRoot().RasterizationScale();
+    EnumChildElements(repeater, [&](FrameworkElement child) {
+        // The taskbar puts the app ID of a button in its automation ID.
+        std::wstring id{Automation::AutomationProperties::GetAutomationId(child)};
+        size_t at = id.find(kButtonAppIdPrefix);
+        if (at != std::wstring::npos) {
+            auto b = child.TransformToVisual(frame).TransformBounds(
+                {0, 0, (float)child.ActualWidth(), (float)child.ActualHeight()});
+            // The repeater keeps unused elements outside of the taskbar.
+            if (b.X >= 0 && b.Y >= 0) {
+                places.push_back({id.substr(at + wcslen(kButtonAppIdPrefix)),
+                                  {std::lround(b.X * scale), std::lround(b.Y * scale),
+                                   std::lround((b.X + b.Width) * scale),
+                                   std::lround((b.Y + b.Height) * scale)}});
+            }
+        }
+        return false;
+    });
+    std::sort(places.begin(), places.end(), [](const ButtonPlace& a, const ButtonPlace& b) {
+        return std::tie(a.rc.left, a.rc.top) < std::tie(b.rc.left, b.rc.top);
+    });
+    return places;
+}
+
+// XAML knows only positions inside a taskbar window, and not which window that
+// is. It's known once something was dragged over it (LearnTaskbar). Before that
+// the size tells. Taskbars of the same size mostly have the same buttons at the
+// same places, so then it doesn't matter which one is which. If they differ,
+// nothing is returned for them.
+std::vector<ButtonPlace> FindButtonPlaces() {
+    struct Found {
+        FrameworkElement frame{nullptr};
+        HWND bar = nullptr;
+        std::vector<ButtonPlace> places;
+    };
+    std::vector<Found> all;
+    for (auto& inj : g_injected) {
+        auto frame = inj.frame.get();
+        auto repeater = inj.repeater.get();
+        if (frame && repeater) {
+            FrameState* state = FindFrameState(frame);
+            HWND bar = state && state->bar && FitsTaskbar(frame, state->bar) ? state->bar : nullptr;
+            all.push_back({frame, bar, FindButtonsInFrame(frame, repeater)});
         }
     }
-    return -1;
+
+    auto guess = [&all](HWND bar) {
+        Found* first = nullptr;
+        for (auto& f : all) {
+            if (f.bar == bar) {
+                return;
+            }
+            if (f.bar || !FitsTaskbar(f.frame, bar)) {
+                continue;
+            }
+            if (!first) {
+                first = &f;
+            } else if (!std::equal(f.places.begin(), f.places.end(), first->places.begin(),
+                                   first->places.end(), [](const ButtonPlace& a, const ButtonPlace& b) {
+                                       return a.IsNear(b);
+                                   })) {
+                return;
+            }
+        }
+        if (first) {
+            first->bar = bar;
+        }
+    };
+    if (HWND bar = FindCurrentProcessTaskbarWnd()) {
+        guess(bar);
+    }
+    for (HWND bar = nullptr;
+         (bar = FindWindowExW(nullptr, bar, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr;) {
+        guess(bar);
+    }
+
+    std::vector<ButtonPlace> places;
+    for (auto& f : all) {
+        RECT rcBar;
+        if (!f.bar || !GetWindowRect(f.bar, &rcBar)) {
+            continue;
+        }
+        for (auto& place : f.places) {
+            OffsetRect(&place.rc, rcBar.left, rcBar.top);
+            if (RECT visible; IntersectRect(&visible, &place.rc, &rcBar)) {
+                places.push_back({place.id, visible});
+            }
+        }
+    }
+    return places;
+}
+
+// Popup thread, which gets the answer as WM_APP_BUTTON_PLACES.
+void RequestButtonPlaces() {
+    winrt::Windows::System::DispatcherQueue queue{nullptr};
+    {
+        std::lock_guard<std::mutex> lock(g_uiQueueMutex);
+        queue = g_uiQueue;
+    }
+    if (g_unloading || !queue || g_buttonPlacesQueued.exchange(true)) {
+        return;
+    }
+    auto pending = std::make_shared<PendingDispatchGuard>();
+    bool queued = false;
+    try {
+        queued = queue.TryEnqueue([pending]() {
+            g_buttonPlacesQueued = false;
+            if (g_unloading) {
+                return;
+            }
+            try {
+                auto places = FindButtonPlaces();
+                std::lock_guard<std::mutex> lock(g_buttonPlacesMutex);
+                g_buttonPlaces = std::move(places);
+            } catch (...) {
+                Wh_Log(L"Button places error %08X", winrt::to_hresult());
+                return;
+            }
+            PostMessage(g_popupWnd, WM_APP_BUTTON_PLACES, 0, 0);
+        });
+    } catch (...) {
+        Wh_Log(L"Queue error %08X", winrt::to_hresult());
+    }
+    if (!queued) {
+        g_buttonPlacesQueued = false;
+    }
 }
 
 bool InjectIntoFrame(FrameworkElement frame) {
@@ -1390,9 +1545,12 @@ bool InjectIntoFrame(FrameworkElement frame) {
         QueuePreviewRefresh();
         auto& inj = g_injected.emplace_back();
         inj.frame = winrt::make_weak(frame);
-        WatchDrags(inj, frame, [weak = winrt::make_weak(repeater)](DragEventArgs const& e) {
-            auto r = weak.get();
-            return r ? DraggedOverButton(r, e) : -1;
+        inj.repeater = winrt::make_weak(repeater);
+        WatchDrags(inj, frame, [weak = winrt::make_weak(frame)](DragEventArgs const&) {
+            if (auto f = weak.get()) {
+                LearnTaskbar(f);
+            }
+            return -1;  // the windows over the buttons do the rest, see ButtonCover
         });
         return true;
     }
@@ -1984,6 +2142,7 @@ constexpr UINT_PTR kTimerFloating = 3;     // see PopupState::floating
 constexpr UINT_PTR kTimerDragSpring = 4;   // waits over a folder in the panel
 constexpr UINT_PTR kTimerDropRefresh = 5;  // shows the dropped items
 constexpr UINT_PTR kTimerIconRefresh = 6;  // reads the icons again
+constexpr UINT_PTR kTimerButtonCovers = 7;   // see ButtonCover
 constexpr UINT_PTR kTimerButtonDesktop = 8;  // see ButtonsFollowDesktop
 
 // See PopupState::dropChecks.
@@ -2902,10 +3061,10 @@ void PopupDropRefresh() {
     }
 }
 
-// The drop target of the panel. The drop itself is done by the shell's own
-// drop target of the folder, so it works like in Explorer: move or copy, the
+// Drops into a folder. The drop itself is done by the shell's own drop target
+// of the folder, so it works like in Explorer: move or copy, the
 // Ctrl/Shift/Alt keys, the right button menu, name conflicts and undo.
-class PopupDropTarget : public IDropTarget {
+class FolderDropTarget : public IDropTarget {
    public:
     // A static object: not deleted by its reference count.
     STDMETHODIMP_(ULONG) AddRef() override { return 2; }
@@ -2932,7 +3091,7 @@ class PopupDropTarget : public IDropTarget {
                          IID_PPV_ARGS(m_helper.put()));
         if (m_helper) {
             POINT p{pt.x, pt.y};
-            m_helper->DragEnter(g_popupWnd, data, &p, *effect);
+            m_helper->DragEnter(Window(pt), data, &p, *effect);
         }
         return S_OK;
     }
@@ -2977,7 +3136,9 @@ class PopupDropTarget : public IDropTarget {
 
         // Now the panel may take the focus, and close like any other.
         g_popup.activateTried = true;
-        SetForegroundWindow(g_popupWnd);
+        if (IsWindowVisible(g_popupWnd)) {
+            SetForegroundWindow(g_popupWnd);
+        }
 
         ULONGLONG stamp = 0;
         ListFolder(dir, &stamp);
@@ -3003,19 +3164,18 @@ class PopupDropTarget : public IDropTarget {
         m_data = nullptr;
         m_helper = nullptr;
         m_dir = std::wstring();  // also frees the buffer
-        g_popup.springHit = kHitNone;
-        KillTimer(g_popupWnd, kTimerDragSpring);
-        SetHover(kHitNone);
+        m_failedDir = std::wstring();
+        Left();
     }
+
+   protected:
+    // The window at the point, and the folder that gets the items (may be empty).
+    virtual HWND Window(POINTL pt) = 0;
+    virtual std::wstring Locate(POINTL pt) = 0;
+    // The dragged item left the window, or was dropped.
+    virtual void Left() = 0;
 
    private:
-    void SetHover(int hit) {
-        if (g_popup.hover != hit) {
-            g_popup.hover = hit;
-            InvalidateRect(g_popupWnd, nullptr, FALSE);
-        }
-    }
-
     // True if the item dragged out of the panel is already in the folder, or if
     // the folder is that item or inside it.
     static bool IsPointlessDrop(const std::wstring& dir) {
@@ -3029,10 +3189,64 @@ class PopupDropTarget : public IDropTarget {
                 SameDir(dir.substr(0, path.size()), path));
     }
 
-    // Finds the folder under the cursor (a folder item, else the folder shown
-    // in the panel) and asks its shell drop target for the effect.
+    // Asks the shell drop target of the folder under the cursor for the effect.
     void Update(DWORD keys, POINTL pt, DWORD allowed, DWORD* effect) {
         *effect = DROPEFFECT_NONE;
+        std::wstring dir = Locate(pt);
+        if (dir != m_dir) {
+            if (m_inner) {
+                m_inner->DragLeave();
+                m_inner = nullptr;
+            }
+            if (!SameDir(dir, m_failedDir)) {
+                m_failedDir = dir;
+                m_failures = 0;
+            }
+            m_dir = dir;
+            if (dir.empty() || IsPointlessDrop(dir)) {
+                return;
+            }
+            EnsureFolderExists(dir);
+            winrt::com_ptr<IShellItem> item;
+            winrt::com_ptr<IShellFolder> folder;
+            if (SUCCEEDED(SHCreateItemFromParsingName(dir.c_str(), nullptr,
+                                                      IID_PPV_ARGS(item.put()))) &&
+                SUCCEEDED(item->BindToHandler(nullptr, BHID_SFObject,
+                                              IID_PPV_ARGS(folder.put()))) &&
+                SUCCEEDED(folder->CreateViewObject(g_popupWnd, IID_PPV_ARGS(m_inner.put())))) {
+                DWORD e = allowed;
+                if (FAILED(m_inner->DragEnter(m_data.get(), keys, pt, &e))) {
+                    m_inner = nullptr;
+                }
+            }
+            if (!m_inner && ++m_failures < 5) {
+                m_dir.clear();  // fails now and then: try again at the next move
+            }
+        }
+        if (m_inner) {
+            DWORD e = allowed;
+            if (SUCCEEDED(m_inner->DragOver(keys, pt, &e))) {
+                *effect = e;
+            }
+        }
+    }
+
+    winrt::com_ptr<IDataObject> m_data;
+    winrt::com_ptr<IDropTarget> m_inner;  // the shell's, for m_dir
+    winrt::com_ptr<IDropTargetHelper> m_helper;  // draws the drag image
+    std::wstring m_dir;
+    std::wstring m_failedDir;
+    int m_failures = 0;
+    DWORD m_enterKeys = 0;
+};
+
+// The drop target of the panel: the folder item under the cursor, else the
+// folder that is shown.
+class PopupDropTarget : public FolderDropTarget {
+   protected:
+    HWND Window(POINTL) override { return g_popupWnd; }
+
+    std::wstring Locate(POINTL pt) override {
         POINT client{pt.x, pt.y};
         ScreenToClient(g_popupWnd, &client);
         int hit = PopupHitTest(client);
@@ -3049,44 +3263,22 @@ class PopupDropTarget : public IDropTarget {
                 SetTimer(g_popupWnd, kTimerDragSpring, kDragSpringDelay, nullptr);
             }
         }
-
-        std::wstring dir = onFolder ? g_popup.items[hit].path : g_popup.dir;
-        if (dir != m_dir) {
-            if (m_inner) {
-                m_inner->DragLeave();
-                m_inner = nullptr;
-            }
-            m_dir = dir;
-            if (IsPointlessDrop(dir)) {
-                return;
-            }
-            EnsureFolderExists(dir);
-            winrt::com_ptr<IShellItem> item;
-            winrt::com_ptr<IShellFolder> folder;
-            if (SUCCEEDED(SHCreateItemFromParsingName(dir.c_str(), nullptr,
-                                                      IID_PPV_ARGS(item.put()))) &&
-                SUCCEEDED(item->BindToHandler(nullptr, BHID_SFObject,
-                                              IID_PPV_ARGS(folder.put()))) &&
-                SUCCEEDED(folder->CreateViewObject(g_popupWnd, IID_PPV_ARGS(m_inner.put())))) {
-                DWORD e = allowed;
-                if (FAILED(m_inner->DragEnter(m_data.get(), keys, pt, &e))) {
-                    m_inner = nullptr;
-                }
-            }
-        }
-        if (m_inner) {
-            DWORD e = allowed;
-            if (SUCCEEDED(m_inner->DragOver(keys, pt, &e))) {
-                *effect = e;
-            }
-        }
+        return onFolder ? g_popup.items[hit].path : g_popup.dir;
     }
 
-    winrt::com_ptr<IDataObject> m_data;
-    winrt::com_ptr<IDropTarget> m_inner;  // the shell's, for m_dir
-    winrt::com_ptr<IDropTargetHelper> m_helper;  // draws the drag image
-    std::wstring m_dir;
-    DWORD m_enterKeys = 0;
+    void Left() override {
+        g_popup.springHit = kHitNone;
+        KillTimer(g_popupWnd, kTimerDragSpring);
+        SetHover(kHitNone);
+    }
+
+   private:
+    static void SetHover(int hit) {
+        if (g_popup.hover != hit) {
+            g_popup.hover = hit;
+            InvalidateRect(g_popupWnd, nullptr, FALSE);
+        }
+    }
 };
 
 // Its COM pointers are released on the popup thread (Reset), so there is
@@ -3394,12 +3586,6 @@ LRESULT CALLBACK ButtonWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
-bool IsTaskbarWnd(HWND hWnd) {
-    WCHAR cls[32] = L"";
-    GetClassNameW(hWnd, cls, ARRAYSIZE(cls));
-    return wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0;
-}
-
 bool IsButtonWnd(HWND hWnd) {
     return std::any_of(g_buttons.begin(), g_buttons.end(),
                        [&](const FolderButton& b) { return b.wnd == hWnd; });
@@ -3450,6 +3636,162 @@ void ButtonsReturnFocus() {
     }
 }
 
+// An invisible window over a taskbar button, there only while something is being
+// dragged. It takes the drop itself. Without it the taskbar makes room to pin a
+// dragged shortcut or program, and the button moves away from the cursor
+// instead of opening its folder.
+struct ButtonCover {
+    HWND wnd = nullptr;
+    std::wstring id;
+    RECT rc{};
+    bool shown = false;
+};
+
+std::vector<ButtonCover> g_buttonCovers;
+HWND g_coverUnderDrag;
+HWINEVENTHOOK g_captureHook;
+
+class ButtonDropTarget : public FolderDropTarget {
+   protected:
+    HWND Window(POINTL pt) override {
+        auto cover = At(pt);
+        return cover ? cover->wnd : g_popupWnd.load();
+    }
+
+    std::wstring Locate(POINTL pt) override {
+        auto cover = At(pt);
+        if (!cover) {
+            Left();
+            return {};
+        }
+        std::vector<FolderDef> folders = GetSettings().folders;
+        auto folder = std::find_if(folders.begin(), folders.end(),
+                                   [&](const FolderDef& f) { return ButtonId(f.dir) == cover->id; });
+        if (folder == folders.end()) {
+            Left();
+            return {};
+        }
+        if (g_coverUnderDrag != cover->wnd) {
+            g_coverUnderDrag = cover->wnd;
+            g_popup.dragFolder = (int)(folder - folders.begin());
+            g_popup.dragAnchor = {(cover->rc.left + cover->rc.right) / 2,
+                                  (cover->rc.top + cover->rc.bottom) / 2};
+            SetTimer(g_popupWnd, kTimerDragOpen, kDragOpenDelay, nullptr);
+        }
+        return folder->dir;
+    }
+
+    void Left() override {
+        if (g_coverUnderDrag) {
+            g_coverUnderDrag = nullptr;
+            g_popup.dragFolder = -1;
+            KillTimer(g_popupWnd, kTimerDragOpen);
+        }
+    }
+
+   private:
+    static const ButtonCover* At(POINTL pt) {
+        for (auto& c : g_buttonCovers) {
+            if (c.shown && PtInRect(&c.rc, {pt.x, pt.y})) {
+                return &c;
+            }
+        }
+        return nullptr;
+    }
+};
+
+// See g_dropTarget.
+[[clang::no_destroy]] ButtonDropTarget g_buttonDropTarget;
+
+void HideButtonCovers() {
+    KillTimer(g_popupWnd, kTimerButtonCovers);
+    for (auto& c : g_buttonCovers) {
+        if (c.shown) {
+            c.shown = false;
+            ShowWindow(c.wnd, SW_HIDE);
+        }
+    }
+}
+
+void RemoveButtonCovers() {
+    HideButtonCovers();
+    if (g_captureHook) {
+        UnhookWinEvent(g_captureHook);
+        g_captureHook = nullptr;
+    }
+    if (g_buttonCovers.empty()) {
+        return;
+    }
+    for (auto& c : g_buttonCovers) {
+        RevokeDragDrop(c.wnd);
+        DestroyWindow(c.wnd);
+    }
+    // Also frees the buffer: nothing destroys it when the mod is unloaded.
+    std::vector<ButtonCover>().swap(g_buttonCovers);
+    // A drag from another process may still hold a reference.
+    CoDisconnectObject(&g_buttonDropTarget, 0);
+    g_buttonDropTarget.Reset();
+}
+
+// Runs from the start of a drag until the mouse button is released.
+void ButtonCoversTick() {
+    if (g_unloading || !MouseButtonDown()) {
+        HideButtonCovers();
+    } else {
+        RequestButtonPlaces();
+    }
+}
+
+void PlaceButtonCovers() {
+    if (g_unloading || g_buttons.empty() || !MouseButtonDown()) {
+        return;
+    }
+    std::vector<ButtonPlace> places;
+    {
+        std::lock_guard<std::mutex> lock(g_buttonPlacesMutex);
+        places = g_buttonPlaces;
+    }
+    for (size_t i = 0; i < places.size(); i++) {
+        if (i == g_buttonCovers.size()) {
+            ButtonCover c;
+            // SS_NOTIFY: else a static control lets the mouse through.
+            c.wnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                    L"Static", nullptr, WS_POPUP | SS_NOTIFY, 0, 0, 0, 0, nullptr, nullptr,
+                                    nullptr, nullptr);
+            if (!c.wnd) {
+                return;
+            }
+            // Not 0: Windows gives the mouse to a window only where it's not
+            // fully transparent.
+            SetLayeredWindowAttributes(c.wnd, 0, 1, LWA_ALPHA);
+            RegisterDragDrop(c.wnd, &g_buttonDropTarget);
+            g_buttonCovers.push_back(std::move(c));
+        }
+        ButtonCover& c = g_buttonCovers[i];
+        // Over other buttons a dragged shortcut still makes room, and the button
+        // moves. Once the cursor is over the cover the button moves back: the
+        // cover must not leave the cursor then.
+        if (c.wnd == g_coverUnderDrag || (c.shown && c.id == places[i].id && EqualRect(&c.rc, &places[i].rc))) {
+            continue;
+        }
+        c.id = places[i].id;
+        c.rc = places[i].rc;
+        c.shown = true;
+        SetWindowPos(c.wnd, HWND_TOPMOST, c.rc.left, c.rc.top, c.rc.right - c.rc.left,
+                     c.rc.bottom - c.rc.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+}
+
+// Every drag of files, in any program, gives the mouse to a window of OLE. The
+// taskbar itself notices a dragged shortcut only after a second or so.
+void CALLBACK OnCaptureStart(HWINEVENTHOOK, DWORD, HWND hWnd, LONG, LONG, DWORD, DWORD) {
+    WCHAR cls[32] = L"";
+    if (hWnd && GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) && wcscmp(cls, L"CLIPBRDWNDCLASS") == 0) {
+        SetTimer(g_popupWnd, kTimerButtonCovers, 100, nullptr);
+        ButtonCoversTick();
+    }
+}
+
 // Makes the buttons match the settings and the previews.
 void UpdateButtons() {
     Settings s = GetSettings();
@@ -3472,7 +3814,12 @@ void UpdateButtons() {
             UnhookWinEvent(g_foregroundHook);
             g_foregroundHook = nullptr;
         }
+        RemoveButtonCovers();
         return;
+    }
+    if (!g_captureHook) {
+        g_captureHook = SetWinEventHook(EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_CAPTURESTART, nullptr,
+                                        OnCaptureStart, 0, 0, WINEVENT_OUTOFCONTEXT);
     }
     if (!g_foregroundHook) {
         HWND now = GetForegroundWindow();
@@ -3585,6 +3932,10 @@ LRESULT CALLBACK PopupWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
             PopupButtonOpen((HWND)wParam);
             return 0;
 
+        case WM_APP_BUTTON_PLACES:
+            PlaceButtonCovers();
+            return 0;
+
         case WM_APP_REFRESH_PREVIEWS:
             RefreshPreviews();
             return 0;
@@ -3624,6 +3975,10 @@ LRESULT CALLBACK PopupWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     PopupHide();
                     ApplyFolderListChange();
                 }
+                return 0;
+            }
+            if (wParam == kTimerButtonCovers) {
+                ButtonCoversTick();
                 return 0;
             }
             if (wParam == kTimerButtonDesktop) {
