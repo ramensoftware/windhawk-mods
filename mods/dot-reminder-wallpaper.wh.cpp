@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              dot-reminder-wallpaper
 // @name            Dot Reminder Wallpaper
-// @description     Generates a minimalist daily dot-grid countdown wallpaper offline with Material 3 Expressive captions and light/dark themes
+// @description     Draws a minimalist daily dot-grid countdown behind desktop icons with Material 3 Expressive captions and light/dark themes
 // @version         1.0.0
 // @author          Aman Bele
 // @github          https://github.com/onenonlyaman
@@ -16,9 +16,10 @@
 /*
 # Dot Reminder Wallpaper
 
-Generates a minimalist daily dot-grid desktop wallpaper completely offline, with
-**Material 3 Expressive** styled captions, tonal containers, crisp Direct2D
-vector icons, tabular numerals, and dynamic system font pairing.
+Renders a minimalist daily dot-grid countdown as a live overlay directly behind
+your desktop icons, with **Material 3 Expressive** styled captions, tonal
+containers, crisp Direct2D vector icons, tabular numerals, and dynamic system
+font pairing.
 
 ![Expressive Pills (Dark)](https://raw.githubusercontent.com/onenonlyaman/dot-reminder-wallpaper/main/assets/expressive-pills-dark.png)
 
@@ -26,16 +27,19 @@ vector icons, tabular numerals, and dynamic system font pairing.
 
 ## Features
 
-- Runs strictly in the primary `explorer.exe` shell process (secondary folder
-  windows exit immediately).
-- Generates native physical-resolution PNGs per monitor via Direct2D,
-  DirectWrite, and WIC, applied with `IDesktopWallpaper`.
-- Checks once on startup and sleeps on a kernel waitable timer until local
-  `00:00:02`. Updates automatically on resume, clock/timezone changes, display
-  changes, Windows dark/light theme switches, and live settings updates.
-- Supports dynamic **Dark** and **Light** themes with tonal containers derived
-  from your accent color seed.
-- Persists and optionally restores the original wallpaper when disabled.
+- **Non-persistent**: Draws on a click-through child window inside `WorkerW`
+  behind the desktop icons. Never modifies your Windows wallpaper, fit mode,
+  slideshow, or Spotlight—everything vanishes cleanly when the mod is disabled
+  or unloaded.
+- **100% offline & lightweight**: Renders per-monitor native-resolution bitmaps
+  in memory using Direct2D, DirectWrite, and WIC, with zero disk writes, zero
+  network calls, and zero internal symbol hooks or PDB downloads.
+- **Event-driven updates**: Performs an initial render on startup and sleeps on
+  a DST-aware waitable timer until local `00:00:02`. Updates automatically on
+  resume, clock/timezone changes, display changes, Windows dark/light mode
+  switches, and live settings saves.
+- **Dynamic dark & light themes**: Follows `SystemUsesLightTheme` in `auto`
+  mode, deriving Material 3 tonal containers from your accent color seed.
 
 ## Caption Styles
 
@@ -52,10 +56,11 @@ vector icons, tabular numerals, and dynamic system font pairing.
 
 ## Date Defaults
 
-- Blank `startDate` defaults to next New Year (`(currentYear + 1)-01-01`).
-- Blank `targetDate` defaults to `12-31` of the start year.
-- If `targetDate` is explicitly set earlier than next New Year and `startDate`
-  is blank, `startDate` resolves to `01-01` of `targetDate`'s year.
+- Blank `startDate` defaults to January 1 of the current year (or January 1 of
+  `targetDate`'s year if an explicit `targetDate` is in a different year).
+- Blank `targetDate` defaults to December 31 of the start year.
+- Date ranges are capped at 3,660 days (10 years) so dots remain legible and
+  fast to render.
 
 ## Classic Template Placeholders (`captionFormat`)
 
@@ -70,16 +75,16 @@ vector icons, tabular numerals, and dynamic system font pairing.
 /*
 - targetDate: ""
   $name: Target Date (YYYY-MM-DD)
-  $description: End date for the dot grid countdown. Blank defaults to Dec 31 of the default start year.
+  $description: End date for the dot grid countdown. Blank defaults to Dec 31 of the start year.
 - startDate: ""
   $name: Start Date (YYYY-MM-DD)
-  $description: Optional start date. Blank defaults to next New Year (or Jan 1 of target year if target is earlier).
+  $description: Optional start date. Blank defaults to Jan 1 of the current year (or target year when targetDate is explicitly set).
 - title: ""
   $name: Title
   $description: Optional label displayed in expressive captions and via {title} in classic mode.
 - themeMode: auto
   $name: Theme Mode
-  $description: Choose dark, light, or follow the Windows app theme automatically.
+  $description: Choose dark, light, or follow the Windows mode theme automatically.
   $options:
     - auto: Auto (Follow Windows Theme)
     - dark: Dark
@@ -174,12 +179,9 @@ vector icons, tabular numerals, and dynamic system font pairing.
 - showTodayHalo: true
   $name: Today Halo Ring
   $description: Draw a subtle outer halo ring around today's dot.
-- restoreOnDisable: true
-  $name: Restore Wallpaper on Disable
-  $description: Restore the previously active wallpaper when this mod is disabled or uninstalled.
 - backgroundColor: ""
   $name: Custom Background Color (#RRGGBB)
-  $description: Optional hex override for the wallpaper background.
+  $description: Optional hex override for the overlay background.
 - filledDotColor: ""
   $name: Custom Primary Dot Color (#RRGGBB)
   $description: Optional hex override for active/filled dots.
@@ -195,106 +197,47 @@ vector icons, tabular numerals, and dynamic system font pairing.
 */
 // ==/WindhawkModSettings==
 
-#if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00
-#undef _WIN32_WINNT
-#define _WIN32_WINNT 0x0A00
-#endif
-#if !defined(NTDDI_VERSION) || NTDDI_VERSION < 0x0A000000
-#undef NTDDI_VERSION
-#define NTDDI_VERSION 0x0A000000
-#endif
-
 #include <windhawk_api.h>
+#include <windhawk_utils.h>
 
 #include <windows.h>
 #include <d2d1.h>
 #include <dwrite.h>
 #include <dwrite_1.h>
-#include <shobjidl.h>
 #include <wincodec.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
 #include <cwctype>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
 
-constexpr wchar_t kWindowClassName[] = L"DotReminderWallpaperHiddenWindow";
+using Microsoft::WRL::ComPtr;
+
+constexpr wchar_t kBroadcastClassName[] = L"DotReminderBroadcastWindow";
+constexpr wchar_t kOverlayClassName[] = L"DotReminderDesktopOverlay";
 constexpr wchar_t kFontSettingPath[] = L"captionFontFamily";
 constexpr wchar_t kDisplayFontSettingPath[] = L"captionDisplayFontFamily";
-constexpr wchar_t kStorageHasOriginal[] = L"hasSavedOriginal";
-constexpr wchar_t kStorageOriginalCount[] = L"originalMonitorCount";
-constexpr wchar_t kStorageOriginalFallback[] = L"originalWallpaperFallback";
-constexpr wchar_t kStorageOriginalPosition[] = L"originalPosition";
+constexpr wchar_t kFontOptCountKey[] = L"cachedFontOptionCount";
 constexpr UINT kDebounceTimerId = 1;
+constexpr UINT kAppSwapBuffers = WM_APP + 1;
+constexpr UINT kAppCleanup = WM_APP + 2;
 constexpr DWORD kDebounceDelayMs = 250;
-constexpr DWORD kShellWaitTimeoutMs = 30000;
-constexpr DWORD kShellPollIntervalMs = 200;
+constexpr DWORD kShellPollIntervalMs = 500;
 constexpr int kMidnightBufferSeconds = 2;
+constexpr int64_t kMaxTotalDays = 3660;
 constexpr float kPi = 3.14159265358979323846f;
 
-template <typename T>
-class ComPtr {
-   public:
-    ComPtr() noexcept = default;
-    explicit ComPtr(T* ptr) noexcept : ptr_(ptr) {}
-    ComPtr(const ComPtr& other) noexcept : ptr_(other.ptr_) {
-        if (ptr_) {
-            ptr_->AddRef();
-        }
-    }
-    ComPtr(ComPtr&& other) noexcept : ptr_(other.ptr_) {
-        other.ptr_ = nullptr;
-    }
-    ~ComPtr() { Reset(); }
-
-    ComPtr& operator=(const ComPtr& other) noexcept {
-        if (this != &other) {
-            Reset();
-            ptr_ = other.ptr_;
-            if (ptr_) {
-                ptr_->AddRef();
-            }
-        }
-        return *this;
-    }
-
-    ComPtr& operator=(ComPtr&& other) noexcept {
-        if (this != &other) {
-            Reset();
-            ptr_ = other.ptr_;
-            other.ptr_ = nullptr;
-        }
-        return *this;
-    }
-
-    T* Get() const noexcept { return ptr_; }
-    T* operator->() const noexcept { return ptr_; }
-    explicit operator bool() const noexcept { return ptr_ != nullptr; }
-
-    T** ReleaseAndGetAddressOf() noexcept {
-        Reset();
-        return &ptr_;
-    }
-
-    void Reset() noexcept {
-        if (ptr_) {
-            ptr_->Release();
-            ptr_ = nullptr;
-        }
-    }
-
-   private:
-    T* ptr_ = nullptr;
-};
-
 struct CivilDate {
-    int year = 2027;
+    int year = 2026;
     unsigned month = 1;
     unsigned day = 1;
 
@@ -369,7 +312,6 @@ struct ModSettings {
     int gridColumns = 0;
     int dotScale = 100;
     bool showTodayHalo = true;
-    bool restoreOnDisable = true;
     ColorRgb backgroundColor;
     ColorRgb filledDotColor;
     ColorRgb dimDotColor;
@@ -384,7 +326,6 @@ struct ResolvedPalette {
     D2D1_COLOR_F dimDot{};
     D2D1_COLOR_F todayDot{};
     D2D1_COLOR_F todayHalo{};
-    D2D1_COLOR_F captionText{};
     D2D1_COLOR_F onSurface{};
     D2D1_COLOR_F onSurfaceVariant{};
     D2D1_COLOR_F surfaceContainer{};
@@ -409,18 +350,39 @@ struct ProgressMetrics {
     std::wstring status;
 };
 
-struct MonitorTarget {
-    std::wstring id;
-    int index = 0;
+struct MonitorRectTarget {
+    std::wstring deviceName;
+    RECT screenRect{};
+    int localX = 0;
+    int localY = 0;
     int width = 0;
     int height = 0;
 };
 
-struct CachedMonitorRender {
-    std::wstring monitorId;
-    std::wstring renderKey;
-    std::wstring activePath;
-    int activeSlot = 0;
+struct RenderedMonitorBuffer {
+    std::wstring deviceName;
+    int localX = 0;
+    int localY = 0;
+    int width = 0;
+    int height = 0;
+    std::vector<uint8_t> pixels;
+};
+
+struct OverlayBitmapEntry {
+    int localX = 0;
+    int localY = 0;
+    int width = 0;
+    int height = 0;
+    HBITMAP bitmap = nullptr;
+};
+
+struct RunFromThreadParam {
+    using Callback = void (*)(void*);
+    Callback proc = nullptr;
+    void* context = nullptr;
+    UINT msg = 0;
+    DWORD targetThreadId = 0;
+    bool executed = false;
 };
 
 class GlobalState {
@@ -431,14 +393,83 @@ class GlobalState {
     HANDLE refreshEvent = nullptr;
     HANDLE midnightTimer = nullptr;
     HANDLE workerThread = nullptr;
-    HWND hiddenWindow = nullptr;
+    HWND broadcastWindow = nullptr;
+    HWND overlayWindow = nullptr;
+    HWND workerWParent = nullptr;
+    bool overlayClassRegistered = false;
     ModSettings settings{};
     uint64_t settingsVersion = 0;
-    std::vector<CachedMonitorRender> cache{};
+    std::wstring lastRenderKey;
+    std::vector<RenderedMonitorBuffer> pendingBuffers;
+    bool hasPendingBuffers = false;
+    std::vector<OverlayBitmapEntry> activeBitmaps;
     bool fontsPopulated = false;
 };
 
 GlobalState g_state;
+RunFromThreadParam* g_activeHookParam = nullptr;
+
+HMODULE GetCurrentModuleHandle() noexcept {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&GetCurrentModuleHandle),
+                            &module)) {
+        return nullptr;
+    }
+    return module;
+}
+
+LRESULT CALLBACK RunFromThreadHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION && g_activeHookParam) {
+        const auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+        if (cwp && cwp->message == g_activeHookParam->msg &&
+            GetCurrentThreadId() == g_activeHookParam->targetThreadId &&
+            !g_activeHookParam->executed) {
+            g_activeHookParam->executed = true;
+            g_activeHookParam->proc(g_activeHookParam->context);
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+bool RunFromWindowThread(HWND hwnd,
+                         RunFromThreadParam::Callback proc,
+                         void* context) {
+    DWORD targetPid = 0;
+    DWORD targetThreadId = GetWindowThreadProcessId(hwnd, &targetPid);
+    if (!targetThreadId || targetPid != GetCurrentProcessId()) {
+        return false;
+    }
+    if (targetThreadId == GetCurrentThreadId()) {
+        proc(context);
+        return true;
+    }
+
+    UINT msg = RegisterWindowMessageW(L"DotReminderRunFromWindowThread");
+    if (!msg) {
+        return false;
+    }
+
+    RunFromThreadParam param{};
+    param.proc = proc;
+    param.context = context;
+    param.msg = msg;
+    param.targetThreadId = targetThreadId;
+    g_activeHookParam = &param;
+
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunFromThreadHookProc,
+                                   nullptr, targetThreadId);
+    if (!hook) {
+        g_activeHookParam = nullptr;
+        return false;
+    }
+
+    SendMessageW(hwnd, msg, 0, 0);
+    UnhookWindowsHookEx(hook);
+    g_activeHookParam = nullptr;
+    return param.executed;
+}
 
 std::wstring TrimWhitespace(std::wstring_view input) {
     size_t start = 0;
@@ -461,12 +492,8 @@ std::wstring ToUpperString(const std::wstring& input) {
 }
 
 std::wstring ReadStringSetting(PCWSTR name) {
-    PCWSTR raw = Wh_GetStringSetting(name);
-    std::wstring result = raw ? raw : L"";
-    if (raw) {
-        Wh_FreeStringSetting(raw);
-    }
-    return result;
+    auto value = WindhawkUtils::StringSetting::make(name);
+    return value.get();
 }
 
 bool IsLeapYear(int year) noexcept {
@@ -641,11 +668,16 @@ bool IsSystemLightTheme() noexcept {
     LONG status = RegGetValueW(
         HKEY_CURRENT_USER,
         L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &dataSize);
-    if (status != ERROR_SUCCESS) {
-        return false;
+        L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &dataSize);
+    if (status == ERROR_SUCCESS) {
+        return value != 0;
     }
-    return value != 0;
+    dataSize = sizeof(value);
+    status = RegGetValueW(
+        HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &dataSize);
+    return status == ERROR_SUCCESS && value != 0;
 }
 
 ResolvedPalette ResolvePalette(const ModSettings& settings) noexcept {
@@ -679,7 +711,6 @@ ResolvedPalette ResolvePalette(const ModSettings& settings) noexcept {
                                        settings.captionTextColor.b)
                           : ToD2DColor(24, 24, 27);
         p.onSurfaceVariant = MixColor(p.background, p.onSurface, 0.60f, 1.0f);
-        p.captionText = p.onSurfaceVariant;
         p.surfaceContainer = MixColor(p.background, black, 0.048f, 1.0f);
         p.surfaceContainerHigh = MixColor(p.background, black, 0.088f, 1.0f);
         p.outlineVariant = MixColor(p.background, black, 0.11f, 0.90f);
@@ -700,7 +731,6 @@ ResolvedPalette ResolvePalette(const ModSettings& settings) noexcept {
                                        settings.captionTextColor.b)
                           : ToD2DColor(242, 242, 247);
         p.onSurfaceVariant = MixColor(p.background, p.onSurface, 0.64f, 1.0f);
-        p.captionText = p.onSurfaceVariant;
         p.surfaceContainer = MixColor(p.background, white, 0.062f, 1.0f);
         p.surfaceContainerHigh = MixColor(p.background, white, 0.105f, 1.0f);
         p.outlineVariant = MixColor(p.background, white, 0.12f, 0.85f);
@@ -817,32 +847,17 @@ ModSettings LoadSettingsFromWindhawk() {
         TrimWhitespace(ReadStringSetting(L"captionFontWeight")),
         DWRITE_FONT_WEIGHT_MEDIUM);
 
-    s.captionFontSize = Wh_GetIntSetting(L"captionFontSize");
-    s.captionFontSize = std::clamp(s.captionFontSize, 0, 200);
+    s.captionFontSize = std::clamp(Wh_GetIntSetting(L"captionFontSize"), 0, 200);
+    s.captionLetterSpacing =
+        std::clamp(Wh_GetIntSetting(L"captionLetterSpacing"), -10, 20);
+    s.captionLineSpacing =
+        std::clamp(Wh_GetIntSetting(L"captionLineSpacing"), 100, 250);
 
-    s.captionLetterSpacing = Wh_GetIntSetting(L"captionLetterSpacing");
-    s.captionLetterSpacing = std::clamp(s.captionLetterSpacing, -10, 20);
-
-    s.captionLineSpacing = Wh_GetIntSetting(L"captionLineSpacing");
-    if (s.captionLineSpacing < 100) {
-        s.captionLineSpacing = 125;
-    } else if (s.captionLineSpacing > 250) {
-        s.captionLineSpacing = 250;
-    }
-
-    s.gridColumns = Wh_GetIntSetting(L"gridColumns");
-    if (s.gridColumns < 0) {
-        s.gridColumns = 0;
-    }
-
-    s.dotScale = Wh_GetIntSetting(L"dotScale");
-    if (s.dotScale <= 0) {
-        s.dotScale = 100;
-    }
-    s.dotScale = std::clamp(s.dotScale, 50, 150);
+    s.gridColumns = std::max(0, Wh_GetIntSetting(L"gridColumns"));
+    int rawScale = Wh_GetIntSetting(L"dotScale");
+    s.dotScale = (rawScale <= 0) ? 100 : std::clamp(rawScale, 50, 150);
 
     s.showTodayHalo = Wh_GetIntSetting(L"showTodayHalo") != 0;
-    s.restoreOnDisable = Wh_GetIntSetting(L"restoreOnDisable") != 0;
 
     s.backgroundColor = ParseHexColor(ReadStringSetting(L"backgroundColor"));
     s.filledDotColor = ParseHexColor(ReadStringSetting(L"filledDotColor"));
@@ -860,7 +875,6 @@ bool ComputeProgress(const ModSettings& settings,
         return false;
     }
 
-    CivilDate nextNewYear{today.year + 1, 1, 1};
     CivilDate start{};
     CivilDate target{};
 
@@ -879,11 +893,8 @@ bool ComputeProgress(const ModSettings& settings,
     }
 
     if (!hasExplicitStart) {
-        start = nextNewYear;
-        if (hasExplicitTarget &&
-            DaysFromCivil(target) < DaysFromCivil(start)) {
-            start = {target.year, 1, 1};
-        }
+        start = hasExplicitTarget ? CivilDate{target.year, 1, 1}
+                                  : CivilDate{today.year, 1, 1};
     }
 
     if (!hasExplicitTarget) {
@@ -900,11 +911,21 @@ bool ComputeProgress(const ModSettings& settings,
         return false;
     }
 
+    int64_t totalDays = targetNum - startNum + 1;
+    if (totalDays > kMaxTotalDays) {
+        Wh_Log(L"Date range of %lld days exceeds cap of %lld days; clamping targetDate",
+               static_cast<long long>(totalDays),
+               static_cast<long long>(kMaxTotalDays));
+        targetNum = startNum + kMaxTotalDays - 1;
+        target = CivilFromDays(targetNum);
+        totalDays = kMaxTotalDays;
+    }
+
     ProgressMetrics m{};
     m.today = today;
     m.start = start;
     m.target = target;
-    m.totalDays = targetNum - startNum + 1;
+    m.totalDays = totalDays;
 
     if (todayNum < startNum) {
         m.elapsedDays = 0;
@@ -1052,6 +1073,14 @@ std::wstring ResolveCaptionText(const ModSettings& settings,
     return normalized;
 }
 
+std::wstring MakeDynamicSelectKey(PCWSTR settingPath, PCWSTR value) {
+    std::wstring key = L"::wh_select_option::";
+    key.append(settingPath);
+    key.append(L"::");
+    key.append(value);
+    return key;
+}
+
 bool PopulateInstalledFontOptions() {
     ComPtr<IDWriteFactory> dwriteFactory;
     HRESULT hr = DWriteCreateFactory(
@@ -1127,39 +1156,44 @@ bool PopulateInstalledFontOptions() {
                     }),
         families.end());
 
-    auto makeOptionStorageName = [](PCWSTR settingPath, PCWSTR value) {
-        std::wstring optionName = L"::wh_select_option::";
-        optionName.append(settingPath);
-        optionName.append(L"::");
-        optionName.append(value);
-        return optionName;
-    };
-
-    constexpr PCWSTR kFontOptCountKey = L"cachedFontOptionCount";
     int prevCount = Wh_GetIntValue(kFontOptCountKey, 0);
+    std::vector<std::wstring> prevFamilies;
+    prevFamilies.reserve(std::max(0, prevCount));
     wchar_t prevKey[48]{};
     wchar_t prevVal[256]{};
     for (int i = 0; i < prevCount; ++i) {
         swprintf_s(prevKey, L"cachedFontOption_%d", i);
         size_t len = Wh_GetStringValue(prevKey, prevVal, ARRAYSIZE(prevVal));
         if (len > 0) {
-            Wh_DeleteValue(
-                makeOptionStorageName(kFontSettingPath, prevVal).c_str());
-            Wh_DeleteValue(
-                makeOptionStorageName(kDisplayFontSettingPath, prevVal).c_str());
+            prevFamilies.emplace_back(prevVal, len);
         }
+    }
+
+    if (prevFamilies == families && prevCount == static_cast<int>(families.size())) {
+        return true;
+    }
+
+    for (const auto& oldName : prevFamilies) {
+        Wh_DeleteValue(
+            MakeDynamicSelectKey(kFontSettingPath, oldName.c_str()).c_str());
+        Wh_DeleteValue(
+            MakeDynamicSelectKey(kDisplayFontSettingPath, oldName.c_str())
+                .c_str());
+    }
+    for (int i = static_cast<int>(families.size()); i < prevCount; ++i) {
+        swprintf_s(prevKey, L"cachedFontOption_%d", i);
         Wh_DeleteValue(prevKey);
     }
 
-    Wh_SetStringValue(makeOptionStorageName(kDisplayFontSettingPath, L"").c_str(),
+    Wh_SetStringValue(MakeDynamicSelectKey(kDisplayFontSettingPath, L"").c_str(),
                       L"Auto (Match System Display / Body Font)");
     int savedCount = 0;
     for (const auto& familyName : families) {
         Wh_SetStringValue(
-            makeOptionStorageName(kFontSettingPath, familyName.c_str()).c_str(),
+            MakeDynamicSelectKey(kFontSettingPath, familyName.c_str()).c_str(),
             familyName.c_str());
         Wh_SetStringValue(
-            makeOptionStorageName(kDisplayFontSettingPath, familyName.c_str())
+            MakeDynamicSelectKey(kDisplayFontSettingPath, familyName.c_str())
                 .c_str(),
             familyName.c_str());
         swprintf_s(prevKey, L"cachedFontOption_%d", savedCount);
@@ -1275,10 +1309,7 @@ MeasuredText BuildTextLayout(IDWriteFactory* dwriteFactory,
 
     if (std::fabs(letterSpacingEm) > 0.0001f) {
         ComPtr<IDWriteTextLayout1> layout1;
-        if (SUCCEEDED(out.layout->QueryInterface(
-                __uuidof(IDWriteTextLayout1),
-                reinterpret_cast<void**>(layout1.ReleaseAndGetAddressOf()))) &&
-            layout1) {
+        if (SUCCEEDED(out.layout.As(&layout1)) && layout1) {
             float spacingDip = fontSize * letterSpacingEm;
             layout1->SetCharacterSpacing(spacingDip * 0.5f, spacingDip * 0.5f,
                                          0.0f, fullRange);
@@ -1845,8 +1876,9 @@ void RenderExpressivePillsCaption(ID2D1RenderTarget* rt,
             break;
     }
     const float minEdge = 24.0f * scale;
-    startX = std::clamp(startX, minEdge,
-                        std::max(minEdge, static_cast<float>(width) - minEdge - totalWidth));
+    startX = std::clamp(
+        startX, minEdge,
+        std::max(minEdge, static_cast<float>(width) - minEdge - totalWidth));
 
     const float pillTop =
         layout.captionTop + (layout.captionHeight - pillH) * 0.5f;
@@ -2333,11 +2365,7 @@ void RenderClassicCaption(ID2D1RenderTarget* rt,
             static_cast<float>(settings.captionLetterSpacing) / 100.0f;
         if (std::fabs(letterEm) > 0.0001f) {
             ComPtr<IDWriteTextLayout1> layout1;
-            if (SUCCEEDED(textLayout->QueryInterface(
-                    __uuidof(IDWriteTextLayout1),
-                    reinterpret_cast<void**>(
-                        layout1.ReleaseAndGetAddressOf()))) &&
-                layout1) {
+            if (SUCCEEDED(textLayout.As(&layout1)) && layout1) {
                 float spacingDip = layout.fontSize * letterEm;
                 layout1->SetCharacterSpacing(spacingDip * 0.5f,
                                              spacingDip * 0.5f, 0.0f,
@@ -2350,114 +2378,20 @@ void RenderClassicCaption(ID2D1RenderTarget* rt,
     }
 }
 
-bool SaveWicBitmapToPngAtomic(IWICImagingFactory* wicFactory,
-                              IWICBitmap* bitmap,
-                              const std::wstring& destinationPath) {
-    std::wstring tempPath = destinationPath + L".tmp";
-
-    ComPtr<IWICStream> stream;
-    HRESULT hr = wicFactory->CreateStream(stream.ReleaseAndGetAddressOf());
-    if (FAILED(hr) || !stream) {
-        Wh_Log(L"CreateStream failed: 0x%08X", hr);
-        return false;
-    }
-
-    hr = stream->InitializeFromFilename(tempPath.c_str(), GENERIC_WRITE);
-    if (FAILED(hr)) {
-        Wh_Log(L"InitializeFromFilename failed for %s: 0x%08X", tempPath.c_str(),
-               hr);
-        return false;
-    }
-
-    ComPtr<IWICBitmapEncoder> encoder;
-    hr = wicFactory->CreateEncoder(GUID_ContainerFormatPng, nullptr,
-                                   encoder.ReleaseAndGetAddressOf());
-    if (FAILED(hr) || !encoder) {
-        Wh_Log(L"CreateEncoder failed: 0x%08X", hr);
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    hr = encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache);
-    if (FAILED(hr)) {
-        Wh_Log(L"Encoder Initialize failed: 0x%08X", hr);
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    ComPtr<IWICBitmapFrameEncode> frame;
-    hr = encoder->CreateNewFrame(frame.ReleaseAndGetAddressOf(), nullptr);
-    if (FAILED(hr) || !frame) {
-        Wh_Log(L"CreateNewFrame failed: 0x%08X", hr);
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    hr = frame->Initialize(nullptr);
-    if (FAILED(hr)) {
-        Wh_Log(L"Frame Initialize failed: 0x%08X", hr);
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    UINT width = 0;
-    UINT height = 0;
-    bitmap->GetSize(&width, &height);
-    hr = frame->SetSize(width, height);
-    if (FAILED(hr)) {
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
-    hr = frame->SetPixelFormat(&format);
-    if (FAILED(hr)) {
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    hr = frame->WriteSource(bitmap, nullptr);
-    if (FAILED(hr)) {
-        Wh_Log(L"WriteSource failed: 0x%08X", hr);
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    hr = frame->Commit();
-    if (FAILED(hr)) {
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    hr = encoder->Commit();
-    if (FAILED(hr)) {
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    stream.Reset();
-    encoder.Reset();
-    frame.Reset();
-
-    if (!MoveFileExW(tempPath.c_str(), destinationPath.c_str(),
-                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        Wh_Log(L"MoveFileExW failed for %s: %lu", destinationPath.c_str(),
-               GetLastError());
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    return true;
+bool ShouldStop() noexcept {
+    return g_state.stopEvent &&
+           WaitForSingleObject(g_state.stopEvent, 0) == WAIT_OBJECT_0;
 }
 
-bool RenderWallpaperPng(int width,
-                        int height,
-                        const ModSettings& settings,
-                        const ProgressMetrics& metrics,
-                        const ResolvedPalette& palette,
-                        const std::wstring& classicCaption,
-                        const std::wstring& outputPath) {
-    if (width <= 0 || height <= 0) {
+bool RenderMonitorToWicBitmap(int width,
+                              int height,
+                              const ModSettings& settings,
+                              const ProgressMetrics& metrics,
+                              const ResolvedPalette& palette,
+                              const std::wstring& classicCaption,
+                              IWICImagingFactory** outWicFactory,
+                              IWICBitmap** outBitmap) {
+    if (width <= 0 || height <= 0 || !outWicFactory || !outBitmap) {
         return false;
     }
 
@@ -2538,6 +2472,10 @@ bool RenderWallpaperPng(int width,
 
     const float halfPitch = layout.pitch * 0.5f;
     for (int64_t i = 0; i < metrics.totalDays; ++i) {
+        if ((i % (static_cast<int64_t>(layout.cols) * 8)) == 0 && ShouldStop()) {
+            rt->EndDraw();
+            return false;
+        }
         int row = static_cast<int>(i / layout.cols);
         int col = static_cast<int>(i % layout.cols);
         float cx = layout.gridLeft + static_cast<float>(col) * layout.pitch +
@@ -2615,178 +2553,345 @@ bool RenderWallpaperPng(int width,
         return false;
     }
 
-    return SaveWicBitmapToPngAtomic(wicFactory.Get(), wicBitmap.Get(),
-                                    outputPath);
+    *outWicFactory = wicFactory.Detach();
+    *outBitmap = wicBitmap.Detach();
+    return true;
 }
 
-std::wstring GetStorageDirectory() {
-    wchar_t buffer[MAX_PATH * 2]{};
-    size_t len = Wh_GetModStoragePath(buffer, ARRAYSIZE(buffer));
-    if (len == 0) {
-        return L"";
-    }
-    CreateDirectoryW(buffer, nullptr);
-    return std::wstring(buffer, len);
-}
-
-bool PathStartsWithNoCase(const std::wstring& path,
-                          const std::wstring& prefix) noexcept {
-    if (prefix.empty() || path.size() < prefix.size()) {
+bool RenderMonitorToBuffer(const MonitorRectTarget& mon,
+                           const ModSettings& settings,
+                           const ProgressMetrics& metrics,
+                           const ResolvedPalette& palette,
+                           const std::wstring& classicCaption,
+                           RenderedMonitorBuffer* outBuffer) {
+    ComPtr<IWICImagingFactory> wicFactory;
+    ComPtr<IWICBitmap> wicBitmap;
+    if (!RenderMonitorToWicBitmap(mon.width, mon.height, settings, metrics,
+                                  palette, classicCaption,
+                                  wicFactory.ReleaseAndGetAddressOf(),
+                                  wicBitmap.ReleaseAndGetAddressOf())) {
         return false;
     }
-    return CompareStringOrdinal(path.c_str(), static_cast<int>(prefix.size()),
-                                prefix.c_str(), static_cast<int>(prefix.size()),
-                                TRUE) == CSTR_EQUAL;
+
+    UINT stride = static_cast<UINT>(mon.width) * 4;
+    UINT bufferSize = stride * static_cast<UINT>(mon.height);
+    outBuffer->deviceName = mon.deviceName;
+    outBuffer->localX = mon.localX;
+    outBuffer->localY = mon.localY;
+    outBuffer->width = mon.width;
+    outBuffer->height = mon.height;
+    outBuffer->pixels.resize(bufferSize);
+
+    HRESULT hr =
+        wicBitmap->CopyPixels(nullptr, stride, bufferSize, outBuffer->pixels.data());
+    if (FAILED(hr)) {
+        Wh_Log(L"CopyPixels failed: 0x%08X", hr);
+        return false;
+    }
+    return true;
 }
 
-bool FileExists(const std::wstring& path) noexcept {
-    DWORD attrs = GetFileAttributesW(path.c_str());
-    return attrs != INVALID_FILE_ATTRIBUTES &&
-           (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
+HWND GetProgmanWindow() noexcept {
+    HWND progman = FindWindowW(L"Progman", nullptr);
+    if (!progman) {
+        return nullptr;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(progman, &pid);
+    if (pid != GetCurrentProcessId()) {
+        return nullptr;
+    }
+    return progman;
 }
 
-std::wstring MakeIndexedStorageKey(PCWSTR prefix, int index) {
-    wchar_t buf[64]{};
-    swprintf_s(buf, L"%s_%d", prefix, index);
-    return buf;
+HWND FindDesktopOverlayParent(HWND* outDefView) {
+    if (outDefView) {
+        *outDefView = nullptr;
+    }
+    HWND hProgman = GetProgmanWindow();
+    if (!hProgman) {
+        return nullptr;
+    }
+
+    SendMessageW(hProgman, 0x052C, 0xD, 0);
+    SendMessageW(hProgman, 0x052C, 0xD, 1);
+
+    struct SearchCtx {
+        HWND workerW = nullptr;
+        HWND defView = nullptr;
+    } ctx{};
+
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            auto* c = reinterpret_cast<SearchCtx*>(lParam);
+            HWND dv = FindWindowExW(hWnd, nullptr, L"SHELLDLL_DefView", nullptr);
+            if (!dv) {
+                return TRUE;
+            }
+            c->defView = dv;
+            HWND worker = FindWindowExW(nullptr, hWnd, L"WorkerW", nullptr);
+            if (worker) {
+                c->workerW = worker;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+
+    if (!ctx.workerW) {
+        SendMessageW(hProgman, 0x052C, 0, 0);
+        EnumWindows(
+            [](HWND hWnd, LPARAM lParam) -> BOOL {
+                auto* c = reinterpret_cast<SearchCtx*>(lParam);
+                HWND dv =
+                    FindWindowExW(hWnd, nullptr, L"SHELLDLL_DefView", nullptr);
+                if (!dv) {
+                    return TRUE;
+                }
+                c->defView = dv;
+                HWND worker =
+                    FindWindowExW(nullptr, hWnd, L"WorkerW", nullptr);
+                if (worker) {
+                    c->workerW = worker;
+                    return FALSE;
+                }
+                return TRUE;
+            },
+            reinterpret_cast<LPARAM>(&ctx));
+    }
+
+    if (!ctx.workerW) {
+        ctx.workerW = FindWindowExW(hProgman, nullptr, L"WorkerW", nullptr);
+    }
+    if (!ctx.workerW) {
+        ctx.workerW = hProgman;
+    }
+
+    if (outDefView) {
+        *outDefView = ctx.defView;
+    }
+    return ctx.workerW;
 }
 
-std::wstring ReadStorageString(PCWSTR name) {
-    wchar_t buf[MAX_PATH * 4]{};
-    size_t len = Wh_GetStringValue(name, buf, ARRAYSIZE(buf));
-    return std::wstring(buf, len);
+void ClearActiveBitmaps() {
+    for (auto& entry : g_state.activeBitmaps) {
+        if (entry.bitmap) {
+            DeleteObject(entry.bitmap);
+            entry.bitmap = nullptr;
+        }
+    }
+    g_state.activeBitmaps.clear();
 }
 
-void SaveOriginalWallpaperIfNeeded(IDesktopWallpaper* desktopWallpaper,
-                                   const std::wstring& storageDir) {
-    if (Wh_GetIntValue(kStorageHasOriginal, 0) != 0) {
+void ApplyPendingBuffersOnOverlayThread(HWND hwnd) {
+    std::vector<RenderedMonitorBuffer> incoming;
+    EnterCriticalSection(&g_state.lock);
+    if (g_state.hasPendingBuffers) {
+        incoming = std::move(g_state.pendingBuffers);
+        g_state.hasPendingBuffers = false;
+    }
+    LeaveCriticalSection(&g_state.lock);
+
+    if (incoming.empty()) {
         return;
     }
 
-    DESKTOP_WALLPAPER_POSITION pos = DWPOS_FILL;
-    if (SUCCEEDED(desktopWallpaper->GetPosition(&pos))) {
-        Wh_SetIntValue(kStorageOriginalPosition, static_cast<int>(pos));
-    }
+    ClearActiveBitmaps();
 
-    UINT count = 0;
-    if (SUCCEEDED(desktopWallpaper->GetMonitorDevicePathCount(&count)) &&
-        count > 0) {
-        int savedCount = 0;
-        for (UINT i = 0; i < count; ++i) {
-            LPWSTR monitorId = nullptr;
-            if (FAILED(desktopWallpaper->GetMonitorDevicePathAt(i, &monitorId)) ||
-                !monitorId) {
-                continue;
-            }
-            LPWSTR wpPath = nullptr;
-            if (SUCCEEDED(desktopWallpaper->GetWallpaper(monitorId, &wpPath)) &&
-                wpPath) {
-                std::wstring wpStr(wpPath);
-                if (!PathStartsWithNoCase(wpStr, storageDir)) {
-                    Wh_SetStringValue(
-                        MakeIndexedStorageKey(L"origMonId", savedCount).c_str(),
-                        monitorId);
-                    Wh_SetStringValue(
-                        MakeIndexedStorageKey(L"origMonPath", savedCount).c_str(),
-                        wpStr.c_str());
-                    ++savedCount;
-                }
-                CoTaskMemFree(wpPath);
-            }
-            CoTaskMemFree(monitorId);
+    for (const auto& buf : incoming) {
+        if (buf.width <= 0 || buf.height <= 0 || buf.pixels.empty()) {
+            continue;
         }
-        Wh_SetIntValue(kStorageOriginalCount, savedCount);
-    }
+        BITMAPINFO bmi{};
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = buf.width;
+        bmi.bmiHeader.biHeight = -buf.height;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
 
-    wchar_t fallbackPath[MAX_PATH * 2]{};
-    if (SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(fallbackPath),
-                              fallbackPath, 0)) {
-        std::wstring fb(fallbackPath);
-        if (!PathStartsWithNoCase(fb, storageDir)) {
-            Wh_SetStringValue(kStorageOriginalFallback, fb.c_str());
+        void* bits = nullptr;
+        HBITMAP hbmp = CreateDIBSection(nullptr, &bmi, DIB_RGB_COLORS, &bits,
+                                        nullptr, 0);
+        if (!hbmp || !bits) {
+            if (hbmp) {
+                DeleteObject(hbmp);
+            }
+            continue;
         }
+        std::memcpy(bits, buf.pixels.data(), buf.pixels.size());
+        g_state.activeBitmaps.push_back(
+            {buf.localX, buf.localY, buf.width, buf.height, hbmp});
     }
 
-    Wh_SetIntValue(kStorageHasOriginal, 1);
+    if (g_state.workerWParent) {
+        RECT parentRc{};
+        GetClientRect(g_state.workerWParent, &parentRc);
+        SetWindowPos(hwnd, nullptr, 0, 0, parentRc.right - parentRc.left,
+                     parentRc.bottom - parentRc.top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    InvalidateRect(hwnd, nullptr, FALSE);
 }
 
-void RestoreOriginalWallpaper() {
-    if (Wh_GetIntValue(kStorageHasOriginal, 0) == 0) {
-        return;
-    }
-
-    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    bool uninitCom = SUCCEEDED(hr);
-
-    ComPtr<IDesktopWallpaper> desktopWallpaper;
-    HRESULT wpHr = CoCreateInstance(
-        CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
-        __uuidof(IDesktopWallpaper),
-        reinterpret_cast<void**>(desktopWallpaper.ReleaseAndGetAddressOf()));
-
-    int savedCount = Wh_GetIntValue(kStorageOriginalCount, 0);
-    if (SUCCEEDED(wpHr) && desktopWallpaper) {
-        int savedPos = Wh_GetIntValue(kStorageOriginalPosition, -1);
-        if (savedPos >= DWPOS_CENTER && savedPos <= DWPOS_SPAN) {
-            desktopWallpaper->SetPosition(
-                static_cast<DESKTOP_WALLPAPER_POSITION>(savedPos));
-        }
-
-        bool restoredAny = false;
-        for (int i = 0; i < savedCount; ++i) {
-            std::wstring monId = ReadStorageString(
-                MakeIndexedStorageKey(L"origMonId", i).c_str());
-            std::wstring wpPath = ReadStorageString(
-                MakeIndexedStorageKey(L"origMonPath", i).c_str());
-            if (!monId.empty() && (wpPath.empty() || FileExists(wpPath))) {
-                if (SUCCEEDED(desktopWallpaper->SetWallpaper(monId.c_str(),
-                                                             wpPath.c_str()))) {
-                    restoredAny = true;
+LRESULT CALLBACK OverlayWindowProc(HWND hwnd,
+                                   UINT msg,
+                                   WPARAM wParam,
+                                   LPARAM lParam) {
+    switch (msg) {
+        case kAppSwapBuffers:
+            ApplyPendingBuffersOnOverlayThread(hwnd);
+            return 0;
+        case kAppCleanup:
+            ClearActiveBitmaps();
+            DestroyWindow(hwnd);
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps{};
+            HDC hdc = BeginPaint(hwnd, &ps);
+            if (hdc && !g_state.activeBitmaps.empty()) {
+                HDC memDc = CreateCompatibleDC(hdc);
+                if (memDc) {
+                    for (const auto& entry : g_state.activeBitmaps) {
+                        if (!entry.bitmap) {
+                            continue;
+                        }
+                        HGDIOBJ oldObj = SelectObject(memDc, entry.bitmap);
+                        BitBlt(hdc, entry.localX, entry.localY, entry.width,
+                               entry.height, memDc, 0, 0, SRCCOPY);
+                        SelectObject(memDc, oldObj);
+                    }
+                    DeleteDC(memDc);
                 }
             }
+            EndPaint(hwnd, &ps);
+            return 0;
         }
+        case WM_NCDESTROY:
+            g_state.overlayWindow = nullptr;
+            break;
+        default:
+            break;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
 
-        if (!restoredAny) {
-            std::wstring fb = ReadStorageString(kStorageOriginalFallback);
-            if (!fb.empty() && FileExists(fb)) {
-                desktopWallpaper->SetWallpaper(nullptr, fb.c_str());
+bool EnsureOverlayWindowCreated() {
+    if (g_state.overlayWindow && IsWindow(g_state.overlayWindow)) {
+        return true;
+    }
+
+    HWND defView = nullptr;
+    HWND hWorkerW = FindDesktopOverlayParent(&defView);
+    if (!hWorkerW) {
+        return false;
+    }
+
+    struct CreateCtx {
+        HWND parent = nullptr;
+        HWND defView = nullptr;
+        bool ok = false;
+    } ctx{hWorkerW, defView, false};
+
+    RunFromWindowThread(
+        hWorkerW,
+        [](void* raw) {
+            auto* c = static_cast<CreateCtx*>(raw);
+            HMODULE mod = GetCurrentModuleHandle();
+            if (!mod) {
+                Wh_Log(L"GetCurrentModuleHandle failed");
+                return;
             }
-        }
-        desktopWallpaper.Reset();
-    } else {
-        std::wstring fb = ReadStorageString(kStorageOriginalFallback);
-        if (!fb.empty() && FileExists(fb)) {
-            SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0,
-                                  const_cast<LPWSTR>(fb.c_str()),
-                                  SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-        }
-    }
 
-    for (int i = 0; i < savedCount; ++i) {
-        Wh_DeleteValue(MakeIndexedStorageKey(L"origMonId", i).c_str());
-        Wh_DeleteValue(MakeIndexedStorageKey(L"origMonPath", i).c_str());
-    }
-    Wh_DeleteValue(kStorageOriginalCount);
-    Wh_DeleteValue(kStorageOriginalFallback);
-    Wh_DeleteValue(kStorageOriginalPosition);
-    Wh_DeleteValue(kStorageHasOriginal);
-    if (uninitCom) {
-        CoUninitialize();
-    }
+            if (!g_state.overlayClassRegistered) {
+                WNDCLASSEXW wc{};
+                wc.cbSize = sizeof(wc);
+                wc.lpfnWndProc = OverlayWindowProc;
+                wc.hInstance = mod;
+                wc.lpszClassName = kOverlayClassName;
+                if (RegisterClassExW(&wc) == 0) {
+                    Wh_Log(L"RegisterClassExW(%s) failed: %lu",
+                           kOverlayClassName, GetLastError());
+                    return;
+                }
+                g_state.overlayClassRegistered = true;
+            }
+
+            RECT parentRc{};
+            GetClientRect(c->parent, &parentRc);
+            int width = parentRc.right - parentRc.left;
+            int height = parentRc.bottom - parentRc.top;
+
+            HWND hwnd = CreateWindowExW(
+                WS_EX_TRANSPARENT | WS_EX_NOACTIVATE, kOverlayClassName, L"",
+                WS_CHILD | WS_VISIBLE | WS_DISABLED, 0, 0, width, height,
+                c->parent, nullptr, mod, nullptr);
+            if (!hwnd) {
+                Wh_Log(L"CreateWindowExW(%s) failed: %lu", kOverlayClassName,
+                       GetLastError());
+                return;
+            }
+
+            if (c->defView && GetParent(c->defView) == c->parent) {
+                SetWindowPos(hwnd, c->defView, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+
+            g_state.overlayWindow = hwnd;
+            g_state.workerWParent = c->parent;
+            c->ok = true;
+        },
+        &ctx);
+
+    return ctx.ok;
+}
+
+std::vector<MonitorRectTarget> EnumerateMonitorsForParent(HWND parentWnd) {
+    struct EnumCtx {
+        HWND parent = nullptr;
+        std::vector<MonitorRectTarget> targets;
+    } ctx{parentWnd, {}};
+
+    EnumDisplayMonitors(
+        nullptr, nullptr,
+        [](HMONITOR hMon, HDC, LPRECT, LPARAM lParam) -> BOOL {
+            auto* c = reinterpret_cast<EnumCtx*>(lParam);
+            MONITORINFOEXW mi{};
+            mi.cbSize = sizeof(mi);
+            if (!GetMonitorInfoW(hMon, &mi)) {
+                return TRUE;
+            }
+            int w = mi.rcMonitor.right - mi.rcMonitor.left;
+            int h = mi.rcMonitor.bottom - mi.rcMonitor.top;
+            if (w <= 0 || h <= 0) {
+                return TRUE;
+            }
+            POINT pts[2] = {{mi.rcMonitor.left, mi.rcMonitor.top},
+                            {mi.rcMonitor.right, mi.rcMonitor.bottom}};
+            MapWindowPoints(HWND_DESKTOP, c->parent, pts, 2);
+            c->targets.push_back(
+                {mi.szDevice, mi.rcMonitor, pts[0].x, pts[0].y, w, h});
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+
+    return ctx.targets;
 }
 
 std::wstring BuildRenderKey(const ModSettings& settings,
                             const ProgressMetrics& metrics,
                             const ResolvedPalette& palette,
                             const std::wstring& classicCaption,
-                            const MonitorTarget& monitor,
+                            const std::vector<MonitorRectTarget>& monitors,
                             uint64_t settingsVersion) {
     wchar_t header[320]{};
     swprintf_s(
         header,
-        L"v%llu|m%d|%dx%d|l%d|t%s|s%s|g%s|f%d|a%d|p%d|cs%d|cr%d|ic%d|pv%d",
-        static_cast<unsigned long long>(settingsVersion), monitor.index,
-        monitor.width, monitor.height, palette.isLight ? 1 : 0,
+        L"v%llu|l%d|t%s|s%s|g%s|f%d|a%d|p%d|cs%d|cr%d|ic%d|pv%d",
+        static_cast<unsigned long long>(settingsVersion), palette.isLight ? 1 : 0,
         FormatIsoDate(metrics.today).c_str(),
         FormatIsoDate(metrics.start).c_str(),
         FormatIsoDate(metrics.target).c_str(),
@@ -2798,8 +2903,13 @@ std::wstring BuildRenderKey(const ModSettings& settings,
         settings.showCaptionIcons ? 1 : 0,
         settings.showProgressVisual ? 1 : 0);
     std::wstring key = header;
-    key.push_back(L'|');
-    key.append(monitor.id);
+    for (const auto& mon : monitors) {
+        wchar_t monBuf[128]{};
+        swprintf_s(monBuf, L"|%d,%d,%dx%d", mon.localX, mon.localY, mon.width,
+                   mon.height);
+        key.append(mon.deviceName);
+        key.append(monBuf);
+    }
     key.push_back(L'|');
     key.append(settings.title);
     key.push_back(L'|');
@@ -2807,17 +2917,11 @@ std::wstring BuildRenderKey(const ModSettings& settings,
     return key;
 }
 
-CachedMonitorRender* FindOrCreateCache(const std::wstring& monitorId) {
-    for (auto& entry : g_state.cache) {
-        if (entry.monitorId == monitorId) {
-            return &entry;
-        }
+void UpdateOverlay() {
+    if (ShouldStop() || !EnsureOverlayWindowCreated()) {
+        return;
     }
-    g_state.cache.push_back({monitorId, L"", L"", 0});
-    return &g_state.cache.back();
-}
 
-void UpdateWallpapers() {
     ModSettings settings{};
     uint64_t settingsVersion = 0;
     EnterCriticalSection(&g_state.lock);
@@ -2831,131 +2935,50 @@ void UpdateWallpapers() {
         return;
     }
 
-    std::wstring storageDir = GetStorageDirectory();
-    if (storageDir.empty()) {
-        Wh_Log(L"Wh_GetModStoragePath returned empty path");
-        return;
-    }
-
     ResolvedPalette palette = ResolvePalette(settings);
     std::wstring classicCaption =
         (settings.showCaption && settings.captionStyle == CaptionStyle::Classic)
             ? ResolveCaptionText(settings, metrics)
             : L"";
 
-    ComPtr<IDesktopWallpaper> desktopWallpaper;
-    HRESULT wpHr = CoCreateInstance(
-        CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
-        __uuidof(IDesktopWallpaper),
-        reinterpret_cast<void**>(desktopWallpaper.ReleaseAndGetAddressOf()));
-
-    if (SUCCEEDED(wpHr) && desktopWallpaper) {
-        SaveOriginalWallpaperIfNeeded(desktopWallpaper.Get(), storageDir);
-
-        std::vector<MonitorTarget> monitors;
-        UINT monCount = 0;
-        if (SUCCEEDED(desktopWallpaper->GetMonitorDevicePathCount(&monCount))) {
-            for (UINT i = 0; i < monCount; ++i) {
-                LPWSTR monId = nullptr;
-                if (FAILED(desktopWallpaper->GetMonitorDevicePathAt(i, &monId)) ||
-                    !monId) {
-                    continue;
-                }
-                RECT rc{};
-                HRESULT rcHr = desktopWallpaper->GetMonitorRECT(monId, &rc);
-                if (SUCCEEDED(rcHr)) {
-                    int w = rc.right - rc.left;
-                    int h = rc.bottom - rc.top;
-                    if (w > 0 && h > 0) {
-                        monitors.push_back(
-                            {monId, static_cast<int>(i), w, h});
-                    }
-                }
-                CoTaskMemFree(monId);
-            }
-        }
-
-        if (!monitors.empty()) {
-            DESKTOP_WALLPAPER_POSITION pos = DWPOS_CENTER;
-            if (FAILED(desktopWallpaper->GetPosition(&pos)) ||
-                pos != DWPOS_FILL) {
-                desktopWallpaper->SetPosition(DWPOS_FILL);
-            }
-
-            for (const auto& mon : monitors) {
-                std::wstring key =
-                    BuildRenderKey(settings, metrics, palette, classicCaption,
-                                   mon, settingsVersion);
-                CachedMonitorRender* cached = FindOrCreateCache(mon.id);
-                if (cached->renderKey == key && FileExists(cached->activePath)) {
-                    continue;
-                }
-
-                int nextSlot = cached->activeSlot == 0 ? 1 : 0;
-                wchar_t fileName[64]{};
-                swprintf_s(fileName, L"\\wallpaper_%d_%c.png", mon.index,
-                           nextSlot == 0 ? L'a' : L'b');
-                std::wstring outputPath = storageDir + fileName;
-
-                if (!RenderWallpaperPng(mon.width, mon.height, settings, metrics,
-                                        palette, classicCaption, outputPath)) {
-                    Wh_Log(L"Failed to render monitor %d (%dx%d)", mon.index,
-                           mon.width, mon.height);
-                    continue;
-                }
-
-                HRESULT setHr = desktopWallpaper->SetWallpaper(
-                    mon.id.c_str(), outputPath.c_str());
-                if (SUCCEEDED(setHr)) {
-                    std::wstring previousPath = cached->activePath;
-                    cached->activePath = outputPath;
-                    cached->activeSlot = nextSlot;
-                    cached->renderKey = key;
-                    if (!previousPath.empty() && previousPath != outputPath) {
-                        DeleteFileW(previousPath.c_str());
-                    }
-                } else {
-                    Wh_Log(
-                        L"IDesktopWallpaper::SetWallpaper failed for monitor %d: 0x%08X",
-                        mon.index, setHr);
-                }
-            }
-            return;
-        }
-    } else {
-        Wh_Log(L"IDesktopWallpaper unavailable (0x%08X); using SPI fallback",
-               wpHr);
-    }
-
-    int screenW = GetSystemMetrics(SM_CXSCREEN);
-    int screenH = GetSystemMetrics(SM_CYSCREEN);
-    MonitorTarget primary{L"__primary__", 0, screenW, screenH};
-    std::wstring key = BuildRenderKey(settings, metrics, palette, classicCaption,
-                                      primary, settingsVersion);
-    CachedMonitorRender* cached = FindOrCreateCache(primary.id);
-    if (cached->renderKey == key && FileExists(cached->activePath)) {
+    auto monitors = EnumerateMonitorsForParent(g_state.workerWParent);
+    if (monitors.empty()) {
         return;
     }
 
-    int nextSlot = cached->activeSlot == 0 ? 1 : 0;
-    wchar_t fileName[64]{};
-    swprintf_s(fileName, L"\\wallpaper_primary_%c.png",
-               nextSlot == 0 ? L'a' : L'b');
-    std::wstring outputPath = storageDir + fileName;
+    std::wstring key = BuildRenderKey(settings, metrics, palette,
+                                      classicCaption, monitors, settingsVersion);
+    if (key == g_state.lastRenderKey) {
+        return;
+    }
 
-    if (RenderWallpaperPng(screenW, screenH, settings, metrics, palette,
-                           classicCaption, outputPath)) {
-        if (SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0,
-                                  const_cast<LPWSTR>(outputPath.c_str()),
-                                  SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)) {
-            std::wstring previousPath = cached->activePath;
-            cached->activePath = outputPath;
-            cached->activeSlot = nextSlot;
-            cached->renderKey = key;
-            if (!previousPath.empty() && previousPath != outputPath) {
-                DeleteFileW(previousPath.c_str());
-            }
+    std::vector<RenderedMonitorBuffer> rendered;
+    rendered.reserve(monitors.size());
+
+    for (const auto& mon : monitors) {
+        if (ShouldStop()) {
+            return;
         }
+        RenderedMonitorBuffer buf{};
+        if (RenderMonitorToBuffer(mon, settings, metrics, palette,
+                                  classicCaption, &buf)) {
+            rendered.push_back(std::move(buf));
+        }
+    }
+
+    if (ShouldStop() || rendered.empty()) {
+        return;
+    }
+
+    EnterCriticalSection(&g_state.lock);
+    g_state.pendingBuffers = std::move(rendered);
+    g_state.hasPendingBuffers = true;
+    LeaveCriticalSection(&g_state.lock);
+
+    HWND overlay = g_state.overlayWindow;
+    if (overlay && IsWindow(overlay)) {
+        PostMessageW(overlay, kAppSwapBuffers, 0, 0);
+        g_state.lastRenderKey = std::move(key);
     }
 }
 
@@ -2976,11 +2999,11 @@ void ArmNextMidnightTimer() {
     localNext.wSecond = static_cast<WORD>(kMidnightBufferSeconds);
     localNext.wMilliseconds = 0;
 
-    FILETIME localFt{};
+    SYSTEMTIME utcNext{};
     FILETIME utcFt{};
-    if (!SystemTimeToFileTime(&localNext, &localFt) ||
-        !LocalFileTimeToFileTime(&localFt, &utcFt)) {
-        Wh_Log(L"Failed to compute next local midnight timer");
+    if (!TzSpecificLocalTimeToSystemTime(nullptr, &localNext, &utcNext) ||
+        !SystemTimeToFileTime(&utcNext, &utcFt)) {
+        Wh_Log(L"Failed to compute next DST-aware midnight timer");
         return;
     }
 
@@ -2993,59 +3016,35 @@ void ArmNextMidnightTimer() {
     }
 }
 
-bool IsCurrentProcessPrimaryShell() noexcept {
-    DWORD currentPid = GetCurrentProcessId();
-    HWND shellWnd = GetShellWindow();
-    if (shellWnd) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(shellWnd, &pid);
-        if (pid == currentPid) {
+bool WaitForOwnedProgman() {
+    while (!ShouldStop()) {
+        if (GetProgmanWindow()) {
             return true;
         }
-    }
-    HWND trayWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (trayWnd) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(trayWnd, &pid);
-        if (pid == currentPid) {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool WaitForPrimaryShellOwnership() {
-    DWORD startTick = GetTickCount();
-    while (true) {
-        if (IsCurrentProcessPrimaryShell()) {
-            return true;
-        }
-        HWND trayWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
-        if (trayWnd) {
+        HWND anyProgman = FindWindowW(L"Progman", nullptr);
+        if (anyProgman) {
             DWORD ownerPid = 0;
-            GetWindowThreadProcessId(trayWnd, &ownerPid);
+            GetWindowThreadProcessId(anyProgman, &ownerPid);
             if (ownerPid != 0 && ownerPid != GetCurrentProcessId()) {
                 return false;
             }
-        }
-        if (GetTickCount() - startTick >= kShellWaitTimeoutMs) {
-            return false;
         }
         if (WaitForSingleObject(g_state.stopEvent, kShellPollIntervalMs) ==
             WAIT_OBJECT_0) {
             return false;
         }
     }
+    return false;
 }
 
 void ScheduleDebouncedRefresh(HWND hwnd) {
     SetTimer(hwnd, kDebounceTimerId, kDebounceDelayMs, nullptr);
 }
 
-LRESULT CALLBACK HiddenWindowProc(HWND hwnd,
-                                  UINT msg,
-                                  WPARAM wParam,
-                                  LPARAM lParam) {
+LRESULT CALLBACK BroadcastWindowProc(HWND hwnd,
+                                     UINT msg,
+                                     WPARAM wParam,
+                                     LPARAM lParam) {
     switch (msg) {
         case WM_TIMER:
             if (wParam == kDebounceTimerId) {
@@ -3082,7 +3081,7 @@ LRESULT CALLBACK HiddenWindowProc(HWND hwnd,
 }
 
 DWORD WINAPI WorkerThreadProc(LPVOID) {
-    if (!WaitForPrimaryShellOwnership()) {
+    if (!WaitForOwnedProgman()) {
         return 0;
     }
 
@@ -3093,24 +3092,29 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         g_state.fontsPopulated = PopulateInstalledFontOptions();
     }
 
-    WNDCLASSEXW wc{};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = HiddenWindowProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = kWindowClassName;
-    ATOM classAtom = RegisterClassExW(&wc);
-
+    HMODULE mod = GetCurrentModuleHandle();
+    bool broadcastClassRegistered = false;
     HWND hwnd = nullptr;
-    if (classAtom != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
-        hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                               kWindowClassName, L"", WS_POPUP, 0, 0, 0, 0,
-                               nullptr, nullptr, wc.hInstance, nullptr);
-        g_state.hiddenWindow = hwnd;
-    } else {
-        Wh_Log(L"RegisterClassExW failed: %lu", GetLastError());
+
+    if (mod) {
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = BroadcastWindowProc;
+        wc.hInstance = mod;
+        wc.lpszClassName = kBroadcastClassName;
+        if (RegisterClassExW(&wc) != 0) {
+            broadcastClassRegistered = true;
+            hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                   kBroadcastClassName, L"", WS_POPUP, 0, 0, 0,
+                                   0, nullptr, nullptr, mod, nullptr);
+            g_state.broadcastWindow = hwnd;
+        } else {
+            Wh_Log(L"RegisterClassExW(%s) failed: %lu", kBroadcastClassName,
+                   GetLastError());
+        }
     }
 
-    UpdateWallpapers();
+    UpdateOverlay();
     ArmNextMidnightTimer();
 
     HANDLE waitHandles[3] = {g_state.stopEvent, g_state.refreshEvent,
@@ -3125,10 +3129,10 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         if (waitResult == WAIT_OBJECT_0) {
             running = false;
         } else if (waitResult == WAIT_OBJECT_0 + 1) {
-            UpdateWallpapers();
+            UpdateOverlay();
             ArmNextMidnightTimer();
         } else if (handleCount == 3 && waitResult == WAIT_OBJECT_0 + 2) {
-            UpdateWallpapers();
+            UpdateOverlay();
             ArmNextMidnightTimer();
         } else if (waitResult == WAIT_OBJECT_0 + handleCount) {
             MSG msg{};
@@ -3148,10 +3152,10 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
 
     if (hwnd) {
         DestroyWindow(hwnd);
-        g_state.hiddenWindow = nullptr;
+        g_state.broadcastWindow = nullptr;
     }
-    if (classAtom != 0) {
-        UnregisterClassW(kWindowClassName, wc.hInstance);
+    if (broadcastClassRegistered && mod) {
+        UnregisterClassW(kBroadcastClassName, mod);
     }
 
     if (uninitCom) {
@@ -3222,24 +3226,26 @@ void Wh_ModBeforeUninit() {
         SetEvent(g_state.stopEvent);
     }
     if (g_state.workerThread) {
-        WaitForSingleObject(g_state.workerThread, 10000);
+        WaitForSingleObject(g_state.workerThread, INFINITE);
         CloseHandle(g_state.workerThread);
         g_state.workerThread = nullptr;
     }
 }
 
 void Wh_ModUninit() {
-    bool shouldRestore = false;
-    if (g_state.lockInitialized) {
-        EnterCriticalSection(&g_state.lock);
-        shouldRestore = g_state.settings.restoreOnDisable;
-        LeaveCriticalSection(&g_state.lock);
+    HWND overlay = g_state.overlayWindow;
+    if (overlay && IsWindow(overlay)) {
+        SendMessageW(overlay, kAppCleanup, 0, 0);
     }
-
-    if (shouldRestore && GetSystemMetrics(SM_SHUTTINGDOWN) == 0 &&
-        IsCurrentProcessPrimaryShell()) {
-        RestoreOriginalWallpaper();
+    if (g_state.overlayClassRegistered) {
+        HMODULE mod = GetCurrentModuleHandle();
+        if (mod) {
+            UnregisterClassW(kOverlayClassName, mod);
+        }
+        g_state.overlayClassRegistered = false;
     }
+    g_state.overlayWindow = nullptr;
+    g_state.workerWParent = nullptr;
 
     if (g_state.midnightTimer) {
         CloseHandle(g_state.midnightTimer);
