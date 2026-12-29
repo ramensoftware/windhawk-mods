@@ -2,7 +2,7 @@
 // @id              taskbar-vd-switcher
 // @name            Taskbar Virtual Desktop Switcher
 // @description     Injects clickable buttons into the taskbar — one per virtual desktop — with configurable grid arrangement for direct switching.
-// @version         2.1
+// @version         2.2
 // @author          sb4ssman
 // @github          https://github.com/sb4ssman
 // @include         explorer.exe
@@ -394,7 +394,7 @@ without inferring the active desktop from its color.
 
 ## Known limitations
 
-- Multi-monitor support is experimental and off by default: secondary taskbars use the tray positions only (Start positions stay on the primary taskbar), they follow the primary taskbar's edge, and they are discovered as their tray icons load — after enabling the option, an Explorer restart (or toggling the mod off and on) may be needed before the buttons appear on other monitors
+- Multi-monitor support is experimental and off by default: secondary taskbars use the same position as the primary one, they follow the primary taskbar's edge, and they are discovered as their tray icons load — after enabling the option, an Explorer restart (or toggling the mod off and on) may be needed before the buttons appear on other monitors
 - Buttons may not appear until the mod injects on the first tray icon load; retry loop runs up to 5 times at 2-second intervals
 
 ## Credits and inspirations
@@ -435,10 +435,9 @@ This mod builds directly on patterns established by several community mods:
     $name: Show on all taskbars (Windows 11)
     $description: >-
       Experimental. Also injects the switcher into secondary monitors'
-      taskbars, in the same position. Tray positions only - the Start
-      positions stay on the primary taskbar. Secondary taskbars are
-      discovered as their tray icons load, so after enabling this you may
-      need to restart Explorer before the buttons appear on other monitors.
+      taskbars, in the same position. Secondary taskbars are discovered as
+      their tray icons load, so after enabling this you may need to restart
+      Explorer before the buttons appear on other monitors.
   - Win10Position: "beforeIcons"
     $name: Position (Windows 10 experimental)
     $description: >-
@@ -1850,9 +1849,8 @@ struct Metrics {
     double constrainedDip = 0.0;
 };
 
-// The direct child of `parent` with this name, searching at most `levels`
-// generations. The taskbar's top is shallow and fixed:
-//   XamlRoot.Content() Grid > TaskbarFrame#TaskbarFrame > Grid#RootGrid
+// The nearest descendant of `parent` with this name, searching at most
+// `levels` generations.
 inline FrameworkElement FindTaskbarChild(FrameworkElement const& parent,
                                          wchar_t const* name, int levels) {
     if (!parent || levels <= 0) return nullptr;
@@ -1870,6 +1868,16 @@ inline FrameworkElement FindTaskbarChild(FrameworkElement const& parent,
     return nullptr;
 }
 
+// Taskbar.TaskbarFrame, given the taskbar XamlRoot's Content(). Older builds
+// wrap it in a Grid; since about 26300.10075 it IS the content, so a search
+// of descendants alone never finds it.
+inline FrameworkElement FindTaskbarFrame(FrameworkElement const& taskbarRoot) {
+    if (taskbarRoot &&
+        winrt::get_class_name(taskbarRoot) == L"Taskbar.TaskbarFrame")
+        return taskbarRoot;
+    return FindTaskbarChild(taskbarRoot, L"TaskbarFrame", 2);
+}
+
 // Windows' own statement of the edge. UI thread only. `taskbarRoot` is the
 // taskbar XamlRoot's Content(). Unknown on builds without the native position
 // setting, or if the tree has changed shape.
@@ -1878,7 +1886,7 @@ inline FrameworkElement FindTaskbarChild(FrameworkElement const& parent,
 // down (task-button IconPanels) were observed stale after a move back to the
 // bottom; RootGrid's state was right on every edge.
 inline Edge ReadDockedEdge(FrameworkElement const& taskbarRoot) {
-    auto frame = FindTaskbarChild(taskbarRoot, L"TaskbarFrame", 2);
+    auto frame = FindTaskbarFrame(taskbarRoot);
     auto rootGrid = FindTaskbarChild(frame, L"RootGrid", 2);
     if (!rootGrid) return Edge::Unknown;
     for (auto const& group : VisualStateManager::GetVisualStateGroups(rootGrid)) {
@@ -1999,7 +2007,7 @@ inline void StopEdgeWatch(EdgeWatch& watch) {
 // taskbar's new frame replaces the old subscriptions. UI thread only.
 inline bool StartEdgeWatch(EdgeWatch& watch, FrameworkElement const& taskbarRoot,
                            void (*onChange)()) {
-    auto frame = FindTaskbarChild(taskbarRoot, L"TaskbarFrame", 2);
+    auto frame = FindTaskbarFrame(taskbarRoot);
     if (!frame) return false;
     if (watch.token && watch.frame.get() == frame) return true;
     StopEdgeWatch(watch);
@@ -2515,15 +2523,22 @@ static HWND              g_taskbarWnd      = nullptr;
 [[clang::no_destroy]] static Grid g_buttonGrid = nullptr;
 [[clang::no_destroy]] static FrameworkElement g_injectionParent = nullptr;
 static int               g_injectedColumn  = -1;
-static bool              g_startOverlayMode = false;
-[[clang::no_destroy]] static FrameworkElement g_startOverlayRoot = nullptr;
-[[clang::no_destroy]] static FrameworkElement g_startOverlayStart = nullptr;
-static winrt::event_token g_startOverlayLayoutToken{};
-[[clang::no_destroy]] static FrameworkElement g_taskItemsPanel = nullptr;
-static Thickness         g_taskItemsPanelOriginalMargin{};
-// Start's position ALONG the taskbar (x across a bottom or top taskbar, y
-// down a side one) before any push: the stable anchor for Start modes.
-static double            g_startButtonOriginalAlong = -1.0;
+// A bar placed beside a taskbar's Start button: what it overlays, and what has
+// to be put back when it goes. The primary taskbar owns g_startPlacement; each
+// secondary taskbar owns its own. The LayoutUpdated handler holds a pointer to
+// the record, so a live one must never move in memory.
+struct StartPlacement {
+    Grid bar{nullptr};
+    FrameworkElement root{nullptr};
+    FrameworkElement start{nullptr};
+    FrameworkElement taskItems{nullptr};
+    Thickness taskItemsOriginalMargin{};
+    // Start's position ALONG the taskbar (x across a bottom or top taskbar, y
+    // down a side one) before any push: the stable anchor for Start modes.
+    double startOriginalAlong = -1.0;
+    winrt::event_token layoutToken{};
+};
+[[clang::no_destroy]] static StartPlacement g_startPlacement;
 static std::atomic<int>  g_currentDesktop{0};
 static std::atomic<int>  g_desktopCount{1};
 
@@ -4285,6 +4300,8 @@ static Grid BuildButtonGrid(int count, int current) {
 // Injection into XAML tree
 // ============================================================
 
+static void ClearButtonEventState(Grid const& owner);
+
 static bool PositionIsStartMode() {
     auto pos = g_settings.position;
     return pos == VdPosition::LeftOfStart || pos == VdPosition::OverStart ||
@@ -4299,19 +4316,9 @@ static FrameworkElement FindStartButton(FrameworkElement root) {
     });
 }
 
-static FrameworkElement FindTaskbarRootGrid(FrameworkElement root) {
-    auto taskbarFrame = FindChildRecursive(root, [](FrameworkElement fe) {
-        return winrt::get_class_name(fe) == L"Taskbar.TaskbarFrame";
-    });
-    if (!taskbarFrame) return nullptr;
-
-    int n = VisualTreeHelper::GetChildrenCount(taskbarFrame);
-    for (int i = 0; i < n; i++) {
-        auto child = VisualTreeHelper::GetChild(taskbarFrame, i).try_as<FrameworkElement>();
-        if (child && child.Name() == L"RootGrid")
-            return child;
-    }
-    return nullptr;
+static FrameworkElement FindTaskbarRootGrid(FrameworkElement const& root) {
+    return taskbar_metrics::FindTaskbarChild(
+        taskbar_metrics::FindTaskbarFrame(root), L"RootGrid", 2);
 }
 
 static FrameworkElement FindTaskbarFrameRepeater(FrameworkElement rootGrid) {
@@ -4330,34 +4337,35 @@ static double& TaskItemsLead(Thickness& margin) {
     return g_side ? margin.Top : margin.Left;
 }
 
-static void SetTaskItemsLeadMargin(double lead) {
-    if (!g_taskItemsPanel)
+static void SetTaskItemsLeadMargin(StartPlacement const& p, double lead) {
+    if (!p.taskItems)
         return;
 
-    auto margin = g_taskItemsPanel.Margin();
+    auto margin = p.taskItems.Margin();
     if (std::fabs(TaskItemsLead(margin) - lead) <= 0.5)
         return;
 
     TaskItemsLead(margin) = lead;
-    g_taskItemsPanel.Margin(margin);
+    p.taskItems.Margin(margin);
 }
 
 // Shifts Start along the taskbar by `along` (x across a bottom or top
 // taskbar, y down a side one).
-static void SetStartButtonVisualOffset(double along) {
-    if (!g_startOverlayStart)
+static void SetStartButtonVisualOffset(StartPlacement const& p,
+                                       double along) {
+    if (!p.start)
         return;
 
     if (std::fabs(along) <= 0.5) {
-        if (!g_startOverlayStart.RenderTransform())
+        if (!p.start.RenderTransform())
             return;
-        g_startOverlayStart.ClearValue(UIElement::RenderTransformProperty());
+        p.start.ClearValue(UIElement::RenderTransformProperty());
         return;
     }
 
     double x = g_side ? 0.0 : along;
     double y = g_side ? along : 0.0;
-    auto existing = g_startOverlayStart.RenderTransform().try_as<TranslateTransform>();
+    auto existing = p.start.RenderTransform().try_as<TranslateTransform>();
     if (existing && std::fabs(existing.X() - x) <= 0.5 &&
         std::fabs(existing.Y() - y) <= 0.5)
         return;
@@ -4365,7 +4373,7 @@ static void SetStartButtonVisualOffset(double along) {
     TranslateTransform tt;
     tt.X(x);
     tt.Y(y);
-    g_startOverlayStart.RenderTransform(tt);
+    p.start.RenderTransform(tt);
 }
 
 static double GetElementActualWidth(FrameworkElement const& element) {
@@ -4376,8 +4384,8 @@ static double GetElementActualHeight(FrameworkElement const& element) {
     return element ? element.ActualHeight() : 0.0;
 }
 
-static void PositionButtonGridNearStart() {
-    if (!g_buttonGrid || !g_startOverlayRoot || !g_startOverlayStart)
+static void PositionBarNearStart(StartPlacement& p) {
+    if (!p.bar || !p.root || !p.start)
         return;
 
     // ALONG is the way the taskbar runs (x across a bottom or top taskbar, y
@@ -4391,11 +4399,11 @@ static void PositionButtonGridNearStart() {
     double gridAcross = side ? gridSize.width : gridSize.height;
     auto pos = g_settings.position;
 
-    bool startHidden = (g_startOverlayStart.Visibility() == Visibility::Collapsed);
-    double startAlong = side ? g_startOverlayStart.ActualHeight()
-                             : g_startOverlayStart.ActualWidth();
-    double startAcross = side ? g_startOverlayStart.ActualWidth()
-                              : g_startOverlayStart.ActualHeight();
+    bool startHidden = (p.start.Visibility() == Visibility::Collapsed);
+    double startAlong = side ? p.start.ActualHeight()
+                             : p.start.ActualWidth();
+    double startAcross = side ? p.start.ActualWidth()
+                              : p.start.ActualHeight();
     if (startAlong <= 0.0 && !startHidden) startAlong = 44.0;
     if (startAcross <= 0.0)
         startAcross = std::max(
@@ -4408,11 +4416,11 @@ static void PositionButtonGridNearStart() {
     double along = 0.0;
     double across = 0.0;
     try {
-        auto transform = g_startOverlayStart.TransformToVisual(g_startOverlayRoot);
+        auto transform = p.start.TransformToVisual(p.root);
         winrt::Windows::Foundation::Point origin{ 0.0f, 0.0f };
-        auto p = transform.TransformPoint(origin);
-        along = side ? p.Y : p.X;
-        across = side ? p.X : p.Y;
+        auto point = transform.TransformPoint(origin);
+        along = side ? point.Y : point.X;
+        across = side ? point.X : point.Y;
     } catch (...) {
     }
 
@@ -4421,39 +4429,39 @@ static void PositionButtonGridNearStart() {
 
     if (pos == VdPosition::OverStart) {
         // Grid overlays the Start button. Adjust.OffsetY nudges it across.
-        lead = (g_startButtonOriginalAlong >= 0.0) ? g_startButtonOriginalAlong
+        lead = (p.startOriginalAlong >= 0.0) ? p.startOriginalAlong
                                                    : along;
         if (lead < 0.0) lead = 0.0;
-        SetStartButtonVisualOffset(0.0);
+        SetStartButtonVisualOffset(p, 0.0);
     } else if (pos == VdPosition::RightOfStart) {
         // Grid sits immediately after the start button and reserves room for
         // itself before taskbar items. The task list's leading margin moves
         // Start too, so counter-shift Start visually back to its stable anchor.
-        double anchor = (g_startButtonOriginalAlong >= 0.0)
-                            ? g_startButtonOriginalAlong
+        double anchor = (p.startOriginalAlong >= 0.0)
+                            ? p.startOriginalAlong
                             : along;
         lead = anchor + startAlong;
         if (lead < 0.0) lead = 0.0;
 
-        if (g_taskItemsPanel) {
+        if (p.taskItems) {
             double push = gridAlong + (double)g_settings.itemSpacing;
-            SetTaskItemsLeadMargin(TaskItemsLead(g_taskItemsPanelOriginalMargin) +
+            SetTaskItemsLeadMargin(p, TaskItemsLead(p.taskItemsOriginalMargin) +
                                    push);
             if (!startHidden)
-                SetStartButtonVisualOffset(-push);
+                SetStartButtonVisualOffset(p, -push);
         } else {
-            SetStartButtonVisualOffset(0.0);
+            SetStartButtonVisualOffset(p, 0.0);
         }
     } else {
         // leftOfStart: anchor the grid at the leading edge; push the task list
         // along so the Start button and task items don't overlap the grid.
         lead = 0.0;
-        SetStartButtonVisualOffset(0.0);
+        SetStartButtonVisualOffset(p, 0.0);
 
-        if (g_taskItemsPanel) {
-            double needed = TaskItemsLead(g_taskItemsPanelOriginalMargin) +
+        if (p.taskItems) {
+            double needed = TaskItemsLead(p.taskItemsOriginalMargin) +
                             gridAlong + (double)g_settings.itemSpacing;
-            SetTaskItemsLeadMargin(needed);
+            SetTaskItemsLeadMargin(p, needed);
         }
     }
 
@@ -4463,10 +4471,10 @@ static void PositionButtonGridNearStart() {
     lead += (double)(side ? g_settings.offsetY : g_settings.offsetX);
     cross += (double)(side ? g_settings.offsetX : g_settings.offsetY);
 
-    double rootAlong = side ? GetElementActualHeight(g_startOverlayRoot)
-                            : GetElementActualWidth(g_startOverlayRoot);
-    double rootAcross = side ? GetElementActualWidth(g_startOverlayRoot)
-                             : GetElementActualHeight(g_startOverlayRoot);
+    double rootAlong = side ? GetElementActualHeight(p.root)
+                            : GetElementActualWidth(p.root);
+    double rootAcross = side ? GetElementActualWidth(p.root)
+                             : GetElementActualHeight(p.root);
     if (rootAlong > 0.0 && lead + gridAlong > rootAlong)
         lead = std::max(0.0, rootAlong - gridAlong);
     if (rootAcross > 0.0 && cross + gridAcross > rootAcross)
@@ -4475,40 +4483,113 @@ static void PositionButtonGridNearStart() {
 
     double left = side ? cross : lead;
     double top = side ? lead : cross;
-    g_buttonGrid.HorizontalAlignment(HorizontalAlignment::Left);
-    g_buttonGrid.VerticalAlignment(VerticalAlignment::Top);
-    auto current = g_buttonGrid.Margin();
+    p.bar.HorizontalAlignment(HorizontalAlignment::Left);
+    p.bar.VerticalAlignment(VerticalAlignment::Top);
+    auto current = p.bar.Margin();
     if (std::fabs(current.Left - left) > 0.5 ||
         std::fabs(current.Top - top) > 0.5 ||
         current.Right != 0.0 ||
         current.Bottom != 0.0) {
-        g_buttonGrid.Margin({ left, top, 0.0, 0.0 });
+        p.bar.Margin({ left, top, 0.0, 0.0 });
     }
 }
 
-static bool InjectButtonGridNearStart(FrameworkElement root) {
-    auto rootGrid = FindTaskbarRootGrid(root);
+static void RemoveBarNearStart(StartPlacement& p);
+
+// Builds a bar beside the Start button of the taskbar whose XAML root is
+// `root`, and records what it touched in `p`. A failure part-way through
+// leaves nothing behind.
+static bool InjectBarNearStart(FrameworkElement const& root, StartPlacement& p,
+                               int count, int current) {
+    auto rootGrid = FindTaskbarRootGrid(root).try_as<Grid>();
     if (!rootGrid) {
         Wh_Log(L"[Inject] Taskbar RootGrid not found");
         return false;
     }
-
-    auto gridParent = rootGrid.try_as<Grid>();
-    if (!gridParent) {
-        Wh_Log(L"[Inject] Taskbar RootGrid is not a Grid");
-        return false;
-    }
-
-    for (auto child : gridParent.Children()) {
-        if (auto fe = child.try_as<FrameworkElement>(); fe && fe.Name() == L"VdSwitcherBar")
-            return true;
-    }
-
     auto startButton = FindStartButton(root);
     if (!startButton) {
         Wh_Log(L"[Inject] StartButton not found");
         return false;
     }
+
+    auto grid = BuildButtonGrid(count, current);
+    grid.IsHitTestVisible(true);
+    Grid::SetColumn(grid, 0);
+    Grid::SetColumnSpan(grid, std::max(1, (int)rootGrid.ColumnDefinitions().Size()));
+    Canvas::SetZIndex(grid, 1000);
+
+    p.bar = grid;
+    p.root = rootGrid;
+    p.start = startButton;
+    try {
+        rootGrid.Children().Append(grid);
+
+        // Capture TaskbarFrameRepeater for modes that reserve space near Start.
+        if (auto repeater = FindTaskbarFrameRepeater(rootGrid)) {
+            p.taskItemsOriginalMargin = repeater.Margin();
+            p.taskItems = repeater;
+        }
+
+        // Capture Start's original position along the taskbar before any
+        // margin pushes — the stable anchor.
+        try {
+            auto t = startButton.TransformToVisual(rootGrid);
+            winrt::Windows::Foundation::Point o{ 0.0f, 0.0f };
+            auto origin = t.TransformPoint(o);
+            p.startOriginalAlong = g_side ? origin.Y : origin.X;
+        } catch (...) {
+            p.startOriginalAlong = -1.0;
+        }
+
+        PositionBarNearStart(p);
+        p.layoutToken = rootGrid.LayoutUpdated(
+            [placement = &p](winrt::Windows::Foundation::IInspectable const&, auto const&) {
+                try {
+                    if (!g_unloading)
+                        PositionBarNearStart(*placement);
+                } catch (...) {
+                    LogCurrentUiException(L"Start placement layout");
+                }
+            });
+    } catch (...) {
+        RemoveBarNearStart(p);
+        throw;
+    }
+    return true;
+}
+
+// Undoes InjectBarNearStart. Each step is guarded on its own: the handler must
+// be revoked even when the taskbar it belongs to is already being torn down.
+static void RemoveBarNearStart(StartPlacement& p) {
+    auto step = [](PCWSTR what, auto&& fn) {
+        try {
+            fn();
+        } catch (...) {
+            LogCurrentUiException(what);
+        }
+    };
+    step(L"Start layout handler", [&] {
+        if (p.root && p.layoutToken.value)
+            p.root.LayoutUpdated(p.layoutToken);
+    });
+    step(L"Start bar handlers", [&] { ClearButtonEventState(p.bar); });
+    step(L"Start bar removal", [&] {
+        auto parent = p.root.try_as<Grid>();
+        uint32_t index = 0;
+        if (parent && p.bar && parent.Children().IndexOf(p.bar, index))
+            parent.Children().RemoveAt(index);
+    });
+    step(L"task list margin", [&] {
+        if (p.taskItems)
+            p.taskItems.Margin(p.taskItemsOriginalMargin);
+    });
+    step(L"Start button offset", [&] { SetStartButtonVisualOffset(p, 0.0); });
+    p = {};
+}
+
+static bool InjectButtonGridNearStart(FrameworkElement root) {
+    if (g_startPlacement.bar)
+        return true;
 
     int count   = ReadDesktopCount();
     int current = ReadCurrentDesktop();
@@ -4520,47 +4601,11 @@ static bool InjectButtonGridNearStart(FrameworkElement root) {
         return true;
     }
 
-    auto grid = BuildButtonGrid(count, current);
-    grid.IsHitTestVisible(true);
-    Grid::SetColumn(grid, 0);
-    Grid::SetColumnSpan(grid, std::max(1, (int)gridParent.ColumnDefinitions().Size()));
-    Canvas::SetZIndex(grid, 1000);
-    gridParent.Children().Append(grid);
-
-    g_buttonGrid = grid;
-    g_injectionParent = rootGrid;
+    if (!InjectBarNearStart(root, g_startPlacement, count, current))
+        return false;
+    g_buttonGrid = g_startPlacement.bar;
+    g_injectionParent = g_startPlacement.root;
     g_injectedColumn = -1;
-    g_startOverlayMode = true;
-    g_startOverlayRoot = rootGrid;
-    g_startOverlayStart = startButton;
-
-    // Capture TaskbarFrameRepeater for modes that reserve space near Start.
-    if (auto repeater = FindTaskbarFrameRepeater(rootGrid)) {
-        g_taskItemsPanel = repeater;
-        g_taskItemsPanelOriginalMargin = repeater.Margin();
-    }
-
-    // Capture Start's original position along the taskbar before any margin
-    // pushes — the stable anchor.
-    try {
-        auto t = startButton.TransformToVisual(rootGrid);
-        winrt::Windows::Foundation::Point o{ 0.0f, 0.0f };
-        auto origin = t.TransformPoint(o);
-        g_startButtonOriginalAlong = g_side ? origin.Y : origin.X;
-    } catch (...) {
-        g_startButtonOriginalAlong = -1.0;
-    }
-
-    PositionButtonGridNearStart();
-    g_startOverlayLayoutToken = rootGrid.LayoutUpdated(
-        [](winrt::Windows::Foundation::IInspectable const&, auto const&) {
-            try {
-                if (!g_unloading)
-                    PositionButtonGridNearStart();
-            } catch (...) {
-                LogCurrentUiException(L"Start placement layout");
-            }
-        });
 
     Wh_Log(L"[Inject] VdSwitcherBar near Start (%d desktops, current=%d)", count, current);
     return true;
@@ -4874,41 +4919,11 @@ static bool RemoveButtonGridFrom(Panel gridParent, int col) {
 }
 
 static void RemoveButtonGrid() {
-    if (g_startOverlayMode) {
-        if (g_startOverlayRoot && g_startOverlayLayoutToken.value) {
-            g_startOverlayRoot.LayoutUpdated(g_startOverlayLayoutToken);
-            g_startOverlayLayoutToken = {};
-        }
-
-        auto gridParent = g_injectionParent ? g_injectionParent.try_as<Grid>() : nullptr;
-        bool removed = false;
-        if (gridParent) {
-            for (uint32_t i = 0; i < gridParent.Children().Size(); i++) {
-                auto fe = gridParent.Children().GetAt(i).try_as<FrameworkElement>();
-                if (fe && fe.Name() == L"VdSwitcherBar") {
-                    ClearButtonEventState(fe.try_as<Grid>());
-                    gridParent.Children().RemoveAt(i);
-                    removed = true;
-                    break;
-                }
-            }
-        }
-        if (!removed)
-            ClearButtonEventState(g_buttonGrid);
-
-        if (g_taskItemsPanel) {
-            g_taskItemsPanel.Margin(g_taskItemsPanelOriginalMargin);
-            g_taskItemsPanel = nullptr;
-        }
-        SetStartButtonVisualOffset(0.0);
-        g_startButtonOriginalAlong = -1.0;
-
+    if (g_startPlacement.bar) {
+        RemoveBarNearStart(g_startPlacement);
         g_buttonGrid = nullptr;
         g_injectionParent = nullptr;
         g_injectedColumn = -1;
-        g_startOverlayMode = false;
-        g_startOverlayRoot = nullptr;
-        g_startOverlayStart = nullptr;
         return;
     }
 
@@ -4946,6 +4961,9 @@ static void RemoveButtonGrid() {
 struct SecondaryBar {
     Panel trayGrid{nullptr};   // SystemTrayFrameGrid of a secondary taskbar
     Grid buttonGrid{nullptr};  // injected VdSwitcherBar, null when not injected
+    // Set when the bar sits beside this taskbar's Start button instead of in
+    // its tray. On the heap because its layout handler points at it.
+    std::unique_ptr<StartPlacement> start;
 };
 [[clang::no_destroy]] static std::optional<std::vector<SecondaryBar>>
     g_secondaryBars{std::in_place};
@@ -4959,22 +4977,49 @@ static bool IsTrayGridAlive(Panel const& trayGrid) {
 }
 
 static bool WantSecondaryBars() {
-    return g_settings.allTaskbars && !PositionIsStartMode() &&
+    return g_settings.allTaskbars &&
            !(g_settings.hideWhenSingle && g_desktopCount.load() <= 1);
+}
+
+// Remove one secondary taskbar's bar from wherever it was placed. Works from
+// the record rather than the current settings, which may have changed since.
+static void RemoveSecondaryBar(SecondaryBar& bar) {
+    if (bar.start) {
+        RemoveBarNearStart(*bar.start);
+        bar.start.reset();
+    } else if (bar.buttonGrid) {
+        if (IsTrayGridAlive(bar.trayGrid))
+            RemoveButtonGridFrom(bar.trayGrid, -1);
+        else
+            ClearButtonEventState(bar.buttonGrid);
+    }
+    bar.buttonGrid = nullptr;
+}
+
+static void InjectSecondaryBar(SecondaryBar& bar) {
+    int count = g_desktopCount.load();
+    int current = g_currentDesktop.load();
+    if (PositionIsStartMode()) {
+        auto root = bar.trayGrid.XamlRoot().Content().try_as<FrameworkElement>();
+        auto start = std::make_unique<StartPlacement>();
+        if (!root || !InjectBarNearStart(root, *start, count, current))
+            return;
+        bar.buttonGrid = start->bar;
+        bar.start = std::move(start);
+    } else {
+        auto grid = BuildButtonGrid(count, current);
+        if (InsertGridIntoTrayColumns(bar.trayGrid, grid) >= 0)
+            bar.buttonGrid = grid;
+        else
+            ClearButtonEventState(grid);
+    }
 }
 
 // Remove injected grids from all secondary taskbars, keeping the tray-grid
 // registrations so the bars can be reinjected without rediscovery.
 static void RemoveSecondaryBars() {
-    for (auto& bar : *g_secondaryBars) {
-        if (bar.buttonGrid) {
-            if (IsTrayGridAlive(bar.trayGrid))
-                RemoveButtonGridFrom(bar.trayGrid, -1);
-            else
-                ClearButtonEventState(bar.buttonGrid);
-        }
-        bar.buttonGrid = nullptr;
-    }
+    for (auto& bar : *g_secondaryBars)
+        RemoveSecondaryBar(bar);
 }
 
 // Remove and reinject the grid on every known secondary taskbar (or just
@@ -4983,34 +5028,26 @@ static void RemoveSecondaryBars() {
 static void RefreshSecondaryBars() {
     if (g_secondaryBars->empty())
         return;
-    int count    = g_desktopCount.load();
-    int current  = g_currentDesktop.load();
     bool wantBars = WantSecondaryBars();
     for (auto it = g_secondaryBars->begin(); it != g_secondaryBars->end();) {
         auto& bar = *it;
         if (!IsTrayGridAlive(bar.trayGrid)) {
             // Taskbar went away (monitor disconnected or tray rebuilt); a new
             // IconView load on that taskbar will rediscover it.
-            ClearButtonEventState(bar.buttonGrid);
+            RemoveSecondaryBar(bar);
             it = g_secondaryBars->erase(it);
             continue;
         }
-        if (bar.buttonGrid) {
-            RemoveButtonGridFrom(bar.trayGrid, -1);
-            bar.buttonGrid = nullptr;
-        }
-        if (wantBars) {
-            auto grid = BuildButtonGrid(count, current);
-            InsertGridIntoTrayColumns(bar.trayGrid, grid);
-            bar.buttonGrid = grid;
-        }
+        RemoveSecondaryBar(bar);
+        if (wantBars)
+            InjectSecondaryBar(bar);
         ++it;
     }
 }
 
 // Register the tray grid of the taskbar hosting this element and inject the
 // switcher into it when the toggle is on. The primary taskbar is excluded —
-// it is handled by the main injection path (including Start positions).
+// it is handled by the main injection path.
 static void RegisterSecondaryTrayFromElement(FrameworkElement const& element) {
     if (g_unloading || !g_buttonGrid)  // wait until the primary bar exists
         return;
@@ -5036,8 +5073,14 @@ static void RegisterSecondaryTrayFromElement(FrameworkElement const& element) {
     auto trayGrid = trayElement.try_as<Panel>();
     if (!trayGrid || ClassifyTray(trayElement) == TrayKind::Unsupported) return;
 
-    for (auto& bar : *g_secondaryBars)
-        if (bar.trayGrid == trayGrid) return;  // already known
+    for (auto& bar : *g_secondaryBars) {
+        if (bar.trayGrid != trayGrid) continue;
+        // Already known. Its Start button may not have existed yet when the
+        // tray's first icon loaded, so try again if there is still no bar.
+        if (!bar.buttonGrid && WantSecondaryBars())
+            InjectSecondaryBar(bar);
+        return;
+    }
 
     // Defensive: skip trays that somehow already contain our bar.
     for (auto child : trayGrid.Children()) {
@@ -5048,10 +5091,9 @@ static void RegisterSecondaryTrayFromElement(FrameworkElement const& element) {
     SecondaryBar bar;
     bar.trayGrid = trayGrid;
     if (WantSecondaryBars()) {
-        auto grid = BuildButtonGrid(g_desktopCount.load(), g_currentDesktop.load());
-        InsertGridIntoTrayColumns(bar.trayGrid, grid);
-        bar.buttonGrid = grid;
-        Wh_Log(L"[Inject] VdSwitcherBar on secondary taskbar (%u registered)",
+        InjectSecondaryBar(bar);
+        Wh_Log(L"[Inject] VdSwitcherBar %s on secondary taskbar (%u registered)",
+               bar.buttonGrid ? L"placed" : L"NOT placed",
                (unsigned)(g_secondaryBars->size() + 1));
     }
     g_secondaryBars->push_back(std::move(bar));
@@ -5089,14 +5131,12 @@ static void RebuildButtonGrid() {
     if (!g_buttonGrid) { ApplyAllSettings(); return; }
     Panel gridParent{nullptr};
     uint32_t idx;
-    if (g_startOverlayMode) {
+    bool nearStart = g_startPlacement.bar != nullptr;
+    if (nearStart) {
         if (!g_injectionParent) { ApplyAllSettings(); return; }
         gridParent = g_injectionParent.try_as<Panel>();
         if (!gridParent || !gridParent.Children().IndexOf(g_buttonGrid, idx)) {
-            ClearButtonEventState(g_buttonGrid);
-            g_buttonGrid = nullptr;
-            g_injectionParent = nullptr;
-            g_injectedColumn = -1;
+            RemoveButtonGrid();
             ApplyAllSettings();
             return;
         }
@@ -5126,14 +5166,14 @@ static void RebuildButtonGrid() {
     // reinsert at the correct position. On an order-based tray the child index
     // is the position, and removing then re-inserting at idx already preserves
     // it -- there is no column to carry over.
-    bool ordered = !g_startOverlayMode &&
+    bool ordered = !nearStart &&
                    ClassifyTray(gridParent) == TrayKind::Order;
     int liveColumn =
-        (g_startOverlayMode || ordered) ? 0 : Grid::GetColumn(g_buttonGrid);
+        (nearStart || ordered) ? 0 : Grid::GetColumn(g_buttonGrid);
     ClearButtonEventState(g_buttonGrid);
     gridParent.Children().RemoveAt(idx);
     g_buttonGrid = BuildButtonGrid(count, current);
-    if (g_startOverlayMode) {
+    if (nearStart) {
         auto overlayGrid = gridParent.try_as<Grid>();
         Grid::SetColumn(g_buttonGrid, 0);
         Grid::SetColumnSpan(
@@ -5152,8 +5192,10 @@ static void RebuildButtonGrid() {
         Canvas::SetZIndex(g_buttonGrid, 10000);
     }
     gridParent.Children().InsertAt(idx, g_buttonGrid);
-    if (g_startOverlayMode)
-        PositionButtonGridNearStart();
+    if (nearStart) {
+        g_startPlacement.bar = g_buttonGrid;
+        PositionBarNearStart(g_startPlacement);
+    }
 }
 
 // ============================================================
