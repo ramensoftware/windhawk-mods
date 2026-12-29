@@ -2,7 +2,7 @@
 // @id              move-window-to-monitor
 // @name            Move Window to Monitor
 // @description     Moves the active window to a specific monitor using configurable hotkeys (default: Ctrl+Alt+Arrows)
-// @version         1.2.0
+// @version         1.2.1
 // @author          TomberWolf
 // @github          https://github.com/TomberWolf
 // @include         windhawk.exe
@@ -199,7 +199,7 @@ static int FindMonitorIndex(const std::vector<MonitorInfo>& monitors, HMONITOR h
 }
 
 static void LogAllMonitors(const std::vector<MonitorInfo>& monitors) {
-    Wh_Log(L"=== Move Window to Monitor v1.2.0: %d monitor(s) detected ===",
+    Wh_Log(L"=== Move Window to Monitor v1.2.1: %d monitor(s) detected ===",
            (int)monitors.size());
     Wh_Log(L"Sorted left-to-right, then top-to-bottom:");
     for (int i = 0; i < (int)monitors.size(); i++) {
@@ -228,8 +228,15 @@ static POINT WorkspaceOffset(HWND hwnd, const MonitorInfo& mon) {
              mon.rcWork.top  - mon.rcMonitor.top };
 }
 
+// True while the user is moving or resizing this window with the mouse.
+static bool IsBeingDragged(HWND hwnd) {
+    GUITHREADINFO gti = { sizeof(gti) };
+    return GetGUIThreadInfo(GetWindowThreadProcessId(hwnd, nullptr), &gti) &&
+           (gti.flags & GUI_INMOVESIZE) && gti.hwndMoveSize == hwnd;
+}
+
 // Glides the window from its current position to (x, y) without resizing it.
-// Returns false if the user grabbed the mouse or the window is gone.
+// Returns false if the user grabbed this window or it is gone.
 static bool GlideWindow(HWND hwnd, int x, int y) {
     RECT start = {};
     if (!GetWindowRect(hwnd, &start)) return false;
@@ -239,10 +246,10 @@ static bool GlideWindow(HWND hwnd, int x, int y) {
     QueryPerformanceCounter(&begin);
 
     for (;;) {
-        if (!g_running || !IsWindow(hwnd) ||
-            (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
-            return false;
-        }
+        if (!IsWindow(hwnd) || IsBeingDragged(hwnd)) return false;
+
+        // Mod is being unloaded: finish the move right away.
+        if (!g_running) return true;
 
         QueryPerformanceCounter(&now);
         double t = (now.QuadPart - begin.QuadPart) * 1000.0 /
@@ -341,7 +348,8 @@ static void MoveWindowToMonitor(HWND hwnd, const MonitorInfo& src, const Monitor
         // Don't fight the user if they grab the window during the animation.
         if (animate && !GlideWindow(hwnd, newX, newY)) return;
         SetWindowPos(hwnd, nullptr, newX, newY, newW, newH,
-                     SWP_NOZORDER | SWP_NOACTIVATE);
+                     SWP_NOZORDER | SWP_NOACTIVATE |
+                         (animate ? SWP_ASYNCWINDOWPOS : 0));
         return;
     }
 
@@ -349,7 +357,7 @@ static void MoveWindowToMonitor(HWND hwnd, const MonitorInfo& src, const Monitor
     if (animate && RestoreAndWait(hwnd)) {
         if (GlideWindow(hwnd, newX, newY)) {
             SetWindowPos(hwnd, nullptr, newX, newY, newW, newH,
-                         SWP_NOZORDER | SWP_NOACTIVATE);
+                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
             ShowWindowAsync(hwnd, SW_MAXIMIZE);
         }
         return;
@@ -372,14 +380,55 @@ static void MoveWindowToMonitor(HWND hwnd, const MonitorInfo& src, const Monitor
     }
 }
 
-// The desktop and the taskbars must never be moved.
+// Desktop, taskbars, flyouts and other parts of the Windows shell must never
+// be moved. The search window (SearchHost/SearchApp) is deliberately left out.
 static bool IsShellSurface(HWND hwnd) {
     if (hwnd == GetShellWindow()) return true;
-    WCHAR cls[64] = {};
+
+    WCHAR cls[128] = {};
     GetClassName(hwnd, cls, ARRAYSIZE(cls));
-    return wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
-           wcscmp(cls, L"Shell_TrayWnd") == 0 ||
-           wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0;
+
+    WCHAR path[MAX_PATH] = {};
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    HANDLE process =
+        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (process) {
+        DWORD size = ARRAYSIZE(path);
+        if (!QueryFullProcessImageName(process, 0, path, &size)) path[0] = 0;
+        CloseHandle(process);
+    }
+    const WCHAR* slash = wcsrchr(path, L'\\');
+    const WCHAR* exe = slash ? slash + 1 : path;
+
+    // Helps to identify windows which still need to be excluded.
+    Wh_Log(L"Foreground window: class=%s process=%s", cls, exe);
+
+    static const WCHAR* const classes[] = {
+        L"Progman", L"WorkerW",                                 // desktop
+        L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd",            // taskbars
+        L"TopLevelWindowForOverflowXamlIsland",                 // hidden icons
+        L"NotifyIconOverflowWindow",                            // same, Win10
+        L"ControlCenterWindow",                                 // quick settings
+        L"XamlExplorerHostIslandWindow",                        // task view etc.
+        L"MultitaskingViewFrame", L"TaskSwitcherWnd",
+        L"ForegroundStaging", L"ClockFlyoutWindow",
+    };
+    for (const WCHAR* c : classes) {
+        if (wcscmp(cls, c) == 0) return true;
+    }
+
+    static const WCHAR* const processes[] = {
+        L"ShellExperienceHost.exe",     // notification center, tray flyouts
+        L"ShellHost.exe",               // quick settings on Windows 11 24H2+
+        L"StartMenuExperienceHost.exe", // start menu
+        L"TextInputHost.exe",           // emoji panel, clipboard history
+        L"Widgets.exe", L"LockApp.exe",
+    };
+    for (const WCHAR* name : processes) {
+        if (_wcsicmp(exe, name) == 0) return true;
+    }
+    return false;
 }
 
 static void MoveActiveWindowInDirection(Direction dir) {
@@ -523,7 +572,7 @@ static DWORD WINAPI HotkeyThreadEntry(LPVOID) {
 // ── Tool mod callbacks (renamed as required by the tool mod pattern) ──────────
 
 BOOL WhTool_ModInit() {
-    Wh_Log(L"MoveWindowToMonitor v1.2.0: Init");
+    Wh_Log(L"MoveWindowToMonitor v1.2.1: Init");
     LoadSettings();
     auto monitors = GetAllMonitors();
     LogAllMonitors(monitors);
