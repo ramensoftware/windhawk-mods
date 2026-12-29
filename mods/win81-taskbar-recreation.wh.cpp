@@ -679,11 +679,11 @@ The Technical Preview skin shares the Windows 8.1 preview renderer and layout: f
   $name:es: "Barras secundarias: mostrar las aplicaciones abiertas solo en su monitor"
   $name:fr: "Barres secondaires : afficher les applications ouvertes uniquement sur leur écran"
   $name:pt: "Barras secundárias: mostrar aplicativos abertos apenas no respetivo monitor"
-  $description: "When enabled, running task buttons appear only on the monitor containing their window. Inactive pinned apps remain available on every taskbar. Turn off to mirror running groups across secondary taskbars."
-  $description:it: "Se attiva, i pulsanti delle app in esecuzione compaiono solo sul monitor che contiene la finestra. Le app fissate ma inattive restano disponibili su tutte le barre. Disattivala per duplicare i gruppi in esecuzione sulle barre secondarie."
-  $description:es: "Si está activada, los botones de aplicaciones en ejecución solo aparecen en el monitor de su ventana. Las aplicaciones ancladas inactivas siguen disponibles en todas las barras. Desactívela para duplicar los grupos en ejecución."
-  $description:fr: "Si activé, les boutons des applications en cours n’apparaissent que sur l’écran contenant leur fenêtre. Les applications épinglées inactives restent disponibles partout. Désactivez pour dupliquer les groupes en cours."
-  $description:pt: "Quando ativada, os botões de aplicativos em execução aparecem apenas no monitor da respetiva janela. Aplicativos fixados e inativos continuam disponíveis em todas as barras. Desative para espelhar grupos em execução."
+  $description: "This setting shows running task buttons only on the monitor containing their window when enabled. Inactive pinned apps remain available on every taskbar. Turn it off to mirror running groups across secondary taskbars."
+  $description:it: "Questa impostazione, se attiva, mostra i pulsanti delle app in esecuzione solo sul monitor che contiene la rispettiva finestra. Le app fissate ma inattive restano disponibili su tutte le barre. Disattivala per duplicare i gruppi in esecuzione sulle barre secondarie."
+  $description:es: "Esta configuración, cuando está activada, muestra los botones de las aplicaciones en ejecución solo en el monitor que contiene su ventana. Las aplicaciones ancladas inactivas siguen disponibles en todas las barras. Desactívala para duplicar los grupos en ejecución en las barras secundarias."
+  $description:fr: "Ce paramètre, lorsqu’il est activé, affiche les boutons des applications en cours uniquement sur l’écran qui contient leur fenêtre. Les applications épinglées inactives restent disponibles sur toutes les barres. Désactivez-le pour dupliquer les groupes en cours sur les barres secondaires."
+  $description:pt: "Esta configuração, quando ativada, mostra os botões dos aplicativos em execução apenas no monitor que contém a respetiva janela. Os aplicativos fixados e inativos continuam disponíveis em todas as barras. Desative-a para espelhar grupos em execução nas barras secundárias."
 - showJumpShowWindow: true
   $name: "Show the Show window action in Jump Lists"
   $name:it: "Mostra l’azione Mostra finestra nelle Jump List"
@@ -41663,11 +41663,30 @@ static bool T81PrimaryDirectAlignmentAllowed(const MONITORINFO& mi, const RECT& 
         t81WorkAreaAdjustment.applied.bottom == bar.top;
     return initialGap || retainedAdjustment;
 }
+// Bound retries if another component repeatedly restores the old reservation.
 struct T81DirectAlignmentBudget {
     RECT monitor{},bar{};
+    ULONGLONG windowStarted=0;
     unsigned attempts=0;
 };
+static constexpr ULONGLONG T81DirectAlignmentBudgetWindowMs = 60000;
+static constexpr unsigned T81DirectAlignmentBudgetMaxAttempts = 3;
 static T81DirectAlignmentBudget t81DirectAlignmentBudget;
+static bool T81ConsumeDirectAlignmentBudget(const MONITORINFO& mi, const RECT& bar) {
+    const ULONGLONG now = GetTickCount64();
+    if (!EqualRect(&t81DirectAlignmentBudget.monitor, &mi.rcMonitor) ||
+        !EqualRect(&t81DirectAlignmentBudget.bar, &bar) ||
+        !t81DirectAlignmentBudget.windowStarted ||
+        now - t81DirectAlignmentBudget.windowStarted >=
+            T81DirectAlignmentBudgetWindowMs) {
+        t81DirectAlignmentBudget = {mi.rcMonitor, bar, now, 0};
+    }
+    if (t81DirectAlignmentBudget.attempts >=
+        T81DirectAlignmentBudgetMaxAttempts)
+        return false;
+    ++t81DirectAlignmentBudget.attempts;
+    return true;
+}
 static bool T81SameEdgeAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
     if (!s || !s->privateActive || !reserveWorkArea.load() ||
         taskbarHeightMode.load()!=0 || autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
@@ -41705,15 +41724,13 @@ static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
             current.rcWork.right!=current.rcMonitor.right ||
             current.rcWork.top!=current.rcMonitor.top ||
             current.rcWork.bottom!=current.rcMonitor.bottom-Px(48)) return;
-        if (!EqualRect(&t81DirectAlignmentBudget.monitor,&current.rcMonitor) ||
-            !EqualRect(&t81DirectAlignmentBudget.bar,&bar))
-            t81DirectAlignmentBudget={current.rcMonitor,bar,0};
-        if (t81DirectAlignmentBudget.attempts>=2) return;
-        ++t81DirectAlignmentBudget.attempts;
         work=current.rcWork;
         work.bottom=bar.top;
         direct=true;
     }
+    if ((direct || !taskbarWorkAreaAlignment.load()) &&
+        !T81ConsumeDirectAlignmentBudget(current, bar))
+        return;
     if (t81WorkAreaAdjustment.active &&
         (!EqualRect(&current.rcMonitor, &t81WorkAreaAdjustment.monitor) ||
          !EqualRect(&current.rcWork, &t81WorkAreaAdjustment.applied))) {
