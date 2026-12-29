@@ -161,6 +161,7 @@ using Microsoft::WRL::ComPtr;
 // non-hide ShowWindow before running session restore (avoids restoring onto
 // Windows 11 preloaded/dormant ExplorerHostWithPrelaunch frames).
 static const WCHAR kAwaitRestoreShowProp[] = L"ESWTBB.AwaitRestoreShow";
+static const WCHAR kAwaitRedirectShowProp[] = L"ESWTBB.AwaitRedirectShow";
 
 // CLSIDs for special windows
 static const WCHAR kControlPanelCLSID[] =
@@ -170,6 +171,7 @@ static const WCHAR kHomeCLSID[] =
 
 static PVOID g_lastHiddenRedirectWindow = nullptr;
 static thread_local bool g_creatingExplorerWindow = false;
+static thread_local bool g_suppressedDuringCreate = false;
 
 static std::atomic<bool> g_rememberOpenTabs{false};
 static std::atomic<bool> g_deduplicateHomeTab{false};
@@ -502,6 +504,12 @@ static BOOL CALLBACK EnumExplorerProc(HWND hwnd, LPARAM lParam) {
     if (IsKnownNonRedirectableFrame(hwnd))
         return TRUE;
 
+    // Skip preloaded/dormant frames awaiting their first non-hide ShowWindow
+    if (GetPropW(hwnd, kAwaitRestoreShowProp) ||
+        GetPropW(hwnd, kAwaitRedirectShowProp)) {
+        return TRUE;
+    }
+
     WCHAR className[64];
     if (!GetClassNameW(hwnd, className, ARRAYSIZE(className)) ||
         wcscmp(className, WC_CABINET) != 0) {
@@ -536,6 +544,10 @@ static void CollectExplorerCandidates(HWND exclude, std::vector<HWND>& out) {
                 return TRUE;
             if (IsHiddenRedirectWindow(hwnd))
                 return TRUE;
+            if (GetPropW(hwnd, kAwaitRestoreShowProp) ||
+                GetPropW(hwnd, kAwaitRedirectShowProp)) {
+                return TRUE;
+            }
             if (!HasWindowClass(hwnd, WC_CABINET))
                 return TRUE;
             if (!FindWindowExW(hwnd, nullptr, WC_SHELLTAB, nullptr))
@@ -2041,6 +2053,7 @@ static BOOL CALLBACK RemoveFrameSubclassProc(HWND hwnd, LPARAM) {
     GetWindowThreadProcessId(hwnd, &pid);
     if (pid == GetCurrentProcessId() && HasWindowClass(hwnd, WC_CABINET)) {
         RemovePropW(hwnd, kAwaitRestoreShowProp);
+        RemovePropW(hwnd, kAwaitRedirectShowProp);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, FrameSubclassProc);
     }
     return TRUE;
@@ -2796,7 +2809,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
         return original();
     }
 
-    uint64_t seq = static_cast<uint64_t>(InterlockedIncrement(&g_redirectSeq));
+    g_suppressedDuringCreate = false;
     g_creatingExplorerWindow = true;
 
     uint64_t tCreateStart = NowQpc();
@@ -2806,6 +2819,8 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
                                           lpParam);
     double createMs = QpcDeltaMs(tCreateStart, NowQpc());
 
+    const bool suppressedInCreate = g_suppressedDuringCreate;
+    g_suppressedDuringCreate = false;
     g_creatingExplorerWindow = false;
 
     if (hwnd) {
@@ -2813,6 +2828,20 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
             return hwnd;
         }
 
+        const bool isVis = IsWindowVisible(hwnd) != FALSE;
+        // Dormant preloaded frames (e.g. ExplorerHostWithPrelaunch) are created
+        // hidden with no ShowWindow call. Wait for the first non-hide ShowWindow
+        // so RedirectThread does not spin 2.6s and force-show an empty Home frame.
+        if (!isVis && !suppressedInCreate) {
+            SetPropW(hwnd, kAwaitRedirectShowProp, reinterpret_cast<HANDLE>(1));
+            Wh_Log(L"[CW-DIAG] branch=redirect_await hwnd=%p existing=%p create=%.1fms style=0x%lX ex=0x%lX vis=0",
+                   hwnd, existing, createMs,
+                   static_cast<unsigned long>(dwStyle),
+                   static_cast<unsigned long>(dwExStyle));
+            return hwnd;
+        }
+
+        uint64_t seq = static_cast<uint64_t>(InterlockedIncrement(&g_redirectSeq));
         // Make window fully transparent instead of stripping WS_VISIBLE.
         // This keeps WS_VISIBLE set so the window registers in IShellWindows
         // (required for path extraction of special folders like Recycle Bin)
@@ -2822,9 +2851,12 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
         SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
 
         InterlockedExchangePointer(&g_lastHiddenRedirectWindow, hwnd);
-        Wh_Log(L"[CW-DIAG] branch=redirect hwnd=%p existing=%p seq=%llu create=%.1fms ctrl=%d",
+        Wh_Log(L"[CW-DIAG] branch=redirect hwnd=%p existing=%p seq=%llu create=%.1fms ctrl=%d style=0x%lX ex=0x%lX vis=%d sup=%d",
                hwnd, existing, static_cast<unsigned long long>(seq), createMs,
-               ctrlHeld ? 1 : 0);
+               ctrlHeld ? 1 : 0,
+               static_cast<unsigned long>(dwStyle),
+               static_cast<unsigned long>(dwExStyle),
+               isVis ? 1 : 0, suppressedInCreate ? 1 : 0);
 
         // Redirect — window is transparent, thread will close it
         auto* ri = new RedirectInfo{hwnd, existing, seq, tHookEnter, findMs, createMs, ctrlHeld};
@@ -2848,6 +2880,8 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
         WCHAR className[64];
         if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
             wcscmp(className, WC_CABINET) == 0) {
+            if (g_creatingExplorerWindow)
+                g_suppressedDuringCreate = true;
             Wh_Log(L"[SW-DIAG] suppress hwnd=%p cmd=%d creating=%d last=%p",
                    hWnd, nCmdShow, g_creatingExplorerWindow ? 1 : 0,
                    lastCreated);
@@ -2857,6 +2891,42 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
         WCHAR className[64];
         if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
             wcscmp(className, WC_CABINET) == 0) {
+            if (GetPropW(hWnd, kAwaitRedirectShowProp) &&
+                RemovePropW(hWnd, kAwaitRedirectShowProp)) {
+                if (g_unloading.load(std::memory_order_seq_cst))
+                    return ShowWindow_Original(hWnd, nCmdShow);
+                if (GetAsyncKeyState(VK_SHIFT) & 0x8000) {
+                    Wh_Log(L"[SW-DIAG] redirect_shift hwnd=%p cmd=%d", hWnd, nCmdShow);
+                    EnsureFrameSubclassed(hWnd);
+                    return ShowWindow_Original(hWnd, nCmdShow);
+                }
+                const bool ctrlHeld = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+                uint64_t tStart = NowQpc();
+                HWND existing = FindExistingExplorer(hWnd);
+                double findMs = QpcDeltaMs(tStart, NowQpc());
+                if (!existing) {
+                    Wh_Log(L"[SW-DIAG] redirect_promoted_first hwnd=%p cmd=%d", hWnd, nCmdShow);
+                    EnsureFrameSubclassed(hWnd);
+                    BOOL res = ShowWindow_Original(hWnd, nCmdShow);
+                    MaybeStartSessionRestore(hWnd, tStart, findMs, 0.0);
+                    return res;
+                }
+                uint64_t seq = static_cast<uint64_t>(InterlockedIncrement(&g_redirectSeq));
+                SetWindowLongW(hWnd, GWL_EXSTYLE,
+                               GetWindowLongW(hWnd, GWL_EXSTYLE) | WS_EX_LAYERED);
+                SetLayeredWindowAttributes(hWnd, 0, 0, LWA_ALPHA);
+                InterlockedExchangePointer(&g_lastHiddenRedirectWindow, hWnd);
+                BOOL res = ShowWindow_Original(hWnd, SW_SHOWNA);
+                Wh_Log(L"[SW-DIAG] redirect_start hwnd=%p existing=%p seq=%llu cmd=%d ctrl=%d",
+                       hWnd, existing, static_cast<unsigned long long>(seq),
+                       nCmdShow, ctrlHeld ? 1 : 0);
+                auto* ri = new RedirectInfo{hWnd, existing, seq, tStart, findMs, 0.0, ctrlHeld};
+                if (!SpawnTrackedWorker(RedirectThread, ri)) {
+                    delete ri;
+                    AbortRedirect(hWnd);
+                }
+                return res;
+            }
             const bool awaitingRestore =
                 GetPropW(hWnd, kAwaitRestoreShowProp) != nullptr;
             Wh_Log(L"[SW-DIAG] ShowWindow hwnd=%p cmd=%d last=%p awaitRestore=%d",
