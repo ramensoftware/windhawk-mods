@@ -28,7 +28,7 @@ This mod lets the pages open again
 * Desktop Background and Color links in Personalization
 * Unhides hidden control panel applets
 
-## Mod compalibility
+## Mod compatibility
 [Old This PC Commands](https://windhawk.net/mods/old-this-pc-commands)
 
 ### Tested on:
@@ -41,39 +41,45 @@ This mod lets the pages open again
 
 // ==WindhawkModSettings==
 /*
-- ClassicPersonalizationLinks: true
-  $name: "Personalization links"
-  $description: >-
-    Desktop Background, Color, Display and Ease of Access Center open in Control
-    Panel instead of Settings
-- UnhidePersonalization: false
-  $name: "Unhide Personalization"
-- UnhideLanguage: false
-  $name: "Unhide Language"
-- UnhideFamilySafety: false
-  $name: "Unhide Family Safety (Parental Controls)"
-- EnableSystem: true
-  $name: "System"
-- EnableTroubleshooting: true
-  $name: "Troubleshooting"
-- EnableInstalledUpdates: true
-  $name: "Installed Updates"
-- EnableDefaultPrograms: true
-  $name: "Default Programs"
-- EnableFonts: true
-  $name: "Fonts"
-- EnableDevicesAndPrinters: true
-  $name: "Devices and Printers"
-- EnableDisplay: true
-  $name: "Display (Screen Resolution)"
-  $description: >-
-    Only used when the Display applet is installed
-- EnableNetworkAdvancedSharing: true
-  $name: "  Advanced sharing settings"
+- applets:
+  - EnableSystem: true
+    $name: System
+  - EnableTroubleshooting: true
+    $name: Troubleshooting
+  - EnableInstalledUpdates: true
+    $name: Installed Updates
+  - EnableDefaultPrograms: true
+    $name: Default Programs
+  - EnableFonts: true
+    $name: Fonts
+  - EnableDevicesAndPrinters: true
+    $name: Devices and Printers
+  - EnableDisplay: true
+    $name: Display (Screen Resolution)
+    $description: Only used when the Display applet is installed
+  - EnableNetworkAdvancedSharing: true
+    $name: Advanced sharing settings
+    $description: The link in Network and Sharing Center
+  $name: Redirected applets
+- personalization:
+  - ClassicPersonalizationLinks: true
+    $name: Open links in Control Panel
+    $description: >-
+      Desktop Background, Color, Display and Ease of Access Center
+  $name: Personalization
+- unhide:
+  - UnhidePersonalization: false
+    $name: Personalization
+  - UnhideLanguage: false
+    $name: Language
+  - UnhideFamilySafety: false
+    $name: Family Safety (Parental Controls)
+  $name: Unhide applets
 - CustomApplets: [""]
   $name: Custom applets
   $description: >-
-    Extra applets to restore (GUIDs)
+        Extra applets to restore, one per row: canonical names (Microsoft.Display)
+        or GUIDs. An empty row ends the list.
 */
 // ==/WindhawkModSettings==
 /*display applet exist until 1607
@@ -104,17 +110,17 @@ struct BuiltInApplet {
 /*targets*/
 static BuiltInApplet g_builtIn[] = {
     {L"::{BB06C0E4-D293-4F75-8A90-CB05B6477EEE}", L"Microsoft.System",
-     L"EnableSystem", SCOPE_EF, 1},
+     L"applets.EnableSystem", SCOPE_EF, 1},
     {L"::{C58C4893-3BE0-4B45-ABB5-A63E4B8C8651}", L"Microsoft.Troubleshooting",
-     L"EnableTroubleshooting", SCOPE_EF, 1},
+     L"applets.EnableTroubleshooting", SCOPE_EF, 1},
     {L"::{D450A8A1-9568-45C7-9C0E-B4F9FB4537BD}", L"Microsoft.InstalledUpdates",
-     L"EnableInstalledUpdates", SCOPE_EF, 1},
+     L"applets.EnableInstalledUpdates", SCOPE_EF, 1},
     {L"::{17CD9488-1228-4B2F-88CE-4298E93E0966}", L"Microsoft.DefaultPrograms",
-     L"EnableDefaultPrograms", SCOPE_EF, 1},
+     L"applets.EnableDefaultPrograms", SCOPE_EF, 1},
     {L"::{BD84B380-8CA2-1069-AB1D-08000948F534}", L"Microsoft.Fonts",
-     L"EnableFonts", SCOPE_EF, 1},
+     L"applets.EnableFonts", SCOPE_EF, 1},
     {L"::{A8A91A66-3A7D-4424-8D24-04E180695C7A}", L"Microsoft.DevicesAndPrinters",
-     L"EnableDevicesAndPrinters", SCOPE_EF | SCOPE_SHELL32, 1},
+     L"applets.EnableDevicesAndPrinters", SCOPE_EF | SCOPE_SHELL32, 1},
 };
 
 static const int kMaxExtra = 32;
@@ -213,9 +219,9 @@ struct HiddenApplet {
     volatile LONG enabled;
 };
 static HiddenApplet g_hidden[] = {
-    {L"::{ED834ED6-4B5A-4BFE-8F11-A626DCB6A921}", L"UnhidePersonalization", 0},
-    {L"::{BF782CC9-5A52-4A17-806C-2A894FFEEAC5}", L"UnhideLanguage", 0},
-    {L"::{96AE8D84-A250-4520-95A5-A47A7E3C548B}", L"UnhideFamilySafety", 0},
+    {L"::{ED834ED6-4B5A-4BFE-8F11-A626DCB6A921}", L"unhide.UnhidePersonalization", 0},
+    {L"::{BF782CC9-5A52-4A17-806C-2A894FFEEAC5}", L"unhide.UnhideLanguage", 0},
+    {L"::{96AE8D84-A250-4520-95A5-A47A7E3C548B}", L"unhide.UnhideFamilySafety", 0},
 };
 
 static bool IsUnhidden(const WCHAR* guid) {
@@ -238,14 +244,14 @@ static void LoadSettings() {
         InterlockedExchange(&h.enabled, Wh_GetIntSetting(h.setting) ? 1 : 0);
     }
     InterlockedExchange(&g_classicLinks,
-                        Wh_GetIntSetting(L"ClassicPersonalizationLinks") ? 1 : 0);
+                        Wh_GetIntSetting(L"personalization.ClassicPersonalizationLinks") ? 1 : 0);
     for (auto& a : g_builtIn) {
         InterlockedExchange(&a.enabled, Wh_GetIntSetting(a.setting) ? 1 : 0);
     }
     InterlockedExchange(&g_netAdvancedEnabled,
-                        Wh_GetIntSetting(L"EnableNetworkAdvancedSharing") ? 1 : 0);
+                        Wh_GetIntSetting(L"applets.EnableNetworkAdvancedSharing") ? 1 : 0);
     InterlockedExchange(&g_displayEnabled,
-                        Wh_GetIntSetting(L"EnableDisplay") ? 1 : 0);
+                        Wh_GetIntSetting(L"applets.EnableDisplay") ? 1 : 0);
     LoadList(L"CustomApplets", g_customApplets, &g_customCount);
     Wh_Log(L"settings: builtin=%d%d%d%d%d%d%d%d%d",
            (int)g_builtIn[0].enabled, (int)g_builtIn[1].enabled,
@@ -406,7 +412,7 @@ int WINAPI CompareStringOrdinal_hook(LPCWCH a, int ca, LPCWCH b, int cb,
     if (r != CSTR_EQUAL || g_inLog) return r;
 
     void* ret = __builtin_return_address(0);
-
+/*This would unhide the original applet rather than adding one more id to the registery that launches explorer*/
         if (b && cb < 0 && IsUnhidden(b)) {
         const WCHAR* from = nullptr;
         if (ResolveCallerScope(ret, &from) & SCOPE_SHELL32) {
@@ -806,13 +812,15 @@ static void HookPersonalizationLinks() {
     Wh_Log(L"LoadResource hook: %d", (int)ok);
 }
 
-using AddNavLink_t = HRESULT (*)(void* self, int section, void* instance,
-                                 UINT nameId, PCWSTR target, PCWSTR extra);
+using AddNavLink_t = HRESULT (*)(void* self, int list, void* instance,
+                                 UINT nameId, PCWSTR target, PCWSTR extra,
+                                 void** link);
 static AddNavLink_t AddLinkShellEx_orig;
 static AddNavLink_t AddLinkControlPanel_fn;
 
-static HRESULT AddLinkShellEx_hook(void* self, int section, void* instance,
-                                   UINT nameId, PCWSTR file, PCWSTR params) {
+static HRESULT AddLinkShellEx_hook(void* self, int list, void* instance,
+                                   UINT nameId, PCWSTR file, PCWSTR params,
+                                   void** link) {
     PCWSTR applet = nullptr;
     if (g_classicLinks && file) {
         if (_wcsicmp(file, L"ms-settings:display") == 0) {
@@ -822,11 +830,12 @@ static HRESULT AddLinkShellEx_hook(void* self, int section, void* instance,
         }
     }
     if (applet) {
-        LogBurst(&g_themeLogTick, L"Personalization CPL ordinal changed");
-        return AddLinkControlPanel_fn(self, section, instance, nameId, applet,
-                                      nullptr);
+        LogBurst(&g_themeLogTick, L"Personalization CPL ordinary changed");
+        return AddLinkControlPanel_fn(self, list, instance, nameId, applet,
+                                      nullptr, link);
     }
-    return AddLinkShellEx_orig(self, section, instance, nameId, file, params);
+    return AddLinkShellEx_orig(self, list, instance, nameId, file, params,
+                               link);
 }
 
 static void HookThemeNavLinks() {
@@ -835,28 +844,19 @@ static void HookThemeNavLinks() {
                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!theme) return;
 
-    void* shellEx = nullptr;
-    void* panel = nullptr;
-    WH_FIND_SYMBOL sym;
-    HANDLE find = Wh_FindFirstSymbol(theme, nullptr, &sym);
-    if (find) {
-        do {
-            if (wcsstr(sym.symbol, L"CControlPanelNavLinks::AddLinkShellEx(")) {
-                shellEx = sym.address;
-            } else if (wcsstr(sym.symbol,
-                              L"CControlPanelNavLinks::AddLinkControlPanel(")) {
-                panel = sym.address;
-            }
-        } while ((!shellEx || !panel) && Wh_FindNextSymbol(find, &sym));
-        Wh_FindCloseSymbol(find);
-    }
-
-    bool ok = false;
-    if (shellEx && panel) {
-        AddLinkControlPanel_fn = (AddNavLink_t)panel;
-        ok = Wh_SetFunctionHook(shellEx, (void*)AddLinkShellEx_hook,
-                                (void**)&AddLinkShellEx_orig);
-    }
+    const WindhawkUtils::SYMBOL_HOOK themecplDllHooks[] = {
+        {
+            {L"public: long __cdecl CControlPanelNavLinks::AddLinkShellEx(enum CPNAV_LIST,struct HINSTANCE__ *,unsigned int,unsigned short const *,unsigned short const *,class CControlPanelNavLink * *)"},
+            &AddLinkShellEx_orig,
+            AddLinkShellEx_hook,
+        },
+        {
+            {L"public: long __cdecl CControlPanelNavLinks::AddLinkControlPanel(enum CPNAV_LIST,struct HINSTANCE__ *,unsigned int,unsigned short const *,unsigned short const *,class CControlPanelNavLink * *)"},
+            &AddLinkControlPanel_fn,
+        },
+    };
+    bool ok = WindhawkUtils::HookSymbols(theme, themecplDllHooks,
+                                         ARRAYSIZE(themecplDllHooks));
     Wh_Log(L"See also links hook: %d", (int)ok);
 }
 
