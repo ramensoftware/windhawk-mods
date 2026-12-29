@@ -2,7 +2,7 @@
 // @id              hide-start-button
 // @name            Hide Start Button
 // @description     Hides the start button from the taskbar (Windows 11 only). The start menu can still be opened via keyboard or touchscreen.
-// @version         1.0
+// @version         1.0.1
 // @author          ptrkhh
 // @github          https://github.com/ptrkhh
 // @homepage        https://www.linkedin.com/in/patrick-hermawan/
@@ -101,20 +101,45 @@ CSecondaryTaskBand_GetTaskbarHost_t CSecondaryTaskBand_GetTaskbarHost_Original;
 using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
 std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original;
 
+// Where TaskbarHost keeps the taskbar element, read from the code of
+// TaskbarHost::FrameHeight, which uses it. Returns 0 if the code is unknown.
+size_t TaskbarElementOffset(const void* frameHeight) {
+#if defined(_M_X64)
+    // 48:83EC 28 | sub rsp,28
+    // 48:83C1 48 | add rcx,48
+    const BYTE* b = (const BYTE*)frameHeight;
+    if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
+        b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F)
+        return b[7];
+#elif defined(_M_ARM64)
+    // d503237f | pacibsp
+    // a9bf7bfd | stp fp,lr,[sp,#-0x10]!
+    // 910003fd | mov fp,sp
+    // f8410c08 | ldr x8,[x0,#0x10]!
+    const DWORD* p = (const DWORD*)frameHeight;
+    if (p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+        p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00)
+        return (p[3] >> 12) & 0xFF;
+#else
+#error "Unsupported architecture"
+#endif
+    Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+    return 0;
+}
+
 XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
     if (!taskbarHostSharedPtr[0] && !taskbarHostSharedPtr[1])
         return nullptr;
 
-    size_t offset = 0x48;
-    const BYTE* b = (const BYTE*)TaskbarHost_FrameHeight_Original;
-    if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
-        b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F)
-        offset = b[7];
-
-    auto* unk = *(IUnknown**)((BYTE*)taskbarHostSharedPtr[0] + offset);
+    // Never guess the offset: a wrong one crashes Explorer. Without it, the
+    // button is hidden the next time the taskbar arranges its items.
     FrameworkElement fe = nullptr;
-    unk->QueryInterface(winrt::guid_of<FrameworkElement>(),
-                        winrt::put_abi(fe));
+    if (size_t offset = TaskbarElementOffset(TaskbarHost_FrameHeight_Original)) {
+        auto* unk = *(IUnknown**)((BYTE*)taskbarHostSharedPtr[0] + offset);
+        if (unk)
+            unk->QueryInterface(winrt::guid_of<FrameworkElement>(),
+                                winrt::put_abi(fe));
+    }
 
     auto result = fe ? fe.XamlRoot() : nullptr;
     std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]);

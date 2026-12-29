@@ -2,7 +2,7 @@
 // @id              macos-widgets
 // @name            MacOS Widgets
 // @description     macOS 27-style Liquid Glass desktop widgets, running in their own process (not inside Explorer)
-// @version         1.0.0
+// @version         1.1.0
 // @author          Thiago Silva
 // @github          https://github.com/brideinflame-rgb
 // @homepage        https://github.com/brideinflame-rgb/Mac-OS-Widgets
@@ -29,7 +29,7 @@ desktop down.
 In up to four sizes (small, medium, large and extra large, a portrait size as in macOS 27):
 - **Clock**: time and date, with hands, digital or both (right-click the Clock).
 - **Weather**: temperature now, the next hours and the next days (Open-Meteo, no API key). The moon at night. A click on
-  it the first time asks for your city.
+  it the first time asks for your city. Celsius and km/h or Fahrenheit and mph (automatic follows the region of Windows).
 - **Music**: what's playing, with the cover, previous / play-pause / next. A click opens the player.
 - **System**: CPU, GPU, memory and drive C:; the large size adds memory and disk in GB, processors and processes.
 - **Calendar**: today, the month and the next events from iCal links or .ics files (right-click > Import Calendar).
@@ -54,6 +54,7 @@ In up to four sizes (small, medium, large and extra large, a portrait size as in
   brands); a tap turns them on and off. Favorites are chosen from a list.
 
 Clock, Weather, Music and System start on; the others are turned on by right-clicking any widget or in Settings > Widgets.
+The widgets go on the main screen by default; Settings > Behavior > Screen for the widgets moves them to another one.
 
 The notes and reminders folder (Documents\MacOS Widgets, or the one chosen in the settings) is only created when the first
 note or reminder is saved. It's yours: it stays when the mod is disabled or removed.
@@ -211,6 +212,21 @@ If you enjoy MacOS Widgets, you can support its development with a Pix donation:
 - showGrid: false
   $name: "Show the grid while dragging"
   $name:pt-BR: "Mostrar a grade ao arrastar"
+- monitor: "main"
+  $name: "Screen for the widgets"
+  $name:pt-BR: "Tela dos widgets"
+  $description: "The other screens are counted from left to right. If that screen isn't connected, the widgets stay on the main one"
+  $description:pt-BR: "As outras telas contam da esquerda para a direita. Se essa tela não estiver ligada, os widgets ficam na principal"
+  $options:
+  - main: "Main screen"
+  - screen2: "Screen 2"
+  - screen3: "Screen 3"
+  - screen4: "Screen 4"
+  $options:pt-BR:
+  - main: "Tela principal"
+  - screen2: "Tela 2"
+  - screen3: "Tela 3"
+  - screen4: "Tela 4"
 - liveGlass: true
   $name: "Live glass"
   $name:pt-BR: "Vidro ao vivo"
@@ -324,6 +340,19 @@ If you enjoy MacOS Widgets, you can support its development with a Pix donation:
 - longitude: ""
   $name: "Weather - longitude"
   $name:pt-BR: "Tempo - longitude"
+- weatherUnit: "auto"
+  $name: "Weather - units"
+  $name:pt-BR: "Tempo - unidades"
+  $description: "Automatic follows the region of Windows: Fahrenheit and mph where the US system is used"
+  $description:pt-BR: "Automático segue a região do Windows: Fahrenheit e mph onde se usa o sistema americano"
+  $options:
+  - auto: "Automatic (Windows)"
+  - c: "Celsius and km/h"
+  - f: "Fahrenheit and mph"
+  $options:pt-BR:
+  - auto: "Automático (Windows)"
+  - c: "Celsius e km/h"
+  - f: "Fahrenheit e mph"
 - worldCity1: "Pacific Standard Time"
   $name: "World Clock - city 1 (Windows time zone)"
   $name:pt-BR: "Relógio Mundial - cidade 1 (fuso do Windows)"
@@ -763,6 +792,7 @@ struct Settings {
     bool showHome = false;
     std::wstring haUrl, haToken, haEntities;
     bool showSensors = false, fahrenheit = false;
+    bool weatherF = false;  // Tempo in Fahrenheit and mph
     int sensorSlots[8] = {};
 };
 
@@ -961,6 +991,12 @@ static const TrRow kTr[] = {
     {{L"Os widgets deixam de ser arrastados", L"Widgets can no longer be dragged", L"Los widgets dejan de poder arrastrarse", L"Les widgets ne peuvent plus être déplacés", L"Widgets lassen sich nicht mehr ziehen", L"I widget non si possono più trascinare", L"小组件将无法拖动"}},
     {{L"Mostrar a grade ao arrastar", L"Show the grid while dragging", L"Mostrar la cuadrícula al arrastrar", L"Afficher la grille pendant le glissement", L"Raster beim Ziehen anzeigen", L"Mostra la griglia durante il trascinamento", L"拖动时显示网格"}},
     {{L"Ao arrastar um widget, todas as casas aparecem de leve; a casa onde ele vai ficar aparece sempre", L"While dragging a widget, all cells show faintly; the cell where it will go always shows", L"Al arrastrar un widget, todas las celdas se ven tenues; la celda donde quedará se ve siempre", L"Pendant le glissement d'un widget, toutes les cases apparaissent légèrement ; celle où il ira apparaît toujours", L"Beim Ziehen eines Widgets erscheinen alle Felder leicht; das Feld, in dem es landet, immer", L"Trascinando un widget, tutte le caselle appaiono tenui; quella in cui andrà appare sempre", L"拖动小组件时会淡淡显示所有格子；其目标格子始终显示"}},
+    {{L"Tela dos widgets", L"Screen for the widgets", L"Pantalla de los widgets", L"Écran des widgets", L"Bildschirm der Widgets", L"Schermo dei widget", L"小组件所在屏幕"}},
+    {{L"As outras telas contam da esquerda para a direita. Se essa tela não estiver ligada, os widgets ficam na principal", L"The other screens are counted from left to right. If that screen isn't connected, the widgets stay on the main one", L"Las otras pantallas se cuentan de izquierda a derecha. Si esa pantalla no está conectada, los widgets se quedan en la principal", L"Les autres écrans sont comptés de gauche à droite. Si cet écran n'est pas branché, les widgets restent sur l'écran principal", L"Die anderen Bildschirme werden von links nach rechts gezählt. Ist dieser Bildschirm nicht angeschlossen, bleiben die Widgets auf dem Hauptbildschirm", L"Gli altri schermi si contano da sinistra a destra. Se quello schermo non è collegato, i widget restano su quello principale", L"其他屏幕从左到右计数。如果该屏幕未连接，小组件会留在主屏幕上"}},
+    {{L"Tela principal", L"Main screen", L"Pantalla principal", L"Écran principal", L"Hauptbildschirm", L"Schermo principale", L"主屏幕"}},
+    {{L"Tela 2", L"Screen 2", L"Pantalla 2", L"Écran 2", L"Bildschirm 2", L"Schermo 2", L"屏幕 2"}},
+    {{L"Tela 3", L"Screen 3", L"Pantalla 3", L"Écran 3", L"Bildschirm 3", L"Schermo 3", L"屏幕 3"}},
+    {{L"Tela 4", L"Screen 4", L"Pantalla 4", L"Écran 4", L"Bildschirm 4", L"Schermo 4", L"屏幕 4"}},
     {{L"Vidro ao vivo", L"Live glass", L"Vidrio en vivo", L"Verre en direct", L"Live-Glas", L"Vetro dal vivo", L"实时玻璃"}},
     {{L"Ligado: vídeos e papéis de parede animados aparecem no vidro, mas usa mais o PC e os widgets somem de prints. Desligado: o vidro mostra o papel de parede e os ícones, mais leve", L"On: videos and animated wallpapers show in the glass, but it uses more of the PC and widgets vanish from screenshots. Off: the glass shows the wallpaper and the icons, lighter", L"Activado: los videos y fondos animados aparecen en el vidrio, pero usa más el PC y los widgets desaparecen de las capturas. Desactivado: el vidrio muestra el fondo y los iconos, más ligero", L"Activé : les vidéos et fonds d'écran animés apparaissent dans le verre, mais cela sollicite davantage le PC et les widgets disparaissent des captures. Désactivé : le verre montre le fond d'écran et les icônes, plus léger", L"An: Videos und animierte Hintergründe erscheinen im Glas, aber es belastet den PC mehr und Widgets fehlen auf Screenshots. Aus: Das Glas zeigt Hintergrund und Symbole, ressourcenschonender", L"Attivo: video e sfondi animati appaiono nel vetro, ma usa di più il PC e i widget spariscono dagli screenshot. Disattivo: il vetro mostra lo sfondo e le icone, più leggero", L"开启：玻璃中会显示视频和动态壁纸，但更占用电脑资源，且小组件不会出现在截图中。关闭：玻璃显示壁纸和图标，更轻量"}},
     {{L"Cor de destaque", L"Accent color", L"Color de realce", L"Couleur d'accentuation", L"Akzentfarbe", L"Colore principale", L"强调色"}},
@@ -1045,6 +1081,10 @@ static const TrRow kTr[] = {
     {{L"Espaço 7", L"Slot 7", L"Espacio 7", L"Emplacement 7", L"Platz 7", L"Spazio 7", L"位置 7"}},
     {{L"Só no extra-grande", L"Extra large only", L"Solo en extragrande", L"Très grand uniquement", L"Nur bei extragroß", L"Solo extra grande", L"仅超大号"}},
     {{L"Espaço 8", L"Slot 8", L"Espacio 8", L"Emplacement 8", L"Platz 8", L"Spazio 8", L"位置 8"}},
+    {{L"Unidades", L"Units", L"Unidades", L"Unités", L"Einheiten", L"Unità", L"单位"}},
+    {{L"Automático segue a região do Windows: Fahrenheit e mph onde se usa o sistema americano", L"Automatic follows the region of Windows: Fahrenheit and mph where the US system is used", L"Automático sigue la región de Windows: Fahrenheit y mph donde se usa el sistema estadounidense", L"Automatique suit la région de Windows : Fahrenheit et mph là où le système américain est utilisé", L"Automatisch folgt der Region von Windows: Fahrenheit und mph, wo das US-System verwendet wird", L"Automatico segue la regione di Windows: Fahrenheit e mph dove si usa il sistema statunitense", L"自动跟随 Windows 的区域：使用美制单位的地区显示华氏度和英里/小时"}},
+    {{L"Celsius e km/h", L"Celsius and km/h", L"Celsius y km/h", L"Celsius et km/h", L"Celsius und km/h", L"Celsius e km/h", L"摄氏度和公里/小时"}},
+    {{L"Fahrenheit e mph", L"Fahrenheit and mph", L"Fahrenheit y mph", L"Fahrenheit et mph", L"Fahrenheit und mph", L"Fahrenheit e mph", L"华氏度和英里/小时"}},
     {{L"Temperatura em", L"Temperature in", L"Temperatura en", L"Température en", L"Temperatur in", L"Temperatura in", L"温度单位"}},
     {{L"A da CPU vem do LibreHardwareMonitor aberto (de graça, roda como administrador). Sem ele, a zona térmica ACPI, que em muitos PCs é da placa-mãe e não do processador (o widget marca \"ACPI\")", L"The CPU's comes from LibreHardwareMonitor running (free, runs as administrator). Without it, the ACPI thermal zone, which on many PCs belongs to the motherboard, not the processor (the widget marks it \"ACPI\")", L"La de la CPU viene de LibreHardwareMonitor abierto (gratis, se ejecuta como administrador). Sin él, la zona térmica ACPI, que en muchos PC es de la placa base y no del procesador (el widget marca \"ACPI\")", L"Celle du processeur vient de LibreHardwareMonitor ouvert (gratuit, s'exécute en administrateur). Sans lui, la zone thermique ACPI, qui sur beaucoup de PC est celle de la carte mère et non du processeur (le widget indique \"ACPI\")", L"Die CPU-Temperatur kommt vom laufenden LibreHardwareMonitor (kostenlos, läuft als Administrator). Ohne ihn die ACPI-Thermalzone, die bei vielen PCs zum Mainboard und nicht zum Prozessor gehört (das Widget markiert sie mit \"ACPI\")", L"Quella della CPU arriva da LibreHardwareMonitor aperto (gratuito, si esegue come amministratore). Senza di esso, la zona termica ACPI, che su molti PC è della scheda madre e non del processore (il widget indica \"ACPI\")", L"CPU 温度来自正在运行的 LibreHardwareMonitor（免费，需以管理员身份运行）。没有它时使用 ACPI 热区，在许多电脑上它是主板的温度而非处理器的（小组件会标记 \"ACPI\"）"}},
     {{L"Pasta das fotos", L"Photos folder", L"Carpeta de fotos", L"Dossier des photos", L"Fotoordner", L"Cartella delle foto", L"照片文件夹"}},
@@ -1399,6 +1439,9 @@ static const CfgOpt kOptLanguage[] = {{L"auto", L"Automático (o do Windows)"}, 
                                       {L"zh", L"中文（简体）"}};
 static const CfgOpt kOptClockStyle[] = {{L"both", L"Ponteiros e digital"}, {L"analog", L"Ponteiros"}, {L"digital", L"Digital"}};
 static const CfgOpt kOptTempUnit[] = {{L"c", L"Celsius (°C)"}, {L"f", L"Fahrenheit (°F)"}};
+static const CfgOpt kOptWeatherUnit[] = {{L"auto", L"Automático (o do Windows)"}, {L"c", L"Celsius e km/h"}, {L"f", L"Fahrenheit e mph"}};
+static const CfgOpt kOptMonitor[] = {{L"main", L"Tela principal"}, {L"screen2", L"Tela 2"}, {L"screen3", L"Tela 3"},
+                                     {L"screen4", L"Tela 4"}};
 
 static const CfgItem kCfgItems[] = {
     {SEC_WIDGETS, kCfgGroup, L"#g.widgets", L"Na área de trabalho", nullptr, L"", false, 0, 0, nullptr, nullptr, 0},
@@ -1439,6 +1482,9 @@ static const CfgItem kCfgItems[] = {
     {SEC_BEHAVIOR, kCfgToggle, L"showGrid", L"Mostrar a grade ao arrastar",
      L"Ao arrastar um widget, todas as casas aparecem de leve; a casa onde ele vai ficar aparece sempre", L"0", false, 0, 1,
      nullptr, nullptr, 0},
+    {SEC_BEHAVIOR, kCfgChoice, L"monitor", L"Tela dos widgets",
+     L"As outras telas contam da esquerda para a direita. Se essa tela não estiver ligada, os widgets ficam na principal",
+     L"main", false, 0, 0, nullptr, CFG_OPTS(kOptMonitor)},
     {SEC_BEHAVIOR, kCfgToggle, L"liveGlass", L"Vidro ao vivo",
      L"Ligado: vídeos e papéis de parede animados aparecem no vidro, mas usa mais o PC e os widgets somem de prints. Desligado: o "
      L"vidro mostra o papel de parede e os ícones, mais leve",
@@ -1493,6 +1539,10 @@ static const CfgItem kCfgItems[] = {
     {SEC_WEATHER, kCfgText, L"city", L"Nome da cidade", L"O nome que aparece no widget", L"", false, 0, 0, nullptr, nullptr, 0},
     {SEC_WEATHER, kCfgText, L"latitude", L"Latitude", L"Por exemplo -23.55", L"", false, 0, 0, nullptr, nullptr, 0},
     {SEC_WEATHER, kCfgText, L"longitude", L"Longitude", L"Por exemplo -46.63", L"", false, 0, 0, nullptr, nullptr, 0},
+    {SEC_WEATHER, kCfgGroup, L"#g.wunits", L"Unidades", nullptr, L"", false, 0, 0, nullptr, nullptr, 0},
+    {SEC_WEATHER, kCfgChoice, L"weatherUnit", L"Unidades",
+     L"Automático segue a região do Windows: Fahrenheit e mph onde se usa o sistema americano", L"auto", false, 0, 0, nullptr,
+     CFG_OPTS(kOptWeatherUnit)},
 
     {SEC_WORLD, kCfgGroup, L"#g.world", L"Cidades", nullptr, L"", false, 0, 0, nullptr, nullptr, 0},
     {SEC_WORLD, kCfgChoice, L"worldCity1", L"Cidade 1", L"A que aparece no tamanho pequeno", L"Pacific Standard Time", false, 0, 0,
@@ -1776,6 +1826,16 @@ static int CfgInt(PCWSTR key, int lo, int hi) { return std::clamp(_wtoi(CfgNow(k
 
 static std::atomic<bool> g_liveGlassOn{true};  // the "Vidro ao vivo" setting, for the glass thread
 static std::atomic<bool> g_ddaOn{false};        // the live glass' screen duplication is working (else a 1-second capture)
+static std::atomic<int> g_monitorPick{1};       // the "Tela dos widgets" setting: 1 the main screen, 2-4 the others
+
+// Tempo in Fahrenheit and mph: chosen, or "auto" and Windows uses the US system (LOCALE_IMEASURE: 0 metric, 1 the US one)
+static bool WeatherFahrenheit() {
+    std::wstring wu = CfgNow(L"weatherUnit");
+    if (wu != L"auto") return wu == L"f";
+    DWORD us = 0;
+    return GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_IMEASURE | LOCALE_RETURN_NUMBER, (LPWSTR)&us, sizeof(us) / sizeof(WCHAR)) &&
+           us == 1;
+}
 
 static void LoadSettings() {
     Settings s;
@@ -1822,6 +1882,10 @@ static void LoadSettings() {
     s.longitude = SanitizeCoord(CfgNow(L"longitude"), L"");
     s.lockPosition = CfgInt(L"lockPosition", 0, 1) != 0;
     s.showGrid = CfgInt(L"showGrid", 0, 1) != 0;
+    {
+        std::wstring mon = CfgNow(L"monitor");
+        g_monitorPick = mon == L"screen2" ? 2 : mon == L"screen3" ? 3 : mon == L"screen4" ? 4 : 1;
+    }
     s.showCalendar = CfgInt(L"showCalendar", 0, 1) != 0;
     s.showWorld = CfgInt(L"showWorld", 0, 1) != 0;
     s.showSun = CfgInt(L"showSun", 0, 1) != 0;
@@ -1851,6 +1915,7 @@ static void LoadSettings() {
     s.haEntities = CfgNow(L"haEntities");
     s.showSensors = CfgInt(L"showSensors", 0, 1) != 0;
     s.fahrenheit = CfgNow(L"tempUnit") == L"f";
+    s.weatherF = WeatherFahrenheit();
     for (int i = 0; i < 8; i++) {
         std::wstring v = CfgNow((L"sensor" + std::to_wstring(i + 1)).c_str());
         s.sensorSlots[i] = 0;
@@ -5594,6 +5659,9 @@ static void TextWrap(const std::wstring& src, float x, float y, float w, float h
 
 static std::wstring CityName() { return g_ui.city.empty() ? T(L"Sua cidade") : g_ui.city; }
 
+// Open-Meteo answers in °C and km/h; shown in °F and mph when chosen
+static double WTemp(double c) { return g_ui.weatherF ? c * 9 / 5 + 32 : c; }
+
 static void DrawWeather(Widget* wd) {
     WeatherData w;
     {
@@ -5614,21 +5682,21 @@ static void DrawWeather(Widget* wd) {
     wchar_t buf[64];
     if (wd->size == 0) {
         Text(CityName(), 16, 14, W - 32, 20, 13, DWRITE_FONT_WEIGHT_SEMI_BOLD, Ink(1));
-        swprintf(buf, 64, L"%.0f°", w.temp);
+        swprintf(buf, 64, L"%.0f°", WTemp(w.temp));
         Text(buf, 14, 32, W - 28, 52, 40, DWRITE_FONT_WEIGHT_MEDIUM, Ink(1));
         DrawWeatherIconAt(16, 88, 26, w.code, w.day);
         Text(WeatherText(w.code), 16, 116, W - 32, 18, 12, DWRITE_FONT_WEIGHT_NORMAL, Ink(1));
-        swprintf(buf, 64, TF(L"Máx. %.0f°  Mín. %.0f°"), w.tmax, w.tmin);
+        swprintf(buf, 64, TF(L"Máx. %.0f°  Mín. %.0f°"), WTemp(w.tmax), WTemp(w.tmin));
         Text(buf, 16, 132, W - 32, 18, 12, DWRITE_FONT_WEIGHT_NORMAL, Ink(0.75f));
         return;
     }
     // Medium and large: now on top, the next hours under it
     Text(CityName(), 16, 14, W / 2, 20, 13, DWRITE_FONT_WEIGHT_SEMI_BOLD, Ink(1));
-    swprintf(buf, 64, L"%.0f°", w.temp);
+    swprintf(buf, 64, L"%.0f°", WTemp(w.temp));
     Text(buf, 14, 30, W / 2, 50, 38, DWRITE_FONT_WEIGHT_MEDIUM, Ink(1));
     DrawWeatherIconAt(W - 16 - 24, 14, 24, w.code, w.day);
     Text(WeatherText(w.code), W / 2, 44, W / 2 - 16, 18, 12, DWRITE_FONT_WEIGHT_SEMI_BOLD, Ink(1), DWRITE_TEXT_ALIGNMENT_TRAILING);
-    swprintf(buf, 64, TF(L"Máx. %.0f°  Mín. %.0f°"), w.tmax, w.tmin);
+    swprintf(buf, 64, TF(L"Máx. %.0f°  Mín. %.0f°"), WTemp(w.tmax), WTemp(w.tmin));
     Text(buf, W / 2 - 40, 62, W / 2 + 24, 18, 12, DWRITE_FONT_WEIGHT_NORMAL, Ink(0.75f), DWRITE_TEXT_ALIGNMENT_TRAILING);
     int n = std::min(w.hours, 6);
     float colW = (W - 24) / 6;
@@ -5638,7 +5706,7 @@ static void DrawWeather(Widget* wd) {
         else swprintf(buf, 64, L"%dh", w.hourOf[i]);
         Text(buf, x, 90, colW, 16, 11, DWRITE_FONT_WEIGHT_SEMI_BOLD, Ink(0.75f), DWRITE_TEXT_ALIGNMENT_CENTER);
         DrawWeatherIconAt(x + colW / 2 - 10, 108, 20, w.hourCode[i], w.hourDay[i]);
-        swprintf(buf, 64, L"%.0f°", w.hourTemp[i]);
+        swprintf(buf, 64, L"%.0f°", WTemp(w.hourTemp[i]));
         Text(buf, x, 132, colW, 18, 13, DWRITE_FONT_WEIGHT_SEMI_BOLD, Ink(1), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     if (wd->size < 2) return;
@@ -5655,7 +5723,7 @@ static void DrawWeather(Widget* wd) {
         float y = 174 + i * 32;
         Text(i == 0 ? L"Hoje" : WeekdayShort(w.dayWeekday[i]), 16, y, 60, 24, 13, DWRITE_FONT_WEIGHT_SEMI_BOLD, Ink(1));
         DrawWeatherIconAt(74, y + 2, 20, w.dayCode[i], true);
-        swprintf(buf, 64, L"%.0f°", w.dayMin[i]);
+        swprintf(buf, 64, L"%.0f°", WTemp(w.dayMin[i]));
         Text(buf, barL - 50, y, 42, 24, 13, DWRITE_FONT_WEIGHT_NORMAL, Ink(0.6f), DWRITE_TEXT_ALIGNMENT_TRAILING);
         FillRound(barL, y + 10, barR - barL, 4, 2, Ink(0.14f));
         if (hi > lo) {
@@ -5666,15 +5734,16 @@ static void DrawWeather(Widget* wd) {
                 g_t->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0, y + 10, x1, y + 14), 2, 2), br.Get());
             }
         }
-        swprintf(buf, 64, L"%.0f°", w.dayMax[i]);
+        swprintf(buf, 64, L"%.0f°", WTemp(w.dayMax[i]));
         Text(buf, barR + 8, y, 42, 24, 13, DWRITE_FONT_WEIGHT_SEMI_BOLD, Ink(1));
     }
     if (wd->size < 3) return;
     // Extra large: four tiles with the details of now
     wchar_t v[4][32];
-    swprintf(v[0], 32, L"%.0f°", w.feels);
+    swprintf(v[0], 32, L"%.0f°", WTemp(w.feels));
     swprintf(v[1], 32, L"%.0f%%", w.humidity);
-    swprintf(v[2], 32, L"%.0f km/h", w.wind);
+    if (g_ui.weatherF) swprintf(v[2], 32, L"%.0f mph", w.wind / 1.609344);
+    else swprintf(v[2], 32, L"%.0f km/h", w.wind);
     swprintf(v[3], 32, L"%.0f%%", w.rainChance);
     PCWSTR names[4] = {L"SENSAÇÃO", L"UMIDADE", L"VENTO", L"CHANCE DE CHUVA"};
     float tw = (W - 40) / 2, th = 76, ty = 344;
@@ -8367,7 +8436,7 @@ static void DrawSettings(Widget* wd) {
 // ---------- Changing values ----------
 
 static bool IsStructural(PCWSTR key) {
-    return (!wcsncmp(key, L"show", 4) && wcscmp(key, L"showGrid")) || !wcscmp(key, L"liveGlass");
+    return (!wcsncmp(key, L"show", 4) && wcscmp(key, L"showGrid")) || !wcscmp(key, L"liveGlass") || !wcscmp(key, L"monitor");
 }
 
 // The new value reaches the widgets (now, or every 80 ms while a slider is dragged)
@@ -9074,10 +9143,64 @@ static void CALLBACK OnForeground(HWINEVENTHOOK, DWORD, HWND h, LONG obj, LONG, 
 }
 
 // ---------------------------------------------------------------------------
-// The grid: cells of 164 DIPs with 16 between them, from the top-left of the main screen's work area.
+// The grid: cells of 164 DIPs with 16 between them, from the top-left of the work area of the widgets' screen.
 // A medium widget covers 2 × 1 cells, a large one 2 × 2.
 // ---------------------------------------------------------------------------
 
+
+// The screen the widgets live on ("Tela dos widgets"): the main one, or the others counted from left to right (then
+// top to bottom). One that isn't connected (or no longer is) means the main one. The glass thread reads g_widgetMon
+static std::atomic<HMONITOR> g_widgetMon{nullptr};
+struct MonitorEntry {
+    HMONITOR h;
+    RECT r;
+};
+static BOOL CALLBACK CollectMonitor(HMONITOR h, HDC, LPRECT r, LPARAM lp) {
+    ((std::vector<MonitorEntry>*)lp)->push_back({h, *r});
+    return TRUE;
+}
+static HMONITOR WidgetMonitor() {
+    HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    HMONITOR pick = primary;
+    int n = g_monitorPick;
+    if (n > 1) {
+        std::vector<MonitorEntry> all;
+        EnumDisplayMonitors(nullptr, nullptr, CollectMonitor, (LPARAM)&all);
+        std::vector<MonitorEntry> others;
+        for (const MonitorEntry& m : all)
+            if (m.h != primary) others.push_back(m);
+        std::stable_sort(others.begin(), others.end(), [](const MonitorEntry& a, const MonitorEntry& b) {
+            return a.r.left != b.r.left ? a.r.left < b.r.left : a.r.top < b.r.top;
+        });
+        if (n - 2 < (int)others.size()) pick = others[n - 2].h;
+    }
+    g_widgetMon = pick;
+    return pick;
+}
+// The work area of the widgets' screen (without the taskbar and the bars that reserve room)
+static RECT WidgetWorkArea(HMONITOR* mon = nullptr) {
+    HMONITOR m = WidgetMonitor();
+    if (mon) *mon = m;
+    MONITORINFO mi = {sizeof(mi)};
+    if (GetMonitorInfoW(m, &mi)) return mi.rcWork;
+    RECT r;
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &r, 0);
+    return r;
+}
+// A screen's scale
+static float MonitorScale(HMONITOR m) {
+    // The screen's current scale, the main one's too: the system's is the one from sign-in, and the widgets' windows
+    // take the current one (Windhawk's process is per-monitor aware)
+    if (!m) return GetDpiForSystem() / 96.0f;
+    using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static GetDpiForMonitorFn fn = [] {
+        HMODULE h = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return h ? (GetDpiForMonitorFn)(void*)GetProcAddress(h, "GetDpiForMonitor") : nullptr;
+    }();
+    UINT x = 0, y = 0;
+    if (fn && SUCCEEDED(fn(m, 0 /* MDT_EFFECTIVE_DPI */, &x, &y)) && x) return x / 96.0f;
+    return GetDpiForSystem() / 96.0f;
+}
 
 struct Grid {
     RECT work;
@@ -9086,8 +9209,9 @@ struct Grid {
 };
 static Grid GridNow() {
     Grid g;
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &g.work, 0);
-    g.sc = GetDpiForSystem() / 96.0f;
+    HMONITOR mon;
+    g.work = WidgetWorkArea(&mon);
+    g.sc = MonitorScale(mon);
     float w = (g.work.right - g.work.left) / g.sc - 2 * kEdge + kGap, h = (g.work.bottom - g.work.top) / g.sc - 2 * kEdge + kGap;
     g.cols = std::max(1, (int)(w / (kCell + kGap)));
     g.rows = std::max(1, (int)(h / (kCell + kGap)));
@@ -9974,8 +10098,9 @@ static void ShowMenu(Widget* target, POINT cursor) {
     wd->w = kMenuW;
     wd->h = MenuHeight();
     MONITORINFO mi = {sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &mi);
-    wd->scale = GetDpiForSystem() / 96.0f;
+    HMONITOR menuMon = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+    GetMonitorInfoW(menuMon, &mi);
+    wd->scale = MonitorScale(menuMon);  // the widgets can be on a screen with its own scale
     int pw, ph;
     WindowSize(wd, &pw, &ph);
     int m = (int)std::lround(kMargin * wd->scale);
@@ -10338,6 +10463,12 @@ static LRESULT WidgetProcInner(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             // Sent to every top-level window: the wallpaper, the theme or the screens may have changed. Only without
             // the live glass, which follows the screen by itself (taken again here, it read the windows over it too)
             if (wd && IsDesktopWidget(wd) && !g_ui.liveGlass) WallpaperChanged();
+            // The region of Windows changed: "auto" units may follow it (the first widget to hear it redraws them all)
+            if (wd && msg == WM_SETTINGCHANGE && lp && !wcscmp((LPCWSTR)lp, L"intl") && WeatherFahrenheit() != g_ui.weatherF) {
+                LoadSettings();  // both copies: a later rebuild copies the shared settings into g_ui
+                g_ui = GetSettings();
+                RenderAll();
+            }
             break;
         case WM_DPICHANGED:
             if (wd && (settings || menu || wd->kind == W_PICKER)) {
@@ -10424,10 +10555,13 @@ static void UpdateAnimTimer() {
 }
 
 static RECT g_lastWork = {};
+static float g_lastScale = 0;  // the scale of the widgets' screen when they were made
 
 static void CreateWidgets() {
     g_ui = GetSettings();
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &g_lastWork, 0);
+    HMONITOR lastMon = nullptr;
+    g_lastWork = WidgetWorkArea(&lastMon);
+    g_lastScale = MonitorScale(lastMon);
     for (const WidgetDef& d : kWidgetDefs)
         if (CfgNow(d.showKey) == L"1") CreateWidget(d.kind, d.key, d.size, d.col, d.row);
     PlaceAtDesktop();
@@ -10998,6 +11132,7 @@ struct Duplication {
     ComPtr<ID3D11Texture2D> last, stage;  // the last frame (kept for later), and a small one to read pixels back
     int stageW = 0, stageH = 0;
     RECT out = {};  // the monitor, in screen pixels
+    HMONITOR mon = nullptr;  // which one
 };
 
 static bool OpenDuplication(Duplication& d) {
@@ -11008,8 +11143,9 @@ static bool OpenDuplication(Duplication& d) {
     auto factory = dxgi ? (HRESULT(WINAPI*)(REFIID, void**))(void*)GetProcAddress(dxgi, "CreateDXGIFactory1") : nullptr;
     ComPtr<IDXGIFactory1> f;
     if (!create || !factory || FAILED(factory(__uuidof(IDXGIFactory1), (void**)f.GetAddressOf()))) return false;
-    // The main monitor (where the grid is), on whichever GPU drives it
-    HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    // The widgets' monitor (where the grid is), on whichever GPU drives it
+    HMONITOR primary = g_widgetMon.load();
+    if (!primary) primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     ComPtr<IDXGIAdapter1> a;
     for (UINT i = 0; f->EnumAdapters1(i, &a) != DXGI_ERROR_NOT_FOUND; i++, a.Reset()) {
         ComPtr<IDXGIOutput> o;
@@ -11029,6 +11165,7 @@ static bool OpenDuplication(Duplication& d) {
                 return false;
             }
             d.out = od.DesktopCoordinates;
+            d.mon = primary;
             return true;
         }
     }
@@ -11087,6 +11224,10 @@ static void GlassThread() {
             continue;
         }
         ULONGLONG now = GetTickCount64();
+        if (d.dup && g_widgetMon.load() && d.mon != g_widgetMon.load()) {
+            d = Duplication{};  // the widgets moved to another screen: that one is read instead
+            retryAt = 0;
+        }
         if (!d.dup) {
             g_ddaOn = false;
             if (now < retryAt) {
@@ -11456,10 +11597,12 @@ static LRESULT CALLBACK AppMsgProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
             } else if (wp == kTimerSecond) {
                 UpdateSystemStats();
                 if (g_ui.showScreenTime) TrackUsage();
-                RECT work;
-                SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-                if (!EqualRect(&work, &g_lastWork) && !g_drag.wd && g_springs.empty()) {
-                    RebuildWidgets();  // the taskbar or a bar changed the work area: the grid moved
+                HMONITOR workMon = nullptr;
+                RECT work = WidgetWorkArea(&workMon);
+                if ((!EqualRect(&work, &g_lastWork) || MonitorScale(workMon) != g_lastScale) && !g_drag.wd && g_springs.empty()) {
+                    // the taskbar or a bar changed the work area, the widgets' screen was connected or disconnected,
+                    // or its scale changed (on a screen without a taskbar the work area stays the same): the grid moved
+                    RebuildWidgets();
                     return 0;
                 }
                 if (!g_drag.wd && WidgetsBelowDesktop()) PlaceAtDesktop();

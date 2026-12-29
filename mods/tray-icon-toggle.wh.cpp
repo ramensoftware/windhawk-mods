@@ -1,29 +1,29 @@
 // ==WindhawkMod==
 // @id              tray-icon-toggle
 // @name            Tray Icon Toggle
-// @description     Right-click the hidden icons arrow (^) to choose which tray icons its menu shows
-// @description:es   Haz clic derecho en la flecha de iconos ocultos (^) para elegir qué iconos de la bandeja muestra su menú
-// @description:pt-BR Clique com o botão direito na seta dos ícones ocultos (^) para escolher quais ícones da bandeja aparecem no menu
-// @description:fr   Faites un clic droit sur la flèche des icônes cachées (^) pour choisir les icônes de la zone de notification affichées dans son menu
-// @description:de   Rechtsklick auf den Pfeil für ausgeblendete Symbole (^), um auszuwählen, welche Infobereichssymbole das Menü zeigt
-// @description:it   Fai clic destro sulla freccia delle icone nascoste (^) per scegliere quali icone dell’area di notifica mostrare nel menu
-// @description:nl   Klik met de rechtermuisknop op het pijltje voor verborgen pictogrammen (^) om te kiezen welke systeemvakpictogrammen het menu toont
-// @description:pl   Kliknij prawym przyciskiem strzałkę ukrytych ikon (^), aby wybrać, które ikony zasobnika pokazuje jej menu
-// @description:ru   Щёлкните правой кнопкой по стрелке скрытых значков (^), чтобы выбрать, какие значки области уведомлений показывать в меню
-// @description:uk   Клацніть правою кнопкою стрілку прихованих значків (^), щоб вибрати, які значки області сповіщень показувати в меню
-// @description:tr   Gizli simgeler okuna (^) sağ tıklayarak menüde hangi bildirim alanı simgelerinin görüneceğini seçin
-// @description:zh-CN 右键单击隐藏图标箭头 (^)，选择菜单中显示哪些托盘图标
-// @description:zh-TW 以滑鼠右鍵按一下隱藏圖示箭頭 (^)，選擇選單中要顯示哪些系統匣圖示
-// @description:ja   隠れているアイコンの矢印 (^) を右クリックして、メニューに表示するトレイ アイコンを選べます
-// @description:ko   숨겨진 아이콘 화살표(^)를 마우스 오른쪽 버튼으로 클릭해 메뉴에 표시할 트레이 아이콘을 선택하세요
-// @version         1.1
+// @description     Hide tray icons you never use from the hidden icons menu: right-click its arrow (^) and turn them off
+// @description:es   Quita del menú de iconos ocultos los iconos de la bandeja que nunca usas: haz clic derecho en la flecha (^) y desactívalos
+// @description:pt-BR Tire do menu de ícones ocultos os ícones da bandeja que você nunca usa: clique com o botão direito na seta (^) e desligue cada um
+// @description:fr   Retirez du menu des icônes cachées celles que vous n’utilisez jamais : faites un clic droit sur la flèche (^) et désactivez-les
+// @description:de   Nie genutzte Infobereichssymbole aus dem Menü der ausgeblendeten Symbole entfernen: Rechtsklick auf den Pfeil (^) und ausschalten
+// @description:it   Togli dal menu delle icone nascoste quelle che non usi mai: fai clic destro sulla freccia (^) e disattivale
+// @description:nl   Haal systeemvakpictogrammen die je nooit gebruikt uit het menu met verborgen pictogrammen: klik met rechts op het pijltje (^) en zet ze uit
+// @description:pl   Usuń z menu ukrytych ikon te, których nigdy nie używasz: kliknij prawym przyciskiem strzałkę (^) i je wyłącz
+// @description:ru   Уберите из меню скрытых значков те, которыми не пользуетесь: щёлкните правой кнопкой по стрелке (^) и отключите их
+// @description:uk   Приберіть з меню прихованих піктограм ті, якими не користуєтеся: клацніть правою кнопкою стрілку (^) і вимкніть їх
+// @description:tr   Hiç kullanmadığınız simgeleri gizli simgeler menüsünden kaldırın: oka (^) sağ tıklayıp kapatın
+// @description:zh-CN 从隐藏图标菜单中去掉你从不使用的托盘图标：右键单击箭头 (^)，将其关闭即可
+// @description:zh-TW 從隱藏圖示功能表中移除你從不使用的系統匣圖示：以滑鼠右鍵按一下箭頭 (^)，將其關閉即可
+// @description:ja   隠れているアイコンのメニューから、使わないトレイ アイコンを消せます。矢印 (^) を右クリックしてオフにするだけです
+// @description:ko   숨겨진 아이콘 메뉴에서 쓰지 않는 트레이 아이콘을 없애세요. 화살표(^)를 마우스 오른쪽 버튼으로 클릭하고 끄면 됩니다
+// @version         1.2
 // @author          Leandro Ribeiro
 // @homepage        https://leandroribeiro.dev/
 // @github          https://github.com/leandroribeir0
 // @include         explorer.exe
 // @architecture    x86-64
 // @license         GPL-3.0-only
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lgdiplus -ldwmapi -lshlwapi -lshell32 -lcomctl32 -luxtheme -lshcore
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lgdiplus -ldwmapi -lshlwapi -lshell32 -ld2d1 -ldwrite -lshcore
 // ==/WindhawkMod==
 
 // Source code is published under The GNU General Public License v3.0.
@@ -32,86 +32,103 @@
 /*
 # Tray Icon Toggle
 
-My hidden icons menu (the `^` next to the clock) kept filling up with icons I
-never click. Windows lets you move them between the taskbar and that menu, but
-not get rid of them, and the Windhawk mod I'd been using for this wanted each
-app's executable name typed into its settings. So I made this: right-click the
-arrow, flip a switch, and the icon is gone.
+Choose which icons show up in the hidden icons menu, the one that opens from the
+`^` next to the clock. Right-click the arrow, turn an app off, and its icon is
+gone from the menu.
 
-![Demo](https://raw.githubusercontent.com/LeandroRibeir0/tray-icon-toggle/main/docs/demo-1.1.gif)
+![Demo](https://raw.githubusercontent.com/LeandroRibeir0/tray-icon-toggle/main/docs/demo-1.2.gif)
 
-## How it works
+## How to use it
 
-Right-click the `^` and the hidden icons menu opens along with a list of your
-apps. If the menu is already open, you can also right-click any empty spot in it. Turn an app off and its icon leaves the menu right
-away; turn it back on and it returns. Click anywhere else to close the list.
+1. **Right-click the `^`.** The menu opens with a list of your apps next to it.
+2. **Turn off the apps you don't want to see.** Their icons leave the menu right
+   away.
+3. **Click anywhere else** to close it.
 
-The apps you see in the menu at that moment come first, under "Running". Hidden
-ones stay in that group too, so you can always bring them back. Below them is
-every other app that has ever put an icon in the tray and is still installed,
-taken from the history Windows keeps. You can hide one of those before it even
-starts.
+If the menu is already open, you can also right-click any empty spot in it.
 
-Each app shows up with its real name and icon instead of the tooltip text,
-since tooltips change all the time ("Connected", "Syncing", and so on). If a
-name is too long to fit, hover it to read the whole thing.
+To bring an icon back, open the list again and turn the app on. The reset button
+at the top brings every icon back at once. There's no undo.
 
-The "Safely Remove Hardware" and Bluetooth icons are in the list too, on Windows
-11 24H2 and newer.
+### What's in the list
 
-## A few details
+The list has two tabs.
 
-When an icon is hidden, the others move over to fill its place, so the menu
-doesn't end up with gaps. The app itself keeps running normally.
+**Running** has the apps with an icon in the menu right now. The ones you've
+hidden stay here while they're running, so you can always bring them back.
 
-The list matches your Windows theme (light or dark) and accent color. It also
-uses your Windows display language if it's one of these: English, Spanish,
-Portuguese, French, German, Italian, Dutch, Polish, Russian, Ukrainian,
-Turkish, Chinese, Japanese or Korean. Anything else falls back to English.
+**Other apps** has everything else you have installed that has ever put an icon
+in the tray. You can hide one of these before it even starts.
 
-This only touches the hidden icons menu. Icons that sit directly on the taskbar
-stay where they are, and you can still drag icons between the two places as
-usual.
+## Good to know
 
-If you disable or uninstall the mod, every hidden icon comes back immediately.
+- Hiding an icon doesn't close the app. It keeps running as usual.
+- Only the hidden icons menu changes. Icons on the taskbar itself stay where they
+  are, and you can still drag icons between the two.
+- If you disable or uninstall the mod, every icon comes back right away.
+- The list follows your Windows theme, accent color, language and animation
+  settings. It comes in 15 languages and uses English for the rest.
+- It works with the taskbar on any side of the screen.
 
-I've tested it on Windows 11 26H2 (build 26300). It hooks into internal parts
-of the taskbar, so a big Windows update could break it. If that happens, please
-open an issue on
-[GitHub](https://github.com/LeandroRibeir0/tray-icon-toggle/issues).
+## Compatibility
+
+Windows 11 only. I use it on version 26H2 (build 26300). On versions older than
+24H2, icons are matched by the app's name instead of its executable, which is
+less exact, and Windows' own icons, such as Bluetooth, aren't in the list.
+
+The mod hooks into internal parts of the taskbar, so a Windows update can break
+it.
+
+## Something not working?
+
+[Report it with this form](https://github.com/LeandroRibeir0/tray-icon-toggle/issues/new?template=problem.yml).
+It asks for your Windows version and shows how to get the log, which usually
+points to the cause. You need a GitHub account to send it.
+
+## Why I made it
+
+My hidden icons menu kept filling up with icons I never click. Windows lets you
+move them between the taskbar and that menu, but not get rid of them. The mod
+I'd been using for this wanted each app's executable name typed into its
+settings, so I made one where you just flip a switch.
 
 ## Similar mods
 
-[Disable Tray Icons](https://windhawk.net/mods/disable-tray-icons) stops the
-listed apps from creating tray icons at all, so they're gone from the taskbar
-too, and you type each executable name in its settings. Tray Icon Toggle only
-touches the hidden icons menu, and you pick apps from a list.
+[Disable Tray Icons](https://windhawk.net/mods/disable-tray-icons) stops an app
+from creating its icon at all, so it's gone from the taskbar too. You type the
+executable names in its settings.
 
 [System Tray Folders](https://windhawk.net/mods/system-tray-folders) sorts the
-icons in the same menu into folders, and [Nested Tray
-Drawer](https://windhawk.net/mods/nested-tray-drawer) moves the ones you drag
-onto its arrow into a second drawer. Both keep every icon reachable; this mod
-is for the ones you never want to see.
+icons in the same menu into folders.
+
+[Nested Tray Drawer](https://windhawk.net/mods/nested-tray-drawer) moves the icons
+you drag onto its arrow into a second drawer.
+
+The last two keep every icon within reach. This one is for the icons you never
+want to see. Those two change the same menu as this one, so use one at a time.
 */
 // ==/WindhawkModReadme==
 
 #include <windhawk_utils.h>
 
-#include <commctrl.h>
+#include <d2d1.h>
 #include <dwmapi.h>
+#include <dwrite.h>
 #include <shlobj.h>
 #include <shellscalingapi.h>
 #include <shlwapi.h>
-#include <uxtheme.h>
 #include <windowsx.h>
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cmath>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using std::max;
@@ -1182,6 +1199,15 @@ void SetHidden(std::wstring const& key, bool hide) {
     SaveHidden(toSave);
 }
 
+void ClearHidden() {
+    ExclusiveLock saving(g_saveLock);
+    {
+        ExclusiveLock lock(g_lock);
+        g_hidden.clear();
+    }
+    SaveHidden({});
+}
+
 // Version 1.0 knew icons by name only and could take one for another app
 // ("NVIDIA Container" is two executables). Until the flyout has opened once
 // with the exact match, an icon hidden that way keeps hidden.
@@ -1229,37 +1255,13 @@ void LoadHidden() {
         }
     }
 
-    // Earlier test builds kept file names in one "|"-separated value.
-    bool migrated = false;
-    std::vector<WCHAR> old(32768);
-    if (Wh_GetStringValue(L"hidden", old.data(), old.size())) {
-        std::wstring all = old.data();
-        for (size_t start = 0; start < all.size();) {
-            size_t end = std::min(all.find(L'|', start), all.size());
-            if (end > start) {
-                hidden.push_back({all.substr(start, end - start), L""});
-            }
-            start = end + 1;
-        }
-        Wh_DeleteValue(L"hidden");
-        migrated = true;
-    }
-
     if (hidden.empty() && g_adoptGuesses) {
         g_adoptGuesses = false;  // nothing hidden by version 1.0
         Wh_SetIntValue(L"ExactMatch", 1);
     }
 
-    ExclusiveLock saving(g_saveLock);
-    {
-        ExclusiveLock lock(g_lock);
-        g_hidden = std::move(hidden);
-        migrated = DedupeHiddenLocked() || migrated;
-        hidden = g_hidden;
-    }
-    if (migrated) {
-        SaveHidden(hidden);
-    }
+    ExclusiveLock lock(g_lock);
+    g_hidden = std::move(hidden);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1332,22 +1334,41 @@ std::wstring IconLabels(FrameworkElement const& iconView) {
     return labels;
 }
 
-Controls::ItemsControl FindItemsControl(DependencyObject const& obj,
-                                        int depth = 0) {
-    if (auto ic = obj.try_as<Controls::ItemsControl>();
-        ic && ic.Name() == L"OverflowItemsControl") {
-        return ic;
+FrameworkElement FindElement(DependencyObject const& obj, PCWSTR name,
+                             int depth = 0) {
+    if (auto element = obj.try_as<FrameworkElement>();
+        element && element.Name() == name) {
+        return element;
     }
-    if (depth < 12) {
+    if (obj && depth < 12) {
         int count = Media::VisualTreeHelper::GetChildrenCount(obj);
         for (int i = 0; i < count; i++) {
-            if (auto found = FindItemsControl(
-                    Media::VisualTreeHelper::GetChild(obj, i), depth + 1)) {
+            if (auto found = FindElement(Media::VisualTreeHelper::GetChild(obj, i),
+                                         name, depth + 1)) {
                 return found;
             }
         }
     }
     return nullptr;
+}
+
+winrt::weak_ref<UIElement> g_flyoutRoot;  // XAML thread only
+
+// The flyout's window is larger than its background: how much of each side doesn't
+// show, in DIPs. Themes change it. XAML thread only.
+Thickness FlyoutMargin() {
+    auto overflow = g_flyoutRoot.get();
+    auto root = FindElement(overflow, L"OverflowRootGrid");
+    auto background = FindElement(root, L"OverflowFlyoutBackgroundBorder");
+    if (!background) {
+        return {};
+    }
+    // From the layout: on the screen, everything slides into place as it opens.
+    auto at = root.ActualOffset() + background.ActualOffset();
+    auto end = at + wf::Numerics::float3(background.ActualSize(), 0);
+    auto window = overflow.ActualSize();
+    return {std::max(at.x, 0.0f), std::max(at.y, 0.0f),
+            std::max(window.x - end.x, 0.0f), std::max(window.y - end.y, 0.0f)};
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1437,8 +1458,21 @@ void ReadIconPath(void* nativeIcon, IconIdentity& icon) {
     NotificationAreaIconIdentity_Destroy(buffer);
 }
 
-// XAML thread only.
+// Properties of Windows' own types, which aren't in its public metadata. XAML thread
+// only.
 [[clang::no_destroy]] Markup::IXamlMember g_configurationMember{nullptr};
+[[clang::no_destroy]] Markup::IXamlMember g_overflowIconsMember{nullptr};
+
+// The property's value, or nullptr when this version of Windows doesn't have it.
+wf::IInspectable GetProperty(Markup::IXamlMember& member, PCWSTR type, PCWSTR name,
+                             wf::IInspectable const& object) {
+    if (!member) {
+        auto provider = Application::Current().try_as<Markup::IXamlMetadataProvider>();
+        auto xamlType = provider ? provider.GetXamlType(type) : nullptr;
+        member = xamlType ? xamlType.GetMember(name) : nullptr;
+    }
+    return member ? member.GetValue(object) : nullptr;
+}
 
 // An interface of an internal type, only if it's backed by the expected
 // implementation, which makes calling that implementation's getters safe.
@@ -1470,19 +1504,10 @@ IconIdentity ReadIconIdentity(wf::IInspectable const& viewModel) {
         return icon;
     }
     try {
-        if (!g_configurationMember) {
-            auto provider =
-                Application::Current().try_as<Markup::IXamlMetadataProvider>();
-            auto type = provider ? provider.GetXamlType(L"SystemTray.IconViewModel")
-                                 : nullptr;
-            g_configurationMember = type ? type.GetMember(L"Configuration") : nullptr;
-            if (!g_configurationMember) {
-                return icon;
-            }
-        }
         auto configuration = QueryVerifiedInterface(
-            g_configurationMember.GetValue(viewModel), g_iconConfigurationIid,
-            g_iconConfigurationVftable);
+            GetProperty(g_configurationMember, L"SystemTray.IconViewModel",
+                        L"Configuration", viewModel),
+            g_iconConfigurationIid, g_iconConfigurationVftable);
         if (!configuration) {
             return icon;
         }
@@ -1535,7 +1560,7 @@ struct Filter {
     winrt::weak_ref<Controls::ItemsControl> itemsControl;
     ItemVector original{nullptr};
     ItemVector filtered{nullptr};
-    wf::IInspectable originalLocal{nullptr};  // local value or binding
+    Data::Binding binding{nullptr};  // of the grid to the original, if any
     winrt::event_token vectorChangedToken{};
     int64_t sourceChangedToken = 0;
     bool settingSource = false;
@@ -1674,16 +1699,33 @@ void UnhookOriginal() {
     }
 }
 
+// The icons as Windows lists them. Not what the grid shows: that may be the list of
+// another mod, which goes away along with it.
+ItemVector WindowsList(UIElement const& overflow, Controls::ItemsControl const& ic) {
+    ItemVector list{nullptr};
+    try {
+        list = GetProperty(g_overflowIconsMember,
+                           L"SystemTray.NotificationAreaOverflow", L"OverflowIcons",
+                           overflow)
+                   .try_as<ItemVector>();
+    } catch (...) {
+        Wh_Log(L"Reading the flyout's icons failed");
+    }
+    return list ? list : ic.ItemsSource().try_as<ItemVector>();
+}
+
 bool TakeOriginal(Controls::ItemsControl const& ic) {
-    auto original = ic.ItemsSource().try_as<ItemVector>();
+    auto overflow = g_flyoutRoot.get();
+    auto original = overflow ? WindowsList(overflow, ic) : nullptr;
     if (!original) {
         Wh_Log(L"Unexpected flyout item list");
         return false;
     }
     UnhookOriginal();
     g_filter->original = original;
-    g_filter->originalLocal =
-        ic.ReadLocalValue(Controls::ItemsControl::ItemsSourceProperty());
+    auto expression =
+        ic.GetBindingExpression(Controls::ItemsControl::ItemsSourceProperty());
+    g_filter->binding = expression ? expression.ParentBinding() : nullptr;
     g_filter->vectorChangedToken = original.VectorChanged(
         [](auto const&, auto const&) { Refilter(); });
     return true;
@@ -1692,7 +1734,8 @@ bool TakeOriginal(Controls::ItemsControl const& ic) {
 void DetachFilter();
 
 void EnsureFilter(UIElement const& overflow) {
-    auto ic = FindItemsControl(overflow);
+    auto ic = FindElement(overflow, L"OverflowItemsControl")
+                  .try_as<Controls::ItemsControl>();
     if (!ic || (g_filter && g_filter->itemsControl.get() == ic)) {
         return;
     }
@@ -1703,8 +1746,11 @@ void EnsureFilter(UIElement const& overflow) {
         g_filter.reset();
         return;
     }
-    g_filter->filtered =
-        winrt::single_threaded_observable_vector<wf::IInspectable>();
+    // XAML's own list, and not one of this module's: another mod may still have it when
+    // this one unloads. It works for as long as its owner lives, so the grid keeps that.
+    Controls::ItemsControl owner;
+    g_filter->filtered = owner.Items();
+    ic.Resources().Insert(winrt::box_value(WH_MOD_ID), owner);
     g_filter->sourceChangedToken = ic.RegisterPropertyChangedCallback(
         Controls::ItemsControl::ItemsSourceProperty(),
         [](DependencyObject const& sender, DependencyProperty const&) {
@@ -1730,11 +1776,8 @@ void DetachFilter() {
             auto property = Controls::ItemsControl::ItemsSourceProperty();
             ic.UnregisterPropertyChangedCallback(property,
                                                  g_filter->sourceChangedToken);
-            auto local = g_filter->originalLocal;
-            if (auto binding = local.try_as<Data::BindingExpression>()) {
-                ic.SetBinding(property, binding.ParentBinding());
-            } else if (local && local != DependencyProperty::UnsetValue()) {
-                ic.SetValue(property, local);
+            if (g_filter->binding) {
+                ic.SetBinding(property, g_filter->binding);
             } else {
                 ic.ItemsSource(g_filter->original);
             }
@@ -1744,6 +1787,108 @@ void DetachFilter() {
     }
     g_filter.reset();
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// Animation
+
+// How far something has come (y) for how much of its time has passed (x): a
+// cubic Bezier from (0, 0) to (1, 1), as in CSS.
+struct Curve {
+    float x1, y1, x2, y2;
+};
+
+// The curves and durations Windows itself uses, so the list moves like
+// everything around it:
+// https://learn.microsoft.com/windows/apps/design/signature-experiences/motion
+constexpr Curve kFade{0, 0, 1, 1};
+constexpr Curve kEnterOrLeave{0, 0, 0, 1};
+constexpr Curve kPointToPoint{0.55f, 0.55f, 0, 1};
+constexpr Curve kToggleKnob{0.1f, 0.9f, 0.2f, 1};
+constexpr float kFasterMs = 83;
+constexpr float kFastMs = 167;
+constexpr float kNormalMs = 250;
+constexpr float kToggleKnobMs = 367;
+constexpr float kAtOnce = 10000;  // longer than any of them
+
+float Bezier(float a, float b, float t) {
+    float r = 1 - t;
+    return 3 * r * r * t * a + 3 * r * t * t * b + t * t * t;
+}
+
+float BezierSlope(float a, float b, float t) {
+    float r = 1 - t;
+    return 3 * r * r * a + 6 * r * t * (b - a) + 3 * t * t * (1 - b);
+}
+
+// The Bezier's own parameter where it passes x, which only grows along it.
+float CurveParameter(Curve const& curve, float x) {
+    float low = 0, high = 1;
+    for (int i = 0; i < 20; i++) {
+        float mid = (low + high) / 2;
+        (Bezier(curve.x1, curve.x2, mid) < x ? low : high) = mid;
+    }
+    return (low + high) / 2;
+}
+
+struct Animated {
+    float value = 0;
+    float from = 0, to = 0;
+    float ms = 0, duration = 0;
+    Curve curve = kFade;
+
+    void Set(float v) { value = from = to = v; }
+    bool Moving() const { return value != to; }
+
+    void Go(float target, float length, Curve const& along) {
+        if (target != to) {
+            from = value;
+            to = target;
+            ms = 0;
+            duration = length;
+            curve = along;
+        }
+    }
+
+    // Returns false once it has arrived.
+    bool Step(float elapsed) {
+        if (!Moving()) {
+            return false;
+        }
+        ms += elapsed;
+        float t = CurveParameter(curve, ms / duration);
+        value = ms < duration ? from + (to - from) * Bezier(curve.y1, curve.y2, t) : to;
+        return true;
+    }
+
+    // Per millisecond.
+    float Velocity() const {
+        if (!Moving()) {
+            return 0;
+        }
+        float t = CurveParameter(curve, ms / duration);
+        float run = BezierSlope(curve.x1, curve.x2, t);
+        float rise = BezierSlope(curve.y1, curve.y2, t);
+        return rise / run * (to - from) / duration;
+    }
+};
+
+struct FrameClock {
+    std::chrono::steady_clock::time_point last;
+    BOOL animate = TRUE;
+
+    void Start() {
+        last = std::chrono::steady_clock::now();
+        SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0);
+    }
+
+    float Tick() {
+        auto now = std::chrono::steady_clock::now();
+        std::chrono::duration<float, std::milli> elapsed = now - last;
+        last = now;
+        // A frame that took long delays the rest instead of skipping them.
+        return animate ? std::min(elapsed.count(), 34.0f) : kAtOnce;
+    }
+};
 
 ////////////////////////////////////////////////////////////////////////////////
 // XAML thread
@@ -1804,89 +1949,88 @@ bool RunOnXamlThread(std::function<void()> proc) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Window: layout and drawing (window thread only)
+// Window: contents and layout (window thread only)
 
-constexpr UINT WM_APP_SHOWAT = WM_APP + 1;
+constexpr UINT WM_APP_SHOW = WM_APP + 1;
 constexpr UINT_PTR IDT_WATCH = 1;   // flyout closed, clicks outside
-constexpr UINT_PTR IDT_KNOBS = 2;   // toggle animation
-constexpr UINT_PTR IDT_OPEN = 3;    // opening animation
-constexpr UINT_PTR IDT_CLOSE = 4;   // closing animation
+constexpr UINT_PTR IDT_DELAY = 2;   // before the tooltip of a name
+constexpr UINT kTipDelayMs = 600;
 
 // Layout in DIPs.
 constexpr float kWidth = 320;
+constexpr float kGap = 8;  // from the flyout
+constexpr float kOpenRise = 20;
+constexpr float kCloseDrop = 8;
 constexpr float kPad = 16;
-constexpr float kListTop = 64;
-constexpr float kRowH = 40;
-constexpr float kRowGap = 2;
-constexpr float kHeaderH = 28;
-constexpr float kSectionGap = 16;
-constexpr float kTile = 28;
-constexpr float kIcon = 18;
-constexpr float kToggleW = 36;
-constexpr float kToggleH = 18;
-constexpr float kBottomPad = 10;
-constexpr float kMaxViewH = 9 * (kRowH + kRowGap);
-constexpr float kScrollZone = 14;  // scrollbar hit area from the right edge
-constexpr float kNameX = kPad + kTile + 10;
-constexpr float kNameRight = kWidth - kPad - kToggleW - 10;
-constexpr DWORD kOpenMs = 180;
-constexpr float kOpenRise = 14;
-constexpr DWORD kCloseMs = 120;
-constexpr float kCloseDrop = 6;
+constexpr float kTitleH = 36;
+constexpr float kTabsH = 37;
+constexpr float kTabX = 8;  // of the first one
+constexpr float kTabY = kTitleH + 3;
+constexpr float kTabW = (kWidth - 2 * kTabX) / 2;
+constexpr float kButton = 28;
+constexpr float kButtonIcon = 16;
+// In a list, which scrolls: the hint, then a card with a row for each app.
+constexpr float kInset = 12;
+constexpr float kHintH = 16;
+constexpr float kCardTop = kInset + kHintH + 8;
+constexpr float kRowH = 44;
+constexpr float kRowPad = 12;
+constexpr float kIcon = 18;  // most fill their square: at 20, they outweigh the names
+constexpr float kIconX = kInset + kRowPad + 1;
+constexpr float kToggleW = 40;
+constexpr float kToggleH = 20;
+constexpr float kNameX = kIconX + kIcon + 15;
+constexpr float kToggleX = kWidth - kInset - kRowPad - kToggleW;
+constexpr float kNameW = kToggleX - 14 - kNameX;
+constexpr float kMaxViewH = kCardTop + 8.5f * kRowH;
+constexpr float kScrollZone = kInset;  // scrollbar hit area from the right edge
+// What the mouse can be on, besides a row, which goes by its index.
+constexpr int kOnNothing = -1;
+constexpr int kOnScrollbar = -2;
+constexpr int kOnButton = -3;
+constexpr int kOnTab = -5;  // the first one; -4 is the other
+
+constexpr PCWSTR kName = L"Tray Icon Toggle";
 
 // Window text in the Windows display language, English when it isn't listed.
 struct Strings {
-    PCWSTR title, subtitle, running, others, all;
+    PCWSTR hint, running, others, reset;
 };
 
 Strings const& Text() {
-    static const Strings en{L"Tray icons",
-                            L"Turn off to hide from the hidden icons menu",
-                            L"Running", L"Other apps", L"All apps"};
-    static const Strings es{L"Iconos de la bandeja",
-                            L"Desactiva para ocultar en el menú de iconos ocultos",
-                            L"En ejecución", L"Otras aplicaciones",
-                            L"Todas las aplicaciones"};
-    static const Strings pt{L"Ícones da bandeja",
-                            L"Desative para ocultar no menu de ícones ocultos",
-                            L"Em execução", L"Outros apps", L"Todos os apps"};
-    static const Strings fr{L"Icônes de la zone de notification",
-                            L"Désactivez pour masquer dans le menu des icônes cachées",
-                            L"En cours d’exécution", L"Autres applications",
-                            L"Toutes les applications"};
-    static const Strings de{L"Infobereichssymbole",
-                            L"Ausschalten, um im Menü der ausgeblendeten Symbole "
-                            L"auszublenden",
-                            L"Wird ausgeführt", L"Andere Apps", L"Alle Apps"};
-    static const Strings it{L"Icone dell’area di notifica",
-                            L"Disattiva per nascondere nel menu delle icone nascoste",
-                            L"In esecuzione", L"Altre app", L"Tutte le app"};
-    static const Strings nl{L"Systeemvakpictogrammen",
-                            L"Uitschakelen om te verbergen in het menu met verborgen "
-                            L"pictogrammen",
-                            L"Actief", L"Andere apps", L"Alle apps"};
-    static const Strings pl{L"Ikony zasobnika",
-                            L"Wyłącz, aby ukryć w menu ukrytych ikon",
-                            L"Uruchomione", L"Inne aplikacje",
-                            L"Wszystkie aplikacje"};
-    static const Strings ru{L"Значки области уведомлений",
-                            L"Отключите, чтобы скрыть в меню скрытых значков",
-                            L"Запущенные", L"Другие приложения", L"Все приложения"};
-    static const Strings uk{L"Значки області сповіщень",
-                            L"Вимкніть, щоб приховати в меню прихованих значків",
-                            L"Запущені", L"Інші програми", L"Усі програми"};
-    static const Strings tr{L"Bildirim alanı simgeleri",
-                            L"Gizli simgeler menüsünde gizlemek için kapatın",
-                            L"Çalışıyor", L"Diğer uygulamalar", L"Tüm uygulamalar"};
-    static const Strings zhHans{L"托盘图标", L"关闭后将在隐藏图标菜单中隐藏",
-                                L"正在运行", L"其他应用", L"所有应用"};
-    static const Strings zhHant{L"系統匣圖示", L"關閉後會從隱藏圖示選單中隱藏",
-                                L"執行中", L"其他應用程式", L"所有應用程式"};
-    static const Strings ja{L"トレイ アイコン",
-                            L"オフにすると隠れているアイコンのメニューに表示されません",
-                            L"実行中", L"その他のアプリ", L"すべてのアプリ"};
-    static const Strings ko{L"트레이 아이콘", L"끄면 숨겨진 아이콘 메뉴에서 숨겨집니다",
-                            L"실행 중", L"기타 앱", L"모든 앱"};
+    static const Strings en{L"Turn off to hide", L"Running", L"Other apps",
+                            L"Reset to default"};
+    static const Strings es{L"Desactiva para ocultar", L"En ejecución",
+                            L"Otras aplicaciones",
+                            L"Restablecer valores predeterminados"};
+    static const Strings pt{L"Desative para ocultar", L"Em execução",
+                            L"Outros apps", L"Voltar ao padrão"};
+    static const Strings fr{L"Désactivez pour masquer", L"En cours d’exécution",
+                            L"Autres applications",
+                            L"Rétablir les valeurs par défaut"};
+    static const Strings de{L"Zum Ausblenden ausschalten", L"Wird ausgeführt",
+                            L"Andere Apps", L"Auf Standard zurücksetzen"};
+    static const Strings it{L"Disattiva per nascondere", L"In esecuzione",
+                            L"Altre app", L"Ripristina impostazioni predefinite"};
+    static const Strings nl{L"Uitschakelen om te verbergen", L"Actief",
+                            L"Andere apps", L"Standaardinstellingen herstellen"};
+    static const Strings pl{L"Wyłącz, aby ukryć", L"Uruchomione", L"Inne aplikacje",
+                            L"Przywróć domyślne"};
+    static const Strings ru{L"Отключите, чтобы скрыть", L"Запущенные",
+                            L"Другие приложения",
+                            L"Восстановить значения по умолчанию"};
+    static const Strings uk{L"Вимкніть, щоб приховати", L"Запущені",
+                            L"Інші програми", L"Повернути типові налаштування"};
+    static const Strings tr{L"Gizlemek için kapatın", L"Çalışıyor",
+                            L"Diğer uygulamalar", L"Varsayılana sıfırla"};
+    static const Strings zhHans{L"关闭即可隐藏", L"正在运行", L"其他应用",
+                                L"恢复默认设置"};
+    static const Strings zhHant{L"關閉即可隱藏", L"執行中", L"其他應用程式",
+                                L"還原為預設值"};
+    static const Strings ja{L"オフにすると非表示になります", L"実行中",
+                            L"その他のアプリ", L"既定値に戻す"};
+    static const Strings ko{L"끄면 숨겨집니다", L"실행 중", L"기타 앱",
+                            L"기본값으로 초기화"};
 
     LANGID lang = GetUserDefaultUILanguage();
     switch (PRIMARYLANGID(lang)) {
@@ -1917,61 +2061,115 @@ Strings const& Text() {
 struct Row {
     TrayApp app;
     std::unique_ptr<Gdiplus::Bitmap> icon;
-    float knob = 0;  // 0 = off (hidden), 1 = on (shown), animated
-    bool truncated = false;
-};
-
-struct LayoutItem {
-    int row;  // -1 for a section header
-    PCWSTR text;
-    float y;
-    float h;
+    winrt::com_ptr<ID2D1Bitmap> bitmap;  // the icon as it was last drawn,
+    float bitmapShown = 0;               // with its app this much shown
+    // From hidden, 0, to shown, 1: where the toggle's knob is, the toggle's
+    // colors, and the icon's and the name's.
+    Animated knob, fill, shown;
+    Animated hover, press;
 };
 
 struct WindowState {
     std::vector<Row> rows;
-    std::vector<LayoutItem> layout;
-    float contentH = 0;
-    float scroll = 0;
+    int openCount = 0;   // rows in the first list, the apps in the flyout now
+    int tab = 0;         // the selected list, 0 or 1
+    Animated page;       // the list in view, on its way to the selected one
+    Animated scroll[2];  // of each list
+    Animated tabGlow[2], buttonGlow, barWide;  // under the mouse
+    // The window: how far to the right of its place and below it, in DIPs, and its
+    // opacity.
+    Animated offsetX, offsetY, fade;
+    bool layered = false;
+    bool animating = false;  // the window thread draws a frame per refresh
+    FrameClock clock;
     float scale = 1;
-    int hoverRow = -1;
-    bool trackingMouse = false;
-    bool sbHover = false;
+    int hover = kOnNothing;    // what the mouse is on,
+    int pressed = kOnNothing;  // and what it was pressed on
     bool sbDrag = false;
     float dragStartY = 0;
     float dragStartScroll = 0;
     HWND tooltip = nullptr;
-    int tooltipRow = -1;
+    int tooltipFor = kOnNothing;
+    std::wstring tooltipText;
     HWND flyout = nullptr;  // the flyout the list was opened from
     RECT flyoutRect{};      // where it was when the list was last placed
+    Thickness flyoutMargin{};
     float maxViewH = kMaxViewH;
     int rise = 1;  // the way it opens: 1 upwards, -1 downwards
     int finalX = 0;
     int finalY = 0;
-    ULONGLONG openStart = 0;
-    ULONGLONG closeStart = 0;
     bool closing = false;
+    bool mouseInside = false;
     bool buttonsDown = false;
     HKEY historyKey = nullptr;     // watched for changes, so the list is
     HANDLE historyEvent = nullptr;  // read again only when Windows edits it
 };
 
-WindowState g_w;
+// Holds COM objects, as g_draw and g_style do: released in WM_DESTROY, on the
+// window's thread, never by the automatic destructor at process exit.
+[[clang::no_destroy]] WindowState g_w;
 HANDLE g_windowThread;
 DWORD g_windowThreadId;
 std::atomic<HWND> g_hWnd;
 std::atomic<ULONGLONG> g_dismissedAt;  // when a click elsewhere closed the list
 
-float ViewHeight() {
-    return std::min(g_w.contentH, g_w.maxViewH);
+// With apps in only one of the lists, there's nothing to switch to.
+bool HasTabs() {
+    return g_w.openCount < (int)g_w.rows.size();
 }
 
-float MaxScroll() {
-    return std::max(0.0f, g_w.contentH - ViewHeight());
+float ListTop() {
+    return HasTabs() ? kTitleH + kTabsH : kTitleH;
+}
+
+struct RowRange {
+    int first, end;
+};
+
+RowRange RowsOf(int tab) {
+    return tab == 0 ? RowRange{0, g_w.openCount}
+                    : RowRange{g_w.openCount, (int)g_w.rows.size()};
+}
+
+float ContentHeight(int tab) {
+    auto rows = RowsOf(tab);
+    return kCardTop + (rows.end - rows.first) * kRowH + kInset;
+}
+
+// Of the longest list, so that the window keeps its size.
+float FullHeight() {
+    return std::min(std::max(ContentHeight(0), ContentHeight(1)), kMaxViewH);
+}
+
+float ViewHeight() {
+    return std::min(FullHeight(), g_w.maxViewH);
+}
+
+float MaxScroll(int tab) {
+    return std::max(0.0f, ContentHeight(tab) - ViewHeight());
+}
+
+Animated& CurrentScroll() {
+    return g_w.scroll[g_w.tab];
 }
 
 int Px(float v) {
-    return (int)(v * g_w.scale + 0.5f);
+    return (int)std::lround(v * g_w.scale);
+}
+
+// To whole pixels, where edges are sharp and nothing shakes as it scrolls.
+float Snap(float v) {
+    return Px(v) / g_w.scale;
+}
+
+// Where something in a list is in the window.
+float ListY(int tab, float y) {
+    return Snap(ListTop() + y - g_w.scroll[tab].value);
+}
+
+float RowTop(int row) {
+    int tab = row >= g_w.openCount ? 1 : 0;
+    return ListY(tab, kCardTop + (row - RowsOf(tab).first) * kRowH);
 }
 
 std::unique_ptr<Gdiplus::Bitmap> DecodePng(std::vector<BYTE> const& data) {
@@ -2120,27 +2318,31 @@ int SortRows() {
     return (int)(mid - rows.begin());
 }
 
-void BuildLayout(int openCount) {
-    g_w.layout.clear();
-    float y = 0;
-    auto addSection = [&](PCWSTR title, int from, int to) {
-        if (from >= to) {
-            return;
-        }
-        if (y > 0) {
-            y += kSectionGap;
-        }
-        g_w.layout.push_back({-1, title, y, kHeaderH});
-        y += kHeaderH;
-        for (int i = from; i < to; i++) {
-            g_w.layout.push_back({i, nullptr, y, kRowH});
-            y += kRowH + kRowGap;
-        }
+bool StepContents(float ms) {
+    bool moving = false;
+    auto step = [&](Animated& value, float target, float duration,
+                    Curve const& curve) {
+        value.Go(target, duration, curve);
+        moving |= value.Step(ms);
     };
-    addSection(Text().running, 0, openCount);
-    addSection(openCount > 0 ? Text().others : Text().all, openCount,
-               (int)g_w.rows.size());
-    g_w.contentH = std::max(0.0f, y - kRowGap);
+    for (int i = 0; i < (int)g_w.rows.size(); i++) {
+        auto& row = g_w.rows[i];
+        float shown = IsHidden(row.app.key) ? 0 : 1;
+        bool hover = i == g_w.hover, pressed = hover && i == g_w.pressed;
+        step(row.knob, shown, kToggleKnobMs, kToggleKnob);
+        step(row.fill, shown, kFasterMs, kFade);
+        step(row.shown, shown, kFastMs, kFade);
+        step(row.hover, hover, kFasterMs, kFade);
+        step(row.press, pressed, kFasterMs, kEnterOrLeave);
+    }
+    step(g_w.page, g_w.tab, kNormalMs, kPointToPoint);
+    for (int tab : {0, 1}) {
+        step(g_w.tabGlow[tab], g_w.hover == kOnTab + tab, kFasterMs, kFade);
+    }
+    step(g_w.buttonGlow, g_w.hover == kOnButton, kFasterMs, kFade);
+    step(g_w.barWide, g_w.hover == kOnScrollbar || g_w.sbDrag, kFastMs,
+         kEnterOrLeave);
+    return moving;
 }
 
 void LoadRows() {
@@ -2149,58 +2351,38 @@ void LoadRows() {
     if (HistoryChanged()) {
         ReloadRows();
     }
-    int openCount = SortRows();
-    for (auto& row : g_w.rows) {
-        row.knob = IsHidden(row.app.key) ? 0.0f : 1.0f;
-        row.truncated = false;
+    int open = SortRows();
+    // With nothing in the flyout, all go in one list.
+    g_w.openCount = open ? open : (int)g_w.rows.size();
+    g_w.tab = 0;
+    for (auto& scroll : g_w.scroll) {
+        scroll.Set(0);
     }
-    BuildLayout(openCount);
-}
-
-int RowAt(int x, int y) {
-    float fy = y / g_w.scale - kListTop;
-    if (fy < 0 || fy > ViewHeight()) {
-        return -1;
-    }
-    float contentY = fy + g_w.scroll;
-    for (auto& item : g_w.layout) {
-        if (item.row >= 0 && contentY >= item.y && contentY < item.y + item.h) {
-            return item.row;
-        }
-    }
-    return -1;
-}
-
-float RowTop(int row) {
-    for (auto& item : g_w.layout) {
-        if (item.row == row) {
-            return kListTop + item.y - g_w.scroll;
-        }
-    }
-    return 0;
+    g_w.hover = g_w.pressed = kOnNothing;
+    g_w.sbDrag = false;
+    StepContents(kAtOnce);  // it opens with everything where it should be
 }
 
 struct Thumb {
     float trackTop, trackH, y, h;
 };
 
-Thumb GetThumb() {
+Thumb GetThumb(int tab) {
     float viewH = ViewHeight();
     Thumb t;
-    t.trackTop = kListTop + 4;
+    t.trackTop = ListTop() + 4;
     t.trackH = viewH - 8;
-    t.h = std::max(24.0f, t.trackH * viewH / std::max(1.0f, g_w.contentH));
-    float maxScroll = MaxScroll();
+    t.h = std::max(24.0f, t.trackH * viewH / ContentHeight(tab));
+    float maxScroll = MaxScroll(tab);
     t.y = t.trackTop +
-          (maxScroll > 0 ? (t.trackH - t.h) * (g_w.scroll / maxScroll) : 0);
+          (maxScroll > 0 ? (t.trackH - t.h) *
+                               std::min(g_w.scroll[tab].value / maxScroll, 1.0f)
+                         : 0);
     return t;
 }
 
-bool InScrollZone(int x, int y) {
-    float fx = x / g_w.scale, fy = y / g_w.scale;
-    return MaxScroll() > 0 && fx >= kWidth - kScrollZone && fy >= kListTop &&
-           fy <= kListTop + ViewHeight();
-}
+////////////////////////////////////////////////////////////////////////////////
+// Window: drawing
 
 bool IsDarkTheme() {
     DWORD value = 0, size = sizeof(value);
@@ -2212,9 +2394,20 @@ bool IsDarkTheme() {
            value == 0;
 }
 
+using Color = D2D1_COLOR_F;
+
+Color WithAlpha(Color c, float alpha) {
+    return {c.r, c.g, c.b, c.a * alpha};
+}
+
+Color Mix(Color a, Color b, float k) {
+    return {a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k,
+            a.a + (b.a - a.a) * k};
+}
+
 // The accent shade Windows uses for toggles: lighter in dark mode, darker in
 // light mode (AccentPalette: light3, light2, light1, accent, dark1, ...).
-Gdiplus::Color AccentColor(bool dark) {
+Color AccentColor(bool dark) {
     BYTE palette[32];
     DWORD size = sizeof(palette);
     if (RegGetValue(HKEY_CURRENT_USER,
@@ -2223,229 +2416,581 @@ Gdiplus::Color AccentColor(bool dark) {
                     &size) == ERROR_SUCCESS &&
         size >= 32) {
         BYTE* c = palette + (dark ? 1 : 4) * 4;
-        return Gdiplus::Color(255, c[0], c[1], c[2]);
+        return {c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f, 1};
     }
-    return dark ? Gdiplus::Color(255, 0x4C, 0xC2, 0xFF)
-                : Gdiplus::Color(255, 0x00, 0x5F, 0xB8);
+    return D2D1::ColorF(dark ? 0x4CC2FF : 0x005FB8);
 }
 
 struct Palette {
-    Gdiplus::Color bg, text, muted, tile, hover, offStroke, offKnob, onKnob,
-        accent;
+    Color bg, titleBar, text, muted, button, hover, card, edge, offStroke,
+        offKnob, onKnob, tooltip, accent;
 };
 
 Palette GetPalette() {
     bool dark = IsDarkTheme();
-    auto c = [](DWORD rgb) {
-        return Gdiplus::Color(255, GetRValue(rgb), GetGValue(rgb), GetBValue(rgb));
-    };
+    using D2D1::ColorF;
     if (dark) {
-        return {c(RGB(0x2C, 0x2C, 0x2C)), c(RGB(0xFF, 0xFF, 0xFF)),
-                c(RGB(0xA8, 0xA8, 0xA8)), c(RGB(0x3B, 0x3B, 0x3B)),
-                c(RGB(0x34, 0x34, 0x34)), c(RGB(0x9A, 0x9A, 0x9A)),
-                c(RGB(0xCF, 0xCF, 0xCF)), c(RGB(0x00, 0x00, 0x00)),
-                AccentColor(true)};
+        return {.bg = ColorF(0x2C2C2C),
+                .titleBar = ColorF(0x000000, 0.3f),
+                .text = ColorF(0xFFFFFF),
+                .muted = ColorF(0xB8B8B8),
+                .button = ColorF(0xFFFFFF, 0.07f),
+                .hover = ColorF(0xFFFFFF, 0.04f),
+                .card = ColorF(0xFFFFFF, 0.05f),
+                .edge = ColorF(0xFFFFFF, 0.085f),
+                .offStroke = ColorF(0x9A9A9A),
+                .offKnob = ColorF(0xCFCFCF),
+                .onKnob = ColorF(0x000000),
+                .tooltip = ColorF(0x4A4A4A),
+                .accent = AccentColor(true)};
     }
-    return {c(RGB(0xF9, 0xF9, 0xF9)), c(RGB(0x1A, 0x1A, 0x1A)),
-            c(RGB(0x5F, 0x5F, 0x5F)), c(RGB(0xEC, 0xEC, 0xEC)),
-            c(RGB(0xF0, 0xF0, 0xF0)), c(RGB(0x86, 0x86, 0x86)),
-            c(RGB(0x5C, 0x5C, 0x5C)), c(RGB(0xFF, 0xFF, 0xFF)),
-            AccentColor(false)};
+    return {.bg = ColorF(0xF9F9F9),
+            .titleBar = ColorF(0x000000, 0.06f),
+            .text = ColorF(0x1A1A1A),
+            .muted = ColorF(0x555555),
+            .button = ColorF(0x000000, 0.05f),
+            .hover = ColorF(0x000000, 0.035f),
+            .card = ColorF(0xFFFFFF, 0.62f),
+            .edge = ColorF(0x000000, 0.095f),
+            .offStroke = ColorF(0x868686),
+            .offKnob = ColorF(0x5C5C5C),
+            .onKnob = ColorF(0xFFFFFF),
+            .tooltip = ColorF(0xFFFFFF),
+            .accent = AccentColor(false)};
 }
 
-// Colors and fonts, made once per opening (the theme and DPI don't change
-// while the list is open) rather than on every animation frame.
-struct ListStyle {
-    Palette palette;
-    HFONT title = nullptr, subtitle = nullptr, row = nullptr, header = nullptr;
-    bool ready = false;
+constexpr D2D1_PIXEL_FORMAT kPixelFormat{DXGI_FORMAT_B8G8R8A8_UNORM,
+                                         D2D1_ALPHA_MODE_PREMULTIPLIED};
+
+struct Renderer {
+    winrt::com_ptr<ID2D1Factory> factory;
+    winrt::com_ptr<IDWriteFactory> write;
+    winrt::com_ptr<ID2D1DCRenderTarget> target;
+    winrt::com_ptr<ID2D1SolidColorBrush> brush;
+    winrt::com_ptr<ID2D1PathGeometry> resetIcon;
+    winrt::com_ptr<ID2D1StrokeStyle> roundStroke;
 };
 
-ListStyle g_style;  // window thread only
+[[clang::no_destroy]] Renderer g_draw;
 
-void ReleaseStyle() {
-    for (HFONT font : {g_style.title, g_style.subtitle, g_style.row, g_style.header}) {
-        if (font) {
-            DeleteObject(font);
-        }
+// "undo-2" from Lucide (https://lucide.dev), on its 24x24 grid.
+//
+// ISC License
+//
+// Copyright (c) 2026 Lucide Icons and Contributors
+//
+// Permission to use, copy, modify, and/or distribute this software for any
+// purpose with or without fee is hereby granted, provided that the above
+// copyright notice and this permission notice appear in all copies.
+//
+// THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+// WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+// MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+// ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+// WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+// ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+// OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+winrt::com_ptr<ID2D1PathGeometry> MakeResetIcon() {
+    winrt::com_ptr<ID2D1PathGeometry> icon;
+    winrt::com_ptr<ID2D1GeometrySink> sink;
+    if (FAILED(g_draw.factory->CreatePathGeometry(icon.put())) ||
+        FAILED(icon->Open(sink.put()))) {
+        return nullptr;
     }
-    g_style = {};
+    sink->BeginFigure({9, 14}, D2D1_FIGURE_BEGIN_HOLLOW);
+    sink->AddLine({4, 9});
+    sink->AddLine({9, 4});
+    sink->EndFigure(D2D1_FIGURE_END_OPEN);
+    sink->BeginFigure({4, 9}, D2D1_FIGURE_BEGIN_HOLLOW);
+    sink->AddLine({14.5f, 9});
+    sink->AddArc(D2D1::ArcSegment({14.5f, 20}, {5.5f, 5.5f}, 0,
+                                  D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                                  D2D1_ARC_SIZE_SMALL));
+    sink->AddLine({11, 20});
+    sink->EndFigure(D2D1_FIGURE_END_OPEN);
+    return SUCCEEDED(sink->Close()) ? icon : nullptr;
 }
+
+void StartRenderer() {
+    D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, g_draw.factory.put());
+    DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                        (IUnknown**)g_draw.write.put());
+    // In memory: the window is small, and a graphics card's context costs more to
+    // keep in Explorer than it saves.
+    auto properties =
+        D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, kPixelFormat);
+    if (!g_draw.factory || !g_draw.write ||
+        FAILED(g_draw.factory->CreateDCRenderTarget(&properties,
+                                                    g_draw.target.put()))) {
+        Wh_Log(L"Direct2D isn't available: the list can't be drawn");
+        return;
+    }
+    g_draw.target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    g_draw.target->CreateSolidColorBrush(D2D1::ColorF(0), g_draw.brush.put());
+    g_draw.resetIcon = MakeResetIcon();
+    g_draw.factory->CreateStrokeStyle(
+        D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
+                                    D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND),
+        nullptr, 0, g_draw.roundStroke.put());
+}
+
+// Starts drawing in dc, in DIPs, on the given color. Nothing shows until EndDraw,
+// which copies the whole frame at once.
+bool BeginDraw(HDC dc, RECT const& rc, Color background) {
+    if (FAILED(g_draw.target->BindDC(dc, &rc))) {
+        return false;
+    }
+    g_draw.target->SetDpi(96 * g_w.scale, 96 * g_w.scale);
+    g_draw.target->BeginDraw();
+    g_draw.target->Clear(background);
+    return true;
+}
+
+ID2D1SolidColorBrush* Ink(Color c) {
+    g_draw.brush->SetColor(c);
+    return g_draw.brush.get();
+}
+
+struct Box {
+    float x, y, w, h;
+
+    D2D1_RECT_F Edges() const { return {x, y, x + w, y + h}; }
+    bool Contains(float px, float py) const {
+        return px >= x && px < x + w && py >= y && py < y + h;
+    }
+};
+
+// The thinnest line that's sharp at any scale.
+float Hairline() {
+    return std::max(1.0f, std::floor(g_w.scale)) / g_w.scale;
+}
+
+void FillBox(Color c, Box box, float radius = 0) {
+    if (radius > 0) {
+        g_draw.target->FillRoundedRectangle({box.Edges(), radius, radius}, Ink(c));
+    } else {
+        g_draw.target->FillRectangle(box.Edges(), Ink(c));
+    }
+}
+
+void StrokeBox(Color c, Box box, float radius) {
+    float line = Hairline(), half = line / 2;
+    g_draw.target->DrawRoundedRectangle(
+        {Box{box.x + half, box.y + half, box.w - line, box.h - line}.Edges(),
+         radius - half, radius - half},
+        Ink(c), line);
+}
+
+using TextFont = winrt::com_ptr<IDWriteTextFormat>;
+
+// Text that doesn't fit is cut at its end or, given a character, before the last one.
+TextFont MakeFont(PCWSTR family, float size, DWRITE_FONT_WEIGHT weight,
+                  WCHAR cutBefore = 0) {
+    TextFont font;
+    // Tells Chinese characters from Japanese ones, which share their codes.
+    WCHAR locale[LOCALE_NAME_MAX_LENGTH] = L"";
+    LCIDToLocaleName(GetUserDefaultUILanguage(), locale, ARRAYSIZE(locale), 0);
+    if (FAILED(g_draw.write->CreateTextFormat(
+            family, nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
+            DWRITE_FONT_STRETCH_NORMAL, size, locale, font.put()))) {
+        return nullptr;
+    }
+    winrt::com_ptr<IDWriteInlineObject> ellipsis;
+    g_draw.write->CreateEllipsisTrimmingSign(font.get(), ellipsis.put());
+    DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER, cutBefore,
+                             cutBefore ? 1u : 0u};
+    font->SetTrimming(&trimming, ellipsis.get());
+    font->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+    font->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    return font;
+}
+
+float TextWidth(TextFont const& font, std::wstring_view text) {
+    winrt::com_ptr<IDWriteTextLayout> layout;
+    DWRITE_TEXT_METRICS metrics{};
+    if (font && SUCCEEDED(g_draw.write->CreateTextLayout(
+                    text.data(), (UINT32)text.size(), font.get(), 10000, 100,
+                    layout.put()))) {
+        layout->GetMetrics(&metrics);
+    }
+    return metrics.width;
+}
+
+// Centered vertically in the box.
+void DrawString(TextFont const& font, Color c, std::wstring_view text, Box box,
+                bool centered = false) {
+    if (font) {
+        font->SetTextAlignment(centered ? DWRITE_TEXT_ALIGNMENT_CENTER
+                                        : DWRITE_TEXT_ALIGNMENT_LEADING);
+        g_draw.target->DrawText(text.data(), (UINT32)text.size(), font.get(),
+                                box.Edges(), Ink(c));
+    }
+}
+
+// Shows every hidden icon again.
+Box ButtonBox() {
+    constexpr float margin = (kTitleH - kButton) / 2;
+    return {kWidth - margin - kButton, margin, kButton, kButton};
+}
+
+Box TabBox(int tab) {
+    return {kTabX + tab * kTabW, kTabY, kTabW, kTitleH + kTabsH - kTabY};
+}
+
+Box CardBox(int tab) {
+    auto rows = RowsOf(tab);
+    return {kInset, RowTop(rows.first), kWidth - 2 * kInset,
+            (rows.end - rows.first) * kRowH};
+}
+
+// The selected tab, where the first one goes. It opens to its list, like the tabs
+// of File Explorer.
+winrt::com_ptr<ID2D1PathGeometry> MakeTabShape() {
+    winrt::com_ptr<ID2D1PathGeometry> tab;
+    winrt::com_ptr<ID2D1GeometrySink> sink;
+    if (FAILED(g_draw.factory->CreatePathGeometry(tab.put())) ||
+        FAILED(tab->Open(sink.put()))) {
+        return nullptr;
+    }
+    auto arc = [&](float x, float y, float radius, D2D1_SWEEP_DIRECTION sweep) {
+        sink->AddArc(D2D1::ArcSegment({x, y}, {radius, radius}, 0, sweep,
+                                      D2D1_ARC_SIZE_SMALL));
+    };
+    constexpr float kCorner = 7, kFoot = 6;
+    float left = Snap(kTabX), right = Snap(kTabX + kTabW);
+    float top = Snap(kTabY), bottom = Snap(kTitleH + kTabsH);
+    sink->BeginFigure({left - kFoot, bottom}, D2D1_FIGURE_BEGIN_FILLED);
+    arc(left, bottom - kFoot, kFoot, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE);
+    sink->AddLine({left, top + kCorner});
+    arc(left + kCorner, top, kCorner, D2D1_SWEEP_DIRECTION_CLOCKWISE);
+    sink->AddLine({right - kCorner, top});
+    arc(right, top + kCorner, kCorner, D2D1_SWEEP_DIRECTION_CLOCKWISE);
+    sink->AddLine({right, bottom - kFoot});
+    arc(right + kFoot, bottom, kFoot, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE);
+    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+    return SUCCEEDED(sink->Close()) ? tab : nullptr;
+}
+
+// What the list is drawn with, made once per opening: none of it changes while
+// it's open.
+struct ListStyle {
+    Palette palette;
+    TextFont name, tab, row, rowWithEnding, small;
+    winrt::com_ptr<ID2D1PathGeometry> tabShape;
+};
+
+[[clang::no_destroy]] ListStyle g_style;
 
 void PrepareStyle() {
-    ReleaseStyle();
-    auto font = [](float size, int weight) {
-        return CreateFont(-Px(size), 0, 0, 0, weight, FALSE, FALSE, FALSE,
-                          DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                          CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-    };
     g_style.palette = GetPalette();
-    g_style.title = font(14, FW_SEMIBOLD);
-    g_style.subtitle = font(11.5f, FW_NORMAL);
-    g_style.row = font(13, FW_NORMAL);
-    g_style.header = font(11.5f, FW_SEMIBOLD);
-    g_style.ready = true;
+    PCWSTR text = L"Segoe UI Variable Text", small = L"Segoe UI Variable Small";
+    g_style.name = MakeFont(small, 12, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    g_style.tab = MakeFont(text, 14, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    g_style.row = MakeFont(text, 14, DWRITE_FONT_WEIGHT_NORMAL);
+    g_style.rowWithEnding = MakeFont(text, 14, DWRITE_FONT_WEIGHT_NORMAL, L'(');
+    g_style.small = MakeFont(small, 12, DWRITE_FONT_WEIGHT_NORMAL);
+    g_style.tabShape = MakeTabShape();
 }
 
-Gdiplus::Color WithAlpha(Gdiplus::Color c, float alpha) {
-    return Gdiplus::Color((BYTE)(255 * alpha), c.GetR(), c.GetG(), c.GetB());
-}
-
-void AddRoundRect(Gdiplus::GraphicsPath& path, Gdiplus::RectF r, float radius) {
-    float d = std::min({radius * 2, r.Width, r.Height});
-    path.AddArc(r.X, r.Y, d, d, 180, 90);
-    path.AddArc(r.X + r.Width - d, r.Y, d, d, 270, 90);
-    path.AddArc(r.X + r.Width - d, r.Y + r.Height - d, d, d, 0, 90);
-    path.AddArc(r.X, r.Y + r.Height - d, d, d, 90, 90);
-    path.CloseFigure();
-}
-
-void FillRoundRect(Gdiplus::Graphics& g, Gdiplus::Color color,
-                   Gdiplus::RectF r, float radius) {
-    Gdiplus::GraphicsPath path;
-    AddRoundRect(path, r, radius);
-    Gdiplus::SolidBrush brush(color);
-    g.FillPath(&brush, &path);
-}
-
-void DrawToggle(Gdiplus::Graphics& g, Palette const& p, float x, float y,
-                float k) {
-    float w = kToggleW, h = kToggleH;
-    if (k > 0) {
-        FillRoundRect(g, WithAlpha(p.accent, k), {x, y, w, h}, h / 2);
-    }
-    if (k < 1) {
-        Gdiplus::GraphicsPath outline;
-        AddRoundRect(outline, {x + 0.5f, y + 0.5f, w - 1, h - 1}, (h - 1) / 2);
-        Gdiplus::Pen pen(WithAlpha(p.offStroke, 1 - k), 1);
-        g.DrawPath(&pen, &outline);
-    }
-    auto mix = [k](BYTE a, BYTE b) { return (BYTE)(a + (b - a) * k); };
-    Gdiplus::SolidBrush knob(Gdiplus::Color(
-        255, mix(p.offKnob.GetR(), p.onKnob.GetR()),
-        mix(p.offKnob.GetG(), p.onKnob.GetG()),
-        mix(p.offKnob.GetB(), p.onKnob.GetB())));
-    float d = 10 + 2 * k;
-    g.FillEllipse(&knob, x + 4 + k * (w - 8 - d), y + (h - d) / 2, d, d);
-}
-
-void PaintShapes(HDC mem, Palette const& p) {
-    Gdiplus::Graphics g(mem);
-    g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+std::vector<DWORD> ScaleIcon(Gdiplus::Bitmap& icon, int size) {
+    std::vector<DWORD> pixels(size * size);
+    Gdiplus::Bitmap scaled(size, size, size * 4, PixelFormat32bppPARGB,
+                           (BYTE*)pixels.data());
+    Gdiplus::Graphics g(&scaled);
     g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
     g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
-    g.Clear(p.bg);
-    g.ScaleTransform(g_w.scale, g_w.scale);
+    g.DrawImage(&icon, 0, 0, size, size);
+    return pixels;
+}
 
-    float viewH = ViewHeight();
-    g.SetClip(Gdiplus::RectF(0, kListTop, kWidth, viewH));
-    for (auto& item : g_w.layout) {
-        float y = kListTop + item.y - g_w.scroll;
-        if (item.row < 0 || y + kRowH < kListTop || y > kListTop + viewH) {
-            continue;
+// Hidden apps, at 0, are gray and faded.
+std::vector<DWORD> FadeIcon(std::vector<DWORD> pixels, float shown) {
+    float alpha = 0.45f + 0.55f * shown;
+    for (auto& pixel : pixels) {
+        auto c = (BYTE*)&pixel;  // B, G, R, A
+        float gray = 0.11f * c[0] + 0.59f * c[1] + 0.3f * c[2];
+        for (int i = 0; i < 3; i++) {
+            c[i] = (BYTE)((gray + (c[i] - gray) * shown) * alpha);
         }
-        auto& row = g_w.rows[item.row];
-        if (item.row == g_w.hoverRow) {
-            FillRoundRect(g, p.hover, {6, y, kWidth - 12, kRowH}, 6);
-        }
-        Gdiplus::RectF tile(kPad, y + (kRowH - kTile) / 2, kTile, kTile);
-        FillRoundRect(g, p.tile, tile, 8);
-        if (row.icon) {
-            g.DrawImage(row.icon.get(),
-                        Gdiplus::RectF(tile.X + (kTile - kIcon) / 2,
-                                       tile.Y + (kTile - kIcon) / 2, kIcon,
-                                       kIcon));
-        }
-        DrawToggle(g, p, kWidth - kPad - kToggleW, y + (kRowH - kToggleH) / 2,
-                   row.knob);
+        c[3] = (BYTE)(c[3] * alpha);
     }
-    g.ResetClip();
+    return pixels;
+}
 
-    // Scrollbar: thin at rest; wider, with a track, under the mouse. It sits
-    // over the list's right margin and never moves the content.
-    if (MaxScroll() > 0) {
-        auto t = GetThumb();
-        bool active = g_w.sbHover || g_w.sbDrag;
-        float w = active ? 6 : 3;
-        float x = kWidth - (active ? 9 : 6);
-        if (active) {
-            FillRoundRect(g, WithAlpha(p.muted, 0.14f),
-                          {x, t.trackTop, w, t.trackH}, w / 2);
-        }
-        FillRoundRect(g,
-                      WithAlpha(p.muted, g_w.sbDrag ? 0.9f : active ? 0.75f : 0.47f),
-                      {x, t.y, w, t.h}, w / 2);
+void DrawAppIcon(Row& row, float x, float y) {
+    if (!row.icon) {
+        return;
+    }
+    UINT size = Px(kIcon);
+    float shown = row.shown.value;
+    if (!row.bitmap || row.bitmap->GetPixelSize().width != size ||
+        row.bitmapShown != shown) {
+        auto pixels = FadeIcon(ScaleIcon(*row.icon, size), shown);
+        row.bitmap = nullptr;
+        g_draw.target->CreateBitmap({size, size}, pixels.data(), size * 4,
+                                    D2D1::BitmapProperties(kPixelFormat),
+                                    row.bitmap.put());
+        row.bitmapShown = shown;
+    }
+    if (row.bitmap) {
+        g_draw.target->DrawBitmap(
+            row.bitmap.get(),
+            Box{Snap(x), Snap(y), size / g_w.scale, size / g_w.scale}.Edges());
     }
 }
 
-// Text with GDI, for ClearType and proper ellipsis.
-void PaintText(HDC mem, Palette const& p, int width) {
-    auto ref = [](Gdiplus::Color c) { return RGB(c.GetR(), c.GetG(), c.GetB()); };
-    HFONT titleFont = g_style.title, subFont = g_style.subtitle,
-          rowFont = g_style.row, headerFont = g_style.header;
-    HGDIOBJ oldFont = SelectObject(mem, titleFont);
-    SetBkMode(mem, TRANSPARENT);
-    constexpr UINT kLine = DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS;
-
-    SetTextColor(mem, ref(p.text));
-    RECT r{Px(kPad), Px(12), Px(kWidth - kPad), Px(32)};
-    DrawText(mem, Text().title, -1, &r, kLine);
-    SelectObject(mem, subFont);
-    SetTextColor(mem, ref(p.muted));
-    r = {Px(kPad), Px(36), Px(kWidth - kPad), Px(56)};
-    DrawText(mem, Text().subtitle, -1, &r,
-             kLine);
-
-    float viewH = ViewHeight();
-    HRGN clip = CreateRectRgn(0, Px(kListTop), width, Px(kListTop + viewH));
-    SelectClipRgn(mem, clip);
-    for (auto& item : g_w.layout) {
-        float y = kListTop + item.y - g_w.scroll;
-        if (y + item.h < kListTop || y > kListTop + viewH) {
-            continue;
-        }
-        if (item.row < 0) {
-            SelectObject(mem, headerFont);
-            SetTextColor(mem, ref(p.muted));
-            r = {Px(kPad), Px(y), Px(kWidth - kPad), Px(y + item.h - 4)};
-            DrawText(mem, item.text, -1, &r, DT_SINGLELINE | DT_BOTTOM | DT_NOPREFIX);
-            continue;
-        }
-        auto& row = g_w.rows[item.row];
-        SelectObject(mem, rowFont);
-        SetTextColor(mem, ref(p.text));
-        r = {Px(kNameX), Px(y), Px(kNameRight), Px(y + item.h)};
-        RECT measure = r;
-        // Measure the whole name: with DT_END_ELLIPSIS, DT_CALCRECT returns
-        // the cut width.
-        DrawText(mem, row.app.name.c_str(), -1, &measure,
-                 (kLine & ~DT_END_ELLIPSIS) | DT_CALCRECT);
-        row.truncated = measure.right > r.right;
-        DrawText(mem, row.app.name.c_str(), -1, &r, kLine | DT_VCENTER);
+// Sized and animated like Windows' own toggles.
+void DrawToggle(Palette const& p, Row const& row, Box box) {
+    float on = row.fill.value, press = row.press.value;
+    if (on < 1) {
+        StrokeBox(WithAlpha(p.offStroke, 1 - on), box, box.h / 2);
     }
-    SelectClipRgn(mem, nullptr);
-    DeleteObject(clip);
+    if (on > 0) {
+        FillBox(WithAlpha(p.accent, on), box, box.h / 2);
+    }
+    float h = 12 + 2 * std::max(row.hover.value, press), w = h + 3 * press;
+    float margin = (box.h - h) / 2;
+    float x = box.x + margin + (box.w - 2 * margin - w) * row.knob.value;
+    FillBox(Mix(p.offKnob, p.onKnob, on), {x, box.y + margin, w, h}, h / 2);
+}
 
-    SelectObject(mem, oldFont);
+// An ending in parentheses tells apart apps of the same name, so it's kept if it fits.
+TextFont const& FontForName(std::wstring const& name) {
+    size_t ending = name.ends_with(L')') ? name.rfind(L'(') : std::wstring::npos;
+    bool keep = ending != std::wstring::npos &&
+                TextWidth(g_style.row, L"…" + name.substr(ending)) < kNameW;
+    return keep ? g_style.rowWithEnding : g_style.row;
+}
+
+void DrawRow(Palette const& p, int index, float y) {
+    auto& row = g_w.rows[index];
+    DrawAppIcon(row, kIconX, y + (kRowH - kIcon) / 2);
+    DrawString(FontForName(row.app.name),
+               WithAlpha(p.text, 0.6f + 0.4f * row.shown.value), row.app.name,
+               {kNameX, y, kNameW, kRowH});
+    DrawToggle(p, row, {kToggleX, y + (kRowH - kToggleH) / 2, kToggleW, kToggleH});
+}
+
+void DrawCard(Palette const& p, int tab) {
+    auto rows = RowsOf(tab);
+    if (rows.first == rows.end) {
+        return;
+    }
+    constexpr float kRadius = 7;
+    auto card = CardBox(tab);
+    FillBox(p.card, card, kRadius);
+    for (int i = rows.first; i < rows.end; i++) {
+        float y = RowTop(i);
+        if (y + kRowH < ListTop() || y > ListTop() + ViewHeight()) {
+            continue;
+        }
+        if (float hover = g_w.rows[i].hover.value; hover > 0) {
+            // The card, cut to the row, for its corners.
+            g_draw.target->PushAxisAlignedClip(Box{card.x, y, card.w, kRowH}.Edges(),
+                                               D2D1_ANTIALIAS_MODE_ALIASED);
+            FillBox(WithAlpha(p.hover, hover), card, kRadius);
+            g_draw.target->PopAxisAlignedClip();
+        }
+        if (i > rows.first) {
+            // Between the card's edges, which are translucent too.
+            float line = Hairline();
+            FillBox(p.edge, {card.x + line, y, card.w - 2 * line, line});
+        }
+        DrawRow(p, i, y);
+    }
+    StrokeBox(p.edge, card, kRadius);
+}
+
+// Over the list's right margin, so that it never moves the content.
+void DrawScrollbar(Palette const& p, int tab) {
+    if (MaxScroll(tab) == 0) {
+        return;
+    }
+    auto t = GetThumb(tab);
+    bool current = tab == g_w.tab;
+    float wide = current ? g_w.barWide.value : 0;
+    float w = 3 + 3 * wide, x = kWidth - 3 - w;
+    FillBox(WithAlpha(p.muted, 0.14f * wide), {x, t.trackTop, w, t.trackH}, w / 2);
+    FillBox(WithAlpha(p.muted, current && g_w.sbDrag ? 0.9f : 0.47f + 0.28f * wide),
+            {x, t.y, w, t.h}, w / 2);
+}
+
+void DrawLists(Palette const& p) {
+    float top = Snap(ListTop()), bottom = Snap(ListTop() + ViewHeight());
+    g_draw.target->PushAxisAlignedClip(Box{0, top, kWidth, bottom - top}.Edges(),
+                                       D2D1_ANTIALIAS_MODE_ALIASED);
+    for (int tab : {0, 1}) {
+        float x = (tab - g_w.page.value) * kWidth;
+        if (std::abs(x) >= kWidth) {
+            continue;
+        }
+        g_draw.target->SetTransform(D2D1::Matrix3x2F::Translation(x, 0));
+        DrawString(g_style.small, p.muted, Text().hint,
+                   {kPad, ListY(tab, kInset), kWidth - 2 * kPad, kHintH});
+        DrawCard(p, tab);
+        // Where it's cut once it scrolls: the tab above is open to it.
+        float scrolled = std::min(g_w.scroll[tab].value / kInset, 1.0f);
+        FillBox(WithAlpha(p.edge, scrolled),
+                {0, top, kWidth, Hairline()});
+        DrawScrollbar(p, tab);
+    }
+    g_draw.target->SetTransform(D2D1::Matrix3x2F::Identity());
+    g_draw.target->PopAxisAlignedClip();
+}
+
+void DrawTabs(Palette const& p) {
+    float page = g_w.page.value;
+    auto drawShape = [](float tab, Color c) {
+        if (g_style.tabShape) {
+            g_draw.target->SetTransform(
+                D2D1::Matrix3x2F::Translation(tab * kTabW, 0));
+            g_draw.target->FillGeometry(g_style.tabShape.get(), Ink(c));
+            g_draw.target->SetTransform(D2D1::Matrix3x2F::Identity());
+        }
+    };
+    // Under the mouse, a tab starts to open. The selected one slides over them.
+    for (int tab : {0, 1}) {
+        drawShape(tab, WithAlpha(p.bg, 0.5f * g_w.tabGlow[tab].value));
+    }
+    drawShape(page, p.bg);
+    for (int tab : {0, 1}) {
+        float on = tab == 0 ? 1 - page : page;
+        DrawString(tab == g_w.tab ? g_style.tab : g_style.row,
+                   Mix(p.muted, p.text, std::max(on, g_w.tabGlow[tab].value)),
+                   tab == 0 ? Text().running : Text().others, TabBox(tab), true);
+    }
+}
+
+bool AnyRowHidden() {
+    return std::any_of(g_w.rows.begin(), g_w.rows.end(),
+                       [](Row const& row) { return IsHidden(row.app.key); });
+}
+
+void DrawHeader(Palette const& p) {
+    auto button = ButtonBox();
+    FillBox(p.titleBar, {0, 0, kWidth, Snap(ListTop())});
+    DrawString(g_style.name, p.text, kName, {kPad, 0, button.x - kPad, kTitleH});
+    if (HasTabs()) {
+        DrawTabs(p);
+    }
+    bool enabled = AnyRowHidden();
+    if (enabled) {
+        FillBox(WithAlpha(p.button, g_w.buttonGlow.value), button, 6);
+    }
+    if (g_draw.resetIcon) {
+        float inset = (kButton - kButtonIcon) / 2, unit = kButtonIcon / 24;
+        g_draw.target->SetTransform(
+            D2D1::Matrix3x2F::Scale(unit, unit) *
+            D2D1::Matrix3x2F::Translation(button.x + inset, button.y + inset));
+        g_draw.target->DrawGeometry(
+            g_draw.resetIcon.get(),
+            Ink(enabled ? p.text : WithAlpha(p.offStroke, 0.6f)), 2.25f,
+            g_draw.roundStroke.get());
+        g_draw.target->SetTransform(D2D1::Matrix3x2F::Identity());
+    }
 }
 
 void Paint(HWND hWnd, HDC hdc) {
     RECT rc;
     GetClientRect(hWnd, &rc);
-    if (!g_style.ready) {
-        PrepareStyle();
-    }
     Palette const& p = g_style.palette;
+    if (BeginDraw(hdc, rc, p.bg)) {
+        DrawLists(p);
+        DrawHeader(p);
+        g_draw.target->EndDraw();
+    }
+}
 
-    HDC mem = CreateCompatibleDC(hdc);
-    HBITMAP bmp = CreateCompatibleBitmap(hdc, rc.right, rc.bottom);
-    HGDIOBJ oldBmp = SelectObject(mem, bmp);
-    PaintShapes(mem, p);
-    PaintText(mem, p, rc.right);
-    BitBlt(hdc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
-    SelectObject(mem, oldBmp);
-    DeleteObject(bmp);
-    DeleteDC(mem);
+////////////////////////////////////////////////////////////////////////////////
+// Window: tooltip
+
+void HideTooltip() {
+    KillTimer(g_w.tooltip, IDT_DELAY);
+    ShowWindow(g_w.tooltip, SW_HIDE);
+    g_w.tooltipFor = kOnNothing;
+}
+
+void ShowTooltip() {
+    int target = g_w.tooltipFor;
+    if (target == kOnNothing || g_w.closing) {
+        return;
+    }
+    bool onButton = target == kOnButton;
+    g_w.tooltipText = onButton ? Text().reset : g_w.rows[target].app.name;
+    int w = Px(std::ceil(TextWidth(g_style.small, g_w.tooltipText)) + 2 * 10);
+    int h = Px(30);
+
+    // Above what it describes, or below when there's no room.
+    float top = onButton ? 0 : RowTop(target);
+    float bottom = top + (onButton ? kTitleH : kRowH);
+    int x = g_w.finalX + (onButton ? Px(ButtonBox().x + kButton / 2) - w / 2
+                                   : Px(kNameX) - Px(9));
+    int y = g_w.finalY + Px(top) - Px(4) - h;
+    POINT at{g_w.finalX, g_w.finalY};
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfo(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST), &mi);
+    if (y < mi.rcWork.top) {
+        y = g_w.finalY + Px(bottom) + Px(4);
+    }
+    x = std::max((int)mi.rcWork.left, std::min(x, (int)mi.rcWork.right - w));
+    // Without the list, which stays behind the flyout.
+    SetWindowPos(g_w.tooltip, HWND_TOPMOST, x, y, w, h,
+                 SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+}
+
+bool IsTruncated(Row const& row) {
+    return TextWidth(g_style.row, row.app.name) > kNameW;
+}
+
+// What the button does shows at once, to be read before a click. A name that
+// doesn't fit waits for the list to stop and the mouse to rest on it.
+void UpdateTooltip() {
+    int target = g_w.hover;
+    if (target != kOnButton && (target < 0 || CurrentScroll().Moving() ||
+                                !IsTruncated(g_w.rows[target]))) {
+        target = kOnNothing;
+    }
+    if (target == g_w.tooltipFor) {
+        return;
+    }
+    HideTooltip();
+    g_w.tooltipFor = target;
+    if (target == kOnButton) {
+        ShowTooltip();
+    } else if (target >= 0) {
+        SetTimer(g_w.tooltip, IDT_DELAY, kTipDelayMs, nullptr);
+    }
+}
+
+void PaintTooltip(HWND hWnd, HDC hdc) {
+    RECT rc;
+    GetClientRect(hWnd, &rc);
+    if (BeginDraw(hdc, rc, g_style.palette.tooltip)) {
+        DrawString(g_style.small, g_style.palette.text, g_w.tooltipText,
+                   {0, 0, rc.right / g_w.scale, rc.bottom / g_w.scale}, true);
+        g_draw.target->EndDraw();
+    }
+}
+
+constexpr PCWSTR kTooltipClass = L"Windhawk_" WH_MOD_ID L"_tooltip";
+
+LRESULT CALLBACK TooltipProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_NCHITTEST:
+            return HTTRANSPARENT;  // the mouse goes to the list under it
+        case WM_TIMER:
+            KillTimer(hWnd, wParam);
+            ShowTooltip();
+            return 0;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC hdc = BeginPaint(hWnd, &ps);
+            PaintTooltip(hWnd, hdc);
+            EndPaint(hWnd, &ps);
+            return 0;
+        }
+    }
+    return DefWindowProc(hWnd, msg, wParam, lParam);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2471,119 +3016,74 @@ HWND FindFlyoutWindow() {
     return found;
 }
 
-// The flyout under a right-click in it, whatever its window class.
-HWND FlyoutAt(POINT click) {
-    HWND root = GetAncestor(WindowFromPoint(click), GA_ROOT);
-    DWORD pid = 0;
-    if (!root || GetWindowThreadProcessId(root, &pid) != g_xamlThreadId ||
-        pid != GetCurrentProcessId()) {
-        return nullptr;
-    }
-    WCHAR cls[64]{};
-    GetClassName(root, cls, ARRAYSIZE(cls));
-    // The click may be on the arrow, which is in the taskbar.
-    bool isTaskbar = _wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
-                     _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0;
-    return isTaskbar ? nullptr : root;
-}
-
 bool AnyMouseButtonDown() {
     return (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) |
             GetAsyncKeyState(VK_MBUTTON)) &
            0x8000;
 }
 
-void ApplyWindowTheme(HWND hWnd) {
+void ApplyWindowTheme(HWND hWnd, DWM_WINDOW_CORNER_PREFERENCE corner) {
     BOOL dark = IsDarkTheme();
     DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark,
                           sizeof(dark));
-    DWM_WINDOW_CORNER_PREFERENCE corner = DWMWCP_ROUND;
     DwmSetWindowAttribute(hWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner,
                           sizeof(corner));
-    if (g_w.tooltip) {
-        SetWindowTheme(g_w.tooltip, dark ? L"DarkMode_Explorer" : nullptr,
-                       nullptr);
-    }
 }
 
 void SetLayered(HWND hWnd, bool layered) {
     LONG_PTR ex = GetWindowLongPtr(hWnd, GWL_EXSTYLE);
     SetWindowLongPtr(hWnd, GWL_EXSTYLE,
                      layered ? ex | WS_EX_LAYERED : ex & ~WS_EX_LAYERED);
+    g_w.layered = layered;
+}
+
+void ApplyFade(HWND hWnd) {
+    SetLayeredWindowAttributes(hWnd, 0, (BYTE)(255 * g_w.fade.value), LWA_ALPHA);
+}
+
+void StartAnimating() {
+    if (!g_w.animating) {
+        g_w.animating = true;
+        g_w.clock.Start();
+    }
 }
 
 void HideNow(HWND hWnd) {
-    for (UINT_PTR id : {IDT_WATCH, IDT_OPEN, IDT_CLOSE}) {
-        KillTimer(hWnd, id);
-    }
-    g_w.closing = false;
-    SendMessage(g_w.tooltip, TTM_ACTIVATE, FALSE, 0);
+    g_w.closing = g_w.animating = g_w.mouseInside = false;
+    HideTooltip();
     ShowWindow(hWnd, SW_HIDE);
 }
 
-// Fades out and sinks a little: the opening, reversed and quicker.
 void HideWindow(HWND hWnd) {
     if (!IsWindowVisible(hWnd) || g_w.closing) {
         return;
     }
     KillTimer(hWnd, IDT_WATCH);
-    KillTimer(hWnd, IDT_OPEN);
-    SendMessage(g_w.tooltip, TTM_ACTIVATE, FALSE, 0);
-    RECT r;
-    GetWindowRect(hWnd, &r);
-    g_w.finalX = r.left;
-    g_w.finalY = r.top;
-    SetLayered(hWnd, true);
-    SetLayeredWindowAttributes(hWnd, 0, 255, LWA_ALPHA);
+    HideTooltip();
     g_w.closing = true;
-    g_w.closeStart = GetTickCount64();
-    SetTimer(hWnd, IDT_CLOSE, 10, nullptr);
-}
-
-void StepCloseAnimation(HWND hWnd) {
-    float t = std::min(1.0f, (GetTickCount64() - g_w.closeStart) / (float)kCloseMs);
-    if (t >= 1) {
-        HideNow(hWnd);
-        return;
-    }
-    float e = t * t;  // ease in
-    SetWindowPos(hWnd, nullptr, g_w.finalX,
-                 g_w.finalY + g_w.rise * Px(kCloseDrop * e), 0, 0,
-                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    SetLayeredWindowAttributes(hWnd, 0, (BYTE)(255 * (1 - e)), LWA_ALPHA);
-}
-
-// Comes from the flyout's side and fades in, like the flyouts of the taskbar.
-void StepOpenAnimation(HWND hWnd) {
-    float t = std::min(1.0f, (GetTickCount64() - g_w.openStart) / (float)kOpenMs);
-    float e = 1 - (1 - t) * (1 - t) * (1 - t);  // ease out
-    SetWindowPos(hWnd, nullptr, g_w.finalX,
-                 g_w.finalY + g_w.rise * Px(kOpenRise * (1 - e)), 0, 0,
-                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    if (t < 1) {
-        SetLayeredWindowAttributes(hWnd, 0, (BYTE)(255 * e), LWA_ALPHA);
-    } else {
-        KillTimer(hWnd, IDT_OPEN);
-        SetLayered(hWnd, false);  // rounded corners need a non-layered window
-    }
+    SetLayered(hWnd, true);
+    ApplyFade(hWnd);
+    g_w.fade.Go(0, kFasterMs, kFade);
+    g_w.offsetY.Go(g_w.rise * kCloseDrop, kFastMs, kEnterOrLeave);
+    StartAnimating();
 }
 
 int WindowHeight(float viewH) {
-    return Px(kListTop + viewH + kBottomPad);
+    return Px(ListTop() + viewH);
 }
 
 // Sets where the window goes: above the flyout or, when there's no room there
 // (taskbar at the top), below it, aligned to its right edge. The list gets
 // shorter to fit; when it wouldn't show even a few apps, it goes to the side.
 void PlaceNextTo(RECT const& anchor, RECT const& work) {
-    int gap = Px(8);
+    int gap = Px(kGap);
     int w = Px(kWidth);
-    float full = std::min(g_w.contentH, kMaxViewH);
-    int least = WindowHeight(std::min(full, 3 * (kRowH + kRowGap)));
+    float full = FullHeight();
+    int least = WindowHeight(std::min(full, kCardTop + 3 * kRowH));
     int above = anchor.top - gap - work.top;
     int below = work.bottom - gap - anchor.bottom;
     auto fit = [full](int room) {
-        return std::min(full, room / g_w.scale - kListTop - kBottomPad - 1);
+        return std::min(full, room / g_w.scale - ListTop() - 1);
     };
 
     g_w.finalX = std::clamp((int)anchor.right - w, (int)work.left,
@@ -2607,70 +3107,103 @@ void PlaceNextTo(RECT const& anchor, RECT const& work) {
             std::max((int)work.top,
                      (int)work.bottom - WindowHeight(g_w.maxViewH)));
     }
-    g_w.scroll = std::clamp(g_w.scroll, 0.0f, MaxScroll());
+    for (int tab : {0, 1}) {
+        if (float end = MaxScroll(tab); g_w.scroll[tab].to > end) {
+            g_w.scroll[tab].Go(end, kFastMs, kPointToPoint);
+        }
+    }
 }
 
-// Next to the flyout, or to the click when the flyout wasn't found.
-void PlaceWindow(POINT click) {
-    RECT anchor{click.x - Px(8), click.y - Px(8), click.x + Px(8), click.y + Px(8)};
-    if (g_w.flyout && GetWindowRect(g_w.flyout, &g_w.flyoutRect)) {
-        anchor = g_w.flyoutRect;
+// The flyout as it shows, without the margin its window has around it.
+bool GetFlyoutRect(RECT* rect) {
+    if (!GetWindowRect(g_w.flyout, rect)) {
+        return false;
     }
+    auto const& margin = g_w.flyoutMargin;
+    rect->left += Px(margin.Left);
+    rect->top += Px(margin.Top);
+    rect->right -= Px(margin.Right);
+    rect->bottom -= Px(margin.Bottom);
+    return true;
+}
+
+bool FlyoutChanged() {
+    RECT flyout;
+    return GetFlyoutRect(&flyout) && !EqualRect(&flyout, &g_w.flyoutRect);
+}
+
+void PlaceWindow() {
+    GetFlyoutRect(&g_w.flyoutRect);
     MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfo(MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST), &mi);
-    PlaceNextTo(anchor, mi.rcWork);
+    GetMonitorInfo(MonitorFromRect(&g_w.flyoutRect, MONITOR_DEFAULTTONEAREST), &mi);
+    PlaceNextTo(g_w.flyoutRect, mi.rcWork);
 }
 
-// The flyout grows when an icon comes back: moves the list out of its way.
-void AvoidFlyout(HWND hWnd) {
-    RECT flyout, window, common;
-    if (!GetWindowRect(g_w.flyout, &flyout) || EqualRect(&flyout, &g_w.flyoutRect)) {
-        return;
-    }
-    g_w.flyoutRect = flyout;
-    GetWindowRect(hWnd, &window);
-    if (IntersectRect(&common, &flyout, &window)) {
-        PlaceWindow({flyout.left, flyout.top});
-        SetWindowPos(hWnd, nullptr, g_w.finalX, g_w.finalY, Px(kWidth),
-                     WindowHeight(ViewHeight()), SWP_NOZORDER | SWP_NOACTIVATE);
-        InvalidateRect(hWnd, nullptr, FALSE);
+// Windows resizes the flyout all at once. The list slides to its new place next to
+// it, for the eye to follow.
+void FollowFlyout() {
+    int x = g_w.finalX, y = g_w.finalY;
+    PlaceWindow();
+    auto slide = [](Animated& offset, int from, int to) {
+        if (from != to) {
+            offset.Set(offset.value + (from - to) / g_w.scale);
+            offset.Go(0, kFastMs, kPointToPoint);
+        }
+    };
+    slide(g_w.offsetX, x, g_w.finalX);
+    slide(g_w.offsetY, y, g_w.finalY);
+    if (IsWindowVisible(g_w.tooltip)) {
+        HideTooltip();
     }
 }
 
-void ShowAt(HWND hWnd, POINT pt) {
-    KillTimer(hWnd, IDT_CLOSE);
-    g_w.closing = false;
-    LoadRows();
-    ApplyWindowTheme(hWnd);
-    // The monitor the window goes to, not the one it was last on. The cursor
-    // may be on another one when the flyout was opened by touch.
+void MoveToPlace(HWND hWnd, HWND after, UINT flags) {
+    SetWindowPos(hWnd, after, g_w.finalX + Px(g_w.offsetX.value),
+                 g_w.finalY + Px(g_w.offsetY.value), Px(kWidth),
+                 WindowHeight(ViewHeight()), SWP_NOACTIVATE | flags);
+}
+
+void ShowList(HWND hWnd) {
+    HideTooltip();
     g_w.flyout = FindFlyoutWindow();
-    if (!g_w.flyout) {
-        g_w.flyout = FlyoutAt(pt);
+    LoadRows();
+    if (!g_draw.brush || !IsWindowVisible(g_w.flyout)) {
+        return;  // nothing to draw with, or the flyout closed in the meantime
     }
-    HMONITOR monitor = g_w.flyout
-                           ? MonitorFromWindow(g_w.flyout, MONITOR_DEFAULTTONEAREST)
-                           : MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    g_w.closing = false;
+    ApplyWindowTheme(hWnd, DWMWCP_ROUND);
+    ApplyWindowTheme(g_w.tooltip, DWMWCP_ROUNDSMALL);
+    COLORREF edge = IsDarkTheme() ? RGB(0x70, 0x70, 0x70) : RGB(0xB8, 0xB8, 0xB8);
+    DwmSetWindowAttribute(g_w.tooltip, DWMWA_BORDER_COLOR, &edge, sizeof(edge));
+    // Of the monitor the window goes to, not of the one it was last on.
     UINT dpiX = 96, dpiY = 96;
-    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
+    GetDpiForMonitor(MonitorFromWindow(g_w.flyout, MONITOR_DEFAULTTONEAREST),
+                     MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
     g_w.scale = dpiX / 96.0f;
     PrepareStyle();
-    g_w.scroll = 0;
-    g_w.hoverRow = -1;
-    g_w.tooltipRow = -1;
-    g_w.sbHover = g_w.sbDrag = false;
-    SendMessage(g_w.tooltip, TTM_ACTIVATE, FALSE, 0);
+    g_w.flyoutMargin = {};
+    RunOnXamlThread([] { g_w.flyoutMargin = FlyoutMargin(); });
+    PlaceWindow();
 
-    PlaceWindow(pt);
-
+    // Comes from the flyout's side and fades in, like the flyouts of the taskbar.
+    if (!IsWindowVisible(hWnd)) {
+        g_w.fade.Set(0);
+        g_w.offsetX.Set(0);
+        g_w.offsetY.Set(g_w.rise * kOpenRise);
+    }
+    SetLayered(hWnd, true);  // until it's opaque, see StepWindow
+    ApplyFade(hWnd);
+    // Behind the flyout, which Windows brings to the front whenever it sizes it.
     // Never take focus: the flyout closes when it loses it.
-    SetLayered(hWnd, true);
-    SetLayeredWindowAttributes(hWnd, 0, 0, LWA_ALPHA);
-    SetWindowPos(hWnd, HWND_TOPMOST, g_w.finalX,
-                 g_w.finalY + g_w.rise * Px(kOpenRise), Px(kWidth),
-                 WindowHeight(ViewHeight()), SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    g_w.openStart = GetTickCount64();
-    SetTimer(hWnd, IDT_OPEN, 10, nullptr);
+    MoveToPlace(hWnd, g_w.flyout, SWP_SHOWWINDOW);
+    // The first frame takes the longest: before the animation, not during it.
+    InvalidateRect(hWnd, nullptr, FALSE);
+    UpdateWindow(hWnd);
+    g_w.fade.Go(1, kFasterMs, kFade);
+    g_w.offsetY.Go(0, kNormalMs, kEnterOrLeave);
+    g_w.animating = true;
+    g_w.clock.Start();
+
     g_w.buttonsDown = AnyMouseButtonDown();
     SetTimer(hWnd, IDT_WATCH, 30, nullptr);
 }
@@ -2683,144 +3216,216 @@ void Watch(HWND hWnd) {
     GetCursorPos(&pt);
     RECT r;
     GetWindowRect(hWnd, &r);
-    // Without the flyout's window, only a click elsewhere closes the list.
-    bool flyoutClosed = g_w.flyout && !IsWindowVisible(g_w.flyout);
+    bool flyoutClosed = !IsWindowVisible(g_w.flyout);
     bool dismissed = pressed && !PtInRect(&r, pt);
     if (dismissed && !g_w.closing) {
         g_dismissedAt = GetTickCount64();
     }
-    if (dismissed || flyoutClosed) {
+    // While the list slides, a second click on an app can miss it.
+    if ((dismissed && !g_w.offsetY.Moving()) || flyoutClosed) {
         HideWindow(hWnd);
-    } else if (g_w.flyout) {
-        AvoidFlyout(hWnd);
+    } else if (FlyoutChanged()) {
+        StartAnimating();  // for StepWindow to go along
     }
 }
 
-void UpdateTooltip(HWND hWnd) {
-    int row = g_w.hoverRow;
-    bool show = row >= 0 && g_w.rows[row].truncated;
-    if (!show) {
-        if (g_w.tooltipRow != -1) {
-            SendMessage(g_w.tooltip, TTM_ACTIVATE, FALSE, 0);
-            g_w.tooltipRow = -1;
+void SetScroll(HWND hWnd, float to) {
+    auto& scroll = CurrentScroll();
+    to = std::clamp(to, 0.0f, MaxScroll(g_w.tab));
+    if (to != scroll.value) {
+        if (g_w.tooltipFor >= 0) {
+            HideTooltip();  // the name moves away from it
         }
-        return;
-    }
-    if (row == g_w.tooltipRow) {
-        return;
-    }
-    TTTOOLINFO ti{sizeof(ti)};
-    ti.hwnd = hWnd;
-    ti.uId = 1;
-    float y = RowTop(row);
-    ti.rect = {Px(kNameX), Px(y), Px(kNameRight), Px(y + kRowH)};
-    ti.lpszText = (LPWSTR)g_w.rows[row].app.name.c_str();
-    SendMessage(g_w.tooltip, TTM_NEWTOOLRECT, 0, (LPARAM)&ti);
-    SendMessage(g_w.tooltip, TTM_UPDATETIPTEXT, 0, (LPARAM)&ti);
-    SendMessage(g_w.tooltip, TTM_ACTIVATE, TRUE, 0);
-    g_w.tooltipRow = row;
-}
-
-void CreateTooltip(HWND hWnd) {
-    g_w.tooltip = CreateWindowEx(WS_EX_TOPMOST, TOOLTIPS_CLASS, nullptr,
-                                 WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP, 0, 0,
-                                 0, 0, hWnd, nullptr, nullptr, nullptr);
-    TTTOOLINFO ti{sizeof(ti)};
-    ti.uFlags = TTF_SUBCLASS;
-    ti.hwnd = hWnd;
-    ti.uId = 1;
-    ti.lpszText = (LPWSTR)L"";
-    SendMessage(g_w.tooltip, TTM_ADDTOOL, 0, (LPARAM)&ti);
-    SendMessage(g_w.tooltip, TTM_ACTIVATE, FALSE, 0);
-}
-
-void SetScroll(HWND hWnd, float scroll) {
-    scroll = std::clamp(scroll, 0.0f, MaxScroll());
-    if (scroll != g_w.scroll) {
-        g_w.scroll = scroll;
         InvalidateRect(hWnd, nullptr, FALSE);
     }
+    scroll.Set(to);
+}
+
+// Moves as Chromium does with the wheel: for a short while, longer for shorter
+// ways, and keeping its speed when the wheel turns again before it arrives. Not
+// when it turns back, though: the list would go on the old way, past its end.
+void ScrollTo(float to) {
+    auto& scroll = CurrentScroll();
+    to = std::clamp(to, 0.0f, MaxScroll(g_w.tab));
+    if (to == scroll.to) {
+        return;
+    }
+    float left = to - scroll.value;
+    float speed = scroll.Velocity();
+    float ms = std::clamp(200 - (std::abs(left) - 120) * 100 / 360, 100.0f, 200.0f);
+    float slope = 0;
+    if (speed * left > 0) {
+        ms = std::min(ms, 2.5f * left / speed);
+        slope = speed * ms / left;
+    }
+    scroll.Go(to, ms, {0.42f, 0.42f * slope, 0.58f, 1});
+    StartAnimating();
+}
+
+int TargetAt(int x, int y) {
+    float fx = x / g_w.scale, fy = y / g_w.scale;
+    if (ButtonBox().Contains(fx, fy)) {
+        return kOnButton;
+    }
+    for (int tab : {0, 1}) {
+        if (HasTabs() && TabBox(tab).Contains(fx, fy)) {
+            return kOnTab + tab;
+        }
+    }
+    if (fy < ListTop() || fy >= ListTop() + ViewHeight()) {
+        return kOnNothing;
+    }
+    if (MaxScroll(g_w.tab) > 0 && fx >= kWidth - kScrollZone) {
+        return kOnScrollbar;
+    }
+    auto card = CardBox(g_w.tab);
+    if (!card.Contains(fx, fy)) {
+        return kOnNothing;
+    }
+    // At some scales, the last pixel rounds up to a row that isn't there.
+    auto rows = RowsOf(g_w.tab);
+    return std::min(rows.first + (int)((fy - card.y) / kRowH), rows.end - 1);
+}
+
+void UpdateHover(int target) {
+    if (target != g_w.hover) {
+        g_w.hover = target;
+        StartAnimating();
+    }
+    UpdateTooltip();
 }
 
 void OnMouseMove(HWND hWnd, int x, int y) {
-    if (!g_w.trackingMouse) {
+    if (!g_w.mouseInside) {
         TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hWnd, 0};
         TrackMouseEvent(&tme);
-        g_w.trackingMouse = true;
+        g_w.mouseInside = true;
     }
     if (g_w.sbDrag) {
-        auto t = GetThumb();
+        auto t = GetThumb(g_w.tab);
         float travel = std::max(1.0f, t.trackH - t.h);
         SetScroll(hWnd, g_w.dragStartScroll +
-                            (y / g_w.scale - g_w.dragStartY) * MaxScroll() / travel);
+                            (y / g_w.scale - g_w.dragStartY) * MaxScroll(g_w.tab) /
+                                travel);
         return;
     }
-    bool sbHover = InScrollZone(x, y);
-    int row = sbHover ? -1 : RowAt(x, y);
-    if (row != g_w.hoverRow || sbHover != g_w.sbHover) {
-        g_w.hoverRow = row;
-        g_w.sbHover = sbHover;
-        InvalidateRect(hWnd, nullptr, FALSE);
-    }
-    UpdateTooltip(hWnd);
+    UpdateHover(TargetAt(x, y));
 }
 
 void OnLeftDown(HWND hWnd, int x, int y) {
-    if (!InScrollZone(x, y)) {
+    g_w.buttonsDown = true;  // so Watch doesn't take it for a click elsewhere
+    // Another app is coming under the mouse, as the list moves next to the flyout or
+    // back from past its end.
+    if (g_w.offsetY.Moving() || CurrentScroll().value > MaxScroll(g_w.tab)) {
         return;
     }
-    auto t = GetThumb();
+    HideTooltip();
+    g_w.tooltipFor = g_w.hover;  // and not again until the mouse leaves this
+    auto& scroll = CurrentScroll();
+    int target = TargetAt(x, y);
+    if (target != kOnScrollbar) {
+        scroll.Set(scroll.value);  // what's pressed stays under the mouse
+        g_w.pressed = target;
+        StartAnimating();
+        return;
+    }
+    auto t = GetThumb(g_w.tab);
     float fy = y / g_w.scale;
     if (fy >= t.y && fy <= t.y + t.h) {
+        scroll.Set(scroll.value);
         g_w.sbDrag = true;
         g_w.dragStartY = fy;
-        g_w.dragStartScroll = g_w.scroll;
+        g_w.dragStartScroll = scroll.value;
         SetCapture(hWnd);
         InvalidateRect(hWnd, nullptr, FALSE);
     } else {
         float page = ViewHeight() * 0.9f;
-        SetScroll(hWnd, g_w.scroll + (fy < t.y ? -page : page));
+        ScrollTo(scroll.to + (fy < t.y ? -page : page));
     }
 }
 
-void OnLeftUp(HWND hWnd, int x, int y) {
+void OnLeftUp(int x, int y) {
     if (g_w.sbDrag) {
         ReleaseCapture();  // ends the drag in WM_CAPTURECHANGED
         return;
     }
-    int row = InScrollZone(x, y) ? -1 : RowAt(x, y);
-    if (row < 0) {
+    int pressed = std::exchange(g_w.pressed, kOnNothing);
+    int target = TargetAt(x, y);
+    if (target == kOnNothing || target != pressed) {
         return;
     }
-    auto& key = g_w.rows[row].app.key;
-    SetHidden(key, !IsHidden(key));
-    SetTimer(hWnd, IDT_KNOBS, 15, nullptr);
+    StartAnimating();
+    if (target == kOnTab || target == kOnTab + 1) {
+        g_w.tab = target - kOnTab;
+        return;
+    }
+    if (target != kOnButton) {
+        auto& key = g_w.rows[target].app.key;
+        SetHidden(key, !IsHidden(key));
+    } else if (AnyRowHidden()) {
+        ClearHidden();
+    }
     RunOnXamlThread(Refilter);
 }
 
-void StepKnobs(HWND hWnd) {
-    bool moving = false;
-    for (auto& row : g_w.rows) {
-        float target = IsHidden(row.app.key) ? 0.0f : 1.0f;
-        if (row.knob != target) {
-            row.knob = row.knob < target ? std::min(target, row.knob + 0.18f)
-                                         : std::max(target, row.knob - 0.18f);
-            moving = true;
+bool StepWindow(HWND hWnd, float ms) {
+    bool moved = false;
+    if (!g_w.closing && FlyoutChanged()) {
+        FollowFlyout();
+        InvalidateRect(hWnd, nullptr, FALSE);  // it's shorter when there's less room
+        moved = true;
+    }
+    moved |= g_w.offsetX.Step(ms);
+    moved |= g_w.offsetY.Step(ms);
+    if (moved) {
+        MoveToPlace(hWnd, nullptr, SWP_NOZORDER);
+    }
+    bool faded = g_w.fade.Step(ms);
+    if (faded) {
+        ApplyFade(hWnd);
+    }
+    if (g_w.layered && !g_w.closing && g_w.fade.value == 1) {
+        SetLayered(hWnd, false);  // only the fade needs it
+    }
+    return moved || faded;
+}
+
+void StepAnimations(HWND hWnd) {
+    float ms = g_w.clock.Tick();
+    bool moving = StepContents(ms);
+    moving |= g_w.scroll[1 - g_w.tab].Step(ms);
+    if (CurrentScroll().Step(ms)) {
+        moving = true;
+        if (g_w.mouseInside && !g_w.sbDrag) {
+            POINT pt;
+            GetCursorPos(&pt);
+            ScreenToClient(hWnd, &pt);
+            OnMouseMove(hWnd, pt.x, pt.y);
         }
     }
-    if (!moving) {
-        KillTimer(hWnd, IDT_KNOBS);
+    if (moving) {
+        InvalidateRect(hWnd, nullptr, FALSE);
     }
-    InvalidateRect(hWnd, nullptr, FALSE);
+    g_w.animating = StepWindow(hWnd, ms) || moving;
+    if (g_w.closing && g_w.fade.value == 0) {
+        HideNow(hWnd);
+    }
 }
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_CREATE:
-            CreateTooltip(hWnd);
+            // Explorer mirrors its windows in right-to-left languages, and what's drawn
+            // in this one would be too.
+            SetWindowLongPtr(hWnd, GWL_EXSTYLE,
+                             GetWindowLongPtr(hWnd, GWL_EXSTYLE) & ~WS_EX_LAYOUTRTL);
+            g_w.tooltip = CreateWindowEx(
+                WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kTooltipClass,
+                nullptr, WS_POPUP, 0, 0, 0, 0, hWnd, nullptr,
+                GetModuleHandle(nullptr), nullptr);
             return 0;
-        case WM_APP_SHOWAT:
-            ShowAt(hWnd, {(int)wParam, (int)lParam});
+        case WM_APP_SHOW:
+            ShowList(hWnd);
             return 0;
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
@@ -2828,19 +3433,15 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             OnMouseMove(hWnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
             return 0;
         case WM_MOUSELEAVE:
-            g_w.trackingMouse = false;
-            if (g_w.hoverRow != -1 || g_w.sbHover) {
-                g_w.hoverRow = -1;
-                g_w.sbHover = false;
-                InvalidateRect(hWnd, nullptr, FALSE);
-            }
-            UpdateTooltip(hWnd);
+            g_w.mouseInside = false;
+            g_w.pressed = kOnNothing;
+            UpdateHover(kOnNothing);
             return 0;
         case WM_LBUTTONDOWN:
             OnLeftDown(hWnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
             return 0;
         case WM_LBUTTONUP:
-            OnLeftUp(hWnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+            OnLeftUp(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
             return 0;
         case WM_CAPTURECHANGED:
             if (g_w.sbDrag) {
@@ -2849,23 +3450,22 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             }
             return 0;
         case WM_MOUSEWHEEL: {
-            float step = 2 * (kRowH + kRowGap);
-            SetScroll(hWnd, g_w.scroll -
-                                GET_WHEEL_DELTA_WPARAM(wParam) / 120.0f * step);
-            POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-            ScreenToClient(hWnd, &pt);
-            OnMouseMove(hWnd, pt.x, pt.y);
+            // Touchpads send steps of any size, which are smooth already.
+            int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+            float to = CurrentScroll().to - (float)delta / WHEEL_DELTA * 2 * kRowH;
+            if (delta % WHEEL_DELTA != 0) {
+                SetScroll(hWnd, to);
+                POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                ScreenToClient(hWnd, &pt);
+                OnMouseMove(hWnd, pt.x, pt.y);
+            } else {
+                ScrollTo(to);
+            }
             return 0;
         }
         case WM_TIMER:
             if (wParam == IDT_WATCH) {
                 Watch(hWnd);
-            } else if (wParam == IDT_KNOBS) {
-                StepKnobs(hWnd);
-            } else if (wParam == IDT_OPEN) {
-                StepOpenAnimation(hWnd);
-            } else if (wParam == IDT_CLOSE) {
-                StepCloseAnimation(hWnd);
             }
             return 0;
         case WM_ERASEBKGND:
@@ -2891,22 +3491,51 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             if (g_w.historyEvent) {
                 CloseHandle(g_w.historyEvent);
             }
-            ReleaseStyle();
             g_w = {};
+            g_style = {};
+            g_draw = {};
             PostQuitMessage(0);
             return 0;
     }
     return DefWindowProc(hWnd, msg, wParam, lParam);
 }
 
-DWORD WINAPI WindowThread(void* param) {
-    POINT pt = *(POINT*)param;
-    delete (POINT*)param;
+// Until the screen's next refresh. The compositor's clock follows the screen better
+// than DwmFlush, but returns at once while it's off.
+void WaitForFrame() {
+    using DCompositionWaitForCompositorClock_t =
+        DWORD(WINAPI*)(UINT count, HANDLE const* handles, DWORD timeoutInMs);
+    static auto wait = (DCompositionWaitForCompositorClock_t)GetProcAddress(
+        LoadLibraryEx(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32),
+        "DCompositionWaitForCompositorClock");
+    if ((!wait || wait(0, nullptr, 100) != WAIT_OBJECT_0) && FAILED(DwmFlush())) {
+        Sleep(10);
+    }
+}
 
+void RunMessageLoop(HWND hWnd) {
+    while (true) {
+        MSG msg;
+        while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                return;
+            }
+            DispatchMessage(&msg);
+        }
+        if (g_w.animating) {
+            // A frame for each refresh of the screen: timers are too coarse.
+            StepAnimations(hWnd);
+            UpdateWindow(hWnd);
+            WaitForFrame();
+        } else {
+            WaitMessage();
+        }
+    }
+}
+
+DWORD WINAPI WindowThread(void*) {
     ComApartment com;
 
-    INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_WIN95_CLASSES};
-    InitCommonControlsEx(&icc);
     Gdiplus::GdiplusStartupInput gdiplusInput;
     ULONG_PTR gdiplusToken = 0;
     Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusInput, nullptr);
@@ -2917,21 +3546,23 @@ DWORD WINAPI WindowThread(void* param) {
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.lpszClassName = L"Windhawk_" WH_MOD_ID;
     RegisterClass(&wc);
+    WNDCLASS tooltip{};
+    tooltip.lpfnWndProc = TooltipProc;
+    tooltip.hInstance = wc.hInstance;
+    tooltip.lpszClassName = kTooltipClass;
+    RegisterClass(&tooltip);
 
     HWND hWnd = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-                               wc.lpszClassName, L"Tray Icon Toggle", WS_POPUP, 0,
+                               wc.lpszClassName, kName, WS_POPUP, 0,
                                0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
     if (hWnd) {
         g_hWnd = hWnd;
         // The mod may have started unloading before the window existed, when
         // nothing could close it yet.
         if (!g_unloading) {
-            PostMessage(hWnd, WM_APP_SHOWAT, pt.x, pt.y);
-            MSG msg;
-            while (GetMessage(&msg, nullptr, 0, 0) > 0) {
-                TranslateMessage(&msg);
-                DispatchMessage(&msg);
-            }
+            StartRenderer();
+            PostMessage(hWnd, WM_APP_SHOW, 0, 0);
+            RunMessageLoop(hWnd);
         }
         if (IsWindow(hWnd)) {
             DestroyWindow(hWnd);
@@ -2940,18 +3571,17 @@ DWORD WINAPI WindowThread(void* param) {
     }
 
     UnregisterClass(wc.lpszClassName, wc.hInstance);
+    UnregisterClass(kTooltipClass, wc.hInstance);
     Gdiplus::GdiplusShutdown(gdiplusToken);
     return 0;
 }
 
 void OpenWindow() {
-    POINT pt;
-    GetCursorPos(&pt);
     if (HWND hWnd = g_hWnd) {
-        PostMessage(hWnd, WM_APP_SHOWAT, pt.x, pt.y);
+        PostMessage(hWnd, WM_APP_SHOW, 0, 0);
     } else if (!g_windowThread) {
-        g_windowThread = CreateThread(nullptr, 0, WindowThread, new POINT(pt), 0,
-                                      &g_windowThreadId);
+        g_windowThread =
+            CreateThread(nullptr, 0, WindowThread, nullptr, 0, &g_windowThreadId);
     }
 }
 
@@ -2960,7 +3590,6 @@ void OpenWindow() {
 
 std::vector<UINT_PTR> g_refilterTimers;  // XAML thread only
 
-winrt::weak_ref<UIElement> g_flyoutRoot;
 wf::IInspectable g_rightTappedHandler{nullptr};
 
 // Right-click on the flyout's empty area opens the window.
@@ -2992,8 +3621,22 @@ void KillRefilterTimers() {
     g_refilterTimers.clear();
 }
 
+// A click on the arrow to repeat if the flyout closes in spite of it. XAML thread only.
+[[clang::no_destroy]] winrt::com_ptr<IUnknown> g_arrow, g_arrowClick;
+UINT_PTR g_reopenTimer;
+
+void KillReopenTimer() {
+    if (g_reopenTimer) {
+        KillTimer(nullptr, g_reopenTimer);
+    }
+    g_reopenTimer = 0;
+    g_arrow = nullptr;
+    g_arrowClick = nullptr;
+}
+
 void DetachFlyout() {
     KillRefilterTimers();
+    KillReopenTimer();
     DetachFilter();
     if (auto root = g_flyoutRoot.get()) {
         root.RemoveHandler(UIElement::RightTappedEvent(), g_rightTappedHandler);
@@ -3001,6 +3644,7 @@ void DetachFlyout() {
     g_flyoutRoot = nullptr;
     g_rightTappedHandler = nullptr;
     g_configurationMember = nullptr;
+    g_overflowIconsMember = nullptr;
 }
 
 std::atomic<bool> g_inShow;
@@ -3084,13 +3728,31 @@ using IconClickedEventArgs_put_IsSecondaryAction_t = HRESULT(WINAPI*)(void* pThi
 IconClickedEventArgs_put_IsSecondaryAction_t
     IconClickedEventArgs_put_IsSecondaryAction;
 
+using ChevronDataModel_OnIconClicked_t = HRESULT(WINAPI*)(void* pThis, void* args);
+ChevronDataModel_OnIconClicked_t ChevronDataModel_OnIconClicked_Original;
+
+HRESULT PassOnAsLeftClick(void* pThis, void* args) {
+    IconClickedEventArgs_put_IsSecondaryAction(args, false);
+    HRESULT hr = ChevronDataModel_OnIconClicked_Original(pThis, args);
+    IconClickedEventArgs_put_IsSecondaryAction(args, true);
+    return hr;
+}
+
+void CALLBACK ReopenTimerProc(HWND, UINT, UINT_PTR, DWORD) {
+    auto arrow = std::move(g_arrow), click = std::move(g_arrowClick);
+    KillReopenTimer();
+    if (!FindFlyoutWindow()) {
+        g_openListOnShow = true;
+        PassOnAsLeftClick(arrow.get(), click.get());
+    }
+}
+
 // Any click on the arrow. Windows ignores the right button: pass it on as the
 // left one, which opens the flyout, and open the list along with it. With both
 // already open, it closes them, as the left button does.
-using ChevronDataModel_OnIconClicked_t = HRESULT(WINAPI*)(void* pThis, void* args);
-ChevronDataModel_OnIconClicked_t ChevronDataModel_OnIconClicked_Original;
 HRESULT WINAPI ChevronDataModel_OnIconClicked_Hook(void* pThis, void* args) {
     g_openListOnShow = false;
+    KillReopenTimer();
     bool secondary = false;
     // The getter and setter are only safe on the implementation they're from.
     if (g_unloading || !args || !g_iconClickedEventArgsVftable ||
@@ -3105,21 +3767,23 @@ HRESULT WINAPI ChevronDataModel_OnIconClicked_Hook(void* pThis, void* args) {
     HWND flyout = FindFlyoutWindow();
     bool flyoutOpen = flyout != nullptr;
     bool listOpen = WasListOpen();
+    g_dismissedAt = 0;  // the next click is another one
     Wh_Log(L"Right-click on the arrow: flyout=%d list=%d", flyoutOpen, listOpen);
     if (flyoutOpen && !listOpen) {
-        // This click took the focus from the flyout, which would soon close.
+        // This click took the focus from the flyout, which would soon close. If the
+        // button was held for long, it's closing already: open it again then.
         SetForegroundWindow(flyout);
         OpenWindow();
+        g_arrow.copy_from((IUnknown*)pThis);
+        g_arrowClick.copy_from((IUnknown*)args);
+        g_reopenTimer = SetTimer(nullptr, g_reopenTimer, 250, ReopenTimerProc);
         return S_OK;
     }
     if (!flyoutOpen && listOpen) {
         return S_OK;  // the press of this click has just closed both
     }
     g_openListOnShow = !flyoutOpen;
-    IconClickedEventArgs_put_IsSecondaryAction(args, false);
-    HRESULT hr = ChevronDataModel_OnIconClicked_Original(pThis, args);
-    IconClickedEventArgs_put_IsSecondaryAction(args, true);
-    return hr;
+    return PassOnAsLeftClick(pThis, args);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -3235,6 +3899,11 @@ bool HookSystemTray(HMODULE module) {
         Wh_Log(L"Couldn't hook the system tray");
         return false;
     }
+    if (!ChevronDataModel_OnIconClicked_Original || !g_iconClickedEventArgsVftable ||
+        !IconClickedEventArgs_get_IsSecondaryAction ||
+        !IconClickedEventArgs_put_IsSecondaryAction) {
+        Wh_Log(L"Right-clicking the arrow won't work: its symbols weren't found");
+    }
     return true;
 }
 
@@ -3303,7 +3972,16 @@ DWORD WINAPI ScanThread(void*) {
     return 0;
 }
 
+// Folder windows can have an explorer.exe of their own, without the taskbar.
+bool IsFolderProcess() {
+    return StrStrI(GetCommandLine(), L" /factory,") != nullptr;
+}
+
 BOOL Wh_ModInit() {
+    if (IsFolderProcess()) {
+        return FALSE;
+    }
+
     LoadHidden();
 
     if (HMODULE module = GetSystemTrayModule()) {

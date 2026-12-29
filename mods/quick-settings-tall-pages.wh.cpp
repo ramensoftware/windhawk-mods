@@ -2,7 +2,7 @@
 // @id              quick-settings-tall-pages
 // @name            Quick Settings Tall Pages
 // @description     Makes Quick Settings sub-pages such as the volume mixer (Win+Ctrl+V) taller, without changing the main panel
-// @version         1.0
+// @version         1.1
 // @author          ceeprus
 // @github          https://github.com/ceeprus
 // @include         ShellHost.exe
@@ -322,33 +322,23 @@ void TrackPage(wux::FrameworkElement const& page) {
     Enforce();
 }
 
+bool IsFullScreenPage(wux::FrameworkElement const& fe) {
+    return winrt::get_class_name(fe) == L"ControlCenter.FullScreenPage";
+}
+
 void OnPendingLoaded(wux::FrameworkElement const& element) {
     std::erase_if(*g_pending, [&](PendingElement const& pending) {
         auto fe = pending.element.get();
         return !fe || fe == element;
     });
 
-    auto page = FindAncestor(element, [](wux::FrameworkElement const& fe) {
-        return winrt::get_class_name(fe) == L"ControlCenter.FullScreenPage";
-    });
+    auto page = IsFullScreenPage(element) ? element : FindAncestor(element, IsFullScreenPage);
     if (page) {
         TrackPage(page);
     }
 }
 
-// Called for each named element while a FullScreenPage builds its content. The
-// page isn't in the tree yet, so wait for the element to load.
-void OnPageElementConnected(void* target) {
-    if (!target || !g_pending) {
-        return;
-    }
-    wux::FrameworkElement element{nullptr};
-    if (FAILED(static_cast<::IUnknown*>(target)->QueryInterface(
-            winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(element))) ||
-        !element) {
-        return;
-    }
-
+void WatchForLoad(wux::FrameworkElement const& element) {
     std::erase_if(*g_pending, [](PendingElement const& pending) {
         return !pending.element.get();
     });
@@ -366,12 +356,52 @@ void OnPageElementConnected(void* target) {
     g_pending->push_back(std::move(pending));
 }
 
+// The page whose Connect calls are arriving. Connect runs once per named
+// element, back to back, so all calls after the first are a pointer compare.
+void* g_connectingSelf = nullptr;
+[[clang::no_destroy]] winrt::weak_ref<wux::FrameworkElement> g_connectingPage;
+
+// Called for each named element while a FullScreenPage builds its content. The
+// page isn't in the tree yet, so wait for it to load.
+void OnPageElementConnected(void* self, void* target) {
+    if (!g_pending) {
+        return;
+    }
+    // The weak ref check stops a new page at a reused address being skipped.
+    if (self && self == g_connectingSelf && g_connectingPage.get()) {
+        return;
+    }
+
+    // self is the page's IComponentConnector, so the page itself can be watched.
+    wux::FrameworkElement page{nullptr};
+    if (self && SUCCEEDED(static_cast<::IUnknown*>(self)->QueryInterface(
+                    winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(page))) &&
+        page) {
+        g_connectingSelf = self;
+        g_connectingPage = winrt::make_weak(page);
+        WatchForLoad(page);
+        return;
+    }
+
+    // Fallback: watch each connected element and find the page above it.
+    g_connectingSelf = nullptr;
+    wux::FrameworkElement element{nullptr};
+    if (!target ||
+        FAILED(static_cast<::IUnknown*>(target)->QueryInterface(
+            winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(element))) ||
+        !element) {
+        return;
+    }
+    WatchForLoad(element);
+}
+
 void RestoreAll() {
     if (!g_pages) {
         return;
     }
     g_pages.reset();
     g_pending.reset();
+    g_connectingPage = nullptr;
     try {
         UnbumpAncestors();
     } catch (...) {
@@ -404,7 +434,7 @@ PageConnect_t PageConnect_Original;
 int WINAPI PageConnect_Hook(void* self, int connectionId, void* target) {
     int result = PageConnect_Original(self, connectionId, target);
     try {
-        OnPageElementConnected(target);
+        OnPageElementConnected(self, target);
     } catch (...) {
         Wh_Log(L"Error %08X", winrt::to_hresult());
     }
