@@ -121,7 +121,8 @@ std::atomic<bool> g_hooksReady{false};
 HANDLE g_stopEvent;
 HANDLE g_hookThread;
 HANDLE g_uiThread;
-// Keeps the hooked audio DLL loaded.
+// Keep the DLLs of the hooked functions loaded.
+HMODULE g_deviceModule;
 HMODULE g_audioModule;
 
 std::mutex g_mutex;
@@ -325,8 +326,9 @@ bool GetEndpointState(IAudioEndpointVolume* endpoint, EndpointState* state) {
 
 // For instances which were created before the mod was loaded: identifies the
 // device only if exactly one active device looks like it, and that device is an
-// output.
-std::wstring GuessEndpointId(IAudioEndpointVolume* endpoint) {
+// output. isInput is set if the only match is an input device.
+std::wstring GuessEndpointId(IAudioEndpointVolume* endpoint, bool* isInput) {
+    *isInput = false;
     EndpointState wanted;
     if (!GetEndpointState(endpoint, &wanted)) {
         return L"";
@@ -371,6 +373,7 @@ std::wstring GuessEndpointId(IAudioEndpointVolume* endpoint) {
         matches++;
     }
 
+    *isInput = matches == 1 && !isOutput;
     return matches == 1 && isOutput ? match : L"";
 }
 
@@ -394,10 +397,13 @@ std::optional<Calibration> CalibrationFor(IAudioEndpointVolume* endpoint,
     }
 
     if (id.empty()) {
-        id = GuessEndpointId(endpoint);
+        bool isInput;
+        id = GuessEndpointId(endpoint, &isInput);
         std::lock_guard lock(g_mutex);
         if (id.empty()) {
-            g_guessRetryTime[endpoint] = GetTickCount64() + 5000;
+            // An input device is never calibrated, don't try it again.
+            g_guessRetryTime[endpoint] =
+                isInput ? ~0ULL : GetTickCount64() + 5000;
             return std::nullopt;
         }
         g_endpointIds[endpoint] = id;
@@ -623,9 +629,14 @@ struct Registration {
     NotifyWrapper* wrapper;
 };
 
-// Keyed by the endpoint and the app's callback. Not destroyed at process exit.
-[[clang::no_destroy]] std::multimap<std::pair<void*, void*>, Registration>
-    g_wrappers;
+// Separate from g_mutex, because it's held while calling the audio API, which
+// may wait for notification callbacks that use g_mutex.
+std::mutex g_wrappersMutex;
+// Keyed by the endpoint and the app's callback. Not destroyed at process exit,
+// released by RestoreCallbacks.
+[[clang::no_destroy]] std::optional<
+    std::multimap<std::pair<void*, void*>, Registration>>
+    g_wrappers{std::in_place};
 
 HRESULT STDMETHODCALLTYPE
 RegisterNotify_Hook(IAudioEndpointVolume* endpoint,
@@ -643,14 +654,14 @@ RegisterNotify_Hook(IAudioEndpointVolume* endpoint,
         Registration registration{{}, wrapper};
         registration.endpoint.copy_from(endpoint);
 
-        std::unique_lock lock(g_mutex);
-        if (g_unloading) {
+        std::unique_lock lock(g_wrappersMutex);
+        if (g_unloading || !g_wrappers) {
             lock.unlock();
             RegisterNotify_Original(endpoint, callback);
             UnregisterNotify_Original(endpoint, wrapper);
         } else {
-            g_wrappers.emplace(std::pair<void*, void*>{endpoint, callback},
-                               std::move(registration));
+            g_wrappers->emplace(std::pair<void*, void*>{endpoint, callback},
+                                std::move(registration));
         }
     }
     wrapper->Release();
@@ -663,11 +674,14 @@ UnregisterNotify_Hook(IAudioEndpointVolume* endpoint,
     // Releases the endpoint only after the lock and the call.
     Registration registration{{}, nullptr};
     {
-        std::lock_guard lock(g_mutex);
-        auto it = g_wrappers.find({endpoint, callback});
-        if (it != g_wrappers.end()) {
-            registration = std::move(it->second);
-            g_wrappers.erase(it);
+        // Waits if the callbacks are being restored.
+        std::lock_guard lock(g_wrappersMutex);
+        if (g_wrappers) {
+            auto it = g_wrappers->find({endpoint, callback});
+            if (it != g_wrappers->end()) {
+                registration = std::move(it->second);
+                g_wrappers->erase(it);
+            }
         }
     }
     return UnregisterNotify_Original(
@@ -679,18 +693,18 @@ UnregisterNotify_Hook(IAudioEndpointVolume* endpoint,
 
 // Registers the apps' own callbacks back, before the hooks are removed.
 void RestoreCallbacks() {
-    decltype(g_wrappers) wrappers;
-    {
-        std::lock_guard lock(g_mutex);
-        wrappers.swap(g_wrappers);
+    std::lock_guard lock(g_wrappersMutex);
+    if (!g_wrappers) {
+        return;
     }
-    for (auto& [key, registration] : wrappers) {
+    for (auto& [key, registration] : *g_wrappers) {
         auto endpoint = registration.endpoint.get();
         RegisterNotify_Original(
             endpoint,
             static_cast<IAudioEndpointVolumeCallback*>(key.second));
         UnregisterNotify_Original(endpoint, registration.wrapper);
     }
+    g_wrappers.reset();
 }
 
 HRESULT STDMETHODCALLTYPE Activate_Hook(IMMDevice* device,
@@ -738,6 +752,11 @@ DWORD WINAPI HookThread(void*) {
             GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
             reinterpret_cast<LPCWSTR>((*reinterpret_cast<void***>(v))[7]),
             &g_audioModule);
+        GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+            reinterpret_cast<LPCWSTR>(
+                (*reinterpret_cast<void***>(device.get()))[3]),
+            &g_deviceModule);
         HookVtableEntry(v, 3, RegisterNotify_Hook, &RegisterNotify_Original);
         HookVtableEntry(v, 4, UnregisterNotify_Hook,
                         &UnregisterNotify_Original);
@@ -901,6 +920,8 @@ struct SettingsUi {
     bool originalMute = false;
     float minDb = 0;
     float maxDb = 0;
+    // The least difference between two calibration levels.
+    float gap = kMinGapDb;
     bool updating = false;
     std::wstring deviceId;
     winrt::com_ptr<IAudioEndpointVolume> endpoint;
@@ -988,8 +1009,8 @@ struct SettingsUi {
         back.IsEnabled(step > 0);
 
         // Each step is limited by the previous ones.
-        float lower = step == 0 ? minDb : values[step - 1] + kMinGapDb;
-        float upper = maxDb - kMinGapDb * (2 - step);
+        float lower = step == 0 ? minDb : values[step - 1] + gap;
+        float upper = maxDb - gap * (2 - step);
         float value = std::clamp(values[step], lower, upper);
 
         updating = true;
@@ -1020,17 +1041,24 @@ struct SettingsUi {
         deviceId = DeviceId(device.get());
         originalDb = db;
         // Lower levels are inaudible and only waste slider travel.
-        minDb = std::max(minDb, -72.0f);
+        minDb = std::max(minDb, std::min(-72.0f, maxDb - 72.0f));
+        float range = maxDb - minDb;
+        if (range < 1) {
+            return;
+        }
+        // Smaller for devices with a narrow range.
+        gap = std::min(kMinGapDb, range / 4);
 
         if (auto c = CalibrationForId(deviceId)) {
             values[0] = c->quiet;
             values[1] = c->comfort;
             values[2] = c->loud;
         } else {
-            float base = std::clamp(db, minDb + 12, maxDb - 12);
-            values[0] = base - 9;
+            float margin = std::min(12.0f, range / 2);
+            float base = std::clamp(db, minDb + margin, maxDb - margin);
+            values[0] = base - margin * 0.75f;
             values[1] = base;
-            values[2] = base + 6;
+            values[2] = base + margin * 0.5f;
         }
 
         BOOL muted = FALSE;
@@ -1291,23 +1319,21 @@ void OnUiTick() try {
     Wh_Log(L"UI error %08X: %s", e.code().value, e.message().c_str());
 }
 
-// Runs a function on the UI thread and waits for it, for a limited time.
+// Runs a function on the UI thread and waits for it. There's no time limit: the
+// mod must not be unloaded while the UI thread may still run its code.
 template <typename F>
 void RunOnUi(winrt::Windows::UI::Core::CoreDispatcher const& dispatcher,
              F f) try {
-    auto action = dispatcher.RunAsync(
-        winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [f] {
-            try {
-                f();
-            } catch (winrt::hresult_error const& e) {
-                Wh_Log(L"UI thread error %08X", e.code().value);
-            }
-        });
-    if (action.wait_for(std::chrono::seconds(10)) ==
-        winrt::Windows::Foundation::AsyncStatus::Started) {
-        Wh_Log(L"The UI thread didn't respond");
-        action.Cancel();
-    }
+    dispatcher
+        .RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal,
+                  [f] {
+                      try {
+                          f();
+                      } catch (winrt::hresult_error const& e) {
+                          Wh_Log(L"UI thread error %08X", e.code().value);
+                      }
+                  })
+        .get();  // Returns once it has run, throws if it was canceled.
 } catch (winrt::hresult_error const& e) {
     Wh_Log(L"Dispatch error %08X", e.code().value);
 }
@@ -1427,8 +1453,10 @@ void Wh_ModBeforeUninit() {
 void Wh_ModUninit() {
     Wh_Log(L"Uninit");
     g_dispatcher = nullptr;
-    if (g_audioModule) {
-        FreeLibrary(g_audioModule);
+    for (HMODULE module : {g_deviceModule, g_audioModule}) {
+        if (module) {
+            FreeLibrary(module);
+        }
     }
     CloseHandle(g_stopEvent);
 }
