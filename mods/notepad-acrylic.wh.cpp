@@ -70,6 +70,7 @@ A more transparent editor (0% tint):
 - If the mod is enabled while Notepad is already open, open a new tab or
   restart Notepad so the editor can recreate its render target with
   transparency.
+- The mod stays off while Windows high contrast mode is on.
 
 ## Translucent Windows
 
@@ -170,6 +171,24 @@ std::atomic<bool> g_caretAccent{false};
 std::atomic<bool> g_caretOutline{true};
 std::atomic<ThemeMode> g_theme{ThemeMode::Auto};
 std::atomic<bool> g_unloading{false};
+std::atomic<bool> g_highContrast{false};
+
+bool QueryHighContrast() {
+    HIGHCONTRASTW hc = {};
+    hc.cbSize = sizeof(hc);
+    if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0)) {
+        return (hc.dwFlags & HCF_HIGHCONTRASTON) != 0;
+    }
+    return false;
+}
+
+void RefreshHighContrast() {
+    g_highContrast = QueryHighContrast();
+}
+
+bool HighContrastActive() {
+    return g_highContrast.load();
+}
 
 thread_local bool g_inEditorPaint = false;
 thread_local HWND g_paintingEditorHwnd = nullptr;
@@ -502,6 +521,7 @@ bool GetCaretRectInEditor(HWND editor, RECT* out) {
 
 
 constexpr UINT kRefreshCaretMsg = WM_APP + 0x4E41;
+constexpr UINT_PTR kResizeRedrawTimer = 0x4E42;
 
 using CreateCaret_t = BOOL(WINAPI*)(HWND, HBITMAP, int, int);
 CreateCaret_t CreateCaret_Original = nullptr;
@@ -583,7 +603,7 @@ using SetCaretPos_t = BOOL(WINAPI*)(int, int);
 SetCaretPos_t SetCaretPos_Original = nullptr;
 
 BOOL WINAPI CreateCaret_Hook(HWND hwnd, HBITMAP bitmap, int width, int height) {
-    if (g_unloading || !hwnd || !IsEditorWindow(hwnd)) {
+    if (g_unloading || HighContrastActive() || !hwnd || !IsEditorWindow(hwnd)) {
         return CreateCaret_Original(hwnd, bitmap, width, height);
     }
 
@@ -745,9 +765,8 @@ void RestoreCaretOnUiThread(HWND hwnd) {
     }
     GUITHREADINFO info = {};
     info.cbSize = sizeof(info);
-    if (!GetGUIThreadInfo(GetCurrentThreadId(), &info) || info.hwndCaret != hwnd) {
-        return;
-    }
+    bool ownsCaret = GetGUIThreadInfo(GetCurrentThreadId(), &info) &&
+                     info.hwndCaret == hwnd;
     int outline = CurrentCaretOutline(hwnd);
     POINT pos = {info.rcCaret.left + outline, info.rcCaret.top + outline};
     HBITMAP bitmap = nullptr;
@@ -773,10 +792,10 @@ void RestoreCaretOnUiThread(HWND hwnd) {
     if (!seen || !CreateCaret_Original) {
         return;
     }
-    CreateCaret_Original(hwnd, bitmap, width, height > 0 ? height : 1);
-    SetCaretPos(pos.x, pos.y);
-    ShowCaret(hwnd);
-    if (outline > 0) {
+    if (ownsCaret) {
+        CreateCaret_Original(hwnd, bitmap, width, height > 0 ? height : 1);
+        SetCaretPos(pos.x, pos.y);
+        ShowCaret(hwnd);
         InvalidateRect(hwnd, nullptr, FALSE);
     }
     if (ours) {
@@ -800,8 +819,45 @@ void RequestCaretRefresh() {
     }
 }
 
+void RestoreMainWindow(HWND hwnd, const MainWindowState& state);
+
 void ApplyBackdrop(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) {
+        return;
+    }
+
+    if (HighContrastActive()) {
+        MainWindowState state;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            auto it = g_mainWindows.find(hwnd);
+            if (it != g_mainWindows.end()) {
+                state = it->second;
+            }
+        }
+        // Leave Notepad's own backdrop alone while high contrast is on.
+        if (g_SetWindowCompositionAttribute) {
+            ACCENT_POLICY policy = {};
+            policy.AccentState = ACCENT_DISABLED;
+            WINDOWCOMPOSITIONATTRIBDATA data = {kWcaAccentPolicy, &policy,
+                                                sizeof(policy)};
+            g_SetWindowCompositionAttribute(hwnd, &data);
+        }
+        BOOL darkMode = state.capturedDarkMode ? state.immersiveDarkMode : FALSE;
+        DWORD backdropType =
+            state.capturedBackdrop ? state.backdropType : kDwmSbtAuto;
+        MARGINS margins = state.capturedMargins ? state.margins : MARGINS{};
+        if (DwmSetWindowAttribute_Original) {
+            DwmSetWindowAttribute_Original(hwnd, kDwmUseImmersiveDarkMode,
+                                           &darkMode, sizeof(darkMode));
+            DwmSetWindowAttribute_Original(hwnd, kDwmSystemBackdropType,
+                                           &backdropType, sizeof(backdropType));
+        }
+        if (DwmExtendFrameIntoClientArea_Original) {
+            DwmExtendFrameIntoClientArea_Original(hwnd, &margins);
+        }
+        RedrawWindow(hwnd, nullptr, nullptr,
+                     RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
         return;
     }
 
@@ -1132,7 +1188,7 @@ void HandleFillRectangle(ID2D1RenderTarget* self,
                          ID2D1Brush* brush,
                          FillRectangle_t origFill,
                          Clear_t origClear) {
-    if (!g_unloading && g_inEditorPaint && rect && brush) {
+    if (!g_unloading && !HighContrastActive() && g_inEditorPaint && rect && brush) {
         ID2D1SolidColorBrush* solid = nullptr;
         if (SUCCEEDED(brush->QueryInterface(__uuidof(ID2D1SolidColorBrush),
                                             (void**)&solid))) {
@@ -1290,7 +1346,7 @@ void PaintCurrentLineBand(ID2D1RenderTarget* self, Clear_t origClear) {
 
 void STDMETHODCALLTYPE Clear_Hwnd_Hook(ID2D1RenderTarget* self,
                                        const D2D1_COLOR_F* color) {
-    if (!g_unloading && g_inEditorPaint && color &&
+    if (!g_unloading && !HighContrastActive() && g_inEditorPaint && color &&
         IsLikelyEditorBackgroundColor(*color)) {
         g_paintedBackground = *color;
         g_havePaintedBackground = true;
@@ -1303,7 +1359,7 @@ void STDMETHODCALLTYPE Clear_Hwnd_Hook(ID2D1RenderTarget* self,
 
 void STDMETHODCALLTYPE Clear_DC_Hook(ID2D1RenderTarget* self,
                                      const D2D1_COLOR_F* color) {
-    if (!g_unloading && g_inEditorPaint && color &&
+    if (!g_unloading && !HighContrastActive() && g_inEditorPaint && color &&
         IsLikelyEditorBackgroundColor(*color)) {
         g_paintedBackground = *color;
         g_havePaintedBackground = true;
@@ -1317,7 +1373,7 @@ void STDMETHODCALLTYPE Clear_DC_Hook(ID2D1RenderTarget* self,
 void STDMETHODCALLTYPE
 SetTextAntialiasMode_Hwnd_Hook(ID2D1RenderTarget* self,
                                D2D1_TEXT_ANTIALIAS_MODE mode) {
-    if (!g_unloading && g_inEditorPaint &&
+    if (!g_unloading && !HighContrastActive() && g_inEditorPaint &&
         (mode == D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE ||
          mode == D2D1_TEXT_ANTIALIAS_MODE_DEFAULT)) {
         mode = D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE;
@@ -1328,7 +1384,7 @@ SetTextAntialiasMode_Hwnd_Hook(ID2D1RenderTarget* self,
 void STDMETHODCALLTYPE
 SetTextAntialiasMode_DC_Hook(ID2D1RenderTarget* self,
                              D2D1_TEXT_ANTIALIAS_MODE mode) {
-    if (!g_unloading && g_inEditorPaint &&
+    if (!g_unloading && !HighContrastActive() && g_inEditorPaint &&
         (mode == D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE ||
          mode == D2D1_TEXT_ANTIALIAS_MODE_DEFAULT)) {
         mode = D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE;
@@ -1341,7 +1397,7 @@ HRESULT STDMETHODCALLTYPE CreateHwndRenderTarget_Hook(
     const D2D1_RENDER_TARGET_PROPERTIES* properties,
     const D2D1_HWND_RENDER_TARGET_PROPERTIES* hwndProperties,
     ID2D1HwndRenderTarget** result) {
-    if (!g_unloading && properties && hwndProperties &&
+    if (!g_unloading && !HighContrastActive() && properties && hwndProperties &&
         IsWindowClass(hwndProperties->hwnd, L"RichEditD2DPT")) {
         D2D1_RENDER_TARGET_PROPERTIES alphaProps = *properties;
         alphaProps.pixelFormat = {DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -1361,7 +1417,7 @@ HRESULT STDMETHODCALLTYPE
 CreateDCRenderTarget_Hook(ID2D1Factory* self,
                           const D2D1_RENDER_TARGET_PROPERTIES* properties,
                           ID2D1DCRenderTarget** result) {
-    if (!g_unloading && g_inEditorPaint && properties) {
+    if (!g_unloading && !HighContrastActive() && g_inEditorPaint && properties) {
         D2D1_RENDER_TARGET_PROPERTIES alphaProps = *properties;
         alphaProps.pixelFormat = {DXGI_FORMAT_B8G8R8A8_UNORM,
                                   D2D1_ALPHA_MODE_PREMULTIPLIED};
@@ -1381,7 +1437,7 @@ CreateCompatible_Hook(ID2D1RenderTarget* self,
                       const D2D1_PIXEL_FORMAT* format,
                       D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS options,
                       ID2D1BitmapRenderTarget** result) {
-    if (!g_unloading && g_inEditorPaint && format) {
+    if (!g_unloading && !HighContrastActive() && g_inEditorPaint && format) {
         D2D1_PIXEL_FORMAT alphaFmt = *format;
         alphaFmt.alphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
         HRESULT hr = CreateCompatible_Original(self, size, pixelSize, &alphaFmt,
@@ -1726,11 +1782,60 @@ BOOL WINAPI GetCaretPos_Hook(LPPOINT point) {
     return ok;
 }
 
+void InvalidateCaretLineBands(HWND hwnd) {
+    RECT client = {};
+    GetClientRect(hwnd, &client);
+
+    RECT caret = {};
+    if (GetCaretRectInEditor(hwnd, &caret)) {
+        int fontPx = FontLineHeightPx(hwnd);
+        if (fontPx > caret.bottom - caret.top) {
+            caret.bottom = caret.top + fontPx;
+        }
+        caret.left = client.left;
+        caret.right = client.right;
+        InflateRect(&caret, 0, 2);
+        if (caret.bottom > caret.top) {
+            InvalidateRect(hwnd, &caret, FALSE);
+        }
+    }
+
+    RECT stored = {};
+    bool haveStored = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto it = g_lastBands.find(hwnd);
+        if (it != g_lastBands.end() && it->second.valid) {
+            stored = it->second.line;
+            haveStored = true;
+        }
+    }
+    if (haveStored) {
+        stored.left = client.left;
+        stored.right = client.right;
+        InflateRect(&stored, 0, 2);
+        if (stored.bottom > stored.top) {
+            InvalidateRect(hwnd, &stored, FALSE);
+        }
+    }
+}
+
 LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
                                    UINT msg,
                                    WPARAM wParam,
                                    LPARAM lParam,
                                    DWORD_PTR dwRefData) {
+    // Uninit sends this while g_unloading is already set, so handle it first.
+    // Otherwise the restore is skipped and the custom caret stays behind.
+    if (msg == kRefreshCaretMsg) {
+        if (wParam == 1 || HighContrastActive()) {
+            RestoreCaretOnUiThread(hwnd);
+        } else {
+            RefreshCaretOnUiThread(hwnd);
+        }
+        return 0;
+    }
+
     if (g_unloading) {
         return DefSubclassProc(hwnd, msg, wParam, lParam);
     }
@@ -1752,6 +1857,7 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
         RECT prevCaret = g_caretRect;
         float prevScale = g_paintDpiScale;
         bool prevSelection = g_paintHasSelection;
+        bool prevTextDrawn = g_paintTextDrawn;
         BeginEditorPaint(hwnd);
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
         g_inEditorPaint = prevIn;
@@ -1762,16 +1868,9 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
         g_caretRect = prevCaret;
         g_paintDpiScale = prevScale;
         g_paintHasSelection = prevSelection;
+        g_paintTextDrawn = prevTextDrawn;
+        RememberAndInvalidateStaleBand(hwnd);
         return r;
-    }
-
-    if (msg == kRefreshCaretMsg) {
-        if (wParam == 1) {
-            RestoreCaretOnUiThread(hwnd);
-        } else {
-            RefreshCaretOnUiThread(hwnd);
-        }
-        return 0;
     }
 
     if ((msg == WM_DPICHANGED || msg == WM_DPICHANGED_AFTERPARENT) &&
@@ -1781,10 +1880,43 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
         return r;
     }
 
+    if (msg == WM_SIZE && dwRefData == 1 && wParam != SIZE_MINIMIZED) {
+        LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
+        // After maximize/restore Notepad can paint again after this
+        // message and leave a clipped band near the old window edge,
+        // with a line missing until the next keystroke. Repaint once
+        // more after the resize sequence has finished.
+        RedrawWindow(hwnd, nullptr, nullptr,
+                     RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+        SetTimer(hwnd, kResizeRedrawTimer, 80, nullptr);
+        return r;
+    }
+
+    if (msg == WM_TIMER && wParam == kResizeRedrawTimer) {
+        KillTimer(hwnd, kResizeRedrawTimer);
+        if (dwRefData == 1 && !g_unloading) {
+            RedrawWindow(hwnd, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW |
+                             RDW_ALLCHILDREN);
+        }
+        return 0;
+    }
+
+    if ((msg == WM_SETFOCUS || msg == WM_KILLFOCUS) && dwRefData == 1 &&
+        !HighContrastActive()) {
+        LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
+        // The caret hides while the editor is inactive, and the
+        // current-line band is tied to the caret. Repaint so the band
+        // and caret match the new focus state.
+        RedrawWindow(hwnd, nullptr, nullptr,
+                     RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+        return r;
+    }
+
     if (msg == WM_KEYUP || msg == WM_LBUTTONUP || msg == WM_CHAR) {
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
-        if (dwRefData == 1 && !g_unloading) {
-            InvalidateRect(hwnd, nullptr, FALSE);
+        if (dwRefData == 1 && !g_unloading && !HighContrastActive()) {
+            InvalidateCaretLineBands(hwnd);
         }
         return r;
     }
@@ -1853,17 +1985,36 @@ LRESULT CALLBACK MainSubclassProc(HWND hwnd,
         return r;
     }
 
+    if (msg == WM_ACTIVATE) {
+        LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
+        if (LOWORD(wParam) != WA_INACTIVE && !HighContrastActive()) {
+            // Coming back from another window can leave the backdrop or the
+            // editor showing a stale frame until something else repaints.
+            ApplyBackdrop(hwnd);
+            RedrawWindow(hwnd, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN |
+                             RDW_FRAME | RDW_UPDATENOW);
+        }
+        return r;
+    }
+
     if (msg == WM_DWMCOMPOSITIONCHANGED || msg == WM_THEMECHANGED) {
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
+        RefreshHighContrast();
         ApplyBackdrop(hwnd);
+        RequestCaretRefresh();
         return r;
     }
 
     if (msg == WM_SETTINGCHANGE) {
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
-        if (lParam && wcscmp(reinterpret_cast<LPCWSTR>(lParam),
-                             L"ImmersiveColorSet") == 0) {
+        if (lParam && (wcscmp(reinterpret_cast<LPCWSTR>(lParam),
+                              L"ImmersiveColorSet") == 0 ||
+                       wcscmp(reinterpret_cast<LPCWSTR>(lParam),
+                              L"HighContrast") == 0)) {
+            RefreshHighContrast();
             ApplyBackdrop(hwnd);
+            RequestCaretRefresh();
         }
         return r;
     }
@@ -1910,7 +2061,7 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd,
                                           DWORD dwAttribute,
                                           LPCVOID pvAttribute,
                                           DWORD cbAttribute) {
-    if (!g_unloading && IsWindowClass(hwnd, L"Notepad")) {
+    if (!g_unloading && !HighContrastActive() && IsWindowClass(hwnd, L"Notepad")) {
         if (dwAttribute == kDwmSystemBackdropType) {
             if (pvAttribute && cbAttribute >= sizeof(DWORD)) {
                 StoreNotepadBackdrop(hwnd,
@@ -1936,7 +2087,7 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd,
 
 HRESULT WINAPI DwmExtendFrameIntoClientArea_Hook(HWND hWnd,
                                                  const MARGINS* pMarInset) {
-    if (!g_unloading && IsWindowClass(hWnd, L"Notepad")) {
+    if (!g_unloading && !HighContrastActive() && IsWindowClass(hWnd, L"Notepad")) {
         if (pMarInset) {
             StoreNotepadMargins(hWnd, *pMarInset);
         }
@@ -2033,6 +2184,7 @@ BOOL Wh_ModInit() {
     }
 
     LoadSettings();
+    RefreshHighContrast();
 
     HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
     if (hUser32) {
@@ -2068,6 +2220,7 @@ void Wh_ModAfterInit() {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    RefreshHighContrast();
 
     std::vector<HWND> windows;
     {
@@ -2111,6 +2264,10 @@ void Wh_ModUninit() {
             SendMessageW(hwnd, kRefreshCaretMsg, 1, 0);
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd,
                                                              ChildSubclassProc);
+            // Repaint so the current-line band and any caret outline pixels
+            // are replaced by Notepad's own drawing.
+            RedrawWindow(hwnd, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
         }
     }
 
