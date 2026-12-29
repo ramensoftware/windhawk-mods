@@ -19,11 +19,11 @@ A modern, fluid and highly visual replacement for the native Windows Alt+Tab exp
 Built from scratch in native C++ as a project to explore Windows APIs, graphics, animation systems and desktop customization. You can also see the original [GITHUB REPOSITORY](https://github.com/IMiloDev/OverhauldedWin) to send me issues.
 
 ## Screenshot 
-![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/reallayout.png)
+![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/task_switcher.png)
 
 Overhaulded also aims to remain visually distinct from other Windows task-switcher projects while exploring its own interaction and visual language.
 
-## Design 
+## Design
 
 Overhaulded focuses on a dark, minimal interface inspired by modern desktop UI design while keeping the selector feeling native to Windows.
 
@@ -36,7 +36,24 @@ The visual system uses a Black Obsidian surface with:
 - Smooth transitions
 - A fixed central visualizer
 
-The central visualizer remains fixed while the cards move through the carousel, creating the impression of navigating through a physical stack of windows rather than moving the entire interface.
+The central visualizer remains fixed while the cards move through the carousel, creating the impression of navigating through a physical stack of windows rather than moving the entire interface. An optional adaptive Grid layout presents all open windows in a centered arrangement while reusing the same card rendering, per-window icon-derived colors, DWM previews and background materials.
+
+## Smooth Animations
+
+### Open / Close
+
+![OverhauldedWin Open Animation](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/open.webp)
+
+### Navigation
+
+![OverhauldedWin](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/desplacement.webp)
+
+### Window Close
+
+![OverhauldedWin](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/close_window.webp)
+
+---
+
 
 ## Controls
 
@@ -49,17 +66,15 @@ The central visualizer remains fixed while the cards move through the carousel, 
 | `Alt + Tab` + arrows                         | Navigate through the selector |
 | `AltGr + Tab` + arrows                       | Navigate through the selector |
 
-You can also see [how the animations work](documentation/ANIMATIONS.MD).
+## What's New in 1.3.3
 
-## What's New in 1.4.0
-
-- **New Grid design:** the panel resizes to its content, with narrower cards that fit the previews.
-- **Selection frame:** it moves between cards with its own animation, instead of enlarging the card.
-- **Mouse hover:** pointing at a card in Grid selects it.
-- **Smoother closing:** a closed window fades out and the other cards rearrange.
-- **Performance:** cached shadows, layered window presentation and adaptive frame rate under load.
-- **Smaller Carousel:** 89% of its previous size.
-- **Cleaner settings:** only the options for the chosen layout are shown (Windhawk 2.0).
+- **Frosted Glass:** New live desktop backdrop with GPU-accelerated Gaussian blur.
+- **Customizable backgrounds:** Adjust blur intensity, tint, opacity and corner radius.
+- **Three background modes:** Frosted Glass, Transparent - DWM and None.
+- **Improved window activation:** Better handling of minimized and elevated applications.
+- **Refined animations:** Smoother window expansion and better synchronization with DWM transitions.
+- **Multi-monitor improvements:** More accurate positioning and DPI-aware scaling.
+- **Animation settings:** Independent controls for card navigation and selector transitions.
 
 
 ## Compatibility
@@ -84,7 +99,7 @@ This project is licensed under the [MIT License](https://github.com/IMiloDev/Ove
 
 THANKS FOR EVERYONE.
 
-![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/animations/preview.gif)
+![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/preview.gif)
 */
 // ==/WindhawkModReadme==
 
@@ -95,7 +110,7 @@ THANKS FOR EVERYONE.
       $name: Selector style
       $description: Choose between the original Carousel and the adaptive Grid.
       $options:
-      - "Carousel": Carousel (default)
+      - "Carousel": Carousel
       - "Grid": Grid
   $name: Layout
 - Grid:
@@ -116,7 +131,7 @@ THANKS FOR EVERYONE.
       $name: Theme
       $description: Select the card color theme. System follows the Windows app theme.
       $options:
-      - "System": System (default)
+      - "System": System 
       - "Dark": Dark
       - "Light": Light
     - Scale: "100"
@@ -126,7 +141,7 @@ THANKS FOR EVERYONE.
       - "50": 50%
       - "75": 75%
       - "90": 90%
-      - "100": 100% (default)
+      - "100": 100% 
       - "110": 110%
       - "125": 125%
     - Cards:
@@ -159,7 +174,7 @@ THANKS FOR EVERYONE.
       $description: Relative speed of animations.
       $options:
       - "75": 75%
-      - "100": 100% (default)
+      - "100": 100% 
       - "125": 125%
       - "150": 150%
     - PerformanceMode: "smooth"
@@ -180,12 +195,12 @@ THANKS FOR EVERYONE.
           $name: Motion speed
           $description: Controls horizontal drag sensitivity and card navigation duration. Higher values move faster.
           $options:
-          - "75": 75% (slower)
-          - "100": 100% (default)
+          - "75": 75% 
+          - "100": 100%
           - "125": 125%
           - "150": 150%
           - "175": 175%
-          - "200": 200% (fastest)
+          - "200": 200% 
       $name: Card navigation
       #! $showIf:
       #!   Layout.Style: Carousel
@@ -230,7 +245,7 @@ THANKS FOR EVERYONE.
       $name: Windows shown
       $description: Choose which windows appear in the switcher. With a monitor filter the switcher also opens on that monitor. If that monitor has no windows, all windows are shown.
       $options:
-      - "All": All monitors (default)
+      - "All": All monitors 
       - "Cursor": Only the monitor where the mouse cursor is
       - "Foreground": Only the monitor of the active window
   $name: Behavior
