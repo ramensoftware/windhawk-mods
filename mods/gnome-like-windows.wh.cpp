@@ -29,7 +29,7 @@ Brings GNOME Shell's clean layout and Activities overview to Windows 11 (26H2 / 
 ## Features
 
 - **Top bar:** Black small top bar with an Activities virtual desktop indicator, active window label, single-line GNOME clock (`Centered` or `Left`), and native system tray.
-- **Notification Center:** Optional toggle (on by default) to open `Win+N` top-center right below the top bar.
+- **Notification Center:** Optional toggle (off by default) to open `Win+N` top-center right below the top bar.
 - **Dash-to-Dock:** Floating intellihide dock with pinned and running apps, running indicator dots, GTK-style context menu (`New window`, `Pin`/`Unpin`, `Close`, `End task`), and configurable Show Apps button (`Right`, `Left`, or `Off`).
 - **Bottom Start menu:** Clicking Show Apps or pressing `Win` opens the native Windows 11 Start menu centered above the dock.
 - **Activities overview (optional):** Click the Activities pill or press `Win+Tab` for live window previews, peeking desktops, workspace strip, drag-and-drop between desktops, arrow-key navigation, and `Enter`/`Esc` to dismiss. Turn off to keep native Task View.
@@ -66,7 +66,7 @@ Brings GNOME Shell's clean layout and Activities overview to Windows 11 (26H2 / 
   - enableGnomeClockFormat: true
     $name: Enable GNOME clock format
     $description: Displays date and time on one line in GNOME format (e.g. "Dec 26 02:00 PM"). Disable if using Taskbar Clock Customization.
-  - centerNotificationCenter: true
+  - centerNotificationCenter: false
     $name: Center Notification Center at top
     $description: Opens the Notification Center (Win+N) top-center below the top bar. Disable if using Notification Center Follows Taskbar or Shell Flyout Positions to avoid conflicts.
   $name: Top bar
@@ -194,7 +194,7 @@ struct ModSettings {
     bool enableActivitiesOverview = true;
     bool showActiveWindowLabel = true;
     bool enableGnomeClockFormat = true;
-    bool centerNotificationCenter = true;
+    bool centerNotificationCenter = false;
     bool enableBlurMyShell = false;
     bool blurTopBar = true;
     bool blurDock = true;
@@ -209,7 +209,7 @@ std::atomic<bool> g_overviewEnabledAtomic{true};
 std::atomic<bool> g_blurTopBarAtomic{false};
 std::atomic<bool> g_blurDockAtomic{false};
 std::atomic<bool> g_blurOverviewAtomic{false};
-std::atomic<bool> g_centerNotifAtomic{true};
+std::atomic<bool> g_centerNotifAtomic{false};
 std::atomic<bool> g_overviewOpen{false};
 std::atomic<float> g_overviewBlurFade{0.0f};  // 0.0 = desktop, 1.0 = fully in overview
 
@@ -8047,11 +8047,8 @@ HRESULT WINAPI HookDwmSetWindowAttribute(HWND hwnd,
 }
 
 void InstallHooks() {
-    if (HMODULE dwmapi = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        if (auto pFn = reinterpret_cast<DwmAttrFn>(GetProcAddress(dwmapi, "DwmSetWindowAttribute"))) {
-            WindhawkUtils::SetFunctionHook(pFn, HookDwmSetWindowAttribute, &g_origDwmSetAttr);
-        }
-    }
+    WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute, HookDwmSetWindowAttribute,
+                                   &g_origDwmSetAttr);
     WindhawkUtils::SetFunctionHook(SetWindowPos, HookSetWindowPos, &g_origSetWinPos);
     WindhawkUtils::SetFunctionHook(SetWindowRgn, HookSetWindowRgn, &g_origSetWinRgn);
 }
