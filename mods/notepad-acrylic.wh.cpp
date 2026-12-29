@@ -147,6 +147,8 @@ std::atomic<bool> g_unloading{false};
 thread_local bool g_inEditorPaint = false;
 thread_local HWND g_paintingEditorHwnd = nullptr;
 thread_local D2D1_COLOR_F g_paintTint = {};
+thread_local bool g_havePaintedBackground = false;
+thread_local D2D1_COLOR_F g_paintedBackground = {};
 
 enum ACCENT_STATE {
     ACCENT_DISABLED = 0,
@@ -481,21 +483,52 @@ void ReplaceFill(ID2D1RenderTarget* target,
     target->PopAxisAlignedClip();
 }
 
+bool SameColor(const D2D1_COLOR_F& a, const D2D1_COLOR_F& b) {
+    return fabsf(a.r - b.r) < 0.002f && fabsf(a.g - b.g) < 0.002f &&
+           fabsf(a.b - b.b) < 0.002f && fabsf(a.a - b.a) < 0.002f;
+}
+
+bool FillSpansTargetWidth(ID2D1RenderTarget* target,
+                          const D2D1_RECT_F& rect) {
+    D2D1_SIZE_F size = target->GetSize();
+    if (size.width <= 0.0f) {
+        return false;
+    }
+    return rect.right > rect.left && rect.bottom > rect.top &&
+           rect.right - rect.left >= size.width * 0.95f;
+}
+
 void HandleFillRectangle(ID2D1RenderTarget* self,
                          const D2D1_RECT_F* rect,
                          ID2D1Brush* brush,
                          FillRectangle_t origFill,
                          Clear_t origClear) {
-    if (!g_unloading && g_inEditorPaint && rect && brush &&
-        FillCoversMostOfTarget(self, *rect)) {
+    if (!g_unloading && g_inEditorPaint && rect && brush) {
         ID2D1SolidColorBrush* solid = nullptr;
         if (SUCCEEDED(brush->QueryInterface(__uuidof(ID2D1SolidColorBrush),
                                             (void**)&solid))) {
             D2D1_COLOR_F col = solid->GetColor();
             solid->Release();
             if (IsLikelyEditorBackgroundColor(col)) {
-                ReplaceFill(self, *rect, g_paintTint, origClear);
-                return;
+                bool replace = false;
+                if (FillCoversMostOfTarget(self, *rect)) {
+                    g_paintedBackground = col;
+                    g_havePaintedBackground = true;
+                    replace = true;
+                } else if (brush->GetOpacity() >= 0.99f) {
+                    // Notepad repaints the current line and partial regions
+                    // (including the area below the last line) with the same
+                    // color as the editor background. Selection and find
+                    // highlights use different colors and are left unchanged.
+                    replace =
+                        (g_havePaintedBackground &&
+                         SameColor(col, g_paintedBackground)) ||
+                        FillSpansTargetWidth(self, *rect);
+                }
+                if (replace) {
+                    ReplaceFill(self, *rect, g_paintTint, origClear);
+                    return;
+                }
             }
         }
     }
@@ -520,6 +553,8 @@ void STDMETHODCALLTYPE Clear_Hwnd_Hook(ID2D1RenderTarget* self,
                                        const D2D1_COLOR_F* color) {
     if (!g_unloading && g_inEditorPaint && color &&
         IsLikelyEditorBackgroundColor(*color)) {
+        g_paintedBackground = *color;
+        g_havePaintedBackground = true;
         Clear_Hwnd_Original(self, &g_paintTint);
         return;
     }
@@ -530,6 +565,8 @@ void STDMETHODCALLTYPE Clear_DC_Hook(ID2D1RenderTarget* self,
                                      const D2D1_COLOR_F* color) {
     if (!g_unloading && g_inEditorPaint && color &&
         IsLikelyEditorBackgroundColor(*color)) {
+        g_paintedBackground = *color;
+        g_havePaintedBackground = true;
         Clear_DC_Original(self, &g_paintTint);
         return;
     }
