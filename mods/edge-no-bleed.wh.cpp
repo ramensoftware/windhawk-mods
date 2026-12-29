@@ -40,7 +40,7 @@ If you also see 1px lines on playing `<video>` elements, YouTube thumbnail hover
 * **Disable DWM Multi-Plane Overlays (MPO):**
   `reg add "HKLM\SOFTWARE\Microsoft\Windows\Dwm" /v OverlayTestMode /t REG_DWORD /d 5 /f`
 * **Disable Intel Panel Self-Refresh 2 (PSR2) on Intel Graphics:**
-  Disable **Panel Self-Refresh** in Intel Graphics Command Center, or set `PSR2Disable=1` under your Intel display adapter key in `HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}`.
+  Disable **Panel Self-Refresh** in Intel Graphics Command Center.
 * **Disable Transparency Effects:** Toggle **Settings > Personalization > Colors > Transparency effects** off.
 
 ## Comparison With Other Mods
@@ -136,12 +136,15 @@ static HANDLE g_mouseThread = nullptr;
 static DWORD g_mouseThreadId = 0;
 static HHOOK g_mouseHook = nullptr;
 static UINT_PTR g_resealTimerId = 0;
+static UINT_PTR g_debounceTimerId = 0;
 
 constexpr const WCHAR* kEdgeSealClassName = L"EdgeNoBleedSealBar";
 constexpr UINT kReloadSettingsMsg = WM_APP + 1;
 constexpr UINT kWakeSealMsg = WM_APP + 2;
+constexpr UINT kDisplayChangeMsg = WM_APP + 3;
 constexpr int kMouseWakeMarginPx = 4;
 constexpr DWORD kSealWakeCooldownMs = 1000;
+constexpr UINT kDebounceDelayMs = 50;
 
 static void LoadSettings() {
     g_settings.clampBottom = Wh_GetIntSetting(L"clampBottom") != 0;
@@ -370,6 +373,10 @@ static LRESULT CALLBACK EdgeSealWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
     if (msg == WM_NCHITTEST) {
         return HTTRANSPARENT;
     }
+    if (msg == WM_DISPLAYCHANGE && g_workerThreadId != 0) {
+        PostThreadMessageW(g_workerThreadId, kDisplayChangeMsg, 0, 0);
+        return 0;
+    }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
@@ -441,35 +448,35 @@ static void DestroyAllEdgeSeals() {
     }
 }
 
-struct ExpandedTaskbarProbe {
-    HMONITOR hMon;
-    RECT rcMon;
-    bool expanded;
-};
-
-static BOOL CALLBACK ExpandedTaskbarProbeProc(HWND hwnd, LPARAM lp) {
-    auto* d = reinterpret_cast<ExpandedTaskbarProbe*>(lp);
-    if (!IsWindowVisible(hwnd) || !IsTaskbarWindow(hwnd)) {
-        return TRUE;
+static bool IsTaskbarExpandedOnMonitor(HWND hwnd, HMONITOR hMon, const RECT& rcMon) {
+    if (!hwnd || !IsWindowVisible(hwnd)) {
+        return false;
     }
-    if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != d->hMon) {
-        return TRUE;
+    if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != hMon) {
+        return false;
     }
     RECT rcTray = {};
     if (GetWindowRect(hwnd, &rcTray)) {
         // Hidden auto-hide taskbar sits within ~6px of rcMon.bottom.
-        if (rcTray.top < d->rcMon.bottom - 6 && rcTray.bottom >= d->rcMon.bottom - 6) {
-            d->expanded = true;
-            return FALSE;
+        if (rcTray.top < rcMon.bottom - 6 && rcTray.bottom >= rcMon.bottom - 6) {
+            return true;
         }
     }
-    return TRUE;
+    return false;
 }
 
 static bool IsExpandedBottomTaskbarPresent(HMONITOR hMon, const RECT& rcMon) {
-    ExpandedTaskbarProbe data{hMon, rcMon, false};
-    EnumWindows(ExpandedTaskbarProbeProc, reinterpret_cast<LPARAM>(&data));
-    return data.expanded;
+    HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (IsTaskbarExpandedOnMonitor(primary, hMon, rcMon)) {
+        return true;
+    }
+    HWND secondary = nullptr;
+    while ((secondary = FindWindowExW(nullptr, secondary, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr) {
+        if (IsTaskbarExpandedOnMonitor(secondary, hMon, rcMon)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static HWND FindTopMaximizedWindowOnMonitor(HMONITOR hMon, const RECT& stripRect) {
@@ -504,17 +511,26 @@ static void EnsureResealTimer(bool needed) {
     }
 }
 
-static void UpdateBottomEdgeSealForMonitor(HMONITOR hMon) {
-    if (!g_settings.sealBottomClientInset) {
+static void EnsureDebounceTimer(bool needed) {
+    if (needed) {
+        g_debounceTimerId = SetTimer(nullptr, g_debounceTimerId, kDebounceDelayMs, nullptr);
+    } else if (g_debounceTimerId != 0) {
+        KillTimer(nullptr, g_debounceTimerId);
+        g_debounceTimerId = 0;
+    }
+}
+
+static bool UpdateBottomEdgeSealForMonitor(HMONITOR hMon) {
+    if (!g_settings.sealBottomClientInset || !HasAutoHideTaskbarOnEdge(hMon, ABE_BOTTOM)) {
         HideEdgeSealForMonitor(hMon);
-        return;
+        return false;
     }
 
     MONITORINFO mi = {};
     mi.cbSize = sizeof(MONITORINFO);
     if (!GetMonitorInfoW(hMon, &mi)) {
         HideEdgeSealForMonitor(hMon);
-        return;
+        return false;
     }
 
     auto& state = g_edgeSealWindows[hMon];
@@ -524,38 +540,35 @@ static void UpdateBottomEdgeSealForMonitor(HMONITOR hMon) {
     if (GetCursorPos(&pt) && IsCursorNearBottomEdge(mi.rcMonitor, pt)) {
         HideEdgeSealForMonitor(hMon);
         state.lastWakeTick = GetTickCount();
-        EnsureResealTimer(true);
-        return;
+        return true;
     }
 
     if (GetTickCount() - state.lastWakeTick < kSealWakeCooldownMs) {
         HideEdgeSealForMonitor(hMon);
-        EnsureResealTimer(true);
-        return;
+        return true;
     }
 
     if (IsExpandedBottomTaskbarPresent(hMon, mi.rcMonitor)) {
         HideEdgeSealForMonitor(hMon);
-        EnsureResealTimer(true);
-        return;
+        return true;
     }
 
     RECT probeStrip = {mi.rcMonitor.left, mi.rcMonitor.bottom - 4, mi.rcMonitor.right, mi.rcMonitor.bottom};
     HWND hMax = FindTopMaximizedWindowOnMonitor(hMon, probeStrip);
     if (!hMax) {
         HideEdgeSealForMonitor(hMon);
-        return;
+        return false;
     }
 
     int clientBottom = 0;
     if (!GetMaximizedBottomClientGap(hMax, mi.rcMonitor, &clientBottom)) {
         HideEdgeSealForMonitor(hMon);
-        return;
+        return false;
     }
 
     HWND hSeal = EnsureEdgeSealWindow(hMon);
     if (!hSeal) {
-        return;
+        return false;
     }
 
     RECT targetBounds = {mi.rcMonitor.left, clientBottom, mi.rcMonitor.right, mi.rcMonitor.bottom};
@@ -584,10 +597,15 @@ static void UpdateBottomEdgeSealForMonitor(HMONITOR hMon) {
     if (colorChanged || boundsChanged) {
         InvalidateRect(hSeal, nullptr, TRUE);
     }
+
+    return false;
 }
 
-static BOOL CALLBACK RefreshSealMonitorProc(HMONITOR hMon, HDC, LPRECT, LPARAM) {
-    UpdateBottomEdgeSealForMonitor(hMon);
+static BOOL CALLBACK RefreshSealMonitorProc(HMONITOR hMon, HDC, LPRECT, LPARAM lp) {
+    bool* anyNeedsTick = reinterpret_cast<bool*>(lp);
+    if (UpdateBottomEdgeSealForMonitor(hMon)) {
+        *anyNeedsTick = true;
+    }
     return TRUE;
 }
 
@@ -597,7 +615,10 @@ static void RefreshAllBottomEdgeSeals() {
         HideAllEdgeSeals();
         return;
     }
-    EnumDisplayMonitors(nullptr, nullptr, RefreshSealMonitorProc, 0);
+    bool anyNeedsTick = false;
+    EnumDisplayMonitors(nullptr, nullptr, RefreshSealMonitorProc,
+                        reinterpret_cast<LPARAM>(&anyNeedsTick));
+    EnsureResealTimer(anyNeedsTick);
 }
 
 // Dedicated low-level mouse hook thread so blocking DWM/SetWindowPos work on the
@@ -809,14 +830,16 @@ static void CALLBACK WinEventProc(
             if (!IsTaskbarWindow(hwnd)) {
                 CheckAndClampWindow(hwnd);
             }
-            if (g_settings.sealBottomClientInset &&
-                (IsTaskbarWindow(hwnd) || event == EVENT_SYSTEM_FOREGROUND ||
-                 event == EVENT_SYSTEM_MOVESIZEEND ||
-                 (event == EVENT_OBJECT_SHOW && IsZoomed(hwnd)) ||
-                 (event == EVENT_OBJECT_LOCATIONCHANGE && hwnd == GetForegroundWindow()))) {
-                HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-                if (hMon) {
-                    UpdateBottomEdgeSealForMonitor(hMon);
+            if (g_settings.sealBottomClientInset) {
+                if (IsTaskbarWindow(hwnd) || event == EVENT_SYSTEM_FOREGROUND ||
+                    event == EVENT_SYSTEM_MOVESIZEEND ||
+                    (event == EVENT_OBJECT_SHOW && IsZoomed(hwnd))) {
+                    HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                    if (hMon && UpdateBottomEdgeSealForMonitor(hMon)) {
+                        EnsureResealTimer(true);
+                    }
+                } else if (event == EVENT_OBJECT_LOCATIONCHANGE && hwnd == GetForegroundWindow()) {
+                    EnsureDebounceTimer(true);
                 }
             }
         }
@@ -868,6 +891,11 @@ static DWORD WINAPI WorkerThread(LPVOID param) {
             RefreshAllBottomEdgeSeals();
             continue;
         }
+        if (!msg.hwnd && msg.message == kDisplayChangeMsg) {
+            EnumWindows(EnumWindowsProc, 0);
+            RefreshAllBottomEdgeSeals();
+            continue;
+        }
         if (!msg.hwnd && msg.message == kWakeSealMsg) {
             HMONITOR hMon = reinterpret_cast<HMONITOR>(msg.wParam);
             auto it = g_edgeSealWindows.find(hMon);
@@ -876,36 +904,27 @@ static DWORD WINAPI WorkerThread(LPVOID param) {
                     HideEdgeSealForMonitor(hMon);
                 }
                 it->second.lastWakeTick = GetTickCount();
-                if (g_settings.sealBottomClientInset) {
+                if (g_settings.sealBottomClientInset &&
+                    HasAutoHideTaskbarOnEdge(hMon, ABE_BOTTOM)) {
                     EnsureResealTimer(true);
                 }
             }
             continue;
         }
-        if (!msg.hwnd && msg.message == WM_TIMER && msg.wParam == g_resealTimerId) {
-            if (!g_settings.sealBottomClientInset) {
-                EnsureResealTimer(false);
-                continue;
-            }
+        if (!msg.hwnd && msg.message == WM_TIMER && msg.wParam == g_debounceTimerId) {
+            EnsureDebounceTimer(false);
             RefreshAllBottomEdgeSeals();
-            bool anyCooling = false;
-            DWORD now = GetTickCount();
-            for (const auto& [hMon, st] : g_edgeSealWindows) {
-                if (!st.visible && (now - st.lastWakeTick < kSealWakeCooldownMs ||
-                                    IsExpandedBottomTaskbarPresent(hMon, st.monitorRect))) {
-                    anyCooling = true;
-                    break;
-                }
-            }
-            if (!anyCooling) {
-                EnsureResealTimer(false);
-            }
+            continue;
+        }
+        if (!msg.hwnd && msg.message == WM_TIMER && msg.wParam == g_resealTimerId) {
+            RefreshAllBottomEdgeSeals();
             continue;
         }
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
 
+    EnsureDebounceTimer(false);
     EnsureResealTimer(false);
     g_settings.sealBottomClientInset = false;
     SyncMouseHookThread();
