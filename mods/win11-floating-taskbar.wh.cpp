@@ -323,6 +323,8 @@ struct Dock {
     wux::Shapes::Shape stroke{nullptr};
     // The tray's content.
     wux::FrameworkElement tray{nullptr};
+    // Its show desktop strip, which secondary monitors don't have.
+    wux::FrameworkElement showDesktop{nullptr};
     // The SystemTrayFrame whose animations are stopped.
     wux::FrameworkElement trayFrame{nullptr};
     void* trayImpl = nullptr;
@@ -1627,10 +1629,9 @@ void UpdateDock(Dock& dock) {
     }
     double trayWidth = 0;
     if (tray) {
-        bool strip = IsShown(
-            FindDescendantByClass(tray, L"SystemTray.ShowDesktopButton"));
-        trayWidth = tray.ActualWidth() -
-                    (strip ? kDockTrayTrim : kDockTrayTrimNoStrip);
+        trayWidth = tray.ActualWidth() - (IsShown(dock.showDesktop)
+                                              ? kDockTrayTrim
+                                              : kDockTrayTrimNoStrip);
     }
     auto [itemsLeft, itemsRight] = DockExtent(items);
     double left = itemsLeft - widgetsWidth - kDockPadding;
@@ -1975,6 +1976,13 @@ void SyncDocks() noexcept {
                     if (tray) {
                         StopDockTrayCollapse(*dock, tray);
                     }
+                }
+                // Looked for here and not in UpdateDock, which runs on every
+                // layout pass.
+                if (dock->tray &&
+                    !(dock->showDesktop && dock->showDesktop.IsLoaded())) {
+                    dock->showDesktop = FindDescendantByClass(
+                        dock->tray, L"SystemTray.ShowDesktopButton");
                 }
                 UpdateDock(*dock);
                 dock->failures = 0;
