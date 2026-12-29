@@ -588,6 +588,9 @@ static void UnpinWindowsPinnedByMod() {
   if (!g_pinnedByMod.empty() && GetShellWindow() &&
       InitializeVirtualDesktopAPI()) {
     for (HWND hwnd : g_pinnedByMod) {
+      if (!g_comInitialized) {
+        break;  // Reconnecting failed; the objects are gone.
+      }
       if (!IsWindow(hwnd)) {
         continue;
       }
