@@ -16,45 +16,55 @@
 
 Brings live [Komorebi](https://github.com/LGUG2Z/komorebi) workspace indicators
 and tiling layout controls **directly into the native Windows 11 taskbar** — no
-third-party status bar, no extra overlay window, and zero polling lag.
+third-party status bar or extra overlay window required.
 
-Built 100% with native Windows 11 XAML (`Taskbar.View.dll`) and event-driven
-Win32 Named Pipes (`komorebic subscribe-pipe`), it blends seamlessly with both
-stock Windows 11 and **Windows 11 Taskbar Styler** themes.
+Built with native Windows 11 XAML (`Taskbar.View.dll` / `taskbar.dll`) and
+event-driven Win32 Named Pipes (`komorebic subscribe-pipe`), it blends naturally
+with both stock Windows 11 and **Windows 11 Taskbar Styler** themes.
+
+![Komorebi Taskbar Status on Windows 11 taskbar](https://i.imgur.com/mEuvgTA.png)
+
+![Komorebi Taskbar Status Acrylic layout picker modal](https://i.imgur.com/pljNfqv.png)
 
 ## Highlights
-- **Native Windows 11 Fluent Design:** Renders directly inside the taskbar's
-  XAML tree with `Segoe UI Variable Text`, Fluent hover states, automatic
-  light/dark mode, Windows accent color sync, and automatic sizing for compact
-  or resized taskbars.
+- **Native Windows 11 Fluent Design:** Renders inside the taskbar's XAML tree
+  with `Segoe UI Variable Text`, Fluent hover states, automatic light/dark mode,
+  Windows accent color sync, and automatic sizing for compact or resized
+  taskbars.
 - **Taskbar Styler Theme Sync:** Automatically samples the taskbar's live
   surface tint, Acrylic opacity, and border stroke so the pill and layout modal
-  match your active *Windows 11 Taskbar Styler* theme out of the box.
+  match your active *Windows 11 Taskbar Styler* theme.
 - **Interactive Acrylic Layout Picker Modal:** Click the layout badge (`BSP`,
   `Rows`, `Float`, `Monocle`, `Paused`, etc.) to open a floating Windows 11
   Acrylic modal above that monitor's pill with a 3×3 visual grid of all 9
   Komorebi layouts (`BSP`, `Columns`, `Rows`, `VerticalStack`,
   `HorizontalStack`, `Grid`, `Ultrawide`, `RightMain`, `Scrolling`) plus quick
   toggles for **Monocle**, **Float**, and **Pause / Resume**.
-- **True Multi-Monitor Support:** Deterministically maps each taskbar
-  (`Shell_TrayWnd` and every `Shell_SecondaryTrayWnd`) to its own Komorebi
-  monitor (`perMonitor`, `focusedMonitor`, or `primaryOnly`), switching
-  workspaces and layouts directly on that monitor without stealing focus.
-- **Smart Positioning & Visibility:**
+- **Per-Monitor Multi-Monitor Support:** Maps `Shell_TrayWnd` and every
+  `Shell_SecondaryTrayWnd` directly to its own Komorebi monitor (`perMonitor`,
+  `focusedMonitor`, or `primaryOnly`), switching workspaces and layouts on that
+  monitor without stealing focus.
+- **Flexible Positioning & Workspace Formats:**
   - Automatically clears the Windows System Tray (Wi-Fi, hidden icons, clock)
     when aligned to the right.
   - Supports **Names**, **Numbered**, **Minimal Dots**, and **Compact (`1/5`)**
     workspace formats.
   - Hides the workspace list automatically on single-workspace monitors while
     keeping the tiling layout badge visible (configurable).
-- **Optional Monitor Focus Follows Mouse:** Seamlessly focuses the Komorebi
-  monitor under your cursor — including empty desktop areas and taskbars —
-  without global mouse hooks (`WH_MOUSE_LL`), so workspace hotkeys work
-  immediately without clicking first.
-- **Fast & Lightweight:** Instant startup snapshot via `komorebic state`,
-  event-driven Named Pipe updates with burst coalescing, lock-free layout hook
-  fast-path, per-monitor dirty checking, and asynchronous non-blocking CLI
-  commands.
+- **Optional Monitor Focus Follows Mouse:** Disabled by default. When enabled,
+  checks cursor position every 80 ms while connected to focus the Komorebi
+  monitor under the cursor (including empty desktop areas and taskbars) so
+  workspace hotkeys work without clicking first.
+- **Event-Driven Updates:** Loads initial state via `komorebic state`, listens
+  to real-time `komorebic subscribe-pipe` updates with burst coalescing, uses
+  exponential backoff while Komorebi is offline, and runs CLI actions
+  asynchronously off the UI thread.
+
+## Notes on Placement
+The widget overlays `Grid#RootGrid` without reserving taskbar space. On a stock
+Windows 11 taskbar with centered icons, the default **Left** position may cover
+the Widgets button (adjust **Horizontal offset** or switch to **Right** to sit
+next to the System Tray).
 
 ## Requirements
 - **Windows 11** (`x86-64`)
@@ -81,7 +91,7 @@ Styler rules if desired.
     - right: Right
   - horizontalOffset: 12
     $name: Horizontal offset (px)
-    $description: Margin from the aligned edge (when Right, automatically clears the System Tray)
+    $description: Margin from the aligned edge (when Right, automatically clears the System Tray; when Center, shifts right)
   - multiMonitorMode: perMonitor
     $name: Multi-monitor mode
     $description: Controls how the widget behaves across multiple monitors
@@ -149,7 +159,7 @@ Styler rules if desired.
   - enableInteractivity: true
     $name: Enable click, modal & scroll interactivity
     $description: Click workspaces to focus, click layout to open the layout picker modal, scroll wheel to switch workspaces
-  - monitorFocusFollowsMouse: true
+  - monitorFocusFollowsMouse: false
     $name: Monitor focus follows mouse
     $description: Automatically focus the Komorebi monitor under the cursor when moving across monitors (including empty desktop and taskbar) so workspace shortcuts work without clicking first
   - komorebicPath: komorebic.exe
@@ -196,7 +206,6 @@ Styler rules if desired.
 #include <string>
 #include <string_view>
 #include <thread>
-#include <tuple>
 #include <vector>
 
 namespace {
@@ -267,7 +276,7 @@ struct ModSettings {
     bool syncTaskbarTheme = true;
     double fontSize = 12.0;
     bool enableInteractivity = true;
-    bool monitorFocusFollowsMouse = true;
+    bool monitorFocusFollowsMouse = false;
     bool hideWhenDisconnected = false;
     std::wstring komorebicPath = L"komorebic.exe";
 };
@@ -349,13 +358,14 @@ struct TaskbarWidgetInstance {
     winrt::weak_ref<StackPanel> contentPanel;
     winrt::weak_ref<CoreDispatcher> dispatcher;
     winrt::weak_ref<Flyout> activeFlyout;
+    bool flyoutOpen = false;
+    ULONGLONG lastFlyoutClosedTick = 0;
     winrt::event_token wheelToken{};
     winrt::event_token enteredToken{};
     winrt::event_token loadedToken{};
     winrt::event_token themeChangedToken{};
     winrt::event_token sizeChangedToken{};
     winrt::event_token traySizeChangedToken{};
-    winrt::event_token unloadedToken{};
 };
 
 // Global state
@@ -375,24 +385,38 @@ std::array<std::atomic<void*>, kMaxFastFrames> g_knownFrameThis{};
 
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_taskbarViewHooked{false};
-std::atomic<int> g_pendingCmds{0};
-
-// Set briefly during TriggerTaskbarLayoutRefresh() while nudging one taskbar HWND at a time
-// so TaskbarFrame_MeasureOverride_Hook deterministically maps each TaskbarFrame -> HMONITOR
-std::atomic<HMONITOR> g_refreshingMonitor{nullptr};
-std::atomic<bool> g_refreshingIsPrimary{false};
+std::atomic<bool> g_taskbarDllSymbolsReady{false};
 
 HANDLE g_stopEvent = nullptr;
-std::thread g_pipeThread;
+HANDLE g_settingsChangedEvent = nullptr;
+
+// Avoid std::terminate() if explorer.exe exits without calling Wh_ModBeforeUninit
+[[clang::no_destroy]] std::optional<std::thread> g_pipeThread;
+
+// Win32 thread pool cleanup group for guaranteed callback drain on unload
+TP_CALLBACK_ENVIRON g_tpEnv{};
+PTP_CLEANUP_GROUP g_tpCleanupGroup = nullptr;
+bool g_tpInitialized = false;
+
+// taskbar.dll symbols for deterministic HWND -> XamlRoot mapping
+void* CTaskBand_ITaskListWndSite_vftable = nullptr;
+void* CSecondaryTaskBand_ITaskListWndSite_vftable = nullptr;
+using CTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void** result);
+CTaskBand_GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original = nullptr;
+void* TaskbarHost_FrameHeight_Original = nullptr;
+using CSecondaryTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void** result);
+CSecondaryTaskBand_GetTaskbarHost_t CSecondaryTaskBand_GetTaskbarHost_Original = nullptr;
+using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
+std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original = nullptr;
 
 // Forward declarations
 void ScheduleUiRefreshAll(bool forceRebuild = false);
-void TriggerTaskbarLayoutRefresh();
 void UpdateWidgetInstanceOnUiThread(void* frameIdentity, bool forceRebuild = false, bool refreshTheme = false);
 void RemoveWidgetInstanceOnUiThread(TaskbarWidgetInstance& inst);
 bool ParseKomorebiJsonLine(std::string_view utf8Line, KomorebiState& outState);
 int ResolveMonitorIndex(const KomorebiState& state, HMONITOR hMonitor, MultiMonitorMode mode);
 FrameworkElement FindChildByName(const DependencyObject& parent, std::wstring_view targetName);
+FrameworkElement FindChildByClassName(const DependencyObject& parent, std::wstring_view targetClass);
 bool IsDarkColor(Color c);
 
 bool EqualsIgnoreCase(std::wstring_view a, std::wstring_view b) {
@@ -571,7 +595,7 @@ void LoadSettings() {
     next.syncTaskbarTheme = Wh_GetIntSetting(L"appearance.syncTaskbarTheme") != 0;
 
     auto accentStr = WindhawkUtils::StringSetting::make(L"appearance.accentColor");
-    std::wstring_view accentView = accentStr.get() ? std::wstring_view(accentStr.get()) : L"auto";
+    std::wstring_view accentView(accentStr.get());
     if (accentView.empty() ||
         EqualsIgnoreCase(accentView, L"auto") ||
         EqualsIgnoreCase(accentView, L"system")) {
@@ -589,11 +613,10 @@ void LoadSettings() {
     next.monitorFocusFollowsMouse = Wh_GetIntSetting(L"behavior.monitorFocusFollowsMouse") != 0;
 
     auto cliPath = WindhawkUtils::StringSetting::make(L"behavior.komorebicPath");
-    std::wstring rawCli = (cliPath.get() && cliPath.get()[0] != L'\0')
-                              ? std::wstring(cliPath.get())
-                              : L"komorebic.exe";
+    std::wstring_view cliView(cliPath.get());
+    std::wstring rawCli = cliView.empty() ? L"komorebic.exe" : std::wstring(cliView);
 
-    // Resolve full executable path once to avoid repeated PATH lookups on every click/scroll
+    // Resolve full executable path once to avoid repeated PATH lookups
     wchar_t resolvedPath[MAX_PATH]{};
     DWORD len = SearchPathW(nullptr, rawCli.c_str(), L".exe", ARRAYSIZE(resolvedPath), resolvedPath, nullptr);
     next.komorebicPath = (len > 0 && len < ARRAYSIZE(resolvedPath)) ? std::wstring(resolvedPath, len) : std::move(rawCli);
@@ -603,6 +626,9 @@ void LoadSettings() {
         g_settings = std::move(next);
     }
     g_settingsGen.fetch_add(1, std::memory_order_release);
+    if (g_settingsChangedEvent) {
+        SetEvent(g_settingsChangedEvent);
+    }
 }
 
 ModSettings GetSettingsSnapshot() {
@@ -616,10 +642,13 @@ KomorebiState GetKomorebiStateSnapshot() {
 }
 
 // -----------------------------------------------------------------------------
-// Komorebi CLI command execution (no console window)
+// Komorebi CLI process launcher (shared helper + cancellable stdout capture)
 // -----------------------------------------------------------------------------
 
-bool RunKomorebicCommand(const std::wstring& args, bool waitForExit, DWORD timeoutMs = 3000) {
+bool LaunchKomorebicProcess(
+    const std::wstring& args,
+    HANDLE hStdOutWrite,
+    PROCESS_INFORMATION& outPi) {
     ModSettings settings = GetSettingsSnapshot();
 
     std::wstring cmdLine = L"\"";
@@ -627,34 +656,84 @@ bool RunKomorebicCommand(const std::wstring& args, bool waitForExit, DWORD timeo
     cmdLine += L"\" ";
     cmdLine += args;
 
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-
-    PROCESS_INFORMATION pi{};
     std::vector<wchar_t> mutableCmd(cmdLine.begin(), cmdLine.end());
     mutableCmd.push_back(L'\0');
 
-    // Pass resolved absolute path explicitly as lpApplicationName when available
-    // to prevent unquoted-path / search-order ambiguity
     bool hasAbsPath = settings.komorebicPath.find(L'\\') != std::wstring::npos ||
                       settings.komorebicPath.find(L'/') != std::wstring::npos;
+
+    STARTUPINFOEXW siEx{};
+    siEx.StartupInfo.cb = sizeof(STARTUPINFOEXW);
+    siEx.StartupInfo.dwFlags = STARTF_USESHOWWINDOW;
+    siEx.StartupInfo.wShowWindow = SW_HIDE;
+
+    DWORD creationFlags = CREATE_NO_WINDOW;
+    BOOL inheritHandles = FALSE;
+    std::vector<BYTE> attrBuf;
+    bool attrListInitialized = false;
+    HANDLE handleToInherit = hStdOutWrite;
+
+    if (hStdOutWrite != nullptr) {
+        siEx.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
+        siEx.StartupInfo.hStdOutput = hStdOutWrite;
+        siEx.StartupInfo.hStdError = hStdOutWrite;
+        siEx.StartupInfo.hStdInput = nullptr;
+
+        // Restrict inheritance strictly to hStdOutWrite so no other explorer.exe handles leak
+        SIZE_T attrSize = 0;
+        InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+        if (attrSize > 0) {
+            attrBuf.resize(attrSize);
+            siEx.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
+            if (InitializeProcThreadAttributeList(siEx.lpAttributeList, 1, 0, &attrSize) &&
+                UpdateProcThreadAttribute(
+                    siEx.lpAttributeList,
+                    0,
+                    PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                    &handleToInherit,
+                    sizeof(HANDLE),
+                    nullptr,
+                    nullptr)) {
+                attrListInitialized = true;
+                creationFlags |= EXTENDED_STARTUPINFO_PRESENT;
+                inheritHandles = TRUE;
+            } else {
+                DeleteProcThreadAttributeList(siEx.lpAttributeList);
+                siEx.lpAttributeList = nullptr;
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
 
     BOOL ok = CreateProcessW(
         hasAbsPath ? settings.komorebicPath.c_str() : nullptr,
         mutableCmd.data(),
         nullptr,
         nullptr,
-        FALSE,
-        CREATE_NO_WINDOW,
+        inheritHandles,
+        creationFlags,
         nullptr,
         nullptr,
-        &si,
-        &pi);
+        &siEx.StartupInfo,
+        &outPi);
+
+    if (attrListInitialized) {
+        DeleteProcThreadAttributeList(siEx.lpAttributeList);
+    }
 
     if (!ok) {
         Wh_Log(L"CreateProcessW failed for '%s' (err=%lu)", cmdLine.c_str(), GetLastError());
+        return false;
+    }
+
+    return true;
+}
+
+bool RunKomorebicCommand(const std::wstring& args, bool waitForExit, DWORD timeoutMs = 3000) {
+    PROCESS_INFORMATION pi{};
+    if (!LaunchKomorebicProcess(args, nullptr, pi)) {
         return false;
     }
 
@@ -668,6 +747,7 @@ bool RunKomorebicCommand(const std::wstring& args, bool waitForExit, DWORD timeo
                 GetExitCodeProcess(pi.hProcess, &exitCode);
                 succeeded = (exitCode == 0);
             } else {
+                TerminateProcess(pi.hProcess, 1);
                 succeeded = false;
             }
         } else {
@@ -677,6 +757,7 @@ bool RunKomorebicCommand(const std::wstring& args, bool waitForExit, DWORD timeo
                 GetExitCodeProcess(pi.hProcess, &exitCode);
                 succeeded = (exitCode == 0);
             } else {
+                TerminateProcess(pi.hProcess, 1);
                 succeeded = false;
             }
         }
@@ -687,83 +768,127 @@ bool RunKomorebicCommand(const std::wstring& args, bool waitForExit, DWORD timeo
     return succeeded;
 }
 
+// Overlapped named pipe + PROC_THREAD_ATTRIBUTE_HANDLE_LIST so unloading never hangs
 bool FetchInitialKomorebiState(KomorebiState& outState) {
-    ModSettings settings = GetSettingsSnapshot();
+    const std::wstring pipePath =
+        L"\\\\.\\pipe\\windhawk-komorebi-state-" + std::to_wstring(GetCurrentProcessId()) +
+        L"-" + std::to_wstring(GetTickCount64());
+
+    HANDLE hReadPipe = CreateNamedPipeW(
+        pipePath.c_str(),
+        PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+        1,
+        0,
+        65536,
+        0,
+        nullptr);
+
+    if (hReadPipe == INVALID_HANDLE_VALUE) {
+        return false;
+    }
 
     SECURITY_ATTRIBUTES sa{};
     sa.nLength = sizeof(sa);
     sa.bInheritHandle = TRUE;
 
-    HANDLE hReadPipe = nullptr;
-    HANDLE hWritePipe = nullptr;
-    if (!CreatePipe(&hReadPipe, &hWritePipe, &sa, 0)) {
+    HANDLE hWritePipe = CreateFileW(
+        pipePath.c_str(),
+        GENERIC_WRITE,
+        0,
+        &sa,
+        OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr);
+
+    if (hWritePipe == INVALID_HANDLE_VALUE) {
+        CloseHandle(hReadPipe);
         return false;
     }
 
-    // Ensure the read handle is not inherited by komorebic.exe
-    SetHandleInformation(hReadPipe, HANDLE_FLAG_INHERIT, 0);
-
-    std::wstring cmdLine = L"\"";
-    cmdLine += settings.komorebicPath;
-    cmdLine += L"\" state";
-
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
-    si.wShowWindow = SW_HIDE;
-    si.hStdOutput = hWritePipe;
-    si.hStdError = hWritePipe;
-    si.hStdInput = nullptr;
-
     PROCESS_INFORMATION pi{};
-    std::vector<wchar_t> mutableCmd(cmdLine.begin(), cmdLine.end());
-    mutableCmd.push_back(L'\0');
+    bool launched = LaunchKomorebicProcess(L"state", hWritePipe, pi);
 
-    bool hasAbsPath = settings.komorebicPath.find(L'\\') != std::wstring::npos ||
-                      settings.komorebicPath.find(L'/') != std::wstring::npos;
-
-    BOOL ok = CreateProcessW(
-        hasAbsPath ? settings.komorebicPath.c_str() : nullptr,
-        mutableCmd.data(),
-        nullptr,
-        nullptr,
-        TRUE,
-        CREATE_NO_WINDOW,
-        nullptr,
-        nullptr,
-        &si,
-        &pi);
-
-    // Close write end in parent immediately so ReadFile gets EOF when child exits
+    // Close write handle in parent immediately so ReadFile receives EOF when child exits
     CloseHandle(hWritePipe);
 
-    if (!ok) {
+    if (!launched) {
         CloseHandle(hReadPipe);
+        return false;
+    }
+
+    HANDLE ioEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ioEvent) {
+        TerminateProcess(pi.hProcess, 1);
+        CloseHandle(hReadPipe);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
         return false;
     }
 
     std::string output;
     output.reserve(32768);
     char buf[8192];
-    DWORD bytesRead = 0;
+    const ULONGLONG deadline = GetTickCount64() + 3000;
+    bool aborted = false;
 
-    while (!g_unloading.load() && ReadFile(hReadPipe, buf, sizeof(buf), &bytesRead, nullptr) && bytesRead > 0) {
+    while (!g_unloading.load()) {
+        ULONGLONG now = GetTickCount64();
+        if (now >= deadline) {
+            aborted = true;
+            break;
+        }
+        DWORD remainingMs = static_cast<DWORD>(deadline - now);
+
+        ResetEvent(ioEvent);
+        OVERLAPPED ov{};
+        ov.hEvent = ioEvent;
+
+        DWORD bytesRead = 0;
+        BOOL readOk = ReadFile(hReadPipe, buf, sizeof(buf), &bytesRead, &ov);
+        if (!readOk) {
+            DWORD err = GetLastError();
+            if (err == ERROR_IO_PENDING) {
+                HANDLE waitHandles[2] = {ioEvent, g_stopEvent};
+                DWORD count = g_stopEvent ? 2 : 1;
+                DWORD waitRes = WaitForMultipleObjects(count, waitHandles, FALSE, remainingMs);
+                if (waitRes != WAIT_OBJECT_0) {
+                    CancelIoEx(hReadPipe, &ov);
+                    aborted = true;
+                    break;
+                }
+                if (!GetOverlappedResult(hReadPipe, &ov, &bytesRead, FALSE)) {
+                    break;
+                }
+            } else {
+                break;
+            }
+        }
+
+        if (bytesRead == 0) {
+            break;
+        }
+
         output.append(buf, bytesRead);
         if (output.size() > 2 * 1024 * 1024) {
             break;
         }
     }
 
+    CloseHandle(ioEvent);
     CloseHandle(hReadPipe);
-    WaitForSingleObject(pi.hProcess, 1000);
+
+    if (aborted || g_unloading.load()) {
+        TerminateProcess(pi.hProcess, 1);
+    }
+    WaitForSingleObject(pi.hProcess, 500);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
 
-    if (output.empty() || g_unloading.load()) {
+    if (aborted || output.empty() || g_unloading.load()) {
         return false;
     }
 
-    // Trim any non-JSON prefix if present
     size_t bracePos = output.find('{');
     if (bracePos == std::string::npos) {
         return false;
@@ -773,28 +898,25 @@ bool FetchInitialKomorebiState(KomorebiState& outState) {
 }
 
 void RunKomorebicAsync(std::wstring args) {
-    if (g_unloading.load()) {
+    if (g_unloading.load() || !g_tpInitialized) {
         return;
     }
     auto* payload = new std::wstring(std::move(args));
-    g_pendingCmds.fetch_add(1, std::memory_order_relaxed);
     if (!TrySubmitThreadpoolCallback(
             [](PTP_CALLBACK_INSTANCE, PVOID ctx) {
                 std::unique_ptr<std::wstring> cmd(static_cast<std::wstring*>(ctx));
                 if (!g_unloading.load()) {
                     RunKomorebicCommand(*cmd, false);
                 }
-                g_pendingCmds.fetch_sub(1, std::memory_order_release);
             },
             payload,
-            nullptr)) {
+            &g_tpEnv)) {
         delete payload;
-        g_pendingCmds.fetch_sub(1, std::memory_order_release);
     }
 }
 
 void RunMonitorScopedToggleAsync(int monIndex, int focusedMonitorIndex, std::wstring toggleCmd) {
-    if (g_unloading.load()) {
+    if (g_unloading.load() || !g_tpInitialized) {
         return;
     }
     struct TogglePayload {
@@ -803,7 +925,6 @@ void RunMonitorScopedToggleAsync(int monIndex, int focusedMonitorIndex, std::wst
         std::wstring toggleCmd;
     };
     auto* payload = new TogglePayload{monIndex, focusedMonitorIndex, std::move(toggleCmd)};
-    g_pendingCmds.fetch_add(1, std::memory_order_relaxed);
     if (!TrySubmitThreadpoolCallback(
             [](PTP_CALLBACK_INSTANCE, PVOID ctx) {
                 std::unique_ptr<TogglePayload> p(static_cast<TogglePayload*>(ctx));
@@ -811,19 +932,19 @@ void RunMonitorScopedToggleAsync(int monIndex, int focusedMonitorIndex, std::wst
                     if (p->monIndex >= 0 && p->monIndex != p->focusedMonitorIndex) {
                         RunKomorebicCommand(L"focus-monitor " + std::to_wstring(p->monIndex), true, 1000);
                     }
-                    RunKomorebicCommand(p->toggleCmd, false);
+                    if (!g_unloading.load()) {
+                        RunKomorebicCommand(p->toggleCmd, false);
+                    }
                 }
-                g_pendingCmds.fetch_sub(1, std::memory_order_release);
             },
             payload,
-            nullptr)) {
+            &g_tpEnv)) {
         delete payload;
-        g_pendingCmds.fetch_sub(1, std::memory_order_release);
     }
 }
 
 void RunLayoutSwitchAsync(int monIndex, int wsIndex, int focusedMonitorIndex, std::wstring cliVal, bool wasFloating) {
-    if (g_unloading.load()) {
+    if (g_unloading.load() || !g_tpInitialized) {
         return;
     }
     struct LayoutPayload {
@@ -834,7 +955,6 @@ void RunLayoutSwitchAsync(int monIndex, int wsIndex, int focusedMonitorIndex, st
         bool wasFloating;
     };
     auto* payload = new LayoutPayload{monIndex, wsIndex, focusedMonitorIndex, std::move(cliVal), wasFloating};
-    g_pendingCmds.fetch_add(1, std::memory_order_relaxed);
     if (!TrySubmitThreadpoolCallback(
             [](PTP_CALLBACK_INSTANCE, PVOID ctx) {
                 std::unique_ptr<LayoutPayload> p(static_cast<LayoutPayload*>(ctx));
@@ -843,20 +963,22 @@ void RunLayoutSwitchAsync(int monIndex, int wsIndex, int focusedMonitorIndex, st
                         if (p->monIndex >= 0 && p->monIndex != p->focusedMonitorIndex) {
                             RunKomorebicCommand(L"focus-monitor " + std::to_wstring(p->monIndex), true, 1000);
                         }
-                        RunKomorebicCommand(L"toggle-tiling", true, 1000);
+                        if (!g_unloading.load()) {
+                            RunKomorebicCommand(L"toggle-tiling", true, 1000);
+                        }
                     }
-                    std::wstring cmd = L"workspace-layout " +
-                                       std::to_wstring(p->monIndex) + L" " +
-                                       std::to_wstring(p->wsIndex) + L" " +
-                                       p->cliVal;
-                    RunKomorebicCommand(cmd, false);
+                    if (!g_unloading.load()) {
+                        std::wstring cmd = L"workspace-layout " +
+                                           std::to_wstring(p->monIndex) + L" " +
+                                           std::to_wstring(p->wsIndex) + L" " +
+                                           p->cliVal;
+                        RunKomorebicCommand(cmd, false);
+                    }
                 }
-                g_pendingCmds.fetch_sub(1, std::memory_order_release);
             },
             payload,
-            nullptr)) {
+            &g_tpEnv)) {
         delete payload;
-        g_pendingCmds.fetch_sub(1, std::memory_order_release);
     }
 }
 
@@ -1113,7 +1235,7 @@ void UpdateKomorebiState(KomorebiState newState) {
 }
 
 // -----------------------------------------------------------------------------
-// Named Pipe IPC Thread (event-driven, overlapped I/O, auto-reconnect)
+// Named Pipe IPC Thread (event-driven, overlapped I/O, exponential backoff)
 // -----------------------------------------------------------------------------
 
 bool WaitInterruptible(DWORD ms) {
@@ -1184,16 +1306,12 @@ void PipeThreadProc() {
 
     Wh_Log(L"Komorebi pipe thread started (%s)", pipeFullPath.c_str());
 
-    // Instant bootstrap: fetch current state of all monitors immediately (< 50ms)
-    // instead of waiting for the first Komorebi pipe event
+    // Fetch current state of all monitors immediately instead of waiting for the first event
     KomorebiState initialState;
     if (FetchInitialKomorebiState(initialState)) {
         Wh_Log(L"Initial Komorebi state loaded (%zu monitors)", initialState.monitors.size());
         UpdateKomorebiState(std::move(initialState));
     }
-
-    // Trigger XAML layout refresh on already-running taskbars (no explorer restart needed)
-    TriggerTaskbarLayoutRefresh();
 
     HANDLE ioEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!ioEvent) {
@@ -1201,6 +1319,10 @@ void PipeThreadProc() {
         winrt::uninit_apartment();
         return;
     }
+
+    constexpr DWORD kInitialRetryMs = 2500;
+    constexpr DWORD kMaxRetryMs = 60000;
+    DWORD retryDelayMs = kInitialRetryMs;
 
     while (!g_unloading.load()) {
         HANDLE hPipe = CreateNamedPipeW(
@@ -1215,9 +1337,10 @@ void PipeThreadProc() {
 
         if (hPipe == INVALID_HANDLE_VALUE) {
             Wh_Log(L"CreateNamedPipeW failed (err=%lu)", GetLastError());
-            if (!WaitInterruptible(2000)) {
+            if (!WaitInterruptible(retryDelayMs)) {
                 break;
             }
+            retryDelayMs = std::min<DWORD>(retryDelayMs * 2, kMaxRetryMs);
             continue;
         }
 
@@ -1232,9 +1355,10 @@ void PipeThreadProc() {
         if (!connected && connectErr != ERROR_IO_PENDING && connectErr != ERROR_PIPE_CONNECTED) {
             Wh_Log(L"ConnectNamedPipe failed (err=%lu)", connectErr);
             CloseHandle(hPipe);
-            if (!WaitInterruptible(2000)) {
+            if (!WaitInterruptible(retryDelayMs)) {
                 break;
             }
+            retryDelayMs = std::min<DWORD>(retryDelayMs * 2, kMaxRetryMs);
             continue;
         }
 
@@ -1248,9 +1372,10 @@ void PipeThreadProc() {
             CancelIoEx(hPipe, &ov);
             CloseHandle(hPipe);
 
-            if (!WaitInterruptible(2500)) {
+            if (!WaitInterruptible(retryDelayMs)) {
                 break;
             }
+            retryDelayMs = std::min<DWORD>(retryDelayMs * 2, kMaxRetryMs);
             continue;
         }
 
@@ -1267,21 +1392,24 @@ void PipeThreadProc() {
                 Wh_Log(L"Timed out waiting for Komorebi pipe connection");
                 CancelIoEx(hPipe, &ov);
                 CloseHandle(hPipe);
-                if (!WaitInterruptible(2000)) {
+                if (!WaitInterruptible(retryDelayMs)) {
                     break;
                 }
+                retryDelayMs = std::min<DWORD>(retryDelayMs * 2, kMaxRetryMs);
                 continue;
             }
             DWORD dummy = 0;
             if (!GetOverlappedResult(hPipe, &ov, &dummy, FALSE)) {
                 CloseHandle(hPipe);
-                if (!WaitInterruptible(2000)) {
+                if (!WaitInterruptible(retryDelayMs)) {
                     break;
                 }
+                retryDelayMs = std::min<DWORD>(retryDelayMs * 2, kMaxRetryMs);
                 continue;
             }
         }
 
+        retryDelayMs = kInitialRetryMs;
         Wh_Log(L"Connected to Komorebi event pipe");
 
         std::string lineBuffer;
@@ -1308,11 +1436,12 @@ void PipeThreadProc() {
             if (!readOk) {
                 DWORD err = GetLastError();
                 if (err == ERROR_IO_PENDING) {
-                    HANDLE waitHandles[2] = {ioEvent, g_stopEvent};
+                    HANDLE waitHandles[3] = {ioEvent, g_stopEvent, g_settingsChangedEvent};
+                    DWORD handleCount = g_settingsChangedEvent ? 3 : 2;
                     bool stopLoop = false;
                     while (!g_unloading.load()) {
                         DWORD waitMs = GetSettingsSnapshot().monitorFocusFollowsMouse ? 80 : INFINITE;
-                        DWORD waitRes = WaitForMultipleObjects(2, waitHandles, FALSE, waitMs);
+                        DWORD waitRes = WaitForMultipleObjects(handleCount, waitHandles, FALSE, waitMs);
                         if (waitRes == WAIT_OBJECT_0) {
                             break;
                         }
@@ -1321,7 +1450,7 @@ void PipeThreadProc() {
                             stopLoop = true;
                             break;
                         }
-                        if (waitRes == WAIT_TIMEOUT) {
+                        if (waitRes == WAIT_OBJECT_0 + 2 || waitRes == WAIT_TIMEOUT) {
                             PollMonitorFocusFollowsMouse(lastCursorPt, lastCursorMonitor, cursorTrackerInit);
                             continue;
                         }
@@ -1386,9 +1515,10 @@ void PipeThreadProc() {
         offline.connected = false;
         UpdateKomorebiState(std::move(offline));
 
-        if (!WaitInterruptible(1500)) {
+        if (!WaitInterruptible(retryDelayMs)) {
             break;
         }
+        retryDelayMs = std::min<DWORD>(retryDelayMs * 2, kMaxRetryMs);
     }
 
     CloseHandle(ioEvent);
@@ -1398,19 +1528,23 @@ void PipeThreadProc() {
 
 void StartPipeThread() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_settingsChangedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!g_stopEvent) {
         Wh_Log(L"Failed to create stop event");
         return;
     }
-    g_pipeThread = std::thread(PipeThreadProc);
+    g_pipeThread.emplace(PipeThreadProc);
 }
 
 void StopPipeThread() {
     if (g_stopEvent) {
         SetEvent(g_stopEvent);
     }
-    if (g_pipeThread.joinable()) {
-        g_pipeThread.join();
+    if (g_pipeThread) {
+        if (g_pipeThread->joinable()) {
+            g_pipeThread->join();
+        }
+        g_pipeThread.reset();
     }
 }
 
@@ -1434,7 +1568,6 @@ std::wstring FormatLayoutLabel(bool isPaused, const MonitorState& mon, LayoutFor
         return raw.empty() ? L"BSP" : raw;
     }
 
-    // Abbreviated mode
     if (raw == L"BSP") return L"BSP";
     if (raw == L"Columns") return L"COL";
     if (raw == L"Rows") return L"ROW";
@@ -1499,6 +1632,227 @@ int ResolveMonitorIndex(const KomorebiState& state, HMONITOR hMonitor, MultiMoni
 }
 
 // -----------------------------------------------------------------------------
+// Deterministic taskbar.dll HWND -> XamlRoot & RunFromWindowThread
+// (following ramensoftware/windhawk-mods taskbar-multirow pattern)
+// -----------------------------------------------------------------------------
+
+XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
+    if (!taskbarHostSharedPtr[0] && !taskbarHostSharedPtr[1]) {
+        return nullptr;
+    }
+
+    size_t taskbarElementIUnknownOffset = 0x10;
+
+#if defined(_M_X64)
+    {
+        // 48:83EC 28 | sub rsp,28
+        // 48:83C1 48 | add rcx,48
+        const BYTE* b = reinterpret_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
+        if (b && b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
+            b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
+            taskbarElementIUnknownOffset = b[7];
+        } else {
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+        }
+    }
+#elif defined(_M_ARM64)
+    {
+        // 7f2303d5 pacibsp
+        // fd7bbfa9 stp     fp, lr, [sp, #-0x10]!
+        // fd030091 mov     fp, sp
+        // 080c41f8 ldr     x8, [x0, #0x10]!
+        const DWORD* p = reinterpret_cast<const DWORD*>(TaskbarHost_FrameHeight_Original);
+        if (p && p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+            p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+            taskbarElementIUnknownOffset = (p[3] >> 12) & 0xFF;
+        } else {
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+        }
+    }
+#else
+#error "Unsupported architecture"
+#endif
+
+    auto* taskbarElementIUnknown =
+        *reinterpret_cast<::IUnknown**>(
+            reinterpret_cast<BYTE*>(taskbarHostSharedPtr[0]) + taskbarElementIUnknownOffset);
+
+    FrameworkElement taskbarElement = nullptr;
+    if (taskbarElementIUnknown) {
+        taskbarElementIUnknown->QueryInterface(
+            winrt::guid_of<FrameworkElement>(),
+            winrt::put_abi(taskbarElement));
+    }
+
+    XamlRoot result = taskbarElement ? taskbarElement.XamlRoot() : nullptr;
+
+    std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]);
+
+    return result;
+}
+
+XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
+    if (!g_taskbarDllSymbolsReady.load(std::memory_order_acquire)) {
+        return nullptr;
+    }
+
+    HWND hTaskSwWnd = reinterpret_cast<HWND>(GetPropW(hTaskbarWnd, L"TaskbandHWND"));
+    if (!hTaskSwWnd) {
+        return nullptr;
+    }
+
+    void* taskBand = reinterpret_cast<void*>(GetWindowLongPtrW(hTaskSwWnd, 0));
+    if (!taskBand) {
+        return nullptr;
+    }
+
+    void* taskBandForTaskListWndSite = taskBand;
+    for (int i = 0; *reinterpret_cast<void**>(taskBandForTaskListWndSite) !=
+                    CTaskBand_ITaskListWndSite_vftable;
+         i++) {
+        if (i == 20) {
+            return nullptr;
+        }
+        taskBandForTaskListWndSite = reinterpret_cast<void**>(taskBandForTaskListWndSite) + 1;
+    }
+
+    void* taskbarHostSharedPtr[2]{};
+    CTaskBand_GetTaskbarHost_Original(taskBandForTaskListWndSite, taskbarHostSharedPtr);
+
+    return XamlRootFromTaskbarHostSharedPtr(taskbarHostSharedPtr);
+}
+
+XamlRoot GetSecondaryTaskbarXamlRoot(HWND hSecondaryTaskbarWnd) {
+    if (!g_taskbarDllSymbolsReady.load(std::memory_order_acquire)) {
+        return nullptr;
+    }
+
+    HWND hTaskSwWnd = FindWindowExW(hSecondaryTaskbarWnd, nullptr, L"WorkerW", nullptr);
+    if (!hTaskSwWnd) {
+        return nullptr;
+    }
+
+    void* taskBand = reinterpret_cast<void*>(GetWindowLongPtrW(hTaskSwWnd, 0));
+    if (!taskBand) {
+        return nullptr;
+    }
+
+    void* taskBandForTaskListWndSite = taskBand;
+    for (int i = 0; *reinterpret_cast<void**>(taskBandForTaskListWndSite) !=
+                    CSecondaryTaskBand_ITaskListWndSite_vftable;
+         i++) {
+        if (i == 20) {
+            return nullptr;
+        }
+        taskBandForTaskListWndSite = reinterpret_cast<void**>(taskBandForTaskListWndSite) + 1;
+    }
+
+    void* taskbarHostSharedPtr[2]{};
+    CSecondaryTaskBand_GetTaskbarHost_Original(taskBandForTaskListWndSite, taskbarHostSharedPtr);
+
+    return XamlRootFromTaskbarHostSharedPtr(taskbarHostSharedPtr);
+}
+
+using RunFromWindowThreadProc_t = void(WINAPI*)(void* parameter);
+
+bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc, void* procParam) {
+    static const UINT runFromWindowThreadRegisteredMsg =
+        RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+
+    struct RUN_FROM_WINDOW_THREAD_PARAM {
+        RunFromWindowThreadProc_t proc;
+        void* procParam;
+    };
+
+    DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (dwThreadId == 0) {
+        return false;
+    }
+
+    if (dwThreadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
+    }
+
+    HHOOK hook = SetWindowsHookExW(
+        WH_CALLWNDPROC,
+        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (nCode == HC_ACTION) {
+                const CWPSTRUCT* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+                if (cwp->message == runFromWindowThreadRegisteredMsg) {
+                    auto* param = reinterpret_cast<RUN_FROM_WINDOW_THREAD_PARAM*>(cwp->lParam);
+                    param->proc(param->procParam);
+                }
+            }
+            return CallNextHookEx(nullptr, nCode, wParam, lParam);
+        },
+        nullptr,
+        dwThreadId);
+    if (!hook) {
+        return false;
+    }
+
+    RUN_FROM_WINDOW_THREAD_PARAM param{proc, procParam};
+    SendMessageW(hWnd, runFromWindowThreadRegisteredMsg, 0, reinterpret_cast<LPARAM>(&param));
+
+    UnhookWindowsHookEx(hook);
+    return true;
+}
+
+bool ResolveMonitorForXamlRootOnTaskbarThread(
+    const XamlRoot& targetXamlRoot,
+    HMONITOR& outMonitor,
+    bool& outIsPrimary) {
+    if (!targetXamlRoot || !g_taskbarDllSymbolsReady.load(std::memory_order_acquire)) {
+        return false;
+    }
+
+    struct MatchCtx {
+        void* targetAbi;
+        HMONITOR hMonitor;
+        bool isPrimary;
+        bool found;
+    } ctx{winrt::get_abi(targetXamlRoot), nullptr, false, false};
+
+    EnumThreadWindows(
+        GetCurrentThreadId(),
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            auto* c = reinterpret_cast<MatchCtx*>(lParam);
+            WCHAR szClassName[32];
+            if (GetClassNameW(hWnd, szClassName, ARRAYSIZE(szClassName)) == 0) {
+                return TRUE;
+            }
+
+            XamlRoot xr = nullptr;
+            bool primary = false;
+            if (_wcsicmp(szClassName, L"Shell_TrayWnd") == 0) {
+                xr = GetTaskbarXamlRoot(hWnd);
+                primary = true;
+            } else if (_wcsicmp(szClassName, L"Shell_SecondaryTrayWnd") == 0) {
+                xr = GetSecondaryTaskbarXamlRoot(hWnd);
+                primary = false;
+            } else {
+                return TRUE;
+            }
+
+            if (xr && winrt::get_abi(xr) == c->targetAbi) {
+                c->hMonitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+                c->isPrimary = primary;
+                c->found = true;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+
+    if (ctx.found) {
+        outMonitor = ctx.hMonitor;
+        outIsPrimary = ctx.isPrimary;
+    }
+    return ctx.found;
+}
+
+// -----------------------------------------------------------------------------
 // Fluent Theme & Windows 11 Taskbar Styler Sync
 // -----------------------------------------------------------------------------
 
@@ -1544,7 +1898,6 @@ TaskbarThemePalette SampleTaskbarTheme(const Grid& rootGrid, const ModSettings& 
     TaskbarThemePalette pal;
     pal.isLight = (rootGrid && rootGrid.ActualTheme() == ElementTheme::Light);
 
-    // Try sampling Taskbar / Windows 11 Taskbar Styler surface & border brushes
     bool hasBgTone = false;
     Color sampledBg{};
     double sampledOpacity = 0.78;
@@ -1586,7 +1939,6 @@ TaskbarThemePalette SampleTaskbarTheme(const Grid& rootGrid, const ModSettings& 
         }
     }
 
-    // If Taskbar Styler applied a strong light/dark background override, adapt text contrast to it
     if (hasBgTone && sampledOpacity >= 0.45) {
         pal.isLight = !IsDarkColor(sampledBg);
         pal.syncedFromTaskbar = true;
@@ -1637,7 +1989,6 @@ TaskbarThemePalette SampleTaskbarTheme(const Grid& rootGrid, const ModSettings& 
         pal.chipHoverBg = Color{34, 255, 255, 255};
     }
 
-    // Apply sampled Taskbar Styler surface & border tones cleanly
     if (hasBgTone) {
         pal.modalTint = Color{255, sampledBg.R, sampledBg.G, sampledBg.B};
         pal.modalTintOpacity = std::clamp(sampledIsAcrylic ? sampledOpacity : 0.80, 0.55, 0.88);
@@ -1645,7 +1996,6 @@ TaskbarThemePalette SampleTaskbarTheme(const Grid& rootGrid, const ModSettings& 
         if (pal.isLight) {
             pal.pillBg = Color{28, sampledBg.R, sampledBg.G, sampledBg.B};
         } else {
-            // Subtle lift above the dark styled taskbar surface
             uint8_t r = static_cast<uint8_t>(std::min(255, static_cast<int>(sampledBg.R) + 28));
             uint8_t g = static_cast<uint8_t>(std::min(255, static_cast<int>(sampledBg.G) + 28));
             uint8_t b = static_cast<uint8_t>(std::min(255, static_cast<int>(sampledBg.B) + 28));
@@ -1710,7 +2060,7 @@ void AttachFluentHover(
 }
 
 // -----------------------------------------------------------------------------
-// Island-style Layout Picker Modal (Native C++/WinRT XAML Flyout)
+// Acrylic Layout Picker Modal (Native C++/WinRT XAML Flyout)
 // -----------------------------------------------------------------------------
 
 struct LayoutIconRect {
@@ -1762,11 +2112,12 @@ const std::vector<LayoutOptionDef>& GetLayoutOptions() {
     return kOptions;
 }
 
-Canvas BuildLayoutWireframeIcon(const std::vector<LayoutIconRect>& rects, Color fillColor) {
+Canvas BuildWireframeIcon(const std::vector<LayoutIconRect>& rects, double width, double height, Color fillColor) {
     Canvas canvas;
-    canvas.Width(28);
-    canvas.Height(20);
+    canvas.Width(width);
+    canvas.Height(height);
     canvas.HorizontalAlignment(HorizontalAlignment::Center);
+    canvas.VerticalAlignment(VerticalAlignment::Center);
 
     for (const auto& r : rects) {
         winrt::Windows::UI::Xaml::Shapes::Rectangle shape;
@@ -1799,16 +2150,29 @@ void ShowIslandLayoutModalOnUiThread(
     const MonitorState& mon = state.monitors[monIndex];
     int wsIndex = mon.focusedWorkspaceIndex;
 
-    // Hide any previously open flyout on this widget
+    // Toggle behavior (like Windows 11 Start Menu): if the modal is currently open or
+    // just started light-dismissing because the user clicked the layout badge, close it
+    // and do not immediately re-open it.
     {
         std::lock_guard lock(g_widgetsMutex);
         for (auto& w : g_widgets) {
             if (w.frameIdentity == frameIdentity) {
-                if (auto prev = w.activeFlyout.get()) {
-                    try {
-                        prev.Hide();
-                    } catch (...) {
+                if (w.flyoutOpen) {
+                    w.flyoutOpen = false;
+                    w.lastFlyoutClosedTick = GetTickCount64();
+                    if (auto prev = w.activeFlyout.get()) {
+                        try {
+                            prev.Hide();
+                        } catch (...) {
+                        }
                     }
+                    w.activeFlyout = nullptr;
+                    return;
+                }
+                if (w.lastFlyoutClosedTick != 0 &&
+                    (GetTickCount64() - w.lastFlyoutClosedTick) < 350) {
+                    w.lastFlyoutClosedTick = 0;
+                    return;
                 }
                 break;
             }
@@ -1833,8 +2197,7 @@ void ShowIslandLayoutModalOnUiThread(
             break;
     }
 
-    // Strip default FlyoutPresenter chrome and float the presenter itself 12px above the taskbar
-    // (putting Margin on the presenter instead of islandCard avoids a ghost shadow box below the card)
+    // Strip default FlyoutPresenter chrome and disable default shadow so bottom margin stays invisible
     try {
         Style presenterStyle(winrt::xaml_typename<FlyoutPresenter>());
         presenterStyle.Setters().Append(
@@ -1868,7 +2231,6 @@ void ShowIslandLayoutModalOnUiThread(
     islandCard.BorderThickness(Thickness{1, 1, 1, 1});
     islandCard.CornerRadius(CornerRadius{12, 12, 12, 12});
     islandCard.Padding(Thickness{12, 10, 12, 12});
-    // Float cleanly 12px above the taskbar (safe now that IsDefaultShadowEnabled is false)
     islandCard.Margin(Thickness{0, 0, 0, 12});
 
     StackPanel rootStack;
@@ -1883,26 +2245,6 @@ void ShowIslandLayoutModalOnUiThread(
         cd.Width(GridLength{1, GridUnitType::Star});
         actionsGrid.ColumnDefinitions().Append(cd);
     }
-
-    auto buildMiniIcon = [](const std::vector<LayoutIconRect>& rects, Color fill) -> Canvas {
-        Canvas cv;
-        cv.Width(14);
-        cv.Height(14);
-        cv.VerticalAlignment(VerticalAlignment::Center);
-        for (const auto& r : rects) {
-            winrt::Windows::UI::Xaml::Shapes::Rectangle shape;
-            shape.Width(r.w);
-            shape.Height(r.h);
-            shape.RadiusX(r.r);
-            shape.RadiusY(r.r);
-            shape.Fill(SolidColorBrush(fill));
-            shape.Opacity(r.opacity);
-            Canvas::SetLeft(shape, r.x);
-            Canvas::SetTop(shape, r.y);
-            cv.Children().Append(shape);
-        }
-        return cv;
-    };
 
     auto makeActionButton = [&](int col,
                                 const std::wstring& label,
@@ -1934,7 +2276,7 @@ void ShowIslandLayoutModalOnUiThread(
         inner.HorizontalAlignment(HorizontalAlignment::Center);
         inner.VerticalAlignment(VerticalAlignment::Center);
 
-        inner.Children().Append(buildMiniIcon(iconRects, fg));
+        inner.Children().Append(BuildWireframeIcon(iconRects, 14, 14, fg));
 
         TextBlock tb;
         tb.Text(label);
@@ -1968,7 +2310,6 @@ void ShowIslandLayoutModalOnUiThread(
     int focusedMonIdx = state.focusedMonitorIndex;
     auto weakFlyout = winrt::make_weak(flyout);
 
-    // Monocle icon: single full frame
     makeActionButton(
         0,
         L"Monocle",
@@ -1984,7 +2325,6 @@ void ShowIslandLayoutModalOnUiThread(
             }
         });
 
-    // Float icon: two overlapping offset windows
     makeActionButton(
         1,
         L"Float",
@@ -2000,7 +2340,6 @@ void ShowIslandLayoutModalOnUiThread(
             }
         });
 
-    // Pause / Resume icon: two vertical pause bars (or solid play-like square when paused)
     makeActionButton(
         2,
         state.isPaused ? L"Resume" : L"Pause",
@@ -2026,7 +2365,7 @@ void ShowIslandLayoutModalOnUiThread(
     sep.Background(SolidColorBrush(pal.divider));
     rootStack.Children().Append(sep);
 
-    // 3. 3x3 Visual Layout Grid (Windows 11 Quick Settings style)
+    // 3. 3x3 Visual Layout Grid
     Grid layoutGrid;
     layoutGrid.RowSpacing(6);
     layoutGrid.ColumnSpacing(6);
@@ -2065,7 +2404,7 @@ void ShowIslandLayoutModalOnUiThread(
         tileContent.HorizontalAlignment(HorizontalAlignment::Center);
 
         tileContent.Children().Append(
-            BuildLayoutWireframeIcon(opt.rects, isCurrent ? activeIconColor : pal.textSecondary));
+            BuildWireframeIcon(opt.rects, 28, 20, isCurrent ? activeIconColor : pal.textSecondary));
 
         TextBlock lbl;
         lbl.Text(opt.displayLabel);
@@ -2110,10 +2449,30 @@ void ShowIslandLayoutModalOnUiThread(
     islandCard.Child(rootStack);
     flyout.Content(islandCard);
 
+    auto markFlyoutClosed = [frameIdentity]() {
+        std::lock_guard lock(g_widgetsMutex);
+        for (auto& w : g_widgets) {
+            if (w.frameIdentity == frameIdentity) {
+                w.flyoutOpen = false;
+                w.activeFlyout = nullptr;
+                w.lastFlyoutClosedTick = GetTickCount64();
+                break;
+            }
+        }
+    };
+
+    flyout.Closing([markFlyoutClosed](const FlyoutBase&, const FlyoutBaseClosingEventArgs&) {
+        markFlyoutClosed();
+    });
+    flyout.Closed([markFlyoutClosed](const IInspectable&, const IInspectable&) {
+        markFlyoutClosed();
+    });
+
     {
         std::lock_guard lock(g_widgetsMutex);
         for (auto& w : g_widgets) {
             if (w.frameIdentity == frameIdentity) {
+                w.flyoutOpen = true;
                 w.activeFlyout = winrt::make_weak(flyout);
                 break;
             }
@@ -2194,6 +2553,20 @@ FrameworkElement FindSystemTrayElement(const FrameworkElement& taskbarFrame) {
     return nullptr;
 }
 
+void AttachSystemTrayWatcher(TaskbarWidgetInstance& inst, const FrameworkElement& trayFe) {
+    if (!trayFe) {
+        return;
+    }
+    void* frameIdentity = inst.frameIdentity;
+    inst.systemTrayFrame = winrt::make_weak(trayFe);
+    inst.traySizeChangedToken = trayFe.SizeChanged(
+        [frameIdentity](const IInspectable&, const SizeChangedEventArgs&) {
+            if (GetSettingsSnapshot().position == Position::Right) {
+                UpdateWidgetInstanceOnUiThread(frameIdentity, true, false);
+            }
+        });
+}
+
 double GetWin32TrayNotifyWidthDips(HMONITOR hMonitor, bool isPrimary) {
     HWND hTaskbarWnd = nullptr;
     if (isPrimary) {
@@ -2229,103 +2602,6 @@ double GetWin32TrayNotifyWidthDips(HMONITOR hMonitor, bool isPrimary) {
     }
     double w = static_cast<double>(rc.right - rc.left) / scale;
     return (w > 0.0 && w < 1200.0) ? w : 0.0;
-}
-
-bool DetectIsPrimaryTaskbar(const FrameworkElement& taskbarFrame) {
-    if (FindWindowExW(nullptr, nullptr, L"Shell_SecondaryTrayWnd", nullptr) == nullptr) {
-        return true;
-    }
-
-    try {
-        DependencyObject rootObj = taskbarFrame;
-        if (auto xamlRoot = taskbarFrame.XamlRoot()) {
-            if (auto content = xamlRoot.Content()) {
-                rootObj = content;
-            }
-        }
-        if (FindChildByName(rootObj, L"ControlCenterButton") ||
-            FindChildByName(rootObj, L"NotificationCenterButton") ||
-            FindChildByName(rootObj, L"ShowDesktopButton") ||
-            FindChildByName(rootObj, L"NotifyIconStack") ||
-            FindChildByName(rootObj, L"ChevronIconView")) {
-            return true;
-        }
-    } catch (...) {
-    }
-    return false;
-}
-
-HMONITOR ResolveInitialMonitorForFrame(const FrameworkElement& taskbarFrame, bool isPrimary) {
-    HWND hPrimary = FindWindowW(L"Shell_TrayWnd", nullptr);
-    HMONITOR hPrimaryMon = hPrimary ? MonitorFromWindow(hPrimary, MONITOR_DEFAULTTONEAREST) : nullptr;
-    if (isPrimary) {
-        return hPrimaryMon;
-    }
-
-    std::vector<std::pair<HWND, HMONITOR>> secondaryTaskbars;
-    HWND hSec = nullptr;
-    while ((hSec = FindWindowExW(nullptr, hSec, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr) {
-        HMONITOR hMon = MonitorFromWindow(hSec, MONITOR_DEFAULTTONEAREST);
-        if (hMon) {
-            secondaryTaskbars.push_back({hSec, hMon});
-        }
-    }
-
-    if (secondaryTaskbars.empty()) {
-        return hPrimaryMon;
-    }
-
-    if (secondaryTaskbars.size() == 1) {
-        return secondaryTaskbars[0].second;
-    }
-
-    try {
-        if (auto xamlRoot = taskbarFrame.XamlRoot()) {
-            double scale = xamlRoot.RasterizationScale();
-            Size rootSize = xamlRoot.Size();
-            for (const auto& [hWnd, hMon] : secondaryTaskbars) {
-                RECT rc{};
-                if (GetWindowRect(hWnd, &rc)) {
-                    double winScale = static_cast<double>(GetDpiForWindow(hWnd)) / 96.0;
-                    double logicalW = static_cast<double>(rc.right - rc.left) / (winScale > 0 ? winScale : 1.0);
-                    if (std::abs(winScale - scale) < 0.05 && std::abs(logicalW - rootSize.Width) < 4.0) {
-                        bool alreadyUsed = false;
-                        {
-                            std::lock_guard lock(g_widgetsMutex);
-                            for (const auto& w : g_widgets) {
-                                if (w.hMonitor == hMon) {
-                                    alreadyUsed = true;
-                                    break;
-                                }
-                            }
-                        }
-                        if (!alreadyUsed) {
-                            return hMon;
-                        }
-                    }
-                }
-            }
-        }
-    } catch (...) {
-    }
-
-    {
-        std::lock_guard lock(g_widgetsMutex);
-        for (const auto& [hWnd, hMon] : secondaryTaskbars) {
-            bool alreadyUsed = false;
-            for (const auto& w : g_widgets) {
-                if (w.hMonitor == hMon) {
-                    alreadyUsed = true;
-                    break;
-                }
-            }
-            if (!alreadyUsed) {
-                return hMon;
-            }
-        }
-    }
-
-    return secondaryTaskbars[0].second;
 }
 
 bool IsDarkColor(Color c) {
@@ -2399,7 +2675,6 @@ void ApplyWidgetContentsOnUiThread(
         }
     }
 
-    // Theme-aware palette (cached per taskbar; re-sampled on theme/settings change) & responsive sizing
     const FontFamily fluentFont(L"Segoe UI Variable Text");
 
     double taskbarHeight = rootGrid.ActualHeight();
@@ -2508,7 +2783,6 @@ void ApplyWidgetContentsOnUiThread(
                 badge.VerticalAlignment(VerticalAlignment::Center);
 
                 if (settings.workspaceFormat == WorkspaceFormat::Dots) {
-                    // Minimal circular dots: OS accent dot for active, subtle circular dots for others
                     Color restBg{1, 0, 0, 0};
                     badge.CornerRadius(CornerRadius{badgeRadius, badgeRadius, badgeRadius, badgeRadius});
                     badge.Padding(Thickness{isCompactTaskbar ? 3.5 : 4.5, isCompactTaskbar ? 4.0 : 6.0,
@@ -2597,7 +2871,7 @@ void ApplyWidgetContentsOnUiThread(
         }
     }
 
-    // 2. Layout section (click opens Island-style Layout Picker Modal)
+    // 2. Layout section (click opens Acrylic Layout Picker Modal)
     if (settings.layoutFormat != LayoutFormat::Hidden) {
         if (showedWorkspaces) {
             Border divider;
@@ -2686,6 +2960,67 @@ void ApplyWidgetContentsOnUiThread(
     }
 }
 
+void RemoveWidgetInstanceOnUiThread(TaskbarWidgetInstance& inst) {
+    UnregisterKnownFrameThis(inst.rawThis);
+
+    try {
+        if (auto flyout = inst.activeFlyout.get()) {
+            flyout.Hide();
+        }
+        inst.flyoutOpen = false;
+        inst.activeFlyout = nullptr;
+    } catch (...) {
+    }
+
+    try {
+        if (auto pill = inst.pillBorder.get()) {
+            if (inst.wheelToken.value != 0) {
+                pill.PointerWheelChanged(inst.wheelToken);
+                inst.wheelToken = {};
+            }
+            if (inst.enteredToken.value != 0) {
+                pill.PointerEntered(inst.enteredToken);
+                inst.enteredToken = {};
+            }
+            if (inst.loadedToken.value != 0) {
+                pill.Loaded(inst.loadedToken);
+                inst.loadedToken = {};
+            }
+        }
+    } catch (...) {
+    }
+
+    try {
+        if (auto rootGrid = inst.rootGrid.get()) {
+            if (inst.themeChangedToken.value != 0) {
+                rootGrid.ActualThemeChanged(inst.themeChangedToken);
+                inst.themeChangedToken = {};
+            }
+            if (inst.sizeChangedToken.value != 0) {
+                rootGrid.SizeChanged(inst.sizeChangedToken);
+                inst.sizeChangedToken = {};
+            }
+            if (auto pill = inst.pillBorder.get()) {
+                uint32_t idx = 0;
+                if (rootGrid.Children().IndexOf(pill, idx)) {
+                    rootGrid.Children().RemoveAt(idx);
+                }
+            }
+        }
+    } catch (...) {
+    }
+
+    try {
+        if (auto trayFe = inst.systemTrayFrame.get()) {
+            if (inst.traySizeChangedToken.value != 0) {
+                trayFe.SizeChanged(inst.traySizeChangedToken);
+                inst.traySizeChangedToken = {};
+            }
+        }
+    } catch (...) {
+    }
+}
+
 void UpdateWidgetInstanceOnUiThread(void* frameIdentity, bool forceRebuild, bool refreshTheme) {
     if (g_unloading.load()) {
         return;
@@ -2704,10 +3039,11 @@ void UpdateWidgetInstanceOnUiThread(void* frameIdentity, bool forceRebuild, bool
     bool lastPaused = false;
     uint64_t lastSettingsGen = 0;
     std::optional<MonitorState> lastMonState;
+    std::optional<TaskbarWidgetInstance> deadToCleanup;
 
     {
         std::lock_guard lock(g_widgetsMutex);
-        for (auto it = g_widgets.begin(); it != g_widgets.end();) {
+        for (auto it = g_widgets.begin(); it != g_widgets.end(); ++it) {
             if (it->frameIdentity == frameIdentity) {
                 rootGrid = it->rootGrid.get();
                 systemTrayFrame = it->systemTrayFrame.get();
@@ -2723,13 +3059,17 @@ void UpdateWidgetInstanceOnUiThread(void* frameIdentity, bool forceRebuild, bool
                 lastSettingsGen = it->lastSettingsGen;
                 lastMonState = it->lastMonitorState;
                 if (!rootGrid || !pill || !panel) {
-                    UnregisterKnownFrameThis(it->rawThis);
-                    it = g_widgets.erase(it);
+                    deadToCleanup = std::move(*it);
+                    g_widgets.erase(it);
                 }
                 break;
             }
-            ++it;
         }
+    }
+
+    if (deadToCleanup) {
+        RemoveWidgetInstanceOnUiThread(*deadToCleanup);
+        return;
     }
 
     if (!rootGrid || !pill || !panel) {
@@ -2748,7 +3088,6 @@ void UpdateWidgetInstanceOnUiThread(void* frameIdentity, bool forceRebuild, bool
             curMonState = state.monitors[targetIdx];
         }
 
-        // Per-monitor dirty check: skip XAML rebuild if this monitor's own state didn't change
         if (!forceRebuild && !refreshTheme && hasRendered &&
             lastSettingsGen == curSettingsGen &&
             lastConnected == state.connected &&
@@ -2801,15 +3140,10 @@ void ScheduleUiRefreshAll(bool forceRebuild) {
     std::vector<DispatchTarget> targets;
     {
         std::lock_guard lock(g_widgetsMutex);
-        for (auto it = g_widgets.begin(); it != g_widgets.end();) {
-            auto disp = it->dispatcher.get();
-            if (!disp || !it->pillBorder.get()) {
-                UnregisterKnownFrameThis(it->rawThis);
-                it = g_widgets.erase(it);
-                continue;
+        for (auto& w : g_widgets) {
+            if (auto disp = w.dispatcher.get()) {
+                targets.push_back({w.frameIdentity, disp});
             }
-            targets.push_back({it->frameIdentity, disp});
-            ++it;
         }
     }
 
@@ -2821,57 +3155,6 @@ void ScheduleUiRefreshAll(bool forceRebuild) {
             });
         } catch (...) {
         }
-    }
-}
-
-void RemoveWidgetInstanceOnUiThread(TaskbarWidgetInstance& inst) {
-    try {
-        if (auto flyout = inst.activeFlyout.get()) {
-            flyout.Hide();
-        }
-    } catch (...) {
-    }
-
-    try {
-        if (auto pill = inst.pillBorder.get()) {
-            if (inst.wheelToken.value != 0) {
-                pill.PointerWheelChanged(inst.wheelToken);
-                inst.wheelToken = {};
-            }
-            if (inst.enteredToken.value != 0) {
-                pill.PointerEntered(inst.enteredToken);
-                inst.enteredToken = {};
-            }
-            if (inst.loadedToken.value != 0) {
-                pill.Loaded(inst.loadedToken);
-                inst.loadedToken = {};
-            }
-            if (inst.unloadedToken.value != 0) {
-                pill.Unloaded(inst.unloadedToken);
-                inst.unloadedToken = {};
-            }
-            if (auto rootGrid = inst.rootGrid.get()) {
-                if (inst.themeChangedToken.value != 0) {
-                    rootGrid.ActualThemeChanged(inst.themeChangedToken);
-                    inst.themeChangedToken = {};
-                }
-                if (inst.sizeChangedToken.value != 0) {
-                    rootGrid.SizeChanged(inst.sizeChangedToken);
-                    inst.sizeChangedToken = {};
-                }
-                if (auto trayFe = inst.systemTrayFrame.get()) {
-                    if (inst.traySizeChangedToken.value != 0) {
-                        trayFe.SizeChanged(inst.traySizeChangedToken);
-                        inst.traySizeChangedToken = {};
-                    }
-                }
-                uint32_t idx = 0;
-                if (rootGrid.Children().IndexOf(pill, idx)) {
-                    rootGrid.Children().RemoveAt(idx);
-                }
-            }
-        }
-    } catch (...) {
     }
 }
 
@@ -2904,20 +3187,33 @@ void UpdateWidgetMonitorFromCursor(void* frameIdentity) {
     }
 }
 
-void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskbarFrame) {
+void EnsureWidgetAttachedOnUiThread(
+    void* rawThis,
+    const FrameworkElement& taskbarFrame,
+    HMONITOR knownMonitor = nullptr,
+    std::optional<bool> knownIsPrimary = std::nullopt) {
     if (g_unloading.load() || !taskbarFrame) {
         return;
     }
 
     void* frameIdentity = winrt::get_abi(taskbarFrame);
 
-    // Fast path: check if already tracked and still alive
+    // Check if already tracked and still alive
     {
         std::lock_guard lock(g_widgetsMutex);
         for (auto& w : g_widgets) {
             if (w.frameIdentity == frameIdentity) {
                 if (w.pillBorder.get()) {
-                    RegisterKnownFrameThis(rawThis);
+                    if (rawThis && !w.rawThis) {
+                        w.rawThis = rawThis;
+                    }
+                    if (knownMonitor && w.hMonitor != knownMonitor) {
+                        w.hMonitor = knownMonitor;
+                    }
+                    if (knownIsPrimary.has_value()) {
+                        w.isPrimary = *knownIsPrimary;
+                    }
+                    RegisterKnownFrameThis(w.rawThis);
                     return;
                 }
                 break;
@@ -2935,22 +3231,33 @@ void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskb
         return;
     }
 
-    // Check if an existing widget with our name is already in RootGrid
-    for (uint32_t i = 0; i < rootGrid.Children().Size(); ++i) {
-        if (auto fe = rootGrid.Children().GetAt(i).try_as<FrameworkElement>()) {
+    // Remove any untracked leftover pill with our name before attaching fresh
+    for (int32_t i = static_cast<int32_t>(rootGrid.Children().Size()) - 1; i >= 0; --i) {
+        if (auto fe = rootGrid.Children().GetAt(static_cast<uint32_t>(i)).try_as<FrameworkElement>()) {
             if (fe.Name() == kWidgetName) {
-                return;
+                rootGrid.Children().RemoveAt(static_cast<uint32_t>(i));
             }
         }
     }
 
-    bool isPrimary = false;
-    HMONITOR hMonitor = g_refreshingMonitor.load(std::memory_order_acquire);
-    if (hMonitor != nullptr) {
-        isPrimary = g_refreshingIsPrimary.load(std::memory_order_relaxed);
-    } else {
-        isPrimary = DetectIsPrimaryTaskbar(taskbarFrame);
-        hMonitor = ResolveInitialMonitorForFrame(taskbarFrame, isPrimary);
+    // Determine exact HMONITOR and primary status via taskbar.dll XamlRoot matching
+    HMONITOR hMonitor = knownMonitor;
+    bool isPrimary = knownIsPrimary.value_or(true);
+    if (!hMonitor || !knownIsPrimary.has_value()) {
+        try {
+            HMONITOR resolvedMon = nullptr;
+            bool resolvedPrimary = true;
+            if (ResolveMonitorForXamlRootOnTaskbarThread(
+                    taskbarFrame.XamlRoot(), resolvedMon, resolvedPrimary)) {
+                hMonitor = resolvedMon;
+                isPrimary = resolvedPrimary;
+            }
+        } catch (...) {
+        }
+    }
+    if (!hMonitor) {
+        HWND hPrimary = FindWindowW(L"Shell_TrayWnd", nullptr);
+        hMonitor = hPrimary ? MonitorFromWindow(hPrimary, MONITOR_DEFAULTTONEAREST) : nullptr;
     }
 
     Border pill;
@@ -2977,22 +3284,13 @@ void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskb
     inst.hMonitor = hMonitor;
     inst.isPrimary = isPrimary;
     inst.taskbarFrame = winrt::make_weak(taskbarFrame);
-    if (systemTrayFrame) {
-        inst.systemTrayFrame = winrt::make_weak(systemTrayFrame);
-        inst.traySizeChangedToken = systemTrayFrame.SizeChanged(
-            [frameIdentity](const IInspectable&, const SizeChangedEventArgs&) {
-                if (GetSettingsSnapshot().position == Position::Right) {
-                    UpdateWidgetInstanceOnUiThread(frameIdentity, true, false);
-                }
-            });
-    }
     inst.rootGrid = winrt::make_weak(rootGrid);
     inst.pillBorder = winrt::make_weak(pill);
     inst.contentPanel = winrt::make_weak(panel);
     inst.dispatcher = winrt::make_weak(taskbarFrame.Dispatcher());
+    AttachSystemTrayWatcher(inst, systemTrayFrame);
 
-    // Re-resolve monitor identity once the taskbar's full XAML tree has finished loading
-    // so multi-monitor setups map accurately immediately without needing mouse hover
+    // Re-check monitor & SystemTrayFrame once the full XAML tree is loaded
     inst.loadedToken = pill.Loaded(
         [frameIdentity](const IInspectable&, const RoutedEventArgs&) {
             if (g_unloading.load()) {
@@ -3011,8 +3309,16 @@ void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskb
             if (!frame) {
                 return;
             }
-            bool nowPrimary = DetectIsPrimaryTaskbar(frame);
-            HMONITOR nowMon = ResolveInitialMonitorForFrame(frame, nowPrimary);
+
+            HMONITOR nowMon = nullptr;
+            bool nowPrimary = true;
+            bool resolved = false;
+            try {
+                resolved = ResolveMonitorForXamlRootOnTaskbarThread(
+                    frame.XamlRoot(), nowMon, nowPrimary);
+            } catch (...) {
+            }
+
             bool changed = false;
             {
                 std::lock_guard lock(g_widgetsMutex);
@@ -3020,17 +3326,11 @@ void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskb
                     if (w.frameIdentity == frameIdentity) {
                         if (!w.systemTrayFrame.get()) {
                             if (auto trayFe = FindSystemTrayElement(frame)) {
-                                w.systemTrayFrame = winrt::make_weak(trayFe);
-                                w.traySizeChangedToken = trayFe.SizeChanged(
-                                    [frameIdentity](const IInspectable&, const SizeChangedEventArgs&) {
-                                        if (GetSettingsSnapshot().position == Position::Right) {
-                                            UpdateWidgetInstanceOnUiThread(frameIdentity, true, false);
-                                        }
-                                    });
+                                AttachSystemTrayWatcher(w, trayFe);
                                 changed = true;
                             }
                         }
-                        if (w.isPrimary != nowPrimary || (nowMon && w.hMonitor != nowMon)) {
+                        if (resolved && (w.isPrimary != nowPrimary || (nowMon && w.hMonitor != nowMon))) {
                             w.isPrimary = nowPrimary;
                             if (nowMon) {
                                 w.hMonitor = nowMon;
@@ -3046,7 +3346,6 @@ void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskb
             }
         });
 
-    // Self-correct HMONITOR on hover (100% accurate even with identical monitors)
     inst.enteredToken = pill.PointerEntered(
         [frameIdentity](const IInspectable&, const PointerRoutedEventArgs&) {
             if (!g_unloading.load()) {
@@ -3054,7 +3353,6 @@ void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskb
             }
         });
 
-    // Mouse wheel workspace cycling on the pill (per-monitor aware)
     inst.wheelToken = pill.PointerWheelChanged(
         [frameIdentity](const IInspectable& sender, const PointerRoutedEventArgs& args) {
             if (g_unloading.load()) {
@@ -3104,26 +3402,14 @@ void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskb
             }
         });
 
-    // React to Windows 11 Light/Dark theme changes
     inst.themeChangedToken = rootGrid.ActualThemeChanged(
         [frameIdentity](const FrameworkElement&, const IInspectable&) {
             UpdateWidgetInstanceOnUiThread(frameIdentity, true, true);
         });
 
-    // React to taskbar height changes (e.g. small/compact taskbar mode)
     inst.sizeChangedToken = rootGrid.SizeChanged(
         [frameIdentity](const IInspectable&, const SizeChangedEventArgs&) {
             UpdateWidgetInstanceOnUiThread(frameIdentity, true, false);
-        });
-
-    // Clean up tracking entry if taskbar frame is unloaded (e.g., monitor disconnect)
-    inst.unloadedToken = pill.Unloaded(
-        [frameIdentity, rawThis](const IInspectable&, const RoutedEventArgs&) {
-            UnregisterKnownFrameThis(rawThis);
-            std::lock_guard lock(g_widgetsMutex);
-            std::erase_if(g_widgets, [frameIdentity](const TaskbarWidgetInstance& w) {
-                return w.frameIdentity == frameIdentity;
-            });
         });
 
     rootGrid.Children().Append(pill);
@@ -3145,12 +3431,21 @@ void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskb
         inst.lastMonitorState = state.monitors[targetIdx];
     }
 
+    // Revoke any stale entry for the same frameIdentity before replacing
+    std::optional<TaskbarWidgetInstance> staleEntry;
     {
         std::lock_guard lock(g_widgetsMutex);
-        std::erase_if(g_widgets, [frameIdentity](const TaskbarWidgetInstance& w) {
-            return w.frameIdentity == frameIdentity;
-        });
+        for (auto it = g_widgets.begin(); it != g_widgets.end(); ++it) {
+            if (it->frameIdentity == frameIdentity) {
+                staleEntry = std::move(*it);
+                g_widgets.erase(it);
+                break;
+            }
+        }
         g_widgets.push_back(std::move(inst));
+    }
+    if (staleEntry) {
+        RemoveWidgetInstanceOnUiThread(*staleEntry);
     }
 
     RegisterKnownFrameThis(rawThis);
@@ -3164,9 +3459,119 @@ void EnsureWidgetAttachedOnUiThread(void* rawThis, const FrameworkElement& taskb
            hMonitor);
 }
 
+void AttachExistingTaskbarsFromTaskbarThread() {
+    EnumThreadWindows(
+        GetCurrentThreadId(),
+        [](HWND hWnd, LPARAM) -> BOOL {
+            if (g_unloading.load()) {
+                return FALSE;
+            }
+
+            WCHAR szClassName[32];
+            if (GetClassNameW(hWnd, szClassName, ARRAYSIZE(szClassName)) == 0) {
+                return TRUE;
+            }
+
+            XamlRoot xamlRoot = nullptr;
+            bool isPrimary = false;
+            if (_wcsicmp(szClassName, L"Shell_TrayWnd") == 0) {
+                xamlRoot = GetTaskbarXamlRoot(hWnd);
+                isPrimary = true;
+            } else if (_wcsicmp(szClassName, L"Shell_SecondaryTrayWnd") == 0) {
+                xamlRoot = GetSecondaryTaskbarXamlRoot(hWnd);
+                isPrimary = false;
+            } else {
+                return TRUE;
+            }
+
+            if (!xamlRoot) {
+                return TRUE;
+            }
+
+            try {
+                auto content = xamlRoot.Content();
+                if (!content) {
+                    return TRUE;
+                }
+                FrameworkElement taskbarFrame = FindChildByClassName(content, L"Taskbar.TaskbarFrame");
+                if (!taskbarFrame) {
+                    taskbarFrame = content.try_as<FrameworkElement>();
+                }
+                if (taskbarFrame) {
+                    HMONITOR hMon = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+                    EnsureWidgetAttachedOnUiThread(nullptr, taskbarFrame, hMon, isPrimary);
+                }
+            } catch (...) {
+            }
+
+            return TRUE;
+        },
+        0);
+}
+
+void AttachExistingTaskbars() {
+    if (!g_taskbarDllSymbolsReady.load(std::memory_order_acquire)) {
+        return;
+    }
+    HWND hPrimary = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (!hPrimary) {
+        return;
+    }
+    RunFromWindowThread(
+        hPrimary,
+        [](void*) {
+            AttachExistingTaskbarsFromTaskbarThread();
+        },
+        nullptr);
+}
+
 // -----------------------------------------------------------------------------
-// Taskbar.View.dll Symbol Hooks
+// Symbol Hooks (taskbar.dll & Taskbar.View.dll)
 // -----------------------------------------------------------------------------
+
+bool HookTaskbarDllSymbols() {
+    HMODULE module = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) {
+        Wh_Log(L"Failed to load taskbar.dll");
+        return false;
+    }
+
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
+        {
+            {LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
+            &CTaskBand_ITaskListWndSite_vftable,
+        },
+        {
+            {LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"},
+            &CSecondaryTaskBand_ITaskListWndSite_vftable,
+        },
+        {
+            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
+            &CTaskBand_GetTaskbarHost_Original,
+        },
+        {
+            {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
+            &TaskbarHost_FrameHeight_Original,
+        },
+        {
+            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"},
+            &CSecondaryTaskBand_GetTaskbarHost_Original,
+        },
+        {
+            {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
+            &std__Ref_count_base__Decref_Original,
+        },
+    };
+
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
+        Wh_Log(L"HookSymbols failed for taskbar.dll");
+        return false;
+    }
+
+    g_taskbarDllSymbolsReady.store(true, std::memory_order_release);
+    Wh_Log(L"Resolved taskbar.dll symbols successfully");
+    return true;
+}
 
 using TaskbarFrame_MeasureOverride_t = int32_t(WINAPI*)(
     void* pThis,
@@ -3180,37 +3585,8 @@ int32_t WINAPI TaskbarFrame_MeasureOverride_Hook(
     Size* resultSize) {
     int32_t hr = TaskbarFrame_MeasureOverride_Original(pThis, availableSize, resultSize);
 
-    if (g_unloading.load(std::memory_order_relaxed) || !pThis) {
-        return hr;
-    }
-
-    // If a per-taskbar monitor identification scan is active, stamp the exact HMONITOR
-    // onto this TaskbarFrame's widget immediately (even if already attached)
-    HMONITOR stampedMon = g_refreshingMonitor.load(std::memory_order_acquire);
-    if (stampedMon != nullptr && IsKnownFrameThis(pThis)) {
-        bool stampedPrimary = g_refreshingIsPrimary.load(std::memory_order_relaxed);
-        void* frameIdToRefresh = nullptr;
-        {
-            std::lock_guard lock(g_widgetsMutex);
-            for (auto& w : g_widgets) {
-                if (w.rawThis == pThis) {
-                    if (w.hMonitor != stampedMon || w.isPrimary != stampedPrimary) {
-                        w.hMonitor = stampedMon;
-                        w.isPrimary = stampedPrimary;
-                        frameIdToRefresh = w.frameIdentity;
-                    }
-                    break;
-                }
-            }
-        }
-        if (frameIdToRefresh) {
-            UpdateWidgetInstanceOnUiThread(frameIdToRefresh, true, false);
-        }
-        return hr;
-    }
-
     // Lock-free ~2ns fast-path: skip COM QueryInterface & mutex once frame is attached
-    if (!IsKnownFrameThis(pThis)) {
+    if (!g_unloading.load(std::memory_order_relaxed) && pThis && !IsKnownFrameThis(pThis)) {
         try {
             FrameworkElement taskbarFrame = nullptr;
             HRESULT qiHr = static_cast<::IUnknown*>(pThis)->QueryInterface(
@@ -3268,138 +3644,6 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dw
     return module;
 }
 
-void TriggerTaskbarLayoutRefresh() {
-    struct TaskbarTarget {
-        HWND hTaskbarWnd;
-        HMONITOR hMonitor;
-        bool isPrimary;
-        std::vector<std::tuple<HWND, int, int>> bridges;
-    };
-
-    std::vector<TaskbarTarget> targets;
-
-    auto collectTarget = [&targets](HWND hTaskbarWnd, bool isPrimary) {
-        if (!hTaskbarWnd) {
-            return;
-        }
-        HMONITOR hMon = MonitorFromWindow(hTaskbarWnd, MONITOR_DEFAULTTONEAREST);
-        TaskbarTarget target{hTaskbarWnd, hMon, isPrimary, {}};
-
-        EnumChildWindows(
-            hTaskbarWnd,
-            [](HWND hChild, LPARAM lParam) -> BOOL {
-                auto* list = reinterpret_cast<std::vector<std::tuple<HWND, int, int>>*>(lParam);
-                wchar_t cls[128]{};
-                if (GetClassNameW(hChild, cls, ARRAYSIZE(cls)) > 0 &&
-                    _wcsicmp(cls, L"Windows.UI.Composition.DesktopWindowContentBridge") == 0) {
-                    RECT rc{};
-                    if (GetClientRect(hChild, &rc)) {
-                        int w = rc.right - rc.left;
-                        int h = rc.bottom - rc.top;
-                        if (w > 2 && h > 2) {
-                            list->emplace_back(hChild, w, h);
-                        }
-                    }
-                }
-                return TRUE;
-            },
-            reinterpret_cast<LPARAM>(&target.bridges));
-
-        if (!target.bridges.empty()) {
-            targets.push_back(std::move(target));
-        }
-    };
-
-    collectTarget(FindWindowW(L"Shell_TrayWnd", nullptr), true);
-
-    HWND hSecondary = nullptr;
-    while ((hSecondary = FindWindowExW(nullptr, hSecondary, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr) {
-        collectTarget(hSecondary, false);
-    }
-
-    if (targets.empty()) {
-        Wh_Log(L"TriggerTaskbarLayoutRefresh: no DesktopWindowContentBridge found yet");
-        return;
-    }
-
-    // Nudge ONE taskbar at a time while publishing its exact HMONITOR + isPrimary flag.
-    // This deterministically binds every TaskbarFrame to its true monitor on startup/reload
-    // with zero guessing and zero mouse hover needed.
-    for (const auto& t : targets) {
-        if (g_unloading.load()) {
-            break;
-        }
-
-        g_refreshingIsPrimary.store(t.isPrimary, std::memory_order_relaxed);
-        g_refreshingMonitor.store(t.hMonitor, std::memory_order_release);
-
-        for (const auto& [hBridge, w, h] : t.bridges) {
-            SetWindowPos(
-                hBridge,
-                nullptr,
-                0,
-                0,
-                w - 1,
-                h,
-                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_ASYNCWINDOWPOS);
-        }
-
-        if (!WaitInterruptible(45)) {
-            break;
-        }
-
-        for (const auto& [hBridge, w, h] : t.bridges) {
-            SetWindowPos(
-                hBridge,
-                nullptr,
-                0,
-                0,
-                w,
-                h,
-                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-        }
-
-        if (!WaitInterruptible(25)) {
-            break;
-        }
-    }
-
-    g_refreshingMonitor.store(nullptr, std::memory_order_release);
-    Wh_Log(L"Completed per-monitor layout refresh & HMONITOR stamp on %zu taskbar(s)", targets.size());
-
-    // Safety net: if no widgets attached yet after 200ms, notify taskbar windows with TraySettings
-    if (!WaitInterruptible(200)) {
-        return;
-    }
-
-    bool anyAttached = false;
-    {
-        std::lock_guard lock(g_widgetsMutex);
-        anyAttached = !g_widgets.empty();
-    }
-
-    if (!anyAttached) {
-        Wh_Log(L"No widgets attached yet after bridge nudge; sending TraySettings refresh");
-        auto sendTraySettings = [](HWND hWnd) {
-            if (hWnd) {
-                SendMessageTimeoutW(
-                    hWnd,
-                    WM_SETTINGCHANGE,
-                    0,
-                    reinterpret_cast<LPARAM>(L"TraySettings"),
-                    SMTO_ABORTIFHUNG,
-                    300,
-                    nullptr);
-            }
-        };
-        sendTraySettings(FindWindowW(L"Shell_TrayWnd", nullptr));
-        HWND hSec = nullptr;
-        while ((hSec = FindWindowExW(nullptr, hSec, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr) {
-            sendTraySettings(hSec);
-        }
-    }
-}
-
 void CleanupAllWidgets() {
     ClearAllKnownFrameThis();
     std::vector<TaskbarWidgetInstance> toRemove;
@@ -3419,6 +3663,8 @@ void CleanupAllWidgets() {
         }
     };
 
+    // Queue at Low priority so removal runs strictly AFTER any Normal UI updates
+    // that were queued before the pipe thread was joined, and wait until Completed.
     for (auto& inst : toRemove) {
         auto disp = inst.dispatcher.get();
         if (!disp) {
@@ -3433,11 +3679,13 @@ void CleanupAllWidgets() {
         }
 
         try {
-            disp.RunAsync(CoreDispatcherPriority::High, [sync]() {
+            auto asyncAction = disp.RunAsync(CoreDispatcherPriority::Low, [sync]() {
                 RemoveWidgetInstanceOnUiThread(sync->inst);
+            });
+            asyncAction.Completed([sync](const IAsyncAction&, AsyncStatus) {
                 SetEvent(sync->doneEvent);
             });
-            WaitForSingleObject(sync->doneEvent, 2000);
+            WaitForSingleObject(sync->doneEvent, INFINITE);
         } catch (...) {
         }
     }
@@ -3450,14 +3698,31 @@ void CleanupAllWidgets() {
 // -----------------------------------------------------------------------------
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Initializing Komorebi Taskbar Status v1.0.0");
+    Wh_Log(L"Initializing Komorebi Taskbar Status v" WH_MOD_VERSION);
     g_unloading.store(false);
     ClearAllKnownFrameThis();
 
+    InitializeThreadpoolEnvironment(&g_tpEnv);
+    g_tpCleanupGroup = CreateThreadpoolCleanupGroup();
+    if (!g_tpCleanupGroup) {
+        DestroyThreadpoolEnvironment(&g_tpEnv);
+        Wh_Log(L"CreateThreadpoolCleanupGroup failed");
+        return FALSE;
+    }
+    SetThreadpoolCallbackCleanupGroup(&g_tpEnv, g_tpCleanupGroup, nullptr);
+    g_tpInitialized = true;
+
     LoadSettings();
+
+    // Resolve taskbar.dll symbols for deterministic HWND -> XamlRoot mapping
+    HookTaskbarDllSymbols();
 
     if (HMODULE taskbarViewModule = GetModuleHandleW(L"Taskbar.View.dll")) {
         if (!HookTaskbarViewDllSymbols(taskbarViewModule)) {
+            CloseThreadpoolCleanupGroup(g_tpCleanupGroup);
+            DestroyThreadpoolEnvironment(&g_tpEnv);
+            g_tpCleanupGroup = nullptr;
+            g_tpInitialized = false;
             return FALSE;
         }
     } else {
@@ -3478,6 +3743,7 @@ BOOL Wh_ModInit() {
 void Wh_ModAfterInit() {
     Wh_Log(L"Wh_ModAfterInit");
     StartPipeThread();
+    AttachExistingTaskbars();
 }
 
 void Wh_ModSettingsChanged() {
@@ -3490,12 +3756,16 @@ void Wh_ModBeforeUninit() {
     Wh_Log(L"Wh_ModBeforeUninit");
     g_unloading.store(true);
     StopPipeThread();
-    CleanupAllWidgets();
 
-    // Drain any in-flight async CLI threadpool callbacks cleanly before DLL unload
-    for (int i = 0; i < 50 && g_pendingCmds.load(std::memory_order_acquire) > 0; ++i) {
-        Sleep(10);
+    if (g_tpInitialized) {
+        CloseThreadpoolCleanupGroupMembers(g_tpCleanupGroup, FALSE, nullptr);
+        CloseThreadpoolCleanupGroup(g_tpCleanupGroup);
+        DestroyThreadpoolEnvironment(&g_tpEnv);
+        g_tpCleanupGroup = nullptr;
+        g_tpInitialized = false;
     }
+
+    CleanupAllWidgets();
 }
 
 void Wh_ModUninit() {
@@ -3503,5 +3773,9 @@ void Wh_ModUninit() {
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
+    }
+    if (g_settingsChangedEvent) {
+        CloseHandle(g_settingsChangedEvent);
+        g_settingsChangedEvent = nullptr;
     }
 }
