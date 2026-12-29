@@ -2,11 +2,11 @@
 // @id              move-window-to-monitor
 // @name            Move Window to Monitor
 // @description     Moves the active window to a specific monitor using configurable hotkeys (default: Ctrl+Alt+Arrows)
-// @version         1.2.1
+// @version         1.3.0
 // @author          TomberWolf
 // @github          https://github.com/TomberWolf
 // @include         windhawk.exe
-// @compilerOptions -luser32 -lgdi32 -lshcore -ldwmapi
+// @compilerOptions -luser32 -lshcore -ldwmapi -lshell32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -19,6 +19,10 @@ Moves the active window to a specific monitor using configurable hotkeys.
 ## Default Shortcut: Ctrl+Alt+Arrow keys
 
 ## Setup
+
+With **Page Up/Down shortcuts** enabled, the modifier keys plus Page Down move
+the window to the next monitor, plus Page Up to the previous one. The order
+follows the monitor indices and wraps around.
 
 Monitors are numbered automatically, sorted **left to right, then top to bottom**
 based on their physical position in your Windows display layout.
@@ -61,6 +65,10 @@ Minimized and borderless full-screen windows are moved instantly.
     - ctrl_shift: Ctrl+Shift
     - alt_shift: Alt+Shift
     - ctrl_alt_shift: Ctrl+Alt+Shift
+    - win_ctrl_alt: Win+Ctrl+Alt
+- pageKeys: false
+  $name: Page Up/Down shortcuts
+  $description: Modifier keys + Page Down/Up move the window to the next/previous monitor (useful for larger setups)
 - targetUp: -1
   $name: "Target monitor UP (-1 = automatic)"
   $description: Index of the monitor to move to when pressing the UP hotkey
@@ -91,6 +99,9 @@ Minimized and borderless full-screen windows are moved instantly.
 #include <windows.h>
 #include <shellscalingapi.h>
 #include <dwmapi.h>
+#include <shellapi.h>
+#include <string>
+#include <windhawk_utils.h>
 #include <vector>
 #include <atomic>
 #include <algorithm>
@@ -99,6 +110,13 @@ Minimized and borderless full-screen windows are moved instantly.
 #define HOTKEY_DOWN  2
 #define HOTKEY_LEFT  3
 #define HOTKEY_RIGHT 4
+#define HOTKEY_NEXT  5
+#define HOTKEY_PREV  6
+
+// Tray icon which only exists while the notification is shown.
+#define NOTIFY_ICON_ID     1
+#define NOTIFY_TIMER_ID    1
+#define NOTIFY_DURATION_MS 10000
 
 // Custom message posted from WhTool_ModSettingsChanged to the hotkey thread
 // so that (Un)RegisterHotKey always runs on the thread that owns the window.
@@ -114,6 +132,7 @@ struct ModSettings {
     bool centerOnMove = false;
     bool animate      = true;
     int  durationMs   = 250;
+    bool pageKeys     = false;
 };
 
 static ModSettings       g_settings;
@@ -127,13 +146,13 @@ static UINT SettingToMod(const wchar_t* v) {
     if (wcscmp(v, L"ctrl_shift")     == 0) return MOD_CONTROL | MOD_SHIFT;
     if (wcscmp(v, L"alt_shift")      == 0) return MOD_ALT     | MOD_SHIFT;
     if (wcscmp(v, L"ctrl_alt_shift") == 0) return MOD_CONTROL | MOD_ALT | MOD_SHIFT;
+    if (wcscmp(v, L"win_ctrl_alt")   == 0) return MOD_WIN | MOD_CONTROL | MOD_ALT;
     return MOD_CONTROL | MOD_ALT;
 }
 
 static void LoadSettings() {
-    PCWSTR s = Wh_GetStringSetting(L"modifierKeys");
-    g_settings.modifierKeys = SettingToMod(s);
-    Wh_FreeStringSetting(s);
+    g_settings.modifierKeys =
+        SettingToMod(WindhawkUtils::StringSetting::make(L"modifierKeys"));
     g_settings.targetUp     = Wh_GetIntSetting(L"targetUp");
     g_settings.targetDown   = Wh_GetIntSetting(L"targetDown");
     g_settings.targetLeft   = Wh_GetIntSetting(L"targetLeft");
@@ -141,6 +160,7 @@ static void LoadSettings() {
     g_settings.keepSize     = Wh_GetIntSetting(L"keepSize") != 0;
     g_settings.centerOnMove = Wh_GetIntSetting(L"centerOnMove") != 0;
     g_settings.animate      = Wh_GetIntSetting(L"animate") != 0;
+    g_settings.pageKeys     = Wh_GetIntSetting(L"pageKeys") != 0;
     g_settings.durationMs   =
         std::clamp((int)Wh_GetIntSetting(L"animationDuration"), 50, 1000);
 }
@@ -167,10 +187,11 @@ static BOOL CALLBACK MonitorEnumProc(HMONITOR hMon, HDC, LPRECT, LPARAM lParam) 
     info.dpiX   = 96;
     info.dpiY   = 96;
 
-    typedef HRESULT (WINAPI* GetDpiForMonitorFn)(HMONITOR, int, UINT*, UINT*);
-    static auto fn = reinterpret_cast<GetDpiForMonitorFn>(
-        GetProcAddress(GetModuleHandle(L"shcore.dll"), "GetDpiForMonitor"));
-    if (fn) fn(hMon, 0 /*MDT_EFFECTIVE_DPI*/, &info.dpiX, &info.dpiY);
+    UINT dpiX, dpiY;
+    if (SUCCEEDED(GetDpiForMonitor(hMon, MDT_EFFECTIVE_DPI, &dpiX, &dpiY))) {
+        info.dpiX = dpiX;
+        info.dpiY = dpiY;
+    }
 
     list->push_back(info);
     return TRUE;
@@ -199,7 +220,8 @@ static int FindMonitorIndex(const std::vector<MonitorInfo>& monitors, HMONITOR h
 }
 
 static void LogAllMonitors(const std::vector<MonitorInfo>& monitors) {
-    Wh_Log(L"=== Move Window to Monitor v1.2.1: %d monitor(s) detected ===",
+    Wh_Log(L"=== Move Window to Monitor v" WH_MOD_VERSION
+           L": %d monitor(s) detected ===",
            (int)monitors.size());
     Wh_Log(L"Sorted left-to-right, then top-to-bottom:");
     for (int i = 0; i < (int)monitors.size(); i++) {
@@ -209,15 +231,17 @@ static void LogAllMonitors(const std::vector<MonitorInfo>& monitors) {
         Wh_Log(L"  Index %d | pos (%d, %d) | size %dx%d | DPI %u",
                i, m.rcWork.left, m.rcWork.top, w, h, m.dpiX);
     }
-    Wh_Log(L"Settings: UP=%d DOWN=%d LEFT=%d RIGHT=%d  keepSize=%d  center=%d",
+    Wh_Log(L"Settings: UP=%d DOWN=%d LEFT=%d RIGHT=%d  keepSize=%d  center=%d"
+           L"  animate=%d  duration=%d ms",
            g_settings.targetUp, g_settings.targetDown,
            g_settings.targetLeft, g_settings.targetRight,
-           (int)g_settings.keepSize, (int)g_settings.centerOnMove);
+           (int)g_settings.keepSize, (int)g_settings.centerOnMove,
+           (int)g_settings.animate, g_settings.durationMs);
 }
 
 // ── window moving ─────────────────────────────────────────────────────────────
 
-enum class Direction { Up, Down, Left, Right };
+enum class Direction { Up, Down, Left, Right, Next, Previous };
 
 // WINDOWPLACEMENT::rcNormalPosition is in workspace coordinates (offset by the
 // work area of the window's monitor) unless the window is a tool window, which
@@ -449,6 +473,13 @@ static void MoveActiveWindowInDirection(Direction dir) {
         case Direction::Down:  fixedIndex = g_settings.targetDown;  break;
         case Direction::Left:  fixedIndex = g_settings.targetLeft;  break;
         case Direction::Right: fixedIndex = g_settings.targetRight; break;
+        case Direction::Next:
+            fixedIndex = (curIdx + 1) % (int)monitors.size();
+            break;
+        case Direction::Previous:
+            fixedIndex = (curIdx + (int)monitors.size() - 1) %
+                         (int)monitors.size();
+            break;
     }
 
     // Missing saved display (e.g. unplugged): use the spatial movement instead.
@@ -482,6 +513,8 @@ static void MoveActiveWindowInDirection(Direction dir) {
                     candidate = (dx < 0) && (abs(dx) >= abs(dy)); primary = -dx; break;
                 case Direction::Right:
                     candidate = (dx > 0) && (abs(dx) >= abs(dy)); primary = dx;  break;
+                default:
+                    break;
             }
 
             if (candidate && primary < bestScore) {
@@ -497,12 +530,113 @@ static void MoveActiveWindowInDirection(Direction dir) {
 
 // ── hotkey thread ─────────────────────────────────────────────────────────────
 
+// A shortcut which is already taken (by Windows or another program) cannot be
+// registered. Report it in the log, so that it doesn't look like a bug.
+static void RemoveNotification(HWND hwnd) {
+    KillTimer(hwnd, NOTIFY_TIMER_ID);
+    NOTIFYICONDATAW nid = { sizeof(nid) };
+    nid.hWnd = hwnd;
+    nid.uID  = NOTIFY_ICON_ID;
+    Shell_NotifyIconW(NIM_DELETE, &nid);
+}
+
+// Texts of the notification, chosen by the Windows display language.
+// Key names are in the order Up, Down, Left, Right, Page Down, Page Up.
+struct NotifyTexts {
+    PCWSTR before;
+    PCWSTR after;
+    PCWSTR keys[6];
+};
+
+static const NotifyTexts& GetNotifyTexts() {
+    static const NotifyTexts en = {
+        L"Some shortcuts are already in use: ",
+        L". Choose other modifier keys in the mod settings.",
+        {L"Up", L"Down", L"Left", L"Right", L"Page Down", L"Page Up"}};
+    static const NotifyTexts de = {
+        L"Einige Tastenkombinationen sind bereits belegt: ",
+        L". Wähle in den Mod-Einstellungen andere Zusatztasten.",
+        {L"Pfeil oben", L"Pfeil unten", L"Pfeil links", L"Pfeil rechts",
+         L"Bild ab", L"Bild auf"}};
+    static const NotifyTexts es = {
+        L"Algunos atajos ya están en uso: ",
+        L". Elige otras teclas modificadoras en los ajustes del mod.",
+        {L"Flecha arriba", L"Flecha abajo", L"Flecha izquierda",
+         L"Flecha derecha", L"Av Pág", L"Re Pág"}};
+    static const NotifyTexts it = {
+        L"Alcune scorciatoie sono già in uso: ",
+        L". Scegli altri tasti modificatori nelle impostazioni della mod.",
+        {L"Freccia su", L"Freccia giù", L"Freccia sinistra",
+         L"Freccia destra", L"Pag giù", L"Pag su"}};
+    static const NotifyTexts fr = {
+        L"Certains raccourcis sont déjà utilisés : ",
+        L". Choisissez d’autres touches de modification dans les paramètres du mod.",
+        {L"Flèche haut", L"Flèche bas", L"Flèche gauche", L"Flèche droite",
+         L"Page suivante", L"Page précédente"}};
+
+    switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+        case LANG_GERMAN:  return de;
+        case LANG_SPANISH: return es;
+        case LANG_ITALIAN: return it;
+        case LANG_FRENCH:  return fr;
+        default:           return en;
+    }
+}
+
+// Windows notification with the system error sound.
+static void ShowShortcutsInUse(HWND hwnd, const std::wstring& inUse) {
+    NOTIFYICONDATAW nid = { sizeof(nid) };
+    nid.hWnd   = hwnd;
+    nid.uID    = NOTIFY_ICON_ID;
+    nid.uFlags = NIF_ICON | NIF_TIP | NIF_INFO;
+    nid.hIcon  = LoadIcon(nullptr, IDI_WARNING);
+    wcsncpy_s(nid.szTip, L"Move Window to Monitor", _TRUNCATE);
+    wcsncpy_s(nid.szInfoTitle, L"Move Window to Monitor", _TRUNCATE);
+    const NotifyTexts& texts = GetNotifyTexts();
+    std::wstring text = texts.before + inUse + texts.after;
+    wcsncpy_s(nid.szInfo, text.c_str(), _TRUNCATE);
+    // The notification itself stays silent, the error sound is played below.
+    nid.dwInfoFlags = NIIF_ERROR | NIIF_NOSOUND;
+
+    if (!Shell_NotifyIconW(NIM_ADD, &nid)) {
+        Wh_Log(L"Showing the notification failed");
+        return;
+    }
+    MessageBeep(MB_ICONERROR);
+    SetTimer(hwnd, NOTIFY_TIMER_ID, NOTIFY_DURATION_MS, nullptr);
+}
+
+static void RegisterHotkeyOrLog(HWND hwnd, int id, UINT mod, UINT vk,
+                                PCWSTR keyName, std::wstring& inUse) {
+    if (RegisterHotKey(hwnd, id, mod, vk)) return;
+
+    DWORD error = GetLastError();
+    if (error == ERROR_HOTKEY_ALREADY_REGISTERED) {
+        Wh_Log(L"Shortcut with %s is already in use, choose other modifier keys",
+               keyName);
+        if (!inUse.empty()) inUse += L", ";
+        // The hotkey IDs 1..6 match the order of the localized key names.
+        inUse += GetNotifyTexts().keys[id - 1];
+    } else {
+        Wh_Log(L"Registering the shortcut with %s failed, error %u", keyName,
+               error);
+    }
+}
+
 static void RegisterHotkeys(HWND hwnd) {
+    std::wstring inUse;
     UINT mod = g_settings.modifierKeys | MOD_NOREPEAT;
-    RegisterHotKey(hwnd, HOTKEY_UP,    mod, VK_UP);
-    RegisterHotKey(hwnd, HOTKEY_DOWN,  mod, VK_DOWN);
-    RegisterHotKey(hwnd, HOTKEY_LEFT,  mod, VK_LEFT);
-    RegisterHotKey(hwnd, HOTKEY_RIGHT, mod, VK_RIGHT);
+    RegisterHotkeyOrLog(hwnd, HOTKEY_UP, mod, VK_UP, L"Up", inUse);
+    RegisterHotkeyOrLog(hwnd, HOTKEY_DOWN, mod, VK_DOWN, L"Down", inUse);
+    RegisterHotkeyOrLog(hwnd, HOTKEY_LEFT, mod, VK_LEFT, L"Left", inUse);
+    RegisterHotkeyOrLog(hwnd, HOTKEY_RIGHT, mod, VK_RIGHT, L"Right", inUse);
+    if (g_settings.pageKeys) {
+        RegisterHotkeyOrLog(hwnd, HOTKEY_NEXT, mod, VK_NEXT, L"Page Down", inUse);
+        RegisterHotkeyOrLog(hwnd, HOTKEY_PREV, mod, VK_PRIOR, L"Page Up", inUse);
+    }
+
+    RemoveNotification(hwnd);
+    if (!inUse.empty()) ShowShortcutsInUse(hwnd, inUse);
 }
 
 static void UnregisterHotkeys(HWND hwnd) {
@@ -510,6 +644,8 @@ static void UnregisterHotkeys(HWND hwnd) {
     UnregisterHotKey(hwnd, HOTKEY_DOWN);
     UnregisterHotKey(hwnd, HOTKEY_LEFT);
     UnregisterHotKey(hwnd, HOTKEY_RIGHT);
+    UnregisterHotKey(hwnd, HOTKEY_NEXT);
+    UnregisterHotKey(hwnd, HOTKEY_PREV);
 }
 
 static LRESULT CALLBACK HotkeyWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -519,7 +655,14 @@ static LRESULT CALLBACK HotkeyWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             case HOTKEY_DOWN:  MoveActiveWindowInDirection(Direction::Down);  break;
             case HOTKEY_LEFT:  MoveActiveWindowInDirection(Direction::Left);  break;
             case HOTKEY_RIGHT: MoveActiveWindowInDirection(Direction::Right); break;
+            case HOTKEY_NEXT:  MoveActiveWindowInDirection(Direction::Next);  break;
+            case HOTKEY_PREV:  MoveActiveWindowInDirection(Direction::Previous); break;
         }
+        return 0;
+    }
+
+    if (msg == WM_TIMER && wParam == NOTIFY_TIMER_ID) {
+        RemoveNotification(hwnd);
         return 0;
     }
 
@@ -559,6 +702,7 @@ static void HotkeyThreadProc() {
     }
 
     UnregisterHotkeys(hwnd);
+    RemoveNotification(hwnd);
     DestroyWindow(hwnd);
     g_hMsgWnd = nullptr;
     UnregisterClass(CLASS_NAME, GetModuleHandle(nullptr));
@@ -572,7 +716,7 @@ static DWORD WINAPI HotkeyThreadEntry(LPVOID) {
 // ── Tool mod callbacks (renamed as required by the tool mod pattern) ──────────
 
 BOOL WhTool_ModInit() {
-    Wh_Log(L"MoveWindowToMonitor v1.2.1: Init");
+    Wh_Log(L"MoveWindowToMonitor v" WH_MOD_VERSION L": Init");
     LoadSettings();
     auto monitors = GetAllMonitors();
     LogAllMonitors(monitors);
