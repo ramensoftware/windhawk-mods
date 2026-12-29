@@ -603,6 +603,7 @@ A customizable Windows 11 desktop clock widget with layered topographic waves, F
     - auto: Auto (Day 6AM-6PM / Night 6PM-6AM)
     - day: Always Day (Sun)
     - night: Always Night (Moon & Stars)
+    - sunset: Always Sunset (Golden Hour)
 
 - propSailboat: true
   $name: "Water Prop: Sailboat"
@@ -1091,7 +1092,8 @@ enum class SkyAtmosphere {
     Off = 0,
     Auto = 1,
     Day = 2,
-    Night = 3
+    Night = 3,
+    Sunset = 4
 };
 
 enum ContextMenuId {
@@ -1758,8 +1760,10 @@ BYTE ScaleAlpha(int baseAlpha) {
 // while letting explicit edits in Windhawk's Settings UI take effect.
 int LoadIntWithOverride(PCWSTR settingName, PCWSTR overrideKey, PCWSTR lastKey, int minV, int maxV) {
     int sVal = ClampInt(Wh_GetIntSetting(settingName), minV, maxV);
-    int lastVal = Wh_GetIntValue(lastKey, sVal);
-    if (lastVal != sVal) {
+    int lastVal = Wh_GetIntValue(lastKey, INT_MIN);
+    if (lastVal == INT_MIN) {
+        Wh_SetIntValue(lastKey, sVal);
+    } else if (lastVal != sVal) {
         Wh_SetIntValue(lastKey, sVal);
         Wh_SetIntValue(overrideKey, sVal);
         return sVal;
@@ -1802,17 +1806,17 @@ int LoadEnumWithOverride(PCWSTR settingName, PCWSTR overrideKey, PCWSTR lastKey,
                          const std::vector<PCWSTR>& names, int defIdx) {
     PCWSTR sStr = Wh_GetStringSetting(settingName);
     int sIdx = defIdx;
-    if (sStr) {
-        for (size_t i = 0; i < names.size(); ++i) {
-            if (wcscmp(sStr, names[i]) == 0) {
-                sIdx = static_cast<int>(i);
-                break;
-            }
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (wcscmp(sStr, names[i]) == 0) {
+            sIdx = static_cast<int>(i);
+            break;
         }
-        Wh_FreeStringSetting(sStr);
     }
-    int lastIdx = Wh_GetIntValue(lastKey, sIdx);
-    if (lastIdx != sIdx) {
+    Wh_FreeStringSetting(sStr);
+    int lastIdx = Wh_GetIntValue(lastKey, INT_MIN);
+    if (lastIdx == INT_MIN) {
+        Wh_SetIntValue(lastKey, sIdx);
+    } else if (lastIdx != sIdx) {
         Wh_SetIntValue(lastKey, sIdx);
         Wh_SetIntValue(overrideKey, sIdx);
         return sIdx;
@@ -1841,7 +1845,7 @@ void ResetAllOverrides() {
         L"ov_propLighthouseLeft", L"ov_fontFamilyIdx", L"ov_peekClock"
     };
     for (const wchar_t* k : keys) {
-        Wh_SetIntValue(k, -999999);
+        Wh_DeleteValue(k);
     }
     const wchar_t* lastKeys[] = {
         L"ls_styleMode", L"ls_edgeFeatherPct", L"ls_localWallpaperMatch", L"ls_pinBehindIcons", L"ls_wallpaperQuietMode", L"ls_transparentTopRegion", L"ls_wave1HeightPct", L"ls_wave2HeightPct", L"ls_wave3HeightPct", L"ls_bottomContent", L"ls_waveAnimation", L"ls_theme",
@@ -1859,7 +1863,7 @@ void ResetAllOverrides() {
         L"ls_propLighthouseLeft"
     };
     for (const wchar_t* lk : lastKeys) {
-        Wh_SetIntValue(lk, -999999);
+        Wh_DeleteValue(lk);
     }
     const wchar_t* propKeys[] = {
         L"ov_propSailboat", L"ov_propCruise", L"ov_propPaperBoat", L"ov_propSurfer",
@@ -1884,42 +1888,42 @@ void ResetAllOverrides() {
         L"ls_propWaterReflections", L"ls_propSunMoonReflections", L"ls_waveColorTheme", L"ls_waveOpacityPct", L"ls_skyPropOpacityPct", L"ls_skyAtmosOpacityPct", L"ls_shorePropOpacityPct", L"ls_waterPropOpacityPct", L"ls_weatherOpacityPct"
     };
     for (const wchar_t* pk : propKeys) {
-        Wh_SetIntValue(pk, -999999);
+        Wh_DeleteValue(pk);
     }
     SaveCustomShoreReg(L"customShore1", L"");
     SaveCustomShoreReg(L"customShore2", L"");
     SaveCustomShoreReg(L"customShore3", L"");
     SaveCustomShoreReg(L"customMainFace", L"");
     SaveCustomShoreReg(L"customPeekFace", L"");
-    Wh_SetIntValue(L"ov_customFaceScalePct", -999999);
-    Wh_SetIntValue(L"ls_customFaceScalePct", -999999);
-    Wh_SetIntValue(L"ov_customFaceHeightPct", -999999);
-    Wh_SetIntValue(L"ls_customFaceHeightPct", -999999);
+    Wh_DeleteValue(L"ov_customFaceScalePct");
+    Wh_DeleteValue(L"ls_customFaceScalePct");
+    Wh_DeleteValue(L"ov_customFaceHeightPct");
+    Wh_DeleteValue(L"ls_customFaceHeightPct");
     ClearAllStrOverrides();
     for (int i = 0; i < 6; ++i) {
         wchar_t ovk[32], lsk[32];
         swprintf_s(ovk, L"ov_waveLayerOpacityPct%d", i);
         swprintf_s(lsk, L"ls_waveLayerOpacityPct%d", i);
-        Wh_SetIntValue(ovk, -999999);
-        Wh_SetIntValue(lsk, -999999);
+        Wh_DeleteValue(ovk);
+        Wh_DeleteValue(lsk);
     }
     for (int i = 0; i < 8; ++i) {
         wchar_t ovk[32], lsk[32];
         swprintf_s(ovk, L"ov_clockHeight%d", i);
         swprintf_s(lsk, L"ls_clockHeight%d", i);
-        Wh_SetIntValue(ovk, -999999);
-        Wh_SetIntValue(lsk, -999999);
+        Wh_DeleteValue(ovk);
+        Wh_DeleteValue(lsk);
         swprintf_s(ovk, L"ov_clockScale%d", i);
         swprintf_s(lsk, L"ls_clockScale%d", i);
-        Wh_SetIntValue(ovk, -999999);
-        Wh_SetIntValue(lsk, -999999);
+        Wh_DeleteValue(ovk);
+        Wh_DeleteValue(lsk);
     }
     for (int i = 0; i < 16; ++i) {
         wchar_t ovk[32], lsk[32];
         swprintf_s(ovk, L"ov_propDir%d", i);
         swprintf_s(lsk, L"ls_propDir%d", i);
-        Wh_SetIntValue(ovk, -999999);
-        Wh_SetIntValue(lsk, -999999);
+        Wh_DeleteValue(ovk);
+        Wh_DeleteValue(lsk);
     }
 }
 
@@ -2463,7 +2467,7 @@ void LoadSettings() {
     };
     auto lStr = [](PCWSTR k, PCWSTR def = L"") -> std::wstring {
         PCWSTR p = Wh_GetStringSetting(k);
-        std::wstring r = (p && p[0]) ? p : def;
+        std::wstring r = (p[0] != L'\0') ? p : def;
         Wh_FreeStringSetting(p);
         return r;
     };
@@ -2586,10 +2590,11 @@ void LoadSettings() {
     g_settings.weekdayFormat = static_cast<WeekdayFormat>(lEnum(L"weekdayFormat", L"ov_weekdayFormat", L"ls_weekdayFormat", {L"full",L"short",L"hidden"}, 0));
     g_settings.monthFormat = static_cast<MonthFormat>(lEnum(L"monthFormat", L"ov_monthFormat", L"ls_monthFormat", {L"full",L"short",L"numeric",L"hidden"}, 0));
     g_settings.yearFormat = static_cast<YearFormat>(lEnum(L"yearFormat", L"ov_yearFormat", L"ls_yearFormat", {L"full",L"short",L"hidden"}, 0));
-    g_settings.skyAtmosphere = static_cast<SkyAtmosphere>(lEnum(L"skyAtmosphere", L"ov_skyAtmosphere", L"ls_skyAtmosphere", {L"off",L"auto",L"day",L"night"}, 0));
+    g_settings.skyAtmosphere = static_cast<SkyAtmosphere>(lEnum(L"skyAtmosphere", L"ov_skyAtmosphere", L"ls_skyAtmosphere", {L"off",L"auto",L"day",L"night",L"sunset"}, 0));
     g_settings.propLighthouseLeft = (lEnum(L"propLighthouseSide", L"ov_propLighthouseLeft", L"ls_propLighthouseLeft", {L"right",L"left"}, 0) == 1);
     g_settings.weatherMode = static_cast<WeatherMode>(lEnum(L"weatherMode", L"ov_weatherMode", L"ls_weatherMode", {L"clear",L"rain",L"snow",L"storm",L"sunny",L"random"}, 0));
     g_settings.waveColorTheme = lEnum(L"waveColorTheme", L"ov_waveColorTheme", L"ls_waveColorTheme", {L"off",L"blue",L"teal",L"coral",L"emerald",L"arctic",L"obsidian",L"sakura",L"golden"}, 0);
+    // Legacy migration: honor pre-v3.5 "blueWaves" toggle if waveColorTheme wasn't overridden.
     if (g_settings.waveColorTheme == 0 && Wh_GetIntValue(L"ov_waveColorTheme", -1) == -1 && Wh_GetIntSetting(L"blueWaves") != 0) g_settings.waveColorTheme = 1;
     g_settings.monitorMode = static_cast<MonitorMode>(lEnum(L"monitorMode", L"ov_monitorMode", L"ls_monitorMode", {L"primary",L"all",L"specific"}, 0));
 
@@ -6285,6 +6290,7 @@ static std::vector<Token> Tokenize(const std::string& src) {
 struct Expr {
     enum Kind { Num, Var, StateVar, Unary, Binary, Call } kind = Num;
     double num = 0.0;
+    int depth = 0;
     std::string name;
     TokKind op = TokKind::Plus;
     std::shared_ptr<Expr> lhs, rhs;
@@ -6370,6 +6376,35 @@ class Parser {
         return std::make_shared<Expr>();
     }
 
+    std::shared_ptr<Expr> MakeUnary(TokKind op, std::shared_ptr<Expr> operand) {
+        auto e = std::make_shared<Expr>();
+        e->kind = Expr::Unary;
+        e->op = op;
+        e->depth = 1 + (operand ? operand->depth : 0);
+        if (e->depth > kMaxDepth) {
+            failed = true;
+            return std::make_shared<Expr>();
+        }
+        e->lhs = std::move(operand);
+        return e;
+    }
+
+    std::shared_ptr<Expr> MakeBinary(TokKind op, std::shared_ptr<Expr> l, std::shared_ptr<Expr> r) {
+        auto e = std::make_shared<Expr>();
+        e->kind = Expr::Binary;
+        e->op = op;
+        int ld = l ? l->depth : 0;
+        int rd = r ? r->depth : 0;
+        e->depth = 1 + std::max(ld, rd);
+        if (e->depth > kMaxDepth) {
+            failed = true;
+            return std::make_shared<Expr>();
+        }
+        e->lhs = std::move(l);
+        e->rhs = std::move(r);
+        return e;
+    }
+
     std::shared_ptr<Expr> ParseUnary() {
         if (failed) {
             return std::make_shared<Expr>();
@@ -6378,8 +6413,7 @@ class Parser {
             if (!EnterDepth()) {
                 return std::make_shared<Expr>();
             }
-            auto e = std::make_shared<Expr>();
-            e->kind = Expr::Unary; e->op = TokKind::Minus; e->lhs = ParseUnary();
+            auto e = MakeUnary(TokKind::Minus, ParseUnary());
             LeaveDepth();
             return e;
         }
@@ -6387,8 +6421,7 @@ class Parser {
             if (!EnterDepth()) {
                 return std::make_shared<Expr>();
             }
-            auto e = std::make_shared<Expr>();
-            e->kind = Expr::Unary; e->op = TokKind::Bang; e->lhs = ParseUnary();
+            auto e = MakeUnary(TokKind::Bang, ParseUnary());
             LeaveDepth();
             return e;
         }
@@ -6404,9 +6437,7 @@ class Parser {
                 break;
             }
             TokKind op = Next().kind;
-            auto e = std::make_shared<Expr>();
-            e->kind = Expr::Binary; e->op = op; e->lhs = std::move(l); e->rhs = ParseUnary();
-            l = std::move(e);
+            l = MakeBinary(op, std::move(l), ParseUnary());
         }
         return l;
     }
@@ -6420,9 +6451,7 @@ class Parser {
                 break;
             }
             TokKind op = Next().kind;
-            auto e = std::make_shared<Expr>();
-            e->kind = Expr::Binary; e->op = op; e->lhs = std::move(l); e->rhs = ParseMul();
-            l = std::move(e);
+            l = MakeBinary(op, std::move(l), ParseMul());
         }
         return l;
     }
@@ -6438,9 +6467,7 @@ class Parser {
                 break;
             }
             TokKind op = Next().kind;
-            auto e = std::make_shared<Expr>();
-            e->kind = Expr::Binary; e->op = op; e->lhs = std::move(l); e->rhs = ParseAdd();
-            l = std::move(e);
+            l = MakeBinary(op, std::move(l), ParseAdd());
         }
         return l;
     }
@@ -6453,9 +6480,7 @@ class Parser {
                 failed = true;
                 break;
             }
-            auto e = std::make_shared<Expr>();
-            e->kind = Expr::Binary; e->op = TokKind::And; e->lhs = std::move(l); e->rhs = ParseCmp();
-            l = std::move(e);
+            l = MakeBinary(TokKind::And, std::move(l), ParseCmp());
         }
         return l;
     }
@@ -6468,9 +6493,7 @@ class Parser {
                 failed = true;
                 break;
             }
-            auto e = std::make_shared<Expr>();
-            e->kind = Expr::Binary; e->op = TokKind::Or; e->lhs = std::move(l); e->rhs = ParseAnd();
-            l = std::move(e);
+            l = MakeBinary(TokKind::Or, std::move(l), ParseAnd());
         }
         return l;
     }
@@ -7291,6 +7314,7 @@ void DrawCustomScenery(CustomScenery& cs, Graphics& g, REAL ox, REAL oy, REAL W,
     float dayMix = 1.0f, goldenMix = 0.0f;
     if (g_settings.skyAtmosphere == SkyAtmosphere::Night) dayMix = 0.0f;
     else if (g_settings.skyAtmosphere == SkyAtmosphere::Day) dayMix = 1.0f;
+    else if (g_settings.skyAtmosphere == SkyAtmosphere::Sunset) { dayMix = 0.55f; goldenMix = 1.0f; }
     else GetDaylightAndGoldenMix(st, dayMix, goldenMix);
     if (isNight && g_settings.skyAtmosphere == SkyAtmosphere::Auto) dayMix = std::min(dayMix, 0.15f);
     float nightMix = 1.0f - dayMix;
@@ -7523,6 +7547,9 @@ void DrawCustomFace(CustomClockFace& cf, Graphics& g, REAL ox, REAL oy, REAL W, 
         dayMix = 0.0f;
     } else if (g_settings.skyAtmosphere == SkyAtmosphere::Day) {
         dayMix = 1.0f;
+    } else if (g_settings.skyAtmosphere == SkyAtmosphere::Sunset) {
+        dayMix = 0.55f;
+        goldenMix = 1.0f;
     } else {
         GetDaylightAndGoldenMix(st, dayMix, goldenMix);
     }
@@ -9060,6 +9087,9 @@ void DrawSkyAtmosphere(Graphics& g, REAL ox, REAL oy, REAL W, REAL H, const SYST
         daylightMix = 0.0f;
     } else if (g_settings.skyAtmosphere == SkyAtmosphere::Day) {
         daylightMix = 1.0f;
+    } else if (g_settings.skyAtmosphere == SkyAtmosphere::Sunset) {
+        daylightMix = 0.55f;
+        goldenMix = 1.0f;
     } else {
         GetDaylightAndGoldenMix(st, daylightMix, goldenMix);
     }
@@ -9768,6 +9798,7 @@ void DrawWaterReflections(Graphics& g, REAL ox, REAL oy, REAL W,
     float daylightMix = 1.0f, goldenMix = 0.0f;
     if (g_settings.skyAtmosphere == SkyAtmosphere::Night) daylightMix = 0.0f;
     else if (g_settings.skyAtmosphere == SkyAtmosphere::Day) daylightMix = 1.0f;
+    else if (g_settings.skyAtmosphere == SkyAtmosphere::Sunset) { daylightMix = 0.55f; goldenMix = 1.0f; }
     else GetDaylightAndGoldenMix(st, daylightMix, goldenMix);
     bool isNight = IsEasterEggNight(st);
     float nightMix = std::max(isNight ? 1.0f : 0.0f, 1.0f - daylightMix);
@@ -9855,6 +9886,7 @@ void DrawSunMoonReflection(Graphics& g, REAL ox, REAL oy, REAL W,
     float daylightMix = 1.0f, goldenMix = 0.0f;
     if (g_settings.skyAtmosphere == SkyAtmosphere::Night) daylightMix = 0.0f;
     else if (g_settings.skyAtmosphere == SkyAtmosphere::Day) daylightMix = 1.0f;
+    else if (g_settings.skyAtmosphere == SkyAtmosphere::Sunset) { daylightMix = 0.55f; goldenMix = 1.0f; }
     else GetDaylightAndGoldenMix(st, daylightMix, goldenMix);
 
     float nightMix = 1.0f - daylightMix;
@@ -9945,6 +9977,14 @@ void DrawSunMoonReflection(Graphics& g, REAL ox, REAL oy, REAL W,
     }
 }
 
+static bool IsDesertSceneryActive() {
+    return (_wcsicmp(g_settings.customShore1.c_str(), L"Desert.wdcscene") == 0) ||
+           (_wcsicmp(g_settings.customShore2.c_str(), L"Desert.wdcscene") == 0) ||
+           (_wcsicmp(g_settings.customShore3.c_str(), L"Desert.wdcscene") == 0);
+}
+
+static bool g_previewForceDesertHaze = false;
+
 void DrawWeatherLayer(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
                       REAL w0Y, REAL w0A, REAL w0P, bool hasWave,
                       const SYSTEMTIME& st, double pTime, REAL s, bool isDark) {
@@ -9961,6 +10001,9 @@ void DrawWeatherLayer(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
         float goldenMix = 0.0f;
         if (g_settings.skyAtmosphere == SkyAtmosphere::Night) {
             nightMix = 1.0f;
+        } else if (g_settings.skyAtmosphere == SkyAtmosphere::Sunset) {
+            nightMix = 0.25f;
+            goldenMix = 1.0f;
         } else if (g_settings.skyAtmosphere == SkyAtmosphere::Auto) {
             float daylightMix = 1.0f;
             GetDaylightAndGoldenMix(st, daylightMix, goldenMix);
@@ -10183,15 +10226,44 @@ void DrawWeatherLayer(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
     }
 
     if (wSnow > 0.01f) {
-        int count = 24;
-        for (int i = 0; i < count; ++i) {
-            double u = std::fmod(pTime * 0.24 + i * 0.173, 1.0);
-            float baseFrac = std::fmod(i * 0.413f + 0.05f, 1.0f);
-            REAL sx = ox + W * baseFrac + std::sin(static_cast<REAL>(pTime * 1.6 + i * 1.3)) * 8.0f * s;
-            REAL sy = oy + static_cast<REAL>(u) * (H * 0.92f);
-            REAL sr = (1.3f + (i % 3) * 0.65f) * s;
-            BYTE alpha = static_cast<BYTE>(ClampFloat(std::sin(static_cast<REAL>(u * kPi)) * 215.0f * wSnow, 0.0f, 230.0f));
-            Gfx::FillE(g, Color(alpha, 246, 250, 255), sx - sr, sy - sr, sr * 2.0f, sr * 2.0f);
+        if (IsDesertSceneryActive() || g_previewForceDesertHaze) {
+            // Desert Haze: warm drifting sandy/golden mist strictly over the scene (clipped above Wave 1)
+            GraphicsState hzClip = g.Save();
+            if (hasWave) {
+                GraphicsPath aboveW1;
+                BuildWavePath(aboveW1, ox, oy, W, H, w0Y, w0A, w0P, 1.00f, false, 0);
+                g.SetClip(&aboveW1, CombineModeIntersect);
+            }
+            REAL hTop = oy + H * 0.16f;
+            REAL hBot = hasWave ? (oy + w0Y + w0A + 2.0f * s) : (oy + H * 0.96f);
+            if (hBot > hTop + 2.0f) {
+                LinearGradientBrush hazeBg(
+                    PointF(ox, hTop), PointF(ox, hBot),
+                    Color(0, 232, 198, 138),
+                    Color(static_cast<BYTE>(ClampFloat(72.0f * wSnow, 0.0f, 95.0f)), 228, 186, 118));
+                g.FillRectangle(&hazeBg, ox, hTop, W, hBot - hTop);
+            }
+            for (int hb = 0; hb < 4; ++hb) {
+                float drift = std::sin(static_cast<float>(pTime * 0.35 + hb * 1.6)) * 18.0f * s;
+                REAL hy = hasWave ? (oy + w0Y - (48.0f - hb * 10.0f) * s) : (oy + H * (0.34f + hb * 0.12f));
+                REAL hw = W * (0.48f + (hb % 2) * 0.18f);
+                REAL hx = ox + (W - hw) * 0.5f + drift;
+                REAL hh = (10.0f + (hb % 2) * 5.0f) * s;
+                BYTE ha = static_cast<BYTE>(ClampFloat((42.0f + (hb % 2) * 14.0f) * wSnow, 0.0f, 68.0f));
+                Gfx::FillE(g, Color(ha, 242, 212, 152), hx, hy, hw, hh);
+            }
+            g.Restore(hzClip);
+        } else {
+            int count = 24;
+            for (int i = 0; i < count; ++i) {
+                double u = std::fmod(pTime * 0.24 + i * 0.173, 1.0);
+                float baseFrac = std::fmod(i * 0.413f + 0.05f, 1.0f);
+                REAL sx = ox + W * baseFrac + std::sin(static_cast<REAL>(pTime * 1.6 + i * 1.3)) * 8.0f * s;
+                REAL sy = oy + static_cast<REAL>(u) * (H * 0.92f);
+                REAL sr = (1.3f + (i % 3) * 0.65f) * s;
+                BYTE alpha = static_cast<BYTE>(ClampFloat(std::sin(static_cast<REAL>(u * kPi)) * 215.0f * wSnow, 0.0f, 230.0f));
+                Gfx::FillE(g, Color(alpha, 246, 250, 255), sx - sr, sy - sr, sr * 2.0f, sr * 2.0f);
+            }
         }
     }
 }
@@ -12001,7 +12073,7 @@ static void BuildFluentSceneryModes(const ThumbItem& req) {
     };
     static const ModeDef kModes[6] = {
         { L"Day (Clear)",   L"Sky: Day \u00B7 Sunny",        SkyAtmosphere::Day,   12,  0, WeatherMode::Sunny, false, false },
-        { L"Sunset",        L"Sky: Auto \u00B7 Golden Hour", SkyAtmosphere::Auto,  17, 45, WeatherMode::Off,   true,  false },
+        { L"Sunset",        L"Sky: Sunset \u00B7 Golden Hour", SkyAtmosphere::Sunset, 17, 45, WeatherMode::Off,   true,  false },
         { L"Night (Clear)", L"Sky: Night \u00B7 Clear",      SkyAtmosphere::Night, 22,  0, WeatherMode::Off,   false, true  },
         { L"Rain",          L"Sky: Day \u00B7 Rain",         SkyAtmosphere::Day,   12,  0, WeatherMode::Rain,  false, false },
         { L"Storm",         L"Sky: Night \u00B7 Storm",      SkyAtmosphere::Night, 22,  0, WeatherMode::Storm, false, true  },
@@ -12027,10 +12099,19 @@ static void BuildFluentSceneryModes(const ThumbItem& req) {
     g_settings.bottomContent = BottomContent::WaveDate;
     g_cloudAnimTime = 2.0;
 
+    bool isDesertReq = (req.isCustom && _wcsicmp(req.customFile.c_str(), L"Desert.wdcscene") == 0);
+    g_previewForceDesertHaze = isDesertReq;
+
     std::vector<ThumbItem> out;
     const int tw = 260, th = 126;
     for (int i = 0; i < 6; ++i) {
         const auto& md = kModes[i];
+        std::wstring mTitle = md.title;
+        std::wstring mSub = md.sub;
+        if (isDesertReq && md.wm == WeatherMode::Snow) {
+            mTitle = L"Haze";
+            mSub = L"Sky: Day \u00B7 Desert Haze";
+        }
         g_settings.skyAtmosphere = md.sky;
         g_settings.weatherMode = md.wm;
         SYSTEMTIME st{};
@@ -12066,8 +12147,13 @@ static void BuildFluentSceneryModes(const ThumbItem& req) {
             LinearGradientBrush bg(PointF(0, 0), PointF(0, static_cast<REAL>(th)), Color(255, 58, 74, 98), Color(255, 118, 134, 158));
             tg.FillRectangle(&bg, 0, 0, tw, th);
         } else if (md.wm == WeatherMode::Snow) {
-            LinearGradientBrush bg(PointF(0, 0), PointF(0, static_cast<REAL>(th)), Color(255, 96, 122, 156), Color(255, 198, 214, 232));
-            tg.FillRectangle(&bg, 0, 0, tw, th);
+            if (isDesertReq) {
+                LinearGradientBrush bg(PointF(0, 0), PointF(0, static_cast<REAL>(th)), Color(255, 198, 166, 122), Color(255, 242, 218, 174));
+                tg.FillRectangle(&bg, 0, 0, tw, th);
+            } else {
+                LinearGradientBrush bg(PointF(0, 0), PointF(0, static_cast<REAL>(th)), Color(255, 96, 122, 156), Color(255, 198, 214, 232));
+                tg.FillRectangle(&bg, 0, 0, tw, th);
+            }
         } else {
             LinearGradientBrush bg(PointF(0, 0), PointF(0, static_cast<REAL>(th)), Color(255, 86, 146, 208), Color(255, 198, 224, 246));
             tg.FillRectangle(&bg, 0, 0, tw, th);
@@ -12103,8 +12189,8 @@ static void BuildFluentSceneryModes(const ThumbItem& req) {
         DrawWeatherLayer(tg, 0.0f, 0.0f, static_cast<REAL>(tw), static_cast<REAL>(th), w0Y, w0A, w0P, true, st, 2.0, s, md.darkWave);
 
         ThumbItem item;
-        item.title = md.title;
-        item.subtitle = md.sub;
+        item.title = mTitle;
+        item.subtitle = mSub;
         item.slot = req.slot;
         item.isCustom = req.isCustom;
         item.builtInVal = req.builtInVal;
@@ -12123,6 +12209,7 @@ static void BuildFluentSceneryModes(const ThumbItem& req) {
         out.push_back(std::move(item));
     }
 
+    g_previewForceDesertHaze = false;
     g_settings.skyAtmosphere = origSky;
     g_settings.weatherMode = origWm;
     g_settings.weatherAffectsProps = origWap;
@@ -12251,7 +12338,7 @@ void ApplySerializedPreset(const std::wstring& data) {
         else if (k == L"sh2") g_settings.shorelineProp2 = (v == 1 || v == 3) ? ShorelineProp2::Forest : ShorelineProp2::Off;
         else if (k == L"blueW") g_settings.waveColorTheme = (v != 0) ? 1 : 0;
         else if (k == L"weather") g_settings.weatherMode = static_cast<WeatherMode>(ClampInt(v, 0, 5));
-        else if (k == L"atmos") g_settings.skyAtmosphere = static_cast<SkyAtmosphere>(ClampInt(v, 0, 3));
+        else if (k == L"atmos") g_settings.skyAtmosphere = static_cast<SkyAtmosphere>(ClampInt(v, 0, 4));
         else if (k == L"bottom") g_settings.bottomContent = static_cast<BottomContent>(ClampInt(v, 0, 2));
     }
     if (!g_settings.customShore3.empty()) {
@@ -13663,14 +13750,17 @@ static std::vector<Card> BuildPageCards(int page, bool showAll = false) {
             int wm = static_cast<int>(s_draft.weatherMode);
             Card c1; c1.section = L"Day / Night Sky Atmosphere";
             c1.rows.push_back(mkCmb(L"Sky Atmosphere Mode", L"Controls Sun, Moon, Stars, Golden Hour & scenery day/night", reinterpret_cast<int*>(&s_draft.skyAtmosphere),
-                                    {{L"Off",0},{L"Auto (Follow Clock Time)",1},{L"Always Day (Sun)",2},{L"Always Night (Moon & Stars)",3}}));
+                                    {{L"Off",0},{L"Auto (Follow Clock Time)",1},{L"Always Day (Sun)",2},{L"Always Night (Moon & Stars)",3},{L"Always Sunset (Golden Hour)",4}}));
             c1.rows.push_back(mkTog(L"Sun / Moon Reflection on Wave 2", L"Shimmering solar or lunar shimmer across the middle wave", &s_draft.propSunMoonReflections));
             c1.rows.push_back(mkSld(L"Sky Atmosphere Opacity", L"Opacity of Sun, Moon, Stars & horizon glow", &s_draft.skyAtmosOpacityPct, 20, 100, L"%", 100));
             cs.push_back(std::move(c1));
 
             Card cW; cW.section = L"Atmospheric Weather";
+            bool isDesertDraft = (_wcsicmp(s_draft.customShore1.c_str(), L"Desert.wdcscene") == 0) ||
+                                 (_wcsicmp(s_draft.customShore2.c_str(), L"Desert.wdcscene") == 0) ||
+                                 (_wcsicmp(s_draft.customShore3.c_str(), L"Desert.wdcscene") == 0);
             cW.rows.push_back(mkCmb(L"Weather Mode", L"Weather effects across sky, waves & sceneries", reinterpret_cast<int*>(&s_draft.weatherMode),
-                                    {{L"Clear",0},{L"Rain",1},{L"Snow",2},{L"Storm (Rain + Lightning)",3},{L"Sunny / Moonlit",4},{L"Random (Auto Cycle)",5}}));
+                                    {{L"Clear",0},{L"Rain",1},{isDesertDraft ? L"Haze" : L"Snow",2},{L"Storm (Rain + Lightning)",3},{L"Sunny / Moonlit",4},{L"Random (Auto Cycle)",5}}));
             if (showAll || wm == 5) {
                 cW.rows.push_back(mkTog(L"Randomize Duration (10\u20133600 s)", L"Pick a fresh random interval for each weather change", &s_draft.weatherRandomTime, true));
                 if (showAll || !s_draft.weatherRandomTime)
@@ -16681,10 +16771,16 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
 
     HWND ctrl = CreateWindowExW(0, kWndClassName, L"WaveClockCtrl", 0,
                                 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    // Hidden top-level listener so Explorer's TaskbarCreated broadcast is still
+    // received when clock windows are attached as WS_CHILD of WorkerW.
+    HWND bcastHwnd = CreateWindowExW(0, kWndClassName, L"WaveClockBcast", 0,
+                                     0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
     g_controllerHwnd.store(ctrl);
-    RefreshCustomFacesMailbox();
-    BuildFluentFaceThumbs();
-    { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; g_fluentCustomPresets = ListCustomPresetNames(); }
+    {
+        std::lock_guard<std::mutex> lk(g_fluentMtx);
+        g_fluentSavedSnap = g_settings;
+        g_fluentCustomPresets = ListCustomPresetNames();
+    }
     CreateClockInstances();
     g_threadStartOk = (ctrl != nullptr);
     if (g_readyEvent) SetEvent(g_readyEvent);
@@ -16699,6 +16795,7 @@ DWORD WINAPI ClockThreadProc(LPVOID) {
     }
 
     g_controllerHwnd.store(nullptr);
+    if (bcastHwnd) DestroyWindow(bcastHwnd);
     if (ctrl) DestroyWindow(ctrl);
     DestroyAllInstances();
     g_noiseTile.reset();
