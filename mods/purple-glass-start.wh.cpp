@@ -43860,5 +43860,9 @@ BOOL Wh_ModInit(){
 void Wh_ModAfterInit(){if(taskShell)TaskPane::Wh_ModAfterInit();else StartPane::Wh_ModAfterInit();}
 void Wh_ModUninit(){if(taskShell)TaskPane::Wh_ModUninit();else StartPane::Wh_ModUninit();}
 void Wh_ModSettingsChanged(){if(taskShell)TaskPane::Wh_ModSettingsChanged();else StartPane::Wh_ModSettingsChanged();}
-__declspec(dllexport) STDAPI DllGetClassObject(REFCLSID c,REFIID i,LPVOID* p){return taskShell? TaskPane::DllGetClassObject(c,i,p):StartPane::DllGetClassObject(c,i,p);}
-__declspec(dllexport) STDAPI DllCanUnloadNow(){return winrt::get_module_lock()?S_FALSE:S_OK;}
+// The Windows SDK already declares these two COM functions without dllexport.
+// Use distinct C++ identifiers with the required COM names in the export table.
+__declspec(dllexport) STDAPI PurpleGetClassObject(REFCLSID, REFIID, LPVOID*) __asm__("DllGetClassObject");
+__declspec(dllexport) STDAPI PurpleCanUnloadNow() __asm__("DllCanUnloadNow");
+STDAPI PurpleGetClassObject(REFCLSID c,REFIID i,LPVOID* p){return taskShell? TaskPane::DllGetClassObject(c,i,p):StartPane::DllGetClassObject(c,i,p);}
+STDAPI PurpleCanUnloadNow(){return winrt::get_module_lock()?S_FALSE:S_OK;}
