@@ -65,8 +65,9 @@
 
 Widgets (weather), Start, apps, tray icons and clock sit on one floating bar,
 and the taskbar always hides automatically. It works with the taskbar at the
-bottom or at the top. With the taskbar on the left or right side, where Windows
-doesn't hide it, the mod does nothing until it is horizontal again.
+bottom or at the top. From Windows build 26340 it also works on the left or
+right side, in a simpler form (see below); before that build, where Windows
+doesn't hide such a taskbar, the mod does nothing until it is horizontal again.
 
 ![Screenshot](https://raw.githubusercontent.com/dpnnl/win11-floating-taskbar/main/screenshot.png)
 
@@ -125,6 +126,12 @@ pixels past its place, as that is what fits in the taskbar window.
 With "Show the taskbar on the empty desktop", a monitor without visible app
 windows keeps its taskbar shown.
 
+On the left or right side the bar is as thick as at the bottom, the buttons,
+Widgets and tray stay where Windows puts them along it, and "Width" is a percentage
+of the height of the screen. The elastic bounce moves towards that side, and
+Quick Settings, the hidden icons menu and the Widgets board open beside the bar.
+The calendar/notifications is left where Windows puts it.
+
 Don't enable it together with another floating taskbar mod.
 
 **Safety:** the mod starts along with Explorer. If Explorer closes unexpectedly
@@ -139,8 +146,8 @@ To try again, disable and enable the mod, or change one of its settings.
 - width: 0
   $name: Width
   $description: >-
-    Width of the floating bar, as a percentage of the screen width (1-100). 0 is
-    as wide as its content.
+    Width of the floating bar, as a percentage of the screen width (1-100), or
+    of its height with the taskbar on a side. 0 is as wide as its content.
 - showTaskbarOnDesktop: false
   $name: Show the taskbar on the empty desktop
   $description: On a monitor without visible app windows, the taskbar stays shown.
@@ -298,6 +305,9 @@ constexpr double kDockTaskbarHeight =
     2 * kDockGap + kDockHighlight + 2 * (kDockPadding + kDockItemInset);
 constexpr int kDockMaxResizeAttempts = 4;
 constexpr double kDockRadius = 8;
+// From this build on, Windows auto-hides a vertical taskbar. Before it, a
+// vertical taskbar froze with auto-hide forced.
+constexpr DWORD kVerticalAutoHideBuild = 26340;
 // The "Elastic bounce" animation. The bar goes past its place by 1 DIP less than
 // the gap around the background, as the window clips whatever leaves it.
 constexpr UINT kBounceShowMs = 433;
@@ -333,7 +343,9 @@ struct DockShape {
     wuc::CompositionClip clip{nullptr};
     wuc::ShapeVisual border{nullptr};
     wuc::CompositionColorBrush brush{nullptr};
-    // Scalars "left", "right", "height" and the fallback timer "t".
+    // Scalars "left", "right", "height" and the fallback timer "t". On a
+    // vertical taskbar, "left" and "right" are the top and bottom ends, and
+    // "height" is the thickness.
     wuc::CompositionPropertySet ends{nullptr};
     std::vector<DockItem> items;
     // Position of the repeater's parent, and widths reserved for Widgets and
@@ -353,7 +365,8 @@ struct DockShape {
 struct DockBounce {
     // The translated element, an ancestor of everything on the bar.
     wux::UIElement element{nullptr};
-    // Scalar "y", the offset from the shown position.
+    // Scalar "y", the offset from the shown position: horizontal on a
+    // vertical taskbar.
     wuc::CompositionPropertySet offset{nullptr};
     wuc::CompositionScopedBatch batch{nullptr};
     // Revoked by token: the batch has no weak references, which auto_revoke
@@ -366,6 +379,8 @@ struct DockBounce {
 struct Dock {
     HWND window = nullptr;
     bool primary = false;
+    // Made for a taskbar at the left or right side.
+    bool vertical = false;
     wux::FrameworkElement content{nullptr};
     wux::FrameworkElement frame{nullptr};
     wux::FrameworkElement root{nullptr};
@@ -390,9 +405,10 @@ struct Dock {
     wux::FrameworkElement::LayoutUpdated_revoker layout;
     bool tall = false;
     int failures = 0;
-    // Horizontal span, in window pixels, that the window region is limited to.
-    int regionLeft = 0;
-    int regionRight = 0;
+    // Span along the taskbar, in window pixels, that the window region is
+    // limited to.
+    int regionStart = 0;
+    int regionEnd = 0;
     DockShape shape;
     DockBounce bounce;
     // Explorer's own region, to clip and later to give back.
@@ -431,7 +447,10 @@ struct ModState {
     std::vector<HideState> hideStates;
     // The last decision for each taskbar, to bounce only when it changes.
     std::vector<std::pair<HWND, bool>> expansions;
-    // The taskbar is vertical: everything is undone until it isn't.
+    // The taskbar is at the left or right side.
+    bool vertical = false;
+    // It is, and Windows can't hide it there: everything is undone until it
+    // isn't.
     bool suspended = false;
 };
 
@@ -869,11 +888,12 @@ DWORD WINAPI AppBarThreadProc(void*) {
 // Only the normal size (48) changes. The new height is set directly on the
 // TaskbarFrame, where taskbar.dll takes the window height from, and
 // GetFrameSize keeps it when Windows recalculates. If the window does not
-// follow, everything reverts to 48.
+// follow, everything reverts to 48. A taskbar at a side gets the same as its
+// width.
 
 std::atomic<bool> g_tallTaskbar{false};
 
-// Windows doesn't auto-hide a taskbar at the left or right side.
+// At the left or right side of the screen.
 bool IsTaskbarVertical() {
     RECT rect{};
     return GetWindowRect(g_taskbarWnd, &rect) &&
@@ -888,6 +908,30 @@ bool IsTaskbarAtTop() {
                MonitorFromWindow(g_taskbarWnd, MONITOR_DEFAULTTONEAREST),
                &info) &&
            rect.top + rect.bottom < info.rcMonitor.top + info.rcMonitor.bottom;
+}
+
+// The primary taskbar is on the primary monitor. Its window is not asked for the
+// monitor: while collapsed, most of it may be on the one next to it.
+bool IsTaskbarAtLeft() {
+    RECT rect{};
+    MONITORINFO info{.cbSize = sizeof(info)};
+    return IsTaskbarVertical() && GetWindowRect(g_taskbarWnd, &rect) &&
+           GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY),
+                           &info) &&
+           rect.left + rect.right < info.rcMonitor.left + info.rcMonitor.right;
+}
+
+bool CanHideVerticalTaskbar() {
+    static const bool supported = [] {
+        // Not subject to the manifest of the process, unlike GetVersionEx.
+        using RtlGetVersion_t = LONG(WINAPI*)(OSVERSIONINFOW*);
+        auto rtlGetVersion = reinterpret_cast<RtlGetVersion_t>(GetProcAddress(
+            GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+        OSVERSIONINFOW version{.dwOSVersionInfoSize = sizeof(version)};
+        return rtlGetVersion && rtlGetVersion(&version) == 0 &&
+               version.dwBuildNumber >= kVerticalAutoHideBuild;
+    }();
+    return supported;
 }
 
 int TallDockHeight() {
@@ -937,9 +981,15 @@ void WINAPI TrayUI_GetMinSize_Hook(void* pThis,
     TrayUI_GetMinSize_Original(pThis, monitor, size);
     UINT dpiX = 96, dpiY = 96;
     GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
-    if (g_tallTaskbar &&
-        size->cy == MulDiv(static_cast<int>(kNativeTaskbarHeight), dpiY, 96)) {
-        size->cy = MulDiv(static_cast<int>(kDockTaskbarHeight), dpiY, 96);
+    if (!g_tallTaskbar) {
+        return;
+    }
+    // The thickness is cy, or cx at a side.
+    bool vertical = IsTaskbarVertical();
+    LONG& thickness = vertical ? size->cx : size->cy;
+    UINT dpi = vertical ? dpiX : dpiY;
+    if (thickness == MulDiv(static_cast<int>(kNativeTaskbarHeight), dpi, 96)) {
+        thickness = MulDiv(static_cast<int>(kDockTaskbarHeight), dpi, 96);
     }
 }
 
@@ -960,11 +1010,12 @@ bool CanResizeTaskbar() {
            TrayUI_HandleSettingChange_Original;
 }
 
-bool HasTaskbarHeight(HWND window, double height) {
+// The height, or the width of a taskbar at a side.
+bool HasTaskbarThickness(HWND window, double thickness) {
     RECT rect{};
     return GetWindowRect(window, &rect) &&
-           rect.bottom - rect.top == MulDiv(static_cast<int>(height),
-                                            GetDpiForWindow(window), 96);
+           std::min(rect.bottom - rect.top, rect.right - rect.left) ==
+               MulDiv(static_cast<int>(thickness), GetDpiForWindow(window), 96);
 }
 
 // Makes the taskbar read the height again and resize its windows.
@@ -991,47 +1042,62 @@ void RefreshTaskbarSize() {
 // Windows keeps the buttons centered. TaskbarFrameRepeater must not get a RenderTransform: Windows
 // animates the TransformMatrix of its Visual when collapsing and showing the
 // taskbar, and XAML would overwrite that animation.
+//
+// On a vertical taskbar the margins are at the sides and nothing moves along it:
+// the background covers the buttons, Widgets and the tray where Windows puts
+// them. Across it, the RootGrid is shifted to center them.
 
 using SetWindowRgn_t = decltype(&SetWindowRgn);
 SetWindowRgn_t SetWindowRgn_Original;
 
 // The mouse only reaches the taskbar where it is drawn: its window region is cut
-// to the current width of the background, so the rest of the screen edge neither
-// reveals it nor blocks clicks. Only the horizontal span is ours; the rows are
-// whatever Explorer set.
+// to the current length of the background, so the rest of the screen edge neither
+// reveals it nor blocks clicks. Only the span along the taskbar is ours; across
+// it, the region is whatever Explorer set.
 HRGN CreateDockRegion(Dock const& dock) {
-    RECT rect{dock.regionLeft, 0, dock.regionRight, SHRT_MAX};
+    RECT rect = dock.vertical
+                    ? RECT{0, dock.regionStart, SHRT_MAX, dock.regionEnd}
+                    : RECT{dock.regionStart, 0, dock.regionEnd, SHRT_MAX};
     if (dock.hasNativeRegion) {
         RECT native = dock.nativeRegion;
-        rect.left = std::max(rect.left, native.left);
-        rect.right = std::min(rect.right, native.right);
-        if (!dock.bounce.hiding) {
-            rect.top = native.top;
-            rect.bottom = native.bottom;
+        if (dock.vertical) {
+            rect.top = std::max(rect.top, native.top);
+            rect.bottom = std::min(rect.bottom, native.bottom);
+            if (!dock.bounce.hiding) {
+                rect.left = native.left;
+                rect.right = native.right;
+            }
+        } else {
+            rect.left = std::max(rect.left, native.left);
+            rect.right = std::min(rect.right, native.right);
+            if (!dock.bounce.hiding) {
+                rect.top = native.top;
+                rect.bottom = native.bottom;
+            }
         }
     }
     return CreateRectRgnIndirect(&rect);
 }
 
-void ApplyDockRegion(Dock& dock, int left, int right) {
-    if (!SetWindowRgn_Original || right <= left ||
-        (left == dock.regionLeft && right == dock.regionRight)) {
+void ApplyDockRegion(Dock& dock, int start, int end) {
+    if (!SetWindowRgn_Original || end <= start ||
+        (start == dock.regionStart && end == dock.regionEnd)) {
         return;
     }
-    if (dock.regionRight == 0) {
+    if (dock.regionEnd == 0) {
         int kind = GetWindowRgnBox(dock.window, &dock.nativeRegion);
         dock.hasNativeRegion = kind != ERROR;
     }
-    dock.regionLeft = left;
-    dock.regionRight = right;
+    dock.regionStart = start;
+    dock.regionEnd = end;
     SetWindowRgn_Original(dock.window, CreateDockRegion(dock), TRUE);
 }
 
 void RestoreDockRegion(Dock& dock) noexcept {
-    if (std::exchange(dock.regionRight, 0) == 0) {
+    if (std::exchange(dock.regionEnd, 0) == 0) {
         return;
     }
-    dock.regionLeft = 0;
+    dock.regionStart = 0;
     SetWindowRgn_Original(dock.window,
                           dock.hasNativeRegion
                               ? CreateRectRgnIndirect(&dock.nativeRegion)
@@ -1046,7 +1112,7 @@ int WINAPI SetWindowRgn_Hook(HWND hWnd, HRGN hRgn, BOOL bRedraw) {
         GetWindowThreadProcessId(g_taskbarWnd, nullptr) ==
             GetCurrentThreadId()) {
         for (auto& dock : g_state->docks) {
-            if (dock->window != hWnd || dock->regionRight == 0) {
+            if (dock->window != hWnd || dock->regionEnd == 0) {
                 continue;
             }
             dock->hasNativeRegion =
@@ -1056,7 +1122,8 @@ int WINAPI SetWindowRgn_Hook(HWND hWnd, HRGN hRgn, BOOL bRedraw) {
                 return SetWindowRgn_Original(hWnd, clipped, bRedraw);
             }
             if (dock->bounce.hiding) {
-                // Its rows are applied when the bounce ends.
+                // Its rows (columns at a side) are applied when the bounce
+                // ends.
                 CombineRgn(hRgn, clipped, nullptr, RGN_COPY);
             } else {
                 CombineRgn(hRgn, hRgn, clipped, RGN_AND);
@@ -1150,6 +1217,24 @@ void PlaceOnDock(Dock& dock,
 void SetTraySlide(Dock& dock, wuc::CompositionPropertySet const& bounce) {
     auto visual =
         wuxh::ElementCompositionPreview::GetElementVisual(dock.tray);
+    if (dock.vertical) {
+        // The slide is assumed to be sideways; both axes, in case it isn't.
+        auto icons =
+            wuxh::ElementCompositionPreview::GetElementVisual(dock.repeater);
+        auto slide = visual.Compositor().CreateExpressionAnimation(
+            bounce ? L"bounce.y + ends.lift"
+                   : L"icons.TransformMatrix._41 + ends.lift");
+        if (bounce) {
+            slide.SetReferenceParameter(L"bounce", bounce);
+        } else {
+            slide.SetReferenceParameter(L"icons", icons);
+        }
+        slide.SetReferenceParameter(L"ends", dock.shape.ends);
+        visual.StartAnimation(L"Translation.X", slide);
+        slide.Expression(bounce ? L"0" : L"icons.TransformMatrix._42");
+        visual.StartAnimation(L"Translation.Y", slide);
+        return;
+    }
     auto slide = visual.Compositor().CreateExpressionAnimation(
         bounce ? L"bounce.y + ends.lift"
                : L"icons.TransformMatrix._42 + ends.lift");
@@ -1193,6 +1278,17 @@ void FollowDockEnd(Dock& dock, wux::UIElement const& element, bool left) {
     }
 }
 
+// On a vertical taskbar the tray stays where Windows puts it, and only has to
+// slide with the buttons.
+void FollowTraySlide(Dock& dock) {
+    if (IsTrayFollowing(dock)) {
+        return;
+    }
+    wuxh::ElementCompositionPreview::SetIsTranslationEnabled(dock.tray, true);
+    dock.followers.push_back(dock.tray);
+    SetTraySlide(dock, nullptr);
+}
+
 void RestoreDockFollowers(Dock& dock) noexcept {
     for (auto const& element : dock.followers) {
         try {
@@ -1209,11 +1305,16 @@ void RestoreDockFollowers(Dock& dock) noexcept {
     dock.followers.clear();
 }
 
-// Ties the vertical position of a visual to the slide of the buttons.
+// Ties the position of a visual to the slide of the buttons: down or up, or
+// sideways on a vertical taskbar. The latter is an assumption, so both axes are
+// followed there.
 void FollowIconsSlide(Dock& dock, wuc::Visual const& visual) {
     auto animation = visual.Compositor().CreateExpressionAnimation(
-        L"Matrix4x4.CreateFromTranslation("
-        L"Vector3(0, icons.TransformMatrix._42, 0))");
+        dock.vertical ? L"Matrix4x4.CreateFromTranslation(Vector3("
+                        L"icons.TransformMatrix._41, "
+                        L"icons.TransformMatrix._42, 0))"
+                      : L"Matrix4x4.CreateFromTranslation("
+                        L"Vector3(0, icons.TransformMatrix._42, 0))");
     animation.SetReferenceParameter(
         L"icons",
         wuxh::ElementCompositionPreview::GetElementVisual(dock.repeater));
@@ -1288,7 +1389,41 @@ void SetFrameHeight(Dock& dock, double height) {
     }
 }
 
+void SetWidth(wux::FrameworkElement const& element, double width) {
+    if (element.Width() != width) {
+        element.Width(width);
+    }
+}
+
+void SetFrameWidth(Dock& dock, double width) {
+    SetWidth(dock.frame, width);
+    auto parent = wuxm::VisualTreeHelper::GetParent(dock.frame)
+                      .try_as<wux::FrameworkElement>();
+    if (parent && parent.Width() > 0) {
+        SetWidth(parent, width);
+    }
+}
+
+// The same for a taskbar at a side, where the thickness is the width.
+void ApplyDockWidth(Dock& dock) {
+    if (dock.repeater.Width() != kNativeTaskbarHeight) {
+        SaveValue(dock, dock.repeater, wux::FrameworkElement::WidthProperty());
+        dock.repeater.Width(kNativeTaskbarHeight);
+    }
+    if (dock.frame.MaxWidth() < kDockTaskbarHeight) {
+        SaveValue(dock, dock.frame,
+                  wux::FrameworkElement::MaxWidthProperty());
+        dock.frame.MaxWidth(kDockTaskbarHeight);
+    }
+    dock.tall = true;
+    SetFrameWidth(dock, kDockTaskbarHeight);
+}
+
 void ApplyDockHeight(Dock& dock) {
+    if (dock.vertical) {
+        ApplyDockWidth(dock);
+        return;
+    }
     // The buttons keep the native height, centered.
     if (dock.repeater.Height() != kNativeTaskbarHeight) {
         SaveValue(dock, dock.repeater,
@@ -1310,7 +1445,16 @@ void RestoreDockHeight(Dock& dock) noexcept {
         return;
     }
     try {
-        SetFrameHeight(dock, kNativeTaskbarHeight);
+        // Unset, the frame fills the window: for a side, and for a horizontal
+        // frame whose taskbar has just moved to one.
+        if (dock.vertical) {
+            SetFrameWidth(dock, NAN);
+        } else {
+            SetFrameHeight(dock,
+                           IsTaskbarVertical() && CanHideVerticalTaskbar()
+                               ? NAN
+                               : kNativeTaskbarHeight);
+        }
     } catch (...) {
     }
 }
@@ -1372,6 +1516,7 @@ void RestoreDockBounce(Dock& dock) noexcept {
         }
         auto visual = wuxh::ElementCompositionPreview::GetElementVisual(
             bounce.element);
+        visual.StopAnimation(L"Translation.X");
         visual.StopAnimation(L"Translation.Y");
         visual.Properties().InsertVector3(L"Translation", {});
         wuxh::ElementCompositionPreview::SetIsTranslationEnabled(bounce.element,
@@ -1381,7 +1526,7 @@ void RestoreDockBounce(Dock& dock) noexcept {
         }
     } catch (...) {
     }
-    if (bounce.hiding && dock.regionRight != 0) {
+    if (bounce.hiding && dock.regionEnd != 0) {
         SetWindowRgn_Original(dock.window, CreateDockRegion(dock), TRUE);
     }
 }
@@ -1403,9 +1548,11 @@ void OnBounceEnd(HWND window) noexcept {
 // end the translation is removed, so both resting states are Windows' own.
 void BounceDock(Dock& dock, bool show) {
     DockBounce& bounce = dock.bounce;
-    float height = static_cast<float>(dock.frame.ActualHeight());
-    // Down to the screen edge, or up with the taskbar at the top.
-    float hidden = IsTaskbarAtTop() ? -height : height;
+    float thickness = static_cast<float>(
+        dock.vertical ? dock.frame.ActualWidth() : dock.frame.ActualHeight());
+    // Towards the screen edge: down, up at the top, or to the side.
+    bool backwards = dock.vertical ? IsTaskbarAtLeft() : IsTaskbarAtTop();
+    float hidden = backwards ? -thickness : thickness;
 
     // A bounce that is still running is turned around from where it is.
     if (!bounce.element) {
@@ -1420,12 +1567,19 @@ void BounceDock(Dock& dock, bool show) {
         bounce.offset = visual.Compositor().CreatePropertySet();
         bounce.offset.InsertScalar(L"y", show ? hidden : 0);
         auto animation = visual.Compositor().CreateExpressionAnimation(
-            L"bounce.y - icons.TransformMatrix._42");
+            dock.vertical ? L"bounce.y - icons.TransformMatrix._41"
+                          : L"bounce.y - icons.TransformMatrix._42");
         animation.SetReferenceParameter(L"bounce", bounce.offset);
         animation.SetReferenceParameter(
             L"icons",
             wuxh::ElementCompositionPreview::GetElementVisual(dock.repeater));
-        visual.StartAnimation(L"Translation.Y", animation);
+        visual.StartAnimation(
+            dock.vertical ? L"Translation.X" : L"Translation.Y", animation);
+        if (dock.vertical) {
+            // In case the slide has a part along the bar (see SetTraySlide).
+            animation.Expression(L"-icons.TransformMatrix._42");
+            visual.StartAnimation(L"Translation.Y", animation);
+        }
     }
     // Every time: the tray may have been set up again since the bounce began.
     if (IsTrayFollowing(dock)) {
@@ -1657,7 +1811,7 @@ void AnimateDockEnds(Dock& dock,
     shape.changed = GetTickCount64();
 }
 
-DockShape CreateDockShape(wuc::Compositor const& compositor) {
+DockShape CreateDockShape(wuc::Compositor const& compositor, bool vertical) {
     DockShape shape;
     shape.ends = compositor.CreatePropertySet();
     for (PCWSTR name : {L"left", L"right", L"height", L"leftGoal", L"rightGoal",
@@ -1676,15 +1830,20 @@ DockShape CreateDockShape(wuc::Compositor const& compositor) {
         return geometry;
     };
     shape.clip = compositor.CreateGeometricClip(createRectangle(
-        static_cast<float>(kDockRadius), L"Vector2(ends.left, 0)",
-        L"Vector2(Max(ends.right - ends.left, 0), ends.height)"));
+        static_cast<float>(kDockRadius),
+        vertical ? L"Vector2(0, ends.left)" : L"Vector2(ends.left, 0)",
+        vertical ? L"Vector2(ends.height, Max(ends.right - ends.left, 0))"
+                 : L"Vector2(Max(ends.right - ends.left, 0), ends.height)"));
 
     // The stroke is centered on its line: inset by half to stay inside the clip.
     auto line = compositor.CreateSpriteShape(createRectangle(
         static_cast<float>(kDockRadius - 0.5),
-        L"Vector2(ends.left + 0.5, 0.5)",
-        L"Vector2(Max(ends.right - ends.left - 1, 0), "
-        L"Max(ends.height - 1, 0))"));
+        vertical ? L"Vector2(0.5, ends.left + 0.5)"
+                 : L"Vector2(ends.left + 0.5, 0.5)",
+        vertical ? L"Vector2(Max(ends.height - 1, 0), "
+                   L"Max(ends.right - ends.left - 1, 0))"
+                 : L"Vector2(Max(ends.right - ends.left - 1, 0), "
+                   L"Max(ends.height - 1, 0))"));
     shape.brush = compositor.CreateColorBrush();
     line.StrokeBrush(shape.brush);
     line.StrokeThickness(1);
@@ -1693,8 +1852,8 @@ DockShape CreateDockShape(wuc::Compositor const& compositor) {
     return shape;
 }
 
-// Clips BackgroundFill to the floating shape around `items`, or between
-// `fixedEnds`, and draws its border. The border is a child of the same Visual, so it follows the slide.
+// Clips BackgroundFill, of size `width` by `height`, to the floating shape around
+// `items`, or between `fixedEnds`, and draws its border. The border is a child of the same Visual, so it follows the slide.
 void SyncDockShape(Dock& dock,
                    std::vector<DockItem> items,
                    float origin,
@@ -1707,7 +1866,7 @@ void SyncDockShape(Dock& dock,
         wuxh::ElementCompositionPreview::GetElementVisual(dock.fill);
     DockShape& shape = dock.shape;
     if (!shape.clip) {
-        auto created = CreateDockShape(visual.Compositor());
+        auto created = CreateDockShape(visual.Compositor(), dock.vertical);
         wuxh::ElementCompositionPreview::SetElementChildVisual(dock.fill,
                                                                created.border);
         shape = std::move(created);
@@ -1715,7 +1874,7 @@ void SyncDockShape(Dock& dock,
     if (visual.Clip() != shape.clip) {
         visual.Clip(shape.clip);
     }
-    shape.ends.InsertScalar(L"height", height);
+    shape.ends.InsertScalar(L"height", dock.vertical ? width : height);
     shape.border.Size({width, height});
 
     // The brush changes with the theme; follow the native line's.
@@ -1776,7 +1935,107 @@ void RestoreDockShape(Dock& dock) noexcept {
     }
 }
 
+// Gives BackgroundFill the gap to the edges and hides the native line.
+void SetDockMargin(Dock& dock, wux::Thickness const& margin) {
+    if (dock.fill.Margin() != margin) {
+        SaveValue(dock, dock.fill, wux::FrameworkElement::MarginProperty());
+        dock.fill.Margin(margin);
+    }
+
+    if (dock.stroke.Opacity() != 0) {
+        SaveValue(dock, dock.stroke, wux::UIElement::OpacityProperty());
+        dock.stroke.Opacity(0);
+    }
+}
+
+// A taskbar at the left or right side keeps Windows' own places for everything
+// along it. The background reaches from the first element of the
+// repeater to the last, the tray included, or further for a set width, which is
+// a percentage of the height of the screen.
+void UpdateVerticalDock(Dock& dock) {
+    if (g_tallTaskbar) {
+        ApplyDockHeight(dock);
+    }
+    auto host = wuxm::VisualTreeHelper::GetParent(dock.fill)
+                    .as<wux::FrameworkElement>();
+    double width = host.ActualWidth();
+    double height = host.ActualHeight();
+    if (!(width > 0) || !(height > 0)) {
+        return;
+    }
+
+    // Layout positions in the window, without the slide.
+    double repeaterY = LayoutPosition(dock.repeater).Y;
+    double start = height;
+    double end = 0;
+    int count = wuxm::VisualTreeHelper::GetChildrenCount(dock.repeater);
+    for (int i = 0; i < count; i++) {
+        auto child = wuxm::VisualTreeHelper::GetChild(dock.repeater, i)
+                         .try_as<wux::FrameworkElement>();
+        if (!IsShown(child)) {
+            continue;
+        }
+        auto offset = child.ActualOffset();
+        // Recycled items are parked far off screen.
+        if (offset.x < -1000 || offset.y < -1000 || offset.y > height + 100) {
+            continue;
+        }
+        double y = repeaterY + offset.y;
+        start = std::min(start, y);
+        end = std::max(end, y + child.ActualHeight());
+    }
+    if (end <= start) {
+        return;
+    }
+    start -= kDockPadding;
+    end += kDockPadding;
+
+    double screenHeight = dock.content.ActualHeight();
+    if (g_width > 0) {
+        double length = std::min(screenHeight * g_width / 100,
+                                 screenHeight - 2 * kDockSideMargin);
+        start = std::min(start, (screenHeight - length) / 2);
+        end = std::max(end, (screenHeight + length) / 2);
+    }
+    start = std::max(start, kDockSideMargin);
+    end = std::min(end, screenHeight - kDockSideMargin);
+
+    // Windows puts the buttons off center, by the native line. The background is
+    // moved back by as much.
+    double gap = g_tallTaskbar ? kDockGap : kDockNativeGap;
+    double shift = std::round(dock.root.ActualWidth() / 2 -
+                              (dock.repeater.ActualOffset().x +
+                               dock.repeater.ActualWidth() / 2));
+    SetShift(dock, dock.root, shift, 0);
+    SetDockMargin(dock, {gap - shift, 0, gap + shift, 0});
+    SyncDockSlide(dock);
+    double fillY = LayoutPosition(dock.fill).Y;
+    SyncDockShape(dock, {}, 0, 0, 0,
+                  std::pair{static_cast<float>(start - fillY),
+                            static_cast<float>(end - fillY)},
+                  static_cast<float>(std::max(width - 2 * gap, 0.0)),
+                  static_cast<float>(height));
+    // Windows draws the tray without the repeater's centering, as on a
+    // horizontal taskbar.
+    dock.shape.ends.InsertScalar(
+        L"lift",
+        g_tallTaskbar ? static_cast<float>(
+                            (kDockTaskbarHeight - kNativeTaskbarHeight) / 2)
+                      : 0.0f);
+    if (IsShown(dock.tray)) {
+        FollowTraySlide(dock);
+    }
+
+    double scale = GetDpiForWindow(dock.window) / 96.0;
+    ApplyDockRegion(dock, static_cast<int>(std::floor(start * scale)),
+                    static_cast<int>(std::ceil(end * scale)));
+}
+
 void UpdateDock(Dock& dock) {
+    if (dock.vertical) {
+        UpdateVerticalDock(dock);
+        return;
+    }
     if (g_tallTaskbar) {
         ApplyDockHeight(dock);
     }
@@ -1879,16 +2138,7 @@ void UpdateDock(Dock& dock) {
     SetShift(dock, dock.root, shiftX, 0);
     // The width is left whole and clipped, so that no layout pass is needed while
     // the ends move.
-    wux::Thickness margin{0, gap, 0, gap};
-    if (dock.fill.Margin() != margin) {
-        SaveValue(dock, dock.fill, wux::FrameworkElement::MarginProperty());
-        dock.fill.Margin(margin);
-    }
-
-    if (dock.stroke.Opacity() != 0) {
-        SaveValue(dock, dock.stroke, wux::UIElement::OpacityProperty());
-        dock.stroke.Opacity(0);
-    }
+    SetDockMargin(dock, {0, gap, 0, gap});
     SyncDockSlide(dock);
     SyncDockShape(
         dock, std::move(items),
@@ -1975,7 +2225,7 @@ void SyncTaskbarHeight(ModState& state) {
                     [](auto const& dock) { return dock->primary; });
     if (!g_tallTaskbar) {
         if (state.resizeFailed || !primaryDock || !CanResizeTaskbar() ||
-            !HasTaskbarHeight(taskbar, kNativeTaskbarHeight)) {
+            !HasTaskbarThickness(taskbar, kNativeTaskbarHeight)) {
             return;
         }
         g_tallTaskbar = true;
@@ -1986,7 +2236,7 @@ void SyncTaskbarHeight(ModState& state) {
         RefreshTaskbarSize();
     }
 
-    if (HasTaskbarHeight(taskbar, kDockTaskbarHeight)) {
+    if (HasTaskbarThickness(taskbar, kDockTaskbarHeight)) {
         state.resizeAttempts = 0;
     } else if (++state.resizeAttempts < kDockMaxResizeAttempts) {
         RefreshTaskbarSize();
@@ -2074,6 +2324,7 @@ void CreateDock(ModState& state, HWND window, bool primary) {
     auto dock = std::make_unique<Dock>();
     dock->window = window;
     dock->primary = primary;
+    dock->vertical = state.vertical;
     dock->content = content;
     dock->frame = frame;
     dock->root = byName(frame, L"RootGrid");
@@ -2469,8 +2720,7 @@ void FollowExpansion(HWND taskbar, bool expand) {
     // g_state belongs to the taskbar thread.
     if (!g_bounceAnimation || g_unloading || !g_state ||
         GetWindowThreadProcessId(g_taskbarWnd, nullptr) !=
-            GetCurrentThreadId() ||
-        g_state->suspended) {
+            GetCurrentThreadId()) {
         return;
     }
 
@@ -2489,8 +2739,9 @@ void FollowExpansion(HWND taskbar, bool expand) {
     entry->second = expand;
 
     for (auto& dock : g_state->docks) {
-        // Only once the bar is set up.
-        if (dock->window != taskbar || !dock->slide) {
+        // Only once the bar is set up, for the side the taskbar is at.
+        if (dock->window != taskbar || !dock->slide ||
+            dock->vertical != IsTaskbarVertical()) {
             continue;
         }
         try {
@@ -2689,16 +2940,23 @@ void SyncDesktop(ModState& state) noexcept {
         std::vector<HWND> taskbars;
         // Empty until auto-hide is on, so that turning it on asks again.
         if (g_autoHideActive) {
+            bool vertical = IsTaskbarVertical();
             bool atTop = IsTaskbarAtTop();
+            bool atLeft = IsTaskbarAtLeft();
             for (HWND taskbar : FindTaskbarWindows()) {
                 RECT rect{};
-                // A collapsed taskbar is mostly off screen: its inner row still
-                // tells the monitor.
-                if (GetWindowRect(taskbar, &rect) &&
-                    isEmpty(MonitorFromPoint(
-                        {(rect.left + rect.right) / 2,
-                         atTop ? rect.bottom - 1 : rect.top},
-                        MONITOR_DEFAULTTONEAREST))) {
+                if (!GetWindowRect(taskbar, &rect)) {
+                    continue;
+                }
+                // A collapsed taskbar is mostly off screen: its inner row or
+                // column still tells the monitor.
+                POINT inner =
+                    vertical ? POINT{atLeft ? rect.right - 1 : rect.left,
+                                     (rect.top + rect.bottom) / 2}
+                             : POINT{(rect.left + rect.right) / 2,
+                                     atTop ? rect.bottom - 1 : rect.top};
+                if (isEmpty(
+                        MonitorFromPoint(inner, MONITOR_DEFAULTTONEAREST))) {
                     taskbars.push_back(taskbar);
                 }
             }
@@ -2716,7 +2974,8 @@ void SyncDesktop(ModState& state) noexcept {
 std::vector<HWND> g_clippedPanels;
 
 // Panels are above the taskbar in z-order, and their windows reach past what is
-// drawn. `target` is where the window is going to be.
+// drawn. `target` is where the window is going to be. "Above" is beside, for a
+// taskbar at a side.
 void ClipPanelAboveDock(HWND hWnd, RECT const& target) {
     MONITORINFO info{.cbSize = sizeof(info)};
     if (!SetWindowRgn_Original ||
@@ -2727,14 +2986,21 @@ void ClipPanelAboveDock(HWND hWnd, RECT const& target) {
     double gap = g_tallTaskbar ? kDockGap : kDockNativeGap;
     LONG barSize = MulDiv(TallDockHeight() - static_cast<int>(gap),
                           GetDpiForWindow(g_taskbarWnd), 96);
+    bool vertical = IsTaskbarVertical();
+    bool atLeft = IsTaskbarAtLeft();
     bool atTop = IsTaskbarAtTop();
     RECT clip{0, 0, target.right - target.left, target.bottom - target.top};
-    if (atTop) {
+    if (atLeft) {
+        clip.left =
+            std::max<LONG>(info.rcMonitor.left + barSize - target.left, 0);
+    } else if (vertical) {
+        clip.right = info.rcMonitor.right - barSize - target.left;
+    } else if (atTop) {
         clip.top = std::max<LONG>(info.rcMonitor.top + barSize - target.top, 0);
     } else {
         clip.bottom = info.rcMonitor.bottom - barSize - target.top;
     }
-    if (clip.bottom <= clip.top) {
+    if (IsRectEmpty(&clip)) {
         return;
     }
 
@@ -2750,8 +3016,11 @@ void ClipPanelAboveDock(HWND hWnd, RECT const& target) {
         ours = true;
     }
     // Ours follows the window, which may grow. One set by Windows is only cut.
-    if (ours ? kind != ERROR && EqualRect(&box, &clip)
-             : (atTop ? box.top >= clip.top : box.bottom <= clip.bottom)) {
+    bool cut = atLeft     ? box.left >= clip.left
+               : vertical ? box.right <= clip.right
+               : atTop    ? box.top >= clip.top
+                          : box.bottom <= clip.bottom;
+    if (ours ? kind != ERROR && EqualRect(&box, &clip) : cut) {
         return;
     }
     HRGN region = CreateRectRgnIndirect(&clip);
@@ -2777,13 +3046,14 @@ void RestoreClippedPanels() {
 }
 
 // The hidden icons popup opens above the taskbar, at the native taskbar height:
-// end it above ours, keeping its horizontal position.
+// end it above ours, keeping its horizontal position. At a side, the same goes
+// for beside and vertical.
 void WINAPI ShowAndPositionOverflow_Hook(void* pThis, POINT point) {
     ShowAndPositionOverflow_Original(pThis, point);
 
     // Only while the floating bar is in place. g_state belongs to the taskbar
     // thread.
-    if (g_unloading || IsTaskbarVertical() ||
+    if (g_unloading ||
         GetWindowThreadProcessId(g_taskbarWnd, nullptr) !=
             GetCurrentThreadId() ||
         !g_state || g_state->docks.empty()) {
@@ -2812,12 +3082,20 @@ void WINAPI ShowAndPositionOverflow_Hook(void* pThis, POINT point) {
     }
     LONG distance = MulDiv(FlyoutWindowBottom(kFlyoutInset),
                            GetDpiForWindow(g_taskbarWnd), 96);
-    LONG move = IsTaskbarAtTop()
-                    ? info.rcMonitor.top + distance - overflow.top
-                    : info.rcMonitor.bottom - distance - overflow.bottom;
     RECT target = overflow;
-    OffsetRect(&target, 0, move);
-    if (move != 0) {
+    if (IsTaskbarVertical()) {
+        OffsetRect(&target,
+                   IsTaskbarAtLeft()
+                       ? info.rcMonitor.left + distance - overflow.left
+                       : info.rcMonitor.right - distance - overflow.right,
+                   0);
+    } else {
+        OffsetRect(&target, 0,
+                   IsTaskbarAtTop()
+                       ? info.rcMonitor.top + distance - overflow.top
+                       : info.rcMonitor.bottom - distance - overflow.bottom);
+    }
+    if (!EqualRect(&target, &overflow)) {
         SetWindowPos(overflowWnd, nullptr, target.left, target.top, 0, 0,
                      SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
@@ -2863,7 +3141,9 @@ void PlaceBoardAboveDock(HWND hWnd, bool relayout = false) {
     HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     RECT window{};
     // The board opened by hovering the button does not take the foreground.
-    if (g_unloading || IsTaskbarVertical() || !IsWindowVisible(hWnd) ||
+    bool vertical = IsTaskbarVertical();
+    if (g_unloading || (vertical && !CanHideVerticalTaskbar()) ||
+        !IsWindowVisible(hWnd) ||
         !GetClassNameW(hWnd, className, ARRAYSIZE(className)) ||
         wcscmp(className, L"WindowsDashboard") != 0 ||
         MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST) != primary ||
@@ -2873,13 +3153,20 @@ void PlaceBoardAboveDock(HWND hWnd, bool relayout = false) {
     UINT dpi = GetDpiForWindow(g_taskbarWnd);
     LONG margin = MulDiv(static_cast<int>(kDockSideMargin) - kBoardInset, dpi,
                          96);
-    LONG left = info.rcMonitor.left + margin;
     LONG distance = MulDiv(FlyoutWindowBottom(kBoardInset), dpi, 96);
-    bool atTop = IsTaskbarAtTop();
-    LONG top = info.rcMonitor.top + (atTop ? distance : margin);
-    LONG bottom = info.rcMonitor.bottom - (atTop ? margin : distance);
-    ClipPanelAboveDock(
-        hWnd, {left, top, left + window.right - window.left, bottom});
+    LONG width = window.right - window.left;
+    LONG left = info.rcMonitor.left + margin;
+    LONG top = info.rcMonitor.top + margin;
+    LONG bottom = info.rcMonitor.bottom - margin;
+    if (vertical) {
+        left = IsTaskbarAtLeft() ? info.rcMonitor.left + distance
+                                 : info.rcMonitor.right - distance - width;
+    } else if (IsTaskbarAtTop()) {
+        top = info.rcMonitor.top + distance;
+    } else {
+        bottom = info.rcMonitor.bottom - distance;
+    }
+    ClipPanelAboveDock(hWnd, {left, top, left + width, bottom});
     if (window.left == left && window.top == top && window.bottom == bottom) {
         if (!relayout) {
             return;
@@ -2887,8 +3174,7 @@ void PlaceBoardAboveDock(HWND hWnd, bool relayout = false) {
         bottom--;
     }
     // Asynchronous: the owning process may be suspended.
-    SetWindowPos(hWnd, nullptr, left, top, window.right - window.left,
-                 bottom - top,
+    SetWindowPos(hWnd, nullptr, left, top, width, bottom - top,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
 }
 
@@ -2908,13 +3194,17 @@ bool IsCalendarRegionSettled(LONG top) {
 // The same for Quick Settings and the calendar/notifications, which open at the
 // right. Only the foreground window is looked at. Quick Settings ends at the
 // taskbar; the calendar window spans the screen and keeps the taskbar height
-// free inside, so it only moves down.
+// free inside, so it only moves down. With the taskbar at a side, Quick Settings
+// goes beside it, at the bottom like the tray; the calendar's layout there is
+// unknown, so it is left to Windows.
 void PlaceFlyoutByDock(HWND hWnd) {
     MONITORINFO info{.cbSize = sizeof(info)};
     HMONITOR primary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     RECT window{};
     WCHAR className[64]{};
-    if (g_unloading || IsTaskbarVertical() || hWnd != GetForegroundWindow() ||
+    bool vertical = IsTaskbarVertical();
+    if (g_unloading || (vertical && !CanHideVerticalTaskbar()) ||
+        hWnd != GetForegroundWindow() ||
         !IsWindowVisible(hWnd) ||
         !GetClassNameW(hWnd, className, ARRAYSIZE(className))) {
         return;
@@ -2940,6 +3230,22 @@ void PlaceFlyoutByDock(HWND hWnd) {
     // margin of the bar.
     LONG overhang =
         MulDiv(kFlyoutInset - static_cast<int>(kDockSideMargin), dpi, 96);
+    if (vertical) {
+        if (!quickSettings) {
+            return;
+        }
+        LONG distance = MulDiv(FlyoutWindowBottom(kFlyoutInset), dpi, 96);
+        LONG x = IsTaskbarAtLeft() ? info.rcMonitor.left + distance
+                                   : info.rcMonitor.right - distance - width;
+        LONG y = info.rcMonitor.bottom - height + overhang;
+        ClipPanelAboveDock(hWnd, {x, y, x + width, y + height});
+        if (window.left != x || window.top != y) {
+            SetWindowPos(
+                hWnd, nullptr, x, y, 0, 0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        }
+        return;
+    }
     // With a monitor to the right, the calendar's opening animation would show
     // there: its window is made narrower instead, which cuts only its empty
     // right side, as the content is laid out from the left.
@@ -3215,13 +3521,16 @@ void TrySetup(HWND hWnd) noexcept {
     }
 }
 
-// Steps aside while the taskbar is vertical, and comes back afterwards.
+// The floating bar is made for one axis, so it is made anew when the taskbar
+// changes between horizontal and vertical. Where Windows can't hide a vertical
+// taskbar, the mod steps aside until it is horizontal again.
 void SyncPosition(ModState& state) noexcept {
     bool vertical = IsTaskbarVertical();
-    if (vertical == state.suspended) {
+    if (vertical == state.vertical) {
         return;
     }
-    state.suspended = vertical;
+    state.vertical = vertical;
+    state.suspended = vertical && !CanHideVerticalTaskbar();
     try {
         state.hideStates.clear();
         StopWatchingClicks();
@@ -3229,14 +3538,19 @@ void SyncPosition(ModState& state) noexcept {
         state.dockAttempts.clear();
         state.resizeAttempts = 0;
         state.resizeFailed = false;
-        if (vertical) {
+        if (state.suspended) {
             StopWindowWatch();
             SetDesktopTaskbars(state, {});
             DestroyDocks(state);
             ReleaseAutoHide();
         } else {
+            DestroyDocks(state);
+            // Clips made for the other position.
+            RestoreClippedPanels();
             ForceAutoHide();
-            StartWindowWatch();
+            if (!g_watchingWindows) {
+                StartWindowWatch();
+            }
         }
     } catch (...) {
         Wh_Log(L"Failed to follow the taskbar position");
@@ -3335,7 +3649,8 @@ LRESULT CALLBACK HostWndProc(HWND hWnd,
             return 0;
 
         case WM_HOST_AUTOHIDE:
-            if (!g_unloading && g_state && !IsTaskbarVertical()) {
+            if (!g_unloading && g_state &&
+                (!IsTaskbarVertical() || CanHideVerticalTaskbar())) {
                 ForceAutoHide();
                 RequestWindowSync();
             }
