@@ -2,7 +2,7 @@
 // @id              explorer-masonry-view
 // @name            Explorer Masonry View
 // @description     Adds a masonry gallery to File Explorer.
-// @version         1.0.8
+// @version         1.0.9
 // @author          nami
 // @github          https://github.com/nakunakumanami-design
 // @include         explorer.exe
@@ -21,6 +21,11 @@ Choose **View > Masonry** to browse photos and videos. Explorer remembers your c
 - Click the play badge for inline video or GIF playback. **Space** pauses or resumes.
 - Press **L** to toggle a Like. Click the toolbar heart to browse Likes or right-click it to recover missing files.
 - Press **Esc** to return to the gallery or leave Masonry.
+
+## Notes
+- Windows 11 · Modern View menu
+- Local fixed and removable drives · 50,000 media files per folder
+- Likes and folder preferences retained when disabled
 
 ## Screenshots
 
@@ -271,7 +276,6 @@ Choose **View > Masonry** to browse photos and videos. Explorer remembers your c
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 namespace mg9 {
 using U = unsigned long long;
-// BEGIN portable
 constexpr int limit = 50000;
 struct Tile {
     int x = 0, y = 0, w = 0, h = 0, col = 0;
@@ -1005,7 +1009,6 @@ struct Layout {
         else if (t.y + t.h + label > scroll + height) seek(t.y + t.h + label - height + bottomMargin);
     }
 };
-// END portable
 HANDLE stopEvent = nullptr, monitor = nullptr, loader = nullptr, moveWorker = nullptr;
 HANDLE monitorWake = nullptr, loaderWake = nullptr, trackerWake = nullptr;
 std::atomic<U> navigationRevision{1};
@@ -2737,7 +2740,7 @@ struct View : std::enable_shared_from_this<View> {
     // Accessed only from the surface UI thread, including nested modal pumps.
     U surfaceInvalidSince = 0, surfaceRaiseAt = 0; // surface UI thread only
     IFileDialog* activePicker = nullptr;
-    bool activeMessageBox = false;
+    PCWSTR activeMessageBox = nullptr;
     std::atomic<HWND> surface{nullptr};
     HWND input() const {
         return surface.load(); // never fall back to the native view
@@ -3145,31 +3148,26 @@ struct View : std::enable_shared_from_this<View> {
         if (id < 0 || id >= int(files.size()) || library != wantLibrary) return false;
         auto path = mediaPath(host.path, files[id].name);
         bool add = !likes.contains(path);
-        if (asynchronous) {
-            std::lock_guard guard(likeWriteLock);
-            if (!acceptLikeWrites || likeWrites.size() >= 4096) {
-                likesError = true;
-                return false;
-            }
-            auto owner = weak_from_this();
-            if (owner.expired()) { likesError = true; return false; }
-            U sequence = ++likeSequence;
-            auto existing = likes.find(path);
-            std::optional<U> previous;
-            if (existing != likes.end()) previous = existing->second;
-            likeWrites.push_back({owner, path, sequence, add, previous});
-            pendingLikes[path] = {sequence, add};
-            if (add) likes[path] = 0;
-            else likes.erase(path);
-            likesError = false;
-            signalLoader();
-            return true;
+        std::lock_guard guard(likeWriteLock);
+        if (!acceptLikeWrites || likeWrites.size() >= 4096) {
+            likesError = true;
+            return false;
         }
-        return false; // production always uses the queued branch above
+        auto owner = weak_from_this();
+        if (owner.expired()) { likesError = true; return false; }
+        U sequence = ++likeSequence;
+        auto existing = likes.find(path);
+        std::optional<U> previous;
+        if (existing != likes.end()) previous = existing->second;
+        likeWrites.push_back({owner, path, sequence, add, previous});
+        pendingLikes[path] = {sequence, add};
+        if (add) likes[path] = 0;
+        else likes.erase(path);
+        likesError = false;
+        signalLoader();
+        return true;
     }
-    // Geometry requests are serialized by View::lock. Only the loader solves
-    // real galleries; the synchronous path serves the portable unit tests.
-    static constexpr bool asynchronous = true;
+    // View::lock serializes geometry requests. The loader solves each snapshot.
     bool layoutPending = false;
     int requestedWidth = 0, requestedHeight = 0;
     std::atomic<U> layoutEpoch{0};
@@ -3268,7 +3266,7 @@ struct View : std::enable_shared_from_this<View> {
         if (restoring && restoreIndex >= 0 && restoreIndex < int(grid.tiles.size()))
             grid.seek(grid.tiles[restoreIndex].y - restoreOffset);
         if (hasFilm()) buildFilm(resized);
-        if (asynchronous && restoring && headers == int(files.size())) {
+        if (restoring && headers == int(files.size())) {
             if (restoreIndex < 0 || restoreIndex >= int(grid.tiles.size())) grid.seek(restoreScroll);
             restoring = false;
         }
@@ -3280,15 +3278,12 @@ struct View : std::enable_shared_from_this<View> {
         requestedHeight = h;
         geometryPending = false;
         ++layoutEpoch;
-        if (asynchronous) {
-            layoutPending = true;
-            signalLoader();
-            // Initial dimensions are needed before the first roster arrives.
-            if (grid.tiles.empty()) {
-                grid.width = w;
-                grid.height = h;
-            }
-            return;
+        layoutPending = true;
+        signalLoader();
+        // Initial dimensions are needed before the first roster arrives.
+        if (grid.tiles.empty()) {
+            grid.width = w;
+            grid.height = h;
         }
     }
     void rebuild() {
@@ -3298,7 +3293,6 @@ struct View : std::enable_shared_from_this<View> {
     // A changed file roster must never be indexed with old tiles. A same-roster
     // resize, reflow or reroll keeps painting the published geometry.
     void retireRosterLayout() {
-        if (!asynchronous) return;
         grid = {};
         grid.width = requestedWidth;
         grid.height = requestedHeight;
@@ -3306,7 +3300,6 @@ struct View : std::enable_shared_from_this<View> {
         ++layoutEpoch;
     }
     void deferViewport(int index, int offset, int scroll, bool bottom = false) {
-        if (!asynchronous) return;
         deferredSeek = true;
         deferredBottom = bottom;
         deferredIndex = index;
@@ -3317,7 +3310,7 @@ struct View : std::enable_shared_from_this<View> {
         std::optional<LayoutJob> job;
         {
             std::lock_guard guard(lock);
-            if (!asynchronous || !layoutPending || closing || parked ||
+            if (!layoutPending || closing || parked ||
                 modal || gesture != Gesture::None) return false;
             job.emplace(snapshotLayout(requestedWidth, requestedHeight));
         }
@@ -4344,45 +4337,16 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
     v.scanError = error;
     v.restoreSelection.clear();
     v.cancelGesture();
-    if (v.asynchronous) {
-        if (switching) {
-            v.sortChanged = false;
-            v.deferViewport(-1, 0, library ? 0 : v.folderScroll, !library && v.folderBottom);
-            if (!library) {
-                if (!v.folderBottom && v.folderScroll > 0) for (auto& [name, y] : v.folderAnchors) {
-                    auto it = previous.find(name);
-                    if (it == previous.end()) continue;
-                    v.restoreIndex = it->second;
-                    v.restoreOffset = y;
-                    v.restoreScroll = v.folderScroll;
-                    v.restoring = true;
-                    break;
-                }
-                v.folderShapes.clear();
-                v.folderAnchors.clear();
-            }
-        } else if (v.sortChanged.exchange(false)) {
-            v.deferViewport(-1, 0, 0);
-            v.restoring = false;
-        } else if (newAnchor >= 0) {
-            v.deferViewport(newAnchor, offset, previousScroll);
-        } else if (!initial && !sameRoster) {
-            v.deferViewport(-1, 0, previousScroll);
-        }
-        return;
-    }
     if (switching) {
         v.sortChanged = false;
-        v.grid.seek(library ? 0:v.folderScroll);
+        v.deferViewport(-1, 0, library ? 0 : v.folderScroll, !library && v.folderBottom);
         if (!library) {
-            if (v.folderBottom) v.grid.seek(v.grid.maximum());
-            else if (v.folderScroll > 0) for (auto& [name, y]:v.folderAnchors) {
+            if (!v.folderBottom && v.folderScroll > 0) for (auto& [name, y] : v.folderAnchors) {
                 auto it = previous.find(name);
-                if (it == previous.end() || it->second >= int(v.grid.tiles.size())) continue;
+                if (it == previous.end()) continue;
                 v.restoreIndex = it->second;
                 v.restoreOffset = y;
                 v.restoreScroll = v.folderScroll;
-                v.grid.seek(v.grid.tiles[v.restoreIndex].y - y);
                 v.restoring = true;
                 break;
             }
@@ -4390,12 +4354,13 @@ void enumerate(View & v, IWICImagingFactory * initialWic = nullptr) {
             v.folderAnchors.clear();
         }
     } else if (v.sortChanged.exchange(false)) {
-        v.grid.seek(0);
+        v.deferViewport(-1, 0, 0);
         v.restoring = false;
+    } else if (newAnchor >= 0) {
+        v.deferViewport(newAnchor, offset, previousScroll);
+    } else if (!initial && !sameRoster) {
+        v.deferViewport(-1, 0, previousScroll);
     }
-    else if (newAnchor >= 0) v.grid.seek(v.grid.tiles[newAnchor].y - offset);
-    else if (initial && v.restoring && v.restoreIndex >= 0 && v.restoreIndex < int(v.grid.tiles.size()))
-        v.grid.seek(v.grid.tiles[v.restoreIndex].y - v.restoreOffset);
 }
 int sourceOrientation(IWICBitmapFrameDecode * frame) {
     Ref<IWICMetadataQueryReader> meta;
@@ -6495,20 +6460,24 @@ int likesMessage(View& v, HWND h, PCWSTR message, PCWSTR title, UINT flags) {
     if (v.closing || v.parked) return IDCANCEL;
     struct Guard {
         View& v;
-        ~Guard() { v.activeMessageBox = false; }
+        ~Guard() { v.activeMessageBox = nullptr; }
     } guard{v};
-    v.activeMessageBox = true;
+    v.activeMessageBox = title;
     return MessageBoxW(h, message, title, flags);
 }
 void closeLikesDialogs(View& v, HWND owner) {
     if (v.activePicker) v.activePicker->Close(HRESULT_FROM_WIN32(ERROR_CANCELLED));
-    if (v.activeMessageBox) {
-        EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM data) -> BOOL {
-            if (GetWindow(w, GW_OWNER) == reinterpret_cast<HWND>(data) && cls(w, L"#32770"))
-                EndDialog(w, IDCANCEL);
-            return TRUE;
-        }, reinterpret_cast<LPARAM>(owner));
-    }
+    if (!v.activeMessageBox || !owner) return;
+    struct Target { HWND frame; PCWSTR title; };
+    Target target{GetAncestor(owner, GA_ROOT), v.activeMessageBox};
+    if (!target.frame) return;
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM data) -> BOOL {
+        auto& t = *reinterpret_cast<const Target*>(data);
+        if (GetWindow(w, GW_OWNER) != t.frame || !cls(w, L"#32770")) return TRUE;
+        wchar_t title[64]{};
+        if (!GetWindowTextW(w, title, 64) || std::wcscmp(title, t.title) != 0) return TRUE;
+        return EndDialog(w, IDCANCEL) ? FALSE : TRUE;
+    }, reinterpret_cast<LPARAM>(&target));
 }
 void chooseSearchFolder(View & v, HWND h, const LikeRows & rows) {
     Ref<IFileOpenDialog> picker;
@@ -6766,10 +6735,11 @@ void suspendSurface(View& v, HWND h) {
     v.surfaceSchedule.suspend([h] { KillTimer(h, surfaceTimer); });
 }
 void requestSurfaceRefresh(const Session& s) {
-    if (!s || s->closing || s->parked) return;
+    if (!s || s->closing) return;
     HWND h = s->surface.load();
     if (!h || !surfaceMessage()) return;
-    s->surfaceSchedule.request(!s->closing && !s->parked, [h] {
+    if (s->parked && !IsWindowVisible(h)) return;
+    s->surfaceSchedule.request(!s->closing, [h] {
         return PostMessageW(h, surfaceMessage(), 2, 0) != FALSE;
     });
 }
@@ -6806,7 +6776,7 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         signalLoader();
         signalMonitor();
     }
-    if (v.asynchronous && (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK ||
+    if ((m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK ||
         m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN || m == WM_CONTEXTMENU ||
         (m == WM_KEYDOWN && wp != VK_ESCAPE))) {
         std::lock_guard guard(v.lock);
@@ -6817,7 +6787,12 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         if (wp == 1) destroySurface(v, h);
         else if (wp == 2) {
             v.surfaceSchedule.pending = false;
-            if (!v.parked && !v.closing && !v.surfaceDestroying) {
+            if (v.closing || v.surfaceDestroying) return TRUE;
+            if (v.parked) {
+                suspendSurface(v, h);
+                if (IsWindowVisible(h) && (v.host.tab == v.host.frame ||
+                    activeTab(v.host.frame) == v.host.tab)) updateSurface(v, h);
+            } else {
                 // A failed timer allocation does not prevent event updates.
                 // The monitor will retry on its next active-gallery wake.
                 armSurface(v, h);
@@ -7452,7 +7427,7 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         return DefSubclassProc(h, m, wp, lp);
     case WM_SIZE:case WM_SHOWWINDOW:{
         auto result = DefSubclassProc(h, m, wp, lp);
-        if (m == WM_SIZE && v.asynchronous) {
+        if (m == WM_SIZE) {
             RECT bounds{};
             if (GetClientRect(h, &bounds)) {
                 std::lock_guard guard(v.lock);
@@ -8142,6 +8117,7 @@ struct MenuEntry {
     EntryKind kind = EntryKind::Other;
     int mode = 0;
     bool radio = false, toggle = false;
+    bool identifier = false, accelerator = false;
     std::wstring group;
 };
 std::wstring controlKey(const std::wstring& raw) {
@@ -8200,11 +8176,13 @@ MenuEntry describeEntry(const C::MenuFlyoutItemBase& base, const C::MenuFlyoutIt
         entry.mode = viewCommand(controlKey(X::Automation::AutomationProperties::GetAutomationId(cmd).c_str()));
         if (!entry.mode) entry.mode = viewCommand(controlKey(cmd.Name().c_str()));
     } catch (...) {}
+    entry.identifier = entry.mode > 0;
     try {
         for (auto const& binding : cmd.KeyboardAccelerators()) {
             auto key = static_cast<unsigned>(binding.Key());
             using Mod = winrt::Windows::System::VirtualKeyModifiers;
             if (binding.Modifiers() == (Mod::Control | Mod::Shift) && key >= '1' && key <= '8') {
+                entry.accelerator = true;
                 int mode = int(key - '0');
                 if (entry.mode && entry.mode != mode) { entry.mode = -1; break; }
                 entry.mode = mode;
@@ -8327,6 +8305,15 @@ void scan(Watch & w, bool remove = false) {
         w = {};
         return;
     }
+    unsigned identified = 0, shortcuts = 0, recognized = 0;
+    for (size_t i : ids) {
+        identified += entries[i].identifier;
+        shortcuts += entries[i].accelerator;
+        recognized += entries[i].mode > 0;
+    }
+    const wchar_t* match = recognized == 8 ? L"commands" :
+        w.ownerHint ? L"anchor" : recognized >= 3 ? L"partial commands" : L"layout";
+    Wh_Log(L"View menu via %s (IDs/names=%u, shortcuts=%u)", match, identified, shortcuts);
     std::vector<C::MenuFlyoutItem> modes;
     for (size_t i : ids) modes.push_back(commands[i]);
     std::erase_if(w.handlers, [&](auto& handler) {
@@ -8727,6 +8714,27 @@ struct RestoreProbe {
         return true;
     }
 };
+// Out-of-context events run on the monitor, the only writer of recent.
+// Take a bounded snapshot before calling window APIs that may reenter.
+std::array<Session, 5> geometrySessions() {
+    std::array<Session, 5> views{};
+    std::lock_guard guard(sessionLock);
+    views[0] = current;
+    size_t i = 1;
+    for (const auto& s : recent) {
+        if (i == views.size()) break;
+        views[i++] = s;
+    }
+    return views;
+}
+bool needsGeometry() {
+    for (const auto& s : geometrySessions()) {
+        if (!s || s->closing) continue;
+        HWND h = s->surface.load();
+        if (!s->parked || (h && IsWindowVisible(h))) return true;
+    }
+    return false;
+}
 struct ExplorerEvents {
     std::array<HWINEVENTHOOK, 6> hooks{};
     bool trackingGeometry = false;
@@ -8758,12 +8766,13 @@ struct ExplorerEvents {
         if (!h || child != 0) return;
         if (event == EVENT_OBJECT_LOCATIONCHANGE || event == EVENT_OBJECT_REORDER) {
             if (object != OBJID_WINDOW && object != OBJID_CLIENT) return;
-            auto s = session();
-            if (!s || s->closing || s->parked || s->surface.load() == h) return;
-            const auto& host = s->host;
-            if (surfaceGeometrySource(h, host.content, host.tab, host.frame,
-                    [](HWND w) { return GetAncestor(w, GA_PARENT); }))
-                requestSurfaceRefresh(s);
+            for (const auto& s : geometrySessions()) {
+                if (!s || s->closing || s->surface.load() == h) continue;
+                const auto& host = s->host;
+                if (surfaceGeometrySource(h, host.content, host.tab, host.frame,
+                        [](HWND w) { return GetAncestor(w, GA_PARENT); }))
+                    requestSurfaceRefresh(s);
+            }
             return; // geometry alone must not trigger folderOf() or a COM rescan
         }
         if (object != OBJID_WINDOW) return;
@@ -8817,7 +8826,7 @@ void run() {
     while (!stopped()) {
         pumpShell();
         auto s = session();
-        events.trackGeometry(s && !s->parked && !s->closing);
+        events.trackGeometry(needsGeometry());
         if (s && !s->surfaceSchedule.armed.load()) requestSurfaceRefresh(s);
         HWND foreground = GetForegroundWindow();
         bool explorer = valid(foreground);
@@ -9232,8 +9241,7 @@ void run() {
             statsAt = now + 1000;
         }
         // Attachment or parking may have changed the active gallery this pass.
-        auto liveSurface = session();
-        events.trackGeometry(liveSurface && !liveSurface->parked && !liveSurface->closing);
+        events.trackGeometry(needsGeometry());
         // No work and no visible gallery: block until a real event. A bounded
         // bootstrap retry covers late WinUI loading; remembered-folder probing
         // uses a slow fallback because some Explorer versions omit tab events.
