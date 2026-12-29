@@ -845,6 +845,87 @@ static bool FindTabViewByHwnd(ComPtr<IShellWindows>& sw,
     return false;
 }
 
+static HRESULT NavigateBrowser(IWebBrowser2* browser,
+                               const std::wstring& path,
+                               int logIndex) {
+    if (!browser)
+        return E_POINTER;
+
+    VARIANT target;
+    VariantInit(&target);
+    VARIANT empty;
+    VariantInit(&empty);
+    HRESULT hr = E_FAIL;
+
+    // CLSID paths (e.g. `::{...}`) need PIDL-based navigation
+    // because Navigate2 with a BSTR doesn't handle them.
+    if (IsClsidPath(path)) {
+        PIDLIST_ABSOLUTE rawPidl = nullptr;
+        if (SUCCEEDED(SHParseDisplayName(path.c_str(), nullptr, &rawPidl,
+                                         0, nullptr)) &&
+            rawPidl) {
+            OwnedPidl pidl(rawPidl);
+            UINT pidlSize = ILGetSize(pidl.get());
+            SAFEARRAY* sa = SafeArrayCreateVector(VT_UI1, 0, pidlSize);
+            if (sa) {
+                void* data = nullptr;
+                if (SUCCEEDED(SafeArrayAccessData(sa, &data)) && data) {
+                    memcpy(data, pidl.get(), pidlSize);
+                    SafeArrayUnaccessData(sa);
+
+                    target.vt = VT_ARRAY | VT_UI1;
+                    target.parray = sa;
+                    hr = browser->Navigate2(&target, &empty, &empty,
+                                            &empty, &empty);
+                }
+                SafeArrayDestroy(sa);
+            }
+        }
+    } else {
+        // Regular filesystem path — BSTR works fine
+        BSTR bstr = SysAllocString(path.c_str());
+        if (bstr) {
+            target.vt = VT_BSTR;
+            target.bstrVal = bstr;
+            hr = browser->Navigate2(&target, &empty, &empty,
+                                    &empty, &empty);
+            SysFreeString(bstr);
+        }
+    }
+
+    Wh_Log(L"Navigate2 [%d] hr=0x%08X", logIndex, hr);
+    return hr;
+}
+
+static bool NavigateTabByHwnd(ComPtr<IShellWindows>& sw,
+                              HWND targetTab,
+                              const std::wstring& path) {
+    if (!targetTab || !IsWindow(targetTab))
+        return false;
+
+    long count = 0;
+    if (FAILED(GetCountWithRetry(sw, &count)))
+        return false;
+
+    for (long i = 0; i < count; ++i) {
+        ComPtr<IDispatch> disp;
+        if (FAILED(GetItemWithRetry(sw, i, disp)) || !disp)
+            continue;
+
+        HWND tabHwnd = nullptr;
+        ComPtr<IWebBrowser2> browser;
+        if (!ReadTabLocation(disp.Get(), nullptr, nullptr, &tabHwnd, nullptr,
+                             nullptr, nullptr, &browser)) {
+            continue;
+        }
+        if (tabHwnd != targetTab || !browser)
+            continue;
+
+        return SUCCEEDED(NavigateBrowser(browser.Get(), path, static_cast<int>(i)));
+    }
+    return false;
+}
+
 static bool NavigateNewTab(ComPtr<IShellWindows>& sw,
                            HWND primaryHwnd,
                            const std::wstring& path,
@@ -876,49 +957,7 @@ static bool NavigateNewTab(ComPtr<IShellWindows>& sw,
             continue;
         }
 
-        VARIANT target;
-        VariantInit(&target);
-        VARIANT empty;
-        VariantInit(&empty);
-        HRESULT hr = E_FAIL;
-
-        // CLSID paths (e.g. `::{...}`) need PIDL-based navigation
-        // because Navigate2 with a BSTR doesn't handle them.
-        if (IsClsidPath(path)) {
-            PIDLIST_ABSOLUTE rawPidl = nullptr;
-            if (SUCCEEDED(SHParseDisplayName(path.c_str(), nullptr, &rawPidl,
-                                             0, nullptr)) &&
-                rawPidl) {
-                OwnedPidl pidl(rawPidl);
-                UINT pidlSize = ILGetSize(pidl.get());
-                SAFEARRAY* sa = SafeArrayCreateVector(VT_UI1, 0, pidlSize);
-                if (sa) {
-                    void* data = nullptr;
-                    if (SUCCEEDED(SafeArrayAccessData(sa, &data)) && data) {
-                        memcpy(data, pidl.get(), pidlSize);
-                        SafeArrayUnaccessData(sa);
-
-                        target.vt = VT_ARRAY | VT_UI1;
-                        target.parray = sa;
-                        hr = browser->Navigate2(&target, &empty, &empty,
-                                                &empty, &empty);
-                    }
-                    SafeArrayDestroy(sa);
-                }
-            }
-        } else {
-            // Regular filesystem path — BSTR works fine
-            BSTR bstr = SysAllocString(path.c_str());
-            if (bstr) {
-                target.vt = VT_BSTR;
-                target.bstrVal = bstr;
-                hr = browser->Navigate2(&target, &empty, &empty, &empty,
-                                        &empty);
-                SysFreeString(bstr);
-            }
-        }
-
-        Wh_Log(L"Navigate2 [%d] hr=0x%08X", static_cast<int>(i), hr);
+        HRESULT hr = NavigateBrowser(browser.Get(), path, static_cast<int>(i));
         if (SUCCEEDED(hr)) {
             if (outTabHwnd)
                 *outTabHwnd = tabHwnd;
@@ -2092,19 +2131,55 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
     }
 
     const std::wstring initialNorm = NormalizeFolderPath(initialPath);
+    // If the launched folder exists at saved index > 0, navigate tab 0 to
+    // savedTabs[0] first so the entire session restores in exact saved order.
+    bool initialInSavedAfterFirst = false;
+    const std::wstring firstSavedNorm = NormalizeFolderPath(savedTabs[0]);
+    if (_wcsicmp(initialNorm.c_str(), firstSavedNorm.c_str()) != 0) {
+        for (size_t i = 1; i < savedTabs.size(); ++i) {
+            if (_wcsicmp(NormalizeFolderPath(savedTabs[i]).c_str(),
+                         initialNorm.c_str()) == 0) {
+                initialInSavedAfterFirst = true;
+                break;
+            }
+        }
+    }
+
     HWND activeTargetTab = nullptr;
+    HWND initialMatchTab = nullptr;
+    bool reusedInitialAsFirst = false;
     size_t skippedCount = 0;
     size_t restoredCount = 0;
     size_t failedCount = 0;
     uint64_t tLoopStart = NowQpc();
 
-    for (size_t i = 0; i < savedTabs.size(); ++i) {
+    if (initialInSavedAfterFirst && initialTabHwnd != nullptr &&
+        !g_unloading.load(std::memory_order_seq_cst) && IsWindow(firstFrame)) {
+        uint64_t tNav0 = NowQpc();
+        if (ShellWindowsApi::NavigateTabByHwnd(sw, initialTabHwnd,
+                                               savedTabs[0])) {
+            reusedInitialAsFirst = true;
+            restoredCount++;
+            if (savedActiveIndex == 0)
+                activeTargetTab = initialTabHwnd;
+            Wh_Log(L"[RESTORE-TAB 1/%zu] type=nav_initial ok=1 total=%.2fms | tab=%p | path=%s",
+                   savedTabs.size(), QpcDeltaMs(tNav0, NowQpc()),
+                   initialTabHwnd, savedTabs[0].c_str());
+        } else {
+            Wh_Log(L"[RESTORE-TAB 1/%zu] type=nav_initial ok=0 total=%.2fms | tab=%p | path=%s",
+                   savedTabs.size(), QpcDeltaMs(tNav0, NowQpc()),
+                   initialTabHwnd, savedTabs[0].c_str());
+        }
+    }
+
+    for (size_t i = reusedInitialAsFirst ? 1 : 0; i < savedTabs.size(); ++i) {
         if (g_unloading.load(std::memory_order_seq_cst) || !IsWindow(firstFrame))
             break;
 
         uint64_t tTabStart = NowQpc();
         const std::wstring savedNorm = NormalizeFolderPath(savedTabs[i]);
-        if (_wcsicmp(savedNorm.c_str(), initialNorm.c_str()) == 0) {
+        if (!reusedInitialAsFirst &&
+            _wcsicmp(savedNorm.c_str(), initialNorm.c_str()) == 0) {
             if (i == savedActiveIndex)
                 activeTargetTab = initialTabHwnd;
             skippedCount++;
@@ -2192,6 +2267,10 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
 
         if (i == savedActiveIndex && createdTabHwnd)
             activeTargetTab = createdTabHwnd;
+        if (reusedInitialAsFirst && !initialMatchTab && createdTabHwnd &&
+            _wcsicmp(savedNorm.c_str(), initialNorm.c_str()) == 0) {
+            initialMatchTab = createdTabHwnd;
+        }
 
         Wh_Log(L"[RESTORE-TAB %zu/%zu] type=%s ok=%d total=%.2fms | lock=%.2fms snap=%.2fms sleep=%.2fms nav=%.2fms n=%d | tab=%p | path=%s",
                i + 1, savedTabs.size(), isHome ? L"home" : L"nav", ok ? 1 : 0,
@@ -2203,7 +2282,12 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
     uint64_t tActStart = NowQpc();
     bool actOk = false;
     if (!g_unloading.load(std::memory_order_seq_cst) && IsWindow(firstFrame)) {
-        if (IsHomePath(initialPath) && activeTargetTab != nullptr) {
+        if (reusedInitialAsFirst) {
+            if (!IsHomePath(initialPath) && initialMatchTab != nullptr)
+                actOk = ActivateShellTab(initialMatchTab);
+            else if (activeTargetTab != nullptr)
+                actOk = ActivateShellTab(activeTargetTab);
+        } else if (IsHomePath(initialPath) && activeTargetTab != nullptr) {
             actOk = ActivateShellTab(activeTargetTab);
         } else if (!IsHomePath(initialPath) && initialTabHwnd != nullptr) {
             actOk = ActivateShellTab(initialTabHwnd);
@@ -2591,7 +2675,17 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
     bool isCabinet = lpClassName && !IS_INTRESOURCE(lpClassName) &&
                      wcscmp(lpClassName, WC_CABINET) == 0;
     if (!isCabinet) {
-        return original();
+        HWND hwnd = original();
+        if (hwnd && lpClassName && IS_INTRESOURCE(lpClassName)) {
+            WCHAR cn[64] = {};
+            if (GetClassNameW(hwnd, cn, ARRAYSIZE(cn)) &&
+                wcscmp(cn, WC_CABINET) == 0) {
+                Wh_Log(L"[CW-DIAG] CabinetWClass created via ATOM=0x%lX hwnd=%p ex=0x%lX style=0x%lX",
+                       static_cast<unsigned long>(reinterpret_cast<ULONG_PTR>(lpClassName)),
+                       hwnd, dwExStyle, dwStyle);
+            }
+        }
+        return hwnd;
     }
 
     if (!IsPrimaryShellProcess() && QueryIsPrimaryShellProcess()) {
@@ -2602,6 +2696,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
     // Bypass if Shift is held
     if (GetAsyncKeyState(VK_SHIFT) & 0x8000) {
         HWND hwnd = original();
+        Wh_Log(L"[CW-DIAG] branch=shift hwnd=%p", hwnd);
         if (hwnd)
             EnsureFrameSubclassed(hwnd);
         return hwnd;
@@ -2617,6 +2712,10 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
         uint64_t tCreateStart = NowQpc();
         HWND hwnd = original();
         double createMs = QpcDeltaMs(tCreateStart, NowQpc());
+        Wh_Log(L"[CW-DIAG] branch=first hwnd=%p isPrimary=%d remember=%d restored=%d",
+               hwnd, IsPrimaryShellProcess() ? 1 : 0,
+               g_rememberOpenTabs.load(std::memory_order_relaxed) ? 1 : 0,
+               g_sessionRestoredThisLaunch.load(std::memory_order_relaxed) ? 1 : 0);
         if (!hwnd)
             return nullptr;
 
@@ -2640,6 +2739,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
     }
 
     if (g_unloading.load(std::memory_order_seq_cst)) {
+        Wh_Log(L"[CW-DIAG] branch=unloading existing=%p", existing);
         return original();
     }
 
@@ -2693,6 +2793,13 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
         if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
             wcscmp(className, WC_CABINET) == 0) {
             return TRUE;
+        }
+    } else if (nCmdShow != SW_HIDE) {
+        WCHAR className[64];
+        if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
+            wcscmp(className, WC_CABINET) == 0) {
+            Wh_Log(L"[SW-DIAG] ShowWindow hwnd=%p cmd=%d last=%p",
+                   hWnd, nCmdShow, lastCreated);
         }
     }
     return ShowWindow_Original(hWnd, nCmdShow);
