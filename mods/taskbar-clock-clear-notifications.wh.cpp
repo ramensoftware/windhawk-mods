@@ -63,9 +63,10 @@ security → Notifications → Let apps access your notifications**.
 
 namespace {
 
-constexpr UINT WM_APP_MIDDLE_CLICK_FALLBACK = WM_APP + 1;
-constexpr UINT WM_APP_CLEAR_NOTIFICATIONS = WM_APP + 2;
-constexpr UINT WM_APP_REFRESH_RECTS = WM_APP + 3;
+// Re-queries the clock/bell rects, then clears only if both the press and the
+// release points are inside them.
+constexpr UINT WM_APP_VERIFY_AND_CLEAR = WM_APP + 1;
+constexpr UINT WM_APP_REFRESH_RECTS = WM_APP + 2;
 
 struct CachedTaskbarInfo {
     HWND hWnd = nullptr;
@@ -132,14 +133,23 @@ HWND GetTaskbarRootAtPoint(POINT pt) {
 // DwmGetWindowAttribute performs synchronous IPC to dwm.exe and can deadlock
 // the compositor if called while the kernel raw-input hook lock is held).
 bool IsNotificationCenterWindow(HWND hWnd) {
-    if (!hWnd || !IsWindowVisible(hWnd)) {
+    if (!hWnd) {
         return false;
     }
 
-    DWORD cloaked = 0;
-    if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked,
-                                        sizeof(cloaked))) &&
-        cloaked != 0) {
+    // Cheap class-name check first: it rejects nearly every window, so the DWM
+    // query and process lookup below only run for shell flyout candidates.
+    WCHAR cls[64]{};
+    if (!GetClassNameW(hWnd, cls, ARRAYSIZE(cls))) {
+        return false;
+    }
+
+    if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") != 0 &&
+        _wcsicmp(cls, L"Xaml_WindowedPopupClass") != 0) {
+        return false;
+    }
+
+    if (!IsWindowVisible(hWnd)) {
         return false;
     }
 
@@ -149,13 +159,10 @@ bool IsNotificationCenterWindow(HWND hWnd) {
         return false;
     }
 
-    WCHAR cls[64]{};
-    if (!GetClassNameW(hWnd, cls, ARRAYSIZE(cls))) {
-        return false;
-    }
-
-    if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") != 0 &&
-        _wcsicmp(cls, L"Xaml_WindowedPopupClass") != 0) {
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked,
+                                        sizeof(cloaked))) &&
+        cloaked != 0) {
         return false;
     }
 
@@ -481,6 +488,15 @@ void ClearAllWindowsNotifications() {
             return;
         }
 
+        try {
+            listener.ClearNotifications();
+            return;
+        } catch (winrt::hresult_error const& e) {
+            Wh_Log(L"ClearNotifications failed: 0x%08X, removing one by one",
+                   static_cast<unsigned>(e.code()));
+        }
+
+        // Fallback only if the bulk clear failed.
         auto notifications =
             listener.GetNotificationsAsync(NotificationKinds::Toast).get();
         for (auto const& n : notifications) {
@@ -489,7 +505,6 @@ void ClearAllWindowsNotifications() {
             } catch (...) {
             }
         }
-        listener.ClearNotifications();
     } catch (winrt::hresult_error const& e) {
         Wh_Log(L"ClearAllWindowsNotifications failed: 0x%08X",
                static_cast<unsigned>(e.code()));
@@ -530,8 +545,10 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
                             g_swallowMiddleUp = true;
                             return 1;
                         }
-                    } else if (hit == CacheHitResult::Stale &&
-                               g_workerThreadId != 0) {
+                    } else if (g_workerThreadId != 0) {
+                        // Stale: the taskbar changed. Miss: the clock/bell may
+                        // have grown since the last refresh. Refresh on the
+                        // worker either way (no UIA work in the hook).
                         PostThreadMessageW(g_workerThreadId,
                                            WM_APP_REFRESH_RECTS, 0, 0);
                     }
@@ -551,14 +568,17 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
                     if (hTaskbar) {
                         CacheHitResult upHit =
                             CheckCachedButtonRect(hTaskbar, ms->pt);
-                        if (wasCachedButton && upHit == CacheHitResult::Hit) {
-                            PostThreadMessageW(g_workerThreadId,
-                                               WM_APP_CLEAR_NOTIFICATIONS, 0,
-                                               0);
-                        } else if (!wasCachedButton &&
-                                   upHit != CacheHitResult::Miss) {
+                        // The cache only decides whether to swallow. The
+                        // destructive clear is always re-verified on the
+                        // worker against freshly queried rects, so a stale
+                        // cache (e.g. the clock shrank and the old rect now
+                        // overlaps the volume icon) can never clear.
+                        bool verify = wasCachedButton
+                                          ? upHit == CacheHitResult::Hit
+                                          : upHit != CacheHitResult::Miss;
+                        if (verify) {
                             PostThreadMessageW(
-                                g_workerThreadId, WM_APP_MIDDLE_CLICK_FALLBACK,
+                                g_workerThreadId, WM_APP_VERIFY_AND_CLEAR,
                                 MAKEWPARAM(downPt.x, downPt.y),
                                 MAKELPARAM(ms->pt.x, ms->pt.y));
                         }
@@ -598,11 +618,29 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     UINT_PTR postClearTimer = 0;
     UINT_PTR retryInitTimer = 0;
     int retryCount = 0;
+    bool lastRefreshOk = false;
+
+    auto refresh = [&]() {
+        lastRefreshOk =
+            automation && RefreshCachedButtonRects(automation.get());
+        return lastRefreshOk;
+    };
+
+    // On-demand refresh. Starts the retry timer only when the button was
+    // found before and is now missing (e.g. explorer restart), so a setup
+    // where it is never found doesn't get a retry burst on every click.
+    auto refreshOnDemand = [&]() {
+        bool wasOk = lastRefreshOk;
+        if (!refresh() && wasOk && !retryInitTimer) {
+            retryCount = 0;
+            retryInitTimer = SetTimer(nullptr, 0, 1000, nullptr);
+        }
+    };
 
     if (FAILED(hrUia)) {
         Wh_Log(L"CoCreateInstance(CUIAutomation) failed: 0x%08X",
                static_cast<unsigned>(hrUia));
-    } else if (!RefreshCachedButtonRects(automation.get())) {
+    } else if (!refresh()) {
         // At boot or right after an explorer restart, the XAML taskbar repeater
         // can take a few seconds to populate; retry until the clock/bell rect
         // appears.
@@ -627,13 +665,10 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             if (postClearTimer && msg.wParam == postClearTimer) {
                 KillTimer(nullptr, postClearTimer);
                 postClearTimer = 0;
-                if (automation) {
-                    RefreshCachedButtonRects(automation.get());
-                }
+                refresh();
             } else if (retryInitTimer && msg.wParam == retryInitTimer) {
                 retryCount++;
-                bool ok = automation &&
-                          RefreshCachedButtonRects(automation.get());
+                bool ok = refresh();
                 if (ok || retryCount >= 15) {
                     KillTimer(nullptr, retryInitTimer);
                     retryInitTimer = 0;
@@ -641,11 +676,8 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             } else {
                 DispatchMessageW(&msg);
             }
-        } else if (msg.message == WM_APP_CLEAR_NOTIFICATIONS) {
-            ClearAllWindowsNotifications();
-            schedulePostClearRefresh();
-        } else if (msg.message == WM_APP_MIDDLE_CLICK_FALLBACK && automation) {
-            RefreshCachedButtonRects(automation.get());
+        } else if (msg.message == WM_APP_VERIFY_AND_CLEAR && automation) {
+            refreshOnDemand();
             POINT downPt{static_cast<short>(LOWORD(msg.wParam)),
                          static_cast<short>(HIWORD(msg.wParam))};
             POINT upPt{GET_X_LPARAM(msg.lParam), GET_Y_LPARAM(msg.lParam)};
@@ -664,11 +696,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             while (PeekMessageW(&dup, nullptr, WM_APP_REFRESH_RECTS,
                                 WM_APP_REFRESH_RECTS, PM_REMOVE)) {
             }
-            if (!RefreshCachedButtonRects(automation.get()) &&
-                !retryInitTimer) {
-                retryCount = 0;
-                retryInitTimer = SetTimer(nullptr, 0, 1000, nullptr);
-            }
+            refreshOnDemand();
         } else {
             DispatchMessageW(&msg);
         }
