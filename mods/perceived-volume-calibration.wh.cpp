@@ -22,6 +22,8 @@
 For speakers that are so loud that the whole useful range is squeezed into the
 first few volume steps.
 
+![The calibration card in Settings](https://raw.githubusercontent.com/hosein8810/windhawk-mods/screenshots/perceived-volume-calibration.png)
+
 You choose three loudness levels by ear, and the mod rebuilds the volume scale
 around them:
 
@@ -62,6 +64,8 @@ their own. Devices you haven't calibrated, and microphones, are not changed.
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
+
 #include <windows.h>
 
 #include <mmdeviceapi.h>
@@ -75,11 +79,14 @@ their own. Devices you haven't calibrated, and microphones, are not changed.
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <map>
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #undef GetCurrentTime
@@ -114,10 +121,14 @@ std::atomic<bool> g_hooksReady{false};
 HANDLE g_stopEvent;
 HANDLE g_hookThread;
 HANDLE g_uiThread;
+// Keeps the hooked audio DLL loaded.
+HMODULE g_audioModule;
 
 std::mutex g_mutex;
-// IAudioEndpointVolume instance -> endpoint ID ("" if unknown).
+// IAudioEndpointVolume instance -> endpoint ID.
 std::map<void*, std::wstring> g_endpointIds;
+// Instances which couldn't be identified -> when to try again.
+std::map<void*, ULONGLONG> g_guessRetryTime;
 // Endpoint ID -> calibration, a cache of the mod storage.
 std::map<std::wstring, std::optional<Calibration>> g_calibrations;
 int g_revision = -1;
@@ -280,61 +291,119 @@ winrt::com_ptr<IMMDevice> DefaultRenderDevice() {
     return device;
 }
 
+// For the mod's own use. Skips the Activate hook, so that these instances aren't
+// tracked.
 winrt::com_ptr<IAudioEndpointVolume> EndpointVolume(IMMDevice* device) {
     winrt::com_ptr<IAudioEndpointVolume> volume;
-    if (device) {
+    if (!device) {
+        return volume;
+    }
+    if (Activate_Original) {
+        Activate_Original(device, __uuidof(IAudioEndpointVolume), CLSCTX_ALL,
+                          nullptr, volume.put_void());
+    } else {
         device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr,
                          volume.put_void());
     }
     return volume;
 }
 
-// For instances which were created before the mod was loaded: treat it as the
-// default output device if it looks exactly like it.
-std::wstring GuessEndpointId(IAudioEndpointVolume* endpoint) {
-    auto device = DefaultRenderDevice();
-    auto reference = EndpointVolume(device.get());
-    if (!reference) {
-        return L"";
-    }
+// The properties by which an instance is matched to a device.
+struct EndpointState {
+    float minDb, maxDb, incrementDb, db;
+    UINT channels;
+    BOOL muted;
+};
 
-    float min1, max1, inc1, min2, max2, inc2, db1, db2;
-    if (FAILED(endpoint->GetVolumeRange(&min1, &max1, &inc1)) ||
-        FAILED(reference->GetVolumeRange(&min2, &max2, &inc2)) ||
-        FAILED(GetLevel_Original(endpoint, &db1)) ||
-        FAILED(GetLevel_Original(reference.get(), &db2)) || min1 != min2 ||
-        max1 != max2 || inc1 != inc2 || std::fabs(db1 - db2) > 0.01f) {
-        return L"";
-    }
-
-    return DeviceId(device.get());
+bool GetEndpointState(IAudioEndpointVolume* endpoint, EndpointState* state) {
+    return SUCCEEDED(endpoint->GetVolumeRange(&state->minDb, &state->maxDb,
+                                              &state->incrementDb)) &&
+           SUCCEEDED(GetLevel_Original(endpoint, &state->db)) &&
+           SUCCEEDED(endpoint->GetChannelCount(&state->channels)) &&
+           SUCCEEDED(endpoint->GetMute(&state->muted));
 }
 
-std::optional<Calibration> CalibrationFor(IAudioEndpointVolume* endpoint) {
+// For instances which were created before the mod was loaded: identifies the
+// device only if exactly one active device looks like it, and that device is an
+// output.
+std::wstring GuessEndpointId(IAudioEndpointVolume* endpoint) {
+    EndpointState wanted;
+    if (!GetEndpointState(endpoint, &wanted)) {
+        return L"";
+    }
+
+    winrt::com_ptr<IMMDeviceEnumerator> enumerator;
+    winrt::com_ptr<IMMDeviceCollection> devices;
+    UINT count = 0;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
+                                enumerator.put_void())) ||
+        FAILED(enumerator->EnumAudioEndpoints(eAll, DEVICE_STATE_ACTIVE,
+                                              devices.put())) ||
+        FAILED(devices->GetCount(&count))) {
+        return L"";
+    }
+
+    std::wstring match;
+    int matches = 0;
+    bool isOutput = false;
+    for (UINT i = 0; i < count; i++) {
+        winrt::com_ptr<IMMDevice> device;
+        if (FAILED(devices->Item(i, device.put()))) {
+            continue;
+        }
+
+        auto volume = EndpointVolume(device.get());
+        EndpointState state;
+        if (!volume || !GetEndpointState(volume.get(), &state) ||
+            state.minDb != wanted.minDb || state.maxDb != wanted.maxDb ||
+            state.incrementDb != wanted.incrementDb ||
+            state.channels != wanted.channels || state.muted != wanted.muted ||
+            std::fabs(state.db - wanted.db) > 0.01f) {
+            continue;
+        }
+
+        auto mmEndpoint = device.try_as<IMMEndpoint>();
+        EDataFlow flow;
+        isOutput = mmEndpoint && SUCCEEDED(mmEndpoint->GetDataFlow(&flow)) &&
+                   flow == eRender;
+        match = DeviceId(device.get());
+        matches++;
+    }
+
+    return matches == 1 && isOutput ? match : L"";
+}
+
+// mayGuess is false where the work of identifying a device isn't acceptable.
+std::optional<Calibration> CalibrationFor(IAudioEndpointVolume* endpoint,
+                                          bool mayGuess = true) {
     if (g_unloading) {
         return std::nullopt;
     }
 
     std::wstring id;
-    bool known = false;
     {
         std::lock_guard lock(g_mutex);
         auto it = g_endpointIds.find(endpoint);
         if (it != g_endpointIds.end()) {
             id = it->second;
-            known = true;
+        } else if (!mayGuess ||
+                   GetTickCount64() < g_guessRetryTime[endpoint]) {
+            return std::nullopt;
         }
     }
 
-    if (!known) {
+    if (id.empty()) {
         id = GuessEndpointId(endpoint);
         std::lock_guard lock(g_mutex);
+        if (id.empty()) {
+            g_guessRetryTime[endpoint] = GetTickCount64() + 5000;
+            return std::nullopt;
+        }
         g_endpointIds[endpoint] = id;
+        g_guessRetryTime.erase(endpoint);
     }
 
-    if (id.empty()) {
-        return std::nullopt;
-    }
     return CalibrationForId(id);
 }
 
@@ -384,7 +453,15 @@ HRESULT SetCalibratedVolume(IAudioEndpointVolume* endpoint,
         std::lock_guard lock(g_mutex);
         g_lastSet[endpoint] = {db, volume};
     }
-    return SetLevel_Original(endpoint, db, context);
+    hr = SetLevel_Original(endpoint, db, context);
+
+    // The device may round the level to its own steps.
+    float applied;
+    if (SUCCEEDED(hr) && SUCCEEDED(GetLevel_Original(endpoint, &applied))) {
+        std::lock_guard lock(g_mutex);
+        g_lastSet[endpoint] = {applied, volume};
+    }
+    return hr;
 }
 
 HRESULT STDMETHODCALLTYPE SetScalar_Hook(IAudioEndpointVolume* endpoint,
@@ -434,15 +511,31 @@ HRESULT StepVolume(IAudioEndpointVolume* endpoint,
                    const Calibration& calibration,
                    int direction,
                    LPCGUID context) {
-    float volume;
+    float volume, before;
     HRESULT hr = GetCalibratedVolume(endpoint, calibration, &volume);
-    if (FAILED(hr)) {
+    if (FAILED(hr) || FAILED(hr = GetLevel_Original(endpoint, &before))) {
         return hr;
     }
-    volume = std::clamp(std::round(volume) + direction * g_keyStep, 0.0f,
-                        100.0f);
-    Wh_Log(L"Step to %.0f", volume);
-    return SetCalibratedVolume(endpoint, calibration, volume, context);
+
+    float target = std::round(volume);
+    int step = g_keyStep;
+    while (true) {
+        target = std::clamp(target + direction * step, 0.0f, 100.0f);
+        hr = SetCalibratedVolume(endpoint, calibration, target, context);
+
+        // If the level didn't change because of the device's own rounding, go
+        // further.
+        float after;
+        if (FAILED(hr) || target <= 0 || target >= 100 ||
+            FAILED(GetLevel_Original(endpoint, &after)) ||
+            std::fabs(after - before) > 0.001f) {
+            break;
+        }
+        step = 1;
+    }
+
+    Wh_Log(L"Step to %.0f", target);
+    return hr;
 }
 
 HRESULT STDMETHODCALLTYPE StepUp_Hook(IAudioEndpointVolume* endpoint,
@@ -496,7 +589,7 @@ class NotifyWrapper final : public IAudioEndpointVolumeCallback {
     HRESULT STDMETHODCALLTYPE
     OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA data) override {
         if (data) {
-            if (auto calibration = CalibrationFor(m_endpoint)) {
+            if (auto calibration = CalibrationFor(m_endpoint, false)) {
                 float volume;
                 if (SUCCEEDED(GetCalibratedVolume(m_endpoint, *calibration,
                                                   &volume))) {
@@ -523,16 +616,16 @@ class NotifyWrapper final : public IAudioEndpointVolumeCallback {
     IAudioEndpointVolumeCallback* m_target;
 };
 
-std::multimap<std::pair<void*, void*>, NotifyWrapper*> g_wrappers;
+// A registered wrapper. The endpoint is referenced so that the app's callback can
+// safely be registered back when the mod is unloaded.
+struct Registration {
+    winrt::com_ptr<IAudioEndpointVolume> endpoint;
+    NotifyWrapper* wrapper;
+};
 
-// Code of this module may still be referenced by COM or XAML objects after the
-// mod is unloaded.
-void PinModule() {
-    HMODULE module;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<LPCWSTR>(&g_wrappers), &module);
-}
+// Keyed by the endpoint and the app's callback. Not destroyed at process exit.
+[[clang::no_destroy]] std::multimap<std::pair<void*, void*>, Registration>
+    g_wrappers;
 
 HRESULT STDMETHODCALLTYPE
 RegisterNotify_Hook(IAudioEndpointVolume* endpoint,
@@ -541,13 +634,24 @@ RegisterNotify_Hook(IAudioEndpointVolume* endpoint,
         return RegisterNotify_Original(endpoint, callback);
     }
 
-    PinModule();
+    // Identify the device now, not later on the notification thread.
+    CalibrationFor(endpoint);
+
     auto wrapper = new NotifyWrapper(endpoint, callback);
     HRESULT hr = RegisterNotify_Original(endpoint, wrapper);
     if (SUCCEEDED(hr)) {
-        std::lock_guard lock(g_mutex);
-        g_wrappers.emplace(std::pair<void*, void*>{endpoint, callback},
-                           wrapper);
+        Registration registration{{}, wrapper};
+        registration.endpoint.copy_from(endpoint);
+
+        std::unique_lock lock(g_mutex);
+        if (g_unloading) {
+            lock.unlock();
+            RegisterNotify_Original(endpoint, callback);
+            UnregisterNotify_Original(endpoint, wrapper);
+        } else {
+            g_wrappers.emplace(std::pair<void*, void*>{endpoint, callback},
+                               std::move(registration));
+        }
     }
     wrapper->Release();
     return hr;
@@ -556,16 +660,37 @@ RegisterNotify_Hook(IAudioEndpointVolume* endpoint,
 HRESULT STDMETHODCALLTYPE
 UnregisterNotify_Hook(IAudioEndpointVolume* endpoint,
                       IAudioEndpointVolumeCallback* callback) {
-    IAudioEndpointVolumeCallback* registered = callback;
+    // Releases the endpoint only after the lock and the call.
+    Registration registration{{}, nullptr};
     {
         std::lock_guard lock(g_mutex);
         auto it = g_wrappers.find({endpoint, callback});
         if (it != g_wrappers.end()) {
-            registered = it->second;
+            registration = std::move(it->second);
             g_wrappers.erase(it);
         }
     }
-    return UnregisterNotify_Original(endpoint, registered);
+    return UnregisterNotify_Original(
+        endpoint,
+        registration.wrapper
+            ? static_cast<IAudioEndpointVolumeCallback*>(registration.wrapper)
+            : callback);
+}
+
+// Registers the apps' own callbacks back, before the hooks are removed.
+void RestoreCallbacks() {
+    decltype(g_wrappers) wrappers;
+    {
+        std::lock_guard lock(g_mutex);
+        wrappers.swap(g_wrappers);
+    }
+    for (auto& [key, registration] : wrappers) {
+        auto endpoint = registration.endpoint.get();
+        RegisterNotify_Original(
+            endpoint,
+            static_cast<IAudioEndpointVolumeCallback*>(key.second));
+        UnregisterNotify_Original(endpoint, registration.wrapper);
+    }
 }
 
 HRESULT STDMETHODCALLTYPE Activate_Hook(IMMDevice* device,
@@ -580,6 +705,7 @@ HRESULT STDMETHODCALLTYPE Activate_Hook(IMMDevice* device,
         std::wstring id = DeviceId(device);
         std::lock_guard lock(g_mutex);
         g_endpointIds[*object] = id;
+        g_guessRetryTime.erase(*object);
         g_lastSet.erase(*object);
     }
     return hr;
@@ -588,8 +714,8 @@ HRESULT STDMETHODCALLTYPE Activate_Hook(IMMDevice* device,
 template <typename T>
 void HookVtableEntry(void* object, int index, T hook, T* original) {
     void** vtable = *reinterpret_cast<void***>(object);
-    Wh_SetFunctionHook(vtable[index], reinterpret_cast<void*>(hook),
-                       reinterpret_cast<void**>(original));
+    WindhawkUtils::SetFunctionHook(reinterpret_cast<T>(vtable[index]), hook,
+                                   original);
 }
 
 DWORD WINAPI HookThread(void*) {
@@ -608,6 +734,10 @@ DWORD WINAPI HookThread(void*) {
         HookVtableEntry(device.get(), 3, Activate_Hook, &Activate_Original);
 
         void* v = volume.get();
+        GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+            reinterpret_cast<LPCWSTR>((*reinterpret_cast<void***>(v))[7]),
+            &g_audioModule);
         HookVtableEntry(v, 3, RegisterNotify_Hook, &RegisterNotify_Original);
         HookVtableEntry(v, 4, UnregisterNotify_Hook,
                         &UnregisterNotify_Original);
@@ -706,7 +836,7 @@ constexpr WCHAR kCardXaml[] = LR"XAML(
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
                   Margin="12,0,0,0" VerticalAlignment="Center">
         <Button x:Name="Reset" Content="Reset" Visibility="Collapsed"/>
-        <Button x:Name="Start" Content="Calibrate"/>
+        <Button x:Name="Start" Content="Calibrate" IsEnabled="False"/>
       </StackPanel>
     </Grid>
     <StackPanel x:Name="Wizard" Visibility="Collapsed" Margin="40,16,0,0"
@@ -751,10 +881,24 @@ struct SettingsUi {
     wuxc::Slider level{nullptr};
     wuxc::ToggleSwitch sound{nullptr};
 
+    wux::DispatcherTimer::Tick_revoker tickRevoker;
+    wux::FrameworkElement::LayoutUpdated_revoker layoutRevoker;
+    wuxc::Primitives::ButtonBase::Click_revoker startRevoker, resetRevoker,
+        nextRevoker, backRevoker, cancelRevoker;
+    wuxc::Primitives::RangeBase::ValueChanged_revoker levelRevoker;
+    wuxc::ToggleSwitch::Toggled_revoker soundRevoker;
+
+    // Set when the page's layout changes, so it needs to be searched again.
+    bool layoutChanged = true;
+    // What the card currently describes.
+    std::wstring shownState;
+    winrt::com_ptr<IMMDeviceEnumerator> enumerator;
+
     // Wizard state. step is -1 when closed.
     int step = -1;
     float values[3]{};
     float originalDb = 0;
+    bool originalMute = false;
     float minDb = 0;
     float maxDb = 0;
     bool updating = false;
@@ -774,11 +918,32 @@ struct SettingsUi {
             return;
         }
 
-        auto device = DefaultRenderDevice();
+        if (!enumerator) {
+            CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                             __uuidof(IMMDeviceEnumerator),
+                             enumerator.put_void());
+        }
+        winrt::com_ptr<IMMDevice> device;
+        if (enumerator) {
+            enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia,
+                                                device.put());
+        }
+
+        std::wstring id = device ? DeviceId(device.get()) : L"";
+        bool calibrated = device && CalibrationForId(id);
+        start.IsEnabled(!!device);
+
+        // Only update the card when there's something new to show.
+        std::wstring state = id + (calibrated ? L"|1" : L"|0");
+        if (state == shownState) {
+            return;
+        }
+        shownState = state;
+
+        reset.Visibility(calibrated ? wux::Visibility::Visible
+                                    : wux::Visibility::Collapsed);
         if (!device) {
             status.Text(L"No output device");
-            start.IsEnabled(false);
-            reset.Visibility(wux::Visibility::Collapsed);
             return;
         }
 
@@ -796,19 +961,12 @@ struct SettingsUi {
             PropVariantClear(&value);
         }
 
-        bool calibrated = !!CalibrationForId(DeviceId(device.get()));
-        std::wstring text =
+        status.Text(
             calibrated
                 ? L"Calibrated for " + name + L". 50 is your comfortable level"
-                : L"Make 50 your comfortable level on " + name;
-        if (status.Text() != text) {
-            status.Text(text);
-            start.Content(winrt::box_value(calibrated ? L"Recalibrate"
-                                                      : L"Calibrate"));
-        }
-        start.IsEnabled(true);
-        reset.Visibility(calibrated ? wux::Visibility::Visible
-                                    : wux::Visibility::Collapsed);
+                : L"Make 50 your comfortable level on " + name);
+        start.Content(
+            winrt::box_value(calibrated ? L"Recalibrate" : L"Calibrate"));
     }
 
     void ShowStep(int newStep) {
@@ -846,6 +1004,10 @@ struct SettingsUi {
     }
 
     void Open() {
+        if (!g_hooksReady) {
+            return;
+        }
+
         auto device = DefaultRenderDevice();
         endpoint = EndpointVolume(device.get());
         float increment, db;
@@ -872,7 +1034,8 @@ struct SettingsUi {
         }
 
         BOOL muted = FALSE;
-        if (SUCCEEDED(endpoint->GetMute(&muted)) && muted) {
+        originalMute = SUCCEEDED(endpoint->GetMute(&muted)) && muted;
+        if (originalMute) {
             endpoint->SetMute(FALSE, &kContext);
         }
 
@@ -880,6 +1043,14 @@ struct SettingsUi {
         start.IsEnabled(false);
         reset.IsEnabled(false);
         ShowStep(0);
+    }
+
+    // Restores the state from before the wizard.
+    void Cancel() {
+        if (step >= 0 && originalMute) {
+            endpoint->SetMute(TRUE, &kContext);
+        }
+        Close(originalDb);
     }
 
     void Close(float db) {
@@ -912,6 +1083,10 @@ struct SettingsUi {
     }
 
     void Reset() {
+        if (!g_hooksReady) {
+            return;
+        }
+
         auto device = DefaultRenderDevice();
         if (!device) {
             return;
@@ -924,7 +1099,6 @@ struct SettingsUi {
             SetLevel_Original(volume.get(), db - 0.1f, &kContext);
             SetLevel_Original(volume.get(), db, &kContext);
         }
-        status.Text(L"");
         Refresh();
     }
 
@@ -944,19 +1118,29 @@ struct SettingsUi {
         wizard = find(L"Wizard").as<wuxc::StackPanel>();
         level = find(L"Level").as<wuxc::Slider>();
         sound = find(L"Sound").as<wuxc::ToggleSwitch>();
+        shownState.clear();
 
-        start.Click([this](auto&&, auto&&) { Open(); });
-        reset.Click([this](auto&&, auto&&) { Reset(); });
-        next.Click([this](auto&&, auto&&) { Next(); });
-        back.Click([this](auto&&, auto&&) { ShowStep(step - 1); });
-        cancel.Click([this](auto&&, auto&&) { Close(originalDb); });
-        level.ValueChanged([this](auto&&, auto&&) {
+        // Assigning a revoker also removes the previous card's handler.
+        startRevoker = start.Click(winrt::auto_revoke,
+                                   [this](auto&&, auto&&) { Open(); });
+        resetRevoker = reset.Click(winrt::auto_revoke,
+                                   [this](auto&&, auto&&) { Reset(); });
+        nextRevoker = next.Click(winrt::auto_revoke,
+                                 [this](auto&&, auto&&) { Next(); });
+        backRevoker =
+            back.Click(winrt::auto_revoke,
+                       [this](auto&&, auto&&) { ShowStep(step - 1); });
+        cancelRevoker = cancel.Click(winrt::auto_revoke,
+                                     [this](auto&&, auto&&) { Cancel(); });
+        levelRevoker = level.ValueChanged(winrt::auto_revoke, [this](auto&&,
+                                                                     auto&&) {
             if (!updating && step >= 0) {
                 values[step] = static_cast<float>(level.Value());
                 SetDb(values[step]);
             }
         });
-        sound.Toggled([this](auto&&, auto&&) {
+        soundRevoker = sound.Toggled(winrt::auto_revoke, [this](auto&&,
+                                                                auto&&) {
             if (sound.IsOn()) {
                 if (wav.empty()) {
                     wav = MakeTestSound();
@@ -1057,11 +1241,9 @@ void RemoveCard(wux::FrameworkElement const& card) {
 }
 
 // Only accessed on the UI thread. Never destroyed at process exit.
-SettingsUi* g_ui;
-struct DispatcherHolder {
-    winrt::Windows::UI::Core::CoreDispatcher dispatcher;
-};
-DispatcherHolder* g_dispatcher;
+[[clang::no_destroy]] std::optional<SettingsUi> g_ui;
+[[clang::no_destroy]] winrt::Windows::UI::Core::CoreDispatcher g_dispatcher{
+    nullptr};
 
 void OnUiTick() try {
     if (!g_ui) {
@@ -1079,10 +1261,17 @@ void OnUiTick() try {
 
     // The page was left.
     if (g_ui->card) {
-        g_ui->Close(g_ui->originalDb);
+        g_ui->Cancel();
         RemoveCard(g_ui->card);
         g_ui->card = nullptr;
+        g_ui->layoutChanged = true;
     }
+
+    // Don't search an unchanged page again.
+    if (!g_ui->layoutChanged) {
+        return;
+    }
+    g_ui->layoutChanged = false;
 
     auto row = FindByAutomationId(
         root, L"SystemSettings_Audio_Output_VolumeValue_EntityItem");
@@ -1102,17 +1291,47 @@ void OnUiTick() try {
     Wh_Log(L"UI error %08X: %s", e.code().value, e.message().c_str());
 }
 
-// Runs a function on the UI thread and waits for it.
+// Runs a function on the UI thread and waits for it, for a limited time.
 template <typename F>
-void RunOnUi(winrt::Windows::UI::Core::CoreDispatcher const& dispatcher, F f) {
-    HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal,
-                        [f, done] {
-                            f();
-                            SetEvent(done);
-                        });
-    WaitForSingleObject(done, INFINITE);
-    CloseHandle(done);
+void RunOnUi(winrt::Windows::UI::Core::CoreDispatcher const& dispatcher,
+             F f) try {
+    auto action = dispatcher.RunAsync(
+        winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [f] {
+            try {
+                f();
+            } catch (winrt::hresult_error const& e) {
+                Wh_Log(L"UI thread error %08X", e.code().value);
+            }
+        });
+    if (action.wait_for(std::chrono::seconds(10)) ==
+        winrt::Windows::Foundation::AsyncStatus::Started) {
+        Wh_Log(L"The UI thread didn't respond");
+        action.Cancel();
+    }
+} catch (winrt::hresult_error const& e) {
+    Wh_Log(L"Dispatch error %08X", e.code().value);
+}
+
+// Creates the UI state, on the UI thread.
+void InitUi(winrt::Windows::UI::Core::CoreDispatcher const& dispatcher) {
+    auto root =
+        wux::Window::Current().Content().try_as<wux::FrameworkElement>();
+    if (g_dispatcher || !root) {
+        return;
+    }
+
+    g_ui.emplace();
+    g_ui->layoutRevoker =
+        root.LayoutUpdated(winrt::auto_revoke, [](auto&&, auto&&) {
+            if (g_ui) {
+                g_ui->layoutChanged = true;
+            }
+        });
+    g_ui->timer.Interval(std::chrono::milliseconds(500));
+    g_ui->tickRevoker = g_ui->timer.Tick(winrt::auto_revoke,
+                                         [](auto&&, auto&&) { OnUiTick(); });
+    g_ui->timer.Start();
+    g_dispatcher = dispatcher;
 }
 
 DWORD WINAPI UiThread(void*) {
@@ -1125,27 +1344,9 @@ DWORD WINAPI UiThread(void*) {
             for (auto const& view :
                  winrt::Windows::ApplicationModel::Core::CoreApplication::
                      Views()) {
-                auto dispatcher = view.Dispatcher();
-                if (!dispatcher) {
-                    continue;
+                if (auto dispatcher = view.Dispatcher()) {
+                    RunOnUi(dispatcher, [dispatcher] { InitUi(dispatcher); });
                 }
-                RunOnUi(dispatcher, [dispatcher] {
-                    try {
-                        if (g_dispatcher ||
-                            !wux::Window::Current().Content()) {
-                            return;
-                        }
-                        PinModule();
-                        g_dispatcher = new DispatcherHolder{dispatcher};
-                        g_ui = new SettingsUi();
-                        g_ui->timer.Interval(std::chrono::milliseconds(500));
-                        g_ui->timer.Tick(
-                            [](auto&&, auto&&) { OnUiTick(); });
-                        g_ui->timer.Start();
-                    } catch (winrt::hresult_error const& e) {
-                        Wh_Log(L"UI init error %08X", e.code().value);
-                    }
-                });
             }
         } catch (winrt::hresult_error const& e) {
             Wh_Log(L"View enumeration error %08X", e.code().value);
@@ -1161,18 +1362,17 @@ void CleanupUi() {
         return;
     }
 
-    RunOnUi(g_dispatcher->dispatcher, [] {
-        try {
-            g_ui->timer.Stop();
-            if (g_ui->card) {
-                g_ui->Close(g_ui->originalDb);
-                RemoveCard(g_ui->card);
-            }
-            delete g_ui;
-            g_ui = nullptr;
-        } catch (winrt::hresult_error const& e) {
-            Wh_Log(L"UI cleanup error %08X", e.code().value);
+    RunOnUi(g_dispatcher, [] {
+        if (!g_ui) {
+            return;
         }
+        g_ui->timer.Stop();
+        if (g_ui->card) {
+            g_ui->Cancel();
+            RemoveCard(g_ui->card);
+        }
+        // Also removes all event handlers.
+        g_ui.reset();
     });
 }
 
@@ -1209,6 +1409,9 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModBeforeUninit() {
+    // From now on, calls and new registrations pass through unchanged.
+    g_unloading = true;
+
     SetEvent(g_stopEvent);
     for (HANDLE* thread : {&g_hookThread, &g_uiThread}) {
         if (*thread) {
@@ -1217,12 +1420,16 @@ void Wh_ModBeforeUninit() {
             *thread = nullptr;
         }
     }
+    RestoreCallbacks();
     CleanupUi();
-    g_unloading = true;
 }
 
 void Wh_ModUninit() {
     Wh_Log(L"Uninit");
+    g_dispatcher = nullptr;
+    if (g_audioModule) {
+        FreeLibrary(g_audioModule);
+    }
     CloseHandle(g_stopEvent);
 }
 
