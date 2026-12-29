@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              mono-tray-icons
 // @name            Mono Tray Icons
-// @description     Makes the app icons in your tray black or white, so they all match
+// @description     Makes the app icons in your tray black or white
 // @version         1.0.0
 // @author          Artistro08
 // @github          https://github.com/artistro08
@@ -14,8 +14,9 @@
 /*
 # Mono Tray Icons
 
-Makes the colorful app icons next to your Windows clock black or white, so they
-all match.
+Makes the colorful app icons next to your Windows clock black or white.
+
+![Tray icons before and after](https://raw.githubusercontent.com/artistro08/mono-tray-icons/main/screenshot.png)
 
 - Icons that are already black and white stay as they are.
 - If an app comes with its own black and white icon, that one is used.
