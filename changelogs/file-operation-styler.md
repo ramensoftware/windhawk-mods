@@ -1,3 +1,12 @@
+## 1.6.0 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c62b84a44f456f88f8f15457ee0988d0084b701f/mods/file-operation-styler.wh.cpp))
+
+* Added support for transfers to and from compatible Android and MTP devices.
+* Added optional Windows accent color synchronization
+* Added Mica and Mica Alt background effects
+* Improved long path handling and text readability
+* Improved stacked transfers and fixed hidden conflict dialogs
+* Improved compatibility with older Windows 11 builds
+
 ## 1.5.0 ([Dec 3, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d5d46c28be37d43df9d5903ed858bd142ac84730/mods/file-operation-styler.wh.cpp))
 
 **New features**

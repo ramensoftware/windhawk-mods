@@ -3331,6 +3331,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/72f2f7ddf47bc846939169421bd07a3d6f8a6bb7/mods/notch-liquid-hover.wh.cpp"
       }
     },
+    "notepad-acrylic": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798506580787,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798506580787,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Mason Herrick",
+        "compilerOptions": "-ldwmapi -ld2d1 -lgdi32 -lcomctl32 -ladvapi32",
+        "description": "Gives Windows 11 Notepad a modern Acrylic, Mica, Mica Alt, or Blur backdrop behind the whole window, with adjustable editor transparency and crisp opaque text.",
+        "github": "https://github.com/masonherrick",
+        "include": [
+          "notepad.exe"
+        ],
+        "name": "Notepad Acrylic",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9433",
+      "source": {
+        "sha256": "10efa193d9e86b26146afa984f180163634e1acb54e3b35f0ce18cd08a28f19c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0ca6fe216807c3e19b10b5668a8190131e40ae6a/mods/notepad-acrylic.wh.cpp"
+      }
+    },
     "notepad-hide-menu-bar": {
       "details": {
         "defaultSorting": 9,

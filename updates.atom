@@ -2,12 +2,31 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T00:02:20.000Z</updated>
+    <updated>2026-12-29T01:04:21.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[File Operation Styler 1.6.0]]></title>
+        <id>https://windhawk.net/mods/file-operation-styler#c62b84a44f456f88f8f15457ee0988d0084b701f</id>
+        <link href="https://windhawk.net/mods/file-operation-styler"/>
+        <updated>2026-12-29T01:04:21.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added support for transfers to and from compatible Android and MTP devices.</li>
+<li>Added optional Windows accent color synchronization</li>
+<li>Added Mica and Mica Alt background effects</li>
+<li>Improved long path handling and text readability</li>
+<li>Improved stacked transfers and fixed hidden conflict dialogs</li>
+<li>Improved compatibility with older Windows 11 builds</li>
+</ul>
+]]></content>
+        <author>
+            <name>digART</name>
+            <uri>https://github.com/digart11</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Clean Start Menu 1.1.0]]></title>
         <id>https://windhawk.net/mods/clean-start-menu#3cebd88632a4f4013821d2e4b5365f42b73a8c26</id>
@@ -464,24 +483,6 @@ appears. Off by default.</li>
         <author>
             <name>chaochenzhudian</name>
             <uri>https://github.com/chaochenzhudian</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Browser-Like Explorer Tabs 1.1]]></title>
-        <id>https://windhawk.net/mods/explorer-browser-tabs#4742b3fb7302152c33633bdbf57dbb6aa8c1e54e</id>
-        <link href="https://windhawk.net/mods/explorer-browser-tabs"/>
-        <updated>2026-12-27T18:01:39.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed a dragged tab that stayed highlighted after another tab was opened.</li>
-<li>A tab that isn't open yet follows the mouse right away. Its folder opens as soon as the mouse slows down.</li>
-<li>Fixed wrong pictures while a tab moves to another window: smeared text, a gap where the new tab belongs, two tabs that look open, and a pulled-out window without its icons for a moment.</li>
-<li>Fixed two rare cases where part of the mod could still be running after it was turned off or updated.</li>
-<li>The readme links Browser-Like Terminal Tabs, and Filet-Explorer by the same maker.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Niccc2007</name>
-            <uri>https://github.com/uukjtisa</uri>
         </author>
     </entry>
 </feed>

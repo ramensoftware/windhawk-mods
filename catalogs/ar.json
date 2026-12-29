@@ -10115,7 +10115,7 @@
         "ratingUsers": 396,
         "reviews": 0,
         "trendingSorting": 2.79114325142451,
-        "updated": 1796320932000,
+        "updated": 1798506261000,
         "users": 25740
       },
       "metadata": {
@@ -10123,15 +10123,15 @@
           "x86-64"
         ],
         "author": "digART",
-        "compilerOptions": "-lcomctl32 -lgdi32 -lgdiplus -lshlwapi -ladvapi32 -luxtheme",
-        "description": "Portable custom presentation for native Explorer file operations with a skin-safe unified presentation.",
+        "compilerOptions": "-lcomctl32 -lgdi32 -lgdiplus -lshlwapi -ladvapi32 -luxtheme -lruntimeobject -lole32 -luuid",
+        "description": "Customize Windows 11 file operation dialogs with circular progress, themes and glass effects. Supports compatible Android and MTP transfers.",
         "github": "https://github.com/digart11",
         "include": [
           "explorer.exe"
         ],
         "license": "GPL-3.0",
         "name": "File Operation Styler",
-        "version": "1.5.0"
+        "version": "1.6.0"
       }
     },
     "file-type-properties-customization": {
