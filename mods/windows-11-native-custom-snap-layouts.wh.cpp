@@ -113,6 +113,10 @@ Please:
 
 ## Limits worth knowing
 
+**Layouts are shared by everyone who uses this PC.** In a regular Windhawk install the mod's
+storage is machine-wide, so every account that signs in sees the same layouts, and a change saved
+by one account applies to all of them.
+
 **The Snap Bar needs one click to snap natively.** Windows rules make it impossible to get correct
 placement, automatic snapping and Snap Assist all in one go for a custom zone. A window released
 over a Snap Bar zone is therefore placed by the mod, but Windows only records it as *snapped* if the
@@ -2406,7 +2410,7 @@ RawVector* __cdecl Layouts_Hook(void* thisPtr, RawVector* returnBuffer) {
         const unsigned int call = ++g_snapBarLayoutCalls;
         const SIZE_T before = GetVectorCount(result, kSnapLayoutSize);
         Wh_Log(
-            L"BAR Layouts enter tid=%lu call=%u model=%p vector=%p data=%p count=%zu appended=%d mode=%d",
+            L"BAR Layouts enter tid=%lu call=%u model=%p vector=%p data=%p count=%zu appended=%d",
             GetCurrentThreadId(), call, thisPtr, result, result->first, before,
             g_snapBarLayoutAppended ? 1 : 0);
         bool patched = false;
@@ -8350,9 +8354,18 @@ void __cdecl ShellArrangementRects_Hook(void* self, void* info) {
     // verdict refuses to self-place (DropCommit), so substituting would cancel Windows' own
     // placement and put nothing in its place - a window left floating over the zone it was
     // dropped on. Fail back to native rather than halfway.
+    //
+    // dropGen is required here too, for the same reason. It is zero when the
+    // preview worker is gone or when no fresh drag is tracked, and in either case
+    // nothing will self-place the window. Build 14 put the preview-alive check into
+    // dropGen and claimed that covered every suppression; it covered only the two
+    // edge-zone sites, which test dropGen themselves. The workMatch site below - the
+    // main custom-zone path - did not, and still took the window from Windows with
+    // nothing to put it back. Gating the whole block means every suppression
+    // needs an armed drag.
     if (kExperimentArrangementSubstitution &&
         g_arrangementSubstitutionReady.load() && g_dropInputReady.load() &&
-        g_arrangementQuery && g_arrangementSawBarHit && t && n &&
+        g_arrangementQuery && dropGen && g_arrangementSawBarHit && t && n &&
         pointReadable && f && field24 == 1 && PtInRect(&boundary, p)) {
         MONITORINFO mi{};
         mi.cbSize = sizeof(mi);
