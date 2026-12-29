@@ -28,6 +28,12 @@
 // Bottom taskbar expansion: the ViewCoordinator entry points were observed in
 // "Taskbar auto-hide fine tuning" (m417z, GPL-3.0). No code was copied.
 //
+// Bottom taskbar auto-hide: that taskbar.dll reads the state through
+// TrayUI::GetAutoHideFlags was observed in "Taskbar auto-hide per monitor"
+// (m417z, GPL-3.0) and "Hide Taskbar Only on Desktop" (Sahil Dashoni, GPL-3.0).
+// Hooking the taskbar modules as they load follows the idea of "Taskbar Labels
+// for Windows 11" (m417z, GPL-3.0). No code was copied.
+//
 // Floating taskbar: the taskbar background elements (BackgroundFill and
 // BackgroundStroke) were observed in "Windows 11 Taskbar Styler" (m417z,
 // GPL-3.0); no code was copied from it. Access to the taskbars of secondary
@@ -90,6 +96,16 @@ mod puts the tray back where it was.
 
 ![Top bar at the normal size, with the weather description and the date](https://raw.githubusercontent.com/dpnnl/win11_topbar_floating_taskbar/main/screenshot_5.png)
 
+## How it differs from similar mods
+
+The point of this mod is moving the real Windows system tray into a top bar, so
+clock, network, volume and tray icons keep their native behavior and flyouts.
+Top Bar for Windows and Mac OS 27 Finder Bar draw their own bar contents, and
+Taskbar on top moves the whole taskbar. The floating bottom taskbar overlaps
+with Floating Taskbar: here it is part of the same layout, where the taskbar
+keeps only Start, search and apps while the tray lives at the top. Don't enable
+both floating styles at the same time.
+
 ## Details
 
 The Widgets (weather) button also shows at the left end of the top bar. The
@@ -97,7 +113,8 @@ original stays in the taskbar, only invisible; the top bar shows a live mirror o
 it, and clicking it opens the Widgets panel as usual.
 
 With no maximized window on the primary monitor, the top bar background is
-transparent; when a window is maximized, the Mica material fades in.
+transparent; when a window is maximized, the Mica material fades in. A top bar
+that hides automatically always has the Mica background.
 
 The notification center/calendar and Quick Settings of the primary monitor open
 at the top, next to the bar.
@@ -106,14 +123,14 @@ Right-clicking an empty area of the top bar opens a menu with Task Manager and
 Taskbar settings. The native menu of the primary monitor's bottom taskbar no
 longer opens.
 
-The bottom taskbar is set to hide automatically (the Windows option itself, on
-all monitors). Disabling the mod restores the previous state. It gets a floating
-style: a background only as wide as its content, rounded corners, a border on all
-four sides and a gap to the screen edge. This also applies to secondary monitors,
-where it shows only Start, search and apps, without clock, bell or weather. So
-that the spacing around the buttons is equal on all four sides, the taskbar grows
-from 48 to 58 px (only with the normal button size; restored when the mod is
-disabled).
+The bottom taskbar hides automatically, on all monitors. The Windows option is
+not changed: it keeps your choice, which applies again when the mod is disabled.
+The taskbar also gets a floating style: a background only as wide as its content,
+rounded corners, a border on all four sides and a gap to the screen edge. This
+also applies to secondary monitors, where it shows only Start, search and apps,
+without clock, bell or weather. So that the spacing around the buttons is equal
+on all four sides, the taskbar grows from 48 to 58 px (only with the normal
+button size; restored when the mod is disabled).
 
 The "Smaller top bar" setting reduces only the top bar from 48 to 32 px, and the
 Widgets button then shows just the icon and temperature, without the description.
@@ -129,9 +146,10 @@ gets the Mica background and, if set to hide automatically, stays visible.
 Panels opened from the top bar do not bring the bottom taskbar up; moving the
 mouse to the bottom edge and the Windows key still work.
 
-**Safety:** the mod only acts if it is enabled when Explorer has been running for
-more than 30 seconds. If Explorer restarts (including after a crash), the mod
-stays inert until it is disabled and enabled again. This prevents a crash loop.
+**Safety:** the mod starts along with Explorer. If Explorer closes unexpectedly
+while the mod is being set up (until about 10 seconds after the top bar appears),
+the mod does nothing from the next Explorer start on. This prevents a crash loop.
+To try again, disable and enable the mod, or change one of its settings.
 */
 // ==/WindhawkModReadme==
 
@@ -162,6 +180,7 @@ stays inert until it is disabled and enabled again. This prevents a crash loop.
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #undef GetCurrentTime
@@ -204,13 +223,13 @@ constexpr WCHAR kBarClassName[] = L"Daniel.TopBar." WH_MOD_ID;
 constexpr WCHAR kAppBarClassName[] = L"Daniel.AppBar." WH_MOD_ID;
 constexpr WCHAR kTrayFrameClass[] = L"SystemTray.SystemTrayFrame";
 
-constexpr ULONGLONG kMinExplorerUptimeMs = 30 * 1000;
-
 // Bar window messages (taskbar thread).
 constexpr UINT WM_BAR_SETUP = WM_APP + 1;
 constexpr UINT WM_BAR_TEARDOWN = WM_APP + 2;
 constexpr UINT WM_BAR_REPOSITION = WM_APP + 3;
 constexpr UINT WM_BAR_FULLSCREEN = WM_APP + 4;
+constexpr UINT WM_BAR_AUTOHIDE = WM_APP + 5;
+constexpr UINT WM_BAR_WINDOWS = WM_APP + 6;
 
 // AppBar window messages (its own thread).
 constexpr UINT WM_APPBAR_CALLBACK = WM_APP + 1;
@@ -221,13 +240,23 @@ constexpr UINT_PTR kTimerVerify = 2;
 constexpr UINT_PTR kTimerWidgets = 3;
 constexpr UINT_PTR kTimerMaterial = 4;
 constexpr UINT_PTR kTimerDock = 5;
-constexpr UINT_PTR kTimerBackdrop = 6;
+constexpr UINT_PTR kTimerWindows = 6;
 constexpr UINT_PTR kTimerTopBar = 7;
 constexpr UINT_PTR kTimerSetup = 9;
-// Right after a reload, the tray that was just given back may not be laid out
-// yet, so the first phase is retried before giving up.
+constexpr UINT_PTR kTimerSettled = 10;
+// At sign-in the taskbar window exists long before its content, and right after
+// a reload the tray that was just given back may not be laid out yet. So the
+// first phase waits for them, for up to two minutes. Errors get fewer attempts.
 constexpr UINT kSetupRetryMs = 500;
-constexpr int kSetupMaxAttempts = 20;
+constexpr int kSetupMaxAttempts = 240;
+constexpr int kSetupMaxErrors = 20;
+// The next phases also wait for layout.
+constexpr int kStepMaxAttempts = 10;
+// How long the bar must run before the setup counts as survived. Covers the
+// first changes to the bottom taskbar, which come after the tray is verified.
+constexpr UINT kSetupSettleMs = 10 * 1000;
+// Only while the taskbar window does not exist yet.
+constexpr DWORD kTaskbarWaitMs = 500;
 // The background follows the animation Windows runs on the icons (see
 // AnimateDockEnds). These apply only when no icon moves along with its ends.
 constexpr ULONGLONG kDockGlideMs = 250;
@@ -235,13 +264,17 @@ constexpr ULONGLONG kDockShrinkHoldMs = 350;
 // After a change, how long the mouse region also covers where the background
 // was.
 constexpr ULONGLONG kDockSettleMs = 1000;
-constexpr UINT kTopBarPollMs = 50;
+// While the mouse or a menu keeps the auto-hidden bar shown.
+constexpr UINT kTopBarWatchMs = 250;
+// Rows left of the hidden bar, at the screen edge, to receive the mouse.
+constexpr int kTopBarStripPx = 2;
 constexpr ULONGLONG kTopBarHideDelayMs = 350;
 constexpr int kTopBarShowMs = 250;
 constexpr int kTopBarHideMs = 200;
 // TaskbarExpandCollapseReason: pointer-over state changed.
 constexpr int kReasonPointerOverChanged = 7;
-constexpr UINT kBackdropSyncMs = 200;
+// Window events are gathered for this long before the windows are looked at.
+constexpr UINT kWindowSyncDelayMs = 200;
 constexpr int kBackdropFadeMs = 250;
 constexpr UINT kDockSyncMs = 1000;
 constexpr int kDockMaxFailures = 3;
@@ -467,6 +500,11 @@ std::atomic<int> g_taskbarExpanded{-1};
 HANDLE g_teardownDoneEvent = nullptr;
 HANDLE g_appBarStopEvent = nullptr;
 std::atomic<HANDLE> g_appBarThread{nullptr};
+// Set once the SystemTray.dll hooks, without which nothing may be moved, are
+// active.
+HANDLE g_systemTrayReadyEvent = nullptr;
+HANDLE g_unloadEvent = nullptr;
+HANDLE g_startThread = nullptr;
 
 HINSTANCE ThisModule() {
     HMODULE module = nullptr;
@@ -830,6 +868,7 @@ wux::XamlRoot GetTaskbarXamlRoot(HWND taskbarWnd) {
                               ? CSecondaryTaskBand_GetTaskbarHost_Original
                               : CTaskBand_GetTaskbarHost_Original;
     if (!vftable || !getTaskbarHost) {
+        Wh_Log(L"Missing taskbar symbols");
         return nullptr;
     }
 
@@ -838,25 +877,53 @@ wux::XamlRoot GetTaskbarXamlRoot(HWND taskbarWnd) {
             ? FindWindowExW(taskbarWnd, nullptr, L"WorkerW", nullptr)
             : reinterpret_cast<HWND>(GetPropW(taskbarWnd, L"TaskbandHWND"));
     if (!taskSwWnd) {
+        Wh_Log(L"Task switch window not found");
         return nullptr;
     }
 
-    // Check the prologue before trusting the element offset:
+    // Check the prologue before trusting the element offset.
+#if defined(_M_X64)
     // 48:83EC 28 | sub rsp,28
     // 48:83C1 10 | add rcx,10
     const BYTE* b = static_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
     if (!(b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
           b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F)) {
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
         return nullptr;
     }
     size_t elementOffset = b[7];
+#elif defined(_M_ARM64)
+    // D503237F | pacibsp
+    // ...
+    // F8410C08 | ldr x8,[x0,#0x10]!
+    const DWORD* code =
+        static_cast<const DWORD*>(TaskbarHost_FrameHeight_Original);
+    size_t elementOffset = 0;
+    if (code[0] == 0xD503237F) {
+        for (int i = 1; i <= 4; i++) {
+            // ldr x8,[x0,#imm]! with a positive immediate.
+            if ((code[i] & 0xFFF00FFF) == 0xF8400C08) {
+                elementOffset = (code[i] >> 12) & 0xFF;
+                break;
+            }
+        }
+    }
+    if (!elementOffset) {
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+        return nullptr;
+    }
+#else
+#error "Unsupported architecture"
+#endif
 
     void** site = reinterpret_cast<void**>(GetWindowLongPtrW(taskSwWnd, 0));
     if (!site) {
+        Wh_Log(L"Task band not found");
         return nullptr;
     }
     for (int i = 0; *site != vftable; i++) {
         if (i == 20) {
+            Wh_Log(L"ITaskListWndSite vftable not found");
             return nullptr;
         }
         site++;
@@ -865,6 +932,7 @@ wux::XamlRoot GetTaskbarXamlRoot(HWND taskbarWnd) {
     void* taskbarHost[2]{};  // std::shared_ptr<TaskbarHost>
     getTaskbarHost(site, taskbarHost);
     if (!taskbarHost[0]) {
+        Wh_Log(L"TaskbarHost not available");
         return nullptr;
     }
 
@@ -881,6 +949,9 @@ wux::XamlRoot GetTaskbarXamlRoot(HWND taskbarWnd) {
             result = element.XamlRoot();
         }
     } catch (...) {
+    }
+    if (!result) {
+        Wh_Log(L"Taskbar XamlRoot not found");
     }
 
     if (taskbarHost[1]) {
@@ -1271,6 +1342,105 @@ void StopForegroundWatch() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Bottom taskbar auto-hide
+//
+// The taskbar acts auto-hidden on all monitors without the Windows option being
+// written. In taskbar.dll a single flag is both the state in effect and the
+// user's option, which Explorer saves from time to time: SetAutoHideFlags stores
+// it, and everything reads it through GetAutoHideFlags, including Explorer when
+// it computes the work area. While auto-hide is forced, the stored flag stays
+// the user's option and the reported one is ours.
+//
+// SetAutoHideState is what Windows calls when the option changes: it registers
+// the taskbar with the edge, collapses or shows it and recomputes the work area.
+// Calling it applies the forced state, and later reverts it.
+
+using TrayUI_GetAutoHideFlags_t = UINT(WINAPI*)(void* pThis);
+TrayUI_GetAutoHideFlags_t TrayUI_GetAutoHideFlags_Original;
+
+using TrayUI_SetAutoHideFlags_t = void(WINAPI*)(void* pThis, UINT flags);
+TrayUI_SetAutoHideFlags_t TrayUI_SetAutoHideFlags_Original;
+
+using TrayUI_SetAutoHideState_t = LONG(WINAPI*)(void* pThis, int autoHide);
+TrayUI_SetAutoHideState_t TrayUI_SetAutoHideState_Original;
+
+// The interface pointer that both GetAutoHideFlags and SetAutoHideState take.
+// The object lives as long as Explorer.
+std::atomic<void*> g_trayUI{nullptr};
+std::atomic<bool> g_autoHideForced{false};
+// ABS_AUTOHIDE or 0. Only meaningful while forced.
+std::atomic<UINT> g_userAutoHide{0};
+std::atomic<UINT> g_reportedAutoHide{0};
+
+UINT WINAPI TrayUI_GetAutoHideFlags_Hook(void* pThis) {
+    g_trayUI = pThis;
+    UINT flags = TrayUI_GetAutoHideFlags_Original(pThis);
+    if (g_autoHideForced) {
+        // The other flag tells whether the taskbar is collapsed.
+        flags = (flags & ~ABS_AUTOHIDE) | g_reportedAutoHide;
+    }
+    return flags;
+}
+
+void WINAPI TrayUI_SetAutoHideFlags_Hook(void* pThis, UINT flags) {
+    if (g_autoHideForced) {
+        g_reportedAutoHide = flags & ABS_AUTOHIDE;
+        flags = (flags & ~ABS_AUTOHIDE) | g_userAutoHide;
+    }
+    TrayUI_SetAutoHideFlags_Original(pThis, flags);
+}
+
+LONG WINAPI TrayUI_SetAutoHideState_Hook(void* pThis, int autoHide) {
+    if (g_autoHideForced) {
+        // The user changed the option: remember it, but stay hidden.
+        g_userAutoHide = autoHide ? ABS_AUTOHIDE : 0;
+        autoHide = TRUE;
+    }
+    return TrayUI_SetAutoHideState_Original(pThis, autoHide);
+}
+
+// Taskbar thread only, with the DPI awareness the taskbar's own messages have.
+void ApplyAutoHideState(bool autoHide) {
+    auto previousContext = SetThreadDpiAwarenessContext(
+        GetWindowDpiAwarenessContext(g_taskbarWnd));
+    TrayUI_SetAutoHideState_Original(g_trayUI, autoHide);
+    if (previousContext) {
+        SetThreadDpiAwarenessContext(previousContext);
+    }
+}
+
+void ForceAutoHide() {
+    if (g_autoHideForced) {
+        return;
+    }
+    // Without all three, the option itself would change.
+    if (!g_trayUI || !TrayUI_SetAutoHideFlags_Original ||
+        !TrayUI_SetAutoHideState_Original) {
+        Wh_Log(L"Taskbar auto-hide is not supported");
+        return;
+    }
+
+    UINT user = TrayUI_GetAutoHideFlags_Original(g_trayUI) & ABS_AUTOHIDE;
+    g_userAutoHide = user;
+    // Becomes ABS_AUTOHIDE when Windows accepts the change, through
+    // SetAutoHideFlags.
+    g_reportedAutoHide = user;
+    g_autoHideForced = true;
+    ApplyAutoHideState(true);
+    g_autoHideActive = g_reportedAutoHide != 0;
+}
+
+void ReleaseAutoHide() {
+    g_autoHideActive = false;
+    if (!g_autoHideForced) {
+        return;
+    }
+    // Still forced during the call, so that Windows sees a change.
+    ApplyAutoHideState(g_userAutoHide != 0);
+    g_autoHideForced = false;
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // AppBar (own thread)
 //
 // SHAppBarMessage sends synchronous messages to the taskbar. Using another
@@ -1321,6 +1491,7 @@ LRESULT CALLBACK AppBarWndProc(HWND hWnd,
         case WM_APPBAR_CALLBACK:
             if (wParam == ABN_STATECHANGE) {
                 ReadAutoHideState();
+                PostMessageW(g_barWnd, WM_BAR_WINDOWS, 0, 0);
             } else if (wParam == ABN_POSCHANGED) {
                 ReserveAppBarSpace(hWnd);
             } else if (wParam == ABN_FULLSCREENAPP) {
@@ -1346,37 +1517,6 @@ LRESULT CALLBACK AppBarWndProc(HWND hWnd,
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
-// Taskbar auto-hide is the Windows option itself, which applies to all monitors
-// and is persisted. The previous state is saved to disk so it can be restored
-// even if Explorer crashes while the mod is active.
-constexpr WCHAR kSavedTaskbarState[] = L"savedTaskbarState";
-
-void SetTaskbarState(int state) {
-    APPBARDATA data{.cbSize = sizeof(data), .lParam = state};
-    SHAppBarMessage(ABM_SETSTATE, &data);
-}
-
-void HideTaskbar() {
-    if (!g_trayStaysVisible) {
-        return;
-    }
-    APPBARDATA data{.cbSize = sizeof(data)};
-    int state = static_cast<int>(SHAppBarMessage(ABM_GETSTATE, &data));
-    if (Wh_GetIntValue(kSavedTaskbarState, -1) == -1) {
-        Wh_SetIntValue(kSavedTaskbarState, state);
-    }
-    SetTaskbarState(state | ABS_AUTOHIDE);
-}
-
-void RestoreTaskbarState() {
-    int state = Wh_GetIntValue(kSavedTaskbarState, -1);
-    if (state == -1) {
-        return;
-    }
-    SetTaskbarState(state);
-    Wh_DeleteValue(kSavedTaskbarState);
-}
-
 DWORD WINAPI AppBarThreadProc(void*) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
@@ -1394,8 +1534,9 @@ DWORD WINAPI AppBarThreadProc(void*) {
     if (registered) {
         g_appBarWnd = hWnd;
         ReserveAppBarSpace(hWnd);
-        HideTaskbar();
+        // Also gives the hook the object that ForceAutoHide needs.
         ReadAutoHideState();
+        PostMessageW(g_barWnd, WM_BAR_AUTOHIDE, 0, 0);
     }
 
     bool stop = false;
@@ -1418,7 +1559,6 @@ DWORD WINAPI AppBarThreadProc(void*) {
 
     g_appBarWnd = nullptr;
     g_autoHideActive = false;
-    RestoreTaskbarState();
     if (registered) {
         APPBARDATA removeData{.cbSize = sizeof(removeData), .hWnd = hWnd};
         SHAppBarMessage(ABM_REMOVE, &removeData);
@@ -1747,7 +1887,7 @@ void ShowBarMenu(wux::Input::RightTappedRoutedEventArgs const& args) noexcept {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Backdrop only with a maximized window
+// Backdrop: a fixed bar only has it with a maximized window
 
 bool HasMaximizedWindow() {
     bool found = false;
@@ -1781,7 +1921,9 @@ void FadeTo(wux::UIElement const& element, float opacity) {
 // The elements keep receiving the mouse, so the bar menu is unaffected.
 void SyncBackdrop(BarState& state) noexcept {
     try {
-        int shown = state.emptyDesktop || HasMaximizedWindow();
+        // The auto-hidden bar slides over whatever is there: always opaque.
+        int shown =
+            g_autoHideTopBar || state.emptyDesktop || HasMaximizedWindow();
         if (shown == state.backdropShown) {
             return;
         }
@@ -1802,12 +1944,14 @@ bool SetupIsland(HWND hWnd) {
     if (!GetWindowRect(taskbarWnd, &taskbarRect) ||
         !GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY),
                          &info)) {
+        Wh_Log(L"Taskbar or monitor rectangle not available");
         return false;
     }
     if (taskbarRect.right - taskbarRect.left <=
             taskbarRect.bottom - taskbarRect.top ||
         taskbarRect.top <
             (info.rcMonitor.top + info.rcMonitor.bottom) / 2) {
+        Wh_Log(L"Taskbar is not horizontal at the bottom");
         return false;
     }
 
@@ -1815,6 +1959,7 @@ bool SetupIsland(HWND hWnd) {
     auto content = xamlRoot ? xamlRoot.Content().try_as<wux::FrameworkElement>()
                             : wux::FrameworkElement{nullptr};
     if (!content) {
+        Wh_Log(L"Taskbar XAML content not found");
         return false;
     }
 
@@ -1825,16 +1970,19 @@ bool SetupIsland(HWND hWnd) {
             : FindDescendantByClass(content, L"Taskbar.TaskbarFrame", 3);
     state.tray = FindDescendantByClass(content, kTrayFrameClass);
     if (!state.taskbarFrame || !state.tray) {
+        Wh_Log(L"TaskbarFrame or tray not found");
         return false;
     }
 
     state.slot = FindTraySlot(state.tray);
     if (!state.slot) {
+        Wh_Log(L"Tray slot not found");
         return false;
     }
 
     double trayHeight = state.tray.ActualHeight();
     if (!(state.tray.ActualWidth() > 0) || !(trayHeight > 0)) {
+        Wh_Log(L"Tray has no size yet");
         return false;
     }
     g_barHeightDip =
@@ -1980,12 +2128,14 @@ bool MoveTray() {
 
     if (!state.root.XamlRoot() || !(state.root.ActualWidth() > 100) ||
         !(state.root.ActualHeight() > 0)) {
+        Wh_Log(L"Island is not laid out yet");
         return false;
     }
 
     // Revalidate: nothing may have changed since phase 1.
     state.slot = FindTraySlot(state.tray);
     if (!state.slot) {
+        Wh_Log(L"Tray slot not found before moving");
         return false;
     }
 
@@ -3289,6 +3439,7 @@ void SyncTaskbarHeight(BarState& state) {
     } else if (++state.resizeAttempts < kDockMaxResizeAttempts) {
         RefreshTaskbarSize();
     } else {
+        Wh_Log(L"Taskbar did not resize, giving up");
         state.resizeFailed = true;
         DisableTallTaskbar(state);
     }
@@ -3315,6 +3466,7 @@ void OnDockLayout(HWND window) noexcept {
                 UpdateDock(*dock);
             } catch (...) {
                 dock->failures++;
+                Wh_Log(L"Dock layout update failed");
             }
         }
     }
@@ -3334,12 +3486,14 @@ void CreateDock(BarState& state, HWND window, bool primary) {
     auto content = xamlRoot ? xamlRoot.Content().try_as<wux::FrameworkElement>()
                             : wux::FrameworkElement{nullptr};
     if (!content) {
+        Wh_Log(L"Dock: taskbar XAML content not found");
         return;
     }
     auto frame = winrt::get_class_name(content) == L"Taskbar.TaskbarFrame"
                      ? content
                      : FindDescendantByClass(content, L"Taskbar.TaskbarFrame", 6);
     if (!frame || !frame.IsLoaded()) {
+        Wh_Log(L"Dock: TaskbarFrame not ready");
         return;
     }
 
@@ -3379,6 +3533,7 @@ void CreateDock(BarState& state, HWND window, bool primary) {
     if (!dock->root || !dock->repeater || !dock->fill || !dock->stroke ||
         !dock->stroke.Fill() || !IsDescendantOf(dock->repeater, dock->root) ||
         !IsDescendantOf(dock->fill, dock->root)) {
+        Wh_Log(L"Dock: expected taskbar elements not found");
         return;
     }
 
@@ -3428,6 +3583,7 @@ void SyncDocks() noexcept {
             }
             RestoreDock(*dock);
             if (broken) {
+                Wh_Log(L"Dock disabled after repeated failures");
                 DockAttempts(state, dock->window) = kDockMaxAttempts;
                 if (dock->primary) {
                     state.resizeFailed = true;
@@ -3436,6 +3592,9 @@ void SyncDocks() noexcept {
             return true;
         });
         std::erase_if(state.dockAttempts, [](auto const& entry) {
+            return !IsWindow(entry.first);
+        });
+        std::erase_if(state.coordinators, [](auto const& entry) {
             return !IsWindow(entry.first);
         });
 
@@ -3450,6 +3609,7 @@ void SyncDocks() noexcept {
             try {
                 CreateDock(state, taskbar, taskbar == g_taskbarWnd);
             } catch (...) {
+                Wh_Log(L"Dock creation failed");
             }
         }
 
@@ -3471,6 +3631,7 @@ void SyncDocks() noexcept {
                 DockAttempts(state, dock->window) = 0;
             } catch (...) {
                 dock->failures++;
+                Wh_Log(L"Dock update failed");
             }
         }
         if (state.resizeFailed) {
@@ -3478,6 +3639,7 @@ void SyncDocks() noexcept {
         }
         SyncTaskbarHeight(state);
     } catch (...) {
+        Wh_Log(L"Dock sync failed");
     }
 }
 
@@ -3630,8 +3792,9 @@ void SyncDesktop(BarState& state) noexcept {
 ////////////////////////////////////////////////////////////////////////////////
 // Auto-hidden top bar
 //
-// The content slides out of the window, which then gets an empty region: it
-// stays visible (Quick Settings checks that) but lets the mouse through.
+// The content slides out of the window, whose region is then cut to the rows at
+// the screen edge: it stays visible (Quick Settings checks that), lets the mouse
+// through everywhere else and still notices it at the edge.
 
 bool IsCursorAtTopEdge() {
     POINT point;
@@ -3640,7 +3803,8 @@ bool IsCursorAtTopEdge() {
            GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY),
                            &info) &&
            point.x >= info.rcMonitor.left && point.x < info.rcMonitor.right &&
-           point.y >= info.rcMonitor.top && point.y < info.rcMonitor.top + 2;
+           point.y >= info.rcMonitor.top &&
+           point.y < info.rcMonitor.top + kTopBarStripPx;
 }
 
 // Is a panel that opens next to the top bar in the foreground?
@@ -3687,10 +3851,20 @@ bool IsBarMenuOpen(BarState const& state) {
     return false;
 }
 
-void ClipBar(HWND hWnd, bool clipped) {
+// The remaining rows are taken from the island too, so that the mouse there
+// reaches the bar's own window procedure and not XAML's child windows.
+void ClipBar(HWND hWnd, HWND islandWnd, bool clipped) {
     auto setWindowRgn =
         SetWindowRgn_Original ? SetWindowRgn_Original : SetWindowRgn;
-    setWindowRgn(hWnd, clipped ? CreateRectRgn(0, 0, 0, 0) : nullptr, TRUE);
+    setWindowRgn(
+        hWnd,
+        clipped ? CreateRectRgn(0, 0, SHRT_MAX, kTopBarStripPx) : nullptr,
+        TRUE);
+    setWindowRgn(
+        islandWnd,
+        clipped ? CreateRectRgn(0, kTopBarStripPx, SHRT_MAX, SHRT_MAX)
+                : nullptr,
+        TRUE);
 }
 
 void SlideTopBar(BarState& state, bool hide) {
@@ -3713,42 +3887,152 @@ void SlideTopBar(BarState& state, bool hide) {
     visual.StartAnimation(L"Translation.Y", animation);
 }
 
+// Runs on events: the mouse at the screen edge, foreground and window changes,
+// fullscreen. kTimerTopBar only continues what is in progress (hide delay, slide)
+// and, as neither the mouse leaving the island's child windows nor a menu closing
+// is notified, checks again while one of them keeps the bar shown. Once the bar
+// is hidden, or while only an event can hide it, no timer runs.
 void SyncTopBar(HWND hWnd, BarState& state) noexcept {
+    UINT next = 0;
     try {
         ULONGLONG now = GetTickCount64();
         // The bar's own area and menus only keep it shown; they do not reveal
         // it.
-        bool wanted =
-            !state.fullscreen &&
-            (state.emptyDesktop || IsCursorAtTopEdge() || IsTopPanelOpen() ||
-             (!g_topBarHidden &&
-              (IsCursorOverWindow(hWnd) || IsBarMenuOpen(state))));
+        bool mouseOrMenu =
+            IsCursorAtTopEdge() ||
+            (!g_topBarHidden &&
+             (IsCursorOverWindow(hWnd) || IsBarMenuOpen(state)));
+        bool wanted = !state.fullscreen &&
+                      (mouseOrMenu || state.emptyDesktop || IsTopPanelOpen());
 
         if (wanted) {
             state.topBarWantedTick = now;
-            if (!g_topBarHidden) {
-                return;
+            if (g_topBarHidden) {
+                if (std::exchange(state.topBarClipped, false)) {
+                    ClipBar(hWnd, state.islandWnd, false);
+                }
+                SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                g_topBarHidden = false;
+                SlideTopBar(state, false);
             }
-            if (std::exchange(state.topBarClipped, false)) {
-                ClipBar(hWnd, false);
+            if (mouseOrMenu) {
+                next = kTopBarWatchMs;
             }
-            SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            g_topBarHidden = false;
-            SlideTopBar(state, false);
         } else if (!g_topBarHidden) {
-            if (state.fullscreen ||
-                now - state.topBarWantedTick >= kTopBarHideDelayMs) {
+            ULONGLONG unwanted = now - state.topBarWantedTick;
+            if (state.fullscreen || unwanted >= kTopBarHideDelayMs) {
                 SlideTopBar(state, true);
                 g_topBarHidden = true;
                 state.topBarHiddenTick = now;
+                next = kTopBarHideMs;
+            } else {
+                next = static_cast<UINT>(kTopBarHideDelayMs - unwanted);
             }
-        } else if (!state.topBarClipped &&
-                   now - state.topBarHiddenTick >= kTopBarHideMs) {
-            ClipBar(hWnd, true);
-            state.topBarClipped = true;
+        } else if (!state.topBarClipped) {
+            ULONGLONG hidden = now - state.topBarHiddenTick;
+            if (hidden >= kTopBarHideMs) {
+                ClipBar(hWnd, state.islandWnd, true);
+                state.topBarClipped = true;
+                // The mouse may have reached the edge during the slide.
+                next = USER_TIMER_MINIMUM;
+            } else {
+                next = static_cast<UINT>(kTopBarHideMs - hidden);
+            }
         }
     } catch (...) {
+        next = kTopBarWatchMs;
+    }
+
+    if (next) {
+        SetTimer(hWnd, kTimerTopBar, next, nullptr);
+    } else {
+        KillTimer(hWnd, kTimerTopBar);
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Window events
+//
+// The background, the empty desktop and the auto-hidden top bar depend on the
+// windows on screen, which are only looked at when one of them changes. The
+// hooks are set, called and removed on the taskbar thread.
+
+HWINEVENTHOOK g_windowHooks[5]{};
+bool g_watchingWindows = false;
+bool g_windowSyncPending = false;
+
+// A pending request is not postponed: a window being dragged sends events
+// without pause.
+void RequestWindowSync() {
+    HWND barWnd = g_barWnd;
+    if (g_watchingWindows && !g_windowSyncPending && barWnd) {
+        g_windowSyncPending = SetTimer(barWnd, kTimerWindows,
+                                       kWindowSyncDelayMs, nullptr) != 0;
+    }
+}
+
+void CALLBACK WindowEventProc(HWINEVENTHOOK,
+                              DWORD event,
+                              HWND hWnd,
+                              LONG idObject,
+                              LONG idChild,
+                              DWORD,
+                              DWORD) {
+    // Only top-level windows. A destroyed one can no longer be checked.
+    if (!hWnd || idObject != OBJID_WINDOW || idChild != CHILDID_SELF ||
+        (IsWindow(hWnd) && GetAncestor(hWnd, GA_ROOT) != hWnd)) {
+        return;
+    }
+
+    RequestWindowSync();
+
+    // A panel opening or closing should move the top bar without the delay.
+    HWND barWnd = g_barWnd;
+    if (!g_autoHideTopBar || !g_watchingWindows || !g_state || !barWnd ||
+        (event != EVENT_SYSTEM_FOREGROUND && event != EVENT_OBJECT_CLOAKED &&
+         event != EVENT_OBJECT_UNCLOAKED)) {
+        return;
+    }
+    // Stay above windows made topmost since, or the edge gets no mouse.
+    if (event == EVENT_SYSTEM_FOREGROUND && g_topBarHidden &&
+        !g_state->fullscreen) {
+        SetWindowPos(barWnd, HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+    SetTimer(barWnd, kTimerTopBar, USER_TIMER_MINIMUM, nullptr);
+}
+
+void StartWindowWatch() {
+    constexpr std::pair<DWORD, DWORD> kEvents[] = {
+        {EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND},
+        {EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND},
+        // Destroy, show and hide.
+        {EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE},
+        {EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE},
+        {EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED},
+    };
+    static_assert(ARRAYSIZE(kEvents) == ARRAYSIZE(g_windowHooks));
+    for (size_t i = 0; i < ARRAYSIZE(kEvents); i++) {
+        g_windowHooks[i] = SetWinEventHook(
+            kEvents[i].first, kEvents[i].second, nullptr, WindowEventProc, 0, 0,
+            WINEVENT_OUTOFCONTEXT);
+        if (!g_windowHooks[i]) {
+            Wh_Log(L"Failed to watch window events %u", kEvents[i].first);
+        }
+    }
+    g_watchingWindows = true;
+    // The windows already there.
+    RequestWindowSync();
+}
+
+void StopWindowWatch() {
+    g_watchingWindows = false;
+    g_windowSyncPending = false;
+    for (auto& hook : g_windowHooks) {
+        if (hook) {
+            UnhookWinEvent(std::exchange(hook, nullptr));
+        }
     }
 }
 
@@ -3797,29 +4081,67 @@ void DestroyIsland() noexcept {
     }
 }
 
+// Crash protection
+//
+// The marker is stored before the taskbar is touched and cleared once the bar
+// has been running for a while, or after everything was undone. If Explorer
+// crashes in between, it stays, and from the next start on the mod does nothing.
+// Then only a clean unload clears it, which a crash never reaches: disabling the
+// mod, or changing a setting.
+constexpr WCHAR kSetupInProgress[] = L"setupInProgress";
+std::atomic<bool> g_setupMarked{false};
+// The marker was found at startup.
+bool g_inert = false;
+
+void MarkSetup(bool inProgress) {
+    if (g_setupMarked.exchange(inProgress) == inProgress) {
+        return;
+    }
+    if (inProgress) {
+        Wh_SetIntValue(kSetupInProgress, 1);
+    } else {
+        Wh_DeleteValue(kSetupInProgress);
+    }
+}
+
 // Undo everything except the window, which stays hidden until the mod unloads.
 void Abort(HWND hWnd) noexcept {
     KillTimer(hWnd, kTimerMoveTray);
     KillTimer(hWnd, kTimerVerify);
     KillTimer(hWnd, kTimerWidgets);
     KillTimer(hWnd, kTimerDock);
-    KillTimer(hWnd, kTimerBackdrop);
+    KillTimer(hWnd, kTimerWindows);
     KillTimer(hWnd, kTimerTopBar);
+    KillTimer(hWnd, kTimerSettled);
     StopForegroundWatch();
+    StopWindowWatch();
     RestoreTray();
     DestroyIsland();
+    ReleaseAutoHide();
     SetEvent(g_appBarStopEvent);
     ShowWindow(hWnd, SW_HIDE);
+    MarkSetup(false);
 }
 
+// A step that returns false has changed nothing, and runs again on the next tick
+// of its timer. One that throws, or keeps returning false, is undone.
 template <typename Step>
-bool RunStep(HWND hWnd, Step step) noexcept {
+bool RunStep(HWND hWnd, UINT_PTR timer, Step step) noexcept {
+    static int attempts = 0;
     bool ok = false;
+    bool threw = false;
     try {
         ok = step();
     } catch (...) {
+        threw = true;
     }
+    if (!ok && !threw && ++attempts < kStepMaxAttempts) {
+        return false;
+    }
+    attempts = 0;
+    KillTimer(hWnd, timer);
     if (!ok) {
+        Wh_Log(L"Tray step failed, aborting");
         Abort(hWnd);
     }
     return ok;
@@ -3828,24 +4150,29 @@ bool RunStep(HWND hWnd, Step step) noexcept {
 // Phase 1 with retries. Each failed attempt is fully undone.
 void TrySetup(HWND hWnd) noexcept {
     static int attempts = 0;
+    static int errors = 0;
     if (g_unloading || g_state) {
         return;
     }
+    MarkSetup(true);
     bool ok = false;
     try {
         g_state = new BarState();
         ok = SetupIsland(hWnd);
     } catch (...) {
+        errors++;
     }
     if (ok) {
         attempts = 0;
         StartForegroundWatch();
         SetTimer(hWnd, kTimerMoveTray, kMoveTrayDelayMs, nullptr);
-    } else if (++attempts < kSetupMaxAttempts) {
+    } else if (++attempts < kSetupMaxAttempts && errors < kSetupMaxErrors) {
+        Wh_Log(L"Setup attempt %d failed, retrying", attempts);
         DestroyIsland();
         ShowWindow(hWnd, SW_HIDE);
         SetTimer(hWnd, kTimerSetup, kSetupRetryMs, nullptr);
     } else {
+        Wh_Log(L"Setup failed after %d attempts, aborting", attempts);
         Abort(hWnd);
     }
 }
@@ -3881,22 +4208,28 @@ LRESULT CALLBACK BarWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 }
                 return 0;
             }
+            if (wParam == kTimerSettled) {
+                KillTimer(hWnd, kTimerSettled);
+                MarkSetup(false);
+                return 0;
+            }
             if (wParam == kTimerMoveTray) {
-                KillTimer(hWnd, kTimerMoveTray);
                 if (g_unloading || !g_state) {
+                    KillTimer(hWnd, kTimerMoveTray);
                     return 0;
                 }
-                if (RunStep(hWnd, MoveTray)) {
+                if (RunStep(hWnd, kTimerMoveTray, MoveTray)) {
                     SetTimer(hWnd, kTimerVerify, kVerifyDelayMs, nullptr);
                 }
                 return 0;
             }
             if (wParam == kTimerVerify) {
-                KillTimer(hWnd, kTimerVerify);
                 if (g_unloading || !g_state) {
+                    KillTimer(hWnd, kTimerVerify);
                     return 0;
                 }
-                if (RunStep(hWnd, VerifyTray)) {
+                if (RunStep(hWnd, kTimerVerify, VerifyTray)) {
+                    SetTimer(hWnd, kTimerSettled, kSetupSettleMs, nullptr);
                     // Before the bottom taskbar auto-hides: once collapsed, the
                     // Widgets button is only found when it reappears.
                     SyncWidgets(hWnd);
@@ -3905,26 +4238,25 @@ LRESULT CALLBACK BarWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     g_appBarThread = thread;
                     SetTimer(hWnd, kTimerWidgets, kWidgetsSyncMs, nullptr);
                     SetTimer(hWnd, kTimerDock, kDockSyncMs, nullptr);
-                    SetTimer(hWnd, kTimerBackdrop, kBackdropSyncMs, nullptr);
+                    StartWindowWatch();
+                }
+                return 0;
+            }
+            if (wParam == kTimerWindows) {
+                KillTimer(hWnd, kTimerWindows);
+                g_windowSyncPending = false;
+                if (!g_unloading && g_state) {
+                    SyncDesktop(*g_state);
+                    SyncBackdrop(*g_state);
                     if (g_autoHideTopBar) {
-                        SetTimer(hWnd, kTimerTopBar, kTopBarPollMs, nullptr);
+                        SyncTopBar(hWnd, *g_state);
                     }
                 }
                 return 0;
             }
-            if (wParam == kTimerBackdrop) {
-                if (g_unloading || !g_state) {
-                    KillTimer(hWnd, kTimerBackdrop);
-                } else {
-                    SyncDesktop(*g_state);
-                    SyncBackdrop(*g_state);
-                }
-                return 0;
-            }
             if (wParam == kTimerTopBar) {
-                if (g_unloading || !g_state) {
-                    KillTimer(hWnd, kTimerTopBar);
-                } else {
+                KillTimer(hWnd, kTimerTopBar);
+                if (!g_unloading && g_state) {
                     SyncTopBar(hWnd, *g_state);
                 }
                 return 0;
@@ -3957,11 +4289,15 @@ LRESULT CALLBACK BarWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             KillTimer(hWnd, kTimerVerify);
             KillTimer(hWnd, kTimerWidgets);
             KillTimer(hWnd, kTimerDock);
-            KillTimer(hWnd, kTimerBackdrop);
+            KillTimer(hWnd, kTimerWindows);
             KillTimer(hWnd, kTimerTopBar);
+            KillTimer(hWnd, kTimerSettled);
             StopForegroundWatch();
+            StopWindowWatch();
             RestoreTray();
             DestroyIsland();
+            ReleaseAutoHide();
+            MarkSetup(false);
             g_barWnd = nullptr;
             DestroyWindow(hWnd);
             SetEvent(g_teardownDoneEvent);
@@ -3982,8 +4318,40 @@ LRESULT CALLBACK BarWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 g_state->fullscreen = wParam != 0;
                 SetWindowPos(hWnd, wParam ? HWND_BOTTOM : HWND_TOPMOST, 0, 0, 0,
                              0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                if (g_autoHideTopBar && g_watchingWindows) {
+                    SyncTopBar(hWnd, *g_state);
+                }
             }
             return 0;
+
+        case WM_BAR_AUTOHIDE:
+            if (!g_unloading && g_state && g_trayStaysVisible) {
+                ForceAutoHide();
+                RequestWindowSync();
+            }
+            return 0;
+
+        // The auto-hide state changed.
+        case WM_BAR_WINDOWS:
+            RequestWindowSync();
+            return 0;
+
+        // Hidden, only the rows at the screen edge reach this window.
+        case WM_MOUSEMOVE:
+            if (g_autoHideTopBar && g_watchingWindows && g_topBarHidden &&
+                !g_unloading && g_state) {
+                SyncTopBar(hWnd, *g_state);
+            }
+            return 0;
+
+        // Signing out during the setup is not a crash.
+        case WM_ENDSESSION:
+            if (wParam) {
+                // A new attempt would store the marker again.
+                KillTimer(hWnd, kTimerSetup);
+                MarkSetup(false);
+            }
+            break;
 
         case WM_DISPLAYCHANGE:
             if (g_state) {
@@ -3992,6 +4360,8 @@ LRESULT CALLBACK BarWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 } else {
                     PlaceBar(hWnd, ComputeBarRect());
                 }
+                // Another primary monitor, or one more or less.
+                RequestWindowSync();
             }
             break;
 
@@ -4001,6 +4371,7 @@ LRESULT CALLBACK BarWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 if (HWND appBarWnd = g_appBarWnd) {
                     PostMessageW(appBarWnd, WM_APPBAR_REPOSITION, 0, 0);
                 }
+                RequestWindowSync();
             }
             return 0;
 
@@ -4074,6 +4445,9 @@ bool RunFromWindowThread(HWND hWnd,
 // Only create the window; the XAML work runs later, from a posted message,
 // outside the context of a cross-thread SendMessage.
 void WINAPI CreateBarWindow(void*) {
+    if (g_unloading) {
+        return;
+    }
     auto previousContext = SetThreadDpiAwarenessContext(
         DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HWND hWnd = CreateWindowExW(
@@ -4085,6 +4459,7 @@ void WINAPI CreateBarWindow(void*) {
         SetThreadDpiAwarenessContext(previousContext);
     }
     if (!hWnd) {
+        Wh_Log(L"Failed to create the bar window");
         return;
     }
     g_barWnd = hWnd;
@@ -4103,24 +4478,50 @@ HWND FindCurrentProcessTaskbarWnd() {
     return nullptr;
 }
 
-ULONGLONG GetProcessUptimeMs() {
-    FILETIME creation, exit, kernel, user, now;
-    if (!GetProcessTimes(GetCurrentProcess(), &creation, &exit, &kernel,
-                         &user)) {
+// Only one explorer.exe is the shell; others may exist for folder windows.
+bool IsAnotherExplorerTheShell() {
+    HWND hWnd = nullptr;
+    while ((hWnd = FindWindowExW(nullptr, hWnd, L"Shell_TrayWnd", nullptr))) {
+        DWORD processId = 0;
+        if (GetWindowThreadProcessId(hWnd, &processId) &&
+            processId != GetCurrentProcessId() &&
+            !_wcsicmp(GetWindowProcessName(hWnd).c_str(), L"explorer.exe")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Creates the bar window as soon as there is a taskbar. When Explorer is
+// starting, SystemTray.dll loads along with the taskbar's content; in a process
+// without a taskbar it never does, and this only waits for the unload.
+DWORD WINAPI StartThreadProc(void*) {
+    HANDLE events[] = {g_unloadEvent, g_systemTrayReadyEvent};
+    if (WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, INFINITE) !=
+        WAIT_OBJECT_0 + 1) {
         return 0;
     }
-    GetSystemTimeAsFileTime(&now);
-    ULONGLONG start =
-        (static_cast<ULONGLONG>(creation.dwHighDateTime) << 32) |
-        creation.dwLowDateTime;
-    ULONGLONG end = (static_cast<ULONGLONG>(now.dwHighDateTime) << 32) |
-                    now.dwLowDateTime;
-    return end > start ? (end - start) / 10000 : 0;
+
+    HWND taskbarWnd;
+    while (!(taskbarWnd = FindCurrentProcessTaskbarWnd())) {
+        if (WaitForSingleObject(g_unloadEvent, kTaskbarWaitMs) !=
+            WAIT_TIMEOUT) {
+            return 0;
+        }
+    }
+    g_taskbarWnd = taskbarWnd;
+    if (!RunFromWindowThread(taskbarWnd, CreateBarWindow, nullptr)) {
+        Wh_Log(L"Failed to run on the taskbar thread");
+    }
+    return 0;
 }
 
 bool HookTaskbarSymbols() {
-    HMODULE module = GetModuleHandleW(L"taskbar.dll");
+    // Explorer may be starting and not have loaded it yet.
+    HMODULE module = LoadLibraryExW(L"taskbar.dll", nullptr,
+                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) {
+        Wh_Log(L"Failed to load taskbar.dll");
         return false;
     }
 
@@ -4177,21 +4578,41 @@ bool HookTaskbarSymbols() {
             TrayUI_HandleSettingChange_Hook,
             true,
         },
+        {
+            {LR"(public: virtual unsigned int __cdecl TrayUI::GetAutoHideFlags(void))"},
+            &TrayUI_GetAutoHideFlags_Original,
+            TrayUI_GetAutoHideFlags_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual void __cdecl TrayUI::SetAutoHideFlags(unsigned int))"},
+            &TrayUI_SetAutoHideFlags_Original,
+            TrayUI_SetAutoHideFlags_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual long __cdecl TrayUI::SetAutoHideState(int))"},
+            &TrayUI_SetAutoHideState_Original,
+            TrayUI_SetAutoHideState_Hook,
+            true,
+        },
     };
-    return HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
+    if (!HookSymbols(module, taskbarDllHooks,
+                     ARRAYSIZE(taskbarDllHooks))) {
+        Wh_Log(L"Failed to hook taskbar.dll symbols");
+        return false;
+    }
+    return true;
+}
+
+HMODULE GetTaskbarViewModule() {
+    HMODULE module = GetModuleHandleW(L"Taskbar.View.dll");
+    return module ? module : GetModuleHandleW(L"ExplorerExtensions.dll");
 }
 
 // Optional: without it, system panels may expand the bottom taskbar, and it
 // stays at the native height.
-void HookTaskbarViewSymbols() {
-    HMODULE module = GetModuleHandleW(L"Taskbar.View.dll");
-    if (!module) {
-        module = GetModuleHandleW(L"ExplorerExtensions.dll");
-    }
-    if (!module) {
-        return;
-    }
-
+bool HookTaskbarViewSymbols(HMODULE module) {
     // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {
@@ -4219,15 +4640,14 @@ void HookTaskbarViewSymbols() {
             true,
         },
     };
-    HookSymbols(module, taskbarViewHooks, ARRAYSIZE(taskbarViewHooks));
-}
-
-bool HookSystemTraySymbols() {
-    HMODULE module = GetModuleHandleW(L"SystemTray.dll");
-    if (!module) {
+    if (!HookSymbols(module, taskbarViewHooks, ARRAYSIZE(taskbarViewHooks))) {
+        Wh_Log(L"Failed to hook taskbar view symbols");
         return false;
     }
+    return true;
+}
 
+bool HookSystemTraySymbols(HMODULE module) {
     // The first two are mandatory: without them, a right-click on the moved
     // tray would crash Explorer. The others only fix positions.
     WindhawkUtils::SYMBOL_HOOK systemTrayDllHooks[] = {
@@ -4296,8 +4716,47 @@ bool HookSystemTraySymbols() {
             true,
         },
     };
-    return HookSymbols(module, systemTrayDllHooks,
-                       ARRAYSIZE(systemTrayDllHooks));
+    if (!HookSymbols(module, systemTrayDllHooks,
+                     ARRAYSIZE(systemTrayDllHooks))) {
+        Wh_Log(L"Failed to hook SystemTray.dll symbols");
+        return false;
+    }
+    return true;
+}
+
+// Each module is tried only once.
+std::atomic<bool> g_taskbarViewTried{false};
+std::atomic<bool> g_systemTrayTried{false};
+std::atomic<bool> g_systemTrayHooked{false};
+
+// Returns true if there are hooks to apply.
+bool HookTaskbarModulesIfLoaded() {
+    bool hooked = false;
+    if (!g_systemTrayTried) {
+        HMODULE module = GetModuleHandleW(L"SystemTray.dll");
+        if (module && !g_systemTrayTried.exchange(true) &&
+            HookSystemTraySymbols(module)) {
+            g_systemTrayHooked = true;
+            hooked = true;
+        }
+    }
+    if (!g_taskbarViewTried) {
+        HMODULE module = GetTaskbarViewModule();
+        if (module && !g_taskbarViewTried.exchange(true) &&
+            HookTaskbarViewSymbols(module)) {
+            hooked = true;
+        }
+    }
+    return hooked;
+}
+
+// Applying covers what other threads have hooked so far, so the setup can start.
+void ApplyTaskbarModuleHooks() {
+    bool systemTrayHooked = g_systemTrayHooked;
+    Wh_ApplyHookOperations();
+    if (systemTrayHooked) {
+        SetEvent(g_systemTrayReadyEvent);
+    }
 }
 
 bool RegisterWindowClasses() {
@@ -4321,6 +4780,12 @@ void ReleaseGlobals() {
     }
     if (g_appBarStopEvent) {
         CloseHandle(std::exchange(g_appBarStopEvent, nullptr));
+    }
+    if (g_systemTrayReadyEvent) {
+        CloseHandle(std::exchange(g_systemTrayReadyEvent, nullptr));
+    }
+    if (g_unloadEvent) {
+        CloseHandle(std::exchange(g_unloadEvent, nullptr));
     }
 }
 
@@ -4556,6 +5021,9 @@ int WINAPI GetPrimaryMonitorTaskbarLocation_Hook() {
 
 // Returns true if the hooks need to be applied.
 bool HookControlCenterIfLoaded() {
+    if (g_controlCenterHooked) {
+        return false;
+    }
     HMODULE module = GetModuleHandleW(L"ControlCenter.dll");
     if (!module || g_controlCenterHooked.exchange(true)) {
         return false;
@@ -4570,10 +5038,14 @@ bool HookControlCenterIfLoaded() {
     };
     if (!HookSymbols(module, controlCenterDllHooks,
                      ARRAYSIZE(controlCenterDllHooks))) {
+        Wh_Log(L"Failed to hook ControlCenter.dll symbols");
         return false;
     }
     return true;
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// Modules loaded after the mod
 
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 LoadLibraryExW_t LoadLibraryExW_Original;
@@ -4582,14 +5054,32 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
                                    HANDLE hFile,
                                    DWORD dwFlags) {
     HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
-    if (module && !g_controlCenterHooked) {
+    if (module && !g_unloading) {
         DWORD error = GetLastError();
-        if (HookControlCenterIfLoaded()) {
-            Wh_ApplyHookOperations();
+        bool hooked = g_isShellHost ? HookControlCenterIfLoaded()
+                                    : HookTaskbarModulesIfLoaded();
+        // Hooking takes a while, and none may be applied after the unload.
+        if (hooked && !g_unloading) {
+            if (g_isShellHost) {
+                Wh_ApplyHookOperations();
+            } else {
+                ApplyTaskbarModuleHooks();
+            }
         }
         SetLastError(error);
     }
     return module;
+}
+
+void HookLoadLibrary() {
+    auto loadLibraryExW = reinterpret_cast<LoadLibraryExW_t>(GetProcAddress(
+        GetModuleHandleW(L"kernelbase.dll"), "LoadLibraryExW"));
+    if (loadLibraryExW) {
+        WindhawkUtils::SetFunctionHook(loadLibraryExW, LoadLibraryExW_Hook,
+                                       &LoadLibraryExW_Original);
+    } else {
+        Wh_Log(L"LoadLibraryExW not found");
+    }
 }
 
 bool IsShellHostProcess() {
@@ -4608,12 +5098,7 @@ void InitShellHost() {
         return;
     }
 
-    auto loadLibraryExW = reinterpret_cast<LoadLibraryExW_t>(GetProcAddress(
-        GetModuleHandleW(L"kernelbase.dll"), "LoadLibraryExW"));
-    if (loadLibraryExW) {
-        WindhawkUtils::SetFunctionHook(loadLibraryExW, LoadLibraryExW_Hook,
-                                       &LoadLibraryExW_Original);
-    }
+    HookLoadLibrary();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -4636,54 +5121,90 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
 
-    HWND taskbarWnd = FindCurrentProcessTaskbarWnd();
-    if (!taskbarWnd) {
+    if (!FindCurrentProcessTaskbarWnd() && IsAnotherExplorerTheShell()) {
+        Wh_Log(L"This process is not the shell");
         return FALSE;
     }
 
-    ULONGLONG uptime = GetProcessUptimeMs();
-    if (uptime < kMinExplorerUptimeMs) {
+    // Stays loaded, so that disabling the mod or changing a setting reaches
+    // Wh_ModUninit, which clears the marker.
+    if (Wh_GetIntValue(kSetupInProgress, 0)) {
+        Wh_Log(L"Explorer closed during the last setup, doing nothing. Disable "
+               L"and enable the mod, or change a setting, to try again");
+        g_inert = true;
+        return TRUE;
+    }
+
+    if (!HookTaskbarSymbols()) {
         return FALSE;
     }
-    g_taskbarWnd = taskbarWnd;
-
-    if (!HookTaskbarSymbols() || !HookSystemTraySymbols()) {
+    HookTaskbarModulesIfLoaded();
+    if (g_systemTrayTried && !g_systemTrayHooked) {
         return FALSE;
     }
 
     g_teardownDoneEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_appBarStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_teardownDoneEvent || !g_appBarStopEvent || !RegisterWindowClasses()) {
+    g_systemTrayReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_unloadEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_teardownDoneEvent || !g_appBarStopEvent || !g_systemTrayReadyEvent ||
+        !g_unloadEvent || !RegisterWindowClasses()) {
+        Wh_Log(L"Failed to create events or window classes");
         ReleaseGlobals();
         return FALSE;
     }
 
+    if (g_systemTrayHooked) {
+        // The start thread only runs after Windhawk applies the hooks.
+        SetEvent(g_systemTrayReadyEvent);
+    }
+
     HookNotificationCenter();
-    HookTaskbarViewSymbols();
+    if (!g_systemTrayTried || !g_taskbarViewTried) {
+        HookLoadLibrary();
+    }
 
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
+    if (g_inert) {
+        return;
+    }
+
+    // The modules may have been loaded during initialization.
     if (g_isShellHost) {
-        // ControlCenter.dll may have been loaded during initialization.
         if (HookControlCenterIfLoaded()) {
             Wh_ApplyHookOperations();
         }
         return;
     }
+    if (HookTaskbarModulesIfLoaded()) {
+        ApplyTaskbarModuleHooks();
+    }
 
-    RunFromWindowThread(g_taskbarWnd, CreateBarWindow, nullptr);
+    g_startThread =
+        CreateThread(nullptr, 0, StartThreadProc, nullptr, 0, nullptr);
+    if (!g_startThread) {
+        Wh_Log(L"Failed to create the start thread");
+    }
 }
 
 // The hooks are still active here, which keeps the menus protected until the
 // tray is back.
 void Wh_ModBeforeUninit() {
-    if (g_isShellHost) {
+    g_unloading = true;
+    if (g_isShellHost || g_inert) {
         return;
     }
 
-    g_unloading = true;
+    // First, so that no bar window is created from here on.
+    SetEvent(g_unloadEvent);
+    if (g_startThread) {
+        WaitForSingleObject(g_startThread, INFINITE);
+        CloseHandle(std::exchange(g_startThread, nullptr));
+    }
+
     RestoreNotificationCenter();
 
     if (HWND barWnd = g_barWnd) {
@@ -4707,7 +5228,9 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    if (!g_isShellHost) {
+    if (g_inert) {
+        Wh_DeleteValue(kSetupInProgress);
+    } else if (!g_isShellHost) {
         ReleaseGlobals();
     }
 }
