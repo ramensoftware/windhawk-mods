@@ -2,12 +2,11 @@
 // @id              modern-icon-picker
 // @name            Modern Icon Picker (.dll.mun)
 // @description     Replaces the Change Icon dialog with a modern, resizable picker supporting .dll.mun files and browsing C:\Windows\SystemResources with descriptions and icon counts
-// @version         0.1.5
+// @version         0.1.6
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         explorer.exe
 // @include         rundll32.exe
-// @architecture    x86-64
 // @compilerOptions -lcomctl32 -lcomdlg32 -ldwmapi -luxtheme -lshlwapi -lgdi32 -luser32 -lversion
 // @license         MIT
 // ==/WindhawkMod==
@@ -49,6 +48,13 @@ icon libraries.
 ## Scope
 Injects into `explorer.exe` (file, shortcut, and folder properties) and
 `rundll32.exe` (Desktop Icon Settings and Control Panel applets).
+
+## Third-Party File Managers
+By default, this mod targets `explorer.exe` and `rundll32.exe`. To use the new
+picker in other file managers (such as **XYplorer**, **Directory Opus**, or
+**Total Commander**), open the mod's **Advanced** tab in Windhawk and add the
+executable name (e.g. `XYplorer.exe`, `dopus.exe`, `TOTALCMD64.EXE`) to
+**Custom process inclusion list**.
 
 ## Difference from Dialog Modernizer
 Unlike **Dialog Modernizer** (a broad WinUI 3 suite that replaces many Windows
@@ -635,6 +641,11 @@ struct LibraryItem {
     int iconCount = 0;
 };
 
+static BOOL CALLBACK CountIconResProc(HMODULE, LPCWSTR, LPWSTR, LONG_PTR lParam) {
+    (*reinterpret_cast<int*>(lParam))++;
+    return TRUE;
+}
+
 static int CountIconsInFile(const std::wstring& path) {
     if (EndsWithNoCase(path, L".ico")) {
         return FileExists(path) ? 1 : 0;
@@ -646,13 +657,8 @@ static int CountIconsInFile(const std::wstring& path) {
     if (!hMod) return 0;
 
     int count = 0;
-    EnumResourceNamesW(
-        hMod, RT_GROUP_ICON,
-        [](HMODULE, LPCWSTR, LPWSTR, LONG_PTR lParam) -> BOOL {
-            (*reinterpret_cast<int*>(lParam))++;
-            return TRUE;
-        },
-        reinterpret_cast<LONG_PTR>(&count));
+    EnumResourceNamesW(hMod, RT_GROUP_ICON, CountIconResProc,
+                       reinterpret_cast<LONG_PTR>(&count));
 
     FreeLibrary(hMod);
     return count;
@@ -669,6 +675,47 @@ static std::wstring FormatSizes(const std::vector<int>& rawSizes, int& maxOut) {
         out += std::to_wstring(sizes[i]);
     }
     return out;
+}
+
+struct IconEnumCtx {
+    HMODULE hMod;
+    std::vector<IconItem>* items;
+};
+
+static BOOL CALLBACK EnumIconResProc(HMODULE mod, LPCWSTR, LPWSTR lpName, LONG_PTR lParam) {
+    auto* c = reinterpret_cast<IconEnumCtx*>(lParam);
+    IconItem item;
+    item.index = static_cast<int>(c->items->size());
+    if (IS_INTRESOURCE(lpName)) {
+        item.isIntRes = true;
+        item.resId = static_cast<UINT>(reinterpret_cast<ULONG_PTR>(lpName));
+    } else {
+        item.isIntRes = false;
+        item.resName = lpName;
+    }
+
+    HRSRC hRes = FindResourceW(mod, lpName, RT_GROUP_ICON);
+    if (hRes) {
+        HGLOBAL hMem = LoadResource(mod, hRes);
+        DWORD size = SizeofResource(mod, hRes);
+        if (hMem && size >= sizeof(GRPICONDIR) - sizeof(GRPICONDIRENTRY)) {
+            auto* dir = reinterpret_cast<GRPICONDIR*>(LockResource(hMem));
+            if (dir && dir->idCount > 0) {
+                size_t maxEntries = (size - 6) / sizeof(GRPICONDIRENTRY);
+                size_t count = std::min<size_t>(dir->idCount, maxEntries);
+                std::vector<int> sizes;
+                sizes.reserve(count);
+                for (size_t i = 0; i < count; ++i) {
+                    int w = dir->idEntries[i].bWidth == 0 ? 256 : dir->idEntries[i].bWidth;
+                    sizes.push_back(w);
+                }
+                item.sizesText = FormatSizes(sizes, item.maxSize);
+            }
+        }
+    }
+
+    c->items->push_back(std::move(item));
+    return TRUE;
 }
 
 static bool EnumerateFileIcons(const std::wstring& path,
@@ -719,50 +766,9 @@ static bool EnumerateFileIcons(const std::wstring& path,
         LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
     if (!hMod) return false;
 
-    struct EnumCtx {
-        HMODULE hMod;
-        std::vector<IconItem>* items;
-    } ctx{ hMod, &outItems };
-
-    EnumResourceNamesW(
-        hMod, RT_GROUP_ICON,
-        [](HMODULE mod, LPCWSTR, LPWSTR lpName, LONG_PTR lParam) -> BOOL {
-            auto* c = reinterpret_cast<EnumCtx*>(lParam);
-            IconItem item;
-            item.index = static_cast<int>(c->items->size());
-            if (IS_INTRESOURCE(lpName)) {
-                item.isIntRes = true;
-                item.resId = static_cast<UINT>(reinterpret_cast<ULONG_PTR>(lpName));
-            } else {
-                item.isIntRes = false;
-                item.resName = lpName;
-            }
-
-            HRSRC hRes = FindResourceW(mod, lpName, RT_GROUP_ICON);
-            if (hRes) {
-                HGLOBAL hMem = LoadResource(mod, hRes);
-                DWORD size = SizeofResource(mod, hRes);
-                if (hMem && size >= sizeof(GRPICONDIR) - sizeof(GRPICONDIRENTRY)) {
-                    auto* dir = reinterpret_cast<GRPICONDIR*>(LockResource(hMem));
-                    if (dir && dir->idCount > 0) {
-                        size_t maxEntries =
-                            (size - 6) / sizeof(GRPICONDIRENTRY);
-                        size_t count = std::min<size_t>(dir->idCount, maxEntries);
-                        std::vector<int> sizes;
-                        sizes.reserve(count);
-                        for (size_t i = 0; i < count; ++i) {
-                            int w = dir->idEntries[i].bWidth == 0 ? 256 : dir->idEntries[i].bWidth;
-                            sizes.push_back(w);
-                        }
-                        item.sizesText = FormatSizes(sizes, item.maxSize);
-                    }
-                }
-            }
-
-            c->items->push_back(std::move(item));
-            return TRUE;
-        },
-        reinterpret_cast<LONG_PTR>(&ctx));
+    IconEnumCtx ctx{ hMod, &outItems };
+    EnumResourceNamesW(hMod, RT_GROUP_ICON, EnumIconResProc,
+                       reinterpret_cast<LONG_PTR>(&ctx));
 
     outMod = hMod;
     return true;
@@ -895,6 +901,7 @@ struct PickerState {
 
     // Icon cache for fixed 48 px preview
     int iconSizePx = 48; // fixed logical px before DPI
+    int textScalePct = 100; // Windows Accessibility TextScaleFactor (100-225)
     bool lightIconBg = false;
     std::map<int, HICON> iconCache; // keyed by IconItem::index
     HICON hPreviewIcon = nullptr;
@@ -927,6 +934,7 @@ struct PickerState {
     }
 
     int S(int px) const { return MulDiv(px, static_cast<int>(dpi), 96); }
+    int TS(int px) const { return MulDiv(px, static_cast<int>(dpi) * textScalePct, 9600); }
 
     void ClearIconCache() {
         for (auto& kv : iconCache) {
@@ -1138,7 +1146,7 @@ struct PickerState {
         int w = rc.right - rc.left;
         int pad = S(10);
         cellW = S(iconSizePx) + S(26);
-        cellH = S(iconSizePx) + S(28);
+        cellH = S(iconSizePx) + TS(28);
         gridCols = std::max(1, (w - pad * 2) / cellW);
     }
 
@@ -1650,13 +1658,13 @@ static void LayoutControls(PickerState* st) {
 
     int pad = st->S(12);
     int gap = st->S(8);
-    int topH = st->S(30);
-    int bottomH = st->S(68);
-    int leftW = std::clamp(w * 30 / 100, st->S(240), st->S(360));
-    int browseW = st->S(110);
-    int sortW = st->S(112);
-    int bgBtnW = st->S(98);
-    int filterH = st->S(26);
+    int topH = st->TS(30);
+    int bottomH = std::max(st->S(68), st->TS(68));
+    int leftW = std::clamp(w * 30 / 100, st->S(240), st->TS(360));
+    int browseW = st->TS(110);
+    int sortW = st->TS(112);
+    int bgBtnW = st->TS(98);
+    int filterH = st->TS(26);
 
     int y = pad;
     // Top bar
@@ -1685,17 +1693,30 @@ static void LayoutControls(PickerState* st) {
 
     // Bottom bar
     st->rcBottomBar = { 0, h - bottomH, w, h };
-    st->rcPreviewBox = { pad, h - bottomH + st->S(10),
-                         pad + st->S(48), h - bottomH + st->S(58) };
+    int pvSize = st->S(48);
+    st->rcPreviewBox = { pad, h - bottomH + (bottomH - pvSize) / 2,
+                         pad + pvSize, h - bottomH + (bottomH + pvSize) / 2 };
 
-    int btnW = st->S(92);
-    int btnH = st->S(32);
+    int btnW = st->TS(92);
+    int btnH = st->TS(32);
     int btnY = h - bottomH + (bottomH - btnH) / 2;
     MoveWindow(st->hCancelBtn, w - pad - btnW, btnY, btnW, btnH, TRUE);
     MoveWindow(st->hOkBtn, w - pad - btnW - gap - btnW, btnY, btnW, btnH, TRUE);
 
     st->UpdateGridScrollbar();
-    InvalidateRect(st->hDlg, &st->rcBottomBar, TRUE);
+
+    // Force clean repaints of owner-drawn / themed controls after resize (prevents smeared badges & buttons)
+    if (st->hLibList) InvalidateRect(st->hLibList, nullptr, FALSE);
+    if (st->hIconGrid) InvalidateRect(st->hIconGrid, nullptr, FALSE);
+    HWND movedCtrls[] = {
+        st->hBrowseBtn, st->hLibSortCombo, st->hBgToggleBtn,
+        st->hOkBtn, st->hCancelBtn
+    };
+    for (HWND c : movedCtrls) {
+        if (c) InvalidateRect(c, nullptr, TRUE);
+    }
+    InvalidateRect(st->hDlg, &st->rcBottomBar, FALSE);
+    RedrawWindow(st->hDlg, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
 static void DrawLibListItem(PickerState* st, DRAWITEMSTRUCT* dis) {
@@ -1732,8 +1753,8 @@ static void DrawLibListItem(PickerState* st, DRAWITEMSTRUCT* dis) {
     SelectObject(memDC, st->hFontSmall);
     SIZE sz{};
     GetTextExtentPoint32W(memDC, countStr.c_str(), static_cast<int>(countStr.size()), &sz);
-    int badgeW = std::max(st->S(30), static_cast<int>(sz.cx) + st->S(12));
-    int badgeH = st->S(18);
+    int badgeW = std::max(st->TS(30), static_cast<int>(sz.cx) + st->S(12));
+    int badgeH = st->TS(18);
     RECT badgeRc{ card.right - st->S(8) - badgeW,
                   card.top + st->S(6),
                   card.right - st->S(8),
@@ -1747,15 +1768,15 @@ static void DrawLibListItem(PickerState* st, DRAWITEMSTRUCT* dis) {
     // File name
     SelectObject(memDC, st->hFontBold);
     SetTextColor(memDC, st->colors.text);
-    RECT nameRc{ card.left + st->S(10), card.top + st->S(5),
-                 badgeRc.left - st->S(6), card.top + st->S(24) };
+    RECT nameRc{ card.left + st->S(10), card.top + st->S(4),
+                 badgeRc.left - st->S(6), card.top + st->TS(23) };
     DrawTextW(memDC, lib.fileName.c_str(), -1, &nameRc,
               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
     // Description
     SelectObject(memDC, st->hFontSmall);
     SetTextColor(memDC, st->colors.textMuted);
-    RECT descRc{ card.left + st->S(10), card.top + st->S(24),
+    RECT descRc{ card.left + st->S(10), card.top + st->TS(23),
                  card.right - st->S(10), card.bottom - st->S(4) };
     DrawTextW(memDC, lib.description.c_str(), -1, &descRc,
               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -1858,13 +1879,28 @@ static UINT SafeGetDpiForWindow(HWND hwnd) {
     return dpi > 0 ? dpi : 96;
 }
 
+static int GetSystemTextScaleFactor() {
+    DWORD value = 100;
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Accessibility",
+                     L"TextScaleFactor",
+                     RRF_RT_REG_DWORD,
+                     nullptr,
+                     &value,
+                     &size) == ERROR_SUCCESS) {
+        return std::clamp(static_cast<int>(value), 100, 225);
+    }
+    return 100;
+}
+
 static void RecreateFonts(PickerState* st) {
     if (st->hFont) DeleteObject(st->hFont);
     if (st->hFontBold) DeleteObject(st->hFontBold);
     if (st->hFontSmall) DeleteObject(st->hFontSmall);
 
-    int fontH = -MulDiv(9, static_cast<int>(st->dpi), 72);
-    int smallH = -MulDiv(8, static_cast<int>(st->dpi), 72);
+    int fontH = -MulDiv(9 * st->textScalePct, static_cast<int>(st->dpi), 7200);
+    int smallH = -MulDiv(8 * st->textScalePct, static_cast<int>(st->dpi), 7200);
     st->hFont = CreateFontW(fontH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
@@ -1934,7 +1970,7 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL |
                 LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
                 0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(IDC_LIB_LIST), hInst, nullptr);
-            SendMessageW(st->hLibList, LB_SETITEMHEIGHT, 0, st->S(46));
+            SendMessageW(st->hLibList, LB_SETITEMHEIGHT, 0, st->TS(46));
 
             st->hIconFilter = CreateWindowExW(
                 WS_EX_CLIENTEDGE, L"EDIT", L"",
@@ -2045,7 +2081,7 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
                 for (HWND c : ctrls) {
                     if (c) SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(st->hFont), TRUE);
                 }
-                if (st->hLibList) SendMessageW(st->hLibList, LB_SETITEMHEIGHT, 0, st->S(46));
+                if (st->hLibList) SendMessageW(st->hLibList, LB_SETITEMHEIGHT, 0, st->TS(46));
                 st->ClearIconCache();
                 st->UpdatePreviewIcon();
             }
@@ -2113,7 +2149,7 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         case WM_MEASUREITEM: {
             auto* mis = reinterpret_cast<MEASUREITEMSTRUCT*>(lParam);
             if (st && mis->CtlID == IDC_LIB_LIST) {
-                mis->itemHeight = static_cast<UINT>(st->S(46));
+                mis->itemHeight = static_cast<UINT>(st->TS(46));
                 return TRUE;
             }
             break;
@@ -2225,9 +2261,9 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
                     const auto& str = GetStrings(st->polish);
                     SetBkMode(memDC, TRANSPARENT);
                     int textX = localPreview.right + st->S(12);
-                    int textRight = bw - st->S(220);
+                    int textRight = bw - st->TS(220);
 
-                    RECT titleRc{ textX, st->S(14), textRight, st->S(34) };
+                    RECT titleRc{ textX, st->TS(12), textRight, st->TS(34) };
                     SelectObject(memDC, st->hFontBold);
                     SetTextColor(memDC, st->colors.text);
                     std::wstring line1 = GetFileNameOnly(st->currentPath);
@@ -2237,7 +2273,7 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
                     DrawTextW(memDC, line1.c_str(), -1, &titleRc,
                               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
-                    RECT subRc{ textX, st->S(35), textRight, st->S(54) };
+                    RECT subRc{ textX, st->TS(34), textRight, st->TS(56) };
                     SelectObject(memDC, st->hFontSmall);
                     SetTextColor(memDC, st->colors.textMuted);
 
@@ -2348,8 +2384,9 @@ static int ShowCustomIconPicker(HWND hwndOwner, PWSTR pszIconPath, UINT cchIconP
     state.lightIconBg = !state.colors.isDark;
     state.hOwner = topOwner;
 
-    // Initial DPI from owner window's monitor
+    // Initial DPI from owner window's monitor + Windows Accessibility text scale
     state.dpi = SafeGetDpiForWindow(topOwner);
+    state.textScalePct = GetSystemTextScaleFactor();
 
     int dlgW = state.S(980);
     int dlgH = state.S(640);

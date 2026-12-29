@@ -2675,6 +2675,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b35f9db7a0ab30d1516e2f1b1e8abc981a3b3606/mods/liquid-glass-cursor.wh.cpp"
       }
     },
+    "liquid-glass-icons": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798546018111,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798546018111,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "bryanhuang0511",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshcore -lwindowscodecs -ldwmapi",
+        "description": "Real-time optical Liquid Glass transformation for Windows 11 Taskbar, Start Menu, and System Tray icons",
+        "github": "https://github.com/bryanhuang0511",
+        "homepage": "https://github.com/bryanhuang0511/Liquid-Glass-for-Windows",
+        "include": [
+          "explorer.exe",
+          "StartMenuExperienceHost.exe"
+        ],
+        "name": "Liquid Glass Icons",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9338",
+      "source": {
+        "sha256": "141efa853255f4a50c35cc28d4c2eb9b3ac8af4592b6040a4d3bb3a283f03983",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/35c66984c24d9286b55d4d668b1733d72622e863/mods/liquid-glass-icons.wh.cpp"
+      }
+    },
     "lock-screen-all-monitors": {
       "details": {
         "defaultSorting": 9,
@@ -4306,6 +4339,34 @@
       "source": {
         "sha256": "3894d6569274948e7a82f4b0b7ccdf70a20cffee59ed40fe84430a798ee8d551",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/10467409bdc9c514819149ce7e797d5db31ce907/mods/taskbar-app-volume-mixer.wh.cpp"
+      }
+    },
+    "taskbar-clock-clear-notifications": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798546018111,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798546018111,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Makstuff",
+        "compilerOptions": "-ldwmapi -lole32 -loleaut32 -lruntimeobject -lshell32 -luser32 -luuid",
+        "description": "Middle-click the taskbar clock or notification bell to clear all Windows notifications",
+        "github": "https://github.com/Makstuff",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Clear notifications on middle click",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9448",
+      "source": {
+        "sha256": "32c8703654940d7339d2729c29e4e016f89d8c0b86d16644d17ccfc5e456a102",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9b1d0e0f8661a126ac8ca9626432ac98ee7762ba/mods/taskbar-clock-clear-notifications.wh.cpp"
       }
     },
     "taskbar-drag-to-desktop-actions": {

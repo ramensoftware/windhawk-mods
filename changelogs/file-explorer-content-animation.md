@@ -1,3 +1,15 @@
+## 1.0.5 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/33f1b8ef309ea9636ab9a26246d2c7255f99cae3/mods/file-explorer-content-animation.wh.cpp))
+
+* Fixed the folder area flashing black during navigation on monitors with HDR or automatic color management (#8714).
+* Fixed the background briefly turning solid during navigation with the Blur effect of Windows 11 File Explorer Styler or Translucent Windows.
+* The animations now use a frozen DWM thumbnail of the window instead of a screen capture, which is also faster. Screen capture is kept only as a fallback, and for the Blur effect.
+* Page transitions: going back, forward or up now slides the previous folder out before the new one slides in.
+* Refreshing, sorting or grouping a folder, and changing the icon size or the view mode, now use the content transition of the Windows theme. Ctrl + mouse wheel keeps the native behavior.
+* Expanding and collapsing groups now uses the Windows theme duration and easing instead of linear motion (x64 only).
+* Staggered item reveal: files added to the open folder and the box for renaming now animate in, and the other items and group headers slide to their new places when files are added or deleted.
+* Staggered item reveal: the add and delete animations now read their timing from the Windows theme.
+* Fixed items that were only updated being animated as if they had been deleted.
+
 ## 1.0.4 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/302773b14cbaf9993c514ad7fe7c7e7578aafb77/mods/file-explorer-content-animation.wh.cpp))
 
 * Fix wrong colors in the fade and at the end of the animation with HDR or Windows automatic color management: the screen copy now keeps the display's color format.
