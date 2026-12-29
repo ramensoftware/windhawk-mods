@@ -6,7 +6,7 @@
 // @author          mec2vu
 // @github          https://github.com/m2vu
 // @include         windhawk.exe
-// @compilerOptions -lgdiplus -lshlwapi -lshcore -ldwmapi -lole32 -loleaut32 -luuid -lpropsys -lshell32 -luser32 -lgdi32 -ladvapi32
+// @compilerOptions -lgdiplus -lshcore -ldwmapi -lole32 -luuid -lpropsys -lshell32 -luser32 -lgdi32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -26,6 +26,8 @@ small indicators for running and focused apps. It never draws a full-width bar.
 - Acrylic blur behind the capsule when Windows 10 supports the accent API (automatic fallback otherwise)
 - Pinned apps come from the taskbar pins folder; add more with the **Extra pinned apps** setting
 - Running apps that are not pinned are appended automatically (classic Win32 and UWP)
+- Event driven: window and foreground changes arrive through a shell hook and WinEvent hooks,
+  taskbar pin changes through a folder change notification, with a slow 10 second fallback rescan
 - Left click: launch, focus, restore, cycle windows, or minimize the active app's window
 - Right click an app: open a new window or close the app's windows
 - Start button: left click opens Start, right click opens the Win+X menu
@@ -37,19 +39,25 @@ small indicators for running and focused apps. It never draws a full-width bar.
 ## Notes
 
 - If Windhawk stops the mod or you disable it, the taskbar and work area are restored.
-- If the process hosting the dock is killed while **Hide the Windows taskbar** is
-  enabled, restart Explorer (Task Manager > Windows Explorer > Restart) or sign
-  out and back in to bring the taskbar back.
+- While **Hide the Windows taskbar** is enabled, the hidden flag and original
+  work area are persisted. If the process hosting the dock is killed, the next
+  time the dock starts it restores the taskbar first and then applies the
+  setting again. If the dock is not restarted, restart Explorer (Task Manager >
+  Windows Explorer > Restart) or sign out and back in.
+- Taskbar hiding re-applies only when the taskbar becomes visible again,
+  `TaskbarCreated` arrives, or the work area returns to exactly the saved
+  rectangle; another app bar keeping part of the work area is left alone.
 - Acrylic uses the undocumented `SetWindowCompositionAttribute` API. It is
   optional and falls back to the translucent capsule if unavailable.
-- Hiding secondary taskbars is supported visually, but Windows only lets a
-  program change the primary work area, so maximized windows on secondary
-  monitors keep their old work area until the dock restores the taskbar.
+- All taskbars are hidden, but only the primary monitor's work area is
+  expanded to the full monitor. Maximized windows on secondary monitors keep
+  their taskbar-sized work area until the dock restores the taskbar.
 
 ## Settings
 
 - **Dock height / width / corner radius / icon size / icon spacing / side padding**: logical pixels at 100% display scaling. Width 0 fits the capsule to its content.
-- **Background opacity**: 0-100%. With acrylic enabled the drawn capsule becomes lighter so the blur shows through.
+- **Top margin**: distance between the top of the work area and the capsule, in logical pixels.
+- **Background opacity**: 0-100%. With acrylic enabled the drawn capsule becomes lighter (55% of the configured opacity) so the blur shows through.
 - **Soft shadow / Acrylic backdrop / Start button / Hide in full-screen apps**: toggles.
 - **Hide the Windows taskbar**: off by default.
 - **Monitor**: 0 for the primary monitor, 1+ for additional monitors.
@@ -75,7 +83,7 @@ refined into a working dock. Author: mec2vu. Released under the MIT license.
   $description: Corner radius of the capsule in pixels at 100% scaling (clamped to half the height).
 - BackgroundOpacity: 86
   $name: Background opacity (%)
-  $description: Opacity of the capsule background, 0-100. With acrylic enabled the capsule is drawn lighter so the blur shows through.
+  $description: Opacity of the capsule background, 0-100. With acrylic enabled the capsule is drawn at 55% of this opacity so the blur shows through.
 - IconSize: 36
   $name: Icon size
   $description: Icon size in pixels at 100% display scaling.
@@ -99,7 +107,7 @@ refined into a working dock. Author: mec2vu. Released under the MIT license.
   $description: Shows a Start button with a separator on the left. Left click opens Start, right click opens Win+X.
 - HideTaskbar: false
   $name: Hide the Windows taskbar
-  $description: Hides the Windows taskbar while the dock is running and restores it when the mod stops.
+  $description: Hides the Windows taskbar and expands the primary work area while the dock is running; restores both when the mod stops, and recovers a stale hide at the next start.
 - HideInFullscreen: true
   $name: Hide in full-screen apps
   $description: Hides the dock while a full-screen app is in the foreground.
@@ -136,12 +144,20 @@ refined into a working dock. Author: mec2vu. Released under the MIT license.
 
 namespace fmd {
 
-// Thread message used by the Windhawk tool-mod host to ask the dock thread to
-// re-read its settings. The harness uses the settings revision instead.
-constexpr UINT kMsgReloadSettings = WM_APP + 101;
+// Registered window message that asks the dock window to re-read its
+// settings. Sent to the dock HWND (not the thread) so it is still handled
+// while the context menu's modal loop is running.
+constexpr wchar_t kReloadSettingsMessageName[] =
+    L"FloatingMinimalDock.ReloadSettings";
+
+// The dock window that should receive kReloadSettingsMessageName, or nullptr
+// before the dock window exists / after it is destroyed.
+HWND DockNotificationWindow();
+void SetDockNotificationWindow(HWND hwnd);
+UINT ReloadSettingsMessage();
 
 // Host services: the only difference between the Windhawk tool mod build and
-// the standalone test harness is where settings and log lines go.
+// the standalone test harness is where settings, logs and persisted values go.
 struct Host {
     virtual ~Host() = default;
 
@@ -154,9 +170,35 @@ struct Host {
                                           const wchar_t* defaultValue) = 0;
 
     // Changes whenever the settings may have changed. Zero disables polling.
+    // The Windhawk host reloads through ReloadSettingsMessage() instead.
     virtual uint64_t SettingsRevision() { return 0; }
 
     virtual void Log(const std::wstring& message) = 0;
+
+    // Small persisted values (Windhawk's Wh_*Value APIs). Used to remember a
+    // taskbar hide across an unclean shutdown so the next start can recover.
+    virtual int GetPersistedInt(const wchar_t* name, int defaultValue) {
+        (void)name;
+        return defaultValue;
+    }
+    virtual void SetPersistedInt(const wchar_t* name, int value) {
+        (void)name;
+        (void)value;
+    }
+    virtual size_t GetPersistedBinary(const wchar_t* name, void* buffer,
+                                      size_t size) {
+        (void)name;
+        (void)buffer;
+        (void)size;
+        return 0;
+    }
+    virtual void SetPersistedBinary(const wchar_t* name, const void* data,
+                                    size_t size) {
+        (void)name;
+        (void)data;
+        (void)size;
+    }
+    virtual void DeletePersistedValue(const wchar_t* name) { (void)name; }
 };
 
 Host* GetHost();
@@ -184,10 +226,10 @@ inline int ClampInt(int value, int low, int high) {
 // mode or "busy" notification state).
 bool IsFullscreenAppActive();
 
-// Call once on a thread before creating dock windows. Sets per-monitor DPI
-// awareness for the calling thread (ignored if the process manifest already
-// fixed it) and initializes COM in apartment-threaded mode.
-void PrepareDockThread();
+// Call once on a thread before creating dock windows. Initializes COM in
+// apartment-threaded mode; returns true when the caller must balance it with
+// CoUninitialize() when done.
+bool PrepareDockThread();
 
 }  // namespace fmd
 
@@ -298,9 +340,13 @@ DockLayout ComputeLayout(const DockSettings& settings, int appCount,
 
 namespace fmd {
 
-// Loads the largest available shell icon for a file, shortcut (.lnk) or
-// executable name. Returns nullptr if no icon could be produced.
-std::shared_ptr<Gdiplus::Bitmap> LoadShellIcon(const std::wstring& path);
+// Loads the shell icon for a file, shortcut (.lnk) or executable name.
+// targetPx is the pixel size the icon will be drawn at: small targets use the
+// 48 px image list, larger ones the 256 px list (with a fallback when the
+// shell only padded a small icon into a jumbo canvas). Returns nullptr if no
+// icon could be produced.
+std::shared_ptr<Gdiplus::Bitmap> LoadShellIcon(const std::wstring& path,
+                                              int targetPx);
 
 // Converts an HICON (taking ownership of nothing; the caller still destroys
 // it) into a GDI+ bitmap.
@@ -308,9 +354,6 @@ std::shared_ptr<Gdiplus::Bitmap> IconFromHicon(HICON hicon);
 
 // Fallback used for UWP windows and apps whose executable has no icon.
 std::shared_ptr<Gdiplus::Bitmap> LoadWindowIcon(HWND hwnd);
-
-// Frees the shared system image list references before GDI+ shuts down.
-void ReleaseIconResources();
 
 }  // namespace fmd
 
@@ -339,17 +382,20 @@ bool OpenWinXMenu();
 
 #include <functional>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace fmd {
 
 struct DockApp {
-    std::wstring name;          // Tooltip / context menu name.
-    std::wstring launchTarget;  // .lnk path, executable path or shell target.
-    std::wstring arguments;     // Optional command line arguments.
-    std::wstring aumid;         // Packaged app id when known.
-    std::wstring key;           // Primary match key ("exe:..." or "aumid:...").
+    std::wstring name;            // Tooltip / context menu name.
+    std::wstring launchTarget;    // Resolved executable path, .lnk path or shell target.
+    std::wstring arguments;       // Shortcut / activation arguments.
+    std::wstring workingDirectory;  // Optional working directory (empty = default).
+    std::wstring aumid;           // Packaged app id when known.
+    std::wstring key;             // Primary match key ("exe:..." or "aumid:...").
     std::vector<std::wstring> altKeys;  // Extra match keys.
-    std::wstring iconSource;    // Icon cache key.
+    std::wstring iconPath;        // Shortcut or executable used for the shell icon.
+    std::wstring iconSource;      // Icon cache key.
     bool pinned = false;
     std::shared_ptr<Gdiplus::Bitmap> icon;
     std::vector<HWND> windows;
@@ -357,40 +403,90 @@ struct DockApp {
     bool active = false;
 };
 
-// Owns the merged pinned + running app list. Refresh() is cheap enough to be
-// called from a timer; icons are cached by source.
+// Cached description of one top-level application window.
+struct DockWindowInfo {
+    HWND hwnd = nullptr;
+    DWORD pid = 0;              // Process owning the top-level window.
+    std::wstring exePath;
+    std::wstring aumid;
+    std::wstring key;
+    std::wstring altKey;
+    std::wstring title;
+};
+
+// Owns the merged pinned + running app list.
+//
+// The window list is event driven: the dock reports shell hook and WinEvent
+// notifications (NoteWindowChanged/NoteWindowDestroyed/NoteForegroundChanged)
+// and Update() re-examines only the windows that were reported. Each window's
+// executable path and AppUserModelID are cached by HWND, so a notification
+// costs a few window queries rather than a full re-enumeration with
+// OpenProcess/SHGetPropertyStoreForWindow for every window. Refresh() does a
+// full rescan and is used at startup, after settings changes and as a slow
+// safety net.
 class AppCatalog {
 public:
     AppCatalog();
     ~AppCatalog();
 
-    // Rebuilds the catalog. Returns true when something that affects the
-    // rendered dock (order, running/active state, icons, count) changed.
-    bool Refresh(const DockSettings& settings, HWND ownWindow, DWORD ownPid);
+    // Full rescan of every top-level window and of the pinned shortcuts.
+    // Returns true when something that affects the rendered dock (order,
+    // running/active state, icons, count) changed.
+    bool Refresh(const DockSettings& settings, HWND ownWindow, DWORD ownPid,
+                 int iconPx);
+
+    // Applies the pending window notifications and rebuilds the merged list
+    // from cached window data. Much cheaper than Refresh().
+    bool Update(const DockSettings& settings, HWND ownWindow, DWORD ownPid,
+                int iconPx);
+
+    // Window notifications. Safe to call at any time; the next Update()
+    // inspects (or drops) the window.
+    void NoteWindowChanged(HWND hwnd);
+    void NoteWindowDestroyed(HWND hwnd);
+    void NoteForegroundChanged();
 
     const std::vector<DockApp>& apps() const { return m_apps; }
     int appCount() const { return static_cast<int>(m_apps.size()); }
 
-    // Drops cached pinned shortcuts so the next Refresh re-reads them.
+    // Drops cached pinned shortcuts so the next Refresh/Update re-reads them.
     void InvalidatePinned();
 
     // Releases every bitmap (call before GDI+ shuts down).
     void Clear();
 
 private:
-    bool EnsurePinned(const DockSettings& settings);
+    bool EnsurePinned(const DockSettings& settings, int iconPx);
     std::shared_ptr<Gdiplus::Bitmap> CachedIcon(
         const std::wstring& cacheKey,
         const std::function<std::shared_ptr<Gdiplus::Bitmap>()>& loader);
+    void ProcessWindowNotifications(HWND ownWindow, DWORD ownPid,
+                                    bool& windowsChanged);
+    bool RescanWindows(HWND ownWindow, DWORD ownPid);
+    bool RebuildApps(const DockSettings& settings, int iconPx);
 
     std::vector<DockApp> m_pinned;
     std::wstring m_pinnedSignature;
+    std::wstring m_pinnedExtra;
     bool m_pinnedValid = false;
+    int m_pinnedIconPx = 0;
     std::vector<DockApp> m_apps;
     std::vector<std::wstring> m_unpinnedOrder;
     std::unordered_map<std::wstring, std::shared_ptr<Gdiplus::Bitmap>>
         m_iconCache;
+
+    // Running windows found so far, keyed by top-level HWND. m_windowOrder
+    // keeps a deterministic (Z-order at full rescan, discovery order after)
+    // list for the unpinned apps.
+    std::unordered_map<HWND, DockWindowInfo> m_windows;
+    std::vector<HWND> m_windowOrder;
+    std::unordered_set<HWND> m_dirtyWindows;
+    std::unordered_set<HWND> m_destroyedWindows;
+    bool m_rebuildNeeded = true;
 };
+
+// Path of the taskbar pins folder (%APPDATA%\...\User Pinned\TaskBar).
+std::wstring TaskbarPinsFolder();
 
 // Launches a new instance of an app using its shortcut or executable.
 bool LaunchApp(const DockApp& app);
@@ -412,22 +508,29 @@ std::wstring DisplayNameForExe(const std::wstring& exePath);
 namespace fmd {
 
 // Hides Shell_TrayWnd / Shell_SecondaryTrayWnd windows and expands the primary
-// work area to the full monitor. Restoring puts both back. The controller is
-// deliberately tolerant of Explorer restarts: ReapplyIfNeeded() re-hides any
-// recreated taskbar and re-asserts the work area.
+// work area to the full monitor. Restoring puts both back. The hidden flag and
+// the original work area are stored through the Host persisted-value API so a
+// later start can recover the taskbar if the previous process was killed.
 class TaskbarController {
 public:
     bool hidden() const { return m_hidden; }
+
+    // If the persisted state says a previous run left the taskbar hidden,
+    // shows the trays and restores the stored work area. Call before anything
+    // else at startup.
+    void RecoverStaleState();
 
     // Saves the current work area (first time only), hides every taskbar and
     // sets the primary work area to the full primary monitor.
     bool ApplyHide();
 
-    // Shows the taskbar(s) again and restores the saved work area.
+    // Shows the taskbar(s) again, restores the saved work area and clears the
+    // persisted state.
     void Restore();
 
-    // While hidden: hides any taskbar that became visible again and re-asserts
-    // the expanded work area.
+    // While hidden: re-hides a taskbar that became visible again, or re-asserts
+    // the expanded work area only when it changed back to the saved rectangle.
+    // Other app bars changing the work area are left alone.
     void ReapplyIfNeeded();
 
     // Called when the "TaskbarCreated" broadcast arrives.
@@ -435,10 +538,13 @@ public:
 
 private:
     void RefreshFullPrimary();
+    void RestoreSavedWorkArea();
+    void ClearPersistedState();
 
     bool m_hidden = false;
     bool m_savedValid = false;
     bool m_reapplyLogged = false;
+    bool m_forceReapply = false;
     RECT m_savedWorkArea{};
     RECT m_fullPrimary{};
 };
@@ -511,7 +617,7 @@ private:
 }  // namespace fmd
 
 // ---- src/dock_window.h -----------------------------------------------------
-// Floating Minimal Dock - the layered dock window (UI + timers + input).
+// Floating Minimal Dock - the layered dock window (UI + events + input).
 
 namespace fmd {
 
@@ -520,14 +626,22 @@ public:
     DockWindow();
     ~DockWindow();
 
-    // Creates the dock window, hides the taskbar if configured, renders the
-    // first frame and starts the refresh timer.
+    // Creates the dock window, recovers any stale taskbar state, hides the
+    // taskbar if configured, renders the first frame and starts the hooks.
     bool Create();
 
-    // Restores the taskbar, stops timers and destroys windows/bits.
+    // Restores the taskbar, removes hooks, stops timers and destroys
+    // windows/bits.
     void Destroy();
 
     HWND hwnd() const { return m_hwnd; }
+
+    // Change notification handle for the taskbar pins folder, or nullptr when
+    // the folder could not be watched.
+    HANDLE pinsChangeHandle() const { return m_pinsChange; }
+
+    // Called by the message loop when pinsChangeHandle() is signaled.
+    void OnPinsChanged();
 
     // Re-reads settings from the Host and applies them (layout, taskbar,
     // pinned apps, visibility).
@@ -536,17 +650,27 @@ public:
 private:
     static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                                           LPARAM lParam);
-    static LRESULT CALLBACK BackdropWndProc(HWND hwnd, UINT msg,
-                                            WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK BackdropWndProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                            LPARAM lParam);
+    static void CALLBACK WinEventProc(HWINEVENTHOOK hook, DWORD event,
+                                      HWND hwnd, LONG idObject, LONG idChild,
+                                      DWORD eventThread, DWORD eventTime);
 
     LRESULT WndProc(UINT msg, WPARAM wParam, LPARAM lParam);
 
     void ResolveMonitor();
+    int CatalogIconPx() const;
     void ComputeDockLayout();
     RenderState MakeRenderState() const;
     bool Render();
     void Refresh(bool forceRender);
+    void UpdateCatalog();
+    void ApplyCatalogChange(bool changed, bool forceRender);
     void OnTimer();
+    void OnShellHook(UINT code, HWND hwnd);
+    void OnWinEvent(DWORD event, HWND hwnd, LONG idObject);
+    void RegisterEventHooks();
+    void UnregisterEventHooks();
     void ApplyTaskbarPolicy();
     void ApplyVisibility();
     void UpdateBackdrop();
@@ -568,6 +692,12 @@ private:
     HWND m_backdrop = nullptr;
     HINSTANCE m_hInstance = nullptr;
     UINT m_msgTaskbarCreated = 0;
+    UINT m_msgShellHook = 0;
+    HWINEVENTHOOK m_winEventHooks[3] = {};
+    HANDLE m_pinsChange = nullptr;
+    bool m_dockClassRegistered = false;
+    bool m_backdropClassRegistered = false;
+    bool m_shellHookRegistered = false;
     bool m_destroyed = false;
 
     DockRenderer m_renderer;
@@ -584,6 +714,7 @@ private:
     Hit m_hover;
     Hit m_pressed;
     uint64_t m_lastRevision = 0;
+    int m_fallbackTicks = 0;
 };
 
 }  // namespace fmd
@@ -595,10 +726,11 @@ private:
 namespace fmd {
 
 // Creates the dock window and runs its message loop on the calling thread
-// until WM_QUIT (or kMsgReloadSettings, which reloads settings in place).
-// Restores the taskbar on every exit path after the loop ends. Returns 0 on
-// success, non-zero if the dock window could not be created.
-int RunDockApplication();
+// until WM_QUIT or the optional stopEvent is signaled. Also waits on the
+// taskbar pins folder change notification so pin changes are seen without
+// polling. Restores the taskbar on every exit path after the loop ends.
+// Returns 0 on success, non-zero if the dock window could not be created.
+int RunDockApplication(HANDLE stopEvent = nullptr);
 
 }  // namespace fmd
 
@@ -607,6 +739,7 @@ int RunDockApplication();
 #include <objbase.h>
 #include <shellapi.h>
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <cwchar>
@@ -615,6 +748,7 @@ namespace fmd {
 namespace {
 
 Host* g_host = nullptr;
+std::atomic<HWND> g_dockNotificationWindow{nullptr};
 
 }  // namespace
 
@@ -624,6 +758,18 @@ Host* GetHost() {
 
 void SetHost(Host* host) {
     g_host = host;
+}
+
+HWND DockNotificationWindow() {
+    return g_dockNotificationWindow.load(std::memory_order_acquire);
+}
+
+void SetDockNotificationWindow(HWND hwnd) {
+    g_dockNotificationWindow.store(hwnd, std::memory_order_release);
+}
+
+UINT ReloadSettingsMessage() {
+    return RegisterWindowMessageW(kReloadSettingsMessageName);
 }
 
 std::wstring FormatString(const wchar_t* fmt, ...) {
@@ -736,9 +882,8 @@ bool IsFullscreenAppActive() {
            state == QUNS_PRESENTATION_MODE;
 }
 
-void PrepareDockThread() {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+bool PrepareDockThread() {
+    return SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
 }
 
 }  // namespace fmd
@@ -1145,6 +1290,37 @@ std::shared_ptr<Bitmap> IconFromImageList(int imageList, int index) {
     return result;
 }
 
+// The shell's jumbo image list pads applications that only ship 32/48 px
+// icons into the top-left corner of a 256x256 canvas. Such an icon has no
+// visible pixel outside that small corner box.
+bool IsPaddedJumbo(Bitmap& bitmap) {
+    const int width = static_cast<int>(bitmap.GetWidth());
+    const int height = static_cast<int>(bitmap.GetHeight());
+    if (width <= 64 || height <= 64) {
+        return false;
+    }
+    Gdiplus::BitmapData data{};
+    Gdiplus::Rect lockRect(0, 0, width, height);
+    if (bitmap.LockBits(&lockRect, Gdiplus::ImageLockModeRead,
+                        PixelFormat32bppARGB, &data) != Gdiplus::Ok) {
+        return false;
+    }
+    bool padded = true;
+    const uint8_t* scan0 = static_cast<const uint8_t*>(data.Scan0);
+    for (int y = 0; y < height && padded; ++y) {
+        const uint8_t* row = scan0 + static_cast<size_t>(y) * data.Stride;
+        const int firstX = y < 64 ? 64 : 0;
+        for (int x = firstX; x < width; ++x) {
+            if (row[x * 4 + 3] > 8) {
+                padded = false;
+                break;
+            }
+        }
+    }
+    bitmap.UnlockBits(&data);
+    return padded;
+}
+
 }  // namespace
 
 std::shared_ptr<Bitmap> IconFromHicon(HICON hicon) {
@@ -1176,7 +1352,8 @@ std::shared_ptr<Bitmap> IconFromHicon(HICON hicon) {
     return std::shared_ptr<Bitmap>(bitmap.release());
 }
 
-std::shared_ptr<Bitmap> LoadShellIcon(const std::wstring& path) {
+std::shared_ptr<Bitmap> LoadShellIcon(const std::wstring& path,
+                                      int targetPx) {
     if (path.empty()) {
         return nullptr;
     }
@@ -1197,13 +1374,27 @@ std::shared_ptr<Bitmap> LoadShellIcon(const std::wstring& path) {
     }
 
     std::shared_ptr<Bitmap> icon;
-    // Jumbo (256 px) first, then 48 px and 32 px lists.
-    icon = IconFromImageList(SHIL_JUMBO, info.iIcon);
-    if (!icon) {
+    if (targetPx <= 48) {
+        // 48 px icons cover the usual 36-48 px dock slots without pulling in
+        // the padded jumbo canvases of classic Win32 apps.
         icon = IconFromImageList(SHIL_EXTRALARGE, info.iIcon);
-    }
-    if (!icon) {
-        icon = IconFromImageList(SHIL_LARGE, info.iIcon);
+        if (!icon) {
+            icon = IconFromImageList(SHIL_LARGE, info.iIcon);
+        }
+        if (!icon) {
+            icon = IconFromImageList(SHIL_JUMBO, info.iIcon);
+        }
+    } else {
+        icon = IconFromImageList(SHIL_JUMBO, info.iIcon);
+        if (icon && IsPaddedJumbo(*icon)) {
+            icon.reset();
+        }
+        if (!icon) {
+            icon = IconFromImageList(SHIL_EXTRALARGE, info.iIcon);
+        }
+        if (!icon) {
+            icon = IconFromImageList(SHIL_LARGE, info.iIcon);
+        }
     }
     return icon;
 }
@@ -1236,10 +1427,6 @@ std::shared_ptr<Bitmap> LoadWindowIcon(HWND hwnd) {
         return nullptr;
     }
     return IconFromHicon(hicon);
-}
-
-void ReleaseIconResources() {
-    // Nothing cached globally; kept for symmetry and future use.
 }
 
 }  // namespace fmd
@@ -1303,30 +1490,17 @@ bool OpenWinXMenu() {
 // ---- src/dock_apps.cpp -----------------------------------------------------
 
 
+#include <appmodel.h>
 #include <dwmapi.h>
 #include <propkey.h>
 #include <propsys.h>
 #include <shobjidl.h>
 #include <shellapi.h>
-#include <appmodel.h>
 
-#include <cwctype>
-#include <tuple>
+#include <cwchar>
 
 namespace fmd {
 namespace {
-
-using Gdiplus::Bitmap;
-
-struct RunningWindow {
-    HWND hwnd = nullptr;
-    DWORD pid = 0;
-    std::wstring exePath;
-    std::wstring aumid;
-    std::wstring key;
-    std::wstring altKey;
-    std::wstring title;
-};
 
 std::wstring ExeKeyForPath(const std::wstring& exePath) {
     return L"exe:" + ToLower(FileNameOf(exePath));
@@ -1340,12 +1514,120 @@ size_t FindNoCase(const std::wstring& haystack, const std::wstring& needle) {
     return ToLower(haystack).find(ToLower(needle));
 }
 
-std::wstring TrimQuotes(std::wstring value) {
-    value = Trim(value);
-    while (value.size() >= 2 && value.front() == L'"' && value.back() == L'"') {
-        value = value.substr(1, value.size() - 2);
+bool EndsWithNoCase(const std::wstring& value, const wchar_t* suffix) {
+    const size_t suffixLength = wcslen(suffix);
+    if (value.size() < suffixLength) {
+        return false;
     }
-    return value;
+    return _wcsicmp(value.c_str() + value.size() - suffixLength, suffix) == 0;
+}
+
+void ReplaceNoCase(std::wstring& text, const std::wstring& from,
+                   const std::wstring& to) {
+    if (from.empty()) {
+        return;
+    }
+    std::wstring lowerText = ToLower(text);
+    const std::wstring lowerFrom = ToLower(from);
+    size_t pos = 0;
+    while ((pos = lowerText.find(lowerFrom, pos)) != std::wstring::npos) {
+        text.replace(pos, from.size(), to);
+        lowerText.replace(pos, from.size(), ToLower(to));
+        pos += to.size();
+    }
+}
+
+bool IsWow64() {
+    static const bool wow64 = [] {
+        BOOL value = FALSE;
+        return IsWow64Process(GetCurrentProcess(), &value) != FALSE &&
+               value != FALSE;
+    }();
+    return wow64;
+}
+
+bool PathExists(const std::wstring& path) {
+    return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+// Expands environment variables the way a 64-bit process would and redirects
+// System32 to Sysnative when running under WOW64. This keeps launching and
+// shell queries pointed at the native 64-bit files on Windows 10 (Windhawk
+// 1.7.3 runs the tool mod in 32-bit windhawk.exe), while staying a no-op in
+// the 64-bit Windhawk 2.0 host.
+std::wstring NativePath(const std::wstring& raw) {
+    if (raw.empty()) {
+        return raw;
+    }
+    std::wstring rewritten = raw;
+    if (IsWow64()) {
+        ReplaceNoCase(rewritten, L"%ProgramFiles%", L"%ProgramW6432%");
+        ReplaceNoCase(rewritten, L"%CommonProgramFiles%",
+                      L"%CommonProgramW6432%");
+    }
+
+    std::wstring path = rewritten;
+    const DWORD needed = ExpandEnvironmentStringsW(rewritten.c_str(), nullptr, 0);
+    if (needed > 0) {
+        std::wstring expanded(needed, L'\0');
+        const DWORD written = ExpandEnvironmentStringsW(
+            rewritten.c_str(), expanded.data(), needed);
+        if (written > 0 && written <= needed) {
+            expanded.resize(written - 1);
+            path = std::move(expanded);
+        }
+    }
+    for (wchar_t& ch : path) {
+        if (ch == L'/') {
+            ch = L'\\';
+        }
+    }
+
+    if (IsWow64()) {
+        const std::wstring windir = GetEnvString(L"windir");
+        const std::wstring prefix = windir + L"\\System32";
+        if (!windir.empty() && path.size() >= prefix.size() &&
+            _wcsnicmp(path.c_str(), prefix.c_str(), prefix.size()) == 0 &&
+            (path.size() == prefix.size() || path[prefix.size()] == L'\\')) {
+            const std::wstring candidate =
+                windir + L"\\Sysnative" + path.substr(prefix.size());
+            // Only files: a folder path such as the System32 directory itself
+            // stays in its normal form, since shell operations on it run in
+            // 64-bit Explorer which has no Sysnative alias.
+            if (PathExists(candidate) && !DirectoryExists(candidate)) {
+                path = candidate;
+            }
+        }
+    }
+    return path;
+}
+
+// Resolves a bare executable name like the 64-bit shell would: native
+// System32 first on WOW64, then the normal SearchPath order.
+std::wstring ResolveExecutablePath(const std::wstring& raw) {
+    std::wstring resolved = NativePath(raw);
+    if (resolved.find(L'\\') != std::wstring::npos) {
+        return resolved;
+    }
+
+    const bool hasExtension = resolved.find(L'.') != std::wstring::npos;
+    if (IsWow64()) {
+        const std::wstring windir = GetEnvString(L"windir");
+        const std::wstring probe = windir + L"\\Sysnative\\" + resolved +
+                                   (hasExtension ? L"" : L".exe");
+        if (FileExists(probe)) {
+            return probe;
+        }
+    }
+
+    wchar_t found[MAX_PATH];
+    const DWORD length =
+        SearchPathW(nullptr, resolved.c_str(), hasExtension ? nullptr : L".exe",
+                    MAX_PATH, found, nullptr);
+    if (length > 0 && length < MAX_PATH) {
+        return NativePath(found);
+    }
+    return resolved;
 }
 
 // Extracts "shell:AppsFolder\<AUMID>" from a path/arguments string.
@@ -1364,11 +1646,15 @@ std::wstring ExtractAppsFolderAumid(const std::wstring& text) {
     return rest;
 }
 
-bool ResolveShortcut(const std::wstring& lnkPath, std::wstring& target,
-                     std::wstring& args, std::wstring& aumid) {
-    target.clear();
-    args.clear();
-    aumid.clear();
+struct ResolvedShortcut {
+    std::wstring target;
+    std::wstring args;
+    std::wstring workingDirectory;
+    std::wstring aumid;
+};
+
+bool ResolveShortcut(const std::wstring& lnkPath, ResolvedShortcut& out) {
+    out = ResolvedShortcut{};
 
     bool loaded = false;
     IShellLinkW* link = nullptr;
@@ -1383,11 +1669,15 @@ bool ResolveShortcut(const std::wstring& lnkPath, std::wstring& target,
             if (SUCCEEDED(file->Load(lnkPath.c_str(), STGM_READ))) {
                 wchar_t buffer[2048] = {};
                 if (SUCCEEDED(link->GetPath(buffer, 2048, nullptr, 0))) {
-                    target = buffer;
+                    out.target = buffer;
                 }
                 buffer[0] = L'\0';
                 if (SUCCEEDED(link->GetArguments(buffer, 2048))) {
-                    args = buffer;
+                    out.args = buffer;
+                }
+                buffer[0] = L'\0';
+                if (SUCCEEDED(link->GetWorkingDirectory(buffer, 2048))) {
+                    out.workingDirectory = buffer;
                 }
                 loaded = true;
             }
@@ -1408,50 +1698,61 @@ bool ResolveShortcut(const std::wstring& lnkPath, std::wstring& target,
         if (SUCCEEDED(store->GetValue(PKEY_AppUserModel_ID, &value)) &&
             value.vt == VT_LPWSTR && value.pwszVal &&
             value.pwszVal[0] != L'\0') {
-            aumid = value.pwszVal;
+            out.aumid = value.pwszVal;
         }
         PropVariantClear(&value);
         store->Release();
     }
-    if (aumid.empty()) {
-        aumid = ExtractAppsFolderAumid(args);
+    if (out.aumid.empty()) {
+        out.aumid = ExtractAppsFolderAumid(out.args);
     }
-    if (aumid.empty()) {
-        aumid = ExtractAppsFolderAumid(target);
+    if (out.aumid.empty()) {
+        out.aumid = ExtractAppsFolderAumid(out.target);
     }
 
     // A shortcut that only points at "explorer.exe shell:AppsFolder\..." is a
     // packaged app; launching it through the activation manager is cleaner.
-    if (!aumid.empty() &&
-        ExtractAppsFolderAumid(args).empty() == false) {
-        args.clear();
+    if (!out.aumid.empty() && !ExtractAppsFolderAumid(out.args).empty()) {
+        out.args.clear();
     }
     return loaded;
 }
 
 bool ParseShortcutApp(const std::wstring& lnkPath, DockApp& app) {
-    std::wstring target;
-    std::wstring args;
-    std::wstring aumid;
-    if (!ResolveShortcut(lnkPath, target, args, aumid)) {
+    ResolvedShortcut shortcut;
+    if (!ResolveShortcut(lnkPath, shortcut)) {
         return false;
     }
     app = DockApp{};
     app.pinned = true;
     app.name = StemOf(lnkPath);
     app.launchTarget = lnkPath;
-    app.aumid = aumid;
+    app.iconPath = lnkPath;
     app.iconSource = L"lnk:" + ToLower(lnkPath);
-    if (!aumid.empty()) {
-        app.key = AumidKey(aumid);
-        if (!target.empty() && FindNoCase(target, L".exe") != std::wstring::npos) {
-            app.altKeys.push_back(ExeKeyForPath(target));
-        } else if (_wcsicmp(aumid.c_str(), L"Microsoft.Windows.Explorer") == 0) {
+    app.aumid = shortcut.aumid;
+    if (!shortcut.aumid.empty()) {
+        app.key = AumidKey(shortcut.aumid);
+        app.arguments = shortcut.args;
+        if (!shortcut.target.empty() &&
+            FindNoCase(shortcut.target, L".exe") != std::wstring::npos) {
+            app.altKeys.push_back(ExeKeyForPath(shortcut.target));
+        } else if (_wcsicmp(shortcut.aumid.c_str(),
+                            L"Microsoft.Windows.Explorer") == 0) {
             app.altKeys.push_back(L"exe:explorer.exe");
         }
-    } else if (!target.empty()) {
+    } else if (!shortcut.target.empty()) {
+        // Resolve the shortcut here instead of passing the .lnk to the shell:
+        // the 32-bit tool process would resolve System32 targets inside
+        // SysWOW64, and lpParameters passed alongside a .lnk would duplicate
+        // the arguments already stored in the shortcut.
+        const std::wstring target = NativePath(shortcut.target);
+        app.launchTarget = target;
+        app.arguments = shortcut.args;
+        app.workingDirectory =
+            shortcut.workingDirectory.empty()
+                ? DirectoryOf(target)
+                : NativePath(shortcut.workingDirectory);
         app.key = ExeKeyForPath(target);
-        app.arguments = args;
     } else {
         // Broken or unusual shortcut: still launchable via ShellExecute.
         app.key = L"lnk:" + ToLower(FileNameOf(lnkPath));
@@ -1462,19 +1763,10 @@ bool ParseShortcutApp(const std::wstring& lnkPath, DockApp& app) {
 DockApp MakeExeApp(const std::wstring& path, bool pinned) {
     DockApp app;
     app.pinned = pinned;
-    std::wstring resolved = path;
-    wchar_t found[MAX_PATH];
-    if (resolved.find(L'\\') == std::wstring::npos &&
-        resolved.find(L'/') == std::wstring::npos) {
-        const wchar_t* extension =
-            resolved.find(L'.') == std::wstring::npos ? L".exe" : nullptr;
-        DWORD n = SearchPathW(nullptr, resolved.c_str(), extension, MAX_PATH,
-                              found, nullptr);
-        if (n > 0 && n < MAX_PATH) {
-            resolved = found;
-        }
-    }
+    const std::wstring resolved = ResolveExecutablePath(path);
     app.launchTarget = resolved;
+    app.iconPath = resolved;
+    app.workingDirectory = DirectoryOf(resolved);
     app.name = DisplayNameForExe(resolved);
     if (app.name.empty()) {
         app.name = StemOf(resolved);
@@ -1482,35 +1774,6 @@ DockApp MakeExeApp(const std::wstring& path, bool pinned) {
     app.key = ExeKeyForPath(resolved);
     app.iconSource = L"exe:" + ToLower(resolved);
     return app;
-}
-
-std::wstring PinFolderPath() {
-    return GetEnvString(L"APPDATA") +
-           L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar";
-}
-
-// Builds a signature of everything that influences the pinned app list.
-std::wstring ComputePinnedSignature(const std::wstring& extraPinned) {
-    std::wstring signature = extraPinned;
-    signature += L"\n";
-    WIN32_FIND_DATAW data;
-    HANDLE find = FindFirstFileW((PinFolderPath() + L"\\*.lnk").c_str(), &data);
-    if (find != INVALID_HANDLE_VALUE) {
-        std::vector<std::wstring> entries;
-        do {
-            entries.push_back(
-                FormatString(L"%s|%u|%08X%08X", data.cFileName,
-                             data.nFileSizeLow, data.ftLastWriteTime.dwHighDateTime,
-                             data.ftLastWriteTime.dwLowDateTime));
-        } while (FindNextFileW(find, &data));
-        FindClose(find);
-        std::sort(entries.begin(), entries.end());
-        for (const auto& entry : entries) {
-            signature += entry;
-            signature += L"\n";
-        }
-    }
-    return signature;
 }
 
 std::wstring QueryExePath(DWORD pid) {
@@ -1627,39 +1890,33 @@ bool IsSkippedClass(const wchar_t* cls) {
     return false;
 }
 
-struct EnumContext {
-    DWORD ownPid = 0;
-    HWND ownWindow = nullptr;
-    std::vector<RunningWindow> windows;
-};
-
-BOOL CALLBACK EnumRunningWindowProc(HWND hwnd, LPARAM lParam) {
-    auto& ctx = *reinterpret_cast<EnumContext*>(lParam);
-    if (hwnd == ctx.ownWindow) {
-        return TRUE;
+bool InspectWindow(HWND hwnd, HWND ownWindow, DWORD ownPid,
+                   const DockWindowInfo* cached, DockWindowInfo& out) {
+    if (!hwnd || hwnd == ownWindow) {
+        return false;
     }
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    if (pid == 0 || pid == ctx.ownPid) {
-        return TRUE;
+    if (pid == 0 || pid == ownPid) {
+        return false;
     }
     if (!IsWindowVisible(hwnd)) {
-        return TRUE;
+        return false;
     }
     if (GetWindow(hwnd, GW_OWNER) != nullptr) {
-        return TRUE;
+        return false;
     }
     LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     if (exStyle & WS_EX_TOOLWINDOW) {
-        return TRUE;
+        return false;
     }
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     if (!(style & WS_SYSMENU) && !(exStyle & WS_EX_APPWINDOW)) {
-        return TRUE;
+        return false;
     }
     wchar_t cls[128] = {};
     if (GetClassNameW(hwnd, cls, 128) == 0 || IsSkippedClass(cls)) {
-        return TRUE;
+        return false;
     }
     // Windows 10 keeps suspended UWP apps (and some hidden shell windows) as
     // cloaked top-level windows.
@@ -1667,89 +1924,160 @@ BOOL CALLBACK EnumRunningWindowProc(HWND hwnd, LPARAM lParam) {
     if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked,
                                         sizeof(cloaked))) &&
         cloaked != 0) {
-        return TRUE;
+        return false;
     }
-    int titleLength = GetWindowTextLengthW(hwnd);
-    if (titleLength <= 0) {
-        return TRUE;
-    }
-
-    RunningWindow entry;
-    entry.hwnd = hwnd;
-    entry.pid = pid;
-    entry.exePath = QueryExePath(pid);
-    entry.aumid = QueryWindowAumid(hwnd);
-    if (entry.aumid.empty()) {
-        entry.aumid = QueryAumid(pid);
+    if (GetWindowTextLengthW(hwnd) <= 0) {
+        return false;
     }
 
-    // UWP apps run inside ApplicationFrameWindow frames owned by
-    // ApplicationFrameHost.exe. The real app process (and its AUMID) is the
-    // process that owns the CoreWindow child of that frame.
-    if (entry.aumid.empty() &&
-        _wcsicmp(FileNameOf(entry.exePath).c_str(),
-                 L"ApplicationFrameHost.exe") == 0) {
-        ChildSearch search;
-        EnumChildWindows(hwnd, FindCoreWindowProc,
-                         reinterpret_cast<LPARAM>(&search));
-        if (search.pid != 0 && search.pid != pid) {
-            std::wstring realExe = QueryExePath(search.pid);
-            std::wstring realAumid = QueryAumid(search.pid);
-            if (!realExe.empty()) {
-                entry.exePath = realExe;
-                entry.pid = search.pid;
-            }
-            if (!realAumid.empty()) {
-                entry.aumid = realAumid;
-            } else if (entry.aumid.empty()) {
-                // The frame may itself expose the packaged identity.
-                std::wstring frameAumid = QueryWindowAumid(hwnd);
-                if (!frameAumid.empty()) {
-                    entry.aumid = frameAumid;
+    out = DockWindowInfo{};
+    out.hwnd = hwnd;
+    out.pid = pid;
+
+    const bool reusable =
+        cached && cached->pid == pid &&
+        (!cached->exePath.empty() || !cached->aumid.empty());
+    if (reusable) {
+        out.exePath = cached->exePath;
+        out.aumid = cached->aumid;
+        out.key = cached->key;
+        out.altKey = cached->altKey;
+    } else {
+        out.exePath = QueryExePath(pid);
+        out.aumid = QueryWindowAumid(hwnd);
+        if (out.aumid.empty()) {
+            out.aumid = QueryAumid(pid);
+        }
+
+        // UWP apps run inside ApplicationFrameWindow frames owned by
+        // ApplicationFrameHost.exe. The real app process (and its AUMID) is
+        // the process that owns the CoreWindow child of that frame.
+        if (out.aumid.empty() &&
+            _wcsicmp(FileNameOf(out.exePath).c_str(),
+                     L"ApplicationFrameHost.exe") == 0) {
+            ChildSearch search;
+            EnumChildWindows(hwnd, FindCoreWindowProc,
+                             reinterpret_cast<LPARAM>(&search));
+            if (search.pid != 0 && search.pid != pid) {
+                const std::wstring realExe = QueryExePath(search.pid);
+                const std::wstring realAumid = QueryAumid(search.pid);
+                if (!realExe.empty()) {
+                    out.exePath = realExe;
+                }
+                if (!realAumid.empty()) {
+                    out.aumid = realAumid;
+                } else {
+                    // The frame may itself expose the packaged identity.
+                    const std::wstring frameAumid = QueryWindowAumid(hwnd);
+                    if (!frameAumid.empty()) {
+                        out.aumid = frameAumid;
+                    }
                 }
             }
         }
-    }
 
-    if (entry.exePath.empty() && entry.aumid.empty()) {
-        return TRUE;
-    }
-    if (!entry.aumid.empty()) {
-        entry.key = AumidKey(entry.aumid);
-        if (!entry.exePath.empty()) {
-            entry.altKey = ExeKeyForPath(entry.exePath);
+        if (out.exePath.empty() && out.aumid.empty()) {
+            return false;
         }
-    } else {
-        entry.key = ExeKeyForPath(entry.exePath);
+        if (!out.aumid.empty()) {
+            out.key = AumidKey(out.aumid);
+            if (!out.exePath.empty()) {
+                out.altKey = ExeKeyForPath(out.exePath);
+            }
+        } else {
+            out.key = ExeKeyForPath(out.exePath);
+        }
     }
 
     wchar_t title[512];
-    int copied = GetWindowTextW(hwnd, title, 512);
+    const int copied = GetWindowTextW(hwnd, title, 512);
     if (copied <= 0) {
-        return TRUE;
+        return false;
     }
-    entry.title.assign(title, copied);
-    ctx.windows.push_back(std::move(entry));
+    out.title.assign(title, copied);
+    return true;
+}
+
+bool SameWindowInfo(const DockWindowInfo& a, const DockWindowInfo& b) {
+    return a.pid == b.pid && a.exePath == b.exePath && a.aumid == b.aumid &&
+           a.key == b.key && a.altKey == b.altKey && a.title == b.title;
+}
+
+struct RescanContext {
+    HWND ownWindow = nullptr;
+    DWORD ownPid = 0;
+    const std::unordered_map<HWND, DockWindowInfo>* oldWindows = nullptr;
+    std::unordered_map<HWND, DockWindowInfo> windows;
+    std::vector<HWND> order;
+};
+
+BOOL CALLBACK EnumRunningWindowProc(HWND hwnd, LPARAM lParam) {
+    auto& ctx = *reinterpret_cast<RescanContext*>(lParam);
+    const DockWindowInfo* cached = nullptr;
+    if (ctx.oldWindows) {
+        auto it = ctx.oldWindows->find(hwnd);
+        if (it != ctx.oldWindows->end()) {
+            cached = &it->second;
+        }
+    }
+    DockWindowInfo info;
+    if (InspectWindow(hwnd, ctx.ownWindow, ctx.ownPid, cached, info)) {
+        ctx.order.push_back(hwnd);
+        ctx.windows.emplace(hwnd, std::move(info));
+    }
     return TRUE;
 }
 
-std::vector<RunningWindow> EnumerateRunningWindows(HWND ownWindow,
-                                                   DWORD ownPid) {
-    EnumContext ctx;
-    ctx.ownPid = ownPid;
-    ctx.ownWindow = ownWindow;
-    EnumWindows(EnumRunningWindowProc, reinterpret_cast<LPARAM>(&ctx));
-    return std::move(ctx.windows);
+std::wstring ComputePinnedSignature(const std::wstring& extraPinned) {
+    std::wstring signature = extraPinned;
+    signature += L"\n";
+    WIN32_FIND_DATAW data;
+    HANDLE find = FindFirstFileW(
+        (TaskbarPinsFolder() + L"\\*.lnk").c_str(), &data);
+    if (find != INVALID_HANDLE_VALUE) {
+        std::vector<std::wstring> entries;
+        do {
+            entries.push_back(FormatString(
+                L"%s|%u|%08X%08X", data.cFileName, data.nFileSizeLow,
+                data.ftLastWriteTime.dwHighDateTime,
+                data.ftLastWriteTime.dwLowDateTime));
+        } while (FindNextFileW(find, &data));
+        FindClose(find);
+        std::sort(entries.begin(), entries.end());
+        for (const auto& entry : entries) {
+            signature += entry;
+            signature += L"\n";
+        }
+    }
+    return signature;
+}
+
+bool IsShellTarget(const std::wstring& target) {
+    const std::wstring lower = ToLower(target);
+    if (lower.rfind(L"shell:", 0) == 0) {
+        return true;
+    }
+    if (lower.find(L"://") != std::wstring::npos) {
+        return true;
+    }
+    const size_t colon = target.find(L':');
+    return colon != std::wstring::npos && colon != 1;
 }
 
 }  // namespace
+
+std::wstring TaskbarPinsFolder() {
+    return GetEnvString(L"APPDATA") +
+           L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar";
+}
 
 std::wstring DisplayNameForExe(const std::wstring& exePath) {
     if (exePath.empty()) {
         return std::wstring();
     }
+    const std::wstring nativePath = NativePath(exePath);
     SHFILEINFOW info{};
-    if (SHGetFileInfoW(exePath.c_str(), 0, &info, sizeof(info),
+    if (SHGetFileInfoW(nativePath.c_str(), 0, &info, sizeof(info),
                        SHGFI_DISPLAYNAME) &&
         info.szDisplayName[0] != L'\0') {
         return info.szDisplayName;
@@ -1788,6 +2116,8 @@ bool LaunchApp(const DockApp& app) {
     }
 
     std::wstring target = app.launchTarget;
+    std::wstring args = app.arguments;
+    std::wstring workingDirectory = app.workingDirectory;
     if (target.empty() && !app.aumid.empty()) {
         target = L"shell:AppsFolder\\" + app.aumid;
     }
@@ -1796,12 +2126,49 @@ bool LaunchApp(const DockApp& app) {
         return false;
     }
 
+    if (EndsWithNoCase(target, L".lnk")) {
+        // A .lnk normally reaches LaunchApp only as a broken-shortcut
+        // fallback. Resolve it here as well so its target is not redirected
+        // to SysWOW64 and so its stored arguments are not duplicated.
+        ResolvedShortcut shortcut;
+        if (ResolveShortcut(NativePath(target), shortcut) &&
+            !shortcut.target.empty()) {
+            target = NativePath(shortcut.target);
+            if (args.empty()) {
+                args = shortcut.args;
+            }
+            if (workingDirectory.empty()) {
+                workingDirectory =
+                    shortcut.workingDirectory.empty()
+                        ? DirectoryOf(target)
+                        : NativePath(shortcut.workingDirectory);
+            }
+        } else {
+            target = NativePath(target);
+            // Never pass lpParameters with a .lnk: the shell appends them to
+            // the arguments already stored in the shortcut.
+            args.clear();
+        }
+    } else if (!IsShellTarget(target)) {
+        target = NativePath(target);
+        if (workingDirectory.empty()) {
+            workingDirectory = DirectoryOf(target);
+        }
+        if (!workingDirectory.empty()) {
+            workingDirectory = NativePath(workingDirectory);
+        }
+    } else if (!workingDirectory.empty()) {
+        workingDirectory = NativePath(workingDirectory);
+    }
+
     SHELLEXECUTEINFOW info{};
     info.cbSize = sizeof(info);
     info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
     info.lpVerb = L"open";
     info.lpFile = target.c_str();
-    info.lpParameters = app.arguments.empty() ? nullptr : app.arguments.c_str();
+    info.lpParameters = args.empty() ? nullptr : args.c_str();
+    info.lpDirectory =
+        workingDirectory.empty() ? nullptr : workingDirectory.c_str();
     info.nShow = SW_SHOWNORMAL;
     if (!ShellExecuteExW(&info)) {
         Log(L"ShellExecuteEx failed (%lu) for %s", GetLastError(),
@@ -1821,44 +2188,11 @@ void ActivateWindow(HWND hwnd) {
     if (IsIconic(hwnd)) {
         ShowWindow(hwnd, SW_RESTORE);
     }
-    HWND foreground = GetForegroundWindow();
-    if (foreground == hwnd) {
-        BringWindowToTop(hwnd);
-        return;
-    }
-
-    // Our dock never takes the foreground, so Windows may refuse
-    // SetForegroundWindow. Attach to the foreground thread and, if needed, tap
-    // Alt to lift the foreground lock, then fall back to SwitchToThisWindow.
-    DWORD foregroundThread =
-        foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
-    DWORD currentThread = GetCurrentThreadId();
-    bool attached = false;
-    if (foregroundThread != 0 && foregroundThread != currentThread) {
-        attached =
-            AttachThreadInput(currentThread, foregroundThread, TRUE) != FALSE;
-    }
+    // Allows the dock to hand the foreground to the clicked window even when
+    // another app currently owns it, without AttachThreadInput.
+    INPUT input{};
+    SendInput(1, &input, sizeof(INPUT));
     SetForegroundWindow(hwnd);
-    BringWindowToTop(hwnd);
-    if (attached) {
-        AttachThreadInput(currentThread, foregroundThread, FALSE);
-    }
-
-    if (GetForegroundWindow() != hwnd) {
-        INPUT inputs[2] = {};
-        inputs[0].type = INPUT_KEYBOARD;
-        inputs[0].ki.wVk = VK_MENU;
-        inputs[1] = inputs[0];
-        inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
-        SendInput(2, inputs, sizeof(INPUT));
-        SetForegroundWindow(hwnd);
-    }
-    if (GetForegroundWindow() != hwnd) {
-        SwitchToThisWindow(hwnd, TRUE);
-    }
-    if (IsIconic(hwnd)) {
-        ShowWindow(hwnd, SW_RESTORE);
-    }
 }
 
 AppCatalog::AppCatalog() = default;
@@ -1874,30 +2208,66 @@ void AppCatalog::Clear() {
     m_pinned.clear();
     m_unpinnedOrder.clear();
     m_iconCache.clear();
+    m_windows.clear();
+    m_windowOrder.clear();
+    m_dirtyWindows.clear();
+    m_destroyedWindows.clear();
     m_pinnedValid = false;
     m_pinnedSignature.clear();
+    m_pinnedExtra.clear();
+    m_pinnedIconPx = 0;
+    m_rebuildNeeded = true;
 }
 
-std::shared_ptr<Bitmap> AppCatalog::CachedIcon(
+void AppCatalog::NoteWindowChanged(HWND hwnd) {
+    if (!hwnd) {
+        return;
+    }
+    m_destroyedWindows.erase(hwnd);
+    m_dirtyWindows.insert(hwnd);
+}
+
+void AppCatalog::NoteWindowDestroyed(HWND hwnd) {
+    if (!hwnd) {
+        return;
+    }
+    m_dirtyWindows.erase(hwnd);
+    m_destroyedWindows.insert(hwnd);
+}
+
+void AppCatalog::NoteForegroundChanged() {
+    m_rebuildNeeded = true;
+}
+
+std::shared_ptr<Gdiplus::Bitmap> AppCatalog::CachedIcon(
     const std::wstring& cacheKey,
-    const std::function<std::shared_ptr<Bitmap>()>& loader) {
+    const std::function<std::shared_ptr<Gdiplus::Bitmap>()>& loader) {
     auto it = m_iconCache.find(cacheKey);
     if (it != m_iconCache.end()) {
         return it->second;
     }
-    std::shared_ptr<Bitmap> icon = loader();
+    std::shared_ptr<Gdiplus::Bitmap> icon = loader();
     if (icon) {
         m_iconCache.emplace(cacheKey, icon);
     }
     return icon;
 }
 
-bool AppCatalog::EnsurePinned(const DockSettings& settings) {
-    std::wstring signature = ComputePinnedSignature(settings.extraPinnedApps);
-    if (m_pinnedValid && signature == m_pinnedSignature) {
+bool AppCatalog::EnsurePinned(const DockSettings& settings, int iconPx) {
+    // The pins folder is read again only when its lightweight signature (file
+    // names, sizes and write times) changed, when the icon size changed, or
+    // when extra pins were edited. The slow fallback timer and the pins folder
+    // watcher both funnel through here.
+    const std::wstring signature =
+        ComputePinnedSignature(settings.extraPinnedApps);
+    if (m_pinnedValid && m_pinnedIconPx == iconPx &&
+        m_pinnedExtra == settings.extraPinnedApps &&
+        m_pinnedSignature == signature) {
         return false;
     }
     m_pinnedSignature = signature;
+    m_pinnedExtra = settings.extraPinnedApps;
+    m_pinnedIconPx = iconPx;
     m_pinnedValid = true;
 
     m_pinned.clear();
@@ -1905,10 +2275,11 @@ bool AppCatalog::EnsurePinned(const DockSettings& settings) {
     // 1. Taskbar pinned shortcuts, in a stable (name-sorted) order.
     std::vector<std::wstring> pinFiles;
     WIN32_FIND_DATAW data;
-    HANDLE find = FindFirstFileW((PinFolderPath() + L"\\*.lnk").c_str(), &data);
+    const std::wstring pinFolder = TaskbarPinsFolder();
+    HANDLE find = FindFirstFileW((pinFolder + L"\\*.lnk").c_str(), &data);
     if (find != INVALID_HANDLE_VALUE) {
         do {
-            pinFiles.push_back(PinFolderPath() + L"\\" + data.cFileName);
+            pinFiles.push_back(pinFolder + L"\\" + data.cFileName);
         } while (FindNextFileW(find, &data));
         FindClose(find);
     }
@@ -1925,52 +2296,115 @@ bool AppCatalog::EnsurePinned(const DockSettings& settings) {
 
     // 2. Additional user pins from settings, separated by '|'.
     for (const std::wstring& raw : Split(settings.extraPinnedApps, L'|')) {
-        std::wstring entry = Trim(raw);
+        const std::wstring entry = Trim(raw);
         if (entry.empty()) {
             continue;
         }
+        const std::wstring expanded = NativePath(entry);
         DockApp app;
-        if (FindNoCase(entry, L".lnk") != std::wstring::npos &&
-            FileExists(entry)) {
-            if (ParseShortcutApp(entry, app)) {
+        if (EndsWithNoCase(expanded, L".lnk") && FileExists(expanded)) {
+            if (ParseShortcutApp(expanded, app)) {
                 m_pinned.push_back(std::move(app));
             }
             continue;
         }
-        if (FileExists(entry) || entry.find(L'\\') == std::wstring::npos) {
+        if (FileExists(expanded) || entry.find(L'\\') == std::wstring::npos) {
             m_pinned.push_back(MakeExeApp(entry, true));
         } else {
             // Unknown path: still show it and try to launch it.
             app.pinned = true;
-            app.launchTarget = entry;
-            app.name = StemOf(entry);
-            app.key = L"extra:" + ToLower(entry);
-            app.iconSource = L"extra:" + ToLower(entry);
+            app.launchTarget = expanded;
+            app.iconPath = expanded;
+            app.name = StemOf(expanded);
+            app.key = L"extra:" + ToLower(expanded);
+            app.iconSource = L"extra:" + ToLower(expanded);
             m_pinned.push_back(std::move(app));
         }
     }
 
-    // Attach icons (cached across refreshes).
+    // Attach icons (cached across refreshes; the target size is part of the
+    // cache key because the shell image list depends on it).
     for (DockApp& app : m_pinned) {
-        app.icon = CachedIcon(app.iconSource, [&app]() {
-            return LoadShellIcon(app.launchTarget);
+        const std::wstring iconPath =
+            app.iconPath.empty() ? app.launchTarget : app.iconPath;
+        const std::wstring cacheKey =
+            app.iconSource + L"@" + std::to_wstring(iconPx);
+        app.icon = CachedIcon(cacheKey, [iconPath, iconPx]() {
+            return LoadShellIcon(iconPath, iconPx);
         });
     }
     return true;
 }
 
-bool AppCatalog::Refresh(const DockSettings& settings, HWND ownWindow,
-                         DWORD ownPid) {
-    EnsurePinned(settings);
+bool AppCatalog::RescanWindows(HWND ownWindow, DWORD ownPid) {
+    RescanContext ctx;
+    ctx.ownWindow = ownWindow;
+    ctx.ownPid = ownPid;
+    ctx.oldWindows = &m_windows;
+    EnumWindows(EnumRunningWindowProc, reinterpret_cast<LPARAM>(&ctx));
 
-    std::vector<RunningWindow> running =
-        EnumerateRunningWindows(ownWindow, ownPid);
+    bool changed = ctx.windows.size() != m_windows.size();
+    if (!changed) {
+        for (const auto& entry : ctx.windows) {
+            auto it = m_windows.find(entry.first);
+            if (it == m_windows.end() ||
+                !SameWindowInfo(it->second, entry.second)) {
+                changed = true;
+                break;
+            }
+        }
+    }
+    m_windows = std::move(ctx.windows);
+    m_windowOrder = std::move(ctx.order);
+    m_dirtyWindows.clear();
+    m_destroyedWindows.clear();
+    return changed;
+}
+
+void AppCatalog::ProcessWindowNotifications(HWND ownWindow, DWORD ownPid,
+                                            bool& windowsChanged) {
+    for (HWND hwnd : m_destroyedWindows) {
+        auto it = m_windows.find(hwnd);
+        if (it != m_windows.end()) {
+            m_windows.erase(it);
+            windowsChanged = true;
+        }
+        m_windowOrder.erase(
+            std::remove(m_windowOrder.begin(), m_windowOrder.end(), hwnd),
+            m_windowOrder.end());
+    }
+    m_destroyedWindows.clear();
+
+    for (HWND hwnd : m_dirtyWindows) {
+        auto it = m_windows.find(hwnd);
+        const DockWindowInfo* cached =
+            it != m_windows.end() ? &it->second : nullptr;
+        DockWindowInfo info;
+        if (InspectWindow(hwnd, ownWindow, ownPid, cached, info)) {
+            if (it == m_windows.end()) {
+                m_windows.emplace(hwnd, std::move(info));
+                m_windowOrder.push_back(hwnd);
+                windowsChanged = true;
+            } else if (!SameWindowInfo(it->second, info)) {
+                it->second = std::move(info);
+                windowsChanged = true;
+            }
+        } else if (it != m_windows.end()) {
+            m_windows.erase(it);
+            m_windowOrder.erase(
+                std::remove(m_windowOrder.begin(), m_windowOrder.end(), hwnd),
+                m_windowOrder.end());
+            windowsChanged = true;
+        }
+    }
+    m_dirtyWindows.clear();
+}
+
+bool AppCatalog::RebuildApps(const DockSettings& settings, int iconPx) {
+    (void)settings;
     HWND foreground = GetForegroundWindow();
     HWND foregroundRoot =
         foreground ? GetAncestor(foreground, GA_ROOT) : nullptr;
-    if (foregroundRoot == ownWindow) {
-        foregroundRoot = nullptr;
-    }
 
     const size_t pinnedCount = m_pinned.size();
     std::vector<DockApp> next = m_pinned;
@@ -1990,7 +2424,12 @@ bool AppCatalog::Refresh(const DockSettings& settings, HWND ownWindow,
         return false;
     };
 
-    for (const RunningWindow& window : running) {
+    for (HWND hwnd : m_windowOrder) {
+        auto it = m_windows.find(hwnd);
+        if (it == m_windows.end()) {
+            continue;
+        }
+        const DockWindowInfo& window = it->second;
         int found = -1;
         for (size_t i = 0; i < next.size(); ++i) {
             if (matches(next[i], window.key) ||
@@ -2013,25 +2452,32 @@ bool AppCatalog::Refresh(const DockSettings& settings, HWND ownWindow,
                 }
             }
             app.aumid = window.aumid;
-            app.launchTarget = window.exePath;
-            app.name = window.aumid.empty() ? DisplayNameForExe(window.exePath)
-                                            : window.title;
+            app.launchTarget = NativePath(window.exePath);
+            app.iconPath = app.launchTarget;
+            app.workingDirectory = DirectoryOf(app.launchTarget);
+            app.name = window.aumid.empty()
+                           ? DisplayNameForExe(app.launchTarget)
+                           : window.title;
             if (app.name.empty()) {
                 app.name = window.title;
             }
-            HWND frameHwnd = window.hwnd;
-            std::wstring exePath = window.exePath;
-            bool uwp = !window.aumid.empty();
-            app.iconSource = std::wstring(uwp ? L"run-uwp:" : L"run:") + app.key;
-            app.icon = CachedIcon(app.iconSource, [frameHwnd, exePath, uwp]() {
-                std::shared_ptr<Bitmap> icon;
+            const HWND frameHwnd = window.hwnd;
+            const std::wstring exePath = app.launchTarget;
+            const bool uwp = !window.aumid.empty();
+            const std::wstring cacheKey =
+                std::wstring(uwp ? L"run-uwp:" : L"run:") + app.key + L"@" +
+                std::to_wstring(iconPx);
+            app.iconSource = cacheKey;
+            app.icon = CachedIcon(cacheKey, [frameHwnd, exePath, uwp,
+                                             iconPx]() {
+                std::shared_ptr<Gdiplus::Bitmap> icon;
                 if (uwp) {
                     icon = LoadWindowIcon(frameHwnd);
                 }
                 if (!icon && !exePath.empty() &&
                     _wcsicmp(FileNameOf(exePath).c_str(),
                              L"ApplicationFrameHost.exe") != 0) {
-                    icon = LoadShellIcon(exePath);
+                    icon = LoadShellIcon(exePath, iconPx);
                 }
                 if (!icon && uwp) {
                     icon = LoadWindowIcon(frameHwnd);
@@ -2046,13 +2492,6 @@ bool AppCatalog::Refresh(const DockSettings& settings, HWND ownWindow,
         app.windows.push_back(window.hwnd);
         if (window.hwnd == foregroundRoot) {
             app.active = true;
-        }
-        // A pinned entry that matched through an alternate key (for example a
-        // packaged app launched from a plain shortcut) learns its AUMID here so
-        // a later launch can use the activation manager.
-        if (app.aumid.empty() && !window.aumid.empty() &&
-            app.key == window.key) {
-            app.aumid = window.aumid;
         }
     }
 
@@ -2092,14 +2531,39 @@ bool AppCatalog::Refresh(const DockSettings& settings, HWND ownWindow,
             const DockApp& b = next[i];
             if (a.key != b.key || a.pinned != b.pinned ||
                 a.running != b.running || a.active != b.active ||
-                a.icon.get() != b.icon.get()) {
+                a.name != b.name || a.icon.get() != b.icon.get()) {
                 changed = true;
                 break;
             }
         }
     }
     m_apps = std::move(next);
+    m_rebuildNeeded = false;
     return changed;
+}
+
+bool AppCatalog::Refresh(const DockSettings& settings, HWND ownWindow,
+                         DWORD ownPid, int iconPx) {
+    // A full refresh re-enumerates every top-level window and checks the pins
+    // folder signature. Used at startup, after settings/display changes and
+    // by the slow fallback timer.
+    const bool pinnedChanged = EnsurePinned(settings, iconPx);
+    const bool windowsChanged = RescanWindows(ownWindow, ownPid);
+    if (!pinnedChanged && !windowsChanged && !m_rebuildNeeded) {
+        return false;
+    }
+    return RebuildApps(settings, iconPx);
+}
+
+bool AppCatalog::Update(const DockSettings& settings, HWND ownWindow,
+                        DWORD ownPid, int iconPx) {
+    const bool pinnedChanged = EnsurePinned(settings, iconPx);
+    bool windowsChanged = false;
+    ProcessWindowNotifications(ownWindow, ownPid, windowsChanged);
+    if (!pinnedChanged && !windowsChanged && !m_rebuildNeeded) {
+        return false;
+    }
+    return RebuildApps(settings, iconPx);
 }
 
 }  // namespace fmd
@@ -2108,6 +2572,9 @@ bool AppCatalog::Refresh(const DockSettings& settings, HWND ownWindow,
 
 namespace fmd {
 namespace {
+
+constexpr wchar_t kPersistedHidden[] = L"TaskbarHiddenState";
+constexpr wchar_t kPersistedWorkArea[] = L"TaskbarSavedWorkArea";
 
 struct TraySearch {
     std::vector<HWND> windows;
@@ -2193,6 +2660,61 @@ void TaskbarController::RefreshFullPrimary() {
     }
 }
 
+void TaskbarController::RestoreSavedWorkArea() {
+    if (!m_savedValid) {
+        return;
+    }
+    // Only put the saved rectangle back if it still belongs to the current
+    // primary monitor. If the display layout changed while the taskbar was
+    // hidden, showing the taskbar lets Explorer compute the new work area
+    // instead of restoring out-of-date coordinates.
+    RECT primary{};
+    const bool havePrimary = GetPrimaryMonitorRect(primary);
+    const bool fitsPrimary =
+        !havePrimary ||
+        (m_savedWorkArea.left >= primary.left &&
+         m_savedWorkArea.top >= primary.top &&
+         m_savedWorkArea.right <= primary.right &&
+         m_savedWorkArea.bottom <= primary.bottom);
+    if (fitsPrimary) {
+        SetWorkArea(m_savedWorkArea);
+    }
+}
+
+void TaskbarController::ClearPersistedState() {
+    Host* host = GetHost();
+    if (!host) {
+        return;
+    }
+    host->DeletePersistedValue(kPersistedHidden);
+    host->DeletePersistedValue(kPersistedWorkArea);
+}
+
+void TaskbarController::RecoverStaleState() {
+    Host* host = GetHost();
+    if (!host || host->GetPersistedInt(kPersistedHidden, 0) == 0) {
+        return;
+    }
+    Log(L"Previous run left the taskbar hidden; restoring it");
+    RECT saved{};
+    const size_t copied = host->GetPersistedBinary(
+        kPersistedWorkArea, &saved, sizeof(saved));
+    TraySearch trays = FindTrayWindows();
+    for (HWND tray : trays.windows) {
+        ShowWindow(tray, SW_SHOW);
+    }
+    if (copied == sizeof(saved)) {
+        m_savedWorkArea = saved;
+        m_savedValid = true;
+        RestoreSavedWorkArea();
+    }
+    m_hidden = false;
+    m_savedValid = false;
+    m_reapplyLogged = false;
+    m_forceReapply = false;
+    ClearPersistedState();
+}
+
 bool TaskbarController::ApplyHide() {
     if (!m_savedValid) {
         RECT workArea{};
@@ -2203,6 +2725,18 @@ bool TaskbarController::ApplyHide() {
     }
     RefreshFullPrimary();
 
+    // Persist before touching the taskbar so a crash at any later point still
+    // leaves enough information for the next start to recover.
+    if (Host* host = GetHost()) {
+        host->SetPersistedInt(kPersistedHidden, 1);
+        if (m_savedValid) {
+            host->SetPersistedBinary(kPersistedWorkArea, &m_savedWorkArea,
+                                     sizeof(m_savedWorkArea));
+        } else {
+            host->DeletePersistedValue(kPersistedWorkArea);
+        }
+    }
+
     TraySearch trays = FindTrayWindows();
     for (HWND tray : trays.windows) {
         ShowWindow(tray, SW_HIDE);
@@ -2210,6 +2744,7 @@ bool TaskbarController::ApplyHide() {
     SetWorkArea(m_fullPrimary);
     m_hidden = true;
     m_reapplyLogged = false;
+    m_forceReapply = false;
     Log(L"Taskbar hidden (%zu taskbar window(s), work area %ld,%ld,%ld,%ld)",
         trays.windows.size(), m_savedWorkArea.left, m_savedWorkArea.top,
         m_savedWorkArea.right, m_savedWorkArea.bottom);
@@ -2218,63 +2753,57 @@ bool TaskbarController::ApplyHide() {
 
 void TaskbarController::Restore() {
     if (!m_hidden && !m_savedValid) {
+        ClearPersistedState();
         return;
     }
     TraySearch trays = FindTrayWindows();
     for (HWND tray : trays.windows) {
         ShowWindow(tray, SW_SHOW);
     }
-    if (m_savedValid) {
-        // Only put the saved rectangle back if it still belongs to the current
-        // primary monitor. If the display layout changed while the taskbar was
-        // hidden, showing the taskbar lets Explorer compute the new work area
-        // instead of restoring out-of-date coordinates.
-        RECT primary{};
-        const bool havePrimary = GetPrimaryMonitorRect(primary);
-        const bool fitsPrimary =
-            !havePrimary ||
-            (m_savedWorkArea.left >= primary.left &&
-             m_savedWorkArea.top >= primary.top &&
-             m_savedWorkArea.right <= primary.right &&
-             m_savedWorkArea.bottom <= primary.bottom);
-        if (fitsPrimary) {
-            SetWorkArea(m_savedWorkArea);
-        }
-    }
+    RestoreSavedWorkArea();
     Log(L"Taskbar restored");
     m_hidden = false;
     m_savedValid = false;
     m_reapplyLogged = false;
+    m_forceReapply = false;
+    ClearPersistedState();
 }
 
 void TaskbarController::ReapplyIfNeeded() {
     if (!m_hidden) {
         return;
     }
-    // The primary monitor rectangle may have changed since hiding.
-    RefreshFullPrimary();
 
+    bool trayWasVisible = false;
     TraySearch trays = FindTrayWindows();
-    bool changed = false;
     for (HWND tray : trays.windows) {
         if (IsWindowVisible(tray)) {
             ShowWindow(tray, SW_HIDE);
-            changed = true;
+            trayWasVisible = true;
         }
     }
+
     RECT workArea{};
-    if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0) &&
-        !EqualRect(&workArea, &m_fullPrimary)) {
-        SetWorkArea(m_fullPrimary);
-        changed = true;
-    }
-    if (changed) {
-        // Log once per episode instead of on every timer tick: another
-        // application bar may legitimately keep part of the work area.
-        if (!m_reapplyLogged) {
+    const bool haveWorkArea =
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0) != FALSE;
+    // Only react when the taskbar is the cause: it reappeared, or the work
+    // area changed back to exactly the rectangle that was saved before hiding.
+    // Another app bar keeping part of the work area is legitimate.
+    const bool workAreaReset =
+        haveWorkArea && m_savedValid &&
+        EqualRect(&workArea, &m_savedWorkArea);
+    if (trayWasVisible || workAreaReset || m_forceReapply) {
+        RefreshFullPrimary();
+        bool changed = trayWasVisible;
+        if (haveWorkArea && !EqualRect(&workArea, &m_fullPrimary)) {
+            SetWorkArea(m_fullPrimary);
+            changed = true;
+        }
+        if (changed && !m_reapplyLogged) {
             Log(L"Taskbar hide policy re-applied");
             m_reapplyLogged = true;
         }
+        m_forceReapply = false;
     } else {
         m_reapplyLogged = false;
     }
@@ -2284,6 +2813,7 @@ void TaskbarController::OnTaskbarCreated() {
     if (m_hidden) {
         Log(L"Taskbar created broadcast received while hidden; re-hiding");
         m_reapplyLogged = false;
+        m_forceReapply = true;
         ReapplyIfNeeded();
     }
 }
@@ -2633,9 +3163,14 @@ bool DockRenderer::Render(HWND hwnd, const RenderState& state) {
                                                   scale)),
                      0, static_cast<int>(std::min(capW, capH) / 2.0f)));
 
-        // Capsule fill (vertical charcoal gradient).
+        // Capsule fill (vertical charcoal gradient). When the acrylic
+        // backdrop is active the fill is drawn lighter so the blur behind the
+        // capsule actually shows through, as the setting description says.
         int alpha = static_cast<int>(std::lround(
             ClampInt(state.settings.opacity, 0, 100) / 100.0f * 255.0f));
+        if (state.acrylicActive) {
+            alpha = static_cast<int>(std::lround(alpha * 0.55));
+        }
         if (alpha > 0) {
             GraphicsPath capsule;
             AddRoundedRect(capsule, capX, capY, capW, capH, radius);
@@ -2691,8 +3226,6 @@ bool DockRenderer::Render(HWND hwnd, const RenderState& state) {
         g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
         g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
         g.SetCompositingQuality(CompositingQualityHighQuality);
-        const size_t appCount = std::min(layout.appRects.size(),
-                                         state.apps.size());
         for (size_t i = 0; i < layout.appRects.size(); ++i) {
             const RECT& target = layout.appRects[i];
             Bitmap* icon =
@@ -2714,7 +3247,6 @@ bool DockRenderer::Render(HWND hwnd, const RenderState& state) {
                                 dest.Width * 0.2f, Color(70, 255, 255, 255));
             }
         }
-        (void)appCount;
         g.SetPixelOffsetMode(PixelOffsetModeDefault);
 
         // Start button logo (drawn as vector so it stays crisp at any DPI).
@@ -2816,13 +3348,25 @@ bool DockRenderer::Render(HWND hwnd, const RenderState& state) {
 #include <shellscalingapi.h>
 #include <windowsx.h>
 
+#include <cmath>
+
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+
 namespace fmd {
 namespace {
 
 constexpr wchar_t kDockClass[] = L"FloatingMinimalDock";
 constexpr wchar_t kBackdropClass[] = L"FloatingMinimalDockBackdrop";
 constexpr UINT_PTR kTimerRefresh = 1;
-constexpr UINT kRefreshIntervalMs = 600;
+constexpr UINT kTimerIntervalMs = 1000;
+// The catalog is event driven; the timer only runs a full rescan as a slow
+// safety net (and checks full-screen state).
+constexpr int kFallbackEveryTicks = 10;
+constexpr UINT kShellRudeAppActivated = 0x8004;
+constexpr UINT kShellWindowReplaced = 0x800D;
+constexpr UINT kShellWindowReplacing = 0x800E;
+
+DockWindow* g_eventWindow = nullptr;
 
 // --- Undocumented Windows 10 acrylic accent -------------------------------
 // SetWindowCompositionAttribute is not part of the public SDK. It is optional:
@@ -3023,7 +3567,12 @@ bool DockWindow::Create() {
     if (m_hwnd) {
         return true;
     }
-    m_hInstance = GetModuleHandleW(nullptr);
+
+    // Recover a stale hide left behind by a killed previous instance before
+    // saving any work area or applying the current settings.
+    m_taskbar.RecoverStaleState();
+
+    m_hInstance = reinterpret_cast<HINSTANCE>(&__ImageBase);
     if (!m_renderer.Init()) {
         Log(L"GDI+ failed to initialize");
         return false;
@@ -3033,30 +3582,56 @@ bool DockWindow::Create() {
     wc.lpfnWndProc = StaticWndProc;
     wc.hInstance = m_hInstance;
     wc.lpszClassName = kDockClass;
-    if (!RegisterClassW(&wc) &&
-        GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassW(&wc)) {
         Log(L"RegisterClass(dock) failed (%lu)", GetLastError());
+        m_renderer.Shutdown();
         return false;
     }
+    m_dockClassRegistered = true;
     WNDCLASSW backdropClass{};
     backdropClass.lpfnWndProc = BackdropWndProc;
     backdropClass.hInstance = m_hInstance;
     backdropClass.lpszClassName = kBackdropClass;
-    if (!RegisterClassW(&backdropClass) &&
-        GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassW(&backdropClass)) {
         Log(L"RegisterClass(backdrop) failed (%lu)", GetLastError());
+        UnregisterClassW(kDockClass, m_hInstance);
+        m_dockClassRegistered = false;
+        m_renderer.Shutdown();
+        return false;
     }
+    m_backdropClassRegistered = true;
 
     m_hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         kDockClass, L"Floating Minimal Dock", WS_POPUP, 0, 0, 1, 1, nullptr,
         nullptr, m_hInstance, this);
     if (!m_hwnd) {
-        Log(L"CreateWindowEx(dock) failed (%lu)", GetLastError());
+        const DWORD error = GetLastError();
+        Log(L"CreateWindowEx(dock) failed (%lu)", error);
+        UnregisterClassW(kBackdropClass, m_hInstance);
+        UnregisterClassW(kDockClass, m_hInstance);
+        m_backdropClassRegistered = false;
+        m_dockClassRegistered = false;
         m_renderer.Shutdown();
         return false;
     }
+    SetDockNotificationWindow(m_hwnd);
+
     m_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    m_msgShellHook = RegisterWindowMessageW(L"SHELLHOOK");
+
+    const std::wstring pinsFolder = TaskbarPinsFolder();
+    m_pinsChange = FindFirstChangeNotificationW(
+        pinsFolder.c_str(), FALSE,
+        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE |
+            FILE_NOTIFY_CHANGE_LAST_WRITE);
+    if (m_pinsChange == INVALID_HANDLE_VALUE) {
+        m_pinsChange = nullptr;
+        Log(L"Pins folder watch unavailable (%lu); using fallback refresh",
+            GetLastError());
+    }
+
+    RegisterEventHooks();
 
     Host* host = GetHost();
     m_lastRevision = host ? host->SettingsRevision() : 0;
@@ -3064,14 +3639,16 @@ bool DockWindow::Create() {
 
     ApplyTaskbarPolicy();
     ResolveMonitor();
-    m_catalog.Refresh(m_settings, m_hwnd, GetCurrentProcessId());
+    m_catalog.Refresh(m_settings, m_hwnd, GetCurrentProcessId(), CatalogIconPx());
     Log(L"App list:%s", DescribeApps(m_catalog).c_str());
     ComputeDockLayout();
+    // Set up acrylic before the first frame so it is rendered with the
+    // lighter acrylic fill from the start.
+    UpdateBackdrop();
     Render();
     ShowWindow(m_hwnd, SW_SHOWNOACTIVATE);
-    UpdateBackdrop();
 
-    SetTimer(m_hwnd, kTimerRefresh, kRefreshIntervalMs, nullptr);
+    SetTimer(m_hwnd, kTimerRefresh, kTimerIntervalMs, nullptr);
     Log(L"Dock created: %d app(s), capsule %dx%d at (%ld,%ld), acrylic=%d",
         m_catalog.appCount(), m_layout.capsuleW, m_layout.capsuleH,
         m_layout.windowRect.left + m_layout.capsuleLocal.left,
@@ -3086,21 +3663,40 @@ void DockWindow::Destroy() {
     }
     m_destroyed = true;
 
-    // Put the taskbar back first so cleanup below can never leave the desktop
-    // without one.
+    if (m_hwnd) {
+        SetDockNotificationWindow(nullptr);
+        KillTimer(m_hwnd, kTimerRefresh);
+        if (m_shellHookRegistered) {
+            DeregisterShellHookWindow(m_hwnd);
+            m_shellHookRegistered = false;
+        }
+    }
+    UnregisterEventHooks();
+    if (m_pinsChange) {
+        FindCloseChangeNotification(m_pinsChange);
+        m_pinsChange = nullptr;
+    }
+
+    // Put the taskbar back before tearing down windows so cleanup below can
+    // never leave the desktop without one.
     if (m_taskbar.hidden()) {
         m_inTaskbarPolicy = true;
         m_taskbar.Restore();
         m_inTaskbarPolicy = false;
-    }
-    if (m_hwnd) {
-        KillTimer(m_hwnd, kTimerRefresh);
     }
     DestroyBackdrop();
     if (m_hwnd) {
         HWND hwnd = m_hwnd;
         m_hwnd = nullptr;
         DestroyWindow(hwnd);
+    }
+    if (m_backdropClassRegistered) {
+        UnregisterClassW(kBackdropClass, m_hInstance);
+        m_backdropClassRegistered = false;
+    }
+    if (m_dockClassRegistered) {
+        UnregisterClassW(kDockClass, m_hInstance);
+        m_dockClassRegistered = false;
     }
     // Icons must be released before GDI+ shuts down.
     m_catalog.Clear();
@@ -3145,6 +3741,14 @@ void DockWindow::ResolveMonitor() {
     }
 }
 
+int DockWindow::CatalogIconPx() const {
+    const double scale =
+        m_geometry.dpi > 0 ? static_cast<double>(m_geometry.dpi) / 96.0 : 1.0;
+    const int px = static_cast<int>(
+        std::lround(static_cast<double>(m_settings.iconSize) * scale));
+    return px < 1 ? 1 : px;
+}
+
 void DockWindow::ComputeDockLayout() {
     m_layout = ComputeLayout(m_settings, m_catalog.appCount(), m_geometry);
 }
@@ -3177,9 +3781,7 @@ bool DockWindow::Render() {
     return m_renderer.Render(m_hwnd, MakeRenderState());
 }
 
-void DockWindow::Refresh(bool forceRender) {
-    const bool changed =
-        m_catalog.Refresh(m_settings, m_hwnd, GetCurrentProcessId());
+void DockWindow::ApplyCatalogChange(bool changed, bool forceRender) {
     if (changed) {
         Log(L"App list:%s", DescribeApps(m_catalog).c_str());
     }
@@ -3194,6 +3796,26 @@ void DockWindow::Refresh(bool forceRender) {
     if ((changed || forceRender) && !m_autoHidden) {
         Render();
     }
+}
+
+void DockWindow::Refresh(bool forceRender) {
+    const bool changed = m_catalog.Refresh(m_settings, m_hwnd,
+                                           GetCurrentProcessId(),
+                                           CatalogIconPx());
+    ApplyCatalogChange(changed, forceRender);
+}
+
+void DockWindow::UpdateCatalog() {
+    const bool changed = m_catalog.Update(m_settings, m_hwnd,
+                                          GetCurrentProcessId(),
+                                          CatalogIconPx());
+    ApplyCatalogChange(changed, false);
+}
+
+void DockWindow::OnPinsChanged() {
+    Log(L"Taskbar pins folder changed");
+    m_catalog.InvalidatePinned();
+    Refresh(false);
 }
 
 void DockWindow::OnTimer() {
@@ -3215,12 +3837,14 @@ void DockWindow::OnTimer() {
     if (m_settings.hideTaskbar) {
         m_taskbar.ReapplyIfNeeded();
     }
-    if (!m_autoHidden) {
+
+    if (++m_fallbackTicks >= kFallbackEveryTicks) {
+        m_fallbackTicks = 0;
         Refresh(false);
     } else {
-        // Keep the catalog current while hidden so the dock is up to date the
-        // moment the full-screen app goes away.
-        m_catalog.Refresh(m_settings, m_hwnd, GetCurrentProcessId());
+        // Cheap: only applies pending window notifications (and does not
+        // touch the pins folder unless it changed).
+        UpdateCatalog();
     }
 }
 
@@ -3243,7 +3867,9 @@ void DockWindow::ReloadSettings() {
         ApplyTaskbarPolicy();
     }
     ResolveMonitor();
-    m_catalog.Refresh(m_settings, m_hwnd, GetCurrentProcessId());
+    m_fallbackTicks = 0;
+    m_catalog.Refresh(m_settings, m_hwnd, GetCurrentProcessId(),
+                      CatalogIconPx());
     ComputeDockLayout();
     UpdateBackdrop();
     if (m_autoHidden) {
@@ -3384,7 +4010,7 @@ void DockWindow::UpdateBackdrop() {
 }
 
 void DockWindow::OnDisplayChange() {
-    if (m_inTaskbarPolicy) {
+    if (m_inTaskbarPolicy || m_destroyed) {
         return;
     }
     ResolveMonitor();
@@ -3598,9 +4224,127 @@ void DockWindow::OnRButtonDown(POINT clientPt) {
     }
 }
 
+void CALLBACK DockWindow::WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
+                                       LONG idObject, LONG idChild, DWORD,
+                                       DWORD) {
+    DockWindow* self = g_eventWindow;
+    if (!self || self->m_destroyed || !self->m_hwnd) {
+        return;
+    }
+    self->OnWinEvent(event, hwnd, idObject);
+    (void)idChild;
+}
+
+void DockWindow::OnWinEvent(DWORD event, HWND hwnd, LONG idObject) {
+    if (event == EVENT_SYSTEM_FOREGROUND) {
+        m_catalog.NoteForegroundChanged();
+        UpdateCatalog();
+        return;
+    }
+    if (idObject != OBJID_WINDOW || !hwnd) {
+        return;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid == GetCurrentProcessId()) {
+        return;
+    }
+    if (event == EVENT_OBJECT_DESTROY) {
+        m_catalog.NoteWindowDestroyed(hwnd);
+        UpdateCatalog();
+        return;
+    }
+    if (event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_HIDE ||
+        event == EVENT_OBJECT_CLOAKED || event == EVENT_OBJECT_UNCLOAKED) {
+        m_catalog.NoteWindowChanged(hwnd);
+        UpdateCatalog();
+    }
+}
+
+void DockWindow::OnShellHook(UINT code, HWND hwnd) {
+    switch (code) {
+        case HSHELL_WINDOWCREATED:
+            if (hwnd) {
+                m_catalog.NoteWindowChanged(hwnd);
+            }
+            UpdateCatalog();
+            break;
+        case HSHELL_WINDOWDESTROYED:
+            if (hwnd) {
+                m_catalog.NoteWindowDestroyed(hwnd);
+            }
+            UpdateCatalog();
+            break;
+        case HSHELL_WINDOWACTIVATED:
+        case kShellRudeAppActivated:
+            m_catalog.NoteForegroundChanged();
+            if (hwnd) {
+                m_catalog.NoteWindowChanged(hwnd);
+            }
+            UpdateCatalog();
+            break;
+        case HSHELL_REDRAW:
+        case kShellWindowReplaced:
+        case kShellWindowReplacing:
+            if (hwnd) {
+                m_catalog.NoteWindowChanged(hwnd);
+            }
+            UpdateCatalog();
+            break;
+        default:
+            break;
+    }
+}
+
+void DockWindow::RegisterEventHooks() {
+    g_eventWindow = this;
+    m_winEventHooks[0] = SetWinEventHook(
+        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, WinEventProc,
+        0, 0, WINEVENT_OUTOFCONTEXT);
+    m_winEventHooks[1] = SetWinEventHook(
+        EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr, WinEventProc, 0, 0,
+        WINEVENT_OUTOFCONTEXT);
+    m_winEventHooks[2] = SetWinEventHook(
+        EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, nullptr, WinEventProc, 0,
+        0, WINEVENT_OUTOFCONTEXT);
+    if (!m_winEventHooks[0] || !m_winEventHooks[1] || !m_winEventHooks[2]) {
+        Log(L"WinEvent hooks partially unavailable; using fallback refresh");
+    }
+    if (m_msgShellHook && RegisterShellHookWindow(m_hwnd)) {
+        m_shellHookRegistered = true;
+        ChangeWindowMessageFilterEx(m_hwnd, m_msgShellHook, MSGFLT_ALLOW,
+                                    nullptr);
+    } else {
+        Log(L"RegisterShellHookWindow failed (%lu); using fallback refresh",
+            GetLastError());
+    }
+}
+
+void DockWindow::UnregisterEventHooks() {
+    for (HWINEVENTHOOK& hook : m_winEventHooks) {
+        if (hook) {
+            UnhookWinEvent(hook);
+            hook = nullptr;
+        }
+    }
+    if (g_eventWindow == this) {
+        g_eventWindow = nullptr;
+    }
+    m_shellHookRegistered = false;
+}
+
 LRESULT DockWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
     if (m_msgTaskbarCreated != 0 && msg == m_msgTaskbarCreated) {
         m_taskbar.OnTaskbarCreated();
+        return 0;
+    }
+    if (m_msgShellHook != 0 && msg == m_msgShellHook) {
+        OnShellHook(static_cast<UINT>(wParam), reinterpret_cast<HWND>(lParam));
+        return 0;
+    }
+    static const UINT reloadMessage = ReloadSettingsMessage();
+    if (reloadMessage != 0 && msg == reloadMessage) {
+        ReloadSettings();
         return 0;
     }
     switch (msg) {
@@ -3677,6 +4421,10 @@ LRESULT DockWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
         case WM_DESTROY:
             KillTimer(m_hwnd, kTimerRefresh);
+            if (m_shellHookRegistered && m_hwnd) {
+                DeregisterShellHookWindow(m_hwnd);
+                m_shellHookRegistered = false;
+            }
             if (m_hwnd) {
                 SetWindowLongPtrW(m_hwnd, GWLP_USERDATA, 0);
             }
@@ -3696,41 +4444,84 @@ LRESULT DockWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
 
 namespace fmd {
 
-int RunDockApplication() {
-    PrepareDockThread();
-
-    DockWindow window;
-    if (!window.Create()) {
-        Log(L"Floating Minimal Dock failed to start");
-        return 1;
-    }
+int RunDockApplication(HANDLE stopEvent) {
+    const bool comInitialized = PrepareDockThread();
 
     int exitCode = 0;
-    MSG msg;
-    for (;;) {
-        const BOOL result = GetMessageW(&msg, nullptr, 0, 0);
-        if (result == 0) {
-            exitCode = static_cast<int>(msg.wParam);
-            break;
-        }
-        if (result == -1) {
-            Log(L"GetMessage failed (%lu)", GetLastError());
+    {
+        DockWindow window;
+        if (!window.Create()) {
+            Log(L"Floating Minimal Dock failed to start");
             exitCode = 1;
-            break;
+        } else {
+            const UINT reloadMessage = ReloadSettingsMessage();
+            bool running = true;
+            while (running) {
+                HANDLE handles[2];
+                DWORD handleCount = 0;
+                int stopIndex = -1;
+                int pinsIndex = -1;
+                if (stopEvent) {
+                    stopIndex = static_cast<int>(handleCount);
+                    handles[handleCount++] = stopEvent;
+                }
+                HANDLE pinsChange = window.pinsChangeHandle();
+                if (pinsChange) {
+                    pinsIndex = static_cast<int>(handleCount);
+                    handles[handleCount++] = pinsChange;
+                }
+
+                const DWORD wait = MsgWaitForMultipleObjectsEx(
+                    handleCount, handleCount ? handles : nullptr, INFINITE,
+                    QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                if (stopIndex >= 0 &&
+                    wait == WAIT_OBJECT_0 + static_cast<DWORD>(stopIndex)) {
+                    exitCode = 0;
+                    break;
+                }
+                if (pinsIndex >= 0 &&
+                    wait == WAIT_OBJECT_0 + static_cast<DWORD>(pinsIndex)) {
+                    // Re-arm first so changes made while handling this batch
+                    // trigger the next notification too.
+                    FindNextChangeNotification(handles[pinsIndex]);
+                    window.OnPinsChanged();
+                } else if (wait == WAIT_FAILED) {
+                    Log(L"MsgWaitForMultipleObjectsEx failed (%lu)",
+                        GetLastError());
+                    exitCode = 1;
+                    break;
+                }
+
+                bool quit = false;
+                MSG msg;
+                while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                    if (msg.message == WM_QUIT) {
+                        exitCode = static_cast<int>(msg.wParam);
+                        quit = true;
+                        break;
+                    }
+                    if (msg.hwnd == nullptr) {
+                        if (reloadMessage != 0 &&
+                            msg.message == reloadMessage) {
+                            window.ReloadSettings();
+                        }
+                        // Other thread messages are not used.
+                        continue;
+                    }
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+                if (quit) {
+                    running = false;
+                }
+            }
         }
-        if (msg.hwnd == nullptr && msg.message == kMsgReloadSettings) {
-            window.ReloadSettings();
-            continue;
-        }
-        if (msg.hwnd == nullptr) {
-            // Thread messages we do not handle (for example WM_APP echoes).
-            continue;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+        window.Destroy();
     }
 
-    window.Destroy();
+    if (comInitialized) {
+        CoUninitialize();
+    }
     return exitCode;
 }
 
@@ -3739,13 +4530,10 @@ int RunDockApplication() {
 // ---- mod/mod_main.cpp ------------------------------------------------------
 // Floating Minimal Dock - Windhawk tool-mod host integration.
 //
-// This file is compiled as part of the bundled dist/floating-minimal-dock.wh.cpp.
-// The dock itself runs in a dedicated `windhawk.exe -tool-mod` process: the
-// installed Windhawk instance injects the mod there because the metadata
-// includes windhawk.exe. The launcher boilerplate below follows the official
-// "Mods as tools" pattern.
-
-#include <cwchar>
+// The dock itself runs in a dedicated `windhawk.exe -tool-mod` process. The
+// launcher boilerplate at the end of this file is the official Windhawk wiki
+// snippet, pasted verbatim. Our own callbacks use the WhTool_* names the
+// snippet expects.
 
 namespace {
 
@@ -3785,6 +4573,28 @@ public:
         return result;
     }
 
+    int GetPersistedInt(const wchar_t* name, int defaultValue) override {
+        return Wh_GetIntValue(name, defaultValue);
+    }
+
+    void SetPersistedInt(const wchar_t* name, int value) override {
+        Wh_SetIntValue(name, value);
+    }
+
+    size_t GetPersistedBinary(const wchar_t* name, void* buffer,
+                              size_t size) override {
+        return Wh_GetBinaryValue(name, buffer, size);
+    }
+
+    void SetPersistedBinary(const wchar_t* name, const void* data,
+                            size_t size) override {
+        Wh_SetBinaryValue(name, data, size);
+    }
+
+    void DeletePersistedValue(const wchar_t* name) override {
+        Wh_DeleteValue(name);
+    }
+
     void Log(const std::wstring& message) override {
         Wh_Log(L"%s", message.c_str());
     }
@@ -3793,22 +4603,13 @@ public:
 WindhawkHost g_windhawkHost;
 HANDLE g_toolThread = nullptr;
 DWORD g_toolThreadId = 0;
-
-bool g_isToolModProcessLauncher = false;
-HANDLE g_toolModProcessMutex = nullptr;
+HANDLE g_toolStopEvent = nullptr;
 
 DWORD WINAPI ToolThreadProc(LPVOID) {
     fmd::SetHost(&g_windhawkHost);
-    const DWORD rc = static_cast<DWORD>(fmd::RunDockApplication());
+    const DWORD rc = static_cast<DWORD>(fmd::RunDockApplication(g_toolStopEvent));
     fmd::SetHost(nullptr);
     return rc;
-}
-
-// The engine calls this once the real entry point of the `-tool-mod` host
-// process is reached. Exiting the main thread leaves the dock thread running.
-void WINAPI EntryPoint_Hook() {
-    Wh_Log(L">");
-    ExitThread(0);
 }
 
 }  // namespace
@@ -3817,10 +4618,17 @@ void WINAPI EntryPoint_Hook() {
 
 BOOL WhTool_ModInit() {
     Wh_Log(L">");
+    g_toolStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_toolStopEvent) {
+        Wh_Log(L"CreateEvent failed");
+        return FALSE;
+    }
     g_toolThread =
         CreateThread(nullptr, 0, ToolThreadProc, nullptr, 0, &g_toolThreadId);
     if (!g_toolThread) {
         Wh_Log(L"CreateThread failed");
+        CloseHandle(g_toolStopEvent);
+        g_toolStopEvent = nullptr;
         g_toolThreadId = 0;
         return FALSE;
     }
@@ -3829,34 +4637,57 @@ BOOL WhTool_ModInit() {
 
 void WhTool_ModUninit() {
     Wh_Log(L">");
-    // Tell a replacement instance (update/recompile) that this one is going
-    // away. The event object intentionally lives until the process exits.
-    if (HANDLE closing = CreateEventW(
-            nullptr, TRUE, FALSE, L"windhawk-tool-mod-closing_" WH_MOD_ID)) {
-        SetEvent(closing);
+    // Signal the stop event before waiting: it works even if the dock thread
+    // has not created its message queue yet.
+    if (g_toolStopEvent) {
+        SetEvent(g_toolStopEvent);
     }
     if (g_toolThread) {
-        if (g_toolThreadId) {
-            PostThreadMessageW(g_toolThreadId, WM_QUIT, 0, 0);
-        }
         // The dock thread restores the taskbar before it exits.
         WaitForSingleObject(g_toolThread, INFINITE);
         CloseHandle(g_toolThread);
         g_toolThread = nullptr;
         g_toolThreadId = 0;
     }
-}
-
-void WhTool_ModSettingsChanged() {
-    if (g_toolThreadId) {
-        PostThreadMessageW(g_toolThreadId, fmd::kMsgReloadSettings, 0, 0);
+    if (g_toolStopEvent) {
+        CloseHandle(g_toolStopEvent);
+        g_toolStopEvent = nullptr;
     }
 }
 
-// --- Windhawk entry points --------------------------------------------------
+void WhTool_ModSettingsChanged() {
+    const UINT reloadMessage = fmd::ReloadSettingsMessage();
+    if (HWND hwnd = fmd::DockNotificationWindow()) {
+        PostMessageW(hwnd, reloadMessage, 0, 0);
+    } else if (g_toolThreadId) {
+        PostThreadMessageW(g_toolThreadId, reloadMessage, 0, 0);
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
 
 BOOL Wh_ModInit() {
-    DWORD sessionId = 0;
+    DWORD sessionId;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
         sessionId == 0) {
         return FALSE;
@@ -3865,13 +4696,14 @@ BOOL Wh_ModInit() {
     bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
-    int argc = 0;
+    int argc;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
         Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
     }
-    for (int i = 1; i < argc; ++i) {
+
+    for (int i = 1; i < argc; i++) {
         if (wcscmp(argv[i], L"-service") == 0 ||
             wcscmp(argv[i], L"-service-start") == 0 ||
             wcscmp(argv[i], L"-service-stop") == 0) {
@@ -3879,7 +4711,8 @@ BOOL Wh_ModInit() {
             break;
         }
     }
-    for (int i = 1; i < argc - 1; ++i) {
+
+    for (int i = 1; i < argc - 1; i++) {
         if (wcscmp(argv[i], L"-tool-mod") == 0) {
             isToolModProcess = true;
             if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
@@ -3888,6 +4721,7 @@ BOOL Wh_ModInit() {
             break;
         }
     }
+
     LocalFree(argv);
 
     if (isExcluded) {
@@ -3901,39 +4735,10 @@ BOOL Wh_ModInit() {
             Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
+
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
-            // A previous instance may still be closing (for example right after
-            // an update). Wait briefly for its mutex to disappear.
-            CloseHandle(g_toolModProcessMutex);
-            g_toolModProcessMutex = nullptr;
-            const ULONGLONG start = GetTickCount64();
-            for (;;) {
-                Sleep(100);
-                HANDLE mutex = CreateMutex(
-                    nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-                if (mutex && GetLastError() != ERROR_ALREADY_EXISTS) {
-                    g_toolModProcessMutex = mutex;
-                    break;
-                }
-                if (mutex) {
-                    CloseHandle(mutex);
-                }
-                bool closing = false;
-                if (HANDLE event = OpenEventW(
-                        SYNCHRONIZE, FALSE,
-                        L"windhawk-tool-mod-closing_" WH_MOD_ID)) {
-                    closing = WaitForSingleObject(event, 0) == WAIT_OBJECT_0;
-                    CloseHandle(event);
-                }
-                if (GetTickCount64() - start >
-                    static_cast<ULONGLONG>(closing ? 15000 : 3000)) {
-                    break;
-                }
-            }
-            if (!g_toolModProcessMutex) {
-                Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
-                ExitProcess(1);
-            }
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
         }
 
         if (!WhTool_ModInit()) {
@@ -3941,14 +4746,14 @@ BOOL Wh_ModInit() {
         }
 
         IMAGE_DOS_HEADER* dosHeader =
-            reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandle(nullptr));
-        IMAGE_NT_HEADERS* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(
-            reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
-        DWORD entryPointRva = ntHeaders->OptionalHeader.AddressOfEntryPoint;
-        void* entryPoint =
-            reinterpret_cast<BYTE*>(dosHeader) + entryPointRva;
-        Wh_SetFunctionHook(entryPoint,
-                           reinterpret_cast<void*>(EntryPoint_Hook), nullptr);
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
@@ -3956,7 +4761,6 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    // This is the regular windhawk.exe process: act as the launcher.
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
@@ -3998,33 +4802,35 @@ void Wh_ModAfterInit() {
         LPSTARTUPINFOW lpStartupInfo,
         LPPROCESS_INFORMATION lpProcessInformation,
         PHANDLE hRestrictedUserToken);
-    CreateProcessInternalW_t createProcessInternal =
-        reinterpret_cast<CreateProcessInternalW_t>(
-            GetProcAddress(kernelModule, "CreateProcessInternalW"));
-    if (!createProcessInternal) {
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
         Wh_Log(L"No CreateProcessInternalW");
         return;
     }
 
-    STARTUPINFO startupInfo{};
-    startupInfo.cb = sizeof(STARTUPINFO);
-    startupInfo.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION processInfo{};
-    if (!createProcessInternal(nullptr, currentProcessPath, commandLine,
-                               nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
-                               nullptr, nullptr, &startupInfo, &processInfo,
-                               nullptr)) {
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
         Wh_Log(L"CreateProcess failed");
         return;
     }
-    CloseHandle(processInfo.hProcess);
-    CloseHandle(processInfo.hThread);
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
     if (g_isToolModProcessLauncher) {
         return;
     }
+
     WhTool_ModSettingsChanged();
 }
 
@@ -4032,6 +4838,7 @@ void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
         return;
     }
+
     WhTool_ModUninit();
     ExitProcess(0);
 }
