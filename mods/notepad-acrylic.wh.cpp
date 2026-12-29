@@ -128,6 +128,7 @@ mods at the same time.
 #include <appmodel.h>
 #include <commctrl.h>
 #include <d2d1.h>
+#include <dwrite.h>
 #include <dwmapi.h>
 
 #include <atomic>
@@ -180,6 +181,7 @@ thread_local bool g_haveCaret = false;
 thread_local RECT g_caretRect = {};
 thread_local float g_paintDpiScale = 1.0f;
 thread_local bool g_paintHasSelection = false;
+thread_local bool g_paintTextDrawn = false;
 
 struct BandState {
     RECT line = {};
@@ -224,6 +226,8 @@ constexpr int kVtblFactoryCreateHwndRenderTarget = 14;
 constexpr int kVtblFactoryCreateDCRenderTarget = 16;
 constexpr int kVtblTargetCreateCompatible = 12;
 constexpr int kVtblTargetFillRectangle = 17;
+constexpr int kVtblTargetDrawTextLayout = 28;
+constexpr int kVtblTargetDrawGlyphRun = 29;
 constexpr int kVtblTargetSetTextAntialiasMode = 34;
 constexpr int kVtblTargetPushAxisAlignedClip = 45;
 constexpr int kVtblTargetPopAxisAlignedClip = 46;
@@ -1143,7 +1147,10 @@ void HandleFillRectangle(ID2D1RenderTarget* self,
                 // of those is visible.
                 g_paintHasSelection = true;
                 D2D1_RECT_F line = {};
-                if (GetCaretLineRect(self, &line)) {
+                // Only erase the caret-line band before glyphs are drawn.
+                // Selection fills can be painted after the text, and clearing
+                // the line then wipes that line's glyphs.
+                if (!g_paintTextDrawn && GetCaretLineRect(self, &line)) {
                     ReplaceFillIgnoringClips(self, line, g_paintTint, origClear);
                 }
             }
@@ -1192,6 +1199,66 @@ void HandleFillRectangle(ID2D1RenderTarget* self,
         }
     }
     origFill(self, rect, brush);
+}
+
+
+using DrawGlyphRun_t = void(STDMETHODCALLTYPE*)(ID2D1RenderTarget*,
+                                                D2D1_POINT_2F,
+                                                const DWRITE_GLYPH_RUN*,
+                                                ID2D1Brush*,
+                                                DWRITE_MEASURING_MODE);
+using DrawTextLayout_t = void(STDMETHODCALLTYPE*)(ID2D1RenderTarget*,
+                                                  D2D1_POINT_2F,
+                                                  IDWriteTextLayout*,
+                                                  ID2D1Brush*,
+                                                  D2D1_DRAW_TEXT_OPTIONS);
+DrawGlyphRun_t DrawGlyphRun_Hwnd_Original = nullptr;
+DrawGlyphRun_t DrawGlyphRun_DC_Original = nullptr;
+DrawTextLayout_t DrawTextLayout_Hwnd_Original = nullptr;
+DrawTextLayout_t DrawTextLayout_DC_Original = nullptr;
+
+void STDMETHODCALLTYPE DrawGlyphRun_Hwnd_Hook(ID2D1RenderTarget* self,
+                                              D2D1_POINT_2F baseline,
+                                              const DWRITE_GLYPH_RUN* run,
+                                              ID2D1Brush* brush,
+                                              DWRITE_MEASURING_MODE mode) {
+    if (g_inEditorPaint) {
+        g_paintTextDrawn = true;
+    }
+    DrawGlyphRun_Hwnd_Original(self, baseline, run, brush, mode);
+}
+
+void STDMETHODCALLTYPE DrawGlyphRun_DC_Hook(ID2D1RenderTarget* self,
+                                            D2D1_POINT_2F baseline,
+                                            const DWRITE_GLYPH_RUN* run,
+                                            ID2D1Brush* brush,
+                                            DWRITE_MEASURING_MODE mode) {
+    if (g_inEditorPaint) {
+        g_paintTextDrawn = true;
+    }
+    DrawGlyphRun_DC_Original(self, baseline, run, brush, mode);
+}
+
+void STDMETHODCALLTYPE DrawTextLayout_Hwnd_Hook(ID2D1RenderTarget* self,
+                                                D2D1_POINT_2F origin,
+                                                IDWriteTextLayout* layout,
+                                                ID2D1Brush* brush,
+                                                D2D1_DRAW_TEXT_OPTIONS options) {
+    if (g_inEditorPaint) {
+        g_paintTextDrawn = true;
+    }
+    DrawTextLayout_Hwnd_Original(self, origin, layout, brush, options);
+}
+
+void STDMETHODCALLTYPE DrawTextLayout_DC_Hook(ID2D1RenderTarget* self,
+                                              D2D1_POINT_2F origin,
+                                              IDWriteTextLayout* layout,
+                                              ID2D1Brush* brush,
+                                              D2D1_DRAW_TEXT_OPTIONS options) {
+    if (g_inEditorPaint) {
+        g_paintTextDrawn = true;
+    }
+    DrawTextLayout_DC_Original(self, origin, layout, brush, options);
 }
 
 void STDMETHODCALLTYPE FillRectangle_Hwnd_Hook(ID2D1RenderTarget* self,
@@ -1347,6 +1414,8 @@ void HookD2D() {
     void* dcCompatPtr = nullptr;
     void* dcPushPtr = nullptr;
     void* dcPopPtr = nullptr;
+    void* dcGlyphPtr = nullptr;
+    void* dcLayoutPtr = nullptr;
 
     ID2D1DCRenderTarget* dcTarget = nullptr;
     if (SUCCEEDED(factory->CreateDCRenderTarget(&props, &dcTarget)) &&
@@ -1358,6 +1427,8 @@ void HookD2D() {
         dcCompatPtr = vtbl[kVtblTargetCreateCompatible];
         dcPushPtr = vtbl[kVtblTargetPushAxisAlignedClip];
         dcPopPtr = vtbl[kVtblTargetPopAxisAlignedClip];
+        dcGlyphPtr = vtbl[kVtblTargetDrawGlyphRun];
+        dcLayoutPtr = vtbl[kVtblTargetDrawTextLayout];
         dcTarget->Release();
     }
 
@@ -1366,6 +1437,8 @@ void HookD2D() {
     void* hwndAaPtr = nullptr;
     void* hwndPushPtr = nullptr;
     void* hwndPopPtr = nullptr;
+    void* hwndGlyphPtr = nullptr;
+    void* hwndLayoutPtr = nullptr;
 
     HWND dummyHwnd = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 1, 1,
                                      nullptr, nullptr, nullptr, nullptr);
@@ -1382,6 +1455,8 @@ void HookD2D() {
             hwndAaPtr = vtbl[kVtblTargetSetTextAntialiasMode];
             hwndPushPtr = vtbl[kVtblTargetPushAxisAlignedClip];
             hwndPopPtr = vtbl[kVtblTargetPopAxisAlignedClip];
+            hwndGlyphPtr = vtbl[kVtblTargetDrawGlyphRun];
+            hwndLayoutPtr = vtbl[kVtblTargetDrawTextLayout];
             hwndTarget->Release();
         }
         DestroyWindow(dummyHwnd);
@@ -1456,6 +1531,32 @@ void HookD2D() {
             PopAxisAlignedClip_Hwnd_Hook, &PopAxisAlignedClip_Hwnd_Original);
     } else if (hwndPopPtr && hwndPopPtr == dcPopPtr) {
         PopAxisAlignedClip_Hwnd_Original = PopAxisAlignedClip_DC_Original;
+    }
+
+
+    if (dcGlyphPtr) {
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<DrawGlyphRun_t>(dcGlyphPtr), DrawGlyphRun_DC_Hook,
+            &DrawGlyphRun_DC_Original);
+    }
+    if (dcLayoutPtr) {
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<DrawTextLayout_t>(dcLayoutPtr),
+            DrawTextLayout_DC_Hook, &DrawTextLayout_DC_Original);
+    }
+    if (hwndGlyphPtr && hwndGlyphPtr != dcGlyphPtr) {
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<DrawGlyphRun_t>(hwndGlyphPtr),
+            DrawGlyphRun_Hwnd_Hook, &DrawGlyphRun_Hwnd_Original);
+    } else if (hwndGlyphPtr && hwndGlyphPtr == dcGlyphPtr) {
+        DrawGlyphRun_Hwnd_Original = DrawGlyphRun_DC_Original;
+    }
+    if (hwndLayoutPtr && hwndLayoutPtr != dcLayoutPtr) {
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<DrawTextLayout_t>(hwndLayoutPtr),
+            DrawTextLayout_Hwnd_Hook, &DrawTextLayout_Hwnd_Original);
+    } else if (hwndLayoutPtr && hwndLayoutPtr == dcLayoutPtr) {
+        DrawTextLayout_Hwnd_Original = DrawTextLayout_DC_Original;
     }
 
     factory->Release();
@@ -1595,6 +1696,7 @@ BOOL WINAPI SetCaretPos_Hook(int x, int y) {
 void BeginEditorPaint(HWND hwnd) {
     g_inEditorPaint = true;
     g_clipCount = 0;
+    g_paintTextDrawn = false;
     g_paintingEditorHwnd = hwnd;
     HWND root = GetAncestor(hwnd, GA_ROOT);
     g_paintDark = IsDarkForWindow(root);
