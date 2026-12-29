@@ -1,3 +1,14 @@
+## 1.12.2 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/886cd6f608e274b7da2e43d6c91586dbba46c468/mods/taskbar-system-info.wh.cpp))
+
+* Add a details panel, off by default: click the widget to see which apps load the processor, memory and graphics card, and the state of the disks.
+* Keep the panel ready, so its list and last minute are there right after a click. This can be turned off.
+* Add Core Temp and LibreHardwareMonitor as temperature sources. LibreHardwareMonitor is used only if you select it.
+* Add a setting for the decimals of memory sizes.
+* Use Tdie for processors that list Tctl and Tdie separately.
+* Fix a possible Explorer crash when Windows closes a taskbar while the widget is on it.
+* Fix the widget sometimes missing after the mod is turned off and on again.
+* Skip a failed sample, for example for lack of memory, instead of ending Explorer.
+
 ## 1.9.2 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5907db408ba2859ed3089731e6002f227e9e1499/mods/taskbar-system-info.wh.cpp))
 
 * Fix the widget and the move editor not appearing on recent updates of Windows 11 build 26300 (26H2).

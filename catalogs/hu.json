@@ -23848,7 +23848,7 @@
         "ratingUsers": 108,
         "reviews": 0,
         "trendingSorting": 0.5805586441032035,
-        "updated": 1798308076000,
+        "updated": 1798531260000,
         "users": 3643
       },
       "metadata": {
@@ -23856,7 +23856,7 @@
           "x86-64"
         ],
         "author": "Yevhenii Starychenko",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lpdh -ldxgi -lcomctl32 -lgdi32 -lgdiplus -liphlpapi -DWIN32_LEAN_AND_MEAN",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lpdh -ldxgi -lcomctl32 -lgdi32 -lgdiplus -liphlpapi -lws2_32 -ldwmapi -lversion -DWIN32_LEAN_AND_MEAN",
         "description": "CPU, GPU, RAM and VRAM on the Windows 11 taskbar, with temperatures, history graphs, adaptive layouts and live dragging.",
         "github": "https://github.com/starychenko",
         "homepage": "https://github.com/starychenko/windhawk-taskbar-system-info",
@@ -23865,7 +23865,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar System Info",
-        "version": "1.9.2"
+        "version": "1.12.2"
       }
     },
     "taskbar-system-utilities": {

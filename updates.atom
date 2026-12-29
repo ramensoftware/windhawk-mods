@@ -2,12 +2,33 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T07:04:16.000Z</updated>
+    <updated>2026-12-29T08:01:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar System Info 1.12.2]]></title>
+        <id>https://windhawk.net/mods/taskbar-system-info#886cd6f608e274b7da2e43d6c91586dbba46c468</id>
+        <link href="https://windhawk.net/mods/taskbar-system-info"/>
+        <updated>2026-12-29T08:01:00.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add a details panel, off by default: click the widget to see which apps load the processor, memory and graphics card, and the state of the disks.</li>
+<li>Keep the panel ready, so its list and last minute are there right after a click. This can be turned off.</li>
+<li>Add Core Temp and LibreHardwareMonitor as temperature sources. LibreHardwareMonitor is used only if you select it.</li>
+<li>Add a setting for the decimals of memory sizes.</li>
+<li>Use Tdie for processors that list Tctl and Tdie separately.</li>
+<li>Fix a possible Explorer crash when Windows closes a taskbar while the widget is on it.</li>
+<li>Fix the widget sometimes missing after the mod is turned off and on again.</li>
+<li>Skip a failed sample, for example for lack of memory, instead of ending Explorer.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Yevhenii Starychenko</name>
+            <uri>https://github.com/starychenko</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Inline Language Switcher 1.0]]></title>
         <id>https://windhawk.net/mods/inline-language-switcher#91a1dc65a5d7eb368411c9243cc49ad8db4231d7</id>
@@ -519,21 +540,6 @@ there only when Troubleshooting &gt; Write a log file is on.</li>
         <author>
             <name>ali0zdas</name>
             <uri>https://github.com/ali0zdas</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Wallpaper Switch 1.3.0]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-switch#085a531119ec1dc631f9b188da32b734e7e26610</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-switch"/>
-        <updated>2026-12-27T21:01:49.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Pre-warm all virtual desktops ordered closest-first around the active desktop instead of only immediate neighbors so non-adjacent desktop jumps (e.g. Desktop 1 to Desktop 4) do not hit uncached desktops.</li>
-<li>Add read-only sequential OS file cache warm-up (<code>WarmFileIntoOsCache</code> and <code>WarmTranscodedWallpaperCache</code>) alongside <code>1024</code> px thumbnail pre-warming, and shorten pre-warm scheduling delays after assignments, hotkey cycles, and desktop switches.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
         </author>
     </entry>
 </feed>
