@@ -4427,6 +4427,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/10467409bdc9c514819149ce7e797d5db31ce907/mods/taskbar-app-volume-mixer.wh.cpp"
       }
     },
+    "taskbar-drag-to-desktop-actions": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798523049348,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798523049348,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Leox23",
+        "compilerOptions": "-luser32 -lole32 -luuid",
+        "description": "Choose what happens when a taskbar button is dragged towards the desktop: jump list, new instance, close, terminate, act on all grouped windows, and more",
+        "github": "https://github.com/leox23",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar drag-to-desktop actions",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8717",
+      "source": {
+        "sha256": "5306f4882195de40b090944177535f25a59c6dde8062c451e4ab2b97d0cc3790",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/77f8288f6e013191a3a3f9636f7573e9632f50e8/mods/taskbar-drag-to-desktop-actions.wh.cpp"
+      }
+    },
     "taskbar-edge-color-match": {
       "details": {
         "defaultSorting": 0,
