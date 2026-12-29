@@ -504,7 +504,7 @@ static HWND FindTopMaximizedWindowOnMonitor(HMONITOR hMon, const RECT& stripRect
 
 static void EnsureResealTimer(bool needed) {
     if (needed && g_resealTimerId == 0) {
-        g_resealTimerId = SetTimer(nullptr, 1, 250, nullptr);
+        g_resealTimerId = SetTimer(nullptr, 0, 250, nullptr);
     } else if (!needed && g_resealTimerId != 0) {
         KillTimer(nullptr, g_resealTimerId);
         g_resealTimerId = 0;
@@ -627,15 +627,17 @@ static LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lPara
     if (nCode == HC_ACTION && wParam == WM_MOUSEMOVE && g_workerThreadId != 0) {
         const auto* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
         // Quick bottom-edge check using virtual/monitor bounds via MonitorFromPoint
+        static HMONITOR s_zoneMonitor = nullptr;
         HMONITOR hMon = MonitorFromPoint(ms->pt, MONITOR_DEFAULTTONULL);
-        if (hMon) {
-            MONITORINFO mi = {};
-            mi.cbSize = sizeof(MONITORINFO);
-            if (GetMonitorInfoW(hMon, &mi) && IsCursorNearBottomEdge(mi.rcMonitor, ms->pt)) {
-                PostThreadMessageW(g_workerThreadId, kWakeSealMsg,
-                                   reinterpret_cast<WPARAM>(hMon), 0);
-            }
+        MONITORINFO mi = {};
+        mi.cbSize = sizeof(MONITORINFO);
+        HMONITOR zoneMon = (hMon && GetMonitorInfoW(hMon, &mi) &&
+                            IsCursorNearBottomEdge(mi.rcMonitor, ms->pt)) ? hMon : nullptr;
+        if (zoneMon && zoneMon != s_zoneMonitor) {
+            PostThreadMessageW(g_workerThreadId, kWakeSealMsg,
+                               reinterpret_cast<WPARAM>(zoneMon), 0);
         }
+        s_zoneMonitor = zoneMon;
     }
     return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
 }
@@ -892,6 +894,7 @@ static DWORD WINAPI WorkerThread(LPVOID param) {
             continue;
         }
         if (!msg.hwnd && msg.message == kDisplayChangeMsg) {
+            HideAllEdgeSeals();
             EnumWindows(EnumWindowsProc, 0);
             RefreshAllBottomEdgeSeals();
             continue;
@@ -904,8 +907,7 @@ static DWORD WINAPI WorkerThread(LPVOID param) {
                     HideEdgeSealForMonitor(hMon);
                 }
                 it->second.lastWakeTick = GetTickCount();
-                if (g_settings.sealBottomClientInset &&
-                    HasAutoHideTaskbarOnEdge(hMon, ABE_BOTTOM)) {
+                if (g_settings.sealBottomClientInset) {
                     EnsureResealTimer(true);
                 }
             }
