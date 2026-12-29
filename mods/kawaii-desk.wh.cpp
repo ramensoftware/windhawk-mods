@@ -2383,7 +2383,8 @@ bool ConvertGifToSheet(const std::wstring& gifPath, const std::wstring& pngPath,
         g.DrawImage(&img, dest, 0, 0, w, h, Gdiplus::UnitPixel);
     }
     CLSID pngClsid = PngClsid();
-    if (pngClsid == CLSID_NULL) {
+    CLSID nullClsid{};
+    if (memcmp(&pngClsid, &nullClsid, sizeof(CLSID)) == 0) {
         return false;
     }
     if (sheet.Save(pngPath.c_str(), &pngClsid, nullptr) != Gdiplus::Ok) {
