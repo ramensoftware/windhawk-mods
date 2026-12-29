@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              explorer-masonry-view
 // @name            Explorer Masonry View
-// @description     Customizable masonry photo/video galleries, viewer and Likes in File Explorer (English/German Windows UI).
-// @version         1.0.6
+// @description     Adds a masonry gallery to File Explorer.
+// @version         1.0.8
 // @author          nami
 // @github          https://github.com/nakunakumanami-design
 // @include         explorer.exe
@@ -13,41 +13,24 @@
 /*
 # Explorer Masonry View
 
-Browse images and videos directly in File Explorer.
+Choose **View > Masonry** to browse photos and videos. Explorer remembers your choice per folder.
 
-## Features
-- Variable-size masonry layout with preserved proportions, adjustable spacing, columns, tiling offset and rerolls without changing file order.
-- Per-folder Masonry view persistence, live settings, light/dark mode and customizable thumbnails.
-- Two-level photo enlargement, pointer-centered zoom, panning and a magnifying filmstrip with rounded preview cards.
-- Inline and enlarged video and animated GIF playback, with click, hover and automatic playback modes.
-- Likes library referencing original files, with missing-file recovery and fingerprint matching.
-- Selection, Shell context menus, clipboard operations, drag and drop, and optional momentum scrolling.
-
-## How to use
-- In a local media folder, choose **View > Masonry** (Ansicht > Masonry). Choose a native view or press Escape in the gallery to leave Masonry. Closing Explorer preserves the folder's view.
-- Use the top-right die to reroll (Ctrl+Shift+R), the theme button to toggle light/dark, and the heart to open Likes. Ctrl+wheel adjusts thumbnail width; F5 refreshes.
-- Click a photo to enlarge it; click again to alternate preview and full fit. Drag to pan, wheel to zoom around the pointer, and click to reset wheel zoom. F fits and centers. Click outside or press Escape to return. Browse with arrow keys or the scrollable filmstrip. The viewer also has the light/dark and Likes buttons.
-- Click a video or animated GIF poster to open it enlarged, or its play badge to play inline. Hover for seek controls (and sound for videos). Space pauses/resumes; click the playing media or press Escape to stop. Enter opens the selected file externally.
-- Hover a file and click its heart, or press L, to like it. Hover the top heart for counts; right-click it to locate or remove missing Likes. Wait for the fingerprint progress indicator before moving files between drives. Locate all in folder searches the chosen folder and its subfolders; ambiguous matches remain unresolved.
-- Ctrl/Shift-click, Ctrl+A, or drag an empty area to select. Right-click for the Shell menu; use Ctrl+C/X/V, Delete or drag and drop for file operations.
+## Controls
+- **Ctrl+wheel** resizes thumbnails. **Ctrl+Shift+R** rearranges tiles without changing file order.
+- Click a photo to enlarge it. Scroll to zoom, drag to pan, or press **F** to fit. Browse with the filmstrip or arrow keys.
+- Click the play badge for inline video or GIF playback. **Space** pauses or resumes.
+- Press **L** to toggle a Like. Click the toolbar heart to browse Likes or right-click it to recover missing files.
+- Press **Esc** to return to the gallery or leave Masonry.
 
 ## Screenshots
 
-![Explorer Masonry View screenshot 1](https://i.imgur.com/TwOZdew.jpeg)
+![Masonry view](https://i.imgur.com/TwOZdew.jpeg)
 
-![Explorer Masonry View screenshot 2](https://i.imgur.com/m3F4b1k.jpeg)
+![Masonry view](https://i.imgur.com/m3F4b1k.jpeg)
 
-![Explorer Masonry View screenshot 3](https://i.imgur.com/XhSQrGC.jpeg)
+![Media viewer](https://i.imgur.com/XhSQrGC.jpeg)
 
-![Explorer Masonry View screenshot 4](https://i.imgur.com/cWhbbYG.jpeg)
-
-## Notes
-- Requires Explorer's modern Windows 11 View menu. Only English and German Windows UI languages are supported; the Masonry menu entry does not appear in other display languages. Local fixed and removable drives only (up to 50,000 media files per folder).
-- Preview and playback formats depend on Windows codecs. Parallel playback can be resource-intensive. Oversized animated GIFs may remain static.
-- Uses classic Shell menus. Selection is gallery-local; inline renaming, native accessibility integration and full Explorer command parity are not implemented.
-- Likes and folder preferences are stored per user in Windhawk-managed mod storage. Likes reference original files rather than copying media. Disabling preserves these records; uninstalling the mod removes its stored data.
-- Momentum scrolling is adapted from Browsing Tools 0.1.80 (modules/grab-scroll.js).
-- For troubleshooting, use Windhawk's log output for this mod. No separate diagnostic files are created.
+![Media viewer](https://i.imgur.com/cWhbbYG.jpeg)
 */
 // ==/WindhawkModReadme==
 // ==WindhawkModSettings==
@@ -277,6 +260,7 @@ Browse images and videos directly in File Explorer.
 #endif
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.System.h>
 #include <type_traits>
 #include <winrt/Microsoft.UI.Xaml.Automation.h>
 #include <winrt/Microsoft.UI.Xaml.Markup.h>
@@ -2638,6 +2622,41 @@ struct LikeWrite {
 std::mutex likeWriteLock;
 std::deque<LikeWrite> likeWrites;
 bool acceptLikeWrites = false;
+// The monitor queues geometry notifications. Only the surface UI thread
+// changes the timer. A late WM_TIMER or refresh must never wake a parked tab.
+struct SurfaceSchedule {
+    static constexpr unsigned fallbackMs = 750;
+    std::atomic<bool> pending{false}, armed{false};
+    template<class Post> bool request(bool active, Post post) {
+        if (!active || pending.exchange(true)) return false;
+        if (post()) return true;
+        pending = false;
+        return false;
+    }
+    template<class Start> bool arm(bool active, Start start) {
+        if (!active) return false;
+        if (!armed.load()) armed = start(fallbackMs);
+        return armed.load();
+    }
+    template<class Stop> void suspend(Stop stop) {
+        if (armed.exchange(false)) stop();
+        // Keep a posted refresh pending until it is consumed. If the tab
+        // resumes first, that same message services the new active state.
+    }
+    bool tick(bool active) const { return active && armed.load(); }
+};
+template<class Parent>
+bool surfaceGeometrySource(HWND changed, HWND content, HWND tab, HWND frame, Parent parent) {
+    if (!changed || !content || !frame) return false;
+    if (changed == frame || changed == tab || changed == content) return true;
+    for (int i = 0; i < 64 && content && content != frame; ++i) {
+        HWND next = parent(content);
+        if (!next || next == content) break;
+        if (next == changed) return true;
+        content = next;
+    }
+    return false;
+}
 struct View : std::enable_shared_from_this<View> {
     int previewError = -1;
     Likes likes;
@@ -2980,6 +2999,7 @@ struct View : std::enable_shared_from_this<View> {
     std::set<int> marqueeBase;
     U lastInput = 0;
     bool oleReady = false, dropReady = false; // owner UI thread only
+    SurfaceSchedule surfaceSchedule;
     bool surfaceDestroying = false; // own window lifecycle, owner UI thread only
     HWND overlayOwner = nullptr, nativePane = nullptr; // immutable after creation on owner UI thread
     std::map<int, std::unique_ptr<RenderTile>> renderCache;
@@ -6737,6 +6757,22 @@ UINT surfaceMessage() {
     static UINT m = RegisterWindowMessageW(L"MG9.Gallery.0179.Surface");
     return m;
 }
+bool armSurface(View& v, HWND h) {
+    return v.surfaceSchedule.arm(!v.parked && !v.closing && !v.surfaceDestroying, [h](unsigned ms) {
+        return SetTimer(h, surfaceTimer, ms, nullptr) != 0;
+    });
+}
+void suspendSurface(View& v, HWND h) {
+    v.surfaceSchedule.suspend([h] { KillTimer(h, surfaceTimer); });
+}
+void requestSurfaceRefresh(const Session& s) {
+    if (!s || s->closing || s->parked) return;
+    HWND h = s->surface.load();
+    if (!h || !surfaceMessage()) return;
+    s->surfaceSchedule.request(!s->closing && !s->parked, [h] {
+        return PostMessageW(h, surfaceMessage(), 2, 0) != FALSE;
+    });
+}
 void destroySurface(View & v, HWND h);
 bool updateSurface(View & v, HWND h);
 bool surfaceIdentity(const View & v);
@@ -6779,12 +6815,31 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     // Only the gallery's own window receives geometry and retirement requests.
     if (surfaceMessage() && m == surfaceMessage()) {
         if (wp == 1) destroySurface(v, h);
-        else if (wp == 2) updateSurface(v, h);
+        else if (wp == 2) {
+            v.surfaceSchedule.pending = false;
+            if (!v.parked && !v.closing && !v.surfaceDestroying) {
+                // A failed timer allocation does not prevent event updates.
+                // The monitor will retry on its next active-gallery wake.
+                armSurface(v, h);
+                updateSurface(v, h);
+            }
+        }
         return TRUE;
     }
     if (m == WM_TIMER && wp == surfaceTimer) {
-        updateSurface(v, h);
+        if (v.surfaceSchedule.tick(!v.parked && !v.closing && !v.surfaceDestroying))
+            updateSurface(v, h);
         return 0;
+    }
+    if (m == WM_CANCELMODE && v.parked) {
+        suspendSurface(v, h);
+        // Keep visible galleries in separate windows intact. A frame-owned
+        // overlay from the previous tab must never cover the new tab.
+        if (!surfaceVisible(v) || (v.host.tab != v.host.frame &&
+            activeTab(v.host.frame) != v.host.tab)) {
+            if (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) ShowWindow(h, SW_HIDE);
+        }
+        v.surfaceInvalidSince = 0;
     }
     if (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN ||
        m == WM_LBUTTONDBLCLK || m == WM_LBUTTONUP || m == WM_RBUTTONUP ||
@@ -6798,7 +6853,7 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         v.surfaceDestroying = true;
         if (!v.closing.exchange(true)) v.dead = true;
         signalMonitor();
-        KillTimer(h, surfaceTimer);
+        suspendSurface(v, h);
     }
     if (m == WM_TIMER && wp == likesTipTimer) {
         tickLikesTip(v, h);
@@ -7297,7 +7352,7 @@ LRESULT paneProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
         return DefSubclassProc(h, m, wp, lp);
     }
     if (m == WM_NCDESTROY) {
-        KillTimer(h, surfaceTimer);
+        suspendSurface(v, h);
         RemovePropW(h, galleryPaneProperty);
         if (!v.closing.exchange(true)) v.dead = true;
         auto result = DefSubclassProc(h, m, wp, lp);
@@ -7867,7 +7922,7 @@ bool createSurface(View & v) {
     }
     v.oleReady = SUCCEEDED(OleInitialize(nullptr));
     installFolderDrop(v, h);
-    if (!SetTimer(h, surfaceTimer, 75, nullptr) || !updateSurface(v, h) ||
+    if (!armSurface(v, h) || !updateSurface(v, h) ||
         v.surfaceInvalidSince || !surfaceIdentity(v)) {
         Wh_Log(L"OVERLAY private timer or initial positioning failed");
         v.closing = true;
@@ -8079,11 +8134,121 @@ using Getter = HRESULT(STDMETHODCALLTYPE*)(void*, void * *);
 Getter itemsOriginal = nullptr, buttonOriginal = nullptr;
 std::atomic<int> stage{0};
 std::atomic<bool> showHooksComplete{false};
-bool isViewMode(const std::wstring & name) {
-    for (auto label:{L"Extra large icons", L"Large icons", L"Medium icons", L"Small icons", L"List", L"Details", L"Tiles", L"Content",
-                    L"Extra große Symbole", L"Extragroße Symbole", L"Große Symbole", L"Mittelgroße Symbole", L"Kleine Symbole", L"Liste", L"Kacheln", L"Inhalt"})
-        if (!_wcsicmp(name.c_str(), label)) return true;
-    return false;
+// Match only non-display metadata. The standard layout block runs from
+// the four icon sizes through list, details, tiles and content. Some
+// Explorer builds supply no XAML identifiers or actual key bindings.
+enum class EntryKind { Command, Separator, Submenu, Other };
+struct MenuEntry {
+    EntryKind kind = EntryKind::Other;
+    int mode = 0;
+    bool radio = false, toggle = false;
+    std::wstring group;
+};
+std::wstring controlKey(const std::wstring& raw) {
+    std::wstring key;
+    if (raw.size() > 128) return key;
+    for (wchar_t c : raw) {
+        if (c >= L'A' && c <= L'Z') c += L'a' - L'A';
+        if (c == L'_' || c == L'-' || c == L'.' || c == L':') continue;
+        if ((c < L'a' || c > L'z') && (c < L'0' || c > L'9')) return {};
+        key += c;
+    }
+    return key;
+}
+int viewCommand(const std::wstring& key) {
+    static constexpr const wchar_t* names[] = {L"extralargeicons", L"largeicons",
+        L"mediumicons", L"smallicons", L"list", L"details", L"tiles", L"content"};
+    for (int i = 0; i < 8; ++i) {
+        std::wstring name = names[i];
+        if (key == name || key == L"view" + name || key == L"layout" + name ||
+            key == name + L"view" || key == L"viewmode" + name ||
+            key == name + L"menuitem" || key == L"view" + name + L"menuitem") return i + 1;
+    }
+    return 0;
+}
+bool viewOwnerKey(const std::wstring& key) {
+    return key == L"view" || key == L"viewbutton" || key == L"viewmenubutton" ||
+           key == L"viewflyout" || key == L"viewoptions" || key == L"viewoptionsbutton" ||
+           key == L"viewdropdownbutton" || key == L"layoutoptionsbutton" ||
+           key == L"viewmenuflyout" || key == L"viewmenu";
+}
+bool viewAnchor(void* target) noexcept {
+    if (!target) return false;
+    try {
+        Object object{nullptr};
+        winrt::copy_from_abi(object, target);
+        auto element = object.try_as<X::FrameworkElement>();
+        if (!element) return false;
+        return viewOwnerKey(controlKey(X::Automation::AutomationProperties::GetAutomationId(element).c_str())) ||
+            viewOwnerKey(controlKey(element.Name().c_str()));
+    } catch (...) { return false; }
+}
+MenuEntry describeEntry(const C::MenuFlyoutItemBase& base, const C::MenuFlyoutItem& cmd) {
+    MenuEntry entry;
+    if (!base) return entry;
+    if (!cmd) {
+        if (base.try_as<C::MenuFlyoutSeparator>()) entry.kind = EntryKind::Separator;
+        else if (base.try_as<C::MenuFlyoutSubItem>()) entry.kind = EntryKind::Submenu;
+        return entry;
+    }
+    entry.kind = EntryKind::Command;
+    if (auto radio = base.try_as<C::RadioMenuFlyoutItem>()) {
+        entry.radio = true;
+        entry.group = radio.GroupName().c_str();
+    } else entry.toggle = bool(base.try_as<C::ToggleMenuFlyoutItem>());
+    try {
+        entry.mode = viewCommand(controlKey(X::Automation::AutomationProperties::GetAutomationId(cmd).c_str()));
+        if (!entry.mode) entry.mode = viewCommand(controlKey(cmd.Name().c_str()));
+    } catch (...) {}
+    try {
+        for (auto const& binding : cmd.KeyboardAccelerators()) {
+            auto key = static_cast<unsigned>(binding.Key());
+            using Mod = winrt::Windows::System::VirtualKeyModifiers;
+            if (binding.Modifiers() == (Mod::Control | Mod::Shift) && key >= '1' && key <= '8') {
+                int mode = int(key - '0');
+                if (entry.mode && entry.mode != mode) { entry.mode = -1; break; }
+                entry.mode = mode;
+            }
+        }
+    } catch (...) {}
+    return entry;
+}
+// Return the indexes of the native layout commands, excluding compact
+// spacing, preview/details panes, and all nested Show commands.
+std::vector<size_t> layoutCommands(const std::vector<MenuEntry>& entries, bool ownerHint) {
+    std::vector<size_t> known;
+    unsigned mask = 0;
+    for (size_t i = 0; i < entries.size(); ++i) {
+        int mode = entries[i].mode;
+        if (!mode) continue;
+        if (mode < 1 || mode > 8 || (mask & (1u << mode))) return {};
+        mask |= 1u << mode;
+        known.push_back(i);
+    }
+    if (known.size() == 8) return known;
+    if (entries.size() < 8) return {};
+    bool radios = true, toggles = true;
+    for (size_t i = 0; i < 8; ++i) {
+        const auto& row = entries[i];
+        if (row.kind != EntryKind::Command || (row.mode && row.mode != int(i + 1))) return {};
+        radios &= row.radio && row.group == entries.front().group;
+        toggles &= row.toggle;
+    }
+    if (!known.empty() && known.back() >= 8) return {};
+    bool boundary = entries.size() == 8 || entries[8].kind == EntryKind::Separator;
+    if (!boundary) return {};
+    size_t i = 8;
+    auto separators = [&] {
+        while (i < entries.size() && entries[i].kind == EntryKind::Separator) ++i;
+    };
+    separators();
+    bool spacing = i < entries.size() && entries[i].kind == EntryKind::Command && !entries[i].radio;
+    if (spacing) ++i;
+    separators();
+    bool show = i < entries.size() && entries[i].kind == EntryKind::Submenu;
+    bool signature = show && (radios || toggles || (spacing && entries.size() == i + 1));
+    if (!ownerHint && known.size() < 3 && !signature) return {};
+    return {0, 1, 2, 3, 4, 5, 6, 7};
 }
 void nativeViewChosen(HWND owner) {
     auto s = session();
@@ -8099,7 +8264,7 @@ struct Watch {
     HWND owner{};
     winrt::weak_ref < C::MenuFlyout > menu;
     C::RadioMenuFlyoutItem item{nullptr};
-    int ttl = 0;
+    bool ownerHint = false;
     struct Handler {
         C::MenuFlyoutItem item{nullptr};
         winrt::event_token token{};
@@ -8140,48 +8305,36 @@ void scan(Watch & w, bool remove = false) {
         return;
     }
     auto list = m.Items();
-    bool large = false, small = false, details = false;
-    std::vector<C::MenuFlyoutItem> modes;
     int index = -1;
     auto count = list.Size();
-    if (count > 96) {
-        if (remove) w = {};
-        return;
-    }
+    if (!remove && count > 96 && !w.item) { w = {}; return; }
+    std::vector<MenuEntry> entries;
+    std::vector<C::MenuFlyoutItem> commands;
     for (unsigned i = 0; i < count; ++i) {
         auto base = list.GetAt(i);
-        if (!base) continue;
         if (w.item && base == w.item.as<C::MenuFlyoutItemBase>()) {
             index = int(i);
             continue;
         }
-        auto cmd = base.try_as<C::MenuFlyoutItem>();
-        if (!cmd) continue;
-        auto label = cmd.Text();
-        if (label.empty()) label = X::Automation::AutomationProperties::GetName(cmd);
-        std::wstring name;
-        for (auto c:label) {
-            if (c == L'\t') break;
-            if (c != L'&') name += c;
-        }
-        if (!remove && isViewMode(name)) modes.push_back(cmd);
-        large |= !_wcsicmp(name.c_str(), L"Large icons") || !_wcsicmp(name.c_str(), L"Große Symbole");
-        small |= !_wcsicmp(name.c_str(), L"Small icons") || !_wcsicmp(name.c_str(), L"Kleine Symbole");
-        details |= !_wcsicmp(name.c_str(), L"Details");
+        if (remove || count > 96) continue;
+        auto cmd = base ? base.try_as<C::MenuFlyoutItem>() : C::MenuFlyoutItem{nullptr};
+        entries.push_back(describeEntry(base, cmd));
+        commands.push_back(cmd);
     }
-    if (remove) {
+    auto ids = layoutCommands(entries, w.ownerHint);
+    if (remove || ids.empty()) {
         if (index >= 0) list.RemoveAt(unsigned(index));
         w = {};
         return;
     }
-    if (large && small && details) {
-        std::erase_if(w.handlers, [&](auto & handler) {
-            return std::find(modes.begin(), modes.end(), handler->item) == modes.end();
-        });
-        for (auto & cmd:modes) try {
-            w.listen(cmd);
-        } catch (...) {}
-    }
+    std::vector<C::MenuFlyoutItem> modes;
+    for (size_t i : ids) modes.push_back(commands[i]);
+    std::erase_if(w.handlers, [&](auto& handler) {
+        return std::find(modes.begin(), modes.end(), handler->item) == modes.end();
+    });
+    for (auto& cmd : modes) try {
+        w.listen(cmd);
+    } catch (...) {}
     auto syncDot = [&] {
         HWND tab = checkedTab.load();
         HWND visible = activeTab(w.owner);
@@ -8195,10 +8348,6 @@ void scan(Watch & w, bool remove = false) {
         return;
     }
     if (index == 0) return;
-    if (!large || !small || !details) {
-        w = {};
-        return;
-    }
     if (!w.item) {
         C::RadioMenuFlyoutItem radio;
         radio.Text(L"Masonry");
@@ -8232,7 +8381,7 @@ void scan(Watch & w, bool remove = false) {
     list.InsertAt(0, w.item.as<C::MenuFlyoutItemBase>());
     Wh_Log(L"VIEW inserted items=%u", count);
 }
-void remember(C::MenuFlyout const & m, bool now) {
+void remember(C::MenuFlyout const & m, bool now, bool ownerHint = false) {
     if (!m || !watching || !valid(watching)) return;
     Watch * empty = nullptr;
     for (auto & w:watches) {
@@ -8242,7 +8391,7 @@ void remember(C::MenuFlyout const & m, bool now) {
             continue;
         }
         if (w.menu.get() == m) {
-            w.ttl = 16;
+            w.ownerHint |= ownerHint;
             if (now) scan(w);
             return;
         }
@@ -8250,25 +8399,25 @@ void remember(C::MenuFlyout const & m, bool now) {
     if (!empty) return;
     empty->menu = winrt::make_weak(m);
     empty->owner = watching;
-    empty->ttl = 16;
+    empty->ownerHint = ownerHint;
     if (++seen <= 4) Wh_Log(L"VIEW observed WinUI flyout %d", seen);
     if (now) scan(*empty);
 }
-void observe(void * ptr, bool now) noexcept {
+void observe(void * ptr, bool now, void* anchor = nullptr) noexcept {
     if (!ptr || busy || !watching || !menuReady.load() || GetForegroundWindow() != watching) return;
     Guard guard;
     try {
         Object obj{nullptr};
         winrt::copy_from_abi(obj, ptr);
-        remember(obj.try_as<C::MenuFlyout>(), now);
+        remember(obj.try_as<C::MenuFlyout>(), now, viewAnchor(anchor));
     } catch (...) {}
 }
 HRESULT STDMETHODCALLTYPE oneHook(void * self, void * target) {
-    observe(self, true);
+    observe(self, true, target);
     return originalOne(self, target);
 }
 HRESULT STDMETHODCALLTYPE twoHook(void * self, void * target, void * options) {
-    observe(self, true);
+    observe(self, true, target);
     return originalTwo(self, target, options);
 }
 HRESULT STDMETHODCALLTYPE itemsHook(void * self, void * * out) {
@@ -8278,7 +8427,7 @@ HRESULT STDMETHODCALLTYPE itemsHook(void * self, void * * out) {
 }
 HRESULT STDMETHODCALLTYPE buttonHook(void * self, void * * out) {
     HRESULT hr = buttonOriginal(self, out);
-    if (SUCCEEDED(hr) && out && *out) observe(*out, true);
+    if (SUCCEEDED(hr) && out && *out) observe(*out, true, self);
     return hr;
 }
 void install() {
@@ -8579,13 +8728,50 @@ struct RestoreProbe {
     }
 };
 struct ExplorerEvents {
-    std::array<HWINEVENTHOOK, 4> hooks{};
+    std::array<HWINEVENTHOOK, 6> hooks{};
+    bool trackingGeometry = false;
+    // Out-of-context callbacks execute on the monitor's message pump.
+    // Avoid geometry callbacks in Explorer processes without a live gallery.
+    void trackGeometry(bool active) {
+        if (trackingGeometry == active) return;
+        trackingGeometry = active;
+        if (!active) {
+            for (int i : {4, 5}) {
+                if (hooks[i]) UnhookWinEvent(hooks[i]);
+                hooks[i] = nullptr;
+            }
+            return;
+        }
+        DWORD pid = GetCurrentProcessId();
+        hooks[4] = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
+            nullptr, changed, pid, 0, WINEVENT_OUTOFCONTEXT);
+        hooks[5] = SetWinEventHook(EVENT_OBJECT_REORDER, EVENT_OBJECT_REORDER,
+            nullptr, changed, pid, 0, WINEVENT_OUTOFCONTEXT);
+        if (!hooks[4] || !hooks[5]) Wh_Log(L"OVERLAY geometry events incomplete, using fallback");
+    }
     static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND h, LONG object, LONG child, DWORD, DWORD) {
         if (event == EVENT_SYSTEM_FOREGROUND) {
             signalNavigation();
+            requestSurfaceRefresh(session());
             return;
         }
-        if (!h || object != OBJID_WINDOW || child != 0) return;
+        if (!h || child != 0) return;
+        if (event == EVENT_OBJECT_LOCATIONCHANGE || event == EVENT_OBJECT_REORDER) {
+            if (object != OBJID_WINDOW && object != OBJID_CLIENT) return;
+            auto s = session();
+            if (!s || s->closing || s->parked || s->surface.load() == h) return;
+            const auto& host = s->host;
+            if (surfaceGeometrySource(h, host.content, host.tab, host.frame,
+                    [](HWND w) { return GetAncestor(w, GA_PARENT); }))
+                requestSurfaceRefresh(s);
+            return; // geometry alone must not trigger folderOf() or a COM rescan
+        }
+        if (object != OBJID_WINDOW) return;
+        if (event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_HIDE) {
+            auto s = session();
+            if (s && (h == s->host.frame || h == s->host.tab || h == s->host.content))
+                requestSurfaceRefresh(s);
+        }
         if (cls(h, L"CabinetWClass") || cls(h, L"ShellTabWindowClass") ||
             cls(h, L"SHELLDLL_DefView") || cls(h, L"DirectUIHWND")) signalNavigation();
     }
@@ -8631,6 +8817,8 @@ void run() {
     while (!stopped()) {
         pumpShell();
         auto s = session();
+        events.trackGeometry(s && !s->parked && !s->closing);
+        if (s && !s->surfaceSchedule.armed.load()) requestSurfaceRefresh(s);
         HWND foreground = GetForegroundWindow();
         bool explorer = valid(foreground);
         U now = clockMs();
@@ -8944,7 +9132,7 @@ void run() {
                     if (auto h = idle->input()) {
                         // Restore z-order and visibility immediately on the UI
                         // thread, rather than waiting for its surface timer.
-                        PostMessageW(h, surfaceMessage(), 2, 0);
+                        requestSurfaceRefresh(idle);
                         InvalidateRect(h, nullptr, FALSE);
                     }
                     Wh_Log(L"RESUME tab=%p redraw=%d", f.tab, int(redraw));
@@ -9043,6 +9231,9 @@ void run() {
             if (changed) stats(*s, L"LIVE");
             statsAt = now + 1000;
         }
+        // Attachment or parking may have changed the active gallery this pass.
+        auto liveSurface = session();
+        events.trackGeometry(liveSurface && !liveSurface->parked && !liveSurface->closing);
         // No work and no visible gallery: block until a real event. A bounded
         // bootstrap retry covers late WinUI loading; remembered-folder probing
         // uses a slow fallback because some Explorer versions omit tab events.
