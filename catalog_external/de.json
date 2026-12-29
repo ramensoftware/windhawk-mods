@@ -3744,6 +3744,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62691e0d1f8865afd807afd161780930ec339680/mods/remember-apps-in-tray.wh.cpp"
       }
     },
+    "ring-clock": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798553403143,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798553403143,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Ashok Maru",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -ld2d1 -ldwrite -lgdi32 -luser32 -lole32 -loleaut32 -lruntimeobject -lpowrprof -lshell32 -lpdh -liphlpapi",
+        "description": "Minimal clock & date plus circular CPU, RAM, GPU, Battery, and Disk gauges with alert glow, network speed, theme presets, and optional frosted cards on BOTH Windows 11 Lock Screen and Desktop.",
+        "github": "https://github.com/maruashok",
+        "include": [
+          "LockApp.exe",
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Ring Clock",
+        "version": "1.2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9285",
+      "source": {
+        "sha256": "69135e515655ea6782d2608b703cce0bee7f650caa43258ba2614b25e1bee467",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e40b0cedfd59d54eb18d3fee17eb26fe8429d000/mods/ring-clock.wh.cpp"
+      }
+    },
     "rocketdock-modern": {
       "details": {
         "defaultSorting": 0,

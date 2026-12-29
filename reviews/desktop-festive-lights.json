@@ -1,0 +1,14 @@
+{
+  "modId": "desktop-festive-lights",
+  "reviews": [
+    {
+      "authorName": "Fausto",
+      "content": "Loved it, but it consumes some GPU, 20% in a RTX 3090, I think it needs some optimization.",
+      "id": 335,
+      "modVersion": "1.0.1",
+      "parentId": null,
+      "timestamp": 1798551318,
+      "votes": 0
+    }
+  ]
+}

@@ -1,3 +1,9 @@
+## 2.3.1 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/84a757db63a11d5502b5a13caabdad640835980f/mods/floating-taskbar.wh.cpp))
+
+* New "Force left-aligned icons" option (on by default): taskbar icons are left-aligned while the mod is enabled without changing the Windows taskbar alignment setting, and your original alignment is restored automatically when disabled. Turn it off to follow your Windows alignment setting.
+* Improve minimize/restore taskbar icon rectangle matching, including hooking `CTaskBand::_HandleGetTaskbarIconRect`, handling detached UWP `ApplicationFrameWindow` windows, and improving multi-monitor fallback.
+* Hook `TaskListButton::put_IsMultiWindow` and `TaskListButton::put_IsRunning` so taskbar button highlight cleanup stays in sync as window states change.
+
 ## 2.3.0 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8b3d4baf1982f2d46d2a29ff134ef7ba4f61b06f/mods/floating-taskbar.wh.cpp))
 
 * Fix the left half of taskbar right-click context menus being unresponsive/unclickable by letting XAML position `Xaml_WindowedPopupClass` menus natively instead of shifting them at the Win32 level.

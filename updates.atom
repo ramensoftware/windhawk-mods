@@ -2,12 +2,28 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T13:05:16.000Z</updated>
+    <updated>2026-12-29T14:02:23.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Floating Taskbar 2.3.1]]></title>
+        <id>https://windhawk.net/mods/floating-taskbar#84a757db63a11d5502b5a13caabdad640835980f</id>
+        <link href="https://windhawk.net/mods/floating-taskbar"/>
+        <updated>2026-12-29T14:02:23.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New &quot;Force left-aligned icons&quot; option (on by default): taskbar icons are left-aligned while the mod is enabled without changing the Windows taskbar alignment setting, and your original alignment is restored automatically when disabled. Turn it off to follow your Windows alignment setting.</li>
+<li>Improve minimize/restore taskbar icon rectangle matching, including hooking <code>CTaskBand::_HandleGetTaskbarIconRect</code>, handling detached UWP <code>ApplicationFrameWindow</code> windows, and improving multi-monitor fallback.</li>
+<li>Hook <code>TaskListButton::put_IsMultiWindow</code> and <code>TaskListButton::put_IsRunning</code> so taskbar button highlight cleanup stays in sync as window states change.</li>
+</ul>
+]]></content>
+        <author>
+            <name>chaochenzhudian</name>
+            <uri>https://github.com/chaochenzhudian</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Tab Manager 1.1.1]]></title>
         <id>https://windhawk.net/mods/explorer-tab-manager#b7e9d05a66210ece10dc69d5be89b8efd56555d8</id>
@@ -483,20 +499,6 @@ bounces back to its old size.</li>
         <author>
             <name>meteoni</name>
             <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Darter Fast Copy 1.0.4]]></title>
-        <id>https://windhawk.net/mods/darter-fast-copy#ba132c89576388aea72fd6c3e6edb1a798f82f7a</id>
-        <link href="https://windhawk.net/mods/darter-fast-copy"/>
-        <updated>2026-12-28T23:05:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New &quot;Queue&quot; setting: copies and moves that use the same disk run one after another instead of all at once. Off by default.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Cukkoo</name>
-            <uri>https://github.com/Cukkoo12</uri>
         </author>
     </entry>
 </feed>

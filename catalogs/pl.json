@@ -5546,7 +5546,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 1, 3, 18],
         "ratingUsers": 22,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": -1.8053670764307188,
         "updated": 1796209373000,
         "users": 143
@@ -10690,7 +10690,7 @@
         "ratingUsers": 22,
         "reviews": 0,
         "trendingSorting": 5.123620273297352,
-        "updated": 1798394504000,
+        "updated": 1798552943000,
         "users": 268
       },
       "metadata": {
@@ -10706,7 +10706,7 @@
           "ShellHost.exe"
         ],
         "name": "Floating Taskbar",
-        "version": "2.3.0"
+        "version": "2.3.1"
       }
     },
     "fluent-radial-menu": {
