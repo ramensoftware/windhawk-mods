@@ -2384,6 +2384,16 @@ void StageRelease(Card& c, int fadeMs) {
     ArmFrameTimer();
 }
 
+// End of the rise: the snapshot now covers the card's picture, but its shadow
+// stays until the real window, with its own shadow, is back; OnTargetRestored
+// then fades it out. Removing it at once left a few frames with no shadow at
+// all before the window's own appeared: a visible flicker.
+void StageKeepShadowOnly(Card& c) {
+    if (!c.stage) return;
+    c.stage->group->RemoveVisual(c.stage->body.p);
+    g_dcomp->Commit();
+}
+
 void StageSweep(double now, bool all) {
     for (size_t i = 0; i < g_releasedStages.size();) {
         if (all || now >= g_releasedStages[i].expires) {
@@ -2538,7 +2548,7 @@ void OnAnimationFinished(Card& c) {
                     c.thumb = nullptr;
                 }
                 DwmFlush();  // snapshot on screen before the live card goes away
-                StageRelease(c, 0);
+                StageKeepShadowOnly(c);
                 ShowWindow(c.host, SW_HIDE);
             }
             RestoreTarget(c);
@@ -2868,6 +2878,9 @@ void OnTargetRestored(Card& c) {
             SetWindowPos(c.target, HWND_TOP, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
+        // The window and its own shadow are coming back: the flying card's
+        // shadow (and, without smooth reveal, its picture) melts into them.
+        StageRelease(c, 180);
         // Learn this window's real borders for its next card, and check where
         // it actually landed compared to the card.
         MeasureWindowFrame(c.target);
