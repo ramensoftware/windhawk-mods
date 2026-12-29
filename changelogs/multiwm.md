@@ -1,3 +1,26 @@
+## 1.18.3 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/887d8729dd3d516022687f4b7c5edac425e156fc/mods/multiwm.wh.cpp))
+
+**Compatibility note**
+- **Update MultiWM Companion to 0.6.0 together with this version.** The two mods
+  share data in a new format; an older companion gives no placement hints.
+
+**New**
+- **Also Leave Room for Auto-hidden Taskbar** (off by default) keeps tiles clear of
+  where the taskbar slides out.
+- Works with MultiWM Animations, a separate mod: new windows are tiled while
+  they animate in, and the tiles of a layout move together.
+
+**Fixes and improvements**
+- Switching to BSP for the first time keeps the order of the windows.
+- Changing the layout while the master is minimized no longer resets the sizes
+  of the stack.
+- After Tile Workspace, the next window to open gets a proper share of the space.
+- Reset Window Size is no longer undone by an earlier step the app was slow to
+  answer.
+- The readme says that desktops made by Overflow Action stay after the mod is
+  removed.
+- Minor bug fixes and improvements.
+
 ## 1.18.2 ([Dec 11, 2026](https://github.com/ramensoftware/windhawk-mods/blob/bff281f60053e7e24c90fe72825037066ab238e4/mods/multiwm.wh.cpp))
 
 **Fixes and improvements**

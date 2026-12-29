@@ -31,14 +31,14 @@
     },
     "adaptive-taskbar-color": {
       "details": {
-        "defaultSorting": 48,
+        "defaultSorting": 56,
         "published": 1796566010135,
         "rating": 8,
         "ratingBreakdown": [0, 0, 1, 0, 1],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796566010135,
-        "users": 6
+        "users": 7
       },
       "metadata": {
         "author": "Eurycake",
@@ -89,11 +89,11 @@
     },
     "aero-explorer-menus": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 20,
         "published": 1797824839276,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798020647747,
         "users": 2
@@ -178,14 +178,14 @@
     },
     "alt-tab-proportional-thumbnails": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 27,
         "published": 1798013077179,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798013077179,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -210,14 +210,14 @@
     },
     "always-on-top-for-windows": {
       "details": {
-        "defaultSorting": 54,
+        "defaultSorting": 45,
         "published": 1797161155820,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797161155820,
-        "users": 6
+        "users": 5
       },
       "metadata": {
         "author": "Tejash",
@@ -273,14 +273,14 @@
     },
     "android-charging-ripple": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1798394866923,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798394866923,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "calyx",
@@ -360,6 +360,36 @@
       "source": {
         "sha256": "35c3721a7e0e233ebafecc524fc9ad43b48d711d9756422b24ea84acb1ebc53e",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/daa72c41a37abef749653ad49ca74da49751b96a/mods/app-groups.wh.cpp"
+      }
+    },
+    "app-theme-toggler-tray": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798503342976,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798503342976,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Cole Shaffer",
+        "compilerOptions": "-lshell32 -ladvapi32 -lgdi32 -luser32",
+        "description": "Toggle the default app mode with a sun/moon tray icon. Windows/taskbar mode stays unchanged.",
+        "github": "https://github.com/0xcs",
+        "homepage": "https://github.com/0xcs/app-theme-toggler-tray",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "App Theme Toggler Tray",
+        "version": "0.3.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8313",
+      "source": {
+        "sha256": "76dcedb6fbfadf9aec9ac23cbdd5eecd21380d962c4db5ec018629a195846dd6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9a3586f29238c3e100191836f4f249f4cc06fd40/mods/app-theme-toggler-tray.wh.cpp"
       }
     },
     "ardia-glass": {
@@ -935,14 +965,14 @@
     },
     "cursor-flow": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1798432048025,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798432048025,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "author": "The Unnamed",
@@ -996,14 +1026,14 @@
     },
     "desktop-app-groups-liquid": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1798432048025,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798432048025,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1062,14 +1092,14 @@
     },
     "desktop-berths": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1797872991262,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797872991262,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -1154,14 +1184,14 @@
     },
     "desktop-icon-accent-tint": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1796900175407,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796900175407,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "emocry",
@@ -1303,14 +1333,14 @@
     },
     "disable-alt-space-menu": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 27,
         "published": 1798394866923,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798394866923,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "author": "PanzerTankist",
@@ -1359,14 +1389,14 @@
     },
     "drag-afterimage-trail": {
       "details": {
-        "defaultSorting": 54,
+        "defaultSorting": 81,
         "published": 1798394866923,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798394866923,
-        "users": 6
+        "users": 9
       },
       "metadata": {
         "author": "NovaTweaking",
@@ -1426,14 +1456,14 @@
     },
     "dynamic-fluid-hud": {
       "details": {
-        "defaultSorting": 110,
+        "defaultSorting": 120,
         "published": 1797692824766,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 2],
-        "ratingUsers": 2,
+        "ratingBreakdown": [0, 0, 0, 0, 3],
+        "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1797692824766,
-        "users": 11
+        "users": 12
       },
       "metadata": {
         "architecture": [
@@ -1577,9 +1607,9 @@
       "details": {
         "defaultSorting": 0,
         "published": 1798344029829,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798344029829,
         "users": 0
@@ -1755,14 +1785,14 @@
     },
     "everything-explorer-search": {
       "details": {
-        "defaultSorting": 70,
+        "defaultSorting": 60,
         "published": 1796281734487,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 7
+        "users": 6
       },
       "metadata": {
         "architecture": [
@@ -1786,14 +1816,14 @@
     },
     "explorer-bookmarks-bar": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1798452437407,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798452437407,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1977,14 +2007,14 @@
     },
     "explorer-touchpad-back-forward": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 45,
         "published": 1798000475124,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798201990484,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "author": "yzqb",
@@ -2006,14 +2036,14 @@
     },
     "faster-explorer": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 27,
         "published": 1798432048025,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798432048025,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -2039,14 +2069,14 @@
     },
     "file-dialog-explorer-folders": {
       "details": {
-        "defaultSorting": 140,
+        "defaultSorting": 130,
         "published": 1796087729009,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 14
+        "users": 13
       },
       "metadata": {
         "author": "Mulhamx4",
@@ -2069,14 +2099,14 @@
     },
     "fix-desktop-rename-box-size": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1798305058255,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798305058255,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "Choultion-Rudas",
@@ -2098,14 +2128,14 @@
     },
     "fluid-zoom": {
       "details": {
-        "defaultSorting": 108,
+        "defaultSorting": 99,
         "published": 1797824839276,
         "rating": 9,
         "ratingBreakdown": [0, 0, 0, 1, 2],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1797824839276,
-        "users": 12
+        "users": 11
       },
       "metadata": {
         "author": "Gaurav Nehra",
@@ -2360,14 +2390,14 @@
     },
     "hide-win32-focus-borders": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 45,
         "published": 1798308405371,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798308405371,
-        "users": 3
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -2461,14 +2491,14 @@
     },
     "inline-language-switcher": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 50,
         "published": 1798344029829,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798344029829,
-        "users": 2
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -2705,14 +2735,14 @@
     },
     "lock-screen-all-monitors": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 9,
         "published": 1797916681241,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797916681241,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2861,14 +2891,14 @@
     },
     "macos-tahoe-menubar": {
       "details": {
-        "defaultSorting": 10,
+        "defaultSorting": 18,
         "published": 1795720052111,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "Badalemo",
@@ -2891,14 +2921,14 @@
     },
     "macos-tahoe-minimize": {
       "details": {
-        "defaultSorting": 40,
+        "defaultSorting": 30,
         "published": 1795720052111,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 2],
-        "ratingUsers": 2,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "author": "Badalemo",
@@ -2920,11 +2950,11 @@
     },
     "macos-tahoe-spotlight": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 18,
         "published": 1795720052111,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795720052111,
         "users": 2
@@ -3009,14 +3039,14 @@
     },
     "modern-copy-dialog": {
       "details": {
-        "defaultSorting": 190,
+        "defaultSorting": 160,
         "published": 1796424511856,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796749749362,
-        "users": 19
+        "users": 16
       },
       "metadata": {
         "architecture": [
@@ -3097,68 +3127,16 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/236e0fefff45fa05fcec69a8463ec97d9dd61b9a/mods/mosaik.wh.cpp"
       }
     },
-    "multiwm-animations": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1798394866923,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1798394866923,
-        "users": 0
-      },
-      "metadata": {
-        "author": "meteoni",
-        "compilerOptions": "-lcomctl32 -ldwmapi -luser32 -limm32",
-        "description": "Hyprland-style animations for opening, closing, minimizing and moving windows. MultiWM not required.",
-        "exclude": [
-          "ShellExperienceHost.exe",
-          "StartMenuExperienceHost.exe",
-          "SearchHost.exe",
-          "SearchApp.exe",
-          "LockApp.exe",
-          "TextInputHost.exe",
-          "Widgets.exe",
-          "WidgetBoard.exe",
-          "SystemSettings.exe",
-          "PhoneExperienceHost.exe",
-          "GameBarPresenceWriter.exe",
-          "RuntimeBroker.exe",
-          "dllhost.exe",
-          "sihost.exe",
-          "taskhostw.exe",
-          "ctfmon.exe",
-          "CredentialUIBroker.exe",
-          "backgroundTaskHost.exe",
-          "SecurityHealthSystray.exe",
-          "msedgewebview2.exe",
-          "dwm.exe"
-        ],
-        "github": "https://github.com/Meteoni",
-        "include": [
-          "*"
-        ],
-        "license": "MIT",
-        "name": "MultiWM Animations",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9342",
-      "source": {
-        "sha256": "8f65aec92b76816763d2d5df1c51e2c3c0019c04fa6f593b5e50d5703141becc",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/232337cbbfe5503307a9ca8928a83452fdfcaaad/mods/multiwm-animations.wh.cpp"
-      }
-    },
     "native-context-uninstaller": {
       "details": {
-        "defaultSorting": 135,
+        "defaultSorting": 144,
         "published": 1796906544627,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797505636542,
-        "users": 15
+        "users": 16
       },
       "metadata": {
         "architecture": [
@@ -3670,14 +3648,14 @@
     },
     "psychons-hyprland-windows": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797481537373,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797481537373,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "HeadX (Psychon Studios)",
@@ -3886,14 +3864,14 @@
     },
     "search-web-redirect": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1798276064907,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798276064907,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -4007,14 +3985,14 @@
     },
     "spotlight-search-win11": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1798258795153,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798258795153,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -4069,14 +4047,14 @@
     },
     "start-menu-shutdown-timer": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 36,
         "published": 1798344029829,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798344029829,
-        "users": 2
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -4195,14 +4173,14 @@
     },
     "store-app-file-location": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 27,
         "published": 1798432048025,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798432048025,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -4359,14 +4337,14 @@
     },
     "taskbar-edge-color-match": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1795720052111,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "architecture": [
@@ -4518,14 +4496,14 @@
     },
     "taskbar-live-skins": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 9,
         "published": 1798193245210,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798193245210,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -4639,14 +4617,14 @@
     },
     "taskbar-resize-rows-nosymbols": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795986232245,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -4766,14 +4744,14 @@
     },
     "taskbar-weather-open-meteo": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 40,
         "published": 1795986232245,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "author": "SH4DOWSIX",
@@ -5005,14 +4983,14 @@
     },
     "tray-mochi": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 10,
         "published": 1797800822738,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797800822738,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "_Kalan_",
@@ -5062,14 +5040,14 @@
     },
     "vertical-taskbar-launcher-grid": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 10,
         "published": 1798394866923,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798394866923,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -5126,14 +5104,14 @@
     },
     "wallpaper-manager": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796449602806,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -5252,14 +5230,14 @@
     },
     "window-afterimage-trail": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 130,
         "published": 1798258795153,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798495668465,
-        "users": 2
+        "users": 13
       },
       "metadata": {
         "architecture": [
@@ -5514,14 +5492,14 @@
     },
     "windowstack": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 27,
         "published": 1796906544627,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796906544627,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "author": "rockinggreninja-bot",
@@ -5634,14 +5612,14 @@
     },
     "winx-system-protection": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 36,
         "published": 1798193245210,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798193245210,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "architecture": [

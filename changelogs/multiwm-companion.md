@@ -1,3 +1,21 @@
+## 0.6.0 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/05b6b9ea059aa8310831797edd9bee40a6f08235/mods/multiwm-companion.wh.cpp))
+
+**Compatibility note**
+- **Requires MultiWM 1.18.3.** Update both mods together; Companion 0.5.1 works
+  only with MultiWM 1.18.1 and 1.18.2. See the version chart in the mod's readme.
+
+**Changes**
+- Windows are placed however they are shown, also by another program.
+- A window minimized on another desktop restores straight into its tile.
+- More floating windows open where they will float.
+
+**Fixes**
+- Firefox and LibreWolf no longer jump between their tile and their saved
+  position when they start.
+- An app that moves itself just as MultiWM resizes it, such as Notepad, no longer
+  bounces back to its old size.
+- Minor bug fixes and improvements.
+
 ## 0.5.1 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c52fab26f8cbd62f50e7996de9fe385b5ec2edcb/mods/multiwm-companion.wh.cpp))
 
 **Compatibility note**

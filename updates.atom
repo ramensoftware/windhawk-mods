@@ -2,12 +2,142 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-28T23:05:04.000Z</updated>
+    <updated>2026-12-29T00:02:20.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Clean Start Menu 1.1.0]]></title>
+        <id>https://windhawk.net/mods/clean-start-menu#3cebd88632a4f4013821d2e4b5365f42b73a8c26</id>
+        <link href="https://windhawk.net/mods/clean-start-menu"/>
+        <updated>2026-12-29T00:02:20.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>You can now pick an icon for folders you added yourself. Right-click the folder and choose &quot;Change icon&quot;.</li>
+<li>New setting for the folders you added: show them in the menu like before, or put them all into one entry, &quot;My folders&quot;, that opens to the side. That way the menu doesn't get taller with every folder.</li>
+<li>New setting to leave a little space between the menu, the taskbar and the edge of the screen. It's off by default.</li>
+<li>If another mod centers the taskbar icons, the menu now opens at the Start button instead of at the left edge.</li>
+<li>A few small fixes under the hood from the last review.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Pouyan</name>
+            <uri>https://github.com/Pouyand2</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[MultiWM Animations 1.0.0]]></title>
+        <id>https://windhawk.net/mods/multiwm-animations#ab0e924d749f2147e1002977747b3f1e51d1bf16</id>
+        <link href="https://windhawk.net/mods/multiwm-animations"/>
+        <updated>2026-12-29T00:02:14.000Z</updated>
+        <content type="html"><![CDATA[<h1>MultiWM Animations</h1>
+<p>Animates windows when they open, close, minimize, restore and move, in the style
+of the Linux compositors Hyprland and niri.</p>
+<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/MultiWM/MultiWM-Animations.gif" alt="MultiWM without animations on the left, with them on the right"></p>
+<p><em>Left: MultiWM and its companion. Right: with this mod added, in the Hyprland style.</em></p>
+<p>Works on its own. With <a href="https://windhawk.net/mods/multiwm">MultiWM</a>, tiles glide
+together and new windows animate straight into their tile.</p>
+<p>An animation that is interrupted continues from where it is: closing a window
+that is still opening doesn't make it jump.</p>
+<p>Windows 11 only.</p>
+<h2>Styles</h2>
+<ul>
+<li><strong>Hyprland</strong>: windows grow and shrink slightly, with a springy motion.</li>
+<li><strong>niri</strong>: windows grow from half their size, quickly and without a bounce.</li>
+<li><strong>Custom</strong>: your own sizes, curves and durations.</li>
+</ul>
+<h2>Tiling</h2>
+<p>When another app moves or resizes a window, it glides to its new place. This
+works best with <a href="https://windhawk.net/mods/multiwm">MultiWM</a>: the tiles move
+together, and a new window animates straight into its tile.</p>
+<p>Other window animation mods focus on single windows opening, closing or
+minimizing. This one is built for window managers, where several windows move at
+once.</p>
+<h2>Notes</h2>
+<ul>
+<li>If another mod changes the corner radius of your windows, set <strong>Window corner
+radius</strong> to the same value.</li>
+<li>Turn off the open and close animations of other window animation mods.</li>
+<li>Windows have no shadow while they animate.</li>
+<li>Nothing animates over Remote Desktop, or while <strong>Animation effects</strong> is off in
+Windows' accessibility settings.</li>
+<li>Apps that Titlebar For Everyone runs in don't animate: it changes a window this
+mod needs. After turning it off there, restart those apps.</li>
+<li>Moves aren't animated when an app moves another app's window without waiting
+for it (<code>SWP_ASYNCWINDOWPOS</code>).</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[MultiWM 1.18.3]]></title>
+        <id>https://windhawk.net/mods/multiwm#887d8729dd3d516022687f4b7c5edac425e156fc</id>
+        <link href="https://windhawk.net/mods/multiwm"/>
+        <updated>2026-12-29T00:02:09.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
+<ul>
+<li><strong>Update MultiWM Companion to 0.6.0 together with this version.</strong> The two mods
+share data in a new format; an older companion gives no placement hints.</li>
+</ul>
+<p><strong>New</strong></p>
+<ul>
+<li><strong>Also Leave Room for Auto-hidden Taskbar</strong> (off by default) keeps tiles clear of
+where the taskbar slides out.</li>
+<li>Works with MultiWM Animations, a separate mod: new windows are tiled while
+they animate in, and the tiles of a layout move together.</li>
+</ul>
+<p><strong>Fixes and improvements</strong></p>
+<ul>
+<li>Switching to BSP for the first time keeps the order of the windows.</li>
+<li>Changing the layout while the master is minimized no longer resets the sizes
+of the stack.</li>
+<li>After Tile Workspace, the next window to open gets a proper share of the space.</li>
+<li>Reset Window Size is no longer undone by an earlier step the app was slow to
+answer.</li>
+<li>The readme says that desktops made by Overflow Action stay after the mod is
+removed.</li>
+<li>Minor bug fixes and improvements.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[MultiWM Companion 0.6.0]]></title>
+        <id>https://windhawk.net/mods/multiwm-companion#05b6b9ea059aa8310831797edd9bee40a6f08235</id>
+        <link href="https://windhawk.net/mods/multiwm-companion"/>
+        <updated>2026-12-29T00:02:04.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
+<ul>
+<li><strong>Requires MultiWM 1.18.3.</strong> Update both mods together; Companion 0.5.1 works
+only with MultiWM 1.18.1 and 1.18.2. See the version chart in the mod's readme.</li>
+</ul>
+<p><strong>Changes</strong></p>
+<ul>
+<li>Windows are placed however they are shown, also by another program.</li>
+<li>A window minimized on another desktop restores straight into its tile.</li>
+<li>More floating windows open where they will float.</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li>Firefox and LibreWolf no longer jump between their tile and their saved
+position when they start.</li>
+<li>An app that moves itself just as MultiWM resizes it, such as Notepad, no longer
+bounces back to its old size.</li>
+<li>Minor bug fixes and improvements.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Darter Fast Copy 1.0.4]]></title>
         <id>https://windhawk.net/mods/darter-fast-copy#ba132c89576388aea72fd6c3e6edb1a798f82f7a</id>
@@ -352,126 +482,6 @@ appears. Off by default.</li>
         <author>
             <name>Niccc2007</name>
             <uri>https://github.com/uukjtisa</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Fast Wallpaper Switcher 1.4.0]]></title>
-        <id>https://windhawk.net/mods/fast-wallpaper-switcher#49f7934a0dd6cbca0d91ead980dd057d40e0b01f</id>
-        <link href="https://windhawk.net/mods/fast-wallpaper-switcher"/>
-        <updated>2026-12-27T10:02:05.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Search wallhaven.cc from the picker: press <code>/</code>, type and press Enter. Esc brings back your previous list.</li>
-<li>Press <code>L</code> to find Wallhaven pictures similar to the selected one.</li>
-<li>Press <code>O</code> to change the Wallhaven sorting from the picker.</li>
-<li>New color filter: press <code>K</code> in Images or Wallpaper Engine mode to show wallpapers of one color. There's also a setting to keep the color bar visible.</li>
-<li>Wallpaper Engine wallpapers can now be sorted by name, date modified, date added, Workshop ID or randomly.</li>
-<li>The picker now shows each Wallpaper Engine wallpaper's real name.</li>
-<li>Wallpaper Engine search now matches tags as well as names.</li>
-<li>See each wallpaper's type (Scene, Video, Web, Application) and filter by it with <code>Y</code>. A badge on the pictures can be turned on in the settings.</li>
-<li>Fixed your own Wallpaper Engine creations without a preview not appearing.</li>
-<li>Fixed Wallpaper Engine editor assets showing up as wallpapers.</li>
-</ul>
-]]></content>
-        <author>
-            <name>sarthakaksh</name>
-            <uri>https://github.com/sarthakaksh</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Quick Link Menu 2.5.9]]></title>
-        <id>https://windhawk.net/mods/quick-link-menu#73db37932c0f86732b639fd43277db0348767bbd</id>
-        <link href="https://windhawk.net/mods/quick-link-menu"/>
-        <updated>2026-12-27T10:01:59.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Adds support for renaming individual menu items and assigning custom quick launch keys.</li>
-<li>Adds custom commands for applications, scripts, shortcuts, folders, documents, and web links, with optional arguments and working directories.</li>
-<li>Adds support for reordering commands, inserting separators, and moving items between submenus.</li>
-<li>Adds custom submenus with unlimited nesting.</li>
-<li>Adds customizable icons for built-in and custom commands, including automatic icon selection, File Explorer icons, system glyphs, image files, and separate light and dark theme variants.</li>
-<li>Adds the option to run supported commands as administrator by holding Shift. Enabled by default.</li>
-<li>Hides Terminal (Admin) by default, as Terminal can now be launched with elevated privileges using Shift.</li>
-<li>Updates several built-in command icons.</li>
-<li>Improves keyboard navigation and submenu interaction.</li>
-</ul>
-]]></content>
-        <author>
-            <name>CTravkin</name>
-            <uri>https://github.com/CTravkin</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Modern Icon Picker (.dll.mun) 0.1.5]]></title>
-        <id>https://windhawk.net/mods/modern-icon-picker#ea7198755ad34bb3cd70e03874bdad55facf2ef0</id>
-        <link href="https://windhawk.net/mods/modern-icon-picker"/>
-        <updated>2026-12-27T10:01:54.000Z</updated>
-        <content type="html"><![CDATA[<h1>Modern Icon Picker (.dll.mun)</h1>
-<p>Replaces the classic Windows <strong>Change Icon</strong> dialog with a modern,
-resizable, dark-mode-aware icon picker that natively supports <code>.dll.mun</code> resource
-libraries located in <code>C:\Windows\SystemResources</code> as well as classic <code>System32</code>
-icon libraries.</p>
-<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/icon-picker.jpg" alt="Modern Icon Picker"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Full <code>.dll.mun</code> support</strong> in both the library sidebar and the file picker
-(<code>.ico</code>, <code>.icl</code>, <code>.exe</code>, <code>.dll</code>, <code>.cpl</code>, <code>.dll.mun</code>, <code>.mun</code>).</li>
-<li><strong>Default location</strong>: <code>C:\Windows\SystemResources</code> with background scanning,
-icon counts, and Polish/English descriptions of system icon libraries, plus
-extra <code>System32</code> icon files not stored in <code>.mun</code> (<code>setupapi.dll</code>,
-<code>inetcpl.cpl</code>, <code>taskmgr.exe</code>, <code>pifmgr.dll</code>, <code>explorer.exe</code>, <code>mstsc.exe</code>,
-<code>main.cpl</code>, <code>mmsys.cpl</code>, and more).</li>
-<li><strong>Direct path input</strong>: paste any path (including quoted paths or environment
-variables like <code>%SystemRoot%</code>) and press <strong>Enter</strong>. Stub DLLs from <code>System32</code>
-(such as <code>ddores.dll</code>) are automatically redirected to their full <code>.dll.mun</code>
-counterpart when available.</li>
-<li><strong>Virtualized high-DPI icon grid</strong> (crisp 48 px preview with PNG 256×256
-support) and a one-click <strong>White/Dark grid background toggle</strong> so dark icons
-stay clearly visible.</li>
-<li><strong>Library search &amp; sorting</strong> by icon count or alphabetically (<code>A–Z</code>).</li>
-<li><strong>Light, Pure White, and Dark themes</strong> (or automatically follow Windows).</li>
-<li><strong>Automatic PL / EN interface</strong> matching the Windows UI language.</li>
-<li><strong>Keyboard navigation</strong>: arrows, Home/End, PageUp/PageDown, Enter (OK),
-Escape (Cancel).</li>
-<li><strong>Optional <code>.dll.mun</code> → <code>System32\*.dll</code> path mapping</strong> on save for legacy
-compatibility.</li>
-</ul>
-<h2>Scope</h2>
-<p>Injects into <code>explorer.exe</code> (file, shortcut, and folder properties) and
-<code>rundll32.exe</code> (Desktop Icon Settings and Control Panel applets).</p>
-<h2>Difference from Dialog Modernizer</h2>
-<p>Unlike <strong>Dialog Modernizer</strong> (a broad WinUI 3 suite that replaces many Windows
-dialogs), this mod is a standalone, lightweight native Win32 replacement
-dedicated solely to the <strong>Change Icon</strong> (<code>PickIconDlg</code>) dialog. Its focus is
-browsing and managing system icon libraries: a searchable/sortable sidebar of
-<code>C:\Windows\SystemResources\*.dll.mun</code> with icon counts and PL/EN descriptions,
-extra classic <code>System32</code> icon files not stored in <code>.mun</code>, automatic stub-DLL →
-<code>.dll.mun</code> redirection, optional <code>.dll.mun</code> → <code>System32\*.dll</code> save mapping,
-and a one-click white/dark grid background toggle.</p>
-]]></content>
-        <author>
-            <name>Jäkubix</name>
-            <uri>https://github.com/jakubix30</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Hide Taskbar Tooltips 1.5.0]]></title>
-        <id>https://windhawk.net/mods/hide-taskbar-tooltips#055c90b6eabeb20791dcb8edb35aa6c13710a43b</id>
-        <link href="https://windhawk.net/mods/hide-taskbar-tooltips"/>
-        <updated>2026-12-27T09:00:32.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>
-<p>Replaced the per-area hide switches and global hover delay with a 3-mode selector for each taskbar area (Hidden, Visible with native delay, or Visible with custom hover delay), all defaulting to Hidden.</p>
-</li>
-<li>
-<p>Added an independent hover delay setting (0 for instant display, 1-10000 ms for custom delay) directly under each area selector (Taskbar Apps, Start Button, System Tray, and Tray Overflow).</p>
-</li>
-<li>
-<p>Migration note: existing users who previously showed tooltips for specific areas or configured a custom hover delay will need to re-select their preferred mode and delay per area after updating.</p>
-</li>
-</ul>
-]]></content>
-        <author>
-            <name>gilnett</name>
-            <uri>https://github.com/gilnett</uri>
         </author>
     </entry>
 </feed>
