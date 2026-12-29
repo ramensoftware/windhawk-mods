@@ -8,7 +8,7 @@
 // @homepage        https://github.com/onenonlyaman/dot-reminder-wallpaper
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ld2d1 -ldwrite -lwindowscodecs -lole32 -luuid -lgdi32 -luser32 -ladvapi32
+// @compilerOptions -ld2d1 -ldwrite -lwindowscodecs -ld3d11 -ldxgi -ldcomp -lole32 -luuid -luser32 -ladvapi32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -202,8 +202,11 @@ font pairing.
 
 #include <windows.h>
 #include <d2d1.h>
+#include <d3d11.h>
+#include <dcomp.h>
 #include <dwrite.h>
 #include <dwrite_1.h>
+#include <dxgi1_2.h>
 #include <wincodec.h>
 #include <wrl/client.h>
 
@@ -221,6 +224,10 @@ font pairing.
 namespace {
 
 using Microsoft::WRL::ComPtr;
+
+#ifndef WS_EX_NOREDIRECTIONBITMAP
+#define WS_EX_NOREDIRECTIONBITMAP 0x00200000L
+#endif
 
 constexpr wchar_t kBroadcastClassName[] = L"DotReminderBroadcastWindow";
 constexpr wchar_t kOverlayClassName[] = L"DotReminderDesktopOverlay";
@@ -368,12 +375,16 @@ struct RenderedMonitorBuffer {
     std::vector<uint8_t> pixels;
 };
 
-struct OverlayBitmapEntry {
-    int localX = 0;
-    int localY = 0;
-    int width = 0;
-    int height = 0;
-    HBITMAP bitmap = nullptr;
+struct DCompState {
+    ComPtr<ID3D11Device> d3dDevice;
+    ComPtr<ID3D11DeviceContext> d3dContext;
+    ComPtr<IDXGIDevice> dxgiDevice;
+    ComPtr<IDCompositionDevice> dcompDevice;
+    ComPtr<IDCompositionTarget> dcompTarget;
+    ComPtr<IDCompositionVisual> dcompVisual;
+    ComPtr<IDCompositionSurface> dcompSurface;
+    int surfaceWidth = 0;
+    int surfaceHeight = 0;
 };
 
 struct RunFromThreadParam {
@@ -402,7 +413,7 @@ class GlobalState {
     std::wstring lastRenderKey;
     std::vector<RenderedMonitorBuffer> pendingBuffers;
     bool hasPendingBuffers = false;
-    std::vector<OverlayBitmapEntry> activeBitmaps;
+    DCompState dcomp{};
     bool fontsPopulated = false;
 };
 
@@ -2673,14 +2684,83 @@ HWND FindDesktopOverlayParent(HWND* outDefView) {
     return ctx.workerW;
 }
 
-void ClearActiveBitmaps() {
-    for (auto& entry : g_state.activeBitmaps) {
-        if (entry.bitmap) {
-            DeleteObject(entry.bitmap);
-            entry.bitmap = nullptr;
+void ReleaseDCompResources() {
+    g_state.dcomp.dcompSurface.Reset();
+    g_state.dcomp.dcompVisual.Reset();
+    g_state.dcomp.dcompTarget.Reset();
+    g_state.dcomp.dcompDevice.Reset();
+    g_state.dcomp.dxgiDevice.Reset();
+    g_state.dcomp.d3dContext.Reset();
+    g_state.dcomp.d3dDevice.Reset();
+    g_state.dcomp.surfaceWidth = 0;
+    g_state.dcomp.surfaceHeight = 0;
+}
+
+bool EnsureDCompInitialized(HWND hwnd) {
+    if (g_state.dcomp.dcompDevice && g_state.dcomp.dcompTarget &&
+        g_state.dcomp.dcompVisual) {
+        return true;
+    }
+
+    ReleaseDCompResources();
+
+    const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+    HRESULT hr = D3D11CreateDevice(
+        nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0,
+        D3D11_SDK_VERSION, g_state.dcomp.d3dDevice.ReleaseAndGetAddressOf(),
+        nullptr, g_state.dcomp.d3dContext.ReleaseAndGetAddressOf());
+    if (FAILED(hr)) {
+        hr = D3D11CreateDevice(
+            nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0,
+            D3D11_SDK_VERSION, g_state.dcomp.d3dDevice.ReleaseAndGetAddressOf(),
+            nullptr, g_state.dcomp.d3dContext.ReleaseAndGetAddressOf());
+        if (FAILED(hr)) {
+            Wh_Log(L"D3D11CreateDevice (hardware+WARP) failed: 0x%08X", hr);
+            return false;
         }
     }
-    g_state.activeBitmaps.clear();
+
+    hr = g_state.dcomp.d3dDevice.As(&g_state.dcomp.dxgiDevice);
+    if (FAILED(hr)) {
+        Wh_Log(L"QueryInterface(IDXGIDevice) failed: 0x%08X", hr);
+        ReleaseDCompResources();
+        return false;
+    }
+
+    hr = DCompositionCreateDevice(
+        g_state.dcomp.dxgiDevice.Get(), __uuidof(IDCompositionDevice),
+        reinterpret_cast<void**>(
+            g_state.dcomp.dcompDevice.ReleaseAndGetAddressOf()));
+    if (FAILED(hr)) {
+        Wh_Log(L"DCompositionCreateDevice failed: 0x%08X", hr);
+        ReleaseDCompResources();
+        return false;
+    }
+
+    hr = g_state.dcomp.dcompDevice->CreateTargetForHwnd(
+        hwnd, TRUE, g_state.dcomp.dcompTarget.ReleaseAndGetAddressOf());
+    if (FAILED(hr)) {
+        Wh_Log(L"CreateTargetForHwnd failed: 0x%08X", hr);
+        ReleaseDCompResources();
+        return false;
+    }
+
+    hr = g_state.dcomp.dcompDevice->CreateVisual(
+        g_state.dcomp.dcompVisual.ReleaseAndGetAddressOf());
+    if (FAILED(hr)) {
+        Wh_Log(L"CreateVisual failed: 0x%08X", hr);
+        ReleaseDCompResources();
+        return false;
+    }
+
+    hr = g_state.dcomp.dcompTarget->SetRoot(g_state.dcomp.dcompVisual.Get());
+    if (FAILED(hr)) {
+        Wh_Log(L"SetRoot failed: 0x%08X", hr);
+        ReleaseDCompResources();
+        return false;
+    }
+
+    return true;
 }
 
 void ApplyPendingBuffersOnOverlayThread(HWND hwnd) {
@@ -2696,43 +2776,103 @@ void ApplyPendingBuffersOnOverlayThread(HWND hwnd) {
         return;
     }
 
-    ClearActiveBitmaps();
+    int targetW = 0;
+    int targetH = 0;
+    if (g_state.workerWParent && IsWindow(g_state.workerWParent)) {
+        RECT parentRc{};
+        GetClientRect(g_state.workerWParent, &parentRc);
+        targetW = parentRc.right - parentRc.left;
+        targetH = parentRc.bottom - parentRc.top;
+        SetWindowPos(hwnd, nullptr, 0, 0, targetW, targetH,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    if (targetW <= 0 || targetH <= 0) {
+        for (const auto& buf : incoming) {
+            targetW = std::max(targetW, buf.localX + buf.width);
+            targetH = std::max(targetH, buf.localY + buf.height);
+        }
+    }
+    if (targetW <= 0 || targetH <= 0) {
+        return;
+    }
+
+    if (!EnsureDCompInitialized(hwnd)) {
+        return;
+    }
+
+    if (!g_state.dcomp.dcompSurface || g_state.dcomp.surfaceWidth != targetW ||
+        g_state.dcomp.surfaceHeight != targetH) {
+        g_state.dcomp.dcompSurface.Reset();
+        HRESULT sHr = g_state.dcomp.dcompDevice->CreateSurface(
+            static_cast<UINT>(targetW), static_cast<UINT>(targetH),
+            DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED,
+            g_state.dcomp.dcompSurface.ReleaseAndGetAddressOf());
+        if (FAILED(sHr) || !g_state.dcomp.dcompSurface) {
+            Wh_Log(L"CreateSurface(%dx%d) failed: 0x%08X", targetW, targetH,
+                   sHr);
+            ReleaseDCompResources();
+            return;
+        }
+        g_state.dcomp.surfaceWidth = targetW;
+        g_state.dcomp.surfaceHeight = targetH;
+        g_state.dcomp.dcompVisual->SetContent(g_state.dcomp.dcompSurface.Get());
+    }
+
+    RECT updateRect{0, 0, targetW, targetH};
+    ComPtr<ID3D11Texture2D> surfaceTex;
+    POINT offset{};
+    HRESULT bHr = g_state.dcomp.dcompSurface->BeginDraw(
+        &updateRect, __uuidof(ID3D11Texture2D),
+        reinterpret_cast<void**>(surfaceTex.ReleaseAndGetAddressOf()), &offset);
+    if (FAILED(bHr) || !surfaceTex) {
+        Wh_Log(L"IDCompositionSurface::BeginDraw failed: 0x%08X", bHr);
+        if (bHr == DXGI_ERROR_DEVICE_REMOVED || bHr == DXGI_ERROR_DEVICE_RESET) {
+            ReleaseDCompResources();
+        }
+        return;
+    }
 
     for (const auto& buf : incoming) {
         if (buf.width <= 0 || buf.height <= 0 || buf.pixels.empty()) {
             continue;
         }
-        BITMAPINFO bmi{};
-        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-        bmi.bmiHeader.biWidth = buf.width;
-        bmi.bmiHeader.biHeight = -buf.height;
-        bmi.bmiHeader.biPlanes = 1;
-        bmi.bmiHeader.biBitCount = 32;
-        bmi.bmiHeader.biCompression = BI_RGB;
-
-        void* bits = nullptr;
-        HBITMAP hbmp = CreateDIBSection(nullptr, &bmi, DIB_RGB_COLORS, &bits,
-                                        nullptr, 0);
-        if (!hbmp || !bits) {
-            if (hbmp) {
-                DeleteObject(hbmp);
-            }
+        int dstLeft = std::max(0, buf.localX);
+        int dstTop = std::max(0, buf.localY);
+        int dstRight = std::min(targetW, buf.localX + buf.width);
+        int dstBottom = std::min(targetH, buf.localY + buf.height);
+        if (dstRight <= dstLeft || dstBottom <= dstTop) {
             continue;
         }
-        std::memcpy(bits, buf.pixels.data(), buf.pixels.size());
-        g_state.activeBitmaps.push_back(
-            {buf.localX, buf.localY, buf.width, buf.height, hbmp});
+        int srcX = dstLeft - buf.localX;
+        int srcY = dstTop - buf.localY;
+        const UINT srcStride = static_cast<UINT>(buf.width) * 4;
+        const uint8_t* srcPtr =
+            buf.pixels.data() + static_cast<size_t>(srcY) * srcStride +
+            static_cast<size_t>(srcX) * 4;
+
+        D3D11_BOX dstBox{};
+        dstBox.left = static_cast<UINT>(offset.x + dstLeft);
+        dstBox.top = static_cast<UINT>(offset.y + dstTop);
+        dstBox.right = static_cast<UINT>(offset.x + dstRight);
+        dstBox.bottom = static_cast<UINT>(offset.y + dstBottom);
+        dstBox.front = 0;
+        dstBox.back = 1;
+
+        g_state.dcomp.d3dContext->UpdateSubresource(
+            surfaceTex.Get(), 0, &dstBox, srcPtr, srcStride, 0);
     }
 
-    if (g_state.workerWParent) {
-        RECT parentRc{};
-        GetClientRect(g_state.workerWParent, &parentRc);
-        SetWindowPos(hwnd, nullptr, 0, 0, parentRc.right - parentRc.left,
-                     parentRc.bottom - parentRc.top,
-                     SWP_NOZORDER | SWP_NOACTIVATE);
+    surfaceTex.Reset();
+    HRESULT eHr = g_state.dcomp.dcompSurface->EndDraw();
+    if (FAILED(eHr)) {
+        Wh_Log(L"IDCompositionSurface::EndDraw failed: 0x%08X", eHr);
+        return;
     }
 
-    InvalidateRect(hwnd, nullptr, FALSE);
+    HRESULT cHr = g_state.dcomp.dcompDevice->Commit();
+    if (FAILED(cHr)) {
+        Wh_Log(L"IDCompositionDevice::Commit failed: 0x%08X", cHr);
+    }
 }
 
 LRESULT CALLBACK OverlayWindowProc(HWND hwnd,
@@ -2744,33 +2884,19 @@ LRESULT CALLBACK OverlayWindowProc(HWND hwnd,
             ApplyPendingBuffersOnOverlayThread(hwnd);
             return 0;
         case kAppCleanup:
-            ClearActiveBitmaps();
+            ReleaseDCompResources();
             DestroyWindow(hwnd);
             return 0;
         case WM_ERASEBKGND:
             return 1;
         case WM_PAINT: {
             PAINTSTRUCT ps{};
-            HDC hdc = BeginPaint(hwnd, &ps);
-            if (hdc && !g_state.activeBitmaps.empty()) {
-                HDC memDc = CreateCompatibleDC(hdc);
-                if (memDc) {
-                    for (const auto& entry : g_state.activeBitmaps) {
-                        if (!entry.bitmap) {
-                            continue;
-                        }
-                        HGDIOBJ oldObj = SelectObject(memDc, entry.bitmap);
-                        BitBlt(hdc, entry.localX, entry.localY, entry.width,
-                               entry.height, memDc, 0, 0, SRCCOPY);
-                        SelectObject(memDc, oldObj);
-                    }
-                    DeleteDC(memDc);
-                }
-            }
+            BeginPaint(hwnd, &ps);
             EndPaint(hwnd, &ps);
             return 0;
         }
         case WM_NCDESTROY:
+            ReleaseDCompResources();
             g_state.overlayWindow = nullptr;
             break;
         default:
@@ -2826,9 +2952,10 @@ bool EnsureOverlayWindowCreated() {
             int height = parentRc.bottom - parentRc.top;
 
             HWND hwnd = CreateWindowExW(
-                WS_EX_TRANSPARENT | WS_EX_NOACTIVATE, kOverlayClassName, L"",
-                WS_CHILD | WS_VISIBLE | WS_DISABLED, 0, 0, width, height,
-                c->parent, nullptr, mod, nullptr);
+                WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT |
+                    WS_EX_NOACTIVATE,
+                kOverlayClassName, L"", WS_CHILD | WS_VISIBLE | WS_DISABLED, 0,
+                0, width, height, c->parent, nullptr, mod, nullptr);
             if (!hwnd) {
                 Wh_Log(L"CreateWindowExW(%s) failed: %lu", kOverlayClassName,
                        GetLastError());
