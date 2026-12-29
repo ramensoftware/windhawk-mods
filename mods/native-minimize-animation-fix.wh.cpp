@@ -531,7 +531,7 @@ BOOL Wh_ModInit() {
         Wh_Log(L"MinRect unsupported build or missing taskbar module / 版本不支持或任务栏模块缺失");
         return FALSE;
     }
-    const WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    const WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{L"?_HandleGetMinRect@CTaskBand@@IEAAXPEAUHWND__@@PEAUtagPOINTS@@@Z"},
          &originalHandle, Handle},
         {{L"?GetMinRect@CTaskListWnd@@UEAAJPEAUITaskGroup@@PEAUITaskItem@@PEAUtagRECT@@@Z"},
@@ -543,7 +543,7 @@ BOOL Wh_ModInit() {
     options.optionsSize = sizeof(options);
     options.noUndecoratedSymbols = TRUE;
     options.onlineCacheUrl = L"";
-    const WindhawkUtils::SYMBOL_HOOK viewHooks[] = {
+    const WindhawkUtils::SYMBOL_HOOK taskbarViewDllHooks[] = {
         {{L"?OnElementPrepared@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementPreparedEventArgs@67894@@Z"},
          &originalPrepared, ElementPrepared, true},
         {{L"?OnElementClearing@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementClearingEventArgs@67894@@Z"},
@@ -557,8 +557,8 @@ BOOL Wh_ModInit() {
         {{L"?OnPointerEntered@?$produce@UTaskListButton@implementation@Taskbar@winrt@@UIControlOverrides@Controls@Xaml@UI@Windows@4@@impl@winrt@@UEAAHPEAX@Z"},
          &originalPointerEntered, EnterButton},
     };
-    if (!WindhawkUtils::HookSymbols(view, viewHooks, ARRAYSIZE(viewHooks), &options) ||
-        !WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks), &options)) {
+    if (!WindhawkUtils::HookSymbols(view, taskbarViewDllHooks, ARRAYSIZE(taskbarViewDllHooks), &options) ||
+        !WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks), &options)) {
         Wh_Log(L"MinRect required symbols unavailable / 缺少必要符号");
         return FALSE;
     }
