@@ -25,7 +25,14 @@
 - Use Windows' native Snap Layout model, so **Snap Assist** and **Snap Groups** still work.
 
 **Requires Windhawk 2.0 and Windows 11.** The mod runs partly in a dedicated Windhawk
-process, which earlier versions of Windhawk do not have.
+process, which earlier versions of Windhawk do not have. It is x64 only; on an ARM64 device it
+loads and then switches itself off.
+
+**Do not enable this together with Windows 11 Native Four Column Snap Layout.** That mod is mine
+too, and this one succeeds it: it hooks the same SnapLayout.dll functions, and the four-column
+layout it adds, `1234`, is one of the nine this mod enables by default. With both on, each appends
+to the same native list and the layout appears twice. The four-column mod stays available for
+Windhawk 1, which cannot run this one, and will be retired once Windhawk 2.0 is released.
 
 **This build is still in development.** It works, but it has been tested on one Windows build by one
 person. Please report any bug you find. **Reporting a problem** below explains how.
@@ -307,6 +314,21 @@ bool Motion(unsigned gen) {
 
 constexpr SIZE_T kSnapLayoutSize = 0x50;
 constexpr SIZE_T kSnapZoneSize = 0x38;
+// These two are this build's object sizes, and they are used as the stride for native vector
+// arithmetic. A wrong stride is caught before anything is constructed: GetVectorCount refuses a
+// byte span that does not divide by it, and the quadrant source must yield exactly four zones.
+//
+// The sizes below are what the temporary buffers are allocated with, and they are deliberately
+// larger. The stride checks catch a size change only when the new size fails to divide the span
+// evenly; a size that happens to divide it could reach a native constructor, and that constructor
+// writes sizeof(the real object) bytes wherever it is pointed. Sizing the buffers for growth means
+// the worst case is a wrong-looking layout that the geometry checks then reject, rather than a
+// write past a stack buffer in Explorer. Growth beyond these would have to be extraordinary; if it
+// ever happens the stride checks are what stop it.
+constexpr SIZE_T kSnapLayoutSizeMax = 0x200;
+constexpr SIZE_T kSnapZoneSizeMax = 0x100;
+static_assert(kSnapLayoutSizeMax >= kSnapLayoutSize);
+static_assert(kSnapZoneSizeMax >= kSnapZoneSize);
 // v0.2.215: the geometry and zone-order experiment ladders are gone. Sixteen hard-coded
 // prototype grids and a column-major reordering were how this mod found its geometry before
 // layouts came from the user's store; the shipped values were 16 ("use kGrid") and 0
@@ -1642,7 +1664,10 @@ class TemporaryLayout {
     void* get() { return storage_; }
 
    private:
-    alignas(8) BYTE storage_[kSnapLayoutSize]{};
+    // Sized for growth, not for this build's size. CopyLayout_Original writes
+    // sizeof(the real SnapLayout) bytes here, which is only kSnapLayoutSize on
+    // the builds the stride checks have confirmed.
+    alignas(8) BYTE storage_[kSnapLayoutSizeMax]{};
 };
 
 // Each slot becomes a native SnapZone only after its constructor returns.
@@ -1677,7 +1702,11 @@ class TemporaryZones {
     BYTE* get() { return storage_; }
 
    private:
-    alignas(8) BYTE storage_[kCapacity * kSnapZoneSize]{};
+    // Zones are placed at the native stride, because the vector handed back to
+    // Windows has to be contiguous at that stride. The extra slot at the end is
+    // so that a constructor writing a larger object than this build's cannot run
+    // past the buffer; a stride that wrong is rejected before we get here.
+    alignas(8) BYTE storage_[kCapacity * kSnapZoneSize + kSnapZoneSizeMax]{};
     SIZE_T constructed_ = 0;
 };
 
@@ -8233,7 +8262,18 @@ void __cdecl ShellArrangementRects_Hook(void* self, void* info) {
     const bool verbose131 = seq <= limit131;
     if (seq == limit131 + 1)
         Wh_Log(L"LIMIT131 rects seq=%u query=%d", seq, int(g_arrangementQuery));
-    unsigned dropGen = g_arrangementQuery ? DropBeginQuery(self, seq) : 0;
+    // The preview worker has to be alive for this drag to be ours to take. It is
+    // what self-places the window on release, and it can leave its loop early -
+    // a failed SetWindowRgn or a failed tint both end it. Without this check the
+    // suppression below still cleared the native action for custom zones while
+    // SelfPlace refused for want of a worker, and the window was left floating
+    // until Explorer restarted. Taking dropGen to zero backs the whole custom
+    // path out for this drag, so Windows arranges the window as it normally
+    // would: not placing it ourselves is recoverable, suppressing without
+    // placing is not.
+    const bool previewAlive = g_previewTid.load() != 0;
+    unsigned dropGen =
+        (g_arrangementQuery && previewAlive) ? DropBeginQuery(self, seq) : 0;
     PreviewQueryEnd previewEnd{dropGen, seq};
     ScopedValue<unsigned> scope(g_arrangementSequence, verbose131 ? seq : 0u);
     ScopedValue<bool> probe(g_arrangementProbeActive,
@@ -9674,22 +9714,34 @@ struct Entry171 {
     bool enabled = true;
 };
 using Entries = std::vector<Entry171>;
+// Entries are joined by kStoreSeparator rather than by a line break. Windhawk's
+// portable build keeps mod values in an INI file and refuses any value that
+// contains a line break, so a \n-joined store made every Save fail there: the
+// write returned FALSE, the seed flags were never set, and Explorer fell back to
+// Defaults171() with Windows' own layouts. The separator has to be a character a
+// layout can never contain, which is what the alphabet check below guarantees.
+constexpr wchar_t kStoreSeparator = L'|';
+
+// Only the characters that would break the stored form are refused, rather than
+// everything outside the zone alphabet: ToCells skips spaces and tabs on
+// purpose, so "12 / 34" is layout text a user can legitimately type, and
+// anything the grid parser does not recognise is already read as an empty cell.
 inline bool TextAllowed(const std::wstring& t) {
     if (t.size() > kStoreTextMax)
         return false;
     for (wchar_t c : t)
-        if (c == L'\r' || c == L'\n' || c == 0)
+        if (c == L'\r' || c == L'\n' || c == 0 || c == kStoreSeparator)
             return false;
     return true;
 }
 inline std::wstring Serialize(const Entries& entries) {
     std::wstring out = kStoreHeader;
-    out += L'\n';
+    out += kStoreSeparator;
     for (const auto& e : entries) {
         out += e.enabled ? L'1' : L'0';
         out += L' ';
         out += e.text;
-        out += L'\n';
+        out += kStoreSeparator;
     }
     return out;
 }
@@ -9701,7 +9753,11 @@ inline bool Deserialize(const std::wstring& text, Entries& out) {
     auto nextLine = [&](std::wstring& line) -> bool {
         if (pos >= text.size())
             return false;
-        size_t end = text.find(L'\n', pos);
+        // Reads either separator. Writing uses kStoreSeparator; a line break is
+        // still accepted so that a store written by an earlier development build
+        // is read rather than discarded as damaged, which would silently replace
+        // a user's layouts with the defaults.
+        size_t end = text.find_first_of(L"|\n", pos);
         if (end == std::wstring::npos)
             end = text.size();
         line = text.substr(pos, end - pos);
@@ -10985,18 +11041,24 @@ bool DetachOn(DWORD thread) {
             return FALSE;
         },
         reinterpret_cast<LPARAM>(&window));
-    if (!window || !RunMessage())
+    // A thread with no windows left has nothing to revoke on it: the XAML
+    // elements went when the thread's windows did. That is done, not failed.
+    if (!window)
+        return true;
+    if (!RunMessage())
         return false;
     const HHOOK hook =
         SetWindowsHookExW(WH_CALLWNDPROC, RunHook, nullptr, thread);
     if (!hook)
         return false;
-    DWORD_PTR result = 0;
-    const bool sent = SendMessageTimeoutW(window, RunMessage(), 0x175, 0x175,
-                                          SMTO_NORMAL, 3000, &result) != 0;
+    // A blocking send, not a timeout. The 3-second timeout here used to expire
+    // on a busy UI thread, leaving the handlers attached; the module was then
+    // pinned so that nothing could call into it after unload. But a pinned
+    // module is never unloaded at all, and the next enable or update loads a
+    // second copy beside it. Letting the send complete is what makes the revoke
+    // reliable, and with that neither the timeout nor the pin is needed.
+    SendMessageW(window, RunMessage(), 0x175, 0x175);
     UnhookWindowsHookEx(hook);
-    if (!sent)
-        return false;
     AcquireSRWLockShared(&lock);
     bool left = false;
     for (const auto& a : attached)
@@ -11075,13 +11137,12 @@ bool DetachEditEntries() {
     bool ok = true;
     for (DWORD t : threads)
         ok = DetachOn(t) && ok;
-    if (!ok) {
-        HMODULE self = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           reinterpret_cast<LPCWSTR>(&DetachEditEntries),
-                           &self);
-    }
+    // No pin on failure. Pinning kept the module loaded so that a handler which
+    // had not been revoked could not call into unloaded code, but Windhawk
+    // unloads a mod with one FreeLibrary right after uninit, and a pinned module
+    // never goes: the next enable or update loads a second copy beside the first.
+    // The revoke is made reliable instead - a thread with no windows counts as
+    // done, and the send that carries the revoke blocks rather than timing out.
     Wh_Log(L"EDITENTRY175 detach threads=%zu complete=%d", threads.size(),
            int(ok));
     return ok;
@@ -12709,8 +12770,8 @@ void ApplyTheme() {
     }
     if (g.window) {
         const BOOL dark = g.dark;
-        DwmSetWindowAttribute(g.window, 20, &dark,
-                              sizeof(dark));  // DWMWA_USE_IMMERSIVE_DARK_MODE
+        DwmSetWindowAttribute(g.window, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark,
+                              sizeof(dark));
         const auto c = BaseColor();
         HBRUSH brush = CreateSolidBrush(RGB(c.R, c.G, c.B));
         SetClassLongPtrW(g.window, GCLP_HBRBACKGROUND,
@@ -12765,7 +12826,7 @@ void CloakEditor(HWND w, bool on) {
     if (!w)
         return;
     const BOOL value = on ? TRUE : FALSE;
-    DwmSetWindowAttribute(w, 13 /*DWMWA_CLOAK*/, &value, sizeof(value));
+    DwmSetWindowAttribute(w, DWMWA_CLOAK, &value, sizeof(value));
 }
 void StopRenderWatch() {
     if (!g.renderToken.value)
