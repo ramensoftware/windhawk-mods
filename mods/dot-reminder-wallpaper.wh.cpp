@@ -391,9 +391,6 @@ struct RunFromThreadParam {
     using Callback = void (*)(void*);
     Callback proc = nullptr;
     void* context = nullptr;
-    UINT msg = 0;
-    DWORD targetThreadId = 0;
-    bool executed = false;
 };
 
 class GlobalState {
@@ -418,7 +415,7 @@ class GlobalState {
 };
 
 GlobalState g_state;
-RunFromThreadParam* g_activeHookParam = nullptr;
+UINT g_runFromThreadMsg = 0;
 
 HMODULE GetCurrentModuleHandle() noexcept {
     HMODULE module = nullptr;
@@ -429,19 +426,6 @@ HMODULE GetCurrentModuleHandle() noexcept {
         return nullptr;
     }
     return module;
-}
-
-LRESULT CALLBACK RunFromThreadHookProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && g_activeHookParam) {
-        const auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
-        if (cwp && cwp->message == g_activeHookParam->msg &&
-            GetCurrentThreadId() == g_activeHookParam->targetThreadId &&
-            !g_activeHookParam->executed) {
-            g_activeHookParam->executed = true;
-            g_activeHookParam->proc(g_activeHookParam->context);
-        }
-    }
-    return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
 bool RunFromWindowThread(HWND hwnd,
@@ -457,29 +441,39 @@ bool RunFromWindowThread(HWND hwnd,
         return true;
     }
 
-    UINT msg = RegisterWindowMessageW(L"DotReminderRunFromWindowThread");
-    if (!msg) {
-        return false;
+    if (!g_runFromThreadMsg) {
+        g_runFromThreadMsg =
+            RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+        if (!g_runFromThreadMsg) {
+            return false;
+        }
     }
 
-    RunFromThreadParam param{};
-    param.proc = proc;
-    param.context = context;
-    param.msg = msg;
-    param.targetThreadId = targetThreadId;
-    g_activeHookParam = &param;
-
-    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunFromThreadHookProc,
-                                   nullptr, targetThreadId);
+    HHOOK hook = SetWindowsHookExW(
+        WH_CALLWNDPROC,
+        [](int code, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (code == HC_ACTION) {
+                const auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+                if (cwp && cwp->message == g_runFromThreadMsg) {
+                    auto* param =
+                        reinterpret_cast<RunFromThreadParam*>(cwp->lParam);
+                    if (param && param->proc) {
+                        param->proc(param->context);
+                    }
+                }
+            }
+            return CallNextHookEx(nullptr, code, wParam, lParam);
+        },
+        nullptr, targetThreadId);
     if (!hook) {
-        g_activeHookParam = nullptr;
         return false;
     }
 
-    SendMessageW(hwnd, msg, 0, 0);
+    RunFromThreadParam param{proc, context};
+    SendMessageW(hwnd, g_runFromThreadMsg, 0,
+                 reinterpret_cast<LPARAM>(&param));
     UnhookWindowsHookEx(hook);
-    g_activeHookParam = nullptr;
-    return param.executed;
+    return true;
 }
 
 std::wstring TrimWhitespace(std::wstring_view input) {
@@ -2615,6 +2609,73 @@ HWND GetProgmanWindow() noexcept {
     return progman;
 }
 
+bool IsWindowClassName(HWND hwnd, PCWSTR expected) noexcept {
+    if (!hwnd) {
+        return false;
+    }
+    wchar_t cls[64]{};
+    if (!GetClassNameW(hwnd, cls, ARRAYSIZE(cls))) {
+        return false;
+    }
+    return CompareStringOrdinal(cls, -1, expected, -1, TRUE) == CSTR_EQUAL;
+}
+
+bool IsOwnedByCurrentProcess(HWND hwnd) noexcept {
+    if (!hwnd) {
+        return false;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    return pid == GetCurrentProcessId();
+}
+
+HWND FindDesktopDefViewHost(HWND* outDefView, HWND* outSiblingWorkerW) {
+    if (outDefView) {
+        *outDefView = nullptr;
+    }
+    if (outSiblingWorkerW) {
+        *outSiblingWorkerW = nullptr;
+    }
+
+    struct SearchCtx {
+        HWND host = nullptr;
+        HWND defView = nullptr;
+        HWND siblingWorkerW = nullptr;
+    } ctx{};
+
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            if (!IsOwnedByCurrentProcess(hWnd)) {
+                return TRUE;
+            }
+            if (!IsWindowClassName(hWnd, L"Progman") &&
+                !IsWindowClassName(hWnd, L"WorkerW")) {
+                return TRUE;
+            }
+            HWND dv = FindWindowExW(hWnd, nullptr, L"SHELLDLL_DefView", nullptr);
+            if (!dv || !IsOwnedByCurrentProcess(dv)) {
+                return TRUE;
+            }
+            auto* c = reinterpret_cast<SearchCtx*>(lParam);
+            c->host = hWnd;
+            c->defView = dv;
+            HWND worker = FindWindowExW(nullptr, hWnd, L"WorkerW", nullptr);
+            if (worker && IsOwnedByCurrentProcess(worker)) {
+                c->siblingWorkerW = worker;
+            }
+            return FALSE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+
+    if (outDefView) {
+        *outDefView = ctx.defView;
+    }
+    if (outSiblingWorkerW) {
+        *outSiblingWorkerW = ctx.siblingWorkerW;
+    }
+    return ctx.host;
+}
+
 HWND FindDesktopOverlayParent(HWND* outDefView) {
     if (outDefView) {
         *outDefView = nullptr;
@@ -2624,64 +2685,45 @@ HWND FindDesktopOverlayParent(HWND* outDefView) {
         return nullptr;
     }
 
+    HWND defView = nullptr;
+    HWND host = FindDesktopDefViewHost(&defView, nullptr);
+    if (!host || !defView) {
+        return nullptr;
+    }
+
     SendMessageW(hProgman, 0x052C, 0xD, 0);
     SendMessageW(hProgman, 0x052C, 0xD, 1);
 
-    struct SearchCtx {
-        HWND workerW = nullptr;
-        HWND defView = nullptr;
-    } ctx{};
+    HWND siblingWorkerW = nullptr;
+    host = FindDesktopDefViewHost(&defView, &siblingWorkerW);
+    if (!host || !defView) {
+        return nullptr;
+    }
 
-    EnumWindows(
-        [](HWND hWnd, LPARAM lParam) -> BOOL {
-            auto* c = reinterpret_cast<SearchCtx*>(lParam);
-            HWND dv = FindWindowExW(hWnd, nullptr, L"SHELLDLL_DefView", nullptr);
-            if (!dv) {
-                return TRUE;
-            }
-            c->defView = dv;
-            HWND worker = FindWindowExW(nullptr, hWnd, L"WorkerW", nullptr);
-            if (worker) {
-                c->workerW = worker;
-                return FALSE;
-            }
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&ctx));
-
-    if (!ctx.workerW) {
+    if (!siblingWorkerW) {
         SendMessageW(hProgman, 0x052C, 0, 0);
-        EnumWindows(
-            [](HWND hWnd, LPARAM lParam) -> BOOL {
-                auto* c = reinterpret_cast<SearchCtx*>(lParam);
-                HWND dv =
-                    FindWindowExW(hWnd, nullptr, L"SHELLDLL_DefView", nullptr);
-                if (!dv) {
-                    return TRUE;
-                }
-                c->defView = dv;
-                HWND worker =
-                    FindWindowExW(nullptr, hWnd, L"WorkerW", nullptr);
-                if (worker) {
-                    c->workerW = worker;
-                    return FALSE;
-                }
-                return TRUE;
-            },
-            reinterpret_cast<LPARAM>(&ctx));
+        host = FindDesktopDefViewHost(&defView, &siblingWorkerW);
+        if (!host || !defView) {
+            return nullptr;
+        }
     }
 
-    if (!ctx.workerW) {
-        ctx.workerW = FindWindowExW(hProgman, nullptr, L"WorkerW", nullptr);
+    HWND chosen = siblingWorkerW;
+    if (!chosen) {
+        HWND childWorkerW =
+            FindWindowExW(hProgman, nullptr, L"WorkerW", nullptr);
+        if (childWorkerW && IsOwnedByCurrentProcess(childWorkerW)) {
+            chosen = childWorkerW;
+        }
     }
-    if (!ctx.workerW) {
-        ctx.workerW = hProgman;
+    if (!chosen) {
+        chosen = hProgman;
     }
 
     if (outDefView) {
-        *outDefView = ctx.defView;
+        *outDefView = defView;
     }
-    return ctx.workerW;
+    return chosen;
 }
 
 void ReleaseDCompResources() {
@@ -2906,14 +2948,20 @@ LRESULT CALLBACK OverlayWindowProc(HWND hwnd,
 }
 
 bool EnsureOverlayWindowCreated() {
-    if (g_state.overlayWindow && IsWindow(g_state.overlayWindow)) {
-        return true;
-    }
-
     HWND defView = nullptr;
     HWND hWorkerW = FindDesktopOverlayParent(&defView);
     if (!hWorkerW) {
         return false;
+    }
+
+    if (g_state.overlayWindow && IsWindow(g_state.overlayWindow)) {
+        if (GetParent(g_state.overlayWindow) == hWorkerW) {
+            return true;
+        }
+        SendMessageW(g_state.overlayWindow, kAppCleanup, 0, 0);
+        g_state.overlayWindow = nullptr;
+        g_state.workerWParent = nullptr;
+        g_state.lastRenderKey.clear();
     }
 
     struct CreateCtx {
@@ -3145,7 +3193,8 @@ void ArmNextMidnightTimer() {
 
 bool WaitForOwnedProgman() {
     while (!ShouldStop()) {
-        if (GetProgmanWindow()) {
+        HWND progman = GetProgmanWindow();
+        if (progman && FindDesktopDefViewHost(nullptr, nullptr)) {
             return true;
         }
         HWND anyProgman = FindWindowW(L"Progman", nullptr);
