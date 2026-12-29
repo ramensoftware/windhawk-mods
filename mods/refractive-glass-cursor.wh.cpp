@@ -61,8 +61,8 @@ pointer never disappears:
   tool can't start its capture, turn the mod off while you use it.
 * Don't use it together with other mods which hide or draw the cursor.
 * If the graphics driver stops responding, the mod gives the normal cursor back
-  until it does. The mod's log says what it was waiting for, which helps a lot in
-  a bug report.
+  until it does. To report it, turn on logging in the mod's **Advanced** tab, make
+  it happen again, and attach the log, which says what the mod was waiting for.
 * If the mod's process is killed and the cursor doesn't come back, disable and
   enable the mod.
 
@@ -1773,6 +1773,7 @@ class WindowThread {
             WaitForSingleObject(ready, INFINITE);
         }
         CloseHandle(ready);
+        m_ready = nullptr;
         return m_controller != nullptr;
     }
 
@@ -1908,13 +1909,14 @@ class WindowThread {
         for (HWND window : m_windows) {
             SetLayeredWindowAttributes(window, 0, 0, LWA_ALPHA);
         }
-        QueueUserWorkItem(
-            [](LPVOID) CALLBACK -> DWORD {
-                SystemCursor::ForceShow();
-                Watch::stalled = true;
-                return 0;
-            },
-            nullptr, WT_EXECUTEDEFAULT);
+        auto restore = [](LPVOID) CALLBACK -> DWORD {
+            SystemCursor::ForceShow();
+            Watch::stalled = true;
+            return 0;
+        };
+        if (!QueueUserWorkItem(restore, nullptr, WT_EXECUTEDEFAULT)) {
+            restore(nullptr);
+        }
     }
 
     HANDLE m_ready = nullptr;
@@ -2152,7 +2154,6 @@ class Renderer {
    private:
     HWND m_window;
     POINT m_windowOrigin;
-   private:
     ComPtr<ID3D11Device> m_device;
     ComPtr<ID3D11DeviceContext1> m_context;
     GlassPainter m_painter;
@@ -2473,6 +2474,11 @@ class Overlay {
 
         HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
         if (!EnsureRenderer(monitor)) {
+            // The glass may still be on a monitor of another graphics card.
+            for (auto& renderer : m_renderers) {
+                renderer->Clear();
+            }
+            m_motion.opacity = 0;
             m_systemCursor.SetHidden(false);
             m_cursor = cursor;
             return;
