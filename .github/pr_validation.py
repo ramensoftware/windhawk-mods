@@ -479,11 +479,16 @@ class ModMetadataValidator:
                     break
 
         # The existing mod refers to the account that the pull request author
-        # renamed, and the update refers to the new account.
-        self.github_renamed = bool(
-            self.existing_metadata
-            and self.is_renamed_from(self.existing_metadata.get('github', ''))
-            and self.github_url == f'https://github.com/{expected_author}'
+        # renamed, and the update refers to the new account. A rename that changes
+        # only the casing isn't reflected in renamed_from_github.
+        existing_github = (self.existing_metadata or {}).get('github', '')
+        self.github_renamed = (
+            self.github_url == f'https://github.com/{expected_author}'
+            and self.github_url != existing_github
+            and (
+                self.is_renamed_from(existing_github)
+                or self.github_url.lower() == existing_github.lower()
+            )
         )
 
     def is_renamed_from(self, github_url: str) -> bool:
@@ -596,7 +601,7 @@ class ModMetadataValidator:
         elif self.github_renamed:
             prop.add_review_item(
                 '@@ was changed for an existing mod. Expected'
-                f' "{self.renamed_from_github}", got "{prop.value}"'
+                f' "{self.existing_metadata["github"]}", got "{prop.value}"'
                 + self.renamed_account_note()
             )
         elif self.renamed_from_github and not self.author_data:

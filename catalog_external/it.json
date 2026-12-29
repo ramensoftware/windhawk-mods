@@ -330,6 +330,40 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8e46439a7f596862739b1ed4e32f642530cf0418/mods/anima-windhawk-engine.wh.cpp"
       }
     },
+    "animated-gradient-borders": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798586232285,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798586232285,
+        "users": 0
+      },
+      "metadata": {
+        "author": "amix4all",
+        "compilerOptions": "-ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lshcore -lshell32 -luuid -lgdi32",
+        "description": "Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.",
+        "github": "https://github.com/amix4all",
+        "homepage": "https://www.instagram.com/bitsyflicks/",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Bordi animati con sfumatura per finestre",
+        "version": "2.28"
+      },
+      "metadataEnglish": {
+        "description": "Adds animated rainbow-gradient borders to application windows, including fullscreen windows.",
+        "name": "Animated Gradient Window Borders"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8129",
+      "source": {
+        "sha256": "107e1e0604b7c292f9750ebe79420277de2ab9866224d3e148daf2680d941f50",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0cde51f063cb2dfd7d96afecbda035c07d6b0d88/mods/animated-gradient-borders.wh.cpp"
+      }
+    },
     "app-groups": {
       "details": {
         "defaultSorting": 45,
@@ -2017,6 +2051,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d7249804f047ad7dd474c2df051c53097e2df1b2/mods/explorer-nav-pane-folder-sizes.wh.cpp"
       }
     },
+    "explorer-photo-status": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798586232285,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798586232285,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Radiotbo3d",
+        "compilerOptions": "-lole32 -lpropsys -luuid -lshell32 -luser32 -lshlwapi",
+        "description": "Show ISO, shutter speed, aperture and focal length beside the selected photo's size, including RAW, JPEG and PNG",
+        "github": "https://github.com/Radiotbo3d",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Photo Settings in Explorer's Status Bar",
+        "version": "1.1.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9467",
+      "source": {
+        "sha256": "ed13577c2dcded52c4f7cbc2d0fe9304f5c5985fe0263bbd5b5c7b44d524b0ea",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/dc7e2ae3b4361374ee3c6838b892ecc22c818892/mods/explorer-photo-status.wh.cpp"
+      }
+    },
     "explorer-status-bar-file-info": {
       "details": {
         "defaultSorting": 40,
@@ -2372,7 +2438,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798495668465,
+        "updated": 1798586232285,
         "users": 0
       },
       "metadata": {
@@ -2395,8 +2461,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9321",
       "source": {
-        "sha256": "14b9f4a0fd6eb92b5f9d9cee58f41c1d4fc4c30bad478bebcc6b8ada7e28cde5",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f5864e2db01a648e83724861cd008aaff1d9b3ca/mods/gnome-like-windows.wh.cpp"
+        "sha256": "f8504aeee791455d98f8e610db4525d1c9232f778eb70e727a2a4b97d2e36f31",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1ef5ca69f657db326c7dfd330426423b76d5fa51/mods/gnome-like-windows.wh.cpp"
       }
     },
     "halo-island": {
@@ -3531,6 +3597,42 @@
       "source": {
         "sha256": "acc259b95ebe99bccc9e28de1a8438c1c4b51357286116d72f89b569ed49433c",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
+      }
+    },
+    "perceived-volume-calibration": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798586232285,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798586232285,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Hosein",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lwinmm",
+        "description": "Calibrate the Windows volume by ear, so 50 is your comfortable level and every step is a gentle one. Set up right inside Settings > System > Sound",
+        "github": "https://github.com/hosein8810",
+        "include": [
+          "explorer.exe",
+          "ShellHost.exe",
+          "ShellExperienceHost.exe",
+          "SystemSettings.exe",
+          "SndVol.exe"
+        ],
+        "license": "MIT",
+        "name": "Perceived Volume Calibration",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9470",
+      "source": {
+        "sha256": "8c88cc4100dcead43b9251e4d90ca2b1a2bbf28b1e97a26694cec113fc20f12a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/16464d551be5a1a2bba2d5719fc767375485690c/mods/perceived-volume-calibration.wh.cpp"
       }
     },
     "petrel-english-default-font": {
