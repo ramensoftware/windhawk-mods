@@ -25,7 +25,7 @@ This mod lets the pages open again
 * Network and Sharing Center > advanced sharing settings
 * Commands run through `control.exe`, such as `control /name Microsoft.System`
   or `control fonts`
-* Desktop Background and Color links in Personalization
+* Personalization Applet links
 * Unhides hidden control panel applets
 
 ## Mod compatibility
@@ -33,8 +33,8 @@ This mod lets the pages open again
 
 ### Tested on:
 
-* Windows 11 25h2 , 24h2
-* Windows 10 1709
+* Windows 11 26H2 , 25h2 , 24h2 , 23H2
+* Windows 10 1607 , 1709 , 1803
 
 */
 // ==/WindhawkModReadme==
@@ -82,7 +82,9 @@ This mod lets the pages open again
         or GUIDs. An empty row ends the list.
 */
 // ==/WindhawkModSettings==
-/*display applet exist until 1607
+/*
+Some dev notes:
+display applet exist until 1607
 */
 #include <windows.h>
 #include <shlwapi.h>
@@ -238,10 +240,11 @@ static void LogBurst(volatile LONG64* tick, const WCHAR* text) {
     LONG64 now = (LONG64)GetTickCount64();
     if (now - InterlockedExchange64(tick, now) > 5000) Wh_Log(L"%s", text);
 }
-
+static bool AppletExists(const WCHAR* clsid);
 static void LoadSettings() {
-    for (auto& h : g_hidden) {
-        InterlockedExchange(&h.enabled, Wh_GetIntSetting(h.setting) ? 1 : 0);
+        for (auto& h : g_hidden) {
+        bool on = Wh_GetIntSetting(h.setting) && AppletExists(h.guid + 2);
+        InterlockedExchange(&h.enabled, on ? 1 : 0);
     }
     InterlockedExchange(&g_classicLinks,
                         Wh_GetIntSetting(L"personalization.ClassicPersonalizationLinks") ? 1 : 0);
@@ -534,8 +537,18 @@ static bool ClsidFilesPresent(const WCHAR* clsid) {
     }
     return true;
 }
-
-static bool FindClassicApplet(const WCHAR* name) {
+static bool AppletExists(const WCHAR* clsid) {
+    WCHAR sub[64];
+    _snwprintf(sub, ARRAYSIZE(sub), L"CLSID\\%ls", clsid);
+    sub[ARRAYSIZE(sub) - 1] = 0;
+    HKEY key;
+    if (RegOpenKeyExW(HKEY_CLASSES_ROOT, sub, 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return false;
+    }
+    RegCloseKey(key);
+    return ClsidFilesPresent(clsid);
+}
+static bool FindApplet(const WCHAR* name) {
     static const HKEY roots[] = {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER};
     for (HKEY root : roots) {
         HKEY hKey = nullptr;
@@ -597,7 +610,7 @@ static bool AppletInstalled(const WCHAR* name) {
         ReleaseSRWLockExclusive(&g_nameCacheLock);
     }
 
-    bool exists = FindClassicApplet(name);
+    bool exists = FindApplet(name);
 
     if (cacheable) {
         AcquireSRWLockExclusive(&g_nameCacheLock);
