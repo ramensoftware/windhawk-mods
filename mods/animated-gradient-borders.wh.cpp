@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.29
+// @version         2.30
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -1030,6 +1030,21 @@
   $name:it-IT: Tema festivo
   $name:es-ES: Tema festivo
 - behavior:
+  - trayIcon: true
+    $name: Tray Icon
+    $name:pt-PT: Ícone na bandeja do Windows
+    $name:pt-BR: Ícone na bandeja do Windows
+    $name:fr-FR: Icône dans la zone de notification
+    $name:de-DE: Symbol im Infobereich
+    $name:it-IT: Icona nell'area di notifica
+    $name:es-ES: Icono en la bandeja del sistema
+    $description: Icon in the taskbar corner to switch the borders on and off with a click. Right-click it for the active window only, the current program, Game Mode, colors, animation, line and festive themes. A choice made there stays until you change the same setting here. If you do not see it, look among the hidden icons.
+    $description:pt-PT: Ícone junto ao relógio para ligar e desligar os contornos com um clique. Clica com o botão direito para mostrar só na janela ativa, excluir o programa atual, o Modo jogo, as cores, a animação, a linha e os temas festivos. O que escolheres lá fica até mudares a mesma definição aqui. Se não o vires, procura nos ícones ocultos.
+    $description:pt-BR: Ícone perto do relógio para ativar e desativar as bordas com um clique. Clique com o botão direito para mostrar só na janela ativa, excluir o programa atual, o Modo jogo, as cores, a animação, a linha e os temas festivos. O que você escolher ali vale até mudar a mesma configuração aqui. Se não aparecer, procure nos ícones ocultos.
+    $description:fr-FR: Icône près de l'horloge pour activer ou désactiver les bordures d'un clic. Clic droit pour la fenêtre active seule, le programme actuel, le Mode jeu, les couleurs, l'animation, le trait et les thèmes festifs. Un choix fait dans ce menu reste valable jusqu'à ce que vous changiez le même paramètre ici. Si vous ne la voyez pas, regardez parmi les icônes masquées.
+    $description:de-DE: Symbol neben der Uhr, um die Rahmen mit einem Klick ein- und auszuschalten. Rechtsklick für nur das aktive Fenster, das aktuelle Programm, Spielmodus, Farben, Animation, Linie und festliche Themen. Eine dort getroffene Auswahl gilt, bis Sie dieselbe Einstellung hier ändern. Falls es nicht zu sehen ist, schauen Sie bei den ausgeblendeten Symbolen nach.
+    $description:it-IT: Icona vicino all'orologio per attivare e disattivare i bordi con un clic. Fai clic con il pulsante destro per solo la finestra attiva, il programma corrente, Modalità gioco, colori, animazione, linea e temi festivi. Una scelta fatta lì vale finché non cambi la stessa impostazione qui. Se non la vedi, cerca tra le icone nascoste.
+    $description:es-ES: Icono junto al reloj para activar y desactivar los bordes con un clic. Haz clic con el botón derecho para solo la ventana activa, el programa actual, el Modo juego, los colores, la animación, la línea y los temas festivos. Lo que elijas allí se mantiene hasta que cambies el mismo ajuste aquí. Si no lo ves, busca entre los iconos ocultos.
   - keepFocusOnShell: true
     $name: Keep Active Look While Using the Taskbar
     $name:pt-PT: Manter o aspeto ativo ao usar a barra de tarefas
@@ -1106,173 +1121,231 @@
 
 ![Demo](https://raw.githubusercontent.com/amix4all/animated-gradient-borders/master/animated-gradient-borders/demo_border.gif)
 
-Adds a rounded, animated border around eligible application windows, with
-configurable rainbow, custom-gradient, or solid colors for active and inactive
-windows. Fullscreen, borderless and maximized windows are supported; menus,
-context menus, suggestions, tooltips, and other transient popup windows are
-excluded. Exclusive fullscreen modes may bypass desktop overlays.
-The settings are grouped into sections: border, corners, fullscreen and maximized
-windows, colors and opacity, border animation, festive theme, and behavior and
-exclusions.
-Also included: color presets (Sunset, Ocean, Aurora, Neon, Fire, Candy), a pulsing
-glow, active and inactive opacity, a fade-in effect, four border animations
-(rotate, sweep, flow, breathe) with animated dashes, a per-program exclusion
-list, borders that stay inside the screen edges and above the taskbar, borders on
-system tools such as Task Manager and Magnifier (not on the Windows 11 touch
-keyboard), and an active look that stays on the last window while you use the
-taskbar.
-Corners: on Windows 11 the mod can set the corner style of the windows
-themselves, but Windows only offers default, rounded, slightly rounded and
-square. Border Corner Radius (0 to 45) changes the border only; use a mod such as
-Custom Window Corner Radius if you want another radius on the windows. Fullscreen
-and maximized windows can get rounded corners through small black corner masks
-drawn on top (turn them off for games).
-Game Mode (off by default) hides every border and pauses the mod while a
-fullscreen game or video is active.
-Festive themes decorate the border with Christmas lights, snow, New Year
-sparkles, Halloween, hearts, Easter eggs or the four seasons, chosen by hand or by
-date. Animations stop when Windows animation effects are turned off.
-The mod runs in its own dedicated process, so it never loads into Explorer.
+Draws a rounded, animated border around your windows, so you always see which one
+is active. The settings are in English, Portuguese, French, German, Italian and
+Spanish.
+
+Também em português, mais abaixo · Aussi en français · Auch auf Deutsch · Anche in
+italiano · También en español
+
+### Features
+
+- **Colors:** rainbow, six presets (Sunset, Ocean, Aurora, Neon, Fire, Candy), your
+  own gradient or a solid color, with separate styles for active and inactive
+  windows.
+- **Animation:** rotate, sweep, flow or breathe, plus animated dashes and a pulsing
+  glow.
+- **Festive themes:** Christmas lights, snow, New Year sparkles, Halloween, hearts,
+  Easter eggs or the four seasons, chosen by hand or by date.
+- **Tray icon:** click it to switch the borders on and off; right-click it for the
+  settings people change most, such as no border on the current program.
+- **Game Mode** (off by default): hides every border and pauses the mod while a
+  fullscreen game or video is active.
+
+### Good to know
+
+- **Window corners:** Windows 11 only offers default, rounded, slightly rounded and
+  square. Border Corner Radius (0 to 45) changes the border only; for another radius
+  on the windows, use a mod such as Custom Window Corner Radius.
+- **Fullscreen and maximized windows** get rounded corners through small black masks
+  drawn on top. Turn them off if they bother you in games.
+- **No border:** menus, tooltips and other popups never get one, and neither does the
+  Windows 11 touch keyboard. Games in exclusive fullscreen may not show it.
+- Animations stop when Windows animation effects are turned off.
+- The mod runs in its own process, so it never loads into Explorer.
 
 ## Português
 
-# Contornos Animados de Janelas com Degradé
+Desenha um contorno arredondado e animado à volta das janelas, para veres sempre
+qual está ativa.
 
-Adiciona um contorno arredondado com degradé arco-íris animado às janelas de
-aplicações elegíveis, com cores em arco-íris, degradé personalizado ou sólidas
-para as janelas ativas e inativas. São suportadas janelas em ecrã inteiro, sem
-margens e maximizadas; menus, menus de contexto, sugestões, dicas e outras
-janelas pop-up transitórias ficam excluídos. Os modos de ecrã inteiro exclusivos
-podem ignorar as sobreposições do ambiente de trabalho.
-As definições estão em secções: contorno, cantos, ecrã inteiro e janelas
-maximizadas, cores e opacidade, animação do contorno, tema festivo e
-comportamento e exclusões.
-Inclui ainda predefinições de cor (Pôr do sol, Oceano, Aurora, Néon, Fogo e
-Algodão doce), brilho pulsante, opacidade, efeito de desvanecimento, quatro
-animações do contorno (rodar, varrer, fluir, respirar) com tracejados animados,
-lista de programas excluídos, contornos que ficam dentro do ecrã e acima da barra
-de tarefas, contornos nas ferramentas do sistema, como o Gestor de Tarefas e a
-Lupa (não no teclado tátil do Windows 11), e um aspeto ativo que fica na última
-janela enquanto usas a barra de tarefas.
-Cantos: no Windows 11 o mod pode definir o estilo dos cantos das próprias
-janelas, mas o Windows só permite predefinido, arredondado, pouco arredondado e
-reto. O raio dos cantos do contorno (0 a 45) muda só o contorno; usa um mod como o
-Custom Window Corner Radius para outro raio nas janelas. As janelas em ecrã
-inteiro e maximizadas podem ter cantos arredondados com pequenas máscaras pretas
-desenhadas por cima (desliga nos jogos).
-O Modo jogo (desligado por defeito) esconde todos os contornos e pausa o mod
-enquanto um jogo ou vídeo em ecrã inteiro está ativo.
-Os temas festivos decoram o contorno com luzes de Natal, neve, brilhos de Ano
-Novo, Halloween, corações, ovos de Páscoa ou as quatro estações, à escolha ou
-pela data. As animações param quando os efeitos de animação do Windows estão
-desligados.
+### Funções
+
+- **Cores:** arco-íris, seis predefinições (Pôr do sol, Oceano, Aurora, Néon, Fogo e
+  Algodão doce), um degradé teu ou uma cor sólida, com estilos separados para as
+  janelas ativas e inativas.
+- **Animação:** rodar, varrer, fluir ou respirar, com tracejados animados e brilho
+  pulsante.
+- **Temas festivos:** luzes de Natal, neve, brilhos de Ano Novo, Halloween, corações,
+  ovos de Páscoa ou as quatro estações, à escolha ou pela data.
+- **Ícone na bandeja:** um clique liga e desliga os contornos; o botão direito abre o
+  que mais se muda, como tirar o contorno ao programa atual.
+- **Modo jogo** (desligado por defeito): esconde todos os contornos e pausa o mod
+  enquanto um jogo ou vídeo em ecrã inteiro está ativo.
+
+### Bom saber
+
+- **Cantos das janelas:** o Windows 11 só permite predefinido, arredondado, pouco
+  arredondado e reto. O raio dos cantos do contorno (0 a 45) muda só o contorno; para
+  outro raio nas janelas, usa um mod como o Custom Window Corner Radius.
+- **As janelas em ecrã inteiro e maximizadas** ficam com cantos arredondados graças a
+  pequenas máscaras pretas desenhadas por cima. Desliga-as se incomodarem nos jogos.
+- **Sem contorno:** os menus, as dicas e outras janelas pop-up nunca o têm, nem o
+  teclado tátil do Windows 11. Os jogos em ecrã inteiro exclusivo podem não o mostrar.
+- As animações param quando os efeitos de animação do Windows estão desligados.
+- O mod corre num processo próprio, por isso nunca é carregado no Explorador.
 
 ## Português (Brasil)
 
-# Bordas Animadas com Gradiente para Janelas
+Desenha uma borda arredondada e animada em volta das janelas, para você sempre ver
+qual está ativa.
 
-Adiciona bordas arredondadas com gradiente arco-íris animado às janelas de
-aplicativos compatíveis. Janelas em tela cheia, sem bordas e maximizadas são
-compatíveis; menus, menus de contexto, sugestões, dicas e outras janelas pop-up
-temporárias ficam excluídos. As configurações estão em seções: borda, cantos,
-tela cheia e janelas maximizadas, cores e opacidade, animação da borda, tema
-festivo e comportamento e exclusões.
-Há também predefinições de cor (Pôr do sol, Oceano, Aurora, Neon, Fogo e
-Algodão-doce), brilho pulsante, opacidade, efeito de surgimento gradual, quatro
-animações da borda com tracejados animados e lista de programas excluídos.
-No Windows 11 o mod pode definir o estilo dos cantos das janelas, mas o Windows só
-permite padrão, arredondado, pouco arredondado e reto; o raio dos cantos da borda
-(0 a 45) muda só a borda. Janelas em tela cheia e maximizadas podem ter cantos
-arredondados com pequenas máscaras pretas (desligue nos jogos). Temas festivos e
-das estações decoram a borda, à escolha ou pela data. O Modo jogo (desligado por
-padrão) esconde todas as bordas e pausa o mod enquanto um jogo ou vídeo em tela
-cheia está ativo.
+### Recursos
+
+- **Cores:** arco-íris, seis predefinições (Pôr do sol, Oceano, Aurora, Neon, Fogo e
+  Algodão-doce), um gradiente seu ou uma cor sólida, com estilos separados para as
+  janelas ativas e inativas.
+- **Animação:** rotação, balanço, fluxo ou respirar, com tracejados animados e brilho
+  pulsante.
+- **Temas festivos:** luzes de Natal, neve, brilhos de Ano Novo, Halloween, corações,
+  ovos de Páscoa ou as quatro estações, à escolha ou pela data.
+- **Ícone na bandeja:** um clique ativa e desativa as bordas; o botão direito abre o
+  que mais se muda, como tirar a borda do programa atual.
+- **Modo jogo** (desligado por padrão): esconde todas as bordas e pausa o mod enquanto
+  um jogo ou vídeo em tela cheia está ativo.
+
+### Bom saber
+
+- **Cantos das janelas:** o Windows 11 só permite padrão, arredondado, pouco
+  arredondado e reto. O raio dos cantos da borda (0 a 45) muda só a borda; para outro
+  raio nas janelas, use um mod como o Custom Window Corner Radius.
+- **As janelas em tela cheia e maximizadas** ganham cantos arredondados com pequenas
+  máscaras pretas desenhadas por cima. Desligue-as se incomodarem nos jogos.
+- **Sem borda:** menus, dicas e outras janelas pop-up nunca têm borda, nem o teclado de
+  toque do Windows 11. Jogos em tela cheia exclusiva podem não mostrá-la.
+- As animações param quando os efeitos de animação do Windows estão desligados.
+- O mod roda em um processo próprio, por isso nunca é carregado no Explorer.
 
 ## Français
 
-# Bordures animées en dégradé pour fenêtres
+Dessine une bordure arrondie et animée autour des fenêtres, pour toujours voir
+laquelle est active.
 
-Ajoute une bordure arrondie animée en dégradé arc-en-ciel autour des fenêtres
-d'applications prises en charge. Les fenêtres plein écran, sans bordure et
-agrandies sont prises en charge ; les menus, menus contextuels et fenêtres
-utilitaires restent exclus. Les paramètres sont regroupés en sections : bordure,
-coins, plein écran et fenêtres agrandies, couleurs et opacité, animation du
-contour, thème festif, comportement et exclusions.
-Sont aussi disponibles : préréglages de couleurs (Coucher de soleil, Océan,
-Aurore, Néon, Feu, Bonbon), lueur pulsante, opacité, apparition en fondu, quatre
-animations avec tirets animés et liste de programmes exclus.
-Sous Windows 11, le mod peut régler le style des coins des fenêtres, mais Windows
-ne propose que par défaut, arrondi, légèrement arrondi et carré ; le rayon des
-coins du contour (0 à 45) ne change que la bordure. Les fenêtres plein écran et
-agrandies peuvent avoir des coins arrondis grâce à de petits masques noirs (à
-désactiver pour les jeux). Des thèmes festifs et saisonniers décorent la bordure,
-au choix ou selon la date. Le Mode jeu (désactivé par défaut) masque toutes les
-bordures et met le mod en pause tant qu'un jeu ou une vidéo plein écran est actif.
+### Fonctions
+
+- **Couleurs :** arc-en-ciel, six préréglages (Coucher de soleil, Océan, Aurore, Néon,
+  Feu, Bonbon), votre propre dégradé ou une couleur unie, avec des styles séparés pour
+  les fenêtres actives et inactives.
+- **Animation :** rotation, balancement, flux ou respiration, avec des tirets animés et
+  une lueur pulsante.
+- **Thèmes festifs :** lumières de Noël, neige, étincelles du Nouvel An, Halloween,
+  cœurs, œufs de Pâques ou les quatre saisons, au choix ou selon la date.
+- **Icône de la zone de notification :** un clic active ou désactive les bordures ; le
+  clic droit donne accès aux réglages les plus courants, comme retirer la bordure du
+  programme actuel.
+- **Mode jeu** (désactivé par défaut) : masque toutes les bordures et met le mod en
+  pause tant qu'un jeu ou une vidéo plein écran est actif.
+
+### Bon à savoir
+
+- **Coins des fenêtres :** Windows 11 ne propose que par défaut, arrondi, légèrement
+  arrondi et carré. Le rayon des coins du contour (0 à 45) ne change que la bordure ;
+  pour un autre rayon, utilisez un mod comme Custom Window Corner Radius.
+- **Les fenêtres plein écran et agrandies** ont des coins arrondis grâce à de petits
+  masques noirs. Désactivez-les s'ils vous gênent dans les jeux.
+- **Sans bordure :** les menus, les infobulles et les autres fenêtres contextuelles
+  n'en ont jamais, tout comme le clavier tactile de Windows 11. Les jeux en plein écran
+  exclusif peuvent ne pas l'afficher.
+- Les animations s'arrêtent quand les effets d'animation de Windows sont désactivés.
+- Le mod fonctionne dans son propre processus et n'est jamais chargé dans
+  l'Explorateur.
 
 ## Deutsch
 
-# Animierte Farbverlaufsrahmen für Fenster
+Zeichnet einen abgerundeten, animierten Rahmen um die Fenster, damit Sie immer sehen,
+welches aktiv ist.
 
-Fügt einen abgerundeten, animierten Regenbogen-Farbverlaufsrahmen um unterstützte
-Anwendungsfenster hinzu. Vollbild-, randlose und maximierte Fenster werden
-unterstützt; Menüs, Kontextmenüs und Hilfsfenster bleiben ausgeschlossen. Die
-Einstellungen sind in Abschnitte gegliedert: Rahmen, Ecken, Vollbild und
-maximierte Fenster, Farben und Deckkraft, Rahmenanimation, festliches Thema sowie
-Verhalten und Ausnahmen.
-Außerdem enthalten: Farbvorgaben (Sonnenuntergang, Ozean, Aurora, Neon, Feuer,
-Zuckerwatte), pulsierender Leuchteffekt, Deckkraft, Einblendeffekt, vier
-Rahmenanimationen mit animierten Strichen und eine Ausschlussliste.
-Unter Windows 11 kann der Mod den Eckenstil der Fenster setzen, aber Windows
-bietet nur Standard, abgerundet, leicht abgerundet und eckig; der Eckenradius des
-Rahmens (0 bis 45) ändert nur den Rahmen. Vollbild- und maximierte Fenster können
-über kleine schwarze Eckenmasken abgerundete Ecken erhalten (bei Spielen
-ausschalten). Festliche Themen und Jahreszeiten schmücken den Rahmen, von Hand
-oder nach Datum. Der Spielmodus (standardmäßig aus) blendet alle Rahmen aus und
-pausiert den Mod, solange ein Vollbildspiel oder -video aktiv ist.
+### Funktionen
+
+- **Farben:** Regenbogen, sechs Vorgaben (Sonnenuntergang, Ozean, Aurora, Neon, Feuer,
+  Zuckerwatte), ein eigener Verlauf oder eine einzelne Farbe, getrennt für aktive und
+  inaktive Fenster.
+- **Animation:** Drehen, Schwingen, Fließen oder Atmen, dazu animierte Striche und ein
+  pulsierender Leuchteffekt.
+- **Festliche Themen:** Weihnachtslichter, Schnee, Neujahrsfunken, Halloween, Herzen,
+  Ostereier oder die vier Jahreszeiten, von Hand oder nach Datum.
+- **Symbol im Infobereich:** Ein Klick schaltet die Rahmen ein und aus; ein Rechtsklick
+  öffnet die häufigsten Einstellungen, etwa kein Rahmen beim aktuellen Programm.
+- **Spielmodus** (standardmäßig aus): blendet alle Rahmen aus und pausiert den Mod,
+  solange ein Vollbildspiel oder -video aktiv ist.
+
+### Gut zu wissen
+
+- **Fensterecken:** Windows 11 bietet nur Standard, abgerundet, leicht abgerundet und
+  eckig. Der Eckenradius des Rahmens (0 bis 45) ändert nur den Rahmen; für einen anderen
+  Radius der Fenster gibt es Mods wie Custom Window Corner Radius.
+- **Vollbild- und maximierte Fenster** erhalten abgerundete Ecken durch kleine schwarze
+  Masken. Schalten Sie sie aus, falls sie in Spielen stören.
+- **Ohne Rahmen:** Menüs, Tooltips und andere Popups haben nie einen, ebenso die
+  Bildschirmtastatur für Touch in Windows 11. Spiele im exklusiven Vollbild zeigen ihn
+  möglicherweise nicht.
+- Animationen stoppen, wenn die Animationseffekte von Windows ausgeschaltet sind.
+- Der Mod läuft in einem eigenen Prozess und wird nie in den Explorer geladen.
 
 ## Italiano
 
-# Bordi animati con sfumatura per finestre
+Disegna un bordo arrotondato e animato attorno alle finestre, per vedere sempre quale
+è attiva.
 
-Aggiunge un bordo arrotondato animato con sfumatura arcobaleno alle finestre
-supportate. Sono supportate le finestre a schermo intero, senza bordi e
-ingrandite; menu, menu contestuali e finestre di utilità restano esclusi. Le
-impostazioni sono divise in sezioni: bordo, angoli, schermo intero e finestre
-ingrandite, colori e opacità, animazione del bordo, tema festivo, comportamento
-ed esclusioni.
-Sono inclusi anche preset di colore (Tramonto, Oceano, Aurora, Neon, Fuoco,
-Caramella), bagliore pulsante, opacità, dissolvenza in entrata, quattro animazioni
-del bordo con tratti animati ed elenco dei programmi esclusi.
-Su Windows 11 il mod può impostare lo stile degli angoli delle finestre, ma
-Windows offre solo predefinito, arrotondato, leggermente arrotondato e quadrato;
-il raggio degli angoli del bordo (da 0 a 45) cambia solo il bordo. Le finestre a
-schermo intero e ingrandite possono avere angoli arrotondati con piccole maschere
-nere (disattiva nei giochi). Temi festivi e stagionali decorano il bordo, a
-scelta o in base alla data. La Modalità gioco (disattivata per impostazione
-predefinita) nasconde tutti i bordi e mette in pausa il mod mentre è attivo un
-gioco o un video a schermo intero.
+### Funzioni
+
+- **Colori:** arcobaleno, sei preset (Tramonto, Oceano, Aurora, Neon, Fuoco,
+  Caramella), una sfumatura personale o un colore unico, con stili separati per le
+  finestre attive e inattive.
+- **Animazione:** rotazione, oscillazione, flusso o respiro, con tratti animati e
+  bagliore pulsante.
+- **Temi festivi:** luci di Natale, neve, scintille di Capodanno, Halloween, cuori, uova
+  di Pasqua o le quattro stagioni, a scelta o in base alla data.
+- **Icona nell'area di notifica:** un clic attiva e disattiva i bordi; il pulsante
+  destro apre le impostazioni più usate, come togliere il bordo al programma corrente.
+- **Modalità gioco** (disattivata per impostazione predefinita): nasconde tutti i bordi
+  e mette in pausa il mod mentre è attivo un gioco o un video a schermo intero.
+
+### Buono a sapersi
+
+- **Angoli delle finestre:** Windows 11 offre solo predefinito, arrotondato, leggermente
+  arrotondato e quadrato. Il raggio degli angoli del bordo (da 0 a 45) cambia solo il
+  bordo; per un altro raggio usa un mod come Custom Window Corner Radius.
+- **Le finestre a schermo intero e ingrandite** hanno angoli arrotondati grazie a
+  piccole maschere nere. Disattivale se danno fastidio nei giochi.
+- **Senza bordo:** menu, suggerimenti e altre finestre popup non lo hanno mai, e nemmeno
+  la tastiera touch di Windows 11. I giochi a schermo intero esclusivo potrebbero non
+  mostrarlo.
+- Le animazioni si fermano quando gli effetti di animazione di Windows sono disattivati.
+- Il mod funziona in un processo proprio e non viene mai caricato in Esplora file.
 
 ## Español
 
-# Bordes animados con degradado para ventanas
+Dibuja un borde redondeado y animado alrededor de las ventanas, para que siempre veas
+cuál está activa.
 
-Añade un borde redondeado animado con degradado arcoíris a las ventanas de
-aplicaciones compatibles. Se admiten ventanas a pantalla completa, sin bordes y
-maximizadas; los menús, los menús contextuales y las ventanas auxiliares siguen
-excluidos. La configuración se divide en secciones: borde, esquinas, pantalla
-completa y ventanas maximizadas, colores y opacidad, animación del borde, tema
-festivo y comportamiento y exclusiones.
-Incluye además preajustes de color (Atardecer, Océano, Aurora, Neón, Fuego,
-Algodón de azúcar), resplandor pulsante, opacidad, aparición gradual, cuatro
-animaciones del borde con guiones animados y lista de programas excluidos.
-En Windows 11 el mod puede fijar el estilo de las esquinas de las ventanas, pero
-Windows solo ofrece predeterminado, redondeado, poco redondeado y cuadrado; el
-radio de las esquinas del borde (0 a 45) solo cambia el borde. Las ventanas a
-pantalla completa y maximizadas pueden tener esquinas redondeadas con pequeñas
-máscaras negras (desactiva en juegos). Temas festivos y de estaciones decoran el
-borde, a elección o por fecha. El Modo juego (desactivado de forma predeterminada)
-oculta todos los bordes y pausa el mod mientras haya un juego o vídeo a pantalla
-completa activo.
+### Funciones
+
+- **Colores:** arcoíris, seis preajustes (Atardecer, Océano, Aurora, Neón, Fuego,
+  Algodón de azúcar), un degradado propio o un color sólido, con estilos separados para
+  las ventanas activas e inactivas.
+- **Animación:** rotación, balanceo, flujo o respiración, con guiones animados y
+  resplandor pulsante.
+- **Temas festivos:** luces de Navidad, nieve, destellos de Año Nuevo, Halloween,
+  corazones, huevos de Pascua o las cuatro estaciones, a elección o por fecha.
+- **Icono en la bandeja:** un clic activa y desactiva los bordes; el botón derecho abre
+  los ajustes más usados, como quitar el borde al programa actual.
+- **Modo juego** (desactivado de forma predeterminada): oculta todos los bordes y pausa
+  el mod mientras haya un juego o vídeo a pantalla completa activo.
+
+### Conviene saber
+
+- **Esquinas de las ventanas:** Windows 11 solo ofrece predeterminado, redondeado, poco
+  redondeado y cuadrado. El radio de las esquinas del borde (0 a 45) solo cambia el
+  borde; para otro radio usa un mod como Custom Window Corner Radius.
+- **Las ventanas a pantalla completa y maximizadas** tienen esquinas redondeadas gracias
+  a pequeñas máscaras negras. Desactívalas si molestan en los juegos.
+- **Sin borde:** los menús, las sugerencias y otras ventanas emergentes nunca lo tienen,
+  ni tampoco el teclado táctil de Windows 11. Los juegos a pantalla completa exclusiva
+  pueden no mostrarlo.
+- Las animaciones se detienen cuando los efectos de animación de Windows están
+  desactivados.
+- El mod se ejecuta en su propio proceso y nunca se carga en el Explorador.
 */
 // ==/WindhawkModReadme==
 
@@ -1344,6 +1417,7 @@ struct {
     bool fadeIn;
     bool skipFullscreen;
     bool gameMode;
+    bool bordersOn;  // switched with the tray icon
     bool showOnMaximized;
     bool keepFocusOnShell;
     bool taskbarYield;
@@ -1363,7 +1437,8 @@ std::atomic<bool> g_syncMessageQueued{false};
 std::atomic<ULONGLONG> g_lastLocationSync{0};
 HWINEVENTHOOK g_winEventHooks[5] = {};
 ULONGLONG g_lastForegroundCheck = 0;
-HWND g_lastActiveWnd = nullptr;  // last window that was active, outside the shell
+std::atomic<HWND> g_lastUserWnd{nullptr};  // the program the menu of the tray icon refers to
+HWND g_lastActiveWnd = nullptr;            // last window that was active, outside the shell
 HANDLE g_workerThread = nullptr;
 DWORD g_workerThreadId = 0;
 std::atomic<bool> g_running{false};
@@ -1379,8 +1454,10 @@ uint32_t g_settingsGeneration = 1;
 // Scale (monitor DPI / 96) of the overlay being updated or drawn. Sizes in the
 // settings are in device-independent pixels, so they follow the monitor scale.
 float g_dpiScale = 1.0f;
-// Game Mode: everything is hidden and at rest while a fullscreen window is active.
-bool g_gamePaused = false;
+// Everything is hidden and at rest while a fullscreen window is active (Game Mode)
+// or while the borders are switched off with the tray icon.
+enum class PauseReason { None, Game, Off };
+PauseReason g_pauseReason = PauseReason::None;
 // Set when the GPU device was lost; the worker then recreates its resources.
 bool g_deviceLost = false;
 // True while Windows animation effects are off and the mod respects that.
@@ -1735,6 +1812,21 @@ struct ProcessCacheEntry {
 };
 std::unordered_map<DWORD, ProcessCacheEntry> g_processCache;
 
+// The lowercase executable name of a process, or an empty string if unknown.
+std::wstring GetProcessExeName(DWORD pid) {
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return std::wstring();
+    std::wstring path(MAX_PATH, L'\0');
+    DWORD size = MAX_PATH;
+    const bool found = QueryFullProcessImageNameW(process, 0, path.data(), &size);
+    CloseHandle(process);
+    if (!found) return std::wstring();
+    path.resize(size);
+    std::wstring exeName = path.substr(path.find_last_of(L"\\/") + 1);
+    CharLowerBuffW(exeName.data(), (DWORD)exeName.size());
+    return exeName;
+}
+
 // Looks the process up by its executable name: whether the user excluded it,
 // and whether it is one of the system tools covered by the "Show Border on
 // System Tools" setting. Executable names are cheap to match and, unlike window
@@ -1751,23 +1843,13 @@ void GetProcessFlags(DWORD pid, bool& excluded, bool& systemTool) {
 
     excluded = false;
     systemTool = false;
-    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (hProc) {
-        std::wstring procPath(MAX_PATH, L'\0');
-        DWORD size = MAX_PATH;
-        if (QueryFullProcessImageNameW(hProc, 0, procPath.data(), &size)) {
-            procPath.resize(size);
-            size_t slash = procPath.find_last_of(L"\\/");
-            std::wstring exeName =
-                slash == std::wstring::npos ? procPath : procPath.substr(slash + 1);
-            CharLowerBuffW(exeName.data(), (DWORD)exeName.size());
-            excluded =
-                std::find(g_settings.excludedProcesses.begin(), g_settings.excludedProcesses.end(),
-                          exeName) != g_settings.excludedProcesses.end();
-            systemTool =
-                exeName == L"osk.exe" || exeName == L"magnify.exe" || exeName == L"taskmgr.exe";
-        }
-        CloseHandle(hProc);
+    const std::wstring exeName = GetProcessExeName(pid);
+    if (!exeName.empty()) {
+        excluded =
+            std::find(g_settings.excludedProcesses.begin(), g_settings.excludedProcesses.end(),
+                      exeName) != g_settings.excludedProcesses.end();
+        systemTool =
+            exeName == L"osk.exe" || exeName == L"magnify.exe" || exeName == L"taskmgr.exe";
     }
 
     if (g_processCache.size() > 1024) g_processCache.clear();
@@ -3476,6 +3558,7 @@ bool IsShellFocusWindow(HWND hwnd) {
         L"MultitaskingViewFrame",
         L"TaskSwitcherWnd",
         L"Shell_InputSwitchTopLevelWindow",
+        L"WindhawkAnimatedGradientBordersTray",  // owns the menu of the tray icon
     };
     bool result = false;
     for (const wchar_t* cls : classes) {
@@ -3605,23 +3688,30 @@ bool IsFullscreenAppActive() {
            IsOpaqueWindow(wnd) && !IsShellFocusWindow(wnd);
 }
 
-// Starts or ends the Game Mode pause and returns whether the mod is paused.
-bool UpdateGamePause() {
-    const bool pause = g_settings.gameMode && IsFullscreenAppActive();
-    if (pause == g_gamePaused) return pause;
-    g_gamePaused = pause;
-    if (pause) {
-        for (auto& overlay : *g_overlays) {
-            HideCornerMasks(overlay);
-            ShowWindow(overlay.overlayWnd, SW_HIDE);
-            overlay.hasBounds = false;
-            overlay.fadeStart = 0;
-            overlay.hasLastKey = false;
+// Starts or ends a pause and returns whether the mod is paused.
+bool UpdatePause() {
+    const PauseReason reason = !g_settings.bordersOn                            ? PauseReason::Off
+                               : g_settings.gameMode && IsFullscreenAppActive() ? PauseReason::Game
+                                                                                : PauseReason::None;
+    if (reason != g_pauseReason) {
+        g_pauseReason = reason;
+        if (reason == PauseReason::None) {
+            RequestSync();  // windows may have come and gone in the meantime
+        } else {
+            for (auto& overlay : *g_overlays) {
+                HideCornerMasks(overlay);
+                ShowWindow(overlay.overlayWnd, SW_HIDE);
+                overlay.hasBounds = false;
+                overlay.fadeStart = 0;
+                overlay.hasLastKey = false;
+                if (reason == PauseReason::Off) {
+                    RestoreWindowCorners(overlay);
+                    overlay.cornersGeneration = 0;  // apply them again afterwards
+                }
+            }
         }
-    } else {
-        RequestSync();  // windows may have come and gone in the meantime
     }
-    return pause;
+    return reason != PauseReason::None;
 }
 
 void RenderAllOverlays() {
@@ -3655,7 +3745,14 @@ void RenderAllOverlays() {
     g_lastTick = now;
     g_frameTick = now;
 
-    if (UpdateGamePause()) return;
+    if (HWND wnd = GetForegroundWindow()) {
+        wchar_t cls[32] = {};
+        GetClassNameW(wnd, cls, ARRAYSIZE(cls));
+        // Folder windows belong to the shell process, but they are programs here.
+        if (wcscmp(cls, L"CabinetWClass") == 0 || !IsShellFocusWindow(wnd)) g_lastUserWnd = wnd;
+    }
+
+    if (UpdatePause()) return;
 
     if (g_deviceLost) {
         // Retry at most once per second until the GPU is back.
@@ -3713,7 +3810,9 @@ void RenderAllOverlays() {
         overlay.isForeground = isActive;
         UpdateOverlayPosition(overlay);
         const bool animated =
-            (isActive ? g_settings.animateActive : g_settings.animateInactive) && !g_reduceMotion;
+            (isActive ? g_settings.animateActive && g_settings.activeOpacity > 0
+                      : g_settings.animateInactive && g_settings.inactiveOpacity > 0) &&
+            !g_reduceMotion;
         float angle = animated ? (isActive ? g_currentAngle : g_currentAngleInactive) : 45.0f;
         if (RenderFrame(overlay, angle, isActive)) presented = true;
     }
@@ -3738,7 +3837,7 @@ void RenderAllOverlays() {
 
 void SyncOverlays() {
     if (!g_running) return;
-    if (UpdateGamePause()) return;
+    if (UpdatePause()) return;
     // Without a working graphics device no overlay can be created.
     if (!g_d3dDevice || !g_dxgiFactory || !g_dcompDevice) return;
 
@@ -3901,9 +4000,9 @@ void RunFrameLoop() {
             RenderAllOverlays();
             // While paused only the end of the pause is looked for; a change of the
             // active window is also noticed right away, through its event.
-            const int fps = g_gamePaused         ? 5
-                            : g_settings.fps > 0 ? std::min(g_settings.fps, 240)
-                                                 : 60;
+            const int fps = g_pauseReason != PauseReason::None ? 5
+                            : g_settings.fps > 0               ? std::min(g_settings.fps, 240)
+                                                               : 60;
             // Frames that were missed are skipped, and the thread always rests a little.
             nextFrame = std::max(nextFrame + frequency.QuadPart / fps,
                                  counter() + frequency.QuadPart / 1000);
@@ -4005,19 +4104,775 @@ DWORD WINAPI OverlayThreadProc(LPVOID) {
     return finish(0);
 }
 
+// One program of the exclusion list in Windhawk, in lowercase and without quotes
+// around it. Empty at the end of the list.
+std::wstring ReadExcludedProcess(int index) {
+    PCWSTR rawName = Wh_GetStringSetting(L"behavior.excludedProcesses[%d]", index);
+    std::wstring name = rawName;
+    Wh_FreeStringSetting(rawName);
+    if (name.empty()) return name;
+    const size_t first = name.find_first_not_of(L" \t\"");
+    // A line with only spaces is not the end of the list and matches no program.
+    if (first == std::wstring::npos) return L" ";
+    name = name.substr(first, name.find_last_not_of(L" \t\"") - first + 1);
+    CharLowerBuffW(name.data(), (DWORD)name.size());
+    return name;
+}
+
+// ---------------------------------------------------------------------------
+// Tray icon. It lives on its own thread, because an open menu runs its own
+// message loop and would otherwise stop the animation. A mod cannot write to its
+// settings, so what is picked in the menu is kept in the mod's local storage,
+// next to the value the setting had at that moment. Once that setting is changed
+// in Windhawk the two no longer match and the choice is dropped, so the last
+// change always wins.
+// ---------------------------------------------------------------------------
+
+constexpr UINT kTrayIconId = 0x41474201;
+constexpr UINT kTrayCallbackMsg = WM_APP + 10;
+constexpr UINT kTrayRefreshMsg = WM_APP + 11;
+constexpr UINT kTrayStopMsg = WM_APP + 12;
+constexpr UINT_PTR kTrayRetryTimer = 1;
+
+constexpr UINT kCmdToggle = 1;
+constexpr UINT kCmdGameMode = 2;
+constexpr UINT kCmdMaximized = 3;
+constexpr UINT kCmdReset = 4;
+constexpr UINT kCmdOnlyActive = 5;
+constexpr UINT kCmdExclude = 6;
+constexpr UINT kCmdGlowPulse = 7;
+constexpr UINT kCmdOpenWindhawk = 8;
+constexpr UINT kCmdColors = 100;
+constexpr UINT kCmdAnimation = 200;
+constexpr UINT kCmdFestive = 300;
+constexpr UINT kCmdSpeed = 400;
+constexpr UINT kCmdWidth = 500;
+constexpr UINT kCmdLineStyle = 600;
+
+// Texts in the order of GetTrayLanguage.
+struct TrayText {
+    const wchar_t* text[7];
+};
+// One value of a setting and its name in the menu.
+struct TrayOption {
+    const wchar_t* value;
+    TrayText name;
+};
+
+const TrayOption kColorOptions[] = {
+    {L"rainbow",
+     {{L"Rainbow", L"Degradé arco-íris", L"Gradiente arco-íris", L"Arc-en-ciel", L"Regenbogen",
+       L"Arcobaleno", L"Arcoíris"}}},
+    {L"custom",
+     {{L"Custom colors", L"Degradé com cores personalizadas", L"Gradiente com cores personalizadas",
+       L"Couleurs personnalisées", L"Eigene Farben", L"Colori personalizzati",
+       L"Colores personalizados"}}},
+    {L"solid",
+     {{L"Solid color", L"Cor sólida", L"Cor sólida", L"Couleur unie", L"Einfarbig", L"Colore unico",
+       L"Color sólido"}}},
+    {L"sunset",
+     {{L"Sunset", L"Pôr do sol", L"Pôr do sol", L"Coucher de soleil", L"Sonnenuntergang",
+       L"Tramonto", L"Atardecer"}}},
+    {L"ocean", {{L"Ocean", L"Oceano", L"Oceano", L"Océan", L"Ozean", L"Oceano", L"Océano"}}},
+    {L"aurora", {{L"Aurora", L"Aurora", L"Aurora", L"Aurore", L"Aurora", L"Aurora", L"Aurora"}}},
+    {L"neon", {{L"Neon", L"Néon", L"Neon", L"Néon", L"Neon", L"Neon", L"Neón"}}},
+    {L"fire", {{L"Fire", L"Fogo", L"Fogo", L"Feu", L"Feuer", L"Fuoco", L"Fuego"}}},
+    {L"candy",
+     {{L"Candy", L"Algodão doce", L"Algodão-doce", L"Bonbon", L"Zuckerwatte", L"Caramella",
+       L"Algodón de azúcar"}}},
+};
+
+const TrayOption kAnimationOptions[] = {
+    {L"rotate",
+     {{L"Rotate", L"Rotação", L"Rotação", L"Rotation", L"Rotation", L"Rotazione", L"Rotación"}}},
+    {L"sweep",
+     {{L"Sweep (swings back and forth)", L"Balanço (vai e vem)", L"Balanço (vai e vem)",
+       L"Balancement (va-et-vient)", L"Pendeln (hin und her)", L"Oscillazione (avanti e indietro)",
+       L"Balanceo (de ida y vuelta)"}}},
+    {L"slide",
+     {{L"Flow (colors slide along)", L"Fluxo (as cores deslizam)", L"Fluxo (as cores deslizam)",
+       L"Flux (les couleurs glissent)", L"Fluss (Farben gleiten entlang)",
+       L"Flusso (i colori scorrono)", L"Flujo (los colores se deslizan)"}}},
+    {L"breathe",
+     {{L"Breathe (fades in and out)", L"Respirar (esbate e reaparece)",
+       L"Respirar (esmaece e reaparece)", L"Respiration (fondu entrant et sortant)",
+       L"Atmen (ein- und ausblenden)", L"Respiro (dissolvenza avanti e indietro)",
+       L"Respiración (se desvanece y reaparece)"}}},
+};
+
+const TrayOption kFestiveOptions[] = {
+    {L"none",
+     {{L"Off", L"Desligado", L"Desligado", L"Désactivé", L"Aus", L"Disattivato", L"Desactivado"}}},
+    {L"auto",
+     {{L"Automatic (holidays by date)", L"Automático (festas pela data)",
+       L"Automático (festas pela data)", L"Automatique (fêtes selon la date)",
+       L"Automatisch (Feiertage nach Datum)", L"Automatico (feste in base alla data)",
+       L"Automático (fiestas por fecha)"}}},
+    {L"autoSeasons",
+     {{L"Automatic (holidays, otherwise the season)",
+       L"Automático (festas e, fora delas, a estação)",
+       L"Automático (festas e, fora delas, a estação)", L"Automatique (fêtes, sinon la saison)",
+       L"Automatisch (Feiertage, sonst Jahreszeit)", L"Automatico (feste, altrimenti la stagione)",
+       L"Automático (fiestas y, si no, la estación)"}}},
+    {L"christmas",
+     {{L"Christmas lights", L"Luzes de Natal", L"Luzes de Natal", L"Lumières de Noël",
+       L"Weihnachtslichter", L"Luci di Natale", L"Luces de Navidad"}}},
+    {L"snow", {{L"Snow", L"Neve", L"Neve", L"Neige", L"Schnee", L"Neve", L"Nieve"}}},
+    {L"newyear",
+     {{L"New Year sparkles", L"Brilhos de Ano Novo", L"Brilhos de Ano Novo",
+       L"Étincelles du Nouvel An", L"Neujahrsfunken", L"Scintille di Capodanno",
+       L"Destellos de Año Nuevo"}}},
+    {L"halloween",
+     {{L"Halloween", L"Halloween", L"Halloween", L"Halloween", L"Halloween", L"Halloween",
+       L"Halloween"}}},
+    {L"valentine",
+     {{L"Valentine's hearts", L"Corações de São Valentim", L"Corações do Dia dos Namorados",
+       L"Cœurs de la Saint-Valentin", L"Valentinsherzen", L"Cuori di San Valentino",
+       L"Corazones de San Valentín"}}},
+    {L"easter",
+     {{L"Easter eggs", L"Ovos de Páscoa", L"Ovos de Páscoa", L"Œufs de Pâques", L"Ostereier",
+       L"Uova di Pasqua", L"Huevos de Pascua"}}},
+    {L"spring",
+     {{L"Spring blossoms", L"Flores da primavera", L"Flores da primavera", L"Fleurs de printemps",
+       L"Frühlingsblüten", L"Fiori di primavera", L"Flores de primavera"}}},
+    {L"summer",
+     {{L"Summer sun", L"Sol de verão", L"Sol de verão", L"Soleil d'été", L"Sommersonne",
+       L"Sole d'estate", L"Sol de verano"}}},
+    {L"autumn",
+     {{L"Autumn leaves", L"Folhas de outono", L"Folhas de outono", L"Feuilles d'automne",
+       L"Herbstblätter", L"Foglie d'autunno", L"Hojas de otoño"}}},
+    {L"winter",
+     {{L"Winter frost", L"Gelo de inverno", L"Gelo de inverno", L"Givre d'hiver", L"Winterfrost",
+       L"Brina d'inverno", L"Escarcha de invierno"}}},
+};
+
+const TrayText kTextBorders = {{L"Show borders", L"Mostrar contornos", L"Mostrar bordas",
+                                L"Afficher les bordures", L"Rahmen anzeigen", L"Mostra i bordi",
+                                L"Mostrar bordes"}};
+const TrayText kTextGameMode = {{L"Game Mode", L"Modo jogo", L"Modo jogo", L"Mode jeu",
+                                 L"Spielmodus", L"Modalità gioco", L"Modo juego"}};
+const TrayText kTextMaximized = {
+    {L"Show Border on Maximized Windows", L"Mostrar contorno em janelas maximizadas",
+     L"Mostrar borda em janelas maximizadas", L"Afficher la bordure sur les fenêtres maximisées",
+     L"Rahmen bei maximierten Fenstern anzeigen", L"Mostra il bordo sulle finestre ingrandite",
+     L"Mostrar borde en ventanas maximizadas"}};
+const TrayText kTextColors = {
+    {L"Colors", L"Cores", L"Cores", L"Couleurs", L"Farben", L"Colori", L"Colores"}};
+const TrayText kTextAnimation = {{L"Border Animation", L"Animação do contorno",
+                                  L"Animação da borda", L"Animation du contour", L"Rahmenanimation",
+                                  L"Animazione del bordo", L"Animación del borde"}};
+const TrayText kTextFestive = {{L"Festive Theme", L"Tema festivo", L"Tema festivo", L"Thème festif",
+                                L"Festliches Thema", L"Tema festivo", L"Tema festivo"}};
+const TrayOption kLineOptions[] = {
+    {L"solid",
+     {{L"Solid", L"Sólida", L"Sólida", L"Pleine", L"Durchgezogen", L"Continua", L"Sólida"}}},
+    {L"dashed",
+     {{L"Dashed", L"Tracejada", L"Tracejada", L"Tiretée", L"Gestrichelt", L"Tratteggiata",
+       L"Discontinua"}}},
+    {L"dotted",
+     {{L"Dotted", L"Pontilhada", L"Pontilhada", L"Pointillée", L"Gepunktet", L"Punteggiata",
+       L"Punteada"}}},
+    {L"double", {{L"Double", L"Dupla", L"Dupla", L"Double", L"Doppelt", L"Doppia", L"Doble"}}},
+    {L"offset",
+     {{L"Offset Path", L"Deslocada", L"Deslocada", L"Décalée", L"Versetzt", L"Spostata",
+       L"Desplazada"}}},
+    {L"variable",
+     {{L"Variable Width", L"Largura variável", L"Largura variável", L"Largeur variable",
+       L"Variable Breite", L"Larghezza variabile", L"Ancho variable"}}},
+};
+const TrayOption kWidthOptions[] = {
+    {L"1", {{L"1 px", L"1 px", L"1 px", L"1 px", L"1 px", L"1 px", L"1 px"}}},
+    {L"2", {{L"2 px", L"2 px", L"2 px", L"2 px", L"2 px", L"2 px", L"2 px"}}},
+    {L"3", {{L"3 px", L"3 px", L"3 px", L"3 px", L"3 px", L"3 px", L"3 px"}}},
+    {L"5", {{L"5 px", L"5 px", L"5 px", L"5 px", L"5 px", L"5 px", L"5 px"}}},
+    {L"8", {{L"8 px", L"8 px", L"8 px", L"8 px", L"8 px", L"8 px", L"8 px"}}},
+    {L"12", {{L"12 px", L"12 px", L"12 px", L"12 px", L"12 px", L"12 px", L"12 px"}}},
+};
+const TrayOption kSpeedOptions[] = {
+    {L"40000", {{L"Slow", L"Lenta", L"Lenta", L"Lente", L"Langsam", L"Lenta", L"Lenta"}}},
+    {L"20000", {{L"Normal", L"Normal", L"Normal", L"Normale", L"Normal", L"Normale", L"Normal"}}},
+    {L"10000", {{L"Fast", L"Rápida", L"Rápida", L"Rapide", L"Schnell", L"Veloce", L"Rápida"}}},
+    {L"5000",
+     {{L"Very fast", L"Muito rápida", L"Muito rápida", L"Très rapide", L"Sehr schnell",
+       L"Molto veloce", L"Muy rápida"}}},
+};
+const TrayText kTextSpeed = {{L"Animation Speed", L"Velocidade da animação",
+                              L"Velocidade da animação", L"Vitesse de l'animation",
+                              L"Animationsgeschwindigkeit", L"Velocità dell'animazione",
+                              L"Velocidad de la animación"}};
+const TrayText kTextWidth = {{L"Border Width", L"Largura do contorno", L"Largura da borda",
+                              L"Largeur du contour", L"Rahmenbreite", L"Spessore del bordo",
+                              L"Ancho del borde"}};
+const TrayText kTextLine = {{L"Line Style", L"Estilo da linha", L"Estilo da linha",
+                             L"Style de ligne", L"Linienstil", L"Stile della linea",
+                             L"Estilo de línea"}};
+const TrayText kTextGlowPulse = {{L"Pulsing Glow", L"Brilho pulsante", L"Brilho pulsante",
+                                  L"Lueur pulsante", L"Pulsierender Leuchteffekt",
+                                  L"Bagliore pulsante", L"Resplandor pulsante"}};
+const TrayText kTextOnlyActive = {{L"Only on the active window", L"Só na janela ativa",
+                                   L"Somente na janela ativa", L"Uniquement sur la fenêtre active",
+                                   L"Nur am aktiven Fenster", L"Solo sulla finestra attiva",
+                                   L"Solo en la ventana activa"}};
+// Followed by the name of the program.
+const TrayText kTextExclude = {{L"No border on ", L"Sem contorno em ", L"Sem borda em ",
+                                L"Pas de bordure sur ", L"Kein Rahmen bei ", L"Nessun bordo su ",
+                                L"Sin borde en "}};
+const TrayText kTextOpenWindhawk = {{L"Open Windhawk", L"Abrir o Windhawk", L"Abrir o Windhawk",
+                                     L"Ouvrir Windhawk", L"Windhawk öffnen", L"Apri Windhawk",
+                                     L"Abrir Windhawk"}};
+const TrayText kTextReset = {
+    {L"Go back to the Windhawk settings", L"Voltar às definições do Windhawk",
+     L"Voltar às configurações do Windhawk", L"Revenir aux paramètres de Windhawk",
+     L"Zurück zu den Windhawk-Einstellungen", L"Torna alle impostazioni di Windhawk",
+     L"Volver a la configuración de Windhawk"}};
+const TrayText kTextTipOn = {
+    {L"Animated Gradient Window Borders\nBorders on. Click to turn them off.",
+     L"Animated Gradient Window Borders\nContornos ligados. Clica para desligar.",
+     L"Animated Gradient Window Borders\nBordas ativadas. Clique para desativar.",
+     L"Animated Gradient Window Borders\nBordures activées. Cliquez pour désactiver.",
+     L"Animated Gradient Window Borders\nRahmen an. Zum Ausschalten klicken.",
+     L"Animated Gradient Window Borders\nBordi attivi. Fai clic per disattivarli.",
+     L"Animated Gradient Window Borders\nBordes activados. Haz clic para desactivarlos."}};
+const TrayText kTextTipOff = {
+    {L"Animated Gradient Window Borders\nBorders off. Click to turn them on.",
+     L"Animated Gradient Window Borders\nContornos desligados. Clica para ligar.",
+     L"Animated Gradient Window Borders\nBordas desativadas. Clique para ativar.",
+     L"Animated Gradient Window Borders\nBordures désactivées. Cliquez pour activer.",
+     L"Animated Gradient Window Borders\nRahmen aus. Zum Einschalten klicken.",
+     L"Animated Gradient Window Borders\nBordi disattivati. Fai clic per attivarli.",
+     L"Animated Gradient Window Borders\nBordes desactivados. Haz clic para activarlos."}};
+
+// The settings that can be changed in the menu.
+struct TraySetting {
+    const wchar_t* name;
+    bool number;
+};
+const TraySetting kTraySettings[] = {
+    {L"fullscreen.gameMode", true},      {L"fullscreen.showOnMaximized", true},
+    {L"colors.inactiveOpacity", true},   {L"colors.gradientStyle", false},
+    {L"animation.animationType", false}, {L"animation.animationDurationMs", true},
+    {L"border.borderWidth", true},       {L"border.lineStyle", false},
+    {L"border.glowPulse", true},         {L"festive.festiveTheme", false},
+    {L"festive.festiveColors", true},
+};
+// Programs without a border that were picked in the menu, separated by ";".
+const wchar_t* const kTrayExcludedValue = L"tray.excluded";
+
+HANDLE g_trayThread = nullptr;
+std::atomic<HWND> g_trayWnd{nullptr};
+const wchar_t* const g_trayClassName = L"WindhawkAnimatedGradientBordersTray";
+
+bool IsNumberSetting(PCWSTR name) {
+    return std::any_of(std::begin(kTraySettings), std::end(kTraySettings),
+                       [name](const TraySetting& setting) {
+                           return setting.number && wcscmp(setting.name, name) == 0;
+                       });
+}
+
+std::wstring ReadWindhawkSetting(PCWSTR name) {
+    return IsNumberSetting(name) ? std::to_wstring(Wh_GetIntSetting(name)) : GetStringSetting(name);
+}
+
+std::wstring ReadStoredValue(const std::wstring& name) {
+    wchar_t buffer[1024] = {};
+    Wh_GetStringValue(name.c_str(), buffer, ARRAYSIZE(buffer));
+    return buffer;
+}
+
+// The value picked in the tray menu, or an empty string if there is none.
+std::wstring ReadTrayChoice(PCWSTR name) {
+    const std::wstring key = std::wstring(L"tray.") + name;
+    const std::wstring choice = ReadStoredValue(key);
+    if (choice.empty()) return choice;
+    if (ReadStoredValue(key + L".base") != ReadWindhawkSetting(name)) {
+        Wh_DeleteValue(key.c_str());
+        return std::wstring();
+    }
+    return choice;
+}
+
+void SaveTrayChoice(PCWSTR name, const std::wstring& value) {
+    const std::wstring key = std::wstring(L"tray.") + name;
+    const std::wstring base = ReadWindhawkSetting(name);
+    if (value == base) {
+        Wh_DeleteValue(key.c_str());
+        return;
+    }
+    Wh_SetStringValue((key + L".base").c_str(), base.c_str());
+    Wh_SetStringValue(key.c_str(), value.c_str());
+}
+
+// The menu only has a say while its icon is shown, so that turning the icon off
+// can never leave the borders switched off with no way to bring them back.
+bool IsTrayIconEnabled() { return Wh_GetIntSetting(L"behavior.trayIcon") != 0; }
+
+bool AreBordersOn() { return !IsTrayIconEnabled() || Wh_GetIntValue(L"trayBordersOn", 1) != 0; }
+
+// A setting as it is in Windhawk, unless something else was picked in the menu.
+std::wstring GetEffectiveSetting(PCWSTR name) {
+    if (IsTrayIconEnabled()) {
+        std::wstring choice = ReadTrayChoice(name);
+        if (!choice.empty()) return choice;
+    }
+    return ReadWindhawkSetting(name);
+}
+
+bool IsEffectiveSettingOn(PCWSTR name) { return _wtoi(GetEffectiveSetting(name).c_str()) != 0; }
+
+int GetEffectiveNumber(PCWSTR name) { return _wtoi(GetEffectiveSetting(name).c_str()); }
+
+// The programs that lost their border through the menu.
+std::vector<std::wstring> GetTrayExcludedPrograms() {
+    std::vector<std::wstring> programs;
+    if (!IsTrayIconEnabled()) return programs;
+    const std::wstring stored = ReadStoredValue(kTrayExcludedValue);
+    size_t start = 0;
+    while (start < stored.size()) {
+        const size_t end = std::min(stored.find(L';', start), stored.size());
+        if (end > start) programs.push_back(stored.substr(start, end - start));
+        start = end + 1;
+    }
+    return programs;
+}
+
+void ToggleTrayExclusion(const std::wstring& program) {
+    std::vector<std::wstring> programs = GetTrayExcludedPrograms();
+    if (std::erase(programs, program) == 0) programs.push_back(program);
+    std::wstring stored;
+    for (const auto& name : programs) stored += name + L";";
+    if (stored.size() >= 1024) return;  // more than ReadStoredValue can read
+    if (stored.empty()) {
+        Wh_DeleteValue(kTrayExcludedValue);
+    } else {
+        Wh_SetStringValue(kTrayExcludedValue, stored.c_str());
+    }
+}
+
+// The program the user was in before opening the menu. Store apps share one
+// host process for their frames, so they cannot be excluded one by one.
+std::wstring GetTrayTargetProgram() {
+    HWND wnd = g_lastUserWnd.load();
+    DWORD pid = 0;
+    if (!wnd || !GetWindowThreadProcessId(wnd, &pid)) return std::wstring();
+    std::wstring program = GetProcessExeName(pid);
+    return program == L"applicationframehost.exe" ? std::wstring() : program;
+}
+
+int GetTrayLanguage() {
+    const LANGID language = GetUserDefaultUILanguage();
+    switch (PRIMARYLANGID(language)) {
+        case LANG_PORTUGUESE:
+            return SUBLANGID(language) == SUBLANG_PORTUGUESE_BRAZILIAN ? 2 : 1;
+        case LANG_FRENCH:
+            return 3;
+        case LANG_GERMAN:
+            return 4;
+        case LANG_ITALIAN:
+            return 5;
+        case LANG_SPANISH:
+            return 6;
+    }
+    return 0;
+}
+
+// Draws the icon: a small rounded frame, in rainbow colors or gray when off.
+HICON CreateTrayIcon(int size, bool on) {
+    BITMAPINFO info = {};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32};
+    uint32_t* pixels = nullptr;
+    HBITMAP color = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS,
+                                     reinterpret_cast<void**>(&pixels), nullptr, 0);
+    if (!color) return nullptr;
+
+    // Whether a point (from the center, in icon halves) is in a rounded square.
+    auto inside = [](float x, float y, float half, float radius) {
+        const float dx = std::max(fabsf(x) - (half - radius), 0.0f);
+        const float dy = std::max(fabsf(y) - (half - radius), 0.0f);
+        return dx * dx + dy * dy <= radius * radius;
+    };
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            int hits = 0;
+            for (int s = 0; s < 16; s++) {
+                const int column = s % 4;
+                const int row = s / 4;
+                const float px = (x + (column + 0.5f) / 4.0f) * 2.0f / size - 1.0f;
+                const float py = (y + (row + 0.5f) / 4.0f) * 2.0f / size - 1.0f;
+                if (inside(px, py, 0.92f, 0.38f) && !inside(px, py, 0.62f, 0.16f)) hits++;
+            }
+            float red = 0.6f, green = 0.6f, blue = 0.6f;
+            if (on) {
+                const float hue =
+                    atan2f(y + 0.5f - size / 2.0f, x + 0.5f - size / 2.0f) / 6.2831853f + 0.5f;
+                auto channel = [hue](float shift) {
+                    const float t = fmodf(hue + shift, 1.0f) * 6.0f;
+                    return std::clamp(fabsf(t - 3.0f) - 1.0f, 0.0f, 1.0f);
+                };
+                red = channel(0.0f);
+                green = channel(2.0f / 3.0f);
+                blue = channel(1.0f / 3.0f);
+            }
+            pixels[y * size + x] =
+                ((uint32_t)(hits * 255 / 16) << 24) | ((uint32_t)lroundf(red * 255) << 16) |
+                ((uint32_t)lroundf(green * 255) << 8) | (uint32_t)lroundf(blue * 255);
+        }
+    }
+
+    // The mask is ignored for icons with an alpha channel, but it is required.
+    std::vector<BYTE> maskBits((size_t)((size + 15) / 16 * 2) * size, 0);
+    HBITMAP mask = CreateBitmap(size, size, 1, 1, maskBits.data());
+    ICONINFO iconInfo = {TRUE, 0, 0, mask, color};
+    HICON icon = mask ? CreateIconIndirect(&iconInfo) : nullptr;
+    if (mask) DeleteObject(mask);
+    DeleteObject(color);
+    return icon;
+}
+
+NOTIFYICONDATAW MakeTrayData(HWND hwnd) {
+    NOTIFYICONDATAW data = {};
+    data.cbSize = sizeof(data);
+    data.hWnd = hwnd;
+    data.uID = kTrayIconId;
+    return data;
+}
+
+// Adds, updates or removes the icon to match the settings.
+void RefreshTrayIcon(HWND hwnd) {
+    static bool added = false;
+    KillTimer(hwnd, kTrayRetryTimer);
+    NOTIFYICONDATAW data = MakeTrayData(hwnd);
+    if (!IsTrayIconEnabled()) {
+        if (added) Shell_NotifyIconW(NIM_DELETE, &data);
+        added = false;
+        return;
+    }
+
+    const bool on = AreBordersOn();
+    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    const UINT dpi = taskbar ? GetDpiForWindow(taskbar) : 96;
+    HICON icon = CreateTrayIcon(MulDiv(16, dpi ? (int)dpi : 96, 96), on);
+    data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+    data.uCallbackMessage = kTrayCallbackMsg;
+    data.hIcon = icon;
+    const int language = GetTrayLanguage();
+    lstrcpynW(data.szTip, (on ? kTextTipOn : kTextTipOff).text[language], ARRAYSIZE(data.szTip));
+
+    // After a restart of Explorer the icon is gone, which makes NIM_MODIFY fail.
+    added = added && Shell_NotifyIconW(NIM_MODIFY, &data);
+    if (!added) {
+        added = Shell_NotifyIconW(NIM_ADD, &data);
+        if (added) {
+            data.uVersion = NOTIFYICON_VERSION_4;
+            Shell_NotifyIconW(NIM_SETVERSION, &data);
+        } else {
+            // The taskbar may not be ready yet, for example right after signing in.
+            SetTimer(hwnd, kTrayRetryTimer, 5000, nullptr);
+        }
+    }
+    if (icon) DestroyIcon(icon);
+}
+
+// Makes the worker thread read the settings again.
+void ApplyTrayChange(HWND hwnd) {
+    if (HWND overlayWnd = g_overlayWnd.load()) PostMessageW(overlayWnd, WM_APP + 2, 0, 0);
+    RefreshTrayIcon(hwnd);
+}
+
+void ToggleBorders(HWND hwnd) {
+    Wh_SetIntValue(L"trayBordersOn", AreBordersOn() ? 0 : 1);
+    ApplyTrayChange(hwnd);
+}
+
+template <size_t N>
+HMENU CreateOptionMenu(const TrayOption (&options)[N], UINT firstCommand,
+                       const std::wstring& current, int language) {
+    HMENU menu = CreatePopupMenu();
+    for (size_t i = 0; menu && i < N; i++) {
+        AppendMenuW(menu, MF_STRING, firstCommand + i, options[i].name.text[language]);
+        if (current == options[i].value) {
+            CheckMenuRadioItem(menu, firstCommand + i, firstCommand + i, firstCommand + i,
+                               MF_BYCOMMAND);
+        }
+    }
+    return menu;
+}
+
+HMENU CreateTrayMenu(const std::wstring& program) {
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return nullptr;
+    const int language = GetTrayLanguage();
+    auto addCheck = [&](UINT command, const TrayText& text, bool checked) {
+        AppendMenuW(menu, MF_STRING | (checked ? MF_CHECKED : 0), command, text.text[language]);
+    };
+    auto addSubmenu = [&](HMENU submenu, const TrayText& text) {
+        if (submenu) {
+            AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(submenu), text.text[language]);
+        }
+    };
+
+    addCheck(kCmdToggle, kTextBorders, AreBordersOn());
+    SetMenuDefaultItem(menu, kCmdToggle, FALSE);
+    addCheck(kCmdOnlyActive, kTextOnlyActive, GetEffectiveNumber(L"colors.inactiveOpacity") <= 0);
+    addCheck(kCmdMaximized, kTextMaximized, IsEffectiveSettingOn(L"fullscreen.showOnMaximized"));
+    if (!program.empty()) {
+        // A program on the list in Windhawk can only be taken off there.
+        bool inWindhawk = false;
+        for (int i = 0; i < 256 && !inWindhawk; i++) {
+            const std::wstring name = ReadExcludedProcess(i);
+            if (name.empty()) break;
+            inWindhawk = name == program;
+        }
+        const auto programs = GetTrayExcludedPrograms();
+        const bool excluded =
+            inWindhawk || std::find(programs.begin(), programs.end(), program) != programs.end();
+        std::wstring label = kTextExclude.text[language];
+        for (wchar_t c : program) label.append(c == L'&' ? 2 : 1, c);
+        AppendMenuW(menu, MF_STRING | (excluded ? MF_CHECKED : 0) | (inWindhawk ? MF_GRAYED : 0),
+                    kCmdExclude, label.c_str());
+    }
+    addCheck(kCmdGameMode, kTextGameMode, IsEffectiveSettingOn(L"fullscreen.gameMode"));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+
+    // While a festive theme brings its own colors, none of the styles is in use.
+    const std::wstring festive = GetEffectiveSetting(L"festive.festiveTheme");
+    const bool festiveColors =
+        IsEffectiveSettingOn(L"festive.festiveColors") && !ResolveFestiveTheme(festive).empty();
+    addSubmenu(CreateOptionMenu(kColorOptions, kCmdColors,
+                                festiveColors ? L"" : GetEffectiveSetting(L"colors.gradientStyle"),
+                                language),
+               kTextColors);
+    addSubmenu(CreateOptionMenu(kAnimationOptions, kCmdAnimation,
+                                GetEffectiveSetting(L"animation.animationType"), language),
+               kTextAnimation);
+    addSubmenu(CreateOptionMenu(kSpeedOptions, kCmdSpeed,
+                                GetEffectiveSetting(L"animation.animationDurationMs"), language),
+               kTextSpeed);
+    addSubmenu(CreateOptionMenu(kWidthOptions, kCmdWidth,
+                                GetEffectiveSetting(L"border.borderWidth"), language),
+               kTextWidth);
+    addSubmenu(CreateOptionMenu(kLineOptions, kCmdLineStyle,
+                                GetEffectiveSetting(L"border.lineStyle"), language),
+               kTextLine);
+    addSubmenu(CreateOptionMenu(kFestiveOptions, kCmdFestive, festive, language), kTextFestive);
+    addCheck(kCmdGlowPulse, kTextGlowPulse, IsEffectiveSettingOn(L"border.glowPulse"));
+    if (Wh_GetIntSetting(L"border.glowBlur") <= 0) {
+        EnableMenuItem(menu, kCmdGlowPulse, MF_BYCOMMAND | MF_GRAYED);  // there is no glow
+    }
+
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kCmdOpenWindhawk, kTextOpenWindhawk.text[language]);
+    const bool anyChoice = !GetTrayExcludedPrograms().empty() ||
+                           std::any_of(std::begin(kTraySettings), std::end(kTraySettings),
+                                       [](const TraySetting& setting) {
+                                           return !ReadTrayChoice(setting.name).empty();
+                                       });
+    AppendMenuW(menu, MF_STRING | (anyChoice ? 0 : MF_GRAYED), kCmdReset,
+                kTextReset.text[language]);
+    return menu;
+}
+
+// Opens the Windhawk window the way its Start menu shortcut does. This process
+// runs from the same folder.
+void OpenWindhawk() {
+    wchar_t path[MAX_PATH];
+    const DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    if (length == 0 || length >= ARRAYSIZE(path)) return;
+    std::wstring app = path;
+    app = app.substr(0, app.find_last_of(L'\\') + 1) + L"windhawk.exe";
+    if ((INT_PTR)ShellExecuteW(nullptr, L"open", app.c_str(), nullptr, nullptr, SW_SHOWNORMAL) <=
+        32) {
+        Wh_Log(L"Failed to open Windhawk (error %lu)", GetLastError());
+    }
+}
+
+void RunTrayCommand(HWND hwnd, UINT command, const std::wstring& program) {
+    auto flip = [](PCWSTR name) { SaveTrayChoice(name, IsEffectiveSettingOn(name) ? L"0" : L"1"); };
+    if (command == kCmdToggle) {
+        ToggleBorders(hwnd);
+        return;
+    } else if (command == kCmdOpenWindhawk) {
+        OpenWindhawk();
+        return;
+    } else if (command == kCmdOnlyActive) {
+        if (GetEffectiveNumber(L"colors.inactiveOpacity") > 0) {
+            SaveTrayChoice(L"colors.inactiveOpacity", L"0");
+        } else {
+            const int opacity = Wh_GetIntSetting(L"colors.inactiveOpacity");
+            SaveTrayChoice(L"colors.inactiveOpacity", std::to_wstring(opacity > 0 ? opacity : 100));
+        }
+    } else if (command == kCmdExclude) {
+        if (!program.empty()) ToggleTrayExclusion(program);
+    } else if (command == kCmdGlowPulse) {
+        flip(L"border.glowPulse");
+    } else if (command >= kCmdSpeed && command < kCmdSpeed + ARRAYSIZE(kSpeedOptions)) {
+        SaveTrayChoice(L"animation.animationDurationMs", kSpeedOptions[command - kCmdSpeed].value);
+    } else if (command >= kCmdWidth && command < kCmdWidth + ARRAYSIZE(kWidthOptions)) {
+        SaveTrayChoice(L"border.borderWidth", kWidthOptions[command - kCmdWidth].value);
+    } else if (command >= kCmdLineStyle && command < kCmdLineStyle + ARRAYSIZE(kLineOptions)) {
+        SaveTrayChoice(L"border.lineStyle", kLineOptions[command - kCmdLineStyle].value);
+    } else if (command == kCmdGameMode) {
+        flip(L"fullscreen.gameMode");
+    } else if (command == kCmdMaximized) {
+        flip(L"fullscreen.showOnMaximized");
+    } else if (command == kCmdReset) {
+        for (const auto& setting : kTraySettings) {
+            Wh_DeleteValue((std::wstring(L"tray.") + setting.name).c_str());
+        }
+        Wh_DeleteValue(kTrayExcludedValue);
+    } else if (command >= kCmdColors && command < kCmdColors + ARRAYSIZE(kColorOptions)) {
+        SaveTrayChoice(L"colors.gradientStyle", kColorOptions[command - kCmdColors].value);
+        // Otherwise the colors of a festive theme would hide the ones just picked.
+        SaveTrayChoice(L"festive.festiveColors", L"0");
+    } else if (command >= kCmdAnimation && command < kCmdAnimation + ARRAYSIZE(kAnimationOptions)) {
+        SaveTrayChoice(L"animation.animationType",
+                       kAnimationOptions[command - kCmdAnimation].value);
+    } else if (command >= kCmdFestive && command < kCmdFestive + ARRAYSIZE(kFestiveOptions)) {
+        SaveTrayChoice(L"festive.festiveTheme", kFestiveOptions[command - kCmdFestive].value);
+        Wh_DeleteValue(L"tray.festive.festiveColors");
+    } else {
+        return;
+    }
+    ApplyTrayChange(hwnd);
+}
+
+void ShowTrayMenu(HWND hwnd, int x, int y) {
+    const std::wstring program = GetTrayTargetProgram();
+    HMENU menu = CreateTrayMenu(program);
+    if (!menu) return;
+    // Without this the menu would stay open after a click elsewhere.
+    SetForegroundWindow(hwnd);
+    const UINT command = TrackPopupMenuEx(
+        menu,
+        TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON |
+            (GetSystemMetrics(SM_MENUDROPALIGNMENT) ? TPM_RIGHTALIGN : TPM_LEFTALIGN),
+        x, y, hwnd, nullptr);
+    DestroyMenu(menu);
+    if (!g_running || !IsWindow(hwnd)) return;
+    PostMessageW(hwnd, WM_NULL, 0, 0);
+    // Give the focus back to the window the user was in, unless the menu was closed
+    // by a click on another one.
+    HWND userWnd = g_lastUserWnd.load();
+    if (GetForegroundWindow() == hwnd && IsWindowVisible(userWnd) && !IsIconic(userWnd)) {
+        SetForegroundWindow(userWnd);
+    }
+    if (command) RunTrayCommand(hwnd, command, program);
+}
+
+LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    static const UINT taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    if (msg == taskbarCreated && taskbarCreated) {
+        RefreshTrayIcon(hwnd);
+        return 0;
+    }
+    switch (msg) {
+        case WM_CREATE:
+            ChangeWindowMessageFilterEx(hwnd, taskbarCreated, MSGFLT_ALLOW, nullptr);
+            return 0;
+        case kTrayCallbackMsg:
+            switch (LOWORD(lParam)) {
+                case NIN_SELECT:
+                case NIN_KEYSELECT:
+                    ToggleBorders(hwnd);
+                    break;
+                case WM_CONTEXTMENU:
+                    ShowTrayMenu(hwnd, (short)LOWORD(wParam), (short)HIWORD(wParam));
+                    break;
+            }
+            return 0;
+        case kTrayRefreshMsg:
+        case WM_DISPLAYCHANGE:
+        case WM_TIMER:
+            RefreshTrayIcon(hwnd);
+            return 0;
+        case kTrayStopMsg:
+            EndMenu();
+            DestroyWindow(hwnd);
+            return 0;
+        case WM_DESTROY: {
+            NOTIFYICONDATAW data = MakeTrayData(hwnd);
+            Shell_NotifyIconW(NIM_DELETE, &data);
+            PostQuitMessage(0);
+            return 0;
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+DWORD WINAPI TrayThreadProc(LPVOID) {
+    // Sharp menus at any scale, and menu positions in real pixels.
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+    // Lets the menu follow the dark mode of Windows (undocumented; without it
+    // the menu is simply light).
+    HMODULE uxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (uxtheme) {
+        using SetPreferredAppMode_t = int(WINAPI*)(int);
+        auto setPreferredAppMode =
+            reinterpret_cast<SetPreferredAppMode_t>(GetProcAddress(uxtheme, MAKEINTRESOURCEA(135)));
+        if (setPreferredAppMode) setPreferredAppMode(1);  // AllowDark
+    }
+
+    HINSTANCE instance = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        reinterpret_cast<LPCWSTR>(&TrayWndProc), &instance);
+    WNDCLASSEXW wc = {sizeof(WNDCLASSEXW)};
+    wc.lpfnWndProc = TrayWndProc;
+    wc.hInstance = instance;
+    wc.lpszClassName = g_trayClassName;
+    if (RegisterClassExW(&wc)) {
+        // A regular hidden window: message-only windows get no TaskbarCreated.
+        HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, g_trayClassName, L"", WS_POPUP, 0, 0, 0, 0,
+                                    nullptr, nullptr, instance, nullptr);
+        g_trayWnd = hwnd;
+        if (hwnd) {
+            if (g_running) {
+                RefreshTrayIcon(hwnd);
+            } else {
+                DestroyWindow(hwnd);
+            }
+            MSG msg;
+            while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            g_trayWnd = nullptr;
+        } else {
+            Wh_Log(L"Failed to create the tray window (error %lu)", GetLastError());
+        }
+        UnregisterClassW(g_trayClassName, instance);
+    }
+    if (uxtheme) FreeLibrary(uxtheme);
+    return 0;
+}
+
+// Called with g_running already false, which a tray thread that is still
+// starting notices by itself.
+void StopTrayThread() {
+    if (!g_trayThread) return;
+    if (HWND trayWnd = g_trayWnd.load()) PostMessageW(trayWnd, kTrayStopMsg, 0, 0);
+    if (WaitForSingleObject(g_trayThread, 5000) != WAIT_OBJECT_0) {
+        Wh_Log(L"Tray thread did not exit in time");
+        ExitProcess(1);
+    }
+    CloseHandle(g_trayThread);
+    g_trayThread = nullptr;
+}
+
 void LoadSettings() {
     g_settingsGeneration++;
-    g_settings.borderWidth = Wh_GetIntSetting(L"border.borderWidth");
+    g_settings.bordersOn = AreBordersOn();
+    g_settings.borderWidth = GetEffectiveNumber(L"border.borderWidth");
     g_settings.borderOffset = Wh_GetIntSetting(L"border.borderOffset");
     g_settings.borderRadius = std::clamp((int)Wh_GetIntSetting(L"border.borderRadius"), 0, 45);
     g_settings.strokeAlignment = GetStringSetting(L"border.strokeAlignment");
-    g_settings.lineStyle = GetStringSetting(L"border.lineStyle");
-    g_settings.animationType = GetStringSetting(L"animation.animationType");
+    g_settings.lineStyle = GetEffectiveSetting(L"border.lineStyle");
+    g_settings.animationType = GetEffectiveSetting(L"animation.animationType");
     g_settings.dashAnimation = GetStringSetting(L"animation.dashAnimation");
-    g_settings.animationDurationMs = Wh_GetIntSetting(L"animation.animationDurationMs");
+    g_settings.animationDurationMs = GetEffectiveNumber(L"animation.animationDurationMs");
     g_settings.fps = Wh_GetIntSetting(L"animation.fps");
     g_settings.glowBlur = (float)Wh_GetIntSetting(L"border.glowBlur");
-    g_settings.gradientStyle = GetStringSetting(L"colors.gradientStyle");
+    g_settings.gradientStyle = GetEffectiveSetting(L"colors.gradientStyle");
     g_settings.baseGradientStyle = g_settings.gradientStyle;
     g_settings.activeSolidColor =
         ParseHexColor(GetStringSetting(L"colors.activeSolidColor").c_str(), 0xff0000);
@@ -4036,10 +4891,10 @@ void LoadSettings() {
         ParseHexColor(GetStringSetting(L"colors.inactiveColor2").c_str(), 0x7f7f7f);
     g_settings.inactiveColor3 =
         ParseHexColor(GetStringSetting(L"colors.inactiveColor3").c_str(), 0x222222);
-    g_settings.glowPulse = Wh_GetIntSetting(L"border.glowPulse") != 0;
+    g_settings.glowPulse = IsEffectiveSettingOn(L"border.glowPulse");
     g_settings.glowPulseSpeedMs = Wh_GetIntSetting(L"border.glowPulseSpeedMs");
     g_settings.activeOpacity = Wh_GetIntSetting(L"colors.activeOpacity");
-    g_settings.inactiveOpacity = Wh_GetIntSetting(L"colors.inactiveOpacity");
+    g_settings.inactiveOpacity = GetEffectiveNumber(L"colors.inactiveOpacity");
     g_settings.animationReverse = Wh_GetIntSetting(L"animation.animationReverse") != 0;
     g_settings.animationReverseInactive =
         Wh_GetIntSetting(L"animation.animationReverseInactive") != 0;
@@ -4056,29 +4911,23 @@ void LoadSettings() {
     g_settings.fadeIn = Wh_GetIntSetting(L"animation.fadeIn") != 0;
     g_settings.respectReduceMotion = Wh_GetIntSetting(L"animation.respectReduceMotion") != 0;
     g_settings.skipFullscreen = Wh_GetIntSetting(L"fullscreen.skipFullscreen") != 0;
-    g_settings.gameMode = Wh_GetIntSetting(L"fullscreen.gameMode") != 0;
-    g_settings.showOnMaximized = Wh_GetIntSetting(L"fullscreen.showOnMaximized") != 0;
+    g_settings.gameMode = IsEffectiveSettingOn(L"fullscreen.gameMode");
+    g_settings.showOnMaximized = IsEffectiveSettingOn(L"fullscreen.showOnMaximized");
     g_settings.keepFocusOnShell = Wh_GetIntSetting(L"behavior.keepFocusOnShell") != 0;
     g_settings.taskbarYield = Wh_GetIntSetting(L"behavior.taskbarYield") != 0;
     g_settings.showOnSystemTools = Wh_GetIntSetting(L"behavior.showOnSystemTools") != 0;
     g_settings.roundScreenCorners = Wh_GetIntSetting(L"fullscreen.roundScreenCorners") != 0;
-    g_settings.festiveSetting = GetStringSetting(L"festive.festiveTheme");
-    g_settings.festiveColors = Wh_GetIntSetting(L"festive.festiveColors") != 0;
+    g_settings.festiveSetting = GetEffectiveSetting(L"festive.festiveTheme");
+    g_settings.festiveColors = IsEffectiveSettingOn(L"festive.festiveColors");
     g_settings.festiveDensity = std::clamp((int)Wh_GetIntSetting(L"festive.festiveDensity"), 2, 60);
     ApplyFestiveTheme();
     g_settings.excludedProcesses.clear();
     for (int i = 0; i < 256; i++) {
-        PCWSTR rawName = Wh_GetStringSetting(L"behavior.excludedProcesses[%d]", i);
-        std::wstring name = rawName;
-        Wh_FreeStringSetting(rawName);
+        const std::wstring name = ReadExcludedProcess(i);
         if (name.empty()) break;
-        size_t first = name.find_first_not_of(L" \t\"");
-        size_t last = name.find_last_not_of(L" \t\"");
-        if (first == std::wstring::npos) continue;
-        name = name.substr(first, last - first + 1);
-        CharLowerBuffW(name.data(), (DWORD)name.size());
         g_settings.excludedProcesses.push_back(name);
     }
+    for (auto& name : GetTrayExcludedPrograms()) g_settings.excludedProcesses.push_back(name);
 }
 
 BOOL WhTool_ModInit() {
@@ -4091,7 +4940,7 @@ BOOL WhTool_ModInit() {
     g_lastForegroundCheck = 0;
     g_lastActiveWnd = nullptr;
     g_deviceLost = false;
-    g_gamePaused = false;
+    g_pauseReason = PauseReason::None;
     g_lastRecoveryAttempt = 0;
     g_taskbarAutoHideCheckedAt = 0;
     g_taskbarZonesFrame = ~0ULL;
@@ -4103,10 +4952,14 @@ BOOL WhTool_ModInit() {
         g_running = false;
         return FALSE;
     }
+    // The borders work without the tray icon too.
+    g_trayThread = CreateThread(nullptr, 0, TrayThreadProc, nullptr, 0, nullptr);
+    if (!g_trayThread) Wh_Log(L"Failed to create the tray thread (error %lu)", GetLastError());
     return TRUE;
 }
 
 void WhTool_ModSettingsChanged() {
+    if (HWND trayWnd = g_trayWnd.load()) PostMessageW(trayWnd, kTrayRefreshMsg, 0, 0);
     HWND overlayWnd = g_overlayWnd.load();
     if (overlayWnd) {
         PostMessageW(overlayWnd, WM_APP + 2, 0, 0);
@@ -4115,6 +4968,7 @@ void WhTool_ModSettingsChanged() {
 
 void WhTool_ModUninit() {
     g_running = false;
+    StopTrayThread();
     if (!g_workerThread) return;
 
     // The worker checks g_running before it enters its message loop, so it
