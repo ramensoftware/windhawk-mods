@@ -219,6 +219,7 @@ font pairing.
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -398,7 +399,8 @@ struct MonitorVisual {
 [[clang::no_destroy]] ComPtr<IDCompositionDevice> g_dcompDevice;
 [[clang::no_destroy]] ComPtr<IDCompositionTarget> g_dcompTarget;
 [[clang::no_destroy]] ComPtr<IDCompositionVisual> g_dcompVisual;
-[[clang::no_destroy]] std::vector<MonitorVisual> g_monitorVisuals;
+[[clang::no_destroy]] std::optional<std::vector<MonitorVisual>>
+    g_monitorVisuals;
 
 struct RunFromThreadParam {
     using Callback = void (*)(void*);
@@ -2744,14 +2746,16 @@ HWND FindDesktopOverlayParent(HWND* outDefView) {
 }
 
 void ReleaseDCompResources() {
-    if (g_dcompVisual) {
-        for (auto& mv : g_monitorVisuals) {
-            if (mv.visual) {
-                g_dcompVisual->RemoveVisual(mv.visual.Get());
+    if (g_monitorVisuals) {
+        if (g_dcompVisual) {
+            for (auto& mv : *g_monitorVisuals) {
+                if (mv.visual) {
+                    g_dcompVisual->RemoveVisual(mv.visual.Get());
+                }
             }
         }
+        g_monitorVisuals.reset();
     }
-    g_monitorVisuals.clear();
     g_dcompVisual.Reset();
     g_dcompTarget.Reset();
     g_dcompDevice.Reset();
@@ -2899,9 +2903,13 @@ void ApplyPendingBuffersOnOverlayThread(HWND hwnd) {
         return;
     }
 
+    if (!g_monitorVisuals) {
+        g_monitorVisuals.emplace();
+    }
+
     auto findOrCreateVisual =
         [](const std::wstring& deviceName) -> MonitorVisual* {
-        for (auto& mv : g_monitorVisuals) {
+        for (auto& mv : *g_monitorVisuals) {
             if (mv.deviceName == deviceName) {
                 return &mv;
             }
@@ -2922,11 +2930,11 @@ void ApplyPendingBuffersOnOverlayThread(HWND hwnd) {
                    deviceName.c_str(), aHr);
             return nullptr;
         }
-        g_monitorVisuals.push_back(std::move(created));
-        return &g_monitorVisuals.back();
+        g_monitorVisuals->push_back(std::move(created));
+        return &g_monitorVisuals->back();
     };
 
-    for (auto it = g_monitorVisuals.begin(); it != g_monitorVisuals.end();) {
+    for (auto it = g_monitorVisuals->begin(); it != g_monitorVisuals->end();) {
         bool stillPresent = false;
         for (const auto& buf : incoming) {
             if (buf.deviceName == it->deviceName) {
@@ -2938,7 +2946,7 @@ void ApplyPendingBuffersOnOverlayThread(HWND hwnd) {
             if (it->visual) {
                 g_dcompVisual->RemoveVisual(it->visual.Get());
             }
-            it = g_monitorVisuals.erase(it);
+            it = g_monitorVisuals->erase(it);
         } else {
             ++it;
         }
