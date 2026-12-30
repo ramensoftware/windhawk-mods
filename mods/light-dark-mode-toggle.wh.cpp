@@ -668,13 +668,13 @@ DWORD WINAPI Run(void*) {
 
 BOOL Wh_ModInit() {
     HMODULE m = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    WindhawkUtils::SYMBOL_HOOK symbols[] = {
+       WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, (void**)&CTaskBand_Site_vftable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"}, (void**)&GetTaskbarHost},
         {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, (void**)&FrameHeight},
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, (void**)&Decref},
     };
-    g_symbols = m && WindhawkUtils::HookSymbols(m, symbols, ARRAYSIZE(symbols));
+        g_symbols = m && WindhawkUtils::HookSymbols(m, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
     if (!g_symbols) { Wh_Log(L"Symbols failed"); return FALSE; }
     g_thread = CreateThread(nullptr, 0, Run, nullptr, 0, &g_tid);
     return g_thread != nullptr;
