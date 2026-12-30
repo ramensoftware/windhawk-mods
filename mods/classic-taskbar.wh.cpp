@@ -4,12 +4,12 @@
 // @name:zh-CN      经典任务栏
 // @description     Customize Windows 11 taskbar labels, progress fills, icon sizing, tray layout, backgrounds, thumbnails and clock in one place.
 // @description:zh-CN 在一处调整 Windows 11 任务栏的经典标题、进度底色、图标尺寸、托盘、背景、缩略图和时钟。
-// @version         2.3.0
+// @version         2.3.1
 // @author          Fangyu Guo (ryjs)
 // @github          https://github.com/ryjs140
 // @license         GPL-3.0-only
 // @include         explorer.exe
-// @architecture    amd64
+// @architecture    x86-64
 // @compilerOptions -lcomctl32 -ldwmapi -ldxgi -lgdi32 -lole32 -loleaut32 -lpdh -lpowrprof -lruntimeobject -lshcore -lshlwapi -luser32 -luxtheme -lversion
 // ==/WindhawkMod==
 
@@ -19,23 +19,27 @@
 
 ![Classic label and running indicator](https://raw.githubusercontent.com/ryjs140/windhawk-mods/c5bbbec7bf11b3ce79dd5018ee3a414dcf052179/classic-taskbar-2.3.0.png)
 
-For the native horizontal Windows 11 taskbar on AMD64. Disable overlapping mods before enabling this one. Choose any of the seven feature groups at the top of Settings. To restore Windows behavior, disable the mod.
+For the native horizontal Windows 11 taskbar. Disable overlapping mods before enabling this one. Choose any of the seven feature groups at the top of Settings. To restore Windows behavior, disable the mod.
 
-Classic rendering draws text over a native label kept for layout and accessibility. Try a progress background intensity of 63 and full-width running indicators at 90%. Progress fills require an app that reports progress. Use Native for Windows text rendering. The separate font styling rules can still affect native text.
+Classic rendering draws text over a native label kept for layout and accessibility. Try a progress background intensity of 63 and full-width running indicators at 88%. Progress fills require an app that reports progress. Use Native for Windows text rendering. The separate font styling rules can still affect native text.
 
 This derivative adds custom text drawing, a fill clipped to app progress and adjustable line width to Taskbar Labels. Unlike configuring Labels and Styler separately, one settings page controls these layers alongside sizing, tray layout, backgrounds, thumbnail order and the clock. Unchanged labels reuse bitmaps. Ordinary edits refresh affected groups. Switching groups or compatibility modes can reload the mod.
 
 The clock uses local data. %performance% follows the Windows UI language. CPU temperature requires an existing AIDA64 shared reading and is omitted from the default summary if unavailable. No sensor service is installed. Styling uses XAML diagnostics and may conflict with other styling tools.
 
+Only Labels starts enabled on a new install. Already loaded originals with a matching Windhawk DLL name suppress their corresponding groups at startup. Do not enable an overlapping mod afterwards. Both Windows 11 Taskbar Styler and Windows 11 File Explorer Styler compete for the same XAML diagnostics connection. Leave the Style group off if using either. Web image styles are unsupported. Labels match a unique window title on the primary taskbar to adjust minimize and restore animation targets. Duplicate titles and app-name labels may keep the Windows target.
+
 ## 经典任务栏
 
-适用于 Windows 11 原生横向任务栏（AMD64）。先停用功能重叠的模组，再从设置顶部独立开关七组功能。停用整个模组可恢复系统行为。
+适用于 Windows 11 原生横向任务栏。先停用功能重叠的模组，再从设置顶部独立开关七组功能。停用整个模组可恢复系统行为。
 
-在原生标题布局上绘制经典文字，保留原生控件用于布局和辅助功能。可试用强度 63 的进度底色和宽度 90% 的全宽运行线。底色只在应用提供进度时显示。选择系统原生绘制可关闭自定义文字绘制，字体样式仍可单独调整。
+在原生标题布局上绘制经典文字，保留原生控件用于布局和辅助功能。可试用强度 63 的进度底色和宽度 88% 的全宽运行线。底色只在应用提供进度时显示。选择系统原生绘制可关闭自定义文字绘制，字体样式仍可单独调整。
 
 在原版标题功能上增加文字绘制、按进度裁剪的底色和线宽控制，可与尺寸、托盘、背景、缩略图、时钟及外观一起设置。未变化的标题复用位图。常规修改只更新相关分组，切换功能或兼容模式仍可能重载。
 
 时钟只使用本地数据。%performance% 随 Windows 界面语言显示性能摘要。CPU 温度依赖已有的 AIDA64 共享读数，无数据时默认隐藏，不安装温度服务。外观功能使用 XAML 诊断，可能与其他美化工具冲突。
+
+首次安装默认只开启标题组。启动时若检测到已加载的原模组，就跳过对应功能。启用后也请避免再打开重叠模组。Windows 11 Taskbar Styler 和 Windows 11 File Explorer Styler 都会占用同一个 XAML 诊断连接，使用其中任一模组时请关闭外观组。样式不支持网络图片。主任务栏会按唯一窗口标题匹配最小化和还原动画的位置，重名窗口或只显示应用名时可能沿用系统位置。
 
 ## Credits / 来源与署名
 
@@ -57,22 +61,22 @@ Derived from seven GNU GPL v3 mods by [m417z](https://github.com/m417z). Integra
 - enableLabels: true
   $name: Enable labels and running indicators
   $name:zh-CN: 启用窗口标题与指示线
-- enableSize: true
+- enableSize: false
   $name: Enable taskbar and icon sizing
   $name:zh-CN: 启用任务栏与图标尺寸
-- enableTray: true
+- enableTray: false
   $name: Enable tray layout
   $name:zh-CN: 启用托盘图标布局
-- enableBackground: true
+- enableBackground: false
   $name: Enable background and opacity
   $name:zh-CN: 启用背景与透明度
-- enablePreview: true
+- enablePreview: false
   $name: Enable thumbnail reordering
   $name:zh-CN: 启用缩略图拖动排序
-- enableClock: true
+- enableClock: false
   $name: Enable clock and performance counters
   $name:zh-CN: 启用时钟与性能信息
-- enableStyle: true
+- enableStyle: false
   $name: Enable theme, button and progress styles
   $name:zh-CN: 启用主题、按钮与进度条样式
 - Size:
@@ -114,18 +118,18 @@ Derived from seven GNU GPL v3 mods by [m417z](https://github.com/m417z). Integra
     - classicEdgeCoverage: 110
       $name: Stroke edge intensity
       $name:zh-CN: 笔画边缘浓度
-      $description: 60 to 150. Start with 100 for the original intensity. Ignored in native mode.
-      $description:zh-CN: 范围 60 到 150。100 保留原样，先用默认值。原生模式下无效。
+      $description: Range 60–150. Default 110, original intensity 100. Ignored in native mode.
+      $description:zh-CN: 范围 60 至 150。默认 110，100 为原始浓度。原生绘制模式下无效。
     - classicOffsetY: 0
       $name: Vertical text offset (physical pixels)
       $name:zh-CN: 文字上下偏移（物理像素）
       $description: −8 to 8. Positive values move text down.
       $description:zh-CN: 从 -8 到 8，正数向下。
     - classicRefreshMs: 120
-      $name: Label check interval (ms)
-      $name:zh-CN: 标题变化检查间隔（毫秒）
-      $description: 50 to 1000. Refreshes on changes to text, geometry or appearance.
-      $description:zh-CN: 从 50 到 1000。只在标题、几何尺寸或外观变化时重绘。
+      $name: Maximum delay for repeated label events (ms)
+      $name:zh-CN: 连续标题变化的最大合并延迟（毫秒）
+      $description: 50 to 1000. The first change refreshes immediately. Rapid changes share one deferred update.
+      $description:zh-CN: 范围 50 至 1000。首次变化立即刷新，连续变化合并更新。
     - classicProgressAlpha: 0
       $name: Progress background intensity
       $name:zh-CN: 进度底色强度
@@ -134,8 +138,8 @@ Derived from seven GNU GPL v3 mods by [m417z](https://github.com/m417z). Integra
     - classicLinePercent: 88
       $name: Horizontal running indicator width (%)
       $name:zh-CN: 横向运行指示线宽度（%）
-      $description: 40 to 100 for full-width lines on labeled buttons. Try 90 for a classic look or 100 for full width. Does not affect progress.
-      $description:zh-CN: 仅对带标题的全宽运行线生效，范围 40 到 100。90 接近经典样式，100 恢复原宽。进度条不变。
+      $description: 40 to 100 for full-width lines on labeled buttons. Try 88 for a classic look or 100 for full width. Does not affect progress.
+      $description:zh-CN: 仅对带标题的全宽运行线生效，范围 40 到 100。88 接近经典样式，100 恢复原宽。进度条不变。
     - classicSpacing: false
       $name: Classic button spacing
       $name:zh-CN: 使用经典按钮间距
@@ -301,7 +305,7 @@ Derived from seven GNU GPL v3 mods by [m417z](https://github.com/m417z). Integra
           $name:zh-CN: 圆角
         - value1: Stretch
           $name: Vertical alignment
-          $name:zh-CN: 垂直拉伸
+          $name:zh-CN: 垂直对齐方式
           $options:
             - Stretch: Stretch
             - Top: Top
@@ -391,7 +395,7 @@ Derived from seven GNU GPL v3 mods by [m417z](https://github.com/m417z). Integra
           $name:zh-CN: 最大宽度
         - value3: Center
           $name: Horizontal alignment
-          $name:zh-CN: 水平居中
+          $name:zh-CN: 水平对齐方式
           $options:
             - Center: Center
             - Left: Left
@@ -1058,6 +1062,7 @@ Derived from seven GNU GPL v3 mods by [m417z](https://github.com/m417z). Integra
 /*
 Classic Taskbar 2.3.0
 SPDX-License-Identifier: GPL-3.0-only
+Modified 2026-12-30 by ryjs140 for 2.3.1: event-driven rendering, symbol ownership, conflict handling and local styles.
 Modified 2026-12-30 by Fangyu Guo (ryjs), https://github.com/ryjs140
 Derived from m417z's seven GNU GPL v3 Windhawk mods listed below.
 Upstream authors retain their rights. No warranty. No affiliation implied.
@@ -1802,6 +1807,10 @@ Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
 */
 
+#include <mutex>
+#include <tlhelp32.h>
+#include <functional>
+#include <algorithm>
 #define WH_WINRT_WINUI2
 #include <windhawk_utils.h>
 #include <chrono>
@@ -1848,6 +1857,9 @@ bool CollectView(HMODULE);
 bool CollectTray(HMODULE);
 bool CollectSearch(HMODULE);
 bool CollectBand(HMODULE);
+std::atomic<bool> labelViewReady{false};
+std::atomic<bool> initialized{false};
+bool CollectLegacy(HMODULE);
 bool modernClock, modernPreview;
 bool useLabels;
 bool useSize;
@@ -2307,7 +2319,7 @@ IconContainer_IsStorageRecreationRequired_t
 bool WINAPI IconContainer_IsStorageRecreationRequired_Hook(void* pThis,
                                                            void* param1,
                                                            int flags) {
-    if (g_applyingSettings) {
+    if (Suite::useLabels && !g_hasNativeLabelsImplementation && g_applyingSettings) {
         return true;
     }
 
@@ -2864,7 +2876,7 @@ inline bool PaintPixels(DWORD* dest, int w, int h, PCWSTR text, int dpi,
 } // namespace ClassicInk
 
 // Extra local functionality under GPL v3. It uses only the taskbar's public
-// XAML visual/range properties, never a window title, file name or process ID.
+// XAML range and state properties for progress. Animation geometry is separate.
 namespace ClassicInk {
 using namespace winrt::Windows::UI::Xaml;
 enum class Tone { none, normal, paused, error };
@@ -2912,7 +2924,51 @@ inline ProgressSample ReadBar(FrameworkElement const& element) {
     }
     return {};
 }
+void QueueRefresh() noexcept;
+
+// XAML owns the delegates. Never capture a Slot, and revoke on the UI thread.
+struct Watch {
+    winrt::weak_ref<FrameworkElement> target;
+    std::vector<std::pair<DependencyProperty, int64_t>> properties;
+    winrt::event_token size{}, theme{}, loaded{}, unloaded{};
+    void Reset() noexcept {
+        try {
+            if (auto t = target.get()) {
+                for (auto& [property, token] : properties) {
+                    try { t.UnregisterPropertyChangedCallback(property, token); } catch (...) {}
+                }
+                try { if (size.value) t.SizeChanged(size); } catch (...) {}
+                try { if (theme.value) t.ActualThemeChanged(theme); } catch (...) {}
+                try { if (loaded.value) t.Loaded(loaded); } catch (...) {}
+                try { if (unloaded.value) t.Unloaded(unloaded); } catch (...) {}
+            }
+        } catch (...) {}
+        properties.clear();
+        target = {};
+        size = theme = loaded = unloaded = {};
+    }
+    ~Watch() { Reset(); }
+    void Observe(DependencyProperty const& p) {
+        if (auto t = target.get()) {
+            auto notify = [](auto const&, auto const&) { QueueRefresh(); };
+            properties.emplace_back(p, t.RegisterPropertyChangedCallback(p, notify));
+        }
+    }
+    void Bind(FrameworkElement const& t) {
+        Reset();
+        properties.reserve(16);
+        target = winrt::make_weak(t);
+        auto notify = [](auto const&, auto const&) { QueueRefresh(); };
+        size = t.SizeChanged(notify);
+        theme = t.ActualThemeChanged(notify);
+        loaded = t.Loaded(notify);
+        unloaded = t.Unloaded(notify);
+        Observe(UIElement::VisibilityProperty());
+    }
+};
+
 struct ProgressTint {
+    Watch valueWatch;
     winrt::weak_ref<Controls::Canvas> wrap;
     winrt::weak_ref<Controls::Border> tint;
     winrt::weak_ref<FrameworkElement> meter;
@@ -2987,22 +3043,37 @@ struct ProgressTint {
     }
     void Refresh(Controls::Grid const& p,uint8_t opacity) noexcept {
         try {
-            if (!p || !opacity || !p.IsLoaded()) {Clear();meter={};return;}
+            if (!p || !opacity || !p.IsLoaded()) {Clear();valueWatch.Reset();meter={};return;}
             auto child=meter.get();
             if(!child || Media::VisualTreeHelper::GetParent(child)!=p) {
                 child=FindChildByName(p,L"ProgressIndicator");
-                if(!child) {Clear();meter={};return;}
+                if(!child) {Clear();valueWatch.Reset();meter={};return;}
+                valueWatch.Bind(child);
+                valueWatch.Observe(UIElement::OpacityProperty());
+                using Range = Controls::Primitives::RangeBase;
+                using Bar = winrt::Microsoft::UI::Xaml::Controls::ProgressBar;
+                if (child.try_as<Range>()) {
+                    valueWatch.Observe(Range::ValueProperty());
+                    valueWatch.Observe(Range::MinimumProperty());
+                    valueWatch.Observe(Range::MaximumProperty());
+                }
+                if (child.try_as<Bar>()) {
+                    valueWatch.Observe(Bar::IsIndeterminateProperty());
+                    valueWatch.Observe(Bar::ShowErrorProperty());
+                    valueWatch.Observe(Bar::ShowPausedProperty());
+                } else if (child.try_as<Controls::ProgressBar>()) {
+                    valueWatch.Observe(Controls::ProgressBar::IsIndeterminateProperty());
+                }
                 meter=winrt::make_weak(child);
             }
             Paint(p,ReadBar(child),opacity);
-        } catch (...) {Clear();meter={};}
+        } catch (...) {Clear();valueWatch.Reset();meter={};}
     }
 };
 } // namespace ClassicInk
 
-// Local addition, GPL-3.0. A native TextBlock stays in the visual tree for
-// layout and UI Automation. The image layer has no hit testing or tab stop.
-// No persistent WinRT delegates call into the DLL after its unload.
+// Only bursts of XAML changes need a one-shot timer. All UI work and event
+// revocation run on the owner thread. Unchanged labels reuse their bitmaps.
 namespace ClassicInk {
 using namespace winrt::Windows::UI::Xaml;
 using winrt::Windows::Foundation::IInspectable;
@@ -3011,6 +3082,7 @@ using Label = Controls::TextBlock;
 
 struct Slot {
     ProgressTint progress;
+    Watch textWatch, panelWatch;
     winrt::weak_ref<PanelGrid> panel;
     winrt::weak_ref<Label> label;
     winrt::weak_ref<Controls::Canvas> layer;
@@ -3023,20 +3095,20 @@ struct Slot {
     UINT flags = 0;
     unsigned revision = 0, draws = 0;
     winrt::hstring last;
-    bool dirty=true;
-    double seenWidth=-1,seenHeight=-1;
+
     // Most timer passes see an unchanged title. Avoid TransformToVisual,
     // XAML brush inspection and layer work while the same bitmap is valid.
-    bool Reusable(const Options& cfg) const {
-        if (dirty || !hidden || revision!=cfg.generation || last.empty()) return false;
-        auto t=label.get();
-        return t && t.IsLoaded() && t.Visibility()==Visibility::Visible &&
-            t.Opacity()==0 && t.ActualWidth()==seenWidth && t.ActualHeight()==seenHeight &&
-            t.Text()==last;
-    }
-    ULONGLONG detachedSince = 0;
+
+
     Slot(PanelGrid const& p, Label const& t) :
-        panel(winrt::make_weak(p)), label(winrt::make_weak(t)) {}
+        panel(winrt::make_weak(p)), label(winrt::make_weak(t)) {
+        textWatch.Bind(t);
+        textWatch.Observe(Label::TextProperty());
+        textWatch.Observe(Label::FontSizeProperty());
+        textWatch.Observe(FrameworkElement::MarginProperty());
+        textWatch.Observe(FrameworkElement::FlowDirectionProperty());
+        panelWatch.Bind(p);
+    }
 
     bool Matches(PanelGrid const& p, Label const& t) const {
         return label.get() == t && panel.get() == p;
@@ -3160,14 +3232,10 @@ struct Slot {
         }
         if (!p.IsLoaded() || !t.IsLoaded() || !t.XamlRoot()) {
             Restore(false);
-            if (!detachedSince) detachedSince=GetTickCount64();
-            if (GetTickCount64()-detachedSince > 4000) {
-                Restore(true);
-                return false;
-            }
+
             return true;
         }
-        detachedSince=0;
+
         if (!allowed || t.Visibility()!=Visibility::Visible ||
             t.FlowDirection()!=FlowDirection::LeftToRight ||
             p.ActualWidth()<3 || p.ActualHeight()<3 ||
@@ -3260,8 +3328,7 @@ struct Slot {
         HideGlyphs(t);
         if (!Suppress(t)) { Restore(false); return true; }
         if (c.Visibility()!=Visibility::Visible) c.Visibility(Visibility::Visible);
-        seenWidth=t.ActualWidth();
-        seenHeight=t.ActualHeight();
+
         return true;
     }
 };
@@ -3276,7 +3343,9 @@ struct Manager {
     bool busy = false;
     bool closing = false;
     bool pending = false;
-    int interval = 0;
+    bool timerArmed = false;
+    ULONGLONG nextDue = 0;
+    bool deferred = false;
     bool mac = false;
     bool highContrast = false;
     ULONGLONG nextSystemCheck = 0;
@@ -3292,6 +3361,14 @@ inline UINT CloseMsg() {
     return id;
 }
 inline UINT_PTR TimerId() { return reinterpret_cast<UINT_PTR>(&manager); }
+void QueueRefresh() noexcept {
+    HWND window = host.load();
+    if (!window || g_unloading ||
+        GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId()) return;
+    auto m = manager;
+    if (!m || m->closing || m->pending || m->timerArmed) return;
+    m->pending = PostMessageW(window, RefreshMsg(), TimerId(), 0) != FALSE;
+}
 
 void ReadConfig() {
     auto s=WindhawkUtils::StringSetting::make(L"Labels.classicText");
@@ -3306,7 +3383,7 @@ void ReadConfig() {
     int interval=Wh_GetIntSetting(L"Labels.classicRefreshMs");
     options.interval=interval?std::clamp(interval,50,1000):120;
     int pct=Wh_GetIntSetting(L"Labels.classicLinePercent");
-    options.linePercent=pct?std::clamp(pct,40,100):90;
+    options.linePercent=pct?std::clamp(pct,40,100):88;
     options.classicSpacing = Wh_GetIntSetting(L"Labels.classicSpacing") != 0;
     ++options.generation;
 }
@@ -3331,9 +3408,12 @@ void EndUpdate(HWND window, Manager* m) noexcept {
     m->busy=false;
     if (m->closing) {
         CloseOnUI(window);
-    } else if (m->items.empty() && m->interval) {
+    } else if (m->items.empty() && m->timerArmed) {
         KillTimer(window,TimerId());
-        m->interval=0;
+        m->timerArmed = false;
+    } else if (m->deferred) {
+        m->deferred = false;
+        QueueRefresh();
     }
 }
 
@@ -3343,11 +3423,9 @@ void Tick(HWND window) noexcept {
     m->busy=true;
     m->pending=false;
     if (m->items.empty()) { EndUpdate(window,m); return; }
-    if (m->interval!=options.interval) {
-        if (SetTimer(window,TimerId(),options.interval,nullptr))
-            m->interval=options.interval;
-    }
+
     auto now=GetTickCount64();
+    m->nextDue = now + options.interval;
     const bool audit=now>=m->nextSystemCheck;
     if (audit) {
         bool mac=MacTypePresent();
@@ -3361,10 +3439,8 @@ void Tick(HWND window) noexcept {
         bool keep=false;
         try {
             auto& slot=**it;
-            const bool fast=allowed && !audit && slot.Reusable(options);
-            slot.dirty=false;
-            keep=fast || slot.Update(allowed,options,g_settings.fontFamily.get());
-            if (keep && !m->closing && (options.progressAlpha || !fast)) {
+            keep=slot.Update(allowed,options,g_settings.fontFamily.get());
+            if (keep && !m->closing) {
                 auto text=slot.label.get();
                 bool tintAllowed=options.progressAlpha && !m->highContrast && text &&
                     text.IsLoaded() && text.Visibility()==Visibility::Visible &&
@@ -3388,13 +3464,30 @@ LRESULT CALLBACK TaskbarProc(HWND window, UINT msg, WPARAM wp, LPARAM lp, DWORD_
         CloseOnUI(window);
         return 0;
     } else if ((msg==WM_TIMER || msg==RefreshMsg()) && wp==TimerId()) {
-        Tick(window);
+        auto m = manager;
+        if (!m || m->closing) return 0;
+        if (msg == WM_TIMER) {
+            KillTimer(window, TimerId());
+            if (!m->timerArmed) return 0;
+            m->timerArmed = false;
+        } else {
+            m->pending = false;
+            auto now = GetTickCount64();
+            if (now < m->nextDue && !m->timerArmed) {
+                m->timerArmed = !!SetTimer(window, TimerId(),
+                    static_cast<UINT>(m->nextDue - now), nullptr);
+            }
+            if (m->timerArmed) return 0;
+        }
+        if (m->busy) m->deferred = true;
+        else Tick(window);
         return 0;
     } else if (msg==WM_THEMECHANGED || msg==WM_DPICHANGED ||
                msg==WM_SETTINGCHANGE || msg==WM_SYSCOLORCHANGE) {
         if (manager) {
             manager->nextSystemCheck=0;
             ++options.generation;
+            QueueRefresh();
         }
     }
     return DefSubclassProc(window,msg,wp,lp);
@@ -3405,20 +3498,13 @@ bool StartOnUI(HWND window) {
         GetWindowThreadProcessId(window,nullptr)!=GetCurrentThreadId()) return false;
     if (manager) {
         if (host.load()!=window || manager->closing || manager->busy) return false;
-        if (!manager->interval) {
-            if (!SetTimer(window,TimerId(),options.interval,nullptr)) return false;
-            manager->interval=options.interval;
-        }
+
         return true;
     }
     auto m=std::make_unique<Manager>();
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(window,TaskbarProc,0))
         return false;
-    if (!SetTimer(window,TimerId(),options.interval,nullptr)) {
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(window,TaskbarProc);
-        return false;
-    }
-    m->interval=options.interval;
+
     manager=m.release();
     host.store(window);
     Wh_Log(L"Classic label layer initialized. MacType present: %d", MacTypePresent());
@@ -3447,11 +3533,10 @@ void Track(const PanelGrid& p, const Label& t, bool horizontal=true) noexcept {
         if (!window) window=FindCurrentProcessTaskbarWnd();
         if (!StartOnUI(window) || manager->busy || g_unloading) return;
         for (auto const& s:manager->items)
-            if (s->Matches(p,t)) { s->dirty=true; return; }
+            if (s->Matches(p,t)) { QueueRefresh(); return; }
         if (manager->items.size()>=256) return;
         manager->items.emplace_back(std::make_unique<Slot>(p,t));
-        if (!manager->pending)
-            manager->pending=PostMessageW(window,RefreshMsg(),TimerId(),0)!=FALSE;
+        QueueRefresh();
     } catch (...) {
         Wh_Log(L"Could not track a label, leaving it native");
     }
@@ -4557,11 +4642,7 @@ HRESULT WINAPI
 TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook(
     void* pThis,
     bool* hasLabels) {
-    // A folded getter may serve more than one WinRT interface.
-    if (!pThis || !hasLabels || !TaskListWindowViewModel_ITaskbarAppItemViewModel_vftable ||
-        *static_cast<void**>(pThis) != TaskListWindowViewModel_ITaskbarAppItemViewModel_vftable) {
-        return TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original(pThis, hasLabels);
-    }
+
 
     HRESULT ret =
         TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original(
@@ -4654,11 +4735,7 @@ HRESULT WINAPI
 TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook(
     void* pThis,
     bool* hasLabels) {
-    // A folded getter may serve more than one WinRT interface.
-    if (!pThis || !hasLabels || !TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable ||
-        *static_cast<void**>(pThis) != TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable) {
-        return TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original(pThis, hasLabels);
-    }
+
 
     HRESULT ret =
         TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original(
@@ -4687,7 +4764,95 @@ TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook(
     return ret;
 }
 
+void** g_taskListWindowViewModelHasLabelSlot;
+void** g_taskListGroupViewModelHasLabelSlot;
 
+// Leaves the slot intact if it doesn't hold the expected value, e.g. if another
+// mod patched it.
+bool SetVtableSlot(void** slot, void* expected, void* value) {
+    DWORD oldProtect;
+    if (!VirtualProtect(slot, sizeof(*slot), PAGE_READWRITE, &oldProtect)) {
+        return false;
+    }
+
+    bool set =
+        InterlockedCompareExchangePointer(slot, value, expected) == expected;
+    VirtualProtect(slot, sizeof(*slot), oldProtect, &oldProtect);
+    return set;
+}
+
+// The HasLabel getters are hooked in their vtable slots, since the linker can
+// fold a getter with other identical ones. For example, get_HasLabel and
+// get_IsRunning of TaskListWindowViewModel both return true, and hooking the
+// shared code would hide the running indicator along with the label.
+std::mutex labelSlotMutex;
+void HookHasLabelVtableSlots() {
+    std::lock_guard lock(labelSlotMutex);
+    if (!Suite::initialized || g_unloading || !g_hasNativeLabelsImplementation ||
+        g_taskListWindowViewModelHasLabelSlot) return;
+    auto windowVtable =
+        (void**)TaskListWindowViewModel_ITaskbarAppItemViewModel_vftable;
+    auto groupVtable =
+        (void**)TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable;
+    auto windowGetHasLabel = (void*)
+        TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original;
+    auto groupGetHasLabel = (void*)
+        TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original;
+    if (!windowVtable || !groupVtable || !windowGetHasLabel ||
+        !groupGetHasLabel) {
+        return;
+    }
+
+    auto windowHook = (void*)
+        TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook;
+    auto groupHook = (void*)
+        TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook;
+
+    // Both vtables are of the same interface. The group getter reads a field,
+    // so its address is unique in its vtable, unlike the window getter's. The
+    // first 6 slots are of IInspectable.
+    for (int i = 6; i < 64; i++) {
+        if (groupVtable[i] != groupGetHasLabel) {
+            continue;
+        }
+
+        if (!SetVtableSlot(&windowVtable[i], windowGetHasLabel, windowHook) ||
+            !SetVtableSlot(&groupVtable[i], groupGetHasLabel, groupHook)) {
+            Wh_Log(L"Failed to set HasLabel vtable slot %d", i);
+            SetVtableSlot(&windowVtable[i], windowHook, windowGetHasLabel);
+            return;
+        }
+
+        g_taskListWindowViewModelHasLabelSlot = &windowVtable[i];
+        g_taskListGroupViewModelHasLabelSlot = &groupVtable[i];
+        return;
+    }
+
+    Wh_Log(L"HasLabel vtable slot not found");
+}
+
+void UnhookHasLabelVtableSlots() {
+    std::lock_guard lock(labelSlotMutex);
+    if (g_taskListWindowViewModelHasLabelSlot) {
+        SetVtableSlot(
+            g_taskListWindowViewModelHasLabelSlot,
+            (void*)
+                TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook,
+            (void*)
+                TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original);
+        g_taskListWindowViewModelHasLabelSlot = nullptr;
+    }
+
+    if (g_taskListGroupViewModelHasLabelSlot) {
+        SetVtableSlot(
+            g_taskListGroupViewModelHasLabelSlot,
+            (void*)
+                TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook,
+            (void*)
+                TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original);
+        g_taskListGroupViewModelHasLabelSlot = nullptr;
+    }
+}
 
 using TaskListGroupViewModel_OnPropertyChanged_t =
     void(WINAPI*)(void* pThis, const std::wstring_view& propertyName);
@@ -5259,24 +5424,7 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
         Wh_Log(L"HookSymbols failed");
         return false;
     }
-    auto windowGetter = TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original;
-    auto groupGetter = TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original;
-    if (windowGetter && windowGetter == groupGetter) {
-        Wh_Log(L"Shared label getter, keeping native grouping");
-    } else {
-        if (windowGetter && TaskListWindowViewModel_ITaskbarAppItemViewModel_vftable &&
-            !WindhawkUtils::SetFunctionHook(windowGetter,
-                TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook,
-                &TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original)) {
-            Wh_Log(L"Native window label fallback");
-        }
-        if (groupGetter && TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable &&
-            !WindhawkUtils::SetFunctionHook(groupGetter,
-                TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook,
-                &TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original)) {
-            Wh_Log(L"Native group label fallback");
-        }
-    }
+
 
     // Where OnTaskItemsCollectionChanged isn't inlined, it calls these, and
     // some builds inline one of them into it instead.
@@ -5459,95 +5607,97 @@ HRESULT WINAPI GetRect(void* self,void* group,void* item,RECT* rect) {
     return hr;
 }
 }
-bool HookTaskbarDllSymbols() {
-    HMODULE module =
-        LoadLibraryEx(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module) {
-        Wh_Log(L"Failed to load taskbar.dll");
-        return false;
-    }
-
+void AppendBand(Suite::HookList& batch) {
+    // taskbar.dll
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(protected: void __cdecl CTaskBand::_HandleGetMinRect(struct HWND__ *,struct tagPOINTS *))"},
-            &ClassicInk::requestOriginal, ClassicInk::Request,true,
+            &ClassicInk::requestOriginal, nullptr,true,
         },
         {
             {LR"(public: virtual long __cdecl CTaskListWnd::GetMinRect(struct ITaskGroup *,struct ITaskItem *,struct tagRECT *))"},
-            &ClassicInk::rectOriginal, ClassicInk::GetRect,true,
+            &ClassicInk::rectOriginal, nullptr,true,
         },
         {
             {LR"(public: virtual int __cdecl CTaskListThumbnailWnd::DisplayUI(struct ITaskBtnGroup *,struct ITaskItem *,struct ITaskItem *,unsigned long))"},
-            &CTaskListThumbnailWnd_DisplayUI_Original,
-            CTaskListThumbnailWnd_DisplayUI_Hook,
-            true,  // Classic thumbnails, removed in or near 10.0.26100.8491.
+            &CTaskListThumbnailWnd_DisplayUI_Original, nullptr, true,
         },
-    };
-
-    if (!HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
-        Wh_Log(L"HookSymbols failed");
-        return false;
-    }
-
-    return true;
-}
-
-bool HookTaskbarDllSymbolsOldImplementation() {
-    HMODULE module =
-        LoadLibraryEx(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module) {
-        Wh_Log(L"Failed to load taskbar.dll");
-        return false;
-    }
-
-    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(protected: struct ITaskBtnGroup * __cdecl CTaskListWnd::_GetTBGroupFromGroup(struct ITaskGroup *,int *))"},
-            &CTaskListWnd__GetTBGroupFromGroup_Original,
+            &CTaskListWnd__GetTBGroupFromGroup_Original, nullptr, true,
         },
         {
             {LR"(public: virtual int __cdecl CTaskBtnGroup::GetNumItems(void))"},
-            &CTaskBtnGroup_GetNumItems_Original,
+            &CTaskBtnGroup_GetNumItems_Original, nullptr, true,
         },
         {
             {LR"(public: virtual struct ITaskItem * __cdecl CTaskBtnGroup::GetTaskItem(int))"},
-            &CTaskBtnGroup_GetTaskItem_Original,
+            &CTaskBtnGroup_GetTaskItem_Original, nullptr, true,
         },
         {
             {LR"(public: virtual long __cdecl CTaskGroup::GetTitleText(struct ITaskItem *,unsigned short *,int))"},
-            &CTaskGroup_GetTitleText_Original,
+            &CTaskGroup_GetTitleText_Original, nullptr, true,
         },
+        {
+            {LR"(public: virtual void __cdecl CTaskListWnd::GroupChanged(struct ITaskGroup *,enum winrt::WindowsUdk::UI::Shell::TaskGroupProperty))"},
+            &CTaskListWnd_GroupChanged_Original, nullptr, true,
+        },
+        {
+            // An older variant, see the newer variant below.
+            {LR"(public: virtual long __cdecl CTaskListWnd::TaskDestroyed(struct ITaskGroup *,struct ITaskItem *,enum TaskDestroyedFlags))"},
+            &CTaskListWnd_TaskDestroyed_Original, nullptr, true,
+        },
+        {
+            // A newer variant seen in insider builds.
+            {LR"(public: virtual long __cdecl CTaskListWnd::TaskDestroyed(struct ITaskGroup *,struct ITaskItem *))"},
+            &CTaskListWnd_TaskDestroyed_2_Original, nullptr, true,
+        },
+    };
+    for (auto& item : taskbarDllHooks) batch.emplace_back(std::move(item));
+}
+
+void AppendIconStorage(Suite::HookList& batch) {
+    // taskbar.dll
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(public: virtual bool __cdecl IconContainer::IsStorageRecreationRequired(class CCoSimpleArray<unsigned int,4294967294,class CSimpleArrayStandardCompareHelper<unsigned int> > const &,enum IconContainerFlags))"},
             &IconContainer_IsStorageRecreationRequired_Original,
             IconContainer_IsStorageRecreationRequired_Hook,
         },
-        {
-            {LR"(public: virtual void __cdecl CTaskListWnd::GroupChanged(struct ITaskGroup *,enum winrt::WindowsUdk::UI::Shell::TaskGroupProperty))"},
-            &CTaskListWnd_GroupChanged_Original,
-            CTaskListWnd_GroupChanged_Hook,
-        },
-        {
-            // An older variant, see the newer variant below.
-            {LR"(public: virtual long __cdecl CTaskListWnd::TaskDestroyed(struct ITaskGroup *,struct ITaskItem *,enum TaskDestroyedFlags))"},
-            &CTaskListWnd_TaskDestroyed_Original,
-            CTaskListWnd_TaskDestroyed_Hook,
-            true,
-        },
-        {
-            // A newer variant seen in insider builds.
-            {LR"(public: virtual long __cdecl CTaskListWnd::TaskDestroyed(struct ITaskGroup *,struct ITaskItem *))"},
-            &CTaskListWnd_TaskDestroyed_2_Original,
-            CTaskListWnd_TaskDestroyed_2_Hook,
-            true,
-        },
     };
+    for (auto& item : taskbarDllHooks) batch.emplace_back(std::move(item));
+}
 
-    if (!HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
-        Wh_Log(L"HookSymbols failed");
-        return false;
+bool InstallBand() {
+    HMODULE module = GetModuleHandleW(L"taskbar.dll");
+    if (!module) module = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module || !Suite::CollectBand(module)) return false;
+    if (g_hasNativeLabelsImplementation) {
+        if (ClassicInk::requestOriginal && ClassicInk::rectOriginal) {
+            if (!WindhawkUtils::SetFunctionHook(ClassicInk::requestOriginal,
+                    ClassicInk::Request, &ClassicInk::requestOriginal) ||
+                !WindhawkUtils::SetFunctionHook(ClassicInk::rectOriginal,
+                    ClassicInk::GetRect, &ClassicInk::rectOriginal)) return false;
+        }
+        if (CTaskListThumbnailWnd_DisplayUI_Original &&
+            !WindhawkUtils::SetFunctionHook(CTaskListThumbnailWnd_DisplayUI_Original,
+                CTaskListThumbnailWnd_DisplayUI_Hook, &CTaskListThumbnailWnd_DisplayUI_Original)) return false;
+        return true;
     }
-
+    if (!(CTaskListWnd__GetTBGroupFromGroup_Original &&
+            CTaskBtnGroup_GetNumItems_Original &&
+            CTaskBtnGroup_GetTaskItem_Original &&
+            CTaskGroup_GetTitleText_Original &&
+            CTaskListWnd_GroupChanged_Original)) return false;
+    if (CTaskListWnd_GroupChanged_Original &&
+        !WindhawkUtils::SetFunctionHook(CTaskListWnd_GroupChanged_Original,
+            CTaskListWnd_GroupChanged_Hook, &CTaskListWnd_GroupChanged_Original)) return false;
+    if (CTaskListWnd_TaskDestroyed_Original &&
+        !WindhawkUtils::SetFunctionHook(CTaskListWnd_TaskDestroyed_Original,
+            CTaskListWnd_TaskDestroyed_Hook, &CTaskListWnd_TaskDestroyed_Original)) return false;
+    if (CTaskListWnd_TaskDestroyed_2_Original &&
+        !WindhawkUtils::SetFunctionHook(CTaskListWnd_TaskDestroyed_2_Original,
+            CTaskListWnd_TaskDestroyed_2_Hook, &CTaskListWnd_TaskDestroyed_2_Original)) return false;
     return true;
 }
 
@@ -5566,16 +5716,8 @@ BOOL ModInitWithTaskbarView(HMODULE taskbarViewModule) {
             !!TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original;
     }
 
-    if (!g_hasNativeLabelsImplementation) {
-        if (!HookTaskbarDllSymbolsOldImplementation()) {
-            return FALSE;
-        }
-    } else {
-        {
-            if (!HookTaskbarDllSymbols() && g_settings.alwaysShowThumbnailLabels) {
-                return FALSE;
-            }
-        }
+    if (!InstallBand()) return FALSE;
+    if (g_hasNativeLabelsImplementation) {
 
         HMODULE kernelBaseModule = GetModuleHandle(L"kernelbase.dll");
         auto pKernelBaseRegGetValueW = (decltype(&RegGetValueW))GetProcAddress(
@@ -5585,7 +5727,8 @@ BOOL ModInitWithTaskbarView(HMODULE taskbarViewModule) {
     }
 
 
-
+    Suite::labelViewReady = true;
+    if (Suite::initialized && !g_unloading) HookHasLabelVtableSlots();
     return TRUE;
 }
 
@@ -5684,7 +5827,7 @@ void SuiteLabelsModBeforeUninit() {
     ClassicInk::Shutdown();
 
     // Before the unload, to let calls which already read the slots return.
-
+    UnhookHasLabelVtableSlots();
 
     if (g_taskbarViewDllLoaded) {
         ApplySettings();
@@ -6059,11 +6202,7 @@ void WINAPI IconUtils_GetIconSize_Hook(bool isSmall, int type, SIZE* size) {
     }
 }
 
-using IconContainer_IsStorageRecreationRequired_t = bool(WINAPI*)(void* pThis,
-                                                                  void* param1,
-                                                                  int flags);
-IconContainer_IsStorageRecreationRequired_t
-    IconContainer_IsStorageRecreationRequired_Original;
+
 bool WINAPI IconContainer_IsStorageRecreationRequired_Hook(void* pThis,
                                                            void* param1,
                                                            int flags) {
@@ -6074,7 +6213,7 @@ bool WINAPI IconContainer_IsStorageRecreationRequired_Hook(void* pThis,
     }();
 
     if (g_hasDynamicIconScaling) {
-        return (Suite::useLabels ? PartLabels::IconContainer_IsStorageRecreationRequired_Original : IconContainer_IsStorageRecreationRequired_Original)(pThis, param1,
+        return PartLabels::IconContainer_IsStorageRecreationRequired_Original(pThis, param1,
                                                                   flags);
     }
 
@@ -6082,7 +6221,7 @@ bool WINAPI IconContainer_IsStorageRecreationRequired_Hook(void* pThis,
         return true;
     }
 
-    return (Suite::useLabels ? PartLabels::IconContainer_IsStorageRecreationRequired_Original : IconContainer_IsStorageRecreationRequired_Original)(pThis, param1,
+    return PartLabels::IconContainer_IsStorageRecreationRequired_Original(pThis, param1,
                                                               flags);
 }
 
@@ -8881,12 +9020,7 @@ void AppendBand(Suite::HookList& batch) {
             &IconUtils_GetIconSize_Original,
             IconUtils_GetIconSize_Hook,
         },
-        {
-            // Pre-DynamicIconScaling.
-            {LR"(public: virtual bool __cdecl IconContainer::IsStorageRecreationRequired(class CCoSimpleArray<unsigned int,4294967294,class CSimpleArrayStandardCompareHelper<unsigned int> > const &,enum IconContainerFlags))"},
-            &IconContainer_IsStorageRecreationRequired_Original,
-            Suite::useLabels ? nullptr : IconContainer_IsStorageRecreationRequired_Hook,
-        },
+
         {
             {LR"(public: virtual void __cdecl TrayUI::GetMinSize(struct HMONITOR__ *,struct tagSIZE *))"},
             &TrayUI_GetMinSize_Original,
@@ -10689,59 +10823,81 @@ void ApplySettings() {
     }
 }
 
+bool unavailable = false;
 void AppendTray(Suite::HookList& batch) {
     // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
             {LR"(public: __cdecl winrt::SystemTray::implementation::IconView::IconView(void))"},
-            &IconView_IconView_Original,
-            IconView_IconView_Hook,
+            &IconView_IconView_Original, nullptr, true,
         },
         {
             {LR"(private: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::InitializeIfNeeded(void))"},
-            &OverflowXamlIslandManager_InitializeIfNeeded_Original,
-            OverflowXamlIslandManager_InitializeIfNeeded_Hook,
+            &OverflowXamlIslandManager_InitializeIfNeeded_Original, nullptr, true,
         },
         {
             {LR"(private: void __cdecl winrt::SystemTray::implementation::StackViewModel::UpdateIconIndexes(void))"},
-            &StackViewModel_UpdateIconIndexes_Original,
-            StackViewModel_UpdateIconIndexes_Hook,
+            &StackViewModel_UpdateIconIndexes_Original, nullptr, true,
         },
         {
             {LR"(private: void __cdecl winrt::SystemTray::implementation::NotifyIconView::ApplyLayoutMode(enum winrt::SystemTray::SystemTrayLayoutMode))"},
-            &NotifyIconView_ApplyLayoutMode_Original,
-            NotifyIconView_ApplyLayoutMode_Hook,
-            true,  // Only used with the native vertical taskbar.
+            &NotifyIconView_ApplyLayoutMode_Original, nullptr, true,
         },
         {
             {LR"(private: void __cdecl winrt::SystemTray::implementation::SystemTrayFrame::UpdateNotificationAreaIconsLayout(void))"},
-            &SystemTrayFrame_UpdateNotificationAreaIconsLayout_Original,
-            SystemTrayFrame_UpdateNotificationAreaIconsLayout_Hook,
-            true,  // Only used with the native vertical taskbar.
+            &SystemTrayFrame_UpdateNotificationAreaIconsLayout_Original, nullptr, true,
         },
         {
             {LR"(private: static void __cdecl winrt::SystemTray::implementation::SystemTrayFrame::ApplyPositionAwareHorizontalPadding(struct winrt::Windows::UI::Xaml::Controls::ItemsControl const &,unsigned int))"},
-            &SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Original,
-            SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Hook,
-            true,  // Only used with the native vertical taskbar.
+            &SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Original, nullptr, true,
         },
         {
             {LR"(private: static void __cdecl winrt::SystemTray::implementation::SystemTrayFrame::ResetIconViewLocalPadding(struct winrt::Windows::UI::Xaml::Controls::ItemsControl const &))"},
-            &SystemTrayFrame_ResetIconViewLocalPadding_Original,
-            SystemTrayFrame_ResetIconViewLocalPadding_Hook,
-            true,  // Only used with the native vertical taskbar.
+            &SystemTrayFrame_ResetIconViewLocalPadding_Original, nullptr, true,
         },
     };
     for (auto& item : symbolHooks) batch.emplace_back(std::move(item));
 }
 
+bool ReadyTray() {
+    return IconView_IconView_Original &&
+           OverflowXamlIslandManager_InitializeIfNeeded_Original &&
+           StackViewModel_UpdateIconIndexes_Original;
+}
+
+bool InstallTray() {
+    if (IconView_IconView_Original &&
+        !WindhawkUtils::SetFunctionHook(IconView_IconView_Original,
+            IconView_IconView_Hook, &IconView_IconView_Original)) return false;
+    if (OverflowXamlIslandManager_InitializeIfNeeded_Original &&
+        !WindhawkUtils::SetFunctionHook(OverflowXamlIslandManager_InitializeIfNeeded_Original,
+            OverflowXamlIslandManager_InitializeIfNeeded_Hook, &OverflowXamlIslandManager_InitializeIfNeeded_Original)) return false;
+    if (StackViewModel_UpdateIconIndexes_Original &&
+        !WindhawkUtils::SetFunctionHook(StackViewModel_UpdateIconIndexes_Original,
+            StackViewModel_UpdateIconIndexes_Hook, &StackViewModel_UpdateIconIndexes_Original)) return false;
+    if (NotifyIconView_ApplyLayoutMode_Original &&
+        !WindhawkUtils::SetFunctionHook(NotifyIconView_ApplyLayoutMode_Original,
+            NotifyIconView_ApplyLayoutMode_Hook, &NotifyIconView_ApplyLayoutMode_Original)) return false;
+    if (SystemTrayFrame_UpdateNotificationAreaIconsLayout_Original &&
+        !WindhawkUtils::SetFunctionHook(SystemTrayFrame_UpdateNotificationAreaIconsLayout_Original,
+            SystemTrayFrame_UpdateNotificationAreaIconsLayout_Hook, &SystemTrayFrame_UpdateNotificationAreaIconsLayout_Original)) return false;
+    if (SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Original &&
+        !WindhawkUtils::SetFunctionHook(SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Original,
+            SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Hook, &SystemTrayFrame_ApplyPositionAwareHorizontalPadding_Original)) return false;
+    if (SystemTrayFrame_ResetIconViewLocalPadding_Original &&
+        !WindhawkUtils::SetFunctionHook(SystemTrayFrame_ResetIconViewLocalPadding_Original,
+            SystemTrayFrame_ResetIconViewLocalPadding_Hook, &SystemTrayFrame_ResetIconViewLocalPadding_Original)) return false;
+    return true;
+}
+
 bool HookSystemTraySymbols(HMODULE module) {
-    if (!Suite::CollectTray(module)) {
+    if (!Suite::CollectTray(module) || !ReadyTray()) {
+        unavailable = true;
         Wh_Log(L"HookSymbols failed");
         return false;
     }
 
-    return true;
+    return InstallTray();
 }
 
 VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule, UINT* puPtrLen) {
@@ -10821,23 +10977,31 @@ void AppendBand(Suite::HookList& batch) {
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
-            &CTaskBand_ITaskListWndSite_vftable,
+            &CTaskBand_ITaskListWndSite_vftable, nullptr, true,
         },
         {
             {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
-            &CTaskBand_GetTaskbarHost_Original,
+            &CTaskBand_GetTaskbarHost_Original, nullptr, true,
         },
         {
             {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
-            &TaskbarHost_FrameHeight_Original,
+            &TaskbarHost_FrameHeight_Original, nullptr, true,
         },
         {
             {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
-            &std__Ref_count_base__Decref_Original,
+            &std__Ref_count_base__Decref_Original, nullptr, true,
         },
     };
     for (auto& item : taskbarDllHooks) batch.emplace_back(std::move(item));
 }
+
+bool ReadyBand() {
+    return CTaskBand_ITaskListWndSite_vftable &&
+           CTaskBand_GetTaskbarHost_Original &&
+           TaskbarHost_FrameHeight_Original &&
+           std__Ref_count_base__Decref_Original;
+}
+
 
 bool HookTaskbarDllSymbols() {
     HMODULE module =
@@ -10846,14 +11010,18 @@ bool HookTaskbarDllSymbols() {
         Wh_Log(L"Failed to load taskbar.dll");
         return false;
     }
-    return Suite::CollectBand(module);
+    if (!Suite::CollectBand(module) || !ReadyBand()) {
+        unavailable = true;
+        return false;
+    }
+    return true;
 }
 
 BOOL SuiteTrayModInit() {
     Wh_Log(L">");
 
     LoadSettings();
-
+    if (!HookTaskbarDllSymbols()) return FALSE;
     if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
         g_systemTrayModuleHooked = true;
         if (!HookSystemTraySymbols(systemTrayModule)) {
@@ -10869,9 +11037,7 @@ BOOL SuiteTrayModInit() {
         if (!Suite::addLoader(pKernelBaseLoadLibraryExW, ObserveLoadedLibrary)) return FALSE;
     }
 
-    if (!HookTaskbarDllSymbols()) {
-        return FALSE;
-    }
+
 
     return TRUE;
 }
@@ -13202,19 +13368,18 @@ PVOID WINAPI DPA_GetPtr_Hook(HDPA hdpa, INT_PTR i) {
     return DPA_GetPtr_Original(hdpa, i);
 }
 
+bool unavailable = false;
 void AppendBand(Suite::HookList& batch) {
     // Taskbar.dll, explorer.exe
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] =  //
         {
             {
                 {LR"(const CTaskListWnd::`vftable'{for `ITaskListUI'})"},
-                &CTaskListWnd_vftable_ITaskListUI,
+            &CTaskListWnd_vftable_ITaskListUI, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl CTaskListThumbnailWnd::GetHoverIndex(void)const )"},
-                &CTaskListThumbnailWnd_GetHoverIndex,
-                nullptr,
-                true,  // Classic thumbs, removed in or near 10.0.26100.8544.
+            &CTaskListThumbnailWnd_GetHoverIndex, nullptr, true,
             },
             {
                 {
@@ -13224,93 +13389,109 @@ void AppendBand(Suite::HookList& batch) {
                     // Windows 10.
                     LR"(private: struct ITaskItem * __cdecl CTaskListThumbnailWnd::_GetTaskItem(int))",
                 },
-                &CTaskListThumbnailWnd__GetTaskItem,
-                nullptr,
-                true,  // Classic thumbs, removed in or near 10.0.26100.8544.
+            &CTaskListThumbnailWnd__GetTaskItem, nullptr, true,
             },
             {
                 {LR"(public: virtual struct ITaskGroup * __cdecl CTaskListThumbnailWnd::GetTaskGroup(void)const )"},
-                &CTaskListThumbnailWnd_GetTaskGroup,
-                nullptr,
-                true,  // Classic thumbs, removed in or near 10.0.26100.8544.
+            &CTaskListThumbnailWnd_GetTaskGroup, nullptr, true,
             },
             {
                 {LR"(public: virtual void __cdecl CTaskListThumbnailWnd::TaskReordered(struct ITaskItem *))"},
-                &CTaskListThumbnailWnd_TaskReordered,
-                nullptr,
-                true,  // Classic thumbs, removed in or near 10.0.26100.8544.
+            &CTaskListThumbnailWnd_TaskReordered, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl CTaskGroup::GetNumItems(void))"},
-                &CTaskGroup_GetNumItems,
+            &CTaskGroup_GetNumItems, nullptr, true,
             },
             {
                 {LR"(protected: struct ITaskBtnGroup * __cdecl CTaskListWnd::_GetTBGroupFromGroup(struct ITaskGroup *,int *))"},
-                &CTaskListWnd__GetTBGroupFromGroup,
+            &CTaskListWnd__GetTBGroupFromGroup, nullptr, true,
             },
             {
                 {LR"(public: virtual enum eTBGROUPTYPE __cdecl CTaskBtnGroup::GetGroupType(void))"},
-                &CTaskBtnGroup_GetGroupType,
+            &CTaskBtnGroup_GetGroupType, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl CTaskBtnGroup::IndexOfTaskItem(struct ITaskItem *))"},
-                &CTaskBtnGroup_IndexOfTaskItem,
+            &CTaskBtnGroup_IndexOfTaskItem, nullptr, true,
             },
             {
                 {LR"(public: virtual long __cdecl CTaskListWnd::TaskInclusionChanged(struct ITaskGroup *,struct ITaskItem *))"},
-                &CTaskListWnd_TaskInclusionChanged,
+            &CTaskListWnd_TaskInclusionChanged, nullptr, true,
             },
             {
                 {LR"(public: virtual bool __cdecl TaskItemFilter::IsTaskAllowed(struct ITaskItem *))"},
-                &TaskItemFilter_IsTaskAllowed_Original,
-                TaskItemFilter_IsTaskAllowed_Hook,
+            &TaskItemFilter_IsTaskAllowed_Original, nullptr, true,
             },
             {
                 {LR"(private: virtual __int64 __cdecl CTaskListThumbnailWnd::v_WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64))"},
-                &CTaskListThumbnailWnd_v_WndProc_Original,
-                CTaskListThumbnailWnd_v_WndProc_Hook,
-                true,  // Classic thumbs, removed in or near 10.0.26100.8544.
+            &CTaskListThumbnailWnd_v_WndProc_Original, nullptr, true,
             },
             {
                 // An older variant, see the newer variant below.
                 {LR"(public: __cdecl winrt::WindowsUdk::UI::Shell::implementation::TaskItemThumbnail::TaskItemThumbnail(struct winrt::WindowsUdk::UI::Shell::TaskItem const &,struct ITaskGroup *,struct ITaskItem *,struct ITaskListUI *,struct IWICImagingFactory *,struct ITaskListAcc *,bool))"},
-                &TaskItemThumbnail_TaskItemThumbnail_Original,
-                TaskItemThumbnail_TaskItemThumbnail_Hook,
-                true,  // New XAML thumbnails, enabled in late Windows 11 24H2.
+            &TaskItemThumbnail_TaskItemThumbnail_Original, nullptr, true,
             },
             {
                 // A newer variant seen in Windows 11 version 10.0.26100.8328.
                 {LR"(public: __cdecl winrt::WindowsUdk::UI::Shell::implementation::TaskItemThumbnail::TaskItemThumbnail(struct winrt::WindowsUdk::UI::Shell::TaskItem const &,struct ITaskGroup *,struct ITaskItem *,struct ITaskListUI *,struct IWICImagingFactory *,bool))"},
-                &TaskItemThumbnail_TaskItemThumbnail_2_Original,
-                TaskItemThumbnail_TaskItemThumbnail_2_Hook,
-                true,  // New XAML thumbnails, enabled in late Windows 11 24H2.
+            &TaskItemThumbnail_TaskItemThumbnail_2_Original, nullptr, true,
             },
             {
                 {LR"(public: struct winrt::Windows::Foundation::Collections::IObservableVector<struct winrt::WindowsUdk::UI::Shell::TaskItemThumbnail> __cdecl winrt::WindowsUdk::UI::Shell::implementation::TaskGroup::Thumbnails(void))"},
-                &TaskGroup_Thumbnails_Original,
-                TaskGroup_Thumbnails_Hook,
-                true,  // New XAML thumbnails, enabled in late Windows 11 24H2.
+            &TaskGroup_Thumbnails_Original, nullptr, true,
             },
             {
                 {LR"(public: __cdecl winrt::impl::consume_Windows_Foundation_Collections_IVector<struct winrt::Windows::Foundation::Collections::IObservableVector<struct winrt::WindowsUdk::UI::Shell::TaskItemThumbnail>,struct winrt::WindowsUdk::UI::Shell::TaskItemThumbnail>::Size(void)const )"},
-                &TaskItemThumbnail_Size_Original,
-                nullptr,
-                true,  // New XAML thumbnails, enabled in late Windows 11 24H2.
+            &TaskItemThumbnail_Size_Original, nullptr, true,
             },
             {
                 {LR"(public: __cdecl winrt::impl::consume_Windows_Foundation_Collections_IVector<struct winrt::Windows::Foundation::Collections::IObservableVector<struct winrt::WindowsUdk::UI::Shell::TaskItemThumbnail>,struct winrt::WindowsUdk::UI::Shell::TaskItemThumbnail>::GetAt(unsigned int)const )"},
-                &TaskItemThumbnail_GetAt_Original,
-                nullptr,
-                true,  // New XAML thumbnails, enabled in late Windows 11 24H2.
+            &TaskItemThumbnail_GetAt_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual long __cdecl CTaskListWnd::HandleExtendedUIClick(struct ITaskGroup *,struct ITaskItem *,struct winrt::Windows::System::LauncherOptions const &))"},
-                &CTaskListWnd_HandleExtendedUIClick_Original,
-                CTaskListWnd_HandleExtendedUIClick_Hook,
-                true,  // New XAML thumbnails, enabled in late Windows 11 24H2.
+            &CTaskListWnd_HandleExtendedUIClick_Original, nullptr, true,
             },
         };
-    for (auto& item : symbolHooks) batch.emplace_back(std::move(item));
+    // Labels also resolves _GetTBGroupFromGroup from taskbar.dll.
+    constexpr size_t groupLookup = 6;
+    for (size_t i = 0; i < ARRAYSIZE(symbolHooks); ++i) {
+        if (i == groupLookup && Suite::useLabels && Suite::modernPreview) continue;
+        batch.emplace_back(std::move(symbolHooks[i]));
+    }
+}
+
+bool ReadyBand() {
+    return CTaskListWnd_vftable_ITaskListUI &&
+           CTaskGroup_GetNumItems &&
+           CTaskListWnd__GetTBGroupFromGroup &&
+           CTaskBtnGroup_GetGroupType &&
+           CTaskBtnGroup_IndexOfTaskItem &&
+           CTaskListWnd_TaskInclusionChanged &&
+           TaskItemFilter_IsTaskAllowed_Original;
+}
+
+bool InstallBand() {
+    if (TaskItemFilter_IsTaskAllowed_Original &&
+        !WindhawkUtils::SetFunctionHook(TaskItemFilter_IsTaskAllowed_Original,
+            TaskItemFilter_IsTaskAllowed_Hook, &TaskItemFilter_IsTaskAllowed_Original)) return false;
+    if (CTaskListThumbnailWnd_v_WndProc_Original &&
+        !WindhawkUtils::SetFunctionHook(CTaskListThumbnailWnd_v_WndProc_Original,
+            CTaskListThumbnailWnd_v_WndProc_Hook, &CTaskListThumbnailWnd_v_WndProc_Original)) return false;
+    if (TaskItemThumbnail_TaskItemThumbnail_Original &&
+        !WindhawkUtils::SetFunctionHook(TaskItemThumbnail_TaskItemThumbnail_Original,
+            TaskItemThumbnail_TaskItemThumbnail_Hook, &TaskItemThumbnail_TaskItemThumbnail_Original)) return false;
+    if (TaskItemThumbnail_TaskItemThumbnail_2_Original &&
+        !WindhawkUtils::SetFunctionHook(TaskItemThumbnail_TaskItemThumbnail_2_Original,
+            TaskItemThumbnail_TaskItemThumbnail_2_Hook, &TaskItemThumbnail_TaskItemThumbnail_2_Original)) return false;
+    if (TaskGroup_Thumbnails_Original &&
+        !WindhawkUtils::SetFunctionHook(TaskGroup_Thumbnails_Original,
+            TaskGroup_Thumbnails_Hook, &TaskGroup_Thumbnails_Original)) return false;
+    if (CTaskListWnd_HandleExtendedUIClick_Original &&
+        !WindhawkUtils::SetFunctionHook(CTaskListWnd_HandleExtendedUIClick_Original,
+            CTaskListWnd_HandleExtendedUIClick_Hook, &CTaskListWnd_HandleExtendedUIClick_Original)) return false;
+    return true;
 }
 
 bool HookTaskbarSymbols() {
@@ -13327,14 +13508,18 @@ bool HookTaskbarSymbols() {
     }
 
     if (module == GetModuleHandle(nullptr)) {
-        Suite::HookList legacy;
-        AppendBand(legacy);
-        if (!WindhawkUtils::HookSymbols(module, legacy.data(), legacy.size())) return false;
+        if (!Suite::CollectLegacy(module)) return false;
     } else if (!Suite::CollectBand(module)) {
         Wh_Log(L"HookSymbols failed");
         return false;
     }
-
+    if (Suite::useLabels && Suite::modernPreview)
+        CTaskListWnd__GetTBGroupFromGroup = PartLabels::CTaskListWnd__GetTBGroupFromGroup_Original;
+    if (!ReadyBand()) {
+        unavailable = true;
+        return false;
+    }
+    if (!InstallBand()) return false;
     if (!CTaskListThumbnailWnd_GetHoverIndex ||
         !CTaskListThumbnailWnd__GetTaskItem ||
         !CTaskListThumbnailWnd_GetTaskGroup ||
@@ -13351,24 +13536,35 @@ void AppendView(Suite::HookList& batch) {
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
             {LR"(private: void __cdecl winrt::Taskbar::implementation::HoverFlyoutModel::TargetItemKey(struct winrt::hstring const &))"},
-            &HoverFlyoutModel_TargetItemKey_Original,
-            HoverFlyoutModel_TargetItemKey_Hook,
-            true,  // New XAML thumbnails, enabled in late Windows 11 24H2.
+            &HoverFlyoutModel_TargetItemKey_Original, nullptr, true,
         },
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailList,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerMoved(void *))"},
-            &TaskItemThumbnailList_OnPointerMoved_Original,
-            TaskItemThumbnailList_OnPointerMoved_Hook,
-            true,  // New XAML thumbnails, enabled in late Windows 11 24H2.
+            &TaskItemThumbnailList_OnPointerMoved_Original, nullptr, true,
         },
         {
             {LR"(private: void __cdecl winrt::Taskbar::implementation::FlyoutFrame::UpdateFlyoutPosition(void))"},
-            &FlyoutFrame_UpdateFlyoutPosition_Original,
-            FlyoutFrame_UpdateFlyoutPosition_Hook,
-            true,  // New XAML thumbnails, enabled in late Windows 11 24H2.
+            &FlyoutFrame_UpdateFlyoutPosition_Original, nullptr, true,
         },
     };
     for (auto& item : symbolHooks) batch.emplace_back(std::move(item));
+}
+
+bool ReadyView() {
+    return true;
+}
+
+bool InstallView() {
+    if (HoverFlyoutModel_TargetItemKey_Original &&
+        !WindhawkUtils::SetFunctionHook(HoverFlyoutModel_TargetItemKey_Original,
+            HoverFlyoutModel_TargetItemKey_Hook, &HoverFlyoutModel_TargetItemKey_Original)) return false;
+    if (TaskItemThumbnailList_OnPointerMoved_Original &&
+        !WindhawkUtils::SetFunctionHook(TaskItemThumbnailList_OnPointerMoved_Original,
+            TaskItemThumbnailList_OnPointerMoved_Hook, &TaskItemThumbnailList_OnPointerMoved_Original)) return false;
+    if (FlyoutFrame_UpdateFlyoutPosition_Original &&
+        !WindhawkUtils::SetFunctionHook(FlyoutFrame_UpdateFlyoutPosition_Original,
+            FlyoutFrame_UpdateFlyoutPosition_Hook, &FlyoutFrame_UpdateFlyoutPosition_Original)) return false;
+    return true;
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE module) {
@@ -13377,7 +13573,7 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
         return false;
     }
 
-    return true;
+    return InstallView();
 }
 
 HMODULE GetTaskbarViewModuleHandle() {
@@ -17339,42 +17535,63 @@ void HandleLoadedModuleIfExplorerPatcher(HMODULE module) {
     }
 }
 
-bool HookWin10TaskbarSymbols() {
+bool unavailable = false;
+void AppendLegacy(Suite::HookList& batch) {
+    // explorer.exe
     WindhawkUtils::SYMBOL_HOOK explorerExeHooks[] = {
         {
             {LR"(private: unsigned int __cdecl ClockButton::UpdateTextStringsIfNecessary(bool *))"},
-            &ClockButton_UpdateTextStringsIfNecessary_Original,
-            ClockButton_UpdateTextStringsIfNecessary_Hook,
+            &ClockButton_UpdateTextStringsIfNecessary_Original, nullptr, true,
         },
         {
             {LR"(public: struct tagSIZE __cdecl ClockButton::CalculateMinimumSize(struct tagSIZE))"},
-            &ClockButton_CalculateMinimumSize_Original,
-            ClockButton_CalculateMinimumSize_Hook,
+            &ClockButton_CalculateMinimumSize_Original, nullptr, true,
         },
         {
             {LR"(private: int __cdecl ClockButton::GetTextSpacingForOrientation(bool,int,int,int,int))"},
-            &ClockButton_GetTextSpacingForOrientation_Original,
-            ClockButton_GetTextSpacingForOrientation_Hook,
+            &ClockButton_GetTextSpacingForOrientation_Original, nullptr, true,
         },
         {
             {LR"(protected: virtual long __cdecl ClockButton::v_GetTooltipText(struct HINSTANCE__ * *,unsigned short * *,unsigned short *,unsigned __int64))"},
-            &ClockButton_v_GetTooltipText_Original,
-            ClockButton_v_GetTooltipText_Hook,
-            true,
+            &ClockButton_v_GetTooltipText_Original, nullptr, true,
         },
         {
             {LR"(protected: virtual void __cdecl ClockButton::v_OnDisplayStateChange(bool))"},
-            &ClockButton_v_OnDisplayStateChange_Original,
+            &ClockButton_v_OnDisplayStateChange_Original, nullptr, true,
         },
     };
 
-    if (!HookSymbols(GetModuleHandle(nullptr), explorerExeHooks,
-                     ARRAYSIZE(explorerExeHooks))) {
-        Wh_Log(L"HookSymbols failed");
+    for (auto& item : explorerExeHooks) batch.emplace_back(std::move(item));
+}
+
+bool ReadyLegacy() {
+    return ClockButton_UpdateTextStringsIfNecessary_Original &&
+           ClockButton_CalculateMinimumSize_Original &&
+           ClockButton_GetTextSpacingForOrientation_Original &&
+           ClockButton_v_OnDisplayStateChange_Original;
+}
+
+bool InstallLegacy() {
+    if (ClockButton_UpdateTextStringsIfNecessary_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockButton_UpdateTextStringsIfNecessary_Original,
+            ClockButton_UpdateTextStringsIfNecessary_Hook, &ClockButton_UpdateTextStringsIfNecessary_Original)) return false;
+    if (ClockButton_CalculateMinimumSize_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockButton_CalculateMinimumSize_Original,
+            ClockButton_CalculateMinimumSize_Hook, &ClockButton_CalculateMinimumSize_Original)) return false;
+    if (ClockButton_GetTextSpacingForOrientation_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockButton_GetTextSpacingForOrientation_Original,
+            ClockButton_GetTextSpacingForOrientation_Hook, &ClockButton_GetTextSpacingForOrientation_Original)) return false;
+    if (ClockButton_v_GetTooltipText_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockButton_v_GetTooltipText_Original,
+            ClockButton_v_GetTooltipText_Hook, &ClockButton_v_GetTooltipText_Original)) return false;
+    return true;
+}
+bool HookWin10TaskbarSymbols() {
+    if (!Suite::CollectLegacy(GetModuleHandle(nullptr)) || !ReadyLegacy()) {
+        unavailable = true;
         return false;
     }
-
-    return true;
+    return InstallLegacy();
 }
 
 void AppendTray(Suite::HookList& batch) {
@@ -17383,62 +17600,43 @@ void AppendTray(Suite::HookList& batch) {
         {
             {
                 {LR"(private: void __cdecl winrt::SystemTray::implementation::ClockSystemTrayIconDataModel::RefreshIcon(class SystemTrayTelemetry::ClockUpdate &))"},
-                &ClockSystemTrayIconDataModel_RefreshIcon_Original,
-                ClockSystemTrayIconDataModel_RefreshIcon_Hook,
+            &ClockSystemTrayIconDataModel_RefreshIcon_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::SystemTray::implementation::ClockSystemTrayIconDataModel2::RefreshIcon(class SystemTrayTelemetry::ClockUpdate &))"},
-                &ClockSystemTrayIconDataModel2_RefreshIcon_Original,
-                ClockSystemTrayIconDataModel2_RefreshIcon_Hook,
-                true,  // Added with feature flag 38762814
+            &ClockSystemTrayIconDataModel2_RefreshIcon_Original, nullptr, true,
             },
             {
                 {LR"(private: struct winrt::hstring __cdecl winrt::SystemTray::implementation::ClockSystemTrayIconDataModel::GetTimeToolTipString(struct _SYSTEMTIME const &,struct _SYSTEMTIME const &,class SystemTrayTelemetry::ClockUpdate &))"},
-                &ClockSystemTrayIconDataModel_GetTimeToolTipString_Original,
-                ClockSystemTrayIconDataModel_GetTimeToolTipString_Hook,
-                true,
+            &ClockSystemTrayIconDataModel_GetTimeToolTipString_Original, nullptr, true,
             },
             {
                 {LR"(private: struct winrt::hstring __cdecl winrt::SystemTray::implementation::ClockSystemTrayIconDataModel2::GetTimeToolTipString(struct _SYSTEMTIME const &,struct _SYSTEMTIME const &,class SystemTrayTelemetry::ClockUpdate &))"},
-                &ClockSystemTrayIconDataModel2_GetTimeToolTipString_Original,
-                ClockSystemTrayIconDataModel2_GetTimeToolTipString_Hook,
-                true,  // Added with feature flag 38762814
+            &ClockSystemTrayIconDataModel2_GetTimeToolTipString_Original, nullptr, true,
             },
             {
                 {LR"(private: struct winrt::hstring __cdecl winrt::SystemTray::implementation::ClockSystemTrayIconDataModel::GetTimeToolTipString2(struct _SYSTEMTIME const &,struct _SYSTEMTIME const &,class SystemTrayTelemetry::ClockUpdate &))"},
-                &ClockSystemTrayIconDataModel_GetTimeToolTipString2_Original,
-                ClockSystemTrayIconDataModel_GetTimeToolTipString2_Hook,
-                true,
+            &ClockSystemTrayIconDataModel_GetTimeToolTipString2_Original, nullptr, true,
             },
             {
                 {LR"(private: struct winrt::hstring __cdecl winrt::SystemTray::implementation::ClockSystemTrayIconDataModel2::GetTimeToolTipString2(struct _SYSTEMTIME const &,struct _SYSTEMTIME const &,class SystemTrayTelemetry::ClockUpdate &))"},
-                &ClockSystemTrayIconDataModel2_GetTimeToolTipString2_Original,
-                ClockSystemTrayIconDataModel2_GetTimeToolTipString2_Hook,
-                true,  // Added with feature flag 38762814
+            &ClockSystemTrayIconDataModel2_GetTimeToolTipString2_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::DateTimeIconContent,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::OnApplyTemplate(void))"},
-                &DateTimeIconContent_OnApplyTemplate_Original,
-                DateTimeIconContent_OnApplyTemplate_Hook,
-                true,
+            &DateTimeIconContent_OnApplyTemplate_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::BadgeIconContent,struct winrt::SystemTray::IBadgeIconContent>::get_ViewModel(void * *))"},
-                &BadgeIconContent_get_ViewModel_Original,
-                BadgeIconContent_get_ViewModel_Hook,
-                true,
+            &BadgeIconContent_get_ViewModel_Original, nullptr, true,
             },
             {
                 {LR"(private: struct winrt::hstring __cdecl winrt::SystemTray::implementation::ClockSystemTrayIconDataModel::GetTimeToolTipString(struct _SYSTEMTIME *,struct _TIME_DYNAMIC_ZONE_INFORMATION *,class SystemTrayTelemetry::ClockUpdate &))"},
-                &ClockSystemTrayIconDataModel_GetTimeToolTipString_2_Original,
-                ClockSystemTrayIconDataModel_GetTimeToolTipString_2_Hook,
-                true,  // Until Windows 11 version 21H2.
+            &ClockSystemTrayIconDataModel_GetTimeToolTipString_2_Original, nullptr, true,
             },
             {
                 {LR"(public: int __cdecl winrt::impl::consume_Windows_Globalization_ICalendar<struct winrt::Windows::Globalization::ICalendar>::Second(void)const )"},
-                &ICalendar_Second_Original,
-                ICalendar_Second_Hook,
-                true,  // Until Windows 11 version 21H2.
+            &ICalendar_Second_Original, nullptr, true,
             },
             {
                 {
@@ -17446,9 +17644,7 @@ void AppendTray(Suite::HookList& batch) {
                     // Windows 11 21H2:
                     LR"(public: struct winrt::Windows::System::Threading::ThreadPoolTimer __cdecl winrt::impl::consume_Windows_System_Threading_IThreadPoolTimerStatics<struct winrt::Windows::System::Threading::IThreadPoolTimerStatics>::CreateTimer(struct winrt::Windows::System::Threading::TimerElapsedHandler const &,class std::chrono::duration<__int64,struct std::ratio<1,10000000> > const &)const )",
                 },
-                &ThreadPoolTimer_CreateTimer_Original,
-                ThreadPoolTimer_CreateTimer_Hook,
-                true,  // Only for more precise clock, see comment in the hook.
+            &ThreadPoolTimer_CreateTimer_Original, nullptr, true,
             },
             {
                 {
@@ -17456,21 +17652,64 @@ void AppendTray(Suite::HookList& batch) {
                     // Windows 11 21H2:
                     LR"(public: struct winrt::Windows::System::Threading::ThreadPoolTimer __cdecl <lambda_b19cf72fe9674443383aa89d5c22450b>::operator()(struct winrt::Windows::System::Threading::IThreadPoolTimerStatics const &)const )",
                 },
-                &ThreadPoolTimer_CreateTimer_lambda_Original,
-                ThreadPoolTimer_CreateTimer_lambda_Hook,
-                true,  // Only for more precise clock, see comment in the hook.
+            &ThreadPoolTimer_CreateTimer_lambda_Original, nullptr, true,
             },
     };
     for (auto& item : symbolHooks) batch.emplace_back(std::move(item));
 }
 
+bool ReadyTray() {
+    return ClockSystemTrayIconDataModel_RefreshIcon_Original;
+}
+
+bool InstallTray() {
+    if (ClockSystemTrayIconDataModel_RefreshIcon_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockSystemTrayIconDataModel_RefreshIcon_Original,
+            ClockSystemTrayIconDataModel_RefreshIcon_Hook, &ClockSystemTrayIconDataModel_RefreshIcon_Original)) return false;
+    if (ClockSystemTrayIconDataModel2_RefreshIcon_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockSystemTrayIconDataModel2_RefreshIcon_Original,
+            ClockSystemTrayIconDataModel2_RefreshIcon_Hook, &ClockSystemTrayIconDataModel2_RefreshIcon_Original)) return false;
+    if (ClockSystemTrayIconDataModel_GetTimeToolTipString_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockSystemTrayIconDataModel_GetTimeToolTipString_Original,
+            ClockSystemTrayIconDataModel_GetTimeToolTipString_Hook, &ClockSystemTrayIconDataModel_GetTimeToolTipString_Original)) return false;
+    if (ClockSystemTrayIconDataModel2_GetTimeToolTipString_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockSystemTrayIconDataModel2_GetTimeToolTipString_Original,
+            ClockSystemTrayIconDataModel2_GetTimeToolTipString_Hook, &ClockSystemTrayIconDataModel2_GetTimeToolTipString_Original)) return false;
+    if (ClockSystemTrayIconDataModel_GetTimeToolTipString2_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockSystemTrayIconDataModel_GetTimeToolTipString2_Original,
+            ClockSystemTrayIconDataModel_GetTimeToolTipString2_Hook, &ClockSystemTrayIconDataModel_GetTimeToolTipString2_Original)) return false;
+    if (ClockSystemTrayIconDataModel2_GetTimeToolTipString2_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockSystemTrayIconDataModel2_GetTimeToolTipString2_Original,
+            ClockSystemTrayIconDataModel2_GetTimeToolTipString2_Hook, &ClockSystemTrayIconDataModel2_GetTimeToolTipString2_Original)) return false;
+    if (DateTimeIconContent_OnApplyTemplate_Original &&
+        !WindhawkUtils::SetFunctionHook(DateTimeIconContent_OnApplyTemplate_Original,
+            DateTimeIconContent_OnApplyTemplate_Hook, &DateTimeIconContent_OnApplyTemplate_Original)) return false;
+    if (BadgeIconContent_get_ViewModel_Original &&
+        !WindhawkUtils::SetFunctionHook(BadgeIconContent_get_ViewModel_Original,
+            BadgeIconContent_get_ViewModel_Hook, &BadgeIconContent_get_ViewModel_Original)) return false;
+    if (ClockSystemTrayIconDataModel_GetTimeToolTipString_2_Original &&
+        !WindhawkUtils::SetFunctionHook(ClockSystemTrayIconDataModel_GetTimeToolTipString_2_Original,
+            ClockSystemTrayIconDataModel_GetTimeToolTipString_2_Hook, &ClockSystemTrayIconDataModel_GetTimeToolTipString_2_Original)) return false;
+    if (ICalendar_Second_Original &&
+        !WindhawkUtils::SetFunctionHook(ICalendar_Second_Original,
+            ICalendar_Second_Hook, &ICalendar_Second_Original)) return false;
+    if (ThreadPoolTimer_CreateTimer_Original &&
+        !WindhawkUtils::SetFunctionHook(ThreadPoolTimer_CreateTimer_Original,
+            ThreadPoolTimer_CreateTimer_Hook, &ThreadPoolTimer_CreateTimer_Original)) return false;
+    if (ThreadPoolTimer_CreateTimer_lambda_Original &&
+        !WindhawkUtils::SetFunctionHook(ThreadPoolTimer_CreateTimer_lambda_Original,
+            ThreadPoolTimer_CreateTimer_lambda_Hook, &ThreadPoolTimer_CreateTimer_lambda_Original)) return false;
+    return true;
+}
+
 bool HookSystemTraySymbols(HMODULE module) {
-    if (!Suite::CollectTray(module)) {
+    if (!Suite::CollectTray(module) || !ReadyTray()) {
+        unavailable = true;
         Wh_Log(L"HookSymbols failed");
         return false;
     }
 
-    return true;
+    return InstallTray();
 }
 
 HMODULE GetSystemTrayModuleHandle() {
@@ -17565,7 +17804,7 @@ void LoadSettings() {
     g_settings.bottomLine = StringSetting::make(L"Clock.BottomLine");
     g_settings.middleLine = StringSetting::make(L"Clock.MiddleLine");
     auto tooltipSetting = StringSetting::make(L"Clock.TooltipLine");
-    g_settings.tooltipLine = tooltipSetting.get() ? tooltipSetting.get() : L"";
+    g_settings.tooltipLine = tooltipSetting.get();
     if (g_settings.tooltipLine == L"%performance%") {
         g_settings.tooltipLine = ClassicLocale::Text(
             L"CPU: %cpu%  Temp: %cpu_temp%%n%GPU: %gpu%  Temp: %gpu_temp%%n%Memory: %ram%  Used: %ram_used% GB%n%Down: %download_speed%  Up: %upload_speed%",
@@ -18743,7 +18982,7 @@ using namespace std::string_view_literals;
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Graphics.Effects.h>
-#include <winrt/Windows.Networking.Connectivity.h>
+
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.System.Power.h>
 #include <winrt/Windows.System.h>
@@ -19498,144 +19737,6 @@ thread_local std::list<
               winrt::Windows::Foundation::IAsyncOperation<bool>>>
     g_delayedBackgroundFillSet;
 
-// An image with a remote source fails to load when the process starts before
-// the network is up. Such images are tracked so that the load can be retried
-// once there's internet access, and are cached in a file in the mod storage
-// folder, which is what's loaded when it's there, so that the image shows up at
-// once and offline. Only a target which has no image is retried, and only a
-// source which isn't showing anything is replaced, so an image that's currently
-// displayed can't be blanked out.
-struct TrackedImage {
-    // An ImageBrush or an Image element. Both hold an image source which can
-    // fail to load and both report the outcome, but through unrelated types, so
-    // the source is addressed by DependencyProperty and each type gets its own
-    // revoker pair.
-    winrt::weak_ref<DependencyObject> target;
-    DependencyProperty sourceProperty{nullptr};
-    // The remote address: the entry's identity and what's downloaded, even
-    // while the cached file is what's loaded.
-    winrt::Windows::Foundation::Uri uri{nullptr};
-    std::wstring url;
-    // The cached copy of the image, empty when there's no cache folder.
-    std::filesystem::path cachePath;
-
-    // Decode properties of the BitmapImage the style declared, reapplied to the
-    // BitmapImage a retry creates.
-    int32_t decodePixelWidth = 0;
-    int32_t decodePixelHeight = 0;
-    Media::Imaging::DecodePixelType decodePixelType =
-        Media::Imaging::DecodePixelType::Physical;
-    Media::Imaging::BitmapCreateOptions createOptions =
-        Media::Imaging::BitmapCreateOptions::None;
-    bool autoPlay = true;
-
-    Media::ImageBrush::ImageFailed_revoker brushImageFailedRevoker;
-    Media::ImageBrush::ImageOpened_revoker brushImageOpenedRevoker;
-    Controls::Image::ImageFailed_revoker elementImageFailedRevoker;
-    Controls::Image::ImageOpened_revoker elementImageOpenedRevoker;
-
-    // Whether the target has an image. Retries target the ones which don't.
-    bool loaded = false;
-
-    // Whether the target is loading from the cached file rather than from the
-    // remote address, which is what a load failure is judged by.
-    bool usingCache = false;
-
-    // The BitmapImage the last retry assigned to the target, which is the mod's
-    // value just like the one the style declared.
-    winrt::weak_ref<Media::Imaging::BitmapImage> retryImage;
-
-    ULONGLONG lastRetryTick = 0;
-    int retryCount = 0;
-};
-
-struct TrackedImagesForThread {
-    // Entries are held by shared_ptr so that event handlers can reference them
-    // via a weak_ptr and do nothing once an entry is gone.
-    std::list<std::shared_ptr<TrackedImage>> images;
-    winrt::Windows::System::DispatcherQueue dispatcher{nullptr};
-    winrt::Windows::System::DispatcherQueueTimer retryTimer{nullptr};
-    winrt::Windows::System::DispatcherQueueTimer::Tick_revoker
-        retryTimerTickRevoker;
-    // Tick the scheduled retry round is due at, zero if none is scheduled.
-    ULONGLONG retryDueTick = 0;
-};
-
-thread_local TrackedImagesForThread g_trackedImagesForThread;
-
-// The remote address of each cached file which has been substituted for one, so
-// that a target given an already substituted source is tracked as well.
-// Outlives the entries, since the style value it describes is shared by targets
-// which come and go. Thread local like that value.
-thread_local std::unordered_map<std::wstring, winrt::Windows::Foundation::Uri>
-    g_imageCacheUriRemotes;
-
-// A single connectivity transition raises several network status events, and
-// the state right after the first one isn't final yet.
-constexpr DWORD kNetworkChangeDebounceMs = 2000;
-
-// Minimum delay between the retries of an image, doubling with each attempt up
-// to about five minutes. Also keeps a retry from being started while the
-// previous one is still loading.
-constexpr ULONGLONG kImageRetryBaseDelayMs = 5000;
-constexpr int kImageRetryMaxBackoffShift = 6;
-constexpr ULONGLONG kImageRetryMaxDelayMs = kImageRetryBaseDelayMs
-                                            << kImageRetryMaxBackoffShift;
-
-// Caps the attempts of an image, bounding the series of retries which a failure
-// starts. The count starts over once the image has been idle for the maximum
-// delay, so connectivity which returns much later can still recover it.
-constexpr int kImageRetryMaxCount = 20;
-
-// Guards the globals below it. The network status handler acquires it, so it
-// must never be held while adding or removing that handler: the event source
-// can wait for an invocation which is already in flight, and registering from a
-// UI thread pumps messages, which can re-enter this code on the same thread.
-std::mutex g_imageRetryMutex;
-bool g_imageRetryActive;
-// Set once the mod is being unloaded, so that nothing which runs during the
-// uninitialization tracks an image again.
-bool g_imageRetryStopping;
-// The dispatcher of each UI thread which has tracked images, used to run a
-// retry on the thread that owns the image.
-std::vector<winrt::weak_ref<winrt::Windows::System::DispatcherQueue>>
-    g_imageRetryDispatchers;
-winrt::event_token g_networkStatusChangedToken;
-// Set while a thread is registering the handler outside the mutex, so that a
-// concurrent or re-entrant call doesn't register a second one.
-bool g_networkStatusChangedRegistering;
-// Callbacks which are on their way into mod code, counted so that the module
-// isn't freed out from under them.
-size_t g_imageRetryPendingCallbacks;
-std::condition_variable g_imageRetryPendingCallbacksCv;
-
-// A cached file is fetched again once it's this old, and its write time is
-// stamped whether or not the fetch gets through, so that the write time doubles
-// as when the file was last known to be in use.
-constexpr ULONGLONG kImageCacheRefreshIntervalMs = 7ULL * 24 * 60 * 60 * 1000;
-// A file which nothing stamps ages until it's swept. Long enough for a theme
-// which is switched away from and back to keep its images.
-constexpr ULONGLONG kImageCacheMaxUnusedMs = 30ULL * 24 * 60 * 60 * 1000;
-
-// Guards the globals below it.
-std::mutex g_imageDownloadMutex;
-// The URL of each image to fetch, or an empty string for a cache sweep. The
-// path a URL is cached at follows from the URL, so it isn't carried along.
-std::list<std::wstring> g_imageDownloadQueue;
-// The URL of every queued and in flight job, so that one image isn't fetched
-// twice at once. A job which failed is dropped: the retries of the image it's
-// for are what ask again, and they're already paced and capped.
-std::unordered_set<std::wstring> g_imageDownloadUrls;
-// The URL of every cached file which failed to load, taking the images it's
-// for back to the remote address for the rest of the process. Not per entry,
-// since the file is what was rejected and the entries which share the URL
-// would otherwise hand it out again. Global for the same reason: the file is
-// process wide, not thread wide.
-std::unordered_set<std::wstring> g_imageCacheRejectedUrls;
-PTP_WORK g_imageDownloadWork;
-// Whether a callback is draining the queue; a job added meanwhile joins it.
-bool g_imageDownloadRunning;
-bool g_imageDownloadStopping;
 
 enum class ResourceVariableTheme {
     None,
@@ -21386,1076 +21487,6 @@ void XamlBlurBrush::RefreshBrush()
 // clang-format on
 ////////////////////////////////////////////////////////////////////////////////
 
-// Helper functions for tracking, caching and retrying remote image loads.
-
-// Reports true if the query itself fails, as a retry which turns out to be
-// pointless is harmless, while skipping a necessary one leaves images missing.
-bool HasInternetAccess() {
-    try {
-        auto profile = winrt::Windows::Networking::Connectivity::
-            NetworkInformation::GetInternetConnectionProfile();
-        return profile && profile.GetNetworkConnectivityLevel() ==
-                              winrt::Windows::Networking::Connectivity::
-                                  NetworkConnectivityLevel::InternetAccess;
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-        return true;
-    }
-}
-
-// The folder the remote images are cached in, empty if it's not available, in
-// which case images are only ever loaded from their remote source.
-const std::filesystem::path& GetImageCacheDir() {
-    static const std::filesystem::path dir = []() -> std::filesystem::path {
-        WCHAR storagePathBuffer[MAX_PATH];
-        if (!Wh_GetModStoragePath(storagePathBuffer,
-                                  ARRAYSIZE(storagePathBuffer))) {
-            Wh_Log(L"Wh_GetModStoragePath failed");
-            return std::filesystem::path();
-        }
-
-        auto path = std::filesystem::path{storagePathBuffer} / L"images";
-
-        std::error_code ec;
-        std::filesystem::create_directories(path, ec);
-        if (!std::filesystem::is_directory(path, ec)) {
-            Wh_Log(L"Failed to create %s", path.c_str());
-            return std::filesystem::path();
-        }
-
-        return path;
-    }();
-
-    return dir;
-}
-
-// The cached copy of a remote image, named uniquely after its URL. Empty when
-// there's no cache folder. The extension of the URL is kept so that the folder
-// can be looked through.
-std::filesystem::path ImageCachePath(std::wstring_view url) {
-    const auto& cacheDir = GetImageCacheDir();
-    if (cacheDir.empty()) {
-        return std::filesystem::path();
-    }
-
-    // FNV-1a; one mod's folder, so an unlikely collision is good enough.
-    uint64_t hash = 14695981039346656037ULL;
-    for (wchar_t c : url) {
-        hash ^= (uint16_t)c;
-        hash *= 1099511628211ULL;
-    }
-
-    WCHAR hashString[17];
-    swprintf_s(hashString, L"%016llx", hash);
-
-    std::wstring name = hashString;
-
-    auto urlPath = url.substr(0, url.find_first_of(L"?#"));
-    auto extension = std::filesystem::path(urlPath).extension().native();
-    if (extension.length() >= 2 && extension.length() <= 5 &&
-        std::all_of(extension.begin() + 1, extension.end(), [](wchar_t c) {
-            return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
-                   (c >= L'0' && c <= L'9');
-        })) {
-        name += extension;
-    }
-
-    return cacheDir / name;
-}
-
-// XAML loads a local image through a file URI.
-winrt::Windows::Foundation::Uri ImageCacheFileUri(
-    const std::filesystem::path& path) {
-    // Room for every character to be escaped, plus the scheme.
-    std::wstring uri(path.native().size() * 3 + 16, L'\0');
-
-    DWORD uriLength = (DWORD)uri.size();
-    HRESULT hr = UrlCreateFromPath(path.c_str(), uri.data(), &uriLength, 0);
-    if (FAILED(hr)) {
-        Wh_Log(L"UrlCreateFromPath returned 0x%08X", hr);
-        return nullptr;
-    }
-
-    uri.resize(uriLength);
-
-    try {
-        return winrt::Windows::Foundation::Uri(uri);
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-        return nullptr;
-    }
-}
-
-// The time since a file was written.
-ULONGLONG FileAgeMs(std::filesystem::file_time_type writeTime) {
-    auto age = std::filesystem::file_time_type::clock::now() - writeTime;
-
-    // A file stamped in the future, e.g. after a clock change, is brand new.
-    if (age.count() <= 0) {
-        return 0;
-    }
-
-    return std::chrono::duration_cast<std::chrono::milliseconds>(age).count();
-}
-
-// The time since a file was written, nullopt if there's no such file.
-std::optional<ULONGLONG> FileAgeMs(const std::filesystem::path& path) {
-    std::error_code ec;
-    auto writeTime = std::filesystem::last_write_time(path, ec);
-    if (ec) {
-        return std::nullopt;
-    }
-
-    return FileAgeMs(writeTime);
-}
-
-void TouchFile(const std::filesystem::path& path) {
-    std::error_code ec;
-    std::filesystem::last_write_time(
-        path, std::filesystem::file_time_type::clock::now(), ec);
-}
-
-// Removes the files which haven't been stamped for a long time, which is what
-// becomes of a theme's images once it's out of use, and of what an interrupted
-// download leaves behind.
-void SweepImageCache() {
-    const auto& cacheDir = GetImageCacheDir();
-    if (cacheDir.empty()) {
-        return;
-    }
-
-    Wh_Log(L"Sweeping the image cache");
-
-    try {
-        std::error_code ec;
-        for (const auto& entry :
-             std::filesystem::directory_iterator(cacheDir, ec)) {
-            if (!entry.is_regular_file(ec)) {
-                continue;
-            }
-
-            auto writeTime = entry.last_write_time(ec);
-            if (ec || FileAgeMs(writeTime) < kImageCacheMaxUnusedMs) {
-                continue;
-            }
-
-            Wh_Log(L"Removing unused cached image: %s",
-                   entry.path().filename().c_str());
-            std::filesystem::remove(entry.path(), ec);
-        }
-    } catch (const std::exception& ex) {
-        Wh_Log(L"Error sweeping the image cache: %S", ex.what());
-    }
-}
-
-// Via a temporary file, so that a partial or failed response, which the engine
-// writes before the status code is known, never becomes the cached image.
-void DownloadImage(const std::wstring& url) {
-    auto cachePath = ImageCachePath(url);
-    if (cachePath.empty()) {
-        return;
-    }
-
-    auto tempPath = cachePath;
-    tempPath += L".tmp" + std::to_wstring(GetCurrentProcessId());
-
-    bool succeeded = false;
-
-    WH_GET_URL_CONTENT_OPTIONS options{
-        .optionsSize = sizeof(options),
-        .targetFilePath = tempPath.c_str(),
-    };
-
-    if (const WH_URL_CONTENT* urlContent =
-            Wh_GetUrlContent(url.c_str(), &options)) {
-        if (urlContent->statusCode == 200) {
-            succeeded = true;
-        } else {
-            Wh_Log(L"Wh_GetUrlContent returned %d", urlContent->statusCode);
-        }
-
-        Wh_FreeUrlContent(urlContent);
-    } else {
-        Wh_Log(L"Wh_GetUrlContent failed");
-    }
-
-    std::error_code ec;
-
-    if (succeeded) {
-        auto size = std::filesystem::file_size(tempPath, ec);
-        if (ec || size == 0) {
-            Wh_Log(L"No downloaded file to move into place");
-            succeeded = false;
-        }
-    }
-
-    if (succeeded) {
-        std::filesystem::rename(tempPath, cachePath, ec);
-        if (ec) {
-            // Another process can be reading it.
-            Wh_Log(L"Failed to move %s into place", tempPath.c_str());
-        }
-    }
-
-    std::filesystem::remove(tempPath, ec);
-}
-
-void ProcessImageDownloads() {
-    for (;;) {
-        std::wstring url;
-
-        {
-            std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-            if (g_imageDownloadStopping || g_imageDownloadQueue.empty()) {
-                g_imageDownloadRunning = false;
-                return;
-            }
-
-            url = std::move(g_imageDownloadQueue.front());
-            g_imageDownloadQueue.pop_front();
-        }
-
-        if (url.empty()) {
-            SweepImageCache();
-            continue;
-        }
-
-        Wh_Log(L"Downloading image: %s", url.c_str());
-        DownloadImage(url);
-
-        std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-        g_imageDownloadUrls.erase(url);
-    }
-}
-
-// Must be called with g_imageDownloadMutex held, with the job it's for already
-// queued.
-void SubmitImageDownloadWork() {
-    if (g_imageDownloadRunning) {
-        return;
-    }
-
-    if (!g_imageDownloadWork) {
-        g_imageDownloadWork =
-            CreateThreadpoolWork([](PTP_CALLBACK_INSTANCE, PVOID,
-                                    PTP_WORK) { ProcessImageDownloads(); },
-                                 nullptr, nullptr);
-        if (!g_imageDownloadWork) {
-            Wh_Log(L"Failed to create the image download work item");
-            g_imageDownloadQueue.clear();
-            g_imageDownloadUrls.clear();
-            return;
-        }
-    }
-
-    g_imageDownloadRunning = true;
-    SubmitThreadpoolWork(g_imageDownloadWork);
-}
-
-void QueueImageDownload(const std::wstring& url) {
-    std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-    if (g_imageDownloadStopping) {
-        return;
-    }
-
-    if (!g_imageDownloadUrls.insert(url).second) {
-        return;
-    }
-
-    g_imageDownloadQueue.push_back(url);
-
-    SubmitImageDownloadWork();
-}
-
-// Asks the download thread for a sweep, once per process. Not tied to there
-// being anything to download, so that a cache which is fully up to date, and
-// whose unused files nothing else removes, is swept too.
-void QueueImageCacheSweep() {
-    static std::once_flag once;
-    std::call_once(once, []() {
-        std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-        if (g_imageDownloadStopping) {
-            return;
-        }
-
-        g_imageDownloadQueue.emplace_back();
-
-        SubmitImageDownloadWork();
-    });
-}
-
-// Whether the cached file of a URL failed to load, which takes the images it's
-// for back to the remote address.
-bool IsImageCacheRejected(const std::wstring& url) {
-    std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-    return g_imageCacheRejectedUrls.contains(url);
-}
-
-void RejectImageCache(const std::wstring& url) {
-    std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-    g_imageCacheRejectedUrls.insert(url);
-}
-
-void StopImageDownloads() {
-    PTP_WORK work;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-        g_imageDownloadStopping = true;
-        g_imageDownloadQueue.clear();
-        g_imageDownloadUrls.clear();
-        g_imageCacheRejectedUrls.clear();
-
-        work = g_imageDownloadWork;
-        g_imageDownloadWork = nullptr;
-    }
-
-    // A request which is in flight can't be cancelled, so a server which is
-    // slow to answer holds up the unload for as long as it takes. Accepted as
-    // it is: the alternative is letting the callback run on into a module which
-    // is going away.
-    if (work) {
-        WaitForThreadpoolWorkCallbacks(work, TRUE);
-        CloseThreadpoolWork(work);
-    }
-}
-
-// The address an entry should load from: the cached file when there is one, the
-// remote address otherwise. Asks for the download the answer implies.
-winrt::Windows::Foundation::Uri ImageSourceUri(
-    const std::shared_ptr<TrackedImage>& tracked) {
-    if (!tracked->cachePath.empty() && !IsImageCacheRejected(tracked->url)) {
-        if (auto age = FileAgeMs(tracked->cachePath)) {
-            if (*age >= kImageCacheRefreshIntervalMs) {
-                // Stamped whether or not the download gets through, so that an
-                // offline machine doesn't lose the images it's using.
-                TouchFile(tracked->cachePath);
-                QueueImageDownload(tracked->url);
-            }
-
-            if (auto uri = ImageCacheFileUri(tracked->cachePath)) {
-                return uri;
-            }
-        } else {
-            QueueImageDownload(tracked->url);
-        }
-    }
-
-    return tracked->uri;
-}
-
-// Takes the BitmapImage the style declared off a cached file which has been
-// rejected, so that reapplying the value doesn't put the file which failed back
-// on the target. Nothing is showing from that file, so this is the one case
-// where a source is replaced without regard for what the target holds.
-void RestoreRejectedImageSource(
-    const std::shared_ptr<TrackedImage>& tracked,
-    Media::Imaging::BitmapImage const& bitmapImage) {
-    try {
-        if (bitmapImage.UriSource().Equals(tracked->uri) ||
-            !IsImageCacheRejected(tracked->url)) {
-            return;
-        }
-
-        Wh_Log(L"Loading remote image for: %s", tracked->url.c_str());
-
-        bitmapImage.UriSource(tracked->uri);
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-    }
-}
-
-void StartImageRetry(const std::shared_ptr<TrackedImage>& tracked) {
-    auto target = tracked->target.get();
-    if (!target) {
-        return;
-    }
-
-    Wh_Log(L"Retrying image load for: %s", tracked->url.c_str());
-
-    tracked->lastRetryTick = GetTickCount64();
-    tracked->retryCount++;
-
-    // An Image element's source is a property the mod customizes, and writing
-    // to it would otherwise be seen as an external change and reverted to the
-    // failed source the style declared.
-    bool wasModifying = g_elementPropertyModifying;
-    g_elementPropertyModifying = true;
-
-    try {
-        // The cached file when a download has landed since the last attempt.
-        auto uri = ImageSourceUri(tracked);
-        tracked->usingCache = !uri.Equals(tracked->uri);
-
-        Media::Imaging::BitmapImage retryImage;
-        // Bypass the XAML image cache: a retry is only needed when what the
-        // cache holds for the URI is a failed or missing image.
-        retryImage.CreateOptions(
-            tracked->createOptions |
-            Media::Imaging::BitmapCreateOptions::IgnoreImageCache);
-        retryImage.DecodePixelType(tracked->decodePixelType);
-        retryImage.DecodePixelWidth(tracked->decodePixelWidth);
-        retryImage.DecodePixelHeight(tracked->decodePixelHeight);
-        retryImage.AutoPlay(tracked->autoPlay);
-
-        // A BitmapImage is loaded by the framework as part of the tree it's
-        // used in, so it has to be assigned to the target for anything to
-        // happen. A new object rather than the failed one, since reassigning
-        // the same URI to a BitmapImage doesn't reload it. The target's own
-        // ImageOpened and ImageFailed report how this attempt went.
-        target.SetValue(tracked->sourceProperty, retryImage);
-        tracked->retryImage = winrt::make_weak(retryImage);
-
-        // The URI goes last: XAML decodes an image to the size it's displayed
-        // at only when the BitmapImage is already connected to the live tree by
-        // the time its source is set. Setting the URI first decodes at the
-        // image's natural size, which is then scaled at render time and looks
-        // poor.
-        retryImage.UriSource(uri);
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-    }
-
-    g_elementPropertyModifying = wasModifying;
-}
-
-// The wait before the next attempt of an image which has been retried
-// `retryCount` times.
-ULONGLONG ImageRetryDelayMs(int retryCount) {
-    return kImageRetryBaseDelayMs
-           << std::clamp(retryCount - 1, 0, kImageRetryMaxBackoffShift);
-}
-
-void ScheduleImageLoadRetryOnCurrentThread(ULONGLONG delayMs, bool reschedule);
-
-// Retries every image which is due, and arms the next round for the earliest
-// image which isn't, so that a failed image recovers on its own instead of
-// waiting for something external to start a round.
-void RetryFailedImageLoadsOnCurrentThread() {
-    if (!g_initializedForThread) {
-        return;
-    }
-
-    Wh_Log(L"Retrying failed image loads on current thread");
-
-    auto& images = g_trackedImagesForThread.images;
-
-    std::erase_if(images,
-                  [](const auto& tracked) { return !tracked->target.get(); });
-
-    // Copy the entries before iterating: a retry can raise image events, and
-    // their handlers modify the entries.
-    std::vector<std::shared_ptr<TrackedImage>> snapshot(images.begin(),
-                                                        images.end());
-
-    ULONGLONG tick = GetTickCount64();
-
-    ULONGLONG nextRoundDelay = 0;
-    auto armNextRoundIn = [&nextRoundDelay](ULONGLONG delay) {
-        if (!nextRoundDelay || delay < nextRoundDelay) {
-            nextRoundDelay = delay;
-        }
-    };
-
-    for (const auto& tracked : snapshot) {
-        if (tracked->loaded) {
-            continue;
-        }
-
-        ULONGLONG remaining = 0;
-
-        if (tracked->lastRetryTick) {
-            ULONGLONG sinceLastRetry = tick - tracked->lastRetryTick;
-            if (sinceLastRetry >= kImageRetryMaxDelayMs) {
-                tracked->retryCount = 0;
-            } else {
-                ULONGLONG delay = ImageRetryDelayMs(tracked->retryCount);
-                if (sinceLastRetry < delay) {
-                    remaining = delay - sinceLastRetry;
-                }
-            }
-        }
-
-        // An image which ran out of attempts is left to a network status
-        // change, which is what the count starting over is for.
-        if (tracked->retryCount >= kImageRetryMaxCount) {
-            continue;
-        }
-
-        if (remaining) {
-            armNextRoundIn(remaining);
-            continue;
-        }
-
-        StartImageRetry(tracked);
-
-        if (tracked->retryCount < kImageRetryMaxCount) {
-            armNextRoundIn(ImageRetryDelayMs(tracked->retryCount));
-        }
-    }
-
-    if (nextRoundDelay) {
-        ScheduleImageLoadRetryOnCurrentThread(nextRoundDelay,
-                                              /*reschedule=*/false);
-    }
-}
-
-// Runs a retry round in `delayMs`. A round which is already scheduled is kept
-// if it's due sooner, unless `reschedule` moves it to the new time.
-void ScheduleImageLoadRetryOnCurrentThread(ULONGLONG delayMs, bool reschedule) {
-    if (!g_initializedForThread) {
-        return;
-    }
-
-    auto& state = g_trackedImagesForThread;
-
-    ULONGLONG dueTick = GetTickCount64() + delayMs;
-
-    if (!reschedule && state.retryDueTick && state.retryDueTick <= dueTick) {
-        return;
-    }
-
-    try {
-        if (!state.retryTimer) {
-            if (!state.dispatcher) {
-                return;
-            }
-
-            state.retryTimer = state.dispatcher.CreateTimer();
-            state.retryTimer.IsRepeating(false);
-            state.retryTimerTickRevoker = state.retryTimer.Tick(
-                winrt::auto_revoke,
-                [](winrt::Windows::System::DispatcherQueueTimer const&,
-                   winrt::Windows::Foundation::IInspectable const&) {
-                    g_trackedImagesForThread.retryDueTick = 0;
-                    RetryFailedImageLoadsOnCurrentThread();
-                });
-        }
-
-        state.retryTimer.Stop();
-        state.retryTimer.Interval(std::chrono::milliseconds{delayMs});
-        state.retryTimer.Start();
-        state.retryDueTick = dueTick;
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-    }
-}
-
-// Counts a callback which is about to be handed to code outside the mod for as
-// long as the returned reference is alive, so that StopImageLoadRetries waits
-// for it whether it ends up running or being dropped. Null once the retries
-// have been stopped, which is the caller's cue not to hand it over at all.
-std::shared_ptr<void> TrackImageRetryCallback() {
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        if (!g_imageRetryActive) {
-            return nullptr;
-        }
-
-        g_imageRetryPendingCallbacks++;
-    }
-
-    // The pointer is only a non-null tag; the deleter is what the reference is
-    // for, and it runs whether the shared_ptr is destroyed or its construction
-    // throws.
-    return std::shared_ptr<void>(&g_imageRetryPendingCallbacks, [](void*) {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        g_imageRetryPendingCallbacks--;
-
-        // Under the lock, since the module can be freed as soon as the waiter
-        // sees the count drop.
-        g_imageRetryPendingCallbacksCv.notify_all();
-    });
-}
-
-void ScheduleImageLoadRetryOnAllUiThreads() {
-    // Losing connectivity raises a network status event just like gaining it
-    // does, and there's nothing to retry with no internet access.
-    if (!HasInternetAccess()) {
-        Wh_Log(L"No internet access, not retrying image loads");
-        return;
-    }
-
-    std::vector<winrt::Windows::System::DispatcherQueue> dispatchers;
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        if (!g_imageRetryActive) {
-            return;
-        }
-
-        for (auto& weakDispatcher : g_imageRetryDispatchers) {
-            if (auto dispatcher = weakDispatcher.get()) {
-                dispatchers.push_back(dispatcher);
-            }
-        }
-
-        std::erase_if(g_imageRetryDispatchers, [](const auto& weakDispatcher) {
-            return !weakDispatcher.get();
-        });
-    }
-
-    for (auto& dispatcher : dispatchers) {
-        auto callbackRef = TrackImageRetryCallback();
-        if (!callbackRef) {
-            return;
-        }
-
-        try {
-            dispatcher.TryEnqueue([callbackRef]() {
-                ScheduleImageLoadRetryOnCurrentThread(kNetworkChangeDebounceMs,
-                                                      /*reschedule=*/true);
-            });
-        } catch (winrt::hresult_error const& ex) {
-            Wh_Log(L"Error dispatching retry to UI thread %08X: %s", ex.code(),
-                   ex.message().c_str());
-        }
-    }
-}
-
-void OnNetworkStatusChanged(
-    winrt::Windows::Foundation::IInspectable const& sender) {
-    Wh_Log(L">");
-
-    // Runs on a Windows Runtime thread pool thread, where the connectivity
-    // query is allowed and doesn't hold up a UI thread.
-    ScheduleImageLoadRetryOnAllUiThreads();
-}
-
-// Must not be called with g_imageRetryMutex held.
-winrt::event_token RegisterNetworkStatusChangedHandler() {
-    // Removing the handler doesn't wait for an invocation which is already in
-    // flight, and the event source releases the handler, which is mod code,
-    // only after that invocation. The handler holds the reference so that it
-    // covers both.
-    auto callbackRef = TrackImageRetryCallback();
-    if (!callbackRef) {
-        return {};
-    }
-
-    try {
-        auto token = winrt::Windows::Networking::Connectivity::
-            NetworkInformation::NetworkStatusChanged(
-                [callbackRef](
-                    winrt::Windows::Foundation::IInspectable const& sender) {
-                    OnNetworkStatusChanged(sender);
-                });
-        Wh_Log(L"Registered global network status change handler");
-        return token;
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error registering network status handler %08X: %s", ex.code(),
-               ex.message().c_str());
-        return {};
-    }
-}
-
-// Must not be called with g_imageRetryMutex held.
-void UnregisterNetworkStatusChangedHandler(winrt::event_token token) {
-    try {
-        winrt::Windows::Networking::Connectivity::NetworkInformation::
-            NetworkStatusChanged(token);
-        Wh_Log(L"Unregistered global network status change handler");
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error unregistering network status handler %08X: %s",
-               ex.code(), ex.message().c_str());
-    }
-}
-
-void StopImageLoadRetries() {
-    winrt::event_token token;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        // Makes any handler which acquires the mutex from here on return
-        // early, which is what stops the retries. Removing the handler only
-        // stops further invocations.
-        g_imageRetryActive = false;
-        g_imageRetryStopping = true;
-
-        token = g_networkStatusChangedToken;
-        g_networkStatusChangedToken = {};
-
-        g_imageRetryDispatchers.clear();
-    }
-
-    if (token) {
-        UnregisterNetworkStatusChangedHandler(token);
-    }
-
-    // The module is freed once the mod is uninitialized, so the callbacks which
-    // are already on their way into it are let through first. What they wait on
-    // is a connectivity query and a dispatcher pass of a UI thread, and the
-    // uninitialization which follows depends on those threads running anyway.
-    // A callback still returns through mod code after dropping its reference,
-    // which the rest of the uninitialization is left to outlast.
-    std::unique_lock<std::mutex> lock(g_imageRetryMutex);
-    g_imageRetryPendingCallbacksCv.wait(
-        lock, [] { return g_imageRetryPendingCallbacks == 0; });
-}
-
-// Drops the calling thread from the dispatcher registry, and stops the retries
-// altogether once the last thread is out of it.
-void StopImageLoadRetriesForCurrentThread() {
-    auto dispatcher = g_trackedImagesForThread.dispatcher;
-    if (!dispatcher) {
-        return;
-    }
-
-    g_trackedImagesForThread.dispatcher = nullptr;
-
-    winrt::event_token token;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        std::erase_if(g_imageRetryDispatchers, [&dispatcher](
-                                                   const auto& weakDispatcher) {
-            auto registeredDispatcher = weakDispatcher.get();
-            return !registeredDispatcher || registeredDispatcher == dispatcher;
-        });
-
-        if (!g_imageRetryDispatchers.empty()) {
-            return;
-        }
-
-        // What StopImageLoadRetries does, kept under the lock which found the
-        // registry empty so that a thread which registers in between isn't
-        // stopped as well.
-        g_imageRetryActive = false;
-
-        token = g_networkStatusChangedToken;
-        g_networkStatusChangedToken = {};
-    }
-
-    if (token) {
-        UnregisterNetworkStatusChangedHandler(token);
-    }
-}
-
-Media::Imaging::BitmapImage SetupImageTracking(
-    DependencyObject const& target,
-    DependencyProperty const& sourceProperty,
-    Media::Imaging::BitmapImage const& bitmapImage,
-    winrt::Windows::Foundation::Uri const& uri) {
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        if (g_imageRetryStopping) {
-            return nullptr;
-        }
-    }
-
-    auto& images = g_trackedImagesForThread.images;
-
-    std::erase_if(images,
-                  [](const auto& tracked) { return !tracked->target.get(); });
-
-    auto it = std::find_if(images.begin(), images.end(),
-                           [&target](const auto& tracked) {
-                               if (auto trackedTarget = tracked->target.get()) {
-                                   return trackedTarget == target;
-                               }
-                               return false;
-                           });
-
-    if (it != images.end()) {
-        // Resolved style values are cached, so the same source object is
-        // applied to many targets and reapplied on every visual state change.
-        // Keep the retry state which was collected so far unless the source
-        // changed.
-        if ((*it)->uri.Equals(uri)) {
-            RestoreRejectedImageSource(*it, bitmapImage);
-
-            // A declared image which shows nothing has typically failed, and
-            // isn't loaded again by being reapplied, so it would blank a retry
-            // image which has loaded since, or cut short one which is still
-            // loading. The target keeps its retry image instead.
-            Media::Imaging::BitmapImage retryImage{nullptr};
-            if (bitmapImage.PixelWidth() == 0) {
-                retryImage = (*it)->retryImage.get();
-            }
-            auto const& applied = retryImage ? retryImage : bitmapImage;
-
-            // The image being applied is what a load failure is judged by, and
-            // what decides whether the target has an image.
-            (*it)->usingCache = !applied.UriSource().Equals(uri);
-
-            bool wasLoaded = (*it)->loaded;
-            (*it)->loaded = applied.PixelWidth() != 0;
-
-            // Nothing else starts a round for a target which loses its image
-            // this way: the value may have failed already, which raises no
-            // further event.
-            if (wasLoaded && !(*it)->loaded) {
-                ScheduleImageLoadRetryOnCurrentThread(kImageRetryBaseDelayMs,
-                                                      /*reschedule=*/false);
-            }
-            return retryImage;
-        }
-
-        images.erase(it);
-    }
-
-    Wh_Log(L"Tracking %s with remote image source: %s",
-           winrt::get_class_name(target).c_str(), uri.RawUri().c_str());
-
-    auto tracked = std::make_shared<TrackedImage>();
-    tracked->target = winrt::make_weak(target);
-    tracked->sourceProperty = sourceProperty;
-    tracked->uri = uri;
-    tracked->url = std::wstring(uri.RawUri());
-    tracked->cachePath = ImageCachePath(tracked->url);
-
-    if (!tracked->cachePath.empty()) {
-        QueueImageCacheSweep();
-    }
-
-    try {
-        tracked->decodePixelWidth = bitmapImage.DecodePixelWidth();
-        tracked->decodePixelHeight = bitmapImage.DecodePixelHeight();
-        tracked->decodePixelType = bitmapImage.DecodePixelType();
-        tracked->createOptions = bitmapImage.CreateOptions();
-        tracked->autoPlay = bitmapImage.AutoPlay();
-        // A load which completed before tracking started raises no further
-        // event, so the decoded size is what tells an image that's there from
-        // one that isn't. An image which is still loading counts as missing,
-        // which at worst costs a redundant download.
-        tracked->loaded = bitmapImage.PixelWidth() != 0;
-
-        // The cached file when there is one, and a download asked for when
-        // there isn't.
-        auto sourceUri = ImageSourceUri(tracked);
-
-        // Assigned to the BitmapImage the style declared rather than to a new
-        // object, so that the value the element customization state knows stays
-        // the one which is applied and nothing looks like an external change.
-        // Only while the image isn't showing anything: swapping a source which
-        // is would blank its targets for the length of a load, and the file is
-        // there for the next process either way.
-        if (!tracked->loaded && !sourceUri.Equals(bitmapImage.UriSource())) {
-            bool fromCache = !sourceUri.Equals(uri);
-            Wh_Log(L"Loading %s image for: %s",
-                   fromCache ? L"cached" : L"remote", tracked->url.c_str());
-
-            // Recorded before the substitution, so that a source which was
-            // pointed at a cached file is never one no entry can be recovered
-            // from.
-            if (fromCache) {
-                g_imageCacheUriRemotes.insert_or_assign(
-                    std::wstring(sourceUri.RawUri()), uri);
-            }
-
-            bitmapImage.UriSource(sourceUri);
-        }
-
-        tracked->usingCache = !bitmapImage.UriSource().Equals(uri);
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-    }
-
-    std::weak_ptr<TrackedImage> trackedWeak = tracked;
-
-    auto onImageFailed = [trackedWeak](
-                             winrt::Windows::Foundation::IInspectable const&,
-                             ExceptionRoutedEventArgs const& e) {
-        auto tracked = trackedWeak.lock();
-        if (!tracked) {
-            return;
-        }
-
-        Wh_Log(L"Image load failed for: %s, error: %s", tracked->url.c_str(),
-               e.ErrorMessage().c_str());
-
-        tracked->loaded = false;
-
-        // A cached file which doesn't decode is dropped, taking every image the
-        // URL is for back to the remote address and fetching the file once
-        // more, in case it was left incomplete, for the next process. The
-        // declared source is pointed back at the remote address by the next
-        // apply, rather than from here, so that a source isn't swapped from
-        // within the event which reports how loading it went.
-        if (tracked->usingCache) {
-            Wh_Log(L"Dropping the cached image which failed to load");
-
-            tracked->usingCache = false;
-            RejectImageCache(tracked->url);
-
-            std::error_code ec;
-            std::filesystem::remove(tracked->cachePath, ec);
-
-            QueueImageDownload(tracked->url);
-        }
-
-        // Waiting for the base delay coalesces the failures of a batch of
-        // images into a single round, and keeps the retries off the burst of
-        // requests the failures came from.
-        ScheduleImageLoadRetryOnCurrentThread(kImageRetryBaseDelayMs,
-                                              /*reschedule=*/false);
-    };
-
-    auto onImageOpened = [trackedWeak](
-                             winrt::Windows::Foundation::IInspectable const&,
-                             RoutedEventArgs const&) {
-        auto tracked = trackedWeak.lock();
-        if (!tracked) {
-            return;
-        }
-
-        Wh_Log(L"Image loaded for: %s", tracked->url.c_str());
-
-        tracked->loaded = true;
-        tracked->retryCount = 0;
-        tracked->lastRetryTick = 0;
-    };
-
-    if (auto brush = target.try_as<Media::ImageBrush>()) {
-        tracked->brushImageFailedRevoker =
-            brush.ImageFailed(winrt::auto_revoke, onImageFailed);
-        tracked->brushImageOpenedRevoker =
-            brush.ImageOpened(winrt::auto_revoke, onImageOpened);
-    } else if (auto image = target.try_as<Controls::Image>()) {
-        tracked->elementImageFailedRevoker =
-            image.ImageFailed(winrt::auto_revoke, onImageFailed);
-        tracked->elementImageOpenedRevoker =
-            image.ImageOpened(winrt::auto_revoke, onImageOpened);
-    }
-
-    images.push_back(std::move(tracked));
-
-    bool registerHandler = false;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        // Checked again, since StopImageLoadRetries runs on another thread.
-        if (g_imageRetryStopping) {
-            return nullptr;
-        }
-
-        g_imageRetryActive = true;
-
-        if (!g_trackedImagesForThread.dispatcher) {
-            try {
-                auto dispatcher = winrt::Windows::System::DispatcherQueue::
-                    GetForCurrentThread();
-                if (dispatcher) {
-                    g_trackedImagesForThread.dispatcher = dispatcher;
-                    g_imageRetryDispatchers.push_back(
-                        winrt::make_weak(dispatcher));
-                    Wh_Log(
-                        L"Registered UI thread dispatcher for network retry");
-                }
-            } catch (winrt::hresult_error const& ex) {
-                Wh_Log(L"Error getting dispatcher for current thread %08X: %s",
-                       ex.code(), ex.message().c_str());
-            }
-        }
-
-        if (!g_networkStatusChangedToken &&
-            !g_networkStatusChangedRegistering) {
-            g_networkStatusChangedRegistering = true;
-            registerHandler = true;
-        }
-    }
-
-    if (!registerHandler) {
-        return nullptr;
-    }
-
-    winrt::event_token token = RegisterNetworkStatusChangedHandler();
-
-    bool stopped;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        g_networkStatusChangedRegistering = false;
-
-        stopped = !g_imageRetryActive;
-        if (!stopped) {
-            g_networkStatusChangedToken = token;
-        }
-    }
-
-    // StopImageLoadRetries ran while the handler was being registered, so it
-    // found no token to remove.
-    if (stopped && token) {
-        UnregisterNetworkStatusChangedHandler(token);
-    }
-
-    return nullptr;
-}
-
-// Tracks the target if the image source is a remote URL, which can fail to
-// load and is worth caching. Returns the image to apply in place of
-// `imageSource`, null if it's `imageSource` itself.
-Media::Imaging::BitmapImage TrackIfRemoteImageSource(
-    DependencyObject const& target,
-    DependencyProperty const& sourceProperty,
-    winrt::Windows::Foundation::IInspectable const& imageSource) {
-    auto bitmapImage = imageSource.try_as<Media::Imaging::BitmapImage>();
-    if (!bitmapImage) {
-        return nullptr;
-    }
-
-    auto uri = bitmapImage.UriSource();
-    if (!uri) {
-        return nullptr;
-    }
-
-    auto scheme = uri.SchemeName();
-    if (scheme == L"file") {
-        // A cached file which was substituted for its remote address, by which
-        // the entry is identified. A style value is shared by many targets, so
-        // the substitution a previous target's entry made is what the rest of
-        // them are given.
-        auto it = g_imageCacheUriRemotes.find(std::wstring(uri.RawUri()));
-        if (it == g_imageCacheUriRemotes.end()) {
-            return nullptr;
-        }
-
-        uri = it->second;
-    } else if (scheme != L"http" && scheme != L"https") {
-        return nullptr;
-    }
-
-    return SetupImageTracking(target, sourceProperty, bitmapImage, uri);
-}
-
-// Stops tracking the image which the target shows through `sourceProperty`.
-void UntrackImageTarget(DependencyObject const& target,
-                        DependencyProperty const& sourceProperty) {
-    std::erase_if(g_trackedImagesForThread.images, [&](const auto& tracked) {
-        return tracked->sourceProperty == sourceProperty &&
-               tracked->target.get() == target;
-    });
-}
-
-// Whether `value` is the image a retry assigned to the target's
-// `sourceProperty`.
-bool IsImageRetryValue(DependencyObject const& target,
-                       DependencyProperty const& sourceProperty,
-                       winrt::Windows::Foundation::IInspectable const& value) {
-    if (!value) {
-        return false;
-    }
-
-    const auto& images = g_trackedImagesForThread.images;
-    return std::any_of(images.begin(), images.end(), [&](const auto& tracked) {
-        return tracked->sourceProperty == sourceProperty &&
-               tracked->retryImage.get() == value &&
-               tracked->target.get() == target;
-    });
-}
 
 // Returns the value written, UnsetValue for a clear, so that callers can
 // record what they applied. Reading it back is not an option: while a visual
@@ -22556,33 +21587,7 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
     Wh_Log(L"Setting property value %s",
            value ? winrt::get_class_name(value).c_str() : L"(null)");
 
-    // Track a remote image source for retry on network reconnection. A style
-    // can declare one as the ImageBrush a property is set to (e.g. Background),
-    // as the ImageSource of an ImageBrush it targets, or as the Source of an
-    // Image element. A value being restored isn't tracked: it's the app's own,
-    // and during uninitialization tracking it would register handlers which
-    // outlive the mod.
-    if (styleValue) {
-        if (auto imageBrush = value.try_as<Media::ImageBrush>()) {
-            TrackIfRemoteImageSource(imageBrush,
-                                     Media::ImageBrush::ImageSourceProperty(),
-                                     imageBrush.ImageSource());
-        } else if (auto imageBrush = elementDo.try_as<Media::ImageBrush>()) {
-            if (property == Media::ImageBrush::ImageSourceProperty()) {
-                if (auto retryImage =
-                        TrackIfRemoteImageSource(imageBrush, property, value)) {
-                    value = retryImage;
-                }
-            }
-        } else if (auto image = elementDo.try_as<Controls::Image>()) {
-            if (property == Controls::Image::SourceProperty()) {
-                if (auto retryImage =
-                        TrackIfRemoteImageSource(image, property, value)) {
-                    value = retryImage;
-                }
-            }
-        }
-    }
+
 
     // This might fail. See `ReadLocalValueWithWorkaround` for an example (which
     // we now handle but there might be other cases).
@@ -22964,8 +21969,25 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
     };
 }
 
+// Reject web and network path sources before constructing XAML, including
+// values assembled from constants. XML numeric references could hide a scheme.
+bool HasRemoteStyleSource(std::wstring_view text) {
+    std::wstring folded;
+    folded.reserve(text.size());
+    for (auto c : text) {
+        if (c <= L' ') continue;
+        folded += c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c + 32) : c;
+    }
+    return folded.contains(L"http:") || folded.contains(L"https:") ||
+           folded.contains(L"ftp:") || folded.contains(L"&#") ||
+           folded.contains(LR"(\\)") || folded.contains(L"file://") ||
+           folded.contains(L"=\"//") || folded.contains(L"='//");
+}
+
 Style GetStyleFromXamlSetters(const std::wstring_view type,
                               const std::wstring_view xamlStyleSetters) {
+    if (HasRemoteStyleSource(type) || HasRemoteStyleSource(xamlStyleSetters))
+        throw winrt::hresult_invalid_argument(L"Web image styles are not supported");
     std::wstring xaml =
         LR"(<ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -24748,13 +23770,11 @@ bool BindToTemplatedParent(
     return false;
 }
 
-// Puts back the value the property had before the style. The target's image
-// entry goes with the style's value: a retry would put that image back, and the
-// restored image's load events would be taken for it.
+
 void RestoreOriginalValue(DependencyObject elementDo,
                           DependencyProperty property,
                           OriginalValue const& originalValue) {
-    UntrackImageTarget(elementDo, property);
+
 
     auto element = elementDo.try_as<FrameworkElement>();
     if (element && originalValue.binding) {
@@ -24887,7 +23907,7 @@ void AdoptExternalValueAsOriginal(
     auto const& localValue = original.value;
     if (!SameLocalValue(localValue,
                         propertyCustomizationState->lastAppliedValue) &&
-        !IsImageRetryValue(element, property, localValue) &&
+
         !IsCompositionBrushCopy(localValue) &&
         !IsAnimationCopy(localValue,
                          propertyCustomizationState->lastAppliedValue)) {
@@ -27600,6 +26620,7 @@ bool ProcessSingleTargetStylesFromSettings(
         if (!*styleSetting.get()) {
             break;
         }
+        if (HasRemoteStyleSource(styleSetting.get())) continue;
 
         // Skip if commented.
         if (styleSetting[0] == L'/' && styleSetting[1] == L'/') {
@@ -27636,7 +26657,7 @@ std::optional<ResourceVariableEntry> ParseResourceVariable(
     auto keyPart = TrimStringView(entry.substr(0, eqPos));
     auto valueRaw = TrimStringView(entry.substr(eqPos + 1));
     auto value = ApplyStyleConstants(valueRaw, styleConstants);
-
+    if (HasRemoteStyleSource(value)) return std::nullopt;
     constexpr std::wstring_view kThemeResourcePrefix = L"{ThemeResource ";
 
     ResourceVariableType type = ResourceVariableType::String;
@@ -28173,21 +27194,6 @@ void UninitializeForCurrentThread() {
     g_clickThroughTaskbarState.clear();
     g_clickThroughIslandRoots.clear();
 
-    // Clear tracked images for this thread (revokers will automatically
-    // unregister).
-    if (auto& timer = g_trackedImagesForThread.retryTimer) {
-        try {
-            timer.Stop();
-        } catch (winrt::hresult_error const& ex) {
-            Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-        }
-    }
-    g_trackedImagesForThread.retryTimerTickRevoker.revoke();
-    g_trackedImagesForThread.retryTimer = nullptr;
-    g_trackedImagesForThread.retryDueTick = 0;
-    g_trackedImagesForThread.images.clear();
-    ResetThreadLocal(g_imageCacheUriRemotes);
-    StopImageLoadRetriesForCurrentThread();
 
     for (const auto& [elementDo, asyncOp] : g_delayedBackgroundFillSet) {
         asyncOp.Cancel();
@@ -28881,11 +27887,6 @@ void SuiteStyleModUninit() {
     }
 
 
-    StopImageDownloads();
-
-    // Before the UI threads are uninitialized, so that a retry can't be
-    // scheduled on a thread which is being uninitialized.
-    StopImageLoadRetries();
 
     auto unadvisedWatcher = UninitializeSettingsAndTap();
 
@@ -28954,6 +27955,16 @@ void SuiteStyleModSettingsChanged() {
 // Late loads and Wh_ModAfterInit use the same batches as startup. Do not
 // combine legacy Explorer hooks or the feature-dependent taskbar label hooks.
 namespace Suite {
+bool CollectLegacy(HMODULE module) {
+    static const bool ok = [module] {
+        HookList batch;
+        if (usePreview && !modernPreview) PartPreview::AppendBand(batch);
+        if (useClock && !modernClock) PartClock::AppendLegacy(batch);
+        return !batch.empty() && WindhawkUtils::HookSymbols(module, batch.data(), batch.size());
+    }();
+    return ok;
+}
+
 bool CollectSearch(HMODULE module) {
     static const bool ok = [module] {
         HookList batch;
@@ -28967,6 +27978,8 @@ bool CollectSearch(HMODULE module) {
 bool CollectBand(HMODULE module) {
     static const bool ok = [module] {
         HookList batch;
+        if (useLabels || useSize) PartLabels::AppendIconStorage(batch);
+        if (useLabels) PartLabels::AppendBand(batch);
         if (useSize) PartSize::AppendBand(batch);
         if (useTray) PartTray::AppendBand(batch);
         if (modernPreview) PartPreview::AppendBand(batch);
@@ -29003,6 +28016,41 @@ bool CollectTray(HMODULE module) {
         return !batch.empty() && WindhawkUtils::HookSymbols(module, batch.data(), batch.size());
     }();
     return ok;
+}
+// Inspect only loaded modules in this Explorer. Do not change other mods' settings.
+void CheckOverlap() {
+    struct Group { PCWSTR id; bool* enabled; };
+    Group groups[] = {
+        {L"taskbar-labels", &useLabels},
+        {L"taskbar-labels-classic-ink", &useLabels},
+        {L"taskbar-icon-size", &useSize},
+        {L"taskbar-notification-icon-spacing", &useTray},
+        {L"taskbar-background-helper", &useBackground},
+        {L"taskbar-thumbnail-reorder", &usePreview},
+        {L"taskbar-clock-customization", &useClock},
+        {L"windows-11-taskbar-styler", &useStyle},
+        {L"windows-11-file-explorer-styler", &useStyle},
+    };
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    if (snapshot == INVALID_HANDLE_VALUE) {
+        Wh_Log(L"Unable to check loaded mods");
+        return;
+    }
+    MODULEENTRY32W entry{sizeof(entry)};
+    if (Module32FirstW(snapshot, &entry)) do {
+        std::wstring_view file(entry.szModule);
+        if (file.starts_with(L"local@")) file.remove_prefix(6);
+        if (!file.ends_with(L".dll")) continue;
+        for (auto [id, enabled] : groups) {
+            auto length = wcslen(id);
+            if (*enabled && file.starts_with(id) && file.size() > length + 1 &&
+                file[length] == L'_' && iswdigit(file[length + 1])) {
+                *enabled = false;
+                Wh_Log(L"Skipping group overlapping %s", id);
+            }
+        }
+    } while (Module32NextW(snapshot, &entry));
+    CloseHandle(snapshot);
 }
 } // namespace Suite
 
@@ -29168,7 +28216,7 @@ Snapshot ReadSettings() {
     };
     auto read=[](PCWSTR path,int i=0,int j=0) {
         auto value=WindhawkUtils::StringSetting::make(path,i,j);
-        return std::wstring(value.get()?value.get():L"");
+        return std::wstring(value.get());
     };
     for(auto& key:keys)
         state[key.bucket].push_back(key.text?read(key.path):
@@ -29242,16 +28290,34 @@ BOOL Wh_ModInit(){
  Suite::usePreview=Wh_GetIntSetting(L"enablePreview")!=0;
  Suite::useClock=Wh_GetIntSetting(L"enableClock")!=0;
  Suite::useStyle=Wh_GetIntSetting(L"enableStyle")!=0;
+ Suite::CheckOverlap();
  Suite::modernClock = Suite::useClock && !Wh_GetIntSetting(L"Clock.oldTaskbarOnWin11");
  Suite::modernPreview = Suite::usePreview && !Wh_GetIntSetting(L"Preview.oldTaskbarOnWin11");
  if(Suite::useLabels && !PartLabels::SuiteLabelsModInit()) { Wh_Log(L"Labels init failed"); return FALSE; }
  if(Suite::useSize && !PartSize::SuiteSizeModInit()) { Wh_Log(L"Size init failed"); return FALSE; }
- if(Suite::useTray && !PartTray::SuiteTrayModInit()) { Wh_Log(L"Tray init failed"); return FALSE; }
- if(Suite::useBackground && !PartBackground::SuiteBackgroundModInit()) { Wh_Log(L"Background init failed"); return FALSE; }
- if(Suite::usePreview && !PartPreview::SuitePreviewModInit()) { Wh_Log(L"Preview init failed"); return FALSE; }
- if(Suite::useClock && !PartClock::SuiteClockModInit()) { Wh_Log(L"Clock init failed"); return FALSE; }
+ if(Suite::useTray && !PartTray::SuiteTrayModInit()) {
+     if (!PartTray::unavailable) return FALSE;
+     Suite::useTray = false;
+     Wh_Log(L"Skipping unavailable Tray group");
+ }
+ if(Suite::useBackground && !PartBackground::SuiteBackgroundModInit()) {
+     Suite::useBackground = false;
+     Wh_Log(L"Skipping unavailable Background group");
+ }
+ if(Suite::usePreview && !PartPreview::SuitePreviewModInit()) {
+     if (!PartPreview::unavailable) return FALSE;
+     Suite::usePreview = false;
+     Wh_Log(L"Skipping unavailable Preview group");
+ }
+ if(Suite::useClock && !PartClock::SuiteClockModInit()) {
+     if (!PartClock::unavailable) return FALSE;
+     Suite::useClock = false;
+     Wh_Log(L"Skipping unavailable Clock group");
+ }
  if(Suite::useStyle && !SuiteStyleModInit()) { Wh_Log(L"Style init failed"); return FALSE; }
-
+ Suite::initialized = true;
+ if (Suite::useLabels && Suite::labelViewReady)
+     PartLabels::HookHasLabelVtableSlots();
 
  return TRUE;
 }
@@ -29267,7 +28333,7 @@ void Wh_ModAfterInit(){
 
 }
 void Wh_ModBeforeUninit(){
-
+ Suite::initialized = false;
  if(Suite::useClock) PartClock::SuiteClockModBeforeUninit();
  if(Suite::useTray) PartTray::SuiteTrayModBeforeUninit();
  if(Suite::useSize) PartSize::SuiteSizeModBeforeUninit();
