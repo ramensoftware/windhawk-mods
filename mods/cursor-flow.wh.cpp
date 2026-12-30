@@ -24,6 +24,11 @@ inspired this mod. Cursor Flow can also use a transparent image or the
 window of a cursor app. That keeps the shape and colors you see even
 when Windows reports a different pointer.
 
+![Two cursor shapes on the same paths in 1.0.3 and 1.0.4](https://raw.githubusercontent.com/NotTheUnnamed/Cursor-Flow/585808b5a0fc55fcdd5404714d0422916678d63a/assets/comparison.png)
+
+The comparison uses the same scripted movements and each version's
+defaults, enlarged 3×. [Watch in slow motion](https://github.com/NotTheUnnamed/Cursor-Flow/blob/585808b5a0fc55fcdd5404714d0422916678d63a/assets/comparison.mp4).
+
 ## Dial in the motion
 
 Start with **Motion blur** and **Continuous**. Each frame combines the
@@ -65,6 +70,10 @@ fallback to **No trail**. Move the mouse and check that the trail matches
 your custom cursor. In Windhawk's debug log, `Source 2` means Cursor Flow
 picked up an image from the external window.
 
+If you see no blur, try **Live Windows cursor only**. Some skins change
+the Windows pointer without creating a separate window. If the shape
+matches, you can leave the executable name blank in **Automatic**.
+
 Overlay capture is experimental. On Windows 11, leave **Allow Windows capture
 border if required** off to skip capture when Windows requires a border.
 On Windows 10, you'll need to allow the border to try capture. If your app
@@ -105,7 +114,7 @@ and use a matching transparent PNG or CUR.
   $description: 0–100. Limits the visibility of the blur. Zero turns off rendering and pointer hiding.
 - blurStrength: 100
   $name: Blur strength (%)
-  $description: 1–125. Higher values keep fast strokes visible as the cursor spreads over more pixels. For Gaussian or box afterimages this controls softness. Zero gives plain afterimages.
+  $description: 0–125. Higher values keep fast strokes visible as the cursor spreads over more pixels. For Gaussian or box afterimages this controls softness. Zero gives plain afterimages.
 - shutterCurve: smooth
   $name: Shutter profile
   $description: Smooth stays bright near the pointer. Linear starts fading immediately. Uniform gives equal weight from start to finish.
@@ -263,8 +272,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #else
 #define CURSOR_FLOW_BUILTIN_TOOL 0
 #endif
-#if __has_include(<winrt/Windows.Graphics.Capture.h>) && __has_include(<winrt/Windows.Graphics.DirectX.Direct3D11.h>)
-#define CURSOR_FLOW_WGC 1
 #include <inspectable.h>
 #include <roapi.h>
 #include <d3d11.h>
@@ -276,9 +283,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <winrt/Windows.Security.Authorization.AppCapabilityAccess.h>
 #include <winrt/Windows.Graphics.DirectX.h>
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
-#else
-#define CURSOR_FLOW_WGC 0
-#endif
 
 namespace flow {
 using std::clamp;
@@ -915,6 +919,39 @@ std::wstring ProcessName(HWND w) {
     return Lower(text.substr(slash == text.npos ? 0 : slash + 1));
 }
 
+// Raw input can stop arriving while an administrator window has focus.
+// Check only on a foreground change and use a short idle timer in that case.
+bool NeedsIdlePolling(HWND window) {
+    auto elevated = [](HANDLE token) {
+        TOKEN_ELEVATION info{};
+        DWORD size = 0;
+        return GetTokenInformation(token, TokenElevation, &info, sizeof(info), &size) &&
+               info.TokenIsElevated;
+    };
+    static const bool selfElevated = elevated(GetCurrentProcessToken());
+    if (!window || selfElevated) {
+        return false;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    if (!pid || pid == GetCurrentProcessId()) {
+        return false;
+    }
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) {
+        return GetLastError() == ERROR_ACCESS_DENIED;
+    }
+    HANDLE token = nullptr;
+    const bool poll = OpenProcessToken(process, TOKEN_QUERY, &token)
+                          ? elevated(token)
+                          : GetLastError() == ERROR_ACCESS_DENIED;
+    if (token) {
+        CloseHandle(token);
+    }
+    CloseHandle(process);
+    return poll;
+}
+
 bool InList(const std::wstring& list, const std::wstring& name) {
     if (name.empty()) {
         return false;
@@ -1054,7 +1091,6 @@ Candidate FindCandidate(const Settings& s, HWND self, POINT p) {
     return c.best;
 }
 
-#if CURSOR_FLOW_WGC
 namespace cap = winrt::Windows::Graphics::Capture;
 namespace wgdx = winrt::Windows::Graphics::DirectX;
 namespace wgd3d = winrt::Windows::Graphics::DirectX::Direct3D11;
@@ -1398,26 +1434,6 @@ struct OverlayCapture {
         }
     }
 };
-#else
-struct OverlayCapture {
-    HWND target = nullptr;
-    Image current;
-
-    void Stop(bool = true) {
-        target = nullptr;
-        current.reset();
-    }
-
-    bool Start(HWND, const Settings&) {
-        Wh_Log(L"WinRT capture headers unavailable in this compiler");
-        return false;
-    }
-
-    Image Tick(POINT, const Settings&, bool) {
-        return {};
-    }
-};
-#endif
 
 struct OverlaySource {
     OverlayCapture capture;
@@ -1509,12 +1525,6 @@ class CursorCache {
     bool stopping = false;
 
     void Run() {
-        using DpiFn = HANDLE(WINAPI*)(HANDLE);
-        auto dpi = std::bit_cast<DpiFn>(
-            GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext"));
-        if (dpi) {
-            dpi(reinterpret_cast<HANDLE>(-4));
-        }
         std::unique_lock guard(lock);
         for (;;) {
             signal.wait(guard, [&] { return stopping || pending.handle; });
@@ -2003,6 +2013,8 @@ class CursorVisibility {
         if (!SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0)) {
             return false;
         }
+        // Clear the durable marker after every successful restore. A stale
+        // marker could undo a later theme change on the next startup.
         Wh_DeleteValue(recoveryKey);
         return true;
     }
@@ -2124,6 +2136,7 @@ struct Renderer {
     HWND window = nullptr;
     HINSTANCE module = nullptr;
     HWND lastForeground = nullptr;
+    bool pollWhenIdle = false;
     BitmapSurface surface;
     Settings s;
     MotionTracker motion;
@@ -2185,12 +2198,6 @@ struct Renderer {
         QueryPerformanceFrequency(&freq);
         if (freq.QuadPart <= 0) {
             return false;
-        }
-        using DpiFn = HANDLE(WINAPI*)(HANDLE);
-        auto dpi = std::bit_cast<DpiFn>(
-            GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext"));
-        if (dpi) {
-            dpi(reinterpret_cast<HANDLE>(-4));
         }
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -2386,7 +2393,10 @@ struct Renderer {
             return paused;
         }
         lastPauseCheck = now;
-        lastForeground = f;
+        if (lastForeground != f) {
+            lastForeground = f;
+            pollWhenIdle = NeedsIdlePolling(f);
+        }
         paused = (s.pause && IsFullscreen(f, p)) ||
                  (!s.exclude.empty() && InList(s.exclude, ProcessName(f)));
         return paused;
@@ -2548,6 +2558,17 @@ struct Renderer {
         }
     }
 
+    double FrameInterval(bool active) const {
+        if (paused || !s.opacity) {
+            return .25;
+        }
+        const double frame = 1. / s.fps;
+        if (active || !raw) {
+            return frame;
+        }
+        return pollWhenIdle ? std::max(frame, .025) : .25;
+    }
+
     bool Tick(double now) {
         POINT p{};
         if (!GetCursorPos(&p)) {
@@ -2692,9 +2713,7 @@ void RunRenderer() {
         if (now >= next) {
             renderer.dirty = false;
             active = renderer.Tick(now);
-            const bool polling = !renderer.raw && !renderer.paused && renderer.s.opacity;
-            double interval = active || polling ? 1.0 / renderer.s.fps : 0.25;
-            next = now + interval;
+            next = now + renderer.FrameInterval(active);
         }
 
         switch (timer.Wait(next, renderer.Now())) {
@@ -2724,11 +2743,7 @@ void RunRenderer() {
 }
 
 DWORD WINAPI Worker(void*) {
-#if CURSOR_FLOW_WGC
     HRESULT apartment = RoInitialize(RO_INIT_MULTITHREADED);
-#else
-    HRESULT apartment = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-#endif
     try {
         RunRenderer();
     } catch (const std::exception& error) {
@@ -2737,11 +2752,7 @@ DWORD WINAPI Worker(void*) {
         Wh_Log(L"unexpected renderer error");
     }
     if (SUCCEEDED(apartment)) {
-#if CURSOR_FLOW_WGC
         RoUninitialize();
-#else
-        CoUninitialize();
-#endif
     }
     return 0;
 }
