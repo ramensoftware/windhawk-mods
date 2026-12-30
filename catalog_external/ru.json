@@ -1001,13 +1001,13 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798432048025,
+        "updated": 1798625115177,
         "users": 1
       },
       "metadata": {
         "author": "The Unnamed",
         "compilerOptions": "-ladvapi32 -lgdi32 -ldwmapi -lole32 -loleaut32 -luuid -lwindowscodecs -lshell32 -ld3d11 -ldxgi -lruntimeobject",
-        "description": "Adds motion blur to your cursor with adjustable trails and support for custom cursor images.",
+        "description": "Adds directional motion blur to the Windows pointer, a custom image or a cursor app’s overlay.",
         "github": "https://github.com/NotTheUnnamed",
         "homepage": "https://github.com/NotTheUnnamed/Cursor-Flow",
         "include": [
@@ -1015,12 +1015,12 @@
         ],
         "license": "MIT",
         "name": "Cursor Flow",
-        "version": "1.0.3"
+        "version": "1.0.4"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9379",
       "source": {
-        "sha256": "fbbfa58e280c93c9bf181df748718a0ffd087301cc213b6f0baa189812fb8db6",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d49dc96f7e478213e1deba0a0eb94fd3db534931/mods/cursor-flow.wh.cpp"
+        "sha256": "3bb6a780df01e0c75e2e1a688f61b231ee2421ef5c739bf49992301a75a9e9a0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8d08e8e9acf5784f1dd9468e364493adb492d9a3/mods/cursor-flow.wh.cpp"
       }
     },
     "custom-device-volume-osd": {
@@ -2871,7 +2871,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797916681241,
+        "updated": 1798625115177,
         "users": 1
       },
       "metadata": {
@@ -2889,12 +2889,12 @@
         ],
         "license": "MIT",
         "name": "Lock Screen All Monitors",
-        "version": "0.9.6"
+        "version": "0.9.7"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8234",
       "source": {
-        "sha256": "69fdc4337b14b49c0bc7200b4910fcb18e298cbf521d70b040a50731b015656a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c52397926bde96a2d6f994ba354e264208f08874/mods/lock-screen-all-monitors.wh.cpp"
+        "sha256": "f09f5b828ea236ae451e312e7394ac5e886d0c8c6358fc06e7e866fccfda9299",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/01321f890afb225a7de144114e9c7f0a35f92176/mods/lock-screen-all-monitors.wh.cpp"
       }
     },
     "logonui-user-list-tab": {
@@ -3107,6 +3107,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d1b59b70f7b10de90dbb49c750793772d63de31d/mods/macos-tahoe-spotlight.wh.cpp"
       }
     },
+    "media-player-dsp": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798625115177,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798625115177,
+        "users": 0
+      },
+      "metadata": {
+        "author": "akilluminati47",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lgdi32",
+        "description": "The sound of AudioBurst FX / AudiophileX in Windows Media Player (classic and new), rebuilt from the original's amp presets",
+        "github": "https://github.com/akilluminati47",
+        "include": [
+          "wmplayer.exe",
+          "Microsoft.Media.Player.exe"
+        ],
+        "name": "Media Player DSP",
+        "version": "0.7.9"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9027",
+      "source": {
+        "sha256": "d5dd10f8a8d729bbd3f8502b29d9649730bca69a79b4120bb369066334f1557e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/41a4ab1b8ccc4102afb6b47decb0d19a37c48873/mods/media-player-dsp.wh.cpp"
+      }
+    },
     "mic-volume-setter": {
       "details": {
         "defaultSorting": 9,
@@ -3316,6 +3345,37 @@
       "source": {
         "sha256": "3c30cd53d1eabfe0df73e54ccc62b0e1b2b7a25f331ecc85b6211cacfee1c011",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e4b466a80e6ea75b6886818c7c0931a08638933e/mods/native-context-uninstaller.wh.cpp"
+      }
+    },
+    "native-minimize-animation-fix": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798625115177,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798625115177,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "TimePineapple",
+        "compilerOptions": "-lole32 -lruntimeobject -lwindowsapp -luser32",
+        "description": "Fixes incorrect minimize animation destinations for uncombined taskbar buttons.",
+        "github": "https://github.com/TimePineapple",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Native Minimize Animation Fix",
+        "version": "0.2.7"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9477",
+      "source": {
+        "sha256": "b79111087e2ec9fe2cad30f79b5a22d3d32ad9591c6294535506382949813e5f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/74f9ebe8968befa024e159e2225c97df7dfdc2d8/mods/native-minimize-animation-fix.wh.cpp"
       }
     },
     "native-toast-zh": {
@@ -3970,6 +4030,37 @@
       "source": {
         "sha256": "88a71c1764b956719ccbc4c463fffacd66df91e4803ef1c1eeaa84e9766e3c62",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e1b6c403eb6ae38320b6902d44e72639f02624c/mods/razer-mouse-control.wh.cpp"
+      }
+    },
+    "recursive-folder-dates": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798625115177,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798625115177,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Roberto Gogoni",
+        "description": "Show a folder's true latest activity: its Date modified becomes the newest file deep inside, at any level. Display only, nothing is written to disk.",
+        "github": "https://github.com/robertogogoni",
+        "include": [
+          "explorer.exe",
+          "OneCommander.exe"
+        ],
+        "name": "Recursive Folder Dates",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9498",
+      "source": {
+        "sha256": "b08c5e9058bfb40558e076c2ea3ca9b4227b7ac9c1d3251857c8370f0b040d68",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/88481942a37abcfa3aa7d2d2d73a32daf7036935/mods/recursive-folder-dates.wh.cpp"
       }
     },
     "remember-apps-in-tray": {

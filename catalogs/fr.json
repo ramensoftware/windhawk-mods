@@ -22376,7 +22376,7 @@
         "rating": 9,
         "ratingBreakdown": [26, 17, 18, 70, 817],
         "ratingUsers": 948,
-        "reviews": 3,
+        "reviews": 4,
         "trendingSorting": 1.132115283976164,
         "updated": 1796659247000,
         "users": 36857
@@ -26190,7 +26190,7 @@
         "ratingUsers": 41,
         "reviews": 0,
         "trendingSorting": -0.3699751633649672,
-        "updated": 1797512711000,
+        "updated": 1798624827000,
         "users": 700
       },
       "metadata": {
@@ -26201,10 +26201,11 @@
         "include": [
           "windhawk.exe",
           "windhawk-mod.exe",
-          "windhawk-mod-uiaccess.exe"
+          "windhawk-mod-uiaccess.exe",
+          "explorer.exe"
         ],
         "name": "Virtual Desktop Helper",
-        "version": "2.7.2"
+        "version": "2.8.0"
       }
     },
     "virtual-desktop-hotkey-cycle": {

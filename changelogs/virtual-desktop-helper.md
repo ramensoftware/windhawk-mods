@@ -1,3 +1,10 @@
+## 2.8.0 ([Dec 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1d6a97852e0b92dc53643f29eb1fba65ed627cd4/mods/virtual-desktop-helper.wh.cpp))
+
+* Fixed Explorer crash risk when desktops are reordered, including Create inserting to the right and creating a desktop with the active window.
+* Hardened the Explorer reorder lock installation with a `LoadLibraryExW` module-load hook, symbol compatibility, hook result checks, standard ARM64 ABI calls, and a cross-process ready/active-event handshake; only the mod's own reorders take the lock, while other callers pass through.
+* If the reorder lock is unavailable or fails validation, Create now appends the new desktop at the end instead of inserting to the right; existing settings keys and features are preserved.
+* Refactored shared COM, settings, and hotkey helpers, reducing code size and hotkey-path COM overhead.
+
 ## 2.7.2 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/13a1c16b1cc6a9088299b3dbc5f5226f900be97a/mods/virtual-desktop-helper.wh.cpp))
 
 * Existing setting keys keep their values; **Windows Version** now defaults to Auto-detect, with manual entries kept as overrides.

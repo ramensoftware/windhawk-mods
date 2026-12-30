@@ -2,12 +2,29 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-30T00:04:54.000Z</updated>
+    <updated>2026-12-30T10:00:27.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Helper 2.8.0]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-helper#1d6a97852e0b92dc53643f29eb1fba65ed627cd4</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-helper"/>
+        <updated>2026-12-30T10:00:27.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed Explorer crash risk when desktops are reordered, including Create inserting to the right and creating a desktop with the active window.</li>
+<li>Hardened the Explorer reorder lock installation with a <code>LoadLibraryExW</code> module-load hook, symbol compatibility, hook result checks, standard ARM64 ABI calls, and a cross-process ready/active-event handshake; only the mod's own reorders take the lock, while other callers pass through.</li>
+<li>If the reorder lock is unavailable or fails validation, Create now appends the new desktop at the end instead of inserting to the right; existing settings keys and features are preserved.</li>
+<li>Refactored shared COM, settings, and hotkey helpers, reducing code size and hotkey-path COM overhead.</li>
+</ul>
+]]></content>
+        <author>
+            <name>u2x1</name>
+            <uri>https://github.com/u2x1</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Darter Fast Copy 1.0.5]]></title>
         <id>https://windhawk.net/mods/darter-fast-copy#49747925ba8a3a36939860fbf59dd8c9a9d24a9d</id>
@@ -425,25 +442,6 @@ address on the sign-in screen&quot; in Settings &gt; Accounts &gt; Sign-in optio
         <author>
             <name>Armaninyow</name>
             <uri>https://github.com/armaninyow</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[File Operation Styler 1.6.0]]></title>
-        <id>https://windhawk.net/mods/file-operation-styler#c62b84a44f456f88f8f15457ee0988d0084b701f</id>
-        <link href="https://windhawk.net/mods/file-operation-styler"/>
-        <updated>2026-12-29T01:04:21.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added support for transfers to and from compatible Android and MTP devices.</li>
-<li>Added optional Windows accent color synchronization</li>
-<li>Added Mica and Mica Alt background effects</li>
-<li>Improved long path handling and text readability</li>
-<li>Improved stacked transfers and fixed hidden conflict dialogs</li>
-<li>Improved compatibility with older Windows 11 builds</li>
-</ul>
-]]></content>
-        <author>
-            <name>digART</name>
-            <uri>https://github.com/digart11</uri>
         </author>
     </entry>
 </feed>
