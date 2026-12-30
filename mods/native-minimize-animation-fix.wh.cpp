@@ -514,26 +514,68 @@ WH_HOOK_SYMBOLS_OPTIONS SymbolOptions() {
     return options;
 }
 
-constexpr wchar_t measureSymbol[] = L"?MeasureOverride@?$produce@UTaskbarFrame@implementation@Taskbar@winrt@@UIFrameworkElementOverrides@Xaml@UI@Windows@4@@impl@winrt@@UEAAHUSize@Foundation@Windows@3@PEAU4563@@Z";
+enum class ViewHookResult { Registered, SymbolsUnavailable, RegistrationFailed };
 
-bool HookTaskbarView(HMODULE view) {
-    const auto options = SymbolOptions();
-    const WindhawkUtils::SYMBOL_HOOK taskbarViewDllHooks[] = {
-        {{measureSymbol},
-         &originalMeasure, MeasureFrame},
+ViewHookResult HookTaskbarView(HMODULE view) {
+    Measure measure = nullptr;
+    Measure arrange = nullptr;
+    PointerEntered pointerEntered = nullptr;
+    Prepared prepared = nullptr;
+    Clearing clearing = nullptr;
+    ItemChanged itemChanged = nullptr;
+
+    // Taskbar.View.dll, ExplorerExtensions.dll
+    const WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
+        {{L"?MeasureOverride@?$produce@UTaskbarFrame@implementation@Taskbar@winrt@@UIFrameworkElementOverrides@Xaml@UI@Windows@4@@impl@winrt@@UEAAHUSize@Foundation@Windows@3@PEAU4563@@Z"},
+         &measure},
         {{L"?OnElementPrepared@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementPreparedEventArgs@67894@@Z"},
-         &originalPrepared, ElementPrepared, true},
+         &prepared, nullptr, true},
         {{L"?OnElementClearing@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementClearingEventArgs@67894@@Z"},
-         &originalClearing, ElementClearing, true},
+         &clearing, nullptr, true},
         {{L"?OnTaskItemPropertyChanged@TaskListWindowViewModel@implementation@Taskbar@winrt@@QEAAXAEBUTaskItemPropertyChangedEventArgs@Shell@UI@WindowsUdk@4@@Z"},
-         &originalItemChanged, TaskItemChanged, true},
+         &itemChanged, nullptr, true},
         {{L"?ArrangeOverride@?$produce@UTaskbarFrame@implementation@Taskbar@winrt@@UIFrameworkElementOverrides@Xaml@UI@Windows@4@@impl@winrt@@UEAAHUSize@Foundation@Windows@3@PEAU4563@@Z"},
-         &originalArrange, ArrangeFrame, true},
+         &arrange, nullptr, true},
         {{L"?OnPointerEntered@?$produce@UTaskListButton@implementation@Taskbar@winrt@@UIControlOverrides@Controls@Xaml@UI@Windows@4@@impl@winrt@@UEAAHPEAX@Z"},
-         &originalPointerEntered, EnterButton},
+         &pointerEntered},
     };
-    return WindhawkUtils::HookSymbols(view, taskbarViewDllHooks,
-                                      ARRAYSIZE(taskbarViewDllHooks), &options);
+    const auto options = SymbolOptions();
+    if (!WindhawkUtils::HookSymbols(view, taskbarViewHooks,
+                                   ARRAYSIZE(taskbarViewHooks), &options) ||
+        !measure || !pointerEntered) {
+        return ViewHookResult::SymbolsUnavailable;
+    }
+
+    // Resolve the complete set before queuing hooks so a missing symbol in the
+    // fallback module leaves the primary module safe to try.
+    // 先查齐必要符号再排队挂钩，备用模块缺符号时可安全检查主模块。
+    using WindhawkUtils::SetFunctionHook;
+    if (stopping || !SetFunctionHook(measure, MeasureFrame, &originalMeasure)) {
+        return ViewHookResult::RegistrationFailed;
+    }
+    if (!SetFunctionHook(pointerEntered, EnterButton, &originalPointerEntered)) {
+        // Replace the queued enable without reclaiming a trampoline that a
+        // concurrent global hook update may already have made reachable.
+        // 撤销排队的启用，保留全局挂钩更新可能已启用的跳板。
+        if (viewState == ViewState::Installing &&
+            !Wh_RemoveFunctionHook(reinterpret_cast<void*>(measure))) {
+            Wh_Log(L"MinRect view hook rollback failed / 视图挂钩回滚失败");
+        }
+        return ViewHookResult::RegistrationFailed;
+    }
+
+    // The required hooks can operate without the optional capture or index hooks.
+    // 可选的框架捕获和索引挂钩不可用时，必要挂钩仍可工作。
+    auto registerOptional = [](auto target, auto hook, auto* original) {
+        if (target && !SetFunctionHook(target, hook, original)) {
+            *original = nullptr;
+        }
+    };
+    registerOptional(prepared, ElementPrepared, &originalPrepared);
+    registerOptional(clearing, ElementClearing, &originalClearing);
+    registerOptional(itemChanged, TaskItemChanged, &originalItemChanged);
+    registerOptional(arrange, ArrangeFrame, &originalArrange);
+    return ViewHookResult::Registered;
 }
 
 using LoadLibraryExWFn = decltype(&LoadLibraryExW);
@@ -546,22 +588,14 @@ void MarkViewReady() {
            originalPrepared && originalClearing && originalItemChanged ? 1 : 0);
 }
 
-// An older shell may host the taskbar in ExplorerExtensions.dll. Probe before
-// registering any hooks, since that DLL can also load before Taskbar.View.dll.
-// 旧版任务栏可能位于 ExplorerExtensions.dll，先确认它包含必要的视图符号。
-bool HasTaskbarFrame(HMODULE module) {
-    Measure measure = nullptr;
-    const WindhawkUtils::SYMBOL_HOOK explorerExtensionsDllHook{{measureSymbol}, &measure};
-    const auto options = SymbolOptions();
-    return WindhawkUtils::HookSymbols(module, &explorerExtensionsDllHook, 1, &options) && measure;
-}
-
 void InstallLoadedView(HMODULE loaded) {
     if (stopping || viewState != ViewState::Waiting) return;
 
     HMODULE view = GetModuleHandleW(L"Taskbar.View.dll");
-    const bool legacy = !view;
-    if (legacy) view = GetModuleHandleW(L"ExplorerExtensions.dll");
+    // Some builds host the taskbar view in ExplorerExtensions.dll.
+    // 部分版本把任务栏视图放在 ExplorerExtensions.dll。
+    const bool fallback = !view;
+    if (fallback) view = GetModuleHandleW(L"ExplorerExtensions.dll");
     if (!view || (loaded && loaded != view)) return;
 
     // The loader hook and Wh_ModAfterInit can see the same module concurrently.
@@ -570,23 +604,17 @@ void InstallLoadedView(HMODULE loaded) {
     if (!viewState.compare_exchange_strong(expected, ViewState::Installing)) return;
 
     AcquireSRWLockExclusive(&viewInstallLock);
-    if (legacy && !stopping && !HasTaskbarFrame(view)) {
-        viewState = ViewState::Waiting;
-        ReleaseSRWLockExclusive(&viewInstallLock);
-        // A primary view may have loaded while the legacy symbols were being read.
-        // 解析旧模块符号时，主视图可能已经加载。
-        if (!stopping) {
-            if (HMODULE primary = GetModuleHandleW(L"Taskbar.View.dll")) {
-                InstallLoadedView(primary);
-            }
-        }
-        return;
-    }
+    bool retryPrimary = false;
     if (!stopping) {
-        const wchar_t* name = legacy ? L"ExplorerExtensions.dll" : L"Taskbar.View.dll";
+        const wchar_t* name = fallback ? L"ExplorerExtensions.dll" : L"Taskbar.View.dll";
         Wh_Log(L"MinRect installing view hooks / 正在安装视图挂钩: %s", name);
-        if (!HookTaskbarView(view)) {
-            Wh_Log(L"MinRect view symbols or hooks failed / 视图符号解析或挂钩失败: %s", name);
+        const auto result = HookTaskbarView(view);
+        if (result == ViewHookResult::SymbolsUnavailable) {
+            Wh_Log(L"MinRect view symbols unavailable / 视图符号不可用: %s", name);
+            retryPrimary = fallback;
+            viewState = retryPrimary ? ViewState::Waiting : ViewState::Failed;
+        } else if (result == ViewHookResult::RegistrationFailed) {
+            Wh_Log(L"MinRect registering view hooks failed / 视图挂钩注册失败: %s", name);
             viewState = ViewState::Failed;
         } else if (!stopping && Wh_ApplyHookOperations()) {
             MarkViewReady();
@@ -596,6 +624,14 @@ void InstallLoadedView(HMODULE loaded) {
         }
     }
     ReleaseSRWLockExclusive(&viewInstallLock);
+
+    // The primary module may have loaded while the fallback symbols were read.
+    // 解析备用模块符号时，主模块可能已经加载。
+    if (retryPrimary && !stopping) {
+        if (HMODULE primary = GetModuleHandleW(L"Taskbar.View.dll")) {
+            InstallLoadedView(primary);
+        }
+    }
 }
 
 HMODULE WINAPI LoadLibraryExWHook(LPCWSTR name, HANDLE file, DWORD flags) {
@@ -630,7 +666,7 @@ BOOL Wh_ModInit() {
     }
 
     if (HMODULE view = GetModuleHandleW(L"Taskbar.View.dll")) {
-        if (!HookTaskbarView(view)) {
+        if (HookTaskbarView(view) != ViewHookResult::Registered) {
             Wh_Log(L"MinRect Taskbar.View.dll symbols or hooks failed / Taskbar.View.dll 符号解析或挂钩失败");
             return FALSE;
         }
