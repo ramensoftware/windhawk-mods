@@ -37,9 +37,11 @@ To enable the mod in additional file managers (for example Total Commander,
 Directory Opus, Files, or Q-Dir):
 
 1. Open this mod in Windhawk and switch to the **Advanced** tab.
-2. Add the program's executable name (such as `TOTALCMD64.EXE`) to the
+2. Add the program's 64-bit executable name (such as `TOTALCMD64.EXE`) to the
    **Custom process inclusion list**.
 3. Click **Save**.
+
+This mod is built for 64-bit processes only.
 
 ## How dates are computed
 
@@ -48,9 +50,9 @@ Directory Opus, Files, or Q-Dir):
 If [Everything](https://www.voidtools.com/) (1.4 or 1.5) is running with
 **Index date modified** and **Fast date modified sort** enabled, the mod
 queries Everything over its local IPC for the single newest item under each
-folder. Within the configured per-listing time budget, results appear
-immediately on the first view; any remaining folders in very large directories
-are resolved in the background and cached.
+folder. Within the configured time budget for each directory query, results
+appear immediately on the first view; any remaining folders in very large
+directories are resolved in the background and cached.
 
 To configure Everything:
 
@@ -76,7 +78,7 @@ refresh the folder view if a date does not update at once.
 * **Use Everything integration:** Query a running Everything instance for
   recursive folder dates. Recommended; leave this on when Everything is
   installed.
-* **Synchronous IPC budget per listing (ms):** How long a directory listing may
+* **Synchronous IPC budget per listing (ms):** How long one directory query may
   wait for Everything before remaining folders are resolved in the background.
   Set to 0 to always query in the background.
 * **Per-query IPC timeout (ms):** How long to wait for a single Everything
@@ -357,8 +359,8 @@ struct ModSettings {
     std::unordered_set<std::wstring> excludedFoldersLower;
 };
 
-[[clang::no_destroy]] std::shared_mutex g_settingsMutex;
-[[clang::no_destroy]] ModSettings g_settings;
+std::shared_mutex g_settingsMutex;
+ModSettings g_settings;
 
 std::atomic<bool> g_unloading{false};
 std::atomic<int> g_hookRefCount{0};
@@ -488,11 +490,9 @@ struct LruNode {
     CacheEntry value;
 };
 
-[[clang::no_destroy]] std::mutex g_cacheMutex;
-[[clang::no_destroy]] std::list<LruNode> g_cacheList;
-[[clang::no_destroy]] std::unordered_map<std::wstring,
-                                         std::list<LruNode>::iterator>
-    g_cacheMap;
+std::mutex g_cacheMutex;
+std::list<LruNode> g_cacheList;
+std::unordered_map<std::wstring, std::list<LruNode>::iterator> g_cacheMap;
 
 bool CacheLookup(const std::wstring& keyLower,
                  DWORD ttlMs,
@@ -550,16 +550,19 @@ void CacheClear() {
 // Everything IPC client (dedicated hidden message-only receiver window)
 // ---------------------------------------------------------------------------
 
-[[clang::no_destroy]] std::mutex g_ipcLifecycleMutex;
-[[clang::no_destroy]] std::mutex g_ipcQueryMutex;
-[[clang::no_destroy]] std::mutex g_ipcReplyMutex;
+std::mutex g_ipcLifecycleMutex;
+std::mutex g_ipcQueryMutex;
+std::mutex g_ipcReplyMutex;
 
 HANDLE g_ipcThread = nullptr;
 HANDLE g_ipcReadyEvent = nullptr;
 HANDLE g_ipcReplyEvent = nullptr;
 std::atomic<HWND> g_ipcReceiverWnd{nullptr};
-[[clang::no_destroy]] std::wstring g_ipcClassName;
+std::wstring g_ipcClassName;
 std::atomic<DWORD> g_ipcQueryCounter{0};
+std::atomic<ULONGLONG> g_ipcBackoffUntilMs{0};
+
+HMODULE GetCurrentModuleHandle();
 
 struct EverythingReplyState {
     DWORD queryId = 0;
@@ -636,7 +639,10 @@ DWORD WINAPI EverythingReceiverThreadProc(LPVOID) {
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = EverythingReceiverWndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = GetCurrentModuleHandle();
+    if (!wc.hInstance) {
+        wc.hInstance = GetModuleHandleW(nullptr);
+    }
     wc.lpszClassName = g_ipcClassName.c_str();
 
     ATOM atom = RegisterClassExW(&wc);
@@ -644,6 +650,10 @@ DWORD WINAPI EverythingReceiverThreadProc(LPVOID) {
     if (atom != 0) {
         hwnd = CreateWindowExW(0, g_ipcClassName.c_str(), L"", 0, 0, 0, 0, 0,
                                HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+        if (hwnd) {
+            ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW,
+                                        nullptr);
+        }
     }
 
     g_ipcReceiverWnd.store(hwnd, std::memory_order_release);
@@ -666,6 +676,32 @@ DWORD WINAPI EverythingReceiverThreadProc(LPVOID) {
     return 0;
 }
 
+HMODULE GetCurrentModuleHandle() {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&GetCurrentModuleHandle),
+                            &module)) {
+        return nullptr;
+    }
+    return module;
+}
+
+void ResetEverythingReceiverLocked() {
+    if (g_ipcThread) {
+        CloseHandle(g_ipcThread);
+        g_ipcThread = nullptr;
+    }
+    if (g_ipcReadyEvent) {
+        CloseHandle(g_ipcReadyEvent);
+        g_ipcReadyEvent = nullptr;
+    }
+    if (g_ipcReplyEvent) {
+        CloseHandle(g_ipcReplyEvent);
+        g_ipcReplyEvent = nullptr;
+    }
+}
+
 bool EnsureEverythingReceiverStarted() {
     if (g_ipcReceiverWnd.load(std::memory_order_acquire) != nullptr) {
         return true;
@@ -678,8 +714,15 @@ bool EnsureEverythingReceiverStarted() {
     if (g_ipcReceiverWnd.load(std::memory_order_acquire) != nullptr) {
         return true;
     }
-    if (g_ipcThread != nullptr || g_unloading.load(std::memory_order_acquire)) {
+    if (g_unloading.load(std::memory_order_acquire)) {
         return false;
+    }
+    if (g_ipcThread != nullptr) {
+        if (WaitForSingleObject(g_ipcThread, 0) != WAIT_OBJECT_0) {
+            return false;
+        }
+        // The previous receiver thread exited after a start failure.
+        ResetEverythingReceiverLocked();
     }
 
     g_ipcClassName = L"WhRfdEverythingIpc_" +
@@ -711,7 +754,14 @@ bool EnsureEverythingReceiverStarted() {
     }
 
     WaitForSingleObject(g_ipcReadyEvent, 500);
-    return g_ipcReceiverWnd.load(std::memory_order_acquire) != nullptr;
+    if (g_ipcReceiverWnd.load(std::memory_order_acquire) != nullptr) {
+        return true;
+    }
+
+    if (WaitForSingleObject(g_ipcThread, 0) == WAIT_OBJECT_0) {
+        ResetEverythingReceiverLocked();
+    }
+    return false;
 }
 
 void StopEverythingReceiver() {
@@ -721,7 +771,7 @@ void StopEverythingReceiver() {
         PostMessageW(hwnd, WM_CLOSE, 0, 0);
     }
     if (g_ipcThread) {
-        WaitForSingleObject(g_ipcThread, 3000);
+        WaitForSingleObject(g_ipcThread, INFINITE);
         CloseHandle(g_ipcThread);
         g_ipcThread = nullptr;
     }
@@ -747,12 +797,15 @@ enum class EverythingStatus {
     Hit,
     NoMatch,
     IpcUnavailable,
+    Busy,
 };
 
 // Queries Everything for the newest descendant Date Modified under folderPath.
 EverythingStatus QueryEverythingNewestTime(const std::wstring& folderPath,
                                            const ModSettings& cfg,
-                                           ULONGLONG& outTime) {
+                                           ULONGLONG& outTime,
+                                           DWORD timeoutMs,
+                                           bool tryLock) {
     HWND evWnd = FindEverythingIpcWindow();
     if (!evWnd) {
         return EverythingStatus::IpcUnavailable;
@@ -779,6 +832,11 @@ EverythingStatus QueryEverythingNewestTime(const std::wstring& folderPath,
 
     for (const auto& excl : cfg.excludedFoldersLower) {
         if (!excl.empty() && excl.find(L'"') == std::wstring::npos) {
+            // Exclude the folder itself and anything under it, matching the
+            // disk scan which skips the excluded directory entirely.
+            query.append(L" !wfn:\"");
+            query.append(excl);
+            query.append(L"\"");
             query.append(L" !\"\\");
             query.append(excl);
             query.append(L"\\\"");
@@ -789,8 +847,18 @@ EverythingStatus QueryEverythingNewestTime(const std::wstring& folderPath,
     size_t totalBytes = sizeof(EverythingIpcQuery2) + searchBytes;
     std::vector<BYTE> buf(totalBytes, 0);
 
-    std::lock_guard<std::mutex> queryLock(g_ipcQueryMutex);
+    std::unique_lock<std::mutex> queryLock(g_ipcQueryMutex, std::defer_lock);
+    if (tryLock) {
+        if (!queryLock.try_lock()) {
+            return EverythingStatus::Busy;
+        }
+    } else {
+        queryLock.lock();
+    }
     if (g_unloading.load(std::memory_order_acquire)) {
+        return EverythingStatus::IpcUnavailable;
+    }
+    if (timeoutMs == 0) {
         return EverythingStatus::IpcUnavailable;
     }
 
@@ -825,13 +893,17 @@ EverythingStatus QueryEverythingNewestTime(const std::wstring& folderPath,
     if (!SendMessageTimeoutW(
             evWnd, WM_COPYDATA, reinterpret_cast<WPARAM>(replyWnd),
             reinterpret_cast<LPARAM>(&cds), SMTO_ABORTIFHUNG | SMTO_NORMAL,
-            cfg.ipcTimeoutMs, &sendResult) ||
+            timeoutMs, &sendResult) ||
         sendResult == 0) {
+        g_ipcBackoffUntilMs.store(GetTickCount64() + 2000,
+                                  std::memory_order_release);
         return EverythingStatus::IpcUnavailable;
     }
 
-    DWORD waitRes = WaitForSingleObject(g_ipcReplyEvent, cfg.ipcTimeoutMs);
+    DWORD waitRes = WaitForSingleObject(g_ipcReplyEvent, timeoutMs);
     if (waitRes != WAIT_OBJECT_0) {
+        g_ipcBackoffUntilMs.store(GetTickCount64() + 2000,
+                                  std::memory_order_release);
         return EverythingStatus::IpcUnavailable;
     }
 
@@ -926,6 +998,10 @@ ULONGLONG ScanFolderBounded(const std::wstring& rootPath,
             bool isDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
             bool isReparse =
                 (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+            bool isCloudPlaceholder =
+                (fd.dwFileAttributes & (FILE_ATTRIBUTE_RECALL_ON_OPEN |
+                                        FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS |
+                                        FILE_ATTRIBUTE_OFFLINE)) != 0;
 
             if (isDir) {
                 if (isReparse && !cfg.followReparsePoints) {
@@ -941,7 +1017,7 @@ ULONGLONG ScanFolderBounded(const std::wstring& rootPath,
                 newest = t;
             }
 
-            if (isDir && cur.depth < cfg.maxDepth) {
+            if (isDir && !isCloudPlaceholder && cur.depth < cfg.maxDepth) {
                 std::wstring child = cur.path;
                 if (!child.empty() && child.back() != L'\\') {
                     child.push_back(L'\\');
@@ -967,11 +1043,10 @@ ULONGLONG ScanFolderBounded(const std::wstring& rootPath,
 
 constexpr size_t kMaxQueueSize = 256;
 
-[[clang::no_destroy]] std::mutex g_workerMutex;
-[[clang::no_destroy]] std::condition_variable g_workerCv;
-[[clang::no_destroy]] std::deque<std::pair<std::wstring, std::wstring>>
-    g_workerQueue;
-[[clang::no_destroy]] std::unordered_set<std::wstring> g_workerPending;
+std::mutex g_workerMutex;
+std::condition_variable g_workerCv;
+std::deque<std::pair<std::wstring, std::wstring>> g_workerQueue;
+std::unordered_set<std::wstring> g_workerPending;
 HANDLE g_workerThread = nullptr;
 
 ModSettings CopySettings() {
@@ -999,6 +1074,7 @@ void EnqueueBackgroundLookup(const std::wstring& path,
 
 DWORD WINAPI BackgroundWorkerProc(LPVOID) {
     g_inHook = true;
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
 
     while (!g_unloading.load(std::memory_order_acquire)) {
         std::pair<std::wstring, std::wstring> job;
@@ -1020,8 +1096,14 @@ DWORD WINAPI BackgroundWorkerProc(LPVOID) {
         bool gotValue = false;
 
         if (cfg.everythingEnabled) {
-            gotValue = QueryEverythingNewestTime(job.first, cfg, resolved) ==
-                       EverythingStatus::Hit;
+            EverythingStatus status = QueryEverythingNewestTime(
+                job.first, cfg, resolved, cfg.ipcTimeoutMs, false);
+            gotValue = status == EverythingStatus::Hit;
+            if (!gotValue && !cfg.fallbackEnabled &&
+                status == EverythingStatus::NoMatch) {
+                resolved = 0;
+                gotValue = true;
+            }
         }
         if (!gotValue && cfg.fallbackEnabled) {
             resolved = ScanFolderBounded(job.first, cfg);
@@ -1060,7 +1142,7 @@ void StopWorkerThread() {
     }
     g_workerCv.notify_all();
     if (hThread) {
-        WaitForSingleObject(hThread, 3000);
+        WaitForSingleObject(hThread, INFINITE);
         CloseHandle(hThread);
     }
 }
@@ -1128,11 +1210,19 @@ void PatchDirectoryBuffer(HANDLE fileHandle,
                     bool found = CacheLookup(keyLower, cfg.cacheTtlMs, newest);
 
                     if (!found) {
+                        ULONGLONG elapsed = GetTickCount64() - callStartMs;
+                        bool backingOff =
+                            GetTickCount64() <
+                            g_ipcBackoffUntilMs.load(std::memory_order_acquire);
                         if (everythingAvailable && cfg.syncBudgetMs > 0 &&
-                            (GetTickCount64() - callStartMs) <
-                                cfg.syncBudgetMs) {
+                            elapsed < cfg.syncBudgetMs && !backingOff) {
+                            DWORD remaining =
+                                static_cast<DWORD>(cfg.syncBudgetMs - elapsed);
+                            DWORD timeoutMs = remaining < cfg.ipcTimeoutMs
+                                                  ? remaining
+                                                  : cfg.ipcTimeoutMs;
                             auto evStatus = QueryEverythingNewestTime(
-                                fullPath, cfg, newest);
+                                fullPath, cfg, newest, timeoutMs, true);
                             if (evStatus == EverythingStatus::Hit) {
                                 CachePut(keyLower, newest, cfg.cacheMaxEntries);
                                 found = true;
@@ -1141,7 +1231,12 @@ void PatchDirectoryBuffer(HANDLE fileHandle,
                                     EverythingStatus::IpcUnavailable) {
                                     everythingAvailable = false;
                                 }
-                                if (cfg.fallbackEnabled) {
+                                if (evStatus == EverythingStatus::NoMatch &&
+                                    !cfg.fallbackEnabled) {
+                                    CachePut(keyLower, 0, cfg.cacheMaxEntries);
+                                } else if (cfg.fallbackEnabled ||
+                                           evStatus !=
+                                               EverythingStatus::NoMatch) {
                                     EnqueueBackgroundLookup(fullPath, keyLower);
                                 }
                             }
@@ -1156,11 +1251,6 @@ void PatchDirectoryBuffer(HANDLE fileHandle,
                         if (newest > origWrite) {
                             entry->LastWriteTime.QuadPart =
                                 static_cast<LONGLONG>(newest);
-                            if (static_cast<ULONGLONG>(
-                                    entry->ChangeTime.QuadPart) < newest) {
-                                entry->ChangeTime.QuadPart =
-                                    static_cast<LONGLONG>(newest);
-                            }
                             Wh_Log(L"Patched %s: %llu -> %llu",
                                    fullPath.c_str(), origWrite, newest);
                         }
@@ -1270,7 +1360,12 @@ BOOL WINAPI GetFileAttributesExW_Hook(LPCWSTR lpFileName,
     }
 
     // Cache-only lookup here so single-attribute queries never add I/O latency.
-    std::wstring norm = NormalizeDosPath(lpFileName);
+    wchar_t fullPath[MAX_PATH];
+    DWORD fullLen = GetFullPathNameW(lpFileName, MAX_PATH, fullPath, nullptr);
+    std::wstring norm =
+        NormalizeDosPath((fullLen > 0 && fullLen < MAX_PATH)
+                             ? std::wstring_view(fullPath, fullLen)
+                             : std::wstring_view(lpFileName));
     std::wstring keyLower = ToLower(norm);
     ULONGLONG newest = 0;
     if (CacheLookup(keyLower, cfg.cacheTtlMs, newest) && newest > 0) {
@@ -1404,15 +1499,14 @@ void Wh_ModUninit() {
     Wh_Log(L"Uninit");
     g_unloading.store(true, std::memory_order_release);
 
-    StopWorkerThread();
-    StopEverythingReceiver();
-
-    // Wait briefly for any in-flight hook call to finish.
-    for (int i = 0;
-         i < 100 && g_hookRefCount.load(std::memory_order_acquire) > 0; ++i) {
+    // Hooks are already removed. Let calls that entered a hook finish before
+    // the worker, receiver, and IPC handles are torn down.
+    while (g_hookRefCount.load(std::memory_order_acquire) > 0) {
         Sleep(10);
     }
 
+    StopWorkerThread();
+    StopEverythingReceiver();
     CacheClear();
 }
 
