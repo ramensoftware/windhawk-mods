@@ -77,6 +77,9 @@ A more transparent editor (0% tint):
   restart Notepad so the editor can recreate its render target with
   transparency.
 - The mod stays off while Windows high contrast mode is on.
+- If Notepad was already open when the mod loaded, disabling the mod may
+  need a Notepad restart for a full revert, because the frame margins
+  weren't observed.
 
 ## Translucent Windows
 
@@ -210,6 +213,8 @@ thread_local bool g_paintTextDrawn = false;
 constexpr int kMaxBaselines = 64;
 thread_local float g_paintBaselines[kMaxBaselines];
 thread_local int g_paintBaselineCount = 0;
+// True when the current editor paint covers most of the editor.
+thread_local bool g_paintMostlyFull = false;
 
 void NoteBaseline(float y) {
     if (!g_inEditorPaint) {
@@ -431,11 +436,18 @@ void CaptureOriginalState(HWND hwnd) {
     if (!state.capturedBackdrop) {
         state.backdropType = haveBackdrop ? backdropType : kDwmSbtAuto;
         state.capturedBackdrop = true;
+        // A successful read is the value Notepad (or DWM) currently has.
+        if (haveBackdrop) {
+            state.observedBackdrop = true;
+        }
     }
     if (!state.capturedDarkMode) {
         state.immersiveDarkMode =
             haveDarkMode ? darkMode : (IsSystemDarkMode() ? TRUE : FALSE);
         state.capturedDarkMode = true;
+        if (haveDarkMode) {
+            state.observedDarkMode = true;
+        }
     }
     if (!state.capturedMargins) {
         state.margins = {};
@@ -867,20 +879,17 @@ void RequestCaretRefresh() {
 }
 
 // Puts back the backdrop state Notepad had before the mod changed it. Used
-// on unload and while high contrast is on. Only values observed from
-// Notepad's own DWM calls are written back; anything else goes to the system
-// default, and unobserved margins are left alone rather than guessed.
+// on unload and while high contrast is on. The caller passes the saved state,
+// because on unload the window map has already been cleared. Only values
+// observed from Notepad are written back: values it passed through its own
+// DWM calls, or values read from the window before the mod changed it.
+// Anything else goes to the system default, and unobserved margins are left
+// alone rather than guessed.
 // hooksInstalled is true while the DWM hooks are still in place, so the
 // original functions are used to avoid re-entering the hooks.
-void RestoreNotepadBackdrop(HWND hwnd, bool hooksInstalled) {
-    MainWindowState state;
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        auto it = g_mainWindows.find(hwnd);
-        if (it != g_mainWindows.end()) {
-            state = it->second;
-        }
-    }
+void RestoreNotepadBackdrop(HWND hwnd,
+                            const MainWindowState& state,
+                            bool hooksInstalled) {
 
     if (g_SetWindowCompositionAttribute) {
         ACCENT_POLICY policy = {};
@@ -925,7 +934,15 @@ void ApplyBackdrop(HWND hwnd) {
 
     if (HighContrastActive()) {
         // Leave Notepad's own backdrop alone while high contrast is on.
-        RestoreNotepadBackdrop(hwnd, true);
+        MainWindowState state;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            auto it = g_mainWindows.find(hwnd);
+            if (it != g_mainWindows.end()) {
+                state = it->second;
+            }
+        }
+        RestoreNotepadBackdrop(hwnd, state, true);
         return;
     }
 
@@ -1401,8 +1418,6 @@ DrawGlyphRun_t DrawGlyphRun_Hwnd_Original = nullptr;
 DrawGlyphRun_t DrawGlyphRun_DC_Original = nullptr;
 DrawTextLayout_t DrawTextLayout_Hwnd_Original = nullptr;
 DrawTextLayout_t DrawTextLayout_DC_Original = nullptr;
-
-void NoteLayoutBaselines(D2D1_POINT_2F origin, IDWriteTextLayout* layout);
 
 void NoteLayoutBaselines(D2D1_POINT_2F origin, IDWriteTextLayout* layout) {
     if (!layout) {
@@ -1905,6 +1920,20 @@ void BeginEditorPaint(HWND hwnd) {
     g_clipOverflow = 0;
     g_paintTextDrawn = false;
     g_paintBaselineCount = 0;
+    g_paintMostlyFull = false;
+    {
+        // The update region is still valid here, before BeginPaint.
+        RECT update = {};
+        RECT client = {};
+        if (GetUpdateRect(hwnd, &update, FALSE) && GetClientRect(hwnd, &client)) {
+            int cw = client.right - client.left;
+            int ch = client.bottom - client.top;
+            int uw = update.right - update.left;
+            int uh = update.bottom - update.top;
+            g_paintMostlyFull =
+                cw > 0 && ch > 0 && uw * 10 >= cw * 8 && uh * 10 >= ch * 8;
+        }
+    }
     g_paintingEditorHwnd = hwnd;
     HWND root = GetAncestor(hwnd, GA_ROOT);
     g_paintDark = IsDarkForWindow(root);
@@ -1974,7 +2003,11 @@ void InvalidateCaretLineBands(HWND hwnd) {
 // After the editor paints, derive the line spacing from the baselines of the
 // text it drew. The smallest gap between two distinct baselines is one line.
 void UpdateMeasuredLineHeight(HWND hwnd) {
-    if (g_paintBaselineCount < 2) {
+    // Only trust paints that covered most of the editor. A partial repaint,
+    // for example near a Markdown heading, can see different line gaps than
+    // a full paint, and updating from both could make them keep repainting
+    // each other.
+    if (!g_paintMostlyFull || g_paintBaselineCount < 2) {
         return;
     }
     float best = 0.0f;
@@ -2052,6 +2085,7 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
         float prevScale = g_paintDpiScale;
         bool prevSelection = g_paintHasSelection;
         bool prevTextDrawn = g_paintTextDrawn;
+        bool prevMostlyFull = g_paintMostlyFull;
         BeginEditorPaint(hwnd);
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
         g_inEditorPaint = prevIn;
@@ -2064,7 +2098,11 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
         g_paintHasSelection = prevSelection;
         g_paintTextDrawn = prevTextDrawn;
         RememberAndInvalidateStaleBand(hwnd);
+        // Measure while this paint's coverage flag is still set. Restoring
+        // the previous flag first would make every top-level paint look
+        // partial, so the measured spacing would never update.
         UpdateMeasuredLineHeight(hwnd);
+        g_paintMostlyFull = prevMostlyFull;
         return r;
     }
 
@@ -2340,7 +2378,7 @@ BOOL CALLBACK EnumExistingWindowsProc(HWND hwnd, LPARAM lParam) {
     return TRUE;
 }
 
-void RestoreMainWindow(HWND hwnd) {
+void RestoreMainWindow(HWND hwnd, const MainWindowState& state) {
     if (!IsWindow(hwnd)) {
         return;
     }
@@ -2349,7 +2387,7 @@ void RestoreMainWindow(HWND hwnd) {
 
     // The hooks are already removed here, so the plain DWM calls go straight
     // to DWM.
-    RestoreNotepadBackdrop(hwnd, false);
+    RestoreNotepadBackdrop(hwnd, state, false);
 }
 
 }  // namespace
@@ -2456,6 +2494,6 @@ void Wh_ModUninit() {
     }
 
     for (const auto& kv : mains) {
-        RestoreMainWindow(kv.first);
+        RestoreMainWindow(kv.first, kv.second);
     }
 }
