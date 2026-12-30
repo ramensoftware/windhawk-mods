@@ -6,8 +6,7 @@
 // @author          KontataGood
 // @github          https://github.com/KontataGood
 // @homepage        https://github.com/KontataGood/outdoor-temperature
-// @include         explorer.exe
-// @architecture    x86-64
+// @include         windhawk.exe
 // @compilerOptions -lgdi32 -lshell32
 // ==/WindhawkMod==
 
@@ -54,13 +53,29 @@ The digits blend from icy blue at -15 °C (5 °F) through mint at 10 °C
 - If the overlay is hidden, check the primary horizontal taskbar outside
   full-screen apps. Switch to tray mode to verify the weather lookup.
 
+## How it differs
+
+The default display is a native notification icon. Windows controls its order
+and overflow, so it occupies no extra space over buttons and leaves the clock
+alone. It also works without a visible primary taskbar overlay. Taskbar Weather
+and Skyglass focus on an overlay with weather details. Taskbar Clock
+Customization and Micrographics Taskbar Clock display information in a clock.
+Here you can keep your own clock and switch between a tray number and a
+temperature-only overlay using the same city, units and color scale.
+
 ## Data and privacy
 
-The mod sends the city and optional country code to
-[Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api).
-It keeps the matched coordinates in memory and requests the current
-two-meter air temperature every 15 minutes. This is a model estimate for
-the area. The mod does not access device GPS.
+Leave **City** empty to disable all weather and location requests. No GPS
+access or API key is needed. With a city set, the tool looks it up at startup
+and after settings changes. It sends the city and optional country code to
+[geocoding-api.open-meteo.com](https://open-meteo.com/en/docs/geocoding-api)
+with language=en. If there is no match and the input contains characters
+other than ASCII letters, spaces or hyphens, it retries with language=ru.
+
+The first match's coordinates stay in memory and go to
+[api.open-meteo.com](https://open-meteo.com/en/docs) for the current modeled
+air temperature two meters above ground every 15 minutes. A failed request
+retries after two minutes. Both services can see your IP address.
 
 Weather by [Open-Meteo](https://open-meteo.com/). Location data by
 [GeoNames](https://www.geonames.org/).
@@ -107,7 +122,7 @@ static HANDLE stopEvent,worker;
 // Copy the Windhawk string before releasing it, then trim spaces and tabs.
 static wstring setting(PCWSTR key){
     auto p=Wh_GetStringSetting(key);
-    wstring s=p?p:L"";
+    wstring s=p;
     Wh_FreeStringSetting(p);
     auto i=s.find_first_not_of(L" \t");
     return i==wstring::npos?L"":s.substr(i,s.find_last_not_of(L" \t")-i+1);
@@ -234,7 +249,7 @@ static DWORD WINAPI overlay(void*){
                     DrawTextW(dc,copy,-1,&box,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
                     POINT dest{x,y},source{};
                     SIZE size{width,height};
-                    
+
                     UpdateLayeredWindow(panel,screen,&dest,&size,dc,&source,key,nullptr,ULW_COLORKEY);
                     SetWindowPos(panel,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_SHOWWINDOW|SWP_NOACTIVATE);
                     SelectObject(dc,before);SelectObject(dc,old);
@@ -309,11 +324,32 @@ static void show(HWND window,wstring label,wstring tip,COLORREF color=neutral){
     if(!Shell_NotifyIconW(NIM_MODIFY,&d))Shell_NotifyIconW(NIM_ADD,&d);
     DestroyIcon(d.hIcon);
 }
-// Keep network requests off the Explorer UI thread.
+// TaskbarCreated is broadcast to top-level windows, including hidden ones.
+// Defer shell calls until the broadcast returns to avoid re-entering Explorer.
+static UINT taskbarCreated;
+static bool restoreIcon;
+static LRESULT CALLBACK weatherProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
+    if(taskbarCreated && msg==taskbarCreated){
+        restoreIcon=true;
+        return 0;
+    }
+    return DefWindowProcW(w,msg,wp,lp);
+}
+
 static DWORD WINAPI run(void*){
-    // A message-only window gives the tray icon a unique owner without a visible window.
-    HWND w=CreateWindowExW(0,L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
-    if(!w)return 1;
+    taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
+    restoreIcon=false;
+    WNDCLASSW wc{};
+    wc.hInstance=GetModuleHandleW(nullptr);
+    wc.lpfnWndProc=weatherProc;
+    wc.lpszClassName=L"WindhawkOutdoorTemperatureOwner";
+    if(!RegisterClassW(&wc))return 1;
+    HWND w=CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"",WS_POPUP,
+                           0,0,0,0,nullptr,nullptr,wc.hInstance,nullptr);
+    if(!w){
+        UnregisterClassW(wc.lpszClassName,wc.hInstance);
+        return 1;
+    }
     position=setting(L"Position");
     if(position.empty())position=L"tray";
     offset=Wh_GetIntSetting(L"Offset");
@@ -336,7 +372,7 @@ static DWORD WINAPI run(void*){
                 // Open-Meteo can miss Cyrillic city names in its English index.
                 auto query=L"&name="+encode(city)+(country.empty()?L"":L"&countryCode="+encode(country));
                 auto geo=fetch(L"https://geocoding-api.open-meteo.com/v1/search?count=1&language=en"+query);
-                if(field(geo,L"latitude").empty() && city.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ -")!=wstring::npos)
+                if(WaitForSingleObject(stopEvent,0)==WAIT_TIMEOUT && field(geo,L"latitude").empty() && city.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ -")!=wstring::npos)
                     geo=fetch(L"https://geocoding-api.open-meteo.com/v1/search?count=1&language=ru"+query);
                 auto lat=field(geo,L"latitude"),lon=field(geo,L"longitude");
                 tip=geo.empty()?L"Lookup failed. Check your connection and country code.":L"City not found";
@@ -367,7 +403,21 @@ static DWORD WINAPI run(void*){
         }
         // Restore a missing icon every 30 seconds without fetching new weather.
         show(w,label,tip,color);
-    }while(WaitForSingleObject(stopEvent,30000)==WAIT_TIMEOUT);
+        const auto deadline=GetTickCount64()+30000;
+        while(!restoreIcon){
+            auto now=GetTickCount64();
+            if(now>=deadline)break;
+            DWORD result=MsgWaitForMultipleObjectsEx(1,&stopEvent,
+                static_cast<DWORD>(deadline-now),QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+            if(result!=WAIT_OBJECT_0+1)break;
+            MSG message;
+            while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        restoreIcon=false;
+    }while(WaitForSingleObject(stopEvent,0)==WAIT_TIMEOUT);
     NOTIFYICONDATAW d{sizeof(d)};
     d.hWnd=w;d.uID=1;
     if(overlayThread){
@@ -376,23 +426,213 @@ static DWORD WINAPI run(void*){
         overlayThread=nullptr;
     }else Shell_NotifyIconW(NIM_DELETE,&d);
     DestroyWindow(w);
+    UnregisterClassW(wc.lpszClassName,wc.hInstance);
     return 0;
 }
-BOOL Wh_ModInit(){
+
+BOOL WhTool_ModInit(){
+    lstrcpynW(caption,L"…",32);
+    captionColor=neutral;
     stopEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);
     if(!stopEvent)return FALSE;
     worker=CreateThread(nullptr,0,run,nullptr,0,nullptr);
-    if(!worker)CloseHandle(stopEvent);
-    return worker!=nullptr;
+    if(!worker){
+        CloseHandle(stopEvent);
+        stopEvent=nullptr;
+        return FALSE;
+    }
+    return TRUE;
 }
-// Wait for the worker to remove its icon and exit before unloading the module.
-void Wh_ModUninit(){
+
+void WhTool_ModUninit(){
+    if(!worker)return;
     SetEvent(stopEvent);
     WaitForSingleObject(worker,INFINITE);
-    CloseHandle(worker);CloseHandle(stopEvent);
+    CloseHandle(worker);
+    CloseHandle(stopEvent);
+    worker=stopEvent=nullptr;
 }
-// Reload to discard cached coordinates and look up the newly selected city.
-BOOL Wh_ModSettingsChanged(BOOL* reload){
-    *reload=TRUE;
+
+void WhTool_ModSettingsChanged(){
+    WhTool_ModUninit();
+    if(!WhTool_ModInit())Wh_Log(L"Failed to restart weather worker");
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
