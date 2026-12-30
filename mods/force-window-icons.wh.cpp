@@ -11,6 +11,15 @@
 // ==WindhawkModReadme==
 /*
 # Force Window Icons
+Forces selected applications to use their executable's main icon for all their windows, useful for replacing Qt apps icons, or to show the correct "Never combine" taskbar icons for applications that ignore your redirected icons.
+
+Force Window Icons **DOES NOT** change the icons by itself, the icon replacement must be done with other mods like [Resource Redirect](https://windhawk.net/mods/icon-resource-redirect) or [UWP Assets Redirect](https://windhawk.net/mods/uwp-assets-redirect) (for traditional Win32 programs, and UWP apps, respectively).
+
+# How to
+Force Window Icons does not target any application by default, you will need to target them by doing this:
+ 1. Go to the **Advanced** tab here in the Windhawk mod page.
+ 2. Add executable names or full paths to the **Custom process inclusion list** (for example, `chrome.exe` or `C:\Program Files\MyApp\Application.exe`).
+ 3. Save the settings.
 */
 // ==/WindhawkModReadme==
 
