@@ -19,6 +19,8 @@ Clicking X (or pressing Alt+F4) on the main window of the new Outlook for
 Windows (`olk.exe`) hides it in the notification area instead of closing it.
 Outlook keeps running, so reminders still arrive.
 
+![Outlook's tray icon and its menu](https://raw.githubusercontent.com/lucaandreiqa/windhawk-mods/ed8ad6c05a575282745695e347c25d73d3d0054e/images/outlook-close-to-tray.png)
+
 * Double-click the tray icon to bring Outlook back.
 * Right-click the tray icon and choose Exit to really close Outlook.
 * Only one window is kept in the tray. While one is there, or while another
