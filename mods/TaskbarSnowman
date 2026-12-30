@@ -1,27 +1,33 @@
+
+// ==WindhawkMod==
+// @id taskbar-snowman
+// @name Taskbar Snowman
+// @description A playful winter sandbox on your taskbar. Grow and throw snowballs, build snow constructions, enjoy falling snow, and decorate your creations with colorful holiday garlands.
+// @version 0.6.2
+// @author prbadash-lab
+// @github https://github.com/prbadash-lab
+// @include explorer.exe
+// @architecture x86-64
+// @compilerOptions -lgdiplus -lgdi32
+// @license MIT
+// ==/WindhawkMod==
+
 // ==WindhawkModReadme==
 /*
 # Taskbar Snowman
 
-A playful winter sandbox for your Windows taskbar!
+Bring a little winter fun to your Windows taskbar!
 
 - Create and stack snowballs freely.
-- Roll, drag and throw snowballs.
+- Roll, drag, and throw snowballs.
 - Enjoy animated snowfall.
+- Build your own snow constructions.
 - Decorate snowballs with colorful holiday garlands.
 - Rotate garlands using the mouse wheel.
-- This is my first Windhawk mod, so please don't judge it too harshly. I hope you enjoy it!
+
+Have fun creating your own winter scene!
 */
 // ==/WindhawkModReadme==
-// ==WindhawkMod==
-// @id taskbar-snowman
-// @name Taskbar Snowman
-// @description A playful winter sandbox on your taskbar. Grow and throw snowballs, build freeform snow constructions, enjoy falling snow, and decorate your creations with colorful, adjustable holiday garlands.
-// @version 0.6.2
-// @author ChatGPT
-// @include explorer.exe
-// @architecture x86-64
-// @compilerOptions -lgdiplus -lgdi32
-// ==/WindhawkMod==
 
 #include <windows.h>
 #include <windowsx.h>
@@ -107,7 +113,6 @@ float g_mouseVelocityY = 0;
 float g_overlayWidth = 0;
 float g_overlayHeight = 0;
 
-float g_taskbarHeight = 48;
 float g_groundY = 0;
 float g_snowLineY = 0;
 
@@ -136,14 +141,6 @@ float RandomFloat(float minValue, float maxValue) {
         static_cast<float>(0x01000000u);
 
     return minValue + (maxValue - minValue) * unit;
-}
-
-float ClampBallX(float x, float radius) {
-    return std::clamp(
-        x,
-        radius + 2.0f,
-        std::max(radius + 2.0f, g_overlayWidth - radius - 2.0f)
-    );
 }
 
 
@@ -253,7 +250,6 @@ void DrawGarland(Graphics& graphics, const Snowball& ball) {
     const float horizontalRadius = r * 0.83f;
     const float verticalRadius = r * 0.38f;
 
-    // Rotate the entire garland around the snowball.
     const float rotation = ball.garlandRotation;
 
     const float cosRotation = std::cos(rotation);
@@ -303,10 +299,8 @@ void DrawGarland(Graphics& graphics, const Snowball& ball) {
         const PointF& point = wirePoints[i];
 
         const float lightRadius = std::max(2.0f, r * 0.095f);
-
         const Color color = lightColors[i];
 
-        // Soft glow.
         SolidBrush glow(
             Color(
                 55,
@@ -326,7 +320,6 @@ void DrawGarland(Graphics& graphics, const Snowball& ball) {
             )
         );
 
-        // Main bulb.
         SolidBrush bulb(color);
 
         graphics.FillEllipse(
@@ -339,7 +332,6 @@ void DrawGarland(Graphics& graphics, const Snowball& ball) {
             )
         );
 
-        // Small white reflection.
         SolidBrush reflection(Color(210, 255, 255, 255));
 
         graphics.FillEllipse(
@@ -403,12 +395,12 @@ void DrawSnowball(Graphics& graphics, const Snowball& ball) {
         )
     );
 
-    // Snowman head: only on vertically stacked balls.
     if (ball.stackLevel >= 2 &&
         ball.attachedTo >= 0 &&
         std::abs(ball.attachedOffsetX) < r * 0.45f &&
         ball.attachedOffsetY < -r * 0.65f &&
         r >= 11.0f) {
+
         SolidBrush dark(Color(255, 45, 54, 65));
 
         const float eyeY = ball.y - r * 0.20f;
@@ -433,12 +425,12 @@ void DrawSnowball(Graphics& graphics, const Snowball& ball) {
         graphics.FillPolygon(&orange, nose, 3);
     }
 
-    // Buttons on the middle ball.
     if (ball.stackLevel == 1 &&
         ball.attachedTo >= 0 &&
         std::abs(ball.attachedOffsetX) < r * 0.45f &&
         ball.attachedOffsetY < -r * 0.65f &&
         r >= 11.0f) {
+
         SolidBrush buttons(Color(255, 65, 75, 82));
 
         for (int i = 0; i < 3; ++i) {
@@ -504,16 +496,6 @@ void DrawSnowDrifts(Graphics& graphics) {
 // ------------------------------------------------------------
 // ATTACHMENT SYSTEM
 // ------------------------------------------------------------
-
-bool HasAttachedChild(int parentIndex) {
-    for (int i = 0; i < static_cast<int>(g_balls.size()); ++i) {
-        if (g_balls[static_cast<size_t>(i)].attachedTo == parentIndex) {
-            return true;
-        }
-    }
-
-    return false;
-}
 
 bool IsDescendantOf(int candidateIndex, int ancestorIndex) {
     int current = candidateIndex;
@@ -651,21 +633,26 @@ void TryStackBall(int ballIndex) {
 void UpdateOverlayPosition() {
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
 
-    if (!taskbar || !IsWindow(taskbar)) return;
+    if (!taskbar || !IsWindow(taskbar)) {
+        return;
+    }
 
     RECT taskbarRect{};
 
-    if (!GetWindowRect(taskbar, &taskbarRect)) return;
+    if (!GetWindowRect(taskbar, &taskbarRect)) {
+        return;
+    }
 
     const int left = taskbarRect.left;
     const int top = taskbarRect.top - kExtraHeight;
-
     const int width = taskbarRect.right - taskbarRect.left;
 
     const int screenBottom = GetSystemMetrics(SM_CYSCREEN);
     const int height = screenBottom - top;
 
-    if (width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) {
+        return;
+    }
 
     const bool changed =
         std::abs(static_cast<float>(width) - g_overlayWidth) > 0.5f ||
@@ -785,7 +772,9 @@ void Render() {
     );
 
     if (!dib || !dibBits) {
-        if (dib) DeleteObject(dib);
+        if (dib) {
+            DeleteObject(dib);
+        }
 
         frame.UnlockBits(&data);
         return;
@@ -811,6 +800,19 @@ void Render() {
 
     HDC screenDc = GetDC(nullptr);
     HDC memoryDc = CreateCompatibleDC(screenDc);
+
+    if (!screenDc || !memoryDc) {
+        if (memoryDc) {
+            DeleteDC(memoryDc);
+        }
+
+        if (screenDc) {
+            ReleaseDC(nullptr, screenDc);
+        }
+
+        DeleteObject(dib);
+        return;
+    }
 
     HGDIOBJ oldBitmap = SelectObject(memoryDc, dib);
 
@@ -898,7 +900,9 @@ void UpdatePhysics(float dt) {
     }
 
     for (auto& ball : g_balls) {
-        if (ball.dragging || ball.attachedTo >= 0) continue;
+        if (ball.dragging || ball.attachedTo >= 0) {
+            continue;
+        }
 
         ball.vy += kGravity * dt;
 
@@ -1070,7 +1074,6 @@ LRESULT CALLBACK OverlayWndProc(
         ) >= 0 ? HTCLIENT : HTTRANSPARENT;
     }
 
-    // Right-click toggles the decorative garland.
     case WM_RBUTTONDOWN: {
         const float x = static_cast<float>(GET_X_LPARAM(lParam));
         const float y = static_cast<float>(GET_Y_LPARAM(lParam));
@@ -1090,7 +1093,6 @@ LRESULT CALLBACK OverlayWndProc(
         break;
     }
 
-    // Mouse wheel rotates the garland on the hovered snowball.
     case WM_MOUSEWHEEL: {
         POINT point{
             GET_X_LPARAM(lParam),
