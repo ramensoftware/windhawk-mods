@@ -22,7 +22,7 @@
 // @description:ru-RU Высоконастраиваемый эффект следа мыши.
 // @description:pt-BR Efeito de rastro do mouse altamente personalizável.
 // @description:it-IT Effetto scia del mouse altamente personalizzabile.
-// @version         3.4.5.9
+// @version         3.5.5
 // @author          MCheng404
 // @github          https://github.com/MCheng404
 // @license         MIT
@@ -33,7 +33,7 @@
 /*
 # Mouse Trail
 
-A highly customizable mouse cursor trail mod for Windhawk. Built on native D3D11 + DirectComposition hardware acceleration, featuring 23 color modes, 10 trail render styles, 9 particle shapes, a full Newtonian particle physics system (mass, gravity, collisions, electromagnetic forces, turbulence, fluid coupling), centripetal vortex orbital capture, music-reactive audio physics, 2.5D depth effects, click effects, and text/emoji particles. Runs as an isolated Tool Mod process — zero CPU when idle, full hardware acceleration when active.
+A highly customizable mouse cursor trail mod for Windhawk. Built on native D3D11 + DirectComposition hardware acceleration, featuring 27 color modes, 10 trail render styles, 9 particle shapes, a full Newtonian particle physics system (mass, gravity, collisions, electromagnetic forces, turbulence, fluid coupling), centripetal vortex orbital capture, music-reactive audio physics, 2.5D depth effects, click effects, and text/emoji particles. Runs as an isolated Tool Mod process — zero CPU when idle, full hardware acceleration when active.
 
 ## Demos
 
@@ -56,6 +56,7 @@ A highly customizable mouse cursor trail mod for Windhawk. Built on native D3D11
 * **Display Change Handling:** Auto-resizes and repositions the overlay on monitor changes or resolution switches.
 * **Additive Blend Glow:** Trail, particle, and ripple glow layers use SrcAlpha + One additive blending for translucent halos.
 * **Fast-Move Interpolation:** When frame interval is ≤10ms, particles are interpolated along the cursor path to eliminate gaps during fast movement.
+* **Refresh-Rate Independent Physics:** The simulation converts each frame's real elapsed time into 60 Hz ticks and splits it into substeps of at most one tick, so particle speed, damping, rotation and spring behaviour are the same at 30, 60, 144 and 240 Hz. Vortex detection stays frame-level; only the force application repeats per substep.
 * **Shader Quality Tiers:** Fast / Balanced / High. Balanced and High switch trail and particle edges to screen-space derivative anti-aliasing (edges are always ~1–2 px wide, independent of trail thickness or particle size).
 * **Configurable Downsampling:** SSAA supports 2x / 3x / 4x with four reconstruction filters — Bilinear (1 tap), Box (16 tap), Tent (9-tap equivalent), Lanczos (16 tap) — plus an adjustable unsharp pass.
 * **SDF Edge Sampling:** Particle outlines can be resolved with 2x2 or 4x rotated-grid sub-pixel samples of the shape SDF.
@@ -75,13 +76,13 @@ A highly customizable mouse cursor trail mod for Windhawk. Built on native D3D11
 * **Lightning:** Thin bright jagged main line with 35% probability random branch forks
 * **Feather:** Thin central shaft with angled side barbs and natural feather curvature
 
-### Color Modes (23 modes)
+### Color Modes (27 modes)
 
-Single / Flowing Gradient / Rainbow Flow / Warm Flow / Cool Flow / Neon Pulse / Velocity Color / Stripes / Fire / Aurora / Cursor Extract / Cursor Mix / Metallic Gold / Cyberpunk / Pastel / Hue Rotate / Dual Pulse / Sparkle / Heatmap / Phase Interference / Spectrum Split / Grain Jitter / Gradient Warp
+Single / Flowing Gradient / Rainbow Flow / Warm Flow / Cool Flow / Neon Pulse / Velocity Color / Stripes / Fire / Aurora / Cursor Extract / Cursor Mix / Metallic Gold / Cyberpunk / Pastel / Hue Rotate / Dual Pulse / Sparkle / Heatmap / Phase Interference / Spectrum Split / Grain Jitter / Gradient Warp / Iridescent Oil Film / Vaporwave / Bioluminescence / Time-of-Day Sky
 
 ### Color Science
 
-* **WCAG 2.1 Accessibility:** `Accessibility Contrast` guarantees 3.0:1 (AA Large), 4.5:1 (AA) or 7.0:1 (AAA) against the sampled background, adjusting luminance without shifting hue. Independent of Trail Adaptive Contrast.
+* **WCAG 2.1 Accessibility:** `Accessibility Contrast` guarantees 3.0:1 (AA Large), 4.5:1 (AA) or 7.0:1 (AAA) against the sampled background, adjusting luminance without shifting hue. Independent of Adaptive Contrast (Colors → Readability).
 * **Chroma-Preserving Adjustments:** Lighten/darken scale Rec.709 luma instead of lerping toward white, so saturated colors stay saturated; only a gamut-limited residual falls back to mixing.
 * **Single Source of Truth:** The luma convention and the shared color helpers exist once and are mirrored by a shared HLSL prelude, eliminating the previously duplicated (comment-synced) shader copies.
 
@@ -154,14 +155,15 @@ The mod ships a full Newtonian particle physics engine with independent toggles 
 ### Performance
 
 * **Super Performance Mode:** Removes all particle/shape caps and fast-path downgrades
+* **Uniform Grid Broad Phase:** The O(n²) pair loop switches to a uniform grid from 150 particles upward (previously only in Super Performance Mode). The grid's search range covers every interaction distance in the loop — repel, spring, viscous coupling and the full collision diameter — so large and text particles no longer pass through each other. The Coulomb force uses its own coarse grid (250 px cells) instead of walking every particle.
 * **Adaptive Backoff:** Render thread waits 1ms when active (~1000fps headroom), 16ms when idle (~60fps responsive)
 * **Game Detection:** Auto-hides in fullscreen DirectX games
 * **Desktop Only Mode:** Optional gate that draws only while the desktop has focus. Foreground changes arrive through a WinEvent hook (`EVENT_SYSTEM_FOREGROUND`) on the overlay thread, so switching back to the desktop is picked up on the next frame instead of the next poll tick; a 1 s resync keeps the cached state honest, and the module falls back to 40 ms polling if the hook cannot be installed.
 * **Desktop Only Layering:** Three modes for what happens while a window has focus. `hide` (default) stops the frame end to end, clears every queue and hides the overlay, so nothing costs anything. `cover` leaves the overlay topmost and keeps generating the trail over windows. `occlude` keeps rendering but drops the overlay to the bottom of the Z order, which puts it above the wallpaper and below every ordinary window (verified on a live desktop: LIFO index 662 against the shell window at 663), so windows cover the trail instead of the trail covering windows.
-* **Zero CPU Idle:** Window hidden when cursor is stationary and no effects are active
+* **Zero CPU Idle:** Window hidden when cursor is stationary and no effects are active. The render loop skips the whole frame while fully idle and backs off from 16 ms to 50 ms, and the background colour sampler only wakes when adaptive contrast or cursor colour extraction is actually in use.
 * **Background Sampling:** Desktop color sampling runs on a dedicated low-priority thread
 * **Frame Sync:** Syncs presentation to the compositor for tear-free output (adds one frame of latency). Turn it off for the lowest latency, accepting possible screen tearing.
-* **Hotkeys:** Optional runtime hotkeys using a modifier combo plus a key (e.g. `Alt` + `T`). Laptop Fn combinations work by binding the media key they report. Three toggles: master show/hide, trail on/off, particles on/off.
+* **Hotkeys:** Optional runtime hotkeys recorded with the Windhawk 2.0 hotkey badges (any Ctrl/Alt/Shift/Win combination, e.g. `Ctrl`+`Alt`+`T`), with four toggles: master show/hide, trail on/off, particles on/off, click effects on/off. Key text from older versions (a letter, F-key, or media-key name for laptop Fn combinations) keeps working with the legacy modifier.
 * **Mixed-DPI Aware:** Detects the DPI of the monitor under the cursor so the overlay and text stay crisp and correctly sized across mixed-DPI setups.
 
 ### Function Trail Variables
@@ -188,13 +190,13 @@ When reporting an issue, please include:
 ### Quick Start
 
 1. Install the mod from Windhawk and enable it.
-2. Move the mouse — a trail appears once it exceeds **General → Trigger Velocity**.
-3. Pick a style in **Trail → Trail Shape** and a palette in **Colors → Color Mode**.
-4. Enable **Particles → Particle Mode** for emitted particles; tune physics under **Physics & Forces**.
-5. Use **Hotkeys** to bind quick show/hide, trail and particle toggles (e.g. `Alt`+`T`).
-6. Open **Rendering & Quality** if you need a sharper look (AA, bloom, HDR) or want to trade quality for FPS.
+2. Move the mouse — a trail appears once it exceeds **General → Trigger & Motion → Trigger Velocity**.
+3. Pick a style in **Trail → Shape & Path → Trail Shape** and a palette in **Colors → Palette → Color Mode**.
+4. Enable **Particles → Emission → Particle Mode** for emitted particles; tune physics under **Physics & Forces**.
+5. Use **Hotkeys** to bind show/hide, trail, particle and click-effect toggles with the hotkey badges (e.g. `Ctrl`+`Alt`+`T`).
+6. Open **Rendering & Quality → Anti-Aliasing** (AA), **Post & Temporal** (bloom, dither) or **HDR Output** if you need a sharper look, or **System → Performance** to trade quality for FPS.
 
-All settings are organized into collapsible sections in the settings dialog. Hover any control for its description; ranges and units are listed inline.
+All settings are organized into collapsible sections and nested sub-sections in the settings dialog. Hover any control for its description; ranges and units are listed inline.
 
 */
 // ==/WindhawkModReadme==
@@ -202,2434 +204,2966 @@ All settings are organized into collapsible sections in the settings dialog. Hov
 /*
 
 - General:
-  - desktop_only: false
-    $name: Desktop Only
-    $name:zh-CN: 仅在桌面绘制
-    $name:zh-TW: 僅在桌面繪製
-    $name:ja-JP: デスクトップのみ
-    $description: "Draw only while the desktop has focus. How the overlay reacts to an active window is set by Desktop Only Layering."
-    $description:zh-CN: 仅当桌面处于前台时绘制。窗口处于前台时叠加层如何反应由「仅在桌面时的层级」决定。
-    $description:zh-TW: 僅當桌面處於前景時繪製。視窗處於前景時疊加層如何反應由「僅在桌面時的分層」決定。
-    $description:ja-JP: デスクトップが前面のときだけ描画します。ウィンドウが前面のときのオーバーレイの動作は「デスクトップのみ時の階層」で決まります。
-  - desktop_only_layer: hide
-    $name: Desktop Only Layering
-    $name:zh-CN: 仅在桌面时的层级
-    $name:zh-TW: 僅在桌面時的分層
-    $name:ja-JP: デスクトップのみ時の階層
-    $description: How the overlay behaves while another window has focus — hide and clear the trail, keep drawing above the windows, or drop behind the windows so they occlude it.
-    $description:zh-CN: 其他窗口处于前台时叠加层如何处理 —— 隐藏并清空拖尾、继续绘制并压在窗口之上、沉到窗口之下被它们遮挡。
-    $description:zh-TW: 其他視窗處於前景時疊加層如何處理 —— 隱藏並清空拖尾、繼續繪製並壓在視窗之上、沉到視窗之下被它們遮擋。
-    $description:ja-JP: 他ウィンドウが前面のときのオーバーレイの扱い —— 非表示にしてトレイルを消去、ウィンドウの上に描画し続ける、ウィンドウの下に回り込み隠れる。
-    $options:
-    - hide: Hide and Clear
-    - cover: Cover Windows
-    - occlude: Occluded by Windows
-    $options:zh-CN:
-    - hide: 隐藏并清空
-    - cover: 覆盖上层窗口
-    - occlude: 被窗口遮挡
-    $options:zh-TW:
-    - hide: 隱藏並清空
-    - cover: 覆蓋上層視窗
-    - occlude: 被視窗遮擋
-    $options:ja-JP:
-    - hide: 非表示にして消去
-    - cover: ウィンドウの上に描画
-    - occlude: ウィンドウに隠れる
-  - foreground_hook: true
-    $name: Foreground Event Hook
-    $name:zh-CN: 前台事件钩子
-    $name:zh-TW: 前景事件鉤子
-    $name:ja-JP: 前面イベントフック
-    $description: Track the foreground window with a WinEvent hook instead of polling, so desktop-only reacts instantly. Falls back to 40 ms polling when the hook cannot be installed.
-    $description:zh-CN: 用 WinEvent 钩子跟踪前台窗口，替代轮询，让「仅在桌面绘制」即时响应。钩子无法安装时自动回退到 40ms 轮询。
-    $description:zh-TW: 用 WinEvent 鉤子追蹤前景視窗，替代輪詢，讓「僅在桌面繪製」即時回應。鉤子無法安裝時自動回退到 40ms 輪詢。
-    $description:ja-JP: WinEvent フックで前面ウィンドウを追跡し、ポーリングの代わりに即座に反応します。フックを設置できない場合は 40ms のポーリングに戻ります。
-  - trigger_velocity: 25
-    $name: Trigger Velocity
-    $name:zh-CN: 触发速度
-    $name:zh-TW: 觸發速度
-    $name:ja-JP: 発動速度
-    $description: Minimum mouse speed to activate the trail (pixels/frame).
-    $description:zh-CN: 激活拖尾所需的最低鼠标移动速度（像素/帧）。
-    $description:zh-TW: 啟動拖尾所需的最低滑鼠移動速度（像素/影格）。
-    $description:ja-JP: トレイルを発動する最低マウス速度（ピクセル/フレーム）。
-  - stop_velocity: 10
-    $name: Stop Velocity
-    $name:zh-CN: 停止速度
-    $name:zh-TW: 停止速度
-    $name:ja-JP: 停止速度
-    $description: Speed below which the trail fades out. Must be lower than Trigger Velocity.
-    $description:zh-CN: 低于此速度时拖尾开始淡出。必须低于触发速度。
-    $description:zh-TW: 低於此速度時拖尾開始淡出。必須低於觸發速度。
-    $description:ja-JP: この速度を下回るとトレイルがフェードアウトします。発動速度より低く設定してください。
-  - tail_length: 18
-    $name: Trail Length
-    $name:zh-CN: 拖尾长度
-    $name:zh-TW: 拖尾長度
-    $name:ja-JP: トレイル長
-    $description: Number of history points in the trail. Range 2-200.
-    $description:zh-CN: 拖尾保留的历史点数。范围 2-200。
-    $description:zh-TW: 拖尾保留的歷史點數。範圍 2-200。
-    $description:ja-JP: トレイルの履歴ポイント数。範囲 2-200。
-  - tail_offset_x: 6
-    $name: Tail Offset X
-    $name:zh-CN: 拖尾 X 偏移
-    $name:zh-TW: 拖尾 X 偏移
-    $name:ja-JP: Xオフセット
-    $description: Horizontal offset of trail origin from cursor (pixels).
-    $description:zh-CN: 拖尾起点相对光标的水平偏移（像素）。
-    $description:zh-TW: 拖尾起點相對游標的水平偏移（像素）。
-    $description:ja-JP: トレイル起点のカーソルからの水平オフセット（ピクセル）。
-  - tail_offset_y: 10
-    $name: Tail Offset Y
-    $name:zh-CN: 拖尾 Y 偏移
-    $name:zh-TW: 拖尾 Y 偏移
-    $name:ja-JP: Yオフセット
-    $description: Vertical offset of trail origin from cursor (pixels).
-    $description:zh-CN: 拖尾起点相对光标的垂直偏移（像素）。
-    $description:zh-TW: 拖尾起點相對游標的垂直偏移（像素）。
-    $description:ja-JP: トレイル起点のカーソルからの垂直オフセット（ピクセル）。
-  - trail_delay: 0
-    $name: Trail Delay
-    $name:zh-CN: 拖尾延迟
-    $name:zh-TW: 拖尾延遲
-    $name:ja-JP: トレイル遅延
-    $description: How much the trail head lags behind the cursor, as a time constant of roughly
-      25ms per step (0-10, 0=off). The lag is computed from real elapsed time, so it looks the same
-      at 60Hz and 144Hz.
-    $description:zh-CN: 拖尾头部滞后光标的程度，每档约 25 毫秒时间常数（0-10，0=关闭）。
-      滞后量按真实经过时间计算，因此 60Hz 与 144Hz 屏幕下观感一致。
-    $description:zh-TW: 拖尾頭部落後游標的程度，每檔約 25 毫秒時間常數（0-10，0=關閉）。
-      滯後量按真實經過時間計算，因此 60Hz 與 144Hz 螢幕下觀感一致。
-    $description:ja-JP: トレイル先端がカーソルから遅れる度合い。1 段階あたり約 25ms の時定数
-      （0-10、0=オフ）。実際の経過時間から計算するため、60Hz と 144Hz で見え方が同じです。
+  - Desktop:
+    - desktop_only: false
+      $name: Desktop Only
+      $name:zh-CN: 仅在桌面绘制
+      $name:zh-TW: 僅在桌面繪製
+      $name:ja-JP: デスクトップのみ
+      $description: "Draw only while the desktop has focus. How the overlay reacts to an active window is set by Desktop Only Layering."
+      $description:zh-CN: 仅当桌面处于前台时绘制。窗口处于前台时叠加层如何反应由「仅在桌面时的层级」决定。
+      $description:zh-TW: 僅當桌面處於前景時繪製。視窗處於前景時疊加層如何反應由「僅在桌面時的分層」決定。
+      $description:ja-JP: デスクトップが前面のときだけ描画します。ウィンドウが前面のときのオーバーレイの動作は「デスクトップのみ時の階層」で決まります。
+    - desktop_only_layer: hide
+      #! $showIf: {desktop_only: true}
+      $name: Desktop Only Layering
+      $name:zh-CN: 仅在桌面时的层级
+      $name:zh-TW: 僅在桌面時的分層
+      $name:ja-JP: デスクトップのみ時の階層
+      $description: How the overlay behaves while another window has focus — hide and clear the trail, keep drawing above the windows, or drop behind the windows so they occlude it.
+      $description:zh-CN: 其他窗口处于前台时叠加层如何处理 —— 隐藏并清空拖尾、继续绘制并压在窗口之上、沉到窗口之下被它们遮挡。
+      $description:zh-TW: 其他視窗處於前景時疊加層如何處理 —— 隱藏並清空拖尾、繼續繪製並壓在視窗之上、沉到視窗之下被它們遮擋。
+      $description:ja-JP: 他ウィンドウが前面のときのオーバーレイの扱い —— 非表示にしてトレイルを消去、ウィンドウの上に描画し続ける、ウィンドウの下に回り込み隠れる。
+      $options:
+      - hide: Hide and Clear
+      - cover: Cover Windows
+      - occlude: Occluded by Windows
+      $options:zh-CN:
+      - hide: 隐藏并清空
+      - cover: 覆盖上层窗口
+      - occlude: 被窗口遮挡
+      $options:zh-TW:
+      - hide: 隱藏並清空
+      - cover: 覆蓋上層視窗
+      - occlude: 被視窗遮擋
+      $options:ja-JP:
+      - hide: 非表示にして消去
+      - cover: ウィンドウの上に描画
+      - occlude: ウィンドウに隠れる
+    - foreground_hook: true
+      #! $showIf: {desktop_only: true}
+      $name: Foreground Event Hook
+      $name:zh-CN: 前台事件钩子
+      $name:zh-TW: 前景事件鉤子
+      $name:ja-JP: 前面イベントフック
+      $description: Track the foreground window with a WinEvent hook instead of polling, so desktop-only reacts instantly. Falls back to 40 ms polling when the hook cannot be installed.
+      $description:zh-CN: 用 WinEvent 钩子跟踪前台窗口，替代轮询，让「仅在桌面绘制」即时响应。钩子无法安装时自动回退到 40ms 轮询。
+      $description:zh-TW: 用 WinEvent 鉤子追蹤前景視窗，替代輪詢，讓「僅在桌面繪製」即時回應。鉤子無法安裝時自動回退到 40ms 輪詢。
+      $description:ja-JP: WinEvent フックで前面ウィンドウを追跡し、ポーリングの代わりに即座に反応します。フックを設置できない場合は 40ms のポーリングに戻ります。
+    $name: Desktop
+    $name:zh-CN: 桌面行为
+    $name:zh-TW: 桌面行為
+    $name:ja-JP: デスクトップ動作
+  - Trigger:
+    - trigger_velocity: 25
+      #! $format: slider
+      #! $min: 1
+      #! $max: 200
+      $name: Trigger Velocity
+      $name:zh-CN: 触发速度
+      $name:zh-TW: 觸發速度
+      $name:ja-JP: 発動速度
+      $description: Minimum mouse speed to activate the trail (pixels/frame).
+      $description:zh-CN: 激活拖尾所需的最低鼠标移动速度（像素/帧）。
+      $description:zh-TW: 啟動拖尾所需的最低滑鼠移動速度（像素/影格）。
+      $description:ja-JP: トレイルを発動する最低マウス速度（ピクセル/フレーム）。
+    - stop_velocity: 10
+      #! $format: slider
+      #! $min: 1
+      #! $max: 200
+      $name: Stop Velocity
+      $name:zh-CN: 停止速度
+      $name:zh-TW: 停止速度
+      $name:ja-JP: 停止速度
+      $description: Speed below which the trail fades out. Must be lower than Trigger Velocity.
+      $description:zh-CN: 低于此速度时拖尾开始淡出。必须低于触发速度。
+      $description:zh-TW: 低於此速度時拖尾開始淡出。必須低於觸發速度。
+      $description:ja-JP: この速度を下回るとトレイルがフェードアウトします。発動速度より低く設定してください。
+    - trail_delay: 0
+      #! $format: slider
+      #! $min: 0
+      #! $max: 10
+      $name: Trail Delay
+      $name:zh-CN: 拖尾延迟
+      $name:zh-TW: 拖尾延遲
+      $name:ja-JP: トレイル遅延
+      $description: How much the trail head lags behind the cursor, as a time constant of roughly
+        25ms per step (0-10, 0=off). The lag is computed from real elapsed time, so it looks the same
+        at 60Hz and 144Hz.
+      $description:zh-CN: 拖尾头部滞后光标的程度，每档约 25 毫秒时间常数（0-10，0=关闭）。
+        滞后量按真实经过时间计算，因此 60Hz 与 144Hz 屏幕下观感一致。
+      $description:zh-TW: 拖尾頭部落後游標的程度，每檔約 25 毫秒時間常數（0-10，0=關閉）。
+        滯後量按真實經過時間計算，因此 60Hz 與 144Hz 螢幕下觀感一致。
+      $description:ja-JP: トレイル先端がカーソルから遅れる度合い。1 段階あたり約 25ms の時定数
+        （0-10、0=オフ）。実際の経過時間から計算するため、60Hz と 144Hz で見え方が同じです。
+    - tail_offset_x: 6
+      #! $format: slider
+      #! $min: -100
+      #! $max: 100
+      $name: Tail Offset X
+      $name:zh-CN: 拖尾 X 偏移
+      $name:zh-TW: 拖尾 X 偏移
+      $name:ja-JP: Xオフセット
+      $description: Horizontal offset of trail origin from cursor (pixels).
+      $description:zh-CN: 拖尾起点相对光标的水平偏移（像素）。
+      $description:zh-TW: 拖尾起點相對游標的水平偏移（像素）。
+      $description:ja-JP: トレイル起点のカーソルからの水平オフセット（ピクセル）。
+    - tail_offset_y: 10
+      #! $format: slider
+      #! $min: -100
+      #! $max: 100
+      $name: Tail Offset Y
+      $name:zh-CN: 拖尾 Y 偏移
+      $name:zh-TW: 拖尾 Y 偏移
+      $name:ja-JP: Yオフセット
+      $description: Vertical offset of trail origin from cursor (pixels).
+      $description:zh-CN: 拖尾起点相对光标的垂直偏移（像素）。
+      $description:zh-TW: 拖尾起點相對游標的垂直偏移（像素）。
+      $description:ja-JP: トレイル起点のカーソルからの垂直オフセット（ピクセル）。
+    $name: Trigger & Motion
+    $name:zh-CN: 触发与运动
+    $name:zh-TW: 觸發與運動
+    $name:ja-JP: 発動と動き
   $name: General
   $name:zh-CN: 基础设置
   $name:zh-TW: 基礎設定
   $name:ja-JP: 基本設定
 
 - Trail:
-  - trail_shape: double
-    $name: Trail Shape
-    $name:zh-CN: 拖尾形状
-    $name:zh-TW: 拖尾形狀
-    $name:ja-JP: トレイル形状
-    $options:
-    - tapered: Tapered Ribbon
-    - dots: Dot Chain
-    - function: Function Curve
-    - wave: Wave Curve
-    - shapes: Shape Trail
-    - double: Double Line
-    - dashed: Dashed
-    - spiral: Spiral
-    - lightning: Lightning
-    - feather: Feather
-    - none: None
-    $options:zh-CN:
-    - tapered: 锥形飘带
-    - dots: 圆点链
-    - function: 函数曲线
-    - wave: 波浪曲线
-    - shapes: 形状拖尾
-    - double: 双线拖尾
-    - dashed: 虚线拖尾
-    - spiral: 螺旋拖尾
-    - lightning: 闪电拖尾
-    - feather: 羽毛拖尾
-    - none: 无
-    $options:zh-TW:
-    - tapered: 錐形飄帶
-    - dots: 圓點鏈
-    - function: 函數曲線
-    - wave: 波浪曲線
-    - shapes: 形狀拖尾
-    - double: 雙線拖尾
-    - dashed: 虛線拖尾
-    - spiral: 螺旋拖尾
-    - lightning: 閃電拖尾
-    - feather: 羽毛拖尾
-    - none: 無
-    $options:ja-JP:
-    - tapered: テーパーリボン
-    - dots: ドットチェーン
-    - function: 関数カーブ
-    - wave: 波曲線
-    - shapes: シェイプトレイル
-    - double: ダブルライン
-    - dashed: ダッシュ
-    - spiral: スパイラル
-    - lightning: ライトニング
-    - feather: フェザー
-    - none: なし
-  - fadeout_mode: soft
-    $name: Fadeout Mode
-    $name:zh-CN: 淡出模式
-    $name:zh-TW: 淡出模式
-    $name:ja-JP: フェードアウト
-    $description: How the trail disappears when mouse stops.
-    $description:zh-CN: 鼠标停止后拖尾的消失方式。
-    $description:zh-TW: 滑鼠停止後拖尾的消失方式。
-    $description:ja-JP: マウス停止時のトレイルの消え方。
-    $options:
-    - hard: Hard Cut
-    - accelerate: Accelerated Shrink
-    - soft: Soft Fade
-    $options:zh-CN:
-    - hard: 硬截断
-    - accelerate: 加速收缩
-    - soft: 柔和淡出
-    $options:zh-TW:
-    - hard: 硬截斷
-    - accelerate: 加速收縮
-    - soft: 柔和淡出
-    $options:ja-JP:
-    - hard: ハードカット
-    - accelerate: 加速収縮
-    - soft: ソフトフェード
-  - enable_smooth_gradient: true
-    $name: Smooth Gradient
-    $name:zh-CN: 平滑渐变
-    $name:zh-TW: 平滑漸層
-    $name:ja-JP: スムーズグラデーション
-    $description: Smoothly interpolate between gradient colors. Turn off for stepped color bands.
-    $description:zh-CN: 在渐变色之间平滑插值过渡，关闭则为分段阶梯色带。
-    $description:zh-TW: 在漸層色之間平滑插值過渡，關閉則為分段階梯色帶。
-    $description:ja-JP: グラデーション色間を滑らかに補間します。オフで段階的な色帯になります。
-  - enable_speed_response: true
-    $name: Dynamic Width
-    $name:zh-CN: 动态宽度
-    $name:zh-TW: 動態寬度
-    $name:ja-JP: ダイナミック幅
-    $description: Trail width increases with speed and acceleration.
-    $description:zh-CN: 移动速度和加速度影响拖尾宽度，快速移动时更宽。
-    $description:zh-TW: 移動速度和加速度影響拖尾寬度，快速移動時更寬。
-    $description:ja-JP: 速度と加速度に応じてトレイル幅が変化します。
-  - enable_frame_sync: true
-    $name: Frame Sync (vsync)
-    $name:zh-CN: 帧同步 (vsync)
-    $name:zh-TW: 幀同步 (vsync)
-    $name:ja-JP: フレーム同期 (vsync)
-    $description: Sync presentation to the compositor for tear-free output (adds one frame of latency). Turn OFF for the lowest latency, accepting possible screen tearing.
-    $description:zh-CN: 与合成器同步呈现，保证无撕裂（多一帧延迟）。关闭可获得最低延迟，但可能出现画面撕裂。
-    $description:zh-TW: 與合成器同步呈現，保證無撕裂（多一幀延遲）。關閉可獲得最低延遲，但可能出現畫面撕裂。
-    $description:ja-JP: コンポジターと同期してティアリングのない表示を行います（1フレームの遅延が加わります）。オフにすると遅延が最小になりますが、ティアリングの可能性があります。
-  - enable_head_highlight: true
-    $name: Head Highlight
-    $name:zh-CN: 头部高光
-    $name:zh-TW: 頭部高光
-    $name:ja-JP: ヘッドハイライト
-    $description: Bright center dot at trail head for premium look.
-    $description:zh-CN: 拖尾头部添加明亮中心点，提升质感。
-    $description:zh-TW: 拖尾頭部添加明亮中心點，提升質感。
-    $description:ja-JP: トレイル先端に明るい中心点を追加。
-  - enable_trail_shadow: true
-    $name: Trail Shadow
-    $name:zh-CN: 拖尾阴影
-    $name:zh-TW: 拖尾陰影
-    $name:ja-JP: トレイルシャドウ
-    $description: Dark underlay shadow for depth perception.
-    $description:zh-CN: 拖尾底层绘制暗色阴影，增加立体感。
-    $description:zh-TW: 拖尾底層繪製暗色陰影，增加立體感。
-    $description:ja-JP: 奥行き感のための暗い下地シャドウ。
-  - enable_adaptive_contrast: false
-    $name: Adaptive Contrast
-    $name:zh-CN: 自适应对比度
-    $name:zh-TW: 自適應對比度
-    $name:ja-JP: 適応コントラスト
-    $description: Sample background brightness and adapt trail color luminance automatically, with a subtle soft edge for visibility on any background.
-    $description:zh-CN: 采样背景亮度自动微调拖尾颜色明暗，亮背景下压暗、暗背景提亮，并加一圈极细柔和边缘，确保任何背景下都清晰可见。
-    $description:zh-TW: 取樣背景亮度自動微調拖尾顏色明暗，亮背景下壓暗、暗背景提亮，並加一圈極細柔和邊緣，確保任何背景下都清晰可見。
-    $description:ja-JP: 背景の明るさをサンプリングして軌跡の色の輝度を自動調整します。明るい背景では暗く、暗い背景では明るく補正し、視認性のために控えめなソフトエッジも加えます。
-  - enable_bezier_smooth: true
-    $name: Bezier Smoothing
-    $name:zh-CN: 贝塞尔曲线平滑
-    $name:zh-TW: 貝茲曲線平滑
-    $name:ja-JP: ベジェ平滑
-    $description: Catmull-Rom spline interpolation for smoother curves.
-    $description:zh-CN: 使用 Catmull-Rom 样条插值，拖尾曲线更顺滑。
-    $description:zh-TW: 使用 Catmull-Rom 樣條插值，拖尾曲線更順滑。
-    $description:ja-JP: Catmull-Romスプライン補間で滑らかな曲線に。
-  - enable_motion_blur: true
-    $name: Motion Blur
-    $name:zh-CN: 运动模糊
-    $name:zh-TW: 運動模糊
-    $name:ja-JP: モーションブラー
-    $description: Overlay previous frames with decreasing opacity for motion blur.
-    $description:zh-CN: 以递减透明度叠加历史帧，制造运动模糊效果。
-    $description:zh-TW: 以遞減透明度疊加歷史影格，製造運動模糊效果。
-    $description:ja-JP: 過去フレームを減衰透明度で重畳しモーションブラー。
-  - motion_blur_strength: 3
-    $name: Motion Blur Strength
-    $name:zh-CN: 运动模糊强度
-    $name:zh-TW: 運動模糊強度
-    $name:ja-JP: ブラー強度
-    $description: Number of history frames to overlay (1-5).
-    $description:zh-CN: 叠加的历史帧数（1-5）。
-    $description:zh-TW: 疊加的歷史影格數（1-5）。
-    $description:ja-JP: 重畳する過去フレーム数（1-5）。
-  - enable_25d_effect: true
-    $name: 2.5D Depth Effect
-    $name:zh-CN: 2.5D 立体效果
-    $name:zh-TW: 2.5D 立體效果
-    $name:ja-JP: 2.5D効果
-    $description: Add per-vertex depth with perspective projection for a 2.5D look.
-    $description:zh-CN: 为顶点添加深度坐标和透视投影，营造 2.5D 立体感。
-    $description:zh-TW: 為頂點添加深度座標和透視投影，營造 2.5D 立體感。
-    $description:ja-JP: 頂点ごとに深度と透視投影を追加し2.5D表現。
-  - perspective_strength: 15
-    $name: Perspective Strength
-    $name:zh-CN: 透视强度
-    $name:zh-TW: 透視強度
-    $name:ja-JP: 遠近強度
-    $description: Strength of 2.5D perspective scaling (0-50).
-    $description:zh-CN: 2.5D 透视缩放强度（0-50）。
-    $description:zh-TW: 2.5D 透視縮放強度（0-50）。
-    $description:ja-JP: 2.5D遠近スケールの強さ（0-50）。
+  - Shape:
+    - trail_shape: double
+      $name: Trail Shape
+      $name:zh-CN: 拖尾形状
+      $name:zh-TW: 拖尾形狀
+      $name:ja-JP: トレイル形状
+      $options:
+      - tapered: Tapered Ribbon
+      - dots: Dot Chain
+      - function: Function Curve
+      - wave: Wave Curve
+      - shapes: Shape Trail
+      - double: Double Line
+      - dashed: Dashed
+      - spiral: Spiral
+      - lightning: Lightning
+      - feather: Feather
+      - none: None
+      $options:zh-CN:
+      - tapered: 锥形飘带
+      - dots: 圆点链
+      - function: 函数曲线
+      - wave: 波浪曲线
+      - shapes: 形状拖尾
+      - double: 双线拖尾
+      - dashed: 虚线拖尾
+      - spiral: 螺旋拖尾
+      - lightning: 闪电拖尾
+      - feather: 羽毛拖尾
+      - none: 无
+      $options:zh-TW:
+      - tapered: 錐形飄帶
+      - dots: 圓點鏈
+      - function: 函數曲線
+      - wave: 波浪曲線
+      - shapes: 形狀拖尾
+      - double: 雙線拖尾
+      - dashed: 虛線拖尾
+      - spiral: 螺旋拖尾
+      - lightning: 閃電拖尾
+      - feather: 羽毛拖尾
+      - none: 無
+      $options:ja-JP:
+      - tapered: テーパーリボン
+      - dots: ドットチェーン
+      - function: 関数カーブ
+      - wave: 波曲線
+      - shapes: シェイプトレイル
+      - double: ダブルライン
+      - dashed: ダッシュ
+      - spiral: スパイラル
+      - lightning: ライトニング
+      - feather: フェザー
+      - none: なし
+    - tail_length: 18
+      #! $format: slider
+      #! $min: 2
+      #! $max: 200
+      $name: Trail Length
+      $name:zh-CN: 拖尾长度
+      $name:zh-TW: 拖尾長度
+      $name:ja-JP: トレイル長
+      $description: Number of history points in the trail. Range 2-200.
+      $description:zh-CN: 拖尾保留的历史点数。范围 2-200。
+      $description:zh-TW: 拖尾保留的歷史點數。範圍 2-200。
+      $description:ja-JP: トレイルの履歴ポイント数。範囲 2-200。
+    - fadeout_mode: soft
+      $name: Fadeout Mode
+      $name:zh-CN: 淡出模式
+      $name:zh-TW: 淡出模式
+      $name:ja-JP: フェードアウト
+      $description: How the trail disappears when mouse stops.
+      $description:zh-CN: 鼠标停止后拖尾的消失方式。
+      $description:zh-TW: 滑鼠停止後拖尾的消失方式。
+      $description:ja-JP: マウス停止時のトレイルの消え方。
+      $options:
+      - hard: Hard Cut
+      - accelerate: Accelerated Shrink
+      - soft: Soft Fade
+      $options:zh-CN:
+      - hard: 硬截断
+      - accelerate: 加速收缩
+      - soft: 柔和淡出
+      $options:zh-TW:
+      - hard: 硬截斷
+      - accelerate: 加速收縮
+      - soft: 柔和淡出
+      $options:ja-JP:
+      - hard: ハードカット
+      - accelerate: 加速収縮
+      - soft: ソフトフェード
+    - enable_bezier_smooth: true
+      $name: Bezier Smoothing
+      $name:zh-CN: 贝塞尔曲线平滑
+      $name:zh-TW: 貝茲曲線平滑
+      $name:ja-JP: ベジェ平滑
+      $description: Catmull-Rom spline interpolation for smoother curves.
+      $description:zh-CN: 使用 Catmull-Rom 样条插值，拖尾曲线更顺滑。
+      $description:zh-TW: 使用 Catmull-Rom 樣條插值，拖尾曲線更順滑。
+      $description:ja-JP: Catmull-Romスプライン補間で滑らかな曲線に。
+    - enable_speed_response: true
+      $name: Dynamic Width
+      $name:zh-CN: 动态宽度
+      $name:zh-TW: 動態寬度
+      $name:ja-JP: ダイナミック幅
+      $description: Trail width increases with speed and acceleration.
+      $description:zh-CN: 移动速度和加速度影响拖尾宽度，快速移动时更宽。
+      $description:zh-TW: 移動速度和加速度影響拖尾寬度，快速移動時更寬。
+      $description:ja-JP: 速度と加速度に応じてトレイル幅が変化します。
+    $name: Shape & Path
+    $name:zh-CN: 形状与路径
+    $name:zh-TW: 形狀與路徑
+    $name:ja-JP: 形状と経路
+  - Finish:
+    - enable_smooth_gradient: true
+      $name: Smooth Gradient
+      $name:zh-CN: 平滑渐变
+      $name:zh-TW: 平滑漸層
+      $name:ja-JP: スムーズグラデーション
+      $description: Smoothly interpolate between gradient colors. Turn off for stepped color bands.
+      $description:zh-CN: 在渐变色之间平滑插值过渡，关闭则为分段阶梯色带。
+      $description:zh-TW: 在漸層色之間平滑插值過渡，關閉則為分段階梯色帶。
+      $description:ja-JP: グラデーション色間を滑らかに補間します。オフで段階的な色帯になります。
+    - enable_head_highlight: true
+      $name: Head Highlight
+      $name:zh-CN: 头部高光
+      $name:zh-TW: 頭部高光
+      $name:ja-JP: ヘッドハイライト
+      $description: Bright center dot at trail head for premium look.
+      $description:zh-CN: 拖尾头部添加明亮中心点，提升质感。
+      $description:zh-TW: 拖尾頭部添加明亮中心點，提升質感。
+      $description:ja-JP: トレイル先端に明るい中心点を追加。
+    - enable_trail_shadow: true
+      $name: Trail Shadow
+      $name:zh-CN: 拖尾阴影
+      $name:zh-TW: 拖尾陰影
+      $name:ja-JP: トレイルシャドウ
+      $description: Dark underlay shadow for depth perception.
+      $description:zh-CN: 拖尾底层绘制暗色阴影，增加立体感。
+      $description:zh-TW: 拖尾底層繪製暗色陰影，增加立體感。
+      $description:ja-JP: 奥行き感のための暗い下地シャドウ。
+    - enable_motion_blur: true
+      $name: Motion Blur
+      $name:zh-CN: 运动模糊
+      $name:zh-TW: 運動模糊
+      $name:ja-JP: モーションブラー
+      $description: Overlay previous frames with decreasing opacity for motion blur.
+      $description:zh-CN: 以递减透明度叠加历史帧，制造运动模糊效果。
+      $description:zh-TW: 以遞減透明度疊加歷史影格，製造運動模糊效果。
+      $description:ja-JP: 過去フレームを減衰透明度で重畳しモーションブラー。
+    - motion_blur_strength: 3
+      #! $format: slider
+      #! $min: 1
+      #! $max: 5
+      #! $showIf: {enable_motion_blur: true}
+      $name: Motion Blur Strength
+      $name:zh-CN: 运动模糊强度
+      $name:zh-TW: 運動模糊強度
+      $name:ja-JP: ブラー強度
+      $description: Number of history frames to overlay (1-5).
+      $description:zh-CN: 叠加的历史帧数（1-5）。
+      $description:zh-TW: 疊加的歷史影格數（1-5）。
+      $description:ja-JP: 重畳する過去フレーム数（1-5）。
+    - enable_25d_effect: true
+      $name: 2.5D Depth Effect
+      $name:zh-CN: 2.5D 立体效果
+      $name:zh-TW: 2.5D 立體效果
+      $name:ja-JP: 2.5D効果
+      $description: Add per-vertex depth with perspective projection for a 2.5D look.
+      $description:zh-CN: 为顶点添加深度坐标和透视投影，营造 2.5D 立体感。
+      $description:zh-TW: 為頂點添加深度座標和透視投影，營造 2.5D 立體感。
+      $description:ja-JP: 頂点ごとに深度と透視投影を追加し2.5D表現。
+    - perspective_strength: 15
+      #! $format: slider
+      #! $min: 0
+      #! $max: 50
+      #! $showIf: {enable_25d_effect: true}
+      $name: Perspective Strength
+      $name:zh-CN: 透视强度
+      $name:zh-TW: 透視強度
+      $name:ja-JP: 遠近強度
+      $description: Strength of 2.5D perspective scaling (0-50).
+      $description:zh-CN: 2.5D 透视缩放强度（0-50）。
+      $description:zh-TW: 2.5D 透視縮放強度（0-50）。
+      $description:ja-JP: 2.5D遠近スケールの強さ（0-50）。
+    $name: Finish & Depth
+    $name:zh-CN: 质感与立体
+    $name:zh-TW: 質感與立體
+    $name:ja-JP: 質感と立体
   $name: Trail
   $name:zh-CN: 拖尾外观
   $name:zh-TW: 拖尾外觀
   $name:ja-JP: トレイル外観
 
 - Colors:
-  - color_mode: pastel
-    $name: Color Mode
-    $name:zh-CN: 颜色模式
-    $name:zh-TW: 顏色模式
-    $name:ja-JP: カラーモード
-    $options:
-    - single: Single Color
-    - gradient: Flowing Gradient
-    - rainbow: Rainbow Flow
-    - warm: Warm Flow
-    - cool: Cool Flow
-    - neon: Neon Pulse
-    - velocity: Velocity Color
-    - stripes: Stripes
-    - fire: Fire
-    - aurora: Aurora
-    - cursor_extract: Cursor Extract
-    - cursor_mix: Cursor Mix
-    - metallic: Metallic Gold
-    - cyberpunk: Cyberpunk
-    - pastel: Pastel
-    - hue_rotate: Hue Rotate
-    - dual_pulse: Dual Pulse
-    - sparkle: Sparkle
-    - thermal: Thermal Heatmap
-    - interference: Wave Interference
-    - spectrum: Spectrum Split
-    - dither: Grain Dither
-    - warp: Gradient Warp
-    - oil_slick: Iridescent Oil Film
-    - vaporwave: Vaporwave
-    - bioluminescence: Bioluminescence
-    - clock_sky: Time-of-Day Sky
-    $options:zh-CN:
-    - single: 单色
-    - gradient: 流动渐变
-    - rainbow: 彩虹流动
-    - warm: 暖色调流动
-    - cool: 冷色调流动
-    - neon: 霓虹脉冲
-    - velocity: 速度变色
-    - stripes: 流动条纹
-    - fire: 火焰
-    - aurora: 极光
-    - cursor_extract: 光标取色
-    - cursor_mix: 光标混色
-    - metallic: 金属金
-    - cyberpunk: 赛博朋克
-    - pastel: 粉彩
-    - hue_rotate: 色相旋转
-    - dual_pulse: 双色脉冲
-    - sparkle: 星光闪烁
-    - thermal: 热力图
-    - interference: 波纹干涉
-    - spectrum: 色谱分裂
-    - dither: 颗粒抖动
-    - warp: 渐变扭曲
-    - oil_slick: 虹彩油膜
-    - vaporwave: 蒸汽波
-    - bioluminescence: 生物荧光
-    - clock_sky: 时令天色
-    $options:zh-TW:
-    - single: 單色
-    - gradient: 流動漸層
-    - rainbow: 彩虹流動
-    - warm: 暖色調流動
-    - cool: 冷色調流動
-    - neon: 霓虹脈衝
-    - velocity: 速度變色
-    - stripes: 流動條紋
-    - fire: 火焰
-    - aurora: 極光
-    - cursor_extract: 游標取色
-    - cursor_mix: 游標混色
-    - metallic: 金屬金
-    - cyberpunk: 賽博朋克
-    - pastel: 粉彩
-    - hue_rotate: 色相旋轉
-    - dual_pulse: 雙色脈衝
-    - sparkle: 星光閃爍
-    - thermal: 熱力圖
-    - interference: 波紋干涉
-    - spectrum: 色譜分裂
-    - dither: 顆粒抖動
-    - warp: 漸層扭曲
-    - oil_slick: 虹彩油膜
-    - vaporwave: 蒸氣波
-    - bioluminescence: 生物螢光
-    - clock_sky: 時令天色
-    $options:ja-JP:
-    - single: 単色
-    - gradient: 流動グラデ
-    - rainbow: レインボー
-    - warm: ウォーム
-    - cool: クール
-    - neon: ネオン
-    - velocity: 速度連動
-    - stripes: ストライプ
-    - fire: ファイア
-    - aurora: オーロラ
-    - cursor_extract: カーソル抽出
-    - cursor_mix: カーソル混合
-    - metallic: メタリックゴールド
-    - cyberpunk: サイバーパンク
-    - pastel: パステル
-    - hue_rotate: 色相回転
-    - dual_pulse: デュアルパルス
-    - sparkle: スパークル
-    - thermal: サーマル
-    - interference: 波干渉
-    - spectrum: スペクトル
-    - dither: ディザ
-    - warp: ワープ
-    - oil_slick: 虹彩油膜
-    - vaporwave: ヴェイパーウェイヴ
-    - bioluminescence: 生物発光
-    - clock_sky: 一日の空色
-  - custom_color: 00BFFF
-    $name: Custom Color
-    $name:zh-CN: 自定义颜色
-    $name:zh-TW: 自訂顏色
-    $name:ja-JP: カスタムカラー
-    $description: Primary color for single/neon/hue-rotate modes. Hex RGB.
-    $description:zh-CN: 单色/霓虹/色相旋转模式的主色，十六进制 RGB。
-    $description:zh-TW: 單色/霓虹/色相旋轉模式的主色，十六進位 RGB。
-    $description:ja-JP: 単色/ネオン/色相回転モードの基本色。Hex RGB。
-  - gradient_colors: FF6B35,00BFFF,FFD700
-    $name: Gradient Colors
-    $name:zh-CN: 渐变颜色
-    $name:zh-TW: 漸層顏色
-    $name:ja-JP: グラデーション色
-    $description: Any number of colors (max 16) for gradient mode, comma-separated hex RGB. Uses OKLab perceptual interpolation with 256-color LUT. Gradient flows along the trail over time.
-    $description:zh-CN: 渐变模式的颜色，任意数量（最多16种），逗号分隔十六进制RGB。使用OKLab感知均匀插值+256色LUT。渐变沿拖尾随时间流动。
-    $description:zh-TW: 漸層模式的顏色，任意數量（最多16種），逗號分隔十六進位RGB。使用OKLab感知均勻插值+256色LUT。漸層沿拖尾隨時間流動。
-    $description:ja-JP: グラデーションモードの色（最大16色）、カンマ区切りHex RGB。OKLab知覚補間+256色LUT使用。
-  - enable_cursor_color_shift: false
-    $name: Auto Color Shift
-    $name:zh-CN: 取色自动偏移
-    $name:zh-TW: 取色自動偏移
-    $name:ja-JP: 自動カラーシフト
-    $description: Auto hue shift for cursor extraction modes to ensure visibility.
-    $description:zh-CN: 光标取色模式下自动偏移色相，确保拖尾在任何背景上都醒目。
-    $description:zh-TW: 游標取色模式下自動偏移色相，確保拖尾在任何背景上都醒目。
-    $description:ja-JP: カーソル抽出モードで視認性を確保するため自動的に色相をシフトします。
-  - color_shift_mode: complementary
-    $name: Color Shift Mode
-    $name:zh-CN: 取色偏移模式
-    $name:zh-TW: 取色偏移模式
-    $name:ja-JP: カラーシフトモード
-    $options:
-    - off: Off
-    - complementary: Complementary (180°)
-    - analogous: Analogous (30°)
-    - triadic: Triadic (120°)
-    - split: Split Complement (150°)
-    - custom: Custom Angle
-    $options:zh-CN:
-    - off: 关闭
-    - complementary: 互补色(180°)
-    - analogous: 类似色(30°)
-    - triadic: 三角色(120°)
-    - split: 分裂互补(150°)
-    - custom: 自定义角度
-    $options:zh-TW:
-    - off: 關閉
-    - complementary: 互補色(180°)
-    - analogous: 類似色(30°)
-    - triadic: 三角色(120°)
-    - split: 分裂互補(150°)
-    - custom: 自訂角度
-    $options:ja-JP:
-    - off: オフ
-    - complementary: 補色(180°)
-    - analogous: 類似色(30°)
-    - triadic: 三色(120°)
-    - split: スプリット補色(150°)
-    - custom: カスタム
-  - color_shift_angle: 180
-    $name: Custom Shift Angle
-    $name:zh-CN: 自定义偏移角度
-    $name:zh-TW: 自訂偏移角度
-    $name:ja-JP: シフト角度
-    $description: Hue shift angle for custom mode. 0-360 degrees.
-    $description:zh-CN: 自定义模式下的色相偏移角度，0-360度。
-    $description:zh-TW: 自訂模式下的色相偏移角度，0-360度。
-    $description:ja-JP: カスタムモードの色相シフト角度。0-360度。
-  - contrast_target: off
-    $name: Accessibility Contrast
-    $name:zh-CN: 无障碍对比度
-    $name:zh-TW: 無障礙對比度
-    $name:ja-JP: アクセシビリティ コントラスト
-    $options:
-    - off: Off
-    - aa_large: WCAG AA Large (3.0)
-    - aa: WCAG AA (4.5)
-    - aaa: WCAG AAA (7.0)
-    $options:zh-CN:
-    - off: 关闭
-    - aa_large: WCAG AA 大字 (3.0)
-    - aa: WCAG AA 正文 (4.5)
-    - aaa: WCAG AAA (7.0)
-    $options:zh-TW:
-    - off: 關閉
-    - aa_large: WCAG AA 大字 (3.0)
-    - aa: WCAG AA 正文 (4.5)
-    - aaa: WCAG AAA (7.0)
-    $options:ja-JP:
-    - off: オフ
-    - aa_large: WCAG AA 大文字 (3.0)
-    - aa: WCAG AA 本文 (4.5)
-    - aaa: WCAG AAA (7.0)
-    $description: Guarantee a minimum contrast between trail colours and the sampled background brightness, without shifting hue. Independent of Trail Adaptive Contrast.
-    $description:zh-CN: 保证拖尾颜色与采样到的背景亮度之间不低于所选对比度比，且不改变色相。与「拖尾外观 → 自适应对比度」相互独立。
-    $description:zh-TW: 保證拖尾顏色與取樣到的背景亮度之間不低於所選對比度比，且不改變色相。與「拖尾外觀 → 自適應對比度」相互獨立。
-    $description:ja-JP: 軌跡の色とサンプリングした背景輝度のコントラスト比を下回らないように保証します（色相は変化しません）。「トレイル外観 → 適応コントラスト」とは独立しています。
+  - Palette:
+    - color_mode: pastel
+      $name: Color Mode
+      $name:zh-CN: 颜色模式
+      $name:zh-TW: 顏色模式
+      $name:ja-JP: カラーモード
+      $options:
+      - single: Single Color
+      - gradient: Flowing Gradient
+      - rainbow: Rainbow Flow
+      - warm: Warm Flow
+      - cool: Cool Flow
+      - neon: Neon Pulse
+      - velocity: Velocity Color
+      - stripes: Stripes
+      - fire: Fire
+      - aurora: Aurora
+      - cursor_extract: Cursor Extract
+      - cursor_mix: Cursor Mix
+      - metallic: Metallic Gold
+      - cyberpunk: Cyberpunk
+      - pastel: Pastel
+      - hue_rotate: Hue Rotate
+      - dual_pulse: Dual Pulse
+      - sparkle: Sparkle
+      - thermal: Thermal Heatmap
+      - interference: Wave Interference
+      - spectrum: Spectrum Split
+      - dither: Grain Dither
+      - warp: Gradient Warp
+      - oil_slick: Iridescent Oil Film
+      - vaporwave: Vaporwave
+      - bioluminescence: Bioluminescence
+      - clock_sky: Time-of-Day Sky
+      $options:zh-CN:
+      - single: 单色
+      - gradient: 流动渐变
+      - rainbow: 彩虹流动
+      - warm: 暖色调流动
+      - cool: 冷色调流动
+      - neon: 霓虹脉冲
+      - velocity: 速度变色
+      - stripes: 流动条纹
+      - fire: 火焰
+      - aurora: 极光
+      - cursor_extract: 光标取色
+      - cursor_mix: 光标混色
+      - metallic: 金属金
+      - cyberpunk: 赛博朋克
+      - pastel: 粉彩
+      - hue_rotate: 色相旋转
+      - dual_pulse: 双色脉冲
+      - sparkle: 星光闪烁
+      - thermal: 热力图
+      - interference: 波纹干涉
+      - spectrum: 色谱分裂
+      - dither: 颗粒抖动
+      - warp: 渐变扭曲
+      - oil_slick: 虹彩油膜
+      - vaporwave: 蒸汽波
+      - bioluminescence: 生物荧光
+      - clock_sky: 时令天色
+      $options:zh-TW:
+      - single: 單色
+      - gradient: 流動漸層
+      - rainbow: 彩虹流動
+      - warm: 暖色調流動
+      - cool: 冷色調流動
+      - neon: 霓虹脈衝
+      - velocity: 速度變色
+      - stripes: 流動條紋
+      - fire: 火焰
+      - aurora: 極光
+      - cursor_extract: 游標取色
+      - cursor_mix: 游標混色
+      - metallic: 金屬金
+      - cyberpunk: 賽博朋克
+      - pastel: 粉彩
+      - hue_rotate: 色相旋轉
+      - dual_pulse: 雙色脈衝
+      - sparkle: 星光閃爍
+      - thermal: 熱力圖
+      - interference: 波紋干涉
+      - spectrum: 色譜分裂
+      - dither: 顆粒抖動
+      - warp: 漸層扭曲
+      - oil_slick: 虹彩油膜
+      - vaporwave: 蒸氣波
+      - bioluminescence: 生物螢光
+      - clock_sky: 時令天色
+      $options:ja-JP:
+      - single: 単色
+      - gradient: 流動グラデ
+      - rainbow: レインボー
+      - warm: ウォーム
+      - cool: クール
+      - neon: ネオン
+      - velocity: 速度連動
+      - stripes: ストライプ
+      - fire: ファイア
+      - aurora: オーロラ
+      - cursor_extract: カーソル抽出
+      - cursor_mix: カーソル混合
+      - metallic: メタリックゴールド
+      - cyberpunk: サイバーパンク
+      - pastel: パステル
+      - hue_rotate: 色相回転
+      - dual_pulse: デュアルパルス
+      - sparkle: スパークル
+      - thermal: サーマル
+      - interference: 波干渉
+      - spectrum: スペクトル
+      - dither: ディザ
+      - warp: ワープ
+      - oil_slick: 虹彩油膜
+      - vaporwave: ヴェイパーウェイヴ
+      - bioluminescence: 生物発光
+      - clock_sky: 一日の空色
+    - custom_color: '#00BFFF'
+      #! $format: colorRgb
+      $name: Custom Color
+      $name:zh-CN: 自定义颜色
+      $name:zh-TW: 自訂顏色
+      $name:ja-JP: カスタムカラー
+      $description: Primary color for single/neon/hue-rotate modes. Hex RGB.
+      $description:zh-CN: 单色/霓虹/色相旋转模式的主色，十六进制 RGB。
+      $description:zh-TW: 單色/霓虹/色相旋轉模式的主色，十六進位 RGB。
+      $description:ja-JP: 単色/ネオン/色相回転モードの基本色。Hex RGB。
+    - gradient_colors: FF6B35,00BFFF,FFD700
+      $name: Gradient Colors
+      $name:zh-CN: 渐变颜色
+      $name:zh-TW: 漸層顏色
+      $name:ja-JP: グラデーション色
+      $description: Any number of colors (max 16) for gradient mode, comma-separated hex RGB. Uses OKLab perceptual interpolation with 256-color LUT. Gradient flows along the trail over time.
+      $description:zh-CN: 渐变模式的颜色，任意数量（最多16种），逗号分隔十六进制RGB。使用OKLab感知均匀插值+256色LUT。渐变沿拖尾随时间流动。
+      $description:zh-TW: 漸層模式的顏色，任意數量（最多16種），逗號分隔十六進位RGB。使用OKLab感知均勻插值+256色LUT。漸層沿拖尾隨時間流動。
+      $description:ja-JP: グラデーションモードの色（最大16色）、カンマ区切りHex RGB。OKLab知覚補間+256色LUT使用。
+    $name: Palette
+    $name:zh-CN: 调色板
+    $name:zh-TW: 調色盤
+    $name:ja-JP: パレット
+  - DynamicTint:
+    - enable_cursor_color_shift: false
+      $name: Auto Color Shift
+      $name:zh-CN: 取色自动偏移
+      $name:zh-TW: 取色自動偏移
+      $name:ja-JP: 自動カラーシフト
+      $description: Auto hue shift for cursor extraction modes to ensure visibility.
+      $description:zh-CN: 光标取色模式下自动偏移色相，确保拖尾在任何背景上都醒目。
+      $description:zh-TW: 游標取色模式下自動偏移色相，確保拖尾在任何背景上都醒目。
+      $description:ja-JP: カーソル抽出モードで視認性を確保するため自動的に色相をシフトします。
+    - color_shift_mode: complementary
+      #! $showIf: {enable_cursor_color_shift: true}
+      $name: Color Shift Mode
+      $name:zh-CN: 取色偏移模式
+      $name:zh-TW: 取色偏移模式
+      $name:ja-JP: カラーシフトモード
+      $options:
+      - off: Off
+      - complementary: Complementary (180°)
+      - analogous: Analogous (30°)
+      - triadic: Triadic (120°)
+      - split: Split Complement (150°)
+      - custom: Custom Angle
+      $options:zh-CN:
+      - off: 关闭
+      - complementary: 互补色(180°)
+      - analogous: 类似色(30°)
+      - triadic: 三角色(120°)
+      - split: 分裂互补(150°)
+      - custom: 自定义角度
+      $options:zh-TW:
+      - off: 關閉
+      - complementary: 互補色(180°)
+      - analogous: 類似色(30°)
+      - triadic: 三角色(120°)
+      - split: 分裂互補(150°)
+      - custom: 自訂角度
+      $options:ja-JP:
+      - off: オフ
+      - complementary: 補色(180°)
+      - analogous: 類似色(30°)
+      - triadic: 三色(120°)
+      - split: スプリット補色(150°)
+      - custom: カスタム
+    - color_shift_angle: 180
+      #! $format: slider
+      #! $min: 0
+      #! $max: 360
+      #! $showIf: {color_shift_mode: custom}
+      $name: Custom Shift Angle
+      $name:zh-CN: 自定义偏移角度
+      $name:zh-TW: 自訂偏移角度
+      $name:ja-JP: シフト角度
+      $description: Hue shift angle for custom mode. 0-360 degrees.
+      $description:zh-CN: 自定义模式下的色相偏移角度，0-360度。
+      $description:zh-TW: 自訂模式下的色相偏移角度，0-360度。
+      $description:ja-JP: カスタムモードの色相シフト角度。0-360度。
+    $name: Dynamic Tint
+    $name:zh-CN: 动态取色
+    $name:zh-TW: 動態取色
+    $name:ja-JP: 動的カラー
+  - Readability:
+    - enable_adaptive_contrast: false
+      $name: Adaptive Contrast
+      $name:zh-CN: 自适应对比度
+      $name:zh-TW: 自適應對比度
+      $name:ja-JP: 適応コントラスト
+      $description: Sample background brightness and adapt trail color luminance automatically, with a subtle soft edge for visibility on any background.
+      $description:zh-CN: 采样背景亮度自动微调拖尾颜色明暗，亮背景下压暗、暗背景提亮，并加一圈极细柔和边缘，确保任何背景下都清晰可见。
+      $description:zh-TW: 取樣背景亮度自動微調拖尾顏色明暗，亮背景下壓暗、暗背景提亮，並加一圈極細柔和邊緣，確保任何背景下都清晰可見。
+      $description:ja-JP: 背景の明るさをサンプリングして軌跡の色の輝度を自動調整します。明るい背景では暗く、暗い背景では明るく補正し、視認性のために控えめなソフトエッジも加えます。
+    - contrast_target: off
+      $name: Accessibility Contrast
+      $name:zh-CN: 无障碍对比度
+      $name:zh-TW: 無障礙對比度
+      $name:ja-JP: アクセシビリティ コントラスト
+      $options:
+      - off: Off
+      - aa_large: WCAG AA Large (3.0)
+      - aa: WCAG AA (4.5)
+      - aaa: WCAG AAA (7.0)
+      $options:zh-CN:
+      - off: 关闭
+      - aa_large: WCAG AA 大字 (3.0)
+      - aa: WCAG AA 正文 (4.5)
+      - aaa: WCAG AAA (7.0)
+      $options:zh-TW:
+      - off: 關閉
+      - aa_large: WCAG AA 大字 (3.0)
+      - aa: WCAG AA 正文 (4.5)
+      - aaa: WCAG AAA (7.0)
+      $options:ja-JP:
+      - off: オフ
+      - aa_large: WCAG AA 大文字 (3.0)
+      - aa: WCAG AA 本文 (4.5)
+      - aaa: WCAG AAA (7.0)
+      $description: Guarantee a minimum contrast between trail colours and the sampled background brightness, without shifting hue. Independent of Adaptive Contrast above.
+      $description:zh-CN: 保证拖尾颜色与采样到的背景亮度之间不低于所选对比度比，且不改变色相。与上方的「自适应对比度」相互独立。
+      $description:zh-TW: 保證拖尾顏色與取樣到的背景亮度之間不低於所選對比度比，且不改變色相。與上方的「自適應對比度」相互獨立。
+      $description:ja-JP: 軌跡の色とサンプリングした背景輝度のコントラスト比を下回らないように保証します（色相は変化しません）。上の「適応コントラスト」とは独立しています。
+    $name: Readability
+    $name:zh-CN: 可读性增强
+    $name:zh-TW: 可讀性增強
+    $name:ja-JP: 視認性
   $name: Colors
   $name:zh-CN: 颜色
   $name:zh-TW: 顏色
   $name:ja-JP: カラー
 
-- Quality:
-  - enable_glow: true
-    $name: Micro Glow
-    $name:zh-CN: 微发光
-    $name:zh-TW: 微發光
-    $name:ja-JP: マイクログロー
-    $description: Soft outer glow around the trail.
-    $description:zh-CN: 拖尾外圈柔和发光效果。
-    $description:zh-TW: 拖尾外圈柔和發光效果。
-    $description:ja-JP: トレイル周囲のソフトなグロー。
-  - glow_intensity: 40
-    $name: Glow Intensity
-    $name:zh-CN: 发光强度
-    $name:zh-TW: 發光強度
-    $name:ja-JP: グロー強度
-    $description: Glow radius and brightness (0-100).
-    $description:zh-CN: 发光范围和亮度（0-100）。
-    $description:zh-TW: 發光範圍和亮度（0-100）。
-    $description:ja-JP: グローの半径と明るさ（0-100）。
-  - enhanced_glow: true
-    $name: Enhanced Glow
-    $name:zh-CN: 增强发光
-    $name:zh-TW: 增強發光
-    $name:ja-JP: 拡張グロー
-    $description: Dual-layer halo (outer + inner) for softer glow.
-    $description:zh-CN: 双层光晕（外晕+内辉），发光更柔和自然。
-    $description:zh-TW: 雙層光暈（外暈+內輝），發光更柔和自然。
-    $description:ja-JP: 二重ハロー（外側+内側）でより柔らかいグロー。
-  - enable_trail_stroke: true
-    $name: Trail Stroke
-    $name:zh-CN: 拖尾描边
-    $name:zh-TW: 拖尾描邊
-    $name:ja-JP: トレイルストローク
-    $description: Outline along the trail edges. Shares stroke color/alpha with particle stroke.
-    $description:zh-CN: 沿拖尾边缘的描边轮廓。描边颜色/透明度与粒子描边共用。
-    $description:zh-TW: 沿拖尾邊緣的描邊輪廓。描邊顏色/透明度與粒子描邊共用。
-    $description:ja-JP: トレイル縁のストローク。色/透明度は粒子ストロークと共用。
-  - trail_stroke_width: 20
-    $name: Trail Stroke Width
-    $name:zh-CN: 拖尾描边宽度
-    $name:zh-TW: 拖尾描邊寬度
-    $name:ja-JP: トレイルストローク幅
-    $description: Stroke thickness as percentage of trail half-width (0-50).
-    $description:zh-CN: 描边粗细，占拖尾半宽百分比（0-50）。
-    $description:zh-TW: 描邊粗細，佔拖尾半寬百分比（0-50）。
-    $description:ja-JP: ストローク太さ（トレイル半幅に対する%、0-50）。
-  - edge_softness: 50
-    $name: Edge Softness
-    $name:zh-CN: 边缘柔和度
-    $name:zh-TW: 邊緣柔和度
-    $name:ja-JP: エッジ柔軟度
-    $description: Trail edge anti-aliasing width (0=hard edge, 100=very soft).
-    $description:zh-CN: 拖尾边缘抗锯齿宽度（0=硬边，100=极柔和）。
-    $description:zh-TW: 拖尾邊緣反鋸齒寬度（0=硬邊，100=極柔和）。
-    $description:ja-JP: トレイル端のアンチエイリアス幅（0=硬い端、100=非常に柔らかい）。
-  - aa_mode: extra
-    $name: Anti-Aliasing
-    $name:zh-CN: 抗锯齿
-    $name:zh-TW: 反鋸齒
-    $name:ja-JP: アンチエイリアス
-    $description: Width of the soft band drawn along trail edges, widest (= softest) first. Extra = ~4px, can look blurry on small particles. Smooth = ~2px, the default. Crisp = ~1px, keeps shapes sharp. Off = hard edges with visible jaggies.
-    $description:zh-CN: 拖尾边缘柔化过渡带的宽度，由柔到硬依次为：强化≈4像素（小粒子上可能显得模糊）、平滑≈2像素（默认）、清晰≈1像素（保持形状锐利）、关闭=硬边（可见锯齿）。
-    $description:zh-TW: 拖尾邊緣柔化過渡帶的寬度，由柔到硬依次為：強化≈4像素（小粒子上可能顯得模糊）、平滑≈2像素（預設）、清晰≈1像素（保持形狀銳利）、關閉=硬邊（可見鋸齒）。
-    $description:ja-JP: 軌跡エッジに描くソフト遷移帯の幅。柔らかい順に エクストラ=約4px（小さいパーティクルではぼやけて見える）/ スムーズ=約2px（既定）/ クリスプ=約1px（形状がシャープ）/ オフ=ハードエッジ（ジャギーが目立つ）。
-    $options:
-    - off: Off
-    - smooth: Smooth
-    - crisp: Crisp
-    - extra: Extra Smooth
-    $options:zh-CN:
-    - off: 关闭
-    - smooth: 平滑
-    - crisp: 锐利
-    - extra: 超平滑
-    $options:zh-TW:
-    - off: 關閉
-    - smooth: 平滑
-    - crisp: 銳利
-    - extra: 超平滑
-    $options:ja-JP:
-    - off: オフ
-    - smooth: スムーズ
-    - crisp: シャープ
-    - extra: ウルトラスムーズ
-  - enable_msaa: true
-    $name: Enable MSAA
-    $name:zh-CN: 启用 MSAA
-    $name:zh-TW: 啟用 MSAA
-    $name:ja-JP: MSAAを有効化
-    $description: Multi-Sample Anti-Aliasing. Hardware edge smoothing.
-    $description:zh-CN: 硬件多重采样抗锯齿，平滑三角形边缘。
-    $description:zh-TW: 硬體多重採樣抗鋸齒，平滑三角形邊緣。
-    $description:ja-JP: ハードウェアMSAA。
-  - msaa_level: 4x
-    $name: MSAA Level
-    $name:zh-CN: MSAA 级别
-    $name:zh-TW: MSAA 等級
-    $name:ja-JP: MSAAレベル
-    $description: Hardware sample count per pixel, effective only when Enable MSAA is on. Higher values smooth the offscreen trail edges more but cost linear extra memory bandwidth and resolve time; 4x is usually enough.
-    $description:zh-CN: 每像素的硬件采样数，仅在启用 MSAA 时生效。数值越高，离屏拖尾边缘越平滑，但显存带宽与解析开销同比上升；通常 4x 已足够。
-    $description:zh-TW: 每像素的硬體取樣數，僅在啟用 MSAA 時生效。數值越高，離屏拖尾邊緣越平滑，但顯存頻寬與解析開銷同比上升；通常 4x 已足夠。
-    $description:ja-JP: 1ピクセルあたりのハードウェアサンプル数。MSAA有効時のみ適用されます。値を上げるほど離屏トレイルのエッジが滑らかになりますが、メモリ帯域と解決時間のコストも比例して増加します。通常は4xで十分です。
-    $options:
-    - 2x: 2x
-    - 4x: 4x
-    - 8x: 8x
-    $options:zh-CN:
-    - 2x: 2x
-    - 4x: 4x
-    - 8x: 8x
-    $options:zh-TW:
-    - 2x: 2x
-    - 4x: 4x
-    - 8x: 8x
-    $options:ja-JP:
-    - 2x: 2x
-    - 4x: 4x
-    - 8x: 8x
-  - enable_ssaa: false
-    $name: Enable SSAA
-    $name:zh-CN: 启用 SSAA
-    $name:zh-TW: 啟用 SSAA
-    $name:ja-JP: SSAAを有効化
-    $description: Supersample Anti-Aliasing. Render at higher resolution then downsample. Best quality but GPU intensive.
-    $description:zh-CN: 超采样抗锯齿，更高分辨率渲染再降采样。质量最高但耗 GPU。
-    $description:zh-TW: 超取樣反鋸齒。以高解析度渲染後縮小。畫質最佳但GPU負擔大。
-    $description:ja-JP: スーパーサンプリングAA。高解像度で描画してから縮小するため画質は最高ですが、GPU負荷も最大になります。
-  - ssaa_level: 2x
-    $name: SSAA Scale
-    $name:zh-CN: SSAA 缩放
-    $name:zh-TW: SSAA 倍率
-    $name:ja-JP: SSAAスケール
-    $description: Render resolution scale factor, effective only when Enable SSAA is on. 2x renders at twice the width and height, i.e. four times the pixels, so cost grows with the square of the value; pick the lowest level that still looks clean.
-    $description:zh-CN: 渲染分辨率缩放倍数，仅在启用 SSAA 时生效。2x 表示宽高各放大 2 倍，即像素量变为 4 倍，因此开销随倍数的平方增长；选择看起来干净的最低档即可。
-    $description:zh-TW: 渲染解析度縮放倍數，僅在啟用 SSAA 時生效。2x 表示寬高各放大 2 倍，即像素量變為 4 倍，因此開銷隨倍數的平方增長；選擇看起來乾淨的最低檔即可。
-    $description:ja-JP: レンダリング解像度の倍率。SSAA有効時のみ適用されます。2x は縦横それぞれ2倍、つまり画素数は4倍になるため、コストは倍率の二乗で増加します。見た目が綺麗な最小値を選んでください。
-    $options:
-    - 2x: 2x
-    - 3x: 3x
-    - 4x: 4x
-    $options:zh-CN:
-    - 2x: 2x
-    - 3x: 3x
-    - 4x: 4x
-    $options:zh-TW:
-    - 2x: 2x
-    - 3x: 3x
-    - 4x: 4x
-    $options:ja-JP:
-    - 2x: 2x
-    - 3x: 3x
-    - 4x: 4x
-  - ssaa_filter: box
-    $name: SSAA Downsample Filter
-    $name:zh-CN: SSAA 降采样滤波器
-    $name:zh-TW: SSAA 降採樣濾波器
-    $name:ja-JP: SSAAダウンサンプルフィルタ
-    $description: Reconstruction filter used when downsampling the supersampled buffer. Bilinear = 1 tap (fastest), Box = 16 taps (cleanest), Tent = 9-tap equivalent (smoothest), Lanczos = 16 taps (sharpest, slight ringing).
-    $description:zh-CN: 超采样缓冲降采样时使用的重建滤波器。Bilinear=1次采样（最快），Box=16次采样（最干净），Tent=等效9次采样（最平滑），Lanczos=16次采样（最锐利，轻微振铃）。
-    $description:zh-TW: 超取樣緩衝降採樣時使用的重建濾波器。Bilinear=1次取樣（最快），Box=16次取樣（最乾淨），Tent=等效9次取樣（最平滑），Lanczos=16次取樣（最銳利，輕微振鈴）。
-    $description:ja-JP: ダウンサンプル時の再構成フィルタ。Bilinear=1タップ（最速）、Box=16タップ、Tent=9タップ相当、Lanczos=16タップ（最シャープ）。
-    $options:
-    - bilinear: Bilinear (1 tap)
-    - box: Box (16 tap)
-    - tent: Tent (9 tap)
-    - lanczos: Lanczos (16 tap)
-    $options:zh-CN:
-    - bilinear: 双线性（1次采样）
-    - box: 方形（16次采样）
-    - tent: 帐篷（等效9次采样）
-    - lanczos: Lanczos（16次采样）
-    $options:zh-TW:
-    - bilinear: 雙線性（1次取樣）
-    - box: 方形（16次取樣）
-    - tent: 帳篷（等效9次取樣）
-    - lanczos: Lanczos（16次取樣）
-    $options:ja-JP:
-    - bilinear: バイリニア（1タップ）
-    - box: ボックス（16タップ）
-    - tent: テント（9タップ相当）
-    - lanczos: Lanczos（16タップ）
-  - ssaa_sharpness: 0
-    $name: SSAA Sharpen
-    $name:zh-CN: SSAA 降采样锐化
-    $name:zh-TW: SSAA 降採樣銳化
-    $name:ja-JP: SSAAシャープネス
-    $description: Unsharp amount applied after downsampling. 0 = neutral, higher values restore edge crispness lost by filtering.
-    $description:zh-CN: 降采样后叠加的非锐化掩模强度。0=中性，数值越高越能找回被滤波抹掉的边缘锐度。
-    $description:zh-TW: 降採樣後疊加的非銳化遮罩強度。0=中性，數值越高越能找回被濾波抹掉的邊緣銳度。
-    $description:ja-JP: ダウンサンプル後のアンシャープ量。0=ニュートラル、高いほどエッジが締まる。
-  - shader_quality: high
-    $name: Shader Quality
-    $name:zh-CN: 着色器质量
-    $name:zh-TW: 著色器品質
-    $name:ja-JP: シェーダー品質
-    $description: Fast = fixed-width edges (cheapest). Balanced = screen-space derivative AA (edges are always ~1px wide) + 4-tap text atlas sampling. High = derivative AA + 4-tap rotated SDF edge sampling for the smoothest particle outlines.
-    $description:zh-CN: 快速=固定宽度边缘（最省）。均衡=屏幕空间导数抗锯齿（边缘恒为约1像素宽）+ 文字图集4次采样。高=导数抗锯齿 + 粒子SDF 4次旋转网格边缘采样，轮廓最平滑。
-    $description:zh-TW: 快速=固定寬度邊緣（最省）。均衡=螢幕空間導數抗鋸齒（邊緣恆為約1像素寬）+ 文字圖集4次取樣。高=導數抗鋸齒 + 粒子SDF 4次旋轉網格邊緣取樣，輪廓最平滑。
-    $description:ja-JP: 高速=固定幅エッジ（最も軽量）。バランス=画面空間微分のAA（エッジは常に約1px幅）＋文字アトラス4タップ。高品質=微分AA＋SDFの回転グリッド4タップエッジサンプリングで、最も滑らかなパーティクル輪郭になります。
-    $options:
-    - fast: Fast
-    - balanced: Balanced
-    - high: High
-    $options:zh-CN:
-    - fast: 快速
-    - balanced: 均衡
-    - high: 高
-    $options:zh-TW:
-    - fast: 快速
-    - balanced: 均衡
-    - high: 高
-    $options:ja-JP:
-    - fast: 高速
-    - balanced: バランス
-    - high: 高品質
-  - sdf_sample_quality: 2x2
-    $name: Particle Edge Sampling
-    $name:zh-CN: 粒子边缘采样
-    $name:zh-TW: 粒子邊緣取樣
-    $name:ja-JP: パーティクルエッジサンプル
-    $description: Samples taken per pixel when evaluating the particle shape SDF. 2x2 and 4x add rotated-grid samples for smoother outlines (costs more GPU on large particles).
-    $description:zh-CN: 计算粒子形状SDF时每像素的采样次数。2x2 与 4x 采用旋转网格多次采样，轮廓更平滑（大粒子时GPU开销更大）。
-    $description:zh-TW: 計算粒子形狀SDF時每像素的取樣次數。2x2 與 4x 採用旋轉網格多次取樣，輪廓更平滑（大粒子時GPU開銷更大）。
-    $description:ja-JP: パーティクル形状のSDFを評価する際の1ピクセルあたりサンプル数。2x2 と 4x は回転グリッドサンプルを追加して輪郭を滑らかにします（大きなパーティクルではGPUコストが増加）。
-    $options:
-    - 1x: 1x
-    - 2x2: 2x2 Rotated
-    - 4x: 4x Rotated
-    $options:zh-CN:
-    - 1x: 1x
-    - 2x2: 2x2 旋转网格
-    - 4x: 4x 旋转网格
-    $options:zh-TW:
-    - 1x: 1x
-    - 2x2: 2x2 旋轉網格
-    - 4x: 4x 旋轉網格
-    $options:ja-JP:
-    - 1x: 1x
-    - 2x2: 2x2 回転グリッド
-    - 4x: 4x 回転グリッド
-  - dither_mode: ordered4
-    $name: Output Dither
-    $name:zh-CN: 输出抖动
-    $name:zh-TW: 輸出抖動
-    $name:ja-JP: 出力ディザ
-    $description: Breaks up gradient banding on 8-bit displays by adding a sub-LSB noise pattern. Auto-disabled in HDR mode.
-    $description:zh-CN: 叠加亚色阶噪声图案，消除 8bit 显示下的渐变色带。HDR 模式自动关闭。
-    $description:zh-TW: 疊加亞色階雜訊圖案，消除 8bit 顯示下的漸層色帶。HDR 模式自動關閉。
-    $description:ja-JP: 8bit表示のグラデーションバンディングをサブLSBノイズで低減します。HDRでは自動無効。
-    $options:
-    - off: Off
-    - ordered4: Ordered 4x4
-    - ordered8: Ordered 8x8
-    - hash: Hash Noise
-    $options:zh-CN:
-    - off: 关闭
-    - ordered4: 有序 4x4
-    - ordered8: 有序 8x8
-    - hash: 哈希噪声
-    $options:zh-TW:
-    - off: 關閉
-    - ordered4: 有序 4x4
-    - ordered8: 有序 8x8
-    - hash: 雜訊雜湊
-    $options:ja-JP:
-    - off: オフ
-    - ordered4: 有序 4x4
-    - ordered8: 有序 8x8
-    - hash: ハッシュノイズ
-  - dither_strength: 50
-    $name: Dither Strength
-    $name:zh-CN: 抖动强度
-    $name:zh-TW: 抖動強度
-    $name:ja-JP: ディザ強度
-    $description: Dither amplitude in 1/100 of a color step. 50 = half a color step (invisible, removes most banding).
-    $description:zh-CN: 抖动幅度，单位为 1/100 色阶。50=半个色阶（肉眼不可见，可消除大部分色带）。
-    $description:zh-TW: 抖動幅度，單位為 1/100 色階。50=半個色階（肉眼不可見，可消除大部分色帶）。
-    $description:ja-JP: ディザ振幅（1色階の1/100単位）。50=半色階で、目視できない程度ながらバンディングの大半を除去します。
-  - enable_temporal_blur: true
-    $name: Temporal Blur (Motion Blur)
-    $name:zh-CN: 时序模糊（运动模糊）
-    $name:zh-TW: 時序模糊（運動模糊）
-    $name:ja-JP: 時間ブラー（モーションブラー）
-    $description: Real temporal accumulation. Keeps the previous frames and blends them into the current frame, producing directional afterimages instead of stacked translucent outlines. Adds one fullscreen render target.
-    $description:zh-CN: 真正的时序累积。保留前几帧并与当前帧混合，形成带方向性的拖影残像，而非多层半透明描边叠加。需额外一张全屏渲染目标。
-    $description:zh-TW: 真正的時序累積。保留前幾幀並與當前幀混合，形成帶方向性的拖影殘像，而非多層半透明描邊疊加。需額外一張全屏渲染目標。
-    $description:ja-JP: 真の時間的蓄積。前フレームを保持して合成し、方向性のある残像を作ります（全画面RTを1枚追加）。
-  - temporal_blur_amount: 35
-    $name: Temporal Blur Amount
-    $name:zh-CN: 时序模糊强度
-    $name:zh-TW: 時序模糊強度
-    $name:ja-JP: 時間ブラー量
-    $description: How much of the previous frame is retained. Higher = longer trails. 95 keeps almost everything (very smeary).
-    $description:zh-CN: 上一帧被保留的比例。数值越高残像越长。95 几乎全部保留（拖影很重）。
-    $description:zh-TW: 上一幀被保留的比例。數值越高殘像越長。95 幾乎全部保留（拖影很重）。
-    $description:ja-JP: 前フレームの保持量。高いほど残像が長くなります。95はほぼ全保持。
-  - post_aa: 'off'
-    $name: Post-process Anti-aliasing
-    $name:zh-CN: 后处理抗锯齿
-    $name:zh-TW: 後處理反鋸齒
-    $name:ja-JP: 後処理アンチエイリアス
-    $description: Fullscreen edge anti-aliasing applied before presentation. Cheaper and more uniform than MSAA/SSAA and needs no multisampled offscreen target. FXAA Extreme finds longer edges at a slightly higher cost.
-    $description:zh-CN: 呈现前对整屏做边缘抗锯齿。比 MSAA/SSAA 更省、更均匀，且不需要多重采样离屏目标。FXAA 强化版会追踪更长的边缘，开销略高。
-    $description:zh-TW: 呈現前對整屏做邊緣反鋸齒。比 MSAA/SSAA 更省、更均勻，且不需要多重採樣離屏目標。FXAA 強化版會追蹤更長的邊緣，開銷略高。
-    $description:ja-JP: 提示前に全画面のエッジAAを適用します。MSAA/SSAAより軽量で均一、多重サンプリングのオフスクリーンターゲットも不要です。FXAA Extreme はより長いエッジを検出できますが、コストはやや高くなります。
-    $options:
-    - 'off': Off
-    - fxaa: FXAA
-    - fxaa_extreme: FXAA Extreme
-    $options:zh-CN:
-    - 'off': 关闭
-    - fxaa: FXAA
-    - fxaa_extreme: FXAA 强化
-    $options:zh-TW:
-    - 'off': 關閉
-    - fxaa: FXAA
-    - fxaa_extreme: FXAA 強化
-    $options:ja-JP:
-    - 'off': オフ
-    - fxaa: FXAA
-    - fxaa_extreme: FXAA 強化
-  - enable_bloom: true
-    $name: Bloom
-    $name:zh-CN: 泛光
-    $name:zh-TW: 泛光
-    $name:ja-JP: ブルーム
-    $description: Real bloom. Bright areas are extracted and blurred through a downsample/upsample chain, then added back. Produces soft halos and natural overexposure instead of simply widening the glow bands.
-    $description:zh-CN: 真正的泛光：提取亮部经降采样/上采样模糊链后加性叠加。得到柔和光晕与自然过曝，而非单纯加宽发光带。
-    $description:zh-TW: 真正的泛光：提取亮部經降採樣/上採樣模糊鏈後加性疊加。得到柔和光暈與自然過曝，而非單純加寬發光帶。
-    $description:ja-JP: 本物のブルーム。高輝度領域を抽出してダウンサンプル/アップサンプルのぼかし鎖で処理し、加算して戻します。単にグロー帯を広げるのではなく、柔らかいハローと自然な露出オーバーを得られます。
-  - bloom_threshold: 60
-    $name: Bloom Threshold
-    $name:zh-CN: 泛光阈值
-    $name:zh-TW: 泛光閾值
-    $name:ja-JP: ブルーム閾値
-    $description: Luminance above which pixels start contributing to the bloom. Lower = more of the trail blooms.
-    $description:zh-CN: 亮度超过该值才参与泛光。越低越多拖尾内容参与发光。
-    $description:zh-TW: 亮度超過該值才參與泛光。越低越多拖尾內容參與發光。
-    $description:ja-JP: この輝度を超えた画素がブルームに寄与します。値を下げるほど、軌跡のより広い範囲が発光します。
-  - bloom_intensity: 50
-    $name: Bloom Intensity
-    $name:zh-CN: 泛光强度
-    $name:zh-TW: 泛光強度
-    $name:ja-JP: ブルーム強度
-    $description: Strength of the bloom that is added back on top of the scene.
-    $description:zh-CN: 叠加回场景的泛光强度。
-    $description:zh-TW: 疊加回場景的泛光強度。
-    $description:ja-JP: シーンに加算されるブルームの強さ。
-  - hdr_mode: auto
-    $name: HDR Output
-    $name:zh-CN: HDR 输出
-    $name:zh-TW: HDR 輸出
-    $name:ja-JP: HDR出力
-    $description: How the FP16 swap chain is interpreted. Auto = use scRGB when the display reports HDR (correct colour space + linearisation, highlights may exceed 1.0). Off = legacy behaviour (gamma-encoded 0-1 only). HDR10 = 10-bit PQ output.
-    $description:zh-CN: FP16 交换链的解读方式。自动=检测到 HDR 显示器时使用 scRGB（正确色彩空间 + 线性化，高光可超过 1.0）。关闭=旧行为（仅 gamma 编码 0-1）。HDR10=10bit PQ 输出。
-    $description:zh-TW: FP16 交換鏈的解讀方式。自動=偵測到 HDR 顯示器時使用 scRGB（正確色彩空間 + 線性化，高光可超過 1.0）。關閉=舊行為（僅 gamma 編碼 0-1）。HDR10=10bit PQ 輸出。
-    $description:ja-JP: FP16スワップチェーンの解釈方法。自動=HDR時にscRGB（正しい色空間＋線形化）。オフ=従来動作。HDR10=10bit PQ出力。
-    $options:
-    - auto: Auto
-    - 'off': 'Off (Legacy)'
-    - scrgb: scRGB
-    - hdr10: HDR10 (PQ)
-    $options:zh-CN:
-    - auto: 自动
-    - 'off': 关闭（旧行为）
-    - scrgb: scRGB
-    - hdr10: HDR10 (PQ)
-    $options:zh-TW:
-    - auto: 自動
-    - 'off': 關閉（舊行為）
-    - scrgb: scRGB
-    - hdr10: HDR10 (PQ)
-    $options:ja-JP:
-    - auto: 自動
-    - 'off': オフ（従来動作）
-    - scrgb: scRGB
-    - hdr10: HDR10 (PQ)
-  - hdr_highlight_boost: 0
-    $name: HDR Highlight Boost
-    $name:zh-CN: HDR 高光增益
-    $name:zh-TW: HDR 高光增益
-    $name:ja-JP: HDRハイライトブースト
-    $description: Pushes bright pixels above 1.0 so they render as real HDR highlights (only has an effect on an HDR display with HDR Output enabled). 0 = unchanged.
-    $description:zh-CN: 把亮部像素推高到 1.0 以上，使其成为真正的 HDR 高光（仅在 HDR 显示器且开启 HDR 输出时生效）。0=不变。
-    $description:zh-TW: 把亮部像素推高到 1.0 以上，使其成為真正的 HDR 高光（僅在 HDR 顯示器且開啟 HDR 輸出時生效）。0=不變。
-    $description:ja-JP: 明るい画素を1.0超へ押し上げ、真のHDRハイライトにします（HDR表示＋HDR出力時のみ）。0=変化なし。
-  - hdr_tonemap: 'off'
-    $name: HDR Tone Mapping
-    $name:zh-CN: HDR 色调映射
-    $name:zh-TW: HDR 色調映射
-    $name:ja-JP: HDRトーンマッピング
-    $description: Compresses the boosted range back into display range so highlights roll off instead of clipping to white. ACES is filmic and slightly desaturates highlights; Reinhard is neutral.
-    $description:zh-CN: 把增益后的范围压回显示范围，使高光平缓滚降而非硬切到纯白。ACES 偏电影感、高光略去饱和；Reinhard 更中性。
-    $description:zh-TW: 把增益後的範圍壓回顯示範圍，使高光平緩滾降而非硬切到純白。ACES 偏電影感、高光略去飽和；Reinhard 更中性。
-    $description:ja-JP: ブースト後の範囲を表示範囲へ圧縮し、白飛びの代わりに緩やかに落とします。ACES=映画的、Reinhard=ニュートラル。
-    $options:
-    - 'off': Off
-    - reinhard: Reinhard
-    - aces: ACES (Filmic)
-    $options:zh-CN:
-    - 'off': 关闭
-    - reinhard: Reinhard
-    - aces: ACES（电影感）
-    $options:zh-TW:
-    - 'off': 關閉
-    - reinhard: Reinhard
-    - aces: ACES（電影感）
-    $options:ja-JP:
-    - 'off': オフ
-    - reinhard: Reinhard
-    - aces: ACES（映画的）
-  $name: Rendering & Quality
-  $name:zh-CN: 画质与发光
-  $name:zh-TW: 畫質與發光
-  $name:ja-JP: 画質とグロー
-
 - Particles:
-  - enable_collision_spark: false
-    $name: Collision Spark
-    $name:zh-CN: 碰撞火花
-    $name:zh-TW: 碰撞火花
-    $name:ja-JP: 衝突スパーク
-    $description: Spawn a brief burst of sparks where particles collide, making the physical
-      impact visible. Sparks are ordinary particles, so drag, gravity and vortices affect them
-      like anything else. Capped per frame, so dense collisions cannot flood the screen.
-    $description:zh-CN: 粒子相撞时在碰撞点迸出一小簇火花，让物理碰撞看得见。火花是普通粒子，
-      同样受阻力、重力与漩涡影响。每帧有生成上限，密集碰撞也不会刷屏。
-    $description:zh-TW: 粒子相撞時在碰撞點迸出一小簇火花，讓物理碰撞看得見。火花是普通粒子，
-      同樣受阻力、重力與漩渦影響。每幀有生成上限，密集碰撞也不會刷屏。
-    $description:ja-JP: 粒子が衝突する衝突点に短い火花を飛ばし、物理的な衝突を可視化します。
-      火花は通常の粒子なので、空気抵抗・重力・渦の影響もそのまま受けます。毎フレーム上限あり。
-  - spark_chance: 40
-    $name: Spark Chance
-    $name:zh-CN: 火花概率
-    $name:zh-TW: 火花機率
-    $name:ja-JP: 火花確率
-    $description: Percentage chance that a collision produces sparks. Raise it for a busy, sparkly
-      look; lower it for occasional accents. 0 disables sparks even with Collision Spark on.
-    $description:zh-CN: 每次碰撞产生火花的概率。调高会显得热闹闪烁，调低则只是偶尔点缀。
-      设为 0 时即使开启碰撞火花也不会出现。
-    $description:zh-TW: 每次碰撞產生火花的機率。調高會顯得熱鬧閃爍，調低則只是偶爾點綴。
-      設為 0 時即使開啟碰撞火花也不會出現。
-    $description:ja-JP: 衝突のたびに火花が出る確率。上げると賑やかに、下げると時折アクセントに。
-      0 にすると衝突スパークを有効にしても出ません。
-  - spark_intensity: 100
-    $name: Spark Intensity
-    $name:zh-CN: 火花强度
-    $name:zh-TW: 火花強度
-    $name:ja-JP: 火花強度
-    $description: How many sparks a single collision produces and how fast they fly. 100 is the
-      baseline; 0 means collisions are silent even with Collision Spark enabled.
-    $description:zh-CN: 单次碰撞产生多少火花、以及飞得多快。100 为基准；设为 0 时即使开启碰撞火花也无声无息。
-    $description:zh-TW: 單次碰撞產生多少火花、以及飛得多快。100 為基準；設為 0 時即使開啟碰撞火花也無聲無息。
-    $description:ja-JP: 1 回の衝突で何個の火花が飛び、どの速さで飛ぶか。100 が基準。0 にすると
-      衝突スパークを有効にしても何も起きません。
-  - particle_mode: always
-    $name: Particle Mode
-    $name:zh-CN: 粒子模式
-    $name:zh-TW: 粒子模式
-    $name:ja-JP: パーティクルモード
-    $options:
-    - off: Off
-    - fadeout: On Fadeout
-    - always: Always (except idle)
-    $options:zh-CN:
-    - off: 关闭
-    - fadeout: 淡出时
-    - always: 始终（静止除外）
-    $options:zh-TW:
-    - off: 關閉
-    - fadeout: 淡出時
-    - always: 始終（靜止除外）
-    $options:ja-JP:
-    - off: オフ
-    - fadeout: フェードアウト時
-    - always: 常時（静止時除く）
-  - particle_origin: head
-    $name: Particle Origin
-    $name:zh-CN: 粒子释放位置
-    $name:zh-TW: 粒子釋放位置
-    $name:ja-JP: パーティクル起点
-    $description: Where on the trail particles are released.
-    $description:zh-CN: 粒子从拖尾的哪个位置释放。
-    $description:zh-TW: 粒子從拖尾的哪個位置釋放。
-    $description:ja-JP: トレイルのどこからパーティクルを放出するか。
-    $options:
-    - head: Head (cursor)
-    - middle: Middle
-    - tail: Tail
-    - custom: Custom Ratio
-    - random: Random Ratio
-    $options:zh-CN:
-    - head: 开头（光标处）
-    - middle: 中间
-    - tail: 结尾
-    - custom: 自定义比例
-    - random: 随机比例
-    $options:zh-TW:
-    - head: 開頭（游標處）
-    - middle: 中間
-    - tail: 結尾
-    - custom: 自訂比例
-    - random: 隨機比例
-    $options:ja-JP:
-    - head: 先端（カーソル位置）
-    - middle: 中間
-    - tail: 末端
-    - custom: カスタム比率
-    - random: ランダム比率
-  - particle_origin_ratio: 80
-    $name: Custom Origin Ratio
-    $name:zh-CN: 自定义释放比例
-    $name:zh-TW: 自訂釋放比例
-    $name:ja-JP: カスタム比率
-    $description: Position along trail (0=head, 100=tail). Custom origin only.
-    $description:zh-CN: 沿拖尾的位置比例（0=开头，100=结尾）。仅自定义位置生效。
-    $description:zh-TW: 沿拖尾的位置比例（0=開頭，100=結尾）。僅自訂位置生效。
-    $description:ja-JP: トレイル上の位置比率（0=先端、100=末端）。カスタム起点時のみ有効。
-  - particle_density: 5
-    $name: Particle Density
-    $name:zh-CN: 粒子密度
-    $name:zh-TW: 粒子密度
-    $name:ja-JP: パーティクル密度
-    $description: Number of particles per release (1-10).
-    $description:zh-CN: 每次释放的粒子数量（1-10）。
-    $description:zh-TW: 每次釋放的粒子數量（1-10）。
-    $description:ja-JP: 放出ごとのパーティクル数（1-10）。
-  - particle_size_multiplier: 150
-    $name: Particle Size
-    $name:zh-CN: 粒子大小
-    $name:zh-TW: 粒子大小
-    $name:ja-JP: パーティクルサイズ
-    $description: Size multiplier for particles (50-300).
-    $description:zh-CN: 粒子大小倍数（50-300）。
-    $description:zh-TW: 粒子大小倍數（50-300）。
-    $description:ja-JP: パーティクルサイズ倍率（50-300）。
-  - enable_particle_glow: true
-    $name: Particle Glow
-    $name:zh-CN: 粒子发光
-    $name:zh-TW: 粒子發光
-    $name:ja-JP: パーティクルグロー
-    $description: Soft outer halo around each particle.
-    $description:zh-CN: 每个粒子外圈绘制柔和光晕。
-    $description:zh-TW: 每個粒子外圈繪製柔和光暈。
-    $description:ja-JP: 各パーティクル周囲のソフトなハロー。
-  - particle_glow_intensity: 40
-    $name: Particle Glow Intensity
-    $name:zh-CN: 粒子发光强度
-    $name:zh-TW: 粒子發光強度
-    $name:ja-JP: グロー強度
-    $description: Particle glow size and brightness (0-100).
-    $description:zh-CN: 粒子发光范围和亮度（0-100）。
-    $description:zh-TW: 粒子發光範圍和亮度（0-100）。
-    $description:ja-JP: パーティクルグローの大きさと明るさ（0-100）。
-  - enable_particle_stroke: false
-    $name: Particle Stroke
-    $name:zh-CN: 粒子描边
-    $name:zh-TW: 粒子描邊
-    $name:ja-JP: パーティクルストローク
-    $description: Outline around text particles, layered with glow for clarity on light backgrounds.
-    $description:zh-CN: 文字粒子外圈描边，与发光叠加，浅色背景下保持清晰轮廓。
-    $description:zh-TW: 文字粒子外圈描邊，與發光疊加，淺色背景下保持清晰輪廓。
-    $description:ja-JP: テキスト粒子の外枠ストローク。グローと重ねて明るい背景でも輪郭を明瞭に。
-  - particle_stroke_width: 6
-    $name: Stroke Width
-    $name:zh-CN: 描边宽度
-    $name:zh-TW: 描邊寬度
-    $name:ja-JP: ストローク幅
-    $description: Stroke thickness in atlas pixels (0-10).
-    $description:zh-CN: 描边粗细，图集像素单位（0-10）。
-    $description:zh-TW: 描邊粗細，圖集像素單位（0-10）。
-    $description:ja-JP: ストローク太さ（アトラスピクセル、0-10）。
-  - particle_stroke_alpha: 80
-    $name: Stroke Alpha
-    $name:zh-CN: 描边透明度
-    $name:zh-TW: 描邊透明度
-    $name:ja-JP: ストローク透明度
-    $description: Stroke opacity (0-100).
-    $description:zh-CN: 描边不透明度（0-100）。
-    $description:zh-TW: 描邊不透明度（0-100）。
-    $description:ja-JP: ストローク不透明度（0-100）。
-  - particle_stroke_color: auto
-    $name: Stroke Color
-    $name:zh-CN: 描边颜色
-    $name:zh-TW: 描邊顏色
-    $name:ja-JP: ストローク色
-    $description: auto = darkened particle color, or a hex RGB like 101010.
-    $description:zh-CN: auto 表示粒子主色变暗；或填写十六进制 RGB，如 101010。
-    $description:zh-TW: auto 表示粒子主色變暗；或填寫十六進位 RGB，如 101010。
-    $description:ja-JP: auto は粒子色を暗くした色、または 101010 のような Hex RGB。
-  - particle_interval: 0
-    $name: Particle Interval
-    $name:zh-CN: 粒子释放间隔
-    $name:zh-TW: 粒子釋放間隔
-    $name:ja-JP: 放出間隔
-    $description: Minimum interval between releases (ms, 0-2000). 0 = every frame. Fast-move interpolation is enabled only at 10 ms or below and only on near-straight segments; above that no filler particles are inserted at all, so a sparse trail follows the real cursor path instead of drawing a straight line to it.
-    $description:zh-CN: 粒子释放的最小时间间隔（毫秒，0-2000），0=每帧生成。快速移动插值仅在间隔≤10ms 且这一段轨迹接近直线时启用；超过 10ms 完全不插入补间粒子，因此稀疏的拖尾会贴合光标的真实路径，而不是拉出一条直线。
-    $description:zh-TW: 粒子釋放的最小時間間隔（毫秒，0-2000），0=每影格生成。快速移動插值僅在間隔≤10ms 且這一段軌跡接近直線時啟用；超過 10ms 完全不插入補間粒子，因此稀疏的拖尾會貼合游標的真實路徑，而不是拉出一條直線。
-    $description:ja-JP: 放出間隔の最小値（ms、0-2000）。0=毎フレーム。高速移動補間は間隔が10ms以下かつ軌跡がほぼ直線の区間のみ有効。10msを超えると補間粒子を一切挿入しないため、まばらな軌跡でもカーソルへ直線を引かず実際の経路に沿います。
-  - particle_spawn_spread: 14
-    $name: Spawn Position Spread
-    $name:zh-CN: 生成位置扩散
-    $name:zh-TW: 生成位置擴散
-    $name:ja-JP: 生成位置拡散
-    $description: Random spread radius around each spawn point (px, 0-100). 0 = all particles launch from the exact same point; higher values distribute them over a wider area, reducing clustering.
-    $description:zh-CN: 每个释放点周围的随机扩散半径（像素，0-100）。0=所有粒子从同一点发射；数值越大分布越广，减少扎堆。
-    $description:zh-TW: 每個釋放點周圍的隨機擴散半徑（像素，0-100）。0=所有粒子從同一點發射；數值越大分布越廣，減少扎堆。
-    $description:ja-JP: 各放出点を中心としたランダム拡散半径（px、0-100）。0=全粒子が同一点から発生。値が大きいほど広く分布し、密集を抑えます。
-  - particle_acceleration: true
-    $name: Acceleration Effect
-    $name:zh-CN: 加速度影响
-    $name:zh-TW: 加速度影響
-    $name:ja-JP: 加速度エフェクト
-    $description: Particle initial velocity affected by mouse acceleration.
-    $description:zh-CN: 粒子初速度受鼠标加速度影响，速度变化越大飞散越快。
-    $description:zh-TW: 粒子初速度受滑鼠加速度影響，速度變化越大飛散越快。
-    $description:ja-JP: パーティクル初速度がマウス加速度の影響を受けます。
-  - particle_shape: flower
-    $name: Particle Shape
-    $name:zh-CN: 粒子形状
-    $name:zh-TW: 粒子形狀
-    $name:ja-JP: パーティクル形状
-    $options:
-    - random: Random Mix
-    - circle: Circle
-    - star: Star
-    - hexagram: Hexagram
-    - heart: Heart
-    - diamond: Diamond
-    - triangle: Triangle
-    - flower: Flower
-    - pentagon: Pentagon
-    - hexagon: Hexagon
-    - text: Text Character
-    $options:zh-CN:
-    - random: 随机混合
-    - circle: 仅圆形
-    - star: 仅五角星
-    - hexagram: 仅六芒星
-    - heart: 仅心形
-    - diamond: 仅菱形
-    - triangle: 仅三角形
-    - flower: 仅花朵
-    - pentagon: 仅五边形
-    - hexagon: 仅六边形
-    - text: 文字字符
-    $options:zh-TW:
-    - random: 隨機混合
-    - circle: 僅圓形
-    - star: 僅五角星
-    - hexagram: 僅六芒星
-    - heart: 僅心形
-    - diamond: 僅菱形
-    - triangle: 僅三角形
-    - flower: 僅花朵
-    - pentagon: 僅五邊形
-    - hexagon: 僅六邊形
-    - text: 文字字元
-    $options:ja-JP:
-    - random: ランダム
-    - circle: サークル
-    - star: スター
-    - hexagram: 六芒星
-    - heart: ハート
-    - diamond: ダイヤ
-    - triangle: トライアングル
-    - flower: フラワー
-    - pentagon: ペンタゴン
-    - hexagon: ヘキサゴン
-    - text: テキスト
-  - enable_particle_spin: true
-    $name: Particle Spin
-    $name:zh-CN: 粒子自旋转
-    $name:zh-TW: 粒子自旋轉
-    $name:ja-JP: スピン
-    $description: Enable random self-rotation for particles.
-    $description:zh-CN: 启用粒子随机自旋转效果。
-    $description:zh-TW: 啟用粒子隨機自旋轉效果。
-    $description:ja-JP: パーティクルのランダム自転を有効にします。
-  - particle_spin_speed: 30
-    $name: Spin Speed
-    $name:zh-CN: 自旋速度
-    $name:zh-TW: 自旋速度
-    $name:ja-JP: スピン速度
-    $description: Base rotation speed for particles (0-100). Each particle gets random variation ±50%. Very high speed can make asymmetric shapes appear round due to motion blur.
-    $description:zh-CN: 粒子基础自旋转速度（0-100），每个粒子有 ±50% 的随机差异。速度过高会导致三角形/星形等非对称形状因运动模糊看起来像圆形。
-    $description:zh-TW: 粒子基礎自旋轉速度（0-100），每個粒子有 ±50% 的隨機差異。速度過高會導致三角形/星形等非對稱形狀因運動模糊看起來像圓形。
-    $description:ja-JP: パーティクルの基本回転速度（0-100）。各パーティクルに±50%のランダム差があります。速度が高すぎると、三角形や星形などの非対称な形状もモーションブラーで円形に見えます。
-  - enable_particle_interaction: true
-    $name: Particle Interaction
-    $name:zh-CN: 粒子间相互作用
-    $name:zh-TW: 粒子間相互作用
-    $name:ja-JP: パーティクル相互作用
-    $description: Enable repulsion force between particles. Force scales with mass product, acceleration scales with 1/m. O(n²), auto-skipped when >500 particles.
-    $description:zh-CN: 启用粒子之间的排斥力。力与质量乘积成正比，加速度与质量成反比。O(n²)复杂度，粒子>500时自动跳过。
-    $description:zh-TW: 啟用粒子之間的排斥力。力與質量乘積成正比，加速度與質量成反比。O(n²)複雜度，粒子>500時自動跳過。
-    $description:ja-JP: パーティクル間の反発力を有効にします。力は質量の積に比例し、加速度は 1/m に比例します。計算量はO(n²)で、パーティクルが500個を超えると自動的にスキップされます。
-  - particle_repel_distance: 20
-    $name: Inter-Particle Repel Distance
-    $name:zh-CN: 粒子间排斥距离
-    $name:zh-TW: 粒子間排斥距離
-    $name:ja-JP: 粒子間反発距離
-    $description: Distance (px, 5-100) within which particles repel each other. Separate from Cursor Repulsion Radius. Force uses quadratic falloff — strongest at contact, zero at this boundary.
-    $description:zh-CN: 粒子之间产生排斥力的距离（像素，5-100）。与"光标排斥半径"是两套独立设置。力采用二次衰减：接触处最强，到达此距离时降为零。
-    $description:zh-TW: 粒子之間產生排斥力的距離（像素，5-100）。與"游標排斥半徑"是兩套獨立設置。力採用二次衰減：接觸處最強，到此距離時降為零。
-    $description:ja-JP: パーティクル同士が反発し合う距離（px、5-100）。「カーソル反発半径」とは別の設定です。力は二次減衰：接触点で最強、境界でゼロ。
-  - particle_inter_repel_force: 20
-    $name: Inter-Particle Repel Strength
-    $name:zh-CN: 粒子间排斥强度
-    $name:zh-TW: 粒子間排斥強度
-    $name:ja-JP: 粒子間反発強度
-    $description: Strength of inter-particle repulsion (0-100). Internal scale — value/12, so 60 ≈ 5.0 base force. Mass uses fourth-root scaling (1.5-2.7x for masses 5-50), force clamped at 20. Low (5-20) subtle separation, mid (20-60) visible pushing, high (60-100) strong scattering. Enable Debug Interaction to visualize repulsion links.
-    $description:zh-CN: 粒子之间排斥力的强度（0-100）。内部缩放为 值/12，即 60≈5.0 基础力。质量采用四次方根缩放（质量5-50时仅1.5-2.7倍），力上限20。低值（5-20）轻微分离，中值（20-60）明显推开，高值（60-100）强力散射。可开启"调试-粒子相互作用"可视化排斥连线。
-    $description:zh-TW: 粒子之間排斥力的強度（0-100）。內部縮放為 值/12，即 60≈5.0 基礎力。質量採用四次方根縮放（質量5-50時僅1.5-2.7倍），力上限20。低值（5-20）輕同分離，中值（20-60）明顯推開，高值（60-100）強力散射。可開啟"除錯-粒子相互作用"可視化排斥連線。
-    $description:ja-JP: パーティクル間反発力の強さ（0-100）。内部スケールは値/12、60で約5.0。質量は四乗根スケーリング（質量5-50で1.5-2.7倍）、力の上限は20。低値（5-20）は軽い分離、中値（20-60）ははっきりした押し合い、高値（60-100）は強い散乱。「デバッグ-粒子相互作用」で反発リンクを可視化できます。
-  - particle_repel_alignment: 0
-    $name: Alignment Damping
-    $name:zh-CN: 同向运动衰减
-    $name:zh-TW: 同向運動衰減
-    $name:ja-JP: 同向減衰
-    $description: When two particles move in roughly the same direction, reduce both repulsion strength and range (0-100). 0 = no reduction, 100 = repulsion fully canceled at perfect alignment. Helps particles form coherent streams instead of scattering apart.
-    $description:zh-CN: 当两个粒子运动方向接近一致时，同时降低排斥强度和排斥范围（0-100）。0=不衰减，100=完全同向时排斥归零。有助于粒子形成连贯的流束而非互相散开。
-    $description:zh-TW: 當兩個粒子運動方向接近一致時，同時降低排斥強度和排斥範圍（0-100）。0=不衰減，100=完全同向時排斥歸零。有助於粒子形成連貫的流束而非互相散開。
-    $description:ja-JP: 2つのパーティクルの進行方向がほぼ一致するとき、反発力と範囲の両方を低減（0-100）。0=低減なし、100=完全一致時に反発ゼロ。パーティクルがバラけずにまとまった流れを作るのに役立ちます。
-  - particle_attraction: 15
-    $name: Particle Attraction
-    $name:zh-CN: 粒子吸附强度
-    $name:zh-TW: 粒子吸附強度
-    $name:ja-JP: 吸引力
-    $description: How strongly particles are pulled toward the cursor (0-100). Linear scale, mass-independent. Only particles within 500px are affected, with strength fading to zero at the edge. Low (5-20) subtle following, mid (20-50) visible pull, high (50-100) strong magnetic snap.
-    $description:zh-CN: 粒子被吸向光标的强度（0-100）。线性缩放，与质量无关。仅 500px 范围内的粒子受影响，强度随距离衰减至零。低值（5-20）轻微跟随，中值（20-50）明显吸引，高值（50-100）强力磁吸。
-    $description:zh-TW: 粒子被吸向游標的強度（0-100）。線性縮放，與質量無關。僅 500px 範圍內的粒子受影響，強度隨距離衰減至零。低值（5-20）輕微跟隨，中值（20-50）明顯吸引，高值（50-100）強力磁吸。
-    $description:ja-JP: パーティクルがカーソルに引き寄せられる強さ（0-100）。線形スケール、質量に依存しません。500px以内のパーティクルのみ影響を受け、端部で強度がゼロまで減衰。低値（5-20）は軽い追従、中値（20-50）ははっきりした引き寄せ、高値（50-100）は強い磁気吸着。
-  - enable_particle_repel: true
-    $name: Cursor Repulsion
-    $name:zh-CN: 光标排斥力
-    $name:zh-TW: 游標排斥力
-    $name:ja-JP: カーソル反発
-    $description: Particles near cursor are repelled, creating orbiting motion.
-    $description:zh-CN: 粒子靠近光标时被排斥弹开，形成绕飞效果。
-    $description:zh-TW: 粒子靠近游標時被排斥彈開，形成繞飛效果。
-    $description:ja-JP: カーソル付近のパーティクルが反発され周回運動を生みます。
-  - particle_repel_radius: 50
-    $name: Cursor Repulsion Radius
-    $name:zh-CN: 光标排斥半径
-    $name:zh-TW: 游標排斥半徑
-    $name:ja-JP: カーソル反発半径
-    $description: Radius (px, 5-100) around cursor within which particles are pushed away. Separate from Inter-Particle Repel Distance. Creates orbiting motion around the cursor.
-    $description:zh-CN: 光标周围的排斥半径（像素，5-100），粒子进入此范围被弹开形成绕飞。与"粒子间排斥距离"是两套独立设置。
-    $description:zh-TW: 游標周圍的排斥半徑（像素，5-100），粒子進入此範圍被彈開形成繞飛。與"粒子間排斥距離"是兩套獨立設置。
-    $description:ja-JP: カーソル周囲の反発半径（px、5-100）。この範囲内のパーティクルが押し出され周回運動を生みます。「粒子間反発距離」とは別の設定です。
-  - particle_repel_force: 30
-    $name: Cursor Repulsion Strength
-    $name:zh-CN: 光标排斥强度
-    $name:zh-TW: 游標排斥強度
-    $name:ja-JP: カーソル反発強度
-    $description: Strength of cursor repulsion and random perturbation (0-100). Controls how hard particles are pushed away from the cursor and the amount of directional jitter.
-    $description:zh-CN: 光标排斥力和随机扰动的强度（0-100）。控制粒子被光标牌开的力度和方向抖动量。
-    $description:zh-TW: 游標排斥力和隨機擾動的強度（0-100）。控制粒子被游標彈開的力度和方向抖動量。
-    $description:ja-JP: カーソル反発力とランダム摂動の強さ（0-100）。パーティクルがカーソルから押し出される強さと方向ジッタ量を制御。
+  - Emission:
+    - particle_shape: flower
+      $name: Particle Shape
+      $name:zh-CN: 粒子形状
+      $name:zh-TW: 粒子形狀
+      $name:ja-JP: パーティクル形状
+      $options:
+      - random: Random Mix
+      - circle: Circle
+      - star: Star
+      - hexagram: Hexagram
+      - heart: Heart
+      - diamond: Diamond
+      - triangle: Triangle
+      - flower: Flower
+      - pentagon: Pentagon
+      - hexagon: Hexagon
+      - text: Text Character
+      $options:zh-CN:
+      - random: 随机混合
+      - circle: 仅圆形
+      - star: 仅五角星
+      - hexagram: 仅六芒星
+      - heart: 仅心形
+      - diamond: 仅菱形
+      - triangle: 仅三角形
+      - flower: 仅花朵
+      - pentagon: 仅五边形
+      - hexagon: 仅六边形
+      - text: 文字字符
+      $options:zh-TW:
+      - random: 隨機混合
+      - circle: 僅圓形
+      - star: 僅五角星
+      - hexagram: 僅六芒星
+      - heart: 僅心形
+      - diamond: 僅菱形
+      - triangle: 僅三角形
+      - flower: 僅花朵
+      - pentagon: 僅五邊形
+      - hexagon: 僅六邊形
+      - text: 文字字元
+      $options:ja-JP:
+      - random: ランダム
+      - circle: サークル
+      - star: スター
+      - hexagram: 六芒星
+      - heart: ハート
+      - diamond: ダイヤ
+      - triangle: トライアングル
+      - flower: フラワー
+      - pentagon: ペンタゴン
+      - hexagon: ヘキサゴン
+      - text: テキスト
+    - particle_mode: always
+      $name: Particle Mode
+      $name:zh-CN: 粒子模式
+      $name:zh-TW: 粒子模式
+      $name:ja-JP: パーティクルモード
+      $options:
+      - off: Off
+      - fadeout: On Fadeout
+      - always: Always (except idle)
+      $options:zh-CN:
+      - off: 关闭
+      - fadeout: 淡出时
+      - always: 始终（静止除外）
+      $options:zh-TW:
+      - off: 關閉
+      - fadeout: 淡出時
+      - always: 始終（靜止除外）
+      $options:ja-JP:
+      - off: オフ
+      - fadeout: フェードアウト時
+      - always: 常時（静止時除く）
+    - particle_origin: head
+      $name: Particle Origin
+      $name:zh-CN: 粒子释放位置
+      $name:zh-TW: 粒子釋放位置
+      $name:ja-JP: パーティクル起点
+      $description: Where on the trail particles are released.
+      $description:zh-CN: 粒子从拖尾的哪个位置释放。
+      $description:zh-TW: 粒子從拖尾的哪個位置釋放。
+      $description:ja-JP: トレイルのどこからパーティクルを放出するか。
+      $options:
+      - head: Head (cursor)
+      - middle: Middle
+      - tail: Tail
+      - custom: Custom Ratio
+      - random: Random Ratio
+      $options:zh-CN:
+      - head: 开头（光标处）
+      - middle: 中间
+      - tail: 结尾
+      - custom: 自定义比例
+      - random: 随机比例
+      $options:zh-TW:
+      - head: 開頭（游標處）
+      - middle: 中間
+      - tail: 結尾
+      - custom: 自訂比例
+      - random: 隨機比例
+      $options:ja-JP:
+      - head: 先端（カーソル位置）
+      - middle: 中間
+      - tail: 末端
+      - custom: カスタム比率
+      - random: ランダム比率
+    - particle_origin_ratio: 80
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {particle_origin: custom}
+      $name: Custom Origin Ratio
+      $name:zh-CN: 自定义释放比例
+      $name:zh-TW: 自訂釋放比例
+      $name:ja-JP: カスタム比率
+      $description: Position along trail (0=head, 100=tail). Custom origin only.
+      $description:zh-CN: 沿拖尾的位置比例（0=开头，100=结尾）。仅自定义位置生效。
+      $description:zh-TW: 沿拖尾的位置比例（0=開頭，100=結尾）。僅自訂位置生效。
+      $description:ja-JP: トレイル上の位置比率（0=先端、100=末端）。カスタム起点時のみ有効。
+    - particle_density: 5
+      #! $format: slider
+      #! $min: 1
+      #! $max: 10
+      $name: Particle Density
+      $name:zh-CN: 粒子密度
+      $name:zh-TW: 粒子密度
+      $name:ja-JP: パーティクル密度
+      $description: Number of particles per release (1-10).
+      $description:zh-CN: 每次释放的粒子数量（1-10）。
+      $description:zh-TW: 每次釋放的粒子數量（1-10）。
+      $description:ja-JP: 放出ごとのパーティクル数（1-10）。
+    - particle_size_multiplier: 150
+      #! $format: slider
+      #! $min: 50
+      #! $max: 300
+      $name: Particle Size
+      $name:zh-CN: 粒子大小
+      $name:zh-TW: 粒子大小
+      $name:ja-JP: パーティクルサイズ
+      $description: Size multiplier for particles (50-300).
+      $description:zh-CN: 粒子大小倍数（50-300）。
+      $description:zh-TW: 粒子大小倍數（50-300）。
+      $description:ja-JP: パーティクルサイズ倍率（50-300）。
+    - particle_interval: 0
+      #! $format: slider
+      #! $min: 0
+      #! $max: 2000
+      $name: Particle Interval
+      $name:zh-CN: 粒子释放间隔
+      $name:zh-TW: 粒子釋放間隔
+      $name:ja-JP: 放出間隔
+      $description: Minimum interval between releases (ms, 0-2000). 0 = every frame. Fast-move interpolation is enabled only at 10 ms or below and only on near-straight segments; above that no filler particles are inserted at all, so a sparse trail follows the real cursor path instead of drawing a straight line to it.
+      $description:zh-CN: 粒子释放的最小时间间隔（毫秒，0-2000），0=每帧生成。快速移动插值仅在间隔≤10ms 且这一段轨迹接近直线时启用；超过 10ms 完全不插入补间粒子，因此稀疏的拖尾会贴合光标的真实路径，而不是拉出一条直线。
+      $description:zh-TW: 粒子釋放的最小時間間隔（毫秒，0-2000），0=每影格生成。快速移動插值僅在間隔≤10ms 且這一段軌跡接近直線時啟用；超過 10ms 完全不插入補間粒子，因此稀疏的拖尾會貼合游標的真實路徑，而不是拉出一條直線。
+      $description:ja-JP: 放出間隔の最小値（ms、0-2000）。0=毎フレーム。高速移動補間は間隔が10ms以下かつ軌跡がほぼ直線の区間のみ有効。10msを超えると補間粒子を一切挿入しないため、まばらな軌跡でもカーソルへ直線を引かず実際の経路に沿います。
+    - particle_spawn_spread: 14
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      $name: Spawn Position Spread
+      $name:zh-CN: 生成位置扩散
+      $name:zh-TW: 生成位置擴散
+      $name:ja-JP: 生成位置拡散
+      $description: Random spread radius around each spawn point (px, 0-100). 0 = all particles launch from the exact same point; higher values distribute them over a wider area, reducing clustering.
+      $description:zh-CN: 每个释放点周围的随机扩散半径（像素，0-100）。0=所有粒子从同一点发射；数值越大分布越广，减少扎堆。
+      $description:zh-TW: 每個釋放點周圍的隨機擴散半徑（像素，0-100）。0=所有粒子從同一點發射；數值越大分布越廣，減少扎堆。
+      $description:ja-JP: 各放出点を中心としたランダム拡散半径（px、0-100）。0=全粒子が同一点から発生。値が大きいほど広く分布し、密集を抑えます。
+    - particle_acceleration: true
+      $name: Acceleration Effect
+      $name:zh-CN: 加速度影响
+      $name:zh-TW: 加速度影響
+      $name:ja-JP: 加速度エフェクト
+      $description: Particle initial velocity affected by mouse acceleration.
+      $description:zh-CN: 粒子初速度受鼠标加速度影响，速度变化越大飞散越快。
+      $description:zh-TW: 粒子初速度受滑鼠加速度影響，速度變化越大飛散越快。
+      $description:ja-JP: パーティクル初速度がマウス加速度の影響を受けます。
+    $name: Emission
+    $name:zh-CN: 粒子释放
+    $name:zh-TW: 粒子釋放
+    $name:ja-JP: 放出
+  - Appearance:
+    - enable_particle_glow: true
+      $name: Particle Glow
+      $name:zh-CN: 粒子发光
+      $name:zh-TW: 粒子發光
+      $name:ja-JP: パーティクルグロー
+      $description: Soft outer halo around each particle.
+      $description:zh-CN: 每个粒子外圈绘制柔和光晕。
+      $description:zh-TW: 每個粒子外圈繪製柔和光暈。
+      $description:ja-JP: 各パーティクル周囲のソフトなハロー。
+    - particle_glow_intensity: 40
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_particle_glow: true}
+      $name: Particle Glow Intensity
+      $name:zh-CN: 粒子发光强度
+      $name:zh-TW: 粒子發光強度
+      $name:ja-JP: グロー強度
+      $description: Particle glow size and brightness (0-100).
+      $description:zh-CN: 粒子发光范围和亮度（0-100）。
+      $description:zh-TW: 粒子發光範圍和亮度（0-100）。
+      $description:ja-JP: パーティクルグローの大きさと明るさ（0-100）。
+    - enable_particle_stroke: false
+      $name: Particle Stroke
+      $name:zh-CN: 粒子描边
+      $name:zh-TW: 粒子描邊
+      $name:ja-JP: パーティクルストローク
+      $description: Outline around text particles, layered with glow for clarity on light backgrounds.
+      $description:zh-CN: 文字粒子外圈描边，与发光叠加，浅色背景下保持清晰轮廓。
+      $description:zh-TW: 文字粒子外圈描邊，與發光疊加，淺色背景下保持清晰輪廓。
+      $description:ja-JP: テキスト粒子の外枠ストローク。グローと重ねて明るい背景でも輪郭を明瞭に。
+    - particle_stroke_width: 6
+      #! $format: slider
+      #! $min: 0
+      #! $max: 10
+      #! $showIf: {enable_particle_stroke: true}
+      $name: Stroke Width
+      $name:zh-CN: 描边宽度
+      $name:zh-TW: 描邊寬度
+      $name:ja-JP: ストローク幅
+      $description: Stroke thickness in atlas pixels (0-10).
+      $description:zh-CN: 描边粗细，图集像素单位（0-10）。
+      $description:zh-TW: 描邊粗細，圖集像素單位（0-10）。
+      $description:ja-JP: ストローク太さ（アトラスピクセル、0-10）。
+    - particle_stroke_alpha: 80
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_particle_stroke: true}
+      $name: Stroke Alpha
+      $name:zh-CN: 描边透明度
+      $name:zh-TW: 描邊透明度
+      $name:ja-JP: ストローク透明度
+      $description: Stroke opacity (0-100).
+      $description:zh-CN: 描边不透明度（0-100）。
+      $description:zh-TW: 描邊不透明度（0-100）。
+      $description:ja-JP: ストローク不透明度（0-100）。
+    - particle_stroke_color: auto
+      #! $showIf: {enable_particle_stroke: true}
+      $name: Stroke Color
+      $name:zh-CN: 描边颜色
+      $name:zh-TW: 描邊顏色
+      $name:ja-JP: ストローク色
+      $description: auto = darkened particle color, or a hex RGB like 101010.
+      $description:zh-CN: auto 表示粒子主色变暗；或填写十六进制 RGB，如 101010。
+      $description:zh-TW: auto 表示粒子主色變暗；或填寫十六進位 RGB，如 101010。
+      $description:ja-JP: auto は粒子色を暗くした色、または 101010 のような Hex RGB。
+    - enable_particle_spin: true
+      $name: Particle Spin
+      $name:zh-CN: 粒子自旋转
+      $name:zh-TW: 粒子自旋轉
+      $name:ja-JP: スピン
+      $description: Enable random self-rotation for particles.
+      $description:zh-CN: 启用粒子随机自旋转效果。
+      $description:zh-TW: 啟用粒子隨機自旋轉效果。
+      $description:ja-JP: パーティクルのランダム自転を有効にします。
+    - particle_spin_speed: 30
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_particle_spin: true}
+      $name: Spin Speed
+      $name:zh-CN: 自旋速度
+      $name:zh-TW: 自旋速度
+      $name:ja-JP: スピン速度
+      $description: Base rotation speed for particles (0-100). Each particle gets random variation ±50%. Very high speed can make asymmetric shapes appear round due to motion blur.
+      $description:zh-CN: 粒子基础自旋转速度（0-100），每个粒子有 ±50% 的随机差异。速度过高会导致三角形/星形等非对称形状因运动模糊看起来像圆形。
+      $description:zh-TW: 粒子基礎自旋轉速度（0-100），每個粒子有 ±50% 的隨機差異。速度過高會導致三角形/星形等非對稱形狀因運動模糊看起來像圓形。
+      $description:ja-JP: パーティクルの基本回転速度（0-100）。各パーティクルに±50%のランダム差があります。速度が高すぎると、三角形や星形などの非対称な形状もモーションブラーで円形に見えます。
+    $name: Appearance
+    $name:zh-CN: 粒子外观
+    $name:zh-TW: 粒子外觀
+    $name:ja-JP: 外観
+  - Interactions:
+    - enable_particle_repel: true
+      $name: Cursor Repulsion
+      $name:zh-CN: 光标排斥力
+      $name:zh-TW: 游標排斥力
+      $name:ja-JP: カーソル反発
+      $description: Particles near cursor are repelled, creating orbiting motion.
+      $description:zh-CN: 粒子靠近光标时被排斥弹开，形成绕飞效果。
+      $description:zh-TW: 粒子靠近游標時被排斥彈開，形成繞飛效果。
+      $description:ja-JP: カーソル付近のパーティクルが反発され周回運動を生みます。
+    - particle_repel_radius: 50
+      #! $format: slider
+      #! $min: 5
+      #! $max: 100
+      #! $showIf: {enable_particle_repel: true}
+      $name: Cursor Repulsion Radius
+      $name:zh-CN: 光标排斥半径
+      $name:zh-TW: 游標排斥半徑
+      $name:ja-JP: カーソル反発半径
+      $description: Radius (px, 5-100) around cursor within which particles are pushed away. Separate from Inter-Particle Repel Distance. Creates orbiting motion around the cursor.
+      $description:zh-CN: 光标周围的排斥半径（像素，5-100），粒子进入此范围被弹开形成绕飞。与"粒子间排斥距离"是两套独立设置。
+      $description:zh-TW: 游標周圍的排斥半徑（像素，5-100），粒子進入此範圍被彈開形成繞飛。與"粒子間排斥距離"是兩套獨立設置。
+      $description:ja-JP: カーソル周囲の反発半径（px、5-100）。この範囲内のパーティクルが押し出され周回運動を生みます。「粒子間反発距離」とは別の設定です。
+    - particle_repel_force: 30
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_particle_repel: true}
+      $name: Cursor Repulsion Strength
+      $name:zh-CN: 光标排斥强度
+      $name:zh-TW: 游標排斥強度
+      $name:ja-JP: カーソル反発強度
+      $description: Strength of cursor repulsion and random perturbation (0-100). Controls how hard particles are pushed away from the cursor and the amount of directional jitter.
+      $description:zh-CN: 光标排斥力和随机扰动的强度（0-100）。控制粒子被光标牌开的力度和方向抖动量。
+      $description:zh-TW: 游標排斥力和隨機擾動的強度（0-100）。控制粒子被游標彈開的力度和方向抖動量。
+      $description:ja-JP: カーソル反発力とランダム摂動の強さ（0-100）。パーティクルがカーソルから押し出される強さと方向ジッタ量を制御。
+    - particle_attraction: 15
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      $name: Particle Attraction
+      $name:zh-CN: 粒子吸附强度
+      $name:zh-TW: 粒子吸附強度
+      $name:ja-JP: 吸引力
+      $description: How strongly particles are pulled toward the cursor (0-100). Linear scale, mass-independent. Only particles within 500px are affected, with strength fading to zero at the edge. Low (5-20) subtle following, mid (20-50) visible pull, high (50-100) strong magnetic snap.
+      $description:zh-CN: 粒子被吸向光标的强度（0-100）。线性缩放，与质量无关。仅 500px 范围内的粒子受影响，强度随距离衰减至零。低值（5-20）轻微跟随，中值（20-50）明显吸引，高值（50-100）强力磁吸。
+      $description:zh-TW: 粒子被吸向游標的強度（0-100）。線性縮放，與質量無關。僅 500px 範圍內的粒子受影響，強度隨距離衰減至零。低值（5-20）輕微跟隨，中值（20-50）明顯吸引，高值（50-100）強力磁吸。
+      $description:ja-JP: パーティクルがカーソルに引き寄せられる強さ（0-100）。線形スケール、質量に依存しません。500px以内のパーティクルのみ影響を受け、端部で強度がゼロまで減衰。低値（5-20）は軽い追従、中値（20-50）ははっきりした引き寄せ、高値（50-100）は強い磁気吸着。
+    - enable_particle_interaction: true
+      $name: Particle Interaction
+      $name:zh-CN: 粒子间相互作用
+      $name:zh-TW: 粒子間相互作用
+      $name:ja-JP: パーティクル相互作用
+      $description: Enable repulsion force between particles. Force scales with mass product, acceleration scales with 1/m. O(n²), auto-skipped when >500 particles.
+      $description:zh-CN: 启用粒子之间的排斥力。力与质量乘积成正比，加速度与质量成反比。O(n²)复杂度，粒子>500时自动跳过。
+      $description:zh-TW: 啟用粒子之間的排斥力。力與質量乘積成正比，加速度與質量成反比。O(n²)複雜度，粒子>500時自動跳過。
+      $description:ja-JP: パーティクル間の反発力を有効にします。力は質量の積に比例し、加速度は 1/m に比例します。計算量はO(n²)で、パーティクルが500個を超えると自動的にスキップされます。
+    - particle_repel_distance: 20
+      #! $format: slider
+      #! $min: 5
+      #! $max: 100
+      #! $showIf: {enable_particle_interaction: true}
+      $name: Inter-Particle Repel Distance
+      $name:zh-CN: 粒子间排斥距离
+      $name:zh-TW: 粒子間排斥距離
+      $name:ja-JP: 粒子間反発距離
+      $description: Distance (px, 5-100) within which particles repel each other. Separate from Cursor Repulsion Radius. Force uses quadratic falloff — strongest at contact, zero at this boundary.
+      $description:zh-CN: 粒子之间产生排斥力的距离（像素，5-100）。与"光标排斥半径"是两套独立设置。力采用二次衰减：接触处最强，到达此距离时降为零。
+      $description:zh-TW: 粒子之間產生排斥力的距離（像素，5-100）。與"游標排斥半徑"是兩套獨立設置。力採用二次衰減：接觸處最強，到此距離時降為零。
+      $description:ja-JP: パーティクル同士が反発し合う距離（px、5-100）。「カーソル反発半径」とは別の設定です。力は二次減衰：接触点で最強、境界でゼロ。
+    - particle_inter_repel_force: 20
+      #! $format: slider
+      #! $min: 1
+      #! $max: 100
+      #! $showIf: {enable_particle_interaction: true}
+      $name: Inter-Particle Repel Strength
+      $name:zh-CN: 粒子间排斥强度
+      $name:zh-TW: 粒子間排斥強度
+      $name:ja-JP: 粒子間反発強度
+      $description: Strength of inter-particle repulsion (0-100). Internal scale — value/12, so 60 ≈ 5.0 base force. Mass uses fourth-root scaling (1.5-2.7x for masses 5-50), force clamped at 20. Low (5-20) subtle separation, mid (20-60) visible pushing, high (60-100) strong scattering. Enable Debug Interaction to visualize repulsion links.
+      $description:zh-CN: 粒子之间排斥力的强度（0-100）。内部缩放为 值/12，即 60≈5.0 基础力。质量采用四次方根缩放（质量5-50时仅1.5-2.7倍），力上限20。低值（5-20）轻微分离，中值（20-60）明显推开，高值（60-100）强力散射。可开启"调试-粒子相互作用"可视化排斥连线。
+      $description:zh-TW: 粒子之間排斥力的強度（0-100）。內部縮放為 值/12，即 60≈5.0 基礎力。質量採用四次方根縮放（質量5-50時僅1.5-2.7倍），力上限20。低值（5-20）輕同分離，中值（20-60）明顯推開，高值（60-100）強力散射。可開啟"除錯-粒子相互作用"可視化排斥連線。
+      $description:ja-JP: パーティクル間反発力の強さ（0-100）。内部スケールは値/12、60で約5.0。質量は四乗根スケーリング（質量5-50で1.5-2.7倍）、力の上限は20。低値（5-20）は軽い分離、中値（20-60）ははっきりした押し合い、高値（60-100）は強い散乱。「デバッグ-粒子相互作用」で反発リンクを可視化できます。
+    - particle_repel_alignment: 0
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_particle_interaction: true}
+      $name: Alignment Damping
+      $name:zh-CN: 同向运动衰减
+      $name:zh-TW: 同向運動衰減
+      $name:ja-JP: 同向減衰
+      $description: When two particles move in roughly the same direction, reduce both repulsion strength and range (0-100). 0 = no reduction, 100 = repulsion fully canceled at perfect alignment. Helps particles form coherent streams instead of scattering apart.
+      $description:zh-CN: 当两个粒子运动方向接近一致时，同时降低排斥强度和排斥范围（0-100）。0=不衰减，100=完全同向时排斥归零。有助于粒子形成连贯的流束而非互相散开。
+      $description:zh-TW: 當兩個粒子運動方向接近一致時，同時降低排斥強度和排斥範圍（0-100）。0=不衰減，100=完全同向時排斥歸零。有助於粒子形成連貫的流束而非互相散開。
+      $description:ja-JP: 2つのパーティクルの進行方向がほぼ一致するとき、反発力と範囲の両方を低減（0-100）。0=低減なし、100=完全一致時に反発ゼロ。パーティクルがバラけずにまとまった流れを作るのに役立ちます。
+    - enable_collision_spark: false
+      $name: Collision Spark
+      $name:zh-CN: 碰撞火花
+      $name:zh-TW: 碰撞火花
+      $name:ja-JP: 衝突スパーク
+      $description: Spawn a brief burst of sparks where particles collide, making the physical
+        impact visible. Sparks are ordinary particles, so drag, gravity and vortices affect them
+        like anything else. Capped per frame, so dense collisions cannot flood the screen.
+      $description:zh-CN: 粒子相撞时在碰撞点迸出一小簇火花，让物理碰撞看得见。火花是普通粒子，
+        同样受阻力、重力与漩涡影响。每帧有生成上限，密集碰撞也不会刷屏。
+      $description:zh-TW: 粒子相撞時在碰撞點迸出一小簇火花，讓物理碰撞看得見。火花是普通粒子，
+        同樣受阻力、重力與漩渦影響。每幀有生成上限，密集碰撞也不會刷屏。
+      $description:ja-JP: 粒子が衝突する衝突点に短い火花を飛ばし、物理的な衝突を可視化します。
+        火花は通常の粒子なので、空気抵抗・重力・渦の影響もそのまま受けます。毎フレーム上限あり。
+    - spark_chance: 40
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_collision_spark: true}
+      $name: Spark Chance
+      $name:zh-CN: 火花概率
+      $name:zh-TW: 火花機率
+      $name:ja-JP: 火花確率
+      $description: Percentage chance that a collision produces sparks. Raise it for a busy, sparkly
+        look; lower it for occasional accents. 0 disables sparks even with Collision Spark on.
+      $description:zh-CN: 每次碰撞产生火花的概率。调高会显得热闹闪烁，调低则只是偶尔点缀。
+        设为 0 时即使开启碰撞火花也不会出现。
+      $description:zh-TW: 每次碰撞產生火花的機率。調高會顯得熱鬧閃爍，調低則只是偶爾點綴。
+        設為 0 時即使開啟碰撞火花也不會出現。
+      $description:ja-JP: 衝突のたびに火花が出る確率。上げると賑やかに、下げると時折アクセントに。
+        0 にすると衝突スパークを有効にしても出ません。
+    - spark_intensity: 100
+      #! $format: slider
+      #! $min: 0
+      #! $max: 300
+      #! $showIf: {enable_collision_spark: true}
+      $name: Spark Intensity
+      $name:zh-CN: 火花强度
+      $name:zh-TW: 火花強度
+      $name:ja-JP: 火花強度
+      $description: How many sparks a single collision produces and how fast they fly. 100 is the
+        baseline; 0 means collisions are silent even with Collision Spark enabled.
+      $description:zh-CN: 单次碰撞产生多少火花、以及飞得多快。100 为基准；设为 0 时即使开启碰撞火花也无声无息。
+      $description:zh-TW: 單次碰撞產生多少火花、以及飛得多快。100 為基準；設為 0 時即使開啟碰撞火花也無聲無息。
+      $description:ja-JP: 1 回の衝突で何個の火花が飛び、どの速さで飛ぶか。100 が基準。0 にすると
+        衝突スパークを有効にしても何も起きません。
+    $name: Interactions
+    $name:zh-CN: 粒子交互
+    $name:zh-TW: 粒子互動
+    $name:ja-JP: 相互作用
   $name: Particles
   $name:zh-CN: 粒子
   $name:zh-TW: 粒子
   $name:ja-JP: パーティクル
 
-- ShapesText:
-  - text_content: Hi
-    $name: Text Content
-    $name:zh-CN: 文字内容
-    $name:zh-TW: 文字內容
-    $name:ja-JP: テキスト内容
-    $description: Characters to scatter along the trail when particle shape is set to Text. Letters, digits,
-      CJK characters and emoji all work. Use ',' '，' '|' or '｜' to separate multiple entries; each entry
-      counts as one phrase and the phrases take turns appearing, and [tag] placeholders work too. Built-in
-      ones are [time], [day], [datetime] and [weekday]. An inline format such as [time:%H:%M] wins over
-      everything else. Escape with \[time] to get a literal "[time]"; an unknown id is kept verbatim so
-      typos stay visible.
-    $description:zh-CN: 粒子形状设为文字字符时沿拖尾散落的字符，支持字母、数字、汉字和 Emoji。多个词组之间用分隔符 ','、'，'、'|'
-      或 '｜' 隔开，每一段算一个词组，词组轮流出现。同时支持 [tag] 占位符：[time]、[day]、[datetime]、[weekday]。
-      内联格式优先级最高，例如 [time:%H:%M]。写 \[time] 会输出字面 "[time]"；未知标签原样保留，方便发现拼写错误。
-    $description:zh-TW: 粒子形狀設為文字字元時沿拖尾散落的字元，支援字母、數字、漢字和 Emoji。多個詞組之間用分隔符 ','、'，'、'|'
-      或 '｜' 隔開，每一段算一個詞組，詞組輪流出現。同時支援 [tag] 佔位符：[time]、[day]、[datetime]、[weekday]。
-      內聯格式優先級最高，例如 [time:%H:%M]。寫 \[time] 會輸出字面 "[time]"；未知標籤原樣保留，方便發現拼寫錯誤。
-    $description:ja-JP: パーティクル形状をテキストに設定したときに軌跡に散らばる文字。英数字、漢字、絵文字に対応します。
-      複数の語句は ',' '，' '|' '｜' で区切ります。区切った各エントリが1つのフレーズとなり、フレーズは順番に切り替わります。
-      タグ形式のプレースホルダにも対応（[time] [day] [datetime] [weekday]）。[time:%H:%M] のようなインライン形式が
-      最優先。\[time] と書くとリテラルの "[time]" になります。未知のタグはそのまま表示されるため誤字に気づけます。
-  - text_tag_mode: dynamic
-    $name: Tag Update Mode
-    $name:zh-CN: 标签更新模式
-    $name:zh-TW: 標籤更新模式
-    $name:ja-JP: タグ更新モード
-    $options:
-    - static: Static (freeze at read)
-    - dynamic: Dynamic (follow changes)
-    $options:zh-CN:
-    - static: 静态（读到即冻结）
-    - dynamic: 动态（跟随变化）
-    $options:zh-TW:
-    - static: 靜態（讀到即凍結）
-    - dynamic: 動態（跟隨變化）
-    $options:ja-JP:
-    - static: 静的（読み取り時に固定）
-    - dynamic: 動的（変化に追従）
-    $description: Whether [tag] values keep updating or are frozen at the value first read. Format priority
-      (highest first) is inline > this mode's per-tag setting > the ISO 8601 default. Switching back to
-      static re-freezes, since changing either mode or format invalidates the frozen values.
-    $description:zh-CN: 标签值的更新方式：是持续更新，还是冻结在首次读取到的值。格式优先级（高→低）：内联 > 本节的每标签
-      设置 > ISO 8601 默认。改回静态会重新冻结——修改模式或格式都会让已冻结的值失效。
-    $description:zh-TW: 標籤值的更新方式：是持續更新，還是凍結在首次讀取到的值。格式優先級（高→低）：內聯 > 本節的每標籤
-      設定 > ISO 8601 預設。改回靜態會重新凍結——修改模式或格式都會讓已凍結的值失效。
-    $description:ja-JP: タグ値の扱い：更新し続けるか、最初に読み取った値で固定するか。書式の優先度（高→低）はインライン >
-      このモードのタグ別設定 > ISO 8601 既定値。モードや書式を変更すると固定値は破棄される。
-  - text_tag_time_format: ''
-    $name: '[time] Format'
-    $name:zh-CN: '[time] 格式'
-    $name:zh-TW: '[time] 格式'
-    $name:ja-JP: '[time] 形式'
-    $description: strftime format for [time]. Empty uses ISO 8601 (HH:MM:SS). Supported specifiers are %H %I
-      %M %S %p %Y %y %m %b %B %d %a %A %j %U %W %w %c %x %X %z %Z %%, plus aliases %T(=HH:MM:SS) %R(=HH:MM)
-      %F(=YYYY-MM-DD) %D(=MM/DD/YY). Anything else renders empty and is logged. %a/%b use the C locale, so
-      they are always English.
-    $description:zh-CN: 时间格式：strftime 格式串，留空使用 ISO 8601（时:分:秒）。支持 %H %I %M %S %p %Y %y %m %b %B
-      %d %a %A %j %U %W %w %c %x %X %z %Z %%，以及别名 %T(=时:分:秒) %R(=时:分) %F(=年-月-日) %D(=月/日/年)。
-      其余说明符输出为空并写入日志。%a/%b 固定使用 C locale，输出恒为英文。
-    $description:zh-TW: 時間格式：strftime 格式串，留空使用 ISO 8601（時:分:秒）。支援 %H %I %M %S %p %Y %y %m %b %B
-      %d %a %A %j %U %W %w %c %x %X %z %Z %%，以及別名 %T(=時:分:秒) %R(=時:分) %F(=年-月-日) %D(=月/日/年)。
-      其餘說明符輸出為空並寫入日誌。%a/%b 固定使用 C locale，輸出恆為英文。
-    $description:ja-JP: 時刻書式：strftime 書式。空欄なら ISO 8601（時:分:秒）。%H %I %M %S %p %Y %y %m %b %B %d %a %A
-      %j %U %W %w %c %x %X %z %Z %% と別名 %T(=時:分:秒) %R(=時:分) %F(=年-月-日) %D(=月/日/年) に対応。
-      その他は空文字になりログに記録される。%a/%b は C ロケール固定。
-  - text_tag_day_format: ''
-    $name: '[day] Format'
-    $name:zh-CN: '[day] 格式'
-    $name:zh-TW: '[day] 格式'
-    $name:ja-JP: '[day] 形式'
-    $description: strftime format for [day]. Empty uses ISO 8601 (YYYY-MM-DD). Same supported set as [time];
-      %Y %m %d %b %B %a %A %j %U %W %w are the useful ones. Anything else renders empty and is logged.
-    $description:zh-CN: 日期格式：strftime 格式串，留空使用 ISO 8601（年-月-日）。支持集与时间格式相同，常用 %Y %m %d
-      %b %B %a %A %j %U %W %w。其余说明符输出为空并写入日志。
-    $description:zh-TW: 日期格式：strftime 格式串，留空使用 ISO 8601（年-月-日）。支援集與時間格式相同，常用 %Y %m %d
-      %b %B %a %A %j %U %W %w。其餘說明符輸出為空並寫入日誌。
-    $description:ja-JP: 日付書式：strftime 書式。空欄なら ISO 8601（年-月-日）。対応書式は時刻と共通、よく使うのは
-      %Y %m %d %b %B %a %A %j %U %W %w。その他は空文字になりログに記録される。
-  - text_font_size: 24
-    $name: Font Size
-    $name:zh-CN: 字号
-    $name:zh-TW: 字級
-    $name:ja-JP: フォントサイズ
-    $description: Character on-screen size in pixels (10-200) when particle shape is Text.
-    $description:zh-CN: 粒子形状设为文字字符时的字符屏幕大小（像素，10-200）。
-    $description:zh-TW: 粒子形狀設為文字字元時的螢幕大小（像素，10-200）。
-    $description:ja-JP: パーティクル形状をテキストに設定時の文字の画面サイズ（ピクセル、10-200）。
-  - text_atlas_ss: 2x
-    $name: Text Atlas Supersampling
-    $name:zh-CN: 文字图集超采样
-    $name:zh-TW: 文字圖集超取樣
-    $name:ja-JP: テキストアトラス超解像
-    $description: Resolution multiplier for the offscreen glyph atlas. Higher values keep text/emoji crisp when particles are large, at the cost of VRAM and rebuild time.
-    $description:zh-CN: 离屏字形图集的分辨率倍数。数值越高，大尺寸文字/Emoji 越清晰，代价是显存占用与重建耗时。
-    $description:zh-TW: 離屏字形圖集的解析度倍數。數值越高，大尺寸文字/Emoji 越清晰，代價是顯存佔用與重建耗時。
-    $description:ja-JP: グリフアトラスの解像度倍率。大きいほど大きな文字/絵文字が鮮明になります（VRAMと再構築時間が増加）。
-    $options:
-    - 1x: 1x
-    - 2x: 2x
-    - 3x: 3x
-    - 4x: 4x
-    $options:zh-CN:
-    - 1x: 1x
-    - 2x: 2x
-    - 3x: 3x
-    - 4x: 4x
-    $options:zh-TW:
-    - 1x: 1x
-    - 2x: 2x
-    - 3x: 3x
-    - 4x: 4x
-    $options:ja-JP:
-    - 1x: 1x
-    - 2x: 2x
-    - 3x: 3x
-    - 4x: 4x
-  - enable_text_chunk: true
-    $name: Long Text Chunking
-    $name:zh-CN: 长句分段
-    $name:zh-TW: 長句分段
-    $name:ja-JP: 長文分割
-    $description: Split long text into short chunks and cycle through them, instead of rendering one long straight string. Emoji are kept intact.
-    $description:zh-CN: 将长句切分成短段并循环切换显示，避免一整句又直又长。Emoji 表情不会被切断。
-    $description:zh-TW: 將長句切分成短段並循環切換顯示，避免一整句又直又長。Emoji 表情不會被切斷。
-    $description:ja-JP: 長い文を短いチャンクに分割して循環表示し、一直手に長く表示されるのを防ぎます。絵文字は分断されません。
-  - text_chunk_mode: particle
-    $name: Chunk Cycle Mode
-    $name:zh-CN: 分段轮播模式
-    $name:zh-TW: 分段輪播模式
-    $name:ja-JP: チャンク切替モード
-    $description: "Per Particle: each particle cycles chunks on its own age (scattered fragments). Global Sync: all particles show and switch the same chunk together."
-    $description:zh-CN: 逐粒子：每个粒子按自身存活时间独立切换（散落碎片感）。全局同步：所有粒子同一时刻一起显示并切换同一段。
-    $description:zh-TW: 逐粒子：每個粒子按自身存活時間獨立切換（散落碎片感）。全域同步：所有粒子同一時刻一起顯示並切換同一段。
-    $description:ja-JP: パーティクル毎：各パーティクルが独自の経過時間で切替（散らばる破片風）。全体同期：全パーティクルが同時に同じチャンクを表示・切替。
-    $options:
-    - particle: Per Particle
-    - global: Global Sync
-    $options:zh-CN:
-    - particle: 逐粒子
-    - global: 全局同步
-    $options:zh-TW:
-    - particle: 逐粒子
-    - global: 全域同步
-    $options:ja-JP:
-    - particle: パーティクル毎
-    - global: 全体同期
-  - text_chunk_max: 3
-    $name: Max Chars Per Chunk
-    $name:zh-CN: 每段最多字数
-    $name:zh-TW: 每段最多字數
-    $name:ja-JP: 1チャンクの最大文字数
-    $description: Maximum number of characters per chunk (1-8). Longer text is split at this width.
-    $description:zh-CN: 每段最多显示几个字（1-8），超过此长度的文字按此宽度切分。
-    $description:zh-TW: 每段最多顯示幾個字（1-8），超過此長度的文字按此寬度切分。
-    $description:ja-JP: 1チャンクあたりの最大文字数（1-8）。この幅で長文を分割します。
-  - text_chunk_delay: 600
-    $name: Chunk Switch Delay (ms)
-    $name:zh-CN: 分段切换延迟（毫秒）
-    $name:zh-TW: 分段切換延遲（毫秒）
-    $name:ja-JP: チャンク切替間隔（ミリ秒）
-    $description: Time each chunk stays before switching to the next (100-3000 ms).
-    $description:zh-CN: 每段停留多久后切换到下一段（100-3000 毫秒）。
-    $description:zh-TW: 每段停留多久後切換到下一段（100-3000 毫秒）。
-    $description:ja-JP: 次のチャンクへ切り替わるまでの表示時間（100-3000 ミリ秒）。
-  - text_offset_x: 0
-    $name: Text Offset X
-    $name:zh-CN: 文字水平偏移
-    $name:zh-TW: 文字水平偏移
-    $name:ja-JP: テキスト左右オフセット
-    $description: Horizontal spawn offset of text particles relative to the cursor (-100 to 100 px).
-    $description:zh-CN: 文字粒子相对光标的水平生成位置偏移（-100 到 100 像素）。
-    $description:zh-TW: 文字粒子相對游標的水平生成位置偏移（-100 到 100 像素）。
-    $description:ja-JP: テキストパーティクルのカーソルに対する左右の生成オフセット（-100〜100 px）。
-  - text_offset_y: 0
-    $name: Text Offset Y
-    $name:zh-CN: 文字垂直偏移
-    $name:zh-TW: 文字垂直偏移
-    $name:ja-JP: テキスト上下オフセット
-    $description: Vertical spawn offset of text particles relative to the cursor (-100 to 100 px).
-    $description:zh-CN: 文字粒子相对光标的垂直生成位置偏移（-100 到 100 像素）。
-    $description:zh-TW: 文字粒子相對游標的垂直生成位置偏移（-100 到 100 像素）。
-    $description:ja-JP: テキストパーティクルのカーソルに対する上下の生成オフセット（-100〜100 px）。
-  - missile_idle_explode: false
-    $name: Craft Explode When Idle
-    $name:zh-CN: 静止时引爆飞行器
-    $name:zh-TW: 靜止時引爆飛行器
-    $name:ja-JP: 静止時に機体を爆発
-    $description: Rocket / missile shapes detonate when the pointer has been still for the delay below.
-      Only applies to the craft shapes, not to hearts or stars.
-    $description:zh-CN: 鼠标静止达到下方延迟后，火箭/导弹/光纤导弹会引爆。仅作用于飞行器类形状，爱心等不受影响。
-    $description:zh-TW: 滑鼠靜止達到下方延遲後，火箭/飛彈/光纖飛彈會引爆。僅作用於飛行器類形狀，愛心等不受影響。
-    $description:ja-JP: ポインタが下の時間だけ静止すると、ロケット/ミサイル/光ファイバーミサイルが爆発します。
-      対象は機体シェイプのみで、ハートなどには影響しません。
-  - missile_idle_delay: 400
-    $name: Idle Detonation Delay
-    $name:zh-CN: 引爆延迟
-    $name:zh-TW: 引爆延遲
-    $name:ja-JP: 爆発までの時間
-    $description: How long the pointer must stay still before craft shapes detonate (ms, 100-5000).
-    $description:zh-CN: 鼠标需静止多久才引爆飞行器（毫秒，100-5000）。
-    $description:zh-TW: 滑鼠需靜止多久才引爆飛行器（毫秒，100-5000）。
-    $description:ja-JP: 機体が爆発するまでにポインタが静止している必要がある時間（ミリ秒、100-5000）。
-  - missile_explode_particles: 12
-    $name: Explosion Particles
-    $name:zh-CN: 爆炸粒子数
-    $name:zh-TW: 爆炸粒子數
-    $name:ja-JP: 爆発パーティクル数
-    $description: Particles thrown out by each detonation (0-40). Set 0 to release no particles.
-    $description:zh-CN: 每次爆炸抛出的粒子数量（0-40），设为 0 则不释放粒子。
-    $description:zh-TW: 每次爆炸拋出的粒子數量（0-40），設為 0 則不釋放粒子。
-    $description:ja-JP: 爆発ごとに放出されるパーティクル数（0-40）。0 にすると粒子を出しません。
-  - missile_explode_fx: both
-    $name: Explosion Effect
-    $name:zh-CN: 爆炸特效
-    $name:zh-TW: 爆炸特效
-    $name:ja-JP: 爆発エフェクト
-    $options:
-    - particles: Particles
-    - shockwave: Shockwave Ring
-    - both: Particles + Shockwave
-    $options:zh-CN:
-    - particles: 仅粒子
-    - shockwave: 仅冲击波
-    - both: 粒子 + 冲击波
-    $options:zh-TW:
-    - particles: 僅粒子
-    - shockwave: 僅衝擊波
-    - both: 粒子 + 衝擊波
-    $options:ja-JP:
-    - particles: パーティクルのみ
-    - shockwave: 衝撃波のみ
-    - both: パーティクル + 衝撃波
-    $description: What a detonation emits. The shockwave reuses the click ripple style, so it follows
-      Click Effect Style if you also enabled click ripples.
-    $description:zh-CN: 爆炸时释放什么。冲击波复用点击波纹的绘制，因此会跟随点击效果样式的设置。
-    $description:zh-TW: 爆炸時釋放什麼。衝擊波複用點擊波紋的繪製，因此會跟隨點擊效果樣式的設定。
-    $description:ja-JP: 爆発時に何を放出するか。衝撃波はクリック波紋の描画を再利用するため、
-      クリック効果スタイルの設定に従います。
-  - shape_type: heart
-    $name: Shape Type
-    $name:zh-CN: 拖尾形状类型
-    $name:zh-TW: 拖尾形狀類型
-    $name:ja-JP: シェイプタイプ
-    $description: Shape used for Shape Trail mode.
-    $description:zh-CN: 形状拖尾模式下使用的形状。
-    $description:zh-TW: 形狀拖尾模式下使用的形狀。
-    $description:ja-JP: シェイプトレイルモードで使用する形状。
-    $options:
-    - heart: Heart
-    - star: Star
-    - hexagon: Hexagon
-    - circle: Circle
-    - diamond: Diamond
-    - triangle: Triangle
-    - flower: Flower
-    - pentagon: Pentagon
-    - hexagram: Hexagram
-    - rocket: Space Rocket
-    - missile: Missile
-    - fiber_missile: Fiber Missile
-    - random: Random Mix
-    $options:zh-CN:
-    - heart: 爱心
-    - star: 五角星
-    - hexagon: 六边形
-    - circle: 圆形
-    - diamond: 菱形
-    - triangle: 三角形
-    - flower: 花朵
-    - pentagon: 五边形
-    - hexagram: 六芒星
-    - rocket: 太空火箭
-    - missile: 导弹
-    - fiber_missile: 光纤导弹
-    - random: 随机混合
-    $options:zh-TW:
-    - heart: 愛心
-    - star: 五角星
-    - hexagon: 六邊形
-    - circle: 圓形
-    - diamond: 菱形
-    - triangle: 三角形
-    - flower: 花朵
-    - pentagon: 五邊形
-    - hexagram: 六芒星
-    - rocket: 太空火箭
-    - missile: 導彈
-    - fiber_missile: 光纖導彈
-    - random: 隨機混合
-    $options:ja-JP:
-    - heart: ハート
-    - star: スター
-    - hexagon: 六角形
-    - circle: サークル
-    - diamond: ダイヤ
-    - triangle: トライアングル
-    - flower: フラワー
-    - pentagon: 五角形
-    - hexagram: 六芒星
-    - rocket: ロケット
-    - missile: ミサイル
-    - fiber_missile: 光ファイバーミサイル
-    - random: ランダム
-  - shape_interval: 30
-    $name: Shape Interval
-    $name:zh-CN: 形状生成间隔
-    $name:zh-TW: 形狀生成間隔
-    $name:ja-JP: シェイプ間隔
-    $description: Distance between shapes in pixels (10-100).
-    $description:zh-CN: 形状之间的间隔距离（像素，10-100）。
-    $description:zh-TW: 形狀之間的間隔距離（像素，10-100）。
-    $description:ja-JP: 形状間の距離（ピクセル、10-100）。
-  - shape_random_offset: true
-    $name: Random Position Offset
-    $name:zh-CN: 随机位置微调
-    $name:zh-TW: 隨機位置微調
-    $name:ja-JP: ランダムオフセット
-    $description: Add small random offset to each shape position.
-    $description:zh-CN: 为每个形状位置添加小范围随机偏移，更自然。
-    $description:zh-TW: 為每個形狀位置添加小範圍隨機偏移，更自然。
-    $description:ja-JP: 各形状位置に小さなランダムオフセットを追加。
-  - shape_count: 1
-    $name: Shape Count
-    $name:zh-CN: 每次生成数量
-    $name:zh-TW: 每次生成數量
-    $name:ja-JP: 生成数
-    $description: Number of shapes per spawn (1-5).
-    $description:zh-CN: 每次生成的形状数量（1-5）。
-    $description:zh-TW: 每次生成的形狀數量（1-5）。
-    $description:ja-JP: 生成ごとの形状数（1-5）。
-  - shape_size: 12
-    $name: Shape Size
-    $name:zh-CN: 形状大小
-    $name:zh-TW: 形狀大小
-    $name:ja-JP: 形状サイズ
-    $description: Base size of shapes in pixels (5-60). Larger values help the slender rocket/missile shapes.
-    $description:zh-CN: 形状的基础大小（像素，5-60）。火箭/导弹这类细长形状建议调大。
-    $description:zh-TW: 形狀的基礎大小（像素，5-60）。火箭/飛彈這類細長形狀建議調大。
-    $description:ja-JP: 形状の基本サイズ（ピクセル、5-60）。ロケット/ミサイルのような細長い形は大きめがおすすめ。
-  - shape_lifetime: 800
-    $name: Shape Lifetime
-    $name:zh-CN: 形状存活时间
-    $name:zh-TW: 形狀存活時間
-    $name:ja-JP: 形状寿命
-    $description: How long each shape lasts (ms, 200-2000).
-    $description:zh-CN: 每个形状的存活时间（毫秒，200-2000）。
-    $description:zh-TW: 每個形狀的存活時間（毫秒，200-2000）。
-    $description:ja-JP: 各形状の持続時間（ms、200-2000）。
-  - dots_multiplier: 2
-    $name: Dot Chain Density
-    $name:zh-CN: 圆点链密度
-    $name:zh-TW: 圓點鏈密度
-    $name:ja-JP: ドット密度
-    $description: Dot count multiplier (1-5), higher = more smaller dots.
-    $description:zh-CN: 圆点链的小球数量倍率（1-5），越大小球越多越密。
-    $description:zh-TW: 圓點鏈的小球數量倍率（1-5），越大小球越多越密。
-    $description:ja-JP: ドット数の倍率（1-5）。大きいほど小さなドットが密に。
-  - dot_chain_size: 100
-    $name: Dot Chain Size
-    $name:zh-CN: 圆点大小
-    $name:zh-TW: 圓點大小
-    $name:ja-JP: ドットサイズ
-    $description: Size multiplier for dot chain trail (50-300).
-    $description:zh-CN: 圆点链拖尾的大小倍数（50-300）。
-    $description:zh-TW: 圓點鏈拖尾的大小倍數（50-300）。
-    $description:ja-JP: ドットチェーントレイルのサイズ倍率（50-300）。
-  - function_preset: sine
-    $name: Function Preset
-    $name:zh-CN: 函数预设
-    $name:zh-TW: 函數預設
-    $name:ja-JP: 関数プリセット
-    $description: Preset formula for Function Curve mode.
-    $description:zh-CN: 函数曲线模式的预设公式。
-    $description:zh-TW: 函數曲線模式的預設公式。
-    $description:ja-JP: 関数カーブモードのプリセット公式。
-    $options:
-    - sine: Sine Wave
-    - damped: Damped
-    - beat: Heartbeat
-    - swirl: Swirl
-    - custom: Custom
-    $options:zh-CN:
-    - sine: 标准正弦
-    - damped: 阻尼衰减
-    - beat: 心跳脉冲
-    - swirl: 双频漩涡
-    - custom: 自定义公式
-    $options:zh-TW:
-    - sine: 標準正弦
-    - damped: 阻尼衰減
-    - beat: 心跳脈衝
-    - swirl: 雙頻漩渦
-    - custom: 自訂公式
-    $options:ja-JP:
-    - sine: サイン波
-    - damped: 減衰
-    - beat: ハートビート
-    - swirl: スワール
-    - custom: カスタム
-  - custom_function: sin(d * 0.15) * 8
-    $name: Custom Function
-    $name:zh-CN: 自定义函数公式
-    $name:zh-TW: 自訂函數公式
-    $name:ja-JP: カスタム関数
-    $description: "Variables: t(0-1) d(distance) time(sec); Functions: sin cos exp sqrt abs."
-    $description:zh-CN: "变量 t(0-1) d(距离) time(秒)；函数 sin cos exp sqrt abs。"
-    $description:zh-TW: "變數 t(0-1) d(距離) time(秒)；函數 sin cos exp sqrt abs。"
-    $description:ja-JP: "変数: t(0-1) d(距離) time(秒); 関数: sin cos exp sqrt abs。"
-  - wave_amplitude: 8
-    $name: Wave Amplitude
-    $name:zh-CN: 波浪幅度
-    $name:zh-TW: 波浪幅度
-    $name:ja-JP: 波の振幅
-    $description: Wave amplitude in pixels.
-    $description:zh-CN: 波浪曲线的振幅（像素）。
-    $description:zh-TW: 波浪曲線的振幅（像素）。
-    $description:ja-JP: 波の振幅（ピクセル）。
-  - wave_frequency: 15
-    $name: Wave Frequency
-    $name:zh-CN: 波浪频率
-    $name:zh-TW: 波浪頻率
-    $name:ja-JP: 波の周波数
-    $description: Wave frequency (3-60, higher = denser waves).
-    $description:zh-CN: 波浪曲线的频率（3-60，越大波浪越密）。
-    $description:zh-TW: 波浪曲線的頻率（3-60，越大波浪越密）。
-    $description:ja-JP: 波の周波数（3-60、大きいほど密）。
+- Shapes:
+  - ShapeTrail:
+    - shape_type: heart
+      #! $showIf: {Trail.Shape.trail_shape: shapes}
+      $name: Shape Type
+      $name:zh-CN: 拖尾形状类型
+      $name:zh-TW: 拖尾形狀類型
+      $name:ja-JP: シェイプタイプ
+      $description: Shape used for Shape Trail mode.
+      $description:zh-CN: 形状拖尾模式下使用的形状。
+      $description:zh-TW: 形狀拖尾模式下使用的形狀。
+      $description:ja-JP: シェイプトレイルモードで使用する形状。
+      $options:
+      - heart: Heart
+      - star: Star
+      - hexagon: Hexagon
+      - circle: Circle
+      - diamond: Diamond
+      - triangle: Triangle
+      - flower: Flower
+      - pentagon: Pentagon
+      - hexagram: Hexagram
+      - rocket: Space Rocket
+      - missile: Missile
+      - fiber_missile: Fiber Missile
+      - random: Random Mix
+      $options:zh-CN:
+      - heart: 爱心
+      - star: 五角星
+      - hexagon: 六边形
+      - circle: 圆形
+      - diamond: 菱形
+      - triangle: 三角形
+      - flower: 花朵
+      - pentagon: 五边形
+      - hexagram: 六芒星
+      - rocket: 太空火箭
+      - missile: 导弹
+      - fiber_missile: 光纤导弹
+      - random: 随机混合
+      $options:zh-TW:
+      - heart: 愛心
+      - star: 五角星
+      - hexagon: 六邊形
+      - circle: 圓形
+      - diamond: 菱形
+      - triangle: 三角形
+      - flower: 花朵
+      - pentagon: 五邊形
+      - hexagram: 六芒星
+      - rocket: 太空火箭
+      - missile: 導彈
+      - fiber_missile: 光纖導彈
+      - random: 隨機混合
+      $options:ja-JP:
+      - heart: ハート
+      - star: スター
+      - hexagon: 六角形
+      - circle: サークル
+      - diamond: ダイヤ
+      - triangle: トライアングル
+      - flower: フラワー
+      - pentagon: 五角形
+      - hexagram: 六芒星
+      - rocket: ロケット
+      - missile: ミサイル
+      - fiber_missile: 光ファイバーミサイル
+      - random: ランダム
+    - shape_interval: 30
+      #! $format: slider
+      #! $min: 10
+      #! $max: 100
+      #! $showIf: {Trail.Shape.trail_shape: shapes}
+      $name: Shape Interval
+      $name:zh-CN: 形状生成间隔
+      $name:zh-TW: 形狀生成間隔
+      $name:ja-JP: シェイプ間隔
+      $description: Distance between shapes in pixels (10-100).
+      $description:zh-CN: 形状之间的间隔距离（像素，10-100）。
+      $description:zh-TW: 形狀之間的間隔距離（像素，10-100）。
+      $description:ja-JP: 形状間の距離（ピクセル、10-100）。
+    - shape_random_offset: true
+      #! $showIf: {Trail.Shape.trail_shape: shapes}
+      $name: Random Position Offset
+      $name:zh-CN: 随机位置微调
+      $name:zh-TW: 隨機位置微調
+      $name:ja-JP: ランダムオフセット
+      $description: Add small random offset to each shape position.
+      $description:zh-CN: 为每个形状位置添加小范围随机偏移，更自然。
+      $description:zh-TW: 為每個形狀位置添加小範圍隨機偏移，更自然。
+      $description:ja-JP: 各形状位置に小さなランダムオフセットを追加。
+    - shape_count: 1
+      #! $format: slider
+      #! $min: 1
+      #! $max: 5
+      #! $showIf: {Trail.Shape.trail_shape: shapes}
+      $name: Shape Count
+      $name:zh-CN: 每次生成数量
+      $name:zh-TW: 每次生成數量
+      $name:ja-JP: 生成数
+      $description: Number of shapes per spawn (1-5).
+      $description:zh-CN: 每次生成的形状数量（1-5）。
+      $description:zh-TW: 每次生成的形狀數量（1-5）。
+      $description:ja-JP: 生成ごとの形状数（1-5）。
+    - shape_size: 12
+      #! $format: slider
+      #! $min: 5
+      #! $max: 60
+      #! $showIf: {Trail.Shape.trail_shape: shapes}
+      $name: Shape Size
+      $name:zh-CN: 形状大小
+      $name:zh-TW: 形狀大小
+      $name:ja-JP: 形状サイズ
+      $description: Base size of shapes in pixels (5-60). Larger values help the slender rocket/missile shapes.
+      $description:zh-CN: 形状的基础大小（像素，5-60）。火箭/导弹这类细长形状建议调大。
+      $description:zh-TW: 形狀的基礎大小（像素，5-60）。火箭/飛彈這類細長形狀建議調大。
+      $description:ja-JP: 形状の基本サイズ（ピクセル、5-60）。ロケット/ミサイルのような細長い形は大きめがおすすめ。
+    - shape_lifetime: 800
+      #! $format: slider
+      #! $min: 200
+      #! $max: 2000
+      #! $showIf: {Trail.Shape.trail_shape: shapes}
+      $name: Shape Lifetime
+      $name:zh-CN: 形状存活时间
+      $name:zh-TW: 形狀存活時間
+      $name:ja-JP: 形状寿命
+      $description: How long each shape lasts (ms, 200-2000).
+      $description:zh-CN: 每个形状的存活时间（毫秒，200-2000）。
+      $description:zh-TW: 每個形狀的存活時間（毫秒，200-2000）。
+      $description:ja-JP: 各形状の持続時間（ms、200-2000）。
+    - missile_idle_explode: false
+      #! $showIf: {Trail.Shape.trail_shape: shapes}
+      $name: Craft Explode When Idle
+      $name:zh-CN: 静止时引爆飞行器
+      $name:zh-TW: 靜止時引爆飛行器
+      $name:ja-JP: 静止時に機体を爆発
+      $description: Rocket / missile shapes detonate when the pointer has been still for the delay below.
+        Only applies to the craft shapes, not to hearts or stars.
+      $description:zh-CN: 鼠标静止达到下方延迟后，火箭/导弹/光纤导弹会引爆。仅作用于飞行器类形状，爱心等不受影响。
+      $description:zh-TW: 滑鼠靜止達到下方延遲後，火箭/飛彈/光纖飛彈會引爆。僅作用於飛行器類形狀，愛心等不受影響。
+      $description:ja-JP: ポインタが下の時間だけ静止すると、ロケット/ミサイル/光ファイバーミサイルが爆発します。
+        対象は機体シェイプのみで、ハートなどには影響しません。
+    - missile_idle_delay: 400
+      #! $format: slider
+      #! $min: 100
+      #! $max: 5000
+      #! $showIf: {missile_idle_explode: true}
+      $name: Idle Detonation Delay
+      $name:zh-CN: 引爆延迟
+      $name:zh-TW: 引爆延遲
+      $name:ja-JP: 爆発までの時間
+      $description: How long the pointer must stay still before craft shapes detonate (ms, 100-5000).
+      $description:zh-CN: 鼠标需静止多久才引爆飞行器（毫秒，100-5000）。
+      $description:zh-TW: 滑鼠需靜止多久才引爆飛行器（毫秒，100-5000）。
+      $description:ja-JP: 機体が爆発するまでにポインタが静止している必要がある時間（ミリ秒、100-5000）。
+    - missile_explode_particles: 12
+      #! $format: slider
+      #! $min: 0
+      #! $max: 40
+      #! $showIf: {missile_idle_explode: true}
+      $name: Explosion Particles
+      $name:zh-CN: 爆炸粒子数
+      $name:zh-TW: 爆炸粒子數
+      $name:ja-JP: 爆発パーティクル数
+      $description: Particles thrown out by each detonation (0-40). Set 0 to release no particles.
+      $description:zh-CN: 每次爆炸抛出的粒子数量（0-40），设为 0 则不释放粒子。
+      $description:zh-TW: 每次爆炸拋出的粒子數量（0-40），設為 0 則不釋放粒子。
+      $description:ja-JP: 爆発ごとに放出されるパーティクル数（0-40）。0 にすると粒子を出しません。
+    - missile_explode_fx: both
+      #! $showIf: {missile_idle_explode: true}
+      $name: Explosion Effect
+      $name:zh-CN: 爆炸特效
+      $name:zh-TW: 爆炸特效
+      $name:ja-JP: 爆発エフェクト
+      $options:
+      - particles: Particles
+      - shockwave: Shockwave Ring
+      - both: Particles + Shockwave
+      $options:zh-CN:
+      - particles: 仅粒子
+      - shockwave: 仅冲击波
+      - both: 粒子 + 冲击波
+      $options:zh-TW:
+      - particles: 僅粒子
+      - shockwave: 僅衝擊波
+      - both: 粒子 + 衝擊波
+      $options:ja-JP:
+      - particles: パーティクルのみ
+      - shockwave: 衝撃波のみ
+      - both: パーティクル + 衝撃波
+      $description: What a detonation emits. The shockwave reuses the click ripple style, so it follows
+        Click Effect Style if you also enabled click ripples.
+      $description:zh-CN: 爆炸时释放什么。冲击波复用点击波纹的绘制，因此会跟随点击效果样式的设置。
+      $description:zh-TW: 爆炸時釋放什麼。衝擊波複用點擊波紋的繪製，因此會跟隨點擊效果樣式的設定。
+      $description:ja-JP: 爆発時に何を放出するか。衝撃波はクリック波紋の描画を再利用するため、
+        クリック効果スタイルの設定に従います。
+    $name: Shape Trail
+    $name:zh-CN: 形状拖尾
+    $name:zh-TW: 形狀拖尾
+    $name:ja-JP: 形状トレイル
+  - TextParticles:
+    - text_content: Hi
+      #! $showIf: {Particles.Emission.particle_shape: text}
+      $name: Text Content
+      $name:zh-CN: 文字内容
+      $name:zh-TW: 文字內容
+      $name:ja-JP: テキスト内容
+      $description: Characters to scatter along the trail when particle shape is set to Text. Letters, digits,
+        CJK characters and emoji all work. Use ',' '，' '|' or '｜' to separate multiple entries; each entry
+        counts as one phrase and the phrases take turns appearing, and [tag] placeholders work too. Built-in
+        ones are [time], [day], [datetime] and [weekday]. An inline format such as [time:%H:%M] wins over
+        everything else. Escape with \[time] to get a literal "[time]"; an unknown id is kept verbatim so
+        typos stay visible.
+      $description:zh-CN: 粒子形状设为文字字符时沿拖尾散落的字符，支持字母、数字、汉字和 Emoji。多个词组之间用分隔符 ','、'，'、'|'
+        或 '｜' 隔开，每一段算一个词组，词组轮流出现。同时支持 [tag] 占位符：[time]、[day]、[datetime]、[weekday]。
+        内联格式优先级最高，例如 [time:%H:%M]。写 \[time] 会输出字面 "[time]"；未知标签原样保留，方便发现拼写错误。
+      $description:zh-TW: 粒子形狀設為文字字元時沿拖尾散落的字元，支援字母、數字、漢字和 Emoji。多個詞組之間用分隔符 ','、'，'、'|'
+        或 '｜' 隔開，每一段算一個詞組，詞組輪流出現。同時支援 [tag] 佔位符：[time]、[day]、[datetime]、[weekday]。
+        內聯格式優先級最高，例如 [time:%H:%M]。寫 \[time] 會輸出字面 "[time]"；未知標籤原樣保留，方便發現拼寫錯誤。
+      $description:ja-JP: パーティクル形状をテキストに設定したときに軌跡に散らばる文字。英数字、漢字、絵文字に対応します。
+        複数の語句は ',' '，' '|' '｜' で区切ります。区切った各エントリが1つのフレーズとなり、フレーズは順番に切り替わります。
+        タグ形式のプレースホルダにも対応（[time] [day] [datetime] [weekday]）。[time:%H:%M] のようなインライン形式が
+        最優先。\[time] と書くとリテラルの "[time]" になります。未知のタグはそのまま表示されるため誤字に気づけます。
+    - text_tag_mode: dynamic
+      #! $showIf: {Particles.Emission.particle_shape: text}
+      $name: Tag Update Mode
+      $name:zh-CN: 标签更新模式
+      $name:zh-TW: 標籤更新模式
+      $name:ja-JP: タグ更新モード
+      $options:
+      - static: Static (freeze at read)
+      - dynamic: Dynamic (follow changes)
+      $options:zh-CN:
+      - static: 静态（读到即冻结）
+      - dynamic: 动态（跟随变化）
+      $options:zh-TW:
+      - static: 靜態（讀到即凍結）
+      - dynamic: 動態（跟隨變化）
+      $options:ja-JP:
+      - static: 静的（読み取り時に固定）
+      - dynamic: 動的（変化に追従）
+      $description: Whether [tag] values keep updating or are frozen at the value first read. Format priority
+        (highest first) is inline > this mode's per-tag setting > the ISO 8601 default. Switching back to
+        static re-freezes, since changing either mode or format invalidates the frozen values.
+      $description:zh-CN: 标签值的更新方式：是持续更新，还是冻结在首次读取到的值。格式优先级（高→低）：内联 > 本节的每标签
+        设置 > ISO 8601 默认。改回静态会重新冻结——修改模式或格式都会让已冻结的值失效。
+      $description:zh-TW: 標籤值的更新方式：是持續更新，還是凍結在首次讀取到的值。格式優先級（高→低）：內聯 > 本節的每標籤
+        設定 > ISO 8601 預設。改回靜態會重新凍結——修改模式或格式都會讓已凍結的值失效。
+      $description:ja-JP: タグ値の扱い：更新し続けるか、最初に読み取った値で固定するか。書式の優先度（高→低）はインライン >
+        このモードのタグ別設定 > ISO 8601 既定値。モードや書式を変更すると固定値は破棄される。
+    - text_tag_time_format: ''
+      #! $showIf: {Particles.Emission.particle_shape: text, text_tag_mode: dynamic}
+      $name: '[time] Format'
+      $name:zh-CN: '[time] 格式'
+      $name:zh-TW: '[time] 格式'
+      $name:ja-JP: '[time] 形式'
+      $description: strftime format for [time]. Empty uses ISO 8601 (HH:MM:SS). Supported specifiers are %H %I
+        %M %S %p %Y %y %m %b %B %d %a %A %j %U %W %w %c %x %X %z %Z %%, plus aliases %T(=HH:MM:SS) %R(=HH:MM)
+        %F(=YYYY-MM-DD) %D(=MM/DD/YY). Anything else renders empty and is logged. %a/%b use the C locale, so
+        they are always English.
+      $description:zh-CN: 时间格式：strftime 格式串，留空使用 ISO 8601（时:分:秒）。支持 %H %I %M %S %p %Y %y %m %b %B
+        %d %a %A %j %U %W %w %c %x %X %z %Z %%，以及别名 %T(=时:分:秒) %R(=时:分) %F(=年-月-日) %D(=月/日/年)。
+        其余说明符输出为空并写入日志。%a/%b 固定使用 C locale，输出恒为英文。
+      $description:zh-TW: 時間格式：strftime 格式串，留空使用 ISO 8601（時:分:秒）。支援 %H %I %M %S %p %Y %y %m %b %B
+        %d %a %A %j %U %W %w %c %x %X %z %Z %%，以及別名 %T(=時:分:秒) %R(=時:分) %F(=年-月-日) %D(=月/日/年)。
+        其餘說明符輸出為空並寫入日誌。%a/%b 固定使用 C locale，輸出恆為英文。
+      $description:ja-JP: 時刻書式：strftime 書式。空欄なら ISO 8601（時:分:秒）。%H %I %M %S %p %Y %y %m %b %B %d %a %A
+        %j %U %W %w %c %x %X %z %Z %% と別名 %T(=時:分:秒) %R(=時:分) %F(=年-月-日) %D(=月/日/年) に対応。
+        その他は空文字になりログに記録される。%a/%b は C ロケール固定。
+    - text_tag_day_format: ''
+      #! $showIf: {Particles.Emission.particle_shape: text, text_tag_mode: dynamic}
+      $name: '[day] Format'
+      $name:zh-CN: '[day] 格式'
+      $name:zh-TW: '[day] 格式'
+      $name:ja-JP: '[day] 形式'
+      $description: strftime format for [day]. Empty uses ISO 8601 (YYYY-MM-DD). Same supported set as [time];
+        %Y %m %d %b %B %a %A %j %U %W %w are the useful ones. Anything else renders empty and is logged.
+      $description:zh-CN: 日期格式：strftime 格式串，留空使用 ISO 8601（年-月-日）。支持集与时间格式相同，常用 %Y %m %d
+        %b %B %a %A %j %U %W %w。其余说明符输出为空并写入日志。
+      $description:zh-TW: 日期格式：strftime 格式串，留空使用 ISO 8601（年-月-日）。支援集與時間格式相同，常用 %Y %m %d
+        %b %B %a %A %j %U %W %w。其餘說明符輸出為空並寫入日誌。
+      $description:ja-JP: 日付書式：strftime 書式。空欄なら ISO 8601（年-月-日）。対応書式は時刻と共通、よく使うのは
+        %Y %m %d %b %B %a %A %j %U %W %w。その他は空文字になりログに記録される。
+    - text_font_size: 24
+      #! $format: slider
+      #! $min: 10
+      #! $max: 200
+      #! $showIf: {Particles.Emission.particle_shape: text}
+      $name: Font Size
+      $name:zh-CN: 字号
+      $name:zh-TW: 字級
+      $name:ja-JP: フォントサイズ
+      $description: Character on-screen size in pixels (10-200) when particle shape is Text.
+      $description:zh-CN: 粒子形状设为文字字符时的字符屏幕大小（像素，10-200）。
+      $description:zh-TW: 粒子形狀設為文字字元時的螢幕大小（像素，10-200）。
+      $description:ja-JP: パーティクル形状をテキストに設定時の文字の画面サイズ（ピクセル、10-200）。
+    - text_atlas_ss: 2x
+      #! $showIf: {Particles.Emission.particle_shape: text}
+      $name: Text Atlas Supersampling
+      $name:zh-CN: 文字图集超采样
+      $name:zh-TW: 文字圖集超取樣
+      $name:ja-JP: テキストアトラス超解像
+      $description: Resolution multiplier for the offscreen glyph atlas. Higher values keep text/emoji crisp when particles are large, at the cost of VRAM and rebuild time.
+      $description:zh-CN: 离屏字形图集的分辨率倍数。数值越高，大尺寸文字/Emoji 越清晰，代价是显存占用与重建耗时。
+      $description:zh-TW: 離屏字形圖集的解析度倍數。數值越高，大尺寸文字/Emoji 越清晰，代價是顯存佔用與重建耗時。
+      $description:ja-JP: グリフアトラスの解像度倍率。大きいほど大きな文字/絵文字が鮮明になります（VRAMと再構築時間が増加）。
+      $options:
+      - 1x: 1x
+      - 2x: 2x
+      - 3x: 3x
+      - 4x: 4x
+      $options:zh-CN:
+      - 1x: 1x
+      - 2x: 2x
+      - 3x: 3x
+      - 4x: 4x
+      $options:zh-TW:
+      - 1x: 1x
+      - 2x: 2x
+      - 3x: 3x
+      - 4x: 4x
+      $options:ja-JP:
+      - 1x: 1x
+      - 2x: 2x
+      - 3x: 3x
+      - 4x: 4x
+    - enable_text_chunk: true
+      #! $showIf: {Particles.Emission.particle_shape: text}
+      $name: Long Text Chunking
+      $name:zh-CN: 长句分段
+      $name:zh-TW: 長句分段
+      $name:ja-JP: 長文分割
+      $description: Split long text into short chunks and cycle through them, instead of rendering one long straight string. Emoji are kept intact.
+      $description:zh-CN: 将长句切分成短段并循环切换显示，避免一整句又直又长。Emoji 表情不会被切断。
+      $description:zh-TW: 將長句切分成短段並循環切換顯示，避免一整句又直又長。Emoji 表情不會被切斷。
+      $description:ja-JP: 長い文を短いチャンクに分割して循環表示し、一直手に長く表示されるのを防ぎます。絵文字は分断されません。
+    - text_chunk_mode: particle
+      #! $showIf: {enable_text_chunk: true}
+      $name: Chunk Cycle Mode
+      $name:zh-CN: 分段轮播模式
+      $name:zh-TW: 分段輪播模式
+      $name:ja-JP: チャンク切替モード
+      $description: "Per Particle: each particle cycles chunks on its own age (scattered fragments). Global Sync: all particles show and switch the same chunk together."
+      $description:zh-CN: 逐粒子：每个粒子按自身存活时间独立切换（散落碎片感）。全局同步：所有粒子同一时刻一起显示并切换同一段。
+      $description:zh-TW: 逐粒子：每個粒子按自身存活時間獨立切換（散落碎片感）。全域同步：所有粒子同一時刻一起顯示並切換同一段。
+      $description:ja-JP: パーティクル毎：各パーティクルが独自の経過時間で切替（散らばる破片風）。全体同期：全パーティクルが同時に同じチャンクを表示・切替。
+      $options:
+      - particle: Per Particle
+      - global: Global Sync
+      $options:zh-CN:
+      - particle: 逐粒子
+      - global: 全局同步
+      $options:zh-TW:
+      - particle: 逐粒子
+      - global: 全域同步
+      $options:ja-JP:
+      - particle: パーティクル毎
+      - global: 全体同期
+    - text_chunk_max: 3
+      #! $format: slider
+      #! $min: 1
+      #! $max: 8
+      #! $showIf: {enable_text_chunk: true}
+      $name: Max Chars Per Chunk
+      $name:zh-CN: 每段最多字数
+      $name:zh-TW: 每段最多字數
+      $name:ja-JP: 1チャンクの最大文字数
+      $description: Maximum number of characters per chunk (1-8). Longer text is split at this width.
+      $description:zh-CN: 每段最多显示几个字（1-8），超过此长度的文字按此宽度切分。
+      $description:zh-TW: 每段最多顯示幾個字（1-8），超過此長度的文字按此寬度切分。
+      $description:ja-JP: 1チャンクあたりの最大文字数（1-8）。この幅で長文を分割します。
+    - text_chunk_delay: 600
+      #! $format: slider
+      #! $min: 100
+      #! $max: 3000
+      #! $showIf: {enable_text_chunk: true}
+      $name: Chunk Switch Delay (ms)
+      $name:zh-CN: 分段切换延迟（毫秒）
+      $name:zh-TW: 分段切換延遲（毫秒）
+      $name:ja-JP: チャンク切替間隔（ミリ秒）
+      $description: Time each chunk stays before switching to the next (100-3000 ms).
+      $description:zh-CN: 每段停留多久后切换到下一段（100-3000 毫秒）。
+      $description:zh-TW: 每段停留多久後切換到下一段（100-3000 毫秒）。
+      $description:ja-JP: 次のチャンクへ切り替わるまでの表示時間（100-3000 ミリ秒）。
+    - text_offset_x: 0
+      #! $format: slider
+      #! $min: -100
+      #! $max: 100
+      #! $showIf: {Particles.Emission.particle_shape: text}
+      $name: Text Offset X
+      $name:zh-CN: 文字水平偏移
+      $name:zh-TW: 文字水平偏移
+      $name:ja-JP: テキスト左右オフセット
+      $description: Horizontal spawn offset of text particles relative to the cursor (-100 to 100 px).
+      $description:zh-CN: 文字粒子相对光标的水平生成位置偏移（-100 到 100 像素）。
+      $description:zh-TW: 文字粒子相對游標的水平生成位置偏移（-100 到 100 像素）。
+      $description:ja-JP: テキストパーティクルのカーソルに対する左右の生成オフセット（-100〜100 px）。
+    - text_offset_y: 0
+      #! $format: slider
+      #! $min: -100
+      #! $max: 100
+      #! $showIf: {Particles.Emission.particle_shape: text}
+      $name: Text Offset Y
+      $name:zh-CN: 文字垂直偏移
+      $name:zh-TW: 文字垂直偏移
+      $name:ja-JP: テキスト上下オフセット
+      $description: Vertical spawn offset of text particles relative to the cursor (-100 to 100 px).
+      $description:zh-CN: 文字粒子相对光标的垂直生成位置偏移（-100 到 100 像素）。
+      $description:zh-TW: 文字粒子相對游標的垂直生成位置偏移（-100 到 100 像素）。
+      $description:ja-JP: テキストパーティクルのカーソルに対する上下の生成オフセット（-100〜100 px）。
+    $name: Text Particles
+    $name:zh-CN: 文字粒子
+    $name:zh-TW: 文字粒子
+    $name:ja-JP: テキストパーティクル
+  - DotsWave:
+    - dots_multiplier: 2
+      #! $format: slider
+      #! $min: 1
+      #! $max: 5
+      #! $showIf: {Trail.Shape.trail_shape: dots}
+      $name: Dot Chain Density
+      $name:zh-CN: 圆点链密度
+      $name:zh-TW: 圓點鏈密度
+      $name:ja-JP: ドット密度
+      $description: Dot count multiplier (1-5), higher = more smaller dots.
+      $description:zh-CN: 圆点链的小球数量倍率（1-5），越大小球越多越密。
+      $description:zh-TW: 圓點鏈的小球數量倍率（1-5），越大小球越多越密。
+      $description:ja-JP: ドット数の倍率（1-5）。大きいほど小さなドットが密に。
+    - dot_chain_size: 100
+      #! $format: slider
+      #! $min: 50
+      #! $max: 300
+      #! $showIf: {Trail.Shape.trail_shape: dots}
+      $name: Dot Chain Size
+      $name:zh-CN: 圆点大小
+      $name:zh-TW: 圓點大小
+      $name:ja-JP: ドットサイズ
+      $description: Size multiplier for dot chain trail (50-300).
+      $description:zh-CN: 圆点链拖尾的大小倍数（50-300）。
+      $description:zh-TW: 圓點鏈拖尾的大小倍數（50-300）。
+      $description:ja-JP: ドットチェーントレイルのサイズ倍率（50-300）。
+    - wave_amplitude: 8
+      #! $format: slider
+      #! $min: 1
+      #! $max: 40
+      #! $showIf: {Trail.Shape.trail_shape: wave}
+      $name: Wave Amplitude
+      $name:zh-CN: 波浪幅度
+      $name:zh-TW: 波浪幅度
+      $name:ja-JP: 波の振幅
+      $description: Wave amplitude in pixels.
+      $description:zh-CN: 波浪曲线的振幅（像素）。
+      $description:zh-TW: 波浪曲線的振幅（像素）。
+      $description:ja-JP: 波の振幅（ピクセル）。
+    - wave_frequency: 15
+      #! $format: slider
+      #! $min: 3
+      #! $max: 60
+      #! $showIf: {Trail.Shape.trail_shape: wave}
+      $name: Wave Frequency
+      $name:zh-CN: 波浪频率
+      $name:zh-TW: 波浪頻率
+      $name:ja-JP: 波の周波数
+      $description: Wave frequency (3-60, higher = denser waves).
+      $description:zh-CN: 波浪曲线的频率（3-60，越大波浪越密）。
+      $description:zh-TW: 波浪曲線的頻率（3-60，越大波浪越密）。
+      $description:ja-JP: 波の周波数（3-60、大きいほど密）。
+    $name: Dots & Wave
+    $name:zh-CN: 圆点与波浪
+    $name:zh-TW: 圓點與波浪
+    $name:ja-JP: ドットと波
+  - FunctionCurve:
+    - function_preset: sine
+      #! $showIf: {Trail.Shape.trail_shape: function}
+      $name: Function Preset
+      $name:zh-CN: 函数预设
+      $name:zh-TW: 函數預設
+      $name:ja-JP: 関数プリセット
+      $description: Preset formula for Function Curve mode.
+      $description:zh-CN: 函数曲线模式的预设公式。
+      $description:zh-TW: 函數曲線模式的預設公式。
+      $description:ja-JP: 関数カーブモードのプリセット公式。
+      $options:
+      - sine: Sine Wave
+      - damped: Damped
+      - beat: Heartbeat
+      - swirl: Swirl
+      - custom: Custom
+      $options:zh-CN:
+      - sine: 标准正弦
+      - damped: 阻尼衰减
+      - beat: 心跳脉冲
+      - swirl: 双频漩涡
+      - custom: 自定义公式
+      $options:zh-TW:
+      - sine: 標準正弦
+      - damped: 阻尼衰減
+      - beat: 心跳脈衝
+      - swirl: 雙頻漩渦
+      - custom: 自訂公式
+      $options:ja-JP:
+      - sine: サイン波
+      - damped: 減衰
+      - beat: ハートビート
+      - swirl: スワール
+      - custom: カスタム
+    - custom_function: sin(d * 0.15) * 8
+      #! $showIf: {Trail.Shape.trail_shape: function, function_preset: custom}
+      $name: Custom Function
+      $name:zh-CN: 自定义函数公式
+      $name:zh-TW: 自訂函數公式
+      $name:ja-JP: カスタム関数
+      $description: "Variables: t(0-1) d(distance) time(sec); Functions: sin cos exp sqrt abs."
+      $description:zh-CN: "变量 t(0-1) d(距离) time(秒)；函数 sin cos exp sqrt abs。"
+      $description:zh-TW: "變數 t(0-1) d(距離) time(秒)；函數 sin cos exp sqrt abs。"
+      $description:ja-JP: "変数: t(0-1) d(距離) time(秒); 関数: sin cos exp sqrt abs。"
+    $name: Function Curve
+    $name:zh-CN: 函数曲线
+    $name:zh-TW: 函數曲線
+    $name:ja-JP: 関数カーブ
   $name: Shapes & Text
   $name:zh-CN: 形状与文字
   $name:zh-TW: 形狀與文字
   $name:ja-JP: 図形とテキスト
 
+- Rendering:
+  - GlowOutline:
+    - enable_glow: true
+      $name: Micro Glow
+      $name:zh-CN: 微发光
+      $name:zh-TW: 微發光
+      $name:ja-JP: マイクログロー
+      $description: Soft outer glow around the trail.
+      $description:zh-CN: 拖尾外圈柔和发光效果。
+      $description:zh-TW: 拖尾外圈柔和發光效果。
+      $description:ja-JP: トレイル周囲のソフトなグロー。
+    - glow_intensity: 40
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_glow: true}
+      $name: Glow Intensity
+      $name:zh-CN: 发光强度
+      $name:zh-TW: 發光強度
+      $name:ja-JP: グロー強度
+      $description: Glow radius and brightness (0-100).
+      $description:zh-CN: 发光范围和亮度（0-100）。
+      $description:zh-TW: 發光範圍和亮度（0-100）。
+      $description:ja-JP: グローの半径と明るさ（0-100）。
+    - enhanced_glow: true
+      #! $showIf: {enable_glow: true}
+      $name: Enhanced Glow
+      $name:zh-CN: 增强发光
+      $name:zh-TW: 增強發光
+      $name:ja-JP: 拡張グロー
+      $description: Dual-layer halo (outer + inner) for softer glow.
+      $description:zh-CN: 双层光晕（外晕+内辉），发光更柔和自然。
+      $description:zh-TW: 雙層光暈（外暈+內輝），發光更柔和自然。
+      $description:ja-JP: 二重ハロー（外側+内側）でより柔らかいグロー。
+    - enable_trail_stroke: true
+      $name: Trail Stroke
+      $name:zh-CN: 拖尾描边
+      $name:zh-TW: 拖尾描邊
+      $name:ja-JP: トレイルストローク
+      $description: Outline along the trail edges. Shares stroke color/alpha with particle stroke.
+      $description:zh-CN: 沿拖尾边缘的描边轮廓。描边颜色/透明度与粒子描边共用。
+      $description:zh-TW: 沿拖尾邊緣的描邊輪廓。描邊顏色/透明度與粒子描邊共用。
+      $description:ja-JP: トレイル縁のストローク。色/透明度は粒子ストロークと共用。
+    - trail_stroke_width: 20
+      #! $format: slider
+      #! $min: 0
+      #! $max: 50
+      #! $showIf: {enable_trail_stroke: true}
+      $name: Trail Stroke Width
+      $name:zh-CN: 拖尾描边宽度
+      $name:zh-TW: 拖尾描邊寬度
+      $name:ja-JP: トレイルストローク幅
+      $description: Stroke thickness as percentage of trail half-width (0-50).
+      $description:zh-CN: 描边粗细，占拖尾半宽百分比（0-50）。
+      $description:zh-TW: 描邊粗細，佔拖尾半寬百分比（0-50）。
+      $description:ja-JP: ストローク太さ（トレイル半幅に対する%、0-50）。
+    - edge_softness: 50
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      $name: Edge Softness
+      $name:zh-CN: 边缘柔和度
+      $name:zh-TW: 邊緣柔和度
+      $name:ja-JP: エッジ柔軟度
+      $description: Trail edge anti-aliasing width (0=hard edge, 100=very soft).
+      $description:zh-CN: 拖尾边缘抗锯齿宽度（0=硬边，100=极柔和）。
+      $description:zh-TW: 拖尾邊緣反鋸齒寬度（0=硬邊，100=極柔和）。
+      $description:ja-JP: トレイル端のアンチエイリアス幅（0=硬い端、100=非常に柔らかい）。
+    $name: Glow & Outline
+    $name:zh-CN: 发光与描边
+    $name:zh-TW: 發光與描邊
+    $name:ja-JP: 発光と輪郭
+  - AntiAliasing:
+    - aa_mode: extra
+      $name: Anti-Aliasing
+      $name:zh-CN: 抗锯齿
+      $name:zh-TW: 反鋸齒
+      $name:ja-JP: アンチエイリアス
+      $description: Width of the soft band drawn along trail edges, widest (= softest) first. Extra = ~4px, can look blurry on small particles. Smooth = ~2px, the default. Crisp = ~1px, keeps shapes sharp. Off = hard edges with visible jaggies.
+      $description:zh-CN: 拖尾边缘柔化过渡带的宽度，由柔到硬依次为：强化≈4像素（小粒子上可能显得模糊）、平滑≈2像素（默认）、清晰≈1像素（保持形状锐利）、关闭=硬边（可见锯齿）。
+      $description:zh-TW: 拖尾邊緣柔化過渡帶的寬度，由柔到硬依次為：強化≈4像素（小粒子上可能顯得模糊）、平滑≈2像素（預設）、清晰≈1像素（保持形狀銳利）、關閉=硬邊（可見鋸齒）。
+      $description:ja-JP: 軌跡エッジに描くソフト遷移帯の幅。柔らかい順に エクストラ=約4px（小さいパーティクルではぼやけて見える）/ スムーズ=約2px（既定）/ クリスプ=約1px（形状がシャープ）/ オフ=ハードエッジ（ジャギーが目立つ）。
+      $options:
+      - off: Off
+      - smooth: Smooth
+      - crisp: Crisp
+      - extra: Extra Smooth
+      $options:zh-CN:
+      - off: 关闭
+      - smooth: 平滑
+      - crisp: 锐利
+      - extra: 超平滑
+      $options:zh-TW:
+      - off: 關閉
+      - smooth: 平滑
+      - crisp: 銳利
+      - extra: 超平滑
+      $options:ja-JP:
+      - off: オフ
+      - smooth: スムーズ
+      - crisp: シャープ
+      - extra: ウルトラスムーズ
+    - enable_msaa: true
+      $name: Enable MSAA
+      $name:zh-CN: 启用 MSAA
+      $name:zh-TW: 啟用 MSAA
+      $name:ja-JP: MSAAを有効化
+      $description: Multi-Sample Anti-Aliasing. Hardware edge smoothing.
+      $description:zh-CN: 硬件多重采样抗锯齿，平滑三角形边缘。
+      $description:zh-TW: 硬體多重採樣抗鋸齒，平滑三角形邊緣。
+      $description:ja-JP: ハードウェアMSAA。
+    - msaa_level: 4x
+      #! $showIf: {enable_msaa: true}
+      $name: MSAA Level
+      $name:zh-CN: MSAA 级别
+      $name:zh-TW: MSAA 等級
+      $name:ja-JP: MSAAレベル
+      $description: Hardware sample count per pixel, effective only when Enable MSAA is on. Higher values smooth the offscreen trail edges more but cost linear extra memory bandwidth and resolve time; 4x is usually enough.
+      $description:zh-CN: 每像素的硬件采样数，仅在启用 MSAA 时生效。数值越高，离屏拖尾边缘越平滑，但显存带宽与解析开销同比上升；通常 4x 已足够。
+      $description:zh-TW: 每像素的硬體取樣數，僅在啟用 MSAA 時生效。數值越高，離屏拖尾邊緣越平滑，但顯存頻寬與解析開銷同比上升；通常 4x 已足夠。
+      $description:ja-JP: 1ピクセルあたりのハードウェアサンプル数。MSAA有効時のみ適用されます。値を上げるほど離屏トレイルのエッジが滑らかになりますが、メモリ帯域と解決時間のコストも比例して増加します。通常は4xで十分です。
+      $options:
+      - 2x: 2x
+      - 4x: 4x
+      - 8x: 8x
+      $options:zh-CN:
+      - 2x: 2x
+      - 4x: 4x
+      - 8x: 8x
+      $options:zh-TW:
+      - 2x: 2x
+      - 4x: 4x
+      - 8x: 8x
+      $options:ja-JP:
+      - 2x: 2x
+      - 4x: 4x
+      - 8x: 8x
+    - enable_ssaa: false
+      $name: Enable SSAA
+      $name:zh-CN: 启用 SSAA
+      $name:zh-TW: 啟用 SSAA
+      $name:ja-JP: SSAAを有効化
+      $description: Supersample Anti-Aliasing. Render at higher resolution then downsample. Best quality but GPU intensive.
+      $description:zh-CN: 超采样抗锯齿，更高分辨率渲染再降采样。质量最高但耗 GPU。
+      $description:zh-TW: 超取樣反鋸齒。以高解析度渲染後縮小。畫質最佳但GPU負擔大。
+      $description:ja-JP: スーパーサンプリングAA。高解像度で描画してから縮小するため画質は最高ですが、GPU負荷も最大になります。
+    - ssaa_level: 2x
+      #! $showIf: {enable_ssaa: true}
+      $name: SSAA Scale
+      $name:zh-CN: SSAA 缩放
+      $name:zh-TW: SSAA 倍率
+      $name:ja-JP: SSAAスケール
+      $description: Render resolution scale factor, effective only when Enable SSAA is on. 2x renders at twice the width and height, i.e. four times the pixels, so cost grows with the square of the value; pick the lowest level that still looks clean.
+      $description:zh-CN: 渲染分辨率缩放倍数，仅在启用 SSAA 时生效。2x 表示宽高各放大 2 倍，即像素量变为 4 倍，因此开销随倍数的平方增长；选择看起来干净的最低档即可。
+      $description:zh-TW: 渲染解析度縮放倍數，僅在啟用 SSAA 時生效。2x 表示寬高各放大 2 倍，即像素量變為 4 倍，因此開銷隨倍數的平方增長；選擇看起來乾淨的最低檔即可。
+      $description:ja-JP: レンダリング解像度の倍率。SSAA有効時のみ適用されます。2x は縦横それぞれ2倍、つまり画素数は4倍になるため、コストは倍率の二乗で増加します。見た目が綺麗な最小値を選んでください。
+      $options:
+      - 2x: 2x
+      - 3x: 3x
+      - 4x: 4x
+      $options:zh-CN:
+      - 2x: 2x
+      - 3x: 3x
+      - 4x: 4x
+      $options:zh-TW:
+      - 2x: 2x
+      - 3x: 3x
+      - 4x: 4x
+      $options:ja-JP:
+      - 2x: 2x
+      - 3x: 3x
+      - 4x: 4x
+    - ssaa_filter: box
+      #! $showIf: {enable_ssaa: true}
+      $name: SSAA Downsample Filter
+      $name:zh-CN: SSAA 降采样滤波器
+      $name:zh-TW: SSAA 降採樣濾波器
+      $name:ja-JP: SSAAダウンサンプルフィルタ
+      $description: Reconstruction filter used when downsampling the supersampled buffer. Bilinear = 1 tap (fastest), Box = 16 taps (cleanest), Tent = 9-tap equivalent (smoothest), Lanczos = 16 taps (sharpest, slight ringing).
+      $description:zh-CN: 超采样缓冲降采样时使用的重建滤波器。Bilinear=1次采样（最快），Box=16次采样（最干净），Tent=等效9次采样（最平滑），Lanczos=16次采样（最锐利，轻微振铃）。
+      $description:zh-TW: 超取樣緩衝降採樣時使用的重建濾波器。Bilinear=1次取樣（最快），Box=16次取樣（最乾淨），Tent=等效9次取樣（最平滑），Lanczos=16次取樣（最銳利，輕微振鈴）。
+      $description:ja-JP: ダウンサンプル時の再構成フィルタ。Bilinear=1タップ（最速）、Box=16タップ、Tent=9タップ相当、Lanczos=16タップ（最シャープ）。
+      $options:
+      - bilinear: Bilinear (1 tap)
+      - box: Box (16 tap)
+      - tent: Tent (9 tap)
+      - lanczos: Lanczos (16 tap)
+      $options:zh-CN:
+      - bilinear: 双线性（1次采样）
+      - box: 方形（16次采样）
+      - tent: 帐篷（等效9次采样）
+      - lanczos: Lanczos（16次采样）
+      $options:zh-TW:
+      - bilinear: 雙線性（1次取樣）
+      - box: 方形（16次取樣）
+      - tent: 帳篷（等效9次取樣）
+      - lanczos: Lanczos（16次取樣）
+      $options:ja-JP:
+      - bilinear: バイリニア（1タップ）
+      - box: ボックス（16タップ）
+      - tent: テント（9タップ相当）
+      - lanczos: Lanczos（16タップ）
+    - ssaa_sharpness: 0
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_ssaa: true}
+      $name: SSAA Sharpen
+      $name:zh-CN: SSAA 降采样锐化
+      $name:zh-TW: SSAA 降採樣銳化
+      $name:ja-JP: SSAAシャープネス
+      $description: Unsharp amount applied after downsampling. 0 = neutral, higher values restore edge crispness lost by filtering.
+      $description:zh-CN: 降采样后叠加的非锐化掩模强度。0=中性，数值越高越能找回被滤波抹掉的边缘锐度。
+      $description:zh-TW: 降採樣後疊加的非銳化遮罩強度。0=中性，數值越高越能找回被濾波抹掉的邊緣銳度。
+      $description:ja-JP: ダウンサンプル後のアンシャープ量。0=ニュートラル、高いほどエッジが締まる。
+    - post_aa: 'off'
+      $name: Post-process Anti-aliasing
+      $name:zh-CN: 后处理抗锯齿
+      $name:zh-TW: 後處理反鋸齒
+      $name:ja-JP: 後処理アンチエイリアス
+      $description: Fullscreen edge anti-aliasing applied before presentation. Cheaper and more uniform than MSAA/SSAA and needs no multisampled offscreen target. FXAA Extreme finds longer edges at a slightly higher cost.
+      $description:zh-CN: 呈现前对整屏做边缘抗锯齿。比 MSAA/SSAA 更省、更均匀，且不需要多重采样离屏目标。FXAA 强化版会追踪更长的边缘，开销略高。
+      $description:zh-TW: 呈現前對整屏做邊緣反鋸齒。比 MSAA/SSAA 更省、更均勻，且不需要多重採樣離屏目標。FXAA 強化版會追蹤更長的邊緣，開銷略高。
+      $description:ja-JP: 提示前に全画面のエッジAAを適用します。MSAA/SSAAより軽量で均一、多重サンプリングのオフスクリーンターゲットも不要です。FXAA Extreme はより長いエッジを検出できますが、コストはやや高くなります。
+      $options:
+      - 'off': Off
+      - fxaa: FXAA
+      - fxaa_extreme: FXAA Extreme
+      $options:zh-CN:
+      - 'off': 关闭
+      - fxaa: FXAA
+      - fxaa_extreme: FXAA 强化
+      $options:zh-TW:
+      - 'off': 關閉
+      - fxaa: FXAA
+      - fxaa_extreme: FXAA 強化
+      $options:ja-JP:
+      - 'off': オフ
+      - fxaa: FXAA
+      - fxaa_extreme: FXAA 強化
+    $name: Anti-Aliasing
+    $name:zh-CN: 抗锯齿
+    $name:zh-TW: 抗鋸齒
+    $name:ja-JP: アンチエイリアス
+  - PostProcess:
+    - enable_temporal_blur: true
+      $name: Temporal Blur (Motion Blur)
+      $name:zh-CN: 时序模糊（运动模糊）
+      $name:zh-TW: 時序模糊（運動模糊）
+      $name:ja-JP: 時間ブラー（モーションブラー）
+      $description: Real temporal accumulation. Keeps the previous frames and blends them into the current frame, producing directional afterimages instead of stacked translucent outlines. Adds one fullscreen render target.
+      $description:zh-CN: 真正的时序累积。保留前几帧并与当前帧混合，形成带方向性的拖影残像，而非多层半透明描边叠加。需额外一张全屏渲染目标。
+      $description:zh-TW: 真正的時序累積。保留前幾幀並與當前幀混合，形成帶方向性的拖影殘像，而非多層半透明描邊疊加。需額外一張全屏渲染目標。
+      $description:ja-JP: 真の時間的蓄積。前フレームを保持して合成し、方向性のある残像を作ります（全画面RTを1枚追加）。
+    - temporal_blur_amount: 35
+      #! $format: slider
+      #! $min: 0
+      #! $max: 95
+      #! $showIf: {enable_temporal_blur: true}
+      $name: Temporal Blur Amount
+      $name:zh-CN: 时序模糊强度
+      $name:zh-TW: 時序模糊強度
+      $name:ja-JP: 時間ブラー量
+      $description: How much of the previous frame is retained. Higher = longer trails. 95 keeps almost everything (very smeary).
+      $description:zh-CN: 上一帧被保留的比例。数值越高残像越长。95 几乎全部保留（拖影很重）。
+      $description:zh-TW: 上一幀被保留的比例。數值越高殘像越長。95 幾乎全部保留（拖影很重）。
+      $description:ja-JP: 前フレームの保持量。高いほど残像が長くなります。95はほぼ全保持。
+    - enable_bloom: true
+      $name: Bloom
+      $name:zh-CN: 泛光
+      $name:zh-TW: 泛光
+      $name:ja-JP: ブルーム
+      $description: Real bloom. Bright areas are extracted and blurred through a downsample/upsample chain, then added back. Produces soft halos and natural overexposure instead of simply widening the glow bands.
+      $description:zh-CN: 真正的泛光：提取亮部经降采样/上采样模糊链后加性叠加。得到柔和光晕与自然过曝，而非单纯加宽发光带。
+      $description:zh-TW: 真正的泛光：提取亮部經降採樣/上採樣模糊鏈後加性疊加。得到柔和光暈與自然過曝，而非單純加寬發光帶。
+      $description:ja-JP: 本物のブルーム。高輝度領域を抽出してダウンサンプル/アップサンプルのぼかし鎖で処理し、加算して戻します。単にグロー帯を広げるのではなく、柔らかいハローと自然な露出オーバーを得られます。
+    - bloom_threshold: 60
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_bloom: true}
+      $name: Bloom Threshold
+      $name:zh-CN: 泛光阈值
+      $name:zh-TW: 泛光閾值
+      $name:ja-JP: ブルーム閾値
+      $description: Luminance above which pixels start contributing to the bloom. Lower = more of the trail blooms.
+      $description:zh-CN: 亮度超过该值才参与泛光。越低越多拖尾内容参与发光。
+      $description:zh-TW: 亮度超過該值才參與泛光。越低越多拖尾內容參與發光。
+      $description:ja-JP: この輝度を超えた画素がブルームに寄与します。値を下げるほど、軌跡のより広い範囲が発光します。
+    - bloom_intensity: 50
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_bloom: true}
+      $name: Bloom Intensity
+      $name:zh-CN: 泛光强度
+      $name:zh-TW: 泛光強度
+      $name:ja-JP: ブルーム強度
+      $description: Strength of the bloom that is added back on top of the scene.
+      $description:zh-CN: 叠加回场景的泛光强度。
+      $description:zh-TW: 疊加回場景的泛光強度。
+      $description:ja-JP: シーンに加算されるブルームの強さ。
+    - dither_mode: ordered4
+      $name: Output Dither
+      $name:zh-CN: 输出抖动
+      $name:zh-TW: 輸出抖動
+      $name:ja-JP: 出力ディザ
+      $description: Breaks up gradient banding on 8-bit displays by adding a sub-LSB noise pattern. Auto-disabled in HDR mode.
+      $description:zh-CN: 叠加亚色阶噪声图案，消除 8bit 显示下的渐变色带。HDR 模式自动关闭。
+      $description:zh-TW: 疊加亞色階雜訊圖案，消除 8bit 顯示下的漸層色帶。HDR 模式自動關閉。
+      $description:ja-JP: 8bit表示のグラデーションバンディングをサブLSBノイズで低減します。HDRでは自動無効。
+      $options:
+      - off: Off
+      - ordered4: Ordered 4x4
+      - ordered8: Ordered 8x8
+      - hash: Hash Noise
+      $options:zh-CN:
+      - off: 关闭
+      - ordered4: 有序 4x4
+      - ordered8: 有序 8x8
+      - hash: 哈希噪声
+      $options:zh-TW:
+      - off: 關閉
+      - ordered4: 有序 4x4
+      - ordered8: 有序 8x8
+      - hash: 雜訊雜湊
+      $options:ja-JP:
+      - off: オフ
+      - ordered4: 有序 4x4
+      - ordered8: 有序 8x8
+      - hash: ハッシュノイズ
+    - dither_strength: 50
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {dither_mode: [ordered4, ordered8, hash]}
+      $name: Dither Strength
+      $name:zh-CN: 抖动强度
+      $name:zh-TW: 抖動強度
+      $name:ja-JP: ディザ強度
+      $description: Dither amplitude in 1/100 of a color step. 50 = half a color step (invisible, removes most banding).
+      $description:zh-CN: 抖动幅度，单位为 1/100 色阶。50=半个色阶（肉眼不可见，可消除大部分色带）。
+      $description:zh-TW: 抖動幅度，單位為 1/100 色階。50=半個色階（肉眼不可見，可消除大部分色帶）。
+      $description:ja-JP: ディザ振幅（1色階の1/100単位）。50=半色階で、目視できない程度ながらバンディングの大半を除去します。
+    $name: Post & Temporal
+    $name:zh-CN: 后处理与时序
+    $name:zh-TW: 後處理與時序
+    $name:ja-JP: ポスト処理と時間
+  - Hdr:
+    - hdr_mode: auto
+      $name: HDR Output
+      $name:zh-CN: HDR 输出
+      $name:zh-TW: HDR 輸出
+      $name:ja-JP: HDR出力
+      $description: How the FP16 swap chain is interpreted. Auto = use scRGB when the display reports HDR (correct colour space + linearisation, highlights may exceed 1.0). Off = legacy behaviour (gamma-encoded 0-1 only). HDR10 = 10-bit PQ output.
+      $description:zh-CN: FP16 交换链的解读方式。自动=检测到 HDR 显示器时使用 scRGB（正确色彩空间 + 线性化，高光可超过 1.0）。关闭=旧行为（仅 gamma 编码 0-1）。HDR10=10bit PQ 输出。
+      $description:zh-TW: FP16 交換鏈的解讀方式。自動=偵測到 HDR 顯示器時使用 scRGB（正確色彩空間 + 線性化，高光可超過 1.0）。關閉=舊行為（僅 gamma 編碼 0-1）。HDR10=10bit PQ 輸出。
+      $description:ja-JP: FP16スワップチェーンの解釈方法。自動=HDR時にscRGB（正しい色空間＋線形化）。オフ=従来動作。HDR10=10bit PQ出力。
+      $options:
+      - auto: Auto
+      - 'off': 'Off (Legacy)'
+      - scrgb: scRGB
+      - hdr10: HDR10 (PQ)
+      $options:zh-CN:
+      - auto: 自动
+      - 'off': 关闭（旧行为）
+      - scrgb: scRGB
+      - hdr10: HDR10 (PQ)
+      $options:zh-TW:
+      - auto: 自動
+      - 'off': 關閉（舊行為）
+      - scrgb: scRGB
+      - hdr10: HDR10 (PQ)
+      $options:ja-JP:
+      - auto: 自動
+      - 'off': オフ（従来動作）
+      - scrgb: scRGB
+      - hdr10: HDR10 (PQ)
+    - hdr_highlight_boost: 0
+      #! $format: slider
+      #! $min: 0
+      #! $max: 200
+      #! $showIf: {hdr_mode: [auto, scrgb, hdr10]}
+      $name: HDR Highlight Boost
+      $name:zh-CN: HDR 高光增益
+      $name:zh-TW: HDR 高光增益
+      $name:ja-JP: HDRハイライトブースト
+      $description: Pushes bright pixels above 1.0 so they render as real HDR highlights (only has an effect on an HDR display with HDR Output enabled). 0 = unchanged.
+      $description:zh-CN: 把亮部像素推高到 1.0 以上，使其成为真正的 HDR 高光（仅在 HDR 显示器且开启 HDR 输出时生效）。0=不变。
+      $description:zh-TW: 把亮部像素推高到 1.0 以上，使其成為真正的 HDR 高光（僅在 HDR 顯示器且開啟 HDR 輸出時生效）。0=不變。
+      $description:ja-JP: 明るい画素を1.0超へ押し上げ、真のHDRハイライトにします（HDR表示＋HDR出力時のみ）。0=変化なし。
+    - hdr_tonemap: 'off'
+      #! $showIf: {hdr_mode: [auto, scrgb, hdr10]}
+      $name: HDR Tone Mapping
+      $name:zh-CN: HDR 色调映射
+      $name:zh-TW: HDR 色調映射
+      $name:ja-JP: HDRトーンマッピング
+      $description: Compresses the boosted range back into display range so highlights roll off instead of clipping to white. ACES is filmic and slightly desaturates highlights; Reinhard is neutral.
+      $description:zh-CN: 把增益后的范围压回显示范围，使高光平缓滚降而非硬切到纯白。ACES 偏电影感、高光略去饱和；Reinhard 更中性。
+      $description:zh-TW: 把增益後的範圍壓回顯示範圍，使高光平緩滾降而非硬切到純白。ACES 偏電影感、高光略去飽和；Reinhard 更中性。
+      $description:ja-JP: ブースト後の範囲を表示範囲へ圧縮し、白飛びの代わりに緩やかに落とします。ACES=映画的、Reinhard=ニュートラル。
+      $options:
+      - 'off': Off
+      - reinhard: Reinhard
+      - aces: ACES (Filmic)
+      $options:zh-CN:
+      - 'off': 关闭
+      - reinhard: Reinhard
+      - aces: ACES（电影感）
+      $options:zh-TW:
+      - 'off': 關閉
+      - reinhard: Reinhard
+      - aces: ACES（電影感）
+      $options:ja-JP:
+      - 'off': オフ
+      - reinhard: Reinhard
+      - aces: ACES（映画的）
+    $name: HDR Output
+    $name:zh-CN: HDR 输出
+    $name:zh-TW: HDR 輸出
+    $name:ja-JP: HDR 出力
+  - Detail:
+    - shader_quality: high
+      $name: Shader Quality
+      $name:zh-CN: 着色器质量
+      $name:zh-TW: 著色器品質
+      $name:ja-JP: シェーダー品質
+      $description: Fast = fixed-width edges (cheapest). Balanced = screen-space derivative AA (edges are always ~1px wide) + 4-tap text atlas sampling. High = derivative AA + 4-tap rotated SDF edge sampling for the smoothest particle outlines.
+      $description:zh-CN: 快速=固定宽度边缘（最省）。均衡=屏幕空间导数抗锯齿（边缘恒为约1像素宽）+ 文字图集4次采样。高=导数抗锯齿 + 粒子SDF 4次旋转网格边缘采样，轮廓最平滑。
+      $description:zh-TW: 快速=固定寬度邊緣（最省）。均衡=螢幕空間導數抗鋸齒（邊緣恆為約1像素寬）+ 文字圖集4次取樣。高=導數抗鋸齒 + 粒子SDF 4次旋轉網格邊緣取樣，輪廓最平滑。
+      $description:ja-JP: 高速=固定幅エッジ（最も軽量）。バランス=画面空間微分のAA（エッジは常に約1px幅）＋文字アトラス4タップ。高品質=微分AA＋SDFの回転グリッド4タップエッジサンプリングで、最も滑らかなパーティクル輪郭になります。
+      $options:
+      - fast: Fast
+      - balanced: Balanced
+      - high: High
+      $options:zh-CN:
+      - fast: 快速
+      - balanced: 均衡
+      - high: 高
+      $options:zh-TW:
+      - fast: 快速
+      - balanced: 均衡
+      - high: 高
+      $options:ja-JP:
+      - fast: 高速
+      - balanced: バランス
+      - high: 高品質
+    - sdf_sample_quality: 2x2
+      $name: Particle Edge Sampling
+      $name:zh-CN: 粒子边缘采样
+      $name:zh-TW: 粒子邊緣取樣
+      $name:ja-JP: パーティクルエッジサンプル
+      $description: Samples taken per pixel when evaluating the particle shape SDF. 2x2 and 4x add rotated-grid samples for smoother outlines (costs more GPU on large particles).
+      $description:zh-CN: 计算粒子形状SDF时每像素的采样次数。2x2 与 4x 采用旋转网格多次采样，轮廓更平滑（大粒子时GPU开销更大）。
+      $description:zh-TW: 計算粒子形狀SDF時每像素的取樣次數。2x2 與 4x 採用旋轉網格多次取樣，輪廓更平滑（大粒子時GPU開銷更大）。
+      $description:ja-JP: パーティクル形状のSDFを評価する際の1ピクセルあたりサンプル数。2x2 と 4x は回転グリッドサンプルを追加して輪郭を滑らかにします（大きなパーティクルではGPUコストが増加）。
+      $options:
+      - 1x: 1x
+      - 2x2: 2x2 Rotated
+      - 4x: 4x Rotated
+      $options:zh-CN:
+      - 1x: 1x
+      - 2x2: 2x2 旋转网格
+      - 4x: 4x 旋转网格
+      $options:zh-TW:
+      - 1x: 1x
+      - 2x2: 2x2 旋轉網格
+      - 4x: 4x 旋轉網格
+      $options:ja-JP:
+      - 1x: 1x
+      - 2x2: 2x2 回転グリッド
+      - 4x: 4x 回転グリッド
+    $name: Shader Quality
+    $name:zh-CN: 着色质量
+    $name:zh-TW: 著色品質
+    $name:ja-JP: シェーダー品質
+  - Animations:
+    - fx_anim_speed: 100
+      #! $format: slider
+      #! $min: 10
+      #! $max: 400
+      $name: Animation Speed
+      $name:zh-CN: 动画速度
+      $name:zh-TW: 動畫速度
+      $name:ja-JP: アニメ速度
+      $description: Speed of every animation in this group (10-400, 100 is about half a cycle per second).
+      $description:zh-CN: 本组所有动画的速度（10-400，100 约为每秒半个周期）。
+      $description:zh-TW: 本組所有動畫的速度（10-400，100 約為每秒半個週期）。
+      $description:ja-JP: このグループの全アニメの速度（10-400、100 は約 0.5Hz）。
+    - fx_anim_amount: 50
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      $name: Animation Amount
+      $name:zh-CN: 动画幅度
+      $name:zh-TW: 動畫幅度
+      $name:ja-JP: アニメ幅度
+      $description: How far the animations in this group swing (0-100). Set 0 and they all stay static.
+      $description:zh-CN: 本组动画的摆动幅度（0-100）。设为 0 则全部保持静态。
+      $description:zh-TW: 本組動畫的擺動幅度（0-100）。設為 0 則全部保持靜態。
+      $description:ja-JP: このグループのアニメの振れ幅（0-100）。0 にするとすべて静止します。
+    - fx_anim_wave: sine
+      $name: Animation Wave
+      $name:zh-CN: 动画波形
+      $name:zh-TW: 動畫波形
+      $name:ja-JP: アニメ波形
+      $options:
+      - sine: Sine
+      - pulse: Pulse
+      - triangle: Triangle
+      - flicker: Flicker
+      $options:zh-CN:
+      - sine: 正弦
+      - pulse: 脉冲
+      - triangle: 三角
+      - flicker: 闪烁
+      $options:zh-TW:
+      - sine: 正弦
+      - pulse: 脈衝
+      - triangle: 三角
+      - flicker: 閃爍
+      $options:ja-JP:
+      - sine: サイン
+      - pulse: パルス
+      - triangle: 三角
+      - flicker: ちらつき
+      $description: Shape of the animation curve for everything in this group. Sine is the smoothest,
+        pulse has a fast attack and slow decay, triangle moves at a constant rate, flicker jumps
+        randomly (best for Dither Shimmer).
+      $description:zh-CN: 本组所有动画的曲线形状。正弦最平滑，脉冲快起慢落，三角匀速往返，
+        闪烁为随机跳变（最适合颗粒抖动闪烁）。
+      $description:zh-TW: 本組所有動畫的曲線形狀。正弦最平滑，脈衝快起慢落，三角勻速往返，
+        閃爍為隨機跳變（最適合顆粒抖動閃爍）。
+      $description:ja-JP: このグループの全アニメの曲線形状。サインが最も滑らか、パルスは立ち上がりが速く、
+        三角は等速、ちらつきはランダムに跳ねます（ディザに最適）。
+    - fx_bloom_pulse: false
+      $name: Bloom Breathing
+      $name:zh-CN: 泛光呼吸
+      $name:zh-TW: 泛光呼吸
+      $name:ja-JP: ブルーム呼吸
+      $description: Modulates Bloom Intensity above. The base value still sets the average;
+        this only makes it rise and fall.
+      $description:zh-CN: 调制上方的「泛光强度」。基础值决定平均值，本项只让它在平均值上下起伏。
+      $description:zh-TW: 調制上方的「泛光強度」。基礎值決定平均值，本項只讓它在平均值上下起伏。
+      $description:ja-JP: 上の「ブルーム強度」を変調します。基本値が平均値となり、本項目はその上下動だけを担当します。
+    - fx_glow_breath: false
+      $name: Glow Breathing
+      $name:zh-CN: 外发光呼吸
+      $name:zh-TW: 外發光呼吸
+      $name:ja-JP: グロー呼吸
+      $description: Modulates Glow Intensity above (requires Glow to be enabled).
+      $description:zh-CN: 调制上方的「发光强度」（需先开启发光）。
+      $description:zh-TW: 調制上方的「發光強度」（需先開啟發光）。
+      $description:ja-JP: 上の「グロー強度」を変調します（グローの有効化が必要）。
+    - fx_edge_flow: false
+      $name: Edge Softness Flow
+      $name:zh-CN: 边缘柔和流动
+      $name:zh-TW: 邊緣柔和流動
+      $name:ja-JP: エッジの柔らかさ
+      $description: Modulates Edge Softness above.
+      $description:zh-CN: 调制上方的「边缘柔和度」。
+      $description:zh-TW: 調制上方的「邊緣柔和度」。
+      $description:ja-JP: 上の「エッジの柔らかさ」を変調します。
+    - fx_dither_shimmer: false
+      $name: Dither Shimmer
+      $name:zh-CN: 颗粒抖动闪烁
+      $name:zh-TW: 顆粒抖動閃爍
+      $name:ja-JP: ディザのきらめき
+      $description: Modulates Dither Strength above. Works best with the Flicker wave.
+      $description:zh-CN: 调制上方的「抖动强度」。搭配「闪烁」波形效果最好。
+      $description:zh-TW: 調制上方的「抖動強度」。搭配「閃爍」波形效果最好。
+      $description:ja-JP: 上の「ディザ強度」を変調します。「ちらつき」波形との併用が最適です。
+    - fx_stroke_flow: false
+      $name: Stroke Width Flow
+      $name:zh-CN: 描边宽度流动
+      $name:zh-TW: 描邊寬度流動
+      $name:ja-JP: ストローク幅の流れ
+      $description: The trail outline width breathes, which pairs well with Glow Breathing.
+      $description:zh-CN: 拖尾描边宽度随时间呼吸，与外发光呼吸搭配观感最好。
+      $description:zh-TW: 拖尾描邊寬度隨時間呼吸，與外發光呼吸搭配觀感最好。
+      $description:ja-JP: トレイルの輪郭幅が呼吸します。グロー呼吸と組み合わせると効果的です。
+    - fx_bloom_thr_wave: false
+      $name: Bloom Threshold Wave
+      $name:zh-CN: 泛光阈值波动
+      $name:zh-TW: 泛光閾值波動
+      $name:ja-JP: ブルーム閾値の波
+      $description: The bloom cutoff rises and falls, so bright areas swell and dim instead of pulsing evenly.
+      $description:zh-CN: 泛光阈值上下起伏，明亮区域会忽胀忽收，而不是整体均匀明暗。
+      $description:zh-TW: 泛光閾值上下起伏，明亮區域會忽脹忽收，而不是整體均勻明暗。
+      $description:ja-JP: ブルームの閾値が上下し、明るい部分が膨らんだり縮んだりします。
+    - fx_blur_pulse: false
+      $name: Temporal Blur Pulse
+      $name:zh-CN: 时域模糊脉动
+      $name:zh-TW: 時域模糊脈動
+      $name:ja-JP: 時間ぼかしの脈動
+      $description: How much of the previous frame is kept pulses, so ghosting thickens and thins.
+      $description:zh-CN: 上一帧的保留比例随时间起伏，拖影会时浓时淡。
+      $description:zh-TW: 上一幀的保留比例隨時間起伏，拖影會時濃時淡。
+      $description:ja-JP: 前フレームの保持率が変動し、残像が濃くなったり薄くなったりします。
+    - fx_hdr_shimmer: false
+      $name: HDR Highlight Shimmer
+      $name:zh-CN: HDR 高光闪烁
+      $name:zh-TW: HDR 高光閃爍
+      $name:ja-JP: HDR ハイライトのきらめき
+      $description: The highlight boost shimmers, so the brightest parts sparkle.
+      $description:zh-CN: 高光增益随时间闪烁，最亮的部分会闪动。
+      $description:zh-TW: 高光增益隨時間閃爍，最亮的部分會閃動。
+      $description:ja-JP: ハイライトのゲインがきらめき、最も明るい部分がまたたきます。
+    $name: Shader Animations
+    $name:zh-CN: 着色器动画
+    $name:zh-TW: 著色器動畫
+    $name:ja-JP: シェーダーアニメーション
+  $name: Rendering & Quality
+  $name:zh-CN: 渲染与画质
+  $name:zh-TW: 渲染與畫質
+  $name:ja-JP: レンダリングと画質
+
 - Physics:
-  - enable_centripetal: true
+  - Vortex:
+    - enable_centripetal: true
+      $name: Centripetal Vortex
+      $name:zh-CN: 向心力漩涡
+      $name:zh-TW: 向心力漩渦
+      $name:ja-JP: 求心ボルテックス
+      $description: Curved mouse motion captures particles into orbiting vortex. Includes angular momentum conservation, Kepler velocity gradient, orbital precession, 3D inclination.
+      $description:zh-CN: 鼠标做曲线运动时粒子被捕获形成旋转漩涡。物理模型：角动量守恒、开普勒速度梯度、轨道进动、3D轨道倾角。
+      $description:zh-TW: 滑鼠做曲線運動時粒子被捕獲形成旋轉漩渦。物理模型：角動量守恆、開普勒速度梯度、軌道進動、3D軌道傾角。
+      $description:ja-JP: 曲線的なマウス運動がパーティクルを捕捉し、周回するボルテックスを形成します。角運動量保存、ケプラー速度勾配、軌道の歳差運動、3D軌道傾斜を含む物理モデルです。
+    - centripetal_force: 20
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_centripetal: true}
+      $name: Vortex Force
+      $name:zh-CN: 漩涡强度
+      $name:zh-TW: 漩渦強度
+      $name:ja-JP: ボルテックス力
+      $description: Centripetal force strength, orbit speed and spring constraint (0-100).
+      $description:zh-CN: 向心力强度、轨道速度和弹簧约束（0-100）。
+      $description:zh-TW: 向心力強度、軌道速度和彈簧約束（0-100）。
+      $description:ja-JP: 求心力の強さ、軌道速度、バネ拘束（0-100）。
+    - centripetal_sensitivity: 40
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_centripetal: true}
+      $name: Detection Sensitivity
+      $name:zh-CN: 检测灵敏度
+      $name:zh-TW: 偵測靈敏度
+      $name:ja-JP: 検出感度
+      $description: How easily curved motion is detected (0-100, lower = more sensitive).
+      $description:zh-CN: 曲线运动检测灵敏度（0-100，越低越灵敏）。
+      $description:zh-TW: 曲線運動偵測靈敏度（0-100，越低越靈敏）。
+      $description:ja-JP: 曲線運動の検出感度（0-100、低いほど高感度）。
+    - centripetal_duration: 1500
+      #! $format: slider
+      #! $min: 500
+      #! $max: 5000
+      #! $showIf: {enable_centripetal: true}
+      $name: Vortex Duration
+      $name:zh-CN: 漩涡持续时间
+      $name:zh-TW: 漩渦持續時間
+      $name:ja-JP: ボルテックス持続時間
+      $description: How long vortex persists after curved motion stops (ms, 500-5000).
+      $description:zh-CN: 停止曲线运动后漩涡持续时间（毫秒，500-5000）。
+      $description:zh-TW: 停止曲線運動後漩渦持續時間（毫秒，500-5000）。
+      $description:ja-JP: 曲線運動停止後の持続時間（ms、500-5000）。
+    - vortex_max_count: 4
+      #! $format: slider
+      #! $min: 1
+      #! $max: 8
+      #! $showIf: {enable_centripetal: true}
+      $name: Max Vortex Count
+      $name:zh-CN: 最大漩涡数量
+      $name:zh-TW: 最大漩渦數量
+      $name:ja-JP: 最大ボルテックス数
+      $description: Maximum simultaneous vortices (1-8). New vortex only spawns when an existing one fully decays.
+      $description:zh-CN: 同时存在的最大漩涡数量（1-8）。只有现有漩涡完全衰减后才能生成新漩涡。
+      $description:zh-TW: 同時存在的最大漩渦數量（1-8）。只有現有漩渦完全衰減後才能生成新漩渦。
+      $description:ja-JP: 同時に存在できるボルテックスの最大数（1-8）。既存のボルテックスが完全に減衰するまで、新しいボルテックスは生成されません。
+    - vortex_min_distance: 200
+      #! $format: slider
+      #! $min: 50
+      #! $max: 500
+      #! $showIf: {enable_centripetal: true}
+      $name: Vortex Min Distance
+      $name:zh-CN: 漩涡最小间距
+      $name:zh-TW: 漩渦最小間距
+      $name:ja-JP: 最小距離
+      $description: Minimum distance between vortex centers (px, 50-500).
+      $description:zh-CN: 漩涡中心之间的最小距离（像素，50-500）。
+      $description:zh-TW: 漩渦中心之間的最小距離（像素，50-500）。
+      $description:ja-JP: ボルテックス中心間の最小距離（px、50-500）。
+    - vortex_drift: 30
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_centripetal: true}
+      $name: Vortex Center Drift
+      $name:zh-CN: 漩涡中心漂移
+      $name:zh-TW: 漩渦中心漂移
+      $name:ja-JP: 中心ドリフト
+      $description: How much vortex center follows mouse motion and forces (0-100).
+      $description:zh-CN: 漩涡中心受鼠标运动和力影响的漂移程度（0-100）。
+      $description:zh-TW: 漩渦中心受滑鼠運動和力影響的漂移程度（0-100）。
+      $description:ja-JP: ボルテックス中心がマウス運動と力に追従する度合い（0-100）。
+    - vortex_duration_speed: 20
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_centripetal: true}
+      $name: Duration Speed Boost
+      $name:zh-CN: 持续时间速度增益
+      $name:zh-TW: 持續時間速度增益
+      $name:ja-JP: 速度ブースト
+      $description: Extend vortex duration based on mouse speed (0-100).
+      $description:zh-CN: 鼠标速度对漩涡持续时间的延长比例（0-100）。
+      $description:zh-TW: 滑鼠速度對漩渦持續時間的延長比例（0-100）。
+      $description:ja-JP: マウス速度による持続時間延長（0-100）。
+    - vortex_phys_model: rankine
+      #! $showIf: {enable_centripetal: true}
+      $name: Vortex Physics Model
+      $name:zh-CN: 漩涡物理模型
+      $name:zh-TW: 漩渦物理模型
+      $name:ja-JP: 物理モデル
+      $description: Velocity field used by each centripetal vortex, i.e. how tangential speed falls off with distance r. Rankine (default) = solid-body rotation inside the core and 1/r outside it, the classic engineering model. Lamb-Oseen = the same falloff smoothed by a viscous Gaussian core, the most physically realistic. Free = pure 1/r everywhere, fastest near the center. Solid = omega*r like a spinning disc. Kepler = sqrt(GM/r), so particles orbit like planets instead of swirling.
+      $description:zh-CN: 每个向心力漩涡使用的速度场模型，即切向速度随半径 r 如何衰减。Rankine（默认）= 涡核内刚体旋转、核外降为 1/r，最经典的工程模型。Lamb-Oseen = 用粘性高斯涡核把同一衰减曲线平滑过渡，物理上最真实。自由涡 = 全程 1/r，越靠近中心越快。刚体旋转 = ω·r，像旋转的圆盘。开普勒轨道 = 速度按 sqrt(GM/r) 衰减，粒子像行星绕行而非原地盘旋。
+      $description:zh-TW: 每個向心力漩渦使用的速度場模型，即切線速度隨半徑 r 如何衰減。Rankine（預設）= 渦核內剛體旋轉、核外降為 1/r，最經典的工程模型。Lamb-Oseen = 以粘性高斯渦核將同一衰減曲線平滑過渡，物理上最真實。自由渦 = 全程 1/r，越靠近中心越快。剛體旋轉 = ω·r，像旋轉的圓盤。克卜勒軌道 = 速度按 sqrt(GM/r) 衰減，粒子像行星繞行而非原地盤旋。
+      $description:ja-JP: 各求心ボルテックスが使う速度場モデル、すなわち接線速度が半径 r に対してどう減衰するか。Rankine（既定）= 渦核内は剛体回転、外側は 1/r という古典的な工学的モデル。Lamb-Oseen = 粘性ガウス渦核で同じ減衰を滑らかに繋いだ、物理的に最も現実的なモデル。自由渦 = 全区間で 1/r、中心に近いほど高速。剛体回転 = ω·r で円盤のように回転。ケプラー軌道 = 速度は sqrt(GM/r) で減衰し、パーティクルはその場で渦巻くのではなく惑星のように周回します。
+      $options:
+      - rankine: Rankine Vortex
+      - free: Free Vortex
+      - solid: Solid Body
+      - lamb: Lamb-Oseen
+      - kepler: Kepler Orbit
+      $options:zh-CN:
+      - rankine: Rankine涡
+      - free: 自由涡
+      - solid: 刚体旋转
+      - lamb: Lamb-Oseen涡
+      - kepler: 开普勒轨道
+      $options:zh-TW:
+      - rankine: Rankine渦
+      - free: 自由渦
+      - solid: 剛體旋轉
+      - lamb: Lamb-Oseen渦
+      - kepler: 開普勒軌道
+      $options:ja-JP:
+      - rankine: ランキン渦
+      - free: 自由渦
+      - solid: 剛体回転
+      - lamb: ラムオゼーン渦
+      - kepler: ケプラー軌道
     $name: Centripetal Vortex
-    $name:zh-CN: 向心力漩涡
-    $name:zh-TW: 向心力漩渦
-    $name:ja-JP: 求心ボルテックス
-    $description: Curved mouse motion captures particles into orbiting vortex. Includes angular momentum conservation, Kepler velocity gradient, orbital precession, 3D inclination.
-    $description:zh-CN: 鼠标做曲线运动时粒子被捕获形成旋转漩涡。物理模型：角动量守恒、开普勒速度梯度、轨道进动、3D轨道倾角。
-    $description:zh-TW: 滑鼠做曲線運動時粒子被捕獲形成旋轉漩渦。物理模型：角動量守恆、開普勒速度梯度、軌道進動、3D軌道傾角。
-    $description:ja-JP: 曲線的なマウス運動がパーティクルを捕捉し、周回するボルテックスを形成します。角運動量保存、ケプラー速度勾配、軌道の歳差運動、3D軌道傾斜を含む物理モデルです。
-  - centripetal_force: 20
-    $name: Vortex Force
-    $name:zh-CN: 漩涡强度
-    $name:zh-TW: 漩渦強度
-    $name:ja-JP: ボルテックス力
-    $description: Centripetal force strength, orbit speed and spring constraint (0-100).
-    $description:zh-CN: 向心力强度、轨道速度和弹簧约束（0-100）。
-    $description:zh-TW: 向心力強度、軌道速度和彈簧約束（0-100）。
-    $description:ja-JP: 求心力の強さ、軌道速度、バネ拘束（0-100）。
-  - centripetal_sensitivity: 40
-    $name: Detection Sensitivity
-    $name:zh-CN: 检测灵敏度
-    $name:zh-TW: 偵測靈敏度
-    $name:ja-JP: 検出感度
-    $description: How easily curved motion is detected (0-100, lower = more sensitive).
-    $description:zh-CN: 曲线运动检测灵敏度（0-100，越低越灵敏）。
-    $description:zh-TW: 曲線運動偵測靈敏度（0-100，越低越靈敏）。
-    $description:ja-JP: 曲線運動の検出感度（0-100、低いほど高感度）。
-  - centripetal_duration: 1500
-    $name: Vortex Duration
-    $name:zh-CN: 漩涡持续时间
-    $name:zh-TW: 漩渦持續時間
-    $name:ja-JP: ボルテックス持続時間
-    $description: How long vortex persists after curved motion stops (ms, 500-5000).
-    $description:zh-CN: 停止曲线运动后漩涡持续时间（毫秒，500-5000）。
-    $description:zh-TW: 停止曲線運動後漩渦持續時間（毫秒，500-5000）。
-    $description:ja-JP: 曲線運動停止後の持続時間（ms、500-5000）。
-  - vortex_max_count: 4
-    $name: Max Vortex Count
-    $name:zh-CN: 最大漩涡数量
-    $name:zh-TW: 最大漩渦數量
-    $name:ja-JP: 最大ボルテックス数
-    $description: Maximum simultaneous vortices (1-8). New vortex only spawns when an existing one fully decays.
-    $description:zh-CN: 同时存在的最大漩涡数量（1-8）。只有现有漩涡完全衰减后才能生成新漩涡。
-    $description:zh-TW: 同時存在的最大漩渦數量（1-8）。只有現有漩渦完全衰減後才能生成新漩渦。
-    $description:ja-JP: 同時に存在できるボルテックスの最大数（1-8）。既存のボルテックスが完全に減衰するまで、新しいボルテックスは生成されません。
-  - vortex_min_distance: 200
-    $name: Vortex Min Distance
-    $name:zh-CN: 漩涡最小间距
-    $name:zh-TW: 漩渦最小間距
-    $name:ja-JP: 最小距離
-    $description: Minimum distance between vortex centers (px, 50-500).
-    $description:zh-CN: 漩涡中心之间的最小距离（像素，50-500）。
-    $description:zh-TW: 漩渦中心之間的最小距離（像素，50-500）。
-    $description:ja-JP: ボルテックス中心間の最小距離（px、50-500）。
-  - vortex_drift: 30
-    $name: Vortex Center Drift
-    $name:zh-CN: 漩涡中心漂移
-    $name:zh-TW: 漩渦中心漂移
-    $name:ja-JP: 中心ドリフト
-    $description: How much vortex center follows mouse motion and forces (0-100).
-    $description:zh-CN: 漩涡中心受鼠标运动和力影响的漂移程度（0-100）。
-    $description:zh-TW: 漩渦中心受滑鼠運動和力影響的漂移程度（0-100）。
-    $description:ja-JP: ボルテックス中心がマウス運動と力に追従する度合い（0-100）。
-  - vortex_duration_speed: 20
-    $name: Duration Speed Boost
-    $name:zh-CN: 持续时间速度增益
-    $name:zh-TW: 持續時間速度增益
-    $name:ja-JP: 速度ブースト
-    $description: Extend vortex duration based on mouse speed (0-100).
-    $description:zh-CN: 鼠标速度对漩涡持续时间的延长比例（0-100）。
-    $description:zh-TW: 滑鼠速度對漩渦持續時間的延長比例（0-100）。
-    $description:ja-JP: マウス速度による持続時間延長（0-100）。
-  - vortex_phys_model: rankine
-    $name: Vortex Physics Model
-    $name:zh-CN: 漩涡物理模型
-    $name:zh-TW: 漩渦物理模型
-    $name:ja-JP: 物理モデル
-    $description: Velocity field used by each centripetal vortex, i.e. how tangential speed falls off with distance r. Rankine (default) = solid-body rotation inside the core and 1/r outside it, the classic engineering model. Lamb-Oseen = the same falloff smoothed by a viscous Gaussian core, the most physically realistic. Free = pure 1/r everywhere, fastest near the center. Solid = omega*r like a spinning disc. Kepler = sqrt(GM/r), so particles orbit like planets instead of swirling.
-    $description:zh-CN: 每个向心力漩涡使用的速度场模型，即切向速度随半径 r 如何衰减。Rankine（默认）= 涡核内刚体旋转、核外降为 1/r，最经典的工程模型。Lamb-Oseen = 用粘性高斯涡核把同一衰减曲线平滑过渡，物理上最真实。自由涡 = 全程 1/r，越靠近中心越快。刚体旋转 = ω·r，像旋转的圆盘。开普勒轨道 = 速度按 sqrt(GM/r) 衰减，粒子像行星绕行而非原地盘旋。
-    $description:zh-TW: 每個向心力漩渦使用的速度場模型，即切線速度隨半徑 r 如何衰減。Rankine（預設）= 渦核內剛體旋轉、核外降為 1/r，最經典的工程模型。Lamb-Oseen = 以粘性高斯渦核將同一衰減曲線平滑過渡，物理上最真實。自由渦 = 全程 1/r，越靠近中心越快。剛體旋轉 = ω·r，像旋轉的圓盤。克卜勒軌道 = 速度按 sqrt(GM/r) 衰減，粒子像行星繞行而非原地盤旋。
-    $description:ja-JP: 各求心ボルテックスが使う速度場モデル、すなわち接線速度が半径 r に対してどう減衰するか。Rankine（既定）= 渦核内は剛体回転、外側は 1/r という古典的な工学的モデル。Lamb-Oseen = 粘性ガウス渦核で同じ減衰を滑らかに繋いだ、物理的に最も現実的なモデル。自由渦 = 全区間で 1/r、中心に近いほど高速。剛体回転 = ω·r で円盤のように回転。ケプラー軌道 = 速度は sqrt(GM/r) で減衰し、パーティクルはその場で渦巻くのではなく惑星のように周回します。
-    $options:
-    - rankine: Rankine Vortex
-    - free: Free Vortex
-    - solid: Solid Body
-    - lamb: Lamb-Oseen
-    - kepler: Kepler Orbit
-    $options:zh-CN:
-    - rankine: Rankine涡
-    - free: 自由涡
-    - solid: 刚体旋转
-    - lamb: Lamb-Oseen涡
-    - kepler: 开普勒轨道
-    $options:zh-TW:
-    - rankine: Rankine渦
-    - free: 自由渦
-    - solid: 剛體旋轉
-    - lamb: Lamb-Oseen渦
-    - kepler: 開普勒軌道
-    $options:ja-JP:
-    - rankine: ランキン渦
-    - free: 自由渦
-    - solid: 剛体回転
-    - lamb: ラムオゼーン渦
-    - kepler: ケプラー軌道
-  - enable_particle_mass: true
-    $name: Particle Mass
-    $name:zh-CN: 粒子质量
-    $name:zh-TW: 粒子質量
-    $name:ja-JP: 粒子質量
-    $description: Enable random particle mass (normal distribution). Mass affects inertia, size, lifetime, gravity and repulsion.
-    $description:zh-CN: 启用粒子随机质量（正态分布）。质量影响惯性、大小、生命周期、引力和排斥力。
-    $description:zh-TW: 啟用粒子隨機質量（常態分佈）。質量影響慣性、大小、生命週期、引力和排斥力。
-    $description:ja-JP: ランダム粒子質量を有効化。質量は慣性、サイズ、寿命、重力、反発に影響。
-  - particle_mass_min: 5
-    $name: Min Mass
-    $name:zh-CN: 最小质量
-    $name:zh-TW: 最小質量
-    $name:ja-JP: 最小質量
-    $description: Minimum particle mass (1-50, value/10 = actual mass).
-    $description:zh-CN: 粒子最小质量（1-50，实际质量=数值/10）。
-    $description:zh-TW: 粒子最小質量（1-50，實際質量=數值/10）。
-    $description:ja-JP: 最小粒子質量（1-50、実際の質量=値/10）。
-  - particle_mass_max: 50
-    $name: Max Mass
-    $name:zh-CN: 最大质量
-    $name:zh-TW: 最大質量
-    $name:ja-JP: 最大質量
-    $description: Maximum particle mass (1-100, value/10 = actual mass).
-    $description:zh-CN: 粒子最大质量（1-100，实际质量=数值/10）。
-    $description:zh-TW: 粒子最大質量（1-100，實際質量=數值/10）。
-    $description:ja-JP: 最大粒子質量（1-100、実際の質量=値/10）。
-  - enable_particle_gravity: false
-    $name: Particle Gravity
-    $name:zh-CN: 粒子万有引力
-    $name:zh-TW: 粒子萬有引力
-    $name:ja-JP: 粒子重力
-    $description: Newtonian gravity between particles with Plummer softening.
-    $description:zh-CN: 粒子之间的牛顿万有引力，带Plummer软化。
-    $description:zh-TW: 粒子之間的牛頓萬有引力，帶Plummer軟化。
-    $description:ja-JP: プラマー軟化を伴うニュートン重力。
-  - gravity_strength: 50
-    $name: Gravity Strength
-    $name:zh-CN: 引力强度
-    $name:zh-TW: 引力強度
-    $name:ja-JP: 重力強度
-    $description: Gravitational constant G multiplier (0-100).
-    $description:zh-CN: 引力常数G倍率（0-100）。
-    $description:zh-TW: 引力常數G倍率（0-100）。
-    $description:ja-JP: 重力定数Gの倍率（0-100）。
-  - gravity_system: binary
-    $name: Gravity System
-    $name:zh-CN: 引力系统
-    $name:zh-TW: 引力系統
-    $name:ja-JP: 重力システム
-    $options:
-    - binary: Binary Star
-    - nbody: N-Body
-    $options:zh-CN:
-    - binary: 双星系统
-    - nbody: N体系统
-    $options:zh-TW:
-    - binary: 雙星系統
-    - nbody: N體系統
-    $options:ja-JP:
-    - binary: 連星
-    - nbody: N体
-    $description: Binary = two heaviest as attractors; N-Body = all attract each other (O(n²)).
-    $description:zh-CN: 双星=质量最大的两个粒子作为引力源；N体=所有粒子互相吸引。
-    $description:zh-TW: 雙星=質量最大的兩個粒子作為引力源；N體=所有粒子互相吸引。
-    $description:ja-JP: 連星=最も重い2つを引力源に; N体=全てが互いに引力。
-  - gravity_body_count: 3
-    $name: N-Body Count
-    $name:zh-CN: N体数量
-    $name:zh-TW: N體數量
-    $name:ja-JP: N体数
-    $description: Number of massive attractor bodies in N-Body mode (2-10).
-    $description:zh-CN: N体模式中的大质量引力源数量（2-10）。
-    $description:zh-TW: N體模式中的大質量引力源數量（2-10）。
-    $description:ja-JP: N体モードの大質量引力源の数（2-10）。
-  - enable_particle_collision: true
-    $name: Particle Collision
-    $name:zh-CN: 粒子碰撞
-    $name:zh-TW: 粒子碰撞
-    $name:ja-JP: 粒子衝突
-    $description: Elastic collisions between particles with momentum and energy conservation.
-    $description:zh-CN: 粒子之间的弹性碰撞，动量守恒+动能守恒。
-    $description:zh-TW: 粒子之間的彈性碰撞，動量守恆+動能守恆。
-    $description:ja-JP: 運動量とエネルギー保存を伴う弾性衝突。
-  - enable_lorentz_force: false
-    $name: Lorentz Force
-    $name:zh-CN: 洛伦兹力
-    $name:zh-TW: 洛倫茲力
-    $name:ja-JP: ローレンツ力
-    $description: Particles carry random charge. Magnetic field causes circular motion per F=q(v×B).
-    $description:zh-CN: 粒子带随机电荷。磁场使粒子做圆周运动：F=q(v×B)。
-    $description:zh-TW: 粒子帶隨機電荷。磁場使粒子做圓周運動：F=q(v×B)。
-    $description:ja-JP: 粒子がランダムな電荷を帯び、磁場で円運動します。
-  - lorentz_strength: 30
-    $name: Magnetic Field
-    $name:zh-CN: 磁场强度
-    $name:zh-TW: 磁場強度
-    $name:ja-JP: 磁場強度
-    $description: Magnetic field B strength for Lorentz force (0-100).
-    $description:zh-CN: 洛伦兹力的磁场B强度（0-100）。
-    $description:zh-TW: 洛倫茲力的磁場B強度（0-100）。
-    $description:ja-JP: ローレンツ力の磁場B強度（0-100）。
-  - enable_brownian_motion: true
-    $name: Brownian Motion
-    $name:zh-CN: 布朗运动
-    $name:zh-TW: 布朗運動
-    $name:ja-JP: ブラウン運動
-    $description: Random thermal noise force on particles, simulating molecular heat motion.
-    $description:zh-CN: 粒子受随机热噪声力，模拟分子热运动。
-    $description:zh-TW: 粒子受隨機熱噪聲力，模擬分子熱運動。
-    $description:ja-JP: 分子の熱運動を模擬するランダムな熱ノイズ力。
-  - brownian_strength: 50
-    $name: Thermal Noise
-    $name:zh-CN: 热噪声强度
-    $name:zh-TW: 熱噪聲強度
-    $name:ja-JP: 熱ノイズ強度
-    $description: Brownian motion force magnitude (0-100).
-    $description:zh-CN: 布朗运动力的大小（0-100）。
-    $description:zh-TW: 布朗運動力的大小（0-100）。
-    $description:ja-JP: ブラウン運動力の大きさ（0-100）。
-  - enable_env_gravity: true
-    $name: Environmental Gravity
-    $name:zh-CN: 环境重力
-    $name:zh-TW: 環境重力
-    $name:ja-JP: 環境重力
-    $description: Constant global acceleration field like gravity, mass-independent.
-    $description:zh-CN: 恒定全局加速度场，模拟重力，与质量无关。
-    $description:zh-TW: 恆定全域加速度場，模擬重力，與質量無關。
-    $description:ja-JP: 重力のような一定の全地球加速度場。質量非依存。
-  - env_gravity_strength: 25
-    $name: Gravity Strength
-    $name:zh-CN: 重力强度
-    $name:zh-TW: 重力強度
-    $name:ja-JP: 重力強度
-    $description: Gravity acceleration strength (0-100).
-    $description:zh-CN: 重力加速度强度（0-100）。
-    $description:zh-TW: 重力加速度強度（0-100）。
-    $description:ja-JP: 重力加速度の強さ（0-100）。
-  - env_gravity_angle: 145
-    $name: Gravity Direction
-    $name:zh-CN: 重力方向
-    $name:zh-TW: 重力方向
-    $name:ja-JP: 重力方向
-    $description: Gravity direction in degrees. 0=right, 90=down, 180=left, -90=up.
-    $description:zh-CN: 重力方向角度。0=向右，90=向下，180=向左，-90=向上。
-    $description:zh-TW: 重力方向角度。0=向右，90=向下，180=向左，-90=向上。
-    $description:ja-JP: 重力方向（度）。0=右、90=下、180=左、-90=上。
-  - enable_env_wind: true
-    $name: Wind Field
-    $name:zh-CN: 风场
-    $name:zh-TW: 風場
-    $name:ja-JP: 風場
-    $description: Global wind pushes particles. Light particles blow further.
-    $description:zh-CN: 全局风推动粒子，轻粒子被吹得更远。
-    $description:zh-TW: 全域風推動粒子，輕粒子被吹得更遠。
-    $description:ja-JP: 全体の風がパーティクルを押します。軽い粒子ほど遠くへ。
-  - wind_strength: 40
-    $name: Wind Strength
-    $name:zh-CN: 风力强度
-    $name:zh-TW: 風力強度
-    $name:ja-JP: 風力強度
-    $description: Base wind force (0-100).
-    $description:zh-CN: 基础风力（0-100）。
-    $description:zh-TW: 基礎風力（0-100）。
-    $description:ja-JP: 基本風力（0-100）。
-  - wind_turbulence: 60
-    $name: Wind Turbulence
-    $name:zh-CN: 风场湍流
-    $name:zh-TW: 風場湍流
-    $name:ja-JP: 乱流
-    $description: How much wind direction and speed fluctuate (0-100).
-    $description:zh-CN: 风向和风速的波动程度（0-100）。
-    $description:zh-TW: 風向和風速的波動程度（0-100）。
-    $description:ja-JP: 風向と風速の変動度合い（0-100）。
-  - enable_particle_spring: false
-    $name: Cloth Spring Net
-    $name:zh-CN: 布料弹簧网
-    $name:zh-TW: 布料彈簧網
-    $name:ja-JP: クロスバネ
-    $description: Soft springs between nearby particles. The cluster wobbles like cloth.
-    $description:zh-CN: 邻近粒子之间用软弹簧连接，快速甩鼠标时整团粒子像布料一样抖动。
-    $description:zh-TW: 鄰近粒子之間用軟彈簧連接，快速甩滑鼠時整團粒子像布料一樣抖動。
-    $description:ja-JP: 近隣粒子間の柔らかいバネ。クラスタが布のように揺れます。
-  - spring_strength: 40
-    $name: Spring Stiffness
-    $name:zh-CN: 弹簧刚度
-    $name:zh-TW: 彈簧剛度
-    $name:ja-JP: バネ剛性
-    $description: How strongly springs pull/push particles (0-100).
-    $description:zh-CN: 弹簧拉/推粒子的力度（0-100）。
-    $description:zh-TW: 彈簧拉/推粒子的力度（0-100）。
-    $description:ja-JP: バネが粒子を引く/押す強さ（0-100）。
-  - spring_distance: 50
-    $name: Spring Link Distance
-    $name:zh-CN: 弹簧连接距离
-    $name:zh-TW: 彈簧連接距離
-    $name:ja-JP: 接続距離
-    $description: Maximum distance at which nearby particles connect with a spring.
-    $description:zh-CN: 邻近粒子建立弹簧连接的最大距离（像素）。
-    $description:zh-TW: 鄰近粒子建立彈簧連接的最大距離（像素）。
-    $description:ja-JP: 近隣粒子がバネで接続する最大距離（px）。
+    $name:zh-CN: 向心漩涡
+    $name:zh-TW: 向心漩渦
+    $name:ja-JP: 向心渦
+  - MassCollision:
+    - enable_particle_mass: true
+      $name: Particle Mass
+      $name:zh-CN: 粒子质量
+      $name:zh-TW: 粒子質量
+      $name:ja-JP: 粒子質量
+      $description: Enable random particle mass (normal distribution). Mass affects inertia, size, lifetime, gravity and repulsion.
+      $description:zh-CN: 启用粒子随机质量（正态分布）。质量影响惯性、大小、生命周期、引力和排斥力。
+      $description:zh-TW: 啟用粒子隨機質量（常態分佈）。質量影響慣性、大小、生命週期、引力和排斥力。
+      $description:ja-JP: ランダム粒子質量を有効化。質量は慣性、サイズ、寿命、重力、反発に影響。
+    - particle_mass_min: 5
+      #! $format: slider
+      #! $min: 1
+      #! $max: 50
+      #! $showIf: {enable_particle_mass: true}
+      $name: Min Mass
+      $name:zh-CN: 最小质量
+      $name:zh-TW: 最小質量
+      $name:ja-JP: 最小質量
+      $description: Minimum particle mass (1-50, value/10 = actual mass).
+      $description:zh-CN: 粒子最小质量（1-50，实际质量=数值/10）。
+      $description:zh-TW: 粒子最小質量（1-50，實際質量=數值/10）。
+      $description:ja-JP: 最小粒子質量（1-50、実際の質量=値/10）。
+    - particle_mass_max: 50
+      #! $format: slider
+      #! $min: 1
+      #! $max: 100
+      #! $showIf: {enable_particle_mass: true}
+      $name: Max Mass
+      $name:zh-CN: 最大质量
+      $name:zh-TW: 最大質量
+      $name:ja-JP: 最大質量
+      $description: Maximum particle mass (1-100, value/10 = actual mass).
+      $description:zh-CN: 粒子最大质量（1-100，实际质量=数值/10）。
+      $description:zh-TW: 粒子最大質量（1-100，實際質量=數值/10）。
+      $description:ja-JP: 最大粒子質量（1-100、実際の質量=値/10）。
+    - enable_particle_collision: true
+      $name: Particle Collision
+      $name:zh-CN: 粒子碰撞
+      $name:zh-TW: 粒子碰撞
+      $name:ja-JP: 粒子衝突
+      $description: Elastic collisions between particles with momentum and energy conservation.
+      $description:zh-CN: 粒子之间的弹性碰撞，动量守恒+动能守恒。
+      $description:zh-TW: 粒子之間的彈性碰撞，動量守恆+動能守恆。
+      $description:ja-JP: 運動量とエネルギー保存を伴う弾性衝突。
+    $name: Mass & Collision
+    $name:zh-CN: 质量与碰撞
+    $name:zh-TW: 質量與碰撞
+    $name:ja-JP: 質量と衝突
+  - Gravity:
+    - enable_particle_gravity: false
+      $name: Particle Gravity
+      $name:zh-CN: 粒子万有引力
+      $name:zh-TW: 粒子萬有引力
+      $name:ja-JP: 粒子重力
+      $description: Newtonian gravity between particles with Plummer softening.
+      $description:zh-CN: 粒子之间的牛顿万有引力，带Plummer软化。
+      $description:zh-TW: 粒子之間的牛頓萬有引力，帶Plummer軟化。
+      $description:ja-JP: プラマー軟化を伴うニュートン重力。
+    - gravity_strength: 50
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_particle_gravity: true}
+      $name: Gravity Strength
+      $name:zh-CN: 引力强度
+      $name:zh-TW: 引力強度
+      $name:ja-JP: 重力強度
+      $description: Gravitational constant G multiplier (0-100).
+      $description:zh-CN: 引力常数G倍率（0-100）。
+      $description:zh-TW: 引力常數G倍率（0-100）。
+      $description:ja-JP: 重力定数Gの倍率（0-100）。
+    - gravity_system: binary
+      #! $showIf: {enable_particle_gravity: true}
+      $name: Gravity System
+      $name:zh-CN: 引力系统
+      $name:zh-TW: 引力系統
+      $name:ja-JP: 重力システム
+      $options:
+      - binary: Binary Star
+      - nbody: N-Body
+      $options:zh-CN:
+      - binary: 双星系统
+      - nbody: N体系统
+      $options:zh-TW:
+      - binary: 雙星系統
+      - nbody: N體系統
+      $options:ja-JP:
+      - binary: 連星
+      - nbody: N体
+      $description: Binary = two heaviest as attractors; N-Body = all attract each other (O(n²)).
+      $description:zh-CN: 双星=质量最大的两个粒子作为引力源；N体=所有粒子互相吸引。
+      $description:zh-TW: 雙星=質量最大的兩個粒子作為引力源；N體=所有粒子互相吸引。
+      $description:ja-JP: 連星=最も重い2つを引力源に; N体=全てが互いに引力。
+    - gravity_body_count: 3
+      #! $format: slider
+      #! $min: 2
+      #! $max: 10
+      #! $showIf: {enable_particle_gravity: true, gravity_system: nbody}
+      $name: N-Body Count
+      $name:zh-CN: N体数量
+      $name:zh-TW: N體數量
+      $name:ja-JP: N体数
+      $description: Number of massive attractor bodies in N-Body mode (2-10).
+      $description:zh-CN: N体模式中的大质量引力源数量（2-10）。
+      $description:zh-TW: N體模式中的大質量引力源數量（2-10）。
+      $description:ja-JP: N体モードの大質量引力源の数（2-10）。
+    $name: Gravity
+    $name:zh-CN: 引力
+    $name:zh-TW: 引力
+    $name:ja-JP: 重力
+  - Environment:
+    - enable_env_gravity: true
+      $name: Environmental Gravity
+      $name:zh-CN: 环境重力
+      $name:zh-TW: 環境重力
+      $name:ja-JP: 環境重力
+      $description: Constant global acceleration field like gravity, mass-independent.
+      $description:zh-CN: 恒定全局加速度场，模拟重力，与质量无关。
+      $description:zh-TW: 恆定全域加速度場，模擬重力，與質量無關。
+      $description:ja-JP: 重力のような一定の全地球加速度場。質量非依存。
+    - env_gravity_strength: 25
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_env_gravity: true}
+      $name: Gravity Strength
+      $name:zh-CN: 重力强度
+      $name:zh-TW: 重力強度
+      $name:ja-JP: 重力強度
+      $description: Gravity acceleration strength (0-100).
+      $description:zh-CN: 重力加速度强度（0-100）。
+      $description:zh-TW: 重力加速度強度（0-100）。
+      $description:ja-JP: 重力加速度の強さ（0-100）。
+    - env_gravity_angle: 145
+      #! $format: slider
+      #! $min: -180
+      #! $max: 180
+      #! $showIf: {enable_env_gravity: true}
+      $name: Gravity Direction
+      $name:zh-CN: 重力方向
+      $name:zh-TW: 重力方向
+      $name:ja-JP: 重力方向
+      $description: Gravity direction in degrees. 0=right, 90=down, 180=left, -90=up.
+      $description:zh-CN: 重力方向角度。0=向右，90=向下，180=向左，-90=向上。
+      $description:zh-TW: 重力方向角度。0=向右，90=向下，180=向左，-90=向上。
+      $description:ja-JP: 重力方向（度）。0=右、90=下、180=左、-90=上。
+    - enable_env_wind: true
+      $name: Wind Field
+      $name:zh-CN: 风场
+      $name:zh-TW: 風場
+      $name:ja-JP: 風場
+      $description: Global wind pushes particles. Light particles blow further.
+      $description:zh-CN: 全局风推动粒子，轻粒子被吹得更远。
+      $description:zh-TW: 全域風推動粒子，輕粒子被吹得更遠。
+      $description:ja-JP: 全体の風がパーティクルを押します。軽い粒子ほど遠くへ。
+    - wind_strength: 40
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_env_wind: true}
+      $name: Wind Strength
+      $name:zh-CN: 风力强度
+      $name:zh-TW: 風力強度
+      $name:ja-JP: 風力強度
+      $description: Base wind force (0-100).
+      $description:zh-CN: 基础风力（0-100）。
+      $description:zh-TW: 基礎風力（0-100）。
+      $description:ja-JP: 基本風力（0-100）。
+    - wind_turbulence: 60
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_env_wind: true}
+      $name: Wind Turbulence
+      $name:zh-CN: 风场湍流
+      $name:zh-TW: 風場湍流
+      $name:ja-JP: 乱流
+      $description: How much wind direction and speed fluctuate (0-100).
+      $description:zh-CN: 风向和风速的波动程度（0-100）。
+      $description:zh-TW: 風向和風速的波動程度（0-100）。
+      $description:ja-JP: 風向と風速の変動度合い（0-100）。
+    $name: Environment Fields
+    $name:zh-CN: 环境场
+    $name:zh-TW: 環境場
+    $name:ja-JP: 環境場
+  - MicroForces:
+    - enable_lorentz_force: false
+      $name: Lorentz Force
+      $name:zh-CN: 洛伦兹力
+      $name:zh-TW: 洛倫茲力
+      $name:ja-JP: ローレンツ力
+      $description: Particles carry random charge. Magnetic field causes circular motion per F=q(v×B).
+      $description:zh-CN: 粒子带随机电荷。磁场使粒子做圆周运动：F=q(v×B)。
+      $description:zh-TW: 粒子帶隨機電荷。磁場使粒子做圓周運動：F=q(v×B)。
+      $description:ja-JP: 粒子がランダムな電荷を帯び、磁場で円運動します。
+    - lorentz_strength: 30
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_lorentz_force: true}
+      $name: Magnetic Field
+      $name:zh-CN: 磁场强度
+      $name:zh-TW: 磁場強度
+      $name:ja-JP: 磁場強度
+      $description: Magnetic field B strength for Lorentz force (0-100).
+      $description:zh-CN: 洛伦兹力的磁场B强度（0-100）。
+      $description:zh-TW: 洛倫茲力的磁場B強度（0-100）。
+      $description:ja-JP: ローレンツ力の磁場B強度（0-100）。
+    - enable_brownian_motion: true
+      $name: Brownian Motion
+      $name:zh-CN: 布朗运动
+      $name:zh-TW: 布朗運動
+      $name:ja-JP: ブラウン運動
+      $description: Random thermal noise force on particles, simulating molecular heat motion.
+      $description:zh-CN: 粒子受随机热噪声力，模拟分子热运动。
+      $description:zh-TW: 粒子受隨機熱噪聲力，模擬分子熱運動。
+      $description:ja-JP: 分子の熱運動を模擬するランダムな熱ノイズ力。
+    - brownian_strength: 50
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_brownian_motion: true}
+      $name: Thermal Noise
+      $name:zh-CN: 热噪声强度
+      $name:zh-TW: 熱噪聲強度
+      $name:ja-JP: 熱ノイズ強度
+      $description: Brownian motion force magnitude (0-100).
+      $description:zh-CN: 布朗运动力的大小（0-100）。
+      $description:zh-TW: 布朗運動力的大小（0-100）。
+      $description:ja-JP: ブラウン運動力の大きさ（0-100）。
+    $name: Micro Forces
+    $name:zh-CN: 微观力
+    $name:zh-TW: 微觀力
+    $name:ja-JP: 微視力
+  - SpringNet:
+    - enable_particle_spring: false
+      $name: Cloth Spring Net
+      $name:zh-CN: 布料弹簧网
+      $name:zh-TW: 布料彈簧網
+      $name:ja-JP: クロスバネ
+      $description: Soft springs between nearby particles. The cluster wobbles like cloth.
+      $description:zh-CN: 邻近粒子之间用软弹簧连接，快速甩鼠标时整团粒子像布料一样抖动。
+      $description:zh-TW: 鄰近粒子之間用軟彈簧連接，快速甩滑鼠時整團粒子像布料一樣抖動。
+      $description:ja-JP: 近隣粒子間の柔らかいバネ。クラスタが布のように揺れます。
+    - spring_strength: 40
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_particle_spring: true}
+      $name: Spring Stiffness
+      $name:zh-CN: 弹簧刚度
+      $name:zh-TW: 彈簧剛度
+      $name:ja-JP: バネ剛性
+      $description: How strongly springs pull/push particles (0-100).
+      $description:zh-CN: 弹簧拉/推粒子的力度（0-100）。
+      $description:zh-TW: 彈簧拉/推粒子的力度（0-100）。
+      $description:ja-JP: バネが粒子を引く/押す強さ（0-100）。
+    - spring_distance: 50
+      #! $format: slider
+      #! $min: 10
+      #! $max: 150
+      #! $showIf: {enable_particle_spring: true}
+      $name: Spring Link Distance
+      $name:zh-CN: 弹簧连接距离
+      $name:zh-TW: 彈簧連接距離
+      $name:ja-JP: 接続距離
+      $description: Maximum distance at which nearby particles connect with a spring.
+      $description:zh-CN: 邻近粒子建立弹簧连接的最大距离（像素）。
+      $description:zh-TW: 鄰近粒子建立彈簧連接的最大距離（像素）。
+      $description:ja-JP: 近隣粒子がバネで接続する最大距離（px）。
+    $name: Spring Net
+    $name:zh-CN: 弹簧网
+    $name:zh-TW: 彈簧網
+    $name:ja-JP: ばね網
   $name: Physics & Forces
   $name:zh-CN: 物理与力场
   $name:zh-TW: 物理與力場
   $name:ja-JP: 物理と力場
 
-- Music:
-  - enable_multi_band_link: true
-    $name: Multi-Band Link
-    $name:zh-CN: 多频段联动
-    $name:zh-TW: 多頻段聯動
-    $name:ja-JP: マルチバンド連動
-    $description: Link audio frequency bands to physics. Bass→Gravity, Mid→Magnetic Field, Treble→Thermal Noise.
-    $description:zh-CN: 将音频频段独立联动到物理：低频→引力，中频→磁场，高频→热噪声。
-    $description:zh-TW: 將音訊頻段獨立聯動到物理：低頻→引力，中頻→磁場，高頻→熱噪聲。
-    $description:ja-JP: オーディオ帯域を物理に連動：低音→重力、中音→磁場、高音→熱ノイズ。
-  - enable_music_reactive: false
-    $name: Music Reactive
-    $name:zh-CN: 音乐响应
-    $name:zh-TW: 音樂回應
-    $name:ja-JP: 音楽連動
-    $description: Enable WASAPI loopback audio capture, FFT analysis, beat detection.
-    $description:zh-CN: 启用WASAPI回环音频捕获、FFT频率分析、节拍检测。
-    $description:zh-TW: 啟用WASAPI迴環音訊擷取、FFT頻率分析、節拍偵測。
-    $description:ja-JP: WASAPIループバック、FFT分析、ビート検出を有効化。
-  - music_fft_size: fft512
-    $name: FFT Size
-    $name:zh-CN: FFT大小
-    $name:zh-TW: FFT大小
-    $name:ja-JP: FFTサイズ
-    $options:
-    - fft256: "256"
-    - fft512: "512"
-    - fft1024: "1024"
-    - fft2048: "2048"
-    $options:zh-CN:
-    - fft256: "256点"
-    - fft512: "512点"
-    - fft1024: "1024点"
-    - fft2048: "2048点"
-    $options:zh-TW:
-    - fft256: "256點"
-    - fft512: "512點"
-    - fft1024: "1024點"
-    - fft2048: "2048點"
-    $options:ja-JP:
-    - fft256: "256"
-    - fft512: "512"
-    - fft1024: "1024"
-    - fft2048: "2048"
-    $description: FFT window size. Larger = better frequency resolution, higher latency.
-    $description:zh-CN: FFT窗口大小。越大频率分辨率越好，延迟越高。
-    $description:zh-TW: FFT視窗大小。越大頻率解析度越好，延遲越高。
-    $description:ja-JP: FFTウィンドウサイズ。大きいほど周波数分解能が向上、遅延増加。
-  - music_sensitivity: 50
-    $name: Beat Sensitivity
-    $name:zh-CN: 节拍灵敏度
-    $name:zh-TW: 節拍靈敏度
-    $name:ja-JP: ビート感度
-    $description: Beat detection sensitivity (0-100). Lower = more sensitive.
-    $description:zh-CN: 节拍检测灵敏度（0-100）。越低越灵敏。
-    $description:zh-TW: 節拍偵測靈敏度（0-100）。越低越靈敏。
-    $description:ja-JP: ビート検出感度（0-100）。低いほど高感度。
-  - music_smoothing: 50
-    $name: Frequency Smoothing
-    $name:zh-CN: 频率平滑
-    $name:zh-TW: 頻率平滑
-    $name:ja-JP: 周波数スムージング
-    $description: Frequency band smoothing factor (0-100). Reduces jitter.
-    $description:zh-CN: 频段平滑系数（0-100）。减少抖动。
-    $description:zh-TW: 頻段平滑係數（0-100）。減少抖動。
-    $description:ja-JP: 周波数帯域の平滑化係数（0-100）。ジッタを低減。
-  - enable_music_physics: false
-    $name: Music Physics Link
-    $name:zh-CN: 音乐物理联动
-    $name:zh-TW: 音樂物理聯動
-    $name:ja-JP: 音楽物理連動
-    $description: Link music analysis to particle physics with beat detection and pulses.
-    $description:zh-CN: 将音乐分析联动到粒子物理，节拍检测和脉冲效果。
-    $description:zh-TW: 將音樂分析聯動到粒子物理，節拍偵測和脈衝效果。
-    $description:ja-JP: 音楽分析をビート検出とパルスによってパーティクル物理に連動させます。
-  - music_gravity_link: 15
-    $name: Volume→Gravity
-    $name:zh-CN: 音量→引力
-    $name:zh-TW: 音量→引力
-    $name:ja-JP: 音量→重力
-    $description: Audio volume boosts particle gravity strength (0-100).
-    $description:zh-CN: 总音量增强粒子引力强度（0-100）。
-    $description:zh-TW: 總音量增強粒子引力強度（0-100）。
-    $description:ja-JP: 音量が粒子重力強度を増幅（0-100）。
-  - music_beat_pulse: 5
-    $name: Beat→Velocity
-    $name:zh-CN: 节拍→速度
-    $name:zh-TW: 節拍→速度
-    $name:ja-JP: ビート→速度
-    $description: Beat triggers particle velocity burst (0-100).
-    $description:zh-CN: 节拍触发粒子速度爆发（0-100）。
-    $description:zh-TW: 節拍觸發粒子速度爆發（0-100）。
-    $description:ja-JP: ビートが粒子速度バーストを発生（0-100）。
-  - music_bass_size: 60
-    $name: Bass→Size
-    $name:zh-CN: 低频→大小
-    $name:zh-TW: 低頻→大小
-    $name:ja-JP: 低音→サイズ
-    $description: Bass energy increases particle size (0-100).
-    $description:zh-CN: 低频能量增大粒子大小（0-100）。
-    $description:zh-TW: 低頻能量增大粒子大小（0-100）。
-    $description:ja-JP: 低音エネルギーが粒子サイズを増加（0-100）。
-  - music_vortex_link: 20
-    $name: Beat→Vortex
-    $name:zh-CN: 节拍→漩涡
-    $name:zh-TW: 節拍→漩渦
-    $name:ja-JP: ビート→ボルテックス
-    $description: Beat energy injects into vortex strength (0-100).
-    $description:zh-CN: 节拍能量注入漩涡强度（0-100）。
-    $description:zh-TW: 節拍能量注入漩渦強度（0-100）。
-    $description:ja-JP: ビートエネルギーをボルテックス強度に注入（0-100）。
-  $name: Music Reactive
-  $name:zh-CN: 音乐联动
-  $name:zh-TW: 音樂連動
-  $name:ja-JP: 音楽連動
-
 - Click:
-  - enable_click_starburst: false
-    $name: Click Starburst
-    $name:zh-CN: 点击星爆
-    $name:zh-TW: 點擊星爆
-    $name:ja-JP: クリックスターバースト
-    $description: Particle burst from cursor on mouse click.
-    $description:zh-CN: 点击时从光标位置迸发粒子。
-    $description:zh-TW: 點擊時從游標位置迸發粒子。
-    $description:ja-JP: クリック時にカーソル位置からパーティクルが噴出。
-  - starburst_count: 8
-    $name: Starburst Count
-    $name:zh-CN: 星爆粒子数
-    $name:zh-TW: 星爆粒子數
-    $name:ja-JP: 星爆数
-    $description: Number of particles per click burst (4-20).
-    $description:zh-CN: 每次点击迸发的粒子数量（4-20）。
-    $description:zh-TW: 每次點擊迸發的粒子數量（4-20）。
-    $description:ja-JP: クリックごとのパーティクル数（4-20）。
-  - enable_click_effect: true
+  - Ripple:
+    - enable_click_effect: true
+      $name: Click Ripple
+      $name:zh-CN: 点击波纹
+      $name:zh-TW: 點擊波紋
+      $name:ja-JP: クリック波紋
+      $description: Expanding ripple ring on mouse click.
+      $description:zh-CN: 点击时产生扩散波纹环。
+      $description:zh-TW: 點擊時產生擴散波紋環。
+      $description:ja-JP: クリック時に波紋リングが拡大。
+    - click_style: ripple
+      #! $showIf: {enable_click_effect: true}
+      $name: Click Effect Style
+      $name:zh-CN: 点击效果样式
+      $name:zh-TW: 點擊效果樣式
+      $name:ja-JP: クリック効果スタイル
+      $options:
+      - ripple: Ripple
+      - shockwave: Shockwave
+      - ink: Ink Bloom
+      - spark: Spark Star
+      - bloom: Petal Bloom
+      $options:zh-CN:
+      - ripple: 波纹
+      - shockwave: 冲击波
+      - ink: 墨晕
+      - spark: 星芒
+      - bloom: 花瓣绽放
+      $options:zh-TW:
+      - ripple: 波紋
+      - shockwave: 衝擊波
+      - ink: 墨暈
+      - spark: 星芒
+      - bloom: 花瓣綻放
+      $options:ja-JP:
+      - ripple: 波紋
+      - shockwave: 衝撃波
+      - ink: 墨のにじみ
+      - spark: 星芒
+      - bloom: 花びら
+      $description: Shape of the click feedback. Ripple is a clean expanding ring. Shockwave adds an
+        opening flash, a fast thick ring and radial sparks. Ink Bloom spreads an irregular ink blot with
+        splatter. Spark Star fires four main beams plus eight short ones. Petal Bloom opens six rotating
+        petals. All styles reuse Max Radius and Duration below.
+      $description:zh-CN: 点击反馈的形状。波纹是干净的扩散圆环；冲击波带开场闪光、快速粗环与径向火花；
+        墨晕扩散出不规则墨迹并带溅墨；星芒射出四道主芒与八道副芒；花瓣绽放展开六枚旋转花瓣。
+        所有样式共用下方的最大半径与持续时间。
+      $description:zh-TW: 點擊回饋的形狀。波紋是乾淨的擴散圓環；衝擊波帶開場閃光、快速粗環與徑向火花；
+        墨暈擴散出不規則墨跡並帶濺墨；星芒射出四道主芒與八道副芒；花瓣綻放展開六枚旋轉花瓣。
+        所有樣式共用下方的最大半徑與持續時間。
+      $description:ja-JP: クリック反馈のかたち。波紋はきれいな広がる円環、衝撃波は開始フラッシュと
+        速い太リング＋放射火花、墨のにじみは不規則な墨だまりと飛び散り、星芒は4本の主光条と8本の副光条、
+        花びらは6枚の回転する花びらを開きます。どのスタイルも下の最大半径と持続時間を共用します。
+    - click_max_radius: 40
+      #! $format: slider
+      #! $min: 1
+      #! $max: 500
+      #! $showIf: {enable_click_effect: true}
+      $name: Ripple Max Radius
+      $name:zh-CN: 波纹最大半径
+      $name:zh-TW: 波紋最大半徑
+      $name:ja-JP: 最大半径
+      $description: Maximum ripple radius (pixels, 1-500).
+      $description:zh-CN: 点击波纹扩散的最大半径（像素，1-500）。
+      $description:zh-TW: 點擊波紋擴散的最大半徑（像素，1-500）。
+      $description:ja-JP: 波紋の最大半径（ピクセル、1-500）。
+    - click_duration: 300
+      #! $format: slider
+      #! $min: 1
+      #! $max: 3000
+      #! $showIf: {enable_click_effect: true}
+      $name: Ripple Duration
+      $name:zh-CN: 波纹持续时间
+      $name:zh-TW: 波紋持續時間
+      $name:ja-JP: 持続時間
+      $description: Ripple duration (ms, 1-3000).
+      $description:zh-CN: 点击波纹从出现到消失的时长（毫秒，1-3000）。
+      $description:zh-TW: 點擊波紋從出現到消失的時長（毫秒，1-3000）。
+      $description:ja-JP: 波紋の持続時間（ms、1-3000）。
     $name: Click Ripple
     $name:zh-CN: 点击波纹
     $name:zh-TW: 點擊波紋
     $name:ja-JP: クリック波紋
-    $description: Expanding ripple ring on mouse click.
-    $description:zh-CN: 点击时产生扩散波纹环。
-    $description:zh-TW: 點擊時產生擴散波紋環。
-    $description:ja-JP: クリック時に波紋リングが拡大。
-  - click_style: ripple
-    $name: Click Effect Style
-    $name:zh-CN: 点击效果样式
-    $name:zh-TW: 點擊效果樣式
-    $name:ja-JP: クリック効果スタイル
-    $options:
-    - ripple: Ripple
-    - shockwave: Shockwave
-    - ink: Ink Bloom
-    - spark: Spark Star
-    - bloom: Petal Bloom
-    $options:zh-CN:
-    - ripple: 波纹
-    - shockwave: 冲击波
-    - ink: 墨晕
-    - spark: 星芒
-    - bloom: 花瓣绽放
-    $options:zh-TW:
-    - ripple: 波紋
-    - shockwave: 衝擊波
-    - ink: 墨暈
-    - spark: 星芒
-    - bloom: 花瓣綻放
-    $options:ja-JP:
-    - ripple: 波紋
-    - shockwave: 衝撃波
-    - ink: 墨のにじみ
-    - spark: 星芒
-    - bloom: 花びら
-    $description: Shape of the click feedback. Ripple is a clean expanding ring. Shockwave adds an
-      opening flash, a fast thick ring and radial sparks. Ink Bloom spreads an irregular ink blot with
-      splatter. Spark Star fires four main beams plus eight short ones. Petal Bloom opens six rotating
-      petals. All styles reuse Max Radius and Duration below.
-    $description:zh-CN: 点击反馈的形状。波纹是干净的扩散圆环；冲击波带开场闪光、快速粗环与径向火花；
-      墨晕扩散出不规则墨迹并带溅墨；星芒射出四道主芒与八道副芒；花瓣绽放展开六枚旋转花瓣。
-      所有样式共用下方的最大半径与持续时间。
-    $description:zh-TW: 點擊回饋的形狀。波紋是乾淨的擴散圓環；衝擊波帶開場閃光、快速粗環與徑向火花；
-      墨暈擴散出不規則墨跡並帶濺墨；星芒射出四道主芒與八道副芒；花瓣綻放展開六枚旋轉花瓣。
-      所有樣式共用下方的最大半徑與持續時間。
-    $description:ja-JP: クリック反馈のかたち。波紋はきれいな広がる円環、衝撃波は開始フラッシュと
-      速い太リング＋放射火花、墨のにじみは不規則な墨だまりと飛び散り、星芒は4本の主光条と8本の副光条、
-      花びらは6枚の回転する花びらを開きます。どのスタイルも下の最大半径と持続時間を共用します。
-  - click_max_radius: 40
-    $name: Ripple Max Radius
-    $name:zh-CN: 波纹最大半径
-    $name:zh-TW: 波紋最大半徑
-    $name:ja-JP: 最大半径
-    $description: Maximum ripple radius (pixels, 1-500).
-    $description:zh-CN: 点击波纹扩散的最大半径（像素，1-500）。
-    $description:zh-TW: 點擊波紋擴散的最大半徑（像素，1-500）。
-    $description:ja-JP: 波紋の最大半径（ピクセル、1-500）。
-  - click_duration: 300
-    $name: Ripple Duration
-    $name:zh-CN: 波纹持续时间
-    $name:zh-TW: 波紋持續時間
-    $name:ja-JP: 持続時間
-    $description: Ripple duration (ms, 1-3000).
-    $description:zh-CN: 点击波纹从出现到消失的时长（毫秒，1-3000）。
-    $description:zh-TW: 點擊波紋從出現到消失的時長（毫秒，1-3000）。
-    $description:ja-JP: 波紋の持続時間（ms、1-3000）。
+  - Starburst:
+    - enable_click_starburst: false
+      $name: Click Starburst
+      $name:zh-CN: 点击星爆
+      $name:zh-TW: 點擊星爆
+      $name:ja-JP: クリックスターバースト
+      $description: Particle burst from cursor on mouse click.
+      $description:zh-CN: 点击时从光标位置迸发粒子。
+      $description:zh-TW: 點擊時從游標位置迸發粒子。
+      $description:ja-JP: クリック時にカーソル位置からパーティクルが噴出。
+    - starburst_count: 8
+      #! $format: slider
+      #! $min: 4
+      #! $max: 20
+      #! $showIf: {enable_click_starburst: true}
+      $name: Starburst Count
+      $name:zh-CN: 星爆粒子数
+      $name:zh-TW: 星爆粒子數
+      $name:ja-JP: 星爆数
+      $description: Number of particles per click burst (4-20).
+      $description:zh-CN: 每次点击迸发的粒子数量（4-20）。
+      $description:zh-TW: 每次點擊迸發的粒子數量（4-20）。
+      $description:ja-JP: クリックごとのパーティクル数（4-20）。
+    $name: Click Starburst
+    $name:zh-CN: 点击星爆
+    $name:zh-TW: 點擊星爆
+    $name:ja-JP: クリックスターバースト
   $name: Click Effects
   $name:zh-CN: 点击效果
   $name:zh-TW: 點擊效果
   $name:ja-JP: クリック効果
 
-- AnimFX:
-  - fx_bloom_pulse: false
-    $name: Bloom Breathing
-    $name:zh-CN: 泛光呼吸
-    $name:zh-TW: 泛光呼吸
-    $name:ja-JP: ブルーム呼吸
-    $description: Modulates Bloom Intensity above. The base value still sets the average;
-      this only makes it rise and fall.
-    $description:zh-CN: 调制上方的「泛光强度」。基础值决定平均值，本项只让它在平均值上下起伏。
-    $description:zh-TW: 調制上方的「泛光強度」。基礎值決定平均值，本項只讓它在平均值上下起伏。
-    $description:ja-JP: 上の「ブルーム強度」を変調します。基本値が平均値となり、本項目はその上下動だけを担当します。
-  - fx_glow_breath: false
-    $name: Glow Breathing
-    $name:zh-CN: 外发光呼吸
-    $name:zh-TW: 外發光呼吸
-    $name:ja-JP: グロー呼吸
-    $description: Modulates Glow Intensity above (requires Glow to be enabled).
-    $description:zh-CN: 调制上方的「发光强度」（需先开启发光）。
-    $description:zh-TW: 調制上方的「發光強度」（需先開啟發光）。
-    $description:ja-JP: 上の「グロー強度」を変調します（グローの有効化が必要）。
-  - fx_edge_flow: false
-    $name: Edge Softness Flow
-    $name:zh-CN: 边缘柔和流动
-    $name:zh-TW: 邊緣柔和流動
-    $name:ja-JP: エッジの柔らかさ
-    $description: Modulates Edge Softness above.
-    $description:zh-CN: 调制上方的「边缘柔和度」。
-    $description:zh-TW: 調制上方的「邊緣柔和度」。
-    $description:ja-JP: 上の「エッジの柔らかさ」を変調します。
-  - fx_dither_shimmer: false
-    $name: Dither Shimmer
-    $name:zh-CN: 颗粒抖动闪烁
-    $name:zh-TW: 顆粒抖動閃爍
-    $name:ja-JP: ディザのきらめき
-    $description: Modulates Dither Strength above. Works best with the Flicker wave.
-    $description:zh-CN: 调制上方的「抖动强度」。搭配「闪烁」波形效果最好。
-    $description:zh-TW: 調制上方的「抖動強度」。搭配「閃爍」波形效果最好。
-    $description:ja-JP: 上の「ディザ強度」を変調します。「ちらつき」波形との併用が最適です。
-  - fx_anim_speed: 100
-    $name: Animation Speed
-    $name:zh-CN: 动画速度
-    $name:zh-TW: 動畫速度
-    $name:ja-JP: アニメ速度
-    $description: Speed of every animation in this group (10-400, 100 is about half a cycle per second).
-    $description:zh-CN: 本组所有动画的速度（10-400，100 约为每秒半个周期）。
-    $description:zh-TW: 本組所有動畫的速度（10-400，100 約為每秒半個週期）。
-    $description:ja-JP: このグループの全アニメの速度（10-400、100 は約 0.5Hz）。
-  - fx_anim_amount: 50
-    $name: Animation Amount
-    $name:zh-CN: 动画幅度
-    $name:zh-TW: 動畫幅度
-    $name:ja-JP: アニメ幅度
-    $description: How far the animations in this group swing (0-100). Set 0 and they all stay static.
-    $description:zh-CN: 本组动画的摆动幅度（0-100）。设为 0 则全部保持静态。
-    $description:zh-TW: 本組動畫的擺動幅度（0-100）。設為 0 則全部保持靜態。
-    $description:ja-JP: このグループのアニメの振れ幅（0-100）。0 にするとすべて静止します。
-  - fx_stroke_flow: false
-    $name: Stroke Width Flow
-    $name:zh-CN: 描边宽度流动
-    $name:zh-TW: 描邊寬度流動
-    $name:ja-JP: ストローク幅の流れ
-    $description: The trail outline width breathes, which pairs well with Glow Breathing.
-    $description:zh-CN: 拖尾描边宽度随时间呼吸，与外发光呼吸搭配观感最好。
-    $description:zh-TW: 拖尾描邊寬度隨時間呼吸，與外發光呼吸搭配觀感最好。
-    $description:ja-JP: トレイルの輪郭幅が呼吸します。グロー呼吸と組み合わせると効果的です。
-  - fx_bloom_thr_wave: false
-    $name: Bloom Threshold Wave
-    $name:zh-CN: 泛光阈值波动
-    $name:zh-TW: 泛光閾值波動
-    $name:ja-JP: ブルーム閾値の波
-    $description: The bloom cutoff rises and falls, so bright areas swell and dim instead of pulsing evenly.
-    $description:zh-CN: 泛光阈值上下起伏，明亮区域会忽胀忽收，而不是整体均匀明暗。
-    $description:zh-TW: 泛光閾值上下起伏，明亮區域會忽脹忽收，而不是整體均勻明暗。
-    $description:ja-JP: ブルームの閾値が上下し、明るい部分が膨らんだり縮んだりします。
-  - fx_blur_pulse: false
-    $name: Temporal Blur Pulse
-    $name:zh-CN: 时域模糊脉动
-    $name:zh-TW: 時域模糊脈動
-    $name:ja-JP: 時間ぼかしの脈動
-    $description: How much of the previous frame is kept pulses, so ghosting thickens and thins.
-    $description:zh-CN: 上一帧的保留比例随时间起伏，拖影会时浓时淡。
-    $description:zh-TW: 上一幀的保留比例隨時間起伏，拖影會時濃時淡。
-    $description:ja-JP: 前フレームの保持率が変動し、残像が濃くなったり薄くなったりします。
-  - fx_hdr_shimmer: false
-    $name: HDR Highlight Shimmer
-    $name:zh-CN: HDR 高光闪烁
-    $name:zh-TW: HDR 高光閃爍
-    $name:ja-JP: HDR ハイライトのきらめき
-    $description: The highlight boost shimmers, so the brightest parts sparkle.
-    $description:zh-CN: 高光增益随时间闪烁，最亮的部分会闪动。
-    $description:zh-TW: 高光增益隨時間閃爍，最亮的部分會閃動。
-    $description:ja-JP: ハイライトのゲインがきらめき、最も明るい部分がまたたきます。
-  - fx_anim_wave: sine
-    $name: Animation Wave
-    $name:zh-CN: 动画波形
-    $name:zh-TW: 動畫波形
-    $name:ja-JP: アニメ波形
-    $options:
-    - sine: Sine
-    - pulse: Pulse
-    - triangle: Triangle
-    - flicker: Flicker
-    $options:zh-CN:
-    - sine: 正弦
-    - pulse: 脉冲
-    - triangle: 三角
-    - flicker: 闪烁
-    $options:zh-TW:
-    - sine: 正弦
-    - pulse: 脈衝
-    - triangle: 三角
-    - flicker: 閃爍
-    $options:ja-JP:
-    - sine: サイン
-    - pulse: パルス
-    - triangle: 三角
-    - flicker: ちらつき
-    $description: Shape of the animation curve for everything in this group. Sine is the smoothest,
-      pulse has a fast attack and slow decay, triangle moves at a constant rate, flicker jumps
-      randomly (best for Dither Shimmer).
-    $description:zh-CN: 本组所有动画的曲线形状。正弦最平滑，脉冲快起慢落，三角匀速往返，
-      闪烁为随机跳变（最适合颗粒抖动闪烁）。
-    $description:zh-TW: 本組所有動畫的曲線形狀。正弦最平滑，脈衝快起慢落，三角勻速往返，
-      閃爍為隨機跳變（最適合顆粒抖動閃爍）。
-    $description:ja-JP: このグループの全アニメの曲線形状。サインが最も滑らか、パルスは立ち上がりが速く、
-      三角は等速、ちらつきはランダムに跳ねます（ディザに最適）。
-  $name: Shader Animations
-  $name:zh-CN: 着色器动画
-  $name:zh-TW: 著色器動畫
-  $name:ja-JP: シェーダーアニメーション
+- Music:
+  - Analysis:
+    - enable_music_reactive: false
+      $name: Music Reactive
+      $name:zh-CN: 音乐响应
+      $name:zh-TW: 音樂回應
+      $name:ja-JP: 音楽連動
+      $description: Enable WASAPI loopback audio capture, FFT analysis, beat detection.
+      $description:zh-CN: 启用WASAPI回环音频捕获、FFT频率分析、节拍检测。
+      $description:zh-TW: 啟用WASAPI迴環音訊擷取、FFT頻率分析、節拍偵測。
+      $description:ja-JP: WASAPIループバック、FFT分析、ビート検出を有効化。
+    - music_fft_size: fft512
+      $name: FFT Size
+      $name:zh-CN: FFT大小
+      $name:zh-TW: FFT大小
+      $name:ja-JP: FFTサイズ
+      $options:
+      - fft256: "256"
+      - fft512: "512"
+      - fft1024: "1024"
+      - fft2048: "2048"
+      $options:zh-CN:
+      - fft256: "256点"
+      - fft512: "512点"
+      - fft1024: "1024点"
+      - fft2048: "2048点"
+      $options:zh-TW:
+      - fft256: "256點"
+      - fft512: "512點"
+      - fft1024: "1024點"
+      - fft2048: "2048點"
+      $options:ja-JP:
+      - fft256: "256"
+      - fft512: "512"
+      - fft1024: "1024"
+      - fft2048: "2048"
+      $description: FFT window size. Larger = better frequency resolution, higher latency.
+      $description:zh-CN: FFT窗口大小。越大频率分辨率越好，延迟越高。
+      $description:zh-TW: FFT視窗大小。越大頻率解析度越好，延遲越高。
+      $description:ja-JP: FFTウィンドウサイズ。大きいほど周波数分解能が向上、遅延増加。
+    - music_sensitivity: 50
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_music_reactive: true}
+      $name: Beat Sensitivity
+      $name:zh-CN: 节拍灵敏度
+      $name:zh-TW: 節拍靈敏度
+      $name:ja-JP: ビート感度
+      $description: Beat detection sensitivity (0-100). Lower = more sensitive.
+      $description:zh-CN: 节拍检测灵敏度（0-100）。越低越灵敏。
+      $description:zh-TW: 節拍偵測靈敏度（0-100）。越低越靈敏。
+      $description:ja-JP: ビート検出感度（0-100）。低いほど高感度。
+    - music_smoothing: 50
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_music_reactive: true}
+      $name: Frequency Smoothing
+      $name:zh-CN: 频率平滑
+      $name:zh-TW: 頻率平滑
+      $name:ja-JP: 周波数スムージング
+      $description: Frequency band smoothing factor (0-100). Reduces jitter.
+      $description:zh-CN: 频段平滑系数（0-100）。减少抖动。
+      $description:zh-TW: 頻段平滑係數（0-100）。減少抖動。
+      $description:ja-JP: 周波数帯域の平滑化係数（0-100）。ジッタを低減。
+    $name: Audio Analysis
+    $name:zh-CN: 音频分析
+    $name:zh-TW: 音訊分析
+    $name:ja-JP: 音声解析
+  - PhysicsLink:
+    - enable_music_physics: false
+      $name: Music Physics Link
+      $name:zh-CN: 音乐物理联动
+      $name:zh-TW: 音樂物理聯動
+      $name:ja-JP: 音楽物理連動
+      $description: Link music analysis to particle physics with beat detection and pulses.
+      $description:zh-CN: 将音乐分析联动到粒子物理，节拍检测和脉冲效果。
+      $description:zh-TW: 將音樂分析聯動到粒子物理，節拍偵測和脈衝效果。
+      $description:ja-JP: 音楽分析をビート検出とパルスによってパーティクル物理に連動させます。
+    - music_gravity_link: 15
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_music_physics: true}
+      $name: Volume→Gravity
+      $name:zh-CN: 音量→引力
+      $name:zh-TW: 音量→引力
+      $name:ja-JP: 音量→重力
+      $description: Audio volume boosts particle gravity strength (0-100).
+      $description:zh-CN: 总音量增强粒子引力强度（0-100）。
+      $description:zh-TW: 總音量增強粒子引力強度（0-100）。
+      $description:ja-JP: 音量が粒子重力強度を増幅（0-100）。
+    - music_beat_pulse: 5
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_music_physics: true}
+      $name: Beat→Velocity
+      $name:zh-CN: 节拍→速度
+      $name:zh-TW: 節拍→速度
+      $name:ja-JP: ビート→速度
+      $description: Beat triggers particle velocity burst (0-100).
+      $description:zh-CN: 节拍触发粒子速度爆发（0-100）。
+      $description:zh-TW: 節拍觸發粒子速度爆發（0-100）。
+      $description:ja-JP: ビートが粒子速度バーストを発生（0-100）。
+    - music_bass_size: 60
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_music_physics: true}
+      $name: Bass→Size
+      $name:zh-CN: 低频→大小
+      $name:zh-TW: 低頻→大小
+      $name:ja-JP: 低音→サイズ
+      $description: Bass energy increases particle size (0-100).
+      $description:zh-CN: 低频能量增大粒子大小（0-100）。
+      $description:zh-TW: 低頻能量增大粒子大小（0-100）。
+      $description:ja-JP: 低音エネルギーが粒子サイズを増加（0-100）。
+    - music_vortex_link: 20
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+      #! $showIf: {enable_music_physics: true}
+      $name: Beat→Vortex
+      $name:zh-CN: 节拍→漩涡
+      $name:zh-TW: 節拍→漩渦
+      $name:ja-JP: ビート→ボルテックス
+      $description: Beat energy injects into vortex strength (0-100).
+      $description:zh-CN: 节拍能量注入漩涡强度（0-100）。
+      $description:zh-TW: 節拍能量注入漩渦強度（0-100）。
+      $description:ja-JP: ビートエネルギーをボルテックス強度に注入（0-100）。
+    $name: Physics Link
+    $name:zh-CN: 物理联动
+    $name:zh-TW: 物理聯動
+    $name:ja-JP: 物理連動
+  - MultiBand:
+    - enable_multi_band_link: true
+      $name: Multi-Band Link
+      $name:zh-CN: 多频段联动
+      $name:zh-TW: 多頻段聯動
+      $name:ja-JP: マルチバンド連動
+      $description: Link audio frequency bands to physics. Bass→Gravity, Mid→Magnetic Field, Treble→Thermal Noise.
+      $description:zh-CN: 将音频频段独立联动到物理：低频→引力，中频→磁场，高频→热噪声。
+      $description:zh-TW: 將音訊頻段獨立聯動到物理：低頻→引力，中頻→磁場，高頻→熱噪聲。
+      $description:ja-JP: オーディオ帯域を物理に連動：低音→重力、中音→磁場、高音→熱ノイズ。
+    $name: Multi-Band Link
+    $name:zh-CN: 多频段联动
+    $name:zh-TW: 多頻段聯動
+    $name:ja-JP: マルチバンド連動
+  $name: Music Reactive
+  $name:zh-CN: 音乐联动
+  $name:zh-TW: 音樂連動
+  $name:ja-JP: 音楽連動
+
 - System:
-  - super_performance_mode: false
-    $name: Super Performance Mode
-    $name:zh-CN: 超级性能模式
-    $name:zh-TW: 超級效能模式
-    $name:ja-JP: スーパーパフォーマンス
-    $description: Lifts the caps and turns on a faster physics path, for high-end PCs only. Caps raised
-      are particles 500 to 1200 and trail shapes 150 to 400, and the polygon-to-circle render fallback
-      is delayed from 100 to 300 particles so detailed shapes survive longer. It also enables a uniform
-      grid that cuts the O(n²) pair loop to O(n·k), worth about 1.67ms to 0.3ms per frame at 1200
-      particles. No quality setting is weakened - text and emoji particles still take the full path.
-    $description:zh-CN: 解除上限并启用更快的物理路径，仅供高性能电脑。上限放宽为：粒子 500→1200、拖尾形状 150→400；
-      多边形降级为圆形的渲染回退阈值由 100 推迟到 300，细节形状能保持更久。同时启用均匀网格，
-      把 O(n²) 配对循环降到 O(n·k)，1200 粒子时每帧约 1.67ms 降到 0.3ms 量级。不削弱任何画质参数，
-      文字与 Emoji 粒子仍走完整路径。
-    $description:zh-TW: 解除上限並啟用更快的物理路徑，僅供高效能電腦。上限放寬為：粒子 500→1200、拖尾形狀 150→400；
-      多邊形降級為圓形的渲染回退閾值由 100 推遲到 300，細節形狀能維持更久。同時啟用均勻網格，
-      把 O(n²) 配對迴圈降到 O(n·k)，1200 粒子時每幀約 1.67ms 降到 0.3ms 量級。不削弱任何畫質參數，
-      文字與 Emoji 粒子仍走完整路徑。
-    $description:ja-JP: 上限を解除し、より高速な物理経路を有効化します。ハイエンドPC専用。上限は
-      パーティクル 500→1200、トレイル形状 150→400 に緩和され、多角形から円への描画フォールバックも
-      100→300 個に繰り下がるため、細かい形状がより長く保たれます。さらに均一グリッドで O(n²) の
-      ペア探索を O(n·k) に短縮し、1200 個でも 1フレーム約 1.67ms が 0.3ms 程度になります。
-      画質パラメータは一切弱めません。文字・絵文字パーティクルは引き続き完全な経路を使います。
-  - dpi_scale_mode: auto
-    $name: DPI Awareness
-    $name:zh-CN: DPI 感知
-    $name:zh-TW: DPI 感知
-    $name:ja-JP: DPI対応
-    $description: Auto detects the DPI of the monitor the cursor is on and keeps the overlay, offscreen bitmaps and swap chain consistent across mixed-DPI setups. Fixed assumes 100% (legacy behaviour).
-    $description:zh-CN: 自动检测光标所在显示器的 DPI，使覆盖层、离屏位图与交换链在混合 DPI 环境下保持一致。固定=按 100% 处理（旧行为）。
-    $description:zh-TW: 自動偵測游標所在顯示器的 DPI，使覆蓋層、離屏位圖與交換鏈在混合 DPI 環境下保持一致。固定=按 100% 處理（舊行為）。
-    $description:ja-JP: カーソルがあるモニターのDPIを自動検出し、オーバーレイ・オフスクリーンビットマップ・スワップチェーンを整合させます。固定=100%扱い（従来動作）。
-    $options:
-    - auto: Auto
-    - fixed: Fixed (100%)
-    $options:zh-CN:
-    - auto: 自动
-    - fixed: 固定（100%）
-    $options:zh-TW:
-    - auto: 自動
-    - fixed: 固定（100%）
-    $options:ja-JP:
-    - auto: 自動
-    - fixed: 固定（100%）
-  - dpi_scale_text: true
-    $name: DPI Scale Text
-    $name:zh-CN: 文字随 DPI 缩放
-    $name:zh-TW: 文字隨 DPI 縮放
-    $name:ja-JP: 文字のDPIスケーリング
-    $description: Scale text/emoji atlas size by the monitor DPI so text keeps the same physical size when it moves between a 100% and a 150%/200% monitor. Off keeps the pixel size constant.
-    $description:zh-CN: 按显示器 DPI 缩放文字/Emoji 图集尺寸，使文字在 100% 与 150%/200% 显示器之间移动时保持相同的物理大小。关闭则保持像素尺寸不变。
-    $description:zh-TW: 按顯示器 DPI 縮放文字/Emoji 圖集尺寸，使文字在 100% 與 150%/200% 顯示器之間移動時保持相同的物理大小。關閉則保持像素尺寸不變。
-    $description:ja-JP: モニターDPIに応じて文字/絵文字アトラスを拡縮し、100%と150%/200%間で物理サイズを保ちます。オフ=ピクセルサイズ固定。
+  - Performance:
+    - super_performance_mode: false
+      $name: Super Performance Mode
+      $name:zh-CN: 超级性能模式
+      $name:zh-TW: 超級效能模式
+      $name:ja-JP: スーパーパフォーマンス
+      $description: Lifts the caps and turns on a faster physics path, for high-end PCs only. Caps raised
+        are particles 500 to 1200 and trail shapes 150 to 400, and the polygon-to-circle render fallback
+        is delayed from 100 to 300 particles so detailed shapes survive longer. It also enables a uniform
+        grid that cuts the O(n²) pair loop to O(n·k), worth about 1.67ms to 0.3ms per frame at 1200
+        particles. No quality setting is weakened - text and emoji particles still take the full path.
+      $description:zh-CN: 解除上限并启用更快的物理路径，仅供高性能电脑。上限放宽为：粒子 500→1200、拖尾形状 150→400；
+        多边形降级为圆形的渲染回退阈值由 100 推迟到 300，细节形状能保持更久。同时启用均匀网格，
+        把 O(n²) 配对循环降到 O(n·k)，1200 粒子时每帧约 1.67ms 降到 0.3ms 量级。不削弱任何画质参数，
+        文字与 Emoji 粒子仍走完整路径。
+      $description:zh-TW: 解除上限並啟用更快的物理路徑，僅供高效能電腦。上限放寬為：粒子 500→1200、拖尾形狀 150→400；
+        多邊形降級為圓形的渲染回退閾值由 100 推遲到 300，細節形狀能維持更久。同時啟用均勻網格，
+        把 O(n²) 配對迴圈降到 O(n·k)，1200 粒子時每幀約 1.67ms 降到 0.3ms 量級。不削弱任何畫質參數，
+        文字與 Emoji 粒子仍走完整路徑。
+      $description:ja-JP: 上限を解除し、より高速な物理経路を有効化します。ハイエンドPC専用。上限は
+        パーティクル 500→1200、トレイル形状 150→400 に緩和され、多角形から円への描画フォールバックも
+        100→300 個に繰り下がるため、細かい形状がより長く保たれます。さらに均一グリッドで O(n²) の
+        ペア探索を O(n·k) に短縮し、1200 個でも 1フレーム約 1.67ms が 0.3ms 程度になります。
+        画質パラメータは一切弱めません。文字・絵文字パーティクルは引き続き完全な経路を使います。
+    - enable_frame_sync: true
+      $name: Frame Sync (vsync)
+      $name:zh-CN: 帧同步 (vsync)
+      $name:zh-TW: 幀同步 (vsync)
+      $name:ja-JP: フレーム同期 (vsync)
+      $description: Sync presentation to the compositor for tear-free output (adds one frame of latency). Turn OFF for the lowest latency, accepting possible screen tearing.
+      $description:zh-CN: 与合成器同步呈现，保证无撕裂（多一帧延迟）。关闭可获得最低延迟，但可能出现画面撕裂。
+      $description:zh-TW: 與合成器同步呈現，保證無撕裂（多一幀延遲）。關閉可獲得最低延遲，但可能出現畫面撕裂。
+      $description:ja-JP: コンポジターと同期してティアリングのない表示を行います（1フレームの遅延が加わります）。オフにすると遅延が最小になりますが、ティアリングの可能性があります。
+    $name: Performance
+    $name:zh-CN: 性能
+    $name:zh-TW: 效能
+    $name:ja-JP: パフォーマンス
+  - Display:
+    - dpi_scale_mode: auto
+      $name: DPI Awareness
+      $name:zh-CN: DPI 感知
+      $name:zh-TW: DPI 感知
+      $name:ja-JP: DPI対応
+      $description: Auto detects the DPI of the monitor the cursor is on and keeps the overlay, offscreen bitmaps and swap chain consistent across mixed-DPI setups. Fixed assumes 100% (legacy behaviour).
+      $description:zh-CN: 自动检测光标所在显示器的 DPI，使覆盖层、离屏位图与交换链在混合 DPI 环境下保持一致。固定=按 100% 处理（旧行为）。
+      $description:zh-TW: 自動偵測游標所在顯示器的 DPI，使覆蓋層、離屏位圖與交換鏈在混合 DPI 環境下保持一致。固定=按 100% 處理（舊行為）。
+      $description:ja-JP: カーソルがあるモニターのDPIを自動検出し、オーバーレイ・オフスクリーンビットマップ・スワップチェーンを整合させます。固定=100%扱い（従来動作）。
+      $options:
+      - auto: Auto
+      - fixed: Fixed (100%)
+      $options:zh-CN:
+      - auto: 自动
+      - fixed: 固定（100%）
+      $options:zh-TW:
+      - auto: 自動
+      - fixed: 固定（100%）
+      $options:ja-JP:
+      - auto: 自動
+      - fixed: 固定（100%）
+    - dpi_scale_text: true
+      $name: DPI Scale Text
+      $name:zh-CN: 文字随 DPI 缩放
+      $name:zh-TW: 文字隨 DPI 縮放
+      $name:ja-JP: 文字のDPIスケーリング
+      $description: Scale text/emoji atlas size by the monitor DPI so text keeps the same physical size when it moves between a 100% and a 150%/200% monitor. Off keeps the pixel size constant.
+      $description:zh-CN: 按显示器 DPI 缩放文字/Emoji 图集尺寸，使文字在 100% 与 150%/200% 显示器之间移动时保持相同的物理大小。关闭则保持像素尺寸不变。
+      $description:zh-TW: 按顯示器 DPI 縮放文字/Emoji 圖集尺寸，使文字在 100% 與 150%/200% 顯示器之間移動時保持相同的物理大小。關閉則保持像素尺寸不變。
+      $description:ja-JP: モニターDPIに応じて文字/絵文字アトラスを拡縮し、100%と150%/200%間で物理サイズを保ちます。オフ=ピクセルサイズ固定。
+    $name: Display & DPI
+    $name:zh-CN: 显示与 DPI
+    $name:zh-TW: 顯示與 DPI
+    $name:ja-JP: 表示と DPI
   $name: System & Performance
   $name:zh-CN: 系统与性能
   $name:zh-TW: 系統與效能
   $name:ja-JP: システムと性能
 
 - Hotkeys:
+  - hotkey_toggle_key: ""
+    #! $format: hotkey
+    $name: Show / Hide All Effects
+    $name:zh-CN: 显示 / 隐藏全部特效
+    $name:zh-TW: 顯示 / 隱藏全部特效
+    $name:ja-JP: 全エフェクトの表示 / 非表示
+    $description: "Shortcut that shows or hides the whole effect. Click the badge and press the keys - Ctrl, Alt, Shift and Win can be combined freely - then click the X to clear. Key text saved by older versions (a letter such as t, F5, media keys and other names, used together with the legacy modifier at the bottom) keeps working. Empty = off."
+    $description:zh-CN: "显示或隐藏整个特效的快捷键。点击徽章后直接按下组合键——Ctrl、Alt、Shift、Win 可任意组合——点 X 清空。旧版本保存的按键文本（如 t、F5、多媒体键等名称，配合末尾的旧版组合键）仍然有效。留空=关闭。"
+    $description:zh-TW: "顯示或隱藏整個特效的快捷鍵。點擊徽章後直接按下組合鍵——Ctrl、Alt、Shift、Win 可任意組合——點 X 清空。舊版本儲存的按鍵文字（如 t、F5、多媒體鍵等名稱，配合末尾的舊版組合鍵）仍然有效。留空=關閉。"
+    $description:ja-JP: "エフェクト全体の表示/非表示を切り替えるショートカット。バッジをクリックしてキーを押します（Ctrl・Alt・Shift・Win を自由に組み合わせ可能）。X で解除します。旧バージョンのキー文字列（t、F5、メディアキーなど。末尾の旧修飾キーと併用）も引き続き有効です。空=無効。"
+  - hotkey_trail_key: ""
+    #! $format: hotkey
+    $name: Toggle Trail
+    $name:zh-CN: 开关拖尾
+    $name:zh-TW: 開關拖尾
+    $name:ja-JP: トレイルの切り替え
+    $description: "Shortcut that toggles the trail ribbon on or off. Recorded the same way as above; empty = off."
+    $description:zh-CN: "开关拖尾飘带的快捷键。录制方式同上；留空=关闭。"
+    $description:zh-TW: "開關拖尾飄帶的快捷鍵。錄製方式同上；留空=關閉。"
+    $description:ja-JP: "トレイルの表示/非表示を切り替えるショートカット。録画方法は上と同じ。空=無効。"
+  - hotkey_particles_key: ""
+    #! $format: hotkey
+    $name: Toggle Particles
+    $name:zh-CN: 开关粒子
+    $name:zh-TW: 開關粒子
+    $name:ja-JP: パーティクルの切り替え
+    $description: "Shortcut that toggles particles on or off. Recorded the same way as above; empty = off."
+    $description:zh-CN: "开关粒子的快捷键。录制方式同上；留空=关闭。"
+    $description:zh-TW: "開關粒子的快捷鍵。錄製方式同上；留空=關閉。"
+    $description:ja-JP: "パーティクルの表示/非表示を切り替えるショートカット。録画方法は上と同じ。空=無効。"
+  - hotkey_click_key: ""
+    #! $format: hotkey
+    $name: Toggle Click Effects
+    $name:zh-CN: 开关点击特效
+    $name:zh-TW: 開關點擊特效
+    $name:ja-JP: クリックエフェクトの切り替え
+    $description: "Shortcut that toggles click effects (the click ripple and the click starburst) on or off. Recorded the same way as above; empty = off."
+    $description:zh-CN: "开关点击特效（点击波纹与点击星爆）的快捷键。录制方式同上；留空=关闭。"
+    $description:zh-TW: "開關點擊特效（點擊波紋與點擊星爆）的快捷鍵。錄製方式同上；留空=關閉。"
+    $description:ja-JP: "クリックエフェクト（クリック波紋とクリックスターバースト）の表示/非表示を切り替えるショートカット。録画方法は上と同じ。空=無効。"
   - hotkey_modifier: alt_shift
-    $name: Hotkey Modifier Combo
-    $name:zh-CN: 热键组合键
-    $name:zh-TW: 熱鍵組合鍵
-    $name:ja-JP: ホットキー修飾キー
-    $description: Modifier combo that must be held together with the key below. None means no modifier is required, so the key fires on its own. Exactly this combo must be held - the other modifiers must be released. Leave the key fields empty to disable a hotkey.
-    $description:zh-CN: 必须与下方按键同时按住的组合键。选择「无」表示不需要组合键，单按该键即可触发。必须恰好按住该组合——其它修饰键需处于松开状态。把按键留空即可关闭对应热键。
-    $description:zh-TW: 必須與下方按鍵同時按住的組合鍵。選擇「無」表示不需要組合鍵，單按該鍵即可觸發。必須恰好按住該組合——其它修飾鍵需處於鬆開狀態。把按鍵留空即可關閉對應熱鍵。
-    $description:ja-JP: 下のキーと同時に押す修飾キーの組み合わせ。「なし」は修飾キー不要（単独キーで発動）。ちょうどこの組み合わせのときだけ反応し、他の修飾キーは離しておく必要があります。キー欄を空にするとそのホットキーは無効。
+    $name: Legacy Modifier Combo (old key names)
+    $name:zh-CN: 旧版组合键（旧式按键名）
+    $name:zh-TW: 舊版組合鍵（舊式按鍵名）
+    $name:ja-JP: 旧修飾キー（旧キー名用）
+    $description: "Only used for key text saved by older versions, such as t, F5 or media_play. Shortcuts recorded with the hotkey badges above carry their own modifiers and ignore this setting. None means an old-style key name fires on its own. Exactly this combo must be held - the other modifiers must be released."
+    $description:zh-CN: "仅用于旧版本保存的按键文本，例如 t、F5 或 media_play。用上方热键徽章录制的组合键自带修饰键，会忽略此项。选择「无」表示旧式按键名单键触发。必须恰好按住该组合——其它修饰键需处于松开状态。"
+    $description:zh-TW: "僅用於舊版本儲存的按鍵文字，例如 t、F5 或 media_play。用上方熱鍵徽章錄製的組合鍵自帶修飾鍵，會忽略此項。選擇「無」表示舊式按鍵名單鍵觸發。必須恰好按住該組合——其它修飾鍵需處於鬆開狀態。"
+    $description:ja-JP: "旧バージョンが保存したキー文字列（t、F5、media_play など）専用です。上のホットキーバッジで録画したショートカットは独自の修飾キーを持つため、この設定は無視されます。「なし」は旧式キー名を単独キーで発動します。ちょうどこの組み合わせのときだけ反応し、他の修飾キーは離しておく必要があります。"
     $options:
     - none: None (Bare key)
     - alt: Alt
@@ -2654,33 +3188,6 @@ All settings are organized into collapsible sections in the settings dialog. Hov
     - alt_ctrl: Alt + Ctrl
     - alt_shift: Alt + Shift
     - alt_ctrl_shift: Alt + Ctrl + Shift
-  - hotkey_toggle_key: ""
-    $name: Show / Hide Hotkey Key
-    $name:zh-CN: 显示/消失热键按键
-    $name:zh-TW: 顯示/消失熱鍵按鍵
-    $name:ja-JP: 表示/非表示キー
-    $description: "Key pressed together with the combo above to show/hide the whole effect. Accepts a single character (A-Z, 0-9), F1-F24, or a name: space enter tab esc up down left right home end pgup pgdn ins del media_play media_next media_prev media_stop vol_up vol_down vol_mute browser_back browser_forward. Fn combinations work too - laptops emit those as media keys, so bind them by name. Empty = off."
-    $description:zh-CN: 与上方组合键同时按下以显示/隐藏整个特效的按键。可填：单个字符（A-Z、0-9）、F1-F24，或名称：space enter tab esc up down left right home end pgup pgdn ins del media_play media_next media_prev media_stop vol_up vol_down vol_mute browser_back browser_forward。Fn 组合键同样可用——笔记本会把 Fn 组合上报为多媒体键，用上面的名称绑定即可。留空=关闭。
-    $description:zh-TW: 與上方組合鍵同時按下以顯示/隱藏整個特效的按鍵。可填：單一字元（A-Z、0-9）、F1-F24，或名稱：space enter tab esc up down left right home end pgup pgdn ins del media_play media_next media_prev media_stop vol_up vol_down vol_mute browser_back browser_forward。Fn 組合鍵同樣可用——筆電會把 Fn 組合上報為多媒體鍵，用上面的名稱綁定即可。留空=關閉。
-    $description:ja-JP: 上の修飾キーと同時押しでエフェクト全体を表示/非表示にするキー。1文字(A-Z,0-9)、F1-F24、または名前(space enter tab esc up down left right home end pgup pgdn ins del media_play media_next media_prev media_stop vol_up vol_down vol_mute)を指定。Fn組み合わせも可能（メディアキーとして報告されます）。空=無効。
-  - hotkey_trail_key: ""
-    $name: Hide Trail Hotkey Key
-    $name:zh-CN: 隐藏拖尾热键按键
-    $name:zh-TW: 隱藏拖尾熱鍵按鍵
-    $name:ja-JP: トレイル非表示キー
-    $description: Key pressed with the same combo to toggle the trail ribbon on/off. Same key names as above. Empty = off.
-    $description:zh-CN: 与同一组合键同时按下以开关拖尾飘带。按键名称同上。留空=关闭。
-    $description:zh-TW: 與同一組合鍵同時按下以開關拖尾飄帶。按鍵名稱同上。留空=關閉。
-    $description:ja-JP: 同じ修飾キーと同時押しでトレイルを切り替えます。キー名は上と同じ。空=無効。
-  - hotkey_particles_key: ""
-    $name: Hide Particles Hotkey Key
-    $name:zh-CN: 隐藏粒子热键按键
-    $name:zh-TW: 隱藏粒子熱鍵按鍵
-    $name:ja-JP: パーティクル非表示キー
-    $description: Key pressed with the same combo to toggle particles on/off. Same key names as above. Empty = off.
-    $description:zh-CN: 与同一组合键同时按下以开关粒子。按键名称同上。留空=关闭。
-    $description:zh-TW: 與同一組合鍵同時按下以開關粒子。按鍵名稱同上。留空=關閉。
-    $description:ja-JP: 同じ修飾キーと同時押しでパーティクルを切り替えます。キー名は上と同じ。空=無効。
   $name: Hotkeys
   $name:zh-CN: 热键
   $name:zh-TW: 熱鍵
@@ -2794,6 +3301,7 @@ All settings are organized into collapsible sections in the settings dialog. Hov
 #include <vector>
 #include <unordered_map>
 #include <atomic>
+#include <mutex>
 #include <algorithm>
 #include <ctime>
 #include <clocale>
@@ -2803,7 +3311,21 @@ All settings are organized into collapsible sections in the settings dialog. Hov
 #include <avrt.h>
 #include <functiondiscoverykeys_devpkey.h>
 #define GRAD_STOPS 12
-static float g_dtScale = 1.0f;
+// 物理步长（v3.5.0）：本模组的物理常量全部是按"每帧跑一次、60Hz"调出来的，
+// 所以速度的单位是"像素 / 60Hz tick"，而不是"像素 / 秒"。旧实现每帧只跑一遍物理，
+// 于是同一套配置在 144Hz / 240Hz 下粒子飞得明显更快、阻尼衰减得更慢。
+// v3.5.0 把一帧的真实耗时换算成 tick 数，再拆成若干个不超过 1 tick 的子步，
+// 每个子步用 g_dtScale = 该子步的 tick 比例。60Hz 下 steps=1 / stepScale=1.0，行为与旧版逐位一致。
+// Physics timestep (v3.5.0): every constant here was tuned as "once per frame at 60Hz", so velocity
+// is in "px per 60Hz tick", not px per second. The old code ran physics once per frame, so the same
+// settings made particles fly visibly faster and damp slower at 144Hz / 240Hz.
+// v3.5.0 converts the frame's real elapsed time into ticks, then splits it into substeps of at most
+// one tick each, each using g_dtScale = that substep's tick ratio. At 60Hz steps=1 / stepScale=1.0,
+// which is bit-identical to the old behaviour.
+static float g_dtScale = 1.0f;         // 当前子步的 tick 比例 / tick ratio of the current substep
+static float g_frameTicks = 1.0f;      // 本帧总 tick 数（一次性更新用）/ whole-frame ticks
+static int   g_physSteps = 1;          // 本帧物理子步数 / physics substeps this frame
+static float g_physStepScale = 1.0f;   // 每子步 tick 比例 / per-substep tick ratio
 static DWORD g_lastPhysicsTime = 0;
 constexpr int kGradLUTSize = 256;
 constexpr int kMaxGradColors = 16;
@@ -2875,6 +3397,21 @@ D2D1_COLOR_F g_gradientLUT[256];
 bool g_gradientLUTDirty = true;
 float g_gradientFlowSpeed = 0.15f;
 struct OKLab { float L, a, b; };
+static inline int ClampInt(int v, int lo, int hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+static inline float ClampF(float v, float lo, float hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+// 无符号时间差直接相减会在"开始时间晚于当前帧时间"时下溢成巨大值。
+// 帧时间是 RenderFrame 开头取的，而延迟波纹（startTime = dwTime + 120）和碰撞火花
+// （startTime = GetTickCount()，在物理阶段生成）都可能晚于它，于是刚生成就被判为过期。
+// Unsigned subtraction wraps when startTime is later than the frame's dwTime. Delayed ripples
+// (startTime = dwTime + 120) and collision sparks (startTime = GetTickCount(), spawned during
+// the physics stage) both hit this, so they were pruned on the very frame they were created.
+static inline INT32 ElapsedMs(DWORD now, DWORD start) {
+    return (INT32)(now - start);
+}
 static inline float SrgbToLinear(float c) {
     return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
 }
@@ -2899,9 +3436,9 @@ static D2D1_COLOR_F OKLabtoRGB(float L, float a, float b) {
     float lr =  4.0767416621f * l - 3.3077115913f * m + 0.2309699292f * s;
     float lg = -1.2684380046f * l + 2.6097574011f * m - 0.3413193965f * s;
     float lb = -0.0041960863f * l - 0.7034186147f * m + 1.7076147010f * s;
-    lr = fminf(fmaxf(LinearToSrgb(lr), 0), 1);
-    lg = fminf(fmaxf(LinearToSrgb(lg), 0), 1);
-    lb = fminf(fmaxf(LinearToSrgb(lb), 0), 1);
+    lr = ClampF(LinearToSrgb(lr), 0.0f, 1.0f);
+    lg = ClampF(LinearToSrgb(lg), 0.0f, 1.0f);
+    lb = ClampF(LinearToSrgb(lb), 0.0f, 1.0f);
     return D2D1::ColorF(lr, lg, lb, 1.0f);
 }
 static D2D1_COLOR_F LerpColorOKLab(D2D1_COLOR_F a, D2D1_COLOR_F b, float t) {
@@ -3024,8 +3561,7 @@ static D2D1_COLOR_F SampleGradientLUT(float ratio, float flowPhase) {
     float pos = fmodf(ratio + flowPhase, 1.0f);
     if (pos < 0) pos += 1.0f;
     int idx = (int)(pos * (kGradLUTSize - 1) + 0.5f);
-    if (idx < 0) idx = 0;
-    if (idx > kGradLUTSize - 1) idx = kGradLUTSize - 1;
+    idx = ClampInt(idx, 0, kGradLUTSize - 1);
     return g_gradientLUT[idx];
 }
 static D2D1_COLOR_F GetGradColor(int idx) {
@@ -3034,12 +3570,6 @@ static D2D1_COLOR_F GetGradColor(int idx) {
     if (m < 0) m += g_gradColorCount;
     return g_gradColors[m];
 }
-static inline int ClampInt(int v, int lo, int hi) {
-    return v < lo ? lo : (v > hi ? hi : v);
-}
-static inline float ClampF(float v, float lo, float hi) {
-    return v < lo ? lo : (v > hi ? hi : v);
-}
 constexpr int HexDigitValue(WCHAR c) {
     if (c >= L'0' && c <= L'9') return c - L'0';
     if (c >= L'a' && c <= L'f') return c - L'a' + 10;
@@ -3047,18 +3577,30 @@ constexpr int HexDigitValue(WCHAR c) {
     return -1;
 }
 static D2D1_COLOR_F ParseHexColor(PCWSTR hex, D2D1_COLOR_F fallback) {
-    if (!hex || !*hex)
+    if (!hex)
         return fallback;
-    DWORD val = 0;
+    while (*hex == L' ' || *hex == L'\t')
+        hex++;
+    if (*hex == L'#')
+        hex++;
+    PCWSTR end = hex;
     int len = 0;
-    for (; hex[len]; len++) {
-        int d = HexDigitValue(hex[len]);
-        if (d < 0)
-            return fallback;
-        val = val * 16 + (DWORD)d;
+    while (HexDigitValue(end[len]) >= 0)
+        len++;
+    PCWSTR tail = end + len;
+    while (*tail == L' ' || *tail == L'\t')
+        tail++;
+    if (*tail)
+        return fallback;
+    if (len == 8) {
+        end += 2;
+        len = 6;
     }
     if (len != 6)
         return fallback;
+    DWORD val = 0;
+    for (int i = 0; i < 6; i++)
+        val = val * 16 + (DWORD)HexDigitValue(end[i]);
     return D2D1::ColorF(((val >> 16) & 0xFF) / 255.0f, ((val >> 8) & 0xFF) / 255.0f, (val & 0xFF) / 255.0f, 1.0f);
 }
 static void ParseGradientColors(PCWSTR input) {
@@ -3328,12 +3870,22 @@ bool g_isHDRMode = false;
 DXGI_FORMAT g_swapChainFormat = DXGI_FORMAT_B8G8R8A8_UNORM;
 ID2D1Bitmap1 *g_pD2DTargetBitmap = nullptr;
 ID3D11RenderTargetView *g_pCachedRTV = nullptr;
+// 交换链后备缓冲的 RTV（v3.5.0 缓存）：后处理链每帧都要拿它做最终输出，
+// 旧实现每帧 CreateRenderTargetView 一次（MSAA/SSAA 分支与纯后处理分支各一次），纯属浪费。
+// Cached back-buffer RTV (v3.5.0): the post chain uses it as the final output every frame. The old
+// code called CreateRenderTargetView once per frame (once in each of the two branches).
+ID3D11RenderTargetView *g_pSwapRTV = nullptr;
 int g_msaaSamples = 1;
 ID3D11Texture2D *g_pMSAATexture = nullptr;
 ID3D11RenderTargetView *g_pMSAARTV = nullptr;
 int g_ssaaScale = 1;
 int g_createdMsaaSamples = 1;
 int g_createdSsaaScale = 1;
+// 交换链实际是按哪个 hdr_mode 建的。RecreateSwapChain 可能因格式不支持回退到 SDR，
+// 这里记的仍是"请求的模式"，这样回退后不会每帧都重试一次重建。
+// Which hdr_mode the swap chain was built for. RecreateSwapChain may fall back to SDR when the
+// format is unsupported; we still record the *requested* mode so it does not retry every frame.
+int g_createdHdrMode = -1;
 int g_renderW = 0, g_renderH = 0;
 ID3D11Texture2D *g_pSSAATexture = nullptr;
 ID3D11RenderTargetView *g_pSSAARTV = nullptr;
@@ -3487,7 +4039,9 @@ struct MusicState {
     WAVEFORMATEX *pWaveFormat = nullptr;
     UINT32 bufferFrames = 0;
     int fftSize = 512;
-    std::vector<float> fftInput;
+    std::vector<float> fftInput;      // 共享采样环：采集线程写、渲染线程读 / shared ring
+    std::vector<float> fftStage;      // 采集线程私有暂存 / capture-thread-private staging
+    std::mutex bufMutex;              // 保护 fftInput 环与 fftWritePos / guards the ring
     std::vector<float> fftOutput;
     std::vector<float> fftSmoothed;
     std::vector<float> windowFunction;
@@ -3675,7 +4229,7 @@ static void UpdateFxAnimations(DWORD dwTime) {
         ? 1.0f : 1.0f + (FxWave(dwTime, 0.88f) - 0.5f) * 2.0f * ((float)g_fxAnimAmount / 100.0f);
 }
 static float FxApply(float base, float mul) {
-    return fminf(fmaxf(base * mul, 0.0f), 1.0f);
+    return ClampF(base * mul, 0.0f, 1.0f);
 }
 int g_shapeType = 0;
 int g_shapeInterval = 30;
@@ -3700,13 +4254,12 @@ std::atomic<float> g_monitorDpiScale{1.0f};
 std::atomic<bool> g_effectsVisible{true};
 std::atomic<bool> g_trailVisible{true};
 std::atomic<bool> g_particlesVisible{true};
+std::atomic<bool> g_clickVisible{true};
 int g_hotkeyModifier = 0;
 wchar_t g_hotkeyToggleKey[32] = L"";
 wchar_t g_hotkeyTrailKey[32] = L"";
 wchar_t g_hotkeyParticlesKey[32] = L"";
-int g_hotkeyToggleVK = 0;
-int g_hotkeyTrailVK = 0;
-int g_hotkeyParticlesVK = 0;
+wchar_t g_hotkeyClickKey[32] = L"";
 bool g_enableBezierSmooth = true;
 bool g_enableMotionBlur = false;
 int g_motionBlurStrength = 3;
@@ -4055,8 +4608,8 @@ static void ComputeColors(int mode, DWORD time, float velocity, GradData &out) {
             n1 = (n1 - 0.5f) * 2 * jitterAmp;
             n2 = (n2 - 0.5f) * 2 * jitterAmp;
             n3 = (n3 - 0.5f) * 2 * jitterAmp * 0.6f;
-            headOuter = HSVtoRGB(fmodf(baseH + n1 * 80 + 360, 360), fminf(fmaxf(baseS + n2, 0), 1), fminf(fmaxf(baseV + n3, 0.15f), 1));
-            tailOuter = HSVtoRGB(fmodf(baseH + 80 + n2 * 80 + 360, 360), fminf(fmaxf(baseS + n1, 0), 1), fminf(fmaxf(baseV * 0.8f + n3, 0.15f), 1));
+            headOuter = HSVtoRGB(fmodf(baseH + n1 * 80 + 360, 360), ClampF(baseS + n2, 0.0f, 1.0f), ClampF(baseV + n3, 0.15f, 1.0f));
+            tailOuter = HSVtoRGB(fmodf(baseH + 80 + n2 * 80 + 360, 360), ClampF(baseS + n1, 0.0f, 1.0f), ClampF(baseV * 0.8f + n3, 0.15f, 1.0f));
             headInner = LighterColor(headOuter, 0.45f);
             tailInner = LighterColor(tailOuter, 0.45f);
             break;
@@ -4121,7 +4674,7 @@ static void ComputeColors(int mode, DWORD time, float velocity, GradData &out) {
                 if (hour >= kT[i]) segIdx = i;
             float span = kT[segIdx + 1] - kT[segIdx];
             float f = (span > 1e-3f) ? (hour - kT[segIdx]) / span : 0.0f;
-            f = fminf(fmaxf(f, 0.0f), 1.0f);
+            f = ClampF(f, 0.0f, 1.0f);
             f = f * f * (3.0f - 2.0f * f);
             float dh = kH[segIdx + 1] - kH[segIdx];
             if (dh > 180.0f) dh -= 360.0f;
@@ -5756,15 +6309,24 @@ static void DrawPostPass(ID3D11RenderTargetView *rtv, ID3D11PixelShader *ps,
 static void RunPostChain(ID3D11RenderTargetView *pBackRTV, int w, int h) {
     if (!g_pD3DContext || !pBackRTV || !g_pSceneRTV || !g_pSceneSRV || w < 1 || h < 1) return;
     float cb[16];
-    D3D11_VIEWPORT vp = {0, 0, (float)w, (float)h, 0, 1};
-    g_pD3DContext->RSSetViewports(1, &vp);
     g_pD3DContext->RSSetState(g_pRasterState);
     ID3D11ShaderResourceView *cur = g_pSceneSRV;
     bool curIsScene = true;
     bool postStateBound = false;
+    // 每次绘制前把视口设成"目标纹理"的尺寸。降采样目标（1/2、1/4）必须各用自己的视口：
+    // 沿用全屏视口会把全屏四边形裁到目标纹理的左上角，结果只采样到场景 UV 的一个角，
+    // 泛光位置整体偏移、屏幕不同区域亮度不一致。
+    // Set the viewport to the *target* size before each pass. Half/quarter-res bloom targets need
+    // their own viewport; reusing the full-res viewport clips the quad to the target's top-left
+    // corner, so only a corner of the scene UV range is sampled and the bloom ends up offset.
     auto PostPass = [&](ID3D11RenderTargetView *rtv, ID3D11PixelShader *ps,
                         ID3D11ShaderResourceView *const *srvs, int n,
-                        ID3D11Buffer *cbBuf, const float *cbData, int cbFloats) {
+                        ID3D11Buffer *cbBuf, const float *cbData, int cbFloats,
+                        int vpW, int vpH) {
+        if (vpW < 1) vpW = 1;
+        if (vpH < 1) vpH = 1;
+        D3D11_VIEWPORT vp = {0, 0, (float)vpW, (float)vpH, 0, 1};
+        g_pD3DContext->RSSetViewports(1, &vp);
         DrawPostPass(rtv, ps, srvs, n, cbBuf, cbData, cbFloats, postStateBound);
         postStateBound = true;
     };
@@ -5781,13 +6343,13 @@ static void RunPostChain(ID3D11RenderTargetView *pBackRTV, int w, int h) {
         cb[0] = 1.0f / (float)w;  cb[1] = 1.0f / (float)h;
         cb[2] = 1.0f / (float)hw; cb[3] = 1.0f / (float)hh;
         cb[4] = thr; cb[5] = knee;
-        PostPass(g_pBloomRTV[0], g_pBloomThresholdPS, &cur, 1, g_pPostCB, cb, 16);
+        PostPass(g_pBloomRTV[0], g_pBloomThresholdPS, &cur, 1, g_pPostCB, cb, 16, hw, hh);
         memset(cb, 0, sizeof(cb));
         cb[0] = 1.0f / (float)hw; cb[1] = 1.0f / (float)hh;
         cb[4] = 1.0f; cb[5] = 0.0f;
-        PostPass(g_pBloomRTV[1], g_pBloomBlurPS, &g_pBloomSRV[0], 1, g_pPostCB, cb, 16);
+        PostPass(g_pBloomRTV[1], g_pBloomBlurPS, &g_pBloomSRV[0], 1, g_pPostCB, cb, 16, hw, hh);
         cb[4] = 0.0f; cb[5] = 1.0f;
-        PostPass(g_pBloomRTV[0], g_pBloomBlurPS, &g_pBloomSRV[1], 1, g_pPostCB, cb, 16);
+        PostPass(g_pBloomRTV[0], g_pBloomBlurPS, &g_pBloomSRV[1], 1, g_pPostCB, cb, 16, hw, hh);
         {
             float bd[8];
             bd[0] = 1.0f / (float)hw; bd[1] = 1.0f / (float)hh;
@@ -5795,14 +6357,14 @@ static void RunPostChain(ID3D11RenderTargetView *pBackRTV, int w, int h) {
             bd[3] = 0.0f;
             bd[4] = 1.0f;
             bd[5] = 0.0f; bd[6] = 0.0f; bd[7] = 0.0f;
-            PostPass(g_pBloomRTV[2], g_pBlitPS, &g_pBloomSRV[0], 1, g_pBlitCB, bd, 8);
+            PostPass(g_pBloomRTV[2], g_pBlitPS, &g_pBloomSRV[0], 1, g_pBlitCB, bd, 8, qw, qh);
         }
         memset(cb, 0, sizeof(cb));
         cb[0] = 1.0f / (float)qw; cb[1] = 1.0f / (float)qh;
         cb[4] = 1.0f; cb[5] = 0.0f;
-        PostPass(g_pBloomRTV[3], g_pBloomBlurPS, &g_pBloomSRV[2], 1, g_pPostCB, cb, 16);
+        PostPass(g_pBloomRTV[3], g_pBloomBlurPS, &g_pBloomSRV[2], 1, g_pPostCB, cb, 16, qw, qh);
         cb[4] = 0.0f; cb[5] = 1.0f;
-        PostPass(g_pBloomRTV[2], g_pBloomBlurPS, &g_pBloomSRV[3], 1, g_pPostCB, cb, 16);
+        PostPass(g_pBloomRTV[2], g_pBloomBlurPS, &g_pBloomSRV[3], 1, g_pPostCB, cb, 16, qw, qh);
         {
             ID3D11RenderTargetView *dstRTV = curIsScene ? g_pPostRTV : g_pSceneRTV;
             ID3D11ShaderResourceView *dstSRV = curIsScene ? g_pPostSRV : g_pSceneSRV;
@@ -5810,7 +6372,7 @@ static void RunPostChain(ID3D11RenderTargetView *pBackRTV, int w, int h) {
                 ID3D11ShaderResourceView *srvs[3] = {cur, g_pBloomSRV[0], g_pBloomSRV[2]};
                 memset(cb, 0, sizeof(cb));
                 cb[4] = FxApply(g_bloomIntensity / 100.0f, g_fxBloomMul);
-                PostPass(dstRTV, g_pBloomCompositePS, srvs, 3, g_pPostCB, cb, 16);
+                PostPass(dstRTV, g_pBloomCompositePS, srvs, 3, g_pPostCB, cb, 16, w, h);
                 cur = dstSRV;
                 curIsScene = !curIsScene;
             }
@@ -5828,14 +6390,14 @@ static void RunPostChain(ID3D11RenderTargetView *pBackRTV, int w, int h) {
             ID3D11ShaderResourceView *srvs[2] = {cur, g_pHistorySRV};
             memset(cb, 0, sizeof(cb));
             cb[4] = fminf(FxApply(g_temporalBlurAmount / 100.0f, g_fxBlurMul), 0.95f);
-            PostPass(dstRTV, g_pTemporalPS, srvs, 2, g_pPostCB, cb, 16);
+            PostPass(dstRTV, g_pTemporalPS, srvs, 2, g_pPostCB, cb, 16, w, h);
             cur = dstSRV;
             curIsScene = !curIsScene;
             float bd[8];
             bd[0] = 1.0f / (float)w; bd[1] = 1.0f / (float)h;
             bd[2] = 0.0f; bd[3] = 0.0f; bd[4] = 1.0f;
             bd[5] = 0.0f; bd[6] = 0.0f; bd[7] = 0.0f;
-            PostPass(g_pHistoryRTV, g_pBlitPS, &cur, 1, g_pBlitCB, bd, 8);
+            PostPass(g_pHistoryRTV, g_pBlitPS, &cur, 1, g_pBlitCB, bd, 8, w, h);
         }
     }
     if (g_postAA != 0 && g_pFXAAPS) {
@@ -5846,7 +6408,7 @@ static void RunPostChain(ID3D11RenderTargetView *pBackRTV, int w, int h) {
             cb[2] = 1.0f / (float)w;
             cb[3] = 1.0f / (float)h;
             cb[4] = (g_postAA >= 2) ? 2.0f : 1.0f;
-            PostPass(dstRTV, g_pFXAAPS, &cur, 1, g_pPostCB, cb, 16);
+            PostPass(dstRTV, g_pFXAAPS, &cur, 1, g_pPostCB, cb, 16, w, h);
             cur = dstSRV;
         }
     }
@@ -5857,13 +6419,13 @@ static void RunPostChain(ID3D11RenderTargetView *pBackRTV, int w, int h) {
         cb[4] = (g_swapChainFormat == DXGI_FORMAT_R10G10B10A2_UNORM) ? 2.0f : 1.0f;
         cb[5] = fminf((g_hdrHighlightBoost / 100.0f) * g_fxHdrMul, 4.0f);
         cb[6] = (float)g_hdrTonemap;
-        PostPass(pBackRTV, g_pHDREncodePS, &cur, 1, g_pPostCB, cb, 16);
+        PostPass(pBackRTV, g_pHDREncodePS, &cur, 1, g_pPostCB, cb, 16, w, h);
     } else if (g_pBlitPS) {
         float bd[8];
         bd[0] = 1.0f / (float)w; bd[1] = 1.0f / (float)h;
         bd[2] = 0.0f; bd[3] = 0.0f; bd[4] = 1.0f;
         bd[5] = 0.0f; bd[6] = 0.0f; bd[7] = 0.0f;
-        PostPass(pBackRTV, g_pBlitPS, &cur, 1, g_pBlitCB, bd, 8);
+        PostPass(pBackRTV, g_pBlitPS, &cur, 1, g_pBlitCB, bd, 8, w, h);
     }
     ID3D11ShaderResourceView *nullSrv[3] = {nullptr, nullptr, nullptr};
     g_pD3DContext->PSSetShaderResources(0, 3, nullSrv);
@@ -6290,8 +6852,7 @@ static int BuildNativeStrip(
     float offX, float offY, bool headOnly) {
     size_t sl = pts.size();
     int count = (int)sl * 2;
-    if (count > maxVtx) count = maxVtx;
-    if (count < 0) count = 0;
+    count = ClampInt(count, 0, maxVtx);
     VertexPosColor* p = dst;
     float invSlMinus1 = (sl > 1) ? 1.0f / (float)(sl - 1) : 0.0f;
     for (int i = 0; i < count; i += 2) {
@@ -7159,8 +7720,10 @@ static void DrawClickEffects(int screenW, int screenH, DWORD dwTime, const GradD
     };
     MtBegin(screenW, screenH);
     for (auto &r : g_ripples) {
-        float progress = (float)(dwTime - r.startTime) / g_clickDuration;
-        if (progress < 0 || progress >= 1) continue;
+        INT32 elapsed = ElapsedMs(dwTime, r.startTime);
+        if (elapsed < 0) continue;   // 延迟波纹尚未开始 / delayed ripple has not started yet
+        float progress = (float)elapsed / g_clickDuration;
+        if (progress >= 1) continue;
         float eased = 1.0f - powf(1.0f - progress, 2.0f);
         float radius = g_clickMaxRadius * eased;
         float alpha = (1.0f - progress) * 0.9f;
@@ -7436,7 +7999,7 @@ static void RenderPhysicsDebugD2D(DWORD dwTime, const std::vector<D2D1_POINT_2F>
                 if (d2 < 0.25f || d2 > g_springMaxDist * g_springMaxDist) continue;
                 float dist = sqrtf(d2);
                 float tension = (dist - springRestDbg) / g_springMaxDist;
-                float t = fminf(fmaxf(tension * 2.0f + 0.5f, 0.0f), 1.0f);
+                float t = ClampF(tension * 2.0f + 0.5f, 0.0f, 1.0f);
                 D2D1_POINT_2F a = D2D1::Point2F(g_particles[i].x, g_particles[i].y);
                 D2D1_POINT_2F b = D2D1::Point2F(g_particles[j].x, g_particles[j].y);
                 if (t < 0.5f)
@@ -8033,8 +8596,14 @@ static DWORD WINAPI MusicCaptureThread(LPVOID) {
             if (channels < 1) channels = 1;
             int bytesPerSample = m->pWaveFormat->wBitsPerSample / 8;
             bool isSilent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
-            std::atomic_ref<int> writePos(m->fftWritePos);
-            int wp = writePos.load(std::memory_order_relaxed);
+            // 先在采集线程私有的暂存里完成解码，再持锁**批量**写入共享环。
+            // 旧实现直接写 m->fftInput，而渲染线程同时在读同一块内存 —— 元素级数据竞争
+            // （把 fftWritePos 做成 atomic 并不能保护环里的 float 本身）。
+            // Decode into the capture thread's private staging buffer, then take the lock once to
+            // append into the shared ring. The old code wrote m->fftInput directly while the render
+            // thread read the same memory — an element-level data race (making fftWritePos atomic
+            // never protected the floats inside the ring).
+            if (m->fftStage.size() < numFrames) m->fftStage.resize(numFrames);
             for (UINT32 i = 0; i < numFrames; i++) {
                 float sample = 0;
                 if (!isSilent) {
@@ -8049,10 +8618,17 @@ static DWORD WINAPI MusicCaptureThread(LPVOID) {
                     }
                     if (sample > 1.0f) sample = 1.0f; else if (sample < -1.0f) sample = -1.0f;
                 }
-                m->fftInput[wp] = sample;
-                wp = (wp + 1) % m->fftSize;
+                m->fftStage[i] = sample;
             }
-            writePos.store(wp, std::memory_order_release);
+            {
+                std::lock_guard<std::mutex> lock(m->bufMutex);
+                int wp = m->fftWritePos;
+                for (UINT32 i = 0; i < numFrames; i++) {
+                    m->fftInput[wp] = m->fftStage[i];
+                    wp = (wp + 1) % m->fftSize;
+                }
+                m->fftWritePos = wp;
+            }
             m->pCaptureClient->ReleaseBuffer(numFrames);
         }
     }
@@ -8096,16 +8672,16 @@ static bool MusicStartCapture() {
     hr = m->pAudioClient->GetService(__uuidof(IAudioCaptureClient), (void**)&m->pCaptureClient);
     if (FAILED(hr)) { Wh_Log(L"Music: GetService capture failed 0x%08X", hr); goto fail; }
     m->fftSize = g_musicFftSize;
-    if (m->fftSize < 64) m->fftSize = 64;
-    if (m->fftSize > 4096) m->fftSize = 4096;
+    m->fftSize = ClampInt(m->fftSize, 64, 4096);
     if ((m->fftSize & (m->fftSize - 1)) != 0) m->fftSize = 512;
     m->fftInput.assign(m->fftSize, 0.0f);
+    m->fftStage.clear();   // 采集线程按需扩容 / resized on demand by the capture thread
     m->fftOutput.assign(m->fftSize / 2, 0.0f);
     m->fftSmoothed.assign(m->fftSize / 2, 0.0f);
     m->fftWorkReal.assign(m->fftSize, 0.0f);
     m->fftWorkImag.assign(m->fftSize, 0.0f);
     InitWindowFunction(m->windowFunction, m->fftSize);
-    std::atomic_ref<int>(m->fftWritePos).store(0, std::memory_order_relaxed);
+    m->fftWritePos = 0;
     hr = m->pAudioClient->Start();
     if (FAILED(hr)) { Wh_Log(L"Music: Start failed 0x%08X", hr); goto fail; }
     m->hStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -8121,8 +8697,13 @@ static bool MusicStartCapture() {
 fail:
     m->captureRunning.store(false);
     if (m->hCaptureThread) {
-        if (WaitForSingleObject(m->hCaptureThread, 1000) != WAIT_OBJECT_0)
-            Wh_Log(L"Music: capture thread did not stop in 1s on cleanup");
+        // 与 MusicStopCapture 同样的原则：超时不强杀、不释放，线程可能还在用这些 COM 指针。
+        // Same rule as MusicStopCapture: never kill on timeout, never release — the thread may still
+        // be using these COM pointers.
+        if (WaitForSingleObject(m->hCaptureThread, 5000) != WAIT_OBJECT_0) {
+            Wh_Log(L"Music: capture thread did not stop in 5s on cleanup; leaking instead of terminating");
+            return false;
+        }
         CloseHandle(m->hCaptureThread);
         m->hCaptureThread = nullptr;
     }
@@ -8141,8 +8722,23 @@ static void MusicStopCapture() {
     m->captureRunning.store(false);
     if (m->hStopEvent) { SetEvent(m->hStopEvent); }
     if (m->hCaptureThread) {
-        if (WaitForSingleObject(m->hCaptureThread, 2000) != WAIT_OBJECT_0)
-            Wh_Log(L"Music: capture thread did not stop in 2s");
+        // 采集线程每 5ms 轮询一次，5s 足够。**超时绝不能强杀**：线程可能正持有 COM 代理或
+        // 停在音频驱动里，TerminateThread 会留下泄漏的锁与半释放的对象；而旧实现在超时后
+        // 仍继续释放 pCaptureClient / fftInput，线程若还在用就是 UAF。
+        // 超时时这里什么都不释放，也不改 capturing —— 让 MusicStartCapture 的 `if (m->capturing)`
+        // 拦住第二次启动，避免起第二个线程覆盖同一批 COM 指针。代价是泄漏一个线程与一批 COM
+        // 对象，但比 UAF / 崩溃安全得多。
+        // The capture thread polls every 5ms, so 5s is ample. **Never kill it on timeout**: it may
+        // be holding COM proxies or parked inside the audio driver, and TerminateThread leaks locks
+        // and half-released objects. The old code kept releasing pCaptureClient / fftInput after a
+        // timeout, which is a UAF if the thread is still using them.
+        // On timeout we release nothing and leave `capturing` set, so MusicStartCapture's
+        // `if (m->capturing)` guard blocks a second thread from clobbering the same COM pointers.
+        // Leaking a thread and a few COM objects beats a UAF.
+        if (WaitForSingleObject(m->hCaptureThread, 5000) != WAIT_OBJECT_0) {
+            Wh_Log(L"Music: capture thread did NOT stop in 5s; leaking its resources instead of terminating it");
+            return;
+        }
         CloseHandle(m->hCaptureThread);
         m->hCaptureThread = nullptr;
     }
@@ -8171,17 +8767,30 @@ static void MusicUpdate(DWORD dwTime) {
     if ((int)m->fftOutput.size() != n / 2) m->fftOutput.assign(n / 2, 0.0f);
     if ((int)m->fftSmoothed.size() != n / 2) m->fftSmoothed.assign(n / 2, 0.0f);
     float maxSample = 0;
-    int wp = std::atomic_ref<int>(m->fftWritePos).load(std::memory_order_acquire);
+    // 持锁把环形缓冲整段拷出来，加窗与 FFT 在锁外做，锁的持有时间只是一次 memcpy。
+    // Copy the whole ring out under the lock, then window and FFT outside it, so the lock is only
+    // held for a memcpy.
+    {
+        std::lock_guard<std::mutex> lock(m->bufMutex);
+        int wp = m->fftWritePos;
+        for (int i = 0; i < n; i++) {
+            int idx = (wp + i) % n;
+            m->fftWorkReal[i] = m->fftInput[idx];
+        }
+    }
     for (int i = 0; i < n; i++) {
-        int idx = (wp + i) % n;
-        float sample = m->fftInput[idx];
+        float sample = m->fftWorkReal[i];
         m->fftWorkReal[i] = sample * m->windowFunction[i];
         m->fftWorkImag[i] = 0.0f;
         float absSample = fabsf(sample);
         if (absSample > maxSample) maxSample = absSample;
     }
     FFT(m->fftWorkReal, m->fftWorkImag, false);
-    float smoothFactor = fminf(g_musicSmoothing * 0.01f, 0.95f);
+    // g_musicSmoothing 已在 LoadSettings 里归一化到 0..1（msmVal / 100.0f）。
+    // 早期版本在这里又乘了一次 0.01f，导致滑块 0-100 实际只覆盖 0-0.01，平滑几乎无效。
+    // g_musicSmoothing is already normalised to 0..1 in LoadSettings (msmVal / 100.0f). An earlier
+    // version multiplied by 0.01f a second time, so the 0-100 slider only covered 0-0.01.
+    float smoothFactor = fminf(g_musicSmoothing, 0.95f);
     float totalEnergy = 0;
     for (int i = 0; i < n / 2; i++) {
         float mag = sqrtf(m->fftWorkReal[i] * m->fftWorkReal[i] + m->fftWorkImag[i] * m->fftWorkImag[i]) / n;
@@ -8400,6 +9009,16 @@ static int ResolveHotkeyVK(PCWSTR raw) {
         int v = (int)wcstol(s + 1, nullptr, 10);
         if (v >= 1 && v <= 24) return VK_F1 + (v - 1);
     }
+    {
+        bool allDigits = s[0] != 0;
+        for (int i = 0; s[i]; i++) {
+            if (s[i] < L'0' || s[i] > L'9') { allDigits = false; break; }
+        }
+        if (allDigits) {
+            int v = (int)wcstol(s, nullptr, 10);
+            return (v > 0 && v < 256) ? v : 0;
+        }
+    }
     static const struct { const wchar_t *name; int vk; } kHotkeyNames[] = {
         { L"space", VK_SPACE }, { L"enter", VK_RETURN }, { L"return", VK_RETURN },
         { L"tab", VK_TAB }, { L"esc", VK_ESCAPE }, { L"backspace", VK_BACK },
@@ -8426,37 +9045,89 @@ static int ResolveHotkeyVK(PCWSTR raw) {
     }
     return 0;
 }
-static const int kHotkeyIdToggle = 0xA701;
-static const int kHotkeyIdTrail = 0xA702;
-static const int kHotkeyIdParticles = 0xA703;
-static std::atomic<bool> g_hotkeyOSOwned[3] = { {false}, {false}, {false} };
-static std::atomic<DWORD> g_hotkeyLastAction[3] = { {0}, {0}, {0} };
-static bool HotkeyTryAct(int idx, const wchar_t* via) {
-    (void)via;
-    DWORD nowT = GetTickCount();
-    DWORD prev = g_hotkeyLastAction[idx].load(std::memory_order_relaxed);
-    if (nowT - prev < 250) return false;
-    if (!g_hotkeyLastAction[idx].compare_exchange_strong(prev, nowT, std::memory_order_relaxed)) return false;
-    if (idx == 0) {
-        bool cur = g_effectsVisible.load(std::memory_order_relaxed);
-        g_effectsVisible.exchange(!cur, std::memory_order_relaxed);
-    } else if (idx == 1) {
-        bool cur = g_trailVisible.load(std::memory_order_relaxed);
-        g_trailVisible.exchange(!cur, std::memory_order_relaxed);
-    } else {
-        bool cur = g_particlesVisible.load(std::memory_order_relaxed);
-        g_particlesVisible.exchange(!cur, std::memory_order_relaxed);
-    }
-    return true;
+enum HotkeyAction {
+    kHotkeyActionToggle = 0,
+    kHotkeyActionTrail = 1,
+    kHotkeyActionParticles = 2,
+    kHotkeyActionClick = 3,
+    kHotkeyActionCount = 4,
+};
+static const int kHotkeyIds[kHotkeyActionCount] = { 0xA701, 0xA702, 0xA703, 0xA704 };
+static UINT g_hotkeyMods[kHotkeyActionCount] = {};
+static int g_hotkeyVKs[kHotkeyActionCount] = {};
+static std::atomic<bool> g_hotkeyOSOwned[kHotkeyActionCount];
+static std::atomic<bool> g_hotkeyLatched[kHotkeyActionCount];
+static bool HotkeyVKIsModifierOrButton(int vk) {
+    if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN) return true;
+    if (vk >= VK_LSHIFT && vk <= VK_RMENU) return true;
+    if (vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON || vk == VK_XBUTTON1 || vk == VK_XBUTTON2) return true;
+    return false;
 }
-static UINT HotkeyModFlags() {
-    switch (g_hotkeyModifier) {
+static UINT HotkeyLegacyModFlags(int combo) {
+    switch (combo) {
         case 1: return MOD_ALT;
         case 2: return MOD_ALT | MOD_CONTROL;
         case 3: return MOD_ALT | MOD_SHIFT;
         case 4: return MOD_ALT | MOD_CONTROL | MOD_SHIFT;
         default: return 0;
     }
+}
+static bool ParseHotkeyBinding(PCWSTR raw, UINT legacyMods, UINT *outMods, int *outVK) {
+    if (!raw) return false;
+    wchar_t s[48];
+    int n = 0;
+    while (*raw == L' ' || *raw == L'\t') raw++;
+    for (; raw[n] && raw[n] != L' ' && raw[n] != L'\t' && n < 47; n++) {
+        wchar_t c = raw[n];
+        if (c >= L'A' && c <= L'Z') c = (wchar_t)(c - L'A' + L'a');
+        s[n] = c;
+    }
+    s[n] = 0;
+    if (n == 0) return false;
+    int lastPlus = -1;
+    for (int i = 0; i < n; i++) {
+        if (s[i] == L'+') lastPlus = i;
+    }
+    UINT mods = 0;
+    if (lastPlus >= 0) {
+        int start = 0;
+        for (int i = 0; i <= lastPlus; i++) {
+            if (i < lastPlus && s[i] != L'+') continue;
+            int len = i - start;
+            if (len == 4 && wcsncmp(s + start, L"ctrl", 4) == 0) mods |= MOD_CONTROL;
+            else if (len == 7 && wcsncmp(s + start, L"control", 7) == 0) mods |= MOD_CONTROL;
+            else if (len == 3 && wcsncmp(s + start, L"alt", 3) == 0) mods |= MOD_ALT;
+            else if (len == 5 && wcsncmp(s + start, L"shift", 5) == 0) mods |= MOD_SHIFT;
+            else if (len == 3 && wcsncmp(s + start, L"win", 3) == 0) mods |= MOD_WIN;
+            else return false;
+            start = i + 1;
+        }
+    }
+    int vk = ResolveHotkeyVK(s + lastPlus + 1);
+    if (vk <= 0 || vk > 254) return false;
+    if (HotkeyVKIsModifierOrButton(vk)) return false;
+    *outMods = (lastPlus >= 0) ? mods : legacyMods;
+    *outVK = vk;
+    return true;
+}
+static bool HotkeyTryAct(int idx) {
+    if (idx < 0 || idx >= kHotkeyActionCount) return false;
+    if (g_hotkeyLatched[idx].exchange(true, std::memory_order_relaxed)) return false;
+    if (idx == kHotkeyActionToggle) {
+        bool cur = g_effectsVisible.load(std::memory_order_relaxed);
+        g_effectsVisible.exchange(!cur, std::memory_order_relaxed);
+    } else if (idx == kHotkeyActionTrail) {
+        bool cur = g_trailVisible.load(std::memory_order_relaxed);
+        g_trailVisible.exchange(!cur, std::memory_order_relaxed);
+    } else if (idx == kHotkeyActionParticles) {
+        bool cur = g_particlesVisible.load(std::memory_order_relaxed);
+        g_particlesVisible.exchange(!cur, std::memory_order_relaxed);
+    } else {
+        bool cur = g_clickVisible.load(std::memory_order_relaxed);
+        g_clickVisible.exchange(!cur, std::memory_order_relaxed);
+    }
+    Wh_Log(L"Hotkey: action %d toggled", idx);
+    return true;
 }
 static bool HotkeyVKIsRegisterable(int vk) {
     if (vk == 0) return false;
@@ -8467,32 +9138,26 @@ static bool HotkeyVKIsRegisterable(int vk) {
     return true;
 }
 static void HotkeyRegisterAll() {
-    for (int i = 0; i < 3; i++) g_hotkeyOSOwned[i].store(false);
+    for (int i = 0; i < kHotkeyActionCount; i++) g_hotkeyOSOwned[i].store(false);
     if (!g_overlayHwnd) return;
-    const int ids[3] = { kHotkeyIdToggle, kHotkeyIdTrail, kHotkeyIdParticles };
-    for (int i = 0; i < 3; i++) {
-        UnregisterHotKey(g_overlayHwnd, ids[i]);
+    for (int i = 0; i < kHotkeyActionCount; i++) {
+        UnregisterHotKey(g_overlayHwnd, kHotkeyIds[i]);
     }
-    UINT mods = HotkeyModFlags();
-    int vks[3] = { g_hotkeyToggleVK, g_hotkeyTrailVK, g_hotkeyParticlesVK };
-    for (int i = 0; i < 3; i++) {
-        if (vks[i] == 0) continue;
-        if (mods == 0) {
-            continue;
-        }
-        if (!HotkeyVKIsRegisterable(vks[i])) {
-            continue;
-        }
+    for (int i = 0; i < kHotkeyActionCount; i++) {
+        int vk = g_hotkeyVKs[i];
+        UINT mods = g_hotkeyMods[i];
+        if (vk == 0 || mods == 0) continue;
+        if (!HotkeyVKIsRegisterable(vk)) continue;
         SetLastError(0);
-        if (RegisterHotKey(g_overlayHwnd, ids[i], mods, (UINT)vks[i])) {
+        if (RegisterHotKey(g_overlayHwnd, kHotkeyIds[i], mods, (UINT)vk)) {
             g_hotkeyOSOwned[i].store(true);
         }
     }
 }
 static bool HotkeyHandleId(int id) {
-    if (id == kHotkeyIdToggle) return HotkeyTryAct(0, L"WM_HOTKEY");
-    if (id == kHotkeyIdTrail) return HotkeyTryAct(1, L"WM_HOTKEY");
-    if (id == kHotkeyIdParticles) return HotkeyTryAct(2, L"WM_HOTKEY");
+    for (int i = 0; i < kHotkeyActionCount; i++) {
+        if (id == kHotkeyIds[i]) return HotkeyTryAct(i);
+    }
     return false;
 }
 static void HotkeyRequestReregister() {
@@ -8505,9 +9170,20 @@ static void HotkeyRequestReregister() {
         return;
 }
 static void HotkeyOnSettingsLoaded() {
-    g_hotkeyToggleVK = ResolveHotkeyVK(g_hotkeyToggleKey);
-    g_hotkeyTrailVK = ResolveHotkeyVK(g_hotkeyTrailKey);
-    g_hotkeyParticlesVK = ResolveHotkeyVK(g_hotkeyParticlesKey);
+    UINT legacyMods = HotkeyLegacyModFlags(g_hotkeyModifier);
+    const wchar_t *raw[kHotkeyActionCount] = { g_hotkeyToggleKey, g_hotkeyTrailKey, g_hotkeyParticlesKey, g_hotkeyClickKey };
+    for (int i = 0; i < kHotkeyActionCount; i++) {
+        UINT mods = 0;
+        int vk = 0;
+        if (ParseHotkeyBinding(raw[i], legacyMods, &mods, &vk)) {
+            g_hotkeyMods[i] = mods;
+            g_hotkeyVKs[i] = vk;
+        } else {
+            g_hotkeyMods[i] = 0;
+            g_hotkeyVKs[i] = 0;
+        }
+        g_hotkeyLatched[i].store(false);
+    }
     HotkeyRequestReregister();
 }
 struct StrEnumEntry {
@@ -8532,7 +9208,7 @@ static const StrEnumEntry kMissileFxMap[] = {
     {L"particles", 0}, {L"shockwave", 1},
 };
 static const StrEnumEntry kAaModeMap[] = {
-    {L"off", 0}, {L"crisp", 2}, {L"extra", 3},
+    {L"off", 0}, {L"false", 0}, {L"crisp", 2}, {L"extra", 3},
 };
 static const StrEnumEntry kMsaaLevelMap[] = {
     {L"2x", 2}, {L"4x", 4}, {L"8x", 8},
@@ -8550,7 +9226,7 @@ static const StrEnumEntry kSdfQualityMap[] = {
     {L"4x", 4}, {L"2x2", 2},
 };
 static const StrEnumEntry kDitherModeMap[] = {
-    {L"off", 0}, {L"ordered8", 2}, {L"hash", 3},
+    {L"off", 0}, {L"false", 0}, {L"ordered8", 2}, {L"hash", 3},
 };
 static const StrEnumEntry kVortexModelMap[] = {
     {L"rankine", 0}, {L"free", 1}, {L"solid", 2}, {L"lamb", 3}, {L"kepler", 4},
@@ -8559,7 +9235,7 @@ static const StrEnumEntry kFftSizeMap[] = {
     {L"fft256", 256}, {L"fft512", 512}, {L"fft1024", 1024}, {L"fft2048", 2048},
 };
 static const StrEnumEntry kParticleModeMap[] = {
-    {L"off", 0}, {L"always", 2},
+    {L"off", 0}, {L"false", 0}, {L"always", 2},
 };
 static const StrEnumEntry kParticleShapeMap[] = {
     {L"circle", 0}, {L"star", 1}, {L"hexagram", 2}, {L"heart", 3}, {L"diamond", 4}, {L"triangle", 5},
@@ -8607,7 +9283,7 @@ static const StrEnumEntry kParticleOriginMap[] = {
     {L"head", 0}, {L"middle", 1}, {L"custom", 3}, {L"random", 4},
 };
 static const StrEnumEntry kColorShiftModeMap[] = {
-    {L"off", 0}, {L"complementary", 1}, {L"analogous", 2}, {L"triadic", 3}, {L"split", 4}, {L"custom", 5},
+    {L"off", 0}, {L"false", 0}, {L"complementary", 1}, {L"analogous", 2}, {L"triadic", 3}, {L"split", 4}, {L"custom", 5},
 };
 static const StrEnumEntry kContrastTargetMap[] = {
     {L"aa_large", 1}, {L"aa", 2}, {L"aaa", 3},
@@ -8631,177 +9307,185 @@ static const StrEnumEntry kDesktopLayerMap[] = {
     {L"hide", 0}, {L"cover", 1}, {L"occlude", 2},
 };
 void LoadSettings() {
-    g_triggerVelocity = (float)Wh_GetIntSetting(L"General.trigger_velocity");
-    g_stopVelocity = (float)Wh_GetIntSetting(L"General.stop_velocity");
-    g_desktopOnly = Wh_GetIntSetting(L"General.desktop_only") != 0;
-    g_desktopLayer = ReadEnumInt(L"General.desktop_only_layer", kDesktopLayerMap, 0);
-    g_foregroundHook = Wh_GetIntSetting(L"General.foreground_hook") != 0;
-    g_tailOffsetX = Wh_GetIntSetting(L"General.tail_offset_x");
-    g_tailOffsetY = Wh_GetIntSetting(L"General.tail_offset_y");
-    g_tailLength = Wh_GetIntSetting(L"General.tail_length");
-    g_trailDelay = Wh_GetIntSetting(L"General.trail_delay");
-    g_fadeoutMode = ReadEnumInt(L"Trail.fadeout_mode", kFadeoutModeMap, 2);
-    g_enableSpeedResponse = Wh_GetIntSetting(L"Trail.enable_speed_response") != 0;
-    g_enhancedGlow = Wh_GetIntSetting(L"Quality.enhanced_glow") != 0;
-    g_enableHeadHighlight = Wh_GetIntSetting(L"Trail.enable_head_highlight") != 0;
-    g_adaptiveContrast = Wh_GetIntSetting(L"Trail.enable_adaptive_contrast") != 0;
-    g_dotsMultiplier = Wh_GetIntSetting(L"ShapesText.dots_multiplier");
-    g_waveAmplitude = Wh_GetIntSetting(L"ShapesText.wave_amplitude");
-    g_waveFrequency = Wh_GetIntSetting(L"ShapesText.wave_frequency");
-    g_missileIdleExplode = Wh_GetIntSetting(L"ShapesText.missile_idle_explode") != 0;
-    g_missileIdleDelay = ClampInt(Wh_GetIntSetting(L"ShapesText.missile_idle_delay"), 100, 5000);
-    g_missileExplodeParticles = ClampInt(Wh_GetIntSetting(L"ShapesText.missile_explode_particles"), 0, 40);
-    g_missileExplodeFx = ReadEnumInt(L"ShapesText.missile_explode_fx", kMissileFxMap, 2);
-    g_enableGlow = Wh_GetIntSetting(L"Quality.enable_glow") != 0;
-    g_glowIntensity = Wh_GetIntSetting(L"Quality.glow_intensity");
-    g_edgeSoftness = Wh_GetIntSetting(L"Quality.edge_softness");
-    g_aaMode = ReadEnumInt(L"Quality.aa_mode", kAaModeMap, 1);
-    bool enableMsaa = Wh_GetIntSetting(L"Quality.enable_msaa") != 0;
+    g_triggerVelocity = (float)Wh_GetIntSetting(L"General.Trigger.trigger_velocity");
+    g_stopVelocity = (float)Wh_GetIntSetting(L"General.Trigger.stop_velocity");
+    g_desktopOnly = Wh_GetIntSetting(L"General.Desktop.desktop_only") != 0;
+    g_desktopLayer = ReadEnumInt(L"General.Desktop.desktop_only_layer", kDesktopLayerMap, 0);
+    g_foregroundHook = Wh_GetIntSetting(L"General.Desktop.foreground_hook") != 0;
+    g_tailOffsetX = Wh_GetIntSetting(L"General.Trigger.tail_offset_x");
+    g_tailOffsetY = Wh_GetIntSetting(L"General.Trigger.tail_offset_y");
+    g_tailLength = Wh_GetIntSetting(L"Trail.Shape.tail_length");
+    g_trailDelay = Wh_GetIntSetting(L"General.Trigger.trail_delay");
+    g_fadeoutMode = ReadEnumInt(L"Trail.Shape.fadeout_mode", kFadeoutModeMap, 2);
+    g_enableSpeedResponse = Wh_GetIntSetting(L"Trail.Shape.enable_speed_response") != 0;
+    g_enhancedGlow = Wh_GetIntSetting(L"Rendering.GlowOutline.enhanced_glow") != 0;
+    g_enableHeadHighlight = Wh_GetIntSetting(L"Trail.Finish.enable_head_highlight") != 0;
+    g_adaptiveContrast = Wh_GetIntSetting(L"Colors.Readability.enable_adaptive_contrast") != 0;
+    g_dotsMultiplier = Wh_GetIntSetting(L"Shapes.DotsWave.dots_multiplier");
+    g_waveAmplitude = Wh_GetIntSetting(L"Shapes.DotsWave.wave_amplitude");
+    g_waveFrequency = Wh_GetIntSetting(L"Shapes.DotsWave.wave_frequency");
+    g_missileIdleExplode = Wh_GetIntSetting(L"Shapes.ShapeTrail.missile_idle_explode") != 0;
+    g_missileIdleDelay = ClampInt(Wh_GetIntSetting(L"Shapes.ShapeTrail.missile_idle_delay"), 100, 5000);
+    g_missileExplodeParticles = ClampInt(Wh_GetIntSetting(L"Shapes.ShapeTrail.missile_explode_particles"), 0, 40);
+    g_missileExplodeFx = ReadEnumInt(L"Shapes.ShapeTrail.missile_explode_fx", kMissileFxMap, 2);
+    g_enableGlow = Wh_GetIntSetting(L"Rendering.GlowOutline.enable_glow") != 0;
+    g_glowIntensity = Wh_GetIntSetting(L"Rendering.GlowOutline.glow_intensity");
+    g_edgeSoftness = Wh_GetIntSetting(L"Rendering.GlowOutline.edge_softness");
+    g_aaMode = ReadEnumInt(L"Rendering.AntiAliasing.aa_mode", kAaModeMap, 1);
+    bool enableMsaa = Wh_GetIntSetting(L"Rendering.AntiAliasing.enable_msaa") != 0;
     if (enableMsaa) {
-        g_msaaSamples = ReadEnumInt(L"Quality.msaa_level", kMsaaLevelMap, 4);
+        g_msaaSamples = ReadEnumInt(L"Rendering.AntiAliasing.msaa_level", kMsaaLevelMap, 4);
     } else {
         g_msaaSamples = 1;
     }
-    bool enableSsaa = Wh_GetIntSetting(L"Quality.enable_ssaa") != 0;
+    bool enableSsaa = Wh_GetIntSetting(L"Rendering.AntiAliasing.enable_ssaa") != 0;
     if (enableSsaa) {
-        g_ssaaScale = ReadEnumInt(L"Quality.ssaa_level", kSsaaLevelMap, 2);
+        g_ssaaScale = ReadEnumInt(L"Rendering.AntiAliasing.ssaa_level", kSsaaLevelMap, 2);
     } else {
         g_ssaaScale = 1;
     }
-    g_shaderQuality = ReadEnumInt(L"Quality.shader_quality", kShaderQualityMap, 1);
-    g_ssaaFilter = ReadEnumInt(L"Quality.ssaa_filter", kSsaaFilterMap, 1);
+    g_shaderQuality = ReadEnumInt(L"Rendering.Detail.shader_quality", kShaderQualityMap, 1);
+    g_ssaaFilter = ReadEnumInt(L"Rendering.AntiAliasing.ssaa_filter", kSsaaFilterMap, 1);
     {
-        int shVal = Wh_GetIntSetting(L"Quality.ssaa_sharpness");
+        int shVal = Wh_GetIntSetting(L"Rendering.AntiAliasing.ssaa_sharpness");
         g_ssaaSharpness = ClampInt(shVal, 0, 100);
     }
-    g_sdfSamples = ReadEnumInt(L"Quality.sdf_sample_quality", kSdfQualityMap, 1);
-    g_ditherMode = ReadEnumInt(L"Quality.dither_mode", kDitherModeMap, 1);
+    g_sdfSamples = ReadEnumInt(L"Rendering.Detail.sdf_sample_quality", kSdfQualityMap, 1);
+    g_ditherMode = ReadEnumInt(L"Rendering.PostProcess.dither_mode", kDitherModeMap, 1);
     {
-        int dsVal = Wh_GetIntSetting(L"Quality.dither_strength");
+        int dsVal = Wh_GetIntSetting(L"Rendering.PostProcess.dither_strength");
         g_ditherStrength = ClampInt(dsVal, 0, 100);
     }
-    g_enableSmoothGradient = Wh_GetIntSetting(L"Trail.enable_smooth_gradient") != 0;
-    g_enableFrameSync = Wh_GetIntSetting(L"Trail.enable_frame_sync") != 0;
-    g_enableTrailShadow = Wh_GetIntSetting(L"Trail.enable_trail_shadow") != 0;
-    g_particleDensity = Wh_GetIntSetting(L"Particles.particle_density");
-    g_particleInterval = Wh_GetIntSetting(L"Particles.particle_interval");
-    g_particleAccel = Wh_GetIntSetting(L"Particles.particle_acceleration") != 0;
-    g_particleOriginRatio = Wh_GetIntSetting(L"Particles.particle_origin_ratio");
-    int attrVal = ClampInt(Wh_GetIntSetting(L"Particles.particle_attraction"), 0, 100);
+    g_enableSmoothGradient = Wh_GetIntSetting(L"Trail.Finish.enable_smooth_gradient") != 0;
+    g_enableFrameSync = Wh_GetIntSetting(L"System.Performance.enable_frame_sync") != 0;
+    g_enableTrailShadow = Wh_GetIntSetting(L"Trail.Finish.enable_trail_shadow") != 0;
+    g_particleDensity = Wh_GetIntSetting(L"Particles.Emission.particle_density");
+    g_particleInterval = Wh_GetIntSetting(L"Particles.Emission.particle_interval");
+    g_particleAccel = Wh_GetIntSetting(L"Particles.Emission.particle_acceleration") != 0;
+    g_particleOriginRatio = Wh_GetIntSetting(L"Particles.Emission.particle_origin_ratio");
+    int attrVal = ClampInt(Wh_GetIntSetting(L"Particles.Interactions.particle_attraction"), 0, 100);
     g_particleAttraction = attrVal / 800.0f;
-    g_enableParticleRepel = Wh_GetIntSetting(L"Particles.enable_particle_repel") != 0;
-    g_particleRepelRadius = Wh_GetIntSetting(L"Particles.particle_repel_radius");
+    g_enableParticleRepel = Wh_GetIntSetting(L"Particles.Interactions.enable_particle_repel") != 0;
+    g_particleRepelRadius = Wh_GetIntSetting(L"Particles.Interactions.particle_repel_radius");
     if (g_particleRepelRadius < 5)
         g_particleRepelRadius = 5;
     if (g_particleRepelRadius > 100)
         g_particleRepelRadius = 100;
-    int repelVal = ClampInt(Wh_GetIntSetting(L"Particles.particle_repel_force"), 0, 100);
+    int repelVal = ClampInt(Wh_GetIntSetting(L"Particles.Interactions.particle_repel_force"), 0, 100);
     g_particleRepelForce = (repelVal / 100.0f) * 3.0f;
-    g_enableCentripetal = Wh_GetIntSetting(L"Physics.enable_centripetal") != 0;
-    int cfVal = Wh_GetIntSetting(L"Physics.centripetal_force");
+    g_enableCentripetal = Wh_GetIntSetting(L"Physics.Vortex.enable_centripetal") != 0;
+    int cfVal = Wh_GetIntSetting(L"Physics.Vortex.centripetal_force");
     cfVal = ClampInt(cfVal, 0, 100);
     g_centripetalForce = cfVal / 100.0f;
-    int csVal = Wh_GetIntSetting(L"Physics.centripetal_sensitivity");
+    int csVal = Wh_GetIntSetting(L"Physics.Vortex.centripetal_sensitivity");
     csVal = ClampInt(csVal, 0, 100);
     g_centripetalSensitivity = csVal / 100.0f;
-    int cdVal = ClampInt(Wh_GetIntSetting(L"Physics.centripetal_duration"), 500, 5000);
+    int cdVal = ClampInt(Wh_GetIntSetting(L"Physics.Vortex.centripetal_duration"), 500, 5000);
     g_centripetalDuration = cdVal;
-    int vmcVal = Wh_GetIntSetting(L"Physics.vortex_max_count");
+    int vmcVal = Wh_GetIntSetting(L"Physics.Vortex.vortex_max_count");
     vmcVal = ClampInt(vmcVal, 1, MAX_VORTICES);
     g_vortexMaxCount = vmcVal;
-    int vmdVal = Wh_GetIntSetting(L"Physics.vortex_min_distance");
+    int vmdVal = Wh_GetIntSetting(L"Physics.Vortex.vortex_min_distance");
     vmdVal = ClampInt(vmdVal, 50, 500);
     g_vortexMinDistance = (float)vmdVal;
-    int vdVal = Wh_GetIntSetting(L"Physics.vortex_drift");
+    int vdVal = Wh_GetIntSetting(L"Physics.Vortex.vortex_drift");
     vdVal = ClampInt(vdVal, 0, 100);
     g_vortexDrift = vdVal / 100.0f;
-    int vdsVal = Wh_GetIntSetting(L"Physics.vortex_duration_speed");
+    int vdsVal = Wh_GetIntSetting(L"Physics.Vortex.vortex_duration_speed");
     vdsVal = ClampInt(vdsVal, 0, 100);
     g_vortexDurationSpeed = vdsVal / 100.0f;
     g_vortexPhysModel = 0;
-    g_vortexPhysModel = ReadEnumInt(L"Physics.vortex_phys_model", kVortexModelMap, 0);
-    g_enableParticleMass = Wh_GetIntSetting(L"Physics.enable_particle_mass") != 0;
-    g_particleMassMin = (float)Wh_GetIntSetting(L"Physics.particle_mass_min") / 10.0f;
+    g_vortexPhysModel = ReadEnumInt(L"Physics.Vortex.vortex_phys_model", kVortexModelMap, 0);
+    g_enableParticleMass = Wh_GetIntSetting(L"Physics.MassCollision.enable_particle_mass") != 0;
+    g_particleMassMin = (float)Wh_GetIntSetting(L"Physics.MassCollision.particle_mass_min") / 10.0f;
     if (g_particleMassMin < 0.1f) g_particleMassMin = 0.1f;
-    g_particleMassMax = (float)Wh_GetIntSetting(L"Physics.particle_mass_max") / 10.0f;
+    g_particleMassMax = (float)Wh_GetIntSetting(L"Physics.MassCollision.particle_mass_max") / 10.0f;
     if (g_particleMassMax < 0.1f) g_particleMassMax = 0.1f;
     if (g_particleMassMax < g_particleMassMin) g_particleMassMax = g_particleMassMin;
-    g_enableParticleGravity = Wh_GetIntSetting(L"Physics.enable_particle_gravity") != 0;
-    int gsVal = Wh_GetIntSetting(L"Physics.gravity_strength");
+    g_enableParticleGravity = Wh_GetIntSetting(L"Physics.Gravity.enable_particle_gravity") != 0;
+    int gsVal = Wh_GetIntSetting(L"Physics.Gravity.gravity_strength");
     gsVal = ClampInt(gsVal, 0, 100);
     g_gravityStrength = gsVal / 100.0f;
-    g_gravitySystem = ReadEnumInt(L"Physics.gravity_system", kGravitySystemMap, 0);
-    g_gravityBodyCount = ClampInt(Wh_GetIntSetting(L"Physics.gravity_body_count"), 2, 10);
-    g_enableMusicReactive = Wh_GetIntSetting(L"Music.enable_music_reactive") != 0;
-    g_musicFftSize = ReadEnumInt(L"Music.music_fft_size", kFftSizeMap, 512);
-    int msVal = Wh_GetIntSetting(L"Music.music_sensitivity");
+    g_gravitySystem = ReadEnumInt(L"Physics.Gravity.gravity_system", kGravitySystemMap, 0);
+    g_gravityBodyCount = ClampInt(Wh_GetIntSetting(L"Physics.Gravity.gravity_body_count"), 2, 10);
+    g_enableMusicReactive = Wh_GetIntSetting(L"Music.Analysis.enable_music_reactive") != 0;
+    {
+        // FFT 窗口大小是在 MusicStartCapture 里一次性建好的，运行中改设置不会生效。
+        // 这里检测变化并重启采集，下面的 musicWanted 分支会重新启动它。
+        // The FFT window size is allocated once in MusicStartCapture, so changing it mid-capture had
+        // no effect. Restart capture on change; the musicWanted branch below starts it again.
+        int prevFft = g_musicFftSize;
+        g_musicFftSize = ReadEnumInt(L"Music.Analysis.music_fft_size", kFftSizeMap, 512);
+        if (g_music.capturing && g_musicFftSize != prevFft) MusicStopCapture();
+    }
+    int msVal = Wh_GetIntSetting(L"Music.Analysis.music_sensitivity");
     msVal = ClampInt(msVal, 0, 100);
     g_musicSensitivity = msVal / 100.0f;
-    int msmVal = Wh_GetIntSetting(L"Music.music_smoothing");
+    int msmVal = Wh_GetIntSetting(L"Music.Analysis.music_smoothing");
     msmVal = ClampInt(msmVal, 0, 100);
     g_musicSmoothing = msmVal / 100.0f;
-    g_enableMusicPhysics = Wh_GetIntSetting(L"Music.enable_music_physics") != 0;
-    int mglVal = Wh_GetIntSetting(L"Music.music_gravity_link");
+    g_enableMusicPhysics = Wh_GetIntSetting(L"Music.PhysicsLink.enable_music_physics") != 0;
+    int mglVal = Wh_GetIntSetting(L"Music.PhysicsLink.music_gravity_link");
     mglVal = ClampInt(mglVal, 0, 100);
     g_musicGravityLink = mglVal / 100.0f;
-    int mbpVal = Wh_GetIntSetting(L"Music.music_beat_pulse");
+    int mbpVal = Wh_GetIntSetting(L"Music.PhysicsLink.music_beat_pulse");
     mbpVal = ClampInt(mbpVal, 0, 100);
     g_musicBeatPulse = mbpVal / 100.0f;
-    int mbsVal = Wh_GetIntSetting(L"Music.music_bass_size");
+    int mbsVal = Wh_GetIntSetting(L"Music.PhysicsLink.music_bass_size");
     mbsVal = ClampInt(mbsVal, 0, 100);
     g_musicBassSize = mbsVal / 100.0f;
-    int mvlVal = Wh_GetIntSetting(L"Music.music_vortex_link");
+    int mvlVal = Wh_GetIntSetting(L"Music.PhysicsLink.music_vortex_link");
     mvlVal = ClampInt(mvlVal, 0, 100);
     g_musicVortexLink = mvlVal / 100.0f;
-    g_enableParticleCollision = Wh_GetIntSetting(L"Physics.enable_particle_collision") != 0;
-    g_enableLorentzForce = Wh_GetIntSetting(L"Physics.enable_lorentz_force") != 0;
-    int lsVal = Wh_GetIntSetting(L"Physics.lorentz_strength");
+    g_enableParticleCollision = Wh_GetIntSetting(L"Physics.MassCollision.enable_particle_collision") != 0;
+    g_enableLorentzForce = Wh_GetIntSetting(L"Physics.MicroForces.enable_lorentz_force") != 0;
+    int lsVal = Wh_GetIntSetting(L"Physics.MicroForces.lorentz_strength");
     lsVal = ClampInt(lsVal, 0, 100);
     g_lorentzStrength = lsVal / 100.0f;
-    g_enableBrownianMotion = Wh_GetIntSetting(L"Physics.enable_brownian_motion") != 0;
-    int bsVal = Wh_GetIntSetting(L"Physics.brownian_strength");
+    g_enableBrownianMotion = Wh_GetIntSetting(L"Physics.MicroForces.enable_brownian_motion") != 0;
+    int bsVal = Wh_GetIntSetting(L"Physics.MicroForces.brownian_strength");
     bsVal = ClampInt(bsVal, 0, 100);
     g_brownianStrength = bsVal / 100.0f;
-    g_enableMultiBandLink = Wh_GetIntSetting(L"Music.enable_multi_band_link") != 0;
-    g_enableEnvGravity = Wh_GetIntSetting(L"Physics.enable_env_gravity") != 0;
-    int egsVal = ClampInt(Wh_GetIntSetting(L"Physics.env_gravity_strength"), 0, 100);
+    g_enableMultiBandLink = Wh_GetIntSetting(L"Music.MultiBand.enable_multi_band_link") != 0;
+    g_enableEnvGravity = Wh_GetIntSetting(L"Physics.Environment.enable_env_gravity") != 0;
+    int egsVal = ClampInt(Wh_GetIntSetting(L"Physics.Environment.env_gravity_strength"), 0, 100);
     g_envGravityStrength = egsVal / 100.0f * 0.8f;
-    int egaVal = ClampInt(Wh_GetIntSetting(L"Physics.env_gravity_angle"), -180, 180);
+    int egaVal = ClampInt(Wh_GetIntSetting(L"Physics.Environment.env_gravity_angle"), -180, 180);
     g_envGravityAngle = egaVal * 3.14159f / 180.0f;
-    g_enableEnvWind = Wh_GetIntSetting(L"Physics.enable_env_wind") != 0;
-    int wsVal = ClampInt(Wh_GetIntSetting(L"Physics.wind_strength"), 0, 100);
+    g_enableEnvWind = Wh_GetIntSetting(L"Physics.Environment.enable_env_wind") != 0;
+    int wsVal = ClampInt(Wh_GetIntSetting(L"Physics.Environment.wind_strength"), 0, 100);
     g_windStrength = wsVal / 100.0f * 0.6f;
-    int wtVal = ClampInt(Wh_GetIntSetting(L"Physics.wind_turbulence"), 0, 100);
+    int wtVal = ClampInt(Wh_GetIntSetting(L"Physics.Environment.wind_turbulence"), 0, 100);
     g_windTurbulence = wtVal / 100.0f;
-    g_enableParticleSpring = Wh_GetIntSetting(L"Physics.enable_particle_spring") != 0;
-    int skVal = ClampInt(Wh_GetIntSetting(L"Physics.spring_strength"), 0, 100);
+    g_enableParticleSpring = Wh_GetIntSetting(L"Physics.SpringNet.enable_particle_spring") != 0;
+    int skVal = ClampInt(Wh_GetIntSetting(L"Physics.SpringNet.spring_strength"), 0, 100);
     g_springK = skVal / 100.0f * 0.05f;
-    int sdVal = ClampInt(Wh_GetIntSetting(L"Physics.spring_distance"), 10, 150);
+    int sdVal = ClampInt(Wh_GetIntSetting(L"Physics.SpringNet.spring_distance"), 10, 150);
     g_springMaxDist = (float)sdVal;
-    PCWSTR pText = Wh_GetStringSetting(L"ShapesText.text_content");
+    PCWSTR pText = Wh_GetStringSetting(L"Shapes.TextParticles.text_content");
     wchar_t oldText[256];
     wcscpy_s(oldText, g_textContent);
     if (pText) { wcsncpy_s(g_textContent, pText, _TRUNCATE); Wh_FreeStringSetting(pText); }
     const bool tagTextChanged = wcscmp(oldText, g_textContent) != 0;
-    int tfsVal = ClampInt(Wh_GetIntSetting(L"ShapesText.text_font_size"), 10, 200);
+    int tfsVal = ClampInt(Wh_GetIntSetting(L"Shapes.TextParticles.text_font_size"), 10, 200);
     g_textFontSize = tfsVal;
-    g_textAtlasSS = (float)ReadEnumInt(L"ShapesText.text_atlas_ss", kTextAtlasSSMap, 2);
-    g_enableTextChunk = Wh_GetIntSetting(L"ShapesText.enable_text_chunk") != 0;
-    g_textChunkMode = ReadEnumInt(L"ShapesText.text_chunk_mode", kTextChunkModeMap, 0);
-    int tcmMax = ClampInt(Wh_GetIntSetting(L"ShapesText.text_chunk_max"), 1, 8);
+    g_textAtlasSS = (float)ReadEnumInt(L"Shapes.TextParticles.text_atlas_ss", kTextAtlasSSMap, 2);
+    g_enableTextChunk = Wh_GetIntSetting(L"Shapes.TextParticles.enable_text_chunk") != 0;
+    g_textChunkMode = ReadEnumInt(L"Shapes.TextParticles.text_chunk_mode", kTextChunkModeMap, 0);
+    int tcmMax = ClampInt(Wh_GetIntSetting(L"Shapes.TextParticles.text_chunk_max"), 1, 8);
     g_textChunkMax = tcmMax;
-    int tcdVal = ClampInt(Wh_GetIntSetting(L"ShapesText.text_chunk_delay"), 100, 3000);
+    int tcdVal = ClampInt(Wh_GetIntSetting(L"Shapes.TextParticles.text_chunk_delay"), 100, 3000);
     g_textChunkDelay = tcdVal;
-    int toxVal = ClampInt(Wh_GetIntSetting(L"ShapesText.text_offset_x"), -100, 100);
+    int toxVal = ClampInt(Wh_GetIntSetting(L"Shapes.TextParticles.text_offset_x"), -100, 100);
     g_textOffsetX = toxVal;
-    int toyVal = ClampInt(Wh_GetIntSetting(L"ShapesText.text_offset_y"), -100, 100);
+    int toyVal = ClampInt(Wh_GetIntSetting(L"Shapes.TextParticles.text_offset_y"), -100, 100);
     g_textOffsetY = toyVal;
     {
-        int newMode = ReadEnumInt(L"ShapesText.text_tag_mode", kTextTagModeMap, 1);
+        int newMode = ReadEnumInt(L"Shapes.TextParticles.text_tag_mode", kTextTagModeMap, 1);
         wchar_t newTimeFmt[64] = L"", newDayFmt[64] = L"";
-        PCWSTR pTimeFmt = Wh_GetStringSetting(L"ShapesText.text_tag_time_format");
+        PCWSTR pTimeFmt = Wh_GetStringSetting(L"Shapes.TextParticles.text_tag_time_format");
         if (pTimeFmt) { wcsncpy_s(newTimeFmt, pTimeFmt, _TRUNCATE); Wh_FreeStringSetting(pTimeFmt); }
-        PCWSTR pDayFmt = Wh_GetStringSetting(L"ShapesText.text_tag_day_format");
+        PCWSTR pDayFmt = Wh_GetStringSetting(L"Shapes.TextParticles.text_tag_day_format");
         if (pDayFmt) { wcsncpy_s(newDayFmt, pDayFmt, _TRUNCATE); Wh_FreeStringSetting(pDayFmt); }
         bool tagCfgChanged = (newMode != g_textTagMode) ||
                              (wcscmp(newTimeFmt, g_textTagTimeFmt) != 0) ||
@@ -8827,57 +9511,57 @@ void LoadSettings() {
     } else if (!musicWanted && g_music.capturing) {
         MusicStopCapture();
     }
-    g_particleMode = ReadEnumInt(L"Particles.particle_mode", kParticleModeMap, 1);
-    g_particleShape = ReadEnumInt(L"Particles.particle_shape", kParticleShapeMap, 9);
-    g_enableParticleSpin = Wh_GetIntSetting(L"Particles.enable_particle_spin") != 0;
-    g_particleSpinSpeed = ClampInt(Wh_GetIntSetting(L"Particles.particle_spin_speed"), 0, 100);
-    g_enableParticleInteraction = Wh_GetIntSetting(L"Particles.enable_particle_interaction") != 0;
-    g_interParticleRepelDistance = ClampInt(Wh_GetIntSetting(L"Particles.particle_repel_distance"), 5, 100);
-    g_particleSpawnSpread = ClampInt(Wh_GetIntSetting(L"Particles.particle_spawn_spread"), 0, 100);
-    int interRepelVal = ClampInt(Wh_GetIntSetting(L"Particles.particle_inter_repel_force"), 1, 100);
+    g_particleMode = ReadEnumInt(L"Particles.Emission.particle_mode", kParticleModeMap, 1);
+    g_particleShape = ReadEnumInt(L"Particles.Emission.particle_shape", kParticleShapeMap, 9);
+    g_enableParticleSpin = Wh_GetIntSetting(L"Particles.Appearance.enable_particle_spin") != 0;
+    g_particleSpinSpeed = ClampInt(Wh_GetIntSetting(L"Particles.Appearance.particle_spin_speed"), 0, 100);
+    g_enableParticleInteraction = Wh_GetIntSetting(L"Particles.Interactions.enable_particle_interaction") != 0;
+    g_interParticleRepelDistance = ClampInt(Wh_GetIntSetting(L"Particles.Interactions.particle_repel_distance"), 5, 100);
+    g_particleSpawnSpread = ClampInt(Wh_GetIntSetting(L"Particles.Emission.particle_spawn_spread"), 0, 100);
+    int interRepelVal = ClampInt(Wh_GetIntSetting(L"Particles.Interactions.particle_inter_repel_force"), 1, 100);
     g_interParticleRepelForce = interRepelVal / 12.0f;
-    g_particleRepelAlignment = ClampInt(Wh_GetIntSetting(L"Particles.particle_repel_alignment"), 0, 100);
-    g_enableClickStarburst = Wh_GetIntSetting(L"Click.enable_click_starburst") != 0;
-    g_starburstCount = Wh_GetIntSetting(L"Click.starburst_count");
-    g_enableClickEffect = Wh_GetIntSetting(L"Click.enable_click_effect") != 0;
-    g_clickMaxRadius = Wh_GetIntSetting(L"Click.click_max_radius");
-    g_clickDuration = Wh_GetIntSetting(L"Click.click_duration");
-    g_clickStyle = ReadEnumInt(L"Click.click_style", kClickStyleMap, 0);
+    g_particleRepelAlignment = ClampInt(Wh_GetIntSetting(L"Particles.Interactions.particle_repel_alignment"), 0, 100);
+    g_enableClickStarburst = Wh_GetIntSetting(L"Click.Starburst.enable_click_starburst") != 0;
+    g_starburstCount = Wh_GetIntSetting(L"Click.Starburst.starburst_count");
+    g_enableClickEffect = Wh_GetIntSetting(L"Click.Ripple.enable_click_effect") != 0;
+    g_clickMaxRadius = Wh_GetIntSetting(L"Click.Ripple.click_max_radius");
+    g_clickDuration = Wh_GetIntSetting(L"Click.Ripple.click_duration");
+    g_clickStyle = ReadEnumInt(L"Click.Ripple.click_style", kClickStyleMap, 0);
     PCWSTR str = nullptr;
-    g_trailShape = ReadEnumInt(L"Trail.trail_shape", kTrailShapeMap, 0);
-    g_shapeType = ReadEnumInt(L"ShapesText.shape_type", kShapeTypeMap, 0);
-    g_shapeInterval = ClampInt(Wh_GetIntSetting(L"ShapesText.shape_interval"), 10, 100);
-    g_shapeRandomOffset = Wh_GetIntSetting(L"ShapesText.shape_random_offset") != 0;
-    g_shapeCount = ClampInt(Wh_GetIntSetting(L"ShapesText.shape_count"), 1, 5);
-    g_shapeSize = (float)Wh_GetIntSetting(L"ShapesText.shape_size");
+    g_trailShape = ReadEnumInt(L"Trail.Shape.trail_shape", kTrailShapeMap, 0);
+    g_shapeType = ReadEnumInt(L"Shapes.ShapeTrail.shape_type", kShapeTypeMap, 0);
+    g_shapeInterval = ClampInt(Wh_GetIntSetting(L"Shapes.ShapeTrail.shape_interval"), 10, 100);
+    g_shapeRandomOffset = Wh_GetIntSetting(L"Shapes.ShapeTrail.shape_random_offset") != 0;
+    g_shapeCount = ClampInt(Wh_GetIntSetting(L"Shapes.ShapeTrail.shape_count"), 1, 5);
+    g_shapeSize = (float)Wh_GetIntSetting(L"Shapes.ShapeTrail.shape_size");
     g_shapeSize = ClampF(g_shapeSize, 5.0f, 60.0f);
-    g_shapeLifetime = ClampInt(Wh_GetIntSetting(L"ShapesText.shape_lifetime"), 200, 2000);
-    g_superPerformanceMode = Wh_GetIntSetting(L"System.super_performance_mode") != 0;
-    g_enableTemporalBlur = Wh_GetIntSetting(L"Quality.enable_temporal_blur") != 0;
-    g_temporalBlurAmount = ClampInt(Wh_GetIntSetting(L"Quality.temporal_blur_amount"), 0, 95);
-    g_postAA = ReadEnumInt(L"Quality.post_aa", kPostAaMap, 0);
-    g_enableBloom = Wh_GetIntSetting(L"Quality.enable_bloom") != 0;
-    g_bloomThreshold = ClampInt(Wh_GetIntSetting(L"Quality.bloom_threshold"), 0, 100);
-    g_bloomIntensity = ClampInt(Wh_GetIntSetting(L"Quality.bloom_intensity"), 0, 100);
-    g_fxBloomPulse = Wh_GetIntSetting(L"AnimFX.fx_bloom_pulse") != 0;
-    g_fxGlowBreath = Wh_GetIntSetting(L"AnimFX.fx_glow_breath") != 0;
-    g_fxEdgeFlow = Wh_GetIntSetting(L"AnimFX.fx_edge_flow") != 0;
-    g_fxDitherShimmer = Wh_GetIntSetting(L"AnimFX.fx_dither_shimmer") != 0;
-    g_enableCollisionSpark = Wh_GetIntSetting(L"Particles.enable_collision_spark") != 0;
-    g_sparkChance = ClampInt(Wh_GetIntSetting(L"Particles.spark_chance"), 0, 100);
-    g_sparkIntensity = ClampInt(Wh_GetIntSetting(L"Particles.spark_intensity"), 0, 300);
-    g_fxStrokeFlow = Wh_GetIntSetting(L"AnimFX.fx_stroke_flow") != 0;
-    g_fxBloomThrWave = Wh_GetIntSetting(L"AnimFX.fx_bloom_thr_wave") != 0;
-    g_fxBlurPulse = Wh_GetIntSetting(L"AnimFX.fx_blur_pulse") != 0;
-    g_fxHdrShimmer = Wh_GetIntSetting(L"AnimFX.fx_hdr_shimmer") != 0;
-    g_fxAnimWave = ReadEnumInt(L"AnimFX.fx_anim_wave", kFxWaveMap, 0);
-    g_fxAnimSpeed = ClampInt(Wh_GetIntSetting(L"AnimFX.fx_anim_speed"), 10, 400);
-    g_fxAnimAmount = ClampInt(Wh_GetIntSetting(L"AnimFX.fx_anim_amount"), 0, 100);
-    g_hdrMode = ReadEnumInt(L"Quality.hdr_mode", kHdrModeMap, 0);
-    g_hdrHighlightBoost = ClampInt(Wh_GetIntSetting(L"Quality.hdr_highlight_boost"), 0, 200);
-    g_hdrTonemap = ReadEnumInt(L"Quality.hdr_tonemap", kHdrTonemapMap, 0);
-    g_dpiScaleMode = ReadEnumInt(L"System.dpi_scale_mode", kDpiScaleModeMap, 0);
-    g_dpiScaleText = Wh_GetIntSetting(L"System.dpi_scale_text") != 0;
+    g_shapeLifetime = ClampInt(Wh_GetIntSetting(L"Shapes.ShapeTrail.shape_lifetime"), 200, 2000);
+    g_superPerformanceMode = Wh_GetIntSetting(L"System.Performance.super_performance_mode") != 0;
+    g_enableTemporalBlur = Wh_GetIntSetting(L"Rendering.PostProcess.enable_temporal_blur") != 0;
+    g_temporalBlurAmount = ClampInt(Wh_GetIntSetting(L"Rendering.PostProcess.temporal_blur_amount"), 0, 95);
+    g_postAA = ReadEnumInt(L"Rendering.AntiAliasing.post_aa", kPostAaMap, 0);
+    g_enableBloom = Wh_GetIntSetting(L"Rendering.PostProcess.enable_bloom") != 0;
+    g_bloomThreshold = ClampInt(Wh_GetIntSetting(L"Rendering.PostProcess.bloom_threshold"), 0, 100);
+    g_bloomIntensity = ClampInt(Wh_GetIntSetting(L"Rendering.PostProcess.bloom_intensity"), 0, 100);
+    g_fxBloomPulse = Wh_GetIntSetting(L"Rendering.Animations.fx_bloom_pulse") != 0;
+    g_fxGlowBreath = Wh_GetIntSetting(L"Rendering.Animations.fx_glow_breath") != 0;
+    g_fxEdgeFlow = Wh_GetIntSetting(L"Rendering.Animations.fx_edge_flow") != 0;
+    g_fxDitherShimmer = Wh_GetIntSetting(L"Rendering.Animations.fx_dither_shimmer") != 0;
+    g_enableCollisionSpark = Wh_GetIntSetting(L"Particles.Interactions.enable_collision_spark") != 0;
+    g_sparkChance = ClampInt(Wh_GetIntSetting(L"Particles.Interactions.spark_chance"), 0, 100);
+    g_sparkIntensity = ClampInt(Wh_GetIntSetting(L"Particles.Interactions.spark_intensity"), 0, 300);
+    g_fxStrokeFlow = Wh_GetIntSetting(L"Rendering.Animations.fx_stroke_flow") != 0;
+    g_fxBloomThrWave = Wh_GetIntSetting(L"Rendering.Animations.fx_bloom_thr_wave") != 0;
+    g_fxBlurPulse = Wh_GetIntSetting(L"Rendering.Animations.fx_blur_pulse") != 0;
+    g_fxHdrShimmer = Wh_GetIntSetting(L"Rendering.Animations.fx_hdr_shimmer") != 0;
+    g_fxAnimWave = ReadEnumInt(L"Rendering.Animations.fx_anim_wave", kFxWaveMap, 0);
+    g_fxAnimSpeed = ClampInt(Wh_GetIntSetting(L"Rendering.Animations.fx_anim_speed"), 10, 400);
+    g_fxAnimAmount = ClampInt(Wh_GetIntSetting(L"Rendering.Animations.fx_anim_amount"), 0, 100);
+    g_hdrMode = ReadEnumInt(L"Rendering.Hdr.hdr_mode", kHdrModeMap, 0);
+    g_hdrHighlightBoost = ClampInt(Wh_GetIntSetting(L"Rendering.Hdr.hdr_highlight_boost"), 0, 200);
+    g_hdrTonemap = ReadEnumInt(L"Rendering.Hdr.hdr_tonemap", kHdrTonemapMap, 0);
+    g_dpiScaleMode = ReadEnumInt(L"System.Display.dpi_scale_mode", kDpiScaleModeMap, 0);
+    g_dpiScaleText = Wh_GetIntSetting(L"System.Display.dpi_scale_text") != 0;
     g_hotkeyModifier = ReadEnumInt(L"Hotkeys.hotkey_modifier", kHotkeyModifierMap, 0);
     {
         PCWSTR s = Wh_GetStringSetting(L"Hotkeys.hotkey_toggle_key");
@@ -8894,29 +9578,34 @@ void LoadSettings() {
         if (s) { wcsncpy_s(g_hotkeyParticlesKey, s, _TRUNCATE); Wh_FreeStringSetting(s); }
         else g_hotkeyParticlesKey[0] = 0;
     }
-    g_enableBezierSmooth = Wh_GetIntSetting(L"Trail.enable_bezier_smooth") != 0;
-    g_enableMotionBlur = Wh_GetIntSetting(L"Trail.enable_motion_blur") != 0;
-    g_motionBlurStrength = ClampInt(Wh_GetIntSetting(L"Trail.motion_blur_strength"), 1, 5);
-    g_enable25DEffect = Wh_GetIntSetting(L"Trail.enable_25d_effect") != 0;
-    g_perspectiveStrength = ClampInt(Wh_GetIntSetting(L"Trail.perspective_strength"), 0, 50);
-    g_functionPreset = ReadEnumInt(L"ShapesText.function_preset", kFunctionPresetMap, 0);
-    str = Wh_GetStringSetting(L"ShapesText.custom_function");
+    {
+        PCWSTR s = Wh_GetStringSetting(L"Hotkeys.hotkey_click_key");
+        if (s) { wcsncpy_s(g_hotkeyClickKey, s, _TRUNCATE); Wh_FreeStringSetting(s); }
+        else g_hotkeyClickKey[0] = 0;
+    }
+    g_enableBezierSmooth = Wh_GetIntSetting(L"Trail.Shape.enable_bezier_smooth") != 0;
+    g_enableMotionBlur = Wh_GetIntSetting(L"Trail.Finish.enable_motion_blur") != 0;
+    g_motionBlurStrength = ClampInt(Wh_GetIntSetting(L"Trail.Finish.motion_blur_strength"), 1, 5);
+    g_enable25DEffect = Wh_GetIntSetting(L"Trail.Finish.enable_25d_effect") != 0;
+    g_perspectiveStrength = ClampInt(Wh_GetIntSetting(L"Trail.Finish.perspective_strength"), 0, 50);
+    g_functionPreset = ReadEnumInt(L"Shapes.FunctionCurve.function_preset", kFunctionPresetMap, 0);
+    str = Wh_GetStringSetting(L"Shapes.FunctionCurve.custom_function");
     if (str) {
         WStrToUTF8(str, g_customFunction, 256);
         Wh_FreeStringSetting(str);
     }
-    g_colorMode = ReadEnumInt(L"Colors.color_mode", kColorModeMap, 0);
-    g_particleOrigin = ReadEnumInt(L"Particles.particle_origin", kParticleOriginMap, 2);
-    g_cursorColorShift = Wh_GetIntSetting(L"Colors.enable_cursor_color_shift") != 0;
-    g_colorShiftMode = ReadEnumInt(L"Colors.color_shift_mode", kColorShiftModeMap, 1);
-    g_colorShiftAngle = ClampInt(Wh_GetIntSetting(L"Colors.color_shift_angle"), 0, 360);
-    g_contrastTarget = ReadEnumInt(L"Colors.contrast_target", kContrastTargetMap, 0);
-    str = Wh_GetStringSetting(L"Colors.custom_color");
+    g_colorMode = ReadEnumInt(L"Colors.Palette.color_mode", kColorModeMap, 0);
+    g_particleOrigin = ReadEnumInt(L"Particles.Emission.particle_origin", kParticleOriginMap, 2);
+    g_cursorColorShift = Wh_GetIntSetting(L"Colors.DynamicTint.enable_cursor_color_shift") != 0;
+    g_colorShiftMode = ReadEnumInt(L"Colors.DynamicTint.color_shift_mode", kColorShiftModeMap, 1);
+    g_colorShiftAngle = ClampInt(Wh_GetIntSetting(L"Colors.DynamicTint.color_shift_angle"), 0, 360);
+    g_contrastTarget = ReadEnumInt(L"Colors.Readability.contrast_target", kContrastTargetMap, 0);
+    str = Wh_GetStringSetting(L"Colors.Palette.custom_color");
     if (str) {
         g_customColor = ParseHexColor(str, D2D1::ColorF(0, .75f, 1));
         Wh_FreeStringSetting(str);
     }
-    str = Wh_GetStringSetting(L"Colors.gradient_colors");
+    str = Wh_GetStringSetting(L"Colors.Palette.gradient_colors");
     if (str) {
         ParseGradientColors(str);
         Wh_FreeStringSetting(str);
@@ -8939,15 +9628,15 @@ void LoadSettings() {
         g_dotsMultiplier = 1;
     if (g_dotsMultiplier > 5)
         g_dotsMultiplier = 5;
-    g_dotChainSize = ClampInt(Wh_GetIntSetting(L"ShapesText.dot_chain_size"), 50, 300);
-    g_particleSizeMultiplier = ClampInt(Wh_GetIntSetting(L"Particles.particle_size_multiplier"), 50, 300);
-    g_enableParticleGlow = Wh_GetIntSetting(L"Particles.enable_particle_glow") != 0;
-    g_particleGlowIntensity = ClampInt(Wh_GetIntSetting(L"Particles.particle_glow_intensity"), 0, 100);
-    g_enableParticleStroke = Wh_GetIntSetting(L"Particles.enable_particle_stroke") != 0;
-    g_particleStrokeWidth = ClampInt(Wh_GetIntSetting(L"Particles.particle_stroke_width"), 0, 10);
-    g_particleStrokeAlpha = ClampInt(Wh_GetIntSetting(L"Particles.particle_stroke_alpha"), 0, 100);
+    g_dotChainSize = ClampInt(Wh_GetIntSetting(L"Shapes.DotsWave.dot_chain_size"), 50, 300);
+    g_particleSizeMultiplier = ClampInt(Wh_GetIntSetting(L"Particles.Emission.particle_size_multiplier"), 50, 300);
+    g_enableParticleGlow = Wh_GetIntSetting(L"Particles.Appearance.enable_particle_glow") != 0;
+    g_particleGlowIntensity = ClampInt(Wh_GetIntSetting(L"Particles.Appearance.particle_glow_intensity"), 0, 100);
+    g_enableParticleStroke = Wh_GetIntSetting(L"Particles.Appearance.enable_particle_stroke") != 0;
+    g_particleStrokeWidth = ClampInt(Wh_GetIntSetting(L"Particles.Appearance.particle_stroke_width"), 0, 10);
+    g_particleStrokeAlpha = ClampInt(Wh_GetIntSetting(L"Particles.Appearance.particle_stroke_alpha"), 0, 100);
     {
-        PCWSTR psc = Wh_GetStringSetting(L"Particles.particle_stroke_color");
+        PCWSTR psc = Wh_GetStringSetting(L"Particles.Appearance.particle_stroke_color");
         if (psc) {
             g_particleStrokeColorMode = wcscmp(psc, L"auto") != 0;
             if (g_particleStrokeColorMode)
@@ -8967,8 +9656,8 @@ void LoadSettings() {
         g_glowIntensity = 0;
     if (g_glowIntensity > 100)
         g_glowIntensity = 100;
-    g_enableTrailStroke = Wh_GetIntSetting(L"Quality.enable_trail_stroke") != 0;
-    g_trailStrokeWidth = ClampInt(Wh_GetIntSetting(L"Quality.trail_stroke_width"), 0, 50);
+    g_enableTrailStroke = Wh_GetIntSetting(L"Rendering.GlowOutline.enable_trail_stroke") != 0;
+    g_trailStrokeWidth = ClampInt(Wh_GetIntSetting(L"Rendering.GlowOutline.trail_stroke_width"), 0, 50);
     g_edgeSoftness = ClampInt(g_edgeSoftness, 0, 100);
     if (g_particleDensity < 1)
         g_particleDensity = 1;
@@ -9193,21 +9882,33 @@ static DWORD WINAPI BgSamplerThreadProc(LPVOID) {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     if (!g_bgSampleExitEvent) return 0;
     std::vector<D2D1_POINT_2F> path;
-    while (WaitForSingleObject(g_bgSampleExitEvent, 50) != WAIT_OBJECT_0) {
+    // 自适应对比度每 500ms 取一次样、光标取色每 100ms 一次，线程本身没必要每 50ms 醒。
+    // 旧实现每 50ms 醒来并**整份拷贝一次路径向量**，哪怕当前根本不需要采样 —— 这是持续的
+    // 无用功（一次 vector 赋值 + 临界区），在空闲桌面上尤其明显。
+    // Adaptive contrast samples every 500ms and cursor colour every 100ms, so waking every 50ms and
+    // copying the whole path vector — even when nothing needs sampling — is continuous waste
+    // (a vector assignment plus a critical section), most visible on an idle desktop.
+    while (WaitForSingleObject(g_bgSampleExitEvent, 100) != WAIT_OBJECT_0) {
         int vX, vY; POINT cursor; DWORD dwTime; bool hasPath; int colorMode; bool adaptive;
         EnterCriticalSection(&g_sampleCS);
-        path = g_samplePath;
         vX = g_sampleVX; vY = g_sampleVY;
         cursor = g_sampleCursor; dwTime = g_sampleTime;
         hasPath = g_sampleHasPath;
         colorMode = g_sampleColorMode;
         adaptive = g_sampleAdaptive;
         LeaveCriticalSection(&g_sampleCS);
-        if (!hasPath) continue;
-        if (adaptive) {
+        bool needLum = adaptive;
+        bool needCursor = (colorMode == 10 || colorMode == 11);
+        // 什么都不需要时连路径都不拷。
+        // Skip even the path copy when nothing needs sampling.
+        if (!hasPath || (!needLum && !needCursor)) continue;
+        EnterCriticalSection(&g_sampleCS);
+        path = g_samplePath;
+        LeaveCriticalSection(&g_sampleCS);
+        if (needLum) {
             SampleBackgroundLuminance(path, dwTime, vX, vY);
         }
-        if (colorMode == 10 || colorMode == 11) {
+        if (needCursor) {
             ExtractCursorColor(cursor, dwTime);
         }
     }
@@ -9356,6 +10057,10 @@ static void RecreateSwapChain(int vW, int vH) {
     if (g_pCachedRTV) {
         g_pCachedRTV->Release();
         g_pCachedRTV = nullptr;
+    }
+    if (g_pSwapRTV) {
+        g_pSwapRTV->Release();
+        g_pSwapRTV = nullptr;
     }
     if (g_pD2DTargetBitmap) {
         g_pD2DTargetBitmap->Release();
@@ -9629,6 +10334,17 @@ static void RecreateSwapChain(int vW, int vH) {
     }
     g_createdMsaaSamples = g_msaaSamples;
     g_createdSsaaScale = g_ssaaScale;
+    g_createdHdrMode = g_hdrMode;
+    // 后备缓冲 RTV 只在交换链重建时创建一次（见 g_pSwapRTV 声明处的说明）。
+    // Create the back-buffer RTV once per swap chain rebuild (see the g_pSwapRTV declaration).
+    if (g_pSwapChain && g_pD3DDevice) {
+        ID3D11Texture2D *pBackTex = nullptr;
+        if (SUCCEEDED(g_pSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&pBackTex)) && pBackTex) {
+            g_pD3DDevice->CreateRenderTargetView(pBackTex, nullptr, &g_pSwapRTV);
+            pBackTex->Release();
+        }
+        if (!g_pSwapRTV) Wh_Log(L"RecreateSwapChain: back-buffer RTV creation FAILED");
+    }
     if (g_pDCompVisual) {
         g_pDCompVisual->SetContent(g_pSwapChain);
     }
@@ -10313,7 +11029,7 @@ static void VortexApplyToParticles() {
                     float orbitAngle = atan2f(p.y - v.centerY, p.x - v.centerX);
                     float depthFactor = sinf(orbitAngle) * sinf(v.orbitTilt);
                     float targetZ = depthFactor * 0.45f;
-                    p.z += (targetZ - p.z) * 0.15f;
+                    p.z += (targetZ - p.z) * (1.0f - powf(0.85f, g_dtScale));
                     float speed = sqrtf(p.vx * p.vx + p.vy * p.vy);
                     float energyBoost = fminf(speed / 12.0f, 1.0f);
                     float coreBoost = dist <= v.coreRadius ? 0.15f : 0.0f;
@@ -10322,10 +11038,15 @@ static void VortexApplyToParticles() {
                     p.vortexBrightness[1] = fmaxf(p.vortexBrightness[1], energyBoost * 0.1f + depthBrightness + coreBoost);
                     p.vortexBrightness[2] = fmaxf(p.vortexBrightness[2], energyBoost * 0.1f + depthBrightness + coreBoost);
                 } else {
-                    p.z += (0.0f - p.z) * 0.1f;
-                    p.vortexBrightness[0] *= 0.9f;
-                    p.vortexBrightness[1] *= 0.9f;
-                    p.vortexBrightness[2] *= 0.9f;
+                    // 本函数现在每个物理子步调用一次，衰减必须按子步 tick 比例缩放，
+                    // 否则 30fps（2 子步）会比 60fps 多衰减一倍。
+                    // This now runs once per physics substep, so decay must scale with the substep's
+                    // tick ratio; otherwise 30fps (2 substeps) decays twice as fast as 60fps.
+                    const float decay = powf(0.9f, g_dtScale);
+                    p.z += (0.0f - p.z) * (1.0f - decay);
+                    p.vortexBrightness[0] *= decay;
+                    p.vortexBrightness[1] *= decay;
+                    p.vortexBrightness[2] *= decay;
                 }
                 float particleMass = g_enableParticleMass ? p.mass : 1.0f;
                 reactionX -= forceOnParticleX * particleMass * 0.02f;
@@ -10337,7 +11058,7 @@ static void VortexApplyToParticles() {
         }
         if (affectedCount > 0 && g_vortexDrift > 0.01f) {
             float countFactor = sqrtf((float)affectedCount) * 0.3f;
-            float reactionScale = g_vortexDrift * countFactor;
+            float reactionScale = g_vortexDrift * countFactor * g_dtScale;
             v.driftX += reactionX * reactionScale;
             v.driftY += reactionY * reactionScale;
             float driftSpeed = sqrtf(v.driftX * v.driftX + v.driftY * v.driftY);
@@ -10382,36 +11103,41 @@ static float CoherentNoise(float x, float y, float t, int seed) {
     return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
 }
 static void PollHotkeys() {
-    int vks[3] = { g_hotkeyToggleVK, g_hotkeyTrailVK, g_hotkeyParticlesVK };
-    if (!vks[0] && !vks[1] && !vks[2]) return;
+    bool any = false;
+    for (int i = 0; i < kHotkeyActionCount; i++) {
+        if (g_hotkeyVKs[i]) { any = true; break; }
+    }
+    if (!any) return;
     bool altDown = ((GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_LMENU) | GetAsyncKeyState(VK_RMENU)) & 0x8000) != 0;
     bool ctrlDown = ((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_LCONTROL) | GetAsyncKeyState(VK_RCONTROL)) & 0x8000) != 0;
     bool shiftDown = ((GetAsyncKeyState(VK_SHIFT) | GetAsyncKeyState(VK_LSHIFT) | GetAsyncKeyState(VK_RSHIFT)) & 0x8000) != 0;
-    bool wantAlt = (g_hotkeyModifier == 1 || g_hotkeyModifier == 2 || g_hotkeyModifier == 4);
-    bool wantCtrl = (g_hotkeyModifier == 2 || g_hotkeyModifier == 4);
-    bool wantShift = (g_hotkeyModifier == 3 || g_hotkeyModifier == 4);
-    bool modOK = (altDown == wantAlt) && (ctrlDown == wantCtrl) && (shiftDown == wantShift);
-    bool downNow[3] = { false, false, false };
-    bool freshBit[3] = { false, false, false };
-    for (int i = 0; i < 3; i++) {
-        if (!vks[i]) continue;
-        SHORT st = GetAsyncKeyState(vks[i]);
-        downNow[i] = (st & 0x8000) != 0;
-        freshBit[i] = (st & 0x0001) != 0;
-    }
-    static bool s_prevModOK = false;
-    bool comboOK = modOK || s_prevModOK;
-    s_prevModOK = modOK;
-    static bool s_prevDown[3] = { false, false, false };
-    for (int i = 0; i < 3; i++) {
-        if (!vks[i]) { s_prevDown[i] = false; continue; }
-        bool edge = downNow[i] && !s_prevDown[i];
-        s_prevDown[i] = downNow[i];
-        bool pressed = edge || freshBit[i];
+    bool winDown = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+    static bool s_prevModOK[kHotkeyActionCount] = {};
+    static bool s_prevDown[kHotkeyActionCount] = {};
+    for (int i = 0; i < kHotkeyActionCount; i++) {
+        int vk = g_hotkeyVKs[i];
+        if (!vk) {
+            s_prevDown[i] = false;
+            s_prevModOK[i] = false;
+            g_hotkeyLatched[i].store(false);
+            continue;
+        }
+        SHORT st = GetAsyncKeyState(vk);
+        bool downNow = (st & 0x8000) != 0;
+        bool freshBit = (st & 0x0001) != 0;
+        if (!downNow) g_hotkeyLatched[i].store(false);
+        UINT mods = g_hotkeyMods[i];
+        bool modOK = (((mods & MOD_ALT) != 0) == altDown) && (((mods & MOD_CONTROL) != 0) == ctrlDown) &&
+                     (((mods & MOD_SHIFT) != 0) == shiftDown) && (((mods & MOD_WIN) != 0) == winDown);
+        bool comboOK = modOK || s_prevModOK[i];
+        s_prevModOK[i] = modOK;
+        bool edge = downNow && !s_prevDown[i];
+        s_prevDown[i] = downNow;
+        bool pressed = edge || freshBit;
         if (!pressed) continue;
         if (!comboOK) continue;
         if (g_hotkeyOSOwned[i].load()) continue;
-        HotkeyTryAct(i, L"poll");
+        HotkeyTryAct(i);
     }
 }
 typedef HRESULT(WINAPI *GetDpiForMonitor_t)(HMONITOR, int, UINT *, UINT *);
@@ -10467,6 +11193,572 @@ static void SetOverlayVisible(bool shown) {
     PostMessageW(g_overlayHwnd, shown ? WM_APP_SHOW_OVERLAY : WM_APP_HIDE_OVERLAY, 0, 0);
     s_overlayShown = shown;
 }
+// 物理子步（v3.5.1 从 RenderFrame 抽出，原为内联在子步循环里的 ~543 行）。
+// 每次调用推进一个子步：所有按 tick 计的量都在这里累加与积分。
+// 依赖的外部量全部经 PhysicsCtx 传入，循环外每帧只跑一次的逻辑（漩涡检测/创建/动力学、
+// 粒子生成、形状运动、裁剪、可见性）留在 RenderFrame 里。
+// One physics substep (v3.5.1: extracted from RenderFrame, where it was ~543 inline lines).
+// Each call advances one substep and accumulates/integrates every per-tick quantity.
+// All external inputs come through PhysicsCtx; per-frame logic (vortex detection/creation/
+// dynamics, particle spawning, shape motion, pruning, visibility) stays in RenderFrame.
+struct PhysicsCtx {
+    DWORD dwTime;
+    int vX, vY;
+    POINT renderPos;
+    const std::vector<D2D1_POINT_2F> *smoothed;
+    bool particlesOn;
+};
+static void StepParticlePhysics(const PhysicsCtx &ctx) {
+    const DWORD dwTime = ctx.dwTime;
+    const int vX = ctx.vX, vY = ctx.vY;
+    const POINT renderPos = ctx.renderPos;
+    const std::vector<D2D1_POINT_2F> &smoothed = *ctx.smoothed;
+    const bool particlesOn = ctx.particlesOn;
+    g_dtScale = g_physStepScale;
+    if (g_enableCentripetal) VortexApplyToParticles();
+    // 火花预算必须在本子步碰撞循环之前重置（v3.4.5.11 修复），并按子步数均分。
+    // Spark budget must be reset before this substep's collision loop (v3.4.5.11 fix), split
+    // evenly across substeps.
+    g_sparkBudget = g_enableCollisionSpark ? ((120 + g_sparkIntensity) / g_physSteps) : 0;
+if ((g_enableParticleInteraction || g_enableParticleCollision || g_enableParticleSpring) && !g_particles.empty()) {
+    int pcount = (int)g_particles.size();
+    float repelDist = (float)g_interParticleRepelDistance;
+        float pairRange = g_enableParticleSpring ? fmaxf(repelDist, g_springMaxDist) : repelDist;
+        float springRest = g_springMaxDist * 0.5f;
+        float colSizeMul = g_enableParticleCollision ? (g_particleSizeMultiplier / 100.0f) : 0.0f;
+        float colTextRadius = g_enableParticleCollision
+            ? (g_textFontSize * 0.5f * colSizeMul * 0.5f)
+              * sqrtf(1.0f + g_textAspectRatio * g_textAspectRatio)
+            : 0.0f;
+        // pairRange 是整个配对循环的**准入门槛**（`distSq < pairRangeSq`），所以它必须覆盖
+        // 循环里所有作用距离的最大值。旧实现只取了 max(排斥距离, 弹簧距离)，于是：
+        //  · 碰撞判据是 radiusI + radiusJ，大粒子/文字粒子可以远超 pairRange；
+        //  · 黏性耦合固定 30px，也可能超出。
+        // 两种情况都会被门槛挡掉 —— **朴素路径和网格路径都漏对**，表现为大粒子互相穿模。
+        // 文字粒子尤其明显：默认字号下 colTextRadius ≈ 25px，2×≈50px，远大于默认排斥距离 20px。
+        // pairRange gates the whole pair loop (`distSq < pairRangeSq`), so it must cover the
+        // maximum of every interaction range inside it. The old code only took
+        // max(repel, spring), so collisions (radiusI + radiusJ) and the fixed 30px viscous
+        // coupling could exceed it and get filtered out — **in both the naive and grid paths**,
+        // showing up as large/text particles passing through each other.
+        if (g_enableBrownianMotion) pairRange = fmaxf(pairRange, 30.0f);
+        if (g_enableParticleCollision) {
+            float maxRadius = 0.0f;
+            for (int i = 0; i < pcount; i++) {
+                float r = (g_particles[i].shapeType == 10)
+                    ? colTextRadius
+                    : g_particles[i].size * colSizeMul;
+                if (r > maxRadius) maxRadius = r;
+            }
+            pairRange = fmaxf(pairRange, 2.0f * maxRadius);
+        }
+        float pairRangeSq = pairRange * pairRange;
+        const int MAX_SPRING_LINKS = 5;
+        float softEndDist = g_springMaxDist * 0.9f;
+        float softRange = g_springMaxDist - softEndDist;
+        if (g_enableParticleSpring) {
+            g_springLinkCount.assign(pcount, 0);
+        }
+        // 网格不再绑定超级性能模式：普通模式上限 500 粒子时朴素 O(n²) 约 124,750 对/帧。
+        // 网格与朴素**不是逐位等价**（碰撞位置修正是 Gauss-Seidel 式立即生效，遍历顺序不同
+        // 结果就不同），但"被处理的对集合"必须一致 —— 上面的 pairRange 修正保证了这一点。
+        // The grid is no longer tied to super performance mode: at the normal 500-particle cap the
+        // naive O(n²) loop is ~124,750 pairs/frame. Grid and naive are **not** bit-identical
+        // (collision position correction is Gauss-Seidel, so traversal order changes results),
+        // but the *set of processed pairs* must match — the pairRange fix above guarantees it.
+        const int kGridMinCount = 150;
+        bool useGrid = pcount >= kGridMinCount && pairRange > 1.0f;
+        static std::vector<int> s_cellOf, s_cellStart, s_sorted, s_fill;
+        int gw = 0, gh = 0;
+        if (useGrid) {
+            float minX = g_particles[0].x, maxX = minX, minY = g_particles[0].y, maxY = minY;
+            for (int i = 1; i < pcount; i++) {
+                float x = g_particles[i].x, y = g_particles[i].y;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+            float invCell = 1.0f / pairRange;
+            gw = (int)((maxX - minX) * invCell) + 1;
+            gh = (int)((maxY - minY) * invCell) + 1;
+            if (gw > 0 && gh > 0 && (long long)gw * gh <= 65536LL) {
+                int ncell = gw * gh;
+                s_cellOf.resize((size_t)pcount);
+                s_cellStart.assign((size_t)ncell + 1, 0);
+                for (int i = 0; i < pcount; i++) {
+                    int cx = (int)((g_particles[i].x - minX) * invCell);
+                    int cy = (int)((g_particles[i].y - minY) * invCell);
+                    cx = ClampInt(cx, 0, gw - 1);
+                    cy = ClampInt(cy, 0, gh - 1);
+                    int c = cy * gw + cx;
+                    s_cellOf[i] = c;
+                    s_cellStart[c + 1]++;
+                }
+                for (int c = 0; c < ncell; c++) s_cellStart[c + 1] += s_cellStart[c];
+                s_sorted.resize((size_t)pcount);
+                s_fill.assign(s_cellStart.begin(), s_cellStart.end());
+                for (int i = 0; i < pcount; i++) s_sorted[(size_t)s_fill[(size_t)s_cellOf[i]]++] = i;
+            } else {
+                useGrid = false;
+            }
+        }
+        auto processPair = [&](int i, int j) {
+                float dx = g_particles[i].x - g_particles[j].x;
+                float dy = g_particles[i].y - g_particles[j].y;
+                float distSq = dx * dx + dy * dy;
+                if (distSq < pairRangeSq) {
+                    float dist, nx, ny;
+                    if (distSq > 0.01f) {
+                        dist = sqrtf(distSq);
+                        nx = dx / dist; ny = dy / dist;
+                    } else {
+                        float ra = Rand01() * 6.2831853f;
+                        nx = cosf(ra); ny = sinf(ra);
+                        dist = 0.1f;
+                    }
+                    float alignReduce = 1.0f;
+                    if (g_particleRepelAlignment > 0) {
+                        float viLen2 = g_particles[i].vx * g_particles[i].vx + g_particles[i].vy * g_particles[i].vy;
+                        float vjLen2 = g_particles[j].vx * g_particles[j].vx + g_particles[j].vy * g_particles[j].vy;
+                        if (viLen2 > 0.01f && vjLen2 > 0.01f) {
+                            float viLen = sqrtf(viLen2), vjLen = sqrtf(vjLen2);
+                            float dot = (g_particles[i].vx * g_particles[j].vx + g_particles[i].vy * g_particles[j].vy) / (viLen * vjLen);
+                            if (dot > 0.0f) {
+                                alignReduce = 1.0f - dot * (g_particleRepelAlignment / 100.0f);
+                                if (alignReduce < 0.0f) alignReduce = 0.0f;
+                            }
+                        }
+                    }
+                    float effRepelDist = repelDist * alignReduce;
+                    if (g_enableParticleInteraction && dist < effRepelDist) {
+                        float falloff = 1.0f - dist / effRepelDist;
+                        float massFactor = g_enableParticleMass ? sqrtf(sqrtf(g_particles[i].mass * g_particles[j].mass)) : 1.0f;
+                        float force = falloff * falloff * g_interParticleRepelForce * massFactor * alignReduce;
+                        if (force > 20.0f) force = 20.0f;
+                        float invMassI = g_enableParticleMass ? (1.0f / g_particles[i].mass) : 1.0f;
+                        float invMassJ = g_enableParticleMass ? (1.0f / g_particles[j].mass) : 1.0f;
+                        g_particles[i].vx += nx * force * invMassI * g_dtScale;
+                        g_particles[i].vy += ny * force * invMassI * g_dtScale;
+                        g_particles[j].vx -= nx * force * invMassJ * g_dtScale;
+                        g_particles[j].vy -= ny * force * invMassJ * g_dtScale;
+                    }
+                    if (g_enableParticleCollision) {
+                        float radiusI = (g_particles[i].shapeType == 10)
+                            ? colTextRadius
+                            : g_particles[i].size * colSizeMul;
+                        float radiusJ = (g_particles[j].shapeType == 10)
+                            ? colTextRadius
+                            : g_particles[j].size * colSizeMul;
+                        float minDist = radiusI + radiusJ;
+                        if (dist < minDist) {
+                            float overlap = minDist - dist;
+                            float mi = g_enableParticleMass ? g_particles[i].mass : 1.0f;
+                            float mj = g_enableParticleMass ? g_particles[j].mass : 1.0f;
+                            float totalMass = mi + mj;
+                            float overlapI = overlap * (mj / totalMass);
+                            float overlapJ = overlap * (mi / totalMass);
+                            g_particles[i].x += nx * overlapI;
+                            g_particles[i].y += ny * overlapI;
+                            g_particles[j].x -= nx * overlapJ;
+                            g_particles[j].y -= ny * overlapJ;
+                            float dvx = g_particles[i].vx - g_particles[j].vx;
+                            float dvy = g_particles[i].vy - g_particles[j].vy;
+                            float vn = dvx * nx + dvy * ny;
+                            if (vn < 0.0f) {
+                                if (g_enableCollisionSpark && vn < -3.0f
+                                    && (int)(rand() % 100) < g_sparkChance) {
+                                    SpawnCollisionSpark(
+                                        (g_particles[i].x + g_particles[j].x) * 0.5f,
+                                        (g_particles[i].y + g_particles[j].y) * 0.5f,
+                                        nx, ny, -vn);
+                                }
+                                float impulse = (2.0f * vn) / totalMass;
+                                g_particles[i].vx -= impulse * mj * nx;
+                                g_particles[i].vy -= impulse * mj * ny;
+                                g_particles[j].vx += impulse * mi * nx;
+                                g_particles[j].vy += impulse * mi * ny;
+                            }
+                        }
+                    }
+                    if (g_enableBrownianMotion && dist < 30.0f) {
+                        float viscosity = 0.003f * (1.0f - dist / 30.0f) * g_dtScale;
+                        float dvx = (g_particles[i].vx - g_particles[j].vx) * viscosity;
+                        float dvy = (g_particles[i].vy - g_particles[j].vy) * viscosity;
+                        g_particles[i].vx -= dvx;
+                        g_particles[i].vy -= dvy;
+                        g_particles[j].vx += dvx;
+                        g_particles[j].vy += dvy;
+                    }
+                    if (g_enableParticleSpring && dist < g_springMaxDist && dist > 0.5f
+                        && g_springLinkCount[i] < MAX_SPRING_LINKS && g_springLinkCount[j] < MAX_SPRING_LINKS) {
+                        float displacement = dist - springRest;
+                        float fade = 1.0f;
+                        if (dist > softEndDist) fade = (g_springMaxDist - dist) / softRange;
+                        float springForce = g_springK * displacement * fade;
+                        float dvx = g_particles[i].vx - g_particles[j].vx;
+                        float dvy = g_particles[i].vy - g_particles[j].vy;
+                        float vn = dvx * nx + dvy * ny;
+                        float damper = g_springK * 14.0f * fade;
+                        float fmag = springForce + damper * vn;
+                        g_springLinkCount[i]++;
+                        g_springLinkCount[j]++;
+                        fmag = ClampF(fmag, -1.5f, 1.5f);
+                        float imi = g_enableParticleMass ? (1.0f / g_particles[i].mass) : 1.0f;
+                        float imj = g_enableParticleMass ? (1.0f / g_particles[j].mass) : 1.0f;
+                        g_particles[i].vx -= nx * fmag * imi * g_dtScale;
+                        g_particles[i].vy -= ny * fmag * imi * g_dtScale;
+                        g_particles[j].vx += nx * fmag * imj * g_dtScale;
+                        g_particles[j].vy += ny * fmag * imj * g_dtScale;
+                    }
+                }
+        };
+        if (useGrid) {
+            for (int i = 0; i < pcount; i++) {
+                int c = s_cellOf[(size_t)i];
+                int cx = c % gw, cy = c / gw;
+                int y0 = (cy > 0) ? cy - 1 : 0, y1 = (cy + 1 < gh) ? cy + 1 : gh - 1;
+                int x0 = (cx > 0) ? cx - 1 : 0, x1 = (cx + 1 < gw) ? cx + 1 : gw - 1;
+                for (int gy = y0; gy <= y1; gy++) {
+                    int rowBase = gy * gw;
+                    for (int gx = x0; gx <= x1; gx++) {
+                        int nc = rowBase + gx;
+                        int s0 = s_cellStart[(size_t)nc], s1 = s_cellStart[(size_t)nc + 1];
+                        for (int k = s0; k < s1; k++) {
+                            int j = s_sorted[(size_t)k];
+                            if (j > i) processPair(i, j);
+                        }
+                    }
+                }
+            }
+        } else {
+            for (int i = 0; i < pcount; i++)
+                for (int j = i + 1; j < pcount; j++) processPair(i, j);
+        }
+}
+if (g_enableParticleGravity && g_particles.size() >= 2) {
+    int pcount = (int)g_particles.size();
+    int bodyCount = g_gravitySystem == 0 ? 2 : (int)fminf((float)g_gravityBodyCount, (float)pcount);
+    if (bodyCount > pcount) bodyCount = pcount;
+    if (bodyCount < 1) bodyCount = 1;
+    static const int MAX_GRAVITY_SRC = 10;
+    if (bodyCount > MAX_GRAVITY_SRC) bodyCount = MAX_GRAVITY_SRC;
+    SoGravitySource srcBuf[MAX_GRAVITY_SRC];
+    struct MassIdx { float mass; int idx; };
+    MassIdx topK[MAX_GRAVITY_SRC];
+    int topKCount = 0;
+    for (int i = 0; i < pcount; i++) {
+        float m = g_particles[i].mass;
+        if (topKCount < bodyCount) {
+            int pos = topKCount++;
+            topK[pos].mass = m; topK[pos].idx = i;
+            while (pos > 0 && topK[pos].mass > topK[pos - 1].mass) {
+                MassIdx tmp = topK[pos]; topK[pos] = topK[pos - 1]; topK[pos - 1] = tmp;
+                pos--;
+            }
+        } else if (m > topK[bodyCount - 1].mass) {
+            int pos = bodyCount - 1;
+            topK[pos].mass = m; topK[pos].idx = i;
+            while (pos > 0 && topK[pos].mass > topK[pos - 1].mass) {
+                MassIdx tmp = topK[pos]; topK[pos] = topK[pos - 1]; topK[pos - 1] = tmp;
+                pos--;
+            }
+        }
+    }
+    g_gravityBodies.clear();
+    int srcCount = 0;
+    for (int k = 0; k < bodyCount; k++) {
+        int idx = topK[k].idx;
+        g_gravityBodies.push_back(idx);
+        srcBuf[srcCount].x = g_particles[idx].x;
+        srcBuf[srcCount].y = g_particles[idx].y;
+        srcBuf[srcCount].mass = g_particles[idx].mass;
+        srcCount++;
+    }
+    float G = g_gravityStrength * 50.0f;
+    if (g_enableMusicPhysics && g_musicGravityLink > 0) {
+        float volumeBoost = 1.0f + fminf(g_music.overallLevel * 20.0f, 2.0f) * g_musicGravityLink;
+        G *= volumeBoost;
+    }
+    if (g_enableMultiBandLink) {
+        G *= (1.0f + g_bassGravityBoost * 1.5f);
+    }
+    float softening = 8.0f;
+    float softeningSq = softening * softening;
+    float maxDist = 400.0f;
+    float maxDistSq = maxDist * maxDist;
+    float srcAx[MAX_GRAVITY_SRC] = {0}, srcAy[MAX_GRAVITY_SRC] = {0};
+    for (int bi = 0; bi < srcCount; bi++) {
+        for (int bj = bi + 1; bj < srcCount; bj++) {
+            GravityAccumulate(srcBuf[bj], srcBuf[bi].x, srcBuf[bi].y, G, softeningSq, maxDistSq, srcAx[bi], srcAy[bi]);
+            GravityAccumulate(srcBuf[bi], srcBuf[bj].x, srcBuf[bj].y, G, softeningSq, maxDistSq, srcAx[bj], srcAy[bj]);
+        }
+    }
+    for (int bi = 0; bi < srcCount; bi++) {
+        g_particles[g_gravityBodies[bi]].vx += srcAx[bi] * 0.5f * g_dtScale;
+        g_particles[g_gravityBodies[bi]].vy += srcAy[bi] * 0.5f * g_dtScale;
+    }
+    g_gravityBodyFlag.assign(pcount, false);
+    for (int bi = 0; bi < srcCount; bi++) {
+        g_gravityBodyFlag[g_gravityBodies[bi]] = true;
+    }
+    for (int i = 0; i < pcount; i++) {
+        if (g_gravityBodyFlag[i]) continue;
+        float ax = 0, ay = 0;
+        for (int bi = 0; bi < srcCount; bi++) {
+            GravityAccumulate(srcBuf[bi], g_particles[i].x, g_particles[i].y, G, softeningSq, maxDistSq, ax, ay);
+        }
+        g_particles[i].vx += ax * g_dtScale;
+        g_particles[i].vy += ay * g_dtScale;
+    }
+}
+if (g_enableEnvWind) {
+    float wt = dwTime * 0.001f;
+    float gust = g_windStrength * (0.5f + 0.5f * sinf(wt * 0.9f));
+    float sway = g_windTurbulence * 0.7f * sinf(wt * 0.4f + 1.3f);
+    float jitter = g_windTurbulence * 0.25f * sinf(wt * 2.1f);
+    g_windX = cosf(sway) * gust + jitter;
+    g_windY = sinf(sway) * gust * 0.25f + g_windTurbulence * 0.15f * sinf(wt * 1.3f + 4.0f);
+} else {
+    g_windX = 0; g_windY = 0;
+}
+float attractTargetX = (float)(renderPos.x - vX + g_tailOffsetX);
+float attractTargetY = (float)(renderPos.y - vY + g_tailOffsetY);
+const float kAttractRadius = 500.0f;
+const float kAttractRadiusSq = kAttractRadius * kAttractRadius;
+const float kInvAttractRadius = 1.0f / kAttractRadius;
+const float kAttractDeadZoneSq = 4.0f;
+const float kAttractVelGain = 0.06f;
+const int kTrailSampleStep = 3;
+const float MAX_SPEED = 25.0f * g_dtScale;
+const float MAX_SPEED_SQ = MAX_SPEED * MAX_SPEED;
+// ---- 库仑力粗网格（v3.5.1）----
+// 库仑力是最后一个还在跑全量 O(n²) 的力：每个带电粒子都要遍历**全部**粒子。
+// 1200 粒子时每子步 144 万次迭代，而且子步数会随掉帧增加（30fps → 2 子步）。
+// 作用距离固定 2~200px，所以粗网格 + 3x3 邻域就能覆盖全部作用对。
+// 与配对循环不同，这里只累加**速度**、从不改位置，没有 Gauss-Seidel 顺序依赖，
+// 因此网格与朴素在语义上等价（仅浮点求和顺序不同）。格子数上限 4096，超出则回退朴素。
+// Coulomb is the last force still doing a full O(n²) sweep: every charged particle walks **all**
+// particles. At 1200 particles that is 1.44M iterations per substep, and substeps multiply with
+// frame drops (30fps → 2 substeps). The range is a fixed 2..200px, so a coarse grid with a 3x3
+// neighbourhood covers every interacting pair. Unlike the pair loop this only accumulates
+// velocity and never touches positions, so there is no Gauss-Seidel ordering dependency — grid
+// and naive are semantically equivalent (float summation order aside). Falls back to naive above
+// 4096 cells.
+//
+// ⚠ 格宽必须是 200 + 2×最大位移，而不是 200。网格在逐粒子循环**之前**构建，而循环里每个
+// 粒子处理完就会积分位置（`p.x += p.vx * g_dtScale`，上限 MAX_SPEED = 25px/tick）。
+// 朴素实现读的是实时位置，所以"构建时相距 200~225px、评估时已缩到 200px 以内"的对会被
+// 网格漏掉。取 250px 格宽 + 3x3 邻域可保证：评估时 ≤200px ⇒ 构建时 ≤200+25+25=250px
+// ⇒ 必然落在 3x3 邻域内。距离判定仍用实时坐标，所以结果与朴素一致。
+// The cell size must be 200 + 2×max travel, not 200. The grid is built *before* the per-particle
+// loop, but each particle integrates its position as it is processed (capped at MAX_SPEED =
+// 25px/tick). The naive version reads live positions, so a pair 200-225px apart at build time
+// that has since closed to under 200px would be missed by the grid. A 250px cell with a 3x3
+// neighbourhood guarantees: within 200px at evaluation ⇒ within 250px at build ⇒ inside the
+// neighbourhood. The distance test still uses live coordinates, so results match naive.
+const float kCoulombCell = 250.0f;
+static std::vector<int> s_cCellOf, s_cCellStart, s_cSorted, s_cFill;
+int cgw = 0, cgh = 0;
+bool useCoulombGrid = false;
+if (particlesOn && g_enableLorentzForce && !g_particles.empty()) {
+    int cn = (int)g_particles.size();
+    float cminX = g_particles[0].x, cmaxX = cminX, cminY = g_particles[0].y, cmaxY = cminY;
+    for (int i = 1; i < cn; i++) {
+        float x = g_particles[i].x, y = g_particles[i].y;
+        if (x < cminX) cminX = x;
+        if (x > cmaxX) cmaxX = x;
+        if (y < cminY) cminY = y;
+        if (y > cmaxY) cmaxY = y;
+    }
+    float cInvCell = 1.0f / kCoulombCell;
+    cgw = (int)((cmaxX - cminX) * cInvCell) + 1;
+    cgh = (int)((cmaxY - cminY) * cInvCell) + 1;
+    if (cgw > 0 && cgh > 0 && (long long)cgw * cgh <= 4096LL) {
+        int ncell = cgw * cgh;
+        s_cCellOf.resize((size_t)cn);
+        s_cCellStart.assign((size_t)ncell + 1, 0);
+        for (int i = 0; i < cn; i++) {
+            int cx = ClampInt((int)((g_particles[i].x - cminX) * cInvCell), 0, cgw - 1);
+            int cy = ClampInt((int)((g_particles[i].y - cminY) * cInvCell), 0, cgh - 1);
+            int c = cy * cgw + cx;
+            s_cCellOf[i] = c;
+            s_cCellStart[c + 1]++;
+        }
+        for (int c = 0; c < ncell; c++) s_cCellStart[c + 1] += s_cCellStart[c];
+        s_cSorted.resize((size_t)cn);
+        s_cFill.assign(s_cCellStart.begin(), s_cCellStart.end());
+        for (int i = 0; i < cn; i++) s_cSorted[(size_t)s_cFill[(size_t)s_cCellOf[i]]++] = i;
+        useCoulombGrid = true;
+    }
+}
+if (particlesOn)
+for (auto &p : g_particles) {
+    float invMass = g_enableParticleMass ? (1.0f / p.mass) : 1.0f;
+    float toCursorDx = p.x - attractTargetX;
+    float toCursorDy = p.y - attractTargetY;
+    float toCursorDistSq = toCursorDx * toCursorDx + toCursorDy * toCursorDy;
+    float speedSq = p.vx * p.vx + p.vy * p.vy;
+    float speed = sqrtf(speedSq);
+    float dragCoeff = g_enableParticleMass ? (0.04f / fmaxf(p.mass, 0.2f)) : 0.05f;
+    float linearDrag = 1.0f - dragCoeff;
+    float quadraticDrag = speed > 10.0f ? (1.0f - dragCoeff * 0.5f * (speed - 10.0f) / 15.0f) : 1.0f;
+    float totalDrag = ClampF(linearDrag * quadraticDrag, 0.80f, 0.98f);
+    float dragPow = powf(totalDrag, g_dtScale);
+    p.vx *= dragPow;
+    p.vy *= dragPow;
+    if (g_enableEnvGravity) {
+        p.vx += (cosf(g_envGravityAngle) * g_envGravityStrength) * g_dtScale;
+        p.vy += (sinf(g_envGravityAngle) * g_envGravityStrength) * g_dtScale;
+    }
+    if (g_enableEnvWind) {
+        p.vx += (g_windX * invMass) * g_dtScale;
+        p.vy += (g_windY * invMass) * g_dtScale;
+    }
+    if (g_enableMusicPhysics && g_musicBeatPulseAmount > 0.01f && toCursorDistSq > 1.0f) {
+        float pdist = sqrtf(toCursorDistSq);
+        float pulseForce = g_musicBeatPulseAmount * 8.0f * invMass;
+        p.vx += ((toCursorDx / pdist) * pulseForce) * g_dtScale;
+        p.vy += ((toCursorDy / pdist) * pulseForce) * g_dtScale;
+    }
+    if (g_enableParticleRepel && g_particleRepelForce > 0 && toCursorDistSq < (float)g_particleRepelRadius * g_particleRepelRadius && toCursorDistSq > 0.25f) {
+        float rdist = sqrtf(toCursorDistSq);
+        float nx = toCursorDx / rdist, ny = toCursorDy / rdist;
+        float falloff = 1.0f - rdist / (float)g_particleRepelRadius;
+        float force = falloff * g_particleRepelForce;
+        float accel = force * invMass;
+        p.vx += (nx * accel) * g_dtScale;
+        p.vy += (ny * accel) * g_dtScale;
+        float perturb = force * 0.65f * invMass;
+        float angle = Rand01() * 6.28318f;
+        p.vx += (cosf(angle) * perturb) * g_dtScale;
+        p.vy += (sinf(angle) * perturb) * g_dtScale;
+    }
+    if (g_enableLorentzForce) {
+        float B = g_lorentzStrength * 0.5f;
+        if (g_enableMultiBandLink) B *= (1.0f + g_midRepelBoost * 0.5f);
+        float lx = -p.vy * B * p.charge;
+        float ly = p.vx * B * p.charge;
+        p.vx += (lx * invMass) * g_dtScale;
+        p.vy += (ly * invMass) * g_dtScale;
+    }
+    if (g_enableBrownianMotion) {
+        float noise = g_brownianStrength * 0.5f;
+        if (g_enableMultiBandLink) noise *= (1.0f + g_trebleNoiseBoost * 2.0f);
+        float nx = CoherentNoise(p.x * 0.02f, p.y * 0.02f, dwTime * 0.001f, 1);
+        float ny = CoherentNoise(p.x * 0.02f + 100.0f, p.y * 0.02f + 100.0f, dwTime * 0.001f, 2);
+        p.vx += (nx * noise * invMass) * g_dtScale;
+        p.vy += (ny * noise * invMass) * g_dtScale;
+    }
+    if (g_enableLorentzForce && fabsf(p.charge) > 0.01f) {
+        const float cpx = p.x, cpy = p.y, cpq = p.charge;
+        // p 在 g_particles 里的下标：逐粒子循环是 range-for，用地址差取下标最稳妥。
+        // Index of p in g_particles: the loop is a range-for, so derive it from the address.
+        const int pi = (int)(&p - &g_particles[0]);
+        auto coulombFrom = [&](int qi) {
+            if (qi == pi) return;
+            const Particle &q = g_particles[(size_t)qi];
+            float dx = q.x - cpx, dy = q.y - cpy;
+            float dSq = dx * dx + dy * dy;
+            if (dSq < 4.0f || dSq > 40000.0f) return;
+            float d = sqrtf(dSq);
+            float invD = 1.0f / d;
+            float kq = 800.0f * cpq * q.charge * invD * invD * invD * invMass;
+            p.vx -= dx * kq;
+            p.vy -= dy * kq;
+        };
+        if (useCoulombGrid) {
+            int c = s_cCellOf[(size_t)pi];
+            int cx = c % cgw, cy = c / cgw;
+            int y0 = (cy > 0) ? cy - 1 : 0, y1 = (cy + 1 < cgh) ? cy + 1 : cgh - 1;
+            int x0 = (cx > 0) ? cx - 1 : 0, x1 = (cx + 1 < cgw) ? cx + 1 : cgw - 1;
+            for (int gy = y0; gy <= y1; gy++) {
+                int rowBase = gy * cgw;
+                for (int gx = x0; gx <= x1; gx++) {
+                    int nc = rowBase + gx;
+                    for (int k = s_cCellStart[(size_t)nc]; k < s_cCellStart[(size_t)nc + 1]; k++)
+                        coulombFrom(s_cSorted[(size_t)k]);
+                }
+            }
+        } else {
+            int cn = (int)g_particles.size();
+            for (int qi = 0; qi < cn; qi++) coulombFrom(qi);
+        }
+    }
+    if (g_enableParticleMass && p.size > 2.0f) {
+        float sizeDrag = 1.0f - fminf(p.size * 0.002f, 0.02f);
+        float sizeDragPow = powf(sizeDrag, g_dtScale);
+        p.vx *= sizeDragPow;
+        p.vy *= sizeDragPow;
+    }
+    if (g_particleAttraction > 0.0f) {
+        float nearestD2 = toCursorDistSq;
+        int nearestIdx = -1;
+        if (smoothed.size() >= 2) {
+            for (size_t si = 0; si < smoothed.size(); si += kTrailSampleStep) {
+                float sdx = smoothed[si].x - p.x, sdy = smoothed[si].y - p.y;
+                float sd2 = sdx * sdx + sdy * sdy;
+                if (sd2 < nearestD2) { nearestD2 = sd2; nearestIdx = (int)si; }
+            }
+        }
+        if (nearestD2 < kAttractRadiusSq) {
+            float tgtX = attractTargetX, tgtY = attractTargetY;
+            if (nearestIdx >= 0) {
+                int look = (int)(smoothed.size() / 5);
+                if (look < 4) look = 4;
+                int tgtIdx = nearestIdx - look;
+                if (tgtIdx < 0) tgtIdx = 0;
+                tgtX = smoothed[(size_t)tgtIdx].x;
+                tgtY = smoothed[(size_t)tgtIdx].y;
+            }
+            float ddx = tgtX - p.x, ddy = tgtY - p.y;
+            float d2 = ddx * ddx + ddy * ddy;
+            if (d2 > kAttractDeadZoneSq) {
+                float d = sqrtf(d2);
+                float falloff = 1.0f - sqrtf(nearestD2) * kInvAttractRadius;
+                float accel = g_particleAttraction * falloff * d * kAttractVelGain;
+                p.vx += ((ddx / d) * accel) * g_dtScale;
+                p.vy += ((ddy / d) * accel) * g_dtScale;
+            }
+        }
+    }
+    float finalSpeedSq = p.vx * p.vx + p.vy * p.vy;
+    if (finalSpeedSq > MAX_SPEED_SQ) {
+        float finalSpeed = sqrtf(finalSpeedSq);
+        float scale = MAX_SPEED / finalSpeed;
+        p.vx *= scale;
+        p.vy *= scale;
+    }
+    // 速度单位是 px/tick，所以位置积分必须乘 tick 比例。
+    // Velocity is in px/tick, so position integration must scale by the tick ratio.
+    p.x += p.vx * g_dtScale;
+    p.y += p.vy * g_dtScale;
+    if (g_debugForce) {
+        float snapVx = p.debugForceX, snapVy = p.debugForceY;
+        p.debugForceX = p.mass * (p.vx - snapVx);
+        p.debugForceY = p.mass * (p.vy - snapVy);
+    }
+    if (g_enableParticleSpin) {
+        p.rotation += p.spinSpeed * g_dtScale;
+        p.spinSpeed *= powf(0.995f, g_dtScale);
+    }
+    if (p.shapeType == 10 && p.chunkCount > 1) {
+        DWORD chunkBase = (g_textChunkMode == 1) ? g_globalChunkClock : p.startTime;
+        INT32 chunkElapsed = ElapsedMs(dwTime, chunkBase);
+        if (chunkElapsed < 0) chunkElapsed = 0;
+        int chunkSlot = (int)(chunkElapsed / g_textChunkDelay) % p.chunkCount;
+        if (chunkSlot < 0) chunkSlot = 0;
+        p.charIndex = (float)(p.chunkStart + chunkSlot);
+    }
+    if (g_enableParticleMass && p.mass > 1.2f) {
+        float massBrightness = (p.mass - 1.0f) * 0.08f;
+        p.vortexBrightness[0] = fmaxf(p.vortexBrightness[0], massBrightness);
+        p.vortexBrightness[1] = fmaxf(p.vortexBrightness[1], massBrightness);
+        p.vortexBrightness[2] = fmaxf(p.vortexBrightness[2], massBrightness);
+    }
+}
+}
+
 static void RenderFrame() {
     if (g_settingsDirty.exchange(false)) {
         LoadSettings();
@@ -10518,8 +11810,22 @@ static void RenderFrame() {
     {
         DWORD dtMs = dwTime - g_lastPhysicsTime;
         g_lastPhysicsTime = dwTime;
-        if (dtMs == 0 || dtMs > 200) g_dtScale = 1.0f;
-        else g_dtScale = fminf(fmaxf((float)dtMs / (1000.0f / 60.0f), 0.25f), 4.0f);
+        if (dtMs == 0 || dtMs > 200) {
+            // 同一毫秒内重复渲染、或卡顿超过 200ms：按 1 tick 处理，避免一次补算一大步。
+            // Same-millisecond redraw or a >200ms hitch: treat as one tick, never simulate a huge step.
+            g_physSteps = 1;
+            g_physStepScale = 1.0f;
+        } else {
+            float ticks = (float)dtMs / (1000.0f / 60.0f);
+            int steps = (int)(ticks + 0.5f);
+            if (steps < 1) steps = 1;
+            if (steps > 4) steps = 4;   // 掉帧时的"死亡螺旋"保护 / spiral-of-death guard
+            // 高刷屏 ticks < 1 → 1 个子步、stepScale < 1；60Hz → 1 步 / 1.0；30fps → 2 步 / 1.0。
+            g_physSteps = steps;
+            g_physStepScale = ClampF(ticks / (float)steps, 0.05f, 1.0f);
+        }
+        g_frameTicks = (float)g_physSteps * g_physStepScale;
+        g_dtScale = g_physStepScale;
     }
     POINT pt;
     GetCursorPos(&pt);
@@ -10571,7 +11877,7 @@ static void RenderFrame() {
     bool lDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
     bool rDown = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
     if (!isGameCached) {
-        if (effectsOn && g_enableClickEffect) {
+        if (effectsOn && g_enableClickEffect && g_clickVisible.load(std::memory_order_relaxed)) {
             if (lDown && !g_prevLButton) {
                 g_ripples.push_back({pt, dwTime});
                 g_ripples.push_back({pt, dwTime + 120});
@@ -10581,7 +11887,7 @@ static void RenderFrame() {
                 g_ripples.push_back({pt, dwTime + 120});
             }
         }
-        if (particlesOn && g_enableClickStarburst) {
+        if (particlesOn && g_enableClickStarburst && g_clickVisible.load(std::memory_order_relaxed)) {
             if ((lDown && !g_prevLButton) || (rDown && !g_prevRButton)) {
                 SpawnParticles((float)(pt.x - vX), (float)(pt.y - vY), g_starburstCount, 2.5f, 5.5f, 2.5f, 5.0f, 250, 450,
                                cols.solidOuter, dwTime, true);
@@ -10590,7 +11896,7 @@ static void RenderFrame() {
     }
     g_prevLButton = lDown;
     g_prevRButton = rDown;
-    PruneExpired(g_ripples, [&](const Ripple &r) { return dwTime - r.startTime > (DWORD)g_clickDuration; });
+    PruneExpired(g_ripples, [&](const Ripple &r) { return ElapsedMs(dwTime, r.startTime) >= g_clickDuration; });
     if (isGameCached) {
         if (!gameHidden) {
             gameHidden = true;
@@ -10615,9 +11921,15 @@ static void RenderFrame() {
         static float lastTriggerPosX = 0, lastTriggerPosY = 0;
         float accel = velocity - lastVel;
         lastVel = velocity;
+        if (!trailOn) {
+            trailActive = false;
+            triggerConfirm = 0;
+            if (!g_history.empty())
+                g_history.clear();
+        }
         if (!trailActive) {
-            bool speedOK = (velocity > g_triggerVelocity);
-            bool accelOK = (accel > 8.0f && velocity > g_triggerVelocity * 0.6f);
+            bool speedOK = trailOn && (velocity > g_triggerVelocity);
+            bool accelOK = trailOn && (accel > 8.0f && velocity > g_triggerVelocity * 0.6f);
             if (speedOK || accelOK) {
                 triggerConfirm++;
                 if (triggerConfirm >= 2) {
@@ -10847,8 +12159,15 @@ static void RenderFrame() {
                     float countScale = 1.0f;
                     if ((size_t)steps * (size_t)interpCount > kInterpBudget)
                         countScale = (float)kInterpBudget / (float)((size_t)steps * (size_t)interpCount);
-                    float midX = g_lastParticleX + dx * 0.5f;
-                    float midY = g_lastParticleY + dy * 0.5f;
+                    // 中点与方向都要用"这一段实际位移" pdx/pdy，而不是本帧光标增量 dx/dy。
+                    // dx/dy 只是一帧的移动，而 dist 跨越两次释放之间的多帧；particle_origin 不是头部、
+                    // 或开了拖尾延迟时两者更是两回事。用 dx 会让贝塞尔中点落错位置、补点歪向光标轨迹。
+                    // Both the midpoint and the stored direction must use the segment's real displacement
+                    // pdx/pdy, not the per-frame cursor delta dx/dy: dx is one frame of motion while dist
+                    // spans several frames between spawns, and they diverge further when particle_origin
+                    // is not the head or trail delay is on.
+                    float midX = g_lastParticleX + pdx * 0.5f;
+                    float midY = g_lastParticleY + pdy * 0.5f;
                     float cxRaw = g_lastParticleX + g_lastParticleDirX * dist * 0.5f;
                     float cyRaw = g_lastParticleY + g_lastParticleDirY * dist * 0.5f;
                     float offX = cxRaw - midX, offY = cyRaw - midY;
@@ -10877,8 +12196,8 @@ static void RenderFrame() {
                     }
                 }
                 if (dist > 1e-3f) {
-                    g_lastParticleDirX = dx / dist;
-                    g_lastParticleDirY = dy / dist;
+                    g_lastParticleDirX = pdx / dist;
+                    g_lastParticleDirY = pdy / dist;
                 }
             }
             SpawnParticles(origin.x, origin.y, g_particleDensity, 0.3f * speedMul, 2.0f * speedMul, 2.0f, 4.5f, 300,
@@ -10971,453 +12290,56 @@ static void RenderFrame() {
         VortexUpdateOrCreate(vctx, detected, detCX, detCY, detRadius, detAngVel, activeVortexCount);
         VortexMusicInject(vctx, activeVortexCount);
         VortexUpdateDynamics(vctx);
-        VortexApplyToParticles();
+        // VortexApplyToParticles() 已移入下面的子步循环：检测/创建/动力学是帧级逻辑
+        // （依赖光标轨迹），但"作用到粒子"这一步必须按子步重复，否则高刷屏下向心力偏弱。
+        // VortexApplyToParticles() moved into the substep loop below: detection/creation/dynamics are
+        // frame-level (cursor-path driven), but "apply to particles" must repeat per substep or the
+        // centripetal force comes out too weak at high refresh rates.
     } else {
+        // 漩涡关闭时亮度与深度按"整帧 tick 数"衰减。若放进子步循环，衰减会快 g_physSteps 倍。
+        // Brightness/depth decay uses whole-frame ticks; running it per substep would decay
+        // g_physSteps times too fast.
+        const float decay = powf(0.9f, g_frameTicks);
+        const float zk = 1.0f - decay;
         for (auto &p : g_particles) {
-            p.vortexBrightness[0] *= 0.9f;
-            p.vortexBrightness[1] *= 0.9f;
-            p.vortexBrightness[2] *= 0.9f;
-            p.z += (0.0f - p.z) * 0.1f;
+            p.vortexBrightness[0] *= decay;
+            p.vortexBrightness[1] *= decay;
+            p.vortexBrightness[2] *= decay;
+            p.z += (0.0f - p.z) * zk;
         }
     }
-    if ((g_enableParticleInteraction || g_enableParticleCollision || g_enableParticleSpring) && !g_particles.empty()) {
-        int pcount = (int)g_particles.size();
-        float repelDist = (float)g_interParticleRepelDistance;
-            float pairRange = g_enableParticleSpring ? fmaxf(repelDist, g_springMaxDist) : repelDist;
-            float pairRangeSq = pairRange * pairRange;
-            float springRest = g_springMaxDist * 0.5f;
-            float colSizeMul = g_enableParticleCollision ? (g_particleSizeMultiplier / 100.0f) : 0.0f;
-            float colTextRadius = g_enableParticleCollision
-                ? (g_textFontSize * 0.5f * colSizeMul * 0.5f)
-                  * sqrtf(1.0f + g_textAspectRatio * g_textAspectRatio)
-                : 0.0f;
-            const int MAX_SPRING_LINKS = 5;
-            float softEndDist = g_springMaxDist * 0.9f;
-            float softRange = g_springMaxDist - softEndDist;
-            if (g_enableParticleSpring) {
-                g_springLinkCount.assign(pcount, 0);
-            }
-            const int kGridMinCount = 400;
-            bool useGrid = g_superPerformanceMode && pcount >= kGridMinCount && pairRange > 1.0f;
-            static std::vector<int> s_cellOf, s_cellStart, s_sorted, s_fill;
-            int gw = 0, gh = 0;
-            if (useGrid) {
-                float minX = g_particles[0].x, maxX = minX, minY = g_particles[0].y, maxY = minY;
-                for (int i = 1; i < pcount; i++) {
-                    float x = g_particles[i].x, y = g_particles[i].y;
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
-                float invCell = 1.0f / pairRange;
-                gw = (int)((maxX - minX) * invCell) + 1;
-                gh = (int)((maxY - minY) * invCell) + 1;
-                if (gw > 0 && gh > 0 && (long long)gw * gh <= 65536LL) {
-                    int ncell = gw * gh;
-                    s_cellOf.resize((size_t)pcount);
-                    s_cellStart.assign((size_t)ncell + 1, 0);
-                    for (int i = 0; i < pcount; i++) {
-                        int cx = (int)((g_particles[i].x - minX) * invCell);
-                        int cy = (int)((g_particles[i].y - minY) * invCell);
-                        if (cx < 0) cx = 0;
-                        if (cx >= gw) cx = gw - 1;
-                        if (cy < 0) cy = 0;
-                        if (cy >= gh) cy = gh - 1;
-                        int c = cy * gw + cx;
-                        s_cellOf[i] = c;
-                        s_cellStart[c + 1]++;
-                    }
-                    for (int c = 0; c < ncell; c++) s_cellStart[c + 1] += s_cellStart[c];
-                    s_sorted.resize((size_t)pcount);
-                    s_fill.assign(s_cellStart.begin(), s_cellStart.end());
-                    for (int i = 0; i < pcount; i++) s_sorted[(size_t)s_fill[(size_t)s_cellOf[i]]++] = i;
-                } else {
-                    useGrid = false;
-                }
-            }
-            auto processPair = [&](int i, int j) {
-                    float dx = g_particles[i].x - g_particles[j].x;
-                    float dy = g_particles[i].y - g_particles[j].y;
-                    float distSq = dx * dx + dy * dy;
-                    if (distSq < pairRangeSq) {
-                        float dist, nx, ny;
-                        if (distSq > 0.01f) {
-                            dist = sqrtf(distSq);
-                            nx = dx / dist; ny = dy / dist;
-                        } else {
-                            float ra = Rand01() * 6.2831853f;
-                            nx = cosf(ra); ny = sinf(ra);
-                            dist = 0.1f;
-                        }
-                        float alignReduce = 1.0f;
-                        if (g_particleRepelAlignment > 0) {
-                            float viLen2 = g_particles[i].vx * g_particles[i].vx + g_particles[i].vy * g_particles[i].vy;
-                            float vjLen2 = g_particles[j].vx * g_particles[j].vx + g_particles[j].vy * g_particles[j].vy;
-                            if (viLen2 > 0.01f && vjLen2 > 0.01f) {
-                                float viLen = sqrtf(viLen2), vjLen = sqrtf(vjLen2);
-                                float dot = (g_particles[i].vx * g_particles[j].vx + g_particles[i].vy * g_particles[j].vy) / (viLen * vjLen);
-                                if (dot > 0.0f) {
-                                    alignReduce = 1.0f - dot * (g_particleRepelAlignment / 100.0f);
-                                    if (alignReduce < 0.0f) alignReduce = 0.0f;
-                                }
-                            }
-                        }
-                        float effRepelDist = repelDist * alignReduce;
-                        if (g_enableParticleInteraction && dist < effRepelDist) {
-                            float falloff = 1.0f - dist / effRepelDist;
-                            float massFactor = g_enableParticleMass ? sqrtf(sqrtf(g_particles[i].mass * g_particles[j].mass)) : 1.0f;
-                            float force = falloff * falloff * g_interParticleRepelForce * massFactor * alignReduce;
-                            if (force > 20.0f) force = 20.0f;
-                            float invMassI = g_enableParticleMass ? (1.0f / g_particles[i].mass) : 1.0f;
-                            float invMassJ = g_enableParticleMass ? (1.0f / g_particles[j].mass) : 1.0f;
-                            g_particles[i].vx += nx * force * invMassI;
-                            g_particles[i].vy += ny * force * invMassI;
-                            g_particles[j].vx -= nx * force * invMassJ;
-                            g_particles[j].vy -= ny * force * invMassJ;
-                        }
-                        if (g_enableParticleCollision) {
-                            float radiusI = (g_particles[i].shapeType == 10)
-                                ? colTextRadius
-                                : g_particles[i].size * colSizeMul;
-                            float radiusJ = (g_particles[j].shapeType == 10)
-                                ? colTextRadius
-                                : g_particles[j].size * colSizeMul;
-                            float minDist = radiusI + radiusJ;
-                            if (dist < minDist) {
-                                float overlap = minDist - dist;
-                                float mi = g_enableParticleMass ? g_particles[i].mass : 1.0f;
-                                float mj = g_enableParticleMass ? g_particles[j].mass : 1.0f;
-                                float totalMass = mi + mj;
-                                float overlapI = overlap * (mj / totalMass);
-                                float overlapJ = overlap * (mi / totalMass);
-                                g_particles[i].x += nx * overlapI;
-                                g_particles[i].y += ny * overlapI;
-                                g_particles[j].x -= nx * overlapJ;
-                                g_particles[j].y -= ny * overlapJ;
-                                float dvx = g_particles[i].vx - g_particles[j].vx;
-                                float dvy = g_particles[i].vy - g_particles[j].vy;
-                                float vn = dvx * nx + dvy * ny;
-                                if (vn < 0.0f) {
-                                    if (g_enableCollisionSpark && vn < -3.0f
-                                        && (int)(rand() % 100) < g_sparkChance) {
-                                        SpawnCollisionSpark(
-                                            (g_particles[i].x + g_particles[j].x) * 0.5f,
-                                            (g_particles[i].y + g_particles[j].y) * 0.5f,
-                                            nx, ny, -vn);
-                                    }
-                                    float impulse = (2.0f * vn) / totalMass;
-                                    g_particles[i].vx -= impulse * mj * nx;
-                                    g_particles[i].vy -= impulse * mj * ny;
-                                    g_particles[j].vx += impulse * mi * nx;
-                                    g_particles[j].vy += impulse * mi * ny;
-                                }
-                            }
-                        }
-                        if (g_enableBrownianMotion && dist < 30.0f) {
-                            float viscosity = 0.003f * (1.0f - dist / 30.0f);
-                            float dvx = (g_particles[i].vx - g_particles[j].vx) * viscosity;
-                            float dvy = (g_particles[i].vy - g_particles[j].vy) * viscosity;
-                            g_particles[i].vx -= dvx;
-                            g_particles[i].vy -= dvy;
-                            g_particles[j].vx += dvx;
-                            g_particles[j].vy += dvy;
-                        }
-                        if (g_enableParticleSpring && dist < g_springMaxDist && dist > 0.5f
-                            && g_springLinkCount[i] < MAX_SPRING_LINKS && g_springLinkCount[j] < MAX_SPRING_LINKS) {
-                            float displacement = dist - springRest;
-                            float fade = 1.0f;
-                            if (dist > softEndDist) fade = (g_springMaxDist - dist) / softRange;
-                            float springForce = g_springK * displacement * fade;
-                            float dvx = g_particles[i].vx - g_particles[j].vx;
-                            float dvy = g_particles[i].vy - g_particles[j].vy;
-                            float vn = dvx * nx + dvy * ny;
-                            float damper = g_springK * 14.0f * fade;
-                            float fmag = springForce + damper * vn;
-                            g_springLinkCount[i]++;
-                            g_springLinkCount[j]++;
-                            fmag = ClampF(fmag, -1.5f, 1.5f);
-                            float imi = g_enableParticleMass ? (1.0f / g_particles[i].mass) : 1.0f;
-                            float imj = g_enableParticleMass ? (1.0f / g_particles[j].mass) : 1.0f;
-                            g_particles[i].vx -= nx * fmag * imi;
-                            g_particles[i].vy -= ny * fmag * imi;
-                            g_particles[j].vx += nx * fmag * imj;
-                            g_particles[j].vy += ny * fmag * imj;
-                        }
-                    }
-            };
-            if (useGrid) {
-                for (int i = 0; i < pcount; i++) {
-                    int c = s_cellOf[(size_t)i];
-                    int cx = c % gw, cy = c / gw;
-                    int y0 = (cy > 0) ? cy - 1 : 0, y1 = (cy + 1 < gh) ? cy + 1 : gh - 1;
-                    int x0 = (cx > 0) ? cx - 1 : 0, x1 = (cx + 1 < gw) ? cx + 1 : gw - 1;
-                    for (int gy = y0; gy <= y1; gy++) {
-                        int rowBase = gy * gw;
-                        for (int gx = x0; gx <= x1; gx++) {
-                            int nc = rowBase + gx;
-                            int s0 = s_cellStart[(size_t)nc], s1 = s_cellStart[(size_t)nc + 1];
-                            for (int k = s0; k < s1; k++) {
-                                int j = s_sorted[(size_t)k];
-                                if (j > i) processPair(i, j);
-                            }
-                        }
-                    }
-                }
-            } else {
-                for (int i = 0; i < pcount; i++)
-                    for (int j = i + 1; j < pcount; j++) processPair(i, j);
-            }
+    // ---- 物理子步循环 / physics substep loop ----
+    // 循环体内的一切都是"按 tick 计"的量：力累加要乘 g_dtScale，阻尼要用 powf(…, g_dtScale)，
+    // 位置积分要乘 g_dtScale。碰撞的位置修正与冲量是瞬时投影，保持不缩放。
+    // Everything inside is a per-tick quantity: force accumulation multiplies by g_dtScale, damping
+    // uses powf(…, g_dtScale), position integration multiplies by g_dtScale. Collision position
+    // correction and impulses are instantaneous projections and stay unscaled.
+    PhysicsCtx pctx;
+    pctx.dwTime = dwTime;
+    pctx.vX = vX; pctx.vY = vY;
+    pctx.renderPos = renderPos;
+    pctx.smoothed = &smoothed;
+    pctx.particlesOn = particlesOn;
+    for (int sub = 0; sub < g_physSteps; sub++) {
+        StepParticlePhysics(pctx);
     }
-    if (g_enableParticleGravity && g_particles.size() >= 2) {
-        int pcount = (int)g_particles.size();
-        int bodyCount = g_gravitySystem == 0 ? 2 : (int)fminf((float)g_gravityBodyCount, (float)pcount);
-        if (bodyCount > pcount) bodyCount = pcount;
-        if (bodyCount < 1) bodyCount = 1;
-        static const int MAX_GRAVITY_SRC = 10;
-        if (bodyCount > MAX_GRAVITY_SRC) bodyCount = MAX_GRAVITY_SRC;
-        SoGravitySource srcBuf[MAX_GRAVITY_SRC];
-        struct MassIdx { float mass; int idx; };
-        MassIdx topK[MAX_GRAVITY_SRC];
-        int topKCount = 0;
-        for (int i = 0; i < pcount; i++) {
-            float m = g_particles[i].mass;
-            if (topKCount < bodyCount) {
-                int pos = topKCount++;
-                topK[pos].mass = m; topK[pos].idx = i;
-                while (pos > 0 && topK[pos].mass > topK[pos - 1].mass) {
-                    MassIdx tmp = topK[pos]; topK[pos] = topK[pos - 1]; topK[pos - 1] = tmp;
-                    pos--;
-                }
-            } else if (m > topK[bodyCount - 1].mass) {
-                int pos = bodyCount - 1;
-                topK[pos].mass = m; topK[pos].idx = i;
-                while (pos > 0 && topK[pos].mass > topK[pos - 1].mass) {
-                    MassIdx tmp = topK[pos]; topK[pos] = topK[pos - 1]; topK[pos - 1] = tmp;
-                    pos--;
-                }
-            }
-        }
-        g_gravityBodies.clear();
-        int srcCount = 0;
-        for (int k = 0; k < bodyCount; k++) {
-            int idx = topK[k].idx;
-            g_gravityBodies.push_back(idx);
-            srcBuf[srcCount].x = g_particles[idx].x;
-            srcBuf[srcCount].y = g_particles[idx].y;
-            srcBuf[srcCount].mass = g_particles[idx].mass;
-            srcCount++;
-        }
-        float G = g_gravityStrength * 50.0f;
-        if (g_enableMusicPhysics && g_musicGravityLink > 0) {
-            float volumeBoost = 1.0f + fminf(g_music.overallLevel * 20.0f, 2.0f) * g_musicGravityLink;
-            G *= volumeBoost;
-        }
-        if (g_enableMultiBandLink) {
-            G *= (1.0f + g_bassGravityBoost * 1.5f);
-        }
-        float softening = 8.0f;
-        float softeningSq = softening * softening;
-        float maxDist = 400.0f;
-        float maxDistSq = maxDist * maxDist;
-        float srcAx[MAX_GRAVITY_SRC] = {0}, srcAy[MAX_GRAVITY_SRC] = {0};
-        for (int bi = 0; bi < srcCount; bi++) {
-            for (int bj = bi + 1; bj < srcCount; bj++) {
-                GravityAccumulate(srcBuf[bj], srcBuf[bi].x, srcBuf[bi].y, G, softeningSq, maxDistSq, srcAx[bi], srcAy[bi]);
-                GravityAccumulate(srcBuf[bi], srcBuf[bj].x, srcBuf[bj].y, G, softeningSq, maxDistSq, srcAx[bj], srcAy[bj]);
-            }
-        }
-        for (int bi = 0; bi < srcCount; bi++) {
-            g_particles[g_gravityBodies[bi]].vx += srcAx[bi] * 0.5f;
-            g_particles[g_gravityBodies[bi]].vy += srcAy[bi] * 0.5f;
-        }
-        g_gravityBodyFlag.assign(pcount, false);
-        for (int bi = 0; bi < srcCount; bi++) {
-            g_gravityBodyFlag[g_gravityBodies[bi]] = true;
-        }
-        for (int i = 0; i < pcount; i++) {
-            if (g_gravityBodyFlag[i]) continue;
-            float ax = 0, ay = 0;
-            for (int bi = 0; bi < srcCount; bi++) {
-                GravityAccumulate(srcBuf[bi], g_particles[i].x, g_particles[i].y, G, softeningSq, maxDistSq, ax, ay);
-            }
-            g_particles[i].vx += ax;
-            g_particles[i].vy += ay;
-        }
-    }
-    if (g_enableEnvWind) {
-        float wt = dwTime * 0.001f;
-        float gust = g_windStrength * (0.5f + 0.5f * sinf(wt * 0.9f));
-        float sway = g_windTurbulence * 0.7f * sinf(wt * 0.4f + 1.3f);
-        float jitter = g_windTurbulence * 0.25f * sinf(wt * 2.1f);
-        g_windX = cosf(sway) * gust + jitter;
-        g_windY = sinf(sway) * gust * 0.25f + g_windTurbulence * 0.15f * sinf(wt * 1.3f + 4.0f);
-    } else {
-        g_windX = 0; g_windY = 0;
-    }
-    float attractTargetX = (float)(renderPos.x - vX + g_tailOffsetX);
-    float attractTargetY = (float)(renderPos.y - vY + g_tailOffsetY);
-    const float kAttractRadius = 500.0f;
-    const float kAttractRadiusSq = kAttractRadius * kAttractRadius;
-    const float kInvAttractRadius = 1.0f / kAttractRadius;
-    const float kAttractDeadZoneSq = 4.0f;
-    const float kAttractVelGain = 0.06f;
-    const int kTrailSampleStep = 3;
-    g_sparkBudget = g_enableCollisionSpark ? (120 + g_sparkIntensity) : 0;
-    const float MAX_SPEED = 25.0f * g_dtScale;
-    const float MAX_SPEED_SQ = MAX_SPEED * MAX_SPEED;
-    if (particlesOn)
-    for (auto &p : g_particles) {
-        float invMass = g_enableParticleMass ? (1.0f / p.mass) : 1.0f;
-        float toCursorDx = p.x - attractTargetX;
-        float toCursorDy = p.y - attractTargetY;
-        float toCursorDistSq = toCursorDx * toCursorDx + toCursorDy * toCursorDy;
-        float speedSq = p.vx * p.vx + p.vy * p.vy;
-        float speed = sqrtf(speedSq);
-        float dragCoeff = g_enableParticleMass ? (0.04f / fmaxf(p.mass, 0.2f)) : 0.05f;
-        float linearDrag = 1.0f - dragCoeff;
-        float quadraticDrag = speed > 10.0f ? (1.0f - dragCoeff * 0.5f * (speed - 10.0f) / 15.0f) : 1.0f;
-        float totalDrag = fmaxf(fminf(linearDrag * quadraticDrag, 0.98f), 0.80f);
-        float dragPow = powf(totalDrag, g_dtScale);
-        p.vx *= dragPow;
-        p.vy *= dragPow;
-        if (g_enableEnvGravity) {
-            p.vx += (cosf(g_envGravityAngle) * g_envGravityStrength) * g_dtScale;
-            p.vy += (sinf(g_envGravityAngle) * g_envGravityStrength) * g_dtScale;
-        }
-        if (g_enableEnvWind) {
-            p.vx += (g_windX * invMass) * g_dtScale;
-            p.vy += (g_windY * invMass) * g_dtScale;
-        }
-        if (g_enableMusicPhysics && g_musicBeatPulseAmount > 0.01f && toCursorDistSq > 1.0f) {
-            float pdist = sqrtf(toCursorDistSq);
-            float pulseForce = g_musicBeatPulseAmount * 8.0f * invMass;
-            p.vx += ((toCursorDx / pdist) * pulseForce) * g_dtScale;
-            p.vy += ((toCursorDy / pdist) * pulseForce) * g_dtScale;
-        }
-        if (g_enableParticleRepel && g_particleRepelForce > 0 && toCursorDistSq < (float)g_particleRepelRadius * g_particleRepelRadius && toCursorDistSq > 0.25f) {
-            float rdist = sqrtf(toCursorDistSq);
-            float nx = toCursorDx / rdist, ny = toCursorDy / rdist;
-            float falloff = 1.0f - rdist / (float)g_particleRepelRadius;
-            float force = falloff * g_particleRepelForce;
-            float accel = force * invMass;
-            p.vx += (nx * accel) * g_dtScale;
-            p.vy += (ny * accel) * g_dtScale;
-            float perturb = force * 0.65f * invMass;
-            float angle = Rand01() * 6.28318f;
-            p.vx += (cosf(angle) * perturb) * g_dtScale;
-            p.vy += (sinf(angle) * perturb) * g_dtScale;
-        }
-        if (g_enableLorentzForce) {
-            float B = g_lorentzStrength * 0.5f;
-            if (g_enableMultiBandLink) B *= (1.0f + g_midRepelBoost * 0.5f);
-            float lx = -p.vy * B * p.charge;
-            float ly = p.vx * B * p.charge;
-            p.vx += (lx * invMass) * g_dtScale;
-            p.vy += (ly * invMass) * g_dtScale;
-        }
-        if (g_enableBrownianMotion) {
-            float noise = g_brownianStrength * 0.5f;
-            if (g_enableMultiBandLink) noise *= (1.0f + g_trebleNoiseBoost * 2.0f);
-            float nx = CoherentNoise(p.x * 0.02f, p.y * 0.02f, dwTime * 0.001f, 1);
-            float ny = CoherentNoise(p.x * 0.02f + 100.0f, p.y * 0.02f + 100.0f, dwTime * 0.001f, 2);
-            p.vx += (nx * noise * invMass) * g_dtScale;
-            p.vy += (ny * noise * invMass) * g_dtScale;
-        }
-        if (g_enableLorentzForce && fabsf(p.charge) > 0.01f) {
-            const float cpx = p.x, cpy = p.y, cpq = p.charge;
-            for (auto &q : g_particles) {
-                if (&q == &p) continue;
-                float dx = q.x - cpx, dy = q.y - cpy;
-                float dSq = dx*dx + dy*dy;
-                if (dSq < 4.0f || dSq > 40000.0f) continue;
-                float d = sqrtf(dSq);
-                float invD = 1.0f / d;
-                float kq = 800.0f * cpq * q.charge * invD * invD * invD * invMass;
-                p.vx -= dx * kq;
-                p.vy -= dy * kq;
-            }
-        }
-        if (g_enableParticleMass && p.size > 2.0f) {
-            float sizeDrag = 1.0f - fminf(p.size * 0.002f, 0.02f);
-            float sizeDragPow = powf(sizeDrag, g_dtScale);
-            p.vx *= sizeDragPow;
-            p.vy *= sizeDragPow;
-        }
-        if (g_particleAttraction > 0.0f) {
-            float nearestD2 = toCursorDistSq;
-            int nearestIdx = -1;
-            if (smoothed.size() >= 2) {
-                for (size_t si = 0; si < smoothed.size(); si += kTrailSampleStep) {
-                    float sdx = smoothed[si].x - p.x, sdy = smoothed[si].y - p.y;
-                    float sd2 = sdx * sdx + sdy * sdy;
-                    if (sd2 < nearestD2) { nearestD2 = sd2; nearestIdx = (int)si; }
-                }
-            }
-            if (nearestD2 < kAttractRadiusSq) {
-                float tgtX = attractTargetX, tgtY = attractTargetY;
-                if (nearestIdx >= 0) {
-                    int look = (int)(smoothed.size() / 5);
-                    if (look < 4) look = 4;
-                    int tgtIdx = nearestIdx - look;
-                    if (tgtIdx < 0) tgtIdx = 0;
-                    tgtX = smoothed[(size_t)tgtIdx].x;
-                    tgtY = smoothed[(size_t)tgtIdx].y;
-                }
-                float ddx = tgtX - p.x, ddy = tgtY - p.y;
-                float d2 = ddx * ddx + ddy * ddy;
-                if (d2 > kAttractDeadZoneSq) {
-                    float d = sqrtf(d2);
-                    float falloff = 1.0f - sqrtf(nearestD2) * kInvAttractRadius;
-                    float accel = g_particleAttraction * falloff * d * kAttractVelGain;
-                    p.vx += ((ddx / d) * accel) * g_dtScale;
-                    p.vy += ((ddy / d) * accel) * g_dtScale;
-                }
-            }
-        }
-        float finalSpeedSq = p.vx * p.vx + p.vy * p.vy;
-        if (finalSpeedSq > MAX_SPEED_SQ) {
-            float finalSpeed = sqrtf(finalSpeedSq);
-            float scale = MAX_SPEED / finalSpeed;
-            p.vx *= scale;
-            p.vy *= scale;
-        }
-        p.x += p.vx;
-        p.y += p.vy;
-        if (g_debugForce) {
-            float snapVx = p.debugForceX, snapVy = p.debugForceY;
-            p.debugForceX = p.mass * (p.vx - snapVx);
-            p.debugForceY = p.mass * (p.vy - snapVy);
-        }
-        if (g_enableParticleSpin) {
-            p.rotation += p.spinSpeed;
-            p.spinSpeed *= 0.995f;
-        }
-        if (p.shapeType == 10 && p.chunkCount > 1) {
-            DWORD chunkBase = (g_textChunkMode == 1) ? g_globalChunkClock : p.startTime;
-            DWORD chunkElapsed = dwTime - chunkBase;
-            int chunkSlot = (int)(chunkElapsed / (DWORD)g_textChunkDelay) % p.chunkCount;
-            if (chunkSlot < 0) chunkSlot = 0;
-            p.charIndex = (float)(p.chunkStart + chunkSlot);
-        }
-        if (g_enableParticleMass && p.mass > 1.2f) {
-            float massBrightness = (p.mass - 1.0f) * 0.08f;
-            p.vortexBrightness[0] = fmaxf(p.vortexBrightness[0], massBrightness);
-            p.vortexBrightness[1] = fmaxf(p.vortexBrightness[1], massBrightness);
-            p.vortexBrightness[2] = fmaxf(p.vortexBrightness[2], massBrightness);
-        }
-    }
-    PruneExpired(g_particles, [&](const Particle &p) { return dwTime - p.startTime > (DWORD)p.lifetime; });
+    g_dtScale = g_frameTicks;
+    PruneExpired(g_particles, [&](const Particle &p) { return ElapsedMs(dwTime, p.startTime) >= p.lifetime; });
     for (auto &s : g_trailShapes) {
-        s.x += s.vx;
-        s.y += s.vy;
         bool isCraft = (s.shapeType == 11 || s.shapeType == 12 || s.shapeType == 13);
         float drag = isCraft ? 0.995f : 0.96f;
-        s.vx *= drag;
-        s.vy *= drag;
-        s.vy += isCraft ? 0.004f : 0.02f;
-        s.rotation += s.rotSpeed;
-        s.rotSpeed *= 0.98f;
+        // 形状运动每帧只跑一次，所以按**整帧** tick 数缩放（子步循环结束后 g_dtScale 已恢复成
+        // g_frameTicks，但这里显式用 g_frameTicks 更不易被后续改动带偏）。
+        // Shape motion runs once per frame, so it scales by **whole-frame** ticks. (g_dtScale is
+        // restored to g_frameTicks after the substep loop, but spelling it out is safer.)
+        float dragPow = powf(drag, g_frameTicks);
+        s.x += s.vx * g_frameTicks;
+        s.y += s.vy * g_frameTicks;
+        s.vx *= dragPow;
+        s.vy *= dragPow;
+        s.vy += (isCraft ? 0.004f : 0.02f) * g_frameTicks;
+        s.rotation += s.rotSpeed * g_frameTicks;
+        s.rotSpeed *= powf(0.98f, g_frameTicks);
     }
     if (g_missileIdleExplode && !g_trailShapes.empty()) {
         static DWORD craftIdleStart = 0;
@@ -11451,7 +12373,7 @@ static void RenderFrame() {
             craftWasIdle = false;
         }
     }
-    PruneExpired(g_trailShapes, [&](const TrailShape &s) { return dwTime - s.startTime > (DWORD)s.lifetime; });
+    PruneExpired(g_trailShapes, [&](const TrailShape &s) { return ElapsedMs(dwTime, s.startTime) >= s.lifetime; });
     bool tailVisible = trailOn && (trailActive || g_history.size() >= 2) && g_fadeAlpha > 0.02f;
     bool isDrawing = tailVisible || !g_ripples.empty() || !g_particles.empty() || !g_trailShapes.empty();
     static bool s_lastEffectsVisible = true;
@@ -11485,7 +12407,8 @@ static void RenderFrame() {
     if (!isDrawing && !surfaceDirty)
         return;
     if (!g_pSwapChain || !g_pD2DTargetBitmap || g_cachedVW != vW || g_cachedVH != vH
-        || g_createdMsaaSamples != g_msaaSamples || g_createdSsaaScale != g_ssaaScale) {
+        || g_createdMsaaSamples != g_msaaSamples || g_createdSsaaScale != g_ssaaScale
+        || g_createdHdrMode != g_hdrMode) {
         RecreateSwapChain(vW, vH);
     }
     if (!g_pD2DDC || !g_pD2DTargetBitmap)
@@ -11495,12 +12418,6 @@ static void RenderFrame() {
         bool nativeOK = NativeRenderFrame(vW, vH, smoothed, tailVisible, cols, widthMul, g_fadeAlpha, dwTime, vX, vY);
         if (nativeOK) {
             {
-                ID3D11Texture2D *pBackBuffer = nullptr;
-                ID3D11RenderTargetView *pSwapRTV = nullptr;
-                HRESULT hrBuf = g_pSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&pBackBuffer);
-                if (SUCCEEDED(hrBuf) && g_msaaSamples > 1 && g_pMSAATexture && g_pSSAAResolveTexture) {
-                    g_pD3DContext->ResolveSubresource(g_pSSAAResolveTexture, 0, g_pMSAATexture, 0, g_swapChainFormat);
-                }
                 bool postWanted = (NeedPostChain() || NeedHDREncode());
                 bool postActive = false;
                 if (postWanted) {
@@ -11508,9 +12425,14 @@ static void RenderFrame() {
                 } else {
                     EnsurePostTargets(vW, vH);
                 }
+                if (g_msaaSamples > 1 && g_pMSAATexture && g_pSSAAResolveTexture) {
+                    g_pD3DContext->ResolveSubresource(g_pSSAAResolveTexture, 0, g_pMSAATexture, 0, g_swapChainFormat);
+                }
                 if ((g_msaaSamples > 1 && g_pSSAAResolveSRV) || (g_ssaaScale > 1 && g_pSSAASRV)) {
-                    g_pD3DDevice->CreateRenderTargetView(pBackBuffer, nullptr, &pSwapRTV);
-                    if (!pSwapRTV) { if (pBackBuffer) pBackBuffer->Release(); pBackBuffer = nullptr; goto present_skip_blit; }
+                    // 用 RecreateSwapChain 里建好的缓存 RTV，不再每帧 CreateRenderTargetView。
+                    // Use the RTV cached by RecreateSwapChain; no per-frame creation any more.
+                    ID3D11RenderTargetView *pSwapRTV = g_pSwapRTV;
+                    if (!pSwapRTV) goto present_skip_blit;
                     ID3D11ShaderResourceView *pBlitSRV = (g_msaaSamples > 1) ? g_pSSAAResolveSRV : g_pSSAASRV;
                     ID3D11RenderTargetView *pBlitDst = postActive ? g_pSceneRTV : pSwapRTV;
                     ID3D11RenderTargetView *pOldRTV = nullptr;
@@ -11579,18 +12501,18 @@ static void RenderFrame() {
                     if (postActive) {
                         RunPostChain(pSwapRTV, vW, vH);
                     }
-                    if (pSwapRTV) pSwapRTV->Release();
-                } else if (postWanted && postActive) {
-                    g_pD3DDevice->CreateRenderTargetView(pBackBuffer, nullptr, &pSwapRTV);
-                    if (pSwapRTV && g_pSceneTex) {
+                    // pSwapRTV 是缓存对象（g_pSwapRTV），此处**不得** Release。
+                    // pSwapRTV is the cached g_pSwapRTV; it must NOT be released here.
+                } else if (postWanted && postActive && g_pSwapRTV) {
+                    ID3D11Texture2D *pBackBuffer = nullptr;
+                    if (SUCCEEDED(g_pSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&pBackBuffer)) && g_pSceneTex) {
                         ID3D11RenderTargetView *pNullRTV = nullptr;
                         g_pD3DContext->OMSetRenderTargets(1, &pNullRTV, nullptr);
                         g_pD3DContext->CopyResource(g_pSceneTex, pBackBuffer);
-                        RunPostChain(pSwapRTV, vW, vH);
+                        RunPostChain(g_pSwapRTV, vW, vH);
                     }
-                    if (pSwapRTV) { pSwapRTV->Release(); pSwapRTV = nullptr; }
+                    if (pBackBuffer) pBackBuffer->Release();
                 }
-                if (pBackBuffer) pBackBuffer->Release();
             }
             present_skip_blit:
             if (g_debugVelocity || g_debugForce || g_debugVortex || g_debugGravity || g_debugCollision || g_debugSpring || g_debugInteraction || g_debugSpawn || g_debugPath) {
@@ -11607,8 +12529,7 @@ static void RenderFrame() {
                 }
             }
             if (g_pDCompDevice) g_pDCompDevice->Commit();
-            if (!trailActive && g_history.empty() && g_ripples.empty() && g_particles.empty() && g_trailShapes.empty())
-                surfaceDirty = false;
+            surfaceDirty = trailActive || !g_history.empty() || !g_ripples.empty() || !g_particles.empty() || !g_trailShapes.empty();
             return;
         } else if (tailVisible || !g_history.empty() || !g_particles.empty() || !g_ripples.empty() || !g_trailShapes.empty()) {
             g_deviceLost.store(true);
@@ -11944,6 +12865,7 @@ static void ReleaseAllRenderResources() {
     if (g_pBlitPS) { g_pBlitPS->Release(); g_pBlitPS = nullptr; }
     if (g_pBlitVS) { g_pBlitVS->Release(); g_pBlitVS = nullptr; }
     if (g_pCachedRTV) { g_pCachedRTV->Release(); g_pCachedRTV = nullptr; }
+    if (g_pSwapRTV) { g_pSwapRTV->Release(); g_pSwapRTV = nullptr; }
     if (g_pD2DTargetBitmap) { g_pD2DTargetBitmap->Release(); g_pD2DTargetBitmap = nullptr; }
     if (g_pSwapChain) { g_pSwapChain->Release(); g_pSwapChain = nullptr; }
     if (g_pDCompTarget && g_pDCompVisual) {
@@ -12163,7 +13085,7 @@ DWORD WINAPI OverlayThreadProc(LPVOID) {
     g_renderExitEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
     g_renderThread = CreateThread(NULL, 0, RenderThreadProc, NULL, 0, NULL);
     MSG msg;
-    while (GetMessage(&msg, NULL, 0, 0)) {
+    while (GetMessage(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
@@ -12240,6 +13162,7 @@ DWORD WINAPI RenderThreadProc(LPVOID) {
     Wh_Log(L"RenderThread: entering render loop");
     DWORD waitMs = 1;
     int frameCount = 0;
+    int idleTicks = 0;
     while (WaitForSingleObject(g_renderExitEvent, waitMs) != WAIT_OBJECT_0) {
         if (!g_deviceLost.load() && g_pD3DDevice) {
             frameCount++;
@@ -12263,23 +13186,81 @@ DWORD WINAPI RenderThreadProc(LPVOID) {
             }
             Wh_Log(L"RenderThread: recovery complete");
         }
+        // ---- 空闲快路 / idle fast path ----
+        // 完全空闲（无拖尾/粒子/波纹/形状/运动模糊历史、设置未变、无设备丢失）且光标没动时，
+        // 整帧 RenderFrame 的产物全是无用功；这里只做一次光标位置比较就跳过。
+        // g_desktopOnly 打开时不能走快路 —— DesktopActiveNow() 的重同步必须每帧跑。
+        // When fully idle (no trail/particles/ripples/shapes/motion-blur history, settings clean, no
+        // device loss) and the cursor has not moved, a whole RenderFrame produces nothing useful;
+        // one cursor-position compare replaces it. desktop_only opts out because DesktopActiveNow()'s
+        // resync must run every frame.
+        bool vortexBusy = false;
+        if (g_enableCentripetal) {
+            for (int i = 0; i < g_vortexMaxCount; i++) {
+                if (g_vortices[i].active) { vortexBusy = true; break; }
+            }
+        }
+        bool busy = !g_history.empty() || !g_particles.empty() || !g_ripples.empty()
+                 || !g_trailShapes.empty() || !g_trailHistory.empty()
+                 || g_settingsDirty.load() || g_deviceLost.load() || g_desktopOnly || vortexBusy;
+        if (!busy) {
+            POINT p;
+            GetCursorPos(&p);
+            if (p.x == g_lastPos.x && p.y == g_lastPos.y) {
+                bool lDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+                bool rDown = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+                bool clickEdge = (lDown && !g_prevLButton) || (rDown && !g_prevRButton);
+                bool clickWatched = g_effectsVisible.load(std::memory_order_relaxed)
+                    && g_clickVisible.load(std::memory_order_relaxed)
+                    && (g_enableClickEffect
+                        || (g_particlesVisible.load(std::memory_order_relaxed) && g_enableClickStarburst));
+                if (!(clickEdge && clickWatched)) {
+                    g_prevLButton = lDown;
+                    g_prevRButton = rDown;
+                    // 热键的轮询回退路径不能被快路跳过（RegisterHotKey 成功时走的是消息循环，不受影响）。
+                    // The polled hotkey fallback must not be skipped (when RegisterHotKey succeeds the
+                    // message loop handles it, which is unaffected).
+                    PollHotkeys();
+                    SetOverlayVisible(false);
+                    idleTicks++;
+                    // 空闲越久睡得越久：16 → 33 → 50ms。20Hz 轮询对热键与拖尾触发仍然够灵敏
+                    // （拖尾触发本来就要连续 2 帧超阈值）。
+                    // The longer we idle, the longer we sleep: 16 → 33 → 50ms. 20Hz polling stays
+                    // responsive for hotkeys and trail triggering (which needs 2 consecutive frames).
+                    waitMs = (idleTicks < 30) ? 16 : (idleTicks < 120) ? 33 : 50;
+                    continue;
+                }
+            }
+        }
+        idleTicks = 0;
         RenderFrame();
         bool isActive = !g_history.empty() || !g_particles.empty() || !g_ripples.empty() || !g_trailShapes.empty();
         waitMs = (g_desktopOnly && g_desktopSuppressed) ? 40 : (isActive ? 1 : 16);
     }
     Wh_Log(L"RenderThread: exiting, cleaning up");
     if (g_bgSampleExitEvent) SetEvent(g_bgSampleExitEvent);
+    bool samplerExited = true;
     if (g_bgSampleThread) {
-        if (WaitForSingleObject(g_bgSampleThread, 3000) == WAIT_TIMEOUT) {
-            Wh_Log(L"RenderThread: background sampler thread timed out, terminating");
-            TerminateThread(g_bgSampleThread, 1);
-            WaitForSingleObject(g_bgSampleThread, 1000);
+        // 采样线程每 50ms 轮询一次并短暂持有 g_sampleCS。**不能强杀**：若它正停在
+        // EnterCriticalSection 里被杀，CS 会永久处于占用状态，紧接着的 DeleteCriticalSection
+        // 就是 UAF，且之后任何使用该 CS 的代码都会死锁。宁可泄漏一个线程。
+        // The sampler polls every 50ms and briefly holds g_sampleCS. **Never kill it**: if it is
+        // killed inside EnterCriticalSection the CS stays owned forever, making the following
+        // DeleteCriticalSection a UAF and deadlocking every later user. Leak the thread instead.
+        if (WaitForSingleObject(g_bgSampleThread, 5000) == WAIT_TIMEOUT) {
+            Wh_Log(L"RenderThread: background sampler did NOT exit in 5s; leaking thread, skipping CS deletion");
+            samplerExited = false;
+        } else {
+            CloseHandle(g_bgSampleThread);
         }
-        CloseHandle(g_bgSampleThread);
         g_bgSampleThread = NULL;
     }
-    if (g_bgSampleExitEvent) { CloseHandle(g_bgSampleExitEvent); g_bgSampleExitEvent = NULL; }
-    DeleteCriticalSection(&g_sampleCS);
+    // 只有确认采样线程已退出才关闭事件与销毁临界区。
+    // Only close the event and delete the critical section once the sampler has really exited.
+    if (samplerExited) {
+        if (g_bgSampleExitEvent) { CloseHandle(g_bgSampleExitEvent); g_bgSampleExitEvent = NULL; }
+        DeleteCriticalSection(&g_sampleCS);
+    }
     MusicStopCapture();
     ReleaseAllRenderResources();
     if (coOwned) CoUninitialize();
