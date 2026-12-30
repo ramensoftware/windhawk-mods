@@ -2,7 +2,7 @@
 // @id              smart-process-priority-ram-optimizer
 // @name            Smart Process Priority & RAM Optimizer
 // @description     Boosts foreground responsiveness, shields audio, network, and AI workloads, throttles runaway background CPU, and safely reclaims idle memory.
-// @version         1.1.3
+// @version         1.1.4
 // @author          gilnett
 // @github          https://github.com/gilnett
 // @include         windhawk.exe
@@ -591,6 +591,26 @@ static ModSettings GetSettingsSnapshot() {
 static std::atomic<bool> g_workerRunning{false};
 static HANDLE g_stopEvent = nullptr;
 static HANDLE g_wakeEvent = nullptr;
+static SRWLOCK g_wakeEventLock = SRWLOCK_INIT;
+
+static void SignalWakeEvent() noexcept {
+    AcquireSRWLockShared(&g_wakeEventLock);
+    if (g_wakeEvent) {
+        SetEvent(g_wakeEvent);
+    }
+    ReleaseSRWLockShared(&g_wakeEventLock);
+}
+
+static void CloseWakeEventSafe() noexcept {
+    HANDLE hToClose = nullptr;
+    AcquireSRWLockExclusive(&g_wakeEventLock);
+    hToClose = g_wakeEvent;
+    g_wakeEvent = nullptr;
+    ReleaseSRWLockExclusive(&g_wakeEventLock);
+    if (hToClose) {
+        CloseHandle(hToClose);
+    }
+}
 [[clang::no_destroy]] static std::optional<std::thread> g_workerThread;
 
 static std::atomic<bool> g_hookThreadRunning{false};
@@ -2123,7 +2143,7 @@ static bool DoesProcessLoadAiModules(HANDLE hProcess) {
 static uint64_t GetProcessAgeSeconds(HANDLE hProcess) {
     FILETIME ftCreation{}, ftExit{}, ftKernel{}, ftUser{};
     if (!GetProcessTimes(hProcess, &ftCreation, &ftExit, &ftKernel, &ftUser))
-        return 1000;
+        return 0;
 
     ULARGE_INTEGER ulCreation{};
     ulCreation.LowPart = ftCreation.dwLowDateTime;
@@ -2681,7 +2701,7 @@ class WasapiAudioMonitor {
             if (c.pMeter) {
                 float peak = 0.0f;
                 HRESULT hrPeak = c.pMeter->GetPeakValue(&peak);
-                if (SUCCEEDED(hrPeak) && peak <= 0.0005f) {
+                if (FAILED(hrPeak) || peak <= 0.0005f) {
                     audible = false;
                 }
                 c.pMeter->Release();
@@ -2746,10 +2766,15 @@ class WasapiAudioMonitor {
         }
         HRESULT STDMETHODCALLTYPE OnSimpleVolumeChanged(float NewVolume, BOOL NewMute,
                                                         LPCGUID) override {
-            if (m_owner) {
-                m_owner->OnSessionVolumeChanged(m_key, NewVolume, NewMute != FALSE);
+            try {
+                if (auto* owner = m_owner.load(std::memory_order_acquire)) {
+                    owner->OnSessionVolumeChanged(m_key, NewVolume, NewMute != FALSE);
+                }
+                return S_OK;
+            } catch (...) {
+                Wh_Log(L"[WASAPI] Exception in OnSimpleVolumeChanged");
+                return E_FAIL;
             }
-            return S_OK;
         }
         HRESULT STDMETHODCALLTYPE OnChannelVolumeChanged(DWORD, float[], DWORD,
                                                          LPCGUID) override {
@@ -2759,21 +2784,33 @@ class WasapiAudioMonitor {
             return S_OK;
         }
         HRESULT STDMETHODCALLTYPE OnStateChanged(AudioSessionState NewState) override {
-            if (m_owner) {
-                m_owner->OnSessionStateChanged(m_key, NewState);
+            try {
+                if (auto* owner = m_owner.load(std::memory_order_acquire)) {
+                    owner->OnSessionStateChanged(m_key, NewState);
+                }
+                return S_OK;
+            } catch (...) {
+                Wh_Log(L"[WASAPI] Exception in OnStateChanged");
+                return E_FAIL;
             }
-            return S_OK;
         }
         HRESULT STDMETHODCALLTYPE OnSessionDisconnected(AudioSessionDisconnectReason) override {
-            if (m_owner) {
-                m_owner->OnSessionDisconnected(m_key);
+            try {
+                if (auto* owner = m_owner.load(std::memory_order_acquire)) {
+                    owner->OnSessionDisconnected(m_key);
+                }
+                return S_OK;
+            } catch (...) {
+                Wh_Log(L"[WASAPI] Exception in OnSessionDisconnected");
+                return E_FAIL;
             }
-            return S_OK;
         }
+
+        void DetachOwner() noexcept { m_owner.store(nullptr, std::memory_order_release); }
 
       private:
         LONG m_ref = 1;
-        WasapiAudioMonitor* m_owner = nullptr;
+        std::atomic<WasapiAudioMonitor*> m_owner{nullptr};
         IAudioSessionControl* m_key = nullptr;
     };
 
@@ -2805,17 +2842,25 @@ class WasapiAudioMonitor {
         }
 
         HRESULT STDMETHODCALLTYPE OnSessionCreated(IAudioSessionControl* NewSession) override {
-            // Microsoft WASAPI contract: never call RegisterAudioSessionNotification or final
-            // Release inside OnSessionCreated. Queue for the MTA worker thread instead.
-            if (m_owner && NewSession) {
-                m_owner->QueuePendingSession(NewSession);
+            try {
+                // Microsoft WASAPI contract: never call RegisterAudioSessionNotification or final
+                // Release inside OnSessionCreated. Queue for the MTA worker thread instead.
+                if (auto* owner = m_owner.load(std::memory_order_acquire);
+                    owner && NewSession) {
+                    owner->QueuePendingSession(NewSession);
+                }
+                return S_OK;
+            } catch (...) {
+                Wh_Log(L"[WASAPI] Exception in OnSessionCreated");
+                return E_FAIL;
             }
-            return S_OK;
         }
+
+        void DetachOwner() noexcept { m_owner.store(nullptr, std::memory_order_release); }
 
       private:
         LONG m_ref = 1;
-        WasapiAudioMonitor* m_owner = nullptr;
+        std::atomic<WasapiAudioMonitor*> m_owner{nullptr};
     };
 
     class DeviceNotificationClient final : public IMMNotificationClient {
@@ -2846,39 +2891,64 @@ class WasapiAudioMonitor {
         }
 
         HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override {
-            if (m_owner) {
-                m_owner->MarkNeedsRescan();
+            try {
+                if (auto* owner = m_owner.load(std::memory_order_acquire)) {
+                    owner->MarkNeedsRescan();
+                }
+                return S_OK;
+            } catch (...) {
+                Wh_Log(L"[WASAPI] Exception in OnDeviceStateChanged");
+                return E_FAIL;
             }
-            return S_OK;
         }
         HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override {
-            if (m_owner) {
-                m_owner->MarkNeedsRescan();
+            try {
+                if (auto* owner = m_owner.load(std::memory_order_acquire)) {
+                    owner->MarkNeedsRescan();
+                }
+                return S_OK;
+            } catch (...) {
+                Wh_Log(L"[WASAPI] Exception in OnDeviceAdded");
+                return E_FAIL;
             }
-            return S_OK;
         }
         HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override {
-            if (m_owner) {
-                m_owner->MarkNeedsRescan();
+            try {
+                if (auto* owner = m_owner.load(std::memory_order_acquire)) {
+                    owner->MarkNeedsRescan();
+                }
+                return S_OK;
+            } catch (...) {
+                Wh_Log(L"[WASAPI] Exception in OnDeviceRemoved");
+                return E_FAIL;
             }
-            return S_OK;
         }
         HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override {
-            if (m_owner) {
-                m_owner->MarkNeedsRescan();
+            try {
+                if (auto* owner = m_owner.load(std::memory_order_acquire)) {
+                    owner->MarkNeedsRescan();
+                }
+                return S_OK;
+            } catch (...) {
+                Wh_Log(L"[WASAPI] Exception in OnDefaultDeviceChanged");
+                return E_FAIL;
             }
-            return S_OK;
         }
         HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override {
             return S_OK;
         }
 
+        void DetachOwner() noexcept { m_owner.store(nullptr, std::memory_order_release); }
+
       private:
         LONG m_ref = 1;
-        WasapiAudioMonitor* m_owner = nullptr;
+        std::atomic<WasapiAudioMonitor*> m_owner{nullptr};
     };
 
     void WakeWorkerRateLimited() {
+        if (!m_started.load(std::memory_order_acquire)) {
+            return;
+        }
         ULONGLONG now = GetTickCount64();
         ULONGLONG prev = m_lastWakeTick.load(std::memory_order_relaxed);
         if (now >= prev && (now - prev) < 1000) {
@@ -2887,9 +2957,7 @@ class WasapiAudioMonitor {
         }
         if (m_lastWakeTick.compare_exchange_strong(prev, now, std::memory_order_acq_rel)) {
             m_wakeDeferred.store(false, std::memory_order_release);
-            if (g_wakeEvent) {
-                SetEvent(g_wakeEvent);
-            }
+            SignalWakeEvent();
         } else {
             m_wakeDeferred.store(true, std::memory_order_release);
         }
@@ -2972,14 +3040,8 @@ class WasapiAudioMonitor {
             return;
         }
 
-        if (FAILED(pSessionControl->RegisterAudioSessionNotification(listener))) {
-            listener->Release();
-            if (pMeter) {
-                pMeter->Release();
-            }
-            return;
-        }
-
+        // Insert into m_sessions BEFORE RegisterAudioSessionNotification so an immediate
+        // OnSessionDisconnected / Expired RPC callback cannot be dropped and leak the session.
         pSessionControl->AddRef();
         bool inserted = false;
         {
@@ -2999,7 +3061,26 @@ class WasapiAudioMonitor {
         }
 
         if (!inserted) {
-            pSessionControl->UnregisterAudioSessionNotification(listener);
+            listener->DetachOwner();
+            listener->Release();
+            if (pMeter) {
+                pMeter->Release();
+            }
+            pSessionControl->Release();
+            return;
+        }
+
+        if (FAILED(pSessionControl->RegisterAudioSessionNotification(listener))) {
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it) {
+                    if (it->pControl == pSessionControl) {
+                        m_sessions.erase(it);
+                        break;
+                    }
+                }
+            }
+            listener->DetachOwner();
             listener->Release();
             if (pMeter) {
                 pMeter->Release();
@@ -3987,6 +4068,10 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
                 continue; // Never alter priority of UAC (consent.exe), Windows Hello, or login UI
             }
 
+            if (!IsInteractiveSessionProcess(pid)) {
+                continue;
+            }
+
             HANDLE hProc =
                 OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE,
                             FALSE, pid);
@@ -3995,6 +4080,25 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
                     RecordAccessDeniedImmunity(pid);
                     g_accessDeniedCount.fetch_add(1, std::memory_order_relaxed);
                 }
+                continue;
+            }
+
+            // Anti-PID-recycling TOCTOU guard: verify live image name from the opened handle
+            std::wstring liveName;
+            {
+                wchar_t imgBuf[MAX_PATH]{};
+                DWORD imgLen = ARRAYSIZE(imgBuf);
+                if (QueryFullProcessImageNameW(hProc, 0, imgBuf, &imgLen) &&
+                    imgLen > 0) {
+                    const wchar_t* slash = wcsrchr(imgBuf, L'\\');
+                    liveName = slash ? (slash + 1) : imgBuf;
+                }
+            }
+            if (IsWindhawkProcess(hProc) ||
+                (!liveName.empty() &&
+                 (IsEssentialSystemSecurityProcess(liveName) ||
+                  IsInList(liveName, settings.excludedProcesses)))) {
+                CloseHandle(hProc);
                 continue;
             }
 
@@ -4057,13 +4161,11 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
                 }
             }
 
-            // Foreground processes maintain normal memory priority
-            SetProcessMemoryPriorityHint(hProc, 5 /* MEMORY_PRIORITY_NORMAL */);
-
             // Only elevate if original priority was normal or below
             int origRank = PriorityClassToRank(origPriority);
             if (origRank > 0 && origRank <= PriorityClassToRank(NORMAL_PRIORITY_CLASS)) {
                 if (SetPriorityClass(hProc, targetPriority)) {
+                    SetProcessMemoryPriorityHint(hProc, 5 /* MEMORY_PRIORITY_NORMAL */);
                     SetProcessIoPriorityHint(hProc, targetIo);
 
                     // Assign P-cores to the primary foreground process on hybrid architectures
@@ -4458,50 +4560,58 @@ static void PruneTerminatedSoftTrimmedProcesses() {
 // ---------------------------------------------------------------------------
 
 static BOOL CALLBACK EnumWindowStateProc(HWND hwnd, LPARAM lParam) {
-    auto* map = reinterpret_cast<std::unordered_map<DWORD, WindowState>*>(lParam);
-    if (!IsWindowVisible(hwnd))
-        return TRUE;
-
-    // Exclude cloaked windows (inactive virtual desktops, suspended UWP apps)
-    int cloaked = 0;
-    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
-        cloaked != 0) {
-        return TRUE;
-    }
-
-    // Ignore stub or zero-sized helper windows
-    RECT rc{};
-    if (GetWindowRect(hwnd, &rc)) {
-        if ((rc.right - rc.left) <= 1 || (rc.bottom - rc.top) <= 1) {
+    try {
+        if (!hwnd || !lParam) {
             return TRUE;
         }
-    }
+        auto* map = reinterpret_cast<std::unordered_map<DWORD, WindowState>*>(lParam);
+        if (!IsWindowVisible(hwnd))
+            return TRUE;
 
-    DWORD rawPid = 0;
-    GetWindowThreadProcessId(hwnd, &rawPid);
-    DWORD resolvedPid = GetWindowProcessIdResolved(hwnd);
-
-    auto recordState = [&](DWORD targetPid) {
-        if (targetPid == 0) {
-            return;
+        // Exclude cloaked windows (inactive virtual desktops, suspended UWP apps)
+        int cloaked = 0;
+        if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
+            cloaked != 0) {
+            return TRUE;
         }
-        auto& state = (*map)[targetPid];
-        state.hasVisibleWindow = true;
-        if (IsIconic(hwnd)) {
-            if (!state.hasVisibleNonMinimizedWindow) {
-                state.isMinimized = true;
+
+        // Ignore stub or zero-sized helper windows
+        RECT rc{};
+        if (GetWindowRect(hwnd, &rc)) {
+            if ((rc.right - rc.left) <= 1 || (rc.bottom - rc.top) <= 1) {
+                return TRUE;
             }
-        } else {
-            state.hasVisibleNonMinimizedWindow = true;
-            state.isMinimized = false;
         }
-    };
 
-    recordState(resolvedPid);
-    if (rawPid != resolvedPid && rawPid != 0) {
-        recordState(rawPid);
+        DWORD rawPid = 0;
+        GetWindowThreadProcessId(hwnd, &rawPid);
+        DWORD resolvedPid = GetWindowProcessIdResolved(hwnd);
+
+        auto recordState = [&](DWORD targetPid) {
+            if (targetPid == 0) {
+                return;
+            }
+            auto& state = (*map)[targetPid];
+            state.hasVisibleWindow = true;
+            if (IsIconic(hwnd)) {
+                if (!state.hasVisibleNonMinimizedWindow) {
+                    state.isMinimized = true;
+                }
+            } else {
+                state.hasVisibleNonMinimizedWindow = true;
+                state.isMinimized = false;
+            }
+        };
+
+        recordState(resolvedPid);
+        if (rawPid != resolvedPid && rawPid != 0) {
+            recordState(rawPid);
+        }
+        return TRUE;
+    } catch (...) {
+        Wh_Log(L"[UI] Exception caught in EnumWindowStateProc");
+        return TRUE;
     }
-    return TRUE;
 }
 
 static std::mutex g_windowStateCacheMutex;
@@ -6060,9 +6170,9 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
     if (IsAccessDeniedImmune(pid))
         return result;
 
-    // Request PROCESS_SET_QUOTA only for hard trim operations (soft trim needs only PROCESS_SET_INFORMATION)
+    // Request PROCESS_SET_QUOTA only for hard trim operations (soft trim needs only PROCESS_SET_INFORMATION + SYNCHRONIZE)
     DWORD accessRights =
-        PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION;
+        PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
     if (forceHardTrim || emergency) {
         accessRights |= PROCESS_SET_QUOTA;
     }
@@ -6211,7 +6321,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
                                 if (DuplicateHandle(
                                         GetCurrentProcess(), hProc, GetCurrentProcess(),
                                         &hHeld,
-                                        PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION,
+                                        PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE,
                                         FALSE, 0)) {
                                     g_softTrimmedProcesses[pid] = {hHeld, currentMemPri};
                                 }
@@ -6239,7 +6349,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
                             if (DuplicateHandle(
                                     GetCurrentProcess(), hProc, GetCurrentProcess(),
                                     &hHeld,
-                                    PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION,
+                                    PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE,
                                     FALSE, 0)) {
                                 g_softTrimmedProcesses[pid] = {hHeld, currentMemPri};
                             }
@@ -6954,68 +7064,79 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK /*hook*/, DWORD event,
                                   HWND hwnd, LONG idObject, LONG /*idChild*/,
                                   DWORD /*idEventThread*/,
                                   DWORD /*dwmsEventTime*/) {
-    if (!hwnd || idObject != OBJID_WINDOW)
-        return;
+    try {
+        if (!hwnd || idObject != OBJID_WINDOW)
+            return;
 
-    if (event == EVENT_SYSTEM_FOREGROUND) {
-        HandleForegroundChanged(hwnd);
-    } else if (event == EVENT_SYSTEM_MINIMIZESTART) {
-        DWORD pid = GetWindowProcessIdResolved(hwnd);
-        if (pid != 0) {
-            std::lock_guard<std::mutex> lock(g_focusMapMutex);
-            g_processLastMinimizedTime[pid] = std::chrono::steady_clock::now();
+        if (event == EVENT_SYSTEM_FOREGROUND) {
+            HandleForegroundChanged(hwnd);
+        } else if (event == EVENT_SYSTEM_MINIMIZESTART) {
+            DWORD pid = GetWindowProcessIdResolved(hwnd);
+            if (pid != 0) {
+                std::lock_guard<std::mutex> lock(g_focusMapMutex);
+                g_processLastMinimizedTime[pid] = std::chrono::steady_clock::now();
+            }
+        } else if (event == EVENT_SYSTEM_MINIMIZEEND) {
+            DWORD pid = GetWindowProcessIdResolved(hwnd);
+            if (pid != 0) {
+                std::lock_guard<std::mutex> lock(g_focusMapMutex);
+                g_processLastMinimizedTime.erase(pid);
+            }
         }
-    } else if (event == EVENT_SYSTEM_MINIMIZEEND) {
-        DWORD pid = GetWindowProcessIdResolved(hwnd);
-        if (pid != 0) {
-            std::lock_guard<std::mutex> lock(g_focusMapMutex);
-            g_processLastMinimizedTime.erase(pid);
-        }
+    } catch (...) {
+        Wh_Log(L"[UI] Exception caught in WinEventProc");
     }
 }
 
 static LRESULT CALLBACK PowerWndProc(HWND hwnd, UINT uMsg, WPARAM wParam,
                                      LPARAM lParam) {
-    if (uMsg == WM_POWERBROADCAST) {
-        if (wParam == PBT_APMSUSPEND) {
-            Wh_Log(
-                L"[Power] System entering sleep, restoring priorities and pausing engine");
-            g_systemSuspended.store(true);
-            {
-                std::lock_guard<std::recursive_mutex> lock(g_priorityMutex);
-                RestoreForegroundBoostLocked();
-            }
-            RestoreAllThrottledProcesses();
-        } else if (wParam == PBT_APMRESUMEAUTOMATIC ||
-                   wParam == PBT_APMRESUMESUSPEND) {
-            g_lastResumeTick.store(GetTickCount64(), std::memory_order_release);
-            g_resetSamplesRequested.store(true, std::memory_order_release);
-            Wh_Log(
-                L"[Power] System resumed from sleep, starting 30s warm-up period");
-            auto now = std::chrono::steady_clock::now();
-            {
-                std::lock_guard<std::mutex> lock(g_focusMapMutex);
-                for (auto& entry : g_processLastFocusedTime) {
-                    entry.second = now;
+    try {
+        if (uMsg == WM_POWERBROADCAST) {
+            if (wParam == PBT_APMSUSPEND) {
+                Wh_Log(
+                    L"[Power] System entering sleep, restoring priorities and pausing engine");
+                g_systemSuspended.store(true);
+                {
+                    std::lock_guard<std::recursive_mutex> lock(g_priorityMutex);
+                    RestoreForegroundBoostLocked();
                 }
-                g_processLastMinimizedTime.clear();
-                g_focusSwitchHistory.clear();
+                RestoreAllThrottledProcesses();
+            } else if (wParam == PBT_APMRESUMEAUTOMATIC ||
+                       wParam == PBT_APMRESUMESUSPEND) {
+                g_lastResumeTick.store(GetTickCount64(), std::memory_order_release);
+                g_resetSamplesRequested.store(true, std::memory_order_release);
+                Wh_Log(
+                    L"[Power] System resumed from sleep, starting 30s warm-up period");
+                auto now = std::chrono::steady_clock::now();
+                {
+                    std::lock_guard<std::mutex> lock(g_focusMapMutex);
+                    for (auto& entry : g_processLastFocusedTime) {
+                        entry.second = now;
+                    }
+                    g_processLastMinimizedTime.clear();
+                    g_focusSwitchHistory.clear();
+                }
+                g_systemSuspended.store(false);
+                HWND hFg = GetForegroundWindow();
+                if (hFg) {
+                    HandleForegroundChanged(hFg);
+                }
+                SignalWakeEvent();
             }
-            g_systemSuspended.store(false);
-            HWND hFg = GetForegroundWindow();
-            if (hFg) {
-                HandleForegroundChanged(hFg);
-            }
-            if (g_wakeEvent) {
-                SetEvent(g_wakeEvent);
-            }
+            return TRUE;
         }
-        return TRUE;
+    } catch (...) {
+        Wh_Log(L"[Power] Exception caught in PowerWndProc");
     }
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
 static DWORD WINAPI HookThreadProc(LPVOID) {
+    struct HookThreadExitGuard {
+        ~HookThreadExitGuard() noexcept {
+            g_hookThreadRunning.store(false, std::memory_order_release);
+        }
+    } exitGuard;
     try {
         // Ensure message queue is created immediately so PostThreadMessageW never
         // fails
@@ -7763,9 +7884,7 @@ void WhTool_ModSettingsChanged() {
         RequestPerformancePlanAsync(true);
     }
 
-    if (g_wakeEvent) {
-        SetEvent(g_wakeEvent);
-    }
+    SignalWakeEvent();
 }
 
 void WhTool_ModUninit() {
@@ -7849,10 +7968,7 @@ void WhTool_ModUninit() {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
     }
-    if (g_wakeEvent) {
-        CloseHandle(g_wakeEvent);
-        g_wakeEvent = nullptr;
-    }
+    CloseWakeEventSafe();
     if (g_hookThreadReadyEvent) {
         CloseHandle(g_hookThreadReadyEvent);
         g_hookThreadReadyEvent = nullptr;
