@@ -28,7 +28,7 @@ of the nine layouts switched on by default, next to Windows' own six, and you ca
 
 **Requires Windows 11 with the November 2026 update or later, and Windhawk 1.7.3 or later**,
 including Windhawk 2.0. On an older Windows build the mod stays off, and Windows snaps as it does
-without the mod until you update. It is x64 only, so on an ARM64 device Windhawk does not load it.
+without the mod until you update. It is x64 only: on an ARM64 device it switches itself off at start.
 
 **This version is still in development.** It works, but it has been tested on one Windows build by
 one person. Please report any bug you find. **Reporting a problem** below explains how.
@@ -250,15 +250,14 @@ v1.2: Windows 11 Native Four Column Snap Layout, one extra four-column layout.
 // so installing on 1.7.3 and updating to 2.0 later changes nothing.
 //
 // The mod reads x64 machine code: byte patterns, unwind tables, register conventions. None of
-// that means anything on another architecture. @architecture amd64 says so in the metadata.
-// x86-64 would not: on an ARM64 device it means the ARM64 build, and the repository's
-// compatibility check compiles that build for an x86-64 mod. With amd64 Windhawk builds and loads
-// only the x64 build, and on an ARM64 device the mod does not load at all, because explorer.exe
-// is native ARM64 there. The source still compiles for ARM64, in case a check builds it anyway:
-// the unwind tables are read by their x64 layout (X64Entry below), and Wh_ModInit stops any
-// build where RUNTIME_FUNCTION has another layout before it does anything. Up to build 15 the
-// mod could not say any of this in the metadata, because Windhawk 2.0 does not allow
-// @architecture on a tool mod (one that targets windhawk.exe), and the file had to carry its own
+// that means anything on another architecture. @architecture x86-64 is the 64-bit build, and on
+// an ARM64 device that is the ARM64 build, which the repository's compatibility check compiles
+// too. So the source compiles for ARM64 without an #if: the unwind tables are read by their x64
+// layout (X64Entry below), and Wh_ModInit stops any build where RUNTIME_FUNCTION has another
+// layout before it does anything. Version 1.2 refused ARM64 the same way, at init. amd64 would
+// say x64 only in the metadata, but the validator sends it to manual review. Up to build 15 the
+// mod could not declare an architecture at all, because Windhawk 2.0 does not allow @architecture
+// on a tool mod (one that targets windhawk.exe), and the file had to carry its own
 // guard instead. Targeting only explorer.exe ends that.
 
 #include <windhawk_utils.h>
@@ -2215,7 +2214,9 @@ std::atomic<double> g_barScale{
     0.0};  // the double Windows passes to LoadLayouts, verified
 std::atomic<long> g_barWorkWidth{0};
 // work area of the display the bar is opening on
-unsigned BarBudget() {
+// The most cards the Bar may carry in total, built-in layouts and suggested groups included: the
+// crash ceiling, or fewer when the display's width runs out first.
+unsigned BarCards() {
     // The crash ceiling is unconditional: it applies even when the display cannot be measured,
     // because an unmeasured display is exactly where an unlimited bar would be built.
     unsigned limit = kBarMaxCards;
@@ -2235,6 +2236,13 @@ unsigned BarBudget() {
                 limit = byWidth;
         }
     }
+    return limit;
+}
+// How many custom cards to append. It assumes Windows' own layouts come off the Bar, which is
+// the plan once they are seeded into the user's list (BuiltInsSeeded); TrimBar corrects the
+// count afterwards whenever they stay.
+unsigned BarBudget() {
+    unsigned limit = BarCards();
     // Reserve the bar's own suggested-group cards out of the ceiling. If they alone would fill
     // it there is nothing to give back, but one custom layout is still offered rather than
     // reporting "everything fits", which would remove the ceiling altogether.
@@ -2580,6 +2588,36 @@ bool HideBar(RawVector* vec,
     return allowed && vec->first == base &&
            Compact162(vec, buffer, before, expected, true);
 }
+// The append budget assumes the built-in layouts leave the Bar. They stay when HideBar declines
+// (an incomplete append, a site not found, the move function missing), and before Windows' own
+// layouts have been seeded into the user's list, which is what turns hiding on (g_hide comes
+// from BuiltInsSeeded; there is no setting for it). Then 4 or 6 more cards share the ceiling and the width, and up to 22
+// custom cards next to them would reach the card count that crashed Explorer. So the custom
+// cards at the tail are cut back until every card fits: built-ins, suggested groups and custom
+// together. Custom cards are always the tail, with or without the built-ins in front of them.
+// One custom card is still offered when only the width is short, as BarBudget does; the crash
+// ceiling is never crossed, even if that leaves none.
+void TrimBar(RawVector* vec, RawVector* buffer, SIZE_T native, SIZE_T custom) {
+    if (!g_inSnapBarLoad || !vec || vec != buffer || !custom ||
+        custom > kActive || native > kMaxReasonableLayoutCount ||
+        !DestroyLayout_Original || !vec->first ||
+        reinterpret_cast<ULONG_PTR>(vec->first) % 8 ||
+        GetVectorCount(vec, kSnapLayoutSize) != native + custom)
+        return;
+    const SIZE_T taken = native + g_barSuggestions2142.load();
+    const SIZE_T cards = BarCards();
+    SIZE_T keep = taken < cards ? cards - taken : 1;
+    if (taken + keep > kBarMaxCards)
+        keep = taken < kBarMaxCards ? kBarMaxCards - taken : 0;
+    if (custom <= keep)
+        return;
+    BYTE* base = static_cast<BYTE*>(vec->first);
+    for (SIZE_T i = native + custom; i > native + keep; --i)
+        DestroyLayout_Original(base + (i - 1) * kSnapLayoutSize);
+    vec->last = base + (native + keep) * kSnapLayoutSize;
+    Wh_Log(L"BARFIT194 trimmed native=%zu suggested=%u custom=%zu kept=%zu",
+           native, g_barSuggestions2142.load(), custom, keep);
+}
 // -----------------------------------------------------------------------------
 
 RawVector* __cdecl Layouts_Hook(void* thisPtr, RawVector* returnBuffer) {
@@ -2617,12 +2655,13 @@ RawVector* __cdecl Layouts_Hook(void* thisPtr, RawVector* returnBuffer) {
                 bool complete169 = false;
                 SIZE_T appended175 = 0;
                 patched = AppendPair(result, &complete169, &appended175);
+                bool hidden = false;
                 if (g_hide && call == 1) {
                     const auto caller = reinterpret_cast<ULONG_PTR>(
                         __builtin_return_address(0));
                     // Custom layouts actually on the Bar (grids above nine zones are left out).
                     const SIZE_T expected = g_enabled ? appended175 : 0u;
-                    const bool hidden =
+                    hidden =
                         HideBar(result, returnBuffer, thisPtr, caller, call,
                                 patched && complete169, before, expected);
                     Wh_Log(
@@ -2630,6 +2669,9 @@ RawVector* __cdecl Layouts_Hook(void* thisPtr, RawVector* returnBuffer) {
                         int(hidden), int(complete169), before, expected,
                         GetVectorCount(result, kSnapLayoutSize));
                 }
+                if (patched)
+                    TrimBar(result, returnBuffer, hidden ? 0 : before,
+                            appended175);
             }
             g_snapBarLayoutAppended =
                 g_snapBarLayoutAppended || patched ||
@@ -3917,8 +3959,13 @@ HWND ShellIdToHwnd(unsigned long long id) {
         static_cast<INT_PTR>(static_cast<LONG>(id & 0xFFFFFFFFull)));
 }
 bool OccupancyArranged(HWND hwnd);
-// Keep only bounded, verified placement candidates. The observer invalidates
-// destroyed HWNDs across shell threads. No window API is called under the lock.
+// Keep only bounded, verified placement candidates. No window API is called under the lock.
+// Build 19.4: there is no destroy observer any more. Up to 19.3 an out-of-context
+// EVENT_OBJECT_DESTROY hook for every process cleared entries of closed windows, for the whole
+// session, to serve a table that holds entries only after a guided snap into a custom zone.
+// RecognizeOccupancy, the only reader, already requires the window to exist with the thread and
+// process it was recorded with, so an entry of a closed window, or of an HWND value reused by
+// another window, never matches; it is cleared there, or replaced as the oldest of the sixteen.
 struct OccupancyEntry {
     HWND hwnd = nullptr;
     DWORD pid = 0, tid = 0, ownerTid = 0;
@@ -3933,7 +3980,6 @@ struct OccupancyLock {
 };
 OccupancyEntry g_occupancy[16]{};
 ULONGLONG g_occupancySerial = 0;
-std::atomic<bool> g_occupancyDestroyReady{false};
 void ForgetOccupancy(HWND hwnd) {
     if (!hwnd)
         return;
@@ -3941,34 +3987,6 @@ void ForgetOccupancy(HWND hwnd) {
     for (auto& e : g_occupancy)
         if (e.hwnd == hwnd)
             e = {};
-}
-void CALLBACK OccupancyDestroyed(HWINEVENTHOOK,
-                                 DWORD event,
-                                 HWND hwnd,
-                                 LONG object,
-                                 LONG child,
-                                 DWORD tid,
-                                 DWORD stamp) {
-    if (event != EVENT_OBJECT_DESTROY || object != OBJID_WINDOW || child != 0 ||
-        !hwnd)
-        return;
-    const auto now = GetTickCount64();
-    const auto delay = DWORD(DWORD(now) - stamp);
-    const auto eventAt = now >= delay ? now - delay : 0;
-    bool removed = false;
-    {
-        OccupancyLock lock;
-        for (auto& e : g_occupancy) {
-            // Queued destroy events can predate a fresh registration. Same-tick
-            // ambiguity is handled conservatively by invalidating the entry.
-            if (e.hwnd == hwnd && eventAt >= e.stamp) {
-                e = {};
-                removed = true;
-            }
-        }
-    }
-    if (removed && g_diagLogging.load())
-        WCSL_TRACE(L"OCC152 destroy hwnd=%p tid=%lu", hwnd, tid);
 }
 // v0.2.205: only windows the shell already holds in its arrangement model reach this
 // table's consumer, so every entry comes from a guided path. See the v0.2.204 Windows
@@ -4062,14 +4080,13 @@ bool RecognizeOccupancy(const OccupancyProbe& p) {
     const bool arranged =
         identity && !iconic && !zoomed && OccupancyArranged(p.hwnd);
     // Retain the existing synchronous placement grace, but only confirmed
-    // arranged entries can survive it. No time-based expiry of confirmed
-    // entries while the destroy observer is available.
+    // arranged entries can survive it. No time-based expiry of confirmed entries: the identity
+    // check above is what rejects a closed window (build 19.4).
     const bool pending = !copy.confirmed && age <= 1000;
     const bool provisional = pending && copy.ownerTid == GetCurrentThreadId();
-    const bool durable = g_occupancyDestroyReady.load() || age <= 120000;
     const bool match = identity && !iconic && !zoomed && work && rect &&
-                       durable && (arranged || provisional);
-    const bool retain = identity && !zoomed && durable &&
+                       (arranged || provisional);
+    const bool retain = identity && !zoomed &&
                         (match || (iconic && (copy.confirmed || pending)) ||
                          (!iconic && work && pending));
     bool current = false, reportLong = false;
@@ -4096,10 +4113,10 @@ bool RecognizeOccupancy(const OccupancyProbe& p) {
     if (g_diagLogging.load() &&
         (reportLong || !retain || (match && arranged && !copy.confirmed)))
         WCSL_TRACE(
-            L"OCC152 hwnd=%p age=%llu identity=%d iconic=%d zoomed=%d work=%d rect=%d arranged=%d confirmed=%d pending=%d durable=%d retain=%d current=%d",
+            L"OCC152 hwnd=%p age=%llu identity=%d iconic=%d zoomed=%d work=%d rect=%d arranged=%d confirmed=%d pending=%d retain=%d current=%d",
             p.hwnd, age, int(identity), int(iconic), int(zoomed), int(work),
             int(rect), int(arranged), int(copy.confirmed), int(pending),
-            int(durable), int(retain), int(current));
+            int(retain), int(current));
     SetLastError(saved);
     return match && current;
 }
@@ -5154,8 +5171,13 @@ struct ClickButton {
         gen = d.generation;
         const auto& r = d.selectedWork;
         // v0.2.221.3: 196x46 was a pixel count, so the offer shrank as the display scaled.
-        // The dragged window is over the target zone by now, so its DPI is the right one.
-        UINT dpi196 = GetDpiForWindow(d.hwnd);
+        // Build 19.4: the DPI of the monitor the zone is on. The dragged window's own DPI is 96
+        // for a DPI-unaware app on any monitor, which drew the button at two thirds of its size
+        // on a 150% display.
+        UINT dpi196 = MonitorDpi(
+            MonitorFromRect(&d.selectedWork, MONITOR_DEFAULTTONEAREST));
+        if (!dpi196)
+            dpi196 = GetDpiForWindow(d.hwnd);
         if (dpi196 < 96 || dpi196 > 480)
             dpi196 = 96;
         const int width = MulDiv(196, int(dpi196), 96),
@@ -5853,7 +5875,8 @@ struct History121 {
 History121 g_history121{};
 
 void ObserveUp(const MSG* msg) {
-    if (!msg || !msg->hwnd)
+    // Read only by ReportUp and Stage, both trace (build 19.4).
+    if (!msg || !msg->hwnd || !Diag())
         return;
     const UINT kind = msg->message;
     if (kind != WM_LBUTTONUP && kind != WM_RBUTTONUP &&
@@ -6362,13 +6385,6 @@ DWORD WINAPI DropInputThread(void*) {
                               0, 0, WINEVENT_OUTOFCONTEXT)
             : nullptr;
     Wh_Log(L"MOVE observer ready=%d", moveEnd != nullptr);
-    HWINEVENTHOOK destroy152 =
-        capable ? SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_DESTROY,
-                                  nullptr, OccupancyDestroyed, 0, 0,
-                                  WINEVENT_OUTOFCONTEXT)
-                : nullptr;
-    g_occupancyDestroyReady = destroy152 != nullptr;
-    Wh_Log(L"OCC152 observer ready=%d", destroy152 != nullptr);
     g_inputCapable = capable && !g_dropStopping.load();
     Wh_Log(
         L"DROP observer ready=%d mouse=%d keyboard=%d mouseError=%lu keyboardError=%lu tid=%lu",
@@ -6434,9 +6450,6 @@ DWORD WINAPI DropInputThread(void*) {
     g_dropInputReady = false;
     g_dropObserverTid = 0;
     StopLocationWatch();
-    g_occupancyDestroyReady = false;
-    if (destroy152)
-        UnhookWinEvent(destroy152);
     if (moveEnd)
         UnhookWinEvent(moveEnd);
     return 0;
@@ -7172,6 +7185,10 @@ DWORD WINAPI PreviewThread(void*) {
     g_previewTid = GetCurrentThreadId();
     Wh_Log(L"PREVIEW ready=1 alpha=%u", static_cast<unsigned>(kPreviewAlpha));
     unsigned shown = 0, failedAnchorSeq89 = 0, failedAnchorGen89 = 0;
+    // Build 19.4: a hover the overlay could not be shown for. Up to 19.3 that ended this thread,
+    // and with it the preview, the confirm button and self-placement for the rest of the
+    // session. Now that one hover goes without a preview and the next one tries again.
+    unsigned failedSeq194 = 0, failedGen194 = 0;
     // v0.2.206.5: the live ramp. Thread-local to the preview thread; g_fadeGen is the
     // atomic mirror the wait below reads to stay awake while one is running.
     unsigned fadeGen2065 = 0, fadeSeq2065 = 0;
@@ -7286,6 +7303,7 @@ DWORD WINAPI PreviewThread(void*) {
             shown = 0;
         }
         if (visible && h.custom && h.gen == d.generation && h.seq == d.query &&
+            !(d.generation == failedGen194 && d.query == failedSeq194) &&
             (!shown || !CloseRect(displayed, d.target) ||
              shownSeq != d.query)) {
             const HWND anchor = (d.query == failedAnchorSeq89 &&
@@ -7301,11 +7319,17 @@ DWORD WINAPI PreviewThread(void*) {
                 overlay = next;
                 lastWidth = lastHeight = lastDiameter = 0;
             }
-            const RECT r = PreviewBounds(d.target, d.selectedWork, systemDpi);
+            // Build 19.4: the target monitor's DPI, as for the button. The system DPI is the
+            // primary monitor's at sign-in, and the dragged window's is 96 when it is unaware.
+            UINT zoneDpi = MonitorDpi(
+                MonitorFromRect(&d.selectedWork, MONITOR_DEFAULTTONEAREST));
+            if (!zoneDpi)
+                zoneDpi = systemDpi;
+            const RECT r = PreviewBounds(d.target, d.selectedWork, zoneDpi);
             const int previewWidth = r.right - r.left,
                       previewHeight = r.bottom - r.top;
-            const int diameter = PreviewDiameter(previewWidth, previewHeight,
-                                                 GetDpiForWindow(d.hwnd));
+            const int diameter =
+                PreviewDiameter(previewWidth, previewHeight, zoneDpi);
             if (previewWidth != lastWidth || previewHeight != lastHeight ||
                 diameter != lastDiameter) {
                 const bool useSystem94 =
@@ -7317,8 +7341,17 @@ DWORD WINAPI PreviewThread(void*) {
                     if (!region || !SetWindowRgn(overlay, region, TRUE)) {
                         if (region)
                             DeleteObject(region);
-                        Wh_Log(L"PREVIEW region failed");
-                        break;
+                        Wh_Log(L"PREVIEW region failed gen=%u seq=%u",
+                               d.generation, d.query);
+                        failedGen194 = d.generation;
+                        failedSeq194 = d.query;
+                        lastWidth = lastHeight = lastDiameter = 0;
+                        if (shown) {
+                            ShowWindow(overlay, SW_HIDE);
+                            endFade2065();
+                            shown = 0;
+                        }
+                        continue;
                     }
                     // Windows owns the successful region.
                 }
@@ -7425,7 +7458,12 @@ DWORD WINAPI PreviewThread(void*) {
                     shown = 0;
                     continue;
                 }
-                break;
+                failedGen194 = d.generation;
+                failedSeq194 = d.query;
+                ShowWindow(overlay, SW_HIDE);
+                endFade2065();
+                shown = 0;
+                continue;
             }
         }
         POINT pt{};
@@ -8277,8 +8315,8 @@ void DropEnd(void* provider, unsigned generation) {
     const bool readablePointer = GetCursorPos(&pt);
     const bool cursor = readablePointer && PtInRect(&d.boundary, pt);
     const bool pointerOK = readablePointer && ReleasePointerValid(d, pt);
-    Wh_Log(L"POINTER build=2.0.0 gen=%u valid=%d insideNow=%d", generation,
-           pointerOK, cursor);
+    Wh_Log(L"POINTER build=%ls gen=%u valid=%d insideNow=%d", WH_MOD_VERSION,
+           generation, pointerOK, cursor);
     const auto now = GetTickCount64();
     bool identity = tid && tid == d.tid && pid == d.pid && IsWindow(d.hwnd);
     bool timing = d.released && now >= d.releasedAt &&
@@ -9229,7 +9267,6 @@ void TraceProcess(HWND target) {
         known ? int(fp == pid) : -1);
     SetLastError(saved);
 }
-thread_local HWND g_failedWindow = nullptr;
 HRESULT __cdecl PositionWindow_Hook(void* self,
                                     HWND hwnd,
                                     const RECT* target,
@@ -9260,7 +9297,6 @@ HRESULT __cdecl PositionWindow_Hook(void* self,
     SetLastError(saved);
     const HRESULT hr = PositionWindow_Original(self, hwnd, target, flags);
     const DWORD error = GetLastError();
-    g_failedWindow = hr == HRESULT_FROM_WIN32(5023) ? hwnd : nullptr;
     Shell(hwnd, hr);
     WCSL_TRACE(L"POS window exit hwnd=%p hr=0x%08lX", hwnd,
                static_cast<unsigned long>(hr));
@@ -9323,7 +9359,6 @@ HRESULT __cdecl ShellGuidedSnap_Hook(void* self,
     if (matched)
         RememberOccupancy(id, request, request.selected);
     g_failure = {};
-    ScopedValue<HWND> failureScope124(g_failedWindow, nullptr);
     const auto start116 = GetTickCount64();
     Route path134{ShellIdToHwnd(id)};
     HRESULT hr;
@@ -9798,13 +9833,14 @@ void HandleShellTraceIfLoaded(bool apply) {
     // the two drag getters, DesktopSnap). They are set only while the DiagnosticLogging setting
     // is on; changing it reloads the mod. Every other hook here feeds a feature, whatever its
     // flag is called: the "lifecycle" hooks report drag start and end, the "arrangement" hooks
-    // carry the custom-zone substitution, and PositionWindow, Anchor and Assist record state
-    // the Snap Assist and occupancy paths read.
+    // carry the custom-zone substitution, and Anchor and Assist record state the Snap Assist and
+    // occupancy paths read. Build 19.4: PositionWindow joins the trace hooks. What it records
+    // (the route, the hotkey route, the failed window) is read only by trace code.
     const bool trace = Diag();
     const ShellHookPlan plan[] = {
         PlanHook(&Active123_Original, Active123_Hook, activeSites123),
         PlanHook(&PositionWindow_Original, PositionWindow_Hook,
-                 kTracePositionFailure && posSites),
+                 kTracePositionFailure && posSites && trace),
         PlanHook(&PositionService_Original, PositionService_Hook,
                  kTracePositionFailure && posSites && trace),
         PlanHook(&DragEnd_Original, DragEnd_Hook,
@@ -10685,15 +10721,18 @@ inline Entries Shipped2216() {
     }
     return out;
 }
-// Every value this mod owns. The reset deletes exactly these and nothing else.
+// Every value the reset deletes: the user's layouts and the seeding flags, nothing else.
+// Compat216 is not among them (build 19.4). Explorer writes it only when its verdict changes, so
+// deleting it hid the editor's compatibility warning until Explorer or the mod restarted.
 constexpr const wchar_t* kStoredValues2216[] = {
-    L"Store171",       L"StoreGen171",    L"StoreLKG171", L"StoreDamaged171",
-    L"BuiltInsSeeded", L"ShowcaseSeeded", L"Compat216",
+    L"Store171",        L"StoreGen171",    L"StoreLKG171",
+    L"StoreDamaged171", L"BuiltInsSeeded", L"ShowcaseSeeded",
 };
 // v0.2.187 clipboard exchange: JSON only (nothing released, so no older
 // formats). A small strict JSON reader (RFC 8259 values, depth and size
 // limits) keeps the editor free of other libraries and is host-tested.
-constexpr wchar_t kModVersion[] = L"2.0.0";  // equals @version (tests)
+constexpr wchar_t kModVersion[] =
+    WH_MOD_VERSION;  // Windhawk sets it from @version
 constexpr wchar_t kExportFormat[] = L"windows-11-custom-snap-layouts";
 constexpr int kExportVersion = 1;
 struct Json {
@@ -11204,15 +11243,17 @@ BOOL ExplorerModInit() {
     Wh_Log(L"LIST161 active=%u", g_list.count);
     ApplyProfile();
     Session(L"init");
-    Wh_Log(L"HANDOFF build=2.0.0");
+    Wh_Log(L"HANDOFF build=%ls", WH_MOD_VERSION);
     Wh_Log(L"GEOM129 columns=%u rows=%u releaseGrid=%d", kPrototypeColumns,
            kPrototypeRows, int(kReleaseGrid));
-    DWORD timeout126 = 0;
-    const BOOL read126 =
-        SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, &timeout126, 0);
-    Wh_Log(L"START126 timeoutKnown=%d foregroundLockMs=%lu", int(read126 != 0),
-           timeout126);
-    Timeout(read126, timeout126);
+    if (Diag()) {
+        DWORD timeout126 = 0;
+        const BOOL read126 = SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT,
+                                                   0, &timeout126, 0);
+        Wh_Log(L"START126 timeoutKnown=%d foregroundLockMs=%lu",
+               int(read126 != 0), timeout126);
+        Timeout(read126, timeout126);
+    }
 
     Wh_Log(L">");
     HMODULE stateUser = GetModuleHandleW(L"user32.dll");
@@ -11222,7 +11263,9 @@ BOOL ExplorerModInit() {
                           : nullptr;
     Wh_Log(L"STATE ready=%d", g_arrangedQuery != nullptr);
     HandleShellTraceIfLoaded(false);
-    if (kTracePositionFailure) {
+    // Build 19.4: trace only. What this hook records feeds the route report and the position
+    // sample, and both are read only with the logging setting on.
+    if (kTracePositionFailure && Diag()) {
         HMODULE user = GetModuleHandleW(L"user32.dll");
         auto api = user ? GetProcAddress(user, "ShellSetWindowPos") : nullptr;
         // The export is a jmp [rip+disp32] thunk into the import table. Its shape is checked;
@@ -11955,7 +11998,11 @@ struct State {
     Color accent{255, 0, 120, 212};
     RECT work{0, 0, 1920, 1032};
 };
-State g;
+// Build 19.4: never destroyed. The editor process always ends with ExitProcess, and by then the
+// UI thread that owns the XAML objects in here is gone; releasing them from the exiting thread
+// can crash or hang on the way out. The process is ending, so nothing needs to be freed.
+// https://github.com/ramensoftware/windhawk/wiki/Global-objects-and-process-shutdown
+[[clang::no_destroy]] State g;
 
 // ---- store access -------------------------------------------------------
 bool ReadStore(Entries& out) {
@@ -14647,7 +14694,7 @@ BOOL EditorProcessInit() {
         Wh_Log(L"HOST016 entry point hook refused");
         ExitProcess(1);
     }
-    Wh_Log(L"TOOL171 init build=2.0.0 pid=%lu open=%d card=%u",
+    Wh_Log(L"TOOL171 init build=%ls pid=%lu open=%d card=%u", WH_MOD_VERSION,
            GetCurrentProcessId(), int(g_hostOpen), g_hostCard);
     return TRUE;
 }
@@ -14655,8 +14702,8 @@ BOOL EditorProcessInit() {
 
 BOOL Wh_ModInit() {
     using namespace host016;
-    // Only the x64 build is meant to exist (@architecture amd64). Should another one ever be
-    // built and loaded, it stops here: nothing below has been verified on it.
+    // Only the x64 build is supported. On an ARM64 device Windhawk builds and loads the ARM64
+    // build (@architecture x86-64), and it stops here: nothing below has been verified on it.
     if constexpr (!kX64Unwind) {
         Wh_Log(L"HOST016 not an x64 build, mod off");
         return FALSE;
