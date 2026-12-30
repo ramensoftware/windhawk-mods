@@ -2,7 +2,7 @@
 // @id              lock-screen-all-monitors
 // @name            Lock Screen All Monitors
 // @description     Wallpaper on every monitor at the lock and password screens: Windows' own, or your images or videos spanned or one per monitor, moving together with the mouse
-// @version         0.9.6
+// @version         0.9.7
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -61,19 +61,6 @@ wallpaper to be drawn on every monitor. With **Fade in from the screen** off
 (it's on by default), there's no fade at the lock and no picture of the screen
 is taken.
 
-## Windows lock picture (optional)
-
-**Set the Windows lock picture** (off by default) makes the main monitor's part
-your real lock picture, so Windows' own screens show it too. Your picture is saved
-in the mod's storage first, and put back when you turn the setting off or turn
-off or remove the mod (or, after a crash, the next time the mod starts).
-Windows spotlight or a slideshow comes back as a plain picture: turn it on again
-in Settings. A picture you pick in Settings while this is on is kept as yours.
-
-**Signed-out media** also sets the lock picture, from a sign-out or restart to
-your next sign-in, the same way. A video gives its first frame there (Windows'
-lock picture can't move), and so does a video for **Set the Windows lock picture**.
-
 ## Password screen
 
 Windows draws it in `LogonUI.exe`, which Windhawk leaves alone by default. To include it:
@@ -98,7 +85,8 @@ screen part off until you change a setting.
   only show its frames. Those pass through memory, never the disk.
 - The cut media (and the debug log, if on) are kept in your own private subfolder
   of the mod's storage folder.
-- Signed-out media: shown after a sign-out or restart, main monitor only.
+- After a sign-out or a restart, until somebody signs in, the sign-in screen is
+  Windows' own.
 */
 // ==/WindhawkModReadme==
 
@@ -185,12 +173,6 @@ screen part off until you change a setting.
   - signin: Password screen
   - lock: Lock screen
   - both: Both
-- lockPicture: false
-  $name: Set the Windows lock picture
-  $description: Windows' own screens show the mod's media too (a video's first frame). Yours is saved, and put back when this or the mod is turned off
-- signedOutImage: ""
-  $name: Signed-out media
-  $description: Full path to an image or a video (its first frame). Main monitor after you sign out or restart, the others stay black. Set as the lock picture while signed out; yours comes back at the next sign-in
 - debugLog: false
   $name: Debug log
   $description: Also writes logs to your subfolder of the mod's storage folder
@@ -246,9 +228,7 @@ screen part off until you change a setting.
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
-#include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Storage.Streams.h>
-#include <winrt/Windows.System.UserProfile.h>
 #include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -2091,8 +2071,8 @@ struct Manifest {
     std::vector<uint32_t> effectColors;  // Own smoke and fire colors (none: built in).
     std::string mainBlur;      // The main monitor's blurred picture (file).
     RECT box{};
-    // Travel cut into the main monitor's lock picture, so Windows' own
-    // background can be scaled back to 1:1 and moved.
+    // Travel cut into the main monitor's picture, so it can be scaled back to
+    // 1:1 and moved.
     int mainMarginX = 0, mainMarginY = 0;
     std::vector<PaneSpec> panes;
 };
@@ -3964,8 +3944,8 @@ RECT MainRect(const std::vector<Display>& list) {
     return list.empty() ? RECT{} : list[0].rect;
 }
 
-// How much bigger than the main monitor its lock picture is (the travel
-// margin, same shape as the monitor). Windows fits it to the monitor, so
+// How much bigger than the main monitor its picture is (the travel margin,
+// same shape as the monitor). Windows' page fits it to the monitor, so
 // until the mod scales it back it shows 1/k of full size.
 double MainPictureScale(const Manifest& m, const RECT& main) {
     if (Width(main) <= 0 || Height(main) <= 0 || (!m.mainMarginX && !m.mainMarginY))
@@ -6963,23 +6943,6 @@ bool SavePng(IWICImagingFactory* wic, const std::wstring& path, const Image& ima
            SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
 }
 
-bool SetLockPicture(const std::wstring& path) {
-    try {
-        auto file =
-            winrt::Windows::Storage::StorageFile::GetFileFromPathAsync(path).get();
-        winrt::Windows::System::UserProfile::LockScreen::SetImageFileAsync(file)
-            .get();
-        Trace(L"Lock picture set: %s", path.c_str());
-        return true;
-    } catch (const winrt::hresult_error& e) {
-        Trace(L"Lock picture failed: 0x%08X %s", uint32_t(e.code().value),
-              e.message().c_str());
-    } catch (...) {
-        Trace(L"Lock picture failed");
-    }
-    return false;
-}
-
 void RemoveOldFiles(const std::wstring& dir, unsigned gen) {
     wchar_t keep[32];
     swprintf(keep, 32, L"g%u-", gen);
@@ -7105,341 +7068,6 @@ void WriteText(const std::wstring& path, const std::wstring& text) {
     }
 }
 
-// ---- The Windows lock screen picture. Left alone unless "Set the Windows
-// lock picture" is on, or a "Signed-out picture" is set (from a sign-out to
-// the next sign-in). Before the mod sets one, the user's own is saved in their
-// folder (original-lock.*) and what the mod set is noted (lock-picture.txt).
-// The user's own goes back when the setting is off: once the mod unloads, or
-// when the helper starts (after a crash or a sign-out).
-namespace wsp = winrt::Windows::System::UserProfile;
-
-constexpr const wchar_t* kLockMarkFile = L"lock-picture.txt";
-SRWLOCK g_lockPictureLock = SRWLOCK_INIT;  // The prep thread and a sign-out.
-std::atomic<bool> g_sessionEnding{false};  // Windows is ending the session.
-
-struct LockMark {
-    std::wstring uri;      // The picture the mod set, as Windows reports it.
-    uint64_t mainSig = 0;  // The cut's (0: the signed-out picture).
-};
-
-LockMark ReadLockMark() {
-    LockMark mark;
-    std::wstring text = ReadText(g_dir + kLockMarkFile);
-    size_t end = text.find(L'\n');
-    mark.uri = text.substr(0, end);
-    if (end != std::wstring::npos)
-        mark.mainSig = wcstoull(text.c_str() + end + 1, nullptr, 16);
-    return mark;
-}
-
-void WriteLockMark(const std::wstring& uri, uint64_t mainSig) {
-    wchar_t sig[32];
-    swprintf(sig, 32, L"%llx", static_cast<unsigned long long>(mainSig));
-    WriteText(g_dir + kLockMarkFile, uri + L"\n" + sig + L"\n");
-}
-
-std::wstring CurrentLockPicture() {
-    try {
-        if (auto uri = wsp::LockScreen::OriginalImageFile())
-            return uri.RawUri().c_str();
-    } catch (...) {
-    }
-    return L"";
-}
-
-// Whether Windows shows a picture the mod set: the one it noted, or one of
-// its cuts. Can't tell (no file): whatever the note says.
-bool LockPictureIsOurs(const std::wstring& current, const LockMark& mark) {
-    if (current.empty())
-        return !mark.uri.empty();
-    if (current == mark.uri)
-        return true;
-    std::wstring lower = current;
-    for (auto& c : lower)
-        c = wchar_t(towlower(c));
-    return lower.find(L"lock-screen-all-monitors") != std::wstring::npos &&
-           lower.find(L"-main.png") != std::wstring::npos;
-}
-
-void DeleteMatching(const std::wstring& pattern) {
-    WIN32_FIND_DATAW data;
-    HANDLE find = FindFirstFileW((g_dir + pattern).c_str(), &data);
-    if (find == INVALID_HANDLE_VALUE)
-        return;
-    do {
-        DeleteFileW((g_dir + data.cFileName).c_str());
-    } while (FindNextFileW(find, &data));
-    FindClose(find);
-}
-
-// The saved copy of the user's own picture, or empty.
-std::wstring SavedLockPicture() {
-    WIN32_FIND_DATAW data;
-    HANDLE find = FindFirstFileW((g_dir + L"original-lock.*").c_str(), &data);
-    if (find == INVALID_HANDLE_VALUE)
-        return L"";
-    FindClose(find);
-    return g_dir + data.cFileName;
-}
-
-// Saves the picture Windows shows now (the user's own), bytes as they are.
-bool SaveLockPicture() {
-    try {
-        std::vector<uint8_t> bytes;
-        // The user's own put back earlier: Windows' note still points at the
-        // mod's copy (renamed restored-lock.*). Its bytes, not Windows' cache
-        // (re-encoded each time), so the picture never degrades.
-        std::wstring current = CurrentLockPicture();
-        size_t at = current.rfind(L"original-lock.");
-        if (at != std::wstring::npos && at > 0 &&
-            (current[at - 1] == L'\\' || current[at - 1] == L'/') &&
-            current.find(L"lock-screen-all-monitors") != std::wstring::npos) {
-            std::wstring kept = g_dir + L"restored-lock" + current.substr(current.rfind(L'.'));
-            HANDLE in = CreateFileW(kept.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-            LARGE_INTEGER size{};
-            if (in != INVALID_HANDLE_VALUE) {
-                DWORD read = 0;
-                if (GetFileSizeEx(in, &size) && size.QuadPart >= 16 &&
-                    size.QuadPart <= (256ll << 20)) {
-                    bytes.resize(size_t(size.QuadPart));
-                    if (!ReadFile(in, bytes.data(), DWORD(bytes.size()), &read, nullptr) ||
-                        read != bytes.size())
-                        bytes.clear();
-                }
-                CloseHandle(in);
-            }
-        }
-        if (bytes.empty()) {
-            auto stream = wsp::LockScreen::GetImageStream();
-            if (!stream || !stream.Size() || stream.Size() > (256ull << 20))
-                return false;
-            winrt::Windows::Storage::Streams::DataReader reader(stream.GetInputStreamAt(0));
-            uint32_t got = reader.LoadAsync(uint32_t(stream.Size())).get();
-            if (got < 16)
-                return false;
-            bytes.resize(got);
-            reader.ReadBytes(bytes);
-        }
-        uint32_t got = uint32_t(bytes.size());
-        const uint8_t* b = bytes.data();
-        const wchar_t* ext = L".jpg";
-        if (!memcmp(b, "\x89PNG", 4))
-            ext = L".png";
-        else if (b[0] == 'B' && b[1] == 'M')
-            ext = L".bmp";
-        else if (!memcmp(b, "GIF8", 4))
-            ext = L".gif";
-        else if (!memcmp(b, "II*\0", 4) || !memcmp(b, "MM\0*", 4))
-            ext = L".tif";
-        else if (!memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WEBP", 4))
-            ext = L".webp";
-        std::wstring temp = g_dir + L"saving-lock.tmp";
-        HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                                  FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (file == INVALID_HANDLE_VALUE)
-            return false;
-        DWORD written = 0;
-        bool ok = WriteFile(file, b, got, &written, nullptr) && written == got;
-        CloseHandle(file);
-        DeleteMatching(L"original-lock.*");
-        DeleteMatching(L"restored-lock.*");
-        if (!ok || !MoveFileExW(temp.c_str(), (g_dir + L"original-lock" + ext).c_str(),
-                                MOVEFILE_REPLACE_EXISTING)) {
-            DeleteFileW(temp.c_str());
-            return false;
-        }
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
-// Puts the user's own picture back, if the mod's is still the one shown (a
-// picture the user picked since stays). Kept as restored-lock.* (Windows'
-// note of the picture points at it).
-void RestoreLockPicture() {
-    std::wstring saved = SavedLockPicture();
-    if (saved.empty())
-        return;
-    std::wstring current = CurrentLockPicture();
-    if (LockPictureIsOurs(current, ReadLockMark()) || current.empty()) {
-        if (!SetLockPicture(saved))
-            return;  // Kept for the next try.
-        Trace(L"Your own lock picture is back");
-        DeleteMatching(L"restored-lock.*");
-        MoveFileExW(saved.c_str(),
-                    (g_dir + L"restored-lock" + saved.substr(saved.rfind(L'.'))).c_str(),
-                    MOVEFILE_REPLACE_EXISTING);
-    } else {
-        Trace(L"The lock picture was changed since the mod set one; leaving it");
-        DeleteFileW(saved.c_str());
-    }
-    DeleteFileW((g_dir + kLockMarkFile).c_str());
-}
-
-// Sets a picture as the lock picture, the user's own saved first (never
-// without), and notes it.
-bool SetOurLockPicture(const std::wstring& path, uint64_t mainSig) {
-    std::wstring current = CurrentLockPicture();
-    if (!LockPictureIsOurs(current, ReadLockMark())) {
-        if (!SaveLockPicture()) {
-            Trace(L"Can't save your lock picture; leaving it");
-            return false;
-        }
-        Trace(L"Your lock picture saved (%s)", current.empty() ? L"no file" : current.c_str());
-    }
-    if (!SetLockPicture(path))
-        return false;
-    std::wstring now = CurrentLockPicture();
-    WriteLockMark(now.empty() ? path : now, mainSig);
-    return true;
-}
-
-// The prep thread (a multithreaded apartment), after each look at the
-// pictures: the main monitor's cut as the lock picture with the setting on,
-// else the user's own back.
-void KeepLockPicture() {
-    AcquireSRWLockExclusive(&g_lockPictureLock);
-    try {
-        if (!Wh_GetIntSetting(L"lockPicture")) {
-            RestoreLockPicture();
-        } else if (Manifest m; ReadManifest(g_dir, m) && m.gen) {
-            wchar_t name[32];
-            swprintf(name, 32, L"g%u-main.png", m.gen);
-            std::wstring path = g_dir + name;
-            std::wstring current = CurrentLockPicture();
-            LockMark mark = ReadLockMark();
-            bool same = LockPictureIsOurs(current, mark) && mark.mainSig == m.mainSig &&
-                        (current.empty() || current == mark.uri);
-            if (!same && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES)
-                SetOurLockPicture(path, m.mainSig);
-        }
-    } catch (...) {
-        Trace(L"Lock picture check failed");
-    }
-    ReleaseSRWLockExclusive(&g_lockPictureLock);
-}
-
-// The setting "Signed-out media": Windows shows it on the main monitor after
-// a sign-out or restart (the sign-in screen with nobody signed in). A video
-// gives its first frame, cut ahead as signed-out.png (Windows' lock picture
-// can't be a video). Empty when not set, not there, or not cut yet.
-constexpr const wchar_t* kSignedOutStill = L"signed-out.png";
-constexpr const wchar_t* kSignedOutNote = L"signed-out.txt";
-
-std::wstring SignedOutPicture() {
-    std::wstring path = NormalizePath(StringSetting(L"signedOutImage"));
-    if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
-        return L"";
-    if (!IsVideoPath(path))
-        return path;
-    std::wstring still = g_dir + kSignedOutStill;
-    return ReadText(g_dir + kSignedOutNote) == path + L"|" + FileInfo(path) &&
-                   GetFileAttributesW(still.c_str()) != INVALID_FILE_ATTRIBUTES
-               ? still
-               : L"";
-}
-
-// The prep thread: a video as the signed-out media has its first frame cut
-// as a picture ahead of a sign-out (there are only seconds then).
-void PrepareSignedOutStill() {
-    std::wstring path = NormalizePath(StringSetting(L"signedOutImage"));
-    std::wstring still = g_dir + kSignedOutStill, note = g_dir + kSignedOutNote;
-    if (path.empty() || !IsVideoPath(path) ||
-        GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        if (GetFileAttributesW(note.c_str()) != INVALID_FILE_ATTRIBUTES) {
-            DeleteFileW(still.c_str());
-            DeleteFileW(note.c_str());
-        }
-        return;
-    }
-    std::wstring key = path + L"|" + FileInfo(path);
-    if (ReadText(note) == key && GetFileAttributesW(still.c_str()) != INVALID_FILE_ATTRIBUTES)
-        return;
-    try {
-        com_ptr<IWICImagingFactory> wic;
-        Decoded frame;
-        Image image;
-        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                    IID_PPV_ARGS(wic.put()))) ||
-            !DecodeVideoStill(wic.get(), path, frame))
-            return;
-        image.width = frame.width;
-        image.height = frame.height;
-        image.pixels.resize(size_t(frame.width) * frame.height);
-        if (FAILED(frame.bitmap->CopyPixels(nullptr, frame.width * 4,
-                                            UINT(image.pixels.size() * 4),
-                                            reinterpret_cast<BYTE*>(image.pixels.data()))) ||
-            !SavePng(wic.get(), still, image)) {
-            Trace(L"Can't cut the signed-out media's first frame");
-            return;
-        }
-        WriteText(note, key);
-        Trace(L"Signed-out media: its first frame cut (%ux%u)", image.width, image.height);
-    } catch (...) {
-    }
-}
-
-bool g_signedOutPictureSet = false;  // Controller thread.
-
-// A job still running after its wait; the helper waits for it at unload.
-HANDLE g_lockPictureJob = nullptr;
-
-void WaitLockPictureJob() {
-    if (g_lockPictureJob) {
-        WaitForSingleObject(g_lockPictureJob, INFINITE);
-        CloseHandle(g_lockPictureJob);
-        g_lockPictureJob = nullptr;
-    }
-}
-
-// Runs a lock picture job on a thread of its own in a multithreaded
-// apartment (WinRT waits need one), waiting at most `ms` for it.
-void RunLockPictureJob(void (*job)(), DWORD ms) {
-    WaitLockPictureJob();
-    HANDLE thread = CreateThread(
-        nullptr, 0,
-        [](void* p) -> DWORD {
-            HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-            reinterpret_cast<void (*)()>(p)();
-            if (SUCCEEDED(co))
-                CoUninitialize();
-            return 0;
-        },
-        reinterpret_cast<void*>(job), 0, nullptr);
-    if (!thread)
-        return;
-    if (WaitForSingleObject(thread, ms) != WAIT_OBJECT_0) {
-        Trace(L"Lock picture still being set after %lu ms; going on", ms);
-        g_lockPictureJob = thread;
-        return;
-    }
-    CloseHandle(thread);
-}
-
-// Windows is ending the session (sign-out, restart, shut down): the
-// signed-out picture becomes the lock picture, which Windows keeps for its
-// sign-in screen. The helper puts things back when it starts after the next
-// sign-in. At most 4 s (Windows waits 5 before it says an app holds up the
-// sign-out).
-void SetSignedOutPicture() {
-    if (g_signedOutPictureSet || SignedOutPicture().empty())
-        return;
-    g_signedOutPictureSet = true;
-    Trace(L"Session ending: lock picture -> signed-out picture");
-    RunLockPictureJob(
-        [] {
-            AcquireSRWLockExclusive(&g_lockPictureLock);
-            try {
-                SetOurLockPicture(SignedOutPicture(), 0);
-            } catch (...) {
-            }
-            ReleaseSRWLockExclusive(&g_lockPictureLock);
-        },
-        4000);
-}
-
 bool Prepare(bool force) {
     Plan plan = MakePlan();
     if (plan.displays.empty())
@@ -7519,7 +7147,7 @@ bool Prepare(bool force) {
     POINT center{(mainRect.left + mainRect.right) / 2, (mainRect.top + mainRect.bottom) / 2};
     std::vector<std::pair<std::wstring, Decoded>> decoded;
     std::vector<VideoCut> videoCuts;
-    std::wstring lockPicture;
+    bool mainPicture = false;
     double started = ClockMs();
     for (size_t i = 0; i < displays.size(); ++i)
         Trace(L"Display %d: %s (%ld,%ld,%ld,%ld), media %s", int(i + 1),
@@ -7580,12 +7208,12 @@ bool Prepare(bool force) {
                             spec.blur = name;
                     }
                 } else {
-                    // With the travel margin: Windows fits it to the monitor,
-                    // and the mod scales Windows' background back to 1:1 and
-                    // moves it like the others.
+                    // With the travel margin: the page fits it to the monitor,
+                    // and the mod scales it back to 1:1 and moves it like the
+                    // others.
                     snprintf(name, sizeof(name), "g%u-main.png", m.gen);
                     if (SavePng(wic.get(), dir + Widen(name), slice))
-                        lockPicture = dir + Widen(name);
+                        mainPicture = true;
                     // Raw too, for the covers drawn over it for a moment
                     // (the lock coming on, Windows fading LockApp's page).
                     snprintf(name, sizeof(name), "g%u-%zu.raw", m.gen, i);
@@ -7630,7 +7258,7 @@ bool Prepare(bool force) {
         anyFiles = anyFiles || !p.full.empty();
     for (const auto& p : old.panes)
         oldFiles = oldFiles || !p.full.empty();
-    if (!anyFiles && lockPicture.empty())
+    if (!anyFiles && !mainPicture)
         g_prepRetry = true;  // Maybe Windows doesn't know the wallpaper yet.
     if (!anyFiles && haveOld && oldFiles) {
         g_prepRetry = true;
@@ -9523,19 +9151,6 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                 !g_veil->Reveal(false))
                 g_veil->Drop();
             return 0;
-        case WM_QUERYENDSESSION:
-            SetSignedOutPicture();
-            return TRUE;
-        case WM_ENDSESSION:
-            if (wp) {
-                g_sessionEnding = true;  // No putting the picture back at unload.
-            } else if (g_signedOutPictureSet) {
-                // Called off: the lock picture as it was.
-                Trace(L"Session end called off; lock picture as before");
-                g_signedOutPictureSet = false;
-                SetEvent(g_helper.prepWake);
-            }
-            return 0;
     }
     return DefWindowProcW(window, msg, wp, lp);
 }
@@ -9555,8 +9170,6 @@ DWORD WINAPI PrepThread(void*) {
             if (controller)
                 PostMessageW(controller, kManifestMessage, 0, 0);
         }
-        KeepLockPicture();
-        PrepareSignedOutStill();
         // A change that hasn't held yet, or a wallpaper Windows doesn't know
         // yet: a few more tries, then wait for the next event.
         retries = g_prepRetry ? retries + 1 : 0;
@@ -11827,11 +11440,11 @@ void HookBackground(const wux::FrameworkElement& fe,
 
 // ---- LockApp's own picture. Windows draws the lock picture behind LockApp
 // (explorer's lock backstop); LockApp's picture elements stay empty (0x0, no
-// source: its tree from the user's PC, 2026-12-01). So the mod lays a copy of
-// the same picture (the lock picture it set, g<gen>-main.png) at the bottom
-// of LockApp's page, under the clock, and moves that. Now and then (a slow
-// start at a lock) LockApp fills BackgroundImageNoPassword itself, over a
-// black LockScreenContent: then the mod's cut goes in that (ShowOwnSource).
+// source: its tree from the user's PC, 2026-12-01). So the mod lays its own
+// cut for the main monitor (g<gen>-main.png) at the bottom of LockApp's page,
+// under the clock, and moves that. Now and then (a slow start at a lock)
+// LockApp fills BackgroundImageNoPassword itself, over a black
+// LockScreenContent: then the mod's cut goes in that (ShowOwnSource).
 constexpr GUID IID_BufferByteAccess = {
     0x905a0fef, 0xbc53, 0x11df, {0x8c, 0x49, 0x00, 0x1e, 0x4f, 0xc6, 0x86, 0xda}};
 struct IBufferByteAccessLocal : IUnknown {
@@ -12869,8 +12482,8 @@ HANDLE LaunchHelper(const wchar_t* why) {
 // Starts the helper, and starts it again when it's gone. Windows closes it
 // with the other programs when a shutdown or sign-out begins, and it stays
 // closed if that's then called off: no lock had its wallpaper until the next
-// sign-in. Not while the session is ending: a new helper would put the lock
-// picture back, and the signed-out one is to stay.
+// sign-in. Not while the session is ending: Windows would only close a new one
+// too.
 DWORD WINAPI WatchThread(void*) {
     constexpr int kCalm = 8, kTries = 6;  // Seconds with no session end; in a row.
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
@@ -13091,19 +12704,6 @@ void Wh_ModUninit() {
         StopWatch();
     if (g_kind == Kind::Helper) {
         HelperUninit();
-        WaitLockPictureJob();  // A signed-out picture still being set.
-        // The mod is turned off or removed: the user's own lock picture back.
-        if (!g_sessionEnding)
-            RunLockPictureJob(
-                [] {
-                    AcquireSRWLockExclusive(&g_lockPictureLock);
-                    try {
-                        RestoreLockPicture();
-                    } catch (...) {
-                    }
-                    ReleaseSRWLockExclusive(&g_lockPictureLock);
-                },
-                4000);  // A new helper (an update) waits 5 s for this one.
         ExitProcess(0);
     }
     if (g_kind == Kind::SignIn || g_kind == Kind::LockApp) {
