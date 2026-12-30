@@ -88,6 +88,7 @@ The following settings can be configured through mod settings:
 
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <string>
 #include <unordered_set>
 #include <mutex>
@@ -201,6 +202,7 @@ struct RepeaterEntry {
     winrt::event_token elementPreparedToken;
     winrt::event_token elementIndexChangedToken;
     winrt::event_token elementClearingToken;
+    winrt::event_token layoutUpdatedToken;
 };
 std::vector<RepeaterEntry> g_repeaters;
 
@@ -264,8 +266,16 @@ void RegisterRepeater(const FrameworkElement& repeater) {
     if (found) return;
 
     auto weak = winrt::make_weak(repeater);
-    auto changed = [weak](auto const&, auto const&) {
+    auto dirty = std::make_shared<bool>(false);
+    auto markDirty = [dirty](auto const&, auto const&) {
+            *dirty = true;
+        };
+
+    auto layoutUpdatedToken = itemsRepeater.LayoutUpdated(
+        [weak, dirty](auto const&, auto const&) {
             if (g_unloading) return;
+            if (!*dirty) return;
+            *dirty = false;
 
             try {
                 auto repeater = weak.get();
@@ -274,17 +284,18 @@ void RegisterRepeater(const FrameworkElement& repeater) {
             } catch (...) {
                 LogException(__FUNCTION__);
             }
-        };
+        });
 
-    auto elementPreparedToken = itemsRepeater.ElementPrepared(changed);
-    auto elementIndexChangedToken = itemsRepeater.ElementIndexChanged(changed);
-    auto elementClearingToken = itemsRepeater.ElementClearing(changed);
+    auto elementPreparedToken = itemsRepeater.ElementPrepared(markDirty);
+    auto elementIndexChangedToken = itemsRepeater.ElementIndexChanged(markDirty);
+    auto elementClearingToken = itemsRepeater.ElementClearing(markDirty);
 
     g_repeaters.push_back({
         weak,
         elementPreparedToken,
         elementIndexChangedToken,
-        elementClearingToken
+        elementClearingToken,
+        layoutUpdatedToken
     });
 }
 
@@ -316,6 +327,7 @@ void UnregisterLayoutHandlers() {
                     itemsRepeater.ElementPrepared(entry.elementPreparedToken);
                     itemsRepeater.ElementIndexChanged(entry.elementIndexChangedToken);
                     itemsRepeater.ElementClearing(entry.elementClearingToken);
+                    itemsRepeater.LayoutUpdated(entry.layoutUpdatedToken);
                 })
             ).get();
         } catch (...) {
