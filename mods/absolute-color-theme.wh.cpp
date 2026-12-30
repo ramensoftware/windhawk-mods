@@ -2,11 +2,13 @@
 // @id              absolute-color-theme
 // @name            Absolute Color Theme (UWP Icons + Selection & Accent)
 // @description     Pick any HEX color to unify Windows 11 selection/accent colors (locked against resets) and redirect UWP/Store/Settings PNG icons to a themed cache without modifying system files.
-// @version         1.1.0
+// @version         1.1.1
 // @author          Seniireeshk0
 // @github          https://github.com/Seniireeshk0
 // @include         StartMenuExperienceHost.exe
 // @include         ShellExperienceHost.exe
+// @include         SearchHost.exe
+// @include         SearchApp.exe
 // @include         explorer.exe
 // @compilerOptions -ladvapi32 -luser32 -lgdi32 -lwtsapi32
 // ==/WindhawkMod==
@@ -233,17 +235,21 @@ static void ApplySelectionAndAccentNative(const std::wstring& hexStr) {
     SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"ColorizationColor", argb);
     SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"ColorizationAfterglow", argb);
     SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", L"AccentColorMenu", abgr);
+    SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\History\\Colors", L"ColorHistory0", abgr & 0x00FFFFFF);
 
-    // 8-shade Windows 11 AccentPalette
-    double lums[8] = {0.95, 0.86, 0.75, 0.58, 0.48, 0.37, 0.25, 0.16};
+    // 8-shade Windows 11 AccentPalette (Light2 at index 1 is the primary Dark Mode accent for toggles/buttons/pills)
+    double lums[8] = {0.84, 0.72, 0.63, 0.54, 0.43, 0.33, 0.23, 0.14};
+    double palSat = std::min(std::max(s * 1.45, 0.62), 0.80);
     BYTE pal[32] = {};
     for (int i = 0; i < 8; i++) {
-        Rgb c = HslToRgb(h, std::min(s, 0.58), lums[i]);
+        Rgb c = HslToRgb(h, palSat, lums[i]);
         pal[i * 4 + 0] = c.r;
         pal[i * 4 + 1] = c.g;
         pal[i * 4 + 2] = c.b;
         pal[i * 4 + 3] = 0;
     }
+    DWORD abgrStart = ((DWORD)0xFF << 24) | ((DWORD)pal[4 * 4 + 2] << 16) | ((DWORD)pal[4 * 4 + 1] << 8) | pal[4 * 4 + 0];
+    SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", L"StartColorMenu", abgrStart);
     HKEY hAcc = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
                         0, nullptr, 0, KEY_SET_VALUE, nullptr, &hAcc, nullptr) == ERROR_SUCCESS) {
@@ -501,7 +507,7 @@ BOOL Wh_ModInit() {
     void* pCreateFile2 = (void*)GetProcAddress(hKernelBase, "CreateFile2");
     if (pCreateFileW) Wh_SetFunctionHook(pCreateFileW, (void*)CreateFileW_Hook, (void**)&CreateFileW_Original);
     if (pCreateFile2) Wh_SetFunctionHook(pCreateFile2, (void*)CreateFile2_Hook, (void**)&CreateFile2_Original);
-    Wh_Log(L"absolute-color-theme 1.1.0 initialized (color=%ls)", g_settings.accentColor.c_str());
+    Wh_Log(L"absolute-color-theme 1.1.1 initialized (color=%ls)", g_settings.accentColor.c_str());
     return TRUE;
 }
 
@@ -523,5 +529,5 @@ void Wh_ModUninit() {
     if (g_brHighlight) { DeleteObject(g_brHighlight); g_brHighlight = nullptr; }
     if (g_brHotlight) { DeleteObject(g_brHotlight); g_brHotlight = nullptr; }
     if (g_brMenuHilight) { DeleteObject(g_brMenuHilight); g_brMenuHilight = nullptr; }
-    Wh_Log(L"absolute-color-theme 1.1.0 uninitialized");
+    Wh_Log(L"absolute-color-theme 1.1.1 uninitialized");
 }
