@@ -431,7 +431,7 @@ static LRESULT CALLBACK CallWndProcHook(int nCode,
                 nullptr, std::memory_order_acq_rel);
             if (param) {
                 HANDLE doneEvent = param->doneEvent;
-                if (!param->executed && param->proc) {
+                if (param->proc) {
                     param->executed = true;
                     try {
                         param->proc(param->procParam);
@@ -505,8 +505,12 @@ bool RunFromWindowThread(HWND hWnd,
     }
 
     DWORD_PTR sendRes = 0;
-    SendMessageTimeoutW(hWnd, msg, 0, 0, SMTO_ABORTIFHUNG | SMTO_NORMAL,
-                        timeoutMs, &sendRes);
+    if (timeoutMs == INFINITE) {
+        SendMessageW(hWnd, msg, 0, 0);
+    } else {
+        SendMessageTimeoutW(hWnd, msg, 0, 0, SMTO_ABORTIFHUNG | SMTO_NORMAL,
+                            timeoutMs, &sendRes);
+    }
 
     if (!g_runFromWindowThreadPending.exchange(nullptr,
                                                std::memory_order_acq_rel)) {
@@ -2488,6 +2492,8 @@ DWORD WINAPI AudioMonitorThread(LPVOID /*lpParam*/) {
             return 0;
         }
 
+        constexpr int kMaxDispatchRetries = 5;
+        int consecutiveDispatchFailures = 0;
         HANDLE handles[] = {g_audioStopEvent, g_audioChangeEvent};
         while (WaitForMultipleObjects(ARRAYSIZE(handles), handles, FALSE,
                                       INFINITE) == WAIT_OBJECT_0 + 1) {
@@ -2500,10 +2506,11 @@ DWORD WINAPI AudioMonitorThread(LPVOID /*lpParam*/) {
 
             HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
             if (!hTaskbarWnd) {
+                consecutiveDispatchFailures = 0;
                 continue;
             }
 
-            RunFromWindowThread(
+            bool applied = RunFromWindowThread(
                 hTaskbarWnd,
                 [](void* param) {
                     if (g_unloading) {
@@ -2561,6 +2568,26 @@ DWORD WINAPI AudioMonitorThread(LPVOID /*lpParam*/) {
                     }
                 },
                 &state, 2000);
+
+            if (applied) {
+                consecutiveDispatchFailures = 0;
+            } else if (!g_unloading.load(std::memory_order_acquire)) {
+                if (consecutiveDispatchFailures < kMaxDispatchRetries) {
+                    ++consecutiveDispatchFailures;
+                    if (WaitForSingleObject(g_audioStopEvent, 500) ==
+                        WAIT_TIMEOUT) {
+                        SetEvent(g_audioChangeEvent);
+                    } else {
+                        break;
+                    }
+                } else {
+                    Wh_Log(
+                        L"AudioMonitorThread: taskbar thread unresponsive "
+                        L"after %d retries",
+                        kMaxDispatchRetries);
+                    consecutiveDispatchFailures = 0;
+                }
+            }
         }
 
         enumerator->UnregisterEndpointNotificationCallback(client.get());
@@ -2630,12 +2657,7 @@ void LoadSettings() {
 
     auto elementPosition =
         WindhawkUtils::StringSetting::make(L"elementPosition");
-    WindhawkUtils::StringSetting iconPosFallback;
     std::wstring_view ep = elementPosition.get();
-    if (ep.empty()) {
-        iconPosFallback = WindhawkUtils::StringSetting::make(L"iconPosition");
-        ep = iconPosFallback.get();
-    }
     g_settings.elementPosition =
         (ep == L"left") ? ElementPosition::left : ElementPosition::right;
 
@@ -3082,7 +3104,7 @@ void Wh_ModBeforeUninit() {
 
     bool cleanedUp = false;
     for (int attempt = 0; attempt < 5; ++attempt) {
-        if (RunFromTaskbarThread(cleanupTask, 15000)) {
+        if (RunFromTaskbarThread(cleanupTask, INFINITE)) {
             cleanedUp = true;
             break;
         }
@@ -3103,15 +3125,21 @@ void Wh_ModUninit() {
 void Wh_ModSettingsChanged() {
     Wh_Log(L">");
 
-    if (!RunFromTaskbarThread([](void*) {
-            LoadSettings();
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (hTaskbarWnd) {
+        RunFromWindowThread(
+            hTaskbarWnd,
+            [](void*) {
+                LoadSettings();
 
-            SafeXamlCall([] {
-                UpdateAllVolumeLayouts();
-                RefreshVolumeIcons();
-                ApplyVolumeIconViewsWidth();
-            });
-        })) {
+                SafeXamlCall([] {
+                    UpdateAllVolumeLayouts();
+                    RefreshVolumeIcons();
+                    ApplyVolumeIconViewsWidth();
+                });
+            },
+            nullptr, INFINITE);
+    } else {
         LoadSettings();
     }
 }
