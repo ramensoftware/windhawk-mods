@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              notepad-acrylic
 // @name            Notepad Acrylic
-// @description     Gives Windows 11 Notepad a modern Acrylic, Mica, Mica Alt, or Blur backdrop behind the whole window, with adjustable editor transparency and crisp opaque text.
+// @description     Gives Windows 11 Notepad a modern Acrylic, Mica, Mica Alt, or Blur backdrop behind the whole window, with adjustable editor transparency and crisp opaque text, plus an optional caret outline and a faint current-line highlight.
 // @version         1.0.0
 // @author          Mason Herrick
 // @github          https://github.com/masonherrick
@@ -29,6 +29,12 @@ Gives the built-in Windows 11 tabbed Notepad a modern translucent look:
   on the alpha surface.
 - **Light and dark mode**: Automatically follows the Notepad/Windows theme, or
   can be forced to Dark or Light.
+- **Caret outline and width**: Draws the text caret with a thin contrasting
+  outline and a configurable minimum width (3 px by default), so it stays
+  visible on the translucent background. A thicker Windows text cursor
+  (Settings > Accessibility > Text cursor) is kept.
+- **Current line highlight**: Draws a faint band behind the line with the
+  cursor (5% by default). The band is hidden while text is selected.
 
 A more transparent editor (0% tint):
 
@@ -97,7 +103,7 @@ mods at the same time.
   $description: Extra tint over the editor. 0 is see-through; 100 is solid.
 - theme: auto
   $name: Theme
-  $description: Color theme for the backdrop and editor tint.
+  $description: Color theme for the backdrop and editor tint. Should match Notepad's own theme; forcing the opposite theme leaves Notepad's text colors unchanged, which can make text hard to read.
   $options:
   - auto: Follow Windows / Notepad
   - dark: Dark
@@ -107,7 +113,7 @@ mods at the same time.
   $description: Opacity of a faint band behind the line with the cursor. 0 turns it off.
 - caretWidth: 3
   $name: Caret width
-  $description: Width of the text caret in pixels (1-6).
+  $description: Minimum width of the text caret in pixels (1-6). If the Windows text cursor thickness (Settings > Accessibility > Text cursor) is larger, that thicker width is used.
 - caretColor: auto
   $name: Caret color
   $description: Auto is white in dark mode and black in light mode. Accent uses the Windows accent color.
@@ -120,8 +126,6 @@ mods at the same time.
 */
 // ==/WindhawkModSettings==
 
-#include <cstddef>
-
 #include <windhawk_utils.h>
 
 #include <windows.h>
@@ -131,6 +135,7 @@ mods at the same time.
 #include <d2d1.h>
 #include <dwrite.h>
 #include <dwmapi.h>
+#include <richedit.h>
 
 #include <atomic>
 #include <cmath>
@@ -201,12 +206,39 @@ thread_local RECT g_caretRect = {};
 thread_local float g_paintDpiScale = 1.0f;
 thread_local bool g_paintHasSelection = false;
 thread_local bool g_paintTextDrawn = false;
+// Baselines (DIPs) of glyph runs drawn during the current editor paint.
+constexpr int kMaxBaselines = 64;
+thread_local float g_paintBaselines[kMaxBaselines];
+thread_local int g_paintBaselineCount = 0;
+
+void NoteBaseline(float y) {
+    if (!g_inEditorPaint) {
+        return;
+    }
+    for (int i = 0; i < g_paintBaselineCount; i++) {
+        if (fabsf(g_paintBaselines[i] - y) < 0.5f) {
+            return;
+        }
+    }
+    if (g_paintBaselineCount < kMaxBaselines) {
+        g_paintBaselines[g_paintBaselineCount++] = y;
+    }
+}
 
 struct BandState {
     RECT line = {};
     bool valid = false;
 };
 std::unordered_map<HWND, BandState> g_lastBands;
+// Font line height per editor window, in window pixels. Filled on first use
+// and dropped on WM_SETFONT, DPI changes, and window destruction.
+std::unordered_map<HWND, int> g_fontLineHeights;
+// Last full-height caret seen per editor, used as the line height when the
+// caret is short (for example on an empty line).
+std::unordered_map<HWND, int> g_fullCaretHeights;
+// Line spacing measured from the baselines of text drawn in the editor, in
+// window pixels. It follows the zoom level, unlike the GDI font metrics.
+std::unordered_map<HWND, int> g_measuredLineHeights;
 
 enum ACCENT_STATE {
     ACCENT_DISABLED = 0,
@@ -297,6 +329,10 @@ struct MainWindowState {
     bool capturedBackdrop = false;
     bool capturedDarkMode = false;
     bool capturedMargins = false;
+    // Set only when Notepad itself passed the value through a DWM call.
+    bool observedBackdrop = false;
+    bool observedDarkMode = false;
+    bool observedMargins = false;
     bool subclassed = false;
 };
 
@@ -412,6 +448,7 @@ void StoreNotepadBackdrop(HWND hwnd, DWORD backdropType) {
     MainWindowState& state = EnsureMainWindowStateLocked(hwnd);
     state.backdropType = backdropType;
     state.capturedBackdrop = true;
+    state.observedBackdrop = true;
 }
 
 void StoreNotepadDarkMode(HWND hwnd, BOOL darkMode) {
@@ -419,6 +456,7 @@ void StoreNotepadDarkMode(HWND hwnd, BOOL darkMode) {
     MainWindowState& state = EnsureMainWindowStateLocked(hwnd);
     state.immersiveDarkMode = darkMode;
     state.capturedDarkMode = true;
+    state.observedDarkMode = true;
 }
 
 void StoreNotepadMargins(HWND hwnd, const MARGINS& margins) {
@@ -426,6 +464,7 @@ void StoreNotepadMargins(HWND hwnd, const MARGINS& margins) {
     MainWindowState& state = EnsureMainWindowStateLocked(hwnd);
     state.margins = margins;
     state.capturedMargins = true;
+    state.observedMargins = true;
 }
 
 bool GetStoredNotepadDarkMode(HWND hwnd, BOOL* darkMode) {
@@ -520,8 +559,14 @@ bool GetCaretRectInEditor(HWND editor, RECT* out) {
 }
 
 
-constexpr UINT kRefreshCaretMsg = WM_APP + 0x4E41;
-constexpr UINT_PTR kResizeRedrawTimer = 0x4E42;
+// Registered once in Wh_ModInit. A fixed WM_APP offset could land in the
+// RegisterWindowMessage range and collide with another component's message.
+UINT g_refreshCaretMsg = 0;
+// Pointer-valued timer ID, so it can't collide with a timer Notepad sets on
+// its own editor window.
+char g_resizeRedrawTimerAnchor = 0;
+const UINT_PTR kResizeRedrawTimer =
+    reinterpret_cast<UINT_PTR>(&g_resizeRedrawTimerAnchor);
 
 using CreateCaret_t = BOOL(WINAPI*)(HWND, HBITMAP, int, int);
 CreateCaret_t CreateCaret_Original = nullptr;
@@ -609,7 +654,13 @@ BOOL WINAPI CreateCaret_Hook(HWND hwnd, HBITMAP bitmap, int width, int height) {
 
     HBITMAP oldOurs = nullptr;
     HBITMAP useBitmap = bitmap;
+    // caretWidth is a minimum: keep a thicker caret that Notepad asks for,
+    // such as the Windows text cursor thickness (up to 20).
+    int requestedWidth = width > 0 ? width : 1;
     int useWidth = ScaledCaretWidth(hwnd);
+    if (requestedWidth > useWidth) {
+        useWidth = requestedWidth;
+    }
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         CaretState& state = g_carets[hwnd];
@@ -719,10 +770,6 @@ BOOL WINAPI CreateCaret_Hook(HWND hwnd, HBITMAP bitmap, int width, int height) {
     return ok;
 }
 
-BOOL WINAPI SetCaretPos_Hook(int x, int y);
-
-void RestoreCaretOnUiThread(HWND hwnd);
-
 void RefreshCaretOnUiThread(HWND hwnd) {
     if (!IsWindow(hwnd) || !IsEditorWindow(hwnd)) {
         return;
@@ -814,12 +861,62 @@ void RequestCaretRefresh() {
     }
     for (HWND hwnd : editors) {
         if (IsWindow(hwnd)) {
-            PostMessageW(hwnd, kRefreshCaretMsg, 0, 0);
+            PostMessageW(hwnd, g_refreshCaretMsg, 0, 0);
         }
     }
 }
 
-void RestoreMainWindow(HWND hwnd, const MainWindowState& state);
+// Puts back the backdrop state Notepad had before the mod changed it. Used
+// on unload and while high contrast is on. Only values observed from
+// Notepad's own DWM calls are written back; anything else goes to the system
+// default, and unobserved margins are left alone rather than guessed.
+// hooksInstalled is true while the DWM hooks are still in place, so the
+// original functions are used to avoid re-entering the hooks.
+void RestoreNotepadBackdrop(HWND hwnd, bool hooksInstalled) {
+    MainWindowState state;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto it = g_mainWindows.find(hwnd);
+        if (it != g_mainWindows.end()) {
+            state = it->second;
+        }
+    }
+
+    if (g_SetWindowCompositionAttribute) {
+        ACCENT_POLICY policy = {};
+        policy.AccentState = ACCENT_DISABLED;
+        WINDOWCOMPOSITIONATTRIBDATA data = {kWcaAccentPolicy, &policy,
+                                            sizeof(policy)};
+        g_SetWindowCompositionAttribute(hwnd, &data);
+    }
+
+    BOOL darkMode = state.observedDarkMode ? state.immersiveDarkMode : FALSE;
+    DWORD backdropType =
+        state.observedBackdrop ? state.backdropType : kDwmSbtAuto;
+
+    if (hooksInstalled) {
+        if (DwmSetWindowAttribute_Original) {
+            DwmSetWindowAttribute_Original(hwnd, kDwmUseImmersiveDarkMode,
+                                           &darkMode, sizeof(darkMode));
+            DwmSetWindowAttribute_Original(hwnd, kDwmSystemBackdropType,
+                                           &backdropType, sizeof(backdropType));
+        }
+        if (state.observedMargins && DwmExtendFrameIntoClientArea_Original) {
+            DwmExtendFrameIntoClientArea_Original(hwnd, &state.margins);
+        }
+    } else {
+        DwmSetWindowAttribute(hwnd, kDwmUseImmersiveDarkMode, &darkMode,
+                              sizeof(darkMode));
+        DwmSetWindowAttribute(hwnd, kDwmSystemBackdropType, &backdropType,
+                              sizeof(backdropType));
+        if (state.observedMargins) {
+            DwmExtendFrameIntoClientArea(hwnd, &state.margins);
+        }
+    }
+
+    RedrawWindow(hwnd, nullptr, nullptr,
+                 RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+}
 
 void ApplyBackdrop(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) {
@@ -827,37 +924,8 @@ void ApplyBackdrop(HWND hwnd) {
     }
 
     if (HighContrastActive()) {
-        MainWindowState state;
-        {
-            std::lock_guard<std::mutex> lock(g_mutex);
-            auto it = g_mainWindows.find(hwnd);
-            if (it != g_mainWindows.end()) {
-                state = it->second;
-            }
-        }
         // Leave Notepad's own backdrop alone while high contrast is on.
-        if (g_SetWindowCompositionAttribute) {
-            ACCENT_POLICY policy = {};
-            policy.AccentState = ACCENT_DISABLED;
-            WINDOWCOMPOSITIONATTRIBDATA data = {kWcaAccentPolicy, &policy,
-                                                sizeof(policy)};
-            g_SetWindowCompositionAttribute(hwnd, &data);
-        }
-        BOOL darkMode = state.capturedDarkMode ? state.immersiveDarkMode : FALSE;
-        DWORD backdropType =
-            state.capturedBackdrop ? state.backdropType : kDwmSbtAuto;
-        MARGINS margins = state.capturedMargins ? state.margins : MARGINS{};
-        if (DwmSetWindowAttribute_Original) {
-            DwmSetWindowAttribute_Original(hwnd, kDwmUseImmersiveDarkMode,
-                                           &darkMode, sizeof(darkMode));
-            DwmSetWindowAttribute_Original(hwnd, kDwmSystemBackdropType,
-                                           &backdropType, sizeof(backdropType));
-        }
-        if (DwmExtendFrameIntoClientArea_Original) {
-            DwmExtendFrameIntoClientArea_Original(hwnd, &margins);
-        }
-        RedrawWindow(hwnd, nullptr, nullptr,
-                     RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+        RestoreNotepadBackdrop(hwnd, true);
         return;
     }
 
@@ -959,6 +1027,9 @@ struct ClipEntry {
 constexpr int kMaxClips = 16;
 thread_local ClipEntry g_clips[kMaxClips];
 thread_local int g_clipCount = 0;
+// Pushes that weren't recorded (past the cap, or without a rect). Their pops
+// are counted here so they don't remove recorded entries.
+thread_local int g_clipOverflow = 0;
 thread_local bool g_clipTargetIsDC = false;
 
 void NotePushClip(ID2D1RenderTarget* target,
@@ -970,11 +1041,15 @@ void NotePushClip(ID2D1RenderTarget* target,
         g_clips[g_clipCount].mode = mode;
         g_clips[g_clipCount].dc = g_clipTargetIsDC;
         g_clipCount++;
+    } else {
+        g_clipOverflow++;
     }
 }
 
 void NotePopClip() {
-    if (g_clipCount > 0) {
+    if (g_clipOverflow > 0) {
+        g_clipOverflow--;
+    } else if (g_clipCount > 0) {
         g_clipCount--;
     }
 }
@@ -1091,40 +1166,7 @@ bool FillSpansTargetWidth(ID2D1RenderTarget* target,
            rect.right - rect.left >= size.width * 0.95f;
 }
 
-// The current-line band is full width and hugs the caret: Notepad draws it a
-// little taller than the caret, with a small margin above and below. Partial
-// background repaints use the same color, but they either miss the caret or
-// extend well past it (for example down to the bottom of the editor).
-bool IsCurrentLineFill(ID2D1RenderTarget* target, const D2D1_RECT_F& rect) {
-    if (!g_haveCaret || !FillSpansTargetWidth(target, rect) ||
-        FillCoversMostOfTarget(target, rect)) {
-        return false;
-    }
-
-    float scale = g_paintDpiScale;
-    float caretTop = g_caretRect.top * scale;
-    float caretBottom = g_caretRect.bottom * scale;
-    float caretHeight = caretBottom - caretTop;
-    if (caretHeight <= 0.0f) {
-        return false;
-    }
-
-    float caretMiddle = (caretTop + caretBottom) * 0.5f;
-    if (caretMiddle < rect.top || caretMiddle > rect.bottom) {
-        return false;
-    }
-
-    float margin = caretHeight * 1.25f;
-    if (rect.top < caretTop - margin || rect.bottom > caretBottom + margin) {
-        return false;
-    }
-
-    float fillHeight = rect.bottom - rect.top;
-    return fillHeight <= caretHeight * 3.0f;
-}
-
-
-int FontLineHeightPx(HWND hwnd) {
+int MeasureFontLineHeightPx(HWND hwnd) {
     if (!hwnd) {
         return 0;
     }
@@ -1152,9 +1194,96 @@ int FontLineHeightPx(HWND hwnd) {
     return height;
 }
 
-// One line high, aligned to the top of the system caret. On an empty line the
-// caret can be only a few pixels tall, so use the larger of the caret height
-// and the font's line height.
+int FontLineHeightPx(HWND hwnd) {
+    if (!hwnd) {
+        return 0;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto it = g_fontLineHeights.find(hwnd);
+        if (it != g_fontLineHeights.end()) {
+            return it->second;
+        }
+    }
+    int height = MeasureFontLineHeightPx(hwnd);
+    if (height > 0) {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_fontLineHeights[hwnd] = height;
+    }
+    return height;
+}
+
+void ForgetLineHeight(HWND hwnd) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_fontLineHeights.erase(hwnd);
+    g_fullCaretHeights.erase(hwnd);
+    g_measuredLineHeights.erase(hwnd);
+}
+
+// The editor draws with DirectWrite and scales the caret with the zoom level,
+// while the GDI font from WM_GETFONT doesn't change with zoom. So the line
+// height comes from the caret whenever the caret has its full height. On an
+// empty line the caret can be only a few pixels tall; then the last full
+// caret height seen in this editor is used, and the font height only if no
+// full caret has been seen yet.
+int MeasuredLineHeightPx(HWND hwnd) {
+    if (!hwnd) {
+        return 0;
+    }
+    std::lock_guard<std::mutex> lock(g_mutex);
+    auto it = g_measuredLineHeights.find(hwnd);
+    return it != g_measuredLineHeights.end() ? it->second : 0;
+}
+
+int LineHeightPx(HWND hwnd, int caretPx) {
+    int measured = MeasuredLineHeightPx(hwnd);
+    if (measured > 0) {
+        // The measured spacing follows zoom. A caret taller than the spacing
+        // (unusual) still wins so the band covers the caret.
+        return caretPx > measured ? caretPx : measured;
+    }
+
+    int fontPx = FontLineHeightPx(hwnd);
+    int cached = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto it = g_fullCaretHeights.find(hwnd);
+        if (it != g_fullCaretHeights.end()) {
+            cached = it->second;
+        }
+    }
+
+    bool fullCaret;
+    if (cached > 0) {
+        // A short caret on an empty line is far below the line height; small
+        // differences come from rounding at different zoom levels.
+        fullCaret = caretPx * 4 >= cached * 3;
+    } else {
+        // No full caret seen yet. At 100% zoom the caret is about as tall as
+        // the font's line, so treat a caret close to it as full.
+        fullCaret = fontPx <= 0 || caretPx * 5 >= fontPx * 4;
+    }
+
+    if (fullCaret && caretPx > 0) {
+        if (caretPx != cached) {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_fullCaretHeights[hwnd] = caretPx;
+        }
+        // Keep the previous look at 100% zoom, where the font line can be a
+        // little taller than the caret.
+        if (fontPx > caretPx && caretPx * 5 >= fontPx * 4) {
+            return fontPx;
+        }
+        return caretPx;
+    }
+
+    if (cached > 0) {
+        return cached;
+    }
+    return fontPx > caretPx ? fontPx : caretPx;
+}
+
+// One line high, aligned to the top of the system caret.
 bool GetCaretLineRect(ID2D1RenderTarget* target, D2D1_RECT_F* out) {
     if (!g_haveCaret) {
         return false;
@@ -1163,9 +1292,9 @@ bool GetCaretLineRect(ID2D1RenderTarget* target, D2D1_RECT_F* out) {
     float top = g_caretRect.top * scale;
     float bottom = g_caretRect.bottom * scale;
     int caretPx = g_caretRect.bottom - g_caretRect.top;
-    int fontPx = FontLineHeightPx(g_paintingEditorHwnd);
-    if (fontPx > caretPx) {
-        bottom = top + fontPx * scale;
+    int linePx = LineHeightPx(g_paintingEditorHwnd, caretPx);
+    if (linePx > caretPx) {
+        bottom = top + linePx * scale;
     }
     if (bottom - top <= 0.5f) {
         return false;
@@ -1273,6 +1402,26 @@ DrawGlyphRun_t DrawGlyphRun_DC_Original = nullptr;
 DrawTextLayout_t DrawTextLayout_Hwnd_Original = nullptr;
 DrawTextLayout_t DrawTextLayout_DC_Original = nullptr;
 
+void NoteLayoutBaselines(D2D1_POINT_2F origin, IDWriteTextLayout* layout);
+
+void NoteLayoutBaselines(D2D1_POINT_2F origin, IDWriteTextLayout* layout) {
+    if (!layout) {
+        return;
+    }
+    DWRITE_LINE_METRICS lines[32];
+    UINT32 count = 0;
+    if (FAILED(layout->GetLineMetrics(lines, ARRAYSIZE(lines), &count)) ||
+        count == 0) {
+        NoteBaseline(origin.y);
+        return;
+    }
+    float y = origin.y;
+    for (UINT32 i = 0; i < count; i++) {
+        NoteBaseline(y + lines[i].baseline);
+        y += lines[i].height;
+    }
+}
+
 void STDMETHODCALLTYPE DrawGlyphRun_Hwnd_Hook(ID2D1RenderTarget* self,
                                               D2D1_POINT_2F baseline,
                                               const DWRITE_GLYPH_RUN* run,
@@ -1280,6 +1429,7 @@ void STDMETHODCALLTYPE DrawGlyphRun_Hwnd_Hook(ID2D1RenderTarget* self,
                                               DWRITE_MEASURING_MODE mode) {
     if (g_inEditorPaint) {
         g_paintTextDrawn = true;
+        NoteBaseline(baseline.y);
     }
     DrawGlyphRun_Hwnd_Original(self, baseline, run, brush, mode);
 }
@@ -1291,6 +1441,7 @@ void STDMETHODCALLTYPE DrawGlyphRun_DC_Hook(ID2D1RenderTarget* self,
                                             DWRITE_MEASURING_MODE mode) {
     if (g_inEditorPaint) {
         g_paintTextDrawn = true;
+        NoteBaseline(baseline.y);
     }
     DrawGlyphRun_DC_Original(self, baseline, run, brush, mode);
 }
@@ -1302,6 +1453,7 @@ void STDMETHODCALLTYPE DrawTextLayout_Hwnd_Hook(ID2D1RenderTarget* self,
                                                 D2D1_DRAW_TEXT_OPTIONS options) {
     if (g_inEditorPaint) {
         g_paintTextDrawn = true;
+        NoteLayoutBaselines(origin, layout);
     }
     DrawTextLayout_Hwnd_Original(self, origin, layout, brush, options);
 }
@@ -1313,6 +1465,7 @@ void STDMETHODCALLTYPE DrawTextLayout_DC_Hook(ID2D1RenderTarget* self,
                                               D2D1_DRAW_TEXT_OPTIONS options) {
     if (g_inEditorPaint) {
         g_paintTextDrawn = true;
+        NoteLayoutBaselines(origin, layout);
     }
     DrawTextLayout_DC_Original(self, origin, layout, brush, options);
 }
@@ -1619,13 +1772,10 @@ void HookD2D() {
 }
 
 bool EditorHasSelection(HWND hwnd) {
-    struct LocalCharRange {
-        LONG cpMin;
-        LONG cpMax;
-    } range = {};
+    CHARRANGE range = {};
     range.cpMin = -1;
     range.cpMax = -1;
-    SendMessageW(hwnd, 0x0434, 0, reinterpret_cast<LPARAM>(&range));
+    SendMessageW(hwnd, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&range));
     if (range.cpMin >= 0 && range.cpMax >= 0) {
         return range.cpMin != range.cpMax;
     }
@@ -1651,9 +1801,9 @@ void RememberAndInvalidateStaleBand(HWND hwnd) {
                        g_currentLineHighlight.load() > 0;
     if (haveCurrent) {
         current = g_caretRect;
-        int fontPx = FontLineHeightPx(hwnd);
-        if (fontPx > current.bottom - current.top) {
-            current.bottom = current.top + fontPx;
+        int linePx = LineHeightPx(hwnd, current.bottom - current.top);
+        if (linePx > current.bottom - current.top) {
+            current.bottom = current.top + linePx;
         }
         current.left = client.left;
         current.right = client.right;
@@ -1717,9 +1867,9 @@ BOOL WINAPI SetCaretPos_Hook(int x, int y) {
         RECT client = {};
         GetClientRect(caretHwnd, &client);
         RECT stale = before;
-        int fontPx = FontLineHeightPx(caretHwnd);
-        if (fontPx > stale.bottom - stale.top) {
-            stale.bottom = stale.top + fontPx;
+        int linePx = LineHeightPx(caretHwnd, stale.bottom - stale.top);
+        if (linePx > stale.bottom - stale.top) {
+            stale.bottom = stale.top + linePx;
         }
         stale.left = client.left;
         stale.right = client.right;
@@ -1752,7 +1902,9 @@ BOOL WINAPI SetCaretPos_Hook(int x, int y) {
 void BeginEditorPaint(HWND hwnd) {
     g_inEditorPaint = true;
     g_clipCount = 0;
+    g_clipOverflow = 0;
     g_paintTextDrawn = false;
+    g_paintBaselineCount = 0;
     g_paintingEditorHwnd = hwnd;
     HWND root = GetAncestor(hwnd, GA_ROOT);
     g_paintDark = IsDarkForWindow(root);
@@ -1762,7 +1914,6 @@ void BeginEditorPaint(HWND hwnd) {
     g_paintHasSelection = EditorHasSelection(hwnd);
     UINT dpi = GetDpiForWindow(hwnd);
     g_paintDpiScale = dpi ? 96.0f / static_cast<float>(dpi) : 1.0f;
-    // stale invalidation moved after paint
 }
 
 using GetCaretPos_t = BOOL(WINAPI*)(LPPOINT);
@@ -1788,9 +1939,9 @@ void InvalidateCaretLineBands(HWND hwnd) {
 
     RECT caret = {};
     if (GetCaretRectInEditor(hwnd, &caret)) {
-        int fontPx = FontLineHeightPx(hwnd);
-        if (fontPx > caret.bottom - caret.top) {
-            caret.bottom = caret.top + fontPx;
+        int linePx = LineHeightPx(hwnd, caret.bottom - caret.top);
+        if (linePx > caret.bottom - caret.top) {
+            caret.bottom = caret.top + linePx;
         }
         caret.left = client.left;
         caret.right = client.right;
@@ -1820,6 +1971,45 @@ void InvalidateCaretLineBands(HWND hwnd) {
     }
 }
 
+// After the editor paints, derive the line spacing from the baselines of the
+// text it drew. The smallest gap between two distinct baselines is one line.
+void UpdateMeasuredLineHeight(HWND hwnd) {
+    if (g_paintBaselineCount < 2) {
+        return;
+    }
+    float best = 0.0f;
+    for (int i = 0; i < g_paintBaselineCount; i++) {
+        for (int j = i + 1; j < g_paintBaselineCount; j++) {
+            float d = fabsf(g_paintBaselines[i] - g_paintBaselines[j]);
+            if (d >= 2.0f && (best == 0.0f || d < best)) {
+                best = d;
+            }
+        }
+    }
+    if (best <= 0.0f) {
+        return;
+    }
+    UINT dpi = GetDpiForWindow(hwnd);
+    int px = static_cast<int>(best * (dpi ? dpi : 96) / 96.0f + 0.5f);
+    if (px <= 0) {
+        return;
+    }
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto it = g_measuredLineHeights.find(hwnd);
+        if (it == g_measuredLineHeights.end() || it->second != px) {
+            g_measuredLineHeights[hwnd] = px;
+            changed = true;
+        }
+    }
+    if (changed) {
+        // The band in this paint used the previous spacing. Repaint once so
+        // it uses the spacing just measured, for example after a zoom change.
+        InvalidateRect(hwnd, nullptr, FALSE);
+    }
+}
+
 LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
                                    UINT msg,
                                    WPARAM wParam,
@@ -1827,7 +2017,11 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
                                    DWORD_PTR dwRefData) {
     // Uninit sends this while g_unloading is already set, so handle it first.
     // Otherwise the restore is skipped and the custom caret stays behind.
-    if (msg == kRefreshCaretMsg) {
+    if (g_refreshCaretMsg && msg == g_refreshCaretMsg) {
+        if (wParam == 1) {
+            // Sent by Wh_ModUninit on this window's thread.
+            KillTimer(hwnd, kResizeRedrawTimer);
+        }
         if (wParam == 1 || HighContrastActive()) {
             RestoreCaretOnUiThread(hwnd);
         } else {
@@ -1870,13 +2064,15 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
         g_paintHasSelection = prevSelection;
         g_paintTextDrawn = prevTextDrawn;
         RememberAndInvalidateStaleBand(hwnd);
+        UpdateMeasuredLineHeight(hwnd);
         return r;
     }
 
     if ((msg == WM_DPICHANGED || msg == WM_DPICHANGED_AFTERPARENT) &&
         dwRefData == 1) {
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
-        PostMessageW(hwnd, kRefreshCaretMsg, 0, 0);
+        ForgetLineHeight(hwnd);
+        PostMessageW(hwnd, g_refreshCaretMsg, 0, 0);
         return r;
     }
 
@@ -1884,10 +2080,10 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
         LRESULT r = DefSubclassProc(hwnd, msg, wParam, lParam);
         // After maximize/restore Notepad can paint again after this
         // message and leave a clipped band near the old window edge,
-        // with a line missing until the next keystroke. Repaint once
-        // more after the resize sequence has finished.
-        RedrawWindow(hwnd, nullptr, nullptr,
-                     RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+        // with a line missing until the next keystroke. Don't repaint
+        // synchronously on every step of a live resize; invalidate now
+        // and repaint once more after the resize sequence has finished.
+        InvalidateRect(hwnd, nullptr, TRUE);
         SetTimer(hwnd, kResizeRedrawTimer, 80, nullptr);
         return r;
     }
@@ -1921,7 +2117,12 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
         return r;
     }
 
+    if (msg == WM_SETFONT && dwRefData == 1) {
+        ForgetLineHeight(hwnd);
+    }
+
     if (msg == WM_NCDESTROY) {
+        KillTimer(hwnd, kResizeRedrawTimer);
         HBITMAP ours = nullptr;
         {
             std::lock_guard<std::mutex> lock(g_mutex);
@@ -1932,6 +2133,9 @@ LRESULT CALLBACK ChildSubclassProc(HWND hwnd,
                 g_carets.erase(it);
             }
             g_lastBands.erase(hwnd);
+            g_fontLineHeights.erase(hwnd);
+            g_fullCaretHeights.erase(hwnd);
+            g_measuredLineHeights.erase(hwnd);
         }
         if (ours) {
             DeleteObject(ours);
@@ -1990,10 +2194,8 @@ LRESULT CALLBACK MainSubclassProc(HWND hwnd,
         if (LOWORD(wParam) != WA_INACTIVE && !HighContrastActive()) {
             // Coming back from another window can leave the backdrop or the
             // editor showing a stale frame until something else repaints.
+            // ApplyBackdrop already redraws the window and its children.
             ApplyBackdrop(hwnd);
-            RedrawWindow(hwnd, nullptr, nullptr,
-                         RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN |
-                             RDW_FRAME | RDW_UPDATENOW);
         }
         return r;
     }
@@ -2061,24 +2263,28 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd,
                                           DWORD dwAttribute,
                                           LPCVOID pvAttribute,
                                           DWORD cbAttribute) {
-    if (!g_unloading && !HighContrastActive() && IsWindowClass(hwnd, L"Notepad")) {
+    if (!g_unloading && IsWindowClass(hwnd, L"Notepad")) {
         if (dwAttribute == kDwmSystemBackdropType) {
             if (pvAttribute && cbAttribute >= sizeof(DWORD)) {
                 StoreNotepadBackdrop(hwnd,
                                      *static_cast<const DWORD*>(pvAttribute));
             }
-            ApplyBackdrop(hwnd);
-            return S_OK;
+            if (!HighContrastActive()) {
+                ApplyBackdrop(hwnd);
+                return S_OK;
+            }
         }
         if (dwAttribute == kDwmUseImmersiveDarkMode) {
             if (pvAttribute && cbAttribute >= sizeof(BOOL)) {
                 StoreNotepadDarkMode(hwnd,
                                      *static_cast<const BOOL*>(pvAttribute));
             }
-            HRESULT hr = DwmSetWindowAttribute_Original(
-                hwnd, dwAttribute, pvAttribute, cbAttribute);
-            ApplyBackdrop(hwnd);
-            return hr;
+            if (!HighContrastActive()) {
+                HRESULT hr = DwmSetWindowAttribute_Original(
+                    hwnd, dwAttribute, pvAttribute, cbAttribute);
+                ApplyBackdrop(hwnd);
+                return hr;
+            }
         }
     }
     return DwmSetWindowAttribute_Original(hwnd, dwAttribute, pvAttribute,
@@ -2087,9 +2293,12 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd,
 
 HRESULT WINAPI DwmExtendFrameIntoClientArea_Hook(HWND hWnd,
                                                  const MARGINS* pMarInset) {
-    if (!g_unloading && !HighContrastActive() && IsWindowClass(hWnd, L"Notepad")) {
+    if (!g_unloading && IsWindowClass(hWnd, L"Notepad")) {
         if (pMarInset) {
             StoreNotepadMargins(hWnd, *pMarInset);
+        }
+        if (HighContrastActive()) {
+            return DwmExtendFrameIntoClientArea_Original(hWnd, pMarInset);
         }
         MARGINS full = {-1, -1, -1, -1};
         return DwmExtendFrameIntoClientArea_Original(hWnd, &full);
@@ -2131,46 +2340,16 @@ BOOL CALLBACK EnumExistingWindowsProc(HWND hwnd, LPARAM lParam) {
     return TRUE;
 }
 
-void RestoreMainWindow(HWND hwnd, const MainWindowState& state) {
+void RestoreMainWindow(HWND hwnd) {
     if (!IsWindow(hwnd)) {
         return;
     }
 
     WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, MainSubclassProc);
 
-    if (g_SetWindowCompositionAttribute) {
-        ACCENT_POLICY policy = {};
-        policy.AccentState = ACCENT_DISABLED;
-        WINDOWCOMPOSITIONATTRIBDATA data = {kWcaAccentPolicy, &policy,
-                                            sizeof(policy)};
-        g_SetWindowCompositionAttribute(hwnd, &data);
-    }
-
-    BOOL darkMode = state.capturedDarkMode ? state.immersiveDarkMode : FALSE;
-    DWORD backdropType =
-        state.capturedBackdrop ? state.backdropType : kDwmSbtAuto;
-    MARGINS margins = state.capturedMargins ? state.margins : MARGINS{};
-
-    if (DwmSetWindowAttribute_Original) {
-        DwmSetWindowAttribute_Original(hwnd, kDwmUseImmersiveDarkMode,
-                                       &darkMode, sizeof(darkMode));
-        DwmSetWindowAttribute_Original(hwnd, kDwmSystemBackdropType,
-                                       &backdropType, sizeof(backdropType));
-    } else {
-        DwmSetWindowAttribute(hwnd, kDwmUseImmersiveDarkMode, &darkMode,
-                              sizeof(darkMode));
-        DwmSetWindowAttribute(hwnd, kDwmSystemBackdropType, &backdropType,
-                              sizeof(backdropType));
-    }
-
-    if (DwmExtendFrameIntoClientArea_Original) {
-        DwmExtendFrameIntoClientArea_Original(hwnd, &margins);
-    } else {
-        DwmExtendFrameIntoClientArea(hwnd, &margins);
-    }
-
-    RedrawWindow(hwnd, nullptr, nullptr,
-                 RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+    // The hooks are already removed here, so the plain DWM calls go straight
+    // to DWM.
+    RestoreNotepadBackdrop(hwnd, false);
 }
 
 }  // namespace
@@ -2182,6 +2361,9 @@ BOOL Wh_ModInit() {
         Wh_Log(L"Not the packaged Windows 11 Notepad, skipping");
         return FALSE;
     }
+
+    g_refreshCaretMsg =
+        RegisterWindowMessageW(L"Windhawk_" WH_MOD_ID L"_RefreshCaret");
 
     LoadSettings();
     RefreshHighContrast();
@@ -2261,7 +2443,9 @@ void Wh_ModUninit() {
 
     for (HWND hwnd : children) {
         if (IsWindow(hwnd)) {
-            SendMessageW(hwnd, kRefreshCaretMsg, 1, 0);
+            if (g_refreshCaretMsg) {
+                SendMessageW(hwnd, g_refreshCaretMsg, 1, 0);
+            }
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd,
                                                              ChildSubclassProc);
             // Repaint so the current-line band and any caret outline pixels
@@ -2272,6 +2456,6 @@ void Wh_ModUninit() {
     }
 
     for (const auto& kv : mains) {
-        RestoreMainWindow(kv.first, kv.second);
+        RestoreMainWindow(kv.first);
     }
 }
