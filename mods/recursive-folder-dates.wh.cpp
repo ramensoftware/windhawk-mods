@@ -362,7 +362,8 @@ struct ModSettings {
     std::unordered_set<std::wstring> excludedFoldersLower;
 };
 
-std::atomic<std::shared_ptr<const ModSettings>> g_settings;
+std::mutex g_settingsMutex;
+std::shared_ptr<const ModSettings> g_settings;
 
 std::atomic<bool> g_unloading{false};
 std::atomic<int> g_hookRefCount{0};
@@ -1139,7 +1140,8 @@ std::unordered_set<std::wstring> g_workerPending;
 HANDLE g_workerThread = nullptr;
 
 std::shared_ptr<const ModSettings> GetSettings() {
-    return g_settings.load(std::memory_order_acquire);
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    return g_settings;
 }
 
 void EnqueueBackgroundLookup(const std::wstring& path,
@@ -1597,8 +1599,12 @@ void LoadSettings() {
         cfg.excludedFoldersLower.insert(ToLower(val.get()));
     }
 
-    g_settings.store(std::make_shared<const ModSettings>(std::move(cfg)),
-                     std::memory_order_release);
+    auto settingsSnapshot =
+        std::make_shared<const ModSettings>(std::move(cfg));
+    {
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        g_settings.swap(settingsSnapshot);
+    }
     CacheClear();
 }
 
