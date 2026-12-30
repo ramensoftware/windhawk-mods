@@ -81,7 +81,7 @@ Windows 11 and Windows 10, 64-bit, native taskbar only. Tested on Windows 11 26H
 scales. Tested on Windows 10 22H2 (build 19045) with Windhawk 2.0 beta 1, on two displays.
 
 **Windows 10:** icons can be Left, Center or Right per monitor, horizontal taskbars
-only. The mod moves the window that holds the task buttons and checks the buttons'
+only, and not with a right-to-left display language. The mod moves the window that holds the task buttons and checks the buttons'
 extent a few times a second while Center or Right is in use. Windows 10's Start button
 is a fixed window, so the Start button settings have no effect there.
 
@@ -142,7 +142,7 @@ https://github.com/VitalyTz/windhawk-taskbar-per-monitor-alignment
   - center: Center
   - right: Right
 - primaryStartAlignment: follow
-  $name: Primary monitor Start button
+  $name: Primary monitor Start button (Windows 11 only)
   $description: >-
     Where the Start button sits. Follow the icons keeps it in the icon group, where
     Windows puts it. Left and Right place it independently of the icons.
@@ -151,7 +151,7 @@ https://github.com/VitalyTz/windhawk-taskbar-per-monitor-alignment
   - left: Left edge
   - right: Right edge (next to the tray)
 - secondaryStartAlignment: follow
-  $name: Other monitors Start button
+  $name: Other monitors Start button (Windows 11 only)
   $options:
   - follow: Follow the icons
   - left: Left edge
@@ -187,7 +187,7 @@ https://github.com/VitalyTz/windhawk-taskbar-per-monitor-alignment
       - center: Center
       - right: Right
     - startAlignment: follow
-      $name: Start button
+      $name: Start button (Windows 11 only)
       $options:
       - follow: Follow the icons
       - left: Left edge
@@ -199,7 +199,6 @@ https://github.com/VitalyTz/windhawk-taskbar-per-monitor-alignment
 #include <windhawk_utils.h>
 #include <oleacc.h>
 #include <oleidl.h>
-#include <uiautomation.h>
 #include <algorithm>
 #include <cmath>
 #include <atomic>
@@ -1250,8 +1249,8 @@ void RefreshLayouts() {
 // move is applied in that window's WM_WINDOWPOSCHANGING, after its original window
 // procedure has run, because that procedure overwrites a position set before it.
 //
-// The buttons' extent is measured through MSAA, with UI Automation as a fallback, on a
-// helper thread, since neither can be asked about a window from that window's own thread.
+// The buttons' extent is measured through MSAA on a helper thread, since it can't
+// be asked about a window from that window's own thread.
 // ---------------------------------------------------------------------------
 
 bool g_win10;
@@ -1272,8 +1271,6 @@ struct Win10List {
     // coordinates. The right edge is read from the siblings instead, see Win10NaturalRight.
     bool haveNatural = false;
     int naturalX = 0;
-    // Set while this mod is the one calling SetWindowPos on the container.
-    bool applying = false;
 };
 std::unordered_map<HWND, Win10List> g_win10Lists;
 std::unordered_set<HWND> g_win10Watchers;
@@ -1328,9 +1325,9 @@ HWND FindContainer(HWND taskbar, HWND list) {
 }
 
 // The extent of the task list's buttons, from the list's left edge, read through MSAA,
-// which the taskbar itself implements. Neither MSAA nor UI Automation can be used on a
-// window from its own thread, so this runs on the helper thread.
-bool MeasureTaskListMsaa(HWND list, int* content, int* pad) {
+// which the taskbar itself implements. It can't be used on a window from its own thread,
+// so this runs on the helper thread. No buttons is a valid extent of zero.
+bool MeasureTaskList(HWND list, int* content, int* pad) {
     RECT listRect{};
     if (!GetWindowRect(list, &listRect)) return false;
     IAccessible* acc = nullptr;
@@ -1340,7 +1337,8 @@ bool MeasureTaskListMsaa(HWND list, int* content, int* pad) {
         return false;
     long count = 0;
     LONG minLeft = LONG_MAX, maxRight = LONG_MIN;
-    if (SUCCEEDED(acc->get_accChildCount(&count))) {
+    const bool counted = SUCCEEDED(acc->get_accChildCount(&count));
+    if (counted) {
         // The buttons are simple elements of the list, numbered from one.
         for (long i = 1; i <= count; ++i) {
             VARIANT child{};
@@ -1355,56 +1353,14 @@ bool MeasureTaskListMsaa(HWND list, int* content, int* pad) {
         }
     }
     acc->Release();
-    if (minLeft == LONG_MAX || maxRight <= minLeft) return false;
-    *pad = std::max<int>(0, minLeft - listRect.left);
-    *content = std::max<int>(0, maxRight - listRect.left);
-    return true;
-}
-
-// The same extent through UI Automation, kept as a fallback for a taskbar whose MSAA
-// server answers with nothing. MSAA comes first because it is the taskbar's own
-// accessibility server and reports every button: measured against a Windows 10 task
-// list, UI Automation gave an extent 49 pixels short of where the buttons really end,
-// and out of this process it returned no children at all.
-bool MeasureTaskListUia(IUIAutomation* automation, HWND list, int* content, int* pad) {
-    RECT listRect{};
-    if (!GetWindowRect(list, &listRect)) return false;
-    IUIAutomationElement* root = nullptr;
-    if (FAILED(automation->ElementFromHandle(list, &root)) || !root) return false;
-    IUIAutomationCondition* all = nullptr;
-    IUIAutomationElementArray* buttons = nullptr;
-    int count = 0;
-    LONG minLeft = LONG_MAX, maxRight = LONG_MIN;
-    if (SUCCEEDED(automation->CreateTrueCondition(&all)) && all &&
-        SUCCEEDED(root->FindAll(TreeScope_Descendants, all, &buttons)) && buttons &&
-        SUCCEEDED(buttons->get_Length(&count))) {
-        for (int i = 0; i < count; ++i) {
-            IUIAutomationElement* button = nullptr;
-            RECT bounds{};
-            if (SUCCEEDED(buttons->GetElement(i, &button)) && button) {
-                if (SUCCEEDED(button->get_CurrentBoundingRectangle(&bounds)) &&
-                    bounds.right > bounds.left && bounds.bottom > bounds.top) {
-                    minLeft = std::min(minLeft, bounds.left);
-                    maxRight = std::max(maxRight, bounds.right);
-                }
-                button->Release();
-            }
-        }
+    if (counted && count == 0) {
+        *content = *pad = 0;
+        return true;
     }
-    if (buttons) buttons->Release();
-    if (all) all->Release();
-    root->Release();
     if (minLeft == LONG_MAX || maxRight <= minLeft) return false;
     *pad = std::max<int>(0, minLeft - listRect.left);
     *content = std::max<int>(0, maxRight - listRect.left);
     return true;
-}
-
-// MSAA first, UI Automation only where it says nothing, so a taskbar is measured
-// whichever of the two this machine answers on.
-bool MeasureTaskList(IUIAutomation* automation, HWND list, int* content, int* pad) {
-    if (MeasureTaskListMsaa(list, content, pad)) return true;
-    return automation && MeasureTaskListUia(automation, list, content, pad);
 }
 
 // The container's current position in its parent's client coordinates, which is what a
@@ -1430,11 +1386,6 @@ void Win10Relayout(HWND container) {
     }
     RECT current{};
     if (!ContainerRect(container, entry.parent, &current)) return;
-    {
-        std::lock_guard lock(g_mutex);
-        auto found = g_win10Lists.find(container);
-        if (found != g_win10Lists.end()) found->second.applying = true;
-    }
     // Asks for the natural geometry, which the container's own window proc agrees with
     // and so leaves alone; the subclass turns it into the offset position afterwards.
     const int naturalWidth =
@@ -1442,11 +1393,6 @@ void Win10Relayout(HWND container) {
     if (naturalWidth > 0)
         SetWindowPos(container, nullptr, entry.naturalX, current.top, naturalWidth,
                      current.bottom - current.top, SWP_NOZORDER | SWP_NOACTIVATE);
-    {
-        std::lock_guard lock(g_mutex);
-        auto found = g_win10Lists.find(container);
-        if (found != g_win10Lists.end()) found->second.applying = false;
-    }
 }
 
 // Where the container's room ends: the nearest sibling to its right, which is the tray
@@ -1479,6 +1425,8 @@ bool Win10Wanted(HWND container, const Win10List& entry, int* x, int* width) {
     if (!entry.haveNatural || (entry.mode != kCenter && entry.mode != kRight)) return false;
     RECT taskbar{};
     if (!GetWindowRect(entry.taskbar, &taskbar)) return false;
+    // Taskbars of right-to-left display languages are mirrored, which this doesn't handle.
+    if (GetWindowLongPtrW(entry.taskbar, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) return false;
     // Vertical taskbars are left alone.
     if (taskbar.bottom - taskbar.top > taskbar.right - taskbar.left) return false;
     const int naturalWidth =
@@ -1538,9 +1486,10 @@ bool Win10Drifted(HWND container) {
     return current.left != x || current.right - current.left != width;
 }
 
-// MSAA and UI Automation can't be used on a window from its own thread, so the
+// MSAA can't be used on a window from its own thread, so the
 // measuring runs on a helper thread and the result is posted back to the container.
 constexpr WPARAM kMeasured = 2;
+constexpr WPARAM kRescan = 3;
 HANDLE g_measureThread;
 HANDLE g_measureEvent;
 std::unordered_set<HWND> g_measureQueue;  // Containers. Guarded by g_mutex.
@@ -1553,10 +1502,6 @@ std::atomic<int> g_win10RefreshLeft = 0;
 
 DWORD WINAPI MeasureThreadProc(void*) {
     const bool comReady = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
-    IUIAutomation* automation = nullptr;
-    if (comReady)
-        CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER,
-                         __uuidof(IUIAutomation), reinterpret_cast<void**>(&automation));
     while (!g_unloading) {
         const DWORD timeout = g_win10RefreshLeft > 0 ? 1000 : INFINITE;
         const DWORD wait = WaitForSingleObject(g_measureEvent, timeout);
@@ -1583,7 +1528,7 @@ DWORD WINAPI MeasureThreadProc(void*) {
         for (const auto& [container, list] : requests) {
             int content = 0, pad = 0;
             if (g_unloading || !IsWindow(list) ||
-                !MeasureTaskList(automation, list, &content, &pad))
+                !MeasureTaskList(list, &content, &pad))
                 continue;
             // From the list's left edge to from the container's.
             RECT listRect{}, containerRect{};
@@ -1594,7 +1539,6 @@ DWORD WINAPI MeasureThreadProc(void*) {
                              (static_cast<LPARAM>(pad + lead) << 32));
         }
     }
-    if (automation) automation->Release();
     if (comReady) CoUninitialize();
     return 0;
 }
@@ -1665,8 +1609,6 @@ LRESULT CALLBACK Win10ListProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lP
         // The container's own window proc rewrites the position, so the offset is
         // applied to whatever it settles on, not to what the caller asked for.
         auto* position = reinterpret_cast<WINDOWPOS*>(lParam);
-        // Only a request that states both a position and a size is a layout of its own;
-        // the rest keep what the container has, which is this mod's own offset.
         LRESULT result = DefSubclassProc(hwnd, message, wParam, lParam);
         if (!g_unloading) Win10AdjustPosition(hwnd, position);
         return result;
@@ -1697,7 +1639,8 @@ LRESULT CALLBACK Win10WatchProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
         std::lock_guard lock(g_mutex);
         g_win10Watchers.erase(hwnd);
     } else if (message == WM_DISPLAYCHANGE || message == WM_DPICHANGED ||
-               (message == WM_SETTINGCHANGE && wParam == SPI_SETWORKAREA)) {
+               message == WM_SETTINGCHANGE ||
+               (g_applyMessage && message == g_applyMessage && wParam == kRescan)) {
         if (!g_unloading) {
             SetTimer(hwnd, kWin10RescanTimerA, 1000, nullptr);
             SetTimer(hwnd, kWin10RescanTimerB, 4000, nullptr);
@@ -1729,6 +1672,9 @@ void Win10Refresh() {
             if (watch && !WindhawkUtils::SetWindowSubclassFromAnyThread(taskbar, Win10WatchProc, 0)) {
                 std::lock_guard lock(g_mutex);
                 g_win10Watchers.erase(taskbar);
+            } else if (watch) {
+                // At Explorer's startup the other taskbars are created after this one.
+                PostMessageW(taskbar, g_applyMessage, kRescan, 0);
             }
         }
         HWND list = FindTaskList(taskbar);
@@ -1803,9 +1749,17 @@ BOOL Wh_ModInit() {
         g_win10 = true;
         g_applyMessage = RegisterWindowMessageW(L"Windhawk_TaskbarPerMonitorAlignment_Apply");
         Wh_Log(L"Windows 10: icons Left/Center/Right per monitor; Start button placement is not available.");
+        // The thread comes last: a failed init unloads the module without stopping it.
+        if (!g_applyMessage) return FALSE;
         g_measureEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-        if (g_measureEvent) g_measureThread = CreateThread(nullptr, 0, MeasureThreadProc, nullptr, 0, nullptr);
-        return g_applyMessage != 0 && g_measureThread != nullptr;
+        if (!g_measureEvent) return FALSE;
+        g_measureThread = CreateThread(nullptr, 0, MeasureThreadProc, nullptr, 0, nullptr);
+        if (!g_measureThread) {
+            CloseHandle(g_measureEvent);
+            g_measureEvent = nullptr;
+            return FALSE;
+        }
+        return TRUE;
     }
     HMODULE module = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) return FALSE;
