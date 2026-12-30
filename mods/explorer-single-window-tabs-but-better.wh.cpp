@@ -49,7 +49,7 @@ SOFTWARE.
 
 Keeps File Explorer in a single window on Windows 11 22H2 or later (x64).
 
-**Note:** Close any open File Explorer windows before installing or enabling this mod.
+**Note:** You should close any open File Explorer windows before installing or enabling this mod.
 Do not enable alongside **Explorer Single Window Tabs**, **Explorer Tab Router**, or
 `explorer-tabs-session-saver`, as they redirect the same windows or manage the same
 session file.
@@ -2819,8 +2819,12 @@ static void EnsurePrimaryShellServicesStarted() {
         }
     }
 
+    // Always mark already-visible frames HANDLED so preloadedUnknown in
+    // ShowWindow_Hook cannot redirect/close an open window when
+    // rememberOpenTabs is disabled. EnsureFrameSubclassed still gates
+    // installing FrameSubclassProc on rememberOpenTabs.
+    SubclassExistingExplorerFrames();
     if (g_rememberOpenTabs.load(std::memory_order_relaxed)) {
-        SubclassExistingExplorerFrames();
         EnsureSaveWorkerStarted();
         RequestSessionSave(false);
     }
