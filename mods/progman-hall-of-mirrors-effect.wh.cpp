@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              progman-hall-of-mirrors-effect
-// @name            Progman hall of mirrors effect
-// @description     Changes the transparency of the Program Manager (progman for short) which in return, makes a hall of mirrors effect.
-// @version         1.0.0
+// @name            Desktop hall of mirrors effect
+// @description     Adjusts the transparency of the desktop (Progman) window, which in turn can produce a hall of mirrors effect.
+// @version         1.0.1
 // @author          gloomy
 // @github          https://github.com/0gloomy
 // @include         explorer.exe
@@ -11,21 +11,25 @@
 
 // ==WindhawkModReadme==
 /*
-Experimental Windhawk mod targeting `Progman` directly in `explorer.exe`.
-Logs target `HWND` handles and Win32 call results to `OutputDebugString` (`DbgViewMini`).
+Experimental Windhawk mod that adjusts the transparency of the desktop (`Progman`) window inside `explorer.exe`.
 
-It is recommended to disable a performance setting for the effect to work best:
-1. Hit `Windows + R`
-2. Type `SystemPropertiesPerformance`
-3. Hit `Enter`
-4. Disable the `Show  shadows under windows`
-5. Click the `Apply` button
-6. Now you can close the window.
+> **Note:** Desktop window composition differs across Windows builds (including Windows 11 24H2+), so results may vary depending on your OS version.
 
-Sadly, you can't:
-1. Screenshot the effect
-2. Record the effect
-You can only do it with a mobile device.
+### Optional visual tweak
+Disabling window shadows can make the effect more pronounced:
+1. Press `Win + R`, type `SystemPropertiesPerformance`, and press `Enter`.
+2. Uncheck **Show shadows under windows**.
+3. Click **Apply** and close the dialog. *(You can re-enable it afterward if you prefer.)*
+
+### Capturing the effect
+Standard screen capture / screenshot tools generally do not capture this compositing effect—recording with an external camera or phone is typically required.
+
+### Effect screenshots
+At transparency 50%:
+![50% transparency](https://i.imgur.com/ddwSwxD.gif)
+At transparency 100%:
+![100% transparency](https://i.imgur.com/unONE1n.gif)
+
 */
 // ==/WindhawkModReadme==
 
@@ -33,19 +37,20 @@ You can only do it with a mobile device.
 /*
 - transparency: 50
   $name: Transparency (%)
-  $description: 0 = opaque (alpha 255), 100 = transparent (alpha 0)
+  $description: 0 = opaque (restores normal state), 100 = fully transparent (alpha 0; high values may make desktop clicks harder).
 */
 // ==/WindhawkModSettings==
 
-#include <windows.h>
+#include <windhawk_utils.h>
+#include <atomic>
 
 namespace {
 
-struct ModSettings {
-    int transparency = 50;
-} g_settings;
-
-HWND g_lastTarget = nullptr;
+std::atomic<int> g_transparency{50};
+std::atomic<HWND> g_lastTarget{nullptr};
+std::atomic<bool> g_hadLayeredStyle{false};
+std::atomic<BYTE> g_prevAlpha{255};
+std::atomic<bool> g_hasPrevAlpha{false};
 
 BYTE PctToAlpha(int pct) {
     if (pct < 0) pct = 0;
@@ -53,32 +58,44 @@ BYTE PctToAlpha(int pct) {
     return static_cast<BYTE>(((100 - pct) * 255 + 50) / 100);
 }
 
-HWND FindProgmanWindow() {
+bool IsCurrentProcessWindow(HWND hwnd) {
+    if (!hwnd) {
+        return false;
+    }
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(hwnd, &pid) || pid == 0) {
+        return false;
+    }
+    return pid == GetCurrentProcessId();
+}
+
+HWND FindCurrentProcessProgman() {
     HWND hwnd = FindWindowW(L"Progman", L"Program Manager");
     if (!hwnd) {
         hwnd = FindWindowW(L"Progman", nullptr);
+    }
+    if (!IsCurrentProcessWindow(hwnd)) {
+        return nullptr;
     }
     return hwnd;
 }
 
 void RestoreWindow(HWND hwnd) {
-    if (!hwnd || !IsWindow(hwnd)) {
+    if (!hwnd || !IsWindow(hwnd) || !IsCurrentProcessWindow(hwnd)) {
         return;
     }
 
-    SetLastError(0);
     LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-    if (exStyle == 0 && GetLastError() != 0) {
-        Wh_Log(L"RestoreWindow: GetWindowLongPtrW failed on 0x%p, err=%lu", hwnd, GetLastError());
-        return;
-    }
+    bool hadLayered = g_hadLayeredStyle.load();
+    BYTE prevAlpha = g_prevAlpha.load();
+    bool hasPrevAlpha = g_hasPrevAlpha.load();
 
-    SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
-
-    if (exStyle & WS_EX_LAYERED) {
-        SetLastError(0);
-        LONG_PTR prev = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle & ~WS_EX_LAYERED);
-        DWORD err = GetLastError();
+    if (hadLayered) {
+        if (hasPrevAlpha) {
+            SetLayeredWindowAttributes(hwnd, 0, prevAlpha, LWA_ALPHA);
+        }
+    } else if (exStyle & WS_EX_LAYERED) {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle & ~WS_EX_LAYERED);
         SetWindowPos(
             hwnd,
             nullptr,
@@ -88,39 +105,64 @@ void RestoreWindow(HWND hwnd) {
             0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
         );
-        Wh_Log(L"RestoreWindow: cleared WS_EX_LAYERED on 0x%p (prev=0x%llX, err=%lu)",
-               hwnd, static_cast<unsigned long long>(prev), err);
     }
+
+    g_hadLayeredStyle.store(false);
+    g_hasPrevAlpha.store(false);
+    g_prevAlpha.store(255);
 }
 
-void ApplyTargetState() {
-    HWND progman = FindProgmanWindow();
-
-    if (!progman || !IsWindow(progman)) {
-        Wh_Log(L"ApplyTargetState: Progman not found");
+void ApplyToWindow(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd) || !IsCurrentProcessWindow(hwnd)) {
         return;
     }
 
-    if (g_lastTarget && g_lastTarget != progman) {
-        RestoreWindow(g_lastTarget);
-        g_lastTarget = nullptr;
+    HWND prevTarget = g_lastTarget.load();
+    if (prevTarget && prevTarget != hwnd) {
+        RestoreWindow(prevTarget);
+        g_lastTarget.store(nullptr);
     }
 
-    BYTE alpha = PctToAlpha(g_settings.transparency);
+    int pct = g_transparency.load();
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
 
-    SetLastError(0);
-    LONG_PTR exStyle = GetWindowLongPtrW(progman, GWL_EXSTYLE);
-    if (exStyle == 0 && GetLastError() != 0) {
-        Wh_Log(L"ApplyTargetState: GetWindowLongPtrW failed on 0x%p, err=%lu", progman, GetLastError());
+    LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    bool alreadyLayered = (exStyle & WS_EX_LAYERED) != 0;
+
+    if (g_lastTarget.load() != hwnd) {
+        g_hadLayeredStyle.store(alreadyLayered);
+        BYTE existingAlpha = 255;
+        DWORD flags = 0;
+        if (alreadyLayered && GetLayeredWindowAttributes(hwnd, nullptr, &existingAlpha, &flags) && (flags & LWA_ALPHA)) {
+            g_prevAlpha.store(existingAlpha);
+            g_hasPrevAlpha.store(true);
+        } else {
+            g_hasPrevAlpha.store(false);
+        }
+    }
+
+    if (pct == 0 && !g_hadLayeredStyle.load()) {
+        if (alreadyLayered) {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle & ~WS_EX_LAYERED);
+            SetWindowPos(
+                hwnd,
+                nullptr,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+            );
+        }
+        g_lastTarget.store(hwnd);
         return;
     }
 
-    if (!(exStyle & WS_EX_LAYERED)) {
-        SetLastError(0);
-        LONG_PTR prev = SetWindowLongPtrW(progman, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
-        DWORD styleErr = GetLastError();
+    if (!alreadyLayered) {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
         SetWindowPos(
-            progman,
+            hwnd,
             nullptr,
             0,
             0,
@@ -128,21 +170,63 @@ void ApplyTargetState() {
             0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
         );
-        Wh_Log(L"ApplyTargetState: added WS_EX_LAYERED on 0x%p (prev=0x%llX, err=%lu)",
-               progman, static_cast<unsigned long long>(prev), styleErr);
     }
 
-    SetLastError(0);
-    BOOL ok = SetLayeredWindowAttributes(progman, 0, alpha, LWA_ALPHA);
-    DWORD lwaErr = GetLastError();
-    g_lastTarget = progman;
+    BYTE alpha = PctToAlpha(pct);
+    SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+    g_lastTarget.store(hwnd);
+}
 
-    Wh_Log(L"ApplyTargetState: progman=0x%p pct=%d alpha=%u ok=%d err=%lu",
-           progman, g_settings.transparency, static_cast<unsigned int>(alpha), ok, lwaErr);
+void ApplyTargetState() {
+    HWND progman = FindCurrentProcessProgman();
+    if (!progman) {
+        Wh_Log(L"ApplyTargetState: current-process Progman not found");
+        return;
+    }
+    ApplyToWindow(progman);
 }
 
 void LoadSettings() {
-    g_settings.transparency = Wh_GetIntSetting(L"transparency");
+    g_transparency.store(Wh_GetIntSetting(L"transparency"));
+}
+
+using CreateWindowExW_t = decltype(&CreateWindowExW);
+CreateWindowExW_t CreateWindowExW_Original;
+HWND WINAPI CreateWindowExW_Hook(
+    DWORD dwExStyle,
+    LPCWSTR lpClassName,
+    LPCWSTR lpWindowName,
+    DWORD dwStyle,
+    int X,
+    int Y,
+    int nWidth,
+    int nHeight,
+    HWND hWndParent,
+    HMENU hMenu,
+    HINSTANCE hInstance,
+    LPVOID lpParam
+) {
+    HWND hWnd = CreateWindowExW_Original(
+        dwExStyle,
+        lpClassName,
+        lpWindowName,
+        dwStyle,
+        X,
+        Y,
+        nWidth,
+        nHeight,
+        hWndParent,
+        hMenu,
+        hInstance,
+        lpParam
+    );
+
+    if (hWnd && lpClassName && !IS_INTRESOURCE(lpClassName) &&
+        _wcsicmp(lpClassName, L"Progman") == 0) {
+        ApplyToWindow(hWnd);
+    }
+
+    return hWnd;
 }
 
 }  // namespace
@@ -150,27 +234,24 @@ void LoadSettings() {
 BOOL Wh_ModInit() {
     Wh_Log(L"Wh_ModInit: pid=%lu", GetCurrentProcessId());
     LoadSettings();
-    ApplyTargetState();
+    WindhawkUtils::SetFunctionHook(
+        CreateWindowExW,
+        CreateWindowExW_Hook,
+        &CreateWindowExW_Original
+    );
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
     Wh_Log(L"Wh_ModAfterInit");
-}
-
-void Wh_ModBeforeUninit() {
-    Wh_Log(L"Wh_ModBeforeUninit");
+    ApplyTargetState();
 }
 
 void Wh_ModUninit() {
     Wh_Log(L"Wh_ModUninit");
-    if (g_lastTarget) {
-        RestoreWindow(g_lastTarget);
-        g_lastTarget = nullptr;
-    }
-    HWND progman = FindProgmanWindow();
-    if (progman) {
-        RestoreWindow(progman);
+    HWND target = g_lastTarget.exchange(nullptr);
+    if (target) {
+        RestoreWindow(target);
     }
 }
 
