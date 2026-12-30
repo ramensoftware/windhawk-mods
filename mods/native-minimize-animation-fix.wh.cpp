@@ -2,14 +2,14 @@
 // @id              native-minimize-animation-fix
 // @name            Native Minimize Animation Fix
 // @name:zh-CN      原生最小化动画修复
-// @description     Fixes incorrect minimize animation destinations on Windows 11 25H2 build 26200.8655.
-// @description:zh-CN 修复 Windows 11 25H2 版本 26200.8655 的窗口最小化动画落点错误。
-// @version         0.2.5
+// @description     Fixes incorrect minimize animation destinations for uncombined taskbar buttons.
+// @description:zh-CN 修复任务栏按钮设为从不合并时的窗口最小化动画落点错误。
+// @version         0.2.7
 // @author          TimePineapple
 // @github          https://github.com/TimePineapple
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lversion -ladvapi32 -lole32 -lruntimeobject -lwindowsapp -luser32
+// @compilerOptions -lole32 -lruntimeobject -lwindowsapp -luser32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -44,7 +44,7 @@ The mod changes only the destination rectangle. Windows still controls the timin
 
 ### Compatibility
 
-- **Supported system** — Windows 11 25H2 build 26200.8655 (x64), default taskbar.
+- **Tested only on** Windows 11 25H2 (build 26200.8655, x64) with the default taskbar and 100% scaling on the primary display. Other Windows versions have not been tested.
 - **Tested setup (0.2.1)** — Never combine, primary display at 100% scaling, with Remove Taskbar Window Suffixes enabled. The mod matches window handles independently of titles.
 - **Known limits** — Multiple monitors and higher scaling factors still need testing. A hidden or unavailable button can leave the original destination in place.
 
@@ -62,7 +62,7 @@ Mod 只改写目标矩形。最小化和还原动画的时长、曲线、缩放�
 
 ### 兼容性
 
-- **适用系统** — Windows 11 25H2 版本 26200.8655（x64），默认任务栏。
+- **测试环境** — 仅在 Windows 11 25H2（Build 26200.8655，x64）上测试过，使用默认任务栏，主屏缩放为 100%。其他 Windows 版本尚未验证。
 - **实测环境（0.2.1）** — 任务栏按钮从不合并，主屏缩放 100%，已启用 Remove Taskbar Window Suffixes。窗口匹配使用 HWND，标题后缀变化不会影响这一匹配步骤。
 - **已知限制** — 多屏和更高缩放比例仍待验证。按钮隐藏或暂时无法读取时，动画可能沿用原来的落点。
 
@@ -84,10 +84,10 @@ Mod 只改写目标矩形。最小化和还原动画的时长、曲线、缩放�
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <array>
 #include <atomic>
+#include <climits>
 #include <cmath>
 #include <cwchar>
 #include <unordered_map>
-#include <vector>
 
 namespace {
 using namespace winrt::Windows::UI::Xaml;
@@ -102,6 +102,8 @@ Measure originalMeasure;
 Measure originalArrange;
 PointerEntered originalPointerEntered;
 std::atomic<bool> stopping;
+enum class ViewState { Waiting, Installing, Registered, Ready, Failed };
+std::atomic<ViewState> viewState{ViewState::Waiting};
 
 // Keep a weak frame reference and measure each button on demand.
 // 只保留任务栏框架的弱引用，每次请求都重新测量按钮。
@@ -163,13 +165,12 @@ void RememberFrame(IUnknown* source, bool fromChild) noexcept {
         FrameworkElement frame{nullptr};
         if (FAILED(source->QueryInterface(winrt::guid_of<FrameworkElement>(),
                                           winrt::put_abi(frame))) || !frame) return;
-        if (fromChild) {
-            for (int depth = 0; frame && depth < 24; ++depth) {
-                if (winrt::get_class_name(frame) == L"Taskbar.TaskbarFrame") break;
-                frame = VisualTreeHelper::GetParent(frame).try_as<FrameworkElement>();
-            }
+        for (int depth = 0; frame; ++depth) {
+            if (winrt::get_class_name(frame) == L"Taskbar.TaskbarFrame") break;
+            if (!fromChild || depth == 24) return;
+            frame = VisualTreeHelper::GetParent(frame).try_as<FrameworkElement>();
         }
-        if (!frame || winrt::get_class_name(frame) != L"Taskbar.TaskbarFrame") return;
+        if (!frame) return;
         auto weak = winrt::make_weak(frame);
         const DWORD thread = GetCurrentThreadId();
         if (!TryAcquireSRWLockExclusive(&framesLock)) return;
@@ -302,17 +303,21 @@ bool ReadButtons(const DependencyObject& node, Match& match, ButtonIndex* index,
         if (!peer) return false;
         const HWND window = ButtonWindow(peer);
         if (!window) return true;
-        if (index && !index->buttons.try_emplace(window, winrt::make_weak(button)).second) {
-            // A duplicate invalidates the index, even for a different window.
-            // 任何重复标识都会使索引失效，即使它属于其他窗口。
-            index->epoch = 0;
+        if (index) {
+            // An empty reference marks a duplicate HWND that requires a full scan.
+            // 空弱引用标记重复的 HWND，查询该窗口时需要完整扫描。
+            auto [entry, inserted] = index->buttons.try_emplace(window);
+            if (inserted) {
+                entry->second = winrt::make_weak(button);
+            } else {
+                entry->second = nullptr;
+            }
         }
         if (window != match.window) return true;
         // An offscreen element can share the HWND of the visible button. Keep scanning.
         // 屏幕外元素可能与可见按钮共用同一 HWND，继续扫描。
         if (peer.IsOffscreen()) {
             ++match.offscreen;
-            if (index) index->epoch = 0;
             return true;
         }
         return ++match.matches == 1 && MeasureButton(button, match);
@@ -330,6 +335,9 @@ bool FindButton(const FrameworkElement& frame, Match& match, ButtonIndex* cache)
     if (cache->epoch == epoch && cache->frame.get() == frame) {
         auto it = cache->buttons.find(match.window);
         if (it != cache->buttons.end()) {
+            if (!it->second) {
+                return ReadButtons(frame, match, nullptr) && generation.load() == epoch;
+            }
             auto button = it->second.get();
             if (Visible(button) && button.XamlRoot() == frame.XamlRoot()) {
                 auto peer = FrameworkElementAutomationPeer::FromElement(button);
@@ -343,14 +351,14 @@ bool FindButton(const FrameworkElement& frame, Match& match, ButtonIndex* cache)
             }
         }
     }
-    // Publish only complete, unambiguous scans from a stable layout.
-    // 仅在布局稳定、扫描完整且没有重复标识时保存索引。
+    // Publish only complete scans from a stable layout with a unique visible match.
+    // 仅在布局稳定、扫描完整且目标有唯一可见匹配时保存索引。
     cache->epoch = 0;
     ButtonIndex next;
     next.epoch = epoch;
     if (!ReadButtons(frame, match, &next)) return false;
     if (generation.load() != epoch) return false;
-    if (next.epoch && match.matches == 1) {
+    if (match.matches == 1) {
         next.frame = winrt::make_weak(frame);
         next.count = match.count;
         *cache = std::move(next);
@@ -395,9 +403,8 @@ bool OnTaskbar(Match& match, HMONITOR monitor) {
     return false;
 }
 
-bool NeedsCorrection(const RECT& raw, const RECT& button) {
-    if (IsRectEmpty(&raw) || IsRectEmpty(&button) || raw.top != button.top ||
-        raw.bottom != button.bottom) return false;
+bool NeedsHorizontalCorrection(const RECT& raw, const RECT& button) {
+    if (IsRectEmpty(&raw) || IsRectEmpty(&button)) return false;
     const LONG centerTwice = raw.left + raw.right;
     return raw.right - raw.left == 1 || centerTwice < 2 * button.left ||
            centerTwice >= 2 * button.right ||
@@ -418,7 +425,7 @@ const wchar_t* Resolve(Match& match, HMONITOR monitor, const RECT& raw, POINTS* 
         if (!OnTaskbar(match, monitor)) return L"outside-tray";
         if (raw.top != match.button.top || raw.bottom != match.button.bottom)
             return L"vertical-mismatch";
-        if (!NeedsCorrection(raw, match.button)) return L"native";
+        if (!NeedsHorizontalCorrection(raw, match.button)) return L"native";
         if (stopping) return L"native-fallback";
         const RECT& b = match.button;
         output[0] = {static_cast<SHORT>(b.left), static_cast<SHORT>(b.top)};
@@ -442,31 +449,6 @@ struct Query {
     HRESULT lastResult;
 };
 thread_local Query* active;
-
-bool Supported(HMODULE module) {
-    wchar_t path[MAX_PATH];
-    const DWORD length = GetModuleFileNameW(module, path, ARRAYSIZE(path));
-    if (!length || length >= ARRAYSIZE(path)) return false;
-    const DWORD size = GetFileVersionInfoSizeW(path, nullptr);
-    if (!size || size > 1024 * 1024) return false;
-    std::vector<BYTE> info(size);
-    VS_FIXEDFILEINFO* fixed = nullptr;
-    UINT bytes = 0;
-    if (!GetFileVersionInfoW(path, 0, size, info.data()) ||
-        !VerQueryValueW(info.data(), L"\\", reinterpret_cast<void**>(&fixed), &bytes) ||
-        bytes < sizeof(*fixed) || fixed->dwSignature != VS_FFI_SIGNATURE ||
-        fixed->dwFileVersionMS != MAKELONG(0, 10) ||
-        fixed->dwFileVersionLS != MAKELONG(8655, 26100)) return false;
-    DWORD revision = 0, capacity = sizeof(DWORD);
-    constexpr auto key = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
-    wchar_t number[16]{};
-    DWORD chars = sizeof(number);
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, key, L"CurrentBuild", RRF_RT_REG_SZ,
-                     nullptr, number, &chars) != ERROR_SUCCESS ||
-        RegGetValueW(HKEY_LOCAL_MACHINE, key, L"UBR", RRF_RT_REG_DWORD,
-                     nullptr, &revision, &capacity) != ERROR_SUCCESS) return false;
-    return wcscmp(number, L"26200") == 0 && revision == 8655;
-}
 
 HRESULT ObserveList(GetMinRect original, const wchar_t* kind, void* list,
                     void* group, void* item, RECT* output) {
@@ -505,7 +487,9 @@ void WINAPI Handle(void* band, HWND window, POINTS* output) {
     const wchar_t* path = query.count == 0 ? L"unobserved" :
                           FAILED(query.lastResult) ? L"list-failed" : L"list-returned";
     Match match{window};
-    const wchar_t* action = query.count && query.lastResult == S_OK && pid && !stopping
+    const bool canResolve = viewState == ViewState::Ready && !stopping &&
+                            query.count && query.lastResult == S_OK && pid;
+    const wchar_t* action = canResolve
                                ? Resolve(match, monitor, rect, output) : L"native-fallback";
     active = nullptr;
     Wh_Log(L"MinRect #%u tick=%llu hwnd=%p pid=%lu monitor=%p windowDpi=%u calls=%u "
@@ -522,13 +506,113 @@ void WINAPI Handle(void* band, HWND window, POINTS* output) {
            match.hit ? L"index" : L"scan",
            wcscmp(action, L"corrected") == 0 ? L"Corrected / 已修正" : L"Native / 保留原值");
 }
+
+WH_HOOK_SYMBOLS_OPTIONS SymbolOptions() {
+    WH_HOOK_SYMBOLS_OPTIONS options{};
+    options.optionsSize = sizeof(options);
+    options.noUndecoratedSymbols = TRUE;
+    return options;
+}
+
+constexpr wchar_t measureSymbol[] = L"?MeasureOverride@?$produce@UTaskbarFrame@implementation@Taskbar@winrt@@UIFrameworkElementOverrides@Xaml@UI@Windows@4@@impl@winrt@@UEAAHUSize@Foundation@Windows@3@PEAU4563@@Z";
+
+bool HookTaskbarView(HMODULE view) {
+    const auto options = SymbolOptions();
+    const WindhawkUtils::SYMBOL_HOOK taskbarViewDllHooks[] = {
+        {{measureSymbol},
+         &originalMeasure, MeasureFrame},
+        {{L"?OnElementPrepared@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementPreparedEventArgs@67894@@Z"},
+         &originalPrepared, ElementPrepared, true},
+        {{L"?OnElementClearing@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementClearingEventArgs@67894@@Z"},
+         &originalClearing, ElementClearing, true},
+        {{L"?OnTaskItemPropertyChanged@TaskListWindowViewModel@implementation@Taskbar@winrt@@QEAAXAEBUTaskItemPropertyChangedEventArgs@Shell@UI@WindowsUdk@4@@Z"},
+         &originalItemChanged, TaskItemChanged, true},
+        {{L"?ArrangeOverride@?$produce@UTaskbarFrame@implementation@Taskbar@winrt@@UIFrameworkElementOverrides@Xaml@UI@Windows@4@@impl@winrt@@UEAAHUSize@Foundation@Windows@3@PEAU4563@@Z"},
+         &originalArrange, ArrangeFrame, true},
+        {{L"?OnPointerEntered@?$produce@UTaskListButton@implementation@Taskbar@winrt@@UIControlOverrides@Controls@Xaml@UI@Windows@4@@impl@winrt@@UEAAHPEAX@Z"},
+         &originalPointerEntered, EnterButton},
+    };
+    return WindhawkUtils::HookSymbols(view, taskbarViewDllHooks,
+                                      ARRAYSIZE(taskbarViewDllHooks), &options);
+}
+
+using LoadLibraryExWFn = decltype(&LoadLibraryExW);
+LoadLibraryExWFn originalLoadLibraryExW;
+SRWLOCK viewInstallLock = SRWLOCK_INIT;
+
+void MarkViewReady() {
+    viewState = ViewState::Ready;
+    Wh_Log(L"MinRect hooks ready / 任务栏挂钩已就绪, index=%d",
+           originalPrepared && originalClearing && originalItemChanged ? 1 : 0);
+}
+
+// An older shell may host the taskbar in ExplorerExtensions.dll. Probe before
+// registering any hooks, since that DLL can also load before Taskbar.View.dll.
+// 旧版任务栏可能位于 ExplorerExtensions.dll，先确认它包含必要的视图符号。
+bool HasTaskbarFrame(HMODULE module) {
+    Measure measure = nullptr;
+    const WindhawkUtils::SYMBOL_HOOK symbol{{measureSymbol}, &measure};
+    const auto options = SymbolOptions();
+    return WindhawkUtils::HookSymbols(module, &symbol, 1, &options) && measure;
+}
+
+void InstallLoadedView(HMODULE loaded) {
+    if (stopping || viewState != ViewState::Waiting) return;
+
+    HMODULE view = GetModuleHandleW(L"Taskbar.View.dll");
+    const bool legacy = !view;
+    if (legacy) view = GetModuleHandleW(L"ExplorerExtensions.dll");
+    if (!view || (loaded && loaded != view)) return;
+
+    // The loader hook and Wh_ModAfterInit can see the same module concurrently.
+    // 加载回调和初始化后的复查可能同时发现同一个模块。
+    auto expected = ViewState::Waiting;
+    if (!viewState.compare_exchange_strong(expected, ViewState::Installing)) return;
+
+    AcquireSRWLockExclusive(&viewInstallLock);
+    if (legacy && !stopping && !HasTaskbarFrame(view)) {
+        viewState = ViewState::Waiting;
+        ReleaseSRWLockExclusive(&viewInstallLock);
+        // A primary view may have loaded while the legacy symbols were being read.
+        // 解析旧模块符号时，主视图可能已经加载。
+        if (!stopping) {
+            if (HMODULE primary = GetModuleHandleW(L"Taskbar.View.dll")) {
+                InstallLoadedView(primary);
+            }
+        }
+        return;
+    }
+    if (!stopping) {
+        const wchar_t* name = legacy ? L"ExplorerExtensions.dll" : L"Taskbar.View.dll";
+        Wh_Log(L"MinRect installing view hooks / 正在安装视图挂钩: %s", name);
+        if (!HookTaskbarView(view)) {
+            Wh_Log(L"MinRect view symbols or hooks failed / 视图符号解析或挂钩失败: %s", name);
+            viewState = ViewState::Failed;
+        } else if (!stopping && Wh_ApplyHookOperations()) {
+            MarkViewReady();
+        } else {
+            Wh_Log(L"MinRect applying view hooks failed / 视图挂钩应用失败: %s", name);
+            viewState = ViewState::Failed;
+        }
+    }
+    ReleaseSRWLockExclusive(&viewInstallLock);
+}
+
+HMODULE WINAPI LoadLibraryExWHook(LPCWSTR name, HANDLE file, DWORD flags) {
+    HMODULE loaded = originalLoadLibraryExW(name, file, flags);
+    if (loaded && viewState == ViewState::Waiting) {
+        const DWORD error = GetLastError();
+        InstallLoadedView(loaded);
+        SetLastError(error);
+    }
+    return loaded;
+}
 }  // namespace / 匿名命名空间
 
 BOOL Wh_ModInit() {
-    const auto module = GetModuleHandleW(L"Taskbar.dll");
-    const auto view = GetModuleHandleW(L"Taskbar.View.dll");
-    if (!module || !view || !Supported(module)) {
-        Wh_Log(L"MinRect unsupported build or missing taskbar module / 版本不支持或任务栏模块缺失");
+    const auto module = LoadLibraryExW(L"Taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) {
+        Wh_Log(L"MinRect failed to load Taskbar.dll / 无法加载 Taskbar.dll, error=%lu", GetLastError());
         return FALSE;
     }
     const WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
@@ -539,38 +623,48 @@ BOOL Wh_ModInit() {
         {{L"?GetMinRect@CTaskListWndMulti@@UEAAJPEAUITaskGroup@@PEAUITaskItem@@PEAUtagRECT@@@Z"},
          &originalMulti, Multi},
     };
-    WH_HOOK_SYMBOLS_OPTIONS options{};
-    options.optionsSize = sizeof(options);
-    options.noUndecoratedSymbols = TRUE;
-    options.onlineCacheUrl = L"";
-    const WindhawkUtils::SYMBOL_HOOK taskbarViewDllHooks[] = {
-        {{L"?OnElementPrepared@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementPreparedEventArgs@67894@@Z"},
-         &originalPrepared, ElementPrepared, true},
-        {{L"?OnElementClearing@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementClearingEventArgs@67894@@Z"},
-         &originalClearing, ElementClearing, true},
-        {{L"?OnTaskItemPropertyChanged@TaskListWindowViewModel@implementation@Taskbar@winrt@@QEAAXAEBUTaskItemPropertyChangedEventArgs@Shell@UI@WindowsUdk@4@@Z"},
-         &originalItemChanged, TaskItemChanged, true},
-        {{L"?MeasureOverride@?$produce@UTaskbarFrame@implementation@Taskbar@winrt@@UIFrameworkElementOverrides@Xaml@UI@Windows@4@@impl@winrt@@UEAAHUSize@Foundation@Windows@3@PEAU4563@@Z"},
-         &originalMeasure, MeasureFrame},
-        {{L"?ArrangeOverride@?$produce@UTaskbarFrame@implementation@Taskbar@winrt@@UIFrameworkElementOverrides@Xaml@UI@Windows@4@@impl@winrt@@UEAAHUSize@Foundation@Windows@3@PEAU4563@@Z"},
-         &originalArrange, ArrangeFrame, true},
-        {{L"?OnPointerEntered@?$produce@UTaskListButton@implementation@Taskbar@winrt@@UIControlOverrides@Controls@Xaml@UI@Windows@4@@impl@winrt@@UEAAHPEAX@Z"},
-         &originalPointerEntered, EnterButton},
-    };
-    if (!WindhawkUtils::HookSymbols(view, taskbarViewDllHooks, ARRAYSIZE(taskbarViewDllHooks), &options) ||
-        !WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks), &options)) {
-        Wh_Log(L"MinRect required symbols unavailable / 缺少必要符号");
+    const auto options = SymbolOptions();
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks), &options)) {
+        Wh_Log(L"MinRect Taskbar.dll symbols or hooks failed / Taskbar.dll 符号解析或挂钩失败");
         return FALSE;
     }
+
+    if (HMODULE view = GetModuleHandleW(L"Taskbar.View.dll")) {
+        if (!HookTaskbarView(view)) {
+            Wh_Log(L"MinRect Taskbar.View.dll symbols or hooks failed / Taskbar.View.dll 符号解析或挂钩失败");
+            return FALSE;
+        }
+        viewState = ViewState::Registered;
+        return TRUE;
+    }
+
+    const auto kernelbase = GetModuleHandleW(L"kernelbase.dll");
+    const auto loadLibrary = kernelbase ? reinterpret_cast<LoadLibraryExWFn>(
+        GetProcAddress(kernelbase, "LoadLibraryExW")) : nullptr;
+    if (!loadLibrary || !WindhawkUtils::SetFunctionHook(
+                            loadLibrary, LoadLibraryExWHook, &originalLoadLibraryExW)) {
+        Wh_Log(L"MinRect failed to hook LoadLibraryExW / 无法挂钩 LoadLibraryExW");
+        return FALSE;
+    }
+    Wh_Log(L"MinRect waiting for taskbar view / 等待任务栏视图模块");
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    Wh_Log(L"MinRect hooks ready / 任务栏挂钩已就绪, index=%d",
-           originalPrepared && originalClearing && originalItemChanged ? 1 : 0);
+    // Windhawk applies hooks registered in Wh_ModInit before this callback.
+    // Windhawk 在此回调前应用 Wh_ModInit 中注册的挂钩。
+    if (viewState == ViewState::Registered) {
+        MarkViewReady();
+    } else {
+        InstallLoadedView(nullptr);
+    }
 }
 
 void Wh_ModBeforeUninit() {
     stopping = true;
+    // Wait for any in-flight symbol lookup or hook application to finish.
+    // 等待正在进行的符号解析或挂钩应用结束。
+    AcquireSRWLockExclusive(&viewInstallLock);
+    ReleaseSRWLockExclusive(&viewInstallLock);
 }
 
