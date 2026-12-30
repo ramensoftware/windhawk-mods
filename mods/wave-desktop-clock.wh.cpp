@@ -981,6 +981,7 @@ constexpr UINT kMsgImportScenery = WM_USER + 14;
 constexpr UINT kMsgBuildModes = WM_USER + 15;
 constexpr UINT kMsgRefreshFaces = WM_USER + 16;
 constexpr UINT kMsgImportFace = WM_USER + 17;
+constexpr UINT kMsgAddCustomScenery = WM_USER + 18;
 std::atomic<HWND> g_controllerHwnd{nullptr};
 constexpr double kPi = 3.14159265358979323846;
 
@@ -5080,8 +5081,25 @@ static void DrawBeachSandTexture(Graphics& g, GraphicsPath& clipPath,
     g.Restore(texSt);
 }
 
+static uint32_t GetActiveShore2HideMask();
+constexpr uint32_t kS2HideSand       = 1u << 0;
+constexpr uint32_t kS2HideGrass      = 1u << 1;
+constexpr uint32_t kS2HideTrees      = 1u << 2;
+constexpr uint32_t kS2HideFox        = 1u << 3;
+constexpr uint32_t kS2HideFence      = 1u << 4;
+constexpr uint32_t kS2HideCabin      = 1u << 5;
+constexpr uint32_t kS2HideStump      = 1u << 6;
+constexpr uint32_t kS2HideMist       = 1u << 7;
+constexpr uint32_t kS2HideRocks      = 1u << 8;
+constexpr uint32_t kS2HideMan        = 1u << 9;
+constexpr uint32_t kS2HideAnimals    = 1u << 10;
+constexpr uint32_t kS2HideFire       = 1u << 11;
+constexpr uint32_t kS2HideOwl        = 1u << 12;
+constexpr uint32_t kS2HideAll        = 0x1FFFu;
+
 void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
                        REAL shoreY, const SYSTEMTIME& sysTime, double pTime, REAL s) {
+    uint32_t hideMask = GetActiveShore2HideMask();
     bool isNight = IsEasterEggNight(sysTime);
     float wRain = 0.0f, wSnow = 0.0f, wStorm = 0.0f, wSunny = 0.0f;
     if (g_settings.weatherAffectsProps) {
@@ -5589,34 +5607,38 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
         Color sandCol, wetUnused;
         GetUnifiedBeachSandColors(isNight, snowy, sunnyBright, sandCol, wetUnused);
 
-        GraphicsPath grassP;
-        grassP.AddBezier(
-            PointF(ox - 4.0f, baseY - 4.0f * s),
-            PointF(ox + W * 0.30f, baseY - 12.0f * s),
-            PointF(ox + W * 0.70f, baseY - 12.0f * s),
-            PointF(ox + W + 4.0f, baseY - 5.0f * s));
-        grassP.AddLine(ox + W + 4.0f, oy + H + 12.0f, ox - 4.0f, oy + H + 12.0f);
-        grassP.CloseFigure();
-        SolidBrush gB(grassCol);
-        g.FillPath(&gB, &grassP);
+        if (!(hideMask & kS2HideGrass)) {
+            GraphicsPath grassP;
+            grassP.AddBezier(
+                PointF(ox - 4.0f, baseY - 4.0f * s),
+                PointF(ox + W * 0.30f, baseY - 12.0f * s),
+                PointF(ox + W * 0.70f, baseY - 12.0f * s),
+                PointF(ox + W + 4.0f, baseY - 5.0f * s));
+            grassP.AddLine(ox + W + 4.0f, oy + H + 12.0f, ox - 4.0f, oy + H + 12.0f);
+            grassP.CloseFigure();
+            SolidBrush gB(grassCol);
+            g.FillPath(&gB, &grassP);
+        }
 
-        GraphicsPath sandP;
-        sandP.AddBezier(
-            PointF(ox - 4.0f, baseY + 4.0f * s),
-            PointF(ox + W * 0.35f, baseY + 1.5f * s),
-            PointF(ox + W * 0.72f, baseY + 1.5f * s),
-            PointF(ox + W + 4.0f, baseY + 4.0f * s));
-        sandP.AddLine(ox + W + 4.0f, oy + H + 12.0f, ox - 4.0f, oy + H + 12.0f);
-        sandP.CloseFigure();
-        SolidBrush sB(sandCol);
-        g.FillPath(&sB, &sandP);
-        REAL texBandH = std::max(28.0f * s, (oy + shoreY + 26.0f * s) - (baseY + 2.0f * s));
-        DrawBeachSandTexture(g, sandP, ox, baseY + 2.0f * s, W, texBandH, s, isNight, snowy);
-        g.DrawBezier(&outline,
-            PointF(ox - 4.0f, baseY + 4.0f * s),
-            PointF(ox + W * 0.35f, baseY + 1.5f * s),
-            PointF(ox + W * 0.72f, baseY + 1.5f * s),
-            PointF(ox + W + 4.0f, baseY + 4.0f * s));
+        if (!(hideMask & kS2HideSand)) {
+            GraphicsPath sandP;
+            sandP.AddBezier(
+                PointF(ox - 4.0f, baseY + 4.0f * s),
+                PointF(ox + W * 0.35f, baseY + 1.5f * s),
+                PointF(ox + W * 0.72f, baseY + 1.5f * s),
+                PointF(ox + W + 4.0f, baseY + 4.0f * s));
+            sandP.AddLine(ox + W + 4.0f, oy + H + 12.0f, ox - 4.0f, oy + H + 12.0f);
+            sandP.CloseFigure();
+            SolidBrush sB(sandCol);
+            g.FillPath(&sB, &sandP);
+            REAL texBandH = std::max(28.0f * s, (oy + shoreY + 26.0f * s) - (baseY + 2.0f * s));
+            DrawBeachSandTexture(g, sandP, ox, baseY + 2.0f * s, W, texBandH, s, isNight, snowy);
+            g.DrawBezier(&outline,
+                PointF(ox - 4.0f, baseY + 4.0f * s),
+                PointF(ox + W * 0.35f, baseY + 1.5f * s),
+                PointF(ox + W * 0.72f, baseY + 1.5f * s),
+                PointF(ox + W + 4.0f, baseY + 4.0f * s));
+        }
     }
 
     // 3. Detailed Foreground & Midground Trees Framing the Clearing
@@ -5627,16 +5649,18 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
     Color mAut  = isNight ? Color(255, 48, 82, 94) : Color(255, 224, 138, 54);
     Color hAut  = isNight ? Color(255, 68, 106, 118) : Color(255, 246, 184, 78);
 
-    DrawConifer(ox + W * 0.08f, baseY - 6.0f * s, 44.0f * s, 12.0f * s, 0, false);
-    DrawBroadleafTree(ox + W * 0.17f, baseY - 5.0f * s, 16.0f * s, 11.5f * s, 1, dLeaf, mLeaf, hLeaf);
-    DrawConifer(ox + W * 0.26f, baseY - 8.0f * s, 48.0f * s, 13.0f * s, 2, true);
-    DrawBroadleafTree(ox + W * 0.34f, baseY - 6.0f * s, 13.0f * s, 9.5f * s, 3, dAut, mAut, hAut);
+    if (!(hideMask & kS2HideTrees)) {
+        DrawConifer(ox + W * 0.08f, baseY - 6.0f * s, 44.0f * s, 12.0f * s, 0, false);
+        DrawBroadleafTree(ox + W * 0.17f, baseY - 5.0f * s, 16.0f * s, 11.5f * s, 1, dLeaf, mLeaf, hLeaf);
+        DrawConifer(ox + W * 0.26f, baseY - 8.0f * s, 48.0f * s, 13.0f * s, 2, true);
+        DrawBroadleafTree(ox + W * 0.34f, baseY - 6.0f * s, 13.0f * s, 9.5f * s, 3, dAut, mAut, hAut);
+    }
 
     // Redesigned Storybook Red Fox peeking sideways from behind the middle pine trunk (0.45*W)!
     // Drawn right BEFORE the 0.45*W conifer so the bark naturally occludes its body when it hides.
     static float s_foxDuck = 0.0f;
     static ULONGLONG s_foxLastTick = 0;
-    if (isNight) {
+    if (isNight && !(hideMask & kS2HideFox)) {
         ULONGLONG nowTick = GetTickCount64();
         float dt = (s_foxLastTick == 0) ? 0.033f : ClampFloat(static_cast<float>(nowTick - s_foxLastTick) / 1000.0f, 0.0f, 0.15f);
         s_foxLastTick = nowTick;
@@ -5747,15 +5771,17 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
         s_foxLastTick = 0;
     }
 
-    DrawConifer(ox + W * 0.45f, baseY - 10.0f * s, 38.0f * s, 10.0f * s, 4, false);
-    DrawConifer(ox + W * 0.56f, baseY - 10.0f * s, 42.0f * s, 11.0f * s, 5, true);
+    if (!(hideMask & kS2HideTrees)) {
+        DrawConifer(ox + W * 0.45f, baseY - 10.0f * s, 38.0f * s, 10.0f * s, 4, false);
+        DrawConifer(ox + W * 0.56f, baseY - 10.0f * s, 42.0f * s, 11.0f * s, 5, true);
 
-    DrawConifer(ox + W * 0.77f, baseY - 9.0f * s, 43.0f * s, 11.5f * s, 6, false);
-    DrawBroadleafTree(ox + W * 0.855f, baseY - 6.0f * s, 21.0f * s, 13.5f * s, 7, dLeaf, mLeaf, hLeaf);
-    DrawConifer(ox + W * 0.935f, baseY - 7.0f * s, 46.0f * s, 12.5f * s, 8, true);
+        DrawConifer(ox + W * 0.77f, baseY - 9.0f * s, 43.0f * s, 11.5f * s, 6, false);
+        DrawBroadleafTree(ox + W * 0.855f, baseY - 6.0f * s, 21.0f * s, 13.5f * s, 7, dLeaf, mLeaf, hLeaf);
+        DrawConifer(ox + W * 0.935f, baseY - 7.0f * s, 46.0f * s, 12.5f * s, 8, true);
+    }
 
     // 4. Split-Rail Wooden Fence (left of cabin)
-    {
+    if (!(hideMask & kS2HideFence)) {
         Pen fenceP(isNight ? Color(215, 84, 64, 48) : Color(235, 152, 106, 62), 1.35f * s);
         REAL fx0 = ox + W * 0.43f, fx1 = ox + W * 0.55f, fy = baseY - 3.5f * s;
         for (int p = 0; p < 4; ++p) {
@@ -5767,7 +5793,7 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
     }
 
     // 5. Warm Timber Cabin with Covered Front Porch, Shingled Roof & Smoking Chimney (0.575*W)
-    {
+    if (!(hideMask & kS2HideCabin)) {
         REAL cx = ox + W * 0.575f;
         REAL cy = baseY - 4.5f * s;
         REAL cw = 28.0f * s;
@@ -5873,7 +5899,7 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
     }
 
     // 6. Chopping Stump & Stacked Firewood Pile beside the Cabin (0.715*W)
-    {
+    if (!(hideMask & kS2HideStump)) {
         REAL sx = ox + W * 0.715f;
         REAL sy = baseY - 3.0f * s;
         SolidBrush barkLog(isNight ? Color(255, 76, 52, 38) : Color(255, 138, 92, 56));
@@ -5892,7 +5918,7 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
     }
 
     // 6.5 Curling low shoreline ground mist wisps at night
-    if (isNight) {
+    if (isNight && !(hideMask & kS2HideMist)) {
         float wSpd = stormDark ? 0.042f : 0.018f;
         BYTE wAlpha = static_cast<BYTE>(stormDark ? 56 : 34);
         for (int m = 0; m < 4; ++m) {
@@ -5906,14 +5932,16 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
     }
 
     // 7.5 Granite Boulders along the Shore
-    DrawBoulderCluster(ox + W * 0.14f, baseY + 2.5f * s, 15.0f * s, 9.0f * s);
-    DrawBoulderCluster(ox + W * 0.37f, baseY + 3.0f * s, 11.0f * s, 6.8f * s);
-    DrawBoulderCluster(ox + W * 0.89f, baseY + 2.5f * s, 19.0f * s, 11.0f * s);
+    if (!(hideMask & kS2HideRocks)) {
+        DrawBoulderCluster(ox + W * 0.14f, baseY + 2.5f * s, 15.0f * s, 9.0f * s);
+        DrawBoulderCluster(ox + W * 0.37f, baseY + 3.0f * s, 11.0f * s, 6.8f * s);
+        DrawBoulderCluster(ox + W * 0.89f, baseY + 2.5f * s, 19.0f * s, 11.0f * s);
+    }
 
     // 9. Day (6 AM - 6 PM) vs Night (6 PM - 6 AM) Animations & Glitch-Free Interactions
     if (!isNight) {
         // A. Cabin Man Hacking Wood at the Stump (0.695*W) — stays inside when raining/storming
-        if (!stormDark) {
+        if (!stormDark && !(hideMask & kS2HideMan)) {
             REAL mx = ox + W * 0.695f;
             REAL my = baseY - 3.0f * s;
             float chopPhase = std::fmod(static_cast<float>(g_cloudAnimTime * 1.45), 1.0f);
@@ -5957,7 +5985,7 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
             }
         }
 
-        if (!stormDark) {
+        if (!stormDark && !(hideMask & kS2HideAnimals)) {
             // B. Animals Coming Out of the Forest!
             {
                 float walk = 0.5f - 0.5f * std::cos(static_cast<float>(g_cloudAnimTime * 0.45));
@@ -6018,7 +6046,7 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
         }
     } else {
         // C. Night (6 PM - 6 AM): Lit Bonfire + Cabin Man Sitting & Drinking Hot Chocolate (when not storming/raining)
-        if (!stormDark) {
+        if (!stormDark && !(hideMask & kS2HideFire)) {
             REAL bfX = ox + W * 0.698f;
             REAL bfY = baseY - 2.6f * s;
 
@@ -6108,7 +6136,7 @@ void DrawCartoonForest(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
         }
 
         // D. Night (6 PM - 6 AM): Animated Horned Owl Perched on a Tree Branch (0.855*W Oak)
-        {
+        if (!(hideMask & kS2HideOwl)) {
             REAL owX = ox + W * 0.855f - 6.8f * s;
             REAL owY = baseY - 24.5f * s;
             REAL headTilt = std::sin(static_cast<REAL>(g_cloudAnimTime * 1.2)) * 0.8f * s;
@@ -7157,9 +7185,113 @@ struct ScriptVM {
 
 } // namespace WdcScript
 
+constexpr uint32_t kS1HideSand       = 1u << 0;
+constexpr uint32_t kS1HideSeam       = 1u << 1;
+constexpr uint32_t kS1HidePalm       = 1u << 2;
+constexpr uint32_t kS1HideNight      = 1u << 3;
+constexpr uint32_t kS1HideUmbrella   = 1u << 4;
+constexpr uint32_t kS1HideVolleyball = 1u << 5;
+constexpr uint32_t kS1HideSandcastle = 1u << 6;
+constexpr uint32_t kS1HideCrab       = 1u << 7;
+constexpr uint32_t kS1HideJogger     = 1u << 8;
+constexpr uint32_t kS1HideKite       = 1u << 9;
+constexpr uint32_t kS1HideHaze       = 1u << 10;
+constexpr uint32_t kS1HideAll        = 0x7FFu;
+
+static bool ParseHexColorRgb(const std::string& raw, Color& out) {
+    size_t i = 0;
+    while (i < raw.size() && (raw[i] == ' ' || raw[i] == '\t')) ++i;
+    if (i < raw.size() && raw[i] == '#') ++i;
+    std::string hex;
+    while (i < raw.size() && std::isxdigit(static_cast<unsigned char>(raw[i]))) {
+        hex.push_back(raw[i++]);
+    }
+    if (hex.size() != 6) return false;
+    auto hv = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+        if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+        return 0;
+    };
+    BYTE r = static_cast<BYTE>((hv(hex[0]) << 4) | hv(hex[1]));
+    BYTE g = static_cast<BYTE>((hv(hex[2]) << 4) | hv(hex[3]));
+    BYTE b = static_cast<BYTE>((hv(hex[4]) << 4) | hv(hex[5]));
+    out = Color(255, r, g, b);
+    return true;
+}
+
+static uint32_t ParseShore1HideMask(const std::string& val) {
+    uint32_t mask = 0;
+    std::string tok;
+    auto flush = [&]() {
+        if (tok.empty()) return;
+        std::string lo;
+        lo.reserve(tok.size());
+        for (char c : tok) lo.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+        if (lo == "all") mask |= kS1HideAll;
+        else if (lo == "sand") mask |= kS1HideSand;
+        else if (lo == "seam") mask |= kS1HideSeam;
+        else if (lo == "palm") mask |= kS1HidePalm;
+        else if (lo == "night" || lo == "campfire" || lo == "fire") mask |= kS1HideNight;
+        else if (lo == "umbrella" || lo == "sunbather") mask |= kS1HideUmbrella;
+        else if (lo == "volleyball" || lo == "volley") mask |= kS1HideVolleyball;
+        else if (lo == "sandcastle" || lo == "castle" || lo == "snowman") mask |= kS1HideSandcastle;
+        else if (lo == "crab") mask |= kS1HideCrab;
+        else if (lo == "jogger" || lo == "runner") mask |= kS1HideJogger;
+        else if (lo == "kite") mask |= kS1HideKite;
+        else if (lo == "haze" || lo == "fog") mask |= kS1HideHaze;
+        tok.clear();
+    };
+    for (char c : val) {
+        if (c == ',' || c == ' ' || c == '\t' || c == '|' || c == ';') flush();
+        else tok.push_back(c);
+    }
+    flush();
+    return mask;
+}
+
+static uint32_t ParseShore2HideMask(const std::string& val) {
+    uint32_t mask = 0;
+    std::string tok;
+    auto flush = [&]() {
+        if (tok.empty()) return;
+        std::string lo;
+        lo.reserve(tok.size());
+        for (char c : tok) lo.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+        if (lo == "all") mask |= kS2HideAll;
+        else if (lo == "sand") mask |= kS2HideSand;
+        else if (lo == "grass") mask |= kS2HideGrass;
+        else if (lo == "trees" || lo == "tree") mask |= kS2HideTrees;
+        else if (lo == "fox") mask |= kS2HideFox;
+        else if (lo == "fence") mask |= kS2HideFence;
+        else if (lo == "cabin" || lo == "house") mask |= kS2HideCabin;
+        else if (lo == "stump" || lo == "firewood") mask |= kS2HideStump;
+        else if (lo == "mist" || lo == "fog") mask |= kS2HideMist;
+        else if (lo == "rocks" || lo == "boulders" || lo == "rock") mask |= kS2HideRocks;
+        else if (lo == "man" || lo == "lumberjack" || lo == "person") mask |= kS2HideMan;
+        else if (lo == "animals" || lo == "deer" || lo == "bunny" || lo == "rabbit") mask |= kS2HideAnimals;
+        else if (lo == "fire" || lo == "bonfire" || lo == "campfire") mask |= kS2HideFire;
+        else if (lo == "owl") mask |= kS2HideOwl;
+        tok.clear();
+    };
+    for (char c : val) {
+        if (c == ',' || c == ' ' || c == '\t' || c == '|' || c == ';') flush();
+        else tok.push_back(c);
+    }
+    flush();
+    return mask;
+}
+
 struct CustomScenery {
     std::wstring fileName, fullPath, displayName, author;
     int slot = 3; // 1=Shore1, 2=Shore2, 3=Shore3
+    uint32_t shore1HideMask = 0;
+    uint32_t shore2HideMask = 0;
+    bool hasShore1Sand = false;
+    Color shore1Sand = Color(255, 240, 212, 152);
+    bool hasShore1SandNight = false;
+    Color shore1SandNight = Color(255, 112, 122, 144);
+    bool hasOverlayFn = false;
     std::vector<std::shared_ptr<WdcScript::Stmt>> program;
     std::unordered_map<std::string, double> stateVars;
     ULONGLONG lastTick = 0, lastClickTick = 0, clickStartTick = 0;
@@ -7189,18 +7321,2098 @@ std::wstring GetCustomSceneriesDir(bool createIfMissing = false) {
     return GetModSubStorageDir(L"Sceneries", createIfMissing);
 }
 
-static const char* kEmbeddedSampleScenery =
-    "// @name Sakura Shrine\n// @author rockinggreninja-bot\n// @slot shore3\n"
-    "let hc = blend(rgb(62,108,86), rgb(18,36,42), nightMix);\n"
-    "fillEllipse(hc, ox-20*s, wy-36*s, W*0.65, 52*s);\n"
-    "fillEllipse(hc, ox+W*0.42, wy-42*s, W*0.72, 58*s);\n"
-    "fillGradRect(blend(rgb(198,192,182),rgb(64,66,78),nightMix), blend(rgb(154,148,140),rgb(44,46,56),nightMix), ox, wy-9*s, W, 11*s);\n"
-    "let tx = ox+W*0.5; let rp = blend(rgb(212,58,52),rgb(124,34,36),nightMix);\n"
-    "fillRect(rp, tx-18*s, wy-44*s, 4.5*s, 36*s);\n"
-    "fillRect(rp, tx+13.5*s, wy-44*s, 4.5*s, 36*s);\n"
-    "fillRect(rp, tx-24*s, wy-37*s, 48*s, 3.6*s);\n"
-    "fillRect(rp, tx-27*s, wy-46*s, 54*s, 4.2*s);\n"
-    "fillRect(blend(rgb(42,42,48),rgb(20,22,30),nightMix), tx-29*s, wy-49*s, 58*s, 3.2*s);\n";
+static const char* kEmbeddedSampleScenery = R"WDC_SAKURA(
+// @name Sakura Shrine
+// @author rockinggreninja-bot
+// @slot shore3
+
+// === State, Weather & Time-of-Day Helpers ===
+let wet = (rain + storm > 0.45) || stormDark;
+let stormy = (storm > 0.40) || isStorm;
+let snowy = (snow > 0.35) || isSnow;
+let clearSunny = (sunny > 0.35) && !wet && !snowy;
+
+// Persistent zone-aware uninterrupted animation state (smooth attack/decay + continuous phases!)
+if (newClick > 0.5) {
+    state.pulseGoal = 1.0;
+    // Left cherry tree click: shake loose a calm uninterruptible 5-petal blossom breeze (2 overlapping slots!)
+    if (clickX < 0.34) {
+        if (state.leftBreezeU <= 0.0001) {
+            state.leftBreezeU = 0.0005;
+            state.leftBreezeSeed = clickSeq * 17.31 + mod(time * 9.7, 97.0) + 1.13;
+        } else {
+            if (state.leftBreeze2U <= 0.0001) {
+                state.leftBreeze2U = 0.0005;
+                state.leftBreeze2Seed = clickSeq * 23.77 + mod(time * 13.1, 89.0) + 4.91;
+            }
+        }
+        if (state.leftShakeU <= 0.0001) { state.leftShakeU = 0.0005; }
+    }
+    // Right cherry tree click: shake loose a calm uninterruptible 5-petal blossom breeze (2 overlapping slots!)
+    if (clickX > 0.66) {
+        if (state.rightBreezeU <= 0.0001) {
+            state.rightBreezeU = 0.0005;
+            state.rightBreezeSeed = clickSeq * 19.43 + mod(time * 11.3, 93.0) + 2.71;
+        } else {
+            if (state.rightBreeze2U <= 0.0001) {
+                state.rightBreeze2U = 0.0005;
+                state.rightBreeze2Seed = clickSeq * 29.17 + mod(time * 7.9, 83.0) + 6.37;
+            }
+        }
+        if (state.rightShakeU <= 0.0001) { state.rightShakeU = 0.0005; }
+    }
+    // Pond click: uninterrupted koi leap & splash ripples
+    if (clickX < 0.43 && state.koiLeapU <= 0.001) {
+        state.koiLeapU = 0.002;
+        state.splashX = clamp(clickX, 0.12, 0.34);
+    }
+    // Shrine click: uninterrupted brass bell ring + coin toss into offering box
+    if (clickX >= 0.46 && clickX <= 0.88) {
+        if (state.bellU <= 0.001) { state.bellU = 0.002; }
+        if (state.coinU <= 0.001) { state.coinU = 0.002; }
+    }
+    // Playful kitsune hop on left retaining wall click at night
+    if (clickX >= 0.26 && clickX <= 0.48 && state.foxHopU <= 0.001) {
+        state.foxHopU = 0.002;
+    }
+}
+if (state.foxInit < 0.5) {
+    state.foxInit = 1.0;
+    state.foxX = 0.352;
+    state.foxDir = 1.0;
+    state.foxPause = 0.0;
+    state.foxSitMix = 0.0;
+    state.foxTurnU = 0.0;
+    state.foxTurnFlipped = 0.0;
+    state.foxNextDir = 1.0;
+    state.foxWalkPh = 0.0;
+    state.foxHopU = 0.0;
+    state.foxDidPause = 0.0;
+}
+state.pulseGoal = max(0.0, state.pulseGoal - dt * 0.70);
+let atk = clamp(dt * 6.5, 0.0, 1.0);
+state.pulse = state.pulse + (state.pulseGoal - state.pulse) * atk;
+// Smooth calm monotonically advancing sakura breeze waves (~6.9s full cross-scene sweep, never interrupted/reversed!)
+if (state.leftBreezeU > 0.0) {
+    state.leftBreezeU = state.leftBreezeU + dt * 0.145;
+    if (state.leftBreezeU >= 1.0) { state.leftBreezeU = 0.0; }
+}
+if (state.leftBreeze2U > 0.0) {
+    state.leftBreeze2U = state.leftBreeze2U + dt * 0.145;
+    if (state.leftBreeze2U >= 1.0) { state.leftBreeze2U = 0.0; }
+}
+if (state.rightBreezeU > 0.0) {
+    state.rightBreezeU = state.rightBreezeU + dt * 0.145;
+    if (state.rightBreezeU >= 1.0) { state.rightBreezeU = 0.0; }
+}
+if (state.rightBreeze2U > 0.0) {
+    state.rightBreeze2U = state.rightBreeze2U + dt * 0.145;
+    if (state.rightBreeze2U >= 1.0) { state.rightBreeze2U = 0.0; }
+}
+if (state.leftShakeU > 0.0) {
+    state.leftShakeU = state.leftShakeU + dt * 0.58;
+    if (state.leftShakeU >= 1.0) { state.leftShakeU = 0.0; }
+}
+if (state.rightShakeU > 0.0) {
+    state.rightShakeU = state.rightShakeU + dt * 0.58;
+    if (state.rightShakeU >= 1.0) { state.rightShakeU = 0.0; }
+}
+let gust = clamp(max(max(state.leftBreezeU, state.leftBreeze2U), max(state.rightBreezeU, state.rightBreeze2U)), 0.0, 1.0);
+let breezeActive = 0.0;
+if (gust > 0.0) { breezeActive = 1.0; }
+if (state.foxHopU > 0.0) {
+    state.foxHopU = state.foxHopU + dt * 1.55;
+    if (state.foxHopU >= 1.0) { state.foxHopU = 0.0; }
+}
+
+// Uninterrupted one-shot animations advance monotonically until complete
+if (state.koiLeapU > 0.0) {
+    state.koiLeapU = state.koiLeapU + dt * 0.62;
+    if (state.koiLeapU >= 1.0) { state.koiLeapU = 0.0; }
+}
+if (state.bellU > 0.0) {
+    state.bellU = state.bellU + dt * 0.38;
+    if (state.bellU >= 1.0) { state.bellU = 0.0; }
+}
+if (state.coinU > 0.0) {
+    state.coinU = state.coinU + dt * 0.65;
+    if (state.coinU >= 1.0) { state.coinU = 0.0; }
+}
+
+// Smooth storm distant lightning flash (every ~11s during storm)
+let stormFlash = 0.0;
+if (stormy) {
+    let lt = mod(time, 11.4);
+    if (lt < 0.52) {
+        stormFlash = sin(lt / 0.52 * 3.14159) * (0.65 + 0.35 * sin(lt * 46.0));
+    }
+}
+stormFlash = clamp(stormFlash, 0.0, 1.0);
+
+let pulse = clamp(state.pulse + hoverMix * 0.25, 0.0, 1.0);
+
+let gMix = clamp(goldenMix * 0.94, 0.0, 1.0);
+let nMix = clamp(nightMix, 0.0, 1.0);
+fn bc(dc, gc, nc) {
+    return blend(blend(dc, nc, nMix), gc, gMix);
+}
+
+// Coordinate anchor: ground fills deeply past wy (+62*s) so deep wave troughs never gap
+let by = wy + 1 * s;
+let ink = bc(rgba(36, 22, 38, 200), rgba(32, 16, 32, 220), rgba(14, 12, 24, 230));
+let inkSoft = bc(rgba(48, 32, 48, 150), rgba(44, 22, 40, 165), rgba(18, 14, 30, 180));
+let swAmp = 0.65;
+if (stormy) { swAmp = 2.4; }
+// Continuous integrated phases (zero jump/teleport!)
+let bellSwBoost = sin(state.bellU * 3.14159) * 1.4;
+state.swayPh = mod(state.swayPh + dt * (1.2 + hoverMix * 0.55 + gust * 0.95), 628.3185);
+state.shidePh = mod(state.shidePh + dt * (2.1 + hoverMix * 0.95 + gust * 1.65 + bellSwBoost * 2.2), 628.3185);
+let koiSpd = 1.0;
+if (wet) { koiSpd = 0.55; }
+let dripSpd = 1.0;
+let rainSpd = 1.0;
+if (stormy) {
+    dripSpd = 1.55;
+    rainSpd = 1.8;
+}
+state.koiPh = mod(state.koiPh + dt * koiSpd, 628.3185);
+state.bfPh = mod(state.bfPh + dt * 1.0, 628.3185);
+state.ffPh = mod(state.ffPh + dt * 1.0, 628.3185);
+state.dripPh = mod(state.dripPh + dt * dripSpd, 628.3185);
+state.rainPh = mod(state.rainPh + dt * rainSpd, 1000.0);
+let stormWind = 0.0;
+let stormFall = 0.0;
+if (stormy) {
+    stormWind = 0.85;
+    stormFall = 0.65;
+}
+let windRate = 1.0 + hoverMix * 0.30 + gust * 0.80 + stormWind;
+let fallRate = 1.0 + gust * 0.45 + stormFall;
+state.pDriftX = mod(state.pDriftX + dt * windRate, 10000.0);
+state.pDriftY = mod(state.pDriftY + dt * fallRate, 10000.0);
+state.pSpin = mod(state.pSpin + dt * (1.0 + gust * 0.6 + stormWind * 0.5), 10000.0);
+let bSway = sway * (0.40 + hoverMix * 0.35 + gust * 0.85) + sin(state.swayPh) * swAmp * s;
+
+// Time-of-day palettes (Day / Golden Sunset Reference / Night)
+let redMain  = bc(rgb(218, 62, 52),   rgb(228, 54, 36),   rgb(138, 36, 34));
+let redHi    = bc(rgb(246, 108, 82),  rgb(254, 96, 52),   rgb(178, 58, 48));
+let redDark  = bc(rgb(144, 32, 32),   rgb(136, 22, 28),   rgb(74, 16, 24));
+let roofTop  = bc(rgb(72, 92, 134),   rgb(64, 72, 122),   rgb(30, 40, 72));
+let roofMid  = bc(rgb(48, 62, 98),    rgb(42, 48, 88),    rgb(20, 26, 50));
+let roofEdge = bc(rgb(112, 136, 182), rgb(124, 114, 164), rgb(64, 78, 122));
+let goldC    = bc(rgb(244, 200, 92),  rgb(252, 198, 84),  rgb(218, 168, 76));
+let goldDk   = bc(rgb(172, 120, 42),  rgb(164, 102, 34),  rgb(120, 76, 30));
+let stoneL   = bc(rgb(202, 198, 210), rgb(192, 162, 178), rgb(98, 100, 128));
+let stoneM   = bc(rgb(156, 154, 172), rgb(144, 118, 140), rgb(68, 72, 96));
+let stoneD   = bc(rgb(100, 102, 122), rgb(92, 74, 98),    rgb(42, 44, 62));
+let barkC    = bc(rgb(88, 56, 52),    rgb(72, 40, 46),    rgb(38, 24, 34));
+let barkD    = bc(rgb(50, 30, 34),    rgb(42, 22, 28),    rgb(20, 12, 20));
+let barkHi   = bc(rgb(128, 84, 74),   rgb(128, 66, 62),   rgb(64, 42, 48));
+let sakEdge  = bc(rgba(138, 62, 92, 115), rgba(108, 42, 72, 128), rgba(44, 24, 52, 132));
+let sakDk    = bc(rgb(206, 98, 142),  rgb(204, 82, 138),  rgb(112, 46, 86));
+let sakMid   = bc(rgb(246, 142, 182), rgb(248, 128, 178), rgb(154, 72, 116));
+let sakLt    = bc(rgb(255, 192, 216), rgb(255, 182, 206), rgb(196, 114, 156));
+let sakHi    = bc(rgb(255, 232, 242), rgb(255, 226, 228), rgb(232, 174, 200));
+let bushDk   = bc(rgb(34, 76, 62),    rgb(32, 56, 60),    rgb(16, 34, 38));
+let bushMid  = bc(rgb(56, 116, 80),   rgb(50, 84, 78),    rgb(24, 50, 48));
+let bushHi   = bc(rgb(104, 166, 102), rgb(98, 130, 98),   rgb(46, 84, 68));
+
+// Helper: tapered calligraphic curved branch polygon (thick base w0 -> fine tip w1, zero stiff sticks!)
+fn drawTaperBranch(x0, y0, cx, cy, x1, y1, w0, w1) {
+    let dx1 = cx - x0; let dy1 = cy - y0;
+    let l1 = max(0.01, hypot(dx1, dy1));
+    let nx1 = -dy1 / l1; let ny1 = dx1 / l1;
+    let dx2 = x1 - cx; let dy2 = y1 - cy;
+    let l2 = max(0.01, hypot(dx2, dy2));
+    let nx2 = -dy2 / l2; let ny2 = dx2 / l2;
+    let mxn = (nx1 + nx2) * 0.5; let myn = (ny1 + ny2) * 0.5;
+    let lm = max(0.01, hypot(mxn, myn));
+    let nxm = mxn / lm; let nym = myn / lm;
+    let wm = (w0 + w1) * 0.48;
+    let r0 = w0 * 0.5 * s; let rm = wm * 0.5 * s; let r1 = w1 * 0.5 * s;
+    pathBegin();
+    pathMove(x0 + nx1 * r0, y0 + ny1 * r0);
+    pathBezier(cx + nxm * rm, cy + nym * rm, x1 + nx2 * r1, y1 + ny2 * r1, x1 + nx2 * r1 * 0.6, y1 + ny2 * r1 * 0.6);
+    pathLine(x1 - nx2 * r1 * 0.6, y1 - ny2 * r1 * 0.6);
+    pathBezier(x1 - nx2 * r1, y1 - ny2 * r1, cx - nxm * rm, cy - nym * rm, x0 - nx1 * r0, y0 - ny1 * r0);
+    pathClose();
+    pathFillGrad(barkHi, barkD, x0 + nx1 * r0, y0 + ny1 * r0, x0 - nx1 * r0, y0 - ny1 * r0);
+    pathStroke(ink, 0.55 * s);
+}
+
+// Helper: crisp tiny 5-petal cherry blossom flower (used for lacy sprays & slow falling blossoms!)
+fn drawBlossomFlower(fx, fy, rad, rotDeg, colMain, colCenter) {
+    for bp = 0, 4 {
+        let ang = (rotDeg + bp * 72.0) * 0.01745329;
+        let px = fx + cos(ang) * rad * 0.60;
+        let py = fy + sin(ang) * rad * 0.60;
+        fillEllipse(colMain, px - rad * 0.44, py - rad * 0.44, rad * 0.88, rad * 0.88);
+    }
+    fillEllipse(colCenter, fx - rad * 0.20, fy - rad * 0.20, rad * 0.40, rad * 0.40);
+}
+
+// Helper: delicate outlined 5-petal rim flower for reference-style crisp sakura silhouette
+fn drawBlossomOutlined(fx, fy, rad, rotDeg, colMain, colCenter) {
+    let eR = rad * 1.18;
+    fillEllipse(sakEdge, fx - eR * 0.88, fy - eR * 0.88, eR * 1.76, eR * 1.76);
+    drawBlossomFlower(fx, fy, rad, rotDeg, colMain, colCenter);
+}
+
+// Helper: airy lacy cherry blossom spray (individual overlapping 5-petal flowers, sky peeking through!)
+fn drawBlossomSpray(cx, cy, rw, rh, count, seed, hasBackWash) {
+    let fMid = bc(rgb(252, 166, 198), rgb(252, 152, 190), rgb(174, 88, 128));
+    let fDk  = bc(rgb(228, 118, 160), rgb(222, 102, 152), rgb(132, 60, 98));
+    let fLt  = bc(rgb(255, 206, 224), rgb(255, 194, 214), rgb(208, 132, 168));
+    let fHi  = bc(rgb(255, 236, 244), rgb(255, 228, 234), rgb(236, 182, 206));
+    let cen  = bc(rgb(232, 146, 132), rgb(238, 136, 118), rgb(168, 92, 104));
+
+    if (hasBackWash > 0.5) {
+        fillEllipse(withAlpha(fDk, 145), cx - rw * 0.42, cy - rh * 0.30, rw * 0.84, rh * 0.70);
+        fillEllipse(withAlpha(fMid, 120), cx - rw * 0.28, cy - rh * 0.44, rw * 0.62, rh * 0.56);
+    }
+
+    for k = 0, count {
+        let a = seed * 3.7 + k * 2.39996;
+        let rr = sqrt((k + 0.5) / (count + 1.0));
+        let jitter = sin(a * 2.7 + seed) * 0.12;
+        let oxk = cos(a) * (rr + jitter) * rw * 0.54;
+        let oyk = sin(a) * (rr - jitter * 0.5) * rh * 0.52;
+        let fx = cx + oxk;
+        let fy = cy + oyk;
+        let rad = (2.15 + mod(k * 0.67 + seed, 1.35)) * s;
+        let rot = k * 41.0 + seed * 29.0;
+
+        let fCol = fMid;
+        if (oyk > rh * 0.08) { fCol = fDk; }
+        if (oyk < -rh * 0.06) { fCol = fLt; }
+        if (oyk < -rh * 0.20) { fCol = fHi; }
+
+        if (rr > 0.76 && hasBackWash > 0.5) {
+            drawBlossomOutlined(fx, fy, rad, rot, fCol, cen);
+        } else {
+            drawBlossomFlower(fx, fy, rad, rot, fCol, cen);
+        }
+    }
+}
+
+// Helper: layered bumpy mossy shrub with tiny pink blossom dots
+fn drawBush(cx, cy, rw, rh, blossoms) {
+    fillEllipse(inkSoft, cx - rw * 0.54, cy - rh * 0.86, rw * 1.08, rh * 0.92);
+    fillEllipse(bushDk, cx - rw * 0.50, cy - rh * 0.82, rw, rh * 0.86);
+    fillEllipse(bushMid, cx - rw * 0.42, cy - rh * 0.94, rw * 0.84, rh * 0.68);
+    fillEllipse(bushMid, cx - rw * 0.56, cy - rh * 0.62, rw * 0.46, rh * 0.48);
+    fillEllipse(bushMid, cx + rw * 0.10, cy - rh * 0.64, rw * 0.46, rh * 0.48);
+    fillEllipse(bushHi, cx - rw * 0.26, cy - rh * 0.96, rw * 0.44, rh * 0.32);
+    if (snowy) {
+        fillEllipse(rgba(240, 248, 255, 200), cx - rw * 0.30, cy - rh * 0.98, rw * 0.52, rh * 0.22);
+    } else {
+        if (blossoms > 0.5) {
+            fillEllipse(sakMid, cx - rw * 0.28, cy - rh * 0.66, 2.2 * s, 1.8 * s);
+            fillEllipse(sakLt,  cx + rw * 0.08, cy - rh * 0.82, 2.0 * s, 1.6 * s);
+            fillEllipse(sakMid, cx + rw * 0.26, cy - rh * 0.54, 1.9 * s, 1.6 * s);
+            fillEllipse(sakHi,  cx - rw * 0.04, cy - rh * 0.60, 1.6 * s, 1.4 * s);
+        }
+    }
+}
+
+// =========================================================================
+// 1. Subtle Low Horizon Atmospheric Glow & Low Twilight Clouds (transparent above!)
+// =========================================================================
+let hazeTop = by - 98 * s;
+let hazeBot = by - 24 * s;
+let hazeCol = bc(rgba(222, 236, 252, 42), rgba(255, 142, 98, 78), rgba(62, 52, 102, 48));
+fillGradRect(rgba(255, 150, 120, 0), hazeCol, ox, hazeTop, W, hazeBot - hazeTop);
+
+// Delicate low cloud wisps flanking Mt. Fuji (leaves center sky open for clock face!)
+let clC1 = bc(rgba(255, 252, 248, 125), rgba(255, 144, 114, 165), rgba(88, 86, 134, 82));
+let clC2 = bc(rgba(255, 244, 248, 105), rgba(255, 208, 134, 155), rgba(114, 108, 158, 68));
+let clDrift = sin(cloudTime * 0.16) * 5 * s;
+fillEllipse(clC1, ox + W * 0.16 + clDrift, by - 78 * s, W * 0.22, 4.2 * s);
+fillEllipse(clC2, ox + W * 0.24 + clDrift, by - 74 * s, W * 0.15, 3.4 * s);
+fillEllipse(clC1, ox + W * 0.30 - clDrift * 0.5, by - 69 * s, W * 0.18, 3.4 * s);
+fillEllipse(clC2, ox + W * 0.62 + clDrift * 0.5, by - 82 * s, W * 0.18, 3.6 * s);
+
+// Subtle clear-sky golden sunbeams slanting behind Torii gate
+if (clearSunny && nMix < 0.25) {
+    let beamA = (1.0 - nMix * 3.0) * (28 + gMix * 24);
+    fillPoly(rgba(255, 232, 162, beamA), ox + W * 0.06, by - 98 * s, ox + W * 0.16, by - 98 * s, ox + W * 0.38, by - 12 * s, ox + W * 0.24, by - 12 * s);
+    fillPoly(rgba(255, 240, 186, beamA * 0.7), ox + W * 0.20, by - 98 * s, ox + W * 0.27, by - 98 * s, ox + W * 0.48, by - 16 * s, ox + W * 0.39, by - 16 * s);
+}
+
+// =========================================================================
+// 2. Authentic Sculpted Mount Fuji (feathery snow ridges + soft volcanic crater!)
+// =========================================================================
+let fBase = by - 24 * s;
+let fPeakY = by - 93 * s;
+let fPx = ox + W * 0.562;
+// Concave sweeping silhouette with natural gently notched volcanic summit ridge
+pathBegin();
+pathMove(ox + W * 0.16, fBase);
+pathBezier(ox + W * 0.30, by - 46 * s, ox + W * 0.43, by - 67 * s, fPx - 8.2 * s, fPeakY + 2.4 * s);
+pathBezier(fPx - 5.2 * s, fPeakY - 0.3 * s, fPx - 2.6 * s, fPeakY + 0.8 * s, fPx - 0.4 * s, fPeakY);
+pathBezier(fPx + 2.4 * s, fPeakY - 0.4 * s, fPx + 5.6 * s, fPeakY + 1.8 * s, fPx + 8.6 * s, fPeakY + 2.9 * s);
+pathBezier(ox + W * 0.68, by - 69 * s, ox + W * 0.79, by - 48 * s, ox + W * 0.92, fBase);
+pathClose();
+let fujiTop = bc(rgb(84, 108, 162), rgb(118, 76, 146), rgb(34, 42, 82));
+let fujiBot = bc(rgb(144, 168, 212), rgb(186, 114, 162), rgb(48, 56, 102));
+pathFillGrad(fujiTop, fujiBot, fPx, fPeakY, fPx, fBase);
+if (stormFlash > 0.02) {
+    pathFill(rgba(202, 222, 255, 115 * stormFlash));
+}
+
+// Sunlit rose-peach left slope & deeper shaded indigo right flank
+pathBegin();
+pathMove(ox + W * 0.18, fBase);
+pathBezier(ox + W * 0.31, by - 46 * s, ox + W * 0.43, by - 67 * s, fPx - 8.2 * s, fPeakY + 2.4 * s);
+pathBezier(fPx - 5.2 * s, fPeakY - 0.3 * s, fPx - 2.6 * s, fPeakY + 0.8 * s, fPx - 0.4 * s, fPeakY);
+pathLine(fPx - 14 * s, by - 56 * s);
+pathLine(ox + W * 0.42, fBase);
+pathClose();
+pathFill(bc(rgba(196, 218, 246, 78), rgba(255, 174, 138, 92), rgba(112, 128, 192, 46)));
+
+// Painterly feathery snow ridges streaming organically down volcanic gullies!
+let snLit = bc(rgb(248, 250, 255), rgb(255, 226, 214), rgb(192, 206, 242));
+let snMid = bc(rgb(218, 228, 248), rgb(232, 192, 208), rgb(156, 172, 214));
+let snSh  = bc(rgb(176, 194, 232), rgb(162, 142, 204), rgb(104, 120, 168));
+fillPoly(snLit,
+    fPx - 8.2 * s, fPeakY + 2.4 * s,
+    fPx - 4.0 * s, fPeakY + 0.1 * s,
+    fPx - 0.4 * s, fPeakY,
+    fPx + 3.6 * s, fPeakY + 0.5 * s,
+    fPx + 8.6 * s, fPeakY + 2.9 * s,
+    fPx + 24.5 * s, fPeakY + 19.5 * s,
+    fPx + 17.5 * s, fPeakY + 14.5 * s,
+    fPx + 15.8 * s, fPeakY + 22.8 * s,
+    fPx + 9.2 * s,  fPeakY + 13.5 * s,
+    fPx + 4.8 * s,  fPeakY + 20.5 * s,
+    fPx + 0.8 * s,  fPeakY + 12.2 * s,
+    fPx - 3.6 * s,  fPeakY + 21.8 * s,
+    fPx - 8.2 * s,  fPeakY + 12.6 * s,
+    fPx - 14.8 * s, fPeakY + 23.0 * s,
+    fPx - 16.5 * s, fPeakY + 14.0 * s,
+    fPx - 25.5 * s, fPeakY + 20.5 * s);
+// Delicate shaded right snow face & faint rock gullies peeking between snow fingers
+fillPoly(snSh,
+    fPx + 0.2 * s,  fPeakY + 0.2 * s,
+    fPx + 3.6 * s,  fPeakY + 0.5 * s,
+    fPx + 8.6 * s,  fPeakY + 2.9 * s,
+    fPx + 24.5 * s, fPeakY + 19.5 * s,
+    fPx + 17.5 * s, fPeakY + 14.5 * s,
+    fPx + 15.8 * s, fPeakY + 22.8 * s,
+    fPx + 9.2 * s,  fPeakY + 13.5 * s,
+    fPx + 4.8 * s,  fPeakY + 20.5 * s,
+    fPx + 0.8 * s,  fPeakY + 12.2 * s,
+    fPx + 2.0 * s,  fPeakY + 6.5 * s);
+// Extra delicate sunlit snow streaks sweeping farther down the left volcanic slope
+drawLineCap(snMid, 1.3 * s, fPx - 8.5 * s, fPeakY + 6.0 * s, fPx - 31.0 * s, fPeakY + 26.5 * s);
+drawLineCap(snLit, 1.0 * s, fPx - 5.2 * s, fPeakY + 5.5 * s, fPx - 22.0 * s, fPeakY + 25.0 * s);
+drawLineCap(snSh,  1.1 * s, fPx + 6.0 * s, fPeakY + 6.5 * s, fPx + 28.5 * s, fPeakY + 26.0 * s);
+// Thin slate-blue volcanic rib ridges rising into snow edge
+drawLineCap(fujiTop, 0.85 * s, fPx - 14.0 * s, fPeakY + 22.0 * s, fPx - 8.0 * s, fPeakY + 12.0 * s);
+drawLineCap(fujiTop, 0.85 * s, fPx - 3.6 * s,  fPeakY + 21.8 * s, fPx - 1.5 * s, fPeakY + 11.5 * s);
+drawLineCap(fujiTop, 0.90 * s, fPx + 9.2 * s,  fPeakY + 13.5 * s, fPx + 4.5 * s, fPeakY + 6.5 * s);
+
+// Cool silver-blue moonlight rim glow along Mount Fuji ridge at night
+if (nMix > 0.18) {
+    drawBezier(rgba(182, 212, 255, 110 * nMix), 1.5 * s, ox + W * 0.23, by - 35 * s, ox + W * 0.34, by - 51 * s, ox + W * 0.44, by - 68 * s, fPx - 8.2 * s, fPeakY + 2.4 * s);
+    drawBezier(rgba(164, 198, 252, 90 * nMix), 1.3 * s, fPx + 8.6 * s, fPeakY + 2.9 * s, ox + W * 0.68, by - 69 * s, ox + W * 0.78, by - 50 * s, ox + W * 0.87, by - 35 * s);
+}
+
+// Soft layered misty valley clouds drifting lazily across Mount Fuji's waist
+let mDrift = sin(cloudTime * 0.20) * 4 * s;
+fillGradRect(rgba(196, 138, 172, 0), bc(rgba(188, 212, 240, 72), rgba(212, 132, 168, 82), rgba(56, 60, 104, 58)), ox + W * 0.18, by - 54 * s, W * 0.68, 28 * s);
+fillEllipse(bc(rgba(228, 238, 252, 72), rgba(242, 178, 186, 68), rgba(96, 104, 158, 42)), ox + W * 0.26 + mDrift, by - 48 * s, W * 0.22, 4.6 * s);
+fillEllipse(bc(rgba(218, 232, 248, 65), rgba(226, 154, 176, 62), rgba(84, 92, 146, 38)), ox + W * 0.36 - mDrift * 0.7, by - 43 * s, W * 0.18, 4.0 * s);
+
+// =========================================================================
+// 3. Distant Misty Foothills & Dark Evergreen Shrine Grove
+// =========================================================================
+let farHillL = bc(rgb(96, 128, 138), rgb(118, 86, 132), rgb(28, 36, 62));
+let farHillR = bc(rgb(74, 112, 112), rgb(84, 72, 114),  rgb(24, 34, 54));
+fillClosedCurve(farHillL, ox - 8 * s, fBase + 4 * s, ox + W * 0.14, by - 49 * s, ox + W * 0.34, by - 40 * s, ox + W * 0.48, fBase + 4 * s);
+fillClosedCurve(farHillR, ox + W * 0.16, fBase + 4 * s, ox + W * 0.38, by - 42 * s, ox + W * 0.56, by - 45 * s, ox + W * 0.82, fBase + 4 * s);
+
+// Mid-distant cypress & grove silhouettes framing bridge, pavilion, and shrine
+let groveC = bc(rgb(42, 90, 72), rgb(40, 70, 76), rgb(18, 38, 42));
+let groveHi = bc(rgb(68, 128, 88), rgb(64, 98, 92), rgb(28, 56, 56));
+for i = 0, 12 {
+    let gx = ox + W * (0.01 + i * 0.08);
+    let gr = (10.5 + mod(i * 3.7, 6.5)) * s;
+    let gy = by - 30 * s - mod(i * 2.9, 8.0) * s;
+    fillEllipse(groveC, gx - gr, gy - gr * 0.8, gr * 2.0, gr * 1.9);
+    fillEllipse(groveHi, gx - gr * 0.65, gy - gr * 0.85, gr * 1.2, gr * 0.9);
+}
+
+// Midground blooming sakura grove (matching lacy multi-blossom reference aesthetic!)
+fn drawMidSakura(xf, gy, scaleM, seed) {
+    let mx = ox + W * xf;
+    let trH = 19 * scaleM * s;
+    drawTaperBranch(mx, gy, mx + bSway * 0.08, gy - trH * 0.5, mx + bSway * 0.15, gy - trH, 2.8 * scaleM, 1.0 * scaleM);
+    drawTaperBranch(mx, gy - trH * 0.65, mx - 5 * scaleM * s, gy - trH * 0.85, mx - 9 * scaleM * s, gy - trH * 1.02, 1.3 * scaleM, 0.4 * scaleM);
+    drawTaperBranch(mx, gy - trH * 0.65, mx + 5 * scaleM * s, gy - trH * 0.85, mx + 9 * scaleM * s, gy - trH * 1.02, 1.2 * scaleM, 0.4 * scaleM);
+    drawBlossomSpray(mx + bSway * 0.22, gy - trH * 0.98, 28 * scaleM * s, 20 * scaleM * s, 14, seed, 1);
+    drawBlossomSpray(mx - 8 * scaleM * s + bSway * 0.18, gy - trH * 0.78, 18 * scaleM * s, 14 * scaleM * s, 8, seed + 2.1, 0);
+    drawBlossomSpray(mx + 8 * scaleM * s + bSway * 0.18, gy - trH * 0.80, 18 * scaleM * s, 14 * scaleM * s, 8, seed + 4.3, 0);
+}
+drawMidSakura(0.055, by - 25 * s, 1.05, 1.0);
+drawMidSakura(0.245, by - 24 * s, 1.08, 2.2);
+drawMidSakura(0.352, by - 25 * s, 0.96, 3.4);
+drawMidSakura(0.455, by - 27 * s, 1.12, 4.6);
+
+// Distant Traditional Pavilion (far left behind the arched bridge)
+let pvX = ox + W * 0.095;
+let pvY = by - 27.0 * s;
+let pvW = W * 0.092;
+let pvH = 9.5 * s;
+fillRect(stoneM, pvX - 1 * s, pvY - 1.5 * s, pvW + 2 * s, 2.5 * s);
+fillRect(bc(rgb(212, 198, 178), rgb(172, 144, 154), rgb(78, 72, 92)), pvX, pvY - pvH, pvW, pvH);
+drawRect(inkSoft, 0.65 * s, pvX, pvY - pvH, pvW, pvH);
+let shojiGlow = bc(rgb(255, 224, 146), rgb(255, 198, 92), rgb(255, 188, 76));
+fillRect(shojiGlow, pvX + pvW * 0.22, pvY - pvH * 0.68, pvW * 0.28, pvH * 0.45);
+fillRect(shojiGlow, pvX + pvW * 0.62, pvY - pvH * 0.68, pvW * 0.22, pvH * 0.45);
+drawLine(inkSoft, 0.45 * s, pvX + pvW * 0.36, pvY - pvH * 0.68, pvX + pvW * 0.36, pvY - pvH * 0.23);
+fillPoly(roofMid, pvX - 3.6 * s, pvY - pvH + 0.8 * s, pvX + pvW * 0.16, pvY - pvH - 6.0 * s, pvX + pvW * 0.84, pvY - pvH - 6.0 * s, pvX + pvW + 3.6 * s, pvY - pvH + 0.8 * s);
+drawLineCap(roofEdge, 1.3 * s, pvX + pvW * 0.14, pvY - pvH - 6.1 * s, pvX + pvW * 0.86, pvY - pvH - 6.1 * s);
+drawPoly(inkSoft, 0.7 * s, pvX - 3.6 * s, pvY - pvH + 0.8 * s, pvX + pvW * 0.16, pvY - pvH - 6.0 * s, pvX + pvW * 0.84, pvY - pvH - 6.0 * s, pvX + pvW + 3.6 * s, pvY - pvH + 0.8 * s);
+if (snowy) { drawLineCap(rgba(244, 248, 255, 220), 1.5 * s, pvX - 3 * s, pvY - pvH, pvX + pvW * 0.16, pvY - pvH - 6 * s); }
+
+// Background red balustrade fence cleanly grounded with vertical posts
+let fnY = by - 28.5 * s;
+for lf = 0, 3 {
+    let lfx = ox + W * (0.025 + lf * 0.025);
+    drawLine(redMain, 1.0 * s, lfx, fnY - 5.2 * s, lfx, fnY + 0.5 * s);
+}
+drawLineCap(redHi, 1.3 * s, ox + W * 0.02, fnY - 5.2 * s, ox + W * 0.105, fnY - 5.2 * s);
+drawLineCap(redDark, 0.9 * s, ox + W * 0.02, fnY - 2.8 * s, ox + W * 0.105, fnY - 2.8 * s);
+for f = 0, 12 {
+    let fx = ox + W * (0.295 + f * 0.013);
+    drawLine(redMain, 1.0 * s, fx, fnY - 6.2 * s, fx, fnY + 0.5 * s);
+}
+drawLineCap(redHi, 1.5 * s, ox + W * 0.29, fnY - 6.2 * s, ox + W * 0.455, fnY - 6.2 * s);
+drawLineCap(redDark, 1.0 * s, ox + W * 0.29, fnY - 3.2 * s, ox + W * 0.455, fnY - 3.2 * s);
+
+// =========================================================================
+// 4. Reflective Foreground Pond (Left: 0..0.48, fills deeply past wave troughs!)
+// =========================================================================
+let pTopY = by - 22.0 * s;
+let pBotY = by + 62 * s;
+let pondTopC = bc(rgb(92, 134, 182), rgb(124, 74, 138), rgb(24, 34, 66));
+let pondMidC = bc(rgb(76, 122, 174), rgb(172, 92, 146), rgb(28, 38, 76));
+let pondBotC = bc(rgb(48, 86, 142),  rgb(78, 46, 102),  rgb(16, 22, 46));
+fillGradRect(pondTopC, pondMidC, ox - 2 * s, pTopY, W * 0.54, 19 * s);
+fillGradRect(pondMidC, pondBotC, ox - 2 * s, pTopY + 17 * s, W * 0.54, pBotY - (pTopY + 17 * s));
+
+// Shimmering sunset gold, peach & rose sky reflections across the pond surface
+let refGold = bc(rgba(232, 246, 255, 118), rgba(255, 212, 122, 195), rgba(142, 162, 224, 78));
+let refPink = bc(rgba(255, 204, 224, 108), rgba(255, 148, 196, 178), rgba(154, 98, 164, 72));
+for r = 0, 15 {
+    let ry = pTopY + 1.6 * s + r * 1.15 * s;
+    let rw = (8 + mod(r * 6.9, 14)) * s;
+    let rx = ox + W * (0.09 + mod(r * 0.079, 0.25)) + sin(time * (1.4 + r * 0.14) + r) * 2.2 * s;
+    let refCol = refPink;
+    if (r % 2 == 0) { refCol = refGold; }
+    fillRect(refCol, rx - rw * 0.5, ry, rw, 0.9 * s);
+}
+
+// Delicate rippled reflection of the arched bridge
+let brRefC = bc(rgba(196, 62, 54, 72), rgba(224, 58, 48, 96), rgba(132, 36, 40, 68));
+for r = 0, 5 {
+    let ry = pTopY + 1.4 * s + r * 1.05 * s;
+    let rw = W * (0.12 - r * 0.012);
+    fillRect(brRefC, ox + W * (0.13 + r * 0.006) + sin(time * 2.0 + r * 0.9) * 1.4 * s, ry, rw, 0.6 * s);
+}
+
+// Shimmering Torii pillar reflections broken by gentle ripples
+let tLRefX = ox + W * 0.095;
+let tRRefX = ox + W * 0.268;
+for r = 0, 10 {
+    let ry = by - 13.0 * s + r * 1.55 * s;
+    let wS = sin(time * 2.5 + r * 0.85) * 1.25 * s;
+    let aR = clamp(152 - r * 10, 22, 152);
+    let rc = withAlpha(redMain, aR);
+    fillRect(rc, tLRefX - 2.2 * s + wS, ry, 4.4 * s, 0.95 * s);
+    fillRect(rc, tRRefX - 2.2 * s - wS * 0.8, ry, 4.4 * s, 0.95 * s);
+}
+// Warm golden glow reflection from left walkway lantern in pond
+if (nMix > 0.12 || gMix > 0.2) {
+    let lgA = clamp((nMix * 100 + gMix * 75 + pulse * 45), 0, 160);
+    for r = 0, 5 {
+        let ry = by - 12.5 * s + r * 1.75 * s;
+        fillEllipse(rgba(255, 202, 96, lgA * (1.0 - r * 0.14)), ox + W * 0.35 + sin(time * 2.0 + r) * 1.5 * s, ry, (10 - r) * s, 1.0 * s);
+    }
+}
+
+// Two koi gliding in opposing loops (orange-gold + calico white-red) + uninterrupted click leap!
+let koiU = mod(state.koiPh * 0.09, 1.0);
+let koiX = ox + W * (0.15 + sin(koiU * 6.28318) * 0.062);
+let koiYBase = by - 12.0 * s + cos(koiU * 6.28318) * 2.3 * s;
+let leapH = 0.0;
+let leapTilt = 0.0;
+if (state.koiLeapU > 0.0) {
+    let lu = state.koiLeapU;
+    leapH = sin(lu * 3.14159) * 9.5 * s;
+    leapTilt = cos(lu * 3.14159) * 3.2 * s;
+    let sx = ox + W * state.splashX;
+    let sy = by - 12.0 * s;
+    for sr = 0, 2 {
+        let ru = clamp(lu * 1.4 - sr * 0.22, 0.0, 1.0);
+        if (ru > 0.02 && ru < 0.99) {
+            drawEllipse(rgba(235, 245, 255, (1.0 - ru) * 185), 0.7 * s, sx - ru * 13 * s, sy - ru * 4.2 * s, ru * 26 * s, ru * 8.4 * s);
+        }
+    }
+    if (lu < 0.45) {
+        let du = lu / 0.45;
+        for dr = -2, 2 {
+            fillEllipse(rgba(238, 248, 255, (1.0 - du) * 210), koiX + dr * du * 4.0 * s - 0.8 * s, koiYBase - sin(du * 3.14159) * (5.5 + abs(dr)) * s, 1.5 * s, 1.5 * s);
+        }
+    }
+}
+let koiY = koiYBase - leapH;
+let kDir = -1;
+if (cos(koiU * 6.28318) >= 0) { kDir = 1; }
+fillEllipse(rgba(252, 134, 52, 205), koiX - 1.9 * s, koiY - 0.8 * s, 3.8 * s, 1.6 * s);
+fillTri(rgba(255, 192, 96, 175), koiX - kDir * 1.9 * s, koiY + leapTilt * 0.25, koiX - kDir * 3.3 * s, koiY - 0.9 * s, koiX - kDir * 3.3 * s, koiY + 0.9 * s);
+
+// Second calico white-vermilion koi
+let koi2U = mod(state.koiPh * 0.072 + 0.5, 1.0);
+let koi2X = ox + W * (0.20 + cos(koi2U * 6.28318) * 0.055);
+let koi2Y = by - 9.8 * s + sin(koi2U * 6.28318) * 1.9 * s;
+let k2Dir = 1;
+if (sin(koi2U * 6.28318) > 0) { k2Dir = -1; }
+fillEllipse(rgba(248, 244, 240, 190), koi2X - 1.7 * s, koi2Y - 0.65 * s, 3.4 * s, 1.3 * s);
+fillEllipse(rgba(228, 72, 54, 195), koi2X - 0.4 * s, koi2Y - 0.55 * s, 1.3 * s, 1.0 * s);
+fillTri(rgba(248, 224, 212, 155), koi2X - k2Dir * 1.7 * s, koi2Y, koi2X - k2Dir * 2.9 * s, koi2Y - 0.8 * s, koi2X - k2Dir * 2.9 * s, koi2Y + 0.8 * s);
+
+if (snowy) {
+    fillEllipse(rgba(218, 238, 255, 155), ox - 2 * s, pTopY + 1 * s, W * 0.14, 5.5 * s);
+    fillEllipse(rgba(224, 242, 255, 140), ox + W * 0.28, pTopY + 0.5 * s, W * 0.11, 4.2 * s);
+}
+
+if (nMix > 0.2) {
+    fillGradEllipse(rgba(128, 154, 212, 42 * nMix), rgba(62, 82, 138, 0), ox + W * 0.04, pTopY - 3 * s, W * 0.34, 11 * s);
+}
+
+// Floating glowing paper pond lanterns (toro nagashi) at night in calm weather!
+if (nMix > 0.22 && !stormy) {
+    let flA = clamp((nMix - 0.22) * 1.3, 0.0, 1.0);
+    for pl = 0, 1 {
+        let fx = ox + W * (0.14 + pl * 0.088) + sin(state.ffPh * 0.45 + pl * 2.8) * 3.8 * s;
+        let fy = by - 13.8 * s + pl * 2.6 * s + cos(state.ffPh * 0.72 + pl * 1.9) * 0.7 * s;
+        fillGradEllipse(rgba(255, 198, 92, 105 * flA), rgba(255, 132, 32, 0), fx - 6.5 * s, fy - 4.0 * s, 13 * s, 9.5 * s);
+        fillEllipse(rgba(255, 196, 88, 65 * flA), fx - 2.6 * s, fy + 1.4 * s, 5.2 * s, 1.6 * s);
+        fillRect(rgba(102, 62, 40, 230 * flA), fx - 2.1 * s, fy, 4.2 * s, 1.1 * s);
+        fillRect(rgba(255, 224, 134, 235 * flA), fx - 1.5 * s, fy - 2.8 * s, 3.0 * s, 2.8 * s);
+        drawRect(rgba(52, 32, 24, 160 * flA), 0.4 * s, fx - 1.5 * s, fy - 2.8 * s, 3.0 * s, 2.8 * s);
+    }
+}
+
+// Floating pink sakura petals drifting on the pond surface
+for p = 0, 7 {
+    let px = ox + W * (0.04 + mod(p * 0.061 + sin(time * 0.3 + p) * 0.008, 0.34));
+    let py = pTopY + (2.0 + mod(p * 3.8, 13)) * s + sin(time * 1.1 + p) * 0.3 * s;
+    fillEllipse(rgba(255, 196, 218, 205), px, py, 1.8 * s, 0.9 * s);
+}
+
+// Animated rain ripple rings on pond during rain/storm
+if (wet) {
+    for rr = 0, 3 {
+        let rt = mod(state.rainPh * 1.1 + rr * 0.25, 1.0);
+        let rx = ox + W * (0.10 + rr * 0.085);
+        let ry = pTopY + (3.2 + mod(rr * 3.5, 8.5)) * s;
+        drawEllipse(rgba(235, 240, 255, (1.0 - rt) * 145), 0.55 * s, rx - rt * 5.2 * s, ry - rt * 1.8 * s, rt * 10.4 * s, rt * 3.6 * s);
+    }
+}
+
+// =========================================================================
+// 5. Arched Vermilion Bridge (Taiko-bashi) & Stone Retaining Wall
+// =========================================================================
+let brX1 = ox + W * 0.102;
+let brX2 = ox + W * 0.285;
+let brY = by - 22.5 * s;
+let brArch = 6.4 * s;
+pathBegin();
+pathMove(brX1, brY + 2 * s);
+pathBezier(brX1 + W * 0.05, brY - brArch * 0.9, brX2 - W * 0.05, brY - brArch * 0.9, brX2, brY + 2 * s);
+pathLine(brX2, brY + 3.2 * s);
+pathBezier(brX2 - W * 0.05, brY - brArch * 0.45, brX1 + W * 0.05, brY - brArch * 0.45, brX1, brY + 3.2 * s);
+pathClose();
+pathFill(bc(rgb(54, 34, 42), rgb(44, 22, 34), rgb(18, 12, 24)));
+drawBezier(redDark, 3.0 * s, brX1, brY + 0.5 * s, brX1 + W * 0.05, brY - brArch, brX2 - W * 0.05, brY - brArch, brX2, brY + 0.5 * s);
+drawBezier(redMain, 1.8 * s, brX1, brY + 0.3 * s, brX1 + W * 0.05, brY - brArch, brX2 - W * 0.05, brY - brArch, brX2, brY + 0.3 * s);
+for b = 0, 7 {
+    let bt = b / 7.0;
+    let bx = lerp(brX1 + 2 * s, brX2 - 2 * s, bt);
+    let archOff = 4.0 * bt * (1.0 - bt) * (brArch * 0.72);
+    drawLine(redMain, 0.9 * s, bx, brY - archOff, bx, brY - archOff - 3.6 * s);
+    fillEllipse(goldC, bx - 0.6 * s, brY - archOff - 4.3 * s, 1.2 * s, 1.1 * s);
+}
+drawBezier(ink, 2.0 * s, brX1 + 1 * s, brY - 3.6 * s, brX1 + W * 0.05, brY - brArch - 3.8 * s, brX2 - W * 0.05, brY - brArch - 3.8 * s, brX2 - 1 * s, brY - 3.6 * s);
+drawBezier(redHi, 1.1 * s, brX1 + 1 * s, brY - 3.6 * s, brX1 + W * 0.05, brY - brArch - 3.8 * s, brX2 - W * 0.05, brY - brArch - 3.8 * s, brX2 - 1 * s, brY - 3.6 * s);
+
+// Stone Retaining Wall supporting the shrine terrace
+let wallTop = by - 29.0 * s;
+let wallBot = by - 15.8 * s;
+fillGradRect(stoneM, stoneD, ox + W * 0.28, wallTop, W * 0.73, wallBot - wallTop);
+drawRect(ink, 0.75 * s, ox + W * 0.28, wallTop, W * 0.73, wallBot - wallTop);
+fillRect(stoneL, ox + W * 0.275, wallTop - 1.2 * s, W * 0.74, 2.2 * s);
+drawRect(ink, 0.7 * s, ox + W * 0.275, wallTop - 1.2 * s, W * 0.74, 2.2 * s);
+for row = 1, 3 {
+    let ry = wallTop + row * 3.1 * s;
+    drawLine(inkSoft, 0.55 * s, ox + W * 0.28, ry, ox + W * 0.99, ry);
+    let stagger = (row % 2) * 3.6 * s;
+    for col = 0, 12 {
+        let jx = ox + W * 0.29 + col * 8.2 * s + stagger;
+        if (jx < ox + W * 0.56) {
+            drawLine(inkSoft, 0.5 * s, jx, ry - 3.1 * s, jx, ry);
+        }
+    }
+}
+
+// =========================================================================
+// 6. Authentic Shinto Main Shrine (Haiden: Plaster, Tokyo Brackets, Chidori & Kara-hafu!)
+// =========================================================================
+let sFloor = by - 30.8 * s;
+let plasterC = bc(rgb(242, 232, 224), rgb(232, 186, 174), rgb(118, 108, 128));
+let sGlow = bc(rgb(255, 224, 146), rgb(255, 198, 96), rgb(255, 188, 72));
+let sGlowHot = bc(rgb(255, 246, 208), rgb(255, 238, 162), rgb(255, 228, 134));
+
+// Left wing corridor (Kairo: 0.42..0.55) with stone plinth, plaster bays & 2 glowing shoji windows
+let lwX = ox + W * 0.422; let lwW = W * 0.132; let lwH = 14.8 * s;
+fillRect(redDark, lwX, sFloor - lwH, lwW, lwH);
+fillRect(plasterC, lwX + 1.5 * s, sFloor - lwH + 2.2 * s, lwW - 3.0 * s, 3.2 * s);
+drawRect(ink, 0.7 * s, lwX, sFloor - lwH, lwW, lwH);
+fillRect(sGlow, lwX + lwW * 0.16, sFloor - lwH * 0.60, lwW * 0.28, lwH * 0.40);
+fillRect(sGlow, lwX + lwW * 0.56, sFloor - lwH * 0.60, lwW * 0.28, lwH * 0.40);
+drawRect(ink, 0.5 * s, lwX + lwW * 0.16, sFloor - lwH * 0.60, lwW * 0.28, lwH * 0.40);
+drawRect(ink, 0.5 * s, lwX + lwW * 0.56, sFloor - lwH * 0.60, lwW * 0.28, lwH * 0.40);
+drawLine(inkSoft, 0.4 * s, lwX + lwW * 0.30, sFloor - lwH * 0.60, lwX + lwW * 0.30, sFloor - lwH * 0.20);
+drawLine(inkSoft, 0.4 * s, lwX + lwW * 0.70, sFloor - lwH * 0.60, lwX + lwW * 0.70, sFloor - lwH * 0.20);
+for wp = 0, 2 {
+    let wpx = lwX + lwW * (wp * 0.48);
+    fillRect(redMain, wpx, sFloor - lwH, 1.8 * s, lwH);
+}
+fillRect(redMain, lwX, sFloor - lwH, lwW, 2.0 * s);
+// Left wing concave tiled hip roof with horizontal tile courses & ridge cap
+pathBegin();
+pathMove(lwX - 6.0 * s, sFloor - lwH + 0.6 * s);
+pathBezier(lwX - 1 * s, sFloor - lwH - 0.6 * s, lwX + 2.5 * s, sFloor - lwH - 3.6 * s, lwX + 5.5 * s, sFloor - lwH - 6.6 * s);
+pathLine(lwX + lwW + 3 * s, sFloor - lwH - 6.6 * s);
+pathLine(lwX + lwW + 3 * s, sFloor - lwH + 1.0 * s);
+pathLine(lwX - 3.5 * s, sFloor - lwH + 1.4 * s);
+pathClose();
+pathFillGrad(roofTop, roofMid, lwX + lwW * 0.5, sFloor - lwH - 6.6 * s, lwX + lwW * 0.5, sFloor - lwH + 1 * s);
+pathStroke(ink, 0.75 * s);
+drawLine(rgba(20, 24, 48, 95), 0.5 * s, lwX - 0.5 * s, sFloor - lwH - 2.4 * s, lwX + lwW + 2 * s, sFloor - lwH - 2.4 * s);
+drawLine(rgba(20, 24, 48, 95), 0.5 * s, lwX + 2.2 * s, sFloor - lwH - 4.4 * s, lwX + lwW + 2 * s, sFloor - lwH - 4.4 * s);
+drawLineCap(roofEdge, 1.6 * s, lwX + 4.8 * s, sFloor - lwH - 6.6 * s, lwX + lwW + 3 * s, sFloor - lwH - 6.6 * s);
+fillEllipse(goldC, lwX - 6.6 * s, sFloor - lwH - 0.4 * s, 2.0 * s, 1.8 * s);
+
+// Main Haiden hall body (0.54..0.90) with plaster frieze, red beams & stone pillar bases (soseki)!
+let shL = ox + W * 0.540; let shW = W * 0.362; let shH = 23.0 * s;
+let shCx = shL + shW * 0.50;
+// Raised stone terrace plinth & vermilion engawa veranda deck
+fillRect(redDark, shL - 3.5 * s, sFloor - 2.6 * s, shW + 7.5 * s, 4.2 * s);
+fillRect(bc(rgb(70, 30, 32), rgb(58, 22, 28), rgb(24, 12, 20)), shL, sFloor - shH, shW, shH - 2.2 * s);
+// Authentic warm cream-rose shikkui plaster wall panels above shoji bays
+fillRect(plasterC, shL + shW * 0.04, sFloor - 20.6 * s, shW * 0.24, 5.2 * s);
+fillRect(plasterC, shL + shW * 0.72, sFloor - 20.6 * s, shW * 0.24, 5.2 * s);
+drawRect(inkSoft, 0.5 * s, shL + shW * 0.04, sFloor - 20.6 * s, shW * 0.24, 5.2 * s);
+drawRect(inkSoft, 0.5 * s, shL + shW * 0.72, sFloor - 20.6 * s, shW * 0.24, 5.2 * s);
+
+fn drawShoji(sx, sy, sw, sh) {
+    let shPulse = pulse * 30;
+    fillGradEllipse(rgba(255, 198, 92, clamp(85 * max(0.35, nMix) + gMix * 55 + shPulse, 0, 150)), rgba(255, 132, 38, 0), sx - 4 * s, sy - 3 * s, sw + 8 * s, sh + 6 * s);
+    fillGradRect(sGlowHot, sGlow, sx, sy, sw, sh);
+    drawRect(ink, 0.65 * s, sx, sy, sw, sh);
+    for g = 1, 3 {
+        drawLine(inkSoft, 0.45 * s, sx + sw * (g / 4.0), sy, sx + sw * (g / 4.0), sy + sh);
+    }
+    for h = 1, 2 {
+        drawLine(inkSoft, 0.45 * s, sx, sy + sh * (h / 3.0), sx + sw, sy + sh * (h / 3.0));
+    }
+}
+drawShoji(shL + shW * 0.06, sFloor - 14.4 * s, shW * 0.17, 10.6 * s);
+drawShoji(shL + shW * 0.74, sFloor - 14.4 * s, shW * 0.12, 10.6 * s);
+drawShoji(shL + shW * 0.89, sFloor - 13.8 * s, shW * 0.09, 9.8 * s);
+fillRect(rgba(255, 192, 92, clamp(90 * nMix + gMix * 55 + pulse * 45, 25, 145)), shL + shW * 0.34, sFloor - 13.5 * s, shW * 0.32, 10.2 * s);
+
+// Horizontal vermilion nageshi tie beams & vertical columns (hashira) with grey stone bases (soseki!)
+fillRect(redHi, shL - 1.5 * s, sFloor - shH, shW + 3 * s, 2.6 * s);
+fillRect(redDark, shL - 1.5 * s, sFloor - 15.2 * s, shW + 3 * s, 1.8 * s);
+fillRect(redMain, shL + shW * 0.24, sFloor - 20.6 * s, shW * 0.52, 2.4 * s);
+let dL = shL + shW * 0.34; let dW = shW * 0.32;
+fillRect(bc(rgb(48, 30, 32), rgb(44, 24, 30), rgb(20, 14, 22)), dL, sFloor - 13.8 * s, dW, 11.4 * s);
+for m = 1, 5 { drawLine(inkSoft, 0.45 * s, dL + dW * (m / 6.0), sFloor - 13.8 * s, dL + dW * (m / 6.0), sFloor - 2.4 * s); }
+
+for p = 0, 5 {
+    let px = shL + shW * (0.015 + p * 0.194);
+    fillRect(redMain, px - 1.4 * s, sFloor - shH, 2.8 * s, shH - 2.2 * s);
+    fillRect(redHi, px - 1.3 * s, sFloor - shH, 0.9 * s, shH - 2.2 * s);
+    drawRect(ink, 0.55 * s, px - 1.4 * s, sFloor - shH, 2.8 * s, shH - 2.2 * s);
+    // Carved grey stone pillar base (soseki)
+    fillRect(stoneL, px - 2.0 * s, sFloor - 2.4 * s, 4.0 * s, 2.2 * s);
+    drawRect(ink, 0.45 * s, px - 2.0 * s, sFloor - 2.4 * s, 4.0 * s, 2.2 * s);
+}
+
+// Two hanging deep-purple crest curtains (Noren) with crisp 5-petal pink sakura mon emblems!
+let norC = bc(rgb(82, 50, 114), rgb(78, 38, 108), rgb(44, 24, 68));
+for n = 0, 1 {
+    let nx = shL + shW * (0.295 + n * 0.30);
+    let nw = shW * 0.11; let nh = 11.4 * s;
+    let nSway = sin(time * 1.8 + n) * (0.35 + gust * 1.4) * s;
+    fillPoly(norC, nx, sFloor - 18.2 * s, nx + nw, sFloor - 18.2 * s, nx + nw + nSway, sFloor - 18.2 * s + nh, nx + nSway, sFloor - 18.2 * s + nh);
+    drawPoly(ink, 0.55 * s, nx, sFloor - 18.2 * s, nx + nw, sFloor - 18.2 * s, nx + nw + nSway, sFloor - 18.2 * s + nh, nx + nSway, sFloor - 18.2 * s + nh);
+    drawBlossomFlower(nx + nw * 0.5 + nSway * 0.45, sFloor - 12.6 * s, nw * 0.28, 18.0 + n * 24.0, sakLt, norC);
+}
+
+// Thick tapered braided golden-straw Shimenawa sacred rope + diagonal twist marks + 4 swaying Shide!
+let smL = shL + shW * 0.23; let smR = shL + shW * 0.77; let smY = sFloor - 19.2 * s;
+let shideSw = sin(state.shidePh) * (0.85 + gust * 2.8) * s;
+pathBegin();
+pathMove(smL, smY - 0.8 * s);
+pathBezier(shCx - shW * 0.12, smY + 3.4 * s, shCx + shW * 0.12, smY + 3.4 * s, smR, smY - 0.8 * s);
+pathLine(smR, smY + 1.0 * s);
+pathBezier(shCx + shW * 0.12, smY + 8.6 * s, shCx - shW * 0.12, smY + 8.6 * s, smL, smY + 1.0 * s);
+pathClose();
+pathFillGrad(bc(rgb(238, 206, 138), rgb(250, 212, 134), rgb(188, 148, 88)), bc(rgb(168, 126, 68), rgb(184, 128, 66), rgb(118, 84, 46)), shCx, smY, shCx, smY + 7.5 * s);
+pathStroke(ink, 0.7 * s);
+// Diagonal braided rope twist striations
+for tw = -5, 5 {
+    let tx = shCx + tw * 3.2 * s;
+    let tyOff = (1.0 - (tw * tw) / 36.0) * 3.2 * s;
+    drawLine(bc(rgba(128, 88, 42, 145), rgba(132, 78, 34, 160), rgba(78, 52, 26, 155)), 0.65 * s, tx - 0.9 * s, smY + tyOff - 0.2 * s, tx + 0.9 * s, smY + tyOff + 2.8 * s);
+}
+// 4 swaying white zigzag Shide paper streamers (2 left, 2 right of bell!)
+for sd = 0, 3 {
+    let xOff = -0.175;
+    let sYOff = 3.2;
+    if (sd == 1) { xOff = -0.095; sYOff = 4.6; }
+    if (sd == 2) { xOff = 0.095;  sYOff = 4.6; }
+    if (sd == 3) { xOff = 0.175;  sYOff = 3.2; }
+    let sx = shCx + shW * xOff;
+    let sy = smY + sYOff * s;
+    let sw = shideSw * (0.75 + (sd % 2) * 0.25);
+    fillPoly(rgba(248, 246, 250, 248), sx - 0.85 * s, sy, sx + 0.85 * s, sy, sx + 1.45 * s + sw * 0.4, sy + 2.6 * s, sx + 0.2 * s + sw * 0.6, sy + 2.8 * s, sx + 0.95 * s + sw, sy + 6.2 * s, sx - 0.55 * s + sw * 0.9, sy + 6.0 * s, sx - 0.1 * s + sw * 0.4, sy + 2.8 * s, sx - 1.15 * s + sw * 0.3, sy + 2.6 * s);
+    drawPoly(inkSoft, 0.45 * s, sx - 0.85 * s, sy, sx + 0.85 * s, sy, sx + 1.45 * s + sw * 0.4, sy + 2.6 * s, sx + 0.2 * s + sw * 0.6, sy + 2.8 * s, sx + 0.95 * s + sw, sy + 6.2 * s, sx - 0.55 * s + sw * 0.9, sy + 6.0 * s, sx - 0.1 * s + sw * 0.4, sy + 2.8 * s, sx - 1.15 * s + sw * 0.3, sy + 2.6 * s);
+}
+
+// Hanging brass shrine bell (Suzu) & red-white rope (Suzuo) — swings on shrine click!
+let bellX = shCx; let bellY = sFloor - 14.0 * s;
+let bellAng = 0.0;
+if (state.bellU > 0.0) {
+    let bu = state.bellU;
+    bellAng = sin(bu * 22.0) * (1.0 - bu) * 2.4 * s;
+    for sw = 0, 1 {
+        let ru = clamp(bu * 1.5 - sw * 0.28, 0.0, 1.0);
+        if (ru > 0.02 && ru < 0.99) {
+            drawEllipse(rgba(255, 224, 128, (1.0 - ru) * 165), 0.75 * s, bellX - ru * 14 * s, bellY - ru * 14 * s, ru * 28 * s, ru * 28 * s);
+        }
+    }
+}
+fillEllipse(goldC, bellX + bellAng * 0.35 - 2.3 * s, bellY - 2.2 * s, 4.6 * s, 4.4 * s);
+drawEllipse(ink, 0.6 * s, bellX + bellAng * 0.35 - 2.3 * s, bellY - 2.2 * s, 4.6 * s, 4.4 * s);
+drawLine(ink, 0.55 * s, bellX + bellAng * 0.35 - 1.8 * s, bellY + 0.0 * s, bellX + bellAng * 0.35 + 1.8 * s, bellY + 0.0 * s);
+drawLineCap(rgba(242, 236, 230, 242), 1.8 * s, bellX + bellAng * 0.3, bellY + 2.2 * s, bellX + bellAng * 0.9, sFloor - 7.0 * s);
+drawLineCap(redMain, 0.75 * s, bellX + bellAng * 0.3, bellY + 2.6 * s, bellX + bellAng * 0.9, sFloor - 7.2 * s);
+
+// Detailed wooden offering box (Saisen-bako) with slatted rim, gold crest medallion & coin toss!
+let obX = shCx - 6.8 * s; let obY = sFloor - 5.6 * s;
+if (state.coinU > 0.0) {
+    let cu = state.coinU;
+    if (cu < 0.62) {
+        let ct = cu / 0.62;
+        let cxC = lerp(shCx - 2.5 * s, shCx, ct);
+        let cyC = lerp(sFloor + 8.0 * s, obY - 0.6 * s, ct) - sin(ct * 3.14159) * 14.5 * s;
+        fillEllipse(rgba(255, 224, 96, 245), cxC - 1.3 * s, cyC - 1.3 * s, 2.6 * s, 2.6 * s);
+        drawEllipse(goldDk, 0.45 * s, cxC - 1.3 * s, cyC - 1.3 * s, 2.6 * s, 2.6 * s);
+    } else {
+        let au = (cu - 0.62) / 0.38;
+        fillGradEllipse(rgba(255, 224, 118, (1.0 - au) * 155), rgba(255, 198, 72, 0), shCx - 10 * s, obY - 12 * s - au * 8 * s, 20 * s, 16 * s);
+    }
+}
+fillRect(bc(rgb(138, 92, 56), rgb(134, 78, 48), rgb(74, 46, 32)), obX, obY, 13.6 * s, 5.6 * s);
+fillRect(bc(rgb(178, 124, 76), rgb(174, 112, 64), rgb(98, 64, 40)), obX - 0.7 * s, obY - 0.9 * s, 15.0 * s, 1.6 * s);
+drawRect(ink, 0.65 * s, obX, obY, 13.6 * s, 5.6 * s);
+drawRect(ink, 0.55 * s, obX - 0.7 * s, obY - 0.9 * s, 15.0 * s, 1.6 * s);
+drawLine(inkSoft, 0.5 * s, obX + 2.4 * s, obY + 0.8 * s, obX + 2.4 * s, obY + 5.4 * s);
+drawLine(inkSoft, 0.5 * s, obX + 11.2 * s, obY + 0.8 * s, obX + 11.2 * s, obY + 5.4 * s);
+// Carved gold circular crest medallion centered on front of offering box
+drawEllipse(goldC, 0.65 * s, shCx - 1.6 * s, obY + 1.5 * s, 3.2 * s, 2.8 * s);
+drawLine(goldC, 0.55 * s, shCx, obY + 1.5 * s, shCx, obY + 4.3 * s);
+
+// Gentle curling incense/warm wisps rising near offering box (night & snow)
+if (nMix > 0.25 || snowy) {
+    let wA = nMix * 0.72;
+    if (snowy && wA < 0.65) { wA = 0.65; }
+    for sm = 0, 2 {
+        let smU = mod(state.ffPh * 0.22 + sm * 0.33, 1.0);
+        let sx = shCx + 8.5 * s + sin(smU * 5.0 + sm) * 2.2 * s;
+        let sy = obY - smU * 14.0 * s;
+        fillEllipse(rgba(228, 224, 240, sin(smU * 3.14159) * 95 * wA), sx - 1.8 * s, sy - 1.2 * s, 3.6 * s, 2.4 * s);
+    }
+}
+
+// Vermilion terrace balustrade railings
+for side = 0, 1 {
+    let rlX1 = shCx + 15 * s;
+    let rlX2 = shL + shW + 5 * s;
+    if (side == 0) {
+        rlX1 = shL - 5 * s;
+        rlX2 = shCx - 15 * s;
+    }
+    drawLineCap(redHi, 1.6 * s, rlX1, sFloor - 6.2 * s, rlX2, sFloor - 6.2 * s);
+    drawLineCap(redDark, 1.1 * s, rlX1, sFloor - 3.6 * s, rlX2, sFloor - 3.6 * s);
+    for rp = 0, 3 {
+        let px = lerp(rlX1, rlX2, rp / 3.0);
+        drawLine(redMain, 1.1 * s, px, sFloor - 6.4 * s, px, sFloor + 0.6 * s);
+        fillEllipse(goldC, px - 0.65 * s, sFloor - 7.3 * s, 1.3 * s, 1.2 * s);
+    }
+}
+
+// === Authentic Multi-Tier Japanese Shrine Roof (Tokyo Brackets + Hisashi + Chidori & Kara-hafu!) ===
+let rBase = sFloor - shH + 1.2 * s;
+fillRect(redDark, shL - 5 * s, rBase - 1.2 * s, shW + 10 * s, 3.6 * s);
+// Rhythmic vermilion-and-gold rafter tail brackets (tokyō / taruki) tucked beneath eaves!
+for tb = 0, 15 {
+    let txB = shL - 3.5 * s + tb * ((shW + 7.0 * s) / 15.0);
+    fillRect(redHi, txB - 0.7 * s, rBase + 0.4 * s, 1.4 * s, 2.2 * s);
+    fillRect(goldC, txB - 0.6 * s, rBase + 1.9 * s, 1.2 * s, 0.9 * s);
+}
+
+// Lower swooping CONCAVE main tiled roof (hisashi) with crisp kawara tile courses!
+pathBegin();
+pathMove(shL - 16.0 * s, rBase - 3.4 * s);
+pathBezier(shL - 1.5 * s, rBase - 0.4 * s, shCx - 28 * s, rBase - 4.8 * s, shCx - 16 * s, rBase - 18.2 * s);
+pathLine(shCx + 16 * s, rBase - 18.2 * s);
+pathBezier(shCx + 28 * s, rBase - 4.8 * s, shL + shW + 1.5 * s, rBase - 0.4 * s, shL + shW + 16.0 * s, rBase - 3.4 * s);
+pathLine(shL + shW + 10.0 * s, rBase + 1.4 * s);
+pathBezier(shL + shW - 2 * s, rBase + 0.2 * s, shCx + 22 * s, rBase - 1.6 * s, shCx, rBase - 1.6 * s);
+pathBezier(shCx - 22 * s, rBase - 1.6 * s, shL + 2 * s, rBase + 0.2 * s, shL - 10.0 * s, rBase + 1.4 * s);
+pathClose();
+pathFillGrad(roofTop, roofMid, shCx, rBase - 18.2 * s, shCx, rBase + 1.4 * s);
+pathStroke(ink, 0.9 * s);
+// Curved vermilion under-eave thickness trim
+drawBezier(redMain, 1.4 * s, shL - 10.5 * s, rBase + 1.4 * s, shL + 1.5 * s, rBase + 0.3 * s, shCx - 22 * s, rBase - 1.5 * s, shCx, rBase - 1.5 * s);
+drawBezier(redMain, 1.4 * s, shCx, rBase - 1.5 * s, shCx + 22 * s, rBase - 1.5 * s, shL + shW - 1.5 * s, rBase + 0.3 * s, shL + shW + 10.5 * s, rBase + 1.4 * s);
+// Crisp kawara tile rib lines + subtle horizontal tile row lines
+for tr = -6, 6 {
+    let tx0 = shCx + tr * 2.5 * s;
+    let tx1 = shCx + tr * 7.2 * s;
+    drawLine(rgba(18, 22, 44, 115), 0.55 * s, tx0, rBase - 17.5 * s, tx1, rBase - 1.6 * s + abs(tr) * 0.15 * s);
+}
+for th = 1, 3 {
+    let tyH = rBase - 2.0 * s - th * 3.8 * s;
+    drawLine(rgba(168, 186, 224, 48), 0.45 * s, shL - 6 * s + th * 4.5 * s, tyH, shL + shW + 6 * s - th * 4.5 * s, tyH);
+}
+if (snowy) {
+    drawBezier(rgba(244, 248, 255, 220), 2.1 * s, shL - 15.0 * s, rBase - 3.6 * s, shL - 1, rBase - 0.6 * s, shCx - 27 * s, rBase - 5.2 * s, shCx - 15.5 * s, rBase - 18.2 * s);
+    drawBezier(rgba(244, 248, 255, 220), 2.1 * s, shL + shW + 15.0 * s, rBase - 3.6 * s, shL + shW + 1, rBase - 0.6 * s, shCx + 27 * s, rBase - 5.2 * s, shCx + 15.5 * s, rBase - 18.2 * s);
+}
+
+// Heavy Upper Stepped Main Ridge (o-mune) running horizontally with gold-capped onigawara finials!
+let uPeakY = rBase - 31.8 * s;
+fillRect(roofTop, shCx - 22.0 * s, rBase - 20.6 * s, 44.0 * s, 3.2 * s);
+drawRect(ink, 0.7 * s, shCx - 22.0 * s, rBase - 20.6 * s, 44.0 * s, 3.2 * s);
+fillRect(roofMid, shCx - 24.0 * s, rBase - 22.6 * s, 3.0 * s, 4.2 * s);
+fillRect(roofMid, shCx + 21.0 * s, rBase - 22.6 * s, 3.0 * s, 4.2 * s);
+fillEllipse(goldC, shCx - 23.6 * s, rBase - 23.8 * s, 2.2 * s, 2.0 * s);
+fillEllipse(goldC, shCx + 21.4 * s, rBase - 23.8 * s, 2.2 * s, 2.0 * s);
+
+// Grand Triangular Front Gable (Chidori-hafu) with double-slate roof, red bargeboards & gold gegyo!
+pathBegin();
+pathMove(shCx - 24.0 * s, rBase - 12.2 * s);
+pathBezier(shCx - 12.5 * s, rBase - 15.2 * s, shCx - 5.8 * s, rBase - 22.4 * s, shCx, uPeakY);
+pathBezier(shCx + 5.8 * s, rBase - 22.4 * s, shCx + 12.5 * s, rBase - 15.2 * s, shCx + 24.0 * s, rBase - 12.2 * s);
+pathClose();
+pathFillGrad(roofTop, roofMid, shCx, uPeakY, shCx, rBase - 12.2 * s);
+pathStroke(ink, 0.9 * s);
+// Recessed dark-red lattice triangular gable wall (tsuma)
+fillTri(bc(rgb(88, 28, 30), rgb(78, 22, 26), rgb(40, 14, 22)), shCx - 13.0 * s, rBase - 13.4 * s, shCx, uPeakY + 4.4 * s, shCx + 13.0 * s, rBase - 13.4 * s);
+drawLine(redDark, 0.7 * s, shCx - 4.2 * s, rBase - 13.4 * s, shCx - 4.2 * s, uPeakY + 10.6 * s);
+drawLine(redDark, 0.7 * s, shCx + 4.2 * s, rBase - 13.4 * s, shCx + 4.2 * s, uPeakY + 10.6 * s);
+drawLine(redDark, 0.7 * s, shCx - 8.5 * s, rBase - 17.5 * s, shCx + 8.5 * s, rBase - 17.5 * s);
+// Vivid vermilion triangular bargeboards (hafu-ita) framing gable underside
+drawBezier(redHi, 2.2 * s, shCx - 18.0 * s, rBase - 13.4 * s, shCx - 9.8 * s, rBase - 17.0 * s, shCx - 4.2 * s, uPeakY + 9.2 * s, shCx, uPeakY + 3.8 * s);
+drawBezier(redHi, 2.2 * s, shCx, uPeakY + 3.8 * s, shCx + 4.2 * s, uPeakY + 9.2 * s, shCx + 9.8 * s, rBase - 17.0 * s, shCx + 18.0 * s, rBase - 13.4 * s);
+// Thick dark slate rolled outer edge + ornate carved golden apex crest & gegyo pendant
+drawBezier(roofEdge, 2.2 * s, shCx - 24.5 * s, rBase - 12.2 * s, shCx - 12.5 * s, rBase - 15.2 * s, shCx - 5.8 * s, rBase - 22.4 * s, shCx, uPeakY);
+drawBezier(roofEdge, 2.2 * s, shCx, uPeakY, shCx + 5.8 * s, rBase - 22.4 * s, shCx + 12.5 * s, rBase - 15.2 * s, shCx + 24.5 * s, rBase - 12.2 * s);
+fillRoundRect(roofMid, shCx - 2.6 * s, uPeakY - 2.8 * s, 5.2 * s, 3.6 * s, 0.9 * s);
+drawRoundRect(ink, 0.55 * s, shCx - 2.6 * s, uPeakY - 2.8 * s, 5.2 * s, 3.6 * s, 0.9 * s);
+fillEllipse(goldC, shCx - 1.9 * s, uPeakY - 3.8 * s, 3.8 * s, 3.2 * s);
+drawEllipse(ink, 0.55 * s, shCx - 1.9 * s, uPeakY - 3.8 * s, 3.8 * s, 3.2 * s);
+fillPoly(goldC, shCx - 3.0 * s, uPeakY + 5.4 * s, shCx + 3.0 * s, uPeakY + 5.4 * s, shCx + 1.8 * s, uPeakY + 9.6 * s, shCx, uPeakY + 11.4 * s, shCx - 1.8 * s, uPeakY + 9.6 * s);
+drawPoly(ink, 0.45 * s, shCx - 3.0 * s, uPeakY + 5.4 * s, shCx + 3.0 * s, uPeakY + 5.4 * s, shCx + 1.8 * s, uPeakY + 9.6 * s, shCx, uPeakY + 11.4 * s, shCx - 1.8 * s, uPeakY + 9.6 * s);
+// Gold corner wing finials
+fillEllipse(goldC, shL - 16.8 * s, rBase - 4.6 * s, 2.4 * s, 2.0 * s);
+fillEllipse(goldC, shL + shW + 14.4 * s, rBase - 4.6 * s, 2.4 * s, 2.0 * s);
+
+// Cool moonlight rim highlight & lightning gleam on shrine eaves
+if (nMix > 0.2 || stormFlash > 0.02) {
+    let rmA = clamp(nMix * 95 + stormFlash * 155, 0, 195);
+    drawBezier(rgba(182, 214, 255, rmA), 1.3 * s, shL - 15 * s, rBase - 3.4 * s, shL - 1.5 * s, rBase - 0.4 * s, shCx - 28 * s, rBase - 4.8 * s, shCx - 16 * s, rBase - 18.2 * s);
+    drawBezier(rgba(182, 214, 255, rmA), 1.3 * s, shL + shW + 15 * s, rBase - 3.4 * s, shL + shW + 1.5 * s, rBase - 0.4 * s, shCx + 28 * s, rBase - 4.8 * s, shCx + 16 * s, rBase - 18.2 * s);
+}
+if (wet) {
+    for dp = 0, 1 {
+        let dX = shL - 14.8 * s;
+        if (dp == 1) { dX = shL + shW + 14.8 * s; }
+        let dU = mod(state.dripPh * 0.9 + dp * 0.45, 1.0);
+        drawLineCap(rgba(218, 232, 255, (1.0 - dU) * 165), 0.7 * s, dX, rBase + dU * 14 * s, dX, rBase + dU * 14 * s + 3.2 * s);
+    }
+}
+
+// Bold Central Arched Entrance Gable (Kara-hafu) with top ridge finial & carved gold crest!
+pathBegin();
+pathMove(shCx - 19.0 * s, rBase + 1.0 * s);
+pathBezier(shCx - 10.0 * s, rBase + 0.4 * s, shCx - 7.5 * s, rBase - 7.6 * s, shCx, rBase - 8.6 * s);
+pathBezier(shCx + 7.5 * s, rBase - 7.6 * s, shCx + 10.0 * s, rBase + 0.4 * s, shCx + 19.0 * s, rBase + 1.0 * s);
+pathLine(shCx + 15.8 * s, rBase + 3.0 * s);
+pathBezier(shCx + 7.2 * s, rBase + 1.4 * s, shCx + 5.4 * s, rBase - 4.0 * s, shCx, rBase - 4.6 * s);
+pathBezier(shCx - 5.4 * s, rBase - 4.0 * s, shCx - 7.2 * s, rBase + 1.4 * s, shCx - 15.8 * s, rBase + 3.0 * s);
+pathClose();
+pathFillGrad(roofEdge, roofMid, shCx, rBase - 8.6 * s, shCx, rBase + 3.0 * s);
+pathStroke(ink, 0.85 * s);
+drawBezier(redHi, 1.8 * s, shCx - 16.0 * s, rBase + 2.2 * s, shCx - 6.2 * s, rBase + 0.6 * s, shCx - 5.2 * s, rBase - 4.2 * s, shCx, rBase - 4.8 * s);
+drawBezier(redHi, 1.8 * s, shCx, rBase - 4.8 * s, shCx + 5.2 * s, rBase - 4.2 * s, shCx + 6.2 * s, rBase + 0.6 * s, shCx + 16.0 * s, rBase + 2.2 * s);
+// Sculpted dark-slate onigawara crown sitting on top of the kara-hafu arch peak!
+fillRoundRect(roofMid, shCx - 4.2 * s, rBase - 11.4 * s, 8.4 * s, 3.4 * s, 1.1 * s);
+drawRoundRect(ink, 0.55 * s, shCx - 4.2 * s, rBase - 11.4 * s, 8.4 * s, 3.4 * s, 1.1 * s);
+fillEllipse(goldC, shCx - 1.3 * s, rBase - 12.6 * s, 2.6 * s, 2.4 * s);
+// Ornate carved golden gegyo emblem tucked under the kara-hafu arch
+fillPoly(goldC, shCx - 4.2 * s, rBase - 4.4 * s, shCx + 4.2 * s, rBase - 4.4 * s, shCx + 2.8 * s, rBase - 1.6 * s, shCx, rBase - 0.8 * s, shCx - 2.8 * s, rBase - 1.6 * s);
+drawPoly(ink, 0.45 * s, shCx - 4.2 * s, rBase - 4.4 * s, shCx + 4.2 * s, rBase - 4.4 * s, shCx + 2.8 * s, rBase - 1.6 * s, shCx, rBase - 0.8 * s, shCx - 2.8 * s, rBase - 1.6 * s);
+
+// =========================================================================
+// 7. Perspective Stone Approach Walkway & 8-Step Shrine Staircase
+// =========================================================================
+let stTopY = by - 29.0 * s;
+let stBotY = by - 14.8 * s;
+fillGradPoly(stoneL, stoneM,
+    ox + W * 0.54, stBotY,
+    ox + W * 0.79, stBotY,
+    ox + W * 0.96, by + 62 * s,
+    ox + W * 0.24, by + 62 * s);
+fillPoly(stoneD, ox + W * 0.525, stBotY, ox + W * 0.545, stBotY, ox + W * 0.265, by + 62 * s, ox + W * 0.215, by + 62 * s);
+fillPoly(stoneD, ox + W * 0.785, stBotY, ox + W * 0.805, stBotY, ox + W * 0.995, by + 62 * s, ox + W * 0.945, by + 62 * s);
+for r = 0, 7 {
+    let t = r / 7.0;
+    let pt = t * t * 0.45 + t * 0.55;
+    let py = lerp(stBotY + 1 * s, by + 18 * s, pt);
+    let lx = lerp(ox + W * 0.54, ox + W * 0.34, pt);
+    let rx = lerp(ox + W * 0.79, ox + W * 0.89, pt);
+    drawLine(inkSoft, 0.65 * s, lx, py, rx, py);
+    for c = 1, 3 {
+        let cx = lerp(lx, rx, c / 4.0 + ((r % 2) - 0.5) * 0.05);
+        let nx = lerp(lerp(ox + W * 0.54, ox + W * 0.34, min(1.0, pt + 0.14)), lerp(ox + W * 0.79, ox + W * 0.89, min(1.0, pt + 0.14)), c / 4.0 + ((r % 2) - 0.5) * 0.05);
+        drawLine(inkSoft, 0.55 * s, cx, py, nx, py + 4.8 * s);
+    }
+}
+fillGradEllipse(rgba(255, 198, 128, clamp(45 * gMix + 62 * nMix + pulse * 30, 0, 100)), rgba(255, 160, 80, 0), ox + W * 0.44, by - 13 * s, W * 0.18, 14 * s);
+fillGradEllipse(rgba(255, 198, 128, clamp(45 * gMix + 62 * nMix + pulse * 30, 0, 100)), rgba(255, 160, 80, 0), ox + W * 0.78, by - 13 * s, W * 0.18, 14 * s);
+
+// Wet stone darkening + mirror-like lantern amber reflections during rain/storm
+if (wet) {
+    fillGradPoly(rgba(22, 28, 46, 95), rgba(16, 22, 38, 125),
+        ox + W * 0.54, stBotY,
+        ox + W * 0.79, stBotY,
+        ox + W * 0.96, by + 62 * s,
+        ox + W * 0.24, by + 62 * s);
+    fillGradEllipse(rgba(255, 198, 92, 62), rgba(255, 148, 48, 0), ox + W * 0.41, by - 6 * s, W * 0.08, 20 * s);
+    fillGradEllipse(rgba(255, 198, 92, 62), rgba(255, 148, 48, 0), ox + W * 0.82, by - 6 * s, W * 0.08, 20 * s);
+    for pr = 0, 2 {
+        let ptR = mod(state.rainPh * 1.15 + pr * 0.34, 1.0);
+        let pxR = ox + W * (0.48 + pr * 0.14);
+        let pyR = by - 5 * s + pr * 3.8 * s;
+        drawEllipse(rgba(220, 234, 255, (1.0 - ptR) * 115), 0.5 * s, pxR - ptR * 5.0 * s, pyR - ptR * 1.5 * s, ptR * 10 * s, ptR * 3.0 * s);
+    }
+}
+if (nMix > 0.18) {
+    fillGradEllipse(rgba(255, 196, 96, 58 * nMix), rgba(255, 142, 42, 0), ox + W * 0.56, stTopY - 1 * s, W * 0.22, 10 * s);
+}
+
+for st = 0, 7 {
+    let f0 = st / 8.0; let f1 = (st + 1) / 8.0;
+    let y0 = lerp(stTopY, stBotY, f0); let y1 = lerp(stTopY, stBotY, f1);
+    let lx0 = lerp(ox + W * 0.585, ox + W * 0.545, f0);
+    let rx0 = lerp(ox + W * 0.755, ox + W * 0.795, f0);
+    let lx1 = lerp(ox + W * 0.585, ox + W * 0.545, f1);
+    let rx1 = lerp(ox + W * 0.755, ox + W * 0.795, f1);
+    let treadH = (y1 - y0) * 0.45;
+    fillQuad(stoneL, lx0, y0, rx0, y0, rx1, y0 + treadH, lx1, y0 + treadH);
+    fillQuad(stoneM, lx1, y0 + treadH, rx1, y0 + treadH, rx1, y1, lx1, y1);
+    drawLine(inkSoft, 0.55 * s, lx1, y0 + treadH, rx1, y0 + treadH);
+    drawLine(ink, 0.55 * s, lx1, y1, rx1, y1);
+}
+fillQuad(stoneM, ox + W * 0.568, stTopY, ox + W * 0.586, stTopY, ox + W * 0.548, stBotY, ox + W * 0.525, stBotY);
+drawPoly(ink, 0.7 * s, ox + W * 0.568, stTopY, ox + W * 0.586, stTopY, ox + W * 0.548, stBotY, ox + W * 0.525, stBotY);
+fillQuad(stoneM, ox + W * 0.754, stTopY, ox + W * 0.772, stTopY, ox + W * 0.812, stBotY, ox + W * 0.792, stBotY);
+drawPoly(ink, 0.7 * s, ox + W * 0.754, stTopY, ox + W * 0.772, stTopY, ox + W * 0.812, stBotY, ox + W * 0.792, stBotY);
+
+for fp = 0, 14 {
+    let px = ox + W * (0.34 + mod(fp * 0.083, 0.54));
+    let py = by - (14.0 - mod(fp * 2.1, 14.0)) * s;
+    fillEllipse(rgba(255, 178, 206, 225), px, py, 2.0 * s, 0.9 * s);
+}
+
+// =========================================================================
+// 8. Garden Boulders, Bushes & Small Stair Landing Lanterns
+// =========================================================================
+fillRect(bushDk, ox + W * 0.87, by - 14 * s, W * 0.16, 76 * s);
+drawBush(ox + W * 0.055, by - 13.5 * s, 25 * s, 12 * s, 1);
+drawBush(ox + W * 0.34, by - 13.5 * s, 20 * s, 10 * s, 1);
+drawBush(ox + W * 0.42, by - 15.5 * s, 22 * s, 12 * s, 0);
+drawBush(ox + W * 0.51, by - 14.5 * s, 19 * s, 11 * s, 0);
+drawBush(ox + W * 0.83, by - 14.5 * s, 22 * s, 11 * s, 0);
+drawBush(ox + W * 0.90, by - 11.5 * s, 26 * s, 13 * s, 1);
+drawBush(ox + W * 0.96, by - 2.0 * s, 26 * s, 14 * s, 1);
+
+fn drawBoulder(bx, byB, bw, bh) {
+    fillEllipse(ink, bx - bw * 0.52, byB - bh * 0.94, bw * 1.04, bh * 0.96);
+    fillEllipse(stoneD, bx - bw * 0.48, byB - bh * 0.90, bw * 0.96, bh * 0.88);
+    fillEllipse(stoneM, bx - bw * 0.42, byB - bh * 0.90, bw * 0.72, bh * 0.58);
+    fillEllipse(stoneL, bx - bw * 0.30, byB - bh * 0.86, bw * 0.38, bh * 0.28);
+    if (snowy) { fillEllipse(rgba(240, 246, 255, 225), bx - bw * 0.32, byB - bh * 0.94, bw * 0.52, bh * 0.22); }
+}
+drawBoulder(ox + W * 0.036, by + 3.5 * s, 20 * s, 13 * s);
+drawBoulder(ox + W * 0.145, by + 5.0 * s, 17 * s, 10 * s);
+drawBoulder(ox + W * 0.925, by - 6.5 * s, 24 * s, 14 * s);
+drawBoulder(ox + W * 0.868, by - 1.5 * s, 16 * s, 10 * s);
+
+fn drawMiniLantern(lx, ly) {
+    let flk = 0.88 + 0.16 * sin(time * 7.2 + lx);
+    let glowA = clamp((78 * max(0.35, nMix) + 64 * gMix + pulse * 55) * flk, 0, 175);
+    fillGradEllipse(rgba(255, 198, 86, glowA), rgba(255, 128, 32, 0), lx - 7 * s, ly - 15 * s, 14 * s, 13 * s);
+    fillRect(redDark, lx - 0.9 * s, ly - 8 * s, 1.8 * s, 8 * s);
+    fillRect(rgb(255, 222, 118), lx - 1.5 * s, ly - 11 * s, 3.0 * s, 3.2 * s);
+    drawRect(ink, 0.5 * s, lx - 1.5 * s, ly - 11 * s, 3.0 * s, 3.2 * s);
+    fillTri(roofTop, lx - 2.8 * s, ly - 11 * s, lx, ly - 13.6 * s, lx + 2.8 * s, ly - 11 * s);
+}
+drawMiniLantern(ox + W * 0.592, stTopY + 1 * s);
+drawMiniLantern(ox + W * 0.785, stTopY + 1 * s);
+
+fn drawStoneLantern(idX, idY) {
+    let lGlow = clamp(nMix * 1.0 + gMix * 0.45 + pulse * 0.25, 0.0, 1.0);
+    if (lGlow > 0.08) {
+        let flkS = 0.90 + 0.12 * sin(time * 6.8 + idX);
+        fillGradEllipse(rgba(255, 198, 92, 118 * lGlow * flkS), rgba(255, 132, 36, 0), idX - 8.5 * s, idY - 21 * s, 17 * s, 15 * s);
+    }
+    fillRect(stoneM, idX - 2.2 * s, idY - 2 * s, 4.4 * s, 2.2 * s);
+    fillRect(stoneL, idX - 1.2 * s, idY - 10 * s, 2.4 * s, 8 * s);
+    fillRect(stoneM, idX - 2.6 * s, idY - 12 * s, 5.2 * s, 2.2 * s);
+    let winC = stoneL;
+    if (lGlow > 0.08) { winC = blend(stoneL, rgb(255, 224, 128), clamp(lGlow * 0.95, 0.0, 1.0)); }
+    fillRect(winC, idX - 1.9 * s, idY - 15 * s, 3.8 * s, 3 * s);
+    fillTri(stoneM, idX - 3.6 * s, idY - 15 * s, idX, idY - 18.2 * s, idX + 3.6 * s, idY - 15 * s);
+    if (snowy) {
+        drawLineCap(rgba(244, 248, 255, 220), 1.3 * s, idX - 3.2 * s, idY - 15.2 * s, idX, idY - 18.2 * s);
+    }
+    drawRect(ink, 0.5 * s, idX - 1.9 * s, idY - 15 * s, 3.8 * s, 3 * s);
+}
+drawStoneLantern(ox + W * 0.548, stBotY - 1 * s);
+drawStoneLantern(ox + W * 0.792, stBotY - 1 * s);
+
+// Sleepy calico shrine cat on the left stone retaining wall (Day/Sunset, blinks & swishes tail on hover!)
+if (nMix < 0.60 && !wet && !stormy) {
+    let catA = clamp((0.60 - nMix) * 2.5, 0.0, 1.0);
+    let cxC = ox + W * 0.372;
+    let cyC = wallTop - 1.0 * s;
+    let breathe = sin(state.swayPh * 1.1) * 0.35 * s;
+    let tailSw = sin(state.shidePh * 0.9) * (0.9 + hoverMix * 1.4 + gust * 1.8) * s;
+    drawBezier(withAlpha(rgb(44, 34, 38), 200 * catA), 2.0 * s, cxC + 2.8 * s, cyC - 0.8 * s, cxC + 5.2 * s, cyC - 1.6 * s, cxC + 5.6 * s + tailSw * 0.5, cyC - 3.8 * s, cxC + 4.4 * s + tailSw, cyC - 4.8 * s);
+    drawBezier(withAlpha(rgb(242, 168, 86), 245 * catA), 1.1 * s, cxC + 2.8 * s, cyC - 0.8 * s, cxC + 5.2 * s, cyC - 1.6 * s, cxC + 5.6 * s + tailSw * 0.5, cyC - 3.8 * s, cxC + 4.4 * s + tailSw, cyC - 4.8 * s);
+    fillEllipse(withAlpha(rgb(248, 242, 232), 248 * catA), cxC - 3.2 * s, cyC - 4.0 * s - breathe * 0.5, 6.4 * s, 4.2 * s + breathe * 0.5);
+    fillEllipse(withAlpha(rgb(228, 134, 62), 235 * catA), cxC - 0.5 * s, cyC - 3.7 * s - breathe * 0.5, 2.8 * s, 2.2 * s);
+    drawEllipse(withAlpha(ink, 195 * catA), 0.6 * s, cxC - 3.2 * s, cyC - 4.0 * s - breathe * 0.5, 6.4 * s, 4.2 * s + breathe * 0.5);
+    let earLift = hoverMix * 0.9 * s;
+    fillEllipse(withAlpha(rgb(248, 242, 232), 248 * catA), cxC - 4.2 * s, cyC - 6.6 * s - earLift, 3.8 * s, 3.4 * s);
+    fillTri(withAlpha(rgb(228, 134, 62), 245 * catA), cxC - 4.0 * s, cyC - 5.8 * s - earLift, cxC - 3.6 * s, cyC - 8.2 * s - earLift, cxC - 2.4 * s, cyC - 6.4 * s - earLift);
+    fillTri(withAlpha(rgb(56, 46, 52), 245 * catA), cxC - 2.0 * s, cyC - 6.2 * s - earLift, cxC - 1.1 * s, cyC - 8.1 * s - earLift, cxC - 0.5 * s, cyC - 5.8 * s - earLift);
+    drawEllipse(withAlpha(ink, 195 * catA), 0.55 * s, cxC - 4.2 * s, cyC - 6.6 * s - earLift, 3.8 * s, 3.4 * s);
+    let blk = sin(state.ffPh * 0.72);
+    if (blk > 0.92 || hoverMix > 0.5) {
+        drawLine(withAlpha(ink, 210 * catA), 0.5 * s, cxC - 3.4 * s, cyC - 5.0 * s - earLift, cxC - 2.7 * s, cyC - 5.0 * s - earLift);
+    } else {
+        fillEllipse(withAlpha(ink, 220 * catA), cxC - 3.3 * s, cyC - 5.3 * s - earLift, 0.7 * s, 0.7 * s);
+    }
+}
+
+// Sacred white Inari kitsune — exact 100% trace of uploaded reference, cat-sized, fluent wall stroll!
+if (nMix > 0.62 && !stormy) {
+    let fA = clamp((nMix - 0.62) * 2.8, 0.0, 1.0);
+    // Keep smoothly anchored on the unobstructed left stone wall ledge (0.304 .. 0.402)
+    if (state.foxX < 0.298 || state.foxX > 0.408) {
+        state.foxX = 0.352;
+        state.foxDir = 1.0;
+        state.foxSitMix = 1.0;
+        state.foxTurnU = 0.0;
+    }
+
+    // Continuous smooth pause/sit/turn state machine (zero abrupt pose pops!)
+    let sitGoal = 0.0;
+    if (state.foxPause > 0.0) {
+        sitGoal = 1.0;
+        state.foxPause = max(0.0, state.foxPause - dt);
+        if (state.foxNextDir != state.foxDir && state.foxSitMix > 0.65 && state.foxTurnU <= 0.0) {
+            state.foxTurnU = 0.002;
+            state.foxTurnFlipped = 0.0;
+        }
+    }
+    if (state.foxTurnU > 0.0) {
+        sitGoal = 1.0;
+        state.foxTurnU = state.foxTurnU + dt * 2.9;
+        if (state.foxTurnU >= 0.5 && state.foxTurnFlipped < 0.5) {
+            state.foxDir = state.foxNextDir;
+            state.foxTurnFlipped = 1.0;
+        }
+        if (state.foxTurnU >= 1.0) {
+            state.foxTurnU = 0.0;
+            state.foxTurnFlipped = 0.0;
+        }
+    }
+    state.foxSitMix = clamp(state.foxSitMix + (sitGoal - state.foxSitMix) * clamp(dt * 3.8, 0.0, 1.0), 0.0, 1.0);
+    let sm = smoothstep(0.0, 1.0, state.foxSitMix);
+    let walkW = 1.0 - sm;
+
+    let fSpd = (0.017 + hoverMix * 0.007) * walkW;
+    if (state.foxHopU > 0.0) { fSpd = fSpd * 1.35; }
+    state.foxX = state.foxX + state.foxDir * dt * fSpd;
+    state.foxWalkPh = mod(state.foxWalkPh + dt * (6.8 + hoverMix * 2.0) * (0.12 + 0.88 * walkW), 628.3185);
+
+    if (state.foxPause <= 0.0 && state.foxTurnU <= 0.0) {
+        if (state.foxX <= 0.304 && state.foxDir < 0.0) {
+            state.foxX = 0.304;
+            state.foxNextDir = 1.0;
+            state.foxPause = 3.2;
+            state.foxDidPause = 0.0;
+        }
+        if (state.foxX >= 0.402 && state.foxDir > 0.0) {
+            state.foxX = 0.402;
+            state.foxNextDir = -1.0;
+            state.foxPause = 3.2;
+            state.foxDidPause = 0.0;
+        }
+        if (state.foxDidPause < 0.5 && state.foxX > 0.350 && state.foxX < 0.357 && state.foxDir > 0.0) {
+            state.foxNextDir = state.foxDir;
+            state.foxPause = 3.6;
+            state.foxDidPause = 1.0;
+        }
+    }
+
+    let turnScale = 1.0;
+    if (state.foxTurnU > 0.0) {
+        turnScale = max(0.18, abs(cos(state.foxTurnU * 3.14159)));
+    }
+    // Exact 146:163 reference aspect ratio scaled to cozy cat height (~11.8*s tall to ear tips!)
+    let ux = 0.60 * s;
+    let uy = ux * 1.116;
+    let fd = state.foxDir * turnScale;
+    let hopY = sin(state.foxHopU * 3.14159) * 2.4 * uy;
+    let walkBob = abs(sin(state.foxWalkPh)) * 0.42 * uy * walkW;
+    let breathe = sin(state.swayPh * 1.25) * 0.16 * uy * sm;
+    let fxF = ox + W * state.foxX;
+    let groundY = wallTop - 1.0 * s;
+    let fyF = groundY - walkBob - hopY;
+
+    // Reference grid coordinate mappers (0..20, origin at paws gx=12.6, gy=19.2)
+    fn kpX(gx) { return fxF + fd * (gx - 12.6) * ux; }
+    fn kpY(gy) { return fyF + (gy - 19.2) * uy; }
+
+    // Palette sampled straight from uploaded reference
+    let ivoryC  = withAlpha(rgb(246, 228, 214), 254 * fA);
+    let ivoryHi = withAlpha(rgb(254, 244, 234), 254 * fA);
+    let peachSh = withAlpha(rgb(240, 170, 148), 252 * fA);
+    let peachDp = withAlpha(rgb(232, 134, 120), 250 * fA);
+    let chestSh = withAlpha(rgb(234, 178, 178), 248 * fA);
+    let earInC  = withAlpha(rgb(232, 82, 78),   253 * fA);
+    let redMark = withAlpha(rgb(218, 28, 30),   254 * fA);
+    let scarfC  = withAlpha(rgb(212, 34, 30),   254 * fA);
+    let scarfHi = withAlpha(rgb(242, 76, 46),   254 * fA);
+    let scarfDk = withAlpha(rgb(142, 18, 22),   254 * fA);
+    let bellC   = withAlpha(rgb(248, 196, 58),  255 * fA);
+    let bellDk  = withAlpha(rgb(198, 136, 28),  254 * fA);
+    let fInk    = withAlpha(rgb(24, 14, 22),    248 * fA);
+    let lw      = max(0.32 * s, 0.56 * ux);
+    let lwThin  = max(0.24 * s, 0.38 * ux);
+
+    // Subtle soft ground shadow under paws (matches reference)
+    let shScale = clamp(1.0 - hopY / (10.0 * uy), 0.58, 1.0);
+    let shW = lerp(13.8, 11.4, sm) * ux;
+    fillEllipse(rgba(30, 22, 48, 110 * fA * shScale), kpX(11.6) - shW * 0.48 * shScale, groundY - 0.75 * uy, shW * shScale, 1.9 * uy * shScale);
+
+    // Subtle warm moonlight aura behind the sacred white kitsune
+    fillGradEllipse(rgba(255, 224, 208, 32 * fA), rgba(255, 180, 150, 0), kpX(11.8) - 10 * ux, kpY(10.0) - 9 * uy, 20 * ux, 18 * uy);
+
+    // =========================================================================
+    // 1. MASSIVE Plush Tail (exact low-slung downward-hooked reference curve!)
+    // =========================================================================
+    let tailSw = sin(state.shidePh * 1.2) * (0.45 + hoverMix * 0.65);
+    let tlLift = walkW * 1.8;
+    let tbX = kpX(7.7);                let tbY = kpY(18.7 - tlLift * 0.9);
+    let tc1X = kpX(4.1);               let tc1Y = kpY(19.2 - tlLift * 0.6);
+    let tc2X = kpX(1.5);               let tc2Y = kpY(17.6 - tlLift * 0.7);
+    let tlX = kpX(1.4 + tailSw * 0.2); let tlY = kpY(14.3 - tlLift * 0.9);
+    let tl2X = kpX(3.2 + tailSw * 0.4); let tl2Y = kpY(9.2 - tlLift * 0.9);
+    let tipX = kpX(1.3 + tailSw * 0.6); let tipY = kpY(8.8 - tlLift * 0.95);
+    let topX = kpX(8.0 + tailSw * 0.15); let topY = kpY(9.5 - tlLift * 0.8);
+    let bkX = kpX(8.8);                let bkY = kpY(14.0 - tlLift * 0.85);
+
+    pathBegin();
+    pathMove(tbX, tbY);
+    pathBezier(tc1X, tc1Y, tc2X, tc2Y, tlX, tlY);
+    pathBezier(kpX(1.3 + tailSw * 0.25), kpY(11.6 - tlLift * 0.9), kpX(3.5 + tailSw * 0.35), kpY(9.7 - tlLift * 0.9), tl2X, tl2Y);
+    pathBezier(kpX(2.5 + tailSw * 0.45), kpY(8.9 - tlLift * 0.92), kpX(1.5 + tailSw * 0.55), kpY(9.0 - tlLift * 0.95), tipX, tipY);
+    pathBezier(kpX(2.7 + tailSw * 0.4), kpY(7.3 - tlLift * 0.92), kpX(6.1 + tailSw * 0.2), kpY(7.1 - tlLift * 0.85), topX, topY);
+    pathBezier(kpX(9.0), kpY(10.6 - tlLift * 0.82), kpX(9.4), kpY(12.2 - tlLift * 0.84), bkX, bkY);
+    pathLine(tbX, tbY);
+    pathClose();
+    pathFillGrad(ivoryHi, ivoryC, kpX(4.8), kpY(7.4 - tlLift), kpX(5.2), kpY(18.7 - tlLift));
+
+    // Exact peach-salmon flame blush rising inside lower tail
+    pathBegin();
+    pathMove(kpX(7.7), kpY(18.7 - tlLift * 0.9));
+    pathBezier(kpX(4.3), kpY(19.1 - tlLift * 0.6), kpX(1.8), kpY(17.5 - tlLift * 0.7), kpX(1.8), kpY(14.3 - tlLift * 0.9));
+    pathLine(kpX(2.6), kpY(12.2 - tlLift * 0.9));
+    pathLine(kpX(3.1), kpY(13.8 - tlLift * 0.9));
+    pathLine(kpX(4.2), kpY(11.2 - tlLift * 0.9));
+    pathLine(kpX(4.8), kpY(13.3 - tlLift * 0.9));
+    pathLine(kpX(5.9), kpY(10.8 - tlLift * 0.88));
+    pathBezier(kpX(7.2), kpY(12.6 - tlLift * 0.86), kpX(8.0), kpY(15.2 - tlLift * 0.88), kpX(7.7), kpY(18.7 - tlLift * 0.9));
+    pathClose();
+    pathFillGrad(peachSh, peachDp, kpX(4.6), kpY(11.0 - tlLift), kpX(4.6), kpY(18.8 - tlLift));
+
+    // Exact 3 delicate crimson tail markings: flame streak, crisp spiral swirl, small upper crescent!
+    drawBezier(redMark, lwThin * 1.45, kpX(3.8), kpY(16.2 - tlLift * 0.85), kpX(3.0), kpY(14.7 - tlLift * 0.88), kpX(3.3), kpY(13.3 - tlLift * 0.9), kpX(4.0), kpY(12.2 - tlLift * 0.9));
+    let swCx = 6.9 + tailSw * 0.08;
+    let swCy = 13.4 - tlLift * 0.88;
+    drawBezier(redMark, lwThin * 1.45, kpX(swCx + 0.8), kpY(swCy - 1.3), kpX(swCx - 1.1), kpY(swCy - 1.2), kpX(swCx - 1.3), kpY(swCy + 1.0), kpX(swCx + 0.2), kpY(swCy + 1.2));
+    drawBezier(redMark, lwThin * 1.25, kpX(swCx + 0.2), kpY(swCy + 1.2), kpX(swCx + 1.1), kpY(swCy + 0.4), kpX(swCx + 0.8), kpY(swCy - 0.5), kpX(swCx + 0.0), kpY(swCy - 0.1));
+    drawBezier(redMark, lwThin * 1.30, kpX(8.7), kpY(9.9 - tlLift * 0.85), kpX(7.7), kpY(10.2 - tlLift * 0.85), kpX(7.7), kpY(11.4 - tlLift * 0.85), kpX(8.7), kpY(11.7 - tlLift * 0.85));
+
+    // Re-stroke crisp outer tail outline
+    pathBegin();
+    pathMove(tbX, tbY);
+    pathBezier(tc1X, tc1Y, tc2X, tc2Y, tlX, tlY);
+    pathBezier(kpX(1.3 + tailSw * 0.25), kpY(11.6 - tlLift * 0.9), kpX(3.5 + tailSw * 0.35), kpY(9.7 - tlLift * 0.9), tl2X, tl2Y);
+    pathBezier(kpX(2.5 + tailSw * 0.45), kpY(8.9 - tlLift * 0.92), kpX(1.5 + tailSw * 0.55), kpY(9.0 - tlLift * 0.95), tipX, tipY);
+    pathBezier(kpX(2.7 + tailSw * 0.4), kpY(7.3 - tlLift * 0.92), kpX(6.1 + tailSw * 0.2), kpY(7.1 - tlLift * 0.85), topX, topY);
+    pathBezier(kpX(9.0), kpY(10.6 - tlLift * 0.82), kpX(9.4), kpY(12.2 - tlLift * 0.84), bkX, bkY);
+    pathLine(tbX, tbY);
+    pathClose();
+    pathStroke(fInk, lw);
+
+    // =========================================================================
+    // 2. Body, Paws & Smooth Walk <-> Reference-Exact Sit Morph
+    // =========================================================================
+    let ph = state.foxWalkPh;
+    let swA = sin(ph) * 1.15 * walkW;
+    let swB = sin(ph + 3.14159) * 1.15 * walkW;
+    let lfA = max(0.0, cos(ph)) * 0.60 * walkW;
+    let lfB = max(0.0, cos(ph + 3.14159)) * 0.60 * walkW;
+
+    // Gentle head offset (only shifts forward/down slightly when walking!)
+    let hxOff = walkW * 1.1;
+    let hyOff = walkW * 1.0 - breathe / uy;
+
+    // Helper: plump white paw leg
+    fn drawRefLeg(gx0, gy0, gx1, gy1, cTop, cBot, wHalf) {
+        let mx = lerp(gx0, gx1, 0.55);
+        let my = lerp(gy0, gy1, 0.55);
+        pathBegin();
+        pathMove(kpX(gx0 - wHalf), kpY(gy0));
+        pathBezier(kpX(mx - wHalf * 0.85), kpY(my), kpX(gx1 - wHalf * 0.72), kpY(gy1 - 0.5), kpX(gx1 - wHalf * 0.65), kpY(gy1));
+        pathLine(kpX(gx1 + wHalf * 1.05), kpY(gy1));
+        pathBezier(kpX(gx1 + wHalf * 1.25), kpY(gy1 - 0.8), kpX(gx1 + wHalf * 0.72), kpY(gy1 - 1.4), kpX(mx + wHalf * 0.80), kpY(my));
+        pathLine(kpX(gx0 + wHalf), kpY(gy0));
+        pathClose();
+        pathFillGrad(cTop, cBot, kpX(gx0), kpY(gy0), kpX(gx1), kpY(gy1));
+        drawBezier(fInk, lw * 0.90, kpX(gx0 - wHalf), kpY(gy0 + 0.4), kpX(mx - wHalf * 0.85), kpY(my), kpX(gx1 - wHalf * 0.72), kpY(gy1 - 0.5), kpX(gx1 - wHalf * 0.65), kpY(gy1));
+        drawLine(fInk, lw * 0.92, kpX(gx1 - wHalf * 0.65), kpY(gy1), kpX(gx1 + wHalf * 1.05), kpY(gy1));
+        drawBezier(fInk, lw * 0.90, kpX(gx1 + wHalf * 1.05), kpY(gy1), kpX(gx1 + wHalf * 1.25), kpY(gy1 - 0.8), kpX(gx1 + wHalf * 0.72), kpY(gy1 - 1.4), kpX(mx + wHalf * 0.80), kpY(my));
+        drawLine(fInk, lw * 0.90, kpX(mx + wHalf * 0.80), kpY(my), kpX(gx0 + wHalf), kpY(gy0 + 0.4));
+        // Tiny delicate toe ticks
+        drawLine(fInk, lw * 0.68, kpX(gx1 + wHalf * 0.15), kpY(gy1 - 0.05), kpX(gx1 + wHalf * 0.18), kpY(gy1 - 0.52));
+        drawLine(fInk, lw * 0.68, kpX(gx1 + wHalf * 0.62), kpY(gy1 - 0.05), kpX(gx1 + wHalf * 0.66), kpY(gy1 - 0.45));
+    }
+
+    if (sm > 0.60) {
+        // Exact reference seated pose (smoothly faded in as walk ends!)
+        // 1. Far front paw peeking beside near front leg
+        drawRefLeg(15.6, 15.0, 15.9, 19.0, chestSh, peachSh, 0.92);
+        // 2. Main plump seated white body silhouette
+        pathBegin();
+        pathMove(kpX(8.4), kpY(19.2));
+        pathBezier(kpX(7.2), kpY(17.8), kpX(7.3), kpY(15.6), kpX(8.7), kpY(14.0));
+        pathBezier(kpX(9.6), kpY(12.8), kpX(10.6), kpY(12.0), kpX(11.6), kpY(11.6));
+        pathLine(kpX(16.4), kpY(11.6));
+        pathBezier(kpX(16.9), kpY(13.6), kpX(16.8), kpY(15.8), kpX(16.1), kpY(17.6));
+        pathLine(kpX(15.0), kpY(19.2));
+        pathLine(kpX(8.4), kpY(19.2));
+        pathClose();
+        pathFillGrad(ivoryHi, ivoryC, kpX(12.6), kpY(11.8), kpX(11.8), kpY(19.0));
+        // Soft peach-pink inner chest shadow & haunch blush matching reference!
+        pathBegin();
+        pathMove(kpX(14.5), kpY(15.2));
+        pathLine(kpX(16.5), kpY(14.0));
+        pathLine(kpX(16.1), kpY(18.6));
+        pathLine(kpX(14.4), kpY(18.8));
+        pathClose();
+        pathFill(chestSh);
+        pathBegin();
+        pathMove(kpX(10.0), kpY(18.6));
+        pathBezier(kpX(10.6), kpY(16.4), kpX(12.6), kpY(16.2), kpX(13.2), kpY(17.8));
+        pathLine(kpX(12.8), kpY(19.2));
+        pathLine(kpX(10.0), kpY(19.2));
+        pathClose();
+        pathFill(peachSh);
+        // Body contour outline
+        pathBegin();
+        pathMove(kpX(8.4), kpY(19.2));
+        pathBezier(kpX(7.2), kpY(17.8), kpX(7.3), kpY(15.6), kpX(8.7), kpY(14.0));
+        pathBezier(kpX(9.6), kpY(12.8), kpX(10.6), kpY(12.0), kpX(11.6), kpY(11.6));
+        pathLine(kpX(16.4), kpY(11.6));
+        pathBezier(kpX(16.9), kpY(13.6), kpX(16.8), kpY(15.8), kpX(16.1), kpY(17.6));
+        pathLine(kpX(15.0), kpY(19.2));
+        pathLine(kpX(8.4), kpY(19.2));
+        pathClose();
+        pathStroke(fInk, lw);
+        // Cute tucked horizontal hind paw + soft thigh curve
+        drawBezier(fInk, lw * 0.85, kpX(10.0), kpY(18.2), kpX(10.8), kpY(16.6), kpX(12.2), kpY(16.5), kpX(12.2), kpY(17.8));
+        pathBegin();
+        pathMove(kpX(10.8), kpY(18.0));
+        pathBezier(kpX(12.2), kpY(17.7), kpX(13.1), kpY(18.2), kpX(12.9), kpY(19.2));
+        pathLine(kpX(10.6), kpY(19.2));
+        pathClose();
+        pathFill(ivoryC);
+        pathStroke(fInk, lw * 0.88);
+        drawLine(fInk, lw * 0.65, kpX(12.0), kpY(18.6), kpX(12.05), kpY(19.2));
+        drawLine(fInk, lw * 0.65, kpX(12.5), kpY(18.7), kpX(12.55), kpY(19.2));
+        // Near straight vertical front leg planted right in front
+        drawRefLeg(14.1, 14.8, 14.3, 19.2, ivoryHi, ivoryC, 1.02);
+    } else {
+        // Gentle walking pose using the exact same plush cream paws & body
+        drawRefLeg(9.4, 15.6, 9.2 + swA, 19.2 - lfA, peachSh, peachDp, 0.95);
+        drawRefLeg(15.0, 15.4, 15.2 + swB, 19.2 - lfB, peachSh, peachDp, 0.90);
+        pathBegin();
+        pathMove(kpX(8.2), kpY(15.6));
+        pathBezier(kpX(7.4), kpY(14.2), kpX(8.2), kpY(12.6), kpX(10.4), kpY(12.2));
+        pathLine(kpX(16.0), kpY(12.0));
+        pathBezier(kpX(16.9), kpY(13.2), kpX(16.8), kpY(15.4), kpX(15.2), kpY(16.2));
+        pathBezier(kpX(13.0), kpY(16.6), kpX(10.4), kpY(16.8), kpX(8.2), kpY(15.6));
+        pathClose();
+        pathFillGrad(ivoryHi, peachSh, kpX(12.4), kpY(12.0), kpX(12.4), kpY(16.6));
+        pathStroke(fInk, lw);
+        drawRefLeg(9.0, 15.2, 8.8 + swB, 19.2 - lfB, ivoryHi, ivoryC, 1.05);
+        drawRefLeg(14.2, 15.2, 14.4 + swA, 19.2 - lfA, ivoryHi, ivoryC, 0.98);
+    }
+
+    // =========================================================================
+    // 3. Puffy Red Scarf, 4-Loop Flower Bow, Hanging Ribbons & Big Gold Bell
+    // =========================================================================
+    let rSw = sin(state.shidePh * 1.8) * (0.20 + 0.55 * walkW);
+    let oxH = hxOff;
+    let oyH = hyOff;
+    // Left hanging ribbon tail (plump rounded end)
+    pathBegin();
+    pathMove(kpX(10.0 + oxH), kpY(11.2 + oyH));
+    pathBezier(kpX(9.0 + oxH - rSw), kpY(12.6 + oyH), kpX(9.1 + oxH - rSw), kpY(14.1 + oyH), kpX(10.1 + oxH - rSw * 0.7), kpY(14.1 + oyH));
+    pathBezier(kpX(10.9 + oxH - rSw * 0.4), kpY(14.0 + oyH), kpX(11.0 + oxH), kpY(12.6 + oyH), kpX(10.6 + oxH), kpY(11.4 + oyH));
+    pathClose();
+    pathFill(scarfDk);
+    pathStroke(fInk, lw * 0.88);
+    // Right hanging ribbon tail (plump rounded end)
+    pathBegin();
+    pathMove(kpX(10.6 + oxH), kpY(11.4 + oyH));
+    pathBezier(kpX(10.4 + oxH - rSw * 0.4), kpY(13.2 + oyH), kpX(11.2 + oxH - rSw * 0.6), kpY(14.6 + oyH), kpX(12.2 + oxH - rSw * 0.4), kpY(14.2 + oyH));
+    pathBezier(kpX(12.9 + oxH - rSw * 0.2), kpY(13.6 + oyH), kpX(12.4 + oxH), kpY(12.2 + oyH), kpX(11.5 + oxH), kpY(11.2 + oyH));
+    pathClose();
+    pathFill(scarfC);
+    pathStroke(fInk, lw * 0.88);
+
+    // Thick layered crimson scarf hugging collar
+    pathBegin();
+    pathMove(kpX(9.8 + oxH), kpY(9.6 + oyH));
+    pathBezier(kpX(12.4 + oxH), kpY(10.7 + oyH), kpX(15.4 + oxH), kpY(10.5 + oyH), kpX(17.1 + oxH), kpY(9.3 + oyH));
+    pathBezier(kpX(17.9 + oxH), kpY(10.4 + oyH), kpX(18.0 + oxH), kpY(11.8 + oyH), kpX(17.4 + oxH), kpY(12.7 + oyH));
+    pathBezier(kpX(15.0 + oxH), kpY(13.6 + oyH), kpX(12.2 + oxH), kpY(13.2 + oyH), kpX(10.1 + oxH), kpY(11.9 + oyH));
+    pathClose();
+    pathFillGrad(scarfHi, scarfDk, kpX(13.8 + oxH), kpY(9.5 + oyH), kpX(13.8 + oxH), kpY(13.4 + oyH));
+    drawBezier(scarfDk, lw * 0.90, kpX(11.4 + oxH), kpY(10.7 + oyH), kpX(14.0 + oxH), kpY(11.5 + oyH), kpX(15.8 + oxH), kpY(11.3 + oyH), kpX(17.2 + oxH), kpY(10.4 + oyH));
+    drawBezier(scarfDk, lw * 0.85, kpX(11.8 + oxH), kpY(11.7 + oyH), kpX(14.4 + oxH), kpY(12.4 + oyH), kpX(16.0 + oxH), kpY(12.1 + oyH), kpX(17.4 + oxH), kpY(11.3 + oyH));
+    pathBegin();
+    pathMove(kpX(9.8 + oxH), kpY(9.6 + oyH));
+    pathBezier(kpX(12.4 + oxH), kpY(10.7 + oyH), kpX(15.4 + oxH), kpY(10.5 + oyH), kpX(17.1 + oxH), kpY(9.3 + oyH));
+    pathBezier(kpX(17.9 + oxH), kpY(10.4 + oyH), kpX(18.0 + oxH), kpY(11.8 + oyH), kpX(17.4 + oxH), kpY(12.7 + oyH));
+    pathBezier(kpX(15.0 + oxH), kpY(13.6 + oyH), kpX(12.2 + oxH), kpY(13.2 + oyH), kpX(10.1 + oxH), kpY(11.9 + oyH));
+    pathClose();
+    pathStroke(fInk, lw);
+
+    // Exact folded 4-loop ribbon bow centered at (10.3, 10.8) — teardrop loops with thin folds!
+    let bx0 = 10.3 + oxH; let by0 = 10.8 + oyH;
+    fn drawBowLoop(dx1, dy1, dx2, dy2, dx3, dy3, cFill) {
+        pathBegin();
+        pathMove(kpX(bx0), kpY(by0));
+        pathBezier(kpX(bx0 + dx1), kpY(by0 + dy1), kpX(bx0 + dx2), kpY(by0 + dy2), kpX(bx0 + dx3), kpY(by0 + dy3));
+        pathBezier(kpX(bx0 + dx2 * 0.55), kpY(by0 + dy2 * 0.55 + 0.65), kpX(bx0 + dx1 * 0.45), kpY(by0 + dy1 * 0.45 + 0.55), kpX(bx0), kpY(by0));
+        pathClose();
+        pathFill(cFill);
+        pathStroke(fInk, lw * 0.82);
+        drawLine(scarfDk, lwThin, kpX(bx0 + dx1 * 0.25), kpY(by0 + dy1 * 0.25 + 0.1), kpX(bx0 + dx2 * 0.58), kpY(by0 + dy2 * 0.58 + 0.1));
+    }
+    drawBowLoop(-1.4, -1.6, -2.6, -0.8, -1.6,  0.1, scarfC);
+    drawBowLoop(-1.9,  0.3, -1.8,  1.8, -0.5,  1.2, scarfHi);
+    drawBowLoop( 0.7, -1.6,  1.8, -1.0,  1.1,  0.2, scarfHi);
+    drawBowLoop( 1.2,  0.2,  1.5,  1.5,  0.3,  1.1, scarfC);
+    fillEllipse(bellC, kpX(bx0) - 0.46 * ux, kpY(by0) - 0.42 * uy, 0.92 * ux, 0.84 * uy);
+    drawEllipse(fInk, lw * 0.72, kpX(bx0) - 0.46 * ux, kpY(by0) - 0.42 * uy, 0.92 * ux, 0.84 * uy);
+
+    // Big gleaming golden suzu bell with dark equator line & vertical sound slit
+    let bSw = sin(state.foxWalkPh) * 0.22 * walkW;
+    let bCx = kpX(16.6 + oxH + bSw); let bCy = kpY(12.6 + oyH);
+    drawLine(bellDk, lw * 1.1, kpX(16.6 + oxH), kpY(10.8 + oyH), bCx, bCy - 1.2 * uy);
+    fillEllipse(bellC, bCx - 1.50 * ux, bCy - 1.32 * uy, 3.00 * ux, 2.68 * uy);
+    fillEllipse(withAlpha(rgb(255, 248, 198), 235 * fA), bCx - fd * 0.5 * ux - 0.48 * ux, bCy - 0.88 * uy, 1.2 * ux, 0.88 * uy);
+    drawLine(fInk, lw * 0.75, bCx - 1.2 * ux, bCy + 0.22 * uy, bCx + 1.2 * ux, bCy + 0.22 * uy);
+    fillTri(fInk, bCx - 0.34 * ux, bCy + 0.22 * uy, bCx + 0.34 * ux, bCy + 0.22 * uy, bCx, bCy + 1.05 * uy);
+    drawEllipse(fInk, lw * 0.94, bCx - 1.50 * ux, bCy - 1.32 * uy, 3.00 * ux, 2.68 * uy);
+
+    // =========================================================================
+    // 4. Exact 3/4 Tilted Smiling Reference Head, Ears, Markings & Expression
+    // =========================================================================
+    let eTw = sin(state.ffPh * 0.9) * 0.18;
+    // Far (right) tall plump fox ear with peach tip blush & coral inner ear
+    pathBegin();
+    pathMove(kpX(14.2 + oxH), kpY(3.4 + oyH));
+    pathBezier(kpX(15.3 + oxH), kpY(1.2 + oyH), kpX(16.4 + oxH), kpY(0.5 + oyH), kpX(16.8 + oxH), kpY(0.7 + oyH + eTw * 0.5));
+    pathBezier(kpX(17.4 + oxH), kpY(2.2 + oyH), kpX(17.8 + oxH), kpY(4.0 + oyH), kpX(17.7 + oxH), kpY(5.5 + oyH));
+    pathClose();
+    pathFillGrad(peachSh, ivoryC, kpX(16.6 + oxH), kpY(0.8 + oyH), kpX(15.6 + oxH), kpY(5.0 + oyH));
+    fillTri(earInC, kpX(15.1 + oxH), kpY(3.8 + oyH), kpX(16.5 + oxH), kpY(1.5 + oyH + eTw * 0.4), kpX(17.1 + oxH), kpY(4.3 + oyH));
+    pathStroke(fInk, lw);
+
+    // Main plump 3/4 smiling head with soft cheek tufts & tiny far cheek tuft
+    pathBegin();
+    pathMove(kpX(9.4 + oxH), kpY(6.2 + oyH));
+    pathBezier(kpX(10.6 + oxH), kpY(5.0 + oyH), kpX(12.2 + oxH), kpY(3.8 + oyH), kpX(14.4 + oxH), kpY(3.3 + oyH));
+    pathBezier(kpX(16.2 + oxH), kpY(3.6 + oyH), kpX(17.3 + oxH), kpY(4.4 + oyH), kpX(17.7 + oxH), kpY(5.5 + oyH));
+    pathBezier(kpX(18.4 + oxH), kpY(6.2 + oyH), kpX(18.8 + oxH), kpY(6.8 + oyH), kpX(18.6 + oxH), kpY(7.2 + oyH));
+    pathLine(kpX(19.2 + oxH), kpY(7.5 + oyH));
+    pathLine(kpX(18.6 + oxH), kpY(8.1 + oyH));
+    pathBezier(kpX(18.0 + oxH), kpY(9.2 + oyH), kpX(16.2 + oxH), kpY(10.2 + oyH), kpX(13.4 + oxH), kpY(10.1 + oyH));
+    pathBezier(kpX(11.6 + oxH), kpY(10.0 + oyH), kpX(10.2 + oxH), kpY(9.5 + oyH), kpX(9.6 + oxH), kpY(8.5 + oyH));
+    pathLine(kpX(8.8 + oxH), kpY(8.2 + oyH));
+    pathLine(kpX(9.5 + oxH), kpY(7.7 + oyH));
+    pathLine(kpX(8.6 + oxH), kpY(7.5 + oyH));
+    pathBezier(kpX(9.1 + oxH), kpY(7.0 + oyH), kpX(9.3 + oxH), kpY(6.6 + oyH), kpX(9.4 + oxH), kpY(6.2 + oyH));
+    pathClose();
+    pathFillGrad(ivoryHi, ivoryC, kpX(14.2 + oxH), kpY(3.6 + oyH), kpX(14.0 + oxH), kpY(10.0 + oyH));
+    pathStroke(fInk, lw);
+
+    // Near (left) huge wide fox ear with peach tip blush, coral inner ear & white inner tuft!
+    pathBegin();
+    pathMove(kpX(9.3 + oxH), kpY(6.2 + oyH));
+    pathBezier(kpX(8.8 + oxH), kpY(3.6 + oyH), kpX(9.4 + oxH), kpY(1.1 + oyH), kpX(10.2 + oxH), kpY(0.9 + oyH + eTw));
+    pathBezier(kpX(11.4 + oxH), kpY(1.1 + oyH), kpX(12.4 + oxH), kpY(2.7 + oyH), kpX(12.8 + oxH), kpY(4.0 + oyH));
+    pathClose();
+    pathFillGrad(peachSh, ivoryC, kpX(10.2 + oxH), kpY(1.0 + oyH), kpX(10.8 + oxH), kpY(5.6 + oyH));
+    fillTri(earInC, kpX(9.8 + oxH), kpY(5.3 + oyH), kpX(10.3 + oxH), kpY(1.8 + oyH + eTw * 0.8), kpX(12.0 + oxH), kpY(3.8 + oyH));
+    // Soft white spiky inner ear hair tuft
+    pathBegin();
+    pathMove(kpX(10.4 + oxH), kpY(5.8 + oyH));
+    pathLine(kpX(11.0 + oxH), kpY(4.6 + oyH));
+    pathLine(kpX(11.3 + oxH), kpY(5.1 + oyH));
+    pathLine(kpX(11.9 + oxH), kpY(3.9 + oyH));
+    pathLine(kpX(12.0 + oxH), kpY(5.0 + oyH));
+    pathLine(kpX(10.6 + oxH), kpY(6.2 + oyH));
+    pathClose();
+    pathFill(ivoryHi);
+    pathBegin();
+    pathMove(kpX(9.3 + oxH), kpY(6.2 + oyH));
+    pathBezier(kpX(8.8 + oxH), kpY(3.6 + oyH), kpX(9.4 + oxH), kpY(1.1 + oyH), kpX(10.2 + oxH), kpY(0.9 + oyH + eTw));
+    pathBezier(kpX(11.4 + oxH), kpY(1.1 + oyH), kpX(12.4 + oxH), kpY(2.7 + oyH), kpX(12.8 + oxH), kpY(4.0 + oyH));
+    pathClose();
+    pathStroke(fInk, lw);
+
+    // Delicate sacred crimson forehead flame trident crest (thin & crisp with clear ivory gaps!)
+    fillTri(redMark, kpX(14.95 + oxH), kpY(4.0 + oyH), kpX(15.10 + oxH), kpY(2.5 + oyH), kpX(15.45 + oxH), kpY(4.0 + oyH));
+    fillTri(redMark, kpX(14.95 + oxH), kpY(4.0 + oyH), kpX(15.55 + oxH), kpY(5.6 + oyH), kpX(15.45 + oxH), kpY(4.0 + oyH));
+    drawBezier(redMark, lwThin * 1.15, kpX(15.4 + oxH), kpY(5.6 + oyH), kpX(14.8 + oxH), kpY(4.8 + oyH), kpX(14.3 + oxH), kpY(4.1 + oyH), kpX(14.0 + oxH), kpY(3.4 + oyH));
+    drawBezier(redMark, lwThin * 1.15, kpX(15.7 + oxH), kpY(5.6 + oyH), kpX(16.1 + oxH), kpY(4.9 + oyH), kpX(16.3 + oxH), kpY(4.2 + oyH), kpX(16.2 + oxH), kpY(3.5 + oyH));
+    drawBezier(redMark, lwThin * 0.90, kpX(14.5 + oxH), kpY(5.1 + oyH), kpX(14.0 + oxH), kpY(4.8 + oyH), kpX(13.7 + oxH), kpY(4.5 + oyH), kpX(13.6 + oxH), kpY(4.2 + oyH));
+
+    // Delicate twin crimson curved cheek marks sweeping from outer eye corners
+    drawBezier(redMark, lwThin * 1.15, kpX(12.2 + oxH), kpY(7.85 + oyH), kpX(11.3 + oxH), kpY(7.85 + oyH), kpX(10.6 + oxH), kpY(7.65 + oyH), kpX(10.1 + oxH), kpY(7.45 + oyH));
+    drawBezier(redMark, lwThin * 0.95, kpX(12.3 + oxH), kpY(8.25 + oyH), kpX(11.5 + oxH), kpY(8.45 + oyH), kpX(10.8 + oxH), kpY(8.45 + oyH), kpX(10.4 + oxH), kpY(8.25 + oyH));
+    drawBezier(redMark, lwThin * 1.05, kpX(17.7 + oxH), kpY(7.75 + oyH), kpX(18.2 + oxH), kpY(7.55 + oyH), kpX(18.5 + oxH), kpY(7.35 + oyH), kpX(18.7 + oxH), kpY(7.15 + oyH));
+
+    // Sleek serene happy smiling eyes (^ ^), tiny triangle nose & delicate w-smile!
+    drawBezier(fInk, lw * 0.98, kpX(11.7 + oxH), kpY(7.4 + oyH), kpX(12.6 + oxH), kpY(6.85 + oyH), kpX(13.6 + oxH), kpY(6.85 + oyH), kpX(14.4 + oxH), kpY(7.25 + oyH));
+    drawBezier(fInk, lw * 0.92, kpX(17.0 + oxH), kpY(6.85 + oyH), kpX(17.5 + oxH), kpY(6.35 + oyH), kpX(18.0 + oxH), kpY(6.45 + oyH), kpX(18.3 + oxH), kpY(6.85 + oyH));
+    // Cute tiny black triangle nose
+    fillTri(fInk, kpX(16.85 + oxH), kpY(7.75 + oyH), kpX(17.55 + oxH), kpY(7.75 + oyH), kpX(17.2 + oxH), kpY(8.18 + oyH));
+    // Sweet delicate fox w-smile
+    drawBezier(fInk, lwThin * 1.15, kpX(17.2 + oxH), kpY(8.12 + oyH), kpX(17.1 + oxH), kpY(8.82 + oyH), kpX(16.3 + oxH), kpY(8.92 + oyH), kpX(15.9 + oxH), kpY(8.48 + oyH));
+    drawBezier(fInk, lwThin * 1.15, kpX(17.2 + oxH), kpY(8.12 + oyH), kpX(17.4 + oxH), kpY(8.75 + oyH), kpX(17.9 + oxH), kpY(8.68 + oyH), kpX(18.1 + oxH), kpY(8.22 + oyH));
+}
+
+// =========================================================================
+// 9. Twin Foreground Wooden Walkway Lanterns (authentic Toro matching ref!)
+// =========================================================================
+fn drawWalkwayLantern(lx, ly, seed, sideDir) {
+    let flk = 0.90 + 0.14 * sin(time * 6.4 + seed);
+    let glowA = clamp((118 * max(0.35, nMix) + 96 * gMix + pulse * 62) * flk, 0, 210);
+    let fC = lx - sideDir * 0.85 * s;
+    let latC = bc(rgb(186, 86, 26), rgb(198, 88, 22), rgb(164, 72, 22));
+    let sideW = 2.05 * s;
+
+    // Warm radiant lantern halo centered on the firebox
+    fillGradEllipse(rgba(255, 198, 86, glowA), rgba(255, 118, 28, 0), fC - 19 * s, ly - 44 * s, 38 * s, 30 * s);
+
+    // 1. Stepped carved grey stone plinth with perspective shaded side
+    fillEllipse(rgba(16, 12, 26, 88), lx - 7.4 * s, ly - 0.8 * s, 14.8 * s, 2.8 * s);
+    fillPoly(stoneM,
+        lx - 6.6 * s, ly + 0.6 * s,
+        lx + 6.6 * s, ly + 0.6 * s,
+        lx + 6.2 * s, ly - 2.0 * s,
+        lx - 6.2 * s, ly - 2.0 * s);
+    fillPoly(stoneD,
+        lx + sideDir * 3.6 * s, ly + 0.6 * s,
+        lx + sideDir * 6.6 * s, ly + 0.6 * s,
+        lx + sideDir * 6.2 * s, ly - 2.0 * s,
+        lx + sideDir * 3.4 * s, ly - 2.0 * s);
+    drawPoly(ink, 0.78 * s,
+        lx - 6.6 * s, ly + 0.6 * s,
+        lx + 6.6 * s, ly + 0.6 * s,
+        lx + 6.2 * s, ly - 2.0 * s,
+        lx - 6.2 * s, ly - 2.0 * s);
+    // Main tall trapezoidal carved stone block
+    fillPoly(stoneM,
+        lx - 5.6 * s, ly - 1.9 * s,
+        lx + 5.6 * s, ly - 1.9 * s,
+        lx + 4.5 * s, ly - 9.8 * s,
+        lx - 4.5 * s, ly - 9.8 * s);
+    fillPoly(stoneL,
+        lx - sideDir * 4.5 * s, ly - 9.8 * s,
+        lx - sideDir * 5.6 * s, ly - 1.9 * s,
+        lx - sideDir * 3.7 * s, ly - 1.9 * s,
+        lx - sideDir * 3.0 * s, ly - 9.8 * s);
+    fillPoly(stoneD,
+        lx + sideDir * 2.8 * s, ly - 1.9 * s,
+        lx + sideDir * 5.6 * s, ly - 1.9 * s,
+        lx + sideDir * 4.5 * s, ly - 9.8 * s,
+        lx + sideDir * 2.3 * s, ly - 9.8 * s);
+    drawLine(stoneL, 0.65 * s, lx - 4.3 * s, ly - 9.3 * s, lx + 4.3 * s, ly - 9.3 * s);
+    drawPoly(ink, 0.80 * s,
+        lx - 5.6 * s, ly - 1.9 * s,
+        lx + 5.6 * s, ly - 1.9 * s,
+        lx + 4.5 * s, ly - 9.8 * s,
+        lx - 4.5 * s, ly - 9.8 * s);
+
+    // 2. Bold vermilion column (hashira) with lit highlight & shaded edge
+    fillRect(redMain, lx - 2.15 * s, ly - 23.0 * s, 4.3 * s, 13.3 * s);
+    fillPoly(redHi,
+        lx - sideDir * 2.05 * s, ly - 23.0 * s,
+        lx - sideDir * 0.85 * s, ly - 23.0 * s,
+        lx - sideDir * 0.85 * s, ly - 9.7 * s,
+        lx - sideDir * 2.05 * s, ly - 9.7 * s);
+    fillPoly(redDark,
+        lx + sideDir * 1.05 * s, ly - 23.0 * s,
+        lx + sideDir * 2.10 * s, ly - 23.0 * s,
+        lx + sideDir * 2.10 * s, ly - 9.7 * s,
+        lx + sideDir * 1.05 * s, ly - 9.7 * s);
+    drawRect(ink, 0.82 * s, lx - 2.15 * s, ly - 23.0 * s, 4.3 * s, 13.3 * s);
+
+    // 3. Trapezoidal collar bracket + overhanging tray ledge
+    fillPoly(redMain,
+        lx - 2.6 * s, ly - 22.8 * s,
+        lx + 2.6 * s, ly - 22.8 * s,
+        lx + 4.1 * s, ly - 25.0 * s,
+        lx - 4.1 * s, ly - 25.0 * s);
+    fillPoly(redDark,
+        lx + sideDir * 1.1 * s, ly - 22.8 * s,
+        lx + sideDir * 2.6 * s, ly - 22.8 * s,
+        lx + sideDir * 4.1 * s, ly - 25.0 * s,
+        lx + sideDir * 1.8 * s, ly - 25.0 * s);
+    drawPoly(ink, 0.78 * s,
+        lx - 2.6 * s, ly - 22.8 * s,
+        lx + 2.6 * s, ly - 22.8 * s,
+        lx + 4.1 * s, ly - 25.0 * s,
+        lx - 4.1 * s, ly - 25.0 * s);
+
+    fillRect(redMain, lx - 5.1 * s, ly - 27.1 * s, 10.2 * s, 2.3 * s);
+    fillRect(redHi, lx - 5.0 * s, ly - 27.0 * s, 10.0 * s, 0.7 * s);
+    fillRect(redDark, lx - 5.0 * s, ly - 25.5 * s, 10.0 * s, 0.6 * s);
+    drawRect(ink, 0.80 * s, lx - 5.1 * s, ly - 27.1 * s, 10.2 * s, 2.3 * s);
+
+    // 4. Flared tapered glowing firebox (hibukuro) with angled side face & asymmetric shoji lattice
+    let fbBot = ly - 27.2 * s;
+    let fbTop = ly - 35.5 * s;
+    let bH = 3.1 * s;
+    let tH = 3.6 * s;
+    // Angled side perspective face
+    let sxNearB = fC + sideDir * bH;
+    let sxNearT = fC + sideDir * tH;
+    let sxFarB = sxNearB + sideDir * (sideW * 0.85);
+    let sxFarT = sxNearT + sideDir * sideW;
+    fillGradPoly(rgb(255, 224, 118), rgb(248, 158, 48),
+        sxNearB, fbBot,
+        sxFarB, fbBot - 0.35 * s,
+        sxFarT, fbTop - 0.55 * s,
+        sxNearT, fbTop);
+    drawLine(latC, 0.50 * s, (sxNearB + sxFarB) * 0.5, fbBot - 0.18 * s, (sxNearT + sxFarT) * 0.5, fbTop - 0.25 * s);
+    drawLine(latC, 0.48 * s, lerp(sxNearB, sxNearT, 0.34), lerp(fbBot, fbTop, 0.34), lerp(sxFarB, sxFarT, 0.34), lerp(fbBot - 0.35 * s, fbTop - 0.55 * s, 0.34));
+    drawLine(latC, 0.48 * s, lerp(sxNearB, sxNearT, 0.68), lerp(fbBot, fbTop, 0.68), lerp(sxFarB, sxFarT, 0.68), lerp(fbBot - 0.35 * s, fbTop - 0.55 * s, 0.68));
+    drawLine(redDark, 1.05 * s, sxFarB, fbBot - 0.35 * s, sxFarT, fbTop - 0.55 * s);
+    drawPoly(ink, 0.72 * s, sxNearB, fbBot, sxFarB, fbBot - 0.35 * s, sxFarT, fbTop - 0.55 * s, sxNearT, fbTop);
+
+    // Front glowing window face + bright inner flame core square
+    fillGradPoly(rgb(255, 250, 206), rgb(255, 198, 72),
+        fC - bH, fbBot,
+        fC + bH, fbBot,
+        fC + tH, fbTop,
+        fC - tH, fbTop);
+    fillRoundRect(rgb(255, 255, 246), fC - 1.38 * s, ly - 32.9 * s, 2.76 * s, 2.8 * s, 0.5 * s);
+    // Authentic asymmetrical traditional shoji lattice bars (matches reference!)
+    drawLine(latC, 0.52 * s, fC - 1.15 * s, fbBot, fC - 1.28 * s, fbTop);
+    drawLine(latC, 0.52 * s, fC + 1.15 * s, fbBot, fC + 1.28 * s, fbTop);
+    drawLine(latC, 0.52 * s, lerp(fC - bH, fC - tH, 0.33), ly - 29.9 * s, lerp(fC + bH, fC + tH, 0.33), ly - 29.9 * s);
+    drawLine(latC, 0.52 * s, lerp(fC - bH, fC - tH, 0.66), ly - 32.7 * s, lerp(fC + bH, fC + tH, 0.66), ly - 32.7 * s);
+    drawLine(latC, 0.46 * s, fC - 2.35 * s, ly - 31.3 * s, fC - 1.2 * s, ly - 31.3 * s);
+    drawLine(latC, 0.46 * s, fC + 1.2 * s, ly - 31.1 * s, fC + 2.45 * s, ly - 31.1 * s);
+    drawLine(latC, 0.44 * s, fC, fbBot, fC, ly - 29.9 * s);
+    drawLine(latC, 0.44 * s, fC - 0.1 * s, ly - 32.7 * s, fC - 0.1 * s, fbTop);
+    // Crisp bold red corner frame pillars
+    drawLine(redMain, 1.05 * s, fC - bH, fbBot, fC - tH, fbTop);
+    drawLine(redMain, 1.05 * s, sxNearB, fbBot, sxNearT, fbTop);
+    drawPoly(ink, 0.80 * s, fC - bH, fbBot, fC + bH, fbBot, fC + tH, fbTop, fC - tH, fbTop);
+
+    // 5. Sweeping concave dark slate-blue gabled roof + vermilion hafu triangle + gold crest
+    let rPeakY = ly - 42.6 * s;
+    let rEaveY = ly - 34.8 * s;
+    let rOffB = sideDir * 3.2 * s;
+    // Trailing side roof slope receding slightly in perspective
+    pathBegin();
+    pathMove(fC, rPeakY);
+    pathBezier(fC + sideDir * 3.2 * s, rPeakY + 3.0 * s, fC + sideDir * 5.8 * s, rEaveY - 0.4 * s, fC + sideDir * 8.6 * s, rEaveY - 0.2 * s);
+    pathLine(fC + sideDir * 7.8 * s + rOffB * 0.4, rEaveY - 1.0 * s);
+    pathBezier(fC + sideDir * 5.5 * s + rOffB * 0.55, rEaveY - 2.0 * s, fC + sideDir * 3.5 * s + rOffB * 0.72, rPeakY + 2.0 * s, fC + rOffB, rPeakY + 0.6 * s);
+    pathClose();
+    pathFillGrad(roofTop, roofMid, fC + sideDir * 2 * s, rPeakY, fC + sideDir * 6 * s, rEaveY);
+    pathStroke(ink, 0.76 * s);
+    // Subtle curved slate tile rib line on roof slope
+    drawBezier(roofEdge, 0.48 * s, fC + sideDir * 1.4 * s, rPeakY + 1.2 * s, fC + sideDir * 3.6 * s, rPeakY + 3.2 * s, fC + sideDir * 6.0 * s, rEaveY - 1.5 * s, fC + sideDir * 8.0 * s, rEaveY - 1.1 * s);
+
+    // Concave front roof bargeboard / flaring eaves
+    pathBegin();
+    pathMove(fC - sideDir * 8.0 * s, rEaveY);
+    pathBezier(fC - sideDir * 4.4 * s, rEaveY - 0.4 * s, fC - sideDir * 2.4 * s, rPeakY + 2.8 * s, fC, rPeakY);
+    pathBezier(fC + sideDir * 2.4 * s, rPeakY + 2.8 * s, fC + sideDir * 4.4 * s, rEaveY - 0.4 * s, fC + sideDir * 8.4 * s, rEaveY);
+    pathLine(fC + sideDir * 7.6 * s, rEaveY + 1.0 * s);
+    pathBezier(fC + sideDir * 4.0 * s, rEaveY + 0.6 * s, fC + sideDir * 2.1 * s, rPeakY + 4.3 * s, fC, rPeakY + 1.8 * s);
+    pathBezier(fC - sideDir * 2.1 * s, rPeakY + 4.3 * s, fC - sideDir * 4.0 * s, rEaveY + 0.6 * s, fC - sideDir * 7.3 * s, rEaveY + 1.0 * s);
+    pathClose();
+    pathFillGrad(roofEdge, roofMid, fC, rPeakY, fC, rEaveY + 1.0 * s);
+    pathStroke(ink, 0.82 * s);
+
+    // Vermilion hafu gable triangle underneath the concave arch
+    fillPoly(redMain,
+        fC - sideDir * 5.0 * s, ly - 35.4 * s,
+        fC + sideDir * 5.0 * s, ly - 35.4 * s,
+        fC, rPeakY + 2.2 * s);
+    drawLine(redHi, 0.85 * s, fC - sideDir * 4.4 * s, ly - 35.4 * s, fC, rPeakY + 2.6 * s);
+    drawLine(redDark, 0.85 * s, fC + sideDir * 1.4 * s, rPeakY + 3.4 * s, fC + sideDir * 4.6 * s, ly - 35.4 * s);
+    drawPoly(ink, 0.72 * s,
+        fC - sideDir * 5.0 * s, ly - 35.4 * s,
+        fC + sideDir * 5.0 * s, ly - 35.4 * s,
+        fC, rPeakY + 2.2 * s);
+
+    // Carved round golden crest medallion directly beneath the arch peak
+    fillEllipse(goldC, fC - 1.05 * s, rPeakY + 3.8 * s, 2.1 * s, 2.1 * s);
+    drawLine(goldDk, 0.45 * s, fC, rPeakY + 4.25 * s, fC, rPeakY + 5.45 * s);
+    drawEllipse(ink, 0.48 * s, fC - 1.05 * s, rPeakY + 3.8 * s, 2.1 * s, 2.1 * s);
+
+    // Dark rounded onigawara ridge cap + golden dot finial (plus tiny rear finial!)
+    fillEllipse(goldC, fC + rOffB - 0.65 * s, rPeakY - 0.35 * s, 1.3 * s, 1.3 * s);
+    drawEllipse(ink, 0.40 * s, fC + rOffB - 0.65 * s, rPeakY - 0.35 * s, 1.3 * s, 1.3 * s);
+    fillRoundRect(roofMid, fC - 1.55 * s, rPeakY - 1.9 * s, 3.1 * s, 2.8 * s, 1.4 * s);
+    drawRoundRect(ink, 0.70 * s, fC - 1.55 * s, rPeakY - 1.9 * s, 3.1 * s, 2.8 * s, 1.4 * s);
+    fillEllipse(goldC, fC - 0.62 * s, rPeakY - 1.15 * s, 1.25 * s, 1.25 * s);
+    drawEllipse(ink, 0.35 * s, fC - 0.62 * s, rPeakY - 1.15 * s, 1.25 * s, 1.25 * s);
+
+    if (snowy) {
+        drawBezier(rgba(244, 248, 255, 228), 1.55 * s, fC - sideDir * 7.6 * s, rEaveY - 0.1 * s, fC - sideDir * 4.2 * s, rEaveY - 0.6 * s, fC - sideDir * 2.2 * s, rPeakY + 2.5 * s, fC, rPeakY - 0.1 * s);
+        drawBezier(rgba(244, 248, 255, 228), 1.35 * s, fC, rPeakY - 0.1 * s, fC + sideDir * 2.6 * s, rPeakY + 2.6 * s, fC + sideDir * 5.0 * s, rEaveY - 0.6 * s, fC + sideDir * 8.1 * s, rEaveY - 0.2 * s);
+    }
+}
+drawWalkwayLantern(ox + W * 0.448, by - 4.4 * s, 0.0, 1.0);
+drawWalkwayLantern(ox + W * 0.858, by - 4.4 * s, 2.3, -1.0);
+
+// =========================================================================
+// 10. Left Foreground Hero — Grand Vermilion Torii Gate (standing in pond!)
+// =========================================================================
+let tLx = ox + W * 0.095;
+let tRx = ox + W * 0.268;
+let tPedY = by - 12.6 * s;
+let tTopY = by - 70.2 * s;
+let tCx = (tLx + tRx) * 0.5;
+let nemakiC = bc(rgb(42, 42, 52), rgb(34, 30, 44), rgb(16, 18, 28));
+
+fn drawPedestal(px, py) {
+    fillEllipse(rgba(218, 232, 248, 95), px - 6.8 * s, py - 0.6 * s, 13.6 * s, 3.0 * s);
+    fillRect(stoneD, px - 5.2 * s, py - 3.6 * s, 10.4 * s, 4.6 * s);
+    fillRect(stoneM, px - 4.4 * s, py - 5.6 * s, 8.8 * s, 2.4 * s);
+    drawRect(ink, 0.75 * s, px - 5.2 * s, py - 3.6 * s, 10.4 * s, 4.6 * s);
+    drawRect(ink, 0.7 * s, px - 4.4 * s, py - 5.6 * s, 8.8 * s, 2.4 * s);
+}
+drawPedestal(tLx, tPedY + 2 * s);
+drawPedestal(tRx, tPedY + 2 * s);
+
+fn drawPillar(bx, topX, pTopY, pBotY) {
+    fillQuad(redMain, bx - 3.1 * s, pBotY, bx + 3.1 * s, pBotY, topX + 2.6 * s, pTopY, topX - 2.6 * s, pTopY);
+    fillQuad(redHi, bx - 3.0 * s, pBotY, bx - 0.8 * s, pBotY, topX - 0.6 * s, pTopY, topX - 2.5 * s, pTopY);
+    fillQuad(redDark, bx + 1.0 * s, pBotY, bx + 3.0 * s, pBotY, topX + 2.5 * s, pTopY, topX + 0.8 * s, pTopY);
+    let nvY = pBotY - 12.2 * s;
+    let lxM = lerp(bx, topX, 12.2 / 57.6);
+    fillQuad(nemakiC, bx - 3.4 * s, pBotY, bx + 3.4 * s, pBotY, lxM + 3.0 * s, nvY, lxM - 3.0 * s, nvY);
+    drawPoly(ink, 0.85 * s, bx - 3.1 * s, pBotY, bx + 3.1 * s, pBotY, topX + 2.6 * s, pTopY, topX - 2.6 * s, pTopY);
+    drawPoly(ink, 0.8 * s, bx - 3.4 * s, pBotY, bx + 3.4 * s, pBotY, lxM + 3.0 * s, nvY, lxM - 3.0 * s, nvY);
+}
+let tLtX = tLx + 1.8 * s;
+let tRtX = tRx - 1.8 * s;
+drawPillar(tLx, tLtX, tTopY + 6 * s, tPedY - 2.5 * s);
+drawPillar(tRx, tRtX, tTopY + 6 * s, tPedY - 2.5 * s);
+
+let nukiY = tTopY + 14.5 * s;
+fillRect(redMain, tLx - 10.5 * s, nukiY, (tRx - tLx) + 21 * s, 4.4 * s);
+fillRect(redHi, tLx - 10.5 * s, nukiY, (tRx - tLx) + 21 * s, 1.3 * s);
+drawRect(ink, 0.85 * s, tLx - 10.5 * s, nukiY, (tRx - tLx) + 21 * s, 4.4 * s);
+fillRect(nemakiC, tLtX - 3.4 * s, nukiY - 0.8 * s, 1.0 * s, 6.0 * s);
+fillRect(nemakiC, tLtX + 2.4 * s, nukiY - 0.8 * s, 1.0 * s, 6.0 * s);
+fillRect(nemakiC, tRtX - 3.4 * s, nukiY - 0.8 * s, 1.0 * s, 6.0 * s);
+fillRect(nemakiC, tRtX + 2.4 * s, nukiY - 0.8 * s, 1.0 * s, 6.0 * s);
+
+// Central hanging plaque (gakuzuka) with crisp vertical gold kanji "神社"
+let plW = 8.4 * s; let plH = 12.2 * s;
+let plX = tCx - plW * 0.5; let plY = tTopY + 5.2 * s;
+fillRect(goldDk, plX - 0.6 * s, plY - 0.6 * s, plW + 1.2 * s, plH + 1.2 * s);
+fillRect(bc(rgb(42, 34, 34), rgb(34, 24, 26), rgb(18, 16, 24)), plX, plY, plW, plH);
+drawRect(goldC, 0.65 * s, plX + 0.5 * s, plY + 0.5 * s, plW - 1.0 * s, plH - 1.0 * s);
+let kC = goldC; let kw = 0.62 * s;
+drawLine(kC, kw, tCx - 2.3 * s, plY + 2.4 * s, tCx - 0.9 * s, plY + 2.4 * s);
+drawLine(kC, kw, tCx - 1.6 * s, plY + 1.7 * s, tCx - 1.6 * s, plY + 5.3 * s);
+drawLine(kC, kw, tCx - 2.3 * s, plY + 3.6 * s, tCx - 0.8 * s, plY + 2.6 * s);
+drawRect(kC, kw * 0.85, tCx - 0.3 * s, plY + 2.3 * s, 2.7 * s, 2.0 * s);
+drawLine(kC, kw, tCx + 1.05 * s, plY + 1.6 * s, tCx + 1.05 * s, plY + 5.4 * s);
+drawLine(kC, kw * 0.8, tCx - 0.3 * s, plY + 3.3 * s, tCx + 2.4 * s, plY + 3.3 * s);
+drawLine(kC, kw, tCx - 2.3 * s, plY + 7.4 * s, tCx - 0.9 * s, plY + 7.4 * s);
+drawLine(kC, kw, tCx - 1.6 * s, plY + 6.7 * s, tCx - 1.6 * s, plY + 10.3 * s);
+drawLine(kC, kw, tCx - 2.2 * s, plY + 8.6 * s, tCx - 0.8 * s, plY + 7.6 * s);
+drawLine(kC, kw, tCx + 1.0 * s, plY + 6.7 * s, tCx + 1.0 * s, plY + 10.1 * s);
+drawLine(kC, kw, tCx - 0.2 * s, plY + 8.2 * s, tCx + 2.2 * s, plY + 8.2 * s);
+drawLine(kC, kw, tCx - 0.5 * s, plY + 10.1 * s, tCx + 2.6 * s, plY + 10.1 * s);
+
+// Double-layer upturned curved top beams (shimagi + kasagi)
+pathBegin();
+pathMove(tLx - 15.0 * s, tTopY - 0.5 * s);
+pathBezier(tLx - 4 * s, tTopY + 3.4 * s, tRx + 4 * s, tTopY + 3.4 * s, tRx + 15.0 * s, tTopY - 0.5 * s);
+pathLine(tRx + 13.5 * s, tTopY + 4.4 * s);
+pathBezier(tRx + 4 * s, tTopY + 7.6 * s, tLx - 4 * s, tTopY + 7.6 * s, tLx - 13.5 * s, tTopY + 4.4 * s);
+pathClose();
+pathFill(redMain);
+pathStroke(ink, 0.9 * s);
+pathBegin();
+pathMove(tLx - 17.5 * s, tTopY - 4.2 * s);
+pathBezier(tLx - 5 * s, tTopY + 0.6 * s, tRx + 5 * s, tTopY + 0.6 * s, tRx + 17.5 * s, tTopY - 4.2 * s);
+pathLine(tRx + 15.5 * s, tTopY + 0.2 * s);
+pathBezier(tRx + 5 * s, tTopY + 4.0 * s, tLx - 5 * s, tTopY + 4.0 * s, tLx - 15.5 * s, tTopY + 0.2 * s);
+pathClose();
+pathFillGrad(roofTop, nemakiC, tCx, tTopY - 4.2 * s, tCx, tTopY + 4.0 * s);
+pathStroke(ink, 0.9 * s);
+if (snowy) {
+    drawBezier(rgba(244, 248, 255, 225), 2.1 * s, tLx - 16.5 * s, tTopY - 4.2 * s, tLx - 4 * s, tTopY + 0.2 * s, tRx + 4 * s, tTopY + 0.2 * s, tRx + 16.5 * s, tTopY - 4.2 * s);
+}
+if (nMix > 0.2 || stormFlash > 0.02) {
+    let tRimA = clamp(nMix * 105 + stormFlash * 165, 0, 200);
+    drawBezier(rgba(186, 218, 255, tRimA), 1.3 * s, tLx - 16.5 * s, tTopY - 4.2 * s, tLx - 4 * s, tTopY + 0.2 * s, tRx + 4 * s, tTopY + 0.2 * s, tRx + 16.5 * s, tTopY - 4.2 * s);
+}
+if (wet) {
+    for td = 0, 1 {
+        let txD = tLx - 14.5 * s;
+        if (td == 1) { txD = tRx + 14.5 * s; }
+        let dU = mod(state.dripPh * 0.95 + td * 0.52, 1.0);
+        drawLineCap(rgba(218, 232, 255, (1.0 - dU) * 165), 0.7 * s, txD, tTopY + 2 * s + dU * 14 * s, txD, tTopY + 5 * s + dU * 14 * s);
+    }
+}
+
+// =========================================================================
+// 11. Reference-Matched Graceful Leaning Sakura Trees & Lacy Blossom Sprays
+// =========================================================================
+let swT = bSway * 0.35;
+let lShakeEnv = 0.0;
+if (state.leftShakeU > 0.0) {
+    let ls = state.leftShakeU;
+    lShakeEnv = sin(ls * 18.8495) * (1.0 - ls) * (1.0 - ls) * 3.1 * s;
+}
+let rShakeEnv = 0.0;
+if (state.rightShakeU > 0.0) {
+    let rs = state.rightShakeU;
+    rShakeEnv = sin(rs * 18.8495) * (1.0 - rs) * (1.0 - rs) * 3.1 * s;
+}
+let swR1 = swT * 0.45 + rShakeEnv * 0.65;
+let swR2 = swT * 0.62 + rShakeEnv;
+let swL1 = swT * 0.45 + lShakeEnv * 0.65;
+let swL2 = swT * 0.62 + lShakeEnv;
+
+// --- RIGHT SAKURA: Diagonal leaning gnarled trunk behind boulders, tapering into sinuous boughs ---
+// Back blossom layer locked to matching branch sway so twigs never detach from flowers
+drawBlossomSpray(ox + W * 0.96 + swR1, by - 78 * s, 32 * s, 26 * s, 18, 1.1, 1);
+drawBlossomSpray(ox + W * 0.88 + swR2, by - 88 * s, 28 * s, 22 * s, 15, 2.5, 1);
+drawBlossomSpray(ox + W * 0.79 + swR2, by - 84 * s, 22 * s, 16 * s, 11, 3.8, 0);
+
+// Leaning gnarled right trunk entering diagonally from behind right boulders (curves out to right edge!)
+pathBegin();
+pathMove(ox + W * 0.916, by - 12 * s);
+pathBezier(ox + W * 0.950, by - 26 * s, ox + W * 0.968, by - 46 * s, ox + W * 0.992, by - 70 * s);
+pathLine(ox + W * 1.032, by - 70 * s);
+pathLine(ox + W * 1.032, by - 10 * s);
+pathClose();
+pathFillGrad(barkHi, barkD, ox + W * 0.945, by - 38 * s, ox + W * 1.015, by - 38 * s);
+pathStroke(ink, 0.85 * s);
+drawBezier(barkD, 0.8 * s, ox + W * 0.946, by - 16 * s, ox + W * 0.972, by - 34 * s, ox + W * 0.986, by - 52 * s, ox + W * 1.004, by - 68 * s);
+drawBezier(barkD, 0.65 * s, ox + W * 0.968, by - 14 * s, ox + W * 0.986, by - 32 * s, ox + W * 0.996, by - 48 * s, ox + W * 1.012, by - 64 * s);
+
+// Graceful sweeping tapered branches curving up & leftward across upper-right sky
+drawTaperBranch(ox + W * 0.982, by - 58 * s, ox + W * 0.905, by - 70 * s, ox + W * 0.795 + swR2, by - 76 * s, 4.4, 1.0);
+drawTaperBranch(ox + W * 0.918, by - 67 * s, ox + W * 0.865, by - 76 * s, ox + W * 0.755 + swR2, by - 88 * s, 2.5, 0.7);
+drawTaperBranch(ox + W * 0.860, by - 74 * s, ox + W * 0.818, by - 78 * s, ox + W * 0.770 + swR2, by - 80 * s, 1.5, 0.45);
+drawTaperBranch(ox + W * 0.952, by - 64 * s, ox + W * 0.922, by - 76 * s, ox + W * 0.878 + swR1, by - 94 * s, 2.3, 0.6);
+drawTaperBranch(ox + W * 0.985, by - 52 * s, ox + W * 0.946, by - 56 * s, ox + W * 0.892 + swR1, by - 61 * s, 2.0, 0.5);
+
+// Airy lacy foreground sprays of crisp individual 5-petal blossoms along right twigs
+drawBlossomSpray(ox + W * 0.955 + swR1, by - 88 * s, 30 * s, 24 * s, 17, 4.2, 1);
+drawBlossomSpray(ox + W * 0.905 + swR1, by - 73 * s, 26 * s, 20 * s, 15, 5.7, 1);
+drawBlossomSpray(ox + W * 0.822 + swR2, by - 77 * s, 24 * s, 17 * s, 13, 6.9, 1);
+drawBlossomSpray(ox + W * 0.748 + swR2, by - 83 * s, 19 * s, 13 * s, 10, 8.1, 0);
+drawBlossomSpray(ox + W * 0.865 + swR1, by - 93 * s, 22 * s, 15 * s, 11, 9.4, 0);
+drawBlossomSpray(ox + W * 0.958 + swR1, by - 56 * s, 22 * s, 16 * s, 11, 10.6, 0);
+
+// --- LEFT SAKURA: Curved gnarled trunk entering left edge behind Torii, arching lightly right ---
+// Back blossom layer locked to matching branch sway
+drawBlossomSpray(ox + W * 0.04 + swL1, by - 80 * s, 32 * s, 26 * s, 18, 11.4, 1);
+drawBlossomSpray(ox + W * 0.13 + swL1, by - 86 * s, 28 * s, 22 * s, 15, 12.8, 1);
+drawBlossomSpray(ox + W * 0.23 + swL2, by - 83 * s, 22 * s, 16 * s, 11, 13.9, 0);
+
+// Curved leaning trunk rising from far left edge behind left Torii corner
+pathBegin();
+pathMove(ox - 10 * s, by - 26 * s);
+pathBezier(ox + W * 0.004, by - 46 * s, ox + W * 0.016, by - 64 * s, ox + W * 0.056, by - 76 * s);
+pathLine(ox + W * 0.046, by - 80 * s);
+pathBezier(ox + W * 0.006, by - 68 * s, ox - 8 * s, by - 50 * s, ox - 10 * s, by - 36 * s);
+pathClose();
+pathFillGrad(barkHi, barkD, ox - 4 * s, by - 54 * s, ox + W * 0.032, by - 54 * s);
+pathStroke(ink, 0.85 * s);
+
+// Graceful sweeping calligraphic twigs curving up & rightward above the Torii gate
+drawTaperBranch(ox + W * 0.012, by - 62 * s, ox + W * 0.088, by - 72 * s, ox + W * 0.195 + swL2, by - 78 * s, 3.6, 0.8);
+drawTaperBranch(ox + W * 0.072, by - 69 * s, ox + W * 0.135, by - 79 * s, ox + W * 0.258 + swL2, by - 85 * s, 2.2, 0.55);
+drawTaperBranch(ox + W * 0.042, by - 74 * s, ox + W * 0.086, by - 86 * s, ox + W * 0.155 + swL1, by - 96 * s, 2.1, 0.55);
+drawTaperBranch(ox + W * 0.158, by - 76 * s, ox + W * 0.200, by - 78 * s, ox + W * 0.238 + swL2, by - 75 * s, 1.3, 0.4);
+drawTaperBranch(ox + W * 0.004, by - 52 * s, ox + W * 0.032, by - 56 * s, ox + W * 0.058 + swL1, by - 62 * s, 1.8, 0.45);
+
+// Airy lacy foreground sprays of crisp individual 5-petal blossoms along left twigs
+drawBlossomSpray(ox + W * 0.045 + swL1, by - 88 * s, 30 * s, 24 * s, 17, 15.1, 1);
+drawBlossomSpray(ox + W * 0.118 + swL1, by - 80 * s, 26 * s, 19 * s, 14, 16.4, 1);
+drawBlossomSpray(ox + W * 0.192 + swL2, by - 85 * s, 24 * s, 17 * s, 13, 17.7, 1);
+drawBlossomSpray(ox + W * 0.268 + swL2, by - 82 * s, 18 * s, 13 * s, 9,  18.9, 0);
+drawBlossomSpray(ox + W * 0.145 + swL1, by - 94 * s, 20 * s, 14 * s, 10, 20.1, 0);
+
+// Anchor foreground right boulder & lush shrubs cleanly in front of the diagonal trunk base
+drawBush(ox + W * 0.030, by - 11.5 * s, 19 * s, 9.5 * s, 1);
+drawBoulder(ox + W * 0.925, by - 6.5 * s, 24 * s, 14 * s);
+drawBush(ox + W * 0.968, by - 2.0 * s, 20 * s, 11 * s, 1);
+
+// =========================================================================
+// 12. Slowly Falling Sakura Blossoms & Fluttering Petals (continuous phase, zero pop/teleport!)
+// =========================================================================
+let pSpanX = W + 24 * s;
+let pSpanY = 104 * s;
+let pCenCol = bc(rgb(248, 210, 128), rgb(252, 206, 112), rgb(232, 186, 108));
+for p = 0, 25 {
+    // Keep ambient falling blossoms calm and gently continuous (tree clicks launch dedicated sweeping waves!)
+    let pVis = 1.0;
+    if (p > 16) {
+        pVis = clamp(breezeActive * smoothstep(0.0, 0.14, gust) * smoothstep(1.0, 0.80, gust) * 0.45, 0.0, 1.0);
+    }
+    if (pVis > 0.02) {
+        let seedP = p * 1.91 + 0.4;
+        let hDrift = 1.9 + mod(p * 1.23, 2.4);
+        let vFall  = 2.2 + mod(p * 0.77, 1.9);
+        let flutX  = sin(state.pSpin * (0.62 + mod(p, 5) * 0.10) + seedP) * 6.5 * s
+                   + cos(state.pSpin * 1.18 + seedP * 1.7) * 2.1 * s;
+        let flutY  = sin(state.pSpin * 0.96 + seedP * 1.3) * 1.1 * s;
+        let px = ox - 12 * s + mod(W * (0.04 + mod(p * 0.157, 0.92)) + state.pDriftX * hDrift * s + flutX, pSpanX);
+        let pyU = mod(state.pDriftY * vFall * s + p * 10.4 * s + flutY, pSpanY);
+        let py = by - 96 * s + pyU;
+        // Soft fade at top entry & bottom exit so petals never pop at wrap boundaries
+        let envY = smoothstep(0.0, 10.0 * s, pyU) * smoothstep(pSpanY, pSpanY - 12.0 * s, pyU);
+        let pAlpha = clamp(240.0 * pVis * envY, 0.0, 245.0);
+
+        let pCol = sakMid;
+        if (p % 3 == 0) { pCol = sakHi; }
+        if (p % 3 == 1) { pCol = sakLt; }
+        pCol = withAlpha(pCol, pAlpha);
+
+        if (p % 4 == 0) {
+            let fRad = (1.6 + mod(p, 3) * 0.25) * s;
+            let fRot = state.pSpin * (18.0 + mod(p, 5) * 6.0) + p * 40.0;
+            drawBlossomFlower(px, py, fRad, fRot, pCol, withAlpha(pCenCol, pAlpha));
+        } else {
+            let pTumb = sin(state.pSpin * 1.5 + seedP);
+            let pw = (1.6 + abs(pTumb) * 0.75) * s;
+            let ph = (0.9 + (1.0 - abs(pTumb)) * 0.7) * s;
+            fillEllipse(pCol, px - pw * 0.5, py - ph * 0.5, pw, ph);
+        }
+    }
+}
+
+// Directional sakura breeze: calm, random-positioned, uninterruptible 5-petal blossom sweeps!
+fn breezeHash(k) {
+    return mod(abs(sin(k * 127.1 + 311.7) * 43758.5453), 1.0);
+}
+fn drawBreezeWave(u, seed, dir) {
+    // Subtle soft air ribbons drifting gently out of the shaken canopy early in the sweep
+    let ribEnv = smoothstep(0.0, 0.10, u) * smoothstep(0.62, 0.22, u);
+    if (ribEnv > 0.02) {
+        let baseX = ox + W * 0.06;
+        if (dir < 0.0) { baseX = ox + W * 0.94; }
+        for rb = 0, 1 {
+            let rh1 = breezeHash(seed + rb * 7.3);
+            let rx0 = baseX + dir * (u * W * 0.28 + rb * 14.0 * s);
+            let ry0 = by - (78.0 - rb * 11.0 + rh1 * 8.0) * s + u * 16.0 * s;
+            let rLen = (26.0 + rh1 * 18.0) * s * dir;
+            let rCol = withAlpha(sakHi, 48.0 * ribEnv);
+            drawBezier(rCol, 0.95 * s,
+                rx0, ry0,
+                rx0 + rLen * 0.35, ry0 - 3.5 * s,
+                rx0 + rLen * 0.72, ry0 + 4.0 * s,
+                rx0 + rLen, ry0 + 1.5 * s);
+        }
+    }
+    // 16 randomized 5-petal cherry blossoms detaching smoothly and sweeping across the full scene
+    for bi = 0, 15 {
+        let bS = seed + bi * 13.73;
+        let h0 = breezeHash(bS + 0.11);
+        let h1 = breezeHash(bS + 1.37);
+        let h2 = breezeHash(bS + 2.71);
+        let h3 = breezeHash(bS + 3.91);
+        let h4 = breezeHash(bS + 5.13);
+        let h5 = breezeHash(bS + 6.41);
+        let h6 = breezeHash(bS + 7.83);
+        let h7 = breezeHash(bS + 9.19);
+        let h8 = breezeHash(bS + 10.67);
+        let delay = h0 * 0.32;
+        if (u > delay) {
+            let spanU = max(0.35, 1.0 - delay);
+            let pu = clamp((u - delay) / spanU, 0.0, 1.0);
+            // Smooth ease-out-in calm drift so blossoms gently accelerate off branch and glide lazily across
+            let glide = pu * (1.12 - 0.12 * pu);
+            let startF = 0.02 + h1 * 0.25;
+            if (dir < 0.0) { startF = 0.98 - h1 * 0.25; }
+            let travelF = 0.78 + h2 * 0.36;
+            let flutX = sin(pu * (4.8 + h3 * 4.2) + h4 * 6.28318) * (3.2 + h5 * 4.2) * s;
+            let flutY = sin(pu * (5.6 + h4 * 4.6) + h3 * 6.28318) * (2.6 + h6 * 3.8) * s
+                      + cos(pu * 3.1 + h2 * 6.28318) * 1.4 * s;
+            let px = ox + W * (startF + dir * glide * travelF) + flutX;
+            let pyStart = by - (58.0 + h5 * 38.0) * s;
+            let pyDrop = (26.0 + h6 * 54.0) * s;
+            let py = pyStart + pu * pyDrop + flutY;
+
+            // Smooth detach fade-in, gentle end fade-out, and soft screen-edge fade (zero pop/clip!)
+            let lifeA = smoothstep(0.0, 0.11, pu) * smoothstep(1.0, 0.76, pu);
+            let edgeX = smoothstep(ox - 10.0 * s, ox + 10.0 * s, px) * smoothstep(ox + W + 10.0 * s, ox + W - 10.0 * s, px);
+            let pA = clamp(244.0 * lifeA * edgeX, 0.0, 245.0);
+            if (pA > 2.0) {
+                let bCol = sakMid;
+                if (h7 > 0.36) { bCol = sakLt; }
+                if (h7 > 0.70) { bCol = sakHi; }
+                let bRad = (1.35 + h8 * 1.25) * s;
+                let bRot = h4 * 360.0 + dir * pu * (95.0 + h3 * 165.0);
+                drawBlossomFlower(px, py, bRad, bRot, withAlpha(bCol, pA), withAlpha(pCenCol, pA));
+            }
+        }
+    }
+}
+if (state.leftBreezeU > 0.0) {
+    drawBreezeWave(state.leftBreezeU, state.leftBreezeSeed, 1.0);
+}
+if (state.leftBreeze2U > 0.0) {
+    drawBreezeWave(state.leftBreeze2U, state.leftBreeze2Seed, 1.0);
+}
+if (state.rightBreezeU > 0.0) {
+    drawBreezeWave(state.rightBreezeU, state.rightBreezeSeed, -1.0);
+}
+if (state.rightBreeze2U > 0.0) {
+    drawBreezeWave(state.rightBreeze2U, state.rightBreeze2Seed, -1.0);
+}
+
+// Clear/Sunny fluttering butterflies gliding gently over the pond & garden
+if (clearSunny && nMix < 0.3) {
+    for bf = 0, 1 {
+        let bxB = ox + W * (0.28 + bf * 0.14) + sin(state.bfPh * (0.55 + bf * 0.2) + bf * 2.1) * 18 * s;
+        let byB = by - (26 + bf * 10) * s + cos(state.bfPh * (0.9 + bf * 0.3) + bf) * 6 * s;
+        let flap = 0.35 + 0.65 * abs(sin(state.bfPh * 8.5 + bf * 1.4));
+        let bCol = rgba(255, 224, 108, 220);
+        if (bf == 1) { bCol = rgba(162, 228, 255, 215); }
+        fillEllipse(bCol, bxB - 2.2 * flap * s, byB - 1.4 * s, 2.2 * flap * s, 2.8 * s);
+        fillEllipse(bCol, bxB, byB - 1.4 * s, 2.2 * flap * s, 2.8 * s);
+    }
+}
+
+// Night glowing fireflies meandering gently over pond, bridge & garden shrubs
+if (nMix > 0.28 && !wet && !snowy) {
+    let ffVis = clamp((nMix - 0.28) * 1.5, 0.0, 1.0);
+    for ff = 0, 6 {
+        let fxB = ox + W * (0.08 + mod(ff * 0.145, 0.86)) + sin(state.ffPh * (0.55 + mod(ff, 3) * 0.18) + ff * 1.9) * 8 * s;
+        let fyB = by - (14 + mod(ff * 7.3, 28)) * s + cos(state.ffPh * (0.72 + mod(ff, 2) * 0.22) + ff) * 4.5 * s;
+        let pulseF = 0.25 + 0.75 * abs(sin(state.ffPh * 1.6 + ff * 1.7));
+        fillGradEllipse(rgba(224, 255, 118, 175 * pulseF * ffVis), rgba(168, 232, 64, 0), fxB - 3.6 * s, fyB - 3.6 * s, 7.2 * s, 7.2 * s);
+        fillEllipse(rgba(255, 255, 198, 240 * pulseF * ffVis), fxB - 0.75 * s, fyB - 0.75 * s, 1.5 * s, 1.5 * s);
+    }
+}
+
+// Wind-driven slanted foreground rain streaks during storm
+if (stormy) {
+    for rs = 0, 14 {
+        let rX = ox - 10 * s + mod(W * (0.05 + rs * 0.071) + state.rainPh * 26 * s, W + 20 * s);
+        let rY = by - 98 * s + mod(state.rainPh * 115 * s + rs * 19 * s, 108 * s);
+        drawLineCap(rgba(206, 224, 252, 88), 0.75 * s, rX, rY, rX + 4.5 * s, rY + 12 * s);
+    }
+}
+
+if (snowy) {
+    let snSpanX = W + 16 * s;
+    let snSpanY = 104 * s;
+    for sn = 0, 14 {
+        let sx = ox - 8 * s + mod(W * (0.05 + sn * 0.068) + time * (4.5 + mod(sn, 5) * 1.2) * s + sway * 1.1, snSpanX);
+        let syU = mod(time * (9 + mod(sn, 4) * 2) * s + sn * 13 * s, snSpanY);
+        let snEnv = smoothstep(0.0, 8.0 * s, syU) * smoothstep(snSpanY, snSpanY - 10.0 * s, syU);
+        fillEllipse(rgba(248, 252, 255, 215 * snEnv), sx, by - 98 * s + syU, 1.8 * s, 1.8 * s);
+    }
+}
+
+// =========================================================================
+// 13. Wave 1 Water Reflections (smooth fade-in across dusk/dawn!)
+// =========================================================================
+let rfRaw = nMix * 1.0 + gMix * 0.72 + pulse * 0.25;
+if (rfRaw > 0.06) {
+    let rfA = clamp((rfRaw - 0.06) * 1.08, 0.0, 1.0);
+    addReflection(0.18, 24 * s, 14 * s, 22, 5, rgba(228, 60, 44, 132 * rfA), rgba(142, 34, 42, 38 * rfA));
+    addReflection(0.448, 12 * s, 6 * s, 18, 4, rgba(255, 206, 98, 168 * rfA), rgba(226, 132, 48, 42 * rfA));
+    addReflection(0.68, 22 * s, 12 * s, 18, 4, rgba(255, 198, 118, 95 * rfA), rgba(176, 108, 72, 28 * rfA));
+    addReflection(0.858, 12 * s, 6 * s, 18, 4, rgba(255, 206, 98, 168 * rfA), rgba(226, 132, 48, 42 * rfA));
+}
+
+)WDC_SAKURA";
 
 void ScanCustomSceneries() {
     g_customSceneries.clear();
@@ -7258,9 +9470,57 @@ void ScanCustomSceneries() {
                     if (!slotW.empty()) {
                         cs.slot = (slotW == L"shore1" || slotW == L"1") ? 1 : ((slotW == L"shore2" || slotW == L"2") ? 2 : 3);
                     }
+                    if (line.find("@hideShore1Palm") != std::string::npos) cs.shore1HideMask |= kS1HidePalm;
+                    if (line.find("@hideShore1Seam") != std::string::npos) cs.shore1HideMask |= kS1HideSeam;
+                    std::wstring hideW;
+                    parseMeta("@shore1Hide", hideW);
+                    if (!hideW.empty()) {
+                        int u8n = WideCharToMultiByte(CP_UTF8, 0, hideW.c_str(), static_cast<int>(hideW.size()), nullptr, 0, nullptr, nullptr);
+                        if (u8n > 0) {
+                            std::string u8(static_cast<size_t>(u8n), '\0');
+                            WideCharToMultiByte(CP_UTF8, 0, hideW.c_str(), static_cast<int>(hideW.size()), &u8[0], u8n, nullptr, nullptr);
+                            cs.shore1HideMask |= ParseShore1HideMask(u8);
+                        }
+                    }
+                    std::wstring hide2W;
+                    parseMeta("@shore2Hide", hide2W);
+                    if (!hide2W.empty()) {
+                        int u8n = WideCharToMultiByte(CP_UTF8, 0, hide2W.c_str(), static_cast<int>(hide2W.size()), nullptr, 0, nullptr, nullptr);
+                        if (u8n > 0) {
+                            std::string u8(static_cast<size_t>(u8n), '\0');
+                            WideCharToMultiByte(CP_UTF8, 0, hide2W.c_str(), static_cast<int>(hide2W.size()), &u8[0], u8n, nullptr, nullptr);
+                            cs.shore2HideMask |= ParseShore2HideMask(u8);
+                        }
+                    }
+                    std::wstring sandW;
+                    parseMeta("@shore1Sand", sandW);
+                    if (!sandW.empty()) {
+                        int u8n = WideCharToMultiByte(CP_UTF8, 0, sandW.c_str(), static_cast<int>(sandW.size()), nullptr, 0, nullptr, nullptr);
+                        if (u8n > 0) {
+                            std::string u8(static_cast<size_t>(u8n), '\0');
+                            WideCharToMultiByte(CP_UTF8, 0, sandW.c_str(), static_cast<int>(sandW.size()), &u8[0], u8n, nullptr, nullptr);
+                            if (ParseHexColorRgb(u8, cs.shore1Sand)) cs.hasShore1Sand = true;
+                        }
+                    }
+                    std::wstring sandNW;
+                    parseMeta("@shore1SandNight", sandNW);
+                    if (!sandNW.empty()) {
+                        int u8n = WideCharToMultiByte(CP_UTF8, 0, sandNW.c_str(), static_cast<int>(sandNW.size()), nullptr, 0, nullptr, nullptr);
+                        if (u8n > 0) {
+                            std::string u8(static_cast<size_t>(u8n), '\0');
+                            WideCharToMultiByte(CP_UTF8, 0, sandNW.c_str(), static_cast<int>(sandNW.size()), &u8[0], u8n, nullptr, nullptr);
+                            if (ParseHexColorRgb(u8, cs.shore1SandNight)) cs.hasShore1SandNight = true;
+                        }
+                    }
                 }
                 if (_wcsicmp(fname.c_str(), L"SakuraShrine.wdcscene") == 0) {
                     hasSakuraFile = true;
+                }
+                for (const auto& stmt : prog) {
+                    if (stmt && stmt->kind == WdcScript::Stmt::FnDef && stmt->name == "overlay") {
+                        cs.hasOverlayFn = true;
+                        break;
+                    }
                 }
                 cs.program = std::move(prog);
                 g_customSceneries.push_back(std::move(cs));
@@ -7314,10 +9574,11 @@ std::wstring LoadCustomShoreReg(const wchar_t* keyName) {
 
 void DrawCustomScenery(CustomScenery& cs, Graphics& g, REAL ox, REAL oy, REAL W, REAL H, REAL baseY,
                        const SYSTEMTIME& st, double pTime, REAL s, REAL amp = 0.0f, REAL phase = 0.0f,
-                       bool isPreview = false) {
+                       bool isPreview = false, bool overlayPass = false) {
+    if (overlayPass && !cs.hasOverlayFn) return;
     ULONGLONG nowTick = GetTickCount64();
-    float dt = (!isPreview && cs.lastTick != 0) ? ClampFloat(static_cast<float>(nowTick - cs.lastTick) / 1000.0f, 0.0f, 0.1f) : 0.033f;
-    if (!isPreview) cs.lastTick = nowTick;
+    float dt = (!isPreview && !overlayPass && cs.lastTick != 0) ? ClampFloat(static_cast<float>(nowTick - cs.lastTick) / 1000.0f, 0.0f, 0.1f) : 0.033f;
+    if (!isPreview && !overlayPass) cs.lastTick = nowTick;
 
     bool isNight = IsEasterEggNight(st);
     float dayMix = 1.0f, goldenMix = 0.0f;
@@ -7341,7 +9602,7 @@ void DrawCustomScenery(CustomScenery& cs, Graphics& g, REAL ox, REAL oy, REAL W,
     float hoverMix = 0.0f;
     std::unordered_map<std::string, double> previewState;
     std::vector<WdcScript::ReflectionSpec> previewRefs;
-    if (!isPreview) {
+    if (!isPreview && !overlayPass) {
         if (g_shoreClickTick != 0 && g_shoreClickTick != cs.lastClickTick) {
             cs.lastClickTick = g_shoreClickTick;
             cs.clickSeq++;
@@ -7356,6 +9617,12 @@ void DrawCustomScenery(CustomScenery& cs, Graphics& g, REAL ox, REAL oy, REAL W,
         cs.hoverMix = LerpFloat(cs.hoverMix, IsPropHover() ? 1.0f : 0.0f, ClampFloat(dt * 5.0f, 0.0f, 1.0f));
         hoverMix = cs.hoverMix;
         cs.lastReflections.clear();
+    } else if (overlayPass) {
+        if (cs.clickStartTick != 0) {
+            double el = static_cast<double>(nowTick - cs.clickStartTick) / 4500.0;
+            if (el < 1.0) clickU = static_cast<float>(el);
+        }
+        hoverMix = cs.hoverMix;
     }
     float clickEnv = (clickU >= 0.0f) ? std::sin(ClampFloat(clickU, 0.0f, 1.0f) * static_cast<float>(kPi)) : 0.0f;
     REAL sway = std::sin(static_cast<REAL>(pTime * ((wRain + wStorm > 0.45f) ? 3.2 : 1.3))) * ((wRain + wStorm > 0.45f) ? 2.2f : 0.8f) * s;
@@ -7392,11 +9659,38 @@ void DrawCustomScenery(CustomScenery& cs, Graphics& g, REAL ox, REAL oy, REAL W,
     env["shore2On"] = (g_settings.shorelineProp2 != ShorelineProp2::Off || !g_settings.customShore2.empty()) ? 1.0 : 0.0;
     env["hour"] = st.wHour; env["min"] = st.wMinute; env["sec"] = st.wSecond;
 
-    for (const auto& stmt : cs.program) {
-        vm.Exec(stmt);
-        if (vm.stepsLeft <= 0) break;
+    if (overlayPass) {
+        for (const auto& stmt : cs.program) {
+            if (stmt && (stmt->kind == WdcScript::Stmt::FnDef || stmt->kind == WdcScript::Stmt::Let)) {
+                vm.Exec(stmt);
+                if (vm.stepsLeft <= 0) break;
+            }
+        }
+        auto fit = vm.funcs.find("overlay");
+        if (fit != vm.funcs.end()) {
+            vm.scopes.emplace_back();
+            for (const auto& bs : fit->second->body) {
+                vm.Exec(bs);
+                if (vm.returning || vm.stepsLeft <= 0) break;
+            }
+            vm.scopes.pop_back();
+        }
+    } else {
+        for (const auto& stmt : cs.program) {
+            vm.Exec(stmt);
+            if (vm.stepsLeft <= 0) break;
+        }
     }
     vm.RestoreAll();
+}
+
+static uint32_t GetActiveShore2HideMask() {
+    if (!g_settings.customShore1.empty()) {
+        if (CustomScenery* s1 = FindCustomSceneryByName(g_settings.customShore1)) {
+            return s1->shore2HideMask;
+        }
+    }
+    return 0;
 }
 
 // ============================================================================
@@ -7678,6 +9972,15 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
     Pen outline(inkCol, 0.95f * s);
     outline.SetLineJoin(LineJoinRound);
     bool hasForestBehind = (g_settings.shorelineProp2 == ShorelineProp2::Forest && g_settings.customShore2.empty());
+    uint32_t hideMask = 0;
+    if (!g_settings.customShore2.empty()) {
+        if (CustomScenery* s2 = FindCustomSceneryByName(g_settings.customShore2)) {
+            hideMask = s2->shore1HideMask;
+        }
+    }
+    bool hideShore1Palm = (hideMask & kS1HidePalm) != 0;
+    bool hideShore1Seam = (hideMask & kS1HideSeam) != 0;
+    bool hideShore1Sand = (hideMask & kS1HideSand) != 0;
 
     // Helper: stationary land sand surface Y (independent of Wave 1's vertical bobbing)
     auto SandY = [&](REAL lx) -> REAL {
@@ -7739,6 +10042,30 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
     {
         Color sandCol, wetCol;
         GetUnifiedBeachSandColors(isNight, snowy, sunnyBright, sandCol, wetCol);
+        if (!snowy && !g_settings.customShore2.empty()) {
+            if (CustomScenery* s2 = FindCustomSceneryByName(g_settings.customShore2)) {
+                if (isNight && s2->hasShore1SandNight) {
+                    sandCol = s2->shore1SandNight;
+                    wetCol = Color(255, static_cast<BYTE>(sandCol.GetR() * 0.78f),
+                                        static_cast<BYTE>(sandCol.GetG() * 0.78f),
+                                        static_cast<BYTE>(sandCol.GetB() * 0.82f));
+                } else if (s2->hasShore1Sand) {
+                    if (isNight) {
+                        sandCol = Color(255, static_cast<BYTE>(s2->shore1Sand.GetR() * 0.47f),
+                                             static_cast<BYTE>(s2->shore1Sand.GetG() * 0.57f),
+                                             static_cast<BYTE>(s2->shore1Sand.GetB() * 0.80f));
+                        wetCol = Color(255, static_cast<BYTE>(sandCol.GetR() * 0.76f),
+                                            static_cast<BYTE>(sandCol.GetG() * 0.77f),
+                                            static_cast<BYTE>(sandCol.GetB() * 0.82f));
+                    } else {
+                        sandCol = s2->shore1Sand;
+                        wetCol = Color(255, static_cast<BYTE>(sandCol.GetR() * 0.88f),
+                                            static_cast<BYTE>(sandCol.GetG() * 0.84f),
+                                            static_cast<BYTE>(sandCol.GetB() * 0.74f));
+                    }
+                }
+            }
+        }
         const int steps = 64;
         std::vector<PointF> sandPts, wetPts, foamPts, wispPts;
         sandPts.reserve(steps + 3);
@@ -7762,7 +10089,7 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
         wetPts.emplace_back(ox + W + 4.0f, oy + w0Y + 120.0f * s);
         wetPts.emplace_back(ox - 4.0f, oy + w0Y + 120.0f * s);
 
-        if (!hasForestBehind) {
+        if (!hasForestBehind && !hideShore1Sand) {
             GraphicsPath sandP;
             sandP.AddPolygon(sandPts.data(), static_cast<INT>(sandPts.size()));
             SolidBrush sandB(sandCol);
@@ -7770,12 +10097,14 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
             REAL sandTop = oy + SandY(W * 0.5f);
             REAL sandBandH = std::max(24.0f * s, (oy + w0Y + 14.0f * s) - sandTop);
             DrawBeachSandTexture(g, sandP, ox, sandTop, W, sandBandH, s, isNight, snowy);
-            if (snowy) {
+            if (snowy && !hideShore1Seam) {
                 Pen snowEdge(Color(235, 242, 248, 255), 2.8f * s);
                 snowEdge.SetLineJoin(LineJoinRound);
                 g.DrawCurve(&snowEdge, sandPts.data(), steps + 1, 0.5f);
             }
-            g.DrawCurve(&outline, sandPts.data(), steps + 1, 0.5f);
+            if (!hideShore1Seam) {
+                g.DrawCurve(&outline, sandPts.data(), steps + 1, 0.5f);
+            }
         }
 
         if (g_settings.bottomContent != BottomContent::DateClean) {
@@ -7848,8 +10177,8 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
         Gfx::DrawLC(g, isNight ? Color(255, 76, 68, 68) : Color(255, 148, 114, 78), 1.0f * s, dx + 0.8f * s, dy - 0.2f * s, dx + 3.0f * s, dy - 2.6f * s);
     }
 
-    // 2. Lush Storybook Coconut Palm Tree (tapered ringed trunk + curved leaf-blade fronds + 3 coconuts)
-    {
+    // 2. Lush Storybook Coconut Palm Tree (can be hidden by custom shore2 via @hideShore1Palm)
+    if (!hideShore1Palm) {
         REAL px = W * 0.13f;
         REAL py = SandY(px) + 2.5f * s;
         REAL windBend = stormy ? 7.5f * s : 0.0f;
@@ -7948,6 +10277,7 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
     }
 
     if (isNight) {
+        if (!(hideMask & kS1HideNight)) {
         // === NIGHTTIME BEACH (6 PM - 6 AM): Weather-Reactive Tiki Torches, Bonfire, Friends & Lanterns ===
         if (wetStorm) {
             // Rain/Storm at night: open striped umbrella sheltering friends with a warm hanging lantern + steaming extinguished fire
@@ -8097,12 +10427,13 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
             Gfx::FillE(g, Color(255, 22, 28, 36), cx - 1.1f * s, crabY - 0.7f * s, 0.8f * s, 0.8f * s);
             Gfx::FillE(g, Color(255, 22, 28, 36), cx + 0.3f * s, crabY - 0.7f * s, 0.8f * s, 0.8f * s);
         }
+        }
         return;
     }
 
     // === DAYTIME BEACH (6 AM - 6 PM): Weather-Reactive Umbrella, Volleyball, Sandcastle/Snowman, Ball & Kite ===
     // 3. Striped Beach Umbrella (+ Raincoat Person in Rain/Storm, or Sunbather on Striped Towel)
-    {
+    if (!(hideMask & kS1HideUmbrella)) {
         REAL ux = W * 0.28f;
         REAL uy = SandY(ux) + 1.5f * s;
         REAL tilt = std::sin(static_cast<REAL>(pTime * 1.4 * breeze)) * (stormy ? 7.0f : 3.5f) - 10.0f;
@@ -8174,7 +10505,7 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
     if (wetStorm) return; // Rain/Storm: volleyball, sandcastle, crab, jogger & kite flyer pack up!
 
     // 4. Animated Beach Volleyball Rally (2 beachgoers + proper two-post mesh net + arcing ball)
-    {
+    if (!(hideMask & kS1HideVolleyball)) {
         REAL x1 = W * 0.45f;
         REAL x2 = W * 0.59f;
         REAL xm = (x1 + x2) * 0.5f;
@@ -8248,7 +10579,7 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
     }
 
     // 5. Detailed Cel-Shaded Sandcastle (or Snowman) + Bucket & Shovel + Kneeling Builder + Beach Ball
-    {
+    if (!(hideMask & kS1HideSandcastle)) {
         REAL cx = W * 0.72f;
         REAL cy = SandY(cx) + 1.5f * s;
         DrawShadow(ox + cx, oy + cy + 0.7f * s, 16.0f * s, 3.6f * s);
@@ -8327,6 +10658,7 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
 
     // 6. Scuttling Red Crab & Shoreline Jogger (firmly grounded!)
     {
+        if (!(hideMask & kS1HideCrab)) {
         REAL crabX = W * 0.37f + std::sin(static_cast<REAL>(pTime * (hover ? 2.8 : 1.3))) * (W * 0.045f);
         REAL crabJump = burst ? (std::abs(std::sin(static_cast<REAL>(pTime * 7.0))) * 4.0f * s) : 0.0f;
         REAL crabY = SandY(crabX) + 5.5f * s - crabJump;
@@ -8340,7 +10672,9 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
         g.DrawLine(&clawP, PointF(ox + crabX - 2.2f * s, oy + crabY - 1.0f * s), PointF(ox + crabX - 3.6f * s, oy + crabY - 3.0f * s + pinch));
         g.DrawLine(&clawP, PointF(ox + crabX + 2.2f * s, oy + crabY - 1.0f * s), PointF(ox + crabX + 3.6f * s, oy + crabY - 3.0f * s - pinch));
         g.DrawEllipse(&outline, ox + crabX - 2.6f * s, oy + crabY - 1.8f * s, 5.2f * s, 3.4f * s);
+        }
 
+        if (!(hideMask & kS1HideJogger)) {
         REAL jx = WrapPropX(W, pTime + 5.0, 19.0, 14.0f * s, g_settings.propFlipWater);
         REAL jy = SandY(jx) + 2.5f * s;
         DrawShadow(ox + jx, oy + jy + 0.5f * s, 7.6f * s, 2.2f * s);
@@ -8360,10 +10694,11 @@ void DrawCartoonBeach(Graphics& g, REAL ox, REAL oy, REAL W,
         SolidBrush jHair(Color(255, 58, 42, 32));
         g.FillPie(&jHair, ox + jx - 1.8f * s, oy + jy - 12.9f * s, 3.6f * s, 2.3f * s, 180.0f, 180.0f);
         g.DrawPie(&outline, ox + jx - 1.8f * s, oy + jy - 12.9f * s, 3.6f * s, 2.3f * s, 180.0f, 180.0f);
+        }
     }
 
     // 7. Kite Flyer on the Beach (connects seamlessly to Sky Kite prop when propKite is enabled)
-    {
+    if (!(hideMask & kS1HideKite)) {
         REAL fx = W * 0.36f;
         REAL fy = SandY(fx) + 1.5f * s;
         DrawShadow(ox + fx, oy + fy + 0.5f * s, 7.6f * s, 2.3f * s);
@@ -9927,20 +12262,21 @@ void DrawSunMoonReflection(Graphics& g, REAL ox, REAL oy, REAL W,
         crestPen.SetStartCap(LineCapRound); crestPen.SetEndCap(LineCapRound);
         g.DrawCurve(&crestPen, crestPts, 9, 0.5f);
 
-        // 3. Soft inverted crescent shimmer for Moon or warm solar disc shimmer for Sun
+        // 3. Soft lunar glow shimmer beneath the Moon (no hard-edged crescent cutout)
         if (isMoon) {
-            REAL mr = 8.0f * s;
-            REAL my = oy + wy + 8.5f * s;
-            REAL mSway = std::sin(static_cast<REAL>(pTime * 2.4)) * 1.5f * s;
+            REAL mr = 14.0f * s;
+            REAL my = oy + wy + 7.5f * s;
+            REAL mSway = std::sin(static_cast<REAL>(pTime * 2.1)) * 1.6f * s;
             GraphicsPath mp;
-            mp.AddEllipse(sx + mSway - mr, my - mr * 0.65f, mr * 2.0f, mr * 1.3f);
-            Region mrgn(&mp);
-            GraphicsPath cutP;
-            cutP.AddEllipse(sx + mSway - mr * 0.45f, my - mr * 0.85f, mr * 1.85f, mr * 1.25f);
-            mrgn.Exclude(&cutP);
-            SolidBrush mRefB(Color(static_cast<BYTE>(ClampFloat(95.0f * alphaScale, 0.0f, 160.0f)),
-                                   coreCol.GetR(), coreCol.GetG(), coreCol.GetB()));
-            g.FillRegion(&mRefB, &mrgn);
+            mp.AddEllipse(sx + mSway - mr, my - mr * 0.45f, mr * 2.0f, mr * 0.90f);
+            PathGradientBrush mGlowB(&mp);
+            mGlowB.SetCenterPoint(PointF(sx + mSway, my));
+            mGlowB.SetCenterColor(Color(static_cast<BYTE>(ClampFloat(90.0f * alphaScale, 0.0f, 155.0f)),
+                                        coreCol.GetR(), coreCol.GetG(), coreCol.GetB()));
+            Color mEdge = Color(0, haloCol.GetR(), haloCol.GetG(), haloCol.GetB());
+            int mCnt = 1;
+            mGlowB.SetSurroundColors(&mEdge, &mCnt);
+            g.FillPath(&mGlowB, &mp);
         }
 
         // 4. Staggered organic wavy ripple glints (broken left/right streaks + twinkling sparkles)
@@ -10125,15 +12461,20 @@ void DrawWeatherLayer(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
                 g.FillPolygon(&rayB, ray, 4);
             }
 
-            // 2. Subtle cool nocturnal horizon mist above Wave 1
+            // 2. Subtle cool nocturnal horizon mist clipped cleanly ABOVE Wave 1 contour
             if (hasWave) {
+                GraphicsState mistSt = g.Save();
+                GraphicsPath aboveW1;
+                BuildWavePath(aboveW1, ox, oy, W, H, w0Y, w0A, w0P, 1.0f, false, 0);
+                g.SetClip(&aboveW1, CombineModeIntersect);
                 REAL mTop = oy + w0Y - 22.0f * s;
-                REAL mBot = oy + w0Y + 4.0f * s;
+                REAL mBot = oy + w0Y + w0A + 4.0f * s;
                 LinearGradientBrush mistB(
                     PointF(ox, mTop), PointF(ox, mBot),
                     Color(0, 178, 208, 248),
-                    Color(static_cast<BYTE>(ClampFloat(36.0f * nightMoon, 0.0f, 68.0f)), 178, 208, 248));
+                    Color(static_cast<BYTE>(ClampFloat(32.0f * nightMoon, 0.0f, 60.0f)), 178, 208, 248));
                 g.FillRectangle(&mistB, ox, mTop, W, mBot - mTop);
+                g.Restore(mistSt);
             }
 
             // 3. Twinkling stardust motes drifting slowly
@@ -10163,14 +12504,14 @@ void DrawWeatherLayer(Graphics& g, REAL ox, REAL oy, REAL W, REAL H,
                 Gfx::FillE(g, Color(ma, 250, 252, 255), hx - 1.2f * s, hy - 1.2f * s, 2.4f * s, 2.4f * s);
             }
 
-            // 5. Silver-blue moon-glint sparkles on Wave 1 & Wave 2 crests
+            // 5. Soft silver-blue moon-glint sparkles hugging Wave 1 crest (matches sunlight)
             if (hasWave) {
                 for (int gIdx = 0; gIdx < 5; ++gIdx) {
                     double gp = std::fmod(pTime * 0.65 + gIdx * 0.41, 1.0);
                     float gl = std::sin(static_cast<float>(gp * kPi));
                     if (gl > 0.15f) {
-                        REAL gx = ox + W * (0.16f + gIdx * 0.17f);
-                        REAL gy = oy + EvaluateWaveY(gx - ox, W, w0Y, w0A, w0P, 1.0f, 0) + (3.0f + (gIdx % 2) * 8.0f) * s;
+                        REAL gx = ox + W * (0.14f + gIdx * 0.18f + 0.04f * std::sin(static_cast<REAL>(gIdx * 2.1 + std::floor(pTime * 0.65 + gIdx * 0.41))));
+                        REAL gy = oy + EvaluateWaveY(gx - ox, W, w0Y, w0A, w0P, 1.0f, 0) + (2.5f + (gIdx % 2) * 3.5f) * s;
                         BYTE ga = static_cast<BYTE>(ClampFloat(gl * 210.0f * nightMoon, 0.0f, 230.0f));
                         DrawSparkle4(gx, gy, (2.0f + gl * 1.9f) * s, Color(ga, 212, 234, 255));
                     }
@@ -10773,7 +13114,13 @@ void RenderInstance(ClockInstance& inst, const SYSTEMTIME& st, double nowSec, fl
                 } else if (g_settings.shorelineProp2 == ShorelineProp2::Forest) {
                     DrawCartoonForest(tg, ox, oy, W, H, shoreY2, st, propTime, propScale);
                 }
-                if (hasShore1 || g_settings.propLighthouse) {
+                uint32_t s1HideMask = 0;
+                if (!g_settings.customShore2.empty()) {
+                    if (CustomScenery* s2 = FindCustomSceneryByName(g_settings.customShore2)) {
+                        s1HideMask = s2->shore1HideMask;
+                    }
+                }
+                if ((hasShore1 || g_settings.propLighthouse) && !(s1HideMask & kS1HideHaze)) {
                     bool beachOn = hasShore1 && g_settings.shorelineProp1 == ShorelineProp1::Beach && g_settings.customShore1.empty();
                     REAL hazeTop = oy + shoreY2 - 96.0f * propScale;
                     REAL hazeBot = beachOn ? (oy + shoreY2 - 22.0f * propScale) : (oy + shoreY + 14.0f * propScale);
@@ -10801,6 +13148,13 @@ void RenderInstance(ClockInstance& inst, const SYSTEMTIME& st, double nowSec, fl
                         Color(85, 16, 20, 30), Color(0, 16, 20, 30));
                     cliffSh.SetWrapMode(WrapModeTileFlipXY);
                     tg.FillRectangle(&cliffSh, shX, shTop, shW, 46.0f * propScale);
+                }
+            }
+            if (hasShore2 && !g_settings.customShore2.empty()) {
+                if (CustomScenery* cs2 = FindCustomSceneryByName(g_settings.customShore2)) {
+                    if (cs2->hasOverlayFn) {
+                        DrawCustomScenery(*cs2, tg, ox, oy, W, H, H * fwY, st, propTime, propScale, W * fwA, fwP, false, true);
+                    }
                 }
             }
             if (IsStormSheltering()) {
@@ -11702,6 +14056,284 @@ bool ImportCustomSceneryWithDialog(HWND owner) {
         ApplyCustomScenery(*cs);
     }
     return true;
+}
+
+static bool IsReservedWindowsName(const std::wstring& upper) {
+    static const wchar_t* kReserved[] = {
+        L"CON", L"PRN", L"AUX", L"NUL",
+        L"COM1", L"COM2", L"COM3", L"COM4", L"COM5", L"COM6", L"COM7", L"COM8", L"COM9",
+        L"LPT1", L"LPT2", L"LPT3", L"LPT4", L"LPT5", L"LPT6", L"LPT7", L"LPT8", L"LPT9"
+    };
+    for (const wchar_t* r : kReserved) {
+        if (upper == r) return true;
+    }
+    return false;
+}
+
+static std::wstring SanitizeSceneryBaseName(const std::wstring& raw) {
+    std::wstring base = raw;
+    size_t dotPos = base.rfind(L'.');
+    if (dotPos != std::wstring::npos && _wcsicmp(base.c_str() + dotPos, L".wdcscene") == 0) {
+        base = base.substr(0, dotPos);
+    }
+    std::wstring clean;
+    for (wchar_t ch : base) {
+        if ((ch >= L'a' && ch <= L'z') || (ch >= L'A' && ch <= L'Z') ||
+            (ch >= L'0' && ch <= L'9') || ch == L'_' || ch == L'-') {
+            clean.push_back(ch);
+            if (clean.size() >= 48) break;
+        }
+    }
+    if (clean.empty()) return L"";
+    std::wstring upper = clean;
+    for (wchar_t& c : upper) c = towupper(c);
+    if (IsReservedWindowsName(upper)) return L"";
+    return clean;
+}
+
+struct CodeDlgState {
+    HWND hName = nullptr;
+    HWND hCode = nullptr;
+    HFONT hUiFont = nullptr;
+    HFONT hMonoFont = nullptr;
+    bool saved = false;
+    bool done = false;
+};
+
+static bool ValidateAndSaveSceneryCode(HWND dlg, const std::wstring& rawName, const std::string& utf8Code,
+                                       std::wstring& outFileName) {
+    std::wstring base = SanitizeSceneryBaseName(rawName);
+    if (base.empty()) {
+        MessageBoxW(dlg,
+                    L"Please enter a valid scenery name using only letters, numbers, underscores, or hyphens (no path characters or reserved names like CON/NUL).",
+                    L"Invalid Scenery Name", MB_OK | MB_ICONWARNING);
+        return false;
+    }
+    if (utf8Code.empty()) {
+        MessageBoxW(dlg, L"Please paste your .wdcscene script code before saving.",
+                    L"Empty Scenery Code", MB_OK | MB_ICONWARNING);
+        return false;
+    }
+    constexpr size_t kMaxSceneryBytes = 262144; // 256 KB strict cap
+    if (utf8Code.size() > kMaxSceneryBytes) {
+        MessageBoxW(dlg, L"Script exceeds the maximum allowed size of 256 KB.",
+                    L"Scenery Too Large", MB_OK | MB_ICONWARNING);
+        return false;
+    }
+    if (utf8Code.find('\0') != std::string::npos) {
+        MessageBoxW(dlg, L"Script contains invalid null bytes and was rejected for safety.",
+                    L"Invalid Script Content", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    auto toks = WdcScript::Tokenize(utf8Code);
+    WdcScript::Parser parser(toks);
+    auto prog = parser.ParseProgram();
+    if (parser.failed || prog.empty()) {
+        MessageBoxW(dlg,
+                    L"Script failed validation (syntax error, empty script, or exceeded safe nesting/complexity limits). Nothing was saved.",
+                    L"Scenery Validation Failed", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    // Memory-only dry-run execution test with bounded step budget before touching disk
+    {
+        CustomScenery dry;
+        dry.fileName = base + L".wdcscene";
+        dry.displayName = base;
+        dry.slot = 3;
+        dry.program = prog;
+        Bitmap testBmp(120, 60, PixelFormat32bppARGB);
+        Graphics testG(&testBmp);
+        SYSTEMTIME st{};
+        st.wHour = 12;
+        DrawCustomScenery(dry, testG, 0.0f, 0.0f, 120.0f, 60.0f, 52.0f, st, 1.0, 0.5f, 3.0f, 0.0f, true);
+    }
+
+    std::wstring dir = GetCustomSceneriesDir(true);
+    if (dir.empty()) {
+        MessageBoxW(dlg, L"Could not access the mod sceneries storage folder.",
+                    L"Storage Error", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    std::wstring fname = base + L".wdcscene";
+    std::wstring finalPath = dir + L"\\" + fname;
+    std::wstring tmpPath = finalPath + L".tmp";
+
+    HANDLE hf = CreateFileW(tmpPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                            FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hf == INVALID_HANDLE_VALUE) {
+        MessageBoxW(dlg, L"Failed to create temporary file in the sceneries folder.",
+                    L"Save Failed", MB_OK | MB_ICONERROR);
+        return false;
+    }
+    DWORD written = 0;
+    BOOL ok = WriteFile(hf, utf8Code.data(), static_cast<DWORD>(utf8Code.size()), &written, nullptr);
+    CloseHandle(hf);
+    if (!ok || written != static_cast<DWORD>(utf8Code.size())) {
+        DeleteFileW(tmpPath.c_str());
+        MessageBoxW(dlg, L"Failed to write the complete scenery file. Nothing was changed.",
+                    L"Save Failed", MB_OK | MB_ICONERROR);
+        return false;
+    }
+    if (!MoveFileExW(tmpPath.c_str(), finalPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileW(tmpPath.c_str());
+        MessageBoxW(dlg, L"Failed to finalize the scenery file. Nothing was changed.",
+                    L"Save Failed", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    outFileName = fname;
+    return true;
+}
+
+static LRESULT CALLBACK CodeEditorDlgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    auto* st = reinterpret_cast<CodeDlgState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (msg == WM_NCCREATE) {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
+        st = reinterpret_cast<CodeDlgState*>(cs->lpCreateParams);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+    }
+    switch (msg) {
+        case WM_CREATE: {
+            HINSTANCE hi = GetModuleHandleW(nullptr);
+            st->hUiFont = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                      DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                      CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+            st->hMonoFont = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                        CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Consolas");
+
+            HWND hLbl1 = CreateWindowExW(0, L"STATIC", L"Scenery Name (.wdcscene appended automatically):",
+                                         WS_CHILD | WS_VISIBLE, 16, 14, 520, 20, hwnd, nullptr, hi, nullptr);
+            SendMessageW(hLbl1, WM_SETFONT, reinterpret_cast<WPARAM>(st->hUiFont), TRUE);
+
+            st->hName = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"MyCustomScene",
+                                        WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
+                                        16, 36, 548, 26, hwnd, reinterpret_cast<HMENU>(101), hi, nullptr);
+            SendMessageW(st->hName, WM_SETFONT, reinterpret_cast<WPARAM>(st->hUiFont), TRUE);
+            SendMessageW(st->hName, EM_SETLIMITTEXT, 48, 0);
+
+            HWND hLbl2 = CreateWindowExW(0, L"STATIC",
+                                         L"Paste .wdcscene Code (max 256 KB, validated & sandbox-tested before saving):",
+                                         WS_CHILD | WS_VISIBLE, 16, 72, 548, 20, hwnd, nullptr, hi, nullptr);
+            SendMessageW(hLbl2, WM_SETFONT, reinterpret_cast<WPARAM>(st->hUiFont), TRUE);
+
+            st->hCode = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT",
+                                        L"// @name My Custom Scene\r\n// @author your-name\r\n// @slot shore3\r\n",
+                                        WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL |
+                                        ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN,
+                                        16, 94, 548, 300, hwnd, reinterpret_cast<HMENU>(102), hi, nullptr);
+            SendMessageW(st->hCode, WM_SETFONT, reinterpret_cast<WPARAM>(st->hMonoFont), TRUE);
+            SendMessageW(st->hCode, EM_SETLIMITTEXT, 262144, 0);
+
+            HWND hSave = CreateWindowExW(0, L"BUTTON", L"Validate && Save",
+                                         WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
+                                         334, 408, 128, 32, hwnd, reinterpret_cast<HMENU>(IDOK), hi, nullptr);
+            SendMessageW(hSave, WM_SETFONT, reinterpret_cast<WPARAM>(st->hUiFont), TRUE);
+
+            HWND hCancel = CreateWindowExW(0, L"BUTTON", L"Cancel",
+                                           WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                           472, 408, 92, 32, hwnd, reinterpret_cast<HMENU>(IDCANCEL), hi, nullptr);
+            SendMessageW(hCancel, WM_SETFONT, reinterpret_cast<WPARAM>(st->hUiFont), TRUE);
+            return 0;
+        }
+        case WM_COMMAND: {
+            int id = LOWORD(wp);
+            if (id == IDOK && st) {
+                int nLen = GetWindowTextLengthW(st->hName);
+                std::wstring wName(static_cast<size_t>(std::max(0, nLen)) + 1, L'\0');
+                GetWindowTextW(st->hName, &wName[0], nLen + 1);
+                wName.resize(static_cast<size_t>(std::max(0, nLen)));
+
+                int cLen = GetWindowTextLengthW(st->hCode);
+                if (cLen > 262144) {
+                    MessageBoxW(hwnd, L"Script exceeds the maximum allowed size of 256 KB.",
+                                L"Scenery Too Large", MB_OK | MB_ICONWARNING);
+                    return 0;
+                }
+                std::wstring wCode(static_cast<size_t>(std::max(0, cLen)) + 1, L'\0');
+                GetWindowTextW(st->hCode, &wCode[0], cLen + 1);
+                wCode.resize(static_cast<size_t>(std::max(0, cLen)));
+
+                int u8Len = WideCharToMultiByte(CP_UTF8, 0, wCode.c_str(), static_cast<int>(wCode.size()),
+                                                nullptr, 0, nullptr, nullptr);
+                std::string utf8(static_cast<size_t>(std::max(0, u8Len)), '\0');
+                if (u8Len > 0) {
+                    WideCharToMultiByte(CP_UTF8, 0, wCode.c_str(), static_cast<int>(wCode.size()),
+                                        &utf8[0], u8Len, nullptr, nullptr);
+                }
+
+                std::wstring outFile;
+                if (ValidateAndSaveSceneryCode(hwnd, wName, utf8, outFile)) {
+                    ScanCustomSceneries();
+                    if (CustomScenery* cs = FindCustomSceneryByName(outFile)) {
+                        ApplyCustomScenery(*cs);
+                    }
+                    st->saved = true;
+                    st->done = true;
+                    DestroyWindow(hwnd);
+                }
+                return 0;
+            }
+            if (id == IDCANCEL && st) {
+                st->done = true;
+                DestroyWindow(hwnd);
+                return 0;
+            }
+            break;
+        }
+        case WM_CLOSE:
+            if (st) st->done = true;
+            DestroyWindow(hwnd);
+            return 0;
+        case WM_DESTROY:
+            if (st) {
+                if (st->hUiFont) { DeleteObject(st->hUiFont); st->hUiFont = nullptr; }
+                if (st->hMonoFont) { DeleteObject(st->hMonoFont); st->hMonoFont = nullptr; }
+            }
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+bool AddCustomSceneryFromCodeDialog(HWND owner) {
+    static const wchar_t* kDlgClass = L"WaveDesktopClockCodeDlg";
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = CodeEditorDlgProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = kDlgClass;
+    RegisterClassExW(&wc);
+
+    int dlgW = 596, dlgH = 490;
+    int sx = (GetSystemMetrics(SM_CXSCREEN) - dlgW) / 2;
+    int sy = (GetSystemMetrics(SM_CYSCREEN) - dlgH) / 2;
+
+    CodeDlgState st;
+    HWND dlg = CreateWindowExW(WS_EX_TOPMOST | WS_EX_DLGMODALFRAME, kDlgClass,
+                               L"Add Custom Scenery from Code",
+                               WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
+                               sx, sy, dlgW, dlgH, owner, nullptr, wc.hInstance, &st);
+    if (!dlg) {
+        return false;
+    }
+    SetForegroundWindow(dlg);
+    SetFocus(st.hCode);
+
+    MSG msg;
+    while (!st.done && GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == WM_QUIT) {
+            PostQuitMessage(static_cast<int>(msg.wParam));
+            break;
+        }
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return st.saved;
 }
 
 // Fluent Settings <-> Clock Thread Mailbox & BGRA Thumbnail Builder
@@ -14404,39 +17036,47 @@ static void PaintWindow(HWND hwnd, HDC hdc, int W, int H) {
     // Merged Scenery Gallery
     auto DrawGallery = [&]() {
         static const wchar_t* kTabs[5] = { L"All", L"Panorama", L"Foreground", L"Background", L"Custom" };
-        static const float kTabW[5] = { 44.0f, 76.0f, 84.0f, 86.0f, 62.0f };
-        static const wchar_t* kActs[4] = { L"Import", L"Folder", L"Refresh", L"GitHub" };
-        static const float kActW[4] = { 76.0f, 62.0f, 66.0f, 62.0f };
-        float tabsTotal = (44.0f + 76.0f + 84.0f + 86.0f + 62.0f + 24.0f) * sc;
-        float actsTotal = (76.0f + 62.0f + 66.0f + 62.0f + 18.0f) * sc;
+        static const float kTabW[5] = { 44.0f, 76.0f, 84.0f, 86.0f, 66.0f };
+        static const wchar_t* kActs[4] = { L"Import", L"Folder", L"Refresh", L"Get More Scenes" };
+        static const float kActW[4] = { 72.0f, 58.0f, 64.0f, 132.0f };
+        float tabsTotal = (44.0f + 76.0f + 84.0f + 86.0f + 66.0f + 24.0f) * sc;
+        float actsTotal = (72.0f + 58.0f + 64.0f + 132.0f + 18.0f) * sc;
         bool wrapActs = (tabsTotal + actsTotal + 14.0f * sc > mainW);
 
         float tx = mainX;
         for (int t = 0; t < 5; ++t) {
             float tw = kTabW[t] * sc;
             D2D1_RECT_F tr = D2R(tx, y, tw, 30 * sc);
-            bool sel = (s_galleryTab == t);
+            bool sel = (s_galleryTab == t && t != 4);
             int hi = static_cast<int>(s_hits.size());
             bool hov = (s_hoverHit == hi), prs = (s_pressHit == hi);
             FillRR(s_d2dRT, s_br, sel ? (prs ? accPrs : acc) : (prs ? ctrlPrs : (hov ? ctrlHov : ctrlBg)),
                    tr.left, tr.top, tr.right - tr.left, tr.bottom - tr.top, 6 * sc);
             if (!sel) DrawRR(s_d2dRT, s_br, ctrlRim, 1.0f, tr.left, tr.top, tr.right - tr.left, tr.bottom - tr.top, 6 * sc);
             DrawTextStr(s_d2dRT, s_br, sel ? accFg : mainFg, kTabs[t], fBtn, tr);
-            HitZone hz; hz.type = HitZone::GalTab; hz.rc = tr; hz.idx = t; s_hits.push_back(hz);
+            HitZone hz; hz.type = HitZone::GalTab; hz.rc = tr; hz.idx = t;
+            if (t == 4) hz.hint = L"Paste custom .wdcscene code to create & validate a new scenery";
+            s_hits.push_back(hz);
             tx += tw + 6 * sc;
         }
         float ay = wrapActs ? (y + 38 * sc) : y;
         float ax = wrapActs ? mainX : (mainX + mainW - actsTotal);
-        static const wchar_t* kActHints[4] = { L"Import .wdcscene file", L"Open Sceneries Folder", L"Rescan Sceneries", L"Open Sceneries GitHub" };
+        static const wchar_t* kActHints[4] = {
+            L"Import .wdcscene file", L"Open Sceneries Folder",
+            L"Rescan Sceneries", L"Download more sceneries from GitHub"
+        };
         for (int a = 0; a < 4; ++a) {
             float aw = kActW[a] * sc;
-            D2D1_RECT_F ar = D2R(ax, ay, aw, 30 * sc);
+            float ah = (a == 3) ? (34 * sc) : (30 * sc);
+            float aTop = (a == 3) ? (ay - 2 * sc) : ay;
+            D2D1_RECT_F ar = D2R(ax, aTop, aw, ah);
             int hi = static_cast<int>(s_hits.size());
             bool hov = (s_hoverHit == hi), prs = (s_pressHit == hi);
-            FillRR(s_d2dRT, s_br, a == 0 ? (prs ? accPrs : (hov ? accHov : acc)) : (prs ? ctrlPrs : (hov ? ctrlHov : ctrlBg)),
+            bool isPrimary = (a == 0 || a == 3);
+            FillRR(s_d2dRT, s_br, isPrimary ? (prs ? accPrs : (hov ? accHov : acc)) : (prs ? ctrlPrs : (hov ? ctrlHov : ctrlBg)),
                    ar.left, ar.top, ar.right - ar.left, ar.bottom - ar.top, 6 * sc);
-            if (a != 0) DrawRR(s_d2dRT, s_br, ctrlRim, 1.0f, ar.left, ar.top, ar.right - ar.left, ar.bottom - ar.top, 6 * sc);
-            DrawTextStr(s_d2dRT, s_br, a == 0 ? accFg : mainFg, kActs[a], fBtn, ar);
+            if (!isPrimary) DrawRR(s_d2dRT, s_br, ctrlRim, 1.0f, ar.left, ar.top, ar.right - ar.left, ar.bottom - ar.top, 6 * sc);
+            DrawTextStr(s_d2dRT, s_br, isPrimary ? accFg : mainFg, kActs[a], fBtn, ar);
             HitZone hz; hz.type = HitZone::GalAct; hz.rc = ar; hz.idx = a; hz.hint = kActHints[a]; s_hits.push_back(hz);
             ax += aw + 6 * sc;
         }
@@ -15734,7 +18374,15 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     break;
                 }
                 case HitZone::GalTab:
-                    CloseComboPopup(); s_galleryTab = hz.idx; s_scrollY = 0; InvalidateRect(hwnd, nullptr, FALSE); break;
+                    CloseComboPopup();
+                    if (hz.idx == 4) {
+                        if (HWND ctrl = g_controllerHwnd.load()) PostMessageW(ctrl, kMsgAddCustomScenery, 0, 0);
+                    } else {
+                        s_galleryTab = hz.idx;
+                        s_scrollY = 0;
+                        InvalidateRect(hwnd, nullptr, FALSE);
+                    }
+                    break;
                 case HitZone::GalAct:
                     if (hz.idx == 0) { if (HWND ctrl = g_controllerHwnd.load()) PostMessageW(ctrl, kMsgImportScenery, 0, 0); }
                     else if (hz.idx == 1) { std::wstring d = GetCustomSceneriesDir(true); if (!d.empty()) ShellExecuteW(hwnd, L"open", d.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
@@ -16715,6 +19363,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         case kMsgImportScenery:
             if (ImportCustomSceneryWithDialog(hwnd)) {
+                BuildFluentGalleryThumbs();
+                { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; }
+                WdcFluent::NotifyRefresh();
+                WdcFluent::NotifyThumbsReady();
+            }
+            return 0;
+        case kMsgAddCustomScenery:
+            if (AddCustomSceneryFromCodeDialog(hwnd)) {
                 BuildFluentGalleryThumbs();
                 { std::lock_guard<std::mutex> lk(g_fluentMtx); g_fluentSavedSnap = g_settings; }
                 WdcFluent::NotifyRefresh();
