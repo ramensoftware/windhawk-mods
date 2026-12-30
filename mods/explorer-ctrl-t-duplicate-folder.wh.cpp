@@ -25,10 +25,11 @@ Explorer handles Ctrl+T normally.
 
 ## Compatibility
 
-This release targets **Windows 11 x64 build 26300.9974** with
-**ExplorerFrame.dll 10.0.26100.8972**. It checks the DLL timestamp and image
-size before installing hooks. A Windows update can disable the mod until the
-internal layouts are reviewed. Windhawk needs matching ExplorerFrame symbols.
+Designed for Windows 11 File Explorer with tabs. After a Windows update,
+Ctrl+T can still duplicate the folder if the required Explorer functions
+are available. History copying is experimental and limited to x64 systems
+with ExplorerFrame.dll 10.0.26100.8972 (Windows build 26300.9974).
+On other versions, the new tab starts with fresh history.
 
 ## Credits
 
@@ -47,7 +48,7 @@ MIT licensed.
 
 namespace {
 using Microsoft::WRL::ComPtr;
-HMODULE module;
+HMODULE g_explorerFrameModule;
 
 // Only the prefix accessed by CShellBrowser::_InitializeBrowserState.
 struct Params {
@@ -55,9 +56,9 @@ struct Params {
     ITravelLog* log;
     DWORD flags;
 };
-HRESULT (*getLog)(void*, ITravelLog**);
-HRESULT (*initLog)(void*, ITravelLog*, DWORD);
-HRESULT (*initState)(void*, PCIDLIST_ABSOLUTE, Params*);
+HRESULT (*CShellBrowser_GetTravelLog)(void*, ITravelLog**);
+HRESULT (*CShellBrowser_InitializeTravelLog)(void*, ITravelLog*, DWORD);
+HRESULT (*CShellBrowser_InitializeBrowserState_Original)(void*, PCIDLIST_ABSOLUTE, Params*);
 
 struct Request {
     void* tabs;
@@ -71,49 +72,57 @@ thread_local Request* request;
 ComPtr<ITravelLog> CloneHistory(IShellBrowser* browser) {
     ComPtr<ITravelLog> original, copy;
     auto ptr = reinterpret_cast<BYTE*>(browser);
-    auto base = reinterpret_cast<BYTE*>(module);
-    if (!getLog || !initState || !initLog ||
+    auto base = reinterpret_cast<BYTE*>(g_explorerFrameModule);
+    if (!CShellBrowser_GetTravelLog || !CShellBrowser_InitializeBrowserState_Original || !CShellBrowser_InitializeTravelLog ||
         *reinterpret_cast<void**>(ptr) != base + 0x26c160 ||
         *reinterpret_cast<void**>(ptr + 0x10) != base + 0x26c388 ||
-        FAILED(getLog(ptr + 0x10, &original)) || !original ||
+        FAILED(CShellBrowser_GetTravelLog(ptr + 0x10, &original)) || !original ||
         FAILED(original->Clone(&copy)) || !copy || copy.Get() == original.Get())
         return {};
     return copy;
 }
 
 HRESULT InitState(void* target, PCIDLIST_ABSOLUTE folder, Params* params) {
-    Request* r = request;
+    Request* current = request;
     // AddTabAtIndex passes this frame's IETHREADPARAM to CBrowserHost.
     // Never write into it: Explorer can reuse it on subsequent tabs.
-    if (r && params && params == *reinterpret_cast<Params**>(
-            static_cast<BYTE*>(r->tabs) + 0x35d0) &&
-        folder && ILIsEqual(folder, r->folder)) {
+    if (current && params && params == *reinterpret_cast<Params**>(
+            static_cast<BYTE*>(current->tabs) + 0x35d0) &&
+        folder && ILIsEqual(folder, current->folder)) {
         request = nullptr;
         if (!params->log) {
             // Native initialization QIs the clone and suppresses the first
             // history append, so Forward survives the initial navigation.
-            HRESULT hr = initLog(target, r->copy, params->flags);
+            HRESULT hr = CShellBrowser_InitializeTravelLog(target, current->copy, params->flags);
             Wh_Log(L"History initialization 0x%08X", (unsigned)hr);
         }
     }
-    return initState(target, folder, params);
+    return CShellBrowser_InitializeBrowserState_Original(target, folder, params);
 }
 
-void (*command)(void*, WPARAM, LPARAM);
+void (*CExplorerFrame_OnCommand_Original)(void*, WPARAM, LPARAM);
 
-HRESULT (*add)(void*, PCIDLIST_ABSOLUTE, int, GUID*);
+HRESULT (*CExplorerFrame_AddTab_Original)(void*, PCIDLIST_ABSOLUTE, int, GUID*);
 
-// Only the synchronous accelerator dispatch may supply a frame. Nested
-// commands shadow it, and AddTab consumes it before calling Shell code.
-thread_local void* pendingFrame;
+// Only the synchronous Ctrl+T command can supply a window. A nested
+// command shadows the outer request until it returns.
+thread_local HWND pendingWindow;
 
-void OnCommand(void* frame, WPARAM w, LPARAM l) {
-    void* saved = pendingFrame;
-    bool shortcut = HIWORD(w) == 1 ||
-                    (!HIWORD(w) && GetKeyState(VK_CONTROL) < 0 && GetKeyState('T') < 0);
-    pendingFrame = (LOWORD(w) == 0xA21B && shortcut && !l) ? frame : nullptr;
-    command(frame, w, l);
-    pendingFrame = saved;
+void OnCommand(void* frame, WPARAM wParam, LPARAM lParam) {
+    HWND saved = pendingWindow;
+    pendingWindow = nullptr;
+    if (LOWORD(wParam) == 0xA21B && !lParam &&
+        (HIWORD(wParam) == 1 || (!HIWORD(wParam) &&
+         GetKeyState(VK_CONTROL) < 0 && GetKeyState('T') < 0))) {
+        HWND root = GetActiveWindow();
+        WCHAR name[32];
+        if (root && GetClassNameW(root, name, ARRAYSIZE(name)) &&
+            wcscmp(name, L"CabinetWClass") == 0) {
+            pendingWindow = root;
+        }
+    }
+    CExplorerFrame_OnCommand_Original(frame, wParam, lParam);
+    pendingWindow = saved;
 }
 
 // Explorer Command Bar (DanRotaru, MIT) documents the borrowed browser.
@@ -139,69 +148,69 @@ PIDLIST_ABSOLUTE CurrentFolder(HWND root, ComPtr<ITravelLog>& history) {
         CoTaskMemFree(pidl);
         return nullptr;
     }
-    if (pidl) history = CloneHistory(browser);
+    if (pidl && CShellBrowser_GetTravelLog) history = CloneHistory(browser);
     return pidl;
 }
-HRESULT AddTab(void* tabs, PCIDLIST_ABSOLUTE location, int source, GUID* id) {
-    void* frame = pendingFrame;
-    // ExplorerFrame 26100.8972 passes its tabs interface at this + 0xe8.
-    if (!frame || location || source != 3 || !id ||
-        tabs != static_cast<BYTE*>(frame) + 0xe8) {
-        return add(tabs, location, source, id);
-    }
-    pendingFrame = nullptr;
 
+HRESULT AddTab(void* tabs, PCIDLIST_ABSOLUTE location, int source, GUID* id) {
+    HWND root = pendingWindow;
+    if (!root || location || source != 3 || !id || root != GetActiveWindow()) {
+        return CExplorerFrame_AddTab_Original(tabs, location, source, id);
+    }
+    pendingWindow = nullptr;
     ComPtr<ITravelLog> history;
-    HWND root = GetActiveWindow();
-    PIDLIST_ABSOLUTE pidl = root && root == *reinterpret_cast<HWND*>(
-        static_cast<BYTE*>(frame) + 8) ? CurrentFolder(root, history) : nullptr;
-    Wh_Log(L"Ctrl+T folder resolved = %d", pidl != nullptr);
+    PIDLIST_ABSOLUTE pidl = CurrentFolder(root, history);
 
     // The original caller selects the returned GUID. Never retry creation.
     Request current{tabs, pidl, history.Get()};
     Request* saved = request;
     request = history ? &current : nullptr;
-    HRESULT result = add(tabs, pidl, source, id);
+    HRESULT result = CExplorerFrame_AddTab_Original(tabs, pidl, source, id);
     request = saved;
     CoTaskMemFree(pidl);
     return result;
 }
 
 bool Install(HMODULE image) {
+    // Only history uses private object layouts. On other builds install
+    // just the two folder hooks, without resolving any history symbols.
+    size_t hookCount = 2;
+#if defined(__x86_64__) && !defined(__arm64ec__)
     auto base = reinterpret_cast<const BYTE*>(image);
     auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    if (nt->FileHeader.TimeDateStamp != 0x8f9c8877 ||
-        nt->OptionalHeader.SizeOfImage != 0x327000) {
-        Wh_Log(L"Unsupported ExplorerFrame.dll");
-        return false;
-    }
+    const bool knownHistoryLayout =
+        nt->FileHeader.TimeDateStamp == 0x8f9c8877 &&
+        nt->OptionalHeader.SizeOfImage == 0x327000;
+#else
+    const bool knownHistoryLayout = false;
+#endif
 
     WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
-        {{L"private: void __cdecl CExplorerFrame::_OnCommand(unsigned __int64,__int64)"}, &command, OnCommand},
+        {{L"private: void __cdecl CExplorerFrame::_OnCommand(unsigned __int64,__int64)"}, &CExplorerFrame_OnCommand_Original, OnCommand},
         {{L"public: virtual long __cdecl CExplorerFrame::AddTab(struct _ITEMIDLIST_ABSOLUTE const *,enum NewTabEntryPoint,struct _GUID *)"},
-         &add, AddTab},
+         &CExplorerFrame_AddTab_Original, AddTab},
         {{L"public: virtual long __cdecl CShellBrowser::GetTravelLog(struct ITravelLog * *)"},
-         &getLog, nullptr, true},
+         &CShellBrowser_GetTravelLog, nullptr, true},
         {{L"private: long __cdecl CShellBrowser::_InitializeTravelLog(struct ITravelLog *,unsigned long)"},
-         &initLog, nullptr, true},
+         &CShellBrowser_InitializeTravelLog, nullptr, true},
         {{L"private: long __cdecl CShellBrowser::_InitializeBrowserState(struct _ITEMIDLIST_ABSOLUTE const *,struct IETHREADPARAM *)"},
-         &initState, InitState, true},
+         &CShellBrowser_InitializeBrowserState_Original, InitState, true},
     };
-    return WindhawkUtils::HookSymbols(image, explorerFrameDllHooks,
-                                      ARRAYSIZE(explorerFrameDllHooks));
+    if (knownHistoryLayout) hookCount = ARRAYSIZE(explorerFrameDllHooks);
+    return WindhawkUtils::HookSymbols(image, explorerFrameDllHooks, hookCount);
 }
 }
 
 BOOL Wh_ModInit() {
-    module = LoadLibraryExW(L"ExplorerFrame.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module) return FALSE;
-    if (Install(module)) return TRUE;
-    FreeLibrary(module);
-    module = nullptr;
+    g_explorerFrameModule = LoadLibraryExW(L"ExplorerFrame.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!g_explorerFrameModule) return FALSE;
+    if (Install(g_explorerFrameModule)) return TRUE;
+    FreeLibrary(g_explorerFrameModule);
+    g_explorerFrameModule = nullptr;
     return FALSE;
 }
 
 void Wh_ModUninit() {
-    if (module) FreeLibrary(module);
+    if (g_explorerFrameModule) FreeLibrary(g_explorerFrameModule);
 }
