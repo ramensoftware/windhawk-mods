@@ -1310,10 +1310,9 @@ static bool UpdateFocusFadeAlpha() {
     const BYTE alpha = static_cast<BYTE>(
         std::clamp(FocusFadeFactor() * 255.0f, 0.0f, 255.0f));
     BLENDFUNCTION blend{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
-    // With a null source DC, Windows requires dwFlags to be zero. The
-    // existing layered surface is retained and only its blend attributes change.
+    // Update the existing layered surface using the supplied blend alpha.
     return UpdateLayeredWindow(g_overlay, nullptr, nullptr, nullptr,
-                               nullptr, nullptr, 0, &blend, 0) != FALSE;
+                               nullptr, nullptr, 0, &blend, ULW_ALPHA) != FALSE;
 }
 
 static void UpdateTimerCadence() {
@@ -1827,10 +1826,9 @@ static bool UpdateUniformOverlayAlpha() {
         AC_SRC_OVER, 0, static_cast<BYTE>(UniformAnimationConstantAlpha() * FocusFadeFactor()), AC_SRC_ALPHA
     };
 
-    // With a null source DC, dwFlags must be zero; only blend attributes
-    // are updated on the existing layered surface.
+    // Update the existing layered surface using the supplied blend alpha.
     return UpdateLayeredWindow(g_overlay, nullptr, nullptr, nullptr,
-                               nullptr, nullptr, 0, &blend, 0) != FALSE;
+                               nullptr, nullptr, 0, &blend, ULW_ALPHA) != FALSE;
 }
 
 // Exclude borderless/full-screen windows that cover the entire monitor. A
