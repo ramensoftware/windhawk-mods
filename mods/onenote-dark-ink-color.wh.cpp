@@ -99,7 +99,9 @@ mode, in exports, and on your other devices.
 
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <cwctype>
 #include <vector>
 
@@ -114,6 +116,9 @@ constexpr DWORD kWetInkSentinelMasks[] = {
     0x00000100,
     0x00000001,
     0x00010100,
+    0x00010001,
+    0x00000101,
+    0x00010101,
 };
 
 // MSVC x64 std::_Tree_node<std::pair<const DWORD, DWORD>, void*> layout
@@ -157,56 +162,66 @@ struct ScopedMark {
     ~ScopedMark() { depth--; }
 };
 
-DWORD LookupInkRemap(DWORD persistedRgb) {
+struct ScopedSRWLockShared {
+    SRWLOCK* lock;
+    explicit ScopedSRWLockShared(SRWLOCK* lock) : lock(lock) {
+        AcquireSRWLockShared(lock);
+    }
+    ~ScopedSRWLockShared() { ReleaseSRWLockShared(lock); }
+    ScopedSRWLockShared(const ScopedSRWLockShared&) = delete;
+    ScopedSRWLockShared& operator=(const ScopedSRWLockShared&) = delete;
+};
+
+struct ScopedSRWLockExclusive {
+    SRWLOCK* lock;
+    explicit ScopedSRWLockExclusive(SRWLOCK* lock) : lock(lock) {
+        AcquireSRWLockExclusive(lock);
+    }
+    ~ScopedSRWLockExclusive() { ReleaseSRWLockExclusive(lock); }
+    ScopedSRWLockExclusive(const ScopedSRWLockExclusive&) = delete;
+    ScopedSRWLockExclusive& operator=(const ScopedSRWLockExclusive&) = delete;
+};
+
+DWORD LookupRemap(DWORD persistedRgb,
+                  const std::atomic<DWORD>& blackColor,
+                  const std::atomic<bool>& hasExtra,
+                  const std::vector<ColorRemap>& extraRemaps) {
     if (persistedRgb == 0) {
-        return g_blackInkColor.load(std::memory_order_relaxed);
+        return blackColor.load(std::memory_order_relaxed);
     }
 
-    if (!g_hasExtraInkRemaps.load(std::memory_order_relaxed)) {
+    if (!hasExtra.load(std::memory_order_relaxed)) {
         return kNoColor;
     }
 
-    DWORD mapped = kNoColor;
-    AcquireSRWLockShared(&g_settingsLock);
-    for (const auto& entry : g_extraInkRemaps) {
+    ScopedSRWLockShared guard(&g_settingsLock);
+    for (const auto& entry : extraRemaps) {
         if (entry.source == persistedRgb) {
-            mapped = entry.target;
-            break;
+            return entry.target;
         }
     }
-    ReleaseSRWLockShared(&g_settingsLock);
-    return mapped;
+    return kNoColor;
+}
+
+DWORD LookupInkRemap(DWORD persistedRgb) {
+    return LookupRemap(persistedRgb, g_blackInkColor, g_hasExtraInkRemaps,
+                       g_extraInkRemaps);
 }
 
 DWORD LookupTextRemap(DWORD persistedRgb) {
-    if (persistedRgb == 0) {
-        return g_blackTextColor.load(std::memory_order_relaxed);
-    }
-
-    if (!g_hasExtraTextRemaps.load(std::memory_order_relaxed)) {
-        return kNoColor;
-    }
-
-    DWORD mapped = kNoColor;
-    AcquireSRWLockShared(&g_settingsLock);
-    for (const auto& entry : g_extraTextRemaps) {
-        if (entry.source == persistedRgb) {
-            mapped = entry.target;
-            break;
-        }
-    }
-    ReleaseSRWLockShared(&g_settingsLock);
-    return mapped;
+    return LookupRemap(persistedRgb, g_blackTextColor, g_hasExtraTextRemaps,
+                       g_extraTextRemaps);
 }
 
 // DarkModeColorMap: stored color to on-screen color
 using ColorMapMethod_t = unsigned long(__cdecl*)(void* pThis,
                                                  unsigned long color);
+ColorMapMethod_t InkToScreen_Original = nullptr;
 
 // DarkModeColorMap: on-screen ink color back to stored color, which OneNote
 // applies to every hand-drawn stroke before saving it. Hooked with a shared
-// reader lock when live-line coloring is active so map reads never race with
-// TeachOneNoteColor()
+// reader lock whenever the reverse-map byte pattern matches, so map reads
+// never race with TeachOneNoteColor()
 ColorMapMethod_t ScreenToInk_Fn = nullptr;
 ColorMapMethod_t ScreenToInk_Original = nullptr;
 
@@ -226,10 +241,8 @@ TryEmplace_t TryEmplace_Fn = nullptr;
 SRWLOCK g_colorMapLock = SRWLOCK_INIT;
 
 unsigned long __cdecl ScreenToInk_Hook(void* pThis, unsigned long color) {
-    AcquireSRWLockShared(&g_colorMapLock);
-    unsigned long result = ScreenToInk_Original(pThis, color);
-    ReleaseSRWLockShared(&g_colorMapLock);
-    return result;
+    ScopedSRWLockShared guard(&g_colorMapLock);
+    return ScreenToInk_Original(pThis, color);
 }
 
 DWORD ResolvePersistedInkColor(void* colorMap, DWORD rgb) {
@@ -255,9 +268,11 @@ bool TeachOneNoteColor(void* colorMap,
         return false;
     }
 
-    AcquireSRWLockShared(&g_colorMapLock);
-    DWORD existing = ScreenToInk_Original(colorMap, screenColor) & 0xFFFFFF;
-    ReleaseSRWLockShared(&g_colorMapLock);
+    DWORD existing;
+    {
+        ScopedSRWLockShared guard(&g_colorMapLock);
+        existing = ScreenToInk_Original(colorMap, screenColor) & 0xFFFFFF;
+    }
     if (existing == persistedColor) {
         return true;
     }
@@ -265,32 +280,29 @@ bool TeachOneNoteColor(void* colorMap,
         return false;
     }
 
-    AcquireSRWLockExclusive(&g_colorMapLock);
+    ScopedSRWLockExclusive guard(&g_colorMapLock);
     existing = ScreenToInk_Original(colorMap, screenColor) & 0xFFFFFF;
-    bool learned = false;
     if (existing == persistedColor) {
-        learned = true;
-    } else if (existing == screenColor) {
-        TryEmplaceResult result{};
-        TryEmplace_Fn(static_cast<BYTE*>(colorMap) + g_reverseMapOffset,
-                      &result, &screenColor);
-        if (persistedColor != 0 && result.inserted && result.node) {
-            auto* nodeBytes = static_cast<BYTE*>(result.node);
-            auto* keyPtr =
-                reinterpret_cast<DWORD*>(nodeBytes + kMapNodeKeyOffset);
-            auto* valPtr =
-                reinterpret_cast<DWORD*>(nodeBytes + kMapNodeValueOffset);
-            if (*keyPtr == screenColor && *valPtr == 0) {
-                *valPtr = persistedColor;
-            }
-        }
-        learned =
-            (ScreenToInk_Original(colorMap, screenColor) & 0xFFFFFF) ==
-            persistedColor;
+        return true;
     }
-    ReleaseSRWLockExclusive(&g_colorMapLock);
+    if (existing != screenColor) {
+        return false;
+    }
 
-    return learned;
+    TryEmplaceResult result{};
+    TryEmplace_Fn(static_cast<BYTE*>(colorMap) + g_reverseMapOffset, &result,
+                  &screenColor);
+    if (persistedColor != 0 && result.inserted && result.node) {
+        auto* nodeBytes = static_cast<BYTE*>(result.node);
+        auto* keyPtr = reinterpret_cast<DWORD*>(nodeBytes + kMapNodeKeyOffset);
+        auto* valPtr =
+            reinterpret_cast<DWORD*>(nodeBytes + kMapNodeValueOffset);
+        if (*keyPtr == screenColor && *valPtr == 0) {
+            *valPtr = persistedColor;
+        }
+    }
+    return (ScreenToInk_Original(colorMap, screenColor) & 0xFFFFFF) ==
+           persistedColor;
 }
 
 DWORD PickLiveWetInkSentinel(void* colorMap,
@@ -298,6 +310,16 @@ DWORD PickLiveWetInkSentinel(void* colorMap,
                              DWORD persistedColor) {
     for (DWORD mask : kWetInkSentinelMasks) {
         DWORD sentinel = targetColor ^ mask;
+        // Never insert a built-in persisted ink color (including #000000) into
+        // the reverse map, or reverse lookups of raw persisted colors would be
+        // redirected to persistedColor
+        if (sentinel != persistedColor &&
+            (sentinel == 0 ||
+             (InkToScreen_Original &&
+              (InkToScreen_Original(colorMap, sentinel) & 0xFFFFFF) !=
+                  sentinel))) {
+            continue;
+        }
         if (TeachOneNoteColor(colorMap, sentinel, persistedColor)) {
             return sentinel;
         }
@@ -305,7 +327,6 @@ DWORD PickLiveWetInkSentinel(void* colorMap,
     return kNoColor;
 }
 
-ColorMapMethod_t InkToScreen_Original;
 unsigned long __cdecl InkToScreen_Hook(void* pThis, unsigned long color) {
     // OneNote's own ink lookup masks with 0xFFFFFF too
     DWORD rgb = color & 0xFFFFFF;
@@ -447,9 +468,21 @@ void __cdecl ApplySelectedStyleToShape_Hook(void* pThis, void* graphIter) {
     ApplySelectedStyleToShape_Original(pThis, graphIter);
 }
 
-// ColorMap: the color map in use, DarkModeColorMap
+// ColorMap: the active color map and DarkModeColorMap's vftable for verifying
+// the concrete type before calling DarkModeColorMap methods directly
 using UseColorMap_t = void*(__cdecl*)();
 UseColorMap_t UseColorMap_Fn = nullptr;
+void* DarkModeColorMap_vftable = nullptr;
+
+void* GetActiveDarkModeColorMap() {
+    if (!UseColorMap_Fn || !DarkModeColorMap_vftable) {
+        return nullptr;
+    }
+    void* map = UseColorMap_Fn();
+    return map && *static_cast<void**>(map) == DarkModeColorMap_vftable
+               ? map
+               : nullptr;
+}
 
 // OInk: sets the stroke color on IInkDrawingAttributes3. Inside Draw > Shapes
 // (ApplySelectedStyleToShape), OneNote copies the pen's on-screen color into
@@ -460,11 +493,19 @@ long __cdecl PutColor_Hook(void* pThis, unsigned long color) {
     if (t_applyingShapeStyle > 0 &&
         g_fixDarkModeShapes.load(std::memory_order_relaxed) &&
         CanvasShouldDisplayDarkMode_Fn && CanvasShouldDisplayDarkMode_Fn() &&
-        UseColorMap_Fn && (ScreenToInk_Original || ScreenToInk_Fn)) {
-        // Returns colors it doesn't know unchanged
-        DWORD mapped =
-            ResolvePersistedInkColor(UseColorMap_Fn(), color & 0xFFFFFF);
-        color = (color & 0xFF000000) | (mapped & 0x00FFFFFF);
+        !(FHighContrastContentEnabled_Fn &&
+          FHighContrastContentEnabled_Fn()) &&
+        (ScreenToInk_Original || ScreenToInk_Fn)) {
+        if (void* colorMap = GetActiveDarkModeColorMap()) {
+            DWORD rgb = color & 0xFFFFFF;
+            DWORD persisted = ResolvePersistedInkColor(colorMap, rgb);
+            // Only convert genuine built-in dark-mode display colors (skips
+            // taught wet-ink sentinels and unknown colors)
+            if (persisted != rgb && InkToScreen_Original &&
+                (InkToScreen_Original(colorMap, persisted) & 0xFFFFFF) == rgb) {
+                color = (color & 0xFF000000) | (persisted & 0x00FFFFFF);
+            }
+        }
     }
 
     return PutColor_Original(pThis, color);
@@ -482,8 +523,12 @@ void* __cdecl PenToolboxMapItem_Hook(void* pThis, void* outItem, size_t index) {
     void* ret = PenToolboxMapItem_Original(pThis, outItem, index);
     if (!ret || !g_colorPenIcons.load(std::memory_order_relaxed) ||
         !CanvasShouldDisplayDarkMode_Fn || !CanvasShouldDisplayDarkMode_Fn() ||
-        (FHighContrastContentEnabled_Fn && FHighContrastContentEnabled_Fn()) ||
-        !UseColorMap_Fn) {
+        (FHighContrastContentEnabled_Fn && FHighContrastContentEnabled_Fn())) {
+        return ret;
+    }
+
+    void* colorMap = GetActiveDarkModeColorMap();
+    if (!colorMap) {
         return ret;
     }
 
@@ -498,15 +543,16 @@ void* __cdecl PenToolboxMapItem_Hook(void* pThis, void* outItem, size_t index) {
     }
 
     auto* rgba = reinterpret_cast<float*>(itemBytes + kPenItemFillOffset);
-    if (rgba[3] != 1.0f || rgba[0] < 0.0f || rgba[0] > 1.0f ||
-        rgba[1] < 0.0f || rgba[1] > 1.0f || rgba[2] < 0.0f || rgba[2] > 1.0f) {
+    if (rgba[3] != 1.0f || !(rgba[0] >= 0.0f && rgba[0] <= 1.0f) ||
+        !(rgba[1] >= 0.0f && rgba[1] <= 1.0f) ||
+        !(rgba[2] >= 0.0f && rgba[2] <= 1.0f)) {
         return ret;
     }
 
     BYTE r = static_cast<BYTE>(std::lround(rgba[0] * 255.0f));
     BYTE g = static_cast<BYTE>(std::lround(rgba[1] * 255.0f));
     BYTE b = static_cast<BYTE>(std::lround(rgba[2] * 255.0f));
-    DWORD persisted = ResolvePersistedInkColor(UseColorMap_Fn(), RGB(r, g, b));
+    DWORD persisted = ResolvePersistedInkColor(colorMap, RGB(r, g, b));
     DWORD mapped = LookupInkRemap(persisted);
     if (mapped != kNoColor) {
         rgba[0] = GetRValue(mapped) / 255.0f;
@@ -537,7 +583,7 @@ DWORD ParseHexColor(PCWSTR raw, PCWSTR settingName) {
         return kNoColor;
     }
 
-    unsigned long rgb = wcstoul(text, nullptr, 16);
+    unsigned long rgb = std::wcstoul(text, nullptr, 16);
     return RGB(rgb >> 16, (rgb >> 8) & 0xFF, rgb & 0xFF);
 }
 
@@ -599,12 +645,15 @@ void LoadSettings() {
         }
     }
 
-    AcquireSRWLockExclusive(&g_settingsLock);
-    g_extraInkRemaps = std::move(extraInk);
-    g_extraTextRemaps = std::move(extraText);
-    bool hasInk = !g_extraInkRemaps.empty();
-    bool hasText = !g_extraTextRemaps.empty();
-    ReleaseSRWLockExclusive(&g_settingsLock);
+    bool hasInk;
+    bool hasText;
+    {
+        ScopedSRWLockExclusive guard(&g_settingsLock);
+        g_extraInkRemaps = std::move(extraInk);
+        g_extraTextRemaps = std::move(extraText);
+        hasInk = !g_extraInkRemaps.empty();
+        hasText = !g_extraTextRemaps.empty();
+    }
 
     g_blackInkColor.store(blackInk, std::memory_order_relaxed);
     g_blackTextColor.store(blackText, std::memory_order_relaxed);
@@ -685,6 +734,10 @@ BOOL Wh_ModInit() {
          true},
         {{L"?UseColorMap@ColorMap@OneNote@@YAAEAUAColorMap@12@XZ"},
          &UseColorMap_Fn,
+         nullptr,
+         true},
+        {{L"??_7DarkModeColorMap@ColorMap@OneNote@@6B@"},
+         &DarkModeColorMap_vftable,
          nullptr,
          true},
         {{L"?GetMappedColorFromPersistedColor@DarkModeColorMap@ColorMap@"
