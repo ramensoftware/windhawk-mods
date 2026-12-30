@@ -2,9 +2,9 @@
 // @id              native-minimize-animation-fix
 // @name            Native Minimize Animation Fix
 // @name:zh-CN      原生最小化动画修复
-// @description     Fixes incorrect minimize animation destinations for uncombined taskbar buttons.
-// @description:zh-CN 修复任务栏按钮设为从不合并时的窗口最小化动画落点错误。
-// @version         0.2.7
+// @description     Fixes incorrect native minimize animation destinations on the Windows 11 taskbar.
+// @description:zh-CN 修复 Windows 11 任务栏的原生最小化动画落点。
+// @version         0.2.8
 // @author          TimePineapple
 // @github          https://github.com/TimePineapple
 // @include         explorer.exe
@@ -16,9 +16,9 @@
 /*
 # Native Minimize Animation Fix / 原生最小化动画修复
 
-With taskbar buttons set to **Never combine**, several windows can minimize toward the same button. This mod sends each window toward its own button while keeping the native Windows animation.
+After opening about six or seven apps in Windows 11, minimize animations usually head toward the wrong place on the taskbar. This mod directs the animation to the visible window button or combined app button while keeping the native Windows animation.
 
-任务栏按钮设为**从不合并**时，多个窗口最小化时可能会飞向同一个按钮。这个 Mod 修正动画落点，让每个窗口飞向自己的按钮，同时保留 Windows 原生动画。
+Windows 11 打开约六七个程序后，窗口的最小化动画通常会飞向任务栏上的错误位置。这个 Mod 将动画导向当前可见的窗口按钮或应用组按钮，并保留 Windows 原生动画。
 
 ## Before and after / 修复前后
 
@@ -32,19 +32,20 @@ With taskbar buttons set to **Never combine**, several windows can minimize towa
 
 ![After the fix / 修复后](https://raw.githubusercontent.com/TimePineapple/Native_Minimize_Animation_Fix/main/assets/after.preview.gif)
 
-*Each window minimizes toward its own button, even when two windows belong to the same app. / 即使两个窗口属于同一个应用，最小化时也会分别飞向各自的按钮。*
+*With buttons expanded, each window minimizes toward its own button. / 按钮展开时，每个窗口最小化都飞向自己的按钮。*
 
 ## English
 
 ### How it works
 
-The mod looks up the visible taskbar button for the window handle (HWND) and measures its current position. It corrects a one-pixel-wide target, a target centered outside the button, or an oversized group rectangle. If the match is ambiguous, Windows keeps its original coordinates.
+The mod looks for the visible button that matches the window handle (HWND). For combined buttons, it matches the native task group's AppID to the visible group button. It measures the current button and corrects the horizontal destination when the original rectangle is one pixel wide, centered outside the button, or wider than the button and encompasses it. Windows keeps its original coordinates when a unique visible button cannot be identified.
 
 The mod changes only the destination rectangle. Windows still controls the timing, easing, scale and opacity of the minimize and restore animations.
 
 ### Compatibility
 
 - **Tested only on** Windows 11 25H2 (build 26200.8655, x64) with the default taskbar and 100% scaling on the primary display. Other Windows versions have not been tested.
+- **Centered taskbar (0.2.8)** — Verified at 100% scaling with Always combine, Never combine, and the automatic transition in When taskbar is full.
 - **Tested setup (0.2.1)** — Never combine, primary display at 100% scaling, with Remove Taskbar Window Suffixes enabled. The mod matches window handles independently of titles.
 - **Known limits** — Multiple monitors and higher scaling factors still need testing. A hidden or unavailable button can leave the original destination in place.
 
@@ -56,13 +57,14 @@ The mod detects the taskbar automatically when the layout updates or buttons app
 
 ### 工作原理
 
-Mod 根据窗口句柄（HWND）找到对应的可见按钮，实时测量按钮位置。当原始目标只有 1 像素宽、中心落在按钮外，或整个窗口组共用一个过宽的矩形时，Mod 会修正落点。无法唯一匹配时保留原始坐标。
+Mod 优先按窗口句柄（HWND）查找可见的独立按钮。按钮合并时，按 Windows 原生任务组的 AppID 匹配可见组按钮。Mod 实时测量按钮位置，在原始目标只有 1 像素宽、中心落在按钮外，或用过宽的矩形包住按钮时修正横向落点。无法唯一确认可见按钮时，沿用 Windows 原始坐标。
 
 Mod 只改写目标矩形。最小化和还原动画的时长、曲线、缩放和透明度仍由 Windows 控制。
 
 ### 兼容性
 
 - **测试环境** — 仅在 Windows 11 25H2（Build 26200.8655，x64）上测试过，使用默认任务栏，主屏缩放为 100%。其他 Windows 版本尚未验证。
+- **居中任务栏（0.2.8）** — 在 100% 缩放下验证了「始终合并」「从不」以及「任务栏已满时」触发自动合并前后的落点。
 - **实测环境（0.2.1）** — 任务栏按钮从不合并，主屏缩放 100%，已启用 Remove Taskbar Window Suffixes。窗口匹配使用 HWND，标题后缀变化不会影响这一匹配步骤。
 - **已知限制** — 多屏和更高缩放比例仍待验证。按钮隐藏或暂时无法读取时，动画可能沿用原来的落点。
 
@@ -87,6 +89,8 @@ Mod 只改写目标矩形。最小化和还原动画的时长、曲线、缩放�
 #include <climits>
 #include <cmath>
 #include <cwchar>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 
 namespace {
@@ -250,6 +254,7 @@ struct Match {
     unsigned offscreen = 0;
     unsigned budget = 512;
     bool hit = false;
+    bool grouped = false;
     RECT local{};
     RECT button{};
     POINT origin{};
@@ -291,7 +296,8 @@ bool MeasureButton(const FrameworkElement& button, Match& match) {
     return !IsRectEmpty(&match.local);
 }
 
-bool ReadButtons(const DependencyObject& node, Match& match, ButtonIndex* index, unsigned depth = 0) {
+bool ReadButtons(const DependencyObject& node, Match& match, ButtonIndex* index,
+                 std::wstring_view groupId = {}, unsigned depth = 0) {
     if (!node || !match.budget || depth > 32) return false;
     --match.budget;
     if (winrt::get_class_name(node) == L"Taskbar.TaskListButton") {
@@ -301,9 +307,8 @@ bool ReadButtons(const DependencyObject& node, Match& match, ButtonIndex* index,
         auto peer = FrameworkElementAutomationPeer::FromElement(button);
         if (!peer) peer = FrameworkElementAutomationPeer::CreatePeerForElement(button);
         if (!peer) return false;
-        const HWND window = ButtonWindow(peer);
-        if (!window) return true;
-        if (index) {
+        const HWND window = groupId.empty() ? ButtonWindow(peer) : nullptr;
+        if (index && window) {
             // An empty reference marks a duplicate HWND that requires a full scan.
             // 空弱引用标记重复的 HWND，查询该窗口时需要完整扫描。
             auto [entry, inserted] = index->buttons.try_emplace(window);
@@ -313,9 +318,11 @@ bool ReadButtons(const DependencyObject& node, Match& match, ButtonIndex* index,
                 entry->second = nullptr;
             }
         }
-        if (window != match.window) return true;
-        // An offscreen element can share the HWND of the visible button. Keep scanning.
-        // 屏幕外元素可能与可见按钮共用同一 HWND，继续扫描。
+        const bool matchesId = groupId.empty() ? window == match.window :
+                               std::wstring_view(peer.GetAutomationId()) == groupId;
+        if (!matchesId) return true;
+        // Offscreen peers can share an identity with the visible button.
+        // 屏幕外元素可能与可见按钮共用同一个标识。
         if (peer.IsOffscreen()) {
             ++match.offscreen;
             return true;
@@ -324,7 +331,8 @@ bool ReadButtons(const DependencyObject& node, Match& match, ButtonIndex* index,
     }
     const int count = VisualTreeHelper::GetChildrenCount(node);
     for (int i = 0; i < count; ++i) {
-        if (!ReadButtons(VisualTreeHelper::GetChild(node, i), match, index, depth + 1)) return false;
+        if (!ReadButtons(VisualTreeHelper::GetChild(node, i), match, index, groupId, depth + 1))
+            return false;
     }
     return true;
 }
@@ -381,26 +389,41 @@ bool ToScreen(const RECT& local, const RECT& client, POINT origin,
     return true;
 }
 
-bool OnTaskbar(Match& match, HMONITOR monitor) {
-    if (!monitor || !IsWindow(match.window)) return false;
+HWND FindOwningTray(HMONITOR monitor, bool grouped) {
+    const DWORD thread = GetCurrentThreadId();
+    HWND target = nullptr;
+    bool ownsTray = false;
     for (const auto name : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
         HWND tray = nullptr;
         while ((tray = FindWindowExW(nullptr, tray, name, nullptr))) {
-            if (GetWindowThreadProcessId(tray, nullptr) != GetCurrentThreadId() ||
-                MonitorFromWindow(tray, MONITOR_DEFAULTTONULL) != monitor) continue;
-            constexpr auto bridge = L"Windows.UI.Composition.DesktopWindowContentBridge";
-            const HWND island = FindWindowExW(tray, nullptr, bridge, nullptr);
-            if (!island || FindWindowExW(tray, island, bridge, nullptr) ||
-                GetWindowThreadProcessId(island, nullptr) != GetCurrentThreadId()) return false;
-            RECT bounds{}, client{};
-            if (!GetWindowRect(tray, &bounds) || !GetClientRect(island, &client) ||
-                !ClientToScreen(island, &match.origin)) return false;
-            match.dpi = GetDpiForWindow(tray);
-            return match.dpi != 0 && ToScreen(match.local, client, match.origin, bounds, match.button) &&
-                   match.button.right - match.button.left >= MulDiv(16, match.dpi, 96);
+            if (GetWindowThreadProcessId(tray, nullptr) != thread) continue;
+            // A group AppID can occur on both trays when they share a frame thread.
+            // 两条任务栏共用框架线程时，可能同时显示同一个组 AppID。
+            if (grouped && ownsTray) return nullptr;
+            ownsTray = true;
+            if (MonitorFromWindow(tray, MONITOR_DEFAULTTONULL) == monitor) {
+                if (!grouped) return tray;
+                target = tray;
+            }
         }
     }
-    return false;
+    return target;
+}
+
+bool OnTaskbar(Match& match, HMONITOR monitor) {
+    if (!monitor || !IsWindow(match.window)) return false;
+    const HWND tray = FindOwningTray(monitor, match.grouped);
+    if (!tray) return false;
+    constexpr auto bridge = L"Windows.UI.Composition.DesktopWindowContentBridge";
+    const HWND island = FindWindowExW(tray, nullptr, bridge, nullptr);
+    if (!island || FindWindowExW(tray, island, bridge, nullptr) ||
+        GetWindowThreadProcessId(island, nullptr) != GetCurrentThreadId()) return false;
+    RECT bounds{}, client{};
+    if (!GetWindowRect(tray, &bounds) || !GetClientRect(island, &client) ||
+        !ClientToScreen(island, &match.origin)) return false;
+    match.dpi = GetDpiForWindow(tray);
+    return match.dpi != 0 && ToScreen(match.local, client, match.origin, bounds, match.button) &&
+           match.button.right - match.button.left >= MulDiv(16, match.dpi, 96);
 }
 
 bool NeedsHorizontalCorrection(const RECT& raw, const RECT& button) {
@@ -412,7 +435,8 @@ bool NeedsHorizontalCorrection(const RECT& raw, const RECT& button) {
             raw.right - raw.left > button.right - button.left + 2);
 }
 
-const wchar_t* Resolve(Match& match, HMONITOR monitor, const RECT& raw, POINTS* output) noexcept {
+const wchar_t* Resolve(Match& match, HMONITOR monitor, const RECT& raw, POINTS* output,
+                       std::wstring_view groupId) noexcept {
     try {
         ButtonIndex* cache = nullptr;
         auto frame = CurrentFrame(cache);
@@ -420,7 +444,18 @@ const wchar_t* Resolve(Match& match, HMONITOR monitor, const RECT& raw, POINTS* 
         // A thread can host multiple trays. Only index a single-tray layout.
         // 同一个线程可能承载多个任务栏，只在单任务栏布局下使用索引。
         if (cache && FindWindowW(L"Shell_SecondaryTrayWnd", nullptr)) cache = nullptr;
+        const auto epoch = generation.load();
         if (!FindButton(frame, match, cache)) return L"incomplete";
+        if (!match.matches && !groupId.empty()) {
+            // Scan the current layout so switching combine modes cannot reuse an old group button.
+            // 扫描当前布局，切换合并模式后不会复用旧的组按钮。
+            Match groupMatch{match.window};
+            if (!ReadButtons(frame, groupMatch, nullptr, groupId) || generation.load() != epoch)
+                return L"incomplete";
+            groupMatch.grouped = groupMatch.matches == 1;
+            groupMatch.offscreen += match.offscreen;
+            match = groupMatch;
+        }
         if (match.matches != 1) return match.offscreen ? L"offscreen-only" : L"no-window-id";
         if (!OnTaskbar(match, monitor)) return L"outside-tray";
         if (raw.top != match.button.top || raw.bottom != match.button.bottom)
@@ -438,6 +473,9 @@ const wchar_t* Resolve(Match& match, HMONITOR monitor, const RECT& raw, POINTS* 
 
 using HandleMinRect = void(WINAPI*)(void*, HWND, POINTS*);
 using GetMinRect = HRESULT(WINAPI*)(void*, void*, void*, RECT*);
+using GetTaskGroupAppId = PCWSTR(WINAPI*)(void*);
+GetTaskGroupAppId getTaskGroupAppId;
+void* taskGroupVtable;
 HandleMinRect originalHandle;
 GetMinRect originalSingle;
 GetMinRect originalMulti;
@@ -447,8 +485,34 @@ struct Query {
     unsigned id;
     unsigned count;
     HRESULT lastResult;
+    bool groupObserved = false;
+    void* group = nullptr;
+    void* item = nullptr;
+    std::wstring groupId;
 };
 thread_local Query* active;
+
+void CaptureGroup(Query& query, void* group, void* item) noexcept {
+    if (query.groupObserved) {
+        if (query.group != group || query.item != item) query.groupId.clear();
+        return;
+    }
+    query.groupObserved = true;
+    query.group = group;
+    query.item = item;
+    if (!group || !item || !getTaskGroupAppId || !taskGroupVtable ||
+        *static_cast<void* const*>(group) != taskGroupVtable) return;
+    // Read only the known ITaskGroup implementation and copy its borrowed AppID here.
+    // 只读取已知的 ITaskGroup 实现，并在这里复制它持有的 AppID。
+    if (PCWSTR appId = getTaskGroupAppId(group); appId && *appId) {
+        try {
+            query.groupId = L"Appid: ";
+            query.groupId += appId;
+        } catch (...) {
+            query.groupId.clear();
+        }
+    }
+}
 
 HRESULT ObserveList(GetMinRect original, const wchar_t* kind, void* list,
                     void* group, void* item, RECT* output) {
@@ -456,6 +520,7 @@ HRESULT ObserveList(GetMinRect original, const wchar_t* kind, void* list,
     if (active) {
         ++active->count;
         active->lastResult = result;
+        if (result == S_OK && output) CaptureGroup(*active, group, item);
         const RECT rect = result == S_OK && output ? *output : RECT{};
         Wh_Log(L"MinRect #%u %s group=%p item=%p hr=%08lX rect=(%ld,%ld,%ld,%ld)",
                active->id, kind, group, item, static_cast<unsigned long>(result),
@@ -490,12 +555,12 @@ void WINAPI Handle(void* band, HWND window, POINTS* output) {
     const bool canResolve = viewState == ViewState::Ready && !stopping &&
                             query.count && query.lastResult == S_OK && pid;
     const wchar_t* action = canResolve
-                               ? Resolve(match, monitor, rect, output) : L"native-fallback";
+                               ? Resolve(match, monitor, rect, output, query.groupId) : L"native-fallback";
     active = nullptr;
     Wh_Log(L"MinRect #%u tick=%llu hwnd=%p pid=%lu monitor=%p windowDpi=%u calls=%u "
            L"raw=(%ld,%ld,%ld,%ld) final=(%d,%d,%d,%d) path=%s action=%s "
            L"buttons=%u offscreen=%u matches=%u trayDpi=%u button=(%ld,%ld,%ld,%ld) thread=%lu "
-           L"local=(%ld,%ld,%ld,%ld) origin=(%ld,%ld) lookup=%s %s",
+           L"local=(%ld,%ld,%ld,%ld) origin=(%ld,%ld) lookup=%s target=%s %s",
            query.id, GetTickCount64(), window, pid, monitor, GetDpiForWindow(window), query.count,
            rect.left, rect.top, rect.right, rect.bottom,
            output[0].x, output[0].y, output[1].x, output[1].y, path, action,
@@ -503,7 +568,7 @@ void WINAPI Handle(void* band, HWND window, POINTS* output) {
            match.button.right, match.button.bottom, GetCurrentThreadId(),
            match.local.left, match.local.top, match.local.right, match.local.bottom,
            match.origin.x, match.origin.y,
-           match.hit ? L"index" : L"scan",
+           match.hit ? L"index" : L"scan", match.grouped ? L"group" : L"window",
            wcscmp(action, L"corrected") == 0 ? L"Corrected / 已修正" : L"Native / 保留原值");
 }
 
@@ -658,6 +723,8 @@ BOOL Wh_ModInit() {
          &originalSingle, Single},
         {{L"?GetMinRect@CTaskListWndMulti@@UEAAJPEAUITaskGroup@@PEAUITaskItem@@PEAUtagRECT@@@Z"},
          &originalMulti, Multi},
+        {{L"?GetAppID@CTaskGroup@@UEAAPEBGXZ"}, &getTaskGroupAppId, nullptr, true},
+        {{L"??_7CTaskGroup@@6BITaskGroup@@@"}, &taskGroupVtable, nullptr, true},
     };
     const auto options = SymbolOptions();
     if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks), &options)) {
