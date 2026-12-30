@@ -210,10 +210,8 @@ void LogException(const char* functionName);
 // The visible task list buttons in ItemsRepeater item order. This avoids
 // layout-position assumptions that do not hold for vertical or multi-row
 // taskbars.
-std::vector<FrameworkElement> GetOrderedButtons(const FrameworkElement& taskbarRepeater,
-                                                bool* isVerticalOut) {
+std::vector<FrameworkElement> GetOrderedButtons(const FrameworkElement& taskbarRepeater) {
     std::vector<FrameworkElement> buttons;
-    if (isVerticalOut) *isVerticalOut = false;
 
     auto repeater =
         taskbarRepeater.try_as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>();
@@ -807,16 +805,12 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
             );
         }
 
-        bool isVertical = false;
-        auto buttons = GetOrderedButtons(taskbarRepeater, &isVertical);
+        auto buttons = GetOrderedButtons(taskbarRepeater);
 
         if (buttons.empty()) {
             Wh_Log(L"UpdateAllTaskbarNumbers: No valid buttons found, skipping");
             return;
         }
-
-        Wh_Log(L"UpdateAllTaskbarNumbers: Found %zu taskbar buttons (%s)",
-               buttons.size(), isVertical ? L"vertical" : L"horizontal");
 
         // Clean up buttons no longer present
         std::unordered_set<FrameworkElement> currentButtons;
