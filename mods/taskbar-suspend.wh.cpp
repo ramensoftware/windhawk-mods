@@ -2,7 +2,7 @@
 // @id              taskbar-suspend
 // @name            Taskbar Suspend
 // @description     Adds "Suspend process" and "Resume process" to the right-click menu of apps on the Windows 11 taskbar
-// @version         0.1.3
+// @version         1.0.0
 // @author          DarkionAvey
 // @github          https://github.com/DarkionAvey
 // @include         explorer.exe
@@ -69,11 +69,20 @@ Report bugs in the mod's main repository [Here](https://github.com/DarkionAvey/w
 #undef GetCurrentTime
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.System.h>
+#include <winrt/Windows.UI.h>
+#include <winrt/Windows.UI.Core.h>
+#include <winrt/Windows.UI.Xaml.h>
+#include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
-#include <winrt/Windows.UI.Xaml.Interop.h>
+#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Windows.UI.Xaml.Input.h>
+#include <winrt/Windows.UI.Xaml.Media.Animation.h>
+#include <winrt/Windows.UI.Xaml.Media.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <condition_variable>
 #include <deque>
 #include <functional>
@@ -107,12 +116,33 @@ struct Call {
     Call& operator=(const Call&) = delete;
 };
 
+// Held by every XAML handler. XAML keeps a handler while it runs, and releases it
+// some time after it was taken off or its element is gone. That release is code
+// of the mod too, and no Call covers it.
+std::atomic<unsigned> g_handlers{0};
+
+struct Handler {
+    Handler() { g_handlers.fetch_add(1); }
+    Handler(const Handler&) { g_handlers.fetch_add(1); }
+    ~Handler() { g_handlers.fetch_sub(1); }
+    Handler& operator=(const Handler&) = delete;
+};
+
 // Returns once no thread will return into the mod. It polls because a thread
 // that has to signal would still be running mod code while it does.
-void Drain() {
-    while (g_calls.load()) {
+void Await(const std::atomic<unsigned>& count) {
+    while (count.load()) {
         Sleep(1);
     }
+}
+
+// Keeps the mod's code in memory for good.
+std::atomic<bool> g_pinned{false};
+
+void Pin() {
+    g_pinned = true;
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&Pin), &module);
 }
 
 }  // namespace lifetime
@@ -773,6 +803,7 @@ public:
     // The menu of a button with these windows is about to open.
     void SetTarget(std::vector<HWND> windows) {
         std::lock_guard lock(m_mutex);
+        Wh_Log(L"Right-click on a button with %zu windows", windows.size());
         m_target = std::move(windows);
         m_plan.reset();
         m_token = m_token >= kLastToken ? 1 : m_token + 1;
@@ -795,6 +826,8 @@ private:
             token = m_token;
         }
         app::Plan plan = app::MakePlan(target);
+        Wh_Log(L"The menu asked: %zu of its apps can be %s", plan.processes.size(),
+               plan.action == app::Action::Resume ? L"resumed" : L"suspended");
         std::lock_guard lock(m_mutex);
         if (token != m_token) {
             return {};  // Another menu opened meanwhile; it asks for itself.
@@ -914,12 +947,17 @@ HWND FindServer(DWORD explorerPid) {
 constexpr UINT kQueryLimit = 250;
 
 Offer Query(HWND server) {
-    DWORD_PTR result = 0;
-    if (!server || !QueryMessage() ||
-        !SendMessageTimeoutW(server, QueryMessage(), 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, kQueryLimit, &result)) {
+    if (!server || !QueryMessage()) {
         return {};
     }
-    return Decode(result);
+    DWORD_PTR result = 0;
+    const ULONGLONG start = GetTickCount64();
+    const bool answered = SendMessageTimeoutW(server, QueryMessage(), 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, kQueryLimit, &result);
+    const DWORD error = answered ? 0 : GetLastError();
+    const Offer offer = Decode(answered ? result : 0);
+    Wh_Log(L"Explorer %s after %llu ms (error %u): %s", answered ? L"answered" : L"did not answer", GetTickCount64() - start, error,
+           offer ? offer.action == app::Action::Resume ? L"Resume" : L"Suspend" : L"no item");
+    return offer;
 }
 
 bool Run(HWND server, const Offer& offer) {
@@ -933,9 +971,9 @@ bool Run(HWND server, const Offer& offer) {
 // ---------------------------------------------------------------------------
 namespace menu {
 
+namespace xaml = winrt::Windows::UI::Xaml;
+namespace controls = winrt::Windows::UI::Xaml::Controls;
 using winrt::Windows::Foundation::IInspectable;
-using winrt::Windows::UI::Xaml::Controls::ItemClickEventArgs;
-using winrt::Windows::UI::Xaml::Interop::IBindableVector;
 
 // "Suspend process" and "Resume process" as Resource Monitor names them, in
 // the user's language: strings of wdc.dll.
@@ -953,6 +991,9 @@ std::wstring LoadText(app::Action action) {
     wchar_t text[256]{};
     const int length = LoadStringW(module, action == app::Action::Resume ? kResumeText : kSuspendText, text, ARRAYSIZE(text));
     FreeLibrary(module);
+    if (length <= 0) {
+        Wh_Log(L"The text of the item is missing from wdc.dll");
+    }
     return std::wstring(text, length > 0 ? length : 0);
 }
 
@@ -962,308 +1003,694 @@ const wchar_t* GlyphOf(app::Action action) {
     return action == app::Action::Resume ? L"\uE768" : L"\uE769";
 }
 
-// JumpViewUI.dll is C++/CX: a String^ is an HSTRING, a returned one belongs to
-// the caller, and object parameters are borrowed interface pointers.
-using Initialize_t = void (*)(void* viewModel, void* jumpList, void* session);
-using SetSystemItems_t = void (*)(void* viewModel, void* items);
-using GetText_t = void* (*)(void* item);
-using OnItemClicked_t = void (*)(void* frame, void* sender, void* args);
+// JumpViewUI.dll is C++/CX: object parameters are borrowed interface pointers.
+using OnContentsChanged_t = void (*)(void* frame, void* sender, void* args);
 using DismissView_t = void (*)(void* frame, bool completed);
+using UpdateWindowProperties_t = void (*)(void* frame);
 
-Initialize_t Initialize_Original;
-SetSystemItems_t SetSystemItems_Original;
-GetText_t CloseDisplayName_Original;
-GetText_t CloseGlyph_Original;
-GetText_t EndTaskDisplayName_Original;
-OnItemClicked_t OnItemClicked_Original;
+OnContentsChanged_t OnContentsChanged_Original;
 DismissView_t DismissView_Original;
+UpdateWindowProperties_t UpdateWindowProperties;
 
-// The menu's items are view models over private types that cannot be created
-// from outside. So the menu's own code builds its list twice: the "Close
-// window" item of the first list becomes ours, and is put into the second.
+// The interface that the page has at its start, so that a pointer to it is also
+// the pointer that the functions above take.
+// It is the same in every Windows version from 10 22H2 to 11 26H1. Not all of
+// them have a symbol for it.
+GUID g_frameInterface{0x3ADB4506, 0x3EB3, 0x3465, {0xBC, 0x6F, 0x63, 0x9A, 0x69, 0xA2, 0xAF, 0xBD}};
+
+// Our item: a button of our own above "End task", or else above "Close window".
+// The row below it gets a wider margin, and the button lies over that gap. It is
+// a child of the list's footer, which takes no space itself. Windows' commands
+// are not touched, and nothing of ours is inside a row that could run them.
 struct Item {
-    void* model = nullptr;  // CloseWindowSystemItem: the hooked text getters' this.
-    winrt::weak_ref<IInspectable> view;  // SystemItemViewModel, owns the model.
-    winrt::weak_ref<IInspectable> list;
+    void* frame = nullptr;  // The menu's page. Alive while `page` is.
+    winrt::weak_ref<xaml::FrameworkElement> page;
+    winrt::weak_ref<controls::ListViewBase> list;
+    winrt::weak_ref<controls::Canvas> layer;
+    winrt::weak_ref<controls::Button> button;
+    winrt::weak_ref<controls::ListViewItem> below;  // The row with the gap.
+    IInspectable margin{nullptr};  // Its own margin before, if it had one.
+    double gap = 0;  // What its top margin got more.
+    winrt::event_token click{}, focus{}, layout{};
+    winrt::event_token keys{};  // Of the list.
     link::Offer offer;
-    std::wstring text;
+    HWND window = nullptr;  // Of its thread, for unloading.
     DWORD thread = 0;
+    bool leaving = false;  // Being removed, or a part of that failed.
 };
 
-struct Build {
-    enum class Pass { Harvest, Insert } pass = Pass::Harvest;
-    Item item;
-    IInspectable view{nullptr};
-    bool hasEndTask = false;
-};
-thread_local Build* t_build = nullptr;
-
+// The mod's unloading reads the threads; everything else is only used on the
+// thread of the menu.
 [[clang::no_destroy]] std::mutex g_itemsMutex;
 [[clang::no_destroy]] std::vector<Item> g_items;
 std::atomic<bool> g_stopping{false};
 
 HWND Server() {
     const HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
-    return taskbar ? link::FindServer(app::WindowProcess(taskbar)) : nullptr;
+    const HWND server = taskbar ? link::FindServer(app::WindowProcess(taskbar)) : nullptr;
+    if (!server) {
+        Wh_Log(L"%s", taskbar ? L"The mod is not running in Explorer" : L"No taskbar");
+    }
+    return server;
 }
 
-// Our item with this model. An entry whose view is gone is dropped first: a
-// new, ordinary item may have been given the same address.
-std::optional<Item> FindByModel(void* model) {
+// The item of this thread that matches. None while it is removed or the mod is
+// unloading: the handlers then do nothing.
+template <typename Match>
+std::optional<Item> FindItem(const Match& match) {
     std::lock_guard lock(g_itemsMutex);
-    std::erase_if(g_items, [](const Item& item) { return !item.view.get(); });
-    const auto found = std::ranges::find(g_items, model, &Item::model);
+    if (g_stopping) {
+        return std::nullopt;
+    }
+    const auto found = std::ranges::find_if(g_items, [&](const Item& item) { return item.thread == GetCurrentThreadId() && !item.leaving && match(item); });
     return found == g_items.end() ? std::nullopt : std::optional(*found);
 }
 
-std::optional<Item> FindByView(const IInspectable& view) {
-    std::lock_guard lock(g_itemsMutex);
-    const auto found = std::ranges::find_if(g_items, [&](const Item& item) {
-        const IInspectable ours = item.view.get();
-        return ours && ours == view;
-    });
-    return found == g_items.end() ? std::nullopt : std::optional(*found);
+std::optional<Item> FindItem(const controls::Button& button) {
+    return FindItem([&](const Item& item) { return item.button.get() == button; });
 }
 
-void* ToOwnedString(std::wstring_view text) {
-    return winrt::detach_abi(winrt::hstring(text));
-}
-
-// The item whose text the menu asks for, if it is ours. While the first list
-// is built, that is the item being constructed (it reads its text for the
-// tooltip).
-std::optional<Item> OurItem(void* model) {
-    if (t_build && t_build->pass == Build::Pass::Harvest) {
-        t_build->item.model = model;
-        return t_build->item;
-    }
-    return FindByModel(model);
-}
-
-void* CloseDisplayName_Hook(void* model) {
-    const lifetime::Call call;
-    const auto item = OurItem(model);
-    return item ? ToOwnedString(item->text) : CloseDisplayName_Original(model);
-}
-
-void* CloseGlyph_Hook(void* model) {
-    const lifetime::Call call;
-    const auto item = OurItem(model);
-    return item ? ToOwnedString(GlyphOf(item->offer.action)) : CloseGlyph_Original(model);
-}
-
-void* EndTaskDisplayName_Hook(void* model) {
-    const lifetime::Call call;
-    if (t_build) {
-        t_build->hasEndTask = true;
-    }
-    return EndTaskDisplayName_Original(model);
-}
-
-IBindableVector AsVector(void* items) {
-    IInspectable object{nullptr};
-    winrt::copy_from_abi(object, items);
-    return object ? object.try_as<IBindableVector>() : nullptr;
-}
-
-// Takes the last item, "Close window", from the first list.
-void Harvest(Build& build, void* items) {
-    const IBindableVector list = AsVector(items);
-    if (list && build.item.model && list.Size()) {
-        build.view = list.GetAt(list.Size() - 1);
-    }
-}
-
-// Puts our item above "End task" when the menu has it, else above "Close
-// window". The menu has not seen the list yet, so nothing moves on the screen.
-void Insert(Build& build, void* items) {
-    const IBindableVector list = AsVector(items);
-    if (!list) {
+// Gives the row below the item its own margin back.
+void CloseGap(const Item& item) {
+    const auto below = item.below.get();
+    if (!below) {
         return;
     }
-    const uint32_t below = build.hasEndTask ? 2 : 1;
-    const uint32_t size = list.Size();
-    build.item.view = build.view;
-    build.item.list = list.as<IInspectable>();
-    build.item.thread = GetCurrentThreadId();
-    {
-        std::lock_guard lock(g_itemsMutex);
-        if (g_stopping) {
+    const auto property = xaml::FrameworkElement::MarginProperty();
+    if (item.margin == xaml::DependencyProperty::UnsetValue()) {
+        below.ClearValue(property);
+    } else {
+        below.SetValue(property, item.margin);
+    }
+}
+
+// Takes an item out of its menu. The handlers go too: XAML can keep a removed
+// element for a while, and they are code of the mod. A part that fails does not
+// stop the others. The item then keeps what is left to do, and this is false.
+bool Remove(Item& item) {
+    bool complete = true;
+    const auto part = [&](const auto& undo) {
+        try {
+            undo();
+        } catch (const winrt::hresult_error& error) {
+            Wh_Log(L"Removing a part of the item failed: %08X", static_cast<unsigned>(error.code().value));
+            complete = false;
+        }
+    };
+    const auto list = item.list.get();
+    const auto button = item.button.get();
+    const auto revoke = [&](const auto& element, winrt::event_token& token, const auto& undo) {
+        if (element && token) {
+            part([&] {
+                undo(token);
+                token = {};
+            });
+        }
+    };
+    revoke(list, item.keys, [&](const auto& token) { list.PreviewKeyDown(token); });
+    revoke(button, item.click, [&](const auto& token) { button.Click(token); });
+    revoke(button, item.focus, [&](const auto& token) { button.GettingFocus(token); });
+    revoke(button, item.layout, [&](const auto& token) { button.LayoutUpdated(token); });
+    part([&] {
+        const auto layer = item.layer.get();
+        if (!list || !layer) {
             return;
         }
-        std::erase_if(g_items, [](const Item& item) { return !item.view.get(); });
-        g_items.push_back(build.item);
-    }
-    list.InsertAt(size > below ? size - below : 0, build.view);
-}
-
-void SetSystemItems_Hook(void* viewModel, void* items) {
-    const lifetime::Call call;
-    if (Build* build = t_build) {
-        try {
-            if (build->pass == Build::Pass::Harvest) {
-                Harvest(*build, items);
-                return;  // The menu never shows the first list.
-            }
-            if (build->view) {
-                Insert(*build, items);
-            }
-        } catch (const winrt::hresult_error& error) {
-            Wh_Log(L"Menu list failed: %08X", static_cast<unsigned>(error.code().value));
-            if (build->pass == Build::Pass::Harvest) {
-                build->view = nullptr;
-                return;
-            }
+        if (list.Footer() == layer) {
+            list.Footer(nullptr);
+        } else if (list.Header() == layer) {
+            list.Header(nullptr);
         }
-    }
-    SetSystemItems_Original(viewModel, items);
+    });
+    part([&] {
+        CloseGap(item);
+        item.below = nullptr;
+    });
+    return complete;
 }
 
-void Initialize_Hook(void* viewModel, void* jumpList, void* session) {
-    const lifetime::Call call;
-    Build build;
-    build.item.offer = t_build || g_stopping ? link::Offer{} : link::Query(Server());
-    if (build.item.offer) {
-        build.item.text = LoadText(build.item.offer.action);
-    }
-    if (build.item.text.empty()) {
-        Initialize_Original(viewModel, jumpList, session);
-        return;
-    }
-    struct Current {
-        explicit Current(Build* build) { t_build = build; }
-        ~Current() { t_build = nullptr; }
-    } current(&build);
-    Initialize_Original(viewModel, jumpList, session);
-    build.pass = Build::Pass::Insert;
-    build.hasEndTask = false;
-    Initialize_Original(viewModel, jumpList, session);
-}
-
-// True when the click was on our item.
-bool HandleClick(const IInspectable& clicked) {
-    const auto item = clicked ? FindByView(clicked) : std::nullopt;
-    if (!item) {
-        return false;
-    }
-    if (!link::Run(Server(), item->offer)) {
-        Wh_Log(L"Explorer did not take the click: %u", GetLastError());
-    }
-    return true;
-}
-
-void OnItemClicked_Hook(void* frame, void* sender, void* args) {
-    const lifetime::Call call;
-    bool handled = false;
-    try {
-        ItemClickEventArgs click{nullptr};
-        winrt::copy_from_abi(click, args);
-        handled = click && HandleClick(click.ClickedItem());
-    } catch (const winrt::hresult_error& error) {
-        Wh_Log(L"Menu click failed: %08X", static_cast<unsigned>(error.code().value));
-    }
-    if (handled) {
-        DismissView_Original(frame, true);  // As after "Close window".
-    } else {
-        OnItemClicked_Original(frame, sender, args);
-    }
-}
-
-// Takes this thread's items out of their menus. Without the hooks they would
-// be ordinary "Close window" items.
-void RemoveItemsOfThisThread() {
+// Removes this thread's items, or only the one of this page, and forgets the
+// items of menus that are gone. A button that XAML still keeps has handlers of
+// the mod, so it stays listed for unloading even without its list. So does an
+// item that could not be removed completely, for the next try; the result is then
+// false. A menu that is not about to be filled again has to be resized, or it
+// keeps the space of the item.
+bool RemoveItems(void* frame, bool resize) {
+    const auto ofThisThread = [](const Item& item) { return item.thread == GetCurrentThreadId(); };
     std::vector<Item> items;
     {
         std::lock_guard lock(g_itemsMutex);
-        items = g_items;
+        std::erase_if(g_items, [&](const Item& item) { return ofThisThread(item) && !item.list.get() && !item.button.get(); });
+        for (Item& item : g_items) {
+            if (ofThisThread(item) && (!frame || item.frame == frame)) {
+                item.leaving = true;
+                items.push_back(item);
+            }
+        }
     }
-    for (const Item& item : items) {
-        const IInspectable view = item.view.get();
-        const IInspectable list = item.list.get();
-        if (item.thread != GetCurrentThreadId() || !view || !list) {
-            continue;
+    bool complete = true;
+    for (Item& item : items) {
+        const bool removed = Remove(item);
+        complete = complete && removed;
+        {
+            // Listed until now, so that unloading waits for this thread. A page
+            // has one item at most.
+            std::lock_guard lock(g_itemsMutex);
+            const auto listed = std::ranges::find_if(g_items, [&](const Item& other) { return ofThisThread(other) && other.frame == item.frame; });
+            if (listed != g_items.end()) {
+                if (removed) {
+                    g_items.erase(listed);
+                } else {
+                    *listed = item;
+                }
+            }
         }
         try {
-            const auto vector = list.as<IBindableVector>();
-            uint32_t index = 0;
-            if (vector.IndexOf(view, index)) {
-                vector.RemoveAt(index);
+            const auto page = resize ? item.page.get() : nullptr;
+            const auto window = xaml::Window::Current();
+            if (page && (!window || window.Visible())) {  // The page outlives its menu.
+                page.UpdateLayout();
+                UpdateWindowProperties(item.frame);
             }
         } catch (const winrt::hresult_error& error) {
-            Wh_Log(L"Removing the item failed: %08X", static_cast<unsigned>(error.code().value));
+            Wh_Log(L"Resizing the menu failed: %08X", static_cast<unsigned>(error.code().value));
+        }
+    }
+    return complete;
+}
+
+void OnClick(const IInspectable& sender, const xaml::RoutedEventArgs&) {
+    const lifetime::Call call;
+    try {
+        const auto item = FindItem(sender.as<controls::Button>());
+        const auto page = item ? item->page.get() : nullptr;
+        if (!page) {
+            return;
+        }
+        if (!link::Run(Server(), item->offer)) {
+            Wh_Log(L"Explorer did not take the click: %u", GetLastError());
+        }
+        DismissView_Original(item->frame, true);  // As after "Close window".
+    } catch (const winrt::hresult_error& error) {
+        Wh_Log(L"Menu click failed: %08X", static_cast<unsigned>(error.code().value));
+    }
+}
+
+// The next row that can have the focus, or nothing at the end of the list.
+controls::ListViewItem NextRow(const controls::ListViewBase& list, int from, int step) {
+    const int count = static_cast<int>(list.Items().Size());
+    for (int i = from + step; i >= 0 && i < count; i += step) {
+        const auto row = list.ContainerFromIndex(i).try_as<controls::ListViewItem>();
+        if (row && row.IsEnabled() && row.Visibility() == xaml::Visibility::Visible) {
+            return row;
+        }
+    }
+    return nullptr;
+}
+
+// Windows focuses the list when the menu opens. That must not end up on our
+// item, where the next Enter would suspend the app.
+void OnGettingFocus(const xaml::UIElement& sender, const xaml::Input::GettingFocusEventArgs& args) {
+    const lifetime::Call call;
+    try {
+        const auto item = args.FocusState() == xaml::FocusState::Programmatic ? FindItem(sender.as<controls::Button>()) : std::nullopt;
+        const auto list = item ? item->list.get() : nullptr;
+        if (!list) {
+            return;
+        }
+        const auto first = NextRow(list, -1, 1);
+        if (!first || !args.TrySetNewFocusedElement(first)) {
+            args.TryCancel();
+        }
+    } catch (const winrt::hresult_error& error) {
+        Wh_Log(L"Passing on the focus failed: %08X", static_cast<unsigned>(error.code().value));
+    }
+}
+
+template <typename T, typename Visit>
+void ForEachChild(const xaml::DependencyObject& parent, const Visit& visit) {
+    const int count = xaml::Media::VisualTreeHelper::GetChildrenCount(parent);
+    for (int i = 0; i < count; i++) {
+        const auto child = xaml::Media::VisualTreeHelper::GetChild(parent, i);
+        if (const auto match = child.try_as<T>()) {
+            visit(match);
+        }
+        ForEachChild<T>(child, visit);
+    }
+}
+
+// The icon and the name of an item. Icons are characters of the private use
+// area.
+struct Parts {
+    controls::TextBlock glyph{nullptr}, name{nullptr};
+    explicit Parts(const xaml::DependencyObject& item) {
+        ForEachChild<controls::TextBlock>(item, [&](const controls::TextBlock& block) {
+            const winrt::hstring text = block.Text();
+            if (!text.empty()) {
+                (text[0] >= 0xE000 && text[0] <= 0xF8FF ? glyph : name) = block;
+            }
+        });
+    }
+};
+
+winrt::Windows::Foundation::Point PlaceIn(const xaml::UIElement& element, const xaml::UIElement& ancestor) {
+    return element.TransformToVisual(ancestor).TransformPoint({0, 0});
+}
+
+void MoveBy(const xaml::FrameworkElement& element, double distance) {
+    xaml::Thickness margin = element.Margin();
+    margin.Left += distance;
+    element.Margin(margin);
+}
+
+// The row that our item goes above, once it has its layout. Windows gives its
+// commands these automation IDs in every language.
+controls::ListViewItem RowBelow(const controls::ListViewBase& list) {
+    controls::ListViewItem close{nullptr};
+    for (uint32_t i = 0; i < list.Items().Size(); i++) {
+        const auto row = list.ContainerFromIndex(i).try_as<controls::ListViewItem>();
+        if (!row || row.ActualHeight() <= 0) {
+            return nullptr;
+        }
+        const winrt::hstring id = xaml::Automation::AutomationProperties::GetAutomationId(row);
+        if (id == L"EndTask") {
+            return row;
+        }
+        if (id == L"Close") {
+            close = row;
+        }
+    }
+    return close;
+}
+
+// Gives the button the look of Windows' row: its height, colors, corners and
+// text positions.
+void MatchLook(const controls::Button& button, const controls::ListViewItem& row) {
+    ForEachChild<controls::Primitives::ListViewItemPresenter>(row, [&](const auto& presenter) {
+        button.CornerRadius(presenter.CornerRadius());
+        const auto resources = button.Resources();
+        const auto set = [&](const wchar_t* name, const xaml::Media::Brush& brush) {
+            if (brush) {
+                resources.Insert(winrt::box_value(name), brush);
+            }
+        };
+        set(L"ButtonBackgroundPointerOver", presenter.PointerOverBackground());
+        set(L"ButtonBackgroundPressed", presenter.PressedBackground());
+    });
+    button.Height(row.ActualHeight());
+    button.FocusVisualMargin(row.FocusVisualMargin());
+    button.FocusVisualPrimaryBrush(row.FocusVisualPrimaryBrush());
+    button.FocusVisualPrimaryThickness(row.FocusVisualPrimaryThickness());
+    button.FocusVisualSecondaryBrush(row.FocusVisualSecondaryBrush());
+    button.FocusVisualSecondaryThickness(row.FocusVisualSecondaryThickness());
+    const Parts ours(button), theirs(row);
+    const auto content = button.Content().as<controls::Grid>().Children();
+    const auto icon = content.GetAt(0).as<controls::FontIcon>();
+    const auto name = content.GetAt(1).as<controls::TextBlock>();
+    if (ours.glyph && theirs.glyph) {
+        icon.FontSize(theirs.glyph.FontSize());
+        MoveBy(icon, PlaceIn(theirs.glyph, row).X - PlaceIn(ours.glyph, button).X);
+    }
+    if (ours.name && theirs.name) {
+        name.FontSize(theirs.name.FontSize());
+        MoveBy(name, PlaceIn(theirs.name, row).X - PlaceIn(ours.name, button).X);
+    }
+    // The button reads its colors when it gets its template.
+    const auto look = button.Template();
+    button.Template(nullptr);
+    button.Template(look);
+}
+
+// The list moves the focus between its own rows only. This makes the arrow keys
+// stop at our item where it is shown. All other moves are left to Windows.
+void OnPreviewKeyDown(const IInspectable& sender, const xaml::Input::KeyRoutedEventArgs& args) {
+    const lifetime::Call call;
+    using winrt::Windows::System::VirtualKey;
+    const int step = args.Key() == VirtualKey::Down ? 1 : args.Key() == VirtualKey::Up ? -1 : 0;
+    if (!step) {
+        return;
+    }
+    try {
+        const auto list = sender.as<controls::ListViewBase>();
+        const auto item = FindItem([&](const Item& other) { return other.list.get() == list; });
+        const auto button = item ? item->button.get() : nullptr;
+        const auto below = item ? item->below.get() : nullptr;
+        const int place = below ? list.IndexFromContainer(below) : -1;
+        if (!button || place < 0) {
+            return;
+        }
+        controls::Control next{nullptr};
+        if (args.OriginalSource() == button) {
+            next = NextRow(list, step > 0 ? place - 1 : place, step);
+        } else if (const auto row = args.OriginalSource().try_as<controls::ListViewItem>()) {
+            const int from = list.IndexFromContainer(row);
+            const auto after = NextRow(list, from, step);
+            const int to = after ? list.IndexFromContainer(after) : step > 0 ? place : -1;
+            if (from >= 0 && (from < place) != (to < place)) {
+                next = button;
+            }
+        }
+        if (next && next.Focus(xaml::FocusState::Keyboard)) {
+            args.Handled(true);
+        }
+    } catch (const winrt::hresult_error& error) {
+        Wh_Log(L"Moving the focus failed: %08X", static_cast<unsigned>(error.code().value));
+    }
+}
+
+void SetGap(void* frame, const controls::ListViewItem& below, const IInspectable& margin, double gap) {
+    std::lock_guard lock(g_itemsMutex);
+    for (Item& item : g_items) {
+        if (item.frame == frame) {
+            item.below = below;
+            item.margin = margin;
+            item.gap = gap;
         }
     }
 }
 
-UINT CleanupMessage() {
-    static const UINT message = RegisterWindowMessageW(L"WindhawkTaskbarSuspend.Cleanup");
+// Makes room for the item above this row and returns how much. Windows measures
+// the menu once, when the list is filled, so it has to do that again.
+double OpenGap(void* frame, const controls::ListViewItem& row, const xaml::FrameworkElement& page) {
+    xaml::Thickness margin = row.Margin();
+    const double gap = row.ActualHeight() + margin.Top + margin.Bottom;
+    SetGap(frame, row, row.ReadLocalValue(xaml::FrameworkElement::MarginProperty()), gap);
+    margin.Top += gap;
+    row.Margin(margin);
+    page.UpdateLayout();
+    UpdateWindowProperties(frame);
+    return gap;
+}
+
+// Keeps the button over the gap, whatever moves or resizes the row.
+void FollowRow(const controls::Button& button, const controls::ListViewItem& row, double gap, const controls::Canvas& layer) {
+    const auto place = PlaceIn(row, layer);
+    const auto update = [](double current, double wanted, const auto& set) {
+        if (!(std::abs(current - wanted) < 0.5)) {  // Also when it has no value yet.
+            set(wanted);
+        }
+    };
+    update(controls::Canvas::GetLeft(button), place.X, [&](double value) { controls::Canvas::SetLeft(button, value); });
+    update(controls::Canvas::GetTop(button), place.Y - gap, [&](double value) { controls::Canvas::SetTop(button, value); });
+    update(button.Width(), row.ActualWidth(), [&](double value) { button.Width(value); });
+}
+
+// Neither the mouse nor the keyboard may reach an item that cannot be seen.
+void Show(const controls::Button& button, bool visible) {
+    button.Opacity(visible ? 1 : 0);
+    button.IsHitTestVisible(visible);
+    button.IsTabStop(visible);
+}
+
+// Windows' rows get their size after the list was filled. Only then can ours
+// take its place.
+void OnLayout(const winrt::weak_ref<controls::Button>& weak) {
+    const lifetime::Call call;
+    const auto button = weak.get();
+    const auto item = button ? FindItem(button) : std::nullopt;
+    if (!item) {
+        return;
+    }
+    try {
+        const auto page = item->page.get();
+        const auto list = item->list.get();
+        const auto layer = item->layer.get();
+        if (!page || !list || !layer) {
+            return;
+        }
+        const auto row = button.ActualHeight() > 0 ? RowBelow(list) : nullptr;
+        const auto below = item->below.get();
+        if (row && row == below) {
+            FollowRow(button, row, item->gap, layer);
+            return;
+        }
+        if (below) {  // The list reuses its rows for other commands.
+            CloseGap(*item);
+            SetGap(item->frame, nullptr, nullptr, 0);
+            Show(button, false);
+        }
+        if (!row) {
+            return;
+        }
+        MatchLook(button, row);
+        FollowRow(button, row, OpenGap(item->frame, row, page), layer);
+        Show(button, true);
+        const auto window = xaml::Window::Current();
+        const auto transitions = list.ItemContainerTransitions();
+        Wh_Log(L"Item in place: %.0f high; %u other rows, list %.0f, page %.0f, window %.0f high, %u row animations", row.ActualHeight(),
+               list.Items().Size(), list.ActualHeight(), page.DesiredSize().Height, window ? window.Bounds().Height : 0.f,
+               transitions ? transitions.Size() : 0);
+    } catch (const winrt::hresult_error& error) {
+        Wh_Log(L"Placing the item failed: %08X", static_cast<unsigned>(error.code().value));
+        RemoveItems(item->frame, true);
+    }
+}
+
+controls::Button MakeButton(const std::wstring& text, app::Action action) {
+    controls::FontIcon icon;
+    icon.Glyph(GlyphOf(action));
+    icon.HorizontalAlignment(xaml::HorizontalAlignment::Left);
+    controls::TextBlock name;
+    name.Text(text);
+    name.TextTrimming(xaml::TextTrimming::CharacterEllipsis);
+    name.VerticalAlignment(xaml::VerticalAlignment::Center);
+    controls::Grid content;
+    content.Children().Append(icon);
+    content.Children().Append(name);
+    controls::Button button;
+    button.Content(content);
+    button.Padding({});
+    button.BorderThickness({});
+    button.Background(xaml::Media::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));
+    button.HorizontalAlignment(xaml::HorizontalAlignment::Stretch);
+    button.HorizontalContentAlignment(xaml::HorizontalAlignment::Stretch);
+    Show(button, false);  // Until it has its place.
+    xaml::Automation::AutomationProperties::SetName(button, text);
+    return button;
+}
+
+// As in CoreWindow.h of the Windows SDK.
+constexpr GUID kCoreWindowInterop{0x45D64A29, 0xA63E, 0x4CB6, {0xB4, 0x98, 0x57, 0x81, 0xD2, 0x98, 0xCB, 0x4F}};
+struct ICoreWindowInterop : ::IUnknown {
+    virtual HRESULT __stdcall get_WindowHandle(HWND* hwnd) = 0;
+    virtual HRESULT __stdcall put_MessageHandled(unsigned char value) = 0;
+};
+
+HWND ThreadWindow() {
+    HWND hwnd = nullptr;
+    if (const auto window = winrt::Windows::UI::Core::CoreWindow::GetForCurrentThread()) {
+        winrt::com_ptr<ICoreWindowInterop> interop;
+        winrt::check_hresult(winrt::get_unknown(window)->QueryInterface(kCoreWindowInterop, interop.put_void()));
+        winrt::check_hresult(interop->get_WindowHandle(&hwnd));
+    }
+    return hwnd;
+}
+
+// Puts our item into the menu of this page.
+void Insert(void* frame, const link::Offer& offer, const std::wstring& text) {
+    IInspectable object{nullptr};
+    winrt::copy_from_abi(object, frame);
+    const auto page = object.try_as<xaml::FrameworkElement>();
+    const auto list = page ? page.FindName(L"SystemItemList").try_as<controls::ListViewBase>() : nullptr;
+    if (!list) {
+        Wh_Log(L"The menu has no list of commands");
+        return;
+    }
+    // Without the window, unloading could not take the item out again.
+    const HWND window = ThreadWindow();
+    if (!window) {
+        Wh_Log(L"The menu has no window");
+        return;
+    }
+    // Another mod may use one of them. The item has the same place either way.
+    const bool footer = !list.Footer();
+    if (!footer && list.Header()) {
+        Wh_Log(L"The header and footer of the menu are both taken");
+        return;
+    }
+    const auto button = MakeButton(text, offer.action);
+    const controls::Canvas layer;
+    layer.Children().Append(button);
+    Item item{.frame = frame, .page = page, .list = list, .layer = layer, .button = button, .offer = offer, .window = window, .thread = GetCurrentThreadId()};
+    const lifetime::Handler held;
+    item.click = button.Click([held](const auto& sender, const auto& args) { OnClick(sender, args); });
+    item.focus = button.GettingFocus([held](const auto& sender, const auto& args) { OnGettingFocus(sender, args); });
+    item.layout = button.LayoutUpdated([held, weak = winrt::make_weak(button)](const auto&, const auto&) { OnLayout(weak); });
+    // Last, because the list outlives a button that could not be set up.
+    item.keys = list.PreviewKeyDown([held](const auto& sender, const auto& args) { OnPreviewKeyDown(sender, args); });
+    bool added = false;
+    {
+        std::lock_guard lock(g_itemsMutex);
+        if (!g_stopping) {
+            g_items.push_back(item);
+            added = true;
+        }
+    }
+    if (!added) {
+        if (!Remove(item)) {  // The list would keep a handler of the mod.
+            lifetime::Pin();
+        }
+        return;
+    }
+    if (footer) {
+        list.Footer(layer);
+    } else {
+        list.Header(layer);
+    }
+    Wh_Log(L"Item added");
+}
+
+// Asks Explorer and puts the item into the menu of this page.
+void Offer(void* frame) {
+    try {
+        if (!RemoveItems(frame, false) || g_stopping) {
+            return;
+        }
+        const link::Offer offer = link::Query(Server());
+        const std::wstring text = offer ? LoadText(offer.action) : std::wstring();
+        if (!text.empty()) {
+            Insert(frame, offer, text);
+        }
+    } catch (const winrt::hresult_error& error) {
+        Wh_Log(L"Adding the item failed: %08X", static_cast<unsigned>(error.code().value));
+        RemoveItems(frame, false);
+    }
+}
+
+// Windows fills the menu, possibly several times while it is open.
+void OnContentsChanged_Hook(void* frame, void* sender, void* args) {
+    const lifetime::Call call;
+    Offer(frame);
+    OnContentsChanged_Original(frame, sender, args);
+}
+
+// Windows freezes ShellExperienceHost.exe while none of its windows is open. A
+// mod that is turned on then starts only when the next menu wakes the process,
+// and that menu can be filled before the hooks are there. It gets its item here.
+void OfferInOpenMenu(const xaml::DependencyObject& content) {
+    if (!content) {
+        return;
+    }
+    const auto offer = [](const xaml::FrameworkElement& element) {
+        winrt::com_ptr<::IUnknown> frame;
+        if (SUCCEEDED(winrt::get_unknown(element)->QueryInterface(g_frameInterface, frame.put_void()))) {
+            Wh_Log(L"A menu was there before the mod");
+            Offer(frame.get());
+        }
+    };
+    if (const auto element = content.try_as<xaml::FrameworkElement>()) {
+        offer(element);
+    }
+    ForEachChild<xaml::FrameworkElement>(content, offer);
+}
+
+// XAML may only be used on its own thread. This runs there, sent by the threads
+// that load and unload the mod.
+enum class Task : WPARAM { Offer, Remove };
+
+UINT TaskMessage() {
+    static const UINT message = RegisterWindowMessageW(L"WindhawkTaskbarSuspend.Task");
     return message;
 }
 
-LRESULT CALLBACK CleanupHook(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION) {
-        const auto* sent = reinterpret_cast<const CWPSTRUCT*>(lParam);
-        if (sent->message == CleanupMessage()) {
-            RemoveItemsOfThisThread();
+LRESULT CALLBACK TaskHook(int code, WPARAM wParam, LPARAM lParam) {
+    const lifetime::Call call;
+    const auto* sent = reinterpret_cast<const CWPSTRUCT*>(lParam);
+    if (code == HC_ACTION && sent->message == TaskMessage()) {
+        if (static_cast<Task>(sent->wParam) == Task::Remove) {
+            RemoveItems(nullptr, true);
+        } else {
+            try {
+                const auto window = xaml::Window::Current();
+                OfferInOpenMenu(window ? window.Content() : nullptr);
+            } catch (const winrt::hresult_error& error) {
+                Wh_Log(L"Looking for an open menu failed: %08X", static_cast<unsigned>(error.code().value));
+            }
         }
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
-BOOL CALLBACK FirstWindow(HWND hwnd, LPARAM result) {
-    *reinterpret_cast<HWND*>(result) = hwnd;
-    return FALSE;
+// Each XAML thread has one such window. EnumWindows and EnumThreadWindows leave
+// out the windows of ShellExperienceHost.exe.
+std::vector<HWND> CoreWindows() {
+    std::vector<HWND> windows;
+    HWND hwnd = nullptr;
+    while ((hwnd = FindWindowExW(nullptr, hwnd, L"Windows.UI.Core.CoreWindow", nullptr)) != nullptr) {
+        if (app::WindowProcess(hwnd) == GetCurrentProcessId()) {
+            windows.push_back(hwnd);
+        }
+    }
+    return windows;
 }
 
-// XAML lists may only be changed on their own thread.
+void RunInThreadOf(HWND hwnd, Task task) {
+    const DWORD thread = GetWindowThreadProcessId(hwnd, nullptr);
+    if (!thread) {
+        return;  // The window is gone.
+    }
+    const HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, TaskHook, nullptr, thread);
+    if (!hook) {
+        Wh_Log(L"The menu's thread cannot be reached: %u", GetLastError());
+        return;
+    }
+    // Waits for as long as the thread works, but not for one that Windows takes
+    // for hung. The limit only sets how often Windows checks that.
+    constexpr UINT kCheckInterval = 500;
+    DWORD_PTR ignored = 0;
+    if (!SendMessageTimeoutW(hwnd, TaskMessage(), static_cast<WPARAM>(task), 0, SMTO_ABORTIFHUNG | SMTO_NOTIMEOUTIFNOTHUNG, kCheckInterval, &ignored)) {
+        Wh_Log(L"The menu's thread did not answer: %u", GetLastError());
+    }
+    UnhookWindowsHookEx(hook);
+}
+
+void OfferInOpenMenus() {
+    const auto windows = CoreWindows();
+    Wh_Log(L"Looking for an open menu in %zu windows", windows.size());
+    for (HWND hwnd : windows) {
+        RunInThreadOf(hwnd, Task::Offer);
+    }
+}
+
 void StopAndRemoveItems() {
-    std::vector<DWORD> threads;
+    std::vector<HWND> windows;
     {
         std::lock_guard lock(g_itemsMutex);
         g_stopping = true;
         for (const Item& item : g_items) {
-            if (item.view.get() && std::ranges::find(threads, item.thread) == threads.end()) {
-                threads.push_back(item.thread);
+            if (std::ranges::find(windows, item.window) == windows.end()) {
+                windows.push_back(item.window);
             }
         }
     }
-    for (DWORD thread : threads) {
-        HWND hwnd = nullptr;
-        EnumThreadWindows(thread, FirstWindow, reinterpret_cast<LPARAM>(&hwnd));
-        const HHOOK hook = hwnd ? SetWindowsHookExW(WH_CALLWNDPROC, CleanupHook, nullptr, thread) : nullptr;
-        if (hook) {
-            SendMessageW(hwnd, CleanupMessage(), 0, 0);
-            UnhookWindowsHookEx(hook);
-        }
+    for (HWND hwnd : windows) {
+        RunInThreadOf(hwnd, Task::Remove);
     }
-    std::lock_guard lock(g_itemsMutex);
-    g_items.clear();
+    bool removed;
+    {
+        std::lock_guard lock(g_itemsMutex);
+        removed = g_items.empty();
+    }
+    if (removed || !lifetime::g_handlers) {  // Without handlers, the menu is gone.
+        lifetime::Await(lifetime::g_handlers);
+    } else {
+        // Their handlers may still be called or released. They stay listed, so
+        // that a mod that is turned on again can remove them.
+        Wh_Log(L"An item could not be removed; the mod stays in memory");
+        lifetime::Pin();
+    }
 }
 
 bool HookModule(HMODULE module) {
     // JumpViewUI.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {{L"public: void __cdecl JumpViewUI::TaskbarJumpListFrameViewModel::Initialize(class WindowsInternal::Shell::JumpList::JumpList ^,class JumpViewUI::JumpListSession ^)"},
-         &Initialize_Original,
-         Initialize_Hook},
-        {{L"private: void __cdecl JumpViewUI::TaskbarJumpListFrameViewModel::SystemItems::set(struct Windows::Foundation::Collections::IObservableVector<class JumpViewUI::SystemItemViewModel ^> ^)"},
-         &SetSystemItems_Original,
-         SetSystemItems_Hook},
-        {{L"public: virtual class Platform::String ^ __cdecl JumpViewUI::CloseWindowSystemItem::DisplayName(void)"},
-         &CloseDisplayName_Original,
-         CloseDisplayName_Hook},
-        {{L"public: virtual class Platform::String ^ __cdecl JumpViewUI::CloseWindowSystemItem::Glyph(void)"},
-         &CloseGlyph_Original,
-         CloseGlyph_Hook},
-        {{L"public: virtual class Platform::String ^ __cdecl JumpViewUI::EndTaskSystemItem::DisplayName(void)"},
-         &EndTaskDisplayName_Original,
-         EndTaskDisplayName_Hook,
-         true},
-        {{L"private: void __cdecl JumpViewUI::TaskbarJumpListFrame::OnSystemItemListItemClicked(class Platform::Object ^,class Windows::UI::Xaml::Controls::ItemClickEventArgs ^)"},
-         &OnItemClicked_Original,
-         OnItemClicked_Hook},
+        {{L"private: void __cdecl JumpViewUI::TaskbarJumpListFrame::OnJumpListContentsChanged(class Platform::Object ^,class JumpViewUI::JumpListContentsChangedEventArgs ^)"},
+         &OnContentsChanged_Original,
+         OnContentsChanged_Hook},
         {{L"private: void __cdecl JumpViewUI::TaskbarJumpListFrame::DismissView(bool)"},
          &DismissView_Original},
+        {{L"private: void __cdecl JumpViewUI::TaskbarJumpListFrame::UpdateWindowProperties(void)"},
+         &UpdateWindowProperties},
     };
     return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
 }
@@ -1368,7 +1795,11 @@ void ReleaseModule() {
 BOOL InitExplorer() {
     LoadSettings();
     g_module = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!g_module || !taskbar::HookModule(g_module)) {
+    if (!g_module) {
+        Wh_Log(L"taskbar.dll failed to load: %u", GetLastError());
+        return FALSE;
+    }
+    if (!taskbar::HookModule(g_module)) {
         Wh_Log(L"This version of the taskbar is not supported");
         return FALSE;
     }
@@ -1378,6 +1809,7 @@ BOOL InitExplorer() {
 // Loaded here, where the menu would load it with the first right-click, so
 // that finding the symbols does not delay that click.
 BOOL InitMenu() {
+    menu::g_stopping = false;  // Still set if the mod had to stay in memory.
     wchar_t path[MAX_PATH]{};
     const UINT length = GetWindowsDirectoryW(path, ARRAYSIZE(path));
     if (!length || length >= ARRAYSIZE(path)) {
@@ -1385,7 +1817,11 @@ BOOL InitMenu() {
     }
     g_module = LoadLibraryExW((std::wstring(path) + L"\\ShellExperiences\\JumpViewUI.dll").c_str(), nullptr,
                               LOAD_WITH_ALTERED_SEARCH_PATH);
-    if (!g_module || !menu::HookModule(g_module)) {
+    if (!g_module) {
+        Wh_Log(L"JumpViewUI.dll failed to load: %u", GetLastError());
+        return FALSE;
+    }
+    if (!menu::HookModule(g_module)) {
         Wh_Log(L"This version of the taskbar menu is not supported");
         return FALSE;
     }
@@ -1399,10 +1835,18 @@ BOOL Wh_ModInit() {
     const BOOL initialized = g_host == Host::Explorer ? InitExplorer()
                              : g_host == Host::Menu   ? InitMenu()
                                                       : FALSE;
+    Wh_Log(L"%s in %s", initialized ? L"Started" : L"Did not start", path);
     if (!initialized) {
         ReleaseModule();  // Wh_ModUninit is not called after a failure.
     }
     return initialized;
+}
+
+void Wh_ModAfterInit() {
+    if (g_host == Host::Menu) {
+        // After the hooks are in place, so that no menu falls between the two.
+        menu::OfferInOpenMenus();
+    }
 }
 
 // The hooks still work here. New items stop first, then existing ones go.
@@ -1416,7 +1860,11 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    lifetime::Drain();
+    lifetime::Await(lifetime::g_calls);
+    if (!lifetime::g_pinned) {
+        // A menu that was being filled can have made handlers since the last wait.
+        lifetime::Await(lifetime::g_handlers);
+    }
     ReleaseModule();
 }
 
