@@ -4,7 +4,7 @@
 // @name:tr-TR      Fare İmleci Temaları
 // @description     Replaces Windows mouse cursors with built-in themes (neon, classic, sunset, ocean, gold, rainbow and more), including static busy cursors and several pointer shapes (arrow, triangle, diamond, dot and more)
 // @description:tr-TR Windows fare imleçlerini modun kendi çizdiği hazır temalarla (neon, klasik, gün batımı, okyanus, altın, gökkuşağı ve daha fazlası) değiştirir; statik meşgul imleçleri ve birkaç farklı işaretçi şekli (ok, üçgen, elmas, nokta ve daha fazlası) de dahildir
-// @version         1.1
+// @version         1.2
 // @author          DahaSakinOlamazdim
 // @github          https://github.com/DahaSakinOlamazdim
 // @include         windhawk.exe
@@ -80,11 +80,19 @@ unavailable (forbidden) and help.
 - Theme
 - Pointer shape: Shape of the main pointer (see above).
 - Cursor size (%): 100 matches the original Windows cursor size.
+- Horizontal offset (px): Moves the cursor artwork left or right (-20 to +20; positive values move it right).
+- Vertical offset (px): Moves the cursor artwork up or down (-20 to +20; positive values move it down).
 - Glow (%): Makes the glow of the themes weaker or stronger (0 turns it off).
 - Outline thickness (%): Makes the outline of the cursor thinner or thicker. A thicker outline is easier to see.
 - Crisp edges: Draws sharper, less blurry cursor edges.
 - Contrast edge: Adds a thin dark or light line around the outline, so the cursor stays clearly visible on any background.
 - Custom colors: Used only when the "Custom" theme is selected (format: #RRGGBB).
+
+## Changes
+### Version 1.2
+- Added horizontal and vertical cursor artwork offsets, adjustable from -20 to +20 pixels.
+- The offsets move only the rendered artwork; the actual Windows click hotspot remains unchanged.
+- Both offsets default to 0, preserving the previous appearance.
 
 ## Notes
 - The cursor size follows the Windows pointer size setting (Settings >
@@ -162,11 +170,19 @@ taşıma, kullanılamaz (yasak) ve yardım.
 - Tema
 - İşaretçi şekli: Ana işaretçinin şekli (yukarıya bakın).
 - İmleç boyutu (%): 100, orijinal Windows imleç boyutuna denk gelir.
+- Yatay konum ayarı (px): İmleç çizimini sola veya sağa kaydırır (-20 ile +20; pozitif değerler sağa kaydırır).
+- Dikey konum ayarı (px): İmleç çizimini yukarı veya aşağı kaydırır (-20 ile +20; pozitif değerler aşağı kaydırır).
 - Parıltı (%): Temaların parıltısını azaltır veya artırır (0 kapatır).
 - Çerçeve kalınlığı (%): İmlecin çerçevesini inceltir veya kalınlaştırır. Kalın çerçeve imleci daha kolay görünür yapar.
 - Keskin kenarlar: İmleç kenarlarını daha keskin, daha az bulanık çizer.
 - Kontrast kenarı: Çerçevenin etrafına ince bir koyu veya açık çizgi ekler; böylece imleç her arka planda net görünür.
 - Özel renkler: Sadece "Özel" tema seçiliyse kullanılır (biçim: #RRGGBB).
+
+## Değişiklikler
+### Sürüm 1.2
+- İmleç çizimini yatay ve dikey yönde -20 ile +20 piksel arasında kaydırma ayarları eklendi.
+- Ayarlar yalnızca çizilen görseli kaydırır; Windows'un gerçek tıklama noktası (hotspot) değişmez.
+- Her iki ayarın varsayılan değeri 0'dır; önceki görünüm korunur.
 
 ## Notlar
 - İmleç boyutu Windows'un işaretçi boyutu ayarını izler (Ayarlar > Erişilebilirlik >
@@ -280,6 +296,16 @@ taşıma, kullanılamaz (yasak) ve yardım.
   $name:tr-TR: İmleç boyutu (%)
   $description: 100 matches the size of the original Windows cursors. The Windows pointer size setting is applied on top of this.
   $description:tr-TR: 100, orijinal Windows imleçlerinin boyutuna denk gelir. Windows'un işaretçi boyutu ayarı bunun üzerine uygulanır.
+- offsetX: 0
+  $name: Horizontal offset (px)
+  $name:tr-TR: Yatay konum ayarı (px)
+  $description: Moves the cursor artwork left or right. Allowed range is -20 to 20; positive values move it right.
+  $description:tr-TR: İmleç çizimini sola veya sağa kaydırır. İzin verilen aralık -20 ile 20 arasındadır; pozitif değerler sağa kaydırır.
+- offsetY: 0
+  $name: Vertical offset (px)
+  $name:tr-TR: Dikey konum ayarı (px)
+  $description: Moves the cursor artwork up or down. Allowed range is -20 to 20; positive values move it down.
+  $description:tr-TR: İmleç çizimini yukarı veya aşağı kaydırır. İzin verilen aralık -20 ile 20 arasındadır; pozitif değerler aşağı kaydırır.
 - glow: 100
   $name: Glow (%)
   $name:tr-TR: Parıltı (%)
@@ -438,6 +464,8 @@ static const wchar_t* kArrowStyles[AS_COUNT] = {
     L"ring",    L"target",  L"star",     L"sparkle", L"heart"};
 static int g_arrowStyle = AS_CLASSIC;
 static float g_scale = 1.0f;  // 1.0 = orijinal Windows imleç boyutu
+static int g_offsetX = 0;  // Horizontal artwork offset in output pixels.
+static int g_offsetY = 0;  // Vertical artwork offset in output pixels.
 
 static Col ParseHex(PCWSTR name, Col def) {
     Col c = def;
@@ -477,6 +505,8 @@ static void LoadSettings() {
 
     g_glowPct = std::clamp(Wh_GetIntSetting(L"glow"), 0, 200);
     g_scale = std::clamp(Wh_GetIntSetting(L"cursorScale"), 50, 200) / 100.0f;
+    g_offsetX = std::clamp(Wh_GetIntSetting(L"offsetX"), -20, 20);
+    g_offsetY = std::clamp(Wh_GetIntSetting(L"offsetY"), -20, 20);
     g_outlinePct = std::clamp(Wh_GetIntSetting(L"outlineThickness"), 50, 250);
     g_crisp = Wh_GetIntSetting(L"crispEdges") != 0;
     g_contrastEdge = Wh_GetIntSetting(L"contrastEdge") != 0;
@@ -979,7 +1009,10 @@ static void RenderPixels(int kind, float phase, int N,
     out.assign((size_t)N * N, 0);
     for (int y = 0; y < N; y++) {
         for (int x = 0; x < N; x++) {
-            float qx = (x + 0.5f) / k, qy = (y + 0.5f) / k;
+            // Shift only the rendered artwork. Keep the .cur hotspot unchanged.
+            // Positive X moves the artwork right; positive Y moves it down.
+            float qx = (x + 0.5f - g_offsetX) / k;
+            float qy = (y + 0.5f - g_offsetY) / k;
             float ux = hxu + (qx - hxu) / S, uy = hyu + (qy - hyu) / S;
             float sd = 1e9f;
             for (const Prim& p : shape) sd = fminf(sd, PrimSD(p, ux, uy));
