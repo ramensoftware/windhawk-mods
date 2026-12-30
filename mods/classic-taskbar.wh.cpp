@@ -12146,7 +12146,7 @@ BOOL SuiteBackgroundModInit() {
         return FALSE;
     }
 
-    WindhawkUtils::Wh_SetFunctionHookT(pSetWindowCompositionAttribute,
+    WindhawkUtils::SetFunctionHook(pSetWindowCompositionAttribute,
                                        SetWindowCompositionAttribute_Hook,
                                        &SetWindowCompositionAttribute_Original);
 
