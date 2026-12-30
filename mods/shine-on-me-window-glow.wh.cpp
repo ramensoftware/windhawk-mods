@@ -1053,7 +1053,7 @@ static bool EnsureGlowGeometryCache(int width, int height,
     const int firstY = bottomOnly ? targetHeight : 0;
     const int lastY = bottomOnly ? targetHeight + g_glowExtent : height;
     for (int y = firstY; y < lastY; ++y) {
-        const bool horizontalBand =
+        const bool horizontalBand = bottomOnly ||
             y < g_glowExtent || y >= g_glowExtent + targetHeight;
         for (int segment = 0; segment < 2; ++segment) {
             const int xStart = segment == 0
