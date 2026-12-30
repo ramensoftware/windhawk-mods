@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.9.3
+// @version         1.9.4
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -616,6 +616,17 @@ from the **TranslucentTB** project.
   $name:it-IT: Ram spostamento utente a sinistra (px)
   $description: Moves the user picture and name in the Start footer this many pixels to the left.
   $description:it-IT: Sposta immagine e nome utente nel footer di Start di questi pixel verso sinistra.
+- ramBottomOffset: 12
+  $name: Ram bottom offset toward taskbar (px)
+  $name:it-IT: Ram spostamento verso la barra delle applicazioni (px)
+  $description: >-
+    Moves the whole Start menu down by this many pixels so it sits closer
+    to the taskbar below instead of floating above it. 0 keeps the
+    Windows position.
+  $description:it-IT: >-
+    Sposta tutto il menu Start in basso di questi pixel, cosi sta piu
+    attaccato alla barra delle applicazioni sotto invece di galleggiare
+    sopra. 0 mantiene la posizione di Windows.
 - ramFooterRightMargin: 0
   $name: Ram footer buttons right margin (px)
   $name:it-IT: Ram margine destro tasti footer (px)
@@ -21500,6 +21511,18 @@ void RamAddFixedLayoutRules() {
         L"StartDocked.AppListView#NavigationPanePlacesListView",
         {L"Visibility=Visible", L"HorizontalAlignment=Right",
          L"Margin=0"});
+
+    // Sit closer to the taskbar: shift the whole menu down.
+    int bottomOffset = Wh_GetIntSetting(L"ramBottomOffset");
+    if (bottomOffset < 0) bottomOffset = 0;
+    if (bottomOffset > 40) bottomOffset = 40;
+    if (bottomOffset > 0) {
+        std::wstring transform = L"RenderTransform:=<TranslateTransform Y=\"" +
+                                 std::to_wstring(bottomOffset) + L"\"/>";
+        AddElementCustomizationRules(
+            L"Grid#MainMenu, Grid#FrameRoot, StartDocked.StartSizingFrame",
+            {transform});
+    }
 
     // User tile: bigger avatar, picture and name shifted left.
     int avatarSize = Wh_GetIntSetting(L"ramUserAvatarSize");
