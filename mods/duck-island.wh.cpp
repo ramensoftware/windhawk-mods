@@ -8,7 +8,7 @@
 // @github          https://github.com/ggglebgrom-ai
 // @license         MIT
 // @include         explorer.exe
-// @architecture    x86-64
+// @architecture    amd64
 // @compilerOptions -mcx16 -lgdi32 -luser32 -ldwmapi -lole32 -loleaut32 -luuid -lruntimeobject -ld2d1 -ldwrite -lpdh -ladvapi32 -lshell32 -lpropsys
 // ==/WindhawkMod==
 
