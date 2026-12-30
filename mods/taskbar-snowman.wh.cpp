@@ -1,4 +1,3 @@
-
 // ==WindhawkMod==
 // @id taskbar-snowman
 // @name Taskbar Snowman
