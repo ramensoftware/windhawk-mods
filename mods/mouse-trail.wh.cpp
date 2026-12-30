@@ -22,7 +22,7 @@
 // @description:ru-RU Высоконастраиваемый эффект следа мыши.
 // @description:pt-BR Efeito de rastro do mouse altamente personalizável.
 // @description:it-IT Effetto scia del mouse altamente personalizzabile.
-// @version         3.5.6
+// @version         3.5.7
 // @author          MCheng404
 // @github          https://github.com/MCheng404
 // @license         MIT
@@ -3289,6 +3289,7 @@ All settings are organized into collapsible sections and nested sub-sections in 
 */
 // ==/WindhawkModSettings==
 #include <windows.h>
+#include <windhawk_utils.h>
 #include <d2d1_1.h>
 #include <dwrite.h>
 #include <d3d11.h>
@@ -9203,13 +9204,11 @@ struct StrEnumEntry {
 };
 template <size_t N>
 static int ReadEnumInt(PCWSTR setting, const StrEnumEntry (&map)[N], int fallback) {
-    PCWSTR s = Wh_GetStringSetting(setting);
-    if (!s) return fallback;
+    auto s = WindhawkUtils::StringSetting::make(setting);
     int value = fallback;
     for (size_t i = 0; i < N; i++) {
-        if (wcscmp(s, map[i].name) == 0) { value = map[i].value; break; }
+        if (wcscmp(s.get(), map[i].name) == 0) { value = map[i].value; break; }
     }
-    Wh_FreeStringSetting(s);
     return value;
 }
 static const StrEnumEntry kFadeoutModeMap[] = {
@@ -9470,10 +9469,11 @@ void LoadSettings() {
     g_springK = skVal / 100.0f * 0.05f;
     int sdVal = ClampInt(Wh_GetIntSetting(L"Physics.SpringNet.spring_distance"), 10, 150);
     g_springMaxDist = (float)sdVal;
-    PCWSTR pText = Wh_GetStringSetting(L"Shapes.TextParticles.text_content");
     wchar_t oldText[256];
     wcscpy_s(oldText, g_textContent);
-    if (pText) { wcsncpy_s(g_textContent, pText, _TRUNCATE); Wh_FreeStringSetting(pText); }
+    wcsncpy_s(g_textContent,
+              WindhawkUtils::StringSetting::make(L"Shapes.TextParticles.text_content").get(),
+              _TRUNCATE);
     const bool tagTextChanged = wcscmp(oldText, g_textContent) != 0;
     int tfsVal = ClampInt(Wh_GetIntSetting(L"Shapes.TextParticles.text_font_size"), 10, 200);
     g_textFontSize = tfsVal;
@@ -9491,10 +9491,12 @@ void LoadSettings() {
     {
         int newMode = ReadEnumInt(L"Shapes.TextParticles.text_tag_mode", kTextTagModeMap, 1);
         wchar_t newTimeFmt[64] = L"", newDayFmt[64] = L"";
-        PCWSTR pTimeFmt = Wh_GetStringSetting(L"Shapes.TextParticles.text_tag_time_format");
-        if (pTimeFmt) { wcsncpy_s(newTimeFmt, pTimeFmt, _TRUNCATE); Wh_FreeStringSetting(pTimeFmt); }
-        PCWSTR pDayFmt = Wh_GetStringSetting(L"Shapes.TextParticles.text_tag_day_format");
-        if (pDayFmt) { wcsncpy_s(newDayFmt, pDayFmt, _TRUNCATE); Wh_FreeStringSetting(pDayFmt); }
+        wcsncpy_s(newTimeFmt,
+                  WindhawkUtils::StringSetting::make(L"Shapes.TextParticles.text_tag_time_format").get(),
+                  _TRUNCATE);
+        wcsncpy_s(newDayFmt,
+                  WindhawkUtils::StringSetting::make(L"Shapes.TextParticles.text_tag_day_format").get(),
+                  _TRUNCATE);
         bool tagCfgChanged = (newMode != g_textTagMode) ||
                              (wcscmp(newTimeFmt, g_textTagTimeFmt) != 0) ||
                              (wcscmp(newDayFmt, g_textTagDayFmt) != 0);
@@ -9529,7 +9531,6 @@ void LoadSettings() {
     g_clickMaxRadius = Wh_GetIntSetting(L"Click.Ripple.click_max_radius");
     g_clickDuration = Wh_GetIntSetting(L"Click.Ripple.click_duration");
     g_clickStyle = ReadEnumInt(L"Click.Ripple.click_style", kClickStyleMap, 0);
-    PCWSTR str = nullptr;
     g_trailShape = ReadEnumInt(L"Trail.Shape.trail_shape", kTrailShapeMap, 0);
     g_shapeType = ReadEnumInt(L"Shapes.ShapeTrail.shape_type", kShapeTypeMap, 0);
     g_shapeInterval = ClampInt(Wh_GetIntSetting(L"Shapes.ShapeTrail.shape_interval"), 10, 100);
@@ -9565,53 +9566,37 @@ void LoadSettings() {
     g_dpiScaleMode = ReadEnumInt(L"System.Display.dpi_scale_mode", kDpiScaleModeMap, 0);
     g_dpiScaleText = Wh_GetIntSetting(L"System.Display.dpi_scale_text") != 0;
     g_hotkeyModifier = ReadEnumInt(L"Hotkeys.hotkey_modifier", kHotkeyModifierMap, 0);
-    {
-        PCWSTR s = Wh_GetStringSetting(L"Hotkeys.hotkey_toggle_key");
-        if (s) { wcsncpy_s(g_hotkeyToggleKey, s, _TRUNCATE); Wh_FreeStringSetting(s); }
-        else g_hotkeyToggleKey[0] = 0;
-    }
-    {
-        PCWSTR s = Wh_GetStringSetting(L"Hotkeys.hotkey_trail_key");
-        if (s) { wcsncpy_s(g_hotkeyTrailKey, s, _TRUNCATE); Wh_FreeStringSetting(s); }
-        else g_hotkeyTrailKey[0] = 0;
-    }
-    {
-        PCWSTR s = Wh_GetStringSetting(L"Hotkeys.hotkey_particles_key");
-        if (s) { wcsncpy_s(g_hotkeyParticlesKey, s, _TRUNCATE); Wh_FreeStringSetting(s); }
-        else g_hotkeyParticlesKey[0] = 0;
-    }
-    {
-        PCWSTR s = Wh_GetStringSetting(L"Hotkeys.hotkey_click_key");
-        if (s) { wcsncpy_s(g_hotkeyClickKey, s, _TRUNCATE); Wh_FreeStringSetting(s); }
-        else g_hotkeyClickKey[0] = 0;
-    }
+    wcsncpy_s(g_hotkeyToggleKey,
+              WindhawkUtils::StringSetting::make(L"Hotkeys.hotkey_toggle_key").get(),
+              _TRUNCATE);
+    wcsncpy_s(g_hotkeyTrailKey,
+              WindhawkUtils::StringSetting::make(L"Hotkeys.hotkey_trail_key").get(),
+              _TRUNCATE);
+    wcsncpy_s(g_hotkeyParticlesKey,
+              WindhawkUtils::StringSetting::make(L"Hotkeys.hotkey_particles_key").get(),
+              _TRUNCATE);
+    wcsncpy_s(g_hotkeyClickKey,
+              WindhawkUtils::StringSetting::make(L"Hotkeys.hotkey_click_key").get(),
+              _TRUNCATE);
     g_enableBezierSmooth = Wh_GetIntSetting(L"Trail.Shape.enable_bezier_smooth") != 0;
     g_enableMotionBlur = Wh_GetIntSetting(L"Trail.Finish.enable_motion_blur") != 0;
     g_motionBlurStrength = ClampInt(Wh_GetIntSetting(L"Trail.Finish.motion_blur_strength"), 1, 5);
     g_enable25DEffect = Wh_GetIntSetting(L"Trail.Finish.enable_25d_effect") != 0;
     g_perspectiveStrength = ClampInt(Wh_GetIntSetting(L"Trail.Finish.perspective_strength"), 0, 50);
     g_functionPreset = ReadEnumInt(L"Shapes.FunctionCurve.function_preset", kFunctionPresetMap, 0);
-    str = Wh_GetStringSetting(L"Shapes.FunctionCurve.custom_function");
-    if (str) {
-        WStrToUTF8(str, g_customFunction, 256);
-        Wh_FreeStringSetting(str);
-    }
+    WStrToUTF8(WindhawkUtils::StringSetting::make(L"Shapes.FunctionCurve.custom_function").get(),
+               g_customFunction, 256);
     g_colorMode = ReadEnumInt(L"Colors.Palette.color_mode", kColorModeMap, 0);
     g_particleOrigin = ReadEnumInt(L"Particles.Emission.particle_origin", kParticleOriginMap, 2);
     g_cursorColorShift = Wh_GetIntSetting(L"Colors.DynamicTint.enable_cursor_color_shift") != 0;
     g_colorShiftMode = ReadEnumInt(L"Colors.DynamicTint.color_shift_mode", kColorShiftModeMap, 1);
     g_colorShiftAngle = ClampInt(Wh_GetIntSetting(L"Colors.DynamicTint.color_shift_angle"), 0, 360);
     g_contrastTarget = ReadEnumInt(L"Colors.Readability.contrast_target", kContrastTargetMap, 0);
-    str = Wh_GetStringSetting(L"Colors.Palette.custom_color");
-    if (str) {
-        g_customColor = ParseHexColor(str, D2D1::ColorF(0, .75f, 1));
-        Wh_FreeStringSetting(str);
-    }
-    str = Wh_GetStringSetting(L"Colors.Palette.gradient_colors");
-    if (str) {
-        ParseGradientColors(str);
-        Wh_FreeStringSetting(str);
-    }
+    g_customColor = ParseHexColor(
+        WindhawkUtils::StringSetting::make(L"Colors.Palette.custom_color").get(),
+        D2D1::ColorF(0, .75f, 1));
+    ParseGradientColors(
+        WindhawkUtils::StringSetting::make(L"Colors.Palette.gradient_colors").get());
     if (g_triggerVelocity <= 0)
         g_triggerVelocity = 25;
     if (g_stopVelocity <= 0)
@@ -9638,13 +9623,10 @@ void LoadSettings() {
     g_particleStrokeWidth = ClampInt(Wh_GetIntSetting(L"Particles.Appearance.particle_stroke_width"), 0, 10);
     g_particleStrokeAlpha = ClampInt(Wh_GetIntSetting(L"Particles.Appearance.particle_stroke_alpha"), 0, 100);
     {
-        PCWSTR psc = Wh_GetStringSetting(L"Particles.Appearance.particle_stroke_color");
-        if (psc) {
-            g_particleStrokeColorMode = wcscmp(psc, L"auto") != 0;
-            if (g_particleStrokeColorMode)
-                g_particleStrokeColor = ParseHexColor(psc, D2D1::ColorF(0x808090));
-            Wh_FreeStringSetting(psc);
-        }
+        auto psc = WindhawkUtils::StringSetting::make(L"Particles.Appearance.particle_stroke_color");
+        g_particleStrokeColorMode = wcscmp(psc.get(), L"auto") != 0;
+        if (g_particleStrokeColorMode)
+            g_particleStrokeColor = ParseHexColor(psc.get(), D2D1::ColorF(0x808090));
     }
     if (g_waveAmplitude < 1)
         g_waveAmplitude = 1;
@@ -13400,9 +13382,10 @@ void Wh_ModAfterInit() {
         Wh_Log(L"No CreateProcessInternalW");
         return;
     }
-    STARTUPINFO si{};
-    si.cb = sizeof(STARTUPINFO);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
     PROCESS_INFORMATION pi;
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine, nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
                                  nullptr, nullptr, &si, &pi, nullptr)) {
