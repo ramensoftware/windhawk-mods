@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.9.2
+// @version         1.9.3
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -569,6 +569,19 @@ from the **TranslucentTB** project.
   $name:it-IT: Ram larghezza barra di ricerca (px, 0 = tutta la larghezza)
   $description: Width of the Start search bar, centered at the top. 0 keeps the Windows full width.
   $description:it-IT: Larghezza della barra di ricerca di Start, centrata in alto. 0 mantiene tutta la larghezza di Windows.
+- ramPinnedRows: 5
+  $name: Ram pinned rows (modular height, 0 = use fixed height)
+  $name:it-IT: Ram righe ancorate (altezza modulare, 0 = altezza fissa)
+  $description: >-
+    Number of pinned-app rows. When above 0, the Start height is computed
+    from the row count (168 + rows x 92 px), so there is little empty space
+    below the icons and adding a row only means raising this number.
+    0 uses ramStartHeight instead.
+  $description:it-IT: >-
+    Numero di righe di app ancorate. Se sopra 0, l'altezza di Start viene
+    calcolata dalle righe (168 + righe x 92 px), cosi resta poco spazio
+    vuoto sotto le icone e per aggiungere una fila basta alzare questo
+    numero. 0 usa invece ramStartHeight.
 - ramPinnedColumns: 6
   $name: Ram pinned columns
   $name:it-IT: Ram colonne ancorate
@@ -21391,6 +21404,17 @@ void RamAddFixedLayoutRules() {
     int height = Wh_GetIntSetting(L"ramStartHeight");
     if (height != 0 && height < 560) height = 560;
     if (height > 1000) height = 1000;
+
+    // Modular height: derive it from the pinned row count so the empty
+    // space below the icons stays small and adding a row of icons only
+    // means raising ramPinnedRows. 168 px covers search bar, header and
+    // footer; each pinned row is about 92 px.
+    int pinnedRows = Wh_GetIntSetting(L"ramPinnedRows");
+    if (pinnedRows < 0) pinnedRows = 0;
+    if (pinnedRows > 8) pinnedRows = 8;
+    if (pinnedRows > 0) {
+        height = 168 + pinnedRows * 92;
+    }
 
     Wh_Log(L"Ram fixed layout: width=%d height=%d columns=%d transparency=%d "
            L"hideCompanion=%d redesigned=%d",
