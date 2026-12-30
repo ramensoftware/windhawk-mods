@@ -636,7 +636,7 @@ manual HEX input, and optional animation.
 ## What's new in 1.1
 - Fixed uniform-alpha animation updates so pulse, heartbeat, shimmer, and flicker visibly animate.
 - Added six animation modes: Aurora Drift, Starlight Sparkle, Scanning Beam, Floating Embers, Prism Spectrum, and Orbital Wave.
-- Added a short focus fade-in and a restore delay to avoid showing the effect before the Windows restore animation finishes.
+- Added configurable fade-out/fade-in transitions on focus changes and a restore delay to avoid showing the effect before the Windows restore animation finishes.
 - Updated Turkish settings terminology to use “Efekt” instead of “Işıma”.
 
 ## Colors
@@ -677,7 +677,7 @@ bağlı animasyonlara sahip, özelleştirilebilir bir ışık efekti ekler.
 ## Yenilikler (1.1)
 - Pulse, heartbeat, shimmer ve flicker animasyonlarının görünür biçimde çalışmasını sağlayan alfa güncellemesi düzeltildi.
 - Altı yeni animasyon eklendi: Kutup Işıkları, Yıldız Parıltısı, Tarama Işını, Uçuşan Korlar, Prizma Tayfı ve Yörünge Dalgası.
-- Etkin pencere değişiminde kısa bir açılma geçişi ve geri yükleme animasyonu tamamlanmadan efektin görünmesini önleyen gecikme eklendi.
+- Etkin pencere değişiminde yapılandırılabilir kapanma/açılma geçişleri ve geri yükleme animasyonu tamamlanmadan efektin görünmesini önleyen gecikme eklendi.
 - Türkçe ayarlarda “Işıma” yerine “Efekt” terminolojisi kullanıldı.
 
 ## Renkler
@@ -815,6 +815,8 @@ static HWINEVENTHOOK g_minimizeHook = nullptr;
 static HWND g_recentlyMinimizedTarget = nullptr;
 static ULONGLONG g_restoreShowAt = 0;
 static ULONGLONG g_focusFadeStart = 0;
+static ULONGLONG g_focusFadeOutStart = 0;
+static HWND g_pendingFocusTarget = nullptr;
 static UINT g_focusFadeDurationMs = 150;
 // A maximize/restore transition changes both the window bounds and the frame
 // geometry. Wait for the restored bounds to settle before showing the overlay.
@@ -1249,7 +1251,13 @@ static void LoadSettings() {
 }
 
 static float FocusFadeFactor() {
-    if (g_focusFadeDurationMs == 0 || g_focusFadeStart == 0) return 1.0f;
+    if (g_focusFadeDurationMs == 0) return 1.0f;
+    if (g_focusFadeOutStart != 0) {
+        const ULONGLONG elapsed = GetTickCount64() - g_focusFadeOutStart;
+        if (elapsed >= g_focusFadeDurationMs) return 0.0f;
+        return 1.0f - static_cast<float>(elapsed) / static_cast<float>(g_focusFadeDurationMs);
+    }
+    if (g_focusFadeStart == 0) return 1.0f;
     const ULONGLONG elapsed = GetTickCount64() - g_focusFadeStart;
     if (elapsed >= g_focusFadeDurationMs) { g_focusFadeStart = 0; return 1.0f; }
     return static_cast<float>(elapsed) / static_cast<float>(g_focusFadeDurationMs);
@@ -1352,8 +1360,13 @@ static void CALLBACK WindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
     // overlay against the new target's current bounds immediately.
     if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_OBJECT_SHOW) {
         if (eventRoot == foregroundRoot) {
-            if (eventRoot != g_lastTarget) {
+            if (eventRoot != g_lastTarget && g_isShown && g_lastTarget && g_focusFadeDurationMs > 0) {
+                g_pendingFocusTarget = eventRoot;
+                g_focusFadeOutStart = GetTickCount64();
+                g_focusFadeStart = 0;
+            } else if (eventRoot != g_lastTarget) {
                 HideOverlay();
+                g_focusFadeStart = GetTickCount64();
             }
             UpdateGlow();
         }
@@ -1636,7 +1649,7 @@ static bool UpdateUniformOverlayAlpha() {
     // Refresh the phase once per timer tick; the cached DIB itself is unchanged.
     g_currentAnimationPhase = AnimationPhase();
     BLENDFUNCTION blend{
-        AC_SRC_OVER, 0, UniformAnimationConstantAlpha(), AC_SRC_ALPHA
+        AC_SRC_OVER, 0, static_cast<BYTE>(UniformAnimationConstantAlpha() * FocusFadeFactor()), AC_SRC_ALPHA
     };
 
     // ULW_ALPHA applies the updated blend attributes to the existing layered surface.
@@ -1698,6 +1711,18 @@ static void UpdateGlow() {
     }
     HWND target = (g_isMovingOrSizing && g_dragTarget && IsWindow(g_dragTarget))
         ? g_dragTarget : GetForegroundWindow();
+    if (g_pendingFocusTarget && g_isShown && g_lastTarget) {
+        if (GetTickCount64() - g_focusFadeOutStart < g_focusFadeDurationMs) {
+            target = g_lastTarget;
+        } else {
+            g_pendingFocusTarget = nullptr;
+            g_focusFadeOutStart = 0;
+            HideOverlay();
+            g_focusFadeStart = GetTickCount64();
+            target = (g_isMovingOrSizing && g_dragTarget && IsWindow(g_dragTarget))
+                ? g_dragTarget : GetForegroundWindow();
+        }
+    }
     if (!target || IsExcludedWindow(target) || (!g_isMovingOrSizing && IsMenuTracking())) {
         HideOverlay();
         return;
