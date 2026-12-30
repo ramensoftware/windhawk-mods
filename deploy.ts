@@ -384,6 +384,11 @@ function validateAndUpdateAuthorData(
     },
     modAuthorData: Record<string, ModAuthorData>
 ) {
+    if (!/^https:\/\/github\.com\/[A-Za-z0-9-]+$/.test(metadata.github)) {
+        throw new Error(`Mod ${modId} has an unexpected github URL '${metadata.github}' in commit ${commit}`);
+    }
+
+    // Github logins are ASCII and case-insensitive.
     const authorKey = metadata.github.toLowerCase();
     if (!modAuthorData[authorKey]) {
         modAuthorData[authorKey] = {
@@ -406,10 +411,6 @@ function validateAndUpdateAuthorData(
     }
 
     const inconsistencies: string[] = [];
-
-    if (metadata.github !== entry.github) {
-        inconsistencies.push(`github: expected '${entry.github}', got '${metadata.github}'`);
-    }
 
     if (metadata.author !== entry.author) {
         const matchedPair = allowedAuthorNamePairs.find(pair =>
