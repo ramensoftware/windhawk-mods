@@ -713,11 +713,13 @@ std::wstring ButtonAppId(FrameworkElement const& element) {
 
 // Bounded, length-prefixed format: IDs can contain punctuation/newlines.
 std::wstring EncodeAppOrder(std::vector<std::wstring> const& ids) {
+    // Portable Windhawk stores values in INI files. Keep each entry whole.
+    constexpr size_t kMaxStoredOrderChars = 32767;
     std::wstring data = L"1;";
     for (auto const& id : ids) {
         if (id.empty() || id.size() > 1024) continue;
         auto part = std::to_wstring(id.size()) + L":" + id;
-        if (data.size() + part.size() >= 65535) break;
+        if (data.size() + part.size() > kMaxStoredOrderChars) break;
         data += part;
     }
     return data;
