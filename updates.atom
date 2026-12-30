@@ -2,12 +2,61 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-30T14:03:10.000Z</updated>
+    <updated>2026-12-30T15:00:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Desktop Window Cards 1.9]]></title>
+        <id>https://windhawk.net/mods/desktop-window-cards#b20aa5e3942784e9f400e0d2e5610831f6813014</id>
+        <link href="https://windhawk.net/mods/desktop-window-cards"/>
+        <updated>2026-12-30T15:00:48.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Improved: fall, rise and disappearing animations run inside the compositor (DirectComposition) on Windows 11: smoother on high refresh rate displays, almost no CPU while they play. Based on a contribution by BMS.</li>
+<li>New: &quot;GPU animations&quot; setting, to go back to the classic animation.</li>
+<li>Fixed: a blank entry in the exclusion list no longer hides the entries after it; full paths with forward slashes are accepted.</li>
+</ul>
+]]></content>
+        <author>
+            <name>HaVeN80</name>
+            <uri>https://github.com/haven80</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[TimeTrack 1.3]]></title>
+        <id>https://windhawk.net/mods/timetrack#b7767f35d4d0fab2897ca3640cce5b2bb4673ab4</id>
+        <link href="https://windhawk.net/mods/timetrack"/>
+        <updated>2026-12-30T15:00:42.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Made the <strong>Last 7 Days</strong> chart bars clickable so users can open any previous day's full screen time summary, unlock count, prior-day delta, and per-app breakdown</li>
+<li>Added a <code>&lt; Back to Today</code> header pill (or click Today / re-click the selected day bar) to jump back to live tracking</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Wireless Quick Settings 1.2.0]]></title>
+        <id>https://windhawk.net/mods/wireless-quick-settings#dc6b3671f2cf24dba658728e708292630a4c0b1d</id>
+        <link href="https://windhawk.net/mods/wireless-quick-settings"/>
+        <updated>2026-12-30T15:00:36.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a Windows 10 visual style.</li>
+<li>Added a &quot;Window corners&quot; option, from square to 16 px.</li>
+<li>Added a &quot;Custom tray icon&quot; option that takes a single icon or a folder with one for each state.</li>
+<li>Visual tweaks</li>
+<li>Lower memory usage.</li>
+</ul>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Language Cursor 1.1.1]]></title>
         <id>https://windhawk.net/mods/language-cursor#92a10c1a4c7074689e99b670337506fd8d17c951</id>
@@ -366,77 +415,6 @@ Alt+Shift, when Windows shows nothing.</li>
         <author>
             <name>Gasased</name>
             <uri>https://github.com/Gasased</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Hide Microsoft Account 1.0]]></title>
-        <id>https://windhawk.net/mods/hide-microsoft-account#8029cbff698152ca2183ac58000b1b526e6ed63e</id>
-        <link href="https://windhawk.net/mods/hide-microsoft-account"/>
-        <updated>2026-12-29T07:04:10.000Z</updated>
-        <content type="html"><![CDATA[<h1>Hide Microsoft Account</h1>
-<p>When you sign in to Windows with a Microsoft account, the Settings app and the
-Start menu show your name, your email address and your account picture. This
-mod makes them look like a plain local account instead:</p>
-<ul>
-<li>your name shows as <strong>user</strong></li>
-<li>your email shows as <strong>Local Account</strong></li>
-<li>your picture is the blank default Windows user picture</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/akilluminati47/hide-microsoft-account/main/screenshot.png" alt="Settings with the mod on"></p>
-<p>All three can be changed in the mod's settings: type any name, any text for
-the email line (or nothing), and pick any picture file.</p>
-<p>Your Microsoft account name and email are found by the mod itself, so there's
-nothing to fill in. If your real name or your Windows user name shows up
-somewhere too, add it under <strong>Also hide</strong>.</p>
-<p>Nothing about your account changes. The mod only changes what Settings and
-Start draw on screen, and turning it off puts everything back.</p>
-<h2>Where it works</h2>
-<ul>
-<li>Settings (Win+I): the account card at the top of the side bar, the Home
-and Accounts pages, Your info, Email &amp; accounts and any other page that
-shows your name, email or picture.</li>
-<li>Start menu: your name, picture and email in the account button and its
-menu.</li>
-</ul>
-<p>The sign-in screen, the top bar of Windows Search and apps such as Microsoft
-Store or Xbox draw your account themselves and aren't changed. To keep the
-email off the sign-in screen, turn off &quot;Show account details such as my email
-address on the sign-in screen&quot; in Settings &gt; Accounts &gt; Sign-in options.</p>
-]]></content>
-        <author>
-            <name>akilluminati47</name>
-            <uri>https://github.com/akilluminati47</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Move Window to Monitor 1.2.0]]></title>
-        <id>https://windhawk.net/mods/move-window-to-monitor#b3e572b7d3bc882e3066eaaf24c11411065c4565</id>
-        <link href="https://windhawk.net/mods/move-window-to-monitor"/>
-        <updated>2026-12-29T06:02:45.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a smooth glide animation when moving windows (can be disabled)</li>
-<li>Added a setting for the animation duration (50–1000 ms)</li>
-<li>Grabbing with the left mouse button cancels the animation</li>
-<li>Fixed: The desktop and taskbars can no longer be moved by the hotkeys</li>
-</ul>
-]]></content>
-        <author>
-            <name>TomberWolf</name>
-            <uri>https://github.com/TomberWolf</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Quick Settings Tall Pages 1.1]]></title>
-        <id>https://windhawk.net/mods/quick-settings-tall-pages#cffc937e1c1bdf63da7afb647eda5baa1c38a21a</id>
-        <link href="https://windhawk.net/mods/quick-settings-tall-pages"/>
-        <updated>2026-12-29T06:02:38.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Reduced the work done when a sub-page opens: the mod now watches the page itself instead of every named element inside it.</li>
-</ul>
-]]></content>
-        <author>
-            <name>ceeprus</name>
-            <uri>https://github.com/ceeprus</uri>
         </author>
     </entry>
 </feed>

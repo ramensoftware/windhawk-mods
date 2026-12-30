@@ -1,3 +1,8 @@
+## 1.3 ([Dec 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b7767f35d4d0fab2897ca3640cce5b2bb4673ab4/mods/timetrack.wh.cpp))
+
+* Made the **Last 7 Days** chart bars clickable so users can open any previous day's full screen time summary, unlock count, prior-day delta, and per-app breakdown
+* Added a `< Back to Today` header pill (or click Today / re-click the selected day bar) to jump back to live tracking
+
 ## 1.2 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4498a38dfe9c9067b86e6bbacf2c79917736b195/mods/timetrack.wh.cpp))
 
 * Added a lightweight **Timezone** selector at the bottom of Settings (defaulting to the Windows system timezone) using dynamic Windows timezone and DST rules

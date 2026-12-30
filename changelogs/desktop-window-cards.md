@@ -1,3 +1,9 @@
+## 1.9 ([Dec 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b20aa5e3942784e9f400e0d2e5610831f6813014/mods/desktop-window-cards.wh.cpp))
+
+- Improved: fall, rise and disappearing animations run inside the compositor (DirectComposition) on Windows 11: smoother on high refresh rate displays, almost no CPU while they play. Based on a contribution by BMS.
+- New: "GPU animations" setting, to go back to the classic animation.
+- Fixed: a blank entry in the exclusion list no longer hides the entries after it; full paths with forward slashes are accepted.
+
 ## 1.8.1 ([Nov 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/47e9614d53032425caead5d34b842c8125812e22/mods/desktop-window-cards.wh.cpp))
 
 - Excluded programs: a blank entry hides the entries after it. Windhawk returns "" both for a blank array entry and past the end of the list, so the break on an empty entry ended the list at the first blank one. Every program listed after it stopped being excluded, with no warning. The loop now reads the bounded range (256 entries, only on start and on reload) and skips blank entries.

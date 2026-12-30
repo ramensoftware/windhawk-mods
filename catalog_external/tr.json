@@ -3761,7 +3761,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798639691047,
+        "updated": 1798643224547,
         "users": 0
       },
       "metadata": {
@@ -3781,8 +3781,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9505",
       "source": {
-        "sha256": "4df2238670307cd3cf0261ca5564a2ec2aaef7350b4aee2b0d09a04866e2e229",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c9795b73b6d59b130e2b24979607a79aa66a051c/mods/outlook-close-to-tray.wh.cpp"
+        "sha256": "86eebc331d8618d9de0ebdf4e64732a7ae28784169395bead913e21c7e4b7700",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/06825394300a80090bbb356e3fe8ff148ce735bb/mods/outlook-close-to-tray.wh.cpp"
       }
     },
     "parallax-wallpaper-multi-monitor": {
