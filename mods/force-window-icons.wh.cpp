@@ -1,0 +1,311 @@
+// ==WindhawkMod==
+// @id              force-window-icons
+// @name            Force Window Icons
+// @description     Forces selected applications to use their executable's main icon for all their windows.
+// @version         1.0
+// @author          ferrys
+// @github          https://github.com/atferrys
+// @license         GPL-3.0
+// ==/WindhawkMod==
+
+// ==WindhawkModReadme==
+/*
+# Force Window Icons
+*/
+// ==/WindhawkModReadme==
+
+#include <windows.h>
+#include <windhawk_api.h>
+#include <windhawk_utils.h>
+
+#include <string>
+
+#ifdef _WIN64
+using SetClassLongPtrRet_t = ULONG_PTR;
+using SetClassLongPtrVal_t = LONG_PTR;
+#else
+using SetClassLongPtrRet_t = DWORD;
+using SetClassLongPtrVal_t = LONG;
+#endif
+
+INIT_ONCE g_iconsInitOnce = INIT_ONCE_STATIC_INIT;
+HICON g_mainIconBig = nullptr;
+HICON g_mainIconSmall = nullptr;
+
+decltype(&SendMessageW) SendMessageW_Original = nullptr;
+decltype(&SendMessageA) SendMessageA_Original = nullptr;
+decltype(&SendMessageTimeoutW) SendMessageTimeoutW_Original = nullptr;
+decltype(&SendMessageTimeoutA) SendMessageTimeoutA_Original = nullptr;
+decltype(&SendMessageCallbackW) SendMessageCallbackW_Original = nullptr;
+decltype(&SendMessageCallbackA) SendMessageCallbackA_Original = nullptr;
+decltype(&PostMessageW) PostMessageW_Original = nullptr;
+decltype(&PostMessageA) PostMessageA_Original = nullptr;
+decltype(&SendNotifyMessageW) SendNotifyMessageW_Original = nullptr;
+decltype(&SendNotifyMessageA) SendNotifyMessageA_Original = nullptr;
+decltype(&SetClassLongPtrW) SetClassLongPtrW_Original = nullptr;
+decltype(&SetClassLongPtrA) SetClassLongPtrA_Original = nullptr;
+decltype(&CreateWindowExW) CreateWindowExW_Original = nullptr;
+decltype(&CreateWindowExA) CreateWindowExA_Original = nullptr;
+
+std::wstring GetCurrentExecutablePath() {
+
+    std::wstring path(32768, L'\0');
+
+    DWORD len = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+    path.resize(len);
+
+    return path;
+
+}
+
+HICON LoadExecutableIcon(const std::wstring& exePath, int width, int height) {
+
+    HICON icon = nullptr;
+    UINT iconId = 0;
+
+    UINT count = PrivateExtractIconsW(exePath.c_str(), 0, width, height, &icon, &iconId, 1, LR_DEFAULTCOLOR);
+
+    if (count == 0 || count == 0xFFFFFFFF || !icon) {
+        Wh_Log(L"PrivateExtractIconsW failed for %s (%dx%d, result=%u)",
+               exePath.c_str(), width, height, count);
+        return nullptr;
+    }
+
+    return icon;
+
+}
+
+BOOL CALLBACK InitIconsCallback(PINIT_ONCE, PVOID, PVOID*) {
+
+    std::wstring exePath = GetCurrentExecutablePath();
+
+    if (exePath.empty()) {
+        Wh_Log(L"Failed to determine current executable path");
+        return TRUE;
+    }
+
+    g_mainIconBig = LoadExecutableIcon(exePath, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
+    g_mainIconSmall = LoadExecutableIcon(exePath, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+
+    if (g_mainIconBig || g_mainIconSmall) {
+        Wh_Log(L"Loaded main executable icons: %s", exePath.c_str());
+    }
+
+    return TRUE;
+
+}
+
+void EnsureIconsLoaded() {
+    InitOnceExecuteOnce(&g_iconsInitOnce, InitIconsCallback, nullptr, nullptr);
+}
+
+bool IsCurrentProcessWindow(HWND hwnd) {
+
+    if (!hwnd) {
+        return false;
+    }
+
+    DWORD pid = 0;
+    return GetWindowThreadProcessId(hwnd, &pid) != 0 && pid == GetCurrentProcessId();
+
+}
+
+HICON GetReplacementIcon(WPARAM iconType) {
+    switch (iconType) {
+        case ICON_BIG:
+            return g_mainIconBig;
+        case ICON_SMALL:
+            return g_mainIconSmall;
+        default:
+            return nullptr;
+    }
+}
+
+LPARAM OverrideSetIconParam(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+
+    if (message == WM_SETICON && IsCurrentProcessWindow(hwnd)) {
+
+        EnsureIconsLoaded();
+
+        if (HICON icon = GetReplacementIcon(wParam)) {
+            return reinterpret_cast<LPARAM>(icon);
+        }
+
+    }
+
+    return lParam;
+
+}
+
+SetClassLongPtrVal_t OverrideClassIconParam(HWND hwnd, int index, SetClassLongPtrVal_t newValue) {
+
+    if ((index == GCLP_HICON || index == GCLP_HICONSM) && IsCurrentProcessWindow(hwnd)) {
+
+        EnsureIconsLoaded();
+
+        HICON icon = index == GCLP_HICON
+                ? g_mainIconBig
+                : g_mainIconSmall;
+
+        if (icon) {
+            return reinterpret_cast<SetClassLongPtrVal_t>(icon);
+        }
+
+    }
+
+    return newValue;
+
+}
+
+void SendSetIconMessage(HWND hwnd, WPARAM iconType, HICON icon, bool crossThread) {
+
+    if (!icon) {
+        return;
+    }
+
+    const auto lParam = reinterpret_cast<LPARAM>(icon);
+
+    if (crossThread) {
+        SendMessageTimeoutW_Original(hwnd, WM_SETICON, iconType, lParam, SMTO_ABORTIFHUNG, 500, nullptr);
+    } else {
+        SendMessageW_Original(hwnd, WM_SETICON, iconType, lParam);
+    }
+
+}
+
+void ApplyIconsToWindow(HWND hwnd, bool crossThread) {
+
+    if (!IsCurrentProcessWindow(hwnd) || (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CHILD)) {
+        return;
+    }
+
+    EnsureIconsLoaded();
+
+    if (!g_mainIconBig && !g_mainIconSmall) {
+        return;
+    }
+
+    if (g_mainIconBig) {
+        SetClassLongPtrW_Original(hwnd, GCLP_HICON, reinterpret_cast<SetClassLongPtrVal_t>(g_mainIconBig));
+    }
+
+    if (g_mainIconSmall) {
+        SetClassLongPtrW_Original(hwnd, GCLP_HICONSM, reinterpret_cast<SetClassLongPtrVal_t>(g_mainIconSmall));
+    }
+
+    SendSetIconMessage(hwnd, ICON_BIG, g_mainIconBig, crossThread);
+    SendSetIconMessage(hwnd, ICON_SMALL, g_mainIconSmall, crossThread);
+
+}
+
+BOOL CALLBACK EnumExistingWindowsProc(HWND hwnd, LPARAM) {
+    ApplyIconsToWindow(hwnd, true);
+    return TRUE;
+}
+
+LRESULT WINAPI SendMessageW_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return SendMessageW_Original(hwnd, message, wParam, lParam);
+}
+
+LRESULT WINAPI SendMessageA_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return SendMessageA_Original(hwnd, message, wParam, lParam);
+}
+
+LRESULT WINAPI SendMessageTimeoutW_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT flags, UINT timeout, PDWORD_PTR result) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return SendMessageTimeoutW_Original(hwnd, message, wParam, lParam, flags, timeout, result);
+}
+
+LRESULT WINAPI SendMessageTimeoutA_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT flags, UINT timeout, PDWORD_PTR result) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return SendMessageTimeoutA_Original(hwnd, message, wParam, lParam, flags, timeout, result);
+}
+
+BOOL WINAPI SendMessageCallbackW_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, SENDASYNCPROC callback, ULONG_PTR data) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return SendMessageCallbackW_Original(hwnd, message, wParam, lParam, callback, data);
+}
+
+BOOL WINAPI SendMessageCallbackA_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, SENDASYNCPROC callback, ULONG_PTR data) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return SendMessageCallbackA_Original(hwnd, message, wParam, lParam, callback, data);
+}
+
+BOOL WINAPI PostMessageW_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return PostMessageW_Original(hwnd, message, wParam, lParam);
+}
+
+BOOL WINAPI PostMessageA_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return PostMessageA_Original(hwnd, message, wParam, lParam);
+}
+
+BOOL WINAPI SendNotifyMessageW_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return SendNotifyMessageW_Original(hwnd, message, wParam, lParam);
+}
+
+BOOL WINAPI SendNotifyMessageA_Hook(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    lParam = OverrideSetIconParam(hwnd, message, wParam, lParam);
+    return SendNotifyMessageA_Original(hwnd, message, wParam, lParam);
+}
+
+SetClassLongPtrRet_t WINAPI SetClassLongPtrW_Hook(HWND hwnd, int index, SetClassLongPtrVal_t newValue) {
+    newValue = OverrideClassIconParam(hwnd, index, newValue);
+    return SetClassLongPtrW_Original(hwnd, index, newValue);
+}
+
+SetClassLongPtrRet_t WINAPI SetClassLongPtrA_Hook(HWND hwnd, int index, SetClassLongPtrVal_t newValue) {
+    newValue = OverrideClassIconParam(hwnd, index, newValue);
+    return SetClassLongPtrA_Original(hwnd, index, newValue);
+}
+
+HWND WINAPI CreateWindowExW_Hook(DWORD exStyle, LPCWSTR className, LPCWSTR windowName, DWORD style, int x, int y, int width, int height, HWND parent, HMENU menu, HINSTANCE instance, LPVOID parameter) {
+    HWND hwnd = CreateWindowExW_Original(exStyle, className, windowName, style, x, y, width, height, parent, menu, instance, parameter);
+    if (hwnd) {
+        ApplyIconsToWindow(hwnd, false);
+    }
+    return hwnd;
+}
+
+HWND WINAPI CreateWindowExA_Hook(DWORD exStyle, LPCSTR className, LPCSTR windowName, DWORD style, int x, int y, int width, int height, HWND parent, HMENU menu, HINSTANCE instance, LPVOID parameter) {
+    HWND hwnd = CreateWindowExA_Original(exStyle, className, windowName, style, x, y, width, height, parent, menu, instance, parameter);
+    if (hwnd) {
+        ApplyIconsToWindow(hwnd, false);
+    }
+    return hwnd;
+}
+
+BOOL Wh_ModInit() {
+
+    const bool hooked =
+        WindhawkUtils::SetFunctionHook(SendMessageW, SendMessageW_Hook, &SendMessageW_Original) &&
+        WindhawkUtils::SetFunctionHook(SendMessageA, SendMessageA_Hook, &SendMessageA_Original) &&
+        WindhawkUtils::SetFunctionHook(SendMessageTimeoutW, SendMessageTimeoutW_Hook, &SendMessageTimeoutW_Original) &&
+        WindhawkUtils::SetFunctionHook(SendMessageTimeoutA, SendMessageTimeoutA_Hook, &SendMessageTimeoutA_Original) &&
+        WindhawkUtils::SetFunctionHook(SendMessageCallbackW, SendMessageCallbackW_Hook, &SendMessageCallbackW_Original) &&
+        WindhawkUtils::SetFunctionHook(SendMessageCallbackA, SendMessageCallbackA_Hook, &SendMessageCallbackA_Original) &&
+        WindhawkUtils::SetFunctionHook(PostMessageW, PostMessageW_Hook, &PostMessageW_Original) &&
+        WindhawkUtils::SetFunctionHook(PostMessageA, PostMessageA_Hook, &PostMessageA_Original) &&
+        WindhawkUtils::SetFunctionHook(SendNotifyMessageW, SendNotifyMessageW_Hook, &SendNotifyMessageW_Original) &&
+        WindhawkUtils::SetFunctionHook(SendNotifyMessageA, SendNotifyMessageA_Hook, &SendNotifyMessageA_Original) &&
+        WindhawkUtils::SetFunctionHook(SetClassLongPtrW, SetClassLongPtrW_Hook, &SetClassLongPtrW_Original) &&
+        WindhawkUtils::SetFunctionHook(SetClassLongPtrA, SetClassLongPtrA_Hook, &SetClassLongPtrA_Original) &&
+        WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original) &&
+        WindhawkUtils::SetFunctionHook(CreateWindowExA, CreateWindowExA_Hook, &CreateWindowExA_Original);
+
+    if (!hooked) {
+        Wh_Log(L"Failed to hook the required functions");
+        return FALSE;
+    }
+
+    return TRUE;
+
+}
+
+void Wh_ModAfterInit() {
+    EnumWindows(EnumExistingWindowsProc, 0);
+}
