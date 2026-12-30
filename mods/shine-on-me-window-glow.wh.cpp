@@ -1330,6 +1330,8 @@ static void HideOverlay() {
     g_focusFadeStart = 0;
     g_focusFadeFrom = 1.0f;
     g_focusFadeTo = 1.0f;
+    // Any hidden overlay must be repainted before it can be shown again.
+    g_hasLastRect = false;
     if (g_overlay && g_isShown) {
         ShowWindow(g_overlay, SW_HIDE);
         g_isShown = false;
