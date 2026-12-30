@@ -2044,10 +2044,9 @@ static void UpdateGlow() {
     // initial position/size. Hide it as soon as the state changes, then wait
     // until Windows reports the same final bounds on consecutive updates.
     if (g_isShown && target == g_lastTarget && maximized != g_lastWasMaximized) {
-        ShowWindow(g_overlay, SW_HIDE);
-        g_isShown = false;
-        g_lastTarget = nullptr;
-        g_hasLastRect = false;
+        // Reset any in-flight focus transition before waiting for the new
+        // maximized/restored geometry to stabilize.
+        HideOverlay();
         g_pendingGeometryTarget = target;
         g_pendingGeometryRect = rect;
         g_pendingGeometryStableCount = 0;
