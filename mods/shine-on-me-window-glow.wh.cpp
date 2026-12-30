@@ -1047,8 +1047,22 @@ static bool EnsureGlowGeometryCache(int width, int height,
     if (reserveCount <= 8u * 1024u * 1024u)
         geometry.reserve(reserveCount);
 
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
+    // Iterate only the narrow perimeter band. Scanning the entire window
+    // surface here made focus changes expensive for large windows, even though
+    // almost all interior pixels are discarded immediately.
+    const int firstY = bottomOnly ? targetHeight : 0;
+    const int lastY = bottomOnly ? targetHeight + g_glowExtent : height;
+    for (int y = firstY; y < lastY; ++y) {
+        const bool horizontalBand =
+            y < g_glowExtent || y >= g_glowExtent + targetHeight;
+        for (int segment = 0; segment < 2; ++segment) {
+            const int xStart = segment == 0
+                ? 0
+                : (horizontalBand ? width : g_glowExtent + targetWidth);
+            const int xEnd = segment == 0
+                ? (horizontalBand ? width : g_glowExtent)
+                : width;
+            for (int x = xStart; x < xEnd; ++x) {
             const float px = static_cast<float>(x - g_glowExtent) + 0.5f;
             const float py = static_cast<float>(y - g_glowExtent) + 0.5f;
             float sd = 0.0f;
@@ -1132,6 +1146,7 @@ static bool EnsureGlowGeometryCache(int width, int height,
                 sinf(angle * 7.0f), cosf(angle * 7.0f),
                 sinf(angle * 18.0f), cosf(angle * 18.0f)
             });
+            }
         }
     }
 
