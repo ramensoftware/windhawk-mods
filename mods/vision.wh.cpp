@@ -3,7 +3,7 @@
 // @name            Vision
 // @description     Per-window opacity, pinning, relative soft dimming, and Warm Tint blue light filter via title-bar gestures with an Acrylic HUD
 // @author          Ashix
-// @version         1.2026.2912
+// @version         1.2026.3012
 // @license         MIT
 // @github          https://github.com/k-ashix
 // @twitter         https://x.com/k_ashix
@@ -195,11 +195,6 @@ Control any window's **opacity**, **always-on-top** state, **per-window dimming 
   $name: Readability Boost
 */
 // ==/WindhawkModSettings==
-
-// Performance: 95% (scope: unified OverlayLayer, zero idle polling, cached DWM insets)
-// UI/UX: 94% (scope: normal-band Z-order, linear opacity, background-window HUD, exact caption band)
-// a11y: 91% (scope: readability boost modes, contrast-safe HUD, non-blocking overlays)
-// Motion: 95% (scope: single QPC Motion Clock, CinematicSCurve + QuinticSCurve, zero flicker)
 
 #include <windhawk_utils.h>
 
@@ -3171,6 +3166,21 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
                 if (g_ctrlWnd) {
                     SetTimer(g_ctrlWnd, TIMER_ZORDER_SYNC, 40, nullptr);
                     SetTimer(g_ctrlWnd, TIMER_ZORDER_SETTLE, 260, nullptr);
+                }
+            }
+        } else if (event == EVENT_OBJECT_SHOW && !g_ledger.empty()) {
+            // Immediately demote a focused fallback-topmost overlay if an owned palette/find bar appears over its owner.
+            HWND owner = GetWindow(hwnd, GW_OWNER);
+            if (owner) {
+                auto oit = g_ledger.find(owner);
+                if (oit != g_ledger.end()) {
+                    auto isOverlayTopmost = [](const OverlayLayer& l) {
+                        return l.hwnd && IsWindow(l.hwnd) &&
+                               (GetWindowLongPtrW(l.hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+                    };
+                    if (isOverlayTopmost(oit->second.dimOverlay) || isOverlayTopmost(oit->second.warmthOverlay)) {
+                        EnsureWindowOverlaysSynced(oit->second, true, false);
+                    }
                 }
             }
         }
