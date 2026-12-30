@@ -800,6 +800,10 @@ static BOOL g_threadStartSucceeded = FALSE;
 static HWND g_overlay = nullptr; // Owned and accessed only by the overlay thread.
 static HWND g_lastTarget = nullptr;
 static HWND g_dragTarget = nullptr;
+// One-shot target supplied by EVENT_SYSTEM_FOREGROUND. The WinEvent callback's
+// HWND is authoritative; GetForegroundWindow() can still return the old window
+// while the out-of-context event is being dispatched.
+static HWND g_eventFocusTarget = nullptr;
 static RECT g_lastRect{};
 static bool g_hasLastRect = false;
 static bool g_isShown = false;
@@ -1342,6 +1346,7 @@ static void UpdateTimerCadence() {
 }
 
 static void HideOverlay() {
+    g_eventFocusTarget = nullptr;
     g_pendingFocusTarget = nullptr;
     g_focusFadeStart = 0;
     g_focusFadeFrom = 1.0f;
@@ -1463,6 +1468,20 @@ static void CALLBACK WindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
         return;
     }
 
+    // For foreground notifications, use the HWND carried by the event rather
+    // than re-checking GetForegroundWindow(). Out-of-context WinEvent callbacks
+    // can run before that API reflects the newly activated window; rejecting
+    // the event here leaves the old overlay hidden until the polling fallback.
+    if (event == EVENT_SYSTEM_FOREGROUND) {
+        if (eventRoot != g_lastTarget) {
+            HideOverlay();
+            StartFocusFade(0.0f, 1.0f);
+        }
+        g_eventFocusTarget = eventRoot;
+        UpdateGlow();
+        return;
+    }
+
     HWND foreground = GetForegroundWindow();
     if (!foreground)
         return;
@@ -1471,15 +1490,10 @@ static void CALLBACK WindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
                             !(g_isMovingOrSizing && eventRoot == g_dragTarget)))
         return;
 
-    // A foreground change or newly shown foreground window must not wait for
-    // the polling timer. Hide the previous frame and place a freshly rendered
-    // overlay against the new target's current bounds immediately.
-    if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_OBJECT_SHOW) {
+    // A newly shown foreground window must not wait for the polling timer.
+    if (event == EVENT_OBJECT_SHOW) {
         if (eventRoot == foregroundRoot) {
             if (eventRoot != g_lastTarget) {
-                // Switch to the newly focused window immediately. Do not wait
-                // for the previous window's fade-out to finish; fade in the
-                // new overlay from zero opacity instead.
                 HideOverlay();
                 StartFocusFade(0.0f, 1.0f);
             }
@@ -1885,8 +1899,14 @@ static void UpdateGlow() {
             g_nextRandomAnimationChange = now + 60000ULL;
         }
     }
-    HWND target = (g_isMovingOrSizing && g_dragTarget && IsWindow(g_dragTarget))
-        ? g_dragTarget : GetForegroundWindow();
+    HWND target = nullptr;
+    if (g_eventFocusTarget) {
+        target = IsWindow(g_eventFocusTarget) ? g_eventFocusTarget : nullptr;
+        g_eventFocusTarget = nullptr;
+    } else {
+        target = (g_isMovingOrSizing && g_dragTarget && IsWindow(g_dragTarget))
+            ? g_dragTarget : GetForegroundWindow();
+    }
     if (g_pendingFocusTarget && g_isShown && g_lastTarget) {
         if (IsFocusFadeActive()) {
             // Keep the old target visible while its opacity reaches zero.
