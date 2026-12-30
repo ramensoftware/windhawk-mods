@@ -14,7 +14,7 @@
 // @description:de-DE Anpassbare Cursor-Spuren, Klickeffekte und ein eigener animierter Neonzeiger, plus optionale Extras (standardmäßig aus): Musikreaktion, Dateityp, Info-Anzeigen, Jahreszeitenthemen.
 // @description:it-IT Scie personalizzabili, effetti di clic e un puntatore neon animato originale, più extra opzionali (disattivati di default): reazione alla musica, tipo di file, badge informativi, temi stagionali.
 // @description:es-ES Rastros personalizables, efectos de clic y un puntero de neón animado original, más extras opcionales (desactivados por defecto): reacción a la música, tipo de archivo, insignias de información, temas estacionales.
-// @version         2.16
+// @version         2.17
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -973,6 +973,42 @@
     - galaxy: Contorno + degradado rotativo
     - orbital: Orbital (partículas en órbita)
     - pulse: Pulse (anillos de energía en expansión)
+  - TrayIcon: triangle
+    $name: Tray Icon
+    $name:pt-PT: Ícone da bandeja
+    $name:pt-BR: Ícone da bandeja
+    $name:fr-FR: Icône de la zone de notification
+    $name:de-DE: Tray-Symbol
+    $name:it-IT: Icona nella barra
+    $name:es-ES: Icono de la bandeja
+    $description: Shape of the icon next to the clock. Both use your palette colors.
+    $description:pt-PT: Forma do ícone junto ao relógio. Ambos usam as cores da tua paleta.
+    $description:pt-BR: Forma do ícone ao lado do relógio. Ambos usam as cores da sua paleta.
+    $description:fr-FR: Forme de l'icône à côté de l'horloge. Les deux utilisent les couleurs de votre palette.
+    $description:de-DE: Form des Symbols neben der Uhr. Beide verwenden Ihre Palettenfarben.
+    $description:it-IT: Forma dell'icona accanto all'orologio. Entrambe usano i colori della tavolozza.
+    $description:es-ES: Forma del icono junto al reloj. Ambos usan los colores de tu paleta.
+    $options:
+    - triangle: Triangle (Galaxy Neon pointer)
+    - arrow: Classic arrow
+    $options:pt-PT:
+    - triangle: Triângulo (ponteiro Galaxy Neon)
+    - arrow: Seta clássica
+    $options:pt-BR:
+    - triangle: Triângulo (ponteiro Galaxy Neon)
+    - arrow: Seta clássica
+    $options:fr-FR:
+    - triangle: Triangle (pointeur Galaxy Neon)
+    - arrow: Flèche classique
+    $options:de-DE:
+    - triangle: Dreieck (Galaxy-Neon-Zeiger)
+    - arrow: Klassischer Pfeil
+    $options:it-IT:
+    - triangle: Triangolo (puntatore Galaxy Neon)
+    - arrow: Freccia classica
+    $options:es-ES:
+    - triangle: Triángulo (puntero Galaxy Neon)
+    - arrow: Flecha clásica
   - PointerFill: clear
     $name: Pointer Fill
     $name:pt-PT: Preenchimento do ponteiro
@@ -1217,13 +1253,13 @@
     $name:de-DE: Ziehen-Aktion
     $name:it-IT: Operazione di trascinamento
     $name:es-ES: Operación de arrastre
-    $description: While dragging files, shows Copy (Ctrl), Move (Shift) or Link (Alt).
-    $description:pt-PT: Ao arrastar ficheiros, mostra Copiar (Ctrl), Mover (Shift) ou Atalho (Alt).
-    $description:pt-BR: Ao arrastar arquivos, mostra Copiar (Ctrl), Mover (Shift) ou Atalho (Alt).
-    $description:fr-FR: Pendant le glissement de fichiers, affiche Copier (Ctrl), Déplacer (Maj) ou Lien (Alt).
-    $description:de-DE: "Beim Ziehen von Dateien: Kopieren (Strg), Verschieben (Umschalt) oder Verknüpfen (Alt)."
-    $description:it-IT: Durante il trascinamento dei file mostra Copia (Ctrl), Sposta (Maiusc) o Collega (Alt).
-    $description:es-ES: Al arrastrar archivos muestra Copiar (Ctrl), Mover (Mayús) o Vincular (Alt).
+    $description: While dragging files, shows Dragging, or Copy (Ctrl), Move (Shift) or Link (Alt) while a key is held.
+    $description:pt-PT: Ao arrastar ficheiros, mostra A arrastar, ou Copiar (Ctrl), Mover (Shift) ou Atalho (Alt) com a tecla premida.
+    $description:pt-BR: Ao arrastar arquivos, mostra Arrastando, ou Copiar (Ctrl), Mover (Shift) ou Atalho (Alt) com a tecla pressionada.
+    $description:fr-FR: Pendant le glissement de fichiers, affiche Glissement, ou Copier (Ctrl), Déplacer (Maj) ou Lien (Alt) tant que la touche est enfoncée.
+    $description:de-DE: "Beim Ziehen von Dateien: Ziehen, oder mit gedrückter Taste Kopieren (Strg), Verschieben (Umschalt) oder Verknüpfen (Alt)."
+    $description:it-IT: Durante il trascinamento dei file mostra Trascinamento, oppure Copia (Ctrl), Sposta (Maiusc) o Collega (Alt) con il tasto premuto.
+    $description:es-ES: Al arrastrar archivos muestra Arrastrando, o Copiar (Ctrl), Mover (Mayús) o Vincular (Alt) con la tecla pulsada.
   - HungBadge: false
     $name: Not responding warning
     $name:pt-PT: Aviso de programa sem resposta
@@ -1733,7 +1769,7 @@ Smart extras (each one has its own on/off setting, grouped in the mod settings; 
 - Info badges (each can be switched off): held keys, keyboard language, copy/move/link while dragging files, "not responding" warning, window size while resizing, double/triple click counter, monitor change, and hold-a-hotkey tools: Ctrl+Shift = app and control under the cursor, Ctrl+Alt = color picker (copied on release), Ctrl+Shift+Alt = time, date and battery.
 - More badges (same group, off by default): messages for shortcuts (Copied, Cut, Pasted, Undo, Saved...), progress of file operations, drives connected or removed, charger and low battery, network up/down, notifications, microphone/camera in use, volume changes, and a focus timer started from the tray menu. They are temporary hints, useful for everyday work or for debugging the PC.
 - Seasonal and festive themes: spring, summer, autumn, winter, New Year, Valentine's Day, Carnival, Easter, Halloween and Christmas change the colors, the trail (leaves, snow, hearts, fireworks...) and the click animation. "Automatic" picks the theme from the date; there is also a tray menu toggle.
-- The tray icon is a generated neon cursor in your palette colors.
+- The tray icon is a generated neon cursor in your palette colors: the triangular pointer, or a classic arrow (Pointer settings).
 
 ## Português (Portugal)
 
@@ -1789,7 +1825,7 @@ Extras inteligentes (cada um com a sua opção de ligar/desligar, agrupados nas 
 - Avisos de informação (cada um pode ser desligado): teclas premidas, idioma do teclado, copiar/mover/atalho ao arrastar ficheiros, aviso de programa sem resposta, tamanho da janela ao redimensionar, contador de cliques duplos/triplos, mudança de ecrã, e ferramentas por atalho: Ctrl+Shift = app e controlo debaixo do cursor, Ctrl+Alt = conta-gotas de cor (copiada ao largar), Ctrl+Shift+Alt = hora, data e bateria.
 - Mais avisos (no mesmo grupo, desligados por defeito): mensagens para atalhos (Copiado, Cortado, Colado, Anular, Guardado...), progresso de operações com ficheiros, unidades ligadas ou removidas, carregador e bateria fraca, rede ligada/desligada, notificações, microfone/câmara em uso, alterações de volume e um temporizador de foco iniciado no menu da bandeja. São indicações temporárias, úteis no dia a dia ou para diagnosticar o PC.
 - Temas sazonais e festivos: primavera, verão, outono, inverno, Ano Novo, Dia dos Namorados, Carnaval, Páscoa, Halloween e Natal mudam as cores, o rasto (folhas, neve, corações, fogo de artifício...) e a animação de clique. "Automático" escolhe o tema pela data; também há um botão no menu da bandeja.
-- O ícone da bandeja é um cursor neon gerado nas cores da tua paleta.
+- O ícone da bandeja é um cursor neon gerado nas cores da tua paleta: o ponteiro triangular ou uma seta clássica (definições do ponteiro).
 
 ## Português (Brasil)
 
@@ -1834,7 +1870,7 @@ Extras inteligentes (cada um com sua própria opção de ligar/desligar, agrupad
 - Avisos de informação (cada um pode ser desligado): teclas pressionadas, idioma do teclado, copiar/mover/atalho ao arrastar arquivos, aviso de programa sem resposta, tamanho da janela ao redimensionar, contador de cliques duplos/triplos, mudança de monitor, e ferramentas por atalho: Ctrl+Shift = app e controle sob o cursor, Ctrl+Alt = conta-gotas de cor (copiada ao soltar), Ctrl+Shift+Alt = hora, data e bateria.
 - Mais avisos (no mesmo grupo, desligados por padrão): mensagens para atalhos (Copiado, Recortado, Colado, Desfazer, Salvo...), progresso de operações com arquivos, unidades conectadas ou removidas, carregador e bateria fraca, rede conectada/desconectada, notificações, microfone/câmera em uso, mudanças de volume e um temporizador de foco iniciado no menu da bandeja. São indicações temporárias, úteis no dia a dia ou para diagnosticar o PC.
 - Temas sazonais e festivos: primavera, verão, outono, inverno, Ano-Novo, Dia dos Namorados, Carnaval, Páscoa, Halloween e Natal mudam as cores, o rastro (folhas, neve, corações, fogos de artifício...) e a animação de clique. "Automático" escolhe o tema pela data; também há um botão no menu da bandeja.
-- O ícone da bandeja é um cursor neon gerado nas cores da sua paleta.
+- O ícone da bandeja é um cursor neon gerado nas cores da sua paleta: o ponteiro triangular ou uma seta clássica (configurações do ponteiro).
 
 ## Français
 
@@ -1882,7 +1918,7 @@ Extras intelligents (chacun avec son propre réglage, regroupés dans les param�
 - Badges d'information (désactivables un par un) : touches maintenues, langue du clavier, copier/déplacer/lien pendant le glissement, alerte « ne répond pas », taille de la fenêtre au redimensionnement, compteur de double/triple clic, changement d'écran, et outils par raccourci : Ctrl+Maj = application et contrôle sous le curseur, Ctrl+Alt = pipette de couleur (copiée au relâchement), Ctrl+Maj+Alt = heure, date et batterie.
 - Autres badges (même groupe, désactivés par défaut) : messages pour les raccourcis (Copié, Coupé, Collé, Annuler, Enregistré...), progression des opérations sur fichiers, lecteurs connectés ou retirés, chargeur et batterie faible, réseau connecté/déconnecté, notifications, micro/caméra utilisés, changements de volume et minuteur de concentration lancé depuis le menu de la zone de notification. Ce sont des indications temporaires, utiles au quotidien ou pour diagnostiquer le PC.
 - Thèmes saisonniers et festifs : printemps, été, automne, hiver, Nouvel An, Saint-Valentin, Carnaval, Pâques, Halloween et Noël changent couleurs, traînée (feuilles, neige, cœurs, feux d'artifice...) et animation de clic. « Automatique » choisit selon la date ; un bouton existe aussi dans le menu de la zone de notification.
-- L'icône de la zone de notification est un curseur néon généré aux couleurs de votre palette.
+- L'icône de la zone de notification est un curseur néon généré aux couleurs de votre palette : le pointeur triangulaire ou une flèche classique (réglages du pointeur).
 
 ## Deutsch
 
@@ -1929,7 +1965,7 @@ Intelligente Extras (jedes mit eigenem Schalter, in den Mod-Einstellungen gruppi
 - Info-Anzeigen (einzeln abschaltbar): gedrückte Tasten, Tastatursprache, Kopieren/Verschieben/Verknüpfen beim Ziehen, Warnung bei hängendem Programm, Fenstergröße beim Ändern, Doppel-/Dreifachklick-Zähler, Monitorwechsel sowie Tastenkombinationen: Strg+Umschalt = App und Steuerelement unter dem Cursor, Strg+Alt = Farbpipette (wird beim Loslassen kopiert), Strg+Umschalt+Alt = Uhrzeit, Datum und Akku.
 - Weitere Anzeigen (gleiche Gruppe, standardmäßig aus): Meldungen für Tastenkombinationen (Kopiert, Ausgeschnitten, Eingefügt, Rückgängig, Gespeichert...), Fortschritt von Dateivorgängen, Laufwerke angeschlossen oder entfernt, Ladegerät und niedriger Akku, Netzwerk verbunden/getrennt, Benachrichtigungen, Mikrofon/Kamera in Benutzung, Lautstärkeänderungen und ein Fokus-Timer über das Tray-Menü. Es sind vorübergehende Hinweise, nützlich im Alltag oder zur Fehlersuche am PC.
 - Jahreszeiten- und Festtagsthemen: Frühling, Sommer, Herbst, Winter, Neujahr, Valentinstag, Karneval, Ostern, Halloween und Weihnachten ändern Farben, Spur (Blätter, Schnee, Herzen, Feuerwerk...) und Klickanimation. „Automatisch" wählt nach Datum; es gibt auch einen Schalter im Tray-Menü.
-- Das Tray-Symbol ist ein generierter Neon-Cursor in Ihren Palettenfarben.
+- Das Tray-Symbol ist ein generierter Neon-Cursor in Ihren Palettenfarben: der dreieckige Zeiger oder ein klassischer Pfeil (Zeigereinstellungen).
 
 ## Italiano
 
@@ -1976,7 +2012,7 @@ Extra intelligenti (ognuno con la propria opzione, raggruppati nelle impostazion
 - Badge informativi (disattivabili singolarmente): tasti premuti, lingua della tastiera, copia/sposta/collega durante il trascinamento, avviso di programma bloccato, dimensione della finestra durante il ridimensionamento, contatore di doppio/triplo clic, cambio di monitor e strumenti da scorciatoia: Ctrl+Maiusc = app e controllo sotto il cursore, Ctrl+Alt = contagocce colore (copiato al rilascio), Ctrl+Maiusc+Alt = ora, data e batteria.
 - Altri badge (stesso gruppo, disattivati di default): messaggi per le scorciatoie (Copiato, Tagliato, Incollato, Annulla, Salvato...), avanzamento delle operazioni sui file, unità collegate o rimosse, caricabatterie e batteria scarica, rete connessa/disconnessa, notifiche, microfono/fotocamera in uso, variazioni del volume e un timer di concentrazione avviato dal menu della barra. Sono indicazioni temporanee, utili nell'uso quotidiano o per diagnosticare il PC.
 - Temi stagionali e festivi: primavera, estate, autunno, inverno, Capodanno, San Valentino, Carnevale, Pasqua, Halloween e Natale cambiano colori, scia (foglie, neve, cuori, fuochi d'artificio...) e animazione del clic. "Automatico" sceglie in base alla data; c'è anche un interruttore nel menu della barra.
-- L'icona nella barra è un cursore neon generato con i colori della tavolozza.
+- L'icona nella barra è un cursore neon generato con i colori della tavolozza: il puntatore triangolare o una freccia classica (impostazioni del puntatore).
 
 ## Español
 
@@ -2023,7 +2059,7 @@ Extras inteligentes (cada uno con su propio ajuste, agrupados en los ajustes del
 - Insignias de información (se pueden desactivar una a una): teclas pulsadas, idioma del teclado, copiar/mover/vincular al arrastrar, aviso de programa sin respuesta, tamaño de la ventana al redimensionar, contador de doble/triple clic, cambio de monitor y herramientas por atajo: Ctrl+Mayús = app y control bajo el cursor, Ctrl+Alt = cuentagotas de color (copiado al soltar), Ctrl+Mayús+Alt = hora, fecha y batería.
 - Más insignias (mismo grupo, desactivadas por defecto): mensajes para atajos (Copiado, Cortado, Pegado, Deshacer, Guardado...), progreso de operaciones con archivos, unidades conectadas o retiradas, cargador y batería baja, red conectada/desconectada, notificaciones, micrófono/cámara en uso, cambios de volumen y un temporizador de enfoque desde el menú de la bandeja. Son indicaciones temporales, útiles en el día a día o para diagnosticar el PC.
 - Temas estacionales y festivos: primavera, verano, otoño, invierno, Año Nuevo, San Valentín, Carnaval, Pascua, Halloween y Navidad cambian colores, rastro (hojas, nieve, corazones, fuegos artificiales...) y animación de clic. "Automático" elige según la fecha; también hay un botón en el menú de la bandeja.
-- El icono de la bandeja es un cursor neón generado con los colores de tu paleta.
+- El icono de la bandeja es un cursor neón generado con los colores de tu paleta: el puntero triangular o una flecha clásica (ajustes del puntero).
 */
 // ==/WindhawkModReadme==
 
@@ -2056,6 +2092,7 @@ constexpr UINT_PTR kBandWatchTimerId = 1;
 constexpr UINT_PTR kBandKeepTopTimerId = 2;
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kRefreshCursorRolesMessage = WM_APP + 2;
+constexpr UINT kApplyPointerMessage = WM_APP + 3;
 constexpr UINT_PTR kTimerId = 1;
 constexpr UINT kTrayIconId = 1;
 constexpr UINT kMenuToggle = 2001;
@@ -2094,6 +2131,11 @@ enum TrailStyle {
 enum CursorDesign {
     kCursorDesignGalaxy,
     kCursorDesignClassic,
+};
+
+enum TrayIconShape {
+    kTrayIconTriangle,
+    kTrayIconArrow,
 };
 
 enum PointerFill {
@@ -2160,6 +2202,7 @@ struct Settings {
     int cursorAddon = kCursorAddonNone;
     int cursorSize = 100;
     int pointerFill = kPointerFillClear;
+    int trayIcon = kTrayIconTriangle;
     int colorPreset = 0;  // 0 = custom colors
     bool nativeCursorOnPreviews = true;
     bool pauseInFullscreen = true;
@@ -2270,7 +2313,6 @@ DWORD g_lastMotionTick = 0;
 bool g_isStopped = false;
 bool g_topmostPlacementFailed = false;
 SRWLOCK g_settingsLock = SRWLOCK_INIT;
-SRWLOCK g_cursorSchemeLock = SRWLOCK_INIT;
 Settings g_settings;
 
 Color Mix(Color a, Color b, float amount) {
@@ -2434,10 +2476,6 @@ CursorRole GetCurrentCursorRole() {
             return entry.role;
         }
     }
-    if (!g_cursorVisible) {
-        return kCursorUnknown;
-    }
-
     return kCursorUnknown;
 }
 
@@ -2711,6 +2749,9 @@ Settings ReadSettings() {
     const auto pointerFillSetting = WindhawkUtils::StringSetting::make(L"pointer.PointerFill");
     PCWSTR pointerFill = pointerFillSetting.get();
     settings.pointerFill = ParsePointerFill(pointerFill);
+    const auto trayIconSetting = WindhawkUtils::StringSetting::make(L"pointer.TrayIcon");
+    settings.trayIcon = lstrcmpiW(trayIconSetting.get(), L"arrow") == 0
+        ? kTrayIconArrow : kTrayIconTriangle;
     settings.nativeCursorOnPreviews =
         Wh_GetIntSetting(L"behavior.NativeCursorOnPreviews") != 0;
     settings.pauseInFullscreen = Wh_GetIntSetting(L"behavior.PauseInFullscreen") != 0;
@@ -2766,6 +2807,10 @@ void PostCursorRoleRefresh() {
     }
 }
 
+// The system cursors and the state that goes with them (hidden, native mode,
+// saved copies) belong to the overlay thread. Other threads post
+// kApplyPointerMessage instead of calling these functions. The only exception
+// is WhTool_ModUninit, after the overlay thread has ended.
 bool ReloadWindowsCursorScheme(bool overridden) {
     if (!SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, SPIF_SENDCHANGE)) {
         Wh_Log(L"Failed to reload the Windows cursor scheme (error %lu)",
@@ -2831,7 +2876,6 @@ HCURSOR CreateTransparentCursor() {
 // Swaps between the user's real cursors and the invisible ones without
 // reloading the whole Windows cursor scheme (cheap, no flicker).
 void SetTemporaryNativeCursors(bool native) {
-    AcquireSRWLockExclusive(&g_cursorSchemeLock);
     if (g_nativeCursorHidden) {
         bool changed = false;
         for (size_t i = 0; i < g_savedSystemCursors.size(); ++i) {
@@ -2850,7 +2894,6 @@ void SetTemporaryNativeCursors(bool native) {
         }
         if (changed) PostCursorRoleRefresh();
     }
-    ReleaseSRWLockExclusive(&g_cursorSchemeLock);
 }
 
 Settings SnapshotSettings();
@@ -2883,36 +2926,28 @@ bool IsSupportedSystemCursorRole(CursorRole role) {
 }
 
 bool ApplyCustomPointer(const Settings& settings) {
-    AcquireSRWLockExclusive(&g_cursorSchemeLock);
-
     bool systemReset = false;
     if (g_nativeCursorHidden) {
         if (!ReloadWindowsCursorScheme(true)) {
-            ReleaseSRWLockExclusive(&g_cursorSchemeLock);
             return false;
         }
         systemReset = true;
     }
     if (!settings.useAnimatedCursors || !g_enabled) {
         if (!systemReset && !ReloadWindowsCursorScheme(false)) {
-            ReleaseSRWLockExclusive(&g_cursorSchemeLock);
             return false;
         }
-        ReleaseSRWLockExclusive(&g_cursorSchemeLock);
         return true;
     }
     HideNativeSystemCursors();
     PostCursorRoleRefresh();
-    ReleaseSRWLockExclusive(&g_cursorSchemeLock);
     return true;
 }
 
 void RestoreCustomPointer() {
-    AcquireSRWLockExclusive(&g_cursorSchemeLock);
     if (g_nativeCursorHidden) {
         ReloadWindowsCursorScheme(true);
     }
-    ReleaseSRWLockExclusive(&g_cursorSchemeLock);
 }
 
 void RefreshSettings() {
@@ -4777,6 +4812,7 @@ void DrawPill(std::uint32_t* pixels, int width, int height, int x, int y,
 SRWLOCK g_labelLock = SRWLOCK_INIT;
 WCHAR g_labelText[32] = L"";
 WCHAR g_ctrlText[32] = L"";
+bool g_labelDraggable = false;  // a press here can start a file drag
 DWORD g_labelStamp = 0;
 POINT g_labelPoint{};
 volatile LONG g_uiaStop = 0;
@@ -4784,16 +4820,18 @@ volatile LONG g_uiaWanted = 0;
 volatile LONG g_uiaWantControl = 0;
 HANDLE g_uiaThread = nullptr;
 
-void PublishLabel(PCWSTR text, POINT point, PCWSTR control = L"") {
+void PublishLabel(PCWSTR text, POINT point, PCWSTR control = L"",
+                  bool draggable = false) {
     AcquireSRWLockExclusive(&g_labelLock);
     lstrcpynW(g_labelText, text ? text : L"", ARRAYSIZE(g_labelText));
     lstrcpynW(g_ctrlText, control ? control : L"", ARRAYSIZE(g_ctrlText));
+    g_labelDraggable = draggable;
     g_labelStamp = GetTickCount();
     g_labelPoint = point;
     ReleaseSRWLockExclusive(&g_labelLock);
 }
 
-// 0 = do not probe, 1 = Windows shell (Explorer, desktop, file dialogs),
+// 0 = do not probe, 1 = Windows shell (Explorer, desktop), 3 = dialogs,
 // 2 = any other application (third-party file managers, WinUI apps...).
 int ClassifyWindowAtPoint(POINT point) {
     HWND window = WindowFromPoint(point);
@@ -4804,10 +4842,10 @@ int ClassifyWindowAtPoint(POINT point) {
     if (lstrcmpW(name, L"CabinetWClass") == 0 ||
         lstrcmpW(name, L"ExploreWClass") == 0 ||
         lstrcmpW(name, L"Progman") == 0 ||
-        lstrcmpW(name, L"WorkerW") == 0 ||
-        lstrcmpW(name, L"#32770") == 0) {
+        lstrcmpW(name, L"WorkerW") == 0) {
         return 1;
     }
+    if (lstrcmpW(name, L"#32770") == 0) return 3;
     // Querying UI Automation switches Chromium/Electron/Firefox into their
     // slow accessibility mode, so never probe browsers and similar apps.
     if (wcsncmp(name, L"Chrome_", 7) == 0 ||
@@ -4820,15 +4858,56 @@ int ClassifyWindowAtPoint(POINT point) {
     return 2;
 }
 
-// Returns the text for the item under the mouse, or an empty string.
-std::wstring DescribeItem(IUIAutomationElement* element, bool shellWindow) {
-    CONTROLTYPEID controlType = 0;
-    if (FAILED(element->get_CurrentControlType(&controlType))) return L"";
-    if (controlType != UIA_ListItemControlTypeId &&
-        controlType != UIA_DataItemControlTypeId &&
-        controlType != UIA_TreeItemControlTypeId) {
-        return L"";
+bool IsItemType(CONTROLTYPEID type) {
+    return type == UIA_ListItemControlTypeId ||
+           type == UIA_DataItemControlTypeId ||
+           type == UIA_TreeItemControlTypeId;
+}
+
+// The element under the mouse is often only a part of the item: a column in
+// Explorer's details view, or the text or icon of a list entry. Returns the
+// item it belongs to (the caller releases it), or null. onName is false over
+// the other columns, where a press selects instead of dragging.
+IUIAutomationElement* FindItemElement(IUIAutomation* automation,
+                                      IUIAutomationElement* element,
+                                      bool* onName) {
+    *onName = true;
+    IUIAutomationTreeWalker* walker = nullptr;
+    IUIAutomationElement* current = element;
+    current->AddRef();
+    for (int level = 0; level < 4; ++level) {
+        CONTROLTYPEID type = 0;
+        if (FAILED(current->get_CurrentControlType(&type))) break;
+        if (IsItemType(type)) {
+            if (walker) walker->Release();
+            return current;
+        }
+        if (type == UIA_ListControlTypeId || type == UIA_TreeControlTypeId ||
+            type == UIA_HeaderControlTypeId || type == UIA_WindowControlTypeId ||
+            type == UIA_PaneControlTypeId) {
+            break;
+        }
+        BSTR id = nullptr;
+        if (SUCCEEDED(current->get_CurrentAutomationId(&id)) && id) {
+            if (wcsncmp(id, L"System.", 7) == 0 &&
+                wcscmp(id, L"System.ItemNameDisplay") != 0) {
+                *onName = false;
+            }
+            SysFreeString(id);
+        }
+        if (!walker && FAILED(automation->get_RawViewWalker(&walker))) break;
+        IUIAutomationElement* parent = nullptr;
+        if (FAILED(walker->GetParentElement(current, &parent)) || !parent) break;
+        current->Release();
+        current = parent;
     }
+    current->Release();
+    if (walker) walker->Release();
+    return nullptr;
+}
+
+// Returns the text for an item, or an empty string.
+std::wstring DescribeItem(IUIAutomationElement* element, bool shellWindow) {
     std::wstring result;
     BSTR name = nullptr;
     if (SUCCEEDED(element->get_CurrentName(&name)) && name) {
@@ -4898,30 +4977,42 @@ std::wstring DescribeControl(IUIAutomationElement* element) {
 DWORD WINAPI UiaThread(void*) {
     const HRESULT initResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     IUIAutomation* automation = nullptr;
-    POINT lastProbe{-1, -1};
+    POINT lastPoll{};
+    POINT lastProbe{};
+    bool haveProbe = false;     // the published label belongs to lastProbe
+    bool probedControl = false; // ... and includes the control name
     while (!g_uiaStop) {
         Sleep(110);
         if (g_uiaStop) break;
         if (!g_uiaWanted) {
-            if (lastProbe.x != -1) {
+            if (haveProbe) {
                 PublishLabel(L"", lastProbe);
-                lastProbe = POINT{-1, -1};
+                haveProbe = false;
             }
             continue;
         }
         POINT point{};
         if (!GetCursorPos(&point)) continue;
-        if (point.x == lastProbe.x && point.y == lastProbe.y) {
+        const bool wantControl = g_uiaWantControl != 0;
+        const bool resting = std::abs(point.x - lastPoll.x) <= 4 &&
+                             std::abs(point.y - lastPoll.y) <= 4;
+        lastPoll = point;
+        if (haveProbe && point.x == lastProbe.x && point.y == lastProbe.y &&
+            (probedControl || !wantControl)) {
             // Keep the previous answer alive while the mouse rests.
             AcquireSRWLockExclusive(&g_labelLock);
             g_labelStamp = GetTickCount();
             ReleaseSRWLockExclusive(&g_labelLock);
             continue;
         }
-        lastProbe = point;
         const int windowKind = ClassifyWindowAtPoint(point);
-        if (windowKind == 0) {
+        // Outside the Windows shell, wait until the mouse slows down: a query
+        // makes the other application do work, so do not send a stream of them
+        // while the pointer is just passing over it.
+        if (windowKind == 0 ||
+            (windowKind == 2 && !resting && !wantControl)) {
             PublishLabel(L"", point);
+            haveProbe = false;
             continue;
         }
         if (!automation &&
@@ -4933,13 +5024,25 @@ DWORD WINAPI UiaThread(void*) {
             continue;
         }
         std::wstring text, control;
+        bool draggable = false;
         IUIAutomationElement* element = nullptr;
         if (SUCCEEDED(automation->ElementFromPoint(point, &element)) && element) {
-            text = DescribeItem(element, windowKind == 1);
-            if (g_uiaWantControl) control = DescribeControl(element);
+            bool onName = false;
+            if (IUIAutomationElement* item =
+                    FindItemElement(automation, element, &onName)) {
+                text = DescribeItem(item, windowKind != 2);
+                // In the shell every item can be dragged, also folders and
+                // files with a hidden extension. Elsewhere only trust files.
+                draggable = onName && (windowKind == 1 || !text.empty());
+                item->Release();
+            }
+            if (wantControl) control = DescribeControl(element);
             element->Release();
         }
-        PublishLabel(text.c_str(), point, control.c_str());
+        PublishLabel(text.c_str(), point, control.c_str(), draggable);
+        lastProbe = point;
+        haveProbe = true;
+        probedControl = wantControl;
     }
     if (automation) automation->Release();
     if (SUCCEEDED(initResult)) CoUninitialize();
@@ -4963,17 +5066,17 @@ void StopUiaThread() {
 // ---- Info badges (keys, layout, drag operation, hung app, resize size,
 // click counter, monitor, app/control info, color picker, quick info) ----
 struct InfoStrings {
-    PCWSTR copy, move, link, notResponding, monitor, copied, cut, pasted, undo, redo, saved, working, done, driveIn, driveOut, dropped, moved, linked, selectAll, find, print, newItem, open, close, bold, italic, underline, refresh, screenshot, closeWindow, showDesktop, notification, chargerOn, chargerOff, lowBattery, netUp, netDown, mic, camera, muted, unmuted, volume, focus, focusStart, focusStop, focusDone;
+    PCWSTR copy, move, link, notResponding, monitor, copied, cut, pasted, undo, redo, saved, working, done, driveIn, driveOut, dropped, moved, linked, selectAll, find, print, newItem, open, close, bold, italic, underline, refresh, screenshot, closeWindow, showDesktop, notification, chargerOn, chargerOff, lowBattery, netUp, netDown, mic, camera, muted, unmuted, volume, focus, focusStart, focusStop, focusDone, dragging;
 };
 
 const InfoStrings& GetInfoStrings() {
-    static constexpr InfoStrings english{L"Copy", L"Move", L"Link", L"Not responding", L"Monitor", L"Copied", L"Cut", L"Pasted", L"Undo", L"Redo", L"Saved", L"Working", L"Done", L"Drive connected", L"Drive removed", L"Dropped", L"Moved", L"Linked", L"Select all", L"Find", L"Print", L"New", L"Open", L"Close", L"Bold", L"Italic", L"Underline", L"Refresh", L"Screenshot", L"Close window", L"Show desktop", L"New notification", L"Charger connected", L"Charger disconnected", L"Low battery", L"Network connected", L"Network disconnected", L"Microphone in use", L"Camera in use", L"Muted", L"Sound on", L"Volume", L"Focus", L"Focus started", L"Focus stopped", L"Focus done - take a break"};
-    static constexpr InfoStrings portuguese{L"Copiar", L"Mover", L"Atalho", L"Não responde", L"Monitor", L"Copiado", L"Cortado", L"Colado", L"Anular", L"Refazer", L"Guardado", L"A processar", L"Concluído", L"Unidade ligada", L"Unidade removida", L"Largado", L"Movido", L"Atalho criado", L"Selecionar tudo", L"Localizar", L"Imprimir", L"Novo", L"Abrir", L"Fechar", L"Negrito", L"Itálico", L"Sublinhado", L"Atualizar", L"Captura de ecrã", L"Fechar janela", L"Mostrar ambiente de trabalho", L"Nova notificação", L"Carregador ligado", L"Carregador desligado", L"Bateria fraca", L"Rede ligada", L"Rede desligada", L"Microfone em uso", L"Câmara em uso", L"Sem som", L"Som ligado", L"Volume", L"Foco", L"Foco iniciado", L"Foco parado", L"Foco concluído - faz uma pausa"};
-    static constexpr InfoStrings brazilian{L"Copiar", L"Mover", L"Atalho", L"Não está respondendo", L"Monitor", L"Copiado", L"Recortado", L"Colado", L"Desfazer", L"Refazer", L"Salvo", L"Processando", L"Concluído", L"Unidade conectada", L"Unidade removida", L"Solto", L"Movido", L"Atalho criado", L"Selecionar tudo", L"Localizar", L"Imprimir", L"Novo", L"Abrir", L"Fechar", L"Negrito", L"Itálico", L"Sublinhado", L"Atualizar", L"Captura de tela", L"Fechar janela", L"Mostrar área de trabalho", L"Nova notificação", L"Carregador conectado", L"Carregador desconectado", L"Bateria fraca", L"Rede conectada", L"Rede desconectada", L"Microfone em uso", L"Câmera em uso", L"Sem som", L"Som ligado", L"Volume", L"Foco", L"Foco iniciado", L"Foco parado", L"Foco concluído - faça uma pausa"};
-    static constexpr InfoStrings french{L"Copier", L"Déplacer", L"Lien", L"Ne répond pas", L"Écran", L"Copié", L"Coupé", L"Collé", L"Annuler", L"Rétablir", L"Enregistré", L"En cours", L"Terminé", L"Lecteur connecté", L"Lecteur retiré", L"Déposé", L"Déplacé", L"Lien créé", L"Tout sélectionner", L"Rechercher", L"Imprimer", L"Nouveau", L"Ouvrir", L"Fermer", L"Gras", L"Italique", L"Souligné", L"Actualiser", L"Capture d'écran", L"Fermer la fenêtre", L"Afficher le Bureau", L"Nouvelle notification", L"Chargeur branché", L"Chargeur débranché", L"Batterie faible", L"Réseau connecté", L"Réseau déconnecté", L"Microphone utilisé", L"Caméra utilisée", L"Muet", L"Son activé", L"Volume", L"Concentration", L"Concentration démarrée", L"Concentration arrêtée", L"Concentration terminée - faites une pause"};
-    static constexpr InfoStrings german{L"Kopieren", L"Verschieben", L"Verknüpfen", L"Reagiert nicht", L"Monitor", L"Kopiert", L"Ausgeschnitten", L"Eingefügt", L"Rückgängig", L"Wiederholen", L"Gespeichert", L"In Arbeit", L"Fertig", L"Laufwerk verbunden", L"Laufwerk entfernt", L"Abgelegt", L"Verschoben", L"Verknüpft", L"Alles auswählen", L"Suchen", L"Drucken", L"Neu", L"Öffnen", L"Schließen", L"Fett", L"Kursiv", L"Unterstrichen", L"Aktualisieren", L"Screenshot", L"Fenster schließen", L"Desktop anzeigen", L"Neue Benachrichtigung", L"Ladegerät verbunden", L"Ladegerät getrennt", L"Akku schwach", L"Netzwerk verbunden", L"Netzwerk getrennt", L"Mikrofon aktiv", L"Kamera aktiv", L"Stumm", L"Ton an", L"Lautstärke", L"Fokus", L"Fokus gestartet", L"Fokus gestoppt", L"Fokus beendet - mach eine Pause"};
-    static constexpr InfoStrings italian{L"Copia", L"Sposta", L"Collega", L"Non risponde", L"Monitor", L"Copiato", L"Tagliato", L"Incollato", L"Annulla", L"Ripeti", L"Salvato", L"In corso", L"Fatto", L"Unità collegata", L"Unità rimossa", L"Rilasciato", L"Spostato", L"Collegato", L"Seleziona tutto", L"Trova", L"Stampa", L"Nuovo", L"Apri", L"Chiudi", L"Grassetto", L"Corsivo", L"Sottolineato", L"Aggiorna", L"Schermata", L"Chiudi finestra", L"Mostra desktop", L"Nuova notifica", L"Caricabatterie collegato", L"Caricabatterie scollegato", L"Batteria scarica", L"Rete connessa", L"Rete disconnessa", L"Microfono in uso", L"Fotocamera in uso", L"Audio disattivato", L"Audio attivo", L"Volume", L"Concentrazione", L"Concentrazione avviata", L"Concentrazione interrotta", L"Concentrazione finita - fai una pausa"};
-    static constexpr InfoStrings spanish{L"Copiar", L"Mover", L"Vincular", L"No responde", L"Monitor", L"Copiado", L"Cortado", L"Pegado", L"Deshacer", L"Rehacer", L"Guardado", L"En curso", L"Hecho", L"Unidad conectada", L"Unidad extraída", L"Soltado", L"Movido", L"Vinculado", L"Seleccionar todo", L"Buscar", L"Imprimir", L"Nuevo", L"Abrir", L"Cerrar", L"Negrita", L"Cursiva", L"Subrayado", L"Actualizar", L"Captura de pantalla", L"Cerrar ventana", L"Mostrar escritorio", L"Nueva notificación", L"Cargador conectado", L"Cargador desconectado", L"Batería baja", L"Red conectada", L"Red desconectada", L"Micrófono en uso", L"Cámara en uso", L"Silenciado", L"Sonido activado", L"Volumen", L"Concentración", L"Concentración iniciada", L"Concentración detenida", L"Concentración terminada - haz una pausa"};
+    static constexpr InfoStrings english{L"Copy", L"Move", L"Link", L"Not responding", L"Monitor", L"Copied", L"Cut", L"Pasted", L"Undo", L"Redo", L"Saved", L"Working", L"Done", L"Drive connected", L"Drive removed", L"Dropped", L"Moved", L"Linked", L"Select all", L"Find", L"Print", L"New", L"Open", L"Close", L"Bold", L"Italic", L"Underline", L"Refresh", L"Screenshot", L"Close window", L"Show desktop", L"New notification", L"Charger connected", L"Charger disconnected", L"Low battery", L"Network connected", L"Network disconnected", L"Microphone in use", L"Camera in use", L"Muted", L"Sound on", L"Volume", L"Focus", L"Focus started", L"Focus stopped", L"Focus done - take a break", L"Dragging"};
+    static constexpr InfoStrings portuguese{L"Copiar", L"Mover", L"Atalho", L"Não responde", L"Monitor", L"Copiado", L"Cortado", L"Colado", L"Anular", L"Refazer", L"Guardado", L"A processar", L"Concluído", L"Unidade ligada", L"Unidade removida", L"Largado", L"Movido", L"Atalho criado", L"Selecionar tudo", L"Localizar", L"Imprimir", L"Novo", L"Abrir", L"Fechar", L"Negrito", L"Itálico", L"Sublinhado", L"Atualizar", L"Captura de ecrã", L"Fechar janela", L"Mostrar ambiente de trabalho", L"Nova notificação", L"Carregador ligado", L"Carregador desligado", L"Bateria fraca", L"Rede ligada", L"Rede desligada", L"Microfone em uso", L"Câmara em uso", L"Sem som", L"Som ligado", L"Volume", L"Foco", L"Foco iniciado", L"Foco parado", L"Foco concluído - faz uma pausa", L"A arrastar"};
+    static constexpr InfoStrings brazilian{L"Copiar", L"Mover", L"Atalho", L"Não está respondendo", L"Monitor", L"Copiado", L"Recortado", L"Colado", L"Desfazer", L"Refazer", L"Salvo", L"Processando", L"Concluído", L"Unidade conectada", L"Unidade removida", L"Solto", L"Movido", L"Atalho criado", L"Selecionar tudo", L"Localizar", L"Imprimir", L"Novo", L"Abrir", L"Fechar", L"Negrito", L"Itálico", L"Sublinhado", L"Atualizar", L"Captura de tela", L"Fechar janela", L"Mostrar área de trabalho", L"Nova notificação", L"Carregador conectado", L"Carregador desconectado", L"Bateria fraca", L"Rede conectada", L"Rede desconectada", L"Microfone em uso", L"Câmera em uso", L"Sem som", L"Som ligado", L"Volume", L"Foco", L"Foco iniciado", L"Foco parado", L"Foco concluído - faça uma pausa", L"Arrastando"};
+    static constexpr InfoStrings french{L"Copier", L"Déplacer", L"Lien", L"Ne répond pas", L"Écran", L"Copié", L"Coupé", L"Collé", L"Annuler", L"Rétablir", L"Enregistré", L"En cours", L"Terminé", L"Lecteur connecté", L"Lecteur retiré", L"Déposé", L"Déplacé", L"Lien créé", L"Tout sélectionner", L"Rechercher", L"Imprimer", L"Nouveau", L"Ouvrir", L"Fermer", L"Gras", L"Italique", L"Souligné", L"Actualiser", L"Capture d'écran", L"Fermer la fenêtre", L"Afficher le Bureau", L"Nouvelle notification", L"Chargeur branché", L"Chargeur débranché", L"Batterie faible", L"Réseau connecté", L"Réseau déconnecté", L"Microphone utilisé", L"Caméra utilisée", L"Muet", L"Son activé", L"Volume", L"Concentration", L"Concentration démarrée", L"Concentration arrêtée", L"Concentration terminée - faites une pause", L"Glissement"};
+    static constexpr InfoStrings german{L"Kopieren", L"Verschieben", L"Verknüpfen", L"Reagiert nicht", L"Monitor", L"Kopiert", L"Ausgeschnitten", L"Eingefügt", L"Rückgängig", L"Wiederholen", L"Gespeichert", L"In Arbeit", L"Fertig", L"Laufwerk verbunden", L"Laufwerk entfernt", L"Abgelegt", L"Verschoben", L"Verknüpft", L"Alles auswählen", L"Suchen", L"Drucken", L"Neu", L"Öffnen", L"Schließen", L"Fett", L"Kursiv", L"Unterstrichen", L"Aktualisieren", L"Screenshot", L"Fenster schließen", L"Desktop anzeigen", L"Neue Benachrichtigung", L"Ladegerät verbunden", L"Ladegerät getrennt", L"Akku schwach", L"Netzwerk verbunden", L"Netzwerk getrennt", L"Mikrofon aktiv", L"Kamera aktiv", L"Stumm", L"Ton an", L"Lautstärke", L"Fokus", L"Fokus gestartet", L"Fokus gestoppt", L"Fokus beendet - mach eine Pause", L"Ziehen"};
+    static constexpr InfoStrings italian{L"Copia", L"Sposta", L"Collega", L"Non risponde", L"Monitor", L"Copiato", L"Tagliato", L"Incollato", L"Annulla", L"Ripeti", L"Salvato", L"In corso", L"Fatto", L"Unità collegata", L"Unità rimossa", L"Rilasciato", L"Spostato", L"Collegato", L"Seleziona tutto", L"Trova", L"Stampa", L"Nuovo", L"Apri", L"Chiudi", L"Grassetto", L"Corsivo", L"Sottolineato", L"Aggiorna", L"Schermata", L"Chiudi finestra", L"Mostra desktop", L"Nuova notifica", L"Caricabatterie collegato", L"Caricabatterie scollegato", L"Batteria scarica", L"Rete connessa", L"Rete disconnessa", L"Microfono in uso", L"Fotocamera in uso", L"Audio disattivato", L"Audio attivo", L"Volume", L"Concentrazione", L"Concentrazione avviata", L"Concentrazione interrotta", L"Concentrazione finita - fai una pausa", L"Trascinamento"};
+    static constexpr InfoStrings spanish{L"Copiar", L"Mover", L"Vincular", L"No responde", L"Monitor", L"Copiado", L"Cortado", L"Pegado", L"Deshacer", L"Rehacer", L"Guardado", L"En curso", L"Hecho", L"Unidad conectada", L"Unidad extraída", L"Soltado", L"Movido", L"Vinculado", L"Seleccionar todo", L"Buscar", L"Imprimir", L"Nuevo", L"Abrir", L"Cerrar", L"Negrita", L"Cursiva", L"Subrayado", L"Actualizar", L"Captura de pantalla", L"Cerrar ventana", L"Mostrar escritorio", L"Nueva notificación", L"Cargador conectado", L"Cargador desconectado", L"Batería baja", L"Red conectada", L"Red desconectada", L"Micrófono en uso", L"Cámara en uso", L"Silenciado", L"Sonido activado", L"Volumen", L"Concentración", L"Concentración iniciada", L"Concentración detenida", L"Concentración terminada - haz una pausa", L"Arrastrando"};
     const LANGID language = GetUserDefaultUILanguage();
     switch (PRIMARYLANGID(language)) {
     case LANG_PORTUGUESE:
@@ -5300,21 +5403,31 @@ void UpdateInfoBadges(const Settings& settings, POINT point, float elapsed) {
             downPoint = point;
             dragging = false;
             AcquireSRWLockShared(&g_labelLock);
-            downOnItem = g_labelText[0] && now - g_labelStamp < 700 &&
-                         std::abs(g_labelPoint.x - point.x) < 80 &&
-                         std::abs(g_labelPoint.y - point.y) < 80;
+            downOnItem = g_labelDraggable && now - g_labelStamp < 700 &&
+                         std::abs(g_labelPoint.x - point.x) < 32 &&
+                         std::abs(g_labelPoint.y - point.y) < 32;
             ReleaseSRWLockShared(&g_labelLock);
         }
         if (left && downOnItem && (std::abs(point.x - downPoint.x) > 14 ||
                                    std::abs(point.y - downPoint.y) > 14)) {
             dragging = true;
         }
+        bool dragCancelled = false;
         if (!left) { dragging = false; downOnItem = false; }
+        else if (dragging && KeyDown(VK_ESCAPE)) {
+            // Esc cancels the drag while the button is still held.
+            dragging = false;
+            downOnItem = false;
+            dragCancelled = true;
+        }
         if (settings.dragBadge && dragging) {
             if (ctrl && shift) want[kInfoDrag] = std::wstring(L"↪ ") + strings.link;
             else if (ctrl) want[kInfoDrag] = std::wstring(L"+ ") + strings.copy;
             else if (shift) want[kInfoDrag] = std::wstring(L"→ ") + strings.move;
             else if (alt) want[kInfoDrag] = std::wstring(L"↪ ") + strings.link;
+            // Without a key the result depends on the target (same drive or
+            // not), so do not guess between copy and move.
+            else want[kInfoDrag] = strings.dragging;
         }
 
         // Click counter.
@@ -5515,7 +5628,7 @@ void UpdateInfoBadges(const Settings& settings, POINT point, float elapsed) {
                 pendingKind = 0;
             }
         }
-        if (dragWas && !dragging && settings.fileOpBadge) {
+        if (dragWas && !dragging && !dragCancelled && settings.fileOpBadge) {
             if (ctrl && shift) eventText = strings.linked;
             else if (ctrl) eventText = strings.copied;
             else if (shift) eventText = strings.moved;
@@ -5891,10 +6004,26 @@ HICON CreateNeonTrayIcon(const Settings& settings, bool active) {
         if (color) DeleteObject(color);
         return nullptr;
     }
-    static constexpr float poly[][2] = {
-        {0.20f, 0.08f}, {0.20f, 0.84f}, {0.38f, 0.67f}, {0.51f, 0.93f},
-        {0.63f, 0.87f}, {0.50f, 0.62f}, {0.74f, 0.62f}};
-    constexpr int n = ARRAYSIZE(poly);
+    const bool triangle = settings.trayIcon == kTrayIconTriangle;
+    Path poly;
+    if (triangle) {
+        // The outline of the Galaxy Neon pointer, centered in the icon.
+        poly = GxArrowShape();
+        float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+        for (const Vec2& p : poly) {
+            minX = std::min(minX, p.x); maxX = std::max(maxX, p.x);
+            minY = std::min(minY, p.y); maxY = std::max(maxY, p.y);
+        }
+        const float fit = 0.78f / std::max(maxX - minX, maxY - minY);
+        for (Vec2& p : poly) {
+            p.x = 0.5f + (p.x - (minX + maxX) * 0.5f) * fit;
+            p.y = 0.5f + (p.y - (minY + maxY) * 0.5f) * fit;
+        }
+    } else {
+        poly = {{0.20f, 0.08f}, {0.20f, 0.84f}, {0.38f, 0.67f}, {0.51f, 0.93f},
+                {0.63f, 0.87f}, {0.50f, 0.62f}, {0.74f, 0.62f}};
+    }
+    const int n = static_cast<int>(poly.size());
     auto* pixels = static_cast<std::uint32_t*>(bits);
     const float pw = 1.0f / size;
     for (int py = 0; py < size; ++py) {
@@ -5904,26 +6033,31 @@ HICON CreateNeonTrayIcon(const Settings& settings, bool active) {
             float best = 1e9f;
             bool inside = false;
             for (int i = 0, j = n - 1; i < n; j = i++) {
-                const float ax = poly[j][0], ay = poly[j][1];
-                const float bx = poly[i][0], by = poly[i][1];
+                const float ax = poly[j].x, ay = poly[j].y;
+                const float bx = poly[i].x, by = poly[i].y;
                 if (((ay > v) != (by > v)) &&
                     (u < (bx - ax) * (v - ay) / (by - ay) + ax)) {
                     inside = !inside;
                 }
                 const float ex = bx - ax, ey = by - ay;
                 const float t = std::clamp(
-                    ((u - ax) * ex + (v - ay) * ey) / (ex * ex + ey * ey),
+                    ((u - ax) * ex + (v - ay) * ey) /
+                        std::max(ex * ex + ey * ey, 1e-9f),
                     0.0f, 1.0f);
                 const float dx = u - (ax + ex * t), dy = v - (ay + ey * t);
                 best = std::min(best, std::sqrt(dx * dx + dy * dy));
             }
             const float sd = inside ? -best : best;
-            const Color base = MixThree(settings.primary, settings.secondary,
-                                        settings.tertiary,
-                                        std::clamp((u + v) * 0.62f - 0.08f, 0.0f, 1.0f));
+            // One color and a clear inside, like the pointer itself.
+            const Color base = triangle
+                ? settings.primary
+                : MixThree(settings.primary, settings.secondary,
+                           settings.tertiary,
+                           std::clamp((u + v) * 0.62f - 0.08f, 0.0f, 1.0f));
             const float glow = std::exp(-std::max(sd, 0.0f) * 9.0f / 1.0f) * 0.5f *
                                (sd > 0 ? 1.0f : 0.0f);
-            const float fillA = std::clamp(-sd / pw + 0.5f, 0.0f, 1.0f) * 0.4f;
+            const float fillA = std::clamp(-sd / pw + 0.5f, 0.0f, 1.0f) *
+                                (triangle ? 0.12f : 0.4f);
             const float strokeA = std::clamp(
                 (0.65f * pw * 1.6f - std::fabs(sd)) / pw + 0.5f, 0.0f, 1.0f);
             float a = 0, r = 0, g = 0, b = 0;
@@ -5937,9 +6071,10 @@ HICON CreateNeonTrayIcon(const Settings& settings, bool active) {
             };
             over(glow, base.r, base.g, base.b);
             over(fillA, base.r * 0.55f, base.g * 0.55f, base.b * 0.55f);
-            over(strokeA, base.r + (255 - base.r) * 0.55f,
-                 base.g + (255 - base.g) * 0.55f,
-                 base.b + (255 - base.b) * 0.55f);
+            const float white = triangle ? 0.26f : 0.55f;
+            over(strokeA, base.r + (255 - base.r) * white,
+                 base.g + (255 - base.g) * white,
+                 base.b + (255 - base.b) * white);
             if (!active) {
                 const float gray = (r + g + b) / 3.0f;
                 r = g = b = gray * 0.8f;
@@ -5961,7 +6096,7 @@ HICON CreateNeonTrayIcon(const Settings& settings, bool active) {
     return icon;
 }
 
-// Rebuilds the tray icon when the palette or the active state changes.
+// Rebuilds the tray icon when the palette, shape or active state changes.
 void UpdateTrayIcon(const Settings& settings, bool force = false) {
     static std::uint64_t lastKey = 0;
     static HICON current = nullptr;
@@ -5974,7 +6109,8 @@ void UpdateTrayIcon(const Settings& settings, bool force = false) {
         (static_cast<std::uint64_t>(settings.secondary.b) << 40) |
         (static_cast<std::uint64_t>(settings.tertiary.r ^ settings.tertiary.g * 3 ^
                                     settings.tertiary.b * 7) << 48) |
-        (static_cast<std::uint64_t>(g_enabled ? 1 : 2) << 60);
+        (static_cast<std::uint64_t>(g_enabled ? 1 : 2) << 60) |
+        (static_cast<std::uint64_t>(settings.trayIcon) << 62);
     if (!force && key == lastKey && current) return;
     HICON icon = CreateNeonTrayIcon(settings, g_enabled);
     if (!icon) return;
@@ -6687,10 +6823,8 @@ void EnsureNativeCursorsHidden(const Settings& settings) {
     Wh_Log(L"System cursors were restored by Windows; hiding them again");
     // The installed cursors are the real ones: take fresh copies and hide them
     // directly, without reloading the scheme or broadcasting a change.
-    AcquireSRWLockExclusive(&g_cursorSchemeLock);
     g_nativeCursorHidden = false;
     HideNativeSystemCursors();
-    ReleaseSRWLockExclusive(&g_cursorSchemeLock);
 }
 
 void Tick() {
@@ -6923,6 +7057,9 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPar
     case kRefreshCursorRolesMessage:
         InitializeCursorRoleHandles();
         return 0;
+    case kApplyPointerMessage:
+        ApplyCustomPointer(SnapshotSettings());
+        return 0;
     case kTrayMessage:
         if (LOWORD(lParam) == WM_RBUTTONUP || LOWORD(lParam) == WM_CONTEXTMENU) {
             ShowTrayMenu(hwnd);
@@ -6966,6 +7103,7 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPar
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
+        RemovePropW(hwnd, L"NonRudeHWND");
         KillTimer(hwnd, kTimerId);
         // The band window lives in Explorer and outlives this window; hide it
         // so the last frame does not stay on screen after Exit.
@@ -7003,6 +7141,9 @@ DWORD WINAPI OverlayThread(void*) {
             DwmSetWindowAttribute(g_overlay, DWMWA_EXCLUDED_FROM_PEEK,
                                   &excluded, sizeof(excluded));
         }
+        // A long trail can cover a whole monitor. Tell the shell that this is
+        // not a fullscreen app, or it would push the taskbar to the back.
+        SetPropW(g_overlay, L"NonRudeHWND", reinterpret_cast<HANDLE>(TRUE));
         g_taskbarCreatedMessage = RegisterWindowMessageW(L"TaskbarCreated");
         UpdateTrayIcon(SnapshotSettings(), true);
         g_tray.cbSize = sizeof(g_tray);
@@ -7023,10 +7164,20 @@ DWORD WINAPI OverlayThread(void*) {
         return 1;
     }
 
+    // If a previous run was killed, the system cursors may still be the
+    // invisible ones. Reload the user's real scheme before the copies used
+    // for previews and fullscreen apps are taken.
+    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+    g_nativeCursorHidden = false;
+    ApplyCustomPointer(SnapshotSettings());
+
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    // Normally done already by WM_CLOSE or the tray's Exit; this covers a
+    // loop that was ended with WM_QUIT.
+    RestoreCustomPointer();
     StopUiaThread();
     ReleaseMeter();
     ReleaseCapture();
@@ -7180,6 +7331,7 @@ LRESULT CALLBACK BandProc(HWND hwnd, UINT message, WPARAM wParam,
         }
         return 0;
     case WM_DESTROY:
+        RemovePropW(hwnd, L"NonRudeHWND");
         KillTimer(hwnd, kBandWatchTimerId);
         KillTimer(hwnd, kBandKeepTopTimerId);
         if (g_watchedProcess) {
@@ -7197,11 +7349,22 @@ DWORD WINAPI BandThread(void*) {
     MSG message{};
     PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
 
+    // The class belongs to this DLL, not to explorer.exe: with explorer.exe as
+    // the owner, a second copy of the mod would silently reuse the class of the
+    // first one, and crash Explorer once that copy is unloaded.
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&BandProc), &module);
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = BandProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = module;
     wc.lpszClassName = kBandWindowClass;
-    RegisterClassExW(&wc);
+    if (!module || !RegisterClassExW(&wc)) {
+        Wh_Log(L"Failed to register the band window class (error %lu)",
+               GetLastError());
+        return 0;
+    }
 
     constexpr DWORD styles = WS_EX_TOPMOST | WS_EX_LAYERED |
         WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
@@ -7237,11 +7400,16 @@ DWORD WINAPI BandThread(void*) {
                               &excluded, sizeof(excluded));
     }
 
+    // See the same property on the overlay window.
+    SetPropW(g_explorerBand, L"NonRudeHWND", reinterpret_cast<HANDLE>(TRUE));
     SetTimer(g_explorerBand, kBandKeepTopTimerId, 250, nullptr);
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    // The loop can end with the window still alive (unload during startup).
+    // The class can only be unregistered once its window is gone.
+    if (g_explorerBand) DestroyWindow(g_explorerBand);
     UnregisterClassW(kBandWindowClass, wc.hInstance);
     return 0;
 }
@@ -7299,13 +7467,6 @@ BOOL WhTool_ModInit() {
         ReleaseCursorResources();
         return FALSE;
     }
-    const Settings settings = SnapshotSettings();
-    // If a previous run was killed, the system cursors may still be the
-    // invisible ones. Reload the user's real scheme before the copies used
-    // for previews and fullscreen apps are taken.
-    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
-    g_nativeCursorHidden = false;
-    ApplyCustomPointer(settings);
     CloseHandle(g_readyEvent);
     g_readyEvent = nullptr;
     return TRUE;
@@ -7315,8 +7476,8 @@ void WhTool_ModSettingsChanged() {
     const Settings previous = SnapshotSettings();
     RefreshSettings();
     const Settings current = SnapshotSettings();
-    if (previous.useAnimatedCursors != current.useAnimatedCursors) {
-        ApplyCustomPointer(current);
+    if (previous.useAnimatedCursors != current.useAnimatedCursors && g_overlay) {
+        PostMessageW(g_overlay, kApplyPointerMessage, 0, 0);
     }
 }
 
