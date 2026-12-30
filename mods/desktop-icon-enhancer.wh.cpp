@@ -28,14 +28,22 @@
    grid overflow the screen, the icons get smaller until they fit; the mod never makes them larger.
    Windows saves the icon size, so the smaller size stays after the mod is turned off.
 6. **Layout memory**: the cell of each icon is saved in `layout.txt` in the storage folder of the mod
-   and put back after the shell arranges the grid.
-7. **Drag** (the desktop is in auto-arrange: a drop inserts the icon between two others):
+   and put back after the shell arranges the grid, after a zoom and after an Explorer restart.
+   **Icon cache**: the drawn icons of the sizes used last are kept in the `icon_cache` folder of the
+   storage folder (at most 6 sizes and 64 MB, the two newest always), so a zoom step does not wait
+   for Windows to build them again. Turning the mod off leaves the folder; it can be deleted.
+7. **Drag** (the desktop is in auto-arrange):
+   - The dragged icon is drawn by its own window under the cursor, and lands in its cell when
+     let go.
+   - `drag_swap` (on by default, with `live_drag_push`): a drop on an icon swaps the two, and no
+     other icon moves. Off: the drop inserts the icon between two others, as Windows does.
    - `block_drag_open_with`: during a drag that starts on the desktop, a shortcut or a program
      is never a drop target, so the shell never runs it with the dragged icon ("Open with...").
      Folders and the Recycle Bin still take drops.
-   - `live_drag_push`: the white insertion line is hidden and the other icons slide aside
-     (`drag_slide_ms`, an ease-out curve) to show where the icon goes. The preview follows the insertion point of the shell, so the drop
-     puts the icon where the preview shows it.
+   - `live_drag_push`: the white insertion line is hidden and the icons show where the drop goes,
+     on an ease-out curve (`drag_slide_ms`). With `drag_swap`, the target slides to the place of the
+     dragged icon; without it, the other icons slide aside, following the insertion point of the
+     shell, so the drop puts the icon where the preview shows it.
 8. Log: with `log_file` on, `debug.log` in the storage folder of the mod (kept under 1 MB, the
    previous part goes to `debug.old.log`).
 
@@ -71,7 +79,9 @@ the focus:
   combos belong to Universal Gamepad Shortcuts.
 * Secret sequence (off by default, `Secret sequence` setting): Up, Up, Down,
   Down, Left, Right, Left, Right, B, A plays a short chime and spins the first
-  three columns of icons in a wave (with fewer icons, back and forth).
+  two rows of icons in a short wave (with fewer icons, back and forth). It also
+  works on the keyboard, with the desktop focused: the arrow keys, then the B
+  and A keys.
 * Controller: automatic (the first connected) or slot 1 to 4. XInput sees Xbox
   controllers; a PlayStation controller works through Steam Input or DS4Windows.
 
@@ -123,9 +133,9 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 - remove_ellipsis: true
   $name: Remove Ellipsis (...)
   $description: "Removes the trailing '...' of long names."
-- corner_radius: 20
-  $name: Icon Corner Radius (Pixels)
-  $description: "Antialiased rounded corners of the icon (0 = square). The halo uses the same curve, plus its padding."
+- corner_radius: 8
+  $name: Icon Corner Radius (Pixels at 64 px)
+  $description: "Antialiased rounded corners of the icon (0 = square), in pixels for a 64 px icon: it scales with the icon, so a small icon keeps the same shape and never turns into a circle. The halo uses the same curve, plus its padding."
 - icon_padding: 0
   $name: Icon Padding (Pixels)
   $description: "Makes the icon smaller inside its cell."
@@ -164,6 +174,9 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 - marquee_colors: true
   $name: Selection Rectangle in the Halo Color
   $description: "The rectangle drawn while selecting with the mouse uses the halo color (inside and border)."
+- selection_rectangle: false
+  $name: Selection Rectangle
+  $description: "Dragging the mouse on empty desktop space draws a rectangle that selects the icons inside it. Off: a click on empty space only clears the selection, and Ctrl or Shift + click select several icons."
 - fast_marquee: true
   $name: Fast Selection Rectangle
   $description: "The mod draws the selection rectangle itself, so only the icons that enter or leave the selection are painted again. The rectangle of Windows paints its whole area again on every mouse move, which is slow with many or large icons."
@@ -230,8 +243,8 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
   $name: Card Effect Light (Percent)
   $description: "Strength of the light on the raised side of the tilted icon, and of the shadow on the side that goes back (0 = none)."
 - tazo_spin: true
-  $name: Card Effect Spin on Wheel
-  $description: "The mouse wheel over an icon spins it around like a card (each notch one more turn). The back is the same picture, mirrored and darker."
+  $name: Card Effect Spin (Alt + Mouse)
+  $description: "Holding Alt and moving the mouse sideways over an icon spins it around like a card, in the direction of the movement (each icon width more over it, one more turn). The icons it passed finish their turn, up to 6 at a time. The back is the same picture, mirrored and darker."
 - tazo_spin_ms: 700
   $name: Card Effect Spin Duration (Milliseconds)
   $description: "How long one turn takes (200 to 2000)."
@@ -266,9 +279,21 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 - manual_max_icon_size: 0
   $name: Manual Max Icon Size (Pixels)
   $description: "0 = computed from the screen; another value is a fixed maximum."
+- zoom_transition: true
+  $name: Smooth Zoom
+  $description: "Ctrl + wheel: the icons glide to their new size and place while Windows builds the icons of the new size, instead of the desktop freezing half drawn."
+- zoom_gpu: false
+  $name: Smooth Zoom on the Graphics Card (Experimental)
+  $description: "The glide of Smooth Zoom is played by the graphics card (DirectComposition), so it stays smooth while Windows is busy building the new icons. Off: drawn by the processor."
+- min_icon_size: 57
+  $name: Minimum Icon Size (Pixels)
+  $description: "Ctrl + wheel never makes the icons smaller than this (0 = no minimum). Only when the icons would not fit on the screen does the mod go below it."
 - live_drag_push: true
   $name: Live Drag Push
   $description: "Hides the white insertion line and shows the other icons moving aside while dragging."
+- drag_swap: true
+  $name: Drag Swaps Icons
+  $description: "Dropping an icon on another one swaps the two: only the icon under the cursor moves, to the place the dragged icon came from. Off: the icons in between move one place along, as Windows does in auto-arrange."
 - drag_slide_ms: 180
   $name: Drag Slide Duration (Milliseconds)
   $description: "How long the icons take to slide aside while dragging (0 = no animation, up to 600)."
@@ -378,7 +403,7 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
     $description: "A small message for the icon size and for Guide + B"
   - easter_egg: false
     $name: "Secret sequence"
-    $description: "Up, Up, Down, Down, Left, Right, Left, Right, B, A plays a short chime and spins the first columns of icons in a wave"
+    $description: "Up, Up, Down, Down, Left, Right, Left, Right, B, A plays a short chime and spins the first two rows of icons in a short wave. On the keyboard too, with the desktop focused: the arrow keys, then B and A"
   $name: "Gamepad"
 */
 // ==/WindhawkModSettings==
@@ -413,6 +438,8 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
+#include <d3d11.h>
+#include <dcomp.h>
 
 #define TIMER_INACTIVITY_POLL 2001
 #define TIMER_DIM_FADE        2003
@@ -422,6 +449,7 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 #define TIMER_LAYOUT_SAVE     2008
 #define TIMER_LAYOUT_RESTORE  2009
 #define TIMER_DRAG_ANIM       2010
+#define TIMER_SWAP_STEP       2011
 
 struct Settings {
     int  icon_gap;
@@ -440,6 +468,7 @@ struct Settings {
     COLORREF halo_custom_color;
     int  halo_hover_base;       // 0 auto, 1 white, 2 black, 3 same, 4 mix
     bool marquee_colors;
+    bool selection_rectangle;
     bool fast_marquee;
     int  color_key_mode;        // 0 off, 1 always, 2 dim
     COLORREF color_key_color;
@@ -469,7 +498,11 @@ struct Settings {
     int  dim_opacity;
     bool clamp_zoom;
     int  manual_max_icon_size;
+    int  min_icon_size;
+    bool zoom_transition;
+    bool zoom_gpu;
     bool live_drag_push;
+    bool drag_swap;
     int  drag_slide_ms;
     bool block_drag_open_with;
 } g_settings;
@@ -598,6 +631,17 @@ static void RequestFrame();
 static void FrameTick(HWND hwnd);
 static bool g_tiltPending = false;   // the hover tilt is still easing
 static void StopSlide();
+static void SlideStep();
+static void StartLift(HWND lv, int idx);
+static void StopLift();
+static void LiftTick();
+static bool g_liftShown = false;            // the dragged icon is drawn by its own window
+static int  g_liftIdx = -1;
+static bool g_liftFly = false;              // the lifted icon flies to its slot after the drop
+static bool g_liftParked = false;           // landed for a swap: it stays on its cell until the swap is painted
+static RECT g_flyDestBounds = {};           // bounds of the slot it lands in (that item is not drawn meanwhile)
+static bool g_dropToShell = false;          // the drop went to a folder or the Recycle Bin
+static bool LandLift(int slot);
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t Real_CreateWindowExW = nullptr;
@@ -671,6 +715,7 @@ static void LoadSettings() {
     g_settings.halo_custom_color      = ParseHexColor(ReadStringSetting(L"halo_custom_color"), RGB(0x3A, 0x8D, 0xFF));
     g_settings.halo_hover_base        = ReadChoice(L"halo_hover_base", { L"auto", L"white", L"black", L"same", L"mix" });
     g_settings.marquee_colors         = Wh_GetIntSetting(L"marquee_colors") != 0;
+    g_settings.selection_rectangle    = Wh_GetIntSetting(L"selection_rectangle") != 0;
     g_settings.fast_marquee           = Wh_GetIntSetting(L"fast_marquee") != 0;
     g_settings.color_key_mode         = ReadChoice(L"color_key_mode", { L"off", L"always", L"dim" });
     g_settings.color_key_color        = ParseHexColor(ReadStringSetting(L"color_key_color"), RGB(0, 0, 0));
@@ -701,7 +746,11 @@ static void LoadSettings() {
     g_settings.dim_opacity            = ClampInt(Wh_GetIntSetting(L"dim_opacity"), 5, 95);
     g_settings.clamp_zoom             = Wh_GetIntSetting(L"clamp_zoom") != 0;
     g_settings.manual_max_icon_size   = ClampInt(Wh_GetIntSetting(L"manual_max_icon_size"), 0, 512);
+    g_settings.min_icon_size          = ClampInt(Wh_GetIntSetting(L"min_icon_size"), 0, 256);
+    g_settings.zoom_transition        = Wh_GetIntSetting(L"zoom_transition") != 0;
+    g_settings.zoom_gpu               = Wh_GetIntSetting(L"zoom_gpu") != 0;
     g_settings.live_drag_push         = Wh_GetIntSetting(L"live_drag_push") != 0;
+    g_settings.drag_swap              = Wh_GetIntSetting(L"drag_swap") != 0;
     g_settings.drag_slide_ms          = ClampInt(Wh_GetIntSetting(L"drag_slide_ms"), 0, 600);
     g_settings.block_drag_open_with   = Wh_GetIntSetting(L"block_drag_open_with") != 0;
     g_renderGeneration++;
@@ -713,6 +762,7 @@ static void LoadSettings() {
             g_settings.enable_dim_lights, g_settings.dim_inactivity_seconds, g_settings.dim_opacity,
             g_settings.clamp_zoom, g_settings.manual_max_icon_size, g_settings.live_drag_push,
             g_settings.block_drag_open_with);
+    FileLog(L"[DesktopEnhancer] Minimum icon size %d", g_settings.min_icon_size);
     FileLog(L"[DesktopEnhancer] Colors: halo=%d custom=%06X hover=%d bright=%d key=%d color=%06X tol=%d soft=%d strength=%d tint=%d %06X %d%% dimStyle=%d",
             g_settings.halo_color_mode, (unsigned)g_settings.halo_custom_color, g_settings.halo_hover_base,
             g_settings.halo_brightness, g_settings.color_key_mode, (unsigned)g_settings.color_key_color,
@@ -914,10 +964,75 @@ static void SaveLayoutToDisk(HWND hwndLV) {
     FileLog(L"[DesktopEnhancer] Layout saved: %d icon(s), cell=%dx%d", (int)cells.size(), cellCx, cellCy);
 }
 
+// The cell that one icon (its index in the ListView) goes back to.
+struct LayoutTarget { int index; int col; int row; };
+static bool g_layoutReorderPending = false;     // the order could not go back yet: no shell view
+static int g_layoutReorderRetries = 0;
+static int ReorderByShellView(HWND hwndLV, std::vector<LayoutTarget>& targets, int cellCx, int cellCy);
+static bool QueueSwapByShellView(HWND hwndLV, int idxA, int colA, int rowA, int idxB, int colB, int rowB, int cellCx, int cellCy);
+static void SwapStep(HWND hwndShellView);
+static bool SwapPending();
+static int QueueRepairSwaps(HWND hwndLV, const std::vector<LayoutTarget>& targets, int rows, int cellCx, int cellCy);
+static void SwapClear();
+
+// The saved order laid out on the grid of now: the saved icons in their saved
+// order (down each column), each to the cell of its place in that order, with as
+// many rows as the arrange has now. The saved cells themselves are a grid of the
+// size and the screen of the save: after a zoom or a resolution change the
+// columns are another height, and the same cells are another order. An icon the
+// save does not know (a new one) keeps its place in the list. Returns false
+// when the names cannot be read.
+static bool BuildOrderTargets(HWND hwndLV, int cellCy, std::vector<LayoutTarget>* out, int* outRows) {
+    out->clear();
+    int count = (int)SendMessageW(hwndLV, LVM_GETITEMCOUNT, 0, 0);
+    if (count <= 0 || cellCy <= 0 || g_savedLayout.empty()) return false;
+    RECT client = {};
+    GetClientRect(hwndLV, &client);
+    int rowsGeom = std::max(1, (int)(client.bottom / cellCy));
+    POINT p0 = {};
+    SendMessageW(hwndLV, LVM_GETITEMPOSITION, 0, (LPARAM)&p0);
+    std::vector<std::wstring> names((size_t)count);
+    int rowsSeen = 0;
+    for (int i = 0; i < count; i++) {
+        POINT p = {};
+        if (SendMessageW(hwndLV, LVM_GETITEMPOSITION, i, (LPARAM)&p) && p.x == p0.x) rowsSeen++;
+        if (!GetDesktopItemName(hwndLV, i, &names[(size_t)i])) return false;
+    }
+    // The rows of the arrange: the icons of the first column (all of them fit
+    // in one column when there are fewer), else the height of the list.
+    int rows = (count > rowsSeen && rowsSeen >= 1 && rowsSeen <= rowsGeom) ? rowsSeen : rowsGeom;
+    std::vector<const SavedIconCell*> saved;
+    for (const SavedIconCell& c : g_savedLayout) saved.push_back(&c);
+    std::stable_sort(saved.begin(), saved.end(), [](const SavedIconCell* a, const SavedIconCell* b) {
+        return a->col != b->col ? a->col < b->col : a->row < b->row;
+    });
+    // The places of the known icons, in the list now, and the same icons in the
+    // saved order: the k-th place gets the k-th icon.
+    std::vector<int> places, known;
+    std::vector<char> taken((size_t)count, 0);
+    for (const SavedIconCell* c : saved) {
+        for (int i = 0; i < count; i++) {
+            if (!taken[(size_t)i] && names[(size_t)i] == c->name) { taken[(size_t)i] = 1; known.push_back(i); break; }
+        }
+    }
+    for (int i = 0; i < count; i++) if (taken[(size_t)i]) places.push_back(i);
+    std::vector<int> final((size_t)count);
+    for (int i = 0; i < count; i++) final[(size_t)i] = i;
+    for (size_t k = 0; k < places.size(); k++) final[(size_t)places[k]] = known[k];
+    for (int slot = 0; slot < count; slot++) out->push_back({ final[(size_t)slot], slot / rows, slot % rows });
+    if (outRows) *outRows = rows;
+    return true;
+}
+
 // Returns the number of icons that the mod put back in their saved cell. A cell
 // that the screen cannot hold (a smaller resolution) or that another icon
 // already has goes to the first free cell of the visible desktop.
-static int RestoreLayout(HWND hwndLV, int cellCx, int cellCy) {
+// The ListView of the desktop is owner data: it lays the icons out in the
+// order of the shell view and keeps no position of its own, so with reorder
+// the order goes back through the shell view (after an Explorer start, which
+// brings back the order that the shell saved last). Without it (a new grid of
+// the same icons), the positions are only set again.
+static int RestoreLayout(HWND hwndLV, int cellCx, int cellCy, bool reorder = false) {
     if (g_savedLayout.empty() || cellCx <= 0 || cellCy <= 0) return 0;
     if (!hwndLV || !IsWindow(hwndLV)) return 0;
     RECT client = {};
@@ -929,6 +1044,42 @@ static int RestoreLayout(HWND hwndLV, int cellCx, int cellCy) {
 
     int count = (int)SendMessageW(hwndLV, LVM_GETITEMCOUNT, 0, 0);
     if (count <= 0) return 0;
+
+    if (reorder) {
+        // Swaps under way (a drop, or a reorder put back as swaps): look again later.
+        if (SwapPending()) {
+            g_layoutRestorePasses = std::max(g_layoutRestorePasses, 1);
+            return 0;
+        }
+        std::vector<LayoutTarget> targets;
+        int rows = 0;
+        if (!BuildOrderTargets(hwndLV, cellCy, &targets, &rows) || targets.empty()) return 0;
+        // A few icons out of place: swaps, the desktop not frozen meanwhile.
+        int swaps = QueueRepairSwaps(hwndLV, targets, rows, cellCx, cellCy);
+        if (swaps >= 0) {
+            g_layoutReorderPending = false;
+            g_layoutReorderRetries = 0;
+            if (swaps > 0) {
+                g_layoutRestorePasses = std::max(g_layoutRestorePasses, 1);
+                FileLog(L"[DesktopEnhancer] Layout order put back by %d swap(s) through the shell view (%d rows)", swaps, rows);
+            }
+            return swaps;
+        }
+        ULONGLONG t0 = GetTickCount64();
+        int shifted = ReorderByShellView(hwndLV, targets, cellCx, cellCy);
+        g_layoutReorderPending = shifted < 0;
+        if (shifted >= 0) g_layoutReorderRetries = 0;
+        if (shifted > 0) {
+            // The shell lays its saved order out again a few seconds after it
+            // starts: two more checks (they call nothing when all is in place).
+            g_layoutRestorePasses = std::max(g_layoutRestorePasses, 2);
+            FileLog(L"[DesktopEnhancer] Layout order put back through the shell view: %d icon(s) moved (%d rows) in %llu ms",
+                    shifted, rows, GetTickCount64() - t0);
+            InvalidateRect(hwndLV, NULL, TRUE);
+        }
+        if (shifted >= 0) return shifted > 0 ? shifted : 0;
+        // No shell view: the positions, the old way (below).
+    }
 
     const int stride = maxCols + 1;
     std::vector<bool> used((size_t)stride * (size_t)(maxRows + 1), false);
@@ -1005,8 +1156,10 @@ static void ApplyVerticalSpacing(HWND hwndLV) {
     if (g_gridIconSide != iconSize) {
         bool zoomed = g_gridIconSide != 0;  // the first grid (start of the mod) is not a zoom
         g_gridIconSide = iconSize;
-        g_renderGeneration++;           // the paint thread drops the icons of the old side
+        // A zoom keeps the finished icons of every side (the cache is keyed by
+        // the side): a size seen before draws at once, without new resampling.
         if (zoomed) StartZoomSettle(hwndLV);
+        else g_renderGeneration++;
     }
 
     SendMessageW(hwndLV, LVM_SETICONSPACING, 0, MAKELPARAM(cellCx, cellCy));
@@ -1067,6 +1220,345 @@ static bool WouldCurrentZoomOverflow(HWND hwndLV) {
     return GridOverflowsAt(hwndLV, GetCurrentDesktopIconSize(hwndLV));
 }
 
+// The minimum icon size (min_icon_size), read and set through the shell view
+// (IFolderView2: the size of the shell, the IconSize of the desktop bag). The
+// icon rectangle of the ListView is a few pixels off it, and a wheel step back
+// up is posted by the shell and lost. Ctrl + wheel down stops at the minimum;
+// a step that lands below it is set to the minimum exactly. The zoom of the
+// mod itself (g_selfZoom, the overflow clamp) is not stopped.
+static IDropTarget* g_desktopDropTarget = nullptr;   // the shell view (its drop target)
+static void EnsureDesktopDropHook();
+// The shell view is used on the thread of the desktop window only: from another
+// thread (the mod init) COM hands out a proxy, and the drop hooks must be set on
+// the object itself.
+static bool OnDesktopThread(HWND hwndLV) {
+    return hwndLV && GetWindowThreadProcessId(hwndLV, nullptr) == GetCurrentThreadId();
+}
+// Puts every icon in its cell with one call to the shell view, as a drop of
+// all of them, given in the order of their cells (one icon at a time takes
+// about 2 s each, and the indices of the ListView change under the calls).
+// Nothing is called when every icon is in its cell already. Returns the icons
+// that were out of their cell, or -1 without the shell view (another thread,
+// or the desktop not ready yet).
+// The point of a cell for the shell view: in the middle of the cell, a quarter
+// down. The shell puts an icon before the icon under the point; at the corner of
+// a cell that icon is ambiguous (at the top row the corner of a column is taken
+// for the top of the column before), and the order comes out shifted.
+static POINT ShellCellPoint(int col, int row, int cellCx, int cellCy) {
+    return { col * cellCx + cellCx / 2, row * cellCy + cellCy / 4 };
+}
+
+static int ReorderByShellView(HWND hwndLV, std::vector<LayoutTarget>& targets, int cellCx, int cellCy) {
+    if (!OnDesktopThread(hwndLV) || cellCx <= 0 || cellCy <= 0) return -1;
+    if (!g_desktopDropTarget) EnsureDesktopDropHook();
+    IFolderView* fv = nullptr;
+    if (!g_desktopDropTarget || FAILED(g_desktopDropTarget->QueryInterface(IID_PPV_ARGS(&fv))) || !fv) return -1;
+    // The shell places the icons of the call in turn: in the order of their
+    // cells (down each column, as the arrange), each lands in its own cell.
+    std::sort(targets.begin(), targets.end(), [](const LayoutTarget& a, const LayoutTarget& b) {
+        return a.col != b.col ? a.col < b.col : a.row < b.row;
+    });
+    std::vector<PITEMID_CHILD> pidls;
+    std::vector<POINT> cells;
+    int away = 0;
+    for (const LayoutTarget& t : targets) {
+        PITEMID_CHILD pidl = nullptr;
+        if (FAILED(fv->Item(t.index, &pidl)) || !pidl) continue;
+        // In its cell = at the corner of the cell, give or take an eighth: an
+        // icon a part of a cell off (a layout the shell saved with another
+        // offset) is out of place too, not only one in another cell.
+        POINT pt = {};
+        if (SUCCEEDED(fv->GetItemPosition(pidl, &pt)) &&
+            (std::abs(pt.x - t.col * cellCx) > cellCx / 8 || std::abs(pt.y - t.row * cellCy) > cellCy / 8))
+            away++;
+        pidls.push_back(pidl);
+        cells.push_back(ShellCellPoint(t.col, t.row, cellCx, cellCy));
+    }
+    if (away > 0) {
+        std::vector<PCUITEMID_CHILD> items(pidls.begin(), pidls.end());
+        if (FAILED(fv->SelectAndPositionItems((UINT)items.size(), items.data(), cells.data(), SVSI_POSITIONITEM))) away = -1;
+    }
+    for (PITEMID_CHILD pidl : pidls) CoTaskMemFree(pidl);
+    fv->Release();
+    return away;
+}
+// Swap two icons through the shell view: two single moves, about a tenth of the
+// time of a call with every icon. The shell puts a moved icon before the icon at
+// its point, so a move forward lands one place short: the earlier icon (A) goes
+// first, to just before the later one, then the later icon (B) back to the
+// earlier cell, which pushes A into the later cell. The moves run after the drop,
+// one per timer tick (inside the drop the shell moves the dragged icon only), and
+// after the landing of the lifted icon. Until then the two icons are drawn
+// traded (an offset of the paint), and the list view does not paint between the
+// two moves (the icons in between are a place off there): the screen shows the
+// swap from the drop on.
+static int EffectiveHaloPad();
+struct SwapPair {
+    PITEMID_CHILD a = nullptr, b = nullptr;
+    int colA = 0, rowA = 0, colB = 0, rowB = 0;
+};
+struct PendingSwap {
+    PITEMID_CHILD a = nullptr, b = nullptr;
+    std::vector<SwapPair> more;              // the next swaps (a reorder put back as swaps)
+    bool fromDrop = false;                   // a drop of the user: its order is saved
+    int idxA = -1, idxB = -1;                // drawn traded while the swap is pending
+    int colA = 0, rowA = 0, colB = 0, rowB = 0, cellCx = 0, cellCy = 0;
+    HWND lv = nullptr;
+    bool frozen = false;                     // painting off between the moves
+    int step = 0;
+    int waits = 0;
+    double startMs = 0;
+};
+static PendingSwap g_swap;
+
+// The offset item idx is drawn at while a swap is pending.
+static bool SwapHoldOffset(int idx, int* dx, int* dy) {
+    if (g_swap.idxA < 0 || (idx != g_swap.idxA && idx != g_swap.idxB)) return false;
+    int ox = (g_swap.colB - g_swap.colA) * g_swap.cellCx, oy = (g_swap.rowB - g_swap.rowA) * g_swap.cellCy;
+    *dx = idx == g_swap.idxA ? ox : -ox;
+    *dy = idx == g_swap.idxA ? oy : -oy;
+    return true;
+}
+
+static bool SwapPending() { return g_swap.a != nullptr; }
+
+static void SwapInvalidateCells() {
+    if (!g_swap.lv || !IsWindow(g_swap.lv)) return;
+    int pad = EffectiveHaloPad() + 4;
+    POINT origin = {};
+    SendMessageW(g_swap.lv, LVM_GETORIGIN, 0, (LPARAM)&origin);
+    for (int k = 0; k < 2; k++) {
+        int c = k ? g_swap.colB : g_swap.colA, r = k ? g_swap.rowB : g_swap.rowA;
+        RECT rc = { c * g_swap.cellCx - origin.x - pad, r * g_swap.cellCy - origin.y - pad,
+                    (c + 1) * g_swap.cellCx - origin.x + pad, (r + 1) * g_swap.cellCy - origin.y + pad };
+        InvalidateRect(g_swap.lv, &rc, FALSE);
+    }
+}
+
+static void SwapClear() {
+    if (g_swap.frozen && g_swap.lv && IsWindow(g_swap.lv)) SendMessageW(g_swap.lv, WM_SETREDRAW, TRUE, 0);
+    bool held = g_swap.idxA >= 0;
+    g_swap.idxA = g_swap.idxB = -1;          // drawn where they are from now on
+    if (held || g_swap.frozen) SwapInvalidateCells();
+    if (g_swap.frozen && g_swap.lv && IsWindow(g_swap.lv)) RedrawWindow(g_swap.lv, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
+    if (g_liftParked) {
+        // The icon that landed covered its cell while the shell moved the two:
+        // the ListView paints the cell now, then the window goes.
+        if (g_swap.lv && IsWindow(g_swap.lv)) UpdateWindow(g_swap.lv);
+        StopLift();
+    }
+    if (g_swap.a) CoTaskMemFree(g_swap.a);
+    if (g_swap.b) CoTaskMemFree(g_swap.b);
+    for (SwapPair& p : g_swap.more) {
+        if (p.a) CoTaskMemFree(p.a);
+        if (p.b) CoTaskMemFree(p.b);
+    }
+    g_swap = PendingSwap{};
+}
+
+static bool QueueSwapByShellView(HWND hwndLV, int idxA, int colA, int rowA, int idxB, int colB, int rowB, int cellCx, int cellCy) {
+    if (!OnDesktopThread(hwndLV) || cellCx <= 0 || cellCy <= 0 || !g_hwndShellView) return false;
+    if (!g_desktopDropTarget) EnsureDesktopDropHook();
+    IFolderView* fv = nullptr;
+    if (!g_desktopDropTarget || FAILED(g_desktopDropTarget->QueryInterface(IID_PPV_ARGS(&fv))) || !fv) return false;
+    SwapClear();
+    bool ok = SUCCEEDED(fv->Item(idxA, &g_swap.a)) && g_swap.a && SUCCEEDED(fv->Item(idxB, &g_swap.b)) && g_swap.b;
+    fv->Release();
+    if (!ok) { SwapClear(); return false; }
+    g_swap.colA = colA; g_swap.rowA = rowA; g_swap.colB = colB; g_swap.rowB = rowB;
+    g_swap.cellCx = cellCx; g_swap.cellCy = cellCy;
+    g_swap.lv = hwndLV;
+    g_swap.fromDrop = true;
+    g_swap.idxA = idxA; g_swap.idxB = idxB;
+    g_swap.startMs = (double)GetTickCount64();
+    SwapInvalidateCells();
+    SetTimer(g_hwndShellView, TIMER_SWAP_STEP, 15, NULL);
+    return true;
+}
+
+static void SwapStep(HWND hwndShellView) {
+    KillTimer(hwndShellView, TIMER_SWAP_STEP);
+    // The lifted icon is still landing (it is drawn in the list view): wait.
+    if (g_swap.step == 0 && g_liftFly && g_swap.waits < 60) {
+        g_swap.waits++;
+        SetTimer(hwndShellView, TIMER_SWAP_STEP, 15, NULL);
+        return;
+    }
+    IFolderView* fv = nullptr;
+    if (!g_swap.a || !g_desktopDropTarget || FAILED(g_desktopDropTarget->QueryInterface(IID_PPV_ARGS(&fv))) || !fv) {
+        SwapClear();
+        return;
+    }
+    const int cx = g_swap.cellCx, cy = g_swap.cellCy;
+    if (g_swap.step < 2) {
+        bool first = g_swap.step == 0;
+        if (first && g_swap.lv && IsWindow(g_swap.lv)) {
+            UpdateWindow(g_swap.lv);             // the traded icons on the screen, then no paint
+            SendMessageW(g_swap.lv, WM_SETREDRAW, FALSE, 0);
+            g_swap.frozen = true;
+        }
+        PCUITEMID_CHILD one = first ? g_swap.a : g_swap.b;
+        POINT to = first ? ShellCellPoint(g_swap.colB, g_swap.rowB, cx, cy) : ShellCellPoint(g_swap.colA, g_swap.rowA, cx, cy);
+        HRESULT hr = fv->SelectAndPositionItems(1, &one, &to, SVSI_POSITIONITEM);
+        fv->Release();
+        if (FAILED(hr)) {
+            FileLog(L"[DesktopEnhancer] Swap: move %d failed, hr 0x%08X", g_swap.step + 1, (unsigned)hr);
+            SwapClear();
+            return;
+        }
+        g_swap.step++;
+        SetTimer(hwndShellView, TIMER_SWAP_STEP, 1, NULL);
+        return;
+    }
+    // Both moved: check the two cells, and save the order.
+    int away = 0;
+    POINT pt = {};
+    if (FAILED(fv->GetItemPosition(g_swap.a, &pt)) || std::abs(pt.x - g_swap.colB * cx) > cx / 8 || std::abs(pt.y - g_swap.rowB * cy) > cy / 8) away++;
+    if (FAILED(fv->GetItemPosition(g_swap.b, &pt)) || std::abs(pt.x - g_swap.colA * cx) > cx / 8 || std::abs(pt.y - g_swap.rowA * cy) > cy / 8) away++;
+    fv->Release();
+    FileLog(L"[DesktopEnhancer] Swap: cells %d,%d <-> %d,%d done in %.0f ms (%d tick(s) for the landing), %d icon(s) out of their cell",
+            g_swap.colA, g_swap.rowA, g_swap.colB, g_swap.rowB, (double)GetTickCount64() - g_swap.startMs, g_swap.waits, away);
+    bool fromDrop = g_swap.fromDrop;
+    std::vector<SwapPair> more = std::move(g_swap.more);
+    g_swap.more.clear();
+    HWND lv = g_swap.lv;
+    int cellCx = g_swap.cellCx, cellCy = g_swap.cellCy;
+    SwapClear();                                 // painting back, the two cells repainted
+    if (!more.empty()) {                         // the next swap of a reorder
+        SwapPair next = more.front();
+        more.erase(more.begin());
+        g_swap.a = next.a; g_swap.b = next.b;
+        g_swap.colA = next.colA; g_swap.rowA = next.rowA; g_swap.colB = next.colB; g_swap.rowB = next.rowB;
+        g_swap.cellCx = cellCx; g_swap.cellCy = cellCy;
+        g_swap.lv = lv;
+        g_swap.more = std::move(more);
+        g_swap.startMs = (double)GetTickCount64();
+        SetTimer(hwndShellView, TIMER_SWAP_STEP, 1, NULL);
+        return;
+    }
+    if (fromDrop) SetTimer(hwndShellView, TIMER_LAYOUT_SAVE, 300, NULL);
+}
+
+// A small reorder (the order of the targets against the order now) goes back as
+// swaps of two icons, through the steps of the swap above: a few single moves of
+// about 70 ms each, between which the desktop keeps working (the call with every
+// icon froze it for up to 2 s to put two icons back). The order now is the order
+// of the list (slot s holds item s); each swap puts the right icon in the first
+// wrong slot, so it needs at most one swap per icon out of place. Returns the
+// swaps queued (0: all in place), or -1 for the call with every icon: more than 8
+// swaps, an icon off its cell (another grid), or no shell view.
+static int QueueRepairSwaps(HWND hwndLV, const std::vector<LayoutTarget>& targets, int rows, int cellCx, int cellCy) {
+    const int n = (int)targets.size();
+    if (n <= 0 || rows <= 0 || cellCx <= 0 || cellCy <= 0 || !g_hwndShellView || SwapPending()) return -1;
+    if ((int)SendMessageW(hwndLV, LVM_GETITEMCOUNT, 0, 0) != n) return -1;
+    for (int i = 0; i < n; i++) {
+        POINT pt = {};
+        if (!SendMessageW(hwndLV, LVM_GETITEMPOSITION, i, (LPARAM)&pt)) return -1;
+        if (std::abs(pt.x - (i / rows) * cellCx) > cellCx / 8 || std::abs(pt.y - (i % rows) * cellCy) > cellCy / 8) return -1;
+    }
+    std::vector<int> cur((size_t)n), where((size_t)n);
+    for (int i = 0; i < n; i++) { cur[(size_t)i] = i; where[(size_t)i] = i; }
+    struct Plan { int slotA, idxA, slotB, idxB; };
+    std::vector<Plan> plans;
+    for (int slot = 0; slot < n; slot++) {
+        int want = targets[(size_t)slot].index;
+        if (want < 0 || want >= n) return -1;
+        if (cur[(size_t)slot] == want) continue;
+        int j = where[(size_t)want];
+        plans.push_back({ slot, cur[(size_t)slot], j, want });
+        if ((int)plans.size() > 8) return -1;
+        int moved = cur[(size_t)slot];
+        cur[(size_t)slot] = want; where[(size_t)want] = slot;
+        cur[(size_t)j] = moved; where[(size_t)moved] = j;
+    }
+    if (plans.empty()) return 0;
+    if (!OnDesktopThread(hwndLV)) return -1;
+    if (!g_desktopDropTarget) EnsureDesktopDropHook();
+    IFolderView* fv = nullptr;
+    if (!g_desktopDropTarget || FAILED(g_desktopDropTarget->QueryInterface(IID_PPV_ARGS(&fv))) || !fv) return -1;
+    // The items by their index now: a swap keeps every other icon in its slot,
+    // so the items of the later swaps are known before the first one.
+    std::vector<SwapPair> pairs;
+    bool ok = true;
+    for (const Plan& p : plans) {
+        SwapPair sp;
+        sp.colA = p.slotA / rows; sp.rowA = p.slotA % rows;
+        sp.colB = p.slotB / rows; sp.rowB = p.slotB % rows;
+        if (FAILED(fv->Item(p.idxA, &sp.a)) || !sp.a || FAILED(fv->Item(p.idxB, &sp.b)) || !sp.b) ok = false;
+        pairs.push_back(sp);
+        if (!ok) break;
+    }
+    fv->Release();
+    if (!ok) {
+        for (SwapPair& p : pairs) { if (p.a) CoTaskMemFree(p.a); if (p.b) CoTaskMemFree(p.b); }
+        return -1;
+    }
+    SwapClear();
+    SwapPair first = pairs.front();
+    g_swap.a = first.a; g_swap.b = first.b;
+    g_swap.colA = first.colA; g_swap.rowA = first.rowA; g_swap.colB = first.colB; g_swap.rowB = first.rowB;
+    g_swap.cellCx = cellCx; g_swap.cellCy = cellCy;
+    g_swap.lv = hwndLV;
+    g_swap.more.assign(pairs.begin() + 1, pairs.end());
+    g_swap.startMs = (double)GetTickCount64();
+    SetTimer(g_hwndShellView, TIMER_SWAP_STEP, 1, NULL);
+    return (int)pairs.size();
+}
+
+static int ShellIconSize(HWND hwndLV) {
+    if (!OnDesktopThread(hwndLV)) return GetCurrentDesktopIconSize(hwndLV);
+    if (!g_desktopDropTarget) EnsureDesktopDropHook();     // the shell view, before any drag
+    int size = 0;
+    IFolderView2* fv = nullptr;
+    if (g_desktopDropTarget && SUCCEEDED(g_desktopDropTarget->QueryInterface(IID_PPV_ARGS(&fv))) && fv) {
+        FOLDERVIEWMODE mode = FVM_AUTO;
+        if (FAILED(fv->GetViewModeAndIconSize(&mode, &size))) size = 0;
+        fv->Release();
+    }
+    return size > 0 ? size : GetCurrentDesktopIconSize(hwndLV);
+}
+
+static bool ZoomDownBlockedAtMin(HWND hwndLV, WPARAM wParam) {
+    if (g_settings.min_icon_size <= 0 || g_selfZoom.load()) return false;
+    if (!(wParam & MK_CONTROL) || (short)HIWORD(wParam) >= 0) return false;
+    if (!hwndLV || !IsWindow(hwndLV)) return false;
+    int cur = ShellIconSize(hwndLV);
+    if (cur > g_settings.min_icon_size) return false;
+    FileLog(L"[DesktopEnhancer] Zoom: size %d is the minimum (%d)", cur, g_settings.min_icon_size);
+    return true;
+}
+
+static void GrowToMinIconSize(HWND hwndLV) {
+    const int want = g_settings.min_icon_size;
+    if (want <= 0 || g_selfZoom.load()) return;
+    if (!hwndLV || !IsWindow(hwndLV)) return;
+    if (!OnDesktopThread(hwndLV)) {                  // the mod init: done on the desktop thread
+        static const UINT kGrowMsg = RegisterWindowMessageW(L"DesktopIconEnhancer.GrowToMin");
+        if (kGrowMsg) PostMessageW(hwndLV, kGrowMsg, 0, 0);
+        return;
+    }
+    int cur = ShellIconSize(hwndLV);
+    if (cur >= want) return;
+    if (GridOverflowsAt(hwndLV, want)) {            // all icons on the screen wins
+        FileLog(L"[DesktopEnhancer] Size %d is below the minimum %d, which would not fit", cur, want);
+        return;
+    }
+    IFolderView2* fv = nullptr;
+    if (!g_desktopDropTarget || FAILED(g_desktopDropTarget->QueryInterface(IID_PPV_ARGS(&fv))) || !fv) {
+        FileLog(L"[DesktopEnhancer] Size %d is below the minimum %d: no shell view to set it", cur, want);
+        return;
+    }
+    FOLDERVIEWMODE mode = FVM_ICON;
+    int dummy = 0;
+    fv->GetViewModeAndIconSize(&mode, &dummy);
+    g_selfZoom.store(true);
+    HRESULT hr = fv->SetViewModeAndIconSize(mode, want);
+    g_selfZoom.store(false);
+    fv->Release();
+    FileLog(L"[DesktopEnhancer] Size %d is below the minimum: set to %d (hr %08X)", cur, want, (unsigned)hr);
+    ApplyVerticalSpacing(hwndLV);
+}
+
 static void ClampInitialZoomIfOverflow(HWND hwndLV) {
     if (!g_settings.clamp_zoom || !hwndLV || !IsWindow(hwndLV) || !IsWindowVisible(hwndLV)) return;
 
@@ -1085,6 +1577,7 @@ static void ClampInitialZoomIfOverflow(HWND hwndLV) {
         int newSize = GetCurrentDesktopIconSize(hwndLV);
         if (newSize >= prevSize) break;
     }
+    GrowToMinIconSize(hwndLV);
 }
 
 // ---------------------------------------------------------------------------
@@ -1291,8 +1784,11 @@ static int EffectiveHaloPad() {
     return pad < 0 ? 0 : pad;
 }
 
+// corner_radius is in pixels for a 64 px icon and scales with the side, so
+// every size has the same shape: a fixed radius made small icons round, up to
+// a circle that cut the corners of the picture.
 static int EffectiveRadius(int side) {
-    int r = g_settings.corner_radius;
+    int r = (g_settings.corner_radius * side + 32) / 64;
     if (r * 2 > side) r = side / 2;
     return r < 0 ? 0 : r;
 }
@@ -1411,6 +1907,49 @@ static void ArtSquare(const PixelBuffer& src, int* outX, int* outY, int* outSide
     *outX = left;
     *outY = top;
     *outSide = longest;
+}
+
+// The small image of the cache bug of Windows, found by its look and not by
+// its size (at small icon sizes the art is more than 3/4 of the image): a
+// faint frame on the edge of the image (the translucent dark square drawn by
+// the shell) and a transparent ring between it and the opaque art. True with
+// the square of the art.
+static bool HasCacheBugFrame(const PixelBuffer& src, int* outX, int* outY, int* outSide) {
+    int w = src.w, h = src.h;
+    if (w < 24 || h < 24) return false;
+    auto alpha = [&](int x, int y) -> int { return (int)(src.px[(size_t)y * (size_t)w + (size_t)x] >> 24); };
+    int minX = w, minY = h, maxX = -1, maxY = -1;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            if (alpha(x, y) >= 240) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+        }
+    }
+    if (maxX < 0 || minX < 4 || minY < 4 || maxX > w - 5 || maxY > h - 5) return false;
+    int edge = 0, faint = 0;
+    auto edgePx = [&](int x, int y) { int a = alpha(x, y); edge++; if (a > 0 && a < 160) faint++; };
+    for (int x = 0; x < w; x++) { edgePx(x, 0); edgePx(x, h - 1); }
+    for (int y = 1; y < h - 1; y++) { edgePx(0, y); edgePx(w - 1, y); }
+    if (faint * 2 < edge) return false;
+    int gx0 = minX - 2, gy0 = minY - 2, gx1 = maxX + 2, gy1 = maxY + 2;
+    int ring = 0, clear = 0;
+    auto ringPx = [&](int x, int y) { ring++; if (alpha(x, y) <= 8) clear++; };
+    for (int x = gx0; x <= gx1; x++) { ringPx(x, gy0); ringPx(x, gy1); }
+    for (int y = gy0 + 1; y < gy1; y++) { ringPx(gx0, y); ringPx(gx1, y); }
+    if (clear * 10 < ring * 9) return false;
+    int artW = maxX - minX + 1, artH = maxY - minY + 1;
+    int side = artW > artH ? artW : artH;
+    int left = minX - (side - artW) / 2, top = minY - (side - artH) / 2;
+    if (left + side > w) left = w - side;
+    if (top + side > h) top = h - side;
+    *outX = left < 0 ? 0 : left;
+    *outY = top < 0 ? 0 : top;
+    *outSide = side;
+    return true;
 }
 
 // The longest side of the box of the pixels with at least this alpha (0 = none).
@@ -1558,11 +2097,13 @@ struct CachedIcon {
 static std::vector<CachedIcon> g_iconCache;     // paint thread only
 static unsigned long long g_iconCacheClock = 0;
 static int g_iconCacheGeneration = -1;
-static const size_t kIconCacheMax = 400;
+static const size_t kIconCacheMax = 700;     // about 4 zoom sizes of a full desktop
 
 // A Ctrl + wheel posted to the desktop while the Ctrl key is up: another
 // program made it (Wallpaper Engine posts bursts of them). A wheel sent by a
 // thread of Explorer, and the zoom clamp of this mod (g_selfZoom), are kept.
+static DWORD g_lastUserZoomTick = 0;
+static bool g_repairSinceWheel = false;          // a repair refresh ran since the last wheel step of the user
 static bool IsFakeZoomWheel(WPARAM wParam, const wchar_t* where) {
     if (!(wParam & MK_CONTROL)) return false;
     if (g_selfZoom.load()) return false;
@@ -1573,6 +2114,7 @@ static bool IsFakeZoomWheel(WPARAM wParam, const wchar_t* where) {
     FileLog(L"[DesktopEnhancer] Zoom wheel on %s: delta=%d %s, Ctrl key %s%s", where, (int)(short)HIWORD(wParam),
             sent ? L"SENT by a program" : L"posted", ctrlDown ? L"down" : L"up",
             fake ? L" -> ignored" : L"");
+    if (!fake) { g_lastUserZoomTick = GetTickCount(); g_repairSinceWheel = false; }
     return fake;
 }
 
@@ -1599,7 +2141,27 @@ static bool IsBlankImage(const PixelBuffer& pb) {
 
 static void FreeScratchDibs();
 static void ClearHaloCache();
+// Finished icons by item name, side and look (transparent color, tint). While the image list of a new zoom size is being built (it can read
+// blank, at the old size or with parts of its neighbors) the icon is drawn from
+// here without reading the entry; after the settle every draw reads the entry
+// again and corrects it. Kept on disk per side (icon_cache), so a size seen
+// before is ready at once, after a restart of Explorer too.
+struct IconIdentity { std::wstring name; int side; unsigned long long variant; unsigned long long key; };
+static std::unordered_map<std::wstring, IconIdentity> g_iconIdentity;   // paint thread only
+// The same by item index, for a draw while the shell gives no name (during its
+// refresh); cleared when items are inserted or deleted (the indexes move).
+static std::unordered_map<unsigned long long, unsigned long long> g_indexIdentity;
+static int g_settleNameHits = 0, g_settleIndexHits = 0, g_settleMisses = 0;
+static unsigned long long IndexIdentityKey(int index, int side, unsigned long long variant) {
+    return ((unsigned long long)(unsigned)index << 40) ^ ((unsigned long long)(unsigned)side << 24) ^ (variant * 0x9E3779B1ULL);
+}
+static std::vector<int> g_diskLoadedSides;
+static std::vector<int> g_diskDirtySides;
 static void ClearIconCache() {
+    g_iconIdentity.clear();
+    g_indexIdentity.clear();
+    g_diskLoadedSides.clear();
+    g_diskDirtySides.clear();
     DispCacheClear();
     ClearHaloCache();
     g_blankRetries = 0;
@@ -1635,39 +2197,134 @@ static const double kFastIconTrustMs = 1500.0;
 static double NowMs();
 
 // After a zoom the shell builds the image list of the new size over a second
-// or two: an entry can read blank, at the old size, or with parts of its
-// neighbors (the list bitmap is laid out again). Until the list settles every
-// draw reads the entry again (no fast lookup), and the ListView is repainted a
-// few times, because the shell does not repaint every entry it fills.
+// or two: an entry can read blank until the shell fills it. Until the list
+// settles every draw reads the entry again (no fast lookup), and the ListView
+// is repainted a few times, because the shell does not repaint every entry it
+// fills.
 static double g_zoomSettleUntil = 0;
 static int g_zoomSettleStep = 0;
+static int CountBlankItems(HWND lv, int* total);
+// While a zoom settles the image list of the shell is suspect: every icon is
+// drawn from the cache by its item (name, or index), and an icon read from the
+// list is not remembered for its item.
+static bool g_zoomListSuspect = false;
+static bool g_forceZoomRefresh = false;
+static int g_blankBeforeZoom = 0;                 // items drawn without their image when the zoom began
+static void RequestZoomRefresh(HWND lv, const wchar_t* why);
 static const UINT_PTR kZoomSettleTimer = 0x2005;
 static const UINT kZoomSettleDelays[] = { 250, 350, 500, 800, 1200 };
+// After the settle every item is painted once more, read from the shell: an
+// icon the settle drew from the cache for the wrong item is replaced (it
+// stayed until something repainted the item, a hover for example).
+static const UINT_PTR kZoomHealTimer = 0x200D;
+static void CALLBACK ZoomHealTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
+    KillTimer(hwnd, id);
+    if (g_zoomListSuspect || NowMs() < g_zoomSettleUntil) return;   // another zoom began
+    g_fastIcons.clear();
+    InvalidateRect(hwnd, NULL, FALSE);
+}
 static void CALLBACK ZoomSettleTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     KillTimer(hwnd, id);
     g_fastIcons.clear();
     InvalidateRect(hwnd, NULL, FALSE);
     if (++g_zoomSettleStep < (int)ARRAYSIZE(kZoomSettleDelays)) {
         SetTimer(hwnd, id, kZoomSettleDelays[g_zoomSettleStep], ZoomSettleTimerProc);
+    } else {
+        UpdateWindow(hwnd);                     // the paint of this step, then the count
+        int total = 0, blank = CountBlankItems(hwnd, &total);
+        if (g_settings.debug_perf) {
+            FileLog(L"[DesktopEnhancer] Zoom settle: icons by name %d, by index %d, read from the shell %d; "
+                    L"health: %d of %d items drawn without their image",
+                    g_settleNameHits, g_settleIndexHits, g_settleMisses, blank, total);
+        }
+        // The list of the new size is whole: its icons are trusted again. More
+        // items drawn without their image than before the zoom get the refresh
+        // (F5) as a repair, once per wheel step of the user: an icon blank of
+        // its own, or a refresh that bounces the size, never makes a loop.
+        // The shell lays the list out again at a zoom, and the order can come out
+        // changed (pairs of icons traded when the columns change height): put
+        // the saved order back on the grid of the new size.
+        if (!g_isDragging.load() && !SwapPending()) {
+            LRESULT sp = SendMessageW(hwnd, LVM_GETITEMSPACING, FALSE, 0);
+            int moved = RestoreLayout(hwnd, LOWORD(sp), HIWORD(sp), true);
+            if (moved > 0) FileLog(L"[DesktopEnhancer] Zoom settle: order put back, %d icon(s)", moved);
+        }
+        if (blank > g_blankBeforeZoom && !g_repairSinceWheel) {
+            RequestZoomRefresh(hwnd, L"items drawn without their image");
+        } else {
+            g_zoomListSuspect = false;
+            double wait = g_zoomSettleUntil - NowMs() + 50.0;
+            SetTimer(hwnd, kZoomHealTimer, wait < 10.0 ? 10u : (UINT)wait, ZoomHealTimerProc);
+        }
     }
 }
-// The image list of the new size stays broken after a zoom until the desktop
-// is refreshed (F5), so the mod refreshes it once the zoom stops: 700 ms after
-// the last step (a run of wheel steps makes one refresh). The refresh keeps the
-// icon size, so it does not start a new settle.
+// 700 ms after the last step of a zoom (a run of wheel steps counts once). A
+// zoom needs no refresh: the image list of the new size is whole once the shell
+// fills it. It looked broken (blank entries, the old size, strips of the
+// neighbors) only while the mod drew icons into it (IsImageListStrip), and an
+// F5 after every zoom cost as much as the zoom itself: a second freeze, more
+// CPU and a new layout. The refresh is now the repair for an item still drawn
+// without its image when the zoom settles (RequestZoomRefresh).
 static const UINT_PTR kZoomRefreshTimer = 0x2006;
 static DWORD g_lastZoomRefreshTick = 0;
+static bool g_zoomRefreshPending = false;       // the zoom glide waits for the refresh
+static double g_zoomRefreshPostedMs = -1e9;
 static void CALLBACK ZoomRefreshTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     KillTimer(hwnd, id);
-    // The refresh itself can bounce the size once: no second refresh for it.
-    if (g_lastZoomRefreshTick && GetTickCount() - g_lastZoomRefreshTick < 2000) return;
-    g_lastZoomRefreshTick = GetTickCount();
+    g_zoomRefreshPending = false;
+    bool force = g_forceZoomRefresh;
+    g_forceZoomRefresh = false;
+    if (!force) {
+        if (g_settings.debug_perf) FileLog(L"[DesktopEnhancer] Zoom settled: no refresh (%d icons read from the shell)", g_settleMisses);
+        return;
+    }
+    // The refresh itself can bounce the size once: no second refresh for it,
+    // unless a wheel step came after the last one (a new zoom).
+    bool wheelSince = g_lastUserZoomTick && (int)(g_lastUserZoomTick - g_lastZoomRefreshTick) > 0;
     HWND shellView = GetParent(hwnd);
-    if (!shellView) return;
+    if (!shellView || (g_lastZoomRefreshTick && GetTickCount() - g_lastZoomRefreshTick < 3000 && !wheelSince)) {
+        g_zoomListSuspect = false;              // no refresh: the list is trusted as it is
+        return;
+    }
+    g_lastZoomRefreshTick = GetTickCount();
+    g_repairSinceWheel = true;
     FileLog(L"[DesktopEnhancer] Zoom settled: refreshing the desktop (F5)");
+    g_zoomRefreshPostedMs = NowMs();
+    g_zoomListSuspect = false;
     PostMessageW(shellView, WM_COMMAND, 28931 /* refresh */, 0);
 }
+// The suspect list needs the refresh after all (an item drawn without its
+// image when the zoom settles): soon, never under a drag.
+static const UINT_PTR kZoomRefreshAfterDragTimer = 0x200C;   // 0x200A is the frame timer
+static void RequestZoomRefresh(HWND lv, const wchar_t* why);
+static void CALLBACK ZoomRefreshAfterDragTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
+    KillTimer(hwnd, id);
+    RequestZoomRefresh(hwnd, L"after a drag");
+}
+static void RequestZoomRefresh(HWND lv, const wchar_t* why) {
+    if (!g_zoomListSuspect || g_zoomRefreshPending || !lv) return;
+    if (g_liftShown) {                      // not under a drag: the refresh lays the items out again
+        SetTimer(lv, kZoomRefreshAfterDragTimer, 500, ZoomRefreshAfterDragTimerProc);
+        return;
+    }
+    if (g_settings.debug_perf) FileLog(L"[DesktopEnhancer] Zoom: refresh after all (%s)", why);
+    g_forceZoomRefresh = true;
+    g_zoomRefreshPending = true;
+    SetTimer(lv, kZoomRefreshTimer, 150, ZoomRefreshTimerProc);
+}
 static void StartZoomSettle(HWND hwndLV) {
+    g_fastIcons.clear();
+    // The icon of an item by its number is known only for the numbering of
+    // now: the shell renumbers the items without a message (a drop, the view
+    // it rebuilds), so a number from the last visit to this size can be
+    // another item. The first paint of the zoom finds each item by its name.
+    g_indexIdentity.clear();
+    g_settleNameHits = g_settleIndexHits = g_settleMisses = 0;
+    g_blankRetries = 0;
+    g_zoomRefreshPending = true;
+    g_zoomListSuspect = true;
+    g_forceZoomRefresh = false;
+    { int total = 0; g_blankBeforeZoom = CountBlankItems(hwndLV, &total); }
     SetTimer(hwndLV, kZoomRefreshTimer, 700, ZoomRefreshTimerProc);
     double total = 0;
     for (size_t k = 0; k < ARRAYSIZE(kZoomSettleDelays); k++) total += kZoomSettleDelays[k];
@@ -2087,6 +2744,228 @@ static COLORREF HaloSelectionColor() {
     return Brighten(c == CLR_INVALID ? AccentColor() : c, g_settings.halo_brightness);
 }
 
+static void AddToIconCache(unsigned long long key, int side, HBITMAP bmp, COLORREF color) {
+    if (g_iconCache.size() >= kIconCacheMax) {
+        size_t oldest = 0;
+        for (size_t k = 1; k < g_iconCache.size(); k++) {
+            if (g_iconCache[k].lastUse < g_iconCache[oldest].lastUse) oldest = k;
+        }
+        DeleteObject(g_iconCache[oldest].bmp);
+        if (g_iconCache[oldest].shade) DeleteObject(g_iconCache[oldest].shade);
+        g_iconCache.erase(g_iconCache.begin() + (long long)oldest);
+    }
+    CachedIcon ci;
+    ci.key = key;
+    ci.bmp = bmp;
+    ci.side = side;
+    ci.lastUse = ++g_iconCacheClock;
+    ci.color = color;
+    g_iconCache.push_back(ci);
+}
+
+static CachedIcon* FindCachedIcon(unsigned long long key, int side) {
+    for (size_t k = 0; k < g_iconCache.size(); k++) {
+        if (g_iconCache[k].key == key && g_iconCache[k].side == side) return &g_iconCache[k];
+    }
+    return nullptr;
+}
+
+static std::wstring IdentityKey(const std::wstring& name, int side, unsigned long long variant) {
+    return name + L'\x1f' + std::to_wstring(side) + L'\x1f' + std::to_wstring(variant);
+}
+// The look of a finished icon besides its side (as in the key of the cache).
+static unsigned long long IconVariant(COLORREF tint) {
+    unsigned long long v = t_suppressKey ? 1ULL : 0ULL;
+    if (ColorKeyActive()) v |= 2ULL;
+    if (tint != CLR_INVALID) v ^= 0x9E3779B97F4A7C15ULL * ((unsigned long long)tint + 1);
+    return v;
+}
+
+// The disk file of one side: the settings that change the pixels are in its name.
+static const UINT kIconCacheFormat = 4;
+static unsigned IconCacheSignature() {
+    unsigned long long h = 1469598103934665603ULL;
+    auto mix = [&](unsigned long long v) { h ^= v; h *= 1099511628211ULL; };
+    mix(kIconCacheFormat);
+    mix((unsigned)g_settings.corner_radius);
+    mix(g_settings.fix_small_icon_bug ? 1 : 0);
+    mix((unsigned)g_settings.color_key_color);       // what the transparent color does
+    mix((unsigned)g_settings.color_key_tolerance);
+    mix((unsigned)g_settings.color_key_softness);
+    mix((unsigned)g_settings.color_key_strength);
+    mix((unsigned)g_settings.tint_strength);
+    return (unsigned)(h ^ (h >> 32));
+}
+static bool IconCachePath(int side, WCHAR* out, size_t chars) {
+    WCHAR dir[MAX_PATH] = {};
+    size_t n = Wh_GetModStoragePath(dir, ARRAYSIZE(dir));
+    if (n == 0 || n >= ARRAYSIZE(dir)) return false;
+    CreateDirectoryW(dir, NULL);
+    WCHAR sub[MAX_PATH] = {};
+    if (swprintf_s(sub, L"%s\\icon_cache", dir) <= 0) return false;
+    CreateDirectoryW(sub, NULL);
+    return swprintf_s(out, chars, L"%s\\%08X_%d.bin", sub, IconCacheSignature(), side) > 0;
+}
+
+// The disk cache keeps the sides used last (read or saved), those of the
+// current settings first: at most kDiskSidesMax files and kDiskBytesMax bytes,
+// but always the two first (a side at 4K is over 20 MB). A file of other
+// settings or of an old format ages out after them.
+static const size_t kDiskSidesMax = 6;
+static const unsigned long long kDiskBytesMax = 64ULL << 20;
+static void PruneIconCache() {
+    WCHAR dir[MAX_PATH] = {}, pat[MAX_PATH * 2] = {};
+    size_t n = Wh_GetModStoragePath(dir, ARRAYSIZE(dir));
+    if (n == 0 || n >= ARRAYSIZE(dir) || swprintf_s(pat, L"%s\\icon_cache\\*.bin*", dir) <= 0) return;   // pat: 2 x MAX_PATH
+    struct DiskFile { std::wstring name; unsigned long long time, size; bool bin, current; };
+    WCHAR sig[16] = {};
+    swprintf_s(sig, L"%08X_", IconCacheSignature());
+    std::vector<DiskFile> files;
+    WIN32_FIND_DATAW fd = {};
+    HANDLE h = FindFirstFileW(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        size_t len = wcslen(fd.cFileName);
+        bool bin = len > 4 && _wcsicmp(fd.cFileName + len - 4, L".bin") == 0;
+        bool tmp = len > 8 && _wcsicmp(fd.cFileName + len - 8, L".bin.tmp") == 0;   // a save that did not finish
+        if ((!bin && !tmp) || len > 40) continue;     // only names of the cache (XXXXXXXX_<side>.bin)
+        files.push_back(DiskFile{ fd.cFileName,
+                                  ((unsigned long long)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime,
+                                  ((unsigned long long)fd.nFileSizeHigh << 32) | fd.nFileSizeLow, bin,
+                                  _wcsnicmp(fd.cFileName, sig, 9) == 0 });
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    std::sort(files.begin(), files.end(), [](const DiskFile& a, const DiskFile& b) {
+        return a.current != b.current ? a.current : a.time > b.time;
+    });
+    size_t kept = 0, removed = 0;
+    unsigned long long bytes = 0, freed = 0;
+    for (const DiskFile& f : files) {
+        if (f.bin && kept < kDiskSidesMax && (kept < 2 || bytes + f.size <= kDiskBytesMax)) {
+            kept++;
+            bytes += f.size;
+            continue;
+        }
+        WCHAR path[MAX_PATH * 2] = {};
+        if (swprintf_s(path, L"%s\\icon_cache\\%s", dir, f.name.c_str()) > 0 && DeleteFileW(path)) {
+            removed++;
+            freed += f.size;
+        }
+    }
+    if (removed) {
+        FileLog(L"[DesktopEnhancer] Icon cache: %u file(s) removed (%u KB), %u kept (%u KB)", (unsigned)removed,
+                (unsigned)(freed / 1024), (unsigned)kept, (unsigned)(bytes / 1024));
+    }
+}
+
+static const UINT_PTR kIconSaveTimer = 0x2007;
+static void SaveIconSide(int side) {
+    WCHAR path[MAX_PATH] = {}, tmp[MAX_PATH] = {};
+    if (!IconCachePath(side, path, ARRAYSIZE(path)) || swprintf_s(tmp, L"%s.tmp", path) <= 0) return;
+    std::vector<BYTE> out;
+    auto put = [&](const void* p, size_t n) { out.insert(out.end(), (const BYTE*)p, (const BYTE*)p + n); };
+    UINT head[3] = { 0x32434944u /* DIC2 */, (UINT)side, 0 };
+    put(head, sizeof(head));
+    UINT count = 0;
+    GdiFlush();
+    for (auto& kv : g_iconIdentity) {
+        const IconIdentity& id = kv.second;
+        if (id.side != side || id.name.size() > 260) continue;
+        CachedIcon* c = FindCachedIcon(id.key, side);
+        DIBSECTION ds = {};
+        if (!c || GetObjectW(c->bmp, sizeof(ds), &ds) != sizeof(ds) || !ds.dsBm.bmBits ||
+            ds.dsBm.bmWidth != side || abs(ds.dsBm.bmHeight) != side) continue;
+        unsigned short len = (unsigned short)id.name.size();
+        put(&len, sizeof(len));
+        put(id.name.data(), len * sizeof(WCHAR));
+        put(&id.variant, sizeof(id.variant));
+        put(&id.key, sizeof(id.key));
+        DWORD color = (DWORD)c->color;
+        put(&color, sizeof(color));
+        put(ds.dsBm.bmBits, (size_t)side * (size_t)side * 4);
+        count++;
+    }
+    memcpy(out.data() + 8, &count, sizeof(count));
+    HANDLE f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD wrote = 0;
+    BOOL ok = WriteFile(f, out.data(), (DWORD)out.size(), &wrote, NULL) && wrote == out.size();
+    CloseHandle(f);
+    if (ok) ok = MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING);
+    if (!ok) DeleteFileW(tmp);
+    FileLog(L"[DesktopEnhancer] Icon cache: side %d, %u icons saved (%u KB)%s", side, count,
+            (unsigned)(out.size() / 1024), ok ? L"" : L" FAILED");
+}
+static void CALLBACK IconSaveTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
+    KillTimer(hwnd, id);
+    if (NowMs() < g_zoomSettleUntil) { SetTimer(hwnd, id, 2000, IconSaveTimerProc); return; }
+    for (int side : g_diskDirtySides) SaveIconSide(side);
+    g_diskDirtySides.clear();
+    PruneIconCache();
+}
+static void IdentityPut(const std::wstring& name, int side, unsigned long long variant, unsigned long long key) {
+    IconIdentity& id = g_iconIdentity[IdentityKey(name, side, variant)];
+    if (id.key == key && id.side == side && id.variant == variant) return;
+    id = IconIdentity{ name, side, variant, key };
+    if (std::find(g_diskDirtySides.begin(), g_diskDirtySides.end(), side) == g_diskDirtySides.end()) {
+        g_diskDirtySides.push_back(side);
+    }
+    if (g_hwndListView) SetTimer(g_hwndListView, kIconSaveTimer, 4000, IconSaveTimerProc);
+}
+
+static void EnsureDiskSide(int side) {
+    if (std::find(g_diskLoadedSides.begin(), g_diskLoadedSides.end(), side) != g_diskLoadedSides.end()) return;
+    g_diskLoadedSides.push_back(side);
+    WCHAR path[MAX_PATH] = {};
+    if (!IconCachePath(side, path, ARRAYSIZE(path))) return;
+    HANDLE f = CreateFileW(path, GENERIC_READ | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f != INVALID_HANDLE_VALUE) {
+        FILETIME used = {};
+        GetSystemTimeAsFileTime(&used);
+        SetFileTime(f, NULL, NULL, &used);             // read now: one of the sides used last
+    } else {
+        f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    }
+    // Once a session, after this side is marked (and open): never the side about to be read.
+    static bool s_pruned = false;
+    if (!s_pruned) { s_pruned = true; PruneIconCache(); }
+    if (f == INVALID_HANDLE_VALUE) return;
+    double t0 = NowMs();
+    LARGE_INTEGER size = {};
+    std::vector<BYTE> in;
+    if (GetFileSizeEx(f, &size) && size.QuadPart > 12 && size.QuadPart < (64LL << 20)) {
+        in.resize((size_t)size.QuadPart);
+        DWORD got = 0;
+        if (!ReadFile(f, in.data(), (DWORD)in.size(), &got, NULL) || got != in.size()) in.clear();
+    }
+    CloseHandle(f);
+    size_t at = 12, loaded = 0;
+    UINT head[3] = {};
+    if (in.size() >= 12) memcpy(head, in.data(), 12);
+    if (head[0] != 0x32434944u || (int)head[1] != side) return;
+    const size_t px = (size_t)side * (size_t)side * 4;
+    for (UINT e = 0; e < head[2]; e++) {
+        unsigned short len = 0;
+        if (at + 2 > in.size()) break;
+        memcpy(&len, in.data() + at, 2); at += 2;
+        if (len > 260 || at + len * 2 + 20 + px > in.size()) break;
+        std::wstring name((const WCHAR*)(in.data() + at), len); at += len * 2;
+        unsigned long long variant = 0; memcpy(&variant, in.data() + at, 8); at += 8;
+        unsigned long long key = 0; memcpy(&key, in.data() + at, 8); at += 8;
+        DWORD color = 0; memcpy(&color, in.data() + at, 4); at += 4;
+        const DWORD* pixels = (const DWORD*)(in.data() + at); at += px;
+        if (!FindCachedIcon(key, side)) {
+            HBITMAP bmp = CreatePremultipliedDib(side, side, pixels);
+            if (!bmp) break;
+            AddToIconCache(key, side, bmp, (COLORREF)color);
+        }
+        g_iconIdentity[IdentityKey(name, side, variant)] = IconIdentity{ name, side, variant, key };
+        loaded++;
+    }
+    FileLog(L"[DesktopEnhancer] Icon cache: side %d, %u icons read from disk in %.1f ms", side, (unsigned)loaded, NowMs() - t0);
+}
+
 // The finished icon of an image list entry, side x side with rounded corners.
 static thread_local bool t_inOverlayDraw = false;
 
@@ -2097,13 +2976,58 @@ static HBITMAP GetRenderedIconInner(IImageList* pil, int index, int side) {
         g_iconCacheGeneration = gen;
     }
     double now = NowMs();
+    const bool plain = g_hwndListView && t_currentItemIndex >= 0;     // the item is known by its name
+    const unsigned long long variant = IconVariant(TintColor());
+    const bool settling = now < g_zoomSettleUntil || g_zoomListSuspect;
+    std::wstring itemName;
+    bool haveName = false;
+    if (plain) {
+        EnsureDiskSide(side);
+        if (settling) {
+            unsigned long long found = 0;
+            bool have = false;
+            {
+                auto it = g_indexIdentity.find(IndexIdentityKey(t_currentItemIndex, side, variant));
+                if (it != g_indexIdentity.end()) { found = it->second; have = true; g_settleIndexHits++; }
+            }
+            if (!have) {
+                haveName = GetDesktopItemName(g_hwndListView, t_currentItemIndex, &itemName) && !itemName.empty();
+                if (haveName) {
+                    auto it = g_iconIdentity.find(IdentityKey(itemName, side, variant));
+                    if (it != g_iconIdentity.end()) { found = it->second.key; have = true; g_settleNameHits++; }
+                }
+            }
+            if (have) {
+                if (CachedIcon* c = FindCachedIcon(found, side)) {
+                    c->lastUse = ++g_iconCacheClock;
+                    if (haveName) g_indexIdentity[IndexIdentityKey(t_currentItemIndex, side, variant)] = found;
+                    return c->bmp;
+                }
+            }
+            // The icon without the transparent color (the focus reveal) is
+            // left out until the list settles: no read of the suspect list.
+            if (t_suppressKey && g_zoomListSuspect) { t_diagReason = 11; return nullptr; }
+            g_settleMisses++;
+        }
+    }
+    // A key read from a sound list is the icon of the item at this side: not
+    // while the list is suspect or its refresh is due, nor in the first
+    // 600 ms of that refresh (it empties and fills the list again).
+    const bool listSound = !g_zoomListSuspect && !g_zoomRefreshPending &&
+                           (now >= g_zoomSettleUntil || now - g_zoomRefreshPostedMs >= 600.0);
+    auto rememberName = [&](unsigned long long key) {
+        if (!plain || !listSound) return;
+        if (!haveName) haveName = GetDesktopItemName(g_hwndListView, t_currentItemIndex, &itemName) && !itemName.empty();
+        if (haveName) IdentityPut(itemName, side, variant, key);
+        g_indexIdentity[IndexIdentityKey(t_currentItemIndex, side, variant)] = key;
+    };
     int fastIndex = t_suppressKey ? (index | 0x40000000) : index;   // the version without the key
     FastIconEntry* fast = nullptr;
     for (size_t k = 0; k < g_fastIcons.size(); k++) {
         FastIconEntry& e = g_fastIcons[k];
         if (e.pil == pil && e.index == fastIndex && e.side == side) { fast = &e; break; }
     }
-    if (fast && now >= g_zoomSettleUntil && now - fast->validatedMs < kFastIconTrustMs) {
+    if (fast && !settling && now - fast->validatedMs < kFastIconTrustMs) {
         for (size_t k = 0; k < g_iconCache.size(); k++) {
             if (g_iconCache[k].key == fast->key && g_iconCache[k].side == side) {
                 g_iconCache[k].lastUse = ++g_iconCacheClock;
@@ -2149,6 +3073,7 @@ static HBITMAP GetRenderedIconInner(IImageList* pil, int index, int side) {
         if (g_iconCache[k].key == key && g_iconCache[k].side == side) {
             g_iconCache[k].lastUse = ++g_iconCacheClock;
             remember(key);
+            rememberName(key);
             return g_iconCache[k].bmp;
         }
     }
@@ -2167,12 +3092,16 @@ static HBITMAP GetRenderedIconInner(IImageList* pil, int index, int side) {
     // pixels.
     int opaque = g_settings.fix_small_icon_bug ? OpaqueArtSide(pb, 240) : full;
     int art = opaque < sSide ? opaque : sSide;
-    if (g_settings.fix_small_icon_bug && art > 0 && art * 4 < full * 3) {
+    int bx = 0, by = 0, bSide = 0;
+    bool bugFrame = g_settings.fix_small_icon_bug && HasCacheBugFrame(pb, &bx, &by, &bSide);
+    if (g_settings.fix_small_icon_bug && art > 0 && (art * 4 < full * 3 || bugFrame)) {
         int x2 = 0, y2 = 0, s2 = 0;
         if (ExtractSourcePixels(t_currentItemIndex, &srcPb)) {
             ArtSquare(srcPb, &x2, &y2, &s2);
             if (s2 > art) { use = &srcPb; sx = x2; sy = y2; sSide = s2; }
         }
+        // No larger file: at least the art without the frame of the shell.
+        if (use != &srcPb && bugFrame) { sx = bx; sy = by; sSide = bSide; }
         FileLog(L"[DesktopEnhancer] Small art: item %d list image %dx%d, art %d px -> %s",
                 t_currentItemIndex, pb.w, pb.h, art, use == &srcPb ? L"the file of the item" : L"kept");
     }
@@ -2189,23 +3118,9 @@ static HBITMAP GetRenderedIconInner(IImageList* pil, int index, int side) {
     HBITMAP bmp = CreatePremultipliedDib(side, side, outPx.data());
     if (!bmp) { t_diagReason = 8; return nullptr; }
 
-    if (g_iconCache.size() >= kIconCacheMax) {
-        size_t oldest = 0;
-        for (size_t k = 1; k < g_iconCache.size(); k++) {
-            if (g_iconCache[k].lastUse < g_iconCache[oldest].lastUse) oldest = k;
-        }
-        DeleteObject(g_iconCache[oldest].bmp);
-        if (g_iconCache[oldest].shade) DeleteObject(g_iconCache[oldest].shade);
-        g_iconCache.erase(g_iconCache.begin() + (long long)oldest);
-    }
-    CachedIcon ci;
-    ci.key = key;
-    ci.bmp = bmp;
-    ci.side = side;
-    ci.lastUse = ++g_iconCacheClock;
-    ci.color = artColor;
-    g_iconCache.push_back(ci);
+    AddToIconCache(key, side, bmp, artColor);
     remember(key);
+    rememberName(key);
     return bmp;
 }
 
@@ -2829,11 +3744,63 @@ static bool SpinSettleNow(float* k) {
     *k = 1.0f - (1.0f - u) * (1.0f - u) * (1.0f - u);   // ease-out cubic, like the turn
     return true;
 }
+// The icons a spin left (the cursor moved on to another icon): each finishes
+// the turn it is in and settles, up to kSpinTrailMax at a time.
+struct SpinTrail { int item; float from, to; double start, dur; };
+static std::vector<SpinTrail> g_spinTrail;
+static const size_t kSpinTrailMax = 6;
+// Angle (ease-out cubic), speed and settle of a trail icon; false once settled.
+static bool TrailPose(const SpinTrail& s, float* angle, bool* done, float* settle, float* speed) {
+    double now = NowMs();
+    double t = s.dur > 0 ? (now - s.start) / s.dur : 1.0;
+    if (t < 1.0) {
+        float u = 1.0f - (float)t;
+        *angle = s.from + (s.to - s.from) * (1.0f - u * u * u);
+        *speed = fabsf(s.to - s.from) * 3.0f * u * u / (float)s.dur;
+        *done = false;
+        *settle = 0.0f;
+        return true;
+    }
+    *angle = s.to;
+    *speed = 0.0f;
+    *done = true;
+    double st = SpinSettleMs(), e = now - s.start - s.dur;
+    if (e >= st) { *settle = 1.0f; return false; }
+    float v = 1.0f - (float)(e / st);
+    *settle = 1.0f - v * v * v;
+    return true;
+}
+static void PushSpinTrail(HWND hwnd, const SpinTrail& s) {
+    for (size_t i = 0; i < g_spinTrail.size(); i++) {
+        if (g_spinTrail[i].item == s.item) { g_spinTrail.erase(g_spinTrail.begin() + (ptrdiff_t)i); break; }
+    }
+    g_spinTrail.push_back(s);
+    while (g_spinTrail.size() > kSpinTrailMax) {
+        int old = g_spinTrail.front().item;
+        g_spinTrail.erase(g_spinTrail.begin());
+        PaintItemNow(hwnd, old, 4);              // the oldest is drawn flat at once
+    }
+}
+// The next whole turn from angle a in its direction (the end of the turn it is in).
+static float NextWholeTurn(float a, float dir) {
+    const float T = 6.2831853f;
+    float n = a / T;
+    return (dir > 0 ? floorf(n + 1e-4f) + 1.0f : ceilf(n - 1e-4f) - 1.0f) * T;
+}
 static void InvalidateSpinItem(HWND hwnd) {
     if (g_spinItem < 0) return;
     PaintItemNow(hwnd, g_spinItem, 4);
 }
 static void SpinTick(HWND hwnd) {
+    // The trail: repainted until settled (the last paint draws the icon flat).
+    for (size_t i = 0; i < g_spinTrail.size();) {
+        float a = 0.0f, settle = 0.0f, speed = 0.0f;
+        bool done = false;
+        int item = g_spinTrail[i].item;
+        if (TrailPose(g_spinTrail[i], &a, &done, &settle, &speed)) i++;
+        else g_spinTrail.erase(g_spinTrail.begin() + (ptrdiff_t)i);
+        PaintItemNow(hwnd, item, 4);
+    }
     if (g_spinItem < 0) return;
     float settle = 0.0f;
     bool running = SpinSettleNow(&settle);
@@ -2844,11 +3811,11 @@ static void SpinTick(HWND hwnd) {
         PaintItemNow(hwnd, last, 4);
     }
 }
-// Wave: the first three columns of icons, from left to right: the
-// first turns to the right and ripples up, the second to the left and ripples
-// down, the third to the right and ripples up; each icon starts a moment after
-// its neighbor. The time comes with DesktopIconEnhancer.Wave (wParam: low 16
-// bits = the time, next 16 bits = a delay before the first icon, both in
+// Wave: the first two rows of icons: the first turns to the right and ripples
+// from left to right, the second turns to the left and ripples back; each icon
+// starts a moment after its neighbor. It lasts half the main sound (at least
+// 600 ms). The time comes with DesktopIconEnhancer.Wave (wParam: low 16 bits =
+// the main sound, next 16 bits = a delay before the first icon, both in
 // milliseconds). With few icons, the turn passes along them and back again
 // for the whole time.
 struct WaveIcon { int item; double delay; int dir; bool done; int next; };  // next: the item's next turn, -1 = none
@@ -2885,37 +3852,38 @@ static void StartWave(HWND hwnd, int totalMs, int leadMs) {
         ws.push_back(rc.right - rc.left);
     }
     if (pos.empty()) return;
-    std::sort(pos.begin(), pos.end(), [](const Pos& p, const Pos& q) { return p.x < q.x; });
+    // Rows by the centre y, half an icon apart counting as one (icons are square).
+    std::sort(pos.begin(), pos.end(), [](const Pos& p, const Pos& q) { return p.y < q.y; });
     std::sort(ws.begin(), ws.end());
     LONG tol = std::max(1L, ws[ws.size() / 2] / 2);
-    std::vector<std::vector<Pos>> cols;
+    std::vector<std::vector<Pos>> rows;
     LONG ref = 0;
     for (const Pos& p : pos) {
-        if (cols.empty() || p.x - ref > tol) { ref = p.x; cols.emplace_back(); }
-        cols.back().push_back(p);
+        if (rows.empty() || p.y - ref > tol) { ref = p.y; rows.emplace_back(); }
+        rows.back().push_back(p);
     }
-    // The first three columns, left to right (fewer when there are fewer).
-    int n = std::min(3, (int)cols.size());
-    const int order[3] = { 0, 1, 2 };
-    // Each column takes span ms (half of it overlapping the next one), each
-    // icon turns in itemMs and starts stagger ms after its neighbor.
-    double total = (double)totalMs;
+    // The first two rows, top to bottom (one when there is one).
+    int n = std::min(2, (int)rows.size());
+    // Half the main sound, at least 600 ms (totalMs is 500 or more).
+    double total = std::clamp((double)totalMs / 2.0, std::min(600.0, (double)totalMs), (double)totalMs);
+    // Each row takes span ms (half of it overlapping the next one), each icon
+    // turns in itemMs and starts stagger ms after its neighbor.
     double span = n > 1 ? total * 1.5 / n : total;
     double step = n > 1 ? (total - span) / (n - 1) : 0.0;
-    size_t tallest = 1;
-    for (int k = 0; k < n; k++) tallest = std::max(tallest, cols[(size_t)order[k]].size());
+    size_t widest = 1;
+    for (int k = 0; k < n; k++) widest = std::max(widest, rows[(size_t)k].size());
     double itemMs = std::min(span, std::max(span * 0.55, 300.0));
-    double stagger = tallest > 1 ? (span - itemMs) / (double)(tallest - 1) : 0.0;
+    double stagger = widest > 1 ? (span - itemMs) / (double)(widest - 1) : 0.0;
     g_wave.clear();
     g_waveSlot.assign(count, -1);
-    static const int kDir[3] = { 1, -1, 1 };
+    static const int kDir[2] = { 1, -1 };
     for (int k = 0; k < n; k++) {
-        std::vector<Pos>& col = cols[(size_t)order[k]];
-        bool up = (k % 2) == 0;                       // the first and the third ripple up
-        std::sort(col.begin(), col.end(), [up](const Pos& p, const Pos& q) { return up ? p.y > q.y : p.y < q.y; });
-        for (size_t j = 0; j < col.size(); j++) {
-            g_waveSlot[col[j].item] = (int)g_wave.size();
-            g_wave.push_back({ col[j].item, k * step + (double)j * stagger, kDir[k], false, -1 });
+        std::vector<Pos>& row = rows[(size_t)k];
+        bool right = (k % 2) == 0;                    // the first ripples to the right, the second back
+        std::sort(row.begin(), row.end(), [right](const Pos& p, const Pos& q) { return right ? p.x < q.x : p.x > q.x; });
+        for (size_t j = 0; j < row.size(); j++) {
+            g_waveSlot[row[j].item] = (int)g_wave.size();
+            g_wave.push_back({ row[j].item, k * step + (double)j * stagger, kDir[k], false, -1 });
         }
     }
     if (g_wave.size() < kWaveFewIcons) {
@@ -2944,9 +3912,9 @@ static void StartWave(HWND hwnd, int totalMs, int leadMs) {
     g_waveFrames = 0;
     g_waveDrawMs = 0;
     g_waveStart = NowMs() + (double)leadMs;
-    FileLog(L"[DesktopEnhancer] Wave: first %d of %d columns, %d icons, %.0f ms each, %.0f ms apart, ends at %.0f of %d ms, after %d ms",
-            n, (int)cols.size(),
-            (int)g_wave.size(), itemMs, stagger, g_waveEnd, totalMs, leadMs);
+    FileLog(L"[DesktopEnhancer] Wave: first %d of %d rows, %d icons, %.0f ms each, %.0f ms apart, ends at %.0f of %.0f ms (sound %d ms), after %d ms",
+            n, (int)rows.size(),
+            (int)g_wave.size(), itemMs, stagger, g_waveEnd, total, totalMs, leadMs);
     RequestFrame();
 }
 static void WaveTick(HWND hwnd) {
@@ -2971,8 +3939,53 @@ static void WaveTick(HWND hwnd) {
 }
 static void StartSpin(HWND hwnd, int item, int direction);
 // One frame: every running animation adds its squares, then they are painted.
+// Drag frames (debug_perf): logged at the end of each drag.
+static int g_dragPerfPaints = 0, g_dragPerfItems = 0;
+static double g_dragPerfStart = 0, g_dragPerfLast = 0, g_dragPerfMaxGap = 0, g_dragPerfPaintMs = 0;
+static std::vector<double> g_dragPerfGaps;
+static std::vector<std::pair<double, double>> g_dragPerfGapAt;   // (gap, ms after the first paint)
+static void DragPerfPaint(double ms, int items) {
+    if (!g_settings.debug_perf) return;
+    double now = NowMs();
+    if (g_dragPerfStart == 0) g_dragPerfStart = now;
+    if (g_dragPerfLast > 0) {
+        double gap = now - g_dragPerfLast;
+        if (gap > g_dragPerfMaxGap) g_dragPerfMaxGap = gap;
+        g_dragPerfGaps.push_back(gap);
+        g_dragPerfGapAt.push_back({ gap, g_dragPerfLast - g_dragPerfStart });
+    }
+    g_dragPerfLast = now;
+    g_dragPerfPaints++;
+    g_dragPerfItems += items;
+    g_dragPerfPaintMs += ms;
+}
+static void DragPerfReport() {
+    if (g_settings.debug_perf && g_dragPerfPaints > 1) {
+        double span = g_dragPerfLast - g_dragPerfStart;
+        std::vector<double> g = g_dragPerfGaps;
+        std::sort(g.begin(), g.end());
+        double p50 = g.empty() ? 0 : g[g.size() / 2], p95 = g.empty() ? 0 : g[(size_t)(g.size() * 0.95)];
+        FileLog(L"[DesktopEnhancer] Drag perf: %d paints in %.0f ms (%.1f fps), gap p50 %.1f p95 %.1f max %.0f ms, %.1f ms painting (%.2f per paint), %.1f items per paint",
+                g_dragPerfPaints, span, span > 0 ? (g_dragPerfPaints - 1) * 1000.0 / span : 0.0, p50, p95, g_dragPerfMaxGap,
+                g_dragPerfPaintMs, g_dragPerfPaintMs / g_dragPerfPaints, (double)g_dragPerfItems / g_dragPerfPaints);
+        std::vector<std::pair<double, double>> at = g_dragPerfGapAt;
+        std::sort(at.begin(), at.end(), [](const std::pair<double, double>& a, const std::pair<double, double>& b) { return a.first > b.first; });
+        WCHAR top[160] = L"";
+        for (size_t k = 0; k < at.size() && k < 3; k++) {
+            WCHAR one[48];
+            swprintf_s(one, L" %.0f ms at +%.0f", at[k].first, at[k].second);
+            wcscat_s(top, one);
+        }
+        FileLog(L"[DesktopEnhancer] Drag perf: longest gaps%s", top);
+    }
+    g_dragPerfGapAt.clear();
+    g_dragPerfPaints = g_dragPerfItems = 0;
+    g_dragPerfStart = g_dragPerfLast = g_dragPerfMaxGap = g_dragPerfPaintMs = 0;
+    g_dragPerfGaps.clear();
+}
 static void FrameTick(HWND hwnd) {
     g_frameArmed = false;
+    LiftTick();
     SpinTick(hwnd);
     WaveTick(hwnd);
     PressTick(hwnd);
@@ -2988,11 +4001,29 @@ static void FrameTick(HWND hwnd) {
         else InvalidateHotItem(hwnd);
     }
     GlideTick(hwnd);
+    SlideStep();
     std::vector<RECT> rects;
     rects.swap(g_pendingPaint);
     g_lastFrameMs = NowMs();
     double waveT0 = !g_wave.empty() ? QpcMs() : 0.0;
-    for (const RECT& r : rects) RedrawWindow(hwnd, &r, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOCHILDREN);
+    if (rects.size() == 1) {
+        RedrawWindow(hwnd, &rects[0], NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOCHILDREN);
+    } else if (!rects.empty()) {
+        // One paint for the whole frame (the paint skips the items outside
+        // the region): every moving icon changes on the same screen refresh.
+        HRGN rgn = CreateRectRgn(0, 0, 0, 0);
+        for (const RECT& r : rects) {
+            HRGN part = CreateRectRgnIndirect(&r);
+            if (rgn && part) CombineRgn(rgn, rgn, part, RGN_OR);
+            if (part) DeleteObject(part);
+        }
+        if (rgn) {
+            RedrawWindow(hwnd, NULL, rgn, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOCHILDREN);
+            DeleteObject(rgn);
+        } else {
+            for (const RECT& r : rects) RedrawWindow(hwnd, &r, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOCHILDREN);
+        }
+    }
     if (waveT0 > 0.0) g_waveDrawMs += QpcMs() - waveT0;
 }
 static void StartSpin(HWND hwnd, int item, int direction) {
@@ -3003,15 +4034,81 @@ static void StartSpin(HWND hwnd, int item, int direction) {
         g_spinFrom = cur;
         g_spinTo += turn;
     } else {
-        if (g_spinItem >= 0) InvalidateSpinItem(hwnd);
+        if (g_spinItem >= 0) {
+            // The icon left behind finishes the turn it is in (or its settle).
+            bool done = false;
+            float cur = SpinAngleNow(&done);
+            SpinTrail s = { g_spinItem, g_spinFrom, g_spinTo, g_spinStart, g_spinDur };
+            if (!done) {
+                float dir = g_spinTo >= g_spinFrom ? 1.0f : -1.0f;
+                float to = NextWholeTurn(cur, dir);
+                s = { g_spinItem, cur, to, NowMs(),
+                      (double)g_settings.tazo_spin_ms * std::max(0.25f, fabsf(to - cur) / 6.2831853f) };
+            }
+            PushSpinTrail(hwnd, s);
+        }
+        // An icon of the trail goes on from where it is.
+        float from = 0.0f;
+        for (size_t i = 0; i < g_spinTrail.size(); i++) {
+            if (g_spinTrail[i].item != item) continue;
+            float a = 0.0f, settle = 0.0f, speed = 0.0f;
+            bool done = false;
+            TrailPose(g_spinTrail[i], &a, &done, &settle, &speed);
+            from = done ? 0.0f : a;
+            g_spinTrail.erase(g_spinTrail.begin() + (ptrdiff_t)i);
+            break;
+        }
         g_spinItem = item;
-        g_spinFrom = 0.0f;
-        g_spinTo = turn;
+        g_spinFrom = from;
+        g_spinTo = NextWholeTurn(from, (float)direction);
+        if (fabsf(g_spinTo - from) < 3.1415927f) g_spinTo += turn;   // at least half a turn
     }
     float turns = fabsf(g_spinTo - g_spinFrom) / 6.2831853f;
     g_spinDur = (double)g_settings.tazo_spin_ms * (turns < 1.0f ? 1.0f : (turns > 3.0f ? 3.0f : turns));
     g_spinStart = NowMs();
     RequestFrame();
+}
+
+// Alt + moving the mouse sideways over an icon spins it in the direction of
+// the movement; each icon width more over the same icon adds a turn. The icons
+// left behind finish their turn (the spin trail).
+static int g_altSpinItem = -1;
+static int g_altSpinLastX = INT_MIN;
+static int g_altSpinTravel = 0;
+static void AltSpinMouseMove(HWND lv, LPARAM lParam) {
+    if (!g_settings.tazo_enable || !g_settings.tazo_spin || g_isDragging.load()) return;
+    int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
+    if (!(GetAsyncKeyState(VK_MENU) & 0x8000)) {      // the desktop may not have the focus
+        g_altSpinItem = -1;
+        g_altSpinLastX = INT_MIN;
+        return;
+    }
+    int dx = g_altSpinLastX == INT_MIN ? 0 : x - g_altSpinLastX;
+    g_altSpinLastX = x;
+    if (dx == 0) return;
+    LVHITTESTINFO ht = {};
+    ht.pt = { x, y };
+    int item = (int)SendMessageW(lv, LVM_HITTEST, 0, (LPARAM)&ht);
+    if (item < 0 || !(ht.flags & LVHT_ONITEM)) {
+        g_altSpinItem = -1;
+        return;
+    }
+    int dir = dx > 0 ? 1 : -1;
+    if (item != g_altSpinItem) {
+        g_altSpinItem = item;
+        g_altSpinTravel = 0;
+        StartSpin(lv, item, dir);
+        return;
+    }
+    if ((g_altSpinTravel > 0) != (dx > 0)) g_altSpinTravel = 0;   // turned back: count again
+    g_altSpinTravel += dx;
+    RECT rc = {};
+    rc.left = LVIR_ICON;
+    int w = SendMessageW(lv, LVM_GETITEMRECT, item, (LPARAM)&rc) ? (int)(rc.right - rc.left) : 64;
+    if (abs(g_altSpinTravel) >= std::max(16, w)) {
+        g_altSpinTravel = 0;
+        StartSpin(lv, item, dir);
+    }
 }
 
 // The mod draws the image of a desktop item: true when it was drawn.
@@ -3078,6 +4175,25 @@ static bool DrawDesktopItemImage(IImageList* pil, int index, HDC hdc, UINT fStyl
     }
     return r;
 }
+// The finished icon last drawn for each item (by index), for the zoom glide.
+static std::vector<HBITMAP> g_drawnIcon;
+static std::atomic<int> g_zgItemDraws{0};          // item images the ListView drew
+static std::vector<int> g_drawnSide;
+// Per item: its last draw had no image, only the arrow (the image list entry
+// of the shell was blank). Counted at the end of a zoom settle (debug_perf).
+static std::vector<char> g_drawnBlank;
+static void MarkDrawnBlank(int index, bool blank) {
+    if (index < 0 || index >= 100000) return;
+    if ((size_t)index >= g_drawnBlank.size()) g_drawnBlank.resize((size_t)index + 1, 0);
+    g_drawnBlank[(size_t)index] = blank ? 1 : 0;
+}
+static int CountBlankItems(HWND lv, int* total) {
+    int n = lv ? (int)SendMessageW(lv, LVM_GETITEMCOUNT, 0, 0) : 0;
+    if (total) *total = n;
+    int blank = 0;
+    for (int i = 0; i < n && i < (int)g_drawnBlank.size(); i++) if (g_drawnBlank[(size_t)i]) blank++;
+    return blank;
+}
 static bool DrawDesktopItemImageInner(IImageList* pil, int index, HDC hdc, UINT fStyle, BYTE constantAlpha) {
     if (t_inOverlayDraw) return false;     // the overlay draw goes back through the hooks
     if (!t_isDrawingDesktopListView || !t_hasCurrentItemIconRect || !pil || index < 0 || !hdc) { t_diagReason = 2; return false; }
@@ -3089,10 +4205,31 @@ static bool DrawDesktopItemImageInner(IImageList* pil, int index, HDC hdc, UINT 
     HBITMAP bmp = GetRenderedIcon(pil, index, side);
     if (!bmp && t_diagReason == 10) {       // not filled yet: no black square, only the arrow
         t_diagCalls |= 0x100;
+        MarkDrawnBlank(t_currentItemIndex, true);
         DrawItemOverlay(pil, fStyle, hdc, rc);
         return true;
     }
     if (!bmp) return false;                 // GetRenderedIcon set the reason
+    MarkDrawnBlank(t_currentItemIndex, false);
+    if (t_currentItemIndex >= 0 && t_currentItemIndex < 100000) {
+        if ((size_t)t_currentItemIndex >= g_drawnIcon.size()) {
+            g_drawnIcon.resize((size_t)t_currentItemIndex + 1, nullptr);
+            g_drawnSide.resize((size_t)t_currentItemIndex + 1, 0);
+        }
+        // Another icon than the last draw of this item, in a paint that covers
+        // only part of it: the rest would keep the old icon (one cell with two
+        // pictures), so the whole item is painted again.
+        HBITMAP before = g_drawnIcon[(size_t)t_currentItemIndex];
+        if (before && before != bmp && g_hwndListView) {
+            RECT clip = {}, both = {};
+            if (GetClipBox(hdc, &clip) != NULLREGION && (!IntersectRect(&both, &clip, &rc) || !EqualRect(&both, &rc))) {
+                PaintItemNow(g_hwndListView, t_currentItemIndex, 2);
+            }
+        }
+        g_drawnIcon[(size_t)t_currentItemIndex] = bmp;
+        g_drawnSide[(size_t)t_currentItemIndex] = side;
+    }
+    g_zgItemDraws.fetch_add(1);
     if (fStyle & (ILD_BLEND25 | ILD_BLEND50)) constantAlpha = (BYTE)(constantAlpha / 2);   // cut/hidden items
     int dimLevel = g_currentAlpha;          // Dim Lights, drawn here
     BYTE iconAlpha = constantAlpha;
@@ -3110,26 +4247,39 @@ static bool DrawDesktopItemImageInner(IImageList* pil, int index, HDC hdc, UINT 
     float settleK = 0.0f;                   // 0..1 while the spun icon settles
     bool backSide = false;
     int blurRadius = 0;
+    // The spin under the cursor, or an icon of the trail it left.
+    bool spun = false, spinDone = false, spinSettling = false;
+    float spinA = 0.0f, spinSettle = 0.0f, spinSpeed = 0.0f;
     if (g_spinItem >= 0 && g_spinItem == t_currentItemIndex) {
-        bool done = false;
-        float a = SpinAngleNow(&done);
-        float settle = 0.0f;
-        if (done && SpinSettleNow(&settle)) {
+        spun = true;
+        spinA = SpinAngleNow(&spinDone);
+        spinSettling = spinDone && SpinSettleNow(&spinSettle);
+        spinSpeed = SpinSpeedNow();
+    } else {
+        for (const SpinTrail& s : g_spinTrail) {
+            if (s.item != t_currentItemIndex) continue;
+            spun = true;
+            spinSettling = TrailPose(s, &spinA, &spinDone, &spinSettle, &spinSpeed) && spinDone;
+            break;
+        }
+    }
+    if (spun) {
+        if (spinSettling) {
             // From the spin size to the size of the tilt now (1 when flat).
             float natural = 1.0f - 0.5f * (fabsf(tiltAx) + fabsf(tiltAy));
-            warpScale = 0.82f + (natural - 0.82f) * settle;
-            settleK = settle > 0.001f ? settle : 0.001f;
+            warpScale = 0.82f + (natural - 0.82f) * spinSettle;
+            settleK = spinSettle > 0.001f ? spinSettle : 0.001f;
             tilted = true;
         }
-        if (!done) {
-            tiltAy += a;
+        if (!spinDone) {
+            tiltAy += spinA;
             tilted = true;
             warpScale = 0.82f;              // the near edge stays inside the square
             backSide = cosf(tiltAy) < 0.0f;
             // Motion blur: about the distance the edge travels in one frame,
             // by the strength setting, at most a sixth of the icon.
             if (g_settings.tazo_spin_blur > 0) {
-                float travel = SpinSpeedNow() * (float)FrameMs() * (float)side * 0.5f * fabsf(sinf(tiltAy) * 0.6f + 0.4f);
+                float travel = spinSpeed * (float)FrameMs() * (float)side * 0.5f * fabsf(sinf(tiltAy) * 0.6f + 0.4f);
                 blurRadius = (int)(travel * 0.5f * (float)g_settings.tazo_spin_blur / 100.0f);
                 blurRadius = std::min(blurRadius, side / 6);
             }
@@ -3137,7 +4287,7 @@ static bool DrawDesktopItemImageInner(IImageList* pil, int index, HDC hdc, UINT 
     }
     float waveT = 0.0f;
     int waveDir = 1;
-    if (!(g_spinItem >= 0 && g_spinItem == t_currentItemIndex) && WavePhase(t_currentItemIndex, &waveT, &waveDir)) {
+    if (!spun && WavePhase(t_currentItemIndex, &waveT, &waveDir)) {
         // One turn, easing in and out; a little smaller while it turns.
         float e = waveT < 0.5f ? 4.0f * waveT * waveT * waveT : 1.0f - powf(-2.0f * waveT + 2.0f, 3.0f) / 2.0f;
         tiltAy += 6.2831853f * e * (float)waveDir;
@@ -3202,8 +4352,19 @@ static bool DrawDesktopItemImageInner(IImageList* pil, int index, HDC hdc, UINT 
     return true;
 }
 
+// While the ListView draws an item, the shell can copy an image into an image
+// list (a strip one image wide): that draw is not the item's. Taken for the
+// icon, it put the icon inside the image list of the shell and left the item
+// to the shell's own image (blank after a zoom: only the arrow showed).
+static bool IsImageListStrip(HDC hdc) {
+    HGDIOBJ bmp = hdc ? GetCurrentObject(hdc, OBJ_BITMAP) : nullptr;
+    BITMAP bm = {};
+    if (!bmp || GetObjectW(bmp, sizeof(bm), &bm) != (int)sizeof(bm)) return false;
+    return bm.bmWidth > 0 && bm.bmHeight >= bm.bmWidth * 8;
+}
+
 HRESULT STDMETHODCALLTYPE Hook_IImageList_Draw(IImageList* self, IMAGELISTDRAWPARAMS* p) {
-    if (p && self && t_isDrawingDesktopListView && t_hasCurrentItemIconRect && !t_inOverlayDraw) {
+    if (p && self && t_isDrawingDesktopListView && t_hasCurrentItemIconRect && !t_inOverlayDraw && !IsImageListStrip(p->hdcDst)) {
         t_diagCalls |= 0x80;
         BYTE alpha = 255;
         if ((p->fState & ILS_ALPHA) && p->Frame < 255) alpha = (BYTE)p->Frame;
@@ -3215,7 +4376,7 @@ HRESULT STDMETHODCALLTYPE Hook_IImageList_Draw(IImageList* self, IMAGELISTDRAWPA
 // The Draw of IImageList2 when it is a separate thunk (this adjusted).
 IImageList_Draw_t Real_IImageList2_Draw = nullptr;
 HRESULT STDMETHODCALLTYPE Hook_IImageList2_Draw(IImageList* self, IMAGELISTDRAWPARAMS* p) {
-    if (p && self && t_isDrawingDesktopListView && t_hasCurrentItemIconRect && !t_inOverlayDraw) {
+    if (p && self && t_isDrawingDesktopListView && t_hasCurrentItemIconRect && !t_inOverlayDraw && !IsImageListStrip(p->hdcDst)) {
         t_diagCalls |= 0x200;
         BYTE alpha = 255;
         if ((p->fState & ILS_ALPHA) && p->Frame < 255) alpha = (BYTE)p->Frame;
@@ -3654,6 +4815,7 @@ static void BeginVisualDragPush(HWND hwndLV, int dragItem) {
         g_dragGrab = { (im.left + im.right) / 2 - g_dragOrigPos[dragItem].x,
                        (im.top + im.bottom) / 2 - g_dragOrigPos[dragItem].y };
     }
+    StartLift(hwndLV, dragItem);
 }
 
 // --- The drop follows the preview -------------------------------------------
@@ -3680,8 +4842,13 @@ static void CaptureDropPlan(HWND hwndLV) {
     if (t < 0 || t >= count) t = g_dragVisSlot;
     DropPlan plan;
     plan.order = g_visualOrder;
-    plan.order.erase(plan.order.begin() + g_dragVisSlot);
-    plan.order.insert(plan.order.begin() + t, g_dragItemIdx);
+    if (g_settings.drag_swap) {
+        // Swap: the dragged icon and the icon of the target trade places.
+        std::swap(plan.order[(size_t)g_dragVisSlot], plan.order[(size_t)t]);
+    } else {
+        plan.order.erase(plan.order.begin() + g_dragVisSlot);
+        plan.order.insert(plan.order.begin() + t, g_dragItemIdx);
+    }
     plan.pos.resize((size_t)count);
     plan.names.resize((size_t)count);
     for (int k = 0; k < count; k++) {
@@ -3702,9 +4869,9 @@ static void DispCacheClear();
 // the preview). A drop on a folder or on the Recycle Bin, or from another
 // window, goes to the shell as before.
 static int g_dropHilite = -1;               // item highlighted as a drop target now
+static int g_refusedHilite = -1;            // highlighted by the shell for a point on its hidden name only
 static void DispCacheDrag(bool on);
 static void UpdateVisualDragSlotFromPoint(HWND hwndLV, POINTL ptScreen);
-static IDropTarget* g_desktopDropTarget = nullptr;
 using DropTargetDrop_t = HRESULT(STDMETHODCALLTYPE*)(IDropTarget*, IDataObject*, DWORD, POINTL, DWORD*);
 DropTargetDrop_t Real_DropTargetDrop = nullptr;
 // The desktop arranges its icons by their order (auto arrange): only the
@@ -3713,41 +4880,210 @@ DropTargetDrop_t Real_DropTargetDrop = nullptr;
 // the point, by its half) gives the slot that the preview shows.
 static thread_local bool t_nativeInsertHit = false;
 static bool InsertMarkForSlot(int t, LVINSERTMARK* m);
+static bool AltInsertMarkForSlot(int t, LVINSERTMARK* m);
+// With the names hidden, the (invisible) name of an icon still takes a drop:
+// it reaches into the top of the icon of the next row, so a drop there went
+// into a folder above. A point on a hidden name only (not on any icon) is not
+// a drop point, and the shell does not light a folder for it.
+static thread_local bool t_nativeHitTest = false;
+static bool OnHiddenNameOnly(HWND lv, POINT ptClient, int* item) {
+    if (!g_settings.hide_labels) return false;
+    LVHITTESTINFO ht = {};
+    ht.pt = ptClient;
+    t_nativeHitTest = true;
+    int a = (int)SendMessageW(lv, LVM_HITTEST, 0, (LPARAM)&ht);
+    t_nativeHitTest = false;
+    if (item) *item = a;
+    return a >= 0 && (ht.flags & LVHT_ONITEMLABEL) && !(ht.flags & LVHT_ONITEMICON);
+}
+// The point that the shell gets for a drag over the desktop: on a hidden name
+// only, it goes to the free part of the icon that is really under the cursor
+// (its bottom: the name of the icon above covers its top), or just below the
+// name when no icon is there. A folder takes a drop on its icon again, and a
+// name never takes one.
+static POINTL RemapHiddenNameDragPoint(POINTL p) {
+    HWND lv = g_hwndListView;
+    if (!g_settings.hide_labels || !lv || !IsWindow(lv)) return p;
+    POINT c = { p.x, p.y };
+    ScreenToClient(lv, &c);
+    int a = -1;
+    if (!OnHiddenNameOnly(lv, c, &a)) return p;
+    auto toScreen = [&](POINT q) { ClientToScreen(lv, &q); POINTL r = { q.x, q.y }; return r; };
+    int count = (int)SendMessageW(lv, LVM_GETITEMCOUNT, 0, 0);
+    for (int i = 0; i < count; i++) {
+        if (i == a) continue;
+        RECT ic = {};
+        ic.left = LVIR_ICON;
+        if (!SendMessageW(lv, LVM_GETITEMRECT, i, (LPARAM)&ic) || !PtInRect(&ic, c)) continue;
+        for (int y = ic.bottom - 2; y > ic.top; y -= 3) {
+            POINT q = { c.x, y };
+            LVHITTESTINFO ht = {};
+            ht.pt = q;
+            t_nativeHitTest = true;
+            int h = (int)SendMessageW(lv, LVM_HITTEST, 0, (LPARAM)&ht);
+            t_nativeHitTest = false;
+            if (h == i && (ht.flags & LVHT_ONITEMICON)) return toScreen(q);
+        }
+        break;
+    }
+    RECT b = {};
+    b.left = LVIR_BOUNDS;
+    if (a >= 0 && SendMessageW(lv, LVM_GETITEMRECT, a, (LPARAM)&b)) {
+        POINT q = { c.x, b.bottom + 1 };
+        LVHITTESTINFO ht = {};
+        ht.pt = q;
+        t_nativeHitTest = true;
+        int h = (int)SendMessageW(lv, LVM_HITTEST, 0, (LPARAM)&ht);
+        t_nativeHitTest = false;
+        if (h < 0) return toScreen(q);
+    }
+    return p;
+}
+using DropTargetDragOver_t = HRESULT(STDMETHODCALLTYPE*)(IDropTarget*, DWORD, POINTL, DWORD*);
+DropTargetDragOver_t Real_DropTargetDragOver = nullptr;
+static bool g_dragOverHookSet = false;
+static void RetargetSlide();
+static void RepaintSlide(HWND hwndLV);
+HRESULT STDMETHODCALLTYPE Hook_DesktopDragOver(IDropTarget* self, DWORD keys, POINTL pt, DWORD* effect) {
+    bool desk = self && self == g_desktopDropTarget;
+    POINTL cursor = pt;
+    if (desk) pt = RemapHiddenNameDragPoint(pt);
+    HRESULT hr = Real_DropTargetDragOver(self, keys, pt, effect);
+    // The shell lit a folder while the cursor was on its hidden name only (the
+    // mod refused it) and it does not light it again: the cursor on its icon
+    // now makes it the drop target (the push pauses).
+    HWND lv = g_hwndListView;
+    if (desk && g_refusedHilite >= 0 && g_dropHilite < 0 && lv && g_isDragging.load()) {
+        POINT c = { cursor.x, cursor.y };
+        ScreenToClient(lv, &c);
+        RECT ic = {};
+        ic.left = LVIR_ICON;
+        if (SendMessageW(lv, LVM_GETITEMRECT, g_refusedHilite, (LPARAM)&ic) && PtInRect(&ic, c)) {
+            g_dropHilite = g_refusedHilite;
+            g_refusedHilite = -1;
+            if (g_dragItemIdx >= 0) {
+                RetargetSlide();
+                RepaintSlide(lv);
+            }
+        }
+    }
+    return hr;
+}
+static void HookDesktopDragOver(IDropTarget* target) {
+    if (g_dragOverHookSet || !target) return;
+    void* fn = (*(void***)target)[4];       // IUnknown (3), DragEnter, DragOver
+    g_dragOverHookSet = Wh_SetFunctionHook(fn, (void*)Hook_DesktopDragOver, (void**)&Real_DropTargetDragOver) != FALSE;
+}
+static double NowMs();
+static bool MarkAt(HWND lv, POINT q, const LVINSERTMARK& want) {
+    LVINSERTMARK m = {};
+    m.cbSize = sizeof(m);
+    m.iItem = -1;
+    t_nativeInsertHit = true;
+    BOOL ok = (BOOL)SendMessageW(lv, LVM_INSERTMARKHITTEST, (WPARAM)&q, (LPARAM)&m);
+    t_nativeInsertHit = false;
+    return ok && m.iItem == want.iItem && ((m.dwFlags & LVIM_AFTER) != 0) == ((want.dwFlags & LVIM_AFTER) != 0);
+}
+// Sample points of a rectangle, the nearest to its centre first.
+static std::vector<POINT> PointsByDistance(const RECT& r, int n) {
+    std::vector<POINT> v;
+    v.reserve((size_t)n * (size_t)n);
+    for (int yi = 0; yi < n; yi++)
+        for (int xi = 0; xi < n; xi++)
+            v.push_back({ r.left + (r.right - r.left) * (2 * xi + 1) / (2 * n),
+                          r.top + (r.bottom - r.top) * (2 * yi + 1) / (2 * n) });
+    POINT c = { (r.left + r.right) / 2, (r.top + r.bottom) / 2 };
+    auto d2 = [&](const POINT& p) { long long dx = p.x - c.x, dy = p.y - c.y; return dx * dx + dy * dy; };
+    std::stable_sort(v.begin(), v.end(), [&](const POINT& p, const POINT& q) { return d2(p) < d2(q); });
+    return v;
+}
+// The native hit test: the item under a point of the client area, or -1.
+static int NativeItemAt(HWND lv, POINT q) {
+    LVHITTESTINFO ht = {};
+    ht.pt = q;
+    t_nativeHitTest = true;
+    int a = (int)SendMessageW(lv, LVM_HITTEST, 0, (LPARAM)&ht);
+    t_nativeHitTest = false;
+    return a;
+}
+// Does a drop on this item go into it? The rule of the "Open with" block
+// (Hook_GetUIObjectOf): a folder, the Recycle Bin or a zip keeps its drop
+// target, any other item has none during a drag from the desktop. The item
+// comes from the folder view of the desktop (the shell view object, whose
+// drop target the mod holds; its indexes are the ListView's). Unknown counts
+// as yes.
+static bool DropGoesIntoItem(HWND lv, int idx) {
+    (void)lv;
+    if (!g_desktopDropTarget) return true;
+    bool into = true;
+    {
+        IFolderView* fv = nullptr;
+        if (SUCCEEDED(g_desktopDropTarget->QueryInterface(IID_PPV_ARGS(&fv))) && fv) {
+            PITEMID_CHILD child = nullptr;
+            IShellFolder* sf = nullptr;
+            if (SUCCEEDED(fv->Item(idx, &child)) && child && SUCCEEDED(fv->GetFolder(IID_PPV_ARGS(&sf))) && sf) {
+                SFGAOF attr = SFGAO_FOLDER;
+                PCUITEMID_CHILD c = child;
+                if (SUCCEEDED(sf->GetAttributesOf(1, &c, &attr))) into = (attr & SFGAO_FOLDER) != 0;
+                sf->Release();
+            }
+            if (child) CoTaskMemFree(child);
+            fv->Release();
+        }
+    }
+    return into;
+}
+// A point of the client area where the ListView gives the insert mark
+// `want` (the shell places the dropped icon by it). Best on no item; else on
+// the icon of an item that takes no drop into it (a folder would take the
+// icon); never on a hidden name (the shell places the icon by the point
+// there). Nearest to the item first, within a time limit: the drop waits.
 static bool FindPointForMark(HWND lv, const LVINSERTMARK& want, POINT* out) {
+    const double start = NowMs();
     RECT b = {};
     b.left = LVIR_BOUNDS;
     if (!SendMessageW(lv, LVM_GETITEMRECT, want.iItem, (LPARAM)&b)) return false;
     int w = b.right - b.left, h = b.bottom - b.top;
     RECT area = { b.left - w / 2, b.top - h / 2, b.right + w / 2, b.bottom + h / 2 };
-    POINT centre = { (b.left + b.right) / 2, (b.top + b.bottom) / 2 };
-    bool found = false;
-    long long bestD = 0;
-    const int n = 15;
-    for (int yi = 0; yi < n; yi++) {
-        for (int xi = 0; xi < n; xi++) {
-            POINT q = { area.left + (area.right - area.left) * (2 * xi + 1) / (2 * n),
-                        area.top + (area.bottom - area.top) * (2 * yi + 1) / (2 * n) };
-            LVINSERTMARK m = {};
-            m.cbSize = sizeof(m);
-            m.iItem = -1;
-            t_nativeInsertHit = true;
-            BOOL ok = (BOOL)SendMessageW(lv, LVM_INSERTMARKHITTEST, (WPARAM)&q, (LPARAM)&m);
-            t_nativeInsertHit = false;
-            if (!ok || m.iItem != want.iItem || ((m.dwFlags & LVIM_AFTER) != 0) != ((want.dwFlags & LVIM_AFTER) != 0)) continue;
-            long long dx = q.x - centre.x, dy = q.y - centre.y, d = dx * dx + dy * dy;
-            if (!found || d < bestD) { found = true; bestD = d; *out = q; }
+    std::vector<signed char> into;          // by item: -1 not asked yet
+    bool second = false;
+    POINT onIcon = {};
+    for (int n : { 15, 31 }) {
+        for (const POINT& q : PointsByDistance(area, n)) {
+            if (NowMs() - start > (second ? 40.0 : 150.0)) break;   // with an icon point, a short look for better
+            if (!MarkAt(lv, q, want)) continue;
+            int a = NativeItemAt(lv, q);
+            if (a < 0) { *out = q; return true; }
+            if (second || OnHiddenNameOnly(lv, q, nullptr)) continue;
+            if ((size_t)a >= into.size()) into.resize((size_t)a + 1, -1);
+            if (into[(size_t)a] < 0) into[(size_t)a] = DropGoesIntoItem(lv, a) ? 1 : 0;
+            if (!into[(size_t)a]) { second = true; onIcon = q; }
         }
     }
-    return found;
+    if (second) *out = onIcon;
+    return second;
 }
 using DropTargetOver_t = HRESULT(STDMETHODCALLTYPE*)(IDropTarget*, DWORD, POINTL, DWORD*);
+static void DispCacheDropStarts();
+static double NowMs();
 HRESULT STDMETHODCALLTYPE Hook_DesktopDrop(IDropTarget* self, IDataObject* obj, DWORD keys, POINTL pt, DWORD* effect) {
+    // The point search below asks the ListView many hit tests, and each one
+    // asks the names of all items: the display cache stays on until the drop
+    // is handed to the shell (the shell renumbers the items from there).
+    const bool planned = self && self == g_desktopDropTarget && effect && g_settings.live_drag_push && g_isDragging.load() &&
+        g_dragItemIdx >= 0 && g_dropHilite < 0 && g_hwndListView && IsWindow(g_hwndListView);
+    // Why a drop on the desktop goes to the shell as it is (logged after the
+    // drop, not to slow it): the rare drop of an icon one slot off leaves no
+    // "Drop: slot" line, and this one tells which condition failed.
+    const bool wasDragging = g_isDragging.load();
+    const int hiliteAtDrop = g_dropHilite, dragItemAtDrop = g_dragItemIdx;
+    if (g_isDragging.load() && !planned) DispCacheDropStarts();
+    if (self && self == g_desktopDropTarget && g_dropHilite >= 0) g_dropToShell = true;
     if (g_isDragging.load() && self != g_desktopDropTarget) {
         static int s_otherLogs = 0;
         if (s_otherLogs < 3) { s_otherLogs++; FileLog(L"[DesktopEnhancer] Drop on %p, the desktop target is %p", self, g_desktopDropTarget); }
     }
-    if (self && self == g_desktopDropTarget && effect && g_settings.live_drag_push && g_isDragging.load() &&
-        g_dragItemIdx >= 0 && g_dropHilite < 0 && g_hwndListView && IsWindow(g_hwndListView)) {
+    if (planned) {
         HWND lv = g_hwndListView;
         UpdateVisualDragSlotFromPoint(lv, pt);   // the slot at the drop point
         CaptureDropPlan(lv);
@@ -3757,23 +5093,66 @@ HRESULT STDMETHODCALLTYPE Hook_DesktopDrop(IDropTarget* self, IDataObject* obj, 
             FileLog(L"[DesktopEnhancer] Drop: same slot %d, no move", g_dropPlan.from);
             return S_OK;
         }
+        if (g_settings.drag_swap && g_dropPlan.valid) {
+            // Swap: the two icons trade cells through the shell view (the shell
+            // has no swap: its drop is an insertion that moves the icons in
+            // between). The drop is not handed to the shell.
+            int cx = g_dragCellCx, cy = g_dragCellCy;
+            int lo = std::min(g_dropPlan.from, g_dropPlan.to), hi = std::max(g_dropPlan.from, g_dropPlan.to);
+            const POINT& pl = g_dropPlan.pos[(size_t)lo];
+            const POINT& ph = g_dropPlan.pos[(size_t)hi];
+            // The plan has them swapped already: the icon now planned for the
+            // later slot is the one from the earlier slot.
+            bool queued = QueueSwapByShellView(lv, g_dropPlan.order[(size_t)hi], (pl.x + cx / 2) / cx, (pl.y + cy / 2) / cy,
+                                               g_dropPlan.order[(size_t)lo], (ph.x + cx / 2) / cx, (ph.y + cy / 2) / cy, cx, cy);
+            FileLog(L"[DesktopEnhancer] Drop: swap slot %d <-> %d, %s", g_dropPlan.from, g_dropPlan.to,
+                    queued ? L"moved by the shell view after the drop" : L"no shell view");
+            if (queued) {
+                self->DragLeave();
+                *effect = DROPEFFECT_NONE;
+                return S_OK;
+            }
+            // No shell view: the insertion of the shell below.
+        }
         LVINSERTMARK want = {};
         want.cbSize = sizeof(want);
         POINT q = {};
-        if (g_dropPlan.valid && InsertMarkForSlot(g_dropPlan.to, &want) && FindPointForMark(lv, want, &q)) {
+        double searchStart = NowMs();
+        bool foundPoint = g_dropPlan.valid && InsertMarkForSlot(g_dropPlan.to, &want) && FindPointForMark(lv, want, &q);
+        if (!foundPoint && g_dropPlan.valid && AltInsertMarkForSlot(g_dropPlan.to, &want))
+            foundPoint = FindPointForMark(lv, want, &q);
+        double searchMs = NowMs() - searchStart;
+        if (foundPoint) {
             POINT sq = q;
             ClientToScreen(lv, &sq);
             POINTL np = { sq.x, sq.y };
             DWORD e = *effect;
+            DispCacheDropStarts();
             ((DropTargetOver_t)(*(void***)self)[4])(self, keys, np, &e);   // DragOver there first
-            FileLog(L"[DesktopEnhancer] Drop: slot %d -> %d, dropped at %d,%d (item %d %s) instead of %d,%d",
+            double shellStart = NowMs();
+            HRESULT hr = Real_DropTargetDrop(self, obj, keys, np, effect);
+            FileLog(L"[DesktopEnhancer] Drop: slot %d -> %d, dropped at %d,%d (item %d %s) instead of %d,%d; point %.1f ms, shell %.0f ms",
                     g_dropPlan.from, g_dropPlan.to, q.x, q.y, want.iItem, (want.dwFlags & LVIM_AFTER) ? L"after" : L"before",
-                    pt.x, pt.y);
-            return Real_DropTargetDrop(self, obj, keys, np, effect);
+                    pt.x, pt.y, searchMs, NowMs() - shellStart);
+            return hr;
         }
-        FileLog(L"[DesktopEnhancer] Drop: no point gives slot %d, the shell drops where the cursor is", g_dropPlan.to);
+        if (g_dropPlan.valid) {
+            // No point found in time: the drop is not handed to the shell at
+            // the cursor (it may be on a folder, or give another slot); the
+            // icon goes back to its place.
+            self->DragLeave();
+            *effect = DROPEFFECT_NONE;
+            FileLog(L"[DesktopEnhancer] Drop: slot %d -> %d, no point found (%.1f ms): no move", g_dropPlan.from, g_dropPlan.to, searchMs);
+            return S_OK;
+        }
     }
-    return Real_DropTargetDrop(self, obj, keys, pt, effect);
+    if (self && self == g_desktopDropTarget) pt = RemapHiddenNameDragPoint(pt);
+    if (planned) DispCacheDropStarts();
+    HRESULT hr = Real_DropTargetDrop(self, obj, keys, pt, effect);
+    if (self && self == g_desktopDropTarget)
+        FileLog(L"[DesktopEnhancer] Drop: to the shell at %d,%d (planned %d, dragging %d, highlighted item %d, drag item %d, push %d)",
+                pt.x, pt.y, (int)planned, (int)wasDragging, hiliteAtDrop, dragItemAtDrop, (int)g_settings.live_drag_push);
+    return hr;
 }
 static bool g_dropHookSet = false;
 static bool IsDesktopViewWindow(HWND w) {
@@ -3803,6 +5182,7 @@ HRESULT WINAPI Hook_RegisterDragDrop(HWND hwnd, IDropTarget* target) {
         if (!g_dropHookSet) {
             void* fn = (*(void***)target)[6];   // IUnknown (3), DragEnter, DragOver, DragLeave, Drop
             g_dropHookSet = Wh_SetFunctionHook(fn, (void*)Hook_DesktopDrop, (void**)&Real_DropTargetDrop) != FALSE;
+            HookDesktopDragOver(target);
             if (g_dropHookSet && !g_inModInit) Wh_ApplyHookOperations();
         }
         FileLog(L"[DesktopEnhancer] Desktop drop target %p registered: Drop %s", target, g_dropHookSet ? L"hooked" : L"NOT hooked");
@@ -3810,9 +5190,14 @@ HRESULT WINAPI Hook_RegisterDragDrop(HWND hwnd, IDropTarget* target) {
     return hr;
 }
 static void EnsureDesktopDropHook() {
-    static bool s_tried = false;
-    if (g_desktopDropTarget || s_tried) return;
-    s_tried = true;
+    // After an Explorer start the mod comes first: the shell view is not there
+    // yet (E_FAIL), so it is asked again later, not only once.
+    static int s_tries = 0;
+    static DWORD s_lastTry = 0;
+    if (g_desktopDropTarget || s_tries >= 10) return;
+    if (s_tries > 0 && GetTickCount() - s_lastTry < 1000) return;
+    s_tries++;
+    s_lastTry = GetTickCount();
     static const CLSID kCLSID_ShellWindows = { 0x9BA05972, 0xF6A8, 0x11CF, { 0xA4, 0x42, 0x00, 0xA0, 0xC9, 0x0A, 0x8F, 0x39 } };
     static const IID kIID_IShellWindows = { 0x85CB6900, 0x4D95, 0x11CF, { 0x96, 0x0C, 0x00, 0x80, 0xC7, 0xF4, 0xEE, 0x85 } };
     static const GUID kSID_STopLevelBrowser = { 0x4C96BE40, 0x915C, 0x11CF, { 0x99, 0xD3, 0x00, 0xAA, 0x00, 0x4A, 0xE8, 0x37 } };
@@ -3825,8 +5210,20 @@ static void EnsureDesktopDropHook() {
     IShellBrowser* browser = nullptr;
     IShellView* view = nullptr;
     IDropTarget* dt = nullptr;
-    HRESULT hr = CoCreateInstance(kCLSID_ShellWindows, NULL, CLSCTX_ALL, kIID_IShellWindows, (void**)&sw);
-    if (SUCCEEDED(hr)) {
+    HRESULT hr = E_FAIL;
+    // The browser of the desktop window, asked directly (WM_GETISHELLBROWSER,
+    // on its own thread; the pointer is not AddRef'd): it is there at once
+    // after an Explorer start, before the desktop joins the shell windows list
+    // (that list can take seconds, and the order restore waits for the view).
+    HWND browserWnd = g_hwndShellView ? GetParent(g_hwndShellView) : nullptr;
+    if (browserWnd && GetWindowThreadProcessId(browserWnd, nullptr) == GetCurrentThreadId()) {
+        IShellBrowser* direct = (IShellBrowser*)SendMessageW(browserWnd, WM_USER + 7, 0, 0);
+        if (direct && SUCCEEDED(direct->QueryActiveShellView(&view)) && view)
+            hr = view->QueryInterface(kIID_IDropTarget, (void**)&dt);
+        if (!dt && view) { view->Release(); view = nullptr; }
+    }
+    if (!dt) hr = CoCreateInstance(kCLSID_ShellWindows, NULL, CLSCTX_ALL, kIID_IShellWindows, (void**)&sw);
+    if (!dt && SUCCEEDED(hr)) {
         VARIANT loc; VariantInit(&loc); loc.vt = VT_I4; loc.lVal = CSIDL_DESKTOP;
         VARIANT root; VariantInit(&root);
         long hw = 0;
@@ -3842,11 +5239,12 @@ static void EnsureDesktopDropHook() {
         if (!g_dropHookSet) {
             void* fn = (*(void***)dt)[6];
             g_dropHookSet = Wh_SetFunctionHook(fn, (void*)Hook_DesktopDrop, (void**)&Real_DropTargetDrop) != FALSE;
+            HookDesktopDragOver(dt);
             if (g_dropHookSet) Wh_ApplyHookOperations();
         }
     }
-    FileLog(L"[DesktopEnhancer] Desktop drop target from the shell view: %p hr=0x%08X, Drop %s", dt, (unsigned)hr,
-            g_dropHookSet ? L"hooked" : L"NOT hooked");
+    FileLog(L"[DesktopEnhancer] Desktop drop target from the shell view: %p hr=0x%08X, Drop %s, DragOver %s", dt, (unsigned)hr,
+            g_dropHookSet ? L"hooked" : L"NOT hooked", g_dragOverHookSet ? L"hooked" : L"NOT hooked");
     if (dt) dt->Release();
     if (view) view->Release();
     if (browser) browser->Release();
@@ -3892,15 +5290,27 @@ static bool InsertMarkForSlot(int t, LVINSERTMARK* m) {
     return true;
 }
 
+// The same insertion as InsertMarkForSlot, said the other way: after the
+// item before it (the mark before an item can have no point off a folder).
+static bool AltInsertMarkForSlot(int t, LVINSERTMARK* m) {
+    int count = (int)g_visualOrder.size();
+    if (t < 0 || t >= count - 1 || count < 2 || g_dragVisSlot < 0) return false;
+    int p = (t < g_dragVisSlot ? t : t + 1) - 1;
+    if (p == g_dragVisSlot) p--;
+    if (p < 0) return false;
+    m->iItem = g_visualOrder[(size_t)p];
+    m->dwFlags = LVIM_AFTER;
+    return true;
+}
+
 // --- Slide animation ------------------------------------------------------
-// Each item has a drawn offset (from its real position) that slides from where
-// it is drawn now to the offset of the new target slot, with an ease-out cubic
-// curve over drag_slide_ms. A 15 ms timer of the shell view repaints the
-// ListView while a slide runs; nothing runs between two target changes.
-struct SlideState { float fx, fy, tx, ty; };
+// Each item has a drawn offset (from its real position) on a spring toward the
+// offset of the target slot: a new target keeps the speed it has (no restart),
+// a little past the slot and back. The frame clock moves the springs and
+// repaints the places they leave and reach; nothing runs once they rest.
+struct SlideState { float x, y, vx, vy, tx, ty; };
 static std::vector<SlideState> g_slide;     // by item index (main thread only)
-static std::vector<RECT> g_slideDirty;      // client area each moving item covers in this slide
-static double g_slideStartMs = 0.0;
+static double g_slideLastMs = 0.0;
 static bool   g_slideRunning = false;
 
 static double g_noSkipUntil = 0;           // no item skipped in a paint before this time
@@ -3929,6 +5339,10 @@ static void TargetSlideOffset(int idx, int* dx, int* dy) {
     *dy = 0;
     if (g_dragVisSlot < 0 || g_lastDragTargetVisSlot < 0 || g_lastDragTargetVisSlot == g_dragVisSlot ||
         idx < 0 || idx >= (int)g_dragOrigPos.size()) return;
+    // Over a folder or the Recycle Bin the drop is the shell's (it moves the
+    // file there, see Hook_DesktopDrop): the other icons go back to their
+    // places, the dragged icon stays on the folder under the cursor.
+    if (g_dropHilite >= 0 && idx != g_dragItemIdx) return;
     int count = (int)g_visualOrder.size();
     int visSlot = -1;
     for (int s = 0; s < count; s++) {
@@ -3938,6 +5352,9 @@ static void TargetSlideOffset(int idx, int* dx, int* dy) {
     int newSlot = visSlot;
     if (idx == g_dragItemIdx) {
         newSlot = g_lastDragTargetVisSlot;
+    } else if (g_settings.drag_swap) {
+        // Swap: only the icon of the target moves, to the place of origin.
+        if (visSlot == g_lastDragTargetVisSlot) newSlot = g_dragVisSlot;
     } else if (g_dragVisSlot < g_lastDragTargetVisSlot) {
         if (visSlot > g_dragVisSlot && visSlot <= g_lastDragTargetVisSlot) newSlot = visSlot - 1;
     } else {
@@ -3949,70 +5366,93 @@ static void TargetSlideOffset(int idx, int* dx, int* dy) {
     *dy = g_dragOrigPos[owner].y - g_dragOrigPos[idx].y;
 }
 
-static float SlideProgress(double now) {
-    if (!g_slideRunning || g_settings.drag_slide_ms <= 0) return 1.0f;
-    double t = (now - g_slideStartMs) / (double)g_settings.drag_slide_ms;
-    if (t >= 1.0) return 1.0f;
-    if (t < 0.0) t = 0.0;
-    double u = 1.0 - t;
-    return (float)(1.0 - u * u * u);    // ease-out cubic
-}
-
 static void CurrentSlideOffset(int idx, double now, int* dx, int* dy) {
+    (void)now;
     *dx = 0;
     *dy = 0;
     if (idx < 0 || idx >= (int)g_slide.size()) return;
-    float p = SlideProgress(now);
     const SlideState& st = g_slide[(size_t)idx];
-    *dx = (int)lroundf(st.fx + (st.tx - st.fx) * p);
-    *dy = (int)lroundf(st.fy + (st.ty - st.fy) * p);
+    *dx = (int)lroundf(st.x);
+    *dy = (int)lroundf(st.y);
 }
 
-// The target slot changed: every item slides from where it is drawn now.
-static void RetargetSlide() {
-    double now = NowMs();
-    size_t n = g_dragOrigPos.size();
-    if (g_slide.size() != n) g_slide.assign(n, SlideState{ 0, 0, 0, 0 });
-    g_slideDirty.clear();
+// The client area of item i drawn at offset (dx, dy), with the halo.
+static RECT SlideItemRect(size_t i, int dx, int dy) {
     const int margin = 8;                   // the halo reaches a little past the cell
-    for (size_t i = 0; i < n; i++) {
-        int cx = 0, cy = 0, tx = 0, ty = 0;
-        CurrentSlideOffset((int)i, now, &cx, &cy);
-        TargetSlideOffset((int)i, &tx, &ty);
-        g_slide[i] = SlideState{ (float)cx, (float)cy, (float)tx, (float)ty };
-        if (cx == tx && cy == ty && cx == 0 && cy == 0) continue;     // this item does not move
-        // The item moves between its offset now and its target offset: the
-        // repaint of each frame covers that whole path, nothing else.
-        const POINT& o = g_dragOrigPos[i];
-        RECT r;
-        r.left   = o.x + (cx < tx ? cx : tx) - margin;
-        r.top    = o.y + (cy < ty ? cy : ty) - margin;
-        r.right  = o.x + (cx > tx ? cx : tx) + g_dragCellCx + margin;
-        r.bottom = o.y + (cy > ty ? cy : ty) + g_dragCellCy + margin;
-        g_slideDirty.push_back(r);
-    }
-    g_slideStartMs = now;
-    g_slideRunning = g_settings.drag_slide_ms > 0;
-    if (g_slideRunning && g_hwndShellView && IsWindow(g_hwndShellView)) {
-        SetTimer(g_hwndShellView, TIMER_DRAG_ANIM, 15, NULL);
-    }
+    const POINT& o = g_dragOrigPos[i];
+    RECT r = { o.x + dx - margin, o.y + dy - margin, o.x + dx + g_dragCellCx + margin, o.y + dy + g_dragCellCy + margin };
+    return r;
 }
 
-// Repaints the paths of the moving items (the whole ListView when none is known).
 static void QueuePaintRect(const RECT& rc);
-static void RepaintSlide(HWND hwndLV) {
-    if (g_slideDirty.empty()) {
-        RECT all = {};
-        GetClientRect(hwndLV, &all);
-        QueuePaintRect(all);
-        return;
+static void RequestFrame();
+// The target slot changed: every spring gets its new target.
+static void RetargetSlide() {
+    size_t n = g_dragOrigPos.size();
+    if (g_slide.size() != n) g_slide.assign(n, SlideState{ 0, 0, 0, 0, 0, 0 });
+    bool snap = g_settings.drag_slide_ms <= 0;
+    bool any = false;
+    for (size_t i = 0; i < n; i++) {
+        int tx = 0, ty = 0;
+        TargetSlideOffset((int)i, &tx, &ty);
+        SlideState& st = g_slide[i];
+        st.tx = (float)tx;
+        st.ty = (float)ty;
+        if (snap && (st.x != st.tx || st.y != st.ty)) {
+            RECT a = SlideItemRect(i, (int)lroundf(st.x), (int)lroundf(st.y)), b = SlideItemRect(i, tx, ty), u;
+            UnionRect(&u, &a, &b);
+            QueuePaintRect(u);
+            st.x = st.tx; st.y = st.ty; st.vx = st.vy = 0;
+        }
+        if (st.x != st.tx || st.y != st.ty || st.vx != 0 || st.vy != 0) any = true;
     }
-    // Painted at the next frame, right after a screen refresh (no tearing).
-    for (const RECT& r : g_slideDirty) QueuePaintRect(r);
+    if (!g_slideRunning) g_slideLastMs = NowMs();
+    g_slideRunning = any && !snap;
+    RequestFrame();
+}
+
+// One frame of the slide (called by FrameTick before it paints).
+static void SlideStep() {
+    if (!g_slideRunning || g_slide.empty() || g_dragOrigPos.size() != g_slide.size()) return;
+    double now = NowMs();
+    double dt = (now - g_slideLastMs) / 1000.0;
+    g_slideLastMs = now;
+    if (dt > 0.05) dt = 0.05;
+    if (dt <= 0) { RequestFrame(); return; }
+    // Ease-out toward the new place (first order: no overshoot, one step a
+    // frame); drag_slide_ms is about the time to get there (95 %).
+    float tau = (float)(g_settings.drag_slide_ms < 40 ? 40 : g_settings.drag_slide_ms) / 3.0f;
+    float k = 1.0f - expf(-(float)(dt * 1000.0) / tau);
+    bool moving = false;
+    for (size_t i = 0; i < g_slide.size(); i++) {
+        SlideState& st = g_slide[i];
+        if (st.x == st.tx && st.y == st.ty && st.vx == 0 && st.vy == 0) continue;
+        int px = (int)lroundf(st.x), py = (int)lroundf(st.y);
+        st.x += (st.tx - st.x) * k;
+        st.y += (st.ty - st.y) * k;
+        if (fabsf(st.x - st.tx) < 0.5f && fabsf(st.y - st.ty) < 0.5f) {
+            st.x = st.tx; st.y = st.ty; st.vx = st.vy = 0;
+        } else {
+            moving = true;
+        }
+        int nx = (int)lroundf(st.x), ny = (int)lroundf(st.y);
+        if (nx != px || ny != py) {
+            RECT a = SlideItemRect(i, px, py), b = SlideItemRect(i, nx, ny), u;
+            UnionRect(&u, &a, &b);
+            QueuePaintRect(u);
+        }
+    }
+    g_slideRunning = moving;
+    if (moving) RequestFrame();
+}
+
+// The springs paint at the next frame, right after a screen refresh (no tearing).
+static void RepaintSlide(HWND hwndLV) {
+    (void)hwndLV;
+    RequestFrame();
 }
 
 static void StopSlide() {
-    g_slideDirty.clear();
     g_slide.clear();
     g_slideRunning = false;
     if (g_hwndShellView && IsWindow(g_hwndShellView)) KillTimer(g_hwndShellView, TIMER_DRAG_ANIM);
@@ -4062,6 +5502,25 @@ static void UpdateVisualDragSlotFromPoint(HWND hwndLV, POINTL ptScreen) {
 }
 
 static void EndVisualDragPush() {
+    DragPerfReport();
+    // The lifted icon lands: in the slot of the drop, or back in its own slot
+    // when the drag was cancelled on the desktop. A drop into a folder or into
+    // another window has no slot: the icon goes away.
+    // The end of a drag can come twice (DoDragDrop and LVN_BEGINDRAG): the
+    // second one leaves a landing in flight alone.
+    if (!g_liftFly) {
+        int landing = -1;
+        if (g_liftShown && !g_dropToShell) {
+            if (g_dropPlan.valid) landing = g_dropPlan.to;
+            else if (IsCursorOverDesktop()) landing = g_dragVisSlot;
+        }
+        if (landing < 0 || !LandLift(landing)) StopLift();
+        static int s_landLogs = 0;
+        if (s_landLogs < 6) {
+            s_landLogs++;
+            FileLog(L"[DesktopEnhancer] Lift: landing slot %d (%s)", landing, g_liftFly ? L"flying" : L"no flight");
+        }
+    }
     StopSlide();
     g_dragItemIdx = -1;
     g_dragVisSlot = -1;
@@ -4111,6 +5570,7 @@ static HRESULT WINAPI Hook_DoDragDrop(IDataObject* pDataObject, IDropSource* pDr
         if (hr == DRAGDROP_S_DROP) { if (!g_dropPlan.valid) CaptureDropPlan(g_hwndListView); }
         else g_dropPlan.valid = false;
         g_dropHilite = -1;
+        g_refusedHilite = -1;
         EndVisualDragPush();
         g_isDragging.store(false);
         DispCacheDrag(false);
@@ -4264,18 +5724,28 @@ static LRESULT CALLBACK MarqueeOverlayProc(HWND hWnd, UINT uMsg, WPARAM wParam, 
 // A top-level popup owned by the desktop window, so it stays just above it
 // and below every other window. A child window of the ListView would make the
 // ListView paint the area it leaves on every move.
+static bool EnsureMarqueeClass() {
+    if (g_marqueeClassRegistered) return true;
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = MarqueeOverlayProc;
+    wc.hInstance = (HINSTANCE)&__ImageBase;
+    wc.lpszClassName = kMarqueeClass;
+    if (!RegisterClassExW(&wc)) {
+        // A class of the same name and instance left by an earlier load would
+        // send its messages into the unloaded image: it goes, and is made
+        // again. While windows of it remain, it cannot go, and the mod's
+        // windows are not made (the native rectangle and drag image are used).
+        if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS || !UnregisterClassW(wc.lpszClassName, wc.hInstance) ||
+            !RegisterClassExW(&wc)) return false;
+    }
+    g_marqueeClassRegistered = true;
+    return true;
+}
 static HWND EnsureMarqueeOverlay(HWND lv) {
     if (g_om.overlay && IsWindow(g_om.overlay)) return g_om.overlay;
     HINSTANCE inst = (HINSTANCE)&__ImageBase;
-    if (!g_marqueeClassRegistered) {
-        WNDCLASSEXW wc = {};
-        wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = MarqueeOverlayProc;
-        wc.hInstance = inst;
-        wc.lpszClassName = kMarqueeClass;
-        if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return nullptr;
-        g_marqueeClassRegistered = true;
-    }
+    if (!EnsureMarqueeClass()) return nullptr;
     g_om.overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                                    kMarqueeClass, L"", WS_POPUP, 0, 0, 0, 0,
                                    GetAncestor(lv, GA_ROOT), NULL, inst, NULL);
@@ -4357,6 +5827,466 @@ static void ShowMarqueeRect(HWND lv, const RECT& client) {
     }
 }
 
+// --- The lifted icon ---------------------------------------------------------
+// While an icon is dragged on the desktop it is drawn by a window of its own
+// (the selection rectangle class), centred on the cursor and moved on every
+// frame: above every icon of the desktop (the ListView draws its items in index
+// order, so an icon drawn there would pass under the icons after it), and
+// held in the middle of the cursor. The ListView does not draw it meanwhile:
+// its slot in the preview stays empty. At the drop it flies to its slot on a
+// spring (a little past it and back), blurred along its motion.
+static const int kLiftMargin = 28;          // room for the motion blur around the icon
+static HWND g_liftWnd = nullptr;
+static HDC g_liftDC = nullptr;
+static HBITMAP g_liftBmp = nullptr;
+static HGDIOBJ g_liftOldBmp = nullptr;
+static DWORD* g_liftBits = nullptr;
+static std::vector<DWORD> g_liftSrc;        // the icon and its halo, premultiplied, w x w
+static int g_liftW = 0, g_liftC = 0;        // icon box side, canvas side (box + margins)
+static int g_liftPad = 0;
+static POINT g_liftImgOff = { 0, 0 };       // image square minus item position, client
+static POINT g_liftPos = { -100000, -100000 };   // window position now
+static int g_liftBlurX = -1, g_liftBlurY = -1;
+static float g_flyX = 0, g_flyY = 0, g_flyVx = 0, g_flyVy = 0;   // box top-left, screen
+static float g_flyToX = 0, g_flyToY = 0;
+static const float kLandTauMs = 45.0f;        // the landing ease (95 % of the way in 3 of these)
+static double g_flyLast = 0, g_flyStart = 0;
+static void FreeLiftBitmap() {
+    if (g_liftDC) {
+        if (g_liftOldBmp) SelectObject(g_liftDC, g_liftOldBmp);
+        DeleteDC(g_liftDC);
+    }
+    if (g_liftBmp) DeleteObject(g_liftBmp);
+    g_liftDC = nullptr;
+    g_liftBmp = nullptr;
+    g_liftOldBmp = nullptr;
+    g_liftBits = nullptr;
+    g_liftSrc.clear();
+}
+// --- The shadow of the hole ---------------------------------------------------
+// Under the lifted icon, in the slot where it will land: a rounded square of
+// the size of the icon and its halo, drawn as a sticker with its corner
+// folded over: dark glass tinted by the halo colour, a light outline. It
+// slides to a new slot on a spring, hides over a folder (the drop goes into
+// it), and fades out as soon as the icon is let go (80 ms), before it lands.
+static HWND g_holeWnd = nullptr;
+static HDC g_holeDC = nullptr;
+static HBITMAP g_holeBmp = nullptr;
+static HGDIOBJ g_holeOldBmp = nullptr;
+static int g_holeW = 0;
+static bool g_holeShown = false;
+static POINT g_holePos = { -100000, -100000 };   // window position now
+static float g_holeX = 0, g_holeY = 0, g_holeVx = 0, g_holeVy = 0;
+static double g_holeLast = 0;
+// The drop: the shadow fades out where it is, from this time (0 = not fading).
+static double g_holeFadeStart = 0;
+static const double kHoleFadeMs = 80.0;
+static void FreeHoleBitmap() {
+    if (g_holeDC) {
+        if (g_holeOldBmp) SelectObject(g_holeDC, g_holeOldBmp);
+        DeleteDC(g_holeDC);
+    }
+    if (g_holeBmp) DeleteObject(g_holeBmp);
+    g_holeDC = nullptr;
+    g_holeBmp = nullptr;
+    g_holeOldBmp = nullptr;
+    g_holeW = 0;
+}
+static void HideHole() {
+    g_holeShown = false;
+    g_holeFadeStart = 0;
+    if (g_holeWnd && IsWindow(g_holeWnd)) ShowWindow(g_holeWnd, SW_HIDE);
+}
+static bool BuildHoleBitmap(int w, float radius, int inset) {
+    FreeHoleBitmap();
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -w;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    g_holeBmp = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!g_holeBmp) return false;
+    g_holeDC = CreateCompatibleDC(NULL);
+    g_holeOldBmp = SelectObject(g_holeDC, g_holeBmp);
+    DWORD* px = (DWORD*)bits;
+    // The whole hole is a sticker: its top right corner folded over, corners
+    // a little less round than the halo, dark glass tinted by the halo
+    // colour, a light outline and a lighter flap.
+    COLORREF hc = HaloSelectionColor();
+    float hr = (float)GetRValue(hc), hg = (float)GetGValue(hc), hb = (float)GetBValue(hc);
+    auto light = [](float c, float k) { return c + (255.0f - c) * k; };
+    auto clamp01 = [](float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); };
+    // "over" of a straight colour (r, g, b) at alpha a onto a premultiplied pixel
+    auto over = [](float* p, float r, float g, float b, float a) {
+        p[0] = a + p[0] * (1.0f - a / 255.0f);
+        p[1] = r * a / 255.0f + p[1] * (1.0f - a / 255.0f);
+        p[2] = g * a / 255.0f + p[2] * (1.0f - a / 255.0f);
+        p[3] = b * a / 255.0f + p[3] * (1.0f - a / 255.0f);
+    };
+    // The sticker is inset from the window (the halo pad and 3 px more): the
+    // landing icon covers it whole, no rim shows around it.
+    const int ins = std::max(0, std::min(inset, w / 4));
+    const int S = w - 2 * ins;
+    const float W = (float)S;
+    const float rs = std::max(2.0f, (radius - (float)ins) * 0.55f);
+    const float f = std::max(6.0f, W * 0.24f);     // folded corner
+    for (int y = 0; y < w; y++) {
+        for (int x = 0; x < w; x++) {
+            int lx = x - ins, ly = y - ins;          // sticker coordinates
+            float fx = (float)lx + 0.5f, fy = (float)ly + 0.5f;
+            float d = (fx - fy - (W - f)) * 0.70710678f;            // > 0: past the fold
+            float body = RoundRectCoverage(lx, ly, S, S, rs) * clamp01(0.5f - d);
+            float flap = std::min(std::min(clamp01(fx - (W - f) + 0.5f), clamp01(f - fy + 0.5f)), clamp01(0.5f - d));
+            if (body <= 0.0f && flap <= 0.0f) { px[(size_t)y * w + x] = 0; continue; }
+            float bodyIn = RoundRectCoverage(lx - 1, ly - 1, S - 2, S - 2, rs - 1.0f) * clamp01(0.5f - (d + 1.0f));
+            if (bodyIn > body) bodyIn = body;
+            float flapIn = std::min(std::min(clamp01(fx - (W - f) - 0.5f), clamp01(f - fy - 0.5f)), clamp01(-0.5f - d));
+            if (flapIn > flap) flapIn = flap;
+            float depth = clamp01(1.0f - (float)(ly - 1) / 7.0f);  // a little deeper at the top
+            // Under the flap the sticker is in its shadow, darker near the fold.
+            float shade = d < 0.0f ? clamp01(1.0f + d / 5.0f) * clamp01(fx - (W - f) + 3.0f) * clamp01(f + 3.0f - fy) : 0.0f;
+            float p[4] = { 0, 0, 0, 0 };            // a, r, g, b premultiplied
+            over(p, 12.0f, 12.0f, 14.0f, (140.0f + 60.0f * depth) * bodyIn);
+            over(p, hr, hg, hb, 46.0f * bodyIn);
+            over(p, light(hr, 0.45f), light(hg, 0.45f), light(hb, 0.45f), 170.0f * (body - bodyIn));
+            if (shade > 0.0f && flap <= 0.0f) over(p, 0.0f, 0.0f, 0.0f, 70.0f * shade * bodyIn);
+            if (flap > 0.0f) {
+                over(p, light(hr, 0.62f), light(hg, 0.62f), light(hb, 0.62f), 165.0f * flapIn);
+                over(p, light(hr, 0.85f), light(hg, 0.85f), light(hb, 0.85f), 200.0f * (flap - flapIn));
+            }
+            int A = (int)(p[0] + 0.5f), R = (int)(p[1] + 0.5f), G = (int)(p[2] + 0.5f), Bc = (int)(p[3] + 0.5f);
+            if (A > 255) A = 255;
+            if (R > A) R = A;
+            if (G > A) G = A;
+            if (Bc > A) Bc = A;
+            px[(size_t)y * w + x] = ((DWORD)A << 24) | ((DWORD)R << 16) | ((DWORD)G << 8) | (DWORD)Bc;
+        }
+    }
+    g_holeW = w;
+    return true;
+}
+// The icon box of slot (the slots of the start of the drag), in screen coordinates.
+static bool SlotBoxScreen(int slot, POINT* out);
+static void PlaceHole(HWND lv, int x, int y) {
+    if (!g_holeWnd || !g_holeDC) return;
+    POINT dst = { x, y };
+    if (g_holeShown) {
+        if (x != g_holePos.x || y != g_holePos.y)
+            SetWindowPos(g_holeWnd, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
+        g_holePos = dst;
+        return;
+    }
+    SIZE size = { g_holeW, g_holeW };
+    POINT src = { 0, 0 };
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+    UpdateLayeredWindow(g_holeWnd, NULL, &dst, &size, g_holeDC, &src, 0, &bf, ULW_ALPHA);
+    // Right under the lifted icon.
+    SetWindowPos(g_holeWnd, g_liftWnd ? g_liftWnd : HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    g_holeShown = true;
+    g_holePos = dst;
+    (void)lv;
+}
+// The shadow eases toward a point (screen, window origin).
+static void HoleSpringTo(HWND lv, POINT to) {
+    double now = NowMs();
+    if (!g_holeShown || g_settings.drag_slide_ms <= 0) {
+        g_holeX = (float)to.x; g_holeY = (float)to.y; g_holeVx = g_holeVy = 0;
+    } else {
+        // First order (no overshoot): drag_slide_ms is about the time to get there.
+        double dt = now - g_holeLast;
+        if (dt > 50.0) dt = 50.0;
+        float tau = (float)(g_settings.drag_slide_ms < 40 ? 40 : g_settings.drag_slide_ms) / 3.0f;
+        float k = 1.0f - expf(-(float)dt / tau);
+        g_holeX += ((float)to.x - g_holeX) * k;
+        g_holeY += ((float)to.y - g_holeY) * k;
+    }
+    g_holeLast = now;
+    PlaceHole(lv, (int)lroundf(g_holeX), (int)lroundf(g_holeY));
+}
+// Every frame of a drag: the shadow goes to the target slot on a spring.
+static void HoleTick(HWND lv) {
+    if (!g_holeWnd || !g_holeDC) return;
+    POINT to;
+    if (g_dropHilite >= 0 || !g_liftWnd || !IsWindowVisible(g_liftWnd) || !SlotBoxScreen(g_lastDragTargetVisSlot, &to)) {
+        if (g_holeShown) HideHole();
+        return;
+    }
+    HoleSpringTo(lv, to);
+}
+
+static void StopLift() {
+    g_liftParked = false;
+    HideHole();
+    FreeHoleBitmap();
+    bool was = g_liftShown;
+    g_liftShown = false;
+    g_liftFly = false;
+    if (g_liftWnd && IsWindow(g_liftWnd)) ShowWindow(g_liftWnd, SW_HIDE);
+    FreeLiftBitmap();
+    if (was && g_hwndListView && g_liftIdx >= 0) {
+        RECT pr;
+        if (ItemPaintRect(g_hwndListView, g_liftIdx, 2, &pr)) QueuePaintRect(pr);
+    }
+    g_liftIdx = -1;
+}
+static void DestroyLiftWindow() {
+    StopLift();
+    if (g_holeWnd) DestroyWindow(g_holeWnd);
+    g_holeWnd = nullptr;
+    if (g_liftWnd) DestroyWindow(g_liftWnd);
+    g_liftWnd = nullptr;
+}
+// A box blur of radius r along one axis of the canvas (premultiplied pixels).
+static void BlurLiftAxis(int r, bool horizontal) {
+    if (r <= 0 || !g_liftBits) return;
+    int C = g_liftC;
+    std::vector<DWORD> line((size_t)C);
+    int n = 2 * r + 1;
+    for (int j = 0; j < C; j++) {
+        for (int i = 0; i < C; i++) line[(size_t)i] = horizontal ? g_liftBits[(size_t)j * C + i] : g_liftBits[(size_t)i * C + j];
+        unsigned sa = 0, sr = 0, sg = 0, sb = 0;
+        auto add = [&](int i, int sign) {
+            if (i < 0 || i >= C) return;
+            DWORD p = line[(size_t)i];
+            sa += sign * (p >> 24); sr += sign * ((p >> 16) & 0xFF); sg += sign * ((p >> 8) & 0xFF); sb += sign * (p & 0xFF);
+        };
+        for (int i = -r; i <= r; i++) add(i, 1);
+        for (int i = 0; i < C; i++) {
+            DWORD v = ((sa / n) << 24) | ((sr / n) << 16) | ((sg / n) << 8) | (sb / n);
+            if (horizontal) g_liftBits[(size_t)j * C + i] = v; else g_liftBits[(size_t)i * C + j] = v;
+            add(i - r, -1);
+            add(i + r + 1, 1);
+        }
+    }
+}
+// The canvas: the icon in the middle, blurred by (bx, by).
+static void RenderLift(int bx, int by) {
+    if (!g_liftBits || g_liftSrc.empty()) return;
+    int C = g_liftC, w = g_liftW, M = kLiftMargin;
+    memset(g_liftBits, 0, (size_t)C * (size_t)C * 4);
+    for (int y = 0; y < w; y++) memcpy(g_liftBits + (size_t)(y + M) * C + M, g_liftSrc.data() + (size_t)y * w, (size_t)w * 4);
+    BlurLiftAxis(bx, true);
+    BlurLiftAxis(by, false);
+    g_liftBlurX = bx;
+    g_liftBlurY = by;
+}
+// Puts the window with its icon box at (x, y), screen; new pixels when the blur changed.
+static void PlaceLift(HWND lv, int x, int y, int bx, int by) {
+    if (!g_liftWnd || !g_liftDC) return;
+    POINT dst = { x - kLiftMargin, y - kLiftMargin };
+    bool visible = IsWindowVisible(g_liftWnd) != FALSE;
+    bool redraw = bx != g_liftBlurX || by != g_liftBlurY;
+    if (redraw) RenderLift(bx, by);
+    if (visible && !redraw) {
+        if (dst.x != g_liftPos.x || dst.y != g_liftPos.y)
+            SetWindowPos(g_liftWnd, NULL, dst.x, dst.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        g_liftPos = dst;
+        return;
+    }
+    g_liftPos = dst;
+    SIZE size = { g_liftC, g_liftC };
+    POINT src = { 0, 0 };
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+    UpdateLayeredWindow(g_liftWnd, NULL, &dst, &size, g_liftDC, &src, 0, &bf, ULW_ALPHA);
+    if (!visible) {
+        HWND root = GetAncestor(lv, GA_ROOT);
+        HWND above = root ? GetWindow(root, GW_HWNDPREV) : NULL;
+        while (above && (above == g_liftWnd || above == g_om.overlay)) above = GetWindow(above, GW_HWNDPREV);
+        SetWindowPos(g_liftWnd, above ? above : HWND_TOP, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+}
+static void StartLift(HWND lv, int idx) {
+    StopLift();
+    g_dropToShell = false;
+    if (!g_settings.live_drag_push || !lv || idx < 0) return;
+    RECT ic = {}, img = {};
+    ic.left = LVIR_ICON;
+    if (!SendMessageW(lv, LVM_GETITEMRECT, idx, (LPARAM)&ic) || !ImageRectFromIconRect(ic, &img)) return;
+    POINT pos = {};
+    SendMessageW(lv, LVM_GETITEMPOSITION, idx, (LPARAM)&pos);
+    int side = img.right - img.left;
+    HIMAGELIST himl = (HIMAGELIST)SendMessageW(lv, LVM_GETIMAGELIST, LVSIL_NORMAL, 0);
+    LVITEMW it = {};
+    it.mask = LVIF_IMAGE;
+    it.iItem = idx;
+    if (side <= 0 || !himl || !SendMessageW(lv, LVM_GETITEMW, 0, (LPARAM)&it) || it.iImage < 0) return;
+    IImageList* pil = nullptr;
+    if (!g_pfnHimlQI || FAILED(g_pfnHimlQI(himl, kIIDImageList, (void**)&pil)) || !pil) {
+        FileLog(L"[DesktopEnhancer] Lift: no image list interface");
+        return;
+    }
+    int savedIdx = t_currentItemIndex;
+    t_currentItemIndex = idx;
+    HBITMAP icon = GetRenderedIcon(pil, it.iImage, side);     // owned by the icon cache
+    t_currentItemIndex = savedIdx;
+    pil->Release();
+    if (!icon) {
+        FileLog(L"[DesktopEnhancer] Lift: icon of item %d not ready (reason %d)", idx, t_diagReason);
+        return;
+    }
+    int pad = EffectiveHaloPad();
+    int w = side + 2 * pad;
+    int C = w + 2 * kLiftMargin;
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = C;
+    bi.bmiHeader.biHeight = -C;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    g_liftBmp = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!g_liftBmp) return;
+    g_liftDC = CreateCompatibleDC(NULL);
+    g_liftOldBmp = SelectObject(g_liftDC, g_liftBmp);
+    g_liftBits = (DWORD*)bits;
+    memset(bits, 0, (size_t)C * (size_t)C * 4);
+    // The icon and its halo drawn once into the canvas, kept as the source.
+    if (g_settings.selection_opacity > 0) {
+        float radius = (float)(EffectiveRadius(side) + pad);
+        int alpha = g_settings.selection_opacity * 255 / 100;
+        HBITMAP halo = CachedHaloBitmap(w, radius, HaloSelectionColor(), alpha);
+        if (halo) BlitPremultiplied(g_liftDC, kLiftMargin, kLiftMargin, w, w, halo, 255);
+    }
+    BlitPremultiplied(g_liftDC, kLiftMargin + pad, kLiftMargin + pad, side, side, icon, 255);
+    GdiFlush();
+    g_liftSrc.assign((size_t)w * (size_t)w, 0);
+    for (int y = 0; y < w; y++) memcpy(g_liftSrc.data() + (size_t)y * w, g_liftBits + (size_t)(y + kLiftMargin) * C + kLiftMargin, (size_t)w * 4);
+    g_liftW = w;
+    g_liftC = C;
+    g_liftPad = pad;
+    g_liftImgOff = { img.left - pos.x, img.top - pos.y };
+    g_liftBlurX = g_liftBlurY = 0;          // the canvas holds the sharp icon
+    if (!g_liftWnd || !IsWindow(g_liftWnd)) {
+        HWND om = g_om.overlay;
+        g_om.overlay = nullptr;             // EnsureMarqueeOverlay makes a new window of the class
+        g_liftWnd = EnsureMarqueeOverlay(lv);
+        g_om.overlay = om;
+    }
+    if (!g_liftWnd) { FreeLiftBitmap(); return; }
+    if (!g_holeWnd || !IsWindow(g_holeWnd)) {
+        HWND om = g_om.overlay;
+        g_om.overlay = nullptr;
+        g_holeWnd = EnsureMarqueeOverlay(lv);
+        g_om.overlay = om;
+    }
+    if (g_holeWnd) BuildHoleBitmap(w, (float)(EffectiveRadius(side) + pad), pad + 3);
+    g_liftIdx = idx;
+    g_liftShown = true;
+    g_liftFly = false;
+    g_liftParked = false;
+    g_liftPos = { -100000, -100000 };
+    POINT pt;
+    if (GetCursorPos(&pt)) PlaceLift(lv, pt.x - w / 2, pt.y - w / 2, 0, 0);
+    RECT pr;
+    if (ItemPaintRect(lv, idx, 2, &pr)) QueuePaintRect(pr);   // the ListView stops drawing it
+    RequestFrame();
+}
+// The drop: the icon flies from where it is to slot (the slots of the start of
+// the drag). False when it cannot (then the caller stops the lift).
+static bool SlotBoxScreen(int slot, POINT* out) {
+    HWND lv = g_hwndListView;
+    if (!lv || slot < 0 || slot >= (int)g_visualOrder.size() || g_dragOrigPos.size() != g_visualOrder.size()) return false;
+    int owner = g_visualOrder[(size_t)slot];
+    POINT p = { g_dragOrigPos[(size_t)owner].x + g_liftImgOff.x - g_liftPad,
+                g_dragOrigPos[(size_t)owner].y + g_liftImgOff.y - g_liftPad };
+    ClientToScreen(lv, &p);
+    *out = p;
+    return true;
+}
+static bool LandLift(int slot) {
+    HWND lv = g_hwndListView;
+    if (!g_liftShown || !g_liftWnd || !lv || !IsWindowVisible(g_liftWnd) ||
+        slot < 0 || slot >= (int)g_visualOrder.size() || (int)g_dragOrigPos.size() != (int)g_visualOrder.size()) return false;
+    int owner = g_visualOrder[(size_t)slot];
+    POINT to = { g_dragOrigPos[(size_t)owner].x + g_liftImgOff.x - g_liftPad,
+                 g_dragOrigPos[(size_t)owner].y + g_liftImgOff.y - g_liftPad };
+    ClientToScreen(lv, &to);
+    RECT b = {};
+    b.left = LVIR_BOUNDS;
+    if (!SendMessageW(lv, LVM_GETITEMRECT, owner, (LPARAM)&b)) return false;
+    g_flyDestBounds = b;
+    g_flyX = (float)(g_liftPos.x + kLiftMargin);
+    g_flyY = (float)(g_liftPos.y + kLiftMargin);
+    g_flyVx = g_flyVy = 0;
+    g_flyToX = (float)to.x;
+    g_flyToY = (float)to.y;
+    g_flyStart = g_flyLast = NowMs();
+    g_liftFly = true;
+    if (g_holeShown) g_holeFadeStart = g_flyStart;   // the shadow goes at once, not with the landing
+    g_liftIdx = -1;                         // the indexes change with the drop
+    RequestFrame();
+    return true;
+}
+static void FlyStep() {
+    HWND lv = g_hwndListView;
+    double now = NowMs();
+    double dt = (now - g_flyLast) / 1000.0;
+    g_flyLast = now;
+    if (dt > 0.05) dt = 0.05;
+    // Ease-out to the slot (first order: no overshoot, no blur), most of the
+    // way in about 0.15 s.
+    float k = 1.0f - expf(-(float)(dt * 1000.0) / kLandTauMs);
+    g_flyX += (g_flyToX - g_flyX) * k;
+    g_flyY += (g_flyToY - g_flyY) * k;
+    if (g_holeShown && g_holeDC) {
+        // The shadow fades out in kHoleFadeMs where it is, under the flying icon.
+        double a = g_holeFadeStart > 0 ? 1.0 - (now - g_holeFadeStart) / kHoleFadeMs : 0.0;
+        if (a <= 0.0) {
+            HideHole();
+        } else {
+            SIZE size = { g_holeW, g_holeW };
+            POINT src = { 0, 0 };
+            BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)lround(255.0 * a), AC_SRC_ALPHA };
+            UpdateLayeredWindow(g_holeWnd, NULL, NULL, &size, g_holeDC, &src, 0, &bf, ULW_ALPHA);
+        }
+    }
+    float dist = fabsf(g_flyX - g_flyToX) + fabsf(g_flyY - g_flyToY);
+    if (dist < 0.8f || now - g_flyStart > 600.0) {
+        // Landed: the ListView draws the icon again, in the same frame the window goes.
+        g_liftFly = false;
+        if (SwapPending()) {
+            // A swap: the shell moves the two icons now, and while it does the
+            // ListView shows the cell empty (for about 300 ms). The window stays
+            // on the cell until SwapClear has the ListView paint it.
+            g_liftParked = true;
+            PlaceLift(lv, (int)lroundf(g_flyToX), (int)lroundf(g_flyToY), 0, 0);
+            HideHole();
+            return;
+        }
+        if (lv) {
+            RECT r = g_flyDestBounds;
+            InflateRect(&r, g_liftPad + 4, g_liftPad + 4);
+            RedrawWindow(lv, &r, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOCHILDREN);
+        }
+        StopLift();
+        return;
+    }
+    PlaceLift(lv, (int)lroundf(g_flyX), (int)lroundf(g_flyY), 0, 0);
+}
+// Every frame while lifted: the window goes to the cursor (hidden while the
+// cursor is over another window: a drop there is not on the desktop), or
+// flies to its slot after the drop.
+static void LiftTick() {
+    if (!g_liftShown || !g_liftWnd || !g_hwndListView || g_liftParked) return;
+    if (g_liftFly) {
+        FlyStep();
+        if (g_liftShown) RequestFrame();
+        return;
+    }
+    POINT pt;
+    if (GetCursorPos(&pt)) {
+        HWND under = WindowFromPoint(pt);
+        bool over = under == g_liftWnd || IsCursorOverDesktop();
+        if (over) PlaceLift(g_hwndListView, pt.x - g_liftW / 2, pt.y - g_liftW / 2, 0, 0);
+        else if (IsWindowVisible(g_liftWnd)) ShowWindow(g_liftWnd, SW_HIDE);
+        HoleTick(g_hwndListView);
+    }
+    RequestFrame();
+}
+
 static void SetItemSelected(HWND lv, int idx, bool on) {
     LVITEMW it = {};
     it.stateMask = LVIS_SELECTED;
@@ -4410,16 +6340,25 @@ static void EndOwnMarquee(HWND lv) {
     EndMarquee(lv);
 }
 
+// The secret sequence on the keyboard (defined with the gamepad).
+namespace pad {
+static bool KeySequence(HWND lv, WPARAM vk, LPARAM lParam);
+static bool KeySequenceEatsChar(WPARAM ch);
+}
+
 // True: the message was handled here (*res is its result).
 static bool OwnMarqueeMessage(HWND lv, UINT uMsg, WPARAM wParam, LPARAM lParam, LRESULT* res) {
     switch (uMsg) {
         case WM_LBUTTONDOWN:
         case WM_LBUTTONDBLCLK: {
-            if (!g_settings.fast_marquee || g_isDragging.load() || (wParam & (MK_RBUTTON | MK_MBUTTON))) return false;
+            // The mod takes the press for its own rectangle, or to give no
+            // rectangle at all when the selection rectangle is off.
+            if ((g_settings.selection_rectangle && !g_settings.fast_marquee) || g_isDragging.load() ||
+                (wParam & (MK_RBUTTON | MK_MBUTTON))) return false;
             LVHITTESTINFO ht = {};
             ht.pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             if ((int)SendMessageW(lv, LVM_HITTEST, 0, (LPARAM)&ht) >= 0) return false;   // on an icon: the ListView
-            SendMessageW(lv, LVM_CANCELEDITLABEL, 0, 0);
+            if (SendMessageW(lv, LVM_GETEDITCONTROL, 0, 0)) return false;   // a rename: the ListView ends it (and keeps the name)
             SetFocus(lv);
             HWND overlay = g_om.overlay;
             g_om = OwnMarquee{};
@@ -4435,8 +6374,9 @@ static bool OwnMarqueeMessage(HWND lv, UINT uMsg, WPARAM wParam, LPARAM lParam, 
             if (!g_om.pending) return false;
             POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             if (!g_om.active) {
-                if (abs(pt.x - g_om.anchor.x) < GetSystemMetrics(SM_CXDRAG) &&
-                    abs(pt.y - g_om.anchor.y) < GetSystemMetrics(SM_CYDRAG)) {
+                if (!g_settings.selection_rectangle ||
+                    (abs(pt.x - g_om.anchor.x) < GetSystemMetrics(SM_CXDRAG) &&
+                     abs(pt.y - g_om.anchor.y) < GetSystemMetrics(SM_CYDRAG))) {
                     *res = 0;
                     return true;
                 }
@@ -4467,8 +6407,779 @@ static bool OwnMarqueeMessage(HWND lv, UINT uMsg, WPARAM wParam, LPARAM lParam, 
     return false;
 }
 
+// During a drag the ListView paints an item only when its real place is in
+// the update region, but the preview draws it somewhere else: a repaint of a
+// thin area (the insertion mark of the shell, a slide frame) would erase an
+// icon drawn there without drawing it again (the top of the icon cut). Before
+// the paint, the region grows by the real and the drawn places of every
+// moving icon it touches, until no more icon is touched.
+static int g_dragPerfItemsNow = 0;          // items drawn (debug_perf)
+static void ExpandDragPaint(HWND lv) {
+    if (!(g_settings.live_drag_push && g_isDragging.load()) || g_slide.empty()) return;
+    HRGN upd = CreateRectRgn(0, 0, 0, 0);
+    if (!upd) return;
+    if (GetUpdateRgn(lv, upd, FALSE) <= NULLREGION) { DeleteObject(upd); return; }
+    double now = NowMs();
+    size_t n = g_slide.size() < g_dragOrigPos.size() ? g_slide.size() : g_dragOrigPos.size();
+    int reach = EffectiveHaloPad() + 4;
+    std::vector<RECT> paths;
+    for (size_t i = 0; i < n; i++) {
+        int dx = 0, dy = 0;
+        CurrentSlideOffset((int)i, now, &dx, &dy);
+        if (dx == 0 && dy == 0) continue;
+        RECT b = {};
+        b.left = LVIR_BOUNDS;
+        if (!SendMessageW(lv, LVM_GETITEMRECT, i, (LPARAM)&b)) continue;
+        RECT d = b, u = {};
+        OffsetRect(&d, dx, dy);
+        UnionRect(&u, &b, &d);
+        InflateRect(&u, reach, reach);
+        paths.push_back(u);
+    }
+    std::vector<char> in(paths.size(), 0);
+    bool grew = true, any = false;
+    for (int pass = 0; grew && pass < 8; pass++) {
+        grew = false;
+        for (size_t k = 0; k < paths.size(); k++) {
+            if (in[k] || !RectInRegion(upd, &paths[k])) continue;
+            HRGN p = CreateRectRgnIndirect(&paths[k]);
+            if (p) { CombineRgn(upd, upd, p, RGN_OR); DeleteObject(p); }
+            in[k] = 1;
+            grew = any = true;
+        }
+    }
+    if (any) InvalidateRgn(lv, upd, FALSE);
+    DeleteObject(upd);
+}
+
+// ---------------------------------------------------------------------------
+// Zoom glide: at Ctrl + wheel the icons glide from their old rectangles to the
+// new ones on a layered window just above the desktop, drawn by a thread of its
+// own, so the motion goes on while the shell builds the image list of the new
+// size (the desktop thread stops for a second or more). The ListView draws no
+// item during the glide. The refresh after the zoom (F5) can lay the icons out
+// again: each one then glides, by its name, to where the refresh put it. Then
+// the ListView draws the icons under the window, which fades out once they are
+// drawn. The window never moves or resizes during a glide, so the thread's
+// UpdateLayeredWindow sends nothing to the desktop thread.
+// ---------------------------------------------------------------------------
+struct ZoomGlideItem { RECT from, to; HBITMAP bmp; int side; std::wstring name; };
+static SRWLOCK g_zgLock = SRWLOCK_INIT;           // g_zgItems, g_zgStart
+static SRWLOCK g_zgDrawLock = SRWLOCK_INIT;       // the canvas
+static std::vector<ZoomGlideItem> g_zgItems;
+static std::vector<ZoomGlideItem> g_zgBefore;     // desktop thread
+static int g_zgBeforeSide = 0;
+static double g_zgStart = 0;
+static std::atomic<int> g_zgState{0};             // 0 idle, 1 gliding, 2 waiting for the paint, 3 fading
+static std::atomic<bool> g_zgSecond{false};       // the glide to where the refresh put the icons
+static std::atomic<bool> g_zgHideItems{false};
+static std::atomic<bool> g_zgPainted{false};
+static std::atomic<bool> g_zgStop{false};
+static HWND g_zgWnd = nullptr;
+static HWND g_zgListView = nullptr;
+static HANDLE g_zgThread = nullptr, g_zgEvent = nullptr;
+static HDC g_zgDC = nullptr, g_zgSrcDC = nullptr;
+static HBITMAP g_zgBmp = nullptr;
+static HGDIOBJ g_zgOldBmp = nullptr;
+static DWORD* g_zgBits = nullptr;
+static RECT g_zgScreen = {};
+static UINT g_zgMsg = 0;                          // to the ListView: 1 glide done, 2 faded out, 3 second glide done
+static const double kZoomGlideMs = 260.0, kZoomFadeMs = 140.0, kZoomWaitMaxMs = 4500.0;
+// The refresh after a zoom (F5) empties the desktop and fills it again: the
+// window stays until the items are all back and the list is still.
+static const UINT_PTR kZoomRevealTimer = 0x2008;
+static int g_zgCount = 0;
+static double g_zgGlideDoneMs = 0;
+static double g_zgLastItemChangeMs = -1e9;      // an item inserted, deleted or moved, or redraw switched
+static const UINT_PTR kZoomPaintTimer = 0x2009;
+static int g_zgDrawsAtReveal = 0;
+static double g_zgRevealMs = 0;
+
+static float ZoomGlideK(double t) {
+    float x = (float)(t / kZoomGlideMs);
+    if (x <= 0.0f) return 0.0f;
+    if (x >= 1.0f) return 1.0f;
+    float u = 1.0f - x;
+    return 1.0f - u * u * u;                // ease out
+}
+static RECT LerpRect(const RECT& a, const RECT& b, float k) {
+    auto l = [k](LONG x, LONG y) { return (LONG)lroundf((float)x + ((float)y - (float)x) * k); };
+    RECT r = { l(a.left, b.left), l(a.top, b.top), 0, 0 };
+    LONG w = l(a.right - a.left, b.right - b.left), h = l(a.bottom - a.top, b.bottom - b.top);
+    r.right = r.left + w;
+    r.bottom = r.top + h;
+    return r;
+}
+static bool ItemImageScreenRect(HWND lv, int i, RECT* out) {
+    RECT ic = {}, img = {};
+    ic.left = LVIR_ICON;
+    if (!SendMessageW(lv, LVM_GETITEMRECT, i, (LPARAM)&ic) || !ImageRectFromIconRect(ic, &img)) return false;
+    MapWindowPoints(lv, NULL, (POINT*)&img, 2);
+    *out = img;
+    return true;
+}
+static HBITMAP CopyIconDib(HBITMAP src, int side) {
+    DIBSECTION ds = {};
+    if (!src || side <= 0 || GetObjectW(src, sizeof(ds), &ds) != sizeof(ds) || !ds.dsBm.bmBits ||
+        ds.dsBm.bmWidth != side || abs(ds.dsBm.bmHeight) != side) return nullptr;
+    GdiFlush();
+    return CreatePremultipliedDib(side, side, (const DWORD*)ds.dsBm.bmBits);
+}
+static void FreeGlideItems(std::vector<ZoomGlideItem>& v) {
+    for (auto& it : v) if (it.bmp) DeleteObject(it.bmp);
+    v.clear();
+}
+
+// The glide on the graphics card (zoom_gpu): each icon is a DirectComposition
+// visual whose place and size are animations that the compositor plays on its
+// own, so the glide stays smooth while the shell fills the CPU (the GDI glide
+// draws ~4 ms a frame, but its thread waits up to 50 ms for the CPU then). A
+// failure falls back to the GDI glide for the session. Used under
+// g_zgDrawLock: a glide is built by the desktop thread (or the glide thread),
+// and faded by the glide thread.
+static std::atomic<bool> g_zgGpu{false};          // the window of the glide is a DirectComposition one
+static std::atomic<bool> g_gpuBuild{false};       // the items changed: build the visuals again
+static std::atomic<bool> g_gpuBroken{false};
+static BYTE g_gpuAlpha = 255;                     // the opacity last committed
+static HMODULE g_gpuD3DModule = nullptr, g_gpuDCompModule = nullptr;
+static ID3D11Device* g_gpuD3D = nullptr;
+static ID3D11DeviceContext* g_gpuCtx = nullptr;
+static IDCompositionDevice* g_gpuDev = nullptr;
+static IDCompositionTarget* g_gpuTarget = nullptr;
+static IDCompositionVisual* g_gpuRoot = nullptr;
+static IDCompositionEffectGroup* g_gpuFx = nullptr;
+static std::vector<IUnknown*> g_gpuParts;         // the visuals, surfaces, transforms and animations of a glide
+
+template <class T> static void GpuRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }
+static void GpuFreeParts() {
+    if (g_gpuRoot) g_gpuRoot->RemoveAllVisuals();
+    for (IUnknown* u : g_gpuParts) u->Release();
+    g_gpuParts.clear();
+}
+static void GpuShutdown() {
+    GpuFreeParts();
+    GpuRelease(g_gpuFx);
+    GpuRelease(g_gpuRoot);
+    GpuRelease(g_gpuTarget);
+    GpuRelease(g_gpuDev);
+    GpuRelease(g_gpuCtx);
+    GpuRelease(g_gpuD3D);
+    if (g_gpuDCompModule) { FreeLibrary(g_gpuDCompModule); g_gpuDCompModule = nullptr; }
+    if (g_gpuD3DModule) { FreeLibrary(g_gpuD3DModule); g_gpuD3DModule = nullptr; }
+}
+static void GpuFail(const wchar_t* what, HRESULT hr) {
+    FileLog(L"[DesktopEnhancer] Zoom glide on the graphics card: %s failed (0x%08X), drawn by the processor from now on",
+            what, (unsigned)hr);
+    g_gpuBroken = true;
+}
+// The devices and the target of the window (desktop thread, window just made).
+static bool GpuInit(HWND wnd) {
+    typedef HRESULT (WINAPI* D3D11CreateDevice_t)(IDXGIAdapter*, D3D_DRIVER_TYPE, HMODULE, UINT, const D3D_FEATURE_LEVEL*,
+                                                  UINT, UINT, ID3D11Device**, D3D_FEATURE_LEVEL*, ID3D11DeviceContext**);
+    typedef HRESULT (WINAPI* DCompositionCreateDevice_t)(IDXGIDevice*, REFIID, void**);
+    g_gpuD3DModule = LoadLibraryW(L"d3d11.dll");
+    g_gpuDCompModule = LoadLibraryW(L"dcomp.dll");
+    auto createD3D = g_gpuD3DModule ? (D3D11CreateDevice_t)(void*)GetProcAddress(g_gpuD3DModule, "D3D11CreateDevice") : nullptr;
+    auto createDComp = g_gpuDCompModule ? (DCompositionCreateDevice_t)(void*)GetProcAddress(g_gpuDCompModule, "DCompositionCreateDevice") : nullptr;
+    HRESULT hr = (createD3D && createDComp) ? S_OK : E_NOINTERFACE;
+    if (SUCCEEDED(hr)) hr = createD3D(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                                      nullptr, 0, D3D11_SDK_VERSION, &g_gpuD3D, nullptr, &g_gpuCtx);
+    IDXGIDevice* dxgi = nullptr;
+    if (SUCCEEDED(hr)) hr = g_gpuD3D->QueryInterface(__uuidof(IDXGIDevice), (void**)&dxgi);
+    if (SUCCEEDED(hr)) hr = createDComp(dxgi, __uuidof(IDCompositionDevice), (void**)&g_gpuDev);
+    if (dxgi) dxgi->Release();
+    if (SUCCEEDED(hr)) hr = g_gpuDev->CreateTargetForHwnd(wnd, TRUE, &g_gpuTarget);
+    if (SUCCEEDED(hr)) hr = g_gpuDev->CreateVisual(&g_gpuRoot);
+    if (SUCCEEDED(hr)) hr = g_gpuDev->CreateEffectGroup(&g_gpuFx);
+    if (SUCCEEDED(hr)) hr = g_gpuRoot->SetEffect(g_gpuFx);
+    if (SUCCEEDED(hr)) hr = g_gpuTarget->SetRoot(g_gpuRoot);
+    if (FAILED(hr)) {
+        GpuFail(L"starting DirectComposition", hr);
+        GpuShutdown();
+        return false;
+    }
+    return true;
+}
+// a to b in the time of the glide, eased out like ZoomGlideK: 1 - (1 - x)^3.
+static IDCompositionAnimation* GpuEaseOut(float a, float b) {
+    IDCompositionAnimation* an = nullptr;
+    if (FAILED(g_gpuDev->CreateAnimation(&an))) return nullptr;
+    g_gpuParts.push_back(an);
+    const double T = kZoomGlideMs / 1000.0, d = (double)b - (double)a;
+    an->AddCubic(0.0, a, (float)(3.0 * d / T), (float)(-3.0 * d / (T * T)), (float)(d / (T * T * T)));
+    an->End(T, b);
+    return an;
+}
+// One visual per icon: its picture, and its place and size from where it
+// starts to where it ends.
+static bool GpuBuild() {
+    GpuFreeParts();
+    HRESULT hr = S_OK;
+    int built = 0;
+    GdiFlush();
+    AcquireSRWLockShared(&g_zgLock);
+    for (const ZoomGlideItem& it : g_zgItems) {
+        DIBSECTION ds = {};
+        if (!it.bmp || it.side <= 0 || GetObjectW(it.bmp, sizeof(ds), &ds) != sizeof(ds) || !ds.dsBm.bmBits) continue;
+        IDCompositionSurface* surf = nullptr;
+        hr = g_gpuDev->CreateSurface(it.side, it.side, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED, &surf);
+        if (FAILED(hr)) break;
+        g_gpuParts.push_back(surf);
+        ID3D11Texture2D* tex = nullptr;
+        POINT at = {};
+        hr = surf->BeginDraw(nullptr, __uuidof(ID3D11Texture2D), (void**)&tex, &at);
+        if (FAILED(hr)) break;
+        D3D11_BOX box = { (UINT)at.x, (UINT)at.y, 0, (UINT)(at.x + it.side), (UINT)(at.y + it.side), 1 };
+        g_gpuCtx->UpdateSubresource(tex, 0, &box, ds.dsBm.bmBits, (UINT)it.side * 4, 0);   // premultiplied, top-down
+        tex->Release();
+        hr = surf->EndDraw();
+        if (FAILED(hr)) break;
+        IDCompositionVisual* v = nullptr;
+        IDCompositionScaleTransform* scale = nullptr;
+        hr = g_gpuDev->CreateVisual(&v);
+        if (FAILED(hr)) break;
+        g_gpuParts.push_back(v);
+        hr = g_gpuDev->CreateScaleTransform(&scale);
+        if (FAILED(hr)) break;
+        g_gpuParts.push_back(scale);
+        IDCompositionAnimation* ax = GpuEaseOut((float)(it.from.left - g_zgScreen.left), (float)(it.to.left - g_zgScreen.left));
+        IDCompositionAnimation* ay = GpuEaseOut((float)(it.from.top - g_zgScreen.top), (float)(it.to.top - g_zgScreen.top));
+        IDCompositionAnimation* as = GpuEaseOut((float)(it.from.right - it.from.left) / (float)it.side,
+                                                (float)(it.to.right - it.to.left) / (float)it.side);
+        if (!ax || !ay || !as) { hr = E_OUTOFMEMORY; break; }
+        scale->SetScaleX(as);
+        scale->SetScaleY(as);
+        v->SetContent(surf);
+        v->SetTransform(scale);
+        v->SetOffsetX(ax);
+        v->SetOffsetY(ay);
+        v->SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR);
+        hr = g_gpuRoot->AddVisual(v, TRUE, nullptr);   // on top: the later items over the earlier, as in GDI
+        if (FAILED(hr)) break;
+        built++;
+    }
+    ReleaseSRWLockShared(&g_zgLock);
+    if (SUCCEEDED(hr)) hr = g_gpuFx->SetOpacity(1.0f);
+    if (SUCCEEDED(hr)) hr = g_gpuDev->Commit();
+    if (SUCCEEDED(hr)) hr = g_gpuDev->WaitForCommitCompletion();   // on the screen before the window shows
+    if (SUCCEEDED(hr)) {
+        g_gpuAlpha = 255;
+        AcquireSRWLockExclusive(&g_zgLock);
+        g_zgStart = NowMs();                        // the compositor starts the motion now
+        ReleaseSRWLockExclusive(&g_zgLock);
+    }
+    if (FAILED(hr)) {
+        GpuFail(L"building the glide", hr);
+        return false;
+    }
+    return built > 0;
+}
+static void GpuRender(BYTE alpha) {
+    if (!g_gpuDev || g_gpuBroken.load()) return;
+    if (g_gpuBuild.exchange(false) && !GpuBuild()) return;
+    // The compositor plays the glide; only the opacity of the fade is set
+    // here, and set again after a fade a new glide interrupted.
+    if (alpha == g_gpuAlpha) return;
+    if (SUCCEEDED(g_gpuFx->SetOpacity(alpha / 255.0f)) && SUCCEEDED(g_gpuDev->Commit())) g_gpuAlpha = alpha;
+}
+
+// Draws the frame of now into the canvas and puts it on the window
+// (g_zgDrawLock held).
+static BYTE g_zgLastAlpha = 255;
+static void ZoomGlideDrawLocked(BYTE alpha) {
+    if (!g_zgDC || !g_zgBits || !g_zgSrcDC || !g_zgWnd) return;
+    g_zgLastAlpha = alpha;
+    {
+        int W = g_zgScreen.right - g_zgScreen.left, H = g_zgScreen.bottom - g_zgScreen.top;
+        memset(g_zgBits, 0, (size_t)W * (size_t)H * 4);
+        AcquireSRWLockShared(&g_zgLock);
+        float k = ZoomGlideK(NowMs() - g_zgStart);
+        BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+        for (const ZoomGlideItem& it : g_zgItems) {
+            if (!it.bmp) continue;
+            RECT r = LerpRect(it.from, it.to, k);
+            HGDIOBJ old = SelectObject(g_zgSrcDC, it.bmp);
+            AlphaBlend(g_zgDC, r.left - g_zgScreen.left, r.top - g_zgScreen.top, r.right - r.left, r.bottom - r.top,
+                       g_zgSrcDC, 0, 0, it.side, it.side, bf);
+            SelectObject(g_zgSrcDC, old);
+        }
+        ReleaseSRWLockShared(&g_zgLock);
+        GdiFlush();
+        POINT dst = { g_zgScreen.left, g_zgScreen.top };
+        SIZE size = { W, H };
+        POINT src = { 0, 0 };
+        BLENDFUNCTION wb = { AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA };
+        static int s_fails = 0;
+        // The same position and size on every frame: without them the window
+        // keeps showing its first frame (the call succeeds, nothing changes).
+        if (!UpdateLayeredWindow(g_zgWnd, NULL, &dst, &size, g_zgDC, &src, 0, &wb, ULW_ALPHA) && s_fails++ < 3) {
+            FileLog(L"[DesktopEnhancer] Zoom glide: UpdateLayeredWindow failed (%u)", GetLastError());
+        }
+    }
+}
+static void ZoomGlideRender(BYTE alpha) {
+    AcquireSRWLockExclusive(&g_zgDrawLock);
+    if (g_zgGpu.load()) GpuRender(alpha);
+    else ZoomGlideDrawLocked(alpha);
+    ReleaseSRWLockExclusive(&g_zgDrawLock);
+}
+
+static DWORD WINAPI ZoomGlideThreadProc(LPVOID) {
+    while (!g_zgStop.load()) {
+        WaitForSingleObject(g_zgEvent, INFINITE);
+        double waitStart = NowMs(), fadeStart = 0;
+        int frames = 0;
+        double first = NowMs(), worst = 0, prev = first, drawWorst = 0, drawSum = 0;
+        int kW = 0, kH = 0;
+        while (!g_zgStop.load()) {
+            int st = g_zgState.load();
+            if (st == 0) break;
+            double now = NowMs();
+            if (st == 1) {
+                double d0 = NowMs();
+                ZoomGlideRender(255);
+                double d = NowMs() - d0;
+                drawSum += d;
+                if (d > drawWorst) drawWorst = d;
+                kW = g_zgScreen.right - g_zgScreen.left; kH = g_zgScreen.bottom - g_zgScreen.top;
+                frames++;
+                double t;
+                AcquireSRWLockShared(&g_zgLock);
+                t = now - g_zgStart;
+                ReleaseSRWLockShared(&g_zgLock);
+                if (t >= kZoomGlideMs) {
+                    int expect = 1;
+                    if (g_zgState.compare_exchange_strong(expect, 2)) {
+                        waitStart = now;
+                        PostMessageW(g_zgListView, g_zgMsg, g_zgSecond.load() ? 3 : 1, 0);
+                    }
+                }
+            } else if (st == 2) {
+                if (g_zgPainted.load() || now - waitStart > kZoomWaitMaxMs) {
+                    int expect = 2;
+                    if (g_zgState.compare_exchange_strong(expect, 3)) fadeStart = now;
+                }
+            } else if (st == 3) {
+                double a = 1.0 - (now - fadeStart) / kZoomFadeMs;
+                if (a <= 0.0) {
+                    ZoomGlideRender(0);
+                    int expect = 3;
+                    if (g_zgState.compare_exchange_strong(expect, 0)) {
+                        PostMessageW(g_zgListView, g_zgMsg, 2, 0);
+                        if (g_settings.debug_perf) {
+                            FileLog(L"[DesktopEnhancer] Zoom glide: %d frames, worst gap while moving %.0f ms, "
+                                    L"drawing %.1f ms a frame (worst %.1f), canvas %dx%d, %.0f ms in all%s",
+                                    frames, worst, frames ? drawSum / frames : 0.0, drawWorst, kW, kH, now - first,
+                                    g_zgGpu.load() ? L" (graphics card)" : L"");
+                        }
+                    }
+                    break;
+                }
+                ZoomGlideRender((BYTE)(a * 255.0));
+                frames++;
+            }
+            double gap = now - prev;
+            if (st != 2 && gap > worst) worst = gap;
+            prev = now;
+            double before = NowMs();
+            if (FAILED(DwmFlush()) || NowMs() - before < 3.0) Sleep(8);
+        }
+    }
+    return 0;
+}
+
+// The rectangle the icons cover, from where they start to where they end (a
+// few pixels more for the rounding of the motion).
+static RECT GlideBounds(const std::vector<ZoomGlideItem>& items) {
+    RECT u = {};
+    for (const ZoomGlideItem& it : items) {
+        if (!it.bmp) continue;
+        RECT a = it.from, b = it.to;
+        if (IsRectEmpty(&u)) u = a; else UnionRect(&u, &u, &a);
+        UnionRect(&u, &u, &b);
+    }
+    InflateRect(&u, 4, 4);
+    return u;
+}
+
+// The window and its canvas cover only the rectangle of the icons (want),
+// inside the ListView: at 4K a canvas of the whole screen was 33 MB a frame.
+static bool EnsureZoomGlideWindow(HWND lv, const RECT& want) {
+    RECT lr = {}, wr = {};
+    GetWindowRect(lv, &lr);
+    if (!IntersectRect(&wr, &want, &lr)) return false;
+    int W = wr.right - wr.left, H = wr.bottom - wr.top;
+    if (W <= 0 || H <= 0) return false;
+    // A switch of zoom_gpu takes a new window (between glides).
+    bool wantGpu = g_settings.zoom_gpu && !g_gpuBroken;
+    if (g_zgWnd && IsWindow(g_zgWnd) && wantGpu != g_zgGpu.load() && g_zgState.load() == 0) {
+        AcquireSRWLockExclusive(&g_zgDrawLock);
+        GpuShutdown();
+        g_zgGpu.store(false);
+        ReleaseSRWLockExclusive(&g_zgDrawLock);
+        DestroyWindow(g_zgWnd);
+        g_zgWnd = nullptr;
+    }
+    if (!g_zgWnd || !IsWindow(g_zgWnd)) {
+        if (wantGpu && EnsureMarqueeClass()) {
+            // No redirection bitmap: the window shows only its visuals.
+            g_zgWnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                                      kMarqueeClass, L"", WS_POPUP, 0, 0, 0, 0, GetAncestor(lv, GA_ROOT), NULL,
+                                      (HINSTANCE)&__ImageBase, NULL);
+            if (g_zgWnd && GpuInit(g_zgWnd)) {
+                g_zgGpu.store(true);
+            } else if (g_zgWnd) {
+                DestroyWindow(g_zgWnd);
+                g_zgWnd = nullptr;
+            }
+        }
+        if (!g_zgWnd) {
+            HWND om = g_om.overlay;
+            g_om.overlay = nullptr;         // EnsureMarqueeOverlay makes a new window of the class
+            g_zgWnd = EnsureMarqueeOverlay(lv);
+            g_om.overlay = om;
+        }
+        if (!g_zgWnd) return false;
+    }
+    if (g_zgGpu.load()) {
+        // The window of the visuals covers the whole ListView and does not
+        // move with the glide (with no redirection bitmap its size costs
+        // nothing), so no visual shows against another origin; no canvas.
+        AcquireSRWLockExclusive(&g_zgDrawLock);
+        bool place = !EqualRect(&lr, &g_zgScreen);
+        g_zgScreen = lr;
+        ReleaseSRWLockExclusive(&g_zgDrawLock);
+        if (place) SetWindowPos(g_zgWnd, NULL, lr.left, lr.top, lr.right - lr.left, lr.bottom - lr.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    } else {
+        AcquireSRWLockExclusive(&g_zgDrawLock);
+        if (!g_zgSrcDC) g_zgSrcDC = CreateCompatibleDC(NULL);
+        if (!g_zgBmp || !EqualRect(&wr, &g_zgScreen)) {
+            if (g_zgDC) { SelectObject(g_zgDC, g_zgOldBmp); DeleteDC(g_zgDC); g_zgDC = nullptr; }
+            if (g_zgBmp) { DeleteObject(g_zgBmp); g_zgBmp = nullptr; }
+            BITMAPINFO bi = {};
+            bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+            bi.bmiHeader.biWidth = W;
+            bi.bmiHeader.biHeight = -H;
+            bi.bmiHeader.biPlanes = 1;
+            bi.bmiHeader.biBitCount = 32;
+            void* bits = nullptr;
+            g_zgBmp = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+            if (g_zgBmp) {
+                g_zgDC = CreateCompatibleDC(NULL);
+                g_zgOldBmp = SelectObject(g_zgDC, g_zgBmp);
+                g_zgBits = (DWORD*)bits;
+                g_zgScreen = wr;
+                // The new place goes to the window here, on the desktop thread:
+                // moved by the glide thread, the window would wait for this
+                // thread (WM_WINDOWPOSCHANGING) while that thread holds the lock
+                // this one waits for.
+                ZoomGlideDrawLocked(g_zgLastAlpha);
+            }
+        }
+        bool ok = g_zgBmp && g_zgDC && g_zgSrcDC;
+        ReleaseSRWLockExclusive(&g_zgDrawLock);
+        if (!ok) return false;
+    }
+    if (!g_zgMsg) g_zgMsg = RegisterWindowMessageW(L"DesktopIconEnhancer.ZoomGlide");
+    if (!g_zgThread) {
+        g_zgStop.store(false);
+        g_zgEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+        if (g_zgEvent) g_zgThread = CreateThread(NULL, 0, ZoomGlideThreadProc, NULL, 0, NULL);
+        if (!g_zgThread) return false;
+        // A frame takes a few ms, but the threads of the shell fill the CPU
+        // while it builds the image list of the new size: the glide goes first.
+        SetThreadPriority(g_zgThread, THREAD_PRIORITY_HIGHEST);
+    }
+    return true;
+}
+
+// Before the zoom (desktop thread): the icons where they are now. A zoom during
+// a glide goes on from where the gliding icons are.
+static void ZoomGlideCapture(HWND lv) {
+    FreeGlideItems(g_zgBefore);
+    g_zgBeforeSide = 0;
+    if (!g_settings.zoom_transition || !lv) return;
+    g_zgBeforeSide = GetCurrentDesktopIconSize(lv);
+    if (g_zgState.load() != 0) {
+        double now = NowMs();
+        AcquireSRWLockShared(&g_zgLock);
+        float k = ZoomGlideK(now - g_zgStart);
+        for (const ZoomGlideItem& it : g_zgItems) {
+            ZoomGlideItem b = it;
+            b.from = LerpRect(it.from, it.to, k);
+            b.bmp = CopyIconDib(it.bmp, it.side);
+            g_zgBefore.push_back(b);
+        }
+        ReleaseSRWLockShared(&g_zgLock);
+        return;
+    }
+    int n = (int)SendMessageW(lv, LVM_GETITEMCOUNT, 0, 0);
+    for (int i = 0; i < n; i++) {
+        ZoomGlideItem b = {};
+        HBITMAP src = i < (int)g_drawnIcon.size() ? g_drawnIcon[(size_t)i] : nullptr;
+        bool alive = false;
+        if (src) for (const CachedIcon& c : g_iconCache) if (c.bmp == src) { alive = true; break; }
+        if (alive && ItemImageScreenRect(lv, i, &b.from)) {
+            b.side = g_drawnSide[(size_t)i];
+            b.bmp = CopyIconDib(src, b.side);
+            GetDesktopItemName(lv, i, &b.name);
+        }
+        g_zgBefore.push_back(b);            // one per index, empty when not known
+    }
+}
+
+// After the zoom (desktop thread): the new rectangles, then the glide.
+// The icon layer: the DefView, a layered child window over the wallpaper (its
+// own window, behind). Made transparent while the glide shows the icons, the
+// old icons leave at once and the wallpaper, live, shows in their place; it is
+// a change of the compositor, so no paint is needed (the shell holds the paint
+// of the ListView while it rebuilds the view, 200-400 ms). Never left hidden:
+// shown when the ListView draws the icons again, at the end of the glide, at
+// unload, and at most 6 s later by a timer.
+static HWND g_zgLayerWnd = nullptr;
+static COLORREF g_zgLayerKey = 0;
+static BYTE g_zgLayerAlpha = 255;
+static DWORD g_zgLayerFlags = 0;
+static const UINT_PTR kZoomLayerTimer = 0x200E;
+static void ZoomLayerShow() {
+    HWND dv = g_zgLayerWnd;
+    if (!dv) return;
+    g_zgLayerWnd = nullptr;
+    if (g_hwndListView) KillTimer(g_hwndListView, kZoomLayerTimer);
+    COLORREF key = 0;
+    BYTE a = 0;
+    DWORD fl = 0;
+    // Put back only the value the mod set (the shell may have set its own).
+    if (IsWindow(dv) && GetLayeredWindowAttributes(dv, &key, &a, &fl) && a == 0)
+        SetLayeredWindowAttributes(dv, g_zgLayerKey, g_zgLayerAlpha, g_zgLayerFlags);
+}
+static void CALLBACK ZoomLayerTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
+    KillTimer(hwnd, id);
+    ZoomLayerShow();
+}
+static void ZoomLayerHide(HWND lv) {
+    if (g_zgLayerWnd || !lv) return;
+    HWND dv = GetParent(lv);
+    COLORREF key = 0;
+    BYTE a = 0;
+    DWORD fl = 0;
+    // Only a layer by alpha (Windows 11): elsewhere the ghost stays as it was.
+    if (!dv || !(GetWindowLongW(dv, GWL_EXSTYLE) & WS_EX_LAYERED)) return;
+    if (!GetLayeredWindowAttributes(dv, &key, &a, &fl) || !(fl & LWA_ALPHA) || a == 0) return;
+    if (!SetLayeredWindowAttributes(dv, key, 0, fl)) return;
+    g_zgLayerWnd = dv;
+    g_zgLayerKey = key;
+    g_zgLayerAlpha = a;
+    g_zgLayerFlags = fl;
+    SetTimer(lv, kZoomLayerTimer, 6000, ZoomLayerTimerProc);
+}
+static void ZoomGlideStart(HWND lv) {
+    if (g_zgBefore.empty()) return;
+    int side = GetCurrentDesktopIconSize(lv);
+    if (side == g_zgBeforeSide) { FreeGlideItems(g_zgBefore); return; }
+    std::vector<ZoomGlideItem> items;
+    for (size_t i = 0; i < g_zgBefore.size(); i++) {
+        ZoomGlideItem b = g_zgBefore[i];
+        if (b.bmp && ItemImageScreenRect(lv, (int)i, &b.to)) items.push_back(b);
+        else if (b.bmp) DeleteObject(b.bmp);
+    }
+    g_zgBefore.clear();
+    if (items.empty() || !EnsureZoomGlideWindow(lv, GlideBounds(items))) { FreeGlideItems(items); return; }
+    g_zgListView = lv;
+    g_zgCount = (int)SendMessageW(lv, LVM_GETITEMCOUNT, 0, 0);
+    AcquireSRWLockExclusive(&g_zgLock);
+    FreeGlideItems(g_zgItems);
+    g_zgItems.swap(items);
+    g_zgStart = NowMs();
+    ReleaseSRWLockExclusive(&g_zgLock);
+    g_zgPainted.store(false);
+    g_zgSecond.store(false);
+    KillTimer(lv, kZoomPaintTimer);
+    g_zgHideItems.store(true);
+    bool wasIdle = g_zgState.exchange(1) == 0;
+    g_gpuBuild.store(true);
+    ZoomGlideRender(255);                   // the first frame (and the new place) from this thread
+    if (g_zgGpu.load() && g_gpuBroken.load()) {
+        // The graphics card failed: no glide this time, the processor draws
+        // the next one (the window is switched while no glide runs).
+        g_zgState.store(0);
+        g_zgHideItems.store(false);
+        ShowWindow(g_zgWnd, SW_HIDE);
+        InvalidateRect(lv, NULL, TRUE);
+        return;
+    }
+    if (wasIdle || !IsWindowVisible(g_zgWnd)) {
+        HWND root = GetAncestor(lv, GA_ROOT);
+        HWND above = root ? GetWindow(root, GW_HWNDPREV) : NULL;
+        while (above && (above == g_zgWnd || above == g_liftWnd || above == g_om.overlay)) above = GetWindow(above, GW_HWNDPREV);
+        SetWindowPos(g_zgWnd, above ? above : HWND_TOP, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+    // The old icons leave at once (no ghost under the glide): the layer of
+    // the icons is transparent until the ListView draws them again.
+    ZoomLayerHide(lv);
+    SetEvent(g_zgEvent);
+    InvalidateRect(lv, NULL, TRUE);
+}
+
+static void CALLBACK ZoomGlideRevealTimerProc(HWND hwnd, UINT, UINT_PTR, DWORD);
+
+// The refresh can put the icons in other places: each one glides, by its name,
+// from where the first glide left it to where it is now. True if one moves.
+static bool ZoomGlideRetarget(HWND lv) {
+    // An auto-arranged list lays the items out when it paints: a paint first
+    // (the items still hidden), then the rectangles are the ones it will draw.
+    InvalidateRect(lv, NULL, TRUE);
+    UpdateWindow(lv);
+    int n = (int)SendMessageW(lv, LVM_GETITEMCOUNT, 0, 0);
+    std::unordered_map<std::wstring, std::vector<int>> byName;
+    for (int i = n - 1; i >= 0; i--) {
+        std::wstring name;
+        if (GetDesktopItemName(lv, i, &name) && !name.empty()) byName[name].push_back(i);
+    }
+    bool moved = false;
+    AcquireSRWLockExclusive(&g_zgLock);
+    for (ZoomGlideItem& it : g_zgItems) {
+        it.from = it.to;
+        auto f = byName.find(it.name);
+        if (it.name.empty() || f == byName.end() || f->second.empty()) continue;
+        int i = f->second.back();
+        f->second.pop_back();
+        RECT nr = {};
+        if (!ItemImageScreenRect(lv, i, &nr)) continue;
+        if (!EqualRect(&nr, &it.from)) moved = true;
+        it.to = nr;
+    }
+    RECT need = GlideBounds(g_zgItems);
+    if (moved) g_zgStart = NowMs();
+    ReleaseSRWLockExclusive(&g_zgLock);
+    // Only while the glide waits for the paint: a window already fading is not
+    // made opaque again (the switch back to gliding fails then anyway).
+    if (!moved || g_zgState.load() != 2) return moved;
+    g_gpuBuild.store(true);                     // new paths for the visuals
+    RECT lr = {}, both = {};
+    GetWindowRect(lv, &lr);
+    IntersectRect(&need, &need, &lr);
+    UnionRect(&both, &need, &g_zgScreen);
+    if (!EqualRect(&both, &g_zgScreen) && EnsureZoomGlideWindow(lv, both)) {
+        ZoomGlideRender(255);               // the larger window placed from this thread (the glide thread waits)
+    }
+    return moved;
+}
+
+static void CALLBACK ZoomGlidePaintTimerProc(HWND hwnd, UINT, UINT_PTR, DWORD);
+// The ListView draws the icons again under the window, which fades once the
+// icons are drawn (or at most 1.5 s later).
+static void ZoomGlideUnhide(HWND lv) {
+    ZoomLayerShow();                        // under the window, which fades once the icons are drawn
+    g_zgHideItems.store(false);
+    g_zgDrawsAtReveal = g_zgItemDraws.load();
+    g_zgRevealMs = NowMs();
+    InvalidateRect(lv, NULL, TRUE);
+    UpdateWindow(lv);
+    SetTimer(lv, kZoomPaintTimer, 30, ZoomGlidePaintTimerProc);
+}
+static void CALLBACK ZoomGlidePaintTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
+    if (g_zgState.load() != 2) { KillTimer(hwnd, id); return; }
+    int draws = g_zgItemDraws.load() - g_zgDrawsAtReveal;
+    double waited = NowMs() - g_zgRevealMs;
+    if (draws < g_zgCount * 9 / 10 && waited < 1500.0) return;
+    KillTimer(hwnd, id);
+    g_zgPainted.store(true);
+}
+
+// The glide is done: the ListView draws the icons again once the refresh of
+// the zoom has emptied and filled the desktop (or at most 3.5 s later).
+static void ZoomGlideTryReveal(HWND lv) {
+    KillTimer(lv, kZoomRevealTimer);
+    if (g_zgState.load() != 2) return;      // a new zoom started another glide
+    double now = NowMs();
+    int n = (int)SendMessageW(lv, LVM_GETITEMCOUNT, 0, 0);
+    bool refreshed = g_zoomRefreshPostedMs < g_zgStart - 50.0 ||          // no refresh for this zoom
+                     now - g_zoomRefreshPostedMs > 150.0;                // handled before this timer
+    bool ready = !g_zoomRefreshPending && refreshed && n == g_zgCount && now - g_zgLastItemChangeMs > 300.0;
+    if (!ready && now - g_zgGlideDoneMs >= 3500.0) {
+        FileLog(L"[DesktopEnhancer] Zoom glide: not ready (pending %d, refresh %.0f ms ago, items %d of %d, last change %.0f ms ago)",
+                g_zoomRefreshPending ? 1 : 0, now - g_zoomRefreshPostedMs, n, g_zgCount, now - g_zgLastItemChangeMs);
+    }
+    if (!ready && now - g_zgGlideDoneMs < 3500.0) {
+        SetTimer(lv, kZoomRevealTimer, 60, ZoomGlideRevealTimerProc);
+        return;
+    }
+    bool moved = ZoomGlideRetarget(lv);
+    int expect = 2;
+    if (moved) {
+        g_zgSecond.store(true);
+        if (g_zgState.compare_exchange_strong(expect, 1)) return;   // the thread glides on
+        g_zgSecond.store(false);
+    }
+    ZoomGlideUnhide(lv);
+}
+static void CALLBACK ZoomGlideRevealTimerProc(HWND hwnd, UINT, UINT_PTR, DWORD) { ZoomGlideTryReveal(hwnd); }
+
+// The messages of the glide thread, on the desktop thread.
+static void ZoomGlideMessage(HWND lv, WPARAM step) {
+    if (step == 1) {
+        if (g_zgState.load() != 2) return;   // a new zoom started another glide
+        g_zgGlideDoneMs = NowMs();
+        ZoomGlideTryReveal(lv);
+        return;
+    }
+    if (step == 3) {
+        if (g_zgState.load() != 2 || !g_zgSecond.load()) return;
+        g_zgSecond.store(false);
+        ZoomGlideUnhide(lv);
+        return;
+    }
+    if (step == 2) {
+        if (g_zgState.load() != 0) return;
+        ZoomLayerShow();
+        g_zgHideItems.store(false);
+        if (g_zgWnd) ShowWindow(g_zgWnd, SW_HIDE);
+        AcquireSRWLockExclusive(&g_zgLock);
+        FreeGlideItems(g_zgItems);
+        ReleaseSRWLockExclusive(&g_zgLock);
+    }
+}
+
+static void ZoomGlideTeardown() {
+    if (g_zgThread) {
+        g_zgState.store(0);
+        g_zgStop.store(true);
+        SetEvent(g_zgEvent);
+        WaitForSingleObject(g_zgThread, INFINITE);
+        CloseHandle(g_zgThread);
+        CloseHandle(g_zgEvent);
+        g_zgThread = nullptr;
+        g_zgEvent = nullptr;
+    }
+    g_zgHideItems.store(false);
+    ZoomLayerShow();
+    GpuShutdown();
+    g_zgGpu.store(false);
+    if (g_zgWnd) { DestroyWindow(g_zgWnd); g_zgWnd = nullptr; }
+    FreeGlideItems(g_zgItems);
+    FreeGlideItems(g_zgBefore);
+    if (g_zgDC) { SelectObject(g_zgDC, g_zgOldBmp); DeleteDC(g_zgDC); g_zgDC = nullptr; }
+    if (g_zgBmp) { DeleteObject(g_zgBmp); g_zgBmp = nullptr; }
+    if (g_zgSrcDC) { DeleteDC(g_zgSrcDC); g_zgSrcDC = nullptr; }
+    g_zgBits = nullptr;
+    SetRectEmpty(&g_zgScreen);
+}
+
 LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR) {
-    switch (uMsg) {
+    if (uMsg == LVM_INSERTITEMW || uMsg == LVM_INSERTITEMA || uMsg == LVM_DELETEITEM || uMsg == LVM_DELETEALLITEMS) {
+        g_zgLastItemChangeMs = NowMs();
+        g_indexIdentity.clear();
+        g_drawnBlank.clear();                   // the indexes change
+    } else if (uMsg == WM_SETREDRAW || uMsg == LVM_SETITEMPOSITION || uMsg == LVM_SETITEMPOSITION32) {
+        g_zgLastItemChangeMs = NowMs();
+    }
+    if (g_zoomListSuspect && NowMs() >= g_zoomSettleUntil && g_zoomSettleStep >= (int)ARRAYSIZE(kZoomSettleDelays)) {
+        bool image = uMsg == LVM_INSERTITEMW || uMsg == LVM_INSERTITEMA || uMsg == LVM_UPDATE || uMsg == LVM_REDRAWITEMS;
+        if ((uMsg == LVM_SETITEMW || uMsg == LVM_SETITEMA) && lParam && (((const LVITEMW*)lParam)->mask & LVIF_IMAGE)) image = true;
+        if (image) RequestZoomRefresh(hWnd, L"an item changed");
+    }    switch (uMsg) {
         case LVM_SETITEMW: case LVM_SETITEMA: case LVM_SETITEMTEXTW: case LVM_SETITEMTEXTA:
         case LVM_INSERTITEMW: case LVM_INSERTITEMA: case LVM_DELETEITEM: case LVM_DELETEALLITEMS:
         case LVM_SETIMAGELIST: case LVM_UPDATE: case LVM_REDRAWITEMS: case LVM_SETITEMCOUNT:
@@ -4488,6 +7199,7 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam
     const bool perf = g_settings.debug_perf;
     double t0 = perf ? QpcMs() : 0;
     RECT ur = {};
+    if (uMsg == WM_PAINT) ExpandDragPaint(hWnd);
     bool paint = uMsg == WM_PAINT && GetUpdateRect(hWnd, &ur, FALSE);
     RECT prevPaint = g_lvPaintRect;
     bool prevRgnValid = g_lvPaintRgnValid;
@@ -4508,7 +7220,11 @@ LRESULT CALLBACK DesktopListViewSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam
                     paint ? L"WM_PAINT" : L"WM_PRINTCLIENT", ur.left, ur.top, ur.right, ur.bottom);
         }
     }
+    bool dragPerf = paint && g_settings.debug_perf && g_isDragging.load();
+    double dp0 = dragPerf ? QpcMs() : 0;
+    int items0 = g_dragPerfItemsNow;
     LRESULT r = DesktopListViewSubclassInner(hWnd, uMsg, wParam, lParam);
+    if (dragPerf) DragPerfPaint(QpcMs() - dp0, g_dragPerfItemsNow - items0);
     if (paint || print) {
         g_lvPaintRect = prevPaint;
         g_lvPaintRgnValid = false;              // a nested paint changed the region: not reused
@@ -4651,6 +7367,15 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
     // "DesktopIconEnhancer.ImagesChanged", posted by a mod that changed what
     // the image list draws (the badges): the finished icons are
     // made again, without an F5 that would make the shell reorder the items.
+    static const UINT kGrowMsg = RegisterWindowMessageW(L"DesktopIconEnhancer.GrowToMin");
+    if (uMsg == kGrowMsg && kGrowMsg) {
+        GrowToMinIconSize(hWnd);
+        return 0;
+    }
+    if (g_zgMsg && uMsg == g_zgMsg) {
+        ZoomGlideMessage(hWnd, wParam);
+        return 0;
+    }
     static const UINT kImagesChangedMsg = RegisterWindowMessageW(L"DesktopIconEnhancer.ImagesChanged");
     if (uMsg == kImagesChangedMsg && kImagesChangedMsg) {
         g_renderGeneration.fetch_add(1);
@@ -4716,6 +7441,7 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
         }
 
         case LVM_HITTEST: {
+            if (t_nativeHitTest) break;
             if (g_settings.block_drag_open_with && g_isDragging.load() && lParam) {
                 LPLVHITTESTINFO pht = (LPLVHITTESTINFO)lParam;
                 pht->iItem = -1;
@@ -4731,9 +7457,27 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
                 // takes a drop (a folder, the Recycle Bin): a drop there is the
                 // shell's (see Hook_DesktopDrop).
                 LPLVITEM hi = (LPLVITEM)lParam;
+                if ((hi->stateMask & LVIS_DROPHILITED) && (hi->state & LVIS_DROPHILITED) && (int)wParam >= 0) {
+                    POINT cp;
+                    int under = -1;
+                    if (GetCursorPos(&cp) && ScreenToClient(hWnd, &cp) && OnHiddenNameOnly(hWnd, cp, &under) && under == (int)wParam) {
+                        hi->state &= ~LVIS_DROPHILITED;      // not a drop into it: the push goes on
+                        hi->stateMask &= ~LVIS_DROPHILITED;
+                        g_refusedHilite = (int)wParam;       // taken when the cursor reaches its icon
+                    }
+                }
+                if ((hi->stateMask & LVIS_DROPHILITED) && !(hi->state & LVIS_DROPHILITED) &&
+                    ((int)wParam == g_refusedHilite || (int)wParam == -1)) {
+                    g_refusedHilite = -1;
+                }
                 if (hi->stateMask & LVIS_DROPHILITED) {
+                    int before = g_dropHilite;
                     if (hi->state & LVIS_DROPHILITED) g_dropHilite = (int)wParam;
                     else if ((int)wParam == g_dropHilite || (int)wParam == -1) g_dropHilite = -1;
+                    if ((before >= 0) != (g_dropHilite >= 0) && g_dragItemIdx >= 0) {
+                        RetargetSlide();          // the push pauses or comes back
+                        RepaintSlide(hWnd);
+                    }
                 }
             }
             if (g_settings.block_drag_open_with && g_isDragging.load() && lParam) {
@@ -4809,6 +7553,7 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
                 }
             }
             TazoOnMouseMove(hWnd, lParam);
+            AltSpinMouseMove(hWnd, lParam);
             {
                 LPARAM moved = RemapHiddenNamePoint(hWnd, lParam);
                 if (moved != lParam) return DefSubclassProc(hWnd, uMsg, wParam, moved);
@@ -4821,17 +7566,17 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
         case WM_MBUTTONDOWN:
         case WM_KEYDOWN: {
             RecordDesktopActivity();
+            // The B and A that end the secret sequence do not reach the
+            // ListView (it would select an icon by its first letter).
+            if (uMsg == WM_KEYDOWN && pad::KeySequence(hWnd, wParam, lParam)) return 0;
             break;
         }
 
+        case WM_CHAR:
+            if (pad::KeySequenceEatsChar(wParam)) return 0;
+            break;
+
         case WM_MOUSEWHEEL: {
-            if (!(wParam & MK_CONTROL) && g_settings.tazo_enable && g_settings.tazo_spin) {
-                int hot = (int)SendMessageW(hWnd, LVM_GETHOTITEM, 0, 0);
-                if (hot >= 0) {
-                    StartSpin(hWnd, hot, (short)HIWORD(wParam) > 0 ? -1 : 1);
-                    return 0;
-                }
-            }
             if (IsFakeZoomWheel(wParam, L"ListView")) return 0;
             if ((wParam & MK_CONTROL) && g_settings.clamp_zoom) {
                 short zDelta = (short)HIWORD(wParam);
@@ -4839,12 +7584,17 @@ static LRESULT DesktopListViewSubclassInner2(HWND hWnd, UINT uMsg, WPARAM wParam
                     return 0; // Clamped! Suppress zoom expansion
                 }
             }
+            if (ZoomDownBlockedAtMin(hWnd, wParam)) return 0;
+            bool glide = (wParam & MK_CONTROL) && !g_selfZoom.load();
+            if (glide) ZoomGlideCapture(hWnd);
 
             LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
 
             // The grid of the new icon size (the gap stays the same)
             if (wParam & MK_CONTROL) {
                 ApplyVerticalSpacing(hWnd);
+                GrowToMinIconSize(hWnd);
+                if (glide) ZoomGlideStart(hWnd);
             }
             return res;
         }
@@ -4870,16 +7620,22 @@ static const double kDispTtlMs = 400.0;
 static const UINT kDispMask = LVIF_TEXT | LVIF_IMAGE | LVIF_STATE | LVIF_INDENT;
 // The key is the item index (the shell gives no item identity: lParam is 0).
 // The shell renumbers the items when it places a drop, without a message the
-// cache would see: from the start of a drag until a moment after the drop the
-// cache is off and empty (see DispCacheOff), so an index never gives the
-// picture of another icon.
+// cache would see: from the drop until a moment after it the cache is off and
+// empty (see DispCacheOff), so an index never gives the picture of another
+// icon. Before the drop the indexes do not change: the cache works during the
+// drag, where the slide repaints the most.
 static double g_dispOffUntil = 0;
-static bool g_dispOffDrag = false;          // off for the whole drag
+static bool g_dispOffDrag = false;          // off from the drop to the end of the drag
 static unsigned long long DispKey(const LVITEMW& it) {
     return ((unsigned long long)(unsigned)it.iItem << 32) ^ ((unsigned long long)(it.iSubItem & 0xFF) << 24) ^
            ((unsigned long long)(it.mask & 0xFFF) << 12) ^ (unsigned long long)(it.stateMask & 0xFFF);
 }
 static bool DispCacheOff() { return g_dispOffDrag || NowMs() < g_dispOffUntil; }
+static void DropSettled() {
+    double soon = NowMs() + 100.0;
+    if (g_dispOffUntil > soon) g_dispOffUntil = soon;
+    if (g_noSkipUntil > soon) g_noSkipUntil = soon;
+}
 static bool DispCacheGet(NMLVDISPINFOW* di) {
     LVITEMW& it = di->item;
     if (DispCacheOff()) return false;
@@ -4913,9 +7669,16 @@ static void DispCacheClear() { g_dispCache.clear(); }
 // Called at the start of a drag (on = true) and at its end (on = false).
 static void DispCacheDrag(bool on) {
     g_dispCache.clear();
-    g_dispOffDrag = on;
+    g_dispOffDrag = false;
     if (!on) g_dispOffUntil = NowMs() + 2000.0;    // the shell places the drop a moment later
     g_lastSelected = -1;                           // the indexes change with a drop
+}
+// Called when a drop starts: the shell renumbers the items from here on.
+static void DispCacheDropStarts() {
+    g_dispCache.clear();
+    // (The map item number -> icon needs no clear here: it is read only while
+    // a zoom settles, and a zoom clears it when it starts.)
+    g_dispOffDrag = true;
 }
 // A new selection: the glide starts when it is a neighbor of the selection
 // before (one cell away, diagonals too), never around a drag.
@@ -4986,20 +7749,29 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
                 }
                 return 0;
             }
-            if (wParam == TIMER_DRAG_ANIM) {
-                if (g_hwndListView && IsWindow(g_hwndListView) && g_isDragging.load()) {
-                    RepaintSlide(g_hwndListView);
-                }
-                if (!g_isDragging.load() || SlideProgress(NowMs()) >= 1.0f) {
-                    g_slideRunning = false;
-                    KillTimer(hWnd, TIMER_DRAG_ANIM);
-                }
+            if (wParam == TIMER_DRAG_ANIM) {     // the springs run on the frame clock
+                KillTimer(hWnd, TIMER_DRAG_ANIM);
                 return 0;
             }
             if (wParam == TIMER_DRAG_VISUAL) {
                 if (g_isDragging.load() && g_settings.live_drag_push && g_hwndListView) {
                     POINT pt = {};
                     if (GetCursorPos(&pt)) {
+                        if (g_dropHilite >= 0) {
+                            // The shell may leave a folder without clearing its
+                            // highlight here: the cursor outside it ends the pause.
+                            RECT hb = {};
+                            hb.left = LVIR_BOUNDS;
+                            POINT cp = pt;
+                            ScreenToClient(g_hwndListView, &cp);
+                            if (SendMessageW(g_hwndListView, LVM_GETITEMRECT, g_dropHilite, (LPARAM)&hb) && !PtInRect(&hb, cp)) {
+                                static int s_leftLogs = 0;
+                                if (s_leftLogs < 3) { s_leftLogs++; FileLog(L"[DesktopEnhancer] Drag: the cursor left item %d, the push comes back", g_dropHilite); }
+                                g_dropHilite = -1;
+                                RetargetSlide();
+                                RepaintSlide(g_hwndListView);
+                            }
+                        }
                         UpdateVisualDragSlotFromPoint(g_hwndListView, { pt.x, pt.y });
                     }
                 }
@@ -5068,6 +7840,15 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
                     g_dropPlan.valid = false;
                     SaveLayoutToDisk(g_hwndListView);
                 }
+                // The shell has placed the drop (the layout above is its
+                // final order): the display info cache and the region skip
+                // come back now, not 2 s after the drop, so a drag right
+                // after a drop is as light as the first.
+                DropSettled();
+                return 0;
+            }
+            if (wParam == TIMER_SWAP_STEP) {
+                SwapStep(hWnd);
                 return 0;
             }
             if (wParam == TIMER_LAYOUT_RESTORE) {
@@ -5081,11 +7862,17 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
                     int cellCx = LOWORD(spacing);
                     int cellCy = HIWORD(spacing);
                     if (cellCx > 0 && cellCy > 0) {
-                        int moved = RestoreLayout(g_hwndListView, cellCx, cellCy);
+                        int moved = RestoreLayout(g_hwndListView, cellCx, cellCy, true);
                         if (moved > 0) {
                             FileLog(L"[DesktopEnhancer] Layout restored after the shell arrange: %d icon(s)", moved);
                         }
                     }
+                }
+                // No shell view yet (an Explorer start): try again, up to 30 s.
+                if (g_layoutReorderPending && g_layoutReorderRetries < 20) {
+                    g_layoutReorderRetries++;
+                    SetTimer(hWnd, TIMER_LAYOUT_RESTORE, 1500, NULL);
+                    return 0;
                 }
                 if (g_layoutRestorePasses > 0) {
                     g_layoutRestorePasses--;
@@ -5105,10 +7892,17 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
                     return 0; // Clamped!
                 }
             }
+            if (wParam & MK_CONTROL) {
+                HWND hwndLV = FindWindowExW(hWnd, NULL, L"SysListView32", NULL);
+                if (ZoomDownBlockedAtMin(hwndLV, wParam)) return 0;
+            }
             LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
             if (wParam & MK_CONTROL) {
                 HWND hwndLV = FindWindowExW(hWnd, NULL, L"SysListView32", NULL);
-                if (hwndLV) ApplyVerticalSpacing(hwndLV);
+                if (hwndLV) {
+                    ApplyVerticalSpacing(hwndLV);
+                    GrowToMinIconSize(hwndLV);
+                }
             }
             return res;
         }
@@ -5169,14 +7963,29 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
                 }
                 if (lplvcd->nmcd.dwDrawStage == CDDS_ITEMPREPAINT) {
                     int idx = (int)lplvcd->nmcd.dwItemSpec;
+                    if (g_zgHideItems.load()) return CDRF_SKIPDEFAULT;     // the zoom glide draws them
+                    if (g_liftShown && idx == g_liftIdx && g_isDragging.load()) return CDRF_SKIPDEFAULT;
+                    int holdDx = 0, holdDy = 0;
+                    bool held = SwapHoldOffset(idx, &holdDx, &holdDy);     // a swap after the drop: drawn traded
+                    if (g_liftFly) {
+                        RECT drawn = lplvcd->nmcd.rc;
+                        if (held) OffsetRect(&drawn, holdDx, holdDy);
+                        if (EqualRect(&drawn, &g_flyDestBounds)) return CDRF_SKIPDEFAULT;
+                    }
 
                     // An item outside the area being painted is not drawn at all
                     // (the ListView asks for every item on every paint).
-                    if (!IsRectEmpty(&g_lvPaintRect) && !IsRectEmpty(&lplvcd->nmcd.rc) &&
-                        !(g_settings.live_drag_push && g_isDragging.load()) && NowMs() >= g_noSkipUntil) {
+                    if (!IsRectEmpty(&g_lvPaintRect) && !IsRectEmpty(&lplvcd->nmcd.rc) && NowMs() >= g_noSkipUntil) {
                         // The icon and its halo can reach past the bounds of the item:
-                        // an item counts by its bounds plus the halo.
+                        // an item counts by its bounds plus the halo. During a drag
+                        // the item counts where it is drawn (its slide offset).
                         RECT x, tr = lplvcd->nmcd.rc;
+                        if (g_settings.live_drag_push && g_isDragging.load() && !g_slide.empty()) {
+                            int sdx = 0, sdy = 0;
+                            CurrentSlideOffset(idx, NowMs(), &sdx, &sdy);
+                            OffsetRect(&tr, sdx, sdy);
+                        }
+                        if (held) OffsetRect(&tr, holdDx, holdDy);
                         int reach = EffectiveHaloPad() + 2;
                         InflateRect(&tr, reach, reach);
                         static int s_reachLogged = 0;
@@ -5205,6 +8014,10 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
                             t_hasSavedViewportOrg = true;
                         }
                     }
+                    if (held && !t_hasSavedViewportOrg && (holdDx != 0 || holdDy != 0)) {
+                        OffsetViewportOrgEx(lplvcd->nmcd.hdc, holdDx, holdDy, &t_savedViewportOrg);
+                        t_hasSavedViewportOrg = true;
+                    }
 
                     // The image square of the item, in client coordinates (the
                     // logical coordinates of the paint DC, so the drag offset
@@ -5215,8 +8028,11 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
                     RECT img = {};
                     t_diagCalls = 0;
                     t_diagReason = 0;
+                    if (g_settings.debug_perf) g_dragPerfItemsNow++;
                     t_currentItemIndex = idx;
-                    t_currentItemHot = g_stickTiltItem >= 0 ? idx == g_stickTiltItem
+                    // A traded icon is drawn away from its place: the cursor over its
+                    // place does not make it hot (it lit up across the screen).
+                    t_currentItemHot = held ? false : g_stickTiltItem >= 0 ? idx == g_stickTiltItem
                         : ((lplvcd->nmcd.uItemState & CDIS_HOT) != 0 || g_paintHot == idx);
                     t_currentItemFocused = t_currentItemHot ||
                         (SendMessageW(g_hwndListView, LVM_GETITEMSTATE, idx, LVIS_SELECTED) & LVIS_SELECTED) != 0;
@@ -6138,6 +8954,10 @@ static CachedOverlay* FindOrCreateCachedLocked(int kind, int cx, int cy) {
     if (kind == kKindShieldComposite) {
         int icon = g_desktopIconPx.load();
         float cell = (float)g_badgeCellPx.load();
+        // The arrow cell on a desktop icon is at most half the icon (measured:
+        // the arrow keeps the same share of the icon at every size up to 2x the
+        // cell): the shield uses the same cell, or it is twice the arrow.
+        if (icon > 0 && (float)icon / 2.0f < cell) cell = (float)icon / 2.0f;
         float quarter = icon > 0 ? (float)icon / 2.0f : cell;
         float k = cell / quarter;
         scale = c.scale * k > 1.0f ? 1.0f : c.scale * k;
@@ -9460,6 +12280,51 @@ static void PollSequence(WORD b, ULONGLONG now, HWND hwndLV) {
     }
 }
 
+// The same sequence on the keyboard, with the desktop focused: the arrow keys,
+// then the letters B and A. It is read on the desktop thread; the chime is
+// played by the gamepad thread, as for the pad (decoding the sound takes a
+// moment, and the sound buffer is used by one thread only).
+static const UINT kMsgKeyChime = WM_APP + 0x31;
+static std::atomic<DWORD> g_workerTid{0};
+static const WPARAM kKeySeq[10] = {VK_UP, VK_UP, VK_DOWN, VK_DOWN, VK_LEFT,
+                                   VK_RIGHT, VK_LEFT, VK_RIGHT, 'B', 'A'};
+static int g_keySeqPos = 0;
+static ULONGLONG g_keySeqTick = 0;
+static WPARAM g_keyEatChar = 0;
+
+// True: the key is taken here (the B and A of the sequence).
+static bool KeySequence(HWND lv, WPARAM vk, LPARAM lParam) {
+    if (!g_pad.easterEgg || (lParam & (1 << 30))) return false;     // a held key repeats: not a press
+    if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) {
+        g_keySeqPos = 0;
+        return false;
+    }
+    ULONGLONG now = GetTickCount64();
+    if (g_keySeqPos > 0 && now - g_keySeqTick > 1500) g_keySeqPos = 0;
+    g_keySeqTick = now;
+    if (vk != kKeySeq[g_keySeqPos]) {
+        g_keySeqPos = vk == kKeySeq[0] ? (g_keySeqPos == 2 ? 2 : 1) : 0;
+        return false;
+    }
+    bool letter = ++g_keySeqPos > 8;
+    if (g_keySeqPos == 10) {
+        g_keySeqPos = 0;
+        DWORD tid = g_workerTid.load();
+        if (!tid || !PostThreadMessageW(tid, kMsgKeyChime, (WPARAM)lv, 0))
+            PadLog(L"Sequence (keyboard): no gamepad thread to play the chime");
+    }
+    if (letter) g_keyEatChar = vk;
+    return letter;
+}
+
+// True: the character of a taken B or A (it follows its key press).
+static bool KeySequenceEatsChar(WPARAM ch) {
+    if (!g_keyEatChar) return false;
+    bool eat = (WPARAM)towupper((wint_t)ch) == g_keyEatChar;
+    g_keyEatChar = 0;
+    return eat;
+}
+
 // The slot of the setting, or (automatic) the slot that answered last and,
 // when it does not answer, the first connected one. Without a controller the
 // slots are read once a second.
@@ -9551,6 +12416,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         return 1;
     }
     PadLog(L"XInput loaded from %s (GetStateEx=%d)", g_xinputDllName, (int)g_usingGetStateEx);
+    g_workerTid.store(GetCurrentThreadId());
     for (;;) {
         // Without a controller (or with the gamepad off) the loop wakes 4 times a
         // second, not every 10 ms, so the CPU can idle.
@@ -9558,6 +12424,10 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         DWORD w = MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, waitMs, QS_ALLINPUT);
         if (w == WAIT_OBJECT_0) break;
         while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
+            if (!msg.hwnd && msg.message == kMsgKeyChime) {        // the keyboard sequence
+                StartChime((HWND)msg.wParam);
+                continue;
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -9569,6 +12439,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             if (took >= 200) PadLog(L"Slow poll: %llu ms", took);
         }
     }
+    g_workerTid.store(0);
     ReleaseStickTilt(GetTickCount64());       // a tilted icon goes back flat
     g_desktopNavActive = false;
     PlaySoundW(NULL, NULL, 0);                // before the WAV buffer goes away
@@ -9763,14 +12634,15 @@ static void WINAPI TeardownDesktopWindows(PVOID param) {
     HWND hwndShell = (HWND)param;
     static const UINT_PTR kShellTimers[] = {
         TIMER_INACTIVITY_POLL, TIMER_DIM_FADE, TIMER_INIT_DEFER, TIMER_DRAG_VISUAL,
-        TIMER_LAYOUT_WATCH, TIMER_LAYOUT_SAVE, TIMER_LAYOUT_RESTORE, TIMER_DRAG_ANIM,
+        TIMER_LAYOUT_WATCH, TIMER_LAYOUT_SAVE, TIMER_LAYOUT_RESTORE, TIMER_DRAG_ANIM, TIMER_SWAP_STEP,
     };
     for (UINT_PTR id : kShellTimers) KillTimer(hwndShell, id);
+    SwapClear();
     HWND lv = FindWindowExW(hwndShell, NULL, L"SysListView32", NULL);
     if (lv) {
         static const UINT_PTR kListViewTimers[] = {
-            kBlankRetryTimer, kZoomSettleTimer, kZoomRefreshTimer, kFrameTimer, TIMER_LAYOUT_RESTORE,
-            kMarqueePaintTimer,
+            kBlankRetryTimer, kZoomSettleTimer, kZoomHealTimer, kZoomLayerTimer, kZoomRefreshTimer, kFrameTimer, TIMER_LAYOUT_RESTORE,
+            kMarqueePaintTimer, kIconSaveTimer, kZoomRevealTimer, kZoomPaintTimer, kZoomRefreshAfterDragTimer,
         };
         for (UINT_PTR id : kListViewTimers) KillTimer(lv, id);
         g_marqueeActive = false;
@@ -9780,6 +12652,8 @@ static void WINAPI TeardownDesktopWindows(PVOID param) {
             g_om.overlay = nullptr;
         }
         FreeMarqueeBitmap();
+        ZoomGlideTeardown();
+        DestroyLiftWindow();
         if (g_marqueeClassRegistered) {
             UnregisterClassW(kMarqueeClass, (HINSTANCE)&__ImageBase);
             g_marqueeClassRegistered = false;
@@ -9836,6 +12710,9 @@ void Wh_ModUninit() {
     g_hwndShellView = NULL;
     g_hwndListView  = NULL;
     StopFrameThread();     // after the subclasses are gone: no frame is asked for any more
+    // Also when the teardown did not reach the ListView: no class of the mod
+    // outlives its image (its windows are gone by now, with their owner or the teardown).
+    UnregisterClassW(kMarqueeClass, (HINSTANCE)&__ImageBase);
     ClearIconCache();
 }
 
