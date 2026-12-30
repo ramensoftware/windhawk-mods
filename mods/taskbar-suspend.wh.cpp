@@ -2,7 +2,7 @@
 // @id              taskbar-suspend
 // @name            Taskbar Suspend
 // @description     Adds "Suspend process" and "Resume process" to the right-click menu of apps on the Windows 11 taskbar
-// @version         1.0.0
+// @version         1.0.1
 // @author          DarkionAvey
 // @github          https://github.com/DarkionAvey
 // @include         explorer.exe
@@ -136,15 +136,6 @@ void Await(const std::atomic<unsigned>& count) {
     }
 }
 
-// Keeps the mod's code in memory for good.
-std::atomic<bool> g_pinned{false};
-
-void Pin() {
-    g_pinned = true;
-    HMODULE module = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&Pin), &module);
-}
-
 }  // namespace lifetime
 
 // ---------------------------------------------------------------------------
@@ -156,7 +147,6 @@ namespace process {
 struct Id {
     DWORD pid = 0;
     ULONGLONG created = 0;
-    bool operator==(const Id&) const = default;
 };
 
 class Handle {
@@ -683,12 +673,28 @@ BOOL CALLBACK AddMarkedWindow(HWND hwnd, LPARAM windows) {
     return TRUE;
 }
 
+// Explorer can run as several processes. Another program can have a window of this
+// class too, so this looks at all of them.
+bool OwnsTaskbar() {
+    HWND hwnd = nullptr;
+    while ((hwnd = FindWindowExW(nullptr, hwnd, L"Shell_TrayWnd", nullptr)) != nullptr) {
+        if (WindowProcess(hwnd) == GetCurrentProcessId()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The mod is unloading. Without it there is no menu to resume an app from, so
 // its own apps are resumed unless the user chose otherwise. The marks go first,
 // so that none is left behind whatever happens to the apps. Only an app that
 // the user keeps suspended also keeps its mark, so that the mod still knows it
-// as its own when it runs again.
+// as its own when it runs again. Only the process with the taskbar does this: two
+// that resume the same app would also start threads that the app itself suspended.
 void ReleaseOwn() {
+    if (!OwnsTaskbar()) {
+        return;
+    }
     std::vector<HWND> marked;
     EnumWindows(AddMarkedWindow, reinterpret_cast<LPARAM>(&marked));
     const auto processes = marked.empty() ? std::nullopt : process::SystemProcesses();
@@ -808,8 +814,6 @@ public:
         m_plan.reset();
         m_token = m_token >= kLastToken ? 1 : m_token + 1;
     }
-
-    HWND Window() const { return m_window; }
 
 private:
     static constexpr unsigned kLastToken = 0x1FFFFFFF;
@@ -1029,7 +1033,7 @@ struct Item {
     winrt::weak_ref<controls::Canvas> layer;
     winrt::weak_ref<controls::Button> button;
     winrt::weak_ref<controls::ListViewItem> below;  // The row with the gap.
-    IInspectable margin{nullptr};  // Its own margin before, if it had one.
+    std::optional<xaml::Thickness> margin;  // Its own margin before, if it had one.
     double gap = 0;  // What its top margin got more.
     winrt::event_token click{}, focus{}, layout{};
     winrt::event_token keys{};  // Of the list.
@@ -1041,8 +1045,8 @@ struct Item {
 
 // The mod's unloading reads the threads; everything else is only used on the
 // thread of the menu.
-[[clang::no_destroy]] std::mutex g_itemsMutex;
-[[clang::no_destroy]] std::vector<Item> g_items;
+std::mutex g_itemsMutex;
+std::vector<Item> g_items;
 std::atomic<bool> g_stopping{false};
 
 HWND Server() {
@@ -1076,11 +1080,10 @@ void CloseGap(const Item& item) {
     if (!below) {
         return;
     }
-    const auto property = xaml::FrameworkElement::MarginProperty();
-    if (item.margin == xaml::DependencyProperty::UnsetValue()) {
-        below.ClearValue(property);
+    if (item.margin) {
+        below.Margin(*item.margin);
     } else {
-        below.SetValue(property, item.margin);
+        below.ClearValue(xaml::FrameworkElement::MarginProperty());
     }
 }
 
@@ -1129,6 +1132,36 @@ bool Remove(Item& item) {
     return complete;
 }
 
+// Has Windows size the menu again, as soon as this thread is done with what it
+// handles now. Unloading comes in a message that another thread sent, and COM
+// refuses the calls that sizing makes while such a message is handled. Windows
+// queues its own sizing too. Unloading waits for the handler.
+void QueueResize(const Item& item) {
+    const lifetime::Handler held;
+    const auto resize = [held, weak = item.page, frame = item.frame] {
+        const lifetime::Call call;
+        try {
+            const auto page = weak.get();
+            const auto window = xaml::Window::Current();
+            if (!page || (window && !window.Visible())) {  // The page outlives its menu.
+                Wh_Log(L"The menu is closed and keeps its size");
+                return;
+            }
+            page.UpdateLayout();
+            UpdateWindowProperties(frame);
+        } catch (const winrt::hresult_error& error) {
+            Wh_Log(L"Resizing the menu failed: %08X", static_cast<unsigned>(error.code().value));
+        }
+    };
+    try {
+        if (const auto page = item.page.get()) {
+            page.Dispatcher().RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, resize);
+        }
+    } catch (const winrt::hresult_error& error) {
+        Wh_Log(L"The menu cannot be resized: %08X", static_cast<unsigned>(error.code().value));
+    }
+}
+
 // Removes this thread's items, or only the one of this page, and forgets the
 // items of menus that are gone. A button that XAML still keeps has handlers of
 // the mod, so it stays listed for unloading even without its list. So does an
@@ -1165,15 +1198,8 @@ bool RemoveItems(void* frame, bool resize) {
                 }
             }
         }
-        try {
-            const auto page = resize ? item.page.get() : nullptr;
-            const auto window = xaml::Window::Current();
-            if (page && (!window || window.Visible())) {  // The page outlives its menu.
-                page.UpdateLayout();
-                UpdateWindowProperties(item.frame);
-            }
-        } catch (const winrt::hresult_error& error) {
-            Wh_Log(L"Resizing the menu failed: %08X", static_cast<unsigned>(error.code().value));
+        if (resize) {
+            QueueResize(item);
         }
     }
     return complete;
@@ -1358,7 +1384,7 @@ void OnPreviewKeyDown(const IInspectable& sender, const xaml::Input::KeyRoutedEv
     }
 }
 
-void SetGap(void* frame, const controls::ListViewItem& below, const IInspectable& margin, double gap) {
+void SetGap(void* frame, const controls::ListViewItem& below, const std::optional<xaml::Thickness>& margin, double gap) {
     std::lock_guard lock(g_itemsMutex);
     for (Item& item : g_items) {
         if (item.frame == frame) {
@@ -1374,7 +1400,8 @@ void SetGap(void* frame, const controls::ListViewItem& below, const IInspectable
 double OpenGap(void* frame, const controls::ListViewItem& row, const xaml::FrameworkElement& page) {
     xaml::Thickness margin = row.Margin();
     const double gap = row.ActualHeight() + margin.Top + margin.Bottom;
-    SetGap(frame, row, row.ReadLocalValue(xaml::FrameworkElement::MarginProperty()), gap);
+    const bool own = row.ReadLocalValue(xaml::FrameworkElement::MarginProperty()) != xaml::DependencyProperty::UnsetValue();
+    SetGap(frame, row, own ? std::optional(margin) : std::nullopt, gap);
     margin.Top += gap;
     row.Margin(margin);
     page.UpdateLayout();
@@ -1426,7 +1453,7 @@ void OnLayout(const winrt::weak_ref<controls::Button>& weak) {
         }
         if (below) {  // The list reuses its rows for other commands.
             CloseGap(*item);
-            SetGap(item->frame, nullptr, nullptr, 0);
+            SetGap(item->frame, nullptr, std::nullopt, 0);
             Show(button, false);
         }
         if (!row) {
@@ -1527,9 +1554,7 @@ void Insert(void* frame, const link::Offer& offer, const std::wstring& text) {
         }
     }
     if (!added) {
-        if (!Remove(item)) {  // The list would keep a handler of the mod.
-            lifetime::Pin();
-        }
+        Remove(item);  // The list would keep a handler of the mod.
         return;
     }
     if (footer) {
@@ -1634,12 +1659,18 @@ void RunInThreadOf(HWND hwnd, Task task) {
         Wh_Log(L"The menu's thread cannot be reached: %u", GetLastError());
         return;
     }
-    // Waits for as long as the thread works, but not for one that Windows takes
-    // for hung. The limit only sets how often Windows checks that.
-    constexpr UINT kCheckInterval = 500;
-    DWORD_PTR ignored = 0;
-    if (!SendMessageTimeoutW(hwnd, TaskMessage(), static_cast<WPARAM>(task), 0, SMTO_ABORTIFHUNG | SMTO_NOTIMEOUTIFNOTHUNG, kCheckInterval, &ignored)) {
-        Wh_Log(L"The menu's thread did not answer: %u", GetLastError());
+    if (task == Task::Remove) {
+        // No timeout: the mod must not go while the menu has its handlers. The
+        // menu's thread never waits for this one.
+        SendMessageW(hwnd, TaskMessage(), static_cast<WPARAM>(task), 0);
+    } else {
+        // A hung menu only goes without its item. The limit only sets how often
+        // Windows checks for that.
+        constexpr UINT kCheckInterval = 500;
+        DWORD_PTR ignored = 0;
+        if (!SendMessageTimeoutW(hwnd, TaskMessage(), static_cast<WPARAM>(task), 0, SMTO_ABORTIFHUNG | SMTO_NOTIMEOUTIFNOTHUNG, kCheckInterval, &ignored)) {
+            Wh_Log(L"The menu's thread did not answer: %u", GetLastError());
+        }
     }
     UnhookWindowsHookEx(hook);
 }
@@ -1666,19 +1697,9 @@ void StopAndRemoveItems() {
     for (HWND hwnd : windows) {
         RunInThreadOf(hwnd, Task::Remove);
     }
-    bool removed;
-    {
-        std::lock_guard lock(g_itemsMutex);
-        removed = g_items.empty();
-    }
-    if (removed || !lifetime::g_handlers) {  // Without handlers, the menu is gone.
-        lifetime::Await(lifetime::g_handlers);
-    } else {
-        // Their handlers may still be called or released. They stay listed, so
-        // that a mod that is turned on again can remove them.
-        Wh_Log(L"An item could not be removed; the mod stays in memory");
-        lifetime::Pin();
-    }
+    // Handlers go with their elements. An item that was not reached above goes when
+    // Windows fills its menu again: the hooks still work here.
+    lifetime::Await(lifetime::g_handlers);
 }
 
 bool HookModule(HMODULE module) {
@@ -1713,7 +1734,8 @@ GetTaskItem_t GetTaskItem;
 GetWindow_t GetWindow;
 void* g_windowTaskItemVtable;
 
-[[clang::no_destroy]] link::Server g_server;
+// Process exit must not run the destructors of its threads.
+[[clang::no_destroy]] std::optional<link::Server> g_server;
 
 // Store apps have another item class. Their window belongs to
 // ApplicationFrameHost.exe, which all of them share, and Windows already
@@ -1743,7 +1765,7 @@ std::vector<HWND> ButtonWindows(void* buttonGroup, void* taskItem) {
 // Called when a button's right-click menu is about to open.
 HRESULT GetJumpViewParams_Hook(void* taskList, void* buttonGroup, void* taskItem, int index, bool flag, void** params) {
     const lifetime::Call call;
-    g_server.SetTarget(ButtonWindows(buttonGroup, taskItem));
+    g_server->SetTarget(ButtonWindows(buttonGroup, taskItem));
     return GetJumpViewParams_Original(taskList, buttonGroup, taskItem, index, flag, params);
 }
 
@@ -1803,13 +1825,17 @@ BOOL InitExplorer() {
         Wh_Log(L"This version of the taskbar is not supported");
         return FALSE;
     }
-    return taskbar::g_server.Start(app::Run);
+    taskbar::g_server.emplace();
+    if (!taskbar::g_server->Start(app::Run)) {
+        taskbar::g_server.reset();
+        return FALSE;
+    }
+    return TRUE;
 }
 
 // Loaded here, where the menu would load it with the first right-click, so
 // that finding the symbols does not delay that click.
 BOOL InitMenu() {
-    menu::g_stopping = false;  // Still set if the mod had to stay in memory.
     wchar_t path[MAX_PATH]{};
     const UINT length = GetWindowsDirectoryW(path, ARRAYSIZE(path));
     if (!length || length >= ARRAYSIZE(path)) {
@@ -1854,17 +1880,16 @@ void Wh_ModBeforeUninit() {
     if (g_host == Host::Menu) {
         menu::StopAndRemoveItems();
     } else if (g_host == Host::Explorer) {
-        taskbar::g_server.Stop();  // Finishes the clicks already taken.
+        taskbar::g_server->Stop();  // Finishes the clicks already taken.
         app::ReleaseOwn();
     }
 }
 
 void Wh_ModUninit() {
     lifetime::Await(lifetime::g_calls);
-    if (!lifetime::g_pinned) {
-        // A menu that was being filled can have made handlers since the last wait.
-        lifetime::Await(lifetime::g_handlers);
-    }
+    // A menu that was being filled can have made handlers since the last wait.
+    lifetime::Await(lifetime::g_handlers);
+    taskbar::g_server.reset();  // Until now a hook could still use it.
     ReleaseModule();
 }
 
