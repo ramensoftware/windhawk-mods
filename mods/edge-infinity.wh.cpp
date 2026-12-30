@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              edge-infinity
 // @name            Edge Infinity
-// @description     Windows 11 Acrylic/Mica or pure OLED black for Microsoft Edge with fixed Infinity borders & hover 360° Galaxy Orbit
+// @description     Windows 11 Acrylic or pure OLED black for Microsoft Edge with fixed Infinity borders & hover 360° Galaxy Orbit
 // @version         1.0.0
 // @author          Juliano Mendonça
 // @github          https://github.com/julianom71
@@ -16,7 +16,7 @@
 /*
 # Edge Infinity
 
-Applies Windows 11 **Acrylic**, **Mica Alt**, **Mica**, or pure **OLED Black**
+Applies Windows 11 **Acrylic** or pure **OLED Black**
 (`#000000`) to Microsoft Edge's titlebar, tab strip, toolbar, bookmarks bar,
 frame border, and native web viewport — with a refined 360° orbiting **Galaxy
 gradient** around the active tab and address bar.
@@ -31,12 +31,12 @@ resolved dynamically in memory across Edge updates.
 
 ## Companion Extension (Optional — For Extra Web Effects)
 
-- **Windhawk only:** If you only want **Acrylic**, **Mica**, or **OLED Black**
+- **Windhawk only:** If you only want **Acrylic** or **OLED Black**
   on Microsoft Edge's interface (titlebar, tabs, address bar, toolbar, bookmarks
   bar, frame border, and vertical tabs), this Windhawk mod works **100%
   standalone** — no extension is required.
 - **Windhawk + Companion Extension:** If you also want the extra web effects —
-  **Full OLED (`#000000`) / Acrylic** inside websites (**YouTube**, **YouTube
+  **Full OLED (`#000000`)** inside websites (**YouTube**, **YouTube
   Music**, **Google**, **Gmail**, **Spotify**, **WhatsApp Web**, **Mercado
   Livre**, **Shopee**, **AliExpress**, **Epic Games**, **Steam**, **EA**,
   **Ubisoft**, **GitHub**, **Reddit**, and dark sites in general),
@@ -50,12 +50,10 @@ resolved dynamically in memory across Edge updates.
 3. Enable **Developer mode** (left sidebar).
 4. Click **Load unpacked** and select the extracted folder.
 5. Click the **Edge Infinity** toolbar icon. The popup has three tabs:
-   **Themes** (Default, Full OLED `#000000`, Acrylic), **Movement**
+   **Themes** (Default, Full OLED `#000000`), **Movement**
    (hover animation on/off and animation speed from 0.25x to 3x), and
    **Colors** (gradient profiles: Infinity, Ocean, Sunset, Emerald,
    Golden Hour, and Arctic).
-   - *Tip:* When using **Acrylic** on websites, also set **Web page background =
-     Acrylic** in this Windhawk mod's settings.
 
 ## Why a separate mod?
 
@@ -76,17 +74,16 @@ Credits section below acknowledges both mods as inspiration.
 <!-- TODO (before /ready-for-reviewer): add real screenshots/GIF hosted in the
      GitHub repo and replace these placeholders with their URLs.
      Capture, in order: 1) Acrylic backdrop with the desktop wallpaper showing
-     through; 2) OLED (Full Black); 3) Mica Alt; 4) a short GIF of the
+     through; 2) OLED (Full Black); 3) a short GIF of the
      gradient border orbiting the active tab and address bar on hover. -->
 
 - Acrylic: _screenshot to be added_
 - OLED (Full Black): _screenshot to be added_
-- Mica Alt: _screenshot to be added_
 - Gradient orbit animation: _GIF to be added_
 
 ## Settings
 
-- **Theme / Backdrop**: `Acrylic`, `Mica Alt`, `Mica`, or `OLED (Full Black)`.
+- **Theme / Backdrop**: `Acrylic` or `OLED (Full Black)`.
 - **OLED black active tab & address bar**: on paints the active tab & URL pill
   in pure `#000000`; off paints them in acrylic glass.
 - **Gradient color**: `Infinity`, `Ocean`, `Sunset`, `Emerald`, `Golden Hour`,
@@ -109,11 +106,9 @@ Transparency architecture, PWA detection, and native caption hiding adapted from
 /*
 - backdrop: acrylic
   $name: Tema / Theme
-  $description: Acrylic, Mica Alt, Mica ou OLED (Full Black) na moldura, abas e barra de ferramentas.
+  $description: Acrylic ou OLED (Full Black) na moldura, abas e barra de ferramentas.
   $options:
   - acrylic: Acrylic
-  - tabbed: Mica Alt
-  - mica: Mica
   - oled: OLED (Full Black)
 - oledActiveTabAndAddressBar: false
   $name: Aba ativa e barra de endereços OLED
@@ -170,6 +165,8 @@ namespace {
 
 constexpr DWORD kBorderColorAttr = 34, kCaptionColorAttr = 35, kBackdropAttr = 38, kLegacyMicaAttr = 1029;
 constexpr COLORREF kDwmColorDefault = 0xFFFFFFFF, kOledDwmBlack = 0x00000000;
+// DWM system-backdrop values. Mica/Tabbed are internal only (intercepting/
+// restoring Edge's own requests); selectable themes are Acrylic and OLED.
 constexpr UINT kBackdropAuto = 0, kBackdropNone = 1, kBackdropMica = 2, kBackdropAcrylic = 3, kBackdropTabbed = 4, kBackdropOled = 100;
 constexpr UINT kWebDefault = 0, kWebOled = 1, kWebAcrylic = 2;
 constexpr UINT kGradOff = 0, kGradInfinity = 1, kGradOcean = 2, kGradSunset = 3, kGradEmerald = 4, kGradGolden = 5, kGradArctic = 6;
@@ -278,7 +275,7 @@ bool SafeRead(const void* base, ptrdiff_t off, T* out) {
     std::memcpy(out, addr, sizeof(T));
     return true;
 }
-UINT EffectiveDwm() { UINT m = g_backdrop.load(std::memory_order_relaxed); return m == kBackdropOled ? kBackdropNone : m; }
+UINT EffectiveDwm() { return IsOled() ? kBackdropNone : kBackdropAcrylic; }
 
 void LoadSettings() {
     auto strSet = [](PCWSTR name) {
@@ -288,7 +285,8 @@ void LoadSettings() {
         return s;
     };
     const auto bg = strSet(L"backdrop");
-    g_backdrop.store(bg == L"tabbed" ? kBackdropTabbed : bg == L"mica" ? kBackdropMica : bg == L"oled" ? kBackdropOled : kBackdropAcrylic, std::memory_order_relaxed);
+    // Only Acrylic/OLED are selectable; legacy saved "mica"/"tabbed" values fall back to Acrylic.
+    g_backdrop.store(bg == L"oled" ? kBackdropOled : kBackdropAcrylic, std::memory_order_relaxed);
     const auto wb = strSet(L"webPageBackdrop");
     g_webBg.store(wb == L"oled" ? kWebOled : wb == L"acrylic" ? kWebAcrylic : kWebDefault, std::memory_order_relaxed);
     const auto gr = strSet(L"infinityGradient");
@@ -1389,7 +1387,7 @@ void SyncAllWindows() {
         if (!IsOwnWin(w)) return TRUE;
         RemovePropW(w, kPropStyleCache);
         if (g_active.load(std::memory_order_acquire) && ShouldStyle(w)) {
-            ApplyDwm(w, kBackdropMica, true);
+            ApplyDwm(w, kBackdropAuto, true);
             RefreshFrame(w, true);
             InvalidateRect(w, nullptr, TRUE);
             RedrawWindow(w, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
