@@ -177,19 +177,19 @@ bool Install(HMODULE image) {
         return false;
     }
 
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {{L"?_OnCommand@CExplorerFrame@@AEAAX_K_J@Z"}, &command, OnCommand},
-        {{L"?AddTab@CExplorerFrame@@UEAAJPEBU_ITEMIDLIST_ABSOLUTE@@W4NewTabEntryPoint@@PEAU_GUID@@@Z"},
+    WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
+        {{L"private: void __cdecl CExplorerFrame::_OnCommand(unsigned __int64,__int64)"}, &command, OnCommand},
+        {{L"public: virtual long __cdecl CExplorerFrame::AddTab(struct _ITEMIDLIST_ABSOLUTE const *,enum NewTabEntryPoint,struct _GUID *)"},
          &add, AddTab},
-        {{L"?GetTravelLog@CShellBrowser@@UEAAJPEAPEAUITravelLog@@@Z"},
+        {{L"public: virtual long __cdecl CShellBrowser::GetTravelLog(struct ITravelLog * *)"},
          &getLog, nullptr, true},
-        {{L"?_InitializeTravelLog@CShellBrowser@@AEAAJPEAUITravelLog@@K@Z"},
+        {{L"private: long __cdecl CShellBrowser::_InitializeTravelLog(struct ITravelLog *,unsigned long)"},
          &initLog, nullptr, true},
-        {{L"?_InitializeBrowserState@CShellBrowser@@AEAAJPEBU_ITEMIDLIST_ABSOLUTE@@PEAUIETHREADPARAM@@@Z"},
+        {{L"private: long __cdecl CShellBrowser::_InitializeBrowserState(struct _ITEMIDLIST_ABSOLUTE const *,struct IETHREADPARAM *)"},
          &initState, InitState, true},
     };
-    WH_HOOK_SYMBOLS_OPTIONS options{sizeof(options), nullptr, TRUE, L""};
-    return WindhawkUtils::HookSymbols(image, hooks, ARRAYSIZE(hooks), &options);
+    return WindhawkUtils::HookSymbols(image, explorerFrameDllHooks,
+                                      ARRAYSIZE(explorerFrameDllHooks));
 }
 }
 
