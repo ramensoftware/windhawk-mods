@@ -101,11 +101,13 @@ its label, icon, click behavior and keyboard navigation.
 
 #include <algorithm>
 #include <atomic>
+#include <cwctype>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <windhawk_api.h>
@@ -174,6 +176,45 @@ void LoadSettings() {
     if (g_settings.targetTile.empty()) {
         g_settings.targetTile = L"Nearby sharing";
     }
+}
+
+std::wstring NormalizeTileName(std::wstring_view input) {
+    std::wstring out;
+    out.reserve(input.size());
+    bool prevSpace = false;
+
+    for (wchar_t ch : input) {
+        // Omit soft hyphens, zero-width spaces, and typographic hyphens.
+        if (ch == L'\u00AD' || ch == L'\u200B' || ch == L'\u2010' || ch == L'\u2011') {
+            continue;
+        }
+        // Collapse hyphenated line breaks like "comparti- do" -> "compartido".
+        if (ch == L'-' && !out.empty() && out.back() == L' ') {
+            continue;
+        }
+        if (std::iswspace(ch)) {
+            if (!prevSpace && !out.empty()) {
+                out.push_back(L' ');
+                prevSpace = true;
+            }
+            continue;
+        }
+        out.push_back(std::towlower(ch));
+        prevSpace = false;
+    }
+
+    while (!out.empty() && out.back() == L' ') {
+        out.pop_back();
+    }
+    return out;
+}
+
+bool MatchesTargetTile(winrt::hstring const& candidate, std::wstring const& target) {
+    auto normalizedCandidate = NormalizeTileName(candidate);
+    auto normalizedTarget = NormalizeTileName(target);
+    return !normalizedCandidate.empty() && !normalizedTarget.empty() &&
+           (normalizedCandidate == normalizedTarget ||
+            normalizedCandidate.find(normalizedTarget) != std::wstring::npos);
 }
 
 bool FileExists(std::wstring const& path) {
@@ -506,8 +547,8 @@ private:
         for (auto it = tiles_.begin(); it != tiles_.end();) {
             auto trackedToggle = it->toggle.get();
             if (trackedToggle &&
-                std::wstring(automation::AutomationProperties::GetName(trackedToggle).c_str()) !=
-                    g_settings.targetTile) {
+                !MatchesTargetTile(automation::AutomationProperties::GetName(trackedToggle),
+                                   g_settings.targetTile)) {
                 try {
                     RestoreTile(*it);
                 } catch (winrt::hresult_error const& error) {
@@ -523,8 +564,8 @@ private:
         auto toggle = FindElement(view, [](xaml::FrameworkElement const& element) {
             return element.try_as<controls::Control>() &&
                    winrt::get_class_name(element) == kToggleClass &&
-                   std::wstring(automation::AutomationProperties::GetName(element).c_str()) ==
-                       g_settings.targetTile;
+                   MatchesTargetTile(automation::AutomationProperties::GetName(element),
+                                     g_settings.targetTile);
         });
         if (!toggle) {
             Wh_Log(L"Tile '%s' was not found in Quick Settings", g_settings.targetTile.c_str());
