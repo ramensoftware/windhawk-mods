@@ -2,7 +2,7 @@
 // @id              taskbar-numberer
 // @name            Taskbar Numberer for Windows 11
 // @description     Displays keyboard shortcut numbers (1-9, 0) on taskbar items like 7+ Taskbar Numberer
-// @version         1.0.0
+// @version         1.0.1
 // @author          Rik Smeets
 // @github          https://github.com/rik-smeets
 // @include         explorer.exe
@@ -22,14 +22,14 @@ Displays keyboard shortcut numbers (1-9, 0) on Windows 11 taskbar items, replica
 - Stroke outline for better visibility on any background
 - Supports light and dark themes
 - Hidden overlays for apps beyond position 10
+- Works with horizontal (top/bottom) and vertical (left/right) taskbars
 - Efficient overlay management with minimal performance impact
 
 ## Usage
 Numbers correspond to Windows + [number] keyboard shortcuts for quick app launching. Simply press Win+1 to open the first app, Win+2 for second, etc.
 
 ## Known issues
-- After reordering task bar items, numbering might be incorrect. This self-corrects in the next render.
-- After initially enabling mod or updating settings: numbers don't appear until first taskbar interaction (like hovering). If mod is enabled, numbers will be there on Windows startup.
+- After initially enabling the mod: numbers don't appear until first taskbar interaction (like hovering). If mod is enabled, numbers will be there on Windows startup.
 
 ## Customization
 The following settings can be configured through mod settings:
@@ -41,6 +41,7 @@ The following settings can be configured through mod settings:
 
 ## Special Thanks
 - [jsfdez](https://github.com/jsfdez): Created the base for this mod in [this pull request](https://github.com/ramensoftware/windhawk-mods/pull/2260) after [this research](https://tightcorner.substack.com/p/reverse-engineering-windows-11s-taskbar).
+- [Rosaldivo](https://github.com/Rosaldivo): Added support for vertical taskbars and improved overlay management via [this issue](https://github.com/ramensoftware/windhawk-mods/issues/6763).
 */
 // ==/WindhawkModReadme==
 
@@ -84,6 +85,7 @@ The following settings can be configured through mod settings:
 
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <string>
 #include <unordered_set>
 #include <mutex>
@@ -188,6 +190,156 @@ std::atomic<bool> g_taskbarViewDllLoaded{false};
 std::atomic<bool> g_unloading{false};
 std::mutex g_overlayMutex;
 std::vector<RootEntry> g_trackedRoots;
+
+// Taskbar button containers seen so far. Used to rebuild the overlays after a
+// settings change, and to re-number when the buttons' layout changes.
+// Guarded by g_overlayMutex.
+struct RepeaterEntry {
+    winrt::weak_ref<FrameworkElement> repeater;
+    winrt::event_token layoutToken;
+};
+std::vector<RepeaterEntry> g_repeaters;
+
+void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater);
+void LogException(const char* functionName);
+
+// The visible task list buttons of a taskbar, in the order Win+# numbers them.
+// The buttons are laid out along x on a horizontal taskbar and along y on a
+// vertical (left/right) one, so they are ordered along whichever axis they are
+// spread over the most.
+std::vector<FrameworkElement> GetOrderedButtons(const FrameworkElement& taskbarRepeater,
+                                                bool* isVerticalOut) {
+    std::vector<FrameworkElement> buttons;
+    if (isVerticalOut) *isVerticalOut = false;
+
+    auto panel = taskbarRepeater.try_as<Panel>();
+    if (!panel) return buttons;
+
+    struct PositionedButton {
+        double x;
+        double y;
+        FrameworkElement button;
+    };
+    std::vector<PositionedButton> positioned;
+
+    auto children = panel.Children();
+    for (uint32_t i = 0; i < children.Size(); i++) {
+        auto child = children.GetAt(i).try_as<FrameworkElement>();
+        if (!child) continue;
+
+        if (child.Name() != L"TaskListButton") continue;
+        if (child.Visibility() != Visibility::Visible) continue;
+        if (child.ActualWidth() <= 0 || child.ActualHeight() <= 0) continue;
+        if (child.Opacity() <= 0.1) continue;
+
+        auto offset = child.ActualOffset();
+        if (offset.x < 0 || offset.y < 0) continue;
+
+        positioned.push_back({offset.x, offset.y, child});
+    }
+
+    if (positioned.empty()) return buttons;
+
+    const auto [minX, maxX] = std::minmax_element(
+        positioned.begin(), positioned.end(),
+        [](const auto& a, const auto& b) { return a.x < b.x; });
+    const auto [minY, maxY] = std::minmax_element(
+        positioned.begin(), positioned.end(),
+        [](const auto& a, const auto& b) { return a.y < b.y; });
+    const bool isVertical = (maxY->y - minY->y) > (maxX->x - minX->x);
+
+    std::stable_sort(positioned.begin(), positioned.end(),
+        [isVertical](const auto& a, const auto& b) {
+            return isVertical ? a.y < b.y : a.x < b.x;
+        });
+
+    buttons.reserve(positioned.size());
+    for (const auto& item : positioned) {
+        buttons.push_back(item.button);
+    }
+
+    if (isVerticalOut) *isVerticalOut = isVertical;
+    return buttons;
+}
+
+void RegisterRepeater(const FrameworkElement& repeater) {
+    std::lock_guard<std::mutex> lock(g_overlayMutex);
+
+    bool found = false;
+    g_repeaters.erase(
+        std::remove_if(g_repeaters.begin(), g_repeaters.end(),
+            [&](const RepeaterEntry& entry) {
+                auto existing = entry.repeater.get();
+                if (!existing) return true;
+                if (winrt::get_abi(existing) == winrt::get_abi(repeater)) {
+                    found = true;
+                }
+                return false;
+            }),
+        g_repeaters.end());
+
+    if (found) return;
+
+    // Re-number when the set or order of buttons changes, e.g. after an app is
+    // closed and the buttons after it slide over. The visual-state hook alone
+    // can fire before that layout change and never again until the next hover.
+    auto weak = winrt::make_weak(repeater);
+    auto lastButtons = std::make_shared<std::vector<void*>>();
+    auto token = repeater.LayoutUpdated(
+        [weak, lastButtons](winrt::Windows::Foundation::IInspectable const&,
+                            winrt::Windows::Foundation::IInspectable const&) {
+            if (g_unloading) return;
+
+            try {
+                auto repeater = weak.get();
+                if (!repeater) return;
+
+                std::vector<void*> current;
+                for (const auto& button : GetOrderedButtons(repeater, nullptr)) {
+                    current.push_back(winrt::get_abi(button));
+                }
+                if (current == *lastButtons) return;
+
+                *lastButtons = std::move(current);
+                UpdateAllTaskbarNumbers(repeater);
+            } catch (...) {
+                LogException(__FUNCTION__);
+            }
+        });
+
+    g_repeaters.push_back({weak, token});
+}
+
+// Stop watching the taskbars' layout. Waits for each taskbar's UI thread, so
+// that no handler can run once the mod is unloaded.
+void UnregisterLayoutHandlers() {
+    std::vector<RepeaterEntry> copy;
+    {
+        std::lock_guard<std::mutex> lock(g_overlayMutex);
+        copy = std::move(g_repeaters);
+        g_repeaters.clear();
+    }
+
+    for (const auto& entry : copy) {
+        try {
+            auto repeater = entry.repeater.get();
+            if (!repeater) continue;
+
+            auto dispatcher = repeater.Dispatcher();
+            if (!dispatcher) continue;
+
+            auto token = entry.layoutToken;
+            dispatcher.RunAsync(
+                CoreDispatcherPriority::Normal,
+                DispatchedHandler([repeater, token]() {
+                    repeater.LayoutUpdated(token);
+                })
+            ).get();
+        } catch (...) {
+            LogException(__FUNCTION__);
+        }
+    }
+}
 
 // Helper function to find button in vector
 auto FindButtonInVector = [](const std::vector<ButtonInformation>& buttons, const FrameworkElement& targetButton) {
@@ -526,8 +678,9 @@ void UpdateButtonOverlay(FrameworkElement button, int number) {
             }
         }
 
-        // Update visibility
-        if (buttonInfo.overlay && visibilityChanged) {
+        // Update visibility. A freshly created overlay is also set here, since
+        // the Windows key may currently be held (or not) in "hold to show" mode.
+        if (buttonInfo.overlay && (visibilityChanged || needsNewOverlay)) {
             buttonInfo.overlay.Visibility(shouldShow ? Visibility::Visible : Visibility::Collapsed);
         }
 
@@ -611,41 +764,22 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
             );
         }
 
-        auto panel = taskbarRepeater.as<Panel>();
-        if (!panel) return;
-
-        auto children = panel.Children();
-        std::vector<std::pair<double, FrameworkElement>> buttons;
-
-        for (uint32_t i = 0; i < children.Size(); i++) {
-            auto child = children.GetAt(i).try_as<FrameworkElement>();
-            if (!child) continue;
-
-            if (child.Name() != L"TaskListButton") continue;
-            if (child.Visibility() != Visibility::Visible) continue;
-            if (child.ActualWidth() <= 0 || child.ActualHeight() <= 0) continue;
-            if (child.Opacity() <= 0.1) continue;
-
-            double x = child.ActualOffset().x;
-            if (x < 0) continue;
-
-            buttons.push_back({x, child});
-        }
+        bool isVertical = false;
+        auto buttons = GetOrderedButtons(taskbarRepeater, &isVertical);
 
         if (buttons.empty()) {
             Wh_Log(L"UpdateAllTaskbarNumbers: No valid buttons found, skipping");
             return;
         }
 
-        std::sort(buttons.begin(), buttons.end(), [](const auto& a, const auto& b) {
-            return a.first < b.first;
-        });
+        Wh_Log(L"UpdateAllTaskbarNumbers: Found %zu taskbar buttons (%s)",
+               buttons.size(), isVertical ? L"vertical" : L"horizontal");
 
-        Wh_Log(L"UpdateAllTaskbarNumbers: Found %zu taskbar buttons", buttons.size());
+        RegisterRepeater(taskbarRepeater);
 
         // Clean up buttons no longer present
         std::unordered_set<FrameworkElement> currentButtons;
-        for (const auto& [pos, button] : buttons) {
+        for (const auto& button : buttons) {
             currentButtons.insert(button);
         }
 
@@ -678,7 +812,7 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
         void* lastGroupId = nullptr;
 
         for (size_t i = 0; i < buttons.size(); i++) {
-            auto button = buttons[i].second;
+            auto button = buttons[i];
             // Use the native ITaskGroup pointer as group identity.
             // Buttons in the same app group share the same ITaskGroup.
             UIElement buttonElement = button.as<UIElement>();
@@ -702,6 +836,34 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
     } catch (...) {
         Wh_Log(L"UpdateAllTaskbarNumbers: Exception occurred");
         LogException(__FUNCTION__);
+    }
+}
+
+// Rebuild the overlays on all known taskbars (e.g. after a settings change).
+void RefreshAllTaskbars() {
+    std::vector<RepeaterEntry> repeaters;
+    {
+        std::lock_guard<std::mutex> lock(g_overlayMutex);
+        repeaters = g_repeaters;
+    }
+
+    for (const auto& entry : repeaters) {
+        try {
+            auto repeater = entry.repeater.get();
+            if (!repeater) continue;
+
+            auto dispatcher = repeater.Dispatcher();
+            if (!dispatcher) continue;
+
+            dispatcher.RunAsync(
+                CoreDispatcherPriority::Normal,
+                DispatchedHandler([repeater]() {
+                    if (!g_unloading) UpdateAllTaskbarNumbers(repeater);
+                })
+            );
+        } catch (...) {
+            LogException(__FUNCTION__);
+        }
     }
 }
 
@@ -840,6 +1002,7 @@ void Wh_ModAfterInit() {
 
 void Wh_ModBeforeUninit() {
     g_unloading = true;
+    UnregisterLayoutHandlers();
     RemoveAllNumberOverlays();
 }
 
@@ -849,4 +1012,5 @@ void Wh_ModSettingsChanged() {
     Wh_Log(L"Settings changed, clearing existing overlays");
     LoadSettings();
     RemoveAllNumberOverlays();
+    RefreshAllTaskbars();
 }
