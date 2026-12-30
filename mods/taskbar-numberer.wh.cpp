@@ -164,7 +164,7 @@ struct {
 // Track only primary taskbar buttons with their overlay state
 struct ButtonInformation {
     winrt::weak_ref<FrameworkElement> button;
-    FrameworkElement overlay = nullptr;
+    winrt::weak_ref<FrameworkElement> overlay;
     int currentNumber = -1;
     bool isVisible = false;
 
@@ -264,6 +264,10 @@ std::vector<FrameworkElement> GetOrderedButtons(const FrameworkElement& taskbarR
 
 void RegisterRepeater(const FrameworkElement& repeater) {
     std::lock_guard<std::mutex> lock(g_overlayMutex);
+
+    // Wh_ModBeforeUninit sets g_unloading before collecting handlers under
+    // this lock, so a handler is either collected there or never added.
+    if (g_unloading) return;
 
     bool found = false;
     g_repeaters.erase(
@@ -678,6 +682,10 @@ void UpdateButtonOverlay(FrameworkElement button, int number) {
 
         std::lock_guard<std::mutex> lock(g_overlayMutex);
 
+        // g_unloading is set before overlays are removed under this lock.
+        // Skip here if unloading won the race while this function was preparing.
+        if (g_unloading) return;
+
         auto* entry = FindRootEntry(root);
         if (!entry) {
             g_trackedRoots.push_back({ root, {} });
@@ -702,7 +710,8 @@ void UpdateButtonOverlay(FrameworkElement button, int number) {
         const bool shouldShow = number <= 10;
         const bool visibilityChanged = buttonInfo.isVisible != shouldShow;
         const bool numberChanged = buttonInfo.currentNumber != number;
-        const bool needsNewOverlay = !buttonInfo.overlay || (numberChanged && buttonInfo.overlay);
+        auto overlay = buttonInfo.overlay.get();
+        const bool needsNewOverlay = !overlay || numberChanged;
 
         if (!visibilityChanged && !numberChanged && !needsNewOverlay) {
             vector.push_back(buttonInfo);
@@ -712,7 +721,8 @@ void UpdateButtonOverlay(FrameworkElement button, int number) {
         // Create new overlay if needed
         if (needsNewOverlay) {
             RemoveExistingOverlays(iconPanelElement);
-            buttonInfo.overlay = nullptr;
+            buttonInfo.overlay = {};
+            overlay = nullptr;
 
             auto newOverlay = CreateNumberOverlay(number);
             if (newOverlay) {
@@ -720,14 +730,15 @@ void UpdateButtonOverlay(FrameworkElement button, int number) {
                 
                 // Insert the new overlay just before the last child to ensure it appears above the icon, but below any other elements like badges or progress indicators
                 children.InsertAt(children.Size() - 1, newOverlay);
-                buttonInfo.overlay = newOverlay;
+                overlay = newOverlay;
+                buttonInfo.overlay = winrt::make_weak(newOverlay);
             }
         }
 
         // Update visibility. A freshly created overlay is also set here, since
         // the Windows key may currently be held (or not) in "hold to show" mode.
-        if (buttonInfo.overlay && (visibilityChanged || needsNewOverlay)) {
-            buttonInfo.overlay.Visibility(shouldShow ? Visibility::Visible : Visibility::Collapsed);
+        if (overlay && (visibilityChanged || needsNewOverlay)) {
+            overlay.Visibility(shouldShow ? Visibility::Visible : Visibility::Collapsed);
         }
 
         buttonInfo.currentNumber = number;
