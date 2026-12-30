@@ -16,7 +16,7 @@
 
 A modern, fluid and highly visual replacement for the native Windows Alt+Tab experience.
   
-Built from scratch in native C++ as a project to explore Windows APIs, graphics, animation systems and desktop customization. You can also see the original [GITHUB REPOSITORY](https://github.com/IMiloDev/OverhauldedWin) to send me issues. 
+Built from scratch in native C++ as a project to explore Windows APIs, graphics, animation systems and desktop customization. You can also see the original [GITHUB REPOSITORY](https://github.com/IMiloDev/OverhauldedWin) to send me issues.
 
 ## Screenshot 
 ![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/reallayout.png)
@@ -498,7 +498,6 @@ static const wchar_t kWindowClassName[] = L"OverhauldedAltTabSelector";
 static const int kSelectorWidth = 1220;
 static const int kSelectorHeight = 430;
 static const int kMaxCarouselSlots = 32;
-static const int kCarouselMaxCards = 7;
 static const int kMaxGridCards = kMaxCarouselSlots;
 enum class SelectorLayoutStyle { Carousel, Grid };
 static SelectorLayoutStyle g_selectorLayoutStyle = SelectorLayoutStyle::Carousel;
@@ -524,20 +523,6 @@ enum class BaseBackgroundMode
     Frosted
 };
 
-struct ShadowSprite
-{
-    HDC dc = nullptr;
-    HBITMAP bitmap = nullptr;
-    HGDIOBJ oldBitmap = nullptr;
-    int size = 0;
-    int margin = 0;
-    int radius = 0;
-};
-static ShadowSprite g_shadowSprite;
-typedef BOOL (WINAPI* AlphaBlendProc)(HDC, int, int, int, int, HDC, int, int,
-                                      int, int, BLENDFUNCTION);
-static HMODULE g_msimg32Module = nullptr;
-static AlphaBlendProc g_pAlphaBlend = nullptr;
 static BaseBackgroundMode g_baseBackgroundMode = BaseBackgroundMode::Frosted;
 static float g_frostedBlurAmount = 10.0f;
 static COLORREF g_frostedTintColor = RGB(20, 26, 34);
@@ -594,9 +579,8 @@ static int g_cardMotionSpeedPercent = 100;
 static bool g_expandSelectedWindow = true;
 static int g_animationFps = kDefaultAnimationFps;
 // Effective frame rate actually served by the pump. Starts at the configured
-// target and steps down under sustained load (120 -> 60 -> 40) so a busy GPU
-// (e.g. an HD video on older hardware) yields steady frames instead of
-// judder; it recovers upward once frames fit the budget again.
+// target and steps down under sustained load, never below the 60 fps floor,
+// then recovers upward once frames fit the budget again.
 static int g_effectiveFps = kDefaultAnimationFps;
 // The adaptive pump never serves below 60 fps (or below the configured
 // target when that is lower): on old hardware a steady 60 is the goal,
@@ -604,8 +588,6 @@ static int g_effectiveFps = kDefaultAnimationFps;
 static const int kMinEffectiveFps = 60;
 // Set while paints overrun even a 60 fps budget; painters then shed
 // optional work (gradient surfaces, layered shadows) until paints recover.
-static bool g_perfDegraded = false;
-static double g_perfDegradedUntilMs = 0.0;
 static double g_paintCostEmaMs = 2.0; // typical paint cost, learned per frame
 static double g_frameWorkEmaMs = 3.0; // typical total RunFrame cost (motion+thumbs+paint)
 static int g_overBudgetStreak = 0;
@@ -614,7 +596,6 @@ static int g_underBudgetStreak = 0;
 static int GetCarouselCenterSlot();
 static int GetCarouselSlotCount();
 static void RequestFrame();
-static bool PerfDegraded();
 static int GetSelectorCornerRadiusPx(int width, int height);
 static float AnimationDuration(float baseMs)
 {
@@ -701,7 +682,6 @@ static void LoadTaskSwitcherSettings()
         Wh_GetIntSetting(L"Appearance.Cards.ExpandSelectedWindow") != 0;
 
     std::wstring background = read(L"Background.Mode");
-    Wh_Log(L"[FS] Background read = '%s'", background.c_str());
     g_baseBackgroundMode = background == L"none" ? BaseBackgroundMode::None
         : background == L"dwm" ? BaseBackgroundMode::Dwm
         : BaseBackgroundMode::Frosted;
@@ -778,8 +758,6 @@ static bool g_inFrame = false;
 // timestamp, but they no longer feed ElapsedFraction.
 static double FrameClockNow()
 {
-    (void)g_inFrame;
-    (void)g_frameTimeMs;
     return QpcNowMs();
 }
 
@@ -820,7 +798,6 @@ static float ElapsedFraction(double startMs, float durationMs)
 }
 
 static const UINT kTabRepeatInitialDelayMs = 325;
-static const UINT kTabRepeatIntervalMs = 125;
 static const ULONGLONG kSelectorFailsafeMs = 8000;
 static const float kReferenceScreenWidth = 1366.0f;
 static const float kReferenceScreenHeight = 768.0f;
@@ -880,7 +857,7 @@ struct FrameStats
     int frames = 0, slow = 0;
     double totalMs = 0.0, maxMs = 0.0;
     double presentMs = 0.0; // part of totalMs spent in Present
-    double endDrawMs = 0.0; // GPU flush and copy back to the bitmap
+    double endDrawMs = 0.0; // GPU command completion and presentation preparation
 };
 static FrameStats g_frameStats;
 static double g_staticSelectionStartTime = 0.0;
@@ -946,18 +923,6 @@ static void GetSceneScale(float& scaleX, float& scaleY)
     scaleY = g_sceneScaleY;
 }
 
-static D2D1::Matrix3x2F GetSceneTransform()
-{
-    float sx = 1.0f, sy = 1.0f;
-    GetSceneScale(sx, sy);
-    D2D1::Matrix3x2F transform = D2D1::Matrix3x2F::Scale(
-        D2D1::SizeF(sx, sy),
-        D2D1::Point2F(static_cast<float>(g_runtimeSelectorWidth) * 0.5f,
-                      static_cast<float>(g_runtimeSelectorHeight) * 0.5f));
-    transform.dx += static_cast<float>(g_selectionExpansionSceneOffset.x);
-    transform.dy += static_cast<float>(g_selectionExpansionSceneOffset.y);
-    return transform;
-}
 
 static RECT TransformSceneRect(const RECT& source)
 {
@@ -1657,7 +1622,6 @@ static ThumbnailSlot g_thumbnailSlots[kMaxCarouselSlots] = {};
 // property updates already no-op when unchanged, so steady-state frames do
 // no thumbnail IPC at all. All of this stays on the UI/window thread, which
 // owns the selector HWND the thumbnails are registered against.
-static int g_thumbnailRegisterBudget = 0;
 static int g_thumbnailSlotCursor = 0;
 // Last time DWM thumbnail properties were pushed; during a Carousel slide
 // destinations change every frame, so pushes are throttled to the display
@@ -1674,7 +1638,6 @@ static DwmSetWindowAttributeFn g_dwmSetWindowAttribute = nullptr;
 static DwmGetWindowAttributeFn g_dwmGetWindowAttribute = nullptr;
 static DwmGetCompositionTimingInfoFn g_dwmGetCompositionTimingInfo = nullptr;
 static bool g_dwmTimingResolved = false;
-static bool g_dwmGlassEnabled = false;
 
 static float g_animOffset = 0.0f;
 static float g_animStartOffset = 0.0f;
@@ -1735,9 +1698,6 @@ typedef HRESULT (WINAPI* DWriteCreateFactoryFn)(
     IUnknown** factory
 );
 
-static const IID kIidD2D1Factory = {
-    0x06152247, 0x6f50, 0x465a, { 0x92, 0x45, 0x11, 0x8b, 0xfd, 0x3b, 0x60, 0x07 }
-};
 
 static const IID kIidDWriteFactory = {
     0xb859ee5a, 0xd838, 0x4b5b, { 0xa2, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48 }
@@ -1763,7 +1723,6 @@ static ID2D1RenderTarget* g_d2dRenderTarget = nullptr;
 static ID2D1SolidColorBrush* g_d2dBrush = nullptr;
 static ID2D1RadialGradientBrush* g_closeAccentBrush = nullptr;
 static ID2D1PathGeometry* g_closeButtonGeometry = nullptr;
-static ID2D1Layer* g_sceneLayer = nullptr;
 static ID2D1Layer* g_cardExitLayer = nullptr;
 static ID2D1Layer* g_closeLayer = nullptr;
 // One shadow sprite per corner radius and scale (see GetShadowBitmap).
@@ -1787,14 +1746,7 @@ static int g_dwriteScaledHeaderPx[2] = { 0, 0 };
 static IDWriteTextFormat* g_dwriteCounterFormat = nullptr;
 static IDWriteTextFormat* g_dwriteCloseFormat = nullptr;
 static float g_dwriteFormatsScale = 0.0f;
-static float g_gdiFontsScale = 0.0f;
 
-static HFONT g_nameFont = nullptr;
-static HFONT g_selectedNameFont = nullptr;
-// GDI header fonts rebuilt at the card's visual scale (index 0 = normal, 1 = selected).
-static HFONT g_scaledHeaderFont[2] = { nullptr, nullptr };
-static int g_scaledHeaderFontPx[2] = { 0, 0 };
-static HFONT g_secondaryFont = nullptr;
 
 static std::vector<AppGroup> g_groups;
 
@@ -3562,7 +3514,6 @@ static void UnloadDwmFunctions()
     g_dwmGetWindowAttribute = nullptr;
     g_dwmGetCompositionTimingInfo = nullptr;
     g_dwmTimingResolved = false;
-    g_dwmGlassEnabled = false;
     if (g_dwmApi)
     {
         FreeLibrary(g_dwmApi);
@@ -3596,7 +3547,6 @@ static void ApplySelectorVisuals(HWND hwnd)
     if (!hwnd)
         return;
 
-    g_dwmGlassEnabled = false;
     if (!LoadDwmFunctions() || !g_dwmSetWindowAttribute)
         return;
 
@@ -3608,8 +3558,7 @@ static void ApplySelectorVisuals(HWND hwnd)
             GetProcAddress(g_dwmApi, "DwmExtendFrameIntoClientArea"));
     if (pDwmExtendFrameIntoClientArea)
     {
-        HRESULT frameResult = pDwmExtendFrameIntoClientArea(hwnd, &margins);
-        g_dwmGlassEnabled = SUCCEEDED(frameResult);
+        pDwmExtendFrameIntoClientArea(hwnd, &margins);
     }
 
     // A DWM show/hide fade on only one of the two layers would desync them.
@@ -3699,9 +3648,6 @@ static HICON GetApplicationIcon(HWND hwnd, const std::wstring& processPath, bool
 static const IID kIidD2D1Factory1 = {
     0xbb12d362, 0xdaee, 0x4b9a, { 0xaa, 0x1d, 0x14, 0xba, 0x40, 0x1c, 0xfa, 0x1f }
 };
-static const IID kIidDxgiDevice = {
-    0x54ec77fa, 0x1377, 0x44e6, { 0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c }
-};
 
 template <typename T> static void ReleaseComObject(T*& object)
 {
@@ -3712,16 +3658,6 @@ typedef HRESULT (WINAPI* D3D11CreateDeviceFn)(
     IDXGIAdapter*, D3D_DRIVER_TYPE, HMODULE, UINT, const D3D_FEATURE_LEVEL*, UINT,
     UINT, ID3D11Device**, D3D_FEATURE_LEVEL*, ID3D11DeviceContext**);
 
-static void ReleaseShadowSprite()
-{
-    if (g_shadowSprite.dc && g_shadowSprite.oldBitmap)
-        SelectObject(g_shadowSprite.dc, g_shadowSprite.oldBitmap);
-    if (g_shadowSprite.dc)
-        DeleteDC(g_shadowSprite.dc);
-    if (g_shadowSprite.bitmap)
-        DeleteObject(g_shadowSprite.bitmap);
-    g_shadowSprite = ShadowSprite();
-}
 
 // DIRECT2D AND DIRECTWRITE MANAGEMENT
 
@@ -4191,7 +4127,6 @@ static void ReleaseGroupResources()
 
 static void ReleaseCachedD2DObjects()
 {
-    if (g_sceneLayer) { g_sceneLayer->Release(); g_sceneLayer = nullptr; }
     if (g_cardExitLayer) { g_cardExitLayer->Release(); g_cardExitLayer = nullptr; }
     if (g_closeLayer) { g_closeLayer->Release(); g_closeLayer = nullptr; }
     for (ShadowBitmap& entry : g_shadowBitmaps)
@@ -4382,86 +4317,9 @@ static D2D1_COLOR_F AddMediaAccent(const D2D1_COLOR_F& base,
         std::min(1.0f, base.b + ab * influence), base.a);
 }
 
-static HFONT CreateModernFont(const wchar_t* preferredFace, const wchar_t* fallbackFace, LONG height, LONG weight)
-{
-    LOGFONTW font = {};
-    font.lfHeight = height;
-    font.lfWeight = weight;
-    font.lfCharSet = DEFAULT_CHARSET;
-    font.lfOutPrecision = OUT_TT_PRECIS;
-    font.lfClipPrecision = CLIP_DEFAULT_PRECIS;
-    font.lfQuality = 6;
-    font.lfPitchAndFamily = VARIABLE_PITCH | FF_SWISS;
 
-    if (preferredFace && preferredFace[0] != L'\0')
-    {
-        lstrcpynW(font.lfFaceName, preferredFace, LF_FACESIZE);
-        HFONT hFont = CreateFontIndirectW(&font);
-        if (hFont)
-        {
-            HDC screenDC = GetDC(nullptr);
-            if (screenDC)
-            {
-                HGDIOBJ old = SelectObject(screenDC, hFont);
-                wchar_t actualFace[LF_FACESIZE] = {};
-                GetTextFaceW(screenDC, LF_FACESIZE, actualFace);
-                SelectObject(screenDC, old);
-                ReleaseDC(nullptr, screenDC);
 
-                if (_wcsicmp(actualFace, preferredFace) == 0)
-                    return hFont;
-            }
-            DeleteObject(hFont);
-        }
-    }
 
-    lstrcpynW(font.lfFaceName, (fallbackFace && fallbackFace[0] != L'\0') ? fallbackFace : L"Segoe UI", LF_FACESIZE);
-    return CreateFontIndirectW(&font);
-}
-
-static void ReleaseUiFontObjects()
-{
-    if (g_nameFont)
-        DeleteObject(reinterpret_cast<HGDIOBJ>(g_nameFont));
-    if (g_selectedNameFont)
-        DeleteObject(reinterpret_cast<HGDIOBJ>(g_selectedNameFont));
-    if (g_secondaryFont)
-        DeleteObject(reinterpret_cast<HGDIOBJ>(g_secondaryFont));
-    for (int i = 0; i < 2; ++i)
-    {
-        if (g_scaledHeaderFont[i])
-            DeleteObject(reinterpret_cast<HGDIOBJ>(g_scaledHeaderFont[i]));
-        g_scaledHeaderFont[i] = nullptr;
-        g_scaledHeaderFontPx[i] = 0;
-    }
-    g_nameFont = nullptr;
-    g_selectedNameFont = nullptr;
-    g_secondaryFont = nullptr;
-    g_gdiFontsScale = 0.0f;
-}
-
-static void CreateUiFonts()
-{
-    if (g_nameFont || g_selectedNameFont || g_secondaryFont)
-    {
-        if (g_gdiFontsScale == g_uiScale.value)
-            return;
-        ReleaseUiFontObjects();
-    }
-
-    g_selectedNameFont = CreateModernFont(L"Segoe UI Variable Text", L"Segoe UI",
-                                          -std::max(10, ScaleLayoutPx(16.0f)), FW_SEMIBOLD);
-    g_nameFont = CreateModernFont(L"Segoe UI Variable Text", L"Segoe UI",
-                                  -std::max(9, ScaleLayoutPx(13.0f)), 500);
-    g_secondaryFont = CreateModernFont(L"Segoe UI Variable Text", L"Segoe UI",
-                                       -std::max(9, ScaleLayoutPx(13.0f)), 500);
-    g_gdiFontsScale = g_uiScale.value;
-}
-
-static void DestroyUiFonts()
-{
-    ReleaseUiFontObjects();
-}
 
 static RECT ContainedRect(const RECT& area, int sourceWidth, int sourceHeight)
 {
@@ -4678,7 +4536,7 @@ static RECT GetSlotPreviewRect(int slot)
     }
     if (!IsGridLayout() && !IsCompactAutomaticMode())
     {
-        // With 7 slots the centre preview sits only ~2 px from its
+        // With the current slot count the centre preview sits only ~2 px from its
         // neighbours, and the centre card's visual/snap scale pushes it
         // into them: the DWM thumbnails then overlap the adjacent cards.
         // Clamp every preview to its own band between the neighbouring
@@ -5163,70 +5021,7 @@ static void PollSelectorWindowList()
     RequestFrame();
 }
 
-static void DrawCardGlowAndBorderGDI(HDC hdc, const RECT& rect, int radius,
-                                     bool selected)
-{
-    COLORREF bgCol = selected ? g_cardStyle.selectedCardBackground : g_cardStyle.cardBackground;
-    COLORREF borderCol = selected ? g_cardStyle.selectedBorderColor : g_cardStyle.borderColor;
 
-    HBRUSH bgBrush = CreateSolidBrush(bgCol);
-    HPEN borderPen = CreatePen(PS_SOLID, selected ? 2 : 1, borderCol);
-
-    if (bgBrush && borderPen)
-    {
-        HGDIOBJ oldBrush = SelectObject(hdc, bgBrush);
-        if (oldBrush && oldBrush != HGDI_ERROR)
-        {
-            HGDIOBJ oldPen = SelectObject(hdc, borderPen);
-            if (oldPen && oldPen != HGDI_ERROR)
-            {
-                RoundRect(hdc, rect.left, rect.top, rect.right, rect.bottom, radius, radius);
-                SelectObject(hdc, oldPen);
-            }
-            SelectObject(hdc, oldBrush);
-        }
-    }
-    if (bgBrush)
-        DeleteObject(bgBrush);
-    if (borderPen)
-        DeleteObject(borderPen);
-}
-
-static void PaintBottomShadowGDI(HDC hdc, const RECT& objectRect, int radius)
-{
-    if (!hdc)
-        return;
-    const COLORREF colors[] = { RGB(10, 10, 13), RGB(16, 16, 20), RGB(23, 23, 28) };
-    for (int i = 0; i < 3; ++i)
-    {
-        int spread = ScaleLayoutPx(static_cast<float>(1 + i * 2));
-        int offset = ScaleLayoutPx(static_cast<float>(1 + i * 2));
-        int depth = ScaleLayoutPx(static_cast<float>(3 + i * 2));
-        RECT shadow = { objectRect.left - spread,
-                        objectRect.bottom - 1 + offset,
-                        objectRect.right + spread,
-                        objectRect.bottom + offset + depth };
-        HBRUSH brush = CreateSolidBrush(colors[i]);
-        if (!brush)
-            continue;
-        HGDIOBJ oldBrush = SelectObject(hdc, brush);
-        if (!oldBrush || oldBrush == HGDI_ERROR)
-        {
-            DeleteObject(brush);
-            continue;
-        }
-        HGDIOBJ nullPen = GetStockObject(NULL_PEN);
-        HGDIOBJ oldPen = nullPen ? SelectObject(hdc, nullPen) : nullptr;
-        if (oldPen && oldPen != HGDI_ERROR)
-        {
-            RoundRect(hdc, shadow.left, shadow.top, shadow.right, shadow.bottom,
-                        radius + spread, radius + spread);
-            SelectObject(hdc, oldPen);
-        }
-        SelectObject(hdc, oldBrush);
-        DeleteObject(brush);
-    }
-}
 
 // SOFT CARD SHADOWS
 
@@ -5238,135 +5033,8 @@ static float ShadowProfile(float distance, float sigma, float strength)
            static_cast<float>(std::erfc(distance / (sigma * 1.41421356f)));
 }
 
-static bool EnsureAlphaBlend()
-{
-    if (g_pAlphaBlend)
-        return true;
-    if (!g_msimg32Module)
-        g_msimg32Module = LoadLibraryExW(L"msimg32.dll", nullptr,
-                                         LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!g_msimg32Module)
-        return false;
-    g_pAlphaBlend = reinterpret_cast<AlphaBlendProc>(
-        GetProcAddress(g_msimg32Module, "AlphaBlend"));
-    return g_pAlphaBlend != nullptr;
-}
 
-static bool EnsureShadowSprite(HDC ref, int radius, int margin)
-{
-    if (g_shadowSprite.dc && g_shadowSprite.radius == radius &&
-        g_shadowSprite.margin == margin)
-        return true;
-    ReleaseShadowSprite();
 
-    const int size = 2 * (margin + radius) + 2;
-    BITMAPINFO info = {};
-    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    info.bmiHeader.biWidth = size;
-    info.bmiHeader.biHeight = -size;
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    info.bmiHeader.biCompression = BI_RGB;
-    void* bits = nullptr;
-    HBITMAP bitmap = CreateDIBSection(ref, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!bitmap || !bits)
-    {
-        if (bitmap) DeleteObject(bitmap);
-        return false;
-    }
-    HDC dc = CreateCompatibleDC(ref);
-    if (!dc)
-    {
-        DeleteObject(bitmap);
-        return false;
-    }
-
-    const float sigma = std::max(1.0f, static_cast<float>(margin) / 3.0f);
-    const float center = static_cast<float>(size) * 0.5f;
-    const float r = static_cast<float>(radius);
-    DWORD* pixels = static_cast<DWORD*>(bits);
-    for (int y = 0; y < size; ++y)
-    {
-        for (int x = 0; x < size; ++x)
-        {
-            const float qx = fabsf(static_cast<float>(x) + 0.5f - center) - 1.0f;
-            const float qy = fabsf(static_cast<float>(y) + 0.5f - center) - 1.0f;
-            const float ox = std::max(qx, 0.0f);
-            const float oy = std::max(qy, 0.0f);
-            const float sd = sqrtf(ox * ox + oy * oy) +
-                             std::min(std::max(qx, qy), 0.0f) - r;
-            const float a = std::max(0.0f, std::min(1.0f, ShadowProfile(sd, sigma, 1.0f)));
-            pixels[y * size + x] = static_cast<DWORD>(a * 255.0f + 0.5f) << 24;
-        }
-    }
-
-    HGDIOBJ oldBitmap = SelectObject(dc, bitmap);
-    if (!oldBitmap || oldBitmap == HGDI_ERROR)
-    {
-        DeleteDC(dc);
-        DeleteObject(bitmap);
-        return false;
-    }
-
-    g_shadowSprite.dc = dc;
-    g_shadowSprite.bitmap = bitmap;
-    g_shadowSprite.oldBitmap = oldBitmap;
-    g_shadowSprite.size = size;
-    g_shadowSprite.margin = margin;
-    g_shadowSprite.radius = radius;
-    return true;
-}
-
-static void PaintCardShadowGDI(HDC hdc, const RECT& cardRect, int radius,
-                               float strength)
-{
-    if (!hdc || strength <= 0.0f)
-        return;
-    const int margin = std::max(6, static_cast<int>(ShadowSigmaPx() * 3.0f));
-    const int offsetY = static_cast<int>(ShadowOffsetPx());
-    const int corner = margin + radius;
-
-    const RECT outer = {
-        cardRect.left - margin, cardRect.top + offsetY - margin,
-        cardRect.right + margin, cardRect.bottom + offsetY + margin
-    };
-    const int w = outer.right - outer.left;
-    const int h = outer.bottom - outer.top;
-    if (!EnsureAlphaBlend() || w <= 2 * corner + 1 || h <= 2 * corner + 1 ||
-        !EnsureShadowSprite(hdc, radius, margin))
-    {
-        PaintBottomShadowGDI(hdc, cardRect, radius);
-        return;
-    }
-
-    const int s = g_shadowSprite.size;
-    const int mid = s - 2 * corner;
-    BLENDFUNCTION blend = {};
-    blend.BlendOp = AC_SRC_OVER;
-    blend.SourceConstantAlpha = static_cast<BYTE>(
-        std::max(0.0f, std::min(1.0f, strength)) * 255.0f + 0.5f);
-    blend.AlphaFormat = AC_SRC_ALPHA;
-    HDC src = g_shadowSprite.dc;
-    auto blit = [&](int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh) {
-        if (dw > 0 && dh > 0)
-            g_pAlphaBlend(hdc, dx, dy, dw, dh, src, sx, sy, sw, sh, blend);
-    };
-    blit(outer.left, outer.top, corner, corner, 0, 0, corner, corner);
-    blit(outer.right - corner, outer.top, corner, corner, s - corner, 0, corner, corner);
-    blit(outer.left, outer.bottom - corner, corner, corner, 0, s - corner, corner, corner);
-    blit(outer.right - corner, outer.bottom - corner, corner, corner,
-         s - corner, s - corner, corner, corner);
-    blit(outer.left + corner, outer.top, w - 2 * corner, corner,
-         corner, 0, mid, corner);
-    blit(outer.left + corner, outer.bottom - corner, w - 2 * corner, corner,
-         corner, s - corner, mid, corner);
-    blit(outer.left, outer.top + corner, corner, h - 2 * corner,
-         0, corner, corner, mid);
-    blit(outer.right - corner, outer.top + corner, corner, h - 2 * corner,
-         s - corner, corner, corner, mid);
-    blit(outer.left + corner, outer.top + corner, w - 2 * corner, h - 2 * corner,
-         corner, corner, mid, mid);
-}
 
 static ID2D1Layer* AcquireD2DLayer(ID2D1Layer*& slot);
 
@@ -6412,8 +6080,6 @@ static void UpdateSelectorControls()
 {
     if (!g_selector || !IsWindow(g_selector))
         return;
-
-    CreateUiFonts();
     RequestFrame();
 }
 
@@ -6504,18 +6170,9 @@ static int EffectiveFps()
     return std::max(1, g_effectiveFps);
 }
 
-static bool SceneIsAnimating();
-
-static bool PerfDegraded()
-{
-    // Only while something moves, so a resting frame is always full quality.
-    return g_perfDegraded && QpcNowMs() < g_perfDegradedUntilMs &&
-           SceneIsAnimating();
-}
-
 // Feed one measured paint duration into the load estimate. Three consecutive
-// over-budget paints step the served rate down (never below 40, never above
-// the configured target); forty consecutive comfortable paints step it back
+// over-budget paints step the served rate down (never below the 60 fps floor
+// or above the configured target); twenty-four comfortable paints step it back
 // up. The paint-cost EMA also drives how early the pump wakes before vblank.
 static void NotePaintDuration(double paintMs)
 {
@@ -6524,14 +6181,6 @@ static void NotePaintDuration(double paintMs)
     // Learn typical cost quickly at first, then smooth out spikes.
     const double alpha = g_frameStats.frames < 8 ? 0.35 : 0.12;
     g_paintCostEmaMs = g_paintCostEmaMs * (1.0 - alpha) + paintMs * alpha;
-
-    // Even a 60 fps budget is being overrun: shed optional paint work
-    // for a short window instead of dropping the frame rate further.
-    if (paintMs > 1000.0 / 60.0)
-    {
-        g_perfDegraded = true;
-        g_perfDegradedUntilMs = QpcNowMs() + 1500.0;
-    }
 
     const double budgetMs = 1000.0 / static_cast<double>(EffectiveFps());
     if (paintMs > budgetMs)
@@ -7080,61 +6729,8 @@ static void PaintCounterD2D()
 
 // GDI font for the header at an exact pixel size; falls back to the stock font
 // when fontPx is 0 (unscaled cards and compact automatic selection).
-static HFONT GetHeaderFontGDI(bool selected, int fontPx)
-{
-    HFONT stock = selected ? g_selectedNameFont : g_nameFont;
-    if (fontPx <= 0)
-        return stock;
-    const int i = selected ? 1 : 0;
-    if (g_scaledHeaderFont[i] && g_scaledHeaderFontPx[i] == fontPx)
-        return g_scaledHeaderFont[i];
 
-    HFONT font = CreateModernFont(L"Segoe UI Variable Text", L"Segoe UI",
-                                  -fontPx, selected ? FW_SEMIBOLD : 500);
-    if (!font)
-        return stock;
-    if (g_scaledHeaderFont[i])
-        DeleteObject(reinterpret_cast<HGDIOBJ>(g_scaledHeaderFont[i]));
-    g_scaledHeaderFont[i] = font;
-    g_scaledHeaderFontPx[i] = fontPx;
-    return font;
-}
 
-static void PaintSlotHeaderGDI(HDC hdc, int slot, int groupIndex, bool selected, float distFromCenter)
-{
-    AppGroup& group = g_groups[groupIndex];
-    const std::wstring& text = MakeSlotDisplayText(group);
-    const SlotHeaderLayout layout = ComputeSlotHeaderLayout(slot, selected, distFromCenter);
-
-    RECT textRect = layout.text;
-    HFONT font = GetHeaderFontGDI(selected, layout.fontPx);
-    COLORREF textColor = selected ? g_textSelectedColor : g_textNormalColor;
-    SetBkMode(hdc, TRANSPARENT);
-    SetTextColor(hdc, textColor);
-    HGDIOBJ oldFont = font ? SelectObject(hdc, font) : nullptr;
-    DrawTextW(hdc, text.c_str(), -1, &textRect,
-              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    if (oldFont && oldFont != HGDI_ERROR) SelectObject(hdc, oldFont);
-
-    if (group.icon)
-    {
-        DrawIconEx(hdc, layout.icon.left, layout.icon.top, group.icon,
-                   layout.icon.right - layout.icon.left, layout.icon.bottom - layout.icon.top,
-                   0, nullptr, DI_NORMAL);
-    }
-}
-
-static void PaintCounterGDI(HDC hdc)
-{
-    RECT rc = GetCounterRect();
-    const std::wstring& text = MakeCounterText();
-
-    SetBkMode(hdc, TRANSPARENT);
-    SetTextColor(hdc, g_counterTextColor);
-    HGDIOBJ oldFont = g_secondaryFont ? SelectObject(hdc, g_secondaryFont) : nullptr;
-    DrawTextW(hdc, text.c_str(), -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    if (oldFont && oldFont != HGDI_ERROR) SelectObject(hdc, oldFont);
-}
 
 static int GetSelectorCornerRadiusPx(int width, int height)
 {
@@ -7589,7 +7185,6 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
         case VK_UP:
             if (IsGridLayout())
             {
-                const int count = GetCarouselSlotCount();
                 const int columns = ComputeGridMetrics().columns;
                 StartSlide(-std::max(1, columns));
             }
@@ -7597,7 +7192,6 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
         case VK_DOWN:
             if (IsGridLayout())
             {
-                const int count = GetCarouselSlotCount();
                 const int columns = ComputeGridMetrics().columns;
                 StartSlide(std::max(1, columns));
             }
@@ -7753,7 +7347,6 @@ static LRESULT CALLBACK SelectorWndProc(HWND hwnd, UINT message, WPARAM wParam, 
                          targetRect.right - targetRect.left,
                          targetRect.bottom - targetRect.top,
                          SWP_NOZORDER | SWP_NOACTIVATE);
-            CreateUiFonts();
             ApplySelectorRoundedRegion(hwnd);
             UpdateThumbnailSlots();
             UpdateSelectorControls();
@@ -7913,7 +7506,6 @@ static bool InitializePersistentSelector()
 
 
     LoadD2DAndDWrite();
-    CreateUiFonts();
     UpdateSelectorControls();
     ShowWindow(g_selector, SW_HIDE);
     return true;
@@ -7958,7 +7550,6 @@ static bool CreateSelector(bool shiftHeld)
     UpdateUIScaleForWorkArea(work, GetMonitorDpiScale(monitor));
     UpdateSelectorLayoutForMonitor();
     LoadD2DAndDWrite();
-    CreateUiFonts();
     int x = work.left + ((work.right - work.left) - g_runtimeSelectorWidth) / 2;
     int y = work.top + ((work.bottom - work.top) - g_runtimeSelectorHeight) / 2;
 
@@ -7992,8 +7583,6 @@ static bool CreateSelector(bool shiftHeld)
     g_selectorAnimation = SelectorAnimationState::Opening;
     g_selectorAnimationStart = FrameClockNow();
     UpdateSelectorSurfaceTransform();
-
-    CreateUiFonts();
     UpdateThumbnailSlots();
 
     INPUT input;
@@ -8134,7 +7723,6 @@ static void ShutdownPersistentSelector()
     ReleaseGroupResources();
     UnloadD2DAndDWrite();
     UnloadDwmFunctions();
-    DestroyUiFonts();
     g_groups.clear();
     g_selected = 0;
     g_hoveredSlot = -1;
