@@ -464,8 +464,8 @@
     - orbit: Орбитальная волна
     - random: Случайный режим (смена каждую минуту)
 - FocusFadeDuration: 150
-  $name: Focus fade-in duration
-  $description: "Default: 150 ms. Set to 0 to disable."
+  $name: Focus transition duration
+  $description: "Default: 150 ms. Set to 0 to disable focus transitions."
   #! $min: 0
   #! $max: 500
   #! $format: slider
@@ -1264,6 +1264,8 @@ static float FocusFadeFactor() {
 }
 
 static void HideOverlay() {
+    g_pendingFocusTarget = nullptr;
+    g_focusFadeOutStart = 0;
     if (g_overlay && g_isShown) {
         ShowWindow(g_overlay, SW_HIDE);
         g_isShown = false;
