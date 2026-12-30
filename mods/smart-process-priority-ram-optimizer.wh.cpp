@@ -2603,6 +2603,7 @@ class WasapiAudioMonitor {
             pEnum->UnregisterEndpointNotificationCallback(devClient);
         }
         if (devClient) {
+            devClient->DetachOwner();
             devClient->Release();
         }
         if (pEnum) {
@@ -2661,6 +2662,7 @@ class WasapiAudioMonitor {
                     s.pControl->UnregisterAudioSessionNotification(s.pEvents);
                 }
                 if (s.pEvents) {
+                    s.pEvents->DetachOwner();
                     s.pEvents->Release();
                 }
                 if (s.pMeter) {
@@ -2714,10 +2716,13 @@ class WasapiAudioMonitor {
     }
 
   private:
+    class SessionEventsListener;
+    class SessionNotificationListener;
+
     struct TrackedSession {
         IAudioSessionControl* pControl = nullptr;
         IAudioMeterInformation* pMeter = nullptr;
-        IAudioSessionEvents* pEvents = nullptr;
+        SessionEventsListener* pEvents = nullptr;
         DWORD pid = 0;
         bool active = false;
         bool muted = false;
@@ -2727,7 +2732,7 @@ class WasapiAudioMonitor {
 
     struct TrackedManager {
         IAudioSessionManager2* pManager = nullptr;
-        IAudioSessionNotification* pNotification = nullptr;
+        SessionNotificationListener* pNotification = nullptr;
     };
 
     class SessionEventsListener final : public IAudioSessionEvents {
@@ -3180,6 +3185,7 @@ class WasapiAudioMonitor {
                 s.pControl->UnregisterAudioSessionNotification(s.pEvents);
             }
             if (s.pEvents) {
+                s.pEvents->DetachOwner();
                 s.pEvents->Release();
             }
             if (s.pMeter) {
@@ -3194,6 +3200,7 @@ class WasapiAudioMonitor {
                 m.pManager->UnregisterSessionNotification(m.pNotification);
             }
             if (m.pNotification) {
+                m.pNotification->DetachOwner();
                 m.pNotification->Release();
             }
             if (m.pManager) {
@@ -3226,12 +3233,14 @@ class WasapiAudioMonitor {
             }
             if (!registered) {
                 pMgr->UnregisterSessionNotification(notif);
+                notif->DetachOwner();
                 notif->Release();
                 pMgr->Release();
                 pMgr->Release();
                 return;
             }
         } else if (notif) {
+            notif->DetachOwner();
             notif->Release();
         }
 
@@ -3588,9 +3597,11 @@ struct ProcessSnapshotEntry {
 
 static std::mutex g_processSnapshotCacheMutex;
 static std::chrono::steady_clock::time_point g_processSnapshotCacheTime{};
+static FILETIME g_processSnapshotCacheFileTime{};
 static std::vector<ProcessSnapshotEntry> g_processSnapshotCache;
 
-static std::vector<ProcessSnapshotEntry> CaptureProcessSnapshotCached() {
+static std::vector<ProcessSnapshotEntry> CaptureProcessSnapshotCached(
+    FILETIME* outSnapshotFileTime = nullptr) {
     std::lock_guard<std::mutex> lock(g_processSnapshotCacheMutex);
     try {
         auto now = std::chrono::steady_clock::now();
@@ -3598,11 +3609,17 @@ static std::vector<ProcessSnapshotEntry> CaptureProcessSnapshotCached() {
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 now - g_processSnapshotCacheTime)
                     .count() < 1000) {
+            if (outSnapshotFileTime) {
+                *outSnapshotFileTime = g_processSnapshotCacheFileTime;
+            }
             return g_processSnapshotCache;
         }
 
         HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (hSnap == INVALID_HANDLE_VALUE) {
+            if (outSnapshotFileTime) {
+                *outSnapshotFileTime = g_processSnapshotCacheFileTime;
+            }
             return g_processSnapshotCache;
         }
 
@@ -3621,10 +3638,20 @@ static std::vector<ProcessSnapshotEntry> CaptureProcessSnapshotCached() {
         }
         CloseHandle(hSnap);
 
+        FILETIME snapFileTime{};
+        GetSystemTimeAsFileTime(&snapFileTime);
+
         g_processSnapshotCache = std::move(result);
         g_processSnapshotCacheTime = now;
+        g_processSnapshotCacheFileTime = snapFileTime;
+        if (outSnapshotFileTime) {
+            *outSnapshotFileTime = g_processSnapshotCacheFileTime;
+        }
         return g_processSnapshotCache;
     } catch (...) {
+        if (outSnapshotFileTime) {
+            *outSnapshotFileTime = g_processSnapshotCacheFileTime;
+        }
         return g_processSnapshotCache;
     }
 }
@@ -3940,7 +3967,9 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
         RestoreAndEraseSoftTrimmedProcessLocked(newForegroundPid);
 
         // Discover process tree descendants (helpers, renderers, workers)
-        std::vector<ProcessSnapshotEntry> snapshot = CaptureProcessSnapshotCached();
+        FILETIME snapshotFileTime{};
+        std::vector<ProcessSnapshotEntry> snapshot =
+            CaptureProcessSnapshotCached(&snapshotFileTime);
         std::unordered_map<DWORD, std::vector<DWORD>> childrenOf;
         std::unordered_map<DWORD, std::wstring> nameByPid;
         std::unordered_map<DWORD, DWORD> parentOf;
@@ -4083,7 +4112,8 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
                 continue;
             }
 
-            // Anti-PID-recycling TOCTOU guard: verify live image name from the opened handle
+            // Anti-PID-recycling TOCTOU guard: verify live image name and creation time
+            // against the process snapshot before boosting
             std::wstring liveName;
             {
                 wchar_t imgBuf[MAX_PATH]{};
@@ -4091,13 +4121,30 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
                 if (QueryFullProcessImageNameW(hProc, 0, imgBuf, &imgLen) &&
                     imgLen > 0) {
                     const wchar_t* slash = wcsrchr(imgBuf, L'\\');
-                    liveName = slash ? (slash + 1) : imgBuf;
+                    liveName = ToLower(slash ? (slash + 1) : imgBuf);
                 }
             }
-            if (IsWindhawkProcess(hProc) ||
+            bool pidReused = false;
+            if (itName != nameByPid.end() && !liveName.empty() &&
+                liveName != itName->second) {
+                pidReused = true;
+            }
+            if (!pidReused &&
+                (snapshotFileTime.dwLowDateTime != 0 ||
+                 snapshotFileTime.dwHighDateTime != 0)) {
+                FILETIME ftCreate{};
+                FILETIME ftExit{};
+                FILETIME ftKernel{};
+                FILETIME ftUser{};
+                if (GetProcessTimes(hProc, &ftCreate, &ftExit, &ftKernel,
+                                    &ftUser) &&
+                    CompareFileTime(&ftCreate, &snapshotFileTime) > 0) {
+                    pidReused = true;
+                }
+            }
+            if (pidReused || IsWindhawkProcess(hProc) ||
                 (!liveName.empty() &&
-                 (IsEssentialSystemSecurityProcess(liveName) ||
-                  IsInList(liveName, settings.excludedProcesses)))) {
+                 IsEssentialSystemSecurityProcess(liveName))) {
                 CloseHandle(hProc);
                 continue;
             }
@@ -6043,9 +6090,7 @@ static void MaybeRequestGameSweep(DWORD pid, HWND hwnd,
         pid);
 
     g_gameSweepRequested.store(true);
-    if (g_wakeEvent) {
-        SetEvent(g_wakeEvent);
-    }
+    SignalWakeEvent();
 }
 
 // ---------------------------------------------------------------------------
@@ -7054,9 +7099,7 @@ static void HandleForegroundChanged(HWND hwnd) {
         g_lastFocusChangeTick.store(GetTickCount64(), std::memory_order_release);
 
         // Wake worker immediately to record original priority and apply boost
-        if (g_wakeEvent) {
-            SetEvent(g_wakeEvent);
-        }
+        SignalWakeEvent();
     }
 }
 
@@ -7192,9 +7235,7 @@ static DWORD WINAPI HookThreadProc(LPVOID) {
                 Wh_Log(
                     L"[Memory] Panic hotkey triggered (Ctrl+Alt+F11). Requesting immediate working set sweep...");
                 g_forceCleanupRequested.store(true);
-                if (g_wakeEvent) {
-                    SetEvent(g_wakeEvent);
-                }
+                SignalWakeEvent();
             } else if (msg.message == WM_APP) {
                 if (msg.wParam == 1 && !g_panicHotkeyRegistered.load()) {
                     g_panicHotkeyRegistered.store(
@@ -7897,16 +7938,15 @@ void WhTool_ModUninit() {
         }
     }
 
-    if (g_hookThreadRunning.load()) {
-        g_hookThreadRunning.store(false);
-        if (g_hookThreadHandle) {
-            if (g_hookThreadId != 0) {
-                PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
-            }
-            WaitForSingleObject(g_hookThreadHandle, 3000);
-            CloseHandle(g_hookThreadHandle);
-            g_hookThreadHandle = nullptr;
+    const bool wasHookRunning =
+        g_hookThreadRunning.exchange(false, std::memory_order_acq_rel);
+    if (g_hookThreadHandle) {
+        if (wasHookRunning && g_hookThreadId != 0) {
+            PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
         }
+        WaitForSingleObject(g_hookThreadHandle, 3000);
+        CloseHandle(g_hookThreadHandle);
+        g_hookThreadHandle = nullptr;
     }
 
     if (g_workerThread && g_workerThread->joinable()) {
