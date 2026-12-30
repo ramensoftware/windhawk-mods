@@ -69,6 +69,17 @@ by [Salyts](https://github.com/Salyts), under the MIT license.
 `powershell:` and `hotkey:` are aliases. Shortcuts support Ctrl, Alt, Shift and
 Win keys.
 
+## Credits and overlapping features
+
+**Drag to reorder tray buttons** and **Control Center display brightness**
+(DDC/CI and HDR SDR-content brightness) include code adapted from
+[Refined Quick Settings, Sound & Separate Tray Icons](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/refined-quick-settings-and-sound.wh.cpp)
+by [HeyOkay](https://github.com/HeyOkay), licensed under GPL-3.0-only.
+
+These features keep tray ordering and display brightness available alongside
+this mod's separated buttons and Battery flyout. When using Refined too, enable
+the separate tray buttons and added brightness row in only one mod.
+
 ## Compatibility
 
 This mod supports the primary taskbar on Windows 11 x64. Native flyouts,
@@ -159,6 +170,32 @@ menu presenter receives its name after creation.
 
 */
 // ==/WindhawkModReadme==
+
+/*
+Custom-action portions adapted from Ultimate Custom Tray by Salyts:
+
+MIT License
+
+Copyright (c) 2026 Salyts
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
 
 // ==WindhawkModSettings==
 /*
@@ -756,6 +793,7 @@ static bool g_updateTimerFast = false;
 static int g_retryCount = 0;
 static std::atomic<bool> g_unloading{false};
 static std::atomic<bool> g_disableFlyoutDismissal{false};
+static bool g_isSoundOutputHost = false;
 namespace NativeFlyoutDismissal {
 // A short-lived event authorizes deliberate tray-button dismissal across
 // shell-host UI threads. A HWND property cannot identify an app-level
@@ -765,7 +803,6 @@ static std::wstring ExplicitCloseEventName(DWORD process) {
 }
 using Deactivated_t=void(WINAPI*)(void*);
 static Deactivated_t OnDeactivatedOriginal=nullptr;
-static std::atomic<bool> attempted{false};
 static constexpr PCWSTR kExplicitCloseProperty=L"SeparateSystemTrayIcons.ExplicitFlyoutClose";
 static bool HasExplicitCloseWindow() {
     // Packaged hosts can have a separate named-object namespace. Window
@@ -791,17 +828,6 @@ static bool ExplicitCloseRequested() {
 static void WINAPI OnDeactivatedHook(void* self) {
     if(g_disableFlyoutDismissal && !g_unloading && !ExplicitCloseRequested())return;
     OnDeactivatedOriginal(self);
-}
-static void HookModule(HMODULE module,bool apply) {
-    if(!module || module!=GetModuleHandleW(L"ControlCenter.dll") || !g_disableFlyoutDismissal ||
-       g_unloading || attempted.exchange(true))return;
-    WindhawkUtils::SYMBOL_HOOK controlCenterDllHooks[]{
-        {{L"private: void __cdecl winrt::ControlCenter::ControlCenterApplication::OnDeactivated(void)"},
-         &OnDeactivatedOriginal,OnDeactivatedHook,true},
-    };
-    bool ok=WindhawkUtils::HookSymbols(module,controlCenterDllHooks,ARRAYSIZE(controlCenterDllHooks));
-    if(ok && apply)ok=Wh_ApplyHookOperations();
-    Wh_Log(L"Developer native flyout dismissal hook: %s",ok && OnDeactivatedOriginal ? L"ready" : L"unavailable on this Windows build");
 }
 } // namespace NativeFlyoutDismissal
 static HWINEVENTHOOK g_foregroundEventHook = nullptr;
@@ -8157,12 +8183,18 @@ static bool RunEmbeddedBatteryReport(std::wstring const& output) {
     DWORD code=MAXDWORD; GetExitCodeProcess(process.hProcess,&code); CloseHandle(process.hProcess);
     return done && code==0;
 }
+static std::atomic<bool> g_embeddedBatteryReportRunning{false};
 static std::wstring EmbeddedBatteryReportPath() {
-    wchar_t temp[MAX_PATH]{}; if (!GetTempPathW(ARRAYSIZE(temp),temp)) return {};
-    GUID unique{}; if (FAILED(CoCreateGuid(&unique))) return {};
-    wchar_t suffix[40]{}; StringFromGUID2(unique,suffix,ARRAYSIZE(suffix));
-    return std::wstring(temp)+L"SeparateTray-Battery-"+suffix+L".html";
+    wchar_t storage[MAX_PATH]{};
+    if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) return {};
+    const int result = SHCreateDirectoryExW(nullptr, storage, nullptr);
+    if (result != ERROR_SUCCESS && result != ERROR_ALREADY_EXISTS) {
+        Wh_Log(L"Cannot create battery report storage: %d", result);
+        return {};
+    }
+    return std::wstring(storage) + L"\\battery-report.html";
 }
+
 template<class T> static bool ReadBatteryAbi(const void* ptr,T& value) {
     SIZE_T size=0;
     return ptr && ReadProcessMemory(GetCurrentProcess(),ptr,&value,sizeof(value),&size) && size==sizeof(value);
@@ -8654,16 +8686,16 @@ static std::wstring BatteryPanelText(PCWSTR text) {
     // resource. Existing native PRI/MUI localization always takes priority.
     static constexpr std::pair<PCWSTR,PCWSTR> polish[]{
         {L"Power & battery",L"Zasilanie i bateria"},{L"Power & battery settings",L"Ustawienia zasilania i baterii"},
-        {L"Battery details",L"Szczeg├│┼éy baterii"},{L"Battery usage",L"U┼╝ycie baterii"},
-        {L"Estimated time until fully charged",L"Szacowany czas do pe┼énego na┼éadowania"},{L"Battery level",L"Poziom baterii"},
-        {L"Battery health",L"Kondycja baterii"},{L"Current capacity",L"Bie┼╝─àca pojemno┼ø─ç"},
-        {L"Full charge capacity",L"Pojemno┼ø─ç po pe┼énym na┼éadowaniu"},{L"Design capacity",L"Pojemno┼ø─ç projektowa"},
-        {L"Cycle count",L"Liczba cykli"},{L"Estimated time remaining",L"Szacowany pozosta┼éy czas"},
+        {L"Battery details",L"Szczegóły baterii"},{L"Battery usage",L"Użycie baterii"},
+        {L"Estimated time until fully charged",L"Szacowany czas do pełnego naładowania"},{L"Battery level",L"Poziom baterii"},
+        {L"Battery health",L"Kondycja baterii"},{L"Current capacity",L"Bieżąca pojemność"},
+        {L"Full charge capacity",L"Pojemność po pełnym naładowaniu"},{L"Design capacity",L"Pojemność projektowa"},
+        {L"Cycle count",L"Liczba cykli"},{L"Estimated time remaining",L"Szacowany pozostały czas"},
         {L"No battery detected",L"Nie wykryto baterii"},{L"Power report",L"Raport zasilania"},
-        {L"Now",L"Teraz"},{L"Loading",L"Wczytywanie"},{L"Back",L"Wstecz"},{L"Sort by",L"Sortuj wed┼éug"},
-        {L"Name",L"Nazwa"},{L"Overall usage",L"┼ü─àczne u┼╝ycie"},
-        {L"Open Windows battery usage",L"Otw├│rz zu┼╝ycie baterii w ustawieniach Windows"},
-        {L"Windows hasn't provided app battery usage data.",L"Windows nie udost─Öpni┼é danych o zu┼╝yciu energii przez aplikacje."}};
+        {L"Now",L"Teraz"},{L"Loading",L"Wczytywanie"},{L"Back",L"Wstecz"},{L"Sort by",L"Sortuj według"},
+        {L"Name",L"Nazwa"},{L"Overall usage",L"Łączne użycie"},
+        {L"Open Windows battery usage",L"Otwórz zużycie baterii w ustawieniach Windows"},
+        {L"Windows hasn't provided app battery usage data.",L"Windows nie udostępnił danych o zużyciu energii przez aplikacje."}};
     for(auto const& entry:polish)if(std::wstring_view(text)==entry.first)return entry.second;
     return native;
 }
@@ -9742,11 +9774,16 @@ static bool ShowEmbeddedBatteryFlyout(wux::FrameworkElement const& target) {
         BindEmbeddedBatteryClick(view,usageSettings,[](auto const& v){v->flyout.Hide();ExecuteAction(L"ms-settings:batterysaver-usagedetails");});
         BindEmbeddedBatteryClick(view,view->reportButton,[](auto const& v) {
             v->flyout.Hide();
+            if (g_embeddedBatteryReportRunning.exchange(true)) return;
             if(HANDLE worker=StartOwnedWorker([] {
+                struct ResetReportRunning {
+                    ~ResetReportRunning() { g_embeddedBatteryReportRunning = false; }
+                } reset;
                 const auto path=EmbeddedBatteryReportPath();
                 if(!path.empty() && RunEmbeddedBatteryReport(path) && !g_unloading)ExecuteAction(path);
                 else {if(!path.empty())DeleteFileW(path.c_str());Wh_Log(L"Battery report could not be generated.");}
             }))CloseHandle(worker);
+            else g_embeddedBatteryReportRunning = false;
         });
         wuc::MenuFlyout sort;
         for(bool name:{true,false}) {
@@ -12834,7 +12871,6 @@ static void Observe(wux::FrameworkElement const& element,bool focused) {
 using FocusFn=HRESULT(WINAPI*)(void*,void*);
 using ConnectFn=HRESULT(WINAPI*)(void*,int,void*);
 static FocusFn focusOriginal=nullptr;static ConnectFn connectOriginal=nullptr;
-static std::atomic<bool> hooksAttempted{false};
 static void Discover(void* object,bool focused=false) noexcept {
     if(stopping || !ObserveControls() || !object)return;
     try {wux::FrameworkElement element{nullptr};
@@ -12844,16 +12880,6 @@ static void Discover(void* object,bool focused=false) noexcept {
 }
 static HRESULT WINAPI FocusHook(void* self,void* args){auto result=focusOriginal(self,args);Discover(self,true);return result;}
 static HRESULT WINAPI ConnectHook(void* self,int id,void* target){auto result=connectOriginal(self,id,target);Discover(self);return result;}
-static void HookModule(HMODULE module,bool apply) {
-    if(!module || module!=GetModuleHandleW(L"ControlCenter.dll") || stopping || !ObserveControls() || hooksAttempted.exchange(true))return;
-    WindhawkUtils::SYMBOL_HOOK controlCenterDllHooks[]{
-        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::ControlCenterView,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnGotFocus(void *))"},&focusOriginal,FocusHook},
-        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::ControlCenterView,struct winrt::Windows::UI::Xaml::Markup::IComponentConnector>::Connect(int,void *))"},&connectOriginal,ConnectHook},
-    };
-    bool ok=WindhawkUtils::HookSymbols(module,controlCenterDllHooks,ARRAYSIZE(controlCenterDllHooks));
-    if(ok && apply)ok=Wh_ApplyHookOperations();
-    Wh_Log(L"Control Center brightness discovery: %s",ok ? L"ready" : L"unavailable");
-}
 static void Uninit() {
     StopWorker();std::vector<std::shared_ptr<View>> pending;
     {std::lock_guard lock(viewsMutex);pending.swap(views);}
@@ -13755,11 +13781,35 @@ static HMODULE GetControlCenterModule() {
 }
 
 static void HandleControlCenterModule(HMODULE module, bool applyHooks) {
-    NativeFlyoutDismissal::HookModule(module,applyHooks);
-    if (!module || !DisplayBrightness::ObserveControls() || g_stopping || g_activationHookAttempted.exchange(true)) return;
-    try { DisplayBrightness::HookModule(module,applyHooks); }
-    catch (...) { Wh_Log(L"Control Center observation unavailable: %08X",winrt::to_hresult()); }
-    if(!g_enabled)return;
+    if (!module || module != GetControlCenterModule() || g_stopping ||
+        g_activationHookAttempted.exchange(true)) return;
+    const bool observeControls = g_isSoundOutputHost && DisplayBrightness::ObserveControls();
+    try {
+        std::vector<WindhawkUtils::SYMBOL_HOOK> controlCenterDllHooks;
+        if (observeControls) {
+            controlCenterDllHooks.emplace_back(
+                std::initializer_list<std::wstring_view>{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::ControlCenterView,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnGotFocus(void *))"},
+                &DisplayBrightness::focusOriginal, DisplayBrightness::FocusHook, true);
+            controlCenterDllHooks.emplace_back(
+                std::initializer_list<std::wstring_view>{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::ControlCenterView,struct winrt::Windows::UI::Xaml::Markup::IComponentConnector>::Connect(int,void *))"},
+                &DisplayBrightness::connectOriginal, DisplayBrightness::ConnectHook, true);
+        }
+        if (g_disableFlyoutDismissal) {
+            controlCenterDllHooks.emplace_back(
+                std::initializer_list<std::wstring_view>{L"private: void __cdecl winrt::ControlCenter::ControlCenterApplication::OnDeactivated(void)"},
+                &NativeFlyoutDismissal::OnDeactivatedOriginal, NativeFlyoutDismissal::OnDeactivatedHook, true);
+        }
+        if (!controlCenterDllHooks.empty()) {
+            bool ok = WindhawkUtils::HookSymbols(module, controlCenterDllHooks.data(), controlCenterDllHooks.size());
+            if (ok && applyHooks) ok = Wh_ApplyHookOperations();
+            Wh_Log(L"Control Center symbol hooks: %s", ok ? L"ready" : L"unavailable");
+            if (g_disableFlyoutDismissal && !NativeFlyoutDismissal::OnDeactivatedOriginal)
+                Wh_Log(L"Developer native flyout dismissal is unavailable on this Windows build");
+        }
+    } catch (...) {
+        Wh_Log(L"Control Center observation unavailable: %08X", winrt::to_hresult());
+    }
+    if (!g_isSoundOutputHost || !g_enabled) return;
     const HRESULT apartmentHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     const bool uninitialize = SUCCEEDED(apartmentHr);
     try {
@@ -13868,7 +13918,6 @@ void Uninit() {
 
 } // namespace SoundOutputMasterVolume
 
-static bool g_isSoundOutputHost = false;
 
 static HMODULE GetTaskbarViewModuleHandle() {
     auto module = GetModuleHandleW(L"Taskbar.View.dll");
@@ -13877,12 +13926,14 @@ static HMODULE GetTaskbarViewModuleHandle() {
 
 static void HandleRelevantModuleLoaded(HMODULE module) {
     if (!module || g_unloading) return;
-    NativeFlyoutDismissal::HookModule(module,true);
     if (g_isSoundOutputHost) {
         if (SoundOutputMasterVolume::g_activationHookAttempted.load()) return;
         if (module == SoundOutputMasterVolume::GetControlCenterModule())
             SoundOutputMasterVolume::HandleControlCenterModule(module, true);
     } else {
+        if (g_disableFlyoutDismissal && !SoundOutputMasterVolume::g_activationHookAttempted.load() &&
+            module == SoundOutputMasterVolume::GetControlCenterModule())
+            SoundOutputMasterVolume::HandleControlCenterModule(module, true);
         if (g_nativeTooltipResolutionAttempted.load()) return;
         if (module == GetTaskbarViewModuleHandle()) ResolveNativeTooltipPlacement(module);
     }
@@ -14008,7 +14059,8 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     LoadSettings();
-    NativeFlyoutDismissal::HookModule(GetModuleHandleW(L"ControlCenter.dll"),false);
+    if (g_disableFlyoutDismissal)
+        SoundOutputMasterVolume::HandleControlCenterModule(SoundOutputMasterVolume::GetControlCenterModule(), false);
 
     if (DetectTaskbarKind(FindCurrentProcessTaskbarWnd()) == TaskbarKind::Xaml) {
         if (!InitializeXamlTaskbar(false)) return FALSE;
