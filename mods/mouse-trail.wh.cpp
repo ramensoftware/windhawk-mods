@@ -22,7 +22,7 @@
 // @description:ru-RU Высоконастраиваемый эффект следа мыши.
 // @description:pt-BR Efeito de rastro do mouse altamente personalizável.
 // @description:it-IT Effetto scia del mouse altamente personalizzabile.
-// @version         3.5.5
+// @version         3.5.6
 // @author          MCheng404
 // @github          https://github.com/MCheng404
 // @license         MIT
@@ -79,6 +79,8 @@ A highly customizable mouse cursor trail mod for Windhawk. Built on native D3D11
 ### Color Modes (27 modes)
 
 Single / Flowing Gradient / Rainbow Flow / Warm Flow / Cool Flow / Neon Pulse / Velocity Color / Stripes / Fire / Aurora / Cursor Extract / Cursor Mix / Metallic Gold / Cyberpunk / Pastel / Hue Rotate / Dual Pulse / Sparkle / Heatmap / Phase Interference / Spectrum Split / Grain Jitter / Gradient Warp / Iridescent Oil Film / Vaporwave / Bioluminescence / Time-of-Day Sky
+
+* **Cursor Extract / Cursor Mix:** The overlay is excluded from screenshots and screen recordings (WDA_EXCLUDEFROMCAPTURE) so the trail cannot sample its own pixels, and the trail is not visible in captures.
 
 ### Color Science
 
@@ -531,6 +533,10 @@ All settings are organized into collapsible sections and nested sub-sections in 
       $name:zh-CN: 颜色模式
       $name:zh-TW: 顏色模式
       $name:ja-JP: カラーモード
+      $description: Cursor Extract and Cursor Mix exclude the overlay from screenshots and screen recordings so the trail cannot sample its own pixels, and the trail will not appear in captures.
+      $description:zh-CN: 光标取色与光标混色模式会将叠加层从截图和录屏中排除，避免拖尾采样到自己的像素；因此这两种模式下拖尾不会出现在截图或录屏中。
+      $description:zh-TW: 游標取色與游標混色模式會將疊加層從截圖與螢幕錄影中排除，避免拖尾取樣到自己的像素；因此這兩種模式下拖尾不會出現在截圖或錄影中。
+      $description:ja-JP: カーソル抽出モードとカーソル混合モードでは、トレイル自身のピクセルを拾わないようオーバーレイをスクリーンショットや画面録画から除外します。そのため、これらのモードのトレイルはキャプチャに映りません。
       $options:
       - single: Single Color
       - gradient: Flowing Gradient
@@ -4107,7 +4113,7 @@ bool g_debugInteraction = false;
 bool g_debugSpawn = false;
 bool g_debugPath = false;
 struct DebugSpawnPoint { float x, y; DWORD time; };
-[[clang::no_destroy]] static std::vector<DebugSpawnPoint> g_debugSpawnPoints;
+static std::vector<DebugSpawnPoint> g_debugSpawnPoints;
 float g_bassGravityBoost = 0;
 float g_midRepelBoost = 0;
 float g_trebleNoiseBoost = 0;
@@ -5820,6 +5826,7 @@ static const struct { const wchar_t* from; const wchar_t* to; } kPosixAliases[] 
     { L"%e", L"%d" },
 };
 static std::wstring NormalizeStrftimeAliases(const std::wstring& fmt) {
+    static const wchar_t kStrftimeCodes[] = L"aAbBcCdDeFgGhHIjmMnprRStTuUVwWxXyYzZ";
     std::wstring out;
     for (size_t i = 0; i < fmt.size();) {
         if (fmt[i] == L'%' && i + 1 < fmt.size() && fmt[i + 1] == L'%') {
@@ -5833,6 +5840,15 @@ static std::wstring NormalizeStrftimeAliases(const std::wstring& fmt) {
             }
         }
         if (hit) { i += 2; continue; }
+        if (fmt[i] == L'%') {
+            if (i + 1 < fmt.size() && wcschr(kStrftimeCodes, fmt[i + 1])) {
+                out += fmt[i]; out += fmt[i + 1]; i += 2; continue;
+            }
+            if (i + 2 < fmt.size() && fmt[i + 1] == L'#' && wcschr(kStrftimeCodes, fmt[i + 2])) {
+                out += fmt[i]; out += fmt[i + 1]; out += fmt[i + 2]; i += 3; continue;
+            }
+            out += L"%%"; i++; continue;
+        }
         out += fmt[i++];
     }
     return out;
@@ -7549,7 +7565,7 @@ static void DrawTrailShapes(int screenW, int screenH, DWORD dwTime) {
     static std::vector<float> s_pv;
     MtBegin(screenW, screenH);
     for (auto &s : g_trailShapes) {
-        float progress = (float)(dwTime - s.startTime) / s.lifetime;
+        float progress = (float)ElapsedMs(dwTime, s.startTime) / s.lifetime;
         if (progress < 0 || progress >= 1) continue;
         float aScale, aRot, aOffX, aOffY, aFlame;
         ShapeAnimAt(progress, s.rotation, s.size, aScale, aRot, aOffX, aOffY, aFlame);
@@ -7936,7 +7952,7 @@ static void RenderPhysicsDebugD2D(DWORD dwTime, const std::vector<D2D1_POINT_2F>
     const float FORCE_SCALE = 10.0f;
     if (g_debugVelocity || g_debugForce || g_debugCollision) {
         for (auto &p : g_particles) {
-            float progress = (float)(dwTime - p.startTime) / p.lifetime;
+            float progress = (float)ElapsedMs(dwTime, p.startTime) / p.lifetime;
             if (progress < 0 || progress >= 1) continue;
             D2D1_POINT_2F pos = D2D1::Point2F(p.x, p.y);
             if (g_debugCollision) {
@@ -8635,28 +8651,13 @@ static DWORD WINAPI MusicCaptureThread(LPVOID) {
     if (hAvrt) AvRevertMmThreadCharacteristics(hAvrt);
     return 0;
 }
-static bool &MusicComOwnedRef() {
-    static thread_local bool owned = false;
-    return owned;
-}
-static bool MusicComEnsureInit() {
-    HRESULT hrCo = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    if (FAILED(hrCo)) { Wh_Log(L"Music: CoInitializeEx failed 0x%08X", hrCo); return false; }
-    if (hrCo == S_OK) MusicComOwnedRef() = true;
-    return true;
-}
-static void MusicComRelease() {
-    bool &owned = MusicComOwnedRef();
-    if (owned) { CoUninitialize(); owned = false; }
-}
 static bool MusicStartCapture() {
     MusicState *m = &g_music;
     if (m->capturing) return true;
-    if (!MusicComEnsureInit()) return false;
     REFERENCE_TIME hnsRequestedDuration = 10000000;
     HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
                                   __uuidof(IMMDeviceEnumerator), (void**)&m->pEnumerator);
-    if (FAILED(hr)) { Wh_Log(L"Music: CoCreateInstance failed 0x%08X", hr); MusicComRelease(); return false; }
+    if (FAILED(hr)) { Wh_Log(L"Music: CoCreateInstance failed 0x%08X", hr); return false; }
     hr = m->pEnumerator->GetDefaultAudioEndpoint(eRender, eConsole, &m->pDevice);
     if (FAILED(hr)) { Wh_Log(L"Music: GetDefaultAudioEndpoint failed 0x%08X", hr); goto fail; }
     hr = m->pDevice->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void**)&m->pAudioClient);
@@ -8713,7 +8714,6 @@ fail:
     if (m->pDevice) { m->pDevice->Release(); m->pDevice = nullptr; }
     if (m->pEnumerator) { m->pEnumerator->Release(); m->pEnumerator = nullptr; }
     if (m->pWaveFormat) { CoTaskMemFree(m->pWaveFormat); m->pWaveFormat = nullptr; }
-    MusicComRelease();
     return false;
 }
 static void MusicStopCapture() {
@@ -8750,8 +8750,16 @@ static void MusicStopCapture() {
     if (m->pWaveFormat) { CoTaskMemFree(m->pWaveFormat); m->pWaveFormat = nullptr; }
     m->capturing = false;
     m->initialized = false;
-    MusicComRelease();
     Wh_Log(L"Music: capture stopped");
+}
+static void SyncMusicCapture() {
+    bool musicWanted = g_enableMusicReactive || g_enableMusicPhysics;
+    if (musicWanted && g_music.capturing && g_music.fftSize != g_musicFftSize)
+        MusicStopCapture();
+    if (musicWanted && !g_music.capturing)
+        MusicStartCapture();
+    else if (!musicWanted && g_music.capturing)
+        MusicStopCapture();
 }
 static void MusicUpdate(DWORD dwTime) {
     MusicState *m = &g_music;
@@ -9103,10 +9111,13 @@ static bool ParseHotkeyBinding(PCWSTR raw, UINT legacyMods, UINT *outMods, int *
             start = i + 1;
         }
     }
-    int vk = ResolveHotkeyVK(s + lastPlus + 1);
+    PCWSTR key = s + lastPlus + 1;
+    bool numeric = key[0] && wcsspn(key, L"0123456789") == wcslen(key);
+    bool badgeValue = lastPlus >= 0 || (numeric && key[1]);
+    int vk = (badgeValue && numeric) ? (int)wcstol(key, nullptr, 10) : ResolveHotkeyVK(key);
     if (vk <= 0 || vk > 254) return false;
     if (HotkeyVKIsModifierOrButton(vk)) return false;
-    *outMods = (lastPlus >= 0) ? mods : legacyMods;
+    *outMods = badgeValue ? mods : legacyMods;
     *outVK = vk;
     return true;
 }
@@ -9306,6 +9317,11 @@ static const StrEnumEntry kDpiScaleModeMap[] = {
 static const StrEnumEntry kDesktopLayerMap[] = {
     {L"hide", 0}, {L"cover", 1}, {L"occlude", 2},
 };
+static void ApplyOverlayCaptureExclusion() {
+    if (!g_overlayHwnd) return;
+    SetWindowDisplayAffinity(g_overlayHwnd,
+        (g_colorMode == 10 || g_colorMode == 11) ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+}
 void LoadSettings() {
     g_triggerVelocity = (float)Wh_GetIntSetting(L"General.Trigger.trigger_velocity");
     g_stopVelocity = (float)Wh_GetIntSetting(L"General.Trigger.stop_velocity");
@@ -9409,15 +9425,7 @@ void LoadSettings() {
     g_gravitySystem = ReadEnumInt(L"Physics.Gravity.gravity_system", kGravitySystemMap, 0);
     g_gravityBodyCount = ClampInt(Wh_GetIntSetting(L"Physics.Gravity.gravity_body_count"), 2, 10);
     g_enableMusicReactive = Wh_GetIntSetting(L"Music.Analysis.enable_music_reactive") != 0;
-    {
-        // FFT 窗口大小是在 MusicStartCapture 里一次性建好的，运行中改设置不会生效。
-        // 这里检测变化并重启采集，下面的 musicWanted 分支会重新启动它。
-        // The FFT window size is allocated once in MusicStartCapture, so changing it mid-capture had
-        // no effect. Restart capture on change; the musicWanted branch below starts it again.
-        int prevFft = g_musicFftSize;
-        g_musicFftSize = ReadEnumInt(L"Music.Analysis.music_fft_size", kFftSizeMap, 512);
-        if (g_music.capturing && g_musicFftSize != prevFft) MusicStopCapture();
-    }
+    g_musicFftSize = ReadEnumInt(L"Music.Analysis.music_fft_size", kFftSizeMap, 512);
     int msVal = Wh_GetIntSetting(L"Music.Analysis.music_sensitivity");
     msVal = ClampInt(msVal, 0, 100);
     g_musicSensitivity = msVal / 100.0f;
@@ -9505,12 +9513,6 @@ void LoadSettings() {
     g_debugInteraction = Wh_GetIntSetting(L"Debug.enable_debug_interaction") != 0;
     g_debugSpawn = Wh_GetIntSetting(L"Debug.enable_debug_spawn") != 0;
     g_debugPath = Wh_GetIntSetting(L"Debug.enable_debug_path") != 0;
-    bool musicWanted = g_enableMusicReactive || g_enableMusicPhysics;
-    if (musicWanted && !g_music.capturing) {
-        MusicStartCapture();
-    } else if (!musicWanted && g_music.capturing) {
-        MusicStopCapture();
-    }
     g_particleMode = ReadEnumInt(L"Particles.Emission.particle_mode", kParticleModeMap, 1);
     g_particleShape = ReadEnumInt(L"Particles.Emission.particle_shape", kParticleShapeMap, 9);
     g_enableParticleSpin = Wh_GetIntSetting(L"Particles.Appearance.enable_particle_spin") != 0;
@@ -9696,12 +9698,7 @@ void LoadSettings() {
     s_gradValid = false;
     g_lagInited = false;
     g_fadeAlpha = 1.0f;
-    if (g_overlayHwnd) {
-        if (g_colorMode == 10 || g_colorMode == 11)
-            SetWindowDisplayAffinity(g_overlayHwnd, WDA_EXCLUDEFROMCAPTURE);
-        else
-            SetWindowDisplayAffinity(g_overlayHwnd, WDA_NONE);
-    }
+    ApplyOverlayCaptureExclusion();
     HotkeyOnSettingsLoaded();
 }
 static bool IsShellWindow(HWND w) {
@@ -10435,7 +10432,7 @@ static void RenderParticles(DWORD dwTime) {
     float sizeMul = g_particleSizeMultiplier / 100.0f;
     float musicSizeBoost = g_enableMusicPhysics ? (1.0f + g_musicBassSizeBoost * 0.5f) : 1.0f;
     for (auto &p : g_particles) {
-        float progress = (float)(dwTime - p.startTime) / p.lifetime;
+        float progress = (float)ElapsedMs(dwTime, p.startTime) / p.lifetime;
         if (progress < 0 || progress >= 1) continue;
         float lifeAlpha = (1.0f - progress);
         float colorFade = progress * progress;
@@ -11762,6 +11759,7 @@ for (auto &p : g_particles) {
 static void RenderFrame() {
     if (g_settingsDirty.exchange(false)) {
         LoadSettings();
+        SyncMusicCapture();
     }
     PollHotkeys();
     DWORD dwTime = GetTickCount();
@@ -13072,6 +13070,7 @@ DWORD WINAPI OverlayThreadProc(LPVOID) {
         return 0;
     }
     SetLayeredWindowAttributes(g_overlayHwnd, RGB(0, 0, 0), 255, LWA_COLORKEY);
+    ApplyOverlayCaptureExclusion();
     UpdateMonitorDpiScale();
     Wh_Log(L"[DPI] overlay start: scale=%.3f mode=%d scaleText=%d", (double)g_monitorDpiScale.load(), g_dpiScaleMode,
            g_dpiScaleText ? 1 : 0);
@@ -13096,9 +13095,10 @@ DWORD WINAPI OverlayThreadProc(LPVOID) {
         if (wr == WAIT_TIMEOUT) {
             Wh_Log(L"OverlayThread: render thread did not exit in 5s, waiting 2s more");
             if (WaitForSingleObject(g_renderThread, 2000) == WAIT_TIMEOUT) {
-                Wh_Log(L"OverlayThread: render thread stuck, terminating as last resort");
-                TerminateThread(g_renderThread, 1);
-                WaitForSingleObject(g_renderThread, 1000);
+                Wh_Log(L"OverlayThread: render thread stuck, leaving it for process exit");
+                CloseHandle(g_renderThread);
+                g_renderThread = nullptr;
+                return 0;
             }
         }
         CloseHandle(g_renderThread);
@@ -13160,6 +13160,7 @@ DWORD WINAPI RenderThreadProc(LPVOID) {
     else
         Wh_Log(L"RenderThread: failed to create background sampler thread");
     Wh_Log(L"RenderThread: entering render loop");
+    SyncMusicCapture();
     DWORD waitMs = 1;
     int frameCount = 0;
     int idleTicks = 0;
@@ -13189,31 +13190,32 @@ DWORD WINAPI RenderThreadProc(LPVOID) {
         // ---- 空闲快路 / idle fast path ----
         // 完全空闲（无拖尾/粒子/波纹/形状/运动模糊历史、设置未变、无设备丢失）且光标没动时，
         // 整帧 RenderFrame 的产物全是无用功；这里只做一次光标位置比较就跳过。
-        // g_desktopOnly 打开时不能走快路 —— DesktopActiveNow() 的重同步必须每帧跑。
+        // g_desktopOnly 打开时在快路里调用 DesktopActiveNow() 保持重同步。
         // When fully idle (no trail/particles/ripples/shapes/motion-blur history, settings clean, no
         // device loss) and the cursor has not moved, a whole RenderFrame produces nothing useful;
-        // one cursor-position compare replaces it. desktop_only opts out because DesktopActiveNow()'s
-        // resync must run every frame.
+        // one cursor-position compare replaces it. With desktop_only enabled, DesktopActiveNow()
+        // still runs here to keep its resync alive.
         bool vortexBusy = false;
         if (g_enableCentripetal) {
             for (int i = 0; i < g_vortexMaxCount; i++) {
                 if (g_vortices[i].active) { vortexBusy = true; break; }
             }
         }
+        bool clickWatched = g_effectsVisible.load(std::memory_order_relaxed)
+            && g_clickVisible.load(std::memory_order_relaxed)
+            && (g_enableClickEffect
+                || (g_particlesVisible.load(std::memory_order_relaxed) && g_enableClickStarburst));
         bool busy = !g_history.empty() || !g_particles.empty() || !g_ripples.empty()
                  || !g_trailShapes.empty() || !g_trailHistory.empty()
-                 || g_settingsDirty.load() || g_deviceLost.load() || g_desktopOnly || vortexBusy;
+                 || g_settingsDirty.load() || g_deviceLost.load() || vortexBusy;
         if (!busy) {
+            if (g_desktopOnly) DesktopActiveNow(GetTickCount());
             POINT p;
             GetCursorPos(&p);
             if (p.x == g_lastPos.x && p.y == g_lastPos.y) {
                 bool lDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
                 bool rDown = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
                 bool clickEdge = (lDown && !g_prevLButton) || (rDown && !g_prevRButton);
-                bool clickWatched = g_effectsVisible.load(std::memory_order_relaxed)
-                    && g_clickVisible.load(std::memory_order_relaxed)
-                    && (g_enableClickEffect
-                        || (g_particlesVisible.load(std::memory_order_relaxed) && g_enableClickStarburst));
                 if (!(clickEdge && clickWatched)) {
                     g_prevLButton = lDown;
                     g_prevRButton = rDown;
@@ -13223,11 +13225,9 @@ DWORD WINAPI RenderThreadProc(LPVOID) {
                     PollHotkeys();
                     SetOverlayVisible(false);
                     idleTicks++;
-                    // 空闲越久睡得越久：16 → 33 → 50ms。20Hz 轮询对热键与拖尾触发仍然够灵敏
-                    // （拖尾触发本来就要连续 2 帧超阈值）。
-                    // The longer we idle, the longer we sleep: 16 → 33 → 50ms. 20Hz polling stays
-                    // responsive for hotkeys and trail triggering (which needs 2 consecutive frames).
-                    waitMs = (idleTicks < 30) ? 16 : (idleTicks < 120) ? 33 : 50;
+                    // 空闲越久睡得越久：16 → 33 → 50ms；启用点击特效时保持 16ms 以捕捉短按。
+                    // The longer we idle, the longer we sleep: 16 → 33 → 50ms; click effects keep it at 16ms.
+                    waitMs = clickWatched ? 16 : (idleTicks < 30) ? 16 : (idleTicks < 120) ? 33 : 50;
                     continue;
                 }
             }
@@ -13280,8 +13280,11 @@ void WhTool_ModUninit() {
     if (g_threadHandle) {
         if (g_readyEvent)
             WaitForSingleObject(g_readyEvent, INFINITE);
-        if (g_overlayHwnd)
-            PostMessage(g_overlayHwnd, WM_QUIT, 0, 0);
+        if (g_overlayHwnd) {
+            DWORD overlayTid = GetThreadId(g_threadHandle);
+            if (overlayTid)
+                PostThreadMessageW(overlayTid, WM_QUIT, 0, 0);
+        }
         WaitForSingleObject(g_threadHandle, INFINITE);
         CloseHandle(g_threadHandle);
         g_threadHandle = NULL;
@@ -13305,9 +13308,9 @@ void WINAPI EntryPoint_Hook() {
     ExitThread(0);
 }
 BOOL Wh_ModInit() {
-    DWORD sessionId = 0;
-    BOOL gotSession = ProcessIdToSessionId(GetCurrentProcessId(), &sessionId);
-    if (gotSession && sessionId == 0) {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
     bool isExcluded = false;
@@ -13346,7 +13349,7 @@ BOOL Wh_ModInit() {
             ExitProcess(1);
         }
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
-            Wh_Log(L"Tool mod already running");
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
         if (!WhTool_ModInit()) {
@@ -13373,6 +13376,7 @@ void Wh_ModAfterInit() {
     switch (GetModuleFileName(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath))) {
         case 0:
         case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
             return;
     }
     WCHAR commandLine[MAX_PATH + 2 + (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
