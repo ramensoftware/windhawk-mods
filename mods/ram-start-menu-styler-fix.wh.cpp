@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.8.6
+// @version         1.9.0
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -588,6 +588,26 @@ from the **TranslucentTB** project.
   $description:it-IT: >-
     Valore alfa usato dal fork per lo sfondo principale TranslucentStartMenu.
     37 e il valore originale del tema; piu basso = piu trasparente.
+- ramCornerRadius: 24
+  $name: Ram Start corner radius (px)
+  $name:it-IT: Ram raggio angoli Start (px)
+  $description: Corner radius of the Start menu frame. 15 is the original theme value; higher is rounder.
+  $description:it-IT: Raggio degli angoli del menu Start. 15 e il valore originale del tema; piu alto = piu arrotondato.
+- ramUserAvatarSize: 40
+  $name: Ram user avatar size (px)
+  $name:it-IT: Ram dimensione logo utente (px)
+  $description: Size of the user picture in the Start footer. The Windows default is about 32.
+  $description:it-IT: Dimensione dell'immagine utente nel footer di Start. Il valore Windows e circa 32.
+- ramUserTileLeftShift: 12
+  $name: Ram user tile left shift (px)
+  $name:it-IT: Ram spostamento utente a sinistra (px)
+  $description: Moves the user picture and name in the Start footer this many pixels to the left.
+  $description:it-IT: Sposta immagine e nome utente nel footer di Start di questi pixel verso sinistra.
+- ramFooterRightMargin: 4
+  $name: Ram footer buttons right margin (px)
+  $name:it-IT: Ram margine destro tasti footer (px)
+  $description: Right margin of the power and folder buttons in the Start footer. Lower moves them further right.
+  $description:it-IT: Margine destro dei tasti spegnimento e cartelle nel footer di Start. Piu basso = piu a destra.
 - ramSubmitThemeStats: false
   $name: Submit theme statistics (upstream)
   $name:it-IT: Invia statistiche tema (originale)
@@ -21443,15 +21463,41 @@ void RamAddFixedLayoutRules() {
         L"StartDocked.NavigationPaneView > Grid#RootPanel, "
         L"StartDocked.NavigationPaneView#NavigationPane > Grid#RootPanel",
         fitWidth);
+    int footerRightMargin = Wh_GetIntSetting(L"ramFooterRightMargin");
+    if (footerRightMargin < 0) footerRightMargin = 0;
+    if (footerRightMargin > 64) footerRightMargin = 64;
+    std::wstring footerMargin =
+        L"Margin=0,0," + std::to_wstring(footerRightMargin) + L",0";
     AddElementCustomizationRules(
         L"StartDocked.PowerOptionsView, "
         L"StartDocked.PowerOptionsView#PowerButton",
-        {L"Visibility=Visible", L"HorizontalAlignment=Right",
-         L"Margin=0,0,16,0"});
+        {L"Visibility=Visible", L"HorizontalAlignment=Right", footerMargin});
     AddElementCustomizationRules(
         L"StartDocked.AppListView#NavigationPanePlacesListView",
         {L"Visibility=Visible", L"HorizontalAlignment=Right",
          L"Margin=0"});
+
+    // User tile: bigger avatar, picture and name shifted left.
+    int avatarSize = Wh_GetIntSetting(L"ramUserAvatarSize");
+    if (avatarSize < 24) avatarSize = 24;
+    if (avatarSize > 64) avatarSize = 64;
+    int userLeftShift = Wh_GetIntSetting(L"ramUserTileLeftShift");
+    if (userLeftShift < 0) userLeftShift = 0;
+    if (userLeftShift > 48) userLeftShift = 48;
+    std::wstring avatarSizeValue = std::to_wstring(avatarSize);
+    AddElementCustomizationRules(
+        L"Grid#UserTileIcon, "
+        L"StartDocked.NavigationPaneButton#UserTileButton > Grid > "
+        L"Grid#UserTileIcon, "
+        L"StartDocked.NavigationPaneButton > Grid@CommonStates > "
+        L"Windows.UI.Xaml.Controls.ContentPresenter > Grid > "
+        L"Grid#UserTileIcon",
+        {L"Width=" + avatarSizeValue, L"Height=" + avatarSizeValue,
+         L"MinWidth=" + avatarSizeValue, L"MinHeight=" + avatarSizeValue});
+    AddElementCustomizationRules(
+        L"StartDocked.UserTileView, StartDocked.UserTileView#UserTile",
+        {L"HorizontalAlignment=Left",
+         L"Margin=" + std::to_wstring(-userLeftShift) + L",0,0,0"});
     }
 
     // Classic Start fallbacks.
@@ -21509,16 +21555,28 @@ void RamAddFixedLayoutRules() {
     }
     WCHAR tint[16];
     swprintf_s(tint, L"#%02X323232", transparency);
+    int cornerRadius = Wh_GetIntSetting(L"ramCornerRadius");
+    if (cornerRadius < 0) cornerRadius = 0;
+    if (cornerRadius > 48) cornerRadius = 48;
+    std::wstring cornerRadiusValue =
+        L"CornerRadius=" + std::to_wstring(cornerRadius);
     std::vector<std::wstring> acrylicStyles = {
         std::wstring(L"Background:=<WindhawkBlur BlurAmount=\"25\" "
                       L"TintColor=\"") +
             tint + L"\"/>",
         L"BorderThickness=0",
-        L"CornerRadius=15",
+        cornerRadiusValue,
     };
     AddElementCustomizationRules(
         L"Border#AcrylicBorder, Border#AppBorder, Border#AccentAppBorder",
         acrylicStyles);
+    AddElementCustomizationRules(
+        L"Border#BorderElement, Border#TaskbarSearchBackground",
+        {cornerRadiusValue});
+    AddElementCustomizationRules(
+        L"Border#dropshadow, Border#StartDropShadow",
+        {L"CornerRadius=" + std::to_wstring(cornerRadius + 1),
+         L"Margin=-1"});
 }
 
 void ProcessAllStylesFromSettings() {
