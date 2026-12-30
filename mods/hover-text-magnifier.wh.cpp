@@ -30,12 +30,12 @@ Inspired by the macOS feature, it displays a high-contrast, large-text bubble fo
 *   **Seamless Fallback:** If text isn't available (like in an image), it automatically switches to a pixel magnifier.
 *   **Dynamic Sizing:** The bubble expands to fit single words or full paragraphs.
 *   **Customizable:** Build for your eyes—choose from High Contrast, Dark, Sepia, or Light themes. Customizable fonts and sizes.
-*   **Trigger Modes:** Hold Ctrl (default), toggle with Caps Lock (blocks original Caps Lock function when active), or add multiple custom shortcut entries (single keys or modifier+key combos).
+*   **Trigger Modes:** Hold Ctrl (default), toggle with Caps Lock (blocks original Caps Lock function when active), add multiple custom shortcut entries (single keys or modifier+key combos), or set Trigger key to **Custom shortcuts only** to disable the default trigger and rely solely on your custom shortcuts.
 
 ## Usage
 *   **Default:** Hold **Ctrl** and hover over any text to see it magnified.
 *   **Toggle:** Go to settings and set Trigger Key to **CapsLock**. Tap CapsLock to toggle the magnifier on/off permanently.
-*   **Additional shortcuts:** Add one or more extra hold-to-show shortcuts in **Additional custom shortcuts** (for example: `Ctrl+Alt+M`, `Ctrl+Shift+Space`, `Win+Z`, `F8`, or `XButton1`). Empty or invalid entries are ignored. Side-specific modifier names (such as `LCtrl`/`RCtrl`) match either side, and `CapsLock` in this list acts as hold-to-show without blocking OS Caps Lock (use **Trigger key: CapsLock** for toggle/block mode).
+*   **Additional shortcuts:** Add one or more extra hold-to-show shortcuts in **Additional custom shortcuts** (for example: `F8`, `F9`, `Ctrl+Shift+F9`, or `Ctrl+Alt+F10`). To disable Ctrl and rely only on this list, set **Trigger key** to **Custom shortcuts only**. These shortcuts are checked with `GetAsyncKeyState`, which does not block or consume keys—so the key presses still reach the active app. Empty or invalid entries are ignored. Side-specific modifier names (such as `LCtrl`/`RCtrl`) match either side, and `CapsLock` in this list acts as hold-to-show without blocking OS Caps Lock (use **Trigger key: CapsLock** for toggle/block mode).
 
 ## Administrator applications (Windhawk 2.0)
 Windhawk 2.0 selects its UIAccess helper host for this mod, enabling accessibility
@@ -75,16 +75,19 @@ can inspect the secure UAC desktop.
     - shift: Hold Shift
     - win: Hold Win
     - capslock: Toggle CapsLock (Prevents default CapsLock behavior)
+    - custom: Custom shortcuts only
 
 - customShortcuts: [""]
   $name: Additional custom shortcuts
   $description: >-
-    Optional extra hold-to-show shortcuts in addition to Trigger key. Supports
-    single keys (e.g., F8, Space, XButton1) or modifier+key combos (e.g.,
-    Ctrl+Alt+M, Ctrl+Shift+Space, Win+Z). Modifiers: Ctrl, Alt, Shift, Win
-    (side-specific names like LCtrl/RCtrl match either side). CapsLock here
-    acts as hold-to-show without blocking OS CapsLock; use Trigger key:
-    CapsLock for toggle/block mode. Empty or invalid entries are ignored.
+    Optional hold-to-show shortcuts used alongside Trigger key (or alone when
+    Trigger key is set to Custom shortcuts only). Supports single keys (e.g.,
+    F8, F9) or modifier+key combos (e.g., Ctrl+Shift+F9, Ctrl+Alt+F10).
+    Modifiers: Ctrl, Alt, Shift, Win (side-specific names like LCtrl/RCtrl
+    match either side). Keys are polled with GetAsyncKeyState and are not
+    blocked or consumed, so they still reach the active app. CapsLock here acts
+    as hold-to-show without blocking OS CapsLock; use Trigger key: CapsLock for
+    toggle/block mode. Empty or invalid entries are ignored.
 
 - colorTheme: dark
   $name: Color Theme
@@ -243,7 +246,7 @@ static PFNMAGSETWINDOWSOURCE      pfnMagSetWindowSource = nullptr;
 static PFNMAGSETWINDOWTRANSFORM   pfnMagSetWindowTransform = nullptr;
 static PFNMAGSETWINDOWFILTERLIST  pfnMagSetWindowFilterList = nullptr;
 
-enum class TriggerKey { None, Ctrl, Alt, Shift, Win, CapsLock };
+enum class TriggerKey { None, Ctrl, Alt, Shift, Win, CapsLock, Custom };
 enum class Mode { Auto, TextOnly, MagnifierOnly };
 enum class HoverTextUnit { Word, Line, Paragraph }; // avoid UIA TextUnit name collision
 enum class TextAlign { Left, Center, Right };
@@ -752,7 +755,7 @@ static bool TryParseKeyToken(const std::wstring& token, UINT& outVk) {
 
 static bool TryParseShortcut(PCWSTR raw, ShortcutCombo& out) {
     out = ShortcutCombo{};
-    if (!raw) return false;
+    if (!*raw) return false;
     std::wstring trimmed = TrimAndLower(raw);
     if (trimmed.empty()) return false;
 
@@ -809,6 +812,7 @@ static bool IsTriggerDown(TriggerKey k) {
         case TriggerKey::Shift:    return down(VK_LSHIFT) || down(VK_RSHIFT);
         case TriggerKey::Win:      return down(VK_LWIN) || down(VK_RWIN);
         case TriggerKey::CapsLock: return g.capsLockToggleState;
+        case TriggerKey::Custom:   return false;
         default: return false;
     }
 }
@@ -831,6 +835,7 @@ static void LoadSettings() {
     else if (wcscmp(trig, L"shift") == 0) g.cfg.triggerKey = TriggerKey::Shift;
     else if (wcscmp(trig, L"win") == 0) g.cfg.triggerKey = TriggerKey::Win;
     else if (wcscmp(trig, L"capslock") == 0) g.cfg.triggerKey = TriggerKey::CapsLock;
+    else if (wcscmp(trig, L"custom") == 0) g.cfg.triggerKey = TriggerKey::Custom;
     else g.cfg.triggerKey = TriggerKey::Ctrl;
 
     if (g.cfg.triggerKey != TriggerKey::CapsLock) {
@@ -843,7 +848,7 @@ static void LoadSettings() {
     static constexpr int kMaxCustomShortcuts = 64;
     for (int i = 0; i < kMaxCustomShortcuts; ++i) {
         auto entry = WindhawkUtils::StringSetting::make(L"customShortcuts[%d]", i);
-        if (entry && *entry) {
+        if (*entry) {
             ShortcutCombo parsed{};
             if (TryParseShortcut(entry, parsed)) {
                 g.cfg.customShortcuts.push_back(parsed);
