@@ -32,10 +32,7 @@ Here's an example with some applications that usually ignore redirected icons fo
 */
 // ==/WindhawkModReadme==
 
-#include <windows.h>
-#include <windhawk_api.h>
 #include <windhawk_utils.h>
-
 #include <atomic>
 #include <string>
 
