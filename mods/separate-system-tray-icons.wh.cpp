@@ -40,6 +40,19 @@ Buttons:
 Use Enter or Space to activate a focused button. Press Shift+F10 or the Menu key
 to open its context menu.
 
+## Compatibility notes
+
+Version 2.0.0 reorganizes settings. If upgrading from 1.4.0, reapply custom
+icon padding, Increase chevron size and Swap troubleshooting position under
+their new Appearance and Visibility groups; these renamed settings use their
+defaults after upgrading.
+
+Battery usage currently supports the verified private Windows build 26300
+layout only. On other builds, use the Windows battery usage link. Classic
+battery charge warnings prefer native glyphs; their tooltip fallback depends
+on available translations. Energy saver switching uses a build-dependent
+Windows interface and may require an update if Windows changes it.
+
 ## Developer styling
 
 **Advanced > Disable flyout dismissal** keeps flyouts open after outside clicks
@@ -842,50 +855,29 @@ static void CALLBACK TrayFlyoutForegroundChanged(HWINEVENTHOOK, DWORD, HWND,
 static SRWLOCK g_workerThreadsLock = SRWLOCK_INIT;
 static std::vector<HANDLE> g_workerThreads;
 
-static HANDLE StartOwnedWorker(std::function<void()> task) {
+static bool StartOwnedWorker(std::function<void()> task) {
     struct Work { std::function<void()> task; };
     AcquireSRWLockExclusive(&g_workerThreadsLock);
-    if (g_unloading) { ReleaseSRWLockExclusive(&g_workerThreadsLock); return nullptr; }
+    struct Unlock { ~Unlock() { ReleaseSRWLockExclusive(&g_workerThreadsLock); } } unlock;
+    if (g_unloading) return false;
+    std::erase_if(g_workerThreads, [](HANDLE handle) {
+        if (WaitForSingleObject(handle, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(handle);
+        return true;
+    });
+    // Allocate the tracking slot before starting code that unload must join.
+    try { g_workerThreads.reserve(g_workerThreads.size() + 1); }
+    catch (...) { return false; }
     auto work = new (std::nothrow) Work{std::move(task)};
-    if (!work) { ReleaseSRWLockExclusive(&g_workerThreadsLock); return nullptr; }
+    if (!work) return false;
     HANDLE thread = CreateThread(nullptr, 0, +[](void* parameter) WINAPI -> DWORD {
-        auto work = static_cast<Work*>(parameter);
+        std::unique_ptr<Work> work(static_cast<Work*>(parameter));
         try { work->task(); } catch (...) {}
-        delete work;
         return 0;
-    }, work, CREATE_SUSPENDED, nullptr);
-    if (thread) {
-        // Retain only workers that are still executing. The tracked duplicate
-        // is needed for unload, but completed workers must not accumulate
-        // kernel handles for the whole Explorer session.
-        std::erase_if(g_workerThreads, [](HANDLE handle) {
-            if (WaitForSingleObject(handle, 0) != WAIT_OBJECT_0) return false;
-            CloseHandle(handle);
-            return true;
-        });
-        HANDLE tracked = nullptr;
-        if (!DuplicateHandle(GetCurrentProcess(), thread, GetCurrentProcess(),
-            &tracked, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
-            // The worker has not started yet, so it can be discarded without
-            // leaving code that unload cannot join.
-            TerminateThread(thread, ERROR_NOT_ENOUGH_MEMORY);
-            CloseHandle(thread);
-            delete work;
-            thread = nullptr;
-        } else {
-            g_workerThreads.push_back(tracked);
-            if (ResumeThread(thread) == static_cast<DWORD>(-1)) {
-                g_workerThreads.pop_back();
-                CloseHandle(tracked);
-                TerminateThread(thread, GetLastError());
-                CloseHandle(thread);
-                delete work;
-                thread = nullptr;
-            }
-        }
-    } else delete work;
-    ReleaseSRWLockExclusive(&g_workerThreadsLock);
-    return thread;
+    }, work, 0, nullptr);
+    if (!thread) { delete work; return false; }
+    g_workerThreads.push_back(thread);
+    return true;
 }
 
 static void WaitForOwnedWorkers() {
@@ -932,17 +924,16 @@ static HMODULE g_powerProfileModule = nullptr;
 
 static std::wstring GetStringSettingWithDefault(PCWSTR name,
                                                 PCWSTR fallback) {
-    PCWSTR value = Wh_GetStringSetting(name);
-    std::wstring result = *value ? value : fallback;
-    Wh_FreeStringSetting(value);
+    auto value = WindhawkUtils::StringSetting::make(name);
+    std::wstring result = *value.get() ? value.get() : fallback;
     return result;
 }
 
 static std::wstring LoadButtonOrderSetting() {
     wchar_t stored[2048]{};Wh_GetStringValue(L"trayDragOrder",stored,ARRAYSIZE(stored));
     std::wstring saved=stored;auto split=saved.find(L'\n');if(split!=std::wstring::npos)saved=saved.substr(split+1);
-    if(saved.empty())for(int i=0;i<8;++i){auto value=Wh_GetStringSetting(L"buttonOrder[%d]",i);
-        if(*value){if(!saved.empty())saved+=L",";saved+=value;}bool end=!*value;Wh_FreeStringSetting(value);if(end)break;}
+    if(saved.empty())for(int i=0;i<8;++i){auto value=WindhawkUtils::StringSetting::make(L"buttonOrder[%d]",i);
+        if(*value.get()){if(!saved.empty())saved+=L",";saved+=value.get();}bool end=!*value.get();if(end)break;}
     std::vector<std::wstring> tokens;size_t at=0;
     while(at<saved.size()){auto comma=saved.find(L',',at);auto token=saved.substr(at,comma==std::wstring::npos ? comma : comma-at);
         for(auto name:{L"sound",L"bluetooth",L"network",L"controlcenter",L"battery",L"project",L"cast"})
@@ -1642,7 +1633,8 @@ static void LoadTrayHotkeys() {
     static_assert(ARRAYSIZE(names)==kTrayHotkeyCount);
     DWORD bindings[kTrayHotkeyCount]{};
     for (size_t i = 0; i < ARRAYSIZE(names); ++i) {
-        PCWSTR value = Wh_GetStringSetting(names[i]);
+        auto setting = WindhawkUtils::StringSetting::make(names[i]);
+        PCWSTR value = setting.get();
         UINT modifiers = 0, vk = 0;
         if (*value) {
             if (TryParseShortcut(value, &modifiers, &vk) && modifiers && vk < 256)
@@ -1650,7 +1642,6 @@ static void LoadTrayHotkeys() {
             else
                 Wh_Log(L"Invalid tray hotkey for %s: %s", names[i], value);
         }
-        Wh_FreeStringSetting(value);
     }
     // Retain the existing flyout bindings if the output shortcut conflicts.
     for (size_t i=0;i<kTrayHotkeyCount;++i) {
@@ -1718,7 +1709,7 @@ static bool SendShortcut(UINT modifiers, UINT vk) {
 
 // Shell activation and audio-service RPC must never block Explorer's UI.
 static void QueueShellWork(std::function<void()> work, DWORD apartment = COINIT_APARTMENTTHREADED) {
-    HANDLE thread = StartOwnedWorker([work = std::move(work), apartment] {
+    bool thread = StartOwnedWorker([work = std::move(work), apartment] {
         const HRESULT hr = CoInitializeEx(nullptr, apartment);
         if (FAILED(hr)) {
             Wh_Log(L"Shell worker COM initialization failed: 0x%08X", hr);
@@ -1727,7 +1718,6 @@ static void QueueShellWork(std::function<void()> work, DWORD apartment = COINIT_
         struct ApartmentCleanup { ~ApartmentCleanup() { CoUninitialize(); } } cleanup;
         if (!g_unloading) work();
     });
-    if (thread) CloseHandle(thread);
 }
 
 static void ExecuteActionWorker(std::wstring const& action) {
@@ -1904,7 +1894,7 @@ static void ResolveFlyoutUri(std::atomic<PCWSTR>& cache,
 }
 
 static void ResolveFlyoutUrisAsync() {
-    HANDLE worker = StartOwnedWorker([] {
+    bool worker = StartOwnedWorker([] {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         struct ApartmentCleanup { ~ApartmentCleanup() { winrt::uninit_apartment(); } } cleanup;
         // Control Center has no confirmed older-Windows URI. A negative probe
@@ -1926,7 +1916,6 @@ static void ResolveFlyoutUrisAsync() {
             ResolveFlyoutUri(g_castFlyoutUri, L"ms-controlcenter:cast",
                              L"ms-actioncenter:controlcenter/cast");
     });
-    if (worker) CloseHandle(worker);
 }
 
 static void LaunchCachedFlyoutUri(std::atomic<PCWSTR> const& cache,
@@ -2040,12 +2029,11 @@ static void OpenAddBluetoothDevice() {
             auto result = ShellExecuteW(nullptr, L"open", L"ms-settings:bluetooth",
                                          nullptr, nullptr, SW_SHOWNORMAL);
             if (reinterpret_cast<INT_PTR>(result) <= 32 || g_unloading) return;
-            HANDLE worker = StartOwnedWorker([] {
+            bool worker = StartOwnedWorker([] {
                 try { InvokeSettingsAddDevice(); }
                 catch (...) { Wh_Log(L"Settings Add device automation failed: 0x%08X", winrt::to_hresult()); }
             });
-            if (worker) CloseHandle(worker);
-        });
+                });
         return;
     }
     QueueShellWork([] {
@@ -2109,14 +2097,13 @@ static bool QueryAirplaneModeLikelyEnabled() {
 
 static void RefreshAirplaneModeAsync() {
     if (g_airplaneModeState.load() >= 0 || g_airplaneModeQueryBusy.exchange(true)) return;
-    HANDLE thread = StartOwnedWorker([] {
+    bool thread = StartOwnedWorker([] {
         const bool enabled = QueryAirplaneModeLikelyEnabled();
         g_airplaneModeState.store(enabled ? 1 : 0);
         g_airplaneModeQueryBusy.store(false);
         RequestTrayRefresh(RefreshNetwork);
     });
-    if (thread) CloseHandle(thread);
-    else g_airplaneModeQueryBusy.store(false);
+    if (!thread) g_airplaneModeQueryBusy.store(false);
 }
 
 struct RadioChangeWork {
@@ -2162,12 +2149,10 @@ static DWORD WINAPI SetAirplaneModeLikelyEnabledThreadProc(void* param) {
 static void SetAirplaneModeLikelyEnabled(bool enabled) {
     if (g_unloading) return;
     auto* value = new (std::nothrow) RadioChangeWork{enabled};
-    HANDLE thread = value ? StartOwnedWorker([value] {
+    bool thread = value ? StartOwnedWorker([value] {
         SetAirplaneModeLikelyEnabledThreadProc(value);
-    }) : nullptr;
-    if (thread) {
-        CloseHandle(thread);
-    } else {
+    }) : false;
+    if (!thread) {
         delete value;
     }
 }
@@ -2176,7 +2161,7 @@ static void SetAirplaneModeLikelyEnabled(bool enabled) {
 static std::atomic<bool> g_radioToggleBusy{false};
 static void ToggleTrayRadio(wdr::RadioKind kind) {
     if (g_unloading || g_radioToggleBusy.exchange(true)) return;
-    HANDLE thread = StartOwnedWorker([kind] {
+    bool thread = StartOwnedWorker([kind] {
         bool initialized = false;
         try {
             winrt::init_apartment(winrt::apartment_type::multi_threaded);
@@ -2207,8 +2192,7 @@ static void ToggleTrayRadio(wdr::RadioKind kind) {
         g_radioToggleBusy.store(false);
         RequestTrayRefresh(RefreshRadios | RefreshNetwork);
     });
-    if (thread) CloseHandle(thread);
-    else g_radioToggleBusy.store(false);
+    if (!thread) g_radioToggleBusy.store(false);
 }
 
 struct WindowSearchByPid {
@@ -2407,11 +2391,9 @@ static void OpenVolumeMixer() {
         if (sei.hProcess) {
             auto* request = new (std::nothrow) PositionNearTaskbarRequest{
                 sei.hProcess, L"sndvol"};
-            HANDLE thread = request ? StartOwnedWorker([request] { PositionWindowNearTaskbarThreadProc(request); })
-                                    : nullptr;
-            if (thread) {
-                CloseHandle(thread);
-            } else {
+            bool thread = request ? StartOwnedWorker([request] { PositionWindowNearTaskbarThreadProc(request); })
+                                    : false;
+            if (!thread) {
                 Wh_Log(L"sndvol placement: CreateThread failed: %lu",
                        GetLastError());
                 delete request;
@@ -2441,11 +2423,9 @@ static void OpenControlPanelWindow(PCWSTR parameters, PCWSTR label) {
         if (sei.hProcess) {
             auto* request = new (std::nothrow) PositionNearTaskbarRequest{
                 sei.hProcess, label};
-            HANDLE thread = request ? StartOwnedWorker([request] { PositionWindowNearTaskbarThreadProc(request); })
-                                    : nullptr;
-            if (thread) {
-                CloseHandle(thread);
-            } else {
+            bool thread = request ? StartOwnedWorker([request] { PositionWindowNearTaskbarThreadProc(request); })
+                                    : false;
+            if (!thread) {
                 Wh_Log(L"%s placement: CreateThread failed: %lu", label.c_str(),
                        GetLastError());
                 delete request;
@@ -4170,7 +4150,6 @@ static void CaptureTrayButtonMetricsFromPanel(
 }
 
 
-
 static void ApplyTrayButtonMetrics(wux::FrameworkElement const& element) {
     if (!element) {
         return;
@@ -4801,7 +4780,7 @@ static MediaTooltipInfo GetCurrentlyPlayingMediaInfo() {
     if ((!previous || now - previous >= 1000) &&
         !g_mediaTooltipQueryInProgress.exchange(true)) {
         g_lastMediaTooltipQueryTick.store(now);
-        HANDLE thread = StartOwnedWorker([]() {
+        bool thread = StartOwnedWorker([]() {
             MediaTooltipInfo info{};
             bool initialized = false;
             try {
@@ -4851,8 +4830,7 @@ static MediaTooltipInfo GetCurrentlyPlayingMediaInfo() {
             StoreMediaTooltipInfo(info);
             g_mediaTooltipQueryInProgress.store(false);
         });
-        if (thread) CloseHandle(thread);
-        else g_mediaTooltipQueryInProgress.store(false);
+            if (!thread) g_mediaTooltipQueryInProgress.store(false);
     }
 
     return LoadMediaTooltipInfo();
@@ -6102,11 +6080,6 @@ static void RequestTrayCheckedRefresh() {
     if(g_unloading || !g_refreshWindow || !PostMessageW(g_refreshWindow,kTrayCheckedStateMessage,0,0))g_trayCheckedStatePending=false;
     ReleaseSRWLockShared(&g_refreshLock);
 }
-// Battery Flyout footer: WM_APP + 169, wParam = its HWND.
-
-// Read-only state used by both the tray icon and the compact flyout.
-// The reply is 0 for unavailable, 1 for off, and 2 for on.
-
 
 
 static constexpr UINT_PTR kProjectTargetsSettleTimer = 3;
@@ -6410,7 +6383,6 @@ static HANDLE g_statusEventThread = nullptr;
 // after the retiring collector has stopped touching shared status caches.
 static bool g_statusEventsStopping = false;
 static HWND g_statusRestartWindow = nullptr;
-static HANDLE g_statusCleanupThread = nullptr;
 
 static DWORD WINAPI StatusEventThread(void* parameter) {
     const auto work = *static_cast<StatusEventWork*>(parameter);
@@ -6646,6 +6618,8 @@ static void StartStatusEvents(HWND hwnd) {
     ReleaseSRWLockExclusive(&g_statusEventsLock);
 }
 
+static HANDLE g_statusCleanupEvent = nullptr;
+
 static void StopStatusEventsAsync() {
     AcquireSRWLockExclusive(&g_statusEventsLock);
     g_statusRestartWindow = nullptr;
@@ -6658,13 +6632,19 @@ static void StopStatusEventsAsync() {
     const HANDLE refresh = g_statusRefreshEvent.load();
     if (stop) SetEvent(stop);
     if (refresh) SetEvent(refresh);
+    HANDLE completed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!completed) {
+        ReleaseSRWLockExclusive(&g_statusEventsLock);
+        return;
+    }
     g_statusEventsStopping = true;
-    HANDLE cleanup = StartOwnedWorker([thread, stop, refresh] {
+    bool cleanup = StartOwnedWorker([thread, stop, refresh, completed] {
         WaitForSingleObject(thread, INFINITE);
         CloseHandle(thread);
         if (stop) CloseHandle(stop);
         if (refresh) CloseHandle(refresh);
         AcquireSRWLockExclusive(&g_statusEventsLock);
+        SetEvent(completed);
         g_statusEventsStopping = false;
         ReleaseSRWLockExclusive(&g_statusEventsLock);
         StartStatusEvents(nullptr);
@@ -6674,9 +6654,10 @@ static void StopStatusEventsAsync() {
         g_statusEventThread = nullptr;
         g_statusEventStop = nullptr;
         g_statusRefreshEvent.store(nullptr);
-        if (g_statusCleanupThread) CloseHandle(g_statusCleanupThread);
-        g_statusCleanupThread = cleanup;
+        if (g_statusCleanupEvent) CloseHandle(g_statusCleanupEvent);
+        g_statusCleanupEvent = completed;
     } else {
+        CloseHandle(completed);
         // Retain all handles for synchronous unload; never wait on the UI thread.
         g_statusEventsStopping = false;
         Wh_Log(L"Could not start status cleanup worker; recovery deferred until reload.");
@@ -6690,7 +6671,7 @@ static void StopStatusEvents() {
     AcquireSRWLockExclusive(&g_statusEventsLock);
     HANDLE stop = std::exchange(g_statusEventStop, nullptr);
     HANDLE thread = std::exchange(g_statusEventThread, nullptr);
-    HANDLE cleanup = std::exchange(g_statusCleanupThread, nullptr);
+    HANDLE completed = std::exchange(g_statusCleanupEvent, nullptr);
     HANDLE refreshEvent = g_statusRefreshEvent.exchange(nullptr);
     if (stop) SetEvent(stop);
     if (refreshEvent) SetEvent(refreshEvent);
@@ -6701,9 +6682,9 @@ static void StopStatusEvents() {
     }
     if (stop) CloseHandle(stop);
     if (refreshEvent) CloseHandle(refreshEvent);
-    if (cleanup) {
-        WaitForSingleObject(cleanup, INFINITE);
-        CloseHandle(cleanup);
+    if (completed) {
+        WaitForSingleObject(completed, INFINITE);
+        CloseHandle(completed);
     }
 }
 
@@ -7235,7 +7216,7 @@ static bool TrySetOpenBatteryPercentageSwitch(bool requested) {
 
 static void QueueBatteryPercentageChange(bool requested) {
     if (g_unloading || g_percentageToggleBusy.exchange(true)) return;
-    HANDLE thread = StartOwnedWorker([requested] {
+    bool thread = StartOwnedWorker([requested] {
         bool initialized = false;
         try {
             winrt::init_apartment(winrt::apartment_type::single_threaded);
@@ -7264,8 +7245,7 @@ static void QueueBatteryPercentageChange(bool requested) {
         PostTrayRefresh(false);
         RequestTrayRefresh(RefreshPower);
     });
-    if (thread) CloseHandle(thread);
-    else g_percentageToggleBusy.store(false);
+    if (!thread) g_percentageToggleBusy.store(false);
 }
 
 static void AppendWinUiEnergySaverItem(wuc::MenuFlyout const& flyout) {
@@ -7850,7 +7830,7 @@ static void CALLBACK TrayFlyoutVisibilityChanged(HWINEVENTHOOK,DWORD,HWND window
 static void DismissTrayFlyoutAsync(size_t index, HWND opened,
                                    ULONGLONG generation) {
     const bool stylingClose=g_disableFlyoutDismissal.load();
-    HANDLE worker = StartOwnedWorker([index, opened, generation, stylingClose] {
+    bool worker = StartOwnedWorker([index, opened, generation, stylingClose] {
         HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
         Wh_Log(L"Flyout dismiss worker: kind=%zu popup=%p foreground=%p visible=%d generation=%llu current=%llu valid=%d",
                index, opened, GetForegroundWindow(), IsTrayFlyoutVisible(opened),
@@ -7922,7 +7902,6 @@ static void DismissTrayFlyoutAsync(size_t index, HWND opened,
         RequestTrayCheckedRefresh();
         Wh_Log(L"Dismissed tracked tray flyout: %p", opened);
     });
-    if (worker) CloseHandle(worker);
 }
 
 static void CaptureOpenedTrayFlyoutAsync(ButtonKind kind, ULONGLONG generation,
@@ -7937,7 +7916,7 @@ static void CaptureOpenedTrayFlyoutAsync(ButtonKind kind, ULONGLONG generation,
     g_openedTrayFlyoutTick[index] = 0;
     g_trayFlyoutFocusHandoffUntil[index] = 0;
     ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
-    HANDLE thread = StartOwnedWorker([kind, index, generation, requestedAt] {
+    bool thread = StartOwnedWorker([kind, index, generation, requestedAt] {
         const HWND initialForeground = GetForegroundWindow();
         // Activation and device discovery can overlap. Give every shell flyout
         // the focus needed for native dismiss-on-deactivate as soon as its
@@ -8016,14 +7995,10 @@ static void CaptureOpenedTrayFlyoutAsync(ButtonKind kind, ULONGLONG generation,
             Sleep(25);
         }
     });
-    if (thread) CloseHandle(thread);
 }
 
 // Battery panels run entirely inside the mod. No redistributed runtime,
-// generated assembly, companion process or installed asset is required.
-// Independent presentation experiments for the Battery usage page.
-static constexpr bool kMatchBatteryDetailsText = true;
-static constexpr bool kShowSettingsBadge = true;
+// generated assembly, external process or installed asset is required.
 
 struct PowerIconPixels {
     int width=0,height=0;
@@ -8091,7 +8066,7 @@ static int ReadEmbeddedBatteryMode(SYSTEM_POWER_STATUS const& supply) {
     return result;
 }
 
-// The same read-only Settings property used by the companion. All objects
+// Read the native Settings charge estimate. All objects
 // are created, read and released in this worker's apartment.
 static std::wstring ReadEmbeddedChargeEstimate() {
     try {
@@ -8195,6 +8170,8 @@ static std::wstring EmbeddedBatteryReportPath() {
     return std::wstring(storage) + L"\\battery-report.html";
 }
 
+// Call only after the supported-build and schema checks in ReadEmbeddedAppPowerUsage.
+// The guarded copy is additional protection, not a way to accept unknown layouts.
 template<class T> static bool ReadBatteryAbi(const void* ptr,T& value) {
     SIZE_T size=0;
     return ptr && ReadProcessMemory(GetCurrentProcess(),ptr,&value,sizeof(value),&size) && size==sizeof(value);
@@ -8371,7 +8348,7 @@ static std::vector<EmbeddedBatteryApp> Aggregate(std::unordered_map<std::wstring
     }
     if(system>0){
         std::shared_ptr<const PowerIconPixels> badge;
-        if constexpr(kShowSettingsBadge) {
+        {
             // Use Settings' installed artwork at the current Windows version.
             auto it=resolver.catalog.find(L"windows.immersivecontrolpanel_cw5n1h2txyewy");
             if(it!=resolver.catalog.end())badge=ReadIcon(it->second);
@@ -8394,7 +8371,6 @@ static std::vector<EmbeddedBatteryApp> Aggregate(std::unordered_map<std::wstring
     return apps;
 }
 } // namespace PowerApps
-
 
 
 static std::vector<EmbeddedBatteryApp> ReadEmbeddedAppPowerUsage() {
@@ -8431,7 +8407,8 @@ static std::vector<EmbeddedBatteryApp> ReadEmbeddedAppPowerUsage() {
         const void* sid; WORD count; BYTE pad2[6]; const BYTE* columns; };
     struct Column { WORD index; WORD pad; DWORD type; DWORD length; DWORD pad2; const BYTE* blob; };
     static_assert(sizeof(Record)==64 && sizeof(Column)==24 && offsetof(Record,columns)==56);
-    if (!ReadBatteryAbi(raw,set) || !set.records) return {};
+    static_assert(sizeof(Set)==16 && offsetof(Set,records)==8);
+    if (!ReadBatteryAbi(raw,set) || !set.records || !set.count) return {};
     std::unordered_map<std::wstring,double> energy;
     double system=0;
     for (unsigned i=0;i<set.count && !g_unloading;++i) {
@@ -8472,7 +8449,7 @@ static std::vector<EmbeddedBatteryApp> ReadEmbeddedAppPowerUsage() {
 static void RequestEmbeddedBatteryData(bool force=false) {
     if (g_unloading || (!force && (!g_embeddedBatteryVisible || GetTickCount64()<g_embeddedBatteryNextRead.load()))) return;
     if (g_embeddedBatteryCollecting.exchange(true)) return;
-    if (HANDLE worker=StartOwnedWorker([] {
+    if (StartOwnedWorker([] {
         struct Finish { ~Finish(){g_embeddedBatteryCollecting=false;} } finish;
         try {
             winrt::init_apartment(winrt::apartment_type::single_threaded);
@@ -8499,7 +8476,7 @@ static void RequestEmbeddedBatteryData(bool force=false) {
         } catch (...) {Wh_Log(L"Battery panel data refresh failed: 0x%08X",winrt::to_hresult());}
         g_embeddedBatteryNextRead=GetTickCount64()+2000;
         if (!g_unloading) PostTrayRefresh(false);
-    })) CloseHandle(worker);
+    })) {}
     else g_embeddedBatteryCollecting=false;
 }
 static void QueueEmbeddedBatteryMode(int mode,bool ac) {
@@ -8511,7 +8488,7 @@ static void QueueEmbeddedBatteryMode(int mode,bool ac) {
     const bool already=g_embeddedBatteryWriting.exchange(true);
     ReleaseSRWLockExclusive(&g_embeddedBatteryWriteLock);
     if (already) return;
-    if (HANDLE worker=StartOwnedWorker([] {
+    if (StartOwnedWorker([] {
         for (;;) {
             AcquireSRWLockExclusive(&g_embeddedBatteryWriteLock);
             auto request=std::exchange(g_embeddedBatteryModeRequest,std::nullopt);
@@ -8533,7 +8510,7 @@ static void QueueEmbeddedBatteryMode(int mode,bool ac) {
             if(error) Wh_Log(L"Battery panel power-mode write failed: %lu",error);
         }
         if (!g_unloading) {g_embeddedBatteryNextRead=0; RequestEmbeddedBatteryData(true);}
-    })) CloseHandle(worker);
+    })) {}
     else {g_embeddedBatteryWriting=false;g_embeddedBatteryWriteError=ERROR_NOT_ENOUGH_MEMORY;PostTrayRefresh(false);}
 }
 
@@ -8682,7 +8659,7 @@ struct EmbeddedBatteryView {
 static std::wstring BatteryPanelText(PCWSTR text) {
     auto native=LocalizedText(text);
     if(native!=text || PRIMARYLANGID(GetUserDefaultUILanguage())!=LANG_POLISH)return native;
-    // Keep the companion's Polish fallbacks for labels without a Windows
+    // Keep Polish fallbacks for labels without a Windows
     // resource. Existing native PRI/MUI localization always takes priority.
     static constexpr std::pair<PCWSTR,PCWSTR> polish[]{
         {L"Power & battery",L"Zasilanie i bateria"},{L"Power & battery settings",L"Ustawienia zasilania i baterii"},
@@ -8705,7 +8682,7 @@ static wuc::TextBlock EmbeddedBatteryText(std::wstring const& text,double size=1
     return block;
 }
 static std::wstring EmbeddedBatteryNumber(double value,int decimals=1) {
-    if(value<0 || !std::isfinite(value)) return L"'";
+    if(value<0 || !std::isfinite(value)) return L"\u2014";
     wchar_t buffer[64]{}; swprintf_s(buffer,L"%.*f",decimals,value);
     wchar_t localized[80]{};
     NUMBERFMTW format{}; wchar_t decimal[8]{},separator[8]{};
@@ -8716,7 +8693,7 @@ static std::wstring EmbeddedBatteryNumber(double value,int decimals=1) {
     return buffer;
 }
 static std::wstring EmbeddedBatteryDuration(DWORD seconds) {
-    if(!seconds || seconds>=86400)return L"'";
+    if(!seconds || seconds>=86400)return L"\u2014";
     const unsigned minutes=std::max(1u,static_cast<unsigned>((seconds+30)/60));
     const auto hours=minutes/60, rest=minutes%60;
     std::wstring text;
@@ -8920,13 +8897,13 @@ static void StyleEmbeddedBatteryFlyout(std::shared_ptr<EmbeddedBatteryView> cons
 }
 static void RenderEmbeddedBatteryDetails(std::shared_ptr<EmbeddedBatteryView> const& view,EmbeddedBatteryData const& data) {
     view->details.Children().Clear();view->details.RowDefinitions().Clear();
-    auto capacity=[](double n){return n<0 ? std::wstring(L"'") : EmbeddedBatteryNumber(n)+L" Wh";};
+    auto capacity=[](double n){return n<0 ? std::wstring(L"\u2014") : EmbeddedBatteryNumber(n)+L" Wh";};
     const std::pair<PCWSTR,std::wstring> values[]{
-        {L"Battery level",data.power.BatteryLifePercent<=100 ? std::to_wstring(data.power.BatteryLifePercent)+L"%" : L"'"},
-        {L"Battery health",data.full>=0 && data.design>0 ? EmbeddedBatteryNumber(100*data.full/data.design,0)+L"%" : L"'"},
-        {L"Estimated time remaining",data.power.ACLineStatus==0 ? EmbeddedBatteryDuration(data.power.BatteryLifeTime) : L"'"},
+        {L"Battery level",data.power.BatteryLifePercent<=100 ? std::to_wstring(data.power.BatteryLifePercent)+L"%" : L"\u2014"},
+        {L"Battery health",data.full>=0 && data.design>0 ? EmbeddedBatteryNumber(100*data.full/data.design,0)+L"%" : L"\u2014"},
+        {L"Estimated time remaining",data.power.ACLineStatus==0 ? EmbeddedBatteryDuration(data.power.BatteryLifeTime) : L"\u2014"},
         {L"Current capacity",capacity(data.current)},{L"Full charge capacity",capacity(data.full)},
-        {L"Design capacity",capacity(data.design)},{L"Cycle count",data.cycles>=0 ? std::to_wstring(data.cycles) : L"'"}};
+        {L"Design capacity",capacity(data.design)},{L"Cycle count",data.cycles>=0 ? std::to_wstring(data.cycles) : L"\u2014"}};
     const PCWSTR icons[]{L"\xE946",L"\xE95E",L"\xE823",L"\xEBA0",L"\xEBAA",L"\xE9CA",L"\xE72C"};
     for(unsigned i=0;i<ARRAYSIZE(values);++i) {
         wuc::RowDefinition row;row.Height({1,wux::GridUnitType::Star});view->details.RowDefinitions().Append(row);
@@ -8979,7 +8956,7 @@ static wux::FrameworkElement BatteryUsageIcon(EmbeddedBatteryApp const& app) {
 )LOGO").as<wux::Shapes::Path>();
         logo.Fill(fill);
         wuxa::AutomationProperties::SetAccessibilityView(logo,wuxa::Peers::AccessibilityView::Raw);
-        if constexpr(kShowSettingsBadge) {
+        {
             if(app.icon)if(auto badge=BatteryUsageBitmap(*app.icon,14)){
                 wuc::Grid group;group.Width(24);group.Height(24);
                 logo.Width(20);logo.Height(20);
@@ -9027,13 +9004,12 @@ static void RenderEmbeddedBatteryUsage(std::shared_ptr<EmbeddedBatteryView> cons
         line.Children().Append(icon);
         wuc::StackPanel content;content.Spacing(2);content.VerticalAlignment(wux::VerticalAlignment::Center);
         wuc::ColumnDefinition percentColumn;percentColumn.Width({0,wux::GridUnitType::Auto});line.ColumnDefinitions().Append(percentColumn);
-        constexpr double size=kMatchBatteryDetailsText ? 14. : 12.;
+        constexpr double size=14.;
         auto name=EmbeddedBatteryText(app.name,size);name.TextWrapping(wux::TextWrapping::NoWrap);
         name.TextTrimming(wux::TextTrimming::CharacterEllipsis);content.Children().Append(name);
         auto percent=EmbeddedBatteryText(EmbeddedBatteryNumber(app.percent)+L"%",size);
         percent.TextWrapping(wux::TextWrapping::NoWrap);
-        if constexpr(kMatchBatteryDetailsText)percent.Opacity(.7);
-        else {name.LineHeight(16);percent.LineHeight(16);}
+        percent.Opacity(.7);
         percent.HorizontalAlignment(wux::HorizontalAlignment::Right);
         view->Shift(percent,0,7);
         wuc::Grid::SetColumn(percent,2);line.Children().Append(percent);
@@ -9225,7 +9201,7 @@ static void RefreshEmbeddedBatteryFlyout() {
         }
         const bool present=EmbeddedBatteryPresent(data.power);
         const auto percent=present && data.power.BatteryLifePercent<=100
-            ? std::to_wstring(data.power.BatteryLifePercent)+L"%" : std::wstring(L"'");
+            ? std::to_wstring(data.power.BatteryLifePercent)+L"%" : std::wstring(L"\u2014");
         if(view->charge.Text()!=percent)view->charge.Text(percent);
         const bool charging=present && data.power.BatteryFlag!=255 && (data.power.BatteryFlag&8) &&
             data.power.ACLineStatus!=0 && data.power.BatteryLifePercent!=100;
@@ -9775,14 +9751,14 @@ static bool ShowEmbeddedBatteryFlyout(wux::FrameworkElement const& target) {
         BindEmbeddedBatteryClick(view,view->reportButton,[](auto const& v) {
             v->flyout.Hide();
             if (g_embeddedBatteryReportRunning.exchange(true)) return;
-            if(HANDLE worker=StartOwnedWorker([] {
+            if(StartOwnedWorker([] {
                 struct ResetReportRunning {
                     ~ResetReportRunning() { g_embeddedBatteryReportRunning = false; }
                 } reset;
                 const auto path=EmbeddedBatteryReportPath();
                 if(!path.empty() && RunEmbeddedBatteryReport(path) && !g_unloading)ExecuteAction(path);
                 else {if(!path.empty())DeleteFileW(path.c_str());Wh_Log(L"Battery report could not be generated.");}
-            }))CloseHandle(worker);
+            })) {}
             else g_embeddedBatteryReportRunning = false;
         });
         wuc::MenuFlyout sort;
@@ -12856,17 +12832,18 @@ struct View : std::enable_shared_from_this<View> {
     }
 };
 static std::mutex viewsMutex;
-[[clang::no_destroy]] static std::vector<std::shared_ptr<View>> views;
+[[clang::no_destroy]] static std::optional<std::vector<std::shared_ptr<View>>> views;
 static void Observe(wux::FrameworkElement const& element,bool focused) {
     if(!ObserveControls() || stopping)return;
     std::lock_guard lock(viewsMutex);
-    std::erase_if(views,[](auto const& view){if(view->thread!=GetCurrentThreadId())return false;
+    if (!views) views.emplace();
+    std::erase_if(*views,[](auto const& view){if(view->thread!=GetCurrentThreadId())return false;
         if(view->removed || !view->root.get()){view->Remove();return true;}return false;});
-    for(auto const& view:views)if(view->thread==GetCurrentThreadId() && view->root.get()==element) {
+    for(auto const& view:*views)if(view->thread==GetCurrentThreadId() && view->root.get()==element) {
         if(focused && element.IsLoaded())view->Wake();
         return;
     }
-    auto view=std::make_shared<View>();view->Attach(element);views.push_back(view);
+    auto view=std::make_shared<View>();view->Attach(element);views->push_back(view);
 }
 using FocusFn=HRESULT(WINAPI*)(void*,void*);
 using ConnectFn=HRESULT(WINAPI*)(void*,int,void*);
@@ -12882,7 +12859,7 @@ static HRESULT WINAPI FocusHook(void* self,void* args){auto result=focusOriginal
 static HRESULT WINAPI ConnectHook(void* self,int id,void* target){auto result=connectOriginal(self,id,target);Discover(self);return result;}
 static void Uninit() {
     StopWorker();std::vector<std::shared_ptr<View>> pending;
-    {std::lock_guard lock(viewsMutex);pending.swap(views);}
+    {std::lock_guard lock(viewsMutex);if(views)pending.swap(*views);views.reset();}
     for(auto const& view:pending) {
         bool removed=false;
         try{removed=view->dispatcher.TryRunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal,[view]{view->Remove();}).get();}catch(...){}
