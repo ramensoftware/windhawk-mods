@@ -74,21 +74,6 @@ bar (six color profiles matching the companion extension), and an optional
 web page background that works together with the companion extension. The
 Credits section below acknowledges both mods as inspiration.
 
-## Screenshots
-
-<!-- TODO (before /ready-for-reviewer): capture and host real images, then
-     replace this whole comment with Markdown image links. Do not submit
-     with this TODO still present.
-     Capture, in order:
-     1) Acrylic: full Edge window, desktop wallpaper visible through the
-        tab strip/toolbar, active tab and address bar borders visible.
-     2) OLED (Full Black): same window/composition in OLED theme.
-     3) GIF (a few seconds): cursor hovering the active tab/address bar so
-        the gradient border orbits; keep the file small.
-     Host them in the GitHub repo (raw.githubusercontent.com URLs) or on
-     i.imgur.com, then reference them like:
-     ![Acrylic](URL)  ![OLED](URL)  ![Gradient orbit](URL) -->
-
 ## Settings
 
 - **Theme / Backdrop**: `Acrylic` or `OLED (Full Black)`.
