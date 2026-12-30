@@ -2,7 +2,7 @@
 // @id              translucent-chatgpt
 // @name            Translucent ChatGPT
 // @description     Adjustable glass transparency throughout the ChatGPT app
-// @version         1.1
+// @version         1.1.1
 // @author          stephenrblake
 // @github          https://github.com/stephenrblake
 // @include         ChatGPT.exe
@@ -2386,20 +2386,26 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     }
     // Clip the input to the SVG, before the blur. Otherwise a single token
     // far outside the viewport can repaint the full height of the thread.
-    // Leave a viewport on either side for scrolling and the blur kernel.
+    // Keep extra paint on either side for scrolling and the blur kernel.
     const state = masks.get(transcript);
     if (state.content !== content) {
       state.content?.removeAttribute('data-aero-paint-rect');
       state.content = content;
+      state.paintHeight = 0;
       transcript.setAttribute('data-aero-fallback-mask', content ? 'native' : '');
     }
     if (content) {
-      const y = content.getBoundingClientRect().top;
-      const start = Math.floor((viewport.top - y - viewport.height) / zoom);
-      const end = Math.ceil((viewport.bottom - y + viewport.height) / zoom);
-      const rect = start + 'px 200% ' + end + 'px -100%';
-      if (content.getAttribute('data-aero-paint-rect') !== rect)
-        content.setAttribute('data-aero-paint-rect', rect);
+      const offset = (viewport.top - content.getBoundingClientRect().top) / zoom;
+      const height = viewport.height / zoom;
+      // The fade follows every scroll. Recenter the larger input clip only
+      // when less than half a viewport of spare paint would remain.
+      if (state.paintHeight !== height || Math.abs(offset - state.paintTop) > height / 2) {
+        state.paintTop = offset;
+        state.paintHeight = height;
+        const start = Math.floor(offset - height);
+        const end = Math.ceil(offset + height * 2);
+        content.setAttribute('data-aero-paint-rect', start + 'px 200% ' + end + 'px -100%');
+      }
     }
     state.applied = mask;
     if (transcript.style.getPropertyValue('--aero-transcript-mask') !== mask)
@@ -2411,23 +2417,25 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
   const jumpVisibility = new window.MutationObserver((records) => {
     refreshPanels(new Set(records.map((record) => record.target)));
   });
-  // Keep the narrower wrap while the sidebar slides in or out. On close,
-  // release it when the shell drops its page sidebar, before motion ends.
-  // Only the track width changes, so native scroll anchoring can follow the rewrap.
+  // The shell drops its page-sidebar flag while the rail is still moving.
+  // Keep the existing track until the actual panel closes, so the last
+  // fraction of that motion only rewraps the transcript once.
   function sizeForSidebar(frame, layer) {
-    const closing = frame?.matches('[data-app-shell-sidebar-open="false"][data-app-shell-page-sidebar="true"]');
+    const attr = 'data-aero-sidebar-width';
+    const closing = frame?.matches('[data-app-shell-sidebar-open="false"]') &&
+      (frame.dataset.appShellPageSidebar === 'true' || layer.hasAttribute(attr));
     const panel = closing || frame?.matches('[data-app-shell-sidebar-open="true"]')
       ? frame.querySelector('.app-shell-left-panel') : null;
     const column = panel?.firstElementChild?.firstElementChild;
     const visible = panel?.getBoundingClientRect().width;
-    const remaining = visible && column?.style.minWidth && column.style.minWidth === column.style.width
-      ? column.getBoundingClientRect().width - visible : null;
-    const attr = 'data-aero-sidebar-width';
-    if (remaining > 0 || (closing && remaining === 0)) {
+    const full = visible && column?.style.minWidth && column.style.minWidth === column.style.width
+      ? column.getBoundingClientRect().width : 0;
+    if (full && (full > visible || (closing && full === visible))) {
+      const remaining = full - visible;
       const width = (layer.getBoundingClientRect().width - remaining) / (layer.currentCSSZoom || 1);
       if (width > 0) {
         if (layer.getAttribute(attr) !== String(width)) layer.setAttribute(attr, String(width));
-        return;
+        return { panel, end: closing ? 0 : full };
       }
     }
     if (layer.hasAttribute(attr)) layer.removeAttribute(attr);
@@ -2585,8 +2593,11 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
           const composer = content && panels.find(p => footer?.contains(p) && p.matches(surfaceSelector));
           const context = { scroll, transcript, content, composer };
           // A native passage uses a separate anchor that must survive closing.
-          if (content && masks.has(layer))
-            sizeForSidebar(scroll.hasAttribute('data-thread-native-reading-passage') ? null : frame, layer);
+          if (content && masks.has(layer)) {
+            context.sidebar = sizeForSidebar(
+              scroll.hasAttribute('data-thread-native-reading-passage') ? null : frame, layer);
+            if (context.sidebar) visible.add(context.sidebar.panel);
+          }
           scrollMasks.set(scroll, context);
           if (!refreshMask(context)) continue;
           activeMasks.add(transcript);
@@ -3012,6 +3023,13 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       const previous = viewportWidths.get(scroll);
       viewportWidths.set(scroll, width);
       const context = scrollMasks.get(scroll);
+      // Neither end of the slide necessarily changes a shell attribute.
+      const sidebar = context?.sidebar;
+      if (sidebar && (sidebar.panel.getBoundingClientRect().width === sidebar.end ||
+          scroll.hasAttribute('data-thread-native-reading-passage'))) {
+        clearTimeout(resizeTimer);
+        return schedule();
+      }
       const single = glass && scroll.clientHeight && filtered.size === 1 &&
         !styledMenus.size && !clippedMenus.size && !popupTargets.size;
       // Streaming can grow the pinned content without moving the glass.
@@ -3046,7 +3064,17 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       watchToastPortals();
     if (records.every(r => r.attributeName === 'data-app-shell-page-sidebar' ||
         r.attributeName === 'data-app-shell-sidebar-open')) {
-      if (performanceTweaks && scrollMasks.size) schedule();
+      if (performanceTweaks && scrollMasks.size) {
+        // The first animated width can land in the same frame as the toggle.
+        // Size the existing track now to avoid wrapping once at that width
+        // and again on the next animation frame. Leave discovery batched.
+        if (records.some(r => r.attributeName === 'data-app-shell-sidebar-open')) {
+          for (const { scroll, transcript, content } of scrollMasks.values())
+            if (content && !scroll.hasAttribute('data-thread-native-reading-passage'))
+              sizeForSidebar(scroll.closest('[data-app-shell-frame]'), transcript);
+        }
+        schedule();
+      }
       for (const [scroll, state] of pinned)
         if (state.motion && !expanding(scroll)) schedule();
       return;
@@ -4966,8 +4994,8 @@ const settingsHeader = '.sticky.bg-surface[class*="after:from-surface"]';
 const threadViewport = '.thread-scroll-container';
 const dotViewport = '.messaging-root .messages-scroll';
 const messageViewports = threadViewport + ',' + dotViewport;
-const catalogScroller =
-  '[data-app-shell-main-surface] [class~="@container/skills-grid"] [data-app-shell-inline-page-header]';
+const catalogScroller = '[data-app-shell-main-surface] ' +
+  ':is([class~="@container/page-grid"],[class~="@container/skills-grid"]) [data-app-shell-inline-page-header]';
 const catalogHeader = catalogScroller + ' [data-sticky][data-expand-search]';
 const summaryPopup = '[data-slot="popover-content"] [class~="group/summary-panel"]';
 // The unstyled composer popover delegates its fill to the formatting or link row.
@@ -5113,9 +5141,12 @@ function styleSections() {
         background-color: var(--aero-chrome-fill) !important;
       }
 
+      /* The shared backing can paint its solid fill on ::before. Keep the
+         tint on the backing itself and leave the ::after outline intact. */
       ${glass} [data-app-shell-frame]
         :is(.app-shell-left-panel, [data-app-shell-main-surface],
-            [data-app-shell-surface-backing]) {
+            [data-app-shell-surface-backing]),
+      ${glass} [data-app-shell-frame] [data-app-shell-surface-backing]::before {
         background-color: transparent !important;
         background-image: none !important;
       }
