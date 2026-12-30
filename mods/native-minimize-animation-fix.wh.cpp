@@ -32,7 +32,7 @@ Windows 11 打开约六七个程序后，窗口的最小化动画通常会飞向
 
 ![After the fix / 修复后](https://raw.githubusercontent.com/TimePineapple/Native_Minimize_Animation_Fix/main/assets/after.preview.gif)
 
-*With buttons expanded, each window minimizes toward its own button. / 按钮展开时，每个窗口最小化都飞向自己的按钮。*
+*Each window minimizes toward its own button. / 每个窗口最小化都飞向自己的按钮。*
 
 ## English
 
