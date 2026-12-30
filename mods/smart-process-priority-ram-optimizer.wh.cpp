@@ -3639,7 +3639,7 @@ static std::vector<ProcessSnapshotEntry> CaptureProcessSnapshotCached(
         CloseHandle(hSnap);
 
         FILETIME snapFileTime{};
-        GetSystemTimeAsFileTime(&snapFileTime);
+        GetSystemTimePreciseAsFileTime(&snapFileTime);
 
         g_processSnapshotCache = std::move(result);
         g_processSnapshotCacheTime = now;
@@ -4125,21 +4125,22 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
                 }
             }
             bool pidReused = false;
-            if (itName != nameByPid.end() && !liveName.empty() &&
-                liveName != itName->second) {
-                pidReused = true;
-            }
-            if (!pidReused &&
-                (snapshotFileTime.dwLowDateTime != 0 ||
-                 snapshotFileTime.dwHighDateTime != 0)) {
-                FILETIME ftCreate{};
-                FILETIME ftExit{};
-                FILETIME ftKernel{};
-                FILETIME ftUser{};
-                if (GetProcessTimes(hProc, &ftCreate, &ftExit, &ftKernel,
-                                    &ftUser) &&
-                    CompareFileTime(&ftCreate, &snapshotFileTime) > 0) {
+            if (itName != nameByPid.end()) {
+                if (!liveName.empty() && liveName != itName->second) {
                     pidReused = true;
+                }
+                if (!pidReused &&
+                    (snapshotFileTime.dwLowDateTime != 0 ||
+                     snapshotFileTime.dwHighDateTime != 0)) {
+                    FILETIME ftCreate{};
+                    FILETIME ftExit{};
+                    FILETIME ftKernel{};
+                    FILETIME ftUser{};
+                    if (GetProcessTimes(hProc, &ftCreate, &ftExit, &ftKernel,
+                                        &ftUser) &&
+                        CompareFileTime(&ftCreate, &snapshotFileTime) > 0) {
+                        pidReused = true;
+                    }
                 }
             }
             if (pidReused || IsWindhawkProcess(hProc) ||
