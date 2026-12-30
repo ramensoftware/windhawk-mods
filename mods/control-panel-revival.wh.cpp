@@ -73,8 +73,12 @@ Works alongside [Old This PC Commands](https://windhawk.net/mods/old-this-pc-com
     $name: Personalization
   - UnhideLanguage: false
     $name: Language
+    $description: >-
+      Only works if the applet is already installed. has no effect if absent
   - UnhideFamilySafety: false
     $name: Family Safety (Parental Controls)
+    $description: >-
+      Only works if the applet is already installed. has no effect if absent
   $name: Unhide applets
 - CustomApplets: [""]
   $name: Custom applets
