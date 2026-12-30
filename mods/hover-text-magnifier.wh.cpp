@@ -30,11 +30,12 @@ Inspired by the macOS feature, it displays a high-contrast, large-text bubble fo
 *   **Seamless Fallback:** If text isn't available (like in an image), it automatically switches to a pixel magnifier.
 *   **Dynamic Sizing:** The bubble expands to fit single words or full paragraphs.
 *   **Customizable:** Build for your eyes—choose from High Contrast, Dark, Sepia, or Light themes. Customizable fonts and sizes.
-*   **Trigger Modes:** Hold Ctrl (default) or toggle with Caps Lock (blocks original Caps Lock function when active).
+*   **Trigger Modes:** Hold Ctrl (default), toggle with Caps Lock (blocks original Caps Lock function when active), or add multiple custom shortcut entries (single keys or modifier+key combos).
 
 ## Usage
 *   **Default:** Hold **Ctrl** and hover over any text to see it magnified.
 *   **Toggle:** Go to settings and set Trigger Key to **CapsLock**. Tap CapsLock to toggle the magnifier on/off permanently.
+*   **Additional shortcuts:** Add one or more extra hold-to-show shortcuts in **Additional custom shortcuts** (for example: `Ctrl+Alt+M`, `Ctrl+Shift+Space`, `Win+Z`, `F8`, or `XButton1`). Empty or invalid entries are ignored. Side-specific modifier names (such as `LCtrl`/`RCtrl`) match either side, and `CapsLock` in this list acts as hold-to-show without blocking OS Caps Lock (use **Trigger key: CapsLock** for toggle/block mode).
 
 ## Administrator applications (Windhawk 2.0)
 Windhawk 2.0 selects its UIAccess helper host for this mod, enabling accessibility
@@ -74,6 +75,16 @@ can inspect the secure UAC desktop.
     - shift: Hold Shift
     - win: Hold Win
     - capslock: Toggle CapsLock (Prevents default CapsLock behavior)
+
+- customShortcuts: [""]
+  $name: Additional custom shortcuts
+  $description: >-
+    Optional extra hold-to-show shortcuts in addition to Trigger key. Supports
+    single keys (e.g., F8, Space, XButton1) or modifier+key combos (e.g.,
+    Ctrl+Alt+M, Ctrl+Shift+Space, Win+Z). Modifiers: Ctrl, Alt, Shift, Win
+    (side-specific names like LCtrl/RCtrl match either side). CapsLock here
+    acts as hold-to-show without blocking OS CapsLock; use Trigger key:
+    CapsLock for toggle/block mode. Empty or invalid entries are ignored.
 
 - colorTheme: dark
   $name: Color Theme
@@ -203,6 +214,7 @@ can inspect the secure UAC desktop.
 #include <mutex>
 #include <condition_variable>
 #include <string>
+#include <vector>
 #include <algorithm>
 #include <cmath>
 #include <cwctype>
@@ -236,8 +248,17 @@ enum class Mode { Auto, TextOnly, MagnifierOnly };
 enum class HoverTextUnit { Word, Line, Paragraph }; // avoid UIA TextUnit name collision
 enum class TextAlign { Left, Center, Right };
 
+struct ShortcutCombo {
+    bool reqCtrl = false;
+    bool reqAlt = false;
+    bool reqShift = false;
+    bool reqWin = false;
+    UINT vk = 0; // 0 when modifier-only combo (e.g., "Ctrl+Alt")
+};
+
 struct AppSettings {
     TriggerKey triggerKey = TriggerKey::Ctrl;
+    std::vector<ShortcutCombo> customShortcuts;
     Mode mode = Mode::Auto;
     HoverTextUnit textUnit = HoverTextUnit::Word;
 
@@ -331,7 +352,6 @@ struct RuntimeState {
     bool uiaRequestInFlight = false;
     UiaRequest uiaRequest;
     UiaResult uiaResult;
-    uint64_t lastUiaRequestSeq = 0;
     std::atomic<uint64_t> uiaNextSeq{0};
     std::atomic<uint64_t> settingsGeneration{0};
 
@@ -642,6 +662,144 @@ static void EnsureCapsLockOff() {
     SendInput(2, inputs, sizeof(INPUT));
 }
 
+static std::wstring TrimAndLower(const std::wstring& in) {
+    const auto nonSpace = [](wchar_t c) { return !iswspace(c); };
+    auto start = std::find_if(in.begin(), in.end(), nonSpace);
+    auto end = std::find_if(in.rbegin(), in.rend(), nonSpace).base();
+    if (start >= end) return L"";
+    std::wstring out(start, end);
+    for (auto& ch : out) ch = static_cast<wchar_t>(towlower(ch));
+    return out;
+}
+
+static bool TryParseKeyToken(const std::wstring& token, UINT& outVk) {
+    if (token.empty()) return false;
+
+    if (token.size() == 1) {
+        wchar_t c = token[0];
+        if (c >= L'a' && c <= L'z') {
+            outVk = static_cast<UINT>(L'A' + (c - L'a'));
+            return true;
+        }
+        if (c >= L'0' && c <= L'9') {
+            outVk = static_cast<UINT>(c);
+            return true;
+        }
+    }
+
+    if (token.size() >= 2 && token[0] == L'f') {
+        bool allDigits = std::all_of(token.begin() + 1, token.end(),
+                                     [](wchar_t c) { return c >= L'0' && c <= L'9'; });
+        if (allDigits) {
+            int fNum = _wtoi(token.c_str() + 1);
+            if (fNum >= 1 && fNum <= 24) {
+                outVk = static_cast<UINT>(VK_F1 + (fNum - 1));
+                return true;
+            }
+        }
+    }
+
+    if (token.size() == 4 && token.compare(0, 3, L"num") == 0 &&
+        token[3] >= L'0' && token[3] <= L'9') {
+        outVk = static_cast<UINT>(VK_NUMPAD0 + (token[3] - L'0'));
+        return true;
+    }
+
+    static const struct {
+        const wchar_t* name;
+        UINT vk;
+    } kNamedKeys[] = {
+        { L"capslock", VK_CAPITAL }, { L"caps", VK_CAPITAL },
+        { L"space", VK_SPACE }, { L"spacebar", VK_SPACE },
+        { L"tab", VK_TAB },
+        { L"enter", VK_RETURN }, { L"return", VK_RETURN },
+        { L"esc", VK_ESCAPE }, { L"escape", VK_ESCAPE },
+        { L"backspace", VK_BACK }, { L"bs", VK_BACK }, { L"back", VK_BACK },
+        { L"delete", VK_DELETE }, { L"del", VK_DELETE },
+        { L"insert", VK_INSERT }, { L"ins", VK_INSERT },
+        { L"home", VK_HOME }, { L"end", VK_END },
+        { L"pageup", VK_PRIOR }, { L"pgup", VK_PRIOR },
+        { L"pagedown", VK_NEXT }, { L"pgdn", VK_NEXT },
+        { L"up", VK_UP }, { L"down", VK_DOWN },
+        { L"left", VK_LEFT }, { L"right", VK_RIGHT },
+        { L"pause", VK_PAUSE }, { L"scrolllock", VK_SCROLL },
+        { L"numlock", VK_NUMLOCK },
+        { L"printscreen", VK_SNAPSHOT }, { L"prtsc", VK_SNAPSHOT },
+        { L"apps", VK_APPS }, { L"context", VK_APPS },
+        { L"tilde", VK_OEM_3 }, { L"grave", VK_OEM_3 }, { L"backtick", VK_OEM_3 },
+        { L"minus", VK_OEM_MINUS }, { L"plus", VK_OEM_PLUS },
+        { L"equals", VK_OEM_PLUS }, { L"equal", VK_OEM_PLUS },
+        { L"comma", VK_OEM_COMMA }, { L"period", VK_OEM_PERIOD }, { L"dot", VK_OEM_PERIOD },
+        { L"slash", VK_OEM_2 }, { L"backslash", VK_OEM_5 },
+        { L"semicolon", VK_OEM_1 }, { L"quote", VK_OEM_7 },
+        { L"lbracket", VK_OEM_4 }, { L"rbracket", VK_OEM_6 },
+        { L"numadd", VK_ADD }, { L"numsub", VK_SUBTRACT },
+        { L"nummul", VK_MULTIPLY }, { L"numdiv", VK_DIVIDE },
+        { L"numdec", VK_DECIMAL },
+        { L"xbutton1", VK_XBUTTON1 }, { L"mouse4", VK_XBUTTON1 },
+        { L"xbutton2", VK_XBUTTON2 }, { L"mouse5", VK_XBUTTON2 },
+        { L"mbutton", VK_MBUTTON }, { L"middle", VK_MBUTTON },
+    };
+
+    for (const auto& entry : kNamedKeys) {
+        if (token == entry.name) {
+            outVk = entry.vk;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool TryParseShortcut(PCWSTR raw, ShortcutCombo& out) {
+    out = ShortcutCombo{};
+    if (!raw) return false;
+    std::wstring trimmed = TrimAndLower(raw);
+    if (trimmed.empty()) return false;
+
+    size_t pos = 0;
+    while (pos <= trimmed.size()) {
+        size_t plusPos = trimmed.find(L'+', pos);
+        std::wstring part = (plusPos == std::wstring::npos)
+            ? trimmed.substr(pos)
+            : trimmed.substr(pos, plusPos - pos);
+        std::wstring tok = TrimAndLower(part);
+        if (tok.empty()) return false; // reject leading/trailing/consecutive '+'
+
+        if (tok == L"ctrl" || tok == L"control" || tok == L"lctrl" || tok == L"rctrl") {
+            out.reqCtrl = true;
+        } else if (tok == L"alt" || tok == L"menu" || tok == L"lalt" || tok == L"ralt") {
+            out.reqAlt = true;
+        } else if (tok == L"shift" || tok == L"lshift" || tok == L"rshift") {
+            out.reqShift = true;
+        } else if (tok == L"win" || tok == L"windows" || tok == L"lwin" ||
+                   tok == L"rwin" || tok == L"super" || tok == L"meta") {
+            out.reqWin = true;
+        } else {
+            if (out.vk != 0) return false; // only one non-modifier key per combo
+            UINT parsedVk = 0;
+            if (!TryParseKeyToken(tok, parsedVk)) return false;
+            out.vk = parsedVk;
+        }
+
+        if (plusPos == std::wstring::npos) break;
+        pos = plusPos + 1;
+    }
+
+    return out.vk != 0 || out.reqCtrl || out.reqAlt || out.reqShift || out.reqWin;
+}
+
+static bool IsShortcutDown(const ShortcutCombo& sc) {
+    auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+    if (sc.reqCtrl && !(down(VK_LCONTROL) || down(VK_RCONTROL))) return false;
+    if (sc.reqAlt && !(down(VK_LMENU) || down(VK_RMENU))) return false;
+    if (sc.reqShift && !(down(VK_LSHIFT) || down(VK_RSHIFT))) return false;
+    if (sc.reqWin && !(down(VK_LWIN) || down(VK_RWIN))) return false;
+    if (sc.vk != 0) {
+        return down(static_cast<int>(sc.vk));
+    }
+    return sc.reqCtrl || sc.reqAlt || sc.reqShift || sc.reqWin;
+}
+
 static bool IsTriggerDown(TriggerKey k) {
     auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
     switch (k) {
@@ -655,6 +813,14 @@ static bool IsTriggerDown(TriggerKey k) {
     }
 }
 
+static bool IsAnyTriggerDown() {
+    if (IsTriggerDown(g.cfg.triggerKey)) return true;
+    for (const auto& sc : g.cfg.customShortcuts) {
+        if (IsShortcutDown(sc)) return true;
+    }
+    return false;
+}
+
 static void LoadSettings() {
     auto trig = WindhawkUtils::StringSetting::make(L"triggerKey");
     auto mode = WindhawkUtils::StringSetting::make(L"mode");
@@ -666,6 +832,26 @@ static void LoadSettings() {
     else if (wcscmp(trig, L"win") == 0) g.cfg.triggerKey = TriggerKey::Win;
     else if (wcscmp(trig, L"capslock") == 0) g.cfg.triggerKey = TriggerKey::CapsLock;
     else g.cfg.triggerKey = TriggerKey::Ctrl;
+
+    if (g.cfg.triggerKey != TriggerKey::CapsLock) {
+        g.capsLockToggleState = false;
+        g.capsLockKeyDown = false;
+    }
+
+    // --- Additional custom shortcuts (array) ---
+    g.cfg.customShortcuts.clear();
+    static constexpr int kMaxCustomShortcuts = 64;
+    for (int i = 0; i < kMaxCustomShortcuts; ++i) {
+        auto entry = WindhawkUtils::StringSetting::make(L"customShortcuts[%d]", i);
+        if (entry && *entry) {
+            ShortcutCombo parsed{};
+            if (TryParseShortcut(entry, parsed)) {
+                g.cfg.customShortcuts.push_back(parsed);
+            } else if (!TrimAndLower(entry.get()).empty()) {
+                Wh_Log(L"Ignoring invalid customShortcuts[%d]: %s", i, entry.get());
+            }
+        }
+    }
 
     if (wcscmp(mode, L"text") == 0) g.cfg.mode = Mode::TextOnly;
     else if (wcscmp(mode, L"magnifier") == 0) g.cfg.mode = Mode::MagnifierOnly;
@@ -807,8 +993,12 @@ static void LoadSettings() {
     if (g.hwndHost) ShowWindow(g.hwndHost, SW_HIDE);
     g.visible = false;
     g.lastWindowRect = { 0, 0, 0, 0 };
+    g.lastRgnW = 0;
+    g.lastRgnH = 0;
+    g.lastRgnRadius = -1;
     g.lastFittedTextSource.clear();
     g.cachedFittedText.clear();
+    g.effectiveBorderWidth = std::max(0, RoundToInt(g.cfg.borderWidth * g.dpiScale));
     UpdateGraphicsResources();
 }
 
@@ -1238,7 +1428,8 @@ static void UpdateMagnifierSource(HWND hwndMag, POINT pt, int w, int h) {
     int srcH = RoundToInt((float)h / zoom);
 
     // Capture must include taskbars; work-area bounds are only for placement.
-    MONITORINFO monitorInfo{ sizeof(MONITORINFO) };
+    MONITORINFO monitorInfo{};
+    monitorInfo.cbSize = sizeof(monitorInfo);
     HMONITOR monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
     if (!monitor || !GetMonitorInfoW(monitor, &monitorInfo)) return;
     MAGRECTANGLE src = ClampedMagnifierSource(pt, srcW, srcH,
@@ -1298,11 +1489,13 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 tr.right  -= g.effectivePadding;
                 tr.bottom -= g.effectivePadding;
 
-                LOGFONTW lf{};
-                GetObjectW(g.hFont, sizeof(lf), &lf);
-                int lineHeight = (int)std::abs(lf.lfHeight);
-                int maxHeight = std::max(1, (g.effectivePadding * 2) + (g.cfg.maxLines * lineHeight));
+                RECT rcCalc = { 0, 0, 0, 0 };
+                DrawTextW(hdc, L"Ay", -1, &rcCalc, DT_CALCRECT | DT_NOPREFIX);
+                int lineHeight = rcCalc.bottom - rcCalc.top;
                 int availHeight = std::max(1, (int)(tr.bottom - tr.top));
+                int maxHeight = g.cfg.maxLines > 0
+                    ? std::max(1, g.cfg.maxLines * lineHeight)
+                    : availHeight;
                 int targetHeight = std::min(availHeight, maxHeight);
                 int targetWidth = std::max(1, (int)(tr.right - tr.left));
                 std::wstring text;
@@ -1513,7 +1706,7 @@ static void DestroyWindows() {
 static void TickUpdate() {
     if (!g.hwndHost) return;
 
-    bool triggerDown = IsTriggerDown(g.cfg.triggerKey);
+    bool triggerDown = IsAnyTriggerDown();
     ULONGLONG nowTick = GetTickCount64();
 
     if (!triggerDown) {
@@ -1561,13 +1754,13 @@ static void TickUpdate() {
             {
                 std::lock_guard<std::mutex> lock(g.uiaMutex);
                 if (!g.uiaRequestInFlight && !g.uiaWorkAvailable) {
-                    g.lastUiaRequestSeq =
+                    const uint64_t requestSeq =
                         g.uiaNextSeq.fetch_add(1, std::memory_order_relaxed) + 1;
                     g.uiaRequest = UiaRequest{
                         pt,
                         g.cfg.textUnit,
                         g.cfg.maxTextLen,
-                        g.lastUiaRequestSeq,
+                        requestSeq,
                         g.settingsGeneration.load(std::memory_order_relaxed),
                         nowTick,
                         targetWindow
@@ -1770,7 +1963,7 @@ static void WorkerThread() {
 
     while (g.running && !g.stopRequested.load(std::memory_order_acquire)) {
         DWORD waitMs = (DWORD)g.cfg.updateIntervalMs;
-        if (!IsTriggerDown(g.cfg.triggerKey)) {
+        if (!IsAnyTriggerDown()) {
             waitMs = 100; // Low-overhead idle mode.
         } else if (g.showingText) {
             POINT p{};
@@ -1795,7 +1988,6 @@ static void WorkerThread() {
             if (msg.message == WM_APP_RELOAD_SETTINGS) {
                 LoadSettings();
                 if (g.cfg.triggerKey == TriggerKey::CapsLock) InstallHooks(); else UninstallHooks();
-                ApplyOpacityForMode(g.showingText, g.showingMag);
             }
             TranslateMessage(&msg);
             DispatchMessage(&msg);
