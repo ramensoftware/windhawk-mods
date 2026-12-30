@@ -20,6 +20,15 @@ Force Window Icons does not target any application by default, you will need to 
  1. Go to the **Advanced** tab here in the Windhawk mod page.
  2. Add executable names or full paths to the **Custom process inclusion list** (for example, `chrome.exe` or `C:\Program Files\MyApp\Application.exe`).
  3. Save the settings.
+
+# Example: Before and After
+Here's an example with some applications that usually ignore redirected icons for their windows:
+
+### Before
+![Before example with the Never combine taskbar option](https://raw.githubusercontent.com/atferrys/force-window-icons/main/docs/example-before.png)
+
+### After
+![After example with the Never combine taskbar option](https://raw.githubusercontent.com/atferrys/force-window-icons/main/docs/example-after.png)
 */
 // ==/WindhawkModReadme==
 
