@@ -551,9 +551,9 @@ void MarkViewReady() {
 // 旧版任务栏可能位于 ExplorerExtensions.dll，先确认它包含必要的视图符号。
 bool HasTaskbarFrame(HMODULE module) {
     Measure measure = nullptr;
-    const WindhawkUtils::SYMBOL_HOOK symbol{{measureSymbol}, &measure};
+    const WindhawkUtils::SYMBOL_HOOK explorerExtensionsDllHook{{measureSymbol}, &measure};
     const auto options = SymbolOptions();
-    return WindhawkUtils::HookSymbols(module, &symbol, 1, &options) && measure;
+    return WindhawkUtils::HookSymbols(module, &explorerExtensionsDllHook, 1, &options) && measure;
 }
 
 void InstallLoadedView(HMODULE loaded) {
