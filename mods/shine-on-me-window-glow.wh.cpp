@@ -8,7 +8,7 @@
 // @description:de-DE Shine On Me - Window Glow fügt dem aktiven Fenster einen anpassbaren Leuchteffekt mit zweifarbigen Rändern, weichen Farbverläufen an den Ecken, 40 Farbvorlagen und verschiedenen Animationen hinzu.
 // @name:ru-RU     Shine On Me - Window Glow
 // @description:ru-RU Shine On Me - Window Glow добавляет настраиваемое свечение активного окна с двухцветными границами, плавными цветовыми переходами в углах, 40 готовыми цветами и различными режимами анимации.
-// @version         1.0
+// @version         1.1
 // @author          DahaSakinOlamazdim
 // @github          https://github.com/DahaSakinOlamazdim
 // @include         windhawk.exe
@@ -393,6 +393,12 @@
     - comet: Comet sweep
     - flicker: Neon flicker
     - ripple: Slow ripple
+    - aurora: Aurora drift
+    - sparkle: Starlight sparkle
+    - scan: Scanning beam
+    - ember: Floating embers
+    - prism: Prism spectrum
+    - orbit: Orbital wave
     - random: Random mix (changes every 1 minute)
   $name:tr-TR: Animasyon
   $description:tr-TR: "Animasyonlu ışık davranışını seçin. Varsayılan: Nefes alma."
@@ -412,6 +418,12 @@
     - comet: Kuyruklu yıldız
     - flicker: Neon titremesi
     - ripple: Yavaş dalgalanma
+    - aurora: Kutup ışıkları
+    - sparkle: Yıldız parıltısı
+    - scan: Tarama ışını
+    - ember: Uçuşan korlar
+    - prism: Prizma tayfı
+    - orbit: Yörünge dalgası
     - random: Karışık (her dakika değişir)
   $options:de-DE:
     - off: Aus
@@ -425,6 +437,12 @@
     - comet: Komet
     - flicker: Neonflackern
     - ripple: Langsame Welle
+    - aurora: Aurora-Drift
+    - sparkle: Sternenfunkeln
+    - scan: Lichtscanner
+    - ember: Schwebende Glut
+    - prism: Prismenspektrum
+    - orbit: Orbitwelle
     - random: Zufallsmix (Wechsel jede Minute)
   $options:ru-RU:
     - off: Выкл.
@@ -438,7 +456,25 @@
     - comet: Комета
     - flicker: Неоновое мерцание
     - ripple: Медленная рябь
+    - aurora: Движение северного сияния
+    - sparkle: Звёздное мерцание
+    - scan: Сканирующий луч
+    - ember: Парящие искры
+    - prism: Спектр призмы
+    - orbit: Орбитальная волна
     - random: Случайный режим (смена каждую минуту)
+- FocusFadeDuration: 150
+  $name: Focus transition duration
+  $description: "Default: 150 ms. Set to 0 to disable focus transitions."
+  #! $min: 0
+  #! $max: 500
+  #! $format: slider
+  $name:tr-TR: Odak geçişi süresi
+  $description:tr-TR: "Varsayılan: 150 ms. 0 yaparak kapatabilirsiniz."
+  $name:de-DE: Dauer des Fokus-Übergangs
+  $description:de-DE: "Standard: 150 ms. Mit 0 deaktivieren."
+  $name:ru-RU: Длительность перехода фокуса
+  $description:ru-RU: "По умолчанию: 150 мс. 0 — отключить."
 - AnimationSpeed: 50
   $name: Animation speed
   $description: "Default: 50."
@@ -458,8 +494,8 @@
     - soft: Soft
     - balanced: Balanced
     - neon: Neon edge
-  $name:tr-TR: Işıma stili
-  $description:tr-TR: "Varsayılan: Neon kenar."
+  $name:tr-TR: Efekt stili
+  $description:tr-TR: "Varsayılan: Neon kenar efekti."
   $name:de-DE: Leuchtstil
   $description:de-DE: "Standard: Neonrand."
   $name:ru-RU: Стиль свечения
@@ -494,7 +530,7 @@
   #! $min: 8
   #! $max: 60
   #! $format: slider
-  $name:tr-TR: Işıma boyutu
+  $name:tr-TR: Efekt boyutu
   $description:tr-TR: "Varsayılan: 24 px."
   $name:de-DE: Leuchtgröße
   $description:de-DE: "Standard: 24 px."
@@ -597,6 +633,12 @@
 A customizable active-window glow with rounded-corner-aware two-color edges and broad, diffuse smoke-like color transitions,
 manual HEX input, and optional animation.
 
+## What's new in 1.1
+- Fixed uniform-alpha animation updates so pulse, heartbeat, shimmer, and flicker visibly animate.
+- Added six animation modes: Aurora Drift, Starlight Sparkle, Scanning Beam, Floating Embers, Prism Spectrum, and Orbital Wave.
+- Added configurable fade-out/fade-in transitions on focus changes and a restore delay to avoid showing the effect before the Windows restore animation finishes.
+- Updated Turkish settings terminology to use “Efekt” instead of “Işıma”.
+
 ## Colors
 Choose **Main color** for the left and bottom edges, then choose **Second
 color** directly below it for the top and right edges. Both menus contain the
@@ -632,6 +674,12 @@ Etkin pencerenin çevresine; yuvarlatılmış köşeleri takip eden, iki renkli 
 geniş ve dağınık sis benzeri renk geçişlerine, manuel HEX renk girişine ve isteğe
 bağlı animasyonlara sahip, özelleştirilebilir bir ışık efekti ekler.
 
+## Yenilikler (1.1)
+- Pulse, heartbeat, shimmer ve flicker animasyonlarının görünür biçimde çalışmasını sağlayan alfa güncellemesi düzeltildi.
+- Altı yeni animasyon eklendi: Kutup Işıkları, Yıldız Parıltısı, Tarama Işını, Uçuşan Korlar, Prizma Tayfı ve Yörünge Dalgası.
+- Etkin pencere değişiminde yapılandırılabilir kapanma/açılma geçişleri ve geri yükleme animasyonu tamamlanmadan efektin görünmesini önleyen gecikme eklendi.
+- Türkçe ayarlarda “Işıma” yerine “Efekt” terminolojisi kullanıldı.
+
 ## Renkler
 
 Sol ve alt kenarlar için **Ana renk** seçeneğini, üst ve sağ kenarlar için hemen
@@ -642,15 +690,15 @@ manuel HEX giriş alanları ayarların en altında bulunur.
 
 ## Efektler
 
-Soft, Balanced veya Neon Edge stillerinden birini seçin. Yoğunluk, ışık boyutu,
+Soft, Balanced veya Neon Edge stillerinden birini seçin. Yoğunluk, efekt boyutu,
 yumuşaklık, opaklık ve köşe yarıçapını ayarlayın. Animasyon seçenekleri arasında
 nefes alma efekti, iki renkli akış, renk döngüsü, gökkuşağı çevresi, gökkuşağı
 dalgası, kalp atışı, parıltı, kayan ışık, neon titremesi, yavaş dalgalanma ve
-Random mix bulunur. Random mix, her dakika otomatik olarak farklı bir animasyon
+Kutup Işıkları, Yıldız Parıltısı, Tarama Işını, Uçuşan Korlar, Prizma Tayfı, Yörünge Dalgası ve Random mix bulunur. Random mix, her dakika otomatik olarak farklı bir animasyon
 seçer. Çift renkli köşe birleşimlerinde, tüm glow stillerinde geniş ve yumuşak
 renk karışımı kullanılır.
 
-Işık efekti ayrı ve tıklamaları geçiren bir katmanda çizilir; etkin pencereyi
+Efekt, ayrı ve tıklamaları geçiren bir katmanda çizilir; etkin pencereyi
 etkinleştirmez ve pencereye gönderilen tıklamaları engellemez. Pencere taşınırken
 her hareket olayında ışık bitmap'ini yeniden oluşturmak yerine, önbelleğe alınmış
 katmanın konumu doğrudan güncellenir.
@@ -737,7 +785,7 @@ static int g_intensity = 100;
 static int g_glowStyle = 2; // 0 = soft, 1 = balanced, 2 = neon
 static int g_softness = 7;
 static int g_opacity = 100;
-static int g_animationMode = 1; // 0 = off; 1-10 are animated modes
+static int g_animationMode = 1; // 0 = off; 1-16 are animated modes
 static bool g_randomAnimation = false;
 static ULONGLONG g_nextRandomAnimationChange = 0;
 static uint32_t g_randomState = 0x6D2B79F5u;
@@ -763,6 +811,13 @@ static RECT g_lastRect{};
 static bool g_hasLastRect = false;
 static bool g_isShown = false;
 static bool g_isMovingOrSizing = false;
+static HWINEVENTHOOK g_minimizeHook = nullptr;
+static HWND g_recentlyMinimizedTarget = nullptr;
+static ULONGLONG g_restoreShowAt = 0;
+static ULONGLONG g_focusFadeStart = 0;
+static ULONGLONG g_focusFadeOutStart = 0;
+static HWND g_pendingFocusTarget = nullptr;
+static UINT g_focusFadeDurationMs = 150;
 // A maximize/restore transition changes both the window bounds and the frame
 // geometry. Wait for the restored bounds to settle before showing the overlay.
 static HWND g_pendingGeometryTarget = nullptr;
@@ -1175,9 +1230,16 @@ static void LoadSettings() {
         else if (!wcscmp(animation,L"comet")) g_animationMode=8;
         else if (!wcscmp(animation,L"flicker")) g_animationMode=9;
         else if (!wcscmp(animation,L"ripple")) g_animationMode=10;
+        else if (!wcscmp(animation,L"aurora")) g_animationMode=11;
+        else if (!wcscmp(animation,L"sparkle")) g_animationMode=12;
+        else if (!wcscmp(animation,L"scan")) g_animationMode=13;
+        else if (!wcscmp(animation,L"ember")) g_animationMode=14;
+        else if (!wcscmp(animation,L"prism")) g_animationMode=15;
+        else if (!wcscmp(animation,L"orbit")) g_animationMode=16;
         Wh_FreeStringSetting(animation);
     }
     g_animationSpeed=std::clamp(Wh_GetIntSetting(L"AnimationSpeed"),10,100);
+    g_focusFadeDurationMs=static_cast<UINT>(std::clamp(Wh_GetIntSetting(L"FocusFadeDuration"),0,500));
     g_intensity=std::clamp(Wh_GetIntSetting(L"Intensity"),0,200);
     g_baseGlowExtent=std::clamp(Wh_GetIntSetting(L"GlowSize"),8,60);
     g_softness=std::clamp(Wh_GetIntSetting(L"Softness"),2,20);
@@ -1188,7 +1250,22 @@ static void LoadSettings() {
     g_lastDpi = 0;
 }
 
+static float FocusFadeFactor() {
+    if (g_focusFadeDurationMs == 0) return 1.0f;
+    if (g_focusFadeOutStart != 0) {
+        const ULONGLONG elapsed = GetTickCount64() - g_focusFadeOutStart;
+        if (elapsed >= g_focusFadeDurationMs) return 0.0f;
+        return 1.0f - static_cast<float>(elapsed) / static_cast<float>(g_focusFadeDurationMs);
+    }
+    if (g_focusFadeStart == 0) return 1.0f;
+    const ULONGLONG elapsed = GetTickCount64() - g_focusFadeStart;
+    if (elapsed >= g_focusFadeDurationMs) { g_focusFadeStart = 0; return 1.0f; }
+    return static_cast<float>(elapsed) / static_cast<float>(g_focusFadeDurationMs);
+}
+
 static void HideOverlay() {
+    g_pendingFocusTarget = nullptr;
+    g_focusFadeOutStart = 0;
     if (g_overlay && g_isShown) {
         ShowWindow(g_overlay, SW_HIDE);
         g_isShown = false;
@@ -1245,7 +1322,14 @@ static void CALLBACK WindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
         return;
 
     HWND eventRoot = GetAncestor(hwnd, GA_ROOT);
-    if (!eventRoot || IsExcludedWindow(eventRoot))
+    if (!eventRoot) return;
+    if (event == EVENT_SYSTEM_MINIMIZESTART) {
+        g_recentlyMinimizedTarget = eventRoot; g_restoreShowAt = 0;
+        if (eventRoot == g_lastTarget) HideOverlay();
+        return;
+    }
+    if (event == EVENT_SYSTEM_MINIMIZEEND) return;
+    if (IsExcludedWindow(eventRoot))
         return;
 
     // Move/size notifications identify the actual HWND being manipulated.
@@ -1278,8 +1362,13 @@ static void CALLBACK WindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
     // overlay against the new target's current bounds immediately.
     if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_OBJECT_SHOW) {
         if (eventRoot == foregroundRoot) {
-            if (eventRoot != g_lastTarget) {
+            if (eventRoot != g_lastTarget && g_isShown && g_lastTarget && g_focusFadeDurationMs > 0) {
+                g_pendingFocusTarget = eventRoot;
+                g_focusFadeOutStart = GetTickCount64();
+                g_focusFadeStart = 0;
+            } else if (eventRoot != g_lastTarget) {
                 HideOverlay();
+                g_focusFadeStart = GetTickCount64();
             }
             UpdateGlow();
         }
@@ -1407,11 +1496,25 @@ static BYTE GlowAlpha(const GlowPixelGeometry& geometry,
         return 0;
 
     float modeStrength = animationStrength;
+    const float phase = g_currentAnimationPhase;
+    const float along = geometry.along;
     if (g_animationMode == 10) {
-        modeStrength *= 0.58f + 0.42f *
-            (0.5f + 0.5f * sinf(
-                geometry.distance * 0.48f -
-                g_currentAnimationPhase * 1.7f));
+        modeStrength *= 0.58f + 0.42f * (0.5f + 0.5f * sinf(geometry.distance * 0.48f - phase * 1.7f));
+    } else if (g_animationMode == 11) {
+        modeStrength *= 0.62f + 0.38f * (0.5f + 0.5f * sinf(along * 0.012f - phase * 1.4f + sinf(along * 0.003f + phase) * 1.8f));
+    } else if (g_animationMode == 12) {
+        const float twinkle = 0.5f + 0.5f * sinf(along * 0.095f + phase * 3.0f);
+        modeStrength *= 0.35f + 0.65f * powf(twinkle, 8.0f);
+    } else if (g_animationMode == 13) {
+        const float scan = 0.5f + 0.5f * cosf((along / std::max(1.0f, g_geometryPerimeter) - phase / 6.28318530718f) * 12.56637061436f);
+        modeStrength *= 0.48f + 0.52f * scan;
+    } else if (g_animationMode == 14) {
+        const float ember = 0.5f + 0.5f * sinf(along * 0.021f + phase * 1.9f + sinf(along * 0.007f - phase) * 2.0f);
+        modeStrength *= 0.42f + 0.58f * ember;
+    } else if (g_animationMode == 15) {
+        modeStrength *= 0.72f + 0.28f * (0.5f + 0.5f * sinf(along * 0.018f - phase * 2.0f));
+    } else if (g_animationMode == 16) {
+        modeStrength *= 0.55f + 0.45f * (0.5f + 0.5f * sinf(along * 0.028f - phase * 2.4f));
     }
 
     const float strength =
@@ -1489,13 +1592,34 @@ static bool PaintOverlay(const RECT& target, bool bottomOnly) {
             } else if (g_animationMode == 8) {
                 const float delta = fabsf(geometry.along - head);
                 const float wrapped = std::min(delta, perimeter - delta);
-                const float tail = std::clamp(
-                    1.0f - wrapped / std::max(1.0f, perimeter * 0.16f),
-                    0.0f, 1.0f);
+                const float tail = std::clamp(1.0f - wrapped / std::max(1.0f, perimeter * 0.16f), 0.0f, 1.0f);
                 const float mix = tail * tail;
                 cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
                 cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
                 cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
+            } else if (g_animationMode == 11) {
+                HsvToRgb(0.34f + 0.12f * sinf(geometry.along * 0.006f - g_currentAnimationPhase), &cr, &cg, &cb);
+            } else if (g_animationMode == 12) {
+                const float star = powf(0.5f + 0.5f * sinf(geometry.along * 0.095f + g_currentAnimationPhase * 3.0f), 10.0f);
+                const float mix = std::clamp(star * 0.9f, 0.0f, 0.9f);
+                cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
+                cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
+                cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
+            } else if (g_animationMode == 13) {
+                const float position = geometry.along / std::max(1.0f, perimeter);
+                const float scan = 0.5f + 0.5f * cosf((position - g_currentAnimationPhase / 6.28318530718f) * 12.56637061436f);
+                const float mix = std::pow(scan, 8.0f) * 0.85f;
+                cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
+                cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
+                cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
+            } else if (g_animationMode == 14) {
+                const float ember = 0.5f + 0.5f * sinf(geometry.along * 0.021f + g_currentAnimationPhase * 1.9f);
+                cr = 255; cg = static_cast<BYTE>(90.0f + 145.0f * ember); cb = static_cast<BYTE>(10.0f + 35.0f * ember);
+            } else if (g_animationMode == 15) {
+                HsvToRgb(geometry.along / std::max(1.0f, perimeter) * 1.6f + g_currentAnimationPhase / 6.28318530718f, &cr, &cg, &cb);
+            } else if (g_animationMode == 16) {
+                const float orbit = 0.5f + 0.5f * sinf(geometry.along * 0.028f - g_currentAnimationPhase * 2.4f);
+                HsvToRgb(0.52f + orbit * 0.18f + g_currentAnimationPhase / 12.56637061436f, &cr, &cg, &cb);
             }
         }
 
@@ -1510,7 +1634,7 @@ static bool PaintOverlay(const RECT& target, bool bottomOnly) {
     POINT destination{target.left - g_glowExtent, target.top - g_glowExtent};
     SIZE size{width, height};
     POINT source{0, 0};
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, sourceConstantAlpha, AC_SRC_ALPHA};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, static_cast<BYTE>(sourceConstantAlpha * FocusFadeFactor()), AC_SRC_ALPHA};
     const BOOL ok = UpdateLayeredWindow(g_overlay, screenDc, &destination, &size,
                                         memoryDc, &source, 0, &blend, ULW_ALPHA);
 
@@ -1527,13 +1651,12 @@ static bool UpdateUniformOverlayAlpha() {
     // Refresh the phase once per timer tick; the cached DIB itself is unchanged.
     g_currentAnimationPhase = AnimationPhase();
     BLENDFUNCTION blend{
-        AC_SRC_OVER, 0, UniformAnimationConstantAlpha(), AC_SRC_ALPHA
+        AC_SRC_OVER, 0, static_cast<BYTE>(UniformAnimationConstantAlpha() * FocusFadeFactor()), AC_SRC_ALPHA
     };
 
-    // With a NULL source DC, UpdateLayeredWindow updates only the blend
-    // attributes of the existing layered surface. dwFlags must therefore be 0.
+    // ULW_ALPHA applies the updated blend attributes to the existing layered surface.
     return UpdateLayeredWindow(g_overlay, nullptr, nullptr, nullptr,
-                               nullptr, nullptr, 0, &blend, 0) != FALSE;
+                               nullptr, nullptr, 0, &blend, ULW_ALPHA) != FALSE;
 }
 
 // Exclude borderless/full-screen windows that cover the entire monitor. A
@@ -1581,15 +1704,27 @@ static void UpdateGlow() {
             g_randomState ^= g_randomState << 13;
             g_randomState ^= g_randomState >> 17;
             g_randomState ^= g_randomState << 5;
-            int nextMode = 1 + static_cast<int>(g_randomState % 10u);
+            int nextMode = 1 + static_cast<int>(g_randomState % 16u);
             if (nextMode == previousMode)
-                nextMode = (nextMode % 10) + 1;
+                nextMode = (nextMode % 16) + 1;
             g_animationMode = nextMode;
             g_nextRandomAnimationChange = now + 60000ULL;
         }
     }
     HWND target = (g_isMovingOrSizing && g_dragTarget && IsWindow(g_dragTarget))
         ? g_dragTarget : GetForegroundWindow();
+    if (g_pendingFocusTarget && g_isShown && g_lastTarget) {
+        if (GetTickCount64() - g_focusFadeOutStart < g_focusFadeDurationMs) {
+            target = g_lastTarget;
+        } else {
+            g_pendingFocusTarget = nullptr;
+            g_focusFadeOutStart = 0;
+            HideOverlay();
+            g_focusFadeStart = GetTickCount64();
+            target = (g_isMovingOrSizing && g_dragTarget && IsWindow(g_dragTarget))
+                ? g_dragTarget : GetForegroundWindow();
+        }
+    }
     if (!target || IsExcludedWindow(target) || (!g_isMovingOrSizing && IsMenuTracking())) {
         HideOverlay();
         return;
@@ -1607,6 +1742,17 @@ static void UpdateGlow() {
         }
     }
     target = root;
+
+    if (target == g_recentlyMinimizedTarget && g_restoreShowAt == 0) {
+        BOOL animationsEnabled = TRUE;
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animationsEnabled, 0);
+        g_restoreShowAt = animationsEnabled ? GetTickCount64() + 250ULL : GetTickCount64();
+    }
+    if (target == g_recentlyMinimizedTarget && GetTickCount64() < g_restoreShowAt) {
+        HideOverlay();
+        return;
+    }
+    if (target == g_recentlyMinimizedTarget) { g_recentlyMinimizedTarget = nullptr; g_restoreShowAt = 0; }
 
     UINT targetDpi = GetMonitorDpiCompat(target);
 
@@ -1626,6 +1772,7 @@ static void UpdateGlow() {
     // A newly activated/opened window is a new geometry target, not a restore
     // transition. Discard any pending restore debounce and render immediately.
     if (target != g_lastTarget) {
+        g_focusFadeStart = GetTickCount64();
         g_pendingGeometryTarget = nullptr;
         g_pendingGeometryStableCount = 0;
         if (g_isShown) {
@@ -1837,6 +1984,8 @@ static DWORD WINAPI OverlayThreadProc(void*) {
     g_locationHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
                                      nullptr, WindowEventProc, 0, 0,
                                      WINEVENT_OUTOFCONTEXT);
+    g_minimizeHook = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND,
+                                     nullptr, WindowEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
     g_moveSizeHook = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND,
                                      nullptr, WindowEventProc, 0, 0,
                                      WINEVENT_OUTOFCONTEXT);
@@ -1857,6 +2006,7 @@ static DWORD WINAPI OverlayThreadProc(void*) {
         UnhookWinEvent(g_locationHook);
         g_locationHook = nullptr;
     }
+    if (g_minimizeHook) { UnhookWinEvent(g_minimizeHook); g_minimizeHook = nullptr; }
     if (g_moveSizeHook) {
         UnhookWinEvent(g_moveSizeHook);
         g_moveSizeHook = nullptr;
