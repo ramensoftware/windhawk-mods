@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.9.0
+// @version         1.9.1
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -588,7 +588,7 @@ from the **TranslucentTB** project.
   $description:it-IT: >-
     Valore alfa usato dal fork per lo sfondo principale TranslucentStartMenu.
     37 e il valore originale del tema; piu basso = piu trasparente.
-- ramCornerRadius: 24
+- ramCornerRadius: 36
   $name: Ram Start corner radius (px)
   $name:it-IT: Ram raggio angoli Start (px)
   $description: Corner radius of the Start menu frame. 15 is the original theme value; higher is rounder.
@@ -598,12 +598,12 @@ from the **TranslucentTB** project.
   $name:it-IT: Ram dimensione logo utente (px)
   $description: Size of the user picture in the Start footer. The Windows default is about 32.
   $description:it-IT: Dimensione dell'immagine utente nel footer di Start. Il valore Windows e circa 32.
-- ramUserTileLeftShift: 12
+- ramUserTileLeftShift: 24
   $name: Ram user tile left shift (px)
   $name:it-IT: Ram spostamento utente a sinistra (px)
   $description: Moves the user picture and name in the Start footer this many pixels to the left.
   $description:it-IT: Sposta immagine e nome utente nel footer di Start di questi pixel verso sinistra.
-- ramFooterRightMargin: 4
+- ramFooterRightMargin: 0
   $name: Ram footer buttons right margin (px)
   $name:it-IT: Ram margine destro tasti footer (px)
   $description: Right margin of the power and folder buttons in the Start footer. Lower moves them further right.
