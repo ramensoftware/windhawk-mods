@@ -33,6 +33,7 @@ Disabling the mod brings a hidden window back.
 * Classic Outlook (`outlook.exe`) isn't supported.
 * An email opened in its own window looks like a main window to the mod. If it's
   the last Outlook window left, X sends it to the tray too.
+* If Outlook asks its own main window to close, it's sent to the tray too.
 * The tray menu is in English only.
 */
 // ==/WindhawkModReadme==
@@ -47,6 +48,10 @@ Disabling the mod brings a hidden window back.
 constexpr WCHAR kMainClass[] = L"Outlook Host";
 constexpr WCHAR kHiddenProp[] = L"Windhawk_OutlookCloseToTray_Hidden";
 constexpr UINT kIconId = 0x4F54;
+constexpr UINT_PTR kHideOwnIconTimerId = 0x4F545452;
+
+// After Explorer restarts, Outlook might add its own icon later than the mod.
+constexpr UINT kHideOwnIconDelayMs = 3000;
 
 // The tray icon that Outlook itself adds.
 constexpr GUID kOutlookIconGuid = {
@@ -183,6 +188,7 @@ bool HideToTray(HWND hWnd) {
 
 void LeaveTray(HWND hWnd) {
     if (RemovePropW(hWnd, kHiddenProp)) {
+        KillTimer(hWnd, kHideOwnIconTimerId);
         RemoveTrayIcon(hWnd);
         ShowOutlookOwnIcon(true);
     }
@@ -195,8 +201,16 @@ void RestoreFromTray(HWND hWnd) {
 }
 
 void ShowTrayMenu(HWND hWnd) {
+    // Count the menu before checking for unload, so that Wh_ModUninit either
+    // waits for it or the menu is never shown.
+    if (g_menuDepth++ > 0 || g_unloading) {
+        g_menuDepth--;
+        return;
+    }
+
     HMENU menu = CreatePopupMenu();
     if (!menu) {
+        g_menuDepth--;
         return;
     }
     AppendMenuW(menu, MF_STRING, kCmdOpen, L"Open Outlook");
@@ -208,9 +222,10 @@ void ShowTrayMenu(HWND hWnd) {
     GetCursorPos(&pt);
     SetForegroundWindow(hWnd);
 
-    g_menuDepth++;
     UINT cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
                               pt.x, pt.y, 0, hWnd, nullptr);
+    // Needed for notification icon menus, see the TrackPopupMenu docs.
+    PostMessageW(hWnd, WM_NULL, 0, 0);
     DestroyMenu(menu);
 
     if (!g_unloading && IsWindow(hWnd)) {
@@ -240,7 +255,7 @@ LRESULT CALLBACK HostSubclassProc(HWND hWnd,
     if (uMsg == g_trayMsg && wParam == kIconId) {
         if (LOWORD(lParam) == WM_LBUTTONDBLCLK) {
             RestoreFromTray(hWnd);
-        } else if (LOWORD(lParam) == WM_RBUTTONUP && g_menuDepth == 0) {
+        } else if (LOWORD(lParam) == WM_RBUTTONUP) {
             ShowTrayMenu(hWnd);
         }
         return 0;
@@ -248,7 +263,11 @@ LRESULT CALLBACK HostSubclassProc(HWND hWnd,
 
     // Explorer restarted, so its tray icons are gone.
     if (uMsg == g_taskbarCreatedMsg && IsInTray(hWnd)) {
-        if (!AddTrayIcon(hWnd)) {
+        RemoveTrayIcon(hWnd);
+        if (AddTrayIcon(hWnd)) {
+            ShowOutlookOwnIcon(false);
+            SetTimer(hWnd, kHideOwnIconTimerId, kHideOwnIconDelayMs, nullptr);
+        } else {
             RestoreFromTray(hWnd);
         }
     }
@@ -270,6 +289,30 @@ LRESULT CALLBACK HostSubclassProc(HWND hWnd,
         case WM_QUERYENDSESSION:
             // Windows shutdown, sign-out or an app update: don't get in the way.
             g_allowCloseUntil = GetTickCount64() + kAllowCloseMs;
+            break;
+
+        case WM_ENDSESSION:
+            // The shutdown was cancelled.
+            if (!wParam) {
+                g_allowCloseUntil = 0;
+            }
+            break;
+
+        case WM_TIMER:
+            if (wParam == kHideOwnIconTimerId) {
+                KillTimer(hWnd, kHideOwnIconTimerId);
+                if (IsInTray(hWnd)) {
+                    ShowOutlookOwnIcon(false);
+                }
+                return 0;
+            }
+            break;
+
+        case WM_CANCELMODE:
+            // Sent on unload. Don't rely on Outlook to pass it on.
+            if (g_menuDepth > 0) {
+                EndMenu();
+            }
             break;
 
         case WM_WINDOWPOSCHANGED:
