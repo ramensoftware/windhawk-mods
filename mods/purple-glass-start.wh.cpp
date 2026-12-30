@@ -7,6 +7,7 @@
 // @github https://github.com/etzmlll
 // @include StartMenuExperienceHost.exe
 // @include explorer.exe
+// @include SearchHost.exe
 // @architecture x86-64
 // @compilerOptions -lcomctl32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -lversion -Wl,--delayload=comctl32.dll -ldelayimp
 // ==/WindhawkMod==
@@ -48,7 +49,17 @@ This is a combined preset based on [Windows 11 Start Menu Styler 1.8](https://gi
     - styles: ["VerticalAlignment=Top","Height=360","VerticalScrollMode=Enabled","VerticalScrollBarVisibility=Auto"]
   - - target: "StartMenu.PinnedList#StartMenuPinnedList"
     - styles: ["MinHeight=360"]
+  - - target: "Cortana.UI.Views.TaskbarSearchPage > Grid#RootGrid > Grid#OuterBorderGrid > Grid#BorderGrid > Border#AppBorder"
+    - styles: ["Background:=<WindhawkBlur BlurAmount=\"4\" TintColor=\"#871D192A\"/>","CornerRadius=18","BorderBrush=#428F80BC","BorderThickness=1"]
+  - - target: "Grid#WebViewGrid"
+    - styles: ["Background=Transparent"]
+  - - target: "Border#TaskbarSearchBackground"
+    - styles: ["Background=#26BCA9F9","CornerRadius=16","BorderBrush=#428F80BC"]
   $name: StartPane tiles and glass
+- webContentStyles:
+  - - target: "html, body, #rootContainer, #root, .scr"
+    - styles: ["background: transparent !important"]
+  $name: Search results styles
 - TaskPaneStyles:
   - - target: "Taskbar.TaskbarFrame > Grid#RootGrid > Taskbar.TaskbarBackground > Grid > Rectangle#BackgroundFill"
     - styles: ["Fill:=<WindhawkBlur BlurAmount=\"4\" TintColor=\"#871D192A\"/>"]
