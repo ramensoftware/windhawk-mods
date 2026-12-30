@@ -2733,6 +2733,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c9c0c38976a6e4a80c17e66ff6fe92cf6695e8b2/mods/lagoon-island-for-windows.wh.cpp"
       }
     },
+    "light-dark-mode-toggle": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798605898480,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798605898480,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "sidzzv",
+        "compilerOptions": "-lgdiplus -lgdi32 -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject",
+        "description": "Switch between light and dark mode with one click from the system tray.",
+        "github": "https://github.com/sidzzv",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Light/Dark Mode Toggle",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9493",
+      "source": {
+        "sha256": "59774d496c04be1c2e8937a6112fb94195dc1dd40bc692afc2318df56b888e77",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b2df4b14cf6be33ea391cce2dc1cee32916b239b/mods/light-dark-mode-toggle.wh.cpp"
+      }
+    },
     "liquid-deck": {
       "details": {
         "defaultSorting": 0,
@@ -3129,6 +3160,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e94ad3d284f823ef98311ce3a017b75a23f27a1b/mods/minimize-everywhere.wh.cpp"
       }
     },
+    "modern-context-menu-refresh": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798605898480,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798605898480,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "lufylon",
+        "description": "Adds the native Refresh option right under Group by in the Windows 11 modern File Explorer context menu.",
+        "github": "https://github.com/chohaibsoufiane",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Modern Context Menu Refresh",
+        "version": "1.0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8961",
+      "source": {
+        "sha256": "9e3f62b87c2fcd9f0b305691f359424c056a09e5b0aedbf716078a3bbf7e3632",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/589c249b73f9a8333a470c3827007df6c41477bd/mods/modern-context-menu-refresh.wh.cpp"
+      }
+    },
     "modern-copy-dialog": {
       "details": {
         "defaultSorting": 130,
@@ -3416,7 +3477,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798506580787,
+        "updated": 1798605898480,
         "users": 6
       },
       "metadata": {
@@ -3425,7 +3486,7 @@
         ],
         "author": "Mason Herrick",
         "compilerOptions": "-ldwmapi -ld2d1 -lgdi32 -lcomctl32 -ladvapi32",
-        "description": "Gives Windows 11 Notepad a modern Acrylic, Mica, Mica Alt, or Blur backdrop behind the whole window, with adjustable editor transparency and crisp opaque text.",
+        "description": "Gives Windows 11 Notepad a modern Acrylic, Mica, Mica Alt, or Blur backdrop behind the whole window, with adjustable editor transparency and crisp opaque text, plus an optional caret outline and a faint current-line highlight.",
         "github": "https://github.com/masonherrick",
         "include": [
           "notepad.exe"
@@ -3435,8 +3496,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9433",
       "source": {
-        "sha256": "10efa193d9e86b26146afa984f180163634e1acb54e3b35f0ce18cd08a28f19c",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0ca6fe216807c3e19b10b5668a8190131e40ae6a/mods/notepad-acrylic.wh.cpp"
+        "sha256": "e3dc9be09c41a161ff5b86e8a689532d86b220981007a4092b841ad18b97deb9",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2a084870af1043ffc0fcebeee341e22e6c0aaef5/mods/notepad-acrylic.wh.cpp"
       }
     },
     "notepad-hide-menu-bar": {
@@ -3833,6 +3894,39 @@
       "source": {
         "sha256": "ddc53d120464449a8ec050a5797be3bb2c3baaf65322add7f55c0d7b267f4c84",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8ef57ff641b9e9c598e3bc0242dd748d5ddaa5a0/mods/psychons-hyprland-windows.wh.cpp"
+      }
+    },
+    "purple-glass-start": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798605898480,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798605898480,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "etzmlll",
+        "compilerOptions": "-lcomctl32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -lversion -Wl,--delayload=comctl32.dll -ldelayimp",
+        "description": "Dark violet glass for Start and the taskbar, with rounded pinned tiles and hover highlights.",
+        "github": "https://github.com/etzmlll",
+        "include": [
+          "StartMenuExperienceHost.exe",
+          "explorer.exe",
+          "SearchHost.exe"
+        ],
+        "name": "Purple Glass Start",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9491",
+      "source": {
+        "sha256": "820693fd3ff390c3dbe8b580f7b94656e74449c15430e82936140f452b4a6855",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4d5072cccb72426c53d3a02028c88053da0eeab8/mods/purple-glass-start.wh.cpp"
       }
     },
     "razer-mouse-control": {
