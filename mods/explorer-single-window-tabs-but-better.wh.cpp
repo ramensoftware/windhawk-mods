@@ -521,35 +521,39 @@ static bool IsHiddenRedirectWindow(HWND hwnd) {
     return false;
 }
 
-static BOOL CALLBACK EnumExplorerProc(HWND hwnd, LPARAM lParam) {
-    auto* ctx = reinterpret_cast<EnumExplorerCtx*>(lParam);
-    if (hwnd == ctx->exclude || !IsWindowVisible(hwnd))
-        return TRUE;
+static bool IsRedirectableCandidateFrame(HWND hwnd,
+                                         HWND exclude,
+                                         bool skipKnownNonRedirectable) {
+    if (hwnd == exclude || !IsWindowVisible(hwnd))
+        return false;
 
     // Skip hidden/transparent redirect windows created by our hook
     if (IsHiddenRedirectWindow(hwnd))
-        return TRUE;
+        return false;
 
-    // Skip frames previously identified via IShellWindows as non-redirectable
-    if (IsKnownNonRedirectableFrame(hwnd))
-        return TRUE;
+    // EnumExplorerProc skips known non-redirectable frames for fast lookup;
+    // CollectExplorerCandidates keeps them so FindRedirectableExplorer can
+    // re-probe and clear stale marks.
+    if (skipKnownNonRedirectable && IsKnownNonRedirectableFrame(hwnd))
+        return false;
 
     // Skip preloaded/dormant frames awaiting their first non-hide ShowWindow
     const FrameState frameState = GetFrameState(hwnd);
     if (frameState == FRAME_STATE_AWAIT_RESTORE ||
         frameState == FRAME_STATE_AWAIT_REDIRECT) {
-        return TRUE;
+        return false;
     }
 
-    WCHAR className[64];
-    if (!GetClassNameW(hwnd, className, ARRAYSIZE(className)) ||
-        wcscmp(className, WC_CABINET) != 0) {
-        return TRUE;
-    }
+    if (!HasWindowClass(hwnd, WC_CABINET))
+        return false;
 
     // Must have a ShellTabWindowClass child (filters out empty/initializing frames)
-    HWND shellTab = FindWindowExW(hwnd, nullptr, WC_SHELLTAB, nullptr);
-    if (!shellTab)
+    return FindWindowExW(hwnd, nullptr, WC_SHELLTAB, nullptr) != nullptr;
+}
+
+static BOOL CALLBACK EnumExplorerProc(HWND hwnd, LPARAM lParam) {
+    auto* ctx = reinterpret_cast<EnumExplorerCtx*>(lParam);
+    if (!IsRedirectableCandidateFrame(hwnd, ctx->exclude, true))
         return TRUE;
 
     ctx->result = hwnd;
@@ -571,20 +575,8 @@ static void CollectExplorerCandidates(HWND exclude, std::vector<HWND>& out) {
     EnumWindows(
         [](HWND hwnd, LPARAM lParam) -> BOOL {
             auto* c = reinterpret_cast<Ctx*>(lParam);
-            if (hwnd == c->exclude || !IsWindowVisible(hwnd))
-                return TRUE;
-            if (IsHiddenRedirectWindow(hwnd))
-                return TRUE;
-            const FrameState frameState = GetFrameState(hwnd);
-            if (frameState == FRAME_STATE_AWAIT_RESTORE ||
-                frameState == FRAME_STATE_AWAIT_REDIRECT) {
-                return TRUE;
-            }
-            if (!HasWindowClass(hwnd, WC_CABINET))
-                return TRUE;
-            if (!FindWindowExW(hwnd, nullptr, WC_SHELLTAB, nullptr))
-                return TRUE;
-            c->out->push_back(hwnd);
+            if (IsRedirectableCandidateFrame(hwnd, c->exclude, false))
+                c->out->push_back(hwnd);
             return TRUE;
         },
         reinterpret_cast<LPARAM>(&ctx));
@@ -1128,6 +1120,59 @@ static bool ApplySelectionToTab(ComPtr<IShellWindows>& sw,
     if (!ShellWindowsApi::FindTabViewByHwnd(sw, targetTab, view) || !view)
         return false;
     return ApplySelection(view.Get(), selection.parent.get(), selection);
+}
+
+static std::optional<SelectionSnapshot>
+CaptureSelectionWithRetry(ComPtr<IShellWindows>& sw,
+                          HWND frame,
+                          const ITEMIDLIST* targetPidl,
+                          DWORD retryMs = 50,
+                          bool* outAborted = nullptr) {
+    if (outAborted)
+        *outAborted = false;
+    std::optional<SelectionSnapshot> selection =
+        CaptureSelection(sw, frame, targetPidl);
+    if (!selection || selection->children.empty()) {
+        if (g_unloading.load(std::memory_order_seq_cst) || !IsWindow(frame)) {
+            if (outAborted)
+                *outAborted = true;
+            return selection;
+        }
+        Sleep(retryMs);
+        if (g_unloading.load(std::memory_order_seq_cst) || !IsWindow(frame)) {
+            if (outAborted)
+                *outAborted = true;
+            return selection;
+        }
+        auto late = CaptureSelection(sw, frame, targetPidl);
+        if (late && !late->children.empty())
+            selection = std::move(late);
+        else if (!selection)
+            selection = std::move(late);
+    }
+    return selection;
+}
+
+static bool ApplySelectionWithRetry(ComPtr<IShellWindows>& sw,
+                                    HWND frame,
+                                    HWND targetTab,
+                                    const SelectionSnapshot& selection,
+                                    DWORD timeoutMs = 1500,
+                                    DWORD pollMs = 60) {
+    if (selection.children.empty())
+        return false;
+    const ULONGLONG selDeadline = GetTickCount64() + timeoutMs;
+    while (GetTickCount64() < selDeadline) {
+        if (g_unloading.load(std::memory_order_seq_cst) ||
+            !IsWindow(frame) || !IsWindow(targetTab) ||
+            !HasWindowClass(targetTab, WC_SHELLTAB)) {
+            break;
+        }
+        if (ApplySelectionToTab(sw, targetTab, selection))
+            return true;
+        Sleep(pollMs);
+    }
+    return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -2283,20 +2328,8 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
 
     if (initialInSavedAfterFirst && initialTabHwnd != nullptr &&
         !g_unloading.load(std::memory_order_seq_cst) && IsWindow(firstFrame)) {
-        if (!IsHomePath(initialPath)) {
-            initialSelection = CaptureSelection(sw, firstFrame, initialPidl.get());
-            if (!initialSelection || initialSelection->children.empty()) {
-                Sleep(50);
-                if (!g_unloading.load(std::memory_order_seq_cst) &&
-                    IsWindow(firstFrame)) {
-                    auto late = CaptureSelection(sw, firstFrame, initialPidl.get());
-                    if (late && !late->children.empty())
-                        initialSelection = std::move(late);
-                    else if (!initialSelection)
-                        initialSelection = std::move(late);
-                }
-            }
-        }
+        if (!IsHomePath(initialPath))
+            initialSelection = CaptureSelectionWithRetry(sw, firstFrame, initialPidl.get());
         uint64_t tNav0 = NowQpc();
         if (ShellWindowsApi::NavigateTabByHwnd(sw, initialTabHwnd,
                                                savedTabs[0])) {
@@ -2462,20 +2495,9 @@ static DWORD WINAPI RestoreSessionThread(LPVOID param) {
     double actMs = QpcDeltaMs(tActStart, NowQpc());
     bool selApplied = false;
     if (reusedInitialAsFirst && initialMatchTab != nullptr &&
-        initialSelection && !initialSelection->children.empty()) {
-        const ULONGLONG selDeadline = GetTickCount64() + 1500;
-        while (GetTickCount64() < selDeadline) {
-            if (g_unloading.load(std::memory_order_seq_cst) ||
-                !IsWindow(firstFrame) || !IsWindow(initialMatchTab) ||
-                !HasWindowClass(initialMatchTab, WC_SHELLTAB)) {
-                break;
-            }
-            if (ApplySelectionToTab(sw, initialMatchTab, *initialSelection)) {
-                selApplied = true;
-                break;
-            }
-            Sleep(60);
-        }
+        initialSelection) {
+        selApplied = ApplySelectionWithRetry(sw, firstFrame, initialMatchTab,
+                                             *initialSelection);
     }
     double totalMs = QpcDeltaMs(tHookEnter, NowQpc());
 
@@ -2628,23 +2650,12 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
             }
         }
     } else {
-        selection = CaptureSelection(sw, newWnd, targetPidl.get());
-        // One bounded late re-capture for delayed "Show in folder" selections
-        if (!selection || selection->children.empty()) {
-            if (g_unloading.load(std::memory_order_seq_cst)) {
-                AbortRedirect(newWnd);
-                return 0;
-            }
-            Sleep(50);
-            if (g_unloading.load(std::memory_order_seq_cst)) {
-                AbortRedirect(newWnd);
-                return 0;
-            }
-            auto late = CaptureSelection(sw, newWnd, targetPidl.get());
-            if (late && !late->children.empty())
-                selection = std::move(late);
-            else if (!selection)
-                selection = std::move(late);
+        bool captureAborted = false;
+        selection = CaptureSelectionWithRetry(sw, newWnd, targetPidl.get(), 50,
+                                              &captureAborted);
+        if (captureAborted && g_unloading.load(std::memory_order_seq_cst)) {
+            AbortRedirect(newWnd);
+            return 0;
         }
 
         // B.1: Dedup into an existing matching tab unless Ctrl is held
@@ -2773,21 +2784,9 @@ static DWORD WINAPI RedirectThread(LPVOID param) {
 
     // B.3: Apply captured selection outside g_tabCreateLock with bounded retry
     bool selApplied = false;
-    if (navigated && navigatedTabHwnd && selection &&
-        !selection->children.empty()) {
-        const ULONGLONG selDeadline = GetTickCount64() + 1500;
-        while (GetTickCount64() < selDeadline) {
-            if (g_unloading.load(std::memory_order_seq_cst) ||
-                !IsWindow(primary) || !IsWindow(navigatedTabHwnd) ||
-                !HasWindowClass(navigatedTabHwnd, WC_SHELLTAB)) {
-                break;
-            }
-            if (ApplySelectionToTab(sw, navigatedTabHwnd, *selection)) {
-                selApplied = true;
-                break;
-            }
-            Sleep(60);
-        }
+    if (navigated && navigatedTabHwnd && selection) {
+        selApplied = ApplySelectionWithRetry(sw, primary, navigatedTabHwnd,
+                                             *selection);
     }
 
     Wh_Log(L"[REDIRECT #%llu] total=%.1fms | find=%.2fms create=%.1fms wait_path=%.1fms(%d) wait_tab=%.1fms(%d) nav=%.1fms(ok=%d) sel=%d | path=%s",
@@ -2825,6 +2824,47 @@ static void EnsurePrimaryShellServicesStarted() {
         EnsureSaveWorkerStarted();
         RequestSessionSave(false);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Shared hidden-redirect launch helper
+// ---------------------------------------------------------------------------
+static BOOL BeginHiddenRedirect(HWND hwnd,
+                                HWND existing,
+                                uint64_t tStart,
+                                double findMs,
+                                double createMs,
+                                bool ctrlHeld,
+                                bool showNa,
+                                int nCmdShow,
+                                const wchar_t* srcLabel,
+                                uint64_t* outSeq = nullptr) {
+    const uint64_t seq =
+        static_cast<uint64_t>(InterlockedIncrement(&g_redirectSeq));
+    if (outSeq)
+        *outSeq = seq;
+
+    // Make window fully transparent instead of stripping WS_VISIBLE so it
+    // still registers in IShellWindows for path extraction without flashing.
+    SetWindowLongW(hwnd, GWL_EXSTYLE,
+                   GetWindowLongW(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED);
+    SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+
+    SetFrameState(hwnd, FRAME_STATE_HANDLED);
+    InterlockedExchangePointer(&g_lastHiddenRedirectWindow, hwnd);
+
+    BOOL res = showNa ? ShowWindow_Original(hwnd, SW_SHOWNA) : TRUE;
+    Wh_Log(L"[SW-DIAG] %s_start hwnd=%p existing=%p seq=%llu cmd=%d ctrl=%d create=%.1fms",
+           srcLabel, hwnd, existing, static_cast<unsigned long long>(seq),
+           nCmdShow, ctrlHeld ? 1 : 0, createMs);
+
+    auto* ri =
+        new RedirectInfo{hwnd, existing, seq, tStart, findMs, createMs, ctrlHeld};
+    if (!SpawnTrackedWorker(RedirectThread, ri)) {
+        delete ri;
+        AbortRedirect(hwnd);
+    }
+    return res;
 }
 
 // ---------------------------------------------------------------------------
@@ -2967,30 +3007,15 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
             return hwnd;
         }
 
-        uint64_t seq = static_cast<uint64_t>(InterlockedIncrement(&g_redirectSeq));
-        // Make window fully transparent instead of stripping WS_VISIBLE.
-        // This keeps WS_VISIBLE set so the window registers in IShellWindows
-        // (required for path extraction of special folders like Recycle Bin)
-        // but the user never sees it.
-        SetWindowLongW(hwnd, GWL_EXSTYLE,
-                       GetWindowLongW(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED);
-        SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
-
-        SetFrameState(hwnd, FRAME_STATE_HANDLED);
-        InterlockedExchangePointer(&g_lastHiddenRedirectWindow, hwnd);
+        uint64_t seq = 0;
+        (void)BeginHiddenRedirect(hwnd, existing, tHookEnter, findMs, createMs,
+                                  ctrlHeld, false, 0, L"create", &seq);
         Wh_Log(L"[CW-DIAG] branch=redirect hwnd=%p existing=%p seq=%llu create=%.1fms ctrl=%d style=0x%lX ex=0x%lX vis=%d sup=%d",
                hwnd, existing, static_cast<unsigned long long>(seq), createMs,
                ctrlHeld ? 1 : 0,
                static_cast<unsigned long>(dwStyle),
                static_cast<unsigned long>(dwExStyle),
                isVis ? 1 : 0, suppressedInCreate ? 1 : 0);
-
-        // Redirect — window is transparent, thread will close it
-        auto* ri = new RedirectInfo{hwnd, existing, seq, tHookEnter, findMs, createMs, ctrlHeld};
-        if (!SpawnTrackedWorker(RedirectThread, ri)) {
-            delete ri;
-            AbortRedirect(hwnd);
-        }
     }
 
     return hwnd;
@@ -3063,21 +3088,8 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
                     MaybeStartSessionRestore(hWnd, tStart, findMs, 0.0);
                     return res;
                 }
-                uint64_t seq = static_cast<uint64_t>(InterlockedIncrement(&g_redirectSeq));
-                SetWindowLongW(hWnd, GWL_EXSTYLE,
-                               GetWindowLongW(hWnd, GWL_EXSTYLE) | WS_EX_LAYERED);
-                SetLayeredWindowAttributes(hWnd, 0, 0, LWA_ALPHA);
-                InterlockedExchangePointer(&g_lastHiddenRedirectWindow, hWnd);
-                BOOL res = ShowWindow_Original(hWnd, SW_SHOWNA);
-                Wh_Log(L"[SW-DIAG] %s_start hwnd=%p existing=%p seq=%llu cmd=%d ctrl=%d",
-                       src, hWnd, existing, static_cast<unsigned long long>(seq),
-                       nCmdShow, ctrlHeld ? 1 : 0);
-                auto* ri = new RedirectInfo{hWnd, existing, seq, tStart, findMs, 0.0, ctrlHeld};
-                if (!SpawnTrackedWorker(RedirectThread, ri)) {
-                    delete ri;
-                    AbortRedirect(hWnd);
-                }
-                return res;
+                return BeginHiddenRedirect(hWnd, existing, tStart, findMs, 0.0,
+                                           ctrlHeld, true, nCmdShow, src);
             }
             Wh_Log(L"[SW-DIAG] ShowWindow hwnd=%p cmd=%d vis=%d last=%p state=%u",
                    hWnd, nCmdShow, IsWindowVisible(hWnd) ? 1 : 0, lastCreated,
