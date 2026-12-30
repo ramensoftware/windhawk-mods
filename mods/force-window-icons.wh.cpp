@@ -36,6 +36,7 @@ Here's an example with some applications that usually ignore redirected icons fo
 #include <windhawk_api.h>
 #include <windhawk_utils.h>
 
+#include <atomic>
 #include <string>
 
 #ifdef _WIN64
@@ -47,8 +48,8 @@ using SetClassLongPtrVal_t = LONG;
 #endif
 
 INIT_ONCE g_iconsInitOnce = INIT_ONCE_STATIC_INIT;
-HICON g_mainIconBig = nullptr;
-HICON g_mainIconSmall = nullptr;
+std::atomic<HICON> g_mainIconBig = nullptr;
+std::atomic<HICON> g_mainIconSmall = nullptr;
 
 decltype(&SendMessageW) SendMessageW_Original = nullptr;
 decltype(&SendMessageA) SendMessageA_Original = nullptr;
@@ -64,6 +65,7 @@ decltype(&SetClassLongPtrW) SetClassLongPtrW_Original = nullptr;
 decltype(&SetClassLongPtrA) SetClassLongPtrA_Original = nullptr;
 decltype(&CreateWindowExW) CreateWindowExW_Original = nullptr;
 decltype(&CreateWindowExA) CreateWindowExA_Original = nullptr;
+decltype(&DestroyIcon) DestroyIcon_Original = nullptr;
 
 std::wstring GetCurrentExecutablePath() {
 
@@ -102,10 +104,13 @@ BOOL CALLBACK InitIconsCallback(PINIT_ONCE, PVOID, PVOID*) {
         return TRUE;
     }
 
-    g_mainIconBig = LoadExecutableIcon(exePath, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
-    g_mainIconSmall = LoadExecutableIcon(exePath, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+    HICON iconBig = LoadExecutableIcon(exePath, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
+    HICON iconSmall = LoadExecutableIcon(exePath, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
 
-    if (g_mainIconBig || g_mainIconSmall) {
+    g_mainIconBig.store(iconBig, std::memory_order_release);
+    g_mainIconSmall.store(iconSmall, std::memory_order_release);
+
+    if (iconBig || iconSmall) {
         Wh_Log(L"Loaded main executable icons: %s", exePath.c_str());
     }
 
@@ -131,9 +136,9 @@ bool IsCurrentProcessWindow(HWND hwnd) {
 HICON GetReplacementIcon(WPARAM iconType) {
     switch (iconType) {
         case ICON_BIG:
-            return g_mainIconBig;
+            return g_mainIconBig.load();
         case ICON_SMALL:
-            return g_mainIconSmall;
+            return g_mainIconSmall.load();
         default:
             return nullptr;
     }
@@ -162,8 +167,8 @@ SetClassLongPtrVal_t OverrideClassIconParam(HWND hwnd, int index, SetClassLongPt
         EnsureIconsLoaded();
 
         HICON icon = index == GCLP_HICON
-                ? g_mainIconBig
-                : g_mainIconSmall;
+                ? g_mainIconBig.load()
+                : g_mainIconSmall.load();
 
         if (icon) {
             return reinterpret_cast<SetClassLongPtrVal_t>(icon);
@@ -199,20 +204,23 @@ void ApplyIconsToWindow(HWND hwnd, bool crossThread) {
 
     EnsureIconsLoaded();
 
-    if (!g_mainIconBig && !g_mainIconSmall) {
+    HICON iconBig = g_mainIconBig.load();
+    HICON iconSmall = g_mainIconSmall.load();
+
+    if (!iconBig && !iconSmall) {
         return;
     }
 
-    if (g_mainIconBig) {
-        SetClassLongPtrW_Original(hwnd, GCLP_HICON, reinterpret_cast<SetClassLongPtrVal_t>(g_mainIconBig));
+    if (iconBig) {
+        SetClassLongPtrW_Original(hwnd, GCLP_HICON, reinterpret_cast<SetClassLongPtrVal_t>(iconBig));
     }
 
-    if (g_mainIconSmall) {
-        SetClassLongPtrW_Original(hwnd, GCLP_HICONSM, reinterpret_cast<SetClassLongPtrVal_t>(g_mainIconSmall));
+    if (iconSmall) {
+        SetClassLongPtrW_Original(hwnd, GCLP_HICONSM, reinterpret_cast<SetClassLongPtrVal_t>(iconSmall));
     }
 
-    SendSetIconMessage(hwnd, ICON_BIG, g_mainIconBig, crossThread);
-    SendSetIconMessage(hwnd, ICON_SMALL, g_mainIconSmall, crossThread);
+    SendSetIconMessage(hwnd, ICON_BIG, iconBig, crossThread);
+    SendSetIconMessage(hwnd, ICON_SMALL, iconSmall, crossThread);
 
 }
 
@@ -297,6 +305,21 @@ HWND WINAPI CreateWindowExA_Hook(DWORD exStyle, LPCSTR className, LPCSTR windowN
     return hwnd;
 }
 
+BOOL WINAPI DestroyIcon_Hook(HICON icon) {
+
+    // The cached icons are shared by all windows and classes of the process.
+    // The app may get them back from WM_SETICON / SetClassLongPtr and try to free them as "its old icon".
+    HICON iconBig = g_mainIconBig.load();
+    HICON iconSmall = g_mainIconSmall.load();
+
+    if (icon && (icon == iconBig || icon == iconSmall)) {
+        return TRUE;
+    }
+
+    return DestroyIcon_Original(icon);
+
+}
+
 BOOL Wh_ModInit() {
 
     const bool hooked =
@@ -313,7 +336,8 @@ BOOL Wh_ModInit() {
         WindhawkUtils::SetFunctionHook(SetClassLongPtrW, SetClassLongPtrW_Hook, &SetClassLongPtrW_Original) &&
         WindhawkUtils::SetFunctionHook(SetClassLongPtrA, SetClassLongPtrA_Hook, &SetClassLongPtrA_Original) &&
         WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original) &&
-        WindhawkUtils::SetFunctionHook(CreateWindowExA, CreateWindowExA_Hook, &CreateWindowExA_Original);
+        WindhawkUtils::SetFunctionHook(CreateWindowExA, CreateWindowExA_Hook, &CreateWindowExA_Original) &&
+        WindhawkUtils::SetFunctionHook(DestroyIcon, DestroyIcon_Hook, &DestroyIcon_Original);
 
     if (!hooked) {
         Wh_Log(L"Failed to hook the required functions");
@@ -326,4 +350,19 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     EnumWindows(EnumExistingWindowsProc, 0);
+}
+
+void Wh_ModUninit() {
+
+    HICON iconBig = g_mainIconBig.exchange(nullptr);
+    HICON iconSmall = g_mainIconSmall.exchange(nullptr);
+
+    if (iconBig) {
+        DestroyIcon(iconBig);
+    }
+
+    if (iconSmall) {
+        DestroyIcon(iconSmall);
+    }
+
 }
