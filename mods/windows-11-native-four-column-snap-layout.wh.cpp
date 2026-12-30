@@ -7,7 +7,7 @@
 // @github       https://github.com/Hoffelhas
 // @license      MIT
 // @include      explorer.exe
-// @architecture x86-64
+// @architecture amd64
 // @compilerOptions -lruntimeobject -lgdi32 -ldwmapi -ladvapi32 -lole32 -loleaut32 -luxtheme -lcomctl32
 // ==/WindhawkMod==
 
@@ -250,12 +250,16 @@ v1.2: Windows 11 Native Four Column Snap Layout, one extra four-column layout.
 // so installing on 1.7.3 and updating to 2.0 later changes nothing.
 //
 // The mod reads x64 machine code: byte patterns, unwind tables, register conventions. None of
-// that means anything on another architecture, and some of it does not even compile there:
-// ARM64's RUNTIME_FUNCTION has no EndAddress, and a 32-bit build disagrees about pointer sizes and
-// about whether a captureless lambda is __stdcall. @architecture x86-64 says so in the metadata,
-// so Windhawk builds and loads only the x64 build. Up to build 15 the mod could not say it there,
-// because Windhawk 2.0 does not allow @architecture on a tool mod (one that targets windhawk.exe)
-// and the file had to carry its own guard instead. Targeting only explorer.exe ends that.
+// that means anything on another architecture. @architecture amd64 says so in the metadata.
+// x86-64 would not: on an ARM64 device it means the ARM64 build, and the repository's
+// compatibility check compiles that build for an x86-64 mod. With amd64 Windhawk builds and loads
+// only the x64 build, and on an ARM64 device the mod does not load at all, because explorer.exe
+// is native ARM64 there. The source still compiles for ARM64, in case a check builds it anyway:
+// the unwind tables are read by their x64 layout (X64Entry below), and Wh_ModInit stops any
+// build where RUNTIME_FUNCTION has another layout before it does anything. Up to build 15 the
+// mod could not say any of this in the metadata, because Windhawk 2.0 does not allow
+// @architecture on a tool mod (one that targets windhawk.exe), and the file had to carry its own
+// guard instead. Targeting only explorer.exe ends that.
 
 #include <windhawk_utils.h>
 
@@ -1002,13 +1006,29 @@ constexpr SIZE_T kNoCall = SIZE_T(-1);
 // norange, the capabilities that need a site are denied, and the mod behaves as it does on an
 // unrecognised Windows build.
 
+// An x64 RUNTIME_FUNCTION, read by its layout: three RVAs. The SDK's struct is per architecture
+// (ARM64's is two DWORDs with no EndAddress), so naming its members would not compile there.
+// Where RUNTIME_FUNCTION is not this layout, ReadEntry reports nothing.
+struct X64Entry {
+    DWORD begin = 0, end = 0, unwind = 0;
+};
+constexpr bool kX64Unwind = sizeof(RUNTIME_FUNCTION) == sizeof(X64Entry);
+bool ReadEntry(const void* entry, X64Entry* out) {
+    if (!kX64Unwind || !entry)
+        return false;
+    memcpy(out, entry, sizeof(*out));
+    return true;
+}
+
 // True when a RUNTIME_FUNCTION is a continuation of the function starting at primaryBegin.
 // A PGO build splits a function into fragments whose UNWIND_INFO carries UNW_FLAG_CHAININFO
 // and points back at the primary entry; an unrelated function that merely happens to sit at
 // the next byte does not. Adjacency alone would absorb that neighbour, so it is not enough.
 bool ChainsTo(const void* entry, DWORD64 imageBase, DWORD primaryBegin) {
-    const DWORD unwindRva =
-        reinterpret_cast<const DWORD*>(entry)[2];  // third field, union-free
+    X64Entry e;
+    if (!ReadEntry(entry, &e))
+        return false;
+    const DWORD unwindRva = e.unwind;
     if (!unwindRva)
         return false;
     const BYTE* info = reinterpret_cast<const BYTE*>(imageBase) + unwindRva;
@@ -1032,29 +1052,30 @@ bool FunctionRange(const void* fn, const BYTE** beginOut, const BYTE** endOut) {
     if (!fn)
         return false;
     DWORD64 imageBase = 0;
-    auto* entry = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(fn),
-                                         &imageBase, nullptr);
-    if (!entry || !imageBase)
+    X64Entry entry;
+    if (!ReadEntry(RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(fn),
+                                          &imageBase, nullptr),
+                   &entry) ||
+        !imageBase)
         return false;
-    const BYTE* begin =
-        reinterpret_cast<const BYTE*>(imageBase) + entry->BeginAddress;
-    const BYTE* end =
-        reinterpret_cast<const BYTE*>(imageBase) + entry->EndAddress;
+    const BYTE* begin = reinterpret_cast<const BYTE*>(imageBase) + entry.begin;
+    const BYTE* end = reinterpret_cast<const BYTE*>(imageBase) + entry.end;
     if (end <= begin)
         return false;
     for (unsigned hop = 0; hop < 8; ++hop) {
         DWORD64 nextBase = 0;
-        auto* next = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(end),
-                                            &nextBase, nullptr);
-        if (!next || nextBase != imageBase)
+        const auto* next = RtlLookupFunctionEntry(
+            reinterpret_cast<DWORD64>(end), &nextBase, nullptr);
+        X64Entry nextEntry;
+        if (!ReadEntry(next, &nextEntry) || nextBase != imageBase)
             break;
         const BYTE* nextBegin =
-            reinterpret_cast<const BYTE*>(imageBase) + next->BeginAddress;
+            reinterpret_cast<const BYTE*>(imageBase) + nextEntry.begin;
         const BYTE* nextEnd =
-            reinterpret_cast<const BYTE*>(imageBase) + next->EndAddress;
+            reinterpret_cast<const BYTE*>(imageBase) + nextEntry.end;
         if (nextBegin != end || nextEnd <= nextBegin)
             break;
-        if (!ChainsTo(next, imageBase, entry->BeginAddress))
+        if (!ChainsTo(next, imageBase, entry.begin))
             break;
         end = nextEnd;
     }
@@ -1254,34 +1275,31 @@ bool EndsWith(const void* at, const unsigned short* sig, SIZE_T length) {
 // whose BeginAddress is the fragment's, not the function's. Walk the chain to the primary.
 ULONG_PTR ContainingFunction(const void* address) {
     DWORD64 imageBase = 0;
-    auto* fn = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(address),
-                                      &imageBase, nullptr);
-    if (!fn || !imageBase)
+    X64Entry fn;
+    if (!ReadEntry(RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(address),
+                                          &imageBase, nullptr),
+                   &fn) ||
+        !imageBase)
         return 0;
-    RUNTIME_FUNCTION carried{};
     for (unsigned hop = 0; hop < 8; ++hop) {
         // UNWIND_INFO: Version:3|Flags:5, SizeOfProlog, CountOfCodes, Frame. UNW_FLAG_CHAININFO
         // (0x4) means a RUNTIME_FUNCTION for the primary follows the (padded) unwind codes.
-        // mingw's x64 RUNTIME_FUNCTION names this field UnwindData; MSVC calls it
-        // UnwindInfoAddress. Same DWORD, third member.
-        const auto* info =
-            reinterpret_cast<const BYTE*>(imageBase + fn->UnwindData);
+        // The third RVA is what mingw calls UnwindData and MSVC UnwindInfoAddress.
+        const auto* info = reinterpret_cast<const BYTE*>(imageBase + fn.unwind);
         BYTE header[4]{};
         if (!TraceRead(info, header, sizeof(header)))
             return 0;
         if (!((header[0] >> 3) & 0x4))
             break;
-        RUNTIME_FUNCTION chained{};
+        // A local copy, never a function-local static: two threads walking a chain at once
+        // overwrote each other's entry when it was one.
+        X64Entry chained;
         const SIZE_T codes = ((SIZE_T(header[2]) + 1) & ~SIZE_T(1)) * 2;
         if (!TraceRead(info + 4 + codes, &chained, sizeof(chained)))
             return 0;
-        // Not a function-local static: two threads walking a
-        // chain at once overwrote each other's entry. The copy has to outlive the loop body,
-        // which is the whole reason the static was there, so it is declared above the loop.
-        carried = chained;
-        fn = &carried;
+        fn = chained;
     }
-    return ULONG_PTR(imageBase) + fn->BeginAddress;
+    return ULONG_PTR(imageBase) + fn.begin;
 }
 // The functions the identity sites are searched in. Snapshotted from the resolved symbols before
 // any hook is set, because Windhawk repoints a hooked *_Original at a trampoline once hooks are
@@ -14637,6 +14655,12 @@ BOOL EditorProcessInit() {
 
 BOOL Wh_ModInit() {
     using namespace host016;
+    // Only the x64 build is meant to exist (@architecture amd64). Should another one ever be
+    // built and loaded, it stops here: nothing below has been verified on it.
+    if constexpr (!kX64Unwind) {
+        Wh_Log(L"HOST016 not an x64 build, mod off");
+        return FALSE;
+    }
     WCHAR path[MAX_PATH];
     const DWORD n = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
     const wchar_t* slash =
