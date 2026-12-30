@@ -74,6 +74,12 @@ bar (six color profiles matching the companion extension), and an optional
 web page background that works together with the companion extension. The
 Credits section below acknowledges both mods as inspiration.
 
+## Screenshots
+
+![Acrylic](https://raw.githubusercontent.com/julianom71/edge-infinity/main/assets/edge-infinity-acrylic.png)
+
+![OLED](https://raw.githubusercontent.com/julianom71/edge-infinity/main/assets/edge-infinity-oled.png)
+
 ## Settings
 
 - **Theme / Backdrop**: `Acrylic` or `OLED (Full Black)`.
