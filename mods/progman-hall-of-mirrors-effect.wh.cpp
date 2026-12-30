@@ -24,12 +24,12 @@ Disabling window shadows can make the effect more pronounced:
 ### Capturing the effect
 Standard screen capture / screenshot tools generally do not capture this compositing effect—recording with an external camera or phone is typically required.
 
-### Effect screenshots
+### Effect previews
 At transparency 50%:
 ![50% transparency](https://i.imgur.com/ddwSwxD.gif)
+
 At transparency 100%:
 ![100% transparency](https://i.imgur.com/unONE1n.gif)
-
 */
 // ==/WindhawkModReadme==
 
@@ -37,7 +37,7 @@ At transparency 100%:
 /*
 - transparency: 50
   $name: Transparency (%)
-  $description: 0 = opaque (restores normal state), 100 = fully transparent (alpha 0; high values may make desktop clicks harder).
+  $description: 0 = no transparency from this mod (restores original state), 100 = fully transparent (alpha 0; clicks pass through at 100%).
 */
 // ==/WindhawkModSettings==
 
@@ -49,12 +49,11 @@ namespace {
 std::atomic<int> g_transparency{50};
 std::atomic<HWND> g_lastTarget{nullptr};
 std::atomic<bool> g_hadLayeredStyle{false};
+std::atomic<COLORREF> g_prevKey{0};
 std::atomic<BYTE> g_prevAlpha{255};
-std::atomic<bool> g_hasPrevAlpha{false};
+std::atomic<DWORD> g_prevFlags{0};
 
 BYTE PctToAlpha(int pct) {
-    if (pct < 0) pct = 0;
-    if (pct > 100) pct = 100;
     return static_cast<BYTE>(((100 - pct) * 255 + 50) / 100);
 }
 
@@ -80,6 +79,36 @@ HWND FindCurrentProcessProgman() {
     return hwnd;
 }
 
+void SetLayeredStyle(HWND hwnd, bool enable, LONG_PTR currentExStyle) {
+    LONG_PTR nextExStyle = enable
+        ? (currentExStyle | WS_EX_LAYERED)
+        : (currentExStyle & ~WS_EX_LAYERED);
+
+    if (nextExStyle == currentExStyle) {
+        return;
+    }
+
+    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nextExStyle);
+    SetWindowPos(
+        hwnd,
+        nullptr,
+        0,
+        0,
+        0,
+        0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+    );
+
+    if (!enable) {
+        RedrawWindow(
+            hwnd,
+            nullptr,
+            nullptr,
+            RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN
+        );
+    }
+}
+
 void RestoreWindow(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd) || !IsCurrentProcessWindow(hwnd)) {
         return;
@@ -87,29 +116,22 @@ void RestoreWindow(HWND hwnd) {
 
     LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     bool hadLayered = g_hadLayeredStyle.load();
-    BYTE prevAlpha = g_prevAlpha.load();
-    bool hasPrevAlpha = g_hasPrevAlpha.load();
 
     if (hadLayered) {
-        if (hasPrevAlpha) {
-            SetLayeredWindowAttributes(hwnd, 0, prevAlpha, LWA_ALPHA);
-        }
-    } else if (exStyle & WS_EX_LAYERED) {
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle & ~WS_EX_LAYERED);
-        SetWindowPos(
+        SetLayeredWindowAttributes(
             hwnd,
-            nullptr,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+            g_prevKey.load(),
+            g_prevAlpha.load(),
+            g_prevFlags.load()
         );
+    } else if (exStyle & WS_EX_LAYERED) {
+        SetLayeredStyle(hwnd, false, exStyle);
     }
 
     g_hadLayeredStyle.store(false);
-    g_hasPrevAlpha.store(false);
+    g_prevKey.store(0);
     g_prevAlpha.store(255);
+    g_prevFlags.store(0);
 }
 
 void ApplyToWindow(HWND hwnd) {
@@ -132,48 +154,49 @@ void ApplyToWindow(HWND hwnd) {
 
     if (g_lastTarget.load() != hwnd) {
         g_hadLayeredStyle.store(alreadyLayered);
-        BYTE existingAlpha = 255;
-        DWORD flags = 0;
-        if (alreadyLayered && GetLayeredWindowAttributes(hwnd, nullptr, &existingAlpha, &flags) && (flags & LWA_ALPHA)) {
-            g_prevAlpha.store(existingAlpha);
-            g_hasPrevAlpha.store(true);
+        if (alreadyLayered) {
+            COLORREF key = 0;
+            BYTE alpha = 255;
+            DWORD flags = 0;
+            if (!GetLayeredWindowAttributes(hwnd, &key, &alpha, &flags)) {
+                // Likely drawn with UpdateLayeredWindow by another component; leave it alone.
+                Wh_Log(L"ApplyToWindow: skipping layered Progman 0x%p (GetLayeredWindowAttributes failed)", hwnd);
+                return;
+            }
+            g_prevKey.store(key);
+            g_prevAlpha.store(alpha);
+            g_prevFlags.store(flags);
         } else {
-            g_hasPrevAlpha.store(false);
+            g_prevKey.store(0);
+            g_prevAlpha.store(255);
+            g_prevFlags.store(0);
         }
     }
 
-    if (pct == 0 && !g_hadLayeredStyle.load()) {
-        if (alreadyLayered) {
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle & ~WS_EX_LAYERED);
-            SetWindowPos(
+    bool hadLayered = g_hadLayeredStyle.load();
+
+    if (pct == 0) {
+        if (hadLayered) {
+            SetLayeredWindowAttributes(
                 hwnd,
-                nullptr,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+                g_prevKey.load(),
+                g_prevAlpha.load(),
+                g_prevFlags.load()
             );
+        } else if (alreadyLayered) {
+            SetLayeredStyle(hwnd, false, exStyle);
         }
         g_lastTarget.store(hwnd);
         return;
     }
 
     if (!alreadyLayered) {
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
-        SetWindowPos(
-            hwnd,
-            nullptr,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
-        );
+        SetLayeredStyle(hwnd, true, exStyle);
     }
 
     BYTE alpha = PctToAlpha(pct);
-    SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+    DWORD applyFlags = (g_prevFlags.load() & LWA_COLORKEY) | LWA_ALPHA;
+    SetLayeredWindowAttributes(hwnd, g_prevKey.load(), alpha, applyFlags);
     g_lastTarget.store(hwnd);
 }
 
