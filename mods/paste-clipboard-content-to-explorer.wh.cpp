@@ -2,7 +2,7 @@
 // @id              paste-clipboard-content-to-explorer
 // @name            Paste Clipboard Content to Explorer
 // @description     Paste text and images from clipboard as files in Explorer and in file dialogs
-// @version         2.1
+// @version         2.2
 // @author          Anixx
 // @github          https://github.com/Anixx
 // @include         *
@@ -16,6 +16,7 @@
 Allows pasting text and images from clipboard as files in Explorer,
 on the desktop and in open/save file dialogs. Version 2.0 adds features by user Aliipey.
 Version 2.1 adds features by user CTravkin (name templetes).
+The version 2.2 includes fixes by user Baalgarthem for tabbed Explorer.
 
 ## Features
 - Paste text as a file (UTF-8, UTF-8 with BOM, or UTF-16 LE with BOM)
@@ -33,7 +34,7 @@ Version 2.1 adds features by user CTravkin (name templetes).
 - Works in Explorer folders, on the desktop, in file dialogs
 - Works with network folders (UNC paths)
 - Paste menu item is grayed out in virtual folders (This PC, Network, etc.)
-- Ctrl+V, context menu Paste and menubar Paste all work
+- Ctrl+V and context menu Paste work in Explorer and file dialogs
 - Shows system error dialog when pasting into a folder without write access
 
 ## Security
@@ -123,7 +124,7 @@ static ULONG_PTR g_gdiplusToken = 0;
 static CRITICAL_SECTION g_gdiplusCS;
 static bool g_gdiplusCSInit = false;
 static HWND g_lastContextMenuShellView = nullptr;
-static HWND g_menubarShellView = nullptr;
+static thread_local bool g_pasteInProgress = false;
 static bool PerformPaste(HWND sourceWindow);
 enum TextEnc { kEncUtf16 = 0, kEncUtf8 = 1, kEncUtf8Bom = 2 };
 
@@ -490,7 +491,10 @@ static bool IsShellViewWindow(HWND hwnd)
 // ============================================================
 static bool HasNonFileClipboardContent()
 {
-    if (IsClipboardFormatAvailable(CF_HDROP)) return false;
+    if (IsClipboardFormatAvailable(CF_HDROP))
+    {
+        return false;
+    }
     
     bool hasText = g_settings.enableTextPaste && IsClipboardFormatAvailable(CF_UNICODETEXT);
     bool hasImage = g_settings.enableImagePaste && (IsClipboardFormatAvailable(CF_BITMAP) ||
@@ -526,7 +530,20 @@ static bool GetDesktopFolderPath(std::wstring& path)
     return false;
 }
 
-static bool GetPathViaShellWindows(HWND topLevel, std::wstring& path)
+static HWND GetShellTabWindow(HWND hwnd)
+{
+    for (HWND current = hwnd; current; current = GetParent(current))
+    {
+        WCHAR cls[64] = {};
+        if (GetClassNameW(current, cls, ARRAYSIZE(cls)) &&
+            !wcscmp(cls, L"ShellTabWindowClass"))
+            return current;
+    }
+    return nullptr;
+}
+
+static bool GetPathViaShellWindows(HWND topLevel, HWND preferredTab,
+                                   std::wstring& path)
 {
     ScopedCoInit comInit;
     IShellWindows* pSW = nullptr;
@@ -535,7 +552,11 @@ static bool GetPathViaShellWindows(HWND topLevel, std::wstring& path)
         return false;
     long count = 0; pSW->get_Count(&count);
     bool found = false;
-    for (long i = 0; i < count && !found; ++i)
+    int matchingOrdinal = 0;
+    // A tabbed Explorer window exposes one ShellWindows entry per tab. Keep
+    // Scan all entries with this root HWND. When a tab window is known, its
+    // shell-browser association takes precedence over ordinal or list order.
+    for (long i = 0; i < count; ++i)
     {
         VARIANT vi = {}; vi.vt = VT_I4; vi.lVal = i;
         IDispatch* pDisp = nullptr;
@@ -553,8 +574,14 @@ static bool GetPathViaShellWindows(HWND topLevel, std::wstring& path)
                     IShellBrowser* pSB = nullptr;
                     if (SUCCEEDED(pSP->QueryService(SID_STopLevelBrowser,IID_IShellBrowser,(void**)&pSB)) && pSB)
                     {
+                        HWND browserWnd = nullptr;
+                        pSB->GetWindow(&browserWnd);
+                        bool belongsToPreferredTab = !preferredTab ||
+                            browserWnd == preferredTab ||
+                            (browserWnd && IsChild(preferredTab, browserWnd));
                         IShellView* pSV = nullptr;
-                        if (SUCCEEDED(pSB->QueryActiveShellView(&pSV)) && pSV)
+                        if (belongsToPreferredTab &&
+                            SUCCEEDED(pSB->QueryActiveShellView(&pSV)) && pSV)
                         {
                             IFolderView* pFV = nullptr;
                             if (SUCCEEDED(pSV->QueryInterface(IID_IFolderView,(void**)&pFV)) && pFV)
@@ -566,8 +593,26 @@ static bool GetPathViaShellWindows(HWND topLevel, std::wstring& path)
                                     if (SUCCEEDED(pPF->GetCurFolder(&pidl)) && pidl)
                                     {
                                         WCHAR szPath[MAX_PATH] = {};
-                                        SHGetPathFromIDListW(pidl, szPath);
-                                        path = szPath; found = true;
+                                        if (SHGetPathFromIDListW(pidl, szPath))
+                                        {
+                                            std::wstring candidate = szPath;
+                                            Wh_Log(L"GetPathViaShellWindows: candidate[%ld] ordinal=%d path='%s'",
+                                                   i, matchingOrdinal, candidate.c_str());
+                                            // belongsToPreferredTab was established
+                                            // from IShellBrowser::GetWindow above.
+                                            // hwndItem is the shared Explorer root,
+                                            // so it must not be used to identify
+                                            // the individual tab here.
+                                            bool exactTab = preferredTab &&
+                                                belongsToPreferredTab;
+                                            if (exactTab || (!preferredTab &&
+                                                matchingOrdinal == 0))
+                                            {
+                                                path = candidate;
+                                                found = true;
+                                            }
+                                            ++matchingOrdinal;
+                                        }
                                         CoTaskMemFree(pidl);
                                     }
                                     pPF->Release();
@@ -729,7 +774,24 @@ static bool GetCurrentFolderFromWindow(HWND hwnd, std::wstring& path)
 {
     if (IsDesktopShellWindow(hwnd)) return GetDesktopFolderPath(path);
 
-    // The tab's own browser first: all tabs share one top-level HWND
+    HWND root = GetAncestor(hwnd, GA_ROOT);
+    if (!root) root = hwnd;
+    // The tab's ShellTabWindowClass is the authoritative association. Avoid
+    // walking a UI Automation tree during a paste or menu-state query.
+    HWND preferredTab = GetShellTabWindow(hwnd);
+    if (GetPathViaShellWindows(root, preferredTab, path))
+    {
+        Wh_Log(L"GetCurrentFolderFromWindow: ShellWindows path='%s'", path.c_str());
+        return true;
+    }
+
+    // Once a tab-specific shell window was identified, never fall through to
+    // a root-level lookup that could silently select a different tab.
+    if (preferredTab)
+        return false;
+
+    // Legacy fallback only. QueryActiveShellView may resolve the first tab
+    // when Explorer hosts several tabs under one root HWND.
     {
         ScopedCoInit comInit;
         IShellView* pSV = GetOwnShellView(hwnd);
@@ -741,9 +803,6 @@ static bool GetCurrentFolderFromWindow(HWND hwnd, std::wstring& path)
         }
     }
 
-    HWND root = GetAncestor(hwnd, GA_ROOT);
-    if (!root) root = hwnd;
-    if (GetPathViaShellWindows(root, path))  return true;
     if (GetPathViaFileDialog(root, path))    return true;
     if (GetPathViaDefViewChild(root, path))  return true;
     return false;
@@ -754,11 +813,12 @@ static bool GetCurrentFolderFromWindow(HWND hwnd, std::wstring& path)
 // ============================================================
 static bool CanPasteInWindow(HWND hwnd)
 {
-    if (!hwnd)                         return false;
-    if (!IsShellViewWindow(hwnd))      return false;
-    if (!HasNonFileClipboardContent()) return false;
+    if (!hwnd) { Wh_Log(L"CanPasteInWindow: null hwnd"); return false; }
+    if (!IsShellViewWindow(hwnd)) { Wh_Log(L"CanPasteInWindow: not shell view hwnd=%p", hwnd); return false; }
+    if (!HasNonFileClipboardContent()) { Wh_Log(L"CanPasteInWindow: clipboard has no supported text/image format"); return false; }
     std::wstring path;
-    if (!GetCurrentFolderFromWindow(hwnd, path)) return false;
+    if (!GetCurrentFolderFromWindow(hwnd, path)) { Wh_Log(L"CanPasteInWindow: folder resolution failed hwnd=%p", hwnd); return false; }
+    Wh_Log(L"CanPasteInWindow: hwnd=%p path='%s'", hwnd, path.c_str());
     return !path.empty();
 }
 
@@ -778,6 +838,15 @@ static HWND GetShellViewWindowAtCursor()
         hwnd = par;
     }
     return nullptr;
+}
+
+// Resolve the shell view that owns the focused control. This is more reliable
+// than preferring the TranslateAccelerator HWND because Explorer's accelerator
+// window can be shared by several tabs.
+static HWND GetShellViewWindowFromFocus()
+{
+    HWND hwnd = GetFocus();
+    return IsShellViewWindow(hwnd) ? hwnd : nullptr;
 }
 
 // ============================================================
@@ -1040,15 +1109,22 @@ static void CancelAllPendingSelects()
         bool stopped = hwnd && RunFromWindowThread(hwnd, StopPendingSelectThunk, nullptr);
         if (!stopped)
         {
-            // Thread has no windows left: only reset the state (view leaked).
-            std::lock_guard<std::mutex> lock(g_pendingMutex);
-            g_pending.erase(tid);
+            // The owning thread has no window left, so there is no safe
+            // cross-thread way to release its apartment-bound IShellView.
+            // Leave the entry intact until process teardown rather than
+            // releasing the interface from the engine thread.
         }
     }
 }
 
 static VOID CALLBACK PendingSelectTimerProc(HWND, UINT, UINT_PTR id, DWORD)
 {
+    if (!g_settings.renameAfterPaste)
+    {
+        StopPendingSelect(id);
+        return;
+    }
+
     HWND         hwnd     = nullptr;
     std::wstring path;
     IShellView*  view     = nullptr;
@@ -1070,7 +1146,10 @@ static VOID CALLBACK PendingSelectTimerProc(HWND, UINT, UINT_PTR id, DWORD)
     }
     if (stale) { KillTimer(nullptr, id); return; }
 
-    bool finished = !IsWindow(hwnd) ||
+    DWORD fileAttributes = GetFileAttributesW(path.c_str());
+    bool fileReady = fileAttributes != INVALID_FILE_ATTRIBUTES &&
+                     !(fileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+    bool finished = !IsWindow(hwnd) || !fileReady ||
                     TrySelectAndRename(view, path) ||
                     attempts >= kSelectMaxAttempts;
     view->Release();
@@ -1082,6 +1161,7 @@ static VOID CALLBACK PendingSelectTimerProc(HWND, UINT, UINT_PTR id, DWORD)
 
 static void ScheduleSelectAndRename(HWND hwnd, const std::wstring& path)
 {
+    if (!g_settings.renameAfterPaste) return;
     if (g_unloading) return;   // fast path, the real check is under the lock below
 
     // The SendMessage/PostMessage hooks run on the caller's thread. The timer
@@ -1705,9 +1785,20 @@ static const WCHAR* ApplyEncodingRules(const WCHAR* ext, int enc, const std::wst
 // ============================================================
 static bool PerformPaste(HWND sourceWindow)
 {
-    if (!IsShellViewWindow(sourceWindow))  return false;
-    if (!HasNonFileClipboardContent())     return false;
+    if (g_pasteInProgress) return false;
+    struct PasteGuard
+    {
+        bool& active;
+        explicit PasteGuard(bool& value) : active(value) { active = true; }
+        ~PasteGuard() { active = false; }
+    } pasteGuard(g_pasteInProgress);
+
+    if (!IsShellViewWindow(sourceWindow)) { Wh_Log(L"PerformPaste: rejected non-shell-view hwnd=%p", sourceWindow); return false; }
+    if (!HasNonFileClipboardContent()) { Wh_Log(L"PerformPaste: rejected clipboard formats"); return false; }
     std::wstring targetPath;
+    // Resolve the destination once, immediately before writing. The resolver
+    // associates the current shell view with its tab, so newly opened or
+    // closed tabs are not represented by stale cached state.
     if (!GetCurrentFolderFromWindow(sourceWindow, targetPath))
         { Wh_Log(L"PerformPaste: window not recognized, hwnd=%p", sourceWindow); return false; }
     if (targetPath.empty())
@@ -1730,10 +1821,15 @@ static bool PerformPaste(HWND sourceWindow)
         if (errCode == 0)
         {
             int enc = g_settings.textEncoding;
-            const FileType& detectedType = g_settings.detectTextType
+            const bool detectType = g_settings.detectTextType;
+            const FileType& detectedType = detectType
                 ? DetectTextType(text.c_str(), text.size()) : kTypePlainText;
-            const WCHAR* ext = ApplyEncodingRules(
-                ApplyExtensionPolicy(detectedType.extension), enc, text);
+            const WCHAR* policyExtension =
+                ApplyExtensionPolicy(detectedType.extension);
+            const WCHAR* ext = ApplyEncodingRules(policyExtension, enc, text);
+            Wh_Log(L"PerformPaste: text-type detect=%d detected='%s' policy='%s' final='%s' encoding=%d",
+                   detectType ? 1 : 0, detectedType.extension,
+                   policyExtension, ext, enc);
             Wh_Log(L"PerformPaste: text extension '%s'", ext);
             filePath = GetUniquePath(targetPath, baseName, ext, detectedType);
             errCode  = SaveTextToFile(filePath, text, enc);
@@ -1765,7 +1861,6 @@ BOOL WINAPI EnableMenuItem_Hook(HMENU hMenu, UINT uIDEnableItem, UINT uEnable)
     {
         HWND hwnd = GetShellViewWindowAtCursor();
         if (!hwnd) hwnd = g_lastContextMenuShellView;
-        if (!hwnd) hwnd = g_menubarShellView;
         if (hwnd && CanPasteInWindow(hwnd))
             uEnable = (uEnable & ~(MF_GRAYED | MF_DISABLED)) | MF_ENABLED;
     }
@@ -1781,7 +1876,6 @@ UINT WINAPI GetMenuState_Hook(HMENU hMenu, UINT uId, UINT uFlags)
     {
         HWND hwnd = GetShellViewWindowAtCursor();
         if (!hwnd) hwnd = g_lastContextMenuShellView;
-        if (!hwnd) hwnd = g_menubarShellView;
         if (hwnd && CanPasteInWindow(hwnd))
             result = (result & ~(MF_GRAYED | MF_DISABLED)) | MF_ENABLED;
     }
@@ -1815,74 +1909,6 @@ BOOL WINAPI TrackPopupMenuEx_Hook(HMENU hmenu, UINT fuFlags,
     return TrackPopupMenuEx_Orig(hmenu, fuFlags, x, y, hwnd, lptpm);
 }
 
-static void HandleInitMenuPopup(HWND hWnd, HMENU hPopup)
-{
-    HWND svWnd = nullptr;
-    {
-        WCHAR cls[64] = {};
-        GetClassNameW(hWnd, cls, 64);
-        if (!wcscmp(cls, L"SHELLDLL_DefView"))
-            svWnd = hWnd;
-    }
-    if (!svWnd)
-    {
-        struct S { HWND found; };
-        S s = {};
-        struct CB {
-            static BOOL CALLBACK Enum(HWND hw, LPARAM lp) {
-                WCHAR cls[64]={};GetClassNameW(hw,cls,64);
-                if (!wcscmp(cls,L"SHELLDLL_DefView")){((S*)lp)->found=hw;return FALSE;}
-                return TRUE;
-            }
-        };
-        EnumChildWindows(hWnd, CB::Enum, (LPARAM)&s);
-        svWnd = s.found;
-    }
-
-    if (!svWnd) return;
-
-    g_menubarShellView = svWnd;
-    bool canPaste = CanPasteInWindow(svWnd);
-
-    int n = GetMenuItemCount(hPopup);
-    for (int i = 0; i < n; ++i)
-    {
-        MENUITEMINFOW mii = {};
-        mii.cbSize = sizeof(mii);
-        mii.fMask  = MIIM_ID | MIIM_STATE;
-        if (GetMenuItemInfoW(hPopup, (UINT)i, TRUE, &mii) && IsPasteCmd(mii.wID))
-        {
-            mii.fMask  = MIIM_STATE;
-            mii.fState = canPaste ? MFS_ENABLED : (MFS_GRAYED | MFS_DISABLED);
-            SetMenuItemInfoW(hPopup, (UINT)i, TRUE, &mii);
-        }
-    }
-}
-
-using CallWindowProcW_t = LRESULT(WINAPI*)(WNDPROC, HWND, UINT, WPARAM, LPARAM);
-CallWindowProcW_t CallWindowProcW_Orig;
-LRESULT WINAPI CallWindowProcW_Hook(WNDPROC lpPrevWndFunc, HWND hWnd,
-                                     UINT Msg, WPARAM wParam, LPARAM lParam)
-{
-    if (Msg == WM_INITMENUPOPUP)
-        HandleInitMenuPopup(hWnd, (HMENU)wParam);
-    else if (Msg == WM_UNINITMENUPOPUP)
-        g_menubarShellView = nullptr;
-    return CallWindowProcW_Orig(lpPrevWndFunc, hWnd, Msg, wParam, lParam);
-}
-
-using DefWindowProcW_t = LRESULT(WINAPI*)(HWND, UINT, WPARAM, LPARAM);
-DefWindowProcW_t DefWindowProcW_Orig;
-LRESULT WINAPI DefWindowProcW_Hook(HWND hWnd, UINT Msg,
-                                    WPARAM wParam, LPARAM lParam)
-{
-    if (Msg == WM_INITMENUPOPUP)
-        HandleInitMenuPopup(hWnd, (HMENU)wParam);
-    else if (Msg == WM_UNINITMENUPOPUP)
-        g_menubarShellView = nullptr;
-    return DefWindowProcW_Orig(hWnd, Msg, wParam, lParam);
-}
-
 using SendMessageW_t = LRESULT(WINAPI*)(HWND, UINT, WPARAM, LPARAM);
 SendMessageW_t SendMessageW_Orig;
 LRESULT WINAPI SendMessageW_Hook(HWND hWnd, UINT Msg,
@@ -1892,12 +1918,13 @@ LRESULT WINAPI SendMessageW_Hook(HWND hWnd, UINT Msg,
         HasNonFileClipboardContent())
     {
         HWND target = nullptr;
-        if (IsShellViewWindow(hWnd))
+        // A command may be delivered through a shared/root window. Resolve
+        // the currently focused shell view before using historical menu state.
+        target = GetShellViewWindowFromFocus();
+        if (!target && IsShellViewWindow(hWnd))
             target = hWnd;
-        else if (g_menubarShellView && IsShellViewWindow(g_menubarShellView))
-            target = g_menubarShellView;
-        else if (g_lastContextMenuShellView &&
-                 IsShellViewWindow(g_lastContextMenuShellView))
+        if (!target && g_lastContextMenuShellView &&
+            IsShellViewWindow(g_lastContextMenuShellView))
             target = g_lastContextMenuShellView;
         if (target && PerformPaste(target)) return 0;
     }
@@ -1913,12 +1940,12 @@ BOOL WINAPI PostMessageW_Hook(HWND hWnd, UINT Msg,
         HasNonFileClipboardContent())
     {
         HWND target = nullptr;
-        if (IsShellViewWindow(hWnd))
+        // Prefer the live focus over a cached menu/context shell view.
+        target = GetShellViewWindowFromFocus();
+        if (!target && IsShellViewWindow(hWnd))
             target = hWnd;
-        else if (g_menubarShellView && IsShellViewWindow(g_menubarShellView))
-            target = g_menubarShellView;
-        else if (g_lastContextMenuShellView &&
-                 IsShellViewWindow(g_lastContextMenuShellView))
+        if (!target && g_lastContextMenuShellView &&
+            IsShellViewWindow(g_lastContextMenuShellView))
             target = g_lastContextMenuShellView;
         if (target && PerformPaste(target)) return TRUE;
     }
@@ -1927,6 +1954,20 @@ BOOL WINAPI PostMessageW_Hook(HWND hWnd, UINT Msg,
 
 using TranslateAcceleratorW_t = int(WINAPI*)(HWND, HACCEL, LPMSG);
 TranslateAcceleratorW_t TranslateAcceleratorW_Orig;
+static bool IsTextInputWindow(HWND hwnd)
+{
+    for (HWND current = hwnd; current; current = GetParent(current))
+    {
+        WCHAR cls[128] = {};
+        if (!GetClassNameW(current, cls, ARRAYSIZE(cls))) continue;
+        if (!_wcsicmp(cls, L"Edit") || !_wcsicmp(cls, L"RichEdit20A") ||
+            !_wcsicmp(cls, L"RichEdit20W") || !_wcsicmp(cls, L"RichEdit50W") ||
+            wcsstr(cls, L"SearchBox") || wcsstr(cls, L"SearchEdit"))
+            return true;
+    }
+    return false;
+}
+
 int WINAPI TranslateAcceleratorW_Hook(HWND hWnd, HACCEL hAccTable, LPMSG lpMsg)
 {
     if (lpMsg && lpMsg->message == WM_KEYDOWN && lpMsg->wParam == 'V' &&
@@ -1935,21 +1976,19 @@ int WINAPI TranslateAcceleratorW_Hook(HWND hWnd, HACCEL hAccTable, LPMSG lpMsg)
         !(GetKeyState(VK_MENU)   & 0x8000))
     {
         HWND focusWnd = GetFocus();
-        if (focusWnd)
-        {
-            WCHAR className[256] = {};
-            GetClassNameW(focusWnd, className, 256);
-            
-            if (!wcscmp(className, L"Edit"))
-            {
-                return TranslateAcceleratorW_Orig(hWnd, hAccTable, lpMsg);
-            }
-        }
+        if (focusWnd && IsTextInputWindow(focusWnd))
+            return TranslateAcceleratorW_Orig(hWnd, hAccTable, lpMsg);
         
         HWND target = nullptr;
-        if (IsShellViewWindow(hWnd))             target = hWnd;
-        else if (IsShellViewWindow(lpMsg->hwnd)) target = lpMsg->hwnd;
-        if (target && CanPasteInWindow(target))
+        // Prefer the actual message/focus shell view. Explorer's accelerator
+        // window may be shared by several tabs and is not a reliable target.
+        if (lpMsg->hwnd && IsShellViewWindow(lpMsg->hwnd))
+            target = lpMsg->hwnd;
+        if (!target) target = GetShellViewWindowFromFocus();
+        if (!target && IsShellViewWindow(hWnd)) target = hWnd;
+        // Keyboard paste must never be redirected using the mouse position.
+        // If focus is elsewhere, let the original accelerator handle it.
+        if (target)
         {
             Wh_Log(L"TranslateAcceleratorW_Hook: Ctrl+V hwnd=%p", target);
             if (PerformPaste(target)) return 1;
@@ -1979,8 +2018,9 @@ BOOL Wh_ModInit()
     WindhawkUtils::SetFunctionHook(EnableMenuItem,        EnableMenuItem_Hook,        &EnableMenuItem_Orig);
     WindhawkUtils::SetFunctionHook(GetMenuState,          GetMenuState_Hook,          &GetMenuState_Orig);
     WindhawkUtils::SetFunctionHook(TrackPopupMenuEx,      TrackPopupMenuEx_Hook,      &TrackPopupMenuEx_Orig);
-    WindhawkUtils::SetFunctionHook(CallWindowProcW,       CallWindowProcW_Hook,       &CallWindowProcW_Orig);
-    WindhawkUtils::SetFunctionHook(DefWindowProcW,        DefWindowProcW_Hook,        &DefWindowProcW_Orig);
+    // Do not hook CallWindowProcW/DefWindowProcW. Running COM from their
+    // WM_INITMENUPOPUP path could re-enter Explorer while it dispatched menus.
+    // Menu command hooks remain active.
     WindhawkUtils::SetFunctionHook(SendMessageW,          SendMessageW_Hook,          &SendMessageW_Orig);
     WindhawkUtils::SetFunctionHook(PostMessageW,          PostMessageW_Hook,          &PostMessageW_Orig);
     WindhawkUtils::SetFunctionHook(TranslateAcceleratorW, TranslateAcceleratorW_Hook, &TranslateAcceleratorW_Orig);
