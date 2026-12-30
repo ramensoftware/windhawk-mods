@@ -799,6 +799,10 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    if (!UseColorMap_Fn || !DarkModeColorMap_vftable) {
+        Wh_Log(L"DarkModeColorMap not found, shapes and pen icons unchanged");
+    }
+
     // ScreenToInk starts with "lea r8, [rcx+disp8]; and edx, 0x00FFFFFF",
     // which gives the map's place in the object. Without a match, the live
     // line keeps OneNote's color
