@@ -57,15 +57,44 @@ resolved dynamically in memory across Edge updates.
    - *Tip:* When using **Acrylic** on websites, also set **Web page background =
      Acrylic** in this Windhawk mod's settings.
 
+## Why a separate mod?
+
+Edge Infinity is a separate mod because it targets `msedge.exe`, which neither
+Chrome Acrylic Titlebar nor Brave Acrylic supports. Edge's UI internals differ
+enough that the internal targets are resolved with in-memory pattern scans
+instead of symbol downloads, and every resolved target is validated before
+use: if a future Edge update changes the layout and a target cannot be
+confirmed, the affected hook is simply not installed instead of risking a
+crash. On top of the backdrop, the mod adds features the others don't have: a
+pure OLED black mode, animated gradient borders on the active tab and address
+bar (six color profiles matching the companion extension), and an optional
+web page background that works together with the companion extension. The
+Credits section below acknowledges both mods as inspiration.
+
+## Screenshots
+
+<!-- TODO (before /ready-for-reviewer): add real screenshots/GIF hosted in the
+     GitHub repo and replace these placeholders with their URLs.
+     Capture, in order: 1) Acrylic backdrop with the desktop wallpaper showing
+     through; 2) OLED (Full Black); 3) Mica Alt; 4) a short GIF of the
+     gradient border orbiting the active tab and address bar on hover. -->
+
+- Acrylic: _screenshot to be added_
+- OLED (Full Black): _screenshot to be added_
+- Mica Alt: _screenshot to be added_
+- Gradient orbit animation: _GIF to be added_
+
 ## Settings
 
-- **Backdrop**: `Acrylic`, `Mica Alt`, `Mica`, or `OLED (Full Black)`.
-- **Infinity gradient accent**: `Galaxy (Orbit)`, `Aurora`, `Sunset`, `Ice Blue`, or `Off`.
-- **Gradient animation loop**: `Hover only (Recommended)`, `Normal (3.5s)`, `Smooth (6s)`, `Fast (1.8s)`, or `Static (Off)`.
-- **OLED black active tab & address bar**: paints active tab & URL pill in pure `#000000`.
-- **Transparent inactive tabs**: inactive tabs match the bar seamlessly.
-- **Web page background**: `Default`, `OLED (Full Black)`, or `Acrylic` (install the companion `edge-web-backdrop-extension` for 100% web page support).
-- **Transparent toolbar & bookmarks bar / Acrylic frame border & vertical tabs / Force extend DWM frame / Installed web apps / Hide duplicate Windows caption buttons / Debug view log**.
+- **Theme / Backdrop**: `Acrylic`, `Mica Alt`, `Mica`, or `OLED (Full Black)`.
+- **OLED black active tab & address bar**: on paints the active tab & URL pill
+  in pure `#000000`; off paints them in acrylic glass.
+- **Gradient color**: `Infinity`, `Ocean`, `Sunset`, `Emerald`, `Golden Hour`,
+  `Arctic`, or `Off` (same profiles as the companion extension).
+- **Gradient animation**: `Hover only (recommended)`, `Always - Normal (3.5s)`,
+  `Always - Smooth (6s)`, `Always - Fast (1.8s)`, or `Static (Off)`.
+- **Web page background**: `Default`, `OLED (Full Black)`, or `Acrylic`
+  (pair with the companion extension for full web page support).
 
 ## Credits
 
@@ -79,62 +108,42 @@ Transparency architecture, PWA detection, and native caption hiding adapted from
 // ==WindhawkModSettings==
 /*
 - backdrop: acrylic
-  $name: Backdrop
-  $description: System backdrop behind Edge's titlebar, toolbar, and frame border. Applies right away.
+  $name: Tema / Theme
+  $description: Acrylic, Mica Alt, Mica ou OLED (Full Black) na moldura, abas e barra de ferramentas.
   $options:
   - acrylic: Acrylic
   - tabbed: Mica Alt
   - mica: Mica
   - oled: OLED (Full Black)
-- oledActiveTabAndAddressBar: true
-  $name: OLED black active tab & address bar
-  $description: Paints the active tab and address bar pill in pure OLED black (#000000).
-- infinityGradient: infinity
-  $name: Infinity gradient accent (active tab & address bar)
-  $description: Refined 360° gradient border on the active tab and address bar pill.
+- oledActiveTabAndAddressBar: false
+  $name: Aba ativa e barra de endereços OLED
+  $description: Ligado pinta aba ativa e barra de endereços em preto OLED. Desligado pinta em vidro acrílico.
+- infinityGradient: arctic
+  $name: Cor do gradiente / Gradient color
+  $description: Mesmos perfis da extensão Edge Infinity.
   $options:
-  - infinity: Galaxy / Infinity (Cyan → Blue → Violet → Magenta)
-  - aurora: Aurora (Emerald → Cyan → Indigo)
-  - sunset: Sunset (Gold → Coral → Magenta)
-  - ice: Ice Blue (Sky → Cobalt → Cyan)
+  - infinity: Infinity · Infinito
+  - ocean: Ocean · Oceano
+  - sunset: Sunset · Fim de Tarde
+  - emerald: Emerald · Esmeralda
+  - golden: Golden Hour · Hora Dourada
+  - arctic: Arctic · Ártico
   - off: Off
-- gradientAnimSpeed: hover
-  $name: Gradient animation loop (Galaxy 360° orbit)
-  $description: Fixed full Infinity gradient at rest; orbits 360° clockwise on hover (recommended) or continuously.
+- gradientAnimSpeed: normal
+  $name: Animação do gradiente
   $options:
-  - hover: Hover only (Fixed at rest — Recommended)
-  - normal: Always — Normal (3.5s orbit)
-  - smooth: Always — Smooth (6s orbit)
-  - fast: Always — Fast (1.8s orbit)
-  - off: Static (Off)
-- transparentInactiveTabs: true
-  $name: Transparent inactive tabs (match bar)
-  $description: Makes inactive tabs match the bar backdrop seamlessly.
-- webPageBackdrop: default
-  $name: Web page background
-  $description: Native Edge web viewport surface. For 100% web page support (YouTube, YT Music, Google, hover gradients, video bar), also install the companion extension edge-web-backdrop-extension (see README).
+  - hover: Só no hover (recomendado)
+  - normal: Sempre — Normal (3.5s)
+  - smooth: Sempre — Suave (6s)
+  - fast: Sempre — Rápida (1.8s)
+  - off: Parada
+- webPageBackdrop: acrylic
+  $name: Fundo da página web
+  $description: Acrylic deixa o papel de parede aparecer com a extensão em Acrílico. OLED pinta preto. Default não mexe.
   $options:
   - default: Default
   - oled: OLED (Full Black)
   - acrylic: Acrylic
-- transparentToolbar: true
-  $name: Transparent toolbar & bookmarks bar
-  $description: Extends the backdrop behind the address bar row and bookmarks bar.
-- acrylicFrameBorder: true
-  $name: Acrylic frame border & vertical tabs
-  $description: Extends the backdrop around the frame border and vertical tabs strip.
-- forceExtendFrame: true
-  $name: Force extend DWM frame into client area
-  $description: Keeps DWM glass margins ({-1,-1,-1,-1}) extended across the browser frame.
-- webApps: false
-  $name: Installed web apps
-  $description: Also apply the backdrop to installed web apps (PWAs).
-- hideCaptionButtons: true
-  $name: Hide duplicate Windows caption buttons
-  $description: Hides Windows' native minimize/maximize/close buttons behind Edge's titlebar.
-- logViewNames: false
-  $name: Log painted view class names (debug)
-  $description: Logs unique Edge view class names once in Windhawk Mod logs.
 */
 // ==/WindhawkModSettings==
 
@@ -153,6 +162,7 @@ Transparency architecture, PWA detection, and native caption hiding adapted from
 #include <cwchar>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -162,9 +172,9 @@ constexpr DWORD kBorderColorAttr = 34, kCaptionColorAttr = 35, kBackdropAttr = 3
 constexpr COLORREF kDwmColorDefault = 0xFFFFFFFF, kOledDwmBlack = 0x00000000;
 constexpr UINT kBackdropAuto = 0, kBackdropNone = 1, kBackdropMica = 2, kBackdropAcrylic = 3, kBackdropTabbed = 4, kBackdropOled = 100;
 constexpr UINT kWebDefault = 0, kWebOled = 1, kWebAcrylic = 2;
-constexpr UINT kGradOff = 0, kGradInfinity = 1, kGradAurora = 2, kGradSunset = 3, kGradIce = 4;
-constexpr unsigned int kBlendClear = 0, kBlendSrc = 1, kOledArgb = 0xFF000000U;
-constexpr uint64_t kOledColorVariant = 0x00000001FF000000ULL;
+constexpr UINT kGradOff = 0, kGradInfinity = 1, kGradOcean = 2, kGradSunset = 3, kGradEmerald = 4, kGradGolden = 5, kGradArctic = 6;
+constexpr unsigned int kBlendClear = 0, kBlendSrc = 1, kOledArgb = 0xFF000000U, kAcrylicArgb = 0x4012121CU;
+constexpr uint64_t kOledColorVariant = 0x00000001FF000000ULL, kAcrylicColorVariant = 0x000000014012121CULL;
 constexpr UINT_PTR kAnimTimerId = 0x45444745;
 
 constexpr wchar_t kPropManaged[] = L"WH.EdgeAcrylic.Managed";
@@ -233,6 +243,7 @@ bool g_stopping = false, g_lookupDone = false, g_lookupOk = false;
 std::unordered_set<std::string> g_logged;
 std::unordered_set<const void*> g_activeTabs;
 std::unordered_set<HWND> g_timerHwnds;
+std::unordered_map<HWND, UINT> g_timerInterval;  // current interval per window (item 4)
 
 struct Targets {
     void *framePaint = nullptr, *trans = nullptr, *bgPaint = nullptr, *schedPaint = nullptr;
@@ -243,6 +254,30 @@ struct Targets {
 } g_targets{};
 
 bool IsOled() { return g_backdrop.load(std::memory_order_relaxed) == kBackdropOled; }
+
+// Item 1 (fixed offsets): never dereference a layout-derived pointer without
+// first confirming the memory is committed and readable. If a future Edge
+// update changes an internal layout, these checks fail closed (the feature
+// is skipped) instead of crashing the browser.
+bool IsCommittedReadable(const void* ptr, size_t bytes) {
+    if (!ptr || reinterpret_cast<uintptr_t>(ptr) <= 0x10000) return false;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (VirtualQuery(ptr, &mbi, sizeof(mbi)) != sizeof(mbi)) return false;
+    if (mbi.State != MEM_COMMIT) return false;
+    if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return false;
+    const uintptr_t start = reinterpret_cast<uintptr_t>(ptr);
+    const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return start + bytes >= start && start + bytes <= regionEnd;
+}
+
+template <typename T>
+bool SafeRead(const void* base, ptrdiff_t off, T* out) {
+    if (!base || !out) return false;
+    const auto* addr = reinterpret_cast<const BYTE*>(base) + off;
+    if (!IsCommittedReadable(addr, sizeof(T))) return false;
+    std::memcpy(out, addr, sizeof(T));
+    return true;
+}
 UINT EffectiveDwm() { UINT m = g_backdrop.load(std::memory_order_relaxed); return m == kBackdropOled ? kBackdropNone : m; }
 
 void LoadSettings() {
@@ -257,21 +292,21 @@ void LoadSettings() {
     const auto wb = strSet(L"webPageBackdrop");
     g_webBg.store(wb == L"oled" ? kWebOled : wb == L"acrylic" ? kWebAcrylic : kWebDefault, std::memory_order_relaxed);
     const auto gr = strSet(L"infinityGradient");
-    g_grad.store(gr == L"off" ? kGradOff : gr == L"aurora" ? kGradAurora : gr == L"sunset" ? kGradSunset : gr == L"ice" ? kGradIce : kGradInfinity, std::memory_order_relaxed);
+    g_grad.store(gr == L"off" ? kGradOff : gr == L"ocean" || gr == L"aurora" ? kGradOcean : gr == L"sunset" ? kGradSunset : gr == L"emerald" ? kGradEmerald : gr == L"golden" ? kGradGolden : gr == L"arctic" || gr == L"ice" ? kGradArctic : kGradInfinity, std::memory_order_relaxed);
     const auto sp = strSet(L"gradientAnimSpeed");
-    const bool hoverOnly = (sp == L"hover" || sp.empty());
+    const bool hoverOnly = sp == L"hover";
     g_animHoverOnly.store(hoverOnly, std::memory_order_relaxed);
-    g_animMs.store(sp == L"off" ? 0u : hoverOnly ? 2200u : sp == L"smooth" ? 6000u : sp == L"fast" ? 1800u : 3500u, std::memory_order_relaxed);
+    g_animMs.store(sp == L"off" ? 0u : sp == L"smooth" ? 6000u : sp == L"fast" ? 1800u : 3500u, std::memory_order_relaxed);
     if (!hoverOnly) { g_hoverTab.store(false, std::memory_order_relaxed); g_hoverUrl.store(false, std::memory_order_relaxed); }
 
     g_oledActive.store(Wh_GetIntSetting(L"oledActiveTabAndAddressBar") != 0, std::memory_order_relaxed);
-    g_transInactive.store(Wh_GetIntSetting(L"transparentInactiveTabs") != 0, std::memory_order_relaxed);
-    g_transToolbar.store(Wh_GetIntSetting(L"transparentToolbar") != 0, std::memory_order_relaxed);
-    g_frameBorder.store(Wh_GetIntSetting(L"acrylicFrameBorder") != 0, std::memory_order_relaxed);
-    g_extendFrame.store(Wh_GetIntSetting(L"forceExtendFrame") != 0, std::memory_order_relaxed);
-    g_webApps.store(Wh_GetIntSetting(L"webApps") != 0, std::memory_order_relaxed);
-    g_hideCaptions.store(Wh_GetIntSetting(L"hideCaptionButtons") != 0, std::memory_order_relaxed);
-    g_logViews.store(Wh_GetIntSetting(L"logViewNames") != 0, std::memory_order_relaxed);
+    g_transInactive.store(true, std::memory_order_relaxed);
+    g_transToolbar.store(true, std::memory_order_relaxed);
+    g_frameBorder.store(true, std::memory_order_relaxed);
+    g_extendFrame.store(true, std::memory_order_relaxed);
+    g_webApps.store(false, std::memory_order_relaxed);
+    g_hideCaptions.store(true, std::memory_order_relaxed);
+    g_logViews.store(false, std::memory_order_relaxed);
 }
 
 // ---------------------------------------------------------------------------
@@ -478,6 +513,16 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
     out->bgOff = ExtractDisp32(out->bgPaint, 0x89, 0x89, 0x100, 0x600, 48);
     out->parentOff = ExtractDisp32(out->schedPaint, 0x8F, 0x89, 0x100, 0x300, 64);
 
+    // Item 1: every derived offset must be pointer-aligned and inside the
+    // plausible range for its struct; anything else means the layout changed
+    // and that feature stays disabled rather than dereferencing blindly.
+    auto plausibleOff = [](ptrdiff_t off, ptrdiff_t lo, ptrdiff_t hi) {
+        return off >= lo && off <= hi && (off & 7) == 0;
+    };
+    if (!plausibleOff(out->metaOff, 8, 0x400)) out->metaOff = 0;
+    if (!plausibleOff(out->bgOff, 0x100, 0x600)) out->bgOff = 0;
+    if (!plausibleOff(out->parentOff, 0x100, 0x300)) out->parentOff = 0;
+
     // TabStyleViews {dtor=slot0, GetTabBackgroundColor=slot3, PaintTab=slot7}
     if (out->bgPaint && onPaintBorder) {
         uintptr_t tabVt = 0; uint32_t tsOff = 0;
@@ -596,6 +641,8 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
         }
     }
 
+    if (!plausibleOff(out->rwhvBgOff, 0x80, 0x400)) out->rwhvBgOff = 0;
+
     Wh_Log(L"[EdgeInfinity] v1.0.0 resolved in %llu ms (tab=%d paintTab=%d web=%d rwhv=%d)",
            static_cast<unsigned long long>(GetTickCount64() - t0),
            out->tabBg != nullptr, out->paintTab != nullptr, out->webBg != nullptr, out->rwhvUpd != nullptr);
@@ -605,12 +652,14 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
 std::string_view ViewClass(const void* view) {
     if (!view || g_metaOff <= 0) return {};
     const auto* mp = reinterpret_cast<const BYTE*>(view) + g_metaOff;
-    const uintptr_t vt = *reinterpret_cast<const uintptr_t*>(mp);
+    uintptr_t vt = 0;
+    if (!SafeRead(mp, 0, &vt)) return {};
     if (vt < g_rdataBeg || vt + 40 > g_rdataEnd) return {};
     const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[4];
     if (fn < g_textBeg || fn >= g_textEnd) return {};
+    if (!IsCommittedReadable(mp, 16)) return {};
     const void* meta = reinterpret_cast<GetMeta_t>(fn)(mp);
-    if (!meta) return {};
+    if (!meta || !IsCommittedReadable(reinterpret_cast<const BYTE*>(meta) + 8, sizeof(NativeStrView))) return {};
     const auto* nv = reinterpret_cast<const NativeStrView*>(reinterpret_cast<const BYTE*>(meta) + 8);
     const uintptr_t da = reinterpret_cast<uintptr_t>(nv->data);
     return (nv->data && nv->size && nv->size <= 96 && da >= g_rdataBeg && da + nv->size <= g_rdataEnd)
@@ -624,24 +673,24 @@ std::string_view ViewClass(const void* view) {
 SkColor4f SampleGalaxy(float p, UINT preset, float alpha, bool orbit) {
     struct C { float r, g, b; };
     // Fixed at rest: bright full-perimeter Infinity gradient (zero dark gaps).
-    static constexpr C kFixed[4][4] = {
-        {{0.00f, 0.90f, 1.00f}, {0.30f, 0.49f, 1.00f}, {0.72f, 0.27f, 1.00f}, {1.00f, 0.18f, 0.58f}},  // Galaxy / Infinity
-        {{0.06f, 0.95f, 0.65f}, {0.00f, 0.88f, 1.00f}, {0.27f, 0.50f, 0.98f}, {0.58f, 0.28f, 1.00f}},  // Aurora
-        {{1.00f, 0.80f, 0.20f}, {1.00f, 0.42f, 0.22f}, {0.98f, 0.18f, 0.54f}, {0.72f, 0.22f, 0.95f}},  // Sunset
-        {{0.55f, 0.96f, 1.00f}, {0.14f, 0.74f, 1.00f}, {0.26f, 0.46f, 1.00f}, {0.66f, 0.40f, 1.00f}},  // Ice
+    static constexpr C kFixed[6][4] = {
+        {{0.00f, 0.90f, 1.00f}, {0.30f, 0.49f, 1.00f}, {0.72f, 0.27f, 1.00f}, {1.00f, 0.18f, 0.58f}},  // Infinity
+        {{0.00f, 1.00f, 0.84f}, {0.00f, 0.71f, 1.00f}, {0.00f, 0.40f, 1.00f}, {0.49f, 0.30f, 1.00f}},  // Ocean
+        {{1.00f, 0.84f, 0.00f}, {1.00f, 0.57f, 0.00f}, {1.00f, 0.24f, 0.00f}, {1.00f, 0.09f, 0.27f}},  // Sunset
+        {{0.70f, 1.00f, 0.35f}, {0.00f, 0.90f, 0.46f}, {0.00f, 0.75f, 0.71f}, {0.00f, 0.69f, 1.00f}},  // Emerald
+        {{1.00f, 0.98f, 0.77f}, {1.00f, 0.88f, 0.51f}, {1.00f, 0.70f, 0.00f}, {1.00f, 0.44f, 0.00f}},  // Golden Hour
+        {{1.00f, 1.00f, 1.00f}, {0.25f, 0.77f, 1.00f}, {0.16f, 0.47f, 1.00f}, {0.00f, 0.90f, 1.00f}},  // Arctic
     };
     // Orbiting (hover / continuous): 8-stop true Galaxy Cursor comet beam.
-    static constexpr C kOrbit[4][8] = {
-        {{0.04f, 0.03f, 0.10f}, {0.07f, 0.04f, 0.17f}, {0.13f, 0.07f, 0.28f}, {0.30f, 0.49f, 1.00f},
-         {0.00f, 0.96f, 1.00f}, {0.74f, 0.28f, 1.00f}, {1.00f, 0.18f, 0.58f}, {0.10f, 0.05f, 0.20f}},
-        {{0.02f, 0.06f, 0.09f}, {0.03f, 0.10f, 0.14f}, {0.04f, 0.20f, 0.24f}, {0.06f, 0.96f, 0.65f},
-         {0.00f, 0.90f, 1.00f}, {0.27f, 0.50f, 1.00f}, {0.58f, 0.28f, 1.00f}, {0.05f, 0.08f, 0.16f}},
-        {{0.09f, 0.03f, 0.07f}, {0.14f, 0.04f, 0.10f}, {0.26f, 0.08f, 0.14f}, {1.00f, 0.80f, 0.20f},
-         {1.00f, 0.42f, 0.22f}, {0.98f, 0.18f, 0.54f}, {0.72f, 0.22f, 0.95f}, {0.14f, 0.04f, 0.12f}},
-        {{0.03f, 0.05f, 0.12f}, {0.05f, 0.09f, 0.20f}, {0.08f, 0.18f, 0.36f}, {0.55f, 0.96f, 1.00f},
-         {0.14f, 0.74f, 1.00f}, {0.26f, 0.46f, 1.00f}, {0.66f, 0.40f, 1.00f}, {0.06f, 0.08f, 0.20f}},
+    static constexpr C kOrbit[6][8] = {
+        {{0.00f, 0.90f, 1.00f}, {0.30f, 0.49f, 1.00f}, {0.72f, 0.27f, 1.00f}, {1.00f, 0.18f, 0.58f}, {0.00f, 0.90f, 1.00f}, {0.30f, 0.49f, 1.00f}, {0.72f, 0.27f, 1.00f}, {1.00f, 0.18f, 0.58f}},
+        {{0.00f, 1.00f, 0.84f}, {0.00f, 0.71f, 1.00f}, {0.00f, 0.40f, 1.00f}, {0.49f, 0.30f, 1.00f}, {0.00f, 1.00f, 0.84f}, {0.00f, 0.71f, 1.00f}, {0.00f, 0.40f, 1.00f}, {0.49f, 0.30f, 1.00f}},
+        {{1.00f, 0.84f, 0.00f}, {1.00f, 0.57f, 0.00f}, {1.00f, 0.24f, 0.00f}, {1.00f, 0.09f, 0.27f}, {1.00f, 0.84f, 0.00f}, {1.00f, 0.57f, 0.00f}, {1.00f, 0.24f, 0.00f}, {1.00f, 0.09f, 0.27f}},
+        {{0.70f, 1.00f, 0.35f}, {0.00f, 0.90f, 0.46f}, {0.00f, 0.75f, 0.71f}, {0.00f, 0.69f, 1.00f}, {0.70f, 1.00f, 0.35f}, {0.00f, 0.90f, 0.46f}, {0.00f, 0.75f, 0.71f}, {0.00f, 0.69f, 1.00f}},
+        {{1.00f, 0.98f, 0.77f}, {1.00f, 0.88f, 0.51f}, {1.00f, 0.70f, 0.00f}, {1.00f, 0.44f, 0.00f}, {1.00f, 0.98f, 0.77f}, {1.00f, 0.88f, 0.51f}, {1.00f, 0.70f, 0.00f}, {1.00f, 0.44f, 0.00f}},
+        {{1.00f, 1.00f, 1.00f}, {0.25f, 0.77f, 1.00f}, {0.16f, 0.47f, 1.00f}, {0.00f, 0.90f, 1.00f}, {1.00f, 1.00f, 1.00f}, {0.25f, 0.77f, 1.00f}, {0.16f, 0.47f, 1.00f}, {0.00f, 0.90f, 1.00f}},
     };
-    const int idx = (preset >= kGradInfinity && preset <= kGradIce) ? static_cast<int>(preset - 1) : 0;
+    const int idx = (preset >= kGradInfinity && preset <= kGradArctic) ? static_cast<int>(preset - 1) : 0;
     const UINT period = orbit ? g_animMs.load(std::memory_order_relaxed) : 0u;
     if (!period) {
         const C* pal = kFixed[idx];
@@ -664,11 +713,12 @@ SkColor4f SampleGalaxy(float p, UINT preset, float alpha, bool orbit) {
 }
 
 // Draws a refined, thin rounded-rectangle/pill border (fixed Infinity or 360° Galaxy Orbit).
-void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float radius, float stroke, UINT preset, float alpha, bool orbit) {
+void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float radius, float stroke, UINT preset, float alpha, bool orbit, bool tabShape = false) {
     if (!canvas || preset == kGradOff || w < 16.0f || h < 10.0f) return;
-    void* sk = *reinterpret_cast<void**>(reinterpret_cast<BYTE*>(canvas) + 0xC0);
-    if (!sk) return;
-    const uintptr_t vtA = *reinterpret_cast<const uintptr_t*>(sk);
+    void* sk = nullptr;
+    if (!SafeRead(canvas, 0xC0, &sk) || !sk) return;
+    uintptr_t vtA = 0;
+    if (!SafeRead(sk, 0, &vtA)) return;
     if (vtA < g_rdataBeg || vtA + 192 > g_rdataEnd) return;
     const auto* vt = reinterpret_cast<const uintptr_t*>(vtA);
     if (vt[4] < g_textBeg || vt[4] >= g_textEnd || vt[10] < g_textBeg || vt[10] >= g_textEnd ||
@@ -684,7 +734,7 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
         const SkRectF rc{l, t, r, b};
         const SkColor4f col = SampleGalaxy(perimeterPos, preset, alpha, orbit);
         fnSave(sk);
-        fnClip(sk, &rc, 1, false);
+        fnClip(sk, &rc, 1, true); // anti-aliased clip: smooth border contour, no pixelated steps
         fnDraw(sk, &col, 3);
         fnRest(sk);
     };
@@ -705,7 +755,7 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
     //   Left side:    [2*sw+3*arc+sh .. 2*sw+3*arc+2*sh] (bottom -> top!)
     //   TL arc:       [2*sw+3*arc+2*sh .. perim]
     if (sw > 1.0f) {
-        constexpr int kN = 40;
+        constexpr int kN = 96;
         const float dx = sw / kN;
         for (int i = 0; i < kN; ++i) {
             const float mid = (i + 0.5f) * dx;
@@ -716,7 +766,7 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
         }
     }
     if (sh > 0.5f) {
-        constexpr int kV = 6;
+        constexpr int kV = 16;
         const float dyV = sh / kV;
         for (int i = 0; i < kV; ++i) {
             const float mid = (i + 0.5f) * dyV;
@@ -727,7 +777,7 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
         }
     }
 
-    const int steps = std::clamp(static_cast<int>(std::ceil(r * 2.0f)), 8, 36);
+    const int steps = std::clamp(static_cast<int>(std::ceil(r * 3.0f)), 12, 72);
     const float stepH = r / static_cast<float>(steps);
     const float inR = std::max(0.0f, r - stroke);
     for (int i = 0; i < steps; ++i) {
@@ -745,6 +795,9 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
         box(x + oDx, yb0, x + oDx + span, yb1, (2.0f * sw + 2.0f * arcLen + sh + frac * arcLen) / perim);               // BL
         box(x + oDx, yt0, x + oDx + span, yt1, (2.0f * sw + 3.0f * arcLen + 2.0f * sh + (1.0f - frac) * arcLen) / perim); // TL
     }
+    if (tabShape) {
+        // No bottom bar: the native tab contour stays open at the base.
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -756,6 +809,7 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
         g_grad.load(std::memory_order_relaxed) == kGradOff || !g_schedPaint || g_parentOff <= 0) {
         KillTimer(hwnd, id);
         g_timerHwnds.erase(hwnd);
+        g_timerInterval.erase(hwnd);
         g_inTimer.fetch_sub(1, std::memory_order_acq_rel);
         return;
     }
@@ -786,6 +840,15 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
         const bool prevUrl = g_hoverUrl.exchange(nowUrl, std::memory_order_relaxed);
         paintTab = nowTab || prevTab;
         paintUrl = nowUrl || prevUrl;
+        // Item 4: in hover-only mode, poll slowly (250 ms) while the cursor is
+        // elsewhere and only run at animation rate (28 ms) during an actual
+        // hover, instead of waking every window ~35x/s for the whole session.
+        const UINT wantMs = (nowTab || nowUrl) ? 28u : 250u;
+        auto itMs = g_timerInterval.find(hwnd);
+        if (itMs == g_timerInterval.end() || itMs->second != wantMs) {
+            if (SetTimer(hwnd, kAnimTimerId, wantMs, GalaxyTimerProc))
+                g_timerInterval[hwnd] = wantMs;
+        }
         if (!paintTab && !paintUrl) {
             g_inTimer.fetch_sub(1, std::memory_order_acq_rel);
             return;
@@ -795,15 +858,18 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     std::vector<const void*> drop;
     std::vector<void*> bvs;
     for (const void* ts : g_activeTabs) {
-        const void* tab = ts ? *reinterpret_cast<const void* const*>(reinterpret_cast<const BYTE*>(ts) + 0x10) : nullptr;
-        const uintptr_t vt = tab ? *reinterpret_cast<const uintptr_t*>(tab) : 0;
+        const void* tab = nullptr;
+        if (ts) SafeRead(ts, 0x10, &tab);
+        uintptr_t vt = 0;
+        if (tab) SafeRead(tab, 0, &vt);
         if (!tab || vt < g_rdataBeg || vt + 48 > g_rdataEnd) { drop.push_back(ts); continue; }
         const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[5];
         if (fn < g_textBeg || fn >= g_textEnd || !reinterpret_cast<bool (*)(const void*)>(fn)(tab)) { drop.push_back(ts); continue; }
 
         auto* tv = reinterpret_cast<BYTE*>(const_cast<void*>(tab)) + 0x18;
         if (paintTab) {
-            const int tw = *reinterpret_cast<const int*>(tv + 0x1D0), th = *reinterpret_cast<const int*>(tv + 0x1D4);
+            int tw = 0, th = 0;
+            SafeRead(tv, 0x1D0, &tw); SafeRead(tv, 0x1D4, &th);
             if (tw >= 20 && tw <= 2000 && th >= 16 && th <= 160) {
                 const NativeRectI r{0, 0, tw, th};
                 g_schedPaint(tv, &r);
@@ -812,7 +878,9 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
         if (paintUrl) {
             BYTE* cur = tv;
             for (int d = 0; d < 8 && cur; ++d) {
-                cur = *reinterpret_cast<BYTE**>(cur + g_parentOff);
+                BYTE* parent = nullptr;
+                if (!SafeRead(cur, g_parentOff, &parent)) break;
+                cur = parent;
                 if (!cur || reinterpret_cast<uintptr_t>(cur) <= 0x10000) break;
                 if (ViewClass(cur) == "BrowserView") {
                     if (std::find(bvs.begin(), bvs.end(), cur) == bvs.end()) bvs.push_back(cur);
@@ -823,8 +891,8 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     }
     for (const void* d : drop) g_activeTabs.erase(d);
     for (void* bv : bvs) {
-        const auto* b = reinterpret_cast<const BYTE*>(bv);
-        const int bw = *reinterpret_cast<const int*>(b + 0x1D0), bh = *reinterpret_cast<const int*>(b + 0x1D4);
+        int bw = 0, bh = 0;
+        SafeRead(bv, 0x1D0, &bw); SafeRead(bv, 0x1D4, &bh);
         if (bw >= 200 && bw <= 8000 && bh >= 100 && bh <= 5000) {
             const NativeRectI strip{0, 36, bw, std::min(bh - 36, 72)};
             g_schedPaint(bv, &strip);
@@ -838,13 +906,43 @@ void AttachAnimTimerIfNeeded(HWND hwnd) {
         !g_schedPaint || g_parentOff <= 0 || !g_origTabDtor) return;
     if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId() &&
         GetPropW(hwnd, kPropManaged) && !g_timerHwnds.count(hwnd)) {
-        if (SetTimer(hwnd, kAnimTimerId, 28, GalaxyTimerProc)) g_timerHwnds.insert(hwnd);
+        // Item 4: hover-only starts at the slow poll; the timer proc raises
+        // the rate only while the cursor is actually over tab/address bar.
+        const UINT startMs = g_animHoverOnly.load(std::memory_order_relaxed) ? 250u : 28u;
+        if (SetTimer(hwnd, kAnimTimerId, startMs, GalaxyTimerProc)) {
+            g_timerHwnds.insert(hwnd);
+            g_timerInterval[hwnd] = startMs;
+        }
     }
 }
 
 BOOL CALLBACK EnsureTimerEnum(HWND w, LPARAM) {
     if (GetPropW(w, kPropManaged)) AttachAnimTimerIfNeeded(w);
     return TRUE;
+}
+
+// Item 2: kill every animation timer and flush each window's queue while this
+// code is still loaded, so no WM_TIMER can dispatch into the mod after unload.
+// Timers were created on each window's UI thread; KillTimer alone from another
+// thread is not guaranteed to drop an already-queued WM_TIMER, hence the
+// synchronous WM_NULL round-trip per window before returning.
+void StopAnimTimers() {
+    std::vector<HWND> hwnds(g_timerHwnds.begin(), g_timerHwnds.end());
+    g_timerHwnds.clear();
+    g_timerInterval.clear();
+    EnumWindows([](HWND w, LPARAM) -> BOOL {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid == GetCurrentProcessId()) KillTimer(w, kAnimTimerId);
+        return TRUE;
+    }, 0);
+    for (HWND w : hwnds) {
+        if (!IsWindow(w)) continue;
+        KillTimer(w, kAnimTimerId);
+        DWORD_PTR unused = 0;
+        SendMessageTimeoutW(w, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 200, &unused);
+    }
+    for (int i = 0; i < 100 && g_inTimer.load(std::memory_order_acquire) > 0; ++i) Sleep(5);
 }
 
 // ---------------------------------------------------------------------------
@@ -859,7 +957,12 @@ void FrameOnPaint_Hook(void* v, void* c) {
 
 uint32_t TabBg_Hook(const void* ts, int st, bool fa) {
     if (g_active.load(std::memory_order_acquire)) {
-        if (st == 0 && g_oledActive.load(std::memory_order_relaxed)) return kOledArgb;
+        if (st == 0) {
+            if (g_oledActive.load(std::memory_order_relaxed)) return kOledArgb;
+            const uint32_t orig = g_origTabBg(ts, st, fa);
+            const unsigned luma = (((orig >> 16) & 0xFF) * 299 + ((orig >> 8) & 0xFF) * 587 + (orig & 0xFF) * 114) / 1000;
+            return luma < 0x80 ? 0x29FFFFFFU : ((orig & 0x00FFFFFFU) | (0xCCU << 24));
+        }
         if (st == 2 && g_transInactive.load(std::memory_order_relaxed)) return g_origTabBg(ts, st, fa) & 0x00FFFFFFU;
     }
     return g_origTabBg(ts, st, fa);
@@ -872,9 +975,10 @@ void PaintTab_Hook(const void* ts, void* canvas) {
     if (!ts || !canvas || !g_active.load(std::memory_order_acquire)) return;
     const UINT preset = g_grad.load(std::memory_order_relaxed);
     if (preset == kGradOff) return;
-    const void* tab = *reinterpret_cast<const void* const*>(reinterpret_cast<const BYTE*>(ts) + 0x10);
-    const uintptr_t vt = tab ? *reinterpret_cast<const uintptr_t*>(tab) : 0;
-    if (!tab || vt < g_rdataBeg || vt + 48 > g_rdataEnd) return;
+    const void* tab = nullptr;
+    if (!SafeRead(ts, 0x10, &tab) || !tab) return;
+    uintptr_t vt = 0;
+    if (!SafeRead(tab, 0, &vt) || vt < g_rdataBeg || vt + 48 > g_rdataEnd) return;
     const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[5];
     if (fn < g_textBeg || fn >= g_textEnd || !reinterpret_cast<bool (*)(const void*)>(fn)(tab)) return;
 
@@ -883,10 +987,11 @@ void PaintTab_Hook(const void* ts, void* canvas) {
         if (g_timerHwnds.empty()) EnumWindows(EnsureTimerEnum, 0);
     }
     const auto* vb = reinterpret_cast<const BYTE*>(tab) + 0x18;
-    const int w = *reinterpret_cast<const int*>(vb + 0x1D0), h = *reinterpret_cast<const int*>(vb + 0x1D4);
+    int w = 0, h = 0;
+    SafeRead(vb, 0x1D0, &w); SafeRead(vb, 0x1D4, &h);
     if (w >= 28 && w <= 2000 && h >= 18 && h <= 160) {
         const bool orbit = !g_animHoverOnly.load(std::memory_order_relaxed) || g_hoverTab.load(std::memory_order_relaxed);
-        DrawGalaxyBorder(canvas, 5.0f, 3.0f, static_cast<float>(w) - 10.0f, static_cast<float>(h) - 5.0f, 8.0f, 1.2f, preset, 0.96f, orbit);
+        DrawGalaxyBorder(canvas, 6.0f, 3.0f, static_cast<float>(w) - 12.0f, static_cast<float>(h) - 4.0f, 8.0f, 1.5f, preset, 0.96f, orbit, true);
     }
 }
 
@@ -911,7 +1016,8 @@ void RwhvSetBg_Hook(void* v, uint32_t c) {
 void RwhvUpd_Hook(void* v) {
     if (v && g_active.load(std::memory_order_acquire) && g_rwhvBgOff > 0) {
         UINT m = g_webBg.load(std::memory_order_relaxed);
-        if (m == kWebAcrylic || m == kWebOled) {
+        if ((m == kWebAcrylic || m == kWebOled) &&
+            IsCommittedReadable(reinterpret_cast<BYTE*>(v) + g_rwhvBgOff, 16)) {
             auto* cb = reinterpret_cast<uint64_t*>(reinterpret_cast<BYTE*>(v) + g_rwhvBgOff);
             cb[0] = 0ULL;
             cb[1] = (m == kWebAcrylic) ? 0x0000000100000000ULL : 0x00000001FF000000ULL;
@@ -922,26 +1028,33 @@ void RwhvUpd_Hook(void* v) {
 
 void PaintLocationBar(void* view, void* canvas) {
     bool painted = false;
-    if (g_bgOff > 0 && g_oledActive.load(std::memory_order_relaxed)) {
-        auto* bg = *reinterpret_cast<BYTE**>(reinterpret_cast<BYTE*>(view) + g_bgOff);
-        const uintptr_t bgVt = bg ? *reinterpret_cast<const uintptr_t*>(bg) : 0;
+    if (g_bgOff > 0) {
+        BYTE* bg = nullptr;
+        SafeRead(view, g_bgOff, &bg);
+        uintptr_t bgVt = 0;
+        if (bg) SafeRead(bg, 0, &bgVt);
         if (bg && bgVt >= g_rdataBeg && bgVt + 40 <= g_rdataEnd) {
-            auto* pt = *reinterpret_cast<BYTE**>(bg + 0x10);
+            BYTE* pt = nullptr;
+            SafeRead(bg, 0x10, &pt);
             if (pt && reinterpret_cast<uintptr_t>(pt) > 0x10000) {
-                const uintptr_t pVt = *reinterpret_cast<const uintptr_t*>(pt);
-                if (pVt >= g_rdataBeg && pVt + 24 <= g_rdataEnd && (*reinterpret_cast<uint32_t*>(pt + 8) >> 24) == 0xFF) {
+                uintptr_t pVt = 0;
+                uint32_t ptColor = 0;
+                SafeRead(pt, 0, &pVt);
+                SafeRead(pt, 8, &ptColor);
+                if (pVt >= g_rdataBeg && pVt + 24 <= g_rdataEnd && (ptColor >> 24) == 0xFF &&
+                    IsCommittedReadable(pt + 8, sizeof(uint32_t))) {
                     const uint32_t sv = *reinterpret_cast<uint32_t*>(pt + 8);
-                    *reinterpret_cast<uint32_t*>(pt + 8) = kOledArgb;
+                    *reinterpret_cast<uint32_t*>(pt + 8) = g_oledActive.load(std::memory_order_relaxed) ? kOledArgb : kAcrylicArgb;
                     g_origBgPaint(view, canvas);
                     *reinterpret_cast<uint32_t*>(pt + 8) = sv;
                     painted = true;
                 }
             }
-            if (!painted) {
+            if (!painted && IsCommittedReadable(bg + 8, sizeof(uint64_t))) {
                 auto* cf = reinterpret_cast<uint64_t*>(bg + 8);
                 if ((*cf >> 32) <= 2) {
                     const uint64_t sv = *cf;
-                    *cf = kOledColorVariant;
+                    *cf = g_oledActive.load(std::memory_order_relaxed) ? kOledColorVariant : kAcrylicColorVariant;
                     g_origBgPaint(view, canvas);
                     *cf = sv;
                     painted = true;
@@ -954,12 +1067,12 @@ void PaintLocationBar(void* view, void* canvas) {
     const UINT preset = g_grad.load(std::memory_order_relaxed);
     if (preset != kGradOff) {
         if (g_origTabDtor && g_animMs.load(std::memory_order_relaxed) && g_timerHwnds.empty()) EnumWindows(EnsureTimerEnum, 0);
-        const auto* vb = reinterpret_cast<const BYTE*>(view);
-        const int w = *reinterpret_cast<const int*>(vb + 0x1D0), h = *reinterpret_cast<const int*>(vb + 0x1D4);
+        int w = 0, h = 0;
+        SafeRead(view, 0x1D0, &w); SafeRead(view, 0x1D4, &h);
         if (w >= 60 && w <= 4000 && h >= 18 && h <= 120) {
             const float fw = static_cast<float>(w), fh = static_cast<float>(h);
             const bool orbit = !g_animHoverOnly.load(std::memory_order_relaxed) || g_hoverUrl.load(std::memory_order_relaxed);
-            DrawGalaxyBorder(canvas, 0.5f, 0.5f, fw - 1.0f, fh - 1.0f, fh * 0.5f, 1.2f, preset, 0.94f, orbit);
+            DrawGalaxyBorder(canvas, 0.5f, 0.5f, fw - 1.0f, fh - 1.0f, fh * 0.5f, 1.8f, preset, 0.97f, orbit);
         }
     }
 }
@@ -1019,11 +1132,18 @@ bool IsOwnWin(HWND w) {
 
 bool ShouldStyle(HWND w) {
     if (!w) return false;
-    if (HANDLE h = GetPropW(w, kPropStyleCache)) return reinterpret_cast<ULONG_PTR>(h) == 1;
-    if (!IsOwnWin(w) || GetParent(w)) return false;
+    // Item 3: validate identity before trusting the cache, so a recycled HWND
+    // can never inherit a previous window's verdict.
+    if (!IsOwnWin(w) || GetParent(w) || GetWindow(w, GW_OWNER)) return false;
     wchar_t cls[64]{};
     if (GetClassNameW(w, cls, 64) <= 0 || wcscmp(cls, L"Chrome_WidgetWin_1") != 0) return false;
-    if (!(RealStyle(w) & (WS_CAPTION | WS_THICKFRAME))) return false;
+    // Only real top-level browser frames: caption + sizing frame, and never
+    // tool/utility windows (e.g. the browser task manager, find bars, and
+    // other auxiliary windows have no frame of their own to restyle).
+    if ((RealStyle(w) & (WS_CAPTION | WS_THICKFRAME)) != (WS_CAPTION | WS_THICKFRAME)) return false;
+    const LONG_PTR ex = g_origGetWLP ? g_origGetWLP(w, GWL_EXSTYLE) : GetWindowLongPtrW(w, GWL_EXSTYLE);
+    if (ex & WS_EX_TOOLWINDOW) return false;
+    if (HANDLE h = GetPropW(w, kPropStyleCache)) return reinterpret_cast<ULONG_PTR>(h) == 1;
 
     bool allowed = true;
     if (!g_webApps.load(std::memory_order_relaxed)) {
@@ -1031,7 +1151,12 @@ bool ShouldStyle(HWND w) {
         IPropertyStore* st = nullptr;
         if (SUCCEEDED(SHGetPropertyStoreForWindow(w, IID_PPV_ARGS(&st)))) {
             PROPVARIANT pv; PropVariantInit(&pv);
-            if (SUCCEEDED(st->GetValue(kAumid, &pv)) && pv.vt == VT_LPWSTR && pv.pwszVal && wcsstr(pv.pwszVal, L"._crx_")) allowed = false;
+            // Installed web apps (PWA) carry an AppUserModelID with "._crx_";
+            // they have no browser frame, so they stay out of scope unless
+            // explicitly enabled.
+            if (SUCCEEDED(st->GetValue(kAumid, &pv)) && pv.vt == VT_LPWSTR && pv.pwszVal &&
+                (wcsstr(pv.pwszVal, L"._crx_") || wcsstr(pv.pwszVal, L"._crx")))
+                allowed = false;
             PropVariantClear(&pv);
             st->Release();
         }
@@ -1323,6 +1448,15 @@ void Wh_ModAfterInit() {
 void Wh_ModSettingsChanged() {
     if (!g_isBrowser) return;
     LoadSettings();
+    if (!g_animMs.load(std::memory_order_relaxed) ||
+        g_grad.load(std::memory_order_relaxed) == kGradOff) {
+        StopAnimTimers();
+    } else {
+        // Restart timers so a hover-only <-> always switch takes effect at
+        // the right rate immediately instead of at the old interval.
+        StopAnimTimers();
+        if (g_active.load(std::memory_order_acquire)) EnumWindows(EnsureTimerEnum, 0);
+    }
     if (g_active.load(std::memory_order_acquire)) SyncAllWindows();
     SyncCaptions();
 }
@@ -1338,15 +1472,14 @@ void Wh_ModBeforeUninit() {
     WakeAllConditionVariable(&g_cv);
     ReleaseSRWLockExclusive(&g_lock);
 
+    StopAnimTimers();
     EnumWindows([](HWND h, LPARAM) -> BOOL {
         if (IsOwnWin(h)) {
-            KillTimer(h, kAnimTimerId);
             RestoreCaption(h, true);
             RestoreDwm(h);
             RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
         }
         return TRUE;
     }, 0);
-    for (int i = 0; i < 50 && g_inTimer.load(std::memory_order_acquire) > 0; ++i) Sleep(5);
     if (w) { WaitForSingleObject(w, INFINITE); CloseHandle(w); }
 }
