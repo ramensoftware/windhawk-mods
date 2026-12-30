@@ -8773,7 +8773,6 @@ static bool ShouldAttachProcessName(const wchar_t *exePathOrName,
       L"TextInputHost.exe",    L"CredentialUIBroker.exe",
       L"msedgewebview2.exe",   L"backgroundTaskHost.exe",
       L"smartscreen.exe",      L"SecurityHealthSystray.exe",
-      L"PrevHost.exe",
       L"userinit.exe",         L"ShellHost.exe",
       L"ApplicationFrameHost.exe", L"RunOnce.exe",
       L"rundll32.exe",         L"regsvr32.exe",
@@ -17105,286 +17104,10 @@ static constexpr GUID kIidIExtractImage2 = {
     0x953bb1ee, 0x93b4, 0x11d1, {0x98, 0xa3, 0x00, 0xc0, 0x4f, 0xb6, 0x87, 0xda}};
 static constexpr GUID kIidIPreviewHandler = {
     0x8895b1c6, 0xb41f, 0x4c1c, {0xa5, 0x62, 0x0d, 0x56, 0x42, 0x50, 0x83, 0x6f}};
-static constexpr GUID kIidIInitializeWithFile = {
-    0xb7d14566, 0x0509, 0x4cce, {0xa7, 0x1f, 0x0a, 0x55, 0x42, 0x33, 0xbd, 0x9b}};
-static constexpr GUID kIidIInitializeWithItem = {
-    0x7f73be3f, 0xfb79, 0x493c, {0xa6, 0xc7, 0x7e, 0xe1, 0x4e, 0x24, 0x58, 0x41}};
-static constexpr GUID kIidIInitializeWithStream = {
-    0xb824b49d, 0x22ac, 0x4161, {0xac, 0x8a, 0x99, 0x16, 0xe8, 0xfa, 0x3f, 0x7f}};
 static constexpr GUID kBhidThumbnailHandler = {
     0x7b2e650a, 0x8e20, 0x4f4a, {0xb0, 0x9e, 0x65, 0x97, 0xaf, 0xc7, 0x2f, 0xb0}};
 static constexpr GUID kBhidStream = {
     0x1cebb3ab, 0x7c10, 0x499a, {0xa4, 0x17, 0x92, 0xca, 0x16, 0xc4, 0xcb, 0x83}};
-
-struct HiddenPreviewStreamEntry {
-  const void *streamPtr = nullptr;
-  ULONGLONG expiresMs = 0;
-};
-static SRWLOCK g_hiddenStreamLock = SRWLOCK_INIT;
-static HiddenPreviewStreamEntry g_hiddenStreamRing[32]{};
-static size_t g_hiddenStreamCursor = 0;
-
-static void RecordHiddenLockedStreamIfMatch(const std::wstring &path,
-                                            IUnknown *streamUnk) {
-  if (!streamUnk || path.empty() || !ShouldHideLockedThumbnailAndPreview(path)) {
-    return;
-  }
-  const ULONGLONG expires = GetTickCount64() + 10000;
-  SrwExclusiveGuard g(&g_hiddenStreamLock);
-  for (auto &e : g_hiddenStreamRing) {
-    if (e.streamPtr == streamUnk) {
-      e.expiresMs = expires;
-      return;
-    }
-  }
-  g_hiddenStreamRing[g_hiddenStreamCursor % ARRAYSIZE(g_hiddenStreamRing)] = {
-      streamUnk, expires};
-  ++g_hiddenStreamCursor;
-}
-
-static bool IsTrackedHiddenLockedStream(IStream *pStm) {
-  if (!pStm) return false;
-  const ULONGLONG now = GetTickCount64();
-  {
-    SrwSharedGuard g(&g_hiddenStreamLock);
-    for (const auto &e : g_hiddenStreamRing) {
-      if (e.streamPtr == pStm && now < e.expiresMs) {
-        return true;
-      }
-    }
-  }
-  STATSTG stg{};
-  if (SUCCEEDED(pStm->Stat(&stg, STATFLAG_DEFAULT)) && stg.pwcsName) {
-    std::wstring stgName = stg.pwcsName;
-    CoTaskMemFree(stg.pwcsName);
-    if (ShouldHideLockedThumbnailAndPreview(stgName)) {
-      return true;
-    }
-    const std::wstring leaf = GetLeafName(stgName);
-    if (!leaf.empty()) {
-      RefreshProcLockedCacheIfNeeded();
-      std::vector<std::wstring> matches;
-      {
-        SrwSharedGuard g(&g_procCacheLock);
-        for (const auto &entry : g_procCachedPaths) {
-          if (_wcsicmp(GetLeafName(entry).c_str(), leaf.c_str()) == 0) {
-            matches.push_back(entry);
-          }
-        }
-      }
-      for (const auto &cand : matches) {
-        if (ShouldHideLockedThumbnailAndPreview(cand)) {
-          return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-
-class LockerPreviewHandlerProxy final : public IPreviewHandler,
-                                        public IInitializeWithFile,
-                                        public IInitializeWithItem,
-                                        public IInitializeWithStream {
-public:
-  explicit LockerPreviewHandlerProxy(IUnknown *inner) : m_inner(inner) {
-    if (m_inner) m_inner->AddRef();
-    OnComObjectConstructed();
-  }
-  ~LockerPreviewHandlerProxy() {
-    if (m_inner) m_inner->Release();
-    OnComObjectDestroyed();
-  }
-
-  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppv) override {
-    if (!ppv) return E_POINTER;
-    *ppv = nullptr;
-    if (IsEqualIID(riid, IID_IUnknown)) {
-      *ppv = static_cast<IPreviewHandler *>(this);
-      AddRef();
-      return S_OK;
-    }
-    if (IsEqualIID(riid, kIidIPreviewHandler)) {
-      ComPtr<IUnknown> chk;
-      if (!m_inner ||
-          FAILED(m_inner->QueryInterface(riid, (void **)chk.GetAddressOf()))) {
-        return E_NOINTERFACE;
-      }
-      *ppv = static_cast<IPreviewHandler *>(this);
-      AddRef();
-      return S_OK;
-    }
-    if (IsEqualIID(riid, kIidIInitializeWithFile)) {
-      ComPtr<IUnknown> chk;
-      if (!m_inner ||
-          FAILED(m_inner->QueryInterface(riid, (void **)chk.GetAddressOf()))) {
-        return E_NOINTERFACE;
-      }
-      *ppv = static_cast<IInitializeWithFile *>(this);
-      AddRef();
-      return S_OK;
-    }
-    if (IsEqualIID(riid, kIidIInitializeWithItem)) {
-      ComPtr<IUnknown> chk;
-      if (!m_inner ||
-          FAILED(m_inner->QueryInterface(riid, (void **)chk.GetAddressOf()))) {
-        return E_NOINTERFACE;
-      }
-      *ppv = static_cast<IInitializeWithItem *>(this);
-      AddRef();
-      return S_OK;
-    }
-    if (IsEqualIID(riid, kIidIInitializeWithStream)) {
-      ComPtr<IUnknown> chk;
-      if (!m_inner ||
-          FAILED(m_inner->QueryInterface(riid, (void **)chk.GetAddressOf()))) {
-        return E_NOINTERFACE;
-      }
-      *ppv = static_cast<IInitializeWithStream *>(this);
-      AddRef();
-      return S_OK;
-    }
-    return m_inner ? m_inner->QueryInterface(riid, ppv) : E_NOINTERFACE;
-  }
-
-  ULONG STDMETHODCALLTYPE AddRef() override {
-    return (ULONG)InterlockedIncrement(&m_ref);
-  }
-
-  ULONG STDMETHODCALLTYPE Release() override {
-    LONG r = InterlockedDecrement(&m_ref);
-    if (r == 0) delete this;
-    return (ULONG)r;
-  }
-
-  HRESULT STDMETHODCALLTYPE Initialize(LPCWSTR pszFilePath,
-                                       DWORD grfMode) override {
-    if (pszFilePath && ShouldHideLockedThumbnailAndPreview(pszFilePath)) {
-      m_blocked = true;
-      return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
-    }
-    m_blocked = false;
-    ComPtr<IInitializeWithFile> initFile;
-    if (!m_inner || FAILED(m_inner->QueryInterface(
-                        kIidIInitializeWithFile,
-                        (void **)initFile.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return initFile->Initialize(pszFilePath, grfMode);
-  }
-
-  HRESULT STDMETHODCALLTYPE Initialize(IShellItem *psi,
-                                       DWORD grfMode) override {
-    const std::wstring itemPath = GetShellItemFilePathSafe(psi);
-    if (!itemPath.empty() && ShouldHideLockedThumbnailAndPreview(itemPath)) {
-      m_blocked = true;
-      return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
-    }
-    m_blocked = false;
-    ComPtr<IInitializeWithItem> initItem;
-    if (!m_inner || FAILED(m_inner->QueryInterface(
-                        kIidIInitializeWithItem,
-                        (void **)initItem.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return initItem->Initialize(psi, grfMode);
-  }
-
-  HRESULT STDMETHODCALLTYPE Initialize(IStream *pstream,
-                                       DWORD grfMode) override {
-    if (IsTrackedHiddenLockedStream(pstream)) {
-      m_blocked = true;
-      return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
-    }
-    m_blocked = false;
-    ComPtr<IInitializeWithStream> initStm;
-    if (!m_inner || FAILED(m_inner->QueryInterface(
-                        kIidIInitializeWithStream,
-                        (void **)initStm.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return initStm->Initialize(pstream, grfMode);
-  }
-
-  HRESULT STDMETHODCALLTYPE SetWindow(HWND hwnd, const RECT *prc) override {
-    if (m_blocked) return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
-    ComPtr<IPreviewHandler> ph;
-    if (!m_inner ||
-        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
-                                       (void **)ph.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return ph->SetWindow(hwnd, prc);
-  }
-
-  HRESULT STDMETHODCALLTYPE SetRect(const RECT *prc) override {
-    if (m_blocked) return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
-    ComPtr<IPreviewHandler> ph;
-    if (!m_inner ||
-        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
-                                       (void **)ph.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return ph->SetRect(prc);
-  }
-
-  HRESULT STDMETHODCALLTYPE DoPreview() override {
-    if (m_blocked) return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
-    ComPtr<IPreviewHandler> ph;
-    if (!m_inner ||
-        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
-                                       (void **)ph.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return ph->DoPreview();
-  }
-
-  HRESULT STDMETHODCALLTYPE Unload() override {
-    m_blocked = false;
-    ComPtr<IPreviewHandler> ph;
-    if (!m_inner ||
-        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
-                                       (void **)ph.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return ph->Unload();
-  }
-
-  HRESULT STDMETHODCALLTYPE SetFocus() override {
-    ComPtr<IPreviewHandler> ph;
-    if (!m_inner ||
-        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
-                                       (void **)ph.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return ph->SetFocus();
-  }
-
-  HRESULT STDMETHODCALLTYPE QueryFocus(HWND *phwnd) override {
-    ComPtr<IPreviewHandler> ph;
-    if (!m_inner ||
-        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
-                                       (void **)ph.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return ph->QueryFocus(phwnd);
-  }
-
-  HRESULT STDMETHODCALLTYPE TranslateAccelerator(MSG *pmsg) override {
-    ComPtr<IPreviewHandler> ph;
-    if (!m_inner ||
-        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
-                                       (void **)ph.GetAddressOf()))) {
-      return E_NOINTERFACE;
-    }
-    return ph->TranslateAccelerator(pmsg);
-  }
-
-private:
-  LONG m_ref = 1;
-  IUnknown *m_inner = nullptr;
-  bool m_blocked = false;
-};
 
 using FnThumbnailCacheGetThumbnail = HRESULT(STDMETHODCALLTYPE *)(
     IThumbnailCache *This, IShellItem *pShellItem, UINT cxyRequestedThumbSize,
@@ -17394,19 +17117,10 @@ using FnShellItemImageFactoryGetImage = HRESULT(STDMETHODCALLTYPE *)(
     IShellItemImageFactory *This, SIZE size, SIIGBF flags, HBITMAP *phbm);
 using FnShellItemBindToHandler = HRESULT(STDMETHODCALLTYPE *)(
     IShellItem *This, IBindCtx *pbc, REFGUID bhid, REFIID riid, void **ppv);
-using FnSHCreateStreamOnFileEx = HRESULT(WINAPI *)(
-    LPCWSTR pszFile, DWORD grfMode, DWORD dwAttributes, BOOL fCreate,
-    IStream *pstmTemplate, IStream **ppstm);
-using FnSHCreateStreamOnFileW = HRESULT(WINAPI *)(LPCWSTR pszFile, DWORD grfMode,
-                                                  IStream **ppstm);
 
 static FnThumbnailCacheGetThumbnail OrigThumbnailCacheGetThumbnail = nullptr;
 static FnShellItemImageFactoryGetImage OrigShellItemImageFactoryGetImage = nullptr;
 static FnShellItemBindToHandler OrigShellItemBindToHandler = nullptr;
-static FnSHCreateStreamOnFileEx OrigShlwapiCreateStreamEx = nullptr;
-static FnSHCreateStreamOnFileEx OrigShcoreCreateStreamEx = nullptr;
-static FnSHCreateStreamOnFileW OrigShlwapiCreateStreamW = nullptr;
-static FnSHCreateStreamOnFileW OrigShcoreCreateStreamW = nullptr;
 
 static HRESULT STDMETHODCALLTYPE Hook_IThumbnailCache_GetThumbnail(
     IThumbnailCache *This, IShellItem *pShellItem, UINT cxyRequestedThumbSize,
@@ -17458,85 +17172,21 @@ static HRESULT STDMETHODCALLTYPE Hook_IShellItem_BindToHandler(
                           IsEqualIID(riid, kIidIThumbnailProvider) ||
                           IsEqualIID(riid, kIidIExtractImage) ||
                           IsEqualIID(riid, kIidIExtractImage2);
-  const bool isStreamReq =
-      IsEqualGUID(bhid, kBhidStream) && !t_bypassThumbBlock &&
-      !g_unloading.load(std::memory_order_relaxed) &&
-      g_procPathCacheCount.load(std::memory_order_acquire) > 0;
-  std::wstring itemPath;
-  if ((isPreviewReq || isThumbReq) && !t_bypassThumbBlock &&
-      !g_unloading.load(std::memory_order_relaxed) && This) {
-    itemPath = GetShellItemFilePathSafe(This);
+  const bool isStreamReq = IsEqualGUID(bhid, kBhidStream) && !t_bypassOpenHook;
+  if ((isPreviewReq || isThumbReq || isStreamReq) && !t_bypassThumbBlock &&
+      !g_unloading.load(std::memory_order_relaxed) && This &&
+      g_procPathCacheCount.load(std::memory_order_acquire) > 0) {
+    const std::wstring itemPath = GetShellItemFilePathSafe(This);
     if (!itemPath.empty() && ShouldHideLockedThumbnailAndPreview(itemPath)) {
       if (ppv) *ppv = nullptr;
-      return isPreviewReq ? HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED)
-                          : WTS_E_FAILEDEXTRACTION;
+      return (isPreviewReq || isStreamReq)
+                 ? HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED)
+                 : WTS_E_FAILEDEXTRACTION;
     }
   }
-  const HRESULT hr =
-      OrigShellItemBindToHandler
-          ? OrigShellItemBindToHandler(This, pbc, bhid, riid, ppv)
-          : E_FAIL;
-  if (SUCCEEDED(hr) && isStreamReq && ppv && *ppv && This) {
-    if (itemPath.empty()) itemPath = GetShellItemFilePathSafe(This);
-    RecordHiddenLockedStreamIfMatch(itemPath, reinterpret_cast<IUnknown *>(*ppv));
-  }
-  return hr;
-}
-
-static HRESULT WINAPI Hook_Shlwapi_SHCreateStreamOnFileEx(
-    LPCWSTR pszFile, DWORD grfMode, DWORD dwAttributes, BOOL fCreate,
-    IStream *pstmTemplate, IStream **ppstm) {
-  const HRESULT hr =
-      OrigShlwapiCreateStreamEx
-          ? OrigShlwapiCreateStreamEx(pszFile, grfMode, dwAttributes, fCreate,
-                                      pstmTemplate, ppstm)
-          : E_FAIL;
-  if (SUCCEEDED(hr) && pszFile && ppstm && *ppstm &&
-      g_procPathCacheCount.load(std::memory_order_acquire) > 0) {
-    RecordHiddenLockedStreamIfMatch(pszFile, *ppstm);
-  }
-  return hr;
-}
-
-static HRESULT WINAPI Hook_Shcore_SHCreateStreamOnFileEx(
-    LPCWSTR pszFile, DWORD grfMode, DWORD dwAttributes, BOOL fCreate,
-    IStream *pstmTemplate, IStream **ppstm) {
-  const HRESULT hr =
-      OrigShcoreCreateStreamEx
-          ? OrigShcoreCreateStreamEx(pszFile, grfMode, dwAttributes, fCreate,
-                                     pstmTemplate, ppstm)
-          : E_FAIL;
-  if (SUCCEEDED(hr) && pszFile && ppstm && *ppstm &&
-      g_procPathCacheCount.load(std::memory_order_acquire) > 0) {
-    RecordHiddenLockedStreamIfMatch(pszFile, *ppstm);
-  }
-  return hr;
-}
-
-static HRESULT WINAPI Hook_Shlwapi_SHCreateStreamOnFileW(LPCWSTR pszFile,
-                                                         DWORD grfMode,
-                                                         IStream **ppstm) {
-  const HRESULT hr = OrigShlwapiCreateStreamW
-                         ? OrigShlwapiCreateStreamW(pszFile, grfMode, ppstm)
-                         : E_FAIL;
-  if (SUCCEEDED(hr) && pszFile && ppstm && *ppstm &&
-      g_procPathCacheCount.load(std::memory_order_acquire) > 0) {
-    RecordHiddenLockedStreamIfMatch(pszFile, *ppstm);
-  }
-  return hr;
-}
-
-static HRESULT WINAPI Hook_Shcore_SHCreateStreamOnFileW(LPCWSTR pszFile,
-                                                        DWORD grfMode,
-                                                        IStream **ppstm) {
-  const HRESULT hr = OrigShcoreCreateStreamW
-                         ? OrigShcoreCreateStreamW(pszFile, grfMode, ppstm)
-                         : E_FAIL;
-  if (SUCCEEDED(hr) && pszFile && ppstm && *ppstm &&
-      g_procPathCacheCount.load(std::memory_order_acquire) > 0) {
-    RecordHiddenLockedStreamIfMatch(pszFile, *ppstm);
-  }
-  return hr;
+  return OrigShellItemBindToHandler
+             ? OrigShellItemBindToHandler(This, pbc, bhid, riid, ppv)
+             : E_FAIL;
 }
 
 static void InitExplorerThumbAndPreviewHooks() {
@@ -17577,37 +17227,6 @@ static void InitExplorerThumbAndPreviewHooks() {
       }
     }
   }
-
-  HMODULE hShlwapi = GetModuleHandleW(L"shlwapi.dll");
-  HMODULE hShcore = GetModuleHandleW(L"shcore.dll");
-  void *pEx1 = hShlwapi
-                   ? (void *)GetProcAddress(hShlwapi, "SHCreateStreamOnFileEx")
-                   : nullptr;
-  void *pEx2 = hShcore
-                   ? (void *)GetProcAddress(hShcore, "SHCreateStreamOnFileEx")
-                   : nullptr;
-  if (pEx1 && !OrigShlwapiCreateStreamEx) {
-    Wh_SetFunctionHook(pEx1, (void *)Hook_Shlwapi_SHCreateStreamOnFileEx,
-                       (void **)&OrigShlwapiCreateStreamEx);
-  }
-  if (pEx2 && pEx2 != pEx1 && !OrigShcoreCreateStreamEx) {
-    Wh_SetFunctionHook(pEx2, (void *)Hook_Shcore_SHCreateStreamOnFileEx,
-                       (void **)&OrigShcoreCreateStreamEx);
-  }
-  void *pW1 = hShlwapi
-                  ? (void *)GetProcAddress(hShlwapi, "SHCreateStreamOnFileW")
-                  : nullptr;
-  void *pW2 = hShcore
-                  ? (void *)GetProcAddress(hShcore, "SHCreateStreamOnFileW")
-                  : nullptr;
-  if (pW1 && !OrigShlwapiCreateStreamW) {
-    Wh_SetFunctionHook(pW1, (void *)Hook_Shlwapi_SHCreateStreamOnFileW,
-                       (void **)&OrigShlwapiCreateStreamW);
-  }
-  if (pW2 && pW2 != pW1 && !OrigShcoreCreateStreamW) {
-    Wh_SetFunctionHook(pW2, (void *)Hook_Shcore_SHCreateStreamOnFileW,
-                       (void **)&OrigShcoreCreateStreamW);
-  }
 }
 
 static HRESULT InvokeCoCreateInstanceHooked(FnCoCreateInstance origFn,
@@ -17627,22 +17246,6 @@ static HRESULT InvokeCoCreateInstanceHooked(FnCoCreateInstance origFn,
     } else if (!g_aamHooked.load(std::memory_order_relaxed) &&
                IsEqualCLSID(rclsid, kClsidAppActMgrGlobal)) {
       TryHookAppActivationManagerFromUnknown(reinterpret_cast<IUnknown *>(*ppv));
-    } else if ((g_isExplorerProcess.load(std::memory_order_relaxed) ||
-                g_isPrevHostProcess.load(std::memory_order_relaxed)) &&
-               (IsEqualIID(riid, kIidIPreviewHandler) ||
-                IsEqualIID(riid, kIidIInitializeWithFile) ||
-                IsEqualIID(riid, kIidIInitializeWithItem) ||
-                IsEqualIID(riid, kIidIInitializeWithStream))) {
-      IUnknown *rawUnk = reinterpret_cast<IUnknown *>(*ppv);
-      auto *proxy = new (std::nothrow) LockerPreviewHandlerProxy(rawUnk);
-      if (proxy) {
-        void *wrapped = nullptr;
-        if (SUCCEEDED(proxy->QueryInterface(riid, &wrapped)) && wrapped) {
-          rawUnk->Release();
-          *ppv = wrapped;
-        }
-        proxy->Release();
-      }
     }
   }
   return hr;
