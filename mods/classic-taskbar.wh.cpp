@@ -5608,7 +5608,7 @@ HRESULT WINAPI GetRect(void* self,void* group,void* item,RECT* rect) {
 }
 }
 void AppendBand(Suite::HookList& batch) {
-    // taskbar.dll
+
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(protected: void __cdecl CTaskBand::_HandleGetMinRect(struct HWND__ *,struct tagPOINTS *))"},
@@ -5657,7 +5657,7 @@ void AppendBand(Suite::HookList& batch) {
 }
 
 void AppendIconStorage(Suite::HookList& batch) {
-    // taskbar.dll
+
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(public: virtual bool __cdecl IconContainer::IsStorageRecreationRequired(class CCoSimpleArray<unsigned int,4294967294,class CSimpleArrayStandardCompareHelper<unsigned int> > const &,enum IconContainerFlags))"},
@@ -17537,7 +17537,7 @@ void HandleLoadedModuleIfExplorerPatcher(HMODULE module) {
 
 bool unavailable = false;
 void AppendLegacy(Suite::HookList& batch) {
-    // explorer.exe
+
     WindhawkUtils::SYMBOL_HOOK explorerExeHooks[] = {
         {
             {LR"(private: unsigned int __cdecl ClockButton::UpdateTextStringsIfNecessary(bool *))"},
