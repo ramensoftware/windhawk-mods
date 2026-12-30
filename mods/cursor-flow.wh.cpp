@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              cursor-flow
 // @name            Cursor Flow
-// @description     Adds motion blur to your cursor with adjustable trails and support for custom cursor images.
-// @version         1.0.3
+// @description     Adds directional motion blur to the Windows pointer, a custom image or a cursor app’s overlay.
+// @version         1.0.4
 // @author          The Unnamed
 // @github          https://github.com/NotTheUnnamed
 // @homepage        https://github.com/NotTheUnnamed/Cursor-Flow
@@ -15,17 +15,30 @@
 /*
 # Cursor Flow
 
-Move your mouse and the blur follows the path you took. Turn off other cursor
-blur mods first so you don't end up with two trails.
+Move the pointer in a tight circle. The blur bends with it and disappears
+as soon as the last movement leaves the exposure. Turn off other cursor
+blur mods first so you only see one effect.
 
-If you're happy with the pointer Windows shows, [Pointer Afterimage Motion Blur](https://windhawk.net/mods/pointer-afterimage-motion-blur)
-already follows it. Cursor Flow is for when your cursor app draws something
-else. You can use the app's overlay or a matching image as the trail itself.
-Unlike a ribbon or a decorative mouse trail, the blur keeps your cursor's shape.
+[Pointer Afterimage Motion Blur](https://windhawk.net/mods/pointer-afterimage-motion-blur)
+inspired this mod. Cursor Flow can also use a transparent image or the
+window of a cursor app. That keeps the shape and colors you see even
+when Windows reports a different pointer.
 
-Pick **Motion blur**, **Gaussian blur**, **Box blur** or **Motion + Gaussian**
-in Settings. Adjust **Blur strength** to change how much of the path gets
-filled in or how soft the edges look.
+## Dial in the motion
+
+Start with **Motion blur** and **Continuous**. Each frame combines the
+cursor's pixels along the path you just took. **Exposure** controls how
+much time you see. **Maximum blur length** limits fast flicks.
+
+- **Crisp** — 12 ms exposure, 72 px maximum, 45% opacity.
+- **Smooth** — 24 ms, 144 px, 55% opacity. Keep **Pointer gap** at 0.
+- **Soft edges** — try **Motion + Gaussian** with 15% edge softness.
+  For separate cursor copies, choose **Afterimages**.
+
+Upgrading from 1.0.3 keeps your saved values. If the effect feels long
+or detached, start with the Smooth values above.
+
+## Hiding the pointer
 
 **Hide Windows cursor during fast movement** is off by default. If you turn
 it on, the Windows pointer hides above 2,500 pixels per second while the trail
@@ -66,6 +79,82 @@ and use a matching transparent PNG or CUR.
 
 // ==WindhawkModSettings==
 /*
+- blurType: motion
+  $name: Blur type
+  $description: Motion follows the direction of travel. Motion + Gaussian also softens the edges. The last two options soften individual afterimages.
+  $options:
+  - motion: Motion blur
+  - combined: Motion + Gaussian
+  - gaussian: Gaussian afterimages
+  - box: Box-filtered afterimages
+- style: film
+  $name: Style
+  $description: Continuous blends the path. Comet keeps the older part brighter. Afterimages leaves separate copies.
+  $options:
+  - film: Continuous
+  - comet: Comet
+  - ghost: Afterimages
+- durationMs: 24
+  $name: Exposure (ms)
+  $description: 4–300. How much recent movement to show. Try 12 for a quick flick, 24 for everyday use or 40 for a longer sweep.
+- maxLength: 144
+  $name: Maximum blur length (px)
+  $description: 8–1024. Caps the distance along a continuous blur, including turns. Lower it if fast flicks stretch too far.
+- opacity: 55
+  $name: Opacity (%)
+  $description: 0–100. Limits the visibility of the blur. Zero turns off rendering and pointer hiding.
+- blurStrength: 100
+  $name: Blur strength (%)
+  $description: 1–125. Higher values keep fast strokes visible as the cursor spreads over more pixels. For Gaussian or box afterimages this controls softness. Zero gives plain afterimages.
+- shutterCurve: smooth
+  $name: Shutter profile
+  $description: Smooth stays bright near the pointer. Linear starts fading immediately. Uniform gives equal weight from start to finish.
+  $options:
+  - smooth: Smooth
+  - linear: Linear
+  - uniform: Uniform
+- falloff: 150
+  $name: Fade speed (%)
+  $description: 50–350. Increase to fade older positions faster. Uniform ignores this setting.
+- edgeSoftness: 15
+  $name: Edge softness (%)
+  $description: 0–100. Only for Motion + Gaussian. Lower values keep the cursor outline sharp without shortening the blur.
+- headGap: 0
+  $name: Pointer gap (px)
+  $description: 0–100. Skip positions close to the visible pointer. Leave at zero for a connected blur.
+- samples: 10
+  $name: Maximum afterimages
+  $description: 4–48. Only for separate copies. Continuous motion automatically fills the path.
+- minSpeed: 180
+  $name: Start blurring at (px/s)
+  $description: 0–10000. Raise this to keep the pointer clear while aiming or selecting text.
+- fullSpeed: 1800
+  $name: Full opacity at (px/s)
+  $description: 1–30000. Opacity builds between the start speed and this speed. Set above the start speed.
+- hideWhenFast: false
+  $name: Hide Windows cursor during fast movement
+  $description: Only for the Windows pointer. Restores your saved scheme when you slow down. Leave off with Mouse Cursor Themes, Cursor Theme Sync, Language Cursor or other apps that replace Windows pointers.
+- hideSpeed: 2500
+  $name: Hide above speed (px/s)
+  $description: 500–30000. Raise this if the pointer hides too often. It returns when you slow down to about half that speed or stop.
+- tipOpacity: 30
+  $name: Pointer detail while hidden (%)
+  $description: 0–100. Adds the cursor shape at the front of the blur while the Windows pointer is hidden. Zero shows only the blur.
+- scale: 100
+  $name: Blur image size (%)
+  $description: 25–300. Scales the image around the click point. The real pointer stays the same size.
+- tint: "FFFFFF"
+  $name: Tint color (RRGGBB)
+  $description: Six hex digits. For example, 76CFFF gives a light blue tint.
+- tintStrength: 0
+  $name: Tint strength (%)
+  $description: 0–100. Zero keeps the original colors. At 100 only the tint and the original transparency remain.
+- maxFps: 120
+  $name: Maximum frame rate (FPS)
+  $description: 24–240. Match your display or try 60 to reduce CPU use. Motion is sampled between frames.
+- pixelBudget: 350000
+  $name: Maximum overlay area (pixels)
+  $description: 40000–1500000. Older movement is dropped first. Increase if a large cursor gets cut short on diagonal flicks.
 - sourceMode: auto
   $name: Cursor source
   $options:
@@ -84,7 +173,7 @@ and use a matching transparent PNG or CUR.
   $description: If off, capture starts only when Windows grants borderless access and accepts the session setting.
 - captureFps: 45
   $name: Overlay sampling FPS
-  $description: 10–60. The cursor image can update more slowly than the trail.
+  $description: 10–60. Limits how often the image is captured. Movement still follows the pointer at the blur frame rate.
 - overlayCrop: 192
   $name: External cursor capture area (pixels)
   $description: 64–384. Increase this if the edges of your custom cursor are missing.
@@ -95,9 +184,11 @@ and use a matching transparent PNG or CUR.
   $name: Custom cursor file path
   $description: Absolute local path to PNG, CUR, ANI (first frame), ICO or WIC-compatible image. PNG with transparency is recommended.
 - hotspotX: 0
-  $name: Image hotspot X (pixels, PNG)
+  $name: PNG hotspot X (px)
+  $description: Distance from the left edge to the click point. CUR files use their embedded hotspot.
 - hotspotY: 0
-  $name: Image hotspot Y (pixels, PNG)
+  $name: PNG hotspot Y (px)
+  $description: Distance from the top edge to the click point.
 - reloadImage: false
   $name: Reload custom image when file changes
 - fallback: none
@@ -105,57 +196,6 @@ and use a matching transparent PNG or CUR.
   $options:
   - none: No trail (safe default)
   - dot: Soft dot
-- blurType: combined
-  $name: Blur type
-  $options:
-  - combined: Motion + Gaussian
-  - motion: Motion blur
-  - gaussian: Gaussian blur
-  - box: Box blur
-- blurStrength: 115
-  $name: Blur strength (%)
-  $description: 0–125. Motion blur fills the path up to 100. Go above 100 for softer edges with Motion + Gaussian, Gaussian or Box blur. Zero gives plain afterimages.
-- style: film
-  $name: Trail style
-  $options:
-  - film: Smooth cinematic blur
-  - ghost: Distinct afterimages
-  - comet: Longer fading comet
-- durationMs: 42
-  $name: Persistence (ms)
-  $description: 20-300. Higher values retain older positions.
-- samples: 30
-  $name: Maximum afterimages
-  $description: 4-48. Higher density is smoother but costs more CPU.
-- opacity: 55
-  $name: Trail opacity (%)
-- falloff: 170
-  $name: Fade curve (%)
-  $description: 50-350. Larger values fade older afterimages faster.
-- minSpeed: 180
-  $name: Minimum speed (pixels/second)
-- fullSpeed: 1800
-  $name: Full-strength speed (pixels/second)
-- hideWhenFast: false
-  $name: Hide Windows cursor during fast movement
-  $description: Reloads your saved Windows scheme when you slow down. Leave off with Mouse Cursor Themes, Cursor Theme Sync, Language Cursor or other apps that replace Windows pointers.
-- hideSpeed: 2500
-  $name: Hide above speed (pixels/second)
-  $description: 500–30000. Raise this if the pointer hides too often. The pointer returns when you slow down to about half that speed or stop.
-- scale: 100
-  $name: Trail cursor scale (%)
-- headGap: 5
-  $name: Clear space around real pointer (pixels)
-- tint: "FFFFFF"
-  $name: Tint color (RRGGBB)
-- tintStrength: 0
-  $name: Tint strength (%)
-- maxFps: 90
-  $name: Maximum trail FPS
-  $description: 24–240. Try 45 or 60 to reduce CPU use.
-- pixelBudget: 350000
-  $name: Maximum trail surface pixels
-  $description: 40000-1500000. Prevents costly oversized overlay updates.
 - pauseFullscreen: true
   $name: Pause for fullscreen applications
 - excludedProcesses: ""
@@ -243,7 +283,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 namespace flow {
 using std::clamp;
 constexpr int kMaxSprite = 384;
-constexpr int kHistory = 128;
+constexpr int kHistory = 256;
 constexpr int kMaxStamps = 48;
 using Pixel = uint32_t; // premultiplied BGRA in little-endian memory
 
@@ -272,18 +312,37 @@ inline Pixel over(Pixel d, Pixel s, unsigned weight) {
                 std::min(255u, a + mul255(channel(d, 24), inv)));
 }
 
+// Windhawk's Clang maps these four BGRA lanes to native SIMD instructions
+// on x86, x64 and ARM64.
+using Bytes = uint8_t __attribute__((vector_size(4)));
+using Light = float __attribute__((vector_size(16)));
+
+struct Span {
+    int left, right;
+};
+
 struct Sprite {
     int w = 0, h = 0, hx = 0, hy = 0;
     std::vector<Pixel> px;
+
+    // Cache the expanded channels and the nontransparent span of each row
+    // once per image. Large cursors keep their full-resolution tip in px.
+    int step = 1;
+    std::vector<Light> color;
+    std::vector<Span> spans;
+
+    int width() const { return (w + step - 1) / step; }
+    int height() const { return (h + step - 1) / step; }
 };
 
 using Image = std::shared_ptr<const Sprite>;
 
 struct Sample {
     double t = 0, x = 0, y = 0, energy = 0;
-    Image image;
 };
 
+// Store geometry independently of the current cursor. A shape change updates
+// the whole sweep at once and a long exposure never retains old capture frames.
 struct History {
     std::array<Sample, kHistory> entries{};
     int head = 0, count = 0;
@@ -293,104 +352,64 @@ struct History {
     }
 
     void clear() {
-        for (int i = 0; i < count; ++i) {
-            entries[(head + i) % kHistory] = {};
-        }
         head = count = 0;
     }
 
-    void push(Sample s) {
-        if (count && s.t <= at(count - 1).t) {
-            s.t = at(count - 1).t + 0.000001;
+    void push(Sample point) {
+        if (count && point.t <= at(count - 1).t) {
+            return;
         }
-        if (count == kHistory) {
-            entries[head] = std::move(s);
-            head = (head + 1) % kHistory;
-        } else {
-            entries[(head + count) % kHistory] = std::move(s);
+        entries[(head + count) % kHistory] = point;
+        if (count < kHistory) {
             ++count;
+        } else {
+            head = (head + 1) % kHistory;
         }
     }
 
     void prune(double cutoff) {
+        // Keep one point outside the shutter so we can clip the first segment.
         while (count > 1 && at(1).t < cutoff) {
-            entries[head] = {};
             head = (head + 1) % kHistory;
             --count;
         }
     }
-
-    Sample interpolate(double t, double shutter) const {
-        if (!count) {
-            return {};
-        }
-        if (t <= at(0).t) {
-            return at(0);
-        }
-        if (t >= at(count - 1).t) {
-            return at(count - 1);
-        }
-        for (int i = 1; i < count; ++i) {
-            const auto& b = at(i);
-            if (t > b.t) {
-                continue;
-            }
-            const auto& previous = at(i - 1);
-            double f = std::clamp((t - previous.t) / (b.t - previous.t), 0.0, 1.0);
-            if (shutter < 1.0) {
-                const double nearest = f < .5 ? 0.0 : 1.0;
-                f = nearest + (f - nearest) * shutter;
-            }
-            return {t, previous.x + (b.x - previous.x) * f, previous.y + (b.y - previous.y) * f,
-                    previous.energy + (b.energy - previous.energy) * f,
-                    f < 0.5 ? previous.image : b.image};
-        }
-        return at(count - 1);
-    }
-};
-
-struct Stamp {
-    int x = 0, y = 0;
-    unsigned alpha = 0;
-    Image image;
 };
 
 struct Bounds {
     int l = 0, t = 0, r = 0, b = 0;
-    bool valid = false;
 
-    void add(const Stamp& s) {
-        if (!s.image) {
-            return;
-        }
-        int rr = s.x + s.image->w, bb = s.y + s.image->h;
-        if (!valid) {
-            l = s.x;
-            t = s.y;
-            r = rr;
-            b = bb;
-            valid = true;
-        } else {
-            l = std::min(l, s.x);
-            t = std::min(t, s.y);
-            r = std::max(r, rr);
-            b = std::max(b, bb);
-        }
-    }
+    int width() const { return r - l; }
+    int height() const { return b - t; }
+    bool empty() const { return r <= l || b <= t; }
 
-    int64_t area() const {
-        return valid ? int64_t(r - l) * (b - t) : 0;
+    bool include(int x, int y, int w, int h, int budget) {
+        Bounds next{x, y, x + w, y + h};
+        if (!empty()) {
+            next.l = std::min(l, next.l);
+            next.t = std::min(t, next.t);
+            next.r = std::max(r, next.r);
+            next.b = std::max(b, next.b);
+        }
+        if (next.width() > 2048 || next.height() > 2048 ||
+            int64_t(next.width()) * next.height() > budget) {
+            return false;
+        }
+        *this = next;
+        return true;
     }
 };
 
 struct Settings {
     std::wstring mode, process, file, fallback, style, exclude;
-    std::wstring blur = L"combined";
-    int strength = 115, hideSpeed = 2500;
+    std::wstring blur = L"motion";
+    enum class Shutter { Smooth, Linear, Uniform } shutter = Shutter::Smooth;
+    int strength = 100, softness = 15, length = 144;
+    int hideSpeed = 2500, tipOpacity = 30;
     bool hideWhenFast = false;
-    int fps = 90, captureFps = 45, budget = 350000;
-    int duration = 42, samples = 30, opacity = 55, falloff = 170;
-    int minSpeed = 180, fullSpeed = 1800, scale = 100, gap = 5;
+    int fps = 120, captureFps = 45, budget = 350000;
+    int duration = 24, samples = 10, opacity = 55, falloff = 150;
+    int minSpeed = 180, fullSpeed = 1800, scale = 100, gap = 0;
     int crop = 192, hx = 0, hy = 0, tintStrength = 0;
     unsigned tint = 0xffffff, key = 0;
     bool hasKey = false, large = false, border = false, reload = false, pause = true,
@@ -458,16 +477,25 @@ Settings LoadSettings() {
     s.blur = StringSetting(L"blurType");
     if (s.blur != L"motion" && s.blur != L"gaussian" && s.blur != L"combined" &&
         s.blur != L"box") {
-        s.blur = L"combined";
+        s.blur = L"motion";
     }
     s.strength = IntSetting(L"blurStrength", 0, 125);
+    s.softness = IntSetting(L"edgeSoftness", 0, 100);
+    s.length = IntSetting(L"maxLength", 8, 1024);
+    s.tipOpacity = IntSetting(L"tipOpacity", 0, 100);
+    const auto shutter = StringSetting(L"shutterCurve");
+    if (shutter == L"linear") {
+        s.shutter = Settings::Shutter::Linear;
+    } else if (shutter == L"uniform") {
+        s.shutter = Settings::Shutter::Uniform;
+    }
     s.hideWhenFast = BoolSetting(L"hideWhenFast");
     s.hideSpeed = IntSetting(L"hideSpeed", 500, 30000);
     s.exclude = Lower(StringSetting(L"excludedProcesses"));
     s.fps = IntSetting(L"maxFps", 24, 240);
     s.captureFps = IntSetting(L"captureFps", 10, 60);
     s.crop = IntSetting(L"overlayCrop", 64, 384);
-    s.duration = IntSetting(L"durationMs", 20, 300);
+    s.duration = IntSetting(L"durationMs", 4, 300);
     s.samples = IntSetting(L"samples", 4, 48);
     s.opacity = IntSetting(L"opacity", 0, 100);
     s.falloff = IntSetting(L"falloff", 50, 350);
@@ -562,14 +590,21 @@ struct BitmapSurface {
 constexpr int kMaxRadius = 10;
 
 bool UsesMotion(const Settings& s) {
-    return s.blur == L"motion" || s.blur == L"combined";
+    return s.strength > 0 && s.style != L"ghost" &&
+           (s.blur == L"motion" || s.blur == L"combined");
 }
 
 int BlurRadius(const Settings& s) {
-    return s.blur == L"motion" ? 0 : (s.strength * 8 + 99) / 100;
+    if (!s.strength || s.blur == L"motion") {
+        return 0;
+    }
+    if (s.blur == L"combined") {
+        return (s.softness * kMaxRadius + 99) / 100;
+    }
+    return (s.strength * 8 + 99) / 100;
 }
 
-Image FilterSprite(std::shared_ptr<Sprite> source, const Settings& s) {
+std::shared_ptr<Sprite> FilterSprite(std::shared_ptr<Sprite> source, const Settings& s) {
     const int radius = BlurRadius(s);
     if (!radius) {
         return source;
@@ -577,7 +612,7 @@ Image FilterSprite(std::shared_ptr<Sprite> source, const Settings& s) {
 
     constexpr int unit = 16384;
     std::array<int, kMaxRadius + 1> weights{};
-    const double sigma = .35 + s.strength * .026;
+    const double sigma = s.blur == L"combined" ? .25 + s.softness * .03 : .35 + s.strength * .026;
     auto kernel = [&](int distance) {
         return s.blur == L"box" ? 1.0 : std::exp(-.5 * distance * distance / (sigma * sigma));
     };
@@ -628,6 +663,42 @@ Image FilterSprite(std::shared_ptr<Sprite> source, const Settings& s) {
     return result;
 }
 
+Image FinishSprite(std::shared_ptr<Sprite> source, const Settings& s) {
+    auto im = FilterSprite(std::move(source), s);
+    if (!UsesMotion(s)) {
+        return im;
+    }
+
+    // Bound convolution work on accessibility-sized pointers. Do this once on
+    // image changes, never inside the frame loop. Each 2x reduction divides
+    // sprite area by four and the number of path samples by another two.
+    const int pixels = im->w * im->h;
+    int step = 1;
+    while (pixels > 40 * 40 * step * step &&
+           pixels * s.length > 360000 * step * step * step) {
+        ++step;
+    }
+    im->step = step;
+    const int width = im->width(), height = im->height();
+    im->spans.resize(height, {width, 0});
+    im->color.resize(size_t(width) * height);
+    const float weight = 1.f / (step * step);
+    for (int y = 0; y < im->h; ++y) {
+        auto& span = im->spans[y / step];
+        auto* row = im->color.data() + (y / step) * width;
+        for (int x = 0; x < im->w; ++x) {
+            const Pixel p = im->px[y * im->w + x];
+            if (p) {
+                const int col = x / step;
+                span.left = std::min(span.left, col);
+                span.right = std::max(span.right, col + 1);
+                row[col] += __builtin_convertvector(std::bit_cast<Bytes>(p), Light) * weight;
+            }
+        }
+    }
+    return im;
+}
+
 Image PrepareSprite(Sprite raw, const Settings& s) {
     if (raw.w <= 0 || raw.h <= 0 || raw.px.size() != size_t(raw.w) * raw.h) {
         return {};
@@ -660,7 +731,7 @@ Image PrepareSprite(Sprite raw, const Settings& s) {
             std::copy_n(raw.px.data() + size_t(top + y) * raw.w + left, cw,
                         o->px.data() + size_t(y) * cw);
         }
-        return FilterSprite(std::move(o), s);
+        return FinishSprite(std::move(o), s);
     }
 
     for (int y = 0; y < o->h; ++y) {
@@ -688,7 +759,7 @@ Image PrepareSprite(Sprite raw, const Settings& s) {
                 pack(std::min(b, a), std::min(g, a), std::min(r, a), a);
         }
     }
-    return FilterSprite(std::move(o), s);
+    return FinishSprite(std::move(o), s);
 }
 
 Image ReadCursorImage(HCURSOR h, const Settings& s) {
@@ -1242,18 +1313,23 @@ struct OverlayCapture {
         current = PrepareSprite(std::move(raw), s);
     }
 
-    Image Tick(POINT mouse, const Settings& s) {
+    Image Tick(POINT mouse, const Settings& s, bool acquire) {
         if (!target) {
             return {};
         }
         try {
             ReadPending(s);
-            if (pending) {
+            if (pending || !acquire) {
                 return current;
             }
             auto frame = pool.TryGetNextFrame();
             if (!frame) {
                 return current;
+            }
+            // The pool holds two frames. Prefer the newest one after a slow draw.
+            if (auto newer = pool.TryGetNextFrame()) {
+                frame.Close();
+                frame = std::move(newer);
             }
             auto sz = frame.ContentSize();
             if (sz.Width != poolW || sz.Height != poolH) {
@@ -1337,7 +1413,7 @@ struct OverlayCapture {
         return false;
     }
 
-    Image Tick(POINT, const Settings&) {
+    Image Tick(POINT, const Settings&, bool) {
         return {};
     }
 };
@@ -1399,11 +1475,12 @@ struct OverlaySource {
                 capture.Start(c.hwnd, s);
             }
         }
-        if (capture.target && now - lastRead >= 1.0 / s.captureFps) {
+        // Rate-limit new GPU copies, not completion of a pending readback.
+        const bool acquire = capture.target && now - lastRead >= 1.0 / s.captureFps;
+        if (acquire) {
             lastRead = now;
-            return capture.Tick(p, s);
         }
-        return capture.current;
+        return capture.Tick(p, s, acquire);
     }
 };
 
@@ -1451,6 +1528,9 @@ class CursorCache {
             cfg.tint = settings.tint;
             cfg.tintStrength = settings.tintStrength;
             cfg.strength = settings.strength;
+            cfg.softness = settings.softness;
+            cfg.length = settings.length;
+            cfg.style = settings.style;
             cfg.blur = settings.blur;
             guard.unlock();
 
@@ -1580,6 +1660,293 @@ class FlickDetector {
             }
         }
         return fast;
+    }
+};
+
+// Input may arrive many times between two presentations. Keep this path cheap:
+// no image lookups, capture calls, allocations or window updates.
+struct MotionTracker {
+    History history;
+    FlickDetector flick;
+    POINT last{};
+    double lastTime = -1, lastMotion = -10, lastStrong = -10, speed = 0;
+    bool moved = false, fast = false;
+
+    void ClearPath() {
+        history.clear();
+        flick = {};
+        speed = 0;
+        fast = false;
+        lastStrong = -10;
+    }
+
+    void Observe(POINT p, double now, const Settings& s) {
+        const double dt = now - lastTime;
+        if (dt <= 0) {
+            return;
+        }
+        const auto from = last;
+        const double start = lastTime;
+        last = p;
+        lastTime = now;
+
+        const double dx = double(p.x) - from.x, dy = double(p.y) - from.y;
+        const double distance = std::hypot(dx, dy);
+        if (start < 0 || dt > .060 || distance > 1500 ||
+            (distance > 256 && distance > 60000 * dt)) {
+            // A warp or a stalled frame has no reliable path to interpolate.
+            ClearPath();
+            lastMotion = distance > 0 ? now : -10;
+            moved = false;
+            return;
+        }
+
+        if (s.hideWhenFast && (s.mode == L"native" || s.mode == L"auto")) {
+            fast = flick.Update(now, dt, distance, s.hideSpeed);
+        }
+        if (!distance) {
+            return;
+        }
+
+        moved = true;
+        const double exposure = s.duration * .001;
+        const double instant = distance / dt;
+        // A time constant keeps the speed response independent of the FPS cap.
+        const double idle = std::max(0., start - lastMotion);
+        speed = idle > .05 ? distance / std::max(dt, .002)
+                           : speed * std::exp(-(idle + dt) / .009) -
+                                 instant * std::expm1(-dt / .009);
+        lastMotion = now;
+        double energy = clamp((speed - s.minSpeed) / (s.fullSpeed - s.minSpeed), 0., 1.);
+        energy *= energy * (3 - 2 * energy);
+        if (energy > 0) {
+            lastStrong = now;
+        } else if (now - lastStrong > exposure) {
+            history.clear();
+            return;
+        }
+
+        history.prune(now - exposure);
+        if (!history.count || history.at(history.count - 1).t < start) {
+            // A stationary interval has zero length. Don't smear the next
+            // movement over all the time spent stopped.
+            history.push({start, double(from.x), double(from.y), energy});
+        }
+        history.push({now, double(p.x), double(p.y), energy});
+    }
+};
+
+// A shutter integrates light. Source-over blending on every input report would
+// instead make the same movement darker on mice with a higher polling rate.
+class Exposure {
+    static Pixel Resolve(Light sum, float peak) {
+        // Limit coverage once, scaling all four channels together to keep
+        // both hue and premultiplied alpha correct at path crossings.
+        const float gain = peak / std::max(255.f, sum[3]);
+        return std::bit_cast<Pixel>(__builtin_convertvector(sum * gain + .5f, Bytes));
+    }
+
+    struct Tap {
+        int x, y;
+        float weight;
+    };
+
+    static constexpr int kCurveSteps = 256;
+    std::array<float, kCurveSteps + 1> curve{};
+    double timeScale = 0;
+    std::vector<Tap> taps;
+    std::vector<Light> light;
+    std::vector<Span> rows;
+
+    float Response(double age) const {
+        double index = clamp(age, 0., 1.) * kCurveSteps;
+        int i = std::min(int(index), kCurveSteps - 1);
+        return curve[i] + float(index - i) * (curve[i + 1] - curve[i]);
+    }
+
+    void AddTap(int x, int y, float weight) {
+        if (weight <= 0) {
+            return;
+        }
+        // Adjacent samples typically share two or three of their four taps.
+        // Merge those offsets before touching any sprite pixels.
+        const size_t n = std::min<size_t>(taps.size(), 8);
+        for (size_t i = 0; i < n; ++i) {
+            auto& tap = taps[taps.size() - i - 1];
+            if (tap.x == x && tap.y == y) {
+                tap.weight += weight;
+                return;
+            }
+        }
+        taps.push_back({x, y, weight});
+    }
+
+    static Light Mix(Light a, Light b, float t) {
+        return a + (b - a) * t;
+    }
+
+  public:
+    void Configure(const Settings& s) {
+        double integral = 0;
+        const double exponent = s.falloff * .01 * (s.style == L"comet" ? .6 : 1.);
+        for (int i = 0; i <= kCurveSteps; ++i) {
+            double t = double(i) / kCurveSteps;
+            if (s.shutter == Settings::Shutter::Smooth) {
+                t *= t;
+            }
+            curve[i] = s.shutter == Settings::Shutter::Uniform
+                           ? 1.f
+                           : float(std::pow(1 - t, exponent));
+            if (i) {
+                integral += (curve[i] + curve[i - 1]) * .5;
+            }
+        }
+        // Normalize against the entire open shutter. A shrinking path must
+        // fade out when the mouse stops, never brighten as samples expire.
+        timeScale = kCurveSteps / (integral * s.duration * .001);
+    }
+
+    void Release() {
+        std::vector<Light>().swap(light);
+        std::vector<Tap>().swap(taps);
+        std::vector<Span>().swap(rows);
+    }
+
+    // Walk the path newest first. Clip in both time and arc length. The latter
+    // keeps tight turns and reversals from turning into a straight diagonal.
+    Bounds Build(const History& path, const Sprite& im, const Settings& s,
+                 double now, POINT p, bool includeTip) {
+        taps.clear();
+        Bounds bounds;
+        const int step = im.step, pad = step == 1 ? 0 : step;
+        const int w = im.width() * step, h = im.height() * step;
+        const int left = p.x - im.hx, top = p.y - im.hy;
+        if (includeTip && !bounds.include(left, top, w, h, s.budget)) {
+            return {};
+        }
+
+        const double exposure = s.duration * .001;
+        const double gap = includeTip ? 0 : s.gap;
+        const int padding = 2 * BlurRadius(s);
+        const double limit = s.length;
+        double distance = 0;
+        for (int i = path.count - 1; i > 0 && distance < limit; --i) {
+            const Sample& b = path.at(i);
+            const Sample& a = path.at(i - 1);
+            const double dt = b.t - a.t, age = now - b.t;
+            if (age >= exposure) {
+                break;
+            }
+            const double dx = a.x - b.x, dy = a.y - b.y;
+            const double length = std::hypot(dx, dy);
+            if (!length || dt <= 0) {
+                continue;
+            }
+            const double end = std::min({1., (exposure - age) / dt, (limit - distance) / length});
+            const int count = std::max(1, int(std::ceil(length * end / step)));
+            const double span = end / count;
+
+            // Time integration alone makes a fast, thin cursor almost vanish.
+            // Compensate by how far the image moved relative to its extent in
+            // that direction. Do not count transparent filter padding.
+            const double extent = std::hypot(dx * (im.w - padding), dy * (im.h - padding)) / length;
+            const double timeWeight = dt * timeScale;
+            const double travelWeight = length / std::max(1., .55 * extent);
+            const double weight = span * (timeWeight + s.strength * .01 *
+                                           std::max(0., travelWeight - timeWeight));
+
+            for (int j = 0; j < count; ++j) {
+                const double f = (j + .5) * span;
+                const double x = b.x - p.x + f * dx, y = b.y - p.y + f * dy;
+                if (x * x + y * y < gap * gap) {
+                    continue;
+                }
+                const double phase = std::max((age + dt * f) / exposure,
+                                              (distance + length * f) / limit);
+                const double energy = b.energy + (a.energy - b.energy) * f;
+                const float amount = float(weight * energy) * Response(phase);
+                if (amount <= 0) {
+                    continue;
+                }
+
+                // Distribute each subpixel position over its four neighbors.
+                // floor also keeps the fractions positive left of the origin.
+                const int ix = int(std::floor(x / step)), iy = int(std::floor(y / step));
+                const float fx = float(x / step - ix), fy = float(y / step - iy);
+                const int ox = left + ix * step, oy = top + iy * step;
+                if (!bounds.include(ox - pad, oy - pad, w + 2 * pad + (fx ? step : 0),
+                                    h + 2 * pad + (fy ? step : 0), s.budget)) {
+                    return bounds;
+                }
+                AddTap(ox, oy, amount * (1 - fx) * (1 - fy));
+                AddTap(ox + step, oy, amount * fx * (1 - fy));
+                AddTap(ox, oy + step, amount * (1 - fx) * fy);
+                AddTap(ox + step, oy + step, amount * fx * fy);
+            }
+            distance += length;
+        }
+        return bounds;
+    }
+
+    bool empty() const { return taps.empty(); }
+
+    void Draw(BitmapSurface& surface, const Bounds& bounds, const Sprite& im, int opacity) {
+        const int step = im.step, width = bounds.width() / step, height = bounds.height() / step;
+        const int sw = im.width(), sh = im.height();
+        light.assign(size_t(width) * height, Light{});
+        rows.assign(height, Span{width, 0});
+        for (const Tap& tap : taps) {
+            const int x = (tap.x - bounds.l) / step, y = (tap.y - bounds.t) / step;
+            for (int row = 0; row < sh; ++row) {
+                const Span span = im.spans[row];
+                if (span.right <= span.left) {
+                    continue;
+                }
+                auto& range = rows[y + row];
+                range.left = std::min(range.left, x + span.left);
+                range.right = std::max(range.right, x + span.right);
+                const auto* src = im.color.data() + row * sw;
+                auto* dest = light.data() + (y + row) * width + x;
+                for (int col = span.left; col < span.right; ++col) {
+                    dest[col] += src[col] * tap.weight;
+                }
+            }
+        }
+
+        const float peak = opacity * (255.f / 100);
+        for (int y = 0; y < bounds.height(); ++y) {
+            auto* dst = surface.data + size_t(y) * surface.w;
+            // A diagonal flick leaves large empty corners. Skip reconstruction
+            // outside the part of each scanline the cursor actually touched.
+            if (step == 1) {
+                const auto* row = light.data() + y * width;
+                const auto range = rows[y];
+                std::fill_n(dst, range.left, Pixel(0));
+                for (int x = range.left; x < range.right; ++x) {
+                    dst[x] = Resolve(row[x], peak);
+                }
+                std::fill(dst + range.right, dst + width, Pixel(0));
+                continue;
+            }
+
+            // Reconstruct the large image at pixel centers. Both outer rows
+            // and columns were padded by one cell when building the kernel.
+            float v = clamp((y + .5f) / step - .5f, 0.f, float(height - 1));
+            const int y0 = int(v), y1 = std::min(y0 + 1, height - 1);
+            const auto* row0 = light.data() + y0 * width;
+            const auto* row1 = light.data() + y1 * width;
+            int left = std::max(0, std::min(rows[y0].left, rows[y1].left) - 1) * step;
+            int right = std::min(width, std::max(rows[y0].right, rows[y1].right) + 1) * step;
+            std::fill_n(dst, left, Pixel(0));
+            for (int x = left; x < right; ++x) {
+                float u = clamp((x + .5f) / step - .5f, 0.f, float(width - 1));
+                int i = int(u), j = std::min(i + 1, width - 1);
+                auto upper = Mix(row0[i], row0[j], u - i);
+                auto lower = Mix(row1[i], row1[j], u - i);
+                dst[x] = Resolve(Mix(upper, lower, v - int(v)), peak);
+            }
+            std::fill(dst + right, dst + bounds.width(), Pixel(0));
+        }
     }
 };
 
@@ -1759,19 +2126,16 @@ struct Renderer {
     HWND lastForeground = nullptr;
     BitmapSurface surface;
     Settings s;
-    History history;
+    MotionTracker motion;
+    Exposure exposure;
     OverlaySource overlay;
     CursorCache cache;
     CursorVisibility pointer;
-    FlickDetector flick;
     Image file, dot, lastImage;
     bool nativeReady = false;
     FILETIME fileTime{};
-    bool raw = false, visible = false, first = true, paused = false, dirty = false,
-         displayChanged = false;
-    POINT last{};
-    double lastTime = 0, lastMotion = -10, lastStrong = -10, lastPauseCheck = -10,
-           lastFileCheck = -10, speed = 0;
+    bool raw = false, visible = false, paused = false, dirty = false, displayChanged = false;
+    double lastPauseCheck = -10, lastFileCheck = -10, lastActivity = -10;
     int previousSource = -1;
     LARGE_INTEGER freq{};
 
@@ -1849,21 +2213,36 @@ struct Renderer {
         if (!window) {
             return false;
         }
-        RAWINPUTDEVICE rid{0x01, 0x02, RIDEV_INPUTSINK, window};
-        raw = RegisterRawInputDevices(&rid, 1, sizeof(rid)) != FALSE;
-        if (!raw) {
+        return true;
+    }
+
+    void Listen(bool enable) {
+        if (raw == enable) {
+            return;
+        }
+        RAWINPUTDEVICE device{0x01, 0x02, enable ? DWORD(RIDEV_INPUTSINK) : DWORD(RIDEV_REMOVE),
+                              enable ? window : nullptr};
+        if (RegisterRawInputDevices(&device, 1, sizeof(device))) {
+            raw = enable;
+        } else if (enable) {
             Wh_Log(L"raw input unavailable, using cursor polling");
         }
-        return true;
+    }
+
+    void SampleInput() {
+        // Read the accelerated screen position after draining a batch of input.
+        // At most 500 intermediate samples/s even on an 8 kHz mouse.
+        double now = Now();
+        POINT p;
+        if (now - motion.lastTime >= .002 && GetCursorPos(&p)) {
+            motion.Observe(p, now, s);
+        }
     }
 
     ~Renderer() {
         pointer.Restore();
         overlay.Reset();
-        if (raw) {
-            RAWINPUTDEVICE rid{0x01, 0x02, RIDEV_REMOVE, nullptr};
-            RegisterRawInputDevices(&rid, 1, sizeof(rid));
-        }
+        Listen(false);
         if (window) {
             DestroyWindow(window);
         }
@@ -1881,13 +2260,15 @@ struct Renderer {
     }
 
     void ResetMotion() {
-        history.clear();
-        speed = 0;
-        flick = {};
-        lastMotion = lastStrong = -10;
-        first = true;
+        motion = {};
+        lastActivity = -10;
         lastImage.reset();
         Hide();
+    }
+
+    void ReleaseSurface() {
+        surface.reset();
+        exposure.Release();
     }
 
     void Apply(const Settings& cfg) {
@@ -1915,7 +2296,9 @@ struct Renderer {
         if (window) {
             SetWindowDisplayAffinity(window, s.excludeCapture ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
         }
-        surface.reset();
+        ReleaseSurface();
+        exposure.Configure(s);
+        Listen(s.opacity != 0);
     }
 
     void ReloadIfChanged(double now) {
@@ -1950,7 +2333,7 @@ struct Renderer {
             nativeReady = true;
             return image ? image : lastImage;
         }
-        if (!image && !nativeReady && previousSource == 1 && now - lastMotion < .1) {
+        if (!image && !nativeReady && previousSource == 1 && now - motion.lastMotion < .1) {
             return lastImage;
         }
         return image;
@@ -1983,7 +2366,11 @@ struct Renderer {
         }
         if (src != previousSource) {
             pointer.Restore();
-            history.clear();
+            if (previousSource != -1) {
+                motion.history.clear();
+                motion.flick = {};
+                motion.fast = false;
+            }
             lastImage.reset();
             Wh_Log(L"Source %d (-1 none, 1 native, 2 external window, 3 file, 4 dot)", src);
             previousSource = src;
@@ -2003,100 +2390,126 @@ struct Renderer {
         return paused;
     }
 
-    using Stamps = std::array<Stamp, kMaxStamps>;
-
-    int BuildTrail(double now, POINT p, Stamps& stamps, bool includeHead) {
-        if (!history.count || !s.opacity) {
-            return 0;
+    bool EnsureSurface(const Bounds& b) {
+        const int w = b.width(), h = b.height();
+        if (surface.data && surface.w >= w && surface.h >= h) {
+            return true;
         }
-        double sec = s.duration / 1000.;
-        history.prune(now - sec);
-        double start = std::max(now - sec, history.at(0).t),
-               end = std::min(now, history.at(history.count - 1).t);
-        if (end <= start) {
-            return 0;
+        int rw = std::max(surface.w, (w + 31) & ~31);
+        int rh = std::max(surface.h, (h + 31) & ~31);
+        if (int64_t(rw) * rh > s.budget) {
+            rw = w;
+            rh = h;
         }
-        int n = 0;
-        double fall = s.falloff / 100.;
-        if (s.style == L"comet") {
-            fall *= .65;
-        }
-        double lastX = 0, lastY = 0;
-        bool have = false;
-
-        const double shutter = UsesMotion(s) ? std::min(1., s.strength / 100.0) : 0.0;
-        int count = s.style == L"ghost" ? std::max(4, s.samples / 3) : s.samples;
-        const auto& newest = history.at(history.count - 1).image;
-        if (newest) {
-            const int pixels = newest->w * newest->h;
-            count = std::min(count, std::max(4, s.budget * 2 / std::max(1, pixels)));
-        }
-        double dx = history.at(history.count - 1).x - history.at(0).x,
-               dy = history.at(history.count - 1).y - history.at(0).y;
-        for (int i = 0; i < count; ++i) {
-            double t = start + (end - start) * double(i) / std::max(1, count - 1);
-            auto point = history.interpolate(t, shutter);
-            if (!point.image || point.energy <= 0.001) {
-                continue;
-            }
-            const bool head = includeHead && i == count - 1;
-            if (!includeHead && std::hypot(point.x - p.x, point.y - p.y) < std::max(1, s.gap)) {
-                continue;
-            }
-            double spacing = have ? std::hypot(point.x - lastX, point.y - lastY)
-                                  : std::hypot(dx, dy) / count;
-            if (!head && have && spacing < .8) {
-                continue;
-            }
-            double age = clamp((now - t) / sec, 0., 1.),
-                   a = std::pow(1 - age, fall) * s.opacity / 100. * point.energy;
-            if (!head && s.style != L"ghost") {
-                a *= clamp(spacing /
-                               std::max(2., std::min(point.image->w, point.image->h) * .32),
-                           .08, 1.);
-            }
-            if (s.style == L"comet") {
-                a *= .8;
-            }
-            unsigned weight = unsigned(std::lround(clamp(a, 0., 1.) * 255));
-            if (!weight) {
-                continue;
-            }
-            stamps[n++] = {int(std::lround(point.x)) - point.image->hx,
-                           int(std::lround(point.y)) - point.image->hy, weight, point.image};
-            lastX = point.x;
-            lastY = point.y;
-            have = true;
-        }
-        return n;
+        return surface.create(rw, rh);
     }
 
-    void Composite(const Stamps& stamps, int firstStamp, int n, const Bounds& b) {
-        const int w = b.r - b.l, h = b.b - b.t;
-        for (int y = 0; y < h; ++y) {
-            std::fill_n(surface.data + size_t(y) * surface.w, w, Pixel(0));
-        }
-        for (int i = firstStamp; i < n; ++i) {
-            const auto& st = stamps[i];
-            const auto& im = *st.image;
-            int ox = st.x - b.l, oy = st.y - b.t;
-            for (int sy = 0; sy < im.h; ++sy) {
-                auto* dst = surface.data + size_t(oy + sy) * surface.w + ox;
-                const auto* src = im.px.data() + size_t(sy) * im.w;
-                for (int sx = 0; sx < im.w; ++sx) {
-                    if (src[sx] >> 24) {
-                        dst[sx] = over(dst[sx], src[sx], st.alpha);
-                    }
+    void Stamp(const Sprite& im, int x, int y, unsigned alpha) {
+        for (int row = 0; row < im.h; ++row) {
+            auto* dst = surface.data + size_t(y + row) * surface.w + x;
+            const auto* src = im.px.data() + row * im.w;
+            for (int col = 0; col < im.w; ++col) {
+                if (src[col] >> 24) {
+                    dst[col] = over(dst[col], src[col], alpha);
                 }
             }
         }
     }
 
-    bool HasVisibleTrail(int width, int height) const {
-        for (int y = 0; y < height; ++y) {
-            const Pixel* row = surface.data + size_t(y) * surface.w;
-            for (int x = 0; x < width; ++x) {
-                if (channel(row[x], 24) >= 12) {
+    // Discrete copies deliberately use source-over, oldest first. Anchor their
+    // spacing to a full exposure so they don't bunch up as the pointer stops.
+    bool DrawAfterimages(const Sprite& im, double now, POINT p, bool includeTip, Bounds& b) {
+        struct Copy {
+            int x, y;
+            unsigned alpha;
+        };
+        const auto& path = motion.history;
+        std::array<Copy, kMaxStamps> copies;
+        int n = 0, i = path.count - 1;
+        if (includeTip && !b.include(p.x - im.hx, p.y - im.hy, im.w, im.h, s.budget)) {
+            return false;
+        }
+        const double duration = s.duration * .001;
+        const double exponent = s.falloff * .01 * (s.style == L"comet" ? .6 : 1.);
+        const double gap = includeTip ? 1 : std::max(1, s.gap);
+        const int count = std::min(s.samples, std::max(4, 2 * s.budget / (im.w * im.h)));
+        for (int k = 0; k < count && i > 0; ++k) {
+            const double age = (k + .5) / count;
+            const double t = now - age * duration;
+            while (i > 0 && path.at(i - 1).t > t) {
+                --i;
+            }
+            if (!i || path.at(i).t < t) {
+                continue;
+            }
+            const auto& a = path.at(i - 1);
+            const auto& z = path.at(i);
+            if (a.x == z.x && a.y == z.y) {
+                continue;
+            }
+            const double f = (t - a.t) / (z.t - a.t);
+            const int x = int(std::lround(a.x + f * (z.x - a.x))) - im.hx;
+            const int y = int(std::lround(a.y + f * (z.y - a.y))) - im.hy;
+            if ((n && x == copies[n - 1].x && y == copies[n - 1].y) ||
+                std::hypot(x + im.hx - p.x, y + im.hy - p.y) < gap) {
+                continue;
+            }
+            double energy = a.energy + f * (z.energy - a.energy);
+            if (s.shutter != Settings::Shutter::Uniform) {
+                const double phase = s.shutter == Settings::Shutter::Smooth ? age * age : age;
+                energy *= std::pow(1 - phase, exponent);
+            }
+            unsigned alpha = unsigned(std::lround(255 * s.opacity * .01 * energy));
+            if (!alpha) {
+                continue;
+            }
+            if (!b.include(x, y, im.w, im.h, s.budget)) {
+                break;
+            }
+            copies[n++] = {x, y, alpha};
+        }
+        if ((!n && !includeTip) || !EnsureSurface(b)) {
+            return false;
+        }
+        for (int y = 0; y < b.height(); ++y) {
+            std::fill_n(surface.data + size_t(y) * surface.w, b.width(), Pixel(0));
+        }
+        while (n) {
+            const auto& copy = copies[--n];
+            Stamp(im, copy.x - b.l, copy.y - b.t, copy.alpha);
+        }
+        return true;
+    }
+
+    bool Compose(double now, POINT p, bool includeTip, Bounds& b) {
+        if (!lastImage || !s.opacity) {
+            return false;
+        }
+        const Sprite& im = *lastImage;
+        if (UsesMotion(s)) {
+            b = exposure.Build(motion.history, im, s, now, p, includeTip);
+            if (b.empty() || (exposure.empty() && !includeTip) || !EnsureSurface(b)) {
+                return false;
+            }
+            exposure.Draw(surface, b, im, s.opacity);
+        } else if (!DrawAfterimages(im, now, p, includeTip, b)) {
+            return false;
+        }
+        if (includeTip && s.tipOpacity) {
+            Stamp(im, p.x - im.hx - b.l, p.y - im.hy - b.t,
+                  unsigned((s.tipOpacity * 255 + 50) / 100));
+        }
+        return true;
+    }
+
+    bool VisibleAtPointer(const Bounds& b, POINT p) const {
+        // A bright tail somewhere else is not enough to hide the real cursor.
+        const auto& im = *lastImage;
+        const int x = p.x - im.hx - b.l, y = p.y - im.hy - b.t;
+        for (int row = std::max(0, y); row < std::min(b.height(), y + im.h); ++row) {
+            const auto* data = surface.data + size_t(row) * surface.w;
+            for (int col = std::max(0, x); col < std::min(b.width(), x + im.w); ++col) {
+                if (channel(data[col], 24) >= 12) {
                     return true;
                 }
             }
@@ -2105,47 +2518,15 @@ struct Renderer {
     }
 
     void Render(double now, POINT p, bool hideRequested) {
-        Stamps stamps{};
-        const int n = BuildTrail(now, p, stamps, hideRequested || pointer.Changing());
-        if (!n) {
-            Hide();
-            return;
-        }
         Bounds b;
-        int firstStamp = n;
-        for (int i = n - 1; i >= 0; --i) {
-            Bounds next = b;
-            next.add(stamps[i]);
-            if (next.area() > s.budget || next.r - next.l > 2048 || next.b - next.t > 2048) {
-                break;
-            }
-            b = next;
-            firstStamp = i;
-        }
-        if (!b.valid || firstStamp == n) {
+        if (!Compose(now, p, hideRequested || pointer.Changing(), b)) {
             Hide();
             return;
         }
-        int w = b.r - b.l, h = b.b - b.t;
-
-        if (!surface.data || surface.w < w || surface.h < h ||
-            int64_t(surface.w) * surface.h > s.budget) {
-            int rw = std::max(surface.w, (w + 31) & ~31);
-            int rh = std::max(surface.h, (h + 31) & ~31);
-            if (int64_t(rw) * rh > s.budget) {
-                rw = w;
-                rh = h;
-            }
-            if (!surface.create(rw, rh)) {
-                Hide();
-                return;
-            }
-        }
-        Composite(stamps, firstStamp, n, b);
         POINT dest{b.l, b.t}, origin{0, 0};
-        SIZE sz{w, h};
+        SIZE size{b.width(), b.height()};
         BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        if (!UpdateLayeredWindow(window, nullptr, &dest, &sz, surface.dc, &origin, 0, &blend,
+        if (!UpdateLayeredWindow(window, nullptr, &dest, &size, surface.dc, &origin, 0, &blend,
                                  ULW_ALPHA)) {
             Hide();
             return;
@@ -2155,7 +2536,7 @@ struct Renderer {
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             visible = IsWindowVisible(window) != FALSE;
         }
-        if (hideRequested && visible && HasVisibleTrail(w, h)) {
+        if (hideRequested && visible && VisibleAtPointer(b, p)) {
             if (!pointer.Changing()) {
                 cache.SuspendReads();
             }
@@ -2179,84 +2560,48 @@ struct Renderer {
             overlay.Reset();
         }
         if (!s.opacity || ShouldPause(p, now)) {
-            pointer.Restore();
-            surface.reset();
-            if (!first || visible) {
+            Listen(false);
+            if (motion.lastTime >= 0 || visible) {
                 ResetMotion();
-            }
-            if (overlay.capture.target) {
+                ReleaseSurface();
                 overlay.Reset();
             }
             return false;
         }
+
+        const bool first = motion.lastTime < 0;
         if (first) {
-            first = false;
-            last = p;
-            lastTime = now;
+            Listen(true);
             if (s.mode == L"native" || s.mode == L"auto") {
                 ReadNativeCursor(p, now);
             }
-            return false;
         }
-        double dt = clamp(now - lastTime, .001, .05);
-        double dist = std::hypot(double(p.x - last.x), double(p.y - last.y));
-        bool moved = dist > .1;
-
-        if (dist > 1500 || now - lastTime > 1.0) {
-            ResetMotion();
-            overlay.Reset();
-            first = false;
-            last = p;
-            lastTime = now;
-            return false;
+        motion.Observe(p, now, s);
+        const bool moved = std::exchange(motion.moved, false);
+        const double duration = s.duration * .001;
+        if (moved && now - motion.lastStrong <= duration) {
+            // Changing sources or crossing a sampling gap drops the path, but
+            // must not tear down a capture session that just produced a frame.
+            lastActivity = now;
+            lastImage = ResolveCursor(p, now);
         }
-        const double instant = dist / dt;
-        const bool fast = s.hideWhenFast && (s.mode == L"native" || s.mode == L"auto") &&
-                          flick.Update(now, std::max(.001, now - lastTime), dist, s.hideSpeed);
-        if (moved) {
-            speed = (now - lastMotion > .1) ? instant : (.55 * instant + .45 * speed);
-            double energy =
-                clamp((speed - s.minSpeed) / double(s.fullSpeed - s.minSpeed), 0., 1.);
-            energy = energy > 0 ? (.13 + .87 * energy) : 0.;
-            Image im = (fast || energy > 0 || now - lastStrong < s.duration / 1000.)
-                           ? ResolveCursor(p, now)
-                           : Image{};
-            if (fast && previousSource == 1) {
-                energy = 1.;
-            }
-            if (energy > 0) {
-                lastStrong = now;
-            }
-            if (energy > 0 && im) {
-                if (!history.count || now - lastMotion > s.duration / 1000.) {
-                    history.clear();
-                    history.push({now - dt, double(last.x), double(last.y), energy,
-                                  lastImage ? lastImage : im});
-                }
-                history.push({now, double(p.x), double(p.y), energy, im});
-            } else if (history.count) {
-                history.push({now, double(p.x), double(p.y), 0., im});
-            }
-            lastImage = im;
-            lastMotion = now;
-        }
-        if (now - lastStrong > 2.0 && (overlay.capture.target || overlay.prior.hwnd)) {
+        if (now - lastActivity > 2.0 && (overlay.capture.target || overlay.prior.hwnd)) {
             overlay.Reset();
         }
-        if (!moved && now - lastMotion > .45) {
+        if (now - motion.lastMotion > .45) {
             lastImage.reset();
         }
-        last = p;
-        lastTime = now;
-        if (now - lastStrong > s.duration / 1000.) {
-            history.clear();
+        if (now - motion.lastStrong > duration) {
+            motion.history.clear();
             Hide();
-            if (surface.data && now - lastStrong > .7) {
-                surface.reset();
+            if (surface.data && now - lastActivity > .7) {
+                ReleaseSurface();
             }
-            return now - lastMotion < .075;
+            return now - motion.lastMotion < .075;
         }
-        const bool hideRequested = fast && lastImage && nativeReady && previousSource == 1 &&
+
+        const bool hideRequested = motion.fast && motion.speed > s.minSpeed &&
+                                   lastImage && nativeReady && previousSource == 1 &&
                                    (moved || pointer.Changing());
         Render(now, p, hideRequested);
         return true;
@@ -2345,7 +2690,8 @@ void RunRenderer() {
         if (now >= next) {
             renderer.dirty = false;
             active = renderer.Tick(now);
-            double interval = active || !renderer.raw ? 1.0 / renderer.s.fps : 0.25;
+            const bool polling = !renderer.raw && !renderer.paused && renderer.s.opacity;
+            double interval = active || polling ? 1.0 / renderer.s.fps : 0.25;
             next = now + interval;
         }
 
@@ -2366,7 +2712,10 @@ void RunRenderer() {
             if (renderer.displayChanged ||
                 (renderer.dirty && !active && !renderer.paused && renderer.s.opacity)) {
                 next = 0;
+            } else if (renderer.dirty && active) {
+                renderer.SampleInput();
             }
+            renderer.dirty = false;
             break;
         }
     }
