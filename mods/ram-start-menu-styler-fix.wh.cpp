@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.9.4
+// @version         1.9.5
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -21517,8 +21517,9 @@ void RamAddFixedLayoutRules() {
     if (bottomOffset < 0) bottomOffset = 0;
     if (bottomOffset > 40) bottomOffset = 40;
     if (bottomOffset > 0) {
-        std::wstring transform = L"RenderTransform:=<TranslateTransform Y=\"" +
-                                 std::to_wstring(bottomOffset) + L"\"/>";
+        std::wstring transform =
+            L"RenderTransform:=<TranslateTransform X=\"-4\" Y=\"" +
+            std::to_wstring(bottomOffset) + L"\"/>";
         AddElementCustomizationRules(
             L"Grid#MainMenu, Grid#FrameRoot, StartDocked.StartSizingFrame",
             {transform});
@@ -21628,7 +21629,7 @@ void RamAddFixedLayoutRules() {
     // clipped square by the Start window region.
     AddElementCustomizationRules(
         L"Border#AcrylicBorder, Border#AppBorder, Border#AccentAppBorder",
-        {L"Margin=3"});
+        {L"Margin=3,3,10,3"});
     AddElementCustomizationRules(
         L"Border#dropshadow, Border#StartDropShadow",
         {L"CornerRadius=" + std::to_wstring(cornerRadius + 1),
