@@ -1995,7 +1995,8 @@ static void UpdateGlow() {
                 if (!PaintOverlay(rect, maximized))
                     HideOverlay();
             } else if (g_animationMode == 0 && g_focusFadeStart != 0) {
-                UpdateFocusFadeAlpha();
+                if (!UpdateFocusFadeAlpha() && !PaintOverlay(rect, maximized))
+                    HideOverlay();
             }
             UpdateTimerCadence();
             return;
@@ -2070,7 +2071,8 @@ static void UpdateGlow() {
         maximized == g_lastWasMaximized && g_animationMode == 0) {
         // Animation Off still needs timer-driven alpha updates during focus fades.
         if (g_focusFadeStart != 0) {
-            UpdateFocusFadeAlpha();
+            if (!UpdateFocusFadeAlpha() && !PaintOverlay(rect, maximized))
+                HideOverlay();
             UpdateTimerCadence();
         }
         return;
