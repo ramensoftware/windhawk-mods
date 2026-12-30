@@ -1,0 +1,386 @@
+// ==WindhawkMod==
+// @id              absolute-color-theme
+// @name            Absolute Color Theme (UWP Icons + Selection & Accent)
+// @description     Pick any HEX color to unify Windows 11 selection/accent colors (locked against resets) and redirect UWP/Store/Settings PNG icons to a themed cache without modifying system files.
+// @version         1.0.0
+// @author          Seniireeshk0
+// @github          https://github.com/Seniireeshk0
+// @include         StartMenuExperienceHost.exe
+// @include         ShellExperienceHost.exe
+// @include         explorer.exe
+// @compilerOptions -ladvapi32 -luser32
+// ==/WindhawkMod==
+
+// ==WindhawkModReadme==
+/*
+# Absolute Color Theme (UWP Icons + Selection & Accent)
+
+Unify your Windows 11 look around **any HEX color** from your wallpaper:
+
+- **Locked Selection & Accent Color:** Derives a balanced HSL palette from your
+  chosen HEX color (`#RRGGBB`), updates `Hilight`, `HotTrackingColor`,
+  `MenuHilight`, and Windows 11 `AccentPalette`, and applies them live via
+  `SetSysColors` so Windows never resets your selection box back to blue.
+- **Safe UWP / Store / Settings Icon Redirection:** Hooks `CreateFileW` and
+  `CreateFile2` to redirect read-only `.png` icon loads from `\WindowsApps\`,
+  `\SystemApps\`, and `\ImmersiveControlPanel\` to your pre-recolored cache
+  folder without touching any signed Windows system files.
+- **Companion Icon Generator:** Pair with `AbsoluteThemeEngine.ps1` from
+  [github.com/Seniireeshk0/windhawk-absolute-color-theme](https://github.com/Seniireeshk0/windhawk-absolute-color-theme)
+  to automatically recolor Desktop, Start Menu, File Explorer, Taskbar, and UWP
+  icons whenever you change the HEX color in **Settings**.
+*/
+// ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- accentColor: "#886CC4"
+  $name: Theme Color (HEX)
+  $description: "Any HEX color, e.g. #886CC4 (Lunar Purple), #E11D48 (Crimson), #10B981 (Emerald), #38BDF8 (Cyan), #F59E0B (Amber)"
+- recolorUwpIcons: true
+  $name: Redirect UWP & Settings App Icons
+  $description: Redirects UWP/Store/Settings PNG icons in Start Menu to the themed PNG cache.
+- enforceSelectionColor: true
+  $name: Lock Selection & Accent Color
+  $description: Applies matching selection highlight and accent colors via SetSysColors and guards against Windows resets.
+- uwpCacheDir: "C:\\ProgramData\\LunarIcons\\uwp_cache"
+  $name: UWP Icon Cache Directory
+  $description: Folder containing pre-recolored uwp_<fnv1a64>.png files (must be readable by ALL APPLICATION PACKAGES).
+*/
+// ==/WindhawkModSettings==
+
+#include <windows.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cwctype>
+#include <string>
+
+struct Rgb {
+    uint8_t r, g, b;
+};
+
+struct ModSettings {
+    std::wstring accentColor;
+    std::wstring uwpCacheDir;
+    bool recolorUwpIcons;
+    bool enforceSelectionColor;
+};
+
+static ModSettings g_settings = {
+    L"#886CC4",
+    L"C:\\ProgramData\\LunarIcons\\uwp_cache",
+    true,
+    true,
+};
+static std::wstring g_lastAppliedColor;
+
+static bool IsExplorerProcess() {
+    wchar_t path[MAX_PATH];
+    DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (n == 0) return false;
+    const wchar_t* name = wcsrchr(path, L'\\');
+    name = name ? name + 1 : path;
+    return _wcsicmp(name, L"explorer.exe") == 0;
+}
+
+static bool ParseHexColor(const std::wstring& s, Rgb& out) {
+    size_t start = (!s.empty() && s[0] == L'#') ? 1 : 0;
+    if (s.size() - start < 6) return false;
+    unsigned int val = 0;
+    for (size_t i = 0; i < 6; i++) {
+        wchar_t c = s[start + i];
+        unsigned int d = 0;
+        if (c >= L'0' && c <= L'9') d = c - L'0';
+        else if (c >= L'a' && c <= L'f') d = 10 + (c - L'a');
+        else if (c >= L'A' && c <= L'F') d = 10 + (c - L'A');
+        else return false;
+        val = (val << 4) | d;
+    }
+    out.r = (uint8_t)((val >> 16) & 0xFF);
+    out.g = (uint8_t)((val >> 8) & 0xFF);
+    out.b = (uint8_t)(val & 0xFF);
+    return true;
+}
+
+static void RgbToHsl(Rgb c, double& h, double& s, double& l) {
+    double r = c.r / 255.0, g = c.g / 255.0, b = c.b / 255.0;
+    double mx = std::max({r, g, b}), mn = std::min({r, g, b});
+    l = (mx + mn) / 2.0;
+    if (mx == mn) {
+        h = s = 0.0;
+    } else {
+        double d = mx - mn;
+        s = l > 0.5 ? d / (2.0 - mx - mn) : d / (mx + mn);
+        if (mx == r) h = (g - b) / d + (g < b ? 6.0 : 0.0);
+        else if (mx == g) h = (b - r) / d + 2.0;
+        else h = (r - g) / d + 4.0;
+        h /= 6.0;
+    }
+}
+
+static double Hue2Rgb(double p, double q, double t) {
+    if (t < 0.0) t += 1.0;
+    if (t > 1.0) t -= 1.0;
+    if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+    if (t < 1.0 / 2.0) return q;
+    if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+    return p;
+}
+
+static Rgb HslToRgb(double h, double s, double l) {
+    double r, g, b;
+    if (s == 0.0) {
+        r = g = b = l;
+    } else {
+        double q = l < 0.5 ? l * (1.0 + s) : l + s - l * s;
+        double p = 2.0 * l - q;
+        r = Hue2Rgb(p, q, h + 1.0 / 3.0);
+        g = Hue2Rgb(p, q, h);
+        b = Hue2Rgb(p, q, h - 1.0 / 3.0);
+    }
+    return {
+        (uint8_t)std::round(std::clamp(r, 0.0, 1.0) * 255.0),
+        (uint8_t)std::round(std::clamp(g, 0.0, 1.0) * 255.0),
+        (uint8_t)std::round(std::clamp(b, 0.0, 1.0) * 255.0),
+    };
+}
+
+static void SetRegSz(HKEY root, LPCWSTR subKey, LPCWSTR name, const wchar_t* val) {
+    HKEY hKey = nullptr;
+    if (RegCreateKeyExW(root, subKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
+        RegSetValueExW(hKey, name, 0, REG_SZ, (const BYTE*)val, (DWORD)((wcslen(val) + 1) * sizeof(wchar_t)));
+        RegCloseKey(hKey);
+    }
+}
+
+static void SetRegDword(HKEY root, LPCWSTR subKey, LPCWSTR name, DWORD val) {
+    HKEY hKey = nullptr;
+    if (RegCreateKeyExW(root, subKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
+        RegSetValueExW(hKey, name, 0, REG_DWORD, (const BYTE*)&val, sizeof(DWORD));
+        RegCloseKey(hKey);
+    }
+}
+
+static void ApplySelectionAndAccentNative(const std::wstring& hexStr) {
+    if (!IsExplorerProcess() || !g_settings.enforceSelectionColor) return;
+    Rgb base = {0x88, 0x6C, 0xC4};
+    ParseHexColor(hexStr, base);
+
+    double h = 0, s = 0, l = 0;
+    RgbToHsl(base, h, s, l);
+
+    Rgb hiFill = HslToRgb(h, std::min(s, 0.55), 0.58);
+    Rgb hiBorder = HslToRgb(h, std::min(s, 0.62), 0.73);
+    Rgb hiMenu = HslToRgb(h, std::min(s, 0.50), 0.52);
+
+    // Disable AutoColorization so Windows doesn't overwrite our color
+    SetRegDword(HKEY_CURRENT_USER, L"Control Panel\\Desktop", L"AutoColorization", 0);
+
+    wchar_t buf[32];
+    _snwprintf_s(buf, 32, _TRUNCATE, L"%u %u %u", hiFill.r, hiFill.g, hiFill.b);
+    SetRegSz(HKEY_CURRENT_USER, L"Control Panel\\Colors", L"Hilight", buf);
+    _snwprintf_s(buf, 32, _TRUNCATE, L"%u %u %u", hiBorder.r, hiBorder.g, hiBorder.b);
+    SetRegSz(HKEY_CURRENT_USER, L"Control Panel\\Colors", L"HotTrackingColor", buf);
+    _snwprintf_s(buf, 32, _TRUNCATE, L"%u %u %u", hiMenu.r, hiMenu.g, hiMenu.b);
+    SetRegSz(HKEY_CURRENT_USER, L"Control Panel\\Colors", L"MenuHilight", buf);
+
+    DWORD abgr = ((DWORD)0xFF << 24) | ((DWORD)hiFill.b << 16) | ((DWORD)hiFill.g << 8) | hiFill.r;
+    DWORD argb = ((DWORD)0xC4 << 24) | ((DWORD)hiFill.r << 16) | ((DWORD)hiFill.g << 8) | hiFill.b;
+    SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", abgr);
+    SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"ColorizationColor", argb);
+    SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"ColorizationAfterglow", argb);
+    SetRegDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", L"AccentColorMenu", abgr);
+
+    // 8-shade Windows 11 AccentPalette
+    double lums[8] = {0.95, 0.86, 0.75, 0.58, 0.48, 0.37, 0.25, 0.16};
+    BYTE pal[32] = {};
+    for (int i = 0; i < 8; i++) {
+        Rgb c = HslToRgb(h, std::min(s, 0.58), lums[i]);
+        pal[i * 4 + 0] = c.r;
+        pal[i * 4 + 1] = c.g;
+        pal[i * 4 + 2] = c.b;
+        pal[i * 4 + 3] = 0;
+    }
+    HKEY hAcc = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+                        0, nullptr, 0, KEY_SET_VALUE, nullptr, &hAcc, nullptr) == ERROR_SUCCESS) {
+        RegSetValueExW(hAcc, L"AccentPalette", 0, REG_BINARY, pal, sizeof(pal));
+        RegCloseKey(hAcc);
+    }
+
+    int els[3] = {COLOR_HIGHLIGHT, COLOR_HOTLIGHT, COLOR_MENUHILIGHT};
+    COLORREF cols[3] = {
+        RGB(hiFill.r, hiFill.g, hiFill.b),
+        RGB(hiBorder.r, hiBorder.g, hiBorder.b),
+        RGB(hiMenu.r, hiMenu.g, hiMenu.b),
+    };
+    SetSysColors(3, els, cols);
+
+    DWORD_PTR res = 0;
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SYSCOLORCHANGE, 0, 0, SMTO_ABORTIFHUNG, 1000, &res);
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 1000, &res);
+}
+
+static void LaunchCompanionEngineIfPresent(const std::wstring& hexColor) {
+    if (!IsExplorerProcess()) return;
+    wchar_t localAppData[MAX_PATH] = {};
+    if (GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, MAX_PATH) == 0) return;
+
+    const wchar_t* candidates[2] = {
+        L"\\AbsoluteColorTheme\\AbsoluteThemeEngine.ps1",
+        L"\\LunarIcons\\AbsoluteThemeEngine.ps1",
+    };
+    std::wstring scriptPath;
+    for (int i = 0; i < 2; i++) {
+        std::wstring p = std::wstring(localAppData) + candidates[i];
+        if (GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            scriptPath = p;
+            break;
+        }
+    }
+    if (scriptPath.empty()) return;
+
+    wchar_t cmd[1024];
+    _snwprintf_s(cmd, 1024, _TRUNCATE,
+        L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%ls\" -HexColor \"%ls\"",
+        scriptPath.c_str(), hexColor.c_str());
+
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    PROCESS_INFORMATION pi = {};
+    if (CreateProcessW(nullptr, cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
+
+static uint64_t Fnv1a64Lower(const wchar_t* s) {
+    uint64_t hash = 14695981039346656037ULL;
+    while (*s) {
+        wchar_t c = towlower(*s++);
+        if (c == L'/') c = L'\\';
+        hash ^= (uint8_t)(c & 0xFF);
+        hash *= 1099511628211ULL;
+        hash ^= (uint8_t)((c >> 8) & 0xFF);
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
+
+static bool TryRedirectUwpPng(LPCWSTR lpFileName, wchar_t* outPath, size_t outCap) {
+    if (!g_settings.recolorUwpIcons || !lpFileName || !lpFileName[0]) return false;
+
+    size_t len = wcslen(lpFileName);
+    if (len < 16 || len >= 500) return false;
+    if (towlower(lpFileName[len - 4]) != L'.' ||
+        towlower(lpFileName[len - 3]) != L'p' ||
+        towlower(lpFileName[len - 2]) != L'n' ||
+        towlower(lpFileName[len - 1]) != L'g') {
+        return false;
+    }
+
+    wchar_t lower[512];
+    for (size_t i = 0; i <= len; i++) {
+        wchar_t c = towlower(lpFileName[i]);
+        lower[i] = (c == L'/') ? L'\\' : c;
+    }
+
+    const wchar_t* rel = nullptr;
+    const wchar_t* m = wcsstr(lower, L"\\windowsapps\\");
+    if (m) rel = m + 13;
+    else if ((m = wcsstr(lower, L"\\systemapps\\")) != nullptr) rel = m + 12;
+    else if ((m = wcsstr(lower, L"\\immersivecontrolpanel\\")) != nullptr) rel = m + 1;
+    else return false;
+
+    uint64_t h = Fnv1a64Lower(rel);
+    _snwprintf_s(outPath, outCap, _TRUNCATE,
+        L"%ls\\uwp_%016llx.png",
+        g_settings.uwpCacheDir.c_str(),
+        (unsigned long long)h);
+
+    DWORD attr = GetFileAttributesW(outPath);
+    return (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY));
+}
+
+static void LoadSettings(bool isSettingsChange) {
+    PCWSTR hex = Wh_GetStringSetting(L"accentColor");
+    g_settings.accentColor = (hex && hex[0]) ? hex : L"#886CC4";
+    Wh_FreeStringSetting(hex);
+
+    PCWSTR cache = Wh_GetStringSetting(L"uwpCacheDir");
+    g_settings.uwpCacheDir = (cache && cache[0]) ? cache : L"C:\\ProgramData\\LunarIcons\\uwp_cache";
+    Wh_FreeStringSetting(cache);
+
+    g_settings.recolorUwpIcons = Wh_GetIntSetting(L"recolorUwpIcons") != 0;
+    g_settings.enforceSelectionColor = Wh_GetIntSetting(L"enforceSelectionColor") != 0;
+
+    ApplySelectionAndAccentNative(g_settings.accentColor);
+    if (isSettingsChange && g_settings.accentColor != g_lastAppliedColor) {
+        g_lastAppliedColor = g_settings.accentColor;
+        LaunchCompanionEngineIfPresent(g_settings.accentColor);
+    } else if (g_lastAppliedColor.empty()) {
+        g_lastAppliedColor = g_settings.accentColor;
+    }
+}
+
+using CreateFileW_t = decltype(&CreateFileW);
+static CreateFileW_t CreateFileW_Original = nullptr;
+
+static HANDLE WINAPI CreateFileW_Hook(
+    LPCWSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
+    LPSECURITY_ATTRIBUTES lpSecurityAttributes, DWORD dwCreationDisposition,
+    DWORD dwFlagsAndAttributes, HANDLE hTemplateFile) {
+    if ((dwDesiredAccess & GENERIC_WRITE) == 0 && dwCreationDisposition == OPEN_EXISTING) {
+        wchar_t redirected[MAX_PATH];
+        if (TryRedirectUwpPng(lpFileName, redirected, MAX_PATH)) {
+            return CreateFileW_Original(
+                redirected, dwDesiredAccess, dwShareMode,
+                lpSecurityAttributes, dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
+        }
+    }
+    return CreateFileW_Original(
+        lpFileName, dwDesiredAccess, dwShareMode,
+        lpSecurityAttributes, dwCreationDisposition, dwFlagsAndAttributes, hTemplateFile);
+}
+
+using CreateFile2_t = decltype(&CreateFile2);
+static CreateFile2_t CreateFile2_Original = nullptr;
+
+static HANDLE WINAPI CreateFile2_Hook(
+    LPCWSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
+    DWORD dwCreationDisposition, LPCREATEFILE2_EXTENDED_PARAMETERS pCreateExParams) {
+    if ((dwDesiredAccess & GENERIC_WRITE) == 0 && dwCreationDisposition == OPEN_EXISTING) {
+        wchar_t redirected[MAX_PATH];
+        if (TryRedirectUwpPng(lpFileName, redirected, MAX_PATH)) {
+            return CreateFile2_Original(
+                redirected, dwDesiredAccess, dwShareMode, dwCreationDisposition, pCreateExParams);
+        }
+    }
+    return CreateFile2_Original(
+        lpFileName, dwDesiredAccess, dwShareMode, dwCreationDisposition, pCreateExParams);
+}
+
+BOOL Wh_ModInit() {
+    LoadSettings(false);
+    HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
+    if (!hKernelBase) return FALSE;
+    void* pCreateFileW = (void*)GetProcAddress(hKernelBase, "CreateFileW");
+    void* pCreateFile2 = (void*)GetProcAddress(hKernelBase, "CreateFile2");
+    if (pCreateFileW) Wh_SetFunctionHook(pCreateFileW, (void*)CreateFileW_Hook, (void**)&CreateFileW_Original);
+    if (pCreateFile2) Wh_SetFunctionHook(pCreateFile2, (void*)CreateFile2_Hook, (void**)&CreateFile2_Original);
+    Wh_Log(L"absolute-color-theme 1.0.0 initialized (color=%ls)", g_settings.accentColor.c_str());
+    return TRUE;
+}
+
+void Wh_ModSettingsChanged() {
+    LoadSettings(true);
+    Wh_Log(L"absolute-color-theme settings updated (color=%ls)", g_settings.accentColor.c_str());
+}
+
+void Wh_ModUninit() {
+    Wh_Log(L"absolute-color-theme 1.0.0 uninitialized");
+}
