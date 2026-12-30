@@ -136,8 +136,8 @@ DISPLAY2 и так далее. Размеры задаются для масшт
 - HideKey: H
   $name: Hide or show the island
   $name:ru-RU: Скрыть или вернуть островок
-  $description: Right-click to hide. Use the shortcut or click the notification area icon to bring the duck back.
-  $description:ru-RU: Правый клик по утёнку скрывает его. Для возврата нажмите сочетание клавиш или значок утёнка в системном трее.
+  $description: Right-click to hide. Use the shortcut or click the notification area icon to bring the duck back. Ctrl+Alt can conflict with AltGr on some layouts.
+  $description:ru-RU: Правый клик по утёнку скрывает его. Для возврата нажмите сочетание клавиш или значок утёнка в системном трее. На некоторых раскладках Ctrl+Alt совпадает с AltGr.
   $options:
   - H: Ctrl + Alt + H
   - U: Ctrl + Alt + U
@@ -203,7 +203,7 @@ Pixel parseColor(PCWSTR s) {
 }
 
 Settings readSettings() {
-    Pixel rgb = parseColor(WindhawkUtils::StringSetting(L"PanelColor"));
+    Pixel rgb = parseColor(WindhawkUtils::StringSetting::make(L"PanelColor"));
     return {
         clamp(Wh_GetIntSetting(L"DuckSize"), 24, 144),
         clamp(Wh_GetIntSetting(L"PanelWidth"), 48, 640),
@@ -629,7 +629,9 @@ enum Action { Wifi, Bluetooth, Quiet, Night, Dark, Options, Output, Mute, Volume
 struct Command { Action action; int number = 0; wstring id{}; };
 struct Device { wstring id, name; };
 struct Data {
-    int flags[5]{-1,-1,-1,-1,-1};
+    // -2 is still loading. Queue early clicks until the backend is ready.
+    // Only -1 means unavailable and links directly to Windows Settings.
+    int flags[5]{-2,-2,-2,-2,-2};
     int volume=-1, cpu=-1, gpu=-1, ram=-1;
     bool muted=false, playing=false;
     wstring title, artist, selected;
@@ -1210,7 +1212,7 @@ struct Visibility {
         window=target;
         if (!taskbarCreated) taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
         if (!hotID) hotID=GlobalAddAtomW(L"Windhawk.DuckIsland.ToggleVisibility");
-        WindhawkUtils::StringSetting text(L"HideKey");
+        auto text=WindhawkUtils::StringSetting::make(L"HideKey");
         UINT next=!wcscmp(text,L"off")?0:!wcscmp(text,L"U")?'U':!wcscmp(text,L"D")?'D':'H';
         if (next==key && registered) return;
         if (registered) UnregisterHotKey(window,hotID);
@@ -1338,7 +1340,7 @@ struct Controls {
                 p.outline({b.x+.5f,b.y+.5f,b.w-1,b.h-1},14,gold,.28f);
                 p.circle(b.x+94,b.y+15,2.5f,gold);
             }
-            if (i<5 && data.flags[i]<0) p.icon(0xE8A7,{b.x+83,b.y+5,19,19},10,muted);
+            if (i<5 && data.flags[i]==-1) p.icon(0xE8A7,{b.x+83,b.y+5,19,19},10,muted);
             p.icon(glyphs[i],{b.x,b.y+6,b.w,31},20,on?gold:white);
             p.text(names[i],{b.x,b.y+35,b.w,24},13,on?gold:white,true,1);
         }
@@ -1458,6 +1460,7 @@ struct Controls {
     }
     void toggle() {
         if (target) { close(); return; }
+        for (auto& flag:data.flags) flag=-2;
         target=true; focusPending=true; picking=false; scroll=0; hover=None;
         backend.start(panel);
         beginTransition();
@@ -1559,7 +1562,7 @@ struct Controls {
             return;
         }
         if (act==None) return;
-        if (act<=Dark && data.flags[act]<0) settings(act);
+        if (act<=Dark && data.flags[act]==-1) settings(act);
         else if (act==Options) settings(picking?Output:Options);
         else if (act==Output) {
             picking=!picking;
@@ -1826,7 +1829,6 @@ struct Island {
 };
 
 DWORD WINAPI run(void*) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.hInstance = instance;
