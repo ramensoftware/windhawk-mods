@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.9.5
+// @version         1.9.6
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -486,10 +486,15 @@ from the **TranslucentTB** project.
 /*
 - theme: TranslucentStartMenu
   $name: Theme
+  $name:it-IT: Tema
   $description: >-
     Themes are collections of styles. For details about the themes below, or for
     information about submitting your own theme, refer to the relevant section
     in the mod details.
+  $description:it-IT: >-
+    I temi sono raccolte di stili. Per i dettagli sui temi qui sotto, o per
+    proporre un tuo tema, fai riferimento alla sezione apposita nella
+    descrizione della mod.
   $options:
   - "": None
   - TranslucentStartMenu: TranslucentStartMenu
@@ -535,9 +540,13 @@ from the **TranslucentTB** project.
   - Raycast: Raycast
 - disableNewStartMenuLayout: ""
   $name: Start menu layout
+  $name:it-IT: Layout del menu Start
   $description: >-
     Allows to revert to the classic Start menu layout on supported Windows
     versions, or to select an alternative layout.
+  $description:it-IT: >-
+    Permette di tornare al layout classico del menu Start sulle versioni di
+    Windows supportate, o di selezionare un layout alternativo.
   $options:
   - "": Default for the selected theme
   - default: Windows default
@@ -646,34 +655,52 @@ from the **TranslucentTB** project.
     viene fatta finche resta spenta.
 - styleConstants: [""]
   $name: Style constants
+  $name:it-IT: Costanti di stile
   $description: >-
     Some themes support style constants for customization, such as colors. Refer
     to the theme page for available constants. For technical details, refer to
     the mod description.
+  $description:it-IT: >-
+    Alcuni temi supportano costanti di stile per la personalizzazione, ad
+    esempio i colori. Per le costanti disponibili fai riferimento alla
+    pagina del tema; per i dettagli tecnici alla descrizione della mod.
 - controlStyles:
   - - target: ""
       $name: Target
+      $name:it-IT: Elemento
     - styles: [""]
       $name: Styles
+      $name:it-IT: Stili
   $name: Control styles
+  $name:it-IT: Stili dei controlli
 - themeResourceVariables: [""]
   $name: Resource variables
+  $name:it-IT: Variabili risorsa
   $description: >-
     Use "Key=Value" to override an existing resource with a new value.
 
     Use "Key@Dark=Value" or "Key@Light=Value" to define theme-aware resources
     that can be referenced with {ThemeResource Key} in styles.
+  $description:it-IT: >-
+    Usa "Chiave=Valore" per sovrascrivere una risorsa esistente. Usa
+    "Chiave@Dark=Valore" o "Chiave@Light=Valore" per risorse sensibili al
+    tema, richiamabili negli stili con {ThemeResource Chiave}. La sintassi
+    ":=" imposta un valore XAML. Dettagli nella descrizione della mod.
 
     The ":=" syntax can be used to set a XAML value. For details, refer to the
     mod description.
 - webContentStyles:
   - - target: ""
       $name: Target
+      $name:it-IT: Elemento
     - styles: [""]
       $name: Styles
+      $name:it-IT: Stili
   $name: Search WebView styles
+  $name:it-IT: Stili WebView di ricerca
 - webContentCustomJs: ""
   $name: Search WebView custom JavaScript code
+  $name:it-IT: Codice JavaScript personalizzato WebView di ricerca
 */
 // ==/WindhawkModSettings==
 
