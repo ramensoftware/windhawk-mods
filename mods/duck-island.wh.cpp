@@ -2,96 +2,160 @@
 // @id              duck-island
 // @name            DuckIsland
 // @description     A pixel duck with a native Windows quick settings panel.
-// @description:ru-RU Уточка следит за курсором. Нажмите на неё, чтобы открыть быстрые настройки.
-// @version         1.2.0
+// @description:ru-RU Утёнок следит за курсором. Нажмите на него, чтобы открыть быстрые настройки.
+// @version         1.3.1
 // @author          ggglebgrom-ai
 // @github          https://github.com/ggglebgrom-ai
 // @license         MIT
-// @include         explorer.exe
-// @architecture    amd64
-// @compilerOptions -mcx16 -lgdi32 -luser32 -ldwmapi -lole32 -loleaut32 -luuid -lruntimeobject -ld2d1 -ldwrite -lpdh -ladvapi32 -lshell32 -lpropsys
+// @include         windhawk.exe
+// @compilerOptions -lgdi32 -luser32 -ldwmapi -lole32 -loleaut32 -luuid -lruntimeobject -ld2d1 -ldwrite -lpdh -ladvapi32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # DuckIsland
 
-A small pixel duck watches your pointer from the top of the screen. Click the
-duck to open quick settings. Click it again, click outside, or press Esc to
-close the panel. The rest of the island lets clicks through.
+![DuckIsland with the wizard hat and quick settings](https://raw.githubusercontent.com/ggglebgrom-ai/windhawk-mods/414ea5eae2437e0cd14ad0f06236e8c831c65918/duck-island.png)
 
-The panel shows the local time and date, audio output and volume, media
-controls, and CPU, GPU and memory usage. Click the output name to choose
-another device. The tiles control Wi-Fi, Bluetooth, Do Not Disturb, Night light
-and the Windows theme. If a control is unavailable, the mod can open the
-corresponding page in Windows Settings.
+A pixel duck follows the pointer with his eyes, blinks and occasionally flaps
+his wings. Hover for a wink or click for a nod and Windows quick settings.
+Click again, click outside or press Esc to close. Click the audio output name
+to switch devices and scroll the list with the mouse wheel.
 
-Designed for Windows 11 x64. The panel and mod settings are in Russian.
-The mod runs in the desktop shell instance of Explorer. Some controls use
-undocumented Windows interfaces and may behave differently on other builds.
+Right-click the duck to hide him. Click his notification area icon to bring
+him back. Ctrl+Alt+H toggles visibility. Change the shortcut or turn it off
+in the mod settings. You can also remove the hat, gestures or background.
 
-Monitor 0 follows the primary display. Use the DISPLAY number to choose a
-specific monitor. Negative vertical offsets anchor the duck to the bottom.
-Disable the background to show only the duck, or set the blink interval to
-zero to stop blinking. Full-screen hiding also applies to videos and browsers.
+## How it differs
+
+Mac Island & Dock and Dynamic Island for Windows both offer desktop controls.
+DuckIsland is a desktop pet with a fixed home. You can keep just the animated
+sprite on the desktop. Only the duck is clickable, even with the background
+on. The controls appear on demand, leaving the rest of the island available
+for clicks on windows underneath.
+
+## Windows 11
+
+Positions and sizes use 100% scaling units. Sprite pixels scale in whole steps.
+Monitor 0 selects the primary display. Other numbers match DISPLAY1, DISPLAY2,
+etc. A missing display falls back to the primary one.
+
+**Changes persist.** Choosing a sound device, changing volume or mute, or
+switching Wi-Fi, Bluetooth, Do Not Disturb, Night light or the theme changes
+Windows settings. Disabling or removing DuckIsland does not undo those actions.
+If a control is unavailable, the panel can open its Windows Settings page.
+In particular, the 32-bit Windhawk tool may lack the handlers for Night light
+and Do Not Disturb, or access to a radio. An arrow marks an unavailable toggle.
 
 ## По-русски
 
-Уточка живёт у верхнего края экрана. Нажатие на уточку открывает быстрые настройки.
-Вверху меню показаны местное время и дата.
-Повторное нажатие, щелчок снаружи или Esc закрывают меню. Для выбора
-аудиовыхода нажмите на его название. Колёсико прокручивает список устройств.
-Все размеры и смещения задаются для масштаба 100%. Физические пиксели спрайта
-всегда целые. Панель при необходимости увеличивается, чтобы вместить утку.
+Утёнок следит за курсором, моргает и иногда машет крыльями. При наведении
+он подмигивает, а при щелчке кивает и открывает быстрые настройки Windows.
+Щёлкните ещё раз, нажмите Esc или щёлкните за пределами меню, чтобы закрыть его.
+Для выбора аудиовыхода нажмите на название устройства. Список можно прокручивать.
 
-Монитор 0 всегда означает основной. Номера остальных экранов соответствуют
-именам DISPLAY1, DISPLAY2 и т. д. Если дисплей отключён, используется основной.
+Правый щелчок скрывает утёнка. Вернуть его можно через значок в трее.
+Ctrl+Alt+H скрывает и возвращает островок. В настройках можно изменить
+или отключить сочетание клавиш, снять шляпу, выключить жесты или убрать фон.
+Номер монитора 0 означает основной экран. Остальные номера соответствуют DISPLAY1,
+DISPLAY2 и так далее. Размеры задаются для масштаба 100%.
 
-Автоскрытие работает для активных полноэкранных окон, включая игры без рамки,
-видеоплееры и браузеры. Для изменения параметров откройте настройки мода.
+**Изменения сохраняются.** Настройки звука, беспроводной связи, темы, ночного
+света и режима «Не беспокоить» остаются в Windows после отключения или удаления
+мода. Если переключатель недоступен, вместо него появится стрелка для перехода
+к параметрам Windows. Это возможно для ночного света, режима «Не беспокоить»
+и беспроводных устройств в 32-разрядном процессе Windhawk.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
+- ShowHat: true
+  $name: Show wizard hat
+  $name:ru-RU: Показывать шляпу
+  $description: Turn off the purple hat to show the tuft of feathers.
+  $description:ru-RU: Фиолетовая шляпа волшебника с золотой лентой. Выключите, чтобы вернуть хохолок.
+- Playful: true
+  $name: Playful gestures
+  $name:ru-RU: Дополнительные анимации
+  $description: Winks, nods, wing flaps and silent quacks. Tracking and blinking work independently.
+  $description:ru-RU: Подмигивание, кивок, взмахи крыльями и беззвучное кряканье. Взгляд и моргание работают независимо.
 - DuckSize: 48
-  $name: Размер уточки
-  $description: Высота от 24 до 144. Округляется до целого масштаба спрайта 26 × 24.
+  $name: Duck size
+  $name:ru-RU: Размер уточки
+  $description: Height from 24 to 144, rounded to a whole multiple of the 26 × 24 sprite.
+  $description:ru-RU: Высота от 24 до 144. Округляется до целого масштаба спрайта 26 × 24.
 - PanelWidth: 144
-  $name: Ширина панели
-  $description: От 48 до 640.
+  $name: Island width
+  $name:ru-RU: Ширина панели
+  $description: From 48 to 640.
+  $description:ru-RU: От 48 до 640.
 - PanelHeight: 62
-  $name: Высота панели
-  $description: От 32 до 256.
+  $name: Island height
+  $name:ru-RU: Высота панели
+  $description: From 32 to 256.
+  $description:ru-RU: От 32 до 256.
 - PanelColor: "#000000"
-  $name: Цвет панели
-  $description: 'Формат #RRGGBB, например #182433.'
+  $name: Island color
+  $name:ru-RU: Цвет панели
+  $description: 'Use #RRGGBB, for example #182433.'
+  $description:ru-RU: 'Формат #RRGGBB, например #182433.'
 - Opacity: 100
-  $name: Непрозрачность панели, %
-  $description: От 0 до 100. На уточку не влияет.
+  $name: Island opacity (%)
+  $name:ru-RU: Непрозрачность панели, %
+  $description: From 0 to 100. Does not affect the duck.
+  $description:ru-RU: От 0 до 100. На уточку не влияет.
 - Background: true
-  $name: Показывать панель и тень
+  $name: Show background and shadow
+  $name:ru-RU: Показывать панель и тень
 - Monitor: 0
-  $name: Монитор
-  $description: 0 — основной, 1 — DISPLAY1, 2 — DISPLAY2 и так далее.
+  $name: Monitor
+  $name:ru-RU: Монитор
+  $description: 0 selects the primary monitor, 1 selects DISPLAY1, 2 selects DISPLAY2, and so on.
+  $description:ru-RU: 0 — основной, 1 — DISPLAY1, 2 — DISPLAY2 и так далее.
 - OffsetX: 0
-  $name: Смещение от центра по горизонтали
-  $description: Отрицательные значения сдвигают островок влево, положительные вправо.
+  $name: Horizontal offset from center
+  $name:ru-RU: Смещение от центра по горизонтали
+  $description: Negative values move the island left, positive values move it right.
+  $description:ru-RU: Отрицательные значения сдвигают островок влево, положительные вправо.
 - OffsetY: 12
-  $name: Отступ от верхнего края
-  $description: При отрицательном значении отсчёт идёт от нижнего края.
+  $name: Vertical offset from top
+  $name:ru-RU: Отступ от верхнего края
+  $description: Negative values position the island relative to the bottom edge.
+  $description:ru-RU: При отрицательном значении отсчёт идёт от нижнего края.
 - BlinkSeconds: 4
-  $name: Средний интервал между морганиями, с
-  $description: От 1 до 60. Значение 0 отключает моргание.
+  $name: Average blink interval (seconds)
+  $name:ru-RU: Средний интервал между морганиями, с
+  $description: From 1 to 60. Set to 0 to disable blinking.
+  $description:ru-RU: От 1 до 60. Значение 0 отключает моргание.
 - Sensitivity: 100
-  $name: Чувствительность поворота головы, %
-  $description: От 20 до 300. Чем выше значение, тем раньше уточка поворачивает голову.
+  $name: Head tracking sensitivity (%)
+  $name:ru-RU: Чувствительность поворота головы, %
+  $description: From 20 to 300. Higher values make the duck turn his head sooner.
+  $description:ru-RU: От 20 до 300. Чем выше значение, тем раньше уточка поворачивает голову.
+- HideKey: H
+  $name: Hide or show the island
+  $name:ru-RU: Скрыть или вернуть островок
+  $description: Right-click to hide. Use the shortcut or click the notification area icon to bring the duck back.
+  $description:ru-RU: Правый клик по утёнку скрывает его. Для возврата нажмите сочетание клавиш или значок утёнка в системном трее.
+  $options:
+  - H: Ctrl + Alt + H
+  - U: Ctrl + Alt + U
+  - D: Ctrl + Alt + D
+  - "off": Mouse only
+  $options:ru-RU:
+  - H: Ctrl + Alt + H
+  - U: Ctrl + Alt + U
+  - D: Ctrl + Alt + D
+  - "off": Только мышью
 - HideFullscreen: true
-  $name: Скрывать в полноэкранных играх и приложениях
+  $name: Hide in full-screen games and apps
+  $name:ru-RU: Скрывать в полноэкранных играх и приложениях
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <windhawk_utils.h>
 #include <dwmapi.h>
 #include <algorithm>
 #include <cmath>
@@ -104,8 +168,6 @@ zero to stop blinking. Full-screen hiding also applies to videos and browsers.
 #include <roapi.h>
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
-#include <functiondiscoverykeys_devpkey.h>
-#include <propvarutil.h>
 #include <pdh.h>
 #include <pdhmsg.h>
 #include <d2d1.h>
@@ -115,7 +177,6 @@ zero to stop blinking. Full-screen hiding also applies to videos and browsers.
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Devices.Radios.h>
 #include <winrt/Windows.Media.Control.h>
-#include <array>
 #include <string>
 #include <vector>
 #include <map>
@@ -126,25 +187,23 @@ zero to stop blinking. Full-screen hiding also applies to videos and browsers.
 namespace duck {
 using Pixel = uint32_t;
 using std::clamp;
-constexpr int W = 26, H = 24;
+constexpr int W = 26, H = 24, HatRows = 6, WingPad = 4;
 constexpr wchar_t ClassName[] = L"Windhawk.DuckIsland.1";
 struct Settings {
     int size, width, height, opacity, monitor, x, y, blink, sensitivity;
     bool background, hide;
     Pixel color;
+    bool hat=true, playful=true;
 };
 
 Pixel parseColor(PCWSTR s) {
-    if (!s) return 0;
     if (*s == L'#') ++s;
     if (wcslen(s) != 6 || wcsspn(s, L"0123456789abcdefABCDEF") != 6) return 0;
     return wcstoul(s, nullptr, 16);
 }
 
 Settings readSettings() {
-    PCWSTR color = Wh_GetStringSetting(L"PanelColor");
-    Pixel rgb = parseColor(color);
-    Wh_FreeStringSetting(color);
+    Pixel rgb = parseColor(WindhawkUtils::StringSetting(L"PanelColor"));
     return {
         clamp(Wh_GetIntSetting(L"DuckSize"), 24, 144),
         clamp(Wh_GetIntSetting(L"PanelWidth"), 48, 640),
@@ -156,10 +215,11 @@ Settings readSettings() {
         clamp(Wh_GetIntSetting(L"BlinkSeconds"), 0, 60),
         clamp(Wh_GetIntSetting(L"Sensitivity"), 20, 300),
         Wh_GetIntSetting(L"Background") != 0,
-        Wh_GetIntSetting(L"HideFullscreen") != 0, rgb};
+        Wh_GetIntSetting(L"HideFullscreen") != 0, rgb,
+        Wh_GetIntSetting(L"ShowHat") != 0, Wh_GetIntSetting(L"Playful") != 0};
 }
 
-// Rows are drawn back to front. The breast, wings and feet never move.
+// Original 26 x 24 base sprite. The extra rows are used only by the hat.
 constexpr const char* Body[] = {
     ".......gggggggggggg.......",
     ".....gggggggggggggggg.....",
@@ -191,8 +251,31 @@ constexpr const char* Head[] = {
     "..ggyyyyyyyyyyyggg..",
     "....gggggggggggg...."
 };
+constexpr const char* WizardHat[] = {
+    "...........LLLLL......",
+    ".........LLVVVVVLL....",
+    "........LVVVVVUUUUL...",
+    ".......LVVVVUUU..UU...",
+    "......LVVVVVUUU...L...",
+    ".....LVVVVVVUUUU......",
+    ".....VVVVVVUUUUU......",
+    "....HYYYYYYYYYYYG.....",
+    "...LYYGGOOOOOGGGGU....",
+    ".LLVVVVVVVVVVVVVVVVL..",
+    "LVVVVVVVVVVVVVVVVVVVVU",
+    "..UUUUUUUUUUUUUUUUUU.."
+};
 constexpr Pixel ink(char c) {
     switch (c) {
+        case 'L': return 0xFFC1A4FF;
+        case 'V': return 0xFF8559E6;
+        case 'U': return 0xFF502C99;
+        case 'Y': return 0xFFFFCA37;
+        case 'G': return 0xFFF19B23;
+        case 'O': return 0xFFE5811A;
+        case 'H': return 0xFFFFF7BB;
+        case 'm': return 0xFF8A341E;
+        case 't': return 0xFFFF7263;
         case 'h': return 0xFFFFF6A2;
         case 'c': return 0xFFFFF0A0;
         case 'y': return 0xFFFFDF3B;
@@ -210,15 +293,16 @@ constexpr Pixel ink(char c) {
 
 struct Pose {
     int x, y, lid;
+    int wings=0, bill=0, dip=0, wink=0;
     bool operator==(const Pose&) const = default;
 };
 
 struct Sprite {
-    Pixel pixels[H][W]{};
+    Pixel pixels[H+HatRows][W+2*WingPad]{};
     void line(int x, int y, const char* row) {
         for (; *row; ++row, ++x)
-            if (*row != '.' && unsigned(x) < W && unsigned(y) < H)
-                pixels[y][x] = ink(*row);
+            if (*row != '.' && unsigned(x) < W && unsigned(y+HatRows) < H+HatRows)
+                pixels[y+HatRows][x+WingPad] = ink(*row);
     }
     void eye(int x, int y, int lid, bool narrow, int gaze, int pitch) {
         if (lid == 2) {
@@ -233,23 +317,58 @@ struct Sprite {
             }
         }
     }
-    explicit Sprite(Pose pose) {
+    void hat(int x, int y, int tilt) {
+        for (int i=0; i<12; ++i) {
+            // The soft crown trails the brim for the last beat of a nod.
+            line(x+(i<6 ? tilt : 0),y+i,WizardHat[i]);
+        }
+        line(x+6,y+5,"..H..");
+        line(x+6,y+6,".HYH.");
+        line(x+6,y+7,"HYYYH");
+        line(x+6,y+8,".HYH.");
+        line(x+6,y+9,"..H..");
+    }
+    void flap(int level) {
+        if (!level) return;
+        // Each wing folds around a fixed shoulder. Mirror the outer feathers.
+        constexpr const char* frames[][8] = {
+            {"..........",".....ggg..","...gyyyyg.","..ghhyyyyg",
+             "..gyyyyyyg","...gyyyyg.","....gggg..",".........."},
+            {"..........","..ggg.....",".ghhyygg..",".gyyyyyyg.",
+             "..gyyyyyyg","...ggyyygg",".....gggg.",".........."},
+            {".gg.......",".ghg......",".ghyg.....","..gyygg...",
+             "..gyyyyg..","...gyyyyg.","....gyyygg",".....gggg."}
+        };
+        constexpr int top[]={14,13,11};
+        for (int j=0;j<8;j++) for(int i=0;i<10;i++) {
+            Pixel c=ink(frames[level-1][j][i]);
+            auto row=pixels[HatRows+top[level-1]+j];
+            if (c) row[i]=row[W+2*WingPad-1-i]=c;
+        }
+    }
+    explicit Sprite(Pose pose, bool withHat=false) {
         for (int i = 0; i < 11; ++i) line(0, 13+i, Body[i]);
+        flap(pose.wings);
         const int u = pose.x, v = pose.y; // -6..6 and -4..4
         const int hx = 3 + int(std::round(u / 3.0));
-        const int hy = v >= 2 ? 2 : (v <= -2 ? 0 : 1);
+        const int hy = (v >= 2 ? 2 : (v <= -2 ? 0 : 1)) + pose.dip;
         for (int i = 0; i < 16; ++i) line(hx, hy+i, Head[i]);
         const int eyeY = hy + 8 + int(std::round(v / 3.0));
         const int left = hx + 4 + int(std::round(u * (u < 0 ? .40 : .70)));
         const int right = hx + 13 + int(std::round(u * (u > 0 ? .40 : .70)));
         if (u > -4) line(left-1, eyeY+4, "ppp");
         if (u < 4) line(right+1, eyeY+4, "ppp");
-        eye(left, eyeY, pose.lid, u <= -4, u, v);
+        if (withHat) hat(hx-1,hy-HatRows,pose.dip);
+        eye(left, eyeY, pose.wink ? pose.wink : pose.lid, u <= -4, u, v);
         eye(right + (u >= 4), eyeY, pose.lid, u >= 4, u, v);
         const int bx = hx + 6 + u, by = hy + 11 + int(std::round(v * .5));
         line(bx, by, "..ssss..");
         line(bx, by+1, "bbbbbbbb");
-        line(bx, by+2, ".dddddd.");
+        if (pose.bill) {
+            line(bx, by+2, pose.bill==2 ? ".mmmmmm." : "..mmmm..");
+            if (pose.bill==2) line(bx, by+3, ".mmttmm.");
+            line(bx, by+2+pose.bill, "..dddd..");
+        } else line(bx, by+2, ".dddddd.");
     }
 };
 
@@ -293,6 +412,51 @@ struct Blink {
     }
 };
 
+enum class Gesture { Rest, Wink, Nod, Flap, Quack };
+struct Gestures {
+    Gesture current=Gesture::Rest;
+    ULONGLONG start=0, next=0, hoverAfter=0, frameAt=0;
+    uint32_t seed=GetTickCount() ^ 0xD4C1A5Du;
+    void reset(ULONGLONG now) {
+        current=Gesture::Rest;
+        seed=1664525u*seed+1013904223u;
+        next=now+9000+(seed>>8)%9001;
+        frameAt=0;
+    }
+    void begin(Gesture kind,ULONGLONG now) {
+        current=kind;
+        start=now;
+        if (kind==Gesture::Wink) hoverAfter=now+2400;
+    }
+    void advance(Pose& p,ULONGLONG now) {
+        if (current==Gesture::Rest && now>=next)
+            begin((seed&0x80000000u) ? Gesture::Flap : Gesture::Quack,now);
+        if (current==Gesture::Rest) return;
+        // Hold the original pixel poses between keyframes. A stalled shell
+        // skips elapsed frames instead of queuing redraws.
+        constexpr int wink[]={1,2,2,2,2,1};
+        constexpr int nod[]={1,2,2,2,1,1};
+        constexpr int wings[]={1,2,3,3,2,1,2,3,3,2,1};
+        constexpr int bill[]={1,2,2,1,0,0,1,2,1};
+        auto play=[&](const auto& keys, int ms, int& value) {
+            auto step=(now-start)/ms;
+            if (step>=std::size(keys)) {reset(now);return;}
+            value=keys[step];
+            frameAt=start+(step+1)*ms;
+        };
+        switch(current) {
+            case Gesture::Wink: play(wink,43,p.wink); break;
+            case Gesture::Nod:
+                play(nod,38,p.dip);
+                if (p.dip==2) p.lid=2;
+                break;
+            case Gesture::Flap: play(wings,54,p.wings); break;
+            case Gesture::Quack: play(bill,58,p.bill); break;
+            default: break;
+        }
+    }
+};
+
 struct Display {
     RECT bounds{};
     int number;
@@ -317,14 +481,16 @@ struct Display {
 struct Layout {
     POINT origin, center;
     SIZE size;
-    int scale, dpi, width, height, margin;
+    int scale, dpi, width, height, margin, rows, columns;
     Layout(const Settings& s, RECT bounds, int dpi) : dpi(dpi) {
         auto dp = [dpi](int value) { return MulDiv(value, dpi, 96); };
         const int sw = bounds.right - bounds.left, sh = bounds.bottom - bounds.top;
-        scale = clamp(MulDiv(s.size, dpi, H*96), 1, std::max(1, std::min(sw/W, sh/H)));
+        rows = H + (s.hat ? HatRows : 0);
+        columns=W+(s.playful ? 2*WingPad : 0);
+        scale = clamp(MulDiv(s.size, dpi, H*96), 1, std::max(1, std::min(sw/columns, sh/rows)));
         const bool panel = s.background && s.opacity;
-        width = panel ? std::min(sw, std::max(dp(s.width), W*scale+dp(18))) : W*scale;
-        height = panel ? std::min(sh, std::max(dp(s.height), H*scale+dp(10))) : H*scale;
+        width = panel ? std::min(sw, std::max(dp(s.width), columns*scale+dp(18))) : columns*scale;
+        height = panel ? std::min(sh, std::max(dp(s.height), rows*scale+dp(s.hat ? 8 : 10))) : rows*scale;
         const int x = clamp((sw-width)/2 + dp(s.x), 0, std::max(0,sw-width));
         const int y = clamp((s.y < 0 ? sh-height : 0) + dp(s.y), 0, std::max(0,sh-height));
         margin = panel ? dp(12) : 0;
@@ -392,13 +558,13 @@ struct Surface {
         return true;
     }
     void draw(const Layout& l, Pose pose) {
-        Sprite sprite(pose);
+        Sprite sprite(pose,l.rows>H);
         const int w = l.size.cx, k = l.scale;
-        const int x0 = (w-W*k)/2, y0 = (l.size.cy-H*k)/2;
-        for (int y=0; y<H*k; ++y) {
+        const int x0 = (w-l.columns*k)/2, y0 = (l.size.cy-l.rows*k)/2;
+        for (int y=0; y<l.rows*k; ++y) {
             int offset = (y+y0)*w+x0;
-            auto row = sprite.pixels[y/k];
-            for (int x=0; x<W; ++x, offset+=k) {
+            auto row = sprite.pixels[H+HatRows-l.rows+y/k]+(l.columns==W ? WingPad : 0);
+            for (int x=0; x<l.columns; ++x, offset+=k) {
                 if (row[x]) std::fill_n(bits+offset, k, row[x]);
                 else std::copy_n(backdrop.get()+offset, k, bits+offset);
             }
@@ -450,8 +616,10 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-// BEGIN QUICK
 namespace quick {
+PCWSTR label(PCWSTR english, PCWSTR russian) {
+    return PRIMARYLANGID(GetUserDefaultUILanguage())==LANG_RUSSIAN ? russian : english;
+}
 using winrt::com_ptr;
 using std::wstring;
 using namespace winrt::Windows::Devices::Radios;
@@ -468,7 +636,7 @@ struct Data {
     std::vector<Device> devices;
     wstring output() const {
         for (auto& d: devices) if (selected==d.id) return d.name;
-        return L"Устройства вывода";
+        return label(L"Output devices",L"Устройства вывода");
     }
 };
 constexpr UINT refresh = WM_APP + 121, failed = WM_APP + 122;
@@ -493,6 +661,7 @@ struct BooleanSetting {
     HMODULE dll=nullptr;
     com_ptr<SettingItem> item;
     void load(PCWSTR library, PCWSTR name) {
+        if (dll) return;
         dll=LoadLibraryExW(library,nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!dll) return;
         using GetSetting=HRESULT(WINAPI*)(HSTRING,SettingItem**,UINT32);
@@ -573,27 +742,32 @@ struct Sound {
         wstring copy(s); CoTaskMemFree(s);
         return copy;
     }
-    void read(Data& data) {
+    ULONGLONG nextList=0;
+    void read(Data& data, bool forceList=true) {
         if (!devices) CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_INPROC_SERVER,
                                         __uuidof(IMMDeviceEnumerator),devices.put_void());
         endpoint=nullptr;
-        data.devices.clear();
         data.selected.clear();
         data.volume=-1;
         if (!devices) return;
-        com_ptr<IMMDeviceCollection> list;
-        UINT count=0;
-        if (SUCCEEDED(devices->EnumAudioEndpoints(eRender,DEVICE_STATE_ACTIVE,list.put())))
-            list->GetCount(&count);
-        constexpr PROPERTYKEY friendly{{0xa45c254e,0xdf1c,0x4efd,{0x80,0x20,0x67,0xd1,0x46,0xa8,0x50,0xe0}},14};
-        for (UINT i=0;i<count;i++) {
-            com_ptr<IMMDevice> d;
-            com_ptr<IPropertyStore> props;
-            if (FAILED(list->Item(i,d.put())) || FAILED(d->OpenPropertyStore(STGM_READ,props.put()))) continue;
-            PROPVARIANT var{};
-            if (SUCCEEDED(props->GetValue(friendly,&var)) && var.vt==VT_LPWSTR && var.pwszVal)
-                data.devices.push_back({id(d.get()),var.pwszVal});
-            PropVariantClear(&var);
+        auto now=GetTickCount64();
+        if (forceList || now>=nextList) {
+            nextList=now+4800;
+            data.devices.clear();
+            com_ptr<IMMDeviceCollection> list;
+            UINT count=0;
+            if (SUCCEEDED(devices->EnumAudioEndpoints(eRender,DEVICE_STATE_ACTIVE,list.put())))
+                list->GetCount(&count);
+            constexpr PROPERTYKEY friendly{{0xa45c254e,0xdf1c,0x4efd,{0x80,0x20,0x67,0xd1,0x46,0xa8,0x50,0xe0}},14};
+            for (UINT i=0;i<count;i++) {
+                com_ptr<IMMDevice> d;
+                com_ptr<IPropertyStore> props;
+                if (FAILED(list->Item(i,d.put())) || FAILED(d->OpenPropertyStore(STGM_READ,props.put()))) continue;
+                PROPVARIANT var{};
+                if (SUCCEEDED(props->GetValue(friendly,&var)) && var.vt==VT_LPWSTR && var.pwszVal)
+                    data.devices.push_back({id(d.get()),var.pwszVal});
+                PropVariantClear(&var);
+            }
         }
         com_ptr<IMMDevice> current;
         if (FAILED(devices->GetDefaultAudioEndpoint(eRender,eMultimedia,current.put()))) return;
@@ -666,7 +840,8 @@ struct Usage {
 struct Services {
     Sound audio;
     Usage usage;
-    BooleanSetting quiet,night;
+    BooleanSetting &quiet, &night;
+    Services(BooleanSetting& q, BooleanSetting& n) : quiet(q),night(n) {}
     GlobalSystemMediaTransportControlsSessionManager player{nullptr};
     Radio radio[2]{nullptr,nullptr};
     Data data;
@@ -683,8 +858,12 @@ struct Services {
         try { radios(); } catch (...) {}
         try { player=GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get(); } catch (...) {}
     }
-    void update() {
-        for(int i=0;i<2;i++) {
+    ULONGLONG nextMetadata=0;
+    void update(bool force=true) {
+        auto now=GetTickCount64();
+        bool metadata=force || now>=nextMetadata;
+        if (metadata) nextMetadata=now+2400;
+        for(int i=0;metadata && i<2;i++) {
             data.flags[i]=-1;
             try {
                 if (radio[i]) {
@@ -696,6 +875,7 @@ struct Services {
         data.flags[Quiet]=quiet.read();
         data.flags[Night]=night.read();
         data.flags[Dark]=darkMode();
+        if (!metadata) return;
         data.title.clear(); data.artist.clear(); data.playing=false;
         if (player) try {
             if (auto session=player.GetCurrentSession()) {
@@ -762,6 +942,8 @@ struct Backend {
         PostMessageW(panel,refresh,0,0);
     }
     void process() {
+        // Keep the Windows settings handlers loaded until the worker exits.
+        BooleanSetting quiet,night;
         std::unique_ptr<Services> api;
         ULONGLONG next=0;
         while (!done) {
@@ -776,7 +958,7 @@ struct Backend {
                 continue;
             }
             if (!api) {
-                api=std::make_unique<Services>();
+                api=std::make_unique<Services>(quiet,night);
                 api->audio.read(api->data);
                 publish(api->data);
                 api->usage.read(api->data);
@@ -785,7 +967,7 @@ struct Backend {
             }
             if (cmd.action!=None) {
                 bool success=false;
-                try { success=api->perform(cmd); } catch (...) {}
+                try { success=cmd.action==Output || api->perform(cmd); } catch (...) {}
                 if (!success) PostMessageW(panel,failed,cmd.action,0);
                 if (cmd.action==Volume || cmd.action==Mute) {
                     if (success) {
@@ -803,9 +985,11 @@ struct Backend {
             }
             ULONGLONG now=GetTickCount64();
             if (now>=next) {
-                if (next) api->usage.read(api->data);
-                api->audio.read(api->data);
-                api->update();
+                if (next) {
+                    api->usage.read(api->data);
+                    api->audio.read(api->data,false);
+                }
+                api->update(false);
                 publish(api->data);
                 next=now+1200;
             }
@@ -818,8 +1002,7 @@ struct Backend {
         HRESULT hr=RoInitialize(RO_INIT_MULTITHREADED);
         if (SUCCEEDED(hr)) {
             try { self->process(); } catch (...) { PostMessageW(self->panel,failed,Options,0); }
-            // -mcx16 emits the native 128-bit CAS required by the WinRT cache on x64.
-            winrt::clear_factory_cache();
+            // The dedicated process exits on unload. Let it reclaim WinRT's factory cache.
             RoUninitialize();
         }
         return 0;
@@ -848,6 +1031,8 @@ struct Painter {
     com_ptr<ID2D1DCRenderTarget> rt;
     com_ptr<ID2D1SolidColorBrush> brush;
     std::map<int,com_ptr<IDWriteTextFormat>> fonts;
+    wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
+    Painter() { GetUserDefaultLocaleName(locale,LOCALE_NAME_MAX_LENGTH); }
     bool begin(HDC dc,RECT rect,float scale,bool below,float panelHeight) {
         if (!factory && FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,factory.put()))) return false;
         if (!write && FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED,__uuidof(IDWriteFactory),
@@ -886,7 +1071,7 @@ struct Painter {
         if (!f) {
             if (FAILED(write->CreateTextFormat(kind==2?L"Segoe MDL2 Assets":L"Segoe UI",nullptr,
                 (kind==1 || kind==4)?DWRITE_FONT_WEIGHT_SEMI_BOLD:DWRITE_FONT_WEIGHT_NORMAL,
-                DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,float(size),L"ru-RU",f.put()))) return;
+                DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,float(size),locale,f.put()))) return;
             f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             f->SetTextAlignment(center?DWRITE_TEXT_ALIGNMENT_CENTER:
                                 kind>=3?DWRITE_TEXT_ALIGNMENT_TRAILING:DWRITE_TEXT_ALIGNMENT_LEADING);
@@ -904,13 +1089,13 @@ struct Painter {
 // The header shares the panel's normal refresh. No timer runs for the clock
 // while the island is collapsed.
 struct ClockFace {
-    wchar_t time[6]{}, weekday[32]{}, date[64]{};
+    wchar_t time[64]{}, weekday[64]{}, date[64]{};
     float hours, minutes;
     explicit ClockFace(const SYSTEMTIME& local) {
-        swprintf(time,6,L"%02d:%02d",int(local.wHour),int(local.wMinute));
-        GetDateFormatEx(L"ru-RU",0,&local,L"dddd",weekday,32,nullptr);
+        GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT,TIME_NOSECONDS,&local,nullptr,time,64);
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT,0,&local,L"dddd",weekday,64,nullptr);
         if (*weekday) CharUpperBuffW(weekday,1);
-        GetDateFormatEx(L"ru-RU",0,&local,L"d MMMM",date,64,nullptr);
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT,DATE_SHORTDATE,&local,nullptr,date,64,nullptr);
         minutes=local.wMinute/60.f;
         hours=(local.wHour%12+minutes)/12.f;
     }
@@ -934,9 +1119,9 @@ struct ClockFace {
         hand(hours,9,3);
         hand(minutes,13,2);
         p.circle(center.x,center.y,2.25f,ink);
-        p.text(time,{76,10,140,54},36,white,false,1);
-        p.text(weekday,{208,15,140,22},13,muted,false,3);
-        p.text(date,{208,35,140,25},17,white,false,4);
+        p.text(time,{76,10,137,54},wcslen(time)>8?21:wcslen(time)>5?26:36,white,false,1);
+        p.text(weekday,{216,15,132,22},13,muted,false,3);
+        p.text(date,{216,35,132,25},wcslen(date)>11?14:17,white,false,4);
     }
 };
 constexpr wchar_t hitName[]=L"Windhawk.DuckIsland.Hit";
@@ -946,7 +1131,138 @@ constexpr Box transport{12,260,348,70};
 constexpr Box buttons[]={{222,275,37,40},{263,275,40,40},{307,275,37,40}};
 constexpr int rows=7;
 Box tile(int i) { return {12.f+(i%3)*119,108.f+(i/3)*76,110,67}; }
+// Manual hiding is independent of the full-screen rule. The click target
+// remains a message recipient while invisible, so no input hook is needed.
+struct Visibility {
+    static constexpr UINT trayEvent=WM_APP+178;
+    HWND window=nullptr;
+    ATOM hotID=0;
+    UINT taskbarCreated=0;
+    UINT key=0;
+    bool registered=false, inTray=false, concealed=false;
+
+    // A purpose-drawn 16-pixel duck face, transparent around the silhouette.
+    static HICON makeIcon() {
+        constexpr const char* face[]={
+            "......yy.y......",
+            ".......yyy......",
+            "....yyyyyyyy....",
+            "...yhhyyyyyyy...",
+            "..yhhyyyyyyyyg..",
+            ".yhhyyyyyyyyyyg.",
+            ".yyyyyyyyyyyyyg.",
+            "yyyykkyyyykkyyyg",
+            "yyyykkyyyykkyyyg",
+            "yyyykkyyyykkyyyg",
+            "gyppyyssssyyppyg",
+            ".gyyybbbbbbyyyg.",
+            ".ggyyyddddyyygg.",
+            "..ggyyyyyyyygg..",
+            "....gggggggg....",
+            "................"
+        };
+        BITMAPINFO b{};
+        b.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+        b.bmiHeader.biWidth=16;
+        b.bmiHeader.biHeight=-16;
+        b.bmiHeader.biPlanes=1;
+        b.bmiHeader.biBitCount=32;
+        void* bits=nullptr;
+        HBITMAP image=CreateDIBSection(nullptr,&b,DIB_RGB_COLORS,&bits,nullptr,0);
+        if (!image) return nullptr;
+        WORD mask[16]{};
+        for(int y=0;y<16;y++) for(int x=0;x<16;x++)
+            static_cast<Pixel*>(bits)[16*y+x]=ink(face[y][x]);
+        HBITMAP mono=CreateBitmap(16,16,1,1,mask);
+        ICONINFO ii{TRUE,0,0,mono,image};
+        HICON result=mono?CreateIconIndirect(&ii):nullptr;
+        if(mono) DeleteObject(mono);
+        DeleteObject(image);
+        return result;
+    }
+    void tray(bool add) {
+        if (inTray==add) return;
+        NOTIFYICONDATAW ni{};
+        ni.cbSize=sizeof(ni);
+        ni.hWnd=window;
+        ni.uID=1;
+        if (!add) {
+            Shell_NotifyIconW(NIM_DELETE,&ni);
+            inTray=false;
+            return;
+        }
+        ni.uFlags=NIF_ICON|NIF_TIP|NIF_MESSAGE|NIF_SHOWTIP;
+        ni.uCallbackMessage=trayEvent;
+        ni.hIcon=makeIcon();
+        if (!ni.hIcon) return;
+        if (registered)
+            swprintf(ni.szTip,std::size(ni.szTip),label(L"Show DuckIsland (Ctrl+Alt+%lc)",L"Показать DuckIsland (Ctrl+Alt+%lc)"),wint_t(key));
+        else
+            wcscpy(ni.szTip,label(L"Show DuckIsland",L"Показать DuckIsland"));
+        inTray=Shell_NotifyIconW(NIM_ADD,&ni)!=FALSE;
+        if(inTray) {
+            ni.uVersion=NOTIFYICON_VERSION_4;
+            Shell_NotifyIconW(NIM_SETVERSION,&ni);
+        }
+        DestroyIcon(ni.hIcon);
+    }
+    void configure(HWND target) {
+        window=target;
+        if (!taskbarCreated) taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
+        if (!hotID) hotID=GlobalAddAtomW(L"Windhawk.DuckIsland.ToggleVisibility");
+        WindhawkUtils::StringSetting text(L"HideKey");
+        UINT next=!wcscmp(text,L"off")?0:!wcscmp(text,L"U")?'U':!wcscmp(text,L"D")?'D':'H';
+        if (next==key && registered) return;
+        if (registered) UnregisterHotKey(window,hotID);
+        key=next;
+        registered=key && hotID && RegisterHotKey(window,hotID,MOD_CONTROL|MOD_ALT|MOD_NOREPEAT,key);
+        if (concealed) {
+            tray(false);
+            tray(true);
+            if (!registered && !inTray) concealed=false;
+        }
+    }
+    void toggle() {
+        if (concealed) {
+            concealed=false;
+            tray(false);
+        } else {
+            tray(true);
+            // Never strand a user if the hotkey is in use and Explorer
+            // cannot add the notification icon.
+            concealed=inTray || registered;
+        }
+    }
+    bool handle(UINT msg,WPARAM wp,LPARAM lp) {
+        if ((msg==WM_HOTKEY && registered && wp==hotID) || msg==WM_RBUTTONUP) {
+            toggle();
+            return true;
+        }
+        if (msg==trayEvent) {
+            UINT event=LOWORD(lp);
+            if (concealed && (event==WM_LBUTTONUP || event==NIN_SELECT || event==NIN_KEYSELECT))
+                toggle();
+            return true;
+        }
+        if (taskbarCreated && msg==taskbarCreated && concealed) {
+            inTray=false;
+            tray(true);
+            if (!inTray && !registered) concealed=false;
+            return true;
+        }
+        return false;
+    }
+    void destroy() {
+        tray(false);
+        if (registered) UnregisterHotKey(window,hotID);
+        if (hotID) GlobalDeleteAtom(hotID);
+        registered=false;
+        hotID=0;
+    }
+};
+
 struct Controls {
+    Visibility visibility;
     HWND hit=nullptr,panel=nullptr;
     Painter paint;
     Backend backend;
@@ -954,6 +1270,7 @@ struct Controls {
     float scale=1, progress=0;
     int x=0,y=0,width=0,height=0,scroll=0,pointed=-1;
     bool below=true, target=false, picking=false, dragging=false, focusPending=false;
+    bool hovering=false, entered=false, clicked=false;
     Action hover=None;
     static constexpr int fps=144;
     bool animating=false;
@@ -981,9 +1298,9 @@ struct Controls {
     void drawList() {
         auto& p=paint;
         p.icon(0xE72B,{14,12,36,36},16,white);
-        p.text(L"Вывод звука",{58,10,242,40},17,white,false,1);
+        p.text(label(L"Audio output",L"Вывод звука"),{58,10,242,40},17,white,false,1);
         p.icon(0xE713,{312,12,40,36},18,muted);
-        if (data.devices.empty()) p.text(L"Нет доступных устройств",{20,88,332,42},14,muted,true);
+        if (data.devices.empty()) p.text(label(L"No output devices",L"Нет доступных устройств"),{20,88,332,42},14,muted,true);
         int n=(int)data.devices.size();
         scroll=clamp(scroll,0,std::max(0,n-rows));
         for(int i=0;i<rows && i+scroll<n;i++) {
@@ -1010,7 +1327,7 @@ struct Controls {
         if(extent>0) p.fill({bar.x,63,extent,6},3,accent);
         p.circle(bar.x+extent,66,dragging||hover==Volume?8:6.5f,accent);
         p.text(data.volume<0?L"—":std::to_wstring(data.volume),{314,50,39,32},13,white,true,1);
-        constexpr PCWSTR names[]={L"Wi-Fi",L"Bluetooth",L"Не беспокоить",L"Ночной свет",L"Тёмная тема",L"Параметры"};
+        const PCWSTR names[]={L"Wi-Fi",L"Bluetooth",label(L"Do not disturb",L"Не беспокоить"),label(L"Night light",L"Ночной свет"),label(L"Dark theme",L"Тёмная тема"),label(L"Settings",L"Параметры")};
         constexpr wchar_t glyphs[]={0xE701,0xE702,0xE7ED,0xE708,0xE790,0xE713};
         for(int i=0;i<6;i++) {
             Box b=tile(i);
@@ -1021,12 +1338,13 @@ struct Controls {
                 p.outline({b.x+.5f,b.y+.5f,b.w-1,b.h-1},14,gold,.28f);
                 p.circle(b.x+94,b.y+15,2.5f,gold);
             }
+            if (i<5 && data.flags[i]<0) p.icon(0xE8A7,{b.x+83,b.y+5,19,19},10,muted);
             p.icon(glyphs[i],{b.x,b.y+6,b.w,31},20,on?gold:white);
             p.text(names[i],{b.x,b.y+35,b.w,24},13,on?gold:white,true,1);
         }
         p.fill(transport,16,white,.073f);
-        p.text(data.title.empty()?L"Музыка":data.title,{28,270,188,25},14,white,false,1);
-        p.text(data.artist.empty()?(data.playing?L"Воспроизведение":data.title.empty()?L"Нет активного плеера":L"На паузе"):data.artist,
+        p.text(data.title.empty()?label(L"Music",L"Музыка"):data.title,{28,270,188,25},14,white,false,1);
+        p.text(data.artist.empty()?(data.playing?label(L"Playing",L"Воспроизведение"):data.title.empty()?label(L"No active player",L"Нет активного плеера"):label(L"Paused",L"На паузе")):data.artist,
                {28,294,186,23},12,muted);
         for(int i=0;i<3;i++) {
             Box b=buttons[i];
@@ -1142,7 +1460,6 @@ struct Controls {
         if (target) { close(); return; }
         target=true; focusPending=true; picking=false; scroll=0; hover=None;
         backend.start(panel);
-        SetTimer(panel,2,35,nullptr);
         beginTransition();
     }
     void close(bool instant=false) {
@@ -1172,7 +1489,11 @@ struct Controls {
         if (progress>0) {
             SetWindowPos(panel,HWND_TOPMOST,x,below?y:y-h,width,h,
                          SWP_SHOWWINDOW|SWP_NOACTIVATE|SWP_NOCOPYBITS);
-            if (focusPending && target) { focusPending=false; SetForegroundWindow(panel); }
+            if (focusPending && target) {
+                focusPending=false;
+                SetForegroundWindow(panel);
+                if (GetForegroundWindow()!=panel) SetTimer(panel,2,50,nullptr);
+            }
             RedrawWindow(panel,nullptr,nullptr,RDW_INVALIDATE|RDW_UPDATENOW|RDW_NOERASE);
         }
         if (finalFrame) {
@@ -1238,9 +1559,11 @@ struct Controls {
             return;
         }
         if (act==None) return;
-        if (act==Options) settings(picking?Output:Options);
+        if (act<=Dark && data.flags[act]<0) settings(act);
+        else if (act==Options) settings(picking?Output:Options);
         else if (act==Output) {
             picking=!picking;
+            if (picking) backend.request({Output});
             scroll=0;
             if(picking) for (int i=0;i<int(data.devices.size());i++)
                 if(data.devices[i].id==data.selected) scroll=std::max(0,i-rows+1);
@@ -1256,10 +1579,25 @@ struct Controls {
     }
     LRESULT message(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
         if (hwnd==hit) {
-            if (msg==WM_LBUTTONDOWN) { toggle(); return 0; }
+            if (visibility.handle(msg,wp,lp)) {
+                if (visibility.concealed) {
+                    hovering=entered=clicked=false;
+                    close(true);
+                }
+                return 0;
+            }
+            if (msg==WM_MOUSEMOVE && !hovering) {
+                TRACKMOUSEEVENT track{sizeof(track),TME_LEAVE,hit,0};
+                if (TrackMouseEvent(&track)) hovering=entered=true;
+            }
+            if (msg==WM_MOUSELEAVE) hovering=false;
+            if (msg==WM_LBUTTONDOWN) { clicked=true; toggle(); return 0; }
             if (msg==WM_SETCURSOR) { SetCursor(LoadCursorW(nullptr,IDC_HAND)); return TRUE; }
         } else if (hwnd==panel) switch(msg) {
-            case WM_ACTIVATE: if (LOWORD(wp)==WA_INACTIVE && target) close(); return 0;
+            case WM_ACTIVATE:
+                if (LOWORD(wp)!=WA_INACTIVE) KillTimer(panel,2);
+                else if (target) close();
+                return 0;
             case WM_MOUSEACTIVATE: return MA_ACTIVATE;
             case WM_KEYDOWN: if (wp==VK_ESCAPE) close(); return 0;
             case WM_PAINT: render(); return 0;
@@ -1296,7 +1634,7 @@ struct Controls {
                 redraw(); return 0;
             }
             case failed:
-                if (!target) return 0;
+                if (!target || wp>=None) return 0;
                 if (wp>=Prev && wp<=Next) {
                     WORD key=wp==Prev?VK_MEDIA_PREV_TRACK:wp==Next?VK_MEDIA_NEXT_TRACK:VK_MEDIA_PLAY_PAUSE;
                     INPUT keys[2]{};
@@ -1338,10 +1676,11 @@ struct Controls {
             RegisterClassExW(&wc);
             panel=CreateWindowExW(flags & ~WS_EX_NOACTIVATE,panelName,L"DuckIsland",WS_POPUP,0,0,1,1,owner,nullptr,instance,this);
             if (!panel) return false;
-            BOOL dark=TRUE; int backdrop=3,rounded=2;
-            DwmSetWindowAttribute(panel,20,&dark,sizeof(dark));
-            DwmSetWindowAttribute(panel,33,&rounded,sizeof(rounded));
-            DwmSetWindowAttribute(panel,38,&backdrop,sizeof(backdrop));
+            BOOL dark=TRUE; DWM_SYSTEMBACKDROP_TYPE backdrop=DWMSBT_TRANSIENTWINDOW;
+            DWM_WINDOW_CORNER_PREFERENCE rounded=DWMWCP_ROUND;
+            DwmSetWindowAttribute(panel,DWMWA_USE_IMMERSIVE_DARK_MODE,&dark,sizeof(dark));
+            DwmSetWindowAttribute(panel,DWMWA_WINDOW_CORNER_PREFERENCE,&rounded,sizeof(rounded));
+            DwmSetWindowAttribute(panel,DWMWA_SYSTEMBACKDROP_TYPE,&backdrop,sizeof(backdrop));
             MARGINS m{-1,-1,-1,-1};
             DwmExtendFrameIntoClientArea(panel,&m);
         }
@@ -1357,7 +1696,7 @@ struct Controls {
             work.top=std::min(work.top,anchor.top); work.bottom=std::max(work.bottom,anchor.bottom);
         }
         position();
-        int w=24*l.scale,h=24*l.scale;
+        int w=24*l.scale,h=l.rows*l.scale;
         SetWindowPos(hit,HWND_TOPMOST,l.center.x-w/2,l.center.y-h/2,w,h,SWP_NOACTIVATE);
         HRGN r=CreateRoundRectRgn(0,0,w+1,h+1,w*2/3,h*2/3);
         if (r && !SetWindowRgn(hit,r,TRUE)) DeleteObject(r);
@@ -1367,6 +1706,7 @@ struct Controls {
         ShowWindow(hit,on?SW_SHOWNOACTIVATE:SW_HIDE);
     }
     void destroy() {
+        visibility.destroy();
         if (panel) stopTransition();
         backend.stop();
         if(panel) DestroyWindow(panel);
@@ -1376,7 +1716,6 @@ struct Controls {
     }
 };
 } // namespace quick
-// END QUICK
 struct Island {
     quick::Controls controls;
     HWND hwnd = nullptr;
@@ -1387,8 +1726,10 @@ struct Island {
     std::unique_ptr<Surface> surface;
     Gaze gaze;
     Blink blink;
+    Gestures gestures;
     Pose last{-99,0,0};
-    ULONGLONG checkAt = 0, prev = 0;
+    ULONGLONG checkAt = 0, prev = 0, activeUntil = 0;
+    POINT lastCursor{};
     bool hidden = false;
     void show(bool on) {
         if (visible == on) return;
@@ -1418,17 +1759,24 @@ struct Island {
         auto b = std::unique_ptr<Surface>(new(std::nothrow) Surface);
         if (!l || !b || !b->create(*l,s)) return false;
         if (!controls.create(hwnd)) return false;
+        controls.visibility.configure(controls.hit);
         controls.place(*l,screen);
         settings = s;
         bounds = screen;
         layout = std::move(l);
         surface = std::move(b);
         blink.reset(GetTickCount64(),s.blink);
+        gestures.reset(GetTickCount64());
         last.x = -99;
         checkAt = 0;
         return true;
     }
     DWORD tick() {
+        if (controls.visibility.concealed) {
+            show(false);
+            checkAt=0;
+            return INFINITE;
+        }
         ULONGLONG now = GetTickCount64();
         if (now >= checkAt) {
             hidden = settings.hide && fullscreen(bounds);
@@ -1441,18 +1789,32 @@ struct Island {
         POINT pt{};
         bool moving = false;
         if (GetCursorPos(&pt)) {
+            if (pt.x!=lastCursor.x || pt.y!=lastCursor.y) {
+                lastCursor=pt;
+                activeUntil=now+450;
+            }
             moving = gaze.advance(pt.x-layout->center.x, pt.y-layout->center.y,
                 180.*layout->dpi/96.*100./settings.sensitivity, double(now-prev));
         }
         prev = now;
         Pose pose{gaze.ix,gaze.iy,blink.advance(now,settings.blink)};
+        if (settings.playful) {
+            if (controls.clicked) gestures.begin(Gesture::Nod,now);
+            else if (controls.entered && now>=gestures.hoverAfter && gestures.current!=Gesture::Nod)
+                gestures.begin(Gesture::Wink,now);
+            gestures.advance(pose,now);
+        }
+        controls.entered=controls.clicked=false;
         if (pose != last) {
             surface->draw(*layout,pose);
             if (!surface->present(hwnd,*layout)) return 250;
             last = pose;
         }
         show(true);
-        DWORD delay = moving ? 16 : 55;
+        DWORD delay = moving ? 16 : now<activeUntil ? 40 : 150;
+        delay=std::min(delay,DWORD(checkAt-now));
+        if (gestures.frameAt>now && gestures.frameAt-now<delay)
+            delay=DWORD(gestures.frameAt-now);
         if (settings.blink && blink.next > now && blink.next-now < delay)
             delay = DWORD(blink.next-now);
         return delay;
@@ -1465,13 +1827,6 @@ struct Island {
 
 DWORD WINAPI run(void*) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    // Explorer can start several processes. Only its desktop owner draws.
-    for (;;) {
-        DWORD owner = 0;
-        if (HWND shell = GetShellWindow()) GetWindowThreadProcessId(shell,&owner);
-        if (owner == GetCurrentProcessId()) break;
-        if (owner || WaitForSingleObject(stopEvent,500) != WAIT_TIMEOUT) return 0;
-    }
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.hInstance = instance;
@@ -1517,7 +1872,7 @@ void shutdown() {
 }
 } // namespace duck
 
-BOOL Wh_ModInit() {
+BOOL WhTool_ModInit() {
     using namespace duck;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -1533,10 +1888,189 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     SetEvent(duck::settingsEvent);
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     duck::shutdown();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
