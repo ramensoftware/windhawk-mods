@@ -2,13 +2,13 @@
 // @id              absolute-color-theme
 // @name            Absolute Color Theme (UWP Icons + Selection & Accent)
 // @description     Pick any HEX color to unify Windows 11 selection/accent colors (locked against resets) and redirect UWP/Store/Settings PNG icons to a themed cache without modifying system files.
-// @version         1.0.1
+// @version         1.1.0
 // @author          Seniireeshk0
 // @github          https://github.com/Seniireeshk0
 // @include         StartMenuExperienceHost.exe
 // @include         ShellExperienceHost.exe
 // @include         explorer.exe
-// @compilerOptions -ladvapi32 -luser32 -lwtsapi32
+// @compilerOptions -ladvapi32 -luser32 -lgdi32 -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -81,6 +81,14 @@ static HANDLE g_watcherThread = nullptr;
 static std::atomic<HWND> g_watcherHwnd{nullptr};
 static std::atomic<bool> g_applyingColors{false};
 
+// Live hooked SysColor values & brushes for Explorer (immune to sign-in/sleep theme resets!)
+static std::atomic<COLORREF> g_crHighlight{RGB(136, 108, 196)};
+static std::atomic<COLORREF> g_crHotlight{RGB(172, 146, 226)};
+static std::atomic<COLORREF> g_crMenuHilight{RGB(120, 92, 182)};
+static HBRUSH g_brHighlight = nullptr;
+static HBRUSH g_brHotlight = nullptr;
+static HBRUSH g_brMenuHilight = nullptr;
+
 static bool IsExplorerProcess() {
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -150,6 +158,34 @@ static Rgb HslToRgb(double h, double s, double l) {
         (uint8_t)std::round(std::clamp(g, 0.0, 1.0) * 255.0),
         (uint8_t)std::round(std::clamp(b, 0.0, 1.0) * 255.0),
     };
+}
+
+static void UpdateCachedColorsAndBrushes(const std::wstring& hexStr) {
+    Rgb base = {0x88, 0x6C, 0xC4};
+    ParseHexColor(hexStr, base);
+    double h = 0, s = 0, l = 0;
+    RgbToHsl(base, h, s, l);
+    Rgb hiFill = HslToRgb(h, std::min(s, 0.55), 0.58);
+    Rgb hiBorder = HslToRgb(h, std::min(s, 0.62), 0.73);
+    Rgb hiMenu = HslToRgb(h, std::min(s, 0.50), 0.52);
+
+    COLORREF cHi = RGB(hiFill.r, hiFill.g, hiFill.b);
+    COLORREF cHot = RGB(hiBorder.r, hiBorder.g, hiBorder.b);
+    COLORREF cMn = RGB(hiMenu.r, hiMenu.g, hiMenu.b);
+
+    g_crHighlight.store(cHi);
+    g_crHotlight.store(cHot);
+    g_crMenuHilight.store(cMn);
+
+    HBRUSH old1 = g_brHighlight;
+    HBRUSH old2 = g_brHotlight;
+    HBRUSH old3 = g_brMenuHilight;
+    g_brHighlight = CreateSolidBrush(cHi);
+    g_brHotlight = CreateSolidBrush(cHot);
+    g_brMenuHilight = CreateSolidBrush(cMn);
+    if (old1) DeleteObject(old1);
+    if (old2) DeleteObject(old2);
+    if (old3) DeleteObject(old3);
 }
 
 static void SetRegSz(HKEY root, LPCWSTR subKey, LPCWSTR name, const wchar_t* val) {
@@ -251,6 +287,10 @@ static LRESULT CALLBACK ColorGuardWndProc(HWND hwnd, UINT msg, WPARAM wParam, LP
 }
 
 static DWORD WINAPI ColorGuardThreadProc(LPVOID) {
+    // Wait briefly after Explorer starts so Windows finishes its logon theme init, then enforce SetSysColors globally
+    Sleep(2500);
+    ApplySelectionAndAccentNative(g_settings.accentColor);
+
     WNDCLASSW wc = {};
     wc.lpfnWndProc = ColorGuardWndProc;
     wc.hInstance = GetModuleHandleW(nullptr);
@@ -370,6 +410,7 @@ static void LoadSettings(bool isSettingsChange) {
     g_settings.recolorUwpIcons = Wh_GetIntSetting(L"recolorUwpIcons") != 0;
     g_settings.enforceSelectionColor = Wh_GetIntSetting(L"enforceSelectionColor") != 0;
 
+    UpdateCachedColorsAndBrushes(g_settings.accentColor);
     ApplySelectionAndAccentNative(g_settings.accentColor);
     if (isSettingsChange && g_settings.accentColor != g_lastAppliedColor) {
         g_lastAppliedColor = g_settings.accentColor;
@@ -416,10 +457,43 @@ static HANDLE WINAPI CreateFile2_Hook(
         lpFileName, dwDesiredAccess, dwShareMode, dwCreationDisposition, pCreateExParams);
 }
 
+using GetSysColor_t = decltype(&GetSysColor);
+static GetSysColor_t GetSysColor_Original = nullptr;
+
+static DWORD WINAPI GetSysColor_Hook(int nIndex) {
+    if (g_settings.enforceSelectionColor) {
+        if (nIndex == COLOR_HIGHLIGHT) return g_crHighlight.load();
+        if (nIndex == COLOR_HOTLIGHT) return g_crHotlight.load();
+        if (nIndex == COLOR_MENUHILIGHT) return g_crMenuHilight.load();
+    }
+    return GetSysColor_Original(nIndex);
+}
+
+using GetSysColorBrush_t = decltype(&GetSysColorBrush);
+static GetSysColorBrush_t GetSysColorBrush_Original = nullptr;
+
+static HBRUSH WINAPI GetSysColorBrush_Hook(int nIndex) {
+    if (g_settings.enforceSelectionColor) {
+        if (nIndex == COLOR_HIGHLIGHT && g_brHighlight) return g_brHighlight;
+        if (nIndex == COLOR_HOTLIGHT && g_brHotlight) return g_brHotlight;
+        if (nIndex == COLOR_MENUHILIGHT && g_brMenuHilight) return g_brMenuHilight;
+    }
+    return GetSysColorBrush_Original(nIndex);
+}
+
 BOOL Wh_ModInit() {
     LoadSettings(false);
-    if (IsExplorerProcess() && g_settings.enforceSelectionColor) {
-        g_watcherThread = CreateThread(nullptr, 0, ColorGuardThreadProc, nullptr, 0, nullptr);
+    if (IsExplorerProcess()) {
+        HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
+        if (hUser32) {
+            void* pGetSysColor = (void*)GetProcAddress(hUser32, "GetSysColor");
+            void* pGetSysColorBrush = (void*)GetProcAddress(hUser32, "GetSysColorBrush");
+            if (pGetSysColor) Wh_SetFunctionHook(pGetSysColor, (void*)GetSysColor_Hook, (void**)&GetSysColor_Original);
+            if (pGetSysColorBrush) Wh_SetFunctionHook(pGetSysColorBrush, (void*)GetSysColorBrush_Hook, (void**)&GetSysColorBrush_Original);
+        }
+        if (g_settings.enforceSelectionColor) {
+            g_watcherThread = CreateThread(nullptr, 0, ColorGuardThreadProc, nullptr, 0, nullptr);
+        }
     }
     HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
     if (!hKernelBase) return FALSE;
@@ -427,7 +501,7 @@ BOOL Wh_ModInit() {
     void* pCreateFile2 = (void*)GetProcAddress(hKernelBase, "CreateFile2");
     if (pCreateFileW) Wh_SetFunctionHook(pCreateFileW, (void*)CreateFileW_Hook, (void**)&CreateFileW_Original);
     if (pCreateFile2) Wh_SetFunctionHook(pCreateFile2, (void*)CreateFile2_Hook, (void**)&CreateFile2_Original);
-    Wh_Log(L"absolute-color-theme 1.0.1 initialized (color=%ls)", g_settings.accentColor.c_str());
+    Wh_Log(L"absolute-color-theme 1.1.0 initialized (color=%ls)", g_settings.accentColor.c_str());
     return TRUE;
 }
 
@@ -446,5 +520,8 @@ void Wh_ModUninit() {
         CloseHandle(g_watcherThread);
         g_watcherThread = nullptr;
     }
-    Wh_Log(L"absolute-color-theme 1.0.1 uninitialized");
+    if (g_brHighlight) { DeleteObject(g_brHighlight); g_brHighlight = nullptr; }
+    if (g_brHotlight) { DeleteObject(g_brHotlight); g_brHotlight = nullptr; }
+    if (g_brMenuHilight) { DeleteObject(g_brMenuHilight); g_brMenuHilight = nullptr; }
+    Wh_Log(L"absolute-color-theme 1.1.0 uninitialized");
 }
