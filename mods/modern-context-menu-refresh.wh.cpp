@@ -2,7 +2,7 @@
 // @id              modern-context-menu-refresh
 // @name            Modern Context Menu Refresh
 // @description     Adds the native Refresh option right under Group by in the Windows 11 modern File Explorer context menu.
-// @version         1.0.0
+// @version         1.0.1
 // @author          lufylon
 // @github          https://github.com/chohaibsoufiane
 // @include         explorer.exe
@@ -18,52 +18,21 @@ Adds the native **Refresh** option right under **Group by** in the Windows 11 mo
 ![Before and After](https://raw.githubusercontent.com/chohaibsoufiane/windhawk-mod-assets/main/modern-context-menu-refresh/comparison.png)
 
 - Hooks `Windows.UI.FileExplorer.dll` inside `explorer.exe` (`ContextMenuPresenter_Old` and `ContextMenuPresenter`).
-- Copies the native `Refresh` command entry from the classic menu (matched by shell command ID so it works on any display language; the modern presenter maps the native icon).
+- Copies the native `Refresh` entry from the classic menu (the modern presenter maps the native icon).
+- Works on any Windows display language and when dynamic command IDs shift (e.g. when `Undo` is present).
 - Only touches background menus missing `Refresh`. No system files modified.
 */
 // ==/WindhawkModReadme==
 
 #include <windows.h>
 #include <windhawk_utils.h>
-#include <cwctype>
 #include <string>
 
-// Command IDs in DefView's background menu. Depending on idCmdFirst, IDs may
-// be SFVIDM-based (0x7103...) or offset by +0x800 in Explorer (0x7903...).
-constexpr UINT kRefreshCmdIds[] = {0x7103, 0x7903};           // Refresh
-constexpr UINT kGroupByCmdIds[] = {0x7104, 0x7904};           // Group by
-constexpr UINT kSortByCmdIds[] = {0x7001, 0x710F, 0x790F};    // Sort by
-constexpr UINT kViewCmdIds[] = {0x7002, 0x7117, 0x7917};      // View
-
-template <size_t N>
-static bool ContainsId(const UINT (&ids)[N], UINT id) {
-    for (UINT candidate : ids) {
-        if (id == candidate) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static std::wstring NormalizeMenuLabel(const WCHAR* raw) {
-    if (!raw) {
-        return {};
-    }
-    std::wstring out;
-    for (const WCHAR* p = raw; *p && *p != L'\t'; ++p) {
-        if (*p == L'&') {
-            if (*(p + 1) == L'&') {
-                out.push_back(L'&');
-                ++p;
-            }
-            continue;
-        }
-        out.push_back(static_cast<WCHAR>(std::towlower(*p)));
-    }
-    while (!out.empty() && std::iswspace(out.back())) {
-        out.pop_back();
-    }
-    return out;
+static bool GetItemInfo(HMENU menu, UINT index, MENUITEMINFOW& outMii) {
+    outMii = {};
+    outMii.cbSize = sizeof(outMii);
+    outMii.fMask = MIIM_ID | MIIM_FTYPE | MIIM_STATE | MIIM_SUBMENU | MIIM_DATA;
+    return GetMenuItemInfoW(menu, index, TRUE, &outMii) != FALSE;
 }
 
 static bool GetMenuItemText(HMENU menu, UINT index, std::wstring& outText) {
@@ -88,7 +57,7 @@ static bool GetMenuItemText(HMENU menu, UINT index, std::wstring& outText) {
     return true;
 }
 
-static int FindItemByIds(HMENU menu, const auto& ids) {
+static bool MenuContainsId(HMENU menu, UINT cmdId) {
     int count = GetMenuItemCount(menu);
     for (int i = 0; i < count; ++i) {
         MENUITEMINFOW mii{};
@@ -97,14 +66,11 @@ static int FindItemByIds(HMENU menu, const auto& ids) {
         if (!GetMenuItemInfoW(menu, static_cast<UINT>(i), TRUE, &mii)) {
             continue;
         }
-        if ((mii.fType & MFT_SEPARATOR) != 0) {
-            continue;
-        }
-        if (ContainsId(ids, mii.wID)) {
-            return i;
+        if ((mii.fType & MFT_SEPARATOR) == 0 && mii.wID == cmdId) {
+            return true;
         }
     }
-    return -1;
+    return false;
 }
 
 static void MaybeInjectRefresh(const wchar_t* hookName, HMENU classicMenu, HMENU miniMenu) {
@@ -112,88 +78,66 @@ static void MaybeInjectRefresh(const wchar_t* hookName, HMENU classicMenu, HMENU
         return;
     }
 
+    int classicCount = GetMenuItemCount(classicMenu);
     int miniCount = GetMenuItemCount(miniMenu);
-    if (miniCount <= 0) {
+    if (classicCount < 5 || miniCount < 4) {
         return;
     }
 
-    // Primary path: language-independent lookup by command ID.
-    if (FindItemByIds(miniMenu, kRefreshCmdIds) >= 0) {
+    // In DefView's background menu, the classic menu starts with the three
+    // submenus: View, Sort by, Group by, followed by Refresh and a separator.
+    // Matching by structure + exact wID avoids both display-language dependency
+    // and dynamic ID shifts (e.g. when Undo/Redo items appear).
+    MENUITEMINFOW c0{}, c1{}, c2{}, c3{}, c4{};
+    MENUITEMINFOW m0{}, m1{}, m2{};
+    if (!GetItemInfo(classicMenu, 0, c0) || !GetItemInfo(classicMenu, 1, c1) ||
+        !GetItemInfo(classicMenu, 2, c2) || !GetItemInfo(classicMenu, 3, c3) ||
+        !GetItemInfo(classicMenu, 4, c4)) {
+        return;
+    }
+    if (!GetItemInfo(miniMenu, 0, m0) || !GetItemInfo(miniMenu, 1, m1) ||
+        !GetItemInfo(miniMenu, 2, m2)) {
         return;
     }
 
-    int anchorIdx = FindItemByIds(miniMenu, kGroupByCmdIds);
-    if (anchorIdx < 0) {
-        anchorIdx = FindItemByIds(miniMenu, kSortByCmdIds);
+    // Confirm the first 3 items are identical submenus (View / Sort by / Group by).
+    if (!c0.hSubMenu || !c1.hSubMenu || !c2.hSubMenu) {
+        return;
     }
-    if (anchorIdx < 0) {
-        anchorIdx = FindItemByIds(miniMenu, kViewCmdIds);
-    }
-
-    int refreshIdx = FindItemByIds(classicMenu, kRefreshCmdIds);
-
-    // Fallback: English label match in case a shell view uses a different offset.
-    std::wstring text;
-    if (anchorIdx < 0 || refreshIdx < 0) {
-        int groupByIdx = -1;
-        int sortByIdx = -1;
-        int viewIdx = -1;
-        for (int i = 0; i < miniCount; ++i) {
-            if (!GetMenuItemText(miniMenu, static_cast<UINT>(i), text)) {
-                continue;
-            }
-            std::wstring norm = NormalizeMenuLabel(text.c_str());
-            if (norm == L"refresh") {
-                return;
-            }
-            if (norm == L"group by") {
-                groupByIdx = i;
-            } else if (norm == L"sort by") {
-                sortByIdx = i;
-            } else if (norm == L"view") {
-                viewIdx = i;
-            }
-        }
-        if (anchorIdx < 0) {
-            anchorIdx = groupByIdx >= 0 ? groupByIdx : (sortByIdx >= 0 ? sortByIdx : viewIdx);
-        }
-        if (refreshIdx < 0) {
-            int classicCount = GetMenuItemCount(classicMenu);
-            for (int i = 0; i < classicCount; ++i) {
-                if (!GetMenuItemText(classicMenu, static_cast<UINT>(i), text)) {
-                    continue;
-                }
-                if (NormalizeMenuLabel(text.c_str()) == L"refresh") {
-                    refreshIdx = i;
-                    break;
-                }
-            }
-        }
-    }
-
-    if (anchorIdx < 0 || refreshIdx < 0) {
+    if (m0.wID != c0.wID || m1.wID != c1.wID || m2.wID != c2.wID) {
         return;
     }
 
-    std::wstring refreshRawText;
-    if (!GetMenuItemText(classicMenu, static_cast<UINT>(refreshIdx), refreshRawText)) {
+    // Confirm classic[3] is a regular command (Refresh) followed by a separator.
+    if ((c3.fType & MFT_SEPARATOR) != 0 || c3.hSubMenu != nullptr) {
+        return;
+    }
+    if ((c4.fType & MFT_SEPARATOR) == 0) {
+        return;
+    }
+
+    // Don't duplicate if Refresh is already present in the mini menu.
+    if (MenuContainsId(miniMenu, c3.wID)) {
+        return;
+    }
+
+    std::wstring refreshText;
+    if (!GetMenuItemText(classicMenu, 3, refreshText)) {
         return;
     }
 
     MENUITEMINFOW mii{};
     mii.cbSize = sizeof(mii);
-    mii.fMask = MIIM_ID | MIIM_FTYPE | MIIM_STATE | MIIM_DATA;
-    if (!GetMenuItemInfoW(classicMenu, static_cast<UINT>(refreshIdx), TRUE, &mii)) {
-        return;
-    }
+    mii.fMask = MIIM_ID | MIIM_FTYPE | MIIM_STATE | MIIM_DATA | MIIM_STRING;
+    mii.wID = c3.wID;
+    mii.fType = c3.fType;
+    mii.fState = c3.fState;
+    mii.dwItemData = c3.dwItemData;
+    mii.dwTypeData = refreshText.data();
+    mii.cch = static_cast<UINT>(refreshText.size());
 
-    mii.fMask |= MIIM_STRING;
-    mii.dwTypeData = refreshRawText.data();
-    mii.cch = static_cast<UINT>(refreshRawText.size());
-
-    UINT insertPos = static_cast<UINT>(anchorIdx + 1);
-    if (InsertMenuItemW(miniMenu, insertPos, TRUE, &mii)) {
-        Wh_Log(L"[%ls] Inserted Refresh (wID=%u) at index %u", hookName, mii.wID, insertPos);
+    if (InsertMenuItemW(miniMenu, 3, TRUE, &mii)) {
+        Wh_Log(L"[%ls] Inserted Refresh (wID=%u) at index 3", hookName, mii.wID);
     }
 }
 
