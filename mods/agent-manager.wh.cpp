@@ -29,8 +29,6 @@ Source code, documentation, and companion releases live at
   companion folder through Explorer at normal desktop user privileges, retries
   at Windows sign-in until Explorer's desktop shell is ready, and stops Relay
   cleanly when this mod is disabled or unloaded.
-- **Unrelated settings changes**: The Relay worker only restarts when
-  `enableNotch` or `companionDir` changes (or if a previous worker exited).
 - **Relay overlay features**: Shows active top-level chats for **Claude Code**,
   **Codex**, **T3 Code**, **Antigravity**, **Cursor**, and **VS Code (Copilot)**
   (subagents filtered out), live context usage, 5-hour/weekly rate-limit arcs,
@@ -62,12 +60,9 @@ This mod manages the external Relay companion binary:
 
 // ==WindhawkModSettings==
 /*
-- enableNotch: true
-  $name: Enable Agent Notch (Relay)
-  $description: Automatically start the Relay agent notch overlay from the companion folder and stop it when this mod unloads.
 - companionDir: "%LOCALAPPDATA%\\AgentManager"
   $name: Companion files folder
-  $description: Folder where you extracted AgentManager-Companion.zip (containing Relay\Relay.exe or Relay.exe). Environment variables like %LOCALAPPDATA% are supported.
+  $description: Folder where you extracted AgentManager-Companion.zip (containing Relay\Relay.exe or Relay.exe). Environment variables like %LOCALAPPDATA% are supported (under 32-bit Windhawk 1.7.x, use %ProgramW6432% or a full path instead of %ProgramFiles%).
 */
 // ==/WindhawkModSettings==
 
@@ -84,7 +79,6 @@ This mod manages the external Relay companion binary:
 
 HANDLE g_keepAliveEvent;
 HANDLE g_keepAliveThread;
-bool g_relayEnabled;
 std::wstring g_relayCompanionDir;
 HANDLE g_relayShutdownEvent;
 HANDLE g_relayThread;
@@ -142,8 +136,8 @@ std::wstring FindRelayExe(const std::wstring& root) {
     return L"";
 }
 
-// Launch targets through the desktop Explorer shell at normal user privilege level.
-HRESULT OpenTargetFromExplorer(PCWSTR target, PCWSTR args = nullptr, PCWSTR workDir = nullptr, int showCmd = SW_SHOWNORMAL) {
+// Launch Relay.exe through the desktop Explorer shell at normal user privilege level.
+HRESULT LaunchRelayFromExplorer(PCWSTR exePath, PCWSTR stopEventName, PCWSTR workDir) {
     using Microsoft::WRL::ComPtr;
     HWND shellWindow = GetShellWindow();
     DWORD shellPid = 0;
@@ -179,12 +173,12 @@ HRESULT OpenTargetFromExplorer(PCWSTR target, PCWSTR args = nullptr, PCWSTR work
     ComPtr<IShellDispatch2> shell;
     if (FAILED(hr = application.As(&shell))) return hr;
 
-    BSTR bPath = SysAllocString(target);
+    BSTR bPath = SysAllocString(exePath);
     if (!bPath) return E_OUTOFMEMORY;
     VARIANT vArgs{};
-    if (args && *args) {
+    if (stopEventName && *stopEventName) {
         vArgs.vt = VT_BSTR;
-        vArgs.bstrVal = SysAllocString(args);
+        vArgs.bstrVal = SysAllocString(stopEventName);
     }
     VARIANT vDir{};
     if (workDir && *workDir) {
@@ -193,7 +187,7 @@ HRESULT OpenTargetFromExplorer(PCWSTR target, PCWSTR args = nullptr, PCWSTR work
     }
     VARIANT vShow{};
     vShow.vt = VT_I4;
-    vShow.lVal = showCmd;
+    vShow.lVal = SW_SHOWNORMAL;
     if ((vArgs.vt == VT_BSTR && !vArgs.bstrVal) || (vDir.vt == VT_BSTR && !vDir.bstrVal)) {
         hr = E_OUTOFMEMORY;
     } else {
@@ -283,7 +277,7 @@ DWORD WINAPI RelayWorker(void* param) {
             }
         }
         if (WaitForSingleObject(ctx->stopEvent, 0) != WAIT_TIMEOUT) break;
-        HRESULT hr = OpenTargetFromExplorer(exe.c_str(), eventName.c_str(), workDir.c_str(), SW_SHOWNORMAL);
+        HRESULT hr = LaunchRelayFromExplorer(exe.c_str(), eventName.c_str(), workDir.c_str());
         if (SUCCEEDED(hr)) {
             launched = true;
             break;
@@ -337,7 +331,6 @@ void StartRelayWorker(const std::wstring& companionDir) {
         g_relayShutdownEvent = nullptr;
         return;
     }
-    g_relayEnabled = true;
     g_relayCompanionDir = companionDir;
 }
 
@@ -352,12 +345,11 @@ void StopRelayWorker() {
         CloseHandle(g_relayShutdownEvent);
         g_relayShutdownEvent = nullptr;
     }
-    g_relayEnabled = false;
     g_relayCompanionDir.clear();
 }
 
-// Keeps the dedicated tool process alive even when the notch is disabled,
-// Relay.exe is not yet installed, or the Relay worker is restarting.
+// Keeps the dedicated tool process alive even if Relay.exe is not yet installed
+// or the Relay worker is restarting on a companionDir change.
 DWORD WINAPI KeepAliveThread(void*) {
     WaitForSingleObject(g_keepAliveEvent, INFINITE);
     return 0;
@@ -376,20 +368,14 @@ BOOL WhTool_ModInit() {
         g_keepAliveEvent = nullptr;
         return FALSE;
     }
-    if (Wh_GetIntSetting(L"enableNotch") != 0) {
-        StartRelayWorker(CompanionRoot());
-    }
+    StartRelayWorker(CompanionRoot());
     return TRUE;
 }
 
 void WhTool_ModSettingsChanged() {
-    bool enableNotch = Wh_GetIntSetting(L"enableNotch") != 0;
     std::wstring companionDir = CompanionRoot();
     bool workerRunning = g_relayThread && WaitForSingleObject(g_relayThread, 0) == WAIT_TIMEOUT;
-    if (!enableNotch) {
-        StopRelayWorker();
-    } else if (!workerRunning || !g_relayEnabled ||
-               _wcsicmp(companionDir.c_str(), g_relayCompanionDir.c_str()) != 0) {
+    if (!workerRunning || _wcsicmp(companionDir.c_str(), g_relayCompanionDir.c_str()) != 0) {
         StopRelayWorker();
         StartRelayWorker(companionDir);
     }
