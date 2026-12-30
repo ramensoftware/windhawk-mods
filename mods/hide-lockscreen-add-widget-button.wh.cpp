@@ -2,7 +2,7 @@
 // @id              hide-lockscreen-add-widget-button
 // @name            Hide Lock Screen Add Widget Button
 // @description     Hides the "+" Add widget button on the Windows lock screen
-// @version         1.0.4
+// @version         1.1.0
 // @author          vorob1y
 // @github          https://github.com/vorob2yy
 // @license         GPL-3.0
@@ -34,20 +34,39 @@ The button is the `AddButton` element inside `WidgetsContainer` in the lock
 screen widget canvas (`LockApp.exe`, `LockCanvasView.dll`). It is matched by
 `x:Name` and parent, not by `x:Uid="LockScreenAddButton"` (that is only the
 localized resource key). If a Windows update renames the element, the mod logs
-that it cannot find the button after the lock screen has been visible for 10
-seconds, and changes nothing.
+once when the button is still missing with the lock screen visible, and changes
+nothing.
 
-The lock screen `CoreWindow` is hooked as soon as it exists, even while hidden,
-and the button is collapsed before the lock screen is presented to avoid the
-`Win+L` flash. On startup, visibility changes and setting changes, the tree is
-scanned every 16 ms (for up to 5 seconds) until the button is found. After that,
-fast ticks only re-collapse the tracked button and the full visual tree is
-re-checked every 500 ms. If the tracked button detaches because the lock screen
-recreated its tree, fast scanning re-arms.
+The mod is event-driven. As soon as the lock screen `CoreWindow` exists, even
+while hidden, it runs one attach pass on the UI thread, finds the button, and
+collapses it before the lock screen is presented (this avoids the `Win+L`
+flash). It then subscribes to the button's `Visibility` property and
+re-collapses it whenever Windows makes it visible again. While the button is
+not in the tree yet, a temporary `LayoutUpdated` handler looks for it. If the
+lock screen rebuilds its tree, the button's `Unloaded` event and the window's
+`VisibilityChanged` event re-arm the lookup. All handlers and property
+callbacks are unregistered on unload; they belong only to this mod and do not
+affect other mods' callbacks. No periodic tree scans or message hooks run
+while the button is tracked.
 
-No XAML property callbacks are registered and no other visual-tree element is
-modified, so other lock screen mods keep working. The button is restored when
-the mod is disabled, uninstalled, or the setting is turned off.
+Only the matched `AddButton` is modified. The mod stores a weak reference to
+it (never a strong reference), so lock screen shutdown and mod unload cannot
+release XAML objects on the wrong thread. The button is restored to Visible
+when the mod is disabled, uninstalled, or the setting is turned off.
+
+## Compatibility with Lock Screen Clock Styler
+
+Verified against Lock Screen Clock Styler 3.2.0, including its default
+"Hide Default Widgets" setting. That option collapses the stock MSN weather,
+sports and news widget areas (`LockWidgetCanvas`, `DetailTextPanel`,
+`AdaptiveCardDetailContainer`); it does not hide the "+" Add widget button.
+Both mods can run together: Clock Styler handles the clock and stock widget
+areas, while this mod hides only `Button#AddButton` inside
+`StackPanel#WidgetsContainer` and leaves pinned widgets, media controls and
+status icons alone. Other lock screen mods that style the clock, media
+controls or status icons are unaffected.
+
+## Requirements
 
 Requires `LockApp.exe` to be running, which it is after the lock screen has been
 shown at least once. After installing or updating the mod, restart LockApp or
@@ -75,9 +94,7 @@ reboot/lock once so the new DLL is loaded.
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 
-#include <algorithm>
 #include <atomic>
-#include <vector>
 
 using namespace winrt;
 using namespace winrt::Windows::UI::Xaml;
@@ -90,12 +107,22 @@ constexpr PCWSTR kButtonName = L"AddButton";
 constexpr PCWSTR kButtonContainerName = L"WidgetsContainer";
 constexpr int kMaxTreeDepth = 96;
 constexpr int kMaxTreeNodes = 20000;
-// Steady maintenance checks once the button is hidden.
-constexpr ULONGLONG kSteadyScanIntervalMs = 500;
-// Frame-rate checks while the window is starting up or changing visibility and
-// the button has not been found yet, so it is collapsed before the first frame.
-constexpr ULONGLONG kFastScanIntervalMs = 16;
-constexpr ULONGLONG kFastScanWindowMs = 5000;
+// LayoutUpdated fires every layout pass while the button is not tracked yet.
+// Throttle the bounded tree walk so rapid layout changes cannot turn into a
+// scan loop.
+constexpr ULONGLONG kLayoutScanMinIntervalMs = 50;
+// Waiting for the lock screen CoreWindow to exist. Kept short so a freshly
+// created LockApp CoreWindow is caught before the lock screen is presented.
+constexpr DWORD kWindowSearchIntervalMs = 25;
+// Retrying the UI-thread attach until Window::Current().Content() is ready.
+// Short during startup so the button is caught before presentation, then
+// backed off in case the window exists without usable content for a long time.
+constexpr DWORD kAttachRetryFastMs = 25;
+constexpr DWORD kAttachRetrySlowMs = 250;
+constexpr ULONGLONG kAttachFastWindowMs = 5000;
+// While attached, the worker only wakes to notice CoreWindow destruction. This
+// never touches the UI thread or walks the visual tree.
+constexpr DWORD kWindowHealthCheckMs = 250;
 // Visible lock screen without finding the button before logging once.
 constexpr ULONGLONG kNotFoundLogAfterMs = 10000;
 }  // namespace
@@ -104,64 +131,33 @@ constexpr ULONGLONG kNotFoundLogAfterMs = 10000;
 static std::atomic<bool> g_stop{false};
 static std::atomic<bool> g_uninitializing{false};
 static std::atomic<bool> g_hideAddButton{true};
-static std::atomic<bool> g_dirty{false};
+static std::atomic<bool> g_uiAttached{false};
+static std::atomic<HWND> g_uiWnd{nullptr};
 static HANDLE g_thread = nullptr;
 static HANDLE g_stopEvent = nullptr;
-static HHOOK g_hook = nullptr;
-static HWND g_uiWnd = nullptr;
-static ULONGLONG g_lastTickTick = 0;
-static ULONGLONG g_lastFullScanTick = 0;
-static ULONGLONG g_fastScanUntil = 0;
-static ULONGLONG g_noButtonSinceTick = 0;
-static bool g_haveVisibilitySample = false;
-static bool g_lastWindowVisible = false;
+static HANDLE g_wakeEvent = nullptr;
 
-// UI-thread-only state. Elements this mod collapsed, so they can be restored.
-// Only the lock screen AddButton is ever stored here; no callbacks or handlers
-// are attached, so other lock screen mods share the tree without interference.
-static std::vector<FrameworkElement> g_hidden;
-static bool g_loggedNotFound = false;
-static bool g_loggedHookError = false;
+// UI-thread-only state. Only weak references are kept in globals, so their
+// destruction is safe from any thread during exit or unload.
+static winrt::weak_ref<FrameworkElement> g_hiddenButton;
+static winrt::weak_ref<FrameworkElement> g_layoutContent;
+static int64_t g_visibilityToken = 0;
+static winrt::event_token g_unloadedToken{};
+static winrt::event_token g_layoutToken{};
+static winrt::event_token g_windowVisibilityToken{};
+static bool g_hasVisibilityToken = false;
+static bool g_hasUnloadedToken = false;
+static bool g_hasLayoutToken = false;
+static bool g_hasWindowVisibilityToken = false;
 static bool g_inApply = false;
-static bool g_loggedInstallError = false;
+static bool g_loggedNotFound = false;
+static bool g_loggedTreeError = false;
+static bool g_loggedAttachError = false;
+static ULONGLONG g_lastLayoutScanTick = 0;
+static ULONGLONG g_noButtonSinceTick = 0;
 
 static void LoadSettings() {
     g_hideAddButton.store(Wh_GetIntSetting(L"hideAddButton") != 0);
-}
-
-static bool SameElement(FrameworkElement const& a, FrameworkElement const& b) {
-    return get_abi(a) == get_abi(b);
-}
-
-static void RestoreHiddenButtons() {
-    for (auto const& element : g_hidden) {
-        try {
-            // A detached element is no longer on screen; just drop the reference.
-            if (element && VisualTreeHelper::GetParent(element)) {
-                element.Visibility(Visibility::Visible);
-            }
-        } catch (...) {
-        }
-    }
-    if (!g_hidden.empty()) {
-        Wh_Log(L"Restored the lock screen add widget button (%zu element(s)).",
-               g_hidden.size());
-    }
-    g_hidden.clear();
-}
-
-static void PruneDetachedButtons() {
-    g_hidden.erase(
-        std::remove_if(g_hidden.begin(), g_hidden.end(),
-                       [](FrameworkElement const& element) {
-                           try {
-                               return !element ||
-                                      !VisualTreeHelper::GetParent(element);
-                           } catch (...) {
-                               return true;
-                           }
-                       }),
-        g_hidden.end());
 }
 
 // The "+" button is Button#AddButton, the direct child of StackPanel#WidgetsContainer.
@@ -179,20 +175,19 @@ static bool IsLockScreenAddButton(FrameworkElement const& element) {
     }
 }
 
-// Walks the visual tree under the lock screen root and collects the add widget
-// button. Bounded in both depth and node count.
-static void CollectAddButtons(DependencyObject const& node,
-                              std::vector<FrameworkElement>& found,
-                              int& budget,
-                              int depth) {
+// Walks the visual tree under the lock screen root and returns the first
+// matching add widget button. Bounded in both depth and node count.
+static FrameworkElement FindAddButton(DependencyObject const& node,
+                                      int& budget,
+                                      int depth) {
     if (!node || budget <= 0 || depth > kMaxTreeDepth) {
-        return;
+        return nullptr;
     }
     --budget;
 
     if (auto element = node.try_as<FrameworkElement>()) {
         if (IsLockScreenAddButton(element)) {
-            found.push_back(element);
+            return element;
         }
     }
 
@@ -200,44 +195,169 @@ static void CollectAddButtons(DependencyObject const& node,
     try {
         childCount = VisualTreeHelper::GetChildrenCount(node);
     } catch (...) {
-        return;
+        return nullptr;
     }
 
     for (int i = 0; i < childCount && budget > 0; ++i) {
         try {
-            CollectAddButtons(VisualTreeHelper::GetChild(node, i), found, budget,
-                              depth + 1);
-        } catch (...) {
-        }
-    }
-}
-
-// Re-collapses every tracked button that Windows flipped back to Visible, and
-// drops references to detached elements. Cheap enough for the fast tick path.
-static void ReapplyTrackedButtons() {
-    PruneDetachedButtons();
-    for (auto const& element : g_hidden) {
-        try {
-            if (element.Visibility() != Visibility::Collapsed) {
-                element.Visibility(Visibility::Collapsed);
+            if (auto found = FindAddButton(VisualTreeHelper::GetChild(node, i),
+                                           budget, depth + 1)) {
+                return found;
             }
         } catch (...) {
         }
     }
+    return nullptr;
 }
 
-// Must run on the lock screen UI thread. Also runs while the CoreWindow is
-// hidden so the button is already collapsed before the lock screen is shown.
-// fullScan walks the visual tree; otherwise only the tracked button is
-// re-collapsed so the UI thread is not walking the whole tree every frame.
-static void ApplyOnUiThread(bool visible, bool fullScan) {
-    if (!g_hideAddButton.load()) {
-        RestoreHiddenButtons();
-        g_noButtonSinceTick = 0;
-        g_loggedNotFound = false;
+static void ClearHiddenButtonRef() {
+    g_hiddenButton = winrt::weak_ref<FrameworkElement>{};
+}
+
+static void RevokeButtonSubscriptions(FrameworkElement const& button) {
+    try {
+        if (g_hasUnloadedToken) {
+            button.Unloaded(g_unloadedToken);
+        }
+    } catch (...) {
+    }
+    g_hasUnloadedToken = false;
+
+    try {
+        if (g_hasVisibilityToken) {
+            button.UnregisterPropertyChangedCallback(UIElement::VisibilityProperty(),
+                                                     g_visibilityToken);
+        }
+    } catch (...) {
+    }
+    g_hasVisibilityToken = false;
+}
+
+static void StopLayoutWatcher() {
+    if (g_hasLayoutToken) {
+        try {
+            if (auto content = g_layoutContent.get()) {
+                content.LayoutUpdated(g_layoutToken);
+            }
+        } catch (...) {
+        }
+    }
+    g_hasLayoutToken = false;
+    g_layoutContent = winrt::weak_ref<FrameworkElement>{};
+}
+
+static void RevokeWindowSubscription() {
+    if (g_hasWindowVisibilityToken) {
+        try {
+            if (auto window = Window::Current()) {
+                window.VisibilityChanged(g_windowVisibilityToken);
+            }
+        } catch (...) {
+        }
+    }
+    g_hasWindowVisibilityToken = false;
+}
+
+// Must run on the lock screen UI thread. Restores the button this mod collapsed
+// (if it is still attached) and unregisters every handler tied to it.
+static void RestoreTrackedButtonOnUiThread() {
+    if (auto button = g_hiddenButton.get()) {
+        RevokeButtonSubscriptions(button);
+        try {
+            // A detached element is no longer on screen; just drop the reference.
+            if (VisualTreeHelper::GetParent(button)) {
+                button.Visibility(Visibility::Visible);
+            }
+        } catch (...) {
+        }
+        Wh_Log(L"Restored the lock screen add widget button.");
+    }
+    ClearHiddenButtonRef();
+    g_hasVisibilityToken = false;
+    g_hasUnloadedToken = false;
+}
+
+static void OnButtonUnloaded(FrameworkElement const& sender);
+static void OnLayoutUpdated();
+static void OnWindowVisibilityChanged();
+static void RefreshOnUiThread();
+
+// Watches layout passes only until the button is found. Revoked as soon as the
+// button is tracked.
+static void StartLayoutWatcher(FrameworkElement const& content) {
+    if (g_hasLayoutToken) {
+        if (auto current = g_layoutContent.get(); current && current == content) {
+            return;
+        }
+    }
+    StopLayoutWatcher();
+    g_layoutContent = content;
+    try {
+        g_layoutToken =
+            content.LayoutUpdated([](auto const&, auto const&) { OnLayoutUpdated(); });
+        g_hasLayoutToken = true;
+    } catch (...) {
+    }
+}
+
+static void EnsureWindowSubscription(Window const& window) {
+    if (g_hasWindowVisibilityToken) {
         return;
     }
+    try {
+        g_windowVisibilityToken = window.VisibilityChanged(
+            [](auto const&, auto const&) { OnWindowVisibilityChanged(); });
+        g_hasWindowVisibilityToken = true;
+    } catch (...) {
+    }
+}
 
+// Stores a weak reference to the button, collapses it, and subscribes to its
+// Visibility property so every later attempt by Windows to show it is
+// answered immediately. Must run on the lock screen UI thread.
+static void TrackAndHideOnUiThread(FrameworkElement const& button) {
+    StopLayoutWatcher();
+    g_hiddenButton = button;
+    try {
+        g_visibilityToken = button.RegisterPropertyChangedCallback(
+            UIElement::VisibilityProperty(),
+            [](DependencyObject const& sender, DependencyProperty const&) {
+                if (g_inApply || g_uninitializing.load() ||
+                    !g_hideAddButton.load()) {
+                    return;
+                }
+                g_inApply = true;
+                try {
+                    if (auto element = sender.try_as<FrameworkElement>();
+                        element && element.Visibility() != Visibility::Collapsed) {
+                        element.Visibility(Visibility::Collapsed);
+                    }
+                } catch (...) {
+                }
+                g_inApply = false;
+            });
+        g_hasVisibilityToken = true;
+    } catch (...) {
+    }
+    try {
+        g_unloadedToken = button.Unloaded(
+            [](winrt::Windows::Foundation::IInspectable const& sender,
+               RoutedEventArgs const&) {
+                if (auto element = sender.try_as<FrameworkElement>()) {
+                    OnButtonUnloaded(element);
+                }
+            });
+        g_hasUnloadedToken = true;
+    } catch (...) {
+    }
+    button.Visibility(Visibility::Collapsed);
+    Wh_Log(L"Hidden LockScreen AddButton (event-driven).");
+}
+
+// Must run on the lock screen UI thread with g_inApply held. Also runs while
+// the CoreWindow is hidden so the button is already collapsed before the lock
+// screen is presented.
+static void RefreshCore() {
     Window window{nullptr};
     try {
         window = Window::Current();
@@ -248,151 +368,151 @@ static void ApplyOnUiThread(bool visible, bool fullScan) {
         return;
     }
 
-    UIElement content{nullptr};
+    EnsureWindowSubscription(window);
+
+    FrameworkElement content{nullptr};
     try {
-        content = window.Content();
+        content = window.Content().try_as<FrameworkElement>();
     } catch (...) {
         return;
     }
     if (!content) {
         return;
     }
+    g_uiAttached.store(true);
 
-    if (!fullScan) {
-        ReapplyTrackedButtons();
+    if (!g_hideAddButton.load()) {
+        StopLayoutWatcher();
+        RestoreTrackedButtonOnUiThread();
+        g_noButtonSinceTick = 0;
+        g_loggedNotFound = false;
         return;
     }
 
-    std::vector<FrameworkElement> found;
-    int budget = kMaxTreeNodes;
-    CollectAddButtons(content, found, budget, 0);
-
-    bool hadTracked = !g_hidden.empty();
-    PruneDetachedButtons();
-    if (hadTracked && g_hidden.empty()) {
-        // The lock screen recreated the tree. Go back to frame-rate scanning
-        // until the new button is found.
-        g_fastScanUntil = GetTickCount64() + kFastScanWindowMs;
-    }
-    ReapplyTrackedButtons();
-
-    for (auto const& element : found) {
-        bool tracked = false;
-        for (auto const& hidden : g_hidden) {
-            if (SameElement(hidden, element)) {
-                tracked = true;
-                break;
-            }
-        }
-        if (tracked) {
-            continue;
-        }
-
+    if (auto button = g_hiddenButton.get()) {
+        bool attached = false;
         try {
-            if (element.Visibility() == Visibility::Collapsed) {
-                // Windows already hid it; leave it alone and untracked.
-                continue;
-            }
-            element.Visibility(Visibility::Collapsed);
-            g_hidden.push_back(element);
-            Wh_Log(L"Hidden LockScreen AddButton (%zu element(s) tracked).",
-                   g_hidden.size());
+            attached = VisualTreeHelper::GetParent(button) != nullptr;
         } catch (...) {
         }
+        if (attached) {
+            try {
+                if (button.Visibility() != Visibility::Collapsed) {
+                    button.Visibility(Visibility::Collapsed);
+                }
+            } catch (...) {
+            }
+            g_noButtonSinceTick = 0;
+            g_loggedNotFound = false;
+            return;
+        }
+        // Windows detached the tracked button without an Unloaded event
+        // reaching us. Drop the stale references and look for the new button.
+        RevokeButtonSubscriptions(button);
+        ClearHiddenButtonRef();
     }
 
-    if (found.empty() && g_hidden.empty()) {
-        if (visible) {
-            ULONGLONG now = GetTickCount64();
-            if (!g_noButtonSinceTick) {
-                g_noButtonSinceTick = now;
-            } else if (now - g_noButtonSinceTick >= kNotFoundLogAfterMs &&
-                       !g_loggedNotFound) {
-                g_loggedNotFound = true;
-                Wh_Log(L"Lock screen is visible but Button#AddButton in "
-                       L"StackPanel#WidgetsContainer was not found. "
-                       L"The element may have been renamed in this Windows build; "
-                       L"nothing was changed.");
-            }
-        } else {
-            g_noButtonSinceTick = 0;
+    int budget = kMaxTreeNodes;
+    FrameworkElement found = FindAddButton(content, budget, 0);
+    if (found) {
+        TrackAndHideOnUiThread(found);
+        g_noButtonSinceTick = 0;
+        g_loggedNotFound = false;
+        return;
+    }
+
+    StartLayoutWatcher(content);
+    bool visible = false;
+    if (HWND hwnd = g_uiWnd.load()) {
+        visible = IsWindowVisible(hwnd) != 0;
+    }
+    if (visible) {
+        ULONGLONG now = GetTickCount64();
+        if (!g_noButtonSinceTick) {
+            g_noButtonSinceTick = now;
+        } else if (now - g_noButtonSinceTick >= kNotFoundLogAfterMs &&
+                   !g_loggedNotFound) {
+            g_loggedNotFound = true;
+            Wh_Log(L"Lock screen is visible but Button#AddButton in "
+                   L"StackPanel#WidgetsContainer was not found. "
+                   L"The element may have been renamed in this Windows build; "
+                   L"nothing was changed.");
         }
     } else {
         g_noButtonSinceTick = 0;
-        g_loggedNotFound = false;
     }
 }
 
-// Reads the lock screen CoreWindow's current visibility. Returns false if the
-// window is not ready yet; the caller continues scanning either way.
-static bool IsLockScreenWindowVisible() {
-    try {
-        auto window = Window::Current();
-        return window && window.Visible();
-    } catch (...) {
-        return false;
-    }
-}
-
-// Runs inside the lock screen UI thread via the WH_GETMESSAGE hook.
-static void ProcessHookTick() {
+static void RefreshOnUiThread() {
     if (g_inApply || g_uninitializing.load()) {
         return;
     }
-
     g_inApply = true;
     try {
-        ULONGLONG now = GetTickCount64();
-        bool visible = IsLockScreenWindowVisible();
-
-        bool visibilityChanged =
-            !g_haveVisibilitySample || visible != g_lastWindowVisible;
-        if (visibilityChanged) {
-            g_haveVisibilitySample = true;
-            g_lastWindowVisible = visible;
-            g_fastScanUntil = now + kFastScanWindowMs;
-        }
-
-        bool dirty = g_dirty.exchange(false);
-        if (dirty) {
-            g_fastScanUntil = now + kFastScanWindowMs;
-        }
-
-        // Full tree walk: immediately on settings/visibility change while the
-        // button is not tracked, otherwise at the low maintenance rate. While
-        // the button is tracked, fast ticks only re-collapse the tracked element.
-        bool needFullScan =
-            dirty || visibilityChanged || g_hidden.empty() ||
-            now - g_lastFullScanTick >= kSteadyScanIntervalMs;
-        ULONGLONG interval = now < g_fastScanUntil ? kFastScanIntervalMs
-                                                    : kSteadyScanIntervalMs;
-        if (visibilityChanged || dirty || now - g_lastTickTick >= interval) {
-            g_lastTickTick = now;
-            if (needFullScan) {
-                g_lastFullScanTick = now;
-            }
-            ApplyOnUiThread(visible, needFullScan);
-            g_loggedHookError = false;
-        }
+        RefreshCore();
     } catch (winrt::hresult_error const& e) {
-        if (!g_loggedHookError) {
-            g_loggedHookError = true;
+        if (!g_loggedTreeError) {
+            g_loggedTreeError = true;
             Wh_Log(L"UI-thread error: %s", e.message().c_str());
         }
     } catch (...) {
-        if (!g_loggedHookError) {
-            g_loggedHookError = true;
+        if (!g_loggedTreeError) {
+            g_loggedTreeError = true;
             Wh_Log(L"UI-thread error: unknown");
         }
     }
     g_inApply = false;
 }
 
-static LRESULT CALLBACK GetMsgProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && wParam == PM_REMOVE) {
-        ProcessHookTick();
+// The tracked button left the visual tree (lock screen rebuild, window teardown).
+// Drop its subscriptions and watch layout passes for the replacement button.
+static void OnButtonUnloaded(FrameworkElement const& sender) {
+    if (g_inApply || g_uninitializing.load()) {
+        return;
     }
-    return CallNextHookEx(nullptr, code, wParam, lParam);
+    auto tracked = g_hiddenButton.get();
+    if (tracked && get_abi(tracked) != get_abi(sender)) {
+        // A queued Unloaded from an older button must not clear the current one.
+        return;
+    }
+    g_inApply = true;
+    try {
+        RevokeButtonSubscriptions(tracked ? tracked : sender);
+        ClearHiddenButtonRef();
+        g_noButtonSinceTick = 0;
+        g_loggedNotFound = false;
+        if (g_hideAddButton.load()) {
+            if (auto window = Window::Current()) {
+                if (auto content = window.Content().try_as<FrameworkElement>()) {
+                    StartLayoutWatcher(content);
+                }
+            }
+        }
+    } catch (...) {
+    }
+    g_inApply = false;
+}
+
+// Runs only while the button is not tracked yet. Throttled so rapid layout
+// passes cannot turn into a full tree walk every frame.
+static void OnLayoutUpdated() {
+    if (g_inApply || g_uninitializing.load()) {
+        return;
+    }
+    ULONGLONG now = GetTickCount64();
+    if (g_lastLayoutScanTick &&
+        now - g_lastLayoutScanTick < kLayoutScanMinIntervalMs) {
+        return;
+    }
+    g_lastLayoutScanTick = now;
+    RefreshOnUiThread();
+}
+
+static void OnWindowVisibilityChanged() {
+    // The lock screen may rebuild its tree while hidden; rescan on every show.
+    g_lastLayoutScanTick = 0;
+    g_noButtonSinceTick = 0;
+    RefreshOnUiThread();
 }
 
 struct FindCoreWindowResult {
@@ -424,60 +544,6 @@ static BOOL CALLBACK EnumLockAppWindowProc(HWND hwnd, LPARAM lParam) {
         result->hidden = hwnd;
     }
     return TRUE;
-}
-
-static DWORD WINAPI WorkerThread(LPVOID) {
-    while (!g_stop.load()) {
-        if (g_hook) {
-            if (g_uiWnd && IsWindow(g_uiWnd)) {
-                // Keep the UI thread ticking so the scan runs even on a quiet lock screen.
-                PostMessageW(g_uiWnd, WM_NULL, 0, 0);
-            } else {
-                // LockApp destroyed its CoreWindow. Drop the stale hook and wait for
-                // the next one instead of posting to a dead handle.
-                Wh_Log(L"The lock screen window disappeared; re-hooking on the next one.");
-                UnhookWindowsHookEx(g_hook);
-                g_hook = nullptr;
-                g_uiWnd = nullptr;
-                g_dirty.store(true);
-                g_lastFullScanTick = 0;
-            }
-            if (WaitForSingleObject(g_stopEvent, 250) == WAIT_OBJECT_0) {
-                break;
-            }
-            continue;
-        }
-
-        // Hook the CoreWindow as soon as it exists, even while hidden, so the
-        // button can be collapsed before the lock screen is presented. A
-        // visible CoreWindow is preferred if LockApp ever has more than one.
-        FindCoreWindowResult result;
-        EnumWindows(EnumLockAppWindowProc, reinterpret_cast<LPARAM>(&result));
-        HWND found = result.visible ? result.visible : result.hidden;
-        if (found) {
-            DWORD tid = GetWindowThreadProcessId(found, nullptr);
-            HHOOK hook =
-                SetWindowsHookExW(WH_GETMESSAGE, GetMsgProc, nullptr, tid);
-            if (hook) {
-                g_uiWnd = found;
-                g_hook = hook;
-                g_dirty.store(true);
-                g_loggedInstallError = false;
-                Wh_Log(L"Installed WH_GETMESSAGE hook on UI thread %u (hwnd=%p, visible=%d).",
-                       tid, found, IsWindowVisible(found) ? 1 : 0);
-                // Trigger the first scan immediately instead of after a wait.
-                PostMessageW(found, WM_NULL, 0, 0);
-            } else if (!g_loggedInstallError) {
-                g_loggedInstallError = true;
-                Wh_Log(L"SetWindowsHookExW failed: %u", GetLastError());
-            }
-        }
-        DWORD waitMs = found ? 250 : 25;
-        if (WaitForSingleObject(g_stopEvent, waitMs) == WAIT_OBJECT_0) {
-            break;
-        }
-    }
-    return 0;
 }
 
 // Runs proc on the thread that owns hWnd and returns after it has finished.
@@ -539,28 +605,163 @@ static bool RunFromWindowThread(HWND hWnd,
     return true;
 }
 
-// Runs on the lock screen UI thread during unload: remove the hook and restore
-// the button before the DLL goes away.
-static void WINAPI TeardownOnUiThread(PVOID) {
-    if (g_hook) {
-        UnhookWindowsHookEx(g_hook);
-        g_hook = nullptr;
+// One-time attach on the lock screen UI thread: subscribe to the window's
+// VisibilityChanged event and run the initial lookup. Retried by the worker
+// until Window::Current().Content() is ready.
+static void WINAPI AttachOnUiThread(PVOID) {
+    if (g_uninitializing.load()) {
+        return;
     }
-    RestoreHiddenButtons();
+    g_inApply = true;
+    try {
+        // Drop anything left over from a previous lock screen window.
+        StopLayoutWatcher();
+        RevokeWindowSubscription();
+        if (auto button = g_hiddenButton.get()) {
+            RevokeButtonSubscriptions(button);
+        }
+        ClearHiddenButtonRef();
+        g_noButtonSinceTick = 0;
+        g_loggedNotFound = false;
+        g_lastLayoutScanTick = 0;
+
+        RefreshCore();
+    } catch (winrt::hresult_error const& e) {
+        if (!g_loggedTreeError) {
+            g_loggedTreeError = true;
+            Wh_Log(L"Attach error: %s", e.message().c_str());
+        }
+    } catch (...) {
+        if (!g_loggedTreeError) {
+            g_loggedTreeError = true;
+            Wh_Log(L"Attach error: unknown");
+        }
+    }
+    g_inApply = false;
+}
+
+// Runs on the lock screen UI thread after the setting changed.
+static void WINAPI SettingsChangedOnUiThread(PVOID) {
+    if (g_uninitializing.load()) {
+        return;
+    }
+    g_lastLayoutScanTick = 0;
+    g_noButtonSinceTick = 0;
+    g_loggedNotFound = false;
+    RefreshOnUiThread();
+}
+
+// Runs on the lock screen UI thread during unload: unregister every handler
+// and restore the button before the DLL goes away.
+static void WINAPI TeardownOnUiThread(PVOID) {
+    g_inApply = true;
+    StopLayoutWatcher();
+    RevokeWindowSubscription();
+    RestoreTrackedButtonOnUiThread();
+    g_uiAttached.store(false);
+    g_inApply = false;
+}
+
+static DWORD WINAPI WorkerThread(LPVOID) {
+    ULONGLONG unattachedSince = 0;
+    while (!g_stop.load()) {
+        HWND hwnd = g_uiWnd.load();
+        if (hwnd && !IsWindow(hwnd)) {
+            // LockApp destroyed its CoreWindow. Window is hidden or recreated
+            // later; wait for the next one instead of touching dead handles.
+            Wh_Log(L"The lock screen window disappeared; waiting for the next one.");
+            g_uiWnd.store(nullptr);
+            g_uiAttached.store(false);
+            unattachedSince = 0;
+            hwnd = nullptr;
+        }
+
+        if (hwnd) {
+            if (!g_uiAttached.load()) {
+                // Window exists but Window::Current().Content() was not ready
+                // yet. Retry the UI-thread attach shortly.
+                ULONGLONG now = GetTickCount64();
+                if (!unattachedSince) {
+                    unattachedSince = now;
+                }
+                if (!RunFromWindowThread(hwnd, AttachOnUiThread, nullptr)) {
+                    if (!g_loggedAttachError) {
+                        g_loggedAttachError = true;
+                        Wh_Log(L"Failed to run the attach pass on UI thread %u (hwnd=%p).",
+                               GetWindowThreadProcessId(hwnd, nullptr), hwnd);
+                    }
+                }
+                DWORD retryMs = now - unattachedSince < kAttachFastWindowMs
+                                    ? kAttachRetryFastMs
+                                    : kAttachRetrySlowMs;
+                if (WaitForSingleObject(g_stopEvent, retryMs) == WAIT_OBJECT_0) {
+                    break;
+                }
+                continue;
+            }
+            unattachedSince = 0;
+
+            // Attached. Nothing to do until the setting changes or LockApp
+            // destroys its CoreWindow.
+            HANDLE waits[2] = {g_stopEvent, g_wakeEvent};
+            DWORD wr = WaitForMultipleObjects(2, waits, FALSE,
+                                              kWindowHealthCheckMs);
+            if (wr == WAIT_OBJECT_0) {
+                break;
+            }
+            if (wr == WAIT_OBJECT_0 + 1 && IsWindow(hwnd)) {
+                RunFromWindowThread(hwnd, SettingsChangedOnUiThread, nullptr);
+            }
+            continue;
+        }
+
+        unattachedSince = 0;
+        // Attach the CoreWindow as soon as it exists, even while hidden, so
+        // the button can be collapsed before the lock screen is presented. A
+        // visible CoreWindow is preferred if LockApp ever has more than one.
+        FindCoreWindowResult result;
+        EnumWindows(EnumLockAppWindowProc, reinterpret_cast<LPARAM>(&result));
+        HWND found = result.visible ? result.visible : result.hidden;
+        if (found) {
+            g_uiWnd.store(found);
+            g_uiAttached.store(false);
+            continue;
+        }
+        if (WaitForSingleObject(g_stopEvent, kWindowSearchIntervalMs) ==
+            WAIT_OBJECT_0) {
+            break;
+        }
+    }
+    return 0;
 }
 
 BOOL Wh_ModInit() {
     LoadSettings();
     g_stop.store(false);
     g_uninitializing.store(false);
+    g_uiAttached.store(false);
+    g_uiWnd.store(nullptr);
+
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent) {
+    g_wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_stopEvent || !g_wakeEvent) {
+        if (g_stopEvent) {
+            CloseHandle(g_stopEvent);
+            g_stopEvent = nullptr;
+        }
+        if (g_wakeEvent) {
+            CloseHandle(g_wakeEvent);
+            g_wakeEvent = nullptr;
+        }
         return FALSE;
     }
+
     g_thread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);
     if (!g_thread) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
+        CloseHandle(g_wakeEvent);
+        g_wakeEvent = nullptr;
         return FALSE;
     }
     return TRUE;
@@ -572,6 +773,9 @@ void Wh_ModUninit() {
     if (g_stopEvent) {
         SetEvent(g_stopEvent);
     }
+    if (g_wakeEvent) {
+        SetEvent(g_wakeEvent);
+    }
     if (g_thread) {
         WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
@@ -581,22 +785,31 @@ void Wh_ModUninit() {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
     }
-
-    if (g_hook && g_uiWnd) {
-        if (!RunFromWindowThread(g_uiWnd, TeardownOnUiThread, nullptr)) {
-            Wh_Log(L"Failed to run teardown on the UI thread; unhooking directly.");
-            UnhookWindowsHookEx(g_hook);
-            g_hook = nullptr;
-        }
-        g_uiWnd = nullptr;
-    } else if (g_hook) {
-        UnhookWindowsHookEx(g_hook);
-        g_hook = nullptr;
-        g_uiWnd = nullptr;
+    if (g_wakeEvent) {
+        CloseHandle(g_wakeEvent);
+        g_wakeEvent = nullptr;
     }
+
+    HWND hwnd = g_uiWnd.load();
+    if (hwnd && IsWindow(hwnd)) {
+        if (!RunFromWindowThread(hwnd, TeardownOnUiThread, nullptr)) {
+            Wh_Log(L"Failed to run teardown on the UI thread; dropping weak references.");
+            ClearHiddenButtonRef();
+            g_layoutContent = winrt::weak_ref<FrameworkElement>{};
+        }
+    } else {
+        // The lock screen window is already gone; weak references are safe to
+        // drop from any thread.
+        ClearHiddenButtonRef();
+        g_layoutContent = winrt::weak_ref<FrameworkElement>{};
+    }
+    g_uiWnd.store(nullptr);
+    g_uiAttached.store(false);
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    g_dirty.store(true);
+    if (g_wakeEvent) {
+        SetEvent(g_wakeEvent);
+    }
 }
