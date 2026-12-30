@@ -2,7 +2,7 @@
 // @id              media-player-dsp
 // @name            Media Player DSP
 // @description     The sound of AudioBurst FX / AudiophileX in Windows Media Player (classic and new), rebuilt from the original's amp presets
-// @version         0.7.8
+// @version         0.7.9
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         wmplayer.exe
@@ -4307,9 +4307,9 @@ HWND CoreWindowNow() {
     return g_core;
 }
 
-// Runs f on the UI thread and returns once it has run (the
+// Runs f on a window's thread and returns once it has run (the
 // RunFromWindowThread pattern): a WH_CALLWNDPROC hook on that thread, set for
-// this call only, runs it when our message arrives. Agent thread only.
+// this call only, runs it when our message arrives.
 UINT g_runMsg = 0;
 
 struct UiCall {
@@ -4329,9 +4329,8 @@ LRESULT CALLBACK UiCallHook(int code, WPARAM wp, LPARAM lp) {
 }
 
 template <typename F>
-bool RunOnUi(F const& f) {
-    HWND core = CoreWindowNow();
-    DWORD thread = core ? GetWindowThreadProcessId(core, nullptr) : 0;
+bool RunOnWindowThread(HWND target, F const& f) {
+    DWORD thread = target ? GetWindowThreadProcessId(target, nullptr) : 0;
     if (!thread) {
         return false;
     }
@@ -4357,9 +4356,15 @@ bool RunOnUi(F const& f) {
         }
         return false;
     }
-    SendMessageW(core, g_runMsg, 0, (LPARAM)&call);
+    SendMessageW(target, g_runMsg, 0, (LPARAM)&call);
     UnhookWindowsHookEx(hook);
     return true;
+}
+
+// The same on the new player's UI thread. Agent thread only.
+template <typename F>
+bool RunOnUi(F const& f) {
+    return RunOnWindowThread(CoreWindowNow(), f);
 }
 
 // Visible on screen: the element and every parent are visible and opaque.
@@ -5247,29 +5252,33 @@ void Stop() {
 // by the player's main window: always just above it, hidden with it when it
 // is minimized. It goes by the bar's layout: the transport controls are
 // centered, and their rounded frame ends 200 px (at 100%) right of the
-// center, its middle 34 px above the window's bottom edge. It has its own
-// thread, per-monitor DPI aware, so all sizes are physical pixels.
+// center, its middle 34 px above the window's bottom edge.
+//
+// It's made, runs and goes on the player's own UI thread: owned by a window
+// of another thread, it would tie the two threads' input together (as
+// AttachThreadInput does). It's per-monitor DPI aware whatever the player is
+// (DpiScope), so all sizes are physical pixels.
 // ---------------------------------------------------------------------------
 
 namespace wmpbutton {
 
 constexpr wchar_t kClass[] = L"MediaPlayerDsp.WmpButton";
-constexpr UINT kMsgQuit = WM_APP + 1;
+constexpr UINT_PTR kTimer = 1;
 constexpr int kPillRight = 200;          // the controls' frame: right edge, from the center
 constexpr int kPillMidFromBottom = 34;   // and its middle, from the bottom edge
 constexpr int kGap = 6, kSize = 28, kLogoBox = 18;
 constexpr int kMinWidth = 560;           // narrower: WMP lays its bar out differently
 constexpr COLORREF kBlue = RGB(8, 108, 212);  // WMP's own control glyphs
 
-HANDLE g_thread = nullptr;
-DWORD g_threadId = 0;
-std::atomic<bool> g_quit{false};
-std::atomic<HWND> g_menuOwner{nullptr};  // while the right-click menu is open
+SRWLOCK g_attachLock = SRWLOCK_INIT;  // making the button, against unloading
+std::atomic<bool> g_quit{false};      // the mod is unloading
+std::atomic<HWND> g_player{nullptr};  // the WMPlayerApp window that has the button
+std::atomic<int> g_busy{0};           // the mod's own callbacks now running (Busy)
 
-// Button thread only.
+// The player's UI thread only.
+bool g_ready = false;  // libraries loaded and window class registered
 HWND g_hwnd = nullptr;
 HWND g_tip = nullptr;
-HWND g_player = nullptr;
 HWINEVENTHOOK g_hook = nullptr;
 HMODULE g_comctl = nullptr;
 HMODULE g_dwm = nullptr;
@@ -5278,26 +5287,43 @@ DwmGetFn g_dwmGet = nullptr;
 HMODULE g_shcore = nullptr;
 using DpiFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
 DpiFn g_getDpi = nullptr;  // GetDpiForMonitor
-ULONGLONG g_nextFind = 0;
 bool g_hover = false, g_pressed = false;
 int g_look = -1;   // what the window shows: bit 0 on, bit 1 hover, bit 2 pressed, size << 3
 int g_tipOn = -1;  // what the tooltip says
 bool g_loggedPlace = false;
 RECT g_at{};
 
+// Physical pixels for the calls in its scope, whatever the player's thread
+// uses, and for a window created in it.
+struct DpiScope {
+    DPI_AWARENESS_CONTEXT was = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    ~DpiScope() {
+        if (was) SetThreadDpiAwarenessContext(was);
+    }
+};
+
 struct FindCtx {
     DWORD pid;
     HWND found;
 };
+
+// Held by the window procedure and the event callback while they run.
+struct Busy {
+    Busy() { ++g_busy; }
+    ~Busy() { --g_busy; }
+};
+
+bool IsPlayerWindow(HWND h) {
+    wchar_t cls[32];
+    return GetClassNameW(h, cls, 32) && wcscmp(cls, L"WMPlayerApp") == 0;
+}
 
 // A named function: 32-bit callbacks are stdcall, which lambdas aren't.
 BOOL CALLBACK FindWmpProc(HWND h, LPARAM lp) {
     auto* c = reinterpret_cast<FindCtx*>(lp);
     DWORD pid = 0;
     GetWindowThreadProcessId(h, &pid);
-    if (pid != c->pid) return TRUE;
-    wchar_t cls[32];
-    if (!GetClassNameW(h, cls, 32) || wcscmp(cls, L"WMPlayerApp")) return TRUE;
+    if (pid != c->pid || !IsPlayerWindow(h)) return TRUE;
     c->found = h;
     return IsWindowVisible(h) ? FALSE : TRUE;  // a visible one ends the search
 }
@@ -5503,6 +5529,7 @@ void SetTip(bool on) {
 
 void Refresh() {
     if (!g_hwnd) return;
+    DpiScope dpi;
     RECT at{};
     if (!ui::ShowButtonSetting() || !Place(&at)) {
         if (IsWindowVisible(g_hwnd)) ShowWindow(g_hwnd, SW_HIDE);
@@ -5586,21 +5613,35 @@ void ShowMenu() {
     add(menu, L"Beep sound", Quick::Beep);
     add(menu, L"Output limiter", Quick::Limiter);
     // A menu closes on an outside click only while its window is in front.
+    // Unloading while it's open closes it (Stop).
     SetForegroundWindow(g_hwnd);
-    g_menuOwner = g_hwnd;
     const UINT cmd = static_cast<UINT>(TrackPopupMenuEx(
         menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_LEFTALIGN | TPM_NONOTIFY, g_at.left,
         g_at.top, g_hwnd, nullptr));
-    g_menuOwner = nullptr;
     PostMessageW(g_hwnd, WM_NULL, 0, 0);
     DestroyMenu(menu);  // and its submenus
-    if (g_player && IsWindow(g_player)) SetForegroundWindow(g_player);
+    if (HWND player = g_player.load()) SetForegroundWindow(player);
     if (cmd) Apply(static_cast<Quick>((cmd - 1) / 16), static_cast<int>((cmd - 1) % 16) - 1);
     Refresh();
 }
 
 LRESULT CALLBACK Proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    Busy busy;
     switch (msg) {
+        case WM_TIMER:
+            if (wp != kTimer) break;
+            Refresh();
+            return 0;
+        case WM_NCDESTROY:
+            // Removed by the mod, or gone with the player's window, which owns
+            // it (and it owns the tooltip).
+            if (g_hook) UnhookWinEvent(g_hook);
+            g_hook = nullptr;
+            g_tip = g_hwnd = nullptr;
+            g_look = g_tipOn = -1;
+            g_hover = g_pressed = false;
+            g_player = nullptr;
+            break;
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_MOUSEMOVE:
@@ -5645,77 +5686,11 @@ LRESULT CALLBACK Proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 void CALLBACK OnPlayerMoved(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD) {
+    Busy busy;
     if (hwnd == g_player && idObject == OBJID_WINDOW && idChild == CHILDID_SELF) Refresh();
 }
 
-void DestroyButton() {
-    if (g_hook) {
-        UnhookWinEvent(g_hook);
-        g_hook = nullptr;
-    }
-    // May be gone already: the player's window owns the button.
-    if (g_tip && IsWindow(g_tip)) DestroyWindow(g_tip);
-    if (g_hwnd && IsWindow(g_hwnd)) DestroyWindow(g_hwnd);
-    g_tip = g_hwnd = nullptr;
-    g_look = g_tipOn = -1;
-    g_hover = g_pressed = false;
-}
-
-void CreateButton(HWND player) {
-    HINSTANCE self = spectrum::detail::ModuleInstance();
-    // Owned by the player: always above it, hidden while it's minimized.
-    g_hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kClass, L"Media Player DSP",
-                             WS_POPUP, 0, 0, 1, 1, player, nullptr, self, nullptr);
-    if (!g_hwnd) {
-        Wh_Log(L"WMP button: CreateWindowEx failed (%lu)", GetLastError());
-        return;
-    }
-    g_tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
-                            CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, g_hwnd, nullptr, self,
-                            nullptr);
-    if (g_tip) {
-        TOOLINFOW ti{};
-        ti.cbSize = TTTOOLINFOW_V2_SIZE;
-        ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
-        ti.hwnd = g_hwnd;
-        ti.uId = reinterpret_cast<UINT_PTR>(g_hwnd);
-        ti.lpszText = const_cast<LPWSTR>(L"Media Player DSP");
-        SendMessageW(g_tip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&ti));
-        SendMessageW(g_tip, TTM_SETMAXTIPWIDTH, 0, 600);  // lets the text break at \n
-    }
-    DWORD pid = 0;
-    const DWORD tid = GetWindowThreadProcessId(player, &pid);
-    g_hook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, OnPlayerMoved, pid,
-                             tid, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
-    Refresh();
-}
-
-void Tick() {
-    const ULONGLONG now = GetTickCount64();
-    if (!g_player || !IsWindow(g_player) || (g_hwnd && !IsWindow(g_hwnd)) || now >= g_nextFind) {
-        g_nextFind = now + 1000;
-        HWND p = FindWmp();
-        if (p != g_player || (p && (!g_hwnd || !IsWindow(g_hwnd)))) {
-            DestroyButton();
-            g_player = p;
-            if (p) CreateButton(p);
-        }
-    }
-    Refresh();
-}
-
-void FreeLibraries() {
-    if (g_comctl) FreeLibrary(g_comctl);
-    g_dwmGet = nullptr;
-    if (g_dwm) FreeLibrary(g_dwm);
-    g_getDpi = nullptr;
-    if (g_shcore) FreeLibrary(g_shcore);
-    g_comctl = g_dwm = g_shcore = nullptr;
-}
-
-DWORD WINAPI ThreadProc(void*) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    HINSTANCE self = spectrum::detail::ModuleInstance();
+void LoadLibraries() {
     g_dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (g_dwm)
         g_dwmGet = reinterpret_cast<DwmGetFn>(reinterpret_cast<void*>(GetProcAddress(g_dwm, "DwmGetWindowAttribute")));
@@ -5730,54 +5705,127 @@ DWORD WINAPI ThreadProc(void*) {
         INITCOMMONCONTROLSEX icc{sizeof icc, ICC_WIN95_CLASSES};
         if (init) init(&icc);
     }
+}
+
+void FreeLibraries() {
+    if (g_comctl) FreeLibrary(g_comctl);
+    g_dwmGet = nullptr;
+    if (g_dwm) FreeLibrary(g_dwm);
+    g_getDpi = nullptr;
+    if (g_shcore) FreeLibrary(g_shcore);
+    g_comctl = g_dwm = g_shcore = nullptr;
+}
+
+bool Prepare() {
+    if (g_ready) return true;
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof wc;
     wc.lpfnWndProc = Proc;
-    wc.hInstance = self;
+    wc.hInstance = spectrum::detail::ModuleInstance();
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);  // as WMP's own buttons
     wc.lpszClassName = kClass;
     if (!RegisterClassExW(&wc)) {
         Wh_Log(L"WMP button: RegisterClassEx failed (%lu)", GetLastError());
-        FreeLibraries();
-        return 0;
+        return false;
     }
-    MSG m;
-    PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE);  // the thread's queue, for kMsgQuit
-    const UINT_PTR timer = SetTimer(nullptr, 0, 250, nullptr);
-    Tick();
-    while (!g_quit.load() && GetMessageW(&m, nullptr, 0, 0) > 0) {
-        if (!m.hwnd && m.message == kMsgQuit) break;
-        if (!m.hwnd && m.message == WM_TIMER) {
-            Tick();
-            continue;
-        }
-        TranslateMessage(&m);
-        DispatchMessageW(&m);
-    }
-    KillTimer(nullptr, timer);
-    DestroyButton();
-    UnregisterClassW(kClass, self);
-    FreeLibraries();
-    return 0;
+    LoadLibraries();
+    return g_ready = true;
 }
 
+void CreateButton(HWND player) {
+    DpiScope dpi;
+    HINSTANCE self = spectrum::detail::ModuleInstance();
+    // Owned by the player: always above it, hidden while it's minimized.
+    g_hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kClass, L"Media Player DSP",
+                             WS_POPUP, 0, 0, 1, 1, player, nullptr, self, nullptr);
+    if (!g_hwnd) {
+        Wh_Log(L"WMP button: CreateWindowEx failed (%lu)", GetLastError());
+        return;
+    }
+    g_player = player;
+    g_tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+                            CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, g_hwnd, nullptr, self,
+                            nullptr);
+    if (g_tip) {
+        TOOLINFOW ti{};
+        ti.cbSize = TTTOOLINFOW_V2_SIZE;
+        ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+        ti.hwnd = g_hwnd;
+        ti.uId = reinterpret_cast<UINT_PTR>(g_hwnd);
+        ti.lpszText = const_cast<LPWSTR>(L"Media Player DSP");
+        SendMessageW(g_tip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&ti));
+        SendMessageW(g_tip, TTM_SETMAXTIPWIDTH, 0, 600);  // lets the text break at \n
+    }
+    // Follows the player's moves. Out of context, so its calls come from this
+    // thread's message loop. Not a subclass of the player's window: that would
+    // leave the mod's code under WMP's own nested message loops (a window
+    // drag, its menus), where it can't unload. The timer covers the rest: the
+    // window shown, minimized or cloaked, a DPI change, Main power switched in
+    // Windhawk.
+    g_hook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, OnPlayerMoved,
+                             GetCurrentProcessId(), GetCurrentThreadId(), WINEVENT_OUTOFCONTEXT);
+    SetTimer(g_hwnd, kTimer, 250, nullptr);
+    Refresh();
+}
+
+// On the player window's thread. The lock is only taken when it's free: held,
+// the mod is unloading, or this thread is making the button already.
+void Attach(HWND player) {
+    if (!TryAcquireSRWLockExclusive(&g_attachLock)) return;
+    if (!g_quit.load() && !g_player.load() && Prepare()) CreateButton(player);
+    ReleaseSRWLockExclusive(&g_attachLock);
+}
+
+using CreateWindowExW_t = decltype(&CreateWindowExW);
+CreateWindowExW_t CreateWindowExW_Original = nullptr;
+HWND WINAPI CreateWindowExW_Hook(DWORD exStyle, LPCWSTR className, LPCWSTR windowName, DWORD style, int x, int y,
+                                 int width, int height, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param) {
+    HWND h = CreateWindowExW_Original(exStyle, className, windowName, style, x, y, width, height, parent, menu,
+                                      instance, param);
+    if (h && !(style & WS_CHILD) && IsPlayerWindow(h)) Attach(h);
+    return h;
+}
+
+// Wh_ModInit: a player that's still to open its window.
 void Start() {
     if (spectrum::detail::GetHost() != spectrum::detail::Host::Wmp) return;
-    g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, &g_threadId);
+    if (!WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original))
+        Wh_Log(L"WMP button: can't hook CreateWindowExW");
+}
+
+// Wh_ModAfterInit, with the hook in place: a player that's already open.
+void AttachToOpenPlayer() {
+    if (spectrum::detail::GetHost() != spectrum::detail::Host::Wmp) return;
+    if (HWND player = FindWmp()) ui::RunOnWindowThread(player, [player] { Attach(player); });
 }
 
 void Stop() {
-    if (!g_thread) return;
-    g_quit = true;
-    PostThreadMessageW(g_threadId, kMsgQuit, 0, 0);  // or the timer sees g_quit
-    // An open right-click menu runs a message loop of its own, which
-    // WM_CANCELMODE ends. Sent again until the thread is gone, in case the
-    // menu was opening just now.
-    do {
-        if (HWND m = g_menuOwner.load()) PostMessageW(m, WM_CANCELMODE, 0, 0);
-    } while (WaitForSingleObject(g_thread, 100) == WAIT_TIMEOUT);
-    CloseHandle(g_thread);
-    g_thread = nullptr;
+    if (spectrum::detail::GetHost() != spectrum::detail::Host::Wmp) return;
+    AcquireSRWLockExclusive(&g_attachLock);
+    g_quit = true;  // no button is made from here on
+    ReleaseSRWLockExclusive(&g_attachLock);
+    // Removed on its own thread, and not while one of its callbacks runs
+    // further up that thread's stack: with the quick settings open, the menu
+    // is closed first, and ShowMenu returns before the next try.
+    for (HWND player; (player = g_player.load()) && IsWindow(player);) {
+        bool gone = false;
+        ui::RunOnWindowThread(player, [&gone] {
+            if (g_busy.load()) {
+                EndMenu();
+                return;
+            }
+            if (g_tip) DestroyWindow(g_tip);
+            g_tip = nullptr;
+            if (g_hwnd) DestroyWindow(g_hwnd);  // WM_NCDESTROY clears the rest
+            gone = true;
+        });
+        if (gone) break;
+        Sleep(10);
+    }
+    while (g_busy.load()) Sleep(1);  // the player closing just now
+    if (g_ready) UnregisterClassW(kClass, spectrum::detail::ModuleInstance());
+    g_ready = false;
+    FreeLibraries();
 }
 
 }  // namespace wmpbutton
@@ -5797,6 +5845,10 @@ BOOL Wh_ModInit() {
     ui::Start();
     wmpbutton::Start();
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    wmpbutton::AttachToOpenPlayer();
 }
 
 void Wh_ModUninit() {
