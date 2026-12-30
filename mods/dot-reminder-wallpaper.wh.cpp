@@ -242,7 +242,9 @@ constexpr UINT kAppSwapBuffers = WM_APP + 1;
 constexpr UINT kAppCleanup = WM_APP + 2;
 constexpr UINT kAppScheduleRetry = WM_APP + 3;
 constexpr DWORD kDebounceDelayMs = 250;
-constexpr DWORD kRetryDelayMs = 2000;
+constexpr DWORD kInitialRetryDelayMs = 2000;
+constexpr DWORD kMaxRetryDelayMs = 60000;
+constexpr int kMaxAutoRetries = 5;
 constexpr DWORD kShellPollIntervalMs = 500;
 constexpr int kMidnightBufferSeconds = 2;
 constexpr int64_t kMaxTotalDays = 3660;
@@ -380,15 +382,23 @@ struct RenderedMonitorBuffer {
     std::vector<uint8_t> pixels;
 };
 
+struct MonitorVisual {
+    std::wstring deviceName;
+    ComPtr<IDCompositionVisual> visual;
+    ComPtr<IDCompositionSurface> surface;
+    int width = 0;
+    int height = 0;
+    int localX = 0;
+    int localY = 0;
+};
+
 [[clang::no_destroy]] ComPtr<ID3D11Device> g_d3dDevice;
 [[clang::no_destroy]] ComPtr<ID3D11DeviceContext> g_d3dContext;
 [[clang::no_destroy]] ComPtr<IDXGIDevice> g_dxgiDevice;
 [[clang::no_destroy]] ComPtr<IDCompositionDevice> g_dcompDevice;
 [[clang::no_destroy]] ComPtr<IDCompositionTarget> g_dcompTarget;
 [[clang::no_destroy]] ComPtr<IDCompositionVisual> g_dcompVisual;
-[[clang::no_destroy]] ComPtr<IDCompositionSurface> g_dcompSurface;
-int g_surfaceWidth = 0;
-int g_surfaceHeight = 0;
+[[clang::no_destroy]] std::vector<MonitorVisual> g_monitorVisuals;
 
 struct RunFromThreadParam {
     using Callback = void (*)(void*);
@@ -406,10 +416,12 @@ class GlobalState {
     HANDLE workerThread = nullptr;
     std::atomic<HWND> broadcastWindow{nullptr};
     std::atomic<HWND> overlayWindow{nullptr};
-    HWND workerWParent = nullptr;
+    std::atomic<HWND> workerWParent{nullptr};
     bool overlayClassRegistered = false;
     std::atomic<bool> unloading{false};
+    std::atomic<bool> recreatingOverlay{false};
     std::atomic<bool> needsRender{false};
+    std::atomic<int> retryCount{0};
     ModSettings settings{};
     uint64_t settingsVersion = 0;
     std::wstring lastRenderKey;
@@ -2690,18 +2702,19 @@ HWND FindDesktopOverlayParent(HWND* outDefView) {
     }
 
     HWND defView = nullptr;
-    HWND host = FindDesktopDefViewHost(&defView, nullptr);
+    HWND siblingWorkerW = nullptr;
+    HWND host = FindDesktopDefViewHost(&defView, &siblingWorkerW);
     if (!host || !defView) {
         return nullptr;
     }
 
-    SendMessageW(hProgman, 0x052C, 0xD, 0);
-    SendMessageW(hProgman, 0x052C, 0xD, 1);
-
-    HWND siblingWorkerW = nullptr;
-    host = FindDesktopDefViewHost(&defView, &siblingWorkerW);
-    if (!host || !defView) {
-        return nullptr;
+    if (!siblingWorkerW) {
+        SendMessageW(hProgman, 0x052C, 0xD, 0);
+        SendMessageW(hProgman, 0x052C, 0xD, 1);
+        host = FindDesktopDefViewHost(&defView, &siblingWorkerW);
+        if (!host || !defView) {
+            return nullptr;
+        }
     }
 
     if (!siblingWorkerW) {
@@ -2731,23 +2744,64 @@ HWND FindDesktopOverlayParent(HWND* outDefView) {
 }
 
 void ReleaseDCompResources() {
-    g_dcompSurface.Reset();
+    if (g_dcompVisual) {
+        for (auto& mv : g_monitorVisuals) {
+            if (mv.visual) {
+                g_dcompVisual->RemoveVisual(mv.visual.Get());
+            }
+        }
+    }
+    g_monitorVisuals.clear();
     g_dcompVisual.Reset();
     g_dcompTarget.Reset();
     g_dcompDevice.Reset();
     g_dxgiDevice.Reset();
     g_d3dContext.Reset();
     g_d3dDevice.Reset();
-    g_surfaceWidth = 0;
-    g_surfaceHeight = 0;
+}
+
+void ResetRetryBudget() noexcept {
+    g_state.retryCount.store(0);
 }
 
 void RequestDelayedRetry() {
     g_state.needsRender.store(true);
-    HWND broadcast = g_state.broadcastWindow.load();
-    if (!g_state.unloading.load() && broadcast && IsWindow(broadcast)) {
-        PostMessageW(broadcast, kAppScheduleRetry, 0, 0);
+    if (g_state.unloading.load()) {
+        return;
     }
+
+    int attempt = g_state.retryCount.load();
+    while (attempt < kMaxAutoRetries) {
+        if (g_state.retryCount.compare_exchange_weak(attempt, attempt + 1)) {
+            break;
+        }
+    }
+    if (attempt >= kMaxAutoRetries) {
+        Wh_Log(L"Reached max automatic retry count (%d); waiting for next event",
+               kMaxAutoRetries);
+        return;
+    }
+
+    DWORD shift = static_cast<DWORD>(std::min(attempt, 5));
+    DWORD delayMs =
+        std::min(kMaxRetryDelayMs, kInitialRetryDelayMs << shift);
+    HWND broadcast = g_state.broadcastWindow.load();
+    if (broadcast && IsWindow(broadcast)) {
+        PostMessageW(broadcast, kAppScheduleRetry,
+                     static_cast<WPARAM>(delayMs), 0);
+    }
+}
+
+void PreserveBuffersForRetry(std::vector<RenderedMonitorBuffer>&& buffers) {
+    if (buffers.empty() || !g_state.lockInitialized) {
+        return;
+    }
+    EnterCriticalSection(&g_state.lock);
+    if (!g_state.hasPendingBuffers) {
+        g_state.pendingBuffers = std::move(buffers);
+        g_state.hasPendingBuffers = true;
+    }
+    LeaveCriticalSection(&g_state.lock);
 }
 
 bool EnsureDCompInitialized(HWND hwnd) {
@@ -2827,100 +2881,158 @@ void ApplyPendingBuffersOnOverlayThread(HWND hwnd) {
         return;
     }
 
-    int targetW = 0;
-    int targetH = 0;
-    if (g_state.workerWParent && IsWindow(g_state.workerWParent)) {
+    HWND parent = g_state.workerWParent.load();
+    if (parent && IsWindow(parent)) {
         RECT parentRc{};
-        GetClientRect(g_state.workerWParent, &parentRc);
-        targetW = parentRc.right - parentRc.left;
-        targetH = parentRc.bottom - parentRc.top;
-        SetWindowPos(hwnd, nullptr, 0, 0, targetW, targetH,
-                     SWP_NOZORDER | SWP_NOACTIVATE);
-    }
-    if (targetW <= 0 || targetH <= 0) {
-        for (const auto& buf : incoming) {
-            targetW = std::max(targetW, buf.localX + buf.width);
-            targetH = std::max(targetH, buf.localY + buf.height);
+        GetClientRect(parent, &parentRc);
+        int parentW = parentRc.right - parentRc.left;
+        int parentH = parentRc.bottom - parentRc.top;
+        if (parentW > 0 && parentH > 0) {
+            SetWindowPos(hwnd, nullptr, 0, 0, parentW, parentH,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
         }
-    }
-    if (targetW <= 0 || targetH <= 0) {
-        RequestDelayedRetry();
-        return;
     }
 
     if (!EnsureDCompInitialized(hwnd)) {
+        PreserveBuffersForRetry(std::move(incoming));
         RequestDelayedRetry();
         return;
     }
 
-    if (!g_dcompSurface || g_surfaceWidth != targetW ||
-        g_surfaceHeight != targetH) {
-        g_dcompSurface.Reset();
-        HRESULT sHr = g_dcompDevice->CreateSurface(
-            static_cast<UINT>(targetW), static_cast<UINT>(targetH),
-            DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED,
-            g_dcompSurface.ReleaseAndGetAddressOf());
-        if (FAILED(sHr) || !g_dcompSurface) {
-            Wh_Log(L"CreateSurface(%dx%d) failed: 0x%08X", targetW, targetH,
-                   sHr);
-            ReleaseDCompResources();
-            RequestDelayedRetry();
-            return;
+    auto findOrCreateVisual =
+        [](const std::wstring& deviceName) -> MonitorVisual* {
+        for (auto& mv : g_monitorVisuals) {
+            if (mv.deviceName == deviceName) {
+                return &mv;
+            }
         }
-        g_surfaceWidth = targetW;
-        g_surfaceHeight = targetH;
-        g_dcompVisual->SetContent(g_dcompSurface.Get());
+        MonitorVisual created{};
+        created.deviceName = deviceName;
+        HRESULT vHr = g_dcompDevice->CreateVisual(
+            created.visual.ReleaseAndGetAddressOf());
+        if (FAILED(vHr) || !created.visual) {
+            Wh_Log(L"CreateVisual for monitor %s failed: 0x%08X",
+                   deviceName.c_str(), vHr);
+            return nullptr;
+        }
+        HRESULT aHr =
+            g_dcompVisual->AddVisual(created.visual.Get(), FALSE, nullptr);
+        if (FAILED(aHr)) {
+            Wh_Log(L"AddVisual for monitor %s failed: 0x%08X",
+                   deviceName.c_str(), aHr);
+            return nullptr;
+        }
+        g_monitorVisuals.push_back(std::move(created));
+        return &g_monitorVisuals.back();
+    };
+
+    for (auto it = g_monitorVisuals.begin(); it != g_monitorVisuals.end();) {
+        bool stillPresent = false;
+        for (const auto& buf : incoming) {
+            if (buf.deviceName == it->deviceName) {
+                stillPresent = true;
+                break;
+            }
+        }
+        if (!stillPresent) {
+            if (it->visual) {
+                g_dcompVisual->RemoveVisual(it->visual.Get());
+            }
+            it = g_monitorVisuals.erase(it);
+        } else {
+            ++it;
+        }
     }
 
-    RECT updateRect{0, 0, targetW, targetH};
-    ComPtr<ID3D11Texture2D> surfaceTex;
-    POINT offset{};
-    HRESULT bHr = g_dcompSurface->BeginDraw(
-        &updateRect, __uuidof(ID3D11Texture2D),
-        reinterpret_cast<void**>(surfaceTex.ReleaseAndGetAddressOf()), &offset);
-    if (FAILED(bHr) || !surfaceTex) {
-        Wh_Log(L"IDCompositionSurface::BeginDraw failed: 0x%08X", bHr);
-        if (bHr == DXGI_ERROR_DEVICE_REMOVED || bHr == DXGI_ERROR_DEVICE_RESET) {
-            ReleaseDCompResources();
-        }
-        RequestDelayedRetry();
-        return;
-    }
+    bool anyFailed = false;
+    bool deviceLost = false;
 
     for (const auto& buf : incoming) {
         if (buf.width <= 0 || buf.height <= 0 || buf.pixels.empty()) {
             continue;
         }
-        int dstLeft = std::max(0, buf.localX);
-        int dstTop = std::max(0, buf.localY);
-        int dstRight = std::min(targetW, buf.localX + buf.width);
-        int dstBottom = std::min(targetH, buf.localY + buf.height);
-        if (dstRight <= dstLeft || dstBottom <= dstTop) {
+
+        MonitorVisual* mv = findOrCreateVisual(buf.deviceName);
+        if (!mv) {
+            anyFailed = true;
             continue;
         }
-        int srcX = dstLeft - buf.localX;
-        int srcY = dstTop - buf.localY;
-        const UINT srcStride = static_cast<UINT>(buf.width) * 4;
-        const uint8_t* srcPtr =
-            buf.pixels.data() + static_cast<size_t>(srcY) * srcStride +
-            static_cast<size_t>(srcX) * 4;
 
+        if (!mv->surface || mv->width != buf.width ||
+            mv->height != buf.height) {
+            mv->surface.Reset();
+            HRESULT sHr = g_dcompDevice->CreateSurface(
+                static_cast<UINT>(buf.width), static_cast<UINT>(buf.height),
+                DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED,
+                mv->surface.ReleaseAndGetAddressOf());
+            if (FAILED(sHr) || !mv->surface) {
+                Wh_Log(L"CreateSurface(%s %dx%d) failed: 0x%08X",
+                       buf.deviceName.c_str(), buf.width, buf.height, sHr);
+                if (sHr == DXGI_ERROR_DEVICE_REMOVED ||
+                    sHr == DXGI_ERROR_DEVICE_RESET) {
+                    deviceLost = true;
+                }
+                anyFailed = true;
+                continue;
+            }
+            mv->width = buf.width;
+            mv->height = buf.height;
+            mv->visual->SetContent(mv->surface.Get());
+        }
+
+        if (mv->localX != buf.localX || mv->localY != buf.localY) {
+            mv->visual->SetOffsetX(static_cast<float>(buf.localX));
+            mv->visual->SetOffsetY(static_cast<float>(buf.localY));
+            mv->localX = buf.localX;
+            mv->localY = buf.localY;
+        }
+
+        RECT updateRect{0, 0, buf.width, buf.height};
+        ComPtr<ID3D11Texture2D> surfaceTex;
+        POINT offset{};
+        HRESULT bHr = mv->surface->BeginDraw(
+            &updateRect, __uuidof(ID3D11Texture2D),
+            reinterpret_cast<void**>(surfaceTex.ReleaseAndGetAddressOf()),
+            &offset);
+        if (FAILED(bHr) || !surfaceTex) {
+            Wh_Log(L"IDCompositionSurface::BeginDraw(%s) failed: 0x%08X",
+                   buf.deviceName.c_str(), bHr);
+            if (bHr == DXGI_ERROR_DEVICE_REMOVED ||
+                bHr == DXGI_ERROR_DEVICE_RESET) {
+                deviceLost = true;
+            }
+            anyFailed = true;
+            continue;
+        }
+
+        const UINT srcStride = static_cast<UINT>(buf.width) * 4;
         D3D11_BOX dstBox{};
-        dstBox.left = static_cast<UINT>(offset.x + dstLeft);
-        dstBox.top = static_cast<UINT>(offset.y + dstTop);
-        dstBox.right = static_cast<UINT>(offset.x + dstRight);
-        dstBox.bottom = static_cast<UINT>(offset.y + dstBottom);
+        dstBox.left = static_cast<UINT>(offset.x);
+        dstBox.top = static_cast<UINT>(offset.y);
+        dstBox.right = static_cast<UINT>(offset.x + buf.width);
+        dstBox.bottom = static_cast<UINT>(offset.y + buf.height);
         dstBox.front = 0;
         dstBox.back = 1;
 
-        g_d3dContext->UpdateSubresource(surfaceTex.Get(), 0, &dstBox, srcPtr,
-                                        srcStride, 0);
+        g_d3dContext->UpdateSubresource(surfaceTex.Get(), 0, &dstBox,
+                                        buf.pixels.data(), srcStride, 0);
+        surfaceTex.Reset();
+
+        HRESULT eHr = mv->surface->EndDraw();
+        if (FAILED(eHr)) {
+            Wh_Log(L"IDCompositionSurface::EndDraw(%s) failed: 0x%08X",
+                   buf.deviceName.c_str(), eHr);
+            if (eHr == DXGI_ERROR_DEVICE_REMOVED ||
+                eHr == DXGI_ERROR_DEVICE_RESET) {
+                deviceLost = true;
+            }
+            anyFailed = true;
+        }
     }
 
-    surfaceTex.Reset();
-    HRESULT eHr = g_dcompSurface->EndDraw();
-    if (FAILED(eHr)) {
-        Wh_Log(L"IDCompositionSurface::EndDraw failed: 0x%08X", eHr);
+    if (deviceLost) {
+        ReleaseDCompResources();
+        PreserveBuffersForRetry(std::move(incoming));
         RequestDelayedRetry();
         return;
     }
@@ -2928,8 +3040,22 @@ void ApplyPendingBuffersOnOverlayThread(HWND hwnd) {
     HRESULT cHr = g_dcompDevice->Commit();
     if (FAILED(cHr)) {
         Wh_Log(L"IDCompositionDevice::Commit failed: 0x%08X", cHr);
+        if (cHr == DXGI_ERROR_DEVICE_REMOVED ||
+            cHr == DXGI_ERROR_DEVICE_RESET) {
+            ReleaseDCompResources();
+        }
+        PreserveBuffersForRetry(std::move(incoming));
         RequestDelayedRetry();
+        return;
     }
+
+    if (anyFailed) {
+        PreserveBuffersForRetry(std::move(incoming));
+        RequestDelayedRetry();
+        return;
+    }
+
+    ResetRetryBudget();
 }
 
 LRESULT CALLBACK OverlayWindowProc(HWND hwnd,
@@ -2955,7 +3081,8 @@ LRESULT CALLBACK OverlayWindowProc(HWND hwnd,
         case WM_NCDESTROY:
             ReleaseDCompResources();
             g_state.overlayWindow.store(nullptr);
-            if (!g_state.unloading.load()) {
+            if (!g_state.unloading.load() &&
+                !g_state.recreatingOverlay.load()) {
                 g_state.needsRender.store(true);
                 if (g_state.refreshEvent) {
                     SetEvent(g_state.refreshEvent);
@@ -2980,9 +3107,11 @@ bool EnsureOverlayWindowCreated() {
         if (GetParent(existing) == hWorkerW) {
             return true;
         }
+        g_state.recreatingOverlay.store(true);
         SendMessageW(existing, kAppCleanup, 0, 0);
+        g_state.recreatingOverlay.store(false);
         g_state.overlayWindow.store(nullptr);
-        g_state.workerWParent = nullptr;
+        g_state.workerWParent.store(nullptr);
         g_state.lastRenderKey.clear();
     }
 
@@ -3038,7 +3167,7 @@ bool EnsureOverlayWindowCreated() {
             }
 
             g_state.overlayWindow.store(hwnd);
-            g_state.workerWParent = c->parent;
+            g_state.workerWParent.store(c->parent);
             c->ok = true;
         },
         &ctx);
@@ -3141,7 +3270,7 @@ void UpdateOverlay() {
             ? ResolveCaptionText(settings, metrics)
             : L"";
 
-    auto monitors = EnumerateMonitorsForParent(g_state.workerWParent);
+    auto monitors = EnumerateMonitorsForParent(g_state.workerWParent.load());
     if (monitors.empty()) {
         return;
     }
@@ -3153,28 +3282,37 @@ void UpdateOverlay() {
         return;
     }
 
-    std::vector<RenderedMonitorBuffer> rendered;
-    rendered.reserve(monitors.size());
+    bool canReuseBuffers = false;
+    if (forced && key == g_state.lastRenderKey) {
+        EnterCriticalSection(&g_state.lock);
+        canReuseBuffers = g_state.hasPendingBuffers;
+        LeaveCriticalSection(&g_state.lock);
+    }
 
-    for (const auto& mon : monitors) {
-        if (ShouldStop()) {
+    if (!canReuseBuffers) {
+        std::vector<RenderedMonitorBuffer> rendered;
+        rendered.reserve(monitors.size());
+
+        for (const auto& mon : monitors) {
+            if (ShouldStop()) {
+                return;
+            }
+            RenderedMonitorBuffer buf{};
+            if (RenderMonitorToBuffer(mon, settings, metrics, palette,
+                                      classicCaption, &buf)) {
+                rendered.push_back(std::move(buf));
+            }
+        }
+
+        if (ShouldStop() || rendered.empty()) {
             return;
         }
-        RenderedMonitorBuffer buf{};
-        if (RenderMonitorToBuffer(mon, settings, metrics, palette,
-                                  classicCaption, &buf)) {
-            rendered.push_back(std::move(buf));
-        }
-    }
 
-    if (ShouldStop() || rendered.empty()) {
-        return;
+        EnterCriticalSection(&g_state.lock);
+        g_state.pendingBuffers = std::move(rendered);
+        g_state.hasPendingBuffers = true;
+        LeaveCriticalSection(&g_state.lock);
     }
-
-    EnterCriticalSection(&g_state.lock);
-    g_state.pendingBuffers = std::move(rendered);
-    g_state.hasPendingBuffers = true;
-    LeaveCriticalSection(&g_state.lock);
 
     HWND overlay = g_state.overlayWindow.load();
     if (overlay && IsWindow(overlay)) {
@@ -3245,6 +3383,8 @@ bool WaitForOwnedProgman() {
 }
 
 void ScheduleDebouncedRefresh(HWND hwnd) {
+    ResetRetryBudget();
+    KillTimer(hwnd, kRetryTimerId);
     SetTimer(hwnd, kDebounceTimerId, kDebounceDelayMs, nullptr);
 }
 
@@ -3253,9 +3393,12 @@ LRESULT CALLBACK BroadcastWindowProc(HWND hwnd,
                                      WPARAM wParam,
                                      LPARAM lParam) {
     switch (msg) {
-        case kAppScheduleRetry:
-            SetTimer(hwnd, kRetryTimerId, kRetryDelayMs, nullptr);
+        case kAppScheduleRetry: {
+            DWORD delayMs = std::clamp(static_cast<DWORD>(wParam),
+                                       kInitialRetryDelayMs, kMaxRetryDelayMs);
+            SetTimer(hwnd, kRetryTimerId, delayMs, nullptr);
             return 0;
+        }
         case WM_TIMER:
             if (wParam == kDebounceTimerId || wParam == kRetryTimerId) {
                 KillTimer(hwnd, wParam);
@@ -3342,6 +3485,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             UpdateOverlay();
             ArmNextMidnightTimer();
         } else if (handleCount == 3 && waitResult == WAIT_OBJECT_0 + 2) {
+            ResetRetryBudget();
             UpdateOverlay();
             ArmNextMidnightTimer();
         } else if (waitResult == WAIT_OBJECT_0 + handleCount) {
@@ -3426,6 +3570,7 @@ void Wh_ModSettingsChanged() {
     ++g_state.settingsVersion;
     LeaveCriticalSection(&g_state.lock);
 
+    ResetRetryBudget();
     if (g_state.refreshEvent) {
         SetEvent(g_state.refreshEvent);
     }
@@ -3456,7 +3601,7 @@ void Wh_ModUninit() {
         g_state.overlayClassRegistered = false;
     }
     g_state.overlayWindow.store(nullptr);
-    g_state.workerWParent = nullptr;
+    g_state.workerWParent.store(nullptr);
 
     if (g_state.midnightTimer) {
         CloseHandle(g_state.midnightTimer);
