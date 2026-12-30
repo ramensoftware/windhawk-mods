@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              glossy-disk-bar
 // @name            Glossy Disk Usage Bar
-// @description     Soft glossy gradient disk usage bars in This PC, with a color gradient for each drive, picked on a color wheel, and an optional glow. Works alongside Win32 Modernizer
+// @description     Soft glossy gradient disk usage bars in This PC, with a color gradient for each drive, picked on a color wheel, and an optional glow
 // @version         1.0.0
 // @author          MaeRu
 // @github          https://github.com/EHLLAM
@@ -41,14 +41,17 @@ list** in the window.
 **Glow at the end of the used part** adds a burst of light, like a blast of
 energy, where the used part ends. It can stay inside the bar or spill around it.
 
-## Win32 Modernizer
-This mod and Win32 Modernizer (formerly Win32 UI Modernizer) can be enabled
-together, in any order. Explorer's drive bars are taken before Win32 Modernizer
-sees them, so its *Progress bars* option can be on or off; it keeps styling every
-other progress bar.
+## Other mods for the drive bars
+Use only one mod for the drive bars at a time. How this one differs:
 
-Don't combine this with another mod that restyles the same drive bars (Disk
-Usage Bar Color / Customizer, Enhanced Disk Usage).
+- *Enhanced Disk Usage*, *Disk Usage Bar Customizer* and *Disk Usage Bar Color*
+  use the same colors for all drives. This mod gives each drive its own gradient,
+  of up to four colors, which you pick on a color wheel next to a live preview of
+  that drive's bar, and can add a glow. It doesn't change the text below the bars,
+  which *Enhanced Disk Usage* does.
+- *Win32 Modernizer* (formerly Win32 UI Modernizer) can be used together with
+  this mod. Keep its *Progress bars* option off, as it is by default. Otherwise
+  either mod may end up painting the drive bars.
 
 ## Notes
 - Explorer doesn't say which drive it is painting, so the drive is recognized by
@@ -571,6 +574,7 @@ using DriveRows = std::vector<DriveRow>;
 
 struct Settings {
     DriveRows rows;  // At least one, each with at least one color.
+    std::vector<Colors> ramps;  // The gradient of each row.
     ColorMode mode = ColorMode::used;
     int warnPercent = 90;
     Colors warnColors;
@@ -754,6 +758,9 @@ void LoadSettings() {
     if (auto wheel = GetWheelRows(s->rows); !wheel.empty()) {
         s->rows = std::move(wheel);
     }
+    for (const auto& row : s->rows) {
+        s->ramps.push_back(render::MakeRamp(ToColors(row.rgb)));
+    }
 
     auto mode = WindhawkUtils::StringSetting::make(L"colorMode");
     if (wcscmp(mode.get(), L"track") == 0) {
@@ -799,41 +806,88 @@ struct Drive {
     double used;
 };
 
-std::vector<Drive> GetDrives() {
-    static SRWLOCK lock = SRWLOCK_INIT;
-    static std::vector<Drive> cache;
-    static ULONGLONG cacheTime = 0;
-
-    AcquireSRWLockExclusive(&lock);
-    const ULONGLONG now = GetTickCount64();
-    if (!cacheTime || now - cacheTime > 3000) {
-        cache.clear();
-        DWORD oldMode = 0;
-        SetThreadErrorMode(SEM_FAILCRITICALERRORS, &oldMode);
-        const DWORD mask = GetLogicalDrives();
-        for (int i = 0; i < 26; i++) {
-            if (!(mask & (1u << i))) {
-                continue;
-            }
-            const wchar_t root[] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
-            const UINT type = GetDriveTypeW(root);
-            // Network drives are skipped: a query could stall painting.
-            if (type != DRIVE_FIXED && type != DRIVE_REMOVABLE) {
-                continue;
-            }
-            ULARGE_INTEGER available, total;
-            if (GetDiskFreeSpaceExW(root, &available, &total, nullptr) &&
-                total.QuadPart) {
-                cache.push_back({root[0], 1.0 - (double)available.QuadPart /
-                                                    (double)total.QuadPart});
-            }
+// Can take seconds if a drive has to spin up first, so not for painting.
+std::vector<Drive> QueryDrives() {
+    std::vector<Drive> drives;
+    DWORD oldMode = 0;
+    SetThreadErrorMode(SEM_FAILCRITICALERRORS, &oldMode);
+    const DWORD mask = GetLogicalDrives();
+    for (int i = 0; i < 26; i++) {
+        if (!(mask & (1u << i))) {
+            continue;
         }
-        SetThreadErrorMode(oldMode, nullptr);
-        cacheTime = now;
+        const wchar_t root[] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
+        const UINT type = GetDriveTypeW(root);
+        if (type != DRIVE_FIXED && type != DRIVE_REMOVABLE) {
+            continue;
+        }
+        ULARGE_INTEGER available, total;
+        if (GetDiskFreeSpaceExW(root, &available, &total, nullptr) &&
+            total.QuadPart) {
+            drives.push_back({root[0], 1.0 - (double)available.QuadPart /
+                                                 (double)total.QuadPart});
+        }
     }
-    auto drives = cache;
-    ReleaseSRWLockExclusive(&lock);
+    SetThreadErrorMode(oldMode, nullptr);
     return drives;
+}
+
+// What painting uses: the last known drives, refreshed on a thread pool thread.
+SRWLOCK g_drivesLock = SRWLOCK_INIT;
+std::vector<Drive> g_drives;
+ULONGLONG g_drivesTime;
+bool g_drivesPending;
+PTP_WORK g_drivesWork;  // Null while the mod isn't running.
+
+void RepaintExplorer(bool allProcesses);
+
+void CALLBACK RefreshDrives(PTP_CALLBACK_INSTANCE, void*, PTP_WORK) {
+    auto drives = QueryDrives();
+
+    AcquireSRWLockExclusive(&g_drivesLock);
+    const bool changed = !std::equal(
+        drives.begin(), drives.end(), g_drives.begin(), g_drives.end(),
+        [](const Drive& a, const Drive& b) {
+            return a.letter == b.letter && std::fabs(a.used - b.used) < 0.002;
+        });
+    g_drives = std::move(drives);
+    g_drivesTime = GetTickCount64();
+    g_drivesPending = false;
+    ReleaseSRWLockExclusive(&g_drivesLock);
+
+    if (changed) {
+        RepaintExplorer(false);
+    }
+}
+
+std::vector<Drive> GetDrives() {
+    AcquireSRWLockExclusive(&g_drivesLock);
+    if (g_drivesWork && !g_drivesPending &&
+        (!g_drivesTime || GetTickCount64() - g_drivesTime > 3000)) {
+        g_drivesPending = true;
+        SubmitThreadpoolWork(g_drivesWork);
+    }
+    auto drives = g_drives;
+    ReleaseSRWLockExclusive(&g_drivesLock);
+    return drives;
+}
+
+void StartDrives() {
+    AcquireSRWLockExclusive(&g_drivesLock);
+    g_drivesWork = CreateThreadpoolWork(RefreshDrives, nullptr, nullptr);
+    ReleaseSRWLockExclusive(&g_drivesLock);
+}
+
+// Returns once no refresh is running anymore, however long it takes.
+void StopDrives() {
+    AcquireSRWLockExclusive(&g_drivesLock);
+    PTP_WORK work = g_drivesWork;
+    g_drivesWork = nullptr;
+    ReleaseSRWLockExclusive(&g_drivesLock);
+    if (work) {
+        WaitForThreadpoolWorkCallbacks(work, FALSE);
+        CloseThreadpoolWork(work);
+    }
 }
 
 // Index into drives, or -1.
@@ -872,12 +926,11 @@ void AssignDrives(DriveRows& rows, const std::vector<Drive>& drives) {
     }
 }
 
-FillColors RowColors(const DriveRow& row, ColorMode mode, double fraction) {
-    Colors stops = render::MakeRamp(ToColors(row.rgb));
+FillColors RampColors(const Colors& ramp, ColorMode mode, double fraction) {
     if (mode == ColorMode::usage) {
-        return {{render::Sample(stops, (float)fraction)}};
+        return {{render::Sample(ramp, (float)fraction)}};
     }
-    return {std::move(stops), mode == ColorMode::track};
+    return {ramp, mode == ColorMode::track};
 }
 
 FillColors PickColors(const Settings& s, double fraction, int width) {
@@ -890,14 +943,14 @@ FillColors PickColors(const Settings& s, double fraction, int width) {
         if (match >= 0) {
             DriveRows rows = s.rows;
             AssignDrives(rows, drives);
-            for (const auto& row : rows) {
-                if (row.letter == drives[match].letter) {
-                    return RowColors(row, s.mode, fraction);
+            for (size_t i = 0; i < rows.size(); i++) {
+                if (rows[i].letter == drives[match].letter) {
+                    return RampColors(s.ramps[i], s.mode, fraction);
                 }
             }
         }
     }
-    return RowColors(s.rows[0], s.mode, fraction);
+    return RampColors(s.ramps[0], s.mode, fraction);
 }
 
 // The color at the end of the used part.
@@ -913,13 +966,6 @@ DrawThemeBackground_t DrawThemeBackground_Original;
 
 using GetThemeClass_t = HRESULT(WINAPI*)(HTHEME, LPWSTR, int);
 GetThemeClass_t g_getThemeClass;
-
-std::atomic<int> g_activeCalls;
-
-struct ActiveCall {
-    ActiveCall() { g_activeCalls++; }
-    ~ActiveCall() { g_activeCalls--; }
-};
 
 // vsstyle.h part ids of the "Progress" class.
 constexpr int kPartFill = 5;          // PP_FILL
@@ -982,6 +1028,41 @@ bool PaintLayer(HDC hdc, const RECT& rect, LPCRECT clip, Draw draw) {
     return ok;
 }
 
+HMODULE ModuleFromAddress(void* address) {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (PCWSTR)address, &module);
+    return module;
+}
+
+bool IsWindowsModule(HMODULE module) {
+    WCHAR path[MAX_PATH], windows[MAX_PATH];
+    const UINT length = GetSystemWindowsDirectoryW(windows, MAX_PATH);
+    return GetModuleFileNameW(module, path, MAX_PATH) && length &&
+           length < MAX_PATH && _wcsnicmp(path, windows, length) == 0 &&
+           path[length] == L'\\';
+}
+
+// Whether shell32 made the call, looking past other mods' hooks in between.
+bool CalledByShell() {
+    static const HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
+    static const HMODULE self = ModuleFromAddress((void*)CalledByShell);
+    void* frames[12];
+    const WORD count =
+        CaptureStackBackTrace(0, ARRAYSIZE(frames), frames, nullptr);
+    for (WORD i = 0; i < count; i++) {
+        const HMODULE module = ModuleFromAddress(frames[i]);
+        if (module && module == shell32) {
+            return true;
+        }
+        if (module && module != self && IsWindowsModule(module)) {
+            return false;
+        }
+    }
+    return false;
+}
+
 // Returns false if this isn't a drive bar, leaving it to Windows or other mods.
 bool PaintDriveBar(HTHEME theme, HDC hdc, int part, LPCRECT rect, LPCRECT clip) {
     if ((part != kPartFill && part != kPartTransparentBar) || !rect ||
@@ -999,6 +1080,11 @@ bool PaintDriveBar(HTHEME theme, HDC hdc, int part, LPCRECT rect, LPCRECT clip) 
     if (!g_getThemeClass ||
         FAILED(g_getThemeClass(theme, themeClass, ARRAYSIZE(themeClass))) ||
         wcscmp(themeClass, L"Progress") != 0) {
+        return false;
+    }
+
+    // Last, as walking the stack is the slowest check.
+    if (!CalledByShell()) {
         return false;
     }
 
@@ -1070,61 +1156,7 @@ bool PaintDriveBar(HTHEME theme, HDC hdc, int part, LPCRECT rect, LPCRECT clip) 
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Hooks
-//
-// Win32 Modernizer hooks DrawThemeBackground too, and whichever mod hooked
-// last is called first. To not depend on that order, shell32's own import of
-// the function is redirected here, which comes before any hook on the function
-// itself. The regular hook stays as a fallback.
-
-HRESULT WINAPI ShellDrawThemeBackground(HTHEME theme,
-                                        HDC hdc,
-                                        int part,
-                                        int state,
-                                        LPCRECT rect,
-                                        LPCRECT clip) {
-    ActiveCall activeCall;
-    if (PaintDriveBar(theme, hdc, part, rect, clip)) {
-        return S_OK;
-    }
-    // The export, not the old import, so that every other mod's hook runs.
-    return DrawThemeBackground(theme, hdc, part, state, rect, clip);
-}
-
-HMODULE ModuleFromAddress(void* address) {
-    HMODULE module = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (PCWSTR)address, &module);
-    return module;
-}
-
-bool IsWindowsModule(HMODULE module) {
-    WCHAR path[MAX_PATH], windows[MAX_PATH];
-    const UINT length = GetSystemWindowsDirectoryW(windows, MAX_PATH);
-    return GetModuleFileNameW(module, path, MAX_PATH) && length &&
-           length < MAX_PATH && _wcsnicmp(path, windows, length) == 0 &&
-           path[length] == L'\\';
-}
-
-// Whether shell32 made the call, looking past other mods' hooks in between.
-bool CalledByShell() {
-    static const HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
-    static const HMODULE self = ModuleFromAddress((void*)CalledByShell);
-    void* frames[12];
-    const WORD count =
-        CaptureStackBackTrace(0, ARRAYSIZE(frames), frames, nullptr);
-    for (WORD i = 0; i < count; i++) {
-        const HMODULE module = ModuleFromAddress(frames[i]);
-        if (module == shell32) {
-            return true;
-        }
-        if (module && module != self && IsWindowsModule(module)) {
-            return false;
-        }
-    }
-    return false;
-}
+// Hook
 
 HRESULT WINAPI DrawThemeBackground_Hook(HTHEME theme,
                                         HDC hdc,
@@ -1132,103 +1164,10 @@ HRESULT WINAPI DrawThemeBackground_Hook(HTHEME theme,
                                         int state,
                                         LPCRECT rect,
                                         LPCRECT clip) {
-    ActiveCall activeCall;
-    if ((part == kPartFill || part == kPartTransparentBar) && CalledByShell() &&
-        PaintDriveBar(theme, hdc, part, rect, clip)) {
+    if (PaintDriveBar(theme, hdc, part, rect, clip)) {
         return S_OK;
     }
     return DrawThemeBackground_Original(theme, hdc, part, state, rect, clip);
-}
-
-void** g_importSlot;
-void* g_importOriginal;
-
-// Finds a module's import slot for a function, regular or delay-loaded.
-void** FindImport(HMODULE module, PCSTR dll, PCSTR function) {
-    auto* base = (BYTE*)module;
-    auto* dos = (IMAGE_DOS_HEADER*)base;
-    auto* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
-    const auto& dirs = nt->OptionalHeader.DataDirectory;
-
-    auto search = [&](DWORD namesRva, DWORD slotsRva) -> void** {
-        if (!namesRva || !slotsRva) {
-            return nullptr;
-        }
-        auto* names = (IMAGE_THUNK_DATA*)(base + namesRva);
-        auto* slots = (void**)(base + slotsRva);
-        for (size_t i = 0; names[i].u1.AddressOfData; i++) {
-            if (IMAGE_SNAP_BY_ORDINAL(names[i].u1.Ordinal)) {
-                continue;
-            }
-            auto* name =
-                (IMAGE_IMPORT_BY_NAME*)(base + names[i].u1.AddressOfData);
-            if (strcmp((PCSTR)name->Name, function) == 0) {
-                return &slots[i];
-            }
-        }
-        return nullptr;
-    };
-
-    if (DWORD rva = dirs[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress) {
-        for (auto* d = (IMAGE_IMPORT_DESCRIPTOR*)(base + rva); d->Name; d++) {
-            if (_stricmp((PCSTR)(base + d->Name), dll) == 0) {
-                if (void** slot = search(d->OriginalFirstThunk, d->FirstThunk)) {
-                    return slot;
-                }
-            }
-        }
-    }
-    if (DWORD rva = dirs[IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT].VirtualAddress) {
-        for (auto* d = (IMAGE_DELAYLOAD_DESCRIPTOR*)(base + rva); d->DllNameRVA;
-             d++) {
-            if (_stricmp((PCSTR)(base + d->DllNameRVA), dll) == 0) {
-                if (void** slot = search(d->ImportNameTableRVA,
-                                         d->ImportAddressTableRVA)) {
-                    return slot;
-                }
-            }
-        }
-    }
-    return nullptr;
-}
-
-// Writes the slot if it still holds the expected value.
-bool SwapImport(void** slot, void* expected, void* value) {
-    DWORD protect;
-    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &protect)) {
-        return false;
-    }
-    const bool swapped =
-        InterlockedCompareExchangePointer(slot, value, expected) == expected;
-    DWORD unused;
-    VirtualProtect(slot, sizeof(void*), protect, &unused);
-    return swapped;
-}
-
-void RedirectShellImport() {
-    HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
-    void** slot =
-        shell32 ? FindImport(shell32, "uxtheme.dll", "DrawThemeBackground")
-                : nullptr;
-    if (!slot) {
-        Wh_Log(L"shell32 import not found, using the regular hook only");
-        return;
-    }
-    void* original = *slot;
-    if (SwapImport(slot, original, (void*)ShellDrawThemeBackground)) {
-        g_importSlot = slot;
-        g_importOriginal = original;
-    } else {
-        Wh_Log(L"shell32 import not redirected, using the regular hook only");
-    }
-}
-
-void RestoreShellImport() {
-    if (g_importSlot && !SwapImport(g_importSlot, (void*)ShellDrawThemeBackground,
-                                    g_importOriginal)) {
-        Wh_Log(L"shell32 import was changed by something else");
-    }
-    g_importSlot = nullptr;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1238,15 +1177,13 @@ void RestoreShellImport() {
 // is a window of the mod's. A mod can't write its Windhawk settings either, so
 // the picked colors go to the mod's own storage (see LoadSettings).
 
-void RepaintExplorer();
-
 // Applies the colors everywhere. None goes back to the settings list.
 void StoreWheelRows(const DriveRows& rows) {
     Wh_SetStringValue(L"wheelReplaces", FormatRows(GetListRows()).c_str());
     Wh_SetStringValue(L"wheelRows", FormatRows(rows).c_str());
     Wh_SetIntValue(L"wheelRevision", Wh_GetIntValue(L"wheelRevision", 0) + 1);
     LoadSettings();
-    RepaintExplorer();
+    RepaintExplorer(true);
 }
 
 namespace picker {
@@ -1703,7 +1640,8 @@ struct Window {
 
         const int w = (int)(at.Width * scale), h = (int)(at.Height * scale);
         const float used = (float)drive->used;
-        const FillColors fill = RowColors(row, settings->mode, used);
+        const FillColors fill = 
+            RampColors(render::MakeRamp(ToColors(row.rgb)), settings->mode, used);
         auto layer = [&](int mx, int my, auto draw) {
             const int lw = w + 2 * mx, lh = h + 2 * my;
             std::vector<uint32_t> pixels(lw * lh);
@@ -2118,7 +2056,7 @@ void RunWindow() {
     if (const auto settings = GetSettings()) {
         window.rows = settings->rows;
     }
-    window.drives = GetDrives();
+    window.drives = QueryDrives();
     AssignDrives(window.rows, window.drives);
     window.Select(0, 0);
 
@@ -2130,7 +2068,7 @@ void RunWindow() {
 
     // Topmost, since Windhawk is the active app when this opens. Created on the
     // right monitor first, so that its DPI is known before it's sized.
-    HWND hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kClassName,
+    HWND hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_APPWINDOW, kClassName,
                                 L"Disk bar colors", WS_POPUP, work.left, work.top,
                                 10, 10, nullptr, nullptr, instance, &window);
     if (hwnd) {
@@ -2209,9 +2147,12 @@ void Shutdown() {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-BOOL CALLBACK RepaintExplorerWindow(HWND hwnd, LPARAM) {
+BOOL CALLBACK RepaintExplorerWindow(HWND hwnd, LPARAM allProcesses) {
+    DWORD pid = 0;
     WCHAR name[32];
-    if (GetClassNameW(hwnd, name, ARRAYSIZE(name)) &&
+    if (GetWindowThreadProcessId(hwnd, &pid) &&
+        (allProcesses || pid == GetCurrentProcessId()) &&
+        GetClassNameW(hwnd, name, ARRAYSIZE(name)) &&
         wcscmp(name, L"CabinetWClass") == 0) {
         RedrawWindow(hwnd, nullptr, nullptr,
                      RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
@@ -2219,8 +2160,10 @@ BOOL CALLBACK RepaintExplorerWindow(HWND hwnd, LPARAM) {
     return TRUE;
 }
 
-void RepaintExplorer() {
-    EnumWindows(RepaintExplorerWindow, 0);
+// Every Explorer process runs the mod and repaints its own windows. Only colors
+// saved in the color wheel window have to reach the others.
+void RepaintExplorer(bool allProcesses) {
+    EnumWindows(RepaintExplorerWindow, allProcesses);
 }
 
 // The process of the taskbar, so that only one Explorer process opens the wheel.
@@ -2256,22 +2199,16 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    RedirectShellImport();
-    RepaintExplorer();
-}
-
-void Wh_ModBeforeUninit() {
-    RestoreShellImport();
+    StartDrives();
+    GetDrives();  // Have them ready for the first paint.
+    RepaintExplorer(false);
 }
 
 void Wh_ModUninit() {
     picker::Shutdown();
 
-    // Let paints already in progress finish before the mod is unloaded.
-    for (int i = 0; i < 200 && g_activeCalls > 0; i++) {
-        Sleep(10);
-    }
-    RepaintExplorer();
+    StopDrives();
+    RepaintExplorer(false);
 }
 
 void Wh_ModSettingsChanged() {
@@ -2282,7 +2219,7 @@ void Wh_ModSettingsChanged() {
     }
 
     LoadSettings();
-    RepaintExplorer();
+    RepaintExplorer(false);
     picker::SettingsChanged();
 
     const int openWheel = Wh_GetIntSetting(L"openWheel");
