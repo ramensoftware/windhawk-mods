@@ -83,9 +83,11 @@ The following settings can be configured through mod settings:
 #include <winrt/base.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 
+#define WH_WINRT_WINUI2
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
+
 #include <algorithm>
 #include <atomic>
-#include <memory>
 #include <string>
 #include <unordered_set>
 #include <mutex>
@@ -196,69 +198,44 @@ std::vector<RootEntry> g_trackedRoots;
 // Guarded by g_overlayMutex.
 struct RepeaterEntry {
     winrt::weak_ref<FrameworkElement> repeater;
-    winrt::event_token layoutToken;
+    winrt::event_token elementPreparedToken;
+    winrt::event_token elementIndexChangedToken;
+    winrt::event_token elementClearingToken;
 };
 std::vector<RepeaterEntry> g_repeaters;
 
 void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater);
 void LogException(const char* functionName);
 
-// The visible task list buttons of a taskbar, in the order Win+# numbers them.
-// The buttons are laid out along x on a horizontal taskbar and along y on a
-// vertical (left/right) one, so they are ordered along whichever axis they are
-// spread over the most.
+// The visible task list buttons in ItemsRepeater item order. This avoids
+// layout-position assumptions that do not hold for vertical or multi-row
+// taskbars.
 std::vector<FrameworkElement> GetOrderedButtons(const FrameworkElement& taskbarRepeater,
                                                 bool* isVerticalOut) {
     std::vector<FrameworkElement> buttons;
     if (isVerticalOut) *isVerticalOut = false;
 
-    auto panel = taskbarRepeater.try_as<Panel>();
-    if (!panel) return buttons;
+    auto repeater =
+        taskbarRepeater.try_as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>();
+    if (!repeater) return buttons;
 
-    struct PositionedButton {
-        double x;
-        double y;
-        FrameworkElement button;
-    };
-    std::vector<PositionedButton> positioned;
+    auto source = repeater.ItemsSourceView();
+    if (!source) return buttons;
 
-    auto children = panel.Children();
-    for (uint32_t i = 0; i < children.Size(); i++) {
-        auto child = children.GetAt(i).try_as<FrameworkElement>();
-        if (!child) continue;
+    buttons.reserve(static_cast<size_t>(source.Count()));
+    for (int i = 0; i < source.Count(); i++) {
+        auto element = repeater.TryGetElement(i);
+        auto button = element.try_as<FrameworkElement>();
+        if (!button) continue;
+        if (repeater.GetElementIndex(button) != i) continue;
+        if (button.Name() != L"TaskListButton") continue;
+        if (button.Visibility() != Visibility::Visible) continue;
+        if (button.ActualWidth() <= 0 || button.ActualHeight() <= 0) continue;
+        if (button.Opacity() <= 0.1) continue;
 
-        if (child.Name() != L"TaskListButton") continue;
-        if (child.Visibility() != Visibility::Visible) continue;
-        if (child.ActualWidth() <= 0 || child.ActualHeight() <= 0) continue;
-        if (child.Opacity() <= 0.1) continue;
-
-        auto offset = child.ActualOffset();
-        if (offset.x < 0 || offset.y < 0) continue;
-
-        positioned.push_back({offset.x, offset.y, child});
+        buttons.push_back(button);
     }
 
-    if (positioned.empty()) return buttons;
-
-    const auto [minX, maxX] = std::minmax_element(
-        positioned.begin(), positioned.end(),
-        [](const auto& a, const auto& b) { return a.x < b.x; });
-    const auto [minY, maxY] = std::minmax_element(
-        positioned.begin(), positioned.end(),
-        [](const auto& a, const auto& b) { return a.y < b.y; });
-    const bool isVertical = (maxY->y - minY->y) > (maxX->x - minX->x);
-
-    std::stable_sort(positioned.begin(), positioned.end(),
-        [isVertical](const auto& a, const auto& b) {
-            return isVertical ? a.y < b.y : a.x < b.x;
-        });
-
-    buttons.reserve(positioned.size());
-    for (const auto& item : positioned) {
-        buttons.push_back(item.button);
-    }
-
-    if (isVerticalOut) *isVerticalOut = isVertical;
     return buttons;
 }
 
@@ -268,6 +245,10 @@ void RegisterRepeater(const FrameworkElement& repeater) {
     // Wh_ModBeforeUninit sets g_unloading before collecting handlers under
     // this lock, so a handler is either collected there or never added.
     if (g_unloading) return;
+
+    auto itemsRepeater =
+        repeater.try_as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>();
+    if (!itemsRepeater) return;
 
     bool found = false;
     g_repeaters.erase(
@@ -284,38 +265,33 @@ void RegisterRepeater(const FrameworkElement& repeater) {
 
     if (found) return;
 
-    // Re-number when the set or order of buttons changes, e.g. after an app is
-    // closed and the buttons after it slide over. The visual-state hook alone
-    // can fire before that layout change and never again until the next hover.
     auto weak = winrt::make_weak(repeater);
-    auto lastButtons = std::make_shared<std::vector<void*>>();
-    auto token = repeater.LayoutUpdated(
-        [weak, lastButtons](winrt::Windows::Foundation::IInspectable const&,
-                            winrt::Windows::Foundation::IInspectable const&) {
+    auto changed = [weak](auto const&, auto const&) {
             if (g_unloading) return;
 
             try {
                 auto repeater = weak.get();
                 if (!repeater) return;
-
-                std::vector<void*> current;
-                for (const auto& button : GetOrderedButtons(repeater, nullptr)) {
-                    current.push_back(winrt::get_abi(button));
-                }
-                if (current == *lastButtons) return;
-
-                *lastButtons = std::move(current);
                 UpdateAllTaskbarNumbers(repeater);
             } catch (...) {
                 LogException(__FUNCTION__);
             }
-        });
+        };
 
-    g_repeaters.push_back({weak, token});
+    auto elementPreparedToken = itemsRepeater.ElementPrepared(changed);
+    auto elementIndexChangedToken = itemsRepeater.ElementIndexChanged(changed);
+    auto elementClearingToken = itemsRepeater.ElementClearing(changed);
+
+    g_repeaters.push_back({
+        weak,
+        elementPreparedToken,
+        elementIndexChangedToken,
+        elementClearingToken
+    });
 }
 
-// Stop watching the taskbars' layout. Waits for each taskbar's UI thread, so
-// that no handler can run once the mod is unloaded.
+// Stop watching ItemsRepeater item changes. Waits for each taskbar's UI thread,
+// so that no handler can run once the mod is unloaded.
 void UnregisterLayoutHandlers() {
     std::vector<RepeaterEntry> copy;
     {
@@ -329,14 +305,19 @@ void UnregisterLayoutHandlers() {
             auto repeater = entry.repeater.get();
             if (!repeater) continue;
 
-            auto dispatcher = repeater.Dispatcher();
+            auto itemsRepeater =
+                repeater.try_as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>();
+            if (!itemsRepeater) continue;
+
+            auto dispatcher = itemsRepeater.Dispatcher();
             if (!dispatcher) continue;
 
-            auto token = entry.layoutToken;
             dispatcher.RunAsync(
                 CoreDispatcherPriority::Normal,
-                DispatchedHandler([repeater, token]() {
-                    repeater.LayoutUpdated(token);
+                DispatchedHandler([itemsRepeater, entry]() {
+                    itemsRepeater.ElementPrepared(entry.elementPreparedToken);
+                    itemsRepeater.ElementIndexChanged(entry.elementIndexChangedToken);
+                    itemsRepeater.ElementClearing(entry.elementClearingToken);
                 })
             ).get();
         } catch (...) {
