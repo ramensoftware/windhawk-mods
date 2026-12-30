@@ -4,7 +4,7 @@
 // @name:zh-CN      经典任务栏
 // @description     Customize Windows 11 taskbar labels, progress fills, icon sizing, tray layout, backgrounds, thumbnails and clock in one place.
 // @description:zh-CN 在一处调整 Windows 11 任务栏的经典标题、进度底色、图标尺寸、托盘、背景、缩略图和时钟。
-// @version         2.3.1
+// @version         2.3.2
 // @author          Fangyu Guo (ryjs)
 // @github          https://github.com/ryjs140
 // @license         GPL-3.0-only
@@ -29,6 +29,8 @@ The clock uses local data. %performance% follows the Windows UI language. CPU te
 
 Only Labels starts enabled on a new install. Already loaded originals with a matching Windhawk DLL name suppress their corresponding groups at startup. Do not enable an overlapping mod afterwards. Both Windows 11 Taskbar Styler and Windows 11 File Explorer Styler compete for the same XAML diagnostics connection. Leave the Style group off if using either. Web image styles are unsupported. Labels match a unique window title on the primary taskbar to adjust minimize and restore animation targets. Duplicate titles and app-name labels may keep the Windows target.
 
+A switch records your preference. Check the mod log if an enabled group is inactive (overlap or missing symbols). Later loads seen by the loader are logged. Saving settings checks again and can trigger a reload if conflicts changed. Disable the overlapping mod and save again or reload Classic Taskbar. Web and network paths are blocked. Local drive file URIs and XML glyph references are supported.
+
 ## 经典任务栏
 
 适用于 Windows 11 原生横向任务栏。先停用功能重叠的模组，再从设置顶部独立开关七组功能。停用整个模组可恢复系统行为。
@@ -40,6 +42,8 @@ Only Labels starts enabled on a new install. Already loaded originals with a mat
 时钟只使用本地数据。%performance% 随 Windows 界面语言显示性能摘要。CPU 温度依赖已有的 AIDA64 共享读数，无数据时默认隐藏，不安装温度服务。外观功能使用 XAML 诊断，可能与其他美化工具冲突。
 
 首次安装默认只开启标题组。启动时若检测到已加载的原模组，就跳过对应功能。启用后也请避免再打开重叠模组。Windows 11 Taskbar Styler 和 Windows 11 File Explorer Styler 都会占用同一个 XAML 诊断连接，使用其中任一模组时请关闭外观组。样式不支持网络图片。主任务栏会按唯一窗口标题匹配最小化和还原动画的位置，重名窗口或只显示应用名时可能沿用系统位置。
+
+开关保留你的选择。已开启的功能未生效时，请查看模组日志，确认是否有冲突或缺少系统符号。后加载的冲突模组被检测到时会记录日志。保存设置时会重新检查，冲突状态改变可能触发重载。关闭重叠模组后再次保存设置或重新加载经典任务栏。禁止网络地址，支持本地盘符文件 URI 和图标字符引用。
 
 ## Credits / 来源与署名
 
@@ -61,24 +65,38 @@ Derived from seven GNU GPL v3 mods by [m417z](https://github.com/m417z). Integra
 - enableLabels: true
   $name: Enable labels and running indicators
   $name:zh-CN: 启用窗口标题与指示线
+  $description: If inactive, check the mod log for conflicts or missing symbols. Save again after resolving a conflict.
+  $description:zh-CN: 开启后未生效时，请查看模组日志中的冲突或符号缺失提示。解决冲突后重新保存。
 - enableSize: false
   $name: Enable taskbar and icon sizing
   $name:zh-CN: 启用任务栏与图标尺寸
+  $description: If inactive, check the mod log for conflicts or missing symbols. Save again after resolving a conflict.
+  $description:zh-CN: 开启后未生效时，请查看模组日志中的冲突或符号缺失提示。解决冲突后重新保存。
 - enableTray: false
   $name: Enable tray layout
   $name:zh-CN: 启用托盘图标布局
+  $description: If inactive, check the mod log for conflicts or missing symbols. Save again after resolving a conflict.
+  $description:zh-CN: 开启后未生效时，请查看模组日志中的冲突或符号缺失提示。解决冲突后重新保存。
 - enableBackground: false
   $name: Enable background and opacity
   $name:zh-CN: 启用背景与透明度
+  $description: If inactive, check the mod log for conflicts or missing symbols. Save again after resolving a conflict.
+  $description:zh-CN: 开启后未生效时，请查看模组日志中的冲突或符号缺失提示。解决冲突后重新保存。
 - enablePreview: false
   $name: Enable thumbnail reordering
   $name:zh-CN: 启用缩略图拖动排序
+  $description: If inactive, check the mod log for conflicts or missing symbols. Save again after resolving a conflict.
+  $description:zh-CN: 开启后未生效时，请查看模组日志中的冲突或符号缺失提示。解决冲突后重新保存。
 - enableClock: false
   $name: Enable clock and performance counters
   $name:zh-CN: 启用时钟与性能信息
+  $description: If inactive, check the mod log for conflicts or missing symbols. Save again after resolving a conflict.
+  $description:zh-CN: 开启后未生效时，请查看模组日志中的冲突或符号缺失提示。解决冲突后重新保存。
 - enableStyle: false
   $name: Enable theme, button and progress styles
   $name:zh-CN: 启用主题、按钮与进度条样式
+  $description: If inactive, check the mod log for conflicts or missing symbols. Save again after resolving a conflict.
+  $description:zh-CN: 开启后未生效时，请查看模组日志中的冲突或符号缺失提示。解决冲突后重新保存。
 - Size:
     - TaskbarHeight: 46
       $name: Taskbar height
@@ -1060,8 +1078,9 @@ Derived from seven GNU GPL v3 mods by [m417z](https://github.com/m417z). Integra
 // ==/WindhawkModSettings==
 
 /*
-Classic Taskbar 2.3.0
+Classic Taskbar 2.3.2
 SPDX-License-Identifier: GPL-3.0-only
+Modified 2026-12-30 by ryjs140 for 2.3.2: group preflight, conflict diagnostics and local style sources.
 Modified 2026-12-30 by ryjs140 for 2.3.1: event-driven rendering, symbol ownership, conflict handling and local styles.
 Modified 2026-12-30 by Fangyu Guo (ryjs), https://github.com/ryjs140
 Derived from m417z's seven GNU GPL v3 Windhawk mods listed below.
@@ -1833,7 +1852,7 @@ using Loader = decltype(&LoadLibraryExW);
 // Read it only inside the dispatcher, never copy it during registration.
 using Observer = void (*)(HMODULE, LPCWSTR);
 Loader baseLoader = nullptr;
-std::array<Observer,6> observers{};
+std::array<Observer,7> observers{};
 size_t observerCount = 0;
 HMODULE WINAPI dispatch(LPCWSTR path, HANDLE file, DWORD flags) {
     HMODULE module = baseLoader(path,file,flags);
@@ -1853,6 +1872,12 @@ bool addLoader(Loader target, Observer notify) {
 }
 using COMBINED_SH = WindhawkUtils::SYMBOL_HOOK;
 using HookList = std::vector<COMBINED_SH>;
+// Resolve the entire module first. Only install a group's hooks after its
+// mandatory addresses are available. Hook registration failures still abort.
+template<class T>
+bool InstallIfPresent(T*& target, T* hook) {
+    return !target || WindhawkUtils::SetFunctionHook(target, hook, &target);
+}
 bool CollectView(HMODULE);
 bool CollectTray(HMODULE);
 bool CollectSearch(HMODULE);
@@ -5246,152 +5271,107 @@ void AppendView(Suite::HookList& batch) {
         {
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::get_IsRunning(bool *))"},
-                &TaskListButton_get_IsRunning_Original,
+                &TaskListButton_get_IsRunning_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"},
-                &TaskListButton_UpdateVisualStates_Original,
-                TaskListButton_UpdateVisualStates_Hook,
+                &TaskListButton_UpdateVisualStates_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateButtonPadding(void))"},
-                &TaskListButton_UpdateButtonPadding_Original,
-                TaskListButton_UpdateButtonPadding_Hook,
+                &TaskListButton_UpdateButtonPadding_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateBadgeSize(void))"},
-                &TaskListButton_UpdateBadgeSize_Original,
-                TaskListButton_UpdateBadgeSize_Hook,
+                &TaskListButton_UpdateBadgeSize_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarFrame::OnTaskbarLayoutChildBoundsChanged(void))"},
-                &TaskbarFrame_OnTaskbarLayoutChildBoundsChanged_Original,
-                TaskbarFrame_OnTaskbarLayoutChildBoundsChanged_Hook,
+                &TaskbarFrame_OnTaskbarLayoutChildBoundsChanged_Original, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListButton::Icon(struct winrt::Windows::Storage::Streams::IRandomAccessStream))"},
-                &TaskListButton_Icon_Original,
-                TaskListButton_Icon_Hook,
+                &TaskListButton_Icon_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskbarButton>::get_MinScalableWidth(float *))"},
-                &ITaskbarButton_get_MinScalableWidth_Original,
-                ITaskbarButton_get_MinScalableWidth_Hook,
-                true,
+                &ITaskbarButton_get_MinScalableWidth_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::ArrangeOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-                &TaskbarCollapsibleLayout_ArrangeOverride_Original,
-                TaskbarCollapsibleLayout_ArrangeOverride_Hook,
-                true,  // From 10.0.22621.2361.
+                &TaskbarCollapsibleLayout_ArrangeOverride_Original, nullptr, true,
             },
             {
                 {LR"(public: static void __cdecl TaskbarTelemetry::FrameSizeChanged<double const &>(double const &))"},
-                &TaskbarTelemetry_FrameSizeChanged_Original,
-                TaskbarTelemetry_FrameSizeChanged_Hook,
-                true,  // Only needed for the vertical taskbar.
+                &TaskbarTelemetry_FrameSizeChanged_Original, nullptr, true,
             },
             {
                 {LR"(public: struct winrt::Windows::UI::Xaml::FrameworkElement __cdecl winrt::Taskbar::implementation::TaskbarController::View(void))"},
-                &TaskbarController_View_Original,
-                nullptr,
-                true,  // Only needed for the vertical taskbar.
+                &TaskbarController_View_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarController::UpdateFrameHeight(void))"},
-                &TaskbarController_UpdateFrameHeight_Original,
-                TaskbarController_UpdateFrameHeight_Hook,
-                true,  // Only needed for the vertical taskbar.
+                &TaskbarController_UpdateFrameHeight_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual void __cdecl winrt::Taskbar::implementation::ExperienceToggleButton::TaskbarItemGroupingMode(enum winrt::WindowsUdk::UI::Shell::TaskbarItemGroupingMode))"},
-                &ExperienceToggleButton_TaskbarItemGroupingMode_Original,
-                ExperienceToggleButton_TaskbarItemGroupingMode_Hook,
-                true,  // Only needed for the vertical taskbar.
+                &ExperienceToggleButton_TaskbarItemGroupingMode_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::AugmentedEntryPointViewModel,struct winrt::Taskbar::IAugmentedEntryPointViewModel>::put_TaskbarItemGroupingMode(int))"},
-                &AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Original,
-                AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Hook,
-                true,  // Only needed for the vertical taskbar.
+                &AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Original, nullptr, true,
             },
             {
                 {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListWindowViewModel,struct winrt::Taskbar::ITaskListWindowViewModel>::`vftable')"},
-                &ITaskListWindowViewModel_vftable,
-                nullptr,
-                true,
+                &ITaskListWindowViewModel_vftable, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListWindowViewModel,struct winrt::Taskbar::ITaskListWindowViewModel>::get_TaskItem(void * *))"},
-                &ITaskListWindowViewModel_get_TaskItem,
-                nullptr,
-                true,
+                &ITaskListWindowViewModel_get_TaskItem, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListWindowViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::get_HasLabel(bool *))"},
-                &TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original,
-                nullptr,
-                true,  // From 10.0.22621.2361.
+                &TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListGroupViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::get_HasLabel(bool *))"},
-                &TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original,
-                nullptr,
-                true,  // From 10.0.22621.2361.
+                &TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original, nullptr, true,
             },
             {
                 {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListWindowViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::`vftable')"},
-                &TaskListWindowViewModel_ITaskbarAppItemViewModel_vftable,
-                nullptr,
-                true,  // From 10.0.22621.2361.
+                &TaskListWindowViewModel_ITaskbarAppItemViewModel_vftable, nullptr, true,
             },
             {
                 {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListGroupViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::`vftable')"},
-                &TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable,
-                nullptr,
-                true,  // From 10.0.22621.2361.
+                &TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListGroupViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::get_TaskGroup(void * *))"},
-                &TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup,
-                nullptr,
-                true,  // From 10.0.22621.2361.
+                &TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnPropertyChanged(class std::basic_string_view<wchar_t,struct std::char_traits<wchar_t> > const &))"},
-                &TaskListGroupViewModel_OnPropertyChanged,
-                nullptr,
-                true,  // From 10.0.22621.2361.
+                &TaskListGroupViewModel_OnPropertyChanged, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnTaskItemsCollectionChanged(struct winrt::WindowsUdk::UI::Shell::TaskItemCollectionChangedEventArgs const &))"},
-                &TaskListGroupViewModel_OnTaskItemsCollectionChanged_Original,
-                TaskListGroupViewModel_OnTaskItemsCollectionChanged_Hook,
-                true,  // From 10.0.22621.2361, inlined in newer builds.
+                &TaskListGroupViewModel_OnTaskItemsCollectionChanged_Original, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnWindowAdded(unsigned int))"},
-                &TaskListGroupViewModel_OnWindowAdded_Original,
-                nullptr,  // Hooked below if needed.
-                true,
+                &TaskListGroupViewModel_OnWindowAdded_Original, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnWindowRemoved(unsigned int))"},
-                &TaskListGroupViewModel_OnWindowRemoved_Original,
-                nullptr,  // Hooked below if needed.
-                true,
+                &TaskListGroupViewModel_OnWindowRemoved_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListGroupViewModel,struct winrt::Taskbar::ITaskbarItemViewModel>::get_DisplayName(void * *))"},
-                &TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Original,
-                TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Hook,
-                true,  // From 10.0.22621.2361.
+                &TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Original, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnTaskItemPropertyChanged(struct winrt::WindowsUdk::UI::Shell::TaskItemPropertyChangedEventArgs const &))"},
-                &TaskListGroupViewModel_OnTaskItemPropertyChanged_Original,
-                TaskListGroupViewModel_OnTaskItemPropertyChanged_Hook,
-                true,  // From 10.0.22621.2361.
+                &TaskListGroupViewModel_OnTaskItemPropertyChanged_Original, nullptr, true,
             },
             {
                 {
@@ -5400,9 +5380,7 @@ void AppendView(Suite::HookList& batch) {
                     // Symbol before update KB5036980:
                     LR"(class wil::details::FeatureImpl<struct __WilFeatureTraits_Feature_29785186> `private: static class wil::details::FeatureImpl<struct __WilFeatureTraits_Feature_29785186> & __cdecl wil::Feature<struct __WilFeatureTraits_Feature_29785186>::GetImpl(void)'::`2'::impl)",
                 },
-                &wil_Feature_GetImpl_Original,
-                nullptr,
-                true,
+                &wil_Feature_GetImpl_Original, nullptr, true,
             },
             {
                 {
@@ -5411,12 +5389,52 @@ void AppendView(Suite::HookList& batch) {
                     // Symbols before update KB5036980:
                     LR"(public: bool __cdecl wil::details::FeatureImpl<struct __WilFeatureTraits_Feature_29785186>::__private_IsEnabled(enum wil::ReportingKind))",
                 },
-                &WilFeatureTraits_Feature_29785186_IsEnabled_Original,
-                nullptr,
-                true,
+                &WilFeatureTraits_Feature_29785186_IsEnabled_Original, nullptr, true,
             },
     };
     for (auto& item : symbolHooks) batch.emplace_back(std::move(item));
+}
+
+bool ReadyView() {
+    if (!TaskListButton_get_IsRunning_Original) return false;
+    if (!TaskListButton_UpdateVisualStates_Original) return false;
+    if (!TaskListButton_UpdateButtonPadding_Original) return false;
+    if (!TaskListButton_UpdateBadgeSize_Original) return false;
+    if (!TaskbarFrame_OnTaskbarLayoutChildBoundsChanged_Original) return false;
+    if (!TaskListButton_Icon_Original) return false;
+    return true;
+}
+
+bool InstallView() {
+    if (!Suite::InstallIfPresent(TaskListButton_UpdateVisualStates_Original,
+            TaskListButton_UpdateVisualStates_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListButton_UpdateButtonPadding_Original,
+            TaskListButton_UpdateButtonPadding_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListButton_UpdateBadgeSize_Original,
+            TaskListButton_UpdateBadgeSize_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarFrame_OnTaskbarLayoutChildBoundsChanged_Original,
+            TaskbarFrame_OnTaskbarLayoutChildBoundsChanged_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListButton_Icon_Original,
+            TaskListButton_Icon_Hook)) return false;
+    if (!Suite::InstallIfPresent(ITaskbarButton_get_MinScalableWidth_Original,
+            ITaskbarButton_get_MinScalableWidth_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarCollapsibleLayout_ArrangeOverride_Original,
+            TaskbarCollapsibleLayout_ArrangeOverride_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarTelemetry_FrameSizeChanged_Original,
+            TaskbarTelemetry_FrameSizeChanged_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarController_UpdateFrameHeight_Original,
+            TaskbarController_UpdateFrameHeight_Hook)) return false;
+    if (!Suite::InstallIfPresent(ExperienceToggleButton_TaskbarItemGroupingMode_Original,
+            ExperienceToggleButton_TaskbarItemGroupingMode_Hook)) return false;
+    if (!Suite::InstallIfPresent(AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Original,
+            AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListGroupViewModel_OnTaskItemsCollectionChanged_Original,
+            TaskListGroupViewModel_OnTaskItemsCollectionChanged_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Original,
+            TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListGroupViewModel_OnTaskItemPropertyChanged_Original,
+            TaskListGroupViewModel_OnTaskItemPropertyChanged_Hook)) return false;
+    return true;
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE module) {
@@ -5424,7 +5442,7 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
         Wh_Log(L"HookSymbols failed");
         return false;
     }
-
+    if (!ReadyView() || !InstallView()) return false;
 
     // Where OnTaskItemsCollectionChanged isn't inlined, it calls these, and
     // some builds inline one of them into it instead.
@@ -5661,8 +5679,7 @@ void AppendIconStorage(Suite::HookList& batch) {
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(public: virtual bool __cdecl IconContainer::IsStorageRecreationRequired(class CCoSimpleArray<unsigned int,4294967294,class CSimpleArrayStandardCompareHelper<unsigned int> > const &,enum IconContainerFlags))"},
-            &IconContainer_IsStorageRecreationRequired_Original,
-            IconContainer_IsStorageRecreationRequired_Hook,
+            &IconContainer_IsStorageRecreationRequired_Original, nullptr, true,
         },
     };
     for (auto& item : taskbarDllHooks) batch.emplace_back(std::move(item));
@@ -8637,9 +8654,7 @@ void AppendView(Suite::HookList& batch) {
             {
                 // For Windows 11 version 21H2.
                 {LR"(__real@4048000000000000)"},
-                &double_48_value_Original,
-                nullptr,
-                true,
+                &double_48_value_Original, nullptr, true,
             },
             {
                 {
@@ -8648,59 +8663,43 @@ void AppendView(Suite::HookList& batch) {
                     // Windows 11 version 21H2.
                     LR"(public: struct winrt::Windows::Foundation::IInspectable __cdecl winrt::impl::consume_Windows_Foundation_Collections_IMap<struct winrt::Windows::UI::Xaml::ResourceDictionary,struct winrt::Windows::Foundation::IInspectable,struct winrt::Windows::Foundation::IInspectable>::Lookup(struct winrt::Windows::Foundation::IInspectable const &)const )",
                 },
-                &ResourceDictionary_Lookup_TaskbarView_Original,
-                ResourceDictionary_Lookup_TaskbarView_Hook,
+                &ResourceDictionary_Lookup_TaskbarView_Original, nullptr, true,
             },
             {
                 // Pre-DynamicIconScaling.
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListItemViewModel,struct winrt::Taskbar::ITaskListItemViewModel>::GetIconHeight(void *,double *))"},
-                &TaskListItemViewModel_GetIconHeight_Original,
-                TaskListItemViewModel_GetIconHeight_Hook,
-                true,  // Gone in KB5040527 (Taskbar.View.dll 2124.16310.10.0).
+                &TaskListItemViewModel_GetIconHeight_Original, nullptr, true,
             },
             {
                 // Pre-DynamicIconScaling.
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListGroupViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::GetIconHeight(void *,double *))"},
-                &TaskListGroupViewModel_GetIconHeight_Original,
-                TaskListGroupViewModel_GetIconHeight_Hook,
-                true,  // Missing in older Windows 11 versions.
+                &TaskListGroupViewModel_GetIconHeight_Original, nullptr, true,
             },
             {
                 // Pre-DynamicIconScaling.
                 {LR"(public: static double __cdecl winrt::Taskbar::implementation::TaskbarConfiguration::GetIconHeightInViewPixels(enum winrt::WindowsUdk::UI::Shell::TaskbarSize))"},
-                &TaskbarConfiguration_GetIconHeightInViewPixels_taskbarSizeEnum_Original,
-                TaskbarConfiguration_GetIconHeightInViewPixels_taskbarSizeEnum_Hook,
+                &TaskbarConfiguration_GetIconHeightInViewPixels_taskbarSizeEnum_Original, nullptr, true,
             },
             {
                 // Pre-DynamicIconScaling.
                 {LR"(public: static double __cdecl winrt::Taskbar::implementation::TaskbarConfiguration::GetIconHeightInViewPixels(double))"},
-                &TaskbarConfiguration_GetIconHeightInViewPixels_double_Original,
-                TaskbarConfiguration_GetIconHeightInViewPixels_double_Hook,
-                true,  // From Windows 11 version 22H2.
+                &TaskbarConfiguration_GetIconHeightInViewPixels_double_Original, nullptr, true,
             },
             {
                 {LR"(public: double __cdecl winrt::Taskbar::implementation::TaskbarConfiguration::GetIconHeightInViewPixels(void))"},
-                &TaskbarConfiguration_GetIconHeightInViewPixels_method_Original,
-                TaskbarConfiguration_GetIconHeightInViewPixels_method_Hook,
-                true,  // From KB5044384 (October 2024).
+                &TaskbarConfiguration_GetIconHeightInViewPixels_method_Original, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListButton::IconHeight(double))"},
-                &TaskListButton_IconHeight_Original,
-                nullptr,
-                true,  // From KB5058499 (May 2025).
+                &TaskListButton_IconHeight_Original, nullptr, true,
             },
             {
                 {LR"(public: __cdecl winrt::impl::consume_WindowsUdk_UI_Shell_ITaskbarSettings<struct winrt::WindowsUdk::UI::Shell::ITaskbarSettings>::Size(void)const )"},
-                &TaskbarSettings_Size_TaskbarView_Original,
-                TaskbarSettings_Size_TaskbarView_Hook,
-                true,  // Missing in older Windows 11 versions.
+                &TaskbarSettings_Size_TaskbarView_Original, nullptr, true,
             },
             {
                 {LR"(public: static double __cdecl winrt::Taskbar::implementation::TaskbarConfiguration::GetFrameSize(enum winrt::WindowsUdk::UI::Shell::TaskbarSize))"},
-                &TaskbarConfiguration_GetFrameSize_Original,
-                TaskbarConfiguration_GetFrameSize_Hook,
-                true,  // From Windows 11 version 22H2.
+                &TaskbarConfiguration_GetFrameSize_Original, nullptr, true,
             },
 #ifdef _M_ARM64
             // In ARM64, the TaskbarConfiguration::GetFrameSize function is
@@ -8709,20 +8708,16 @@ void AppendView(Suite::HookList& batch) {
             // some ugly assembly tinkering.
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarConfiguration::UpdateFrameSize(void))"},
-                &TaskbarConfiguration_UpdateFrameSize_SymbolAddress,
-                nullptr,  // Hooked manually, we need the symbol address.
+                &TaskbarConfiguration_UpdateFrameSize_SymbolAddress, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::event<struct winrt::delegate<> >::operator()<>(void))"},
-                &Event_operator_call_Original,
-                Event_operator_call_Hook,
+                &Event_operator_call_Original, nullptr, true,
             },
 #endif
             {
                 {LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_IFrameworkElement<struct winrt::Taskbar::implementation::TaskbarFrame>::MaxHeight(double)const )"},
-                &TaskbarFrame_MaxHeight_double_Original,
-                nullptr,
-                true,  // From Windows 11 version 22H2.
+                &TaskbarFrame_MaxHeight_double_Original, nullptr, true,
             },
             {
                 {
@@ -8731,102 +8726,72 @@ void AppendView(Suite::HookList& batch) {
                     // Windows 11 version 21H2.
                     LR"(public: void __cdecl winrt::impl::consume_Windows_UI_Xaml_IFrameworkElement<struct winrt::Taskbar::implementation::TaskbarFrame>::Height(double)const )",
                 },
-                &TaskbarFrame_Height_double_Original,
-                TaskbarFrame_Height_double_Hook,
-                true,  // Gone in Windows 11 version 24H2.
+                &TaskbarFrame_Height_double_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarController::OnGroupingModeChanged(void))"},
-                &TaskbarController_OnGroupingModeChanged_Original,
-                nullptr,
-                true,  // Missing in older Windows 11 versions.
+                &TaskbarController_OnGroupingModeChanged_Original, nullptr, true,
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-                &TaskbarFrame_MeasureOverride_Original,
-                TaskbarFrame_MeasureOverride_Hook,
+                &TaskbarFrame_MeasureOverride_Original, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskbarFrame::UpdateIsSmallFrame(bool))"},
-                &TaskbarFrame_UpdateIsSmallFrame_Original,
-                TaskbarFrame_UpdateIsSmallFrame_Hook,
-                true,  // Missing in older Windows 11 versions.
+                &TaskbarFrame_UpdateIsSmallFrame_Original, nullptr, true,
             },
             {
                 {LR"(public: struct winrt::Taskbar::implementation::TaskbarFrameMetrics __cdecl winrt::Taskbar::implementation::TaskbarFrame::GetMetrics(void)const )"},
-                &TaskbarFrame_GetMetrics_Original,
-                TaskbarFrame_GetMetrics_Hook,
-                true,  // Missing in older Windows 11 versions.
+                &TaskbarFrame_GetMetrics_Original, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListButton::OverlayIcon(struct winrt::Windows::Storage::Streams::IRandomAccessStream const &))"},
-                &TaskListButton_OverlayIcon_Original,
-                TaskListButton_OverlayIcon_Hook,
+                &TaskListButton_OverlayIcon_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateBadge(void))"},
-                &TaskListButton_UpdateBadge_Original,
-                TaskListButton_UpdateBadge_Hook,
+                &TaskListButton_UpdateBadge_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateMultiWindowClip(void))"},
-                &TaskListButton_UpdateMultiWindowClip_Original,
-                TaskListButton_UpdateMultiWindowClip_Hook,
-                true,  // Missing in older Windows 11 versions.
+                &TaskListButton_UpdateMultiWindowClip_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::CreateMultiWindowClip(void))"},
-                &TaskListButton_CreateMultiWindowClip_Original,
-                TaskListButton_CreateMultiWindowClip_Hook,
-                true,  // Missing in older Windows 11 versions.
+                &TaskListButton_CreateMultiWindowClip_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateIconColumnDefinition(void))"},
-                &TaskListButton_UpdateIconColumnDefinition_Original,
-                nullptr,
-                true,  // Missing in older Windows 11 versions.
+                &TaskListButton_UpdateIconColumnDefinition_Original, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Microsoft::Windows::Taskbar::implementation::TaskbarComponentHost::IconHeight(double))"},
-                &TaskbarComponentHost_IconHeight_Original,
-                nullptr,
-                true,  // Missing in older Windows 11 versions.
+                &TaskbarComponentHost_IconHeight_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Microsoft::Windows::Taskbar::implementation::TaskbarComponentHost::UpdateDefaultWidth(void))"},
-                &TaskbarComponentHost_UpdateDefaultWidth_Original,
-                TaskbarComponentHost_UpdateDefaultWidth_Hook,
-                true,  // Missing in older Windows 11 versions.
+                &TaskbarComponentHost_UpdateDefaultWidth_Original, nullptr, true,
             },
             {
                 {LR"(public: double __cdecl winrt::Taskbar::implementation::ExperienceToggleButton::IconHeight(void)const )"},
-                &ExperienceToggleButton_IconHeight_get_Original,
-                nullptr,
-                true,  // Missing in older Windows 11 versions.
+                &ExperienceToggleButton_IconHeight_get_Original, nullptr, true,
             },
             {
                 {LR"(public: void __cdecl winrt::Taskbar::implementation::ExperienceToggleButton::IconHeight(double))"},
-                &ExperienceToggleButton_IconHeight_set_Original,
-                nullptr,
-                true,  // Missing in older Windows 11 versions.
+                &ExperienceToggleButton_IconHeight_set_Original, nullptr, true,
             },
             {
                 {LR"(protected: virtual void __cdecl winrt::Taskbar::implementation::ExperienceToggleButton::UpdateButtonPadding(void))"},
-                &ExperienceToggleButton_UpdateButtonPadding_Original,
-                ExperienceToggleButton_UpdateButtonPadding_Hook,
+                &ExperienceToggleButton_UpdateButtonPadding_Original, nullptr, true,
             },
             {
                 // Sizes the progress indicator of a taskbar button.
                 {LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_IFrameworkElement<struct winrt::Microsoft::UI::Xaml::Controls::ProgressBar>::Width(double)const )"},
-                &ProgressBar_Width_Original,
-                ProgressBar_Width_Hook,
-                true,  // From Windows 11 version 22H2.
+                &ProgressBar_Width_Original, nullptr, true,
             },
             {
                 {LR"(void __cdecl winrt::impl::consume_general<struct winrt::Windows::UI::Xaml::IFrameworkElement,struct winrt::Microsoft::UI::Xaml::Controls::ProgressBar,int (__cdecl winrt::impl::abi<struct winrt::Windows::UI::Xaml::IFrameworkElement,void>::type::*)(double) noexcept,double &>(struct winrt::Microsoft::UI::Xaml::Controls::ProgressBar const *,int (__cdecl winrt::impl::abi<struct winrt::Windows::UI::Xaml::IFrameworkElement,void>::type::*)(double) noexcept,double &))"},
-                &ProgressBar_SetDouble_Original,
-                ProgressBar_SetDouble_Hook,
-                true,  // From Taskbar.View.dll 2609.10000.100.6000.
+                &ProgressBar_SetDouble_Original, nullptr, true,
             },
     };
     // Shared hooks are already supplied by the label component when enabled.
@@ -8835,19 +8800,15 @@ void AppendView(Suite::HookList& batch) {
         WindhawkUtils::SYMBOL_HOOK sizeOnly[] = {
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarController::UpdateFrameHeight(void))"},
-                &TaskbarController_UpdateFrameHeight_Original,
-                TaskbarController_UpdateFrameHeight_Hook,
-                true,  // Missing in older Windows 11 versions.
+                &TaskbarController_UpdateFrameHeight_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateButtonPadding(void))"},
-                &TaskListButton_UpdateButtonPadding_Original,
-                TaskListButton_UpdateButtonPadding_Hook,
+                &TaskListButton_UpdateButtonPadding_Original, nullptr, true,
             },
             {
                 {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"},
-                &TaskListButton_UpdateVisualStates_Original,
-                TaskListButton_UpdateVisualStates_Hook,
+                &TaskListButton_UpdateVisualStates_Original, nullptr, true,
             },
         };
         for (auto& item : sizeOnly) batch.emplace_back(std::move(item));
@@ -8855,71 +8816,153 @@ void AppendView(Suite::HookList& batch) {
     for (auto& item : symbolHooks) batch.emplace_back(std::move(item));
 }
 
+bool ReadyView() {
+    if (!ResourceDictionary_Lookup_TaskbarView_Original) return false;
+    if (!TaskbarConfiguration_GetIconHeightInViewPixels_taskbarSizeEnum_Original) return false;
+#ifdef _M_ARM64
+    if (!TaskbarConfiguration_UpdateFrameSize_SymbolAddress) return false;
+#endif
+#ifdef _M_ARM64
+    if (!Event_operator_call_Original) return false;
+#endif
+    if (!TaskbarFrame_MeasureOverride_Original) return false;
+    if (!TaskListButton_OverlayIcon_Original) return false;
+    if (!TaskListButton_UpdateBadge_Original) return false;
+    if (!ExperienceToggleButton_UpdateButtonPadding_Original) return false;
+    return true;
+}
+
+bool InstallView() {
+    if (!Suite::InstallIfPresent(ResourceDictionary_Lookup_TaskbarView_Original,
+            ResourceDictionary_Lookup_TaskbarView_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListItemViewModel_GetIconHeight_Original,
+            TaskListItemViewModel_GetIconHeight_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListGroupViewModel_GetIconHeight_Original,
+            TaskListGroupViewModel_GetIconHeight_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarConfiguration_GetIconHeightInViewPixels_taskbarSizeEnum_Original,
+            TaskbarConfiguration_GetIconHeightInViewPixels_taskbarSizeEnum_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarConfiguration_GetIconHeightInViewPixels_double_Original,
+            TaskbarConfiguration_GetIconHeightInViewPixels_double_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarConfiguration_GetIconHeightInViewPixels_method_Original,
+            TaskbarConfiguration_GetIconHeightInViewPixels_method_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarSettings_Size_TaskbarView_Original,
+            TaskbarSettings_Size_TaskbarView_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarConfiguration_GetFrameSize_Original,
+            TaskbarConfiguration_GetFrameSize_Hook)) return false;
+#ifdef _M_ARM64
+    if (!Suite::InstallIfPresent(Event_operator_call_Original,
+            Event_operator_call_Hook)) return false;
+#endif
+    if (!Suite::InstallIfPresent(TaskbarFrame_Height_double_Original,
+            TaskbarFrame_Height_double_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarFrame_MeasureOverride_Original,
+            TaskbarFrame_MeasureOverride_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarFrame_UpdateIsSmallFrame_Original,
+            TaskbarFrame_UpdateIsSmallFrame_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarFrame_GetMetrics_Original,
+            TaskbarFrame_GetMetrics_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListButton_OverlayIcon_Original,
+            TaskListButton_OverlayIcon_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListButton_UpdateBadge_Original,
+            TaskListButton_UpdateBadge_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListButton_UpdateMultiWindowClip_Original,
+            TaskListButton_UpdateMultiWindowClip_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListButton_CreateMultiWindowClip_Original,
+            TaskListButton_CreateMultiWindowClip_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarComponentHost_UpdateDefaultWidth_Original,
+            TaskbarComponentHost_UpdateDefaultWidth_Hook)) return false;
+    if (!Suite::InstallIfPresent(ExperienceToggleButton_UpdateButtonPadding_Original,
+            ExperienceToggleButton_UpdateButtonPadding_Hook)) return false;
+    if (!Suite::InstallIfPresent(ProgressBar_Width_Original,
+            ProgressBar_Width_Hook)) return false;
+    if (!Suite::InstallIfPresent(ProgressBar_SetDouble_Original,
+            ProgressBar_SetDouble_Hook)) return false;
+    return true;
+}
+
+bool ReadySizeOnly() {
+    if (!TaskListButton_UpdateButtonPadding_Original) return false;
+    if (!TaskListButton_UpdateVisualStates_Original) return false;
+    return true;
+}
+
+bool InstallSizeOnly() {
+    if (!Suite::InstallIfPresent(TaskbarController_UpdateFrameHeight_Original,
+            TaskbarController_UpdateFrameHeight_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListButton_UpdateButtonPadding_Original,
+            TaskListButton_UpdateButtonPadding_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskListButton_UpdateVisualStates_Original,
+            TaskListButton_UpdateVisualStates_Hook)) return false;
+    return true;
+}
+
 void AppendInlineTray(Suite::HookList& batch) {
     // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooksSystemTray[] = {
         {
             {LR"(private: double __cdecl winrt::SystemTray::implementation::SystemTrayController::GetFrameSize(enum winrt::WindowsUdk::UI::Shell::TaskbarSize))"},
-            &SystemTrayController_GetFrameSize_Original,
-            SystemTrayController_GetFrameSize_Hook,
-            true,  // From Windows 11 version 22H2, inlined sometimes.
+            &SystemTrayController_GetFrameSize_Original, nullptr, true,
         },
         {
             {LR"(private: double __cdecl winrt::SystemTray::implementation::SystemTraySecondaryController::GetFrameSize(enum winrt::WindowsUdk::UI::Shell::TaskbarSize))"},
-            &SystemTraySecondaryController_GetFrameSize_Original,
-            SystemTraySecondaryController_GetFrameSize_Hook,
-            true,  // From Windows 11 version 22H2.
+            &SystemTraySecondaryController_GetFrameSize_Original, nullptr, true,
         },
         {
             {LR"(private: void __cdecl winrt::SystemTray::implementation::SystemTrayController::UpdateFrameSize(void))"},
-            &SystemTrayController_UpdateFrameSize_SymbolAddress,
-            nullptr,  // Hooked manually, we need the symbol address.
-            true,     // Missing in older Windows 11 versions.
+            &SystemTrayController_UpdateFrameSize_SymbolAddress, nullptr, true,
         },
         {
             {LR"(private: void __cdecl winrt::SystemTray::implementation::SystemTraySecondaryController::UpdateFrameSize(void))"},
-            &SystemTraySecondaryController_UpdateFrameSize_Original,
-            SystemTraySecondaryController_UpdateFrameSize_Hook,
-            true,  // Missing in older Windows 11 versions.
+            &SystemTraySecondaryController_UpdateFrameSize_Original, nullptr, true,
         },
         {
             {LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_IFrameworkElement<struct winrt::SystemTray::SystemTrayFrame>::Height(double)const )"},
-            &SystemTrayFrame_Height_Original,
-            SystemTrayFrame_Height_Hook,
-            true,  // From Windows 11 version 22H2.
+            &SystemTrayFrame_Height_Original, nullptr, true,
         },
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::SystemTray::ISystemTrayFrame>::GetStyle(void * *))"},
-            &SystemTrayFrame_GetStyle_Original,
-            SystemTrayFrame_GetStyle_Hook,
-            true,  // Missing in older Windows 11 versions.
+            &SystemTrayFrame_GetStyle_Original, nullptr, true,
         },
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::SystemTray::ISystemTrayFrame>::GetShowDesktopButtonColumnWidth(double *))"},
-            &SystemTrayFrame_GetShowDesktopButtonColumnWidth_Original,
-            SystemTrayFrame_GetShowDesktopButtonColumnWidth_Hook,
-            true,  // Missing in older Windows 11 versions.
+            &SystemTrayFrame_GetShowDesktopButtonColumnWidth_Original, nullptr, true,
         },
         {
             {LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_IFrameworkElement<struct winrt::SystemTray::implementation::SystemTrayFrame>::Height(void)const )"},
-            &SystemTrayFrame_Height_get_Original,
-            SystemTrayFrame_Height_get_Hook,
-            true,  // Missing in older Windows 11 versions.
+            &SystemTrayFrame_Height_get_Original, nullptr, true,
         },
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-            &SystemTrayFrame_MeasureOverride_Original,
-            SystemTrayFrame_MeasureOverride_Hook,
-            true,  // Missing in older Windows 11 versions.
+            &SystemTrayFrame_MeasureOverride_Original, nullptr, true,
         },
         {
             {LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_IFrameworkElementOverrides<struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size const &)const )"},
-            &FrameworkElementOverrides_MeasureOverride_Original,
-            FrameworkElementOverrides_MeasureOverride_Hook,
-            true,  // Missing in older Windows 11 versions.
+            &FrameworkElementOverrides_MeasureOverride_Original, nullptr, true,
         },
     };
     for (auto& item : symbolHooksSystemTray) batch.emplace_back(std::move(item));
+}
+
+bool InstallInlineTray() {
+    if (!Suite::InstallIfPresent(SystemTrayController_GetFrameSize_Original,
+            SystemTrayController_GetFrameSize_Hook)) return false;
+    if (!Suite::InstallIfPresent(SystemTraySecondaryController_GetFrameSize_Original,
+            SystemTraySecondaryController_GetFrameSize_Hook)) return false;
+    if (!Suite::InstallIfPresent(SystemTraySecondaryController_UpdateFrameSize_Original,
+            SystemTraySecondaryController_UpdateFrameSize_Hook)) return false;
+    if (!Suite::InstallIfPresent(SystemTrayFrame_Height_Original,
+            SystemTrayFrame_Height_Hook)) return false;
+    if (!Suite::InstallIfPresent(SystemTrayFrame_GetStyle_Original,
+            SystemTrayFrame_GetStyle_Hook)) return false;
+    if (!Suite::InstallIfPresent(SystemTrayFrame_GetShowDesktopButtonColumnWidth_Original,
+            SystemTrayFrame_GetShowDesktopButtonColumnWidth_Hook)) return false;
+    if (!Suite::InstallIfPresent(SystemTrayFrame_Height_get_Original,
+            SystemTrayFrame_Height_get_Hook)) return false;
+    if (!Suite::InstallIfPresent(SystemTrayFrame_MeasureOverride_Original,
+            SystemTrayFrame_MeasureOverride_Hook)) return false;
+    if (!Suite::InstallIfPresent(FrameworkElementOverrides_MeasureOverride_Original,
+            FrameworkElementOverrides_MeasureOverride_Hook)) return false;
+    return true;
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE module,
@@ -8928,7 +8971,9 @@ bool HookTaskbarViewDllSymbols(HMODULE module,
         Wh_Log(L"HookSymbols failed");
         return false;
     }
-
+    if (!ReadyView() || !InstallView()) return false;
+    if (!Suite::useLabels && (!ReadySizeOnly() || !InstallSizeOnly())) return false;
+    if (hookSystemTraySymbolsInline && !InstallInlineTray()) return false;
     if (TaskListButton_IconHeight_Original) {
         TaskListButton_IconHeight_InitOffsets();
     }
@@ -8978,28 +9023,40 @@ void AppendSearch(Suite::HookList& batch) {
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
             {LR"(public: __cdecl winrt::impl::consume_Windows_Foundation_Collections_IMap<struct winrt::Windows::UI::Xaml::ResourceDictionary,struct winrt::Windows::Foundation::IInspectable,struct winrt::Windows::Foundation::IInspectable>::Lookup(struct winrt::Windows::Foundation::IInspectable const &)const )"},
-            &ResourceDictionary_Lookup_SearchUxUi_Original,
-            ResourceDictionary_Lookup_SearchUxUi_Hook,
+            &ResourceDictionary_Lookup_SearchUxUi_Original, nullptr, true,
         },
         {
             {LR"(public: void __cdecl winrt::SearchUx::SearchUI::implementation::SearchButtonBase::IconHeight(double))"},
-            &SearchButtonBase_IconHeight_Original,
-            SearchButtonBase_IconHeight_Hook,
-            true,  // Missing in older Windows 11 versions.
+            &SearchButtonBase_IconHeight_Original, nullptr, true,
         },
         {
             {LR"(protected: virtual void __cdecl winrt::SearchUx::SearchUI::implementation::SearchButtonBase::UpdateButtonPadding(void))"},
-            &SearchButtonBase_UpdateButtonPadding_Original,
-            SearchButtonBase_UpdateButtonPadding_Hook,
+            &SearchButtonBase_UpdateButtonPadding_Original, nullptr, true,
         },
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SearchUx::SearchUI::implementation::SearchButtonBase,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-            &SearchButtonBase_MeasureOverride_Original,
-            SearchButtonBase_MeasureOverride_Hook,
-            true,  // Missing in older Windows 11 versions.
+            &SearchButtonBase_MeasureOverride_Original, nullptr, true,
         },
     };
     for (auto& item : symbolHooks) batch.emplace_back(std::move(item));
+}
+
+bool ReadySearch() {
+    if (!ResourceDictionary_Lookup_SearchUxUi_Original) return false;
+    if (!SearchButtonBase_UpdateButtonPadding_Original) return false;
+    return true;
+}
+
+bool InstallSearch() {
+    if (!Suite::InstallIfPresent(ResourceDictionary_Lookup_SearchUxUi_Original,
+            ResourceDictionary_Lookup_SearchUxUi_Hook)) return false;
+    if (!Suite::InstallIfPresent(SearchButtonBase_IconHeight_Original,
+            SearchButtonBase_IconHeight_Hook)) return false;
+    if (!Suite::InstallIfPresent(SearchButtonBase_UpdateButtonPadding_Original,
+            SearchButtonBase_UpdateButtonPadding_Hook)) return false;
+    if (!Suite::InstallIfPresent(SearchButtonBase_MeasureOverride_Original,
+            SearchButtonBase_MeasureOverride_Hook)) return false;
+    return true;
 }
 
 bool HookSearchUxUiDllSymbols(HMODULE module) {
@@ -9008,7 +9065,11 @@ bool HookSearchUxUiDllSymbols(HMODULE module) {
         return false;
     }
 
-    return true;
+    if (!ReadySearch()) {
+        Wh_Log(L"Skipping size adjustments for Search, missing symbols");
+        return true;
+    }
+    return InstallSearch();
 }
 
 void AppendBand(Suite::HookList& batch) {
@@ -9017,52 +9078,69 @@ void AppendBand(Suite::HookList& batch) {
         {
             // Pre-DynamicIconScaling.
             {LR"(void __cdecl IconUtils::GetIconSize(bool,enum IconUtils::IconType,struct tagSIZE *))"},
-            &IconUtils_GetIconSize_Original,
-            IconUtils_GetIconSize_Hook,
+            &IconUtils_GetIconSize_Original, nullptr, true,
         },
 
         {
             {LR"(public: virtual void __cdecl TrayUI::GetMinSize(struct HMONITOR__ *,struct tagSIZE *))"},
-            &TrayUI_GetMinSize_Original,
-            TrayUI_GetMinSize_Hook,
-            true,
+            &TrayUI_GetMinSize_Original, nullptr, true,
         },
         {
             {LR"(public: __cdecl winrt::impl::consume_WindowsUdk_UI_Shell_ITaskbarSettings<struct winrt::WindowsUdk::UI::Shell::ITaskbarSettings>::Size(void)const )"},
-            &TaskbarSettings_Size_TaskbarDll_Original,
-            TaskbarSettings_Size_TaskbarDll_Hook,
-            true,  // Missing in older Windows 11 versions.
+            &TaskbarSettings_Size_TaskbarDll_Original, nullptr, true,
         },
         {
             // Pre-DynamicIconScaling.
             {LR"(public: virtual unsigned __int64 __cdecl CIconLoadingFunctions::GetClassLongPtrW(struct HWND__ *,int))"},
-            &CIconLoadingFunctions_GetClassLongPtrW_Original,
-            CIconLoadingFunctions_GetClassLongPtrW_Hook,
+            &CIconLoadingFunctions_GetClassLongPtrW_Original, nullptr, true,
         },
         {
             // Pre-DynamicIconScaling.
             {LR"(public: virtual int __cdecl CIconLoadingFunctions::SendMessageCallbackW(struct HWND__ *,unsigned int,unsigned __int64,__int64,void (__cdecl*)(struct HWND__ *,unsigned int,unsigned __int64,__int64),unsigned __int64))"},
-            &CIconLoadingFunctions_SendMessageCallbackW_Original,
-            CIconLoadingFunctions_SendMessageCallbackW_Hook,
+            &CIconLoadingFunctions_SendMessageCallbackW_Original, nullptr, true,
         },
         {
             // Pre-DynamicIconScaling.
             {LR"(static  ShellIconLoaderV2::LoadAsyncIcon$_ResumeCoro$1())"},
-            &ShellIconLoaderV2_LoadAsyncIcon__ResumeCoro_Original,
-            ShellIconLoaderV2_LoadAsyncIcon__ResumeCoro_Hook,
-            true,
+            &ShellIconLoaderV2_LoadAsyncIcon__ResumeCoro_Original, nullptr, true,
         },
         {
             {LR"(public: void __cdecl TrayUI::_StuckTrayChange(void))"},
-            &TrayUI__StuckTrayChange_Original,
+            &TrayUI__StuckTrayChange_Original, nullptr, true,
         },
         {
             {LR"(public: void __cdecl TrayUI::_HandleSettingChange(struct HWND__ *,unsigned int,unsigned __int64,__int64))"},
-            &TrayUI__HandleSettingChange_Original,
-            TrayUI__HandleSettingChange_Hook,
+            &TrayUI__HandleSettingChange_Original, nullptr, true,
         },
     };
     for (auto& item : taskbarDllHooks) batch.emplace_back(std::move(item));
+}
+
+bool ReadyBand() {
+    if (!IconUtils_GetIconSize_Original) return false;
+    if (!CIconLoadingFunctions_GetClassLongPtrW_Original) return false;
+    if (!CIconLoadingFunctions_SendMessageCallbackW_Original) return false;
+    if (!TrayUI__StuckTrayChange_Original) return false;
+    if (!TrayUI__HandleSettingChange_Original) return false;
+    return true;
+}
+
+bool InstallBand() {
+    if (!Suite::InstallIfPresent(IconUtils_GetIconSize_Original,
+            IconUtils_GetIconSize_Hook)) return false;
+    if (!Suite::InstallIfPresent(TrayUI_GetMinSize_Original,
+            TrayUI_GetMinSize_Hook)) return false;
+    if (!Suite::InstallIfPresent(TaskbarSettings_Size_TaskbarDll_Original,
+            TaskbarSettings_Size_TaskbarDll_Hook)) return false;
+    if (!Suite::InstallIfPresent(CIconLoadingFunctions_GetClassLongPtrW_Original,
+            CIconLoadingFunctions_GetClassLongPtrW_Hook)) return false;
+    if (!Suite::InstallIfPresent(CIconLoadingFunctions_SendMessageCallbackW_Original,
+            CIconLoadingFunctions_SendMessageCallbackW_Hook)) return false;
+    if (!Suite::InstallIfPresent(ShellIconLoaderV2_LoadAsyncIcon__ResumeCoro_Original,
+            ShellIconLoaderV2_LoadAsyncIcon__ResumeCoro_Hook)) return false;
+    if (!Suite::InstallIfPresent(TrayUI__HandleSettingChange_Original,
+            TrayUI__HandleSettingChange_Hook)) return false;
+    return true;
 }
 
 bool HookTaskbarDllSymbols() {
@@ -9076,7 +9154,7 @@ bool HookTaskbarDllSymbols() {
         Wh_Log(L"HookSymbols failed");
         return false;
     }
-
+    if (!ReadyBand() || !InstallBand()) return false;
     return true;
 }
 
@@ -21969,20 +22047,56 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
     };
 }
 
-// Reject web and network path sources before constructing XAML, including
-// values assembled from constants. XML numeric references could hide a scheme.
+// Decode XML numeric references for comparison only. Never rewrite the XAML.
+// This keeps local glyphs usable without permitting a disguised web scheme.
 bool HasRemoteStyleSource(std::wstring_view text) {
     std::wstring folded;
     folded.reserve(text.size());
-    for (auto c : text) {
-        if (c <= L' ') continue;
-        folded += c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c + 32) : c;
+    for (size_t i = 0; i < text.size(); ++i) {
+        unsigned c = text[i];
+        if (c == '&' && i + 1 < text.size() && text[i + 1] == '#') {
+            i += 2;
+            bool hex = i < text.size() && (text[i] == 'x' || text[i] == 'X');
+            if (hex) ++i;
+            const unsigned base = hex ? 16 : 10;
+            const size_t start = i;
+            c = 0;
+            for (; i < text.size() && text[i] != ';'; ++i) {
+                auto ch = text[i];
+                unsigned digit = ch >= '0' && ch <= '9' ? ch - '0' :
+                                 ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 :
+                                 ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : 16;
+                if (digit >= base) return true;
+                c = c * base + digit;
+                if (c > 0x10FFFF) return true;
+            }
+            if (!c || i == start || i == text.size()) return true;
+        }
+        if (c <= 32) continue;
+        if (c >= 'A' && c <= 'Z') c += 32;
+        folded += c > 127 ? L'?' : static_cast<wchar_t>(c);
     }
-    return folded.contains(L"http:") || folded.contains(L"https:") ||
-           folded.contains(L"ftp:") || folded.contains(L"&#") ||
-           folded.contains(LR"(\\)") || folded.contains(L"file://") ||
-           folded.contains(L"=\"//") || folded.contains(L"='//");
+    if (folded.contains(L"http:") || folded.contains(L"https:") ||
+        folded.contains(L"ftp:")) return true;
+    auto slash = [](wchar_t c) { return c == '/' || c == '\\'; };
+    for (size_t i = 0; i + 1 < folded.size(); ++i) {
+        if (!slash(folded[i]) || !slash(folded[i + 1])) continue;
+        auto prefix = std::wstring_view(folded).substr(0, i);
+        auto tail = std::wstring_view(folded).substr(i + 2);
+        if (prefix.ends_with(L"file:")) {
+            if (tail.starts_with(L"/")) tail.remove_prefix(1);
+            if (tail.size() < 3 || tail[0] < 'a' || tail[0] > 'z' ||
+                tail[1] != ':' || !slash(tail[2])) return true;
+            i += 2;
+        } else if (prefix.ends_with(L"ms-appx:") || prefix.ends_with(L"ms-appdata:")) {
+            ++i;
+        } else if (!i || std::wstring_view(L"=\"'>(,{:").contains(folded[i - 1])) {
+            return true;
+        }
+    }
+    return false;
 }
+
 
 Style GetStyleFromXamlSetters(const std::wstring_view type,
                               const std::wstring_view xamlStyleSetters) {
@@ -26620,7 +26734,10 @@ bool ProcessSingleTargetStylesFromSettings(
         if (!*styleSetting.get()) {
             break;
         }
-        if (HasRemoteStyleSource(styleSetting.get())) continue;
+        if (HasRemoteStyleSource(styleSetting.get())) {
+            Wh_Log(L"Skipped a style with a network or invalid source");
+            continue;
+        }
 
         // Skip if commented.
         if (styleSetting[0] == L'/' && styleSetting[1] == L'/') {
@@ -26657,7 +26774,10 @@ std::optional<ResourceVariableEntry> ParseResourceVariable(
     auto keyPart = TrimStringView(entry.substr(0, eqPos));
     auto valueRaw = TrimStringView(entry.substr(eqPos + 1));
     auto value = ApplyStyleConstants(valueRaw, styleConstants);
-    if (HasRemoteStyleSource(value)) return std::nullopt;
+    if (HasRemoteStyleSource(value)) {
+        Wh_Log(L"Skipped a resource with a network or invalid source");
+        return std::nullopt;
+    }
     constexpr std::wstring_view kThemeResourcePrefix = L"{ThemeResource ";
 
     ResourceVariableType type = ResourceVariableType::String;
@@ -27798,7 +27918,12 @@ void LoadSettings() {
 BOOL SuiteStyleModInit() {
     Wh_Log(L">");
 
-    LoadSettings();
+    try { LoadSettings(); } catch (...) { return FALSE; }
+    HMODULE kernelBaseModule = GetModuleHandleW(L"kernelbase.dll");
+    if (!kernelBaseModule) return FALSE;
+    auto loader = reinterpret_cast<Suite::Loader>(
+        GetProcAddress(kernelBaseModule, "LoadLibraryExW"));
+    if (!Suite::addLoader(loader, ObserveLoadedLibrary)) return FALSE;
 
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                    &CreateWindowExW_Original);
@@ -27823,10 +27948,7 @@ BOOL SuiteStyleModInit() {
         }
     }
 
-    HMODULE kernelBaseModule = GetModuleHandle(L"kernelbase.dll");
-    auto pKernelBaseLoadLibraryExW = (decltype(&LoadLibraryExW))GetProcAddress(
-        kernelBaseModule, "LoadLibraryExW");
-    if (!Suite::addLoader(pKernelBaseLoadLibraryExW, ObserveLoadedLibrary)) return FALSE;
+
 
     auto pKernelBaseRegOpenKeyExW =
         (RegOpenKeyExW_t)GetProcAddress(kernelBaseModule, "RegOpenKeyExW");
@@ -27952,10 +28074,16 @@ void SuiteStyleModSettingsChanged() {
 
 // Each module owns one batch for the lifetime of this mod instance. Switches
 // are read before the first component starts and changing them reloads the mod.
-// Late loads and Wh_ModAfterInit use the same batches as startup. Do not
-// combine legacy Explorer hooks or the feature-dependent taskbar label hooks.
+// Startup and delayed loads share one batch per binary, including legacy
+// Explorer lookups and the native/legacy label symbols in taskbar.dll.
 namespace Suite {
 bool CollectLegacy(HMODULE module) {
+        if (!module) return false;
+    static const HMODULE owner = module;
+    if (owner != module) {
+        Wh_Log(L"CollectLegacy: unexpected module %p (expected %p)", module, owner);
+        return false;
+    }
     static const bool ok = [module] {
         HookList batch;
         if (usePreview && !modernPreview) PartPreview::AppendBand(batch);
@@ -27966,6 +28094,12 @@ bool CollectLegacy(HMODULE module) {
 }
 
 bool CollectSearch(HMODULE module) {
+        if (!module) return false;
+    static const HMODULE owner = module;
+    if (owner != module) {
+        Wh_Log(L"CollectSearch: unexpected module %p (expected %p)", module, owner);
+        return false;
+    }
     static const bool ok = [module] {
         HookList batch;
         if (useLabels) PartLabels::AppendSearch(batch);
@@ -27976,6 +28110,12 @@ bool CollectSearch(HMODULE module) {
 }
 
 bool CollectBand(HMODULE module) {
+        if (!module) return false;
+    static const HMODULE owner = module;
+    if (owner != module) {
+        Wh_Log(L"CollectBand: unexpected module %p (expected %p)", module, owner);
+        return false;
+    }
     static const bool ok = [module] {
         HookList batch;
         if (useLabels || useSize) PartLabels::AppendIconStorage(batch);
@@ -27983,12 +28123,23 @@ bool CollectBand(HMODULE module) {
         if (useSize) PartSize::AppendBand(batch);
         if (useTray) PartTray::AppendBand(batch);
         if (modernPreview) PartPreview::AppendBand(batch);
-        return !batch.empty() && WindhawkUtils::HookSymbols(module, batch.data(), batch.size());
+        if (batch.empty() || !WindhawkUtils::HookSymbols(module, batch.data(), batch.size()))
+            return false;
+        if ((useSize || useLabels) && !PartLabels::IconContainer_IsStorageRecreationRequired_Original)
+            Wh_Log(L"Icon storage recreation unavailable");
+        return Suite::InstallIfPresent(PartLabels::IconContainer_IsStorageRecreationRequired_Original,
+                                       PartLabels::IconContainer_IsStorageRecreationRequired_Hook);
     }();
     return ok;
 }
 
 bool CollectView(HMODULE module) {
+        if (!module) return false;
+    static const HMODULE owner = module;
+    if (owner != module) {
+        Wh_Log(L"CollectView: unexpected module %p (expected %p)", module, owner);
+        return false;
+    }
     static const bool ok = [module] {
         HookList batch;
         if (useLabels) PartLabels::AppendView(batch);
@@ -27999,13 +28150,30 @@ bool CollectView(HMODULE module) {
             if (useTray) PartTray::AppendTray(batch);
             if (modernClock) PartClock::AppendTray(batch);
         }
-        return !batch.empty() && WindhawkUtils::HookSymbols(module, batch.data(), batch.size());
+        if (batch.empty() || !WindhawkUtils::HookSymbols(module, batch.data(), batch.size()))
+            return false;
+        if (useLabels && useSize) {
+            // Size can take ownership if Labels fails its startup preflight.
+            PartSize::TaskListButton_UpdateVisualStates_Original =
+                PartLabels::TaskListButton_UpdateVisualStates_Original;
+            PartSize::TaskListButton_UpdateButtonPadding_Original =
+                PartLabels::TaskListButton_UpdateButtonPadding_Original;
+            PartSize::TaskbarController_UpdateFrameHeight_Original =
+                PartLabels::TaskbarController_UpdateFrameHeight_Original;
+        }
+        return true;
     }();
     return ok;
 }
 
 bool CollectTray(HMODULE module) {
     if (module == PartSize::GetTaskbarViewModuleHandle()) return CollectView(module);
+        if (!module) return false;
+    static const HMODULE owner = module;
+    if (owner != module) {
+        Wh_Log(L"CollectTray: unexpected module %p (expected %p)", module, owner);
+        return false;
+    }
     static const bool ok = [module] {
         HookList batch;
         if (useLabels && module == PartLabels::GetSystemTrayModuleHandle())
@@ -28017,41 +28185,111 @@ bool CollectTray(HMODULE module) {
     }();
     return ok;
 }
-// Inspect only loaded modules in this Explorer. Do not change other mods' settings.
-void CheckOverlap() {
-    struct Group { PCWSTR id; bool* enabled; };
-    Group groups[] = {
-        {L"taskbar-labels", &useLabels},
-        {L"taskbar-labels-classic-ink", &useLabels},
-        {L"taskbar-icon-size", &useSize},
-        {L"taskbar-notification-icon-spacing", &useTray},
-        {L"taskbar-background-helper", &useBackground},
-        {L"taskbar-thumbnail-reorder", &usePreview},
-        {L"taskbar-clock-customization", &useClock},
-        {L"windows-11-taskbar-styler", &useStyle},
-        {L"windows-11-file-explorer-styler", &useStyle},
-    };
+
+// Decide which groups can start before publishing the shared dispatch paths.
+// Unloaded view modules retain their normal delayed initialization.
+bool CheckCoreSymbols() {
+    if (!useLabels && !useSize) return true;
+    HMODULE view = PartSize::GetTaskbarViewModuleHandle();
+    if (view) {
+        if (!CollectView(view)) return false;
+        if (useLabels && !PartLabels::ReadyView()) {
+            Wh_Log(L"Skipping Labels, missing view symbols");
+            useLabels = false;
+        }
+        if (useSize && (!PartSize::ReadyView() ||
+                        (!useLabels && !PartSize::ReadySizeOnly()))) {
+            Wh_Log(L"Skipping Size, missing view symbols");
+            useSize = false;
+        }
+    }
+    if (useSize) {
+        HMODULE band = GetModuleHandleW(L"taskbar.dll");
+        if (!band) band = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!band || !CollectBand(band)) return false;
+        if (!PartSize::ReadyBand()) {
+            Wh_Log(L"Skipping Size, missing taskbar symbols");
+            useSize = false;
+        }
+    }
+    return true;
+}
+// Keep the requested mask immutable while hooks are live. A loader callback
+// may run on any thread, so only the settings callback can request a reload.
+struct OriginalMod { PCWSTR id; unsigned bit; };
+constexpr OriginalMod originals[] = {
+    {L"taskbar-labels", 1}, {L"taskbar-labels-classic-ink", 1},
+    {L"taskbar-icon-size", 2}, {L"taskbar-notification-icon-spacing", 4},
+    {L"taskbar-background-helper", 8}, {L"taskbar-thumbnail-reorder", 16},
+    {L"taskbar-clock-customization", 32},
+    {L"windows-11-taskbar-styler", 64}, {L"windows-11-file-explorer-styler", 64}
+};
+unsigned Active();
+unsigned requestedGroups = 0, startupConflicts = 0;
+std::atomic<unsigned> reportedConflicts{0};
+
+unsigned ConflictBit(std::wstring_view name) noexcept {
+    auto sep = name.find_last_of(L"\\/");
+    if (sep != name.npos) name.remove_prefix(sep + 1);
+    if (name.size() < 8 || _wcsnicmp(name.data() + name.size() - 4, L".dll", 4))
+        return 0;
+    if (!_wcsnicmp(name.data(), L"local@", 6)) name.remove_prefix(6);
+    for (const auto& mod : originals) {
+        const auto len = wcslen(mod.id);
+        if (name.size() > len + 5 && name[len] == '_' &&
+            name[len + 1] >= '0' && name[len + 1] <= '9' &&
+            !_wcsnicmp(name.data(), mod.id, len)) return mod.bit;
+    }
+    return 0;
+}
+
+unsigned ScanConflicts(unsigned fallback) {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
     if (snapshot == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"Unable to check loaded mods");
-        return;
+        Wh_Log(L"Cannot inspect loaded mods");
+        return fallback;
     }
     MODULEENTRY32W entry{sizeof(entry)};
-    if (Module32FirstW(snapshot, &entry)) do {
-        std::wstring_view file(entry.szModule);
-        if (file.starts_with(L"local@")) file.remove_prefix(6);
-        if (!file.ends_with(L".dll")) continue;
-        for (auto [id, enabled] : groups) {
-            auto length = wcslen(id);
-            if (*enabled && file.starts_with(id) && file.size() > length + 1 &&
-                file[length] == L'_' && iswdigit(file[length + 1])) {
-                *enabled = false;
-                Wh_Log(L"Skipping group overlapping %s", id);
-            }
-        }
-    } while (Module32NextW(snapshot, &entry));
+    unsigned mask = 0;
+    if (Module32FirstW(snapshot, &entry)) {
+        do {
+            mask |= ConflictBit(entry.szModule);
+        } while (Module32NextW(snapshot, &entry));
+        if (GetLastError() != ERROR_NO_MORE_FILES) mask = fallback;
+    } else mask = fallback;
     CloseHandle(snapshot);
+    return mask & requestedGroups;
 }
+
+void CheckOverlap() {
+    requestedGroups = Active();
+    startupConflicts = ScanConflicts(0);
+    bool* groups[] = {&useLabels, &useSize, &useTray, &useBackground,
+                      &usePreview, &useClock, &useStyle};
+    for (unsigned i = 0; i < ARRAYSIZE(groups); ++i) {
+        if (!(startupConflicts & (1u << i))) continue;
+        *groups[i] = false;
+        for (const auto& mod : originals) {
+            if (mod.bit != (1u << i)) continue;
+            Wh_Log(L"Skipping group for %s due to an overlapping mod", mod.id);
+            break;
+        }
+    }
+}
+
+void ObserveOverlap(HMODULE, LPCWSTR path) {
+    if (!initialized || !path || !wcschr(path, L'_')) return;
+    unsigned bit = ConflictBit(path) & requestedGroups & ~startupConflicts;
+    if (bit && !(reportedConflicts.fetch_or(bit) & bit))
+        Wh_Log(L"Late overlap: %s. Disable the duplicate and save settings.", path);
+}
+
+bool ConflictChanged() {
+    if (ScanConflicts(startupConflicts) == startupConflicts) return false;
+    Wh_Log(L"Overlapping mods changed. Reload on settings save to refresh active groups.");
+    return true;
+}
+
 } // namespace Suite
 
 namespace Suite {
@@ -28290,9 +28528,10 @@ BOOL Wh_ModInit(){
  Suite::usePreview=Wh_GetIntSetting(L"enablePreview")!=0;
  Suite::useClock=Wh_GetIntSetting(L"enableClock")!=0;
  Suite::useStyle=Wh_GetIntSetting(L"enableStyle")!=0;
- Suite::CheckOverlap();
+    Suite::CheckOverlap();
  Suite::modernClock = Suite::useClock && !Wh_GetIntSetting(L"Clock.oldTaskbarOnWin11");
  Suite::modernPreview = Suite::usePreview && !Wh_GetIntSetting(L"Preview.oldTaskbarOnWin11");
+    if (!Suite::CheckCoreSymbols()) return FALSE;
  if(Suite::useLabels && !PartLabels::SuiteLabelsModInit()) { Wh_Log(L"Labels init failed"); return FALSE; }
  if(Suite::useSize && !PartSize::SuiteSizeModInit()) { Wh_Log(L"Size init failed"); return FALSE; }
  if(Suite::useTray && !PartTray::SuiteTrayModInit()) {
@@ -28314,7 +28553,15 @@ BOOL Wh_ModInit(){
      Suite::useClock = false;
      Wh_Log(L"Skipping unavailable Clock group");
  }
- if(Suite::useStyle && !SuiteStyleModInit()) { Wh_Log(L"Style init failed"); return FALSE; }
+    if (Suite::useStyle && !SuiteStyleModInit()) {
+        Suite::useStyle = false;
+        Wh_Log(L"Skipping unavailable Style group");
+    }
+    if (Suite::requestedGroups && !Suite::addLoader(
+            reinterpret_cast<Suite::Loader>(GetProcAddress(GetModuleHandleW(L"kernelbase.dll"),
+                                                          "LoadLibraryExW")),
+            Suite::ObserveOverlap))
+        Wh_Log(L"Late conflicts will be checked on settings changes only");
  Suite::initialized = true;
  if (Suite::useLabels && Suite::labelViewReady)
      PartLabels::HookHasLabelVtableSlots();
@@ -28330,7 +28577,7 @@ void Wh_ModAfterInit(){
  if(Suite::usePreview) PartPreview::SuitePreviewModAfterInit();
  if(Suite::useClock) PartClock::SuiteClockModAfterInit();
  if(Suite::useStyle) SuiteStyleModAfterInit();
-
+    Suite::ConflictChanged();
 }
 void Wh_ModBeforeUninit(){
  Suite::initialized = false;
@@ -28355,7 +28602,7 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
     try {
         auto next=Suite::ReadSettings();
         auto plan=Suite::Compare(Suite::applied,next,Suite::Active());
-        if(plan.reload) { *reload=TRUE; return TRUE; }
+    if (plan.reload || Suite::ConflictChanged()) { *reload=TRUE; return TRUE; }
         auto update=[&](Suite::Bucket b){return (plan.mask&(1u<<b))!=0;};
         if(update(Suite::Size)) PartSize::SuiteSizeModSettingsChanged();
         if(update(Suite::Tray)) PartTray::SuiteTrayModSettingsChanged();
