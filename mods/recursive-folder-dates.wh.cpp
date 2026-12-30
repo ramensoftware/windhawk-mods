@@ -93,7 +93,9 @@ refresh the folder view if a date does not update at once.
 
 ### Cache
 
-* **Cache TTL (seconds):** How long a computed folder date is reused.
+* **Cache TTL (seconds):** How long a computed folder date is treated as fresh.
+  After that, the last known date stays visible while a background refresh
+  runs.
 * **Maximum cached folders:** How many folder dates are kept in memory.
 
 ### Scope and exclusions
@@ -112,9 +114,10 @@ refresh the folder view if a date does not update at once.
 * **Everything is recommended:** Without Everything, dates come from the
   bounded background scan and may appear after a refresh, and very large trees
   can hit the scan limits.
-* **Apps that preserve folder timestamps on copy:** If a targeted file manager
-  copies a folder with an option to preserve its modification date, it may read
-  the displayed recursive date instead of the raw NTFS folder date.
+* **Apps that preserve folder timestamps on copy:** In File Explorer, copy and
+  move operations are left on the raw NTFS dates when the shell copy engine can
+  be identified. Other file managers, including OneCommander, may still read
+  the displayed recursive date if they preserve folder modification dates.
 * **Sync and backup tools:** Sync clients (OneDrive, Google Drive, Dropbox) and
   backup tools are not targeted by default so they continue seeing real NTFS
   timestamps.
@@ -207,8 +210,8 @@ refresh the folder view if a date does not update at once.
 #include <cwctype>
 #include <deque>
 #include <list>
+#include <memory>
 #include <mutex>
-#include <shared_mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -359,13 +362,13 @@ struct ModSettings {
     std::unordered_set<std::wstring> excludedFoldersLower;
 };
 
-std::shared_mutex g_settingsMutex;
-ModSettings g_settings;
+std::atomic<std::shared_ptr<const ModSettings>> g_settings;
 
 std::atomic<bool> g_unloading{false};
 std::atomic<int> g_hookRefCount{0};
 
 thread_local bool g_inHook = false;
+thread_local int g_copyEngineDepth = 0;
 
 struct HookGuard {
     bool active = false;
@@ -417,6 +420,86 @@ std::wstring NormalizeDosPath(std::wstring_view raw) {
         result.pop_back();
     }
     return result;
+}
+
+void ResolveSubstDrive(std::wstring& path) {
+    if (path.size() < 2 || path[1] != L':') {
+        return;
+    }
+
+    wchar_t drive[3] = {path[0], L':', L'\0'};
+    wchar_t target[512];
+    DWORD len =
+        QueryDosDeviceW(drive, target, static_cast<DWORD>(std::size(target)));
+    if (len == 0) {
+        return;
+    }
+
+    std::wstring_view mapped(target);
+    constexpr std::wstring_view kDosPrefix = L"\\??\\";
+    if (mapped.starts_with(kDosPrefix)) {
+        mapped.remove_prefix(kDosPrefix.size());
+    }
+
+    // A normal volume maps to \Device\HarddiskVolume..., which is not a DOS
+    // path. Only subst drives map to another DOS path such as D:\folder.
+    if (mapped.size() < 2 || mapped[1] != L':') {
+        return;
+    }
+
+    std::wstring resolved(mapped);
+    if (path.size() > 2) {
+        if (resolved.back() != L'\\' && path[2] != L'\\') {
+            resolved.push_back(L'\\');
+        }
+        resolved.append(path.substr(2));
+    }
+    path = NormalizeDosPath(resolved);
+}
+
+bool BuildAttributeLookupPath(LPCWSTR input, std::wstring& outPath) {
+    wchar_t stackBuf[MAX_PATH];
+    DWORD len = GetFullPathNameW(input, MAX_PATH, stackBuf, nullptr);
+    if (len == 0) {
+        outPath = NormalizeDosPath(input);
+    } else if (len < MAX_PATH) {
+        outPath = NormalizeDosPath(std::wstring_view(stackBuf, len));
+    } else {
+        std::wstring dynBuf(len, L'\0');
+        DWORD len2 = GetFullPathNameW(input, len, dynBuf.data(), nullptr);
+        if (len2 == 0 || len2 >= len) {
+            return false;
+        }
+        outPath = NormalizeDosPath(std::wstring_view(dynBuf.data(), len2));
+    }
+
+    if (outPath.empty()) {
+        return false;
+    }
+    ResolveSubstDrive(outPath);
+    return !outPath.empty();
+}
+
+bool GetDirectoryPathFromHandle(HANDLE hDir, std::wstring& outPath);
+
+bool TryGetFinalDosPath(const std::wstring& path,
+                        bool followReparsePoints,
+                        std::wstring& outPath) {
+    DWORD flags = FILE_FLAG_BACKUP_SEMANTICS;
+    if (!followReparsePoints) {
+        flags |= FILE_FLAG_OPEN_REPARSE_POINT;
+    }
+
+    HANDLE handle = CreateFileW(
+        path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, flags, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    bool ok = GetDirectoryPathFromHandle(handle, outPath);
+    CloseHandle(handle);
+    return ok;
 }
 
 bool IsPathAllowedByScope(const std::wstring& path, const ModSettings& cfg) {
@@ -494,24 +577,30 @@ std::mutex g_cacheMutex;
 std::list<LruNode> g_cacheList;
 std::unordered_map<std::wstring, std::list<LruNode>::iterator> g_cacheMap;
 
-bool CacheLookup(const std::wstring& keyLower,
-                 DWORD ttlMs,
-                 ULONGLONG& outTime) {
+enum class CacheLookupResult {
+    Miss,
+    Fresh,
+    Stale,
+};
+
+CacheLookupResult CacheLookup(const std::wstring& keyLower,
+                              DWORD ttlMs,
+                              ULONGLONG& outTime) {
     std::lock_guard<std::mutex> lock(g_cacheMutex);
     auto it = g_cacheMap.find(keyLower);
     if (it == g_cacheMap.end()) {
-        return false;
-    }
-
-    ULONGLONG now = GetTickCount64();
-    if (now - it->second->value.cachedAtMs > ttlMs) {
-        return false;
+        return CacheLookupResult::Miss;
     }
 
     // Move to front (most recently used)
     g_cacheList.splice(g_cacheList.begin(), g_cacheList, it->second);
     outTime = it->second->value.newestTime;
-    return true;
+
+    ULONGLONG now = GetTickCount64();
+    if (now - it->second->value.cachedAtMs > ttlMs) {
+        return CacheLookupResult::Stale;
+    }
+    return CacheLookupResult::Fresh;
 }
 
 void CachePut(const std::wstring& keyLower,
@@ -1049,9 +1138,8 @@ std::deque<std::pair<std::wstring, std::wstring>> g_workerQueue;
 std::unordered_set<std::wstring> g_workerPending;
 HANDLE g_workerThread = nullptr;
 
-ModSettings CopySettings() {
-    std::shared_lock<std::shared_mutex> lock(g_settingsMutex);
-    return g_settings;
+std::shared_ptr<const ModSettings> GetSettings() {
+    return g_settings.load(std::memory_order_acquire);
 }
 
 void EnqueueBackgroundLookup(const std::wstring& path,
@@ -1091,7 +1179,13 @@ DWORD WINAPI BackgroundWorkerProc(LPVOID) {
             g_workerQueue.pop_front();
         }
 
-        ModSettings cfg = CopySettings();
+        auto cfgPtr = GetSettings();
+        if (!cfgPtr) {
+            std::lock_guard<std::mutex> lock(g_workerMutex);
+            g_workerPending.erase(job.second);
+            continue;
+        }
+        const ModSettings& cfg = *cfgPtr;
         ULONGLONG resolved = 0;
         bool gotValue = false;
 
@@ -1151,17 +1245,66 @@ void StopWorkerThread() {
 // Directory buffer patching logic
 // ---------------------------------------------------------------------------
 
+bool BufferHasPatchableDirectory(PVOID fileInformation,
+                                 ULONG_PTR bytesReturned,
+                                 size_t nameOffset) {
+    BYTE* base = static_cast<BYTE*>(fileInformation);
+    size_t offset = 0;
+
+    while (offset + sizeof(DirInfoPrefix) <= bytesReturned) {
+        auto* entry = reinterpret_cast<DirInfoPrefix*>(base + offset);
+        ULONG nextOffset = entry->NextEntryOffset;
+
+        if ((entry->FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            size_t nameBytes = entry->FileNameLength;
+            if (nameBytes >= sizeof(wchar_t) &&
+                (nameBytes % sizeof(wchar_t)) == 0 &&
+                offset + nameOffset + nameBytes <= bytesReturned) {
+                std::wstring_view name(reinterpret_cast<const wchar_t*>(
+                                           base + offset + nameOffset),
+                                       nameBytes / sizeof(wchar_t));
+                if (name != L"." && name != L"..") {
+                    return true;
+                }
+            }
+        }
+
+        if (nextOffset == 0) {
+            break;
+        }
+        if (offset + nextOffset <= offset) {
+            break;
+        }
+        offset += nextOffset;
+    }
+
+    return false;
+}
+
 void PatchDirectoryBuffer(HANDLE fileHandle,
                           PVOID fileInformation,
                           ULONG_PTR bytesReturned,
                           FILE_INFORMATION_CLASS infoClass) {
+    if (g_copyEngineDepth > 0) {
+        return;
+    }
+
     size_t nameOffset = GetFileNameOffset(static_cast<ULONG>(infoClass));
     if (nameOffset == 0 || !fileInformation ||
         bytesReturned < sizeof(DirInfoPrefix)) {
         return;
     }
 
-    ModSettings cfg = CopySettings();
+    if (!BufferHasPatchableDirectory(fileInformation, bytesReturned,
+                                     nameOffset)) {
+        return;
+    }
+
+    auto cfgPtr = GetSettings();
+    if (!cfgPtr) {
+        return;
+    }
+    const ModSettings& cfg = *cfgPtr;
 
     std::wstring parentPath;
     if (!GetDirectoryPathFromHandle(fileHandle, parentPath)) {
@@ -1207,9 +1350,13 @@ void PatchDirectoryBuffer(HANDLE fileHandle,
 
                     std::wstring keyLower = ToLower(fullPath);
                     ULONGLONG newest = 0;
-                    bool found = CacheLookup(keyLower, cfg.cacheTtlMs, newest);
+                    CacheLookupResult cacheResult =
+                        CacheLookup(keyLower, cfg.cacheTtlMs, newest);
+                    bool found = cacheResult != CacheLookupResult::Miss;
 
-                    if (!found) {
+                    if (cacheResult == CacheLookupResult::Stale) {
+                        EnqueueBackgroundLookup(fullPath, keyLower);
+                    } else if (!found) {
                         ULONGLONG elapsed = GetTickCount64() - callStartMs;
                         bool backingOff =
                             GetTickCount64() <
@@ -1353,22 +1500,48 @@ BOOL WINAPI GetFileAttributesExW_Hook(LPCWSTR lpFileName,
         return ok;
     }
 
-    ModSettings cfg = CopySettings();
+    if (g_copyEngineDepth > 0) {
+        return ok;
+    }
+
+    auto cfgPtr = GetSettings();
+    if (!cfgPtr) {
+        return ok;
+    }
+    const ModSettings& cfg = *cfgPtr;
     if ((data->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 &&
         !cfg.followReparsePoints) {
         return ok;
     }
 
-    // Cache-only lookup here so single-attribute queries never add I/O latency.
-    wchar_t fullPath[MAX_PATH];
-    DWORD fullLen = GetFullPathNameW(lpFileName, MAX_PATH, fullPath, nullptr);
-    std::wstring norm =
-        NormalizeDosPath((fullLen > 0 && fullLen < MAX_PATH)
-                             ? std::wstring_view(fullPath, fullLen)
-                             : std::wstring_view(lpFileName));
-    std::wstring keyLower = ToLower(norm);
+    std::wstring lookupPath;
+    if (!BuildAttributeLookupPath(lpFileName, lookupPath)) {
+        return ok;
+    }
+    if (!IsPathAllowedByScope(lookupPath, cfg)) {
+        return ok;
+    }
+
+    std::wstring keyLower = ToLower(lookupPath);
     ULONGLONG newest = 0;
-    if (CacheLookup(keyLower, cfg.cacheTtlMs, newest) && newest > 0) {
+    CacheLookupResult cacheResult =
+        CacheLookup(keyLower, cfg.cacheTtlMs, newest);
+    if (cacheResult == CacheLookupResult::Miss) {
+        std::wstring finalPath;
+        if (TryGetFinalDosPath(lookupPath, cfg.followReparsePoints,
+                               finalPath) &&
+            ToLower(finalPath) != keyLower) {
+            lookupPath = std::move(finalPath);
+            keyLower = ToLower(lookupPath);
+            cacheResult = CacheLookup(keyLower, cfg.cacheTtlMs, newest);
+        }
+    }
+
+    if (cacheResult == CacheLookupResult::Stale) {
+        EnqueueBackgroundLookup(lookupPath, keyLower);
+    }
+
+    if (cacheResult != CacheLookupResult::Miss && newest > 0) {
         ULONGLONG origWrite = FileTimeToU64(data->ftLastWriteTime);
         if (newest > origWrite) {
             data->ftLastWriteTime.dwLowDateTime = static_cast<DWORD>(newest);
@@ -1424,11 +1597,87 @@ void LoadSettings() {
         cfg.excludedFoldersLower.insert(ToLower(val.get()));
     }
 
-    {
-        std::unique_lock<std::shared_mutex> lock(g_settingsMutex);
-        g_settings = std::move(cfg);
-    }
+    g_settings.store(std::make_shared<const ModSettings>(std::move(cfg)),
+                     std::memory_order_release);
     CacheClear();
+}
+
+bool IsExplorerProcess() {
+    wchar_t path[MAX_PATH];
+    DWORD len = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) {
+        return false;
+    }
+    std::wstring_view full(path, len);
+    size_t slash = full.find_last_of(L"\\/");
+    std::wstring_view name =
+        slash == std::wstring_view::npos ? full : full.substr(slash + 1);
+    return CompareStringOrdinal(name.data(), static_cast<int>(name.size()),
+                                L"explorer.exe", -1, TRUE) == CSTR_EQUAL;
+}
+
+using CRecursiveFolderOperation_t = HRESULT(WINAPI*)(void* pThis);
+CRecursiveFolderOperation_t CRecursiveFolderOperation_Prepare_Original;
+CRecursiveFolderOperation_t CRecursiveFolderOperation_Do_Original;
+
+HRESULT WINAPI CRecursiveFolderOperation_Prepare_Hook(void* pThis) {
+    HookGuard guard;
+    int previous = g_copyEngineDepth;
+    if (guard.active) {
+        g_copyEngineDepth = previous + 1;
+    }
+    HRESULT hr = CRecursiveFolderOperation_Prepare_Original(pThis);
+    g_copyEngineDepth = previous;
+    return hr;
+}
+
+HRESULT WINAPI CRecursiveFolderOperation_Do_Hook(void* pThis) {
+    HookGuard guard;
+    int previous = g_copyEngineDepth;
+    if (guard.active) {
+        g_copyEngineDepth = previous + 1;
+    }
+    HRESULT hr = CRecursiveFolderOperation_Do_Original(pThis);
+    g_copyEngineDepth = previous;
+    return hr;
+}
+
+void HookExplorerCopyEngine() {
+    if (!IsExplorerProcess()) {
+        return;
+    }
+
+    HMODULE windowsStorage = LoadLibraryExW(L"windows.storage.dll", nullptr,
+                                            LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!windowsStorage) {
+        Wh_Log(
+            L"windows.storage.dll not loaded; Explorer copies keep displayed "
+            L"dates");
+        return;
+    }
+
+    // windows.storage.dll
+    WindhawkUtils::SYMBOL_HOOK windowsStorageHooks[] = {
+        {
+            {LR"(public: long __cdecl CRecursiveFolderOperation::Prepare(void))"},
+            &CRecursiveFolderOperation_Prepare_Original,
+            CRecursiveFolderOperation_Prepare_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual long __cdecl CRecursiveFolderOperation::Do(void))"},
+            &CRecursiveFolderOperation_Do_Original,
+            CRecursiveFolderOperation_Do_Hook,
+            true,
+        },
+    };
+
+    if (!WindhawkUtils::HookSymbols(windowsStorage, windowsStorageHooks,
+                                    ARRAYSIZE(windowsStorageHooks))) {
+        Wh_Log(
+            L"Copy-engine symbols unavailable; Explorer copies keep displayed "
+            L"dates");
+    }
 }
 
 }  // namespace
@@ -1481,6 +1730,8 @@ BOOL Wh_ModInit() {
                                            &GetFileAttributesExW_Original);
         }
     }
+
+    HookExplorerCopyEngine();
 
     return TRUE;
 }
