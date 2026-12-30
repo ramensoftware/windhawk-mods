@@ -422,18 +422,64 @@ FrameworkElement FindChildByClassName(FrameworkElement element, PCWSTR className
     });
 }
 
-bool IsSecondaryTaskbar(XamlRoot xamlRoot) {
-    FrameworkElement controlCenterButton = nullptr;
+FrameworkElement FindSystemTrayFrame(FrameworkElement xamlRootContent) {
+    if (!xamlRootContent) return nullptr;
 
-    FrameworkElement child = xamlRoot.Content().try_as<FrameworkElement>();
-    if (child &&
-        (child = FindChildByClassName(child, L"SystemTray.SystemTrayFrame")) &&
-        (child = FindChildByName(child, L"SystemTrayFrameGrid")) &&
-        (child = FindChildByName(child, L"ControlCenterButton"))) {
-        controlCenterButton = child;
+    // On newer Windows builds, the tray is hosted by an item in the taskbar
+    // frame's repeater rather than being a direct descendant of the XamlRoot.
+    if (winrt::get_class_name(xamlRootContent) == L"Taskbar.TaskbarFrame") {
+        auto child = FindChildByName(xamlRootContent, L"RootGrid");
+        if (!child) return nullptr;
+
+        child = FindChildByName(child, L"TaskbarFrameRepeater");
+        if (!child) return nullptr;
+
+        FrameworkElement systemTrayFrame = nullptr;
+        EnumerateChildren(child, [&systemTrayFrame](FrameworkElement item) {
+            if (winrt::get_class_name(item) != L"Taskbar.TaskbarExtensionElement") {
+                return false;
+            }
+
+            auto extensionElement = item.try_as<ContentControl>();
+            if (!extensionElement) return false;
+
+            auto content = extensionElement.Content().try_as<FrameworkElement>();
+            if (!content || winrt::get_class_name(content) != L"SystemTray.SystemTrayFrame") {
+                return false;
+            }
+
+            systemTrayFrame = content;
+            return true;
+        });
+        return systemTrayFrame;
     }
-    if (!controlCenterButton) return false;
-    return controlCenterButton.ActualWidth() < 5;
+
+    return FindChildByClassName(xamlRootContent, L"SystemTray.SystemTrayFrame");
+}
+
+bool IsSecondaryTaskbar(XamlRoot xamlRoot) {
+    if (!xamlRoot) return false;
+
+    auto content = xamlRoot.Content().try_as<FrameworkElement>();
+    auto child = FindSystemTrayFrame(content);
+    if (!child ||
+        !(child = FindChildByName(child, L"SystemTrayFrameGrid")) ||
+        !(child = FindChildByName(child, L"ControlCenterButton")) ||
+        !(child = FindChildByClassName(child, L"Windows.UI.Xaml.Controls.Grid")) ||
+        !(child = FindChildByName(child, L"ContentPresenter")) ||
+        !(child = FindChildByClassName(child, L"Windows.UI.Xaml.Controls.ItemsPresenter"))) {
+        // Unknown layouts should not cause the taskbar to be suppressed.
+        return false;
+    }
+
+    // Secondary taskbars don't populate the system-icons presenter.
+    if (VisualTreeHelper::GetChildrenCount(child) == 0) return true;
+
+    auto systemIconsPanel = EnumerateChildren(child, [](FrameworkElement item) {
+        return !!item.try_as<Panel>();
+    });
+    
+    return systemIconsPanel && VisualTreeHelper::GetChildrenCount(systemIconsPanel) == 0;
 }
 
 // Simplified text creation helper
