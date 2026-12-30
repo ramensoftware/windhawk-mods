@@ -806,6 +806,11 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
     try {
         const auto xamlRoot = taskbarRepeater.XamlRoot();
         if (!xamlRoot) return;
+
+        // Track secondary taskbars even while their numbers are disabled, so
+        // RefreshAllTaskbars can reach them when the setting is enabled.
+        RegisterRepeater(taskbarRepeater);
+
         if (!ShouldShowOnAllTaskbars() && IsSecondaryTaskbar(xamlRoot)) return;
         
         // Clean up any tracked roots that are no longer valid
@@ -831,8 +836,6 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
 
         Wh_Log(L"UpdateAllTaskbarNumbers: Found %zu taskbar buttons (%s)",
                buttons.size(), isVertical ? L"vertical" : L"horizontal");
-
-        RegisterRepeater(taskbarRepeater);
 
         // Clean up buttons no longer present
         std::unordered_set<FrameworkElement> currentButtons;
@@ -937,10 +940,6 @@ void WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis) {
 
         auto taskListButtonElement = taskListButtonIUnknown.as<FrameworkElement>();
         if (!taskListButtonElement) return;
-
-        if (auto xamlRoot = taskListButtonElement.XamlRoot()) {
-            if (!ShouldShowOnAllTaskbars() && IsSecondaryTaskbar(xamlRoot)) return;
-        }
 
         auto parent = VisualTreeHelper::GetParent(taskListButtonElement).as<FrameworkElement>();
         if (!parent || parent.Name() != L"TaskbarFrameRepeater") return;
