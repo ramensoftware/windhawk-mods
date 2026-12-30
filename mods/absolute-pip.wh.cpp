@@ -3,8 +3,8 @@
 // @name            Absolute PiP
 // @description     Automatically pin browser Picture-in-Picture video windows across all Windows 11 virtual desktops (Chromium browsers, Firefox, and Mullvad)
 // @version         1.1.0
-// @author          domainmaster909-coder
-// @github          https://github.com/domainmaster909-coder
+// @author          madebykushagra
+// @github          https://github.com/madebykushagra
 // @include         windhawk.exe
 // @compilerOptions -lole32 -luuid -ldwmapi -lshell32
 // ==/WindhawkMod==
