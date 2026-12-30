@@ -714,6 +714,11 @@ MonoIcon BuildMonoIcon(const Image& image) {
 
 /// The original provides the parts that keep their own look: a body that's already mono and, if wanted, the badge
 Image ColorizeMonoIcon(const MonoIcon& icon, const Image& original, bool isBlack, bool keepBadgeColor) {
+    if (icon.isMonoBody) {
+        // The badge matches the body, which keeps its own shade
+        isBlack = Median(CollectLumas(original, [&](int x, int y) { return !IsSet(icon.badge, x, y); }), 1) < 0.5f;
+    }
+
     const DWORD color = isBlack ? 0x000000 : 0xFFFFFF;
     Image result(icon.opacity.width, icon.opacity.height);
 
@@ -1169,10 +1174,20 @@ void ResendIcon(const TrackedIcon& tracked) {
     Shell_NotifyIconW(NIM_MODIFY, &data);
 }
 
-void RefreshIcons() {
+template <typename Filter>
+void RefreshIcons(Filter isIncluded) {
     // Resending an icon changes g_trackedIcons
     const std::vector<TrackedIcon> icons = g_trackedIcons;
-    std::ranges::for_each(icons, ResendIcon);
+
+    for (const TrackedIcon& icon : icons) {
+        if (isIncluded(icon)) {
+            ResendIcon(icon);
+        }
+    }
+}
+
+void RefreshIcons() {
+    RefreshIcons([](const TrackedIcon&) { return true; });
 }
 
 void ApplySearchResults() {
@@ -1184,12 +1199,12 @@ void ApplySearchResults() {
     }
 
     for (ExeSearchResult& result : results) {
-        g_exeIcons[std::move(result.search)] = std::move(result.icons);
+        g_exeIcons[result.search] = std::move(result.icons);
     }
 
-    if (!results.empty()) {
-        RefreshIcons();
-    }
+    RefreshIcons([&](const TrackedIcon& icon) {
+        return std::ranges::any_of(results, [&](const ExeSearchResult& result) { return result.search.exePath == icon.exePath; });
+    });
 }
 
 // =========================================================================
