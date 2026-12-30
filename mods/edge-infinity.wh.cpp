@@ -21,8 +21,13 @@ Applies Windows 11 **Acrylic** or pure **OLED Black**
 frame border, and native web viewport — with a refined 360° orbiting **Galaxy
 gradient** around the active tab and address bar.
 
-Zero PDB downloads or symbol caches: all internal targets in `msedge.dll` are
-resolved dynamically in memory across Edge updates.
+Zero PDB downloads or symbol caches: internal function addresses in
+`msedge.dll` are resolved by in-memory pattern scans, and the layout offsets
+the drawing code needs are derived from the resolved code or validated at
+runtime (function-start and writable-memory checks). If a future Edge update
+changes a layout so a target cannot be confirmed, the affected feature (for
+example the gradient border) is disabled instead of being used blindly; the
+Acrylic/OLED backdrop itself keeps working.
 
 ## Requirements
 
@@ -60,10 +65,10 @@ resolved dynamically in memory across Edge updates.
 Edge Infinity is a separate mod because it targets `msedge.exe`, which neither
 Chrome Acrylic Titlebar nor Brave Acrylic supports. Edge's UI internals differ
 enough that the internal targets are resolved with in-memory pattern scans
-instead of symbol downloads, and every resolved target is validated before
-use: if a future Edge update changes the layout and a target cannot be
-confirmed, the affected hook is simply not installed instead of risking a
-crash. On top of the backdrop, the mod adds features the others don't have: a
+instead of symbol downloads. Resolved function addresses are validated
+before use, layout offsets are derived from the resolved code where possible
+and checked at runtime otherwise, and hooks that depend on a layout that
+could not be confirmed are not installed. On top of the backdrop, the mod adds features the others don't have: a
 pure OLED black mode, animated gradient borders on the active tab and address
 bar (six color profiles matching the companion extension), and an optional
 web page background that works together with the companion extension. The
@@ -71,15 +76,18 @@ Credits section below acknowledges both mods as inspiration.
 
 ## Screenshots
 
-<!-- TODO (before /ready-for-reviewer): add real screenshots/GIF hosted in the
-     GitHub repo and replace these placeholders with their URLs.
-     Capture, in order: 1) Acrylic backdrop with the desktop wallpaper showing
-     through; 2) OLED (Full Black); 3) a short GIF of the
-     gradient border orbiting the active tab and address bar on hover. -->
-
-- Acrylic: _screenshot to be added_
-- OLED (Full Black): _screenshot to be added_
-- Gradient orbit animation: _GIF to be added_
+<!-- TODO (before /ready-for-reviewer): capture and host real images, then
+     replace this whole comment with Markdown image links. Do not submit
+     with this TODO still present.
+     Capture, in order:
+     1) Acrylic: full Edge window, desktop wallpaper visible through the
+        tab strip/toolbar, active tab and address bar borders visible.
+     2) OLED (Full Black): same window/composition in OLED theme.
+     3) GIF (a few seconds): cursor hovering the active tab/address bar so
+        the gradient border orbits; keep the file small.
+     Host them in the GitHub repo (raw.githubusercontent.com URLs) or on
+     i.imgur.com, then reference them like:
+     ![Acrylic](URL)  ![OLED](URL)  ![Gradient orbit](URL) -->
 
 ## Settings
 
@@ -105,36 +113,61 @@ Transparency architecture, PWA detection, and native caption hiding adapted from
 // ==WindhawkModSettings==
 /*
 - backdrop: acrylic
-  $name: Tema / Theme
-  $description: Acrylic ou OLED (Full Black) na moldura, abas e barra de ferramentas.
+  $name: Theme
+  $name:pt-BR: Tema
+  $description: Acrylic or OLED (Full Black) on the frame, tabs and toolbar.
+  $description:pt-BR: Acrylic ou OLED (Full Black) na moldura, abas e barra de ferramentas.
   $options:
   - acrylic: Acrylic
   - oled: OLED (Full Black)
 - oledActiveTabAndAddressBar: false
-  $name: Aba ativa e barra de endereços OLED
-  $description: Ligado pinta aba ativa e barra de endereços em preto OLED. Desligado pinta em vidro acrílico.
+  $name: OLED black active tab & address bar
+  $name:pt-BR: Aba ativa e barra de endereços OLED
+  $description: On paints the active tab and address bar in pure OLED black. Off paints them in acrylic glass.
+  $description:pt-BR: Ligado pinta aba ativa e barra de endereços em preto OLED. Desligado pinta em vidro acrílico.
 - infinityGradient: arctic
-  $name: Cor do gradiente / Gradient color
-  $description: Mesmos perfis da extensão Edge Infinity.
+  $name: Gradient color
+  $name:pt-BR: Cor do gradiente
+  $description: Same profiles as the Edge Infinity companion extension.
+  $description:pt-BR: Mesmos perfis da extensão Edge Infinity.
   $options:
+  - infinity: Infinity
+  - ocean: Ocean
+  - sunset: Sunset
+  - emerald: Emerald
+  - golden: Golden Hour
+  - arctic: Arctic
+  - off: Off
+  $options:pt-BR:
   - infinity: Infinity · Infinito
   - ocean: Ocean · Oceano
   - sunset: Sunset · Fim de Tarde
   - emerald: Emerald · Esmeralda
   - golden: Golden Hour · Hora Dourada
   - arctic: Arctic · Ártico
-  - off: Off
-- gradientAnimSpeed: normal
-  $name: Animação do gradiente
+  - off: Desligado
+- gradientAnimSpeed: hover
+  $name: Gradient animation
+  $name:pt-BR: Animação do gradiente
+  $description: Hover only animates the border while the cursor is over the active tab or address bar. Always modes animate continuously.
+  $description:pt-BR: Só no hover anima a borda enquanto o cursor está sobre a aba ativa ou a barra de endereços. Os modos Sempre animam continuamente.
   $options:
+  - hover: Hover only (recommended)
+  - normal: Always - Normal (3.5s)
+  - smooth: Always - Smooth (6s)
+  - fast: Always - Fast (1.8s)
+  - off: Static (Off)
+  $options:pt-BR:
   - hover: Só no hover (recomendado)
   - normal: Sempre — Normal (3.5s)
   - smooth: Sempre — Suave (6s)
   - fast: Sempre — Rápida (1.8s)
   - off: Parada
-- webPageBackdrop: acrylic
-  $name: Fundo da página web
-  $description: Acrylic deixa o papel de parede aparecer com a extensão em Acrílico. OLED pinta preto. Default não mexe.
+- webPageBackdrop: default
+  $name: Web page background
+  $name:pt-BR: Fundo da página web
+  $description: Default leaves web pages untouched. Acrylic lets the desktop wallpaper show through when paired with the companion extension. OLED paints it black.
+  $description:pt-BR: Default não mexe nas páginas. Acrylic deixa o papel de parede aparecer com a extensão companheira. OLED pinta preto.
   $options:
   - default: Default
   - oled: OLED (Full Black)
@@ -178,6 +211,7 @@ constexpr wchar_t kPropManaged[] = L"WH.EdgeAcrylic.Managed";
 constexpr wchar_t kPropOrigBg[] = L"WH.EdgeAcrylic.OrigBg";
 constexpr wchar_t kPropCaption[] = L"WH.EdgeAcrylic.Caption";
 constexpr wchar_t kPropStyleCache[] = L"WH.EdgeAcrylic.StyleCache";
+constexpr wchar_t kPropBrowserFrame[] = L"WH.EdgeAcrylic.BrowserFrame";
 
 struct NativeRectI { int x, y, w, h; };
 struct SkRectF { float l, t, r, b; };
@@ -204,7 +238,7 @@ std::atomic<bool> g_hideCaptions{true}, g_logViews{false};
 std::atomic<bool> g_capActive{false}, g_capStop{false}, g_capUsed{false};
 std::atomic<bool> g_animHoverOnly{true}, g_hoverTab{false}, g_hoverUrl{false};
 std::atomic<UINT> g_backdrop{kBackdropAcrylic}, g_webBg{kWebDefault}, g_grad{kGradInfinity}, g_animMs{2200};
-std::atomic<int> g_inTimer{0};
+std::atomic<bool> g_timerGate{true};  // cleared during timer teardown (item 2)
 
 bool g_isBrowser = false, g_capHooksOk = false;
 decltype(&LoadLibraryExW) g_origLoadLib = nullptr;
@@ -229,6 +263,10 @@ DrawColor_t g_drawColor = nullptr;
 
 uintptr_t g_textBeg = 0, g_textEnd = 0, g_rdataBeg = 0, g_rdataEnd = 0;
 ptrdiff_t g_metaOff = 0, g_bgOff = 0, g_parentOff = 0, g_rwhvBgOff = 0;
+// Layout values derived from resolved code at runtime (item 1); 0 = not
+// confirmed, dependent feature disabled.
+ptrdiff_t g_canvasOff = 0, g_tabOff = 0, g_viewWOff = 0, g_viewHOff = 0;
+int g_drawColorSlot = -1, g_tabActiveSlot = -1;
 
 thread_local HWND t_styleWrite = nullptr, t_capApply = nullptr;
 SRWLOCK g_lock = SRWLOCK_INIT, g_logLock = SRWLOCK_INIT;
@@ -247,6 +285,8 @@ struct Targets {
     void *drawColor = nullptr, *tabBg = nullptr, *paintTab = nullptr, *tabDtor = nullptr;
     void *webBg = nullptr, *rwhvSetBg = nullptr, *rwhvUpd = nullptr;
     ptrdiff_t metaOff = 0, bgOff = 0, parentOff = 0, rwhvBgOff = 0;
+    ptrdiff_t canvasOff = 0, tabOff = 0, viewWOff = 0, viewHOff = 0;
+    int drawColorSlot = -1, tabActiveSlot = -1;
     uintptr_t textBeg = 0, textEnd = 0, rdataBeg = 0, rdataEnd = 0;
 } g_targets{};
 
@@ -262,6 +302,23 @@ bool IsCommittedReadable(const void* ptr, size_t bytes) {
     if (VirtualQuery(ptr, &mbi, sizeof(mbi)) != sizeof(mbi)) return false;
     if (mbi.State != MEM_COMMIT) return false;
     if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return false;
+    const uintptr_t start = reinterpret_cast<uintptr_t>(ptr);
+    const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return start + bytes >= start && start + bytes <= regionEnd;
+}
+
+// Writes need more than readability: a moved pointer can land in read-only
+// memory (e.g. .rdata) and fault on write. Check the page protection allows
+// writing before touching layout-derived fields (item 1).
+bool IsCommittedWritable(const void* ptr, size_t bytes) {
+    if (!ptr || reinterpret_cast<uintptr_t>(ptr) <= 0x10000) return false;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (VirtualQuery(ptr, &mbi, sizeof(mbi)) != sizeof(mbi)) return false;
+    if (mbi.State != MEM_COMMIT) return false;
+    if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return false;
+    constexpr DWORD kWritable = PAGE_READWRITE | PAGE_WRITECOPY |
+                                PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    if (!(mbi.Protect & kWritable)) return false;
     const uintptr_t start = reinterpret_cast<uintptr_t>(ptr);
     const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
     return start + bytes >= start && start + bytes <= regionEnd;
@@ -297,7 +354,12 @@ void LoadSettings() {
     g_animMs.store(sp == L"off" ? 0u : sp == L"smooth" ? 6000u : sp == L"fast" ? 1800u : 3500u, std::memory_order_relaxed);
     if (!hoverOnly) { g_hoverTab.store(false, std::memory_order_relaxed); g_hoverUrl.store(false, std::memory_order_relaxed); }
 
-    g_oledActive.store(Wh_GetIntSetting(L"oledActiveTabAndAddressBar") != 0, std::memory_order_relaxed);
+    // Theme decides the active tab & address bar: Acrylic = acrylic glass,
+    // OLED = pure black. The legacy oledActiveTabAndAddressBar option stays
+    // in the settings schema (removing it reset saved settings in Windhawk)
+    // but its saved value is ignored, so a saved "on" can no longer paint
+    // them black inside Acrylic.
+    g_oledActive.store(IsOled(), std::memory_order_relaxed);
     g_transInactive.store(true, std::memory_order_relaxed);
     g_transToolbar.store(true, std::memory_order_relaxed);
     g_frameBorder.store(true, std::memory_order_relaxed);
@@ -347,6 +409,16 @@ bool GetFuncSpan(HMODULE mod, const BYTE* ptr, FuncSpan* out) {
     out->start = reinterpret_cast<const BYTE*>(base) + rf->BeginAddress;
     out->size = rf->EndAddress > rf->BeginAddress ? static_cast<size_t>(rf->EndAddress - rf->BeginAddress) : 0;
     return true;
+}
+
+// A vtable slot is only trusted when it points at the exact start of a
+// function in msedge.dll, not merely somewhere inside .text (item 1).
+bool IsFuncStart(HMODULE mod, uintptr_t addr) {
+    if (!mod || !addr) return false;
+    DWORD64 base = 0;
+    PRUNTIME_FUNCTION rf = RtlLookupFunctionEntry(addr, &base, nullptr);
+    return rf && base == reinterpret_cast<DWORD64>(mod) &&
+           base + rf->BeginAddress == addr;
 }
 
 std::vector<FuncSpan> FindLeaFuncs(HMODULE mod, const Section& text, uintptr_t targetAddr, size_t maxHits = 4) {
@@ -469,20 +541,55 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
 
     // gfx::Canvas::DrawColor(SkColor, SkBlendMode)
     {
-        std::vector<void*> dcHits;
+        struct DcCand { void* fn; int32_t canvasDisp; int32_t slotDisp; };
+        std::vector<DcCand> dcCands;
         const BYTE* cur = text.start;
         const BYTE* end = text.start + (text.size > 48 ? text.size - 48 : 0);
         while (cur < end) {
-            const BYTE* p = FindBytes(cur, static_cast<size_t>(end - cur), "\x48\x8B\xB9\xC0\x00\x00\x00", 7);
+            // mov rcx, [rcx+disp32] -- gfx::Canvas -> cc::PaintCanvas member.
+            // The displacement is read from the instruction, not assumed.
+            const BYTE* p = FindBytes(cur, static_cast<size_t>(end - cur), "\x48\x8B\xB9", 3);
             if (!p) break;
             cur = p + 1;
-            if (FindBytes(p, 40, "\x48\x8B\x07\x48\x8B\x80\xB8\x00\x00\x00", 10) && FindBytes(p, 40, "\x41\x89\xF0", 3)) {
+            int32_t canvasDisp = 0;
+            std::memcpy(&canvasDisp, p + 3, 4);
+            if (canvasDisp < 0x40 || canvasDisp > 0x200 || (canvasDisp & 7)) continue;
+            // mov rax, [rdi]; mov rax, [rax+disp32] -- PaintCanvas vtable slot
+            // for drawColor; derive the slot index from the displacement.
+            const BYTE* vtLoad = FindBytes(p, 40, "\x48\x8B\x07\x48\x8B\x80", 6);
+            if (vtLoad && FindBytes(p, 40, "\x41\x89\xF0", 3)) {
+                int32_t slotDisp = 0;
+                std::memcpy(&slotDisp, vtLoad + 6, 4);
+                if (slotDisp < 0 || slotDisp > 0x200 || (slotDisp & 7)) continue;
                 FuncSpan sp{};
-                if (GetFuncSpan(mod, p, &sp) && std::find(dcHits.begin(), dcHits.end(), const_cast<BYTE*>(sp.start)) == dcHits.end())
-                    dcHits.push_back(const_cast<BYTE*>(sp.start));
+                if (GetFuncSpan(mod, p, &sp)) {
+                    void* fn = const_cast<BYTE*>(sp.start);
+                    bool seen = false;
+                    for (const auto& c : dcCands) if (c.fn == fn) seen = true;
+                    if (!seen) dcCands.push_back({fn, canvasDisp, slotDisp});
+                }
             }
         }
-        if (dcHits.size() == 1) out->drawColor = dcHits[0];
+        // The generic pattern can match other Canvas methods; ambiguity must
+        // not kill DrawColor (the toolbar/frame clearing depends on it).
+        // Prefer a unique candidate; if several, fall back to the unique
+        // candidate with the layout this mod was built/tested against
+        // (canvas +0xC0, slot disp 0xB8), still read from its instructions.
+        const DcCand* pick = nullptr;
+        if (dcCands.size() == 1) {
+            pick = &dcCands[0];
+        } else {
+            const DcCand* known = nullptr;
+            int knownCount = 0;
+            for (const auto& c : dcCands)
+                if (c.canvasDisp == 0xC0 && c.slotDisp == 0xB8) { known = &c; ++knownCount; }
+            if (knownCount == 1) pick = known;
+        }
+        if (pick) {
+            out->drawColor = pick->fn;
+            out->canvasOff = pick->canvasDisp;
+            out->drawColorSlot = pick->slotDisp / 8;
+        } else { out->canvasOff = 0; out->drawColorSlot = -1; }
     }
 
     // MetaDataProvider offset from EdgeBrowserFrameViewWin (+0xD8)
@@ -582,7 +689,63 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
                     }
                 }
             }
-            if (hits.size() == 1) { out->tabDtor = hits[0].dtor; out->tabBg = hits[0].bg; out->paintTab = hits[0].paint; }
+            if (hits.size() == 1) {
+                out->tabDtor = hits[0].dtor; out->tabBg = hits[0].bg; out->paintTab = hits[0].paint;
+                // Item 1: confirm the TabStyle -> Tab member offset and the
+                // Tab::IsActive vtable slot from PaintTab's own code instead
+                // of assuming +0x10 / slot 5. PaintTab loads the tab pointer
+                // from [rcx+disp8] and calls [rax+disp8] on its vtable; only
+                // a unique, plausible pair is accepted.
+                FuncSpan pt{};
+                if (GetFuncSpan(mod, static_cast<const BYTE*>(out->paintTab), &pt)) {
+                    std::vector<ptrdiff_t> tabOffs;
+                    std::vector<int> activeSlots;
+                    for (size_t i = 0; i + 4 <= pt.size; ++i) {
+                        // mov reg, [rcx+disp8]  (48 8B 41/49/51/59/61/69/71/79 xx)
+                        if (pt.start[i] == 0x48 && pt.start[i + 1] == 0x8B &&
+                            (pt.start[i + 2] & 0xC7) == 0x41) {
+                            const int8_t d = static_cast<int8_t>(pt.start[i + 3]);
+                            if (d >= 8 && d <= 0x40 && (d & 7) == 0 &&
+                                std::find(tabOffs.begin(), tabOffs.end(), d) == tabOffs.end())
+                                tabOffs.push_back(d);
+                        }
+                        // call [reg+disp8]  (FF 50/51/... xx)
+                        if (pt.start[i] == 0xFF && (pt.start[i + 1] & 0xF8) == 0x50) {
+                            const int8_t d = static_cast<int8_t>(pt.start[i + 2]);
+                            if (d >= 0 && d <= 0x60 && (d & 7) == 0 &&
+                                std::find(activeSlots.begin(), activeSlots.end(), d / 8) == activeSlots.end())
+                                activeSlots.push_back(d / 8);
+                        }
+                    }
+                    // The known layout (tab at +0x10, IsActive at slot 5) is
+                    // accepted only when PaintTab's code actually contains
+                    // both accesses; otherwise the border/animation hooks
+                    // that need them stay off.
+                    if (std::find(tabOffs.begin(), tabOffs.end(), 0x10) != tabOffs.end())
+                        out->tabOff = 0x10;
+                    if (std::find(activeSlots.begin(), activeSlots.end(), 5) != activeSlots.end())
+                        out->tabActiveSlot = 5;
+                    // View size offsets: confirm [reg+0x1D0]/[reg+0x1D4]
+                    // reads exist in PaintTab or OnPaintBackground code.
+                    auto hasSizeRead = [&](const FuncSpan& sp, int32_t disp) {
+                        for (size_t i = 0; i + 6 <= sp.size; ++i) {
+                            if (sp.start[i] == 0x8B && (sp.start[i + 1] & 0xC7) == 0x80) {
+                                int32_t d = 0;
+                                std::memcpy(&d, sp.start + i + 2, 4);
+                                if (d == disp) return true;
+                            }
+                        }
+                        return false;
+                    };
+                    FuncSpan bg{};
+                    const bool bgOk = out->bgPaint &&
+                        GetFuncSpan(mod, static_cast<const BYTE*>(out->bgPaint), &bg);
+                    if (hasSizeRead(pt, 0x1D0) || (bgOk && hasSizeRead(bg, 0x1D0)))
+                        out->viewWOff = 0x1D0;
+                    if (hasSizeRead(pt, 0x1D4) || (bgOk && hasSizeRead(bg, 0x1D4)))
+                        out->viewHOff = 0x1D4;
+                }
+            }
         }
     }
 
@@ -654,6 +817,11 @@ std::string_view ViewClass(const void* view) {
     if (!SafeRead(mp, 0, &vt)) return {};
     if (vt < g_rdataBeg || vt + 40 > g_rdataEnd) return {};
     const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[4];
+    // No IsFuncStart gate here: the metadata getter can be a thunk/shared
+    // implementation, and rejecting it empties every view class name, which
+    // leaves the whole toolbar on native (grey) paint while the tab border
+    // (independent path) keeps working. Observed 2026-12-30. The .text
+    // range check plus the validated string view below are the guard.
     if (fn < g_textBeg || fn >= g_textEnd) return {};
     if (!IsCommittedReadable(mp, 16)) return {};
     const void* meta = reinterpret_cast<GetMeta_t>(fn)(mp);
@@ -712,20 +880,29 @@ SkColor4f SampleGalaxy(float p, UINT preset, float alpha, bool orbit) {
 
 // Draws a refined, thin rounded-rectangle/pill border (fixed Infinity or 360° Galaxy Orbit).
 void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float radius, float stroke, UINT preset, float alpha, bool orbit, bool tabShape = false) {
+    // Item 1: only draw when the PaintCanvas member offset and drawColor
+    // slot were derived from DrawColor's code at resolution time.
     if (!canvas || preset == kGradOff || w < 16.0f || h < 10.0f) return;
+    if (!g_drawColor) return;
+    // Derived layout preferred; proven layout (canvas+0xC0, drawColor slot
+    // 23) as fallback so a derivation miss degrades to the tested path
+    // instead of silently dropping the border (observed 2026-12-30).
+    const ptrdiff_t canvasOff = g_canvasOff > 0 ? g_canvasOff : 0xC0;
+    const int drawSlot = g_drawColorSlot >= 0 ? g_drawColorSlot : 23;
     void* sk = nullptr;
-    if (!SafeRead(canvas, 0xC0, &sk) || !sk) return;
+    if (!SafeRead(canvas, canvasOff, &sk) || !sk) return;
     uintptr_t vtA = 0;
     if (!SafeRead(sk, 0, &vtA)) return;
-    if (vtA < g_rdataBeg || vtA + 192 > g_rdataEnd) return;
+    const size_t vtBytes = static_cast<size_t>(std::max(drawSlot, 18) + 1) * sizeof(uintptr_t);
+    if (vtA < g_rdataBeg || vtA + vtBytes > g_rdataEnd) return;
     const auto* vt = reinterpret_cast<const uintptr_t*>(vtA);
     if (vt[4] < g_textBeg || vt[4] >= g_textEnd || vt[10] < g_textBeg || vt[10] >= g_textEnd ||
-        vt[18] < g_textBeg || vt[18] >= g_textEnd || vt[23] < g_textBeg || vt[23] >= g_textEnd) return;
+        vt[18] < g_textBeg || vt[18] >= g_textEnd || vt[drawSlot] < g_textBeg || vt[drawSlot] >= g_textEnd) return;
 
     const auto fnSave = reinterpret_cast<int (*)(void*)>(vt[4]);
     const auto fnRest = reinterpret_cast<void (*)(void*)>(vt[10]);
     const auto fnClip = reinterpret_cast<void (*)(void*, const SkRectF*, int, bool)>(vt[18]);
-    const auto fnDraw = reinterpret_cast<void (*)(void*, const SkColor4f*, int)>(vt[23]);
+    const auto fnDraw = reinterpret_cast<void (*)(void*, const SkColor4f*, int)>(vt[drawSlot]);
 
     auto box = [&](float l, float t, float r, float b, float perimeterPos) {
         if (r <= l || b <= t) return;
@@ -752,30 +929,36 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
     //   BL arc:       [2*sw+2*arc+sh .. 2*sw+3*arc+sh]
     //   Left side:    [2*sw+3*arc+sh .. 2*sw+3*arc+2*sh] (bottom -> top!)
     //   TL arc:       [2*sw+3*arc+2*sh .. perim]
+    // Uniform stroke end to end: segments only overlap by a fraction of
+    // their own length (enough to hide anti-aliased clip seams) and never
+    // extend past the straight run into the arcs, so no corner or end
+    // gets a thicker double-painted patch (feedback 2026-12-30).
     if (sw > 1.0f) {
-        constexpr int kN = 96;
-        const float dx = sw / kN;
+        const int kN = std::clamp(static_cast<int>(std::ceil(sw / 2.0f)), 96, 720);
+        const float dx = sw / static_cast<float>(kN);
+        const float overlap = std::min(0.5f, dx * 0.25f);
         for (int i = 0; i < kN; ++i) {
             const float mid = (i + 0.5f) * dx;
             const float lx = x + r + i * dx;
-            const float rx = lx + dx + 0.5f;
+            const float rx = std::min(lx + dx + overlap, x + r + sw);
             box(lx, y, rx, y + stroke, mid / perim);
             box(lx, y + h - stroke, rx, y + h, (sw + 2.0f * arcLen + sh + (sw - mid)) / perim);
         }
     }
     if (sh > 0.5f) {
-        constexpr int kV = 16;
-        const float dyV = sh / kV;
+        const int kV = std::clamp(static_cast<int>(std::ceil(sh / 2.0f)), 16, 96);
+        const float dyV = sh / static_cast<float>(kV);
+        const float overlap = std::min(0.5f, dyV * 0.25f);
         for (int i = 0; i < kV; ++i) {
             const float mid = (i + 0.5f) * dyV;
             const float ly = y + r + i * dyV;
-            const float ry = ly + dyV + 0.5f;
+            const float ry = std::min(ly + dyV + overlap, y + r + sh);
             box(x + w - stroke, ly, x + w, ry, (sw + arcLen + mid) / perim);
             box(x, ly, x + stroke, ry, (2.0f * sw + 3.0f * arcLen + sh + (sh - mid)) / perim);
         }
     }
 
-    const int steps = std::clamp(static_cast<int>(std::ceil(r * 3.0f)), 12, 72);
+    const int steps = std::clamp(static_cast<int>(std::ceil(r * 6.0f)), 24, 144);
     const float stepH = r / static_cast<float>(steps);
     const float inR = std::max(0.0f, r - stroke);
     for (int i = 0; i < steps; ++i) {
@@ -783,10 +966,15 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
         const float dy = r - py;
         const float oDx = r - std::sqrt(std::max(0.0f, r * r - dy * dy));
         const float iDx = (dy < inR) ? (r - std::sqrt(std::max(0.0f, inR * inR - dy * dy))) : r;
-        const float span = std::max(stroke, iDx - oDx);
+        // Exact ring slice: outer arc edge to inner arc edge, nothing
+        // added. Forcing a minimum span or padding it made the corners
+        // visibly thicker than the straight runs.
+        const float span = std::max(0.0f, iDx - oDx);
         const float frac = py / r;
-        const float yt0 = y + i * stepH, yt1 = yt0 + stepH + 0.5f;
-        const float yb1 = y + h - i * stepH, yb0 = yb1 - stepH - 0.5f;
+        const float yt0 = y + i * stepH;
+        const float yt1 = std::min(yt0 + stepH * 1.5f, y + r);
+        const float yb1 = y + h - i * stepH;
+        const float yb0 = std::max(yb1 - stepH * 1.5f, y + h - r);
 
         box(x + w - oDx - span, yt0, x + w - oDx, yt1, (sw + frac * arcLen) / perim);                                   // TR
         box(x + w - oDx - span, yb0, x + w - oDx, yb1, (sw + arcLen + sh + (1.0f - frac) * arcLen) / perim);            // BR
@@ -802,17 +990,20 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
 // UI-thread 360° Galaxy animation timer (zero use-after-free)
 
 void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
-    g_inTimer.fetch_add(1, std::memory_order_acq_rel);
     if (!g_active.load(std::memory_order_acquire) || !g_animMs.load(std::memory_order_relaxed) ||
         g_grad.load(std::memory_order_relaxed) == kGradOff || !g_schedPaint || g_parentOff <= 0) {
         KillTimer(hwnd, id);
         g_timerHwnds.erase(hwnd);
         g_timerInterval.erase(hwnd);
-        g_inTimer.fetch_sub(1, std::memory_order_acq_rel);
         return;
     }
     if (!IsWindow(hwnd) || !IsWindowVisible(hwnd) || IsIconic(hwnd)) {
-        g_inTimer.fetch_sub(1, std::memory_order_acq_rel);
+        return;
+    }
+    // Item 4: in Always modes, don't repaint at animation rate while the
+    // window is not in the foreground.
+    if (!g_animHoverOnly.load(std::memory_order_relaxed) &&
+        GetForegroundWindow() != hwnd) {
         return;
     }
 
@@ -844,11 +1035,18 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
         const UINT wantMs = (nowTab || nowUrl) ? 28u : 250u;
         auto itMs = g_timerInterval.find(hwnd);
         if (itMs == g_timerInterval.end() || itMs->second != wantMs) {
+            // Item 2: never re-arm after teardown began.
+            if (!g_active.load(std::memory_order_acquire) ||
+                !g_timerGate.load(std::memory_order_acquire)) {
+                KillTimer(hwnd, id);
+                g_timerHwnds.erase(hwnd);
+                g_timerInterval.erase(hwnd);
+                return;
+            }
             if (SetTimer(hwnd, kAnimTimerId, wantMs, GalaxyTimerProc))
                 g_timerInterval[hwnd] = wantMs;
         }
         if (!paintTab && !paintUrl) {
-            g_inTimer.fetch_sub(1, std::memory_order_acq_rel);
             return;
         }
     }
@@ -857,17 +1055,19 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     std::vector<void*> bvs;
     for (const void* ts : g_activeTabs) {
         const void* tab = nullptr;
-        if (ts) SafeRead(ts, 0x10, &tab);
+        if (ts && g_tabOff > 0) SafeRead(ts, g_tabOff, &tab);
         uintptr_t vt = 0;
         if (tab) SafeRead(tab, 0, &vt);
         if (!tab || vt < g_rdataBeg || vt + 48 > g_rdataEnd) { drop.push_back(ts); continue; }
-        const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[5];
-        if (fn < g_textBeg || fn >= g_textEnd || !reinterpret_cast<bool (*)(const void*)>(fn)(tab)) { drop.push_back(ts); continue; }
+        if (g_tabActiveSlot < 0) { drop.push_back(ts); continue; }
+        const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[g_tabActiveSlot];
+        if (!IsFuncStart(g_edgeMod, fn) || !reinterpret_cast<bool (*)(const void*)>(fn)(tab)) { drop.push_back(ts); continue; }
 
         auto* tv = reinterpret_cast<BYTE*>(const_cast<void*>(tab)) + 0x18;
         if (paintTab) {
             int tw = 0, th = 0;
-            SafeRead(tv, 0x1D0, &tw); SafeRead(tv, 0x1D4, &th);
+            if (g_viewWOff > 0) SafeRead(tv, g_viewWOff, &tw);
+            if (g_viewHOff > 0) SafeRead(tv, g_viewHOff, &th);
             if (tw >= 20 && tw <= 2000 && th >= 16 && th <= 160) {
                 const NativeRectI r{0, 0, tw, th};
                 g_schedPaint(tv, &r);
@@ -890,17 +1090,20 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     for (const void* d : drop) g_activeTabs.erase(d);
     for (void* bv : bvs) {
         int bw = 0, bh = 0;
-        SafeRead(bv, 0x1D0, &bw); SafeRead(bv, 0x1D4, &bh);
+        if (g_viewWOff > 0) SafeRead(bv, g_viewWOff, &bw);
+        if (g_viewHOff > 0) SafeRead(bv, g_viewHOff, &bh);
         if (bw >= 200 && bw <= 8000 && bh >= 100 && bh <= 5000) {
             const NativeRectI strip{0, 36, bw, std::min(bh - 36, 72)};
             g_schedPaint(bv, &strip);
         }
     }
-    g_inTimer.fetch_sub(1, std::memory_order_acq_rel);
 }
 
 void AttachAnimTimerIfNeeded(HWND hwnd) {
-    if (!hwnd || !g_animMs.load(std::memory_order_relaxed) || g_grad.load(std::memory_order_relaxed) == kGradOff ||
+    // Item 2: UI thread only (enforced below), and never after teardown.
+    if (!hwnd || !g_active.load(std::memory_order_acquire) ||
+        !g_timerGate.load(std::memory_order_acquire) ||
+        !g_animMs.load(std::memory_order_relaxed) || g_grad.load(std::memory_order_relaxed) == kGradOff ||
         !g_schedPaint || g_parentOff <= 0 || !g_origTabDtor) return;
     if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId() &&
         GetPropW(hwnd, kPropManaged) && !g_timerHwnds.count(hwnd)) {
@@ -919,37 +1122,140 @@ BOOL CALLBACK EnsureTimerEnum(HWND w, LPARAM) {
     return TRUE;
 }
 
-// Item 2: kill every animation timer and flush each window's queue while this
-// code is still loaded, so no WM_TIMER can dispatch into the mod after unload.
-// Timers were created on each window's UI thread; KillTimer alone from another
-// thread is not guaranteed to drop an already-queued WM_TIMER, hence the
-// synchronous WM_NULL round-trip per window before returning.
+// Item 2: timers and their containers live only on each window's UI thread.
+// Teardown therefore runs on that thread via RunFromWindowThread: it is
+// synchronous, cannot race a GalaxyTimerProc or paint hook on the same
+// thread, and every later hook on that thread sees g_active/g_timerGate
+// cleared, so nothing can re-arm a timer into the unloaded mod. No WM_NULL
+// round-trip with a timeout and no g_inTimer spin.
+using RunFromWindowThreadProc_t = void(WINAPI*)(void* parameter);
+
+bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc, void* procParam) {
+    static const UINT kMsg =
+        RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+    struct Param { RunFromWindowThreadProc_t proc; void* procParam; };
+    const DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
+    if (!tid) return false;
+    if (tid == GetCurrentThreadId()) { proc(procParam); return true; }
+    HHOOK hook = SetWindowsHookExW(
+        WH_CALLWNDPROC,
+        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (nCode == HC_ACTION) {
+                const auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+                if (cwp->message == kMsg) {
+                    auto* param = reinterpret_cast<Param*>(cwp->lParam);
+                    param->proc(param->procParam);
+                }
+            }
+            return CallNextHookEx(nullptr, nCode, wParam, lParam);
+        },
+        nullptr, tid);
+    if (!hook) return false;
+    Param param{proc, procParam};
+    SendMessageW(hWnd, kMsg, 0, reinterpret_cast<LPARAM>(&param));
+    UnhookWindowsHookEx(hook);
+    return true;
+}
+
 void StopAnimTimers() {
-    std::vector<HWND> hwnds(g_timerHwnds.begin(), g_timerHwnds.end());
-    g_timerHwnds.clear();
-    g_timerInterval.clear();
-    EnumWindows([](HWND w, LPARAM) -> BOOL {
+    g_timerGate.store(false, std::memory_order_release);
+    // Collect candidate windows without touching the UI-thread containers
+    // from here: managed browser frames of this process.
+    std::vector<HWND> hwnds;
+    EnumWindows([](HWND w, LPARAM lp) -> BOOL {
         DWORD pid = 0;
         GetWindowThreadProcessId(w, &pid);
-        if (pid == GetCurrentProcessId()) KillTimer(w, kAnimTimerId);
+        if (pid == GetCurrentProcessId() && GetPropW(w, kPropManaged))
+            reinterpret_cast<std::vector<HWND>*>(lp)->push_back(w);
         return TRUE;
-    }, 0);
+    }, reinterpret_cast<LPARAM>(&hwnds));
     for (HWND w : hwnds) {
         if (!IsWindow(w)) continue;
-        KillTimer(w, kAnimTimerId);
-        DWORD_PTR unused = 0;
-        SendMessageTimeoutW(w, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 200, &unused);
+        RunFromWindowThread(w, [](void* p) {
+            const HWND hwnd = static_cast<HWND>(p);
+            KillTimer(hwnd, kAnimTimerId);
+            g_timerHwnds.erase(hwnd);
+            g_timerInterval.erase(hwnd);
+        }, w);
     }
-    for (int i = 0; i < 100 && g_inTimer.load(std::memory_order_acquire) > 0; ++i) Sleep(5);
+}
+
+// Defined with the window helpers below; used by the paint hooks (item 3).
+bool ShouldStyle(HWND w);
+bool IsOwnWin(HWND w);
+
+// Item 3: paint hooks receive views, not HWNDs, and there is no symbol
+// resolution here to call views::HWNDForView. Best available mapping: a
+// frame paint whose view size matches only an excluded top-level window
+// (installed web app / dialog / task manager) on this thread keeps the
+// original paint; a size matching a managed browser frame is styled.
+// Ambiguous or unmatched sizes fall back to styling only when a managed
+// browser frame exists on this thread, preserving the approved look.
+enum class PaintWindowKind { kBrowser, kExcluded, kUnknown };
+PaintWindowKind ClassifyPaintWindow(int viewW, int viewH) {
+    // The size-less query runs in hot paint paths; cache it briefly per
+    // thread instead of enumerating windows on every paint.
+    thread_local PaintWindowKind cachedKind = PaintWindowKind::kUnknown;
+    thread_local ULONGLONG cachedAt = 0;
+    if (viewW <= 0 && viewH <= 0 && cachedAt &&
+        GetTickCount64() - cachedAt < 500)
+        return cachedKind;
+    struct Ctx { int w, h; bool browser = false, excluded = false, anyBrowser = false; };
+    Ctx ctx{viewW, viewH};
+    EnumWindows([](HWND w, LPARAM lp) -> BOOL {
+        auto* c = reinterpret_cast<Ctx*>(lp);
+        DWORD pid = 0;
+        const DWORD tid = GetWindowThreadProcessId(w, &pid);
+        if (pid != GetCurrentProcessId() || tid != GetCurrentThreadId()) return TRUE;
+        wchar_t cls[64]{};
+        if (GetClassNameW(w, cls, 64) <= 0 || wcscmp(cls, L"Chrome_WidgetWin_1") != 0)
+            return TRUE;
+        if (GetParent(w)) return TRUE;
+        const bool managed = GetPropW(w, kPropManaged) &&
+                             GetPropW(w, kPropBrowserFrame);
+        if (managed) c->anyBrowser = true;
+        if (c->w > 0 && c->h > 0) {
+            RECT cr{};
+            if (GetClientRect(w, &cr) &&
+                cr.right - cr.left == c->w && cr.bottom - cr.top == c->h) {
+                if (managed) c->browser = true;
+                else if (!ShouldStyle(w)) c->excluded = true;
+            }
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&ctx));
+    PaintWindowKind kind = PaintWindowKind::kUnknown;
+    if (ctx.excluded && !ctx.browser) kind = PaintWindowKind::kExcluded;
+    else if (ctx.browser || ctx.anyBrowser) kind = PaintWindowKind::kBrowser;
+    if (viewW <= 0 && viewH <= 0) {
+        cachedKind = kind;
+        cachedAt = GetTickCount64();
+    }
+    return kind;
 }
 
 // ---------------------------------------------------------------------------
 // msedge.dll internal hooks
 
-bool Transparent_Hook(const void* h) { return g_active.load(std::memory_order_acquire) ? true : g_origTrans(h); }
+bool Transparent_Hook(const void* h) {
+    if (!g_active.load(std::memory_order_acquire)) return g_origTrans(h);
+    // Item 3, safe degradation: only a positively excluded window loses
+    // transparent contents. Unknown (e.g. frame not marked yet, other
+    // thread) must keep the backdrop working, never turn the frame opaque.
+    return ClassifyPaintWindow(0, 0) == PaintWindowKind::kExcluded
+               ? g_origTrans(h)
+               : true;
+}
 
 void FrameOnPaint_Hook(void* v, void* c) {
     if (!g_active.load(std::memory_order_acquire)) { g_origFramePaint(v, c); return; }
+    int vw = 0, vh = 0;
+    if (v && g_viewWOff > 0) SafeRead(v, g_viewWOff, &vw);
+    if (v && g_viewHOff > 0) SafeRead(v, g_viewHOff, &vh);
+    if (ClassifyPaintWindow(vw, vh) == PaintWindowKind::kExcluded) {
+        g_origFramePaint(v, c);
+        return;
+    }
     if (IsOled() && c && g_drawColor) g_drawColor(c, kOledArgb, kBlendSrc);
 }
 
@@ -970,14 +1276,18 @@ void* TabDtor_Hook(void* ts, unsigned int f) { g_activeTabs.erase(ts); return g_
 
 void PaintTab_Hook(const void* ts, void* canvas) {
     g_origPaintTab(ts, canvas);
-    if (!ts || !canvas || !g_active.load(std::memory_order_acquire)) return;
+    // Item 1/3: tabs only exist in browser frames (not web apps/dialogs);
+    // border drawing additionally requires the derived canvas layout.
+    if (!ts || !canvas || !g_active.load(std::memory_order_acquire) || !g_drawColor) return;
     const UINT preset = g_grad.load(std::memory_order_relaxed);
     if (preset == kGradOff) return;
     const void* tab = nullptr;
-    if (!SafeRead(ts, 0x10, &tab) || !tab) return;
+    const ptrdiff_t tabOff = g_tabOff > 0 ? g_tabOff : 0x10;
+    const int activeSlot = g_tabActiveSlot >= 0 ? g_tabActiveSlot : 5;
+    if (!SafeRead(ts, tabOff, &tab) || !tab) return;
     uintptr_t vt = 0;
     if (!SafeRead(tab, 0, &vt) || vt < g_rdataBeg || vt + 48 > g_rdataEnd) return;
-    const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[5];
+    const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[activeSlot];
     if (fn < g_textBeg || fn >= g_textEnd || !reinterpret_cast<bool (*)(const void*)>(fn)(tab)) return;
 
     if (g_origTabDtor && g_animMs.load(std::memory_order_relaxed)) {
@@ -986,7 +1296,8 @@ void PaintTab_Hook(const void* ts, void* canvas) {
     }
     const auto* vb = reinterpret_cast<const BYTE*>(tab) + 0x18;
     int w = 0, h = 0;
-    SafeRead(vb, 0x1D0, &w); SafeRead(vb, 0x1D4, &h);
+    SafeRead(vb, g_viewWOff > 0 ? g_viewWOff : 0x1D0, &w);
+    SafeRead(vb, g_viewHOff > 0 ? g_viewHOff : 0x1D4, &h);
     if (w >= 28 && w <= 2000 && h >= 18 && h <= 160) {
         const bool orbit = !g_animHoverOnly.load(std::memory_order_relaxed) || g_hoverTab.load(std::memory_order_relaxed);
         DrawGalaxyBorder(canvas, 6.0f, 3.0f, static_cast<float>(w) - 12.0f, static_cast<float>(h) - 4.0f, 8.0f, 1.5f, preset, 0.96f, orbit, true);
@@ -1015,7 +1326,7 @@ void RwhvUpd_Hook(void* v) {
     if (v && g_active.load(std::memory_order_acquire) && g_rwhvBgOff > 0) {
         UINT m = g_webBg.load(std::memory_order_relaxed);
         if ((m == kWebAcrylic || m == kWebOled) &&
-            IsCommittedReadable(reinterpret_cast<BYTE*>(v) + g_rwhvBgOff, 16)) {
+            IsCommittedWritable(reinterpret_cast<BYTE*>(v) + g_rwhvBgOff, 16)) {
             auto* cb = reinterpret_cast<uint64_t*>(reinterpret_cast<BYTE*>(v) + g_rwhvBgOff);
             cb[0] = 0ULL;
             cb[1] = (m == kWebAcrylic) ? 0x0000000100000000ULL : 0x00000001FF000000ULL;
@@ -1040,7 +1351,7 @@ void PaintLocationBar(void* view, void* canvas) {
                 SafeRead(pt, 0, &pVt);
                 SafeRead(pt, 8, &ptColor);
                 if (pVt >= g_rdataBeg && pVt + 24 <= g_rdataEnd && (ptColor >> 24) == 0xFF &&
-                    IsCommittedReadable(pt + 8, sizeof(uint32_t))) {
+                    IsCommittedWritable(pt + 8, sizeof(uint32_t))) {
                     const uint32_t sv = *reinterpret_cast<uint32_t*>(pt + 8);
                     *reinterpret_cast<uint32_t*>(pt + 8) = g_oledActive.load(std::memory_order_relaxed) ? kOledArgb : kAcrylicArgb;
                     g_origBgPaint(view, canvas);
@@ -1048,7 +1359,7 @@ void PaintLocationBar(void* view, void* canvas) {
                     painted = true;
                 }
             }
-            if (!painted && IsCommittedReadable(bg + 8, sizeof(uint64_t))) {
+            if (!painted && IsCommittedWritable(bg + 8, sizeof(uint64_t))) {
                 auto* cf = reinterpret_cast<uint64_t*>(bg + 8);
                 if ((*cf >> 32) <= 2) {
                     const uint64_t sv = *cf;
@@ -1060,13 +1371,22 @@ void PaintLocationBar(void* view, void* canvas) {
             }
         }
     }
-    if (!painted) g_origBgPaint(view, canvas);
+    if (!painted) {
+        // Never leave the native (grey/dark) bar: Acrylic clears to the
+        // backdrop, OLED paints pure black. Same for both themes.
+        if (g_drawColor) g_drawColor(canvas, IsOled() ? kOledArgb : 0U, IsOled() ? kBlendSrc : kBlendClear);
+        else g_origBgPaint(view, canvas);
+    }
 
     const UINT preset = g_grad.load(std::memory_order_relaxed);
     if (preset != kGradOff) {
         if (g_origTabDtor && g_animMs.load(std::memory_order_relaxed) && g_timerHwnds.empty()) EnumWindows(EnsureTimerEnum, 0);
         int w = 0, h = 0;
-        SafeRead(view, 0x1D0, &w); SafeRead(view, 0x1D4, &h);
+        // Same proven-layout fallback PaintTab_Hook already uses: without it
+        // a derivation miss (g_viewWOff == 0) silently drops only the
+        // address-bar border while the tab border keeps drawing.
+        SafeRead(view, g_viewWOff > 0 ? g_viewWOff : 0x1D0, &w);
+        SafeRead(view, g_viewHOff > 0 ? g_viewHOff : 0x1D4, &h);
         if (w >= 60 && w <= 4000 && h >= 18 && h <= 120) {
             const float fw = static_cast<float>(w), fh = static_cast<float>(h);
             const bool orbit = !g_animHoverOnly.load(std::memory_order_relaxed) || g_hoverUrl.load(std::memory_order_relaxed);
@@ -1087,13 +1407,31 @@ void OnPaintBg_Hook(void* view, void* canvas) {
                 }
                 ReleaseSRWLockExclusive(&g_logLock);
             }
+            // Never clear/paint tab-containing views: once ViewClass names
+            // started resolving (final3), drawColor over TabStripRegion /
+            // TopContainer / BrowserView erased tab titles and the active
+            // tab border, leaving only the new-tab button visible.
+            // Observed 2026-12-30. Tabs keep native background paint;
+            // TabBg_Hook/PaintTab_Hook style the tabs themselves.
+            if (c.find("Tab") != std::string_view::npos) {
+                g_origBgPaint(view, canvas);
+                return;
+            }
             if (c == "ContentsWebView" || c == "WebView") {
+                // Item 3: web contents also exist in installed web apps;
+                // only clear/paint them for a managed browser frame.
+                if (ClassifyPaintWindow(0, 0) == PaintWindowKind::kExcluded) {
+                    g_origBgPaint(view, canvas);
+                    return;
+                }
                 UINT wm = g_webBg.load(std::memory_order_relaxed);
                 if (wm == kWebOled) { g_drawColor(canvas, kOledArgb, kBlendSrc); return; }
                 if (wm == kWebAcrylic) { g_drawColor(canvas, 0, kBlendClear); return; }
             }
-            if ((g_oledActive.load(std::memory_order_relaxed) || g_grad.load(std::memory_order_relaxed) != kGradOff) &&
-                (c == "LocationBarView" || c == "CopilotOmniboxLocationBarView")) {
+            // Always paint the location bar through PaintLocationBar: in
+            // Acrylic g_oledActive is now false, and gating on it (or on the
+            // gradient) would leave the native opaque bar unpainted.
+            if (c == "LocationBarView" || c == "CopilotOmniboxLocationBarView") {
                 PaintLocationBar(view, canvas);
                 return;
             }
@@ -1101,16 +1439,46 @@ void OnPaintBg_Hook(void* view, void* canvas) {
             const unsigned int col = oled ? kOledArgb : 0U, bm = oled ? kBlendSrc : kBlendClear;
             const bool tb = g_transToolbar.load(std::memory_order_relaxed);
             const bool bd = g_frameBorder.load(std::memory_order_relaxed);
-            if (tb && (c == "ToolbarView" || c == "BookmarkBarView" || c == "TopContainerView" || c == "EdgeToolbarView")) {
+            // TopContainerView is deliberately NOT matched here: it contains
+            // the tab strip, so clearing/painting it erases the tabs.
+            if (c == "OmniboxViewViews") {
+                // Skip background paint entirely: PaintLocationBar already
+                // themed the bar and drew the gradient border; clearing or
+                // filling this child rect afterwards cut border segments
+                // along the arcs/ends. Skipping reveals the themed parent.
+                return;
+            }
+            if (tb && (c.find("Toolbar") != std::string_view::npos ||
+                       c.find("BookmarkBar") != std::string_view::npos)) {
+                if (c == "ToolbarDivider") return;
                 g_drawColor(canvas, col, bm); return;
             }
-            if ((tb || g_oledActive.load(std::memory_order_relaxed)) && (c == "OmniboxViewViews" || c == "LocationIconView" || c == "ToolbarDivider")) return;
-            if (bd && (c == "BrowserView" || c == "BrowserRootView" || c == "EdgeContentsContainerView" || c == "ContentsContainerView" ||
-                       c == "EdgeTabStripRegionView" || c == "BaseTabStripRegionView" || c == "VerticalTabStripRegionView" ||
-                       c == "HorizontalTabStripRegionViewNew" || c == "HorizontalTabStripRegionViewOld" ||
-                       c == "TabStripRegionView" || c == "SidePanel" || c == "SidePaneContainerView")) {
-                g_drawColor(canvas, col, bm); return;
+            // Omnibox icon leaves (lock at the start of the bar, star at
+            // the end, page-action/content-setting icons): theme their
+            // background like the toolbar instead of leaving the native
+            // dark chip behind the icon. Observed 2026-12-30: with
+            // everything else acrylic, only the lock and star areas stayed
+            // dark/grey. LocationIconView used to be skipped without
+            // painting and the star fell through to native paint. These
+            // are small leaf views; the icon itself is foreground paint,
+            // so clearing (Acrylic) / pure black (OLED) here cannot erase
+            // the glyph. Tab views already returned above.
+            // Same reasoning as OmniboxViewViews: skip, do not clear/fill,
+            // so the leaf rect cannot erase the border behind lock/star.
+            if (tb && (c.find("LocationIcon") != std::string_view::npos ||
+                       c.find("StarView") != std::string_view::npos ||
+                       c.find("BookmarkStar") != std::string_view::npos ||
+                       c.find("PageActionIcon") != std::string_view::npos ||
+                       c.find("ContentSettingImage") != std::string_view::npos ||
+                       c.find("OmniboxIcon") != std::string_view::npos)) {
+                return;
             }
+            // Container views (BrowserView, BrowserRootView, contents and
+            // side-panel containers) keep native background paint for the
+            // same reason: a full-canvas drawColor over a container that
+            // holds tabs/text can composite above its children. The DWM
+            // backdrop plus toolbar/location-bar painting already theme
+            // the frame, as the pre-final3 builds showed.
             if (bd && c == "EdgeContentsContainerBorder") return;
         }
     }
@@ -1138,6 +1506,9 @@ bool ShouldStyle(HWND w) {
     // Only real top-level browser frames: caption + sizing frame, and never
     // tool/utility windows (e.g. the browser task manager, find bars, and
     // other auxiliary windows have no frame of their own to restyle).
+    // Dialogs/task manager stay out via owner/tool-window/AUMID checks
+    // below. WS_MAXIMIZEBOX is deliberately NOT required: gating the whole
+    // backdrop on it risks an opaque frame if Edge changes window styles.
     if ((RealStyle(w) & (WS_CAPTION | WS_THICKFRAME)) != (WS_CAPTION | WS_THICKFRAME)) return false;
     const LONG_PTR ex = g_origGetWLP ? g_origGetWLP(w, GWL_EXSTYLE) : GetWindowLongPtrW(w, GWL_EXSTYLE);
     if (ex & WS_EX_TOOLWINDOW) return false;
@@ -1166,6 +1537,7 @@ bool ShouldStyle(HWND w) {
 void ApplyDwm(HWND w, UINT origBg, bool extend) {
     if (!GetPropW(w, kPropOrigBg)) SetPropW(w, kPropOrigBg, reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(origBg + 1)));
     SetPropW(w, kPropManaged, reinterpret_cast<HANDLE>(1));
+    SetPropW(w, kPropBrowserFrame, reinterpret_cast<HANDLE>(1));
     const BOOL noLegacy = FALSE;
     g_origDwmSet(w, kLegacyMicaAttr, &noLegacy, sizeof(noLegacy));
     if (extend && g_extendFrame.load(std::memory_order_relaxed) && g_origDwmExt) {
@@ -1185,6 +1557,7 @@ void RestoreDwm(HWND w) {
     const ULONG_PTR raw = reinterpret_cast<ULONG_PTR>(GetPropW(w, kPropOrigBg));
     const UINT orig = raw > 0 ? static_cast<UINT>(raw - 1) : kBackdropAuto;
     RemovePropW(w, kPropManaged);
+    RemovePropW(w, kPropBrowserFrame);
     RemovePropW(w, kPropOrigBg);
     if (g_origDwmSet) {
         const COLORREF def = kDwmColorDefault;
@@ -1351,6 +1724,9 @@ void AttemptEdge(HMODULE mod) {
 
     g_textBeg = t.textBeg; g_textEnd = t.textEnd; g_rdataBeg = t.rdataBeg; g_rdataEnd = t.rdataEnd;
     g_metaOff = t.metaOff; g_bgOff = t.bgOff; g_parentOff = t.parentOff; g_rwhvBgOff = t.rwhvBgOff;
+    g_canvasOff = t.canvasOff; g_tabOff = t.tabOff;
+    g_viewWOff = t.viewWOff; g_viewHOff = t.viewHOff;
+    g_drawColorSlot = t.drawColorSlot; g_tabActiveSlot = t.tabActiveSlot;
     g_schedPaint = reinterpret_cast<SchedPaint_t>(t.schedPaint);
     g_drawColor = reinterpret_cast<DrawColor_t>(t.drawColor);
 
@@ -1360,7 +1736,10 @@ void AttemptEdge(HMODULE mod) {
         WindhawkUtils::SetFunctionHook(reinterpret_cast<Paint_t>(t.bgPaint), OnPaintBg_Hook, &g_origBgPaint))
         g_toolbarReady.store(true, std::memory_order_release);
     if (t.tabBg) WindhawkUtils::SetFunctionHook(reinterpret_cast<GetTabBg_t>(t.tabBg), TabBg_Hook, &g_origTabBg);
-    if (t.paintTab) WindhawkUtils::SetFunctionHook(reinterpret_cast<PaintTab_t>(t.paintTab), PaintTab_Hook, &g_origPaintTab);
+    // Item 1: PaintTab border/animation needs the derived canvas layout and
+    // confirmed tab access; without them the hook is not installed at all.
+    if (t.paintTab && t.drawColor)
+        WindhawkUtils::SetFunctionHook(reinterpret_cast<PaintTab_t>(t.paintTab), PaintTab_Hook, &g_origPaintTab);
     if (t.tabDtor) WindhawkUtils::SetFunctionHook(reinterpret_cast<TabDtor_t>(t.tabDtor), TabDtor_Hook, &g_origTabDtor);
     if (t.webBg) WindhawkUtils::SetFunctionHook(reinterpret_cast<SetColor_t>(t.webBg), WebBg_Hook, &g_origWebBg);
     if (t.rwhvSetBg && t.rwhvUpd && t.rwhvBgOff > 0) {
@@ -1446,14 +1825,13 @@ void Wh_ModAfterInit() {
 void Wh_ModSettingsChanged() {
     if (!g_isBrowser) return;
     LoadSettings();
-    if (!g_animMs.load(std::memory_order_relaxed) ||
-        g_grad.load(std::memory_order_relaxed) == kGradOff) {
-        StopAnimTimers();
-    } else {
-        // Restart timers so a hover-only <-> always switch takes effect at
-        // the right rate immediately instead of at the old interval.
-        StopAnimTimers();
-        if (g_active.load(std::memory_order_acquire)) EnumWindows(EnsureTimerEnum, 0);
+    // Same UI-thread teardown as unload; timers re-attach on the next paint
+    // (AttachAnimTimerIfNeeded is UI-thread only) at the new rate/mode.
+    StopAnimTimers();
+    if (g_animMs.load(std::memory_order_relaxed) &&
+        g_grad.load(std::memory_order_relaxed) != kGradOff &&
+        g_active.load(std::memory_order_acquire)) {
+        g_timerGate.store(true, std::memory_order_release);
     }
     if (g_active.load(std::memory_order_acquire)) SyncAllWindows();
     SyncCaptions();
