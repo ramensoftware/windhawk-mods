@@ -2795,11 +2795,17 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
 
         // Defer session restore until the frame's first non-hide ShowWindow so
         // Windows 11 preloaded/dormant Explorer frames do not consume restore.
+        // If already visible after CreateWindowExW (WS_VISIBLE or shown during
+        // create), start restore immediately so the await property cannot get
+        // stuck and exclude the primary window from routing.
         if (IsPrimaryShellProcess() &&
             g_rememberOpenTabs.load(std::memory_order_relaxed) &&
             !g_unloading.load(std::memory_order_seq_cst) &&
             !g_sessionRestoredThisLaunch.load(std::memory_order_acquire)) {
-            SetPropW(hwnd, kAwaitRestoreShowProp, reinterpret_cast<HANDLE>(1));
+            if (IsWindowVisible(hwnd))
+                MaybeStartSessionRestore(hwnd, tHookEnter, findMs, createMs);
+            else
+                SetPropW(hwnd, kAwaitRestoreShowProp, reinterpret_cast<HANDLE>(1));
         }
         return hwnd;
     }
