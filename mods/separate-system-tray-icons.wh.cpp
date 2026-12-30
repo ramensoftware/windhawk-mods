@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              separate-system-tray-icons
 // @name            Separate System Tray Icons
-// @description     Separate Windows 11 tray controls with a Battery flyout, display brightness controls, Project and Cast.
+// @description     Separate Windows 11 Quick Settings into tray buttons, with a Battery flyout, display brightness controls, Project and Cast.
 // @version         2.0.0
 // @author          Asteski
 // @license         GPL-3.0
@@ -8654,16 +8654,16 @@ static std::wstring BatteryPanelText(PCWSTR text) {
     // resource. Existing native PRI/MUI localization always takes priority.
     static constexpr std::pair<PCWSTR,PCWSTR> polish[]{
         {L"Power & battery",L"Zasilanie i bateria"},{L"Power & battery settings",L"Ustawienia zasilania i baterii"},
-        {L"Battery details",L"SzczegÔö£ÔöéÔö╝├®y baterii"},{L"Battery usage",L"UÔö╝ÔòØycie baterii"},
-        {L"Estimated time until fully charged",L"Szacowany czas do peÔö╝├®nego naÔö╝├®adowania"},{L"Battery level",L"Poziom baterii"},
-        {L"Battery health",L"Kondycja baterii"},{L"Current capacity",L"BieÔö╝ÔòØÔöÇ├áca pojemnoÔö╝├©ÔöÇ├º"},
-        {L"Full charge capacity",L"PojemnoÔö╝├©ÔöÇ├º po peÔö╝├®nym naÔö╝├®adowaniu"},{L"Design capacity",L"PojemnoÔö╝├©ÔöÇ├º projektowa"},
-        {L"Cycle count",L"Liczba cykli"},{L"Estimated time remaining",L"Szacowany pozostaÔö╝├®y czas"},
+        {L"Battery details",L"Szczeg├│┼éy baterii"},{L"Battery usage",L"U┼╝ycie baterii"},
+        {L"Estimated time until fully charged",L"Szacowany czas do pe┼énego na┼éadowania"},{L"Battery level",L"Poziom baterii"},
+        {L"Battery health",L"Kondycja baterii"},{L"Current capacity",L"Bie┼╝─àca pojemno┼ø─ç"},
+        {L"Full charge capacity",L"Pojemno┼ø─ç po pe┼énym na┼éadowaniu"},{L"Design capacity",L"Pojemno┼ø─ç projektowa"},
+        {L"Cycle count",L"Liczba cykli"},{L"Estimated time remaining",L"Szacowany pozosta┼éy czas"},
         {L"No battery detected",L"Nie wykryto baterii"},{L"Power report",L"Raport zasilania"},
-        {L"Now",L"Teraz"},{L"Loading",L"Wczytywanie"},{L"Back",L"Wstecz"},{L"Sort by",L"Sortuj wedÔö╝├®ug"},
-        {L"Name",L"Nazwa"},{L"Overall usage",L"Ôö╝├╝ÔöÇ├áczne uÔö╝ÔòØycie"},
-        {L"Open Windows battery usage",L"OtwÔö£Ôöérz zuÔö╝ÔòØycie baterii w ustawieniach Windows"},
-        {L"Windows hasn't provided app battery usage data.",L"Windows nie udostÔöÇ├ûpniÔö╝├® danych o zuÔö╝ÔòØyciu energii przez aplikacje."}};
+        {L"Now",L"Teraz"},{L"Loading",L"Wczytywanie"},{L"Back",L"Wstecz"},{L"Sort by",L"Sortuj wed┼éug"},
+        {L"Name",L"Nazwa"},{L"Overall usage",L"┼ü─àczne u┼╝ycie"},
+        {L"Open Windows battery usage",L"Otw├│rz zu┼╝ycie baterii w ustawieniach Windows"},
+        {L"Windows hasn't provided app battery usage data.",L"Windows nie udost─Öpni┼é danych o zu┼╝yciu energii przez aplikacje."}};
     for(auto const& entry:polish)if(std::wstring_view(text)==entry.first)return entry.second;
     return native;
 }
@@ -9006,7 +9006,11 @@ static void RenderEmbeddedBatteryUsage(std::shared_ptr<EmbeddedBatteryView> cons
         view->Shift(percent,0,7);
         wuc::Grid::SetColumn(percent,2);line.Children().Append(percent);
         wuc::Grid track;track.Height(5);
-        for(double width:{app.percent,100-app.percent}) {wuc::ColumnDefinition column;column.Width({width,wux::GridUnitType::Star});track.ColumnDefinitions().Append(column);}
+        for (double width : {app.percent, 100 - app.percent}) {
+            wuc::ColumnDefinition column;
+            column.Width({width, wux::GridUnitType::Star});
+            track.ColumnDefinitions().Append(column);
+        }
         wuc::Border background;background.Background(MakeIconBrush());background.Opacity(.12);background.CornerRadius({2.5,2.5,2.5,2.5});
         wuc::Grid::SetColumnSpan(background,2);track.Children().Append(background);
         wuc::Border fill;fill.Background(view->root.Resources().Lookup(winrt::box_value(L"BatteryAccent")).as<wuxm::Brush>());fill.CornerRadius({2.5,2.5,2.5,2.5});
@@ -9746,7 +9750,11 @@ static bool ShowEmbeddedBatteryFlyout(wux::FrameworkElement const& target) {
         });
         wuc::MenuFlyout sort;
         for(bool name:{true,false}) {
-            wuc::ToggleMenuFlyoutItem item;item.CornerRadius({4,4,4,4});item.UseSystemFocusVisuals(true);item.Text(BatteryPanelText(name ? L"Name" : L"Overall usage"));item.IsChecked(!name);
+            wuc::ToggleMenuFlyoutItem item;
+            item.CornerRadius({4, 4, 4, 4});
+            item.UseSystemFocusVisuals(true);
+            item.Text(BatteryPanelText(name ? L"Name" : L"Overall usage"));
+            item.IsChecked(!name);
             auto token=item.Click([weak=std::weak_ptr<EmbeddedBatteryView>(view),name,menu=winrt::make_weak(sort)](auto const&,auto const&) {
                 if(g_unloading)return;
                 if(auto v=weak.lock()) {
@@ -12451,7 +12459,15 @@ struct Property {
     Property(wux::FrameworkElement const& element,wux::DependencyProperty const& key):owner(element),property(key) {
         local=owner.ReadLocalValue(key);if(auto expression=owner.GetBindingExpression(key))binding=expression.ParentBinding();
     }
-    void Restore(){if(binding)owner.SetBinding(property,binding);else if(local==wux::DependencyProperty::UnsetValue())owner.ClearValue(property);else owner.SetValue(property,local);}
+    void Restore() {
+        if (binding) {
+            owner.SetBinding(property, binding);
+        } else if (local == wux::DependencyProperty::UnsetValue()) {
+            owner.ClearValue(property);
+        } else {
+            owner.SetValue(property, local);
+        }
+    }
 };
 // Use the installed Control Center types and its own composition asset. The
 // native AsyncSlider owns wheel/drag/keyboard timing; no copied Windows assets.
@@ -12787,7 +12803,16 @@ struct View : std::enable_shared_from_this<View> {
             for(auto& property:saved)property.Restore();
             if(parent && !wuxm::VisualTreeHelper::GetParent(group))parent.Children().InsertAt(std::min(index,parent.Children().Size()),group);
         }
-        saved.clear();group=nullptr;wrapper=nullptr;row=nullptr;asyncValue=nullptr;brightnessPlayer=nullptr;iconStates=nullptr;iconButton=nullptr;slider=nullptr;originalParent={};
+        saved.clear();
+        group = nullptr;
+        wrapper = nullptr;
+        row = nullptr;
+        asyncValue = nullptr;
+        brightnessPlayer = nullptr;
+        iconStates = nullptr;
+        iconButton = nullptr;
+        slider = nullptr;
+        originalParent = {};
     }
     void Remove() {
         removed=true;try{timer.Stop();}catch(...){}RevokeEvents(revokers);RemoveRow();timer=nullptr;
