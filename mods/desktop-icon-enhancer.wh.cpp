@@ -294,6 +294,9 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 - drag_swap: true
   $name: Drag Swaps Icons
   $description: "Dropping an icon on another one swaps the two: only the icon under the cursor moves, to the place the dragged icon came from. Off: the icons in between move one place along, as Windows does in auto-arrange."
+- drag_swap_delay_ms: 500
+  $name: Swap Preview Delay (Milliseconds)
+  $description: "With Drag Swaps Icons, the icon under the cursor slides to the place of the dragged icon only once the cursor has stayed on it this long: passing over icons moves none of them. A drop swaps at once either way. 0 = no delay."
 - drag_slide_ms: 180
   $name: Drag Slide Duration (Milliseconds)
   $description: "How long the icons take to slide aside while dragging (0 = no animation, up to 600)."
@@ -450,6 +453,7 @@ If this mod helps you, consider [buying me a coffee on Ko-fi](https://ko-fi.com/
 #define TIMER_LAYOUT_RESTORE  2009
 #define TIMER_DRAG_ANIM       2010
 #define TIMER_SWAP_STEP       2011
+#define TIMER_SWAP_ARM        2012
 
 struct Settings {
     int  icon_gap;
@@ -503,6 +507,7 @@ struct Settings {
     bool zoom_gpu;
     bool live_drag_push;
     bool drag_swap;
+    int drag_swap_delay_ms;
     int  drag_slide_ms;
     bool block_drag_open_with;
 } g_settings;
@@ -515,6 +520,9 @@ static HWND g_hwndListView  = NULL;
 static int  g_dragItemIdx = -1;
 static int  g_dragVisSlot = -1;
 static int  g_lastDragTargetVisSlot = -1;
+// Swap mode: the target shows the swap (it slides, the shadow goes to it) only
+// once the cursor has stayed on it for drag_swap_delay_ms.
+static bool g_swapPreviewArmed = false;
 // The insertion point of the shell in this drag (LVM_SETINSERTMARK): the
 // preview follows it; without it the nearest slot under the cursor is used.
 static bool g_sawInsertMark = false;
@@ -751,6 +759,7 @@ static void LoadSettings() {
     g_settings.zoom_gpu               = Wh_GetIntSetting(L"zoom_gpu") != 0;
     g_settings.live_drag_push         = Wh_GetIntSetting(L"live_drag_push") != 0;
     g_settings.drag_swap              = Wh_GetIntSetting(L"drag_swap") != 0;
+    g_settings.drag_swap_delay_ms     = ClampInt(Wh_GetIntSetting(L"drag_swap_delay_ms"), 0, 3000);
     g_settings.drag_slide_ms          = ClampInt(Wh_GetIntSetting(L"drag_slide_ms"), 0, 600);
     g_settings.block_drag_open_with   = Wh_GetIntSetting(L"block_drag_open_with") != 0;
     g_renderGeneration++;
@@ -5353,8 +5362,9 @@ static void TargetSlideOffset(int idx, int* dx, int* dy) {
     if (idx == g_dragItemIdx) {
         newSlot = g_lastDragTargetVisSlot;
     } else if (g_settings.drag_swap) {
-        // Swap: only the icon of the target moves, to the place of origin.
-        if (visSlot == g_lastDragTargetVisSlot) newSlot = g_dragVisSlot;
+        // Swap: only the icon of the target moves, to the place of origin,
+        // once the cursor has stayed on it.
+        if (visSlot == g_lastDragTargetVisSlot && g_swapPreviewArmed) newSlot = g_dragVisSlot;
     } else if (g_dragVisSlot < g_lastDragTargetVisSlot) {
         if (visSlot > g_dragVisSlot && visSlot <= g_lastDragTargetVisSlot) newSlot = visSlot - 1;
     } else {
@@ -5461,6 +5471,13 @@ static void StopSlide() {
 static void SetDragTargetSlot(HWND hwndLV, int slot) {
     if (slot >= 0 && slot != g_lastDragTargetVisSlot) {
         g_lastDragTargetVisSlot = slot;
+        if (g_settings.drag_swap) {
+            // Passing over an icon moves nothing: the target slides after the
+            // cursor stays on it (TIMER_SWAP_ARM), or right away with no delay.
+            g_swapPreviewArmed = g_settings.drag_swap_delay_ms <= 0;
+            if (!g_swapPreviewArmed && g_hwndShellView)
+                SetTimer(g_hwndShellView, TIMER_SWAP_ARM, (UINT)g_settings.drag_swap_delay_ms, NULL);
+        }
         RetargetSlide();
         RepaintSlide(hwndLV);
     }
@@ -5525,6 +5542,8 @@ static void EndVisualDragPush() {
     g_dragItemIdx = -1;
     g_dragVisSlot = -1;
     g_lastDragTargetVisSlot = -1;
+    g_swapPreviewArmed = false;
+    if (g_hwndShellView) KillTimer(g_hwndShellView, TIMER_SWAP_ARM);
     g_dragOrigPos.clear();
     g_visualOrder.clear();
 }
@@ -6009,7 +6028,8 @@ static void HoleSpringTo(HWND lv, POINT to) {
 static void HoleTick(HWND lv) {
     if (!g_holeWnd || !g_holeDC) return;
     POINT to;
-    if (g_dropHilite >= 0 || !g_liftWnd || !IsWindowVisible(g_liftWnd) || !SlotBoxScreen(g_lastDragTargetVisSlot, &to)) {
+    int slot = g_settings.drag_swap && !g_swapPreviewArmed ? g_dragVisSlot : g_lastDragTargetVisSlot;
+    if (g_dropHilite >= 0 || !g_liftWnd || !IsWindowVisible(g_liftWnd) || !SlotBoxScreen(slot, &to)) {
         if (g_holeShown) HideHole();
         return;
     }
@@ -6683,6 +6703,60 @@ static void GpuRender(BYTE alpha) {
     if (SUCCEEDED(g_gpuFx->SetOpacity(alpha / 255.0f)) && SUCCEEDED(g_gpuDev->Commit())) g_gpuAlpha = alpha;
 }
 
+// The icon src (side x side, premultiplied BGRA, top-down) scaled to the
+// rectangle (x, y, w, h) of the canvas (W x H, top-down), bilinear, drawn over
+// it. AlphaBlend scales by the nearest pixel, and the icons looked pixelated
+// while they glided; this costs about the same (two pixel lanes per multiply).
+static inline DWORD LerpPx(DWORD a, DWORD b, DWORD w) {        // w: 0..256, the share of b
+    DWORD rb = (((a & 0xFF00FFu) * (256u - w) + (b & 0xFF00FFu) * w) >> 8) & 0xFF00FFu;
+    DWORD ag = (((a >> 8) & 0xFF00FFu) * (256u - w) + ((b >> 8) & 0xFF00FFu) * w) & 0xFF00FF00u;
+    return rb | ag;
+}
+static void BlendScaledBilinear(DWORD* dst, int W, int H, int x, int y, int w, int h, const DWORD* srcPx, int side) {
+    if (!dst || !srcPx || w <= 0 || h <= 0 || side <= 0) return;
+    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
+    int x1 = x + w > W ? W : x + w, y1 = y + h > H ? H : y + h;
+    if (x0 >= x1 || y0 >= y1) return;
+    // 16.16 source coordinate of each destination pixel centre
+    const long long stepX = ((long long)side << 16) / w, stepY = ((long long)side << 16) / h;
+    static thread_local std::vector<int> colIdx, colW;
+    colIdx.resize((size_t)(x1 - x0));
+    colW.resize((size_t)(x1 - x0));
+    for (int dx = x0; dx < x1; dx++) {
+        long long f = (long long)(dx - x) * stepX + stepX / 2 - 32768;
+        if (f < 0) f = 0;
+        int i = (int)(f >> 16);
+        if (i >= side - 1) { i = side - 1; f = (long long)i << 16; }
+        colIdx[(size_t)(dx - x0)] = i;
+        colW[(size_t)(dx - x0)] = (int)((f >> 8) & 255);
+    }
+    for (int dy = y0; dy < y1; dy++) {
+        long long f = (long long)(dy - y) * stepY + stepY / 2 - 32768;
+        if (f < 0) f = 0;
+        int iy = (int)(f >> 16);
+        if (iy >= side - 1) { iy = side - 1; f = (long long)iy << 16; }
+        DWORD wy = (DWORD)((f >> 8) & 255);
+        const DWORD* r0 = srcPx + (size_t)iy * side;
+        const DWORD* r1 = srcPx + (size_t)(iy + 1 < side ? iy + 1 : iy) * side;
+        DWORD* out = dst + (size_t)dy * W;
+        for (int dx = x0; dx < x1; dx++) {
+            int i = colIdx[(size_t)(dx - x0)];
+            DWORD wx = (DWORD)colW[(size_t)(dx - x0)];
+            int i1 = i + 1 < side ? i + 1 : i;
+            DWORD top = LerpPx(r0[i], r0[i1], wx), bot = LerpPx(r1[i], r1[i1], wx);
+            DWORD s = LerpPx(top, bot, wy);
+            DWORD sa = s >> 24;
+            if (sa == 0) continue;
+            DWORD& d = out[dx];
+            if (sa == 255 || d == 0) { d = s; continue; }
+            DWORD k = 255u - sa;
+            DWORD rb = (((d & 0xFF00FFu) * k + 0x800080u) >> 8) & 0xFF00FFu;
+            DWORD ag = (((d >> 8) & 0xFF00FFu) * k + 0x800080u) & 0xFF00FF00u;
+            d = s + (rb | ag);
+        }
+    }
+}
+
 // Draws the frame of now into the canvas and puts it on the window
 // (g_zgDrawLock held).
 static BYTE g_zgLastAlpha = 255;
@@ -6698,6 +6772,13 @@ static void ZoomGlideDrawLocked(BYTE alpha) {
         for (const ZoomGlideItem& it : g_zgItems) {
             if (!it.bmp) continue;
             RECT r = LerpRect(it.from, it.to, k);
+            DIBSECTION ds = {};
+            if (GetObjectW(it.bmp, sizeof(ds), &ds) == sizeof(ds) && ds.dsBm.bmBits && ds.dsBmih.biHeight < 0 &&
+                ds.dsBm.bmWidth == it.side && -ds.dsBmih.biHeight == it.side) {
+                BlendScaledBilinear(g_zgBits, W, H, r.left - g_zgScreen.left, r.top - g_zgScreen.top,
+                                    r.right - r.left, r.bottom - r.top, (const DWORD*)ds.dsBm.bmBits, it.side);
+                continue;
+            }
             HGDIOBJ old = SelectObject(g_zgSrcDC, it.bmp);
             AlphaBlend(g_zgDC, r.left - g_zgScreen.left, r.top - g_zgScreen.top, r.right - r.left, r.bottom - r.top,
                        g_zgSrcDC, 0, 0, it.side, it.side, bf);
@@ -7849,6 +7930,16 @@ static LRESULT DesktopShellViewSubclassInner(HWND hWnd, UINT uMsg, WPARAM wParam
             }
             if (wParam == TIMER_SWAP_STEP) {
                 SwapStep(hWnd);
+                return 0;
+            }
+            if (wParam == TIMER_SWAP_ARM) {
+                KillTimer(hWnd, TIMER_SWAP_ARM);
+                // The cursor stayed on the target: it slides to the place of origin.
+                if (g_isDragging.load() && g_dragVisSlot >= 0 && !g_swapPreviewArmed) {
+                    g_swapPreviewArmed = true;
+                    RetargetSlide();
+                    RepaintSlide(g_hwndListView);
+                }
                 return 0;
             }
             if (wParam == TIMER_LAYOUT_RESTORE) {
@@ -12634,7 +12725,7 @@ static void WINAPI TeardownDesktopWindows(PVOID param) {
     HWND hwndShell = (HWND)param;
     static const UINT_PTR kShellTimers[] = {
         TIMER_INACTIVITY_POLL, TIMER_DIM_FADE, TIMER_INIT_DEFER, TIMER_DRAG_VISUAL,
-        TIMER_LAYOUT_WATCH, TIMER_LAYOUT_SAVE, TIMER_LAYOUT_RESTORE, TIMER_DRAG_ANIM, TIMER_SWAP_STEP,
+        TIMER_LAYOUT_WATCH, TIMER_LAYOUT_SAVE, TIMER_LAYOUT_RESTORE, TIMER_DRAG_ANIM, TIMER_SWAP_STEP, TIMER_SWAP_ARM,
     };
     for (UINT_PTR id : kShellTimers) KillTimer(hwndShell, id);
     SwapClear();
