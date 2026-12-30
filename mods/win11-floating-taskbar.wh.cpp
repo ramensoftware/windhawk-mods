@@ -3322,6 +3322,41 @@ void RequestWindowSync() {
 // Checks left after the last change of the foreground window.
 int g_panelChecks = 0;
 
+// A screen sharing border is an overlay the size of the monitor that lets the
+// mouse through, but Windows takes it for a full screen app and puts the
+// taskbar behind the other windows. NonRudeHWND tells it to ignore a window.
+void IgnoreFullScreenOverlay(HWND hWnd) {
+    constexpr LONG_PTR kOverlayStyle =
+        WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_LAYERED;
+    constexpr WCHAR kNonRudeProp[] = L"NonRudeHWND";
+    RECT rect{};
+    MONITORINFO info{.cbSize = sizeof(info)};
+    if ((GetWindowLongPtrW(hWnd, GWL_EXSTYLE) & kOverlayStyle) !=
+            kOverlayStyle ||
+        !IsWindowVisible(hWnd) || GetPropW(hWnd, kNonRudeProp) ||
+        !GetWindowRect(hWnd, &rect) ||
+        !GetMonitorInfoW(MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST),
+                         &info) ||
+        rect.left > info.rcMonitor.left || rect.top > info.rcMonitor.top ||
+        rect.right < info.rcMonitor.right ||
+        rect.bottom < info.rcMonitor.bottom) {
+        return;
+    }
+    if (!SetPropW(hWnd, kNonRudeProp, reinterpret_cast<HANDLE>(TRUE))) {
+        Wh_Log(L"Failed to mark an overlay: %u", GetLastError());
+        return;
+    }
+    // Windows only looks again when the window changes size. Asynchronous: the
+    // owning process may be busy.
+    LONG width = rect.right - rect.left;
+    LONG height = rect.bottom - rect.top;
+    for (LONG cut : {1, 0}) {
+        SetWindowPos(hWnd, nullptr, 0, 0, width, height - cut,
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE |
+                         SWP_ASYNCWINDOWPOS);
+    }
+}
+
 void CALLBACK WindowEventProc(HWINEVENTHOOK,
                               DWORD event,
                               HWND hWnd,
@@ -3345,6 +3380,7 @@ void CALLBACK WindowEventProc(HWINEVENTHOOK,
         event == EVENT_OBJECT_UNCLOAKED) {
         PlaceBoardAboveDock(hWnd);
         PlaceFlyoutByDock(hWnd);
+        IgnoreFullScreenOverlay(hWnd);
     }
     if (g_hostWnd && (event == EVENT_SYSTEM_FOREGROUND ||
                       event == EVENT_OBJECT_UNCLOAKED)) {
@@ -3373,6 +3409,12 @@ void StartWindowWatch() {
     }
     g_watchingWindows = true;
     // The windows already there.
+    EnumWindows(
+        [](HWND hWnd, LPARAM) CALLBACK -> BOOL {
+            IgnoreFullScreenOverlay(hWnd);
+            return TRUE;
+        },
+        0);
     RequestWindowSync();
 }
 
