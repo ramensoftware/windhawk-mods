@@ -37,11 +37,6 @@ Works alongside [Old This PC Commands](https://windhawk.net/mods/old-this-pc-com
 * Windows 11 26H2 , 25h2 , 24h2 , 23H2
 * Windows 10 1607 , 1709 , 1803
 
-### Note
-
-Unhiding shows the original Windows items which open in the same Control Panel
-window. It doesn't bring back removed applets. For that use other mods
-
 */
 // ==/WindhawkModReadme==
 
