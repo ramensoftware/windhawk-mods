@@ -200,6 +200,7 @@ static const WCHAR kHomeCLSID[] =
 static PVOID g_lastHiddenRedirectWindow = nullptr;
 static thread_local bool g_creatingExplorerWindow = false;
 static thread_local bool g_suppressedDuringCreate = false;
+static thread_local bool g_creatingKnownFrame = false;
 
 static std::atomic<bool> g_rememberOpenTabs{false};
 static std::atomic<bool> g_deduplicateHomeTab{false};
@@ -2921,7 +2922,10 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
 
     // Bypass if Shift is held
     if (GetAsyncKeyState(VK_SHIFT) & 0x8000) {
+        const bool prevKnown = g_creatingKnownFrame;
+        g_creatingKnownFrame = true;
         HWND hwnd = original();
+        g_creatingKnownFrame = prevKnown;
         Wh_Log(L"[CW-DIAG] branch=shift hwnd=%p", hwnd);
         if (hwnd) {
             SetFrameState(hwnd, FRAME_STATE_HANDLED);
@@ -2938,7 +2942,10 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName,
     // First window
     if (!existing) {
         uint64_t tCreateStart = NowQpc();
+        const bool prevKnown = g_creatingKnownFrame;
+        g_creatingKnownFrame = true;
         HWND hwnd = original();
+        g_creatingKnownFrame = prevKnown;
         double createMs = QpcDeltaMs(tCreateStart, NowQpc());
         Wh_Log(L"[CW-DIAG] branch=first hwnd=%p isPrimary=%d remember=%d restored=%d create=%.1fms style=0x%lX ex=0x%lX vis=%d",
                hwnd, IsPrimaryShellProcess() ? 1 : 0,
@@ -3058,6 +3065,7 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
             const bool awaitingRestore = (state == FRAME_STATE_AWAIT_RESTORE);
             const bool preloadedUnknown =
                 (state == FRAME_STATE_UNSEEN) &&
+                !g_creatingKnownFrame &&
                 !IsHiddenRedirectWindow(hWnd) &&
                 IsPrimaryShellProcess();
             if (awaitingRedirect || preloadedUnknown) {
