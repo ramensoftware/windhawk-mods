@@ -29,7 +29,7 @@
 // @description:vi  Mở thư mục dưới dạng tab trong cửa sổ File Explorer Windows 11 hiện có và chuyển sang tab đang mở thay vì tạo bản sao.
 // @description:zh-CN 在现有的 Windows 11 文件资源管理器窗口中以标签页打开文件夹，并聚焦已打开的标签页而不是重复创建。
 // @description:zh-TW 在現有的 Windows 11 檔案總管視窗中以分頁開啟資料夾，並聚焦已開啟的分頁而非重複建立。
-// @version         2.0.4
+// @version         2.0.7
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @license         MIT
@@ -981,33 +981,33 @@ Opens Windows 11 File Explorer folders as tabs inside an existing Explorer windo
   $name:zh-CN: "排除的文件夹路径"
   $name:zh-TW: "排除的資料夾路徑"
   $description: Folder paths used by the filter mode above (always open in a new window in exclude mode, or only route into tabs in include mode).
-  $description:ar: "مسارات المجلدات (مسار واحد لكل إدخال) التي يجب فتحها دائماً في نافذة جديدة بدلاً من علامة تبويب."
-  $description:cs: "Cesty složek (jedna na položku), které se mají vždy otevírat v novém okně místo na kartě."
-  $description:da: "Mappestier (én pr. post), der altid skal åbnes i et nyt vindue i stedet for en fane."
-  $description:de: "Ordnerpfade (einer pro Eintrag), die immer in einem neuen Fenster statt in einem Tab geöffnet werden."
-  $description:el: "Διαδρομές φακέλων (μία ανά καταχώριση) που θα ανοίγουν πάντα σε νέο παράθυρο αντί για καρτέλα."
-  $description:es: "Rutas de carpetas (una por entrada) que siempre deben abrirse en una ventana nueva."
-  $description:fr: "Chemins de dossiers (un par entrée) devant toujours s'ouvrir dans une nouvelle fenêtre."
-  $description:hi: "फ़ोल्डर पथ (प्रति प्रविष्टि एक) जो हमेशा टैब के बजाय नई विंडो में खुलेंगे।"
-  $description:hr: "Putanje mapa (jedna po unosu) koje se uvijek otvaraju u novom prozoru umjesto u kartici."
-  $description:hu: "Mappaútvonalak (egy bejegyzésenként), amelyek mindig új ablakban nyíljanak meg."
-  $description:id: "Jalur folder (satu per entri) yang harus selalu dibuka di jendela baru."
-  $description:it: "Percorsi di cartelle (uno per voce) che devono aprirsi sempre in una nuova finestra."
-  $description:ja: "タブではなく常に新しいウィンドウで開くフォルダー パス (1 項目につき 1 つ)。"
-  $description:ko: "탭 대신 항상 새 창에서 열 폴더 경로(항목당 하나)입니다."
-  $description:nl: "Mappaden (één per invoer) die altijd in een nieuw venster moeten openen."
-  $description:pl: "Ścieżki folderów (po jednej na wpis), które zawsze mają otwierać się w nowym oknie."
-  $description:pt-BR: "Caminhos de pastas (um por entrada) que devem sempre abrir em uma nova janela."
-  $description:ro: "Căi de foldere (una per intrare) care se vor deschide mereu într-o fereastră nouă."
-  $description:ru: "Пути папок (по одному на строку), которые всегда должны открываться в новом окне."
-  $description:sv: "Mappsökvägar (en per post) som alltid ska öppnas i ett nytt fönster."
-  $description:ta: "தாவலுக்குப் பதிலாக எப்போதும் புதிய சாளரத்தில் திறக்க வேண்டிய கோப்புறைப் பாதைகள்."
-  $description:th: "เส้นทางโฟลเดอร์ (หนึ่งรายการต่อช่อง) ที่ควรเปิดในหน้าต่างใหม่เสมอ"
+  $description:ar: "مسارات المجلدات المستخدمة بواسطة وضع التصفية أعلاه (تُفتح دائماً في نافذة جديدة في وضع الاستثناء، أو تُفتح كتبويبات فقط في وضع التضمين)."
+  $description:cs: "Cesty složek používané výše uvedeným režimem filtru (v režimu vyloučení se vždy otevřou v novém okně, v režimu zahrnutí se otevírají jako karty pouze tyto)."
+  $description:da: "Mappestier, der bruges af filtertilstanden ovenfor (åbnes altid i et nyt vindue i ekskludertilstand, eller åbnes kun som faner i inkludertilstand)."
+  $description:de: "Ordnerpfade für den Filtermodus oben (werden im Ausschlussmodus immer in einem neuen Fenster geöffnet; im Einschlussmodus werden nur diese als Tabs geöffnet)."
+  $description:el: "Διαδρομές φακέλων για τη λειτουργία φίλτρου παραπάνω (ανοίγουν πάντα σε νέο παράθυρο σε λειτουργία εξαίρεσης ή μόνο ως καρτέλες σε λειτουργία συμπερίληψης)."
+  $description:es: "Rutas de carpetas usadas por el modo de filtro anterior (en modo exclusión se abren siempre en una ventana nueva; en modo inclusión solo estas se abren como pestañas)."
+  $description:fr: "Chemins de dossiers utilisés par le mode de filtre ci-dessus (ouverts dans une nouvelle fenêtre en mode exclusion, ou uniquement en onglets en mode inclusion)."
+  $description:hi: "ऊपर दिए गए फ़िल्टर मोड द्वारा उपयोग किए जाने वाले फ़ोल्डर पथ (बहिष्कृत मोड में हमेशा नई विंडो में खुलते हैं, केवल-शामिल मोड में केवल ये टैब में खुलते हैं)।"
+  $description:hr: "Putanje mapa koje koristi gornji način filtriranja (u načinu izuzimanja uvijek se otvaraju u novom prozoru, a u načinu uključivanja samo se one otvaraju kao kartice)."
+  $description:hu: "A fenti szűrőmód által használt mappaútvonalak (kizáró módban mindig új ablakban nyílnak meg, csak befoglaló módban csak ezek nyílnak meg lapként)."
+  $description:id: "Jalur folder yang digunakan oleh mode filter di atas (selalu dibuka di jendela baru pada mode kecualikan, atau hanya dibuka sebagai tab pada mode sertakan)."
+  $description:it: "Percorsi di cartelle usati dalla modalità filtro sopra (in modalità esclusione si aprono in una nuova finestra; in modalità inclusione solo questi si aprono come schede)."
+  $description:ja: "上のフィルター モードで使用するフォルダー パス（除外モードでは常に新しいウィンドウで開き、含めるモードではこれらのみタブで開きます）。"
+  $description:ko: "위 필터 모드에서 사용하는 폴더 경로(제외 모드에서는 항상 새 창에서 열리고, 포함 전용 모드에서는 이 경로만 탭으로 열립니다)."
+  $description:nl: "Mappaden voor de filtermodus hierboven (in uitsluitmodus altijd in een nieuw venster geopend; in alleen-opnemen-modus worden alleen deze als tabblad geopend)."
+  $description:pl: "Ścieżki folderów używane przez powyższy tryb filtra (w trybie wykluczania otwierają się w nowym oknie, a w trybie tylko uwzględniania tylko one otwierają się jako karty)."
+  $description:pt-BR: "Caminhos de pastas usados pelo modo de filtro acima (no modo excluir abrem em uma nova janela; no modo somente incluir apenas estes abrem como abas)."
+  $description:ro: "Căi de foldere folosite de modul de filtru de mai sus (în modul excludere se deschid într-o fereastră nouă; în modul doar includere doar acestea se deschid ca file)."
+  $description:ru: "Пути папок для режима фильтра выше (в режиме исключения открываются в новом окне, в режиме только включения только они открываются во вкладках)."
+  $description:sv: "Mappsökvägar som används av filterläget ovan (öppnas alltid i ett nytt fönster i undantagsläge, eller endast som flikar i inkluderingsläge)."
+  $description:ta: "மேலே உள்ள வடிகட்டி பயன்முறை பயன்படுத்தும் கோப்புறைப் பாதைகள் (விலக்கு முறையில் புதிய சாளரத்திலும், சேர் முறையில் இவை மட்டும் தாவலாகவும் திறக்கும்)."
+  $description:th: "เส้นทางโฟลเดอร์ที่ใช้โดยโหมดตัวกรองด้านบน (ในโหมดยกเว้นจะเปิดในหน้าต่างใหม่เสมอ ในโหมดรวมเท่านั้นจะเปิดเป็นแท็บเฉพาะเส้นทางเหล่านี้)"
   $description:tr: "Yukarıdaki filtre modu tarafından kullanılan klasör yolları (hariç tutma modunda yeni pencerede açılır, yalnızca dahil etme modunda sadece bu yollar sekme olarak açılır)."
-  $description:uk: "Шляхи тек (по одному на запис), які завжди мають відкриватися в новому вікні."
-  $description:vi: "Các đường dẫn thư mục (mỗi mục một đường dẫn) luôn mở trong cửa sổ mới thay vì tab."
-  $description:zh-CN: "始终在新窗口而非标签页中打开的文件夹路径（每项一个）。"
-  $description:zh-TW: "始終在新視窗而非分頁中開啟的資料夾路徑（每項一個）。"
+  $description:uk: "Шляхи тек для режиму фільтра вище (у режимі виключення відкриваються в новому вікні, у режимі лише включення лише вони відкриваються у вкладках)."
+  $description:vi: "Các đường dẫn thư mục dùng cho chế độ bộ lọc ở trên (ở chế độ loại trừ luôn mở trong cửa sổ mới; ở chế độ chỉ bao gồm chỉ các đường dẫn này mở thành tab)."
+  $description:zh-CN: "上述筛选模式使用的文件夹路径（在排除模式下始终在新窗口中打开；在仅包含模式下仅这些路径会在标签页中打开）。"
+  $description:zh-TW: "上述篩選模式使用的資料夾路徑（在排除模式下始終在新視窗中開啟；在僅包含模式下僅這些路徑會在分頁中開啟）。"
 - excludeSubfolders: false
   $name: Match subfolders of filtered paths
   $name:ar: "مطابقة المجلدات الفرعية للمسارات المفلترة"
@@ -1416,6 +1416,7 @@ inline bool HasWindowClass(HWND window, PCWSTR expected) noexcept {
 
 inline constexpr wchar_t kRedirectingProperty[] = L"EST.Redirecting";
 inline constexpr wchar_t kConstructionShowProperty[] = L"EST.ConstructionShow";
+inline constexpr wchar_t kAwaitShowProperty[] = L"EST.AwaitFirstShow";
 
 inline bool IsStagingFrame(HWND window) noexcept {
     if (GetPropW(window, kRedirectingProperty) ||
@@ -2882,12 +2883,16 @@ class WindowPresentationStore final {
         return HasToken(*entry);
     }
 
-    [[nodiscard]] bool HasDeferredShows(HWND window, ULONG_PTR token) const {
+    [[nodiscard]] bool RequestedDisplay(HWND window, ULONG_PTR token) const {
         const auto entry = Find(window, token);
         if (!entry)
             return false;
         std::lock_guard lock(mutex_);
-        return !entry->deferredShows.empty();
+        for (int command : entry->deferredShows) {
+            if (command != SW_HIDE)
+                return true;
+        }
+        return false;
     }
 
     [[nodiscard]] bool DeferShow(HWND window, int command) {
@@ -3841,19 +3846,43 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
 
     est::ShellTabCatalog catalog;
     std::optional<est::FolderLocation> destination;
-    const ULONGLONG waitStart = GetTickCount64();
-    constexpr ULONGLONG kPrewarmedFrameGraceMs = 400;
+    const ULONGLONG sourceDeadline =
+        std::min(deadline, GetTickCount64() + 5000);
+    const ULONGLONG spareDeadline =
+        std::min(sourceDeadline, GetTickCount64() + 600);
     DWORD sourceDelay = 50;
-    while (!g_stop && GetTickCount64() < deadline &&
+    while (!g_stop && GetTickCount64() < sourceDeadline &&
            g_presentations.Owns(source, token)) {
+        if (!g_presentations.RequestedDisplay(source, token)) {
+            const ULONGLONG now = GetTickCount64();
+            if (now >= spareDeadline) {
+                // Unstage a hidden pre-warmed spare frame promptly, but stamp
+                // it with kAwaitShowProperty so ResumeFirstShow catches its
+                // first real ShowWindow when Windows later reuses it.
+                if (!IsWindowVisible(source) && g_presentations.Owns(source, token) &&
+                    SetPropW(source, est::kAwaitShowProperty,
+                             reinterpret_cast<HANDLE>(token))) {
+                    if (!g_presentations.Owns(source, token) ||
+                        g_presentations.RequestedDisplay(source, token)) {
+                        if (GetPropW(source, est::kAwaitShowProperty) ==
+                            reinterpret_cast<HANDLE>(token))
+                            RemovePropW(source, est::kAwaitShowProperty);
+                        continue;
+                    }
+                }
+                abortReason = L"prewarmed_spare_deferred";
+                return;
+            }
+            if (!waitWithinDeadline(static_cast<DWORD>(
+                    std::min<ULONGLONG>(spareDeadline - now, 100)))) {
+                abortReason = L"wait_source_cancelled";
+                return;
+            }
+            continue;
+        }
         destination = catalog.ReadFrameDestination(source);
         if (destination)
             break;
-        if (GetTickCount64() - waitStart >= kPrewarmedFrameGraceMs &&
-            !g_presentations.HasDeferredShows(source, token)) {
-            abortReason = L"no_deferred_show";
-            return;
-        }
         if (!waitWithinDeadline(sourceDelay)) {
             abortReason = L"wait_source_cancelled";
             return;
@@ -4309,10 +4338,15 @@ static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
         if (GetCursorPos(&pt))
             preferredMonitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
     }
+    const bool strippedVisible =
+        destinationHint != nullptr && (style & WS_VISIBLE) != 0;
+    const DWORD buildStyle =
+        strippedVisible ? (style & ~static_cast<DWORD>(WS_VISIBLE)) : style;
     est::ConstructionVisibilityScope constructing(destinationHint != nullptr);
     HWND result =
-        g_nextWindowBuild(extendedStyle, classIdentifier, caption, style, left,
-                          top, width, height, owner, menu, module, context);
+        g_nextWindowBuild(extendedStyle, classIdentifier, caption, buildStyle,
+                          left, top, width, height, owner, menu, module,
+                          context);
     const DWORD nativeError = GetLastError();
     if (result) {
         if (explicitFrame)
@@ -4322,6 +4356,8 @@ static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
         if (destinationHint) {
             auto* deferred = constructing.PendingFor(result);
             std::vector<int> noShows;
+            if (strippedVisible && !deferred)
+                noShows.push_back(SW_SHOW);
             auto lease =
                 !g_stop.load() && (!deferred || deferred->Owns())
                     ? g_presentations.Stage(
@@ -4339,6 +4375,8 @@ static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
                     QueueRedirect(request);
                 else
                     (void)g_presentations.Reveal(result, *lease);
+            } else if (strippedVisible && !deferred) {
+                g_nextVisibilityChange(result, SW_SHOW);
             }
         }
     }
@@ -4347,11 +4385,60 @@ static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
     return result;
 }
 
+static bool ResumeFirstShow(HWND window, int command) {
+    if (command == SW_HIDE || !GetPropW(window, est::kAwaitShowProperty))
+        return false;
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(window, &pid) || pid != GetCurrentProcessId() ||
+        !RemovePropW(window, est::kAwaitShowProperty))
+        return false;
+    const bool shiftBypass =
+        g_shiftOpensNewWindow.load(std::memory_order_relaxed) &&
+        ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
+    if (GetPropW(window, est::kRedirectingProperty) ||
+        !g_mergeWindows.load(std::memory_order_relaxed) ||
+        g_explicitWindowCall || shiftBypass) {
+        if (g_explicitWindowCall)
+            g_explicitWindowCreated = true;
+        return false;
+    }
+    HWND destinationHint = FastPrimary(window);
+    if (!destinationHint)
+        return false;
+    HMONITOR preferredMonitor = nullptr;
+    POINT pt{};
+    if (GetCursorPos(&pt))
+        preferredMonitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    const bool ctrlHeld = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    std::vector<int> commands;
+    try {
+        commands.push_back(command);
+    } catch (...) {
+        return false;
+    }
+    auto lease = g_presentations.Stage(window, &commands);
+    if (!lease)
+        return commands.empty();
+    if (IsWindowVisible(window)) {
+        SetWindowPos(window, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                         SWP_NOACTIVATE | SWP_HIDEWINDOW);
+    }
+    auto* request = new (std::nothrow) MergeRequest{
+        window, destinationHint, preferredMonitor, ctrlHeld, 0, *lease};
+    if (request)
+        QueueRedirect(request);
+    else
+        (void)g_presentations.Reveal(window, *lease);
+    return true;
+}
+
 static BOOL WINAPI RouteWindowVisibility(HWND window, int request) {
     if (!g_stop.load() &&
         est::WindowPresentationStore::IsExplorerFrame(window) &&
         (g_presentations.DeferShow(window, request) ||
-         est::ConstructionVisibilityScope::DeferShow(window, request)))
+         est::ConstructionVisibilityScope::DeferShow(window, request) ||
+         ResumeFirstShow(window, request)))
         return TRUE;
     return g_nextVisibilityChange(window, request);
 }
@@ -4608,6 +4695,17 @@ BOOL Wh_ModInit() {
 
 void Wh_ModBeforeUninit() {
     StopRouter();
+    EnumWindows(
+        [](HWND window, LPARAM) -> BOOL {
+            DWORD pid = 0;
+            if (GetWindowThreadProcessId(window, &pid) &&
+                pid == GetCurrentProcessId() &&
+                GetPropW(window, est::kAwaitShowProperty)) {
+                RemovePropW(window, est::kAwaitShowProperty);
+            }
+            return TRUE;
+        },
+        0);
     {
         std::lock_guard<std::mutex> lock(g_tabPidlOverrideMutex);
         g_tabPidlOverrides.clear();
