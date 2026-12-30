@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              separate-system-tray-icons
 // @name            Separate System Tray Icons
-// @description     Separates Windows 11 tray controls and adds optional Project and Cast buttons.
-// @version         1.4.0
+// @description     Separate Windows 11 tray controls with a Battery flyout, display brightness controls, Project and Cast.
+// @version         2.0.0
 // @author          Asteski
 // @license         GPL-3.0
 // @github          https://github.com/Asteski
@@ -10,7 +10,7 @@
 // @include         ShellHost.exe
 // @include         ShellExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops -ldwmapi -lshlwapi
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops -ldwmapi -lshlwapi -lpropsys -lgdi32 -lwindowscodecs -lwbemuuid -ladvapi32 -ldwrite
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -21,208 +21,94 @@ Replaces the grouped Windows 11 system tray button with separate sound,
 Bluetooth, network, Control Center, and battery buttons. The original grouped
 button is hidden while the mod is active and restored when it is unloaded.
 
-![Demonstration](https://raw.githubusercontent.com/Asteski/Windhawk-Mods/e02d89d70dfb0ad3815b806e3eb2a49e56cb86b8/img/separate-system-tray-icons/separate-system-tray-icons.gif)
+![Demonstration](https://raw.githubusercontent.com/Asteski/Windhawk-Mods/6e4c8414636e04958478b1ced5fe7064684a2ad8/img/separate-system-tray-icons/separate-system-tray-icons-v2.gif)
 
 Buttons use XAML controls with font glyphs and vector artwork, keeping the
-icons sharp at different display scales.
+icons sharp at different display scales. The button for an open flyout stays
+highlighted using the native checked state until the flyout closes or switches.
 
 Buttons:
 
 - Bluetooth -> Bluetooth flyout
 - Network -> Network flyout
-- Sound -> Sound output picker by default, or Control Center/volume mixer
+- Sound -> Sound output by default, Control Center or the legacy volume mixer
 - Control Center -> Control Center or a custom action
-- Battery -> Power settings by default, Control Center, its context menu, or a custom action
+- Battery -> Battery flyout by default, Control Center or a custom action
 - Project -> Windows projection panel
 - Cast -> Windows wireless display panel
 
-Supported menu, tooltip and accessibility labels use Windows' own localized
-resources for the display language. Device names, network names and media
-titles are kept as supplied by Windows and apps. Labels without a matching
-resource fall back to English. Language resources load in the background;
-labels, including the Control Center and Cast tooltips, refresh automatically
-when they are available. Windhawk settings descriptions and this
-README are written in English.
+Use Enter or Space to activate a focused button. Press Shift+F10 or the Menu key
+to open its context menu.
 
-Bluetooth and Network also have configurable global **Flyout hotkey** settings:
-both are disabled by default. Set a shortcut, such as **Ctrl+Win+B**, to opt in.
-Press again to dismiss the active flyout. Leave a hotkey empty to disable it.
-No keyboard hook runs while both fields are empty. Ctrl+Win+N replaces Windows'
-Narrator settings shortcut; extra modifiers and held-key repeats are ignored.
+## Developer styling
 
-Project and Cast are disabled by default. Enable Project
-separately if Control Center previously used the Open Project action.
-Project's tooltip shows the current Windows projection mode below its title,
-separated by a blank line.
+**Advanced > Disable flyout dismissal** keeps flyouts open after outside clicks
+for inspection and styling. It is off by default. Control Center and its pages
+use a build-dependent native hook; the Battery flyout and XAML menus disable
+light-dismiss on their own popups. Click the related tray button again or press
+Escape to close a flyout; outside clicks leave it open.
+This does not change legacy Win32 menu dismissal.
 
-Bluetooth and Sound output choose a supported flyout URI in the background
-when the mod initializes, then cache it for direct activation on each click.
-Older Windows versions use the `ms-actioncenter:controlcenter/bluetooth` and
-`ms-actioncenter:controlcenter/volume` routes when available. On older Windows
-versions without `ms-controlcenter:`, select Custom action for Control Center
-and enter `key:Win+A` to open it through the Windows shortcut. Built-in Control
-Center actions skip activation when Windows reports no URI support.
+## Custom actions
 
-Use **Toggle buttons visibility** to choose which buttons appear. Drag items in
-**Button order** to arrange the buttons, including Battery. Removing an entry
-hides that button; adding it back shows it when its visibility toggle is
-enabled. Battery appears only on devices where Windows reports a battery.
-New optional buttons are appended when enabled if an older saved order omits
-them. Add their entries to the order list to position them between other buttons.
-
-**Show legacy sound menu items** controls Sounds and Open volume mixer.
-**Show legacy Bluetooth menu items** controls Send a File and Receive a File.
-When the Bluetooth option is off, Connect a new device opens Bluetooth settings
-and attempts to invoke its Add device button through UI Automation. This
-tries the localized button label first, then English labels. If the control is unavailable,
-Bluetooth settings stays open.
-
-In the Sound context menu, **Volume percentage**, below **Open volume mixer**,
-toggles a label such as **50%** beside the glyph. A checkmark appears while it
-is enabled. This preference is saved and controlled through the menu, using
-the same caption styling and spacing as Battery. On vertical taskbars, the
-percentage appears below the glyph.
-
-Under Sound, **Constant width with volume percentage** is off by default.
-Enable it to reserve space for every volume value and right-align the text,
-keeping the button width and the percent sign's position steady. With it off,
-the button fits the current percentage text.
-
-Sound defaults to **Toggle mute** for middle-click. Bluetooth, Network, and
-Battery default to **Custom action**, preserving existing custom commands;
-an empty command does nothing. Their optional built-in actions are **Toggle
-Bluetooth**, **Toggle Wi-Fi**, and **Toggle Energy saver**, respectively.
-Toggle Wi-Fi leaves Ethernet connections unchanged.
-
-**Increase chevron size**, at the bottom of settings, sets the arrow to 16 px
-to match the tray icons. It is off by default.
-
-**Icon padding** adds horizontal or vertical space around each tray button.
-Both values default to 0 and apply to all five buttons. This changes spacing
-between buttons without resizing their glyphs or hover highlights. Values are
-in XAML pixels (DIPs), scaled by the monitor's display scale.
-
-Sound supports mouse-wheel volume adjustment (unmuting first).
-**Volume scroll step** selects Windows' default step or 1, 5, or 10 percentage
-points per wheel notch. Control Center has its own custom middle-click action.
-Leave a custom middle-click action empty to do nothing.
-
-**Show master volume in Sound output**, enabled by default, adds a master
-slider and mute button above the application mixer in Windows 11's Sound
-output flyout. Moving the slider unmutes the output;
-external volume changes and output-device switches are reflected while open.
-Do not combine this with another mod that inserts a master-volume row into
-the same flyout. Close and reopen the flyout after changing this option.
-
-Sound can show currently playing media in its tooltip and use an output-device
-glyph. Muted audio uses the standard mute glyph. Bluetooth can show connected
-devices and their battery percentages (when reported by Windows) in its tooltip
-and change appearance when switched off. Network can show Wi-Fi signal
-strength and open a custom URL for **Perform speed test**.
-
-Right-click a button for its context menu, including sound output selection,
-Bluetooth pairing/file transfer, network actions, and battery preferences.
-**Swap troubleshooting position** moves troubleshooting to the bottom of
-the sound, Bluetooth, and network menus, moving the bottom actions to the top.
-
-Under Battery, **Match other buttons' size without percentage** uses the
-standard tray-button dimensions when percentage is hidden. It defaults to
-off, retaining the wider horizontal battery button. Vertical icon-only sizing
-and percentage-enabled layout are unchanged.
-
-**Battery percentage display** defaults to Always show. Choose Follow Windows
-setting or Always hide to change the mod's display without changing Windows'
-own preference. The Battery percentage context-menu item changes the Windows
-preference only when clicked; Follow Windows setting reflects that choice.
-
-Battery percentage appears beside the icon on horizontal taskbars and below
-it on vertical taskbars. **Appearance > System tray icon size** controls all
-separated icons: Dynamic follows the native taskbar glyph size, Small
-uses 12-pixel glyphs, Default uses 16-pixel glyphs, and Small battery
-icon only uses a 12-pixel battery with the other icons at 16 pixels.
-Default is selected initially. Native glyph-size detection runs only in Dynamic
-mode; the fixed modes keep their selected size as the taskbar changes.
-Percentage text keeps its normal size.
-
-**Show leaf icon in Energy saver** is enabled by default. It overlays a green
-vector leaf at the battery's bottom-left instead of replacing the battery.
-The outline and center line follow the taskbar's light/dark theme. While the
-leaf is shown, Energy saver does not turn the battery fill yellow; charging
-and low-battery colors are retained.
-
-Partial movements from smooth-scrolling mice accumulate into full wheel notches;
-horizontal scrolling does not change volume. Reach the buttons through Windows'
-taskbar keyboard navigation, then use Enter or Space to activate, or Shift+F10
-or the Menu key to open a context menu. Buttons expose their current tooltip
-information as accessible names and use system keyboard-focus visuals.
-
-## Action formats
-
-The custom-action prefix scheme and action-format documentation are adapted from
+Select **Custom action** for Control Center, Battery or a supported
+middle-click action. The action formats are adapted from
 [Ultimate Custom Tray](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/ultimate-custom-tray.wh.cpp)
-by [Salyts](https://github.com/Salyts), licensed under MIT.
+by [Salyts](https://github.com/Salyts), under the MIT license.
 
-Select **Custom action** for **Control Center action** or **Battery click
-action**, then enter an action in that group's **Custom action** field. The
-same formats work in **Custom middle-click action** fields. For Sound,
-Bluetooth, Network, and Battery, select **Custom action** under **Middle-click
-action** to use that field.
+| Format | Example |
+| --- | --- |
+| Absolute file or folder path | `"C:\Program Files\app.exe"` |
+| Folder or file by name | `~Downloads` |
+| Command Prompt | `cmd:control` |
+| PowerShell | `ps:Start-Process notepad` |
+| Explicit keyboard shortcut | `key:Ctrl+Shift+Esc` |
+| Web URL | `web:https://windhawk.net/` |
+| Windows Settings page | `ms-settings:bluetooth` |
 
-| Prefix | Example | Description |
-|--------|---------|-------------|
-| `" "` | `"C:\Program Files\app.exe"` | Opens a file or folder by absolute path. |
-| `~` | `~Downloads` | Opens a folder or file by name. |
-| `cmd:` | `cmd:control` | Runs a command through `cmd.exe`. |
-| `ps:` / `powershell:` | `ps:Start-Process notepad` | Runs through `powershell.exe`. |
-| `key:` / `hotkey:` | `key:Ctrl+Shift+Esc` | Simulates a keyboard shortcut with virtual key presses. |
-| `web:` | `web:https://windhawk.net/` | Opens a URL in the default browser. |
-| `ms-settings:` | `ms-settings:bluetooth` | Opens a Windows Settings page. |
-
-For shortcut actions, use `Modifier+Modifier+Key`.
-Supported modifiers: `Ctrl`, `Alt`, `Shift`, `Win`.
-Examples: `key:Ctrl+Alt+D`, `hotkey:Win+R`, `key:0x7B` (F12 by VK code).
+`powershell:` and `hotkey:` are aliases. Shortcuts support Ctrl, Alt, Shift and
+Win keys.
 
 ## Compatibility
 
-Status changes use Windows notifications where available, with a 60-second
-fallback refresh. The Wi-Fi connecting animation updates every 500 ms while
-Windows reports an active connection attempt.
-This version currently manages the primary taskbar; separate-monitor taskbars
-are not supported by the current implementation.
+This mod supports the primary taskbar on Windows 11 x64. Native flyouts,
+battery data and display controls depend on the Windows build, drivers
+and hardware. The tray buttons and battery flyout run in Explorer. The
+brightness and master volume rows run in the Windows shell host.
 
-The taskbar buttons run in Explorer. The optional master-volume addition
-runs in ShellHost or ShellExperienceHost, depending on the Windows version.
-Manual installation of the battery font is not required on supported builds.
+If your Windows build does not support `ms-controlcenter:`, choose
+**Custom action** and enter `key:Win+A` to open Control Center.
 
 ## Taskbar Styler targets
 
 The injected buttons normally use `SystemTray.OmniButton`. If a fallback is
-needed, the mod logs the actual control class; the button names stay the same.
+needed, the mod logs the actual control class and keeps the same button names.
 
 | Target | Description |
 | --- | --- |
 | `SystemTray.OmniButton#SeparateQuickSettingsXamlBluetooth` | Bluetooth button and its native template/hit target. |
 | `SystemTray.OmniButton#SeparateQuickSettingsXamlNetwork` | Network button. |
 | `SystemTray.OmniButton#SeparateQuickSettingsXamlSound` | Sound button, including wheel and middle-click handling. |
-| `SystemTray.OmniButton#SeparateQuickSettingsXamlControlCenter` | Separate Control Center button; the original grouped button is always hidden. |
-| `SystemTray.OmniButton#SeparateQuickSettingsXamlBattery` | Separate battery button, including its highlight and click handling. |
+| `SystemTray.OmniButton#SeparateQuickSettingsXamlControlCenter` | Separate Control Center button. The mod hides the original grouped button. |
+| `SystemTray.OmniButton#SeparateQuickSettingsXamlBattery` | Separate Battery tray button. Its click action can open the built-in battery flyout. |
 | `SystemTray.OmniButton#SeparateQuickSettingsXamlProject` | Optional Project button. |
 | `SystemTray.OmniButton#SeparateQuickSettingsXamlCast` | Optional Cast button. |
-| `StackPanel#SeparateTrayBatteryContent` | Battery glyph and percentage layout; horizontal or vertical to match the taskbar. |
+| `StackPanel#SeparateTrayBatteryContent` | Battery glyph and percentage aligned with the taskbar orientation. |
+| `StackPanel#SeparateTrayBatteryContent > Grid#SeparateTrayIconLayers > FontIcon#SeparateTrayIconPrimary` | The complete Classic battery icon in the tray, including its charge level and status indicator. In Modern mode, this target styles the battery outline. |
 | `TextBlock#SeparateTrayBatteryPercentage` | Battery percentage text. |
 | `StackPanel#SeparateTraySoundContent` | Sound glyph and volume percentage layout. |
 | `TextBlock#SeparateTraySoundPercentage` | Volume percentage text, including the percent sign. |
-| `Grid#SeparateTrayIconLayers` | Layered glyph host; battery has its own measured dimensions, other buttons use a 16-by-16 host. |
+| `Grid#SeparateTrayIconLayers` | Layered glyph host. Battery has its own measured dimensions. Other buttons use a 16-by-16 host. |
 | `FontIcon#SeparateTrayIconPrimary` | Main status or output-device glyph. |
 | `FontIcon#SeparateTrayIconUnderlay` | Theme-aware grey underlying glyph, where applicable. |
 | `FontIcon#SeparateTrayIconOverlay` | Additional status layer, including Bluetooth's unavailable indicator and battery charge-level fill. |
 | `Viewbox#SeparateTrayBatteryEnergySaverOverlay` | Scalable Energy saver leaf overlay. |
-| `Path#SeparateTrayLeafBody` | Leaf shape and green fill. |
-| `Path#SeparateTrayLeafStem` | Theme-aware center line of the leaf. |
+| `Path#SeparateTrayLeafBody` | Curved leaf from Segoe Fluent Icons E86B, with a theme-aware fill. |
+| `Path#SeparateTrayLeafOutline` | Contrasting outline behind the leaf. |
 | `MenuFlyoutPresenter#SeparateTrayContextMenuPresenter` | WinUI context menu presenter, named when the menu opens. |
 
 The layer names are shared across buttons. An unqualified layer selector affects
-all matching buttons. For example:
+all matching buttons. This example sets the primary glyph size.
 
 ```yaml
 controlStyles:
@@ -231,22 +117,37 @@ controlStyles:
       - FontSize=16
 ```
 
-### Hover highlights and generated templates
+### Control Center brightness row
 
-Highlight geometry follows a live native notification icon's rendered insets
-on all taskbar edges. The mod stretches its existing template background using
-those insets instead of assigning a compact/default fixed highlight height.
-Insets are refreshed on hover and when the tray is rebuilt. Battery also
-refreshes its layout after percentage or taskbar-position changes. If no
-usable native reference is available, the existing control template supplies
-layout.
+| Target | Element |
+| --- | --- |
+| `Grid#SeparateTrayHdrBrightnessRow` | Added brightness row above volume. |
+| `Button#SeparateTrayBrightnessIcon` | Sun icon host. |
+| `ControlCenter.AsyncSlider#SeparateTrayHdrSdrBrightnessSlider` | Windows brightness slider. The fallback uses `Slider` with the same name. |
 
-The native button template contains `Border#BackgroundBorder` on the supported
-taskbar build. This is the existing hover-highlight element. Use the visual-tree
-paths in the mod logs to target it beneath a particular button. Template
-intermediate elements can vary between Windows builds: Taskbar Styler's `>`
-requires a direct parent/child relationship, so do not assume the border or
-glyph host is a direct child of the button.
+### Battery flyout
+
+The four styles share the same flyout in Explorer. The presenter uses
+`RenderTransform` and `Clip` during opening and dismissal. For custom
+styling, target the inner elements to avoid interfering with the animation.
+
+| Target | Element |
+| --- | --- |
+| `FlyoutPresenter#SeparateTrayBatteryFlyoutPresenter` | Native flyout surface and border. |
+| `Grid#SeparateTrayBatteryFlyoutContent` | Complete battery panel. |
+| `Grid#BatteryOverview`, `Grid#BatteryInformation` | Overview and subpage containers. |
+| `TextBlock#BatteryPanelHeading`, `TextBlock#BatteryPageHeading` | Overview and subpage headings. |
+| `TextBlock#BatteryCharge`, `TextBlock#BatteryStatus` | Percentage and charging/time status. |
+| `Path#SettingsBatteryOutline`, `Path#SettingsBatteryFill` | Windows Settings battery layers in Modern mode. |
+| `FontIcon#ClassicBatterySymbol` | Classic battery glyph on the overview. |
+| `Viewbox#BatteryFlyoutLeaf` | Energy saver leaf on the overview battery. |
+| `Slider#PowerModeSlider` | Three-position power mode slider. |
+| `Button#BatteryDetailsTile`, `Button#BatteryUsageTile`, `ToggleButton#BatteryEnergySaverTile` | Quick actions in Default and Alternative. |
+| `Button#BatteryDetails`, `Button#BatteryUsage` | Footer shortcuts in Compact and Minimal. |
+| `Button#OpenPowerReport` | Battery report shortcut in all four styles. |
+| `Grid#BatteryDetailRows`, `StackPanel#BatteryUsageRows` | Battery details and Battery usage content. |
+| `Button#BatteryPageBack`, `Button#BatteryUsageSort` | Subpage navigation and usage sorting. |
+| `Border#BatteryFooter`, `Button#OpenPowerSettings` | Footer surface and Windows settings shortcut. |
 
 ### Styling limitations
 
@@ -259,32 +160,6 @@ menu presenter receives its name after creation.
 */
 // ==/WindhawkModReadme==
 
-/*
-Custom-action portions adapted from Ultimate Custom Tray by Salyts:
-
-MIT License
-
-Copyright (c) 2026 Salyts
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-*/
-
 // ==WindhawkModSettings==
 /*
 - appearance:
@@ -296,147 +171,19 @@ SOFTWARE.
       - small: Small
       - dynamic: Dynamic
       - small_battery: Small battery icon only
+    - increaseChevronSize: false
+      $name: Increase chevron size
+      $description: Increase the chevron glyph to 16 px to match the tray icons' size.
+    - lockTrayPositions: false
+      $name: Lock tray button positions
+      $description: Prevent dragging the buttons added by this mod. The saved order and click actions stay unchanged.
+    - iconPaddingHorizontal: 0
+      $name: Horizontal padding
+      $description: "Extra space on the left and right of each Sound, Bluetooth, Network, Control Center and Battery button, outside its highlight. Range 0-32 DIPs; 0 preserves existing spacing. Glyph and highlight dimensions are unchanged."
+    - iconPaddingVertical: 0
+      $name: Vertical padding
+      $description: "Extra space above and below each Sound, Bluetooth, Network, Control Center and Battery button, outside its highlight. Range 0-32 DIPs; 0 preserves existing spacing. Glyph and highlight dimensions are unchanged."
   $name: Appearance
-- sound:
-    - volumeWheelStep: "0"
-      $name: Volume scroll step
-      $description: "Volume change per mouse-wheel notch over Sound. System default uses Windows' normal volume steps."
-      $options:
-      - "0": System default
-      - "1": 1%
-      - "5": 5%
-      - "10": 10%
-    - soundClickAction: sound_output
-      $name: Sound click action
-      $description: "What happens when the separated sound icon is clicked. Open sound output picker opens the native flyout directly through its Windows URI."
-      $options:
-      - quick_settings: Open Control Center
-      - sound_output: Open sound output picker
-      - sndvol: Open volume mixer
-    - showCurrentlyPlayingInSoundTooltip: true
-      $name: Show currently playing in tooltip
-    - soundIconFollowsOutputDevice: false
-      $name: Sound glyph follows output device
-      $description: "When enabled, the sound icon uses an output-device glyph for headphones, speakers, display audio, etc. Muted/unavailable audio still uses the normal mute glyph."
-    - showMasterVolumeInOutputPicker: true
-      $name: Show master volume in Sound output
-      $description: "Add a master volume slider and mute button above the application sliders in the Windows 11 Sound output flyout. Close and reopen the flyout after changing this option. Do not combine with another mod that inserts a master-volume row into the same flyout."
-    - constantVolumeWidth: false
-      $name: Constant width with volume percentage
-      $description: "Keep the Sound button width constant when Volume percentage is enabled in its context menu. Right-align the percentage so spare space stays between the glyph and the number."
-    - showLegacyMenuItems: true
-      $name: Show legacy sound menu items
-      $description: Show Sounds and Open volume mixer in the Sound context menu.
-    - middleClickAction: toggle_mute
-      $name: Middle-click action
-      $options:
-      - toggle_mute: Toggle mute
-      - custom: Custom action
-    - middleClickCustomAction: ""
-      $name: Custom middle-click action
-      $description: "Used when Middle-click action is Custom action. Uses the same action formats as Control Center custom actions."
-  $name: Sound
-  $description: Scroll to change volume and unmute. Configure click and middle-click actions below.
-- bluetooth:
-    - hotkey: ""
-      $name: Flyout hotkey
-      $description: "Global shortcut to open or dismiss the Bluetooth flyout. Leave empty to disable. Use modifiers such as Ctrl+Win+B."
-    - showConnectedDevicesInTooltip: true
-      $name: Show connected devices in tooltip
-      $description: Includes each device's battery percentage when Windows provides it.
-    - changeGlyphWhenDisabled: true
-      $name: Show unavailable Bluetooth indicator
-      $description: Change the Bluetooth icon appearance while Bluetooth is off.
-    - showLegacyMenuItems: true
-      $name: Show legacy Bluetooth menu items
-      $description: "Show Send a File and Receive a File. When disabled, Connect a new device opens Bluetooth settings and tries to invoke its Add device button."
-    - middleClickAction: custom
-      $name: Middle-click action
-      $options:
-      - toggle_bluetooth: Toggle Bluetooth
-      - custom: Custom action
-    - middleClickCustomAction: ""
-      $name: Custom middle-click action
-      $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
-  $name: Bluetooth
-- network:
-    - hotkey: ""
-      $name: Flyout hotkey
-      $description: "Global shortcut to open or dismiss the Network flyout. Leave empty to disable. Ctrl+Win+N replaces the Windows Narrator settings shortcut."
-    - showSignalStrengthInTooltip: true
-      $name: Show signal strength in tooltip
-    - speedTestUrl: "https://www.speedtest.net/run"
-      $name: Speed test custom URL
-      $description: Website opened by Perform speed test. Enter a full http:// or https:// address.
-    - middleClickAction: custom
-      $name: Middle-click action
-      $description: Toggle Wi-Fi turns wireless networking on or off; Ethernet connections are unaffected.
-      $options:
-      - toggle_wifi: Toggle Wi-Fi
-      - custom: Custom action
-    - middleClickCustomAction: ""
-      $name: Custom middle-click action
-      $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
-  $name: Network
-- controlCenter:
-    - controlCenterGlyph: F4C3
-      $name: Control Center glyph
-    - actionMode: default
-      $name: Control Center action
-      $description: "Open Control Center requires a Windows version with the ms-controlcenter URI. On older Windows versions, select Custom action and enter key:Win+A."
-      $options:
-      - default: Open Control Center
-      - custom: Custom action
-    - controlCenterAction: "ms-controlcenter:"
-      $name: Custom action
-      $description: "Used when Custom action is selected. Supports file paths, ~ folders, cmd:, ps:, powershell:, key:, hotkey:, web:, and ms-settings: actions."
-    - middleClickCustomAction: ""
-      $name: Custom middle-click action
-      $description: "Leave empty to do nothing. Supports the same action formats as Control Center custom actions."
-  $name: Control Center
-- battery:
-    - showPercentage: always
-      $name: Battery percentage display
-      $description: "Controls percentage in this mod without changing Windows' setting. The Battery percentage context-menu item changes Windows' preference, reflected here in Follow Windows setting mode."
-      $options:
-      - follow: Follow Windows setting
-      - always: Always show
-      - never: Always hide
-    - energySaverLeafGlyph: true
-      $name: Show leaf icon in Energy saver
-      $description: Overlay a green leaf at the bottom-left of the battery icon while Energy saver is active. Battery and percentage remain visible.
-    - matchOtherButtonSize: false
-      $name: Match other buttons' size without percentage
-      $description: "Use the same button and highlight dimensions as the other tray icons when battery percentage is hidden. When disabled, keep the wider horizontal battery button. Percentage-enabled layout is unchanged."
-    - actionMode: custom
-      $name: Battery click action
-      $description: "Open Control Center requires ms-controlcenter URI support. On older Windows versions, use Custom action with key:Win+A."
-      $options:
-      - default: Open Control Center
-      - context_menu: Open context menu
-      - custom: Custom action
-    - customAction: "ms-settings:powersleep"
-      $name: Custom action
-      $description: "Used when Custom action is selected. Supports file paths, ~ folders, cmd:, ps:, powershell:, key:, hotkey:, web:, and ms-settings: actions."
-    - middleClickAction: custom
-      $name: Middle-click action
-      $options:
-      - toggle_energy_saver: Toggle Energy saver
-      - custom: Custom action
-    - middleClickCustomAction: ""
-      $name: Custom middle-click action
-      $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
-  $name: Battery
-- project:
-    - glyph: EBC6
-      $name: Project glyph
-      $description: "Segoe Fluent Icons hexadecimal code point, for example E7F4 or EBC6."
-  $name: Project
-- cast:
-    - glyph: E703
-      $name: Cast glyph
-      $description: Segoe Fluent Icons hexadecimal code point.
-  $name: Cast
 - visibility:
     - showSoundButton: true
       $name: Sound
@@ -452,33 +199,205 @@ SOFTWARE.
       $name: Project
     - showCastButton: false
       $name: Cast
-  $name: Toggle buttons visibility
-- buttonOrder: [sound, bluetooth, network, controlcenter, battery, project, cast]
-  $name: Button order
-  $description: "Drag to reorder buttons. Visibility toggles must also be enabled. Enabled Project and Cast buttons are appended if omitted from an older saved order."
-  $options:
-  - sound: Sound
-  - bluetooth: Bluetooth
-  - network: Network
-  - controlcenter: Control Center
-  - battery: Battery
-  - project: Project
-  - cast: Cast
-- iconPadding:
-    - horizontal: 0
-      $name: Horizontal padding
-      $description: "Extra space on the left and right of each tray button, outside its highlight. Range 0-32. Glyph and highlight dimensions are unchanged."
-    - vertical: 0
-      $name: Vertical padding
-      $description: "Extra space above and below each tray button, outside its highlight. Range 0-32. Glyph and highlight dimensions are unchanged."
-  $name: Icon padding
-  $description: "Applies to Sound, Bluetooth, Network, Control Center, and Battery. Values are in XAML pixels (DIPs); 0 preserves the existing spacing."
-- swapTroubleshootingWithBottom: false
-  $name: Swap troubleshooting position
-  $description: "Move troubleshooting to the bottom of Bluetooth, network, and sound menus, swapping it with the bottom action(s)."
-- increaseChevronSize: false
-  $name: Increase chevron size
-  $description: Increase the chevron glyph to 16 px to match the tray icons' size.
+    - disableTroubleshootingOptions: false
+      $name: Disable troubleshooting options
+      $description: Hide troubleshooting commands from the Bluetooth, network, and sound tray menus.
+    - swapTroubleshootingWithBottom: false
+      $name: Swap troubleshooting position
+      $description: "Move troubleshooting to the bottom of Bluetooth, network, and sound menus, swapping it with the bottom action(s). When troubleshooting is hidden, the other actions still move to the top."
+  $name: Visibility
+- sound:
+    - soundClickAction: sound_output
+      $name: Sound click action
+      $description: "What happens when the separated sound icon is clicked. Open sound output displays the native Windows flyout."
+      $options:
+      - quick_settings: Open Control Center
+      - sound_output: Open sound output
+      - sndvol: Open legacy volume mixer
+    - middleClickAction: toggle_mute
+      $name: Middle-click action
+      $options:
+      - toggle_mute: Toggle mute
+      - custom: Custom action
+    - middleClickCustomAction: ""
+      $name: Custom middle-click action
+      $description: "Used when Middle-click action is Custom action. Uses the same action formats as Control Center custom actions."
+    - volumeWheelStep: "0"
+      $name: Volume scroll step
+      $description: "Volume change per mouse-wheel notch over Sound, or Control Center when its wheel action is Adjust volume. System default uses Windows' normal volume steps."
+      $options:
+      - "0": System default
+      - "1": 1%
+      - "5": 5%
+      - "10": 10%
+    - switchOutputHotkey: ""
+      $name: Switch sound output hotkey
+      $description: "Cycle through active output devices in the Sound menu order. Leave empty to disable. Use a shortcut such as Ctrl+Alt+F9."
+    - showMasterVolumeInOutputPicker: true
+      $name: Show master volume in Sound output
+      $description: "Add a master volume slider and mute button above the application sliders in the Windows 11 Sound output flyout. Close and reopen the flyout after changing this option. Do not combine with another mod that inserts a master-volume row into the same flyout."
+    - legacyMixerIcons: false
+      $name: Legacy mixer icons in Sound output
+      $description: Show the current output device on the master slider and a display and speaker icon on System sounds.
+      #! $hideIf: {showMasterVolumeInOutputPicker: false}
+    - soundIconFollowsOutputDevice: false
+      $name: Sound glyph follows output device
+      $description: "When enabled, the sound icon uses an output-device glyph for headphones, speakers, display audio, etc. Muted/unavailable audio still uses the normal mute glyph."
+    - constantVolumeWidth: false
+      $name: Constant width with volume percentage
+      $description: "Keep the Sound button width constant when Volume percentage is enabled in its context menu. Right-align the percentage so spare space stays between the glyph and the number."
+    - showCurrentlyPlayingInSoundTooltip: true
+      $name: Show currently playing in tooltip
+    - showLegacyMenuItems: true
+      $name: Show legacy sound menu items
+      $description: Show Sounds and Open volume mixer in the Sound context menu.
+  $name: Sound
+- bluetooth:
+    - middleClickAction: toggle_bluetooth
+      $name: Middle-click action
+      $options:
+      - toggle_bluetooth: Toggle Bluetooth
+      - custom: Custom action
+    - middleClickCustomAction: ""
+      $name: Custom middle-click action
+      $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
+    - hotkey: ""
+      $name: Flyout hotkey
+      $description: "Global shortcut to open or dismiss the Bluetooth flyout. Leave empty to disable. Use modifiers such as Ctrl+Win+B."
+    - changeGlyphWhenDisabled: true
+      $name: Show unavailable Bluetooth indicator
+      $description: Change the Bluetooth icon appearance while Bluetooth is off.
+    - showConnectedDevicesInTooltip: true
+      $name: Show connected devices in tooltip
+      $description: Includes each device's battery percentage when Windows provides it.
+    - showLegacyMenuItems: true
+      $name: Show legacy Bluetooth menu items
+      $description: "Show Send a File and Receive a File. When disabled, Connect a new device opens Bluetooth settings and tries to invoke its Add device button."
+  $name: Bluetooth
+- network:
+    - middleClickAction: toggle_wifi
+      $name: Middle-click action
+      $description: Toggle Wi-Fi turns wireless networking on or off; Ethernet connections are unaffected.
+      $options:
+      - toggle_wifi: Toggle Wi-Fi
+      - custom: Custom action
+    - middleClickCustomAction: ""
+      $name: Custom middle-click action
+      $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
+    - hotkey: ""
+      $name: Flyout hotkey
+      $description: "Global shortcut to open or dismiss the Network flyout. Leave empty to disable. Ctrl+Win+N replaces the Windows Narrator settings shortcut."
+    - showSignalStrengthInTooltip: true
+      $name: Show signal strength in tooltip
+    - speedTestUrl: "https://www.speedtest.net/run"
+      $name: Speed test custom URL
+      $description: Website opened by Perform speed test. Enter a full http:// or https:// address.
+  $name: Network
+- controlCenter:
+    - actionMode: default
+      $name: Control Center click action
+      $description: "Open Control Center requires a Windows version with the ms-controlcenter URI. On older Windows versions, select Custom action and enter key:Win+A."
+      $options:
+      - default: Open Control Center
+      - custom: Custom action
+    - controlCenterAction: ""
+      $name: Custom action
+      $description: "Used when Custom action is selected. Supports file paths, ~ folders, cmd:, ps:, powershell:, key:, hotkey:, web:, and ms-settings: actions."
+    - middleClickCustomAction: ""
+      $name: Custom middle-click action
+      $description: "Leave empty to do nothing. Supports the same action formats as Control Center custom actions."
+    - wheelAction: none
+      $name: Mouse wheel action
+      $description: "Choose what happens when scrolling over the Control Center icon. Volume uses the Sound volume scroll step. Brightness adjusts the display under the pointer by 5 percentage points per notch where supported."
+      $options:
+      - none: None
+      - volume: Adjust volume
+      - brightness: Adjust brightness
+    - showDisplayBrightness: true
+      $name: Show display brightness slider
+      $description: "Add a brightness slider above volume when Windows has no usable brightness slider. Compatible external monitors use DDC/CI or, on HDR displays, Windows' SDR content brightness. HDR peak brightness is unchanged."
+    - controlCenterGlyph: F4C3
+      $name: Control Center glyph
+  $name: Control Center
+- battery:
+    - actionMode: battery_flyout_winui3
+      $name: Battery click action
+      $description: "Battery flyout uses the selected style. The native Power & battery page requires a Windows build with that Control Center tile. For older builds, use Custom action with key:Win+A."
+      $options:
+      - battery_flyout_winui3: Battery flyout
+      - default: Open Control Center
+      - power_battery: Open Power & battery flyout
+      - custom: Custom action
+    - customAction: ""
+      $name: Custom action
+      $description: "Used when Custom action is selected. Leave empty to do nothing. Supports file paths, ~ folders, cmd:, ps:, powershell:, key:, hotkey:, web:, and ms-settings: actions."
+    - mainFlyoutStyle: default
+      $name: Battery flyout style
+      $description: "Compact hides the heading and uses a smaller percentage and battery icon. Minimal keeps them full size. Both put Battery details, Battery usage and Power report in the footer."
+      $options:
+      - default: Default
+      - alternative: Alternative
+      - compact: Compact
+      - minimal: Minimal
+    - iconStyle: modern
+      $name: Battery icon style
+      $description: "Choose the icon for the tray and battery flyout. Classic uses the earlier monochrome Windows 11 icons with a built-in Energy saver leaf."
+      $options:
+      - modern: Modern
+      - classic: Classic
+    - middleClickAction: toggle_energy_saver
+      $name: Middle-click action
+      $options:
+      - toggle_energy_saver: Toggle Energy saver
+      - custom: Custom action
+    - middleClickCustomAction: ""
+      $name: Custom middle-click action
+      $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
+    - hotkey: ""
+      $name: Flyout hotkey
+      $description: "Global shortcut to open or dismiss the Battery flyout, regardless of Battery click action. Requires a visible Battery tray button. Leave empty to disable. Use modifiers such as Ctrl+Win+A."
+    - showPercentage: follow
+      $name: Show battery percentage
+      $description: "Only the context menu option adds a Battery percentage toggle. It stays in sync with Windows Settings. Always and Never affect only this mod."
+      $options:
+      - follow: Follow Windows settings
+      - always: Always
+      - never: Never
+      - context_menu: Toggle from context menu
+    - matchOtherButtonSize: false
+      $name: Match other buttons' size without percentage
+      $description: "Use the same button and highlight dimensions as the other tray icons when battery percentage is hidden. When disabled, keep the wider horizontal battery button. Percentage-enabled layout is unchanged."
+    - energySaverLeafGlyph: true
+      $name: Show Leaf in Energy saver mode
+      $description: Show a leaf on the tray and flyout battery icons when Energy saver is active on battery power. Charging indicators take priority when plugged in. The leaf is white in dark mode and black in light mode by default.
+      #! $hideIf: {iconStyle: classic}
+    - keepOrangeBatteryFill: false
+      $name: Keep orange battery fill
+      $description: Keep the Windows Energy saver color inside the battery while the leaf is visible and the device is running on battery power.
+      #! $hideIf: {iconStyle: classic, energySaverLeafGlyph: false}
+    - useGreenLeaf: false
+      $name: Use green leaf
+      $description: Show a green Energy saver leaf in both light and dark modes.
+      #! $hideIf: {iconStyle: classic, energySaverLeafGlyph: false}
+  $name: Battery
+- project:
+    - hideWhenSingleMonitor: false
+      $name: Hide Project icon when only one monitor is connected
+      $description: "Hide the Project tray button when only one display is available. Connected displays that are turned off in Windows still count, so Project can turn them back on."
+    - glyph: EBC6
+      $name: Project glyph
+      $description: "Segoe Fluent Icons hexadecimal code point, for example E7F4 or EBC6."
+  $name: Project
+- cast:
+    - glyph: F117
+      $name: Cast glyph
+      $description: Segoe Fluent Icons hexadecimal code point.
+  $name: Cast
+- advanced:
+    - disableFlyoutDismissal: false
+      $name: Disable flyout dismissal
+      $description: "Developer styling aid: keep Control Center and its pages, the Battery flyout, and XAML context menus open when clicking outside. Click the related tray button again, or press Escape, to close it. Native flyout support depends on the Windows build."
+  $name: Advanced
 */
 // ==/WindhawkModSettings==
 
@@ -505,11 +424,18 @@ SOFTWARE.
 #include <functiondiscoverykeys_devpkey.h>
 #include <netlistmgr.h>
 #include <propsys.h>
+#include <propkey.h>
+#include <d2d1.h>
+#include <dwrite.h>
+#include <wincodec.h>
+#include <commoncontrols.h>
 #include <iphlpapi.h>
 #include <iprtrmib.h>
 #include <wlanapi.h>
 #include <bluetoothapis.h>
 #include <dbt.h>
+#include <wbemidl.h>
+#include <climits>
 #include <netioapi.h>
 
 #include <algorithm>
@@ -531,6 +457,9 @@ SOFTWARE.
 #undef GetCurrentTime
 
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.UI.Xaml.Documents.h>
+#include <winrt/Windows.UI.Xaml.Media.Animation.h>
+#include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Enumeration.h>
 #include <winrt/Windows.Devices.Radios.h>
@@ -538,12 +467,20 @@ SOFTWARE.
 #include <winrt/Windows.Media.Control.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Input.h>
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
+#define WH_WINRT_WINUI2
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
+#include <winrt/Windows.UI.Xaml.Automation.Peers.h>
+#include <winrt/Windows.UI.Xaml.Automation.Provider.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Media.Imaging.h>
+#include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Data.h>
@@ -564,7 +501,32 @@ namespace wuxmk = winrt::Windows::UI::Xaml::Markup;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
 
 
+enum class BatteryPanelStyle : unsigned { None, Main };
+enum class BatteryOverviewStyle : unsigned { Default=1, Alternative, Compact, Minimal };
+
+static constexpr BatteryPanelStyle BatteryPanelForAction(std::wstring_view action) noexcept {
+    // Existing installations may still have the retired action saved.
+    if (action == L"battery_flyout_history") return BatteryPanelStyle::Main;
+    if (action == L"battery_flyout_winui3" || action == L"battery_flyout")
+        return BatteryPanelStyle::Main;
+    return BatteryPanelStyle::None;
+}
+static_assert(BatteryPanelForAction(L"battery_flyout_history") == BatteryPanelStyle::Main);
+static_assert(BatteryPanelForAction(L"battery_flyout_winui3") == BatteryPanelStyle::Main);
+static_assert(BatteryPanelForAction(L"battery_flyout") == BatteryPanelStyle::Main);
+static_assert(BatteryPanelForAction(L"custom") == BatteryPanelStyle::None);
+static_assert(BatteryPanelForAction(L"default") == BatteryPanelStyle::None);
+
+static std::atomic<BatteryPanelStyle> g_selectedBatteryPanel{BatteryPanelStyle::None};
+static std::atomic<BatteryOverviewStyle> g_batteryOverviewStyle{BatteryOverviewStyle::Default};
+enum class TrayWheelAction { None, Volume, Brightness };
+namespace DisplayBrightness {
+    static void QueueWheel(HMONITOR monitor, int steps);
+    static void StopWorker();
+}
 struct Settings {
+    bool lockTrayPositions = false;
+    bool nativePowerBattery = false;
     bool soundMiddleClickToggleMute = true;
     std::wstring soundMiddleClickAction;
     bool bluetoothMiddleClickToggle = false;
@@ -576,17 +538,18 @@ struct Settings {
     std::wstring batteryMiddleClickAction;
     std::wstring soundClickAction = L"sound_output";
     int volumeWheelStep = 0;
+    TrayWheelAction controlCenterWheelAction = TrayWheelAction::None;
     bool showLegacySoundMenuItems = true;
     bool showLegacyBluetoothMenuItems = true;
-    bool batteryOpensContextMenu = false;
     bool showProjectButton = false;
+    bool hideProjectWhenSingleMonitor = false;
     bool showCastButton = false;
     std::wstring controlCenterGlyph = L"F4C3";
     std::wstring projectGlyph = L"EBC6";
-    std::wstring castGlyph = L"E703";
+    std::wstring castGlyph = L"F117";
     std::wstring controlCenterAction = L"ms-controlcenter:";
-    std::wstring batteryAction = L"ms-settings:powersleep";
-    bool batteryCustomAction = true;
+    std::wstring batteryAction;
+    bool batteryCustomAction = false;
     bool showConnectedDevicesInTooltip = true;
     bool changeBluetoothGlyphWhenDisabled = true;
     bool showSignalStrengthInTooltip = true;
@@ -597,14 +560,18 @@ struct Settings {
     bool showControlCenterButton = true;
     bool showBatteryButton = true;
     std::wstring trayIconSizeMode = L"default";
-    std::wstring batteryShowPercentage = L"always";
+    bool classicBatteryIcon = false;
+    std::wstring batteryShowPercentage = L"follow";
     bool batteryMatchOtherButtonSize = false;
     bool energySaverLeafGlyph = true;
+    bool keepOrangeBatteryFill = false;
+    bool useGreenLeaf = false;
     bool showCurrentlyPlayingInSoundTooltip = true;
     bool soundIconFollowsOutputDevice = false;
     bool showVolumePercentage = false;
     bool constantVolumeWidth = false;
     std::wstring buttonOrder = L"sound,bluetooth,network,controlcenter,battery";
+    bool disableTroubleshootingOptions = false;
     bool swapTroubleshootingWithBottom = false;
     bool increaseChevronSize = false;
     int iconPaddingHorizontal = 0;
@@ -642,9 +609,16 @@ struct AudioOutputEndpoint {
 };
 
 static void UpdateDynamicXamlIcons();
+static void RefreshTrayCheckedStates();
+static void ClearTrayCheckedStates();
+static void RequestTrayCheckedRefresh();
+enum class ButtonKind;
+static void AttachTrayCheckedState(wux::FrameworkElement const&,ButtonKind);
 static void PostTrayRefresh(bool radiosChanged);
 static void RefreshBatteryMenuItems();
-static void QueueEnergySaverWork(int operation);
+static void RefreshEmbeddedBatteryFlyout();
+static void CloseEmbeddedBatteryFlyout();
+static void ToggleTrayEnergySaver();
 static bool TryApplyNativeNetworkGlyphs();
 static bool TryApplyNativeSoundGlyphs();
 static bool TryApplyNativeBatteryGlyphs(wuxm::Brush const& fill);
@@ -659,6 +633,7 @@ enum TrayRefreshReason : unsigned {
     RefreshMedia = 1u << 5,
     RefreshAudioWork = 1u << 6,
     RefreshDisplay = 1u << 7,
+    RefreshProjectTargets = 1u << 8,
     RefreshAll = RefreshAudio | RefreshAudioDevices | RefreshNetwork |
                  RefreshRadios | RefreshPower | RefreshMedia | RefreshDisplay,
 };
@@ -666,11 +641,13 @@ static void RequestTrayRefresh(unsigned reasons);
 static void EnsureTrayRefreshWindow();
 static void DestroyTrayRefreshWindow();
 static void RemoveXamlButtons();
+static void StopTrayReorder();
+static void EnsureTrayReorder();
+static ULONGLONG g_trayDragSuppressUntil=0;
 static void StartStatusEvents(HWND hwnd);
 static void StopStatusEvents();
 static void StopStatusEventsAsync();
 static void RestoreGridTrayMutation();
-static void InvalidateEnergySaverRead();
 static void RefreshMediaTooltipInfoFromStatusWorker();
 static winrt::hstring GetNetworkGlyph(NetworkState const& state);
 static NetworkState g_displayNetworkState;
@@ -684,10 +661,12 @@ struct StatusSnapshot {
     SoundState sound;
     std::vector<AudioOutputEndpoint> audioOutputs;
     std::optional<DISPLAYCONFIG_TOPOLOGY_ID> projectTopology;
+    unsigned projectTargets = 0; // 0 is unknown; 2 means two or more.
     bool ready = false;
 };
 static SRWLOCK g_statusSnapshotLock = SRWLOCK_INIT;
 static StatusSnapshot g_statusSnapshot;
+static std::atomic<bool> g_watchProjectTargets{false};
 
 using CTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void*, void*);
 using TaskbarHost_FrameHeight_t = int(WINAPI*)(void*);
@@ -717,6 +696,7 @@ struct IconLayers {
 [[clang::no_destroy]] static wf::IInspectable g_nativeNetworkViewModel{nullptr};
 static std::atomic<bool> g_nativeNetworkSourceDirty{true};
 [[clang::no_destroy]] static wf::IInspectable g_nativeSoundViewModel{nullptr};
+[[clang::no_destroy]] static winrt::weak_ref<wux::FrameworkElement> g_nativeBatteryElement;
 [[clang::no_destroy]] static wf::IInspectable g_nativeBatteryViewModel{nullptr};
 [[clang::no_destroy]] static wuxm::FontFamily g_nativeBatteryFont{nullptr};
 static ULONGLONG g_nextNativeBatteryFontSearch = 0;
@@ -775,7 +755,62 @@ static bool g_updateTimerFast = false;
 [[clang::no_destroy]] static wux::DispatcherTimer g_metricRefreshTimer{nullptr};
 static int g_retryCount = 0;
 static std::atomic<bool> g_unloading{false};
+static std::atomic<bool> g_disableFlyoutDismissal{false};
+namespace NativeFlyoutDismissal {
+// A short-lived event authorizes deliberate tray-button dismissal across
+// shell-host UI threads. A HWND property cannot identify an app-level
+// deactivation callback when the popup HWND belongs to another thread.
+static std::wstring ExplicitCloseEventName(DWORD process) {
+    return L"Local\\Windhawk.SeparateSystemTrayIcons.ExplicitFlyoutClose."+std::to_wstring(process);
+}
+using Deactivated_t=void(WINAPI*)(void*);
+static Deactivated_t OnDeactivatedOriginal=nullptr;
+static std::atomic<bool> attempted{false};
+static constexpr PCWSTR kExplicitCloseProperty=L"SeparateSystemTrayIcons.ExplicitFlyoutClose";
+static bool HasExplicitCloseWindow() {
+    // Packaged hosts can have a separate named-object namespace. Window
+    // properties provide an IPC fallback, checking every UI thread in this
+    // process rather than only the thread running OnDeactivated.
+    HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD,0);
+    if(snapshot==INVALID_HANDLE_VALUE)return false;
+    bool allowed=false;THREADENTRY32 thread{sizeof(thread)};
+    if(Thread32First(snapshot,&thread))do {
+        if(thread.th32OwnerProcessID!=GetCurrentProcessId())continue;
+        EnumThreadWindows(thread.th32ThreadID,[](HWND window,LPARAM data)->BOOL {
+            if(GetPropW(window,kExplicitCloseProperty)){*reinterpret_cast<bool*>(data)=true;return FALSE;}return TRUE;
+        },reinterpret_cast<LPARAM>(&allowed));
+        if(allowed)break;
+    }while(Thread32Next(snapshot,&thread));
+    CloseHandle(snapshot);return allowed;
+}
+static bool ExplicitCloseRequested() {
+    auto event=OpenEventW(SYNCHRONIZE,FALSE,ExplicitCloseEventName(GetCurrentProcessId()).c_str());
+    bool allowed=event && WaitForSingleObject(event,0)==WAIT_OBJECT_0;if(event)CloseHandle(event);
+    return allowed || HasExplicitCloseWindow();
+}
+static void WINAPI OnDeactivatedHook(void* self) {
+    if(g_disableFlyoutDismissal && !g_unloading && !ExplicitCloseRequested())return;
+    OnDeactivatedOriginal(self);
+}
+static void HookModule(HMODULE module,bool apply) {
+    if(!module || module!=GetModuleHandleW(L"ControlCenter.dll") || !g_disableFlyoutDismissal ||
+       g_unloading || attempted.exchange(true))return;
+    WindhawkUtils::SYMBOL_HOOK controlCenterDllHooks[]{
+        {{L"private: void __cdecl winrt::ControlCenter::ControlCenterApplication::OnDeactivated(void)"},
+         &OnDeactivatedOriginal,OnDeactivatedHook,true},
+    };
+    bool ok=WindhawkUtils::HookSymbols(module,controlCenterDllHooks,ARRAYSIZE(controlCenterDllHooks));
+    if(ok && apply)ok=Wh_ApplyHookOperations();
+    Wh_Log(L"Developer native flyout dismissal hook: %s",ok && OnDeactivatedOriginal ? L"ready" : L"unavailable on this Windows build");
+}
+} // namespace NativeFlyoutDismissal
 static HWINEVENTHOOK g_foregroundEventHook = nullptr;
+static HWINEVENTHOOK g_flyoutVisibilityEventHook=nullptr,g_flyoutCloakEventHook=nullptr;
+static void CALLBACK TrayFlyoutVisibilityChanged(HWINEVENTHOOK,DWORD,HWND,LONG,LONG,DWORD,DWORD);
+static void StopFlyoutVisibilityEvents() {
+    if(g_flyoutVisibilityEventHook){UnhookWinEvent(g_flyoutVisibilityEventHook);g_flyoutVisibilityEventHook=nullptr;}
+    if(g_flyoutCloakEventHook){UnhookWinEvent(g_flyoutCloakEventHook);g_flyoutCloakEventHook=nullptr;}
+}
 static void CALLBACK TrayFlyoutForegroundChanged(HWINEVENTHOOK, DWORD, HWND,
                                                  LONG, LONG, DWORD, DWORD);
 static SRWLOCK g_workerThreadsLock = SRWLOCK_INIT;
@@ -878,20 +913,19 @@ static std::wstring GetStringSettingWithDefault(PCWSTR name,
 }
 
 static std::wstring LoadButtonOrderSetting() {
-    std::wstring order;
-    for (int index = 0; index < 8; ++index) {
-        PCWSTR value = Wh_GetStringSetting(L"buttonOrder[%d]", index);
-        if (!*value) {
-            Wh_FreeStringSetting(value);
-            break;
-        }
-        if (!order.empty()) order += L",";
-        order += value;
-        Wh_FreeStringSetting(value);
-    }
-    return order;
+    wchar_t stored[2048]{};Wh_GetStringValue(L"trayDragOrder",stored,ARRAYSIZE(stored));
+    std::wstring saved=stored;auto split=saved.find(L'\n');if(split!=std::wstring::npos)saved=saved.substr(split+1);
+    if(saved.empty())for(int i=0;i<8;++i){auto value=Wh_GetStringSetting(L"buttonOrder[%d]",i);
+        if(*value){if(!saved.empty())saved+=L",";saved+=value;}bool end=!*value;Wh_FreeStringSetting(value);if(end)break;}
+    std::vector<std::wstring> tokens;size_t at=0;
+    while(at<saved.size()){auto comma=saved.find(L',',at);auto token=saved.substr(at,comma==std::wstring::npos ? comma : comma-at);
+        for(auto name:{L"sound",L"bluetooth",L"network",L"controlcenter",L"battery",L"project",L"cast"})
+            if(token==name && std::find(tokens.begin(),tokens.end(),token)==tokens.end())tokens.push_back(token);
+        if(comma==std::wstring::npos)break;at=comma+1;}
+    for(auto name:{L"sound",L"bluetooth",L"network",L"controlcenter",L"battery",L"project",L"cast"})
+        if(std::find(tokens.begin(),tokens.end(),name)==tokens.end())tokens.push_back(name);
+    std::wstring order;for(auto const& token:tokens){if(!order.empty())order+=L",";order+=token;}return order;
 }
-
 
 // Use Windows' own MUI/PRI strings, never an online translation service.
 // This also supplies languages that aren't installed on the developer's PC.
@@ -903,6 +937,7 @@ struct NativeTextBinding {
     UINT id;
 };
 static const NativeTextBinding kNativeTextBindings[]{
+    {L"More power settings", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryContextMenuPowerSettings", 0},
     {L"{0}: Muted", NativeTextSource::Module, L"SndVolSSO.dll", 2000},
     {L"Bluetooth", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/UnpairedDeviceDiscoveryBluetoothLabel", 0},
     {L"Network", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/AutomationName_NetworkStateButton", 0},
@@ -974,6 +1009,9 @@ static const NativeTextBinding kNativeTextBindings[]{
     {L"Receive a File", NativeTextSource::Menu, L"bthprops.cpl", 2145},
     {L"Plugged in", NativeTextSource::Module, L"powercfg.cpl", 313},
     {L"Battery: {0}% ({2} h {1} m remaining)", NativeTextSource::Module, L"batmeter.dll", 150},
+    {L"Smart charging on", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryStateToolTipSmartChargingOn", 0},
+    {L"Fully smart charged", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryStateToolTipFullySmartChargedAggregate", 0},
+    {L"Slow charger, use a higher-watt charger", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryToolTipCurrentChargerStateWeak", 0},
     {L"Battery: {0}% (Charging)", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryStateToolTipCharging", 0},
     {L"Battery: {0}% (Plugged in)", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryStateToolTipCharging", 0},
     {L"Battery: {0}% (Fully charged)", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryStateToolTipFullyCharged", 0},
@@ -1083,6 +1121,8 @@ static void RefreshTrayLocalization() {
         if (auto at = unmute.find(L"{0}"); at != std::wstring::npos)
             unmute.replace(at, 3, value(L"Volume"));
         (*strings)[L"Unmute"] = std::move(unmute);
+        (*strings)[L"Mute volume"] = value(L"Mute");
+        (*strings)[L"Unmute volume"] = value(L"Unmute");
     }
     std::atomic_store(&g_trayLocalizedStrings, std::shared_ptr<const TrayLocalizedStrings>(strings));
     ++g_trayLocalizationGeneration;
@@ -1128,8 +1168,10 @@ static std::wstring LocalizedFormat(PCWSTR english,
 static void LoadTrayHotkeys();
 
 static void LoadSettings() {
+    g_disableFlyoutDismissal=Wh_GetIntSetting(L"advanced.disableFlyoutDismissal")!=0;
     LoadTrayHotkeys();
-    g_settings.increaseChevronSize = Wh_GetIntSetting(L"increaseChevronSize") != 0;
+    g_settings.lockTrayPositions = Wh_GetIntSetting(L"appearance.lockTrayPositions") != 0;
+    g_settings.increaseChevronSize = Wh_GetIntSetting(L"appearance.increaseChevronSize") != 0;
     g_settings.soundMiddleClickToggleMute =
         GetStringSettingWithDefault(L"sound.middleClickAction", L"toggle_mute") != L"custom";
     g_settings.soundMiddleClickAction = GetStringSettingWithDefault(L"sound.middleClickCustomAction", L"");
@@ -1138,15 +1180,26 @@ static void LoadSettings() {
     g_settings.networkMiddleClickToggle = GetStringSettingWithDefault(L"network.middleClickAction", L"custom") != L"custom";
     g_settings.networkMiddleClickAction = GetStringSettingWithDefault(L"network.middleClickCustomAction", L"");
     g_settings.controlCenterMiddleClickAction = GetStringSettingWithDefault(L"controlCenter.middleClickCustomAction", L"");
-    g_settings.batteryMiddleClickToggle = GetStringSettingWithDefault(L"battery.middleClickAction", L"custom") != L"custom";
+    const auto wheelAction = GetStringSettingWithDefault(L"controlCenter.wheelAction", L"none");
+    g_settings.controlCenterWheelAction = wheelAction == L"volume" ? TrayWheelAction::Volume :
+        wheelAction == L"brightness" ? TrayWheelAction::Brightness : TrayWheelAction::None;
+    g_settings.batteryMiddleClickToggle = GetStringSettingWithDefault(L"battery.middleClickAction", L"toggle_energy_saver") != L"custom";
     g_settings.batteryMiddleClickAction = GetStringSettingWithDefault(L"battery.middleClickCustomAction", L"");
-    const auto batteryActionMode = GetStringSettingWithDefault(L"battery.actionMode", L"custom");
-    g_settings.batteryCustomAction = batteryActionMode == L"custom";
-    g_settings.batteryOpensContextMenu = batteryActionMode == L"context_menu";
+    const auto batteryActionMode = GetStringSettingWithDefault(L"battery.actionMode", L"battery_flyout_winui3");
+    const auto overviewStyle = GetStringSettingWithDefault(L"battery.mainFlyoutStyle", L"default");
+    g_batteryOverviewStyle.store(overviewStyle == L"alternative" ? BatteryOverviewStyle::Alternative :
+                                 overviewStyle == L"compact" ? BatteryOverviewStyle::Compact :
+                                 overviewStyle == L"minimal" ? BatteryOverviewStyle::Minimal :
+                                 BatteryOverviewStyle::Default);
+    // Retired or invalid click actions fall back to the configured custom
+    // action (empty by default).
+    g_settings.nativePowerBattery = batteryActionMode == L"power_battery";
+    g_settings.batteryCustomAction = !g_settings.nativePowerBattery && batteryActionMode != L"default" &&
+        BatteryPanelForAction(batteryActionMode) == BatteryPanelStyle::None;
     g_settings.showLegacySoundMenuItems = Wh_GetIntSetting(L"sound.showLegacyMenuItems") != 0;
     g_settings.showLegacyBluetoothMenuItems = Wh_GetIntSetting(L"bluetooth.showLegacyMenuItems") != 0;
     g_settings.batteryAction = g_settings.batteryCustomAction
-        ? GetStringSettingWithDefault(L"battery.customAction", L"ms-settings:powersleep")
+        ? GetStringSettingWithDefault(L"battery.customAction", L"")
         : L"ms-controlcenter:";
     g_settings.soundClickAction =
         GetStringSettingWithDefault(L"sound.soundClickAction", L"sound_output");
@@ -1156,13 +1209,19 @@ static void LoadSettings() {
     g_settings.controlCenterGlyph =
         GetStringSettingWithDefault(L"controlCenter.controlCenterGlyph", L"F4C3");
     g_settings.projectGlyph = GetStringSettingWithDefault(L"project.glyph", L"EBC6");
-    g_settings.castGlyph = GetStringSettingWithDefault(L"cast.glyph", L"E703");
+    g_settings.castGlyph = GetStringSettingWithDefault(L"cast.glyph", L"F117");
     g_settings.controlCenterAction =
         GetStringSettingWithDefault(L"controlCenter.controlCenterAction",
                                     L"ms-controlcenter:");
     const auto controlCenterActionMode =
         GetStringSettingWithDefault(L"controlCenter.actionMode", L"default");
     g_settings.showProjectButton = Wh_GetIntSetting(L"visibility.showProjectButton") != 0;
+    g_settings.hideProjectWhenSingleMonitor =
+        Wh_GetIntSetting(L"project.hideWhenSingleMonitor") != 0;
+    const bool watchProjectTargets =
+        g_settings.showProjectButton && g_settings.hideProjectWhenSingleMonitor;
+    if (g_watchProjectTargets.exchange(watchProjectTargets) != watchProjectTargets)
+        RequestTrayRefresh(RefreshProjectTargets);
     g_settings.showCastButton = Wh_GetIntSetting(L"visibility.showCastButton") != 0;
     if (controlCenterActionMode != L"custom")
         g_settings.controlCenterAction = L"ms-controlcenter:";
@@ -1180,11 +1239,16 @@ static void LoadSettings() {
         Wh_GetIntSetting(L"visibility.showControlCenterButton") != 0;
     g_settings.showBatteryButton =
         Wh_GetIntSetting(L"visibility.showBatteryButton") != 0;
+    g_selectedBatteryPanel.store(g_settings.showBatteryButton
+        ? BatteryPanelForAction(batteryActionMode) : BatteryPanelStyle::None);
     // Preserve the existing stored toggle when upgrading from battery-only sizing.
     g_settings.trayIconSizeMode = GetStringSettingWithDefault(L"appearance.iconSize", L"default");
-    g_settings.batteryShowPercentage = GetStringSettingWithDefault(L"battery.showPercentage", L"always");
+    g_settings.classicBatteryIcon = GetStringSettingWithDefault(L"battery.iconStyle", L"modern") == L"classic";
+    g_settings.batteryShowPercentage = GetStringSettingWithDefault(L"battery.showPercentage", L"follow");
     g_settings.batteryMatchOtherButtonSize = Wh_GetIntSetting(L"battery.matchOtherButtonSize") != 0;
     g_settings.energySaverLeafGlyph = Wh_GetIntSetting(L"battery.energySaverLeafGlyph") != 0;
+    g_settings.keepOrangeBatteryFill = Wh_GetIntSetting(L"battery.keepOrangeBatteryFill") != 0;
+    g_settings.useGreenLeaf = Wh_GetIntSetting(L"battery.useGreenLeaf") != 0;
     g_settings.showCurrentlyPlayingInSoundTooltip =
         Wh_GetIntSetting(L"sound.showCurrentlyPlayingInSoundTooltip") != 0;
     g_settings.constantVolumeWidth = Wh_GetIntSetting(L"sound.constantVolumeWidth") != 0;
@@ -1192,10 +1256,12 @@ static void LoadSettings() {
     g_settings.soundIconFollowsOutputDevice =
         Wh_GetIntSetting(L"sound.soundIconFollowsOutputDevice") != 0;
     g_settings.buttonOrder = LoadButtonOrderSetting();
+    g_settings.disableTroubleshootingOptions =
+        Wh_GetIntSetting(L"visibility.disableTroubleshootingOptions") != 0;
     g_settings.swapTroubleshootingWithBottom =
-        Wh_GetIntSetting(L"swapTroubleshootingWithBottom") != 0;
-    g_settings.iconPaddingHorizontal = std::clamp(Wh_GetIntSetting(L"iconPadding.horizontal"), 0, 32);
-    g_settings.iconPaddingVertical = std::clamp(Wh_GetIntSetting(L"iconPadding.vertical"), 0, 32);
+        Wh_GetIntSetting(L"visibility.swapTroubleshootingWithBottom") != 0;
+    g_settings.iconPaddingHorizontal = std::clamp(Wh_GetIntSetting(L"appearance.iconPaddingHorizontal"), 0, 32);
+    g_settings.iconPaddingVertical = std::clamp(Wh_GetIntSetting(L"appearance.iconPaddingVertical"), 0, 32);
     Wh_Log(L"Tray button settings: bluetooth=%d network=%d sound=%d order=[%s].",
            g_settings.showBluetoothButton, g_settings.showNetworkButton,
            g_settings.showSoundButton, g_settings.buttonOrder.c_str());
@@ -1211,10 +1277,10 @@ static bool IsSystemLightTheme() {
     return ret == ERROR_SUCCESS && value != 0;
 }
 
-static wuxm::Brush MakeIconBrush() {
+static wuxm::Brush MakeIconBrush(bool lightTheme = IsSystemLightTheme()) {
     wu::Color color{};
     color.A = 255;
-    if (IsSystemLightTheme()) {
+    if (lightTheme) {
         color.R = 0;
         color.G = 0;
         color.B = 0;
@@ -1533,15 +1599,22 @@ static bool TryParseShortcut(std::wstring_view shortcut,
     return true;
 }
 
-static std::atomic<DWORD> g_trayHotkeys[2]{};
+enum class TrayHotkey : size_t { Bluetooth, Network, Battery, SwitchOutput, Count };
+static constexpr size_t kTrayHotkeyCount=static_cast<size_t>(TrayHotkey::Count);
+static std::atomic<DWORD> g_trayHotkeys[kTrayHotkeyCount]{};
+// Published by the UI thread after the real battery button is available.
+// The low-level keyboard hook never queries XAML or battery hardware.
+static std::atomic<bool> g_batteryFlyoutHotkeyAvailable{false};
 
 static bool HasTrayHotkeys() {
-    return g_trayHotkeys[0].load() || g_trayHotkeys[1].load();
+    for (auto const& binding : g_trayHotkeys) if (binding.load()) return true;
+    return false;
 }
 
 static void LoadTrayHotkeys() {
-    const PCWSTR names[]{L"bluetooth.hotkey", L"network.hotkey"};
-    DWORD bindings[2]{};
+    constexpr PCWSTR names[]{L"bluetooth.hotkey", L"network.hotkey", L"battery.hotkey", L"sound.switchOutputHotkey"};
+    static_assert(ARRAYSIZE(names)==kTrayHotkeyCount);
+    DWORD bindings[kTrayHotkeyCount]{};
     for (size_t i = 0; i < ARRAYSIZE(names); ++i) {
         PCWSTR value = Wh_GetStringSetting(names[i]);
         UINT modifiers = 0, vk = 0;
@@ -1549,13 +1622,19 @@ static void LoadTrayHotkeys() {
             if (TryParseShortcut(value, &modifiers, &vk) && modifiers && vk < 256)
                 bindings[i] = (modifiers << 16) | vk;
             else
-                Wh_Log(L"Invalid flyout hotkey for %s: %s", names[i], value);
+                Wh_Log(L"Invalid tray hotkey for %s: %s", names[i], value);
         }
         Wh_FreeStringSetting(value);
     }
-    if (bindings[0] && bindings[0] == bindings[1]) {
-        Wh_Log(L"Duplicate flyout hotkeys: Bluetooth takes precedence.");
-        bindings[1] = 0;
+    // Retain the existing flyout bindings if the output shortcut conflicts.
+    for (size_t i=0;i<kTrayHotkeyCount;++i) {
+        if (!bindings[i]) continue;
+        for (size_t j=0;j<i;++j) {
+            if (bindings[i]!=bindings[j]) continue;
+            Wh_Log(L"Duplicate tray hotkeys: %s takes precedence over %s.",names[j],names[i]);
+            bindings[i]=0;
+            break;
+        }
     }
     for (size_t i = 0; i < ARRAYSIZE(bindings); ++i) g_trayHotkeys[i] = bindings[i];
 }
@@ -1612,9 +1691,9 @@ static bool SendShortcut(UINT modifiers, UINT vk) {
 }
 
 // Shell activation and audio-service RPC must never block Explorer's UI.
-static void QueueShellWork(std::function<void()> work) {
-    HANDLE thread = StartOwnedWorker([work = std::move(work)] {
-        const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+static void QueueShellWork(std::function<void()> work, DWORD apartment = COINIT_APARTMENTTHREADED) {
+    HANDLE thread = StartOwnedWorker([work = std::move(work), apartment] {
+        const HRESULT hr = CoInitializeEx(nullptr, apartment);
         if (FAILED(hr)) {
             Wh_Log(L"Shell worker COM initialization failed: 0x%08X", hr);
             return;
@@ -1641,6 +1720,20 @@ static void ExecuteActionWorker(std::wstring const& action) {
         StartsWithCI(action, L"ms-actioncenter:")) {
         const bool flyout = !StartsWithCI(action, L"ms-settings:");
         if (flyout) {
+            // Use brokered URI activation first instead of Win32 shell startup
+            // feedback. Keep the existing no-picker route for older handlers.
+            try {
+                using winrt::Windows::System::Launcher;
+                if (Launcher::LaunchUriAsync(wf::Uri(action)).get()) {
+                    Wh_Log(L"Broker accepted shell flyout %s.", action.c_str());
+                    return;
+                }
+                Wh_Log(L"Broker did not accept %s; trying the no-picker ShellExecute route.", action.c_str());
+            } catch (...) {
+                Wh_Log(L"Brokered flyout URI activation failed: 0x%08X",
+                       winrt::to_hresult());
+            }
+            if (g_unloading) return;
             // A missing protocol handler must not open the app-selection UI.
             SHELLEXECUTEINFOW info{sizeof(info)};
             info.fMask = SEE_MASK_FLAG_NO_UI;
@@ -1728,7 +1821,9 @@ static void ExecuteAction(std::wstring const& action,
         ExecuteActionWorker(action);
         Wh_Log(L"Shell action dispatch completed in %llu ms.",
                GetTickCount64() - started);
-    });
+    }, (StartsWithCI(action, L"ms-controlcenter:") ||
+        StartsWithCI(action, L"ms-availablenetworks:") ||
+        StartsWithCI(action, L"ms-actioncenter:")) ? COINIT_MULTITHREADED : COINIT_APARTMENTTHREADED);
 }
 
 static void LaunchUri(PCWSTR uri, std::function<void()> launched = {}) {
@@ -2714,7 +2809,7 @@ static void SetDefaultAudioOutputWorker(std::wstring const& id) {
     if (coInitialized) CoUninitialize();
 }
 
-enum class AudioWorkKind { Volume, Mute, Output };
+enum class AudioWorkKind { Volume, Mute, Output, CycleOutput };
 struct AudioWork {
     AudioWorkKind kind;
     int steps = 0;
@@ -2754,6 +2849,14 @@ static std::deque<AudioWork> TakeAudioWork() {
     std::deque<AudioWork> work;
     work.swap(g_audioWork);
     return work;
+}
+
+// Resolve the next device on the audio worker, after any earlier switch.
+static std::wstring NextAudioOutput(const std::vector<AudioOutputEndpoint>& outputs) {
+    if (outputs.size() < 2) return {};
+    for (size_t i = 0; i < outputs.size(); ++i)
+        if (outputs[i].isDefault) return outputs[(i + 1) % outputs.size()].id;
+    return outputs.front().id;
 }
 
 static void StepDefaultEndpointVolume(int steps) {
@@ -2971,6 +3074,45 @@ static std::optional<DISPLAYCONFIG_TOPOLOGY_ID> GetProjectTopology() {
     return std::nullopt;
 }
 
+static bool ShouldShowProjectButton(bool enabled, bool hideWhenSingle, unsigned targets) {
+    return enabled && (!hideWhenSingle || targets != 1);
+}
+
+static unsigned CountAvailableProjectTargets(
+    DISPLAYCONFIG_PATH_INFO const* paths, UINT32 pathCount) {
+    const DISPLAYCONFIG_PATH_TARGET_INFO* first = nullptr;
+    for (UINT32 i = 0; i < pathCount; ++i) {
+        auto const& target = paths[i].targetInfo;
+        if (!target.targetAvailable || (target.statusFlags & DISPLAYCONFIG_TARGET_IS_HMD))
+            continue;
+        if (!first) first = &target;
+        else if (first->id != target.id ||
+                 first->adapterId.LowPart != target.adapterId.LowPart ||
+                 first->adapterId.HighPart != target.adapterId.HighPart)
+            return 2;
+    }
+    return first ? 1u : 0u;
+}
+
+static unsigned GetAvailableProjectTargets() {
+    // More than one active desktop monitor is sufficient, but a single
+    // desktop may have an inactive connected target or be in Duplicate.
+    if (GetSystemMetrics(SM_CMONITORS) > 1) return 2;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        UINT32 pathCount = 0, modeCount = 0;
+        if (GetDisplayConfigBufferSizes(QDC_ALL_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS)
+            return 0;
+        std::vector<DISPLAYCONFIG_PATH_INFO> paths((std::max)(pathCount, 1u));
+        std::vector<DISPLAYCONFIG_MODE_INFO> modes((std::max)(modeCount, 1u));
+        LONG result = QueryDisplayConfig(QDC_ALL_PATHS, &pathCount,
+            paths.data(), &modeCount, modes.data(), nullptr);
+        if (result == ERROR_INSUFFICIENT_BUFFER) continue;
+        if (result == ERROR_SUCCESS) return CountAvailableProjectTargets(paths.data(), pathCount);
+        return 0;
+    }
+    return 0;
+}
+
 static std::wstring ProjectModeName(std::optional<DISPLAYCONFIG_TOPOLOGY_ID> topology) {
     if (!topology) return LocalizedText(L"Unknown display mode");
     switch (*topology) {
@@ -3007,11 +3149,17 @@ static void RefreshStatusSnapshot(unsigned reasons) {
     refresh(RefreshAudio, [&] { snapshot.sound = GetSoundState(); });
     refresh(RefreshAudioDevices, [&] { snapshot.audioOutputs = GetActiveAudioOutputEndpoints(); });
     refresh(RefreshDisplay, [&] { snapshot.projectTopology = GetProjectTopology(); });
+    refresh(RefreshProjectTargets, [&] {
+        snapshot.projectTargets = 0;
+        if (g_watchProjectTargets.load())
+            snapshot.projectTargets = GetAvailableProjectTargets();
+    });
     refresh(RefreshMedia, [&] { RefreshMediaTooltipInfoFromStatusWorker(); });
     snapshot.ready = true;
     AcquireSRWLockExclusive(&g_statusSnapshotLock);
     g_statusSnapshot = std::move(snapshot);
     ReleaseSRWLockExclusive(&g_statusSnapshotLock);
+
 }
 
 static BOOL CALLBACK FindTaskbarWndProc(HWND hwnd, LPARAM lp) {
@@ -3510,23 +3658,42 @@ static double TrayButtonWidth() {
         ? TrayGlyphSize() + 12 : g_trayButtonWidth;
 }
 
+static double BatteryIconOnlyWidth(bool horizontal) {
+    if (!horizontal || g_settings.batteryMatchOtherButtonSize)
+        return TrayButtonWidth();
+    // MobBattery glyphs occupy one em. Use the same 8 DIP inset on both
+    // sides, with no allowance for the hidden percentage or its gap.
+    if (g_settings.classicBatteryIcon) return TrayGlyphSize(true) + 2 * 8.0;
+    return UseSmallBatteryGlyph() ? 31.0 : 36.0;
+}
+
 static double TrayButtonHeight() {
     return UseSmallTraySpacing() && !IsTrayLayoutHorizontal()
         ? TrayGlyphSize() + 12 : g_trayButtonHeight;
 }
 
-static bool ShouldShowBatteryPercentage() {
-    if (g_settings.batteryShowPercentage == L"always") return true;
-    if (g_settings.batteryShowPercentage == L"never") return false;
-    return g_batteryPercentageEnabled.load() == 1;
+static constexpr bool BatteryPercentageVisible(std::wstring_view mode, bool windowsEnabled) noexcept {
+    if (mode == L"always") return true;
+    if (mode == L"never") return false;
+    return windowsEnabled;
 }
 
-static double GetBatteryLeafOffsetX() {
-    const double base = UseSmallBatteryGlyph() ? -4 : -5;
-    const bool shiftRight = !UseSmallBatteryGlyph() &&
-        g_settings.energySaverLeafGlyph && g_settings.batteryMatchOtherButtonSize &&
-        IsTrayLayoutHorizontal();
-    return base + (shiftRight ? 2 : 0);
+static constexpr bool ShowBatteryPercentageContextItem(std::wstring_view mode) noexcept {
+    return mode == L"context_menu";
+}
+
+static_assert(!ShowBatteryPercentageContextItem(L"follow"));
+static_assert(!ShowBatteryPercentageContextItem(L"always"));
+static_assert(!ShowBatteryPercentageContextItem(L"never"));
+static_assert(ShowBatteryPercentageContextItem(L"context_menu"));
+static_assert(!ShowBatteryPercentageContextItem(L""));
+static_assert(BatteryPercentageVisible(L"always", false));
+static_assert(!BatteryPercentageVisible(L"never", true));
+static_assert(BatteryPercentageVisible(L"follow", true) && !BatteryPercentageVisible(L"follow", false));
+static_assert(BatteryPercentageVisible(L"context_menu", true) && !BatteryPercentageVisible(L"context_menu", false));
+
+static bool ShouldShowBatteryPercentage() {
+    return BatteryPercentageVisible(g_settings.batteryShowPercentage, g_batteryPercentageEnabled.load() == 1);
 }
 
 // Resolve Windows' own placement helper without detouring it. The optional
@@ -3706,6 +3873,9 @@ static void SetCachedTrayToolTip(wux::FrameworkElement const& targetButton,
 }
 
 static void RemoveInjectedControls(wuc::Panel const& parent) {
+    g_batteryFlyoutHotkeyAvailable=false;
+    StopTrayReorder();
+    ClearTrayCheckedStates();
     if (!parent) {
         return;
     }
@@ -3721,6 +3891,7 @@ static void RemoveInjectedControls(wuc::Panel const& parent) {
     g_nativeNetworkSourceDirty = true;
     g_nativeNetworkViewModel = nullptr;
     g_nativeSoundViewModel = nullptr;
+    g_nativeBatteryElement = {};
     g_nativeBatteryViewModel = nullptr;
     // FontFamily is an immutable resource reference, not a visual. Retain it
     // across tray rebuilds: the hidden native template may not be realized
@@ -4023,8 +4194,7 @@ static void ApplyTrayButtonMetrics(wux::FrameworkElement const& element) {
         const bool horizontal = IsTrayLayoutHorizontal();
         const bool percentage = ShouldShowBatteryPercentage();
         // Icon-only layout must not depend on repeated glyph measurements.
-        const double iconWidth = horizontal && !g_settings.batteryMatchOtherButtonSize
-            ? (UseSmallBatteryGlyph() ? 31.0 : 36.0) : TrayButtonWidth();
+        const double iconWidth = BatteryIconOnlyWidth(horizontal);
         element.Width(horizontal && percentage ? NAN : iconWidth);
         element.MinWidth(0);
         element.MaxWidth(percentage ? INFINITY : iconWidth);
@@ -4718,7 +4888,6 @@ static std::wstring GetSoundTooltip(SoundState const& state) {
     return tooltip;
 }
 
-static void RefreshEnergySaverStateAsync();
 template<typename T, typename G> static void SetTrayGlyph(T const& icon, G const& value) {
     const winrt::hstring glyph{value};
     if (icon && icon.Glyph() != glyph) icon.Glyph(glyph);
@@ -4738,7 +4907,6 @@ template<typename T> static void SetTrayForeground(T const& element, wuxm::Brush
     if (a && b && a.Color() == b.Color() && a.Opacity() == b.Opacity()) return;
     element.Foreground(brush);
 }
-static std::atomic<int> g_energySaverState{-1};
 static std::atomic<int> g_energySaverActive{-1};
 static std::atomic<bool> g_modernEnergySaverStatusSeen{false};
 static constexpr GUID kPowerSavingStatus{
@@ -4748,7 +4916,36 @@ static constexpr GUID kEnergySaverStatus{
 
 static int GetEnergySaverDisplayState() {
     const int active = g_energySaverActive.load();
-    return active >= 0 ? active : g_energySaverState.load();
+    if (active >= 0) return active;
+    SYSTEM_POWER_STATUS status{};
+    return GetSystemPowerStatus(&status) ? int(status.SystemStatusFlag == 1) : -1;
+}
+
+static bool IsTrayEnergySaverActive(const SYSTEM_POWER_STATUS& status) {
+    const int active = g_energySaverActive.load();
+    return active >= 0 ? active == 1 : status.SystemStatusFlag == 1;
+}
+
+// Same user override published by Windows' Energy saver switch. The last
+// override isn't the current status (automatic mode can change that). Use
+// power notifications for the UI, never the last command or a Settings
+// object whose Release can block indefinitely inside Explorer.
+static void ToggleTrayEnergySaver() {
+    if (g_unloading) return;
+    const int active = GetEnergySaverDisplayState();
+    if (active < 0) return;
+    using Publish = LONG (NTAPI*)(ULONGLONG, const void*, const void*, ULONG, const void*);
+    static const auto publish = reinterpret_cast<Publish>(
+        GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlPublishWnfStateData"));
+    if (!publish) {
+        Wh_Log(L"Energy saver override unavailable on this Windows build.");
+        return;
+    }
+    constexpr ULONGLONG userOverride = 0x41C6013DA3BC3075ULL;
+    constexpr DWORD forceOn = 1, forceOff = 2;
+    const DWORD command = active ? forceOff : forceOn;
+    const LONG result = publish(userOverride, nullptr, &command, sizeof(command), nullptr);
+    if (result < 0) Wh_Log(L"Energy saver override failed: 0x%08X", static_cast<unsigned>(result));
 }
 
 static wuxm::Brush BatteryStatusBrush(PCWSTR resource, wu::Color fallback) {
@@ -4765,7 +4962,11 @@ static void UpdateTrayPercentageLayout(
     bool showPercent, bool horizontal, double iconWidth) {
     if (auto content = contentPanel) {
         auto orientation = horizontal ? wuc::Orientation::Horizontal : wuc::Orientation::Vertical;
-        double spacing = horizontal ? 4 : 0;
+        // StackPanel can reserve the trailing gap even when its TextBlock
+        // is collapsed. Classic has no SysBatt side bearing to offset it.
+        const bool classicIconOnly = button == g_batteryButton &&
+            g_settings.classicBatteryIcon && !showPercent;
+        const double spacing = horizontal && !classicIconOnly ? 4 : 0;
         // Glyph-layer panels are not the glyph/percentage layout panel.
         // Do not copy their zero inter-layer spacing into the visible row.
         if (content.Orientation() != orientation) content.Orientation(orientation);
@@ -4845,8 +5046,237 @@ static void UpdateSoundPercentage(SoundState const& state) {
     ApplyHoverBackgroundMetrics(g_soundButton);
 }
 
+// Capture either an entire Settings glyph or just the leaf contour of E86B.
+// Keep all coordinates in the same font space for the two Settings layers.
+struct BatteryGlyphSink : winrt::implements<BatteryGlyphSink, IDWriteGeometrySink> {
+    wuxm::PathGeometry fullGlyph{nullptr};
+    HRESULT result = S_OK;
+    D2D1_FILL_MODE fillMode = D2D1_FILL_MODE_ALTERNATE;
+    D2D1_POINT_2F first{}, last{};
+    D2D1_BEZIER_SEGMENT segments[96]{};
+    unsigned count=0;
+    float left=0, top=0, right=0, bottom=0;
+    bool found=false;
+
+    template<typename Transform>
+    void AppendFigure(wuxm::PathGeometry const& geometry, Transform point) const {
+        wuxm::PathFigure figure;
+        figure.StartPoint(point(first)); figure.IsClosed(true);
+        for(unsigned i=0;i<count;++i) {
+            const auto& c=segments[i];
+            wuxm::BezierSegment curve;
+            curve.Point1(point(c.point1)); curve.Point2(point(c.point2)); curve.Point3(point(c.point3));
+            figure.Segments().Append(curve);
+        }
+        geometry.Figures().Append(figure);
+    }
+    void Include(D2D1_POINT_2F p) {
+        left=std::min(left,p.x); right=std::max(right,p.x);
+        top=std::min(top,p.y); bottom=std::max(bottom,p.y);
+    }
+    void STDMETHODCALLTYPE SetFillMode(D2D1_FILL_MODE mode) noexcept override { fillMode=mode; }
+    void STDMETHODCALLTYPE SetSegmentFlags(D2D1_PATH_SEGMENT) noexcept override {}
+    void STDMETHODCALLTYPE BeginFigure(D2D1_POINT_2F p,D2D1_FIGURE_BEGIN) noexcept override {
+        if(found)return;
+        first=last=p; left=right=p.x; top=bottom=p.y; count=0;
+    }
+    void STDMETHODCALLTYPE AddBeziers(const D2D1_BEZIER_SEGMENT* curves,UINT n) noexcept override {
+        if(found)return;
+        for(UINT i=0;i<n && count<ARRAYSIZE(segments);++i) {
+            const auto& c=curves[i];
+            Include(c.point1); Include(c.point2); Include(c.point3);
+            segments[count++]=c; last=c.point3;
+        }
+    }
+    void STDMETHODCALLTYPE AddLines(const D2D1_POINT_2F* points,UINT n) noexcept override {
+        if(found)return;
+        for(UINT i=0;i<n;++i) {
+            D2D1_BEZIER_SEGMENT line{last,points[i],points[i]};
+            AddBeziers(&line,1);
+        }
+    }
+    void STDMETHODCALLTYPE EndFigure(D2D1_FIGURE_END end) noexcept override {
+        if(found)return;
+        if (fullGlyph) {
+            if (FAILED(result)) return;
+            if (end != D2D1_FIGURE_END_CLOSED || !count || count >= ARRAYSIZE(segments)) {
+                result=E_FAIL;
+                return;
+            }
+            try {
+                // A 60 DIP em has a 46.875 x 26.25 DIP battery body. Keep
+                // its baseline fixed for all fills, including the bolt gap.
+                AppendFigure(fullGlyph, [](D2D1_POINT_2F p) -> wf::Point {
+                    return {p.x-7.5f,p.y+53.5f};
+                });
+            } catch (...) { result=winrt::to_hresult(); }
+            return;
+        }
+        // At a 2048-unit em the Fluent leaf spans (0,-1600)..(448,-896).
+        // Reject unrelated glyphs or replacement fonts, regardless of contour order.
+        found=end==D2D1_FIGURE_END_CLOSED && count>3 && count<ARRAYSIZE(segments) &&
+              std::abs(left)<16 && std::abs(top+1600)<16 &&
+              std::abs(right-448)<16 && std::abs(bottom+896)<16;
+    }
+    HRESULT STDMETHODCALLTYPE Close() noexcept override {return result;}
+};
+
+static winrt::com_ptr<BatteryGlyphSink> ReadBatteryLeafContour() {
+    winrt::com_ptr<IDWriteFactory> factory;
+    winrt::check_hresult(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED,__uuidof(IDWriteFactory),
+                                             reinterpret_cast<IUnknown**>(factory.put())));
+    winrt::com_ptr<IDWriteFontCollection> fonts;
+    winrt::check_hresult(factory->GetSystemFontCollection(fonts.put()));
+    UINT32 index=0;
+    BOOL exists=FALSE;
+    winrt::check_hresult(fonts->FindFamilyName(L"Segoe Fluent Icons",&index,&exists));
+    if(!exists)return nullptr;
+    winrt::com_ptr<IDWriteFontFamily> family;
+    winrt::check_hresult(fonts->GetFontFamily(index,family.put()));
+    winrt::com_ptr<IDWriteFont> font;
+    winrt::check_hresult(family->GetFirstMatchingFont(DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_FONT_STRETCH_NORMAL,DWRITE_FONT_STYLE_NORMAL,font.put()));
+    winrt::com_ptr<IDWriteFontFace> face;
+    winrt::check_hresult(font->CreateFontFace(face.put()));
+    constexpr UINT32 code=0xE86B;
+    UINT16 glyph=0;
+    winrt::check_hresult(face->GetGlyphIndices(&code,1,&glyph));
+    if(!glyph)return nullptr;
+    auto sink=winrt::make_self<BatteryGlyphSink>();
+    winrt::check_hresult(face->GetGlyphRunOutline(2048,&glyph,nullptr,nullptr,1,FALSE,FALSE,sink.get()));
+    if(!sink->found)return nullptr;
+    return sink;
+}
+
+static wuxm::Geometry MakeBatteryLeafGeometry(const winrt::com_ptr<BatteryGlyphSink>& sink) {
+    // Fit the unmodified contour into the 10-DIP overlay at the preview scale.
+    auto point=[&](D2D1_POINT_2F p) -> wf::Point {
+        constexpr float scale=1.43f/128.f;
+        return {5+(p.x-(sink->left+sink->right)*.5f)*scale,
+                5+(p.y-(sink->top+sink->bottom)*.5f)*scale};
+    };
+    wuxm::PathGeometry geometry;
+    sink->AppendFigure(geometry,point);
+    return geometry;
+}
+
+static wux::FrameworkElement CreateBatteryLeaf(PCWSTR name = L"SeparateTrayBatteryEnergySaverOverlay") {
+    // The lower path supplies the outside keyline. The upper fill preserves
+    // the full width of the narrow tip and stem, even at small tray sizes.
+    auto leaf=wuxmk::XamlReader::Load(LR"(
+        <Viewbox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 Stretch="Uniform" IsHitTestVisible="False" Visibility="Collapsed"
+                 HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Canvas Width="10" Height="10">
+                <Path Name="SeparateTrayLeafOutline" StrokeThickness="1.6" StrokeLineJoin="Round"/>
+                <Path Name="SeparateTrayLeafBody"
+                      Data="M2.5,8.9 Q4,8 4.5,7 C1,5 4,3.8 6,1.1 Q9,5 6,7 Q6.8,5.6 6,4.6 Q5.6,8 2.5,8.9 Z"/>
+            </Canvas>
+        </Viewbox>)").as<wux::FrameworkElement>();
+    leaf.Name(name);
+    auto body=FindChildByName(leaf,L"SeparateTrayLeafBody").as<wux::Shapes::Path>();
+    auto outline=FindChildByName(leaf,L"SeparateTrayLeafOutline").as<wux::Shapes::Path>();
+    try {
+        if(auto contour=ReadBatteryLeafContour()) {
+            // XAML geometry has a single parent. Reuse the points, not the object.
+            outline.Data(MakeBatteryLeafGeometry(contour));
+            body.Data(MakeBatteryLeafGeometry(contour));
+        } else Wh_Log(L"Segoe Fluent E86B leaf unavailable, using fallback.");
+    } catch(...) {Wh_Log(L"Leaf outline lookup failed: %08X",winrt::to_hresult());}
+    if(!outline.Data())body.StrokeThickness(.8);
+    // Keep the 10-unit artboard fixed. Only the rendered leaf grows, so it
+    // cannot change the measured width of the battery or its percentage.
+    leaf.Width(10); leaf.Height(10);
+    leaf.UseLayoutRounding(false);
+    leaf.RenderTransformOrigin({.5f,.5f});
+    leaf.RenderTransform(wuxm::CompositeTransform());
+    return leaf;
+}
+
+static void UpdateBatteryLeafColors(wux::FrameworkElement const& leaf, bool lightTheme, bool green) {
+    constexpr wu::Color black{255, 0, 0, 0}, white{255, 255, 255, 255};
+    constexpr wu::Color charcoal{255, 0x1C, 0x1C, 0x1C}, leafGreen{255, 0x8E, 0xC2, 0x2E};
+    const auto outline = lightTheme ? (green ? black : white) : charcoal;
+    const auto interior = green ? leafGreen : (lightTheme ? black : white);
+    auto body = FindChildByName(leaf, L"SeparateTrayLeafBody").try_as<wux::Shapes::Shape>();
+    auto edge = FindChildByName(leaf, L"SeparateTrayLeafOutline").try_as<wux::Shapes::Shape>();
+    if (!body || !edge) return;
+    auto stroke = edge.Stroke().try_as<wuxm::SolidColorBrush>();
+    if (!stroke || stroke.Color() != outline) {
+        stroke = wuxm::SolidColorBrush(outline);
+        edge.Stroke(stroke);
+        edge.Fill(stroke);
+        if(!edge.as<wux::Shapes::Path>().Data())body.Stroke(stroke);
+    }
+    auto fill = body.Fill().try_as<wuxm::SolidColorBrush>();
+    if (!fill || fill.Color() != interior) body.Fill(wuxm::SolidColorBrush(interior));
+}
+
+static void PlaceBatteryLeaf(wux::FrameworkElement const& leaf, double zoom, double x, double y) {
+    auto transform = leaf.RenderTransform().as<wuxm::CompositeTransform>();
+    if (transform.ScaleX() != zoom) transform.ScaleX(zoom);
+    if (transform.ScaleY() != zoom) transform.ScaleY(zoom);
+    if (transform.TranslateX() != x) transform.TranslateX(x);
+    if (transform.TranslateY() != y) transform.TranslateY(y);
+}
+
+// Each MobBattery family in Segoe Fluent Icons has eleven complete glyphs.
+// Never combine these with the wider, separately colored SysBatt layers.
+enum class ClassicCharge { Normal, Smart, Slow };
+static ClassicCharge ReadClassicCharge();
+
+static constexpr wchar_t ClassicBatteryGlyph(unsigned percent, bool connected,
+                                              bool saver, ClassicCharge charge) {
+    if (percent > 100) return 0xEC02;  // MobBatteryUnknown
+    const unsigned level = (percent + 9) / 10;
+    wchar_t first = 0xEBA0;
+    if (connected) {
+        first = charge == ClassicCharge::Slow ? 0xE413 :
+                charge == ClassicCharge::Smart ? 0xE3C1 : 0xEBAB;
+    } else if (percent <= 5) {
+        first = 0xE408;
+    } else if (saver) {
+        first = 0xEBB6;
+    }
+    return static_cast<wchar_t>(first + level);
+}
+
+static_assert(ClassicBatteryGlyph(100,false,false,ClassicCharge::Normal)==0xEBAA);
+static_assert(ClassicBatteryGlyph(6,false,true,ClassicCharge::Normal)==0xEBB7);
+static_assert(ClassicBatteryGlyph(100,true,false,ClassicCharge::Normal)==0xEBB5);
+static_assert(ClassicBatteryGlyph(80,true,true,ClassicCharge::Smart)==0xE3C9);
+static_assert(ClassicBatteryGlyph(50,true,false,ClassicCharge::Slow)==0xE418);
+static_assert(ClassicBatteryGlyph(5,false,true,ClassicCharge::Normal)==0xE409);
+static_assert(ClassicBatteryGlyph(255,false,false,ClassicCharge::Normal)==0xEC02);
+
+static constexpr bool BatteryPowerConnected(const SYSTEM_POWER_STATUS& status) {
+    return status.ACLineStatus == 1 ||
+        (status.BatteryFlag != 255 && (status.BatteryFlag & 8));
+}
+
+// The shell can retain its charging glyph briefly after AC is disconnected.
+// Only overlay a leaf on the plain SysBatt outline or the manual fallback.
+static constexpr bool BatteryLeafVisible(bool saverOnBattery, bool enabled, wchar_t base) {
+    return saverOnBattery && enabled && (base == 0 || base == 0xF8D0);
+}
+
+static wchar_t NativeBatteryBase() {
+    if (!g_usingNativeBatteryGlyphs || !g_batteryIcon.primary) return 0;
+    const auto glyph = g_batteryIcon.primary.Glyph();
+    return glyph.size() == 1 ? glyph[0] : 0;
+}
+
+static std::wstring ClassicBatterySymbol(const SYSTEM_POWER_STATUS& status, bool saver) {
+    const bool connected = BatteryPowerConnected(status);
+    return std::wstring(1, ClassicBatteryGlyph(status.BatteryLifePercent, connected,
+        saver, connected ? ReadClassicCharge() : ClassicCharge::Normal));
+}
+
 static void UpdateSeparateBatteryButton() {
-    if (!g_batteryButton || !g_batteryIcon.primary) return;
+    if (!g_batteryButton || !g_batteryIcon.primary) {
+        g_batteryFlyoutHotkeyAvailable=false;
+        return;
+    }
     // Verified against the Windows Settings handler on this build. Read the
     // user's preference directly so external Settings changes aren't gated by
     // an unrelated Energy saver COM operation.
@@ -4860,73 +5290,69 @@ static void UpdateSeparateBatteryButton() {
     SYSTEM_POWER_STATUS status{};
     const bool known = GetSystemPowerStatus(&status) != FALSE;
     const bool present = known && status.BatteryFlag != 255 && !(status.BatteryFlag & 128);
-    SetTrayVisibility(g_batteryButton, present && g_settings.showBatteryButton
+    const bool visible=present && g_settings.showBatteryButton;
+    SetTrayVisibility(g_batteryButton, visible
         ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+    g_batteryFlyoutHotkeyAvailable=visible && static_cast<bool>(g_batteryButton.XamlRoot());
     if (!present) return;
     const bool percentKnown = status.BatteryLifePercent <= 100;
     const int percent = percentKnown ? status.BatteryLifePercent : 0;
-    const int level = (std::clamp)((percent + 9) / 10, 1, 10);
     const bool charging = (status.BatteryFlag & 8) != 0;
     // Active charging stops at full charge or a firmware charge limit.
     // Keep the connected-power artwork visible while AC is online, but
     // retain the actual charging flag for the tooltip's precise wording.
-    const bool powerConnected = status.ACLineStatus == 1 || charging;
-    // Also honor the modern Always use energy saver setting, including AC.
-    // It is refreshed off-thread; never invoke Settings COM from rendering.
-    const int activeSaver = g_energySaverActive.load();
-    const bool saver = activeSaver >= 0 ? activeSaver == 1 :
-        status.SystemStatusFlag == 1 || g_energySaverState.load() == 1;
-    const bool showLeaf = saver && g_settings.energySaverLeafGlyph;
-    auto foreground = MakeIconBrush();
-    auto fill = foreground;
-    wchar_t base = 0xF8D0;
-    wchar_t overlay = static_cast<wchar_t>(0xF8D0 + level);
-    // SysBatt Fluent Icons layer mapping from the trashpanda fork.
-    if (saver && !showLeaf && !powerConnected) {
-        base = 0xF8D0;
-        overlay = static_cast<wchar_t>(0xF8D0 + level);
-        fill = wuxm::SolidColorBrush(wu::Color{255, 234, 163, 0});
-    } else if (powerConnected) {
-        base = 0xF8DB;
-        overlay = level <= 2 ? static_cast<wchar_t>(0xF8D0 + level)
-                             : static_cast<wchar_t>(0xF8DC + level - 3);
-        fill = BatteryStatusBrush(L"SystemFillColorSuccessBrush", {255, 15, 123, 15});
-    } else if (percent <= 10) {
-        fill = BatteryStatusBrush(L"SystemFillColorCriticalBrush", {255, 196, 43, 28});
-    } else if (percent <= 20) {
-        fill = BatteryStatusBrush(L"SystemFillColorCautionBrush", {255, 157, 93, 0});
-    }
-    ApplyNativeBatteryFont();
-    if (!TryApplyNativeBatteryGlyphs(fill)) {
-        g_usingNativeBatteryGlyphs = false;
-        SetTrayGlyph(g_batteryIcon.primary, std::wstring(1, base));
+    const bool powerConnected = BatteryPowerConnected(status);
+    // Also honor the modern Energy saver status, including AC.
+    const bool saver = IsTrayEnergySaverActive(status);
+    const bool lightTheme = IsSystemLightTheme();
+    auto foreground = MakeIconBrush(lightTheme);
+    if (g_settings.classicBatteryIcon) {
+        SetTrayGlyph(g_batteryIcon.primary, ClassicBatterySymbol(status, saver));
         SetTrayForeground(g_batteryIcon.primary, foreground);
-        SetTrayGlyph(g_batteryIcon.overlay, std::wstring(1, overlay));
-        SetTrayForeground(g_batteryIcon.overlay, fill);
-        SetTrayVisibility(g_batteryIcon.overlay, percentKnown && percent > 0
-            ? wux::Visibility::Visible : wux::Visibility::Collapsed);
-        SetTrayVisibility(g_batteryIcon.underlay, wux::Visibility::Collapsed);
-    }
-    if (g_batteryLeafIcon) {
-        // The leaf carries the Energy saver indication. Preserve normal
-        // battery fill (including charging/low-battery colors) instead of
-        // taking the native Energy saver yellow brush override.
-        if (showLeaf) SetTrayForeground(g_batteryIcon.overlay, fill);
-        const double size = g_batteryIcon.primary.FontSize() * 0.75;
-        if (g_batteryLeafIcon.Width() != size) g_batteryLeafIcon.Width(size);
-        if (g_batteryLeafIcon.Height() != size) g_batteryLeafIcon.Height(size);
-        if (auto offset = g_batteryLeafIcon.RenderTransform().try_as<wuxm::TranslateTransform>()) {
-            const double x = GetBatteryLeafOffsetX();
-            if (offset.X() != x) offset.X(x);
+    } else {
+        const int level = (std::clamp)((percent + 9) / 10, 1, 10);
+        const bool saverOnBattery = saver && !powerConnected;
+        const bool keepSaverFill = saverOnBattery &&
+            (!g_settings.energySaverLeafGlyph || g_settings.keepOrangeBatteryFill);
+        auto fill = foreground;
+        wchar_t base = 0xF8D0;
+        wchar_t overlay = static_cast<wchar_t>(0xF8D0 + level);
+        // SysBatt Fluent Icons layer mapping from the trashpanda fork.
+        if (keepSaverFill) {
+            fill = wuxm::SolidColorBrush(wu::Color{255, 234, 163, 0});
+        } else if (powerConnected) {
+            base = 0xF8DB;
+            overlay = level <= 2 ? static_cast<wchar_t>(0xF8D0 + level)
+                                 : static_cast<wchar_t>(0xF8DC + level - 3);
+            fill = BatteryStatusBrush(L"SystemFillColorSuccessBrush", {255, 15, 123, 15});
+        } else if (percent <= 10) {
+            fill = BatteryStatusBrush(L"SystemFillColorCriticalBrush", {255, 196, 43, 28});
+        } else if (percent <= 20) {
+            fill = BatteryStatusBrush(L"SystemFillColorCautionBrush", {255, 157, 93, 0});
         }
-        // Reuse the tray foreground for both strokes: black in light mode,
-        // light in dark mode. The green interior stays independently filled.
-        for (auto name : {L"SeparateTrayLeafBody", L"SeparateTrayLeafStem"}) {
-            if (auto shape = FindChildByName(g_batteryLeafIcon, name)
-                    .try_as<wux::Shapes::Shape>())
-                shape.Stroke(foreground);
+        ApplyNativeBatteryFont();
+        if (!TryApplyNativeBatteryGlyphs(fill)) {
+            g_usingNativeBatteryGlyphs = false;
+            SetTrayGlyph(g_batteryIcon.primary, std::wstring(1, base));
+            SetTrayForeground(g_batteryIcon.primary, foreground);
+            SetTrayGlyph(g_batteryIcon.overlay, std::wstring(1, overlay));
+            SetTrayForeground(g_batteryIcon.overlay, fill);
+            SetTrayVisibility(g_batteryIcon.overlay, percentKnown && percent > 0
+                ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+            SetTrayVisibility(g_batteryIcon.underlay, wux::Visibility::Collapsed);
         }
-        SetTrayVisibility(g_batteryLeafIcon, showLeaf ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        if (g_batteryLeafIcon) {
+            const bool showLeaf = BatteryLeafVisible(saverOnBattery, g_settings.energySaverLeafGlyph,
+                                                     saverOnBattery ? NativeBatteryBase() : 0);
+            // Preserve the usual battery colors unless the orange fill is requested.
+            if (showLeaf && !keepSaverFill) SetTrayForeground(g_batteryIcon.overlay, fill);
+            if (showLeaf) {
+                const double unit = g_batteryIcon.primary.FontSize() / 16.;
+                PlaceBatteryLeaf(g_batteryLeafIcon, unit, -9.65 * unit, -2.17 * unit);
+                UpdateBatteryLeafColors(g_batteryLeafIcon, lightTheme, g_settings.useGreenLeaf);
+            }
+            SetTrayVisibility(g_batteryLeafIcon, showLeaf ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        }
     }
     const bool showPercent = percentKnown && ShouldShowBatteryPercentage();
     // Visibility and text must participate in this measure pass, rather than
@@ -4935,18 +5361,17 @@ static void UpdateSeparateBatteryButton() {
     if (g_batteryPercentageText.Text() != label) g_batteryPercentageText.Text(label);
     SetTrayVisibility(g_batteryPercentageText, showPercent ? wux::Visibility::Visible : wux::Visibility::Collapsed);
     const bool horizontal = IsTrayLayoutHorizontal();
-    const double iconWidth = horizontal && !g_settings.batteryMatchOtherButtonSize
-        ? (UseSmallBatteryGlyph() ? 31.0 : 36.0) : TrayButtonWidth();
+    const double iconWidth = BatteryIconOnlyWidth(horizontal);
     UpdateTrayPercentageLayout(g_batteryButton, g_batteryContent,
         g_batteryPercentageText, g_batteryIcon.host, showPercent, horizontal, iconWidth);
-    // Center the visible SysBatt outline, whose ink is offset in its font box.
+    // The asymmetric SysBatt font needs an offset only in Modern mode.
     if (auto offset = g_batteryIcon.host.RenderTransform().try_as<wuxm::TranslateTransform>()) {
         // SysBatt's advance box is asymmetric even when copied from the
         // native text element. Keep its optical correction for icon-only
         // buttons; percentage rows retain their existing baseline alignment.
         // Keep horizontal optical centering unchanged. Vertical battery
         // glyphs use no horizontal translation, with or without percentage.
-        const double x = horizontal ? (showPercent ? 0 : 2) : 0;
+        const double x = !g_settings.classicBatteryIcon && horizontal && !showPercent ? 2 : 0;
         if (offset.X() != x) offset.X(x);
     }
     SetTrayForeground(g_batteryPercentageText, foreground);
@@ -5255,6 +5680,7 @@ static bool IsNativeBatteryModel(wf::IInspectable const& object, int depth = 0) 
 }
 
 static void ApplyNativeBatteryFont() {
+    if (g_settings.classicBatteryIcon) return;
     // Preserve the native packaged font reference instead of looking up only
     // the globally installed family name. Never move the native visual.
     if (g_trayControlCenterButton &&
@@ -5362,6 +5788,7 @@ static bool ResolveNativeBatteryGlyphs() {
                             if (auto source = weak.get()) source.PropertyChanged(token);
                         });
                     }
+                    g_nativeBatteryElement = winrt::make_weak(element);
                     g_nativeBatteryViewModel = viewModel;
                     Wh_Log(L"Native battery glyph source selected: %s#%s.",
                            klass.c_str(), element.Name().c_str());
@@ -5377,6 +5804,42 @@ static bool ResolveNativeBatteryGlyphs() {
         Wh_Log(L"Native battery model not available; using manual battery glyphs.");
     }
     return false;
+}
+
+static ClassicCharge ReadClassicCharge() {
+    // The power flags do not distinguish a charge limit from a full battery.
+    // Read the shell's warning and localized smart-charge status instead of
+    // assuming that every machine at 80% has a charging limit.
+    try {
+        if (!ResolveNativeBatteryGlyphs()) return ClassicCharge::Normal;
+        for (auto property : {L"BaseText", L"OverlayText"}) {
+            auto value = ReadTrayProperty(g_nativeBatteryViewModel, property);
+            if (!value) continue;
+            const auto glyph = winrt::unbox_value_or<winrt::hstring>(value, L"");
+            if (glyph.size() != 1) continue;
+            const wchar_t code = glyph[0];
+            if ((code >= 0xF849 && code <= 0xF851) ||
+                (code >= 0xE413 && code <= 0xE41D)) return ClassicCharge::Slow;
+            if ((code >= 0xE3C1 && code <= 0xE3CB) ||
+                (code >= 0xE44A && code <= 0xE454)) return ClassicCharge::Smart;
+        }
+        auto element = g_nativeBatteryElement.get();
+        for (int depth = 0; element && depth < 5 && element != g_trayControlCenterButton; ++depth) {
+            std::wstring text(wuxa::AutomationProperties::GetName(element));
+            text += wuxa::AutomationProperties::GetHelpText(element);
+            auto tip = wuc::ToolTipService::GetToolTip(element);
+            if (auto control = tip.try_as<wuc::ToolTip>()) tip = control.Content();
+            if (auto block = tip.try_as<wuc::TextBlock>()) text += block.Text();
+            else if (tip) text += winrt::unbox_value_or<winrt::hstring>(tip, L"");
+            if (text.find(LocalizedText(L"Slow charger, use a higher-watt charger")) != std::wstring::npos)
+                return ClassicCharge::Slow;
+            if (text.find(LocalizedText(L"Smart charging on")) != std::wstring::npos ||
+                text.find(LocalizedText(L"Fully smart charged")) != std::wstring::npos)
+                return ClassicCharge::Smart;
+            element = wuxm::VisualTreeHelper::GetParent(element).try_as<wux::FrameworkElement>();
+        }
+    } catch (...) {}
+    return ClassicCharge::Normal;
 }
 
 static bool TryApplyNativeBatteryGlyphs(wuxm::Brush const& fill) {
@@ -5455,12 +5918,14 @@ static void UpdateDynamicXamlIcons() {
     struct ResetUpdating { bool& value; ~ResetUpdating() { value = false; } } reset{updating};
     updating = true;
     try {
-        RefreshEnergySaverStateAsync();
         g_liveNativeTrayGlyphSize = g_settings.trayIconSizeMode == L"dynamic"
             ? ReadVisibleNativeTrayGlyphSize() : 0;
         ApplyTrayGlyphSizes();
         UpdateSeparateBatteryButton();
         RefreshBatteryMenuItems();
+        RefreshEmbeddedBatteryFlyout();
+        EnsureTrayReorder();
+        RefreshTrayCheckedStates();
         auto primaryBrush = MakeIconBrush();
         auto underlayBrush = MakeUnderlayBrush();
         const double underlayOpacity = NativeTrayUnderlayOpacity();
@@ -5476,9 +5941,17 @@ static void UpdateDynamicXamlIcons() {
         for (auto const& icon : g_extraIcons)
             SetTrayForeground(icon.primary, primaryBrush);
         const StatusSnapshot snapshot = GetStatusSnapshot();
-        if (g_extraButtons[0])
+        if (g_extraButtons[0]) {
+            // Keep the existing XAML element and arranged position. Its Auto
+            // column uses no space when collapsed; hotplug can reveal it
+            // without rebuilding the tray or affecting the native Win+P.
+            const bool showProject = ShouldShowProjectButton(g_settings.showProjectButton,
+                g_settings.hideProjectWhenSingleMonitor, snapshot.projectTargets);
+            SetTrayVisibility(g_extraButtons[0], showProject
+                ? wux::Visibility::Visible : wux::Visibility::Collapsed);
             SetCachedTrayToolTip(g_extraButtons[0], g_projectTooltipCache,
                 LocalizedText(L"Project") + L"\n\n" + ProjectModeName(snapshot.projectTopology));
+        }
         if (g_compactGroupedButton)
             SetCachedTrayToolTip(g_compactGroupedButton, g_controlCenterTooltipCache,
                                  LocalizedText(L"Control Center"));
@@ -5595,6 +6068,22 @@ static constexpr UINT kRefreshMessage = WM_APP + 164;
 static constexpr UINT kDestroyRefreshWindowMessage = kRefreshMessage + 2;
 static constexpr UINT kRebuildButtonsMessage = kRefreshMessage + 3;
 static constexpr UINT kTrayHotkeyMessage = kRefreshMessage + 4;
+static constexpr UINT kTrayCheckedStateMessage=kRefreshMessage+6;
+static std::atomic<bool> g_trayCheckedStatePending{false};
+static void RequestTrayCheckedRefresh() {
+    if(g_unloading || g_trayCheckedStatePending.exchange(true))return;
+    AcquireSRWLockShared(&g_refreshLock);
+    if(g_unloading || !g_refreshWindow || !PostMessageW(g_refreshWindow,kTrayCheckedStateMessage,0,0))g_trayCheckedStatePending=false;
+    ReleaseSRWLockShared(&g_refreshLock);
+}
+// Battery Flyout footer: WM_APP + 169, wParam = its HWND.
+
+// Read-only state used by both the tray icon and the compact flyout.
+// The reply is 0 for unavailable, 1 for off, and 2 for on.
+
+
+
+static constexpr UINT_PTR kProjectTargetsSettleTimer = 3;
 static void ActivateTrayHotkey(size_t index);
 static void StartTrayHotkeys();
 static void StopTrayHotkeys();
@@ -5642,8 +6131,14 @@ static void RequestBluetoothTooltipRefresh() {
 
 static LRESULT CALLBACK TrayRefreshWindowProc(HWND hwnd, UINT message,
                                              WPARAM wp, LPARAM lp) {
+    if(message==kTrayCheckedStateMessage) {
+        g_trayCheckedStatePending=false;
+        if(!g_unloading)RefreshTrayCheckedStates();
+        return 0;
+    }
     if (message == kTrayHotkeyMessage) {
-        if (!g_unloading && wp < 2) ActivateTrayHotkey(static_cast<size_t>(wp));
+        if (!g_unloading && wp < kTrayHotkeyCount && g_trayHotkeys[wp].load())
+            ActivateTrayHotkey(static_cast<size_t>(wp));
         return 0;
     }
     if (message == kRebuildButtonsMessage) {
@@ -5659,6 +6154,7 @@ static LRESULT CALLBACK TrayRefreshWindowProc(HWND hwnd, UINT message,
             g_refreshPending = 0;
         }
         ReleaseSRWLockExclusive(&g_refreshLock);
+        if(current){StopFlyoutVisibilityEvents();g_trayCheckedStatePending=false;}
         if (current && g_foregroundEventHook) {
             UnhookWinEvent(g_foregroundEventHook);
             g_foregroundEventHook = nullptr;
@@ -5693,8 +6189,6 @@ static LRESULT CALLBACK TrayRefreshWindowProc(HWND hwnd, UINT message,
                         PostTrayRefresh(false);
                     }
                 }
-                if (modern || legacy || IsEqualGUID(setting->PowerSetting, GUID_ACDC_POWER_SOURCE))
-                    InvalidateEnergySaverRead();
             }
         }
         RequestTrayRefresh(RefreshPower);
@@ -5704,12 +6198,19 @@ static LRESULT CALLBACK TrayRefreshWindowProc(HWND hwnd, UINT message,
         RequestTrayRefresh(RefreshAll);
         return 0;
     }
-    if (message == WM_DEVICECHANGE) {
-        RequestTrayRefresh(RefreshRadios | RefreshNetwork | RefreshAudio | RefreshAudioDevices | RefreshDisplay);
-        return TRUE;
+    if (message == WM_DEVICECHANGE || message == WM_DISPLAYCHANGE) {
+        const unsigned project = g_watchProjectTargets.load() ? RefreshProjectTargets : 0;
+        unsigned reasons = RefreshDisplay | project;
+        if (message == WM_DEVICECHANGE)
+            reasons |= RefreshRadios | RefreshNetwork | RefreshAudio | RefreshAudioDevices;
+        RequestTrayRefresh(reasons);
+        if (project) SetTimer(hwnd, kProjectTargetsSettleTimer, 350, nullptr);
+        return message == WM_DEVICECHANGE ? TRUE : 0;
     }
-    if (message == WM_DISPLAYCHANGE) {
-        RequestTrayRefresh(RefreshDisplay);
+    if (message == WM_TIMER && wp == kProjectTargetsSettleTimer) {
+        // Device removal/arrival may precede the settled DisplayConfig paths.
+        KillTimer(hwnd, kProjectTargetsSettleTimer);
+        if (g_watchProjectTargets.load()) RequestTrayRefresh(RefreshDisplay | RefreshProjectTargets);
         return 0;
     }
     if (message == WM_TIMER && wp == 2) {
@@ -5805,10 +6306,18 @@ static void EnsureTrayRefreshWindow() {
         EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
         TrayFlyoutForegroundChanged, 0, 0,
         WINEVENT_OUTOFCONTEXT);
+    StopFlyoutVisibilityEvents();
+    g_flyoutVisibilityEventHook=SetWinEventHook(EVENT_OBJECT_DESTROY,EVENT_OBJECT_HIDE,nullptr,
+        TrayFlyoutVisibilityChanged,0,0,WINEVENT_OUTOFCONTEXT);
+    g_flyoutCloakEventHook=SetWinEventHook(0x8017 /* EVENT_OBJECT_CLOAKED */,0x8018 /* EVENT_OBJECT_UNCLOAKED */,nullptr,
+        TrayFlyoutVisibilityChanged,0,0,WINEVENT_OUTOFCONTEXT);
+    RequestTrayCheckedRefresh();
     if (hwnd) StartStatusEvents(hwnd);
 }
 
 static void DestroyTrayRefreshWindow() {
+    StopFlyoutVisibilityEvents();
+    g_trayCheckedStatePending=false;
     if (g_foregroundEventHook) {
         UnhookWinEvent(g_foregroundEventHook);
         g_foregroundEventHook = nullptr;
@@ -5822,6 +6331,7 @@ static void DestroyTrayRefreshWindow() {
     if (IsTrayRefreshWindow(hwnd, owner)) {
         KillTimer(hwnd, 1);
         KillTimer(hwnd, 2);
+        KillTimer(hwnd, kProjectTargetsSettleTimer);
         if (!DestroyWindow(hwnd))
             Wh_Log(L"Refresh window destruction failed: %lu", GetLastError());
     }
@@ -5887,6 +6397,15 @@ static DWORD WINAPI StatusEventThread(void* parameter) {
                         CreateEventW(nullptr, FALSE, FALSE, nullptr),
                         CreateEventW(nullptr, FALSE, FALSE, nullptr)};
     HPOWERNOTIFY power[4]{};
+    // Receive monitor arrivals even if the desktop stays in PC screen only.
+    constexpr GUID monitorInterface{0xe6f07b5f, 0xee97, 0x4a90,
+        {0xb0,0x76,0x33,0xf5,0x7b,0xf4,0xea,0xa7}};
+    DEV_BROADCAST_DEVICEINTERFACE_W displayFilter{};
+    displayFilter.dbcc_size = sizeof(displayFilter);
+    displayFilter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+    displayFilter.dbcc_classguid = monitorInterface;
+    auto displayNotification = RegisterDeviceNotificationW(
+        work.window, &displayFilter, DEVICE_NOTIFY_WINDOW_HANDLE);
     std::vector<std::pair<HANDLE, HDEVNOTIFY>> radios;
     struct RadioStateSubscription {
         wdr::Radio radio;
@@ -5986,7 +6505,7 @@ static DWORD WINAPI StatusEventThread(void* parameter) {
     armKey(0); armKey(1); armKey(2);
     if (keys[0] && keys[1]) sources |= 64;
     PostMessageW(work.window, kRefreshMessage + 1, sources, 0);
-    RefreshStatusSnapshot(RefreshAll);
+    RefreshStatusSnapshot(RefreshAll | RefreshProjectTargets);
     PostTrayRefresh(false);
     ULONGLONG lastRecovery = GetTickCount64();
     if (observer->changed && keyEvents[0] && keyEvents[1] && keyEvents[2]) {
@@ -6005,7 +6524,6 @@ static DWORD WINAPI StatusEventThread(void* parameter) {
             }
             if (result == WAIT_OBJECT_0 + 3 || result == WAIT_OBJECT_0 + 4) {
                 armKey(static_cast<int>(result - WAIT_OBJECT_0 - 3));
-                InvalidateEnergySaverRead();
                 reasons |= RefreshPower;
             }
             if (result == WAIT_OBJECT_0 + 5) {
@@ -6023,8 +6541,11 @@ static DWORD WINAPI StatusEventThread(void* parameter) {
                 for (auto const& command : pending) {
                     if (g_unloading) break;
                     try {
-                        if (command.kind == AudioWorkKind::Output) {
-                            SetDefaultAudioOutputWorker(command.outputId);
+                        if (command.kind == AudioWorkKind::Output || command.kind == AudioWorkKind::CycleOutput) {
+                            const auto id = command.kind == AudioWorkKind::CycleOutput
+                                ? NextAudioOutput(GetActiveAudioOutputEndpoints()) : command.outputId;
+                            if (id.empty()) continue;
+                            SetDefaultAudioOutputWorker(id);
                             bindVolume();
                             reasons |= RefreshAudioDevices;
                         } else {
@@ -6060,6 +6581,7 @@ static DWORD WINAPI StatusEventThread(void* parameter) {
         if (notification) UnregisterDeviceNotification(notification);
         CloseHandle(handle);
     }
+    if (displayNotification) UnregisterDeviceNotification(displayNotification);
     for (auto notification : power) if (notification) UnregisterPowerSettingNotification(notification);
     for (auto key : keys) if (key) RegCloseKey(key);
     for (auto event : keyEvents) if (event) CloseHandle(event);
@@ -6288,6 +6810,10 @@ static void ExecuteTrayContextCommand(TrayContextCommand command) {
 static void AppendWinUiContextItem(
     wfc::IVector<wuc::MenuFlyoutItemBase> const& items, PCWSTR text,
     TrayContextCommand command, PCWSTR glyph = nullptr) {
+    if (g_settings.disableTroubleshootingOptions &&
+        (command == TrayContextCommand::BluetoothTroubleshoot ||
+         command == TrayContextCommand::NetworkTroubleshoot ||
+         command == TrayContextCommand::SoundTroubleshoot)) return;
     wuc::MenuFlyoutItem item;
     item.Text(LocalizedText(text));
     if (glyph && *glyph) {
@@ -6355,7 +6881,8 @@ static void AppendWinUiBluetoothContextMenu(wuc::MenuFlyout const& flyout) {
         AppendWinUiContextItem(items, L"Receive a File",
                                TrayContextCommand::BluetoothReceiveFile, L"\xE896");
         AppendWinUiSeparator(items);
-    } else if (!g_settings.swapTroubleshootingWithBottom) {
+    } else if (!g_settings.disableTroubleshootingOptions &&
+               !g_settings.swapTroubleshootingWithBottom) {
         AppendWinUiContextItem(items, L"Troubleshoot bluetooth problems",
                                TrayContextCommand::BluetoothTroubleshoot,
                                L"\xE90F");
@@ -6365,7 +6892,8 @@ static void AppendWinUiBluetoothContextMenu(wuc::MenuFlyout const& flyout) {
                            TrayContextCommand::BluetoothSettings, L"\xE713");
     AppendWinUiContextItem(items, L"Connect a new device",
                            TrayContextCommand::BluetoothAddDevice, L"\xE710");
-    AppendWinUiSeparator(items);
+    if (g_settings.swapTroubleshootingWithBottom || g_settings.showLegacyBluetoothMenuItems)
+        AppendWinUiSeparator(items);
     if (g_settings.swapTroubleshootingWithBottom) {
         AppendWinUiContextItem(items, L"Troubleshoot bluetooth problems",
                                TrayContextCommand::BluetoothTroubleshoot,
@@ -6420,7 +6948,8 @@ static void AppendWinUiSoundContextMenu(wuc::MenuFlyout const& flyout) {
         AppendWinUiContextItem(items, L"Sounds", TrayContextCommand::SoundSounds,
                                L"\xE8D6");
         AppendWinUiSeparator(items);
-    } else if (!g_settings.swapTroubleshootingWithBottom) {
+    } else if (!g_settings.disableTroubleshootingOptions &&
+               !g_settings.swapTroubleshootingWithBottom) {
         AppendWinUiContextItem(items, L"Troubleshoot sound problems",
                                TrayContextCommand::SoundTroubleshoot, L"\xE90F");
         AppendWinUiSeparator(items);
@@ -6518,7 +7047,7 @@ static void AppendWinUiNetworkContextMenu(wuc::MenuFlyout const& flyout) {
     if (g_settings.swapTroubleshootingWithBottom) {
         appendAirplane();
         AppendWinUiSeparator(items);
-    } else {
+    } else if (!g_settings.disableTroubleshootingOptions) {
         AppendWinUiContextItem(items, L"Troubleshoot network problems",
                                TrayContextCommand::NetworkTroubleshoot, L"\xE90F");
         AppendWinUiSeparator(items);
@@ -6559,7 +7088,7 @@ static void AppendWinUiQuickSettingsContextMenu(wuc::MenuFlyout const& flyout) {
 }
 
 // Private Settings ABI: resolve dynamically and require the exact interface.
-// This changes the AlwaysOn preference, not the transient energy-saver status.
+// Only percentage changes and the charging time estimate use Settings objects.
 struct BatterySettingItem : ::IInspectable {
     virtual HRESULT STDMETHODCALLTYPE Reserved6() = 0;
     virtual HRESULT STDMETHODCALLTYPE Reserved7() = 0;
@@ -6574,7 +7103,7 @@ struct BatterySettingItem : ::IInspectable {
 __CRT_UUID_DECL(BatterySettingItem, 0x40c037cc, 0xd8bf, 0x489e,
                 0x86, 0x97, 0xd6, 0x6b, 0xaa, 0x32, 0x21, 0xbf)
 
-static winrt::com_ptr<BatterySettingItem> GetBatteryBooleanSetting(PCWSTR settingName = L"SystemSettings_PowerAndBattery_EnergySaverAlwaysOn") {
+static winrt::com_ptr<BatterySettingItem> GetBatteryBooleanSetting(PCWSTR settingName) {
     if (!g_batterySettingsModule) {
         g_batterySettingsModule = LoadLibraryExW(
             L"SettingsHandlers_OneCore_BatterySaver.dll", nullptr,
@@ -6601,113 +7130,116 @@ static bool ReadBatteryBooleanSetting(
     return winrt::unbox_value<bool>(value);
 }
 
-static std::atomic<bool> g_energySaverBusy{false};
-static std::atomic<bool> g_energySaverReadInvalidated{true};
+static std::atomic<bool> g_percentageToggleBusy{false};
 static winrt::weak_ref<wuc::MenuFlyoutItem> g_energySaverMenuItem;
 static winrt::weak_ref<wuc::MenuFlyoutItem> g_batteryPercentageMenuItem;
-static void InvalidateEnergySaverRead() {
-    // Keep a usable cached value while a fresh Settings read is in flight.
-    g_energySaverReadInvalidated.store(true);
+
+// Power & battery caches the switch while its page is open. An external
+// Settings handler write alone updates the preference but not that switch.
+// Use its exact automation ID on the Settings window, without activating it.
+static HWND FindPowerSettingsWindow() {
+    wchar_t windows[MAX_PATH]{};
+    const UINT length = GetWindowsDirectoryW(windows, ARRAYSIZE(windows));
+    if (!length || length >= ARRAYSIZE(windows)) return nullptr;
+    const auto expected = std::wstring(windows) + L"\\ImmersiveControlPanel\\SystemSettings.exe";
+    auto isSettings = [&](HWND hwnd) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        HANDLE proc = pid ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) : nullptr;
+        if (!proc) return false;
+        wchar_t path[MAX_PATH]{};
+        DWORD size = ARRAYSIZE(path);
+        bool match = QueryFullProcessImageNameW(proc, 0, path, &size) &&
+                     _wcsicmp(path, expected.c_str()) == 0;
+        CloseHandle(proc);
+        return match;
+    };
+    // FindWindowEx can skip immersive windows. Bound both walks in case
+    // windows are reordered during a settings page transition.
+    wchar_t cls[64]{};
+    HWND frame = GetTopWindow(nullptr);
+    for (int i = 0; frame && i < 2048 && !g_unloading; ++i, frame = GetWindow(frame, GW_HWNDNEXT)) {
+        if (!IsWindowVisible(frame) || !GetClassNameW(frame, cls, ARRAYSIZE(cls))) continue;
+        if (wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0 && isSettings(frame)) return frame;
+        if (wcscmp(cls, L"ApplicationFrameWindow") != 0) continue;
+        HWND child = GetTopWindow(frame);
+        for (int j = 0; child && j < 32; ++j, child = GetWindow(child, GW_HWNDNEXT)) {
+            if (GetClassNameW(child, cls, ARRAYSIZE(cls)) &&
+                wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0 && isSettings(child)) return child;
+        }
+    }
+    return nullptr;
 }
-static SRWLOCK g_energySaverQueueLock = SRWLOCK_INIT;
-static unsigned g_batteryOperationsQueued = 0;
 
-struct EnergySaverWork {
-    int operation;  // 0: refresh, 1: saver toggle, 2: percentage toggle (explicit menu actions only).
-};
+static bool TrySetOpenBatteryPercentageSwitch(bool requested) {
+    HWND window = FindPowerSettingsWindow();
+    if (!window) return false;
+    winrt::com_ptr<IUIAutomation> automation;
+    if (FAILED(CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER,
+                                __uuidof(IUIAutomation), automation.put_void()))) return false;
+    if (auto limits = automation.try_as<IUIAutomation2>()) {
+        limits->put_ConnectionTimeout(500);
+        limits->put_TransactionTimeout(1000);
+    }
+    winrt::com_ptr<IUIAutomationElement> root, control;
+    if (FAILED(automation->ElementFromHandle(window, root.put())) || !root) return false;
+    VARIANT id{};
+    id.vt = VT_BSTR;
+    id.bstrVal = SysAllocString(L"SystemSettings_PowerAndBattery_BatteryPercentageToggle_ToggleSwitch");
+    if (!id.bstrVal) return false;
+    winrt::com_ptr<IUIAutomationCondition> match;
+    automation->CreatePropertyCondition(UIA_AutomationIdPropertyId, id, match.put());
+    VariantClear(&id);
+    if (!match || FAILED(root->FindFirst(TreeScope_Descendants, match.get(), control.put())) ||
+        !control) return false;
+    BOOL enabled = FALSE;
+    if (FAILED(control->get_CurrentIsEnabled(&enabled))) return false;
+    if (!enabled || g_unloading) return true;
+    winrt::com_ptr<IUIAutomationTogglePattern> toggle;
+    if (FAILED(control->GetCurrentPatternAs(UIA_TogglePatternId,
+        __uuidof(IUIAutomationTogglePattern), toggle.put_void())) || !toggle) return false;
+    ToggleState current{};
+    if (FAILED(toggle->get_CurrentToggleState(&current)) || current == ToggleState_Indeterminate)
+        return false;
+    // If the UI already shows the target, use the direct setter to reconcile
+    // a stale page without toggling it in the wrong direction.
+    if ((current == ToggleState_On) == requested) return false;
+    return SUCCEEDED(toggle->Toggle());
+}
 
-static DWORD WINAPI EnergySaverWorker(void* parameter) {
-    auto work = *static_cast<EnergySaverWork*>(parameter);
-    delete static_cast<EnergySaverWork*>(parameter);
-nextOperation:
-    bool stateChanged = false;
-    HRESULT error = S_OK;
-    bool initialized = false;
-    try {
-        // All Settings objects are created, used and released in this apartment.
-        winrt::init_apartment(winrt::apartment_type::single_threaded);
-        initialized = true;
-        {
-            const bool percentageOperation = work.operation == 2;
-            auto setting = GetBatteryBooleanSetting(percentageOperation
-                ? L"SystemSettings_PowerAndBattery_BatteryPercentageToggle"
-                : L"SystemSettings_PowerAndBattery_EnergySaverAlwaysOn");
-            bool enabled = ReadBatteryBooleanSetting(setting);
-            if (work.operation) {
-                const bool requested = !enabled;
+static void QueueBatteryPercentageChange(bool requested) {
+    if (g_unloading || g_percentageToggleBusy.exchange(true)) return;
+    HANDLE thread = StartOwnedWorker([requested] {
+        bool initialized = false;
+        try {
+            winrt::init_apartment(winrt::apartment_type::single_threaded);
+            initialized = true;
+            if (!TrySetOpenBatteryPercentageSwitch(requested) && !g_unloading) {
+                constexpr PCWSTR name = L"SystemSettings_PowerAndBattery_BatteryPercentageToggle";
+                auto setting = GetBatteryBooleanSetting(name);
                 auto value = winrt::box_value(requested);
                 winrt::hstring key{L"Value"};
                 winrt::check_hresult(setting->SetValue(
                     reinterpret_cast<HSTRING>(winrt::get_abi(key)),
                     reinterpret_cast<::IInspectable*>(winrt::get_abi(value))));
-                enabled = ReadBatteryBooleanSetting(setting);
-                // SetValue can return before the Settings handler publishes
-                // its new value. Reopen the object to avoid its stale cache.
-                // This bounded verification runs only on the owned worker.
+                bool enabled = ReadBatteryBooleanSetting(setting);
                 for (int attempt = 0; enabled != requested && attempt < 15 && !g_unloading; ++attempt) {
                     Sleep(100);
-                    setting = GetBatteryBooleanSetting(percentageOperation
-                        ? L"SystemSettings_PowerAndBattery_BatteryPercentageToggle"
-                        : L"SystemSettings_PowerAndBattery_EnergySaverAlwaysOn");
+                    setting = GetBatteryBooleanSetting(name);
                     enabled = ReadBatteryBooleanSetting(setting);
                 }
-                if (enabled != requested)
-                    Wh_Log(L"Battery setting change still pending: operation=%d requested=%d observed=%d.",
-                           work.operation, requested, enabled);
+                g_batteryPercentageEnabled.store(enabled ? 1 : 0);
             }
-            if (percentageOperation)
-                stateChanged = g_batteryPercentageEnabled.exchange(enabled ? 1 : 0) != (enabled ? 1 : 0);
-            else stateChanged = g_energySaverState.exchange(enabled ? 1 : 0) != (enabled ? 1 : 0);
+        } catch (...) {
+            Wh_Log(L"Battery percentage change failed: 0x%08X", winrt::to_hresult().value);
         }
-    } catch (...) {
-        error = winrt::to_hresult();
-    }
-    if (initialized) winrt::uninit_apartment();
-    if (FAILED(error) && work.operation) {
-        Wh_Log(L"Windows could not change the battery setting: 0x%08X", error);
-    }
-    AcquireSRWLockExclusive(&g_energySaverQueueLock);
-    if (g_batteryOperationsQueued) {
-        work.operation = (g_batteryOperationsQueued & 1) ? 1 : 2;
-        g_batteryOperationsQueued &= ~(1u << (work.operation - 1));
-        ReleaseSRWLockExclusive(&g_energySaverQueueLock);
-        goto nextOperation;
-    }
-    g_energySaverBusy.store(false);
-    ReleaseSRWLockExclusive(&g_energySaverQueueLock);
-    // Refresh open menu items even when the value did not change: the first
-    // read may have completed after the menu was built in an unknown state.
-    PostTrayRefresh(false);
-    if (work.operation || stateChanged) RequestTrayRefresh(RefreshPower);
-    return 0;
-}
-
-static void QueueEnergySaverWork(int operation) {
-    if (g_unloading) return;
-    AcquireSRWLockExclusive(&g_energySaverQueueLock);
-    if (g_energySaverBusy.exchange(true)) {
-        // Preserve a click that arrives while a background state read is running.
-        if (operation) g_batteryOperationsQueued |= 1u << (operation - 1);
-        ReleaseSRWLockExclusive(&g_energySaverQueueLock);
-        return;
-    }
-    ReleaseSRWLockExclusive(&g_energySaverQueueLock);
-    auto work = new (std::nothrow) EnergySaverWork{operation};
-    HANDLE thread = work ? StartOwnedWorker([work] { EnergySaverWorker(work); }) : nullptr;
-    if (thread) {
-        CloseHandle(thread);
-    } else {
-        delete work;
-        g_energySaverBusy.store(false);
-    }
-}
-
-static void RefreshEnergySaverStateAsync() {
-    // Registry/power notifications invalidate the cache. Do not continuously
-    // create a Settings apartment merely to poll an unchanged preference.
-    if (g_batteryButton && !g_energySaverBusy.load() &&
-        g_energySaverReadInvalidated.exchange(false))
-        QueueEnergySaverWork(0);
+        if (initialized) winrt::uninit_apartment();
+        g_percentageToggleBusy.store(false);
+        PostTrayRefresh(false);
+        RequestTrayRefresh(RefreshPower);
+    });
+    if (thread) CloseHandle(thread);
+    else g_percentageToggleBusy.store(false);
 }
 
 static void AppendWinUiEnergySaverItem(wuc::MenuFlyout const& flyout) {
@@ -6715,7 +7247,7 @@ static void AppendWinUiEnergySaverItem(wuc::MenuFlyout const& flyout) {
     item.Text(LocalizedText(L"Enable Energy saver"));
     wuc::FontIcon icon;
     icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
-    icon.Glyph(L"\xE8BE");
+    icon.Glyph(L"\xF1E8");
     icon.Width(16);
     icon.Height(16);
     icon.FontSize(16);
@@ -6728,7 +7260,7 @@ static void AppendWinUiEnergySaverItem(wuc::MenuFlyout const& flyout) {
         auto eventSource = item;
         auto eventToken = eventSource.Click([](auto const&, auto const&) {
         if (g_unloading) return;
-        QueueEnergySaverWork(1);
+        ToggleTrayEnergySaver();
     });
         g_contextMenuEventRevokers.push_back([weakSource = winrt::make_weak(eventSource), eventToken] {
             if (auto source = weakSource.get()) source.Click(eventToken);
@@ -6759,19 +7291,27 @@ static void RefreshBatteryMenuItems() {
     if (auto item = g_batteryPercentageMenuItem.get()) {
         const int state = g_batteryPercentageEnabled.load();
         if (item.IsEnabled() != (state >= 0)) item.IsEnabled(state >= 0);
-        const winrt::hstring status = state == 1 ? L"Checked" : L"Unchecked";
+        const winrt::hstring status{LocalizedText(state == 1 ? L"Checked" : L"Unchecked")};
         if (wuxa::AutomationProperties::GetItemStatus(item) != status)
             SetPercentageMenuCheck(item, state == 1);
     }
 }
 
 static void AppendWinUiBatteryPercentageItem(wuc::MenuFlyout const& flyout) {
-    auto toggleAfterClose = std::make_shared<bool>(false);
+    if (!ShowBatteryPercentageContextItem(g_settings.batteryShowPercentage)) {
+        g_batteryPercentageMenuItem = {};
+        return;
+    }
+    // Capture the action represented by the checkmark when clicked. A new
+    // Settings object can briefly return a stale value while initializing.
+    auto toggleAfterClose = std::make_shared<std::optional<bool>>();
     auto closedToken = flyout.Closed([toggleAfterClose](auto const&, auto const&) {
         // Resizing an open menu's anchor during its closing animation makes
         // the popup briefly move/clip. Commit the setting after it has closed.
-        if (std::exchange(*toggleAfterClose, false) && !g_unloading)
-            QueueEnergySaverWork(2);
+        auto requested = std::exchange(*toggleAfterClose, std::nullopt);
+        if (requested.has_value() && !g_unloading &&
+            ShowBatteryPercentageContextItem(g_settings.batteryShowPercentage))
+            QueueBatteryPercentageChange(*requested);
     });
     g_contextMenuEventRevokers.push_back([weak = winrt::make_weak(flyout), closedToken] {
         if (auto source = weak.get()) source.Closed(closedToken);
@@ -6785,12 +7325,14 @@ static void AppendWinUiBatteryPercentageItem(wuc::MenuFlyout const& flyout) {
     {
         auto eventSource = item;
         auto eventToken = eventSource.Click([toggleAfterClose, weak = winrt::make_weak(flyout)](auto const&, auto const&) {
-        if (g_unloading) return;
-        if (auto menu = weak.get()) {
-            *toggleAfterClose = true;
-            menu.Hide();
-        }
-    });
+            if (g_unloading || g_percentageToggleBusy.load()) return;
+            if (auto menu = weak.get()) {
+                const int current = g_batteryPercentageEnabled.load();
+                if (current < 0) return;
+                *toggleAfterClose = current == 0;
+                menu.Hide();
+            }
+        });
         g_contextMenuEventRevokers.push_back([weakSource = winrt::make_weak(eventSource), eventToken] {
             if (auto source = weakSource.get()) source.Click(eventToken);
         });
@@ -6863,9 +7405,10 @@ static void AppendWinUiBatteryContextMenu(wuc::MenuFlyout const& flyout) {
                            TrayContextCommand::BatteryPowerSettings, L"\xE713");
 }
 
-static void PositionTrayMenuPopup(wux::XamlRoot const& root,
-                                 wuc::MenuFlyout const& flyout,
-                                 wux::FrameworkElement const& target) {
+static void PositionTrayPopupPresenter(wux::XamlRoot const& root,
+                                       wucp::Popup const& popup,
+                                       wux::FrameworkElement const& presenter,
+                                       wux::FrameworkElement const& target) {
     RECT bar{}, host{};
     bool horizontal{}, first{};
     if (!root || !GetTaskbarGeometry(&bar, &host, &horizontal, &first)) return;
@@ -6873,36 +7416,65 @@ static void PositionTrayMenuPopup(wux::XamlRoot const& root,
     if (!GetMonitorInfoW(MonitorFromRect(&bar, MONITOR_DEFAULTTONEAREST), &mi)) return;
     const double scale = root.RasterizationScale();
     const double gap = 12.0 * scale;
+    presenter.UpdateLayout();
+    auto origin = presenter.TransformToVisual(root.Content()).TransformPoint({0, 0});
+    const double width = presenter.ActualWidth() * scale;
+    const double height = presenter.ActualHeight() * scale;
+    if (width <= 0 || height <= 0) return;
+    double x = host.left + origin.X * scale;
+    double y = host.top + origin.Y * scale;
+    const double oldX = x, oldY = y;
+    if (horizontal) {
+        // Align with the button; the monitor clamp below keeps menus
+        // inside the existing edge inset when there is insufficient room.
+        auto targetOrigin = target.TransformToVisual(root.Content())
+                                .TransformPoint({0, 0});
+        x = host.left + targetOrigin.X * scale;
+        y = first ? bar.bottom + gap : bar.top - gap - height;
+    } else {
+        x = first ? bar.right + gap : bar.left - gap - width;
+        y = mi.rcMonitor.bottom - gap - height;
+    }
+    x = (std::max)(mi.rcMonitor.left + gap,
+                   (std::min)(x, mi.rcMonitor.right - gap - width));
+    y = (std::max)(mi.rcMonitor.top + gap,
+                   (std::min)(y, mi.rcMonitor.bottom - gap - height));
+    popup.HorizontalOffset(popup.HorizontalOffset() + (x - oldX) / scale);
+    popup.VerticalOffset(popup.VerticalOffset() + (y - oldY) / scale);
+}
+
+// A Popup's light-dismiss switch also affects its implicit Escape handling.
+// Keep an explicit, revocable Escape path and restore the original property.
+static void KeepPopupOpenForStyling(wucp::Popup const& popup,wucp::FlyoutBase const& flyout,
+                                   std::vector<std::function<void()>>& revokers) {
+    if(!g_disableFlyoutDismissal)return;
+    auto presenter=popup.Child().try_as<wux::FrameworkElement>();if(!presenter)return;
+    auto marker=winrt::box_value(L"SeparateTrayStylingEscapeHandler");
+    if(presenter.Resources().HasKey(marker))return;
+    bool original=popup.IsLightDismissEnabled();popup.IsLightDismissEnabled(false);
+    auto token=presenter.PreviewKeyDown([weak=winrt::make_weak(flyout)](auto const&,wuxi::KeyRoutedEventArgs const& args){
+        if(static_cast<UINT>(args.Key())==VK_ESCAPE && !args.Handled())if(auto source=weak.get()){
+            args.Handled(true);source.Hide();
+        }
+    });
+    presenter.Resources().Insert(marker,winrt::box_value(true));
+    revokers.push_back([weak=winrt::make_weak(presenter),owner=winrt::make_weak(popup),token,marker,original]{
+        if(auto element=weak.get()){element.PreviewKeyDown(token);if(element.Resources().HasKey(marker))element.Resources().Remove(marker);}
+        if(auto source=owner.get())source.IsLightDismissEnabled(original);
+    });
+}
+
+static void PositionTrayMenuPopup(wux::XamlRoot const& root,
+                                 wuc::MenuFlyout const& flyout,
+                                 wux::FrameworkElement const& target) {
+    if (!root) return;
     for (auto const& popup : wuxm::VisualTreeHelper::GetOpenPopupsForXamlRoot(root)) {
         auto presenter = popup.Child().try_as<wuc::MenuFlyoutPresenter>();
         if (!presenter || presenter.Items().Size() == 0 || flyout.Items().Size() == 0 ||
             presenter.Items().GetAt(0) != flyout.Items().GetAt(0)) continue;
+        KeepPopupOpenForStyling(popup,flyout,g_contextMenuEventRevokers);
         presenter.Name(L"SeparateTrayContextMenuPresenter");
-        presenter.UpdateLayout();
-        auto origin = presenter.TransformToVisual(root.Content()).TransformPoint({0, 0});
-        const double width = presenter.ActualWidth() * scale;
-        const double height = presenter.ActualHeight() * scale;
-        if (width <= 0 || height <= 0) continue;
-        double x = host.left + origin.X * scale;
-        double y = host.top + origin.Y * scale;
-        const double oldX = x, oldY = y;
-        if (horizontal) {
-            // Align with the button; the monitor clamp below keeps menus
-            // inside the existing edge inset when there is insufficient room.
-            auto targetOrigin = target.TransformToVisual(root.Content())
-                                    .TransformPoint({0, 0});
-            x = host.left + targetOrigin.X * scale;
-            y = first ? bar.bottom + gap : bar.top - gap - height;
-        } else {
-            x = first ? bar.right + gap : bar.left - gap - width;
-            y = mi.rcMonitor.bottom - gap - height;
-        }
-        x = (std::max)(mi.rcMonitor.left + gap,
-                       (std::min)(x, mi.rcMonitor.right - gap - width));
-        y = (std::max)(mi.rcMonitor.top + gap,
-                       (std::min)(y, mi.rcMonitor.bottom - gap - height));
-        popup.HorizontalOffset(popup.HorizontalOffset() + (x - oldX) / scale);
-        popup.VerticalOffset(popup.VerticalOffset() + (y - oldY) / scale);
+        PositionTrayPopupPresenter(root, popup, presenter, target);
     }
 }
 
@@ -6970,14 +7542,12 @@ static void ShowWinUiFlyoutNearTaskbar(wuc::MenuFlyout const& flyout,
     flyout.ShowAt(target, options);
 }
 
+
 static bool ShowWinUiTrayContextMenu(wux::FrameworkElement const& target,
                                      ButtonKind kind) {
     if (!target) {
         return false;
     }
-    if (kind == ButtonKind::Cast)
-        return false;
-
     try {
         // Menu event handlers belong to the current flyout. Revoke the old
         // set before replacing it so repeated right-clicks do not retain
@@ -6996,7 +7566,7 @@ static bool ShowWinUiTrayContextMenu(wux::FrameworkElement const& target,
             AppendWinUiQuickSettingsContextMenu(flyout);
         } else if (kind == ButtonKind::Battery) {
             AppendWinUiBatteryContextMenu(flyout);
-        } else if (kind == ButtonKind::Project) {
+        } else if (kind == ButtonKind::Project || kind == ButtonKind::Cast) {
             AppendWinUiContextItem(flyout.Items(), L"Display settings",
                                    TrayContextCommand::QuickSettingsDisplaySettings,
                                    L"\xE713");
@@ -7191,11 +7761,13 @@ static void CALLBACK TrayFlyoutForegroundChanged(HWINEVENTHOOK, DWORD event,
                 g_trayFlyoutFocusHandoffUntil[i] = GetTickCount64() + 500;
                 continue;
             }
+            if(g_disableFlyoutDismissal && recorded && IsWindowVisible(recorded))continue;
             g_openedTrayFlyout[i] = nullptr;
             g_openedTrayFlyoutTick[i] = 0;
             g_trayFlyoutFocusHandoffUntil[i] = 0;
         }
     }
+    RequestTrayCheckedRefresh();
 }
 
 static bool IsShellHostedWindow(HWND hwnd) {
@@ -7243,9 +7815,16 @@ static bool IsTrayFlyoutVisible(HWND hwnd) {
                                         sizeof(cloaked))) || !cloaked;
 }
 
+static void CALLBACK TrayFlyoutVisibilityChanged(HWINEVENTHOOK,DWORD,HWND window,
+                                                  LONG object,LONG child,DWORD,DWORD) {
+    if(g_unloading || !window || object!=OBJID_WINDOW || child!=CHILDID_SELF)return;
+    for(auto const& tracked:g_openedTrayFlyout)if(tracked.load()==window){RequestTrayCheckedRefresh();return;}
+}
+
 static void DismissTrayFlyoutAsync(size_t index, HWND opened,
                                    ULONGLONG generation) {
-    HANDLE worker = StartOwnedWorker([index, opened, generation] {
+    const bool stylingClose=g_disableFlyoutDismissal.load();
+    HANDLE worker = StartOwnedWorker([index, opened, generation, stylingClose] {
         HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
         Wh_Log(L"Flyout dismiss worker: kind=%zu popup=%p foreground=%p visible=%d generation=%llu current=%llu valid=%d",
                index, opened, GetForegroundWindow(), IsTrayFlyoutVisible(opened),
@@ -7253,10 +7832,25 @@ static void DismissTrayFlyoutAsync(size_t index, HWND opened,
         if (!taskbar || g_unloading || generation != g_trayFlyoutGeneration.load() ||
             !IsRecordedTrayFlyout(opened))
             return;
+        struct ExplicitClose {
+            HANDLE event=nullptr;HWND window=nullptr;bool property=false;
+            ~ExplicitClose(){if(property)RemovePropW(window,NativeFlyoutDismissal::kExplicitCloseProperty);if(event)CloseHandle(event);}
+        } explicitClose;
+        if(stylingClose) {
+            DWORD process=0;GetWindowThreadProcessId(opened,&process);
+            if(!process)return;
+            explicitClose.window=opened;
+            explicitClose.property=SetPropW(opened,NativeFlyoutDismissal::kExplicitCloseProperty,reinterpret_cast<HANDLE>(1))!=FALSE;
+            explicitClose.event=CreateEventW(nullptr,TRUE,TRUE,NativeFlyoutDismissal::ExplicitCloseEventName(process).c_str());
+            const bool signaled=explicitClose.event && SetEvent(explicitClose.event);
+            if(!signaled && !explicitClose.property) {
+                Wh_Log(L"Cannot authorize explicit flyout dismissal: %lu",GetLastError());return;
+            }
+        }
         if (IsTrayFlyoutVisible(opened)) {
             HWND foreground = GetForegroundWindow();
             if (foreground != opened) {
-                if (!IsTaskbarForeground(foreground) &&
+                if (!stylingClose && !IsTaskbarForeground(foreground) &&
                     !IsTrayFlyoutActivationHelper(foreground)) return;
                 // Focusing an already-foreground taskbar produces no
                 // deactivation. Activate this exact popup first, then wait
@@ -7271,7 +7865,7 @@ static void DismissTrayFlyoutAsync(size_t index, HWND opened,
                        GetForegroundWindow() != opened &&
                        GetTickCount64() < deadline) {
                     const HWND foreground = GetForegroundWindow();
-                    if (!IsTaskbarForeground(foreground) &&
+                    if (!stylingClose && !IsTaskbarForeground(foreground) &&
                         !IsTrayFlyoutActivationHelper(foreground)) return;
                     Sleep(5);
                 }
@@ -7299,6 +7893,7 @@ static void DismissTrayFlyoutAsync(size_t index, HWND opened,
             g_trayFlyoutFocusHandoffUntil[index] = 0;
         }
         ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
+        RequestTrayCheckedRefresh();
         Wh_Log(L"Dismissed tracked tray flyout: %p", opened);
     });
     if (worker) CloseHandle(worker);
@@ -7387,6 +7982,7 @@ static void CaptureOpenedTrayFlyoutAsync(ButtonKind kind, ULONGLONG generation,
                 }
                 ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
                 if (!current) return;
+                RequestTrayCheckedRefresh();
                 Wh_Log(L"Tracked %s flyout after %llu ms: %p",
                        ButtonKindName(kind), GetTickCount64() - requestedAt, hwnd);
                 return;
@@ -7397,13 +7993,2032 @@ static void CaptureOpenedTrayFlyoutAsync(ButtonKind kind, ULONGLONG generation,
     if (thread) CloseHandle(thread);
 }
 
-static bool HandleTrayButtonClick(ButtonKind kind) {
-    const auto requestedAt = GetTickCount64();
-    Wh_Log(L"Tray button activated: %ls", ButtonKindName(kind));
-    if (kind == ButtonKind::Battery && g_settings.batteryOpensContextMenu) {
-        ShowTrayContextMenu(g_batteryButton, kind);
+// Battery panels run entirely inside the mod. No redistributed runtime,
+// generated assembly, companion process or installed asset is required.
+// Independent presentation experiments for the Battery usage page.
+static constexpr bool kMatchBatteryDetailsText = true;
+static constexpr bool kShowSettingsBadge = true;
+
+struct PowerIconPixels {
+    int width=0,height=0;
+    std::vector<BYTE> bgra;
+};
+struct EmbeddedBatteryApp {
+    std::wstring name;
+    double percent=0;
+    std::shared_ptr<const PowerIconPixels> icon;
+    bool system=false;
+};
+struct EmbeddedBatteryData {
+    unsigned usageGeneration=0;
+    SYSTEM_POWER_STATUS power{255, 255, 255, 0, MAXDWORD, MAXDWORD};
+    int mode = -1;
+    ULONGLONG modeSerial = 0;
+    double current = -1, full = -1, design = -1;
+    int cycles = -1;
+    std::wstring chargeEstimate;
+    std::vector<EmbeddedBatteryApp> apps;
+    ULONGLONG revision = 0;
+};
+static SRWLOCK g_embeddedBatteryDataLock = SRWLOCK_INIT;
+[[clang::no_destroy]] static EmbeddedBatteryData g_embeddedBatteryData;
+static std::atomic<bool> g_embeddedBatteryCollecting{false};
+static std::atomic<ULONGLONG> g_embeddedBatteryNextRead{0};
+static std::atomic<bool> g_embeddedBatteryVisible{false};
+static std::atomic<bool> g_embeddedBatteryNeedsDetails{false};
+static std::atomic<bool> g_embeddedBatteryNeedsUsage{false};
+static std::atomic<DWORD> g_embeddedBatteryWriteError{0};
+static std::atomic<bool> g_embeddedBatteryWriting{false};
+static std::atomic<ULONGLONG> g_embeddedBatteryModeSerial{0};
+static SRWLOCK g_embeddedBatteryWriteLock = SRWLOCK_INIT;
+static std::optional<std::pair<int, bool>> g_embeddedBatteryModeRequest;
+static const GUID kEmbeddedBatteryModes[]{
+    {0x961cc777,0x2547,0x4f9d,{0x81,0x74,0x7d,0x86,0x18,0x1b,0x8a,0x7a}},
+    {}, {0xded574b5,0x45a0,0x4f42,{0x87,0x37,0x46,0x34,0x5c,0x09,0xc2,0x38}}};
+static constexpr PCWSTR kEmbeddedBatteryModeNames[]{
+    L"Best power efficiency", L"Balanced", L"Best performance"};
+
+static EmbeddedBatteryData EmbeddedBatterySnapshot() {
+    AcquireSRWLockShared(&g_embeddedBatteryDataLock);
+    struct Unlock {~Unlock(){ReleaseSRWLockShared(&g_embeddedBatteryDataLock);}} unlock;
+    auto copy = g_embeddedBatteryData;
+    return copy;
+}
+static ULONGLONG BatteryFileTimeNow() {
+    FILETIME time{}; GetSystemTimeAsFileTime(&time);
+    return (static_cast<ULONGLONG>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+}
+static bool EmbeddedBatteryPresent(SYSTEM_POWER_STATUS const& power) {
+    return power.BatteryFlag != 255 && !(power.BatteryFlag & 128);
+}
+static int ReadEmbeddedBatteryMode(SYSTEM_POWER_STATUS const& supply) {
+    if (!EmbeddedBatteryPresent(supply) || supply.ACLineStatus > 1) return -1;
+    HMODULE module = LoadLibraryExW(L"powrprof.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) return -1;
+    using GetMode = DWORD(WINAPI*)(GUID*);
+    auto get = reinterpret_cast<GetMode>(GetProcAddress(module, supply.ACLineStatus == 1
+        ? "PowerGetUserConfiguredACPowerMode" : "PowerGetUserConfiguredDCPowerMode"));
+    GUID mode{}; int result = -1;
+    if (get && get(&mode) == 0)
+        for (int i=0; i<3; ++i) if (IsEqualGUID(mode,kEmbeddedBatteryModes[i])) result=i;
+    FreeLibrary(module);
+    return result;
+}
+
+// The same read-only Settings property used by the companion. All objects
+// are created, read and released in this worker's apartment.
+static std::wstring ReadEmbeddedChargeEstimate() {
+    try {
+        HMODULE module=LoadLibraryExW(L"SettingsHandlers_OneCore_BatterySaver.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if(!module)return {};
+        struct Library {HMODULE module;~Library(){FreeLibrary(module);}} library{module};
+        using GetSetting=HRESULT(WINAPI*)(HSTRING,::IInspectable**);
+        auto get=reinterpret_cast<GetSetting>(GetProcAddress(module,"GetSetting"));
+        if(!get)return {};
+        winrt::hstring name{L"SystemSettings_BatterySaver_LandingPage_EstimatedTimeRemaining"};
+        winrt::com_ptr<::IInspectable> raw;
+        winrt::check_hresult(get(reinterpret_cast<HSTRING>(winrt::get_abi(name)),raw.put()));
+        auto item=raw.as<BatterySettingItem>();
+        auto read = [&](PCWSTR name) {
+            winrt::hstring key{name}; wf::IInspectable value{nullptr};
+            winrt::check_hresult(item->GetValue(reinterpret_cast<HSTRING>(winrt::get_abi(key)),
+                reinterpret_cast<::IInspectable**>(winrt::put_abi(value))));
+            return std::wstring(winrt::unbox_value<winrt::hstring>(value));
+        };
+        if (read(L"EstimatedTimeRemainingLable") != L"BatterySaver_LandingPage_BatteryLife_EstimatedTime_ChargingLabel") return {};
+        auto text = read(L"EstimatedTimeRemaining");
+        if (text.size()>96 || !std::any_of(text.begin(),text.end(),iswdigit)) return {};
+        return text;
+    } catch (...) { return {}; }
+}
+
+static void ReadEmbeddedBatteryHealth(EmbeddedBatteryData& data) {
+    // WMI exposes measured capacities, including multi-battery machines.
+    // Unknown values stay unknown; current capacity is never estimated.
+    try {
+        winrt::com_ptr<IWbemLocator> locator;
+        winrt::check_hresult(CoCreateInstance(CLSID_WbemLocator,nullptr,CLSCTX_INPROC_SERVER,
+            IID_IWbemLocator,locator.put_void()));
+        winrt::com_ptr<IWbemServices> services;
+        BSTR ns = SysAllocString(L"ROOT\\WMI");
+        HRESULT hr = locator->ConnectServer(ns,nullptr,nullptr,nullptr,0,nullptr,nullptr,services.put());
+        SysFreeString(ns); winrt::check_hresult(hr);
+        winrt::check_hresult(CoSetProxyBlanket(services.get(),RPC_C_AUTHN_WINNT,RPC_C_AUTHZ_NONE,
+            nullptr,RPC_C_AUTHN_LEVEL_CALL,RPC_C_IMP_LEVEL_IMPERSONATE,nullptr,EOAC_NONE));
+        auto number = [&](PCWSTR query, PCWSTR property, bool sum) -> double {
+            BSTR language = SysAllocString(L"WQL"), text = SysAllocString(query);
+            winrt::com_ptr<IEnumWbemClassObject> rows;
+            HRESULT result = services->ExecQuery(language,text,WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
+                nullptr,rows.put());
+            SysFreeString(language); SysFreeString(text);
+            if (FAILED(result)) return -1;
+            double value = -1;
+            for (unsigned i=0; i<32 && !g_unloading; ++i) {
+                winrt::com_ptr<IWbemClassObject> row; ULONG count=0;
+                result=rows->Next(250,1,row.put(),&count);
+                if (FAILED(result) || !count) break;
+                VARIANT raw{},converted{}; VariantInit(&raw); VariantInit(&converted);
+                if (SUCCEEDED(row->Get(property,0,&raw,nullptr,nullptr)) &&
+                    SUCCEEDED(VariantChangeType(&converted,&raw,0,VT_UI4))) {
+                    const DWORD n=converted.ulVal;
+                    if (n != MAXDWORD && (!sum || n)) value=sum ? (std::max)(0.,value)+n : (std::max)(value,double(n));
+                }
+                VariantClear(&converted); VariantClear(&raw);
+            }
+            return value;
+        };
+        const double current=number(L"SELECT RemainingCapacity FROM BatteryStatus",L"RemainingCapacity",true);
+        const double full=number(L"SELECT FullChargedCapacity FROM BatteryFullChargedCapacity",L"FullChargedCapacity",true);
+        const double design=number(L"SELECT DesignedCapacity FROM BatteryStaticData",L"DesignedCapacity",true);
+        const double cycles=number(L"SELECT CycleCount FROM BatteryCycleCount",L"CycleCount",false);
+        data.current=current<0 ? -1 : current/1000.; data.full=full<0 ? -1 : full/1000.;
+        data.design=design<0 ? -1 : design/1000.; data.cycles=static_cast<int>(cycles);
+    } catch (...) { Wh_Log(L"Battery details unavailable: 0x%08X",winrt::to_hresult()); }
+}
+
+// Runs only Windows' own powercfg.exe. No helper is distributed with the mod.
+// Every wait is bounded and observes unload; stdout/stderr cannot fill a pipe.
+static bool RunEmbeddedBatteryReport(std::wstring const& output) {
+    wchar_t system[MAX_PATH]{};
+    if (!GetSystemDirectoryW(system,ARRAYSIZE(system))) return false;
+    auto executable=std::wstring(system)+L"\\powercfg.exe";
+    auto command=L"\""+executable+L"\" /batteryreport /duration 3 /output \""+output+L"\"";
+    STARTUPINFOW startup{sizeof(startup)}; startup.dwFlags=STARTF_USESHOWWINDOW; startup.wShowWindow=SW_HIDE;
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(executable.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
+        nullptr,nullptr,&startup,&process)) return false;
+    CloseHandle(process.hThread);
+    const auto deadline=GetTickCount64()+8000;
+    bool done=false;
+    while (!g_unloading && GetTickCount64()<deadline) {
+        if (WaitForSingleObject(process.hProcess,50)==WAIT_OBJECT_0) { done=true; break; }
+    }
+    if (!done) { TerminateProcess(process.hProcess,ERROR_CANCELLED); WaitForSingleObject(process.hProcess,1000); }
+    DWORD code=MAXDWORD; GetExitCodeProcess(process.hProcess,&code); CloseHandle(process.hProcess);
+    return done && code==0;
+}
+static std::wstring EmbeddedBatteryReportPath() {
+    wchar_t temp[MAX_PATH]{}; if (!GetTempPathW(ARRAYSIZE(temp),temp)) return {};
+    GUID unique{}; if (FAILED(CoCreateGuid(&unique))) return {};
+    wchar_t suffix[40]{}; StringFromGUID2(unique,suffix,ARRAYSIZE(suffix));
+    return std::wstring(temp)+L"SeparateTray-Battery-"+suffix+L".html";
+}
+template<class T> static bool ReadBatteryAbi(const void* ptr,T& value) {
+    SIZE_T size=0;
+    return ptr && ReadProcessMemory(GetCurrentProcess(),ptr,&value,sizeof(value),&size) && size==sizeof(value);
+}
+static std::wstring ReadBatteryAbiString(const wchar_t* ptr) {
+    if (!ptr) return {};
+    std::wstring result;
+    for (size_t i=0;i<4096;++i) {
+        wchar_t ch{}; if (!ReadBatteryAbi(ptr+i,ch)) return {};
+        if (!ch) return result; result+=ch;
+    }
+    return {};
+}
+// Resolve E3 identities in the collector's STA. Only immutable pixel data
+// crosses to the tray dispatcher. Never load an executable to get its icon.
+namespace PowerApps {
+using Item=winrt::com_ptr<IShellItem2>;
+static std::wstring Lower(std::wstring text) {
+    if(!text.empty())CharLowerBuffW(text.data(),static_cast<DWORD>(text.size()));
+    return text;
+}
+static std::wstring Property(IShellItem2* item,PROPERTYKEY const& key) {
+    PWSTR value=nullptr;
+    if(!item || FAILED(item->GetString(key,&value)) || !value)return {};
+    auto result=std::wstring(value);CoTaskMemFree(value);return result;
+}
+static std::wstring DisplayName(IShellItem2* item) {
+    PWSTR value=nullptr;
+    if(!item || FAILED(item->GetDisplayName(SIGDN_NORMALDISPLAY,&value)) || !value)return {};
+    auto result=std::wstring(value);CoTaskMemFree(value);return result;
+}
+// Ask the shell for the generic .exe artwork even if the original executable
+// has disappeared. Request the same 48px image-list entry used by Explorer.
+static std::shared_ptr<const PowerIconPixels> GenericApplicationIcon() {
+    SHFILEINFOW info{};
+    if(!SHGetFileInfoW(L"application.exe",FILE_ATTRIBUTE_NORMAL,&info,sizeof(info),
+                       SHGFI_USEFILEATTRIBUTES|SHGFI_SYSICONINDEX))return {};
+    winrt::com_ptr<IImageList> list;
+    HICON icon=nullptr;
+    if(FAILED(SHGetImageList(SHIL_EXTRALARGE,IID_PPV_ARGS(list.put()))) ||
+       FAILED(list->GetIcon(info.iIcon,ILD_TRANSPARENT,&icon)) || !icon)return {};
+    struct Dispose {HICON h;~Dispose(){DestroyIcon(h);}} dispose{icon};
+    winrt::com_ptr<IWICImagingFactory> factory;
+    winrt::com_ptr<IWICBitmap> bitmap;
+    winrt::com_ptr<IWICBitmapSource> source;
+    if(FAILED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,
+                               IID_PPV_ARGS(factory.put()))) ||
+       FAILED(factory->CreateBitmapFromHICON(icon,bitmap.put())) ||
+       FAILED(WICConvertBitmapSource(GUID_WICPixelFormat32bppPBGRA,bitmap.get(),source.put())))return {};
+    UINT width=0,height=0;
+    if(FAILED(source->GetSize(&width,&height)) || !width || !height || width>256 || height>256)return {};
+    auto result=std::make_shared<PowerIconPixels>();
+    result->width=width;result->height=height;
+    result->bgra.resize(width*height*4);
+    if(FAILED(source->CopyPixels(nullptr,4*width,4*width*height,result->bgra.data())))return {};
+    return result;
+}
+static auto ReadIcon(Item const& item) -> std::shared_ptr<const PowerIconPixels> {
+    if(!item)return {};
+    auto factory=item.try_as<IShellItemImageFactory>();if(!factory)return {};
+    HBITMAP image=nullptr;
+    if(FAILED(factory->GetImage({48,48},SIIGBF_ICONONLY,&image)) || !image)return {};
+    struct Release {HBITMAP h;~Release(){DeleteObject(h);}} release{image};
+    BITMAP bm{};
+    if(!GetObjectW(image,sizeof(bm),&bm) || bm.bmWidth<1 || bm.bmWidth>256 ||
+       bm.bmHeight<1 || bm.bmHeight>256)return {};
+    auto icon=std::make_shared<PowerIconPixels>();
+    icon->width=bm.bmWidth;icon->height=bm.bmHeight;
+    icon->bgra.resize(size_t(icon->width)*icon->height*4);
+    BITMAPINFO info{};
+    info.bmiHeader={sizeof(BITMAPINFOHEADER),bm.bmWidth,-bm.bmHeight,1,32,BI_RGB};
+    auto dc=GetDC(nullptr);if(!dc)return {};
+    auto lines=GetDIBits(dc,image,0,bm.bmHeight,icon->bgra.data(),&info,DIB_RGB_COLORS);
+    ReleaseDC(nullptr,dc);if(lines!=bm.bmHeight)return {};
+    // IShellItemImageFactory returns straight BGRA. XAML WriteableBitmap
+    // consumes premultiplied BGRA, including at transparent antialiased edges.
+    bool visible=false;
+    for(size_t i=0;i<icon->bgra.size();i+=4){
+        BYTE* pixel=icon->bgra.data()+i;
+        const auto alpha=pixel[3];
+        if(alpha)visible=true;
+        if(alpha!=255)for(int c=0;c<3;++c)pixel[c]=BYTE((pixel[c]*alpha+127)/255);
+    }
+    return visible ? icon : nullptr;
+}
+struct Resolver {
+    std::unordered_map<std::wstring,Item> catalog;
+    std::vector<std::pair<std::wstring,std::wstring>> drives;
+    std::wstring windows;
+    Resolver(){
+        wchar_t dir[MAX_PATH]{};GetWindowsDirectoryW(dir,ARRAYSIZE(dir));
+        windows=Lower(dir)+L"\\";
+        for(wchar_t letter=L'A';letter<=L'Z';++letter) {
+            wchar_t drive[]{letter,L':',0};wchar_t path[1024]{};
+            if(GetDriveTypeW((std::wstring(drive)+L"\\").c_str())==DRIVE_FIXED &&
+               QueryDosDeviceW(drive,path,ARRAYSIZE(path)))drives.emplace_back(Lower(path)+L"\\",Lower(drive)+L"\\");
+        }
+        // AppsFolder resolves localized package names and scale-appropriate logos,
+        // including older package versions still in the 24-hour history.
+        Item folder;
+        if(FAILED(SHCreateItemFromParsingName(L"shell:AppsFolder",nullptr,IID_PPV_ARGS(folder.put()))))return;
+        winrt::com_ptr<IEnumShellItems> items;
+        if(FAILED(folder->BindToHandler(nullptr,BHID_EnumItems,IID_PPV_ARGS(items.put()))))return;
+        while(!g_unloading){
+            winrt::com_ptr<IShellItem> child;
+            if(items->Next(1,child.put(),nullptr)!=S_OK)break;
+            auto item=child.try_as<IShellItem2>();if(!item)continue;
+            auto app=Lower(Property(item.get(),PKEY_AppUserModel_ID));
+            auto sep=app.find(L'!');
+            if(sep!=std::wstring::npos){
+                catalog.try_emplace(app,item);
+                catalog.try_emplace(app.substr(0,sep),item);
+            }
+            auto path=Lower(Property(item.get(),PKEY_Link_TargetParsingPath));
+            if(path.ends_with(L".exe") && path!=windows+L"explorer.exe" &&
+               Property(item.get(),PKEY_Link_Arguments).empty())catalog.try_emplace(path,item);
+        }
+    }
+    std::wstring Key(std::wstring text) const {
+        text=Lower(std::move(text));
+        for(auto const& [device,drive]:drives)if(text.starts_with(device))return drive+text.substr(device.size());
+        if(text.starts_with(L"\\??\\"))text.erase(0,4);
+        if(text.find(L'\\')!=std::wstring::npos)return text;
+        auto bang=text.find(L'!');
+        if(bang!=std::wstring::npos && catalog.contains(text))return text;
+        if(bang!=std::wstring::npos)text.resize(bang);
+        const auto first=text.find(L'_'),last=text.rfind(L'_');
+        if(first!=std::wstring::npos && last>first && text.size()-last==14)
+            return text.substr(0,first)+text.substr(last);
+        return text;
+    }
+    EmbeddedBatteryApp Resolve(std::wstring const& key,double used,bool icons) {
+        auto filename=std::wstring(PathFindFileNameW(key.c_str()));
+        auto hit=catalog.find(key);
+        const bool desktop=key.size()>3 && key[1]==L':' && key[2]==L'\\' && key.ends_with(L".exe");
+        // Infrastructure with no launchable app belongs in the system bucket.
+        if(hit==catalog.end() && (key.starts_with(windows+L"system32\\") ||
+           key.starts_with(windows+L"syswow64\\") || key.starts_with(windows+L"systemapps\\") ||
+           filename==L"msedgewebview2.exe" || filename==L"runtimebroker.exe" ||
+           filename==L"backgroundtaskhost.exe"))return {{},used,{},true};
+        Item item;
+        if(hit!=catalog.end())item=hit->second;
+        else if(desktop && GetDriveTypeW(key.substr(0,3).c_str())==DRIVE_FIXED)
+            SHCreateItemFromParsingName(key.c_str(),nullptr,IID_PPV_ARGS(item.put()));
+        auto name=hit!=catalog.end()?DisplayName(item.get()):Property(item.get(),PKEY_FileDescription);
+        if(name.empty())name=DisplayName(item.get());
+        if(name.size()>4 && Lower(name).ends_with(L".exe"))name.resize(name.size()-4);
+        if(name.empty()){
+            if(filename.ends_with(L".exe"))filename.resize(filename.size()-4);
+            else if(auto pos=filename.find(L'_');pos!=std::wstring::npos)filename.resize(pos);
+            name=filename;
+        }
+        if(name.empty())return {{},used,{},true};
+        return {std::move(name),used,(icons && item)?ReadIcon(item):nullptr};
+    }
+};
+static std::vector<EmbeddedBatteryApp> Aggregate(std::unordered_map<std::wstring,double> const& raw,double system) {
+    if(raw.empty() && !system)return {};
+    Resolver resolver;
+    std::unordered_map<std::wstring,double> groups;
+    double total=system;
+    for(auto const& [id,energy]:raw){groups[resolver.Key(id)]+=energy;total+=energy;}
+    if(!std::isfinite(total)||total<=0)return {};
+    std::vector<EmbeddedBatteryApp> apps;
+    for(auto const& [key,energy]:groups){
+        if(g_unloading)return {};
+        auto app=resolver.Resolve(key,energy,energy>=total*.003);
+        if(app.system){system+=energy;continue;}
+        auto same=std::find_if(apps.begin(),apps.end(),[&](auto const& a){
+            return _wcsicmp(a.name.c_str(),app.name.c_str())==0;
+        });
+        if(same==apps.end())apps.push_back(std::move(app));
+        else {same->percent+=energy;if(!same->icon)same->icon=app.icon;}
+    }
+    if(system>0){
+        std::shared_ptr<const PowerIconPixels> badge;
+        if constexpr(kShowSettingsBadge) {
+            // Use Settings' installed artwork at the current Windows version.
+            auto it=resolver.catalog.find(L"windows.immersivecontrolpanel_cw5n1h2txyewy");
+            if(it!=resolver.catalog.end())badge=ReadIcon(it->second);
+            if(!badge) {
+                Item settings;
+                auto exe=resolver.windows+L"immersivecontrolpanel\\systemsettings.exe";
+                if(SUCCEEDED(SHCreateItemFromParsingName(exe.c_str(),nullptr,IID_PPV_ARGS(settings.put()))))
+                    badge=ReadIcon(settings);
+            }
+        }
+        apps.push_back({L"System + services",system,std::move(badge),true});
+    }
+    for(auto& app:apps)app.percent=100*app.percent/total;
+    std::erase_if(apps,[](auto const& app){return app.percent<0.3;});
+    std::shared_ptr<const PowerIconPixels> generic;
+    for(auto& app:apps)if(!app.system && !app.icon){
+        if(!generic)generic=GenericApplicationIcon();
+        app.icon=generic;
+    }
+    return apps;
+}
+} // namespace PowerApps
+
+
+
+static std::vector<EmbeddedBatteryApp> ReadEmbeddedAppPowerUsage() {
+    // This private x64 E3 schema was verified on build 26300 only. Fail
+    // closed on other builds, missing exports, access denial or schema drift.
+    using Version = LONG(WINAPI*)(OSVERSIONINFOW*);
+    auto version=reinterpret_cast<Version>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"),"RtlGetVersion"));
+    OSVERSIONINFOW os{sizeof(os)};
+    if (!version || version(&os)!=0 || os.dwBuildNumber!=26300 || sizeof(void*)!=8) return {};
+    HMODULE module=LoadLibraryExW(L"srumapi.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) return {};
+    struct Library { HMODULE module; ~Library(){FreeLibrary(module);} } library{module};
+    using Query=DWORD(WINAPI*)(int,SYSTEMTIME*,SYSTEMTIME*,DWORD,void*,void**);
+    using Free=void(WINAPI*)(void*);
+    auto query=reinterpret_cast<Query>(GetProcAddress(module,"SruQueryStatsEx"));
+    auto release=reinterpret_cast<Free>(GetProcAddress(module,"SruFreeRecordSet"));
+    if (!query || !release) return {};
+    HANDLE token=nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&token)) return {};
+    DWORD tokenSize=0; GetTokenInformation(token,TokenUser,nullptr,0,&tokenSize);
+    std::vector<BYTE> user(tokenSize);
+    const bool userKnown=GetTokenInformation(token,TokenUser,user.data(),tokenSize,&tokenSize)!=FALSE;
+    CloseHandle(token); if (!userKnown) return {};
+    SYSTEMTIME from{},to{}; GetSystemTime(&to);
+    ULONGLONG begin=BatteryFileTimeNow()-86400ULL*10000000;
+    FILETIME beginTime{static_cast<DWORD>(begin),static_cast<DWORD>(begin>>32)};
+    FileTimeToSystemTime(&beginTime,&from);
+    void* raw=nullptr;
+    const DWORD result=query(7,&from,&to,1,nullptr,&raw);
+    struct Records { void* data; Free free; ~Records(){if(data)free(data);} } owner{raw,release};
+    if (result || !raw) return {};
+    struct Set { WORD count; BYTE pad[6]; const BYTE* records; } set{};
+    struct Record { SYSTEMTIME time; DWORD appType; DWORD pad; const wchar_t* app; ULONGLONG sidSize;
+        const void* sid; WORD count; BYTE pad2[6]; const BYTE* columns; };
+    struct Column { WORD index; WORD pad; DWORD type; DWORD length; DWORD pad2; const BYTE* blob; };
+    static_assert(sizeof(Record)==64 && sizeof(Column)==24 && offsetof(Record,columns)==56);
+    if (!ReadBatteryAbi(raw,set) || !set.records) return {};
+    std::unordered_map<std::wstring,double> energy;
+    double system=0;
+    for (unsigned i=0;i<set.count && !g_unloading;++i) {
+        Record record{}; Column column{};
+        if (!ReadBatteryAbi(set.records+i*sizeof(Record),record) || record.appType>2 || record.count!=1 ||
+            !ReadBatteryAbi(record.columns,column) || column.index!=0 || column.type!=3 ||
+            column.length<16 || column.length>256 || record.sidSize<8 || record.sidSize>68) continue;
+        std::vector<BYTE> blob(column.length),sid(static_cast<size_t>(record.sidSize)); SIZE_T read=0;
+        if (!ReadProcessMemory(GetCurrentProcess(),column.blob,blob.data(),blob.size(),&read) || read!=blob.size() ||
+            !ReadProcessMemory(GetCurrentProcess(),record.sid,sid.data(),sid.size(),&read) || read!=sid.size() ||
+            sid.size()<8 || 8u+4u*sid[1]>sid.size() ||
+            !IsValidSid(sid.data()) || GetLengthSid(sid.data())>sid.size()) continue;
+        const bool services=IsWellKnownSid(sid.data(),WinLocalSystemSid) || IsWellKnownSid(sid.data(),WinLocalServiceSid) ||
+            IsWellKnownSid(sid.data(),WinNetworkServiceSid);
+        if (!services && !EqualSid(sid.data(),reinterpret_cast<TOKEN_USER*>(user.data())->User.Sid)) continue;
+        WORD mask=0; DWORD duration=0; memcpy(&mask,blob.data()+8,2); memcpy(&duration,blob.data()+4,4);
+        if (!(blob[0]&1) || (mask&~0x07fc) || !duration) continue;
+        size_t offset=16+(blob[1]&8); double used=0; bool valid=true;
+        for (int bit=2;bit<=10;++bit) if(mask&(1<<bit)) {
+            if (offset+8>blob.size()) {valid=false;break;}
+            ULONGLONG counter=0; memcpy(&counter,blob.data()+offset,8); offset+=8;
+            if (counter>LLONG_MAX) {valid=false;break;} used+=static_cast<double>(counter);
+        }
+        FILETIME ft{}; if (!valid || used<=0 || !SystemTimeToFileTime(&record.time,&ft)) continue;
+        const ULONGLONG end=((ULONGLONG)ft.dwHighDateTime<<32)|ft.dwLowDateTime;
+        const auto now=BatteryFileTimeNow();
+        const auto low=(std::max)(begin,end>duration*10000ULL ? end-duration*10000ULL : 0ULL);
+        const auto high=(std::min)(now,end); if (high<=low) continue;
+        used*=double(high-low)/(duration*10000.);
+        if (services) {system+=used;continue;}
+        auto app=ReadBatteryAbiString(record.app); if (app.empty()) continue;
+        std::transform(app.begin(),app.end(),app.begin(),towlower);
+        energy[app]+=used;
+    }
+    return PowerApps::Aggregate(energy,system);
+}
+
+static void RequestEmbeddedBatteryData(bool force=false) {
+    if (g_unloading || (!force && (!g_embeddedBatteryVisible || GetTickCount64()<g_embeddedBatteryNextRead.load()))) return;
+    if (g_embeddedBatteryCollecting.exchange(true)) return;
+    if (HANDLE worker=StartOwnedWorker([] {
+        struct Finish { ~Finish(){g_embeddedBatteryCollecting=false;} } finish;
+        try {
+            winrt::init_apartment(winrt::apartment_type::single_threaded);
+            struct Apartment { ~Apartment(){winrt::uninit_apartment();} } apartment;
+            auto data=EmbeddedBatterySnapshot();
+            const BOOL known=::GetSystemPowerStatus(&data.power);
+            if (!known) data.power={255,255,255,0,MAXDWORD,MAXDWORD};
+            const auto serial=g_embeddedBatteryModeSerial.load();
+            const bool writing=g_embeddedBatteryWriting.load();
+            data.mode=ReadEmbeddedBatteryMode(data.power);
+            data.modeSerial=!writing && !g_embeddedBatteryWriting && serial==g_embeddedBatteryModeSerial.load()
+                ? serial : MAXULONGLONG;
+            const bool charging=(data.power.BatteryFlag&8) && data.power.ACLineStatus!=0 && data.power.BatteryLifePercent!=100;
+            data.chargeEstimate=charging ? ReadEmbeddedChargeEstimate() : std::wstring();
+            if (g_embeddedBatteryNeedsDetails.exchange(false)) ReadEmbeddedBatteryHealth(data);
+            if (g_embeddedBatteryNeedsUsage.exchange(false)) {
+                data.apps=ReadEmbeddedAppPowerUsage();
+                ++data.usageGeneration;
+            }
+            ++data.revision;
+            AcquireSRWLockExclusive(&g_embeddedBatteryDataLock);
+            g_embeddedBatteryData=std::move(data);
+            ReleaseSRWLockExclusive(&g_embeddedBatteryDataLock);
+        } catch (...) {Wh_Log(L"Battery panel data refresh failed: 0x%08X",winrt::to_hresult());}
+        g_embeddedBatteryNextRead=GetTickCount64()+2000;
+        if (!g_unloading) PostTrayRefresh(false);
+    })) CloseHandle(worker);
+    else g_embeddedBatteryCollecting=false;
+}
+static void QueueEmbeddedBatteryMode(int mode,bool ac) {
+    if (mode<0 || mode>2 || g_unloading) return;
+    g_embeddedBatteryWriteError=0;
+    AcquireSRWLockExclusive(&g_embeddedBatteryWriteLock);
+    g_embeddedBatteryModeRequest=std::pair{mode,ac};
+    ++g_embeddedBatteryModeSerial;
+    const bool already=g_embeddedBatteryWriting.exchange(true);
+    ReleaseSRWLockExclusive(&g_embeddedBatteryWriteLock);
+    if (already) return;
+    if (HANDLE worker=StartOwnedWorker([] {
+        for (;;) {
+            AcquireSRWLockExclusive(&g_embeddedBatteryWriteLock);
+            auto request=std::exchange(g_embeddedBatteryModeRequest,std::nullopt);
+            if (!request || g_unloading) {
+                g_embeddedBatteryModeRequest.reset(); g_embeddedBatteryWriting=false;
+                ReleaseSRWLockExclusive(&g_embeddedBatteryWriteLock); break;
+            }
+            ReleaseSRWLockExclusive(&g_embeddedBatteryWriteLock);
+            DWORD error=ERROR_NOT_SUPPORTED;
+            HMODULE module=LoadLibraryExW(L"powrprof.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+            if(module) {
+                using Set=DWORD(WINAPI*)(const GUID*);
+                auto set=reinterpret_cast<Set>(GetProcAddress(module,request->second
+                    ? "PowerSetUserConfiguredACPowerMode" : "PowerSetUserConfiguredDCPowerMode"));
+                if(set && !g_unloading) error=set(&kEmbeddedBatteryModes[request->first]);
+                FreeLibrary(module);
+            }
+            g_embeddedBatteryWriteError=error;
+            if(error) Wh_Log(L"Battery panel power-mode write failed: %lu",error);
+        }
+        if (!g_unloading) {g_embeddedBatteryNextRead=0; RequestEmbeddedBatteryData(true);}
+    })) CloseHandle(worker);
+    else {g_embeddedBatteryWriting=false;g_embeddedBatteryWriteError=ERROR_NOT_ENOUGH_MEMORY;PostTrayRefresh(false);}
+}
+
+// PowerAndBatteryPageTemplates binds ActiveBaseGlyphOutline and
+// ActiveBaseGlyphFill. Settings Fluent Icons is a private package font,
+// so resolve it from Windows instead of relying on Explorer's font lookup.
+struct SettingsBatteryArt {
+    wux::Shapes::Path outline{nullptr}, fill{nullptr};
+    winrt::com_ptr<IDWriteFontFace> face;
+    UINT32 lastOutline=0, lastFill=0;
+    bool attempted=false;
+
+    static winrt::com_ptr<IDWriteFontFace> OpenFont() {
+        wchar_t windows[MAX_PATH]{};
+        const auto n=GetWindowsDirectoryW(windows,ARRAYSIZE(windows));
+        if (!n || n>=ARRAYSIZE(windows)) return nullptr;
+        const auto path=std::wstring(windows)+
+            L"\\SystemResources\\Windows.UI.SettingsAppThreshold\\SystemSettings\\Assets\\Fonts\\SettingsIcons.ttf";
+        winrt::com_ptr<IDWriteFactory> factory;
+        winrt::check_hresult(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED,__uuidof(IDWriteFactory),
+            reinterpret_cast<IUnknown**>(factory.put())));
+        winrt::com_ptr<IDWriteFontFile> file;
+        winrt::check_hresult(factory->CreateFontFileReference(path.c_str(),nullptr,file.put()));
+        auto raw=file.get();
+        winrt::com_ptr<IDWriteFontFace> font;
+        winrt::check_hresult(factory->CreateFontFace(DWRITE_FONT_FACE_TYPE_TRUETYPE,1,&raw,0,
+            DWRITE_FONT_SIMULATIONS_NONE,font.put()));
+        return font;
+    }
+
+    wuxm::Geometry ReadGlyph(UINT32 code) const {
+        UINT16 glyph=0;
+        winrt::check_hresult(face->GetGlyphIndices(&code,1,&glyph));
+        if (!glyph) return nullptr;
+        auto sink=winrt::make_self<BatteryGlyphSink>();
+        sink->fullGlyph=wuxm::PathGeometry();
+        winrt::check_hresult(face->GetGlyphRunOutline(60,&glyph,nullptr,nullptr,1,FALSE,FALSE,sink.get()));
+        winrt::check_hresult(sink->result);
+        if (!sink->fullGlyph.Figures().Size()) return nullptr;
+        if (sink->fillMode==D2D1_FILL_MODE_WINDING) sink->fullGlyph.FillRule(wuxm::FillRule::Nonzero);
+        return sink->fullGlyph;
+    }
+
+    // The Settings and taskbar fonts have different code points. Each
+    // decorated outline has matching fills with the symbol already cut out.
+    bool Prepare(int level, bool charging, wchar_t trayBase, bool unknown) noexcept {
+        try {
+            if (!attempted) {
+                attempted=true;
+                face=OpenFont();
+            }
+            if (!face) return false;
+            UINT32 frame=0xE3CC, third=0xE3CF;
+            if (unknown) { frame=charging ? 0xE385 : 0xE384; level=0; }
+            else if (trayBase==0xF849) { frame=0xE37B; third=0xE37C; }
+            else if (trayBase==0xF8E4) { frame=0xE466; third=0xE467; }
+            else if (charging) { frame=0xE686; third=0xE687; }
+            const UINT32 bar=!level ? 0 : level<3 ? 0xE3CC+level : third+level-3;
+            if (frame==lastOutline && bar==lastFill) return true;
+            auto base=frame==lastOutline ? outline.Data() : ReadGlyph(frame);
+            auto ink=bar==lastFill ? fill.Data() : bar ? ReadGlyph(bar) : nullptr;
+            if (!base || (bar && !ink)) return false;
+            const auto bounds=base.Bounds();
+            if (bounds.Width<45 || bounds.Width>50 || bounds.Height<25 || bounds.Height>40)
+                return false;
+            if (frame!=lastOutline) outline.Data(base);
+            if (bar!=lastFill) fill.Data(ink);
+            lastOutline=frame;
+            lastFill=bar;
+            return true;
+        } catch (...) {
+            face=nullptr;
+            Wh_Log(L"Settings battery artwork unavailable: 0x%08X",winrt::to_hresult().value);
+            return false;
+        }
+    }
+};
+
+struct EmbeddedBatteryView {
+    // Match the shell's pixel offsets without changing row heights or column widths.
+    double rasterScale=1.;
+    void Shift(wux::FrameworkElement const& element,double x,double y) const {
+        wuxm::TranslateTransform shift;
+        shift.X(x / rasterScale);
+        shift.Y(y / rasterScale);
+        element.RenderTransform(shift);
+    }
+    wuc::Flyout flyout{nullptr};
+    wuc::Grid root{nullptr};
+    wuc::Grid overview{nullptr};
+    wuc::Grid information{nullptr};
+    wuc::Grid tiles{nullptr};
+    wuc::StackPanel tools{nullptr};
+    wuc::StackPanel rows{nullptr};
+    unsigned usageGeneration=0;
+    wuc::Grid details{nullptr};
+    wuc::TextBlock charge{nullptr}, status{nullptr}, hint{nullptr}, heading{nullptr};
+    wuc::Slider slider{nullptr};
+    wuc::Button back{nullptr}, sort{nullptr}, detailsButton{nullptr}, usageButton{nullptr}, reportButton{nullptr};
+    wucp::ToggleButton energyTile{nullptr};
+    wuc::Border heroFill{nullptr}, heroOutline{nullptr}, heroTerminal{nullptr};
+    SettingsBatteryArt settingsArt;
+    wuc::FontIcon heroClassic{nullptr};
+    wux::Shapes::Path heroBolt{nullptr}, heroChargingFill{nullptr};
+    int heroChargingLevel = -1;
+    wux::FrameworkElement heroLeaf{nullptr};
+    wuxm::Animation::Storyboard motion{nullptr};
+    RECT sortBounds{};
+    bool navigating=false;
+    // The presenter slides independently of the page navigation storyboard.
+    winrt::weak_ref<wuc::FlyoutPresenter> surface;
+    wuxm::CompositionTarget::Rendering_revoker slide;
+    wuxm::TranslateTransform slideOffset{nullptr};
+    bool dismissing=false, commitDismiss=false;
+    winrt::weak_ref<wux::FrameworkElement> target;
+    std::vector<std::function<void()>> revokers;
+    BatteryOverviewStyle layout=BatteryOverviewStyle::Default;
+    unsigned page=0;
+    bool IsCompact() const {
+        return layout==BatteryOverviewStyle::Compact;
+    }
+    bool HasTiles() const {
+        return layout==BatteryOverviewStyle::Default || layout==BatteryOverviewStyle::Alternative;
+    }
+    double PageHeight() const {
+        if(page)return 403;
+        if(!IsCompact()) {
+            double height=layout==BatteryOverviewStyle::Minimal ? 290. : 403.;
+            if(hint.Visibility()==wux::Visibility::Visible) {
+                hint.Measure({static_cast<float>(root.Width()-32),INFINITY});
+                // DesiredSize includes the top margin used to place the message.
+                height+=std::ceil(std::max(0.,double(hint.DesiredSize().Height)-hint.Margin().Top))+4;
+            }
+            return height;
+        }
+        // Allow translated captions, multi-line estimates and hints to grow above the footer.
+        overview.Measure({static_cast<float>(root.Width()),INFINITY});
+        return std::round(overview.DesiredSize().Height*rasterScale)/rasterScale+48.;
+    }
+    bool open=false, updating=false, sortByName=false;
+    int optimisticMode=-1;
+    ULONGLONG optimisticSerial=0, renderedRevision=MAXULONGLONG;
+};
+[[clang::no_destroy]] static std::shared_ptr<EmbeddedBatteryView> g_embeddedBatteryView;
+
+static std::wstring BatteryPanelText(PCWSTR text) {
+    auto native=LocalizedText(text);
+    if(native!=text || PRIMARYLANGID(GetUserDefaultUILanguage())!=LANG_POLISH)return native;
+    // Keep the companion's Polish fallbacks for labels without a Windows
+    // resource. Existing native PRI/MUI localization always takes priority.
+    static constexpr std::pair<PCWSTR,PCWSTR> polish[]{
+        {L"Power & battery",L"Zasilanie i bateria"},{L"Power & battery settings",L"Ustawienia zasilania i baterii"},
+        {L"Battery details",L"SzczegÔö£ÔöéÔö╝├®y baterii"},{L"Battery usage",L"UÔö╝ÔòØycie baterii"},
+        {L"Estimated time until fully charged",L"Szacowany czas do peÔö╝├®nego naÔö╝├®adowania"},{L"Battery level",L"Poziom baterii"},
+        {L"Battery health",L"Kondycja baterii"},{L"Current capacity",L"BieÔö╝ÔòØÔöÇ├áca pojemnoÔö╝├©ÔöÇ├º"},
+        {L"Full charge capacity",L"PojemnoÔö╝├©ÔöÇ├º po peÔö╝├®nym naÔö╝├®adowaniu"},{L"Design capacity",L"PojemnoÔö╝├©ÔöÇ├º projektowa"},
+        {L"Cycle count",L"Liczba cykli"},{L"Estimated time remaining",L"Szacowany pozostaÔö╝├®y czas"},
+        {L"No battery detected",L"Nie wykryto baterii"},{L"Power report",L"Raport zasilania"},
+        {L"Now",L"Teraz"},{L"Loading",L"Wczytywanie"},{L"Back",L"Wstecz"},{L"Sort by",L"Sortuj wedÔö╝├®ug"},
+        {L"Name",L"Nazwa"},{L"Overall usage",L"Ôö╝├╝ÔöÇ├áczne uÔö╝ÔòØycie"},
+        {L"Open Windows battery usage",L"OtwÔö£Ôöérz zuÔö╝ÔòØycie baterii w ustawieniach Windows"},
+        {L"Windows hasn't provided app battery usage data.",L"Windows nie udostÔöÇ├ûpniÔö╝├® danych o zuÔö╝ÔòØyciu energii przez aplikacje."}};
+    for(auto const& entry:polish)if(std::wstring_view(text)==entry.first)return entry.second;
+    return native;
+}
+static wuc::TextBlock EmbeddedBatteryText(std::wstring const& text,double size=14) {
+    wuc::TextBlock block; block.Text(text); block.FontSize(size);
+    block.TextWrapping(wux::TextWrapping::Wrap); block.VerticalAlignment(wux::VerticalAlignment::Center);
+    return block;
+}
+static std::wstring EmbeddedBatteryNumber(double value,int decimals=1) {
+    if(value<0 || !std::isfinite(value)) return L"'";
+    wchar_t buffer[64]{}; swprintf_s(buffer,L"%.*f",decimals,value);
+    wchar_t localized[80]{};
+    NUMBERFMTW format{}; wchar_t decimal[8]{},separator[8]{};
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT,LOCALE_SDECIMAL,decimal,ARRAYSIZE(decimal));
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT,LOCALE_STHOUSAND,separator,ARRAYSIZE(separator));
+    format.NumDigits=decimals;format.LeadingZero=1;format.lpDecimalSep=decimal;format.lpThousandSep=separator;
+    if(GetNumberFormatEx(LOCALE_NAME_USER_DEFAULT,0,buffer,&format,localized,ARRAYSIZE(localized))) return localized;
+    return buffer;
+}
+static std::wstring EmbeddedBatteryDuration(DWORD seconds) {
+    if(!seconds || seconds>=86400)return L"'";
+    const unsigned minutes=std::max(1u,static_cast<unsigned>((seconds+30)/60));
+    const auto hours=minutes/60, rest=minutes%60;
+    std::wstring text;
+    if(hours)text=std::to_wstring(hours)+(PRIMARYLANGID(GetUserDefaultUILanguage())==LANG_POLISH ? L"godz." : L"h");
+    if(rest) {
+        if(hours)text+=L" ";
+        text+=std::to_wstring(rest)+L"min";
+    }
+    return text;
+}
+template<class T> static T EmbeddedBatteryFind(std::shared_ptr<EmbeddedBatteryView> const& view,PCWSTR name) {
+    return view->root.FindName(name).template as<T>();
+}
+static void SetEmbeddedBatteryLabel(wux::FrameworkElement const& control,std::wstring const& label) {
+    wuxa::AutomationProperties::SetName(control,label);
+    wuc::ToolTipService::SetToolTip(control,winrt::box_value(label));
+}
+static void BindEmbeddedBatteryClick(std::shared_ptr<EmbeddedBatteryView> const& view,
+    wucp::ButtonBase const& button,std::function<void(std::shared_ptr<EmbeddedBatteryView> const&)> action) {
+    const std::weak_ptr<EmbeddedBatteryView> weak=view;
+    auto token=button.Click([weak,action=std::move(action)](auto const&,auto const&) {
+        if(g_unloading) return;
+        if(auto v=weak.lock();v && !v->dismissing) {try{action(v);}catch(...){Wh_Log(L"Battery panel action failed: 0x%08X",winrt::to_hresult());}}
+    });
+    view->revokers.push_back([source=winrt::make_weak(button),token] {if(auto b=source.get()) b.Click(token);});
+}
+static bool BatteryMotionEnabled() {
+    try {return !g_unloading && winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled();}
+    catch(...) {return false;}
+}
+
+// Control Center moves its surface from behind the taskbar, including the
+// space between the edge and the resting panel. Fit separate curves to the
+// measured Control Center and Bluetooth entrance and dismissal frames.
+static double BatterySlideProgress(double t,bool hide) {
+    // Invert the x coordinate of each cubic Bezier to obtain y at time t.
+    const auto cubic=[](double u,double a,double b) {
+        const double v=1-u;
+        return u*(3*v*(v*a+u*b)+u*u);
+    };
+    double low=0,high=1;
+    for(int i=0;i<16;++i) {
+        double u=(low+high)*.5;
+        if(cubic(u,hide ? .6 : .1,hide ? .9 : .3)<t)low=u;
+        else high=u;
+    }
+    return cubic((low+high)*.5,hide ? 0 : .375,hide ? .4 : 1);
+}
+
+static bool SlideBatterySurface(std::shared_ptr<EmbeddedBatteryView> const& view,bool hide) {
+    auto presenter=view->surface.get();
+    RECT bar{},host{};bool horizontal{},first{};
+    if(!presenter || !BatteryMotionEnabled() ||
+       !GetTaskbarGeometry(&bar,&host,&horizontal,&first))return false;
+    const auto width=presenter.ActualWidth(),height=presenter.ActualHeight();
+    if(width<=0 || height<=0)return false;
+    constexpr double gap=12.;
+    const double hidden=(first ? -1. : 1.)*((horizontal ? height : width)+gap);
+    const double start=hide ? (horizontal ? view->slideOffset.Y() : view->slideOffset.X()) : hidden;
+    const double end=hide ? hidden : 0.;
+    const double fraction=(std::clamp)(std::abs((end-start)/hidden),0.,1.);
+    if(fraction<.01)return false;
+    const double duration=(hide ? 175. : 267.)*fraction;
+    view->slide.revoke();
+    // A windowed XAML popup moves a real window. Update translation and
+    // clipping on the same rendering tick so they cannot drift apart.
+    wuxm::RectangleGeometry clip;
+    auto place=[clip,horizontal,first](EmbeddedBatteryView& v,double offset){
+        const auto x=horizontal ? 0. : offset,y=horizontal ? offset : 0.;
+        auto p=v.surface.get();if(!p)return;
+        const double w=p.ActualWidth(),h=p.ActualHeight();
+        const double edge=first ? (std::max)(0.,-offset-gap) : (std::max)(0.,offset-gap);
+        clip.Rect({float(!horizontal && first ? edge : 0.),float(horizontal && first ? edge : 0.),
+                   float((std::max)(0.,w-(horizontal ? 0. : edge))),
+                   float((std::max)(0.,h-(horizontal ? edge : 0.)))});
+        v.slideOffset.X(x);v.slideOffset.Y(y);
+    };
+    using Clock=std::chrono::steady_clock;
+    const auto begin=Clock::now();
+    view->slide=wuxm::CompositionTarget::Rendering(winrt::auto_revoke,
+        [weak=std::weak_ptr<EmbeddedBatteryView>(view),begin,place,start,end,duration,hide](auto const&,auto const&){
+            auto v=weak.lock();
+            if(!v || !v->open || g_unloading || hide!=v->dismissing)return;
+            try {
+                const double t=std::chrono::duration<double,std::milli>(Clock::now()-begin).count()/duration;
+                if(t<1) {
+                    place(*v,start+(end-start)*BatterySlideProgress(t,hide));
+                    return;
+                }
+            }catch(...){Wh_Log(L"Battery animation interrupted: 0x%08X",winrt::to_hresult());}
+            v->slide.revoke();
+            try {
+                if(v->dismissing) {
+                    v->commitDismiss=true;
+                    v->flyout.Hide();
+                } else {
+                    v->slideOffset.X(0);v->slideOffset.Y(0);
+                    if(auto p=v->surface.get())p.Clip(nullptr);
+                }
+            }catch(...){Wh_Log(L"Battery slide completion failed: 0x%08X",winrt::to_hresult());}
+        });
+    place(*view,start);
+    presenter.Clip(clip);
+    return true;
+}
+
+static void PositionEmbeddedBatteryFlyout(std::shared_ptr<EmbeddedBatteryView> const& view) {
+    try {
+    if(!view || !view->open) return;
+    auto target=view->target.get(); if(!target) return;
+    auto root=target.XamlRoot(); if(!root) return;
+    for(auto const& popup:wuxm::VisualTreeHelper::GetOpenPopupsForXamlRoot(root)) {
+        auto presenter=popup.Child().try_as<wuc::FlyoutPresenter>();
+        if(presenter && presenter.Content()==view->root) {
+            view->surface=winrt::make_weak(presenter);
+            KeepPopupOpenForStyling(popup,view->flyout,view->revokers);
+            presenter.Name(L"SeparateTrayBatteryFlyoutPresenter");
+            PositionTrayPopupPresenter(root,popup,presenter,target);
+            // FlyoutBase re-applies its default placement whenever the presenter
+            // changes size. Keep the measured taskbar edge fixed during resizes.
+            RECT bar{},host{};bool horizontal{},first{};
+            if(!GetTaskbarGeometry(&bar,&host,&horizontal,&first))return;
+            const bool growDown=horizontal && first;
+            auto anchor=[weak=std::weak_ptr<EmbeddedBatteryView>(view),
+                         source=winrt::make_weak(popup),growDown,
+                         left=popup.HorizontalOffset(),top=popup.VerticalOffset(),
+                         height=presenter.ActualHeight()](auto const&,auto const&) {
+                auto v=weak.lock();
+                if(!v || !v->open || g_unloading)return;
+                try {
+                    auto p=source.get();if(!p)return;
+                    auto child=p.Child().try_as<wuc::FlyoutPresenter>();
+                    if(!child || child.ActualHeight()<=0)return;
+                    const double y=growDown ? top : top+height-child.ActualHeight();
+                    if(std::abs(p.HorizontalOffset()-left)>.01)p.HorizontalOffset(left);
+                    if(std::abs(p.VerticalOffset()-y)>.01)p.VerticalOffset(y);
+                }catch(...){Wh_Log(L"Battery anchor update failed: 0x%08X",winrt::to_hresult());}
+            };
+            for(auto property:{wucp::Popup::HorizontalOffsetProperty(),wucp::Popup::VerticalOffsetProperty()}) {
+                auto token=popup.RegisterPropertyChangedCallback(property,anchor);
+                view->revokers.push_back([source=winrt::make_weak(popup),property,token]{
+                    if(auto p=source.get())p.UnregisterPropertyChangedCallback(property,token);
+                });
+            }
+            auto resized=presenter.SizeChanged(anchor);
+            view->revokers.push_back([source=winrt::make_weak(presenter),resized]{
+                if(auto p=source.get())p.SizeChanged(resized);
+            });
+            return;
+        }
+    }
+    } catch(...) {Wh_Log(L"Battery panel positioning failed: 0x%08X",winrt::to_hresult());}
+}
+static void CloseEmbeddedBatteryFlyout() {
+    auto view=std::exchange(g_embeddedBatteryView,nullptr);
+    g_embeddedBatteryVisible=false;
+    RequestTrayCheckedRefresh();
+    if(!view) return;
+    view->open=false;
+    try {if(view->sort && view->sort.Flyout())view->sort.Flyout().Hide();} catch(...){}
+    try {if(view->motion) view->motion.Stop();} catch(...){}
+    view->slide.revoke();
+    try {view->flyout.Hide();} catch(...){}
+    RevokeEvents(view->revokers);
+}
+static bool EmbeddedBatteryHighContrast() {
+    HIGHCONTRASTW contrast{sizeof(contrast)};
+    return SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(contrast),&contrast,0) && (contrast.dwFlags&HCF_HIGHCONTRASTON);
+}
+static void StyleEmbeddedBatteryFlyout(std::shared_ptr<EmbeddedBatteryView> const& view) {
+    if(auto target=view->target.get()) view->root.RequestedTheme(target.ActualTheme());
+    const bool dark=view->root.ActualTheme()==wux::ElementTheme::Dark;
+    const bool contrast=EmbeddedBatteryHighContrast();
+    auto fallback=dark ? wu::Color{255,28,28,28} : wu::Color{255,238,238,238};
+    auto material=view->root.Resources().Lookup(winrt::box_value(L"BatteryPanelMaterial")).as<wuxm::AcrylicBrush>();
+    material.BackgroundSource(wuxm::AcrylicBackgroundSource::Backdrop);
+    material.TintColor(dark ? wu::Color{255,32,32,32} : wu::Color{255,243,243,243});
+    material.TintOpacity(dark ? .5 : 0.);material.TintLuminosityOpacity(dark ? .96 : .9);
+    material.FallbackColor(fallback);material.AlwaysUseFallback(contrast);
+    auto accent=view->root.Resources().Lookup(winrt::box_value(L"BatteryAccent")).as<wuxm::SolidColorBrush>();
+    winrt::Windows::UI::ViewManagement::UISettings colors;
+    if(contrast) {const auto color=GetSysColor(COLOR_HIGHLIGHT);accent.Color({255,GetRValue(color),GetGValue(color),GetBValue(color)});}
+    else accent.Color(colors.GetColorValue(dark ? winrt::Windows::UI::ViewManagement::UIColorType::AccentLight2 : winrt::Windows::UI::ViewManagement::UIColorType::AccentDark1));
+    if(contrast)material.FallbackColor(colors.GetColorValue(winrt::Windows::UI::ViewManagement::UIColorType::Background));
+    const auto foreground=MakeIconBrush();
+    if(auto p=view->surface.get()){
+        // ControlCenterRegion uses SurfaceStrokeColorDefaultBrush over the
+        // real backdrop. Painting acrylic under that stroke flattens the edge.
+        const double border=contrast ? 2. : 1.;
+        p.BorderThickness({border,border,border,border});
+        p.BackgroundSizing(wuc::BackgroundSizing::InnerBorderEdge);
+        p.BorderBrush(contrast ? foreground : wuxm::SolidColorBrush(wu::Color{102,117,117,117}));
+    }
+    if(contrast) {
+        view->heroOutline.BorderBrush(foreground);
+        view->heroTerminal.Background(foreground);
+    } else {
+        view->heroOutline.BorderBrush(wuxm::SolidColorBrush(dark ? wu::Color{255,255,255,255} : wu::Color{228,0,0,0}));
+        view->heroTerminal.Background(view->heroOutline.BorderBrush());
+    }
+}
+static void RenderEmbeddedBatteryDetails(std::shared_ptr<EmbeddedBatteryView> const& view,EmbeddedBatteryData const& data) {
+    view->details.Children().Clear();view->details.RowDefinitions().Clear();
+    auto capacity=[](double n){return n<0 ? std::wstring(L"'") : EmbeddedBatteryNumber(n)+L" Wh";};
+    const std::pair<PCWSTR,std::wstring> values[]{
+        {L"Battery level",data.power.BatteryLifePercent<=100 ? std::to_wstring(data.power.BatteryLifePercent)+L"%" : L"'"},
+        {L"Battery health",data.full>=0 && data.design>0 ? EmbeddedBatteryNumber(100*data.full/data.design,0)+L"%" : L"'"},
+        {L"Estimated time remaining",data.power.ACLineStatus==0 ? EmbeddedBatteryDuration(data.power.BatteryLifeTime) : L"'"},
+        {L"Current capacity",capacity(data.current)},{L"Full charge capacity",capacity(data.full)},
+        {L"Design capacity",capacity(data.design)},{L"Cycle count",data.cycles>=0 ? std::to_wstring(data.cycles) : L"'"}};
+    const PCWSTR icons[]{L"\xE946",L"\xE95E",L"\xE823",L"\xEBA0",L"\xEBAA",L"\xE9CA",L"\xE72C"};
+    for(unsigned i=0;i<ARRAYSIZE(values);++i) {
+        wuc::RowDefinition row;row.Height({1,wux::GridUnitType::Star});view->details.RowDefinitions().Append(row);
+        wuc::Grid line;line.ColumnSpacing(12);
+        for(auto length:{wux::GridLength{24,wux::GridUnitType::Pixel},wux::GridLength{1,wux::GridUnitType::Star},wux::GridLength{0,wux::GridUnitType::Auto}}) {
+            wuc::ColumnDefinition column;column.Width(length);line.ColumnDefinitions().Append(column);
+        }
+        wuc::FontIcon icon;icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));icon.Glyph(icons[i]);icon.FontSize(16);
+        icon.VerticalAlignment(wux::VerticalAlignment::Center);
+        auto align=wuxm::TranslateTransform();align.Y(-2);icon.RenderTransform(align);
+        line.Children().Append(icon);
+        auto label=EmbeddedBatteryText(BatteryPanelText(values[i].first));wuc::Grid::SetColumn(label,1);line.Children().Append(label);
+        auto value=EmbeddedBatteryText(values[i].second);
+        value.Opacity(.7);
+        wuc::Grid::SetColumn(value,2);line.Children().Append(value);
+        wuc::Grid::SetRow(line,i);view->details.Children().Append(line);
+    }
+}
+static wuc::Image BatteryUsageBitmap(PowerIconPixels const& pixels,double size) {
+    try {
+        wuxm::Imaging::WriteableBitmap bitmap(pixels.width,pixels.height);
+        auto buffer=bitmap.PixelBuffer();
+        if(buffer.Capacity()>=pixels.bgra.size()) {
+            memcpy(buffer.data(),pixels.bgra.data(),pixels.bgra.size());
+            bitmap.Invalidate();
+            wuc::Image image;image.Source(bitmap);image.Stretch(wuxm::Stretch::Uniform);
+            image.Width(size);image.Height(size);
+            wuxa::AutomationProperties::SetAccessibilityView(image,wuxa::Peers::AccessibilityView::Raw);
+            return image;
+        }
+    } catch(...) {Wh_Log(L"App image unavailable: %08X",winrt::to_hresult());}
+    return nullptr;
+}
+static wux::FrameworkElement BatteryUsageIcon(EmbeddedBatteryApp const& app) {
+    if(app.system) {
+        // This aggregate has no executable and no entry in AppsFolder.
+        wuxm::LinearGradientBrush blue;
+        blue.StartPoint({0,0});blue.EndPoint({.25f,1});
+        for(int i=0;i<2;++i){
+            wuxm::GradientStop stop;stop.Offset(i);
+            stop.Color(i ? wu::Color{255,0,113,199} : wu::Color{255,64,204,255});
+            blue.GradientStops().Append(stop);
+        }
+        auto fill=EmbeddedBatteryHighContrast() ? MakeIconBrush() : blue.as<wuxm::Brush>();
+        // A single brush runs across the four panes with transparent gaps.
+        auto logo=wuxmk::XamlReader::Load(LR"LOGO(
+<Path xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ Width="22" Height="22" Stretch="Fill"
+ Data="M0,0 H10.5 V10.5 H0 Z M11.5,0 H22 V10.5 H11.5 Z M0,11.5 H10.5 V22 H0 Z M11.5,11.5 H22 V22 H11.5 Z"/>
+)LOGO").as<wux::Shapes::Path>();
+        logo.Fill(fill);
+        wuxa::AutomationProperties::SetAccessibilityView(logo,wuxa::Peers::AccessibilityView::Raw);
+        if constexpr(kShowSettingsBadge) {
+            if(app.icon)if(auto badge=BatteryUsageBitmap(*app.icon,14)){
+                wuc::Grid group;group.Width(24);group.Height(24);
+                logo.Width(20);logo.Height(20);
+                logo.HorizontalAlignment(wux::HorizontalAlignment::Left);
+                logo.VerticalAlignment(wux::VerticalAlignment::Top);
+                badge.HorizontalAlignment(wux::HorizontalAlignment::Right);
+                badge.VerticalAlignment(wux::VerticalAlignment::Bottom);
+                group.Children().Append(logo);group.Children().Append(badge);
+                return group;
+            }
+        }
+        return logo;
+    }
+    if(app.icon)if(auto image=BatteryUsageBitmap(*app.icon,24))return image;
+    // Last resort when even the shell image list is unavailable.
+    wuc::Grid window;window.Width(23);window.Height(17);
+    window.BorderBrush(MakeIconBrush());window.BorderThickness({.5,.5,.5,.5});
+    window.Background(wuxm::SolidColorBrush({255,249,249,249}));
+    wuc::Border pane;pane.Margin({6,2,6,2});pane.Background(wuxm::SolidColorBrush({255,0,120,212}));
+    window.Children().Append(pane);
+    return window;
+}
+static void RenderEmbeddedBatteryUsage(std::shared_ptr<EmbeddedBatteryView> const& view,EmbeddedBatteryData const& data) {
+    view->rows.Children().Clear();
+    view->usageGeneration=data.usageGeneration;
+    auto apps=data.apps;
+    std::sort(apps.begin(),apps.end(),[byName=view->sortByName](auto const& a,auto const& b){
+        if(!byName && a.percent!=b.percent)return a.percent>b.percent;
+        return CompareStringEx(LOCALE_NAME_USER_DEFAULT,NORM_IGNORECASE,a.name.c_str(),-1,b.name.c_str(),-1,nullptr,nullptr,0)==CSTR_LESS_THAN;
+    });
+    if(apps.empty()) {
+        view->rows.Children().Append(EmbeddedBatteryText(BatteryPanelText(g_embeddedBatteryCollecting
+            ? L"Loading" : L"Windows hasn't provided app battery usage data.")));
+    }
+    EmbeddedBatteryFind<wuc::HyperlinkButton>(view,L"UsageSettings").Visibility(apps.empty() ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+    view->sort.Visibility(apps.empty() ? wux::Visibility::Collapsed : wux::Visibility::Visible);
+    unsigned count=0;
+    for(auto const& app:apps) {
+        if(++count>100)break;
+        wuc::Grid line;line.MinHeight(48);line.ColumnSpacing(16);
+        wuc::ColumnDefinition iconColumn;iconColumn.Width({24,wux::GridUnitType::Pixel});line.ColumnDefinitions().Append(iconColumn);
+        wuc::ColumnDefinition contentColumn;line.ColumnDefinitions().Append(contentColumn);
+        auto icon=BatteryUsageIcon(app);
+        icon.VerticalAlignment(wux::VerticalAlignment::Center);
+        line.Children().Append(icon);
+        wuc::StackPanel content;content.Spacing(2);content.VerticalAlignment(wux::VerticalAlignment::Center);
+        wuc::ColumnDefinition percentColumn;percentColumn.Width({0,wux::GridUnitType::Auto});line.ColumnDefinitions().Append(percentColumn);
+        constexpr double size=kMatchBatteryDetailsText ? 14. : 12.;
+        auto name=EmbeddedBatteryText(app.name,size);name.TextWrapping(wux::TextWrapping::NoWrap);
+        name.TextTrimming(wux::TextTrimming::CharacterEllipsis);content.Children().Append(name);
+        auto percent=EmbeddedBatteryText(EmbeddedBatteryNumber(app.percent)+L"%",size);
+        percent.TextWrapping(wux::TextWrapping::NoWrap);
+        if constexpr(kMatchBatteryDetailsText)percent.Opacity(.7);
+        else {name.LineHeight(16);percent.LineHeight(16);}
+        percent.HorizontalAlignment(wux::HorizontalAlignment::Right);
+        view->Shift(percent,0,7);
+        wuc::Grid::SetColumn(percent,2);line.Children().Append(percent);
+        wuc::Grid track;track.Height(5);
+        for(double width:{app.percent,100-app.percent}) {wuc::ColumnDefinition column;column.Width({width,wux::GridUnitType::Star});track.ColumnDefinitions().Append(column);}
+        wuc::Border background;background.Background(MakeIconBrush());background.Opacity(.12);background.CornerRadius({2.5,2.5,2.5,2.5});
+        wuc::Grid::SetColumnSpan(background,2);track.Children().Append(background);
+        wuc::Border fill;fill.Background(view->root.Resources().Lookup(winrt::box_value(L"BatteryAccent")).as<wuxm::Brush>());fill.CornerRadius({2.5,2.5,2.5,2.5});
+        track.Children().Append(fill);content.Children().Append(track);
+        wuc::Grid::SetColumn(content,1);line.Children().Append(content);view->rows.Children().Append(line);
+    }
+}
+static void RefreshEmbeddedBatteryFlyout();
+static void FinishBatteryNavigation(EmbeddedBatteryView& view) {
+    (view.page ? view.overview : view.information).Visibility(wux::Visibility::Collapsed);
+    view.root.Height(view.PageHeight());
+    view.motion.Stop();
+    view.motion.Children().Clear();
+    view.navigating=false;
+}
+
+static void AnimateBatteryNavigation(EmbeddedBatteryView& view,double oldHeight) {
+    namespace anim=wuxm::Animation;
+    auto incoming=view.page ? view.information : view.overview;
+    auto outgoing=view.page ? view.overview : view.information;
+    const auto target=view.PageHeight();
+    // Keep the original height until the first animation frame.
+    auto add=[&](wux::DependencyObject const& element,PCWSTR property,double from,double to,
+                 int milliseconds,bool resize=false) {
+        anim::DoubleAnimation animation;
+        animation.Duration({std::chrono::milliseconds(milliseconds),wux::DurationType::TimeSpan});
+        animation.From(from);animation.To(to);
+        animation.EnableDependentAnimation(resize);
+        anim::CubicEase easing;easing.EasingMode(anim::EasingMode::EaseOut);
+        animation.EasingFunction(easing);
+        anim::Storyboard::SetTarget(animation,element);
+        anim::Storyboard::SetTargetProperty(animation,property);
+        view.motion.Children().Append(animation);
+    };
+    // Control Center crossfades the pages, leaving the acrylic and footer in place.
+    const double direction=(view.page ? 1. : -1.)*
+        (view.root.FlowDirection()==wux::FlowDirection::RightToLeft ? -1. : 1.);
+    add(outgoing,L"Opacity",1,0,105);
+    add(incoming,L"Opacity",0,1,140);
+    add(outgoing.RenderTransform(),L"X",0,12*direction,145);
+    add(incoming.RenderTransform(),L"X",-24*direction,0,330);
+    if(std::abs(oldHeight-target)>.1)add(view.root,L"Height",oldHeight,target,210,true);
+    view.motion.Begin();
+}
+
+static void NavigateEmbeddedBattery(std::shared_ptr<EmbeddedBatteryView> const& view,unsigned page) {
+    const auto previous=view->page;
+    const double oldHeight=view->root.ActualHeight();
+    bool animate=previous!=page && oldHeight>0 && view->root.IsLoaded() && BatteryMotionEnabled();
+    if(view->navigating)FinishBatteryNavigation(*view);
+    view->navigating=true;
+    view->page=page;view->renderedRevision=MAXULONGLONG;
+    auto incoming=page ? view->information : view->overview;
+    auto outgoing=page ? view->overview : view->information;
+    incoming.Visibility(wux::Visibility::Visible);
+    incoming.IsHitTestVisible(true);outgoing.IsHitTestVisible(false);
+    if(page) {
+        view->details.Visibility(page==1 ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        EmbeddedBatteryFind<wuc::ScrollViewer>(view,L"UsageScroll").Visibility(page==2 ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        view->heading.Text(BatteryPanelText(page==1 ? L"Battery details" : L"Battery usage"));
+        view->sort.Visibility(wux::Visibility::Collapsed);
+        if(page==1)g_embeddedBatteryNeedsDetails=true;
+        if(page==2)g_embeddedBatteryNeedsUsage=true;
+        RequestEmbeddedBatteryData(true);
+    }
+    auto tools=view->tools.Children();
+    if(tools.Size()==0)tools.Append(view->reportButton);
+    if(!view->HasTiles()) {
+        if(!page && tools.Size()==1) {
+            tools.InsertAt(0,view->detailsButton);tools.InsertAt(1,view->usageButton);
+        } else if(page && tools.Size()==3) {
+            tools.RemoveAt(1);tools.RemoveAt(0);
+        }
+    }
+    RefreshEmbeddedBatteryFlyout();
+    if(animate)try {
+        AnimateBatteryNavigation(*view,oldHeight);
+    }catch(...) {
+        Wh_Log(L"Battery transition unavailable: 0x%08X",winrt::to_hresult());
+        animate=false;
+    }
+    if(!animate)FinishBatteryNavigation(*view);
+    if(page)view->back.Focus(wux::FocusState::Programmatic);
+    else if(previous) {
+        if(view->HasTiles())
+            EmbeddedBatteryFind<wuc::Button>(view,previous==1 ? L"BatteryDetailsTile" : L"BatteryUsageTile").Focus(wux::FocusState::Programmatic);
+        else (previous==1 ? view->detailsButton : view->usageButton).Focus(wux::FocusState::Programmatic);
+    }
+}
+// The Modern charging frame and bolt are two contours of HeroBolt. Leave
+// the same clear space in the level bar so the actual backdrop shows
+// through, including on translucent surfaces. All points use BatterySymbol's
+// 48 x 40 coordinate space. The regular rounded bar fits up to level 3.
+static wuxm::Geometry MakeChargingFill(int level) {
+    const float right = 3.5f + 3.8f * level;
+    wuxm::PathFigure shape;
+    shape.StartPoint({6,14});
+    auto line = [&](float x, float y) {
+        wuxm::LineSegment segment;
+        segment.Point({x,y});
+        shape.Segments().Append(segment);
+    };
+    auto corner = [&](float cx, float cy, float x, float y) {
+        wuxm::QuadraticBezierSegment segment;
+        segment.Point1({cx,cy});
+        segment.Point2({x,y});
+        shape.Segments().Append(segment);
+    };
+    // Trace the upper edge up to the bolt, then follow its cutout only
+    // as far as the current level. Never paint across the lightning tip.
+    // HeroBolt sits 0.571 DIP higher (1 px at 175%). Intersect its
+    // sloping clearance edges with the unchanged top of the fill.
+    constexpr float shoulder = 16.679f, tip = 25.429f;
+    constexpr float edgeAtTop = 24.1f + (tip - 14) / 1.6f;
+    line(15.5f + (shoulder - 14) * (2.f / 3.25f),14);
+    line(15.5f,shoulder);
+    if (right <= 22.1f) {
+        line(right,shoulder);
+    } else {
+        line(22.1f,shoulder);
+        line(21.6f,tip);
+        line(std::min(right,24.1f),tip);
+        if (right > 24.1f) {
+            const float edge = std::min(right,edgeAtTop);
+            line(edge,tip - (edge - 24.1f) * 1.6f);
+            if (right > edge) {
+                const float radius = std::min(right - edge,2.5f);
+                line(right - radius,14);
+                corner(right,14,right,14 + radius);
+            }
+        }
+    }
+    line(right,30.5f);
+    corner(right,33,right - 2.5f,33);
+    line(6,33);
+    corner(3.5f,33,3.5f,30.5f);
+    line(3.5f,16.5f);
+    corner(3.5f,14,6,14);
+    shape.IsClosed(true);
+    wuxm::PathGeometry geometry;
+    geometry.Figures().Append(shape);
+    return geometry;
+}
+
+static void UpdateFlyoutLeaf(std::shared_ptr<EmbeddedBatteryView> const& view,
+                             bool visible, bool dark, bool contrast) {
+    if (!visible) {
+        if (view->heroLeaf) SetTrayVisibility(view->heroLeaf, wux::Visibility::Collapsed);
+        return;
+    }
+    auto symbol = EmbeddedBatteryFind<wuc::Viewbox>(view,L"BatterySymbol");
+    auto canvas = symbol.Child().as<wuc::Canvas>();
+    if (!view->heroLeaf) {
+        auto leaf = CreateBatteryLeaf(L"BatteryFlyoutLeaf");
+        canvas.Children().Append(leaf);
+        view->heroLeaf = leaf;
+    }
+    // Align the leaf center to the same corner of the 47 x 26 battery as
+    // on the tray. Canvas places the unscaled center at (5,5).
+    PlaceBatteryLeaf(view->heroLeaf, 47./20.,
+                     .35 * 47./20. - 5., 10.5 + 2.83 * 26./10. - 5.);
+    UpdateBatteryLeafColors(view->heroLeaf, !dark, !contrast && g_settings.useGreenLeaf);
+    SetTrayVisibility(view->heroLeaf, wux::Visibility::Visible);
+}
+
+static void RefreshEmbeddedBatteryFlyout() {
+    auto view=g_embeddedBatteryView;
+    if(!view || !view->open || view->updating || g_unloading)return;
+    view->updating=true;
+    struct Finish {bool& flag;~Finish(){flag=false;}} finish{view->updating};
+    try {
+        RequestEmbeddedBatteryData();
+        auto data=EmbeddedBatterySnapshot();
+        SYSTEM_POWER_STATUS live{};
+        bool sameSupply=true;
+        if(GetSystemPowerStatus(&live)) {
+            sameSupply=data.power.ACLineStatus==live.ACLineStatus;
+            data.power=live;
+            if(!sameSupply){g_embeddedBatteryNextRead=0;RequestEmbeddedBatteryData(true);}
+        }
+        const bool present=EmbeddedBatteryPresent(data.power);
+        const auto percent=present && data.power.BatteryLifePercent<=100
+            ? std::to_wstring(data.power.BatteryLifePercent)+L"%" : std::wstring(L"'");
+        if(view->charge.Text()!=percent)view->charge.Text(percent);
+        const bool charging=present && data.power.BatteryFlag!=255 && (data.power.BatteryFlag&8) &&
+            data.power.ACLineStatus!=0 && data.power.BatteryLifePercent!=100;
+        const bool saver=IsTrayEnergySaverActive(data.power);
+        auto status=BatteryPanelText(!present ? L"No battery detected" : data.power.BatteryLifePercent==100 ? L"Fully charged" :
+            charging ? L"Charging" : data.power.ACLineStatus==1 ? L"Plugged in" : L"On battery");
+        std::wstring estimate;
+        if(charging && sameSupply && !data.chargeEstimate.empty()) {
+            status=BatteryPanelText(L"Estimated time until fully charged");
+            estimate=data.chargeEstimate;
+        } else if(present && data.power.ACLineStatus==0 && data.power.BatteryLifeTime>0 && data.power.BatteryLifeTime<86400) {
+            status=BatteryPanelText(L"Estimated time remaining");
+            estimate=EmbeddedBatteryDuration(data.power.BatteryLifeTime);
+        }
+        if(!estimate.empty())status+=L": ";
+        auto labelRun=view->status.Inlines().GetAt(0).as<wux::Documents::Run>();
+        auto timeRun=view->status.Inlines().GetAt(1).as<wux::Documents::Run>();
+        const bool statusChanged=labelRun.Text()!=status || timeRun.Text()!=estimate;
+        if(statusChanged) {
+            labelRun.Text(status);timeRun.Text(estimate);
+            wuxa::AutomationProperties::SetName(view->status,status+estimate);
+        }
+        wuxa::AutomationProperties::SetName(view->charge,BatteryPanelText(L"Battery")+L": "+percent);
+        const bool contrast=EmbeddedBatteryHighContrast();
+        const bool dark=view->root.ActualTheme()==wux::ElementTheme::Dark;
+        auto foreground=view->heroOutline.BorderBrush();
+        const bool classic = g_settings.classicBatteryIcon;
+        const int level = data.power.BatteryLifePercent <= 100 ?
+            (data.power.BatteryLifePercent + 9) / 10 : 0;
+        auto& art=view->settingsArt;
+        const wchar_t trayBase = classic ? 0 : NativeBatteryBase();
+        const bool nativeArt=!classic && art.Prepare(level,charging,trayBase,
+            !present || data.power.BatteryLifePercent>100);
+        SetTrayVisibility(art.outline, nativeArt ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        SetTrayVisibility(art.fill, nativeArt && art.lastFill ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        const bool fallback = !classic && !nativeArt;
+        const bool showBolt = fallback && charging;
+        const bool cutFill = showBolt && level >= 4;
+        SetTrayVisibility(view->heroOutline, fallback && !charging ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        SetTrayVisibility(view->heroTerminal, fallback ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        SetTrayVisibility(view->heroFill, fallback && !cutFill ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        SetTrayVisibility(view->heroBolt, showBolt ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        SetTrayVisibility(view->heroChargingFill, cutFill ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        SetTrayVisibility(view->heroClassic, classic ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        if (classic) {
+            UpdateFlyoutLeaf(view, false, dark, contrast);
+            SetTrayGlyph(view->heroClassic, ClassicBatterySymbol(data.power, saver));
+            SetTrayForeground(view->heroClassic, foreground);
+        } else {
+            wuxm::Brush fill=foreground;
+            const bool saverOnBattery = present && saver && !BatteryPowerConnected(data.power);
+            const bool showLeaf = BatteryLeafVisible(saverOnBattery, g_settings.energySaverLeafGlyph, trayBase);
+            const bool keepSaverFill = saverOnBattery &&
+                (!g_settings.energySaverLeafGlyph || g_settings.keepOrangeBatteryFill);
+            UpdateFlyoutLeaf(view, showLeaf, dark, contrast);
+            if(!contrast && present && (charging || keepSaverFill || data.power.BatteryLifePercent<=10))
+                fill=wuxm::SolidColorBrush(charging ? (dark ? wu::Color{255,159,216,159} : wu::Color{255,15,123,15}) :
+                    keepSaverFill ? wu::Color{255,234,163,0} : (dark ? wu::Color{255,255,153,164} : wu::Color{255,196,43,28}));
+            if (nativeArt) {
+                art.outline.Fill(foreground);
+                art.fill.Fill(fill);
+            } else {
+                if (showBolt) view->heroBolt.Fill(foreground);
+                if (cutFill) {
+                    if (level != view->heroChargingLevel) {
+                        view->heroChargingFill.Data(MakeChargingFill(level));
+                        view->heroChargingLevel = level;
+                    }
+                    view->heroChargingFill.Fill(fill);
+                } else {
+                    view->heroFill.Background(fill);
+                    view->heroFill.Width(38. * level / 10.);
+                }
+            }
+        }
+        const bool modeKnown=present && sameSupply && data.power.ACLineStatus<=1 && data.mode>=0 && data.mode<3;
+        if(view->optimisticMode>=0 && !g_embeddedBatteryWriting && data.modeSerial==g_embeddedBatteryModeSerial.load())view->optimisticMode=-1;
+        const int mode=view->optimisticMode>=0 ? view->optimisticMode : data.mode;
+        view->slider.IsEnabled(modeKnown && !g_unloading);
+        if(mode>=0 && mode<3 && view->slider.Value()!=mode)view->slider.Value(mode);
+        wuxa::AutomationProperties::SetItemStatus(view->slider,mode>=0 && mode<3 ? BatteryPanelText(kEmbeddedBatteryModeNames[mode]) : L"");
+        const bool saverKnown=GetEnergySaverDisplayState()>=0;
+        view->energyTile.IsEnabled(present && saverKnown);view->energyTile.IsChecked(saver);
+        const auto saverLabel=BatteryPanelText(saver ? L"Disable Energy saver" : L"Enable Energy saver");
+        SetEmbeddedBatteryLabel(view->energyTile,saverLabel);
+        const auto error=g_embeddedBatteryWriteError.load();
+        std::wstring hint;
+        if(error) {wchar_t text[256]{};FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM|FORMAT_MESSAGE_IGNORE_INSERTS,
+            nullptr,error,0,text,ARRAYSIZE(text),nullptr);hint=text[0] ? text : std::to_wstring(error);}
+        if(view->hint.Text()!=hint || statusChanged) {
+            view->hint.Text(hint);view->hint.Visibility(hint.empty() ? wux::Visibility::Collapsed : wux::Visibility::Visible);
+            if(!view->page && view->root.IsLoaded() && !view->navigating)
+                view->root.Height(view->PageHeight());
+        }
+        if(data.revision!=view->renderedRevision) {
+            view->renderedRevision=data.revision;
+            if(view->page==1)RenderEmbeddedBatteryDetails(view,data);
+            else if(view->page==2 && (data.apps.empty() || !view->rows.Children().Size() ||
+                    view->usageGeneration!=data.usageGeneration))RenderEmbeddedBatteryUsage(view,data);
+        }
+    } catch(...) {Wh_Log(L"Battery panel refresh failed: 0x%08X",winrt::to_hresult());}
+}
+
+static bool ShowEmbeddedBatteryFlyout(wux::FrameworkElement const& target) {
+    if(!target || !target.XamlRoot() || g_unloading)return false;
+    if(g_embeddedBatteryView && g_embeddedBatteryView->open) {
+        try {g_embeddedBatteryView->flyout.Hide();}catch(...){CloseEmbeddedBatteryFlyout();}
         return true;
     }
+    CloseEmbeddedBatteryFlyout();
+    try {
+        auto view=std::make_shared<EmbeddedBatteryView>();
+        view->target=winrt::make_weak(target);view->layout=g_batteryOverviewStyle.load();
+        view->root=wuxmk::XamlReader::Load(LR"BATTERY(
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      Name="SeparateTrayBatteryFlyoutContent" Background="Transparent" Width="360" Height="403" RequestedTheme="Default">
+  <Grid.Resources><ResourceDictionary xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary.ThemeDictionaries>
+  <ResourceDictionary x:Key="Dark">
+    <SolidColorBrush x:Key="BatteryCheckedHover" Color="{ThemeResource SystemAccentColorLight3}"/>
+    <SolidColorBrush x:Key="BatteryCheckedPressed" Color="{ThemeResource SystemAccentColorLight1}"/>
+    <SolidColorBrush x:Key="BatteryCheckedDisabled" Color="#28FFFFFF"/>
+    <SolidColorBrush x:Key="BatteryTileDisabled" Color="#0BFFFFFF"/>
+    <SolidColorBrush x:Key="BatterySurfaceOverlay" Color="#09FFFFFF"/>
+    <SolidColorBrush x:Key="BatteryTextPrimary" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="BatteryTextSecondary" Color="#C5FFFFFF"/>
+    <SolidColorBrush x:Key="BatteryEstimateLabel" Color="#99FFFFFF"/>
+    <SolidColorBrush x:Key="BatteryFooterStroke" Color="#19000000"/>
+    <SolidColorBrush x:Key="BatteryTextDisabled" Color="#5DFFFFFF"/>
+    <SolidColorBrush x:Key="BatteryControlFill" Color="#0FFFFFFF"/>
+    <SolidColorBrush x:Key="BatteryControlHover" Color="#15FFFFFF"/>
+    <SolidColorBrush x:Key="BatteryControlPressed" Color="#08FFFFFF"/>
+    <SolidColorBrush x:Key="BatteryControlStroke" Color="#20FFFFFF"/>
+    <LinearGradientBrush x:Key="BatteryTileStroke" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,3">
+      <GradientStop Offset="0.33" Color="#18FFFFFF"/>
+      <GradientStop Offset="1" Color="#12FFFFFF"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BatteryAccentStroke" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,3">
+      <LinearGradientBrush.RelativeTransform><ScaleTransform ScaleY="-1" CenterY="0.5"/></LinearGradientBrush.RelativeTransform>
+      <GradientStop Offset="0.33" Color="#23000000"/>
+      <GradientStop Offset="1" Color="#14FFFFFF"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BatterySubtleHover" Color="#0FFFFFFF"/>
+    <SolidColorBrush x:Key="BatterySubtlePressed" Color="#0AFFFFFF"/>
+    <SolidColorBrush x:Key="BatteryControlStrong" Color="#8BFFFFFF"/>
+    <SolidColorBrush x:Key="BatteryThumbOuter" Color="#FF454545"/>
+    <SolidColorBrush x:Key="BatteryDivider" Color="#15FFFFFF"/>
+    <SolidColorBrush x:Key="BatteryOnAccent" Color="#FF000000"/>
+  </ResourceDictionary>
+  <ResourceDictionary x:Key="Light">
+    <SolidColorBrush x:Key="BatteryCheckedHover" Color="{ThemeResource SystemAccentColorDark2}"/>
+    <SolidColorBrush x:Key="BatteryCheckedPressed" Color="{ThemeResource SystemAccentColor}"/>
+    <SolidColorBrush x:Key="BatteryCheckedDisabled" Color="#37000000"/>
+    <SolidColorBrush x:Key="BatteryTileDisabled" Color="#4DF9F9F9"/>
+    <SolidColorBrush x:Key="BatterySurfaceOverlay" Color="#40FFFFFF"/>
+    <SolidColorBrush x:Key="BatteryTextPrimary" Color="#E4000000"/>
+    <SolidColorBrush x:Key="BatteryTextSecondary" Color="#9E000000"/>
+    <SolidColorBrush x:Key="BatteryEstimateLabel" Color="#9E000000"/>
+    <SolidColorBrush x:Key="BatteryFooterStroke" Color="#0F000000"/>
+    <SolidColorBrush x:Key="BatteryTextDisabled" Color="#5C000000"/>
+    <SolidColorBrush x:Key="BatteryControlFill" Color="#B3FFFFFF"/>
+    <SolidColorBrush x:Key="BatteryControlHover" Color="#80F9F9F9"/>
+    <SolidColorBrush x:Key="BatteryControlPressed" Color="#4DF9F9F9"/>
+    <SolidColorBrush x:Key="BatteryControlStroke" Color="#1A000000"/>
+    <LinearGradientBrush x:Key="BatteryTileStroke" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,3">
+      <LinearGradientBrush.RelativeTransform><ScaleTransform ScaleY="-1" CenterY="0.5"/></LinearGradientBrush.RelativeTransform>
+      <GradientStop Offset="0.33" Color="#29000000"/>
+      <GradientStop Offset="1" Color="#0F000000"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BatteryAccentStroke" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,3">
+      <LinearGradientBrush.RelativeTransform><ScaleTransform ScaleY="-1" CenterY="0.5"/></LinearGradientBrush.RelativeTransform>
+      <GradientStop Offset="0.33" Color="#66000000"/>
+      <GradientStop Offset="1" Color="#14FFFFFF"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BatterySubtleHover" Color="#09000000"/>
+    <SolidColorBrush x:Key="BatterySubtlePressed" Color="#06000000"/>
+    <SolidColorBrush x:Key="BatteryControlStrong" Color="#72000000"/>
+    <SolidColorBrush x:Key="BatteryThumbOuter" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="BatteryDivider" Color="#0F000000"/>
+    <SolidColorBrush x:Key="BatteryOnAccent" Color="#FFFFFFFF"/>
+  </ResourceDictionary>
+  <ResourceDictionary x:Key="HighContrast">
+    <SolidColorBrush x:Key="BatteryCheckedHover" Color="{ThemeResource SystemColorHighlightColor}"/>
+    <SolidColorBrush x:Key="BatteryCheckedPressed" Color="{ThemeResource SystemColorHighlightColor}"/>
+    <SolidColorBrush x:Key="BatteryCheckedDisabled" Color="{ThemeResource SystemColorGrayTextColor}"/>
+    <SolidColorBrush x:Key="BatteryTileDisabled" Color="{ThemeResource SystemColorButtonFaceColor}"/>
+    <SolidColorBrush x:Key="BatterySurfaceOverlay" Color="#00000000"/>
+    <SolidColorBrush x:Key="BatteryTextPrimary" Color="{ThemeResource SystemColorWindowTextColor}"/>
+    <SolidColorBrush x:Key="BatteryTextSecondary" Color="{ThemeResource SystemColorWindowTextColor}"/>
+    <SolidColorBrush x:Key="BatteryEstimateLabel" Color="{ThemeResource SystemColorWindowTextColor}"/>
+    <SolidColorBrush x:Key="BatteryFooterStroke" Color="{ThemeResource SystemColorWindowTextColor}"/>
+    <SolidColorBrush x:Key="BatteryTextDisabled" Color="{ThemeResource SystemColorGrayTextColor}"/>
+    <SolidColorBrush x:Key="BatteryControlFill" Color="{ThemeResource SystemColorWindowColor}"/>
+    <SolidColorBrush x:Key="BatteryControlHover" Color="{ThemeResource SystemColorHighlightColor}"/>
+    <SolidColorBrush x:Key="BatteryControlPressed" Color="{ThemeResource SystemColorHighlightColor}"/>
+    <SolidColorBrush x:Key="BatteryControlStroke" Color="{ThemeResource SystemColorWindowTextColor}"/>
+    <SolidColorBrush x:Key="BatteryTileStroke" Color="{ThemeResource SystemColorWindowTextColor}"/>
+    <SolidColorBrush x:Key="BatteryAccentStroke" Color="{ThemeResource SystemColorHighlightTextColor}"/>
+    <SolidColorBrush x:Key="BatterySubtleHover" Color="{ThemeResource SystemColorHighlightColor}"/>
+    <SolidColorBrush x:Key="BatterySubtlePressed" Color="{ThemeResource SystemColorHighlightColor}"/>
+    <SolidColorBrush x:Key="BatteryControlStrong" Color="{ThemeResource SystemColorWindowTextColor}"/>
+    <SolidColorBrush x:Key="BatteryThumbOuter" Color="{ThemeResource SystemColorWindowColor}"/>
+    <SolidColorBrush x:Key="BatteryDivider" Color="{ThemeResource SystemColorWindowTextColor}"/>
+    <SolidColorBrush x:Key="BatteryOnAccent" Color="{ThemeResource SystemColorHighlightTextColor}"/>
+  </ResourceDictionary>
+</ResourceDictionary.ThemeDictionaries>
+<SolidColorBrush x:Key="BatteryAccent" Color="{ThemeResource SystemAccentColor}"/>
+<AcrylicBrush x:Key="BatteryPanelMaterial" BackgroundSource="Backdrop" TintColor="#FF202020" TintOpacity="0.5" TintLuminosityOpacity="0.96" FallbackColor="#FF1C1C1C"/>
+<Style TargetType="TextBlock">
+  <Setter Property="FontFamily" Value="Segoe UI Variable Text"/>
+  <Setter Property="FontSize" Value="14"/>
+  <Setter Property="LineHeight" Value="20"/>
+  <Setter Property="Foreground" Value="{ThemeResource BatteryTextPrimary}"/>
+</Style>
+<!-- These authored templates retain the built-in controls' input and
+     accessibility behavior while matching the approved Fluent appearance. -->
+<ControlTemplate x:Key="BatteryTileTemplate" TargetType="ButtonBase">
+  <ContentPresenter BackgroundSizing="OuterBorderEdge" x:Name="Face" Content="{TemplateBinding Content}" CornerRadius="{TemplateBinding CornerRadius}" Control.IsTemplateFocusTarget="True"
+    Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
+    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+    HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup x:Name="CommonStates">
+        <VisualState x:Name="Normal"/>
+        <VisualState x:Name="PointerOver"><VisualState.Setters>
+          <Setter Target="Face.Background" Value="{ThemeResource BatteryControlHover}"/>
+          <Setter Target="Face.BorderBrush" Value="{ThemeResource BatteryTileStroke}"/>
+        </VisualState.Setters></VisualState>
+        <VisualState x:Name="Pressed"><VisualState.Setters>
+          <Setter Target="Face.Background" Value="{ThemeResource BatteryControlPressed}"/>
+          <Setter Target="Face.Foreground" Value="{ThemeResource BatteryTextSecondary}"/>
+        </VisualState.Setters></VisualState>
+        <VisualState x:Name="Disabled"><VisualState.Setters>
+          <Setter Target="Face.Background" Value="{ThemeResource BatteryTileDisabled}"/>
+          <Setter Target="Face.Foreground" Value="{ThemeResource BatteryTextDisabled}"/>
+        </VisualState.Setters></VisualState>
+        <VisualState x:Name="Checked"><VisualState.Setters>
+          <Setter Target="Face.Background" Value="{ThemeResource BatteryAccent}"/>
+          <Setter Target="Face.BorderBrush" Value="{ThemeResource BatteryAccentStroke}"/>
+          <Setter Target="Face.Foreground" Value="{ThemeResource BatteryOnAccent}"/>
+        </VisualState.Setters></VisualState>
+        <VisualState x:Name="CheckedPointerOver"><VisualState.Setters>
+          <Setter Target="Face.Background" Value="{ThemeResource BatteryCheckedHover}"/>
+          <Setter Target="Face.BorderBrush" Value="{ThemeResource BatteryAccentStroke}"/>
+          <Setter Target="Face.Foreground" Value="{ThemeResource BatteryOnAccent}"/>
+        </VisualState.Setters></VisualState>
+        <VisualState x:Name="CheckedPressed"><VisualState.Setters>
+          <Setter Target="Face.Background" Value="{ThemeResource BatteryCheckedPressed}"/>
+          <Setter Target="Face.BorderBrush" Value="{ThemeResource BatteryAccentStroke}"/>
+          <Setter Target="Face.Foreground" Value="{ThemeResource BatteryOnAccent}"/>
+        </VisualState.Setters></VisualState>
+        <VisualState x:Name="CheckedDisabled"><VisualState.Setters>
+          <Setter Target="Face.Background" Value="{ThemeResource BatteryCheckedDisabled}"/>
+          <Setter Target="Face.Foreground" Value="{ThemeResource BatteryTextDisabled}"/>
+        </VisualState.Setters></VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
+  </ContentPresenter>
+</ControlTemplate>
+<Style x:Key="BatteryTile" TargetType="Button">
+  <Setter Property="CornerRadius" Value="4"/>
+  <Setter Property="UseSystemFocusVisuals" Value="True"/>
+  <Setter Property="Background" Value="{ThemeResource BatteryControlFill}"/>
+  <Setter Property="Foreground" Value="{ThemeResource BatteryTextPrimary}"/>
+  <Setter Property="BorderBrush" Value="{ThemeResource BatteryTileStroke}"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Template" Value="{StaticResource BatteryTileTemplate}"/>
+</Style>
+<Style x:Key="BatteryToggleTile" TargetType="ToggleButton">
+  <Setter Property="CornerRadius" Value="4"/>
+  <Setter Property="UseSystemFocusVisuals" Value="True"/>
+  <Setter Property="Background" Value="{ThemeResource BatteryControlFill}"/>
+  <Setter Property="Foreground" Value="{ThemeResource BatteryTextPrimary}"/>
+  <Setter Property="BorderBrush" Value="{ThemeResource BatteryTileStroke}"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Template" Value="{StaticResource BatteryTileTemplate}"/>
+</Style>
+<Style x:Key="BatterySubtle" TargetType="Button">
+  <Setter Property="CornerRadius" Value="4"/>
+  <Setter Property="UseSystemFocusVisuals" Value="True"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="Foreground" Value="{ThemeResource BatteryTextPrimary}"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Grid>
+      <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name="CommonStates">
+        <VisualState x:Name="Normal"/>
+        <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Highlight.Background" Value="{ThemeResource BatterySubtleHover}"/></VisualState.Setters></VisualState>
+        <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Highlight.Background" Value="{ThemeResource BatterySubtlePressed}"/><Setter Target="Face.Foreground" Value="{ThemeResource BatteryTextSecondary}"/></VisualState.Setters></VisualState>
+        <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Face.Foreground" Value="{ThemeResource BatteryTextDisabled}"/></VisualState.Setters></VisualState>
+      </VisualStateGroup></VisualStateManager.VisualStateGroups>
+      <Border x:Name="Highlight" IsHitTestVisible="False" Margin="{TemplateBinding Padding}"
+              CornerRadius="{TemplateBinding CornerRadius}"/>
+      <ContentPresenter x:Name="Face" Content="{TemplateBinding Content}" CornerRadius="{TemplateBinding CornerRadius}" Control.IsTemplateFocusTarget="True"
+       Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
+       HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+    </Grid>
+  </ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style x:Key="BatteryThumb" TargetType="Thumb">
+  <Setter Property="Background" Value="{ThemeResource BatteryAccent}"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
+    <Border Background="{ThemeResource BatteryThumbOuter}" BorderBrush="{ThemeResource BatteryControlStroke}" BorderThickness="1" CornerRadius="11">
+      <Ellipse x:Name="Dot" Width="12" Height="12" Fill="{TemplateBinding Background}" RenderTransformOrigin="0.5,0.5">
+        <Ellipse.RenderTransform><CompositeTransform/></Ellipse.RenderTransform>
+      </Ellipse>
+      <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name="CommonStates">
+        <VisualState x:Name="Normal"/>
+        <VisualState x:Name="PointerOver"><Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.ScaleX)" To="1.167" Duration="0:0:0.083"/>
+          <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.ScaleY)" To="1.167" Duration="0:0:0.083"/>
+        </Storyboard></VisualState>
+        <VisualState x:Name="Pressed"><Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.ScaleX)" To="0.833" Duration="0:0:0.083"/>
+          <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="(UIElement.RenderTransform).(CompositeTransform.ScaleY)" To="0.833" Duration="0:0:0.083"/>
+        </Storyboard></VisualState>
+        <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Dot.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+      </VisualStateGroup></VisualStateManager.VisualStateGroups>
+    </Border>
+  </ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style x:Key="BatterySlider" TargetType="Slider">
+  <Setter Property="CornerRadius" Value="4"/>
+  <Setter Property="Background" Value="{ThemeResource BatteryControlStrong}"/>
+  <Setter Property="Foreground" Value="{ThemeResource BatteryAccent}"/>
+  <Setter Property="UseSystemFocusVisuals" Value="True"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+    <Grid Background="Transparent">
+      <VisualStateManager.VisualStateGroups>
+        <VisualStateGroup x:Name="CommonStates"><VisualState x:Name="Normal"/><VisualState x:Name="PointerOver"/><VisualState x:Name="Pressed"/>
+          <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="HorizontalTemplate.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+        </VisualStateGroup>
+      </VisualStateManager.VisualStateGroups>
+      <Border x:Name="FocusBorder" CornerRadius="4" Control.IsTemplateFocusTarget="True"/>
+      <Grid x:Name="SliderContainer" Background="Transparent">
+        <Grid x:Name="HorizontalTemplate" MinHeight="32">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="14"/><RowDefinition Height="Auto"/><RowDefinition Height="14"/></Grid.RowDefinitions>
+          <Rectangle x:Name="HorizontalTrackRect" Margin="3,0" Fill="{TemplateBinding Background}" Height="4" RadiusX="2" RadiusY="2" Grid.Row="1" Grid.ColumnSpan="3"/>
+          <Rectangle x:Name="HorizontalDecreaseRect" Fill="{TemplateBinding Foreground}" Height="4" RadiusX="2" RadiusY="2" Grid.Row="1">
+          <Rectangle.RenderTransform><TranslateTransform X="3"/></Rectangle.RenderTransform>
+        </Rectangle>
+          <TickBar x:Name="TopTickBar" Visibility="Collapsed" Fill="{ThemeResource BatteryControlStrong}" Height="4" Margin="0,0,0,4" VerticalAlignment="Bottom" Grid.ColumnSpan="3"/>
+          <TickBar x:Name="HorizontalInlineTickBar" Visibility="Collapsed" Fill="{ThemeResource BatteryControlStrong}" Height="4" Grid.Row="1" Grid.ColumnSpan="3"/>
+          <TickBar x:Name="BottomTickBar" Visibility="Collapsed" Fill="{ThemeResource BatteryControlStrong}" Height="4" Margin="0,4,0,0" VerticalAlignment="Top" Grid.Row="2" Grid.ColumnSpan="3"/>
+          <Thumb x:Name="HorizontalThumb" Style="{StaticResource BatteryThumb}" Width="22" Height="22" Grid.Column="1" Grid.RowSpan="3" AutomationProperties.AccessibilityView="Raw"/>
+        </Grid>
+      </Grid>
+    </Grid>
+  </ControlTemplate></Setter.Value></Setter>
+</Style>
+
+    <Style x:Key="FooterLink" TargetType="Button">
+  <Setter Property="CornerRadius" Value="4"/>
+  <Setter Property="UseSystemFocusVisuals" Value="True"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{ThemeResource BatteryTextSecondary}"/>
+      <Setter Property="Padding" Value="16,0,8,0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Control.IsTemplateFocusTarget="True">
+          <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name="CommonStates">
+            <VisualState x:Name="Normal"/><VisualState x:Name="PointerOver"/>
+        <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Label.Foreground" Value="{ThemeResource BatteryTextPrimary}"/></VisualState.Setters></VisualState>
+            <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Label.Foreground" Value="{ThemeResource BatteryTextDisabled}"/></VisualState.Setters></VisualState>
+          </VisualStateGroup></VisualStateManager.VisualStateGroups>
+          <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+             Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" VerticalAlignment="Center"/>
+        </Grid>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </ResourceDictionary></Grid.Resources>
+  <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="48"/></Grid.RowDefinitions>
+  <Border Name="BatteryUpperTint" Background="{ThemeResource BatterySurfaceOverlay}" CornerRadius="7,7,0,0" IsHitTestVisible="False"/>
+  <Grid Name="BatteryPages">
+    <Grid.Clip><RectangleGeometry/></Grid.Clip>
+  <Grid Name="BatteryOverview" VerticalAlignment="Top">
+    <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
+    <TextBlock Name="BatteryPanelHeading" Text="Power &amp; battery" FontSize="14" LineHeight="20" Margin="16,15,16,0" VerticalAlignment="Top"/>
+    <Grid Name="OverviewBody" Margin="16,50,16,0">
+      <StackPanel Name="BatteryHero" Height="100" Spacing="10" VerticalAlignment="Top" Margin="0,-1,0,0">
+        <Grid Name="BatteryChargeRow" ColumnSpacing="24">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Name="BatteryCharge" FontFamily="Segoe UI Variable Display" FontSize="56" LineHeight="68" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <Viewbox Name="BatterySymbol" Grid.Column="1" Width="48" Height="40" VerticalAlignment="Center" IsHitTestVisible="False">
+          <Canvas Width="48" Height="40">
+            <Canvas.RenderTransform><TranslateTransform Y="-5.75"/></Canvas.RenderTransform>
+            <Path Name="SettingsBatteryOutline" Visibility="Collapsed"/>
+            <Path Name="SettingsBatteryFill" Visibility="Collapsed"/>
+            <FontIcon Name="ClassicBatterySymbol" FontFamily="Segoe Fluent Icons" FontSize="40" Width="40" Height="40" Canvas.Left="4" Canvas.Top="3.5" Visibility="Collapsed"/>
+            <Border Name="HeroOutline" Width="45" Height="26" Canvas.Left="0" Canvas.Top="10.5" BorderThickness="2" CornerRadius="5"/>
+            <Border Name="HeroTerminal" Width="3" Height="7" Canvas.Left="44" Canvas.Top="20" CornerRadius="1"/>
+            <Border Name="HeroFill" Height="19" Canvas.Left="3.5" Canvas.Top="14" CornerRadius="2.5"/>
+            <Path Name="HeroChargingFill" Visibility="Collapsed"/>
+            <Path Name="HeroBolt" Visibility="Collapsed"
+              Data="M 26.55,1.329 L 18.2,15.179 H 23.7 L 23.2,24.029 L 31.75,10.229 H 26.05 Z
+                    M 19.21,10.5 H 5 A 5,5 0 0 0 0,15.5 V 31.5 A 5,5 0 0 0 5,36.5
+                    H 40 A 5,5 0 0 0 45,31.5 V 15.5 A 5,5 0 0 0 40,10.5 H 33.35 L 32.15,12.5
+                    H 40 A 3,3 0 0 1 43,15.5 V 31.5 A 3,3 0 0 1 40,34.5
+                    H 5 A 3,3 0 0 1 2,31.5 V 15.5 A 3,3 0 0 1 5,12.5 H 18.01 Z"/>
+          </Canvas>
+          </Viewbox>
+        </Grid>
+        <TextBlock Name="BatteryStatus" FontSize="14" LineHeight="20" Foreground="{ThemeResource BatteryEstimateLabel}" TextWrapping="Wrap"><Run/><Run Foreground="{ThemeResource BatteryTextPrimary}"/></TextBlock>
+      </StackPanel>
+      <StackPanel Name="BatteryModePanel" Spacing="4" Margin="0,123,0,0" VerticalAlignment="Top">
+        <Slider Name="PowerModeSlider" Style="{StaticResource BatterySlider}" Minimum="0" Maximum="2" Value="1" StepFrequency="1" SmallChange="1" LargeChange="1"
+                SnapsTo="StepValues" TickPlacement="Outside" TickFrequency="1" IsThumbToolTipEnabled="False" Height="32"/>
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <TextBlock Name="EfficiencyCaption" Foreground="{ThemeResource BatteryTextSecondary}" FontSize="12" LineHeight="16" TextWrapping="Wrap"/>
+          <TextBlock Name="PerformanceCaption" Grid.Column="1" FontSize="12" LineHeight="16" TextAlignment="Right" TextWrapping="Wrap"/>
+        </Grid>
+      </StackPanel>
+      <Border Name="BatteryTilesDivider" Height="1" Margin="-16,186,-16,0" VerticalAlignment="Top" Background="{ThemeResource BatteryDivider}"/>
+      <Grid Name="BatteryTiles" ColumnSpacing="12" Margin="8,210,8,0" VerticalAlignment="Top">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel Spacing="6">
+          <Button Name="BatteryDetailsTile" Style="{StaticResource BatteryTile}" Height="48" HorizontalAlignment="Stretch" Padding="0" CornerRadius="4"><FontIcon Glyph="&#xE946;" FontFamily="Segoe Fluent Icons" FontSize="16"/></Button>
+          <TextBlock Name="DetailsCaption" FontSize="12" LineHeight="16" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="6">
+          <Button Name="BatteryUsageTile" Style="{StaticResource BatteryTile}" Height="48" HorizontalAlignment="Stretch" Padding="0" CornerRadius="4"><FontIcon Glyph="&#xE9D9;" FontFamily="Segoe Fluent Icons" FontSize="16"/></Button>
+          <TextBlock Name="UsageCaption" FontSize="12" LineHeight="16" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="6">
+          <ToggleButton Name="BatteryEnergySaverTile" Style="{StaticResource BatteryToggleTile}" Height="48" HorizontalAlignment="Stretch" Padding="0" CornerRadius="4"><FontIcon Glyph="&#xF1E8;" FontFamily="Segoe Fluent Icons" FontSize="16"/></ToggleButton>
+          <TextBlock Name="SaverCaption" FontSize="12" LineHeight="16" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Grid>
+      <TextBlock Name="BatteryPanelHint" FontSize="10" LineHeight="12" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="0,0,0,6" Opacity="0.65" Visibility="Collapsed"/>
+    </Grid>
+  </Grid>
+  <Grid Name="BatteryInformation" Visibility="Collapsed" Height="355" VerticalAlignment="Top">
+    <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
+    <Grid.RowDefinitions><RowDefinition Height="50"/><RowDefinition/></Grid.RowDefinitions>
+    <Grid Margin="4,0,7,0" ColumnSpacing="4">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
+      <Button Name="BatteryPageBack" Width="40" Height="40" Padding="0" BorderThickness="0" Background="Transparent"><FontIcon Glyph="&#xE72B;" FontFamily="Segoe Fluent Icons" FontSize="12"/></Button>
+      <TextBlock Name="BatteryPageHeading" Grid.Column="1" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      <Button Name="BatteryUsageSort" Grid.Column="2" Width="40" Height="40" Padding="0" BorderThickness="0" Background="Transparent"><FontIcon Glyph="&#xE8CB;" FontFamily="Segoe Fluent Icons" FontSize="16"/></Button>
+    </Grid>
+    <Grid Name="BatteryDetailRows" Grid.Row="1" Padding="16,0,16,8"/>
+    <ScrollViewer Name="UsageScroll" CornerRadius="4" UseSystemFocusVisuals="True" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" Padding="16,0,16,8">
+      <StackPanel Spacing="8"><StackPanel Name="BatteryUsageRows"/><HyperlinkButton Name="UsageSettings" CornerRadius="4" UseSystemFocusVisuals="True" HorizontalAlignment="Left" FontSize="12"/></StackPanel>
+    </ScrollViewer>
+  </Grid>
+  </Grid>
+  <Border Name="BatteryFooter" Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource BatteryFooterStroke}" CornerRadius="0,0,7,7">
+    <Grid Name="BatteryFooterRow"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Button Name="OpenPowerSettings" Style="{StaticResource FooterLink}" HorizontalAlignment="Stretch"/>
+      <StackPanel Name="BatteryFooterTools" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="2,3,6,3"/>
+    </Grid>
+  </Border>
+</Grid>)BATTERY").as<wuc::Grid>();
+        // The native panel measures 360 DIPs including the outer stroke.
+        const double scale=target.XamlRoot().RasterizationScale();
+        const double stroke=EmbeddedBatteryHighContrast() ? 2. : 1.;
+        view->root.Width(360.-2.*std::round(stroke*scale)/scale);
+        view->overview=EmbeddedBatteryFind<wuc::Grid>(view,L"BatteryOverview");
+        view->information=EmbeddedBatteryFind<wuc::Grid>(view,L"BatteryInformation");
+        view->tools=EmbeddedBatteryFind<wuc::StackPanel>(view,L"BatteryFooterTools");
+        view->rows=EmbeddedBatteryFind<wuc::StackPanel>(view,L"BatteryUsageRows");
+        view->details=EmbeddedBatteryFind<wuc::Grid>(view,L"BatteryDetailRows");
+        view->tiles=EmbeddedBatteryFind<wuc::Grid>(view,L"BatteryTiles");
+        view->charge=EmbeddedBatteryFind<wuc::TextBlock>(view,L"BatteryCharge");
+        view->status=EmbeddedBatteryFind<wuc::TextBlock>(view,L"BatteryStatus");
+        view->hint=EmbeddedBatteryFind<wuc::TextBlock>(view,L"BatteryPanelHint");
+        view->heading=EmbeddedBatteryFind<wuc::TextBlock>(view,L"BatteryPageHeading");
+        view->slider=EmbeddedBatteryFind<wuc::Slider>(view,L"PowerModeSlider");
+        view->back=EmbeddedBatteryFind<wuc::Button>(view,L"BatteryPageBack");
+        view->sort=EmbeddedBatteryFind<wuc::Button>(view,L"BatteryUsageSort");
+        view->rasterScale=scale;
+        view->Shift(EmbeddedBatteryFind<wuc::TextBlock>(view,L"BatteryPanelHeading"),0,2);
+        view->Shift(view->heading,0,2);
+        view->Shift(view->back,0,-3);
+        view->Shift(view->sort,5,-3);
+        view->energyTile=EmbeddedBatteryFind<wucp::ToggleButton>(view,L"BatteryEnergySaverTile");
+        view->heroFill=EmbeddedBatteryFind<wuc::Border>(view,L"HeroFill");
+        view->heroOutline=EmbeddedBatteryFind<wuc::Border>(view,L"HeroOutline");
+        view->heroTerminal=EmbeddedBatteryFind<wuc::Border>(view,L"HeroTerminal");
+        view->settingsArt.outline=EmbeddedBatteryFind<wux::Shapes::Path>(view,L"SettingsBatteryOutline");
+        view->settingsArt.fill=EmbeddedBatteryFind<wux::Shapes::Path>(view,L"SettingsBatteryFill");
+        view->heroClassic=EmbeddedBatteryFind<wuc::FontIcon>(view,L"ClassicBatterySymbol");
+        view->heroChargingFill=EmbeddedBatteryFind<wux::Shapes::Path>(view,L"HeroChargingFill");
+        view->heroBolt=EmbeddedBatteryFind<wux::Shapes::Path>(view,L"HeroBolt");
+        for(auto const& pair:std::initializer_list<std::pair<PCWSTR,PCWSTR>>{
+            {L"BatteryPanelHeading",L"Power & battery"},{L"EfficiencyCaption",L"Best power efficiency"},
+            {L"PerformanceCaption",L"Best performance"},{L"DetailsCaption",L"Battery details"},
+            {L"UsageCaption",L"Battery usage"},{L"SaverCaption",L"Energy saver"}})
+            EmbeddedBatteryFind<wuc::TextBlock>(view,pair.first).Text(BatteryPanelText(pair.second));
+        auto settings=EmbeddedBatteryFind<wuc::Button>(view,L"OpenPowerSettings");
+        settings.Height(40);settings.Margin({4,2,0,0});settings.Padding({11,5,11,6});
+        settings.HorizontalAlignment(wux::HorizontalAlignment::Left);settings.VerticalAlignment(wux::VerticalAlignment::Center);
+        settings.Content(winrt::box_value(BatteryPanelText(L"Power & battery settings")));
+        auto usageSettings=EmbeddedBatteryFind<wuc::HyperlinkButton>(view,L"UsageSettings");
+        usageSettings.Content(winrt::box_value(BatteryPanelText(L"Open Windows battery usage")));
+        wuxa::AutomationProperties::SetName(view->slider,BatteryPanelText(L"Power mode"));
+        // Name and AutomationId are intentionally identical: Taskbar Styler
+        // and accessibility tools can identify in-process elements directly.
+        std::function<void(wux::FrameworkElement const&)> identify=[&](auto const& element) {
+            if(!element)return;
+            if(!element.Name().empty())wuxa::AutomationProperties::SetAutomationId(element,element.Name());
+            for(int i=0,n=wuxm::VisualTreeHelper::GetChildrenCount(element);i<n;++i)
+                if(auto child=wuxm::VisualTreeHelper::GetChild(element,i).template try_as<wux::FrameworkElement>())identify(child);
+        };
+        identify(view->root);
+        auto tool=[&](PCWSTR name,PCWSTR glyph,PCWSTR label) {
+            wuc::Button button;button.Name(name);button.Width(40);button.Height(40);
+            // FooterIconButtonStyle insets the hover/press fill by 2 DIPs on each side.
+            // Keep the focus presenter and hit target at the full button size.
+            button.MinWidth(0);button.MinHeight(0);button.Padding({2,2,2,2});button.BorderThickness({0});
+            button.Background(wuxm::SolidColorBrush({0,0,0,0}));button.CornerRadius({4,4,4,4});
+            button.Style(view->root.Resources().Lookup(winrt::box_value(L"BatterySubtle")).as<wux::Style>());
+            wuc::FontIcon icon;icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));icon.Glyph(glyph);icon.FontSize(16);
+            // The info circle sits one physical pixel above the other two glyphs.
+            if(std::wstring_view(name)==L"BatteryDetails") {
+                auto shift=wuxm::TranslateTransform();
+                auto anchor=view->target.get();
+                double scale=anchor && anchor.XamlRoot() ? anchor.XamlRoot().RasterizationScale() : 1.;
+                shift.Y(1./std::max(1.,scale));icon.RenderTransform(shift);
+            }
+            button.Content(icon);SetEmbeddedBatteryLabel(button,BatteryPanelText(label));
+            wuxa::AutomationProperties::SetAutomationId(button,name);return button;
+        };
+        view->detailsButton=tool(L"BatteryDetails",L"\xE946",L"Battery details");
+        view->usageButton=tool(L"BatteryUsage",L"\xE9D9",L"Battery usage");
+        view->reportButton=tool(L"OpenPowerReport",L"\xE9F9",L"Power report");
+        auto navigate=[](unsigned page){return [page](auto const& v){NavigateEmbeddedBattery(v,page);};};
+        BindEmbeddedBatteryClick(view,view->detailsButton,navigate(1));
+        BindEmbeddedBatteryClick(view,view->usageButton,navigate(2));
+        BindEmbeddedBatteryClick(view,EmbeddedBatteryFind<wuc::Button>(view,L"BatteryDetailsTile"),navigate(1));
+        BindEmbeddedBatteryClick(view,EmbeddedBatteryFind<wuc::Button>(view,L"BatteryUsageTile"),navigate(2));
+        BindEmbeddedBatteryClick(view,view->back,[](auto const& v){NavigateEmbeddedBattery(v,0);});
+        wuxa::AutomationProperties::SetName(view->back,BatteryPanelText(L"Back"));
+        SetEmbeddedBatteryLabel(view->sort,BatteryPanelText(L"Sort by"));
+        view->back.Style(view->root.Resources().Lookup(winrt::box_value(L"BatterySubtle")).as<wux::Style>());
+        view->sort.Style(view->root.Resources().Lookup(winrt::box_value(L"BatterySubtle")).as<wux::Style>());
+        auto toggleSaver=[](auto const& v) {
+            if(v->updating)return;
+            ToggleTrayEnergySaver();RefreshEmbeddedBatteryFlyout();
+        };
+        BindEmbeddedBatteryClick(view,view->energyTile,toggleSaver);
+        BindEmbeddedBatteryClick(view,settings,[](auto const& v){v->flyout.Hide();ExecuteAction(L"ms-settings:powersleep");});
+        BindEmbeddedBatteryClick(view,usageSettings,[](auto const& v){v->flyout.Hide();ExecuteAction(L"ms-settings:batterysaver-usagedetails");});
+        BindEmbeddedBatteryClick(view,view->reportButton,[](auto const& v) {
+            v->flyout.Hide();
+            if(HANDLE worker=StartOwnedWorker([] {
+                const auto path=EmbeddedBatteryReportPath();
+                if(!path.empty() && RunEmbeddedBatteryReport(path) && !g_unloading)ExecuteAction(path);
+                else {if(!path.empty())DeleteFileW(path.c_str());Wh_Log(L"Battery report could not be generated.");}
+            }))CloseHandle(worker);
+        });
+        wuc::MenuFlyout sort;
+        for(bool name:{true,false}) {
+            wuc::ToggleMenuFlyoutItem item;item.CornerRadius({4,4,4,4});item.UseSystemFocusVisuals(true);item.Text(BatteryPanelText(name ? L"Name" : L"Overall usage"));item.IsChecked(!name);
+            auto token=item.Click([weak=std::weak_ptr<EmbeddedBatteryView>(view),name,menu=winrt::make_weak(sort)](auto const&,auto const&) {
+                if(g_unloading)return;
+                if(auto v=weak.lock()) {
+                    v->sortByName=name;RenderEmbeddedBatteryUsage(v,EmbeddedBatterySnapshot());
+                    if(auto list=menu.get())for(unsigned i=0;i<list.Items().Size();++i)
+                        list.Items().GetAt(i).as<wuc::ToggleMenuFlyoutItem>().IsChecked((i==0)==name);
+                }
+            });
+            view->revokers.push_back([source=winrt::make_weak(item),token]{if(auto item=source.get())item.Click(token);});
+            sort.Items().Append(item);
+        }
+        // A taskbar XamlRoot only covers the bar. Place the sub-menu relative to
+        // the sort button, then clamp its measured bounds to the same 12 DIP inset.
+        sort.ShouldConstrainToRootBounds(false);
+        sort.Placement(wucp::FlyoutPlacementMode::BottomEdgeAlignedRight);
+        // Taskbar XAML uses a windowed popup for the menu. On some builds the
+        // light-dismiss layer swallows outside presses before the parent sees them.
+        // Watch only while this menu is open. Never consume a shell mouse message.
+        auto menuTimer=wux::DispatcherTimer();
+        menuTimer.Interval(std::chrono::milliseconds(16));
+        auto watch=menuTimer.Tick([weak=std::weak_ptr<EmbeddedBatteryView>(view),
+                                  menu=winrt::make_weak(sort)](auto const& sender,auto const&){
+            try {
+                auto v=weak.lock();auto m=menu.get();
+                if(g_unloading || !v || !v->open || !m || !m.IsOpen()){
+                    sender.template as<wux::DispatcherTimer>().Stop();
+                    return;
+                }
+                if(!((GetAsyncKeyState(VK_LBUTTON)|GetAsyncKeyState(VK_RBUTTON)|
+                      GetAsyncKeyState(VK_MBUTTON))&0x8000))return;
+                if(g_disableFlyoutDismissal)return;
+                POINT pt{};
+                if(GetCursorPos(&pt) && !PtInRect(&v->sortBounds,pt))m.Hide();
+            }catch(...){Wh_Log(L"Sort menu dismissal failed: %08X",winrt::to_hresult());}
+        });
+        auto sortClosed=sort.Closed([menuTimer](auto const&,auto const&){menuTimer.Stop();});
+        view->revokers.push_back([src=winrt::make_weak(sort),menuTimer,watch,sortClosed]{
+            menuTimer.Stop();menuTimer.Tick(watch);
+            if(auto m=src.get())m.Closed(sortClosed);
+        });
+        auto sortOpened=sort.Opened([menuTimer,weak=std::weak_ptr<EmbeddedBatteryView>(view)](auto const&,auto const&){
+            auto v=weak.lock();if(!v || !v->open || g_unloading)return;
+            try {
+                auto root=v->sort.XamlRoot();if(!root)return;
+                RECT bar{},host{};bool horizontal{},first{};
+                if(!GetTaskbarGeometry(&bar,&host,&horizontal,&first))return;
+                MONITORINFO mi{sizeof(mi)};
+                if(!GetMonitorInfoW(MonitorFromRect(&bar,MONITOR_DEFAULTTONEAREST),&mi))return;
+                const double scale=root.RasterizationScale(),gap=12.*scale;
+                for(auto const& popup:wuxm::VisualTreeHelper::GetOpenPopupsForXamlRoot(root)){
+                    auto panel=popup.Child().try_as<wuc::MenuFlyoutPresenter>();
+                    if(!panel || !panel.IsLoaded() || !panel.Items().Size() ||
+                       panel.Items().GetAt(0)!=v->sort.Flyout().as<wuc::MenuFlyout>().Items().GetAt(0))continue;
+                    KeepPopupOpenForStyling(popup,v->sort.Flyout(),v->revokers);
+                    panel.UpdateLayout();
+                    auto origin=panel.TransformToVisual(root.Content()).TransformPoint({});
+                    double x=host.left+origin.X*scale,y=host.top+origin.Y*scale;
+                    double right=mi.rcMonitor.right-gap-panel.ActualWidth()*scale;
+                    double bottom=mi.rcMonitor.bottom-gap-panel.ActualHeight()*scale;
+                    double align=x;
+                    if(auto surface=v->surface.get()){
+                        auto start=surface.TransformToVisual(root.Content()).TransformPoint({});
+                        align=host.left+(start.X+surface.ActualWidth()-panel.ActualWidth())*scale;
+                    }
+                    double left=std::max(mi.rcMonitor.left+gap,std::min(right,align));
+                    double top=std::max(mi.rcMonitor.top+gap,std::min(bottom,y));
+                    popup.HorizontalOffset(popup.HorizontalOffset()+(left-x)/scale);
+                    popup.VerticalOffset(popup.VerticalOffset()+(top-y)/scale);
+                    v->sortBounds={LONG(std::floor(left)),LONG(std::floor(top)),
+                        LONG(std::ceil(left+panel.ActualWidth()*scale)),
+                        LONG(std::ceil(top+panel.ActualHeight()*scale))};
+                    menuTimer.Start();
+                    break;
+                }
+            }catch(...){Wh_Log(L"Sort menu placement failed: %08X",winrt::to_hresult());}
+        });
+        view->revokers.push_back([src=winrt::make_weak(sort),sortOpened]{if(auto m=src.get())m.Opened(sortOpened);});
+        view->sort.Flyout(sort);
+        const std::weak_ptr<EmbeddedBatteryView> weak=view;
+        // Only handle Back inside this flyout. Let the sort menu dismiss
+        // first, and use the same transition and focus restoration as Back.
+        auto goBack=[weak,menu=winrt::make_weak(sort)](auto const& args) {
+            auto v=weak.lock();
+            if(g_unloading || !v || !v->open || v->dismissing || !v->page)return;
+            args.Handled(true);
+            if(auto m=menu.get();m && m.IsOpen()){m.Hide();return;}
+            NavigateEmbeddedBattery(v,0);
+        };
+        auto keyBack=view->root.PreviewKeyDown([goBack](auto const&,wuxi::KeyRoutedEventArgs const& args) {
+            try {
+                const auto key=static_cast<UINT>(args.Key());
+                if(key==VK_BROWSER_BACK || key==VK_BACK ||
+                   (key==VK_LEFT && (args.KeyStatus().IsMenuKeyDown || (GetKeyState(VK_MENU)&0x8000))))
+                    goBack(args);
+            }catch(...){Wh_Log(L"Battery keyboard Back failed: %08X",winrt::to_hresult());}
+        });
+        view->revokers.push_back([src=winrt::make_weak(view->root),keyBack]{
+            if(auto r=src.get())r.PreviewKeyDown(keyBack);
+        });
+        auto press=winrt::box_value(wuxi::PointerEventHandler([goBack,menu=winrt::make_weak(sort)]
+                (auto const&,wuxi::PointerRoutedEventArgs const& args){
+            try {
+                if(args.GetCurrentPoint(nullptr).Properties().IsXButton1Pressed())goBack(args);
+                else if(auto m=menu.get();m && m.IsOpen())m.Hide();
+            }catch(...){Wh_Log(L"Battery pointer press failed: %08X",winrt::to_hresult());}
+        }));
+        view->root.AddHandler(wux::UIElement::PointerPressedEvent(),press,true);
+        view->revokers.push_back([src=winrt::make_weak(view->root),press]{
+            if(auto r=src.get())r.RemoveHandler(wux::UIElement::PointerPressedEvent(),press);
+        });
+        auto sliderToken=view->slider.ValueChanged([weak](auto const& source,auto const&) {
+            try {
+            auto v=weak.lock();if(!v || v->updating || g_unloading)return;
+            const int mode=static_cast<int>(std::lround(source.template as<wuc::Slider>().Value()));
+            SYSTEM_POWER_STATUS supply{};
+            if(!GetSystemPowerStatus(&supply) || !EmbeddedBatteryPresent(supply) || supply.ACLineStatus>1)return;
+            QueueEmbeddedBatteryMode(mode,supply.ACLineStatus==1);
+            v->optimisticMode=mode;v->optimisticSerial=g_embeddedBatteryModeSerial.load();RefreshEmbeddedBatteryFlyout();
+            } catch(...) {Wh_Log(L"Battery mode interaction failed: 0x%08X",winrt::to_hresult());}
+        });
+        view->revokers.push_back([source=winrt::make_weak(view->slider),sliderToken]{if(auto s=source.get())s.ValueChanged(sliderToken);});
+        auto pages=EmbeddedBatteryFind<wuc::Grid>(view,L"BatteryPages");
+        auto clip=pages.Clip();
+        auto clipToken=pages.SizeChanged([clip](auto const&,wux::SizeChangedEventArgs const& args){
+            try {auto size=args.NewSize();clip.Rect({0,0,size.Width,size.Height});}catch(...){}
+        });
+        view->revokers.push_back([source=winrt::make_weak(pages),clipToken]{if(auto p=source.get())p.SizeChanged(clipToken);});
+        view->motion=wuxm::Animation::Storyboard();
+        auto motionToken=view->motion.Completed([weak](auto const&,auto const&){
+            if(auto v=weak.lock();v && v->open && v->navigating)try {
+                FinishBatteryNavigation(*v);
+            }catch(...){Wh_Log(L"Battery transition completion failed: 0x%08X",winrt::to_hresult());}
+        });
+        view->revokers.push_back([source=winrt::make_weak(view->motion),motionToken]{if(auto t=source.get())t.Completed(motionToken);});
+        view->flyout=wuc::Flyout();view->flyout.Content(view->root);
+        view->flyout.ShouldConstrainToRootBounds(false);
+        view->flyout.AreOpenCloseAnimationsEnabled(false);
+        view->flyout.Placement(wucp::FlyoutPlacementMode::BottomEdgeAlignedRight);
+        auto presenterStyle=wuxmk::XamlReader::Load(LR"BATTERY(
+<Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="FlyoutPresenter">
+  <Setter Property="Padding" Value="0"/><Setter Property="MinWidth" Value="0"/>
+  <Setter Property="MaxWidth" Value="400"/><Setter Property="MaxHeight" Value="800"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="BorderBrush" Value="#66757575"/>
+  <Setter Property="CornerRadius" Value="8"/>
+  <Setter Property="BackgroundSizing" Value="InnerBorderEdge"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="FlyoutPresenter">
+    <Grid BackgroundSizing="InnerBorderEdge" Background="{TemplateBinding Background}"
+          BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+          CornerRadius="{TemplateBinding CornerRadius}">
+      <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                        Padding="{TemplateBinding Padding}"/>
+    </Grid>
+  </ControlTemplate></Setter.Value></Setter>
+</Style>)BATTERY").as<wux::Style>();
+        wux::Setter materialSetter;materialSetter.Property(wuc::Control::BackgroundProperty());
+        materialSetter.Value(view->root.Resources().Lookup(winrt::box_value(L"BatteryPanelMaterial")));
+        presenterStyle.Setters().Append(materialSetter);
+        view->flyout.FlyoutPresenterStyle(presenterStyle);
+        // Loaded can precede Opened by a frame. Wait for final placement
+        // before exposing the presenter at its taskbar-edge start position.
+        auto loaded=view->root.Loaded([weak](auto const&,auto const&){
+            auto v=weak.lock();if(!v || !v->open || v->surface.get() || g_unloading)return;
+            try {
+                for(auto e=v->root.as<wux::DependencyObject>();e;e=wuxm::VisualTreeHelper::GetParent(e))
+                    if(auto p=e.try_as<wuc::FlyoutPresenter>()){
+                        v->surface=winrt::make_weak(p);
+                        p.Opacity(0);
+                        break;
+                    }
+            }catch(...){}
+        });
+        view->revokers.push_back([source=winrt::make_weak(view->root),loaded]{if(auto r=source.get())r.Loaded(loaded);});
+        view->slideOffset=wuxm::TranslateTransform();
+        auto opened=view->flyout.Opened([weak](auto const&,auto const&){
+            auto v=weak.lock();if(!v || !v->open || g_unloading)return;
+            // The final windowed presenter is only known after positioning.
+            PositionEmbeddedBatteryFlyout(v);
+            StyleEmbeddedBatteryFlyout(v);
+            RefreshEmbeddedBatteryFlyout();
+            if(auto p=v->surface.get())try {
+                p.Opacity(1);
+                if(!v->dismissing) {
+                    p.RenderTransform(v->slideOffset);
+                    SlideBatterySurface(v,false);
+                }
+            }catch(...){Wh_Log(L"Battery slide unavailable: 0x%08X",winrt::to_hresult());}
+        });
+        auto closing=view->flyout.Closing([weak](auto const&,wucp::FlyoutBaseClosingEventArgs const& args){
+            auto v=weak.lock();if(!v || !v->open || v->commitDismiss || g_unloading)return;
+            try {
+                if(!v->dismissing) {
+                    if(!SlideBatterySurface(v,true))return;
+                    v->dismissing=true;
+                }
+                args.Cancel(true);
+            }catch(...){Wh_Log(L"Battery dismissal animation unavailable: 0x%08X",winrt::to_hresult());}
+        });
+        view->revokers.push_back([source=winrt::make_weak(view->flyout),closing]{if(auto f=source.get())f.Closing(closing);});
+        auto closed=view->flyout.Closed([weak](auto const&,auto const&){
+            if(auto v=weak.lock()){
+                v->open=false;
+                v->slide.revoke();
+                try {v->motion.Stop();}catch(...){}
+                if(g_embeddedBatteryView==v){g_embeddedBatteryVisible=false;RequestTrayCheckedRefresh();}
+            }
+        });
+        view->revokers.push_back([source=winrt::make_weak(view->flyout),opened]{if(auto f=source.get())f.Opened(opened);});
+        view->revokers.push_back([source=winrt::make_weak(view->flyout),closed]{if(auto f=source.get())f.Closed(closed);});
+        auto theme=view->root.ActualThemeChanged([weak](auto const&,auto const&){try{if(auto v=weak.lock()){StyleEmbeddedBatteryFlyout(v);RefreshEmbeddedBatteryFlyout();}}catch(...){Wh_Log(L"Battery theme update failed: 0x%08X",winrt::to_hresult());}});
+        view->revokers.push_back([source=winrt::make_weak(view->root),theme]{if(auto e=source.get())e.ActualThemeChanged(theme);});
+        auto modePanel=EmbeddedBatteryFind<wuc::StackPanel>(view,L"BatteryModePanel");
+        const bool tiles=view->HasTiles();
+        auto divider=EmbeddedBatteryFind<wuc::Border>(view,L"BatteryTilesDivider");
+        auto body=EmbeddedBatteryFind<wuc::Grid>(view,L"OverviewBody");
+        // Use the Default XAML positions as the reference. Round each edge
+        // separately as XAML does, including at fractional display scales.
+        auto snap=[scale](double dip){return std::round(dip*scale)/scale;};
+        const double modeSpan=snap(divider.Margin().Top)-snap(modePanel.Margin().Top);
+        const double bodyTop=snap(body.Margin().Top);
+        const double fullBody=snap(355)-bodyTop;
+        const double tileSpan=fullBody-snap(view->tiles.Margin().Top);
+        if(view->IsCompact()) {
+            // Reserve the same space after a one-line caption. The auto rows
+            // still expand for wrapped estimates, translated captions and errors.
+            const double bottom=modeSpan-snap(32)-snap(modePanel.Spacing())-snap(16);
+            body.Margin({16,10,16,bottom});
+            for(int i=0;i<3;++i) {
+                wuc::RowDefinition row;row.Height({0,wux::GridUnitType::Auto});
+                body.RowDefinitions().Append(row);
+            }
+            auto hero=EmbeddedBatteryFind<wuc::StackPanel>(view,L"BatteryHero");
+            hero.Height(NAN);hero.Spacing(0);hero.Margin({0});
+            view->charge.FontSize(32);view->charge.LineHeight(40);
+            EmbeddedBatteryFind<wuc::Grid>(view,L"BatteryChargeRow").ColumnSpacing(12);
+            auto symbol=EmbeddedBatteryFind<wuc::Viewbox>(view,L"BatterySymbol");
+            symbol.Width(27.5);symbol.Height(23);
+            EmbeddedBatteryFind<wuc::TextBlock>(view,L"BatteryPanelHeading").Visibility(wux::Visibility::Collapsed);
+            wuc::Grid::SetRow(modePanel,1);modePanel.Margin({0,3,0,0});
+            wuc::Grid::SetRow(view->hint,2);view->hint.Margin({0,4,0,0});
+        } else {
+            if(view->layout==BatteryOverviewStyle::Alternative) {
+                const double tileTop=snap(119);
+                view->tiles.Margin({8,tileTop,8,0});
+                divider.Margin({-16,tileTop+tileSpan,-16,0});
+                modePanel.Margin({0,fullBody-modeSpan,0,0});
+            } else if(!tiles) {
+                modePanel.Margin({0,snap(290-48)-bodyTop-modeSpan,0,0});
+            }
+            view->hint.VerticalAlignment(wux::VerticalAlignment::Top);
+            view->hint.Margin({0,tiles ? 295. : 182.,0,0});
+        }
+        view->tiles.Visibility(tiles ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        divider.Visibility(tiles ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+        g_embeddedBatteryView=view;view->open=true;g_embeddedBatteryVisible=true;RequestTrayCheckedRefresh();
+        StyleEmbeddedBatteryFlyout(view);RequestEmbeddedBatteryData(true);NavigateEmbeddedBattery(view,0);
+        wucp::FlyoutShowOptions options;options.ShowMode(wucp::FlyoutShowMode::Standard);
+        view->flyout.ShowAt(target,options);
+        Wh_Log(L"Opened embedded battery panel (layout %u).",static_cast<unsigned>(view->layout));
+        return true;
+    } catch(...) {
+        Wh_Log(L"Embedded battery flyout failed: 0x%08X",winrt::to_hresult());CloseEmbeddedBatteryFlyout();return false;
+    }
+}
+
+static bool HandleTrayButtonClick(ButtonKind kind) {
+    if (kind == ButtonKind::Battery && g_selectedBatteryPanel.load()!=BatteryPanelStyle::None) {
+        if (!ShowEmbeddedBatteryFlyout(g_batteryButton)) ExecuteAction(L"ms-settings:powersleep");
+        return true;
+    }
+    const auto requestedAt = GetTickCount64();
+    Wh_Log(L"Tray button activated: %ls", ButtonKindName(kind));
     if (kind == ButtonKind::Battery && g_settings.batteryCustomAction) {
         ExecuteAction(g_settings.batteryAction);
         return true;
@@ -7422,7 +10037,10 @@ static bool HandleTrayButtonClick(ButtonKind kind) {
         const bool trayHandoff = IsTaskbarForeground(foreground) &&
             (IsTrayFlyoutVisible(opened) || !handoffUntil ||
              GetTickCount64() <= handoffUntil);
-        if ((foreground == opened || trayHandoff) && IsRecordedTrayFlyout(opened)) {
+        // A kept-open popup remains a toggle target even after another app
+        // received focus. This path is an explicit click on its related button.
+        const bool keptOpen=g_disableFlyoutDismissal && IsTrayFlyoutVisible(opened);
+        if ((foreground == opened || trayHandoff || keptOpen) && IsRecordedTrayFlyout(opened)) {
             AcquireSRWLockExclusive(&g_trayFlyoutStateLock);
             const auto generation = ++g_trayFlyoutGeneration;
             ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
@@ -7445,6 +10063,7 @@ static bool HandleTrayButtonClick(ButtonKind kind) {
         g_trayFlyoutFocusHandoffUntil[i] = 0;
     }
     ReleaseSRWLockExclusive(&g_trayFlyoutStateLock);
+    RequestTrayCheckedRefresh();
     std::function<void()> launched;
     if (canToggle) launched = [kind, generation, requestedAt] {
         CaptureOpenedTrayFlyoutAsync(kind, generation, requestedAt);
@@ -7463,7 +10082,10 @@ static bool HandleTrayButtonClick(ButtonKind kind) {
         else
             ExecuteAction(g_settings.controlCenterAction, std::move(launched));
     } else if (kind == ButtonKind::Battery) {
-        OpenControlCenter(std::move(launched));
+        if (g_settings.nativePowerBattery)
+            ExecuteAction(L"ms-controlcenter:powersleep", std::move(launched));
+        else
+            OpenControlCenter(std::move(launched));
     } else {
         OpenSound(std::move(launched));
     }
@@ -7472,7 +10094,27 @@ static bool HandleTrayButtonClick(ButtonKind kind) {
 }
 
 static void ActivateTrayHotkey(size_t index) {
-    HandleTrayButtonClick(index == 0 ? ButtonKind::Bluetooth : ButtonKind::Network);
+    switch (static_cast<TrayHotkey>(index)) {
+        case TrayHotkey::Bluetooth: HandleTrayButtonClick(ButtonKind::Bluetooth); break;
+        case TrayHotkey::Network: HandleTrayButtonClick(ButtonKind::Network); break;
+        case TrayHotkey::SwitchOutput:
+            QueueAudioWork({AudioWorkKind::CycleOutput});
+            break;
+        case TrayHotkey::Battery:
+            // The shortcut deliberately bypasses Battery click action, which
+            // could open Settings, Control Center or a custom command.
+            try {
+                SYSTEM_POWER_STATUS status{};
+                if (!g_batteryFlyoutHotkeyAvailable || !g_settings.showBatteryButton ||
+                    !g_batteryButton || !g_batteryButton.XamlRoot() ||
+                    g_batteryButton.Visibility()!=wux::Visibility::Visible ||
+                    !GetSystemPowerStatus(&status) || !EmbeddedBatteryPresent(status)) return;
+                if (!ShowEmbeddedBatteryFlyout(g_batteryButton))
+                    Wh_Log(L"Battery flyout could not be opened by hotkey.");
+            } catch (...) {Wh_Log(L"Battery flyout hotkey failed: 0x%08X",winrt::to_hresult());}
+            break;
+        default: break;
+    }
 }
 
 static HANDLE g_trayHotkeyThread = nullptr;
@@ -7508,6 +10150,8 @@ static LRESULT CALLBACK TrayHotkeyHook(int code, WPARAM message, LPARAM param) {
             const DWORD binding = (modifiers << 16) | vk;
             for (size_t i = 0; i < ARRAYSIZE(g_trayHotkeys); ++i) {
                 if (g_trayHotkeys[i].load() != binding) continue;
+                if (i==static_cast<size_t>(TrayHotkey::Battery) && !g_batteryFlyoutHotkeyAvailable.load())
+                    continue; // Do not swallow a shortcut on a desktop or with the Battery icon hidden.
                 // Post only: URI activation and XAML work never run in a
                 // low-level keyboard hook or block its message pump.
                 AcquireSRWLockShared(&g_refreshLock);
@@ -7829,6 +10473,7 @@ static void CenterNativeOmniButtonItemHost(wux::FrameworkElement const& button) 
 
 struct TrayButtonInputState {
     int wheelRemainder = 0;
+    HMONITOR wheelMonitor = nullptr;
     ULONGLONG lastWheelTick = 0;
     bool enterDown = false;
     bool spaceDown = false;
@@ -7872,9 +10517,7 @@ static void AttachTrayButtonHandlers(wux::FrameworkElement const& element,
         control.UseSystemFocusVisuals(true);
     }
     wuxa::AutomationProperties::SetHelpText(element,
-        kind == ButtonKind::Cast
-            ? L"Press Enter or Space to activate."
-            : L"Press Enter or Space to activate. Press Shift+F10 or the Menu key for options.");
+        L"Press Enter or Space to activate. Press Shift+F10 or the Menu key for options.");
 
     {
         auto eventSource = uiElement;
@@ -7955,7 +10598,7 @@ static void AttachTrayButtonHandlers(wux::FrameworkElement const& element,
         auto eventToken = eventSource.Tapped([kind](wf::IInspectable const&,
                             wuxi::TappedRoutedEventArgs const& args) {
         if (g_unloading) return;
-        if (ConsumeSuppressedTap(kind)) {
+        if (GetTickCount64()<g_trayDragSuppressUntil || ConsumeSuppressedTap(kind)) {
             args.Handled(true);
             return;
         }
@@ -7988,7 +10631,7 @@ static void AttachTrayButtonHandlers(wux::FrameworkElement const& element,
             } else if (kind == ButtonKind::Network && g_settings.networkMiddleClickToggle) {
                 ToggleTrayRadio(wdr::RadioKind::WiFi);
             } else if (kind == ButtonKind::Battery && g_settings.batteryMiddleClickToggle) {
-                QueueEnergySaverWork(1);
+                ToggleTrayEnergySaver();
             } else {
                 std::wstring action;
                 switch (kind) {
@@ -8008,29 +10651,40 @@ static void AttachTrayButtonHandlers(wux::FrameworkElement const& element,
         });
     }
 
-    if (kind == ButtonKind::Sound) {
-        {
-        auto eventSource = uiElement;
-        auto eventToken = eventSource.PointerWheelChanged(
-            [input](wf::IInspectable const& sender,
-               wuxi::PointerRoutedEventArgs const& args) {
-        if (g_unloading) return;
-                auto element = sender.try_as<wux::UIElement>();
-                auto point = args.GetCurrentPoint(element);
+    if (kind == ButtonKind::Sound || kind == ButtonKind::ControlCenter) {
+        auto eventToken = uiElement.PointerWheelChanged(
+            [kind, input](wf::IInspectable const& sender,
+                          wuxi::PointerRoutedEventArgs const& args) {
+                if (g_unloading) return;
+                const auto action = kind == ButtonKind::Sound ? TrayWheelAction::Volume :
+                    g_settings.controlCenterWheelAction;
+                if (action == TrayWheelAction::None) return;
+                auto point = args.GetCurrentPoint(sender.try_as<wux::UIElement>());
                 if (point.Properties().IsHorizontalMouseWheel()) return;
-                int delta = point.Properties().MouseWheelDelta();
-                if (delta != 0) {
-                    const int steps = input->ConsumeWheelDelta(delta, GetTickCount64());
-                    if (steps) {
-                        StepDefaultEndpointVolume(steps);
+                const int delta = point.Properties().MouseWheelDelta();
+                if (!delta) return;
+                HMONITOR monitor = nullptr;
+                if (action == TrayWheelAction::Brightness) {
+                    POINT cursor{};
+                    if (!GetCursorPos(&cursor)) return;
+                    monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONULL);
+                    if (!monitor) return;
+                    // Do not carry a fractional notch over to another display.
+                    if (input->wheelMonitor != monitor) {
+                        input->wheelRemainder = 0;
+                        input->wheelMonitor = monitor;
                     }
-                    args.Handled(true);
                 }
+                const int steps = input->ConsumeWheelDelta(delta, GetTickCount64());
+                if (steps) {
+                    if (action == TrayWheelAction::Volume) StepDefaultEndpointVolume(steps);
+                    else DisplayBrightness::QueueWheel(monitor, steps);
+                }
+                args.Handled(true);
             });
-        g_uiEventRevokers.push_back([weakSource = winrt::make_weak(eventSource), eventToken] {
+        g_uiEventRevokers.push_back([weakSource = winrt::make_weak(uiElement), eventToken] {
             if (auto source = weakSource.get()) source.PointerWheelChanged(eventToken);
         });
-    }
     }
 }
 
@@ -8076,6 +10730,7 @@ static wux::FrameworkElement CreateTrayButton(ButtonKind kind,
     }
 
     AttachTrayButtonHandlers(element, kind);
+    AttachTrayCheckedState(element,kind);
 
     if (nativeElement &&
         _wcsicmp(winrt::get_class_name(element).c_str(),
@@ -8129,6 +10784,394 @@ static wux::FrameworkElement ButtonElementForKind(ButtonKind kind) {
     }
 }
 
+// Keep the shell's checked/hover/pressed states instead of painting a second
+// background. The active button follows observed flyout visibility, not focus.
+static bool IsTrayButtonFlyoutOpen(ButtonKind kind) {
+    if(g_unloading)return false;
+    if(kind==ButtonKind::Battery && g_embeddedBatteryVisible)return true;
+    auto index=static_cast<size_t>(kind);if(index>=kButtonKindCount)return false;
+    auto window=g_openedTrayFlyout[index].load();
+    return window && IsRecordedTrayFlyout(window) && IsTrayFlyoutVisible(window);
+}
+static wux::VisualStateGroup FindTrayCommonStates(wux::DependencyObject const& node,int depth=0) {
+    if(!node || depth>8)return nullptr;
+    if(auto element=node.try_as<wux::FrameworkElement>())
+        for(auto group:wux::VisualStateManager::GetVisualStateGroups(element))if(group.Name()==L"CommonStates")return group;
+    for(int i=0,n=wuxm::VisualTreeHelper::GetChildrenCount(node);i<n;++i)
+        if(auto group=FindTrayCommonStates(wuxm::VisualTreeHelper::GetChild(node,i),depth+1))return group;
+    return nullptr;
+}
+static bool TrayPointerOver(wux::FrameworkElement const& button) {
+    POINT point{};if(!g_taskbarWnd || !button.IsLoaded() || !GetCursorPos(&point) ||
+        GetAncestor(WindowFromPoint(point),GA_ROOT)!=GetAncestor(g_taskbarWnd,GA_ROOT) || !ScreenToClient(g_taskbarWnd,&point))return false;
+    auto root=button.XamlRoot();if(!root)return false;double scale=root.RasterizationScale();if(scale<=0)return false;
+    auto bounds=button.TransformToVisual(nullptr).TransformBounds({0,0,float(button.ActualWidth()),float(button.ActualHeight())});
+    return point.x/scale>=bounds.X && point.x/scale<bounds.X+bounds.Width &&
+           point.y/scale>=bounds.Y && point.y/scale<bounds.Y+bounds.Height;
+}
+static PCWSTR TrayCheckedStateName(bool selected,bool over,bool pressed,bool enabled) {
+    if(!enabled)return selected ? L"CheckedDisabled" : L"Disabled";
+    if(pressed)return selected ? L"CheckedPressed" : L"Pressed";
+    if(over)return selected ? L"CheckedPointerOver" : L"PointerOver";
+    return selected ? L"Checked" : L"Normal";
+}
+struct TrayCheckedState : std::enable_shared_from_this<TrayCheckedState> {
+    ButtonKind kind;winrt::weak_ref<wux::FrameworkElement> element;
+    wux::VisualStateGroup group{nullptr};winrt::event_token changed{};
+    std::vector<std::function<void()>> revokers;bool syncing=false,stopped=false;
+    explicit TrayCheckedState(ButtonKind value):kind(value){}
+    bool Has(PCWSTR name) const {for(auto state:group.States())if(state.Name()==name)return true;return false;}
+    void Bind() {
+        auto button=element.get();if(!button || !button.IsLoaded())return;
+        auto next=FindTrayCommonStates(button);if(next==group)return;
+        if(group && changed.value)group.CurrentStateChanged(changed);
+        group=next;changed={};if(!group)return;
+        changed=group.CurrentStateChanged([weak=weak_from_this()](auto const&,auto const&){
+            if(auto state=weak.lock();state && !state->syncing && !state->stopped)RequestTrayCheckedRefresh();
+        });
+    }
+    void Sync(bool selected) {
+        if(stopped || syncing)return;Bind();auto button=element.get();if(!button || !group)return;
+        auto control=button.try_as<wuc::Control>();auto current=group.CurrentState();if(!control || !current)return;
+        auto name=current.Name();bool pressed=name==L"Pressed" || name==L"CheckedPressed";
+        PCWSTR target=TrayCheckedStateName(selected,TrayPointerOver(button),pressed,control.IsEnabled());
+        if(!Has(target)) {
+            // Older/public fallback templates have no checked variants.
+            target=TrayCheckedStateName(false,selected || TrayPointerOver(button),pressed,control.IsEnabled());
+            if(!Has(target))return;
+        }
+        if(name==target)return;
+        syncing=true;try{wux::VisualStateManager::GoToState(control,target,true);}catch(...){syncing=false;throw;}syncing=false;
+    }
+    void Attach(wux::FrameworkElement const& button) {
+        element=winrt::make_weak(button);auto weak=weak_from_this();
+        auto loaded=button.Loaded([weak](auto const&,auto const&){if(auto state=weak.lock();state && !state->stopped){state->Bind();RequestTrayCheckedRefresh();}});
+        revokers.push_back([source=winrt::make_weak(button),loaded]{if(auto value=source.get())value.Loaded(loaded);});
+        for(auto event:{wux::UIElement::PointerEnteredEvent(),wux::UIElement::PointerExitedEvent(),wux::UIElement::PointerPressedEvent(),wux::UIElement::PointerReleasedEvent()}) {
+            auto handler=winrt::box_value(wuxi::PointerEventHandler([](auto const&,auto const&){RequestTrayCheckedRefresh();}));
+            button.AddHandler(event,handler,true);revokers.push_back([source=winrt::make_weak(button),event,handler]{if(auto value=source.get())value.RemoveHandler(event,handler);});
+        }
+        Bind();RequestTrayCheckedRefresh();
+    }
+    void Remove() {
+        stopped=true;if(group && changed.value){group.CurrentStateChanged(changed);changed={};}
+        RevokeEvents(revokers);
+        if(auto button=element.get();button && button.IsLoaded())if(auto control=button.try_as<wuc::Control>())
+            wux::VisualStateManager::GoToState(control,TrayPointerOver(button) ? L"PointerOver" : L"Normal",false);
+        group=nullptr;element={};
+    }
+};
+[[clang::no_destroy]] static std::vector<std::shared_ptr<TrayCheckedState>> g_trayCheckedStates;
+static void AttachTrayCheckedState(wux::FrameworkElement const& element,ButtonKind kind) {
+    auto state=std::make_shared<TrayCheckedState>(kind);g_trayCheckedStates.push_back(state);state->Attach(element);
+}
+static void RefreshTrayCheckedStates() {
+    for(auto const& state:g_trayCheckedStates)try{state->Sync(IsTrayButtonFlyoutOpen(state->kind));}
+        catch(...){Wh_Log(L"Tray checked state refresh failed: %08X",winrt::to_hresult());}
+}
+static void ClearTrayCheckedStates() {
+    auto states=std::move(g_trayCheckedStates);g_trayCheckedStates.clear();
+    for(auto const& state:states)try{state->Remove();}catch(...){Wh_Log(L"Tray checked state cleanup failed: %08X",winrt::to_hresult());}
+}
+
+// Tray Icons by HeyOkay (GPL-3.0-only). Keep every slot still until release.
+struct TrayDragState {
+    int source=-1, target=-1;
+    double start=0, crossStart=0;
+    bool active=false;
+
+    // A boundary is a gap in the original order. Remove the source before
+    // converting that gap into the destination index for MoveTrayButton.
+    template<class Cells>
+    int Move(double axis,double cross,double extent,double crossSize,const Cells& cells) {
+        if(!active && (std::abs(axis-start)>=4. || std::abs(cross-crossStart)>=4.))
+            active=true;
+        target=-1;
+        if(!active || axis<0 || axis>=extent || cross<0 || cross>=crossSize)return -1;
+        int i=0;
+        while(i+1<static_cast<int>(cells.size()) && axis>=cells[i+1].origin)++i;
+        const int boundary=i+(axis>=cells[i].origin+cells[i].size*.5);
+        target=boundary-(boundary>source);
+        return i==source ? -1 : boundary;
+    }
+};
+static std::vector<ButtonKind> MoveTrayButton(std::vector<ButtonKind> order,ButtonKind source,ButtonKind target) {
+    auto a=std::find(order.begin(),order.end(),source),b=std::find(order.begin(),order.end(),target);
+    if(a!=order.end() && b!=order.end()) {if(a<b)std::rotate(a,a+1,b+1);else if(a>b)std::rotate(b,a,a+1);}
+    return order;
+}
+struct TrayReorder : std::enable_shared_from_this<TrayReorder> {
+    using Preview=wux::Hosting::ElementCompositionPreview;
+    struct Cell {
+        ButtonKind kind;
+        wux::FrameworkElement button{nullptr};
+        double origin=0,size=0;
+        int row=0,column=0,rowSpan=1,columnSpan=1;
+    };
+    wuc::Panel panel{nullptr};std::vector<Cell> cells;std::vector<std::function<void()>> revokers;
+    TrayDragState drag;wux::DispatcherTimer timer{nullptr};winrt::event_token tick{};
+    wuxi::Pointer pointer{nullptr};
+    POINT screenStart{};double scale=1;wuxm::GeneralTransform inverse{nullptr};
+    bool vertical=false,stopped=false;double extent=0,first=0,crossSize=0;
+    wu::Composition::ContainerVisual overlay{nullptr},owner{nullptr};
+    wu::Composition::SpriteVisual icon{nullptr},line{nullptr};
+    wux::FrameworkElement dimmed{nullptr};
+    wf::IInspectable opacityLocal{nullptr};
+    wux::Data::BindingBase opacityBinding{nullptr};
+
+    bool Measure() {
+        cells.clear();auto kinds=GetVisibleButtonOrder();
+        for(auto kind:kinds) {
+            auto b=ButtonElementForKind(kind);
+            if(!b || b.Visibility()!=wux::Visibility::Visible || b.ActualWidth()<=0 || b.ActualHeight()<=0 ||
+                wuxm::VisualTreeHelper::GetParent(b)!=panel)continue;
+            cells.push_back({kind,b});
+        }
+        if(cells.size()<2)return false;
+        auto a=cells.front().button.TransformToVisual(panel).TransformPoint({0,0});
+        auto b=cells.back().button.TransformToVisual(panel).TransformPoint({0,0});
+        vertical=std::abs(b.Y-a.Y)>std::abs(b.X-a.X);
+        std::sort(cells.begin(),cells.end(),[&](auto const& x,auto const& y){
+            auto p=x.button.TransformToVisual(panel).TransformPoint({0,0}),q=y.button.TransformToVisual(panel).TransformPoint({0,0});
+            return vertical ? p.Y<q.Y : p.X<q.X;
+        });
+        for(auto& c:cells) {
+            c.row=wuc::Grid::GetRow(c.button);c.column=wuc::Grid::GetColumn(c.button);
+            c.rowSpan=wuc::Grid::GetRowSpan(c.button);c.columnSpan=wuc::Grid::GetColumnSpan(c.button);
+            auto p=c.button.TransformToVisual(panel).TransformPoint({0,0});auto m=c.button.Margin();
+            c.origin=(vertical ? p.Y-m.Top : p.X-m.Left);
+            c.size=vertical ? c.button.ActualHeight()+m.Top+m.Bottom : c.button.ActualWidth()+m.Left+m.Right;
+        }
+        first=cells.front().origin;extent=cells.back().origin+cells.back().size-first;
+        for(size_t i=0;i<cells.size();++i){cells[i].origin-=first;if(i+1<cells.size())cells[i].size=cells[i+1].origin-first-cells[i].origin;}
+        crossSize=vertical ? panel.ActualWidth() : panel.ActualHeight();
+        return extent>0;
+    }
+    // Each injected button has exactly one item. Capture that subtree,
+    // including battery layers and optional labels, without its hover chrome.
+    static wux::FrameworkElement Content(wux::FrameworkElement const& button) {
+        if(auto control=button.try_as<wuc::ContentControl>())
+            return control.Content().try_as<wux::FrameworkElement>();
+        if(auto items=button.try_as<wuc::ItemsControl>();items && items.Items().Size())
+            return items.Items().GetAt(0).try_as<wux::FrameworkElement>();
+        return nullptr;
+    }
+    void BeginPreview() {
+        auto button=cells[drag.source].button;
+        auto content=Content(button);
+        if(!content || content.ActualWidth()<=0 || content.ActualHeight()<=0)
+            throw winrt::hresult_error(E_UNEXPECTED);
+        auto source=Preview::GetElementVisual(content);
+        auto compositor=source.Compositor();
+        auto surface=compositor.CreateVisualSurface();
+        surface.SourceVisual(source);
+        surface.SourceSize({float(content.ActualWidth()),float(content.ActualHeight())});
+        icon=compositor.CreateSpriteVisual();
+        icon.Size(surface.SourceSize());
+        icon.Brush(compositor.CreateSurfaceBrush(surface));
+
+        line=compositor.CreateSpriteVisual();
+        auto color=MakeIconBrush().as<wuxm::SolidColorBrush>().Color();
+        color.A=139;
+        line.Brush(compositor.CreateColorBrush(color));
+        line.IsVisible(false);
+        overlay=compositor.CreateContainerVisual();
+        overlay.Children().InsertAtBottom(line);
+        overlay.Children().InsertAtTop(icon);
+        // Keep any existing hand-in visual installed by the shell or a styler.
+        if(auto existing=Preview::GetElementChildVisual(panel)) {
+            owner=existing.as<wu::Composition::ContainerVisual>();
+            owner.Children().InsertAtTop(overlay);
+        } else {
+            Preview::SetElementChildVisual(panel,overlay);
+        }
+
+        auto prop=wux::UIElement::OpacityProperty();
+        opacityLocal=button.ReadLocalValue(prop);
+        if(auto expression=button.GetBindingExpression(prop))opacityBinding=expression.ParentBinding();
+        dimmed=button;
+        button.Opacity(button.Opacity()*.30);
+        // Capture at the panel so moving over another button doesn't light it up.
+        panel.CapturePointer(pointer);
+        if(auto control=button.try_as<wuc::Control>())
+            wux::VisualStateManager::GoToState(control,L"Normal",false);
+    }
+    void Restore() noexcept {
+        try {
+            if(overlay) {
+                if(owner)owner.Children().Remove(overlay);
+                else if(Preview::GetElementChildVisual(panel)==overlay)
+                    Preview::SetElementChildVisual(panel,nullptr);
+            }
+        } catch(...) {Wh_Log(L"Tray drag preview cleanup failed: %08X",winrt::to_hresult());}
+        overlay=nullptr;owner=nullptr;line=nullptr;icon=nullptr;
+        try {
+            if(dimmed) {
+                auto prop=wux::UIElement::OpacityProperty();
+                if(opacityBinding)dimmed.SetBinding(prop,opacityBinding);
+                else if(opacityLocal==wux::DependencyProperty::UnsetValue())dimmed.ClearValue(prop);
+                else dimmed.SetValue(prop,opacityLocal);
+            }
+        } catch(...) {Wh_Log(L"Tray drag opacity restore failed: %08X",winrt::to_hresult());}
+        dimmed=nullptr;opacityLocal=nullptr;opacityBinding=nullptr;
+    }
+    void UpdatePreview(double axis,double cross) {
+        bool was=drag.active;
+        int gap=drag.Move(axis,cross,extent,crossSize,cells);
+        if(!drag.active)return;
+        if(!was)BeginPreview();
+        auto pixel=[this](double x){return float(std::round(x*scale)/scale);};
+        auto size=icon.Size();
+        double x=vertical ? cross : first+axis;
+        double y=vertical ? first+axis : cross;
+        icon.Offset({pixel(x-size.x),pixel(y-size.y),0});
+        line.IsVisible(gap>=0);
+        if(gap<0)return;
+        double edge=first+(gap==static_cast<int>(cells.size()) ? extent : cells[gap].origin);
+        float length=pixel((std::min)(24.,crossSize));
+        float thickness=pixel(1.);
+        float along=pixel(edge-thickness*.5);
+        float across=pixel((crossSize-length)*.5);
+        line.Size({vertical ? length : thickness,vertical ? thickness : length});
+        line.Offset({vertical ? across : along,vertical ? along : across,0});
+    }
+    static void AnimateDrop(wux::FrameworkElement const& button) noexcept {
+        try {
+            if(!wu::ViewManagement::UISettings().AnimationsEnabled())return;
+            auto content=Content(button);
+            if(!content)return;
+            auto visual=Preview::GetElementVisual(content);
+            auto compositor=visual.Compositor();
+            auto animation=compositor.CreateVector3KeyFrameAnimation();
+            auto scale=visual.Scale();
+            visual.CenterPoint({float(content.ActualWidth()*.5),float(content.ActualHeight()*.5),0});
+            animation.InsertKeyFrame(0.f,{0,0,scale.z});
+            animation.InsertKeyFrame(1.f,scale,
+                compositor.CreateCubicBezierEasingFunction({.4f,0},{.6f,1}));
+            animation.Duration(std::chrono::milliseconds(110));
+            visual.StartAnimation(L"Scale",animation);
+        } catch(...) {Wh_Log(L"Tray drop animation skipped: %08X",winrt::to_hresult());}
+    }
+    bool Arrange(std::vector<ButtonKind> const& order) {
+        std::vector<wux::FrameworkElement> buttons;
+        for(auto kind:order)if(auto b=ButtonElementForKind(kind);b && wuxm::VisualTreeHelper::GetParent(b)==panel)buttons.push_back(b);
+        if(auto grid=panel.try_as<wuc::Grid>()) {
+            struct Slot {int row,column,rowSpan,columnSpan;};std::vector<Slot> slots;
+            for(auto const& c:cells)slots.push_back({c.row,c.column,c.rowSpan,c.columnSpan});
+            std::vector<wux::FrameworkElement> shown;
+            for(auto const& b:buttons)if(std::any_of(cells.begin(),cells.end(),[&](auto const& c){return c.button==b;}))shown.push_back(b);
+            if(shown.size()!=slots.size())return false;
+            for(size_t i=0;i<slots.size();++i)for(size_t j=0;j<i;++j)
+                if(slots[i].row==slots[j].row && slots[i].column==slots[j].column)return false;
+            for(size_t i=0;i<shown.size();++i){wuc::Grid::SetRow(shown[i],slots[i].row);wuc::Grid::SetColumn(shown[i],slots[i].column);
+                wuc::Grid::SetRowSpan(shown[i],slots[i].rowSpan);wuc::Grid::SetColumnSpan(shown[i],slots[i].columnSpan);}
+        }
+        {
+            auto children=panel.Children();std::vector<uint32_t> indices;
+            for(auto const& b:buttons){uint32_t i;if(!children.IndexOf(b,i))return false;indices.push_back(i);}
+            std::sort(indices.begin(),indices.end());
+            for(auto i=indices.rbegin();i!=indices.rend();++i)children.RemoveAt(*i);
+            for(size_t i=0;i<buttons.size();++i)children.InsertAt(indices[i],buttons[i]);
+        }
+        panel.InvalidateMeasure();panel.InvalidateArrange();return true;
+    }
+    void StopFrames() {if(timer){timer.Stop();if(tick.value)timer.Tick(tick);tick={};timer=nullptr;}}
+    void Finish(bool drop) {
+        auto previous=std::exchange(drag,{});
+        if(previous.source<0)return;
+        StopFrames();
+        if(previous.active || !drop)g_trayDragSuppressUntil=GetTickCount64()+350;
+        Restore();
+        auto pressed=std::exchange(pointer,nullptr);
+        try{if(previous.active && pressed)panel.ReleasePointerCapture(pressed);}catch(...){}
+        if(!drop || !previous.active || previous.target<0 || previous.source==previous.target)return;
+        std::vector<ButtonKind> order;size_t start=0;
+        do {auto end=g_settings.buttonOrder.find(L',',start);ButtonKind kind{};
+            if(TryParseButtonKind(g_settings.buttonOrder.substr(start,end==std::wstring::npos ? end : end-start),&kind) &&
+                std::find(order.begin(),order.end(),kind)==order.end())order.push_back(kind);
+            if(end==std::wstring::npos)break;start=end+1;
+        }while(start<=g_settings.buttonOrder.size());
+        for(auto kind:{ButtonKind::Project,ButtonKind::Cast})if(std::find(order.begin(),order.end(),kind)==order.end())order.push_back(kind);
+        auto moved=MoveTrayButton(order,cells[previous.source].kind,cells[previous.target].kind);
+        std::wstring saved;for(auto kind:moved){if(!saved.empty())saved+=L",";saved+=ButtonKindName(kind);}
+        if(!Arrange(moved)){Wh_Log(L"Tray drag cancelled: unsupported parent layout");return;}
+        if(!Wh_SetStringValue(L"trayDragOrder",(saved).c_str())) {
+            Arrange(order);Wh_Log(L"Tray drag order could not be saved");return;
+        }
+        AnimateDrop(cells[previous.source].button);
+        g_settings.buttonOrder=std::move(saved);Wh_Log(L"Saved dragged tray order: %s",g_settings.buttonOrder.c_str());
+    }
+    bool CanContinue() const {
+        if(stopped || g_unloading || g_settings.lockTrayPositions || !panel.IsLoaded() ||
+           GetAsyncKeyState(VK_ESCAPE)<0)return false;
+        for(auto const& c:cells)
+            if(!c.button.IsLoaded() || c.button.Visibility()!=wux::Visibility::Visible ||
+               wuxm::VisualTreeHelper::GetParent(c.button)!=panel)return false;
+        return true;
+    }
+    void Render() {
+        if(drag.source<0)return;
+        if(!CanContinue()){Finish(false);return;}
+        POINT cursor{};
+        if(!GetCursorPos(&cursor) || !inverse){Finish(false);return;}
+        auto zero=inverse.TransformPoint({0,0});
+        auto delta=inverse.TransformPoint({static_cast<float>((cursor.x-screenStart.x)/scale),
+                                           static_cast<float>((cursor.y-screenStart.y)/scale)});
+        UpdatePreview(drag.start+(vertical ? delta.Y-zero.Y : delta.X-zero.X),
+                      drag.crossStart+(vertical ? delta.X-zero.X : delta.Y-zero.Y));
+        int key=GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+        if(GetAsyncKeyState(key)>=0)Finish(true);
+    }
+    void Pointer(wux::RoutedEvent const& event,wuxi::PointerRoutedEventArgs const& args) {
+        if(stopped || g_unloading || g_settings.lockTrayPositions ||
+           args.Pointer().PointerDeviceType()!=winrt::Windows::Devices::Input::PointerDeviceType::Mouse)return;
+        bool down=event==wux::UIElement::PointerPressedEvent();
+        if(!down && (!pointer || args.Pointer().PointerId()!=pointer.PointerId()))return;
+        if(!down && (event==wux::UIElement::PointerCanceledEvent() || !CanContinue())){Finish(false);return;}
+        auto point=args.GetCurrentPoint(panel);auto position=point.Position();
+        double cross=vertical ? position.X : position.Y;
+        if(down) {
+            if(point.Properties().PointerUpdateKind()!=winrt::Windows::UI::Input::PointerUpdateKind::LeftButtonPressed)return;
+            Finish(false);if(!Measure())return;
+            int source=-1;
+            for(auto node=args.OriginalSource().try_as<wux::DependencyObject>();node && node!=panel;node=wuxm::VisualTreeHelper::GetParent(node))
+                for(size_t i=0;i<cells.size();++i)if(cells[i].button==node)source=static_cast<int>(i);
+            if(source<0 || !GetCursorPos(&screenStart))return;
+            double axis=(vertical ? position.Y : position.X)-first;
+            cross=vertical ? position.X : position.Y;
+            if(axis<0 || axis>=extent)return;
+            drag={source,source,axis,cross};pointer=args.Pointer();
+            scale=panel.XamlRoot().RasterizationScale();
+            if(scale<=0)scale=1;
+            inverse=panel.TransformToVisual(nullptr).Inverse();
+            auto weak=weak_from_this();timer=wux::DispatcherTimer();timer.Interval(std::chrono::milliseconds(16));
+            tick=timer.Tick([weak](auto const&,auto const&){if(auto self=weak.lock())try{self->Render();}catch(...){self->Finish(false);}});timer.Start();
+            return;
+        }
+        UpdatePreview((vertical ? position.Y : position.X)-first,cross);
+        if(drag.active)args.Handled(true);
+        if(event==wux::UIElement::PointerReleasedEvent() && !point.Properties().IsLeftButtonPressed())Finish(true);
+    }
+    void Attach(wuc::Panel const& parent) {
+        panel=parent;
+        for(auto event:{wux::UIElement::PointerPressedEvent(),wux::UIElement::PointerMovedEvent(),
+                       wux::UIElement::PointerReleasedEvent(),wux::UIElement::PointerCanceledEvent()}) {
+            auto handler=winrt::box_value(wuxi::PointerEventHandler([weak=weak_from_this(),event](auto const&,auto const& args){
+                if(auto self=weak.lock())try{self->Pointer(event,args);}catch(...){self->Finish(false);Wh_Log(L"Tray drag failed: %08X",winrt::to_hresult());}}));
+            panel.AddHandler(event,handler,true);revokers.push_back([weak=winrt::make_weak(panel),event,handler]{if(auto p=weak.get())p.RemoveHandler(event,handler);});
+        }
+    }
+    void Remove(){stopped=true;Finish(false);RevokeEvents(revokers);cells.clear();panel=nullptr;}
+};
+[[clang::no_destroy]] static std::shared_ptr<TrayReorder> g_trayReorder;
+static void StopTrayReorder(){if(auto old=std::exchange(g_trayReorder,nullptr))old->Remove();}
+static void EnsureTrayReorder(){
+    if(g_settings.lockTrayPositions){StopTrayReorder();return;}
+    if(g_unloading || !g_trayPanel)return;
+    if(g_trayReorder && g_trayReorder->panel==g_trayPanel)return;
+    StopTrayReorder();g_trayReorder=std::make_shared<TrayReorder>();g_trayReorder->Attach(g_trayPanel);
+}
+
 static void SetTrayPercentageContent(
     wux::FrameworkElement const& button, wux::FrameworkElement const& iconHost,
     wuc::StackPanel& contentPanel, wuc::TextBlock& percentageText,
@@ -8175,17 +11218,18 @@ static void SetTrayPercentageContent(
 static OrderedTrayButtons CreateTrayButtons() {
     OrderedTrayButtons buttons;
     if (g_settings.showBatteryButton) {
-        g_batteryButton = CreateTrayButton(ButtonKind::Battery, L"\xF8D0",
+        g_batteryButton = CreateTrayButton(ButtonKind::Battery, g_settings.classicBatteryIcon ? L"\xEBA0" : L"\xF8D0",
             L"SeparateQuickSettingsXamlBattery", L"Battery");
         auto host = g_batteryIcon.host;
-        // SysBatt includes side bearings outside the visible battery outline.
+        // Let Classic use its normal square advance. SysBatt includes extra side bearings.
         // Let the glyph measure naturally; the outer icon-only button supplies
         // the stable width without clipping its font layout box.
         host.Width(NAN);
         host.Height(NAN);
         host.RenderTransform(wuxm::TranslateTransform());
         for (auto const& glyph : {g_batteryIcon.primary, g_batteryIcon.overlay, g_batteryIcon.underlay}) {
-            glyph.FontFamily(g_nativeBatteryFont ? g_nativeBatteryFont :
+            glyph.FontFamily(g_settings.classicBatteryIcon ? wuxm::FontFamily(L"Segoe Fluent Icons") :
+                g_nativeBatteryFont ? g_nativeBatteryFont :
                 wuxm::FontFamily(L"SysBatt Fluent Icons"));
             glyph.FontSize(TrayGlyphSize(true));
             glyph.Width(NAN);
@@ -8194,32 +11238,10 @@ static OrderedTrayButtons CreateTrayButtons() {
         // Replace the original icon content before reparenting its grid.
         // A separate layer leaves the native outline/fill/charging layers
         // intact and stays inside the battery's existing measurement box.
-        // Filled vector artwork: FontIcon foreground cannot fill the hollow
-        // interior of an outline glyph. Viewbox scales all paths together.
-        g_batteryLeafIcon = wuxmk::XamlReader::Load(LR"(
-            <Viewbox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                     Stretch="Uniform">
-                <Canvas Width="16" Height="16">
-                    <Path Name="SeparateTrayLeafBody"
-                          Data="M8,1 C6,3 2,6 2,9 C2,12 4.8,14 8,14 C11.2,14 14,12 14,9 C14,6 10,3 8,1 Z"
-                          Fill="#8EC22E" Stroke="Black" StrokeThickness="1"
-                          StrokeLineJoin="Round"/>
-                    <Path Name="SeparateTrayLeafStem" Data="M8,7 L8,15"
-                          Stroke="Black" StrokeThickness="1"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                </Canvas>
-            </Viewbox>)").as<wux::FrameworkElement>();
-        g_batteryLeafIcon.Name(L"SeparateTrayBatteryEnergySaverOverlay");
-        g_batteryLeafIcon.Width(UseSmallBatteryGlyph() ? 9 : 12);
-        g_batteryLeafIcon.Height(UseSmallBatteryGlyph() ? 9 : 12);
-        wuxm::TranslateTransform leafOffset;
-        leafOffset.X(GetBatteryLeafOffsetX());
-        g_batteryLeafIcon.RenderTransform(leafOffset);
-        g_batteryLeafIcon.HorizontalAlignment(wux::HorizontalAlignment::Left);
-        g_batteryLeafIcon.VerticalAlignment(wux::VerticalAlignment::Bottom);
-        g_batteryLeafIcon.IsHitTestVisible(false);
-        g_batteryLeafIcon.Visibility(wux::Visibility::Collapsed);
-        host.Children().Append(g_batteryLeafIcon);
+        if (!g_settings.classicBatteryIcon) {
+            g_batteryLeafIcon = CreateBatteryLeaf();
+            host.Children().Append(g_batteryLeafIcon);
+        }
         SetTrayPercentageContent(g_batteryButton, host, g_batteryContent,
             g_batteryPercentageText, L"SeparateTrayBatteryContent",
             L"SeparateTrayBatteryPercentage", wux::Visibility::Collapsed);
@@ -8302,7 +11324,7 @@ static OrderedTrayButtons CreateTrayButtons() {
         PCWSTR tooltip;
     };
     const auto projectGlyph = GlyphFromHexSetting(g_settings.projectGlyph, L'\xEBC6');
-    const auto castGlyph = GlyphFromHexSetting(g_settings.castGlyph, L'\xE703');
+    const auto castGlyph = GlyphFromHexSetting(g_settings.castGlyph, L'\xF117');
     const ExtraButton extras[] = {
         {ButtonKind::Project, g_settings.showProjectButton, projectGlyph.c_str(),
          L"SeparateQuickSettingsXamlProject", L"Project"},
@@ -8656,6 +11678,10 @@ static void ApplyXamlButtonsWithRetry() {
 }
 
 static void RemoveXamlButtons() {
+    ClearTrayCheckedStates();
+    g_batteryFlyoutHotkeyAvailable=false;
+    StopTrayReorder();
+    CloseEmbeddedBatteryFlyout();
     RestoreChevronStyles();
     // Settings reapplication rebuilds XAML only. Its status subscriptions are
     // independent of the settings and must stay alive rather than making the
@@ -8786,6 +11812,7 @@ static void WINAPI RemoveXamlButtonsProc(PVOID) {
 static void WINAPI ReloadSettingsAndReapplyProc(PVOID) {
     try {
         LoadSettings();
+
         if (HasTrayHotkeys()) StartTrayHotkeys(); else StopTrayHotkeys();
         RemoveXamlButtons();
         ApplyXamlButtonsWithRetry();
@@ -8903,6 +11930,918 @@ static bool HookTaskbarDllSymbols() {
     return true;
 }
 
+static bool IsSliderWheelActive(wuc::Slider const& slider) {
+    try{auto resources=slider.Resources();return resources.HasKey(winrt::box_value(L"SeparateTrayWheelUntil")) &&
+        winrt::unbox_value<uint64_t>(resources.Lookup(winrt::box_value(L"SeparateTrayWheelUntil")))>GetTickCount64();}catch(...){return false;}
+}
+struct SliderWheelMotion : std::enable_shared_from_this<SliderWheelMotion> {
+    winrt::weak_ref<wuc::Slider> slider;wux::DispatcherTimer timer{nullptr};winrt::event_token tick{};
+    double target=0;ULONGLONG previous=0;bool running=false;
+    void Mark(wuc::Slider const& control){control.Resources().Insert(winrt::box_value(L"SeparateTrayWheelUntil"),winrt::box_value<uint64_t>(GetTickCount64()+160));}
+    void Stop(){running=false;if(timer)timer.Stop();}
+    void Advance() {
+        auto control=slider.get();if(!control || !control.IsLoaded() || !control.IsEnabled()){Stop();return;}
+        auto now=GetTickCount64();double elapsed=std::min(50.,double(now-previous));previous=now;
+        double next=target+(control.Value()-target)*std::exp(-elapsed/35.);
+        if(std::abs(next-target)<.015){next=target;Stop();}
+        Mark(control);control.Value(next);
+    }
+    void Wheel(wuxi::PointerRoutedEventArgs const& args) {
+        auto control=slider.get();if(!control || args.Handled() || !control.IsEnabled())return;
+        auto point=args.GetCurrentPoint(control);if(point.Properties().IsHorizontalMouseWheel())return;
+        if(!running)target=control.Value();
+        target=(std::clamp)(target+point.Properties().MouseWheelDelta()/120.*2.,control.Minimum(),control.Maximum());
+        Mark(control);args.Handled(true);
+        if(!running){running=true;previous=GetTickCount64();timer.Start();}
+    }
+    void Remove(){Stop();if(timer){timer.Tick(tick);timer=nullptr;}
+        if(auto control=slider.get()){auto key=winrt::box_value(L"SeparateTrayWheelUntil");if(control.Resources().HasKey(key))control.Resources().Remove(key);}}
+};
+static std::function<void()> AttachSliderWheel(wux::FrameworkElement const& row,wuc::Slider const& slider) {
+    auto motion=std::make_shared<SliderWheelMotion>();motion->slider=winrt::make_weak(slider);
+    motion->timer=wux::DispatcherTimer();motion->timer.Interval(std::chrono::milliseconds(16));
+    motion->tick=motion->timer.Tick([weak=std::weak_ptr(motion)](auto const&,auto const&){if(auto state=weak.lock())try{state->Advance();}catch(...){state->Stop();}});
+    auto handler=winrt::box_value(wuxi::PointerEventHandler([motion](auto const&,auto const& args){try{motion->Wheel(args);}catch(...){motion->Stop();}}));
+    auto press=winrt::box_value(wuxi::PointerEventHandler([motion](auto const&,auto const&){motion->Stop();}));
+    row.AddHandler(wux::UIElement::PointerWheelChangedEvent(),handler,true);
+    slider.AddHandler(wux::UIElement::PointerPressedEvent(),press,true);
+    return [weak=winrt::make_weak(row),source=winrt::make_weak(slider),handler,press,motion]{
+        if(auto element=weak.get())element.RemoveHandler(wux::UIElement::PointerWheelChangedEvent(),handler);
+        if(auto control=source.get())control.RemoveHandler(wux::UIElement::PointerPressedEvent(),press);
+        motion->Remove();};
+}
+
+namespace DisplayConfigBrightness {
+// Windows' SDR-content-brightness slider spans 80..480 nits. DisplayConfig
+// expresses this as thousandths of 80 nits, not as the panel's backlight level.
+// https://learn.microsoft.com/windows/win32/api/wingdi/ns-wingdi-displayconfig_sdr_white_level
+constexpr ULONG WhiteLevel(int percent) {
+  return 1000 + 50 * std::clamp(percent, 0, 100);
+}
+constexpr int Percentage(ULONG white) {
+  return white <= 1000 ? 0 : white >= 6000 ? 100 : int((white - 1000 + 25) / 50);
+}
+constexpr bool IsHdrMode(UINT32 activeColorMode) {
+  // DISPLAYCONFIG_ADVANCED_COLOR_MODE_HDR. WCG/ACM (1) is not HDR.
+  return activeColorMode == 2;
+}
+struct Target {
+  LUID adapter{};
+  UINT32 id = 0;
+};
+struct State {
+  Target target;
+  bool hdrActive = false;
+  bool external = false;
+  LONG error = ERROR_SUCCESS;
+};
+template <class T>
+void Header(T &info, DISPLAYCONFIG_DEVICE_INFO_TYPE type, Target target) {
+  info.header.type = type;
+  info.header.size = sizeof(info);
+  info.header.adapterId = target.adapter;
+  info.header.id = target.id;
+}
+inline LONG ReadHdrActive(Target target, bool &hdrActive) {
+  // The newer SDK declaration is hidden behind NTDDI_WIN11_GA in MinGW.
+  // Keep the ABI local so the mod still builds with Windhawk's existing target.
+  // https://github.com/microsoft/win32metadata/blob/main/generation/WinSDK/RecompiledIdlHeaders/um/wingdi.h
+  struct ColorInfo2 {
+    DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+    UINT32 flags;
+    DISPLAYCONFIG_COLOR_ENCODING encoding;
+    UINT32 bitsPerChannel;
+    UINT32 activeColorMode;
+  } info2{};
+  static_assert(sizeof(ColorInfo2) == 36);
+  Header(info2, static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(15), target);
+  LONG error = DisplayConfigGetDeviceInfo(&info2.header);
+  if (error == ERROR_SUCCESS) {
+    hdrActive = IsHdrMode(info2.activeColorMode);
+    return error;
+  }
+  if (error != ERROR_INVALID_PARAMETER && error != ERROR_NOT_SUPPORTED)
+    return error;
+  DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO info{};
+  Header(info, DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, target);
+  error = DisplayConfigGetDeviceInfo(&info.header);
+  if (error == ERROR_SUCCESS) {
+    // The mod targets Windows 11 24H2+, where INFO_2 normally succeeds.
+    // Legacy Advanced Color enabled can mean either HDR or SDR with ACM.
+    // Fail closed rather than change the wrong control on an ambiguous driver.
+    if (info.advancedColorEnabled)
+      return ERROR_NOT_SUPPORTED;
+    hdrActive = false;
+  }
+  return error;
+}
+inline State Probe(HMONITOR monitor) {
+  State result;
+  MONITORINFOEXW monitorInfo{};
+  monitorInfo.cbSize = sizeof(monitorInfo);
+  if (!monitor || !GetMonitorInfoW(monitor, &monitorInfo)) {
+    result.error = ERROR_INVALID_MONITOR_HANDLE;
+    return result;
+  }
+  // Topology can change between the size query and the actual enumeration.
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    UINT32 pathCount = 0, modeCount = 0;
+    result.error = GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount);
+    if (result.error != ERROR_SUCCESS)
+      return result;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
+    result.error = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(),
+                                     &modeCount, modes.data(), nullptr);
+    if (result.error == ERROR_INSUFFICIENT_BUFFER)
+      continue;
+    if (result.error != ERROR_SUCCESS)
+      return result;
+    unsigned matches = 0;
+    LONG colorError = ERROR_SUCCESS;
+    for (UINT32 i = 0; i < pathCount; ++i) {
+      auto const &path = paths[i];
+      DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+      Header(source, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
+             {path.sourceInfo.adapterId, path.sourceInfo.id});
+      if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS ||
+          _wcsicmp(source.viewGdiDeviceName, monitorInfo.szDevice) != 0)
+        continue;
+      ++matches;
+      Target target{path.targetInfo.adapterId, path.targetInfo.id};
+      const auto technology=path.targetInfo.outputTechnology;
+      result.target=target;
+      result.external=technology!=DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL &&
+          technology!=DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS &&
+          technology!=DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED &&
+          technology!=DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED;
+      bool hdrActive = false;
+      LONG error = ReadHdrActive(target, hdrActive);
+      if (error != ERROR_SUCCESS)
+        colorError = error;
+      if (hdrActive) {
+        result.hdrActive = true;
+        result.target = target;
+      }
+    }
+    // A cloned GDI source may identify several physical targets. A single
+    // slider must not silently change a different target or all cloned panels.
+    result.error = !matches ? ERROR_NOT_FOUND
+                   : matches != 1 ? ERROR_NOT_SUPPORTED
+                                                    : colorError;
+    return result;
+  }
+  return result;
+}
+inline LONG Read(Target target, int &percent) {
+  DISPLAYCONFIG_SDR_WHITE_LEVEL info{};
+  Header(info, DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL, target);
+  LONG error = DisplayConfigGetDeviceInfo(&info.header);
+  if (error == ERROR_SUCCESS) {
+    if (!info.SDRWhiteLevel)
+      return ERROR_INVALID_DATA;
+    percent = Percentage(info.SDRWhiteLevel);
+  }
+  return error;
+}
+inline LONG Write(Target target, int percent) {
+  // There is no documented setter for the system SDR white level. Windows'
+  // private DisplayConfig request -18 is also used by HDRTray/Luma:
+  // https://github.com/res2k/HDRTray/blob/main/common/HDR.cpp
+  // https://github.com/Filoppi/Luma-Framework/blob/main/Source/Core/utils/display.inl
+  // Always return its real status; a working getter does not prove this private
+  // request is supported on a particular Windows build/driver.
+  struct SetWhite {
+    DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+    ULONG whiteLevel;
+    BYTE finalValue;
+  } info{};
+  static_assert(sizeof(SetWhite) == 28);
+  Header(info, static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(-18), target);
+  info.whiteLevel = WhiteLevel(percent);
+  info.finalValue = TRUE;
+  return DisplayConfigSetDeviceInfo(&info.header);
+}
+} // namespace DisplayConfigBrightness
+
+// Separate Tray Icons by HeyOkay (GPL-3.0-only). No DDC/CI or HDR peak writes.
+namespace SoundOutputMasterVolume {
+static bool Enabled();
+static void RecoverMixer(wux::FrameworkElement const& view) noexcept;
+}
+
+namespace DisplayBrightness {
+// Hardware backlight fallback for SDR desktop monitors. The handles are scoped
+// to each operation so display hotplug never leaves stale physical handles.
+struct PhysicalMonitor {HANDLE handle;WCHAR description[128];};
+static LONG DdcLevel(HMONITOR monitor,int& percent,bool write) {
+    HMODULE module=LoadLibraryExW(L"dxva2.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if(!module)return GetLastError();
+    struct Library {HMODULE module;~Library(){FreeLibrary(module);}} library{module};
+    using Count=BOOL(WINAPI*)(HMONITOR,DWORD*);using Get=BOOL(WINAPI*)(HMONITOR,DWORD,PhysicalMonitor*);
+    using Destroy=BOOL(WINAPI*)(DWORD,PhysicalMonitor*);using Read=BOOL(WINAPI*)(HANDLE,DWORD*,DWORD*,DWORD*);
+    using Write=BOOL(WINAPI*)(HANDLE,DWORD);
+    auto count=reinterpret_cast<Count>(GetProcAddress(module,"GetNumberOfPhysicalMonitorsFromHMONITOR"));
+    auto get=reinterpret_cast<Get>(GetProcAddress(module,"GetPhysicalMonitorsFromHMONITOR"));
+    auto destroy=reinterpret_cast<Destroy>(GetProcAddress(module,"DestroyPhysicalMonitors"));
+    auto read=reinterpret_cast<Read>(GetProcAddress(module,"GetMonitorBrightness"));
+    auto set=reinterpret_cast<Write>(GetProcAddress(module,"SetMonitorBrightness"));
+    if(!count || !get || !destroy || !read || !set)return ERROR_NOT_SUPPORTED;
+    DWORD size=0;if(!count(monitor,&size))return GetLastError();if(size!=1)return ERROR_NOT_SUPPORTED;
+    PhysicalMonitor physical{};if(!get(monitor,1,&physical))return GetLastError();
+    struct Handle {Destroy destroy;PhysicalMonitor* monitor;~Handle(){destroy(1,monitor);}} handle{destroy,&physical};
+    DWORD low=0,current=0,high=0;if(!read(physical.handle,&low,&current,&high))return GetLastError();
+    if(high<=low || current<low || current>high)return ERROR_INVALID_DATA;
+    if(write){DWORD next=low+static_cast<DWORD>(std::lround((std::clamp)(percent,0,100)*(high-low)/100.));
+        if(!set(physical.handle,next))return GetLastError();}
+    else percent=static_cast<int>(std::lround((current-low)*100./(high-low)));
+    return ERROR_SUCCESS;
+}
+static std::atomic<bool> enabled{true},stopping{false};
+static bool ObserveControls() {
+    return enabled || SoundOutputMasterVolume::Enabled();
+}
+struct Snapshot {HMONITOR monitor=nullptr;DisplayConfigBrightness::Target target{};int percent=0;LONG error=0;
+    bool available=false,hdr=false;ULONGLONG revision=0;};
+struct Command {HMONITOR monitor;DisplayConfigBrightness::Target target;int percent;bool hdr;};
+// Wheel input comes from Explorer, not from the shell-host slider. Keep
+// relative requests separate from absolute slider writes and resolve the
+// current display level on the worker, so repeated notches never use stale UI.
+struct WheelCommand {HMONITOR monitor;std::wstring device;int steps;};
+static constexpr int kBrightnessWheelStep = 5;
+static int WheelAdjustedPercent(int current, int steps) noexcept {
+    return static_cast<int>((std::clamp)(static_cast<long long>(current) +
+        static_cast<long long>(steps) * kBrightnessWheelStep, 0LL, 100LL));
+}
+static std::mutex workerMutex,lifecycleMutex;
+static HANDLE worker=nullptr,stopEvent=nullptr,wakeEvent=nullptr;
+static Snapshot latest;
+static HMONITOR pendingRead=nullptr;
+static std::optional<Command> pendingWrite;
+static std::deque<WheelCommand> pendingWheel;
+static bool SameTarget(DisplayConfigBrightness::Target a,DisplayConfigBrightness::Target b) {
+    return a.id==b.id && a.adapter.HighPart==b.adapter.HighPart && a.adapter.LowPart==b.adapter.LowPart;
+}
+static Snapshot Latest(){std::lock_guard lock(workerMutex);return latest;}
+
+// DisplayConfig target paths are monitor device-interface paths. WMI uses
+// the same PnP instance identifier with an optional numeric instance suffix.
+// Match the actual internal panel rather than writing to every active panel.
+static std::wstring MonitorInstanceId(PCWSTR path) {
+    std::wstring id(path);
+    if (!id.starts_with(LR"(\\?\)") && !id.starts_with(LR"(\\.\)")) return {};
+    id.erase(0, 4);
+    const auto first=id.find(L'#'), second=first==std::wstring::npos ? first : id.find(L'#',first+1);
+    const auto third=second==std::wstring::npos ? second : id.find(L'#',second+1);
+    if (first==std::wstring::npos || second==std::wstring::npos || third==std::wstring::npos) return {};
+    id.resize(third);
+    std::replace(id.begin(),id.end(),L'#',L'\\');
+    return id;
+}
+static bool MatchesMonitorInstance(std::wstring const& id, PCWSTR instance) {
+    if (id.empty() || !instance || _wcsnicmp(instance,id.c_str(),id.size())!=0) return false;
+    const auto* suffix=instance+id.size();
+    if (!*suffix) return true;
+    if (*suffix++!=L'_' || !*suffix) return false;
+    for (;*suffix;++suffix) if (*suffix<L'0' || *suffix>L'9') return false;
+    return true;
+}
+static std::wstring TargetInstanceId(DisplayConfigBrightness::Target target) {
+    DISPLAYCONFIG_TARGET_DEVICE_NAME info{};
+    DisplayConfigBrightness::Header(info,DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,target);
+    if (DisplayConfigGetDeviceInfo(&info.header)!=ERROR_SUCCESS) return {};
+    return MonitorInstanceId(info.monitorDevicePath);
+}
+struct WheelBstr {
+    BSTR value;
+    explicit WheelBstr(PCWSTR text):value(SysAllocString(text)) {
+        if (!value) throw winrt::hresult_error(E_OUTOFMEMORY);
+    }
+    ~WheelBstr(){SysFreeString(value);}
+    WheelBstr(WheelBstr const&)=delete;
+    operator BSTR() const {return value;}
+};
+struct WheelVariant {
+    VARIANT value{};
+    ~WheelVariant(){VariantClear(&value);}
+    WheelVariant()=default;
+    WheelVariant(WheelVariant const&)=delete;
+};
+static winrt::com_ptr<IWbemClassObject> FindPanelRow(IWbemServices* services,PCWSTR query,
+    std::wstring const& id, PCWSTR exactInstance=nullptr) {
+    WheelBstr language(L"WQL"), text(query);
+    winrt::com_ptr<IEnumWbemClassObject> rows;
+    winrt::check_hresult(services->ExecQuery(language,text,
+        WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,nullptr,rows.put()));
+    winrt::com_ptr<IWbemClassObject> match;
+    for (unsigned i=0;i<64 && !stopping && !g_unloading;++i) {
+        winrt::com_ptr<IWbemClassObject> row;ULONG count=0;
+        const HRESULT hr=rows->Next(1000,1,row.put(),&count);
+        if (FAILED(hr)) winrt::check_hresult(hr);
+        if (!count) return hr==WBEM_S_FALSE ? match : winrt::com_ptr<IWbemClassObject>{};
+        WheelVariant active,instance;
+        if (FAILED(row->Get(L"Active",0,&active.value,nullptr,nullptr)) ||
+            active.value.vt!=VT_BOOL || active.value.boolVal!=VARIANT_TRUE ||
+            FAILED(row->Get(L"InstanceName",0,&instance.value,nullptr,nullptr)) ||
+            instance.value.vt!=VT_BSTR || !instance.value.bstrVal) continue;
+        if (!MatchesMonitorInstance(id,instance.value.bstrVal) ||
+            (exactInstance && _wcsicmp(exactInstance,instance.value.bstrVal)!=0)) continue;
+        if (match) return {}; // Ambiguous monitor; never adjust both.
+        match=std::move(row);
+    }
+    return {};
+}
+static bool StillOnDisplay(WheelCommand const& command,DisplayConfigBrightness::State const& initial) {
+    if (stopping || g_unloading) return false;
+    MONITORINFOEXW info{};info.cbSize=sizeof(info);
+    if (!GetMonitorInfoW(command.monitor,&info) || _wcsicmp(info.szDevice,command.device.c_str())!=0) return false;
+    const auto now=DisplayConfigBrightness::Probe(command.monitor);
+    return now.error==ERROR_SUCCESS && now.external==initial.external &&
+        now.hdrActive==initial.hdrActive && SameTarget(now.target,initial.target);
+}
+static LONG AdjustInternalPanel(WheelCommand const& command,DisplayConfigBrightness::State const& probe) {
+    const auto id=TargetInstanceId(probe.target);
+    if (id.empty()) return ERROR_NOT_SUPPORTED;
+    const auto init=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+    if (FAILED(init)) return init;
+    struct Apartment {~Apartment(){CoUninitialize();}} apartment;
+    try {
+        winrt::com_ptr<IWbemLocator> locator;
+        winrt::check_hresult(CoCreateInstance(CLSID_WbemLocator,nullptr,CLSCTX_INPROC_SERVER,
+            IID_IWbemLocator,locator.put_void()));
+        winrt::com_ptr<IWbemServices> services;
+        WheelBstr ns(L"ROOT\\WMI");
+        winrt::check_hresult(locator->ConnectServer(ns,nullptr,nullptr,nullptr,
+            WBEM_FLAG_CONNECT_USE_MAX_WAIT,nullptr,nullptr,services.put()));
+        winrt::check_hresult(CoSetProxyBlanket(services.get(),RPC_C_AUTHN_WINNT,RPC_C_AUTHZ_NONE,
+            nullptr,RPC_C_AUTHN_LEVEL_CALL,RPC_C_IMP_LEVEL_IMPERSONATE,nullptr,EOAC_NONE));
+        auto row=FindPanelRow(services.get(),L"SELECT * FROM WmiMonitorBrightness",id);
+        if (!row) return ERROR_NOT_SUPPORTED;
+        WheelVariant instance,current,converted;
+        winrt::check_hresult(row->Get(L"InstanceName",0,&instance.value,nullptr,nullptr));
+        winrt::check_hresult(row->Get(L"CurrentBrightness",0,&current.value,nullptr,nullptr));
+        winrt::check_hresult(VariantChangeType(&converted.value,&current.value,0,VT_UI4));
+        if (instance.value.vt!=VT_BSTR || !instance.value.bstrVal || converted.value.ulVal>100)
+            return ERROR_INVALID_DATA;
+        const int percent=WheelAdjustedPercent(static_cast<int>(converted.value.ulVal),command.steps);
+        if (percent==static_cast<int>(converted.value.ulVal)) return ERROR_SUCCESS;
+        auto methods=FindPanelRow(services.get(),L"SELECT * FROM WmiMonitorBrightnessMethods",
+            id,instance.value.bstrVal);
+        if (!methods) return ERROR_NOT_SUPPORTED;
+        WheelVariant path;
+        winrt::check_hresult(methods->Get(L"__RELPATH",0,&path.value,nullptr,nullptr));
+        if (path.value.vt!=VT_BSTR || !path.value.bstrVal) return ERROR_INVALID_DATA;
+        WheelBstr className(L"WmiMonitorBrightnessMethods"), methodName(L"WmiSetBrightness");
+        winrt::com_ptr<IWbemClassObject> klass,signature,inputs;
+        winrt::check_hresult(services->GetObject(className,0,nullptr,klass.put(),nullptr));
+        winrt::check_hresult(klass->GetMethod(methodName,0,signature.put(),nullptr));
+        if (!signature) return ERROR_NOT_SUPPORTED;
+        winrt::check_hresult(signature->SpawnInstance(0,inputs.put()));
+        WheelVariant brightness,timeout;
+        brightness.value.vt=VT_UI1;brightness.value.bVal=static_cast<BYTE>(percent);
+        timeout.value.vt=VT_I4;timeout.value.lVal=0;
+        winrt::check_hresult(inputs->Put(L"Brightness",0,&brightness.value,0));
+        winrt::check_hresult(inputs->Put(L"Timeout",0,&timeout.value,0));
+        // Revalidate after WMI queries: monitor paths and color modes can change
+        // while the input is queued. A laptop panel always uses its backlight.
+        if (!StillOnDisplay(command,probe) || _wcsicmp(TargetInstanceId(probe.target).c_str(),id.c_str())!=0)
+            return ERROR_INVALID_STATE;
+        winrt::com_ptr<IWbemCallResult> call;
+        winrt::check_hresult(services->ExecMethod(path.value.bstrVal,methodName,
+            WBEM_FLAG_RETURN_IMMEDIATELY,nullptr,inputs.get(),nullptr,call.put()));
+        if (!call) return ERROR_INVALID_DATA;
+        winrt::com_ptr<IWbemClassObject> output;
+        const HRESULT result=call->GetResultObject(5000,output.put());
+        if (result==WBEM_S_TIMEDOUT) return ERROR_TIMEOUT;
+        winrt::check_hresult(result);
+        if (!output) return ERROR_INVALID_DATA;
+        WheelVariant returned,status;
+        winrt::check_hresult(output->Get(L"ReturnValue",0,&returned.value,nullptr,nullptr));
+        winrt::check_hresult(VariantChangeType(&status.value,&returned.value,0,VT_UI4));
+        return static_cast<LONG>(status.value.ulVal);
+    } catch (...) {return static_cast<LONG>(winrt::to_hresult());}
+}
+static LONG AdjustDisplayWheel(WheelCommand const& command) {
+    MONITORINFOEXW info{};info.cbSize=sizeof(info);
+    if (!GetMonitorInfoW(command.monitor,&info) || _wcsicmp(info.szDevice,command.device.c_str())!=0)
+        return ERROR_INVALID_MONITOR_HANDLE;
+    const auto probe=DisplayConfigBrightness::Probe(command.monitor);
+    if (probe.error!=ERROR_SUCCESS) return probe.error;
+    if (!probe.external) return AdjustInternalPanel(command,probe);
+    int current=0;
+    LONG error=probe.hdrActive ? DisplayConfigBrightness::Read(probe.target,current) : DdcLevel(command.monitor,current,false);
+    if (error!=ERROR_SUCCESS) return error;
+    int next=WheelAdjustedPercent(current,command.steps);
+    if (next==current) return ERROR_SUCCESS;
+    if (!StillOnDisplay(command,probe)) return ERROR_INVALID_STATE;
+    return probe.hdrActive ? DisplayConfigBrightness::Write(probe.target,next) : DdcLevel(command.monitor,next,true);
+}
+static DWORD WINAPI Worker(void*) {
+    HANDLE events[]{stopEvent,wakeEvent};
+    while(WaitForMultipleObjects(2,events,FALSE,INFINITE)==WAIT_OBJECT_0+1) {
+        for(;;) {
+            if(stopping || WaitForSingleObject(stopEvent,0)==WAIT_OBJECT_0)return 0;
+            HMONITOR monitor=nullptr;std::optional<Command> write;std::optional<WheelCommand> wheel;
+            {std::lock_guard lock(workerMutex);
+                if (!pendingWheel.empty()) {
+                    wheel=std::move(pendingWheel.front());pendingWheel.pop_front();
+                } else {
+                    write=std::exchange(pendingWrite,std::nullopt);
+                    monitor=write ? write->monitor : std::exchange(pendingRead,nullptr);
+                }
+            }
+            if (wheel) {
+                try {
+                    const LONG error=AdjustDisplayWheel(*wheel);
+                    if (error!=ERROR_SUCCESS) Wh_Log(L"Brightness wheel adjustment unavailable: 0x%08lX",error);
+                } catch (...) {Wh_Log(L"Brightness wheel adjustment failed: 0x%08X",winrt::to_hresult());}
+                WaitForSingleObject(stopEvent,50);
+                continue;
+            }
+            if(!monitor)break;
+            auto probe=DisplayConfigBrightness::Probe(monitor);
+            Snapshot result;result.monitor=monitor;result.target=probe.target;
+            result.error=probe.error;result.hdr=probe.hdrActive;result.available=probe.external && probe.error==ERROR_SUCCESS;
+            if(write) {
+                if(probe.error || !probe.external || (!SameTarget(probe.target,write->target) || probe.hdrActive!=write->hdr))result.error=ERROR_INVALID_STATE;
+                else if(!stopping)result.error=probe.hdrActive ? DisplayConfigBrightness::Write(probe.target,write->percent) : DdcLevel(monitor,write->percent,true);
+            }
+            if(result.available && result.error==ERROR_SUCCESS)result.error=probe.hdrActive ? DisplayConfigBrightness::Read(probe.target,result.percent) : DdcLevel(monitor,result.percent,false);
+            if(result.error!=ERROR_SUCCESS)result.available=false;
+            {std::lock_guard lock(workerMutex);result.revision=latest.revision+1;latest=result;}
+            if(write)WaitForSingleObject(stopEvent,50);
+            if(write && result.error)Wh_Log(L"Display brightness write failed: %ld",result.error);
+        }
+    }
+    return 0;
+}
+static bool StartWorker() {
+    std::lock_guard lock(lifecycleMutex);if(stopping)return false;if(worker)return true;
+    stopEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);wakeEvent=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+    if(stopEvent && wakeEvent)worker=CreateThread(nullptr,0,Worker,nullptr,0,nullptr);
+    if(worker)return true;
+    if(stopEvent)CloseHandle(stopEvent);if(wakeEvent)CloseHandle(wakeEvent);stopEvent=wakeEvent=nullptr;return false;
+}
+static void Read(HMONITOR monitor) {
+    if(!monitor || !StartWorker())return;
+    std::lock_guard life(lifecycleMutex);if(stopping || !wakeEvent)return;
+    {std::lock_guard lock(workerMutex);pendingRead=monitor;}SetEvent(wakeEvent);
+}
+static void Write(Snapshot const& state,int percent) {
+    if(!state.available || stopping || !StartWorker())return;
+    std::lock_guard life(lifecycleMutex);if(stopping || !wakeEvent)return;
+    {std::lock_guard lock(workerMutex);pendingWrite=Command{state.monitor,state.target,(std::clamp)(percent,0,100),state.hdr};}
+    SetEvent(wakeEvent);
+}
+static void QueueWheel(HMONITOR monitor,int steps) {
+    if (!monitor || !steps || g_unloading || stopping) return;
+    MONITORINFOEXW info{};info.cbSize=sizeof(info);
+    if (!GetMonitorInfoW(monitor,&info) || !StartWorker()) return;
+    std::lock_guard life(lifecycleMutex);
+    if (stopping || g_unloading || !wakeEvent) return;
+    {
+        std::lock_guard lock(workerMutex);
+        // Preserve direction changes at range boundaries and requests for
+        // distinct displays. Bound the queue during unusually long DDC calls.
+        if (!pendingWheel.empty() && pendingWheel.back().monitor==monitor &&
+            pendingWheel.back().device==info.szDevice &&
+            (pendingWheel.back().steps>0)==(steps>0)) {
+            pendingWheel.back().steps=static_cast<int>((std::clamp)(
+                static_cast<long long>(pendingWheel.back().steps)+steps,-20LL,20LL));
+        } else if (pendingWheel.size()<64) {
+            pendingWheel.push_back({monitor,info.szDevice,(std::clamp)(steps,-20,20)});
+        }
+    }
+    SetEvent(wakeEvent);
+}
+static void StopWorker() {
+    HANDLE thread=nullptr;
+    {std::lock_guard lock(lifecycleMutex);stopping=true;thread=worker;if(stopEvent)SetEvent(stopEvent);}
+    if(thread)WaitForSingleObject(thread,INFINITE);
+    std::lock_guard life(lifecycleMutex);if(worker)CloseHandle(worker);if(stopEvent)CloseHandle(stopEvent);if(wakeEvent)CloseHandle(wakeEvent);
+    worker=stopEvent=wakeEvent=nullptr;
+    std::lock_guard lock(workerMutex);pendingWrite.reset();pendingRead=nullptr;pendingWheel.clear();latest={};
+}
+static wux::FrameworkElement Named(wux::DependencyObject const& root,PCWSTR name,int depth=0) {
+    if(!root || depth>48)return nullptr;
+    if(auto item=root.try_as<wux::FrameworkElement>();item && item.Name()==name)return item;
+    for(int i=0,n=wuxm::VisualTreeHelper::GetChildrenCount(root);i<n;++i)
+        if(auto item=Named(wuxm::VisualTreeHelper::GetChild(root,i),name,depth+1))return item;
+    return nullptr;
+}
+static wuc::Slider FirstSlider(wux::DependencyObject const& root,int depth=0) {
+    if(!root || depth>32)return nullptr;
+    if(auto slider=root.try_as<wuc::Slider>())return slider;
+    for(int i=0,n=wuxm::VisualTreeHelper::GetChildrenCount(root);i<n;++i)
+        if(auto slider=FirstSlider(wuxm::VisualTreeHelper::GetChild(root,i),depth+1))return slider;
+    return nullptr;
+}
+static HWND HostWindow() {
+    HWND host=nullptr;
+    EnumThreadWindows(GetCurrentThreadId(),[](HWND window,LPARAM data)->BOOL {
+        wchar_t name[96]{};GetClassNameW(window,name,ARRAYSIZE(name));
+        if(_wcsicmp(name,L"ControlCenterWindow")==0){*reinterpret_cast<HWND*>(data)=window;return FALSE;}
+        if(_wcsicmp(name,L"Windows.UI.Core.CoreWindow")==0 && IsWindowVisible(window))*reinterpret_cast<HWND*>(data)=window;
+        return TRUE;
+    },reinterpret_cast<LPARAM>(&host));return host;
+}
+struct Property {
+    wux::FrameworkElement owner{nullptr};wux::DependencyProperty property{nullptr};
+    wf::IInspectable local{nullptr};wux::Data::BindingBase binding{nullptr};
+    Property(wux::FrameworkElement const& element,wux::DependencyProperty const& key):owner(element),property(key) {
+        local=owner.ReadLocalValue(key);if(auto expression=owner.GetBindingExpression(key))binding=expression.ParentBinding();
+    }
+    void Restore(){if(binding)owner.SetBinding(property,binding);else if(local==wux::DependencyProperty::UnsetValue())owner.ClearValue(property);else owner.SetValue(property,local);}
+};
+// Use the installed Control Center types and its own composition asset. The
+// native AsyncSlider owns wheel/drag/keyboard timing; no copied Windows assets.
+namespace mux=winrt::Microsoft::UI::Xaml::Controls;
+static wf::IActivationFactory NativeFactory(HMODULE module,PCWSTR name) {
+    using Get=HRESULT(WINAPI*)(void*,void**);
+    auto get=reinterpret_cast<Get>(GetProcAddress(module,"DllGetActivationFactory"));
+    if(!get)throw winrt::hresult_error(E_NOINTERFACE);
+    wf::IActivationFactory factory{nullptr};winrt::hstring type(name);
+    winrt::check_hresult(get(winrt::get_abi(type),winrt::put_abi(factory)));return factory;
+}
+struct View : std::enable_shared_from_this<View> {
+    winrt::weak_ref<wux::FrameworkElement> root;
+    winrt::Windows::UI::Core::CoreDispatcher dispatcher{nullptr};DWORD thread=0;
+    wuc::Grid wrapper{nullptr},row{nullptr};wuc::Slider slider{nullptr};
+    wux::FrameworkElement group{nullptr};std::vector<Property> saved;
+    winrt::weak_ref<wuc::Panel> originalParent;uint32_t originalIndex=0;
+    std::optional<Property> hiddenNative;
+    wux::DispatcherTimer timer{nullptr};std::vector<std::function<void()>> revokers,rowRevokers;
+    wuxmk::IXamlMember asyncValue{nullptr};mux::AnimatedIcon brightnessPlayer{nullptr};
+    mux::IAnimatedIconStatics iconStates{nullptr};
+    wuc::Button iconButton{nullptr};
+    Snapshot current;HMONITOR monitor=nullptr;ULONGLONG lastRead=0,lastUser=0,seen=0;bool updating=false,removed=false;
+    ULONGLONG fastUntil=0,lastMixerCheck=0;
+    bool presented=false;
+    bool NativeAvailable(wux::FrameworkElement const& view) {
+        auto content=Named(view,L"BrightnessPlayer");wux::FrameworkElement nativeRow{nullptr};
+        for(auto parent=content;parent;parent=wuxm::VisualTreeHelper::GetParent(parent).try_as<wux::FrameworkElement>())
+            if(parent.try_as<wuc::GridViewItem>()){nativeRow=parent;break;}
+        if(!nativeRow)return false;
+        auto native=FirstSlider(nativeRow);
+        if(!native || !native.IsEnabled() || native.Maximum()<=native.Minimum() || native.Visibility()!=wux::Visibility::Visible)return false;
+        for(auto p=native.as<wux::FrameworkElement>();p;p=wuxm::VisualTreeHelper::GetParent(p).try_as<wux::FrameworkElement>()) {
+            if(p.Visibility()!=wux::Visibility::Visible && (!hiddenNative || hiddenNative->owner!=p))return false;
+            if(auto control=p.try_as<wuc::Control>();control && !control.IsEnabled())return false;
+            if(p==nativeRow)return true;
+        }
+        return false;
+    }
+    void RestoreHidden(){if(hiddenNative){try{hiddenNative->Restore();}catch(...){}hiddenNative.reset();}}
+    bool Install(wux::FrameworkElement const& view) {
+        if(wrapper)return true;
+        group=Named(view,L"SlidersGroup");if(!group)return false;
+        auto parent=wuxm::VisualTreeHelper::GetParent(group).try_as<wuc::Panel>();if(!parent){group=nullptr;return false;}
+        uint32_t index=0;if(!parent.Children().IndexOf(group,index)){group=nullptr;return false;}
+        originalParent=winrt::make_weak(parent);originalIndex=index;
+        bool complete=false;
+        struct Rollback {View& view;bool& complete;~Rollback(){if(!complete)try{view.RemoveRow();}catch(...){}}} rollback{*this,complete};
+        wrapper=wuc::Grid();wrapper.Name(L"SeparateTrayHdrBrightnessContainer");
+        for(int i=0;i<2;++i){wuc::RowDefinition def;def.Height({0,wux::GridUnitType::Auto});wrapper.RowDefinitions().Append(def);}
+        row=wuxmk::XamlReader::Load(LR"BRIGHTNESS(
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Name="SeparateTrayHdrBrightnessRow" Height="44" Margin="12,16,14,-8" Visibility="Collapsed">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition/></Grid.ColumnDefinitions>
+  <Button Name="SeparateTrayBrightnessIcon" Width="40" Height="40" Padding="0" BorderThickness="0" Background="Transparent" IsTabStop="False" AutomationProperties.AccessibilityView="Raw" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <Button.Style>
+      <Style TargetType="Button">
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </Button.Style>
+    <FontIcon FontFamily="Segoe Fluent Icons" FontSize="20" Glyph="&#xE706;"/>
+  </Button>
+  <Slider Name="SeparateTrayHdrSdrBrightnessSlider" Grid.Column="1" Height="40" Margin="4,0,44,0" Padding="0" Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10" VerticalAlignment="Center" IsThumbToolTipEnabled="True"/>
+</Grid>)BRIGHTNESS").as<wuc::Grid>();
+        slider=row.FindName(L"SeparateTrayHdrSdrBrightnessSlider").as<wuc::Slider>();
+        iconButton=row.FindName(L"SeparateTrayBrightnessIcon").as<wuc::Button>();
+        TryNativeSlider();
+        const auto label=LocalizedText(L"Brightness");
+        wuxa::AutomationProperties::SetName(slider,label);
+        wuxa::AutomationProperties::SetAutomationId(slider,L"SeparateTrayHdrSdrBrightnessSlider");
+        wuc::ToolTipService::SetToolTip(row,winrt::box_value(label));
+        for(auto key:{wuc::Grid::RowProperty(),wuc::Grid::ColumnProperty(),wuc::Grid::RowSpanProperty(),wuc::Grid::ColumnSpanProperty(),
+                     wux::FrameworkElement::MarginProperty()}) {
+            saved.emplace_back(group,key);wrapper.SetValue(key,group.GetValue(key));
+        }
+        parent.Children().RemoveAt(index);wuc::Grid::SetRow(row,0);wuc::Grid::SetRow(group,1);wuc::Grid::SetColumn(group,0);
+        wuc::Grid::SetRowSpan(group,1);wuc::Grid::SetColumnSpan(group,1);group.Margin({0});
+        wrapper.Children().Append(row);wrapper.Children().Append(group);parent.Children().InsertAt(index,wrapper);
+        auto weak=weak_from_this();auto token=slider.ValueChanged([weak](auto const&,auto const&) {
+            if(auto self=weak.lock())try {
+                self->RefreshBrightnessVisual();
+                if(self->updating || self->removed || stopping || !self->current.available)return;
+                int percent=static_cast<int>(std::lround(self->slider.Value()));self->lastUser=GetTickCount64();
+                Write(self->current,percent);
+            }catch(...){Wh_Log(L"Display brightness input failed: %08X",winrt::to_hresult());}
+        });
+        rowRevokers.push_back([source=winrt::make_weak(slider),token]{if(auto s=source.get())s.ValueChanged(token);});
+        if(!asyncValue)rowRevokers.push_back(AttachSliderWheel(row,slider));
+        complete=true;
+        return true;
+    }
+    // Control Center may scope these to the page or the application.
+    wf::IInspectable Resource(PCWSTR name) const {
+        try {
+            auto key=winrt::box_value(name);
+            for(auto p=group;p;p=wuxm::VisualTreeHelper::GetParent(p).try_as<wux::FrameworkElement>())
+                if(auto value=p.Resources().TryLookup(key))return value;
+            if(auto app=wux::Application::Current())return app.Resources().TryLookup(key);
+        }catch(...){}
+        return nullptr;
+    }
+    void TryNativeSlider() {
+        auto module=GetModuleHandleW(L"ControlCenter.dll");if(!module)return;
+        try {
+            auto provider=NativeFactory(module,L"ControlCenter.XamlMetaDataProvider").ActivateInstance<wuxmk::IXamlMetadataProvider>();
+            auto type=provider.GetXamlType(L"ControlCenter.AsyncSlider");
+            auto control=type.ActivateInstance().as<wuc::Slider>();auto member=type.GetMember(L"AsyncValue");
+            if(!member)throw winrt::hresult_error(E_NOINTERFACE);
+            control.Name(slider.Name());control.Minimum(0);control.Maximum(100);control.StepFrequency(1);
+            control.SmallChange(1);control.LargeChange(10);control.VerticalAlignment(slider.VerticalAlignment());
+            control.Height(slider.Height());control.Margin(slider.Margin());control.Padding({0});
+            control.IsThumbToolTipEnabled(true);wuc::Grid::SetColumn(control,1);
+            uint32_t index;if(!row.Children().IndexOf(slider,index))return;
+            row.Children().RemoveAt(index);row.Children().InsertAt(index,control);slider=control;asyncValue=member;
+            Wh_Log(L"Brightness uses Windows ControlCenter.AsyncSlider");
+        }catch(...){Wh_Log(L"Native brightness slider unavailable: %08X",winrt::to_hresult());}
+        try {
+            wchar_t windows[MAX_PATH]{};GetWindowsDirectoryW(windows,ARRAYSIZE(windows));
+            const auto path=std::wstring(windows)+L"\\SystemApps\\Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe\\Microsoft.UI.Xaml.dll";
+            auto winui=GetModuleHandleW(path.c_str());if(!winui)throw winrt::hresult_error(E_NOINTERFACE);
+            wf::IInspectable inner{nullptr};
+            auto source=NativeFactory(module,L"ControlCenter.QA_Brightness").ActivateInstance<mux::IAnimatedVisualSource2>();
+            if(!source.Markers().HasKey(L"Brightness_at_0") || !source.Markers().HasKey(L"Brightness_at_100"))throw winrt::hresult_error(E_NOTIMPL);
+            auto factory=NativeFactory(winui,L"Microsoft.UI.Xaml.Controls.AnimatedIcon");
+            auto player=factory.as<mux::IAnimatedIconFactory>().CreateInstance(nullptr,inner);
+            auto states=factory.as<mux::IAnimatedIconStatics>();
+            player.MirroredWhenRightToLeft(false);
+            player.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            player.VerticalAlignment(wux::VerticalAlignment::Center);
+            // An unresolved BrightnessIconSize binding leaves the icon auto-sized inside its 40 DIP button.
+            player.MaxWidth(20);player.MaxHeight(20);player.Width(20);player.Height(20);
+            wuxa::AutomationProperties::SetAccessibilityView(player,wuxa::Peers::AccessibilityView::Raw);
+            if(auto scaling=Resource(L"IconScalingController"))try {
+                for(auto property:{wux::FrameworkElement::WidthProperty(),wux::FrameworkElement::HeightProperty()}) {
+                    wux::Data::Binding binding;
+                    binding.Source(scaling);binding.Path(wux::PropertyPath(L"BrightnessIconSize"));
+                    player.SetBinding(property,binding);
+                }
+            }catch(...){player.Width(20);player.Height(20);}
+            player.Source(source);
+            states.SetState(player,L"0");
+            iconButton.Content(player);
+            brightnessPlayer=player;iconStates=states;
+            Wh_Log(L"Brightness uses Control Center's animated icon");
+        }catch(...){Wh_Log(L"Native brightness animation unavailable: %08X",winrt::to_hresult());}
+        try {
+            if(auto style=Resource(L"BrightnessIconButtonStyle").try_as<wux::Style>()) {
+                iconButton.Style(style);
+                iconButton.ClearValue(wuc::Control::BorderThicknessProperty());
+            }
+        }catch(...){}
+    }
+    void RefreshBrightnessVisual() {
+        // AnimatedIcon propagates its own inherited foreground to QA_Brightness.
+        // AsyncSlider.Foreground is the accent brush for the filled rail.
+        if(!brightnessPlayer || !iconStates)return;
+        try {
+            auto state=winrt::to_hstring((std::clamp)(slider.Value()/100.,0.,1.));
+            if(iconStates.GetState(brightnessPlayer)!=state)iconStates.SetState(brightnessPlayer,state);
+        }catch(...){Wh_Log(L"Brightness animation state failed: %08X",winrt::to_hresult());}
+    }
+    // A freshly reparented SlidersGroup may not have been arranged yet.
+    // Never paint the default XAML slider while waiting for the real template.
+    bool AlignNative(wux::FrameworkElement const& view) {
+        auto volumeButton=Named(group,L"VolumeL2Button");
+        auto volumeRow=volumeButton ? wuxm::VisualTreeHelper::GetParent(volumeButton) : group;
+        auto native=FirstSlider(volumeRow);
+        if(!native || native.ActualWidth()<=0 || native.ActualHeight()<=0 ||
+           group.ActualWidth()<=0 || wrapper.ActualWidth()<=0 || !native.Template())return false;
+        auto item=native.as<wux::FrameworkElement>();
+        for(auto parent=item;parent && parent!=group;parent=wuxm::VisualTreeHelper::GetParent(parent).try_as<wux::FrameworkElement>())
+            if(parent.try_as<wuc::GridViewItem>()){item=parent;break;}
+        // Keep the group's own top inset and bottom padding exactly once.
+        // Native item height 44 + 4 above and below gives a 52 DIP pitch.
+        auto start=native.TransformToVisual(group).TransformPoint({0,0});
+        if(item!=native && item.ActualHeight()>0) {
+            auto origin=item.TransformToVisual(group).TransformPoint({0,0});
+            auto margin=item.Margin();
+            double right=std::max(0.,group.ActualWidth()-origin.X-item.ActualWidth());
+            row.Height(item.ActualHeight());
+            double top=origin.Y;
+            if(auto stack=wuxm::VisualTreeHelper::GetParent(item).try_as<wuc::ItemsStackPanel>())
+                top=stack.TransformToVisual(group).TransformPoint({0,0}).Y+margin.Top;
+            row.Margin({origin.X,top,right,margin.Top+margin.Bottom-top});
+        }
+        auto bounds=row.Margin();
+        double leading=std::max(0.,start.X-bounds.Left-native.Margin().Left);
+        double trailing=std::max(0.,group.ActualWidth()-bounds.Right-start.X-native.ActualWidth());
+        row.ColumnDefinitions().GetAt(0).Width({leading,wux::GridUnitType::Pixel});
+        slider.Margin({native.Margin().Left,0,trailing,0});
+        if(native.ActualHeight()>0)slider.Height(native.ActualHeight());
+        auto appearance=native;
+        auto brightness=Named(view,L"BrightnessPlayer");
+        for(auto parent=brightness;parent;parent=wuxm::VisualTreeHelper::GetParent(parent).try_as<wux::FrameworkElement>())
+            if(parent.try_as<wuc::GridViewItem>()){if(auto existing=FirstSlider(parent);existing && existing.Template())appearance=existing;break;}
+        if(appearance.Style() && slider.Style()!=appearance.Style())slider.Style(appearance.Style());
+        if(slider.Template()!=appearance.Template())slider.Template(appearance.Template());
+        slider.StepFrequency(appearance.StepFrequency());slider.SmallChange(appearance.SmallChange());slider.LargeChange(appearance.LargeChange());
+        iconButton.IsEnabled(slider.IsEnabled());
+        if(auto host=group.try_as<wuc::Control>();host && host.Foreground() && iconButton.Foreground()!=host.Foreground())
+            iconButton.Foreground(host.Foreground());
+        RefreshBrightnessVisual();
+        return true;
+    }
+    void HideRow() {
+        presented=false;
+        if(row)row.Visibility(wux::Visibility::Collapsed);
+        RestoreHidden();
+    }
+    // Let XAML finish Connect/Loaded before changing the visual tree. Use the
+    // existing UI timer for a bounded startup burst, never for monitor I/O.
+    void Wake() {
+        if(stopping || removed || !timer)return;
+        if(enabled && !presented && !fastUntil) {
+            fastUntil=GetTickCount64()+1000;
+            timer.Interval(std::chrono::milliseconds(1));
+        }
+        if(!timer.IsEnabled())timer.Start();
+    }
+    void Poll() {
+        if(stopping || removed || !ObserveControls())return;
+        auto view=root.get();if(!view || !view.IsLoaded())return;
+        HWND host=HostWindow();if(!host || !IsWindowVisible(host))return;
+        DWORD cloaked=0;if(SUCCEEDED(DwmGetWindowAttribute(host,DWMWA_CLOAKED,&cloaked,sizeof(cloaked))) && cloaked)return;
+        const auto now=GetTickCount64();
+        // Keep the mixer tree walk at its normal cadence during startup.
+        if(!lastMixerCheck || now-lastMixerCheck>=400) {
+            lastMixerCheck=now;
+            SoundOutputMasterVolume::RecoverMixer(view);
+        }
+        if(!enabled)return;
+        if(NativeAvailable(view)){
+            HideRow();fastUntil=0;
+            return;
+        }
+        HMONITOR next=MonitorFromWindow(host,MONITOR_DEFAULTTONEAREST);
+        if(next!=monitor){
+            monitor=next;lastRead=lastUser=seen=0;HideRow();current={};
+            fastUntil=now+1000;
+        }
+        if(!lastRead || (now-lastRead>=2000 && now-lastUser>=1000)){lastRead=now;Read(monitor);}
+        auto state=Latest();if(state.monitor!=monitor)return;
+        if(!state.available){HideRow();current=state;fastUntil=0;return;}
+        if(!Install(view))return;
+        current=state;
+        if(!presented) {
+            // Measure the wrapper with the new row still collapsed. This lets
+            // the volume slider supply the final margins and thumb template.
+            if(wrapper.ActualWidth()<=0)wrapper.UpdateLayout();
+            if(removed || !row)return;
+        }
+        if(!AlignNative(view)) {
+            if(!presented)HideRow();
+            return;
+        }
+        auto content=Named(view,L"BrightnessPlayer");
+        for(auto p=content;p;p=wuxm::VisualTreeHelper::GetParent(p).try_as<wux::FrameworkElement>())
+            if(p.try_as<wuc::GridViewItem>()) {
+                if(!hiddenNative){hiddenNative.emplace(p,wux::UIElement::VisibilityProperty());p.Visibility(wux::Visibility::Collapsed);}break;
+            }
+        if(!presented || (state.revision!=seen && now-lastUser>500 && !IsSliderWheelActive(slider))) {
+            updating=true;
+            try {
+                if(asyncValue)asyncValue.SetValue(slider,winrt::box_value(double(state.percent)));
+                // AsyncSlider can defer publishing its Value until Loaded.
+                if(!asyncValue || (!presented && slider.Value()!=state.percent))slider.Value(state.percent);
+            } catch(...) {updating=false;throw;}
+            updating=false;seen=state.revision;RefreshBrightnessVisual();
+            const auto text=state.hdr ? std::to_wstring(80+state.percent*4)+L" nits" : std::to_wstring(state.percent)+L"%";
+            wuxa::AutomationProperties::SetName(slider,LocalizedText(state.hdr ? L"SDR content brightness (HDR)" : L"Brightness"));
+            wuxa::AutomationProperties::SetItemStatus(slider,text);
+            wuc::ToolTipService::SetToolTip(slider,winrt::box_value(text));
+        }
+        if(!presented) {
+            row.Opacity(0);
+            row.IsHitTestVisible(false);
+            row.Visibility(wux::Visibility::Visible);
+            slider.ApplyTemplate();
+            wrapper.UpdateLayout();
+            if(removed || !row)return;
+            if(slider.ActualWidth()<=0 || slider.ActualHeight()<=0 ||
+               !wuxm::VisualTreeHelper::GetChildrenCount(slider)) {
+                HideRow();
+                return;
+            }
+            // Some builds finish the thumb and AnimatedIcon on Loaded. Give
+            // them a layout turn without painting an intermediate frame.
+            if(now<fastUntil) {
+                auto thumb=Named(slider,L"HorizontalThumb");
+                if((thumb && (thumb.ActualWidth()<=0 || thumb.ActualHeight()<=0)) ||
+                   (brightnessPlayer && (brightnessPlayer.ActualWidth()<=0 ||
+                                         brightnessPlayer.ActualHeight()<=0)))return;
+            }
+            RefreshBrightnessVisual();
+            row.IsHitTestVisible(true);
+            row.Opacity(1);
+            presented=true;fastUntil=0;
+        }
+    }
+    void Tick() {
+        try {Poll();}catch(...) {
+            if(!presented)try{HideRow();}catch(...){}
+            Wh_Log(L"Display brightness layout failed: %08X",winrt::to_hresult());
+        }
+        if(removed || stopping || !timer)return;
+        if(GetTickCount64()>=fastUntil)fastUntil=0;
+        const auto interval=std::chrono::milliseconds(fastUntil ? 16 : 400);
+        if(timer.Interval()!=interval)timer.Interval(interval);
+    }
+    void Attach(wux::FrameworkElement const& view) {
+        root=winrt::make_weak(view);dispatcher=view.Dispatcher();thread=GetCurrentThreadId();
+        timer=wux::DispatcherTimer();timer.Interval(std::chrono::milliseconds(400));
+        auto weak=weak_from_this();auto tick=timer.Tick([weak](auto const&,auto const&){if(auto self=weak.lock())self->Tick();});
+        revokers.push_back([source=winrt::make_weak(timer),tick]{if(auto t=source.get())t.Tick(tick);});
+        auto loaded=view.Loaded([weak](auto const&,auto const&){if(auto self=weak.lock())if(!stopping && !self->removed){self->lastRead=0;self->Wake();}});
+        revokers.push_back([source=winrt::make_weak(view),loaded]{if(auto v=source.get())v.Loaded(loaded);});
+        auto unloaded=view.Unloaded([weak](auto const&,auto const&){if(auto self=weak.lock())try{self->timer.Stop();self->RemoveRow();}catch(...){}});
+        revokers.push_back([source=winrt::make_weak(view),unloaded]{if(auto v=source.get())v.Unloaded(unloaded);});
+        if(view.IsLoaded())Wake();
+    }
+    void RemoveRow() {
+        presented=false;fastUntil=0;lastMixerCheck=lastUser=seen=0;current={};
+        RevokeEvents(rowRevokers);RestoreHidden();
+        if(wrapper && group) {
+            auto parent=originalParent.get();uint32_t index=originalIndex;
+            if(wuxm::VisualTreeHelper::GetParent(group)==wrapper)wrapper.Children().Clear();
+            if(parent && parent.Children().IndexOf(wrapper,index))parent.Children().RemoveAt(index);
+            for(auto& property:saved)property.Restore();
+            if(parent && !wuxm::VisualTreeHelper::GetParent(group))parent.Children().InsertAt(std::min(index,parent.Children().Size()),group);
+        }
+        saved.clear();group=nullptr;wrapper=nullptr;row=nullptr;asyncValue=nullptr;brightnessPlayer=nullptr;iconStates=nullptr;iconButton=nullptr;slider=nullptr;originalParent={};
+    }
+    void Remove() {
+        removed=true;try{timer.Stop();}catch(...){}RevokeEvents(revokers);RemoveRow();timer=nullptr;
+    }
+};
+static std::mutex viewsMutex;
+[[clang::no_destroy]] static std::vector<std::shared_ptr<View>> views;
+static void Observe(wux::FrameworkElement const& element,bool focused) {
+    if(!ObserveControls() || stopping)return;
+    std::lock_guard lock(viewsMutex);
+    std::erase_if(views,[](auto const& view){if(view->thread!=GetCurrentThreadId())return false;
+        if(view->removed || !view->root.get()){view->Remove();return true;}return false;});
+    for(auto const& view:views)if(view->thread==GetCurrentThreadId() && view->root.get()==element) {
+        if(focused && element.IsLoaded())view->Wake();
+        return;
+    }
+    auto view=std::make_shared<View>();view->Attach(element);views.push_back(view);
+}
+using FocusFn=HRESULT(WINAPI*)(void*,void*);
+using ConnectFn=HRESULT(WINAPI*)(void*,int,void*);
+static FocusFn focusOriginal=nullptr;static ConnectFn connectOriginal=nullptr;
+static std::atomic<bool> hooksAttempted{false};
+static void Discover(void* object,bool focused=false) noexcept {
+    if(stopping || !ObserveControls() || !object)return;
+    try {wux::FrameworkElement element{nullptr};
+        if(SUCCEEDED(static_cast<::IUnknown*>(object)->QueryInterface(winrt::guid_of<wux::FrameworkElement>(),winrt::put_abi(element))) && element)
+            Observe(element,focused);
+    }catch(...){Wh_Log(L"Display brightness discovery failed: %08X",winrt::to_hresult());}
+}
+static HRESULT WINAPI FocusHook(void* self,void* args){auto result=focusOriginal(self,args);Discover(self,true);return result;}
+static HRESULT WINAPI ConnectHook(void* self,int id,void* target){auto result=connectOriginal(self,id,target);Discover(self);return result;}
+static void HookModule(HMODULE module,bool apply) {
+    if(!module || module!=GetModuleHandleW(L"ControlCenter.dll") || stopping || !ObserveControls() || hooksAttempted.exchange(true))return;
+    WindhawkUtils::SYMBOL_HOOK controlCenterDllHooks[]{
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::ControlCenterView,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnGotFocus(void *))"},&focusOriginal,FocusHook},
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::ControlCenterView,struct winrt::Windows::UI::Xaml::Markup::IComponentConnector>::Connect(int,void *))"},&connectOriginal,ConnectHook},
+    };
+    bool ok=WindhawkUtils::HookSymbols(module,controlCenterDllHooks,ARRAYSIZE(controlCenterDllHooks));
+    if(ok && apply)ok=Wh_ApplyHookOperations();
+    Wh_Log(L"Control Center brightness discovery: %s",ok ? L"ready" : L"unavailable");
+}
+static void Uninit() {
+    StopWorker();std::vector<std::shared_ptr<View>> pending;
+    {std::lock_guard lock(viewsMutex);pending.swap(views);}
+    for(auto const& view:pending) {
+        bool removed=false;
+        try{removed=view->dispatcher.TryRunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal,[view]{view->Remove();}).get();}catch(...){}
+        try{view->dispatcher.TryRunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Low,[]{}).get();}catch(...){}
+        if(!removed){(void)new std::shared_ptr<View>(view);Wh_Log(L"Display brightness dispatcher unavailable; retained affine references");}
+    }
+}
+} // namespace DisplayBrightness
+
+
 // Sound Output Master Volume, by Asteski, imported from version 0.2.6.
 // Distributed under GPL-3.0. The glyph size is fixed at 16 pixels.
 namespace SoundOutputMasterVolume {
@@ -8916,9 +12855,35 @@ using winrt::Windows::UI::Core::CoreDispatcherPriority;
 
 static std::atomic<bool> g_stopping = false;
 static constexpr int kGlyphSize = 16;
+namespace mux = winrt::Microsoft::UI::Xaml::Controls;
 static std::atomic<bool> g_enabled = false;
+static bool g_legacyMixerIcons = false;
+
+// Only settings which change controls in the shell host need a reload.
+// In particular, the device-following tray glyph is owned by Explorer.
+// Reloading this host while the mixer is open removes its row, and Windows
+// may reuse the page without activating a new VolumeMixerList.
+struct HostSettings {
+    bool master, legacy, brightness, disableDismissal;
+    bool operator==(const HostSettings&) const = default;
+};
+static HostSettings ReadHostSettings() {
+    const bool master=Wh_GetIntSetting(L"sound.showMasterVolumeInOutputPicker")!=0;
+    return {master, master && Wh_GetIntSetting(L"sound.legacyMixerIcons")!=0,
+            Wh_GetIntSetting(L"controlCenter.showDisplayBrightness")!=0,
+            Wh_GetIntSetting(L"advanced.disableFlyoutDismissal")!=0};
+}
+static HostSettings g_hostSettings{};
 static void LoadSettings() {
-    g_enabled = Wh_GetIntSetting(L"sound.showMasterVolumeInOutputPicker") != 0;
+    g_hostSettings=ReadHostSettings();
+    g_disableFlyoutDismissal=g_hostSettings.disableDismissal;
+    g_enabled=g_hostSettings.master;
+    g_legacyMixerIcons=g_hostSettings.legacy;
+    DisplayBrightness::enabled=g_hostSettings.brightness;
+}
+static bool NeedsReload() noexcept {
+    try { return g_hostSettings!=ReadHostSettings(); }
+    catch (...) { return true; }
 }
 
 // One MTA service owns all Core Audio registrations for this process.
@@ -8926,7 +12891,12 @@ static void LoadSettings() {
 // interfaces, so a dead XAML dispatcher cannot prevent audio cleanup.
 struct MasterRow;
 static void NotifyAudioRows();
-struct AudioSnapshot { bool available = false; float level = 0; bool muted = false; };
+struct AudioSnapshot {
+    bool available = false;
+    float level = 0;
+    bool muted = false;
+    wchar_t deviceGlyph = L'\xE767';
+};
 struct AudioCommand { bool toggleMute; float level; };
 static std::mutex g_audioLifecycleMutex, g_audioDataMutex;
 static AudioSnapshot g_audioSnapshot;
@@ -8987,6 +12957,7 @@ static DWORD WINAPI AudioServiceThread(void*) {
             volumeRegistered = false;
             volume = nullptr;
         };
+        wchar_t deviceGlyph = L'\xE767';
         auto bind = [&] {
             unbind();
             try {
@@ -9000,7 +12971,13 @@ static DWORD WINAPI AudioServiceThread(void*) {
                 winrt::check_hresult(enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, device.put()));
                 winrt::check_hresult(device->Activate(__uuidof(IAudioEndpointVolume),
                     CLSCTX_INPROC_SERVER, nullptr, volume.put_void()));
-                winrt::check_hresult(volume->RegisterControlChangeNotify(observer.get()));
+                if (g_legacyMixerIcons) {
+                    SoundState output{};
+                    output.outputFormFactor = GetAudioEndpointFormFactor(device.get());
+                    output.outputName = GetAudioEndpointFriendlyName(device.get());
+                    deviceGlyph = GetSoundOutputDeviceGlyph(output).c_str()[0];
+                }
+                    winrt::check_hresult(volume->RegisterControlChangeNotify(observer.get()));
                 volumeRegistered = true;
             } catch (...) {
                 volume = nullptr;
@@ -9010,6 +12987,7 @@ static DWORD WINAPI AudioServiceThread(void*) {
         };
         auto publish = [&] {
             AudioSnapshot snapshot;
+            snapshot.deviceGlyph = deviceGlyph;
             if (volume) {
                 BOOL muted = FALSE;
                 snapshot.available = SUCCEEDED(volume->GetMasterVolumeLevelScalar(&snapshot.level)) &&
@@ -9111,29 +13089,183 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
     controls::Grid row{nullptr}, wrapper{nullptr};
     controls::Panel parent{nullptr};
     xaml::FrameworkElement list{nullptr};
-    controls::Button mute{nullptr};
+    controls::Primitives::ToggleButton mute{nullptr};
+    mux::AnimatedIcon player{nullptr};
+    mux::IAnimatedIconStatics iconStates{nullptr};
+    controls::FontIcon systemIcon{nullptr}, muteBadge{nullptr};
+    struct SessionGlyph {
+        winrt::weak_ref<controls::FontIcon> slot;
+        xaml::Data::BindingBase original;
+    };
+    std::vector<SessionGlyph> sessionGlyphs;
+    foundation::IInspectable systemSession{nullptr};
+    winrt::event_token containerChanging{}, mixerLoading{};
+    winrt::event_token layoutUpdated{};
+    bool nativeStyle = false, syncingTemplate = false;
+    wchar_t fallbackGlyph = 0;
     controls::FontIcon glyph{nullptr};
     controls::Slider slider{nullptr};
+    std::function<void()> wheelCleanup;
     bool listening = false;
     winrt::event_token clicked{}, changed{}, loaded{}, unloaded{};
-    winrt::event_token entered{}, exited{}, themeChanged{};
     int oldRow{}, oldColumn{}, oldRowSpan{}, oldColumnSpan{};
     bool updating = false;
     bool hasMuteState = false, lastMuted = false;
     ULONGLONG localizationGeneration = 0;
-    bool hovering = false;
-
-
-    void UpdateHighlight() noexcept {
+    void LoadVolumeAnimation() noexcept {
+        if (g_legacyMixerIcons) return;
         try {
-            auto color = winrt::Windows::UI::Colors::Transparent();
-            if (hovering) {
-                color = mute.ActualTheme() == xaml::ElementTheme::Light
-                    ? winrt::Windows::UI::Color{255, 233, 233, 233}
-                    : winrt::Windows::UI::Color{255, 49, 49, 49};
+            auto cc = GetModuleHandleW(L"ControlCenter.dll");
+            if (!cc) cc = GetModuleHandleW(L"Windows.UI.ControlCenter.dll");
+            wchar_t windows[MAX_PATH]{};
+            GetWindowsDirectoryW(windows, ARRAYSIZE(windows));
+            auto path = std::wstring(windows) +
+                L"\\SystemApps\\Microsoft.UI.Xaml.CBS_8wekyb3d8bbwe\\Microsoft.UI.Xaml.dll";
+            auto winui = GetModuleHandleW(path.c_str());
+            if (!cc || !winui) return;
+            auto source = DisplayBrightness::NativeFactory(cc, L"ControlCenter.QA_Volume")
+                              .ActivateInstance<mux::IAnimatedVisualSource2>();
+            if (!source.Markers().HasKey(L"MuteToVolume_01_Start")) return;
+            auto factory = DisplayBrightness::NativeFactory(winui, L"Microsoft.UI.Xaml.Controls.AnimatedIcon");
+            foundation::IInspectable inner{nullptr};
+            auto icon = factory.as<mux::IAnimatedIconFactory>().CreateInstance(nullptr, inner);
+            iconStates = factory.as<mux::IAnimatedIconStatics>();
+            icon.Name(L"SoundOutputMasterAnimation");
+            icon.MirroredWhenRightToLeft(false);
+            icon.Width(kGlyphSize);
+            icon.Height(kGlyphSize);
+            icon.HorizontalAlignment(xaml::HorizontalAlignment::Center);
+            icon.VerticalAlignment(xaml::VerticalAlignment::Center);
+            automation::AutomationProperties::SetAccessibilityView(icon, automation::Peers::AccessibilityView::Raw);
+            icon.Source(source);
+            player = icon;
+        } catch (...) { Wh_Log(L"Volume animation unavailable: %08X", winrt::to_hresult()); }
+    }
+
+    void UpdateIcon(bool muted, float level) {
+        if (g_legacyMixerIcons) {
+            // The original IconGlyph binding follows the endpoint on the master button.
+            if (systemIcon && !glyph.Glyph().empty()) return;
+            winrt::hstring value;
+            if (value.empty() && fallbackGlyph) value = winrt::hstring(&fallbackGlyph, 1);
+            if (!value.empty() && glyph.Glyph() != value) glyph.Glyph(value);
+            return;
+        }
+        if (player) {
+            try {
+                auto state = muted ? L"Mute" : level <= 0 ? L"Volume_00" :
+                             level <= .33f ? L"Volume_01" :
+                             level <= .66f ? L"Volume_33" : L"Volume_66";
+                if (iconStates.GetState(player) != state) iconStates.SetState(player, state);
+                if (mute.Content() != player) mute.Content(player);
+                return;
+            } catch (...) {
+                player = nullptr;
+                mute.Content(glyph);
             }
-            mute.Background(media::SolidColorBrush(color));
-        } catch (...) { Wh_Log(L"Hover update failed: %08X", winrt::to_hresult()); }
+        }
+        glyph.Glyph(muted ? L"\xE74F" : level == 0 ? L"\xE992" :
+                    level <= .33f ? L"\xE993" : level <= .66f ? L"\xE994" : L"\xE995");
+    }
+
+    void ResetMasterBinding() {
+        systemIcon = nullptr;
+        systemSession = nullptr;
+        glyph.ClearValue(controls::FontIcon::GlyphProperty());
+        if (fallbackGlyph) glyph.Glyph(winrt::hstring(&fallbackGlyph, 1));
+    }
+
+    void RestoreSystemIcon() {
+        for (auto& saved : sessionGlyphs) try {
+            if (auto icon=saved.slot.get(); icon && icon.Glyph()==L"\xE7F3" &&
+                !icon.GetBindingExpression(controls::FontIcon::GlyphProperty()))
+                icon.SetBinding(controls::FontIcon::GlyphProperty(),saved.original);
+        } catch (...) { Wh_Log(L"Mixer binding restore failed: %08X",winrt::to_hresult()); }
+        sessionGlyphs.clear();
+        if (systemIcon) ResetMasterBinding();
+    }
+
+    void PrepareSessionGlyph(controls::FontIcon const& icon) {
+        // IconGlyph can be empty or collapsed while Windows is resolving
+        // sessions. Prepare its template slot before that first notification.
+        // Leave ShowIconGlyph and both per-app image bindings entirely native.
+        const auto key=controls::FontIcon::GlyphProperty();
+        auto expression=icon.GetBindingExpression(key);
+        if (!expression) return;
+        auto binding=expression.ParentBinding();
+        if (!binding.Path() || binding.Path().Path()!=L"IconGlyph") return;
+        std::erase_if(sessionGlyphs,[&](auto const& saved){
+            auto slot=saved.slot.get();return !slot || slot==icon;
+        });
+        sessionGlyphs.push_back({winrt::make_weak(icon),binding});
+        icon.ClearValue(key);
+        icon.Glyph(L"\xE7F3");
+    }
+
+    void BindSystemSession() {
+        if (systemIcon && (!systemIcon.IsLoaded() || !systemIcon.Parent() ||
+            systemIcon.Visibility()!=xaml::Visibility::Visible ||
+            systemIcon.DataContext()!=systemSession)) ResetMasterBinding();
+        if (systemIcon) return;
+        for (auto& saved: sessionGlyphs) {
+            auto slot=saved.slot.get();
+            if (!slot || !slot.IsLoaded() || !slot.Parent() ||
+                slot.Visibility()!=xaml::Visibility::Visible || !slot.DataContext()) continue;
+            xaml::Data::Binding device;
+            device.Source(slot.DataContext());
+            device.Path(xaml::PropertyPath(L"IconGlyph"));
+            device.Mode(xaml::Data::BindingMode::OneWay);
+            glyph.SetBinding(controls::FontIcon::GlyphProperty(),device);
+            systemSession=slot.DataContext();
+            systemIcon=slot;
+            break;
+        }
+    }
+
+    // Only the System sounds session displays IconGlyph. Applications use
+    // image sources. Do not rely on row order, device name or UI language.
+    void ReadMixerTemplate(xaml::DependencyObject const& node) {
+        if (!nativeStyle) {
+            if (auto button = node.try_as<controls::Primitives::ToggleButton>()) {
+                if (auto style = button.Style()) {
+                    mute.Style(style);
+                    mute.ClearValue(controls::Control::TemplateProperty());
+                    nativeStyle = true;
+                }
+            }
+        }
+        if (g_legacyMixerIcons) {
+            if (auto icon=node.try_as<controls::FontIcon>()) PrepareSessionGlyph(icon);
+        }
+        // A realized data template can own the toggle content before the
+        // ContentPresenter has become a visual child.
+        if (g_legacyMixerIcons) {
+            if (auto toggle=node.try_as<controls::Primitives::ToggleButton>()) {
+                if (auto content=toggle.Content().try_as<xaml::DependencyObject>())
+                    ReadMixerTemplate(content);
+            }
+        }
+        for (int i = 0, count = media::VisualTreeHelper::GetChildrenCount(node); i < count; ++i) {
+            if (nativeStyle && !g_legacyMixerIcons) break;
+            ReadMixerTemplate(media::VisualTreeHelper::GetChild(node, i));
+        }
+    }
+
+    void SyncMixerTemplate(xaml::DependencyObject const& realized = nullptr) noexcept {
+        if (syncingTemplate || (nativeStyle && !g_legacyMixerIcons)) return;
+        syncingTemplate = true;
+        struct Reset { bool& active; ~Reset() { active = false; } } reset{syncingTemplate};
+        try {
+            if (g_legacyMixerIcons) BindSystemSession();
+            if (realized || !nativeStyle || (g_legacyMixerIcons && !systemIcon))
+                ReadMixerTemplate(realized ? realized : list.as<xaml::DependencyObject>());
+            if (g_legacyMixerIcons) {
+                BindSystemSession();
+                UpdateIcon(false,0);
+            }
+        } catch (...) {
+            Wh_Log(L"Mixer icon sync failed: %08X", winrt::to_hresult());
+        }
     }
 
     void Refresh() noexcept {
@@ -9148,19 +13280,20 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
             const float level = snapshot.level;
             const bool muted = snapshot.muted;
             updating = true;
-            slider.Value(std::round(level * 100));
+            if(!IsSliderWheelActive(slider))slider.Value(level * 100);
             updating = false;
             slider.IsEnabled(true);
             mute.IsEnabled(true);
-            glyph.Glyph(muted ? L"\xE74F" : level == 0 ? L"\xE992" :
-                        level <= 0.33f ? L"\xE993" :
-                        level <= 0.66f ? L"\xE994" : L"\xE995");
+            fallbackGlyph = snapshot.deviceGlyph;
+            if (muteBadge) muteBadge.Visibility(muted ? xaml::Visibility::Visible : xaml::Visibility::Collapsed);
+            if (winrt::unbox_value_or<bool>(mute.IsChecked(), false) != muted) mute.IsChecked(muted);
+            UpdateIcon(muted, level);
             if (!hasMuteState || lastMuted != (muted != FALSE) ||
                 localizationGeneration != generation) {
                 automation::AutomationProperties::SetName(mute,
-                                                         LocalizedText(muted ? L"Unmute" : L"Mute"));
+                                                         LocalizedText(muted ? L"Unmute volume" : L"Mute volume"));
                 controls::ToolTipService::SetToolTip(mute,
-                    winrt::box_value(winrt::hstring(LocalizedText(muted ? L"Unmute" : L"Mute"))));
+                    winrt::box_value(winrt::hstring(LocalizedText(muted ? L"Unmute volume" : L"Mute volume"))));
                 lastMuted = muted != FALSE;
                 hasMuteState = true;
                 localizationGeneration = generation;
@@ -9171,7 +13304,8 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
             // update. Never let that escape this notification callback.
             try { slider.IsEnabled(false); } catch (...) {}
             try { mute.IsEnabled(false); } catch (...) {}
-            try { glyph.Glyph(L"\xE74F"); } catch (...) {}
+            try { if (muteBadge) muteBadge.Visibility(xaml::Visibility::Collapsed); } catch (...) {}
+            try { if (!g_legacyMixerIcons) UpdateIcon(true, 0); } catch (...) {}
         }
     }
 
@@ -9182,23 +13316,46 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
         row.Name(L"SoundOutputMasterVolume");
         row.Height(44);
         row.Margin({0, 0, 0, 0});
+
+        // This row sits outside the app ListView. Match its non-staggered
+        // item entrance on the grid so the mute glyph and slider move together.
+        try {
+            media::Animation::EntranceThemeTransition entrance;
+            entrance.IsStaggeringEnabled(false);
+            media::Animation::TransitionCollection transitions;
+            transitions.Append(entrance);
+            row.Transitions(transitions);
+        } catch (...) {
+            Wh_Log(L"Master volume entrance unavailable: %08X", winrt::to_hresult());
+        }
+
         auto iconColumn = controls::ColumnDefinition();
         iconColumn.Width({40, xaml::GridUnitType::Pixel});
         row.ColumnDefinitions().Append(iconColumn);
         auto sliderColumn = controls::ColumnDefinition();
         sliderColumn.Width({1, xaml::GridUnitType::Star});
         row.ColumnDefinitions().Append(sliderColumn);
-        mute = controls::Button();
+        mute = controls::Primitives::ToggleButton();
         mute.Name(L"SoundOutputMasterMute");
-        // Only explicit pointer handling controls this background. There are
-        // no native state animations or competing theme-resource setters.
+        // A fallback for an empty mixer. Once an app row loads, share its
+        // actual VolumeIconButtonStyle including theme and high contrast states.
         mute.Template(xaml::Markup::XamlReader::Load(LR"(
-            <ControlTemplate TargetType="Button"
-                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-                <Border Background="{TemplateBinding Background}" CornerRadius="4">
-                    <ContentPresenter Content="{TemplateBinding Content}"
-                        HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+            <ControlTemplate TargetType="ToggleButton"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+              <ContentPresenter x:Name="Face" Content="{TemplateBinding Content}" CornerRadius="4"
+                 Background="Transparent" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                <ContentPresenter.Resources><ResourceDictionary><ResourceDictionary.ThemeDictionaries>
+                  <ResourceDictionary x:Key="Default"><SolidColorBrush x:Key="Hover" Color="#0FFFFFFF"/><SolidColorBrush x:Key="Down" Color="#0AFFFFFF"/></ResourceDictionary>
+                  <ResourceDictionary x:Key="Light"><SolidColorBrush x:Key="Hover" Color="#09000000"/><SolidColorBrush x:Key="Down" Color="#06000000"/></ResourceDictionary>
+                  <ResourceDictionary x:Key="HighContrast"><SolidColorBrush x:Key="Hover" Color="{ThemeResource SystemColorHighlightColor}"/><SolidColorBrush x:Key="Down" Color="{ThemeResource SystemColorHighlightColor}"/></ResourceDictionary>
+                </ResourceDictionary.ThemeDictionaries></ResourceDictionary></ContentPresenter.Resources>
+                <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name="CommonStates">
+                  <VisualState x:Name="Normal"/>
+                  <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Face.Background" Value="{ThemeResource Hover}"/></VisualState.Setters></VisualState>
+                  <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Face.Background" Value="{ThemeResource Down}"/></VisualState.Setters></VisualState>
+                </VisualStateGroup></VisualStateManager.VisualStateGroups>
+              </ContentPresenter>
             </ControlTemplate>
         )").as<controls::ControlTemplate>());
         mute.Width(40);
@@ -9219,6 +13376,7 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
         glyph.FontFamily(media::FontFamily(L"Segoe Fluent Icons"));
         glyph.FontSize(kGlyphSize);
         mute.Content(glyph);
+        LoadVolumeAnimation();
         slider = controls::Slider();
         slider.Name(L"SoundOutputMasterSlider");
         slider.Minimum(0);
@@ -9231,24 +13389,50 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
         automation::AutomationProperties::SetName(slider, LocalizedText(L"Master volume"));
         controls::Grid::SetColumn(slider, 1);
         row.Children().Append(mute);
+        if (g_legacyMixerIcons) {
+            muteBadge = controls::FontIcon();
+            muteBadge.Name(L"SoundOutputMasterMuteBadge");
+            muteBadge.FontFamily(media::FontFamily(L"Segoe Fluent Icons"));
+            muteBadge.Glyph(L"\xE74F");
+            muteBadge.FontSize(12);
+            muteBadge.HorizontalAlignment(xaml::HorizontalAlignment::Right);
+            muteBadge.VerticalAlignment(xaml::VerticalAlignment::Bottom);
+            muteBadge.IsHitTestVisible(false);
+            automation::AutomationProperties::SetAccessibilityView(muteBadge,automation::Peers::AccessibilityView::Raw);
+            muteBadge.Visibility(xaml::Visibility::Collapsed);
+            row.Children().Append(muteBadge);
+        }
         row.Children().Append(slider);
 
         auto weak = weak_from_this();
-        entered = mute.PointerEntered([weak](auto const&, auto const&) {
-            if (auto self = weak.lock(); self && !g_stopping) {
-                self->hovering = true;
-                self->UpdateHighlight();
+        if (g_legacyMixerIcons) {
+            mixerLoading = list.Loading([weak](auto const&, auto const&) {
+                if (auto self=weak.lock(); self && !g_stopping) self->SyncMixerTemplate();
+            });
+            if (auto mixer=list.try_as<controls::ListViewBase>()) {
+                containerChanging=mixer.ContainerContentChanging(
+                    [weak](auto const&, controls::ContainerContentChangingEventArgs const& args) {
+                        auto self=weak.lock();
+                        if (!self || g_stopping) return;
+                        try {
+                            auto container=args.ItemContainer();
+                            if (!container) return;
+                            if (args.InRecycleQueue()) {
+                                if (self->systemIcon && self->systemSession==container.DataContext())
+                                    self->ResetMasterBinding();
+                                return;
+                            }
+                            if (!container.ContentTemplateRoot()) container.ApplyTemplate();
+                            if (auto content=container.ContentTemplateRoot())
+                                self->SyncMixerTemplate(content);
+                            else self->SyncMixerTemplate(container);
+                        } catch (...) { Wh_Log(L"Mixer item preparation failed: %08X",winrt::to_hresult()); }
+                    });
             }
-        });
-        exited = mute.PointerExited([weak](auto const&, auto const&) {
-            if (auto self = weak.lock(); self && !g_stopping) {
-                self->hovering = false;
-                self->UpdateHighlight();
-            }
-        });
-        themeChanged = mute.ActualThemeChanged([weak](auto const&, auto const&) {
-            if (auto self = weak.lock(); self && !g_stopping)
-                self->UpdateHighlight();
+        }
+        layoutUpdated = list.LayoutUpdated([weak](auto const&, auto const&) {
+            if (auto self = weak.lock(); self && !g_stopping && (self->listening || g_legacyMixerIcons))
+                self->SyncMixerTemplate();
         });
         clicked = mute.Click([weak](auto const&, auto const&) {
             if (auto self = weak.lock(); self && !g_stopping) {
@@ -9264,9 +13448,11 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
                 } catch (...) { Wh_Log(L"Volume failed: %08X", winrt::to_hresult()); }
             }
         });
+        wheelCleanup=AttachSliderWheel(row,slider);
         loaded = row.Loaded([weak](auto const&, auto const&) {
             if (auto self = weak.lock(); self && !g_stopping) {
                 self->listening = true;
+                self->SyncMixerTemplate();
                 EnsureAudioService();
                 self->Refresh();
             }
@@ -9275,6 +13461,27 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
             if (auto self = weak.lock()) self->listening = false;
         });
 
+        // The native mixer stacks its heading and app list vertically. Inserting
+        // a sibling keeps the existing app containers and their transitions alive.
+        uint32_t index;
+        if (!parent.Children().IndexOf(list, index))
+            throw winrt::hresult_error(E_UNEXPECTED);
+        if (auto stack = parent.try_as<controls::StackPanel>();
+            stack && stack.Orientation() == controls::Orientation::Vertical) {
+            parent.Children().InsertAt(index, row);
+        } else {
+            WrapList(index);
+        }
+        listening = true;
+        SyncMixerTemplate();
+        EnsureAudioService();
+        Refresh();
+        Wh_Log(L"Inserted master volume above %s#%s",
+               winrt::get_class_name(list).c_str(), list.Name().c_str());
+    }
+
+    // Preserve the original placement on builds with a non-stacking host.
+    void WrapList(uint32_t index) {
         wrapper = controls::Grid();
         wrapper.Name(L"SoundOutputMasterVolumeHost");
         auto top = controls::RowDefinition();
@@ -9289,9 +13496,6 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
         controls::Grid::SetColumn(wrapper, oldColumn);
         controls::Grid::SetRowSpan(wrapper, oldRowSpan);
         controls::Grid::SetColumnSpan(wrapper, oldColumnSpan);
-        uint32_t index;
-        if (!parent.Children().IndexOf(list, index))
-            throw winrt::hresult_error(E_UNEXPECTED);
         parent.Children().RemoveAt(index);
         try {
             controls::Grid::SetRow(list, 1);
@@ -9307,11 +13511,6 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
             parent.Children().InsertAt(index, list);
             throw;
         }
-        listening = true;
-        EnsureAudioService();
-        Refresh();
-        Wh_Log(L"Inserted master volume above %s#%s",
-               winrt::get_class_name(list).c_str(), list.Name().c_str());
     }
 
     void RestorePlacement() {
@@ -9335,16 +13534,25 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
         // later handlers or stop cleanup of the remaining rows.
         if (mute) {
             attempt([&] { mute.Click(clicked); });
-            attempt([&] { mute.PointerEntered(entered); });
-            attempt([&] { mute.PointerExited(exited); });
-            attempt([&] { mute.ActualThemeChanged(themeChanged); });
         }
+        if (list && mixerLoading) attempt([&] { list.Loading(mixerLoading); });
+        if (list && containerChanging) attempt([&] {
+            list.as<controls::ListViewBase>().ContainerContentChanging(containerChanging);
+        });
+        if (list && layoutUpdated) attempt([&] { list.LayoutUpdated(layoutUpdated); });
+        attempt([&] { RestoreSystemIcon(); });
+        if(wheelCleanup)attempt([&]{auto remove=std::exchange(wheelCleanup,{});remove();});
         if (slider) attempt([&] { slider.ValueChanged(changed); });
         if (row) {
             attempt([&] { row.Loaded(loaded); });
             attempt([&] { row.Unloaded(unloaded); });
         }
-        if (wrapper && parent && list) {
+        if (!wrapper && parent && row) {
+            attempt([&] {
+                uint32_t index;
+                if (parent.Children().IndexOf(row,index)) parent.Children().RemoveAt(index);
+            });
+        } else if (wrapper && parent && list) {
             attempt([&] {
                 uint32_t index;
                 if (parent.Children().IndexOf(wrapper, index)) {
@@ -9364,10 +13572,9 @@ struct UiState {
     DWORD threadId{};
     CoreDispatcher dispatcher{nullptr};
     std::vector<std::shared_ptr<MasterRow>> rows;
-    std::vector<winrt::weak_ref<xaml::FrameworkElement>> pending;
     struct Observer {
         winrt::weak_ref<xaml::FrameworkElement> element;
-        winrt::event_token loaded;
+        winrt::event_token loading{}, loaded{};
     };
     std::vector<Observer> observers;
 };
@@ -9427,62 +13634,41 @@ static xaml::FrameworkElement FindAppList(xaml::DependencyObject const& root) {
     return nullptr;
 }
 
-static void ConsiderElement(xaml::FrameworkElement const& element) {
+static void AttachMasterRow(xaml::FrameworkElement const& mixer) {
     if (!g_enabled || g_stopping) return;
-    auto mixer = element;
-    while (mixer && winrt::get_class_name(mixer) != L"ControlCenter.VolumeMixerList") {
-        mixer = media::VisualTreeHelper::GetParent(mixer)
-                    .try_as<xaml::FrameworkElement>();
-    }
-    if (!mixer) return;
     auto state = CurrentUi(mixer);
     if (!state) return;
+
+    // During Loading, the UserControl content can be available before its
+    // visual tree. Loaded retries if the template has not been built yet.
+    xaml::FrameworkElement list{nullptr};
+    if (auto control = mixer.try_as<controls::UserControl>()) {
+        if (auto content = control.Content())
+            list = FindAppList(content);
+    }
+    if (!list) list = FindAppList(mixer);
+    if (!list) return;
+    auto parent = media::VisualTreeHelper::GetParent(list).try_as<controls::Panel>();
+    if (!parent) return;
+
     for (auto it = state->rows.begin(); it != state->rows.end();) {
-        if (!(*it)->wrapper.XamlRoot()) {
+        if ((*it)->list == list && (*it)->row.Parent()) return;
+        if (!(*it)->row.XamlRoot()) {
             (*it)->Remove();
             it = state->rows.erase(it);
         } else {
             ++it;
         }
     }
-    for (auto const& row : state->rows) {
-        if (row->wrapper.XamlRoot() == mixer.XamlRoot() &&
-            row->wrapper.Parent()) {
-            // One mixer per flyout XamlRoot. Detached old trees must not stop
-            // a newly built flyout from getting its own row.
-            auto ancestor = row->wrapper.as<xaml::DependencyObject>();
-            while (ancestor) {
-                if (ancestor == mixer) return;
-                ancestor = media::VisualTreeHelper::GetParent(ancestor);
-            }
-        }
+
+    auto row = std::make_shared<MasterRow>();
+    try {
+        row->Create(list, parent);
+        state->rows.push_back(row);
+    } catch (...) {
+        row->Remove();
+        throw;
     }
-    for (auto const& weak : state->pending) if (weak.get() == mixer) return;
-    auto weak = winrt::make_weak(mixer);
-    state->pending.push_back(weak);
-    state->dispatcher.RunAsync(CoreDispatcherPriority::Low, [weak, state] {
-        if (g_stopping || !g_enabled) { state->pending.clear(); return; }
-        try {
-            auto mixer = weak.get();
-            if (mixer) {
-                auto list = FindAppList(mixer);
-                if (list) {
-                    auto parent = media::VisualTreeHelper::GetParent(list)
-                                      .try_as<controls::Panel>();
-                    if (parent) {
-                        auto row = std::make_shared<MasterRow>();
-                        row->Create(list, parent);
-                        state->rows.push_back(std::move(row));
-                    } else {
-                        Wh_Log(L"Mixer list parent isn't a Panel; no row inserted");
-                    }
-                } else {
-                    Wh_Log(L"Mixer loaded but app list not found");
-                }
-            }
-        } catch (...) { Wh_Log(L"Injection failed: %08X", winrt::to_hresult()); }
-        state->pending.clear();
-    });
 }
 
 // IXamlType::ActivateInstance has a public COM ABI. The shell's metadata
@@ -9501,17 +13687,39 @@ static HRESULT WINAPI ActivateType_Hook(void* type, void** result) {
             auto state = CurrentUi(element);
             if (!state) return hr;
             auto weak = winrt::make_weak(element);
-            auto token = element.Loaded([weak](auto const&, auto const&) {
+            auto attach = [weak](auto const&, auto const&) {
                 if (g_stopping) return;
                 try {
-                    if (auto mixer = weak.get()) ConsiderElement(mixer);
-                } catch (...) { Wh_Log(L"Mixer Loaded failed: %08X", winrt::to_hresult()); }
-            });
-            state->observers.push_back({weak, token});
+                    if (auto mixer = weak.get()) AttachMasterRow(mixer);
+                } catch (...) { Wh_Log(L"Mixer attachment failed: %08X", winrt::to_hresult()); }
+            };
+            // Join the first layout pass, before the app rows begin animating.
+            auto& observer = state->observers.emplace_back();
+            observer.element = weak;
+            observer.loaded = element.Loaded(attach);
+            observer.loading = element.Loading(attach);
             Wh_Log(L"Observed native VolumeMixerList activation");
         }
     } catch (...) { Wh_Log(L"Mixer activation observation failed: %08X", winrt::to_hresult()); }
     return hr;
+}
+
+static bool Enabled() { return g_enabled && !g_stopping; }
+
+// Settings can be reloaded while Windows keeps the previous page alive.
+// Such a page will never pass through ActivateInstance a second time.
+static void RecoverMixer(xaml::FrameworkElement const& view) noexcept {
+    if (!Enabled()) return;
+    try {
+        auto node = DisplayBrightness::Named(view,L"MixerGroupTitle");
+        while (node) {
+            if (winrt::get_class_name(node) == L"ControlCenter.VolumeMixerList") {
+                AttachMasterRow(node);
+                return;
+            }
+            node = media::VisualTreeHelper::GetParent(node).try_as<xaml::FrameworkElement>();
+        }
+    } catch (...) { Wh_Log(L"Existing mixer attachment failed: %08X",winrt::to_hresult()); }
 }
 
 static std::atomic<bool> g_activationHookAttempted{false};
@@ -9522,7 +13730,11 @@ static HMODULE GetControlCenterModule() {
 }
 
 static void HandleControlCenterModule(HMODULE module, bool applyHooks) {
-    if (!module || !g_enabled || g_stopping || g_activationHookAttempted.exchange(true)) return;
+    NativeFlyoutDismissal::HookModule(module,applyHooks);
+    if (!module || !DisplayBrightness::ObserveControls() || g_stopping || g_activationHookAttempted.exchange(true)) return;
+    try { DisplayBrightness::HookModule(module,applyHooks); }
+    catch (...) { Wh_Log(L"Control Center observation unavailable: %08X",winrt::to_hresult()); }
+    if(!g_enabled)return;
     const HRESULT apartmentHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     const bool uninitialize = SUCCEEDED(apartmentHr);
     try {
@@ -9553,7 +13765,7 @@ static void HandleControlCenterModule(HMODULE module, bool applyHooks) {
 
 BOOL Init() {
     LoadSettings();
-    if (!g_enabled) return FALSE;
+    if (!DisplayBrightness::ObserveControls() && !g_disableFlyoutDismissal) return FALSE;
     Wh_Log(L"Waiting for ControlCenter module load notification");
     HandleControlCenterModule(GetControlCenterModule(), false);
     return TRUE;
@@ -9567,6 +13779,7 @@ void AfterInit() {
 
 void Uninit() {
     g_stopping = true;
+    DisplayBrightness::Uninit();
     // This is independent of every XAML dispatcher, including dead ones.
     // Join guarantees all endpoint/volume registrations have been removed
     // and the service can no longer queue a UI notification.
@@ -9584,7 +13797,10 @@ void Uninit() {
                 [state, retained] {
                     for (auto const& observer : state->observers) {
                         try {
-                            if (auto element = observer.element.get()) element.Loaded(observer.loaded);
+                            if (auto element = observer.element.get()) {
+                                if (observer.loading) element.Loading(observer.loading);
+                                if (observer.loaded) element.Loaded(observer.loaded);
+                            }
                         } catch (...) {
                             *retained = true;
                             Wh_Log(L"Mixer observer cleanup failed: %08X", winrt::to_hresult());
@@ -9599,7 +13815,6 @@ void Uninit() {
                             ++it;
                         }
                     }
-                    state->pending.clear();
                 }).get();
             if (!cleaned) *retained = true;
         } catch (...) {
@@ -9637,6 +13852,7 @@ static HMODULE GetTaskbarViewModuleHandle() {
 
 static void HandleRelevantModuleLoaded(HMODULE module) {
     if (!module || g_unloading) return;
+    NativeFlyoutDismissal::HookModule(module,true);
     if (g_isSoundOutputHost) {
         if (SoundOutputMasterVolume::g_activationHookAttempted.load()) return;
         if (module == SoundOutputMasterVolume::GetControlCenterModule())
@@ -9715,7 +13931,10 @@ static DWORD WINAPI WaitForXamlTaskbar(void*) {
         if (probe &&
             DetectTaskbarKind(FindCurrentProcessTaskbarWnd()) == TaskbarKind::Xaml) {
             try {
-                if (InitializeXamlTaskbar(true)) ApplyFromTaskbarThread();
+                if (InitializeXamlTaskbar(true)) {
+
+                    ApplyFromTaskbarThread();
+                }
             } catch (...) {
                 Wh_Log(L"Deferred taskbar initialization failed: 0x%08X",
                        winrt::to_hresult());
@@ -9764,6 +13983,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     LoadSettings();
+    NativeFlyoutDismissal::HookModule(GetModuleHandleW(L"ControlCenter.dll"),false);
 
     if (DetectTaskbarKind(FindCurrentProcessTaskbarWnd()) == TaskbarKind::Xaml) {
         if (!InitializeXamlTaskbar(false)) return FALSE;
@@ -9788,6 +14008,7 @@ void Wh_ModAfterInit() {
         }
         return;
     }
+
     // Also handle a module loaded during initialization, before hooks applied.
     HandleRelevantModuleLoaded(GetTaskbarViewModuleHandle());
     ApplyFromTaskbarThread();
@@ -9795,7 +14016,7 @@ void Wh_ModAfterInit() {
 
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
     *reload = FALSE;
-    if (g_isSoundOutputHost) { *reload = TRUE; return TRUE; }
+    if (g_isSoundOutputHost) { *reload = SoundOutputMasterVolume::NeedsReload(); return TRUE; }
     if (!g_explorerInitialized) {
         LoadSettings();
         return TRUE;
@@ -9816,14 +14037,19 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
 
 void Wh_ModUninit() {
     if (g_isSoundOutputHost) {
+        g_unloading=true;
         SoundOutputMasterVolume::Uninit();
+        WaitForOwnedWorkers();
         ClearTrayLocalization();
         return;
     }
     g_unloading = true;
+
+
     ClearTrayLocalization();
     StopTrayHotkeys();
     StopTaskbarStartupWatcher();
+    DisplayBrightness::StopWorker();
     if (!g_explorerInitialized) return;
     // This can wait for network/audio RPC, so do it on Windhawk's unload
     // thread before any XAML cleanup is marshalled to Explorer's UI thread.
@@ -9854,6 +14080,11 @@ void Wh_ModUninit() {
         }
     }
     WaitForOwnedWorkers();
+    AcquireSRWLockExclusive(&g_embeddedBatteryDataLock);
+    g_embeddedBatteryData=EmbeddedBatteryData{};
+    ReleaseSRWLockExclusive(&g_embeddedBatteryDataLock);
+
+
     if (g_batterySettingsModule) {
         FreeLibrary(g_batterySettingsModule);
         g_batterySettingsModule = nullptr;
