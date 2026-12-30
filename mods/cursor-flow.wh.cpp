@@ -2364,14 +2364,16 @@ struct Renderer {
             im = dot;
             src = 4;
         }
-        if (src != previousSource) {
+        // Discard every interval without a usable cursor, even if the last
+        // lookup also failed. A returning pointer must not replay hidden motion.
+        if (!im || (src != previousSource && previousSource != -1)) {
             pointer.Restore();
-            if (previousSource != -1) {
-                motion.history.clear();
-                motion.flick = {};
-                motion.fast = false;
-            }
+            motion.history.clear();
+            motion.flick = {};
+            motion.fast = false;
             lastImage.reset();
+        }
+        if (src != previousSource) {
             Wh_Log(L"Source %d (-1 none, 1 native, 2 external window, 3 file, 4 dot)", src);
             previousSource = src;
         }
