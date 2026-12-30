@@ -7,7 +7,7 @@
 // @github          https://github.com/sidzzv
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lgdiplus -lgdi32 -ladvapi32 -lshell32 -lcomdlg32 -ldwmapi -lole32 -loleaut32 -lruntimeobject
+// @compilerOptions -lgdiplus -lgdi32 -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -23,6 +23,11 @@ Switch Windows 11 between light and dark mode with one click, right from the sys
 ## Usage
 Enable the mod, then left-click the switch to change modes. With Two buttons, click the sun or the moon. Right-click to change the style.
 
+## How it differs from similar mods
+Theme Toggler Tray uses a notification area icon, and Auto Theme Switcher uses a
+schedule or hotkey. This mod adds an animated switch inside the Windows 11 tray,
+with four styles.
+
 ## Where to find it
 ![Where to find the toggle](https://i.imgur.com/cd87fLP.png)
 
@@ -30,23 +35,20 @@ Enable the mod, then left-click the switch to change modes. With Two buttons, cl
 ![The four toggle styles](https://i.imgur.com/1u9dqhx.png)
 
 ## Note
-Changes the Windows light/dark theme settings in the registry, and saves your chosen style there.
+Changes the Windows light/dark theme settings in the registry. The chosen theme
+stays after the mod is disabled.
 */
 // ==/WindhawkModReadme==
 
 #include <windhawk_utils.h>
 #include <windows.h>
-#include <windowsx.h>
 #include <unknwn.h>
 #include <robuffer.h>
 #include <shellapi.h>
-#include <commdlg.h>
-#include <string>
-#include <dwmapi.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <mutex>
+#include <optional>
 #include <vector>
 #undef GetCurrentTime
 #include <winrt/Windows.Foundation.h>
@@ -69,58 +71,52 @@ using winrt::Windows::UI::Core::CoreDispatcher;
 using winrt::Windows::UI::Core::CoreDispatcherPriority;
 
 #define KEY_THEME L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-#define KEY_SELF  L"Software\\TaskbarThemeSwitch"
 #define MSG_TOGGLE  (WM_APP + 10)
 #define MSG_STYLE   (WM_APP + 11)
-#define MSG_WALLS   (WM_APP + 12)
-#define KEY_SYNC    L"Software\\ThemeWallpaperSync"
+#define MSG_ANIMATE (WM_APP + 12)
+#define MSG_LOST    (WM_APP + 13)
+#define SCALE .75f   // the control is drawn at 75% of its design size
 
+// Worker thread state
 HANDLE g_thread; DWORD g_tid;
-HWND g_cfg;
-int g_style = 1;
-#define SMALL .75f                       // fixed size
+std::atomic<int> g_style{1};
 float g_width;                           // eases toward the style's width
-bool g_moving;
 ULONGLONG g_changed;                     // when the style last changed, for the fade
-std::wstring g_thumbPath[2];             // worker thread only
-Bitmap* g_thumb[2];
-int g_over;                              // hovered preview (10 or 11), or 0
-float g_kw = 12, g_kh = 12;              // knob size, eased each tick
-std::atomic<bool> g_hover, g_press;
-bool g_light, g_pending, g_toApply, g_symbols;
+float g_kw = 12, g_kh = 12;              // knob size
+bool g_light, g_pending;
 ULONGLONG g_animStart, g_clicked;
-std::vector<std::pair<RectF, int>> g_hits;
-std::atomic<bool> g_inTray, g_stop;
-std::mutex g_lock;
-CoreDispatcher g_disp{nullptr};
-winrt::weak_ref<wuxc::Panel> g_grid;
+UINT_PTR g_animTimer, g_retryTimer;
+std::atomic<bool> g_hover, g_press, g_attached, g_stop;
+
+// Set by Attach on the taskbar thread while the worker is blocked waiting for it,
+// so no lock is needed.
+[[clang::no_destroy]] CoreDispatcher g_disp{nullptr};
+[[clang::no_destroy]] winrt::weak_ref<wuxc::Panel> g_grid;
 
 // Taskbar UI thread only
-wuxc::Border g_button{nullptr};
-wuxc::Image g_image{nullptr};
-wux::UIElement::Tapped_revoker g_tap;
-wux::UIElement::RightTapped_revoker g_rtap;
-wux::UIElement::PointerEntered_revoker g_in;
-wux::UIElement::PointerExited_revoker g_out;
-wux::UIElement::PointerPressed_revoker g_down;
-wux::UIElement::PointerReleased_revoker g_up;
-wuxc::MenuFlyout g_menu{nullptr};
-std::vector<wuxc::MenuFlyoutItem::Click_revoker> g_menuClicks;
+struct TrayUi {
+    wuxc::Border button{nullptr};
+    wuxc::Image image{nullptr};
+    wuxc::MenuFlyout menu{nullptr};
+    std::vector<wuxc::MenuFlyoutItem::Click_revoker> menuClicks;
+    wux::UIElement::Tapped_revoker tap;
+    wux::UIElement::RightTapped_revoker rtap;
+    wux::UIElement::PointerEntered_revoker in;
+    wux::UIElement::PointerExited_revoker out;
+    wux::UIElement::PointerPressed_revoker down;
+    wux::UIElement::PointerReleased_revoker up;
+    wux::FrameworkElement::Unloaded_revoker unloaded;
+    wux::XamlRoot::Changed_revoker rootChanged;
+};
+[[clang::no_destroy]] std::optional<TrayUi> g_ui;
 
-DWORD RegNum(PCWSTR key, PCWSTR name, DWORD def) {
-    DWORD v = def, n = sizeof(v);
-    RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, 0, &v, &n);
-    return v;
-}
-void RegPut(PCWSTR key, PCWSTR name, DWORD v) {
-    RegSetKeyValueW(HKEY_CURRENT_USER, key, name, REG_DWORD, &v, sizeof(v));
-}
-// The wallpaper mod's window exists only while that mod is enabled.
-HWND Sync() { return nullptr; }  // wallpaper support comes in a later version
-std::wstring RegStr(PCWSTR name) {
-    WCHAR b[MAX_PATH] = L""; DWORD n = sizeof(b);
-    RegGetValueW(HKEY_CURRENT_USER, KEY_SYNC, name, RRF_RT_REG_SZ, 0, b, &n);
-    return b;
+void Post(UINT msg, WPARAM wp = 0) { PostThreadMessageW(g_tid, msg, wp, 0); }
+
+bool ReadLight() {
+    DWORD v = 1, n = sizeof(v);
+    RegGetValueW(HKEY_CURRENT_USER, KEY_THEME, L"SystemUsesLightTheme",
+                 RRF_RT_REG_DWORD, 0, &v, &n);
+    return v != 0;
 }
 // Telling every window can take a while, so it runs on its own thread.
 std::vector<HANDLE> g_notify;            // worker thread, then unload
@@ -130,8 +126,9 @@ DWORD WINAPI Notify(void*) {
     return 0;
 }
 void SetTheme(bool light) {
-    RegPut(KEY_THEME, L"AppsUseLightTheme", light);
-    RegPut(KEY_THEME, L"SystemUsesLightTheme", light);
+    DWORD v = light;
+    RegSetKeyValueW(HKEY_CURRENT_USER, KEY_THEME, L"AppsUseLightTheme", REG_DWORD, &v, sizeof(v));
+    RegSetKeyValueW(HKEY_CURRENT_USER, KEY_THEME, L"SystemUsesLightTheme", REG_DWORD, &v, sizeof(v));
     for (auto it = g_notify.begin(); it != g_notify.end();) {   // drop finished ones
         if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) { CloseHandle(*it); it = g_notify.erase(it); }
         else ++it;
@@ -141,8 +138,6 @@ void SetTheme(bool light) {
 
 // ---- Drawing ----
 // Windows 11 style switch, 40 x 20. On (knob right) means light mode.
-// The knob slides on the fast-out curve (0,0,0,1), grows on hover and
-// stretches while pressed.
 void Switch(Graphics& g, REAL x, Color ink) {
     REAL p = min(1.f, (GetTickCount64() - g_animStart) / 250.f);
     REAL c = cbrtf(p), move = c * c * (3 - 2 * c);
@@ -158,8 +153,16 @@ void Switch(Graphics& g, REAL x, Color ink) {
     SolidBrush knob(ink);
     g.FillEllipse(&knob, cx - w / 2, 20 - h / 2, w, h);
 }
-
-void Rounded(Graphics& g, RectF r, Color fill, Color line);
+void Rounded(Graphics& g, RectF r, Color fill, Color line) {
+    GraphicsPath p; REAL d = 8;
+    p.AddArc(r.X, r.Y, d, d, 180, 90);
+    p.AddArc(r.GetRight() - d, r.Y, d, d, 270, 90);
+    p.AddArc(r.GetRight() - d, r.GetBottom() - d, d, d, 0, 90);
+    p.AddArc(r.X, r.GetBottom() - d, d, d, 90, 90);
+    p.CloseFigure();
+    SolidBrush b(fill); Pen pen(line, 1);
+    g.FillPath(&b, &p); g.DrawPath(&pen, &p);
+}
 // Thin line icons, matching the Windows 11 tray.
 void Sun(Graphics& g, REAL x, REAL y, Color c) {
     Pen pen(c, 1.4f);
@@ -190,60 +193,85 @@ int Width() { int w[] = {100, 54, 42, 78}; return w[g_style]; }
 
 // ---- Right-click menu (taskbar UI thread) ----
 void CloseMenu() {
-    if (g_menu) g_menu.Hide();
-    g_menuClicks.clear();
-    g_menu = nullptr;
+    if (!g_ui) return;
+    if (g_ui->menu) g_ui->menu.Hide();
+    g_ui->menuClicks.clear();
+    g_ui->menu = nullptr;
 }
 void ShowMenu() {
+    if (!g_ui) return;
     CloseMenu();
-    g_menu = wuxc::MenuFlyout();
+    auto& menu = g_ui->menu = wuxc::MenuFlyout();
     // Lets the menu extend above the taskbar, like the Start button's menu.
-    g_menu.ShouldConstrainToRootBounds(false);
-    g_menu.Placement(wuxc::Primitives::FlyoutPlacementMode::Top);
-    // The four styles, with a check mark on the current one.
-    int current = (int)RegNum(KEY_SELF, L"Style", 1);
+    menu.ShouldConstrainToRootBounds(false);
+    menu.Placement(wuxc::Primitives::FlyoutPlacementMode::Top);
     struct { PCWSTR name; int style; } const styles[] = {
         {L"Toggle switch", 1}, {L"Toggle switch (sun and moon)", 0},
         {L"Two buttons", 3}, {L"Button", 2}};
     for (auto const& choice : styles) {
         wuxc::ToggleMenuFlyoutItem item;
         item.Text(choice.name);
-        item.IsChecked(choice.style == current);
+        item.IsChecked(choice.style == g_style);
         wuxc::MenuFlyoutItem base = item;
-        g_menuClicks.push_back(base.Click(winrt::auto_revoke,
-            [style = choice.style](auto const&, auto const&) {
-                PostThreadMessageW(g_tid, MSG_STYLE, style, 0);
-            }));
-        g_menu.Items().Append(item);
+        g_ui->menuClicks.push_back(base.Click(winrt::auto_revoke,
+            [style = choice.style](auto const&, auto const&) { Post(MSG_STYLE, style); }));
+        menu.Items().Append(item);
     }
-    g_menu.Items().Append(wuxc::MenuFlyoutSeparator());
-    auto add = [](PCWSTR text, void (*action)()) {
-        wuxc::MenuFlyoutItem item;
-        item.Text(text);
-        g_menuClicks.push_back(item.Click(winrt::auto_revoke,
-            [action](auto const&, auto const&) { action(); }));
-        g_menu.Items().Append(item);
-    };
-    if (Sync())
-        add(L"Wallpaper selector", [] { PostThreadMessageW(g_tid, MSG_WALLS, 0, 0); });
-    add(L"Windows color settings", [] {
+    menu.Items().Append(wuxc::MenuFlyoutSeparator());
+    wuxc::MenuFlyoutItem settings;
+    settings.Text(L"Windows color settings");
+    g_ui->menuClicks.push_back(settings.Click(winrt::auto_revoke, [](auto const&, auto const&) {
         ShellExecuteW(nullptr, L"open", L"ms-settings:colors", nullptr, nullptr, SW_SHOWNORMAL);
-    });
+    }));
+    menu.Items().Append(settings);
     // So that clicking elsewhere closes the menu.
     SetForegroundWindow(FindWindowW(L"Shell_TrayWnd", nullptr));
-    g_menu.ShowAt(g_button);
+    menu.ShowAt(g_ui->button);
 }
 
 // ---- Tray control (taskbar UI thread) ----
+bool Contains(wuxc::Panel const& grid) {
+    uint32_t i;
+    return g_ui && g_ui->button && grid.Children().IndexOf(g_ui->button, i);
+}
+// Removes the button from the grid if it is there, and always releases everything.
+void Detach(wuxc::Panel const& grid) {
+    if (!g_ui) return;
+    try {
+        CloseMenu();
+        uint32_t i;
+        if (grid && g_ui->button && grid.Children().IndexOf(g_ui->button, i)) {
+            auto columns = grid.try_as<wuxc::Grid>();
+            int column = wuxc::Grid::GetColumn(g_ui->button);
+            grid.Children().RemoveAt(i);
+            if (columns && column < (int)columns.ColumnDefinitions().Size()) {
+                bool shared = false;
+                for (auto const& child : grid.Children())
+                    if (auto item = child.try_as<wux::FrameworkElement>())
+                        shared |= wuxc::Grid::GetColumn(item) == column;
+                if (!shared) {
+                    columns.ColumnDefinitions().RemoveAt(column);
+                    for (auto const& child : grid.Children()) {
+                        auto item = child.try_as<wux::FrameworkElement>();
+                        if (item && wuxc::Grid::GetColumn(item) > column)
+                            wuxc::Grid::SetColumn(item, wuxc::Grid::GetColumn(item) - 1);
+                    }
+                }
+            }
+        }
+    } catch (...) { Wh_Log(L"Remove failed"); }
+    g_ui.reset();
+}
 void Insert(wuxc::Panel const& grid) {
-    g_image = wuxc::Image();
-    g_image.Stretch(wux::Media::Stretch::Fill);
-    g_button = wuxc::Border();
-    g_button.Name(L"ThemeSwitch");
-    g_button.Child(g_image);
-    g_button.Margin({6, 0, 6, 3});
-    g_button.Background(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
-    g_button.VerticalAlignment(wux::VerticalAlignment::Center);
+    auto& ui = g_ui.emplace();
+    ui.image = wuxc::Image();
+    ui.image.Stretch(wux::Media::Stretch::Fill);
+    ui.button = wuxc::Border();
+    ui.button.Name(L"ThemeSwitch");
+    ui.button.Child(ui.image);
+    ui.button.Margin({6, 0, 6, 3});
+    ui.button.Background(wux::Media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
+    ui.button.VerticalAlignment(wux::VerticalAlignment::Center);
     auto columns = grid.try_as<wuxc::Grid>();
     if (columns && columns.ColumnDefinitions().Size()) {
         // A column of its own, just left of the notification icons.
@@ -264,50 +292,40 @@ void Insert(wuxc::Panel const& grid) {
             if (item && wuxc::Grid::GetColumn(item) >= column)
                 wuxc::Grid::SetColumn(item, wuxc::Grid::GetColumn(item) + 1);
         }
-        wuxc::Grid::SetColumn(g_button, column);
-        grid.Children().Append(g_button);
+        wuxc::Grid::SetColumn(ui.button, column);
+        grid.Children().Append(ui.button);
     } else {
-        grid.Children().InsertAt(0, g_button);
+        grid.Children().InsertAt(0, ui.button);
     }
-    g_in = g_button.PointerEntered(winrt::auto_revoke, [](auto const&, auto const&) { g_hover = true; });
-    g_out = g_button.PointerExited(winrt::auto_revoke, [](auto const&, auto const&) { g_hover = g_press = false; });
-    g_down = g_button.PointerPressed(winrt::auto_revoke, [](auto const&, wux::Input::PointerRoutedEventArgs const& e) {
-        if (e.GetCurrentPoint(g_button).Properties().IsLeftButtonPressed()) g_press = true;
+    ui.in = ui.button.PointerEntered(winrt::auto_revoke, [](auto const&, auto const&) {
+        g_hover = true; Post(MSG_ANIMATE);
     });
-    g_up = g_button.PointerReleased(winrt::auto_revoke, [](auto const&, auto const&) { g_press = false; });
-    g_tap = g_button.Tapped(winrt::auto_revoke, [](auto const&, wux::Input::TappedRoutedEventArgs const& e) {
-        PostThreadMessageW(g_tid, MSG_TOGGLE, (WPARAM)(int)e.GetPosition(g_image).X, 0);
+    ui.out = ui.button.PointerExited(winrt::auto_revoke, [](auto const&, auto const&) {
+        g_hover = g_press = false; Post(MSG_ANIMATE);
+    });
+    ui.down = ui.button.PointerPressed(winrt::auto_revoke, [](auto const&, wux::Input::PointerRoutedEventArgs const& e) {
+        if (g_ui && e.GetCurrentPoint(g_ui->button).Properties().IsLeftButtonPressed()) {
+            g_press = true; Post(MSG_ANIMATE);
+        }
+    });
+    ui.up = ui.button.PointerReleased(winrt::auto_revoke, [](auto const&, auto const&) {
+        g_press = false; Post(MSG_ANIMATE);
+    });
+    ui.tap = ui.button.Tapped(winrt::auto_revoke, [](auto const&, wux::Input::TappedRoutedEventArgs const& e) {
+        if (g_ui) Post(MSG_TOGGLE, (WPARAM)(int)e.GetPosition(g_ui->image).X);
         e.Handled(true);
     });
-    g_rtap = g_button.RightTapped(winrt::auto_revoke, [](auto const&, wux::Input::RightTappedRoutedEventArgs const& e) {
+    ui.rtap = ui.button.RightTapped(winrt::auto_revoke, [](auto const&, wux::Input::RightTappedRoutedEventArgs const& e) {
         e.Handled(true);
         try { ShowMenu(); } catch (...) { Wh_Log(L"Menu failed"); }
     });
-}
-void Remove(wuxc::Panel const& grid) {
-    CloseMenu();
-    uint32_t i;
-    if (!g_button || !grid.Children().IndexOf(g_button, i)) return;
-    g_tap.revoke(); g_rtap.revoke();
-    g_in.revoke(); g_out.revoke(); g_down.revoke(); g_up.revoke();
-    auto columns = grid.try_as<wuxc::Grid>();
-    int column = wuxc::Grid::GetColumn(g_button);
-    grid.Children().RemoveAt(i);
-    if (columns && column < (int)columns.ColumnDefinitions().Size()) {
-        bool shared = false;
-        for (auto const& child : grid.Children())
-            if (auto item = child.try_as<wux::FrameworkElement>())
-                shared |= wuxc::Grid::GetColumn(item) == column;
-        if (!shared) {
-            columns.ColumnDefinitions().RemoveAt(column);
-            for (auto const& child : grid.Children()) {
-                auto item = child.try_as<wux::FrameworkElement>();
-                if (item && wuxc::Grid::GetColumn(item) > column)
-                    wuxc::Grid::SetColumn(item, wuxc::Grid::GetColumn(item) - 1);
-            }
-        }
-    }
-    g_button = nullptr; g_image = nullptr;
+    // Windows rebuilt the tray: find the new one.
+    ui.unloaded = ui.button.Unloaded(winrt::auto_revoke, [](auto const&, auto const&) {
+        g_attached = false; Post(MSG_LOST);
+    });
+    // Redraw after a display scale change.
+    if (auto root = grid.XamlRoot())
+        ui.rootChanged = root.Changed(winrt::auto_revoke, [](auto const&, auto const&) { Post(MSG_ANIMATE); });
 }
 
 // ---- Find the existing XAML tree, no Explorer restart needed ----
@@ -316,6 +334,24 @@ void* (WINAPI* GetTaskbarHost)(void*, void*);
 int (WINAPI* FrameHeight)(void*);
 void (WINAPI* Decref)(void*);
 
+// Offset of the XAML element inside TaskbarHost, read from FrameHeight's code.
+size_t ElementOffset() {
+    size_t offset = 0x10;
+#if defined(_M_X64)
+    // sub rsp, XX; add rcx, XX
+    const BYTE* c = (const BYTE*)FrameHeight;
+    if (c[0] == 0x48 && c[1] == 0x83 && c[2] == 0xEC && c[4] == 0x48 && c[5] == 0x83 &&
+        c[6] == 0xC1 && c[7] <= 0x7F) offset = c[7];
+    else Wh_Log(L"Using default element offset");
+#elif defined(_M_ARM64)
+    // ldr x8, [x0, #XX]!
+    const DWORD* code = (const DWORD*)FrameHeight;
+    for (int i = 0; i < 8; i++)
+        if ((code[i] & 0xFFF00FFF) == 0xF8400C08) return (code[i] >> 12) & 0xFF;
+    Wh_Log(L"Using default element offset");
+#endif
+    return offset;
+}
 wux::XamlRoot TaskbarXamlRoot(HWND tb) {
     HWND sw = (HWND)GetPropW(tb, L"TaskbandHWND");
     void** band = sw ? (void**)GetWindowLongPtrW(sw, 0) : nullptr;
@@ -324,15 +360,14 @@ wux::XamlRoot TaskbarXamlRoot(HWND tb) {
         if (i == 20) return nullptr;
     void* host[2]{};
     GetTaskbarHost(band, host);
-    if (!host[0]) { if (host[1]) Decref(host[1]); return nullptr; }
-    size_t offset = 0x48;   // read the real offset from FrameHeight's code
-    const BYTE* c = (const BYTE*)FrameHeight;
-    if (c[0] == 0x48 && c[1] == 0x83 && c[2] == 0xEC && c[4] == 0x48 && c[5] == 0x83 &&
-        c[6] == 0xC1 && c[7] <= 0x7F) offset = c[7];
-    IUnknown* unknown = *(IUnknown**)((BYTE*)host[0] + offset);
-    wux::FrameworkElement element{nullptr};
-    unknown->QueryInterface(winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(element));
-    auto root = element ? element.XamlRoot() : nullptr;
+    wux::XamlRoot root{nullptr};
+    if (host[0]) {
+        IUnknown* unknown = *(IUnknown**)((BYTE*)host[0] + ElementOffset());
+        wux::FrameworkElement element{nullptr};
+        if (unknown)
+            unknown->QueryInterface(winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(element));
+        if (element) root = element.XamlRoot();
+    }
     if (host[1]) Decref(host[1]);
     return root;
 }
@@ -350,9 +385,9 @@ void Attach() {   // runs on the taskbar thread
         if (!root || !root.Content()) { Wh_Log(L"No taskbar XamlRoot"); return; }
         auto grid = Find(root.Content());
         if (!grid) { Wh_Log(L"SystemTrayFrameGrid not found"); return; }
-        std::lock_guard<std::mutex> lock(g_lock);
         g_grid = grid;
         g_disp = grid.Dispatcher();
+        g_attached = true;
     } catch (...) { Wh_Log(L"Attach failed"); }
 }
 void RunOnTaskbar(HWND tb, void (*proc)()) {
@@ -369,23 +404,20 @@ void RunOnTaskbar(HWND tb, void (*proc)()) {
     UnhookWindowsHookEx(hook);
 }
 
+// ---- Rendering (worker thread) ----
 void Render() {
-    std::lock_guard<std::mutex> lock(g_lock);
-    if (!g_disp || !g_grid.get()) { g_inTray = false; return; }
+    if (!g_attached || !g_disp) return;
     HWND tb = FindWindowW(L"Shell_TrayWnd", nullptr);
     float s = GetDpiForWindow(tb) / 96.f;
-    float target = (float)Width();
-    if (!g_width) g_width = target;
-    g_width += (target - g_width) * .22f;
-    if (fabsf(target - g_width) < .6f) g_width = target;
-    g_moving = g_width != target;
-    int w = (int)(g_width * SMALL * s), h = (int)(40 * SMALL * s);
+    if (!s) s = 1;
+    if (!g_width) g_width = (float)Width();
+    int w = (int)(g_width * SCALE * s), h = (int)(40 * SCALE * s);
     std::vector<uint8_t> px((size_t)w * h * 4);
     {
         Bitmap bmp(w, h, w * 4, PixelFormat32bppPARGB, px.data());
         Graphics g(&bmp);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
-        g.ScaleTransform(s * SMALL, s * SMALL);
+        g.ScaleTransform(s * SCALE, s * SCALE);
         g.TranslateTransform((g_width - Width()) / 2, 0);
         Color ink = g_light ? Color(255, 27, 27, 27) : Color(255, 255, 255, 255);
         if (g_style != 0) g.TranslateTransform(3, 0);
@@ -402,280 +434,153 @@ void Render() {
             Sun(g, 18, 20, ink); Moon(g, 54, 20, ink, false);
         }
     }
-    double width = g_width * SMALL;
+    double width = g_width * SCALE;
     double opacity = .25 + .75 * min(1.f, (GetTickCount64() - g_changed) / 250.f);
-    g_disp.RunAsync(CoreDispatcherPriority::Normal, [=, weak = g_grid] {
-        try {
-            auto grid = weak.get();
-            if (!grid) return;
-            if (!g_button) Insert(grid);
-            wux::Media::Imaging::WriteableBitmap bitmap(w, h);
-            uint8_t* out = nullptr;
-            bitmap.PixelBuffer().as<::Windows::Storage::Streams::IBufferByteAccess>()->Buffer(&out);
-            memcpy(out, px.data(), px.size());
-            bitmap.Invalidate();
-            g_image.Source(bitmap);
-            g_image.Width(width); g_image.Height(40 * SMALL); g_image.Opacity(opacity);
-            g_inTray = true;
-        } catch (...) { g_inTray = false; Wh_Log(L"Tray update failed"); }
-    });
-}
-
-// ---- Options window ----
-#define CFG_W 436
-#define WALL_H 164
-
-void Frame(HWND h) {
-    BOOL dark = !g_light; DWORD round = 2;
-    DwmSetWindowAttribute(h, 20, &dark, sizeof(dark));
-    DwmSetWindowAttribute(h, 33, &round, sizeof(round));
-    InvalidateRect(h, nullptr, FALSE);
-}
-void Rounded(Graphics& g, RectF r, Color fill, Color line) {
-    GraphicsPath p; REAL d = 8;
-    p.AddArc(r.X, r.Y, d, d, 180, 90);
-    p.AddArc(r.GetRight() - d, r.Y, d, d, 270, 90);
-    p.AddArc(r.GetRight() - d, r.GetBottom() - d, d, d, 0, 90);
-    p.AddArc(r.X, r.GetBottom() - d, d, d, 90, 90);
-    p.CloseFigure();
-    SolidBrush b(fill); Pen pen(line, 1);
-    g.FillPath(&b, &p); g.DrawPath(&pen, &p);
-}
-// Small copy of the picture, so the file is not kept open or reloaded on each paint.
-Bitmap* Thumb(int i) {
-    std::wstring path = RegStr(i ? L"DarkPath" : L"LightPath");
-    if (path == g_thumbPath[i]) return g_thumb[i];
-    g_thumbPath[i] = path;
-    delete g_thumb[i]; g_thumb[i] = nullptr;
-    if (path.empty()) return nullptr;
-    Bitmap src(path.c_str());
-    if (src.GetLastStatus() != Ok || !src.GetWidth() || !src.GetHeight()) return nullptr;
-    const int W = 396, H = 224;   // 2x the card, for high DPI
-    g_thumb[i] = new Bitmap(W, H, PixelFormat32bppPARGB);
-    Graphics g(g_thumb[i]);
-    g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-    REAL k = max(W / (REAL)src.GetWidth(), H / (REAL)src.GetHeight());   // fill and crop
-    REAL w = src.GetWidth() * k, h = src.GetHeight() * k;
-    g.DrawImage(&src, RectF((W - w) / 2, (H - h) / 2, w, h));
-    return g_thumb[i];
-}
-// A round button holding a pencil on a sheet of paper.
-void EditButton(Graphics& g, REAL x, REAL y) {
-    SolidBrush back(Color(200, 32, 32, 32));
-    g.FillEllipse(&back, x - 22, y - 22, 44.f, 44.f);
-    Pen pen(Color(255, 255, 255, 255), 1.6f);
-    pen.SetStartCap(LineCapRound); pen.SetEndCap(LineCapRound);
-    pen.SetLineJoin(LineJoinRound);
-    PointF paper[] = {{x, y - 9}, {x - 10, y - 9}, {x - 10, y + 11}, {x + 10, y + 11}, {x + 10, y + 1}};
-    g.DrawLines(&pen, paper, 5);
-    PointF pencil[] = {{x - 3, y + 4}, {x - 2, y - 1}, {x + 8, y - 11}, {x + 12, y - 7}, {x + 2, y + 3}};
-    g.DrawPolygon(&pen, pencil, 5);
-}
-void Paint(Graphics& g) {
-    bool dk = !g_light;
-    Color text = dk ? Color(255, 255, 255, 255) : Color(255, 27, 27, 27);
-    Color card = dk ? Color(255, 45, 45, 45) : Color(255, 251, 251, 251);
-    Color line = dk ? Color(255, 58, 58, 58) : Color(255, 229, 229, 229);
-    g.Clear(dk ? Color(255, 32, 32, 32) : Color(255, 243, 243, 243));
-    Font font(L"Segoe UI", 13, FontStyleRegular, UnitPixel);
-    Font bold(L"Segoe UI", 14, FontStyleBold, UnitPixel);
-    SolidBrush ink(text);
-    StringFormat mid;
-    mid.SetAlignment(StringAlignmentCenter);
-    mid.SetLineAlignment(StringAlignmentCenter);
-    g_hits.clear();
-    auto Head = [&](PCWSTR t, REAL y) { g.DrawString(t, -1, &bold, PointF(16, y), &ink); };
-    for (int i = 0; i < 2; i++) {
-        RectF r(16 + i * 206.f, 36, 198, 112);
-        Head(i ? L"" : L"Light mode", 12);
-        if (i) g.DrawString(L"Dark mode", -1, &bold, PointF(222, 12), &ink);
-        Rounded(g, r, card, line);
-        if (Bitmap* t = Thumb(i)) g.DrawImage(t, r);
-        else g.DrawString(L"Drop or click", -1, &font, r, &mid, &ink);
-        if (g_over == 10 + i) {
-            SolidBrush gray(Color(150, 90, 90, 90));
-            g.FillRectangle(&gray, r);
-            EditButton(g, r.X + r.Width / 2, r.Y + r.Height / 2);
-        }
-        g_hits.push_back({r, 10 + i});
-    }
-}
-void SavePath(int which, PCWSTR path) {
-    Bitmap test(path);
-    if (test.GetLastStatus() != Ok) {
-        MessageBoxW(g_cfg, L"That file isn't a readable image.", L"Wallpaper selector", MB_OK);
-        return;
-    }
-    RegSetKeyValueW(HKEY_CURRENT_USER, KEY_SYNC, which ? L"DarkPath" : L"LightPath",
-                    REG_SZ, path, (DWORD)((wcslen(path) + 1) * sizeof(WCHAR)));
-    g_thumbPath[which].clear();
-    InvalidateRect(g_cfg, nullptr, FALSE);
-    if (HWND s = Sync()) PostMessageW(s, WM_APP + 2, 0, 0);
-}
-LRESULT CALLBACK CfgProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
-    if (m == WM_ERASEBKGND) return 1;
-    if (m == WM_PAINT) {
-        PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
-        RECT r; GetClientRect(h, &r);
-        {
-            Bitmap buf(r.right, r.bottom, PixelFormat32bppPARGB);
-            Graphics g(&buf);
-            g.SetSmoothingMode(SmoothingModeAntiAlias);
-            g.SetTextRenderingHint(TextRenderingHintAntiAlias);
-            float s = GetDpiForWindow(h) / 96.f;
-            g.ScaleTransform(s, s);
-            Paint(g);
-            Graphics out(dc);
-            out.DrawImage(&buf, 0, 0, r.right, r.bottom);
-        }
-        EndPaint(h, &ps);
-        return 0;
-    }
-    if (m == WM_LBUTTONUP) {
-        float s = GetDpiForWindow(h) / 96.f;
-        for (auto& hit : g_hits) {
-            if (!hit.first.Contains(GET_X_LPARAM(lp) / s, GET_Y_LPARAM(lp) / s)) continue;
-            int id = hit.second;
-            if (id == 10 || id == 11) {
-                WCHAR file[MAX_PATH] = L"";
-                OPENFILENAMEW o{sizeof(o)};
-                o.hwndOwner = h; o.lpstrFile = file; o.nMaxFile = MAX_PATH;
-                o.lpstrFilter = L"Images\0*.jpg;*.jpeg;*.png;*.bmp\0";
-                o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
-                if (GetOpenFileNameW(&o)) SavePath(id - 10, file);
-            }
-            InvalidateRect(h, nullptr, FALSE);
-            Render();
-            break;
-        }
-        return 0;
-    }
-    if (m == WM_MOUSEMOVE || m == WM_MOUSELEAVE) {
-        int over = 0;
-        if (m == WM_MOUSEMOVE) {
-            float s = GetDpiForWindow(h) / 96.f;
-            for (auto& hit : g_hits)
-                if (hit.first.Contains(GET_X_LPARAM(lp) / s, GET_Y_LPARAM(lp) / s)) over = hit.second;
-            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, h, 0};
-            TrackMouseEvent(&track);
-        }
-        if (over != g_over) { g_over = over; InvalidateRect(h, nullptr, FALSE); }
-        return 0;
-    }
-    if (m == WM_DROPFILES) {
-        HDROP d = (HDROP)wp; POINT pt; DragQueryPoint(d, &pt);
-        float s = GetDpiForWindow(h) / 96.f;
-        WCHAR file[MAX_PATH];
-        for (auto& hit : g_hits)
-            if ((hit.second == 10 || hit.second == 11) && hit.first.Contains(pt.x / s, pt.y / s)) {
-                int which = hit.second - 10;
-                if (DragQueryFileW(d, 0, file, MAX_PATH)) SavePath(which, file);
-                break;
-            }
-        DragFinish(d);
-        return 0;
-    }
-    if (m == WM_DESTROY) { g_cfg = nullptr; g_over = 0; }
-    return DefWindowProcW(h, m, wp, lp);
-}
-void OpenWalls() {
-    if (g_cfg) { SetForegroundWindow(g_cfg); return; }
-    g_cfg = CreateWindowExW(WS_EX_TOPMOST, L"TTS_Cfg", L"Wallpaper selector",
-        WS_CAPTION | WS_SYSMENU, 200, 200, 100, 100, nullptr, nullptr,
-        GetModuleHandleW(nullptr), nullptr);
-    if (!g_cfg) return;
-    UINT dpi = GetDpiForWindow(g_cfg);
-    RECT r{0, 0, MulDiv(CFG_W, dpi, 96), MulDiv(WALL_H, dpi, 96)};
-    AdjustWindowRectExForDpi(&r, WS_CAPTION | WS_SYSMENU, FALSE, WS_EX_TOPMOST, dpi);
-    SetWindowPos(g_cfg, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
-    DragAcceptFiles(g_cfg, TRUE);
-    Frame(g_cfg);
-    ShowWindow(g_cfg, SW_SHOW);
-    SetForegroundWindow(g_cfg);
+    try {
+        g_disp.RunAsync(CoreDispatcherPriority::Normal, [=, weak = g_grid] {
+            try {
+                auto grid = weak.get();
+                if (!grid) { g_attached = false; Post(MSG_LOST); return; }
+                if (!Contains(grid)) { Detach(nullptr); Insert(grid); }
+                wux::Media::Imaging::WriteableBitmap bitmap(w, h);
+                uint8_t* out = nullptr;
+                bitmap.PixelBuffer().as<::Windows::Storage::Streams::IBufferByteAccess>()->Buffer(&out);
+                memcpy(out, px.data(), px.size());
+                bitmap.Invalidate();
+                g_ui->image.Source(bitmap);
+                g_ui->image.Width(width);
+                g_ui->image.Height(40 * SCALE);
+                g_ui->image.Opacity(opacity);
+            } catch (...) { g_attached = false; Post(MSG_LOST); Wh_Log(L"Tray update failed"); }
+        });
+    } catch (...) { g_attached = false; Post(MSG_LOST); }
 }
 
 // ---- Worker thread ----
+void StartAnimation() {
+    if (!g_animTimer) g_animTimer = SetTimer(nullptr, 0, 16, nullptr);
+}
+void TryAttach() {
+    HWND tb = FindWindowW(L"Shell_TrayWnd", nullptr);
+    DWORD pid = 0;
+    if (tb) GetWindowThreadProcessId(tb, &pid);
+    if (pid == GetCurrentProcessId()) RunOnTaskbar(tb, Attach);
+    if (g_attached) {
+        if (g_retryTimer) { KillTimer(nullptr, g_retryTimer); g_retryTimer = 0; }
+        Render();
+    } else if (!g_retryTimer) {
+        g_retryTimer = SetTimer(nullptr, 0, 1000, nullptr);
+    }
+}
+// One animation frame. The timer stops once everything has settled.
+void Animate() {
+    ULONGLONG t = GetTickCount64();
+    if (g_pending && t - g_clicked >= 280) {   // let the knob land first
+        g_pending = false;
+        SetTheme(g_light);
+        g_light = ReadLight();
+    }
+    REAL tw = g_press ? 17.f : g_hover ? 14.f : 12.f, th = g_press || g_hover ? 14.f : 12.f;
+    g_kw += (tw - g_kw) * .45f; g_kh += (th - g_kh) * .45f;
+    if (fabsf(tw - g_kw) < .1f) g_kw = tw;
+    if (fabsf(th - g_kh) < .1f) g_kh = th;
+    float target = (float)Width();
+    if (!g_width) g_width = target;
+    g_width += (target - g_width) * .22f;
+    if (fabsf(target - g_width) < .6f) g_width = target;
+    Render();
+    if (!g_pending && g_kw == tw && g_kh == th && g_width == target &&
+        t - g_changed >= 280 && t - g_animStart >= 300) {
+        KillTimer(nullptr, g_animTimer);
+        g_animTimer = 0;
+    }
+}
 // x = where the tray item was clicked.
 void Toggle(int x) {
-    x = (int)(x / SMALL);
+    x = (int)(x / SCALE);
     bool want = g_style == 3 ? x < 39 : !g_light;
     if (want == g_light || g_pending) return;
     g_light = want;
     g_pending = true;
-    // With the wallpaper mod running, it changes the theme and wallpaper together.
-    HWND sync = Sync();
-    g_toApply = !sync;
-    if (sync) PostMessageW(sync, WM_APP + 1, want, 0);
     g_animStart = g_clicked = GetTickCount64();
-    Render();
+    StartAnimation();
 }
-void Tick() {
-    bool now = RegNum(KEY_THEME, L"SystemUsesLightTheme", 1);
-    ULONGLONG t = GetTickCount64(), age = t - g_clicked;
-    bool changed = false;
-    if (g_pending) {
-        // Let the knob land before Windows redraws everything.
-        if (g_toApply && age >= 280) { g_toApply = false; SetTheme(g_light); }
-        else if (!g_toApply && (now == g_light || age > 10000)) {
-            g_pending = false; g_light = now; changed = true;
-        }
-    } else if (now != g_light) { g_light = now; g_animStart = t; changed = true; }
-    if (changed && g_cfg) Frame(g_cfg);
-    static int n;
-    if (++n % 60 == 1 && !g_inTray) {
-        HWND tb = FindWindowW(L"Shell_TrayWnd", nullptr);
-        DWORD pid = 0;
-        if (tb) GetWindowThreadProcessId(tb, &pid);
-        if (pid == GetCurrentProcessId()) RunOnTaskbar(tb, Attach);
+void OnThemeChanged() {
+    bool now = ReadLight();
+    if (g_pending || now == g_light) return;
+    g_light = now;
+    g_animStart = GetTickCount64();
+    StartAnimation();
+}
+void Handle(MSG const& msg) {
+    if (msg.message == WM_TIMER && g_animTimer && msg.wParam == g_animTimer) Animate();
+    else if (msg.message == WM_TIMER && g_retryTimer && msg.wParam == g_retryTimer) TryAttach();
+    else if (msg.message == MSG_TOGGLE) Toggle((int)msg.wParam);
+    else if (msg.message == MSG_ANIMATE) StartAnimation();
+    else if (msg.message == MSG_LOST) {   // retry after a second, never in a tight loop
+        if (!g_retryTimer) g_retryTimer = SetTimer(nullptr, 0, 1000, nullptr);
     }
-    REAL tw = g_press ? 17.f : g_hover ? 14.f : 12.f, th = g_press || g_hover ? 14.f : 12.f;
-    bool sizing = g_kw != tw || g_kh != th;
-    g_kw += (tw - g_kw) * .45f; g_kh += (th - g_kh) * .45f;
-    if (fabsf(tw - g_kw) < .1f) g_kw = tw;
-    if (fabsf(th - g_kh) < .1f) g_kh = th;
-    if (changed || sizing || g_moving || t - g_changed < 280 || t - g_animStart < 300 || n % 15 == 0) Render();
+    else if (msg.message == MSG_STYLE && (int)msg.wParam != g_style) {
+        g_style = (int)msg.wParam;
+        Wh_SetIntValue(L"Style", g_style);
+        g_changed = GetTickCount64();
+        StartAnimation();
+    }
 }
 DWORD WINAPI Run(void*) {
+    MSG msg;
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);   // create the queue
     winrt::init_apartment();
     ULONG_PTR token; GdiplusStartupInput in;
     GdiplusStartup(&token, &in, nullptr);
-    WNDCLASSW wc{};
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpfnWndProc = CfgProc; wc.lpszClassName = L"TTS_Cfg";
-    RegisterClassW(&wc);
-    g_style = min(3, (int)RegNum(KEY_SELF, L"Style", 1));
-    g_light = RegNum(KEY_THEME, L"SystemUsesLightTheme", 1);
-    SetTimer(nullptr, 0, 16, nullptr);
-    MSG msg;
-    while (!g_stop && GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (!msg.hwnd && msg.message == WM_TIMER) Tick();
-        else if (!msg.hwnd && msg.message == MSG_TOGGLE) Toggle((int)msg.wParam);
-        else if (!msg.hwnd && msg.message == MSG_STYLE && (int)msg.wParam != g_style) {
-            RegPut(KEY_SELF, L"Style", g_style = (int)msg.wParam);
-            g_changed = GetTickCount64();   // Tick animates the change
+    g_style = max(0, min(3, (int)Wh_GetIntValue(L"Style", 1)));
+
+    HANDLE changed = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HKEY key = nullptr;
+    RegOpenKeyExW(HKEY_CURRENT_USER, KEY_THEME, 0, KEY_NOTIFY, &key);
+    auto watch = [&] {
+        if (key) RegNotifyChangeKeyValue(key, FALSE, REG_NOTIFY_CHANGE_LAST_SET, changed, TRUE);
+    };
+    watch();
+    g_light = ReadLight();
+    TryAttach();
+
+    while (!g_stop) {
+        DWORD wait = MsgWaitForMultipleObjectsEx(1, &changed, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (wait == WAIT_OBJECT_0) {
+            watch();
+            OnThemeChanged();
+        } else if (wait != WAIT_OBJECT_0 + 1) {
+            break;
         }
-        else if (!msg.hwnd && msg.message == MSG_WALLS) OpenWalls();
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+        while (!g_stop && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) { g_stop = true; break; }
+            if (!msg.hwnd) Handle(msg);
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
     }
-    if (g_cfg) DestroyWindow(g_cfg);
-    UnregisterClassW(L"TTS_Cfg", wc.hInstance);
-    delete g_thumb[0]; delete g_thumb[1];
+
+    if (g_animTimer) KillTimer(nullptr, g_animTimer);
+    if (g_retryTimer) KillTimer(nullptr, g_retryTimer);
+    if (key) RegCloseKey(key);
+    CloseHandle(changed);
     GdiplusShutdown(token);
     return 0;
 }
 
 BOOL Wh_ModInit() {
     HMODULE m = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-       WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, (void**)&CTaskBand_Site_vftable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"}, (void**)&GetTaskbarHost},
         {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, (void**)&FrameHeight},
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, (void**)&Decref},
     };
-        g_symbols = m && WindhawkUtils::HookSymbols(m, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
-    if (!g_symbols) { Wh_Log(L"Symbols failed"); return FALSE; }
+    if (!m || !WindhawkUtils::HookSymbols(m, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
+        Wh_Log(L"Symbols failed");
+        return FALSE;
+    }
     g_thread = CreateThread(nullptr, 0, Run, nullptr, 0, &g_tid);
     return g_thread != nullptr;
 }
@@ -688,14 +593,17 @@ void Wh_ModUninit() {
     for (HANDLE t : g_notify) { WaitForSingleObject(t, INFINITE); CloseHandle(t); }
     g_notify.clear();
     if (g_disp) {   // remove the switch and drop event handlers
+        HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         try {
-            HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            // Same priority as Render, so earlier updates run first.
             g_disp.RunAsync(CoreDispatcherPriority::Normal, [done] {
-                try { if (auto grid = g_grid.get()) Remove(grid); } catch (...) {}
+                try { Detach(g_grid.get()); } catch (...) {}
+                g_grid = nullptr;
                 SetEvent(done);
             });
-            WaitForSingleObject(done, 3000);
-            CloseHandle(done);
+            WaitForSingleObject(done, INFINITE);
         } catch (...) {}
+        CloseHandle(done);
+        g_disp = nullptr;
     }
 }
