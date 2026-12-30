@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.28
+// @version         2.29
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -341,6 +341,21 @@
     $description:de-DE: Zeichnet nie einen Rahmen um Vollbildfenster wie Spiele oder Videos, damit diese nicht beeinflusst werden.
     $description:it-IT: Non disegna mai un bordo attorno alle finestre a schermo intero, come giochi o video, per non influenzarle.
     $description:es-ES: Nunca dibuja un borde alrededor de las ventanas a pantalla completa, como juegos o vídeos, para no afectarlas.
+  - gameMode: false
+    $name: Game Mode (pause the mod during fullscreen games)
+    $name:pt-PT: Modo jogo (pausa o mod durante jogos em ecrã inteiro)
+    $name:pt-BR: Modo jogo (pausa o mod durante jogos em tela cheia)
+    $name:fr-FR: Mode jeu (met le mod en pause pendant les jeux en plein écran)
+    $name:de-DE: Spielmodus (pausiert den Mod bei Vollbildspielen)
+    $name:it-IT: Modalità gioco (mette in pausa il mod durante i giochi a schermo intero)
+    $name:es-ES: Modo juego (pausa el mod durante los juegos a pantalla completa)
+    $description: While a fullscreen window is active, hide every border on all monitors and stop drawing, so the mod uses almost no resources. The borders come back when you leave it or switch to another window. Fullscreen videos count too; games that run in a window do not (use Excluded Programs for those).
+    $description:pt-PT: Enquanto uma janela em ecrã inteiro estiver ativa, esconde todos os contornos em todos os monitores e deixa de desenhar, para o mod quase não gastar recursos. Os contornos voltam quando sais dela ou mudas de janela. Os vídeos em ecrã inteiro também contam; os jogos em janela não (para esses, usa Programas excluídos).
+    $description:pt-BR: Enquanto uma janela em tela cheia estiver ativa, esconde todas as bordas em todos os monitores e para de desenhar, para o mod quase não usar recursos. As bordas voltam quando você sai dela ou muda de janela. Vídeos em tela cheia também contam; jogos em janela não (para esses, use Programas excluídos).
+    $description:fr-FR: Tant qu'une fenêtre plein écran est active, masque toutes les bordures sur tous les écrans et arrête le dessin, pour que le mod n'utilise presque aucune ressource. Les bordures reviennent quand vous la quittez ou changez de fenêtre. Les vidéos en plein écran comptent aussi ; pas les jeux en mode fenêtré (excluez leur programme).
+    $description:de-DE: Solange ein Vollbildfenster aktiv ist, werden alle Rahmen auf allen Monitoren ausgeblendet und nicht mehr gezeichnet, sodass der Mod kaum Ressourcen braucht. Die Rahmen kehren zurück, wenn du es verlässt oder das Fenster wechselst. Vollbildvideos zählen auch, Spiele im Fenstermodus nicht (schließe deren Programm aus).
+    $description:it-IT: Mentre è attiva una finestra a schermo intero, nasconde tutti i bordi su tutti i monitor e smette di disegnare, così il mod non usa quasi risorse. I bordi tornano quando la lasci o cambi finestra. Contano anche i video a schermo intero; non i giochi in finestra (per questi, escludi il programma).
+    $description:es-ES: Mientras haya una ventana a pantalla completa activa, oculta todos los bordes en todos los monitores y deja de dibujar, para que el mod casi no use recursos. Los bordes vuelven al salir de ella o cambiar de ventana. Los vídeos a pantalla completa también cuentan; los juegos en ventana no (para esos, excluye el programa).
   $name: Fullscreen and maximized windows
   $name:pt-PT: Ecrã inteiro e janelas maximizadas
   $name:pt-BR: Tela cheia e janelas maximizadas
@@ -1112,6 +1127,8 @@ square. Border Corner Radius (0 to 45) changes the border only; use a mod such a
 Custom Window Corner Radius if you want another radius on the windows. Fullscreen
 and maximized windows can get rounded corners through small black corner masks
 drawn on top (turn them off for games).
+Game Mode (off by default) hides every border and pauses the mod while a
+fullscreen game or video is active.
 Festive themes decorate the border with Christmas lights, snow, New Year
 sparkles, Halloween, hearts, Easter eggs or the four seasons, chosen by hand or by
 date. Animations stop when Windows animation effects are turned off.
@@ -1143,6 +1160,8 @@ reto. O raio dos cantos do contorno (0 a 45) muda só o contorno; usa um mod com
 Custom Window Corner Radius para outro raio nas janelas. As janelas em ecrã
 inteiro e maximizadas podem ter cantos arredondados com pequenas máscaras pretas
 desenhadas por cima (desliga nos jogos).
+O Modo jogo (desligado por defeito) esconde todos os contornos e pausa o mod
+enquanto um jogo ou vídeo em ecrã inteiro está ativo.
 Os temas festivos decoram o contorno com luzes de Natal, neve, brilhos de Ano
 Novo, Halloween, corações, ovos de Páscoa ou as quatro estações, à escolha ou
 pela data. As animações param quando os efeitos de animação do Windows estão
@@ -1165,7 +1184,9 @@ No Windows 11 o mod pode definir o estilo dos cantos das janelas, mas o Windows 
 permite padrão, arredondado, pouco arredondado e reto; o raio dos cantos da borda
 (0 a 45) muda só a borda. Janelas em tela cheia e maximizadas podem ter cantos
 arredondados com pequenas máscaras pretas (desligue nos jogos). Temas festivos e
-das estações decoram a borda, à escolha ou pela data.
+das estações decoram a borda, à escolha ou pela data. O Modo jogo (desligado por
+padrão) esconde todas as bordas e pausa o mod enquanto um jogo ou vídeo em tela
+cheia está ativo.
 
 ## Français
 
@@ -1185,7 +1206,8 @@ ne propose que par défaut, arrondi, légèrement arrondi et carré ; le rayon d
 coins du contour (0 à 45) ne change que la bordure. Les fenêtres plein écran et
 agrandies peuvent avoir des coins arrondis grâce à de petits masques noirs (à
 désactiver pour les jeux). Des thèmes festifs et saisonniers décorent la bordure,
-au choix ou selon la date.
+au choix ou selon la date. Le Mode jeu (désactivé par défaut) masque toutes les
+bordures et met le mod en pause tant qu'un jeu ou une vidéo plein écran est actif.
 
 ## Deutsch
 
@@ -1205,7 +1227,8 @@ bietet nur Standard, abgerundet, leicht abgerundet und eckig; der Eckenradius de
 Rahmens (0 bis 45) ändert nur den Rahmen. Vollbild- und maximierte Fenster können
 über kleine schwarze Eckenmasken abgerundete Ecken erhalten (bei Spielen
 ausschalten). Festliche Themen und Jahreszeiten schmücken den Rahmen, von Hand
-oder nach Datum.
+oder nach Datum. Der Spielmodus (standardmäßig aus) blendet alle Rahmen aus und
+pausiert den Mod, solange ein Vollbildspiel oder -video aktiv ist.
 
 ## Italiano
 
@@ -1225,7 +1248,9 @@ Windows offre solo predefinito, arrotondato, leggermente arrotondato e quadrato;
 il raggio degli angoli del bordo (da 0 a 45) cambia solo il bordo. Le finestre a
 schermo intero e ingrandite possono avere angoli arrotondati con piccole maschere
 nere (disattiva nei giochi). Temi festivi e stagionali decorano il bordo, a
-scelta o in base alla data.
+scelta o in base alla data. La Modalità gioco (disattivata per impostazione
+predefinita) nasconde tutti i bordi e mette in pausa il mod mentre è attivo un
+gioco o un video a schermo intero.
 
 ## Español
 
@@ -1245,7 +1270,9 @@ Windows solo ofrece predeterminado, redondeado, poco redondeado y cuadrado; el
 radio de las esquinas del borde (0 a 45) solo cambia el borde. Las ventanas a
 pantalla completa y maximizadas pueden tener esquinas redondeadas con pequeñas
 máscaras negras (desactiva en juegos). Temas festivos y de estaciones decoran el
-borde, a elección o por fecha.
+borde, a elección o por fecha. El Modo juego (desactivado de forma predeterminada)
+oculta todos los bordes y pausa el mod mientras haya un juego o vídeo a pantalla
+completa activo.
 */
 // ==/WindhawkModReadme==
 
@@ -1316,6 +1343,7 @@ struct {
     int windowCorners;  // 0 unchanged, 1 round, 2 small, 3 square
     bool fadeIn;
     bool skipFullscreen;
+    bool gameMode;
     bool showOnMaximized;
     bool keepFocusOnShell;
     bool taskbarYield;
@@ -1341,6 +1369,8 @@ DWORD g_workerThreadId = 0;
 std::atomic<bool> g_running{false};
 float g_currentAngle = 45.0f;          // active windows
 float g_currentAngleInactive = 45.0f;  // inactive windows
+// A move or resize arrived too soon after the last resync; one more is due.
+std::atomic<bool> g_locationSyncPending{false};
 ULONGLONG g_lastTick = 0;
 // Timestamp of the frame being rendered; shared by everything in one tick.
 ULONGLONG g_frameTick = 0;
@@ -1349,6 +1379,8 @@ uint32_t g_settingsGeneration = 1;
 // Scale (monitor DPI / 96) of the overlay being updated or drawn. Sizes in the
 // settings are in device-independent pixels, so they follow the monitor scale.
 float g_dpiScale = 1.0f;
+// Game Mode: everything is hidden and at rest while a fullscreen window is active.
+bool g_gamePaused = false;
 // Set when the GPU device was lost; the worker then recreates its resources.
 bool g_deviceLost = false;
 // True while Windows animation effects are off and the mod respects that.
@@ -1407,7 +1439,10 @@ struct OverlayWindow {
     // Where the target window is, and whether it is the active one; used by
     // the corner masks that round fullscreen and maximized windows.
     RECT targetRect = {};
+    RECT maskRect = {};  // the same, without what hangs over the edge of the screen
     bool isForeground = false;
+    // Entirely behind another window, so its animation can rest.
+    bool covered = false;
     HWND cornerWnds[4] = {};
     RECT cornerRect = {};
     int cornerRadius = 0;
@@ -1683,6 +1718,12 @@ bool IsFullscreenWindow(HWND hwnd) {
            windowRect.bottom >= monitorInfo.rcMonitor.bottom - tolerance;
 }
 
+// A maximized window also covers the whole monitor while the taskbar hides
+// itself. Unlike a real fullscreen window, it still has its frame.
+bool IsMaximizedWithFrame(HWND hwnd) {
+    return IsZoomed(hwnd) && (GetWindowLongW(hwnd, GWL_STYLE) & (WS_CAPTION | WS_THICKFRAME)) != 0;
+}
+
 // Whether a process is on the user's exclusion list. Looking up the executable
 // name costs a few system calls, so the answer is cached per process for a while
 // (and dropped when the settings change).
@@ -1766,11 +1807,9 @@ bool IsWindowIgnored(HWND hwnd) {
         return fullscreen;
     };
 
-    if (g_settings.skipFullscreen && isFullscreen()) return true;
-
-    WINDOWPLACEMENT wp = {sizeof(WINDOWPLACEMENT)};
-    if (!g_settings.showOnMaximized && GetWindowPlacement(hwnd, &wp) &&
-        wp.showCmd == SW_SHOWMAXIMIZED && !isFullscreen()) {
+    const bool maximized = IsMaximizedWithFrame(hwnd);
+    if (g_settings.skipFullscreen && !maximized && isFullscreen()) return true;
+    if (!g_settings.showOnMaximized && (maximized || (IsZoomed(hwnd) && !isFullscreen()))) {
         return true;
     }
 
@@ -1795,7 +1834,9 @@ bool IsWindowIgnored(HWND hwnd) {
         // The on-screen keyboard, the Magnifier toolbar and Task Manager use
         // popup, tool-window and no-activate styles that would normally make the
         // mod skip them.
-        if (!g_settings.showOnSystemTools || (style & WS_CHILD) || isFullscreen()) return true;
+        if (!g_settings.showOnSystemTools || (style & WS_CHILD) || (!maximized && isFullscreen())) {
+            return true;
+        }
         RECT toolRect;
         if (!GetWindowRect(hwnd, &toolRect) || toolRect.right - toolRect.left < 60 ||
             toolRect.bottom - toolRect.top < 40) {
@@ -2183,7 +2224,7 @@ void UpdateCornerMasks(OverlayWindow& overlay) {
     int radius = 0;
     if (g_settings.roundScreenCorners && overlay.hasBounds && overlay.squareCorners &&
         overlay.isForeground && g_settings.borderRadius > 0) {
-        const RECT& r = overlay.targetRect;
+        const RECT& r = overlay.maskRect;
         radius = (int)lroundf((float)std::clamp(g_settings.borderRadius, 0, 45) * overlay.dpiScale);
         radius = std::min(radius, (int)std::min(r.right - r.left, r.bottom - r.top) / 2);
     }
@@ -2192,7 +2233,7 @@ void UpdateCornerMasks(OverlayWindow& overlay) {
         return;
     }
 
-    const RECT& r = overlay.targetRect;
+    const RECT& r = overlay.maskRect;
     const POINT positions[4] = {{r.left, r.top},
                                 {r.right - radius, r.top},
                                 {r.left, r.bottom - radius},
@@ -2383,7 +2424,9 @@ void UpdateOverlayPositionImpl(OverlayWindow& overlay) {
         // drawn above the overlay and would hide the part of the border under them.
         const RECT& work = monitorInfo.rcWork;
         const int reach = offset + (int)ceilf(GetStrokeExteriorMargin());
-        constexpr int tolerance = 2;
+        // Some tools place a window like a maximized one, with its frame (8 px)
+        // hanging over the edge of the screen.
+        const int tolerance = (int)lroundf(10.0f * g_dpiScale);
         auto hasNeighbour = [&](LONG px, LONG py) {
             POINT pt = {px, py};
             return MonitorFromPoint(pt, MONITOR_DEFAULTTONULL) != nullptr;
@@ -2440,6 +2483,15 @@ void UpdateOverlayPositionImpl(OverlayWindow& overlay) {
                                 rect.right >= monitorInfo.rcMonitor.right - 2 &&
                                 rect.bottom >= monitorInfo.rcMonitor.bottom - 2);
     overlay.targetRect = rect;
+    // The masks go where the border was moved to.
+    overlay.maskRect = rect;
+    if (haveMonitor) {
+        const RECT& mon = monitorInfo.rcMonitor;
+        if (inset[0] > 0) overlay.maskRect.left = std::max(rect.left, mon.left);
+        if (inset[1] > 0) overlay.maskRect.top = std::max(rect.top, mon.top);
+        if (inset[2] > 0) overlay.maskRect.right = std::min(rect.right, mon.right);
+        if (inset[3] > 0) overlay.maskRect.bottom = std::min(rect.bottom, mon.bottom);
+    }
 
     int x = rect.left - offset - glowMargin;
     int y = rect.top - offset - glowMargin;
@@ -3234,6 +3286,15 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
                  : 0;
     key.generation = g_settingsGeneration;
     if (overlay.hasLastKey && overlay.lastKey == key) return false;
+    if (overlay.covered && overlay.hasLastKey && fade >= 1.0f) {
+        // Nobody can see it: keep the last frame if only the animation moved.
+        RenderKey still = key;
+        still.angle = overlay.lastKey.angle;
+        still.opacity = overlay.lastKey.opacity;
+        still.pulse = overlay.lastKey.pulse;
+        still.fx = overlay.lastKey.fx;
+        if (overlay.lastKey == still) return false;
+    }
     overlay.hasLastKey = false;
 
     DXGI_SWAP_CHAIN_DESC1 desc = {};
@@ -3448,10 +3509,125 @@ bool IsShellFocusWindow(HWND hwnd) {
     return result;
 }
 
+// Milliseconds from the performance counter. GetTickCount64 only moves every
+// 10-16 ms, which is too coarse to time single frames.
+ULONGLONG GetFrameClockMs() {
+    static const LONGLONG frequency = [] {
+        LARGE_INTEGER value;
+        QueryPerformanceFrequency(&value);
+        return value.QuadPart;
+    }();
+    LARGE_INTEGER counter;
+    QueryPerformanceCounter(&counter);
+    return (ULONGLONG)(counter.QuadPart / frequency * 1000 +
+                       counter.QuadPart % frequency * 1000 / frequency);
+}
+
+// Whether nothing behind the window can be seen through it, as far as Windows
+// can tell. Some apps have layered windows that are nevertheless fully opaque.
+bool IsOpaqueWindow(HWND hwnd) {
+    const LONG exStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
+    if (exStyle & WS_EX_TRANSPARENT) return false;
+    if (exStyle & WS_EX_LAYERED) {
+        COLORREF colorKey = 0;
+        BYTE alpha = 0;
+        DWORD flags = 0;
+        if (!GetLayeredWindowAttributes(hwnd, &colorKey, &alpha, &flags) ||
+            (flags & LWA_COLORKEY) || ((flags & LWA_ALPHA) && alpha != 255)) {
+            return false;
+        }
+    }
+    RECT region = {};
+    return GetWindowRgnBox(hwnd, &region) == ERROR;  // no custom window shape
+}
+
+// Finds the overlays that are entirely behind another window. Only windows that
+// have an overlay themselves and are certainly opaque count as cover. Checked a
+// few times per second, in one pass over the z-order.
+void RefreshCoveredOverlays() {
+    static ULONGLONG lastRefresh = 0;
+    if (g_frameTick - lastRefresh < 100) return;
+    lastRefresh = g_frameTick;
+
+    const RECT screen = {
+        GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
+        GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN),
+        GetSystemMetrics(SM_YVIRTUALSCREEN) + GetSystemMetrics(SM_CYVIRTUALSCREEN)};
+    size_t remaining = 0;
+    for (auto& overlay : *g_overlays) {
+        overlay.covered = false;
+        if (overlay.hasBounds) remaining++;
+    }
+    if (remaining < 2) return;
+
+    std::vector<RECT> covers;
+    int steps = 0;  // the z-order can change during the walk
+    for (HWND wnd = GetTopWindow(nullptr); wnd && remaining > 0 && steps < 5000;
+         wnd = GetWindow(wnd, GW_HWNDNEXT), steps++) {
+        auto it = std::find_if(g_overlays->begin(), g_overlays->end(), [wnd](const auto& overlay) {
+            return overlay.hasBounds && overlay.targetWnd == wnd;
+        });
+        if (it == g_overlays->end()) continue;
+        remaining--;
+
+        RECT area = {};
+        if (IntersectRect(&area, &it->bounds, &screen)) {
+            it->covered = std::any_of(covers.begin(), covers.end(), [&area](const RECT& cover) {
+                return cover.left <= area.left && cover.top <= area.top &&
+                       cover.right >= area.right && cover.bottom >= area.bottom;
+            });
+        }
+        if (IsOpaqueWindow(wnd)) covers.push_back(it->targetRect);
+    }
+}
+
+// A dialog has no border of its own, so while it is focused the window it
+// belongs to stays the active one.
+HWND GetActiveWindowWithOverlay(HWND foreground) {
+    HWND wnd = foreground;
+    for (int depth = 0; wnd && depth < 16; depth++) {
+        for (const auto& overlay : *g_overlays) {
+            if (overlay.targetWnd == wnd) return wnd;
+        }
+        wnd = GetWindow(wnd, GW_OWNER);
+    }
+    return foreground;
+}
+
+// Whether the active window is a fullscreen game or video. Transparent windows
+// that fill the screen (screenshot tools and the like) and the shell do not count.
+bool IsFullscreenAppActive() {
+    HWND wnd = GetForegroundWindow();
+    if (!wnd) return false;
+    if (HWND owner = GetAncestor(wnd, GA_ROOTOWNER)) wnd = owner;
+    return IsWindowVisible(wnd) && !IsIconic(wnd) && IsFullscreenWindow(wnd) &&
+           !IsMaximizedWithFrame(wnd) && !(GetWindowLongW(wnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) &&
+           IsOpaqueWindow(wnd) && !IsShellFocusWindow(wnd);
+}
+
+// Starts or ends the Game Mode pause and returns whether the mod is paused.
+bool UpdateGamePause() {
+    const bool pause = g_settings.gameMode && IsFullscreenAppActive();
+    if (pause == g_gamePaused) return pause;
+    g_gamePaused = pause;
+    if (pause) {
+        for (auto& overlay : *g_overlays) {
+            HideCornerMasks(overlay);
+            ShowWindow(overlay.overlayWnd, SW_HIDE);
+            overlay.hasBounds = false;
+            overlay.fadeStart = 0;
+            overlay.hasLastKey = false;
+        }
+    } else {
+        RequestSync();  // windows may have come and gone in the meantime
+    }
+    return pause;
+}
+
 void RenderAllOverlays() {
     if (!g_running) return;
 
-    ULONGLONG now = GetTickCount64();
+    ULONGLONG now = GetFrameClockMs();
     // Look at the Windows animation setting once per second.
     if (now - g_reduceMotionChecked >= 1000) {
         g_reduceMotionChecked = now;
@@ -3479,6 +3655,8 @@ void RenderAllOverlays() {
     g_lastTick = now;
     g_frameTick = now;
 
+    if (UpdateGamePause()) return;
+
     if (g_deviceLost) {
         // Retry at most once per second until the GPU is back.
         if (now - g_lastRecoveryAttempt >= 1000) {
@@ -3488,7 +3666,16 @@ void RenderAllOverlays() {
         return;
     }
 
-    HWND foregroundWnd = GetForegroundWindow();
+    if (g_locationSyncPending) {
+        const ULONGLONG tick = GetTickCount64();
+        if (tick - g_lastLocationSync.load() >= 100) {
+            g_locationSyncPending = false;
+            g_lastLocationSync = tick;
+            RequestSync();
+        }
+    }
+
+    HWND foregroundWnd = GetActiveWindowWithOverlay(GetForegroundWindow());
     if (g_settings.keepFocusOnShell) {
         // While the taskbar or Start menu has the focus, the window that was
         // active before keeps its "active" look. It changes only when another
@@ -3518,6 +3705,7 @@ void RenderAllOverlays() {
             if (before != g_settings.festiveTheme) g_settingsGeneration++;
         }
     }
+    RefreshCoveredOverlays();
     bool presented = false;
     for (auto& overlay : *g_overlays) {
         if (!g_running) return;
@@ -3550,6 +3738,7 @@ void RenderAllOverlays() {
 
 void SyncOverlays() {
     if (!g_running) return;
+    if (UpdateGamePause()) return;
     // Without a working graphics device no overlay can be created.
     if (!g_d3dDevice || !g_dxgiFactory || !g_dcompDevice) return;
 
@@ -3638,6 +3827,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         const ULONGLONG now = GetTickCount64();
         ULONGLONG last = g_lastLocationSync.load();
         if (now - last < 100 || !g_lastLocationSync.compare_exchange_strong(last, now)) {
+            g_locationSyncPending = true;  // caught up by the next frames
             return;
         }
     }
@@ -3657,14 +3847,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case WM_APP + 2: {
             if (!g_running) return 0;
             LoadSettings();
-            UINT interval = (g_settings.fps > 0) ? (1000 / g_settings.fps) : 16;
-            SetTimer(hwnd, 1, interval, nullptr);
             SyncOverlays();
             return 0;
         }
-        case WM_TIMER:
-            RenderAllOverlays();
-            return 0;
         case WM_CLOSE:
             if (hwnd == g_overlayWnd) {
                 DestroyWindow(hwnd);
@@ -3677,6 +3862,62 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+// Handles messages and draws a frame at the configured rate until the mod stops.
+// A window timer (SetTimer) is rounded up to the 15.6 ms system tick, which turns
+// 60 FPS into about 40, so the frames are paced by a high-resolution timer.
+void RunFrameLoop() {
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                          TIMER_ALL_ACCESS);
+    // Before Windows 10 1803 there is only the regular kind.
+    if (!timer) timer = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
+    if (!timer) Wh_Log(L"Failed to create the frame timer (error %lu)", GetLastError());
+
+    LARGE_INTEGER frequency;
+    QueryPerformanceFrequency(&frequency);
+    auto counter = [] {
+        LARGE_INTEGER value;
+        QueryPerformanceCounter(&value);
+        return value.QuadPart;
+    };
+
+    LONGLONG nextFrame = counter();
+    while (g_running) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) g_running = false;
+            if (!g_running) break;
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+            if (counter() >= nextFrame) break;  // a busy queue must not delay the frame
+        }
+        if (!g_running) break;
+
+        if (counter() >= nextFrame) {
+            RenderAllOverlays();
+            // While paused only the end of the pause is looked for; a change of the
+            // active window is also noticed right away, through its event.
+            const int fps = g_gamePaused         ? 5
+                            : g_settings.fps > 0 ? std::min(g_settings.fps, 240)
+                                                 : 60;
+            // Frames that were missed are skipped, and the thread always rests a little.
+            nextFrame = std::max(nextFrame + frequency.QuadPart / fps,
+                                 counter() + frequency.QuadPart / 1000);
+        }
+
+        const LONGLONG wait = std::max(0LL, nextFrame - counter());
+        LARGE_INTEGER due;
+        due.QuadPart = -std::max(1LL, wait * 10000000 / frequency.QuadPart);
+        const bool armed = timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+        MsgWaitForMultipleObjectsEx(armed ? 1 : 0, &timer,
+                                    armed ? INFINITE : (DWORD)(wait * 1000 / frequency.QuadPart),
+                                    QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    if (timer) CloseHandle(timer);
 }
 
 // The worker thread owns every window, DirectX object and WinEvent hook of the
@@ -3750,24 +3991,9 @@ DWORD WINAPI OverlayThreadProc(LPVOID) {
     }
 
     SyncOverlays();
-    UINT interval = (g_settings.fps > 0) ? (1000 / g_settings.fps) : 16;
-    SetTimer(g_overlayWnd, 1, interval, nullptr);
-
-    MSG msg;
-    while (g_running) {
-        int messageResult = GetMessageW(&msg, nullptr, 0, 0);
-        if (messageResult <= 0) {
-            if (messageResult == -1) {
-                Wh_Log(L"Overlay message loop failed (error %lu)", GetLastError());
-            }
-            break;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
+    RunFrameLoop();
 
     g_running = false;
-    KillTimer(g_overlayWnd, 1);
     for (auto& hook : g_winEventHooks) {
         if (hook) UnhookWinEvent(hook);
         hook = nullptr;
@@ -3830,6 +4056,7 @@ void LoadSettings() {
     g_settings.fadeIn = Wh_GetIntSetting(L"animation.fadeIn") != 0;
     g_settings.respectReduceMotion = Wh_GetIntSetting(L"animation.respectReduceMotion") != 0;
     g_settings.skipFullscreen = Wh_GetIntSetting(L"fullscreen.skipFullscreen") != 0;
+    g_settings.gameMode = Wh_GetIntSetting(L"fullscreen.gameMode") != 0;
     g_settings.showOnMaximized = Wh_GetIntSetting(L"fullscreen.showOnMaximized") != 0;
     g_settings.keepFocusOnShell = Wh_GetIntSetting(L"behavior.keepFocusOnShell") != 0;
     g_settings.taskbarYield = Wh_GetIntSetting(L"behavior.taskbarYield") != 0;
@@ -3858,11 +4085,13 @@ BOOL WhTool_ModInit() {
     LoadSettings();
     g_syncMessageQueued = false;
     g_lastLocationSync = 0;
+    g_locationSyncPending = false;
     g_lastTick = 0;
     g_frameTick = 0;
     g_lastForegroundCheck = 0;
     g_lastActiveWnd = nullptr;
     g_deviceLost = false;
+    g_gamePaused = false;
     g_lastRecoveryAttempt = 0;
     g_taskbarAutoHideCheckedAt = 0;
     g_taskbarZonesFrame = ~0ULL;
