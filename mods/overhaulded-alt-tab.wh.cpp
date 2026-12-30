@@ -22,7 +22,7 @@ Built from scratch in native C++ as a project to explore Windows APIs, graphics,
 ![OverhauldedWin Task Switcher](https://raw.githubusercontent.com/IMiloDev/OverhauldedWin/main/assets/icons/reallayout.png)
 
 Overhaulded also aims to remain visually distinct from other Windows task-switcher projects while exploring its own interaction and visual language.
-
+ 
 ## Design 
 
 Overhaulded focuses on a dark, minimal interface inspired by modern desktop UI design while keeping the selector feeling native to Windows.
@@ -49,7 +49,7 @@ The central visualizer remains fixed while the cards move through the carousel, 
 | `Alt + Tab` + arrows                         | Navigate through the selector |
 | `AltGr + Tab` + arrows                       | Navigate through the selector |
 
-### You can also see [how the animations work](ANIMATION.MD).
+### You can also see [how the animations work](https://github.com/IMiloDev/OverhauldedWin/blob/main/ANIMATION.MD).
 
 ## What's New in 1.4.0
 
@@ -95,7 +95,7 @@ THANKS FOR EVERYONE.
       $name: Selector style
       $description: Choose between the original Carousel and the adaptive Grid.
       $options:
-      - "Carousel": Carousel
+      - "Carousel": Carousel (default)
       - "Grid": Grid
   $name: Layout
 - Grid:
@@ -116,7 +116,7 @@ THANKS FOR EVERYONE.
       $name: Theme
       $description: Select the card color theme. System follows the Windows app theme.
       $options:
-      - "System": System 
+      - "System": System (default)
       - "Dark": Dark
       - "Light": Light
     - Scale: "100"
@@ -126,7 +126,7 @@ THANKS FOR EVERYONE.
       - "50": 50%
       - "75": 75%
       - "90": 90%
-      - "100": 100% 
+      - "100": 100% (default)
       - "110": 110%
       - "125": 125%
     - Cards:
@@ -159,7 +159,7 @@ THANKS FOR EVERYONE.
       $description: Relative speed of animations.
       $options:
       - "75": 75%
-      - "100": 100% 
+      - "100": 100% (default)
       - "125": 125%
       - "150": 150%
     - PerformanceMode: "smooth"
@@ -180,12 +180,12 @@ THANKS FOR EVERYONE.
           $name: Motion speed
           $description: Controls horizontal drag sensitivity and card navigation duration. Higher values move faster.
           $options:
-          - "75": 75% 
-          - "100": 100%
+          - "75": 75% (slower)
+          - "100": 100% (default)
           - "125": 125%
           - "150": 150%
           - "175": 175%
-          - "200": 200% 
+          - "200": 200% (fastest)
       $name: Card navigation
       #! $showIf:
       #!   Layout.Style: Carousel
@@ -230,7 +230,7 @@ THANKS FOR EVERYONE.
       $name: Windows shown
       $description: Choose which windows appear in the switcher. With a monitor filter the switcher also opens on that monitor. If that monitor has no windows, all windows are shown.
       $options:
-      - "All": All monitors 
+      - "All": All monitors (default)
       - "Cursor": Only the monitor where the mouse cursor is
       - "Foreground": Only the monitor of the active window
   $name: Behavior
@@ -1560,19 +1560,6 @@ static volatile DWORD g_uiThreadId = 0;
 static volatile LONG g_inputInitOk = 0;
 static volatile LONG g_uiInitOk = 0;
 static volatile LONG g_shutdownRequested = 0;
-// MMCSS scheduling boost for the UI thread while the selector is open, so
-// the frame pump is not preempted mid-paint by a busy system (e.g. HD video
-// decode on older hardware). Registered on the UI thread itself, released
-// when the session closes; the previous priority is always restored.
-static HANDLE g_mmcssHandle = nullptr;
-static int g_mmcssPrevPriority = 0;
-static bool g_mmcssActive = false;
-typedef HANDLE(WINAPI* AvSetMmThreadCharacteristicsFn)(LPCWSTR, LPDWORD);
-typedef BOOL(WINAPI* AvRevertMmThreadCharacteristicsFn)(HANDLE);
-static AvSetMmThreadCharacteristicsFn g_pAvSetMmThreadCharacteristics = nullptr;
-static AvRevertMmThreadCharacteristicsFn g_pAvRevertMmThreadCharacteristics = nullptr;
-static bool g_mmcssResolved = false;
-
 static HHOOK g_mouseHook = nullptr;
 static HWND volatile g_inputControlWnd = nullptr;
 
@@ -1947,8 +1934,6 @@ static bool IsSingleCardMode()
 
 
 static bool LoadDwmFunctions();
-static void BeginUiThreadBoost();
-static void EndUiThreadBoost();
 static HICON GetApplicationIcon(HWND hwnd, const std::wstring& processPath, bool* outOwnIcon);
 static void ReleaseGroupResources();
 static void CancelSelection();
@@ -8029,7 +8014,6 @@ static bool CreateSelector(bool shiftHeld)
     UpdateSelectorSurfaceTransform();
 
     g_selectorOpening = false;
-    BeginUiThreadBoost();
     ArmFramePump();
     if (!SetTimer(g_selector, kActivityTimerId, 250, nullptr))
         Wh_Log(L"SetTimer activity failed: %lu", GetLastError());
@@ -8042,7 +8026,6 @@ static void HideSelectorForSession()
 {
     if (!g_selector || !IsWindow(g_selector))
         return;
-    EndUiThreadBoost();
     InterlockedExchange(&g_selectionTransitionActive, 0);
     KillTimer(g_selector, kTabRepeatTimerId);
     DisarmFramePump();
@@ -9490,53 +9473,6 @@ static DWORD WINAPI InputThreadProc(LPVOID)
     return 0;
 }
 
-static void ResolveMmcssFunctions()
-{
-    if (g_mmcssResolved)
-        return;
-    g_mmcssResolved = true;
-    HMODULE avrt = GetModuleHandleW(L"avrt.dll");
-    if (!avrt)
-        avrt = LoadLibraryW(L"avrt.dll");
-    if (!avrt)
-        return;
-    g_pAvSetMmThreadCharacteristics =
-        reinterpret_cast<AvSetMmThreadCharacteristicsFn>(
-            GetProcAddress(avrt, "AvSetMmThreadCharacteristicsW"));
-    g_pAvRevertMmThreadCharacteristics =
-        reinterpret_cast<AvRevertMmThreadCharacteristicsFn>(
-            GetProcAddress(avrt, "AvRevertMmThreadCharacteristics"));
-}
-
-static void BeginUiThreadBoost()
-{
-    if (g_mmcssActive)
-        return;
-    ResolveMmcssFunctions();
-    if (!g_pAvSetMmThreadCharacteristics ||
-        !g_pAvRevertMmThreadCharacteristics)
-        return;
-    DWORD taskIndex = 0;
-    HANDLE handle = g_pAvSetMmThreadCharacteristics(L"Pro Audio", &taskIndex);
-    if (!handle)
-        return;
-    g_mmcssHandle = handle;
-    g_mmcssPrevPriority = GetThreadPriority(GetCurrentThread());
-    g_mmcssActive = true;
-}
-
-static void EndUiThreadBoost()
-{
-    if (!g_mmcssActive)
-        return;
-    if (g_pAvRevertMmThreadCharacteristics && g_mmcssHandle)
-        g_pAvRevertMmThreadCharacteristics(g_mmcssHandle);
-    g_mmcssHandle = nullptr;
-    // Restore the priority the thread had before MMCSS raised it.
-    SetThreadPriority(GetCurrentThread(), g_mmcssPrevPriority);
-    g_mmcssActive = false;
-}
-
 static bool InitializeUiThreadState()
 {
     g_frostedBackdrop.emplace();
@@ -9580,7 +9516,6 @@ static void ShutdownUiThreadState()
     else
         CleanupKeyboardState();
 
-    EndUiThreadBoost();
     ShutdownPersistentSelector();
     ShutdownFramePump();
     UnregisterSelectorClasses();
