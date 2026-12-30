@@ -1083,13 +1083,23 @@ static bool EnsureGlowGeometryCache(int width, int height,
                 const float oy = std::max(qy, 0.0f);
                 sd = sqrtf(ox * ox + oy * oy) +
                      std::min(std::max(qx, qy), 0.0f) - radius;
-                if (sd < 0.0f)
+                // Account for partial pixel coverage at the rounded contour.
+                // A hard center-point cutoff makes the glow edge look squared or
+                // clipped at small-radius corners on high-DPI window frames.
+                if (sd < -0.5f)
                     continue;
             }
             if (sd >= static_cast<float>(g_glowExtent))
                 continue;
 
-            const float distanceAlpha = CalculateGlowDistanceAlpha(sd);
+            float edgeCoverage = 1.0f;
+            if (!bottomOnly) {
+                const float coverageT = std::clamp(sd + 0.5f, 0.0f, 1.0f);
+                edgeCoverage = coverageT * coverageT *
+                    (3.0f - 2.0f * coverageT);
+            }
+            const float distanceAlpha =
+                CalculateGlowDistanceAlpha(std::max(0.0f, sd)) * edgeCoverage;
             float mainWeight = 0.0f;
             float along = 0.0f;
             if (dualColor) {
