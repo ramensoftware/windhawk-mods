@@ -84,6 +84,8 @@ Feed format (UTF-16, tab-separated, one line per notification):
   $name: "Theme / Tint/chromatic intensity (0-100)"
 - borderStrength: 80
   $name: "Theme / Border strength (0-100)"
+- hideNotificationContent: false
+  $name: "Privacy / Hide notification content on lock screen"
 - solidBannerColor: dark
   $name: "Theme / Solid banner color"
   $options:
@@ -323,6 +325,7 @@ static std::wstring g_notifSolidColor = L"dark";
 static int g_notifBlurIntensity = 10;
 static int g_notifTintIntensity = 0;
 static int g_notifBorderStrength = 80;
+static bool g_notifHideContent = false;
 
 // Loads every setting. Before the UI hook is installed this may run on any
 // thread; afterwards it must run on the lock screen UI thread.
@@ -337,6 +340,7 @@ void LoadSettings() {
     if (g_notifTintIntensity < 0 || g_notifTintIntensity > 100) g_notifTintIntensity = 0;
     g_notifBorderStrength = Wh_GetIntSetting(L"borderStrength");
     if (g_notifBorderStrength < 0 || g_notifBorderStrength > 100) g_notifBorderStrength = 80;
+    g_notifHideContent = Wh_GetIntSetting(L"hideNotificationContent") == 1;
 }
 
 // Strong XAML references. These belong to the lock screen UI thread and must
@@ -1298,23 +1302,32 @@ static wux::UIElement BuildNotificationElement() {
         // X hit targets are in the separate xStack overlay below.
         text.Children().Append(topRow);
 
-        if (!item.title.empty()) {
-            wuxc::TextBlock titleTb;
-            titleTb.Text(winrt::hstring(item.title));
-            titleTb.FontSize(15.0);
-            titleTb.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
-            titleTb.Foreground(wuxm::SolidColorBrush(wu::Colors::White()));
-            titleTb.TextWrapping(wux::TextWrapping::NoWrap);
-            text.Children().Append(titleTb);
-        }
-        if (!item.body.empty()) {
-            wuxc::TextBlock bodyTb;
-            bodyTb.Text(winrt::hstring(item.body));
-            bodyTb.FontSize(13.0);
-            bodyTb.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(235, 248, 248, 252)));
-            bodyTb.TextWrapping(wux::TextWrapping::Wrap);
-            bodyTb.MaxLines(1);
-            text.Children().Append(bodyTb);
+        if (!g_notifHideContent) {
+            if (!item.title.empty()) {
+                wuxc::TextBlock titleTb;
+                titleTb.Text(winrt::hstring(item.title));
+                titleTb.FontSize(15.0);
+                titleTb.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
+                titleTb.Foreground(wuxm::SolidColorBrush(wu::Colors::White()));
+                titleTb.TextWrapping(wux::TextWrapping::NoWrap);
+                text.Children().Append(titleTb);
+            }
+            if (!item.body.empty()) {
+                wuxc::TextBlock bodyTb;
+                bodyTb.Text(winrt::hstring(item.body));
+                bodyTb.FontSize(13.0);
+                bodyTb.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(235, 248, 248, 252)));
+                bodyTb.TextWrapping(wux::TextWrapping::Wrap);
+                bodyTb.MaxLines(1);
+                text.Children().Append(bodyTb);
+            }
+        } else {
+            wuxc::TextBlock hiddenTb;
+            hiddenTb.Text(winrt::hstring(L"New notification"));
+            hiddenTb.FontSize(13.0);
+            hiddenTb.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(210, 248, 248, 252)));
+            hiddenTb.TextWrapping(wux::TextWrapping::NoWrap);
+            text.Children().Append(hiddenTb);
         }
 
         wuxc::Grid::SetColumn(text, 1);
