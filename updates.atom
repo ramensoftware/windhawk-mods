@@ -2,12 +2,50 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-29T17:03:12.000Z</updated>
+    <updated>2026-12-30T00:04:54.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Darter Fast Copy 1.0.5]]></title>
+        <id>https://windhawk.net/mods/darter-fast-copy#49747925ba8a3a36939860fbf59dd8c9a9d24a9d</id>
+        <link href="https://windhawk.net/mods/darter-fast-copy"/>
+        <updated>2026-12-30T00:04:54.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New options, all off by default: skip files that are already the same, verify copies, continue a cancelled copy of a big file, copy permissions, and speed up pasting onto and from phones.</li>
+<li>Safer moves: a source is removed only after its copy was checked again, and after Windows has moved its part. Cancel works until the end.</li>
+<li>Moved files keep their creation date.</li>
+<li>Big files that grow while they wait are copied completely.</li>
+<li>Named streams of folders are copied, too little free space is reported early, and the PC stays awake during a copy.</li>
+<li>Copying a folder into itself through a junction or <code>subst</code> drive is recognised.</li>
+<li>More reliable undo and queue.</li>
+<li>Faster copies of folders of unequal size.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Cukkoo</name>
+            <uri>https://github.com/Cukkoo12</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Mac-style Text Navigation 0.3]]></title>
+        <id>https://windhawk.net/mods/mac-text-keys#94b816f535c0b8bbd8226f017a2f3001526ff2e8</id>
+        <link href="https://windhawk.net/mods/mac-text-keys"/>
+        <updated>2026-12-30T00:04:49.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added Ctrl+Backspace to delete to the start of the line, like Cmd+Delete on macOS.</li>
+<li>Added Alt+Backspace to delete the previous word, like Option+Delete on macOS.</li>
+<li>Added settings to turn each new shortcut on or off.</li>
+<li>Added a list of terminal programs where Ctrl+Backspace sends Ctrl+U and Alt+Backspace sends Ctrl+W, since terminals usually don't support the regular shortcuts.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Caio Lemos</name>
+            <uri>https://github.com/lemoscaio</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Everything in File Explorer 1.1.2]]></title>
         <id>https://windhawk.net/mods/everything-in-explorer#c1b441634cb127ef3d905fd866e7ad163ef1a8b7</id>
@@ -406,71 +444,6 @@ address on the sign-in screen&quot; in Settings &gt; Accounts &gt; Sign-in optio
         <author>
             <name>digART</name>
             <uri>https://github.com/digart11</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Clean Start Menu 1.1.0]]></title>
-        <id>https://windhawk.net/mods/clean-start-menu#3cebd88632a4f4013821d2e4b5365f42b73a8c26</id>
-        <link href="https://windhawk.net/mods/clean-start-menu"/>
-        <updated>2026-12-29T00:02:20.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>You can now pick an icon for folders you added yourself. Right-click the folder and choose &quot;Change icon&quot;.</li>
-<li>New setting for the folders you added: show them in the menu like before, or put them all into one entry, &quot;My folders&quot;, that opens to the side. That way the menu doesn't get taller with every folder.</li>
-<li>New setting to leave a little space between the menu, the taskbar and the edge of the screen. It's off by default.</li>
-<li>If another mod centers the taskbar icons, the menu now opens at the Start button instead of at the left edge.</li>
-<li>A few small fixes under the hood from the last review.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Pouyan</name>
-            <uri>https://github.com/Pouyand2</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MultiWM Animations 1.0.0]]></title>
-        <id>https://windhawk.net/mods/multiwm-animations#ab0e924d749f2147e1002977747b3f1e51d1bf16</id>
-        <link href="https://windhawk.net/mods/multiwm-animations"/>
-        <updated>2026-12-29T00:02:14.000Z</updated>
-        <content type="html"><![CDATA[<h1>MultiWM Animations</h1>
-<p>Animates windows when they open, close, minimize, restore and move, in the style
-of the Linux compositors Hyprland and niri.</p>
-<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/MultiWM/MultiWM-Animations.gif" alt="MultiWM without animations on the left, with them on the right"></p>
-<p><em>Left: MultiWM and its companion. Right: with this mod added, in the Hyprland style.</em></p>
-<p>Works on its own. With <a href="https://windhawk.net/mods/multiwm">MultiWM</a>, tiles glide
-together and new windows animate straight into their tile.</p>
-<p>An animation that is interrupted continues from where it is: closing a window
-that is still opening doesn't make it jump.</p>
-<p>Windows 11 only.</p>
-<h2>Styles</h2>
-<ul>
-<li><strong>Hyprland</strong>: windows grow and shrink slightly, with a springy motion.</li>
-<li><strong>niri</strong>: windows grow from half their size, quickly and without a bounce.</li>
-<li><strong>Custom</strong>: your own sizes, curves and durations.</li>
-</ul>
-<h2>Tiling</h2>
-<p>When another app moves or resizes a window, it glides to its new place. This
-works best with <a href="https://windhawk.net/mods/multiwm">MultiWM</a>: the tiles move
-together, and a new window animates straight into its tile.</p>
-<p>Other window animation mods focus on single windows opening, closing or
-minimizing. This one is built for window managers, where several windows move at
-once.</p>
-<h2>Notes</h2>
-<ul>
-<li>If another mod changes the corner radius of your windows, set <strong>Window corner
-radius</strong> to the same value.</li>
-<li>Turn off the open and close animations of other window animation mods.</li>
-<li>Windows have no shadow while they animate.</li>
-<li>Nothing animates over Remote Desktop, or while <strong>Animation effects</strong> is off in
-Windows' accessibility settings.</li>
-<li>Apps that Titlebar For Everyone runs in don't animate: it changes a window this
-mod needs. After turning it off there, restart those apps.</li>
-<li>Moves aren't animated when an app moves another app's window without waiting
-for it (<code>SWP_ASYNCWINDOWPOS</code>).</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
         </author>
     </entry>
 </feed>

@@ -1,3 +1,14 @@
+## 1.0.5 ([Dec 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/49747925ba8a3a36939860fbf59dd8c9a9d24a9d/mods/darter-fast-copy.wh.cpp))
+
+* New options, all off by default: skip files that are already the same, verify copies, continue a cancelled copy of a big file, copy permissions, and speed up pasting onto and from phones.
+* Safer moves: a source is removed only after its copy was checked again, and after Windows has moved its part. Cancel works until the end.
+* Moved files keep their creation date.
+* Big files that grow while they wait are copied completely.
+* Named streams of folders are copied, too little free space is reported early, and the PC stays awake during a copy.
+* Copying a folder into itself through a junction or `subst` drive is recognised.
+* More reliable undo and queue.
+* Faster copies of folders of unequal size.
+
 ## 1.0.4 ([Dec 28, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ba132c89576388aea72fd6c3e6edb1a798f82f7a/mods/darter-fast-copy.wh.cpp))
 
 * New "Queue" setting: copies and moves that use the same disk run one after another instead of all at once. Off by default.
