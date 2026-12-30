@@ -1462,24 +1462,11 @@ static void CALLBACK WindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
     if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_OBJECT_SHOW) {
         if (eventRoot == foregroundRoot) {
             if (eventRoot != g_lastTarget) {
-                if (g_isShown && g_lastTarget && g_focusFadeDurationMs > 0) {
-                    if (!g_pendingFocusTarget) {
-                        const float currentOpacity = FocusFadeFactor();
-                        g_pendingFocusTarget = eventRoot;
-                        StartFocusFade(currentOpacity, 0.0f);
-                    } else {
-                        // Keep the original fade-out timeline when focus changes
-                        // again; only the eventual destination is updated.
-                        g_pendingFocusTarget = eventRoot;
-                    }
-                } else {
-                    HideOverlay();
-                    StartFocusFade(0.0f, 1.0f);
-                }
-            } else if (g_pendingFocusTarget) {
-                const float currentOpacity = FocusFadeFactor();
-                g_pendingFocusTarget = nullptr;
-                StartFocusFade(currentOpacity, 1.0f);
+                // Switch to the newly focused window immediately. Do not wait
+                // for the previous window's fade-out to finish; fade in the
+                // new overlay from zero opacity instead.
+                HideOverlay();
+                StartFocusFade(0.0f, 1.0f);
             }
             UpdateGlow();
         }
