@@ -2,7 +2,7 @@
 // @id              timetrack
 // @name            TimeTrack
 // @description     Finally see which apps eat your day. A lightweight, private screen time tracker with 7-day trends
-// @version         1.2
+// @version         1.3
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/TimeTrack
@@ -31,8 +31,9 @@ to yesterday, and which apps pull the most focus.
 * **Focus Split Ring (Optional Daily Goals):** See top-app concentration at a
   glance with zero nagging, or set a daily target in Settings for subtle goal
   pacing.
-* **7-Day Activity Trends:** Compare today against the past week and hover any
-  bar for exact daily totals.
+* **7-Day Activity Trends:** Compare today against the past week, hover any
+  bar for exact totals, and click any day bar to inspect that day's full app
+  breakdown.
 * **Real App Icons & Smooth Scrolling:** Clean app names, aligned tabular
   timestamps, `<1%` tags, mouse-wheel or click-and-drag scrolling, and hover
   tooltips for app open counts.
@@ -464,6 +465,7 @@ struct ThemePalette {
 // ---------------------------------------------------------------------------
 ModSettings g_settings;
 DailyStats g_dailyStats;
+DailyStats g_viewedDayStats;
 std::array<DaySummary, 6> g_past6Days;
 std::wstring g_currentActiveAppKey;
 std::wstring g_currentActiveAppDisplay;
@@ -538,8 +540,10 @@ UINT g_textFormatsDpi = 0;
 float g_flyoutDpiScale = 1.0f;
 bool g_flyoutVisible = false;
 int g_appScrollOffset = 0;
+int g_selectedDayIndex = 6;  // 0..5 = g_past6Days, 6 = today
 int g_hoveredBarIndex = -1;
 int g_hoveredAppRow = -1;
+bool g_hoverTodayBtn = false;
 bool g_hoverFolderBtn = false;
 bool g_hoverGuideNextBtn = false;
 bool g_hoverGuideSkipBtn = false;
@@ -550,6 +554,7 @@ int g_dragStartOffset = 0;
 ULONGLONG g_lastDeactivateHideMs = 0;
 bool g_mouseTracking = false;
 
+D2D1_RECT_F g_todayPillRect{};
 D2D1_RECT_F g_folderBtnRect{};
 D2D1_RECT_F g_appsListRect{};
 D2D1_RECT_F g_guideNextBtnRect{};
@@ -1980,6 +1985,8 @@ void OnTrackingTick(uint32_t elapsedSeconds) {
             SaveDailyStatsSnapshot(g_todayJsonPath, g_dailyStats);
         }
         g_statsDirty = false;
+        g_selectedDayIndex = 6;
+        g_viewedDayStats = DailyStats{};
         LoadRecentHistoryTotals();
     }
 
@@ -2492,10 +2499,17 @@ void DrawHeaderIcons(ID2D1RenderTarget* rt,
     SafeRelease(iconBrush);
 }
 
-std::vector<AppUsageRecord> GetSortedTodayApps() {
+const DailyStats& GetDisplayedStats() {
+    return (g_selectedDayIndex >= 0 && g_selectedDayIndex < 6)
+               ? g_viewedDayStats
+               : g_dailyStats;
+}
+
+std::vector<AppUsageRecord> GetSortedDisplayedApps() {
+    const DailyStats& stats = GetDisplayedStats();
     std::vector<AppUsageRecord> sorted;
-    sorted.reserve(g_dailyStats.apps.size());
-    for (const auto& pair : g_dailyStats.apps) {
+    sorted.reserve(stats.apps.size());
+    for (const auto& pair : stats.apps) {
         if (pair.second.activeSeconds > 0 &&
             !IsIgnoredExeName(pair.second.exeName)) {
             sorted.push_back(pair.second);
@@ -2555,7 +2569,7 @@ void RenderFlyout(HWND hwnd) {
         static_cast<UINT32>((std::max)(1L, rcClient.right - rcClient.left)),
         static_cast<UINT32>((std::max)(1L, rcClient.bottom - rcClient.top))};
 
-    auto sortedApps = GetSortedTodayApps();
+    auto sortedApps = GetSortedDisplayedApps();
     int totalApps = static_cast<int>(sortedApps.size());
     int maxOffset = (std::max)(0, totalApps - kMaxVisibleAppRows);
     g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
@@ -2617,6 +2631,26 @@ void RenderFlyout(HWND hwnd) {
     const float contentWidth = kFlyoutWidthDip - kOuterPadDip * 2.0f;
     float y = kOuterPadDip;
 
+    std::array<DaySummary, 7> week;
+    for (size_t i = 0; i < 6; ++i) {
+        week[i] = g_past6Days[i];
+    }
+    week[6].dateString = g_dailyStats.dateString;
+    week[6].shortLabel = L"Today";
+    week[6].fullLabel = L"Today";
+    week[6].totalSeconds = g_dailyStats.totalScreenTimeSeconds;
+
+    int selectedIdx =
+        (g_selectedDayIndex >= 0 && g_selectedDayIndex <= 6) ? g_selectedDayIndex
+                                                             : 6;
+    bool isPastDay = (selectedIdx < 6);
+    const DailyStats& activeStats = GetDisplayedStats();
+    std::wstring upperSelectedDay =
+        week[static_cast<size_t>(selectedIdx)].fullLabel;
+    for (WCHAR& ch : upperSelectedDay) {
+        ch = static_cast<WCHAR>(std::towupper(ch));
+    }
+
     // 1. Header Bar
     {
         ID2D1Bitmap* logoBmp = GetOrCreateHeaderLogoBitmap();
@@ -2641,21 +2675,38 @@ void RenderFlyout(HWND hwnd) {
                                 y + kHeaderHeightDip},
                     pal.textPrimary);
 
-        std::wstring statusLabel = g_isUserIdle ? L"Idle" : L"Tracking";
-        D2D1_COLOR_F statusColor = g_isUserIdle ? pal.amber : pal.accentLime;
-        D2D1_RECT_F pillRect{kOuterPadDip + 124.0f, y + 8.0f,
-                             kOuterPadDip + 198.0f, y + kHeaderHeightDip - 8.0f};
-        fillRR(pillRect, 10.0f, pal.trackBg);
-        solid->SetColor(statusColor);
-        g_renderTarget->FillEllipse(
-            D2D1_ELLIPSE{D2D1_POINT_2F{pillRect.left + 11.0f,
-                                       (pillRect.top + pillRect.bottom) * 0.5f},
-                         3.0f, 3.0f},
-            solid);
-        DrawTextBox(g_renderTarget, statusLabel, g_fmtSmall,
-                    D2D1_RECT_F{pillRect.left + 18.0f, pillRect.top,
-                                pillRect.right - 6.0f, pillRect.bottom},
-                    pal.textSecondary);
+        if (isPastDay) {
+            g_todayPillRect = D2D1_RECT_F{kOuterPadDip + 124.0f, y + 8.0f,
+                                          kOuterPadDip + 228.0f,
+                                          y + kHeaderHeightDip - 8.0f};
+            fillRR(g_todayPillRect, 10.0f,
+                   g_hoverTodayBtn ? pal.hoverBg : pal.trackBg);
+            drawRR(g_todayPillRect, 10.0f,
+                   g_hoverTodayBtn ? pal.accentMint : pal.accentForest, 1.0f);
+            DrawTextBox(g_renderTarget, L"< Back to Today", g_fmtCenterSmall,
+                        g_todayPillRect,
+                        g_hoverTodayBtn ? pal.accentMint : pal.textPrimary);
+        } else {
+            g_todayPillRect = D2D1_RECT_F{};
+            std::wstring statusLabel = g_isUserIdle ? L"Idle" : L"Tracking";
+            D2D1_COLOR_F statusColor =
+                g_isUserIdle ? pal.amber : pal.accentLime;
+            D2D1_RECT_F pillRect{kOuterPadDip + 124.0f, y + 8.0f,
+                                 kOuterPadDip + 198.0f,
+                                 y + kHeaderHeightDip - 8.0f};
+            fillRR(pillRect, 10.0f, pal.trackBg);
+            solid->SetColor(statusColor);
+            g_renderTarget->FillEllipse(
+                D2D1_ELLIPSE{D2D1_POINT_2F{pillRect.left + 11.0f,
+                                           (pillRect.top + pillRect.bottom) *
+                                               0.5f},
+                             3.0f, 3.0f},
+                solid);
+            DrawTextBox(g_renderTarget, statusLabel, g_fmtSmall,
+                        D2D1_RECT_F{pillRect.left + 18.0f, pillRect.top,
+                                    pillRect.right - 6.0f, pillRect.bottom},
+                        pal.textSecondary);
+        }
 
         float rightEdge = kOuterPadDip + contentWidth;
         g_folderBtnRect = D2D1_RECT_F{rightEdge - 28.0f, y + 4.0f, rightEdge,
@@ -2680,7 +2731,7 @@ void RenderFlyout(HWND hwnd) {
         const WCHAR* stepBody =
             isStepOne
                 ? L"Scroll or drag apps to view all. Hover rows for opens."
-                : L"Hover bars for daily totals. Right-click icon to reset.";
+                : L"Click any day bar to view history. Right-click icon to reset.";
 
         float btnW = 54.0f;
         float btnRight = guideCard.right - 12.0f;
@@ -2745,7 +2796,7 @@ void RenderFlyout(HWND hwnd) {
         g_renderTarget->DrawEllipse(
             D2D1_ELLIPSE{ringCenter, ringRadius, ringRadius}, solid, 7.0f);
 
-        uint32_t totalSec = g_dailyStats.totalScreenTimeSeconds;
+        uint32_t totalSec = activeStats.totalScreenTimeSeconds;
         uint32_t goalSec =
             static_cast<uint32_t>((std::max)(0, g_settings.dailyGoalMinutes)) *
             60U;
@@ -2830,10 +2881,13 @@ void RenderFlyout(HWND hwnd) {
         // Right metrics column
         float colLeft = heroCard.left + kCardPadDip + 96.0f;
         float colRight = heroCard.right - kCardPadDip;
-        DrawTextBox(g_renderTarget, L"TODAY'S SCREEN TIME", g_fmtSection,
+        std::wstring heroTitle = isPastDay
+                                     ? (upperSelectedDay + L" SCREEN TIME")
+                                     : std::wstring(L"TODAY'S SCREEN TIME");
+        DrawTextBox(g_renderTarget, heroTitle, g_fmtSection,
                     D2D1_RECT_F{colLeft, heroCard.top + 13.0f, colRight,
                                 heroCard.top + 28.0f},
-                    pal.textMuted);
+                    isPastDay ? pal.accentMint : pal.textMuted);
 
         // Split main h/m and live seconds
         uint32_t hrs = totalSec / 3600;
@@ -2862,24 +2916,28 @@ void RenderFlyout(HWND hwnd) {
                                 heroCard.top + 64.0f},
                     pal.textSecondary);
 
-        // Sub-row: Unlocks + vs Yesterday
+        // Sub-row: Unlocks + vs Prior Day
         WCHAR unlockBuf[32];
         StringCchPrintfW(unlockBuf, ARRAYSIZE(unlockBuf), L"%u %s",
-                         g_dailyStats.unlockCount,
-                         (g_dailyStats.unlockCount == 1) ? L"unlock"
-                                                         : L"unlocks");
+                         activeStats.unlockCount,
+                         (activeStats.unlockCount == 1) ? L"unlock"
+                                                        : L"unlocks");
 
-        uint32_t ydaySec = g_past6Days[5].totalSeconds;
-        std::wstring deltaText = L"No prior day";
+        uint32_t prevSec =
+            (selectedIdx > 0) ? week[static_cast<size_t>(selectedIdx - 1)].totalSeconds
+                              : 0;
+        std::wstring deltaText =
+            (selectedIdx == 0) ? L"History view" : L"No prior day";
         D2D1_COLOR_F deltaColor = pal.textMuted;
-        if (ydaySec > 0) {
-            if (totalSec <= ydaySec) {
-                uint32_t diff = ydaySec - totalSec;
-                deltaText = L"-" + FormatDuration(diff) + L" vs yday";
+        if (selectedIdx > 0 && prevSec > 0) {
+            const WCHAR* deltaSuffix = isPastDay ? L" vs prev" : L" vs yday";
+            if (totalSec <= prevSec) {
+                uint32_t diff = prevSec - totalSec;
+                deltaText = L"-" + FormatDuration(diff) + deltaSuffix;
                 deltaColor = pal.emerald;
             } else {
-                uint32_t diff = totalSec - ydaySec;
-                deltaText = L"+" + FormatDuration(diff) + L" vs yday";
+                uint32_t diff = totalSec - prevSec;
+                deltaText = L"+" + FormatDuration(diff) + deltaSuffix;
                 deltaColor = pal.amber;
             }
         }
@@ -2923,15 +2981,6 @@ void RenderFlyout(HWND hwnd) {
                               y + kChartCardHeightDip};
         drawCard(chartCard, g_onboardingStep == 2);
 
-        std::array<DaySummary, 7> week;
-        for (size_t i = 0; i < 6; ++i) {
-            week[i] = g_past6Days[i];
-        }
-        week[6].dateString = g_dailyStats.dateString;
-        week[6].shortLabel = L"Today";
-        week[6].fullLabel = L"Today";
-        week[6].totalSeconds = g_dailyStats.totalScreenTimeSeconds;
-
         uint32_t sumSec = 0;
         uint32_t maxSec = 600;  // 10m floor so empty chart scales sensibly
         uint32_t goalSec =
@@ -2958,6 +3007,11 @@ void RenderFlyout(HWND hwnd) {
             const auto& hd = week[static_cast<size_t>(g_hoveredBarIndex)];
             chartRightLabel =
                 hd.fullLabel + L": " + FormatDuration(hd.totalSeconds);
+            chartRightColor = pal.accentMint;
+        } else if (isPastDay) {
+            const auto& sd = week[static_cast<size_t>(selectedIdx)];
+            chartRightLabel =
+                sd.fullLabel + L": " + FormatDuration(sd.totalSeconds);
             chartRightColor = pal.accentMint;
         } else {
             chartRightLabel = L"7d avg: " + FormatDuration(avgSec);
@@ -3017,6 +3071,7 @@ void RenderFlyout(HWND hwnd) {
             float cx = plotLeft + slotWidth * (static_cast<float>(i) + 0.5f);
             float barLeft = cx - barWidth * 0.5f;
             float barRight = cx + barWidth * 0.5f;
+            bool isSelected = (static_cast<int>(i) == selectedIdx);
             bool isHovered = (g_hoveredBarIndex == static_cast<int>(i));
 
             float ratio =
@@ -3028,20 +3083,24 @@ void RenderFlyout(HWND hwnd) {
                                 plotBottom};
 
             D2D1_COLOR_F barColor = pal.barMuted;
-            bool useTodayGrad = false;
-            if (i == 6) {
-                if (goalSec > 0 && week[i].totalSeconds >= goalSec) {
+            bool useSelectedGrad = false;
+            if (isSelected) {
+                if (i == 6 && goalSec > 0 && week[i].totalSeconds >= goalSec) {
                     barColor = pal.coral;
+                } else if (week[i].totalSeconds > 0) {
+                    useSelectedGrad = true;
                 } else {
-                    useTodayGrad = true;
+                    barColor = pal.accentPrimary;
                 }
             } else if (isHovered) {
                 barColor = pal.accentPrimary;
+            } else if (i == 6 && week[i].totalSeconds > 0) {
+                barColor = pal.accentForest;
             } else if (week[i].totalSeconds == 0) {
                 barColor = pal.trackBg;
             }
 
-            if (useTodayGrad) {
+            if (useSelectedGrad) {
                 ID2D1LinearGradientBrush* gradBrush = CreateJadeLimeGradientBrush(
                     g_renderTarget, D2D1_POINT_2F{barLeft, barRect.bottom},
                     D2D1_POINT_2F{barLeft, barRect.top}, pal);
@@ -3050,17 +3109,21 @@ void RenderFlyout(HWND hwnd) {
                         D2D1_ROUNDED_RECT{barRect, 4.0f, 4.0f}, gradBrush);
                     gradBrush->Release();
                 } else {
-                    useTodayGrad = false;
+                    useSelectedGrad = false;
                 }
             }
-            if (!useTodayGrad) {
+            if (!useSelectedGrad) {
                 fillRR(barRect, 4.0f, barColor);
             }
 
+            D2D1_COLOR_F dayTextColor =
+                (isSelected || isHovered)
+                    ? pal.accentMint
+                    : ((i == 6) ? pal.textPrimary : pal.textMuted);
             DrawTextBox(g_renderTarget, week[i].shortLabel, g_fmtCenterSmall,
                         D2D1_RECT_F{barLeft - 6.0f, plotBottom + 4.0f,
                                     barRight + 6.0f, chartCard.bottom - 6.0f},
-                        (i == 6 || isHovered) ? pal.textPrimary : pal.textMuted);
+                        dayTextColor);
         }
     }
 
@@ -3080,10 +3143,13 @@ void RenderFlyout(HWND hwnd) {
                              y + appsCardHeight};
         drawCard(appsCard, g_onboardingStep == 1);
 
-        DrawTextBox(g_renderTarget, L"TOP APPS TODAY", g_fmtSection,
+        std::wstring appsTitle = isPastDay
+                                     ? (L"TOP APPS (" + upperSelectedDay + L")")
+                                     : std::wstring(L"TOP APPS TODAY");
+        DrawTextBox(g_renderTarget, appsTitle, g_fmtSection,
                     D2D1_RECT_F{appsCard.left + kCardPadDip,
                                 appsCard.top + 11.0f,
-                                appsCard.left + 160.0f, appsCard.top + 27.0f},
+                                appsCard.left + 190.0f, appsCard.top + 27.0f},
                     pal.textMuted);
 
         WCHAR countBuf[48];
@@ -3113,16 +3179,22 @@ void RenderFlyout(HWND hwnd) {
         g_visibleAppRowsRendered = 0;
 
         if (sortedApps.empty()) {
+            std::wstring emptyMsg =
+                isPastDay ? (L"No activity recorded for " +
+                             week[static_cast<size_t>(selectedIdx)].fullLabel +
+                             L".")
+                          : std::wstring(
+                                L"Use any application to start building "
+                                L"today's breakdown.");
             DrawTextBox(
-                g_renderTarget,
-                L"Use any application to start building today's breakdown.",
+                g_renderTarget, emptyMsg,
                 g_fmtSmall,
                 D2D1_RECT_F{rowLeft, rowY, rowRight, rowY + kAppRowHeightDip},
                 pal.textSecondary);
         } else {
             uint32_t maxAppSec = (std::max)(1U, sortedApps[0].activeSeconds);
             uint32_t totalScreenSec =
-                (std::max)(1U, g_dailyStats.totalScreenTimeSeconds);
+                (std::max)(1U, activeStats.totalScreenTimeSeconds);
 
             for (int r = 0; r < visibleRows; ++r) {
                 int idx = g_appScrollOffset + r;
@@ -3287,7 +3359,7 @@ void PositionAndShowFlyout() {
         g_onboardingStep = 1;
     }
 
-    auto sortedApps = GetSortedTodayApps();
+    auto sortedApps = GetSortedDisplayedApps();
     float heightDip = ComputeFlyoutHeightDip(sortedApps.size());
 
     UINT dpi = GetDpiForWindow(g_trayHwnd ? g_trayHwnd : g_flyoutHwnd);
@@ -3358,6 +3430,7 @@ void PositionAndShowFlyout() {
     }
     g_hoveredBarIndex = -1;
     g_hoveredAppRow = -1;
+    g_hoverTodayBtn = false;
     g_hoverFolderBtn = false;
     g_hoverGuideNextBtn = false;
     g_hoverGuideSkipBtn = false;
@@ -3379,6 +3452,8 @@ void HideFlyout(bool fromDeactivate = false) {
     if (g_flyoutHwnd && g_flyoutVisible) {
         ShowWindow(g_flyoutHwnd, SW_HIDE);
         g_flyoutVisible = false;
+        g_selectedDayIndex = 6;
+        g_viewedDayStats = DailyStats{};
         if (fromDeactivate) {
             g_lastDeactivateHideMs = GetTickCount64();
         }
@@ -3390,6 +3465,34 @@ void ToggleFlyout() {
     if (g_flyoutVisible) {
         HideFlyout();
     } else if (GetTickCount64() - g_lastDeactivateHideMs >= 250) {
+        PositionAndShowFlyout();
+    }
+}
+
+void SelectDayBar(int barIdx) {
+    if (barIdx < 0 || barIdx > 6) {
+        return;
+    }
+    int nextIdx = (barIdx == g_selectedDayIndex && barIdx < 6) ? 6 : barIdx;
+    if (nextIdx == g_selectedDayIndex && nextIdx == 6) {
+        return;
+    }
+
+    g_selectedDayIndex = nextIdx;
+    g_appScrollOffset = 0;
+    g_hoveredAppRow = -1;
+    g_viewedDayStats = DailyStats{};
+    g_viewedDayStats.unlockCount = 0;
+    if (nextIdx < 6) {
+        const DaySummary& day = g_past6Days[static_cast<size_t>(nextIdx)];
+        g_viewedDayStats.dateString = day.dateString;
+        if (g_storageReady && !day.dateString.empty()) {
+            std::wstring path =
+                g_historyDirectory + L"\\" + day.dateString + L".json";
+            LoadStatsFile(path, g_viewedDayStats);
+        }
+    }
+    if (g_flyoutVisible) {
         PositionAndShowFlyout();
     }
 }
@@ -3772,6 +3875,8 @@ void ResetTodayStats() {
     g_currentActiveAppKey.clear();
     g_currentActiveAppDisplay.clear();
     g_appScrollOffset = 0;
+    g_selectedDayIndex = 6;
+    g_viewedDayStats = DailyStats{};
     g_statsDirty = true;
     FlushTodayStatsToFile();
     UpdateTrayTooltip();
@@ -3850,6 +3955,8 @@ void LoadModSettings() {
         _wcsicmp(oldTimezone.c_str(), g_settings.timezone.c_str()) != 0) {
         ResolveCustomTimeZone(g_settings.timezone.c_str());
         if (wasLoaded) {
+            g_selectedDayIndex = 6;
+            g_viewedDayStats = DailyStats{};
             LoadRecentHistoryTotals();
         }
     }
@@ -3904,8 +4011,9 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                     SetCursor(LoadCursorW(nullptr, IDC_SIZENS));
                     return TRUE;
                 }
-                bool hand = g_hoverFolderBtn || g_hoveredBarIndex >= 0 ||
-                            g_hoverGuideNextBtn || g_hoverGuideSkipBtn;
+                bool hand = g_hoverFolderBtn || g_hoverTodayBtn ||
+                            g_hoveredBarIndex >= 0 || g_hoverGuideNextBtn ||
+                            g_hoverGuideSkipBtn;
                 SetCursor(LoadCursorW(nullptr, hand ? IDC_HAND : IDC_ARROW));
                 return TRUE;
             }
@@ -3919,7 +4027,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 static_cast<float>(static_cast<short>(HIWORD(lParam))) /
                 g_flyoutDpiScale;
             if (PointInRect(mx, my, g_appsListRect)) {
-                auto sortedApps = GetSortedTodayApps();
+                auto sortedApps = GetSortedDisplayedApps();
                 if (sortedApps.size() > kMaxVisibleAppRows) {
                     SetCapture(hWnd);
                     g_isDraggingApps = true;
@@ -3958,7 +4066,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 if (std::fabs(dy) > 3.0f) {
                     g_didDragScroll = true;
                 }
-                auto sortedApps = GetSortedTodayApps();
+                auto sortedApps = GetSortedDisplayedApps();
                 int maxOffset = (std::max)(
                     0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
                 int rowDelta = static_cast<int>(
@@ -3973,6 +4081,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
             }
 
             bool oldFolder = g_hoverFolderBtn;
+            bool oldToday = g_hoverTodayBtn;
             bool oldGuideNext = g_hoverGuideNextBtn;
             bool oldGuideSkip = g_hoverGuideSkipBtn;
             int oldBar = g_hoveredBarIndex;
@@ -3980,6 +4089,9 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
 
             g_hoverFolderBtn =
                 g_storageReady && PointInRect(mx, my, g_folderBtnRect);
+            g_hoverTodayBtn =
+                (g_selectedDayIndex >= 0 && g_selectedDayIndex < 6) &&
+                PointInRect(mx, my, g_todayPillRect);
             g_hoverGuideNextBtn =
                 (g_onboardingStep == 1 || g_onboardingStep == 2) &&
                 PointInRect(mx, my, g_guideNextBtnRect);
@@ -4005,7 +4117,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 }
             }
 
-            if (oldFolder != g_hoverFolderBtn ||
+            if (oldFolder != g_hoverFolderBtn || oldToday != g_hoverTodayBtn ||
                 oldGuideNext != g_hoverGuideNextBtn ||
                 oldGuideSkip != g_hoverGuideSkipBtn ||
                 oldBar != g_hoveredBarIndex || oldRow != g_hoveredAppRow) {
@@ -4017,6 +4129,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
         case WM_MOUSELEAVE:
             g_mouseTracking = false;
             g_hoverFolderBtn = false;
+            g_hoverTodayBtn = false;
             g_hoverGuideNextBtn = false;
             g_hoverGuideSkipBtn = false;
             g_hoveredBarIndex = -1;
@@ -4026,7 +4139,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
 
         case WM_MOUSEWHEEL: {
             int delta = GET_WHEEL_DELTA_WPARAM(wParam);
-            auto sortedApps = GetSortedTodayApps();
+            auto sortedApps = GetSortedDisplayedApps();
             int maxOffset = (std::max)(
                 0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
             int nextOffset =
@@ -4062,6 +4175,9 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 HideFlyout();
                 ShellExecuteW(nullptr, L"open", g_storageDirectory.c_str(),
                               nullptr, nullptr, SW_SHOWNORMAL);
+            } else if (g_selectedDayIndex >= 0 && g_selectedDayIndex < 6 &&
+                       PointInRect(mx, my, g_todayPillRect)) {
+                SelectDayBar(6);
             } else if ((g_onboardingStep == 1 || g_onboardingStep == 2) &&
                        PointInRect(mx, my, g_guideNextBtnRect)) {
                 if (g_onboardingStep == 1) {
@@ -4077,6 +4193,14 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                        PointInRect(mx, my, g_guideSkipBtnRect)) {
                 SaveOnboardingDone();
                 PositionAndShowFlyout();
+            } else {
+                for (int i = 0; i < 7; ++i) {
+                    if (PointInRect(mx, my,
+                                    g_chartBarRects[static_cast<size_t>(i)])) {
+                        SelectDayBar(i);
+                        break;
+                    }
+                }
             }
             return 0;
         }
