@@ -2,13 +2,13 @@
 // @id              absolute-color-theme
 // @name            Absolute Color Theme (UWP Icons + Selection & Accent)
 // @description     Pick any HEX color to unify Windows 11 selection/accent colors (locked against resets) and redirect UWP/Store/Settings PNG icons to a themed cache without modifying system files.
-// @version         1.0.0
+// @version         1.0.1
 // @author          Seniireeshk0
 // @github          https://github.com/Seniireeshk0
 // @include         StartMenuExperienceHost.exe
 // @include         ShellExperienceHost.exe
 // @include         explorer.exe
-// @compilerOptions -ladvapi32 -luser32
+// @compilerOptions -ladvapi32 -luser32 -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -50,7 +50,9 @@ Unify your Windows 11 look around **any HEX color** from your wallpaper:
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <wtsapi32.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -75,6 +77,9 @@ static ModSettings g_settings = {
     true,
 };
 static std::wstring g_lastAppliedColor;
+static HANDLE g_watcherThread = nullptr;
+static std::atomic<HWND> g_watcherHwnd{nullptr};
+static std::atomic<bool> g_applyingColors{false};
 
 static bool IsExplorerProcess() {
     wchar_t path[MAX_PATH];
@@ -216,11 +221,58 @@ static void ApplySelectionAndAccentNative(const std::wstring& hexStr) {
         RGB(hiBorder.r, hiBorder.g, hiBorder.b),
         RGB(hiMenu.r, hiMenu.g, hiMenu.b),
     };
+    g_applyingColors.store(true);
     SetSysColors(3, els, cols);
 
     DWORD_PTR res = 0;
     SendMessageTimeoutW(HWND_BROADCAST, WM_SYSCOLORCHANGE, 0, 0, SMTO_ABORTIFHUNG, 1000, &res);
     SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 1000, &res);
+    g_applyingColors.store(false);
+}
+
+static LRESULT CALLBACK ColorGuardWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_WTSSESSION_CHANGE && wParam == WTS_SESSION_UNLOCK) {
+        Sleep(800);
+        ApplySelectionAndAccentNative(g_settings.accentColor);
+    } else if (msg == WM_POWERBROADCAST && (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND)) {
+        Sleep(1200);
+        ApplySelectionAndAccentNative(g_settings.accentColor);
+    } else if (msg == WM_SYSCOLORCHANGE && !g_applyingColors.load()) {
+        Rgb base = {0x88, 0x6C, 0xC4};
+        ParseHexColor(g_settings.accentColor, base);
+        double h = 0, s = 0, l = 0;
+        RgbToHsl(base, h, s, l);
+        Rgb hiFill = HslToRgb(h, std::min(s, 0.55), 0.58);
+        if (GetSysColor(COLOR_HIGHLIGHT) != RGB(hiFill.r, hiFill.g, hiFill.b)) {
+            ApplySelectionAndAccentNative(g_settings.accentColor);
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+static DWORD WINAPI ColorGuardThreadProc(LPVOID) {
+    WNDCLASSW wc = {};
+    wc.lpfnWndProc = ColorGuardWndProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"WhAbsoluteColorGuardWnd";
+    RegisterClassW(&wc);
+
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    if (!hwnd) return 0;
+    g_watcherHwnd.store(hwnd);
+    WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
+
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+
+    WTSUnRegisterSessionNotification(hwnd);
+    DestroyWindow(hwnd);
+    g_watcherHwnd.store(nullptr);
+    UnregisterClassW(wc.lpszClassName, wc.hInstance);
+    return 0;
 }
 
 static void LaunchCompanionEngineIfPresent(const std::wstring& hexColor) {
@@ -366,13 +418,16 @@ static HANDLE WINAPI CreateFile2_Hook(
 
 BOOL Wh_ModInit() {
     LoadSettings(false);
+    if (IsExplorerProcess() && g_settings.enforceSelectionColor) {
+        g_watcherThread = CreateThread(nullptr, 0, ColorGuardThreadProc, nullptr, 0, nullptr);
+    }
     HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
     if (!hKernelBase) return FALSE;
     void* pCreateFileW = (void*)GetProcAddress(hKernelBase, "CreateFileW");
     void* pCreateFile2 = (void*)GetProcAddress(hKernelBase, "CreateFile2");
     if (pCreateFileW) Wh_SetFunctionHook(pCreateFileW, (void*)CreateFileW_Hook, (void**)&CreateFileW_Original);
     if (pCreateFile2) Wh_SetFunctionHook(pCreateFile2, (void*)CreateFile2_Hook, (void**)&CreateFile2_Original);
-    Wh_Log(L"absolute-color-theme 1.0.0 initialized (color=%ls)", g_settings.accentColor.c_str());
+    Wh_Log(L"absolute-color-theme 1.0.1 initialized (color=%ls)", g_settings.accentColor.c_str());
     return TRUE;
 }
 
@@ -382,5 +437,14 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"absolute-color-theme 1.0.0 uninitialized");
+    HWND hwnd = g_watcherHwnd.load();
+    if (hwnd) {
+        PostMessageW(hwnd, WM_QUIT, 0, 0);
+    }
+    if (g_watcherThread) {
+        WaitForSingleObject(g_watcherThread, 2000);
+        CloseHandle(g_watcherThread);
+        g_watcherThread = nullptr;
+    }
+    Wh_Log(L"absolute-color-theme 1.0.1 uninitialized");
 }
