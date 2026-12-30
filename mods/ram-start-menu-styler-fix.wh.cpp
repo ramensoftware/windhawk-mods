@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.9.6
+// @version         1.9.7
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -625,7 +625,7 @@ from the **TranslucentTB** project.
   $name:it-IT: Ram spostamento utente a sinistra (px)
   $description: Moves the user picture and name in the Start footer this many pixels to the left.
   $description:it-IT: Sposta immagine e nome utente nel footer di Start di questi pixel verso sinistra.
-- ramBottomOffset: 12
+- ramBottomOffset: 24
   $name: Ram bottom offset toward taskbar (px)
   $name:it-IT: Ram spostamento verso la barra delle applicazioni (px)
   $description: >-
@@ -21545,7 +21545,7 @@ void RamAddFixedLayoutRules() {
     if (bottomOffset > 40) bottomOffset = 40;
     if (bottomOffset > 0) {
         std::wstring transform =
-            L"RenderTransform:=<TranslateTransform X=\"-4\" Y=\"" +
+            L"RenderTransform:=<TranslateTransform X=\"-6\" Y=\"" +
             std::to_wstring(bottomOffset) + L"\"/>";
         AddElementCustomizationRules(
             L"Grid#MainMenu, Grid#FrameRoot, StartDocked.StartSizingFrame",
@@ -21656,7 +21656,7 @@ void RamAddFixedLayoutRules() {
     // clipped square by the Start window region.
     AddElementCustomizationRules(
         L"Border#AcrylicBorder, Border#AppBorder, Border#AccentAppBorder",
-        {L"Margin=3,3,10,3"});
+        {L"Margin=6,6,14,6"});
     AddElementCustomizationRules(
         L"Border#dropshadow, Border#StartDropShadow",
         {L"CornerRadius=" + std::to_wstring(cornerRadius + 1),
