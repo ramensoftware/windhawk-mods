@@ -1,5 +1,33 @@
 {
   "mods": {
+    "absolute-pip": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798664884538,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798664884538,
+        "users": 0
+      },
+      "metadata": {
+        "author": "madebykushagra",
+        "compilerOptions": "-lole32 -luuid -ldwmapi -lshell32",
+        "description": "Automatically pin browser Picture-in-Picture video windows across all Windows 11 virtual desktops (Chromium browsers, Firefox, and Mullvad)",
+        "github": "https://github.com/madebykushagra",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Absolute PiP",
+        "version": "1.1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9405",
+      "source": {
+        "sha256": "22c962feedcabbb93cd840d0641a0579c309b96b47829e3ba4cdf75bc1db7aeb",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7be1169ff18827b9e7149c38666f4423a4696dcb/mods/absolute-pip.wh.cpp"
+      }
+    },
     "acrylic-media-pill": {
       "details": {
         "defaultSorting": 0,
@@ -494,7 +522,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798495668465,
+        "updated": 1798664884538,
         "users": 1
       },
       "metadata": {
@@ -509,12 +537,12 @@
         ],
         "license": "MIT",
         "name": "Aura Cursor - Trails & Click FX",
-        "version": "2.16"
+        "version": "2.17"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8130",
       "source": {
-        "sha256": "8d48f67281a869a5409ae26be7f4911cde4ce6217c74587e9d6d58a906c44665",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c0e5c5bfee4db5d83a08312f67ef3d2727abb3c5/mods/aura-cursor-fluid-trail.wh.cpp"
+        "sha256": "03b32c520a54e4f21d0773072db937c9a547f79fdb682ecc37bdc32aa8c2442a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/217a495c662b19335f737efc8f4b0d6091d32e78/mods/aura-cursor-fluid-trail.wh.cpp"
       }
     },
     "batteryhub-custom-taskbar-integration": {
@@ -1440,6 +1468,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b2e7bd11f94bde97d1177cf76fa36554cab0d3f7/mods/disable-alt-space-menu.wh.cpp"
       }
     },
+    "dot-reminder-wallpaper": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798664884538,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798664884538,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Aman Bele",
+        "compilerOptions": "-ld2d1 -ldwrite -lwindowscodecs -ld3d11 -ldcomp -lole32 -luuid -luser32 -ladvapi32",
+        "description": "Draws a minimalist daily dot-grid countdown behind desktop icons with Material 3 Expressive captions and light/dark themes",
+        "github": "https://github.com/onenonlyaman",
+        "homepage": "https://github.com/onenonlyaman/dot-reminder-wallpaper",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Dot Reminder Wallpaper",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9458",
+      "source": {
+        "sha256": "e333c72dd539b44eaaa035e3e8b2dd0205f423f885a6099cb599571bea77b4dc",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7e31a3327c32a5dd03fd8d4302f94227ee99b601/mods/dot-reminder-wallpaper.wh.cpp"
+      }
+    },
     "double-tap-drag": {
       "details": {
         "defaultSorting": 0,
@@ -1533,6 +1594,35 @@
       "source": {
         "sha256": "c82f7a13386ad5b524f22de7da4534ce6bea5e5e757d785931950232b4c29b14",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/377422560e8caf15307cd14891f2d27d58e75417/mods/drag-window-across-desktops.wh.cpp"
+      }
+    },
+    "duck-island": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798664884538,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798664884538,
+        "users": 0
+      },
+      "metadata": {
+        "author": "ggglebgrom-ai",
+        "compilerOptions": "-lgdi32 -luser32 -ldwmapi -lole32 -loleaut32 -luuid -lruntimeobject -ld2d1 -ldwrite -lpdh -ladvapi32 -lshell32",
+        "description": "A pixel duck with a native Windows quick settings panel.",
+        "github": "https://github.com/ggglebgrom-ai",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "DuckIsland",
+        "version": "1.3.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9511",
+      "source": {
+        "sha256": "df265a8a584efc89f2209381c837786fc83a47a94a19986ab064c5d8e6c669c5",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e121e862c2649d5e28c3cadda83bdc02b9ae765/mods/duck-island.wh.cpp"
       }
     },
     "dynamic-fluid-hud": {
@@ -2519,6 +2609,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/680c04227aea5649fbdf0e25cf0a2535565c1747/mods/ghost-glass.wh.cpp"
       }
     },
+    "glossy-disk-bar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798664884538,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798664884538,
+        "users": 0
+      },
+      "metadata": {
+        "author": "MaeRu",
+        "compilerOptions": "-luxtheme -lgdi32 -lgdiplus -ldwmapi -limm32",
+        "description": "Soft glossy gradient disk usage bars in This PC, with a color gradient for each drive, picked on a color wheel, and an optional glow",
+        "github": "https://github.com/EHLLAM",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Glossy Disk Usage Bar",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9509",
+      "source": {
+        "sha256": "8eed04610b098052c04b53c87ec282de916a013abeace1027a9dd170b47babef",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0e76cc4d653ef1311b27c2235d4c2e0cb64eefae/mods/glossy-disk-bar.wh.cpp"
+      }
+    },
     "gnome-like-windows": {
       "details": {
         "defaultSorting": 0,
@@ -2809,6 +2927,37 @@
       "source": {
         "sha256": "50c3c2634c3346804b846adc581fedf7d7c0aff0cb401a6cee70335d6b475dca",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/af4d1ab65b4fe7bf3927c3b71fcc4be2daa32bfe/mods/keylens.wh.cpp"
+      }
+    },
+    "komorebi-taskbar-status": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798664884538,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798664884538,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "kennedcandido",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Native Windows 11 taskbar widget for Komorebi workspaces, tiling layouts, and an interactive Acrylic layout picker modal",
+        "github": "https://github.com/kennedcandido",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Komorebi Taskbar Status",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9443",
+      "source": {
+        "sha256": "a22810826423927b393390ca90b337dc9bd8a244b44e6100354736629608900a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/fb65202d98606e74700c706d7074d00b63ddb424/mods/komorebi-taskbar-status.wh.cpp"
       }
     },
     "lagoon-island-for-windows": {
@@ -3236,6 +3385,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/41a4ab1b8ccc4102afb6b47decb0d19a37c48873/mods/media-player-dsp.wh.cpp"
       }
     },
+    "metro11-search-look": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798664884538,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798664884538,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "ptrkhh",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lgdi32 -luser32 -ldwmapi -lcomctl32",
+        "description": "Windows Search as Windows 8.1's Search pane at the right edge, with Windows' own results. Needs metro11, and is only on while metro11's Windows 8 mode is on.",
+        "github": "https://github.com/ptrkhh",
+        "homepage": "https://github.com/ptrkhh/metro11",
+        "include": [
+          "SearchHost.exe"
+        ],
+        "license": "MIT",
+        "name": "metro11: Search like Windows 8.1",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9387",
+      "source": {
+        "sha256": "722830f2780b326af2f9443634d7a7f5e331da1575e85609e0f584d420aa7b84",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/46a6fda46964ad8e16e07e01acd530958326c598/mods/metro11-search-look.wh.cpp"
+      }
+    },
     "mic-volume-setter": {
       "details": {
         "defaultSorting": 9,
@@ -3358,6 +3540,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/383d47628769624abf1758674eee3d3bfb7389f4/mods/modern-copy-dialog.wh.cpp"
       }
     },
+    "mono-tray-icons": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798664884538,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798664884538,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Artistro08",
+        "compilerOptions": "-lcomctl32 -lgdi32 -lshell32 -luser32 -ladvapi32",
+        "description": "Makes the app icons in your tray black or white",
+        "github": "https://github.com/artistro08",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Mono Tray Icons",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9465",
+      "source": {
+        "sha256": "517d56e470057201f2ea00e372dbae96feba575a513945a26a1620c2f4ba7719",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bdb05a51b41ae2b35ad88200a1ffe861f9b99708/mods/mono-tray-icons.wh.cpp"
+      }
+    },
     "monochrome-tray-icons": {
       "details": {
         "defaultSorting": 45,
@@ -3455,7 +3668,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798625115177,
+        "updated": 1798664884538,
         "users": 0
       },
       "metadata": {
@@ -3464,22 +3677,22 @@
         ],
         "author": "TimePineapple",
         "compilerOptions": "-lole32 -lruntimeobject -lwindowsapp -luser32",
-        "description": "修复任务栏按钮设为从不合并时的窗口最小化动画落点错误。",
+        "description": "修复 Windows 11 任务栏的原生最小化动画落点。",
         "github": "https://github.com/TimePineapple",
         "include": [
           "explorer.exe"
         ],
         "name": "原生最小化动画修复",
-        "version": "0.2.7"
+        "version": "0.2.8"
       },
       "metadataEnglish": {
-        "description": "Fixes incorrect minimize animation destinations for uncombined taskbar buttons.",
+        "description": "Fixes incorrect native minimize animation destinations on the Windows 11 taskbar.",
         "name": "Native Minimize Animation Fix"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9477",
       "source": {
-        "sha256": "b79111087e2ec9fe2cad30f79b5a22d3d32ad9591c6294535506382949813e5f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/74f9ebe8968befa024e159e2225c97df7dfdc2d8/mods/native-minimize-animation-fix.wh.cpp"
+        "sha256": "cd28d0c3c23b8ed51c9967a536a8882ece22915646062ca430f42af405106346",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/46ef98ad52bff7007a1673f65a0c24ea524fc887/mods/native-minimize-animation-fix.wh.cpp"
       }
     },
     "native-toast-zh": {
@@ -4082,34 +4295,6 @@
       "source": {
         "sha256": "bb4937c24f22d95787c12a5ed4340ad34effea458c83dcdf412d3c6461d4a2a8",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b34f2a042734c9d2c597728df13326344e342f41/mods/prism-dock.wh.cpp"
-      }
-    },
-    "progman-hall-of-mirrors-effect": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1798495668465,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1798495668465,
-        "users": 0
-      },
-      "metadata": {
-        "author": "gloomy",
-        "compilerOptions": "-luser32",
-        "description": "Changes the transparency of the Program Manager (progman for short) which in return, makes a hall of mirrors effect.",
-        "github": "https://github.com/0gloomy",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Progman hall of mirrors effect",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9412",
-      "source": {
-        "sha256": "fd38be53dcfa3964a898d438eb8cf2ffe9632ca3bd4e96ef37ea4cd6680458bb",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e8bee87999107e16c2fdef6396de2c2365c075ac/mods/progman-hall-of-mirrors-effect.wh.cpp"
       }
     },
     "psychons-hyprland-windows": {
@@ -5377,6 +5562,39 @@
       "source": {
         "sha256": "346af753280ad9d6971a1e3df0531cb508042536d2b442bf3034593a595ce77d",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/81d07eff9a6d3f7c8f10565e600ebe1ca5734e48/mods/taskbar-shortcut-drawers.wh.cpp"
+      }
+    },
+    "taskbar-suspend": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798664884538,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798664884538,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "DarkionAvey",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -luser32",
+        "description": "Adds \"Suspend process\" and \"Resume process\" to the right-click menu of apps on the Windows 11 taskbar",
+        "github": "https://github.com/DarkionAvey",
+        "include": [
+          "explorer.exe",
+          "ShellExperienceHost.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Taskbar Suspend",
+        "version": "1.0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9453",
+      "source": {
+        "sha256": "98c8c62a38927bb8cac8d2d48a0a9eb03250558cd25f5ec1e658c1e34a463f6e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/009332ee057ff965298d0cdfaa17d6d380f0eb6d/mods/taskbar-suspend.wh.cpp"
       }
     },
     "taskbar-system-monitor": {

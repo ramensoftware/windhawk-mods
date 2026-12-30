@@ -1,3 +1,7 @@
+## 1.2.3 ([Dec 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/570ffe3d67c233caa03af2fe5026c01a27edfb9f/mods/instant-taskbar-thumbnail-previews.wh.cpp))
+
+* Fix early thumbnail preview flyout close race, which was likely causing thumbnail preview clicks to never get registered by Windows, resulting in the target window not opening/focusing.
+
 ## 1.2.1 ([Oct 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/dd78d9c692c1f7ece9d5f71ccd8292ff9758f37b/mods/instant-taskbar-thumbnail-previews.wh.cpp))
 
 * Fixed the hover delay, the aim boundary, and "Close on outside click" not working on recent Windows 11 taskbar updates. (#6731)

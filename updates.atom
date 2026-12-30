@@ -2,12 +2,129 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-30T15:00:48.000Z</updated>
+    <updated>2026-12-30T21:02:17.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Simple Wallpaper Switcher 0.5.0]]></title>
+        <id>https://windhawk.net/mods/simple-wallpaper-switcher#0ea7a51a5eb8591b1bacf44cde540f4b5dffdd0e</id>
+        <link href="https://windhawk.net/mods/simple-wallpaper-switcher"/>
+        <updated>2026-12-30T21:02:17.000Z</updated>
+        <content type="html"><![CDATA[<p>A bigger wallpaper collection experience, live wallpapers, more ways to browse, and a smoother picker.</p>
+<h2>What's new</h2>
+<h3>Live wallpapers</h3>
+<ul>
+<li>Apply local MP4 videos as muted, looping desktop wallpapers.</li>
+<li>Use the same or different live wallpapers on multiple monitors.</li>
+<li>Preview live wallpapers directly in Projection and Film Fan before applying them.</li>
+<li>Live playback pauses when a fullscreen app is active and resumes when appropriate.</li>
+<li>Choose Native, 60 FPS, 30 FPS or 15 FPS for supported live playback to balance smoothness and resource use.</li>
+<li>Switch between static and live wallpapers using the existing wallpaper transition effects, with improved timing and reduced flicker.</li>
+</ul>
+<p>Live wallpaper support is experimental. Playback and supported fit modes can vary with the video and display configuration.</p>
+<h3>A smarter wallpaper collection</h3>
+<ul>
+<li>Mark or unmark wallpapers as favorites without having to apply them first. Favorites are remembered between sessions.</li>
+<li>Combine filename search with Favorites only, Recently added, color and wallpaper type (Static only or Live only).</li>
+<li>Find wallpapers by color and see the strongest matches first in Automatic order.</li>
+<li>Browse wallpapers added to your collection in the last seven days. The initial collection is treated as the existing baseline.</li>
+<li>Sort by name or date added in either direction. Your selected sort is remembered.</li>
+<li>Automatically detect newly added, changed or removed files in wallpaper sources.</li>
+<li>Add a source folder directly from Browse and save your changes when ready.</li>
+</ul>
+<h3>11 additional picker layouts</h3>
+<p><strong>Strip</strong></p>
+<ul>
+<li>Mosaic Ribbon</li>
+<li>Staggered Cards</li>
+<li>Curved Flow</li>
+<li>Deck</li>
+<li>Slanted Cards (two rows)</li>
+</ul>
+<p><strong>Sidebar</strong></p>
+<ul>
+<li>Straight Cards</li>
+<li>Slanted Cards</li>
+<li>Vertical Cover Flow</li>
+<li>Cascade</li>
+<li>Waterfall</li>
+<li>Vertical Bento</li>
+</ul>
+<p>The existing layouts remain available. Fullscreen, Strip and Sidebar layout cycling has also been refined, with smoother layout changes and improved scrolling.</p>
+<h3>Interface and usability</h3>
+<ul>
+<li>A redesigned filter menu with visible active choices and a Clear filters action.</li>
+<li>Favorite, live-video and currently applied badges with consistent, theme-aware styling.</li>
+<li>Click a favorite badge to remove that wallpaper from Favorites.</li>
+<li>Tooltips for picker controls, including applicable keyboard shortcuts.</li>
+<li>A more readable keyboard-shortcut overview and consistent themed context menus.</li>
+<li>Show a wallpaper in File Explorer or jump to the currently applied wallpaper from the picker context menu.</li>
+<li>Toggle picker controls with F8 and remember their visibility between sessions. Typing to search can still show temporary search controls when the full controls are hidden.</li>
+<li>Improved Cards only behavior for Strip and supported Sidebar layouts.</li>
+<li>Search can be opened and closed repeatedly, while chosen filters remain active.</li>
+</ul>
+<h3>Performance and reliability</h3>
+<ul>
+<li>Faster thumbnail loading, including faster reopening and switching between layouts and picker views.</li>
+<li>Wallpapers appear progressively while the remaining thumbnails load.</li>
+<li>Less repeated image loading when browsing, filtering and changing layouts.</li>
+<li>Improved live-wallpaper resource use and smoother switching between wallpaper types.</li>
+<li>Improved picker opening, closing, scrolling and layout animations.</li>
+<li>Fixes for blank Sidebar surfaces, background layering, search focus, menu dismissal, badge distortion and browsing position changes during wallpaper application.</li>
+</ul>
+<h2>Upgrading from 0.4.0</h2>
+<p>Existing settings keys and layout choices remain supported. Review your shortcuts after upgrading, particularly if you previously customized F6–F9 or import an older settings backup.</p>
+<p>New default shortcuts:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F6</td>
+<td>Toggle Recently added</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>Toggle Favorites only</td>
+</tr>
+<tr>
+<td>F8</td>
+<td>Show or hide picker controls</td>
+</tr>
+<tr>
+<td>F9</td>
+<td>Add or remove the selected wallpaper from Favorites</td>
+</tr>
+</tbody>
+</table>
+<p>As before, use <strong>Save to Windhawk</strong> to keep changes made in SWS Settings.</p>
+]]></content>
+        <author>
+            <name>HHeitlager</name>
+            <uri>https://github.com/hheitlager</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Instant Taskbar Thumbnail Previews 1.2.3]]></title>
+        <id>https://windhawk.net/mods/instant-taskbar-thumbnail-previews#570ffe3d67c233caa03af2fe5026c01a27edfb9f</id>
+        <link href="https://windhawk.net/mods/instant-taskbar-thumbnail-previews"/>
+        <updated>2026-12-30T21:02:11.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix early thumbnail preview flyout close race, which was likely causing thumbnail preview clicks to never get registered by Windows, resulting in the target window not opening/focusing.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Alchemy</name>
+            <uri>https://github.com/alchemyyy</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Desktop Window Cards 1.9]]></title>
         <id>https://windhawk.net/mods/desktop-window-cards#b20aa5e3942784e9f400e0d2e5610831f6813014</id>
@@ -333,88 +450,6 @@ disarms automatically in STATE_STABLE.</li>
         <author>
             <name>Ashix</name>
             <uri>https://github.com/k-ashix</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar System Info 1.12.2]]></title>
-        <id>https://windhawk.net/mods/taskbar-system-info#886cd6f608e274b7da2e43d6c91586dbba46c468</id>
-        <link href="https://windhawk.net/mods/taskbar-system-info"/>
-        <updated>2026-12-29T08:01:00.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add a details panel, off by default: click the widget to see which apps load the processor, memory and graphics card, and the state of the disks.</li>
-<li>Keep the panel ready, so its list and last minute are there right after a click. This can be turned off.</li>
-<li>Add Core Temp and LibreHardwareMonitor as temperature sources. LibreHardwareMonitor is used only if you select it.</li>
-<li>Add a setting for the decimals of memory sizes.</li>
-<li>Use Tdie for processors that list Tctl and Tdie separately.</li>
-<li>Fix a possible Explorer crash when Windows closes a taskbar while the widget is on it.</li>
-<li>Fix the widget sometimes missing after the mod is turned off and on again.</li>
-<li>Skip a failed sample, for example for lack of memory, instead of ending Explorer.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Yevhenii Starychenko</name>
-            <uri>https://github.com/starychenko</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Inline Language Switcher 1.0]]></title>
-        <id>https://windhawk.net/mods/inline-language-switcher#91a1dc65a5d7eb368411c9243cc49ad8db4231d7</id>
-        <link href="https://windhawk.net/mods/inline-language-switcher"/>
-        <updated>2026-12-29T07:04:16.000Z</updated>
-        <content type="html"><![CDATA[<h1>Inline Language Switcher</h1>
-<p><strong>The language switcher, right where you type.</strong> Press Alt+Shift (or
-Win+Space) and a small panel shows your languages next to the text cursor,
-not in the corner of the screen.</p>
-<p><img src="https://raw.githubusercontent.com/Gasased/windhawk-language-selector/d5e12e8db47660d26b533ab42af71253fecf54ff/assets/demo.gif" alt="Typing in three languages with the panel at the cursor"></p>
-<h2>Why</h2>
-<p>You switch the language and start typing. Which language did you get? Windows
-answers in the corner of the screen, away from the text.</p>
-<p><img src="https://raw.githubusercontent.com/Gasased/windhawk-language-selector/d5e12e8db47660d26b533ab42af71253fecf54ff/assets/why.gif" alt="The same keys without the mod and with it: a list in the corner, then a list at the text cursor"></p>
-<ul>
-<li><strong>At the text cursor</strong> in Notepad, browsers, Electron apps, Telegram,
-the Settings app, taskbar Search, Start and most other apps.</li>
-<li><strong>Never a guess.</strong> After Alt+Shift it shows the new language only once
-Windows has really switched to it.</li>
-<li><strong>Out of the way.</strong> Hides a moment after you let go of the keys, or as
-soon as you type. Clicks go straight through it.</li>
-<li><strong>One panel only.</strong> Windows' own Win+Space switcher is hidden and this
-panel follows it.</li>
-<li><strong>Looks like Windows 11.</strong> Accent color, light and dark theme.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/Gasased/windhawk-language-selector/d5e12e8db47660d26b533ab42af71253fecf54ff/assets/everywhere.gif" alt="One switch each in a browser, Settings, taskbar search, Start and Notepad"></p>
-<h2>Styles</h2>
-<p>List or a single entry, vertical or horizontal, full names or just
-ENG / УКР / 日本語. Change it on the <strong>Settings</strong> tab.</p>
-<p><img src="https://raw.githubusercontent.com/Gasased/windhawk-language-selector/d5e12e8db47660d26b533ab42af71253fecf54ff/assets/styles.png" alt="All display styles in light and dark theme"></p>
-<h2>No text cursor?</h2>
-<p>On the desktop or in an app that doesn't report its cursor, Windows' own
-switcher shows up as usual. To get this panel at the mouse pointer instead,
-turn on <em>If there's no text cursor, show this panel at the mouse pointer</em>.</p>
-<h2>Zed and other apps that draw their own cursor</h2>
-<p>Some apps (Zed, for example) draw the text cursor themselves, and the mod can
-only find it from inside the app. To add such an app (64-bit apps only):</p>
-<ol>
-<li>Open the <strong>Advanced</strong> tab of this mod.</li>
-<li>Under <strong>Custom process inclusion list</strong>, add the app's file name, e.g.
-<code>Zed.exe</code> (one per line).</li>
-<li>Click <strong>Save</strong> and restart the app.</li>
-</ol>
-<h2>Similar mods</h2>
-<ul>
-<li><strong>Language Cursor</strong> adds a badge with the current layout to the mouse
-pointer or the caret. This mod shows the whole language list, and replaces
-Windows' own Win+Space switcher instead of adding to it.</li>
-<li><strong>Language Switcher Position</strong> moves Windows' switcher to a fixed place on
-the screen. This mod follows the text cursor, and also shows up for a quick
-Alt+Shift, when Windows shows nothing.</li>
-</ul>
-<h2>More</h2>
-<p>All settings, with animated examples:
-<a href="https://github.com/Gasased/windhawk-language-selector">github.com/Gasased/windhawk-language-selector</a></p>
-]]></content>
-        <author>
-            <name>Gasased</name>
-            <uri>https://github.com/Gasased</uri>
         </author>
     </entry>
 </feed>

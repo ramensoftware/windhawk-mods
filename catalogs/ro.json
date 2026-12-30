@@ -12022,7 +12022,7 @@
         "ratingUsers": 110,
         "reviews": 0,
         "trendingSorting": -0.9527690024357326,
-        "updated": 1793477932000,
+        "updated": 1798664531000,
         "users": 4676
       },
       "metadata": {
@@ -12038,7 +12038,7 @@
         ],
         "license": "MIT",
         "name": "Instant Taskbar Thumbnail Previews",
-        "version": "1.2.1"
+        "version": "1.2.3"
       }
     },
     "internet-status-indicator": {
@@ -19560,12 +19560,12 @@
         "ratingUsers": 18,
         "reviews": 0,
         "trendingSorting": 0.7671395796461942,
-        "updated": 1797714188000,
+        "updated": 1798664537000,
         "users": 180
       },
       "metadata": {
         "author": "HHeitlager",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -lcomctl32 -lshlwapi -luuid -ldwmapi -luxtheme -lgdi32 -lmsimg32 -ld2d1 -ldwrite -lwindowscodecs -lgdiplus -ladvapi32 -lshcore",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -lcomctl32 -lshlwapi -luuid -ldwmapi -luxtheme -lgdi32 -lmsimg32 -ld2d1 -ldwrite -lwindowscodecs -lgdiplus -ladvapi32 -lshcore -lmfuuid -ld3d11 -ldxgi",
         "description": "Browse, preview and switch wallpapers with customizable pickers, themes and animated transitions.",
         "github": "https://github.com/hheitlager",
         "include": [
@@ -19573,7 +19573,7 @@
         ],
         "license": "MIT",
         "name": "Simple Wallpaper Switcher",
-        "version": "0.4.0"
+        "version": "0.5.0"
       }
     },
     "simple-window-switcher": {
@@ -19822,7 +19822,7 @@
         "rating": 9,
         "ratingBreakdown": [4, 5, 5, 21, 145],
         "ratingUsers": 180,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": 17.843737067723353,
         "updated": 1796929514000,
         "users": 11271
@@ -29456,7 +29456,7 @@
         "rating": 9,
         "ratingBreakdown": [220, 144, 187, 395, 3365],
         "ratingUsers": 4311,
-        "reviews": 2,
+        "reviews": 3,
         "trendingSorting": 0.03586424885653188,
         "updated": 1792952240000,
         "users": 400059

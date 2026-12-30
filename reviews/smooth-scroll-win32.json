@@ -9,6 +9,15 @@
       "parentId": null,
       "timestamp": 1797184367,
       "votes": 1
+    },
+    {
+      "authorName": "kintsugi",
+      "content": "This app is nice to add visual effects, unfortunately I found out it was breaking my Task manager and had to remove it. Which is a bummer since it adds a nice touch to regular explorer window",
+      "id": 343,
+      "modVersion": "1.0.6",
+      "parentId": null,
+      "timestamp": 1798657093,
+      "votes": 0
     }
   ]
 }
