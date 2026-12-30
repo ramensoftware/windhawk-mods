@@ -808,6 +808,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f748768e74ecb04f86c67fdf65018e79a7174d98/mods/classic-clock-calendar.wh.cpp"
       }
     },
+    "classic-taskbar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798639691047,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798639691047,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Fangyu Guo (ryjs)",
+        "compilerOptions": "-lcomctl32 -ldwmapi -ldxgi -lgdi32 -lole32 -loleaut32 -lpdh -lpowrprof -lruntimeobject -lshcore -lshlwapi -luser32 -luxtheme -lversion",
+        "description": "Customize Windows 11 taskbar labels, progress fills, icon sizing, tray layout, backgrounds, thumbnails and clock in one place.",
+        "github": "https://github.com/ryjs140",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Classic Taskbar",
+        "version": "2.3.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9503",
+      "source": {
+        "sha256": "b55f1caf9cc30e25f2d8ca5d67cefbbee80035edf5818e2daacd2455efe3409b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0afc398c45d3423798a064983905f797dbe9606e/mods/classic-taskbar.wh.cpp"
+      }
+    },
     "claude-code-usage": {
       "details": {
         "defaultSorting": 9,
@@ -1905,6 +1937,38 @@
       "source": {
         "sha256": "85bd5900c1306341046a5102210ffd12b0acbf5f47af6160531dbbee998b67df",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/089b73de0b2234d4cec3b340ba03b0783659e9c0/mods/explorer-bookmarks-bar.wh.cpp"
+      }
+    },
+    "explorer-ctrl-t-duplicate-folder": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798639691047,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798639691047,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "davuses",
+        "compilerOptions": "-lole32 -lshell32",
+        "description": "Open the current folder in a foreground tab with Ctrl+T and copy Back and Forward history when available.",
+        "github": "https://github.com/davuses",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer Ctrl+T Duplicate Folder",
+        "version": "0.3"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9510",
+      "source": {
+        "sha256": "8fd3b9f705098a96b63b520d3aaaba0ca82a6d294a3d9646a8d35434cf8953b4",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d630d57e83932845a6b651be3a7c4ba89fef5dc9/mods/explorer-ctrl-t-duplicate-folder.wh.cpp"
       }
     },
     "explorer-dim-chrome": {
@@ -3646,6 +3710,69 @@
       "source": {
         "sha256": "1f48bb97c8ae7bcba6d9cbab62d40d0c026b2bbb0b189661a4864b0785b1b4cd",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62065c2743f6d7defecaba7012e15c4114526112/mods/og-fonts-cpl.wh.cpp"
+      }
+    },
+    "onenote-dark-ink-color": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798639691047,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798639691047,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "RosarioDV",
+        "description": "Choose the colors that black and other ink/text are shown as in OneNote's dark mode",
+        "github": "https://github.com/RosarioDV",
+        "include": [
+          "ONENOTE.EXE"
+        ],
+        "license": "MIT",
+        "name": "OneNote Dark Mode Ink Color",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9500",
+      "source": {
+        "sha256": "4e98410ce88335f66ff7e499573d5b214ee76b3314ec4c999ae428f615c3b262",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5332ca918f3caf531d06f90d15e9a38d7cb6045c/mods/onenote-dark-ink-color.wh.cpp"
+      }
+    },
+    "outlook-close-to-tray": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798639691047,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798639691047,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "lucaandreiqa",
+        "compilerOptions": "-lcomctl32 -lshell32",
+        "description": "The X button of the new Outlook hides it in the tray instead of closing it",
+        "github": "https://github.com/lucaandreiqa",
+        "include": [
+          "olk.exe"
+        ],
+        "license": "MIT",
+        "name": "Outlook: close to tray",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9505",
+      "source": {
+        "sha256": "4df2238670307cd3cf0261ca5564a2ec2aaef7350b4aee2b0d09a04866e2e229",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c9795b73b6d59b130e2b24979607a79aa66a051c/mods/outlook-close-to-tray.wh.cpp"
       }
     },
     "parallax-wallpaper-multi-monitor": {

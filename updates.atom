@@ -2,12 +2,26 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-30T10:00:27.000Z</updated>
+    <updated>2026-12-30T14:03:10.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Language Cursor 1.1.1]]></title>
+        <id>https://windhawk.net/mods/language-cursor#92a10c1a4c7074689e99b670337506fd8d17c951</id>
+        <link href="https://windhawk.net/mods/language-cursor"/>
+        <updated>2026-12-30T14:03:10.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the badge flickering or not showing over the File Explorer search box and address bar when <strong>Show badge</strong> is set to <strong>Only over text fields</strong>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Sanekx Arcs</name>
+            <uri>https://github.com/SanekxArcs</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Virtual Desktop Helper 2.8.0]]></title>
         <id>https://windhawk.net/mods/virtual-desktop-helper#1d6a97852e0b92dc53643f29eb1fba65ed627cd4</id>
@@ -423,25 +437,6 @@ address on the sign-in screen&quot; in Settings &gt; Accounts &gt; Sign-in optio
         <author>
             <name>ceeprus</name>
             <uri>https://github.com/ceeprus</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Notepad Pro 1.6.0]]></title>
-        <id>https://windhawk.net/mods/notepad-pro#0e9c7ce35452d020ef4ca2db0b191f0a89dd55eb</id>
-        <link href="https://windhawk.net/mods/notepad-pro"/>
-        <updated>2026-12-29T06:02:32.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Optimized typing, cut, paste and backspace in large files</li>
-<li>Fixed the freeze when opening large files</li>
-<li>Fixed syntax highlighting that turned plain for a moment while typing, erasing or undoing</li>
-<li>Fixed mod shortcuts that did not work on larger files</li>
-<li>Fixed line numbers that did not match the editor on very long lines with word wrap off</li>
-<li>Fixed the gutter width and minimap drawing in large files (<a href="https://github.com/armaninyow/Notepad-Pro/issues/21">#21</a>)</li>
-</ul>
-]]></content>
-        <author>
-            <name>Armaninyow</name>
-            <uri>https://github.com/armaninyow</uri>
         </author>
     </entry>
 </feed>
