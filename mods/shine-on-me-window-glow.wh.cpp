@@ -633,12 +633,6 @@
 A customizable active-window glow with rounded-corner-aware two-color edges and broad, diffuse smoke-like color transitions,
 manual HEX input, and optional animation.
 
-## What's new in 1.1
-- Fixed uniform-alpha animation updates so pulse, heartbeat, shimmer, and flicker visibly animate.
-- Added six animation modes: Aurora Drift, Starlight Sparkle, Scanning Beam, Floating Embers, Prism Spectrum, and Orbital Wave.
-- Added configurable fade-out/fade-in transitions on focus changes and a restore delay to avoid showing the effect before the Windows restore animation finishes.
-- Updated Turkish settings terminology to use “Efekt” instead of “Işıma”.
-
 ## Colors
 Choose **Main color** for the left and bottom edges, then choose **Second
 color** directly below it for the top and right edges. Both menus contain the
@@ -651,7 +645,11 @@ end of the settings.
 Choose Soft, Balanced, or Neon Edge. Adjust intensity, glow size, softness,
 opacity, and corner radius. Animation options include breathing pulse, two-color flow, color cycle,
 rainbow perimeter, rainbow wave, heartbeat, shimmer, comet sweep, neon flicker,
-slow ripple, and Random mix (automatically selects a different animation every minute). Dual-color corner junctions use broad feathered blending for a diffuse, smoke-like transition across all glow styles.
+slow ripple, Aurora Drift, Starlight Sparkle, Scanning Beam, Floating Embers,
+Prism Spectrum, Orbital Wave, and Random mix (automatically selects a different
+animation every minute). Focus transitions can be adjusted with **Focus transition
+duration**. Dual-color corner junctions use broad feathered blending for a diffuse,
+smoke-like transition across all glow styles.
 
 The glow is drawn in a separate click-through overlay and does not activate
 or intercept clicks intended for the active window. During window movement,
@@ -674,12 +672,6 @@ Etkin pencerenin çevresine; yuvarlatılmış köşeleri takip eden, iki renkli 
 geniş ve dağınık sis benzeri renk geçişlerine, manuel HEX renk girişine ve isteğe
 bağlı animasyonlara sahip, özelleştirilebilir bir ışık efekti ekler.
 
-## Yenilikler (1.1)
-- Pulse, heartbeat, shimmer ve flicker animasyonlarının görünür biçimde çalışmasını sağlayan alfa güncellemesi düzeltildi.
-- Altı yeni animasyon eklendi: Kutup Işıkları, Yıldız Parıltısı, Tarama Işını, Uçuşan Korlar, Prizma Tayfı ve Yörünge Dalgası.
-- Etkin pencere değişiminde yapılandırılabilir kapanma/açılma geçişleri ve geri yükleme animasyonu tamamlanmadan efektin görünmesini önleyen gecikme eklendi.
-- Türkçe ayarlarda “Işıma” yerine “Efekt” terminolojisi kullanıldı.
-
 ## Renkler
 
 Sol ve alt kenarlar için **Ana renk** seçeneğini, üst ve sağ kenarlar için hemen
@@ -693,9 +685,10 @@ manuel HEX giriş alanları ayarların en altında bulunur.
 Soft, Balanced veya Neon Edge stillerinden birini seçin. Yoğunluk, efekt boyutu,
 yumuşaklık, opaklık ve köşe yarıçapını ayarlayın. Animasyon seçenekleri arasında
 nefes alma efekti, iki renkli akış, renk döngüsü, gökkuşağı çevresi, gökkuşağı
-dalgası, kalp atışı, parıltı, kayan ışık, neon titremesi, yavaş dalgalanma ve
-Kutup Işıkları, Yıldız Parıltısı, Tarama Işını, Uçuşan Korlar, Prizma Tayfı, Yörünge Dalgası ve Random mix bulunur. Random mix, her dakika otomatik olarak farklı bir animasyon
-seçer. Çift renkli köşe birleşimlerinde, tüm glow stillerinde geniş ve yumuşak
+dalgası, kalp atışı, parıltı, kayan ışık, neon titremesi, yavaş dalgalanma,
+Kutup Işıkları, Yıldız Parıltısı, Tarama Işını, Uçuşan Korlar, Prizma Tayfı,
+Yörünge Dalgası ve Random mix bulunur. Random mix, her dakika otomatik olarak
+farklı bir animasyon seçer. Odak geçişi süresi ayrıca ayarlanabilir. Çift renkli köşe birleşimlerinde, tüm glow stillerinde geniş ve yumuşak
 renk karışımı kullanılır.
 
 Efekt, ayrı ve tıklamaları geçiren bir katmanda çizilir; etkin pencereyi
@@ -812,10 +805,15 @@ static bool g_hasLastRect = false;
 static bool g_isShown = false;
 static bool g_isMovingOrSizing = false;
 static HWINEVENTHOOK g_minimizeHook = nullptr;
-static HWND g_recentlyMinimizedTarget = nullptr;
-static ULONGLONG g_restoreShowAt = 0;
+struct RestoreTransition {
+    HWND window;
+    bool awaitingRestore;
+    ULONGLONG showAt;
+};
+static std::vector<RestoreTransition> g_restoreTransitions;
 static ULONGLONG g_focusFadeStart = 0;
-static ULONGLONG g_focusFadeOutStart = 0;
+static float g_focusFadeFrom = 1.0f;
+static float g_focusFadeTo = 1.0f;
 static HWND g_pendingFocusTarget = nullptr;
 static UINT g_focusFadeDurationMs = 150;
 // A maximize/restore transition changes both the window bounds and the frame
@@ -911,6 +909,11 @@ struct GlowPixelGeometry {
     float distanceAlpha;
     float mainWeight;
     float along;
+    float sin2, cos2;
+    float sin3, cos3;
+    float sin5, cos5;
+    float sin7, cos7;
+    float sin18, cos18;
 };
 
 static float CalculateGlowDistanceAlpha(float distance) {
@@ -1019,7 +1022,7 @@ static bool EnsureGlowGeometryCache(int width, int height,
         18.0f, std::max(static_cast<float>(g_glowExtent) * 1.35f,
                         static_cast<float>(g_softness) * 4.0f));
     const float invTwoSigmaSq = 0.5f / (sigma * sigma);
-    const float perimeter = 2.0f * (w + h);
+    const float perimeter = bottomOnly ? w : 2.0f * (w + h);
 
     auto pointSegmentDistance = [](float x, float y,
                                    float x1, float y1,
@@ -1111,11 +1114,24 @@ static bool EnsureGlowGeometryCache(int width, int height,
                 if (angle < 0.0f)
                     angle += 6.28318530718f;
                 along = angle / 6.28318530718f * perimeter;
+            } else if (bottomOnly) {
+                // A maximized window exposes only its bottom edge; treat it as
+                // a closed one-dimensional path so spatial effects remain visible.
+                along = std::clamp(px, 0.0f, w);
             }
 
+            const float angle = along / std::max(1.0f, perimeter) *
+                                6.28318530718f;
             const size_t pixelIndex = static_cast<size_t>(y) * width + x;
-            geometry.push_back({static_cast<uint32_t>(pixelIndex), sd,
-                                distanceAlpha, mainWeight, along});
+            geometry.push_back({
+                static_cast<uint32_t>(pixelIndex), sd, distanceAlpha,
+                mainWeight, along,
+                sinf(angle * 2.0f), cosf(angle * 2.0f),
+                sinf(angle * 3.0f), cosf(angle * 3.0f),
+                sinf(angle * 5.0f), cosf(angle * 5.0f),
+                sinf(angle * 7.0f), cosf(angle * 7.0f),
+                sinf(angle * 18.0f), cosf(angle * 18.0f)
+            });
         }
     }
 
@@ -1189,24 +1205,24 @@ static void LoadSettings() {
     g_dualColor = true;
 
     PCWSTR mainPreset = Wh_GetStringSetting(L"ColorPreset");
-    if (mainPreset && wcscmp(mainPreset,L"custom")) {
-        SetPalette(mainPreset,false);
+    if (wcscmp(mainPreset, L"custom")) {
+        SetPalette(mainPreset, false);
     } else {
-        PCWSTR c1=Wh_GetStringSetting(L"CustomColor");
-        ParseHexColor(c1,&g_red,&g_green,&g_blue);
-        if (c1) Wh_FreeStringSetting(c1);
+        PCWSTR customColor = Wh_GetStringSetting(L"CustomColor");
+        ParseHexColor(customColor, &g_red, &g_green, &g_blue);
+        Wh_FreeStringSetting(customColor);
     }
-    if (mainPreset) Wh_FreeStringSetting(mainPreset);
+    Wh_FreeStringSetting(mainPreset);
 
     PCWSTR secondaryPreset = Wh_GetStringSetting(L"SecondaryPreset");
-    if (secondaryPreset && wcscmp(secondaryPreset,L"custom")) {
-        SetPalette(secondaryPreset,true);
+    if (wcscmp(secondaryPreset, L"custom")) {
+        SetPalette(secondaryPreset, true);
     } else {
-        PCWSTR c2=Wh_GetStringSetting(L"SecondaryColor");
-        ParseHexColor(c2,&g_red2,&g_green2,&g_blue2);
-        if (c2) Wh_FreeStringSetting(c2);
+        PCWSTR customColor = Wh_GetStringSetting(L"SecondaryColor");
+        ParseHexColor(customColor, &g_red2, &g_green2, &g_blue2);
+        Wh_FreeStringSetting(customColor);
     }
-    if (secondaryPreset) Wh_FreeStringSetting(secondaryPreset);
+    Wh_FreeStringSetting(secondaryPreset);
 
     PCWSTR style=Wh_GetStringSetting(L"GlowStyle");
     g_glowStyle=2;
@@ -1251,21 +1267,69 @@ static void LoadSettings() {
 }
 
 static float FocusFadeFactor() {
-    if (g_focusFadeDurationMs == 0) return 1.0f;
-    if (g_focusFadeOutStart != 0) {
-        const ULONGLONG elapsed = GetTickCount64() - g_focusFadeOutStart;
-        if (elapsed >= g_focusFadeDurationMs) return 0.0f;
-        return 1.0f - static_cast<float>(elapsed) / static_cast<float>(g_focusFadeDurationMs);
-    }
-    if (g_focusFadeStart == 0) return 1.0f;
+    if (g_focusFadeDurationMs == 0 || g_focusFadeStart == 0)
+        return 1.0f;
+
     const ULONGLONG elapsed = GetTickCount64() - g_focusFadeStart;
-    if (elapsed >= g_focusFadeDurationMs) { g_focusFadeStart = 0; return 1.0f; }
-    return static_cast<float>(elapsed) / static_cast<float>(g_focusFadeDurationMs);
+    if (elapsed >= g_focusFadeDurationMs) {
+        const float result = g_focusFadeTo;
+        g_focusFadeStart = 0;
+        g_focusFadeFrom = result;
+        return result;
+    }
+
+    const float progress = static_cast<float>(elapsed) /
+                          static_cast<float>(g_focusFadeDurationMs);
+    return g_focusFadeFrom + (g_focusFadeTo - g_focusFadeFrom) * progress;
+}
+
+static bool IsFocusFadeActive() {
+    return g_focusFadeStart != 0 && g_focusFadeDurationMs != 0 &&
+           GetTickCount64() - g_focusFadeStart < g_focusFadeDurationMs;
+}
+
+static void StartFocusFade(float from, float to) {
+    if (g_focusFadeDurationMs == 0) {
+        g_focusFadeStart = 0;
+        g_focusFadeFrom = 1.0f;
+        g_focusFadeTo = 1.0f;
+        return;
+    }
+
+    g_focusFadeFrom = std::clamp(from, 0.0f, 1.0f);
+    g_focusFadeTo = std::clamp(to, 0.0f, 1.0f);
+    g_focusFadeStart = GetTickCount64();
+    if (g_overlay)
+        SetTimer(g_overlay, kUpdateTimer, 16, nullptr);
+}
+
+static bool UpdateFocusFadeAlpha() {
+    if (!g_overlay || !g_isShown || g_animationMode != 0)
+        return false;
+
+    const BYTE alpha = static_cast<BYTE>(
+        std::clamp(FocusFadeFactor() * 255.0f, 0.0f, 255.0f));
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
+    return UpdateLayeredWindow(g_overlay, nullptr, nullptr, nullptr,
+                               nullptr, nullptr, 0, &blend, ULW_ALPHA) != FALSE;
+}
+
+static void UpdateTimerCadence() {
+    if (!g_overlay)
+        return;
+
+    const UINT interval = IsFocusFadeActive()
+        ? 16u
+        : (g_animationMode == 0 ? g_updateIntervalMs
+                                : std::min(g_updateIntervalMs, 16u));
+    SetTimer(g_overlay, kUpdateTimer, interval, nullptr);
 }
 
 static void HideOverlay() {
     g_pendingFocusTarget = nullptr;
-    g_focusFadeOutStart = 0;
+    g_focusFadeStart = 0;
+    g_focusFadeFrom = 1.0f;
+    g_focusFadeTo = 1.0f;
     if (g_overlay && g_isShown) {
         ShowWindow(g_overlay, SW_HIDE);
         g_isShown = false;
@@ -1324,11 +1388,43 @@ static void CALLBACK WindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
     HWND eventRoot = GetAncestor(hwnd, GA_ROOT);
     if (!eventRoot) return;
     if (event == EVENT_SYSTEM_MINIMIZESTART) {
-        g_recentlyMinimizedTarget = eventRoot; g_restoreShowAt = 0;
-        if (eventRoot == g_lastTarget) HideOverlay();
+        auto restore = std::find_if(
+            g_restoreTransitions.begin(), g_restoreTransitions.end(),
+            [eventRoot](const RestoreTransition& item) {
+                return item.window == eventRoot;
+            });
+        if (restore == g_restoreTransitions.end()) {
+            g_restoreTransitions.push_back({eventRoot, true, 0});
+        } else {
+            restore->awaitingRestore = true;
+            restore->showAt = 0;
+        }
+
+        if (eventRoot == g_lastTarget)
+            HideOverlay();
         return;
     }
-    if (event == EVENT_SYSTEM_MINIMIZEEND) return;
+
+    if (event == EVENT_SYSTEM_MINIMIZEEND) {
+        auto restore = std::find_if(
+            g_restoreTransitions.begin(), g_restoreTransitions.end(),
+            [eventRoot](const RestoreTransition& item) {
+                return item.window == eventRoot;
+            });
+        if (restore != g_restoreTransitions.end()) {
+            ANIMATIONINFO animationInfo{};
+            animationInfo.cbSize = sizeof(animationInfo);
+            const bool minimizeAnimationsEnabled =
+                SystemParametersInfoW(SPI_GETANIMATION, sizeof(animationInfo),
+                                      &animationInfo, 0) &&
+                animationInfo.iMinAnimate != 0;
+            restore->awaitingRestore = false;
+            restore->showAt = GetTickCount64() +
+                (minimizeAnimationsEnabled ? 250ULL : 0ULL);
+            UpdateGlow();
+        }
+        return;
+    }
     if (IsExcludedWindow(eventRoot))
         return;
 
@@ -1362,13 +1458,25 @@ static void CALLBACK WindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
     // overlay against the new target's current bounds immediately.
     if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_OBJECT_SHOW) {
         if (eventRoot == foregroundRoot) {
-            if (eventRoot != g_lastTarget && g_isShown && g_lastTarget && g_focusFadeDurationMs > 0) {
-                g_pendingFocusTarget = eventRoot;
-                g_focusFadeOutStart = GetTickCount64();
-                g_focusFadeStart = 0;
-            } else if (eventRoot != g_lastTarget) {
-                HideOverlay();
-                g_focusFadeStart = GetTickCount64();
+            if (eventRoot != g_lastTarget) {
+                if (g_isShown && g_lastTarget && g_focusFadeDurationMs > 0) {
+                    if (!g_pendingFocusTarget) {
+                        const float currentOpacity = FocusFadeFactor();
+                        g_pendingFocusTarget = eventRoot;
+                        StartFocusFade(currentOpacity, 0.0f);
+                    } else {
+                        // Keep the original fade-out timeline when focus changes
+                        // again; only the eventual destination is updated.
+                        g_pendingFocusTarget = eventRoot;
+                    }
+                } else {
+                    HideOverlay();
+                    StartFocusFade(0.0f, 1.0f);
+                }
+            } else if (g_pendingFocusTarget) {
+                const float currentOpacity = FocusFadeFactor();
+                g_pendingFocusTarget = nullptr;
+                StartFocusFade(currentOpacity, 1.0f);
             }
             UpdateGlow();
         }
@@ -1422,10 +1530,33 @@ static bool SameRect(const RECT& a, const RECT& b) {
     return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
 }
 
+struct TrigPair {
+    float sinValue;
+    float cosValue;
+};
+
+static TrigPair g_mode11Phase{};
+static TrigPair g_mode12Phase{};
+static TrigPair g_mode13Phase{};
+static TrigPair g_mode14Phase{};
+static TrigPair g_mode16Phase{};
+
+static float SinAdd(float sinAngle, float cosAngle, const TrigPair& phase) {
+    return sinAngle * phase.cosValue + cosAngle * phase.sinValue;
+}
+
+static float SinSubtract(float sinAngle, float cosAngle, const TrigPair& phase) {
+    return sinAngle * phase.cosValue - cosAngle * phase.sinValue;
+}
+
+static float CosSubtract(float sinAngle, float cosAngle, const TrigPair& phase) {
+    return cosAngle * phase.cosValue + sinAngle * phase.sinValue;
+}
+
 static float AnimationPhase() {
-    const float period=9000.0f-static_cast<float>(g_animationSpeed)*75.0f;
-    return static_cast<float>(GetTickCount64()%static_cast<ULONGLONG>(period)) /
-           period * 6.28318530718f;
+    const float period = 9000.0f - static_cast<float>(g_animationSpeed) * 75.0f;
+    return static_cast<float>(GetTickCount64() %
+        static_cast<ULONGLONG>(period)) / period * 6.28318530718f;
 }
 
 static void HsvToRgb(float hue, BYTE* r, BYTE* g, BYTE* b) {
@@ -1496,25 +1627,36 @@ static BYTE GlowAlpha(const GlowPixelGeometry& geometry,
         return 0;
 
     float modeStrength = animationStrength;
-    const float phase = g_currentAnimationPhase;
-    const float along = geometry.along;
     if (g_animationMode == 10) {
-        modeStrength *= 0.58f + 0.42f * (0.5f + 0.5f * sinf(geometry.distance * 0.48f - phase * 1.7f));
+        modeStrength *= 0.58f + 0.42f * (0.5f + 0.5f *
+            sinf(geometry.distance * 0.48f - g_currentAnimationPhase * 1.7f));
     } else if (g_animationMode == 11) {
-        modeStrength *= 0.62f + 0.38f * (0.5f + 0.5f * sinf(along * 0.012f - phase * 1.4f + sinf(along * 0.003f + phase) * 1.8f));
+        const float wave = SinSubtract(geometry.sin3, geometry.cos3,
+                                       g_mode11Phase);
+        modeStrength *= 0.62f + 0.38f * (0.5f + 0.5f * wave);
     } else if (g_animationMode == 12) {
-        const float twinkle = 0.5f + 0.5f * sinf(along * 0.095f + phase * 3.0f);
-        modeStrength *= 0.35f + 0.65f * powf(twinkle, 8.0f);
+        const float twinkle = 0.5f + 0.5f *
+            SinAdd(geometry.sin18, geometry.cos18, g_mode12Phase);
+        const float twinkle2 = twinkle * twinkle;
+        const float twinkle4 = twinkle2 * twinkle2;
+        const float twinkle8 = twinkle4 * twinkle4;
+        modeStrength *= 0.35f + 0.65f * twinkle8;
     } else if (g_animationMode == 13) {
-        const float scan = 0.5f + 0.5f * cosf((along / std::max(1.0f, g_geometryPerimeter) - phase / 6.28318530718f) * 12.56637061436f);
+        const float scan = 0.5f + 0.5f *
+            CosSubtract(geometry.sin2, geometry.cos2, g_mode13Phase);
         modeStrength *= 0.48f + 0.52f * scan;
     } else if (g_animationMode == 14) {
-        const float ember = 0.5f + 0.5f * sinf(along * 0.021f + phase * 1.9f + sinf(along * 0.007f - phase) * 2.0f);
+        const float ember = 0.5f + 0.5f *
+            SinAdd(geometry.sin7, geometry.cos7, g_mode14Phase);
         modeStrength *= 0.42f + 0.58f * ember;
     } else if (g_animationMode == 15) {
-        modeStrength *= 0.72f + 0.28f * (0.5f + 0.5f * sinf(along * 0.018f - phase * 2.0f));
+        const float prism = 0.5f + 0.5f *
+            SinSubtract(geometry.sin3, geometry.cos3, g_mode11Phase);
+        modeStrength *= 0.72f + 0.28f * prism;
     } else if (g_animationMode == 16) {
-        modeStrength *= 0.55f + 0.45f * (0.5f + 0.5f * sinf(along * 0.028f - phase * 2.4f));
+        const float orbit = 0.5f + 0.5f *
+            SinSubtract(geometry.sin5, geometry.cos5, g_mode16Phase);
+        modeStrength *= 0.55f + 0.45f * orbit;
     }
 
     const float strength =
@@ -1527,6 +1669,11 @@ static bool PaintOverlay(const RECT& target, bool bottomOnly) {
     const int targetWidth = target.right - target.left;
     const int targetHeight = target.bottom - target.top;
     g_currentAnimationPhase = AnimationPhase();
+    g_mode11Phase = {sinf(g_currentAnimationPhase), cosf(g_currentAnimationPhase)};
+    g_mode12Phase = {sinf(g_currentAnimationPhase * 3.0f), cosf(g_currentAnimationPhase * 3.0f)};
+    g_mode13Phase = {sinf(g_currentAnimationPhase * 2.0f), cosf(g_currentAnimationPhase * 2.0f)};
+    g_mode14Phase = {sinf(g_currentAnimationPhase * 1.9f), cosf(g_currentAnimationPhase * 1.9f)};
+    g_mode16Phase = {sinf(g_currentAnimationPhase * 2.4f), cosf(g_currentAnimationPhase * 2.4f)};
     const int width = targetWidth + 2 * g_glowExtent;
     const int height = targetHeight + 2 * g_glowExtent;
     if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
@@ -1597,30 +1744,52 @@ static bool PaintOverlay(const RECT& target, bool bottomOnly) {
                 cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
                 cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
                 cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
-            } else if (g_animationMode == 11) {
-                HsvToRgb(0.34f + 0.12f * sinf(geometry.along * 0.006f - g_currentAnimationPhase), &cr, &cg, &cb);
-            } else if (g_animationMode == 12) {
-                const float star = powf(0.5f + 0.5f * sinf(geometry.along * 0.095f + g_currentAnimationPhase * 3.0f), 10.0f);
-                const float mix = std::clamp(star * 0.9f, 0.0f, 0.9f);
-                cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
-                cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
-                cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
-            } else if (g_animationMode == 13) {
-                const float position = geometry.along / std::max(1.0f, perimeter);
-                const float scan = 0.5f + 0.5f * cosf((position - g_currentAnimationPhase / 6.28318530718f) * 12.56637061436f);
-                const float mix = std::pow(scan, 8.0f) * 0.85f;
-                cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
-                cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
-                cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
-            } else if (g_animationMode == 14) {
-                const float ember = 0.5f + 0.5f * sinf(geometry.along * 0.021f + g_currentAnimationPhase * 1.9f);
-                cr = 255; cg = static_cast<BYTE>(90.0f + 145.0f * ember); cb = static_cast<BYTE>(10.0f + 35.0f * ember);
-            } else if (g_animationMode == 15) {
-                HsvToRgb(geometry.along / std::max(1.0f, perimeter) * 1.6f + g_currentAnimationPhase / 6.28318530718f, &cr, &cg, &cb);
-            } else if (g_animationMode == 16) {
-                const float orbit = 0.5f + 0.5f * sinf(geometry.along * 0.028f - g_currentAnimationPhase * 2.4f);
-                HsvToRgb(0.52f + orbit * 0.18f + g_currentAnimationPhase / 12.56637061436f, &cr, &cg, &cb);
             }
+        }
+
+        // Spatial modes also work on maximized windows, where only the
+        // bottom edge is rendered. Their integer cycle counts close seamlessly.
+        const float position = geometry.along / std::max(1.0f, perimeter);
+        if (g_animationMode == 11) {
+            const float aurora = SinSubtract(geometry.sin3, geometry.cos3,
+                                             g_mode11Phase);
+            HsvToRgb(0.34f + 0.12f * aurora, &cr, &cg, &cb);
+        } else if (g_animationMode == 12) {
+            const float sparkle = 0.5f + 0.5f *
+                SinAdd(geometry.sin18, geometry.cos18, g_mode12Phase);
+            const float sparkle2 = sparkle * sparkle;
+            const float sparkle4 = sparkle2 * sparkle2;
+            const float sparkle8 = sparkle4 * sparkle4;
+            const float sparkle10 = sparkle8 * sparkle2;
+            const float mix = std::clamp(sparkle10 * 0.9f, 0.0f, 0.9f);
+            cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
+            cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
+            cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
+        } else if (g_animationMode == 13) {
+            const float scan = 0.5f + 0.5f *
+                CosSubtract(geometry.sin2, geometry.cos2, g_mode13Phase);
+            const float scan2 = scan * scan;
+            const float scan4 = scan2 * scan2;
+            const float scan8 = scan4 * scan4;
+            const float mix = scan8 * 0.85f;
+            cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
+            cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
+            cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
+        } else if (g_animationMode == 14) {
+            const float ember = 0.5f + 0.5f *
+                SinAdd(geometry.sin7, geometry.cos7, g_mode14Phase);
+            cr = 255;
+            cg = static_cast<BYTE>(90.0f + 145.0f * ember);
+            cb = static_cast<BYTE>(10.0f + 35.0f * ember);
+        } else if (g_animationMode == 15) {
+            HsvToRgb(position * 3.0f + g_currentAnimationPhase /
+                     6.28318530718f, &cr, &cg, &cb);
+        } else if (g_animationMode == 16) {
+            const float orbit = 0.5f + 0.5f *
+                SinSubtract(geometry.sin5, geometry.cos5, g_mode16Phase);
+            HsvToRgb(0.52f + orbit * 0.18f +
+                     g_currentAnimationPhase / 12.56637061436f,
+                     &cr, &cg, &cb);
         }
 
         const BYTE r = static_cast<BYTE>((static_cast<unsigned>(cr) * a + 127) / 255);
@@ -1714,13 +1883,13 @@ static void UpdateGlow() {
     HWND target = (g_isMovingOrSizing && g_dragTarget && IsWindow(g_dragTarget))
         ? g_dragTarget : GetForegroundWindow();
     if (g_pendingFocusTarget && g_isShown && g_lastTarget) {
-        if (GetTickCount64() - g_focusFadeOutStart < g_focusFadeDurationMs) {
+        if (IsFocusFadeActive()) {
+            // Keep the old target visible while its opacity reaches zero.
             target = g_lastTarget;
         } else {
             g_pendingFocusTarget = nullptr;
-            g_focusFadeOutStart = 0;
             HideOverlay();
-            g_focusFadeStart = GetTickCount64();
+            StartFocusFade(0.0f, 1.0f);
             target = (g_isMovingOrSizing && g_dragTarget && IsWindow(g_dragTarget))
                 ? g_dragTarget : GetForegroundWindow();
         }
@@ -1743,16 +1912,21 @@ static void UpdateGlow() {
     }
     target = root;
 
-    if (target == g_recentlyMinimizedTarget && g_restoreShowAt == 0) {
-        BOOL animationsEnabled = TRUE;
-        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animationsEnabled, 0);
-        g_restoreShowAt = animationsEnabled ? GetTickCount64() + 250ULL : GetTickCount64();
+    const ULONGLONG now = GetTickCount64();
+    g_restoreTransitions.erase(
+        std::remove_if(g_restoreTransitions.begin(), g_restoreTransitions.end(),
+            [](const RestoreTransition& item) { return !IsWindow(item.window); }),
+        g_restoreTransitions.end());
+    auto restore = std::find_if(
+        g_restoreTransitions.begin(), g_restoreTransitions.end(),
+        [target](const RestoreTransition& item) { return item.window == target; });
+    if (restore != g_restoreTransitions.end()) {
+        if (restore->awaitingRestore || now < restore->showAt) {
+            HideOverlay();
+            return;
+        }
+        g_restoreTransitions.erase(restore);
     }
-    if (target == g_recentlyMinimizedTarget && GetTickCount64() < g_restoreShowAt) {
-        HideOverlay();
-        return;
-    }
-    if (target == g_recentlyMinimizedTarget) { g_recentlyMinimizedTarget = nullptr; g_restoreShowAt = 0; }
 
     UINT targetDpi = GetMonitorDpiCompat(target);
 
@@ -1772,7 +1946,8 @@ static void UpdateGlow() {
     // A newly activated/opened window is a new geometry target, not a restore
     // transition. Discard any pending restore debounce and render immediately.
     if (target != g_lastTarget) {
-        g_focusFadeStart = GetTickCount64();
+        if (g_focusFadeStart == 0)
+            StartFocusFade(0.0f, 1.0f);
         g_pendingGeometryTarget = nullptr;
         g_pendingGeometryStableCount = 0;
         if (g_isShown) {
@@ -1817,7 +1992,10 @@ static void UpdateGlow() {
                 !UpdateUniformOverlayAlpha()) {
                 if (!PaintOverlay(rect, maximized))
                     HideOverlay();
+            } else if (g_animationMode == 0 && g_focusFadeStart != 0) {
+                UpdateFocusFadeAlpha();
             }
+            UpdateTimerCadence();
             return;
         }
     }
@@ -1851,6 +2029,7 @@ static void UpdateGlow() {
                     return;
                 }
             }
+            UpdateTimerCadence();
             return;
         }
     }
@@ -1886,13 +2065,20 @@ static void UpdateGlow() {
     }
 
     if (g_hasLastRect && target == g_lastTarget && SameRect(rect, g_lastRect) &&
-        maximized == g_lastWasMaximized && g_animationMode == 0)
+        maximized == g_lastWasMaximized && g_animationMode == 0) {
+        // Animation Off still needs timer-driven alpha updates during focus fades.
+        if (g_focusFadeStart != 0) {
+            UpdateFocusFadeAlpha();
+            UpdateTimerCadence();
+        }
         return;
+    }
 
     if (!PaintOverlay(rect, maximized)) {
         HideOverlay();
         return;
     }
+    UpdateTimerCadence();
 
     // UpdateLayeredWindow sets the position and size atomically.
     g_lastTarget = target;
@@ -1946,22 +2132,8 @@ static DWORD WINAPI OverlayThreadProc(void*) {
     const ATOM windowClassAtom = RegisterClassExW(&wc);
     const bool registeredWindowClass = windowClassAtom != 0;
     if (!registeredWindowClass) {
-        const DWORD error = GetLastError();
-        if (error != ERROR_CLASS_ALREADY_EXISTS) {
-            if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
-            return 1;
-        }
-
-        // Reuse an existing registration only if it belongs to this module
-        // and points to this exact window procedure. Never unregister a class
-        // that this thread did not register.
-        WNDCLASSEXW existing{};
-        existing.cbSize = sizeof(existing);
-        if (!GetClassInfoExW(instance, kWindowClass, &existing) ||
-            existing.lpfnWndProc != OverlayWndProc) {
-            if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
-            return 1;
-        }
+        if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
+        return 1;
     }
 
     g_overlay = CreateWindowExW(
@@ -1977,8 +2149,9 @@ static DWORD WINAPI OverlayThreadProc(void*) {
 
     // Polling is a fallback and drives animation. WinEvent location events
     // move the already-rendered overlay immediately during window dragging.
-    const UINT timerInterval = (g_animationMode == 0 ? g_updateIntervalMs : std::min(g_updateIntervalMs, 16u));
-    SetTimer(g_overlay,kUpdateTimer,timerInterval,nullptr);
+    const UINT timerInterval = (g_animationMode == 0
+        ? g_updateIntervalMs : std::min(g_updateIntervalMs, 16u));
+    SetTimer(g_overlay, kUpdateTimer, timerInterval, nullptr);
     // The tool process observes desktop-wide window events. Do not filter out
     // events from Explorer: File Explorer windows must stay synchronized too.
     g_locationHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
@@ -2037,13 +2210,13 @@ static BOOL StartOverlayThread() {
     g_threadStartSucceeded = FALSE;
     g_threadReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_threadReadyEvent) {
-        Wh_Log(L"Shine On Me - Window Glow: failed to create thread-ready event (error %u)", GetLastError());
+        Wh_Log(L"failed to create thread-ready event (error %u)", GetLastError());
         return FALSE;
     }
 
     g_thread = CreateThread(nullptr, 0, OverlayThreadProc, nullptr, 0, &g_threadId);
     if (!g_thread) {
-        Wh_Log(L"Shine On Me - Window Glow: failed to start overlay thread (error %u)", GetLastError());
+        Wh_Log(L"failed to start overlay thread (error %u)", GetLastError());
         CloseHandle(g_threadReadyEvent);
         g_threadReadyEvent = nullptr;
         return FALSE;
@@ -2059,7 +2232,7 @@ static BOOL StartOverlayThread() {
         CloseHandle(g_thread);
         g_thread = nullptr;
         g_threadId = 0;
-        Wh_Log(L"Shine On Me - Window Glow: overlay window initialization failed");
+        Wh_Log(L"overlay window initialization failed");
         return FALSE;
     }
     return TRUE;
@@ -2079,21 +2252,26 @@ static void StopOverlayThread() {
     g_lastTarget = nullptr;
     g_hasLastRect = false;
     g_isShown = false;
+    g_pendingFocusTarget = nullptr;
+    g_focusFadeStart = 0;
+    g_focusFadeFrom = 1.0f;
+    g_focusFadeTo = 1.0f;
+    g_restoreTransitions.clear();
 }
 
 BOOL WhTool_ModInit() {
-    Wh_Log(L"Shine On Me - Window Glow: tool process initializing");
+    Wh_Log(L"tool process initializing");
     LoadSettings();
     return StartOverlayThread();
 }
 
 void WhTool_ModUninit() {
-    Wh_Log(L"Shine On Me - Window Glow: tool process shutting down");
+    Wh_Log(L"tool process shutting down");
     StopOverlayThread();
 }
 
 void WhTool_ModSettingsChanged() {
-    Wh_Log(L"Shine On Me - Window Glow: settings changed");
+    Wh_Log(L"settings changed");
     // Recreate the worker so timer cadence and all rendering settings are
     // applied consistently without leaving stale overlay state behind.
     StopOverlayThread();
