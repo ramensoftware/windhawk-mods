@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              timetrack
 // @name            TimeTrack
-// @description     Finally see which apps eat your day. A lightweight, private screen time tracker with 7-day trends
+// @description     Finally see which apps eat your day. A lightweight, private screen time tracker with 5-week trends
 // @version         1.4
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
@@ -35,8 +35,8 @@ to yesterday, and which apps pull the most focus.
   up to 5 weeks (35 rolling days) of active history via the `<` / `>` arrows,
   horizontal drag, trackpad swipe, or mouse wheel, and click any day bar to
   inspect that day's full app breakdown.
-* **Real App Icons & Non-Blocking Startup:** Smoothly resolves app icons and
-  friendly names asynchronously, with aligned tabular timestamps, `<1%` tags,
+* **Real App Icons & Non-Blocking Startup:** Resolves app icons and
+  friendly names incrementally, with aligned tabular timestamps, `<1%` tags,
   mouse-wheel or click-and-drag scrolling, and hover tooltips for app open
   counts.
 * **Smart Away Detection:** Automatically pauses when you step away, lock your
@@ -56,7 +56,7 @@ to yesterday, and which apps pull the most focus.
 | **Pin icon to taskbar** | `On` | Auto-pins TimeTrack onto the Windows 11 taskbar independently of Windhawk's own icon (cleanly reverts on toggle-off, sign-out, or unload). |
 | **Save frequency (seconds)** | `30` | How often usage stats flush atomically to disk (`5-3600`). |
 | **Taskbar icon style** | `Clean White` | Choose `Clean White`, `Jade Horizon`, or `Monochrome Silver` for the tray icon (dashboard header keeps the Jade Horizon emblem). |
-| **Timezone** | `System` | Time zone used for midnight rollover, 7-day history dates, and timestamps (`System` follows Windows; changing it may roll to another calendar day). |
+| **Timezone** | `System` | Time zone used for midnight rollover, history dates, and timestamps (`System` follows Windows; changing it may roll to another calendar day). |
 | **History chart range** | `5 weeks / 35 days` | Show up to 5 weeks (35 rolling days) of active usage history with left/right sliding, or lock the chart to 7 days. |
 
 > **Windows 11 Tray Tip:** **Pin icon to taskbar** is enabled by default. If your
@@ -132,7 +132,7 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
     - monochrome: 'Monochrome Silver'
 - timezone: system
   $name: 'Timezone'
-  $description: 'Time zone used for daily rollover, 7-day dates, and timestamps (System follows Windows; changing the zone may switch to that day''s stats immediately).'
+  $description: 'Time zone used for daily rollover, history dates, and timestamps (System follows Windows; changing the zone may switch to that day''s stats immediately).'
   $options:
     - system: 'System Timezone (Default)'
     - UTC: 'UTC (UTC+00:00)'
@@ -489,6 +489,7 @@ int g_chartWindowStart = kDefaultChartWindowStart;
 std::wstring g_currentActiveAppKey;
 std::wstring g_currentActiveAppDisplay;
 std::unordered_map<std::wstring, AppDisplayMeta> g_appMetaCache;
+std::unordered_map<std::wstring, HWND> g_lastScanHwnds;
 
 bool g_isUserIdle = false;
 bool g_isSessionLocked = false;
@@ -589,8 +590,10 @@ D2D1_RECT_F g_chartNextBtnRect{};
 D2D1_RECT_F g_appsListRect{};
 D2D1_RECT_F g_guideNextBtnRect{};
 D2D1_RECT_F g_guideSkipBtnRect{};
-std::array<D2D1_RECT_F, 7> g_chartBarRects{};
+std::array<D2D1_RECT_F, kHistoryWindowDays> g_chartBarRects{};
 int g_visibleAppRowsRendered = 0;
+float g_chartSlotWidth = 46.0f;
+int g_chartWheelAccum = 0;
 
 // ---------------------------------------------------------------------------
 // Utility Helpers
@@ -1622,12 +1625,23 @@ void UpdateAppMetadataCache(const std::wstring& key,
     if (meta.exePath.empty() && !exePath.empty()) {
         meta.exePath = exePath;
     }
-    bool pathValid =
-        !meta.exePath.empty() &&
-        GetFileAttributesW(meta.exePath.c_str()) != INVALID_FILE_ATTRIBUTES;
+    bool pathChecked = false;
+    bool pathValid = false;
+    auto checkPathValid = [&]() {
+        if (!pathChecked) {
+            pathChecked = true;
+            pathValid =
+                !meta.exePath.empty() &&
+                GetFileAttributesW(meta.exePath.c_str()) !=
+                    INVALID_FILE_ATTRIBUTES;
+        }
+        return pathValid;
+    };
+
     if (!meta.nameAttempted && !meta.exePath.empty()) {
-        meta.friendlyName = pathValid ? ReadExeFriendlyName(meta.exePath, exeName)
-                                      : StripExeExtension(exeName);
+        meta.friendlyName = checkPathValid()
+                                ? ReadExeFriendlyName(meta.exePath, exeName)
+                                : StripExeExtension(exeName);
         meta.nameAttempted = true;
     } else if (meta.friendlyName.empty()) {
         meta.friendlyName = (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0)
@@ -1671,7 +1685,7 @@ void UpdateAppMetadataCache(const std::wstring& key,
     // 2. Fallback to executable PE / shell icon only when the file exists.
     if (!meta.wicIcon && !meta.exePath.empty() && !meta.pathIconAttempted) {
         meta.pathIconAttempted = true;
-        if (pathValid) {
+        if (checkPathValid()) {
             HICON hLarge = nullptr;
             if (ExtractIconExW(meta.exePath.c_str(), 0, &hLarge, nullptr, 1) >
                     0 &&
@@ -1815,11 +1829,11 @@ bool ResolveNextVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
     }
 
     // Throttle expensive system-wide process/window scans across clicks/scrolls.
-    VisibleWindowSearch winSearch{&needPathOrIcon, {}};
     ULONGLONG nowMs = GetTickCount64();
     if (!g_appMetaCache[targetKey].pidScanAttempted &&
         (g_lastProcessScanMs == 0 || nowMs - g_lastProcessScanMs >= 10000)) {
         g_lastProcessScanMs = nowMs;
+        VisibleWindowSearch winSearch{&needPathOrIcon, {}};
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snap != INVALID_HANDLE_VALUE) {
             PROCESSENTRY32W pe{};
@@ -1846,6 +1860,7 @@ bool ResolveNextVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
 
         EnumWindows(EnumMissingIconWindowsProc,
                     reinterpret_cast<LPARAM>(&winSearch));
+        g_lastScanHwnds = std::move(winSearch.foundHwnds);
     }
 
     const auto& app = apps[targetIdx];
@@ -1854,9 +1869,11 @@ bool ResolveNextVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
     if (meta.exePath.empty()) {
         meta.exePath = LookupAppPathsRegistry(app.exeName);
     }
-    HWND foundHwnd = winSearch.foundHwnds.count(targetKey)
-                         ? winSearch.foundHwnds[targetKey]
-                         : nullptr;
+    HWND foundHwnd = nullptr;
+    auto hwndIt = g_lastScanHwnds.find(targetKey);
+    if (hwndIt != g_lastScanHwnds.end() && IsWindow(hwndIt->second)) {
+        foundHwnd = hwndIt->second;
+    }
     UpdateAppMetadataCache(targetKey, app.exeName, meta.exePath, foundHwnd);
     return HasPendingVisibleAppMetadata(apps, startIndex, count);
 }
@@ -2062,6 +2079,7 @@ void OnTrackingTick(uint32_t elapsedSeconds) {
         g_selectedDayIndex = kTodayDayIndex;
         g_chartWindowStart = kDefaultChartWindowStart;
         g_viewedDayStats = DailyStats{};
+        g_lastScanHwnds.clear();
         LoadRecentHistoryTotals();
     }
 
@@ -2822,7 +2840,9 @@ void RenderFlyout(HWND hwnd) {
         const WCHAR* stepBody =
             isStepOne
                 ? L"Scroll or drag apps to view all. Hover rows for opens."
-                : L"Click bars or slide chart for 5-week history. Right-click icon to reset.";
+                : ((g_settings.historyDays > kHistoryWindowDays)
+                       ? L"Click bars or slide chart for 5-week history. Right-click icon to reset."
+                       : L"Click any day bar to view history. Right-click icon to reset.");
 
         float btnW = 54.0f;
         float btnRight = guideCard.right - 12.0f;
@@ -3014,12 +3034,14 @@ void RenderFlyout(HWND hwnd) {
                          (activeStats.unlockCount == 1) ? L"unlock"
                                                         : L"unlocks");
 
-        uint32_t prevSec =
-            (selectedIdx > 0) ? GetDaySummary(selectedIdx - 1).totalSeconds : 0;
-        std::wstring deltaText =
-            (selectedIdx == 0) ? L"History view" : L"No prior day";
+        uint32_t prevSec = (selectedIdx > g_historyWindowStartMin)
+                               ? GetDaySummary(selectedIdx - 1).totalSeconds
+                               : 0;
+        std::wstring deltaText = (selectedIdx <= g_historyWindowStartMin)
+                                     ? L"History view"
+                                     : L"No prior day";
         D2D1_COLOR_F deltaColor = pal.textMuted;
-        if (selectedIdx > 0 && prevSec > 0) {
+        if (selectedIdx > g_historyWindowStartMin && prevSec > 0) {
             const WCHAR* deltaSuffix = isPastDay ? L" vs prev" : L" vs yday";
             if (totalSec <= prevSec) {
                 uint32_t diff = prevSec - totalSec;
@@ -3154,7 +3176,7 @@ void RenderFlyout(HWND hwnd) {
 
         std::wstring chartRightLabel;
         D2D1_COLOR_F chartRightColor = pal.textSecondary;
-        if (g_hoveredBarIndex >= 0 && g_hoveredBarIndex < 7) {
+        if (g_hoveredBarIndex >= 0 && g_hoveredBarIndex < kHistoryWindowDays) {
             const auto& hd = week[static_cast<size_t>(g_hoveredBarIndex)];
             chartRightLabel =
                 hd.fullLabel + L": " + FormatDuration(hd.totalSeconds);
@@ -3177,10 +3199,12 @@ void RenderFlyout(HWND hwnd) {
         float plotTop = chartCard.top + 34.0f;
         float plotBottom = chartCard.bottom - 26.0f;
         float plotHeight = plotBottom - plotTop;
-        float slotWidth = (plotRight - plotLeft) / 7.0f;
+        float slotWidth =
+            (plotRight - plotLeft) / static_cast<float>(kHistoryWindowDays);
+        g_chartSlotWidth = slotWidth;
         float barWidth = 26.0f;
 
-        for (size_t i = 0; i < 7; ++i) {
+        for (size_t i = 0; i < kHistoryWindowDays; ++i) {
             float cx = plotLeft + slotWidth * (static_cast<float>(i) + 0.5f);
             float barLeft = cx - barWidth * 0.5f;
             float barRight = cx + barWidth * 0.5f;
@@ -3334,8 +3358,7 @@ void RenderFlyout(HWND hwnd) {
         if (sortedApps.empty()) {
             std::wstring emptyMsg =
                 isPastDay ? (L"No activity recorded for " +
-                             week[static_cast<size_t>(selectedIdx)].fullLabel +
-                             L".")
+                             selectedDaySummary.fullLabel + L".")
                           : std::wstring(
                                 L"Use any application to start building "
                                 L"today's breakdown.");
@@ -3598,10 +3621,14 @@ void PositionAndShowFlyout() {
 }
 
 void HideFlyout(bool fromDeactivate = false) {
-    if (g_isDraggingApps) {
+    if (g_isDraggingApps || g_isDraggingChart) {
         ReleaseCapture();
         g_isDraggingApps = false;
+        g_isDraggingChart = false;
     }
+    g_didDragScroll = false;
+    g_didDragChart = false;
+    g_chartWheelAccum = 0;
     if (g_flyoutHwnd && g_flyoutVisible) {
         if (g_metaResolveTimerActive) {
             KillTimer(g_flyoutHwnd, kTimerResolveMeta);
@@ -3616,6 +3643,7 @@ void HideFlyout(bool fromDeactivate = false) {
         g_isDraggingChart = false;
         g_didDragChart = false;
         g_viewedDayStats = DailyStats{};
+        g_lastScanHwnds.clear();
         if (fromDeactivate) {
             g_lastDeactivateHideMs = GetTickCount64();
         }
@@ -4132,12 +4160,14 @@ void LoadModSettings() {
             g_selectedDayIndex = kTodayDayIndex;
             g_chartWindowStart = kDefaultChartWindowStart;
             g_viewedDayStats = DailyStats{};
+        g_lastScanHwnds.clear();
             LoadRecentHistoryTotals();
         }
     } else if (wasLoaded && oldHistoryDays != g_settings.historyDays) {
         g_selectedDayIndex = kTodayDayIndex;
         g_chartWindowStart = kDefaultChartWindowStart;
         g_viewedDayStats = DailyStats{};
+        g_lastScanHwnds.clear();
         LoadRecentHistoryTotals();
     }
     if (wasLoaded && oldPin != g_settings.pinToTaskbar) {
@@ -4317,7 +4347,8 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 if (std::fabs(dx) > 4.0f) {
                     g_didDragChart = true;
                     SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
-                    int dayDelta = static_cast<int>(std::lround(-dx / 42.0f));
+                    int dayDelta = static_cast<int>(
+                        std::lround(-dx / g_chartSlotWidth));
                     int nextStart = std::clamp(
                         g_chartDragStartWindow + dayDelta,
                         g_historyWindowStartMin, kDefaultChartWindowStart);
@@ -4356,7 +4387,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                                   PointInRect(mx, my, g_guideSkipBtnRect);
 
             g_hoveredBarIndex = -1;
-            for (int i = 0; i < 7; ++i) {
+            for (int i = 0; i < kHistoryWindowDays; ++i) {
                 if (PointInRect(mx, my, g_chartBarRects[static_cast<size_t>(i)])) {
                     g_hoveredBarIndex = i;
                     break;
@@ -4387,6 +4418,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
 
         case WM_MOUSELEAVE:
             g_mouseTracking = false;
+            g_chartWheelAccum = 0;
             g_hoverFolderBtn = false;
             g_hoverTodayBtn = false;
             g_hoverChartPrevBtn = false;
@@ -4407,7 +4439,10 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
             float my = static_cast<float>(pt.y) / g_flyoutDpiScale;
             if (g_historyWindowStartMin < kDefaultChartWindowStart &&
                 PointInRect(mx, my, g_chartCardRect)) {
-                if (SlideChartWindow(delta > 0 ? -1 : 1)) {
+                g_chartWheelAccum -= delta;
+                int steps = g_chartWheelAccum / WHEEL_DELTA;
+                g_chartWheelAccum %= WHEEL_DELTA;
+                if (steps != 0 && SlideChartWindow(steps)) {
                     InvalidateRect(hWnd, nullptr, FALSE);
                 }
                 return 0;
@@ -4433,9 +4468,13 @@ LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
                 ScreenToClient(hWnd, &pt);
                 float mx = static_cast<float>(pt.x) / g_flyoutDpiScale;
                 float my = static_cast<float>(pt.y) / g_flyoutDpiScale;
-                if (PointInRect(mx, my, g_chartCardRect) &&
-                    SlideChartWindow(delta > 0 ? 1 : -1)) {
-                    InvalidateRect(hWnd, nullptr, FALSE);
+                if (PointInRect(mx, my, g_chartCardRect)) {
+                    g_chartWheelAccum += delta;
+                    int steps = g_chartWheelAccum / WHEEL_DELTA;
+                    g_chartWheelAccum %= WHEEL_DELTA;
+                    if (steps != 0 && SlideChartWindow(steps)) {
+                        InvalidateRect(hWnd, nullptr, FALSE);
+                    }
                 }
             }
             return 0;
