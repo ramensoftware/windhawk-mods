@@ -7,7 +7,7 @@
 // @github       https://github.com/Hoffelhas
 // @license      MIT
 // @include      explorer.exe
-// @architecture amd64
+// @architecture x86-64
 // @compilerOptions -lruntimeobject -lgdi32 -ldwmapi -ladvapi32 -lole32 -loleaut32 -luxtheme -lcomctl32
 // ==/WindhawkMod==
 
