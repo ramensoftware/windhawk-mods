@@ -151,6 +151,11 @@ HANDLE g_readyEvent;
 HANDLE g_hotkeyThread;
 std::atomic<DWORD> g_hotkeyError;
 
+bool g_relayEnabled;
+std::wstring g_relayCompanionDir;
+HANDLE g_relayShutdownEvent;
+HANDLE g_relayThread;
+
 enum class ActionKind {
     CloseWindow,
     OpenPowerShell,
@@ -609,6 +614,26 @@ DWORD WINAPI RelayWorker(void* param) {
         return 0;
     }
 
+    // Wait briefly if a previous Relay instance is still shutting down
+    // (e.g. after a mod update, quick disable/enable, or companionDir change).
+    constexpr DWORD kMutexPollMs = 500;
+    constexpr DWORD kMutexWaitMaxMs = 8000;
+    DWORD waitedMs = 0;
+    while (IsRelayMutexPresent()) {
+        if (waitedMs >= kMutexWaitMaxMs) {
+            Wh_Log(L"AgentManager: Relay is already running.");
+            CloseHandle(ctx->stopEvent);
+            delete ctx;
+            return 0;
+        }
+        if (WaitForSingleObject(ctx->stopEvent, kMutexPollMs) != WAIT_TIMEOUT) {
+            CloseHandle(ctx->stopEvent);
+            delete ctx;
+            return 0;
+        }
+        waitedMs += kMutexPollMs;
+    }
+
     std::wstring workDir = DirName(exe);
     std::wstring eventName;
     HANDLE relayStopEvent = nullptr;
@@ -616,27 +641,17 @@ DWORD WINAPI RelayWorker(void* param) {
     bool launched = false;
     unsigned shellWaitCount = 0;
     unsigned launchFailures = 0;
-    unsigned confirmAttempts = 0;
     DWORD delay = 0;
 
     while (WaitForSingleObject(ctx->stopEvent, delay) == WAIT_TIMEOUT) {
         if (IsRelayMutexPresent()) {
-            if (!launched) {
-                Wh_Log(L"AgentManager: Relay is already running.");
-            }
+            Wh_Log(L"AgentManager: Relay is already running.");
             break;
         }
         if (!GetShellWindow()) {
             if (shellWaitCount < 5) ++shellWaitCount;
             delay = std::min<DWORD>(10000, 2000 * shellWaitCount);
             continue;
-        }
-        if (launched) {
-            if (confirmAttempts >= 2) {
-                Wh_Log(L"AgentManager: Relay launch succeeded, mutex not observed; stopping retries.");
-                break;
-            }
-            ++confirmAttempts;
         }
         if (!comInitialized) {
             HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -659,8 +674,7 @@ DWORD WINAPI RelayWorker(void* param) {
         HRESULT hr = OpenTargetFromExplorer(exe.c_str(), eventName.c_str(), workDir.c_str(), SW_SHOWNORMAL);
         if (SUCCEEDED(hr)) {
             launched = true;
-            delay = 6000;
-            continue;
+            break;
         }
         Wh_Log(L"AgentManager: failed to launch Relay.exe: 0x%08X", static_cast<UINT>(hr));
         ++launchFailures;
@@ -671,6 +685,9 @@ DWORD WINAPI RelayWorker(void* param) {
         delay = std::min<DWORD>(30000, 3000 * launchFailures);
     }
 
+    // Release COM before waiting for shutdown so no STA sits idle without a message pump.
+    if (comInitialized) CoUninitialize();
+
     if (relayStopEvent) {
         if (launched && WaitForSingleObject(ctx->stopEvent, 0) != WAIT_OBJECT_0) {
             WaitForSingleObject(ctx->stopEvent, INFINITE);
@@ -678,10 +695,53 @@ DWORD WINAPI RelayWorker(void* param) {
         SetEvent(relayStopEvent);
         CloseHandle(relayStopEvent);
     }
-    if (comInitialized) CoUninitialize();
     CloseHandle(ctx->stopEvent);
     delete ctx;
     return 0;
+}
+
+void StartRelayWorker(const std::wstring& companionDir) {
+    g_relayShutdownEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_relayShutdownEvent) {
+        Wh_Log(L"AgentManager: failed to create Relay shutdown event: %u", GetLastError());
+        return;
+    }
+    HANDLE workerStop = nullptr;
+    if (!DuplicateHandle(GetCurrentProcess(), g_relayShutdownEvent,
+                         GetCurrentProcess(), &workerStop, 0, FALSE,
+                         DUPLICATE_SAME_ACCESS)) {
+        Wh_Log(L"AgentManager: failed to duplicate Relay stop handle: %u", GetLastError());
+        CloseHandle(g_relayShutdownEvent);
+        g_relayShutdownEvent = nullptr;
+        return;
+    }
+    auto* ctx = new RelayWorkerContext{workerStop, companionDir};
+    g_relayThread = CreateThread(nullptr, 0, RelayWorker, ctx, 0, nullptr);
+    if (!g_relayThread) {
+        Wh_Log(L"AgentManager: Relay worker creation failed: %u", GetLastError());
+        CloseHandle(workerStop);
+        delete ctx;
+        CloseHandle(g_relayShutdownEvent);
+        g_relayShutdownEvent = nullptr;
+        return;
+    }
+    g_relayEnabled = true;
+    g_relayCompanionDir = companionDir;
+}
+
+void StopRelayWorker() {
+    if (g_relayShutdownEvent) SetEvent(g_relayShutdownEvent);
+    if (g_relayThread) {
+        WaitForSingleObject(g_relayThread, 2000);
+        CloseHandle(g_relayThread);
+        g_relayThread = nullptr;
+    }
+    if (g_relayShutdownEvent) {
+        CloseHandle(g_relayShutdownEvent);
+        g_relayShutdownEvent = nullptr;
+    }
+    g_relayEnabled = false;
+    g_relayCompanionDir.clear();
 }
 
 void LaunchQuickKiller(const std::wstring& companionDir, const std::wstring& customTarget) {
@@ -729,14 +789,12 @@ DWORD WINAPI HotkeyThread(void*) {
     HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     std::vector<KeyBinding> bindings;
     std::wstring companionDir;
-    bool enableNotch = false;
     bool autoClickerRegistered = false;
     bool ready = SUCCEEDED(com);
     if (!ready) {
         g_hotkeyError = static_cast<DWORD>(com);
     } else {
         companionDir = CompanionRoot();
-        enableNotch = Wh_GetIntSetting(L"enableNotch") != 0;
         ReadBindings(bindings, PowerShellExecutable());
         for (size_t i = 0; i < bindings.size(); ++i) {
             auto& binding = bindings[i];
@@ -763,28 +821,6 @@ DWORD WINAPI HotkeyThread(void*) {
         autoClickerRegistered = RegisterAutoClickerHotkey();
     }
     SetEvent(g_readyEvent);
-
-    HANDLE relayShutdownEvent = nullptr;
-    HANDLE relayThread = nullptr;
-    if (ready && enableNotch) {
-        relayShutdownEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        if (relayShutdownEvent) {
-            HANDLE workerStop = nullptr;
-            if (DuplicateHandle(GetCurrentProcess(), relayShutdownEvent,
-                                GetCurrentProcess(), &workerStop, 0, FALSE,
-                                DUPLICATE_SAME_ACCESS)) {
-                auto* ctx = new RelayWorkerContext{workerStop, companionDir};
-                relayThread = CreateThread(nullptr, 0, RelayWorker, ctx, 0, nullptr);
-                if (!relayThread) {
-                    Wh_Log(L"AgentManager: Relay worker creation failed: %u", GetLastError());
-                    CloseHandle(workerStop);
-                    delete ctx;
-                }
-            } else {
-                Wh_Log(L"AgentManager: failed to duplicate Relay stop handle: %u", GetLastError());
-            }
-        }
-    }
 
     HANDLE clickTimer = nullptr;
     while (ready) {
@@ -842,14 +878,6 @@ DWORD WINAPI HotkeyThread(void*) {
         }
     }
 
-    if (relayShutdownEvent) {
-        SetEvent(relayShutdownEvent);
-        if (relayThread) {
-            WaitForSingleObject(relayThread, 2000);
-            CloseHandle(relayThread);
-        }
-        CloseHandle(relayShutdownEvent);
-    }
     StopAutoClicker(clickTimer);
     if (autoClickerRegistered) UnregisterHotKey(nullptr, kAutoClickerHotkey);
     for (size_t i = 0; i < bindings.size(); ++i) {
@@ -859,14 +887,14 @@ DWORD WINAPI HotkeyThread(void*) {
     return 0;
 }
 
-BOOL WhTool_ModInit() {
+bool StartHotkeyThread() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent || !g_readyEvent) {
         if (g_stopEvent) CloseHandle(g_stopEvent);
         if (g_readyEvent) CloseHandle(g_readyEvent);
         g_stopEvent = g_readyEvent = nullptr;
-        return FALSE;
+        return false;
     }
     g_hotkeyError = ERROR_SUCCESS;
     g_hotkeyThread = CreateThread(nullptr, 0, HotkeyThread, nullptr, 0, nullptr);
@@ -874,29 +902,21 @@ BOOL WhTool_ModInit() {
         CloseHandle(g_readyEvent);
         CloseHandle(g_stopEvent);
         g_readyEvent = g_stopEvent = nullptr;
-        return FALSE;
+        return false;
     }
     if (WaitForSingleObject(g_readyEvent, 5000) != WAIT_OBJECT_0) {
         Wh_Log(L"AgentManager initialization timed out");
         SetEvent(g_stopEvent);
-        return FALSE;
+        return false;
     }
     if (g_hotkeyError != ERROR_SUCCESS) {
         Wh_Log(L"AgentManager initialization failed: %u", g_hotkeyError.load());
-        return FALSE;
+        return false;
     }
-    return TRUE;
+    return true;
 }
 
-void WhTool_ModUninit();
-
-void WhTool_ModSettingsChanged() {
-    WhTool_ModUninit();
-    if (g_hotkeyThread) return;
-    if (!WhTool_ModInit()) Wh_Log(L"Could not apply AgentManager settings");
-}
-
-void WhTool_ModUninit() {
+void StopHotkeyThread() {
     if (g_stopEvent) SetEvent(g_stopEvent);
     if (!g_hotkeyThread) return;
     if (WaitForSingleObject(g_hotkeyThread, 3000) != WAIT_OBJECT_0) return;
@@ -904,6 +924,36 @@ void WhTool_ModUninit() {
     CloseHandle(g_readyEvent);
     CloseHandle(g_stopEvent);
     g_hotkeyThread = g_readyEvent = g_stopEvent = nullptr;
+}
+
+BOOL WhTool_ModInit() {
+    if (!StartHotkeyThread()) return FALSE;
+    if (Wh_GetIntSetting(L"enableNotch") != 0) {
+        StartRelayWorker(CompanionRoot());
+    }
+    return TRUE;
+}
+
+void WhTool_ModSettingsChanged() {
+    StopHotkeyThread();
+    if (!g_hotkeyThread && !StartHotkeyThread()) {
+        Wh_Log(L"Could not apply AgentManager settings");
+    }
+    bool enableNotch = Wh_GetIntSetting(L"enableNotch") != 0;
+    std::wstring companionDir = CompanionRoot();
+    bool workerRunning = g_relayThread && WaitForSingleObject(g_relayThread, 0) == WAIT_TIMEOUT;
+    if (!enableNotch) {
+        StopRelayWorker();
+    } else if (!workerRunning || !g_relayEnabled ||
+               _wcsicmp(companionDir.c_str(), g_relayCompanionDir.c_str()) != 0) {
+        StopRelayWorker();
+        StartRelayWorker(companionDir);
+    }
+}
+
+void WhTool_ModUninit() {
+    StopHotkeyThread();
+    StopRelayWorker();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
