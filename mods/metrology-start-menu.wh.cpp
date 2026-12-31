@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              metrology-start-menu
-// @name            Metrology Start Menu
-// @description     Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles
-// @version         1.0.10
+// @name            Start Menu with Live Tiles (Metrology)
+// @description     Bring back the Windows 10 Start menu and make it better: Live Tiles that work for every app, showing notifications, Markdown notes, Steam game art, RSS feeds and more
+// @version         1.0.11
 // @author          Madelena
 // @github          https://github.com/Madelena
 // @license         MIT
@@ -14,43 +14,83 @@
 
 // ==WindhawkModReadme==
 /*
-# Metrology Start Menu
+# Start Menu with Live Tiles (Metrology)
 
-![Metrology Start Menu](https://raw.githubusercontent.com/Madelena/Metrology-Start-Menu/main/_docs/images/metrology-start-poster.gif)
+A faithful re-creation of the Windows 10 style Start menu with Live Tiles, made for [Windhawk](https://windhawk.net) on Windows 11.
 
-A Windows 10 style Start menu for Windows 11: tile groups in columns, four
-tile sizes, drag and drop, live tiles and RSS tiles.
+![Metrology Start with its tiles flipping to new content, switching from the Metro style to Fluent and back](https://raw.githubusercontent.com/Madelena/Metrology-Start-Menu/main/_docs/images/metrology-start-poster.gif)
 
-- The All apps list is shown or hidden with the hamburger button at the top
-  left of Start. When it is hidden, Start narrows and the tiles take its
-  place.
-- Start follows the Start settings in Windows (Settings > Personalization >
-  Start), live: the folders next to the power button become rail buttons,
-  the account button shows the account picture and name unless they are
-  hidden there, and Show recently added apps and Show most used apps add
-  those sections at the top of the list, as in Windows 10. The All apps
-  option there is not followed: the hamburger button alone shows or hides
-  the list. Start policies are ignored.
-- Theme, tile style, background, icon style, the live tile animation
-  (the Windows 10 slide or the Windows Phone 3D flip), group columns and tiles
-  per group are set in Start itself: right-click an empty part of the tile
-  area and choose Customize... Right-click a tile and choose Customize...
-  for its name, icon, size and live tile content. Any live tile can also
-  show RSS feeds, ICS calendars, Markdown notes and pictures, added there.
-- This mod's Settings tab has five sections: Live tiles (the flip,
-  notification check and refresh intervals, notifications per tile and
-  Steam news), Dimensions (the tile grid's sizes and gaps, Start's edge
-  padding, and the font sizes and weights of tile names, live faces, group
-  names and the All apps list), Start position, Full screen mode, and
-  Troubleshooting (a log file to send with a bug report, off by default).
-- Start opens at the Start button by default, as in Windows 10. Start
-  position on the Settings tab can leave it where Windows 11 puts its own
-  Start, or fix it to a side or corner of the screen, with padding from the
-  edges set under Dimensions.
-- Drag Start's top or side edge to resize it, as in Windows 10. The height
-  is free; the width stops at whole group columns.
-- Full screen mode, turned on and off with Full screen in the tile area's
-  right-click menu, covers the screen above the taskbar, as in Windows 10.
+> **A word from Madelena**: Obviously I can't write C++ 😅 and so I want to be clear that this is mostly coded by Claude. What I put effort on is the decisions on the user experience, visual design, and product requirements, so that the Start menu looks as beautiful and authentic to the original, if not even better! I use basic code maintenance best practices to ensure every update is traceable. Claude Fable was used for the code architecture, security, and performance audits.
+> 
+> If you like this project, please consider supporting its maintenance by [sponsoring me](https://github.com/sponsors/Madelena) and [keeping my Claude well fed](https://ko-fi.com/Madelena)!
+
+## Features
+
+### 🧱 Menu layout
+
+- **Tile groups:** Name them, arrange them in up to 6 columns, and drag them to reorder.
+- **Four tile sizes:** Resize them to Small, Medium, Wide and Large.
+- **Drag and drop:** Move tiles within or between groups, drop one on empty space to start a new group, or drag an app from All apps to pin it.
+- **Pin anything that can launch:** Pin Windows desktop apps, Windows Store apps, websites, picture folders, recent files, Jump List tasks, and Steam games.
+- **All apps list:** Search and launch apps in your Start menu folder with a letter jump grid and the Recently added and Most used sections. Hide it when you only want tiles.
+- **Left rail:** Access your account, the folders you chose in Windows Settings, and power menu quickly.
+- **Jump Lists:** Right-click a tile or app to open its recent files and tasks, or pin any of them as a tile of its own, such as a document you're working on or New private window.
+- **Fullscreen mode:** Cover the screen entirely with the menu.
+- **Phone Link support**: Keep the Phone Link panel on the Windows 11 Start menu on the side.
+
+### 📰 Live tiles
+
+Live content can be customized to show on every tile with data from multiple sources:
+- **Notifications and badges:** See an app's own tile content where it still sends any, or its latest notifications, with a badge count, using Windows 11's notifications center data.
+- **Now playing:** Show the album art, title and artist of the currently playing song from your music players.
+- **RSS and Atom feeds:** Flip through headlines, and have them show pictures or descriptions optionally.
+- **Calendars:** Add an ICS calendar for upcoming events.
+- **Notes:** Show individual or a folder of Markdown notes with full formatting.
+- **Gallery:** Show a picture folder or its subfolders to any app's tile.
+- **Steam games:** Show recent news and your play time with game art and logo automatically downloaded from Steam.
+
+### 🎨 Customization
+
+- **Built-in settings**: Customize Metrology Start and its tiles directly through right-click menus and their own settings dialogs.
+- **Two tile styles:** Choose from Metro, with square tiles in your accent color, or Fluent, with rounded, translucent tiles.
+- **Light and dark themes:** Follow Windows, or pick one.
+- **Backgrounds:** Use Acrylic, Mica, a flat color, your wallpaper, or any picture.
+- **Your own tiles:** Change a tile's name, icon, icon size and picture shading, or turn every icon into glassy white icons.
+- **Size and position:** Drag the edges to resize Start, choose where it opens, or go full screen.
+- **Authentic fast and fluid motion:** Tiles tilt when pressed, and flip with the Windows 10 slide or the Windows Phone 3D turn.
+- **Fine-tuning:** set tile sizes, gaps, fonts and refresh intervals in Windhawk.
+
+### 🚚 Easy setup and migration
+
+- **From Windows 11:** import your pinned apps the first time you open Start.
+- **From Windows 10:** import your tile groups, with their sizes and positions, from a `LayoutModification.xml` or from the Windows 10 Start that ExplorerPatcher runs on this PC.
+- **From scratch:** start with "Life at a glance", a template of common apps.
+- **Backup and transfer:** export your groups, tiles and appearance to a file, and import it on this PC or another.
+
+## Use
+
+- **Pin:** right-click an app in the list and choose **Pin to Start**, or drag
+  it onto the tiles.
+- **Resize, unpin, or turn a live tile off:** right-click the tile.
+- **Rename a tile, or change its icon, live content or how the pictures on
+  it are shaded:** right-click it and choose **Customize...**.
+- **Rename a group:** click its name.
+- **Move a group:** drag the grip at the right of its name.
+- **Change the theme, tile style, tile blur, tile backplate, background,
+  icon style, live tile animation, number of columns or tiles per group:**
+  right-click an empty part of the tile area and choose **Customize...**.
+  These are set in Start, not on the mod's Windhawk Settings tab, which
+  keeps the finer settings in five sections: Live tiles, Dimensions (font
+  sizes and weights included), Start position, Full screen mode and
+  Troubleshooting.
+- **Turn full screen on or off, or add an RSS tile:** right-click an empty
+  part of the tile area.
+
+Your layout is saved as `layout.json` in this mod's folder in Windhawk's storage, `C:\ProgramData\Windhawk\Engine\ModsWritable\mod-storage\metrology-start-menu\<your SID>\data`.
+To report a bug, turn on **Write a log file** under Troubleshooting on the
+mod's Settings tab. The log is kept in
+`C:\ProgramData\Windhawk\Engine\ModsWritable\mod-storage\metrology-start-menu\<your SID>\start.log`,
+readable only by you, and is removed with the mod.
 
 ## What it reads, fetches and saves
 
@@ -13897,7 +13937,8 @@ DependencyObject SearchStartTree(DependencyObject const& from, Match&& match) {
 // build where the names the mod expects are gone.
 void SurveyStartTree(wchar_t const* tag,
                      std::initializer_list<wchar_t const*> words) {
-    if (!g_frameRoot || !g_logToFile) {
+    if (!g_logToFile) return;
+    if (!g_frameRoot) {
         Log(L"[%s] survey: no FrameRoot", tag);
         return;
     }
