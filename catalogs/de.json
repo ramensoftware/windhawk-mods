@@ -12940,6 +12940,36 @@
         "version": "1.2.0"
       }
     },
+    "lock-screen-all-monitors": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798754548000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798754548000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "akilluminati47",
+        "compilerOptions": "-lgdi32 -lole32 -loleaut32 -luuid -ld2d1 -lwindowscodecs -lwtsapi32 -ldwmapi -lruntimeobject -lshell32 -ladvapi32 -ld3d11 -lmfplat -lmfreadwrite -lmfuuid",
+        "description": "Wallpaper on every monitor at the lock and password screens: Windows' own, or your images or videos spanned or one per monitor, moving together with the mouse",
+        "github": "https://github.com/akilluminati47",
+        "include": [
+          "ctfmon.exe",
+          "LogonUI.exe",
+          "LockApp.exe"
+        ],
+        "license": "MIT",
+        "name": "Lock Screen All Monitors",
+        "version": "0.9.7"
+      }
+    },
     "lock-screen-clock-styler": {
       "details": {
         "defaultSorting": 318735,
@@ -23392,7 +23422,7 @@
         "ratingUsers": 5,
         "reviews": 0,
         "trendingSorting": 0.06767453672207524,
-        "updated": 1793545399000,
+        "updated": 1798754553000,
         "users": 119
       },
       "metadata": {
@@ -23400,8 +23430,8 @@
           "x86-64"
         ],
         "author": "vmTools",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -luuid -lcomctl32",
-        "description": "Choose icon alignment (Left, Center, Right) and Start button placement (Left, Right) independently for each monitor (Windows 11).",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -luuid -lcomctl32 -loleacc",
+        "description": "Choose icon alignment (Left, Center, Right) on Windows 10 and 11, and Start button placement (Left, Right) on Windows 11, separately for each monitor.",
         "donateUrl": "https://ko-fi.com/vtools",
         "github": "https://github.com/VitalyTz",
         "homepage": "https://github.com/VitalyTz/windhawk-taskbar-per-monitor-alignment",
@@ -23410,7 +23440,7 @@
         ],
         "license": "MIT",
         "name": "Per-monitor taskbar icon alignment",
-        "version": "1.0.1"
+        "version": "1.1.0"
       }
     },
     "taskbar-position-shortcut": {
@@ -25024,13 +25054,13 @@
         "ratingUsers": 6,
         "reviews": 0,
         "trendingSorting": 14.6,
-        "updated": 1798642842000,
+        "updated": 1798754559000,
         "users": 146
       },
       "metadata": {
         "author": "Dev-StudioCode",
         "compilerOptions": "-ladvapi32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lole32 -lshell32 -luser32 -luuid -lversion -lwindowscodecs -lwtsapi32",
-        "description": "Finally see which apps eat your day. A lightweight, private screen time tracker with 7-day trends",
+        "description": "Finally see which apps eat your day. A lightweight, private screen time tracker with 5-week trends",
         "github": "https://github.com/Dev-StudioCode",
         "homepage": "https://github.com/Dev-StudioCode/TimeTrack",
         "include": [
@@ -25038,7 +25068,7 @@
         ],
         "license": "MIT",
         "name": "TimeTrack",
-        "version": "1.3"
+        "version": "1.4"
       }
     },
     "titlebar-for-everyone": {

@@ -2,12 +2,118 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-31T21:00:50.000Z</updated>
+    <updated>2026-12-31T22:02:39.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[TimeTrack 1.4]]></title>
+        <id>https://windhawk.net/mods/timetrack#744ecbe14e760e3a100417fd6879628e7ef5d56f</id>
+        <link href="https://windhawk.net/mods/timetrack"/>
+        <updated>2026-12-31T22:02:39.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed a startup UI freeze when clicking a previous day right after boot by moving app icon and friendly-name lookups to an incremental timer instead of blocking inside <code>WM_PAINT</code> and history parsing</li>
+<li>Added a 5-week (35 rolling days) active history window with <code>&lt;</code> / <code>&gt;</code> navigation buttons, horizontal drag, trackpad swipe, and mouse-wheel sliding across all days with recorded usage</li>
+<li>Added a <strong>History chart range</strong> setting (<code>5 weeks / 35 days</code> by default, or <code>1 week / 7 days</code>) to control the scrollable trend range</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Per-monitor taskbar icon alignment 1.1.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-per-monitor-alignment#38f8483b95116bcc4a664c1274bb2de2ce255e66</id>
+        <link href="https://windhawk.net/mods/taskbar-per-monitor-alignment"/>
+        <updated>2026-12-31T22:02:33.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added Windows 10 support: icons Left, Center or Right per monitor. The Start button placement stays Windows 11 only.</li>
+<li>Fixed a rare race that could crash Explorer when the mod was disabled while a new taskbar was being created.</li>
+</ul>
+]]></content>
+        <author>
+            <name>vmTools</name>
+            <uri>https://github.com/VitalyTz</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Lock Screen All Monitors 0.9.7]]></title>
+        <id>https://windhawk.net/mods/lock-screen-all-monitors#df39ae1807eb2b4b3b5badede5f8909653e09d26</id>
+        <link href="https://windhawk.net/mods/lock-screen-all-monitors"/>
+        <updated>2026-12-31T22:02:28.000Z</updated>
+        <content type="html"><![CDATA[<h1>Lock Screen All Monitors</h1>
+<p>Windows shows the lock screen on the main monitor only. The others go black.
+This mod fills them.</p>
+<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/lock-screen-all-monitors-assets/lock-screen.gif" alt="The lock screen on two monitors: one video across both, moving with the mouse, with the water effect"></p>
+<ul>
+<li><strong>Windows wallpaper</strong>: your desktop wallpaper, cut like Span when it's set to Span.</li>
+<li><strong>One media across all monitors</strong>, or <strong>one media per monitor</strong>.</li>
+<li><strong>Mouse motion</strong>: every monitor moves together with the mouse (a preset).</li>
+<li>The other monitors copy what Windows does to the main one when you click to
+sign in: its zoom and darkening, with the same timing.</li>
+<li><strong>Blur</strong> and <strong>darken</strong> on every monitor, and a <strong>mouse effect</strong> (water, smoke or fire),
+from low to very high detail; smoke and fire can take your own colors.</li>
+</ul>
+<p>Media is an image or a video (mp4, m4v, mov, wmv, mkv, webm, avi). A video
+fills like an image, loops without sound, and moves and takes the mouse effect,
+blur and darken the same way. It plays while the lock or password screen is up,
+from its first frame at each lock, and pauses while the display is off. A video
+across all monitors plays once, so every monitor shows the same frame.</p>
+<p><strong>One media per monitor</strong> comes with Display 1, Display 2 and Display 3
+filled in: Display 1 is the main monitor, then the others from left to
+right. Add entries for more. Text in brackets after the number is a note
+for you, such as &quot;Display 2 (HP M27h, HDMI 1)&quot;. &quot;main&quot; or a device name
+such as <code>\\.\DISPLAY2</code> work too; an empty name or one of your own takes the
+next monitor without an entry. Monitors without media use the Windows
+wallpaper.</p>
+<p>On the main monitor the mod shows its own copy of the media over Windows' and
+moves it with the others. Your Windows lock screen picture isn't changed. While
+the lock comes on, the mod briefly covers the main monitor too (Windows shows its
+own picture, or black, for a moment there), so every monitor changes at once.
+The cover takes clicks for that moment (well under a second).</p>
+<p>When you lock, what was on your screen fades into the lock media on every
+monitor instead of cutting through black. The picture of the screen stays in
+memory for the fade only, never on disk. A secure screen saver (one that shows
+the sign-in screen when it ends) fades into the lock the same way, from its last
+frame. When you sign in, the lock media stays over the desktop until it's drawn,
+then fades out. With a wallpaper mod that supports it, it waits for that
+wallpaper to be drawn on every monitor. With <strong>Fade in from the screen</strong> off
+(it's on by default), there's no fade at the lock and no picture of the screen
+is taken.</p>
+<h2>Password screen</h2>
+<p>Windows draws it in <code>LogonUI.exe</code>, which Windhawk leaves alone by default. To include it:</p>
+<ol>
+<li>Windhawk → <strong>Settings</strong> → <strong>Advanced settings</strong> → <strong>More advanced settings</strong>.</li>
+<li>Add <code>LogonUI.exe</code> to the <strong>Process inclusion list</strong> and save. If the password
+screen doesn't change, restart the PC.</li>
+</ol>
+<p>The mod then runs as SYSTEM inside the sign-in screen, where a crash or a hang could
+keep you from signing in. After two failed starts in a row it turns its password
+screen part off until you change a setting.</p>
+<h2>Notes</h2>
+<ul>
+<li>The other monitors on the lock screen are drawn by a helper process. Task Manager
+shows it as a second <code>ctfmon.exe</code> (CTF Loader).</li>
+<li>The mouse effect runs a small simulation on the CPU while the pointer moves on the
+lock or password screen. On a laptop, you may want it off. If another program
+keeps the GPU busy (a game, a renderer), the effect skips frames rather than
+slow the lock screen down.</li>
+<li>A video is decoded once, on the GPU, by the helper; the lock and password screens
+only show its frames. Those pass through memory, never the disk.</li>
+<li>The cut media (and the debug log, if on) are kept in your own private subfolder
+of the mod's storage folder.</li>
+<li>After a sign-out or a restart, until somebody signs in, the sign-in screen is
+Windows' own.</li>
+</ul>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[File Type Properties Customization 1.0.1]]></title>
         <id>https://windhawk.net/mods/file-type-properties-customization#1746da6d75b54d91254770a8b40f964463e2f7b7</id>
@@ -451,51 +557,6 @@
         <author>
             <name>HHeitlager</name>
             <uri>https://github.com/hheitlager</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Instant Taskbar Thumbnail Previews 1.2.3]]></title>
-        <id>https://windhawk.net/mods/instant-taskbar-thumbnail-previews#570ffe3d67c233caa03af2fe5026c01a27edfb9f</id>
-        <link href="https://windhawk.net/mods/instant-taskbar-thumbnail-previews"/>
-        <updated>2026-12-30T21:02:11.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix early thumbnail preview flyout close race, which was likely causing thumbnail preview clicks to never get registered by Windows, resulting in the target window not opening/focusing.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Alchemy</name>
-            <uri>https://github.com/alchemyyy</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Window Cards 1.9]]></title>
-        <id>https://windhawk.net/mods/desktop-window-cards#b20aa5e3942784e9f400e0d2e5610831f6813014</id>
-        <link href="https://windhawk.net/mods/desktop-window-cards"/>
-        <updated>2026-12-30T15:00:48.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Improved: fall, rise and disappearing animations run inside the compositor (DirectComposition) on Windows 11: smoother on high refresh rate displays, almost no CPU while they play. Based on a contribution by BMS.</li>
-<li>New: &quot;GPU animations&quot; setting, to go back to the classic animation.</li>
-<li>Fixed: a blank entry in the exclusion list no longer hides the entries after it; full paths with forward slashes are accepted.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HaVeN80</name>
-            <uri>https://github.com/haven80</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[TimeTrack 1.3]]></title>
-        <id>https://windhawk.net/mods/timetrack#b7767f35d4d0fab2897ca3640cce5b2bb4673ab4</id>
-        <link href="https://windhawk.net/mods/timetrack"/>
-        <updated>2026-12-30T15:00:42.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Made the <strong>Last 7 Days</strong> chart bars clickable so users can open any previous day's full screen time summary, unlock count, prior-day delta, and per-app breakdown</li>
-<li>Added a <code>&lt; Back to Today</code> header pill (or click Today / re-click the selected day bar) to jump back to live tracking</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
         </author>
     </entry>
 </feed>

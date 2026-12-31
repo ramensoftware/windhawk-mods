@@ -3263,40 +3263,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/eb6a4dd1898d1643f7748e70a06523435c4724ac/mods/liquid-glass-widgets.wh.cpp"
       }
     },
-    "lock-screen-all-monitors": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1797916681241,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1798625115177,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "akilluminati47",
-        "compilerOptions": "-lgdi32 -lole32 -loleaut32 -luuid -ld2d1 -lwindowscodecs -lwtsapi32 -ldwmapi -lruntimeobject -lshell32 -ladvapi32 -ld3d11 -lmfplat -lmfreadwrite -lmfuuid",
-        "description": "Wallpaper on every monitor at the lock and password screens: Windows' own, or your images or videos spanned or one per monitor, moving together with the mouse",
-        "github": "https://github.com/akilluminati47",
-        "include": [
-          "ctfmon.exe",
-          "LogonUI.exe",
-          "LockApp.exe"
-        ],
-        "license": "MIT",
-        "name": "Lock Screen All Monitors",
-        "version": "0.9.7"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8234",
-      "source": {
-        "sha256": "f09f5b828ea236ae451e312e7394ac5e886d0c8c6358fc06e7e866fccfda9299",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/01321f890afb225a7de144114e9c7f0a35f92176/mods/lock-screen-all-monitors.wh.cpp"
-      }
-    },
     "logonui-user-list-tab": {
       "details": {
         "defaultSorting": 18,

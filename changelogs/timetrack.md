@@ -1,3 +1,9 @@
+## 1.4 ([Dec 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/744ecbe14e760e3a100417fd6879628e7ef5d56f/mods/timetrack.wh.cpp))
+
+* Fixed a startup UI freeze when clicking a previous day right after boot by moving app icon and friendly-name lookups to an incremental timer instead of blocking inside `WM_PAINT` and history parsing
+* Added a 5-week (35 rolling days) active history window with `<` / `>` navigation buttons, horizontal drag, trackpad swipe, and mouse-wheel sliding across all days with recorded usage
+* Added a **History chart range** setting (`5 weeks / 35 days` by default, or `1 week / 7 days`) to control the scrollable trend range
+
 ## 1.3 ([Dec 30, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b7767f35d4d0fab2897ca3640cce5b2bb4673ab4/mods/timetrack.wh.cpp))
 
 * Made the **Last 7 Days** chart bars clickable so users can open any previous day's full screen time summary, unlock count, prior-day delta, and per-app breakdown

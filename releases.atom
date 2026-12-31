@@ -2,12 +2,87 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-29T07:04:16.000Z</updated>
+    <updated>2026-12-31T22:02:28.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Lock Screen All Monitors 0.9.7]]></title>
+        <id>https://windhawk.net/mods/lock-screen-all-monitors#df39ae1807eb2b4b3b5badede5f8909653e09d26</id>
+        <link href="https://windhawk.net/mods/lock-screen-all-monitors"/>
+        <updated>2026-12-31T22:02:28.000Z</updated>
+        <content type="html"><![CDATA[<h1>Lock Screen All Monitors</h1>
+<p>Windows shows the lock screen on the main monitor only. The others go black.
+This mod fills them.</p>
+<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/lock-screen-all-monitors-assets/lock-screen.gif" alt="The lock screen on two monitors: one video across both, moving with the mouse, with the water effect"></p>
+<ul>
+<li><strong>Windows wallpaper</strong>: your desktop wallpaper, cut like Span when it's set to Span.</li>
+<li><strong>One media across all monitors</strong>, or <strong>one media per monitor</strong>.</li>
+<li><strong>Mouse motion</strong>: every monitor moves together with the mouse (a preset).</li>
+<li>The other monitors copy what Windows does to the main one when you click to
+sign in: its zoom and darkening, with the same timing.</li>
+<li><strong>Blur</strong> and <strong>darken</strong> on every monitor, and a <strong>mouse effect</strong> (water, smoke or fire),
+from low to very high detail; smoke and fire can take your own colors.</li>
+</ul>
+<p>Media is an image or a video (mp4, m4v, mov, wmv, mkv, webm, avi). A video
+fills like an image, loops without sound, and moves and takes the mouse effect,
+blur and darken the same way. It plays while the lock or password screen is up,
+from its first frame at each lock, and pauses while the display is off. A video
+across all monitors plays once, so every monitor shows the same frame.</p>
+<p><strong>One media per monitor</strong> comes with Display 1, Display 2 and Display 3
+filled in: Display 1 is the main monitor, then the others from left to
+right. Add entries for more. Text in brackets after the number is a note
+for you, such as &quot;Display 2 (HP M27h, HDMI 1)&quot;. &quot;main&quot; or a device name
+such as <code>\\.\DISPLAY2</code> work too; an empty name or one of your own takes the
+next monitor without an entry. Monitors without media use the Windows
+wallpaper.</p>
+<p>On the main monitor the mod shows its own copy of the media over Windows' and
+moves it with the others. Your Windows lock screen picture isn't changed. While
+the lock comes on, the mod briefly covers the main monitor too (Windows shows its
+own picture, or black, for a moment there), so every monitor changes at once.
+The cover takes clicks for that moment (well under a second).</p>
+<p>When you lock, what was on your screen fades into the lock media on every
+monitor instead of cutting through black. The picture of the screen stays in
+memory for the fade only, never on disk. A secure screen saver (one that shows
+the sign-in screen when it ends) fades into the lock the same way, from its last
+frame. When you sign in, the lock media stays over the desktop until it's drawn,
+then fades out. With a wallpaper mod that supports it, it waits for that
+wallpaper to be drawn on every monitor. With <strong>Fade in from the screen</strong> off
+(it's on by default), there's no fade at the lock and no picture of the screen
+is taken.</p>
+<h2>Password screen</h2>
+<p>Windows draws it in <code>LogonUI.exe</code>, which Windhawk leaves alone by default. To include it:</p>
+<ol>
+<li>Windhawk → <strong>Settings</strong> → <strong>Advanced settings</strong> → <strong>More advanced settings</strong>.</li>
+<li>Add <code>LogonUI.exe</code> to the <strong>Process inclusion list</strong> and save. If the password
+screen doesn't change, restart the PC.</li>
+</ol>
+<p>The mod then runs as SYSTEM inside the sign-in screen, where a crash or a hang could
+keep you from signing in. After two failed starts in a row it turns its password
+screen part off until you change a setting.</p>
+<h2>Notes</h2>
+<ul>
+<li>The other monitors on the lock screen are drawn by a helper process. Task Manager
+shows it as a second <code>ctfmon.exe</code> (CTF Loader).</li>
+<li>The mouse effect runs a small simulation on the CPU while the pointer moves on the
+lock or password screen. On a laptop, you may want it off. If another program
+keeps the GPU busy (a game, a renderer), the effect skips frames rather than
+slow the lock screen down.</li>
+<li>A video is decoded once, on the GPU, by the helper; the lock and password screens
+only show its frames. Those pass through memory, never the disk.</li>
+<li>The cut media (and the debug log, if on) are kept in your own private subfolder
+of the mod's storage folder.</li>
+<li>After a sign-out or a restart, until somebody signs in, the sign-in screen is
+Windows' own.</li>
+</ul>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Inline Language Switcher 1.0]]></title>
         <id>https://windhawk.net/mods/inline-language-switcher#91a1dc65a5d7eb368411c9243cc49ad8db4231d7</id>
@@ -1507,45 +1582,6 @@ part of the title bar still does.</li>
         <author>
             <name>Niccc2007</name>
             <uri>https://github.com/uukjtisa</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Smart Per-Window Keyboard Layout 2.2]]></title>
-        <id>https://windhawk.net/mods/smart-per-window-keyboard-layout#3c1abf727407c6221939004ec896c11f9ededf6f</id>
-        <link href="https://windhawk.net/mods/smart-per-window-keyboard-layout"/>
-        <updated>2026-12-25T11:03:45.000Z</updated>
-        <content type="html"><![CDATA[<h1>Smart Per-Window Keyboard Layout</h1>
-<p>The mod runs in a dedicated Windhawk process. The first time a window is seen, the mod looks up its executable name.
-After that it remembers changes separately for each window until it closes
-or the mod stops. New defaults apply to newly tracked windows.</p>
-<p>For a new window with a default, the first request waits for
-350 ms of stable focus. If focus does not settle within two seconds,
-the mod skips the default and learns the current layout.</p>
-<ul>
-<li>Choose an already active layout in the target app and press <strong>Ctrl+Alt+F10</strong>
-to save it as the default for that executable. <strong>Ctrl+Alt+F11</strong> removes
-the shortcut assignment and reveals any matching Settings rule.</li>
-<li>In Settings, use a file name such as <code>blender.exe</code>. Windhawk 2.0 offers a
-dropdown. On 1.7.3 the field accepts the exact key shown in brackets in
-the F10 debug log, including the slash. The first matching rule wins.
-Keep process names contiguous. A saved shortcut takes priority, even
-if its layout is unavailable.</li>
-<li>Disable <strong>Remember other windows</strong> to skip new windows without a usable
-default. Disable shortcuts if they interfere with another app.</li>
-<li>For independent window layouts, enable <strong>Let me use a different input method
-for each app window</strong> in Windows Advanced keyboard settings. Alternatively,
-opt in to per-thread input for this session in the mod settings. This affects
-all apps. The mod restores the previous mode on normal unload if it changed it.
-Global input mode can cause a switch to affect other windows.</li>
-</ul>
-<p>Only loaded layouts are requested. The mod never installs, loads, removes
-or edits keyboard layouts. Custom layout names are best effort. Reassign
-a default if its identifier changes after sign-in. Elevated apps, IMEs and
-apps that reject language requests may not switch.</p>
-]]></content>
-        <author>
-            <name>Igor</name>
-            <uri>https://github.com/laneravennoir</uri>
         </author>
     </entry>
 </feed>
