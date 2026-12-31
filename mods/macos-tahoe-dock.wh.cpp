@@ -300,7 +300,7 @@ Desktop Clock & Weather. What this mod adds:
   $description: More programs the app lock leaves open, by their program file names, separated by commas (for example obs64.exe, steam.exe). Tools and companion apps such as PowerToys, FanControl, AMD Software, Espanso, Grammarly, OneDrive, WinRAR, Spotify, Discord and Microsoft Edge are already left open.
 - appLockOnly: ""
   $name: Apps to lock (only these)
-  $description: Program file names separated by commas (for example chrome.exe, steam.exe). When this is filled, ONLY these apps ask for the password and every other app stays open, tools and Windows' own apps included. Empty = every app is locked except the ones in "Programs left open". Easy way: open App Lock Settings (local/AppLockSettings.cmd) and tick the apps.
+  $description: Program file names separated by commas (for example chrome.exe, steam.exe). When this is filled, ONLY these apps ask for the password and every other app stays open, tools and Windows' own apps included. Empty = every app is locked except the ones in "Programs left open". Easy way - open App Lock Settings (local/AppLockSettings.cmd) and tick the apps.
 - appLockMinutes: 0
   $name: Lock again after (minutes in the background)
   $description: 0 (default) = an opened app stays open, minimized too, until it's closed. Otherwise it also asks again after being out of front this long.
