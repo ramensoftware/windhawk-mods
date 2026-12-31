@@ -3,7 +3,7 @@
 // @name            Refractive Glass Cursor
 // @description     A mouse cursor made of liquid glass: it refracts the live screen behind it, stretches and blurs in motion, and flows from shape to shape
 // @description:pl-PL Kursor myszy z płynnego szkła: na żywo załamuje obraz pod sobą, faluje i rozmywa się w ruchu, płynnie zmienia kształt
-// @version         1.0
+// @version         1.1
 // @author          janu832
 // @github          https://github.com/janu832
 // @include         windhawk.exe
@@ -60,6 +60,9 @@ pointer never disappears:
   only a few apps at a time (four by default). If a recording or remote desktop
   tool can't start its capture, turn the mod off while you use it.
 * Don't use it together with other mods which hide or draw the cursor.
+* If the graphics driver stops responding, the mod gives the normal cursor back
+  until it does. To report it, turn on logging in the mod's **Advanced** tab, make
+  it happen again, and attach the log, which says what the mod was waiting for.
 * If the mod's process is killed and the cursor doesn't come back, disable and
   enable the mod.
 
@@ -922,13 +925,23 @@ float4 PsMain(VsOut i) : SV_Target {
 ////////////////////////////////////////////////////////////////////////////////
 // Drawing
 
+// What the overlay thread is doing, for the window thread to watch.
+struct Watch {
+    static inline std::atomic<unsigned> beat = 0;
+    static inline std::atomic<PCWSTR> step = L"starting";
+    // It was stuck, and the normal cursor was brought back.
+    static inline std::atomic<bool> stalled = false;
+};
+
 class GlassPainter {
    public:
     HRESULT Init(ID3D11Device* device) {
         m_device = device;
+        Watch::step = L"compiling the shaders";
         static ComPtr<ID3DBlob> vs, ps;
         HRESULT hr = Compile("VsMain", "vs_5_0", vs);
         if (SUCCEEDED(hr)) hr = Compile("PsMain", "ps_5_0", ps);
+        Watch::step = L"creating the shaders";
         if (SUCCEEDED(hr)) {
             hr = device->CreateVertexShader(vs->GetBufferPointer(),
                                             vs->GetBufferSize(), nullptr, &m_vs);
@@ -1222,6 +1235,7 @@ struct Screen {
             if (now < retryAt) {
                 return false;
             }
+            Watch::step = L"starting the screen capture";
             HRESULT hr = Start(device);
             if (FAILED(hr)) {
                 if (hr != lastError) {
@@ -1234,6 +1248,7 @@ struct Screen {
             lastError = S_OK;
         }
 
+        Watch::step = L"capturing the screen";
         DXGI_OUTDUPL_FRAME_INFO info;
         ComPtr<IDXGIResource> resource;
         HRESULT hr =
@@ -1353,25 +1368,25 @@ class SystemCursor {
                 (BOOL(WINAPI*)())GetProcAddress(m_module, "MagInitialize");
             m_uninit =
                 (BOOL(WINAPI*)())GetProcAddress(m_module, "MagUninitialize");
-            s_show = (BOOL(WINAPI*)(BOOL))GetProcAddress(m_module,
-                                                         "MagShowSystemCursor");
-            if (!init || !m_uninit || !s_show || !init()) {
-                s_show = nullptr;
+            auto show = (ShowCursor_t)GetProcAddress(m_module,
+                                                     "MagShowSystemCursor");
+            if (init && m_uninit && show && init()) {
+                s_show = show;
             }
         }
-        if (!s_show) {
+        if (!s_show.load()) {
             Wh_Log(L"No Magnification API");
             return false;
         }
         // A killed instance could have left it hidden.
-        s_show(TRUE);
+        ForceShow();
         s_previousFilter = SetUnhandledExceptionFilter(CrashFilter);
         return true;
     }
 
     void Uninit() {
-        if (s_show) {
-            s_show(TRUE);
+        if (s_show.load()) {
+            ForceShow();
             s_show = nullptr;
             m_uninit();
         }
@@ -1379,29 +1394,33 @@ class SystemCursor {
 
     // From any thread, if the one which hides it doesn't respond.
     static void ForceShow() {
-        if (s_show) {
-            s_show(TRUE);
+        if (ShowCursor_t show = s_show.load()) {
+            show(TRUE);
         }
     }
 
     // Keeps trying if it fails, since it can while a secure desktop is shown.
     bool SetHidden(bool hidden) {
-        if (hidden != m_hidden && s_show && s_show(!hidden)) {
+        ShowCursor_t show = s_show.load();
+        if (hidden != m_hidden && show && show(!hidden)) {
             m_hidden = hidden;
         }
         return m_hidden == hidden;
     }
 
+    // After ForceShow.
+    void Forget() { m_hidden = false; }
+
    private:
+    using ShowCursor_t = BOOL(WINAPI*)(BOOL);
+
     static LONG WINAPI CrashFilter(EXCEPTION_POINTERS* info) {
-        if (s_show) {
-            s_show(TRUE);
-        }
+        ForceShow();
         return s_previousFilter ? s_previousFilter(info)
                                 : EXCEPTION_CONTINUE_SEARCH;
     }
 
-    static inline BOOL(WINAPI* s_show)(BOOL) = nullptr;
+    static inline std::atomic<ShowCursor_t> s_show = nullptr;
     static inline LPTOP_LEVEL_EXCEPTION_FILTER s_previousFilter = nullptr;
     HMODULE m_module = nullptr;
     BOOL(WINAPI* m_uninit)() = nullptr;
@@ -1735,12 +1754,204 @@ static float PixelsPerCm(HMONITOR monitor) {
 ////////////////////////////////////////////////////////////////////////////////
 // Overlay
 
-// Everything that depends on the graphics card and the monitors.
+// Owns the windows of the overlay, and does nothing else than answer their
+// messages. A graphics driver can block the thread which draws for seconds. If
+// that was the thread of the windows too, Windows would declare them hung, and
+// put a frozen copy of them, which isn't click-through, over all monitors.
+class WindowThread {
+   public:
+    std::atomic<bool> displayChanged = false;
+
+    bool Start() {
+        HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!ready) {
+            return false;
+        }
+        m_ready = ready;
+        m_thread = CreateThread(nullptr, 0, ThreadProc, this, 0, nullptr);
+        if (m_thread) {
+            WaitForSingleObject(ready, INFINITE);
+        }
+        CloseHandle(ready);
+        m_ready = nullptr;
+        return m_controller != nullptr;
+    }
+
+    void Stop() {
+        if (m_thread) {
+            if (m_controller) {
+                PostMessageW(m_controller, kQuit, 0, 0);
+            }
+            WaitForSingleObject(m_thread, INFINITE);
+            CloseHandle(m_thread);
+            m_thread = nullptr;
+        }
+    }
+
+    // Creates a hidden window which covers all monitors. It never moves, only
+    // the picture in it does. It's click-through, and costs nothing where it's
+    // empty.
+    HWND Create(POINT* origin) {
+        return (HWND)SendMessageW(m_controller, kCreate, 0, (LPARAM)origin);
+    }
+
+   private:
+    static constexpr WCHAR kClassName[] = L"RefractiveGlassCursor_" WH_MOD_ID;
+    static constexpr UINT kCreate = WM_APP;
+    static constexpr UINT kQuit = WM_APP + 1;
+    static constexpr UINT kCheckInterval = 500;
+    static constexpr int kChecksUntilStalled = 5;
+
+    static DWORD WINAPI ThreadProc(LPVOID param) {
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        ((WindowThread*)param)->Run();
+        return 0;
+    }
+
+    void Run() {
+        const HINSTANCE instance = GetModuleHandleW(nullptr);
+        WNDCLASSEXW wc{sizeof(wc)};
+        wc.lpfnWndProc = WindowProc;
+        wc.hInstance = instance;
+        wc.lpszClassName = kClassName;
+        RegisterClassExW(&wc);
+        m_controller =
+            CreateWindowExW(0, kClassName, nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE,
+                            nullptr, instance, this);
+        const bool created = m_controller != nullptr;
+        if (created) {
+            SetTimer(m_controller, 1, kCheckInterval, nullptr);
+        } else {
+            Wh_Log(L"CreateWindowEx failed: %u", GetLastError());
+        }
+        SetEvent(m_ready);
+        MSG msg;
+        while (created && GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            DispatchMessageW(&msg);
+        }
+        UnregisterClassW(kClassName, instance);
+    }
+
+    static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam,
+                                       LPARAM lParam) {
+        if (message == WM_NCCREATE) {
+            SetWindowLongPtrW(
+                window, GWLP_USERDATA,
+                (LONG_PTR)((CREATESTRUCTW*)lParam)->lpCreateParams);
+        }
+        auto* self = (WindowThread*)GetWindowLongPtrW(window, GWLP_USERDATA);
+        switch (message) {
+            case WM_NCHITTEST:
+                return HTTRANSPARENT;
+            case WM_DISPLAYCHANGE:
+                self->displayChanged = true;
+                break;
+            case WM_DPICHANGED:
+                return 0;
+            case WM_TIMER:
+                self->Check();
+                return 0;
+            case kCreate:
+                return (LRESULT)self->CreateOverlay((POINT*)lParam);
+            case kQuit:
+                DestroyWindow(window);
+                PostQuitMessage(0);
+                return 0;
+            case WM_NCDESTROY:
+                std::erase(self->m_windows, window);
+                break;
+        }
+        return DefWindowProcW(window, message, wParam, lParam);
+    }
+
+    HWND CreateOverlay(POINT* origin) {
+        *origin = {GetSystemMetrics(SM_XVIRTUALSCREEN),
+                   GetSystemMetrics(SM_YVIRTUALSCREEN)};
+        HWND window = CreateWindowExW(
+            WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT |
+                WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            kClassName, L"Refractive Glass Cursor", WS_POPUP, origin->x,
+            origin->y, GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            GetSystemMetrics(SM_CYVIRTUALSCREEN), nullptr, nullptr,
+            GetModuleHandleW(nullptr), this);
+        if (!window) {
+            Wh_Log(L"CreateWindowEx failed: %u", GetLastError());
+            return nullptr;
+        }
+        SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+        // Without this, the glass would capture and refract itself.
+        if (!SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE)) {
+            Wh_Log(L"Windows 10 2004 or newer is needed: %u", GetLastError());
+            DestroyWindow(window);
+            return nullptr;
+        }
+        // So that the taskbar doesn't take it for a full-screen app.
+        SetPropW(window, L"NonRudeHWND", (HANDLE)TRUE);
+        m_windows.push_back(window);
+        return window;
+    }
+
+    // Counts checks rather than time, which also passes while the PC sleeps.
+    void Check() {
+        unsigned beat = Watch::beat;
+        if (beat != m_lastBeat) {
+            m_lastBeat = beat;
+            m_checks = 0;
+            return;
+        }
+        if (++m_checks != kChecksUntilStalled) {
+            return;
+        }
+        Wh_Log(L"No response for %u ms while %s",
+               kCheckInterval * kChecksUntilStalled, Watch::step.load());
+        // Nothing may block this thread too, so the windows only become
+        // transparent, and the cursor is shown from another thread.
+        for (HWND window : m_windows) {
+            SetLayeredWindowAttributes(window, 0, 0, LWA_ALPHA);
+        }
+        auto restore = [](LPVOID) CALLBACK -> DWORD {
+            SystemCursor::ForceShow();
+            Watch::stalled = true;
+            return 0;
+        };
+        if (!QueueUserWorkItem(restore, nullptr, WT_EXECUTEDEFAULT)) {
+            restore(nullptr);
+        }
+    }
+
+    HANDLE m_ready = nullptr;
+    HANDLE m_thread = nullptr;
+    HWND m_controller = nullptr;
+    std::vector<HWND> m_windows;
+    unsigned m_lastBeat = 0;
+    int m_checks = 0;
+};
+
+// Everything that depends on a graphics card, with the monitors it drives and a
+// window of its own.
 class Renderer {
    public:
     std::vector<std::unique_ptr<Screen>> screens;
 
-    HRESULT Init(HWND window, HMONITOR monitor) {
+    Renderer(HWND window, POINT windowOrigin)
+        : m_window(window), m_windowOrigin(windowOrigin) {}
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+
+    ~Renderer() {
+        m_surface = nullptr;
+        m_visual = nullptr;
+        m_target = nullptr;
+        m_composition = nullptr;
+        // It belongs to the window thread.
+        SendMessageW(m_window, WM_CLOSE, 0, 0);
+    }
+
+    HWND window() const { return m_window; }
+
+    HRESULT Init(HMONITOR monitor) {
+        const ULONGLONG start = GetTickCount64();
+        Watch::step = L"looking for the graphics card";
         ComPtr<IDXGIFactory1> factory;
         HRESULT hr = CreateDXGIFactory1(IID_PPV_ARGS(&factory));
         if (FAILED(hr)) {
@@ -1774,12 +1985,14 @@ class Renderer {
             return DXGI_ERROR_NOT_FOUND;
         }
 
+        Watch::step = L"starting Direct3D";
         ComPtr<ID3D11DeviceContext> context;
         hr = D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr,
                                D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0,
                                D3D11_SDK_VERSION, &m_device, nullptr, &context);
         if (SUCCEEDED(hr)) hr = context.As(&m_context);
         if (SUCCEEDED(hr)) hr = m_painter.Init(m_device.Get());
+        Watch::step = L"starting DirectComposition";
         ComPtr<IDXGIDevice> dxgiDevice;
         if (SUCCEEDED(hr)) hr = m_device.As(&dxgiDevice);
         if (SUCCEEDED(hr)) {
@@ -1787,10 +2000,15 @@ class Renderer {
                                           IID_PPV_ARGS(&m_composition));
         }
         if (SUCCEEDED(hr)) {
-            hr = m_composition->CreateTargetForHwnd(window, TRUE, &m_target);
+            hr = m_composition->CreateTargetForHwnd(m_window, TRUE, &m_target);
         }
         if (SUCCEEDED(hr)) hr = m_composition->CreateVisual(&m_visual);
         if (SUCCEEDED(hr)) hr = m_target->SetRoot(m_visual.Get());
+        DXGI_ADAPTER_DESC1 desc;
+        if (SUCCEEDED(hr) && SUCCEEDED(adapter->GetDesc1(&desc))) {
+            Wh_Log(L"Started on %s in %u ms", desc.Description,
+                   (UINT)(GetTickCount64() - start));
+        }
         return hr;
     }
 
@@ -1835,10 +2053,19 @@ class Renderer {
     // Draws what's in `area` of the desktop.
     HRESULT Draw(POINT cursor,
                  const RECT& area,
-                 POINT windowOrigin,
                  GlassConstants& constants,
                  Shape from,
                  Shape to) {
+        bool touches = false;
+        for (auto& screen : screens) {
+            touches =
+                touches || (screen->complete && Intersects(screen->rect, area));
+        }
+        if (!touches) {
+            // It's on the monitors of another graphics card.
+            return Clear();
+        }
+
         const SIZE size{area.right - area.left, area.bottom - area.top};
         HRESULT hr;
         // The surface only grows, and the picture is in its top left corner.
@@ -1857,7 +2084,7 @@ class Renderer {
                 m_surfaceSize = {};
                 return hr;
             }
-            m_contentSet = false;
+            m_shown = false;
             update = {0, 0, m_surfaceSize.cx, m_surfaceSize.cy};
             updateRect = nullptr;
         }
@@ -1883,7 +2110,7 @@ class Renderer {
             constants.origin[0] = (float)(offset.x + cursor.x - area.left);
             constants.origin[1] = (float)(offset.y + cursor.y - area.top);
             for (auto& screen : screens) {
-                // Usually one, or more if the glass is between monitors.
+                // Usually one, or more if the picture is between monitors.
                 RECT part = screen->rect;
                 OffsetRect(&part, whole.left - area.left,
                            whole.top - area.top);
@@ -1906,25 +2133,27 @@ class Renderer {
         }
 
         // The picture and its position change together, in one commit.
-        m_visual->SetOffsetX((float)(area.left - windowOrigin.x));
-        m_visual->SetOffsetY((float)(area.top - windowOrigin.y));
-        if (!m_contentSet) {
+        m_visual->SetOffsetX((float)(area.left - m_windowOrigin.x));
+        m_visual->SetOffsetY((float)(area.top - m_windowOrigin.y));
+        if (!m_shown) {
             m_visual->SetContent(m_surface.Get());
-            m_contentSet = true;
+            m_shown = true;
         }
         return m_composition->Commit();
     }
 
     HRESULT Clear() {
-        if (!m_contentSet) {
+        if (!m_shown) {
             return S_OK;
         }
-        m_contentSet = false;
+        m_shown = false;
         m_visual->SetContent(nullptr);
         return m_composition->Commit();
     }
 
    private:
+    HWND m_window;
+    POINT m_windowOrigin;
     ComPtr<ID3D11Device> m_device;
     ComPtr<ID3D11DeviceContext1> m_context;
     GlassPainter m_painter;
@@ -1934,7 +2163,7 @@ class Renderer {
     ComPtr<IDCompositionSurface> m_surface;
     SIZE m_surfaceSize{};
     SIZE m_drawn{};  // Size of the last picture.
-    bool m_contentSet = false;
+    bool m_shown = false;
 };
 
 class Overlay {
@@ -1948,20 +2177,15 @@ class Overlay {
             return;
         }
         while (WaitForSingleObject(m_exitEvent, 0) != WAIT_OBJECT_0) {
-            MSG msg;
-            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
+            Watch::beat++;
             Tick();
+            Watch::step = L"waiting for the next frame";
             WaitForNextFrame();
         }
         Uninit();
     }
 
    private:
-    static constexpr WCHAR kClassName[] = L"RefractiveGlassCursor_" WH_MOD_ID;
-
     bool Init() {
         auto user32 = GetModuleHandleW(L"user32.dll");
         m_getWindowBand = (BOOL(WINAPI*)(HWND, DWORD*))GetProcAddress(
@@ -1976,31 +2200,10 @@ class Overlay {
         m_lastTick = m_start;
         m_settings = LoadSettings();
 
-        WNDCLASSEXW wc{sizeof(wc)};
-        wc.lpfnWndProc = WindowProc;
-        wc.hInstance = GetModuleHandleW(nullptr);
-        wc.lpszClassName = kClassName;
-        RegisterClassExW(&wc);
-        m_window = CreateWindowExW(
-            WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT |
-                WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            kClassName, L"Refractive Glass Cursor", WS_POPUP, 0, 0, 1, 1, nullptr,
-            nullptr, wc.hInstance, this);
-        if (!m_window) {
-            Wh_Log(L"CreateWindowEx failed: %u", GetLastError());
+        if (!m_windows.Start()) {
             return false;
         }
-        SetLayeredWindowAttributes(m_window, 0, 255, LWA_ALPHA);
-        // Without this, the glass would capture and refract itself.
-        if (!SetWindowDisplayAffinity(m_window, WDA_EXCLUDEFROMCAPTURE)) {
-            Wh_Log(L"Windows 10 2004 or newer is needed: %u", GetLastError());
-            return false;
-        }
-        // So that the taskbar doesn't take it for a full-screen app.
-        SetPropW(m_window, L"NonRudeHWND", (HANDLE)TRUE);
-        FitWindow();
-        ShowWindow(m_window, SW_SHOWNOACTIVATE);
-
+        Watch::step = L"starting the Magnification API";
         m_canHide = m_systemCursor.Init();
         return true;
     }
@@ -2008,41 +2211,8 @@ class Overlay {
     void Uninit() {
         m_systemCursor.SetHidden(false);
         m_systemCursor.Uninit();
-        m_renderer = nullptr;
-        if (m_window) {
-            DestroyWindow(m_window);
-        }
-        UnregisterClassW(kClassName, GetModuleHandleW(nullptr));
-    }
-
-    static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam,
-                                       LPARAM lParam) {
-        if (message == WM_NCCREATE) {
-            SetWindowLongPtrW(
-                window, GWLP_USERDATA,
-                (LONG_PTR)((CREATESTRUCTW*)lParam)->lpCreateParams);
-        }
-        auto* self = (Overlay*)GetWindowLongPtrW(window, GWLP_USERDATA);
-        switch (message) {
-            case WM_NCHITTEST:
-                return HTTRANSPARENT;
-            case WM_DISPLAYCHANGE:
-                self->m_displayChanged = true;
-                break;
-            case WM_DPICHANGED:
-                return 0;
-        }
-        return DefWindowProcW(window, message, wParam, lParam);
-    }
-
-    // The window covers all monitors and never moves, only the picture in it
-    // does. It's click-through, and costs nothing where it's empty.
-    void FitWindow() {
-        m_windowOrigin = {GetSystemMetrics(SM_XVIRTUALSCREEN),
-                          GetSystemMetrics(SM_YVIRTUALSCREEN)};
-        SetWindowPos(m_window, HWND_TOPMOST, m_windowOrigin.x, m_windowOrigin.y,
-                     GetSystemMetrics(SM_CXVIRTUALSCREEN),
-                     GetSystemMetrics(SM_CYVIRTUALSCREEN), SWP_NOACTIVATE);
+        m_renderers.clear();
+        m_windows.Stop();
     }
 
     void WaitForNextFrame() {
@@ -2082,19 +2252,31 @@ class Overlay {
         return window && WindowBand(window) > 1;
     }
 
+    bool IsOurs(HWND window) const {
+        for (const auto& renderer : m_renderers) {
+            if (renderer->window() == window) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Menus, tooltips and other topmost windows open above ours.
     void StayOnTop() {
-        HWND window = m_window;
-        for (int i = 0; i < 24; i++) {
-            window = GetWindow(window, GW_HWNDPREV);
-            if (!window) {
-                return;
-            }
-            if (IsWindowVisible(window) && WindowBand(window) <= 1) {
-                SetWindowPos(m_window, HWND_TOPMOST, 0, 0, 0, 0,
-                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
-                                 SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
-                return;
+        for (const auto& renderer : m_renderers) {
+            HWND window = renderer->window();
+            for (int i = 0; i < 24; i++) {
+                window = GetWindow(window, GW_HWNDPREV);
+                if (!window) {
+                    break;
+                }
+                if (IsWindowVisible(window) && WindowBand(window) <= 1 &&
+                    !IsOurs(window)) {
+                    SetWindowPos(renderer->window(), HWND_TOPMOST, 0, 0, 0, 0,
+                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                                     SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
+                    break;
+                }
             }
         }
     }
@@ -2136,14 +2318,40 @@ class Overlay {
         return std::min(scale, 640.0f);
     }
 
-    bool EnsureRenderer(HMONITOR monitor) {
-        if (m_displayChanged) {
-            m_displayChanged = false;
-            m_renderer = nullptr;
-            m_measured = nullptr;
-            FitWindow();
+    Screen* FindScreen(HMONITOR monitor) {
+        for (auto& renderer : m_renderers) {
+            if (Screen* screen = renderer->Find(monitor)) {
+                return screen;
+            }
         }
-        if (m_renderer && m_renderer->Find(monitor)) {
+        return nullptr;
+    }
+
+    // Starts a renderer for the graphics card which drives the monitor.
+    bool AddRenderer(HMONITOR monitor) {
+        POINT origin;
+        HWND window = m_windows.Create(&origin);
+        if (!window) {
+            return false;
+        }
+        auto renderer = std::make_unique<Renderer>(window, origin);
+        HRESULT hr = renderer->Init(monitor);
+        if (FAILED(hr)) {
+            Wh_Log(L"Can't start drawing: 0x%08X", hr);
+            return false;
+        }
+        ShowWindow(window, SW_SHOWNOACTIVATE);
+        m_renderers.push_back(std::move(renderer));
+        return true;
+    }
+
+    bool EnsureRenderer(HMONITOR monitor) {
+        if (m_windows.displayChanged.exchange(false)) {
+            m_systemCursor.SetHidden(false);
+            m_renderers.clear();
+            m_measured = nullptr;
+        }
+        if (FindScreen(monitor)) {
             return true;
         }
         ULONGLONG now = GetTickCount64();
@@ -2152,15 +2360,29 @@ class Overlay {
         }
         // Starting takes a moment, and there's no glass meanwhile.
         m_systemCursor.SetHidden(false);
-        m_renderer = nullptr;
-        auto renderer = std::make_unique<Renderer>();
-        HRESULT hr = renderer->Init(m_window, monitor);
-        if (FAILED(hr)) {
-            Wh_Log(L"Can't start drawing: 0x%08X", hr);
+        const bool first = m_renderers.empty();
+        if (!AddRenderer(monitor)) {
             m_rendererRetryAt = now + 2000;
             return false;
         }
-        m_renderer = std::move(renderer);
+        if (first) {
+            // The monitors can be on several graphics cards. Start them all
+            // now, rather than when the mouse gets there.
+            std::vector<HMONITOR> monitors;
+            EnumDisplayMonitors(
+                nullptr, nullptr,
+                [](HMONITOR monitor, HDC, LPRECT,
+                   LPARAM param) CALLBACK -> BOOL {
+                    ((std::vector<HMONITOR>*)param)->push_back(monitor);
+                    return TRUE;
+                },
+                (LPARAM)&monitors);
+            for (HMONITOR other : monitors) {
+                if (!FindScreen(other)) {
+                    AddRenderer(other);
+                }
+            }
+        }
         return true;
     }
 
@@ -2174,6 +2396,15 @@ class Overlay {
         double time =
             (double)(qpc.QuadPart - m_start.QuadPart) / m_frequency.QuadPart;
 
+        if (Watch::stalled.exchange(false)) {
+            Wh_Log(L"Responding again");
+            m_systemCursor.Forget();
+            for (auto& renderer : m_renderers) {
+                SetLayeredWindowAttributes(renderer->window(), 0, 255,
+                                           LWA_ALPHA);
+            }
+        }
+
         bool redraw = m_settingsChanged.exchange(false);
         if (redraw) {
             m_settings = LoadSettings();
@@ -2182,6 +2413,7 @@ class Overlay {
         ULONGLONG now = GetTickCount64();
         if (now >= m_fullscreenCheckAt) {
             m_fullscreenCheckAt = now + 250;
+            Watch::step = L"checking for full-screen apps";
             m_fullscreen = m_settings.pauseInFullscreen && IsFullscreen();
         }
 
@@ -2219,13 +2451,13 @@ class Overlay {
         if (m_fullscreen) {
             // Nothing of ours should be on the screen of a game.
             m_systemCursor.SetHidden(false);
-            if (m_renderer) {
-                m_renderer->Clear();
-                m_renderer->StopCapture();
-            }
-            if (!m_windowHidden) {
-                ShowWindow(m_window, SW_HIDE);
-                m_windowHidden = true;
+            if (!m_windowsHidden) {
+                for (auto& renderer : m_renderers) {
+                    renderer->Clear();
+                    renderer->StopCapture();
+                    ShowWindow(renderer->window(), SW_HIDE);
+                }
+                m_windowsHidden = true;
             }
             m_motion.opacity = 0;
             m_trail.Clear();
@@ -2233,13 +2465,20 @@ class Overlay {
             WaitForSingleObject(m_exitEvent, 50);
             return;
         }
-        if (m_windowHidden) {
-            ShowWindow(m_window, SW_SHOWNOACTIVATE);
-            m_windowHidden = false;
+        if (m_windowsHidden) {
+            for (auto& renderer : m_renderers) {
+                ShowWindow(renderer->window(), SW_SHOWNOACTIVATE);
+            }
+            m_windowsHidden = false;
         }
 
         HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
         if (!EnsureRenderer(monitor)) {
+            // The glass may still be on a monitor of another graphics card.
+            for (auto& renderer : m_renderers) {
+                renderer->Clear();
+            }
+            m_motion.opacity = 0;
             m_systemCursor.SetHidden(false);
             m_cursor = cursor;
             return;
@@ -2249,6 +2488,7 @@ class Overlay {
         const float scale = TargetScale(monitor);
         if (monitor != m_measured) {
             m_measured = monitor;
+            Watch::step = L"measuring the monitor";
             m_pixelsPerCm = PixelsPerCm(monitor);
         }
         if (visible && m_motion.opacity == 0) {
@@ -2261,10 +2501,12 @@ class Overlay {
         }
 
         if (visible || m_motion.opacity > 0) {
-            redraw |= m_renderer->Capture(
-                Renderer::Area(cursor, std::max(scale, m_motion.size.x)));
-            Screen* screen = m_renderer->Find(monitor);
-            if (!screen->complete) {
+            const RECT area =
+                Renderer::Area(cursor, std::max(scale, m_motion.size.x));
+            for (auto& renderer : m_renderers) {
+                redraw |= renderer->Capture(area);
+            }
+            if (!FindScreen(monitor)->complete) {
                 visible = glass = false;
             }
         }
@@ -2301,15 +2543,14 @@ class Overlay {
             m_trail.Clear();
         }
 
-        HRESULT hr = S_OK;
-        if (m_motion.opacity <= 0) {
-            hr = m_renderer->Clear();
-        } else {
+        GlassConstants constants{};
+        RECT area{};
+        const bool clear = m_motion.opacity <= 0;
+        if (!clear) {
             StayOnTop();
-            GlassConstants constants{};
             FillConstants(constants, m_settings, m_motion,
                           (float)std::fmod(time, 1000.0));
-            RECT area = Renderer::Area(cursor, constants.scale);
+            area = Renderer::Area(cursor, constants.scale);
             RECT trail = m_trail.Fill(constants, time, m_settings.trailOpacity,
                                       m_settings.trailSeconds);
             area.left += trail.left;
@@ -2326,15 +2567,26 @@ class Overlay {
                                       m_settings.hideSpeed * 1.5f, m_speed);
             }
             if (redraw) {
-                hr = m_renderer->Draw(cursor, area, m_windowOrigin, constants,
-                                      m_motion.from, m_motion.to);
                 m_blurred = constants.pathCount > 0;
             }
         }
-        if (FAILED(hr)) {
+
+        Watch::step = L"drawing";
+        for (size_t i = 0; i < m_renderers.size();) {
+            HRESULT hr = S_OK;
+            if (clear) {
+                hr = m_renderers[i]->Clear();
+            } else if (redraw) {
+                hr = m_renderers[i]->Draw(cursor, area, constants,
+                                          m_motion.from, m_motion.to);
+            }
+            if (SUCCEEDED(hr)) {
+                i++;
+                continue;
+            }
             // The driver was updated or restarted, for example.
             Wh_Log(L"Drawing failed: 0x%08X", hr);
-            m_renderer = nullptr;
+            m_renderers.erase(m_renderers.begin() + i);
             m_rendererRetryAt = now + 500;
             m_motion.opacity = 0;
             glass = false;
@@ -2342,17 +2594,16 @@ class Overlay {
 
         // An app that hides the cursor, e.g. while typing, doesn't bring the
         // normal one back, so that it doesn't flash when it's shown again.
-        m_systemCursor.SetHidden(glass && !lens);
+        // After a stall, the next frame does it, once the glass is back.
+        m_systemCursor.SetHidden(glass && !lens && !Watch::stalled);
     }
 
     HANDLE m_exitEvent;
     std::atomic<bool>& m_settingsChanged;
     Settings m_settings{};
-    HWND m_window = nullptr;
-    POINT m_windowOrigin{};
-    bool m_windowHidden = false;
-    bool m_displayChanged = false;
-    std::unique_ptr<Renderer> m_renderer;
+    bool m_windowsHidden = false;
+    WindowThread m_windows;
+    std::vector<std::unique_ptr<Renderer>> m_renderers;
     ULONGLONG m_rendererRetryAt = 0;
     SystemCursor m_systemCursor;
     bool m_canHide = false;
