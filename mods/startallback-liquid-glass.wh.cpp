@@ -2,12 +2,12 @@
 // @id              startallback-liquid-glass
 // @name            StartAllBack Liquid Glass
 // @description     Refractive liquid glass, spring hover swell, and icon magnification for StartAllBack's centered taskbar.
-// @version         1.0.0
+// @version         1.0.3
 // @author          d00xy4b14n
 // @github          https://github.com/upvalc
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ld3d11 -ldxgi -ldcomp -ldwmapi -lgdi32 -lole32 -luser32 -ld3dcompiler_47 -lwindowscodecs -lcomctl32 -luxtheme -lmfplat -lmfreadwrite -lmfuuid -lruntimeobject -ladvapi32
+// @compilerOptions -ld3d11 -ldxgi -ldcomp -ldwmapi -lgdi32 -lole32 -loleacc -loleaut32 -luser32 -ld3dcompiler_47 -lwindowscodecs -lcomctl32 -luxtheme -lmfplat -lmfreadwrite -lmfuuid -lruntimeobject -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -45,7 +45,8 @@ two paint handlers do not fight over `MSTaskListWClass`.
 ## Notes
 
 - Works with StartAllBack's native Auto-hide and Dynamic shyness without
-  changing taskbar hide settings.
+  changing taskbar hide settings. The shadow stays visible while the bar is
+  at rest. Hover follows the raised area until the pointer leaves it.
 - Replaces StartAllBack's square active-app highlight with a soft radial glow
   (adaptive icon color, white glass, or Windows accent), a glass pill, or none.
 - Set **Icon scale** to `100` to keep native taskbar buttons.
@@ -136,6 +137,8 @@ two paint handlers do not fight over `MSTaskListWClass`.
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
+#include <oleacc.h>
+#include <oleauto.h>
 #include <roapi.h>
 #include <windows.data.json.h>
 #include <wrl/wrappers/corewrappers.h>
@@ -209,6 +212,11 @@ struct Canvas {
     bool operator==(const Canvas&) const = default;
 };
 
+struct Hover {
+    bool active = false;
+    int x = 0;  // pixels from the unexpanded segment's left edge
+};
+
 struct DockMotion {
     bool hoverList = false;
     float weight = 0.f;
@@ -216,8 +224,10 @@ struct DockMotion {
     float extraWidthPx = 0.f;
     float peakRisePx = 0.f;
     float pitchPx = 48.f;
-    int hoveredSlot = -1;
+    float startWidthPx = 0.f;
+    bool hasSlotCenter = false;
     float slotCenterSegX = 0.f;
+    float bridge = 0.f;
     float clickWave = 0.f;
 };
 
@@ -241,11 +251,18 @@ struct Spring {
     }
 };
 
+// Reference taskbar height is 56 DIP (StartAllBack XL). Scaling bulge, stretch,
+// refraction bevel, and wave radius by barHeightScale keeps S/M/L/XL/XXL proportional.
+float barHeightScale(int barH, float dpi) {
+    return std::clamp(float(barH) / std::max(1.f, 56.f * dpi), 0.50f, 1.45f);
+}
+
 Canvas computeCanvas(const Segment& s, const Options& opt) {
     if (!s.host || s.w < 16 || s.h < 16) return {};
     const float dpi = std::clamp(s.dpi / 96.f, 1.f, 5.f);
-    const int wantX = std::clamp(int(std::round(72.f * dpi)), 36, 176);
-    const int wantT = std::clamp(int(std::round(std::max(float(opt.overflow) + 38.f, 62.f) * dpi)), 48, 168);
+    const float bs = barHeightScale(s.h, dpi);
+    const int wantX = std::clamp(int(std::round(72.f * dpi * bs)), 28, 176);
+    const int wantT = std::clamp(int(std::round(std::max(float(opt.overflow) + 38.f, 62.f) * dpi * bs)), 36, 168);
     const int roomL = std::max(0, s.x);
     const int roomR = std::max(0, s.barWidth - (s.x + s.w));
     const int padL = std::min(wantX, roomL);
@@ -267,6 +284,14 @@ bool isStartAllBackHidden(HWND tray, HWND layer) {
     if (SUCCEEDED(DwmGetWindowAttribute(tray, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0) {
         return true;
     }
+    // Auto-hide can leave a thin activation strip on the monitor. The
+    // separate shadow window must disappear along with the taskbar body.
+    RECT bar{};
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (GetWindowRect(tray, &bar) &&
+        GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST), &mi) &&
+        bar.top >= mi.rcMonitor.bottom - 2) return true;
     BYTE alpha = 255;
     DWORD flags = 0;
     if (GetLayeredWindowAttributes(layer, nullptr, &alpha, &flags) && (flags & LWA_ALPHA) && alpha == 0) {
@@ -363,13 +388,22 @@ bool hasWindowBehindDock(const Segment& s, HWND crestWnd) {
     return q.occluded;
 }
 
+// A region replacement can briefly return ERROR_INVALID_HANDLE while the
+// HWND is still live. Retry once without waiting. Never reuse old bounds.
+int readDockRegion(HWND window, HRGN out) {
+    const int result = GetWindowRgn(window, out);
+    if (result == ERROR && GetLastError() == ERROR_INVALID_HANDLE && owned(window))
+        return GetWindowRgn(window, out);
+    return result;
+}
+
 // Observed on StartAllBack 3.8.13. Shell_TrayWnd's region tracks the actual
 // centered segment independently of SIBTranslucentLayer's stretched region.
 Segment locate(HRGN region) {
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     RECT bounds{}, r{};
     if (!owned(tray) || !IsWindowVisible(tray) || !GetWindowRect(tray, &bounds) ||
-        GetWindowRgn(tray, region) < SIMPLEREGION ||
+        readDockRegion(tray, region) < SIMPLEREGION ||
         GetRgnBox(region, &r) < SIMPLEREGION) return {};
     const int w = r.right - r.left, h = r.bottom - r.top;
     const int barWidth = bounds.right - bounds.left;
@@ -466,10 +500,11 @@ float liquidSdf(float2 p) {
     if (bulgeH > 0.05) {
         // Horizontal oval over inner icons; blends into a tangent end-cap circle
         // of radius (pillH + bulgeH) / 2 near either edge so the outer corner stays flush.
+        float barScale = clamp(pillH / max(1.0, 56.0 * dpi), 0.50, 1.45);
         float rEnd = 0.5 * (pillH + bulgeH);
         float span = right - left;
-        if (span > 2.0 * rEnd + 8.0 * dpi) {
-            float mergeZone = max(48.0 * dpi, rEnd * 1.35);
+        if (span > 2.0 * rEnd + 8.0 * dpi * barScale) {
+            float mergeZone = max(48.0 * dpi * barScale, rEnd * 1.35);
             float distL = max(0.0, dome.x - (left + rEnd));
             float distR = max(0.0, (right - rEnd) - dome.x);
             float mergeL = 1.0 - smoothstep(0.0, mergeZone, distL);
@@ -494,11 +529,11 @@ float liquidSdf(float2 p) {
             rxR = min(rxR, max(rEnd * 0.65, right - bx));
 
             float dx = p.x - bx;
-            float sideT = smoothstep(-10.0 * dpi, 10.0 * dpi, dx);
+            float sideT = smoothstep(-10.0 * dpi * barScale, 10.0 * dpi * barScale, dx);
             float rx = lerp(rxL, rxR, sideT);
             float dOval = sdEllipseApprox(float2(dx, p.y - cy), float2(rx, ry));
 
-            float kSmooth = dome.z * smoothstep(0.0, 3.5 * dpi, bulgeH) * lerp(1.0, 0.72, endMerge);
+            float kSmooth = dome.z * smoothstep(0.0, 3.5 * dpi * barScale, bulgeH) * lerp(1.0, 0.72, endMerge);
             float d = sminCubic(dRes, dOval, kSmooth);
             dRes = max(d, p.y - bottom);
         }
@@ -539,12 +574,15 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float coolAmt = optics2.y;
     float sourceReady = optics2.w;
 
+    float pillH = max(1.0, baseRect.w - baseRect.y);
+    float barScale = clamp(pillH / max(1.0, 56.0 * dpi), 0.50, 1.45);
+
     // Drop shadow above the top edge (rendered on crestWnd)
     if (sd >= 0.5) {
         float4 outCol = float4(0.0, 0.0, 0.0, 0.0);
         if (p.y < baseRect.y + 1.0) {
-            float shSd = liquidSdf(p - float2(0.0, 4.0 * dpi));
-            float shSpan = 14.0 * dpi;
+            float shSd = liquidSdf(p - float2(0.0, 4.0 * dpi * barScale));
+            float shSpan = 14.0 * dpi * barScale;
             if (shSd > 0.0 && shSd < shSpan) {
                 float t = 1.0 - (shSd / shSpan);
                 float shA = t * t * (darkTint ? 0.32 : 0.20) * smoothstep(baseRect.y + 1.0, baseRect.y - 2.0, p.y);
@@ -568,28 +606,27 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float top = baseRect.y;
     float bottom = baseRect.w;
     float2 pillCenter = 0.5 * float2(left + right, top + bottom);
-    float pillH = max(1.0, bottom - top);
 
     float depth = -sd;
-    float rimThick = min(14.5 * dpi, pillH * 0.42);
+    float rimThick = min(14.5 * dpi * barScale, pillH * 0.42);
     float edge = saturate(1.0 - depth / max(1.0, rimThick));
     float bend = edge * edge * sqrt(edge);
-    float maxRefract = 16.5 * dpi * refractScale;
-    float dispDelta = 2.3 * dpi * refractScale * dispScale;
+    float maxRefract = 16.5 * dpi * barScale * refractScale;
+    float dispDelta = 2.3 * dpi * barScale * refractScale * dispScale;
 
     float2 rel = p - pillCenter;
     float2 deltaCur = (p - float2(pointerLight.x, top + 0.46 * pillH)) / pillH;
     float focus = pointerLight.y * exp2(-dot(deltaCur * float2(0.92, 1.55), deltaCur * float2(0.92, 1.55)));
-    float domeBoost = saturate(morph.w / max(1.0, 14.0 * dpi)) * focus;
+    float domeBoost = saturate(morph.w / max(1.0, 14.0 * dpi * barScale)) * focus;
 
     float ripple = 0.0;
     if (dome.w > 0.001) {
         float dist = length(deltaCur);
-        ripple = dome.w * sin(dist * 7.5 - (1.0 - dome.w) * 10.0) * exp2(-dist * 1.8) * 3.8 * dpi;
+        ripple = dome.w * sin(dist * 7.5 - (1.0 - dome.w) * 10.0) * exp2(-dist * 1.8) * 3.8 * dpi * barScale;
     }
 
     float mag = 0.036 * refractScale;
-    float2 samplePos = p + rel * (-mag) - n * (bend * maxRefract) - deltaCur * (focus * 4.5 * dpi * refractScale + ripple);
+    float2 samplePos = p + rel * (-mag) - n * (bend * maxRefract) - deltaCur * (focus * 4.5 * dpi * barScale * refractScale + ripple);
     float dShift = (edge > 0.04) ? (bend * dispDelta) : 0.0;
 
     float effLod = max(0.0, blurLod * (1.0 - 0.55 * bend));
@@ -613,14 +650,15 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
 
     float dotTL = max(0.0, dot(n, float2(-0.64, -0.77)));
     float dotBR = max(0.0, dot(n, float2( 0.64,  0.77)));
-    float rimBand = saturate(1.0 - depth / (1.65 * dpi));
+    float rimWidth = max(1.25 * dpi, 1.65 * dpi * barScale);
+    float rimBand = saturate(1.0 - depth / rimWidth);
     float fresnel = (edge * edge * edge) * 0.075;
     float dotTL2 = dotTL * dotTL;
     float specTL = (dotTL2 * dotTL2) * rimBand * 0.58;
     float specBR = (dotBR * dotBR * dotBR) * rimBand * 0.26;
 
-    float tirBand = saturate(1.0 - abs(depth - 2.6 * dpi) / (2.2 * dpi));
-    float darkRim = saturate(1.0 - depth / (1.5 * dpi)) * max(0.0, n.y * 0.85) * 0.16
+    float tirBand = saturate(1.0 - abs(depth - 2.6 * dpi * barScale) / max(1.2 * dpi, 2.2 * dpi * barScale));
+    float darkRim = saturate(1.0 - depth / max(1.1 * dpi, 1.5 * dpi * barScale)) * max(0.0, n.y * 0.85) * 0.16
                   + tirBand * (darkTint ? 0.095 : 0.065);
 
     float glint = exp2(-pow((p.x - pointerLight.x) / (pillH * 0.78), 2.0)) * pointerLight.y;
@@ -1449,9 +1487,432 @@ public:
 };
 
 // Split-surface compositor: draws the main bar onto SIBTranslucentLayer so
-// StartAllBack auto-hide works natively, and places only the upper hover crest
-// on a temporary click-through popup behind Shell_TrayWnd.
+// StartAllBack auto-hide works natively. The shadow and hover crest share a
+// click-through surface behind Shell_TrayWnd for the entire visible interval.
+// A region is local to its HWND. Keep all comparisons in screen coordinates.
+bool traySegment(HWND tray, RECT& box) {
+    RECT bounds{};
+    if (!owned(tray) || !GetWindowRect(tray, &bounds)) return false;
+    HRGN r = CreateRectRgn(0, 0, 0, 0);
+    if (!r) return false;
+    bool ok = readDockRegion(tray, r) >= SIMPLEREGION &&
+              GetRgnBox(r, &box) >= SIMPLEREGION &&
+              PtInRegion(r, (box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    DeleteObject(r);
+    if (!ok) return false;
+    OffsetRect(&box, bounds.left, bounds.top);
+    return box.left > bounds.left && box.right < bounds.right &&
+           box.top >= bounds.top && box.bottom <= bounds.bottom;
+}
+
+HWND startButton(HWND tray) {
+    const DWORD tid = GetWindowThreadProcessId(tray, nullptr);
+    HWND button = nullptr;
+    for (int i = 0; i < 64; ++i) {
+        button = FindWindowExW(nullptr, button, L"Button", nullptr);
+        if (!button) break;
+        if (!owned(button) || GetWindowThreadProcessId(button, nullptr) != tid ||
+            GetWindow(button, GW_OWNER) != tray) continue;
+        wchar_t title[32]{};
+        if (GetWindowTextW(button, title, 32) && !wcscmp(title, L"Start")) return button;
+    }
+    return nullptr;
+}
+
+// Only correct an observed inversion. Unrelated topmost windows (tooltips,
+// previews, menus) can be interleaved with the five dock windows.
+bool below(HWND upper, HWND lower) {
+    if (!upper || !lower || upper == lower) return false;
+    HWND up = lower, down = upper;
+    for (int i = 0; i < 512 && (up || down); ++i) {
+        if (up) up = GetWindow(up, GW_HWNDPREV);
+        if (up == upper) return false;
+        if (down) down = GetWindow(down, GW_HWNDPREV);
+        if (down == lower) return true;
+    }
+    return false;
+}
+
+constexpr UINT orderFlags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+
+void keepAbove(HWND upper, HWND lower) {
+    if (!upper || !IsWindowVisible(upper) || !below(upper, lower)) return;
+    HWND after = GetWindow(lower, GW_HWNDPREV);
+    if (!after) after = (GetWindowLongPtrW(lower, GWL_EXSTYLE) & WS_EX_TOPMOST)
+                            ? HWND_TOPMOST : HWND_TOP;
+    if (after != upper) SetWindowPos(upper, after, 0, 0, 0, 0, orderFlags);
+}
+
+// Places upper immediately above anchor so it sits over Start/tray without
+// jumping above TaskListThumbnailWnd, tooltips, or shell menus.
+void placeJustAbove(HWND upper, HWND anchor, bool show) {
+    if (!upper || !anchor) return;
+    const bool visible = IsWindowVisible(upper) != FALSE;
+    if (!visible && !show) return;
+    HWND after = GetWindow(anchor, GW_HWNDPREV);
+    if (after == upper) {
+        if (visible) return;
+        after = GetWindow(upper, GW_HWNDPREV);
+    }
+    if (!after) after = (GetWindowLongPtrW(anchor, GWL_EXSTYLE) & WS_EX_TOPMOST)
+                            ? HWND_TOPMOST : HWND_TOP;
+    if (after != upper) {
+        SetWindowPos(upper, after, 0, 0, 0, 0, orderFlags | (show && !visible ? SWP_SHOWWINDOW : 0));
+    }
+}
+
+void orderButtons(HWND tray, HWND start, HWND popup) {
+    if (!owned(tray) || GetWindowThreadProcessId(tray, nullptr) != GetCurrentThreadId()) return;
+    if (!start || !IsWindowVisible(start) || GetWindow(start, GW_OWNER) != tray) start = nullptr;
+    if (start) keepAbove(start, tray);
+    if (popup && GetWindowThreadProcessId(popup, nullptr) == GetCurrentThreadId())
+        placeJustAbove(popup, start ? start : tray, false);
+}
+
+struct LayerFrame {
+    Segment segment{};
+    Canvas canvas{};
+    int left{}, right{}, diameter{}, capL{}, capR{};
+    bool show{};
+    bool operator==(const LayerFrame&) const = default;
+};
+
+UINT layerOpen{}, layerUpdate{}, layerClose{};
+
+// A single pending frame replaces older ones during re-centering. Messages
+// carry no pointers. The worker owns the mailbox, the shell thread owns
+// region handles, Start tracking, and the crest HWND.
+class DockLayer {
+    SRWLOCK lock = SRWLOCK_INIT;
+    LayerFrame latest{};
+    std::atomic<bool> queued{false};
+    HWND attached{};  // worker only
+
+    HWND host{}, tray{}, start{}, crest{};
+    bool busy = false;
+    HRGN original{}, applied{};
+    RECT originalBox{};
+    LayerFrame last{};
+
+    void post(HWND target) {
+        if (!queued.exchange(true) && !PostMessageW(target, layerUpdate, 0, 0))
+            queued.store(false);
+    }
+
+    static void drop(HRGN& r) {
+        if (r) DeleteObject(r);
+        r = nullptr;
+    }
+
+    static HRGN clone(HRGN r) {
+        HRGN copy = CreateRectRgn(0, 0, 0, 0);
+        if (copy && CombineRgn(copy, r, nullptr, RGN_COPY) == ERROR) drop(copy);
+        return copy;
+    }
+
+    bool apply(HRGN region) {
+        if (!region) return false;
+        if (!host || GetWindowThreadProcessId(host, nullptr) != GetCurrentThreadId() ||
+            !SetWindowRgn(host, region, FALSE)) {
+            DeleteObject(region);
+            return false;
+        }
+        // Ownership transferred to the window. Never recursively force WM_PAINT.
+        RedrawWindow(host, nullptr, nullptr, RDW_INVALIDATE | RDW_NOERASE | RDW_NOCHILDREN);
+        return true;
+    }
+
+    void syncLayerRgn(const LayerFrame& f) {
+        const auto& s = f.segment;
+        const RECT liveBox{s.x, s.y, s.x + s.w, s.y + s.h};
+        HRGN live = CreateRectRgn(0, 0, 0, 0);
+        if (!live || readDockRegion(host, live) < SIMPLEREGION) { drop(live); return; }
+        const bool ours = applied && EqualRgn(live, applied);
+        if (ours && f.left == last.left && f.right == last.right &&
+            f.diameter == last.diameter && f.capL == last.capL && f.capR == last.capR &&
+            s.y == last.segment.y && s.h == last.segment.h &&
+            EqualRect(&originalBox, &liveBox)) {
+            drop(live);
+            return;
+        }
+        if (!ours) {
+            RECT box{};
+            if (GetRgnBox(live, &box) < SIMPLEREGION || box.left != s.x ||
+                box.right != s.x + s.w || box.top != s.y || box.bottom != s.y + s.h) {
+                drop(live);
+                return;  // StartAllBack hasn't finished updating the layer yet.
+            }
+            drop(original);
+            original = live;
+            live = nullptr;
+            originalBox = liveBox;
+        } else if (!EqualRect(&originalBox, &liveBox)) {
+            // The tray moved before the native layer caught up. Never restore
+            // a saved region belonging to the previous segment.
+            drop(live);
+            return;
+        }
+        drop(live);
+        const int bottom = s.y + s.h;
+        HRGN clipped = CreateRoundRectRgn(f.left, s.y, f.right + 1, bottom + 1,
+                                          f.diameter, f.diameter);
+        if (!clipped) return;
+        auto combine = [&](HRGN piece, int op) {
+            if (!piece) return false;
+            const bool ok = CombineRgn(clipped, clipped, piece, op) != ERROR;
+            DeleteObject(piece);
+            return ok;
+        };
+        if ((f.capL && !combine(CreateEllipticRgn(f.left, s.y - f.capL,
+                f.left + s.h + f.capL + 1, bottom + 1), RGN_OR)) ||
+            (f.capR && !combine(CreateEllipticRgn(f.right - s.h - f.capR, s.y - f.capR,
+                f.right + 1, bottom + 1), RGN_OR)) ||
+            ((f.capL || f.capR) && !combine(CreateRectRgn(f.left, s.y, f.right, bottom), RGN_AND))) {
+            drop(clipped);
+            return;
+        }
+        HRGN copy = clone(clipped);
+        if (!copy) { drop(clipped); return; }
+        if (!ours && original && EqualRgn(original, clipped)) {
+            drop(clipped);
+        } else if (!apply(clipped)) {
+            drop(copy);
+            return;
+        }
+        drop(applied);
+        applied = copy;
+        last = f;
+    }
+
+    static LRESULT CALLBACK watch(HWND w, UINT msg, WPARAM wp, LPARAM lp,
+                                  UINT_PTR id, DWORD_PTR data) {
+        auto& self = *reinterpret_cast<DockLayer*>(data);
+        if (msg == WM_NCDESTROY) {
+            RemoveWindowSubclass(w, watch, id);
+            if (w == self.start) self.start = nullptr;
+            if (w == self.tray) self.tray = nullptr;
+        }
+        const auto result = DefSubclassProc(w, msg, wp, lp);
+        if (msg == WM_WINDOWPOSCHANGING && w == self.start && !self.busy) {
+            HWND popup = g_stripPopup.load(std::memory_order_relaxed);
+            if (popup && IsWindowVisible(popup) &&
+                GetWindowThreadProcessId(popup, nullptr) == GetCurrentThreadId())
+                guardBelow(reinterpret_cast<WINDOWPOS*>(lp), popup);
+        }
+        if (msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW) self.positionChanged();
+        return result;
+    }
+
+    void trackStart() {
+        if (start && GetWindow(start, GW_OWNER) == tray) return;
+        if (start) RemoveWindowSubclass(start, watch, UINT_PTR(this));
+        start = startButton(tray);
+        if (start && !SetWindowSubclass(start, watch, UINT_PTR(this), DWORD_PTR(this))) start = nullptr;
+    }
+
+    void order() {
+        if (!host || !tray || !IsWindowVisible(tray)) return;
+        trackStart();
+        orderButtons(tray, start, g_stripPopup.load(std::memory_order_relaxed));
+        HWND after = tray;
+        if (crest && IsWindowVisible(crest)) {
+            if (below(tray, crest)) SetWindowPos(crest, tray, 0, 0, 0, 0, orderFlags);
+            after = crest;
+        }
+        if (below(after, host) || (after != tray && below(tray, host)))
+            SetWindowPos(host, after, 0, 0, 0, 0, orderFlags);
+    }
+
+    static void guardBelow(WINDOWPOS* pos, HWND floor) {
+        if (!pos || (pos->flags & SWP_NOZORDER)) return;
+        const HWND after = pos->hwndInsertAfter;
+        if (after == floor || after == HWND_BOTTOM) return;
+        // Preserve valid native moves and prevent crossings before a new
+        // stacking order can briefly cover the raised icons or the tray.
+        bool crosses = after == HWND_TOP || after == HWND_TOPMOST;
+        if (after == HWND_NOTOPMOST) {
+            crosses = !(GetWindowLongPtrW(floor, GWL_EXSTYLE) & WS_EX_TOPMOST);
+        } else if (!crosses) {
+            crosses = below(floor, after);
+        }
+        if (crosses) {
+            pos->hwndInsertAfter = floor;
+            pos->flags |= SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        }
+    }
+
+    void positionChanged() {
+        if (busy || !host || !tray) return;
+        busy = true;
+        order();
+        busy = false;
+        post(host);  // re-check geometry only after the native position messages finish
+    }
+
+    void refresh() {
+        queued.store(false);
+        if (busy || !host || !tray) return;
+        AcquireSRWLockShared(&lock);
+        const LayerFrame f = latest;
+        ReleaseSRWLockShared(&lock);
+        busy = true;
+        const auto& s = f.segment;
+        const auto& cv = f.canvas;
+        RECT box{}, layerRect{}, trayRect{};
+        POINT origin{s.x, s.y};
+        const bool match = s.host == host && s.tray == tray &&
+            traySegment(tray, box) && box.left == s.screenX && box.top == s.screenY &&
+            box.right == s.screenX + s.w && box.bottom == s.screenY + s.h &&
+            GetWindowRect(host, &layerRect) && GetWindowRect(tray, &trayRect) &&
+            EqualRect(&layerRect, &trayRect) && ClientToScreen(host, &origin) &&
+            origin.x == box.left && origin.y == box.top;
+        if (match) syncLayerRgn(f);
+        if (crest && match && f.show && cv.padT > 0 && !s.hidden &&
+            IsWindowVisible(tray) && IsWindowVisible(host) && !isStartAllBackHidden(tray, host)) {
+            RECT r{};
+            if (!IsWindowVisible(crest) || !GetWindowRect(crest, &r) ||
+                r.left != cv.screenX || r.top != cv.screenY ||
+                r.right - r.left != cv.w || r.bottom - r.top != cv.padT) {
+                SetWindowPos(crest, tray, cv.screenX, cv.screenY, cv.w, cv.padT,
+                             SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+            }
+        } else if (crest && IsWindowVisible(crest)) {
+            ShowWindow(crest, SW_HIDE);
+        }
+        order();
+        busy = false;
+    }
+
+    void shutdown(bool restore) {
+        busy = true;
+        if (start) RemoveWindowSubclass(start, watch, UINT_PTR(this));
+        if (tray) RemoveWindowSubclass(tray, watch, UINT_PTR(this));
+        if (crest) DestroyWindow(crest);
+        crest = nullptr;
+        RECT box{}, bounds{};
+        if (restore && applied && original && traySegment(tray, box) && GetWindowRect(host, &bounds) &&
+            OffsetRect(&box, -bounds.left, -bounds.top) && EqualRect(&box, &originalBox)) {
+            HRGN live = CreateRectRgn(0, 0, 0, 0);
+            if (live && readDockRegion(host, live) >= SIMPLEREGION &&
+                EqualRgn(live, applied) && !EqualRgn(original, applied)) apply(clone(original));
+            drop(live);
+        }
+        drop(original);
+        drop(applied);
+        host = tray = start = nullptr;
+        busy = false;
+    }
+
+    static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR data) {
+        auto& self = *reinterpret_cast<DockLayer*>(data);
+        if (msg == layerOpen) {
+            if (self.host) return LRESULT(self.crest);
+            HWND bar = FindWindowW(L"Shell_TrayWnd", nullptr);
+            if (!owned(bar) || GetWindowThreadProcessId(bar, nullptr) != GetCurrentThreadId()) return 0;
+            self.host = w;
+            self.tray = bar;
+            // WS_EX_LAYERED + TRANSPARENT keeps even the idle shadow out of
+            // input hit testing across application threads.
+            self.crest = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_LAYERED |
+                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"STATIC", L"",
+                WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+            if (!self.crest || !SetLayeredWindowAttributes(self.crest, 0, 255, LWA_ALPHA) ||
+                !SetWindowSubclass(bar, watch, UINT_PTR(&self), data)) {
+                self.shutdown(false);
+                return 0;
+            }
+            self.positionChanged();
+            return LRESULT(self.crest);
+        }
+        if (msg == layerUpdate) { self.refresh(); return 0; }
+        if (msg == layerClose) { self.shutdown(true); return 0; }
+        if (msg == WM_NCDESTROY) self.shutdown(false);
+        auto result = DefSubclassProc(w, msg, wp, lp);
+        if (msg == WM_WINDOWPOSCHANGING && !self.busy && self.tray && IsWindowVisible(self.tray)) {
+            HWND floor = self.crest && IsWindowVisible(self.crest) ? self.crest : self.tray;
+            guardBelow(reinterpret_cast<WINDOWPOS*>(lp), floor);
+        }
+        if (msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW) self.positionChanged();
+        return result;
+    }
+
+public:
+    HWND attach(HWND w) {
+        if (!owned(w) || !WindhawkUtils::SetWindowSubclassFromAnyThread(w, proc, DWORD_PTR(this)))
+            return nullptr;
+        attached = w;
+        return HWND(SendMessageW(w, layerOpen, 0, 0));
+    }
+    void submit(const LayerFrame& f) {
+        if (!attached) return;
+        AcquireSRWLockExclusive(&lock);
+        latest = f;
+        ReleaseSRWLockExclusive(&lock);
+        post(attached);
+    }
+    void detach() {
+        if (attached && owned(attached)) {
+            SendMessageW(attached, layerClose, 0, 0);
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(attached, proc);
+        }
+        attached = nullptr;
+        queued.store(false);
+        latest = {};
+    }
+};
+
+
+// One worker-side sample drives both magnification and the glass. The
+// click-through raised area can retain hover, but cannot initiate it.
+class HoverTracker {
+    Hover last{};
+    ULONGLONG lastHit = 0;
+    HWND host{};
+public:
+    Hover sample(const Segment& s, const Options& opt, bool settling, ULONGLONG now,
+                 float left, float right, float rise) {
+        POINT pt{};
+        if (!s.host || s.hidden || settling || !GetCursorPos(&pt)) {
+            last = {};
+            return last;
+        }
+        if (host != s.host) { host = s.host; last = {}; }
+        const int x = pt.x - s.screenX, y = pt.y - s.screenY;
+        const float dpi = std::clamp(s.dpi / 96.f, 1.f, 5.f);
+        const int edge = int(std::ceil(3.f * dpi));
+        const int lo = -std::max(0, int(std::round(left)));
+        const int hi = s.w + std::max(0, int(std::round(right)));
+        const bool inBody = x >= lo && x < hi && y >= 0 && y < s.h;
+        bool direct = false;
+        if (inBody) {
+            const HWND hit = WindowFromPoint(pt);
+            const HWND root = hit ? GetAncestor(hit, GA_ROOT) : nullptr;
+            direct = root == s.tray || root == s.host;
+            if (!direct && root && GetWindow(root, GW_OWNER) == s.tray &&
+                GetWindowThreadProcessId(root, nullptr) == GetWindowThreadProcessId(s.tray, nullptr)) {
+                // Avoid synchronous window-text requests from the render worker.
+                wchar_t name[32]{};
+                direct = GetClassNameW(root, name, 32) && !_wcsicmp(name, L"Button");
+            }
+        }
+        // The popup passes input to the app behind it. Track only the raised
+        // part near the last active icon, never the whole transparent window.
+        const float bs = barHeightScale(s.h, dpi);
+        const int reach = std::max(int(std::ceil(rise)),
+            opt.maxScale > 100 ? int(std::round(opt.overflow * dpi * bs)) : 0);
+        const bool raised = last.active && reach > 0 && y < 0 && y >= -reach - edge &&
+                            x >= lo && x < hi && std::abs(x - last.x) <= s.h * 2;
+        constexpr ULONGLONG hitGraceMs = 55;
+        const bool briefMiss = last.active && now - lastHit <= hitGraceMs &&
+            x >= lo - edge && x < hi + edge && y >= -edge && y < s.h + edge;
+        if (direct || raised) lastHit = now;
+        last = {direct || raised || briefMiss, std::clamp(x, 0, s.w - 1)};
+        return last;
+    }
+};
+
 class Glass {
+    HoverTracker pointer;
     HWND crestWnd{};
     ComPtr<ID3D11Device> gpu;
     ComPtr<ID3D11DeviceContext> context;
@@ -1467,11 +1928,9 @@ class Glass {
     Segment current{};
     Canvas canvas{};
     Options last{};
-    HRGN savedLayerRgn{};
-    HRGN appliedRgn{};
-    int appliedWantL = 0, appliedWantR = 0, appliedY = 0, appliedH = 0, appliedDiam = 0;
-    int appliedCapL = 0, appliedCapR = 0;
-    bool rgnModified = false;
+    DockLayer layer;
+    LayerFrame pending{}, lastSubmitted{};
+    ULONGLONG lastLayerSubmitTick = 0;
     bool crestVisible = false;
     bool excludeCaptureApplied = false;
     bool realtimeFrameReady = false;
@@ -1484,10 +1943,10 @@ class Glass {
     bool cachedWindowBehind = false;
 
     Spring spL{}, spR{}, spBulge{}, spBulgeX{};
-    float lightX = 0.f, strength = 0.f;
+    float lightX = 0.f, strength = 0.f, ovalAspectCur = 1.55f;
     ULONGLONG lastTick = 0;
     bool renderedValid = false;
-    float lastExL = -1.f, lastExR = -1.f, lastBgH = -1.f, lastBgX = -1.f, lastLightX = -1.f, lastStrength = -1.f;
+    float lastExL = -1.f, lastExR = -1.f, lastBgH = -1.f, lastBgX = -1.f, lastLightX = -1.f, lastStrength = -1.f, lastAspect = 1.55f;
     bool lastDark = true, lastSrcReady = false;
 
     void setCaptureExclusion(bool exclude) {
@@ -1499,51 +1958,7 @@ class Glass {
         excludeCaptureApplied = exclude;
     }
 
-    void hideCrest() {
-        if (crestWnd && crestVisible) {
-            ShowWindow(crestWnd, SW_HIDE);
-            crestVisible = false;
-        }
-    }
-
-    void clearAppliedRgn() {
-        if (appliedRgn) { DeleteObject(appliedRgn); appliedRgn = nullptr; }
-        rgnModified = false;
-        appliedWantL = appliedWantR = appliedY = appliedH = appliedDiam = 0;
-        appliedCapL = appliedCapR = 0;
-    }
-
-    void restoreLayerRgn() {
-        if (rgnModified && savedLayerRgn && current.host && owned(current.host)) {
-            HRGN copy = CreateRectRgn(0, 0, 0, 0);
-            if (copy) {
-                if (CombineRgn(copy, savedLayerRgn, nullptr, RGN_COPY) != ERROR) {
-                    if (!SetWindowRgn(current.host, copy, TRUE)) DeleteObject(copy);
-                } else {
-                    DeleteObject(copy);
-                }
-            }
-        }
-        clearAppliedRgn();
-    }
-
-    void captureLayerRgn(const Segment& s, const Options& opt) {
-        if (savedLayerRgn) { DeleteObject(savedLayerRgn); savedLayerRgn = nullptr; }
-        if (!s.host || !owned(s.host)) return;
-        HRGN r = CreateRectRgn(0, 0, 0, 0);
-        if (r) {
-            RECT box{};
-            if (GetWindowRgn(s.host, r) >= SIMPLEREGION && GetRgnBox(r, &box) >= SIMPLEREGION &&
-                box.left == s.x && box.top == s.y && box.right == s.x + s.w && box.bottom == s.y + s.h) {
-                savedLayerRgn = r;
-                return;
-            }
-            DeleteObject(r);
-        }
-        const float dpi = std::clamp(s.dpi / 96.f, 1.f, 5.f);
-        const int cornerDiam = std::min(int(std::round(opt.radius * dpi * 2.f)), s.h);
-        savedLayerRgn = CreateRoundRectRgn(s.x, s.y, s.x + s.w + 1, s.y + s.h + 1, cornerDiam, cornerDiam);
-    }
+    void hideCrest() { crestVisible = false; }
 
     void syncLayerRgn(const Segment& s, const Options& opt, float exL, float exR,
                       float bgH, float mergeL, float mergeR) {
@@ -1557,79 +1972,12 @@ class Glass {
         const float dpi = std::clamp(s.dpi / 96.f, 1.f, 5.f);
         const int cornerDiam = std::min(int(std::round(opt.radius * dpi * 2.f)), s.h);
 
-        // Compare full region geometry (not just bounding box) so if StartAllBack
-        // resets SIBTranslucentLayer to its default corner radius, we re-clip immediately.
-        if (rgnModified && appliedRgn &&
-            wantL == appliedWantL && wantR == appliedWantR &&
-            s.y == appliedY && s.h == appliedH && cornerDiam == appliedDiam &&
-            iCapL == appliedCapL && iCapR == appliedCapR) {
-            HRGN cur = CreateRectRgn(0, 0, 0, 0);
-            bool stillSynced = false;
-            if (cur) {
-                if (GetWindowRgn(s.host, cur) >= SIMPLEREGION) {
-                    stillSynced = (EqualRgn(cur, appliedRgn) != 0);
-                }
-                DeleteObject(cur);
-            }
-            if (stillSynced) return;
-        }
-
-        HRGN clipped = CreateRoundRectRgn(
-            wantL, s.y,
-            wantR + 1, s.y + s.h + 1,
-            cornerDiam, cornerDiam);
-        if (clipped) {
-            // Extend the upper corner into the merged end-cap ellipse to match the shader.
-            if (iCapL > 0) {
-                const int diamL = s.h + iCapL;
-                HRGN cap = CreateEllipticRgn(wantL, s.y - iCapL, wantL + diamL + 1, s.y + s.h + 1);
-                if (cap) { CombineRgn(clipped, clipped, cap, RGN_OR); DeleteObject(cap); }
-            }
-            if (iCapR > 0) {
-                const int diamR = s.h + iCapR;
-                HRGN cap = CreateEllipticRgn(wantR - diamR, s.y - iCapR, wantR + 1, s.y + s.h + 1);
-                if (cap) { CombineRgn(clipped, clipped, cap, RGN_OR); DeleteObject(cap); }
-            }
-            // Clamp the combined region to the horizontal segment band.
-            if (iCapL > 0 || iCapR > 0) {
-                HRGN clipBand = CreateRectRgn(wantL, s.y, wantR, s.y + s.h);
-                if (clipBand) { CombineRgn(clipped, clipped, clipBand, RGN_AND); DeleteObject(clipBand); }
-            }
-            HRGN copy = CreateRectRgn(0, 0, 0, 0);
-            bool copied = copy && CombineRgn(copy, clipped, nullptr, RGN_COPY) != ERROR;
-            if (!copied && copy) { DeleteObject(copy); copy = nullptr; }
-
-            if (SetWindowRgn(s.host, clipped, TRUE)) {
-                if (appliedRgn) DeleteObject(appliedRgn);
-                appliedRgn = copy;
-                rgnModified = true;
-                appliedWantL = wantL;
-                appliedWantR = wantR;
-                appliedY = s.y;
-                appliedH = s.h;
-                appliedDiam = cornerDiam;
-                appliedCapL = iCapL;
-                appliedCapR = iCapR;
-            } else {
-                if (copy) DeleteObject(copy);
-                DeleteObject(clipped);
-            }
-        }
-    }
-
-    HRESULT ensureCrestWindow() {
-        if (crestWnd && IsWindow(crestWnd)) return S_OK;
-        crestWnd = CreateWindowExW(
-            WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE |
-            WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-            L"STATIC", L"", WS_POPUP,
-            0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-        crestVisible = false;
-        return crestWnd ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+        pending = {s, {}, wantL, wantR, cornerDiam, iCapL, iCapR, false};
     }
 
     HRESULT bind(HWND host) {
-        CHECK_HR(ensureCrestWindow());
+        crestWnd = layer.attach(host);
+        if (!crestWnd) return E_FAIL;
         HRESULT hr = E_FAIL;
         for (auto driver : {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP}) {
             hr = D3D11CreateDevice(nullptr, driver, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
@@ -1677,23 +2025,28 @@ class Glass {
         return end;
     }
 
-    void showCrest(const Segment& s, const Canvas& cv, bool forceMove) {
-        if (!crestWnd || cv.padT < 1) return;
-        const bool needZ = GetWindow(crestWnd, GW_HWNDPREV) != s.tray;
-        if (!forceMove && !needZ && crestVisible) return;
-        UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW;
-        if (!forceMove && crestVisible) flags |= SWP_NOMOVE | SWP_NOSIZE;
-        SetWindowPos(crestWnd, s.tray, cv.screenX, cv.screenY, cv.w, cv.padT, flags);
-        crestVisible = true;
-    }
-
 public:
+    Hover sampleHover(const Segment& s, const Options& opt, bool settling, ULONGLONG now) {
+        return pointer.sample(s, opt, settling, now, spL.x, spR.x, spBulge.x);
+    }
+    void submitLayer(const Segment& s) {
+        if (!crestWnd) return;
+        LayerFrame next{};
+        if (s.host && s.host == pending.segment.host) {
+            next = pending;
+            next.show = crestVisible;
+            next.canvas = canvas;
+        }
+        const ULONGLONG now = GetTickCount64();
+        if (next == lastSubmitted && lastLayerSubmitTick && (now - lastLayerSubmitTick) < 350) return;
+        lastSubmitted = next;
+        lastLayerSubmitTick = now;
+        layer.submit(next);
+    }
     ~Glass() { clear(); }
     void clear() {
         hideCrest();
         setCaptureExclusion(false);
-        restoreLayerRgn();
-        if (savedLayerRgn) { DeleteObject(savedLayerRgn); savedLayerRgn = nullptr; }
         if (bodyTarget) bodyTarget->SetRoot(nullptr);
         if (crestTarget) crestTarget->SetRoot(nullptr);
         if (compositor) compositor->Commit();
@@ -1705,7 +2058,11 @@ public:
         smartCap.reset();
         lens = {}; wallpaper.reset();
         context.Reset(); gpu.Reset();
-        if (crestWnd) { DestroyWindow(crestWnd); crestWnd = nullptr; crestVisible = false; }
+        layer.detach();
+        pending = {};
+        lastSubmitted = {};
+        lastLayerSubmitTick = 0;
+        crestWnd = nullptr;
         current = {}; canvas = {};
         spL.reset(); spR.reset(); spBulge.reset(); spBulgeX.reset();
         realtimeFrameReady = false;
@@ -1715,10 +2072,11 @@ public:
         lastOcclCheck = 0;
         cachedWindowBehind = false;
         renderedValid = false;
-        strength = 0.f; lastTick = 0;
+        strength = 0.f; ovalAspectCur = 1.55f; lastAspect = 1.55f; lastTick = 0;
     }
 
-    HRESULT frame(const Segment& s, const Options& opt, const DockMotion& dm, bool revealSettling, DWORD& delay) {
+    HRESULT frame(const Segment& s, const Options& opt, const DockMotion& dm,
+                  Hover hover, bool revealSettling, DWORD& delay) {
         // Debounce transient StartAllBack region updates before tearing down DComp.
         if (!s.host) {
             if (current.host && owned(current.host) && IsWindow(current.host) && ++locateMisses < 25) {
@@ -1745,10 +2103,6 @@ public:
         const bool resize = cv.w != canvas.w || cv.h != canvas.h || cv.padT != canvas.padT ||
                             s.h != current.h || !bodySurface;
 
-        if (segGeomChanged) {
-            clearAppliedRgn();
-            captureLayerRgn(s, opt);
-        }
         if (resize) {
             CHECK_HR(lens.resize(gpu.Get(), cv.w, cv.h));
             CHECK_HR(compositor->CreateSurface(cv.w, s.h, DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -1845,12 +2199,7 @@ public:
         fullyHiddenSince = 0;
         const ULONGLONG now = GetTickCount64();
 
-        POINT p{};
-        const bool overBar = !revealSettling && GetCursorPos(&p) &&
-            GetAncestor(WindowFromPoint(p), GA_ROOT) == s.tray &&
-            ScreenToClient(s.host, &p) &&
-            p.x >= s.x - int(std::round(spL.x)) && p.x < s.x + s.w + int(std::round(spR.x)) &&
-            p.y >= s.y && p.y < s.y + s.h;
+        const bool overBar = hover.active;
         const bool engaged = !revealSettling && (overBar || dm.weight > 0.01f);
 
         bool freshBackdrop = false;
@@ -1926,7 +2275,7 @@ public:
 
         float aimSegX = float(s.w) * 0.5f;
         if (dm.hoverList) aimSegX = dm.focusX;
-        else if (overBar) aimSegX = float(p.x - s.x);
+        else if (overBar) aimSegX = float(hover.x);
         else aimSegX = std::clamp(lightX - float(cv.padL), 0.f, float(s.w));
         const float aimCanvasX = float(cv.padL) + std::clamp(aimSegX, 0.f, float(s.w));
 
@@ -1937,7 +2286,8 @@ public:
         strength += (wantGlow - strength) * std::clamp(follow * 0.85f, 0.10f, 0.75f);
         if (std::abs(wantGlow - strength) < 0.004f) strength = wantGlow;
 
-        // Horizontal stretch and top bulge targets
+        // Horizontal stretch and top bulge targets (scaled proportionally to bar height)
+        const float bs = barHeightScale(s.h, dpi);
         const float stretchScale = opt.stretch * 0.01f;
         const float bulgeScale = opt.bulge * 0.01f;
         const float normPos = std::clamp(aimSegX / std::max(1.f, float(s.w)), 0.f, 1.f);
@@ -1946,32 +2296,35 @@ public:
 
         float tgtL = 0.f, tgtR = 0.f, tgtBulge = 0.f;
         if (engaged && stretchScale > 0.f) {
-            const float fallbackW = overBar ? (20.f * dpi * scaleExtra) : 0.f;
+            const float fallbackW = overBar ? (20.f * dpi * bs * scaleExtra) : 0.f;
             const float totalExtra = std::max(dm.extraWidthPx, fallbackW * 0.65f) * stretchScale
-                                   + dm.clickWave * 4.5f * dpi * stretchScale;
+                                   + dm.clickWave * 4.5f * dpi * bs * stretchScale;
             const float half = totalExtra * 0.5f;
             const float biasL = 0.72f + 0.56f * (1.f - normPos);
             const float biasR = 0.72f + 0.56f * normPos;
             // Add extra end padding near the outer icons so the merged cap clears them.
             auto smooth01 = [](float t) { t = std::clamp(t, 0.f, 1.f); return t * t * (3.f - 2.f * t); };
-            const float endPushL = 11.f * dpi * smooth01((0.26f - normPos) / 0.26f) * iconFactor * stretchScale;
-            const float endPushR = 11.f * dpi * smooth01((normPos - 0.74f) / 0.26f) * iconFactor * stretchScale;
+            const float endPushL = 11.f * dpi * bs * smooth01((0.26f - normPos) / 0.26f) * iconFactor * stretchScale;
+            const float endPushR = 11.f * dpi * bs * smooth01((normPos - 0.74f) / 0.26f) * iconFactor * stretchScale;
             tgtL = std::clamp(half * biasL + endPushL, 0.f, float(cv.padL));
             tgtR = std::clamp(half * biasR + endPushR, 0.f, float(cv.padR));
         }
         if (engaged && bulgeScale > 0.f && cv.padT > 8) {
-            const float iconCover = dm.peakRisePx + 12.f * dpi;
-            const float minOvalRise = (17.f * dpi * (0.60f + scaleExtra)) * iconFactor;
-            const float clickPop = dm.clickWave * 5.5f * dpi;
-            tgtBulge = std::clamp((std::max(iconCover, minOvalRise) * iconFactor + clickPop) * bulgeScale,
-                                  0.f, std::max(0.f, float(cv.padT) - 10.f * dpi));
+            const float iconCover = dm.peakRisePx + 12.f * dpi * bs * iconFactor;
+            const float minOvalRise = (17.f * dpi * bs * (0.60f + scaleExtra)) * iconFactor;
+            const float clickPop = dm.clickWave * 5.5f * dpi * bs;
+            const float maxBulge = std::min(std::max(0.f, float(cv.padT) - 10.f * dpi * bs), float(s.h) * 0.48f);
+            tgtBulge = std::clamp((std::max(iconCover, minOvalRise) + clickPop) * bulgeScale,
+                                  0.f, maxBulge);
         }
 
-        float tgtOvalX = aimCanvasX;
-        if (dm.hoveredSlot >= 0) {
+        // Release in place. The highlight trails the pointer and must not
+        // pull the shrinking oval back toward the previous icon.
+        float tgtOvalX = overBar ? aimCanvasX : spBulgeX.x;
+        if (dm.hasSlotCenter) {
             tgtOvalX = float(cv.padL) + dm.slotCenterSegX;
         } else if (overBar) {
-            const float startW = std::clamp(dm.pitchPx, 36.f * dpi, float(s.h) * 1.15f);
+            const float startW = (dm.startWidthPx > 0.f) ? dm.startWidthPx : std::min(dm.pitchPx, float(s.h) * 1.25f);
             if (aimSegX < startW) tgtOvalX = float(cv.padL) + startW * 0.5f;
         }
 
@@ -1981,19 +2334,36 @@ public:
         const float kStiff = engaged ? baseK : (baseK * 2.35f);
         const float zeta = engaged ? std::lerp(0.95f, 0.48f, opt.elasticity * 0.01f) : 0.92f;
         const float damping = 2.f * zeta * std::sqrt(kStiff);
+        const float kX = baseK * 8.0f;
+        const float dX = 2.f * 0.94f * std::sqrt(kX);
 
         if (spBulge.x <= 0.05f && tgtBulge > 0.05f) spBulgeX.reset(tgtOvalX);
 
         bool moving = false;
         moving |= spL.step(tgtL, dtSec, kStiff, damping);
         moving |= spR.step(tgtR, dtSec, kStiff, damping);
-        moving |= spBulge.step(tgtBulge, dtSec, kStiff * 1.15f, damping * 0.94f);
-        moving |= spBulgeX.step(tgtOvalX, dtSec, baseK * 2.3f, 2.f * 0.85f * std::sqrt(baseK * 2.3f));
+        moving |= spBulge.step(tgtBulge, dtSec, kStiff * 1.45f, damping * 1.04f);
+        moving |= spBulgeX.step(tgtOvalX, dtSec, kX, dX);
+        if (engaged && tgtBulge > 0.5f) {
+            const float maxLag = std::max(10.f * dpi * bs, dm.pitchPx * 0.22f);
+            if (std::abs(spBulgeX.x - tgtOvalX) > maxLag) {
+                spBulgeX.x = tgtOvalX + std::copysign(maxLag, spBulgeX.x - tgtOvalX);
+                spBulgeX.v *= 0.5f;
+                moving = true;
+            }
+        }
+
+        const float targetAspect = std::lerp(1.55f, 1.95f, engaged ? dm.bridge : 0.f);
+        ovalAspectCur += (targetAspect - ovalAspectCur) * std::clamp(dtSec * 24.f, 0.16f, 0.85f);
+        if (std::abs(targetAspect - ovalAspectCur) < 0.004f) ovalAspectCur = targetAspect;
+        else moving = true;
 
         const float exL = std::clamp(spL.x, 0.f, float(cv.padL));
         const float exR = std::clamp(spR.x, 0.f, float(cv.padR));
         const float bgH = std::clamp(spBulge.x, 0.f, std::max(0.f, float(cv.padT) - 2.f));
-        const bool needCrest = (bgH > 0.20f) && cv.padT > 0 && crestSurface;
+        // liquidSdf still paints a soft shadow above the flat pill at zero
+        // rise. Keep that slice through rest and reuse it on unchanged frames.
+        const bool needCrest = cv.padT > 0 && crestSurface;
 
         // Mirror the shader's end-cap merge weights for SIBTranslucentLayer's window region.
         auto smoothstep01 = [](float e0, float e1, float v) {
@@ -2003,7 +2373,7 @@ public:
         const float leftEdge = float(cv.padL) - exL;
         const float rightEdge = float(cv.padL + s.w) + exR;
         const float rEnd = 0.5f * (float(s.h) + bgH);
-        const float mergeZone = std::max(48.f * dpi, rEnd * 1.35f);
+        const float mergeZone = std::max(48.f * dpi * bs, rEnd * 1.35f);
         const float mergeL = 1.f - smoothstep01(0.f, mergeZone, std::max(0.f, spBulgeX.x - (leftEdge + rEnd)));
         const float mergeR = 1.f - smoothstep01(0.f, mergeZone, std::max(0.f, (rightEdge - rEnd) - spBulgeX.x));
 
@@ -2011,6 +2381,7 @@ public:
             std::abs(exL - lastExL) > 0.02f || std::abs(exR - lastExR) > 0.02f ||
             std::abs(bgH - lastBgH) > 0.02f || std::abs(spBulgeX.x - lastBgX) > 0.05f ||
             std::abs(lightX - lastLightX) > 0.05f || std::abs(strength - lastStrength) > 0.002f ||
+            std::abs(ovalAspectCur - lastAspect) > 0.005f ||
             darkTint != lastDark || sourceReady != lastSrcReady;
 
         const bool lightMoving = (wantGlow != strength) || (std::abs(aimCanvasX - lightX) > 0.4f);
@@ -2033,8 +2404,8 @@ public:
         mp.expandR = exR;
         mp.bulgeH = bgH;
         mp.bulgeX = spBulgeX.x;
-        mp.ovalAspect = 1.55f;
-        mp.smoothK = std::clamp(18.f * dpi, 12.f, 40.f);
+        mp.ovalAspect = ovalAspectCur;
+        mp.smoothK = std::clamp(18.f * dpi * bs, 8.f, 40.f);
         mp.clickWave = dm.clickWave;
 
         lens.render(context.Get(), cv, s, opt, mp, lightX, strength, darkTint, sourceReady);
@@ -2043,7 +2414,7 @@ public:
         CHECK_HR(copySlice(bodySurface.Get(), cv.padT, cv.w, s.h));
         if (needCrest) {
             CHECK_HR(copySlice(crestSurface.Get(), 0, cv.w, cv.padT));
-            showCrest(s, cv, segGeomChanged || resize || cv != canvas);
+            crestVisible = true;
         } else {
             hideCrest();
         }
@@ -2052,6 +2423,7 @@ public:
         renderedValid = true;
         lastExL = exL; lastExR = exR; lastBgH = bgH;
         lastBgX = spBulgeX.x; lastLightX = lightX; lastStrength = strength;
+        lastAspect = ovalAspectCur;
         lastDark = darkTint; lastSrcReady = sourceReady;
 
         current = s;
@@ -2066,6 +2438,10 @@ struct Motion {
     int width{}, height{}, pitch{}, over{};
     float x{}, weight{}, scale{}, radius{}, lift{}, spread{}, bounce{};
     int clicked = -1;
+    int offsetX{};
+    int startOffset{};
+    int segWidth{};
+    int btnWidth{};
     ActiveStyle activeStyle = ActiveStyle::Glow;
     ActiveColor activeColor = ActiveColor::Icon;
     float activeStrength = 0.75f;
@@ -2079,7 +2455,8 @@ struct Pose {
 };
 
 Pose pose(const Motion& m, int k, int half, int top, int bottom) {
-    float center = (k + .5f) * m.pitch;
+    const float bw = (m.btnWidth >= 16 && m.btnWidth <= m.pitch) ? float(m.btnWidth) : float(m.pitch);
+    float center = float(k) * float(m.pitch) + 0.5f * bw;
     float distance = (center - m.x) / m.radius;
     float d = std::abs(distance);
     float wave = d < 1 ? .5f * (1.f + std::cos(3.14159265f * d)) : 0;
@@ -2151,16 +2528,19 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
     Icon icons[128]{};
     if (n < 1 || n > 128) return false;
     const bool customActive = (m.activeStyle != ActiveStyle::Native);
+    const int bw = (m.btnWidth >= 16 && m.btnWidth <= m.pitch) ? m.btnWidth : m.pitch;
     bool found = false;
 
     for (int k = 0; k < n; ++k) {
-        int l = k * m.pitch, r = l + m.pitch;
+        int l = k * m.pitch, r = l + bw;
         // Sample the 4 inner corners of the button slot to measure StartAllBack's
-        // highlight plate without colliding with wide icons.
-        int sxL = std::min(l + 4, r - 1);
-        int sxR = std::max(l, r - 5);
-        int syT = std::min(4, rows - 1);
-        int syB = std::max(0, rows - 5);
+        // highlight plate without colliding with wide icons (scaled for S/M/L/XL/XXL).
+        const int padX = std::clamp(bw / 16, 2, 4);
+        const int padY = std::clamp(rows / 14, 2, 4);
+        int sxL = std::min(l + padX, r - 1);
+        int sxR = std::max(l, r - 1 - padX);
+        int syT = std::min(padY, rows - 1);
+        int syB = std::max(0, rows - 1 - padY);
         uint32_t samples[4] = {
             in[syT * stride + sxL], in[syT * stride + sxR],
             in[syB * stride + sxL], in[syB * stride + sxR]
@@ -2207,15 +2587,16 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
         if (!moved && !(customActive && hasPlate)) continue;
 
         auto& ic = icons[k];
+        const int decompPad = (bw < 44) ? 1 : 2;
         ic.l = l; ic.r = r;
         ic.a = std::max(l, x0 - 1);
         ic.b = std::min(r, x1 + 1);
         ic.t = std::max(0, y0 - 1);
         ic.bt = std::min(rows, y1 + 1);
-        ic.ix0 = std::max(l + 2, x0 - 2);
-        ic.ix1 = std::min(r - 2, x1 + 2);
-        ic.iy0 = std::max(2, y0 - 2);
-        ic.iy1 = std::min(rows - 1, y1 + 2);
+        ic.ix0 = std::max(l + decompPad, x0 - decompPad);
+        ic.ix1 = std::min(r - decompPad, x1 + decompPad);
+        ic.iy0 = std::max(decompPad, y0 - decompPad);
+        ic.iy1 = std::min(rows - 1, y1 + decompPad);
         ic.plateA = hasPlate ? bgAlpha : 0;
         ic.plateB = pB; ic.plateG = pG; ic.plateR = pR;
         ic.hasPlate = hasPlate;
@@ -2231,13 +2612,14 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
 
     // Pass 1: draw custom active/hover highlight behind the icon, clipped to the dock capsule.
     if (customActive && m.activeStyle != ActiveStyle::None && m.activeStrength > 0.01f) {
-        const float dockLeft = -float(m.pitch);
-        const float dockRight = float(w);
+        const float dockLeft = -float(m.startOffset);
+        const float dockRight = float(m.segWidth > m.startOffset ? (m.segWidth - m.startOffset) : w);
         const float dockCx = 0.5f * (dockLeft + dockRight);
         const float dockCy = 0.5f * float(h);
         const float dockHx = 0.5f * (dockRight - dockLeft);
         const float dockHy = 0.5f * float(h);
         const float dockR = std::min(m.dockRadius, std::min(dockHx, dockHy));
+        const float bs = barHeightScale(h, m.dpi);
 
         for (int k = 0; k < n; ++k) {
             const auto& ic = icons[k];
@@ -2288,11 +2670,11 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
                 }
             }
 
-            const float cx = (k + 0.5f) * float(m.pitch) + ic.p.shift;
+            const float cx = float(k) * float(m.pitch) + 0.5f * float(bw) + ic.p.shift;
             const float cy = 0.5f * float(ic.t + ic.bt) - ic.p.lift * 0.55f;
 
             if (m.activeStyle == ActiveStyle::Glow) {
-                const float rx = float(m.pitch) * (0.50f + 0.14f * (ic.p.scale - 1.f));
+                const float rx = float(bw) * (0.50f + 0.14f * (ic.p.scale - 1.f));
                 const float ry = float(rows) * (0.48f + 0.10f * (ic.p.scale - 1.f));
                 const int gx0 = std::max(0, int(std::floor(cx - rx)) - 1);
                 const int gx1 = std::min(w, int(std::ceil(cx + rx)) + 1);
@@ -2339,9 +2721,9 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
                     }
                 }
             } else if (m.activeStyle == ActiveStyle::Pill) {
-                const float hx = std::max(8.f, float(m.pitch) * 0.44f);
+                const float hx = std::max(8.f, float(bw) * 0.44f);
                 const float hy = std::max(8.f, float(rows) * 0.43f);
-                const float pr = std::min(12.f * m.dpi, std::min(hx, hy));
+                const float pr = std::min(12.f * m.dpi * bs, std::min(hx, hy));
                 const float pyCenter = float(rows) * 0.5f;
                 const int px0 = std::max(0, int(std::floor(cx - hx)) - 1);
                 const int px1 = std::min(w, int(std::ceil(cx + hx)) + 1);
@@ -2421,7 +2803,7 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
             continue;
         }
 
-        const float cx = (k + .5f) * m.pitch;
+        const float cx = float(k) * float(m.pitch) + 0.5f * float(bw);
         const float anchor = ic.bt - 1.f;
         const float dest = cx + ic.p.shift;
         int left = std::max(0, int(std::floor(dest + (ic.a - cx) * ic.p.scale)) - 1);
@@ -2450,7 +2832,126 @@ SRWLOCK motionLock = SRWLOCK_INIT;
 Motion published;
 std::atomic<int> clickX{-1};
 std::atomic<bool> stripExcludeCapture{false};
-UINT cleanupMessage{}, ensureZMessage{};
+UINT cleanupMessage{}, metricsMessage{};
+
+struct ListMetrics {
+    int pitch{};
+    int btnWidth{};
+    int width{};
+    int height{};
+    int offsetX{};
+    int startOffset{};
+    int segWidth{};
+    bool valid = false;
+};
+
+constexpr IID kIID_IAccessible = {0x618736e0, 0x3c3d, 0x11cf, {0x81, 0x0c, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
+
+// Queries actual button pitch and bounds on MSTaskListWClass's UI thread so
+// every StartAllBack icon size (XS-XXL) and margin setting maps cleanly even
+// when the Start button width differs from the taskbar button width.
+bool queryListMetrics(HWND hwnd, ListMetrics& out) {
+    out = {};
+    RECT box{}, rc{};
+    POINT first{};
+    HWND tray = GetAncestor(hwnd, GA_ROOT);
+    if (!traySegment(tray, box) || !ClientToScreen(hwnd, &first) ||
+        !GetClientRect(hwnd, &rc)) return false;
+    const int segW = box.right - box.left;
+    const int segH = box.bottom - box.top;
+    if (segH < 16 || segH > 256 || rc.bottom < 16 || rc.bottom > 256 ||
+        std::abs(first.y - box.top) > 4 || rc.bottom > segH + 4) return false;
+
+    ComPtr<IAccessible> acc;
+    if (SUCCEEDED(AccessibleObjectFromWindow(hwnd, OBJID_CLIENT, kIID_IAccessible,
+                  reinterpret_cast<void**>(acc.GetAddressOf()))) && acc) {
+        long childCount = 0;
+        if (SUCCEEDED(acc->get_accChildCount(&childCount)) && childCount > 0) {
+            const long want = std::min<long>(childCount, 128);
+            VARIANT vars[128]{};
+            long got = 0;
+            if (SUCCEEDED(AccessibleChildren(acc.Get(), 0, want, vars, &got)) && got > 0) {
+                struct Btn { int left, width; };
+                Btn btns[128]{};
+                int nBtns = 0;
+                for (long i = 0; i < got; ++i) {
+                    long cl = 0, ct = 0, cw = 0, ch = 0;
+                    HRESULT hr = E_FAIL;
+                    if (vars[i].vt == VT_DISPATCH && vars[i].pdispVal) {
+                        ComPtr<IAccessible> childAcc;
+                        if (SUCCEEDED(vars[i].pdispVal->QueryInterface(kIID_IAccessible,
+                                      reinterpret_cast<void**>(childAcc.GetAddressOf()))) && childAcc) {
+                            VARIANT self{};
+                            self.vt = VT_I4;
+                            self.lVal = CHILDID_SELF;
+                            hr = childAcc->accLocation(&cl, &ct, &cw, &ch, self);
+                        }
+                    } else if (vars[i].vt == VT_I4) {
+                        hr = acc->accLocation(&cl, &ct, &cw, &ch, vars[i]);
+                    }
+                    VariantClear(&vars[i]);
+                    if (SUCCEEDED(hr) && cw >= 16 && cw <= 4 * segH &&
+                        ch >= 16 && ch <= segH + 4 &&
+                        cl >= first.x - 4 && cl + cw <= box.right + 6) {
+                        btns[nBtns++] = {int(cl), int(cw)};
+                    }
+                }
+                if (nBtns >= 1) {
+                    std::sort(btns, btns + nBtns, [](const Btn& a, const Btn& b) {
+                        return a.left < b.left;
+                    });
+                    // Collapse any duplicate accessible entries at the same horizontal slot.
+                    int uniq = 1;
+                    for (int i = 1; i < nBtns; ++i) {
+                        if (btns[i].left - btns[uniq - 1].left > 2) btns[uniq++] = btns[i];
+                    }
+                    nBtns = uniq;
+
+                    int pitch = 0;
+                    if (nBtns >= 2) {
+                        int diffs[128]{};
+                        for (int i = 0; i < nBtns - 1; ++i) diffs[i] = btns[i + 1].left - btns[i].left;
+                        std::sort(diffs, diffs + (nBtns - 1));
+                        pitch = diffs[(nBtns - 1) / 2];
+                    } else {
+                        pitch = btns[0].width;
+                    }
+                    int widths[128]{};
+                    for (int i = 0; i < nBtns; ++i) widths[i] = btns[i].width;
+                    std::sort(widths, widths + nBtns);
+                    const int btnWidth = std::clamp(widths[nBtns / 2], 16, std::max(16, pitch));
+
+                    bool uniform = (pitch >= 16 && pitch <= 4 * segH);
+                    for (int i = 0; uniform && i < nBtns; ++i) {
+                        if (std::abs((btns[i].left - btns[0].left) - i * pitch) > 2) uniform = false;
+                    }
+                    if (uniform) {
+                        const int offsetX = std::max(0, btns[0].left - int(first.x));
+                        const int width = nBtns * pitch;
+                        const int usedSpan = (nBtns - 1) * pitch + btnWidth;
+                        const int startOffset = (int(first.x) + offsetX) - int(box.left);
+                        if (startOffset >= 0 && width >= pitch && offsetX + width <= rc.right &&
+                            startOffset + usedSpan <= segW + 6) {
+                            out = {pitch, btnWidth, width, rc.bottom, offsetX, startOffset, segW, true};
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Fallback when accessibility returns no children (matches Start == button pitch).
+    const int startOffset = int(first.x) - int(box.left);
+    const int remWidth = int(box.right) - int(first.x);
+    if (startOffset >= 16 && startOffset <= 2 * segH && remWidth >= startOffset &&
+        remWidth % startOffset == 0 && remWidth / startOffset <= 128 &&
+        rc.right >= remWidth) {
+        out = {startOffset, startOffset, remWidth, rc.bottom, 0, startOffset, segW, true};
+        return true;
+    }
+    return false;
+}
 
 struct Strip {
     HDC dc{};
@@ -2459,6 +2960,7 @@ struct Strip {
     HWND popup{};
     uint32_t* pixels{};
     int width{}, height{};
+    RECT paintedBounds{};
     bool painting = false;
     bool exclApplied = false;
     void hide() { if (popup && IsWindowVisible(popup)) ShowWindow(popup, SW_HIDE); }
@@ -2469,7 +2971,7 @@ struct Strip {
         if (dib) DeleteObject(dib);
         if (dc) DeleteDC(dc);
         old = nullptr; dc = nullptr; dib = nullptr; pixels = nullptr;
-        width = height = 0; exclApplied = false;
+        width = height = 0; exclApplied = false; paintedBounds = {};
     }
     bool ensure(int w, int h) {
         if (pixels && width == w && height == h) return true;
@@ -2485,18 +2987,12 @@ struct Strip {
         width = w; height = h;
         return true;
     }
-    void ensureAboveTray(HWND tray) {
-        if (!popup || !tray || !IsWindowVisible(popup)) return;
-        bool fellBelowTray = false;
-        int steps = 0;
-        for (HWND w = GetWindow(tray, GW_HWNDNEXT); w && steps < 24; w = GetWindow(w, GW_HWNDNEXT), ++steps) {
-            if (w == popup) { fellBelowTray = true; break; }
-        }
-        if (fellBelowTray) {
-            HWND aboveTray = GetWindow(tray, GW_HWNDPREV);
-            SetWindowPos(popup, aboveTray ? aboveTray : HWND_TOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-        }
+    void showAboveTray(HWND tray) {
+        if (!popup || !tray) return;
+        HWND start = startButton(tray);
+        if (!start || !IsWindowVisible(start) || GetWindow(start, GW_OWNER) != tray) start = nullptr;
+        if (start) keepAbove(start, tray);
+        placeJustAbove(popup, start ? start : tray, true);
     }
     bool update(HWND task, const Motion& m) {
         if (!m.over) { hide(); return true; }
@@ -2505,6 +3001,7 @@ struct Strip {
         if (!ink) { hide(); return true; }
         POINT origin{};
         if (!ClientToScreen(task, &origin) || !IsWindowVisible(task)) return false;
+        origin.x += m.offsetX;
         origin.y -= m.over;
         if (!popup) popup = CreateWindowExW(WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE |
                      WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"STATIC", L"", WS_POPUP,
@@ -2521,17 +3018,76 @@ struct Strip {
         BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
         if (!UpdateLayeredWindow(popup, nullptr, &origin, &size, dc, &src, 0, &bf, ULW_ALPHA))
             return false;
-        if (!IsWindowVisible(popup)) ShowWindow(popup, SW_SHOWNOACTIVATE);
-        ensureAboveTray(GetAncestor(task, GA_ROOT));
+        showAboveTray(GetAncestor(task, GA_ROOT));
         return true;
     }
 } strip;
 
-bool paintList(HWND hwnd, const Motion& m) {
-    RECT rc{};
-    if (!GetClientRect(hwnd, &rc) || rc.bottom != m.height || rc.right < m.width ||
-        !GetUpdateRect(hwnd, nullptr, FALSE) || !strip.ensure(m.width, m.height + m.over)) return false;
-    rc.right = m.width;
+// Position changes can arrive inside WM_PRINTCLIENT or BeginPaint. A sample
+// taken before that transition must never be published for the new layout.
+HANDLE layoutChanged{};
+uint64_t layoutGeneration = 0;  // protected by motionLock
+
+void retireMotion() {
+    AcquireSRWLockExclusive(&motionLock);
+    ++layoutGeneration;
+    published = {};
+    ReleaseSRWLockExclusive(&motionLock);
+    clickX.store(-1);
+    strip.hide();
+    if (!strip.painting) strip.reset();
+}
+
+bool currentLayout(HWND hwnd, const Motion& m, uint64_t generation, RECT* bounds = nullptr) {
+    const int bw = (m.btnWidth >= 16 && m.btnWidth <= m.pitch) ? m.btnWidth : m.pitch;
+    if (m.width <= 0 || m.width > maxWidth || m.height < 16 || m.height > 256 ||
+        m.over < 0 || m.over > 256 || m.offsetX < 0 || m.startOffset < 0 ||
+        m.pitch < 16 || m.pitch > 4 * m.height ||
+        m.width < m.pitch || m.width % m.pitch || m.width / m.pitch > 128) return false;
+    RECT box{}, rc{};
+    POINT first{};
+    HWND tray = GetAncestor(hwnd, GA_ROOT);
+    if (!traySegment(tray, box) || !ClientToScreen(hwnd, &first) ||
+        !GetClientRect(hwnd, &rc)) return false;
+    const int liveSegW = box.right - box.left;
+    const int liveStart = (first.x - box.left) + m.offsetX;
+    const int usedSpan = m.width - m.pitch + bw;
+    if (m.segWidth != liveSegW || m.startOffset != liveStart ||
+        std::abs(first.y - box.top) > 4 || rc.bottom != m.height ||
+        rc.right < m.offsetX + m.width || liveStart + usedSpan > liveSegW + 6)
+        return false;
+    AcquireSRWLockShared(&motionLock);
+    const bool valid = generation == layoutGeneration;
+    ReleaseSRWLockShared(&motionLock);
+    if (valid && bounds) {
+        OffsetRect(&rc, first.x, first.y);
+        *bounds = rc;
+    }
+    return valid;
+}
+
+bool hasIconPixels(const uint32_t* src, int stride, const Motion& m) {
+    // Also reject a uniform opaque clear or RGB garbage with zero alpha.
+    const uint32_t first = src[0];
+    const int rows = m.height - std::max(3, m.height / 16);
+    bool varied = false;
+    int solid = 0;
+    for (int y = 0; y < rows; ++y) {
+        for (int x = 0; x < m.width; ++x) {
+            const uint32_t px = src[size_t(y) * stride + x];
+            varied |= px != first;
+            solid += (px >> 24) >= 125u;
+            if (varied && solid >= 12) return true;
+        }
+    }
+    return false;
+}
+
+bool paintList(HWND hwnd, const Motion& m, uint64_t generation) {
+    if (!currentLayout(hwnd, m, generation) || !GetUpdateRect(hwnd, nullptr, FALSE) ||
+        !strip.ensure(m.width, m.height + m.over)) return false;
+    const int capW = m.offsetX + m.width;
+    RECT rc{0, 0, capW, m.height};
     if (FAILED(BufferedPaintInit())) return false;
     HDC dc = GetDC(hwnd), srcDc = nullptr;
     BP_PAINTPARAMS pp{sizeof(pp), BPPF_ERASE, nullptr, nullptr};
@@ -2540,16 +3096,29 @@ bool paintList(HWND hwnd, const Motion& m) {
     int stride = 0;
     bool done = false;
     if (buf && srcDc && SUCCEEDED(GetBufferedPaintBits(buf, &src, &stride)) &&
-        src && stride >= m.width && stride <= 32768) {
+        src && stride >= capW && stride <= 32768) {
+        // WM_PRINTCLIENT's return value is not an indication of painted pixels.
+        // Clear reused DIB rows, then require real icon bounds in the alpha data.
+        GdiFlush();
+        for (int y = 0; y < m.height; ++y)
+            memset(src + size_t(y) * stride, 0, size_t(capW) * sizeof(*src));
         DefSubclassProc(hwnd, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(srcDc), PRF_CLIENT);
         GdiFlush();
-        if (composeIcons(reinterpret_cast<const uint32_t*>(src), stride, strip.pixels, m) &&
-            strip.update(hwnd, m)) {
+        const auto* pixels = reinterpret_cast<const uint32_t*>(src) + m.offsetX;
+        if (hasIconPixels(pixels, stride, m) && composeIcons(pixels, stride, strip.pixels, m) &&
+            currentLayout(hwnd, m, generation) && strip.update(hwnd, m) &&
+            currentLayout(hwnd, m, generation)) {
             PAINTSTRUCT ps{};
             if (HDC screen = BeginPaint(hwnd, &ps)) {
-                done = BitBlt(screen, 0, 0, m.width, m.height, strip.dc, 0, m.over, SRCCOPY) != FALSE;
+                // BeginPaint can dispatch WM_ERASEBKGND and re-enter layout.
+                RECT bounds{};
+                if (currentLayout(hwnd, m, generation, &bounds)) {
+                    if (m.offsetX > 0) BitBlt(screen, 0, 0, m.offsetX, m.height, srcDc, 0, 0, SRCCOPY);
+                    done = BitBlt(screen, m.offsetX, 0, m.width, m.height, strip.dc, 0, m.over, SRCCOPY) != FALSE;
+                }
+                if (done) strip.paintedBounds = bounds;
                 EndPaint(hwnd, &ps);
-                if (!done) InvalidateRect(hwnd, &rc, TRUE);
+                if (!done) InvalidateRect(hwnd, nullptr, FALSE);
             }
         }
     }
@@ -2561,25 +3130,53 @@ bool paintList(HWND hwnd, const Motion& m) {
 
 LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
     if (msg == cleanupMessage || msg == WM_NCDESTROY) {
-        strip.reset();
+        retireMotion();
         if (msg == cleanupMessage) return 0;
     }
-    if (msg == ensureZMessage) {
-        strip.ensureAboveTray(GetAncestor(hwnd, GA_ROOT));
-        return 0;
+    if (msg == metricsMessage && lp) {
+        return queryListMetrics(hwnd, *reinterpret_cast<ListMetrics*>(lp)) ? 1 : 0;
+    }
+    if (msg == WM_SIZE || msg == WM_WINDOWPOSCHANGED) {
+        // A stack-only move can send a nested WM_SIZE. Only keep a frame
+        // if the list AND live tray still match its last completed paint.
+        if (!strip.painting && strip.pixels && IsWindowVisible(hwnd) &&
+            !(msg == WM_SIZE && wp == SIZE_MINIMIZED) &&
+            !(msg == WM_WINDOWPOSCHANGED && lp &&
+              (reinterpret_cast<const WINDOWPOS*>(lp)->flags & SWP_HIDEWINDOW))) {
+            AcquireSRWLockShared(&motionLock);
+            const auto m = published;
+            const auto generation = layoutGeneration;
+            ReleaseSRWLockShared(&motionLock);
+            RECT bounds{};
+            if (currentLayout(hwnd, m, generation, &bounds) && EqualRect(&bounds, &strip.paintedBounds))
+                return DefSubclassProc(hwnd, msg, wp, lp);
+        }
+        retireMotion();
+        auto result = DefSubclassProc(hwnd, msg, wp, lp);
+        InvalidateRect(hwnd, nullptr, FALSE);
+        if (layoutChanged) SetEvent(layoutChanged);
+        return result;
     }
     if (msg == WM_LBUTTONDOWN) clickX.store(int(short(LOWORD(lp))));
-    if (msg == WM_SHOWWINDOW || msg == WM_WINDOWPOSCHANGED || msg == WM_MOUSELEAVE ||
-        msg == WM_CANCELMODE) strip.hide();
+    if ((msg == WM_SHOWWINDOW && !wp) || msg == WM_CANCELMODE) strip.hide();
+    // Leaving the native rectangle can mean entering the raised icon. Let
+    // the worker ease out and the last nonempty overflow frame retire itself.
+    if (msg == WM_MOUSELEAVE && layoutChanged) SetEvent(layoutChanged);
     if (msg == WM_PAINT && !wp && !strip.painting) {
+        if (!GetUpdateRect(hwnd, nullptr, FALSE)) return DefSubclassProc(hwnd, msg, wp, lp);
         AcquireSRWLockShared(&motionLock);
         auto m = published;
+        auto generation = layoutGeneration;
         ReleaseSRWLockShared(&motionLock);
         if ((m.weight > 0 || (m.width > 0 && m.activeStyle != ActiveStyle::Native)) &&
             !GetPropW(hwnd, L"SabMacDockAnim")) {
             strip.painting = true;
-            bool ok = paintList(hwnd, m);
+            bool ok = paintList(hwnd, m, generation);
             strip.painting = false;
+            AcquireSRWLockShared(&motionLock);
+            const bool retired = generation != layoutGeneration;
+            ReleaseSRWLockShared(&motionLock);
+            if (retired) strip.reset();
             if (ok) return 0;
         }
         strip.hide();
@@ -2587,22 +3184,32 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
+
 class TaskList {
     HWND list{};
     float x = 0, amount = 0;
-    Motion old{};
+    uint64_t sampledGeneration = 0;
+    uint64_t metricsGeneration = UINT64_MAX;
+    RECT metricsSeg{};
+    POINT metricsOrigin{};
+    ListMetrics cachedMetrics{};
     ULONGLONG nextTry = 0, clickedAt = 0, previous = 0, accentPoll = 0;
     uint32_t cachedAccent = 0x60A5FAu;
     int clicked = -1;
     int locateMisses = 0;
     void publish(Motion m) {
-        if (m == old) return;
         AcquireSRWLockExclusive(&motionLock);
-        published = m;
+        const bool stale = m.width && sampledGeneration != layoutGeneration;
+        const bool changed = !stale && m != published;
+        const int left = std::min(published.offsetX, m.offsetX);
+        const int right = std::max(published.offsetX + published.width, m.offsetX + m.width);
+        const int height = std::max(published.height, m.height);
+        if (changed) published = m;
         ReleaseSRWLockExclusive(&motionLock);
-        RECT r{0, 0, std::max(old.width, m.width), std::max(old.height, m.height)};
-        if (list && owned(list)) InvalidateRect(list, &r, FALSE);
-        old = m;
+        if (changed && list && owned(list)) {
+            RECT r{left, 0, right, height};
+            InvalidateRect(list, &r, FALSE);
+        }
     }
     void detach() {
         publish({});
@@ -2612,15 +3219,18 @@ class TaskList {
             InvalidateRect(list, nullptr, TRUE);
         }
         list = nullptr; amount = 0; clicked = -1; locateMisses = 0; clickX.store(-1);
+        cachedMetrics = {}; metricsGeneration = UINT64_MAX; metricsSeg = {}; metricsOrigin = {};
     }
 public:
     ~TaskList() { detach(); }
-    DockMotion sync(const Segment& s, const Options& o, bool revealSettling, DWORD& delay) {
+    DockMotion sync(const Segment& s, const Options& o, Hover hover,
+                    bool revealSettling, DWORD& delay) {
         stripExcludeCapture.store(o.backdrop == BackdropMode::Realtime, std::memory_order_relaxed);
         const bool wantAnim = (o.maxScale > 100);
         const bool wantHighlight = (o.activeStyle != ActiveStyle::Native);
         if (!wantAnim && !wantHighlight) { if (list) detach(); return {}; }
         if (!s.host) {
+            publish({});
             if (list && owned(list) && IsWindow(list) && ++locateMisses < 25) return {};
             if (list) detach();
             return {};
@@ -2644,17 +3254,52 @@ public:
             if (!owned(task) || GetPropW(task, L"SabMacDockAnim") ||
                 !WindhawkUtils::SetWindowSubclassFromAnyThread(task, listProc, 0)) return {};
             list = task;
+            cachedMetrics = {};
+            metricsGeneration = UINT64_MAX;
         }
-        POINT first{}, p{};
+        AcquireSRWLockShared(&motionLock);
+        sampledGeneration = layoutGeneration;
+        ReleaseSRWLockShared(&motionLock);
+        POINT first{};
         if (!ClientToScreen(list, &first)) {
             publish({}); return {};
         }
-        int pitch = first.x - s.screenX, width = s.w - pitch;
-        if (pitch < 24 || pitch > 2 * s.h || width < pitch || width % pitch || width / pitch > 128 ||
-            first.y != s.screenY || GetPropW(list, L"SabMacDockAnim")) {
+        RECT box{};
+        if (!traySegment(tray, box) || box.left != s.screenX || box.top != s.screenY ||
+            box.right - box.left != s.w || box.bottom - box.top != s.h) {
+            publish({});
+            return {};
+        }
+        if (GetPropW(list, L"SabMacDockAnim")) {
+            publish({}); amount = 0; return {};
+        }
+        if (!cachedMetrics.valid || metricsGeneration != sampledGeneration ||
+            !EqualRect(&metricsSeg, &box) || metricsOrigin.x != first.x || metricsOrigin.y != first.y) {
+            ListMetrics lm{};
+            DWORD_PTR res = 0;
+            if (SendMessageTimeoutW(list, metricsMessage, 0, reinterpret_cast<LPARAM>(&lm),
+                                    SMTO_ABORTIFHUNG | SMTO_NORMAL, 50, &res) && res && lm.valid) {
+                cachedMetrics = lm;
+                metricsGeneration = sampledGeneration;
+                metricsSeg = box;
+                metricsOrigin = first;
+            } else {
+                cachedMetrics = {};
+                publish({}); amount = 0; return {};
+            }
+        }
+        const int pitch = cachedMetrics.pitch;
+        const int btnWidth = cachedMetrics.btnWidth;
+        const int width = cachedMetrics.width;
+        const int listH = cachedMetrics.height;
+        const int offsetX = cachedMetrics.offsetX;
+        const int startOffset = cachedMetrics.startOffset;
+        const int segWidth = cachedMetrics.segWidth;
+        if (pitch < 16 || width < pitch || width % pitch || width / pitch > 128) {
             publish({}); amount = 0; return {};
         }
         const float dpi = std::clamp(s.dpi / 96.f, 1.f, 5.f);
+        const float bs = barHeightScale(s.h, dpi);
         if (o.activeColor == ActiveColor::Accent && (!accentPoll || (now - accentPoll) >= 5000)) {
             cachedAccent = readWindowsAccentRgb();
             accentPoll = now;
@@ -2663,17 +3308,18 @@ public:
 
         // Wait for StartAllBack's slide-in animation to finish before raising
         // the overflow popup so magnified icons never detach above a rising bar.
-        const bool on = wantAnim && !revealSettling && GetCursorPos(&p) &&
-                WindowFromPoint(p) == list && ScreenToClient(list, &p) &&
-                p.x >= 0 && p.x < width && p.y >= 0 && p.y < s.h;
+        const int pointerX = hover.x - startOffset;
+        const bool on = wantAnim && !revealSettling && hover.active &&
+                        pointerX >= 0 && pointerX < width;
         int pressed = clickX.exchange(-1);
-        if (wantAnim && !revealSettling && pressed >= 0 && pressed < width && o.bounce) {
-            clicked = pressed / pitch;
+        const int clickRel = pressed - offsetX;
+        if (wantAnim && !revealSettling && pressed >= 0 && clickRel >= 0 && clickRel < width && o.bounce) {
+            clicked = clickRel / pitch;
             clickedAt = now;
         }
         const float dt = float(std::clamp<ULONGLONG>(now - previous, 1, 32)) / 16.67f;
         previous = now;
-        const float dest = on ? 1.f : 0.f, aim = on ? float(p.x) : x;
+        const float dest = on ? 1.f : 0.f, aim = on ? float(pointerX) : x;
         if (revealSettling) {
             amount = 0.f;
             clicked = -1;
@@ -2689,34 +3335,26 @@ public:
             if (t >= 1.f || !on) clicked = -1;
             else {
                 const float env = std::abs(std::sin(t * 5.7f)) * std::pow(1.f - t, 1.6f);
-                bounce = o.bounce * dpi * env;
+                bounce = o.bounce * dpi * bs * env;
                 clickWave = env;
             }
         }
         if (amount != dest || x != aim || clicked >= 0) delay = std::min<DWORD>(delay, 7);
         else delay = std::min<DWORD>(delay, (on || revealSettling) ? 16 : 48);
 
-        int over = on ? std::min(256, int(std::round(o.overflow * dpi))) : 0;
+        // Preserve the overflow allowance through the last eased frame.
+        int over = amount > 0.f ? std::min(256, int(std::round(o.overflow * dpi * bs))) : 0;
         const float scale = wantAnim ? (o.maxScale * 0.01f) : 1.f;
-        const float waveR = o.wave * dpi;
+        const float waveR = o.wave * dpi * bs;
+        const float liftPx = o.lift * dpi * bs;
         if (amount > 0.f || wantHighlight) {
-            publish(Motion{width, s.h, pitch, over, x, amount, scale,
-                    waveR, o.lift * dpi, o.spread * 0.01f, bounce, clicked,
+            publish(Motion{width, listH, pitch, over, x, amount, scale,
+                    waveR, liftPx, o.spread * 0.01f, bounce, clicked,
+                    offsetX, startOffset, segWidth, btnWidth,
                     o.activeStyle, o.activeColor, o.activeStrength * 0.01f,
                     dockR, dpi, cachedAccent});
         } else {
             publish({});
-        }
-
-        // Re-assert Z-order if a taskbar tooltip re-stacked Shell_TrayWnd above strip.popup.
-        if (on && over > 0 && list) {
-            HWND pop = g_stripPopup.load(std::memory_order_relaxed);
-            if (pop && IsWindowVisible(pop)) {
-                int steps = 0;
-                for (HWND w = GetWindow(tray, GW_HWNDNEXT); w && steps < 24; w = GetWindow(w, GW_HWNDNEXT), ++steps) {
-                    if (w == pop) { PostMessageW(list, ensureZMessage, 0, 0); break; }
-                }
-            }
         }
 
         float totalExtra = 0.f, peakWave = 0.f;
@@ -2724,7 +3362,7 @@ public:
         if (amount > 0.f && waveR > 1.f) {
             const float spreadScale = std::clamp(o.spread / 150.f, 0.35f, 1.75f);
             for (int k = 0; k < nBtns; ++k) {
-                const float center = (k + 0.5f) * float(pitch);
+                const float center = float(k) * float(pitch) + 0.5f * float(btnWidth);
                 const float d = std::abs(center - x) / waveR;
                 if (d < 1.f) {
                     const float wv = 0.5f * (1.f + std::cos(3.14159265f * d));
@@ -2733,32 +3371,79 @@ public:
                 }
             }
         }
-        const float iconH = float(s.h) * 0.65f;
+        const float iconH = float(listH) * 0.65f;
         const float peakRise = std::max(0.f, iconH * (scale - 1.f) * amount * peakWave
-                                             + o.lift * dpi * amount * peakWave + bounce * 0.65f - float(s.h) * 0.14f);
+                                             + liftPx * amount * peakWave + bounce * 0.65f - float(listH) * 0.14f);
 
-        int hovSlot = -1;
-        float slotCenterSegX = float(pitch) + x;
-        if (on && nBtns > 0) {
-            hovSlot = std::clamp(int(p.x / pitch), 0, nBtns - 1);
-            Motion curM{width, s.h, pitch, over, x, amount, scale,
-                        waveR, o.lift * dpi, o.spread * 0.01f, bounce, clicked};
-            int approxHalf = std::max(8, int(std::round(pitch * 0.34f)));
-            int approxTop = std::max(2, int(std::round(s.h * 0.17f)));
-            int approxBot = std::max(approxTop + 8, int(std::round(s.h * 0.82f)));
-            Pose hp = pose(curM, hovSlot, approxHalf, approxTop, approxBot);
-            slotCenterSegX = float(pitch) + (float(hovSlot) + 0.5f) * float(pitch) + hp.shift;
+        const bool followSlot = wantAnim && hover.active && !revealSettling;
+        float slotCenterSegX = float(startOffset) + x;
+        float bridge = 0.f;
+        if (followSlot) {
+            Motion curM{width, listH, pitch, over, x, amount, scale,
+                        waveR, liftPx, o.spread * 0.01f, bounce, clicked,
+                        offsetX, startOffset, segWidth, btnWidth};
+            int approxHalf = std::max(6, int(std::round(btnWidth * 0.34f)));
+            int approxTop = std::max(2, int(std::round(listH * 0.17f)));
+            int approxBot = std::max(approxTop + 6, int(std::round(listH * 0.82f)));
+            const bool hasStart = (startOffset >= 16);
+            auto btnCenter = [&](int idx) {
+                Pose hp = pose(curM, idx, approxHalf, approxTop, approxBot);
+                return float(startOffset) + float(idx) * float(pitch) + 0.5f * float(btnWidth) + hp.shift;
+            };
+            // Follow the icon wave's own x while over the task buttons so fast
+            // swipes keep the glass dome locked to the rising icons.
+            const float waveSegX = on ? (float(startOffset) + x)
+                                      : std::lerp(float(hover.x) + 0.5f, float(startOffset) + x, amount * 0.45f);
+            const float moveBlend = on ? std::clamp((std::abs(aim - x) - 4.f) / 18.f, 0.f, 1.f) : 0.f;
+            const float scaleBlend = std::clamp((scale - 1.f) / 0.35f, 0.f, 1.f);
+            if (hasStart) {
+                auto center = [&](int k) {
+                    return k == 0 ? 0.5f * float(startOffset) : btnCenter(k - 1);
+                };
+                float slot = 0.f;
+                const float startMid = 0.5f * float(startOffset);
+                const float firstBtnMid = float(startOffset) + 0.5f * float(btnWidth);
+                if (waveSegX <= firstBtnMid) {
+                    slot = std::clamp((waveSegX - startMid) / std::max(1.f, firstBtnMid - startMid), 0.f, 1.f);
+                } else {
+                    slot = 1.f + std::clamp((waveSegX - firstBtnMid) / float(pitch), 0.f, float(nBtns - 1));
+                }
+                const int a = int(slot), b = std::min(a + 1, nBtns);
+                const float frac = slot - float(a);
+                float t = std::clamp((frac - .12f) / .76f, 0.f, 1.f);
+                t = t * t * (3.f - 2.f * t);
+                const float snapped = std::lerp(center(a), center(b), t);
+                slotCenterSegX = std::lerp(snapped, waveSegX, moveBlend);
+                if (slot >= 1.f && a < nBtns) {
+                    bridge = std::sin(3.14159265f * std::clamp(frac, 0.f, 1.f)) * amount * scaleBlend;
+                }
+            } else {
+                const float firstBtnMid = 0.5f * float(btnWidth);
+                const float slot = std::clamp((waveSegX - float(startOffset) - firstBtnMid) / float(pitch),
+                                              0.f, float(std::max(0, nBtns - 1)));
+                const int a = int(slot), b = std::min(a + 1, std::max(0, nBtns - 1));
+                const float frac = slot - float(a);
+                float t = std::clamp((frac - .12f) / .76f, 0.f, 1.f);
+                t = t * t * (3.f - 2.f * t);
+                const float snapped = std::lerp(btnCenter(a), btnCenter(b), t);
+                slotCenterSegX = std::lerp(snapped, waveSegX, moveBlend);
+                if (a < nBtns - 1) {
+                    bridge = std::sin(3.14159265f * std::clamp(frac, 0.f, 1.f)) * amount * scaleBlend;
+                }
+            }
         }
 
         DockMotion dm{};
-        dm.hoverList = on || amount > 0.01f;
+        dm.hoverList = on || (!hover.active && amount > 0.01f);
         dm.weight = amount;
-        dm.focusX = float(pitch) + x;
+        dm.focusX = float(startOffset) + x;
         dm.extraWidthPx = totalExtra;
         dm.peakRisePx = peakRise;
         dm.pitchPx = float(pitch);
-        dm.hoveredSlot = hovSlot;
+        dm.startWidthPx = float(startOffset);
+        dm.hasSlotCenter = followSlot;
         dm.slotCenterSegX = slotCenterSegX;
+        dm.bridge = bridge;
         dm.clickWave = clickWave;
         return dm;
     }
@@ -2829,15 +3514,18 @@ DWORD WINAPI run(void*) {
         bool wasHidden = false;
         int lastScreenY = 0;
         ULONGLONG revealUntil = 0;
+        int missingFrames = 0;
         for (;;) {
             const ULONGLONG deadline = GetTickCount64() + delay;
             bool stopped = false;
             for (;;) {
                 const ULONGLONG now = GetTickCount64();
                 const DWORD rem = now < deadline ? DWORD(deadline - now) : 0;
-                const DWORD wait = MsgWaitForMultipleObjects(1, &stopEvent, FALSE, rem, QS_ALLINPUT);
+                const HANDLE events[]{stopEvent, layoutChanged};
+                const DWORD wait = MsgWaitForMultipleObjects(2, events, FALSE, rem, QS_ALLINPUT);
                 if (wait == WAIT_OBJECT_0) { stopped = true; break; }
-                if (wait == WAIT_OBJECT_0 + 1) {
+                if (wait == WAIT_OBJECT_0 + 1) break;
+                if (wait == WAIT_OBJECT_0 + 2) {
                     MSG msg{};
                     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
                         TranslateMessage(&msg);
@@ -2856,6 +3544,15 @@ DWORD WINAPI run(void*) {
             ReleaseSRWLockShared(&lock);
             auto s = locate(region);
             const ULONGLONG loopNow = GetTickCount64();
+            // A region can be unavailable briefly between two native layout
+            // writes. Retry without starting the full reveal lock or sending
+            // an empty animation frame. Real hides still clear immediately.
+            if (!s.host && !wasHidden && lastScreenY && missingFrames < 3) {
+                ++missingFrames;
+                delay = 7;
+                continue;
+            }
+            missingFrames = 0;
             if (!s.host || s.hidden) {
                 wasHidden = true;
                 revealUntil = 0;
@@ -2869,9 +3566,10 @@ DWORD WINAPI run(void*) {
             const bool revealSettling = (revealUntil != 0 && loopNow < revealUntil);
 
             DWORD nextDelay = 75;
-            auto dm = tasks.sync(s, options, revealSettling, nextDelay);
+            const auto hover = glass.sampleHover(s, options, revealSettling, loopNow);
+            auto dm = tasks.sync(s, options, hover, revealSettling, nextDelay);
             DWORD glassDelay = 75;
-            auto hr = glass.frame(s, options, dm, revealSettling, glassDelay);
+            auto hr = glass.frame(s, options, dm, hover, revealSettling, glassDelay);
             if (FAILED(hr)) {
                 if (hr != previous) Wh_Log(L"Glass failed: %08X", unsigned(hr));
                 glass.clear();
@@ -2880,6 +3578,7 @@ DWORD WINAPI run(void*) {
                 if (hr == S_OK && previous != S_OK) {
                     Wh_Log(L"Active on %dx%d segment", s.w, s.h);
                 }
+                glass.submitLayer(s);
                 delay = std::min(nextDelay, glassDelay);
             }
             if (hr != S_FALSE || !s.host) previous = hr;
@@ -2893,13 +3592,23 @@ DWORD WINAPI run(void*) {
 
 BOOL Wh_ModInit() {
     cleanupMessage = RegisterWindowMessageW(L"SABLiquidGlass.ClearMotion");
-    ensureZMessage = RegisterWindowMessageW(L"SABLiquidGlass.EnsureZ");
-    if (!cleanupMessage || !ensureZMessage) return FALSE;
+    metricsMessage = RegisterWindowMessageW(L"SABLiquidGlass.ListMetrics");
+    layerOpen = RegisterWindowMessageW(L"SABLiquidGlass.LayerOpen");
+    layerUpdate = RegisterWindowMessageW(L"SABLiquidGlass.LayerUpdate");
+    layerClose = RegisterWindowMessageW(L"SABLiquidGlass.LayerClose");
+    if (!cleanupMessage || !metricsMessage || !layerOpen || !layerUpdate || !layerClose) return FALSE;
     load();
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!stopEvent) return FALSE;
+    layoutChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!layoutChanged) { CloseHandle(stopEvent); stopEvent = nullptr; return FALSE; }
     worker = CreateThread(nullptr, 0, run, nullptr, 0, nullptr);
-    if (!worker) { CloseHandle(stopEvent); stopEvent = nullptr; return FALSE; }
+    if (!worker) {
+        CloseHandle(layoutChanged);
+        CloseHandle(stopEvent);
+        layoutChanged = stopEvent = nullptr;
+        return FALSE;
+    }
     return TRUE;
 }
 void Wh_ModSettingsChanged() { load(); }
@@ -2908,6 +3617,8 @@ void Wh_ModUninit() {
     SetEvent(stopEvent);
     WaitForSingleObject(worker, INFINITE);
     CloseHandle(worker);
+    CloseHandle(layoutChanged);
+    layoutChanged = nullptr;
     CloseHandle(stopEvent);
     worker = stopEvent = nullptr;
 }
