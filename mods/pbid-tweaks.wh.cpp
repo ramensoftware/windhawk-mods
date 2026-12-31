@@ -2,7 +2,7 @@
 // @id              pbid-tweaks
 // @name            Skins & Tools for Power BI
 // @description     Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs
-// @version         1.10.2
+// @version         1.10.3
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -24194,8 +24194,7 @@ static std::mutex g_pushLock;
 static std::vector<HWND> g_pushList;
 static LRESULT CALLBACK PushWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR);
 // The hand-over window's code is a comctl32 subclass. comctl32 is loaded by name, as ole32 is for
-// the Save dialog, and kept loaded: a window left at a disable keeps comctl32's procedure until
-// RetargetPushWindowsLeft hands it to DefWindowProcW.
+// the Save dialog, and kept loaded (Power BI has it loaded anyway).
 struct SubclassApi {
     BOOL(WINAPI* set)(HWND, SUBCLASSPROC, UINT_PTR, DWORD_PTR) = nullptr;
     BOOL(WINAPI* remove)(HWND, SUBCLASSPROC, UINT_PTR) = nullptr;
@@ -24424,7 +24423,15 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
 static DWORD WINAPI ProjectWorker(void*);
 static void StoreReset();
 
+// The message a disable's work is sent with (RunOnWindowThread). Registered before anything is
+// made: without it no hand-over window could be taken down at a disable, so the mod does not start.
+static UINT g_workMsg;
 BOOL Wh_ModInit() {
+    g_workMsg = RegisterWindowMessageW(L"pbid-tweaks: run on the web view thread");
+    if (!g_workMsg) {
+        Wh_Log(L"init: the disable message could not be registered; the mod does not start");
+        return FALSE;
+    }
     // A fresh image starts with these false; they are set here all the same, so a start never
     // depends on how an earlier copy of the mod ended.
     g_unloading = false;
@@ -24508,7 +24515,6 @@ struct ThreadWork {
     void* arg;
     bool ran;
 };
-static UINT g_workMsg;
 static LRESULT CALLBACK WorkHook(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION) {
         const CWPSTRUCT* m = reinterpret_cast<const CWPSTRUCT*>(lParam);
@@ -24521,18 +24527,21 @@ static LRESULT CALLBACK WorkHook(int code, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 // True only when the work really ran: a window destroyed after it was found takes the message
-// with it, and SendMessage then returns without the hook ever seeing it.
+// with it, and SendMessage then returns without the hook ever seeing it. Sent to one of this
+// mod's hand-over windows, the work also runs without the hook: PushWndProc runs a work message
+// the hook has not, so a thread the hook cannot be set on still has its page undone and its
+// window destroyed.
+static bool IsPushWindowOf(HWND window, DWORD thread);
 static bool RunOnWindowThread(HWND window, void (*fn)(void*), void* arg) {
     DWORD thread = GetWindowThreadProcessId(window, nullptr);
     if (!thread) return false;
     if (thread == GetCurrentThreadId()) { fn(arg); return true; }
-    if (!g_workMsg) g_workMsg = RegisterWindowMessageW(L"pbid-tweaks: run on the web view thread");
     if (!g_workMsg) return false;
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, WorkHook, nullptr, thread);
-    if (!hook) return false;
+    if (!hook && !IsPushWindowOf(window, thread)) return false;
     ThreadWork work{fn, arg, false};
     SendMessageW(window, g_workMsg, 0, reinterpret_cast<LPARAM>(&work));
-    UnhookWindowsHookEx(hook);
+    if (hook) UnhookWindowsHookEx(hook);
     return work.ran;
 }
 
@@ -26854,6 +26863,16 @@ struct ProjectWork {
     std::shared_ptr<const std::wstring> script, push;
 };
 static LRESULT CALLBACK PushWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR) {
+    // A disable's work the thread hook did not run (it could not be set): run here. TakeBack
+    // destroys this window from inside its own procedure, which comctl32 allows.
+    if (g_workMsg && msg == g_workMsg) {
+        auto* work = reinterpret_cast<ThreadWork*>(lp);
+        if (!work->ran) {
+            work->fn(work->arg);
+            work->ran = true;
+        }
+        return 0;
+    }
     if (msg == WM_NCDESTROY) {
         Subclass().remove(w, PushWndProc, id);
         Polling(w, true, false);
@@ -27341,21 +27360,14 @@ void Wh_ModBeforeUninit() {
     Wh_Log(L"before uninit: script taken back out of %d of %d web views", done, (int)tracked.size());
 }
 
-// A hand-over window Wh_ModBeforeUninit could not reach: its thread is still running, but the
-// thread hook could not be set on it. Its procedure goes back to the system's DefWindowProcW
-// (allowed from any thread of the same process), so no message can reach this module's code once
-// the image is gone. RemoveWindowSubclass works only on the window's own thread, and
-// RemoveWindowSubclassFromAnyThread waits for that thread to answer a sent message, so this
-// replaces comctl32's procedure (the subclass record it leaves is a few bytes). Hand-overs still queued for it stay in the queue unread, a few bytes each.
-static long RetargetPushWindowsLeft() {
+// Hand-over windows still there at unload. Wh_ModBeforeUninit destroys every one it reaches,
+// through the thread hook or the window's own procedure, so one can be left only when its thread
+// never answered; it is logged, since a message to it after the unload would find no code.
+static long PushWindowsLeft() {
     std::lock_guard<std::mutex> lock(g_pushLock);
     long n = 0;
     wchar_t cls[64];
-    for (HWND h : g_pushList) {
-        if (!IsWindow(h) || !GetClassNameW(h, cls, 64) || wcscmp(cls, kPushClass) != 0) continue;
-        SetWindowLongPtrW(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(DefWindowProcW));
-        n++;
-    }
+    for (HWND h : g_pushList) if (IsWindow(h) && GetClassNameW(h, cls, 64) && wcscmp(cls, kPushClass) == 0) n++;
     g_pushList.clear();
     return n;
 }
@@ -27372,7 +27384,7 @@ static long RetargetPushWindowsLeft() {
 // delivered in two minutes, or a file open that has not returned in two minutes, is taken to be one
 // that will not come back, and that is the trade-off accepted here.
 void Wh_ModUninit() {
-    long windows = RetargetPushWindowsLeft();
+    long windows = PushWindowsLeft();
     for (int i = 0; i < 2400 && (g_liveHandlers > 0 || g_hookCalls > 0); i++) Sleep(50);
     long live = g_liveHandlers.load(), calls = g_hookCalls.load();
     if (live > 0 || calls > 0) Wh_Log(L"uninit: %ld handler(s) and %ld hook call(s) still held after two minutes; unloading anyway", live, calls);
@@ -27384,5 +27396,5 @@ void Wh_ModUninit() {
     UnregisterClassW(kPushClass, self);
     // Closed only once no hook call is left that could still set it; otherwise it is left open.
     if (g_wake && calls == 0) { CloseHandle(g_wake); g_wake = nullptr; }
-    Wh_Log(L"uninit: %ld handler(s), %ld hook call(s) still held; %ld hand-over window(s) given back to the system", live, calls, windows);
+    Wh_Log(L"uninit: %ld handler(s), %ld hook call(s) still held; %ld hand-over window(s) left", live, calls, windows);
 }
