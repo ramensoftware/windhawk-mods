@@ -21,12 +21,12 @@ Want to go all the way? Switch on the Apple logo, Finder and App Store names,
 Mac key symbols and glass desktop icons in the settings. No one has to know it is Windows.
 
 ## How it differs from Mac OS 27 Finder Bar
-[Mac OS 27 Finder Bar](https://windhawk.net/mods/mac-os-27-finder-bar) is also a
-macOS-style menu bar. It offers several languages and much more to customize. This
-mod is written separately and puts its effort into looking and moving like a real
-Mac. It also has Mac-style desktop icons and desktop right-click menus, file and text
-exchange with LocalSend, and a burn-in guard for OLED screens. Use one of the two,
-not both at once.
+[Mac OS 27 Finder Bar](https://windhawk.net/mods/mac-os-27-finder-bar) is another
+macOS-style menu bar with multi-language support and extensive customization options.
+**Mac Menu Bar** is an independent implementation focused on matching macOS's
+Liquid Glass look and animations, a drag-and-drop resizable Control Center, optional
+Mac-style glass desktop icons and desktop context menus, LocalSend file/text
+exchange, and an OLED burn-in guard. Use one of the two, not both at once.
 
 ## Glass desktop icons
 Off by default; switch on "Mac-style desktop icons" in the settings. Nothing has to be
