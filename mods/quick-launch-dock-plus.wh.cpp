@@ -8,7 +8,7 @@
 // @author          tuaa-zho
 // @github          https://github.com/tuaa-zho
 // @include         windhawk.exe
-// @compilerOptions -lshell32 -lcomdlg32 -lgdi32 -luser32 -lole32 -loleaut32 -ldwmapi -lcomctl32 -ladvapi32
+// @compilerOptions -lshell32 -lcomdlg32 -lgdi32 -luser32 -lole32 -loleaut32 -ldwmapi -lcomctl32 -ladvapi32 -lshcore
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -19,6 +19,13 @@
 Pin a folder at the top of the screen, open it from the left, then move it to the
 first slot from the right. Every enabled edge shows the same shortcuts, in the
 same order, with the same custom icons.
+
+**Which dock fits your workflow?** [Quick Launch Dock](https://windhawk.net/mods/quick-launch-dock)
+lets each edge hold a different set of shortcuts. Choose Plus when you want to
+reach the same launcher from whichever edge is closest. Each icon is decoded
+once and shared across views. Moving a shortcut changes its position everywhere.
+
+![Genie opening and hover magnification with sample icons](https://raw.githubusercontent.com/tuaa-zho/windhawk-mods/1e19716b689752040a0ed1f52d629f824861a9b9/quick-launch-dock-plus.gif)
 
 ## Get started
 1. Move the pointer to the small handle at the top centre of your primary display.
@@ -36,7 +43,7 @@ same order, with the same custom icons.
   Turn off **Hover magnification** to keep the opening animation alone, or turn
   off **Animations** for immediate transitions.
 - The trigger follows the Windows work area. With a bottom taskbar, the lower
-  dock appears just above it. Only the primary monitor is supported.
+  dock appears just above it. Only the primary monitor is supported. The dock follows changes to its display scale.
 - **Hide in full screen** hides the dock when the foreground window covers the
   primary display. Dragging from an elevated app may be blocked by Windows.
 - The dock runs in a dedicated Windhawk process. When using a custom process
@@ -61,6 +68,10 @@ sampling, and English and Simplified Chinese controls.
 顶部添加的文件夹，左侧也能打开。在右侧把它拖到第一位，其他方向会一起更新。
 四边共用一套快捷方式、排列和自定义图标。
 
+**如何选择？** 原版 Quick Launch Dock 适合按屏幕边缘分组存放快捷方式。
+增强版适合从离鼠标最近的一侧打开同一套应用。各边共用解码后的图标，
+在任意一边调整顺序，其他边同步更新。
+
 ## 第一次使用
 1. 把鼠标移到主屏幕顶部中间的小横条上，展开收纳栏。
 2. 拖入快捷方式、文件或文件夹。也可以单击 **+** 选择程序，右键单击 **+** 添加网址或粘贴路径。
@@ -72,7 +83,7 @@ sampling, and English and Simplified Chinese controls.
 - 可添加的数量按工作区短边计算，方便切换方向。启用悬停放大时会保留最小间距。分辨率降低后，若图标放不下，可调小图标或间距。
 - 默认采用神灯展开。图标围绕固定中心缩放。关闭 **悬停放大** 可单独保留展开动画。
   关闭 **动画** 后，状态直接切换。
-- 收纳栏沿主显示器的工作区边缘显示。任务栏在底部时，下方收纳栏会出现在任务栏上方。
+- 收纳栏沿主显示器的工作区边缘显示。任务栏在底部时，下方收纳栏会出现在任务栏上方。切换主屏或更改显示缩放时，图标和触发范围会自动调整。
 - **全屏时隐藏** 会在前台窗口覆盖整个主屏幕时隐藏收纳栏。
   Windows 可能阻止从以管理员身份运行的程序拖入文件。
 - 模块由 Windhawk 独立进程运行。如果设置了进程白名单，请允许 Windhawk 的工具宿主。
@@ -283,6 +294,7 @@ SOFTWARE.
 #include <windhawk_tool_mod.h>
 #endif
 
+#include <shellscalingapi.h>
 #include <windows.h>
 
 #include <commctrl.h>
@@ -301,6 +313,7 @@ SOFTWARE.
 
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -402,7 +415,8 @@ static struct {
         return false;
 
 static bool GpInit() {
-    Gp.mod = LoadLibraryW(L"gdiplus.dll");
+    Gp.mod =
+        LoadLibraryExW(L"gdiplus.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!Gp.mod)
         return false;
     GP_LOAD(Startup, "GdiplusStartup");
@@ -484,19 +498,41 @@ static float LinearT(float p) {
     return std::clamp(-logf(1.0f - p) / 5.4f, 0.0f, 1.0f);
 }
 
-struct Item {
-    std::wstring path;
-    std::wstring name;
+// Only the UI thread accesses the model. Panels share the decoded images,
+// while their position, hover, press and animation state stay independent.
+struct IconImages {
     void* img = nullptr;
     void* imgBig = nullptr;
     int sampleSide = 0;
     std::vector<UINT32> sample;
+    IconImages() = default;
+    IconImages(const IconImages&) = delete;
+    IconImages& operator=(const IconImages&) = delete;
+    ~IconImages() {
+        if (img)
+            Gp.DisposeImage(img);
+        if (imgBig)
+            Gp.DisposeImage(imgBig);
+    }
+};
+
+struct Shortcut {
+    std::wstring path;
+    std::wstring name;
     std::wstring iconPath;
+    std::wstring exeKey;
+    std::wstring exeName;
+    std::shared_ptr<const IconImages> images;
+};
+
+// Last successfully saved state, also used for rollback and newly enabled
+// edges.
+static std::vector<Shortcut> g_shortcuts;
+
+struct Item : Shortcut {
     float pos = 0;
     float hover = 0;
     float appear = 1;
-    std::wstring exeKey;
-    std::wstring exeName;
     bool running = false;
     float runA = 0;
     float wave = 0;
@@ -691,6 +727,28 @@ static PCWSTR Tr(PCWSTR en, PCWSTR ru, PCWSTR zh) {
 
 static HMONITOR PrimaryMon() {
     return MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+}
+
+// The tool runs per-monitor aware. System DPI can stay at the sign-in value
+// after the user changes the primary monitor or its scale.
+static int PrimaryDpi() {
+    UINT x = 0, y = 0;
+    if (SUCCEEDED(GetDpiForMonitor(PrimaryMon(), MDT_EFFECTIVE_DPI, &x, &y)) &&
+        x)
+        return static_cast<int>(x);
+    return g_dpi;
+}
+
+static bool g_dpiReloadPending = false;
+
+static void OnDisplayChanged() {
+    // Keep using the old metrics until the controller can update every view
+    // together. WM_DPICHANGED can arrive during a drag or a modal dialog.
+    if (!g_dpiReloadPending && PrimaryDpi() != g_dpi) {
+        if (HWND ctrl = g_ctrl.load()) {
+            g_dpiReloadPending = PostMessageW(ctrl, WM_RELOAD, 0, 0) != FALSE;
+        }
+    }
 }
 
 static RECT WorkArea() {
@@ -960,19 +1018,6 @@ static void* ScaleTo(void* src, int dst) {
     return res;
 }
 
-static void FreeImg(Item& it) {
-    it.sample.clear();
-    it.sampleSide = 0;
-    if (it.img) {
-        Gp.DisposeImage(it.img);
-        it.img = nullptr;
-    }
-    if (it.imgBig) {
-        Gp.DisposeImage(it.imgBig);
-        it.imgBig = nullptr;
-    }
-}
-
 static void* BitmapFromHicon(HICON h, std::vector<UINT32>& pix) {
     ICONINFO ii{};
     if (!GetIconInfo(h, &ii))
@@ -1198,33 +1243,6 @@ static HICON LoadLinkIcon(const std::wstring& lnk) {
     return result;
 }
 
-static std::wstring LinkTarget(const std::wstring& lnk) {
-    std::wstring out;
-    IShellLinkW* psl = nullptr;
-    if (FAILED(CoCreateInstance(kCLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
-                                kIID_IShellLinkW, (void**)&psl)) ||
-        !psl) {
-        return out;
-    }
-    IPersistFile* ppf = nullptr;
-    if (SUCCEEDED(psl->QueryInterface(kIID_IPersistFile, (void**)&ppf)) &&
-        ppf) {
-        if (SUCCEEDED(ppf->Load(lnk.c_str(), STGM_READ))) {
-            wchar_t raw[MAX_PATH * 2] = L"";
-            if (SUCCEEDED(
-                    psl->GetPath(raw, ARRAYSIZE(raw), nullptr, SLGP_RAWPATH)) &&
-                raw[0]) {
-                wchar_t exp[MAX_PATH * 2];
-                DWORD n = ExpandEnvironmentStringsW(raw, exp, ARRAYSIZE(exp));
-                out = (n && n <= ARRAYSIZE(exp)) ? exp : raw;
-            }
-        }
-        ppf->Release();
-    }
-    psl->Release();
-    return out;
-}
-
 static std::wstring LowerStr(std::wstring s) {
     for (auto& c : s)
         c = (wchar_t)towlower(c);
@@ -1236,7 +1254,7 @@ static bool IsUrl(const std::wstring& s) {
            _wcsnicmp(s.c_str(), L"https://", 8) == 0;
 }
 
-static void ComputeExeKey(Item& it) {
+static void ComputeExeKey(Shortcut& it) {
     it.exeKey.clear();
     it.exeName.clear();
     if (IsUrl(it.path))
@@ -1244,7 +1262,7 @@ static void ComputeExeKey(Item& it) {
     std::wstring target = it.path;
     size_t n = target.size();
     if (n >= 4 && _wcsicmp(target.c_str() + n - 4, L".lnk") == 0)
-        target = LinkTarget(target);
+        target = ResolveShortcutTarget(target);
     n = target.size();
     if (n < 4 || _wcsicmp(target.c_str() + n - 4, L".exe") != 0)
         return;
@@ -1516,8 +1534,9 @@ static void* LoadImageFileSquare(const std::wstring& file) {
     return src;
 }
 
-static void LoadImages(Item& it) {
-    FreeImg(it);
+static void LoadImages(Shortcut& it) {
+    auto images = std::make_shared<IconImages>();
+    it.images = images;
     ComputeExeKey(it);
     void* src = nullptr;
     HICON h = nullptr;
@@ -1550,26 +1569,27 @@ static void LoadImages(Item& it) {
         }
     }
 
-    it.img = ScaleTo(src, IconPx());
-    it.imgBig = ScaleTo(src, BigPx());
-    if (it.imgBig && g_cfg.magnify && g_cfg.style == 4) {
+    images->img = ScaleTo(src, IconPx());
+    images->imgBig = ScaleTo(src, BigPx());
+    if (images->imgBig && g_cfg.magnify && g_cfg.style == 4) {
         int n = BigPx();
-        it.sample.assign(size_t(n) * n, 0);
+        images->sample.assign(size_t(n) * n, 0);
         void *bitmap = nullptr, *ctx = nullptr;
         if (Gp.CreateBitmapFromScan0(n, n, n * 4, 0x000E200B,
-                                     (BYTE*)it.sample.data(), &bitmap) == 0 &&
+                                     (BYTE*)images->sample.data(),
+                                     &bitmap) == 0 &&
             bitmap) {
             if (Gp.GetImageGraphicsContext(bitmap, &ctx) == 0 && ctx) {
-                if (Gp.DrawImageRect(ctx, it.imgBig, 0, 0, (float)n,
+                if (Gp.DrawImageRect(ctx, images->imgBig, 0, 0, (float)n,
                                      (float)n) == 0)
-                    it.sampleSide = n;
+                    images->sampleSide = n;
                 Gp.DeleteGraphics(ctx);
             }
             Gp.DisposeImage(bitmap);
         }
     }
-    if (!it.img && !it.imgBig && pix.empty()) {
-        it.img = src;
+    if (!images->img && !images->imgBig && pix.empty()) {
+        images->img = src;
     } else {
         Gp.DisposeImage(src);
     }
@@ -1592,9 +1612,19 @@ static std::wstring TitleOf(const std::wstring& p) {
     return pos == std::wstring::npos ? p : p.substr(pos + 1);
 }
 
-static void ReloadIcons() {
-    for (auto& it : P->items)
-        LoadImages(it);
+static void SyncFromModel() {
+    P->items.clear();
+    P->items.reserve(g_shortcuts.size());
+    for (const auto& shortcut : g_shortcuts) {
+        Item item{shortcut};
+        item.pos = static_cast<float>(P->items.size());
+        P->items.push_back(std::move(item));
+    }
+    P->plus = {};
+    P->plus.pos = static_cast<float>(P->items.size());
+    P->hover = P->pressIdx = -1;
+    P->mouseY = -1;
+    P->magAmt = 0;
 }
 
 static std::wstring ItemsKey() {
@@ -1645,12 +1675,14 @@ static bool SaveItems() {
         if (data.size() >= kStorageChars)
             return false;
     }
-    return Wh_SetStringValue(ItemsKey().c_str(), data.c_str()) != FALSE;
+    if (!Wh_SetStringValue(ItemsKey().c_str(), data.c_str()))
+        return false;
+    // Copy only the Shortcut base, never a panel's temporary animation state.
+    g_shortcuts.assign(P->items.begin(), P->items.end());
+    return true;
 }
 static void LoadItems() {
-    for (auto& it : P->items)
-        FreeImg(it);
-    P->items.clear();
+    g_shortcuts.clear();
 
     std::vector<wchar_t> buf(kStorageChars, 0);
     Wh_GetStringValue(ItemsKey().c_str(), buf.data(), buf.size());
@@ -1664,19 +1696,16 @@ static void LoadItems() {
         size_t sep = entry.find(L'\t');
         std::wstring p = entry.substr(0, sep);
         if (!p.empty()) {
-            Item it;
+            Shortcut it;
             it.path = p;
             it.name = TitleOf(p);
             if (sep != std::wstring::npos)
                 it.iconPath = entry.substr(sep + 1);
             LoadImages(it);
-            it.pos = (float)P->items.size();
-            P->items.push_back(std::move(it));
+            g_shortcuts.push_back(std::move(it));
         }
         pos = e + 1;
     }
-    P->plus.pos = (float)P->items.size();
-    P->plus.hover = 0;
 }
 
 static void UpdateTooltips() {
@@ -1916,7 +1945,10 @@ static void FillRound(void* g,
 
 // Scale around one fixed pixel centre. The destination bounds never round
 // the left and right edges of an icon independently. Pixels are premultiplied.
-static bool DrawSteadyIcon(const Item& item, float cx, float cy, float size) {
+static bool DrawSteadyIcon(const IconImages& item,
+                           float cx,
+                           float cy,
+                           float size) {
     int n = item.sampleSide;
     if (!P->pixels || n < 2 || size < 2 || item.sample.size() != size_t(n) * n)
         return false;
@@ -2377,11 +2409,7 @@ static void Render() {
             if (!isPlus && i < nItems) {
                 float pa = P->items[i].pressA;
                 if (pa > 0.001f) {
-                    bool down = P->pressIdx == i && !g_dragActive;
-                    float bounce = (!down && pa < 0.999f)
-                                       ? 0.0f * sinf(3.14159265f * (1.0f - pa))
-                                       : 0.0f;
-                    scale *= 1.0f - 0.12f * pa + bounce;
+                    scale *= 1.0f - 0.12f * pa;
                 }
             }
 
@@ -2403,16 +2431,16 @@ static void Render() {
             } else {
                 float sz = px * scale;
 
-                void* im = (g_cfg.magnify && P->items[i].imgBig)
-                               ? P->items[i].imgBig
-                               : P->items[i].img;
+                const auto& images = *P->items[i].images;
+                void* im = (g_cfg.magnify && images.imgBig) ? images.imgBig
+                                                            : images.img;
                 if (!im)
-                    im = P->items[i].imgBig;
+                    im = images.imgBig;
                 float szA = sz * aspX, szB = sz * aspY;
                 float dw = horiz ? szB : szA, dh = horiz ? szA : szB;
                 if (std::min(dw, dh) >= 2.0f && im) {
                     if (!genie || !g_cfg.magnify ||
-                        !DrawSteadyIcon(P->items[i], pcx, pcy, dw))
+                        !DrawSteadyIcon(images, pcx, pcy, dw))
                         Gp.DrawImageRect(g, im, pcx - dw / 2, pcy - dh / 2, dw,
                                          dh);
                 }
@@ -2705,10 +2733,7 @@ static bool AddUrl(const std::wstring& raw) {
 
 static void Commit() {
     if (!SaveItems()) {
-        LoadItems();
-        P->hover = -1;
-        P->mouseY = -1;
-        P->magAmt = 0;
+        SyncFromModel();
         Relayout();
         Msg(Tr(L"Could not save the dock. Check storage or try shorter paths.",
                L"Не удалось сохранить панель. Проверьте хранилище или "
@@ -2717,18 +2742,13 @@ static void Commit() {
         return;
     }
     Relayout();
-    // One authoritative list, one independent set of drawing handles per panel.
+    // Reordering does not re-read storage or decode any icons.
     Panel* source = P;
     for (Panel* peer : g_panels) {
         if (peer == source || !peer->hwnd)
             continue;
         PanelScope scope(peer);
-        P->hover = -1;
-        P->mouseY = -1;
-        P->magAmt = 0;
-        P->pressIdx = -1;
-        P->plus.wave = 0;
-        LoadItems();
+        SyncFromModel();
         Relayout();
     }
 }
@@ -3244,7 +3264,7 @@ static void ShowMenu(POINT sp, int idx) {
             Commit();
             break;
         case ID_REMOVE:
-            FreeImg(P->items[idx]);
+
             P->items.erase(P->items.begin() + idx);
             P->hover = -1;
             Commit();
@@ -3615,8 +3635,12 @@ static LRESULT PanelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_DISPLAYCHANGE:
+        case WM_DPICHANGED:
+            OnDisplayChanged();
+            Relayout();
+            return 0;
         case WM_SETTINGCHANGE:
-            if (msg == WM_SETTINGCHANGE && g_cfg.followTheme && lp &&
+            if (g_cfg.followTheme && lp &&
                 wcscmp((LPCWSTR)lp, L"ImmersiveColorSet") == 0) {
                 HWND c = g_ctrl.load();
                 if (c)
@@ -3652,14 +3676,12 @@ static Panel* CreatePanel(int edge) {
     pn->atMax = edge == 0 || edge == 3;
 
     PanelScope scope(pn);
-    LoadItems();
+    SyncFromModel();
     HWND hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_ACCEPTFILES,
         kClass, L"QuickLaunchDockPlus", WS_POPUP, 0, 0, 10, 10, nullptr,
         nullptr, GetModuleHandleW(nullptr), pn);
     if (!hwnd) {
-        for (auto& it : pn->items)
-            FreeImg(it);
         delete pn;
         return nullptr;
     }
@@ -3681,8 +3703,7 @@ static void DestroyPanel(Panel* pn) {
         if (pn->hwnd)
             DestroyWindow(pn->hwnd);
         pn->hwnd = nullptr;
-        for (auto& it : pn->items)
-            FreeImg(it);
+
         pn->items.clear();
         FreeDib();
     }
@@ -3707,15 +3728,11 @@ static void SyncPanels() {
 }
 
 static void ReloadPanels() {
+    for (auto& shortcut : g_shortcuts)
+        LoadImages(shortcut);
     for (Panel* pn : std::vector<Panel*>(g_panels)) {
         PanelScope scope(pn);
-        P->hover = -1;
-        P->magAmt = 0;
-        P->plus.wave = 0;
-        P->mouseY = -1;
-        for (auto& item : P->items)
-            item.wave = 0;
-        ReloadIcons();
+        SyncFromModel();
         if (!g_cfg.autoHide)
             P->expanded = true;
         FreeDib();
@@ -3735,6 +3752,10 @@ static LRESULT CALLBACK CtrlProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             SetTimer(hwnd, kCtlRetryTimer, 300, nullptr);
             return 0;
         }
+        g_dpiReloadPending = false;
+        int dpi = PrimaryDpi();
+        bool dpiChanged = dpi != g_dpi;
+        g_dpi = dpi;
         bool previousSingle = g_cfg.single;
         LoadSettings();
         if (g_cfg.showRunning)
@@ -3744,8 +3765,15 @@ static LRESULT CALLBACK CtrlProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (previousSingle != g_cfg.single)
             for (Panel* pn : std::vector<Panel*>(g_panels))
                 DestroyPanel(pn);
-        SyncPanels();
+        if (dpiChanged) {
+            // Never interpolate between dimensions measured at different DPIs.
+            for (Panel* pn : g_panels) {
+                pn->curW = pn->curH = 0;
+                pn->easeTarget = -1;
+            }
+        }
         ReloadPanels();
+        SyncPanels();
         return 0;
     }
     if (msg == WM_TIMER && wp == kCtlRunTimer) {
@@ -3816,9 +3844,7 @@ static DWORD WINAPI UiThread(LPVOID) {
     INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_WIN95_CLASSES};
     InitCommonControlsEx(&icc);
 
-    HDC dc = GetDC(nullptr);
-    g_dpi = GetDeviceCaps(dc, LOGPIXELSX);
-    ReleaseDC(nullptr, dc);
+    g_dpi = PrimaryDpi();
 
     HINSTANCE hInst = GetModuleHandleW(nullptr);
     WNDCLASSW wc{};
@@ -3836,6 +3862,7 @@ static DWORD WINAPI UiThread(LPVOID) {
 
     LoadSettings();
     InitUserStorage();
+    LoadItems();
     g_ctrl = CreateWindowExW(0, kCtlClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
                              nullptr, hInst, nullptr);
     SyncPanels();
@@ -3892,6 +3919,7 @@ static DWORD WINAPI UiThread(LPVOID) {
 
     for (Panel* pn : std::vector<Panel*>(g_panels))
         DestroyPanel(pn);
+    g_shortcuts.clear();
     HWND ctrl = g_ctrl.exchange(nullptr);
     if (ctrl)
         DestroyWindow(ctrl);
