@@ -1,3 +1,9 @@
+## 1.6.0 ([Dec 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b5bc26c01d44acf74a44f47a64a06b62cf17e6dc/mods/win81-start-screen-recreation.wh.cpp))
+
+- Fixed saved tile groups being split during startup on high-resolution displays by initializing the screen dimensions before laying out tiles
+- Made layout loading tolerate invalid UTF-8 bytes instead of discarding the entire layout
+- Hardened tile-layout persistence to only replace the saved layout after a complete write, successful flush, and successful close
+
 ## 1.5.0 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/dff04d72d81e86c4a14cf16f5e1620c9b1e7e88c/mods/win81-start-screen-recreation.wh.cpp))
 
 - Added a Windows 8.1-style layout with four tiles in a row

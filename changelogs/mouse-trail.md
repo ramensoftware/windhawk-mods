@@ -1,3 +1,17 @@
+## 3.5.7 ([Dec 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7a957fe83270d0c0ee2a81453356780c95c8562c/mods/mouse-trail.wh.cpp))
+
+- Change: Migrated configuration settings to Windhawk 2.0 (breaking): all 185 settings are reorganized into collapsible nested groups (12 top-level groups, 33 sub-groups) with new hierarchical keys, 2.0 sliders, color picker, conditional visibility and hotkey controls. Saved values under the old keys are reset to defaults (Hotkeys and Debug keep their keys).
+- Add: Hotkey toggle for click effects (ripple + starburst), recorded with the Windhawk 2.0 hotkey control; legacy key names and modifier combo remain supported.
+- Add: Refresh-rate independent physics using a fixed 60 Hz timestep split into substeps, so particle speed, damping, rotation and spring behavior match at 30/60/144/240 Hz.
+- Change: Particle collisions are fixed and use a uniform grid from 150 particles upward, and the Coulomb force uses its own coarse grid instead of O(n²).
+- Change: Idle efficiency improvements: fully idle frames skip rendering (including Desktop Only), idle wait backs off up to 50 ms (16 ms while click effects are active), the background color sampler wakes less often, and the swap-chain render target view is cached.
+- Change: Cursor Extract / Cursor Mix now apply capture exclusion (WDA_EXCLUDEFROMCAPTURE) on startup as well as on settings changes; the color mode description notes that the trail is excluded from screenshots and recordings.
+- Fix: Click effects could remain visible after the mouse stopped (native render path never marked the frame dirty, plus idle fast-path cases for click effects, vortex fade-out and overlay hiding).
+- Fix: Holding a hotkey down toggled the action repeatedly; each press now toggles once until release. Hotkey badge values like `ctrl+8` / `ctrl+9` now map to virtual-key codes, and bare multi-digit badges ignore the legacy modifier.
+- Fix: Bloom downsample viewport, unsigned time underflow in ripples/sparks, music smoothing double normalization, HDR and FFT hot-reload, particle interpolation midpoint, Alt+Shift hotkey fallback, and music capture thread races/shutdown safety. User-provided time/date tag formats are sanitized before reaching `wcsftime`.
+- Fix: Music capture start/stop and COM ownership now happen on the render thread; shutdown no longer calls `TerminateThread` on the render thread, and overlay shutdown posts `WM_QUIT` to the thread instead of the window.
+- Change: String settings are read through `WindhawkUtils::StringSetting`, and the tool-mod launcher matches the wiki snippet (designated `STARTUPINFO` initializer).
+
 ## 3.4.5.9 ([Nov 7, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5dd4e2c3ce42ed1ae7064effebeda1b2a05c8487/mods/mouse-trail.wh.cpp))
 
 - Add：Desktop-only drawing mode, which draws the trail only while the desktop has focus, with three layering options — hide and clear (default), keep drawing above windows, or drop behind windows so they occlude the trail

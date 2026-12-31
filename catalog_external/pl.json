@@ -2094,6 +2094,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d630d57e83932845a6b651be3a7c4ba89fef5dc9/mods/explorer-ctrl-t-duplicate-folder.wh.cpp"
       }
     },
+    "explorer-date-filter-calendar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798740803445,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798740803445,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64",
+          "x86"
+        ],
+        "author": "QCQ171-C",
+        "compilerOptions": "-lpropsys -lshlwapi",
+        "description": "Restores the native calendar in date column filters",
+        "github": "https://github.com/QCQ171-C",
+        "include": [
+          "*"
+        ],
+        "license": "MPL-2.0",
+        "name": "Explorer date filter calendar",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9025",
+      "source": {
+        "sha256": "8e8531c39a0052ccbad3f42402a7cec9e24f266d39b733513a2f05bddad18830",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/fb0bafd8023ad975e26b3091c630ed043217a798/mods/explorer-date-filter-calendar.wh.cpp"
+      }
+    },
     "explorer-dim-chrome": {
       "details": {
         "defaultSorting": 9,
@@ -2283,6 +2316,38 @@
       "source": {
         "sha256": "50be195654d6d91ae82c2da00864a3a9b14730e8a4a577ef9061f31659a12347",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f14bde184d485c50ef049d110b456d97b654c4a0/mods/explorer-status-bar-file-info.wh.cpp"
+      }
+    },
+    "explorer-tab-utility-companion": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798740803445,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798740803445,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Dirk Mueller",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lcomctl32 -ldwmapi",
+        "description": "Lets Explorer Tab Utility hide new windows before they appear, switch tabs directly and place new tabs next to the current one",
+        "github": "https://github.com/dmatrix68-boop",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer Tab Utility Companion",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9550",
+      "source": {
+        "sha256": "8663587af57145ee5173b04faa803a56d725563e6e002f68ab64882972674483",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0e986a8a0897b95392f8b9214b21873d1f388932/mods/explorer-tab-utility-companion.wh.cpp"
       }
     },
     "explorer-touchpad-back-forward": {
@@ -6336,6 +6401,71 @@
       "source": {
         "sha256": "491d01366ffb825453e3e83bffb995165f2c71944cf44c6cfad94add325fbfa4",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064da1f8ed13deeec91649b81bca2687f753bcc8/mods/window-echo.wh.cpp"
+      }
+    },
+    "windows-10-refresh": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798740803445,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798740803445,
+        "users": 0
+      },
+      "metadata": {
+        "author": "BluuePaanda",
+        "compilerOptions": "-ladvapi32 -ldwmapi -lgdi32 -lole32 -lruntimeobject -lshell32 -lshlwapi -luser32 -luxtheme -lversion",
+        "description": "Dark mode for legacy windows, correct drive sizes, smoother controls and a volume panel",
+        "exclude": [
+          "%SystemRoot%\\SystemApps\\*",
+          "%SystemRoot%\\ImmersiveControlPanel\\*",
+          "%SystemRoot%\\Microsoft.NET\\*",
+          "%SystemRoot%\\servicing\\*",
+          "%SystemRoot%\\WinSxS\\*",
+          "conhost.exe",
+          "cmd.exe",
+          "powershell.exe",
+          "svchost.exe",
+          "winlogon.exe",
+          "audiodg.exe",
+          "sihost.exe",
+          "ctfmon.exe",
+          "RuntimeBroker.exe",
+          "backgroundTaskHost.exe",
+          "ApplicationFrameHost.exe",
+          "SearchFilterHost.exe",
+          "mspaint.exe",
+          "wordpad.exe",
+          "SnippingTool.exe"
+        ],
+        "github": "https://github.com/bluujunk222-debug",
+        "include": [
+          "%SystemRoot%\\*",
+          "windhawk.exe",
+          "7zFM.exe",
+          "7zG.exe",
+          "WinRAR.exe",
+          "putty.exe",
+          "puttygen.exe",
+          "WinSCP.exe",
+          "HxD.exe",
+          "cpuz*.exe",
+          "HWiNFO*.exe",
+          "CrystalDiskInfo*.exe",
+          "autoruns*.exe",
+          "procexp*.exe",
+          "Procmon*.exe",
+          "tcpview*.exe"
+        ],
+        "name": "Windows 10 Refresh",
+        "version": "1.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9559",
+      "source": {
+        "sha256": "33d82430b92696d4eba4784f9e09ed5f232feba43d2a6d70d71e9cf6b1d17539",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f68e26ba0e7a5dc1e52d4de0e04846b70539fc1/mods/windows-10-refresh.wh.cpp"
       }
     },
     "windows-11-fake-no-internet-icon": {

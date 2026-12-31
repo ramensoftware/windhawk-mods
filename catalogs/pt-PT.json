@@ -14303,7 +14303,7 @@
         "ratingUsers": 96,
         "reviews": 0,
         "trendingSorting": -0.4892668439642311,
-        "updated": 1794070944000,
+        "updated": 1798740268000,
         "users": 931
       },
       "metadata": {
@@ -14316,7 +14316,7 @@
         ],
         "license": "MIT",
         "name": "Rastro do mouse",
-        "version": "3.4.5.9"
+        "version": "3.5.7"
       },
       "metadataEnglish": {
         "description": "A highly customizable mouse trail effect.",
@@ -28913,7 +28913,7 @@
         "ratingUsers": 41,
         "reviews": 0,
         "trendingSorting": 0.2246034407080449,
-        "updated": 1797753741000,
+        "updated": 1798740262000,
         "users": 220
       },
       "metadata": {
@@ -28929,7 +28929,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Recriação da Tela Inicial do Windows 8/8.1",
-        "version": "1.5.0"
+        "version": "1.6.0"
       },
       "metadataEnglish": {
         "description": "This mod recreates the Windows 8.1 Start Screen on Windows 10 and Windows 11",
