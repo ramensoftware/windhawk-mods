@@ -1034,8 +1034,15 @@ struct RecentColor {
 RecentColor g_recent[8]{};
 
 void RememberSample(const Strip& s, std::optional<COLORREF> color) {
-    if (!color)
+    // A completed read with no dominant color supersedes the last good
+    // sample. Do not replay that old color on the next foreground event.
+    if (!color) {
+        for (auto& entry : g_recent) {
+            if (entry.window == s.target)
+                entry = {};
+        }
         return;
+    }
     auto* slot = &g_recent[0];
     for (auto& entry : g_recent) {
         if (entry.window == s.target) {
@@ -1259,6 +1266,8 @@ void CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook,
     }
 
     if (event == EVENT_OBJECT_DESTROY) {
+        // The class may already be gone, and Windows can reuse the handle.
+        ClearAdaptiveColor(hWnd);
         for (auto& entry : g_recent) {
             if (entry.window == hWnd || entry.bar == hWnd)
                 entry = {};
