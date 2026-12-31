@@ -309,7 +309,11 @@ you set), and your own iCal and Home Assistant addresses. The location comes fro
 */
 // ==/WindhawkModSettings==
 
+// The Windhawk API header has already included windows.h
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-W#warnings"
 #include <winsock2.h>
+#pragma clang diagnostic pop
 #include <ws2ipdef.h>
 #include <windows.h>
 #include <windowsx.h>
@@ -347,7 +351,6 @@ you set), and your own iCal and Home Assistant addresses. The location comes fro
 #include <string>
 #include <string_view>
 #include <thread>
-#include <emmintrin.h>
 #include <tuple>
 #include <vector>
 
@@ -1078,6 +1081,26 @@ static std::shared_ptr<GlassMap> GetGlassMap(int pw, int ph, bool light, int tr)
     return m;
 }
 
+// Portable SIMD (Clang vector extensions): SSE2 on x86, NEON on ARM64
+typedef uint8_t V8 __attribute__((vector_size(8)));
+typedef uint16_t V16 __attribute__((vector_size(16)));
+typedef int16_t S16 __attribute__((vector_size(16)));
+typedef uint32_t V32 __attribute__((vector_size(32)));
+typedef int32_t S32 __attribute__((vector_size(32)));
+
+static inline V16 Splat(uint16_t v) { return V16{v, v, v, v, v, v, v, v}; }
+static inline V16 Widen(const uint32_t* two) {
+    V8 b;
+    memcpy(&b, two, 8);
+    return __builtin_convertvector(b, V16);
+}
+static inline V16 MulHi(V16 a, V16 b) {
+    return __builtin_convertvector((__builtin_convertvector(a, V32) * __builtin_convertvector(b, V32)) >> 16, V16);
+}
+static inline S16 MulHiS(S16 a, S16 b) {
+    return __builtin_convertvector((__builtin_convertvector(a, S32) * __builtin_convertvector(b, S32)) >> 16, S16);
+}
+
 static void BuildGlass(Widget& w) {
     const int P = g_pad, gw = w.pw + 2 * P, gh = w.ph + 2 * P;
     w.gx = w.x; w.gy = w.y;
@@ -1114,36 +1137,31 @@ static void BuildGlass(Widget& w) {
     const int bw = g_bd.w, lim_x = (bw - 1) * 256 - 1, lim_y = (g_bd.h - 1) * 256 - 1;
     const int shift = g_bd.div == 4 ? 2 : g_bd.div == 2 ? 1 : 0, half = (128 << shift) - 128;  // half a cell when scaling
     const uint32_t* bd = g_bd.px.data();
-    const __m128i zero = _mm_setzero_si128(), sat = _mm_set1_epi16((short)(S.saturation * 4096 / 100));
-    const __m128i luma = _mm_setr_epi16(19, 183, 54, 0, 0, 0, 0, 0), k255 = _mm_set1_epi16(255), white = _mm_set1_epi16(255 << 7);
-    const __m128i tint = w.light ? _mm_setr_epi16(252 << 7, 250 << 7, 250 << 7, 0, 0, 0, 0, 0) : _mm_setr_epi16(28 << 7, 22 << 7, 22 << 7, 0, 0, 0, 0, 0);
+    const V16 sat = Splat((uint16_t)(S.saturation * 4096 / 100));
+    const V16 tint = w.light ? V16{252 << 7, 250 << 7, 250 << 7} : V16{28 << 7, 22 << 7, 22 << 7};
     // Bilinear sample; the result is 16-bit B, G, R, x
     auto sample = [&](int x, int y) {
         x = std::clamp((x - half) >> shift, 0, lim_x);
         y = std::clamp((y - half) >> shift, 0, lim_y);
         const uint32_t* p = bd + (size_t)(y >> 8) * bw + (x >> 8);
-        const short fx = x & 255, fy = y & 255;
-        __m128i t = _mm_unpacklo_epi8(_mm_loadl_epi64((const __m128i*)p), zero), b = _mm_unpacklo_epi8(_mm_loadl_epi64((const __m128i*)(p + bw)), zero);
-        t = _mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(t, _mm_set1_epi16(256 - fy)), _mm_mullo_epi16(b, _mm_set1_epi16(fy))), 8);
-        t = _mm_mullo_epi16(t, _mm_unpacklo_epi64(_mm_set1_epi16(256 - fx), _mm_set1_epi16(fx)));
-        return _mm_srli_epi16(_mm_add_epi16(t, _mm_unpackhi_epi64(t, t)), 8);
+        const uint16_t fx = x & 255, fy = y & 255, gx = 256 - fx;
+        V16 t = (Widen(p) * Splat(256 - fy) + Widen(p + bw) * Splat(fy)) >> 8;
+        t *= V16{gx, gx, gx, gx, fx, fx, fx, fx};
+        return (t + __builtin_shufflevector(t, t, 4, 5, 6, 7, 4, 5, 6, 7)) >> 8;
     };
     // The part independent of the wallpaper: tint and light (1/128)
-    auto base = [&](uint16_t t, uint16_t wh) {
-        return _mm_add_epi16(_mm_add_epi16(_mm_mulhi_epu16(tint, _mm_set1_epi16((short)t)), _mm_mulhi_epu16(white, _mm_set1_epi16((short)wh))),
-                             _mm_set1_epi16(64));
+    auto base = [&](uint16_t t, uint16_t wh) { return MulHi(tint, Splat(t)) + MulHi(Splat(255 << 7), Splat(wh)) + 64; };
+    auto shade = [&](V16 c, V16 q, V16 bs, uint32_t a) -> uint32_t {
+        const V16 l = Splat((uint16_t)((c[0] * 19 + c[1] * 183 + c[2] * 54) >> 8));
+        const S16 v = (S16)l + MulHiS((S16)((c - l) << 4), (S16)sat);
+        c = (V16)__builtin_elementwise_min(__builtin_elementwise_max(v, S16{}), (S16)Splat(255)) << 7;
+        c = __builtin_elementwise_min((MulHi(c, q) + bs) >> 7, Splat((uint16_t)a));
+        const V8 o = __builtin_convertvector(c, V8);
+        uint32_t px;
+        memcpy(&px, &o, 4);
+        return (px & 0xFFFFFF) | a << 24;
     };
-    auto shade = [&](__m128i c, __m128i q, __m128i bs, __m128i a16, uint32_t a) -> uint32_t {
-        __m128i l = _mm_madd_epi16(c, luma);
-        l = _mm_srli_epi32(_mm_add_epi32(l, _mm_shuffle_epi32(l, 0x55)), 8);
-        l = _mm_shufflelo_epi16(l, 0);
-        c = _mm_add_epi16(l, _mm_mulhi_epi16(_mm_slli_epi16(_mm_sub_epi16(c, l), 4), sat));
-        c = _mm_slli_epi16(_mm_min_epi16(_mm_max_epi16(c, zero), k255), 7);
-        c = _mm_min_epi16(_mm_srli_epi16(_mm_add_epi16(_mm_mulhi_epu16(c, q), bs), 7), a16);
-        return ((uint32_t)_mm_cvtsi128_si32(_mm_packus_epi16(c, c)) & 0xFFFFFF) | a << 24;
-    };
-    const __m128i maskG = _mm_setr_epi16(0, -1, 0, 0, 0, 0, 0, 0), maskR = _mm_setr_epi16(0, 0, -1, 0, 0, 0, 0, 0),
-                  maskB = _mm_setr_epi16(-1, 0, 0, 0, 0, 0, 0, 0);
+    const V16 maskB{0xFFFF}, maskG{0, 0xFFFF}, maskR{0, 0, 0xFFFF};
 
     for (int gy = 0; gy < gh; gy++) {
         const auto& row = m.rows[gy];
@@ -1157,19 +1175,18 @@ static void BuildGlass(Widget& w) {
                     continue;
                 }
                 const int px = (ox + gx - P) * 256;
-                __m128i c = sample(px + p->dx, py + p->dy);
+                V16 c = sample(px + p->dx, py + p->dy);
                 if (p->disp && dsp) {
                     const int ex = p->dx * dsp >> 8, ey = p->dy * dsp >> 8;
-                    c = _mm_or_si128(_mm_and_si128(c, maskG),
-                                     _mm_or_si128(_mm_and_si128(sample(px + p->dx - ex, py + p->dy - ey), maskR),
-                                                  _mm_and_si128(sample(px + p->dx + ex, py + p->dy + ey), maskB)));
+                    c = (c & maskG) | (sample(px + p->dx - ex, py + p->dy - ey) & maskR) |
+                        (sample(px + p->dx + ex, py + p->dy + ey) & maskB);
                 }
-                out[gx] = shade(c, _mm_set1_epi16((short)p->q), base(p->t, p->w), _mm_set1_epi16(p->a), p->a);
+                out[gx] = shade(c, Splat(p->q), base(p->t, p->w), p->a);
             }
         };
         edge(0, row.x0);
-        const __m128i q = _mm_set1_epi16((short)row.q), bs = base(row.t, row.w);
-        for (int gx = row.x0; gx < row.x1; gx++) out[gx] = shade(sample((ox + gx - P) * 256, py), q, bs, k255, 255);
+        const V16 q = Splat(row.q), bs = base(row.t, row.w);
+        for (int gx = row.x0; gx < row.x1; gx++) out[gx] = shade(sample((ox + gx - P) * 256, py), q, bs, 255);
         edge(row.x1, gw);
     }
 }
