@@ -6,7 +6,7 @@
 // @author          Tynfolz
 // @github          https://github.com/Tynfolz
 // @include         windhawk.exe
-// @compilerOptions -luser32 -lgdi32 -lshell32 -ldwmapi
+// @compilerOptions -luser32 -lgdi32 -lshell32 -ldwmapi -lshcore
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -89,6 +89,10 @@ notification and keeps the other hotkeys working.
   class or title, where keeping a window on top is one of several rule
   actions. DeskPins is an interactive tool for pinning individual windows on
   the fly.
+- **Super Topmost Windows** uses a higher topmost band to place windows
+  above almost everything and targets system processes. DeskPins sets
+  ordinary always-on-top state and lets the user pin/unpin individual
+  windows interactively.
 
 ## Notes
 
@@ -132,6 +136,7 @@ notification and keeps the other hotkeys working.
 
 #include <windows.h>
 #include <shellapi.h>
+#include <shellscalingapi.h>
 #include <dwmapi.h>
 #include <windhawk_utils.h>
 #include <atomic>
@@ -186,6 +191,7 @@ static std::atomic<bool> g_pinMode{false};
 static HICON g_trayIcon = nullptr;
 static bool g_trayIconOwned = false;
 static bool g_trayAdded = false;
+static bool g_trayVersion4 = false;
 static int g_trayRetryAttempts = 0;
 static bool g_trayRetryScheduled = false;
 
@@ -430,7 +436,18 @@ static void CleanupPinImages() {
 // Window helpers
 // ---------------------------------------------------------------------------
 
+// Uses the monitor's effective DPI instead of GetDpiForWindow, because the
+// latter returns 96 or the system DPI for windows whose process is DPI
+// unaware or system-DPI aware.
 static UINT GetWindowDpiSafe(HWND hwnd) {
+    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    UINT dpiX = 96;
+    UINT dpiY = 96;
+    if (monitor &&
+        SUCCEEDED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) &&
+        dpiX >= 72 && dpiX <= 480) {
+        return dpiX;
+    }
     UINT dpi = GetDpiForWindow(hwnd);
     return (dpi >= 72 && dpi <= 480) ? dpi : 96;
 }
@@ -558,8 +575,10 @@ static bool TryAddTrayIcon() {
     if (Shell_NotifyIconW(NIM_ADD, &nid)) {
         g_trayAdded = true;
         nid.uVersion = NOTIFYICON_VERSION_4;
-        if (!Shell_NotifyIconW(NIM_SETVERSION, &nid)) {
-            Wh_Log(L"Shell_NotifyIconW(NIM_SETVERSION) failed: %lu", GetLastError());
+        g_trayVersion4 = Shell_NotifyIconW(NIM_SETVERSION, &nid) != FALSE;
+        if (!g_trayVersion4) {
+            Wh_Log(L"Shell_NotifyIconW(NIM_SETVERSION) failed: %lu",
+                   GetLastError());
         }
         return true;
     }
@@ -722,7 +741,8 @@ static void UpdateOnePin(HWND target) {
 
     // Follow the target window if it moves to a monitor with another DPI.
     int newSize = PinSizeForDpi(GetWindowDpiSafe(target));
-    if (newSize != pin.size) {
+    bool sizeChanged = newSize != pin.size;
+    if (sizeChanged) {
         pin.offset.x = MulDiv(pin.offset.x, newSize, pin.size);
         pin.offset.y = MulDiv(pin.offset.y, newSize, pin.size);
         pin.size = newSize;
@@ -741,7 +761,8 @@ static void UpdateOnePin(HWND target) {
 
     POINT dst = {rc.left + pin.offset.x, rc.top + pin.offset.y};
     bool above = IsWindowAbove(pin.overlay, target);
-    bool posChanged = !pin.shown || dst.x != pin.lastPos.x || dst.y != pin.lastPos.y;
+    bool posChanged = !pin.shown || sizeChanged ||
+                      dst.x != pin.lastPos.x || dst.y != pin.lastPos.y;
     if (!posChanged && above) return;
 
     PinImage* img = GetPinImage(pin.size);
@@ -1517,20 +1538,23 @@ static LRESULT CALLBACK HostWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
 
     switch (msg) {
         case WM_APP_TRAY: {
-            // NOTIFYICON_VERSION_4: LOWORD(lp) is the notification event and
-            // for WM_CONTEXTMENU, wParam holds the x/y anchor coordinates.
+            // With NOTIFYICON_VERSION_4 the shell still sends the mouse
+            // messages, and sends NIN_SELECT / NIN_KEYSELECT after
+            // WM_LBUTTONUP and WM_CONTEXTMENU after WM_RBUTTONUP. Handle only
+            // the v4 notifications, otherwise a click would toggle twice.
             UINT event = LOWORD(lp);
-            if (event == NIN_SELECT || event == NIN_KEYSELECT ||
-                event == WM_LBUTTONUP) {
-                TogglePinMode();
-            } else if (event == WM_CONTEXTMENU || event == WM_RBUTTONUP) {
-                POINT pt = {};
-                if (event == WM_CONTEXTMENU) {
-                    pt.x = (int)(short)LOWORD(wp);
-                    pt.y = (int)(short)HIWORD(wp);
-                } else {
-                    GetCursorPos(&pt);
+            if (g_trayVersion4) {
+                if (event == NIN_SELECT || event == NIN_KEYSELECT) {
+                    TogglePinMode();
+                } else if (event == WM_CONTEXTMENU) {
+                    POINT pt = {(int)(short)LOWORD(wp), (int)(short)HIWORD(wp)};
+                    ShowTrayMenu(pt);
                 }
+            } else if (event == WM_LBUTTONUP) {
+                TogglePinMode();
+            } else if (event == WM_RBUTTONUP) {
+                POINT pt = {};
+                GetCursorPos(&pt);
                 ShowTrayMenu(pt);
             }
             return 0;
@@ -1565,6 +1589,7 @@ static LRESULT CALLBACK HostWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == kMaintenanceTimerId) {
                 MaintainPins();
             } else if (wp == kTrayRetryTimerId) {
+                KillTimer(wnd, kTrayRetryTimerId);
                 g_trayRetryScheduled = false;
                 if (!TryAddTrayIcon()) ScheduleTrayRetry();
             }
