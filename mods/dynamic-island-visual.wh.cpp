@@ -6616,7 +6616,6 @@ private:
     float m_elapsedTime = 0.0f;
     float m_shimmerPhase = 2.0f;
     float m_fullscreenCheckTimer = 0.0f;
-    float m_topmostKeepTimer = 0.0f;
     bool m_isFullscreenHidden = false;
     bool m_topEdgePeekActive = false;
     float m_topEdgePeekHoldTimer = 0.0f;
