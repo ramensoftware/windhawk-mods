@@ -4735,10 +4735,46 @@ void RunTrayCommand(HWND hwnd, UINT command, const std::wstring& program) {
     ApplyTrayChange(hwnd);
 }
 
+// Whether the taskbar is light. It has its own mode in the Windows settings,
+// which can differ from the one of the apps.
+bool IsTaskbarLight() {
+    DWORD light = 0, size = sizeof(light);
+    return RegGetValueW(HKEY_CURRENT_USER,
+                        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                        L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light,
+                        &size) == ERROR_SUCCESS &&
+           light != 0;
+}
+
+// Gives the menu the light or dark look of the taskbar. Called each time it
+// opens, so a theme change shows at once. The functions are undocumented;
+// without them the menu is simply light.
+void ApplyMenuTheme() {
+    HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
+    if (!uxtheme) uxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!uxtheme) return;
+    using SetPreferredAppMode_t = int(WINAPI*)(int);
+    using FlushMenuThemes_t = void(WINAPI*)();
+    auto setPreferredAppMode =
+        reinterpret_cast<SetPreferredAppMode_t>(GetProcAddress(uxtheme, MAKEINTRESOURCEA(135)));
+    auto flushMenuThemes =
+        reinterpret_cast<FlushMenuThemes_t>(GetProcAddress(uxtheme, MAKEINTRESOURCEA(136)));
+    if (!setPreferredAppMode || !flushMenuThemes) return;
+    // High contrast themes bring their own menu colors.
+    HIGHCONTRASTW contrast = {sizeof(HIGHCONTRASTW)};
+    const bool highContrast =
+        SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+        (contrast.dwFlags & HCF_HIGHCONTRASTON);
+    constexpr int kDefault = 0, kForceDark = 2, kForceLight = 3;
+    setPreferredAppMode(highContrast ? kDefault : IsTaskbarLight() ? kForceLight : kForceDark);
+    flushMenuThemes();
+}
+
 void ShowTrayMenu(HWND hwnd, int x, int y) {
     const std::wstring program = GetTrayTargetProgram();
     HMENU menu = CreateTrayMenu(program);
     if (!menu) return;
+    ApplyMenuTheme();
     // Without this the menu would stay open after a click elsewhere.
     SetForegroundWindow(hwnd);
     const UINT command = TrackPopupMenuEx(
@@ -4802,16 +4838,6 @@ DWORD WINAPI TrayThreadProc(LPVOID) {
     // Sharp menus at any scale, and menu positions in real pixels.
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
-    // Lets the menu follow the dark mode of Windows (undocumented; without it
-    // the menu is simply light).
-    HMODULE uxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (uxtheme) {
-        using SetPreferredAppMode_t = int(WINAPI*)(int);
-        auto setPreferredAppMode =
-            reinterpret_cast<SetPreferredAppMode_t>(GetProcAddress(uxtheme, MAKEINTRESOURCEA(135)));
-        if (setPreferredAppMode) setPreferredAppMode(1);  // AllowDark
-    }
-
     HINSTANCE instance = nullptr;
     GetModuleHandleExW(
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -4842,7 +4868,6 @@ DWORD WINAPI TrayThreadProc(LPVOID) {
         }
         UnregisterClassW(g_trayClassName, instance);
     }
-    if (uxtheme) FreeLibrary(uxtheme);
     return 0;
 }
 
