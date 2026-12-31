@@ -352,16 +352,6 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModUninit() {
-
-    HICON iconBig = g_mainIconBig.exchange(nullptr);
-    HICON iconSmall = g_mainIconSmall.exchange(nullptr);
-
-    if (iconBig) {
-        DestroyIcon(iconBig);
-    }
-
-    if (iconSmall) {
-        DestroyIcon(iconSmall);
-    }
-
+    // The cached icons stay assigned to the app's windows (they aren't restored on unload, see the README),
+    // so they must not be destroyed here.
 }
