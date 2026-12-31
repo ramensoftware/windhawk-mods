@@ -3,6 +3,7 @@
 // @name            Start11 + StartAllBack compatibility fixes
 // @description     Keeps the taskbar search button hidden, and opens the Start11 menu centered above the StartAllBack Start button
 // @version         1.0
+// @author          NDruce
 // @github          https://github.com/NDruce
 // @donateUrl       https://ko-fi.com/and_b/tip
 // @include         explorer.exe
