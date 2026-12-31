@@ -38,8 +38,14 @@ once and shared across views. Moving a shortcut changes its position everywhere.
    any combination. If all four are unchecked, the top edge stays available.
 
 ## Motion and placement
-- Capacity is based on the shorter side of the work area so the list can switch edges. Magnification reserves a minimum icon gap. If the screen shrinks, reduce icon size or spacing.
-- The dock opens with the Genie animation. Icons grow around a fixed centre.
+- The dock wraps into balanced rows at the top and bottom or columns at the
+  sides. **Slots per row or column** defaults to 15, including the add button.
+  Available space can change the number of slots per line.
+- **Icon names** can be hidden, shown on hover or kept visible. Persistent names
+  sit below icons on horizontal docks and to the right on side docks.
+- In Genie mode, point at the middle 80% of the collapsed dock to open it.
+  The ends stay clear to reduce accidental openings.
+- The dock opens with the Genie animation. Only the pointed icon grows.
   Turn off **Hover magnification** to keep the opening animation alone, or turn
   off **Animations** for immediate transitions.
 - The trigger follows the Windows work area. With a bottom taskbar, the lower
@@ -58,7 +64,7 @@ clipboard text.
 
 Based on [Quick Launch Dock 1.1.0](https://windhawk.net/mods/quick-launch-dock)
 by [cheliks1123](https://github.com/cheliks1123). This independent fork adds a
-shared list, single-edge presets, a wider Genie trigger, fixed-centre icon
+shared list, single-edge presets, a centred Genie trigger, fixed-centre icon
 sampling, and English and Simplified Chinese controls.
 
 ---
@@ -80,8 +86,10 @@ sampling, and English and Simplified Chinese controls.
 4. 在 **收纳栏位置** 选择一个方向，或选 **多边自选** 后勾选任意组合。全部取消时默认保留顶部。
 
 ## 动画与位置
-- 可添加的数量按工作区短边计算，方便切换方向。启用悬停放大时会保留最小间距。分辨率降低后，若图标放不下，可调小图标或间距。
-- 默认采用神灯展开。图标围绕固定中心缩放。关闭 **悬停放大** 可单独保留展开动画。
+- 顶部和底部自动换行，左右两侧自动换列。**每行或每列的格数** 默认为 15，包含加号。收纳栏根据可用空间调整每排数量并均匀分布图标。
+- **图标名称** 可选隐藏、悬停显示或始终显示。始终显示时，顶部和底部的名称在图标下方，两侧的名称在图标右侧。
+- 神灯模式下，移到收起后短条中间约 80% 的区域即可展开。两端留空，减少误触。
+- 默认采用神灯展开。只有鼠标指向的图标会放大，中心位置保持不变。关闭 **悬停放大** 可单独保留展开动画。
   关闭 **动画** 后，状态直接切换。
 - 收纳栏沿主显示器的工作区边缘显示。任务栏在底部时，下方收纳栏会出现在任务栏上方。切换主屏或更改显示缩放时，图标和触发范围会自动调整。
 - **全屏时隐藏** 会在前台窗口覆盖整个主屏幕时隐藏收纳栏。
@@ -182,8 +190,8 @@ SOFTWARE.
 - animationStyle: "genie"
   $name: "Opening effect"
   $name:zh-CN: "展开动效"
-  $description: "Genie has a wider activation area around the handle."
-  $description:zh-CN: "神灯模式下，短条周围的触发范围更大。"
+  $description: "Genie opens over the middle 80% of the collapsed dock."
+  $description:zh-CN: "神灯模式下，收起后短条中间约 80% 的区域可触发展开。"
   $options:
   - genie: "Genie"
   - slide: "Slide"
@@ -203,8 +211,8 @@ SOFTWARE.
 - magnify: true
   $name: "Hover magnification"
   $name:zh-CN: "悬停放大"
-  $description: "Enlarge nearby icons by up to 30% without shifting their centres."
-  $description:zh-CN: "鼠标附近的图标最多放大 30%，中心位置保持不变。"
+  $description: "Enlarge just the icon under the pointer by up to 30% without moving its centre."
+  $description:zh-CN: "只有鼠标指向的图标会放大，最多放大 30%，中心位置保持不变。"
 - animationSpeed: 100
   $name: "Animation speed (%)"
   $name:zh-CN: "动画速度（%）"
@@ -229,6 +237,24 @@ SOFTWARE.
   - hz180: "180 帧/秒"
   - hz240: "240 帧/秒"
   - hz360: "360 帧/秒"
+- iconNames: "hover"
+  $name: "Icon names"
+  $name:zh-CN: "图标名称"
+  $description: "Persistent names appear below icons on top and bottom docks and to the right on side docks. Hover over a shortened name to read it in full."
+  $description:zh-CN: "始终显示时，顶部和底部的名称在图标下方，两侧的名称在图标右侧。悬停可查看被截短的完整名称。"
+  $options:
+  - hidden: "Hidden"
+  - hover: "On hover"
+  - always: "Always visible"
+  $options:zh-CN:
+  - hidden: "隐藏"
+  - hover: "悬停显示"
+  - always: "始终显示"
+- wrapAfter: 15
+  $name: "Slots per row or column"
+  $name:zh-CN: "每行或每列的格数"
+  $description: "1–100, including the add button. Rows and columns are balanced to fit the available space."
+  $description:zh-CN: "范围 1–100，包含加号。根据可用空间自动换行或换列，均匀排列图标。"
 - iconSize: 36
   $name: "Icon size"
   $name:zh-CN: "图标大小"
@@ -399,7 +425,6 @@ static struct {
                                          int);
     int(WINAPI* SetImageAttrWrapMode)(void*, int, UINT32, BOOL);
     int(WINAPI* BitmapFromFile)(PCWSTR, void**);
-    int(WINAPI* BitmapGetPixel)(void*, int, int, UINT32*);
     int(WINAPI* CreateLineBrush)(const void*,
                                  const void*,
                                  UINT32,
@@ -459,7 +484,6 @@ static bool GpInit() {
     GP_LOAD(SetImageAttrColorMatrix, "GdipSetImageAttributesColorMatrix");
     GP_LOAD(SetImageAttrWrapMode, "GdipSetImageAttributesWrapMode");
     GP_LOAD(BitmapFromFile, "GdipCreateBitmapFromFile");
-    GP_LOAD(BitmapGetPixel, "GdipBitmapGetPixel");
     GP_LOAD(CreateLineBrush, "GdipCreateLineBrush");
 
     GpStartupInput in{1, nullptr, FALSE, FALSE};
@@ -498,6 +522,11 @@ static float LinearT(float p) {
     return std::clamp(-logf(1.0f - p) / 5.4f, 0.0f, 1.0f);
 }
 
+struct NameMask {
+    int width = 0, height = 0;
+    bool clipped = false;
+    std::vector<BYTE> alpha;
+};
 // Only the UI thread accesses the model. Panels share the decoded images,
 // while their position, hover, press and animation state stay independent.
 struct IconImages {
@@ -527,10 +556,12 @@ struct Shortcut {
 
 // Last successfully saved state, also used for rollback and newly enabled
 // edges.
-static std::vector<Shortcut> g_shortcuts;
+[[clang::no_destroy]] static std::vector<Shortcut> g_shortcuts;
 
 struct Item : Shortcut {
+    NameMask label;
     float pos = 0;
+    float lane = 0;
     float hover = 0;
     float appear = 1;
     bool running = false;
@@ -542,6 +573,7 @@ struct Item : Shortcut {
 struct PlusAnim {
     float wave = 0;
     float pos = 0;
+    float lane = 0;
     float hover = 0;
 };
 
@@ -550,6 +582,7 @@ struct Surf {
     HBITMAP dib = nullptr;
     HGDIOBJ old = nullptr;
     int w = 0, h = 0;
+    UINT32* pixels = nullptr;
     void* bmp = nullptr;
     void* gfx = nullptr;
 };
@@ -563,11 +596,15 @@ struct Panel {
     PlusAnim plus;
     HWND hwnd = nullptr;
     HWND tip = nullptr;
+    NameMask addLabel;
+    int tipIndex = -1, tipPending = -1;
+    DWORD tipSince = 0;
+    std::wstring tipText;
+    int lastCell = 0;
 
     float intro = 1.0f;
-    float magY = 0.0f;
-    float magAmt = 0.0f;
-    float mouseY = -1.0f;
+    int across = 1, lanes = 1;
+
     bool expanded = true;
     bool tracking = false;
     int hover = -1;
@@ -613,6 +650,8 @@ struct PanelScope {
 static struct {
     bool single = true;
     bool panels[4] = {true, false, false, false};
+    enum { Hidden, Hover, Always } names = Hover;
+    int wrapAfter = 15;
     int icon = 36;
     bool autoHide = true;
     bool hideFs = true;
@@ -699,11 +738,35 @@ static int StripW() {
 static int SlotSize() {
     return IconPx() + Pad() * 2;
 }
+static bool InlineNames() {
+    return g_cfg.names == decltype(g_cfg)::Always;
+}
+static bool NamesBelow() {
+    return InlineNames() && P->horiz;
+}
+static int CellWidth() {
+    if (NamesBelow())
+        return std::max(Sc(90), SlotSize());
+    return SlotSize() + (InlineNames() ? Sc(92) : 0);
+}
+static int CellHeight() {
+    return SlotSize() + (NamesBelow() ? Sc(22) : 0);
+}
+static int AlongStep() {
+    return P->horiz ? CellWidth() : CellHeight();
+}
+static int CrossStep() {
+    return P->horiz ? CellHeight() : CellWidth();
+}
+static PCWSTR AddCaption() {
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE ? L"添加"
+                                                                     : L"Add";
+}
 static int FullW() {
-    return std::max(SlotSize() + Margin() * 2, Sc(g_cfg.thickness));
+    return std::max(CrossStep() * P->lanes + Margin() * 2, Sc(g_cfg.thickness));
 }
 static int CrossOff() {
-    return (FullW() - SlotSize()) / 2;
+    return (FullW() - CrossStep() * P->lanes) / 2;
 }
 static bool PlusVisible() {
     return g_cfg.showPlus || P->items.empty();
@@ -758,37 +821,96 @@ static RECT WorkArea() {
     return mi.rcWork;
 }
 
+// "Along" follows the screen edge. Lane 0 always touches the outer edge.
+static int FitCells(int pixels, int reserve, int step) {
+    return std::max(1, (pixels - reserve - 2 * Margin()) / step);
+}
 static int MaxItems() {
-    RECT wa = WorkArea();
-    // A list created on one edge must also fit after switching orientation.
-    int len = std::min(wa.right - wa.left, wa.bottom - wa.top);
-    int avail = len - Sc(40) - FullW() * 2 - Margin() * 2;
-    return std::max(1, avail / SlotSize() - (g_cfg.showPlus ? 1 : 0));
+    RECT r = WorkArea();
+    // A shared collection must fit either orientation at the current scale.
+    auto capacity = [&](int w, int h) {
+        return FitCells(r.right - r.left, Sc(40), w) *
+               FitCells(r.bottom - r.top, Sc(40), h);
+    };
+    int slots = capacity(SlotSize(), SlotSize());
+    if (InlineNames())
+        slots = std::min(
+            capacity(std::max(Sc(90), SlotSize()), SlotSize() + Sc(22)),
+            capacity(SlotSize() + Sc(92), SlotSize()));
+    return std::max(1, slots - (g_cfg.showPlus ? 1 : 0));
 }
-
+static int CeilDiv(int n, int d) {
+    return (n + d - 1) / d;
+}
+static void ArrangeGrid() {
+    const RECT r = WorkArea();
+    const int length = P->horiz ? r.right - r.left : r.bottom - r.top;
+    const int depth = P->horiz ? r.bottom - r.top : r.right - r.left;
+    const int count = TotalSlots();
+    const int cap = FitCells(length, Sc(40), AlongStep());
+    const int maxLanes = FitCells(depth, Sc(40), CrossStep());
+    const int perLine =
+        std::max(std::min(g_cfg.wrapAfter, cap), CeilDiv(count, maxLanes));
+    P->lanes = CeilDiv(count, perLine);
+    P->across = CeilDiv(count, P->lanes);
+}
+static int LaneLength(int k) {
+    const int n = TotalSlots();
+    return n / P->lanes + (k < n % P->lanes);
+}
+static int LaneStart(int k) {
+    const int n = TotalSlots();
+    return k * (n / P->lanes) + std::min(k, n % P->lanes);
+}
+static int LaneFor(int i) {
+    const int n = TotalSlots(), more = n % P->lanes, base = n / P->lanes;
+    const int cut = (base + 1) * more;
+    return i < cut ? i / (base + 1) : more + (i - cut) / std::max(1, base);
+}
+static int PhysicalLane(int k) {
+    return P->atMax ? P->lanes - 1 - k : k;
+}
+static int LaneInset(int k) {
+    return (P->across - LaneLength(k)) * AlongStep() / 2;
+}
+static float ColumnFor(int i, int k) {
+    return float(i - LaneStart(k)) + float(LaneInset(k)) / AlongStep();
+}
 static RECT SlotRect(int i) {
-    int s = SlotSize(), m = Margin(), c = CrossOff();
-    RECT r{c, m + i * s, c + s, m + (i + 1) * s};
+    int s = AlongStep(), k = LaneFor(i);
+    int c = CrossOff() + PhysicalLane(k) * CrossStep();
+    int a = Margin() + LaneInset(k) + (i - LaneStart(k)) * s;
     if (P->horiz)
-        return RECT{r.top, r.left, r.bottom, r.right};
-    return r;
+        return RECT{a, c, a + s, c + CrossStep()};
+    return RECT{c, a, c + CrossStep(), a + s};
 }
-
+static int CellAt(POINT pt, bool drag) {
+    const int s = AlongStep(), c = CrossOff();
+    int x = P->horiz ? pt.y : pt.x;
+    const int y = P->horiz ? pt.x : pt.y;
+    if (!drag && (x < 0 || x >= FullW()))
+        return -1;
+    const int lane =
+        PhysicalLane(std::clamp((x - c) / CrossStep(), 0, P->lanes - 1));
+    int a = y - Margin() - LaneInset(lane);
+    if (!drag && (a < 0 || a >= LaneLength(lane) * s))
+        return -1;
+    return LaneStart(lane) + std::clamp(a / s, 0, LaneLength(lane) - 1);
+}
 static int HitTest(POINT pt) {
     if (!Expanded())
         return -1;
-    int s = SlotSize(), m = Margin(), c = CrossOff();
-    int lx = P->horiz ? pt.y : pt.x;
-    int ly = P->horiz ? pt.x : pt.y;
-    // Include the upper padding so pointing all the way to the edge works.
-    if (!P->atMax && lx >= 0 && lx < c)
-        lx = c;
-    if (P->atMax && lx >= c + s && lx < FullW())
-        lx = c + s - 1;
-    if (lx < c || lx >= c + s || ly < m)
-        return -1;
-    int i = (ly - m) / s;
-    return i < TotalSlots() ? i : -1;
+    // Anchor the final grid to the outer edge while the window expands.
+    if (P->atMax && P->lanes > 1 && P->curW < FullW()) {
+        RECT client{};
+        if (GetClientRect(P->hwnd, &client)) {
+            if (P->horiz)
+                pt.y += FullW() - client.bottom;
+            else
+                pt.x += FullW() - client.right;
+        }
+    }
+    return CellAt(pt, false);
 }
 
 static double NowSec() {
@@ -884,6 +1006,14 @@ static void LoadSettings() {
                !g_cfg.panels[3]) {
         g_cfg.panels[2] = true;
     }
+    PCWSTR names = Wh_GetStringSetting(L"iconNames");
+    g_cfg.names = names && !wcscmp(names, L"always")   ? decltype(g_cfg)::Always
+                  : names && !wcscmp(names, L"hidden") ? decltype(g_cfg)::Hidden
+                                                       : decltype(g_cfg)::Hover;
+    if (names)
+        Wh_FreeStringSetting(names);
+    int limit = (int)Wh_GetIntSetting(L"wrapAfter");
+    g_cfg.wrapAfter = limit > 0 ? std::clamp(limit, 1, 100) : 15;
     g_cfg.icon = std::clamp((int)Wh_GetIntSetting(L"iconSize"), 16, 96);
     g_cfg.autoHide = Wh_GetIntSetting(L"autoHide") != 0;
     g_cfg.hideFs = Wh_GetIntSetting(L"hideInFullscreen") != 0;
@@ -1534,6 +1664,7 @@ static void* LoadImageFileSquare(const std::wstring& file) {
     return src;
 }
 
+static void PrepareName(NameMask&, PCWSTR);
 static void LoadImages(Shortcut& it) {
     auto images = std::make_shared<IconImages>();
     it.images = images;
@@ -1616,15 +1747,30 @@ static void SyncFromModel() {
     P->items.clear();
     P->items.reserve(g_shortcuts.size());
     for (const auto& shortcut : g_shortcuts) {
-        Item item{shortcut};
+        Item item{};
+        static_cast<Shortcut&>(item) = shortcut;
+        PrepareName(item.label, item.name.c_str());
         item.pos = static_cast<float>(P->items.size());
         P->items.push_back(std::move(item));
     }
     P->plus = {};
     P->plus.pos = static_cast<float>(P->items.size());
     P->hover = P->pressIdx = -1;
-    P->mouseY = -1;
-    P->magAmt = 0;
+    const auto savedAcross = P->across, savedLanes = P->lanes;
+    ArrangeGrid();
+    for (int i = 0; i < (int)P->items.size(); ++i) {
+        int k = LaneFor(i);
+        P->items[i].pos = ColumnFor(i, k);
+        P->items[i].lane = float(PhysicalLane(k));
+    }
+    if (PlusVisible()) {
+        int n = (int)P->items.size(), k = LaneFor(n);
+        P->plus.pos = ColumnFor(n, k);
+        P->plus.lane = float(PhysicalLane(k));
+    }
+    P->across = savedAcross;
+    P->lanes = savedLanes;
+    P->plus.hover = 0;
 }
 
 static std::wstring ItemsKey() {
@@ -1708,34 +1854,187 @@ static void LoadItems() {
     }
 }
 
-static void UpdateTooltips() {
-    if (!P->tip)
+static void PrepareName(NameMask& label, PCWSTR text) {
+    label = {};
+    if (!InlineNames() || !text || !*text)
         return;
-    for (int i = 0; i < P->toolCount; i++) {
-        TTTOOLINFOW ti{};
-        ti.cbSize = (UINT)offsetof(TTTOOLINFOW, lParam);
-        ti.hwnd = P->hwnd;
-        ti.uId = i;
+    const int w =
+        NamesBelow() ? CellWidth() - Sc(8) : CellWidth() - SlotSize() - Sc(10);
+    const int h = NamesBelow() ? Sc(21) : std::min(Sc(23), SlotSize());
+    if (w < 2 || h < 2)
+        return;
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc)
+        return;
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = w;
+    info.bmiHeader.biHeight = -h;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HBITMAP bitmap =
+        CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bitmap || !bits) {
+        if (bitmap)
+            DeleteObject(bitmap);
+        DeleteDC(dc);
+        return;
+    }
+    HGDIOBJ old = SelectObject(dc, bitmap);
+    HFONT font =
+        CreateFontW(-Sc(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                    DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                    ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+    HGDIOBJ prev = font ? SelectObject(dc, font) : nullptr;
+    PatBlt(dc, 0, 0, w, h, BLACKNESS);
+    SetTextColor(dc, RGB(255, 255, 255));
+    SetBkMode(dc, TRANSPARENT);
+    SIZE extent{};
+    GetTextExtentPoint32W(dc, text, lstrlenW(text), &extent);
+    RECT r{0, 0, w, h};
+    DrawTextW(dc, text, -1, &r,
+              DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS |
+                  (NamesBelow() ? DT_CENTER : DT_LEFT));
+    GdiFlush();
+    label.width = w;
+    label.height = h;
+    label.clipped = extent.cx > w;
+    label.alpha.resize(size_t(w) * h);
+    for (size_t j = 0; j < label.alpha.size(); ++j)
+        label.alpha[j] = BYTE(static_cast<UINT32*>(bits)[j] >> 8);
+    if (prev)
+        SelectObject(dc, prev);
+    if (font)
+        DeleteObject(font);
+    SelectObject(dc, old);
+    DeleteObject(bitmap);
+    DeleteDC(dc);
+}
+
+static void PaintName(const NameMask& mask,
+                      float cx,
+                      float cy,
+                      float opacity,
+                      int pw,
+                      int ph) {
+    if (!P->pixels || mask.alpha.empty() || opacity <= 0)
+        return;
+    int l = int(floorf(cx + SlotSize() * .5f + Sc(2) + .5f)),
+        t = int(floorf(cy - mask.height * .5f + .5f));
+    if (NamesBelow()) {
+        l = int(floorf(cx - mask.width * .5f + .5f));
+        t = int(floorf(cy + SlotSize() * .5f + .5f));
+    }
+    COLORREF bg = g_cfg.bg;
+    unsigned ink =
+        (GetRValue(bg) * 299 + GetGValue(bg) * 587 + GetBValue(bg) * 114 >
+         147000)
+            ? 23
+            : 246;
+    unsigned strength = unsigned(255 * std::clamp(opacity, 0.f, 1.f) + .5f);
+    for (int y = std::max(0, -t); y < std::min(mask.height, ph - t); ++y) {
+        for (int x = std::max(0, -l); x < std::min(mask.width, pw - l); ++x) {
+            unsigned a =
+                (mask.alpha[y * mask.width + x] * strength + 127) / 255;
+            if (!a)
+                continue;
+            UINT32& d = P->pixels[(t + y) * P->dibW + l + x];
+            auto over = [&](unsigned shift, unsigned c) {
+                return ((c * a + ((d >> shift) & 255) * (255 - a) + 127) / 255)
+                       << shift;
+            };
+            d = over(24, 255) | over(16, ink) | over(8, ink) | over(0, ink);
+        }
+    }
+}
+
+static TTTOOLINFOW TrackingTool() {
+    TTTOOLINFOW ti{};
+    ti.cbSize = (UINT)offsetof(TTTOOLINFOW, lParam);
+    ti.hwnd = P->hwnd;
+    ti.uId = 1;
+    ti.uFlags = TTF_TRACK | TTF_ABSOLUTE | TTF_TRANSPARENT;
+    ti.lpszText = P->tipText.data();
+    return ti;
+}
+static void HideName() {
+    if (P->tip && P->tipIndex >= 0) {
+        auto ti = TrackingTool();
+        SendMessageW(P->tip, TTM_TRACKACTIVATE, FALSE, (LPARAM)&ti);
         SendMessageW(P->tip, TTM_DELTOOLW, 0, (LPARAM)&ti);
     }
-    P->toolCount = 0;
-    if (!Expanded())
+    P->tipIndex = P->tipPending = -1;
+}
+static void UpdateName(int index) {
+    if (!P->tip || g_cfg.names == decltype(g_cfg)::Hidden || index < 0 ||
+        index >= TotalSlots() || !Expanded() || g_modal || g_dragActive ||
+        P->pressIdx >= 0 || P->curW < FullW() - .75 ||
+        (InlineNames() &&
+         (index >= (int)P->items.size() || !P->items[index].label.clipped))) {
+        HideName();
         return;
-
-    for (int i = 0; i < TotalSlots(); i++) {
-        TTTOOLINFOW ti{};
-        ti.cbSize = (UINT)offsetof(TTTOOLINFOW, lParam);
-        ti.uFlags = TTF_SUBCLASS;
-        ti.hwnd = P->hwnd;
-        ti.uId = i;
-        ti.rect = SlotRect(i);
-        ti.lpszText = i < (int)P->items.size()
-                          ? (LPWSTR)P->items[i].name.c_str()
-                          : (LPWSTR)Tr(L"Add a program", L"Добавить программу",
-                                       L"添加程序");
-        if (SendMessageW(P->tip, TTM_ADDTOOLW, 0, (LPARAM)&ti))
-            P->toolCount = i + 1;
     }
+    if (index == P->tipIndex)
+        return;
+    if (P->tipPending != index) {
+        HideName();
+        P->tipPending = index;
+        P->tipSince = GetTickCount();
+        return;
+    }
+    if (GetTickCount() - P->tipSince < (InlineNames() ? 360u : 125u))
+        return;
+    P->tipText =
+        index < (int)P->items.size() ? P->items[index].name : AddCaption();
+    auto ti = TrackingTool();
+    if (!SendMessageW(P->tip, TTM_ADDTOOLW, 0, (LPARAM)&ti))
+        return;
+    P->tipIndex = index;
+    RECT wr{}, wa = WorkArea(), slot = SlotRect(index);
+    GetWindowRect(P->hwnd, &wr);
+    RECT measure{0, 0, Sc(330), 0};
+    if (HDC dc = GetDC(P->tip)) {
+        HFONT font = (HFONT)SendMessageW(P->tip, WM_GETFONT, 0, 0);
+        auto old = font ? SelectObject(dc, font) : nullptr;
+        DrawTextW(dc, P->tipText.c_str(), -1, &measure,
+                  DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        if (old)
+            SelectObject(dc, old);
+        ReleaseDC(P->tip, dc);
+    }
+    int w = measure.right - measure.left + Sc(14),
+        h = measure.bottom - measure.top + Sc(10);
+    if (w < 1 || w > wa.right - wa.left)
+        w = Sc(160);
+    if (h < 1 || h > wa.bottom - wa.top)
+        h = Sc(26);
+    auto position = [&](int w, int h) {
+        int x = wr.left + slot.left +
+                (NamesBelow() ? CellWidth() : SlotSize()) / 2 - w / 2,
+            y = wr.top + (slot.top + slot.bottom) / 2 - h / 2;
+        if (P->edge == 2) {
+            x = wr.left + (slot.left + slot.right) / 2 - w / 2;
+            y = wr.top + slot.bottom + Sc(3);
+        } else if (P->horiz)
+            y = wr.top - h - Sc(6);
+        else
+            x = P->atMax ? wr.left - w - Sc(6) : wr.right + Sc(6);
+        x = std::clamp(x, int(wa.left),
+                       std::max(int(wa.left), int(wa.right) - w));
+        y = std::clamp(y, int(wa.top),
+                       std::max(int(wa.top), int(wa.bottom) - h));
+        SendMessageW(P->tip, TTM_TRACKPOSITION, 0, MAKELPARAM(x, y));
+    };
+    position(w, h);
+    SendMessageW(P->tip, TTM_TRACKACTIVATE, TRUE, (LPARAM)&ti);
+    RECT actual{};
+    if (IsWindowVisible(P->tip) && GetWindowRect(P->tip, &actual))
+        position(actual.right - actual.left, actual.bottom - actual.top);
+}
+
+static void UpdateTooltips() {
+    HideName();
 }
 
 constexpr float kGenieTail = 0.64f;
@@ -1759,18 +2058,15 @@ static void FreeSurf(Surf& s) {
     s.dib = nullptr;
     s.dc = nullptr;
     s.old = nullptr;
+    s.pixels = nullptr;
     s.w = s.h = 0;
 }
 
 static void SurfCaps(int& capW, int& capH) {
-    RECT wa = WorkArea();
-    if (P->horiz) {
-        capW = wa.right - wa.left;
-        capH = FullW() * 3 / 2 + Sc(8);
-    } else {
-        capW = FullW() * 3 / 2 + Sc(8);
-        capH = wa.bottom - wa.top;
-    }
+    int len = (P->across * AlongStep() + 2 * Margin()) * 9 / 8 + Sc(8);
+    int depth = FullW() * 3 / 2 + Sc(8);
+    capW = P->horiz ? len : depth;
+    capH = P->horiz ? depth : len;
 }
 
 static bool EnsureSurf(Surf& s, int w, int h) {
@@ -1814,6 +2110,7 @@ static bool EnsureSurf(Surf& s, int w, int h) {
     if (s.dib)
         DeleteObject(s.dib);
     s.dib = nb;
+    s.pixels = static_cast<UINT32*>(bits);
     s.w = nw;
     s.h = nh;
 
@@ -2031,49 +2328,72 @@ static bool WarpTo(int wOut, int h, float p, float eReal) {
     int ph = horiz ? wOut : h;
     if (!EnsureSurf(P->warp, pw, ph))
         return false;
-    void* gw = P->warp.gfx;
-    // Transparent pixels in a layered window pass pointer events through.
-    // Give the collapsed top strip a faint background across its full width.
-    Gp.Clear(gw, g_cfg.autoHide ? 0x08000000 : 0x00000000);
+    Surf& dest = P->warp;
+    const int full = FullW();
+    if (!P->pixels || !dest.pixels || full < 2 || h < 2 ||
+        (horiz ? (full > P->dibH || h > P->dibW)
+               : (full > P->dibW || h > P->dibH)))
+        return false;
 
-    void* attrs = nullptr;
-    Gp.CreateImageAttributes(&attrs);
-    if (attrs) {
-        Gp.SetImageAttrWrapMode(attrs, 3, 0, FALSE);
-        float a = SmoothStep(p / 0.35f);
-        if (a < 0.999f) {
-            float m[5][5] = {{1, 0, 0, 0, 0},
-                             {0, 1, 0, 0, 0},
-                             {0, 0, 1, 0, 0},
-                             {0, 0, 0, a, 0},
-                             {0, 0, 0, 0, 1}};
-            Gp.SetImageAttrColorMatrix(attrs, 1, TRUE, m, nullptr, 0);
+    // Write every visible pixel once. GDI+ scaling a one-pixel vertical strip
+    // repeatedly resamples the tall source for every column on side docks.
+    const int inset = h / 10;
+    const UINT32 strip = g_cfg.autoHide ? 0x08000000u : 0;
+    const unsigned opacity = unsigned(SmoothStep(p / .35f) * 256.f + .5f);
+    const int srcCross = horiz ? P->dibW : 1;
+    const int dstCross = horiz ? dest.w : 1;
+    const int srcAlong = horiz ? 1 : P->dibW;
+    const int dstAlong = horiz ? 1 : dest.w;
+    const float ratio = float(full) / wOut;
+    auto mix = [](UINT32 a, UINT32 b, unsigned f) -> UINT32 {
+        constexpr UINT32 mask = 0x00ff00ffu;
+        auto pair = [&](UINT32 x, UINT32 y) {
+            return (((x & mask) * (256 - f) + (y & mask) * f + 0x00800080u) >>
+                    8) &
+                   mask;
+        };
+        return pair(a, b) | (pair(a >> 8, b >> 8) << 8);
+    };
+    for (int c = 0; c < wOut; ++c) {
+        UINT32* out = dest.pixels + c * dstCross;
+        const float t = (c + .5f) / wOut;
+        const float u = P->atMax ? 1.f - t : t;
+        const float q = std::clamp(
+            p * (1.f + kGenieTail) - (1.f - u) * kGenieTail, 0.f, 1.f);
+        const float scale =
+            kGenieSqueeze + (1.f - kGenieSqueeze) * q * q * (3.f - 2.f * q);
+        const float off = (1.f - scale) * h * .5f;
+        const int from =
+            opacity ? std::clamp(int(ceilf(off - .5f)), 0, h / 2) : h;
+        const int to = opacity ? h - from : h;
+        for (int j = 0; j < from; ++j)
+            out[j * dstAlong] =
+                (!opacity && (j < inset || j >= h - inset)) ? 0 : strip;
+        for (int j = to; j < h; ++j)
+            out[j * dstAlong] = strip;
+        const float x =
+            std::clamp((c + .5f) * ratio - .5f, 0.f, float(full - 1));
+        const int col = int(x);
+        const unsigned fx = unsigned((x - col) * 256 + .5f);
+        const UINT32* a = P->pixels + col * srcCross;
+        const UINT32* b = P->pixels + std::min(col + 1, full - 1) * srcCross;
+        const long long step = int(65536.f / scale + .5f);
+        long long pos = static_cast<long long>(
+            ((from + .5f - off) / scale - .5f) * 65536.f);
+        for (int j = from; j < to; ++j, pos += step) {
+            const auto y = std::clamp(pos, 0LL, (h - 1) * 65536LL);
+            const int row = y >> 16;
+            const int lo = row * srcAlong,
+                      hi = std::min(row + 1, h - 1) * srcAlong;
+            const unsigned fy = (y >> 8) & 255;
+            UINT32 color =
+                mix(mix(a[lo], b[lo], fx), mix(a[hi], b[hi], fx), fy);
+            if (opacity < 256)
+                color = mix(0, color, opacity);
+            out[j * dstAlong] = std::max(color, strip);
         }
     }
-
-    float sw = (float)FullW() / (float)wOut;
-    for (int c = 0; c < wOut; c++) {
-        float t = (c + 0.5f) / (float)wOut;
-        float u = P->atMax ? 1.0f - t : t;
-        float q = std::clamp(p * (1.0f + kGenieTail) - (1.0f - u) * kGenieTail,
-                             0.0f, 1.0f);
-        float sc =
-            kGenieSqueeze + (1.0f - kGenieSqueeze) * q * q * (3.0f - 2.0f * q);
-        float dh = sc * (float)h;
-        float off = ((float)h - dh) / 2.0f;
-        if (!horiz) {
-            Gp.DrawImageRectRect(gw, P->surf, (float)c, off, 1.2f, dh, c * sw,
-                                 0.0f, sw, (float)h, 2, attrs, nullptr,
-                                 nullptr);
-        } else {
-            Gp.DrawImageRectRect(gw, P->surf, off, (float)c, dh, 1.2f, 0.0f,
-                                 c * sw, (float)h, sw, 2, attrs, nullptr,
-                                 nullptr);
-        }
-    }
-    if (attrs)
-        Gp.DisposeImageAttributes(attrs);
-    DrawHandle(gw, pw, ph, eReal, horiz);
+    DrawHandle(dest.gfx, pw, ph, eReal, horiz);
     return true;
 }
 
@@ -2344,26 +2664,31 @@ static void Render() {
         float offX = (atMax || oval || drop) ? 0.0f : (float)(w - FullW());
         if (ripple)
             offX = atMax ? (float)(w - FullW()) : 0.0f;
-        float left = jelly ? ((float)w - s) / 2.0f : (float)CrossOff() + offX;
+        float first = jelly ? ((float)w - CrossStep() * P->lanes) / 2.f
+                            : (float)CrossOff() + offX;
         int nItems = (int)P->items.size();
 
         for (int i = 0; i < TotalSlots(); i++) {
             bool isPlus = i == nItems;
             float pos = isPlus ? P->plus.pos : P->items[i].pos;
+            float lane = isPlus ? P->plus.lane : P->items[i].lane;
+            float left = first + CrossStep() * lane;
             float hov = isPlus ? P->plus.hover : P->items[i].hover;
             float app = isPlus ? 1.0f : P->items[i].appear;
 
-            float top = (m + pos * s) * jHs;
+            float top = (m + pos * AlongStep()) * jHs;
             float sA = s * jHs;
-            float cx = left + s / 2.0f, cy = top + sA / 2.0f;
+            float cx = left + s / 2.0f,
+                  cy = top + (NamesBelow() ? AlongStep() * jHs : sA) / 2.0f;
 
             if (hov > 0.01f && !g_cfg.magnify) {
                 if (horiz) {
-                    FillRound(g, top + 1, left + 1, sA - 2, s - 2,
+                    FillRound(g, top + 1, left + 1, AlongStep() * jHs - 2,
+                              CrossStep() - 2,
                               std::min((float)Sc(10), (float)Sc(g_cfg.radius)),
                               g_cfg.hover, (int)(hov * 255));
                 } else {
-                    FillRound(g, left + 1, top + 1, s - 2, sA - 2,
+                    FillRound(g, left + 1, top + 1, CrossStep() - 2, sA - 2,
                               std::min((float)Sc(10), (float)Sc(g_cfg.radius)),
                               g_cfg.hover, (int)(hov * 255));
                 }
@@ -2376,7 +2701,8 @@ static void Render() {
 
             float wave = isPlus ? P->plus.wave : P->items[i].wave;
             float zoom =
-                1.0f + (g_cfg.magnify ? 0.30f * wave * SmoothStep(p) : 0.f);
+                1.0f + (g_cfg.magnify ? 0.30f * SmoothStep(wave) * SmoothStep(p)
+                                      : 0.f);
             float scale;
             if (jelly) {
                 float u = (jT - (float)std::min(i, 6) * 0.05f) / 0.9f;
@@ -2447,8 +2773,8 @@ static void Render() {
                 float ra = P->items[i].runA * std::clamp(scale, 0.0f, 1.0f);
                 if (g_cfg.showRunning && ra > 0.02f) {
                     float dr = std::max(1.5f, (float)Sc(2));
-                    float edgeCross =
-                        atMax ? left + s - (float)Sc(4) : left + (float)Sc(4);
+                    float edgeCross = atMax ? left + CrossStep() - (float)Sc(4)
+                                            : left + (float)Sc(4);
                     float dcx = horiz ? cy : edgeCross;
                     float dcy = horiz ? edgeCross : cy;
                     void* dpath = nullptr;
@@ -2466,6 +2792,20 @@ static void Render() {
                     if (dpath)
                         Gp.DeletePath(dpath);
                 }
+            }
+            if (InlineNames()) {
+                float x = pcx, y = pcy;
+                if (oval || drop) {
+                    x += horiz ? (h - hFull) * .5f
+                               : (drop ? dropCx - FullW() * .5f
+                                       : (w - FullW()) * .5f);
+                    y += horiz ? (drop ? dropCx - FullW() * .5f
+                                       : (w - FullW()) * .5f)
+                               : (h - hFull) * .5f;
+                }
+                PaintName(isPlus ? P->addLabel : P->items[i].label, x, y,
+                          (genie ? 1.f : SmoothStep((p - .65f) / .35f)) * app,
+                          pw, ph);
             }
         }
     }
@@ -2581,9 +2921,13 @@ static void AnimStep() {
 
     int n = (int)P->items.size();
     for (int i = 0; i < n; i++) {
-        if (!(g_dragActive && P == g_dragOwner && i == g_dragIdx))
-            stepF(P->items[i].pos, (float)i);
-        stepF(P->items[i].hover, P->hover == i ? 1.0f : 0.0f);
+        if (!(g_dragActive && P == g_dragOwner && i == g_dragIdx)) {
+            int ln = LaneFor(i);
+            stepF(P->items[i].pos, ColumnFor(i, ln));
+            stepF(P->items[i].lane, float(PhysicalLane(ln)));
+        }
+        if (!g_cfg.magnify)
+            stepF(P->items[i].hover, P->hover == i ? 1.0f : 0.0f);
         stepF(P->items[i].appear, 1.0f);
         stepF(P->items[i].runA,
               (g_cfg.showRunning && P->items[i].running) ? 1.0f : 0.0f);
@@ -2595,36 +2939,35 @@ static void AnimStep() {
                 busy = true;
         }
     }
-    stepF(P->plus.pos, (float)n);
+    if (PlusVisible()) {
+        int ln = LaneFor(n);
+        stepF(P->plus.pos, ColumnFor(n, ln));
+        stepF(P->plus.lane, float(PhysicalLane(ln)));
+    }
     if (g_dragActive)
         busy = true;
-    stepF(P->plus.hover, P->hover == n ? 1.0f : 0.0f);
+    if (!g_cfg.magnify)
+        stepF(P->plus.hover, P->hover == n ? 1.0f : 0.0f);
     P->intro = Approach(P->intro, 1.0f, kE);
     if (P->intro != 1.0f)
         busy = true;
     if (g_cfg.magnify) {
-        const bool active = P->mouseY >= 0 && Expanded() && !g_dragActive;
-        const float fade = g_cfg.anim ? dt / 0.150f : 1.f;
-        P->magAmt = std::clamp(P->magAmt + (active ? fade : -fade), 0.f, 1.f);
-        if (P->magAmt != (active ? 1.f : 0.f))
-            busy = true;
-        if (active)
-            P->magY = P->mouseY;
-        const float alpha = g_cfg.anim ? 1.f - expf(-60.f * dt) : 1.f;
+        // Only one cell can grow. A previously focused cell only settles
+        // back to rest, independent of the pointer's direction or distance.
+        const int focus = Expanded() && !g_dragActive ? P->hover : -1;
+        const float grow = g_cfg.anim ? dt * g_cfg.speed / .115f : 1.f;
+        const float shrink = g_cfg.anim ? dt * g_cfg.speed / .085f : 1.f;
         for (int i = 0; i < TotalSlots(); ++i) {
-            const float mid = Margin() + (i + 0.5f) * SlotSize();
-            const float d =
-                std::min(1.f, fabsf(mid - P->magY) / float(Sc(100)));
-            float target = P->magAmt * 0.5f * (1.f + cosf(3.14159265f * d));
             float& wave = i < n ? P->items[i].wave : P->plus.wave;
-            // Leaving never restarts a zoom, even during a partial focus-in.
-            if (!active)
-                target = std::min(target, wave);
-            wave += (target - wave) * alpha;
-            if (fabsf(target - wave) < .00025f)
-                wave = target;
-            else
-                busy = true;
+            if (i == focus) {
+                wave = std::min(1.f, wave + grow);
+                if (wave < 1.f)
+                    busy = true;
+            } else if (wave > 0.f) {
+                wave = std::max(0.f, wave - shrink);
+                if (wave > 0.f)
+                    busy = true;
+            }
         }
     }
 
@@ -2645,12 +2988,38 @@ static void StartAnim() {
 static void Relayout() {
     if (!P->hwnd)
         return;
+    const int oldAcross = P->across, oldLanes = P->lanes;
+    ArrangeGrid();
+    bool reflow = P->lastCell != CellWidth() || oldAcross != P->across ||
+                  oldLanes != P->lanes || P->curW <= 0;
+    if (reflow)
+        PrepareName(P->addLabel, AddCaption());
+    P->lastCell = CellWidth();
     P->tgtW = Expanded() ? FullW() : StripW();
-    P->tgtH = TotalSlots() * SlotSize() + Margin() * 2;
-    if (P->curW <= 0) {
+    P->tgtH = P->across * AlongStep() + Margin() * 2;
+    if (reflow) {
+        // Never animate indices across a line break.
+        for (int i = 0; i < TotalSlots(); ++i) {
+            const int ln = LaneFor(i);
+            auto place = [&](auto& item) {
+                item.pos = ColumnFor(i, ln);
+                item.lane = float(PhysicalLane(ln));
+                item.wave = 0;
+                item.hover = 0;
+            };
+            if (i < (int)P->items.size())
+                place(P->items[i]);
+            else
+                place(P->plus);
+        }
+        P->hover = -1;
+        P->easeTarget = -1;
+    }
+    if (P->curW <= 0 || reflow) {
+        bool initial = P->curW <= 0;
         P->curW = P->tgtW;
         P->curH = P->tgtH;
-        P->intro = g_cfg.anim ? 0.0f : 1.0f;
+        P->intro = initial && g_cfg.anim ? 0.0f : 1.0f;
         Render();
     }
     UpdateTooltips();
@@ -2698,7 +3067,9 @@ static bool AddPath(std::wstring p) {
     it.path = p;
     it.name = TitleOf(p);
     LoadImages(it);
-    it.pos = (float)P->items.size();
+    PrepareName(it.label, it.name.c_str());
+    it.pos = P->plus.pos;
+    it.lane = P->plus.lane;
     it.appear = g_cfg.anim ? 0.0f : 1.0f;
     P->items.push_back(std::move(it));
     return true;
@@ -2725,7 +3096,9 @@ static bool AddUrl(const std::wstring& raw) {
     it.path = u;
     it.name = TitleOf(u);
     LoadImages(it);
-    it.pos = (float)P->items.size();
+    PrepareName(it.label, it.name.c_str());
+    it.pos = P->plus.pos;
+    it.lane = P->plus.lane;
     it.appear = g_cfg.anim ? 0.0f : 1.0f;
     P->items.push_back(std::move(it));
     return true;
@@ -2754,6 +3127,7 @@ static void Commit() {
 }
 
 static void DragStart() {
+    HideName();
     g_dragActive = true;
     g_dragOwner = P;
     g_dragIdx = P->pressIdx;
@@ -2780,31 +3154,30 @@ static void DragUpdate(POINT sp) {
         ScreenToClient(owner->hwnd, &cp);
         float along = owner->horiz ? (float)cp.x : (float)cp.y;
         int n = (int)owner->items.size();
-        float s = (float)SlotSize(), m = (float)Margin();
-        int idx = std::clamp((int)floorf((along - m) / s), 0, n - 1);
+        float s = (float)AlongStep(), m = (float)Margin();
+        int idx = std::clamp(CellAt(cp, true), 0, n - 1);
         if (idx != g_dragIdx) {
             Item moved = owner->items[g_dragIdx];
             owner->items.erase(owner->items.begin() + g_dragIdx);
             owner->items.insert(owner->items.begin() + idx, moved);
             g_dragIdx = idx;
         }
-        owner->items[g_dragIdx].pos =
-            std::clamp((along - m) / s - 0.5f, 0.0f, (float)(n - 1));
+        const int lane = LaneFor(g_dragIdx);
+        const float first = float(LaneInset(lane)) / s;
+        owner->items[g_dragIdx].pos = std::clamp((along - m) / s - .5f, first,
+                                                 first + LaneLength(lane) - 1);
+        owner->items[g_dragIdx].lane = float(PhysicalLane(lane));
         owner->hover = g_dragIdx;
-        if (g_cfg.magnify) {
-            if (owner->magAmt < 0.05f)
-                owner->magY = along;
-            owner->mouseY = along;
-        }
+
         StartAnim();
     }
     for (Panel* pn : std::vector<Panel*>(g_panels)) {
         if (pn == owner)
             continue;
-        if (pn->hover != -1 || pn->mouseY >= 0.0f) {
+        if (pn->hover != -1) {
             PanelScope so(pn);
             pn->hover = -1;
-            pn->mouseY = -1.0f;
+
             StartAnim();
         }
     }
@@ -2818,7 +3191,7 @@ static void DragEnd() {
     for (Panel* pn : std::vector<Panel*>(g_panels)) {
         PanelScope sc(pn);
         pn->hover = -1;
-        pn->mouseY = -1.0f;
+
         pn->outsideTicks = 0;
         StartAnim();
     }
@@ -3354,6 +3727,27 @@ static void RefreshRunning() {
     }
 }
 
+static bool EdgeTrigger(RECT r, POINT pt) {
+    int depth = Sc(14);
+    if (P->horiz) {
+        int inset = (r.right - r.left) / 10;
+        r.left += inset;
+        r.right -= inset;
+        if (P->atMax)
+            r.top = r.bottom - depth;
+        else
+            r.bottom = r.top + depth;
+    } else {
+        int inset = (r.bottom - r.top) / 10;
+        r.top += inset;
+        r.bottom -= inset;
+        if (P->atMax)
+            r.left = r.right - depth;
+        else
+            r.right = r.left + depth;
+    }
+    return PtInRect(&r, pt);
+}
 static void ExpandOnEntry() {
     P->outsideTicks = 0;
     if (P->expanded || !g_cfg.autoHide || g_modal)
@@ -3403,15 +3797,22 @@ static void OnTick() {
         StartAnim();
     }
     if (hide)
+        HideName();
+    if (hide)
         return;
 
     POINT pt{};
     RECT wr{};
     if (!GetCursorPos(&pt) || !GetWindowRect(P->hwnd, &wr))
         return;
-    if (!g_dragActive && !PtInRect(&wr, pt) &&
-        (P->mouseY >= 0 || P->hover >= 0)) {
-        P->mouseY = -1;
+    if (P->hover >= 0 || P->tipIndex >= 0 || P->tipPending >= 0) {
+        POINT cursor{};
+        int hover = -1;
+        if (GetCursorPos(&cursor) && ScreenToClient(P->hwnd, &cursor))
+            hover = HitTest(cursor);
+        UpdateName(hover);
+    }
+    if (!g_dragActive && !PtInRect(&wr, pt) && P->hover >= 0) {
         P->hover = -1;
         StartAnim();
     }
@@ -3433,32 +3834,12 @@ static void OnTick() {
         UnionRect(&wr, &wr, &edge);
     }
     if (g_cfg.style == 4) {
-        // Detect near-edge movement without covering browser tabs or taking
-        // clicks.
-        const int pad = Sc(144);
-        RECT trigger = wr;
-        const int depth = Sc(14);
-        if (P->horiz) {
-            trigger.left -= pad;
-            trigger.right += pad;
-            if (P->atMax)
-                trigger.top = wr.bottom - depth;
-            else
-                trigger.bottom = wr.top + depth;
-        } else {
-            trigger.top -= pad;
-            trigger.bottom += pad;
-            if (P->atMax)
-                trigger.left = wr.right - depth;
-            else
-                trigger.right = wr.left + depth;
-        }
-        if (PtInRect(&trigger, pt)) {
-            ExpandOnEntry();
+        if (!P->expanded) {
+            if (EdgeTrigger(wr, pt))
+                ExpandOnEntry();
             return;
         }
-        if (P->expanded)
-            InflateRect(&wr, Sc(8), Sc(5));
+        InflateRect(&wr, Sc(8), Sc(5));
     }
     if (PtInRect(&wr, pt) || P->pressIdx >= 0 || g_dragActive) {
         ExpandOnEntry();
@@ -3478,6 +3859,8 @@ static LRESULT PanelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, CW_USEDEFAULT,
                 CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, hwnd, nullptr,
                 GetModuleHandleW(nullptr), nullptr);
+            if (P->tip)
+                SendMessageW(P->tip, TTM_SETMAXTIPWIDTH, 0, Sc(330));
             SetTimer(hwnd, kTickId, 32, nullptr);
             return 0;
         }
@@ -3492,6 +3875,7 @@ static LRESULT PanelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_LBUTTONDOWN: {
+            HideName();
             POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             int hit = HitTest(pt);
             if (hit >= 0 && hit < (int)P->items.size()) {
@@ -3514,9 +3898,16 @@ static LRESULT PanelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_MOUSEMOVE: {
             // Trigger on the pointer event. Keep a fallback timer for
             // fullscreen detection, leave grace period and fallback only.
-            if (g_cfg.autoHide && !g_modal)
-                ExpandOnEntry();
             POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+            if (g_cfg.autoHide && !g_modal) {
+                if (!P->expanded && g_cfg.style == 4) {
+                    RECT client{};
+                    if (!GetClientRect(hwnd, &client) ||
+                        !EdgeTrigger(client, pt))
+                        return 0;
+                }
+                ExpandOnEntry();
+            }
             if (P->pressIdx >= 0 && (wp & MK_LBUTTON)) {
                 if (!g_dragActive && P->pressIdx < (int)P->items.size()) {
                     int dx = pt.x - P->pressPt.x, dy = pt.y - P->pressPt.y;
@@ -3532,14 +3923,9 @@ static LRESULT PanelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
             }
             int hit = HitTest(pt);
-            if (g_cfg.magnify) {
-                float along = P->horiz ? (float)pt.x : (float)pt.y;
-                if (P->mouseY != along) {
-                    P->mouseY = along;
-                    StartAnim();
-                }
-            }
+
             if (hit != P->hover) {
+                HideName();
                 P->hover = hit;
                 StartAnim();
             }
@@ -3561,8 +3947,9 @@ static LRESULT PanelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (GetCursorPos(&cursor) && GetWindowRect(hwnd, &bounds) &&
                 PtInRect(&bounds, cursor))
                 return 0;
+            HideName();
             P->hover = -1;
-            P->mouseY = -1.0f;
+
             StartAnim();
             return 0;
         case WM_LBUTTONUP: {
@@ -3594,6 +3981,7 @@ static LRESULT PanelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_RBUTTONUP: {
             if (g_dragActive || P->pressIdx >= 0 || g_modal)
                 return 0;
+            HideName();
             POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             int hit = HitTest(pt);
             if (hit < 0 && !PlusVisible() && Expanded())
@@ -3649,6 +4037,7 @@ static LRESULT PanelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             Relayout();
             return 0;
         case WM_DESTROY:
+            HideName();
             KillTimer(hwnd, kTickId);
             P->animRunning = false;
             P->tip = nullptr;
@@ -3919,7 +4308,7 @@ static DWORD WINAPI UiThread(LPVOID) {
 
     for (Panel* pn : std::vector<Panel*>(g_panels))
         DestroyPanel(pn);
-    g_shortcuts.clear();
+    std::vector<Shortcut>().swap(g_shortcuts);
     HWND ctrl = g_ctrl.exchange(nullptr);
     if (ctrl)
         DestroyWindow(ctrl);
